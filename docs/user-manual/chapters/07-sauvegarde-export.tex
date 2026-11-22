@@ -169,7 +169,8 @@ produisent des fichiers identiques (aucune date, aucune valeur aléatoire). Ils
 contiennent des données et leur description ; seuls les exports
 \enquote{assembleur} (\id{zx-asm}, \id{cpc-asm}, \id{sam-asm},
 \id{cpcplus-cpr}, \id{msx1-rom}, \id{msx2-rom}, \id{next-nex} : Z80 ;
-\id{atari-asm} : 68000 ; \id{thomson-asm} : 6809 ; routines et
+\id{atari-asm} : 68000 ; \id{thomson-asm} : 6809 ; \id{oric-asm} :
+6502 ; routines et
 programmes d'exemple, sections~\ref{sec:zx-asm} et~\ref{sec:exemples})
 et les générateurs de code (section~\ref{sec:codegen}) produisent du code
 source.
@@ -331,6 +332,21 @@ aux sections~\ref{sec:zx-asm} et~\ref{sec:exemples}.
     et 1 de l'index) puis celle du sprite impair (bits 2 et 3, bit ATTACH
     = bit 7 de \texttt{SPRxCTL}), couleurs COLOR17 à 31
     (figure~\ref{fig:amiga-attache}). \\
+  \id{amiga-aga-}\allowbreak\id{sprite} & Amiga AGA (6 modes) &
+    \fichier{<nom>.spr} : une structure par frame (en mode attaché, la
+    structure du sprite pair puis celle du sprite impair), à placer en
+    mémoire Chip \textbf{alignée sur l'unité de lecture} $u$ = largeur/8
+    octets (2, 4 ou 8). Ligne de contrôle de 2 unités : \texttt{SPRxPOS}
+    au début de la première, \texttt{SPRxCTL} au début de la seconde, autres
+    mots à~0 (position par défaut \texttt{HSTART35 = \$200},
+    \texttt{VSTART = \$2C}) ; puis, par ligne, une unité \texttt{SPRxDATA}
+    (bit~0 de l'index) et une unité \texttt{SPRxDATB} (bit~1), bit de poids
+    fort = pixel de gauche ; enfin deux unités nulles. Le manifeste donne
+    la valeur de \texttt{FMODE} (bits 3--2 : \texttt{\$0000}, \texttt{\$0004}
+    ou \texttt{\$000C}). \fichier{<nom>.pal} : palette du premier sprite,
+    deux mots par entrée (4 bits forts de R, V, B écrits avec
+    \texttt{BPLCON3.LOCT = 0}, puis 4 bits faibles avec \texttt{LOCT = 1}) ;
+    entrée $i$ → registre $16 + i$ avec \texttt{BPLCON4 = \$0011}. \\
   \id{sam-linear} & SAM Coupé MODE~4 &
     un fichier \fichier{<nom>\_<sprite>.sam4} par sprite : par frame, lignes
     consécutives de largeur/2 octets, quartet fort = pixel de gauche (comme
@@ -376,6 +392,16 @@ aux sections~\ref{sec:zx-asm} et~\ref{sec:exemples}.
     (\texttt{(V << 4) | R}, puis \texttt{B}) à écrire dans
     \texttt{\$E7DA} après \texttt{\$E7DB = 0} ; le manifeste rappelle la
     valeur de \texttt{\$E7DC}. \\
+  \id{oric-hires} & Oric-1, Atmos (HIRES) &
+    un fichier \fichier{<nom>\_<sprite>.ohr} par sprite. Par frame, ligne
+    par ligne : les $w$ octets de \textbf{masque} de la ligne, puis ses $w$
+    octets de \textbf{données} ($w$ = largeur/6). Donnée :
+    \texttt{\$40} (bit~6 à~1 : jamais un attribut) + pixels, bit~5 = pixel
+    de gauche, 1 = encre, 0 = papier ; masque : bit~7 (conserve
+    l'inversion vidéo de l'écran) et bits des pixels transparents à~1.
+    Affichage : \texttt{écran = (écran AND masque) OR donnée}, sur des
+    cellules de données (figure~\ref{fig:oric-hires}). Aucune palette : les
+    couleurs sont celles des attributs de la ligne. \\
   \bottomrule
 \end{longtable}
 
@@ -383,18 +409,19 @@ aux sections~\ref{sec:zx-asm} et~\ref{sec:exemples}.
 \begin{itemize}[leftmargin=*]
   \item Une routine d'affichage n'est fournie que pour les sprites logiciels
     du ZX Spectrum (\id{zx-asm}), de l'Amstrad CPC (\id{cpc-asm}), du SAM
-    Coupé (\id{sam-asm}), de l'Atari ST/STE (\id{atari-asm}) et des Thomson
-    (\id{thomson-asm}). Pour les sprites matériels, les cartouches et
+    Coupé (\id{sam-asm}), de l'Atari ST/STE (\id{atari-asm}), des Thomson
+    (\id{thomson-asm}) et de l'Oric (\id{oric-asm}). Pour les sprites matériels, les cartouches et
     programmes d'exemple (\id{msx1-rom}, \id{msx2-rom}, \id{cpcplus-cpr},
     \id{next-nex}) montrent la programmation des registres, mais le jeu
     doit l'intégrer lui-même. Rien n'est fourni pour le C64, le TI-99/4A ni
-    l'Amiga (le programme de vérification Amiga n'est pas proposé comme
-    export).
+    l'Amiga OCS/ECS et AGA (les programmes de vérification Amiga ne sont
+    pas proposés comme exports). Sur l'Oric, les attributs de couleur de la
+    ligne restent à la charge du programme.
   \item Aucun export n'a été vérifié sur la machine réelle ; le TI-99/4A
     n'a pas été émulé, et le TO7 d'origine (8 couleurs) n'a pas été exécuté
     dans dcmoto.
   \item Les fichiers \fichier{.zxs}, \fichier{.cpcs}, \fichier{.sam4},
-    \fichier{.stp}, \fichier{.thm}, \fichier{.spr}, \fichier{.pat},
+    \fichier{.stp}, \fichier{.thm}, \fichier{.ohr}, \fichier{.spr}, \fichier{.pat},
     \fichier{.col}, \fichier{.asp}, \fichier{.clut}, \fichier{.nxp},
     \fichier{.pal} sont des données brutes documentées par le manifeste ;
     ils ne sont pas enveloppés dans un format de cassette ou de disquette.
@@ -402,7 +429,7 @@ aux sections~\ref{sec:zx-asm} et~\ref{sec:exemples}.
     produit à partir des programmes d'exemple (\fichier{.sna}, \fichier{.cpr},
     \fichier{.rom}, \fichier{.sbt} et \fichier{.nex} avec sjasmplus ;
     \fichier{.prg} avec vasm 68000 ; cartouche \fichier{.rom} Thomson avec
-    vasm 6809).
+    vasm 6809 ; cassette \fichier{.tap} Oric avec vasm 6502).
   \item Les scènes ne sont pas exportées (seule la liste des plans combinés
     par OU figure dans le manifeste MSX2).
 \end{itemize}
@@ -498,7 +525,7 @@ avant l'affichage ou redessinez le fond.
 \subsection{Routines et programmes d'exemple des autres machines}
 \label{sec:exemples}
 
-Chaque machine rétro vérifiée en émulateur, sauf le C64 et l'Amiga,
+Chaque machine rétro vérifiée en émulateur, sauf le C64 et l'Amiga (OCS/ECS et AGA),
 dispose d'un export \enquote{assembleur} : il produit les données de
 l'export natif et un programme d'exemple complet, que l'on assemble dans le
 répertoire d'export. L'assembleur dépend du processeur :
@@ -512,12 +539,13 @@ répertoire d'export. L'assembleur dépend du processeur :
   Z80N (Next) & \id{next-nex} & \texttt{sjasmplus -{}-zxnext exemple.asm} \\
   68000 & \id{atari-asm} & \texttt{vasmm68k\_mot -Ftos -o exemple.prg exemple.s} \\
   6809 & \id{thomson-asm} & \texttt{vasm6809\_oldstyle -Fbin -o exemple.rom exemple.s} \\
+  6502 & \id{oric-asm} & \texttt{vasm6502\_oldstyle -Fbin -o exemple.tap exemple.s} \\
   \bottomrule
 \end{tabular}
 \end{center}
 sjasmplus \cite{sjasmplus} a été utilisé dans sa version 1.21, vasm
-\cite{vasm} dans sa version 1.9a (modules 68000 \enquote{motorola} et 6809
-\enquote{oldstyle}). Ce programme est généré par le même code que celui
+\cite{vasm} dans sa version 1.9a (module 68000 \enquote{motorola}, modules
+6809 et 6502 \enquote{oldstyle}). Ce programme est généré par le même code que celui
 qu'exécute l'outil \id{sprite-verify} : ce que l'utilisateur obtient est
 exactement ce qui a été vérifié dans l'émulateur. Tous ces exporteurs ont
 le statut \enquote{validé par émulateur}, sauf \id{thomson-asm} pour le
@@ -591,12 +619,22 @@ TO7 d'origine (8 couleurs), \enquote{validé par tests (vecteurs)}.
     (\texttt{\$E7DC}) ; fond de couleur~0 dans les deux banques, première
     frame en ligne~40, colonne~4 (unités). Vérifié dans dcmoto 2026.01.14,
     sauf TO7 en 8 couleurs. \\
+  \id{oric-asm} (Oric-1, Atmos) & \fichier{oric\_draw.s},
+    \fichier{<nom>.ohr} (première frame), \fichier{exemple.s} →
+    \fichier{exemple.tap} (cassette) &
+    cassette complète produite directement par vasm (en-tête compris, code
+    en \texttt{\$0500}, démarrage automatique après \texttt{CLOAD""}) :
+    écran HIRES rempli de \texttt{\$40}, attribut d'encre jaune (3) dans la
+    cellule~0 de chaque ligne, lignes de texte en papier noir, passage en
+    HIRES (\texttt{\$1E} en \texttt{\$BFDF}), première frame en ligne~60,
+    cellule~10 (chapitre~\ref{chap:tuto-oric}). Vérifié dans Oricutron
+    (Atmos, ROM 1.1b). \\
   \bottomrule
 \end{longtable}
 
 Les données sont \textbf{identiques} à celles de l'export natif
 correspondant (\id{cpc-linear} masqué, \id{sam-linear} masqué,
-\id{atari-planar}, \id{thomson-linear}, \id{next-sprites},
+\id{atari-planar}, \id{thomson-linear}, \id{oric-hires}, \id{next-sprites},
 \id{cpcplus-asic}, \id{msx1-patterns}, \id{msx2-sprites}) ; le manifeste
 rappelle les registres à charger et la position choisie, par exemple pour
 \id{cpc-asm} :
@@ -683,6 +721,35 @@ segeffe(acrwx1):            2 bytes
 \fichier{exemple.rom} comme cartouche (menu des supports amovibles), puis
 faites un démarrage à froid. Sur le TO7 d'origine, la cartouche ne démarre
 qu'après le choix de l'entrée correspondante dans le menu du moniteur.
+
+\paragraph{Routine Oric (\id{oric-asm}).} \fichier{oric\_draw.s} contient
+la routine \id{oric\_draw\_masked} (6502, syntaxe
+\texttt{vasm6502\_oldstyle}) ; \fichier{exemple.s} en contient une copie.
+Elle passe ses paramètres en page zéro :
+\begin{center}
+\begin{tabular}{@{}lp{11.3cm}@{}}
+  \toprule
+  Adresse & Rôle \\
+  \midrule
+  \texttt{\$F0}/\texttt{\$F1} & adresse des données \id{oric-hires} d'une frame \\
+  \texttt{\$F2}/\texttt{\$F3} & adresse écran du coin supérieur gauche :
+    \texttt{\$A000} + 40 × ligne + cellule \\
+  \texttt{\$F4} & largeur en cellules de 6 pixels \\
+  \texttt{\$F5} & hauteur en lignes \\
+  \midrule
+  Effet & par ligne, \texttt{écran = (écran AND masque) OR donnée} ; le
+    masque garde le bit~7 (inversion) de l'écran, la donnée a toujours le
+    bit~6 à~1 \\
+  Registres & détruit \texttt{A}, \texttt{Y} et \texttt{\$F0}--\texttt{\$F9} ;
+    \texttt{X} préservé \\
+  Position & à la cellule près (6 pixels) horizontalement, à la ligne près
+    verticalement ; aucun découpage aux bords ; ne pas recouvrir une cellule
+    d'attribut \\
+  \bottomrule
+\end{tabular}
+\end{center}
+L'assemblage et le chargement de la cassette dans Oricutron sont détaillés
+dans le tutoriel du chapitre~\ref{chap:tuto-oric}.
 
 \paragraph{Programme Next (\id{next-nex}).} \fichier{exemple.asm} se
 traduit par \lstinline{sjasmplus --zxnext exemple.asm} en
@@ -855,6 +922,8 @@ Du moins au plus sûr :
   \id{msx2-sprites}, \id{msx2-rom} & validé par émulateur & msxec \emph{et} openMSX 19.1 (C-BIOS MSX2) ; combinaison OU arbitrée par openMSX (section~\ref{sec:scene-ou}) \\
   \id{sam-linear}, \id{sam-asm} & validé par émulateur & SimCoupe 1.2.15 \cite{simcoupe}, comparaison octet par octet de la mémoire écran \\
   \id{amiga-sprite} & validé par émulateur & FS-UAE 3.0.3 \cite{fsuae} (A500, Kickstart 1.3), sprites simples et attachés \\
+  \id{amiga-aga-sprite} & validé par émulateur & FS-UAE 3.0.3 (A1200, Kickstart 40.063 fournie par l'utilisateur) : 16, 32 et 64 pixels, attaché 64, \texttt{BPLCON4} \texttt{\$0011}, \texttt{\$0033}, \texttt{\$0022}, couleurs 24 bits (banques 0 et 1) ; comparaison RVB à $\pm 3$ \\
+  \id{oric-hires}, \id{oric-asm} & validé par émulateur & Oricutron 1.2 \cite{oricutron} (Atmos, ROM 1.1b), cassette produite par vasm, attributs d'encre et de papier en début de ligne, sprite masqué en trois positions \\
   \id{atari-planar}, \id{atari-asm} & validé par émulateur & Hatari 2.4.1 \cite{hatari} : ST avec TOS 1.02 (basse et moyenne résolution) et STE avec TOS 2.06 (palette 4096 couleurs à niveaux impairs), via la routine \id{st\_draw\_masked} \\
   \id{next-sprites}, \id{next-nex} & validé par émulateur & CSpect 4.5.1 \cite{cspect} sous mono, sprites 8 et 4 bits, offset de palette, bit X8, priorité \\
   \id{thomson-linear}, \id{thomson-asm} & validé par émulateur (sauf TO7) & dcmoto 2026.01.14 \cite{dcmoto} sous wine : MO5, TO7/70, TO8 en attributs, bitmap~4 et bitmap~16 ; le TO7 d'origine (8 couleurs) reste \enquote{validé par tests (vecteurs)} \\
@@ -889,17 +958,32 @@ cargo run -p sprite-verify -- msx1       # msx1-patterns + msx1-rom dans msxec e
 cargo run -p sprite-verify -- msx2       # msx2-sprites + msx2-rom dans msxec et openMSX
 cargo run -p sprite-verify -- msx2-or    # combinaison OU (bit CC) d'une scène MSX2
 cargo run -p sprite-verify -- sam        # sam-linear + sam-asm dans SimCoupe
-cargo run -p sprite-verify -- amiga      # amiga-sprite simple et attaché dans FS-UAE
+cargo run -p sprite-verify -- amiga      # amiga-sprite simple et attaché dans FS-UAE (A500)
+cargo run -p sprite-verify -- aga        # amiga-aga-sprite 16/32/64 px dans FS-UAE (A1200)
 cargo run -p sprite-verify -- atari      # atari-planar + atari-asm dans Hatari (ST, puis STE)
 cargo run -p sprite-verify -- next       # next-sprites + next-nex dans CSpect (8 et 4 bits)
+cargo run -p sprite-verify -- oric       # oric-hires + oric-asm dans Oricutron (Atmos)
 cargo run -p sprite-verify -- thomson    # thomson-linear + thomson-asm dans dcmoto
 cargo run -p sprite-verify -- all        # toutes les cibles (par défaut)
 \end{lstlisting}
 
-\paragraph{Prérequis.} Une \textbf{session graphique} X11 (les émulateurs
-ouvrent brièvement une fenêtre), ImageMagick (\texttt{import}),
-\texttt{xwininfo}, \texttt{xkill}, Python~3 (envoi de touches par XTest),
-\texttt{sjasmplus} \cite{sjasmplus} et, selon les cibles :
+\paragraph{Affichage isolé.} Tous les émulateurs sont lancés dans
+\textbf{un même serveur X imbriqué Xephyr}, démarré par l'outil au premier
+besoin (écran de 1280×1024 sans gestionnaire de fenêtres) et arrêté à la
+fin. Les fenêtres des émulateurs n'apparaissent donc pas sur votre bureau :
+aucune de vos fenêtres ne peut les recouvrir (une capture enregistrerait
+sinon son contenu), elles ne peuvent pas perdre le focus, et les touches
+simulées n'atteignent jamais votre bureau ; vous pouvez continuer à
+travailler pendant la vérification. La variable d'environnement
+\texttt{SPRITE\_VERIFY\_DISPLAY} désigne un autre affichage à utiliser (par
+exemple \texttt{:0} pour observer les émulateurs, déconseillé pendant un
+travail sur le bureau).
+
+\paragraph{Prérequis.} Une \textbf{session graphique} X11 et le serveur
+\texttt{Xephyr} (paquet \texttt{xserver-xephyr} sur Debian et Ubuntu),
+ImageMagick (\texttt{import}), \texttt{xwininfo}, \texttt{xkill}, Python~3
+(envoi de touches par XTest), \texttt{sjasmplus} \cite{sjasmplus} et, selon
+les cibles :
 \begin{itemize}
   \item Spectrum : \texttt{fuse-sdl} \cite{fuse} et le paquet
     \texttt{spectrum-roms} ;
@@ -914,6 +998,10 @@ ouvrent brièvement une fenêtre), ImageMagick (\texttt{import}),
     (\fichier{\textasciitilde/Emulations/Amiga/Bios/kick13.rom} ou variable
     \texttt{AMIGA\_KICKSTART}) et l'assembleur 68000 vasm
     (\texttt{vasmm68k\_mot}, variable \texttt{VASM}) ;
+  \item Amiga AGA : FS-UAE et vasm comme ci-dessus, avec une ROM Kickstart
+    3.x pour A1200 (variable \texttt{AMIGA\_KICKSTART\_AGA}, sinon une ROM
+    de 512~Kio de version 40.x dans
+    \fichier{\textasciitilde/Emulations/Amiga/Bios/}) ;
   \item Atari : Hatari \cite{hatari} (\texttt{hatari} et sa console
     \texttt{hconsole}, cherchée dans
     \fichier{/usr/share/\allowbreak hatari/\allowbreak hconsole/}),
@@ -931,21 +1019,30 @@ ouvrent brièvement une fenêtre), ImageMagick (\texttt{import}),
   \item Thomson : dcmoto \cite{dcmoto}
     (\fichier{\textasciitilde/Logiciels/Thomson/dcmoto-64/} ou variable
     \texttt{DCMOTO}), \texttt{wine} (\texttt{wineserver},
-    \texttt{wineboot}), le serveur X imbriqué \texttt{Xephyr} et vasm 6809
-    (\texttt{vasm6809\_oldstyle}, variable \texttt{VASM6809}). dcmoto n'a
-    pas de ligne de commande : l'outil le pilote à la souris dans un écran
-    Xephyr isolé, avec un préfixe wine jetable
-    (\fichier{target/verify-cache/}) ; aucun événement n'atteint votre
-    bureau.
+    \texttt{wineboot}) et vasm 6809 (\texttt{vasm6809\_oldstyle}, variable
+    \texttt{VASM6809}). dcmoto n'a pas de ligne de commande : l'outil le
+    pilote à la souris dans l'écran Xephyr isolé, avec un préfixe wine
+    jetable (\fichier{target/verify-cache/}) ;
+  \item Oric : Oricutron \cite{oricutron} (variable \texttt{ORICUTRON},
+    sinon \fichier{\textasciitilde/Emulations/Oric/oricutron/oricutron}), la
+    ROM de l'Atmos \fichier{basic11b.rom} (dans le dossier \fichier{roms/}
+    d'Oricutron, sinon extraite par \texttt{unzip} d'un fichier \fichier{.jar}
+    de l'émulateur JOric placé dans \fichier{\textasciitilde/Emulations/Oric/})
+    et vasm 6502 (\texttt{vasm6502\_oldstyle}, variable \texttt{VASM6502},
+    sinon \texttt{PATH} ou \fichier{\textasciitilde/Logiciels/vbcc/bin/}).
+    Oricutron cherchant ROM et configuration à côté de son exécutable,
+    l'outil en utilise une \textbf{copie privée} dans
+    \fichier{target/verify-cache/oric/} : votre installation n'est pas
+    modifiée.
 \end{itemize}
 Un outil manquant arrête la vérification concernée avec un message
 \enquote{outil manquant : \ldots}. La configuration de l'utilisateur n'est
 jamais modifiée : SimCoupe, openMSX et Hatari sont lancés avec un dossier
 personnel jetable, FS-UAE avec un répertoire de base jetable, dcmoto avec un
-préfixe wine jetable. Pendant les vérifications
-qui envoient des touches (SimCoupe, CSpect), laissez le focus à la
-fenêtre de l'émulateur ; l'outil active lui-même la fenêtre de CSpect avant
-d'envoyer la touche de capture.
+préfixe wine jetable, Oricutron depuis sa copie privée. Les vérifications
+qui envoient des touches (SimCoupe, CSpect) les envoient dans l'écran
+Xephyr ; l'outil active lui-même la fenêtre de CSpect avant d'envoyer la
+touche de capture.
 
 \paragraph{Ce qui est fait.} Pour chaque cible, l'outil dessine un sprite de
 test, l'exporte, génère le programme d'exemple de l'exporteur (le même que
@@ -955,9 +1052,15 @@ indépendamment de l'émulateur. Il contrôle aussi que les données exportées
 redonnent le dessin. Les positions de test couvrent les cas délicats : sprite
 au pixel près sur Spectrum, franchissement d'une rangée de caractères sur CPC,
 coin, milieu et bord droit de l'écran sur SAM Coupé, mots de contrôle réécrits
-(bits H0, HSTART[8], VSTOP[8]) sur Amiga, positions non multiples de 16
+(bits H0, HSTART[8], VSTOP[8]) sur Amiga ; sur l'A1200, les trois largeurs
+\texttt{FMODE}, un sprite attaché de 64 pixels, des banques
+\texttt{BPLCON4} autres que celle par défaut et des couleurs de 24 bits
+écrites en deux mots (le programme, trop gros pour le bloc d'amorçage de
+1\,024 octets, lit ses données sur la disquette) ; positions non multiples de 16
 pixels sur Atari (décalage à l'exécution), sprite à $x = 272$ (bit X8) et
-recouvrement sur Next, trois positions dans chacun des modes Thomson. Les fichiers de travail (sources,
+recouvrement sur Next, trois positions dans chacun des modes Thomson,
+attributs d'encre et de papier variables d'une ligne à l'autre et trois
+positions sur Oric. Les fichiers de travail (sources,
 binaires, captures, image attendue, différences, \fichier{rapport.txt}) sont
 écrits dans \fichier{target/verify/<cible>/}. L'outil affiche
 \enquote{RÉUSSI} ou \enquote{ÉCHEC} pour chaque cible, suivi du détail ; son
@@ -965,10 +1068,11 @@ code de sortie vaut 0 si toutes les vérifications demandées réussissent, 1
 sinon.
 
 \paragraph{Résultats du 22 novembre 2026.} 0 pixel différent dans Fuse,
-VICE, cpcec, msxec, openMSX, FS-UAE, Hatari (ST en basse et moyenne
-résolution, STE avec une comparaison RVB à $\pm 4$), CSpect (écran ULA
-256×192, 8 et 4 bits) et dcmoto (MO5, TO7/70, TO8 en attributs, bitmap~4
-et bitmap~16) ; 0 octet différent dans SimCoupe (24\,576 octets d'écran et
+VICE, cpcec, msxec, openMSX, FS-UAE (A500, et A1200 en 16, 32, 64 pixels et
+attaché 64 avec une comparaison RVB à $\pm 3$), Hatari (ST en basse et
+moyenne résolution, STE avec une comparaison RVB à $\pm 4$), CSpect (écran
+ULA 256×192, 8 et 4 bits), Oricutron (écran HIRES 240×200) et dcmoto (MO5,
+TO7/70, TO8 en attributs, bitmap~4 et bitmap~16) ; 0 octet différent dans SimCoupe (24\,576 octets d'écran et
 16 octets de CLUT). Le TO7 en 8 couleurs n'a pas été exécuté. Seule exception, attendue : sur
 la scène \id{msx2-or}, msxec diffère d'openMSX sur les lignes où le sprite
 combiné ne recouvre aucun sprite non combiné (85 pixels), comportement non

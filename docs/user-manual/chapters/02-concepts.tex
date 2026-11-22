@@ -213,7 +213,7 @@ du bitmap 4 du TO8) et 4×8 (groupes de 4 pixels du bitmap 16 du TO8).
 \section{Organisations particulières de la mémoire vidéo}
 \label{sec:memoire-video}
 
-Trois familles ajoutées au jalon 4 rangent leurs pixels d'une façon qui
+Plusieurs familles ajoutées au jalon 4 rangent leurs pixels d'une façon qui
 explique leurs règles de taille, de position et de couleur.
 
 \subsection{Bitplans entrelacés (Atari ST et STE)}
@@ -274,6 +274,80 @@ deux groupes et les octets produits par l'export \id{thomson-linear}.
     seule couleur conserve la couleur de fond de l'écran.}
   \label{fig:thomson-octets}
 \end{figure}
+
+\subsection{Cellules HIRES et attributs série (Oric-1, Atmos)}
+\label{sec:oric-cellules}
+
+L'écran HIRES de l'Oric mesure 240×200 pixels : 200 lignes de 40 octets,
+chaque octet couvrant une \textbf{cellule de 6 pixels} horizontaux
+\cite{oric-atmos-manual,oric-defence}. Un octet a deux natures possibles
+(figure~\ref{fig:oric-hires}) :
+\begin{itemize}
+  \item si ses bits~6 et~5 sont à~0, c'est un \textbf{attribut série} :
+    valeur 0 à 7 = nouvelle couleur d'\emph{encre}, 16 à 23 = nouvelle
+    couleur de \emph{papier} (les autres valeurs règlent jeux de
+    caractères, clignotement et mode vidéo). La cellule de l'attribut
+    s'affiche en couleur de papier, et la nouvelle couleur vaut jusqu'à la
+    fin de la ligne ou jusqu'à l'attribut suivant ;
+  \item sinon, c'est un octet de \textbf{données} : ses bits~5 à~0 sont les
+    6 pixels, \textbf{bit~5 = pixel de gauche}, 1 = encre, 0 = papier ;
+    le bit~7 inverse la vidéo de la seule cellule (encre et papier
+    remplacés par $7 - c$).
+\end{itemize}
+Chaque ligne commence en encre blanche (7) sur papier noir (0). Il n'y a
+donc que \textbf{deux couleurs par cellule}, et tout changement de couleur
+\emph{coûte une cellule} affichée en papier. L'éditeur en tire le mode
+\id{oric/sw-hires} : un sprite à deux couleurs logiques, \textbf{papier}
+(index~0) et \textbf{encre} (index~1), avec un masque binaire, d'une largeur
+multiple de 6 et positionné par cellules. Les couleurs réelles sont celles
+des attributs de la ligne là où le programme affiche le sprite : c'est au
+programme de les placer (section~\ref{sec:oric-attributs}).
+
+\begin{attention}[Le pixel de gauche est le bit 5]
+Le manuel de l'Oric Atmos (p.~84) attribue le pixel de gauche au bit~0.
+C'est faux : la ROM (\texttt{\$20 >{}> (x mod 6)}), l'émulateur Oricutron et
+la vérification de l'éditeur montrent que c'est le \textbf{bit~5}
+(correction consignée dans \fichier{verification.md} \cite{verification}).
+\end{attention}
+
+\begin{figure}[htbp]
+  \centering
+  \input{figures/oric-hires}
+  \caption[Cellules HIRES de l'Oric et attribut série]{Début d'une ligne
+    HIRES : la cellule~0 porte l'attribut \texttt{\$03} (encre jaune) et
+    s'affiche en papier ; les cellules~1 et~2 portent la première ligne de
+    la fusée du tutoriel (octets réels de l'export \id{oric-hires} : masques
+    \texttt{\$BE}, \texttt{\$9F}, données \texttt{\$41}, \texttt{\$60}),
+    affichée sur un fond \texttt{\$40} (6 pixels de papier).}
+  \label{fig:oric-hires}
+\end{figure}
+
+\subsection{Sprites larges et banques de couleurs (Amiga AGA)}
+\label{sec:aga-concepts}
+
+Les sprites de l'Amiga AGA (A1200, A4000, CD32) gardent le principe de
+l'OCS --- deux bits par pixel, l'index~0 transparent, une \emph{paire} de
+canaux pour un sprite attaché de 15 couleurs --- mais deux registres
+changent la donne \cite{aga-spec} :
+\begin{description}
+  \item[\texttt{FMODE}] fixe la largeur des sprites : 16, 32 ou 64 pixels.
+    C'est un réglage \textbf{global} : tous les sprites affichés ont la même
+    largeur. L'éditeur en fait donc une propriété du \emph{mode}
+    (\id{hw-sprite-16}, \id{hw-sprite-32}, \id{hw-sprite-64} et leurs
+    variantes attachées), et non du sprite : la largeur d'un sprite est
+    exactement celle du mode, sa hauteur va de 1 à 256 lignes.
+  \item[\texttt{BPLCON4}] choisit la \textbf{banque} de 16 registres où les
+    sprites pairs (champ ESPRM) et impairs (champ OSPRM) prennent leurs
+    couleurs, parmi 256 registres de 24 bits. Avec la valeur par défaut
+    \texttt{\$0011}, ce sont les registres 17 à 31 de l'OCS : 17--19 pour
+    la paire de sprites 0/1, 21--23 pour 2/3, etc. ; 17--31 pour un sprite
+    attaché.
+\end{description}
+Chaque registre de couleur s'écrit en deux fois : les 4 bits forts de
+chaque composante, puis les 4 bits faibles (bit LOCT de \texttt{BPLCON3}).
+L'éditeur propose donc les 16,7 millions de couleurs de l'AGA ; l'export
+\id{amiga-aga-sprite} fournit ces deux mots pour chaque entrée
+(section~\ref{sec:natifs}).
 
 \subsection{Palettes du Spectrum Next et du TO8}
 

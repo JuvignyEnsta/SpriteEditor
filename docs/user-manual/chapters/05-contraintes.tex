@@ -12,10 +12,12 @@ Le validateur contrôle, pour le mode du projet :
   \item la \textbf{palette} : nombre d'entrées, couleurs existant réellement
     sur la machine, palette imposée intacte (Spectrum), nombre exact
     d'entrées pour les modes à registres (C64, MSX1, TI-99/4A, CPC Plus,
-    Amiga), palette fixe intacte (Spectrum, MO5, TO7, TO7/70) ;
+    Amiga OCS/ECS et AGA), palette fixe intacte (Spectrum, MO5, TO7,
+    TO7/70), deux entrées au plus sur l'Oric ;
   \item la \textbf{taille} de chaque sprite (24×21 ou 12×21 imposés sur C64,
     16×16 sur CPC Plus et Spectrum Next, 8×8 ou 16×16 sur MSX1, TI-99/4A et
-    MSX2, 16 pixels de large sur Amiga, largeur multiple de 8, 4 ou 2 pour le
+    MSX2, 16 pixels de large sur Amiga OCS/ECS, 16, 32 ou 64 selon le mode
+    sur Amiga AGA, multiple de 6 sur Oric, largeur multiple de 8, 4 ou 2 pour le
     Spectrum et les modes du CPC, largeur paire pour le SAM Coupé, multiple
     de 16 pour l'Atari ST/STE, multiple de 8 pour les Thomson, ou de 4 en
     bitmap 16 du TO8, maximum de l'écran) et la \textbf{taille commune} des
@@ -130,6 +132,40 @@ couleurs de fond communes.
 Les modes bitmap du TO8 (\id{sw-bitmap4}, \id{sw-bitmap16}) n'ont pas de
 contrainte locale : 4 ou 16 couleurs librement réparties.
 
+\section{Les attributs série de l'Oric}
+\label{sec:oric-attributs}
+
+Sur l'Oric-1 et l'Atmos, les couleurs ne sont pas stockées avec les pixels :
+elles changent le long de chaque ligne grâce à des octets d'\textbf{attribut
+série} qui occupent chacun une cellule de 6 pixels, affichée en couleur de
+papier (section~\ref{sec:oric-cellules}, figure~\ref{fig:oric-hires})
+\cite{oric-atmos-manual,oric-defence}. Les modéliser dans le dessin
+obligerait à réserver des cellules dans chaque ligne du sprite ; l'éditeur
+fait donc le choix suivant pour le mode \id{oric/sw-hires} :
+\begin{itemize}
+  \item le sprite n'a que \textbf{deux couleurs logiques} : l'index~0 est le
+    \emph{papier}, l'index~1 l'\emph{encre} ; les pixels transparents sont
+    marqués par un masque binaire. Un index supérieur à~1 est refusé
+    (palette de deux entrées au plus) ;
+  \item les deux couleurs de la palette (noir et blanc par défaut, les
+    couleurs de début de ligne) ne servent qu'à l'\textbf{aperçu} : elles ne
+    sont pas exportées. À l'écran, le sprite prend l'encre et le papier
+    définis par les attributs de la ligne là où il est affiché ;
+  \item la largeur est un \textbf{multiple de 6} (au plus 240×200) et la
+    grille du canevas a un pas de 6×1 : une colonne de la grille correspond à
+    une cellule. Le sprite se place par cellules (6 pixels) horizontalement,
+    à la ligne près verticalement ;
+  \item le programme de jeu \textbf{place lui-même les attributs} (encre et
+    papier) en début de ligne ou devant le sprite, et ne doit pas afficher
+    le sprite par-dessus une cellule d'attribut : le sprite la transformerait
+    en cellule de données et la couleur de la suite de la ligne changerait.
+    Le programme d'exemple de l'export \id{oric-asm} met un attribut
+    d'encre jaune dans la cellule~0 de chaque ligne.
+\end{itemize}
+Il n'y a pas de contrainte locale à vérifier dans le dessin : deux couleurs
+logiques sont toujours représentables. Les scènes Oric ne vérifient que les
+références des placements (sprite logiciel, sans limite de nombre).
+
 \section{Contraintes des autres machines}
 
 \begin{description}
@@ -151,6 +187,17 @@ contrainte locale : 4 ou 16 couleurs librement réparties.
     \cite{amiga-hrm}. En mode \emph{sprites attachés}, une paire de canaux
     forme un seul sprite de 15 couleurs (index 1 à 15, registres COLOR17 à
     31) ; 4 sprites attachés au plus dans une scène.
+  \item[Amiga AGA] largeur de \textbf{16, 32 ou 64 pixels} selon le mode,
+    commune à tous les sprites (registre \texttt{FMODE}) ; changer de largeur
+    revient à changer de mode (conversion, chapitre~\ref{chap:conversion}) ;
+    hauteur de 1 à 256 lignes ; 3 couleurs (index 1 à 3) ou, en mode attaché,
+    15 couleurs (index 1 à 15) parmi 16,7 millions, partagées comme sur
+    l'OCS ; 8 sprites simples ou 4 sprites attachés au plus dans une scène.
+    La \textbf{banque} de registres utilisée dépend de \texttt{BPLCON4}
+    (section~\ref{sec:aga-concepts}) : l'éditeur et l'export supposent la
+    valeur par défaut \texttt{\$0011} (registres 17 à 31) ; un programme qui
+    choisit une autre banque doit charger la palette exportée à l'adresse
+    correspondante \cite{aga-spec}.
   \item[Spectrum Next] sprite matériel 16×16 imposé ; 256 couleurs (8 bits)
     ou 16 couleurs (4 bits) parmi 512 ; l'index \texttt{\$E3} (8 bits) ou~3
     (4 bits) est transparent \cite{specnext-sprites}. Le nombre de sprites

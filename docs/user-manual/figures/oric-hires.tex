@@ -1,0 +1,74 @@
+% Cellules HIRES de l'Oric-1 / Atmos et attribut série (référence
+% [oric-hires] de docs/hardware/verification.md ;
+% crates/sprite-hardware/src/profiles/oric.rs : decode_cell ;
+% crates/sprite-formats/src/native/oric.rs : encode_frame).
+%   - octet dont les bits 6 et 5 sont à 0 : attribut série (0–7 encre,
+%     16–23 papier), cellule affichée en couleur de papier, valable jusqu'à
+%     la fin de la ligne ;
+%   - sinon octet de données : bits 5–0 = 6 pixels, bit 5 = pixel de GAUCHE
+%     (le manuel de l'Atmos dit bit 0 : corrigé), 1 = encre, 0 = papier ;
+%     bit 7 = inversion vidéo de la cellule.
+% Exemple : première ligne de la fusée du tutoriel (octets réels de
+% l'export oric-hires : masques BE 9F, données 41 60) affichée en cellules
+% 1 et 2 d'une ligne remplie de $40, dont la cellule 0 porte l'attribut $03.
+\begin{tikzpicture}[x=0.5cm,y=0.5cm,font=\footnotesize\sffamily]
+  \colorlet{encre}{yellow!90!orange}
+  % Une cellule : #1 numéro, #2 six pixels (0 papier, 1 encre), #3 octet.
+  \newcommand{\cellule}[3]{%
+    \foreach \v [count=\i from 0] in {#2} {
+      \pgfmathsetmacro{\xx}{6*#1+\i}
+      \ifnum\v=1
+        \fill[encre] (\xx,10) rectangle ++(1,1);
+      \else
+        \fill[black] (\xx,10) rectangle ++(1,1);
+      \fi
+      \draw[gray] (\xx,10) rectangle ++(1,1);
+    }
+    \draw[thick] (6*#1,10) rectangle ++(6,1);
+    \node[font=\scriptsize] at (6*#1+3,11.55) {cellule #1 : \texttt{#3}};
+  }
+  % Huit bits : #1 x0, #2 y, #3 bits, #4 couleur des bits à 1.
+  \newcommand{\octet}[4]{%
+    \foreach \b [count=\i from 0] in {#3} {
+      \pgfmathsetmacro{\xx}{#1+\i}
+      \ifnum\b=1 \fill[#4] (\xx,#2) rectangle ++(1,1); \fi
+      \draw[gray] (\xx,#2) rectangle ++(1,1);
+      \node[font=\scriptsize\ttfamily] at (\xx+0.5,#2+0.5) {\b};
+    }
+  }
+  % --- Ligne d'écran ---------------------------------------------------------
+  \node[anchor=east,align=right] at (-0.3,10.5) {ligne\\HIRES};
+  \cellule{0}{0,0,0,0,0,0}{\$03}
+  \cellule{1}{0,0,0,0,0,1}{\$41}
+  \cellule{2}{1,0,0,0,0,0}{\$60}
+  \cellule{3}{0,0,0,0,0,0}{\$40}
+  \draw[decorate,decoration={brace,amplitude=4pt}] (6,12.25) -- (18,12.25)
+    node[midway,above=3pt,font=\scriptsize] {sprite : première ligne de la fusée};
+  % --- Octet d'attribut (à gauche) -------------------------------------------
+  \octet{0}{5}{0,0,0,0,0,0,1,1}{blue!25}
+  \node[anchor=south,font=\scriptsize] at (4,6.05) {attribut \texttt{\$03}};
+  \draw[decorate,decoration={brace,amplitude=3pt,mirror}] (1,4.85) -- (3,4.85)
+    node[midway,below=3pt,font=\tiny] {00};
+  \draw[decorate,decoration={brace,amplitude=3pt,mirror}] (3.05,4.85) -- (8,4.85)
+    node[midway,below=3pt,font=\tiny] {valeur 3};
+  \draw[-{Stealth[length=3pt]},gray] (3,6.9) -- (3,9.95);
+  \node[anchor=north west,align=left,font=\scriptsize] at (-0.4,3.6)
+    {bits 6 et 5 à 0 : attribut série ;\\ 0--7 encre, 16--23 papier ;\\
+     cellule affichée en papier ;\\ encre jaune jusqu'à la fin de la ligne};
+  % --- Octet de données (à droite) ---------------------------------------------
+  \octet{13}{5}{0,1,0,0,0,0,0,1}{encre!60}
+  \node[anchor=west,font=\scriptsize,align=left] at (21.2,5.5) {octet de\\données \texttt{\$41}};
+  \node[font=\tiny] at (13.5,4.3) {inv.};
+  \node[font=\tiny] at (15.5,4.3) {gauche};
+  \node[font=\tiny] at (20.5,4.3) {droite};
+  \foreach \i in {2,...,7}
+    \draw[-{Stealth[length=3pt]},gray] (13+\i+0.5,6) -- (6+\i-2+0.5,9.95);
+  \node[anchor=north west,align=left,font=\scriptsize] at (12.6,3.6)
+    {bit 6 à 1 : données ;\\ bits 5--0 : 6 pixels, \textbf{bit 5 = pixel de gauche} ;\\
+     1 = encre, 0 = papier ; bit 7 : inversion vidéo};
+  % --- Masque et données du sprite ---------------------------------------------------
+  \node[anchor=west,align=left,font=\scriptsize] at (0.6,-0.6)
+    {affichage du sprite : écran = (écran AND masque) OR donnée ;\\
+     cellule 1 : (\texttt{\$40} AND \texttt{\$BE}) OR \texttt{\$41} = \texttt{\$41} ;
+     cellule 2 : (\texttt{\$40} AND \texttt{\$9F}) OR \texttt{\$60} = \texttt{\$60}};
+\end{tikzpicture}

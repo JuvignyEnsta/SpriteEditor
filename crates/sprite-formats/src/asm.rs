@@ -25,6 +25,25 @@
 //! Cette routine est vérifiée dans l'émulateur Fuse par l'outil
 //! `sprite-verify` (comparaison pixel par pixel de l'écran émulé avec le
 //! rendu attendu).
+//!
+//! ## Autres routines et programmes d'exemple
+//!
+//! Chaque élément documente son CPU, son assembleur, sa convention d'appel
+//! et les registres détruits dans son commentaire de tête :
+//!
+//! - Z80 (sjasmplus) : [`CPC_DRAW_MASKED`] et [`cpc_example_program`] (CPC),
+//!   [`cpcplus_example_cpr`] (CPC Plus), [`msx1_example_rom`],
+//!   [`msx2_example_rom`], [`SAM_DRAW_MASKED`] et [`sam_example_sbt`] (SAM),
+//!   [`next_example_nex`] (Spectrum Next, `--zxnext`) ;
+//! - 68000 (vasm `vasmm68k_mot`) : [`ST_DRAW_MASKED`] et [`st_example_prg`]
+//!   (Atari ST/STE) ;
+//! - 6809 (vasm `vasm6809_oldstyle`) : [`thomson_draw_routine`] et
+//!   [`thomson_example_rom`] (MO5, TO7, TO8) ;
+//! - 6502 (vasm `vasm6502_oldstyle`) : [`ORIC_DRAW_MASKED`] et
+//!   [`oric_example_tap`] (Oric).
+//!
+//! Tous sont assemblés par les tests de `export.rs` quand l'assembleur est
+//! présent, et exécutés dans un émulateur par `sprite-verify`.
 
 /// Source sjasmplus de la routine `zx_draw_masked` et de son sous-programme
 /// `zx_scr_addr`.

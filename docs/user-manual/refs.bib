@@ -426,5 +426,39 @@
   version = {1.9a},
   url     = {http://sun.hasenbraten.de/vasm/},
   urldate = {2026-11-22},
-  note    = {Modules utilisés : 68000 syntaxe Motorola (vasmm68k\_mot, sortie -Ftos) et 6809 syntaxe oldstyle (vasm6809\_oldstyle)}
+  note    = {Modules utilisés : 68000 syntaxe Motorola (vasmm68k\_mot, sorties -Ftos et -Fbin), 6809 et 6502 syntaxe oldstyle (vasm6809\_oldstyle, vasm6502\_oldstyle)}
+}
+
+@manual{oric-atmos-manual,
+  author       = {{Oric Products International}},
+  title        = {Oric Atmos -- manuel de l'utilisateur},
+  year         = {1984},
+  url          = {https://www.defence-force.org/computing/oric/library/lib_manual_oric/files/manual_atmos.pdf},
+  urldate      = {2026-11-22},
+  note         = {Page 84 : l'ordre des pixels (bit 0 = gauche) y est faux ; c'est le bit 5 (ROM, Oricutron, vérification)}
+}
+
+@online{oricutron,
+  author  = {Peter Gordon and contributors},
+  title   = {Oricutron -- émulateur Oric-1, Atmos, Telestrat et Pravetz},
+  version = {1.2},
+  url     = {https://github.com/pete-gordon/oricutron},
+  urldate = {2026-11-22},
+  note    = {Version utilisée : Oricutron 1.2 (git 002279f), ROM Atmos 1.1b, rendu logiciel, dans un serveur Xephyr}
+}
+
+@manual{aga-spec,
+  author  = {{Commodore-Amiga}},
+  title   = {Specification for the Advanced Amiga (AA) Chip Set},
+  url     = {https://github.com/rkrajnc/minimig-mist/tree/master/doc/amiga/aga},
+  urldate = {2026-11-22},
+  note    = {Document retapé ; registres FMODE, BPLCON3, BPLCON4, SPRxPOS/CTL}
+}
+
+@online{winuae,
+  author  = {Toni Wilen},
+  title   = {WinUAE -- code source (custom.cpp, drawing.cpp)},
+  url     = {https://github.com/tonioni/WinUAE},
+  urldate = {2026-11-22},
+  note    = {Référence d'émulation pour les sprites AGA (FMODE, ligne de contrôle)}
 }

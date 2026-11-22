@@ -167,6 +167,8 @@ compatible (section~\ref{sec:codegen}).
   \code{next-nex} & idem & fichiers de \code{next-sprites} + \code{exemple.asm} (→ \code{exemple.nex}) ; \code{EmulatorVerified} (jalon~4) \\
   \code{thomson-}\allowbreak\code{linear} & \code{thomson-mo5/*}, \code{thomson-to7/*}, \code{thomson-to8/*} & \code{base\_<sprite>.thm} par sprite ; TO8 : \code{base.pal} (2 octets par registre, premier sprite) ; \code{EmulatorVerified}, \code{TestedByVectors} pour \code{sw-attr8x1-to7} (jalon~4, section~\ref{sec:thomson-format}) \\
   \code{thomson-asm} & idem & \code{th\_draw.s}, \code{base.thm} (première frame), \code{exemple.s} (→ \code{exemple.rom}), \code{base.pal} (TO8) ; même statut (jalon~4) \\
+  \code{oric-hires} & \code{oric/sw-hires} & \code{base\_<sprite>.ohr} par sprite (masques puis données de chaque ligne) ; pas de palette ; \code{EmulatorVerified} (jalon~4, section~\ref{sec:oric-format}) \\
+  \code{oric-asm} & idem & \code{oric\_draw.s} (routine 6502), \code{base.ohr} (première frame), \code{exemple.s} (→ \code{exemple.tap}) ; \code{EmulatorVerified} (jalon~4) \\
   \code{msx1-patterns} & \code{msx1/hw-sprite}, \code{ti99/hw-sprite} & \code{base.pat} ; \code{EmulatorVerified} (MSX1), \code{TestedByVectors} pour \code{ti99} (\code{status\_for}) \\
   \code{msx1-rom} & \code{msx1/hw-sprite} & \code{base.pat}, \code{exemple.asm} (→ \code{exemple.rom}, 16~Ko) ; \code{EmulatorVerified} (jalon~3) \\
   \code{msx2-sprites} & \code{msx2/hw-sprite-m2} & \code{base.pat} (motifs), \code{base.col} (16 octets par frame), \code{base.pal} (2 octets par entrée de la palette du premier sprite, au plus 32) ; \code{EmulatorVerified} \\
@@ -174,6 +176,7 @@ compatible (section~\ref{sec:codegen}).
   \code{cpcplus-asic} & \code{cpc-plus/hw-sprite-x1}, \code{x2}, \code{x4} & \code{base.asp} (256 octets par frame), \code{base.pal} (30 octets : couleurs 1 à 15 du premier sprite) ; \code{EmulatorVerified} \\
   \code{cpcplus-cpr} & \code{cpc-plus/hw-sprite-x1}, \code{x2}, \code{x4} & \code{base.asp} (première frame), \code{base.pal}, \code{exemple.asm} (→ \code{exemple.cpr}) ; \code{EmulatorVerified} (jalon~3) \\
   \code{amiga-sprite} & \code{amiga-ocs/hw-sprite}, \code{hw-sprite-attached} & \code{base.spr} (une structure DMA par frame, ou une paire pair + impair en mode attaché) ; \code{EmulatorVerified} \\
+  \code{amiga-aga-}\allowbreak\code{sprite} & \code{amiga-aga/*} (six modes, \code{aga::layout}) & \code{base.spr} (structures de $w$~pixels), \code{base.pal} (deux mots par entrée, premier sprite) ; \code{EmulatorVerified} (jalon~4, section~\ref{sec:aga-format}) \\
   \code{code-c} & tout mode ayant un exporteur natif & un en-tête \code{.h} par fichier binaire de l'exporteur natif de base ; fichiers texte recopiés (section~\ref{sec:codegen}) ; \code{TestedByVectors} \\
   \code{code-rust} & idem & un module \code{.rs} par fichier binaire ; \code{TestedByVectors} \\
   \code{code-python} & idem & un module \code{.py} par fichier binaire ; \code{TestedByVectors} \\
@@ -217,7 +220,7 @@ générateurs eux-mêmes renvoient un \code{records} vide.
 
 La figure~\ref{fig:byte-layouts} résume les dispositions de bits. Tous les
 exemples hexadécimaux qui suivent sont \textbf{copiés de tests unitaires qui
-passent} (\code{cargo test --workspace}, 22 novembre 2026, 205 tests) ; le nom
+passent} (\code{cargo test --workspace}, 22 novembre 2026, 213 tests) ; le nom
 du test est indiqué entre parenthèses.
 
 \begin{figure}[htbp]
@@ -680,6 +683,97 @@ pixel~15 = \texttt{01\,10} donne \code{DATB} pair bit~0 (\hex{00 01}) et
 impair = \hex{80 00} ; \code{CTL} impair = \hex{2D 80} (\code{VSTOP} = \hex{\$2D},
 ATTACH).
 
+\subsection{Amiga AGA : structures larges et palette 24~bits (jalon~4)}
+\label{sec:aga-format}
+
+Référence \code{[amiga-aga]} \cite{aga-spec,winuae}. Fonctions ajoutées à
+\fichier{native/amiga.rs}, exporteur \code{amiga-aga-sprite}
+(\code{AmigaAgaSprites}). En mode \code{FMODE} 32 ou 64, le DMA lit les
+sprites par \emph{unités} de $u = w/8$ octets (4 ou 8) au lieu de mots ; la
+structure garde la logique de l'OCS en remplaçant chaque mot par une unité :
+
+\begin{enumerate}
+  \item ligne de contrôle de deux unités : \code{SPRxPOS} dans les deux
+    premiers octets de la première, \code{SPRxCTL} dans les deux premiers
+    octets de la seconde, autres octets à~0 (WinUAE, Tornado et ACE ignorent
+    le reste ; un document de démoscène exigeait d'y recopier
+    \code{SPRxCTL} : écrit à~0 et vérifié) ;
+  \item pour chaque ligne, une unité \code{SPRxDATA} (bit~0 de l'index) puis
+    une unité \code{SPRxDATB} (bit~1), bit de poids fort du premier octet =
+    pixel de gauche ;
+  \item deux unités nulles de fin.
+\end{enumerate}
+Une frame de hauteur $h$ occupe $2u(h + 2)$ octets ; la structure doit être
+en mémoire Chip, \textbf{alignée sur $u$ octets} (8 pour 64~pixels, et non 16
+comme l'affirmait un document de démoscène ; vérifié).
+
+\code{aga\_control\_words(hstart35, vstart, height) -> (u16, u16)} code une
+position plus fine que l'OCS : \code{hstart35} sur 11~bits en unités de
+35~ns (4 par pixel basse résolution, \hex{\$200} = bord gauche de la fenêtre
+standard, constante \code{AGA\_DEFAULT\_HSTART35 = DEFAULT\_HSTART × 4}),
+\code{vstart} et \code{vstop = vstart + height} sur 10~bits :
+\code{SPRxPOS} = \code{SV7–SV0 <{}< 8 | SH10–SH3} ; \code{SPRxCTL} =
+\code{EV7–EV0 <{}< 8 | ATT (bit 7) | SV9 <{}< 6 | EV9 <{}< 5 | SH1 <{}< 4 |
+SH0 <{}< 3 | SV8 <{}< 2 | EV8 <{}< 1 | SH2}. Les autres fonctions :
+\code{encode\_sprite\_aga(frame, width, hstart35, vstart)} (largeur de la
+frame $\neq$ \code{width} ou \code{width} $\notin \{16, 32, 64\}$ :
+\code{Unsupported} ; index > 3 : \code{NotCompliant}) ;
+\code{encode\_attached\_aga} (index $v \le 15$ découpé en $v \mathbin{\&} 3$
+et $v \gg 2$, bit ATTACH = bit~7 de l'octet $u + 1$ du sprite impair) ;
+\code{decode\_sprite\_aga(bytes, width)} (décodeur inverse, \code{Corrupt}
+si la longueur n'est pas un multiple de $2u$) ;
+\code{encode\_palette\_aga(codes) -> Vec<u8>} : pour chaque couleur
+\code{0xRRGGBB}, le mot des 4~bits forts \code{R7–4 G7–4 B7–4} (écrit avec
+\code{BPLCON3.LOCT = 0}) puis celui des 4~bits faibles (\code{LOCT = 1}),
+gros-boutistes.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Vecteurs AGA (\code{aga\_reference\_vectors}, \fichier{native/amiga.rs}).}
+  \label{tab:vec-aga}
+  \footnotesize
+  \begin{tabularx}{\linewidth}{@{}Xl@{}}
+    \toprule
+    Entrée & Sortie attendue \\
+    \midrule
+    \code{aga\_control\_words(0x205, 0x12C, 2)} (x basse résolution 129 + un quart, ligne 300) & \code{pos} = \hex{0x2C40}, \code{ctl} = \hex{0x2E0F} \\
+    32×1 : pixel 0 = 1, pixel 8 = 3, pixel 31 = 2 ; \code{HSTART35} \hex{\$200}, \code{VSTART} \hex{\$2C} & \hex{2C 40 00 00 2D 00 00 00} \\
+     & \hex{80 80 00 00 00 80 00 01} \\
+     & \hex{00 00 00 00 00 00 00 00} \\
+    même frame, sprite impair (\code{encode\_attached\_aga}) & octet~5 = \hex{80} (ATTACH) \\
+    \code{encode\_sprite\_aga(\&f, 64, 0, 0)} sur la frame de 32 pixels & \code{Err} \\
+    \code{encode\_palette\_aga(\&[0x123456])} & \hex{01 35 02 46} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Lecture : \code{ctl} = \hex{0x2E0F} = \code{EV7–0} \hex{\$2E} (300 + 2 = \hex{\$12E}),
+SH0 (bit~3, \hex{0x205} impair), SV8 et EV8 (bits 2 et 1, lignes $\ge$ 256),
+SH2 (bit~0) ; le bit SH1 est nul. Dans la structure de 32~pixels ($u = 4$), la
+ligne de contrôle occupe 8~octets, \code{CTL} = \hex{2D 00} (\code{VSTOP} =
+\hex{\$2C} + 1) au début de la seconde unité ; \code{DATA} = \hex{80 80 00 00}
+(pixels 0 et 8, bit faible), \code{DATB} = \hex{00 80 00 01} (pixels 8 et 31,
+bit fort) ; puis deux unités nulles. Le décodage redonne l'index~2 au
+pixel~31.
+
+\paragraph{Exporteur.} Pour chaque frame, \code{AmigaAgaSprites} écrit la
+structure (ou la paire pair + impair) à la position par défaut ; le
+manifeste rappelle \code{FMODE}, l'unité d'alignement, la position et le
+décalage de chaque frame ; \fichier{base.pal} contient la palette du premier
+sprite, entrée $i$ → registre $16 + i$ avec \code{BPLCON4} = \hex{\$0011}.
+Sortie réelle pour un projet \code{hw-sprite-attached-64} par défaut
+(16~lignes, 576~octets = $2 \times 8 \times (16 + 2) \times 2$) :
+\begin{lstlisting}
+Largeur 64 pixels : FMODE bits 3–2 = $000C ; unité de lecture 8 octets (alignement requis) ; position par défaut HSTART35 = $200, VSTART = $2C.
+Sprites attachés : structure du sprite pair (bits 0–1) suivie de celle du sprite impair (bits 2–3, ATTACH).
+  frame #0   sprite1/défaut/0                 décalage      0 (0x0000), 576 octets
+Palette (premier sprite) : .pal, 16 entrées × 2 mots (forts, faibles) ; entrée i → registre 16 + i avec BPLCON4 = $0011.
+\end{lstlisting}
+Les premiers octets de \fichier{.spr} sont \hex{2C 40 00 00 00 00 00 00 3C 00}
+(\code{VSTOP} = \hex{\$2C} + 16) ; ceux de \fichier{.pal}, \hex{00 00 00 00
+0F FF 0F FF 0D DD 0D DD} (noir, blanc, gris \hex{DDDDDD} : les deux mots sont
+égaux quand chaque composante a ses deux quartets égaux).
+
 \subsection{SAM Coupé MODE~4 : sprite linéaire \code{.sam4} (jalon~3)}
 \label{sec:sam-format}
 
@@ -999,6 +1093,53 @@ banques de \fichier{sprite-verify/src/thomson.rs} (\code{draw}, \code{pixel})
 en tient lieu dans la vérification en émulateur, et le test
 \code{model\_decodes\_fill} le contrôle.
 
+\subsection{Oric-1/Atmos : sprite HIRES masqué \code{.ohr} (jalon~4)}
+\label{sec:oric-format}
+
+Référence \code{[oric-hires]}. Module \fichier{native/oric.rs}, fonction
+unique \code{encode\_frame(frame, transparency) -> Result<Vec<u8>,
+FormatError>}, exporteurs \code{oric-hires} et \code{oric-asm}. Par frame,
+ligne par ligne : les $w$ octets de masque de la ligne, puis ses $w$ octets
+de données ($w$ = largeur / 6) ; une frame occupe $2wh$ octets.
+
+\begin{itemize}
+  \item donnée : \hex{\$40} (bit~6 à~1, pour qu'un octet du sprite ne
+    devienne jamais un attribut) + pixels, \textbf{bit~5 = pixel de
+    gauche} (\code{0x20 >{}> k} pour le pixel $k$ de la cellule), 1 = encre
+    (index~1), 0 = papier (index~0) ;
+  \item masque : bit à~1 = pixel transparent, bit~7 à~1 (l'inversion vidéo
+    de la cellule à l'écran est conservée), bit~6 à~0 ;
+  \item affichage : \code{écran = (écran AND masque) OR donnée}, sur des
+    cellules de données.
+\end{itemize}
+Largeur non multiple de 6 : \code{Unsupported} ; index > 1 :
+\code{NotCompliant} (\enquote{index $v$ > 1 (papier 0, encre 1)}). Il n'y a
+\textbf{pas de décodeur} dans \crate{sprite-formats} : la vérification en
+émulateur décode l'écran par \code{profiles::oric::decode\_cell}
+(section~\ref{sec:verify-oric}).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Vecteur Oric (\code{reference\_vector}, \fichier{native/oric.rs}).}
+  \label{tab:vec-oric}
+  \begin{tabularx}{\linewidth}{@{}Xl@{}}
+    \toprule
+    Entrée (12×1, masque ; T = transparent) & Octets \\
+    \midrule
+    cellule 0 : \texttt{1 0 1 T T 1}, cellule 1 : \texttt{1 T T T T T} & \hex{86 9F 69 60} \\
+    pixel (0, 0) passé à l'index 2 & \code{Err} (\code{NotCompliant}) \\
+    frame de 8×1 & \code{Err} (\code{Unsupported}) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Lecture : masque de la cellule~0 = \hex{\$80} | \texttt{000110} = \hex{86}
+(pixels 3 et 4 transparents), donnée = \hex{\$40} | \texttt{101001} =
+\hex{69} ; cellule~1 : masque \hex{\$80} | \texttt{011111} = \hex{9F},
+donnée \hex{\$40} | \texttt{100000} = \hex{60}. Les octets réels de la
+première ligne de la fusée du manuel utilisateur (\texttt{.....XX.....})
+sont \hex{BE 9F 41 60}.
+
 \subsection{PC moderne : données brutes}
 \label{sec:pc-format}
 
@@ -1249,7 +1390,8 @@ fonction génératrice pour le 6809) et les générateurs de programmes d'exempl
 complets. Depuis le jalon~3 (ADR-021), chaque exporteur \enquote{assembleur}
 fournit un programme d'exemple qui s'assemble en un fichier exécutable par la
 machine ou l'émulateur (\code{.sna}, \code{.cpr}, \code{.rom}, \code{.sbt},
-et au jalon~4 \code{.prg}, \code{.nex}, cartouche Thomson \code{.rom}), et
+et au jalon~4 \code{.prg}, \code{.nex}, cartouche Thomson \code{.rom},
+cassette Oric \code{.tap}), et
 \crate{sprite-verify} exécute \emph{le même générateur} : ce que
 l'utilisateur reçoit est exactement ce qui a été vérifié.
 
@@ -1281,6 +1423,8 @@ l'utilisateur reçoit est exactement ce qui a été vérifié.
     \code{thomson\_draw\_routine(target: ThomsonTarget, format: Format) -> String} & \code{th\_draw\_attr}, \code{th\_draw\_bm4} ou \code{th\_draw\_bm16} (6809) & \code{thomson-asm} \\
     \code{thomson\_example\_rom(e: \&ThomsonExample<'\_>) -> String} & cartouche MEMO5 ou MEMO7 & \code{thomson-asm} \\
     \code{memo7\_checksum(header: \&[u8; 26]) -> u8} & octet de contrôle \hex{\$001A} & \code{thomson-asm} \\
+    \code{ORIC\_DRAW\_MASKED: \&str} & \code{oric\_draw\_masked} (6502, vasm) & \code{oric-asm} \\
+    \code{oric\_example\_tap(e: \&OricExample<'\_>) -> String} & cassette \code{.tap} complète (\code{-Fbin}, \code{rorg}) & \code{oric-asm} \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -1292,7 +1436,14 @@ inclus par \code{INCBIN} ou produits). \code{CpcExample<'a>} regroupe
 \code{positions} (ligne, colonne d'octet) ; \code{MsxSprite = (u8, u8, u8, u8)}
 est (x, y, numéro de motif, couleur 1--15). Les structures du jalon~4
 (\code{StExample}, \code{NextExample}, \code{NextSprite},
-\code{ThomsonExample}) sont décrites figure~\ref{fig:jalon4-classes}. Tous
+\code{ThomsonExample}) sont décrites figure~\ref{fig:jalon4-classes} ;
+\code{OricExample<'a>}, ajoutée ensuite, regroupe \code{data} (fichier
+inclus), \code{cells} (largeur en cellules), \code{height}, \code{fill}
+(octet de fond, bit~6 à~1), \code{line\_attrs: \&[(u8, u8)]} (attributs posés
+en début de ligne : la cellule $k$ de la ligne $y$ reçoit
+$\mathit{base}_k + (y \times \mathit{pas}_k \bmod 8)$, base~0 pour une encre,
+16 pour un papier), \code{positions: \&[(u8, u8)]} (ligne, cellule) et
+\code{name} (nom de l'en-tête de cassette). Tous
 les programmes coupent les interruptions et finissent par une boucle infinie
 (ou \code{DI : HALT} sur le SAM), sauf le programme Atari livré à
 l'utilisateur (\code{wait\_key: true}), qui attend une touche puis restaure
@@ -1700,6 +1851,65 @@ cartouche ne démarre qu'après la touche~1 du menu : la vérification en
 \code{sw-attr8x1-to7} reste \code{TestedByVectors} (\code{status\_for}).
 \end{remarque}
 
+\subsection{Oric : \code{oric\_draw\_masked} et cassette \code{.tap} (jalon~4)}
+\label{sec:asm-oric}
+
+Exporteur \code{oric-asm} : \fichier{oric\_draw.s} (constante
+\code{ORIC\_DRAW\_MASKED}), \code{base.ohr} (première frame du premier
+sprite) et \fichier{exemple.s}, produit par \code{oric\_example\_tap} avec
+\code{fill: 0x40}, \code{line\_attrs: \&[(3, 0)]} (encre jaune en cellule~0 de
+chaque ligne), \code{positions: \&[(60, 10)]} et \code{name: "SPRITES"}.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Contrat de \code{oric\_draw\_masked} (\fichier{asm.rs}).}
+  \label{tab:asm-oric}
+  \small
+  \begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    Élément & Valeur \\
+    \midrule
+    CPU, assembleur & MOS 6502 ; vasm \code{vasm6502\_oldstyle} (testé avec vasm 1.9a, module 6502 0.10) \\
+    Machine, mode & Oric-1 / Atmos, écran HIRES en \hex{\$A000} (40 octets par ligne) \\
+    Entrée (page zéro) & \hex{\$F0}/\hex{\$F1} = données \code{oric-hires} d'une frame, \hex{\$F2}/\hex{\$F3} = adresse écran (\hex{\$A000} + 40 × ligne + cellule), \hex{\$F4} = largeur en cellules, \hex{\$F5} = hauteur \\
+    Effet & par ligne et par cellule : \code{écran = (écran AND masque) OR donnée} (\code{lda (\$F2),y : and (\$F0),y : ora (\$F8),y : sta (\$F2),y}) ; données de la ligne en \hex{\$F8}/\hex{\$F9} = \hex{\$F0} + largeur ; ligne suivante : données + 2 × largeur, écran + 40 \\
+    Registres & détruit \code{A}, \code{Y}, \hex{\$F0}--\hex{\$F9} ; \code{X} préservé ; pas de pile au-delà du \code{jsr} ; interruptions non modifiées \\
+    Granularité & une cellule (6~pixels) horizontalement, une ligne verticalement ; aucun découpage ; ne pas recouvrir une cellule d'attribut \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Cassette produite par vasm.} Plutôt qu'un outil de conversion,
+le programme écrit lui-même l'en-tête de la cassette au début de la section
+(\code{org \$0000}) puis assemble le code pour \hex{\$0500} grâce à
+\code{rorg} (adresse d'assemblage distincte de la position dans le
+fichier) ; \code{vasm6502\_oldstyle -Fbin} produit alors directement le
+\fichier{.tap} :
+\begin{lstlisting}[language={},caption={[En-tête de cassette Oric]En-tête de la cassette
+  (\code{oric\_example\_tap}, \fichier{asm.rs}).},label={lst:oric-tap}]
+        org $0000
+        byte $16,$16,$16,$16,$24,0,0,$80,$C7
+        byte >(fin-1),<(fin-1),>start,<start,0
+        byte "SPRITES",0
+        rorg $0500
+start:  sei
+\end{lstlisting}
+Octets : synchronisation \hex{\$16} × 4 et \hex{\$24}, deux octets nuls,
+type \hex{\$80} (code machine), démarrage automatique (non nul, \hex{\$C7}
+par convention), dernière adresse \textbf{incluse} puis adresse de départ,
+poids fort en tête, un octet nul, le nom terminé par \hex{\$00}
+(ROM \hex{\$E8DB}, \fichier{tape.c} d'Oricutron, \fichier{tapehdr.s} de cc65).
+Le programme coupe les interruptions, remplit \hex{\$A000}--\hex{\$BFFF} de
+l'octet \code{fill}, écrit les attributs de \code{line\_attrs} au début de
+chaque ligne, met les trois lignes de texte (\hex{\$BF68}--\hex{\$BFDF}) en
+papier noir (\hex{\$10}), passe en HIRES en écrivant \hex{\$1E} en
+\hex{\$BFDF} (dernier octet lu par l'ULA à chaque trame ; ROM \hex{\$F920}),
+affiche le sprite à chaque position puis boucle. Pour la fusée 12×16 du
+manuel utilisateur, la cassette fait 267~octets : 22 d'en-tête
+(\hex{16 16 16 16 24 00 00 80 C7 05 F4 05 00 00}, \texttt{SPRITES}, \hex{00})
+et 245 de code et de données (\hex{\$0500}--\hex{\$05F4}) ; sortie réelle de
+vasm : \texttt{seg0(acrwx1): 267 bytes}.
+
 \subsection{Cartouches d'exemple MSX1, MSX2 et CPC Plus (jalon~3)}
 
 Ces trois exporteurs n'ont pas de routine réutilisable : leurs programmes
@@ -1755,8 +1965,15 @@ variable \code{VASM}, le \code{PATH} puis \fichier{\textasciitilde/Logiciels/vbc
 \code{sjasmplus -{}-zxnext}, en-tête \texttt{"Next"}) et
 \code{thomson\_examples\_assemble} (\code{thomson-asm} pour les six modes,
 \code{vasm6809\_oldstyle} cherché dans \code{VASM6809} puis
-\fichier{\textasciitilde/Logiciels/vbcc/bin/}). Les trois assembleurs étaient installés
-lors de la mesure (vasm 1.9a, sjasmplus 1.21). L'exécution réelle relève de
+\fichier{\textasciitilde/Logiciels/vbcc/bin/}) et \code{oric\_example\_assembles}
+(\code{oric-asm}, \code{vasm6502\_oldstyle -quiet -Fbin} cherché dans
+\code{VASM6502} puis \fichier{\textasciitilde/Logiciels/vbcc/bin/} ; vérifie les
+neuf premiers octets de l'en-tête, la dernière adresse incluse
+\hex{\$0500} + longueur du code $-$ 1 et l'adresse de départ \hex{05 00}).
+Les quatre assembleurs étaient installés lors de la mesure (vasm 1.9a,
+sjasmplus 1.21). L'export \code{amiga-aga-sprite} n'a pas de programme
+d'exemple : son bloc d'amorçage, interne à \crate{sprite-verify}, est
+assemblé par la cible \code{aga}. L'exécution réelle relève de
 \crate{sprite-verify}.
 
 \section{Procédure : ajouter un exporteur}

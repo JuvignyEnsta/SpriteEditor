@@ -5,7 +5,8 @@
 //! encodeur est confronté à des vecteurs de référence calculés à la main à
 //! partir de la documentation ; les encodages non triviaux ont en plus un
 //! décodeur inverse testé en aller-retour (Spectrum, C64, MSX1, MSX2, CPC Plus,
-//! Amiga, octet CPC).
+//! Amiga OCS et AGA, Atari ST, Next, SAM, octet CPC ; Thomson et Oric sont
+//! vérifiés par un modèle de l'écran dans `sprite-verify`).
 //! L'export PC (copie directe des composantes) n'a que des vecteurs.
 
 pub mod amiga;

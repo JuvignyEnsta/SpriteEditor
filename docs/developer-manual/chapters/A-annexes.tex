@@ -35,12 +35,12 @@ crates/
                         scene.rs clash.rs repair.rs quantize.rs convert.rs
                         profiles/{mod,pc,spectrum,c64,cpc,msx1,ti99,msx2,
                                   cpcplus,amiga,sam,atari,next,thomson,
-                                  planned}.rs
+                                  oric,planned}.rs
   sprite-render/src/    lib.rs
   sprite-formats/src/   lib.rs error.rs project_file.rs png_io.rs atlas.rs
                         import.rs export.rs matrix.rs codegen.rs asm.rs
                         native/{mod,spectrum,c64,cpc,msx1,pc,msx2,
-                                cpcplus,amiga,sam,atari,next,thomson}.rs
+                                cpcplus,amiga,sam,atari,next,thomson,oric}.rs
   sprite-formats/tests/ workflow.rs
   sprite-cli/src/       main.rs
   sprite-app/src/       main.rs app.rs document.rs canvas.rs panels.rs
@@ -48,7 +48,7 @@ crates/
   sprite-app/assets/    icons.png
   sprite-verify/src/    main.rs capture.rs spectrum.rs c64.rs cpc.rs
                         cpcplus.rs msx.rs msxemu.rs sam.rs amiga.rs
-                        atari.rs next.rs thomson.rs
+                        aga.rs atari.rs next.rs oric.rs thomson.rs
 docs/
   developer/            architecture-decisions.md
   requirements/         traceability.md
@@ -63,6 +63,9 @@ docs/
   \item[Attribut] donnée de couleur associée à un bloc de pixels (octet
     FBPPPIII du Spectrum, octet couleur 8×1 des Thomson) plutôt qu'à chaque
     pixel.
+  \item[Attribut série] octet de l'écran HIRES de l'Oric dont les bits 6 et
+    5 sont à~0 : il change l'encre ou le papier pour la suite de la ligne et
+    occupe une cellule de 6~pixels (\code{decode\_cell}).
   \item[Banques forme et couleur] les deux moitiés de la mémoire vidéo des
     Thomson, à la même adresse et choisies par un registre (\hex{\$A7C0} sur
     MO5, \hex{\$E7C3} sur TO).
@@ -74,6 +77,13 @@ docs/
     lancer le programme d'exemple Atari dans Hatari.
   \item[Bloc] zone rectangulaire soumise à une contrainte de couleurs (8×8 pour
     le Spectrum).
+  \item[Bloc d'amorçage] secteurs 0--1 (1\,024~octets) d'une disquette
+    Amiga, chargés et exécutés par le Kickstart ; la cible \code{aga} y lit
+    la suite de la disquette par \code{DoIO} (\code{CMD\_READ}).
+  \item[\code{BPLCON4}, \code{FMODE}, LOCT] registres AGA : banques de
+    couleurs des sprites pairs/impairs (ESPRM, OSPRM), largeur des sprites
+    (bits 3--2 : 16, 32, 64~pixels), bit de \code{BPLCON3} choisissant les
+    4~bits forts ou faibles d'une écriture de couleur 24~bits.
   \item[Color clash] artefact dû au partage des couleurs d'un bloc ; détecté
     par \code{spectrum.attr.colors} / \code{block.colors}.
   \item[Code matériel] valeur \code{HwColor} interprétée par la palette
@@ -124,6 +134,8 @@ docs/
   \item[Vérification en émulateur] exécution d'un export dans un émulateur et
     comparaison de l'écran à un modèle indépendant (\crate{sprite-verify},
     statut \code{EmulatorVerified}).
-  \item[Xephyr] serveur X imbriqué, affiché dans une fenêtre ; utilisé pour
-    piloter dcmoto à la souris sans toucher au bureau de l'utilisateur.
+  \item[Xephyr] serveur X imbriqué, affiché dans une fenêtre ; d'abord
+    utilisé pour piloter dcmoto à la souris, il héberge depuis la fin du
+    jalon~4 \emph{tous} les émulateurs de \crate{sprite-verify}
+    (\code{capture::display}, \code{SPRITE\_VERIFY\_DISPLAY}).
 \end{description}

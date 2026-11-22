@@ -145,19 +145,22 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
 \label{sec:limitations}
 
 \begin{itemize}
-  \item seize machines éditables (PC moderne, ZX Spectrum, C64 sprites
+  \item dix-huit machines éditables (PC moderne, ZX Spectrum, C64 sprites
     matériels, CPC modes 0/1/2, MSX1 et TI-99/4A sprites matériels, MSX2
     sprites mode~2, CPC Plus sprites ASIC, Amiga OCS/ECS sprites simples et
     attachés, SAM Coupé MODE~4 et, au jalon~4, ZX Spectrum Next sprites
     matériels, Thomson MO5, TO7/TO7/70 et TO8, Atari ST et STE en basse et
-    moyenne résolution) ; dix familles du catalogue sont \enquote{prévues} et
-    non éditables, de même que SAM MODE~1 à~3, les modes logiciels CPC Plus,
-    MSX2 et Amiga, ULA et Layer~2 du Next, les modes 640×200 et à pages du
+    moyenne résolution, Amiga AGA sprites de 16/32/64~pixels, Oric-1/Atmos
+    HIRES) ; huit familles du catalogue sont \enquote{prévues} et non
+    éditables, de même que SAM MODE~1 à~3, les modes logiciels CPC Plus,
+    MSX2 et Amiga (bitplans AGA, HAM8), les sprites AGA haute résolution
+    (SPRES, SSCAN2), ULA et Layer~2 du Next, les modes 640×200 et à pages du
     TO8, la haute résolution et le blitter de l'Atari ;
   \item scènes : pas de décor (donc pas de color clash avec un décor), pas de
     multiplexage, partage des registres de couleur contrôlé seulement par
     l'avertissement global \code{project.multiple-palettes} (pas de répartition
-    en paires Amiga, pas d'affectation des canaux des sprites attachés) ; la
+    en paires Amiga, pas d'affectation des canaux des sprites attachés,
+    \code{BPLCON4} supposé à \hex{\$0011} sur l'AGA) ; la
     combinaison OU MSX2 suit la règle d'openMSX pour le cas non documenté
     (section~\ref{sec:msx2-or}) et le bit CC n'est pas écrit dans \code{.col}
     (indiqué dans le manifeste) ; bits EC et IC non gérés ; les contraintes de
@@ -167,22 +170,26 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
     rotation, ni sprites relatifs du Next ; FLASH Spectrum non géré ;
     Thomson : dans un groupe 8×1 touché par un sprite, les pixels
     transparents prennent les couleurs du sprite (limite matérielle
-    documentée) ;
+    documentée) ; Oric : attributs série non modélisés dans le dessin (deux
+    couleurs logiques, attributs à la charge du programme, ADR-026) ;
   \item conversion sans rééchantillonnage du ratio de pixel ;
   \item routines assembleur masquées, sans découpage : Z80 (Spectrum : au
     caractère près en $x$ ; CPC : à l'octet près ; SAM : à 2~pixels près),
-    68000 (Atari ST/STE : au pixel près, 16~pixels de marge à droite) et 6809
-    (Thomson : à 8 ou 4~pixels près) ; les machines à sprites matériels ont des
-    programmes d'exemple (cartouches MSX et CPC Plus, \code{.nex} du Next) mais
-    pas de routine réutilisable ; le bloc d'amorçage Amiga n'est pas un
-    export ;
-  \item vérification en émulateur sur un projet de test par mode ; TI-99/4A et
-    TO7 d'origine non émulés ; STE vérifié en basse résolution seulement ;
+    68000 (Atari ST/STE : au pixel près, 16~pixels de marge à droite), 6809
+    (Thomson : à 8 ou 4~pixels près) et 6502 (Oric : à la cellule de
+    6~pixels près) ; les machines à sprites matériels ont des programmes
+    d'exemple (cartouches MSX et CPC Plus, \code{.nex} du Next) mais pas de
+    routine réutilisable ; les blocs d'amorçage Amiga (OCS et AGA) ne sont
+    pas des exports ;
+  \item vérification en émulateur sur un projet de test par mode (quatre des
+    six modes AGA) ; TI-99/4A, TO7 d'origine et Oric-1 non émulés ; STE
+    vérifié en basse résolution seulement ;
     \code{zx-scr}, \code{pc-raw} et générateurs de code vérifiés par
     vecteurs ou compilation seulement ; aucune vérification sur matériel réel ;
-    \crate{sprite-verify} dépend d'une session X11, du focus des fenêtres,
-    d'émulateurs et de ROM (TOS) installés hors de Cargo, et pour dcmoto de
-    wine, de Xephyr et des positions de ses menus ;
+    \crate{sprite-verify} dépend d'une session X11,
+    d'émulateurs et de ROM (TOS, Kickstart 1.3 et 3.x, ROM Atmos) installés
+    hors de Cargo, de Xephyr pour toutes les cibles, et pour dcmoto de wine et
+    des positions de ses menus ;
   \item interface uniquement en français, chaînes écrites en dur dans le code
     (pas de mécanisme d'internationalisation) ;
   \item pas d'intégration continue (section~\ref{sec:ci}).
@@ -290,36 +297,18 @@ TI-99/4A, alors que seul le MSX1 avait été émulé ; la méthode
 \code{Exporter::status\_for} donne désormais \code{TestedByVectors} pour
 \code{ti99} (test \code{status\_depends\_on\_the\_verified\_machine}).
 
-Constatés pendant la rédaction du manuel du jalon~4, \textbf{non corrigés}
-(la mise à jour de ce manuel n'a modifié ni le code ni les autres documents ;
-à reprendre) :
-
-\begin{enumerate}[resume]
-  \item \textbf{Commentaires de module en retard} : celui de
-    \fichier{native/mod.rs} liste les décodeurs inverses sans ceux de
-    l'Atari (\code{decode\_frame}) et du Next (\code{decode\_pattern}) et ne
-    dit pas que le Thomson n'en a pas ; celui de \fichier{asm.rs} ne décrit
-    que la routine Spectrum (les contrats 68000 et 6809 sont dans les en-têtes
-    des routines) ; celui de \fichier{sprite-verify/src/main.rs} ne cite ni
-    les cibles \code{atari}, \code{next}, \code{thomson} ni leurs prérequis.
-  \item \textbf{Descriptions de crates} : la \code{description} de
-    \fichier{sprite-formats/Cargo.toml} ne cite ni le SAM ni les machines du
-    jalon~4, celle de \fichier{sprite-verify/Cargo.toml} ni Hatari, ni
-    CSpect, ni dcmoto.
-  \item \textbf{Description de \code{atari-asm}} : elle annonce une
-    vérification \enquote{ST, TOS 1.02}, alors que la cible \code{atari}
-    exécute le même programme sur STE (TOS 2.06), comme le dit
-    \code{atari-planar}.
-  \item \textbf{Documents} : dans \fichier{verification.md}, la section
-    \enquote{Vérifications en émulateur (jalons 2 et 3)} et son introduction
-    (liste des cibles) n'ont pas été renommées ni complétées alors que le
-    tableau contient les lignes du jalon~4 ; dans \fichier{README.md}, le titre
-    \enquote{État actuel (jalon 3)}, la ligne \crate{sprite-verify}
-    (\enquote{Fuse et VICE}) de l'arborescence, les limites (routines
-    \enquote{Z80}, TO7 non cité parmi les exports non émulés) et la feuille de
-    route (Next, Thomson et Atari encore annoncés pour le jalon~4) sont en
-    retard sur le tableau des machines.
-\end{enumerate}
+Constatés pendant la rédaction du manuel du jalon~4 et lors de sa mise à
+jour pour l'Amiga AGA et l'Oric, puis \textbf{corrigés} : commentaires de
+module de \fichier{native/mod.rs} (décodeurs inverses Atari, Next, AGA,
+SAM ; modèle d'écran pour Thomson et Oric) et de \fichier{asm.rs} (liste
+des routines et programmes d'exemple Z80, 68000, 6809, 6502), commentaire
+de \fichier{sprite-verify/src/main.rs} (toutes les cibles, Xephyr),
+descriptions des crates \crate{sprite-verify} (Oricutron) et
+\crate{sprite-formats} (Oric), description de \code{atari-asm} (ST et
+STE), liste des cibles de \fichier{verification.md}, et dans le
+\fichier{README.md} l'arborescence, les limites (18 profils, 15 familles ;
+routines Z80, 68000, 6809 et 6502) et la feuille de route (jalon~4 fait,
+jalon~5 à venir).
 
 \section{Feuille de route}
 \label{sec:roadmap}
@@ -345,23 +334,35 @@ du \textbf{jalon~4} :
   \item Thomson MO5, TO7, TO7/70 et TO8 (attributs 8×1, bitmap~4,
     bitmap~16) : format à deux banques, routine 6809 en deux passes,
     cartouches MEMO5/MEMO7 (ADR-024) ;
-  \item vérification de ces exports dans Hatari, CSpect et dcmoto, ce
-    dernier dans un serveur Xephyr isolé ; TO7 d'origine excepté.
+  \item Amiga AGA, sprites de 16, 32 et 64~pixels simples et attachés :
+    six modes (un par largeur \code{FMODE}), structures larges et palette
+    24~bits \code{amiga-aga-sprite} (ADR-025) ;
+  \item Oric-1/Atmos HIRES : sprite encre/papier masqué \code{oric-hires},
+    routine 6502 et cassette \code{.tap} produite par vasm \code{oric-asm}
+    (ADR-026) ;
+  \item vérification de ces exports dans Hatari, CSpect, dcmoto, FS-UAE
+    (A1200, bloc d'amorçage avec \code{DoIO}) et Oricutron (copie privée) ;
+    TO7 d'origine excepté ; tous les émulateurs tournent désormais dans un
+    serveur Xephyr commun (ADR-021).
 \end{itemize}
 
-Restent du jalon~4 annoncé par le \fichier{README.md} :
+Restent pour le jalon~5 annoncé par le \fichier{README.md} :
 
 \begin{description}[style=nextline]
-  \item[Machines] Oric, Amiga AGA, PC MCGA/VGA, Archimedes ; SAM MODE~1 à~3 ;
-    encodeur YJK pour le MSX2+ ; modes logiciels (CPC Plus, MSX2, Amiga), TO9
-    et modes non éditables du TO8, ULA amélioré et Layer~2 du Next, haute
-    résolution et blitter de l'Atari. Plusieurs exigent de nouvelles
-    contraintes (attributs série Oric, YJK 4×1, palettes par ligne).
-  \item[Exports] exemple 68000 Amiga exporté (le bloc d'amorçage de
-    \crate{sprite-verify} reste interne).
+  \item[Machines] PC MCGA/VGA, Archimedes ; SAM MODE~1 à~3 ; encodeur YJK
+    pour le MSX2+ ; modes logiciels (CPC Plus, MSX2, Amiga OCS/ECS et AGA,
+    HAM8), sprites AGA haute résolution (SPRES, SSCAN2), TO9 et modes non
+    éditables du TO8, ULA amélioré et Layer~2 du Next, haute résolution et
+    blitter de l'Atari. Plusieurs exigent de nouvelles contraintes (YJK 4×1,
+    palettes par ligne) ; un sprite Oric multicolore modélisant les
+    attributs série reste possible (ADR-026 l'a écarté pour l'instant).
+  \item[Exports] exemple 68000 Amiga exporté, OCS et AGA (les blocs
+    d'amorçage de \crate{sprite-verify} restent internes) ; copies
+    prédécalées pour l'Oric (position au pixel).
   \item[Vérification] TO7 d'origine (envoi d'une touche à wine dans Xephyr,
     ou autre émulateur), STE en moyenne résolution, TI-99/4A dans un émulateur
-    dédié ; instantanés pour vérification manuelle dans Retro Virtual Machine.
+    dédié, modes AGA attachés de 16 et 32~pixels, Oric-1 (ROM 1.0) ;
+    instantanés pour vérification manuelle dans Retro Virtual Machine.
   \item[Interface] traduction de l'interface (extraction des chaînes
     françaises).
 \end{description}

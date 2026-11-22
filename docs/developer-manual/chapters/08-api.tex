@@ -137,6 +137,22 @@ Points d'attention :
         \code{AtariAsm}, \code{NextSprites}, \code{NextNex},
         \code{ThomsonLinear}, \code{ThomsonAsm}.
     \end{itemize}
+    Ajouts de la fin du jalon~4 (Amiga AGA et Oric) :
+    \begin{itemize}
+      \item \code{sprite\_hardware::profiles::amiga::aga} : \code{MODES},
+        \code{layout}, \code{fmode\_sprite\_bits} ;
+        \code{profiles::oric} : \code{PALETTE}, \code{MODES},
+        \code{decode\_cell} ;
+      \item \code{sprite\_formats::native::amiga} :
+        \code{aga\_control\_words}, \code{AGA\_DEFAULT\_HSTART35},
+        \code{encode\_sprite\_aga}, \code{encode\_attached\_aga},
+        \code{decode\_sprite\_aga}, \code{encode\_palette\_aga} ;
+        \code{native::oric} : \code{encode\_frame} ;
+      \item \code{sprite\_formats::asm} : \code{ORIC\_DRAW\_MASKED},
+        \code{OricExample}, \code{oric\_example\_tap} ;
+      \item \code{sprite\_formats::export} : \code{AmigaAgaSprites},
+        \code{OricHires}, \code{OricAsm}.
+    \end{itemize}
     L'extrait du listing~\ref{lst:scene-api} (chapitre~\ref{chap:modele})
     montre la création, la validation et le rendu d'une scène.
 \end{itemize}

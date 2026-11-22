@@ -1,0 +1,292 @@
+\chapter{Tutoriel 7 : une fusée masquée sur Oric Atmos}
+\label{chap:tuto-oric}
+
+L'Oric-1 (1983) et l'Oric Atmos (1984) sont éditables depuis le jalon~4 en
+mode HIRES (240×200 pixels) \cite{oric-atmos-manual,oric-defence}. Ils n'ont
+pas de sprites matériels, et leurs couleurs dépendent d'\textbf{attributs
+série} placés dans la ligne d'écran elle-même
+(section~\ref{sec:oric-cellules}). Ce tutoriel dessine une petite fusée de
+12×16 pixels en encre, papier et transparent, l'exporte avec la routine 6502
+fournie, assemble la cassette d'exemple avec vasm et explique comment la
+charger dans l'émulateur Oricutron.
+
+\begin{verif}[Niveau de vérification]
+Les deux exports de l'Oric, \id{oric-hires} et \id{oric-asm}, sont
+\enquote{validés par émulateur} : l'outil \id{sprite-verify} assemble la
+cassette d'exemple, la fait charger par Oricutron 1.2 \cite{oricutron}
+(Atmos, ROM 1.1b) avec des attributs d'encre et de papier qui changent
+d'une ligne à l'autre et un sprite de 18×16 pixels en trois positions, puis
+compare l'écran capturé, pixel par pixel, à l'écran attendu : 0 pixel
+différent sur 240×200 (section~\ref{sec:verif-emulateur}). Ils n'ont pas été
+vérifiés sur une machine réelle, ni sur un Oric-1 émulé (seule la ROM de
+l'Atmos a été utilisée). Pour ce manuel, les commandes \lstinline{sprite-cli}
+et l'assemblage par vasm reproduits ci-dessous ont été réellement exécutés ;
+le chargement dans Oricutron décrit à la fin \textbf{n'a pas été exécuté}
+pendant la rédaction (il correspond à ce que fait \id{sprite-verify}).
+\end{verif}
+
+\section{Créer le projet}
+
+\menu{Fichier}{Nouveau…}, machine \ui{Oric-1 / Atmos}, mode \ui{Logiciel,
+HIRES 240×200 (encre/papier de la ligne, cellules de 6 pixels)}
+(\id{oric/sw-hires}). La règle de taille rappelée à côté du champ est
+\enquote{largeur multiple de 6, max 240×200} ; la taille proposée est 12×16.
+Gardez \textbf{12×16}, nommez le projet \enquote{fusee} et cliquez sur
+\ui{Créer}.
+
+Pourquoi un multiple de 6 ? Chaque octet de l'écran HIRES couvre une
+\textbf{cellule} de 6 pixels : un sprite de 12 pixels de large occupe deux
+cellules par ligne, que la routine recopie octet par octet. La grille bleue
+du canevas a un pas de 6×1 : chaque colonne de la grille est une cellule.
+Une largeur différente est signalée par \id{sprite.size} ; l'export la
+refuse.
+
+\section{Deux couleurs logiques : papier et encre}
+
+La palette d'un sprite Oric n'a que \textbf{deux entrées} :
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+  \toprule
+  Index & Rôle & Couleur d'aperçu par défaut \\
+  \midrule
+  0 & papier (bit de pixel à 0) & noir \\
+  1 & encre (bit de pixel à 1) & blanc \\
+  \bottomrule
+\end{tabular}
+\end{center}
+Ces couleurs sont celles d'un début de ligne HIRES (encre blanche, papier
+noir). Elles ne servent qu'à l'\textbf{aperçu} : l'export n'écrit aucune
+palette, car sur la machine le sprite prend l'encre et le papier que les
+attributs de la ligne définissent là où il est affiché. Pour prévisualiser
+le programme d'exemple, qui met une encre jaune en début de ligne, vous
+pouvez remplacer le blanc de l'entrée~1 par le jaune (\kbd{Maj}+clic sur la
+pastille, couleur \enquote{jaune} parmi les 8 de l'Oric) : cela ne change
+pas les données exportées.
+
+\begin{attention}[Le papier n'est pas transparent]
+L'index~0 (papier) est opaque : il efface les pixels du décor sous le
+sprite et les remplace par la couleur de papier de la ligne. La
+transparence est un \textbf{masque binaire}, indépendant de la couleur,
+comme sur le SAM Coupé ou l'Atari ST.
+\end{attention}
+
+\section{Dessiner en encre, papier et transparent}
+
+Le sprite neuf est rempli de papier (index~0) opaque, sans masque :
+\begin{enumerate}
+  \item outil \ui{Remplissage} (\kbd{F}), clic \textbf{droit} dans le
+    sprite : l'encre droite étant la transparence, tout le fond devient
+    transparent (damier) et la frame reçoit un masque ;
+  \item avec l'index~1 (encre) en encre gauche, dessinez au pinceau
+    (\kbd{B}) la silhouette de la fusée : une pointe de 2 pixels en haut,
+    un corps de 6 pixels de large, des ailerons en bas
+    (figure~\ref{fig:oric-fusee}) ;
+  \item avec l'index~0 (papier) en encre gauche, percez un hublot de
+    2 pixels en haut du corps et une fenêtre de 4 pixels au milieu : ces
+    pixels seront \emph{opaques} et prendront la couleur de papier de la
+    ligne, alors que le fond, transparent, laissera voir le décor.
+\end{enumerate}
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[x=0.32cm,y=0.32cm]
+    % 0 = transparent, 1 = encre, 2 = papier (même dessin que fusee.png).
+    \foreach \ligne [count=\y from 0] in {
+      {0,0,0,0,0,1,1,0,0,0,0,0},
+      {0,0,0,0,1,1,1,1,0,0,0,0},
+      {0,0,0,0,1,2,2,1,0,0,0,0},
+      {0,0,0,1,1,2,2,1,1,0,0,0},
+      {0,0,0,1,1,1,1,1,1,0,0,0},
+      {0,0,0,1,2,2,2,2,1,0,0,0},
+      {0,0,0,1,2,1,1,2,1,0,0,0},
+      {0,0,0,1,2,2,2,2,1,0,0,0},
+      {0,0,0,1,1,1,1,1,1,0,0,0},
+      {0,0,0,1,1,1,1,1,1,0,0,0},
+      {0,0,1,1,1,1,1,1,1,1,0,0},
+      {0,1,1,0,1,1,1,1,0,1,1,0},
+      {0,1,0,0,1,1,1,1,0,0,1,0},
+      {0,0,0,0,1,0,0,1,0,0,0,0},
+      {0,0,0,1,1,0,0,1,1,0,0,0},
+      {0,0,0,1,0,0,0,0,1,0,0,0}} {
+      \foreach \v [count=\x from 0] in \ligne {
+        \ifnum\v=1 \fill[yellow!90!orange] (\x,-\y) rectangle ++(1,-1);\fi
+        \ifnum\v=2 \fill[black] (\x,-\y) rectangle ++(1,-1);\fi
+        \draw[gray!50] (\x,-\y) rectangle ++(1,-1);
+      }
+    }
+    \draw[blue!60,thick] (0,0) rectangle (12,-16);
+    \draw[blue!60,thick] (6,0) -- (6,-16);
+    \node[anchor=west,font=\scriptsize,align=left] at (13,-3)
+      {jaune : encre (index 1)\\ noir : papier (index 0)\\ blanc : transparent (masque)};
+    \node[anchor=west,font=\scriptsize,align=left] at (13,-9)
+      {trait bleu : limite des deux cellules\\ de 6 pixels de chaque ligne};
+  \end{tikzpicture}
+  \caption[La fusée du tutoriel Oric]{La fusée du tutoriel, 12×16 pixels :
+    deux cellules HIRES par ligne. L'encre est montrée en jaune, comme dans
+    le programme d'exemple ; le papier opaque en noir ; le blanc est
+    transparent.}
+  \label{fig:oric-fusee}
+\end{figure}
+
+Il n'y a \textbf{aucune contrainte locale} à respecter dans le dessin : avec
+deux couleurs logiques, chaque cellule est toujours représentable. Le
+validateur contrôle la palette (deux entrées au plus, parmi les 8 couleurs
+de l'Oric), les index (0 ou 1) et la taille. Enregistrez le projet
+(\kbd{Ctrl+S}).
+
+Le même projet peut être obtenu en ligne de commande à partir d'une image
+PNG de 12×16 pixels dessinée en blanc (encre), noir (papier) et
+transparent ; sortie réelle :
+\begin{lstlisting}
+$ sprite-cli import-png fusee.png --machine oric --mode sw-hires fusee.rsprite
+0 erreur(s) de conformité après import
+projet créé : fusee.rsprite
+$ sprite-cli validate fusee.rsprite
+0 erreur(s), 0 avertissement(s)
+$ sprite-cli exporters fusee.rsprite
+png-atlas      Planche PNG + métadonnées TXT/JSON                           générique
+oric-hires     Oric-1/Atmos : sprite HIRES masqué (cellules de 6 pixels)    validé par émulateur
+oric-asm       Oric-1/Atmos : routine 6502 d'affichage masqué (vasm) + cassette .tap d'exemple validé par émulateur
+code-c         Code C/C++ : données natives + fonction d'accès (en-tête .h) validé par tests (vecteurs)
+code-rust      Code Rust : données natives + fonction d'accès (module .rs)  validé par tests (vecteurs)
+code-python    Code Python : données natives + fonction d'accès (module .py) validé par tests (vecteurs)
+\end{lstlisting}
+
+\section{Exporter les données (\id{oric-hires})}
+
+\ui{Exporter…}, puis \ui{Oric-1/Atmos : sprite HIRES masqué (cellules de
+6 pixels) --- validé par émulateur}. Sortie réelle de la commande
+équivalente :
+\begin{lstlisting}
+$ sprite-cli export fusee.rsprite --format oric-hires --out donnees
+donnees/fusee_fusee.ohr (64 octets)
+donnees/fusee.manifest.txt (1120 octets)
+\end{lstlisting}
+Le fichier \fichier{<nom>\_<sprite>.ohr} contient, pour chaque frame et
+chaque ligne, les octets de \textbf{masque} de la ligne (un par cellule)
+puis ses octets de \textbf{données}. Pour la fusée : 2 cellules × 2 octets
+× 16 lignes = \textbf{64 octets par frame}. Les 16 premiers octets
+(lignes 0 à 3), lus par \texttt{xxd} :
+\begin{lstlisting}
+00000000: be9f 4160 bc8f 4370 bc8f 4250 b887 4658  ..A`..Cp..BP..FX
+\end{lstlisting}
+Ligne~0 (\texttt{.....XX.....}) : masques \texttt{\$BE}, \texttt{\$9F},
+données \texttt{\$41}, \texttt{\$60}. Dans la cellule~0, les cinq premiers
+pixels sont transparents (bits 5 à 1 du masque à~1, plus le bit~7 qui
+conserve l'inversion vidéo de l'écran : \texttt{1011 1110}) et le sixième
+est de l'encre (bit~0 de la donnée, plus le bit~6 qui fait de l'octet une
+donnée : \texttt{0100 0001}). La figure~\ref{fig:oric-hires} montre cette
+ligne à l'écran. Ligne~2 (\texttt{....XooX....}) : \texttt{\$BC \$8F \$42
+\$50} ; les deux pixels de papier du hublot sont opaques (bits de masque à
+0) et à 0 dans la donnée.
+
+Extrait réel du manifeste :
+\begin{lstlisting}
+exporteur   : Oric-1/Atmos : sprite HIRES masqué (cellules de 6 pixels) (oric-hires)
+statut      : validé par émulateur
+…
+## Contenu
+fusee_fusee.ohr : « fusee » 12×16, 2 cellule(s) par ligne, 64 octets par frame
+\end{lstlisting}
+
+\section{Exporter la routine et la cassette d'exemple (\id{oric-asm})}
+
+\ui{Exporter…}, puis \ui{Oric-1/Atmos : routine 6502 d'affichage masqué
+(vasm) + cassette .tap d'exemple}. Sortie réelle :
+\begin{lstlisting}
+$ sprite-cli export fusee.rsprite --format oric-asm --out export
+export/oric_draw.s (1520 octets)
+export/fusee.ohr (64 octets)
+export/exemple.s (3253 octets)
+export/fusee.manifest.txt (1195 octets)
+\end{lstlisting}
+\begin{itemize}
+  \item \fichier{oric\_draw.s} : la routine \id{oric\_draw\_masked} (6502,
+    syntaxe \texttt{vasm6502\_oldstyle}). Paramètres en page zéro :
+    \texttt{\$F0}/\texttt{\$F1} = données d'une frame, \texttt{\$F2}/\texttt{\$F3}
+    = adresse écran (\texttt{\$A000} + 40 × ligne + cellule), \texttt{\$F4} =
+    largeur en cellules, \texttt{\$F5} = hauteur ; détruit \texttt{A},
+    \texttt{Y} et \texttt{\$F0}--\texttt{\$F9} (section~\ref{sec:exemples}) ;
+  \item \fichier{fusee.ohr} : la première frame, au format \id{oric-hires} ;
+  \item \fichier{exemple.s} : un programme complet qui inclut une copie de
+    la routine et les données ; le manifeste le résume :
+\end{itemize}
+\begin{lstlisting}
+exemple.s : « fusee », frame 0, ligne 60, cellule 10 ; encre jaune (attribut 3 en cellule 0), papier noir.
+\end{lstlisting}
+Le début de \fichier{exemple.s} est l'en-tête de la cassette, écrit en
+directives vasm : synchronisation \texttt{\$16} × 4, \texttt{\$24}, type
+\texttt{\$80} (code machine), \texttt{\$C7} (démarrage automatique),
+dernière adresse \emph{incluse}, adresse de départ, nom ; \texttt{rorg}
+place ensuite le code en \texttt{\$0500} :
+\begin{lstlisting}
+        org $0000
+        byte $16,$16,$16,$16,$24,0,0,$80,$C7
+        byte >(fin-1),<(fin-1),>start,<start,0
+        byte "SPRITES",0
+        rorg $0500
+start:  sei
+\end{lstlisting}
+Le programme remplit l'écran HIRES de \texttt{\$40} (papier), écrit
+l'attribut~3 (encre jaune) dans la cellule~0 de chacune des 200 lignes,
+met les trois lignes de texte en papier noir, passe en HIRES en écrivant
+\texttt{\$1E} en \texttt{\$BFDF}, affiche la fusée en ligne~60, cellule~10,
+puis boucle indéfiniment.
+
+\paragraph{Assembler.} Dans le répertoire d'export, avec vasm 1.9a
+\cite{vasm} (sortie réelle) :
+\begin{lstlisting}
+$ vasm6502_oldstyle -Fbin -o exemple.tap exemple.s
+vasm 1.9a (c) in 2002-2022 Volker Barthelmann
+vasm 6502 cpu backend 0.10 (c) 2002,2006,2008-2012,2014-2021 Frank Wille
+vasm oldstyle syntax module 0.16a (c) 2002-2022 Frank Wille
+vasm binary output module 2.1 (c) 2002-2021 Volker Barthelmann and Frank Wille
+
+seg0(acrwx1):            267 bytes
+\end{lstlisting}
+\fichier{exemple.tap} (267 octets) est directement une cassette Oric : ses
+premiers octets sont \texttt{16 16 16 16 24 00 00 80 C7 05 F4 05 00 00},
+suivis du nom \texttt{SPRITES} et d'un octet nul (22 octets d'en-tête), puis
+des 245 octets du programme, de \texttt{\$0500} à \texttt{\$05F4}.
+
+\paragraph{Charger dans Oricutron.} Oricutron \cite{oricutron} a besoin de
+la ROM de l'Atmos (\fichier{basic11b.rom}) dans son dossier
+\fichier{roms/}. La vérification de l'éditeur l'a lancé ainsi, sur une
+cassette du même générateur (commande non exécutée pour ce tutoriel ; les
+options d'affichage utilisées par l'outil sont omises) :
+\begin{lstlisting}
+$ oricutron --machine atmos exemple.tap
+\end{lstlisting}
+Oricutron insère la cassette et tape \texttt{CLOAD""} ; le programme démarre
+seul (octet \texttt{\$C7} de l'en-tête). D'après le programme (son générateur est
+celui que \id{sprite-verify} a exécuté dans Oricutron, avec d'autres
+paramètres ; aucune capture n'a été faite pour ce tutoriel), l'écran est noir et la fusée
+apparaît en jaune à 60 lignes du haut et 60 pixels du bord gauche
+(10 cellules × 6) ; les pixels de papier du hublot et de la fenêtre sont
+noirs, et la cellule~0 de chaque ligne, qui porte l'attribut, reste noire.
+Sur une vraie machine, le même fichier se charge par \texttt{CLOAD""} depuis
+un lecteur de cassettes ou une interface qui lit les \fichier{.tap} (non
+vérifié).
+
+\section{Ce qui reste à la charge du programme}
+
+\begin{itemize}
+  \item \textbf{Les couleurs.} Le programme place les attributs d'encre
+    (0--7) et de papier (16--23) de chaque ligne que le sprite traverse ; un
+    attribut coûte une cellule, affichée en papier. Pour une fusée de deux
+    couleurs différentes du décor, réservez par exemple une cellule
+    d'attribut à gauche du sprite et une à droite pour revenir aux couleurs
+    du décor.
+  \item \textbf{Ne pas recouvrir un attribut.} La routine écrit
+    \texttt{(écran AND masque) OR donnée} : sur une cellule d'attribut, le
+    résultat devient une cellule de données et la couleur du reste de la
+    ligne change. Choisissez la cellule de départ en conséquence (le
+    programme d'exemple commence en cellule~10, loin de l'attribut de la
+    cellule~0).
+  \item \textbf{La position.} Le sprite se place à la cellule près
+    (6 pixels) ; un déplacement plus fin exigerait des copies décalées du
+    sprite, que l'éditeur ne produit pas. La routine ne découpe pas aux
+    bords de l'écran.
+  \item \textbf{Le fond.} Pour effacer le sprite, le programme recopie le
+    décor qu'il a sauvegardé ; la routine ne le fait pas.
+\end{itemize}

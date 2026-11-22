@@ -106,19 +106,55 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     \texttt{E} est une colonne de caractère (0–31), pas une abscisse en
     pixels ; les attributs ne correspondent aux blocs du sprite que si
     \texttt{D} est multiple de 8. La routine ne découpe pas un sprite qui
-    sort de l'écran. Les routines CPC, SAM Coupé, Atari et Thomson ne
-    découpent pas non plus.
+    sort de l'écran. Les routines CPC, SAM Coupé, Atari, Thomson et Oric
+    ne découpent pas non plus.
+  \item[Oric : le sprite n'a pas les couleurs de l'aperçu]
+    C'est normal : les deux entrées de la palette (papier, encre) ne servent
+    qu'à l'aperçu. À l'écran, le sprite prend l'encre et le papier des
+    attributs série de la ligne là où il est affiché ; placez les attributs
+    voulus dans votre programme (section~\ref{sec:oric-attributs}).
+  \item[Oric : la couleur du reste de la ligne change quand le sprite passe]
+    Le sprite a été affiché par-dessus une cellule d'attribut, qui est
+    devenue une cellule de données. Décalez-le d'au moins une cellule, ou
+    réécrivez l'attribut après l'affichage.
+  \item[Oric : l'image est inversée de gauche à droite dans chaque cellule]
+    Le programme suppose que le bit~0 est le pixel de gauche, comme
+    l'indique à tort le manuel de l'Atmos : c'est le bit~5
+    (section~\ref{sec:oric-cellules}).
+  \item[Amiga AGA : le sprite est tronqué ou répété]
+    La largeur programmée dans \texttt{FMODE} (bits 3--2) doit être celle du
+    mode du projet (valeur rappelée par le manifeste), et la structure
+    doit être alignée en mémoire Chip sur 2, 4 ou 8 octets selon la largeur.
+  \item[Amiga AGA : couleurs fausses ou trop sombres]
+    Vérifiez \texttt{BPLCON4} (registres 17 à 31 avec \texttt{\$0011}) et
+    l'ordre d'écriture du fichier \fichier{.pal} : premier mot avec
+    \texttt{BPLCON3.LOCT = 0} (bits forts, recopiés aussi dans les bits
+    faibles), second mot avec \texttt{LOCT = 1} (bits faibles).
   \item[\id{sprite-verify} échoue avec \enquote{outil manquant}]
     Installez l'outil cité (sjasmplus, ImageMagick, xwininfo, xkill,
     Python~3 et l'émulateur de la cible : fuse-sdl et spectrum-roms, x64sc et
     les ROM du C64, cpcec/msxec, openmsx, simcoupe, FS-UAE avec un Kickstart
-    1.3 et vasm ; hatari, hconsole et une image TOS ; mono et CSpect ; wine,
-    Xephyr, dcmoto et vasm6809\_oldstyle) et lancez la commande dans une
-    session graphique (section~\ref{sec:verif-emulateur}). Les messages
-    \enquote{image TOS introuvable}, \enquote{dcmoto introuvable} ou
-    \enquote{vasm6809\_oldstyle introuvable} indiquent la variable
-    d'environnement à définir (\texttt{ATARI\_TOS}, \texttt{DCMOTO},
-    \texttt{VASM6809}).
+    1.3 (et 3.x pour l'A1200) et vasm ; hatari, hconsole et une image TOS ;
+    mono et CSpect ; wine, dcmoto et vasm6809\_oldstyle ; Oricutron, la ROM
+    \fichier{basic11b.rom} et vasm6502\_oldstyle) ainsi que \texttt{Xephyr},
+    nécessaire à toutes les cibles, et lancez la commande dans une session
+    graphique (section~\ref{sec:verif-emulateur}). Les messages
+    \enquote{image TOS introuvable}, \enquote{dcmoto introuvable},
+    \enquote{Oricutron introuvable} ou \enquote{vasm6809\_oldstyle
+    introuvable} indiquent la variable d'environnement à définir
+    (\texttt{ATARI\_TOS}, \texttt{DCMOTO}, \texttt{ORICUTRON},
+    \texttt{VASM6809}, \texttt{VASM6502}, \texttt{AMIGA\_KICKSTART\_AGA}).
+  \item[\id{sprite-verify} : \enquote{Xephyr : \ldots} ou \enquote{Xephyr ne démarre pas}]
+    Le serveur X imbriqué dans lequel tournent tous les émulateurs est
+    absent ou ne démarre pas : installez \texttt{xserver-xephyr} (Debian,
+    Ubuntu), vérifiez que la session graphique est accessible
+    (\texttt{DISPLAY}), ou désignez un affichage existant par
+    \texttt{SPRITE\_VERIFY\_DISPLAY}.
+  \item[\id{sprite-verify oric} : \enquote{ROM basic11b.rom introuvable}]
+    Placez \fichier{basic11b.rom} dans le dossier \fichier{roms/}
+    d'Oricutron, ou un \fichier{.jar} de JOric qui la contient dans
+    \fichier{\textasciitilde/Emulations/Oric/} (extraction par
+    \texttt{unzip}, dans la copie privée de \fichier{target/verify-cache/oric/}).
   \item[\id{sprite-verify atari} : \enquote{STE non vérifié}]
     Hatari exige une TOS $\geq$ 1.06 (ou EmuTOS) pour la machine STE.
     Placez une telle image dans \fichier{\textasciitilde/Emulations/Atari/}
@@ -127,9 +163,7 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
   \item[\id{sprite-verify thomson} : le TO7 n'est pas vérifié]
     C'est attendu : la cartouche du TO7 d'origine ne démarre qu'après une
     touche du menu, que le clavier simulé ne transmet pas à wine dans
-    Xephyr. Ce modèle reste \enquote{validé par tests (vecteurs)}. Pour la cible \id{sam}, laissez le
-    focus à la fenêtre de SimCoupe : la capture est déclenchée par une touche
-    envoyée à la fenêtre active.
+    Xephyr. Ce modèle reste \enquote{validé par tests (vecteurs)}.
   \item[MSX2 : le sprite combiné (case \ui{OU}) disparaît sur certaines lignes]
     C'est la règle appliquée (celle d'openMSX) : sur une ligne sans sprite
     non combiné plus prioritaire, le sprite combiné n'est pas affiché. Placez
@@ -280,16 +314,18 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
 \label{sec:limitations}
 
 \begin{itemize}
-  \item \textbf{Treize familles éditables} : PC moderne, ZX Spectrum, ZX
+  \item \textbf{Quinze familles éditables} : PC moderne, ZX Spectrum, ZX
     Spectrum Next (sprites matériels), Commodore~64 (sprites matériels),
     Amstrad CPC (modes 0, 1, 2), MSX1, TI-99/4A, MSX2, CPC Plus, Amiga
-    OCS/ECS (sprites matériels simples et attachés), SAM Coupé (MODE~4),
-    Atari ST/STE (basse et moyenne résolution) et Thomson (MO5, TO7,
-    TO7/70, TO8). Toutes les autres familles ont le statut
+    OCS/ECS (sprites matériels simples et attachés), Amiga AGA (sprites de
+    16, 32 et 64 pixels, simples et attachés), SAM Coupé (MODE~4), Atari
+    ST/STE (basse et moyenne résolution), Oric-1/Atmos (HIRES) et Thomson
+    (MO5, TO7, TO7/70, TO8). Les huit autres familles ont le statut
     \enquote{prévue} (non éditables, non exportables).
   \item \textbf{Modes non éditables des machines prises en charge} :
     TI-99/4A (modes bitmap), MSX2 (SCREEN 5 à 8), CPC Plus (modes CPC à
-    palette de 4096 couleurs), Amiga (blitter), SAM Coupé (MODE~1 à 3),
+    palette de 4096 couleurs), Amiga (blitter ; bitplans, HAM8 et sprites
+    haute résolution de l'AGA), SAM Coupé (MODE~1 à 3),
     Spectrum Next (ULA, Layer~2, tilemap), Atari (haute résolution,
     blitter du STE) et TO8 (640×200, pages superposées) restent
     \enquote{prévus} ; le TO9 aussi.
@@ -315,25 +351,33 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     qui n'a pas été vérifié sur matériel. Le décalage EC et le bit IC ne sont
     pas gérés.
   \item \textbf{Amiga} : pas de réutilisation verticale d'un canal, ni de
-    sprites superhires ou larges (ECS/AGA). L'éditeur ne sait pas quelle
-    paire de canaux un sprite utilisera : c'est à l'auteur de partager les
-    palettes en conséquence. Aucun programme d'exemple n'est exporté pour
-    l'Amiga.
+    sprites superhires (ECS) ou haute résolution (SPRES de l'AGA), ni de
+    doublement de ligne (SSCAN2). L'éditeur ne sait pas quelle paire de
+    canaux un sprite utilisera : c'est à l'auteur de partager les palettes
+    en conséquence. Sur l'AGA, la largeur est celle du mode pour tous les
+    sprites du projet, et l'export suppose \texttt{BPLCON4 = \$0011}.
+    Aucun programme d'exemple n'est exporté pour l'Amiga (OCS/ECS ni
+    AGA).
+  \item \textbf{Oric} : les attributs série ne sont pas modélisés dans le
+    dessin (deux couleurs logiques par sprite, couleurs réelles fixées par
+    le programme) ; position à la cellule près (6 pixels) ; vérifié
+    seulement avec la ROM de l'Atmos (pas sur un Oric-1 émulé).
   \item \textbf{Palette unique non vérifiée} : le CPC Plus (15 couleurs de
     sprites), le MSX2 (palette de 16 couleurs), le SAM Coupé (CLUT),
-    l'Atari, le TO8, le Spectrum Next (palette des sprites) et les sprites
-    attachés de l'Amiga (COLOR17--31) n'ont qu'une palette matérielle, mais l'éditeur accepte plusieurs palettes logiques et
+    l'Atari, le TO8, le Spectrum Next (palette des sprites), l'Amiga AGA
+    et les sprites attachés de l'Amiga (COLOR17--31) n'ont qu'une palette matérielle, mais l'éditeur accepte plusieurs palettes logiques et
     l'export n'écrit que celle du premier sprite.
   \item \textbf{Routines d'affichage} : fournies pour le Spectrum
     (\id{zx-asm}), le CPC (\id{cpc-asm}) et le SAM Coupé (\id{sam-asm}) en
-    Z80 pour sjasmplus, pour l'Atari (\id{atari-asm}) en 68000 et pour les
-    Thomson (\id{thomson-asm}) en 6809, pour vasm ; elles ne découpent pas
+    Z80 pour sjasmplus, pour l'Atari (\id{atari-asm}) en 68000, pour les
+    Thomson (\id{thomson-asm}) en 6809 et pour l'Oric (\id{oric-asm}) en
+    6502, pour vasm ; elles ne découpent pas
     un sprite qui sort de l'écran et ne restaurent pas le décor. Les
     cartouches et programmes \id{msx1-rom}, \id{msx2-rom},
     \id{cpcplus-cpr} et \id{next-nex} sont des démonstrations, pas des
     bibliothèques. Rien n'est fourni pour le C64, le TI-99/4A ni l'Amiga.
-    \id{sam-asm}, \id{atari-asm}, \id{thomson-asm} et \id{cpcplus-cpr}
-    n'exportent que la première frame du premier sprite.
+    \id{sam-asm}, \id{atari-asm}, \id{thomson-asm}, \id{oric-asm} et
+    \id{cpcplus-cpr} n'exportent que la première frame du premier sprite.
   \item \textbf{Scènes} : vérification seulement ; elles ne sont pas
     exportées. Le multiplexage des sprites n'est pas simulé, l'aperçu affiche
     même les sprites qu'une limite par ligne masquerait, et le conflit

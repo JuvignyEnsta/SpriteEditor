@@ -97,11 +97,15 @@ leur succès n'est donc probant que si l'outil est installé.
     \code{openmsx} & 19.1, machines C-BIOS \cite{openmsx} & \crate{sprite-verify msx1}, \code{msx2}, \code{msx2-or} \\
     \code{simcoupe} & 1.2.15 \cite{simcoupe} & \crate{sprite-verify sam} \\
     \code{fsuae.fs-uae} (snap) + Kickstart 1.3 & FS-UAE 3.0.3 \cite{fsuae} & \crate{sprite-verify amiga} \\
-    \code{vasmm68k\_mot} & vasm 1.9a \cite{vasm} & \code{export::tests::atari\_example\_assembles} ; bloc d'amorçage de \crate{sprite-verify amiga}, \crate{sprite-verify atari} \\
+    idem + Kickstart 3.x (40.063, A1200) & FS-UAE 3.0.3 & \crate{sprite-verify aga} \\
+    \code{vasmm68k\_mot} & vasm 1.9a \cite{vasm} & \code{export::tests::atari\_example\_assembles} ; blocs d'amorçage de \crate{sprite-verify amiga} et \code{aga}, \crate{sprite-verify atari} \\
     \code{vasm6809\_oldstyle} & vasm 1.9a & \code{export::tests::thomson\_examples\_assemble} ; \crate{sprite-verify thomson} \\
+    \code{vasm6502\_oldstyle} & vasm 1.9a (module 6502 0.10) & \code{export::tests::oric\_example\_assembles} ; \crate{sprite-verify oric} \\
     \code{hatari} + \code{hconsole} + TOS & Hatari 2.4.1 \cite{hatari}, TOS 1.02 et 2.06 & \crate{sprite-verify atari} \\
     \code{mono} + CSpect & CSpect 4.5.1 \cite{cspect} & \crate{sprite-verify next} \\
-    \code{wine}, \code{Xephyr} + dcmoto & dcmoto 2026.01.14 \cite{dcmoto} & \crate{sprite-verify thomson} \\
+    \code{wine} + dcmoto & dcmoto 2026.01.14 \cite{dcmoto} & \crate{sprite-verify thomson} \\
+    Oricutron + \fichier{basic11b.rom}, \code{unzip} & Oricutron 1.2 (git \code{002279f}) \cite{oricutron} & \crate{sprite-verify oric} (ROM extraite du jar de JOric) \\
+    \code{Xephyr} & X.Org & affichage isolé de \emph{toutes} les cibles de \crate{sprite-verify} (\code{capture::display}) \\
     \code{xwininfo}, \code{import}, \code{xkill} & X11, ImageMagick & capture et fermeture des fenêtres d'émulateur \\
     \code{python3} (\code{ctypes}, libXtst) & système & envoi de touches XTest (\crate{sprite-verify sam}, \code{next}), activation de fenêtre, pilote souris de dcmoto \\
     \bottomrule

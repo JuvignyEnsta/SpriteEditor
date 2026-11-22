@@ -401,7 +401,7 @@ positions de la routine `sam_draw_masked` sont des colonnes d'octets
 
 L'outil `sprite-verify` (`cargo run -p sprite-verify -- <cible>`, cibles
 `spectrum`, `c64`, `cpc`, `cpcplus`, `msx1`, `msx2`, `msx2-or`, `sam`,
-`amiga`, `atari`, `next`, `thomson` ou `all`) exécute les exports dans de vrais émulateurs et compare
+`amiga`, `aga`, `atari`, `next`, `oric`, `thomson` ou `all`) exécute les exports dans de vrais émulateurs et compare
 l'écran pixel par pixel (ou octet par octet) à un modèle indépendant de
 l'écran attendu. Chaque vérification contrôle aussi que les données
 exportées redonnent le dessin (« dessin ↔ données »). Fichiers, captures et
@@ -432,7 +432,7 @@ Ces exports ont le statut « validé par émulateur ». Aucun n'est encore
   capture de fenêtre ne peut plus enregistrer une fenêtre de l'utilisateur
   qui la recouvrirait, et les touches simulées n'atteignent jamais son
   bureau (`SPRITE_VERIFY_DISPLAY` permet de choisir un autre affichage) ;
-  batterie complète rejouée dans Xephyr le 2026-11-22 : 12 cibles réussies ;
+  batterie complète rejouée dans Xephyr le 2026-11-22 : 14 cibles réussies ;
 - SimCoupe, openMSX et Hatari sont lancés avec un `HOME` jetable, FS-UAE
   avec un `base_dir` jetable, dcmoto avec un préfixe wine jetable (la
   configuration de l'utilisateur n'est jamais modifiée) ;

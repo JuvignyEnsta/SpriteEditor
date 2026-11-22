@@ -206,11 +206,56 @@ carrés (basse résolution, ratio approché) ; grille 16×8 ; écran des scènes
     = COLOR17 à COLOR31 ; 4 sprites dans une scène
     (section~\ref{sec:amiga-attache}).
   \item Non géré : réutilisation verticale d'un canal (plusieurs structures
-    enchaînées), sprites larges ECS/AGA, superhires ECS.
+    enchaînées), superhires ECS. Les sprites larges de l'AGA ont leur propre
+    profil (\id{amiga-aga}, ci-dessous).
   \item Exports : \id{png-atlas}, \id{amiga-sprite} (simple et attaché),
     validé par émulateur (FS-UAE 3.0.3, A500, Kickstart 1.3), générateurs de
     code.
   \item Prévu : modes logiciels (blitter).
+\end{itemize}
+
+\subsection{Amiga AGA (\id{amiga-aga}) --- A1200, A4000, CD32}
+
+Six modes de sprites matériels DMA (jalon 4) \cite{aga-spec,winuae} : la
+largeur, fixée par le registre \texttt{FMODE} pour \emph{tous} les sprites,
+est une propriété du mode (section~\ref{sec:aga-concepts}). Hauteur de 1 à
+256 lignes (16 lignes par défaut) ; pixels basse résolution (140~ns),
+affichés carrés ; grille 16×8 ; écran des scènes 320×256 ; aucune limite
+par ligne.
+\begin{center}
+\small
+\begin{tabular}{@{}llll@{}}
+  \toprule
+  Mode & Largeur (\texttt{FMODE}, bits 3--2) & Couleurs & Sprites \\
+  \midrule
+  \id{hw-sprite-16} & 16 (\texttt{\$0000}) & 3 + transparent & 8 \\
+  \id{hw-sprite-32} & 32 (\texttt{\$0004}) & 3 + transparent & 8 \\
+  \id{hw-sprite-64} & 64 (\texttt{\$000C}) & 3 + transparent & 8 \\
+  \id{hw-sprite-attached-16} & 16 (\texttt{\$0000}) & 15 + transparent & 4 paires \\
+  \id{hw-sprite-attached-32} & 32 (\texttt{\$0004}) & 15 + transparent & 4 paires \\
+  \id{hw-sprite-attached-64} & 64 (\texttt{\$000C}) & 15 + transparent & 4 paires \\
+  \bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}
+  \item Couleurs de \textbf{24 bits} (16,7 millions) ; index~0 transparent ;
+    index 1 à 3 = registres partagés par une paire de sprites, 1 à 15 en
+    mode attaché, dans la banque choisie par \texttt{BPLCON4} (registres 17
+    à 31 avec la valeur par défaut \texttt{\$0011}). Palette par défaut :
+    transparent, rouge, noir, crème (simple) ; gris puis couleurs vives
+    (attaché).
+  \item Le code \texttt{FMODE} \texttt{\%10} (32 pixels en mode page) n'est
+    pas proposé : l'émulateur de référence WinUAE n'y lit que le premier mot
+    de chaque long mot.
+  \item Non gérés : sprites haute résolution (SPRES de \texttt{BPLCON3}),
+    doublement de ligne (SSCAN2), positions au quart de pixel (l'export
+    utilise la position par défaut et la routine du jeu réécrit les mots de
+    contrôle), réutilisation verticale d'un canal.
+  \item Exports : \id{png-atlas}, \id{amiga-aga-sprite} (structures et
+    palette 24 bits), validé par émulateur (FS-UAE 3.0.3, A1200, Kickstart
+    40.063), générateurs de code.
+  \item Prévu : modes bitmap AGA (jusqu'à 8 bitplans, HAM8), sprites haute
+    résolution.
 \end{itemize}
 
 \subsection{SAM Coupé (\id{sam-coupe}) --- SAM Coupé (ASIC, ROM 3.0)}
@@ -269,6 +314,36 @@ Sprites \textbf{matériels} du Next (jalon 4)
     palette \fichier{.nxp}) et \id{next-nex} (programme d'exemple), validés
     par émulateur (CSpect 4.5.1), générateurs de code.
   \item Prévu : ULA amélioré, Layer~2, tilemap.
+\end{itemize}
+
+\subsection{Oric-1 et Atmos (\id{oric})}
+
+Un mode, \id{sw-hires} : sprite \textbf{logiciel} masqué en HIRES (jalon 4 ;
+tutoriel au chapitre~\ref{chap:tuto-oric})
+\cite{oric-atmos-manual,oric-defence,oricutron}. Modèles : Oric-1 48K,
+Oric Atmos.
+\begin{itemize}
+  \item Écran 240×200 en \texttt{\$A000}--\texttt{\$BF3F}, 40 octets par
+    ligne, une cellule de 6 pixels par octet, \textbf{bit~5 = pixel de
+    gauche} (le manuel de l'Atmos dit bit~0 : corrigé) ; pixels carrés ;
+    grille 6×1 (section~\ref{sec:oric-cellules}).
+  \item Deux couleurs \textbf{logiques} : index~0 = papier, index~1 = encre ;
+    les couleurs réelles (8 couleurs pures : noir, rouge, vert, jaune, bleu,
+    magenta, cyan, blanc) viennent des attributs série de la ligne, placés
+    par le programme (section~\ref{sec:oric-attributs}). Palette d'aperçu
+    par défaut : noir, blanc.
+  \item Transparence par masque logiciel ; aucune contrainte locale dans le
+    dessin ; largeur multiple de 6, au plus 240×200 ; 12×16 par défaut ;
+    position par cellules de 6 pixels.
+  \item Pas de sprites matériels : les scènes ne vérifient que les
+    références des placements.
+  \item Exports : \id{png-atlas}, \id{oric-hires} (masque + données) et
+    \id{oric-asm} (routine 6502 \id{oric\_draw\_masked} et cassette
+    \fichier{.tap} d'exemple), validés par émulateur (Oricutron 1.2, Atmos),
+    générateurs de code.
+  \item Non gérés : modèle explicite des attributs dans le dessin (sprite
+    multicolore avec cellules d'attribut), positions au pixel près (copies
+    décalées), modes texte (TEXT, LORES).
 \end{itemize}
 
 \subsection{Atari ST (\id{atari-st}) et Atari STE (\id{atari-ste})}
@@ -365,8 +440,9 @@ TO8).
 Les familles suivantes sont citées par le cahier d'inception
 \cite{inception}. Elles apparaissent dans les listes avec la mention
 \enquote{(prévue)} mais n'ont aucune règle d'édition ni aucun export. Pour le
-TI-99/4A, le MSX2, le CPC Plus, l'Amiga OCS/ECS et le Spectrum Next, seuls
-les sprites matériels sont éditables ; pour le SAM Coupé seul le MODE~4,
+TI-99/4A, le MSX2, le CPC Plus, l'Amiga OCS/ECS et AGA et le Spectrum
+Next, seuls les sprites matériels sont éditables ; pour l'Oric seul le mode
+HIRES ; pour le SAM Coupé seul le MODE~4,
 pour l'Atari ST/STE les basse et moyenne résolutions et pour le TO8 les
 modes attributs, bitmap~4 et bitmap~16 ; leurs autres modes restent
 prévus. Les
@@ -383,7 +459,7 @@ cahier, sont consignées dans \fichier{docs/hardware/verification.md}.
   \midrule\endhead
   SAM Coupé & MODE~4 éditable (jalon 3) ; MODE~1 à 3 prévus ; \enquote{259×192} du cahier corrigé en 256×192. & \cite{wiki-sam,worldofsam,sam-techman} \\
   ZX Spectrum Next & sprites matériels 8 et 4 bits éditables (jalon 4) ; Layer~2, ULA amélioré et tilemap prévus. & \cite{specnext-sprites,specnext-layer2,specnext-palettes,specnext-video} \\
-  Oric-1 / Atmos & HIRES 240×200, 2 couleurs par cellule 6×1, attributs série. & \cite{oric-defence} \\
+  Oric-1 / Atmos & HIRES éditable (jalon 4) : 2 couleurs logiques par cellule 6×1, attributs série laissés au programme ; bit~5 = pixel de gauche (correction du manuel de l'Atmos). & \cite{oric-defence,oric-atmos-manual} \\
   Thomson TO7, MO5, TO8, TO9 & MO5, TO7, TO7/70 et 3 modes du TO8 éditables (jalon 4) ; TO9/TO9+ et autres modes du TO8 prévus ; TO8 et TO9 ont les mêmes 8 modes. & \cite{wiki-to7,wiki-mo5,wiki-to8,wiki-to9} \\
   Enterprise 64/128 & mode attributs en cellules 8×1 (et non 8×8). & \cite{wiki-enterprise,nick-gist} \\
   DAI & résolution choisie par ligne ; 528×240 non confirmé. & \cite{dai-pcrm} \\
@@ -393,7 +469,7 @@ cahier, sont consignées dans \fichier{docs/hardware/verification.md}.
   MSX2+ & YJK : 19\,268 couleurs, pas 16 millions. & \cite{grauw-yjk} \\
   MSX turbo R & pas de 512×512 en 256 couleurs. & \cite{wiki-turbor} \\
   Amiga OCS/ECS & sprites matériels éditables (jalon 2), sprites attachés (jalon 3) ; blitter prévu. & \cite{amigaos-sprites,amiga-hrm} \\
-  Amiga AGA & sprites de 16/32/64 pixels, palette 256 × 24 bits. & \cite{amigaos-sprites} \\
+  Amiga AGA & sprites de 16/32/64 pixels éditables (jalon 4), palette 24 bits ; bitplans, HAM8 et sprites haute résolution prévus. & \cite{aga-spec,amigaos-sprites} \\
   Atari ST, STE, Falcon & ST et STE éditables en basse et moyenne résolution (jalon 4) ; haute résolution, blitter et Falcon (262\,144 couleurs) prévus. & \cite{atari-st-internals,tos-xbios} \\
   Acorn Archimedes & 16 registres de palette ; format Sprite RISC OS à étudier. & --- \\
   PC MCGA / VGA & DAC 18 bits : 262\,144 couleurs, pas 16 millions. & \cite{wiki-mcga,wiki-vga} \\

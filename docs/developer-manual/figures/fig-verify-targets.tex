@@ -1,7 +1,7 @@
 % Cibles de sprite-verify (jalons 2 à 4) : programme exécuté, outil de
 % construction, émulateur, méthode de capture et comparaison.
 % Sources : crates/sprite-verify/src/{main,capture,spectrum,c64,cpc,cpcplus,
-% msx,msxemu,sam,amiga,atari,next,thomson}.rs ; générateurs de
+% msx,msxemu,sam,amiga,aga,atari,next,oric,thomson}.rs ; générateurs de
 % crates/sprite-formats/src/asm.rs.
 \begin{tikzpicture}[
     cell/.style={draw, rounded corners=1.5pt, font=\scriptsize, align=center, inner sep=2pt,
@@ -33,8 +33,10 @@
     msx2or/msx2-or/{\texttt{msx2\_example\_rom}\\bit CC posé (\texttt{|0x40})}/{sjasmplus\\\texttt{.rom}}/{openMSX (arbitre)\\et msxec}/mix/{msxec : X11 ×2\\openMSX : \texttt{-raw}}/{\texttt{render\_scene}\\écart msxec compté},
     sam/sam/{\texttt{sam\_example\_sbt}}/{sjasmplus\\\texttt{.sbt} en \&8000}/{SimCoupe 1.2.15\\HOME jetable}/nat/{F7 = \texttt{SaveSSX}\\(XTest, \texttt{send\_keys})}/{24\,576 + 16 octets\\octet par octet},
     amiga/amiga/{bloc d'amorçage ADF\\(\texttt{boot\_source})}/{vasm 68000\\+ somme de contrôle}/{FS-UAE 3.0.3\\A500, Kick 1.3}/x11/{fenêtre X11 mise à\\l'échelle ; \texttt{xkill}}/{320×256 pixels\\échelle par repères},
+    aga/aga/{bloc d'amorçage AGA\\+ \texttt{DoIO} (\texttt{CMD\_READ})}/{vasm 68000\\données après 1\,024 o}/{FS-UAE 3.0.3\\A1200, Kick 40.063}/x11/{fenêtre X11 mise à\\l'échelle ; \texttt{xkill}}/{320×256 pixels\\RVB (± 3)},
     atari/atari/{\texttt{st\_example\_prg}\\(+ \texttt{st\_draw\_masked})}/{vasm \texttt{-Ftos}\\disquette FAT12}/{Hatari 2.4.1\\ST (TOS 1.02), STE}/nat/{\texttt{hconsole} :\\\texttt{screenshot} 640×400}/{320 ou 640 × 200\\RVB (± 4)},
     next/next/{\texttt{next\_example\_nex}}/{sjasmplus\\\texttt{.nex}}/{CSpect 4.5.1\\sous mono}/nat/{F5 (XTest) après\\\texttt{activate\_window}}/{écran ULA\\256×192 pixels},
+    oric/oric/{\texttt{oric\_example\_tap}\\(+ \texttt{oric\_draw\_masked})}/{vasm 6502\\\texttt{.tap} (\texttt{rorg})}/{Oricutron 1.2\\copie privée, Atmos}/x11/{fenêtre X11\\pixel (80+2x, 14+2y)}/{240×200 pixels\\\texttt{decode\_cell}},
     thomson/thomson/{\texttt{thomson\_example\_rom}\\(+ routine 6809)}/{vasm 6809\\\texttt{.rom}}/{dcmoto 2026.01.14\\wine, préfixe jetable}/xep/{Xephyr isolé :\\\texttt{import -window root}}/{320 (160) × 200\\modèle des banques}} {
     \pgfmathsetmacro{\y}{-\k*1.2}
     \node[tgt] (t\vR) at ({\colx[0]},\y) {\vT};
@@ -50,13 +52,15 @@
     \draw[arr] (c\vR) -- (m\vR);
   }
   % Légende
-  \node[x11, text width=2.2cm, minimum height=0.6cm] (lx) at (3.29,-14.8) {capture de fenêtre};
-  \node[font=\scriptsize, anchor=west, text width=5.2cm, align=left] at (4.6,-14.8)
+  \node[x11, text width=2.2cm, minimum height=0.6cm] (lx) at (3.29,-17.2) {capture de fenêtre};
+  \node[font=\scriptsize, anchor=west, text width=5.2cm, align=left] at (4.6,-17.2)
     {\texttt{xwininfo} + \texttt{import -window root -crop} (\texttt{capture.rs}) ; arrêt par \texttt{kill}, ou \texttt{xkill} pour FS-UAE (snap)};
-  \node[nat, text width=2.2cm, minimum height=0.6cm] (ln) at (11.6,-14.8) {capture native};
-  \node[font=\scriptsize, anchor=west, text width=4.6cm, align=left] at (12.9,-14.8)
+  \node[nat, text width=2.2cm, minimum height=0.6cm] (ln) at (11.6,-17.2) {capture native};
+  \node[font=\scriptsize, anchor=west, text width=4.6cm, align=left] at (12.9,-17.2)
     {fichier écrit par l'émulateur, sans dépendre de la mise à l'échelle de la fenêtre};
-  \node[xep, text width=2.2cm, minimum height=0.6cm] (lxe) at (3.29,-15.8) {serveur Xephyr};
-  \node[font=\scriptsize, anchor=west, text width=10.0cm, align=left] at (4.6,-15.8)
-    {capture de l'écran racine d'un serveur X imbriqué dédié : émulateur piloté à la souris, isolé du bureau};
+  \node[xep, text width=2.2cm, minimum height=0.6cm] (lxe) at (3.29,-18.2) {serveur Xephyr};
+  \node[font=\scriptsize, anchor=west, text width=13.6cm, align=left] at (4.6,-18.2)
+    {capture de l'écran racine du serveur X imbriqué : émulateur piloté à la souris (dcmoto). Depuis la fin du jalon~4,
+     \emph{toutes} les cibles tournent dans ce même serveur Xephyr (\texttt{capture::display}) : les captures de fenêtre et
+     les touches XTest y sont faites, jamais sur le bureau};
 \end{tikzpicture}

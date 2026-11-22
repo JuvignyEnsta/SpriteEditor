@@ -1,0 +1,72 @@
+% Vérification Amiga AGA : bloc d'amorçage qui charge la suite de la
+% disquette par DoIO (crates/sprite-verify/src/aga.rs : build, boot_source,
+% run_case ; bootblock_checksum de amiga.rs). Le « blob » (liste Copper +
+% structures + bitplan) dépasse les 1 024 octets du bloc pour un sprite
+% attaché de 64 pixels : il est placé à partir de l'octet 1 024 de l'ADF et
+% lu par trackdisk (CMD_READ) avant la prise de contrôle.
+\begin{tikzpicture}[node distance=0.40cm,
+    host/.style={flowstep=6.4cm, font=\scriptsize, align=left},
+    amiga/.style={draw, rounded corners=3pt, fill=traithead, align=left,
+      font=\scriptsize, minimum height=7mm, text width=6.9cm},
+    io/.style={draw, rounded corners=3pt, fill=enumhead, align=left,
+      font=\scriptsize, minimum height=7mm, text width=6.9cm},
+    fail/.style={flowerr, text width=2.3cm, font=\scriptsize},
+    disk/.style={draw, minimum height=6mm, font=\scriptsize, align=center},
+    hdr/.style={font=\footnotesize\bfseries, align=center}]
+  % ---------------- Hôte ----------------
+  \node[hdr] (hh) at (0,0) {Hôte : \texttt{sprite-verify aga}};
+  \node[host, below=0.3cm of hh] (h1) {\texttt{run\_export(\dots, "amiga-aga-sprite")} → \texttt{.spr} ;
+    dessin ↔ données par \texttt{decode\_sprite\_aga} (paire : \texttt{lo | hi <{}< 2})};
+  \node[host, below=of h1] (h2) {canaux 0, 2, 4 (paires 0+1, 2+3, 4+5) : structure \emph{telle
+    qu'exportée} en (0, 0), copies en (37, 21) et (250, 200) par \texttt{aga\_control\_words}
+    (ATTACH conservé)};
+  \node[host, below=of h2] (h3) {\texttt{build} : blob = liste Copper (\texttt{BPLCON0 \$1200},
+    \texttt{DIWSTRT/STOP}, \texttt{DDFSTRT/STOP}, \texttt{FMODE} \$0/\$4/\$C, \texttt{BPLCON4}
+    \$0011/\$0033/\$0022, \texttt{BPL1PT}, \texttt{SPR0--7PT} ; par banque :
+    \texttt{BPLCON3 = banque<{}<13 | \$0C00} + mots forts, puis \texttt{| \$0200} (LOCT) + mots faibles ;
+    \texttt{\$FFFF,\$FFFE}) ; structures alignées sur 8 octets ; structure nulle ; bitplan aligné sur 512};
+  \node[host, below=of h3] (h4) {\texttt{boot\_source} → \texttt{vasmm68k\_mot -quiet -Fbin} ;
+    code $\le$ 1\,024 octets, \texttt{bootblock\_checksum} ; ADF = bloc + blob, complété à
+    901\,120 octets};
+  \node[host, below=of h4] (h5) {FS-UAE dans Xephyr : \texttt{-{}-amiga\_model=A1200}, Kickstart
+    40.x, \texttt{-{}-base\_dir} jetable ; attente 22 s ; \texttt{capture\_window("fs-uae")},
+    \texttt{close\_windows} (\texttt{xkill})};
+  \node[host, below=of h5] (h6) {repères → échelle et origine ; 320×256 pixels comparés à l'écran
+    attendu en couleurs 24 bits (registre = \texttt{register(canal, index, attaché, BPLCON4)}),
+    tolérance RVB $\pm 3$};
+
+  % ---------------- A1200 ----------------
+  \node[hdr] (ah) at (8.9,0) {A1200 : bloc d'amorçage (68020, code 68000)};
+  \node[amiga, below=0.3cm of ah] (a1) {\texttt{dc.b "DOS",0} ; somme ; \texttt{dc.l 880} ;
+    le Kickstart charge les secteurs 0--1 et saute à \texttt{start} avec
+    \texttt{a1} = \texttt{IOStdReq} du trackdisk ; \texttt{move.l a1,a3}};
+  \node[amiga, below=of a1] (a2) {\texttt{AllocMem(chip, MEMF\_CHIP|MEMF\_CLEAR)}
+    (\texttt{jsr -198(a6)}) → \texttt{a2}};
+  \node[io, below=of a2] (a3) {\texttt{io\_Command} = 2 (\texttt{CMD\_READ}),
+    \texttt{io\_Length} = taille du blob, \texttt{io\_Data} = \texttt{a2},
+    \texttt{io\_Offset} = 1\,024 ; \textbf{\texttt{DoIO}} (\texttt{jsr -456(a6)})};
+  \node[io, below=of a3] (a4) {\texttt{io\_Command} = 9 (\texttt{TD\_MOTOR}),
+    \texttt{io\_Length} = 0 : moteur coupé ; \texttt{DoIO}};
+  \node[amiga, below=of a4] (a5) {\texttt{INTENA}, \texttt{INTREQ}, \texttt{DMACON} = \texttt{\$7FFF}
+    (prise de contrôle) ; relocation : \texttt{a2} + cible → mots haut/bas des pointeurs ;
+    repères \texttt{or.b} dans le bitplan};
+  \node[amiga, below=of a5] (a6) {\texttt{COP1LC} = \texttt{a2}, \texttt{COPJMP1} ;
+    \texttt{DMACON} = \texttt{\$83A0} ; boucle infinie : le Copper règle \texttt{FMODE},
+    \texttt{BPLCON4}, les couleurs 24 bits, et le DMA affiche les sprites};
+  \node[fail, right=0.7cm of a2] (af) {échec :\\ \texttt{COLOR00 = \$F00}};
+
+  % ---------------- Disquette ----------------
+  \node[disk, fill=traithead, text width=2.3cm, right=0.3cm of a4] (d0)
+    {ADF, octets 0--1\,023 :\\bloc d'amorçage};
+  \node[disk, fill=enumhead, text width=2.3cm, below=0pt of d0] (d1)
+    {octets 1\,024\dots : blob\\(Copper, structures,\\bitplan)};
+
+  % ---------------- Flèches ----------------
+  \foreach \a/\b in {h1/h2,h2/h3,h3/h4,h4/h5,h5/h6,a1/a2,a2/a3,a3/a4,a4/a5,a5/a6}
+    \draw[flowarrow] (\a) -- (\b);
+  \draw[flowarrow] (a2) -- node[above, font=\tiny]{d0 = 0} (af);
+  \draw[flowarrow] (a3.east) -| node[pos=0.3, above, font=\tiny]{d0 $\neq$ 0} (af.south);
+  \draw[flowarrow, dashed] (h5.east) -- ++(0.3,0) |- node[pos=0.25, right, font=\tiny, align=left]{démarrage\\sur l'ADF} (a1.west);
+  \draw[flowarrow, dashed] (d1.east) -- ++(0.25,0) |- node[pos=0.75, below, font=\tiny]{lu par \texttt{DoIO}} ($(a3.east)+(0,-0.2)$);
+  \draw[flowarrow, dashed] (a6.west) -- ++(-0.3,0) |- node[pos=0.6, below, font=\tiny, align=center]{fenêtre FS-UAE\\(Xephyr)} ($(h5.east)+(0,-0.25)$);
+\end{tikzpicture}

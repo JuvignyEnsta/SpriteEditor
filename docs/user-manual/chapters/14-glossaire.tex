@@ -18,6 +18,13 @@
     (section~\ref{sec:atlas}).
   \item[Attribut] sur ZX Spectrum, octet qui fixe l'encre, le papier, BRIGHT
     et FLASH d'un bloc de 8×8 pixels (figure~\ref{fig:attributs}).
+  \item[Attribut série] sur Oric, octet de l'écran dont les bits~6 et~5
+    sont à~0 : il change l'encre (valeurs 0--7) ou le papier (16--23) pour la
+    suite de la ligne et occupe une cellule de 6 pixels, affichée en papier
+    (figure~\ref{fig:oric-hires}).
+  \item[Banque de couleurs (AGA)] groupe de 16 registres de couleur parmi
+    les 256 de l'Amiga AGA, choisi pour les sprites pairs et impairs par
+    \texttt{BPLCON4} (registres 17 à 31 par défaut).
   \item[Banque forme, banque couleur] sur les Thomson, les deux mémoires
     vidéo de 8000 octets qui partagent les mêmes adresses : un bit par pixel
     (forme) et un octet par groupe de 8×1 pixels (couleurs de forme et de
@@ -42,6 +49,12 @@
     cartouche Thomson MEMO5/MEMO7 (\fichier{exemple.rom}) produite par vasm
     à partir de l'\fichier{exemple.s} de \id{thomson-asm}
     (section~\ref{sec:exemples}).
+  \item[Cassette \fichier{.tap}] image de cassette Oric : en-tête
+    (synchronisation \texttt{\$16}, \texttt{\$24}, type, démarrage
+    automatique, adresses, nom) suivi du code ; l'exemple de \id{oric-asm}
+    est assemblé directement dans ce format par \texttt{vasm6502\_oldstyle}.
+  \item[Cellule] sur Oric, octet de l'écran HIRES et les 6 pixels
+    horizontaux qu'il couvre ; deux couleurs au plus par cellule.
   \item[CLUT] (\emph{Colour Look-Up Table}) table de 16 registres de couleur
     du SAM Coupé ; chaque pixel du MODE~4 désigne un registre, chaque registre
     contient une valeur de 7 bits choisie parmi 128 couleurs. L'export
@@ -82,6 +95,8 @@
     format de la machine ; toujours possible.
   \item[Export natif] fichier binaire au format de la machine ; refusé si le
     projet n'est pas conforme.
+  \item[FMODE] registre de l'Amiga AGA (\texttt{\$DFF1FC}) dont les bits
+    3--2 fixent la largeur de \emph{tous} les sprites : 16, 32 ou 64 pixels.
   \item[FRAME\_COUNT] dans le code produit par les générateurs de code,
     nombre de frames contenues dans le tableau \texttt{DATA}
     (\texttt{<STEM>\_FRAME\_COUNT} en C).
@@ -94,6 +109,8 @@
   \item[Groupe 8×1] sur les Thomson en mode attributs, ensemble de 8 pixels
     consécutifs d'une ligne qui partagent un octet couleur, donc deux
     couleurs au plus (section~\ref{sec:thomson-8x1}).
+  \item[HIRES] mode graphique de l'Oric : 240×200 pixels, 40 cellules de
+    6 pixels par ligne, couleurs par attributs série.
   \item[Identifiant stable] numéro unique d'un sprite dans le projet, invisible
     dans l'interface ; les placements des scènes l'utilisent pour désigner
     leur sprite, si bien que réordonner ou supprimer d'autres sprites ne les
@@ -113,6 +130,9 @@
     sprites affichés sur une même ligne (4 pour le TMS9918, 8 pour le V9938) ;
     un sprite compte sur toutes les lignes de sa hauteur
     (figure~\ref{fig:balayage}).
+  \item[LOCT] bit~9 de \texttt{BPLCON3} sur Amiga AGA : à~0, une écriture
+    dans un registre de couleur fixe les 4 bits forts de chaque composante ;
+    à~1, les 4 bits faibles.
   \item[Manifeste] fichier texte produit par chaque export, qui décrit la
     machine, le mode, le format, le statut de vérification et le contenu.
   \item[Masque binaire] information opaque/transparent par pixel,
@@ -160,7 +180,8 @@
   \item[Palette logique] liste des entrées (index) utilisée par un ou
     plusieurs sprites.
   \item[Palette physique] ensemble des couleurs que la machine sait produire.
-  \item[Papier] sur Spectrum, couleur des bits à 0 d'un bloc.
+  \item[Papier] sur Spectrum, couleur des bits à 0 d'un bloc ; sur Oric,
+    couleur des bits à 0 d'une cellule (index~0 d'un sprite \id{oric}).
   \item[Ping-pong] mode de répétition aller-retour, sans répéter les
     extrémités.
   \item[Placement] dans une scène, une frame d'un sprite posée à une position
@@ -208,12 +229,14 @@
     du programme (Spectrum, CPC, SAM Coupé, Atari ST/STE, Thomson).
   \item[Sprite matériel] objet affiché directement par le circuit vidéo
     (VIC-II du C64, TMS9918 du MSX1 et du TI-99/4A, V9938 du MSX2, ASIC du
-    CPC Plus, sprites DMA de l'Amiga, sprites du Spectrum Next).
+    CPC Plus, sprites DMA de l'Amiga OCS/ECS et AGA, sprites du Spectrum
+    Next).
   \item[sprite-verify] outil du dépôt, pour utilisateurs avancés, qui
     exécute les exports dans des émulateurs (cibles \id{spectrum}, \id{c64},
     \id{cpc}, \id{cpcplus}, \id{msx1}, \id{msx2}, \id{msx2-or}, \id{sam},
-    \id{amiga}, \id{atari}, \id{next}, \id{thomson}, \id{all}) et compare l'écran émulé au résultat attendu
-    (section~\ref{sec:verif-emulateur}).
+    \id{amiga}, \id{aga}, \id{atari}, \id{next}, \id{oric}, \id{thomson},
+    \id{all}) dans un serveur Xephyr isolé et compare l'écran émulé au
+    résultat attendu (section~\ref{sec:verif-emulateur}).
   \item[Statut de vérification] niveau de confiance d'un export :
     générique, expérimental, validé par tests (vecteurs), validé par
     émulateur, validé sur matériel.
@@ -228,8 +251,9 @@
     une couleur par ligne de sprite, palette de 16 couleurs parmi 512,
     combinaison OU des sprites superposés (bit CC).
   \item[vasm] assembleur multiprocesseur libre ; \texttt{vasmm68k\_mot}
-    (68000, syntaxe Motorola) assemble l'exemple de \id{atari-asm} et
-    \texttt{vasm6809\_oldstyle} (6809) celui de \id{thomson-asm}.
+    (68000, syntaxe Motorola) assemble l'exemple de \id{atari-asm},
+    \texttt{vasm6809\_oldstyle} (6809) celui de \id{thomson-asm} et
+    \texttt{vasm6502\_oldstyle} (6502) celui de \id{oric-asm}.
   \item[Vecteur de référence] données binaires attendues, calculées à la main
     d'après la documentation, auxquelles un encodeur est comparé bit à bit.
   \item[VIC-II] processeur vidéo du Commodore~64.
@@ -237,4 +261,6 @@
     \texttt{trap \#14} (\texttt{Getrez}, \texttt{Setscreen},
     \texttt{Setpalette}, \texttt{Physbase}\ldots), utilisées par le
     programme d'exemple de \id{atari-asm}.
+  \item[Xephyr] serveur X imbriqué, affiché dans une fenêtre ;
+    \id{sprite-verify} y lance tous les émulateurs pour les isoler du bureau.
 \end{description}

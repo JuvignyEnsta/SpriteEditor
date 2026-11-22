@@ -1,6 +1,6 @@
 [package]
 name = "sprite-verify"
-description = "Vérification des exports dans des émulateurs (Fuse, VICE, cpcec, msxec, openMSX, SimCoupe, FS-UAE, Hatari, CSpect, dcmoto), dans un affichage Xephyr isolé."
+description = "Vérification des exports dans des émulateurs (Fuse, VICE, cpcec, msxec, openMSX, SimCoupe, FS-UAE, Hatari, CSpect, dcmoto, Oricutron), dans un affichage Xephyr isolé."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

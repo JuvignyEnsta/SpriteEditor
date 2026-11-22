@@ -21,18 +21,18 @@ doctests (exemples de la documentation rustdoc exécutés par
     Cible & Tests & Résultat \\
     \midrule
     \crate{sprite-core} (unitaires) & 57 & ok \\
-    \crate{sprite-hardware} (unitaires) & 51 & ok \\
+    \crate{sprite-hardware} (unitaires) & 53 & ok \\
     \crate{sprite-render} (unitaires) & 6 & ok \\
-    \crate{sprite-formats} (unitaires) & 61 & ok \\
+    \crate{sprite-formats} (unitaires) & 64 & ok \\
     \crate{sprite-formats} (intégration \fichier{workflow.rs}) & 3 & ok \\
     \crate{sprite-app} (binaire \code{sprite-editor}) & 4 & ok \\
     \crate{sprite-cli} & 0 & --- \\
-    \crate{sprite-verify} (binaire, sans émulateur) & 18 & ok \\
+    \crate{sprite-verify} (binaire, sans émulateur) & 21 & ok \\
     doctests \crate{sprite-core} & 4 & ok \\
     doctests \crate{sprite-formats} & 1 & ok \\
     doctests \crate{sprite-hardware}, \crate{sprite-render} & 0 & --- \\
     \midrule
-    Total & 205 & 0 échec \\
+    Total & 213 & 0 échec \\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -40,11 +40,19 @@ doctests (exemples de la documentation rustdoc exécutés par
 Ces chiffres sont ceux d'une exécution réelle dans l'environnement de
 rédaction (jalon~1 : 133 tests ; jalon~2, révision \code{752ddc0} : 170 ;
 jalon~3, révision \code{c4d8e3b} complétée des modifications en cours
-(\code{Exporter::status\_for}) : 189 ; jalon~4 : 205, soit 3 tests de profils,
-7 de \crate{sprite-formats} et 6 de \crate{sprite-verify} de plus ; totaux
-obtenus en additionnant les lignes \code{test result} de \code{cargo test
--{}-workspace}), avec \code{cc}, \code{c++}, \code{rustc}, \code{python3},
-\code{sjasmplus}, \code{vasmm68k\_mot} et \code{vasm6809\_oldstyle}
+(\code{Exporter::status\_for}) : 189 ; jalon~4 (Atari, Next, Thomson) : 205,
+soit 3 tests de profils, 7 de \crate{sprite-formats} et 6 de
+\crate{sprite-verify} de plus ; fin du jalon~4 (Amiga AGA, Oric) : 213, soit
+2 tests de profils (\code{aga::tests::layouts}, \code{oric::tests::cells}),
+3 de \crate{sprite-formats} (\code{aga\_reference\_vectors},
+\code{oric::tests::reference\_vector}, \code{oric\_example\_assembles}) et 3
+de \crate{sprite-verify} (\code{aga::tests::registers},
+\code{aga::tests::test\_projects\_are\_compliant},
+\code{oric::tests::test\_project\_is\_compliant}) de plus ; totaux obtenus en
+additionnant les lignes \code{test result} de \code{cargo test
+-{}-workspace}, mesure refaite le 22 novembre 2026 avec \code{rustc 1.93.0}),
+avec \code{cc}, \code{c++}, \code{rustc}, \code{python3}, \code{sjasmplus},
+\code{vasmm68k\_mot}, \code{vasm6809\_oldstyle} et \code{vasm6502\_oldstyle}
 installés, de sorte que les tests qui en dépendent ont réellement compilé ou
 assemblé le code produit (section~\ref{sec:outils-externes}). Ils doivent être remesurés et non recopiés
 lors d'une mise à jour
@@ -72,13 +80,13 @@ passent} sans les avoir exécutés}).
   Invariants, bornes, états vides & \fichier{raster.rs} : \code{empty\_and\_mismatched\_sizes\_are\_rejected}, \code{set\_get\_and\_bounds} ; \fichier{project.rs} : \code{check\_detects\_size\_mismatch}, \code{check\_detects\_bad\_palette\_ref} ; \fichier{geom.rs} \\
   Contraintes par bloc et palette & \fichier{validate.rs} (11) : \code{spectrum\_two\_colours\_per\_block\_ok}, \code{spectrum\_third\_colour\_is\_located\_in\_its\_block}, \code{spectrum\_bright\_mix\_detected\_but\_black\_is\_neutral}, \code{transparent\_pixels\_do\_not\_count}, \code{index\_out\_of\_range\_detected}, \code{c64\_size\_is\_fixed}, \code{direct\_mode\_rules}, \code{planned\_machine\_is\_rejected}, \code{msx1\_sprite\_size\_is\_global}\dots{} ; \fichier{clash.rs} (7, dont le test de propriété \code{always\_conformant\_and\_idempotent}) \\
   Scènes (jalons~2 et~3) & \fichier{sprite-core/src/scene.rs} : \code{ids\_are\_stable\_and\_unique}, \code{scene\_serde\_roundtrip} ; \fichier{sprite-hardware/src/scene.rs} (5, dont \code{combine\_warnings}, tableau~\ref{tab:scene-tests}) ; \fichier{sprite-render} : \code{scene\_priority\_first\_placement\_in\_front}, \code{msx2\_or\_combination} (combinaison OU, figure~\ref{fig:msx2-or}) ; \fichier{export.rs} : \code{scene\_errors\_do\_not\_block\_sprite\_export} \\
-  Catalogue et profils & \fichier{catalog.rs} : \code{identifiers\_are\_unique}, \code{every\_inception\_family\_is\_listed}, \code{default\_palettes\_are\_consistent\_with\_modes}, \code{attribute\_blocks} ; \fichier{model.rs}, \fichier{context.rs}, \fichier{profiles/spectrum.rs} ; jalon~3 : \fichier{profiles/sam.rs} : \code{simcoupe\_levels} (palette calculée confrontée à SimCoupe) ; jalon~4 : \fichier{profiles/atari.rs} : \code{palette\_words} (mots ST et STE, niveaux impairs), \fichier{profiles/next.rs} : \code{identity\_palette}, \fichier{profiles/thomson.rs} : \code{palettes} (EF9369, \code{ef9369\_bytes}, palette de démarrage du TO8) \\
+  Catalogue et profils & \fichier{catalog.rs} : \code{identifiers\_are\_unique}, \code{every\_inception\_family\_is\_listed}, \code{default\_palettes\_are\_consistent\_with\_modes}, \code{attribute\_blocks} ; \fichier{model.rs}, \fichier{context.rs}, \fichier{profiles/spectrum.rs} ; jalon~3 : \fichier{profiles/sam.rs} : \code{simcoupe\_levels} (palette calculée confrontée à SimCoupe) ; jalon~4 : \fichier{profiles/atari.rs} : \code{palette\_words} (mots ST et STE, niveaux impairs), \fichier{profiles/next.rs} : \code{identity\_palette}, \fichier{profiles/thomson.rs} : \code{palettes} (EF9369, \code{ef9369\_bytes}, palette de démarrage du TO8), \fichier{profiles/amiga.rs} : \code{aga::tests::layouts}, \fichier{profiles/oric.rs} : \code{cells} (\code{decode\_cell} : bit~5 à gauche, attributs, inversion) \\
   Réparation, quantification, conversion & \fichier{repair.rs} (4), \fichier{quantize.rs} (4, dont \code{transparent\_entry\_is\_reserved}), \fichier{import.rs} : \code{msx2\_rebuild\_keeps\_transparent\_entry}, \fichier{convert.rs} : \code{rgba\_to\_spectrum\_keeps\_transparency\_and\_validates}, \code{cpc\_to\_rgba\_roundtrip\_is\_lossless}, \code{repair\_option\_fixes\_clash}, \code{planned\_target\_is\_refused} \\
   Sérialisation, versions, erreurs & \fichier{raster.rs} : propriétés \code{roundtrip\_u32}, \code{roundtrip\_bool}, \code{corrupted\_json\_is\_rejected} ; \fichier{project\_file.rs} : \code{roundtrip\_preserves\_everything}, \code{version\_1\_file\_is\_migrated} (jalon~2), \code{future\_version\_is\_refused\_explicitly}, \code{foreign\_and\_corrupt\_files}, \code{atomic\_save\_and\_load} \\
-  Vecteurs binaires des encodeurs & \fichier{native/spectrum.rs}, \fichier{c64.rs}, \fichier{cpc.rs}, \fichier{msx1.rs}, \fichier{pc.rs} ; jalon~2 : \fichier{msx2.rs} (\code{reference\_vectors}, \code{two\_colours\_on\_a\_line\_refused\_but\_duplicate\_entries\_accepted}), \fichier{cpcplus.rs} (\code{reference\_vectors}), \fichier{amiga.rs} (\code{reference\_vector}, \code{ninth\_bits\_of\_positions}, \code{roundtrip\_random}) ; jalon~3 : \fichier{amiga.rs} (\code{attached\_pair\_reference\_vector}), \fichier{sam.rs} (\code{reference\_vectors}) ; jalon~4 : \fichier{atari.rs} (\code{reference\_vectors}), \fichier{next.rs} (\code{reference\_vectors}), \fichier{thomson.rs} (\code{attribute\_vectors}, \code{bitmap\_vectors}) (chapitre~\ref{chap:exports}) \\
-  Pipeline d'export & \fichier{export.rs} : \code{every\_editable\_mode\_has\_png\_and\_a\_native\_exporter} (tous les exporteurs compatibles de chaque mode éditable, générateurs de code compris ; déterminisme), \code{native\_export\_refused\_when\_not\_compliant}, \code{incompatible\_exporter\_refused}, \code{c64\_export\_size}, \code{zx\_asm\_export\_assembles}, \code{example\_programs\_assemble} (jalon~3 : programmes d'exemple CPC, CPC Plus, MSX1, MSX2, SAM), \code{status\_depends\_on\_the\_verified\_machine} (\code{status\_for} : \code{msx1-patterns} validé par émulateur pour \code{msx1}, par vecteurs pour \code{ti99}) ; jalon~4 : \code{atari\_example\_assembles}, \code{next\_example\_assembles}, \code{thomson\_examples\_assemble} (section~\ref{sec:asm-tests}) \\
+  Vecteurs binaires des encodeurs & \fichier{native/spectrum.rs}, \fichier{c64.rs}, \fichier{cpc.rs}, \fichier{msx1.rs}, \fichier{pc.rs} ; jalon~2 : \fichier{msx2.rs} (\code{reference\_vectors}, \code{two\_colours\_on\_a\_line\_refused\_but\_duplicate\_entries\_accepted}), \fichier{cpcplus.rs} (\code{reference\_vectors}), \fichier{amiga.rs} (\code{reference\_vector}, \code{ninth\_bits\_of\_positions}, \code{roundtrip\_random}) ; jalon~3 : \fichier{amiga.rs} (\code{attached\_pair\_reference\_vector}), \fichier{sam.rs} (\code{reference\_vectors}) ; jalon~4 : \fichier{atari.rs} (\code{reference\_vectors}), \fichier{next.rs} (\code{reference\_vectors}), \fichier{thomson.rs} (\code{attribute\_vectors}, \code{bitmap\_vectors}), \fichier{amiga.rs} (\code{aga\_reference\_vectors}), \fichier{oric.rs} (\code{reference\_vector}) (chapitre~\ref{chap:exports}) \\
+  Pipeline d'export & \fichier{export.rs} : \code{every\_editable\_mode\_has\_png\_and\_a\_native\_exporter} (tous les exporteurs compatibles de chaque mode éditable, générateurs de code compris ; déterminisme), \code{native\_export\_refused\_when\_not\_compliant}, \code{incompatible\_exporter\_refused}, \code{c64\_export\_size}, \code{zx\_asm\_export\_assembles}, \code{example\_programs\_assemble} (jalon~3 : programmes d'exemple CPC, CPC Plus, MSX1, MSX2, SAM), \code{status\_depends\_on\_the\_verified\_machine} (\code{status\_for} : \code{msx1-patterns} validé par émulateur pour \code{msx1}, par vecteurs pour \code{ti99}) ; jalon~4 : \code{atari\_example\_assembles}, \code{next\_example\_assembles}, \code{thomson\_examples\_assemble}, \code{oric\_example\_assembles} (section~\ref{sec:asm-tests}) \\
   Code généré et assembleur (jalon~2) & \fichier{codegen.rs} : \code{c\_and\_cpp\_compile\_and\_return\_native\_bytes}, \code{rust\_compiles\_and\_python\_imports}, \code{identifiers\_are\_valid} ; \fichier{asm.rs} : \code{example\_assembles\_with\_sjasmplus}, \code{cpc\_example\_assembles\_with\_sjasmplus}, \code{msx1\_rom\_assembles\_with\_sjasmplus} (outils externes, section~\ref{sec:outils-externes}) \\
-  Outil d'émulation (sans émulateur) & \fichier{sprite-verify} (18) : \code{test\_project\_is\_compliant} (ou \code{test\_projects\_are\_compliant}) pour \code{spectrum}, \code{c64}, \code{cpc}, \code{msx}, \code{msx::msx2}, \code{sam}, \code{amiga}, \code{atari}, \code{next}, \code{thomson} ; \code{atari::tests::floppy\_layout} (disquette FAT12), \code{atari::tests::background\_pattern}, \code{thomson::tests::model\_decodes\_fill} (modèle des banques) ; \code{spectrum::tests::classify\_fuse\_levels}, \code{c64::tests::prg\_layout}, \code{cpc::tests::screen\_addresses}, \code{sam::tests::positions\_fit\_on\_screen}, \code{amiga::tests::checksum\_makes\_block\_valid} \\
+  Outil d'émulation (sans émulateur) & \fichier{sprite-verify} (21) : \code{test\_project\_is\_compliant} (ou \code{test\_projects\_are\_compliant}) pour \code{spectrum}, \code{c64}, \code{cpc}, \code{msx}, \code{msx::msx2}, \code{sam}, \code{amiga}, \code{aga}, \code{atari}, \code{next}, \code{oric}, \code{thomson} ; \code{aga::tests::registers} (registre de couleur selon \code{BPLCON4}) ; \code{atari::tests::floppy\_layout} (disquette FAT12), \code{atari::tests::background\_pattern}, \code{thomson::tests::model\_decodes\_fill} (modèle des banques) ; \code{spectrum::tests::classify\_fuse\_levels}, \code{c64::tests::prg\_layout}, \code{cpc::tests::screen\_addresses}, \code{sam::tests::positions\_fit\_on\_screen}, \code{amiga::tests::checksum\_makes\_block\_valid} \\
   Génériques & \fichier{atlas.rs} : \code{layout\_is\_stable\_and\_coordinates\_are\_minimal\_corners} ; \fichier{png\_io.rs} (2) ; \fichier{import.rs} (4) ; \fichier{matrix.rs} : \code{matrix\_mentions\_all\_machines} \\
   Modes strict, assisté, attributs & \fichier{sprite-app/src/document.rs} : \code{strict\_mode\_rejects\_clash\_and\_assisted\_accepts}, \code{clash\_mode\_keeps\_blocks\_conformant}, \code{stroke\_is\_a\_single\_history\_step}, \code{new\_and\_duplicated\_sprites\_get\_fresh\_ids} \\
   Parcours complet & \fichier{tests/workflow.rs} : \code{spectrum\_full\_workflow}, \code{pc\_modern\_workflow\_with\_alpha}, \code{conversion\_non\_regression\_palette\_and\_transparency} \\
@@ -172,8 +180,9 @@ pixel par pixel (ou octet par octet), à un modèle de l'écran attendu calculé
 ouvre des fenêtres et exige une session graphique. Chaque cible exécute le
 \textbf{programme d'exemple de l'export}, produit par le même générateur de
 \fichier{asm.rs} que celui livré à l'utilisateur (sauf le C64, dont le chargeur
-6502 est écrit dans \fichier{c64.rs}, et l'Amiga, dont le bloc d'amorçage est
-généré par \fichier{amiga.rs} et n'est pas encore un export).
+6502 est écrit dans \fichier{c64.rs}, et l'Amiga, dont les blocs d'amorçage
+sont générés par \fichier{amiga.rs} et \fichier{aga.rs} et ne sont pas encore
+des exports).
 
 \begin{lstlisting}[language=bash,caption={Lancement de la vérification en émulateur.},label={lst:verify-run}]
 cargo run -p sprite-verify -- spectrum   # Fuse
@@ -184,16 +193,20 @@ cargo run -p sprite-verify -- msx1       # msxec et openMSX
 cargo run -p sprite-verify -- msx2       # msxec et openMSX
 cargo run -p sprite-verify -- msx2-or    # combinaison OU (bit CC)
 cargo run -p sprite-verify -- sam        # SimCoupe
-cargo run -p sprite-verify -- amiga      # FS-UAE, sprites simples et attachés
+cargo run -p sprite-verify -- amiga      # FS-UAE (A500), sprites simples et attachés
+cargo run -p sprite-verify -- aga        # FS-UAE (A1200), 16/32/64 pixels, attaché 64
 cargo run -p sprite-verify -- atari      # Hatari, ST basse/moyenne, STE
 cargo run -p sprite-verify -- next       # CSpect, 8 et 4 bits
-cargo run -p sprite-verify -- thomson    # dcmoto (wine) dans Xephyr
+cargo run -p sprite-verify -- oric       # Oricutron (copie privée), cassette .tap
+cargo run -p sprite-verify -- thomson    # dcmoto (wine), pilotage à la souris
+# toutes les cibles tournent dans un serveur Xephyr commun (capture::display)
 cargo run -p sprite-verify               # « all » par défaut
 # résultats : target/verify/<cible>/ (sources, binaires, captures, rapport.txt)
 \end{lstlisting}
 
 \code{main} exécute les cibles demandées dans l'ordre spectrum, cpc, cpcplus,
-msx1, msx2, msx2-or, sam, amiga, atari, next, thomson, c64 ; chaque module expose
+msx1, msx2, msx2-or, sam, amiga, aga, atari, next, oric, thomson, c64, puis
+arrête le serveur Xephyr (\code{capture::shutdown}) ; chaque module expose
 \code{run() -> Result<Outcome, String>} (\code{Outcome \{name, ok, details\}}),
 une erreur devenant un \code{Outcome} en échec. Le rapport est affiché
 (\enquote{RÉUSSI} / \enquote{ÉCHEC}) et écrit dans \fichier{rapport.txt} ; le
@@ -203,7 +216,8 @@ sinon, 2 pour un argument inconnu. \code{work\_dir(nom)} vide puis recrée
 exécutable (\code{command -v}).
 
 \paragraph{Prérequis} (commentaire de module de \fichier{main.rs},
-\fichier{README.md}) : session X11, ImageMagick (\code{import}),
+\fichier{README.md}) : session X11, \code{Xephyr} (toutes les cibles),
+ImageMagick (\code{import}),
 \code{xwininfo}, \code{xkill}, Python~3 (envoi de touches XTest),
 \code{sjasmplus}, et selon les cibles : \code{fuse-sdl} et le paquet
 \code{spectrum-roms} ; \code{x64sc} avec les ROM du C64 ; \code{cpcec} et
@@ -225,6 +239,15 @@ TOS $\ge$ 1.06 (variable \code{ATARI\_TOS\_STE}, sinon recherche dans
 (variable \code{DCMOTO}, sinon le plus récent \fichier{.exe} de
 \fichier{\textasciitilde/Logiciels/Thomson/dcmoto-64/}) et
 \code{vasm6809\_oldstyle} (variable \code{VASM6809}, \code{PATH}, sinon
+\fichier{\textasciitilde/Logiciels/vbcc/bin/}) ; enfin, pour la cible
+\code{aga}, un Kickstart 3.x (variable \code{AMIGA\_KICKSTART\_AGA}, sinon une
+ROM de 512~Kio de version 40.x dans \fichier{\textasciitilde/Emulations/Amiga/Bios/},
+fonction \code{find\_kickstart\_aga}) et, pour \code{oric}, Oricutron
+(variable \code{ORICUTRON}, sinon
+\fichier{\textasciitilde/Emulations/Oric/oricutron/oricutron}), la ROM
+\fichier{basic11b.rom} (dans \fichier{roms/} d'Oricutron, sinon extraite par
+\code{unzip} d'un jar de JOric de \fichier{\textasciitilde/Emulations/Oric/})
+et \code{vasm6502\_oldstyle} (variable \code{VASM6502}, \code{PATH}, sinon
 \fichier{\textasciitilde/Logiciels/vbcc/bin/}). Un outil ou une ROM manquants
 donnent une erreur explicite (\enquote{\texttt{outil manquant : \dots}},
 \enquote{\texttt{FS-UAE introuvable \dots}}) et la cible échoue sans lancer
@@ -288,9 +311,17 @@ recouvrait FS-UAE et a été capturée (fichier aussitôt supprimé). Dans
 Xephyr, aucune fenêtre étrangère ne peut recouvrir l'émulateur ni lui
 prendre le focus, et les touches simulées n'atteignent jamais le bureau.
 La variable \code{SPRITE\_VERIFY\_DISPLAY} désigne un autre affichage (par
-exemple pour observer les émulateurs). La batterie complète a été rejouée
-dans Xephyr : 12 cibles réussies. Les mentions « capture de la fenêtre X11 »
-des sections suivantes s'entendent désormais dans cet affichage isolé.
+exemple \code{:0} pour observer les émulateurs). Le numéro d'affichage est
+le premier libre entre \code{:70} et \code{:99} (ni socket
+\fichier{/tmp/.X11-unix/X$n$} ni verrou \fichier{/tmp/.X$n$-lock}) ; Xephyr
+est lancé avec \code{-screen 1280x1024 -ac -nolisten tcp -br} et
+\code{display()} attend l'apparition de la socket (5~s au plus), une erreur
+explicite (\enquote{\texttt{Xephyr ne démarre pas}}) sinon. La batterie
+complète des douze cibles existantes a été rejouée dans Xephyr (12 cibles
+réussies, d'après \fichier{verification.md}) ; les cibles \code{aga} et
+\code{oric}, ajoutées ensuite, ont été vérifiées directement dans cet
+affichage. Les mentions « capture de la fenêtre X11 » des sections suivantes
+s'entendent dans cet affichage isolé.
 
 \code{send\_keys(dir, keys)} écrit un petit script Python (\code{ctypes},
 \fichier{libX11.so.6} et \fichier{libXtst.so.6}) et l'exécute par
@@ -317,7 +348,9 @@ dans le script Tcl) et pour SimCoupe (\code{-firstrun 0}), \code{-{}-base\_dir}
 jetable pour FS-UAE. Toute nouvelle cible doit faire de même. Les fenêtres
 apparaissent quelques secondes ; pendant la cible \code{sam}, la fenêtre de
 SimCoupe doit garder le focus pour recevoir F7 (sinon : \enquote{\texttt{capture
-SSX absente : la fenêtre de SimCoupe avait-elle le focus ?}}).
+SSX absente : la fenêtre de SimCoupe avait-elle le focus ?}}) ; dans le
+serveur Xephyr commun, sans gestionnaire de fenêtres ni fenêtre de
+l'utilisateur, ce focus ne peut plus lui être retiré.
 \end{attention}
 
 \begin{figure}[p]
@@ -554,6 +587,83 @@ export utilisateur.
     sprites est donc vérifiée \emph{par rapport au décor}.
 \end{enumerate}
 
+\subsection{Amiga AGA dans FS-UAE (A1200) : chargement disque (jalon~4)}
+\label{sec:verify-aga}
+
+\fichier{aga.rs} vérifie \code{amiga-aga-sprite} sur quatre cas
+(\code{CASES}) : \code{hw-sprite-16} et \code{hw-sprite-32} avec
+\code{BPLCON4} = \hex{\$0011}, \code{hw-sprite-64} avec \hex{\$0033} et
+\code{hw-sprite-attached-64} avec \hex{\$0022}, pour éprouver des banques
+autres que celle par défaut. Le programme reste un bloc d'amorçage, mais une
+paire attachée de 64~pixels (2 × 288~octets) ajoutée à la liste Copper, aux
+trois placements et au bitplan dépasse ses 1\,024~octets : ADR-025 fait
+\textbf{lire la suite de la disquette} par le bloc (figure~\ref{fig:aga-boot}).
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/fig-aga-boot.tex}}
+  \caption[Vérification AGA : bloc d'amorçage et \code{DoIO}]{Vérification
+    Amiga AGA : construction de la disquette sur l'hôte et bloc d'amorçage
+    qui lit le reste des données par le trackdisk (\code{CMD\_READ},
+    \code{DoIO}) avant de prendre le contrôle
+    (\fichier{crates/sprite-verify/src/aga.rs}).}
+  \label{fig:aga-boot}
+\end{figure}
+
+\begin{enumerate}
+  \item \textbf{Données.} Projet de 16~lignes de la largeur du mode,
+    utilisant toutes les couleurs ; export ; contrôle \enquote{dessin ↔
+    données} par \code{decode\_sprite\_aga} (recombinaison \code{lo | hi <{}<
+    2} pour une paire). Fond \hex{0x102438}, repères \hex{0x9A6B3C}.
+  \item \textbf{Placements.} Comme pour l'OCS : structure exportée telle
+    quelle en (0, 0), copies dont les mots de contrôle sont réécrits par
+    \code{aga\_control\_words(4 × (\$80 + x), \$2C + y, 16)} en (37, 21) et
+    (250, 200), bit ATTACH conservé ; canaux 0, 2, 4 (simples) ou paires
+    0+1, 2+3, 4+5.
+  \item \textbf{Blob} (\code{build}) : liste Copper (\code{BPLCON0}
+    \hex{\$1200}, \code{BPLCON1/2}, modulos, \code{DIWSTRT} \hex{\$2C81},
+    \code{DIWSTOP} \hex{\$2CC1}, \code{DDFSTRT} \hex{\$38}, \code{DDFSTOP}
+    \hex{\$D0}, \code{FMODE} = \code{fmode\_sprite\_bits(w)}, \code{BPLCON4},
+    pointeurs \code{BPL1PT} et \code{SPR0--7PT} à reloger) ; couleurs
+    \textbf{24~bits} écrites par banque de 32 registres :
+    \code{BPLCON3 = banque <{}< 13 | \$0C00} puis les mots des 4~bits forts,
+    \code{BPLCON3 = banque <{}< 13 | \$0E00} (LOCT) puis les mots des 4~bits
+    faibles ; retour à \hex{\$0C00} ; fin \hex{\$FFFF,\$FFFE}. Suivent les
+    structures (alignées sur 8~octets), une structure nulle de
+    $4 \max(u, 2)$~octets pour les canaux inutilisés et le bitplan (aligné
+    sur 512~octets). Le registre d'un index est calculé par
+    \code{register(canal, index, attaché, bplcon4)} (test \code{registers} :
+    canal~0 → 17--19, canal~2 → 21--23 avec \hex{\$0011} ; 17--31 en
+    attaché).
+  \item \textbf{Bloc d'amorçage} (\code{boot\_source}) :
+    \code{"DOS",0}, somme, \code{880} ; \code{a3} = \code{IOStdReq} du
+    trackdisk transmise par le Kickstart dans \code{a1} ;
+    \code{AllocMem(chip, MEMF\_CHIP|MEMF\_CLEAR)} ; \code{CMD\_READ} de la
+    taille du blob à l'offset 1\,024 vers la mémoire Chip, par \code{DoIO} ;
+    \code{TD\_MOTOR} à 0 ; puis, comme pour l'OCS, coupure des interruptions
+    et du DMA, relocation, repères, \code{COP1LC}, \code{COPJMP1},
+    \code{DMACON} = \hex{\$83A0} et boucle. En cas d'échec d'\code{AllocMem}
+    ou de \code{DoIO}, l'écran devient rouge.
+  \item \textbf{Disquette et exécution.} Code $\le$ 1\,024~octets (erreur
+    sinon), \code{bootblock\_checksum}, ADF = bloc + blob complété à
+    901\,120~octets ; FS-UAE dans l'affichage Xephyr avec
+    \code{-{}-amiga\_model=A1200}, le Kickstart (\code{find\_kickstart\_aga}),
+    \code{-{}-base\_dir} jetable, lecteur rapide et muet, fenêtre 960×768, zoom
+    \code{640x512+border}, filtre \code{nearest} ; capture après 22~s puis
+    \code{close\_windows("fs-uae")}.
+  \item \textbf{Comparaison.} Échelle et origine mesurées sur les repères
+    (0, 40) et (319, 255) ; chaque pixel de l'écran 320×256 est comparé à la
+    couleur 24~bits attendue, composante par composante, avec une tolérance
+    de $\pm 3$.
+\end{enumerate}
+Résultat consigné : \textbf{0 pixel différent} dans les quatre cas (FS-UAE
+3.0.3, Kickstart 40.063 fournie par l'utilisateur), ce qui confirme
+l'alignement de 8~octets, la ligne de contrôle à deux unités, les bits SH2,
+SV8, EV8, les valeurs \hex{\$0011}/\hex{\$0022}/\hex{\$0033} de
+\code{BPLCON4} et l'écriture LOCT dans les banques 0 et~1. Les bits SH1/SH0
+(positions au quart de pixel) et SV9/EV9 (lignes $\ge$ 512) ne sont pas
+exercés : ils suivent les sources.
+
 \subsection{Atari ST/STE dans Hatari : disquette \code{AUTO} (jalon~4)}
 \label{sec:verify-atari}
 
@@ -642,6 +752,49 @@ en 8 et en 4~bits.
     tolérée : $3 \times 12^2$. Résultat : 0 pixel différent en 8 et en 4~bits.
 \end{itemize}
 
+\subsection{Oric dans Oricutron : copie privée et cassette (jalon~4)}
+\label{sec:verify-oric}
+
+\fichier{oric.rs} vérifie \code{oric-hires} et la routine
+\code{oric\_draw\_masked} avec le générateur livré à l'utilisateur
+(\code{oric\_example\_tap}, ADR-021) :
+\begin{enumerate}
+  \item \textbf{Données.} Projet 18×16 (3~cellules) mêlant encre, papier et
+    pixels transparents ; export \code{oric-hires}.
+  \item \textbf{Programme.} \code{OricExample} avec un fond \hex{\$55}
+    (données, motif alterné), deux attributs en début de ligne
+    (\code{ATTRS = [(0, 1), (16, 3)]} : encre $y \bmod 8$ en cellule~0, papier
+    $3y \bmod 8$ en cellule~1) et trois positions (ligne, cellule) (0, 2),
+    (77, 17), (184, 37), la dernière touchant le bord droit ;
+    \code{vasm6502\_oldstyle -quiet -Fbin} produit directement
+    \fichier{verif.tap}.
+  \item \textbf{Modèle.} Les 8\,000~octets de l'écran sont reconstruits sans
+    la routine (remplissage, attributs, puis \code{(écran AND masque) OR
+    donnée} sur les octets exportés) et décodés ligne par ligne par
+    \code{profiles::oric::decode\_cell} (encre~7, papier~0 en début de ligne,
+    attributs série, inversion, bit~5 à gauche).
+  \item \textbf{Émulateur.} Oricutron cherche ROM et configuration à côté de
+    son exécutable : \code{prepare} copie l'exécutable dans
+    \fichier{target/verify-cache/oric/}, lie le dossier \fichier{images/},
+    copie \fichier{basic11b.pch}/\fichier{.sym} et la ROM
+    \fichier{basic11b.rom} (depuis \fichier{roms/} d'Oricutron, sinon par
+    \code{unzip -o -j} du premier \fichier{.jar} de
+    \fichier{\textasciitilde/Emulations/Oric/}, celui de JOric) ;
+    l'installation de l'utilisateur n'est pas modifiée (ADR-026). La copie
+    est lancée dans Xephyr avec \code{-{}-machine atmos -{}-rendermode soft
+    -{}-statusbar none -{}-scanlines off} et la cassette en argument : elle
+    tape \code{CLOAD""} et le programme démarre seul (\hex{\$C7}).
+  \item \textbf{Capture et comparaison.} Après 8~s, capture de la fenêtre
+    \code{oricutron} (640×480) ; le pixel $(x, y)$ de l'écran HIRES est lu en
+    $(80 + 2x, 14 + 2y)$ et comparé à la couleur de \code{PALETTE} attendue
+    (distance RVB au carré $\le 3 \times 8^2$) sur les 240×200 pixels.
+\end{enumerate}
+Résultat consigné : \textbf{0 pixel différent} (Oricutron 1.2, git
+\code{002279f}, ROM Atmos 1.1b issue du jar JOric de l'utilisateur, rendu
+logiciel). Ce test a aussi tranché l'ordre des pixels (bit~5 à gauche,
+contre le manuel de l'Atmos) et le format de l'en-tête de cassette (dernière
+adresse incluse). L'Oric-1 (ROM 1.0) n'a pas été émulé.
+
 \subsection{Thomson dans dcmoto : Xephyr isolé (jalon~4)}
 \label{sec:verify-thomson}
 
@@ -722,8 +875,8 @@ cible le rappelle.
 \begin{table}[htbp]
   \centering
   \caption{Résultats consignés dans \fichier{docs/hardware/verification.md}
-    (section \enquote{Vérifications en émulateur (jalons 2 et 3)}, qui contient
-    aussi les lignes du jalon~4, 22 novembre 2026).}
+    (section \enquote{Vérifications en émulateur (jalons 2 à 4)}, 22 novembre
+    2026).}
   \label{tab:emu-results}
   \small
   \begin{tabularx}{\linewidth}{@{}p{3.4cm}Xp{3.0cm}@{}}
@@ -742,13 +895,17 @@ cible le rappelle.
     \code{atari-planar} + \code{st\_draw\_masked} (\code{atari-asm}) & Hatari 2.4.1 \cite{hatari} ; ST avec TOS 1.02, STE avec TOS 2.06 (fournies par l'utilisateur) ; \code{.prg} dans le dossier \code{AUTO} d'une disquette FAT12 ; \code{hconsole}, \code{screenshot} & 0 pixel différent (ST basse et moyenne, STE basse, RVB ± 4) \\
     \code{next-sprites} + \code{next-nex} & CSpect 4.5.1 \cite{cspect} sous mono ; \code{.nex} ; \code{activate\_window} puis F5 & 0 pixel différent sur l'écran ULA (8 et 4~bits) \\
     \code{thomson-linear} + routine 6809 (\code{thomson-asm}) & dcmoto 2026.01.14 \cite{dcmoto} sous wine (préfixe jetable) dans Xephyr ; cartouche vasm ; souris seulement & 0 pixel différent (MO5, TO7/70, TO8 attributs, bitmap~4, bitmap~16) ; TO7 8~couleurs non vérifié \\
+    \code{amiga-aga-sprite} (16, 32, 64~px, attaché 64) & FS-UAE 3.0.3 (A1200, Kickstart 40.063 fournie par l'utilisateur) ; bloc d'amorçage + \code{DoIO} ; \code{FMODE} \hex{\$0/\$4/\$C}, \code{BPLCON4} \hex{\$0011/\$0033/\$0022}, couleurs 24~bits (banques 0 et 1) ; capture dans Xephyr & 0 pixel différent (RVB ± 3) dans les quatre cas \\
+    \code{oric-hires} + routine 6502 (\code{oric-asm}) & Oricutron 1.2 \cite{oricutron} (git \code{002279f}, copie privée, ROM Atmos 1.1b du jar JOric) ; cassette vasm, \code{CLOAD""} automatique ; attributs variables ; capture dans Xephyr & 0 pixel différent (240×200) \\
     \bottomrule
   \end{tabularx}
 \end{table}
 
 Ce manuel reprend ces résultats sans avoir relancé l'outil (qui ouvre des
-fenêtres d'émulateur) ; en particulier, les cibles \code{atari}, \code{next}
-et \code{thomson} n'ont pas été exécutées pendant sa rédaction. Les difficultés rencontrées, et leur solution dans le
+fenêtres d'émulateur) ; en particulier, les cibles \code{atari}, \code{next},
+\code{thomson}, \code{aga} et \code{oric} n'ont pas été exécutées pendant sa
+rédaction (une batterie de vérification tournait en parallèle ; seuls
+\code{cargo test -{}-workspace}, la CLI et vasm l'ont été). Les difficultés rencontrées, et leur solution dans le
 code, sont à connaître avant d'étendre l'outil :
 
 \begin{description}[style=nextline]
@@ -793,6 +950,23 @@ code, sont à connaître avant d'étendre l'outil :
     souris ; le serveur Xephyr dédié rend ce pilotage reproductible et sans
     effet sur le bureau ; le clavier simulé, lui, n'atteint pas wine dans
     Xephyr, d'où le TO7 non vérifié.
+  \item[Bloc d'amorçage trop petit (jalon~4)] une paire attachée de
+    64~pixels, la liste Copper et le bitplan ne tiennent pas dans les
+    1\,024~octets d'un bloc d'amorçage : le bloc AGA lit la suite de la
+    disquette par \code{DoIO} avant de prendre le contrôle (ADR-025).
+  \item[Sources contradictoires (jalon~4)] trois affirmations des documents
+    de démoscène sur l'AGA (recopie de \code{SPRxCTL}, alignement de
+    16~octets, ESPRM/OSPRM inversés) et l'ordre des pixels du manuel de
+    l'Atmos ont été démentis par la spécification, le code des émulateurs et
+    l'exécution ; ils sont consignés dans \fichier{verification.md}.
+  \item[ROM à côté de l'exécutable (jalon~4)] Oricutron ne prend pas de
+    chemin de ROM en option : plutôt que de modifier l'installation de
+    l'utilisateur, l'outil en fait une copie privée et y place la ROM extraite
+    du jar JOric (ADR-026).
+  \item[Capture d'une fenêtre étrangère (jalon~4)] lors d'un essai A1200
+    sur le bureau, une page du navigateur recouvrait FS-UAE et a été
+    capturée (fichier supprimé aussitôt) : depuis, toutes les cibles tournent
+    dans un serveur Xephyr commun (ADR-021, section~\ref{sec:verify-capture}).
   \item[Défaut du programme d'exemple Thomson (jalon~4)] l'adressage direct
     choisi par vasm pour des étiquettes sous \hex{\$0100} était faux sur TO
     (DP non nul) ; corrigé par \code{jsr >étiquette}
@@ -822,7 +996,7 @@ code, sont à connaître avant d'étendre l'outil :
     \fichier{sprite\_formats::asm} livré avec l'export (ADR-021) ; s'il n'existe
     pas, l'écrire d'abord dans \fichier{asm.rs} et l'exposer par un exporteur,
     ou documenter pourquoi le programme reste interne à l'outil (cas de
-    l'Amiga).
+    l'Amiga OCS et AGA).
   \item \textbf{Modèle indépendant.} Calculer l'écran attendu \emph{sans} le
     code testé : ni l'encodeur (on part du dessin ou du décodeur inverse), ni
     la routine assembleur, ni le calcul d'adresse qu'elle utilise. Ajouter le
@@ -833,7 +1007,8 @@ code, sont à connaître avant d'étendre l'outil :
     l'émulateur avec un \code{HOME} ou un répertoire de configuration
     \textbf{jetable} sous \code{work\_dir} (ou sous
     \fichier{target/verify-cache/} pour un état coûteux à recréer, comme le
-    préfixe wine de dcmoto) ; prévoir l'arrêt (\code{kill}, touche de sortie,
+    préfixe wine de dcmoto ou la copie privée d'Oricutron), toujours par
+    \code{capture::on\_display} et jamais sur l'affichage de l'utilisateur ; prévoir l'arrêt (\code{kill}, touche de sortie,
     console de l'émulateur comme \code{hconsole}, \code{close\_windows} pour
     un paquet confiné, \code{wineserver -k}). Si une touche doit être
     envoyée, activer d'abord la fenêtre (\code{activate\_window}) et prévoir
@@ -873,24 +1048,31 @@ code, sont à connaître avant d'étendre l'outil :
     Next n'est vérifié que sur l'écran ULA (pas sur la bordure, pas
     d'agrandissement, de miroir, de rotation ni de sprite relatif, que les
     exports ne produisent pas) ; les palettes RVB affichées des Thomson sont
-    celles de dcmoto, que MAME contredit. Retro Virtual Machine, installé, n'est pas automatisable en ligne de
+    celles de dcmoto, que MAME contredit. AGA : quatre cas sur six modes
+    (\code{hw-sprite-attached-16} et \code{-32} non exécutés, couverts par le
+    même code), bits SH1/SH0 et SV9/EV9 non exercés, SPRES et SSCAN2 non
+    gérés, seule la valeur \hex{\$0011} de \code{BPLCON4} est supposée par
+    l'export. Oric : ROM de l'Atmos seulement (pas d'Oric-1), clignotement
+    et inversion des attributs non exercés par un export. Retro Virtual Machine, installé, n'est pas automatisable en ligne de
     commande ; MAME n'a pas les ROM nécessaires dans l'environnement ;
   \item le résultat de \crate{sprite-verify} n'est pas rejoué automatiquement :
     l'outil exige une session X11 et n'est pas lancé par \code{cargo test} ; le
     statut \code{EmulatorVerified} vaut pour la version des encodeurs et des
-    générateurs de programmes vérifiée le 22 novembre 2026 ; une capture de
-    fenêtre dépend du gestionnaire de fenêtres et du focus (SimCoupe, CSpect),
-    ce qui rend l'outil sensible à l'environnement ; la cible \code{thomson}
+    générateurs de programmes vérifiée le 22 novembre 2026 ; l'affichage
+    Xephyr commun supprime les recouvrements de fenêtres et les pertes de
+    focus dues au bureau, mais l'outil dépend toujours d'X11, de Xephyr, des
+    temps d'attente fixes et de la géométrie des fenêtres des émulateurs ; la cible \code{thomson}
     dépend des positions des menus de dcmoto codées dans le pilote souris
     (\code{MACHINES}, décalages de la zone client) et donc de sa version ;
   \item l'exporteur \code{pc-raw} n'a pas de décodeur inverse
     (vecteurs seulement) ; l'exporteur CPC n'a qu'un décodeur d'octet
     (\code{decode\_byte}), pas de décodeur de frame ; l'exporteur Thomson
-    non plus (seul l'octet couleur se décode) ;
+    non plus (seul l'octet couleur se décode), ni l'exporteur Oric (seul
+    l'écran se décode, par \code{decode\_cell}) ;
   \item routines d'affichage : Z80 (Spectrum, CPC, SAM), 68000 (Atari ST,
-    au pixel près) et 6809 (Thomson, à 8 ou 4~pixels près), toutes sans
-    découpage aux bords de l'écran ; pas de routine 6502 ni de routine Amiga
-    livrée. Les générateurs de code sont
+    au pixel près), 6809 (Thomson, à 8 ou 4~pixels près) et 6502 (Oric, à la
+    cellule de 6~pixels près), toutes sans découpage aux bords de l'écran ;
+    pas de routine ni de programme d'exemple Amiga (OCS ou AGA) livrés. Les générateurs de code sont
     testés en \emph{compilation} et en \emph{contenu} (octets identiques aux
     données natives), pas en usage sur la machine cible ;
   \item le partage des registres de couleur n'est contrôlé que globalement
@@ -1036,14 +1218,18 @@ mesurée).
   \code{sprite-verify c64} : écarts de couleur sur tout le sprite & palette externe Pepto non chargée (\fichier{pepto-pal.vpl} absent de l'installation de VICE) ou filtre CRT actif \\
   \code{sprite-verify cpc}/\code{msx1} : \enquote{cpcec introuvable} ou \enquote{msxec introuvable} & définir \code{CPCEC}/\code{MSXEC} ou installer dans \fichier{\textasciitilde/Logiciels/cpcec/} (les ROM sont cherchées dans le répertoire de l'exécutable) \\
   \code{sprite-verify msx*} : \enquote{capture openMSX de L×H au lieu de 320×240} & option \code{-raw} ignorée ou version d'openMSX différente ; vérifier \code{openmsx -v} et les machines C-BIOS \\
-  \code{sprite-verify sam} : \enquote{capture SSX absente} & la fenêtre de SimCoupe n'avait pas le focus quand F7 a été envoyé (XTest) ; ne pas utiliser le clavier ni la souris pendant la cible \\
+  \code{sprite-verify sam} : \enquote{capture SSX absente} & la fenêtre de SimCoupe n'avait pas le focus dans l'affichage des émulateurs quand F7 a été envoyé (XTest), ou SimCoupe n'avait pas fini de démarrer ; avec \code{SPRITE\_VERIFY\_DISPLAY=:0}, ne pas utiliser le clavier ni la souris pendant la cible \\
   \code{sprite-verify amiga} : \enquote{repères introuvables} & FS-UAE n'a pas démarré sur la disquette (Kickstart absent ou mauvais modèle), ou zoom/filtre modifiés ; consulter \fichier{capture-fsuae-*.png} \\
   fenêtre FS-UAE restée ouverte & \code{close\_windows("fs-uae")} a échoué : fermer par \code{xkill} ; le snap ignore \code{kill} \\
   \code{sprite-verify atari} : \enquote{image TOS introuvable} ou \enquote{hconsole (Hatari) introuvable} & définir \code{ATARI\_TOS} ou placer \fichier{tos.img} dans \fichier{\textasciitilde/Emulations/Atari/} ; installer la console de Hatari (\fichier{/usr/share/hatari/hconsole/}) \\
   \code{sprite-verify atari} : \enquote{STE non vérifié} & aucune TOS $\ge$ 1.06 trouvée : définir \code{ATARI\_TOS\_STE} (ou EmuTOS) \\
   \code{sprite-verify atari} : \enquote{capture Hatari absente} & le programme n'a pas démarré depuis le dossier \code{AUTO} (TOS incompatible, disquette non montée) ou délai de 14~s trop court ; consulter \fichier{target/verify/atari/} \\
-  \code{sprite-verify next} : \enquote{capture CSpect absente (F5 non reçu ?)} & la fenêtre \code{mono-sgen} n'a pas obtenu le focus malgré trois essais ; ne pas utiliser clavier ni souris pendant la cible ; vérifier \code{mono} et \code{CSPECT} \\
-  \code{sprite-verify thomson} : \enquote{outil manquant : Xephyr} (ou \code{wine}\dots) & installer \code{xserver-xephyr} et wine ; la cible refuse de piloter dcmoto sur le bureau \\
+  \code{sprite-verify next} : \enquote{capture CSpect absente (F5 non reçu ?)} & la fenêtre \code{mono-sgen} n'a pas obtenu le focus malgré trois essais (cas surtout possible avec \code{SPRITE\_VERIFY\_DISPLAY} pointant sur le bureau) ; vérifier \code{mono} et \code{CSPECT} \\
+  \code{sprite-verify} (toute cible) : \enquote{Xephyr : \dots} ou \enquote{Xephyr ne démarre pas} & installer \code{xserver-xephyr} ; vérifier \code{DISPLAY} (Xephyr s'affiche dans la session) ; ou désigner un affichage par \code{SPRITE\_VERIFY\_DISPLAY} ; ne jamais lancer un émulateur hors de \code{on\_display} \\
+  \code{sprite-verify thomson} : \enquote{outil manquant : wine} & installer wine (\code{wineserver}, \code{wineboot}) \\
+  \code{sprite-verify aga} : \enquote{Kickstart 3.x (40.x, 512 Kio) introuvable} ou écran rouge dans la capture & définir \code{AMIGA\_KICKSTART\_AGA} ; écran rouge = échec d'\code{AllocMem} ou de \code{DoIO} (ADF tronquée, blob plus long que lu) \\
+  \code{sprite-verify aga} : \enquote{bloc d'amorçage de N octets (> 1024)} & le code du bloc a grossi (tables \code{relocs}/\code{marks}) : le réduire, ou déplacer des données dans le blob lu par \code{DoIO} \\
+  \code{sprite-verify oric} : \enquote{Oricutron introuvable} ou \enquote{ROM basic11b.rom introuvable} & définir \code{ORICUTRON} ; placer la ROM dans \fichier{roms/} d'Oricutron ou un jar JOric dans \fichier{\textasciitilde/Emulations/Oric/} (\code{unzip} requis) ; supprimer \fichier{target/verify-cache/oric/} pour refaire la copie \\
   \code{sprite-verify thomson} : \enquote{fenêtre de dcmoto introuvable dans la capture} ou erreur du pilote & dcmoto n'a pas démarré (premier lancement de wine en cours, version de dcmoto différente des positions codées dans \code{DRIVER\_PY}) ; supprimer \fichier{target/verify-cache/thomson/} pour recréer le préfixe \\
   export natif réussi alors que \code{validate} signale des erreurs & normal si toutes les erreurs portent sur des scènes (\code{Report::data\_errors}) \\
   scène : \code{scene.missing-sprite} & le sprite référencé a été supprimé : choisir un autre sprite pour le placement ou le retirer \\

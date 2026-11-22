@@ -174,11 +174,13 @@ Binaire outil (\fichier{crates/sprite-verify/src/} : \fichier{main.rs},
 \fichier{capture.rs} pour la capture X11 et l'envoi de touches, un module par
 cible : \fichier{spectrum}, \fichier{c64}, \fichier{cpc}, \fichier{cpcplus},
 \fichier{msx} et \fichier{msxemu}, \fichier{sam}, \fichier{amiga} et, au
-jalon~4, \fichier{atari}, \fichier{next}, \fichier{thomson}) qui exécute
-des exports natifs dans les émulateurs Fuse, VICE, cpcec, msxec, openMSX,
-SimCoupe, FS-UAE, Hatari, CSpect et dcmoto (sous wine, dans Xephyr) et compare l'écran émulé, pixel par pixel ou octet par
-octet, à un modèle indépendant (section~\ref{sec:sprite-verify}, ADR-017 et
-ADR-021). Il utilise les générateurs de programmes de
+jalon~4, \fichier{atari}, \fichier{next}, \fichier{thomson}, \fichier{aga},
+\fichier{oric}) qui exécute des exports natifs dans les émulateurs Fuse,
+VICE, cpcec, msxec, openMSX, SimCoupe, FS-UAE (A500 et A1200), Hatari,
+CSpect, dcmoto (sous wine) et Oricutron, tous lancés dans un serveur Xephyr
+commun (\code{capture::display}), et compare l'écran émulé, pixel par pixel
+ou octet par octet, à un modèle indépendant (section~\ref{sec:sprite-verify},
+ADR-017 et ADR-021). Il utilise les générateurs de programmes de
 \code{sprite\_formats::asm}, donc exécute ce que reçoit l'utilisateur. Il n'est utilisé ni par
 l'application ni par la CLI ; il n'est jamais lancé par \code{cargo test}.
 
@@ -228,5 +230,9 @@ d'exemple pour chaque exporteur assembleur, vérification multi-émulateurs,
 désaccords arbitrés et documentés). Ceux du jalon~4 sont ADR-022 (Atari ST :
 bitplans et mot de masque, décalage à l'exécution, vérification par disquette
 \code{AUTO}), ADR-023 (Spectrum Next : deux modes de sprites, taille fixe,
-activation de la fenêtre de CSpect) et ADR-024 (Thomson : deux banques, octet
-\enquote{conserver}, adressage étendu forcé, dcmoto dans Xephyr).
+activation de la fenêtre de CSpect), ADR-024 (Thomson : deux banques, octet
+\enquote{conserver}, adressage étendu forcé, dcmoto dans Xephyr), ADR-025
+(Amiga AGA : un mode par largeur \code{FMODE}, vérification avec chargement
+disque) et ADR-026 (Oric : sprite encre/papier, attributs laissés au
+programme, copie privée d'Oricutron) ; ADR-021 a été complété par
+l'\emph{affichage isolé} de toutes les cibles dans un Xephyr commun.

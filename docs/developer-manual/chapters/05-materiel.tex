@@ -152,10 +152,12 @@ ZX Spectrum, Commodore 64, Amstrad CPC, MSX1 et, depuis le jalon~2, TI-99/4A
 \code{ti99}, MSX2 \code{msx2}, CPC Plus/GX4000 \code{cpc-plus}, Amiga OCS/ECS
 \code{amiga-ocs}, puis au jalon~3 SAM Coupé \code{sam-coupe}, dont les modes
 encore non éditables sont dans \code{planned::SAM}, et au jalon~4 ZX Spectrum
-Next \code{spectrum-next}, Thomson TO7 et TO7/70 \code{thomson-to7}, MO5
-\code{thomson-mo5} et TO8 \code{thomson-to8}, placés après le MSX1 et avant le
-SAM, puis Atari ST \code{atari-st} et STE \code{atari-ste} en fin de tableau ;
-seize machines en tout ; modes du jalon~4 : tableau~\ref{tab:modes-j4}) ;
+Next \code{spectrum-next}, Oric-1/Atmos \code{oric}, Thomson TO7 et TO7/70
+\code{thomson-to7}, MO5 \code{thomson-mo5} et TO8 \code{thomson-to8}, placés
+après le MSX1 et avant le SAM, Amiga AGA \code{amiga-aga} juste après
+l'Amiga OCS/ECS, puis Atari ST \code{atari-st} et STE \code{atari-ste} en fin
+de tableau ; dix-huit machines et 38~modes en tout ; modes du jalon~4 :
+tableau~\ref{tab:modes-j4}) ;
 \code{machines()} y ajoute, une
 seule fois (\code{OnceLock}), les familles \emph{prévues} de
 \code{profiles::planned::MACHINES}, transformées en \code{MachineProfile} sans
@@ -206,8 +208,9 @@ machine prévue est donc rejeté par le validateur avec
   \centering
   \footnotesize
   \caption[Modes implémentés au jalon~4]{Modes implémentés au jalon~4
-    (\fichier{profiles/\{next,atari,thomson\}.rs} ; \code{next} =
-    \code{spectrum-next}, \code{th-}$m$ = \code{thomson-}$m$).}
+    (\fichier{profiles/\{next,atari,thomson,amiga,oric\}.rs} ; \code{next} =
+    \code{spectrum-next}, \code{th-}$m$ = \code{thomson-}$m$, \code{aga} =
+    \code{amiga-aga}, \code{…-att-}$w$ = \code{hw-sprite-attached-}$w$).}
   \label{tab:modes-j4}
   \begin{tabularx}{\linewidth}{@{}llllX@{}}
     \toprule
@@ -225,6 +228,9 @@ machine prévue est donc rejeté par le validateur avec
     \code{th-to8/sw-attr8x1} & 16 \code{Free} / 4096 & \code{Mask} & \code{Aligned} 8, 320×200 & idem ; EF9369 \\
     \code{th-to8/sw-bitmap4} & 4 \code{Free} / 4096 & \code{Mask} & \code{Aligned} 8, 320×200 & --- \\
     \code{th-to8/sw-bitmap16} & 16 \code{Free} / 4096 & \code{Mask} & \code{Aligned} 4, 160×200 & pixel 2:1 ; grille 4×8 \\
+    \code{aga/hw-sprite-}$w$ & 4 \code{Roles} / $2^{24}$ & \code{Index(0)} & \code{Aligned} $w$, $w$×256 & $w$ = 16, 32, 64 ; 8 sprites, \code{uniform\_size} ; écran 320×256 \\
+    \code{aga/…-att-}$w$ & 16 \code{Roles} / $2^{24}$ & \code{Index(0)} & \code{Aligned} $w$, $w$×256 & 15 couleurs partagées ; 4 sprites attachés \\
+    \code{oric/sw-hires} & 2 \code{Free} / 8 & \code{Mask} & \code{Aligned} 6, 240×200 & logiciel ; grille 6×1 ; couleurs réelles par attributs \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -505,6 +511,93 @@ couleur (l'écran n'a qu'un octet couleur par groupe) ; seul un groupe à
 \emph{une} couleur peut conserver la couleur de fond de l'écran (octet
 \enquote{conserver}, section~\ref{sec:thomson-format}). C'est l'équivalent
 Thomson du color clash, documenté et non masqué.
+
+\subsection{Amiga AGA : sprites larges (jalon~4)}
+\label{sec:aga-profile}
+
+Le module public \code{profiles::amiga::aga} (référence \code{[amiga-aga]}
+\cite{aga-spec,winuae}) réutilise les rôles \code{ROLES} et
+\code{ATTACHED\_ROLES} de l'OCS et décrit six modes produits par la fonction
+constante privée \code{mode(id, name, width, attached)} :
+\code{hw-sprite-16}, \code{hw-sprite-32}, \code{hw-sprite-64} et
+\code{hw-sprite-attached-16/32/64}. ADR-025 justifie ce découpage : la
+largeur est fixée par \code{FMODE} (\hex{\$DFF1FC}, bits 3--2) pour
+\emph{tous} les sprites, c'est donc une propriété du mode, pas du sprite.
+
+\begin{itemize}
+  \item palette physique \code{PhysicalPalette::Rgb \{r\_bits: 8, g\_bits: 8,
+    b\_bits: 8\}} (code \code{0xRRGGBB}), \code{max\_entries} 4 ou 16,
+    \code{PaletteRule::Roles} ; palettes par défaut \code{SIMPLE\_DEFAULT}
+    (\hex{000000 EE4444 000000 EEEECC}) et \code{ATTACHED\_DEFAULT} (gris puis
+    couleurs vives) ;
+  \item \code{SizeRule::Aligned \{width\_multiple: w, max: w×256\}} : la
+    largeur vaut exactement $w$ ; \code{default\_size} $w$×16 ; grille 16×8 ;
+    écran des scènes 320×256 ;
+  \item \code{HardwareLimits \{max\_sprites: 8 (4 attachés), max\_per\_line:
+    None, uniform\_size: true, or\_combine: false\}} ;
+  \item \code{layout(mode) -> Option<(u32, bool)>} renvoie la largeur et le
+    caractère attaché d'un identifiant (\code{"hw-sprite-attached-32"} →
+    \code{(32, true)}, \code{"hw-sprite"} → \code{None}) ;
+    \code{fmode\_sprite\_bits(width) -> u16} renvoie \hex{\$0000},
+    \hex{\$0004} ou \hex{\$000C} (test \code{layouts}). Le code \texttt{\%10}
+    (32~pixels en mode page) est évité : WinUAE n'y lit que le premier mot de
+    chaque long mot.
+\end{itemize}
+
+Les registres de couleur dépendent de \code{BPLCON4} : ESPRM (bits 7--4) pour
+les sprites pairs, OSPRM (bits 3--0) pour les impairs et toutes les paires
+attachées ; registre = banque × 16 + paire × 4 + index (simple) ou
+banque × 16 + index (attaché), soit 17--31 avec la valeur par défaut
+\hex{\$0011}, que supposent la note du mode et le manifeste. La résolution
+des sprites (SPRES de \code{BPLCON3}) est supposée à \texttt{00}
+(140~ns, pixel basse résolution) ; SSCAN2, SPRES $\neq$ \texttt{00}, les
+bitplans AGA et HAM8 restent dans \code{planned::AMIGA\_AGA}.
+
+\paragraph{Désaccords de sources.} Les documents de démoscène (\enquote{AGA
+by Randy of Comax}, Howtocode AGA) ont été consultés mais contredits sur
+trois points, arbitrés par la spécification AA, le code de WinUAE, les
+moteurs Tornado et ACE, puis par la vérification : \code{SPRxCTL} n'a pas à
+être recopié dans le mot faible de la ligne de contrôle (écrit à~0) ;
+l'alignement d'une structure de 64~pixels est de 8~octets, pas 16 ; ESPRM et
+OSPRM ne sont pas inversés.
+
+\subsection{Oric-1 et Atmos : HIRES logiciel (jalon~4)}
+\label{sec:oric-profile}
+
+\fichier{profiles/oric.rs} (référence \code{[oric-hires]}
+\cite{oric-atmos-manual,oric-defence,oricutron}) décrit un seul mode,
+\code{oric/sw-hires} : 240×200, \code{SpriteKind::Software},
+\code{Transparency::Mask}, \code{PaletteRule::Free} avec
+\code{max\_entries: 2} sur la palette fixe \code{PALETTE} (8 couleurs pures,
+valeurs d'Oricutron), \code{SizeRule::Aligned \{width\_multiple: 6, max:
+240×200\}}, grille 6×1, palette par défaut \code{[0, 7]} (noir, blanc),
+\code{limits: None}, aucune contrainte.
+
+L'écran HIRES (\hex{\$A000}--\hex{\$BF3F}, 40~octets par ligne) a des
+couleurs \emph{série} : un octet dont les bits 6 et 5 sont à~0 est un
+attribut (0--7 encre, 16--23 papier, 8--15 jeux de caractères et
+clignotement, 24--31 mode vidéo) affiché en papier et valable jusqu'à la fin
+de la ligne ; sinon les bits 5--0 sont six pixels, \textbf{bit~5 = pixel de
+gauche} ; le bit~7 inverse la cellule ($7 - c$) ; chaque ligne commence en
+encre~7, papier~0. ADR-026 : modéliser les attributs dans le dessin
+imposerait de réserver des cellules dans chaque ligne du sprite ; le mode
+exporte donc un sprite à deux couleurs \emph{logiques} (index~0 = papier,
+1 = encre) et laisse les attributs au programme. Il n'y a ni contrainte de
+bloc ni limite à valider.
+
+\code{decode\_cell(byte, \&mut ink, \&mut paper) -> [u8; 6]} décode une
+cellule en mettant à jour l'encre et le papier courants ; c'est le modèle
+d'écran de la vérification (section~\ref{sec:verify-oric}). Test
+\code{cells} : \code{decode\_cell(0x60)} = \code{[7, 0, 0, 0, 0, 0]} (bit~5 à
+gauche) ; l'attribut~1 donne six pixels de papier et change l'encre ;
+\code{0x41} donne \code{[0, 0, 0, 0, 0, 1]} en encre rouge ; \code{0xC1}
+(inversé) donne \code{[7, 7, 7, 7, 7, 6]} ; l'attribut papier bleu inversé
+\code{0x80 | 20} donne \code{[3; 6]} et règle le papier à~4.
+
+\paragraph{Correction de source.} Le manuel de l'Atmos (p.~84) attribue le
+pixel de gauche au bit~0 ; la ROM (\code{\$20 >{}> (x mod 6)}), Oricutron
+et la vérification montrent que c'est le bit~5. La correction est consignée
+dans \fichier{verification.md} et appliquée dans le profil et l'encodeur.
 
 \section{Résolution des couleurs : \code{ColorContext}}
 \label{sec:colorcontext}
@@ -951,14 +1044,14 @@ références consultées, la valeur retenue et son niveau de confiance
 et les désaccords avec le cahier d'inception, qui sont \emph{documentés et
 jamais appliqués silencieusement}. Les clés entre crochets (\code{[zx-ula]},
 \code{[c64-vic]}, \code{[cpc-ga]}, \code{[tms9918]}, \code{[pc-modern]},
-\code{[atari-st]}, \code{[next-sprites]}, \code{[thomson-video]}\dots) sont
+\code{[atari-st]}, \code{[next-sprites]}, \code{[thomson-video]},
+\code{[amiga-aga]}, \code{[oric-hires]}\dots) sont
 celles du champ \code{references} des profils. Date de la passe de
 vérification : 22 novembre 2026 ; méthode : recherche documentaire puis tests de
-conformité. La section \enquote{Vérifications en émulateur (jalons 2 et 3)} du
-même fichier (titre resté inchangé alors qu'elle contient aussi les lignes du
-jalon~4) consigne les exports exécutés par \crate{sprite-verify}
+conformité. La section \enquote{Vérifications en émulateur (jalons 2 à 4)} du
+même fichier consigne les exports exécutés par \crate{sprite-verify}
 (section~\ref{sec:sprite-verify}) dans Fuse, VICE, cpcec, msxec, openMSX,
-SimCoupe, FS-UAE, Hatari, CSpect et dcmoto ; \textbf{aucune vérification sur
+SimCoupe, FS-UAE (A500 et A1200), Hatari, CSpect, dcmoto et Oricutron ; \textbf{aucune vérification sur
 matériel réel} n'a été faite.
 
 \begin{table}[htbp]
@@ -990,13 +1083,17 @@ matériel réel} n'a été faite.
     \code{atari-st} & Atari ST Internals \cite{atari-st-internals}, documentation XBIOS de TOS \cite{atari-xbios}, liste des registres ST/STE \cite{atari-hwregs} ; ces sources n'ont pas été relues pendant la passe : bitplans, palette, appels XBIOS et ordre des bits STE sont \emph{confirmés par l'exécution} dans Hatari \cite{hatari} \\
     \code{next-sprites} & wiki officiel \cite{specnext-sprites,specnext-palettes}, VHDL du cœur \cite{specnext-vhdl} (\fichier{sprites.vhd}, \fichier{nextreg.txt}, \fichier{ports.txt}), documentation de sjasmplus \cite{sjasmplus} (\code{SAVENEX}), CSpect 4.5.1 \cite{cspect} \\
     \code{thomson-video} & code de MAME \cite{mame-thomson} et de theodore \cite{theodore}, désassemblage des moniteurs TO7, TO7/70, MO5 et TO8, essais dans dcmoto 2026.01.14 \cite{dcmoto} \\
+    \code{amiga-aga} & Specification for the Advanced Amiga (AA) Chip Set \cite{aga-spec}, code de WinUAE \cite{winuae} (\fichier{custom.cpp}, \fichier{drawing.cpp}), moteurs Tornado et ACE ; documents de démoscène consultés et contredits ; vérifié dans FS-UAE (A1200) \\
+    \code{oric-hires} & manuel de l'Atmos \cite{oric-atmos-manual} (corrigé), Defence-Force \cite{oric-defence}, ROM Atmos 1.1b désassemblée (\hex{\$EC33}, \hex{\$F920}, \hex{\$F024}, \hex{\$E8DB}), code d'Oricutron \cite{oricutron} (\fichier{ula.c}, \fichier{tape.c}), en-tête cassette de cc65 (\fichier{tapehdr.s}) \\
     \bottomrule
   \end{tabularx}
 \end{table}
 
-Les dix familles encore prévues (\code{planned::MACHINES} : Oric, Thomson
-TO9, Enterprise, DAI, MSX2+, MSX turbo~R, Amiga AGA, Atari Falcon,
-Archimedes, PC VGA), les modes SAM MODE~1 à~3 (\code{planned::SAM}), les
+Les huit familles encore prévues (\code{planned::MACHINES} : Thomson TO9,
+Enterprise, DAI, MSX2+, MSX turbo~R, Atari Falcon, Archimedes, PC VGA ; Oric
+et Amiga AGA en ont été retirés au jalon~4), les modes SAM MODE~1 à~3
+(\code{planned::SAM}), les modes prévus de l'AGA
+(\code{planned::AMIGA\_AGA} : bitplans et HAM8, sprites haute résolution), les
 modes logiciels prévus des machines du jalon~2 (\code{planned::CPC\_PLUS},
 \code{planned::MSX2}, \code{planned::AMIGA\_OCS}) et les modes non éditables
 des machines du jalon~4 (\code{planned::NEXT} : ULA amélioré, Layer~2 ;
@@ -1029,7 +1126,12 @@ sur l'adressage de la palette en bitmap~16 (arbitré par l'exécution) ; la TOS
 mode STE avec une TOS $\le$ 1.04, ce qui a imposé la disquette \code{AUTO} et
 la recherche d'une TOS $\ge$ 1.06 (section~\ref{sec:verify-atari}) ; vasm
 choisit l'adressage direct pour les étiquettes sous \hex{\$0100}, faux sur TO
-où le moniteur laisse DP non nul (section~\ref{sec:asm-thomson}).
+où le moniteur laisse DP non nul (section~\ref{sec:asm-thomson}) ; les
+documents de démoscène sur l'AGA se contredisent et contredisent la
+spécification AA (section~\ref{sec:aga-profile}) ; le manuel de l'Atmos
+inverse l'ordre des pixels d'une cellule (section~\ref{sec:oric-profile}) ;
+Oricutron lit ROM et configuration à côté de son exécutable, d'où la copie
+privée de \crate{sprite-verify} (section~\ref{sec:verify-oric}).
 
 La matrice \fichier{docs/hardware/support-matrix.md} et le tableau LaTeX du
 manuel utilisateur sont \textbf{générés} depuis le catalogue et le registre des

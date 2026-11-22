@@ -130,7 +130,7 @@ crates/
   sprite-formats/   projet versionné, PNG, atlas et métadonnées, exports natifs, matrice
   sprite-cli/       outil en ligne de commande
   sprite-app/       application egui/eframe
-  sprite-verify/    vérification des exports dans Fuse et VICE (outil)
+  sprite-verify/    vérification des exports dans 13 émulateurs, affichage Xephyr isolé (outil)
 examples/           projets d'exemple (.rsprite) : Spectrum, C64, scène MSX1
 docs/
   requirements/traceability.md        exigences → composants → tests → statut
@@ -144,10 +144,10 @@ Les icônes de la barre d'outils proviennent de `imgs/icons.png`.
 
 ## Limites connues
 
-- 18 familles sont éditables ; les 8 autres familles du cahier sont cataloguées avec le statut « prévue ». SAM Coupé : MODE 4 seulement.
+- 18 profils de machines (15 familles) sont éditables ; 8 familles du cahier restent cataloguées avec le statut « prévue ». SAM Coupé : MODE 4 seulement ; Oric : couleurs par attributs de ligne gérés par le programme ; Thomson TO9 prévu.
 - Non gérés : décalage EC des sprites MSX2, pose automatique du bit CC dans l'export d'une scène (le manifeste indique les plans), réutilisation verticale des canaux Amiga, modes logiciels CPC Plus, MSX2 et Amiga.
-- Routines assembleur Z80 (Spectrum, CPC, SAM Coupé) et cartouches d'exemple (CPC Plus, MSX1, MSX2) ; pas encore de programme d'exemple 68000 pour l'Amiga côté utilisateur (celui de `sprite-verify` est interne).
-- Vérification en émulateur : tous les exports natifs rétro sauf `zx-scr` et le TI-99/4A (non émulé) ; aucun export n'est validé sur matériel réel. La règle OU du MSX2 suit openMSX (msxec diverge, voir `verification.md`).
+- Routines assembleur Z80 (Spectrum, CPC, SAM Coupé), 68000 (Atari ST), 6809 (Thomson) et 6502 (Oric), cartouches ou programmes d'exemple (CPC Plus, MSX1, MSX2, Next, Thomson, Oric, Atari) ; pas encore de programme d'exemple 68000 pour l'Amiga côté utilisateur (celui de `sprite-verify` est interne).
+- Vérification en émulateur : tous les exports natifs rétro sauf `zx-scr`, le TI-99/4A (non émulé) et le TO7 8 couleurs ; aucun export n'est validé sur matériel réel. La règle OU du MSX2 suit openMSX (msxec diverge, voir `verification.md`).
 - Interface en français uniquement ; l'extraction des chaînes pour la traduction n'est pas encore faite.
 - Les boîtes de dialogue de fichiers passent par le portail XDG (`rfd`). Sans portail : passez le projet en argument de la ligne de commande pour l'ouvrir, et saisissez les chemins dans les champs texte des dialogues d'import et d'export. « Enregistrer sous » nécessite le portail.
 
@@ -155,7 +155,8 @@ Les icônes de la barre d'outils proviennent de `imgs/icons.png`.
 
 1. **Jalon 2 (fait)** : CPC Plus, MSX2, Amiga OCS, TI-99/4A ; scènes et validation par ligne de balayage ; générateurs Rust/C/Python ; routine Z80 Spectrum ; vérification Fuse et VICE.
 2. **Jalon 3 (fait)** : vérification en émulateur de CPC et CPC Plus (cpcec), MSX1/MSX2 (msxec et openMSX), SAM Coupé (SimCoupe) et Amiga (FS-UAE) ; routines Z80 CPC et SAM, cartouches d'exemple ; combinaison OU MSX2 ; sprites attachés Amiga ; SAM Coupé MODE 4.
-3. **Jalon 4** : Spectrum Next, Thomson, Oric, Atari ST/STE, Amiga AGA, MCGA/VGA, Archimedes ; SAM MODE 1–3 ; encodeur YJK pour MSX2+ ; exemple 68000 Amiga exporté ; modes logiciels ; traduction de l'interface.
+3. **Jalon 4 (fait)** : Atari ST/STE (Hatari), Spectrum Next (CSpect), Thomson MO5/TO7/TO7-70/TO8 (dcmoto), Amiga AGA (FS-UAE A1200), Oric-1/Atmos (Oricutron) ; routines 68000, 6809, 6502 ; tous les émulateurs dans un affichage Xephyr isolé.
+4. **Jalon 5** : MCGA/VGA, Archimedes, Atari Falcon, MSX2+ (YJK), turbo R, Enterprise, DAI ; SAM MODE 1–3 ; TO9 ; exemple 68000 Amiga exporté ; modes logiciels (bitplans Amiga, CPC Plus, MSX2) ; traduction de l'interface.
 
 ## Licence
 
