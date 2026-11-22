@@ -1,0 +1,60 @@
+% Séquence d'un trait de pinceau (sprite-app/src/canvas.rs, document.rs ;
+% sprite-core/src/history.rs ; sprite-hardware/src/validate.rs).
+\begin{tikzpicture}[
+    actor/.style={draw, fill=classhead, rounded corners=2pt, font=\scriptsize\ttfamily,
+      minimum width=2.5cm, minimum height=0.8cm, align=center},
+    msg/.style={-{Stealth[length=5pt]}, thick},
+    ret/.style={-{Stealth[length=5pt]}, dashed},
+    lbl/.style={font=\scriptsize\ttfamily, fill=white, inner sep=1pt},
+    act/.style={draw, fill=white, minimum width=0.22cm},
+    frag/.style={draw, thick, rounded corners=1pt},
+    fraglbl/.style={draw, fill=enumhead, font=\scriptsize\bfseries, inner sep=2pt, anchor=north west}]
+  % Participants
+  \node[actor, fill=appnode] (ui)  at (0,0)    {EditorApp\\(canvas.rs)};
+  \node[actor, fill=appnode] (doc) at (3.6,0)  {Document\\(document.rs)};
+  \node[actor] (fr)  at (7.0,0)  {Frame\\(sprite-core)};
+  \node[actor] (val) at (10.4,0) {validate\_frame\\(sprite-hardware)};
+  \node[actor] (his) at (13.8,0) {History\\(sprite-core)};
+  \foreach \n in {ui,doc,fr,val,his} \draw[densely dotted] (\n.south) -- ++(0,-15.6);
+
+  % 1. press
+  \draw[msg] (-1.6,-1.2) node[left, font=\scriptsize, align=right]{clic\\(Brush)} -- (0,-1.2);
+  \draw[msg] (0,-1.5) -- node[lbl, above]{begin\_stroke()} (3.6,-1.5);
+  \draw[msg] (3.6,-1.85) -- node[lbl, above]{clone() → PendingStroke\{at, before\}} (7.0,-1.85);
+  \draw[msg] (0,-2.45) -- node[lbl, above]{stroke\_frame()\quad{\tiny revision += 1}} (3.6,-2.45);
+  \draw[ret] (3.6,-2.75) -- node[lbl, above]{\&mut Frame} (0,-2.75);
+  \draw[msg] (0,-3.25) -- node[lbl, above, pos=0.3]{paint\_points(f, brush.stamp(pts), ink, t)} (7.0,-3.25);
+  \node[lbl, right] at (7.1,-3.25) {Frame::paint par point};
+
+  % 2. drag (boucle)
+  \draw[frag] (-1.4,-3.75) rectangle (8.9,-5.6);
+  \node[fraglbl] at (-1.4,-3.75) {loop\ \ drag};
+  \draw[msg] (0,-4.4) -- node[lbl, above]{stroke\_frame()} (3.6,-4.4);
+  \draw[msg] (0,-5.1) -- node[lbl, above, pos=0.35]{paint\_points(f, stamp(line(last, p)), ink, t)} (7.0,-5.1);
+
+  % 3. release
+  \draw[msg] (-1.6,-6.2) node[left, font=\scriptsize, align=right]{relâchement} -- (0,-6.2);
+  \draw[msg] (0,-6.5) -- node[lbl, above]{end\_stroke(edit\_mode)} (3.6,-6.5);
+  \draw[act] (3.49,-6.5) rectangle (3.71,-14.6);
+  \draw[msg] (3.71,-7.1) -- node[lbl, above, pos=0.62]{FrameDelta::between(before, after)} (7.0,-7.1);
+  \draw[ret] (7.0,-7.6) -- node[lbl, below, pos=0.4]{None : Unchanged (fin)} (3.71,-7.6);
+
+  \node[lbl, right] at (3.85,-8.2) {new\_errors(before, after) :};
+  \draw[msg] (3.71,-8.7) -- node[lbl, above, pos=0.6]{validate\_frame(mode, ctx, before)} (10.4,-8.7);
+  \draw[msg] (3.71,-9.2) -- node[lbl, above, pos=0.6]{validate\_frame(mode, ctx, after)} (10.4,-9.2);
+  \draw[ret] (10.4,-9.65) -- node[lbl, above, pos=0.4]{erreurs (Severity::Error) absentes de « before » ?} (3.71,-9.65);
+
+  % alt
+  \draw[frag] (-1.4,-10.05) rectangle (15.4,-14.3);
+  \node[fraglbl] at (-1.4,-10.05) {alt};
+  \node[font=\scriptsize\itshape, anchor=west] at (-0.2,-10.4) {[Strict et nouvelle erreur]};
+  \draw[msg] (3.71,-10.95) -- node[lbl, above, pos=0.6]{*frame = before} (7.0,-10.95);
+  \draw[ret] (3.49,-11.45) -- node[lbl, above]{Rejected(message)} (0,-11.45);
+  \draw[dashed] (-1.4,-11.85) -- (15.4,-11.85);
+  \node[font=\scriptsize\itshape, anchor=west] at (-0.2,-12.2) {[sinon : Assisted, ou aucune nouvelle erreur]};
+  \draw[msg] (3.71,-12.85) -- node[lbl, above, pos=0.7]{record(Edit::Frame\{at, delta\})\quad{\tiny vide la pile redo}} (13.8,-12.85);
+  \draw[ret] (3.49,-13.6) -- node[lbl, above]{Committed(avertissement éventuel)} (0,-13.6);
+
+  \draw[msg] (0,-14.95) -- ++(0.6,0) |- (0,-15.3);
+  \node[lbl, right, align=left] at (0.7,-15.1) {report\_outcome(o) : message dans la barre d'état ;\\Document::report() revalide le projet au prochain affichage (revision a changé)};
+\end{tikzpicture}

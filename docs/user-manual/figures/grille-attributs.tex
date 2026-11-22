@@ -1,0 +1,43 @@
+% Grille des attributs Spectrum et octet d'attribut.
+% Extrait d'écran de 8×4 blocs (64×32 pixels) ; l'écran complet compte 32×24 blocs.
+% Sprite A : 16×16 aligné en (8, 8) → 2×2 blocs.
+% Sprite B : 16×16 placé en (36, 4) → 3×3 blocs (non aligné).
+\begin{tikzpicture}[font=\footnotesize\sffamily,x=0.14cm,y=-0.14cm]
+  \fill[gray!8] (0,0) rectangle (64,32);
+  \draw[gray!30,very thin] (0,0) grid[step=1] (64,32);
+  % Blocs couverts.
+  \fill[green!25] (8,8) rectangle (24,24);
+  \fill[orange!25] (32,0) rectangle (56,24);
+  % Sprites.
+  \draw[green!50!black,very thick,fill=green!50!black,fill opacity=0.35] (8,8) rectangle (24,24);
+  \draw[orange!80!black,very thick,fill=orange!80!black,fill opacity=0.35] (36,4) rectangle (52,20);
+  % Grille des attributs.
+  \draw[blue!80,thick] (0,0) grid[step=8] (64,32);
+  \draw[black,thick] (0,0) rectangle (64,32);
+  \node[font=\scriptsize\sffamily\bfseries] at (16,16) {A};
+  \node[font=\scriptsize\sffamily\bfseries] at (44,12) {B};
+  % Légendes.
+  \node[anchor=north west,align=left,text width=6.2cm] at (68,0) {%
+    \textcolor{blue!80}{\rule{8pt}{2pt}} grille des attributs (blocs 8×8)\\[2pt]
+    \textbf{A} : sprite 16×16 aligné en (8, 8) : il occupe exactement
+    \textbf{4} blocs d'attributs. C'est l'hypothèse de l'éditeur.\\[2pt]
+    \textbf{B} : même sprite placé en (36, 4) : il chevauche
+    \textbf{9} blocs ; ses couleurs se mélangent à celles du décor.
+    Ce cas n'est pas validé (validation de scène prévue).};
+  \node[below,font=\scriptsize\sffamily] at (32,33) {extrait de l'écran 256×192 = 32×24 blocs, 768 octets d'attributs};
+  % Octet d'attribut.
+  \begin{scope}[x=0.9cm,y=0.9cm,shift={(0,-6.8)}]
+    \foreach \lab [count=\i from 0] in {F,B,P2,P1,P0,I2,I1,I0} {
+      \pgfmathtruncatemacro{\bit}{7-\i}
+      \draw (\i,0) rectangle ++(1,0.8);
+      \node at (\i+0.5,0.4) {\lab};
+      \node[font=\scriptsize] at (\i+0.5,1.05) {bit \bit};
+    }
+    \foreach \v [count=\i from 0] in {0,1,0,0,0,1,1,0} {
+      \node[font=\ttfamily] at (\i+0.5,-0.3) {\v};
+    }
+    \draw[decorate,decoration={brace,mirror,amplitude=4pt}] (2,-0.6) -- (5,-0.6) node[midway,below=4pt] {PAPER (0–7)};
+    \draw[decorate,decoration={brace,mirror,amplitude=4pt}] (5,-0.6) -- (8,-0.6) node[midway,below=4pt] {INK (0–7)};
+    \node[anchor=west,align=left] at (8.4,0.15) {F = FLASH, B = BRIGHT.\\exemple \texttt{0x46} :\\BRIGHT = 1, papier 0 (noir),\\encre 6 (jaune) → jaune brillant sur noir.\\FLASH est toujours écrit à 0 par l'éditeur.};
+  \end{scope}
+\end{tikzpicture}

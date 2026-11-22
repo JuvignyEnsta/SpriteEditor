@@ -1,0 +1,16 @@
+[package]
+name = "sprite-hardware"
+description = "Profils de machines rétro, règles de validation, réparation et conversion."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+sprite-core.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+
+[lints]
+workspace = true

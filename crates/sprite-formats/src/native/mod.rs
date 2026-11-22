@@ -1,0 +1,95 @@
+//! Encodeurs/décodeurs natifs (niveau C).
+//!
+//! Chaque sous-module documente précisément l'**ordre des bits et des
+//! octets**, la disposition mémoire et la référence matérielle. Chaque
+//! encodeur est confronté à des vecteurs de référence calculés à la main à
+//! partir de la documentation ; les encodages non triviaux ont en plus un
+//! décodeur inverse testé en aller-retour (Spectrum, C64, MSX1, octet CPC).
+//! L'export PC (copie directe des composantes) n'a que des vecteurs.
+
+pub mod c64;
+pub mod cpc;
+pub mod msx1;
+pub mod pc;
+pub mod spectrum;
+
+use sprite_core::{Frame, Project, Sprite, SpriteRef};
+
+/// Frame d'une portée d'export, avec sa provenance.
+pub struct ScopedFrame<'a> {
+    /// Sprite.
+    pub sprite_ref: SpriteRef,
+    /// Sprite.
+    pub sprite: &'a Sprite,
+    /// Index d'animation.
+    pub anim: usize,
+    /// Index de frame.
+    pub frame_index: usize,
+    /// Frame.
+    pub frame: &'a Frame,
+}
+
+impl ScopedFrame<'_> {
+    /// Libellé `sprite/animation/frame`.
+    pub fn label(&self) -> String {
+        format!(
+            "{}/{}/{}",
+            self.sprite.name,
+            self.sprite
+                .animations
+                .get(self.anim)
+                .map_or("?", |a| a.name.as_str()),
+            self.frame_index
+        )
+    }
+}
+
+/// Toutes les frames des sprites sélectionnés, dans l'ordre planche →
+/// sprite → animation → frame.
+pub fn scoped_frames<'a>(project: &'a Project, sprites: &[SpriteRef]) -> Vec<ScopedFrame<'a>> {
+    let mut out = Vec::new();
+    for &sref in sprites {
+        let Ok(sprite) = project.sprite(sref) else {
+            continue;
+        };
+        for (ai, anim) in sprite.animations.iter().enumerate() {
+            for (fi, frame) in anim.frames.iter().enumerate() {
+                out.push(ScopedFrame {
+                    sprite_ref: sref,
+                    sprite,
+                    anim: ai,
+                    frame_index: fi,
+                    frame,
+                });
+            }
+        }
+    }
+    out
+}
+
+/// Nom de fichier sûr (ASCII alphanumérique, `-`, `_`).
+pub fn sanitize(name: &str) -> String {
+    let s: String = name
+        .chars()
+        .map(|c| match c {
+            'a'..='z' | 'A'..='Z' | '0'..='9' | '-' | '_' => c,
+            'é' | 'è' | 'ê' | 'ë' => 'e',
+            'à' | 'â' => 'a',
+            'ç' => 'c',
+            'ô' => 'o',
+            'î' | 'ï' => 'i',
+            'ù' | 'û' => 'u',
+            _ => '_',
+        })
+        .collect();
+    if s.is_empty() { "sprite".into() } else { s }
+}
+
+/// Vidage hexadécimal court (pour les manifestes et la documentation).
+pub fn hex(bytes: &[u8]) -> String {
+    bytes
+        .iter()
+        .map(|b| format!("{b:02X}"))
+        .collect::<Vec<_>>()
+        .join(" ")
+}

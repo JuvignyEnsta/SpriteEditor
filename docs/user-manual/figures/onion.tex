@@ -1,0 +1,32 @@
+% Table lumineuse (onion skin), crates/sprite-render/src/lib.rs :
+% frames précédentes teintées en rouge, suivantes en bleu (mélange à 50 %),
+% opacité = opacité réglée / distance. Exemple : 2 frames avant, 1 après,
+% opacité 0,35 → n−2 à 0,175, n−1 à 0,35, n+1 à 0,35.
+% La frame courante est dessinée par-dessus, à pleine opacité.
+\definecolor{balle}{RGB}{40,170,60}
+\definecolor{teinterouge}{RGB}{148,105,50}  % balle mélangée à 50 % avec (255,40,40)
+\definecolor{teintebleue}{RGB}{40,125,158}  % balle mélangée à 50 % avec (40,80,255)
+\begin{tikzpicture}[font=\footnotesize\sffamily,x=0.28cm,y=-0.28cm]
+  \newcommand{\balle}[3]{% #1 décalage x, #2 couleur, #3 opacité
+    \foreach \row [count=\y from 0] in {
+        {0,0,1,1,1,1,0,0},{0,1,1,1,1,1,1,0},{1,1,1,1,1,1,1,1},{1,1,1,1,1,1,1,1},
+        {1,1,1,1,1,1,1,1},{1,1,1,1,1,1,1,1},{0,1,1,1,1,1,1,0},{0,0,1,1,1,1,0,0}} {
+      \foreach \c [count=\x from 0] in \row {
+        \ifnum\c=1 \fill[#2,fill opacity=#3] (#1+\x,\y+2) rectangle ++(1,1); \fi
+      }
+    }
+  }
+  % Damier de fond.
+  \foreach \x in {0,...,39} { \foreach \y in {0,...,11} {
+      \pgfmathtruncatemacro{\parity}{mod(\x+\y,2)}
+      \ifnum\parity=0 \fill[gray!15] (\x,\y) rectangle ++(1,1); \else \fill[gray!28] (\x,\y) rectangle ++(1,1); \fi } }
+  \balle{1}{teinterouge}{0.175}
+  \balle{11}{teinterouge}{0.35}
+  \balle{21}{balle}{1}
+  \balle{31}{teintebleue}{0.35}
+  \draw (0,0) rectangle (40,12);
+  \node[below,align=center,font=\scriptsize\sffamily,text width=2.8cm] at (5,12.3) {frame $n-2$\\rouge, opacité 0,175};
+  \node[below,align=center,font=\scriptsize\sffamily,text width=2.8cm] at (15,12.3) {frame $n-1$\\rouge, opacité 0,35};
+  \node[below,align=center,font=\scriptsize\sffamily,text width=2.8cm] at (25,12.3) {\textbf{frame courante $n$}\\opaque, éditable};
+  \node[below,align=center,font=\scriptsize\sffamily,text width=2.8cm] at (35,12.3) {frame $n+1$\\bleu, opacité 0,35};
+\end{tikzpicture}

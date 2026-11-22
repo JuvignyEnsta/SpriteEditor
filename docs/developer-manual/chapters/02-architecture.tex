@@ -1,0 +1,190 @@
+\chapter{Organisation du workspace et architecture}
+\label{chap:architecture}
+
+\section{Workspace Cargo}
+
+Le dépôt est un workspace Cargo \cite{cargo-book} de six crates déclarés dans
+\fichier{Cargo.toml} (\code{members}). Les dépendances sont orientées
+\emph{vers le noyau} : un crate ne dépend jamais d'un crate situé
+\enquote{au-dessus} de lui dans la figure~\ref{fig:architecture}. Cette
+orientation, imposée par \fichier{CLAUDE.md} §3, garantit qu'un validateur ou un
+encodeur fonctionne sans interface graphique.
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/fig-architecture.tex}}
+  \caption[Dépendances entre crates]{Dépendances entre crates du workspace,
+    relevées dans les fichiers \fichier{crates/*/Cargo.toml}. \crate{sprite-cli}
+    ne dépend pas de \crate{sprite-render} ; \crate{sprite-app} dépend des quatre
+    bibliothèques.}
+  \label{fig:architecture}
+\end{figure}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Dépendances internes déclarées (colonne : dépend de).}
+  \label{tab:crate-deps}
+  \begin{tabular}{@{}lcccc@{}}
+    \toprule
+    Crate & \crate{core} & \crate{hardware} & \crate{render} & \crate{formats} \\
+    \midrule
+    \crate{sprite-core} & --- & & & \\
+    \crate{sprite-hardware} & oui & --- & & \\
+    \crate{sprite-render} & oui & oui & --- & \\
+    \crate{sprite-formats} & oui & oui & oui & --- \\
+    \crate{sprite-cli} & oui & oui & & oui \\
+    \crate{sprite-app} & oui & oui & oui & oui \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+L'arborescence réelle diffère légèrement de la proposition de
+\fichier{CLAUDE.md} §3 : le répertoire racine \fichier{tests/} existe mais est
+vide ; le seul test d'intégration est
+\fichier{crates/sprite-formats/tests/workflow.rs}. Les répertoires
+\fichier{docs/requirements/} et \fichier{docs/developer/} sont présents mais
+vides à la date de rédaction (voir section~\ref{sec:ecarts}).
+
+\section{Responsabilités des crates}
+
+\subsection{\crate{sprite-core} : le noyau}
+
+Modèle de données et opérations d'édition, sans dépendance à une interface, à
+une machine cible ou à une boucle d'événements
+(\fichier{crates/sprite-core/src/lib.rs}).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Modules de \crate{sprite-core}.}
+  \label{tab:mod-core}
+  \begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    Module & Contenu \\
+    \midrule
+    \code{geom} & \code{Point}, \code{Size}, \code{Rect}, constante \code{MAX\_DIMENSION} = 8192 \\
+    \code{color} & \code{Rgba8} (couleur d'affichage), \code{HwColor} (code matériel opaque), \code{nearest\_index} \\
+    \code{raster} & \code{Raster<T>} et trait \code{RasterCodec} (sérialisation base64) \\
+    \code{frame} & \code{Frame}, \code{Px}, \code{Transparency}, \code{Ink} \\
+    \code{palette}, \code{sprite}, \code{animation}, \code{project} & hiérarchie \code{Project} → \code{Sheet} → \code{Sprite} → \code{Animation} → \code{Frame} ; références \code{SpriteRef}, \code{AnimRef}, \code{FrameRef} \\
+    \code{history} & \code{History}, \code{Edit}, \code{FrameDelta}, \code{PixelChange}, \code{MaskChange} \\
+    \code{playback} & \code{Player} (séquencement boucle/ping-pong/une fois, avant/arrière) \\
+    \code{tools} & \code{shapes}, \code{brush}, \code{fill}, \code{spray}, \code{transform}, \code{filter}, \code{clipboard}, fonction \code{paint\_points} \\
+    \code{error} & \code{CoreError} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{\crate{sprite-hardware} : profils et règles}
+
+Décrit ce que chaque machine sait réellement afficher et vérifie qu'un projet le
+respecte (\fichier{crates/sprite-hardware/src/lib.rs}).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Modules de \crate{sprite-hardware}.}
+  \label{tab:mod-hw}
+  \begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    Module & Contenu \\
+    \midrule
+    \code{model} & types descriptifs : \code{SupportLevel}, \code{SpriteKind}, \code{PaletteColor}, \code{PhysicalPalette}, \code{SlotRole}, \code{PaletteRule}, \code{ColorModel}, \code{SizeRule}, \code{Constraint}, \code{HardwareLimits}, \code{PixelAspect}, \code{ModeProfile}, \code{PlannedMode}, \code{MachineProfile} ; fonctions \code{default\_fill}, \code{default\_palette}, \code{expand\_level}, \code{reduce\_level} \\
+    \code{catalog} & tableau \code{IMPLEMENTED}, \code{machines()}, \code{find\_machine}, \code{find\_mode} \\
+    \code{profiles} & \code{pc}, \code{spectrum}, \code{c64}, \code{cpc}, \code{msx1}, \code{planned} \\
+    \code{context} & \code{ColorContext}, \code{snap\_direct}, \code{INVALID\_COLOR} \\
+    \code{validate} & \code{Severity}, \code{Location}, \code{Diagnostic}, \code{Report}, \code{validate\_project}, \code{validate\_palette}, \code{validate\_sprite}, \code{validate\_frame}, \code{block\_issues}, \code{BlockIssue}, \code{BlockProblem} \\
+    \code{repair} & \code{RepairOutcome}, \code{repair\_frame} \\
+    \code{quantize} & \code{unique\_colors}, \code{median\_cut} \\
+    \code{convert} & \code{ConversionOptions}, \code{Conversion}, \code{ConvertError}, \code{fit\_size}, \code{convert\_project} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{\crate{sprite-render} : rendu sans GUI}
+
+Un seul fichier (\fichier{crates/sprite-render/src/lib.rs}) : \code{Image}
+(RGBA ligne par ligne), \code{Background} (transparent, uni, damier),
+\code{OnionSkin}, \code{ViewOptions}, \code{render\_frame} et
+\code{render\_view}. Le rendu ne modifie jamais le projet (test
+\code{onion\_skin\_never\_modifies\_project}).
+
+\subsection{\crate{sprite-formats} : stockage, imports et exports}
+
+Trois niveaux strictement séparés (\fichier{crates/sprite-formats/src/lib.rs}) :
+\begin{enumerate}[label=\Alph*.]
+  \item \textbf{projet éditable} : \code{project\_file} (JSON versionné,
+    sauvegarde atomique, migrations, refus des versions futures) ;
+  \item \textbf{échanges génériques} : \code{png\_io}, \code{atlas},
+    \code{import} ;
+  \item \textbf{exports machine} : \code{export} (registre, validation,
+    manifeste) et \code{native::\{spectrum, c64, cpc, msx1, pc\}}.
+\end{enumerate}
+S'y ajoutent \code{matrix} (génération de la matrice de support en Markdown et
+LaTeX) et \code{error} (\code{FormatError}).
+
+\subsection{\crate{sprite-cli} : outils non interactifs}
+
+Binaire \code{sprite-cli} (\fichier{crates/sprite-cli/src/main.rs}, \crate{clap})
+exposant les sous-commandes \code{profiles}, \code{exporters}, \code{new},
+\code{info}, \code{validate}, \code{export}, \code{convert}, \code{import-png}
+et \code{matrix} (section~\ref{sec:cli}).
+
+\subsection{\crate{sprite-app} : application de bureau}
+
+Binaire \code{sprite-editor} construit sur \crate{eframe}/\crate{egui}
+\cite{egui}. L'interface ne contient \emph{aucune} règle matérielle ni encodage
+(commentaire de module de \fichier{main.rs}) ; elle délègue aux quatre
+bibliothèques.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Modules de \crate{sprite-app}.}
+  \label{tab:mod-app}
+  \begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    Module & Rôle \\
+    \midrule
+    \code{app} & \code{EditorApp} (état global), \code{ViewState}, \code{CanvasState}, \code{MoveState}, \code{PendingAction}, menus, boucle \code{eframe::App::update}, \code{default\_project} \\
+    \code{document} & \code{Document} (projet + historique + curseur + trait en cours), \code{EditMode}, \code{StrokeOutcome}, \code{Cursor} ; règle du mode strict \\
+    \code{canvas} & canevas zoomé, cache de texture, interactions des outils (\code{press}, \code{drag}, \code{release}, \code{commit\_points}) \\
+    \code{tools} & \code{Tool} (16 outils), \code{ToolSettings} \\
+    \code{panels} & barres, arbre du projet, propriétés, couleurs, diagnostics, timeline, vignettes \\
+    \code{dialogs} & \code{Dialog} : nouveau projet, conversion, export, import, réparation, redimensionnement, décalage, rotation, palette, informations \\
+    \code{icons} & planche \fichier{assets/icons.png} (cases 32×32) et pictogrammes vectoriels \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Règles d'architecture}
+\label{sec:regles-archi}
+
+Les règles suivantes de \fichier{CLAUDE.md} §3 sont appliquées et doivent être
+préservées :
+
+\begin{itemize}
+  \item \textbf{aucune logique d'encodage machine dans les widgets} : les
+    encodeurs vivent dans \code{sprite\_formats::native} ; l'application appelle
+    \code{run\_export} ;
+  \item \textbf{types forts} : \code{Point}/\code{Size}/\code{Rect} pour la
+    géométrie, \code{HwColor} distinct de \code{Rgba8}, références typées
+    \code{SpriteRef}/\code{AnimRef}/\code{FrameRef}, identifiants de mode
+    stables (\code{\&'static str}) ;
+  \item \textbf{enum plutôt que booléens} : \code{Transparency},
+    \code{Ink}, \code{LoopMode}, \code{PlayDirection}, \code{EditMode},
+    \code{SupportLevel}, \code{ExportStatus}, \code{ColorModel}\dots{} ;
+  \item \textbf{commandes réversibles} : toute modification passe par un
+    \code{Edit} enregistré dans \code{History} (chapitre~\ref{chap:edition}) ;
+  \item \textbf{invariants près des structures} : \code{Raster::new},
+    \code{Frame::check}, \code{Sprite::check}, \code{Project::check}
+    (section~\ref{sec:invariants}) ;
+  \item \textbf{données éditables conservées} : le fichier de projet garde les
+    valeurs de pixels sous un masque, les couleurs propres, les événements, même
+    si un export les dégrade ;
+  \item \textbf{sérialisations versionnées} avec migrations et tests de
+    roundtrip (chapitre~\ref{chap:serialisation}) ;
+  \item \textbf{conversions explicites et non destructives} avec rapport de
+    pertes (\code{Conversion::losses}, section~\ref{sec:conversion}).
+\end{itemize}
+
+Toute évolution de la structure doit être motivée dans un ADR
+(\fichier{docs/developer/architecture-decisions.md} selon
+\fichier{CLAUDE.md}) ; ce fichier n'existe pas encore.

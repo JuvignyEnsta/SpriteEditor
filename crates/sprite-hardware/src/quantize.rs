@@ -1,0 +1,130 @@
+//! Réduction de couleurs.
+//!
+//! Algorithme **median cut** pondéré : on part d'une boîte contenant toutes
+//! les couleurs (avec leur nombre d'occurrences) et on coupe récursivement la
+//! boîte de plus grande étendue au niveau de sa médiane pondérée, jusqu'à
+//! obtenir le nombre de couleurs voulu. Chaque boîte donne sa moyenne
+//! pondérée. Le résultat est déterministe (tri stable, départage par valeur).
+
+use sprite_core::Rgba8;
+use std::collections::BTreeMap;
+
+/// Compte les couleurs distinctes (alpha ignoré), triées par valeur RGB.
+pub fn unique_colors(colors: impl IntoIterator<Item = Rgba8>) -> Vec<(Rgba8, usize)> {
+    let mut map: BTreeMap<u32, usize> = BTreeMap::new();
+    for c in colors {
+        *map.entry(c.to_rgb24()).or_default() += 1;
+    }
+    map.into_iter()
+        .map(|(v, n)| (Rgba8::from_rgb24(v), n))
+        .collect()
+}
+
+/// Réduit `colors` (couleur, poids) à au plus `max` couleurs.
+pub fn median_cut(colors: &[(Rgba8, usize)], max: usize) -> Vec<Rgba8> {
+    if max == 0 || colors.is_empty() {
+        return Vec::new();
+    }
+    if colors.len() <= max {
+        return colors.iter().map(|(c, _)| *c).collect();
+    }
+    let mut boxes: Vec<Vec<(Rgba8, usize)>> = vec![colors.to_vec()];
+    while boxes.len() < max {
+        // Boîte divisible de plus grande étendue.
+        let candidate = boxes
+            .iter()
+            .enumerate()
+            .filter(|(_, b)| b.len() > 1)
+            .max_by_key(|(i, b)| (extent(b).0, std::cmp::Reverse(*i)));
+        let Some((idx, _)) = candidate else {
+            break;
+        };
+        let mut b = boxes.swap_remove(idx);
+        let (_, channel) = extent(&b);
+        b.sort_by_key(|(c, _)| (channel_value(*c, channel), c.to_rgb24()));
+        let total: usize = b.iter().map(|(_, n)| n).sum();
+        let mut acc = 0;
+        let mut cut = 1;
+        for (i, (_, n)) in b.iter().enumerate() {
+            acc += n;
+            if acc * 2 >= total {
+                cut = (i + 1).clamp(1, b.len() - 1);
+                break;
+            }
+        }
+        let right = b.split_off(cut);
+        boxes.push(b);
+        boxes.push(right);
+    }
+    let mut out: Vec<Rgba8> = boxes.iter().map(|b| average(b)).collect();
+    out.sort_by_key(|c| c.to_rgb24());
+    out.dedup();
+    out
+}
+
+fn channel_value(c: Rgba8, ch: usize) -> u8 {
+    match ch {
+        0 => c.r,
+        1 => c.g,
+        _ => c.b,
+    }
+}
+
+/// Étendue maximale de la boîte et canal correspondant.
+fn extent(b: &[(Rgba8, usize)]) -> (u8, usize) {
+    (0..3)
+        .map(|ch| {
+            let min = b
+                .iter()
+                .map(|(c, _)| channel_value(*c, ch))
+                .min()
+                .unwrap_or(0);
+            let max = b
+                .iter()
+                .map(|(c, _)| channel_value(*c, ch))
+                .max()
+                .unwrap_or(0);
+            (max - min, ch)
+        })
+        .max_by_key(|&(e, ch)| (e, std::cmp::Reverse(ch)))
+        .unwrap_or((0, 0))
+}
+
+fn average(b: &[(Rgba8, usize)]) -> Rgba8 {
+    let total: u64 = b.iter().map(|(_, n)| *n as u64).sum::<u64>().max(1);
+    let sum = |f: fn(Rgba8) -> u8| {
+        (b.iter().map(|(c, n)| f(*c) as u64 * *n as u64).sum::<u64>() + total / 2) / total
+    };
+    Rgba8::rgb(sum(|c| c.r) as u8, sum(|c| c.g) as u8, sum(|c| c.b) as u8)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn few_colors_are_kept() {
+        let u = unique_colors([Rgba8::BLACK, Rgba8::WHITE, Rgba8::BLACK]);
+        assert_eq!(u, vec![(Rgba8::BLACK, 2), (Rgba8::WHITE, 1)]);
+        assert_eq!(median_cut(&u, 4).len(), 2);
+    }
+
+    #[test]
+    fn reduces_to_max_and_is_deterministic() {
+        let colors: Vec<Rgba8> = (0..=255u8).map(|v| Rgba8::rgb(v, 255 - v, v / 2)).collect();
+        let u = unique_colors(colors);
+        let a = median_cut(&u, 8);
+        assert!(a.len() <= 8 && a.len() >= 7);
+        assert_eq!(a, median_cut(&u, 8));
+    }
+
+    #[test]
+    fn two_clusters_give_two_centres() {
+        let mut v = vec![(Rgba8::rgb(250, 0, 0), 10), (Rgba8::rgb(255, 5, 0), 10)];
+        v.push((Rgba8::rgb(0, 0, 250), 10));
+        v.push((Rgba8::rgb(0, 5, 255), 10));
+        let r = median_cut(&v, 2);
+        assert_eq!(r.len(), 2);
+        assert!(r.iter().any(|c| c.r > 200) && r.iter().any(|c| c.b > 200));
+    }
+}

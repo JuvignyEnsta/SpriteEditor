@@ -1,0 +1,231 @@
+% Manuel développeur — Éditeur de sprites rétro
+%
+% Compilation (depuis ce répertoire) :
+%   latexmk -pdf -interaction=nonstopmode -halt-on-error main.tex
+% ou, depuis la racine du dépôt : make manuals  (scripts/build-manuals.sh)
+%
+% Chaîne : pdflatex + biber (biblatex). Paquets TeX Live requis : babel-french,
+% lmodern, geometry, xcolor, tikz/pgf, listings, booktabs, longtable, tabularx,
+% enumitem, fancyhdr, tcolorbox, csquotes, biblatex, hyperref.
+% Testé avec TeX Live 2023 (Ubuntu 24.04), pdfTeX 3.141592653-2.6-1.40.25.
+\documentclass[11pt,a4paper,openany]{report}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[french]{babel}
+\usepackage[a4paper,margin=2.4cm,headheight=14pt]{geometry}
+\usepackage{microtype}
+\usepackage[table]{xcolor}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{csquotes}
+\usepackage{listings}
+\usepackage[most]{tcolorbox}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,shapes,calc,fit,backgrounds}
+\usepackage[backend=biber,style=numeric,sorting=none]{biblatex}
+\addbibresource{refs.bib}
+\usepackage[hidelinks,unicode,bookmarksnumbered]{hyperref}
+
+% --- Caractères Unicode utilisés dans le texte ------------------------------
+\DeclareUnicodeCharacter{2192}{\ensuremath{\rightarrow}}
+\DeclareUnicodeCharacter{2190}{\ensuremath{\leftarrow}}
+\DeclareUnicodeCharacter{00D7}{\ensuremath{\times}}
+\DeclareUnicodeCharacter{2265}{\ensuremath{\geq}}
+\DeclareUnicodeCharacter{2264}{\ensuremath{\leq}}
+\DeclareUnicodeCharacter{2260}{\ensuremath{\neq}}
+\DeclareUnicodeCharacter{2308}{\ensuremath{\lceil}}
+\DeclareUnicodeCharacter{2309}{\ensuremath{\rceil}}
+\DeclareUnicodeCharacter{1D49}{\textsuperscript{e}}
+\DeclareUnicodeCharacter{2212}{\ensuremath{-}}
+
+% --- Couleurs ----------------------------------------------------------------
+\definecolor{codebg}{HTML}{F6F8FA}
+\definecolor{codeframe}{HTML}{D0D7DE}
+\definecolor{kw}{HTML}{8A2BE2}
+\definecolor{kwtype}{HTML}{0B6E99}
+\definecolor{comment}{HTML}{5E7A5E}
+\definecolor{strcol}{HTML}{A0522D}
+\definecolor{classhead}{HTML}{DCE8F5}
+\definecolor{enumhead}{HTML}{F5E9D6}
+\definecolor{traithead}{HTML}{E4F2DE}
+\definecolor{appnode}{HTML}{F3DEDE}
+\definecolor{warnbg}{HTML}{FFF4E5}
+\definecolor{notebg}{HTML}{EAF3FB}
+
+% --- Listings : définition du langage Rust -----------------------------------
+\lstdefinelanguage{Rust}{
+  sensitive=true,
+  morekeywords={as,break,const,continue,crate,else,enum,extern,false,fn,for,
+    if,impl,in,let,loop,match,mod,move,mut,pub,ref,return,self,Self,static,
+    struct,super,trait,true,type,unsafe,use,where,while,dyn,async,await},
+  morekeywords=[2]{Option,Result,Some,None,Ok,Err,Vec,String,Box,u8,u16,u32,
+    u64,usize,i8,i16,i32,i64,isize,f32,f64,bool,str,char},
+  morecomment=[l]{//},
+  morecomment=[s]{/*}{*/},
+  morestring=[b]",
+}
+\lstdefinelanguage{json}{
+  sensitive=true,
+  morestring=[b]",
+  morekeywords={true,false,null},
+}
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\color{kw}\bfseries,
+  keywordstyle=[2]\color{kwtype},
+  commentstyle=\color{comment}\itshape,
+  stringstyle=\color{strcol},
+  backgroundcolor=\color{codebg},
+  frame=single,
+  rulecolor=\color{codeframe},
+  framesep=3pt,
+  xleftmargin=4pt,
+  xrightmargin=4pt,
+  breaklines=true,
+  breakatwhitespace=false,
+  postbreak=\mbox{\textcolor{comment}{$\hookrightarrow$}\space},
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false,
+  tabsize=4,
+  captionpos=b,
+  upquote=true,
+  literate=
+    {é}{{\'e}}1 {è}{{\`e}}1 {ê}{{\^e}}1 {ë}{{\"e}}1
+    {à}{{\`a}}1 {â}{{\^a}}1 {ç}{{\c{c}}}1 {ô}{{\^o}}1
+    {î}{{\^i}}1 {ï}{{\"i}}1 {ù}{{\`u}}1 {û}{{\^u}}1
+    {É}{{\'E}}1 {À}{{\`A}}1 {Ê}{{\^E}}1 {œ}{{\oe}}1
+    {«}{{\guillemotleft}}1 {»}{{\guillemotright}}1
+    {→}{{$\rightarrow$}}1 {←}{{$\leftarrow$}}1 {×}{{$\times$}}1
+    {≥}{{$\geq$}}1 {≤}{{$\leq$}}1 {≠}{{$\neq$}}1
+    {–}{{--}}1 {—}{{---}}1 {…}{{\ldots}}1 {’}{{'}}1
+    {ᵉ}{{\textsuperscript{e}}}1 {°}{{\textdegree}}1 {§}{{\S}}1
+    {Ç}{{\c{C}}}1 {ü}{{\"u}}1 {Ô}{{\^O}}1 {È}{{\`E}}1,
+}
+\renewcommand{\lstlistingname}{Listing}
+\renewcommand{\lstlistlistingname}{Liste des listings}
+
+% --- Encadrés ------------------------------------------------------------------
+\newtcolorbox{attention}[1][Attention]{colback=warnbg,colframe=orange!70!black,
+  fonttitle=\bfseries,title=#1,breakable}
+\newtcolorbox{remarque}[1][Remarque]{colback=notebg,colframe=blue!50!black,
+  fonttitle=\bfseries,title=#1,breakable}
+
+% --- Styles TikZ communs (diagrammes UML simplifiés) ---------------------------
+\tikzset{
+  umlclass/.style={draw, rectangle split, rectangle split parts=3,
+    rectangle split part fill={classhead,white,white},
+    font=\scriptsize\ttfamily, align=left, inner sep=2.5pt, rounded corners=1pt},
+  umlenum/.style={draw, rectangle split, rectangle split parts=2,
+    rectangle split part fill={enumhead,white},
+    font=\scriptsize\ttfamily, align=left, inner sep=2.5pt, rounded corners=1pt},
+  umltrait/.style={draw, rectangle split, rectangle split parts=2,
+    rectangle split part fill={traithead,white},
+    font=\scriptsize\ttfamily, align=left, inner sep=2.5pt, rounded corners=1pt},
+  compose/.style={-{Diamond[fill=black,length=7pt,width=5pt]}, thick},
+  aggreg/.style={-{Diamond[open,length=7pt,width=5pt]}, thick},
+  uses/.style={-{Stealth[length=6pt]}, dashed},
+  assoc/.style={-{Stealth[length=6pt]}},
+  realize/.style={-{Triangle[open,length=8pt,width=7pt]}, dashed},
+  mult/.style={font=\tiny, inner sep=1pt},
+  flowstep/.style={draw, rounded corners=3pt, fill=classhead, align=center,
+    font=\footnotesize, minimum height=7mm, text width=#1},
+  flowstep/.default=5.2cm,
+  flowdec/.style={draw, diamond, aspect=2.6, fill=enumhead, align=center,
+    font=\scriptsize, inner sep=1pt},
+  flowerr/.style={draw, rounded corners=3pt, fill=appnode, align=center,
+    font=\scriptsize\ttfamily, text width=4.3cm, minimum height=6mm},
+  flowok/.style={draw, rounded corners=3pt, fill=traithead, align=center,
+    font=\footnotesize, text width=4.6cm, minimum height=7mm},
+  flowarrow/.style={-{Stealth[length=5pt]}, thick},
+}
+% Classe UML : \umlclass[options]{nom-du-nœud}{Titre}{champs}{méthodes}
+\newcommand{\umlclass}[5][]{%
+  \node[umlclass,#1] (#2) {\textbf{#3}\nodepart{second}#4\nodepart{third}#5};}
+% Énumération : \umlenum[options]{nom}{Titre}{variantes}
+\newcommand{\umlenum}[4][]{%
+  \node[umlenum,#1] (#2) {{\tiny«enum»}\\\textbf{#3}\nodepart{second}#4};}
+% Trait : \umltrait[options]{nom}{Titre}{méthodes}
+\newcommand{\umltrait}[4][]{%
+  \node[umltrait,#1] (#2) {{\tiny«trait»}\\\textbf{#3}\nodepart{second}#4};}
+
+% --- Raccourcis ---------------------------------------------------------------
+\newcommand{\crate}[1]{\texttt{#1}}
+\newcommand{\breakableus}{\textunderscore\allowbreak}
+\DeclareRobustCommand{\code}[1]{\ifmmode\text{\ttfamily #1}\else{\ttfamily\let\_\breakableus #1}\fi}
+\newcommand{\fichier}[1]{{\ttfamily\let\_\breakableus #1}}
+\newcommand{\hex}[1]{\texttt{#1}}
+
+% Beaucoup d'identifiants en chasse fixe : tolérance d'espacement élargie.
+\setlength{\emergencystretch}{3em}
+\tolerance=2000
+\hbadness=10000
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\nouppercase{\leftmark}}
+\fancyhead[R]{\small Manuel développeur}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\fancypagestyle{plain}{\fancyhf{}\fancyfoot[C]{\thepage}\renewcommand{\headrulewidth}{0pt}}
+
+\pdfstringdefDisableCommands{%
+  \def\code#1{#1}\def\crate#1{#1}\def\fichier#1{#1}\def\hex#1{#1}%
+  \def\breakableus{\textunderscore}}
+
+\hypersetup{
+  pdftitle={Éditeur de sprites rétro — Manuel développeur},
+  pdfauthor={Projet Éditeur de sprites rétro},
+  pdfsubject={Architecture, formats, tests et contribution},
+}
+
+\title{\Huge Éditeur de sprites rétro\\[0.6em]\LARGE Manuel développeur\\[0.4em]
+  \large Architecture, moteur de règles matérielles, formats, tests et contribution}
+\author{Projet Éditeur de sprites rétro}
+\date{Version du dépôt 0.1.0 --- édition Rust 2024, MSRV 1.88\\
+  Document mis à jour le 22 novembre 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Ce manuel décrit l'éditeur de sprites rétro \emph{tel qu'il est implémenté}
+dans le dépôt : organisation du workspace Cargo, modèle de données, édition
+réversible, rendu, moteur de profils matériels, format de projet, exports
+natifs, interfaces publiques, tests et procédures de contribution. Les noms de
+types, de fonctions et de fichiers sont ceux du code source ; les exemples
+hexadécimaux proviennent des tests unitaires qui passent ; les extraits de code
+sont soit des doctests du dépôt, soit des extraits vérifiés par compilation dans
+un crate de test hors dépôt. Ce qui n'est pas vérifié (émulateur, matériel réel)
+est signalé comme tel.
+\end{abstract}
+
+\tableofcontents
+\listoffigures
+\listoftables
+\lstlistoflistings
+
+\include{chapters/01-introduction}
+\include{chapters/02-architecture}
+\include{chapters/03-modele}
+\include{chapters/04-edition}
+\include{chapters/05-materiel}
+\include{chapters/06-serialisation}
+\include{chapters/07-exports}
+\include{chapters/08-api}
+\include{chapters/09-tests}
+\include{chapters/10-contribution}
+
+\appendix
+\include{chapters/A-annexes}
+
+\printbibliography[heading=bibintoc,title={Bibliographie}]
+
+\end{document}

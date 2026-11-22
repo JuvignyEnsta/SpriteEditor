@@ -1,0 +1,78 @@
+# Matrice de traçabilité des exigences
+
+Source : `conception/inception.md`. Statuts : **à étudier**, **spécifié**, **implémenté**, **testé** (tests automatisés exécutés), **validé matériellement** (émulateur ou machine réelle ; aucune exigence n'a encore atteint ce statut).
+
+Mise à jour : 2026-11-22 (jalon 1).
+
+## Exigences générales (toutes machines)
+
+| # | Exigence (cahier) | Composant | Tests | Statut | Documentation |
+|---|---|---|---|---|---|
+| G1 | Palette propre à chaque machine, limitée en nombre de couleurs | `sprite-hardware::model` (`PhysicalPalette`, `ColorModel`, `PaletteRule`), profils | `validate::tests::*palette*`, `catalog::tests::default_palettes_are_consistent_with_modes` | testé | verification.md, manuel utilisateur |
+| G2 | Plusieurs sprites (et leurs animations) partageant une palette | `sprite-core::Project.palettes`, `Sprite.palette`, `own_colors` | `context::tests::per_sprite_colour_overrides_shared_palette` | testé | ADR-005 |
+| G3 | Table lumineuse pour mettre au point l'animation | `sprite-render::render_view` (`OnionSkin`) | `sprite-render::tests::onion_skin_never_modifies_project` | testé | manuel utilisateur |
+| G4 | Nombre d'images par animation modifiable à tout moment | `Edit::InsertFrame/RemoveFrame/MoveFrame`, timeline | `history::tests::*`, `animation::tests::duplicate_and_move` | testé | — |
+| G5 | Animation cyclique, ping-pong ou sans répétition | `sprite-core::playback::Player`, `LoopMode` | `playback::tests::sequences`, `once_stops_and_replays` | testé | manuel utilisateur |
+
+## Machines cibles
+
+| # | Exigence (cahier) | Profil | Tests de conformité | Statut | Remarques |
+|---|---|---|---|---|---|
+| M1 | C64 hardware 24×21 mono/multicolore, transparence | `c64/hw-hires`, `c64/hw-multicolor` | `validate::tests::c64_size_is_fixed`, `index_out_of_range_detected`, `native::c64::tests::*` | testé | corrections : motif `0`/`00` transparent, multicolore par sprite (verification.md) |
+| M2 | C64 software, modes écran, masque | — | — | à étudier | `PlannedMode` |
+| M3 | Spectrum software, masque optionnel, encre/papier 8×8, attributs changeables entre frames | `zx-spectrum/sw-attr8x8` | `validate::tests::spectrum_*`, `transparent_pixels_do_not_count`, `native::spectrum::tests::*`, `tests/workflow.rs::spectrum_full_workflow` | testé | BRIGHT commun vérifié ; validation de scène à faire |
+| M4 | SAM Coupé, 4 modes, palette 128 | catalogue (prévue) | — | spécifié (partiel) | 259×192 → 256×192 ; correspondance attributs → CLUT non confirmée |
+| M5 | Spectrum Next hardware et software | catalogue (prévue) | — | spécifié (partiel) | 128 sprites ; 64/128 = motifs |
+| M6 | Oric, masque, 2 couleurs par 6 pixels, 240×200 | catalogue (prévue) | — | spécifié (partiel) | attributs série |
+| M7 | Thomson TO7, MO5, TO8, TO9 | catalogue (prévue) | — | spécifié (partiel) | TO8 et TO9 : mêmes modes |
+| M8 | Enterprise | catalogue (prévue) | — | spécifié (partiel) | attributs 8×1 |
+| M9 | DAI | catalogue (prévue) | — | à étudier | 528×240 non confirmé |
+| M10 | TI-99 hardware 8×8/16×16 | catalogue (prévue) | — | spécifié | même VDP que le MSX1 |
+| M11 | Amstrad CPC software, 27 couleurs, modes 0/1/2 | `cpc/sw-mode0/1/2` | `native::cpc::tests::*` (vecteurs modes 0/1/2), `convert::tests::cpc_to_rgba_roundtrip_is_lossless`, `tests/workflow.rs::conversion_non_regression_*` | testé | 200 lignes (pas 256) |
+| M12 | CPC Plus hardware 16×16, palette 4096 | catalogue (prévue) | — | spécifié | « sprite mode » = agrandissement |
+| M13 | MSX1 hardware 8×8/16×16, 32 sprites | `msx1/hw-sprite` | `native::msx1::tests::*`, `validate::tests::msx1_sprite_size_is_global` | testé (sprite) | taille commune vérifiée ; limite de 4 par ligne consignée, validation de scène à faire |
+| M14 | MSX1 software | catalogue (prévue) | — | spécifié | pas de mode « Spectrum » |
+| M15 | MSX2 hardware et software, palette 512 | catalogue (prévue) | — | spécifié | |
+| M16 | MSX2+ | catalogue (prévue) | — | spécifié | pas de 16 millions ; YJK par groupes de 4×1 |
+| M17 | MSX turbo R | catalogue (prévue) | — | spécifié | pas de 512×512 256 c. |
+| M18 | Amiga OCS/ECS hardware et software | catalogue (prévue) | — | spécifié | |
+| M19 | Amiga AGA | catalogue (prévue) | — | spécifié | |
+| M20 | Atari ST / STE / Falcon | catalogue (prévue) | — | spécifié (partiel) | |
+| M21 | Archimedes | catalogue (prévue) | — | spécifié (partiel) | format Sprite RISC OS à étudier |
+| M22 | PC MCGA / VGA | catalogue (prévue) | — | spécifié | 262 144 couleurs |
+| M23 | PC moderne 65 536 / 16 millions de couleurs, sans limite | `pc-modern/rgba32, rgb24, rgb565, indexed8` | `validate::tests::direct_mode_rules`, `native::pc::tests::reference_vectors`, `tests/workflow.rs::pc_modern_workflow_with_alpha` | testé | |
+
+## Fonctionnalités de l'éditeur
+
+| # | Exigence (cahier) | Composant | Tests | Statut |
+|---|---|---|---|---|
+| F1 | Choisir sa machine cible | dialogue « Nouveau projet », `catalog` | `catalog::tests::*` | implémenté (GUI), testé (catalogue) |
+| F2 | Dessin zoomé, grille (8×8 par défaut, pas réglable) | `canvas.rs`, `ViewState` | — (GUI ; vérifié manuellement par capture) | implémenté |
+| F3 | Droite, ligne brisée, cercle, ellipse, arc, polygone, polygone régulier, forme de pinceau | `sprite-core::tools::shapes`, `brush` | `shapes::tests::*` (dont tests de propriétés), `brush::tests::*` | testé |
+| F4 | Flouter et rendre plus net une zone | `tools::filter` (réindexé) | `filter::tests::*` | testé |
+| F5 | Remplissage de zone | `tools::fill` | `fill::tests::*` | testé |
+| F6 | Transparence d'un pixel (booléenne sans alpha) | `Frame::paint`, `Transparency` | `frame::tests::*`, `validate::tests::direct_mode_rules` | testé |
+| F7 | Rotation avec interpolation | `transform::rotate` (plus proche voisin par défaut) | `transform::tests::rotation_never_creates_new_values` | testé ; interpolation bilinéaire réindexée non implémentée |
+| F8 | Modifier la résolution d'une planche | dialogue « Redimensionner » (option planche entière), `transform::scale_nearest` | `transform::tests::resize_and_scale` | implémenté |
+| F9 | Changer de machine cible | `sprite-hardware::convert` + dialogue + CLI | `convert::tests::*`, `tests/workflow.rs` | testé |
+| F10 | Aérographe, points aléatoires par seconde réglables | `tools::spray` | `spray::tests::*` | testé |
+| F11 | Créer une frame en recopiant la précédente | timeline, `Animation::duplicate_frame` | `animation::tests::duplicate_and_move` | testé |
+| F12 | Décaler un sprite de *n* pixels | `transform::shift` + dialogue | `transform::tests::shift_wrap_and_clear` | testé |
+| F13 | Coordonnées du pixel pointé depuis le coin supérieur gauche | barre d'état | — (GUI) | implémenté |
+| F14 | Couleurs indexées choisies dans la palette de la machine | panneau Couleurs, dialogue d'entrée de palette | `validate::tests::*palette*` | implémenté |
+| F15 | Composer un sprite avec plusieurs sprites matériels | — | — | à étudier (jalon 2) |
+| F16 | Vue par calques transparents (table lumineuse) | voir G3 | voir G3 | testé |
+| F17 | Lecture : FPS, boucle, ping-pong, une fois, arrêt, image par image, sens inverse, fond tramé, zoom | `Player`, timeline, damier | `playback::tests::*` | testé (lecteur), implémenté (GUI) |
+| F18 | Insérer ou supprimer une frame entre deux frames | `Edit::InsertFrame/RemoveFrame` | `history::tests::*` | testé |
+| F19 | Sauvegarder/charger ; exporter dans un format usuel de la machine | `project_file`, `export`, `native::*` | `project_file::tests::*`, `export::tests::*`, `native::*::tests` | testé (vecteurs), non validé matériellement |
+| F20 | Annuler et rétablir sur plusieurs pas (32 ?) | `History` (≥ 32, 256 par défaut) | `history::tests::undo_redo_at_least_32_mixed_steps` | testé |
+| F21 | Zoom et défilement si le sprite ne tient pas à l'écran | `ScrollArea`, bouton du milieu, Ctrl+molette | — (GUI) | implémenté |
+| F22 | Utilisation à la souris | canevas (boutons gauche, droit et milieu) | — | implémenté |
+| F23 | Frames affichées en bas de l'écran | timeline à vignettes | — | implémenté |
+| F24 | Visualiser la planche de sprites | export `png-atlas` ; arbre du projet | `atlas::tests::*` | testé ; vue planche intégrée à la GUI à faire |
+| F25 | Respecter ou non le color clash | validateur + mode strict/assisté | `validate::tests::spectrum_*`, `document::tests::strict_mode_rejects_clash_and_assisted_accepts` | testé |
+| F26 | Planche PNG + TXT (taille et coordonnée minimale de chaque sprite) | `atlas::to_txt` / `to_json` | `atlas::tests::layout_is_stable_*`, `tests/workflow.rs` | testé |
+| F27 | Fonctions de chargement Rust/C++/Python ; routines assembleur au pixel ou au caractère, avec ou sans masque | — | — | à étudier (jalons 2–3) |
+| F28 | Import PNG (complément du prompt) | `import.rs` | `import::tests::*` | testé |
+| F29 | Mode strict / assisté, réparation annulable (prompt) | `document.rs`, `repair.rs` | `repair::tests::*`, `document::tests::*` | testé |
+| F30 | CLI (prompt) | `sprite-cli` | essais manuels de chaque commande (jalon 1) | implémenté |

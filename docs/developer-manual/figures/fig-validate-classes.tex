@@ -1,0 +1,55 @@
+% Résultats du validateur (sprite-hardware/src/validate.rs).
+\begin{tikzpicture}
+  \node[umlclass, text width=5.4cm, anchor=north west] (report) at (0,0) {%
+    \textbf{Report}\nodepart{second}%
+    + diagnostics : Vec<Diagnostic>\quad{\tiny// ordre stable}\nodepart{third}%
+    + error\_count() / count(Severity) -> usize\\
+    + has\_errors() -> bool\\
+    + for\_frame(SpriteRef, anim, frame)\\
+    \hspace*{1.5em}-> impl Iterator<Item = \&Diagnostic>};
+
+  \node[umlclass, text width=5.0cm, anchor=north west] (diag) at (6.4,0) {%
+    \textbf{Diagnostic}\nodepart{second}%
+    + severity : Severity\\
+    + code : \&'static str\quad{\tiny// ex. "spectrum.attr.colors"}\\
+    + message : String\quad{\tiny// français}\\
+    + suggestion : Option<String>\\
+    + location : Location\nodepart{third}%
+    impl Display : "[erreur] message — suggestion"};
+
+  \node[umlclass, text width=4.6cm, anchor=north west] (loc) at (12.4,0) {%
+    \textbf{Location}\quad{\tiny(Copy, Default)}\nodepart{second}%
+    + sprite : Option<SpriteRef>\\
+    + anim : Option<usize>\\
+    + frame : Option<usize>\\
+    + region : Option<Rect>\\
+    + palette : Option<usize>\\
+    + palette\_entry : Option<usize>\nodepart{third}%
+    + describe(Option<\&Project>) -> String};
+
+  \node[umlclass, text width=5.0cm, below=0.7cm of report.south west, anchor=north west] (issue) {%
+    \textbf{BlockIssue}\nodepart{second}%
+    + code : \&'static str\\
+    + rect : Rect\\
+    + problem : BlockProblem\\
+    + usage : Vec<(Px, usize)>\quad{\tiny// index, occurrences}\nodepart{third}%
+    - to\_diagnostic(\&ColorContext, Location)};
+
+  \node[umlenum, text width=2.5cm, below=0.7cm of diag.south west, anchor=north west] (prob) {%
+    {\tiny«enum»}\\\textbf{BlockProblem}\nodepart{second}TooManyColors\\\hspace*{1em}\{ max: u8 \}\\ BrightMix};
+  \node[umlenum, text width=2.0cm, below=0.7cm of diag.south east, anchor=north east] (sev) {%
+    {\tiny«enum», Ord}\\\textbf{Severity}\nodepart{second}Info\\ Warning\\ Error\\[2pt]\textit{+ label()}};
+
+  \node[draw, fill=white, font=\scriptsize\ttfamily, align=left, below=0.6cm of issue.south west, anchor=north west] (fns) {%
+    validate\_project(\&Project) -> Report\\
+    validate\_palette(\&ModeProfile, \&Palette, index) -> Vec<Diagnostic>\\
+    validate\_sprite(\&'static ModeProfile, \&Project, SpriteRef) -> Vec<Diagnostic>\\
+    validate\_frame(\&ModeProfile, \&ColorContext, \&Frame, Location) -> Vec<Diagnostic>\\
+    block\_issues(Constraint, \&ColorContext, \&Frame, Transparency) -> Vec<BlockIssue>};
+
+  \draw[compose] (diag.west |- report.text) -- node[mult, above]{0..*} (report.east |- report.text);
+  \draw[compose] (loc.west |- diag.text) -- node[mult, above]{1} (diag.east |- diag.text);
+  \draw[compose] (sev.north) -- (sev.north |- diag.south);
+  \draw[compose] (prob.west |- issue.text) -- (issue.east |- issue.text);
+  \draw[uses] (issue.north) -- node[mult, right]{converti en} (issue.north |- report.south);
+\end{tikzpicture}

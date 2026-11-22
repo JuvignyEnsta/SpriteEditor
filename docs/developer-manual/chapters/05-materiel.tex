@@ -1,0 +1,510 @@
+\chapter{Moteur de profils matériels}
+\label{chap:materiel}
+
+Le crate \crate{sprite-hardware} décrit \emph{ce que chaque machine sait
+réellement afficher} et vérifie qu'un projet le respecte. Les profils sont des
+\textbf{données constantes} (\code{const}/\code{\&'static}) : aucun fichier de
+configuration n'est lu à l'exécution, ce qui rend chaque règle visible dans le
+code, versionnée avec lui et testable. Toute règle encodée doit être justifiée
+par une référence listée dans \fichier{docs/hardware/verification.md}
+(champ \code{ModeProfile::references}).
+
+\section{Description d'un mode}
+\label{sec:mode-description}
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/fig-hardware-classes.tex}}
+  \caption[Types des profils matériels]{Types descriptifs des profils
+    matériels (\fichier{model.rs}) et contexte de couleur
+    (\fichier{context.rs}).}
+  \label{fig:hardware-classes}
+\end{figure}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Champs de \code{ModeProfile}.}
+  \label{tab:modeprofile}
+  \begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    Champ & Rôle \\
+    \midrule
+    \code{id} & identifiant \emph{stable}, unique dans la machine ; stocké dans \code{Project::mode} \\
+    \code{name} & nom français affiché \\
+    \code{kind} & \code{SpriteKind::\{Hardware, Software, Generic\}} \\
+    \code{screen} & résolution d'écran du mode (\code{None} = libre) \\
+    \code{pixel\_aspect} & ratio largeur:hauteur du pixel logique (affichage seulement) \\
+    \code{color} & modèle de couleur (\code{ColorModel}) \\
+    \code{transparency} & \code{sprite\_core::Transparency} imposée par le mode \\
+    \code{size\_rule} & règle de taille du sprite (\code{SizeRule}) \\
+    \code{default\_size} & taille d'un nouveau sprite (doit satisfaire \code{size\_rule}) \\
+    \code{grid} & pas de grille par défaut (blocs d'attributs le cas échéant) \\
+    \code{constraints} & contraintes locales (\code{Constraint}) \\
+    \code{limits} & limites de sprites matériels (\code{HardwareLimits}), contexte de scène \\
+    \code{default\_palette} & codes matériels de la palette proposée à la création \\
+    \code{support} & niveau de prise en charge (\code{SupportLevel}) \\
+    \code{notes} & hypothèses et remarques (français) \\
+    \code{references} & clés de \fichier{docs/hardware/verification.md} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Modèle de couleur}
+
+\begin{description}[style=nextline]
+  \item[\code{ColorModel::Indexed \{physical, max\_entries, rule\}}] les pixels
+    sont des index de palette logique ; \code{max\_entries} est le nombre
+    \emph{simultané} d'entrées (à ne pas confondre avec la taille de la palette
+    physique) ; \code{rule} est une \code{PaletteRule} :
+    \code{Free} (entrées libres choisies dans la palette physique),
+    \code{Fixed(codes)} (palette imposée, ex. Spectrum) ou \code{Roles(roles)}
+    (une entrée par rôle \code{SlotRole::\{Transparent, Shared, PerSprite\}},
+    ex. sprites matériels C64/MSX) ;
+  \item[\code{ColorModel::Direct \{r\_bits, g\_bits, b\_bits, alpha\}}] les
+    pixels sont des \code{0xRRGGBBAA} dont chaque composante doit être
+    représentable sur le nombre de bits indiqué.
+\end{description}
+
+\code{PhysicalPalette} est soit \code{Fixed(\&[PaletteColor])} (liste finie :
+code, nom français, couleur d'affichage approchée), soit
+\code{Rgb \{r\_bits, g\_bits, b\_bits\}} avec
+$\mathit{code} = r \ll (g_{\mathit{bits}} + b_{\mathit{bits}}) \mid g \ll b_{\mathit{bits}} \mid b$.
+Les conversions de niveaux utilisent \code{expand\_level} (réplication exacte
+des extrémités : 0 → 0, max → 255) et \code{reduce\_level} (niveau le plus
+proche). Les valeurs RGB des palettes fixes sont des approximations documentées
+(Pepto pour le VIC-II, 0xD7/0xFF pour le Spectrum, niveaux 0/0x80/0xFF pour le
+CPC) ; elles n'ont aucun effet sur les exports.
+
+\subsection{Taille, contraintes et limites}
+
+\begin{itemize}
+  \item \code{SizeRule::Fixed(size)} (C64 : 24×21 ou 12×21),
+    \code{OneOf(list)} (MSX1 : 8×8 ou 16×16), \code{Aligned \{width\_multiple,
+    max\}} (Spectrum, CPC : largeur multiple de 8, 2, 4 ou 8 pour un encodage
+    aligné octet) et \code{Any \{max\}} (PC : jusqu'à 4096×4096) ;
+  \item \code{Constraint::ColorsPerBlock \{block, max\}} : au plus \code{max}
+    couleurs matérielles distinctes parmi les pixels \textbf{opaques} de chaque
+    bloc ; \code{Constraint::SpectrumAttributes} : par bloc 8×8, au plus deux
+    couleurs et un seul bit BRIGHT commun, le noir (normal ou brillant) étant
+    compatible avec les deux valeurs de BRIGHT. Aucun profil actuel n'utilise
+    \code{ColorsPerBlock} ; il est prévu pour les modes 8×1 (MSX SCREEN~2,
+    Thomson, SAM MODE~2\dots) ;
+  \item \code{HardwareLimits \{max\_sprites, max\_per\_line, uniform\_size,
+    notes\}} : \code{max\_sprites} et \code{max\_per\_line} ne concernent
+    qu'une \emph{scène} ; elles sont affichées (matrice, dialogue
+    \emph{Informations sur le mode}) mais \textbf{pas validées}.
+    \code{uniform\_size} (taille commune imposée par un réglage global, MSX1)
+    est vérifiée au niveau du projet (diagnostic \code{project.uniform-size}).
+\end{itemize}
+
+\subsection{Niveau de prise en charge}
+\label{sec:support-level}
+
+\code{SupportLevel} est ordonné : \code{Planned} < \code{Specified} <
+\code{Editable} < \code{NativeExport}. Seuls les niveaux $\ge$ \code{Editable}
+permettent de créer ou d'éditer un projet (\code{is\_editable}). Les libellés
+français (\code{label}) sont ceux de la matrice de support : \enquote{prévue},
+\enquote{spécifiée}, \enquote{édition fonctionnelle}, \enquote{export natif
+testé}. \code{MachineProfile::support} retourne le maximum des niveaux de ses
+modes.
+
+\code{default\_fill(mode)} donne la valeur d'un pixel neuf : l'index
+transparent si le mode en a un, \code{Rgba8::TRANSPARENT} en direct avec alpha,
+noir opaque en direct sans alpha, index 0 sinon. \code{default\_palette(mode)}
+construit la palette \enquote{Palette 1} à partir de
+\code{mode.default\_palette}.
+
+\section{Catalogue}
+\label{sec:catalogue}
+
+\fichier{catalog.rs} déclare le tableau constant \code{IMPLEMENTED} (PC moderne,
+ZX Spectrum, Commodore 64, Amstrad CPC, MSX1) ; \code{machines()} y ajoute, une
+seule fois (\code{OnceLock}), les familles \emph{prévues} de
+\code{profiles::planned::MACHINES}, transformées en \code{MachineProfile} sans
+mode (\code{modes: \&[]}) avec leurs \code{PlannedMode}. L'ordre du catalogue est
+celui de l'interface. \code{find\_machine(id)} et
+\code{find\_mode(machine, mode)} effectuent les recherches ; un projet visant une
+machine prévue est donc rejeté par le validateur avec
+\code{project.unknown-mode} (test \code{planned\_machine\_is\_rejected}).
+
+\begin{table}[htbp]
+  \centering
+  \footnotesize
+  \caption{Modes implémentés (\fichier{profiles/*.rs}).}
+  \label{tab:modes}
+  \begin{tabularx}{\linewidth}{@{}llllX@{}}
+    \toprule
+    Machine / mode & Couleur & Transp. & Taille & Contraintes, remarques \\
+    \midrule
+    \code{pc-modern/rgba32} & direct 8-8-8 + $\alpha$ & \code{Alpha} & \code{Any} 4096 & --- \\
+    \code{pc-modern/rgb24} & direct 8-8-8 & \code{Mask} & \code{Any} 4096 & --- \\
+    \code{pc-modern/rgb565} & direct 5-6-5 & \code{Mask} & \code{Any} 4096 & --- \\
+    \code{pc-modern/indexed8} & 256 \code{Free} / RGB 24 bits & \code{Mask} & \code{Any} 4096 & --- \\
+    \code{zx-spectrum/sw-attr8x8} & 16 \code{Fixed} & \code{Mask} & \code{Aligned} 8, 256×192 & \code{SpectrumAttributes} ; grille 8×8 \\
+    \code{c64/hw-hires} & 2 \code{Roles} / 16 & \code{Index(0)} & \code{Fixed} 24×21 & 8 sprites ; grille 8×21 \\
+    \code{c64/hw-multicolor} & 4 \code{Roles} / 16 & \code{Index(0)} & \code{Fixed} 12×21 & pixel 2:1 ; grille 4×21 \\
+    \code{cpc/sw-mode0} & 16 \code{Free} / 27 & \code{Mask} & \code{Aligned} 2, 160×200 & pixel 2:1 \\
+    \code{cpc/sw-mode1} & 4 \code{Free} / 27 & \code{Mask} & \code{Aligned} 4, 320×200 & --- \\
+    \code{cpc/sw-mode2} & 2 \code{Free} / 27 & \code{Mask} & \code{Aligned} 8, 640×200 & pixel 1:2 \\
+    \code{msx1/hw-sprite} & 2 \code{Roles} / 16 & \code{Index(0)} & \code{OneOf} 8×8, 16×16 & 32 sprites, 4 par ligne \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Tous ces modes sont au niveau \code{NativeExport}. Les rôles C64 sont
+\code{HIRES\_ROLES = [Transparent, PerSprite]} et
+\code{MULTI\_ROLES = [Transparent, Shared, PerSprite, Shared]} (index = valeur de
+la paire de bits : \code{\$D025}, \code{\$D027+n}, \code{\$D026}) ; le MSX1 utilise
+\code{[Transparent, PerSprite]}.
+
+\section{Résolution des couleurs : \code{ColorContext}}
+\label{sec:colorcontext}
+
+\code{ColorContext} relie les valeurs de pixels aux couleurs d'affichage pour
+\emph{un sprite} dans \emph{un mode} :
+
+\begin{itemize}
+  \item \code{codes[i]} : code matériel effectif de l'index \code{i}, soit
+    \code{sprite.own\_colors[i]} s'il existe, soit l'entrée de la palette
+    partagée ;
+  \item \code{colors[i]} : \code{physical.to\_rgba(codes[i])}, ou
+    \code{INVALID\_COLOR} (magenta vif \code{\#FF00FF}) pour un code inconnu ;
+  \item \code{paintable} : index utilisables pour peindre, c'est-à-dire tous
+    sauf ceux de rôle \code{SlotRole::Transparent} ;
+  \item \code{rgba(px)} : en mode direct, \code{Rgba8::from\_u32(px)} ; en mode
+    indexé, \code{colors[px]} ou \code{INVALID\_COLOR} hors palette ;
+  \item \code{quantize(c)} : valeur de pixel autorisée la plus proche ;
+    en direct \code{snap\_direct} (arrondi de chaque composante, alpha forcé à
+    255 sans canal alpha), en indexé \code{nearest\_index} parmi les seules
+    entrées peignables (jamais l'index transparent).
+\end{itemize}
+
+\code{ColorContext} est utilisé par le rendu, les filtres, l'import PNG, la
+conversion, la réparation, le validateur et les exporteurs : c'est l'unique
+endroit où la palette logique est interprétée.
+
+\section{Validateur}
+\label{sec:validateur}
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/fig-validate-classes.tex}}
+  \caption[Types du validateur]{Résultats du validateur
+    (\fichier{validate.rs}) : rapport, diagnostics localisés, problèmes de bloc.}
+  \label{fig:validate-classes}
+\end{figure}
+
+Le validateur \textbf{ne modifie jamais le projet}. \code{validate\_project}
+procède ainsi :
+
+\begin{enumerate}
+  \item \code{Project::check} ; en cas d'échec, un unique diagnostic
+    \code{project.structure} et arrêt ;
+  \item \code{find\_mode} ; mode introuvable : \code{project.unknown-mode} et
+    arrêt ;
+  \item mode non éditable : \code{project.mode-not-editable} ;
+  \item \code{validate\_palette} pour chaque palette ;
+  \item \code{validate\_sprite} pour chaque sprite (taille, couleurs propres),
+    puis \code{validate\_frame} pour chacune de ses frames (masque ignoré,
+    index hors palette, quantification et alpha en direct, contraintes de
+    bloc).
+\end{enumerate}
+
+Les diagnostics sont produits dans un ordre stable. Chaque
+\code{Diagnostic} porte un \textbf{code stable} (utilisé par les tests et la
+documentation), un message français, une suggestion de réparation éventuelle et
+une \code{Location}. Les pixels fautifs sont regroupés : un seul diagnostic par
+frame et par règle, avec le nombre de pixels et leur rectangle englobant.
+
+\begin{longtable}{@{}lp{2.4cm}p{7.2cm}@{}}
+  \caption{Codes de diagnostic stables (\fichier{validate.rs}).}
+  \label{tab:diag-codes}\\
+  \toprule
+  Code & Sévérité & Condition \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Code & Sévérité & Condition \\
+  \midrule
+  \endhead
+  \code{project.structure} & erreur & \code{Project::check} échoue \\
+  \code{project.unknown-mode} & erreur & machine/mode absents du catalogue (y compris familles prévues) \\
+  \code{project.uniform-size} & erreur & tailles différentes alors que le matériel impose une taille commune (MSX1) \\
+  \code{project.mode-not-editable} & erreur & mode trouvé mais \code{support} < \code{Editable} \\
+  \code{palette.too-many} & erreur & plus d'entrées que \code{max\_entries} \\
+  \code{palette.not-physical} & erreur & code absent de la palette physique \\
+  \code{palette.fixed} & erreur & palette imposée (\code{PaletteRule::Fixed}) modifiée \\
+  \code{palette.roles} & erreur & nombre d'entrées différent du nombre de rôles \\
+  \code{palette.transparent-index} & erreur & index transparent (\code{Transparency::Index}) absent de la palette \\
+  \code{sprite.size} & erreur & \code{size\_rule.accepts(size)} faux \\
+  \code{sprite.own-color-slot} & avertissement & couleur propre sur un index qui n'est pas \code{PerSprite}, ou mode sans registre individuel \\
+  \code{sprite.own-color-code} & erreur & couleur propre inexistante sur la machine \\
+  \code{frame.mask-ignored} & avertissement & masque présent alors que le mode n'utilise pas \code{Transparency::Mask} \\
+  \code{frame.index-range} & erreur & index $\ge$ nombre d'entrées de la palette (mode indexé) \\
+  \code{frame.quantization} & erreur & couleur non représentable sur \code{r/g/b\_bits} (mode direct) \\
+  \code{frame.alpha} & erreur & alpha partiel ($\ne 255$) dans un mode direct sans alpha \\
+  \code{spectrum.attr.colors} & erreur & plus de 2 couleurs opaques dans un bloc 8×8 \\
+  \code{spectrum.attr.bright} & erreur & couleurs normales et brillantes (hors noir) mélangées dans un bloc \\
+  \code{block.colors} & erreur & plus de \code{max} couleurs dans un bloc (\code{ColorsPerBlock}) \\
+  \bottomrule
+\end{longtable}
+
+\subsection{Contraintes de bloc}
+
+\code{block\_issues(constraint, ctx, frame, transparency)} parcourt la frame
+par blocs alignés sur l'\textbf{origine du sprite} (8×8 pour
+\code{SpectrumAttributes}), rognés aux bords. Pour chaque bloc, elle compte les
+index des pixels \emph{opaques} (\code{BTreeMap}, donc ordre d'index stable),
+les traduit en codes matériels distincts --- le noir brillant Spectrum (code 8)
+est fusionné avec le noir (code 0) --- et compare au maximum. Pour le Spectrum,
+la luminosité est ensuite contrôlée sur les seules couleurs non noires
+(\code{code \& 7 != 0}).
+
+\begin{attention}[Hypothèse de placement]
+Les contraintes par bloc sont évaluées avec le sprite \textbf{aligné sur la
+grille des blocs} (coin supérieur gauche sur une frontière de bloc). Le
+placement non aligné et le \emph{color clash} avec le décor relèvent de la
+validation de scène, non implémentée (section~\ref{sec:roadmap}).
+\end{attention}
+
+Le test suivant illustre un cas négatif localisé (troisième couleur dans le bloc
+inférieur droit d'un sprite 16×16) :
+
+\begin{lstlisting}[language=Rust,caption={[Test négatif localisé de color clash]Test \code{spectrum\_third\_colour\_is\_located\_in\_its\_block}
+  (\fichier{crates/sprite-hardware/src/validate.rs}).},label={lst:test-clash}]
+let mut p = spectrum_project(Size::new(16, 16));
+paint(&mut p, 9, 9, 2);
+paint(&mut p, 10, 9, 4);
+let r = validate_project(&p);
+assert_eq!(r.error_count(), 1);
+let d = &r.diagnostics[0];
+assert_eq!(d.code, "spectrum.attr.colors");
+assert_eq!(d.location.region, Some(Rect::new(8, 8, 8, 8)));
+assert_eq!(d.location.frame, Some(0));
+\end{lstlisting}
+
+\code{Location::describe} produit une localisation lisible, avec les noms tirés
+du projet s'il est fourni ; le test \code{location\_description} attend par
+exemple :
+\enquote{\texttt{sprite « sprite1 », animation « défaut », frame 3, zone (8,
+0)–(15, 7)}} (les frames sont numérotées à partir de 1 dans les messages).
+
+\subsection{Règle d'export}
+
+Un projet comportant au moins un diagnostic de sévérité \code{Error} ne peut pas
+être exporté dans un format natif (\code{run\_export},
+section~\ref{sec:run-export}). Les encodeurs revérifient en outre leurs propres
+préconditions (largeur, index) et retournent
+\code{FormatError::NotCompliant} ou \code{Unsupported} : la validation n'est pas
+la seule barrière.
+
+\section{Réparations du mode assisté}
+\label{sec:repair}
+
+\code{repair::repair\_frame(mode, ctx, frame) -> Option<RepairOutcome>}
+calcule une \emph{nouvelle} frame et la liste des actions effectuées
+(\code{RepairOutcome \{frame, changed, actions\}}) ; elle ne s'applique jamais
+silencieusement. Réparations disponibles :
+
+\begin{itemize}
+  \item index hors palette → première entrée peignable ;
+  \item couleur directe non représentable → arrondi au niveau le plus proche ;
+  \item alpha partiel dans un mode sans alpha → transparence binaire au seuil de
+    50~\% ($\alpha \ge 128$ opaque) ;
+  \item trop de couleurs par bloc → conservation des couleurs
+    \emph{majoritaires} du bloc (index regroupés par code matériel, noir
+    brillant fusionné) et remplacement des autres par la plus proche conservée ;
+  \item mélange BRIGHT (Spectrum) → la luminosité majoritaire (pondérée par le
+    nombre de pixels non noirs) est conservée.
+\end{itemize}
+
+\section{Réduction de couleurs}
+
+\code{quantize::median\_cut(colors, max)} implémente un \emph{median cut}
+pondéré et déterministe : on part d'une boîte contenant toutes les couleurs
+(avec leur nombre d'occurrences, calculé par \code{unique\_colors}), on coupe
+récursivement la boîte divisible de plus grande étendue au niveau de sa médiane
+pondérée, puis chaque boîte donne sa moyenne pondérée ; le résultat est trié
+(\code{to\_rgb24}). Il est utilisé par la conversion et par l'import PNG
+(\code{PaletteStrategy::Rebuild}).
+
+\section{Conversion entre machines}
+\label{sec:conversion}
+
+\code{convert\_project(src, machine, mode, options)} est \textbf{non
+destructive} : elle retourne un nouveau projet, la liste des pertes
+(\code{Conversion::losses}, en français) et la validation du résultat
+(\code{Conversion::report}). L'interface affiche ces pertes avant confirmation
+puis enregistre le résultat par \code{Edit::Project} : la conversion est
+annulable.
+
+\begin{figure}[p]
+  \centering
+  \resizebox{!}{0.86\textheight}{\input{figures/fig-conversion.tex}}
+  \caption[Pipeline de conversion]{Pipeline de \code{convert\_project}
+    (\fichier{crates/sprite-hardware/src/convert.rs}).}
+  \label{fig:conversion}
+\end{figure}
+
+Points à connaître :
+\begin{itemize}
+  \item le ratio de pixel n'est \textbf{pas rééchantillonné} : une différence
+    est seulement signalée dans les pertes ;
+  \item \code{fit\_size} choisit la taille acceptée la plus proche : taille
+    imposée, plus petite taille de la liste contenant le sprite (sinon la plus
+    grande), largeur arrondie au multiple supérieur et bornée au maximum ; le
+    canevas est étendu ou rogné en haut à gauche ;
+  \item si la cible n'a pas de transparence (\code{Transparency::None}), les
+    pixels transparents deviennent la couleur~0 (perte signalée) ;
+  \item la réparation des blocs n'est appliquée que si
+    \code{ConversionOptions::repair\_blocks} est vrai et que le mode cible a des
+    contraintes ;
+  \item \code{ConvertError} : \code{UnknownSource}, \code{BadTarget} (cible
+    inconnue ou non éditable), \code{Core} (erreur du noyau convertie).
+\end{itemize}
+
+Le test d'intégration \code{conversion\_non\_regression\_palette\_and\_transparency}
+(\fichier{crates/sprite-formats/tests/workflow.rs}) vérifie qu'une conversion
+CPC mode~0 → Spectrum conserve la transparence par masque, ramène le rouge vif
+CPC au rouge brillant Spectrum (index~10), répare le mélange de luminosités et
+produit un projet exportable nativement.
+
+\section{Vérification et références}
+\label{sec:verification}
+
+\fichier{docs/hardware/verification.md} trace, machine par machine : les
+références consultées, la valeur retenue et son niveau de confiance
+(\emph{haute}, \emph{moyenne}, \emph{faible}), les décisions prises dans le code
+et les désaccords avec le cahier d'inception, qui sont \emph{documentés et
+jamais appliqués silencieusement}. Les clés entre crochets (\code{[zx-ula]},
+\code{[c64-vic]}, \code{[cpc-ga]}, \code{[tms9918]}, \code{[pc-modern]}) sont
+celles du champ \code{references} des profils. Date de la passe de
+vérification : 22 novembre 2026 ; méthode : recherche documentaire puis tests de
+conformité ; \textbf{aucune vérification sur émulateur ni sur matériel réel}.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Références des profils implémentés.}
+  \label{tab:refs}
+  \begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    Clé & Sources \\
+    \midrule
+    \code{zx-ula} & World of Spectrum \cite{wos48k}, Wikipedia \cite{wiki-zx-graphic} \\
+    \code{c64-vic} & C64-Wiki \cite{c64wiki-sprite,c64wiki-vic} \\
+    \code{cpc-ga} & CPCWiki \cite{cpcwiki-display,cpcwiki-palette}, Wikipedia \cite{wiki-cpc} \\
+    \code{tms9918} & MSX Red Book \cite{msx-redbook}, MSX Resource Center \cite{msxorg-screen}, Wikipedia \cite{wiki-tms9918} \\
+    \code{pc-modern} & conventions logicielles (RGB565, RGB24, RGBA32, indexé 8 bits) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Les familles prévues (SAM Coupé, Spectrum Next, Oric, Thomson, Enterprise, DAI,
+TI-99/4A, CPC Plus, MSX2/2+/turbo R, Amiga, Atari, Archimedes, PC VGA) ont leurs
+sources consignées dans le même fichier (par exemple
+\cite{arnold-v,specnext-sprites,sam-techman,grauw-v9938,grauw-yjk,amiga-hwsprites})
+mais aucun profil éditable n'en dérive.
+
+La matrice \fichier{docs/hardware/support-matrix.md} et le tableau LaTeX du
+manuel utilisateur sont \textbf{générés} depuis le catalogue et le registre des
+exporteurs par \code{sprite\_formats::matrix::\{markdown, latex\}}
+(\code{sprite-cli matrix}, cible \code{make matrix}) : la documentation ne peut
+pas diverger du code.
+
+\section{Procédure : ajouter une machine ou un mode}
+\label{sec:ajout-machine}
+
+\begin{enumerate}[label=\textbf{Étape \arabic*.}, leftmargin=*, align=left]
+  \item \textbf{Vérifier avant de coder.} Rassembler au moins une référence
+    technique vérifiable (manuel constructeur, datasheet, wiki de référence),
+    idéalement deux concordantes. Ajouter une section à
+    \fichier{docs/hardware/verification.md} : tableau \enquote{point / valeur
+    retenue / source / confiance}, décisions, corrections éventuelles du cahier
+    d'inception, points non résolus, clé de référence entre crochets. Sans
+    référence, le mode reste \code{Planned} ou \code{Specified}.
+  \item \textbf{Créer le fichier de profil}
+    \fichier{crates/sprite-hardware/src/profiles/<machine>.rs} avec un
+    commentaire de module \code{//!} citant la clé de référence et expliquant
+    \emph{pourquoi} chaque règle est correcte, la palette physique
+    (\code{PaletteColor} : code, nom français, RGB approché documenté) et le
+    tableau \code{pub const MODES: \&[ModeProfile]}. Le déclarer dans
+    \fichier{profiles/mod.rs} (\code{pub mod <machine>;}).
+  \item \textbf{Déclarer la machine au catalogue} : ajouter une entrée
+    \code{MachineProfile} au tableau \code{IMPLEMENTED} de
+    \fichier{catalog.rs} (id stable, nom, famille, modèles couverts,
+    \code{modes: <machine>::MODES}). Si la famille figurait dans
+    \code{planned::MACHINES}, l'en retirer et déplacer les modes encore non
+    spécifiés vers un tableau \code{planned::<MACHINE>} (comme \code{C64},
+    \code{CPC}, \code{MSX1}) afin de garder les identifiants uniques (test
+    \code{identifiers\_are\_unique}) et la présence de chaque famille du cahier
+    (test \code{every\_inception\_family\_is\_listed}).
+  \item \textbf{Exprimer les règles} avec les types existants :
+    \code{ColorModel}, \code{PaletteRule}, \code{SlotRole}, \code{SizeRule},
+    \code{Constraint}, \code{HardwareLimits}. Si une règle n'est pas
+    exprimable (par exemple attributs série Oric, contraintes par ligne), ajouter
+    une variante à \code{Constraint} \emph{et} son traitement exhaustif dans
+    \code{block\_issues} (\fichier{validate.rs}), \code{choose\_kept}
+    (\fichier{repair.rs}), \code{matrix.rs} et le dialogue d'informations de
+    \fichier{dialogs.rs} --- les \code{match} exhaustifs signalent à la
+    compilation chaque endroit à compléter.
+  \item \textbf{Choisir honnêtement le niveau} \code{support} :
+    \code{Editable} tant qu'aucun export natif n'est vérifié par vecteurs ;
+    \code{NativeExport} seulement avec un exporteur
+    \code{ExportStatus::TestedByVectors} (chapitre~\ref{chap:exports}). Le test
+    \code{every\_editable\_mode\_has\_png\_and\_a\_native\_exporter} échoue si un
+    mode \code{NativeExport} n'a pas d'exporteur natif.
+  \item \textbf{Écrire les tests} dans le module \code{\#[cfg(test)]} du profil
+    et dans \fichier{validate.rs} : pour \emph{chaque} règle importante, un test
+    positif (données conformes, aucun diagnostic d'erreur) et un test négatif
+    (violation détectée avec le bon \code{code} et la bonne
+    \code{location.region}). Le test \code{default\_palettes\_are\_consistent\_with\_modes}
+    vérifie automatiquement \code{default\_size}, \code{default\_palette} et la
+    cohérence avec \code{PaletteRule}.
+  \item \textbf{Régénérer la matrice} : \code{make matrix} (ou
+    \code{cargo run -p sprite-cli -- matrix \dots}) met à jour
+    \fichier{docs/hardware/support-matrix.md} et
+    \fichier{docs/user-manual/generated/support-table.tex}. Ne jamais éditer ces
+    fichiers à la main.
+  \item \textbf{Mettre à jour les manuels} : tableau~\ref{tab:modes} et
+    section~\ref{sec:verification} de ce manuel, chapitres \enquote{contraintes
+    matérielles} et tutoriels du manuel utilisateur ; puis lancer les quatre
+    commandes de qualité et \code{make manuals}.
+\end{enumerate}
+
+Squelette minimal d'un tableau de modes (valeurs \emph{factices} : chaque champ
+doit être remplacé par une valeur vérifiée et référencée) :
+
+\begin{lstlisting}[language=Rust,caption={Squelette d'un fichier de profil
+  (extrait vérifié par compilation hors dépôt).},label={lst:profile}]
+use crate::model::*;   // depuis un crate externe : use sprite_hardware::model::*;
+use sprite_core::{Rgba8, Size, Transparency};
+
+const PALETTE: &[PaletteColor] = &[
+    PaletteColor { code: 0, name: "noir", rgb: Rgba8::from_rgb24(0x000000) },
+    PaletteColor { code: 1, name: "blanc", rgb: Rgba8::from_rgb24(0xFFFFFF) },
+];
+
+/// Modes de la machine (référence `cle-de-reference`).
+pub const MODES: &[ModeProfile] = &[ModeProfile {
+    id: "sw-exemple",
+    name: "Logiciel, exemple 2 couleurs",
+    kind: SpriteKind::Software,
+    screen: Some(Size::new(256, 192)),
+    pixel_aspect: PixelAspect::SQUARE,
+    color: ColorModel::Indexed {
+        physical: PhysicalPalette::Fixed(PALETTE),
+        max_entries: 2,
+        rule: PaletteRule::Free,
+    },
+    transparency: Transparency::Mask,
+    size_rule: SizeRule::Aligned { width_multiple: 8, max: Size::new(256, 192) },
+    default_size: Size::new(16, 16),
+    grid: Size::new(8, 1),
+    constraints: &[Constraint::ColorsPerBlock { block: Size::new(8, 1), max: 2 }],
+    limits: None,
+    default_palette: &[0, 1],
+    support: SupportLevel::Editable,
+    notes: "Hypothèses et limites, en français.",
+    references: &["cle-de-reference"],
+}];
+\end{lstlisting}

@@ -1,0 +1,109 @@
+% Diagramme de structures du modèle éditable (crate sprite-core).
+% Noms de champs et types relevés dans crates/sprite-core/src/{project,sprite,
+% animation,frame,raster,palette,geom,color}.rs.
+% Remarque : « >{}> » évite la ligature « >> » → « » » de la police T1.
+\begin{tikzpicture}
+  % Colonne 1
+  \node[umlclass, text width=6.1cm, anchor=north west] (project) at (0,0) {%
+    \textbf{Project}\nodepart{second}%
+    + name : String\\
+    + machine : String\\
+    + mode : String\\
+    + palettes : Vec<Palette>\quad{\tiny// $\ge 1$}\\
+    + sheets : Vec<Sheet>\quad{\tiny// $\ge 1$}\\
+    + notes : String\nodepart{third}%
+    + new(name, machine, mode, palette,\\
+    \hspace*{2.2em}size, fill) -> Result<Self, CoreError>\\
+    + check() -> Result<(), CoreError>\\
+    + sprite(r) / sprite\_mut(r)\\
+    + animation(r) / animation\_mut(r)\\
+    + frame(r) / frame\_mut(r)\\
+    + frames() / sprites() -> impl Iterator\\
+    + sprite\_size(r) -> Result<Size, CoreError>};
+
+  \node[umlclass, text width=3.6cm, below=0.9cm of project.south west, anchor=north west] (sheet) {%
+    \textbf{Sheet}\nodepart{second}%
+    + name : String\\
+    + sprites : Vec<Sprite>\nodepart{third}{\tiny(aucune méthode)}};
+
+  \node[umlclass, text width=4.6cm, below=0.9cm of sheet.south west, anchor=north west] (palette) {%
+    \textbf{Palette}\nodepart{second}%
+    + name : String\\
+    + entries : Vec<HwColor>\nodepart{third}%
+    + new(name, entries)\\
+    + len() / is\_empty()\\
+    + get(index) -> Option<HwColor>};
+
+  % Colonne 2
+  \node[umlclass, text width=6.1cm, anchor=north west] (sprite) at (7.4,0) {%
+    \textbf{Sprite}\nodepart{second}%
+    + name : String\\
+    + size : Size\\
+    + origin : Point\\
+    + palette : usize\\
+    + own\_colors : BTreeMap<u32, HwColor>\\
+    + animations : Vec<Animation>\nodepart{third}%
+    + new(name, size, fill: Px) -> Result\\
+    + check() -> Result<(), CoreError>\\
+    + frame\_count() -> usize};
+
+  \node[umlclass, text width=6.1cm, below=1.0cm of sprite.south west, anchor=north west] (anim) {%
+    \textbf{Animation}\nodepart{second}%
+    + name : String\\
+    + frames : Vec<Frame>\quad{\tiny// $\ge 1$}\\
+    + fps : f32\quad{\tiny// > 0, DEFAULT\_FPS = 8.0}\\
+    + loop\_mode : LoopMode\\
+    + direction : PlayDirection\nodepart{third}%
+    + new(name, first: Frame)\\
+    + duplicate\_frame(source) -> Result<usize>\\
+    + move\_frame(from, to) -> Result<()>\\
+    + frame\_duration(index) -> f64};
+
+  \node[umlenum, text width=2.2cm, below=0.9cm of anim.south west, anchor=north west] (loopB) {%
+    {\tiny«enum»}\\\textbf{LoopMode}\nodepart{second}Loop\\ PingPong\\ Once};
+  \node[umlenum, text width=2.4cm, right=0.6cm of loopB.north east, anchor=north west] (dir) {%
+    {\tiny«enum»}\\\textbf{PlayDirection}\nodepart{second}Forward\\ Reverse};
+
+  % Colonne 3
+  \node[umlclass, text width=6.4cm, anchor=north west] (frame) at (14.8,0) {%
+    \textbf{Frame}\nodepart{second}%
+    + pixels : Raster<Px>\\
+    + mask : Option<Raster<bool>{}>\\
+    + duration\_ms : Option<u32>\\
+    + events : Vec<String>\nodepart{third}%
+    + new(size, fill) / from\_parts(px, mask)\\
+    + size() / check() / ensure\_mask()\\
+    + is\_opaque(p, Transparency) -> bool\\
+    + paint(p, Ink, Transparency) -> bool\\
+    + ink\_at(p, Transparency) -> Option<Ink>};
+
+  \node[umlclass, text width=6.4cm, below=1.0cm of frame.south west, anchor=north west] (raster) {%
+    \textbf{Raster<T: Copy>}\nodepart{second}%
+    - size : Size\\
+    - data : Vec<T>\quad{\tiny// index = y × width + x}\nodepart{third}%
+    + new(size, fill) / from\_vec / from\_fn\\
+    + get(p) / set(p, v) -> Option<T>\\
+    + index\_of(p) / row(y) / data()\\
+    + crop(rect) / blit(src, at) / map(f)};
+
+  \node[umlenum, text width=2.3cm, below=0.6cm of raster.south west, anchor=north west] (transp) {%
+    {\tiny«enum»}\\\textbf{Transparency}\nodepart{second}None\\ Index(Px)\\ Mask\\ Alpha};
+  \node[umlenum, text width=1.9cm, right=0.6cm of transp.north east, anchor=north west] (ink) {%
+    {\tiny«enum»}\\\textbf{Ink}\nodepart{second}Color(Px)\\ Erase};
+
+  \node[draw, fill=white, font=\scriptsize\ttfamily, align=left, anchor=north west]
+    (alias) at ($(palette.south west)+(0,-0.8)$) {type Px = u32\quad\ // index logique (indexé) ou 0xRRGGBBAA (direct)\\
+             struct HwColor(pub u32)\quad\ // code matériel, interprété par PhysicalPalette};
+
+  % Associations
+  \draw[compose] (sheet.north) -- node[mult, right, pos=0.3]{1..*} (sheet.north |- project.south);
+  \draw[compose] (palette.north) ++(1.6,0) coordinate (pn) -- (pn |- project.south);
+  \node[mult, right] at ($(palette.north)+(1.6,0.3)$) {1..*};
+  \draw[compose] ($(sprite.north west)+(0,-1.0)$) -- ++(-0.55,0) |- node[mult, above, pos=0.75]{0..*} (sheet.east);
+  \draw[uses] ($(sprite.north west)+(0,-2.0)$) -- ++(-0.3,0) |- node[mult, above, pos=0.75]{palette : usize} (palette.east);
+  \draw[compose] (anim.north) -- node[mult, right, pos=0.3]{1..*} (anim.north |- sprite.south);
+  \draw[compose] (frame.west) -- ++(-0.45,0) |- node[mult, above, pos=0.75]{1..*} (anim.east);
+  \draw[compose] (raster.north) -- node[mult, right, pos=0.35]{pixels (1) + masque (0..1)} (raster.north |- frame.south);
+  \draw[uses] (anim.south -| loopB.north) -- (loopB.north);
+  \draw[uses] (anim.south -| dir.north) -- (dir.north);
+\end{tikzpicture}

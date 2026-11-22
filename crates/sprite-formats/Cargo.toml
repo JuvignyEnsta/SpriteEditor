@@ -1,0 +1,22 @@
+[package]
+name = "sprite-formats"
+description = "Formats : projet versionné, PNG, atlas + métadonnées, exports natifs (Spectrum, C64, CPC, MSX1, PC)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+sprite-core.workspace = true
+sprite-hardware.workspace = true
+sprite-render.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+png.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+
+[lints]
+workspace = true

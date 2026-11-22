@@ -1,0 +1,150 @@
+\chapter{Tutoriel 2 : un fantôme masqué pour ZX Spectrum}
+\label{chap:tuto-spectrum}
+
+Objectif : dessiner un sprite logiciel 16×16 avec masque, qui respecte les
+attributs 8×8 du Spectrum ; observer la différence entre mode strict et mode
+assisté ; réparer un color clash ; exporter au format natif \id{zx-linear}.
+Relisez au besoin la section~\ref{sec:clash}.
+
+\section{Créer le projet}
+
+\begin{enumerate}
+  \item \menu{Fichier}{Nouveau…}, \ui{Nom} : \texttt{Fantome}.
+  \item Machine \ui{ZX Spectrum}, mode \ui{Logiciel, écran 256×192, attributs
+    8×8}. La note du mode rappelle que le sprite est supposé aligné sur la
+    grille des attributs.
+  \item Taille : 16 × 16 (proposée par défaut ; la largeur doit être un
+    multiple de 8). \ui{Créer}.
+\end{enumerate}
+
+Le sprite est rempli de noir \textbf{opaque} (index~0) et n'a pas encore de
+masque. La grille bleue découpe le sprite en 4 blocs d'attributs 8×8. La
+section \ui{Couleurs} indique \enquote{Palette 1 : 16/16 entrées (imposée par
+le matériel)} : index 0 à 7 = noir, bleu, rouge, magenta, vert, cyan, jaune,
+blanc ; index 8 à 15 = les mêmes en BRIGHT (le noir brillant est identique au
+noir).
+
+\section{Passer en mode strict et dessiner}
+
+\begin{enumerate}
+  \item Cliquez sur le bouton \ui{Mode assisté} de la barre supérieure : il
+    devient \ui{Mode strict}.
+  \item Clic gauche sur la pastille \enquote{n° 15 blanc brillant} : c'est
+    l'encre gauche. L'encre droite est la transparence (damier).
+  \item Avec le \ui{Pinceau} et le \ui{Rectangle plein}, dessinez la silhouette
+    blanche du fantôme : une tête arrondie en haut, un corps rectangulaire, un
+    bas ondulé.
+  \item Effacez au clic droit tout ce qui est autour de la silhouette : ces
+    pixels deviennent \textbf{transparents} (le damier apparaît) et le masque
+    de la frame est créé.
+  \item Les yeux : prenez l'index 0 (noir) et posez deux yeux de 2×2 pixels
+    dans le blanc. Ce sont des pixels \emph{opaques} noirs, bien différents
+    des pixels transparents autour.
+\end{enumerate}
+
+Chaque bloc contient au plus deux couleurs (noir et blanc brillant) : le noir
+étant compatible avec les deux luminosités, la barre supérieure reste à
+\enquote{✔ conforme}.
+
+\subsection{Provoquer un refus}
+
+Essayez maintenant de colorer les pupilles en \enquote{n° 9 bleu brillant},
+dans un bloc qui contient déjà du noir et du blanc. Au relâchement, le trait
+est \textbf{annulé} et la barre d'état explique :
+\begin{quote}\small
+\ui{⛔ Refusé (mode strict) : 3 couleurs dans un bloc de 8×8 (maximum 2) : n° 0
+noir, n° 9 bleu brillant, n° 15 blanc brillant (\ldots)}
+\end{quote}
+(la parenthèse finale donne la zone du bloc). C'est la contrainte matérielle :
+le bloc ne peut avoir qu'une encre et un papier. Des yeux bleus sur fond
+blanc imposeraient un bloc bleu/blanc sans noir.
+
+\section{Mode assisté et réparation}
+
+\begin{enumerate}
+  \item Repassez en \ui{Mode assisté} (bouton de la barre supérieure ou menu
+    \ui{Édition}).
+  \item Peignez une bande \enquote{n° 13 cyan brillant} en travers du haut de
+    la tête. Le trait est accepté, mais la barre d'état affiche
+    \enquote{⚠ Non conforme (mode assisté) : \ldots{} Voir Diagnostics >
+    Réparer.}, le ou les blocs concernés sont encadrés en rouge et la barre
+    supérieure passe à \enquote{✖ N erreur(s) de conformité}.
+  \item Survolez la ligne correspondante dans \ui{Diagnostics} : l'infobulle
+    donne la zone, la suggestion (\enquote{réduire le bloc à ses couleurs
+    majoritaires (réparation assistée)}) et le code
+    \id{spectrum.attr.colors}. Cliquez dessus : la zone est entourée de jaune.
+  \item Cliquez sur \ui{Réparer la frame…}. La fenêtre \ui{Réparation
+    assistée} annonce le nombre de pixels modifiés et l'action, par exemple
+    \enquote{1 bloc(s) réduits à leurs couleurs majoritaires (N pixel(s)
+    recolorés)}.
+  \item \ui{Appliquer} : chaque bloc fautif ne garde que ses deux couleurs les
+    plus fréquentes ; les pixels cyan prennent la plus proche des deux
+    (figure~\ref{fig:clash}). \kbd{Ctrl+Z} annule la réparation si le
+    résultat ne convient pas.
+\end{enumerate}
+
+Essayez aussi une couleur \emph{normale} (par exemple \enquote{n° 6 jaune})
+dans un bloc qui contient du blanc \emph{brillant} : l'erreur est cette fois
+\id{spectrum.attr.bright} (\enquote{couleurs normales et brillantes mélangées
+dans un bloc d'attributs}) ; la réparation applique la luminosité majoritaire
+du bloc.
+
+\section{Animer}
+
+\begin{enumerate}
+  \item Une fois la frame 1 conforme, cliquez sur \ui{Nouvelle frame : copie
+    de la frame courante, insérée après}.
+  \item Sur la frame 2, \menu{Image}{Miroir horizontal} : le fantôme regarde
+    de l'autre côté. Le sprite faisant 16 pixels de large, les blocs restent
+    alignés et la frame reste conforme.
+  \item Retouchez le bas ondulé de la frame 2 pour donner du mouvement, avec la
+    table lumineuse (\kbd{O}) pour voir la frame 1 en rouge.
+  \item \ui{FPS} : 4, mode \ui{Boucle} ; \kbd{Espace} pour vérifier.
+\end{enumerate}
+
+\section{Exporter au format natif zx-linear}
+
+\begin{enumerate}
+  \item Vérifiez que la barre supérieure indique \enquote{✔ conforme}. Sinon
+    l'export natif sera refusé (la fenêtre d'export l'annonce en rouge).
+  \item \kbd{Ctrl+S} pour enregistrer le projet.
+  \item \ui{Exporter…}, choisissez \ui{ZX Spectrum : sprite linéaire
+    masque/graphique + attributs --- validé par tests (vecteurs)},
+    \ui{Exporter}.
+\end{enumerate}
+
+Si le sprite s'appelle \texttt{fantome}, l'export produit
+\fichier{Fantome\_fantome.zxs} et \fichier{Fantome.manifest.txt}. Le sprite
+ayant un masque, il est exporté \enquote{masqué (masque, graphique)} :
+\begin{itemize}
+  \item par frame : 16 lignes × 2 colonnes d'octets × 2 (masque puis
+    graphique) = 64 octets, puis 2 × 2 = 4 octets d'attributs, soit
+    \textbf{68 octets par frame} et 136 octets pour les deux frames ;
+  \item ordre dans une ligne : masque colonne 0, graphique colonne 0, masque
+    colonne 1, graphique colonne 1 ; bit 7 = pixel de gauche ;
+  \item masque : 1 = transparent ; graphique : 1 = encre ; affichage par la
+    routine du programme : \texttt{écran = (écran AND masque) OR graphique}
+    (figure~\ref{fig:masque}) ;
+  \item attributs : un octet \texttt{FBPPPIII} par bloc, ligne de blocs par
+    ligne de blocs. Pour un bloc de deux couleurs, le papier est la couleur la
+    plus fréquente (à égalité, le plus petit numéro) et l'encre l'autre ;
+    pour un bloc d'une seule couleur, l'encre est cette couleur et le papier
+    noir ; BRIGHT reprend la luminosité des couleurs non noires ; un bloc
+    entièrement transparent reçoit \texttt{0x07} (sans signification : une
+    routine ne devrait pas le recopier).
+\end{itemize}
+Le manifeste donne le décalage et la taille de chaque frame et les premiers
+octets du fichier.
+
+\begin{attention}[Prérequis d'affichage]
+Les attributs ne correspondent aux blocs de l'écran que si le sprite est
+affiché à une abscisse \textbf{et} une ordonnée multiples de 8 (hypothèse de
+validation de l'éditeur). Aucune routine d'affichage n'est fournie : c'est au
+programme Spectrum de recopier masque, graphique et attributs.
+\end{attention}
+
+Pour contrôler visuellement le résultat dans un émulateur de votre choix,
+l'exporteur \ui{ZX Spectrum : écran .SCR (6912 octets) par frame} produit une
+image d'écran par frame (sprite en haut à gauche, reste de l'écran à
+l'attribut \texttt{0x38}). Ce contrôle n'a pas été fait par les auteurs : le
+statut reste \enquote{validé par tests (vecteurs)}.

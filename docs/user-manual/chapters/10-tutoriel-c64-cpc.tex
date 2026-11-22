@@ -1,0 +1,175 @@
+\chapter{Tutoriel 3 : sprite matériel C64 et sprite CPC}
+\label{chap:tuto-c64-cpc}
+
+Deux exemples courts sur des machines dont les règles diffèrent : registres
+de couleurs du VIC-II pour le Commodore~64, encres du Gate Array et octets
+écran pour l'Amstrad CPC.
+
+\section{Commodore 64 : sprite multicolore}
+
+\subsection{Créer le projet}
+
+\menu{Fichier}{Nouveau…}, machine \ui{Commodore 64}, mode \ui{Sprite matériel
+multicolore 12×21 (pixels doubles)}. La taille est \textbf{imposée} :
+12×21 (\enquote{12×21 imposé}). Les pixels s'affichent deux fois plus larges que
+hauts (ratio 2:1), comme sur la machine, et la grille bleue de 4×21 pixels
+matérialise les trois octets de chaque ligne.
+
+La palette (\enquote{Palette 1 : 4/4 entrées (registres matériels)}) a quatre
+entrées dont le rôle est fixé par le matériel \cite{c64wiki-sprite} :
+
+\begin{center}
+\begin{tabular}{@{}cllp{6cm}@{}}
+  \toprule
+  Index & Paire de bits & Registre & Rôle \\
+  \midrule
+  0 & \texttt{00} & --- & transparent (pas de couleur) \\
+  1 & \texttt{01} & \texttt{\$D025} & multicolore 0, \textbf{partagé} par tous les sprites multicolores \\
+  2 & \texttt{10} & \texttt{\$D027+n} & couleur \textbf{propre} au sprite $n$ \\
+  3 & \texttt{11} & \texttt{\$D026} & multicolore 1, \textbf{partagé} \\
+  \bottomrule
+\end{tabular}
+\end{center}
+
+Par défaut : 1 = gris foncé (n° 11), 2 = blanc (n° 1), 3 = gris moyen (n° 12).
+Le noir (n° 0) est une couleur valide : c'est le \emph{motif} \texttt{00} qui est
+transparent, pas la couleur noire (correction du cahier d'inception, voir
+\cite{verification}).
+
+\begin{figure}[htbp]
+  \centering
+  \input{figures/c64-multicolore}
+  \caption[Sprite C64 multicolore : paires de bits et registres]{Une ligne
+    d'un sprite C64 multicolore : 12 pixels doubles codés par paires de bits
+    dans 3 octets (bit 7 = pixel de gauche). La valeur de chaque paire est
+    l'index de l'éditeur ; elle désigne la transparence ou l'un des trois
+    registres de couleur.}
+  \label{fig:c64mc}
+\end{figure}
+
+\subsection{Choisir les couleurs}
+
+\begin{enumerate}
+  \item \kbd{Maj}+clic sur la pastille d'index 1 : la fenêtre \ui{Couleur de
+    palette} prévient que la palette est partagée ; choisissez \enquote{n° 6
+    bleu} dans la grille des 16 couleurs du VIC-II.
+  \item \kbd{Maj}+clic sur l'index 2 : c'est un \textbf{registre propre au
+    sprite} ; choisissez \enquote{n° 9 marron}. Cette couleur n'est
+    enregistrée que pour ce sprite (la section \ui{Sprite} affiche \enquote{1
+    couleur(s) propre(s) au sprite}) ; un autre sprite utilisant la même
+    palette garde sa propre couleur. \ui{Utiliser la valeur de la palette
+    partagée} revient à la valeur de la palette.
+  \item \kbd{Maj}+clic sur l'index 3 : \enquote{n° 13 vert clair}.
+\end{enumerate}
+
+\subsection{Dessiner et exporter}
+
+Dessinez le personnage avec les index 1 à 3 ; le clic droit pose l'index 0
+(transparent). Il n'y a pas de contrainte par bloc : toute combinaison des
+quatre index est permise, et le projet reste conforme tant que la taille et la
+palette sont intactes. La figure~\ref{fig:capture-c64} montre un tel sprite.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{figures/captures/c64-multicolore.png}
+  \caption[Capture : sprite matériel C64 multicolore]{Capture réelle : projet
+    Commodore~64, mode \enquote{Sprite matériel multicolore 12×21 (pixels
+    doubles)}, sprite importé d'un PNG. Les pixels sont affichés deux fois
+    plus larges (ratio 2:1) et la grille bleue de 4×21 marque les octets. La
+    palette compte 4 entrées : transparent (damier), puis bleu
+    (\texttt{\$D025}, partagé), marron (\texttt{\$D027+n}, propre au sprite)
+    et vert clair (\texttt{\$D026}, partagé). Le projet est conforme.}
+  \label{fig:capture-c64}
+\end{figure}
+
+\begin{astuce}[Partir d'une image]
+On peut aussi importer un PNG de 12×21 pixels (\menu{Fichier}{Importer un
+PNG…}) en cochant \ui{Calculer une nouvelle palette depuis l'image} : les
+trois couleurs les plus représentatives de l'image sont affectées aux registres
+1 à 3 (ramenées aux 16 couleurs du VIC-II) et les pixels d'alpha inférieur à
+128 deviennent transparents. Une image d'une autre taille produirait l'erreur
+\id{sprite.size}.
+\end{astuce}
+
+L'export \ui{C64 : blocs de sprites VIC-II (64 octets) --- validé par tests
+(vecteurs)} produit \fichier{<nom>.spr} : un bloc de 64 octets par frame
+(21 lignes de 3 octets, puis un octet \texttt{00}). Le manifeste liste les
+couleurs effectives du sprite, couleur propre comprise ; avec les couleurs de
+ce tutoriel, il contient :
+\begin{lstlisting}
+couleurs du sprite « c64 » :
+    index   0 → n° 0 noir
+    index   1 → n° 6 bleu
+    index   2 → n° 9 marron
+    index   3 → n° 13 vert clair
+index 1 → $D025 et index 3 → $D026 sont partagés par tous les sprites multicolores.
+index 0 = transparent ; la couleur propre est à écrire dans $D027+n.
+\end{lstlisting}
+Côté programme C64 : copier le bloc à une adresse multiple de 64 de la banque
+VIC, écrire le pointeur de sprite (adresse / 64), mettre à 1 le bit du sprite
+dans \texttt{\$D01C} (multicolore) et écrire les trois couleurs dans
+\texttt{\$D025}, \texttt{\$D026} et \texttt{\$D027+n}. L'index 0 figure dans la
+liste avec la couleur de sa palette, mais il n'est jamais affiché.
+
+\section{Amstrad CPC : sprite logiciel en mode 0}
+
+\subsection{Créer le projet}
+
+\menu{Fichier}{Nouveau…}, machine \ui{Amstrad CPC}, mode \ui{Logiciel, mode 0
+(160×200, 16 encres)}, taille 16×16 (largeur multiple de 2). Les pixels sont
+affichés deux fois plus larges que hauts (ratio 2:1) ; la grille bleue de 2×8
+correspond à un octet écran (2 pixels) sur 8 lignes.
+
+La palette est \textbf{libre} : 16 encres, chacune choisie parmi les 27
+couleurs du Gate Array \cite{cpcwiki-palette}. Elle est initialisée avec la
+palette du firmware au démarrage de la machine. \kbd{Maj}+clic sur une encre
+ouvre la grille des 27 couleurs, désignées par leur numéro firmware
+(\enquote{n° 24 jaune vif}). En mode~1 (4 encres) et en mode~2 (2 encres), la
+palette est plus courte ; les boutons \ui{+ entrée} et \ui{− dernière}
+ajustent le nombre d'encres dans la limite du mode.
+
+\subsection{Dessiner, masquer, exporter}
+
+Dessinez librement avec les 16 encres : il n'y a pas de contrainte par bloc.
+Le clic droit efface et crée le masque (la transparence d'un sprite CPC est
+logicielle). L'export \ui{Amstrad CPC : octets écran linéaires (+ masque) et
+palette --- validé par tests (vecteurs)} produit :
+\begin{itemize}
+  \item \fichier{<nom>\_<sprite>.cpcs} : par frame, les lignes consécutives de
+    $16/2 = 8$ octets ; si le sprite a un masque, chaque octet de données est
+    précédé de son octet de masque (16 octets par ligne) ;
+  \item \fichier{<nom>\_palette.bas} et \fichier{<nom>\_palette.txt} : la
+    palette du premier sprite exporté.
+\end{itemize}
+
+\begin{figure}[htbp]
+  \centering
+  \input{figures/cpc-octets}
+  \caption[Octet écran CPC en modes 0 et 1]{Disposition des bits d'un octet
+    écran CPC \cite{cpcwiki-display} : en mode~0, les bits des deux pixels sont
+    entrelacés ; en mode~1, les bits de poids faible des quatre pixels occupent
+    le quartet haut et les bits de poids fort le quartet bas.}
+  \label{fig:cpc}
+\end{figure}
+
+Exemple réel de fichiers de palette, pour un sprite de trois encres converti
+vers le mode~1 :
+\begin{lstlisting}
+10 MODE 1
+20 INK 0,1
+30 INK 1,3
+40 INK 2,22
+\end{lstlisting}
+\begin{lstlisting}
+encre firmware gate-array
+    0        1        &44
+    1        3        &5C
+    2       22        &59
+\end{lstlisting}
+
+\begin{attention}[Saut de ligne écran]
+Les lignes du sprite sont consécutives dans le fichier, alors que dans la
+mémoire écran du CPC la ligne suivante d'une rangée de caractères est
+\texttt{\&800} octets plus loin. La routine d'affichage (non fournie) doit
+gérer ce saut.
+\end{attention}

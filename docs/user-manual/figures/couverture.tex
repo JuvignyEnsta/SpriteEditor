@@ -1,0 +1,28 @@
+% Illustration de couverture : petit sprite 11×8 sur une grille de blocs 8×8.
+% Source TikZ éditable (aucune image bitmap).
+\begin{tikzpicture}[x=0.55cm,y=-0.55cm]
+  % Damier de fond (pixels transparents).
+  \foreach \x in {0,...,15} {
+    \foreach \y in {0,...,9} {
+      \pgfmathtruncatemacro{\parity}{mod(\x+\y,2)}
+      \ifnum\parity=0 \fill[gray!20] (\x,\y) rectangle ++(1,1);
+      \else \fill[gray!35] (\x,\y) rectangle ++(1,1); \fi
+    }
+  }
+  \foreach \row [count=\y from 1] in {
+      {0,0,1,0,0,0,0,0,1,0,0},
+      {0,0,0,1,0,0,0,1,0,0,0},
+      {0,0,1,1,1,1,1,1,1,0,0},
+      {0,1,1,0,1,1,1,0,1,1,0},
+      {1,1,1,1,1,1,1,1,1,1,1},
+      {1,0,1,1,1,1,1,1,1,0,1},
+      {1,0,1,0,0,0,0,0,1,0,1},
+      {0,0,0,1,1,0,1,1,0,0,0}} {
+    \foreach \c [count=\x from 2] in \row {
+      \ifnum\c=1 \fill[green!60!black] (\x,\y) rectangle ++(1,1); \fi
+    }
+  }
+  \draw[gray!60,very thin] (0,0) grid (16,10);
+  \draw[blue!70,thick] (0,0) grid[step=8] (16,10);
+  \draw[black,thick] (0,0) rectangle (16,10);
+\end{tikzpicture}

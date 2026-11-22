@@ -1,0 +1,273 @@
+\chapter{Dessiner : planches, sprites, couleurs et outils}
+\label{chap:dessin}
+
+Ce chapitre suit un projet du début à la fin de l'étape de dessin : créer des
+planches et des sprites, choisir les couleurs, dessiner, zoomer, sélectionner
+et transformer. Les tutoriels des chapitres~\ref{chap:tuto-pc}
+à~\ref{chap:tuto-c64-cpc} reprennent ces gestes sur des cas complets.
+
+\section{Organiser le projet}
+\label{sec:organiser}
+
+Le panneau \ui{Projet}, à gauche, présente l'arborescence planches → sprites →
+animations. Cliquer sur une animation la sélectionne (avec son sprite) et
+affiche sa première frame.
+
+\begin{description}
+  \item[\ui{+ Planche}] crée une planche \enquote{Planche N} contenant un
+    sprite \enquote{sprite1}.
+  \item[\ui{+ Sprite}] ajoute un sprite \enquote{spriteN} à la planche
+    courante. Il reprend la taille et la palette du sprite courant si le mode
+    accepte cette taille, sinon la taille par défaut du mode.
+  \item[\ui{Dupliquer}] insère juste après le sprite courant une copie nommée
+    \enquote{\ldots{} (copie)}.
+  \item[\ui{Supprimer}] supprime le sprite courant.
+  \item[\ui{+ Animation}] ajoute au sprite courant une animation
+    \enquote{animationN} d'une frame vide ; \ui{− Animation} supprime
+    l'animation courante (refusé s'il n'en reste qu'une : \enquote{Un sprite
+    garde au moins une animation.}).
+  \item[\ui{Planche :}] renomme la planche courante (validé quand le champ
+    perd le focus).
+\end{description}
+
+La section \ui{Sprite} du panneau de droite permet de renommer le sprite
+(\ui{Nom}), rappelle sa \ui{Taille} (modifiable par
+\menu{Image}{Redimensionner le sprite / la planche…}), règle son
+\ui{Origine} (point d'ancrage en pixels, affiché sur le canevas par une croix
+verte et exporté dans les métadonnées) et choisit sa \ui{Palette}. Le bouton
+\ui{+ palette} crée une nouvelle palette, copie de la palette courante, et
+l'attribue au sprite : c'est le moyen de donner des couleurs différentes à deux
+sprites d'un même projet sans les lier.
+
+Toutes ces opérations sont annulables (\kbd{Ctrl+Z}).
+
+\section{Choisir les couleurs}
+\label{sec:couleurs}
+
+\subsection{Modes directs (PC RGBA, RGB 24 bits, RGB 16 bits)}
+
+La section \ui{Couleurs} montre deux sélecteurs, \ui{Gauche} et \ui{Droite},
+qui ouvrent un nuancier ; le bouton \ui{transparent} à côté de chacun donne
+l'encre transparente. En RGBA, le nuancier propose aussi l'opacité. La couleur
+choisie est \textbf{arrondie à la profondeur du mode} (message \enquote{Les
+couleurs choisies sont arrondies à la profondeur du mode.}) : en RGB 16 bits,
+seules les valeurs représentables en 5-6-5 sont produites.
+
+\subsection{Modes indexés}
+
+La section \ui{Couleurs} affiche une ligne d'état, par exemple
+\enquote{Palette 1 : 16/16 entrées (imposée par le matériel) --- partagée par
+1 sprite(s)}, puis les pastilles :
+\begin{itemize}
+  \item la première pastille, en damier, est la gomme (\enquote{Transparent /
+    gomme}) ; un clic gauche la place dans l'encre gauche ;
+  \item chaque pastille suivante est une entrée de la palette ; l'infobulle
+    donne son index, la couleur physique (\enquote{index 2 --- n° 9 marron ---
+    propre au sprite}) et son rôle éventuel. Une entrée de rôle
+    \emph{transparent} est dessinée en damier.
+\end{itemize}
+
+\begin{center}
+\begin{tabular}{@{}ll@{}}
+  \toprule
+  Geste sur une pastille & Effet \\
+  \midrule
+  clic gauche & encre gauche = cette entrée \\
+  clic droit & encre droite = cette entrée \\
+  \kbd{Maj}+clic & ouvre la fenêtre \ui{Couleur de palette} pour modifier l'entrée \\
+  \bottomrule
+\end{tabular}
+\end{center}
+
+L'entrée choisie pour l'encre gauche est entourée de rouge. Les encres
+courantes sont aussi visibles sous la barre d'outils (\ui{G}, \ui{D}) ; le
+bouton \ui{Échanger} les intervertit.
+
+\subsection{Modifier une entrée de palette}
+\label{sec:edition-palette}
+
+La fenêtre \ui{Couleur de palette} (\kbd{Maj}+clic sur une pastille) indique
+l'index et sa couleur actuelle, puis présente la palette physique de la
+machine sous forme de grille (16 couleurs pour le C64 ou le MSX1, 27 pour le
+CPC) ; un clic choisit la nouvelle couleur, l'entrée courante est entourée de
+rouge. Pour le PC indexé (16,7~millions de couleurs), un nuancier remplace la
+grille.
+
+\begin{itemize}
+  \item Pour une \textbf{entrée partagée} ou une palette libre, la fenêtre
+    prévient : \enquote{Palette partagée par N sprite(s) : tous seront
+    affectés.}
+  \item Pour un \textbf{registre propre au sprite} (index~1 en C64 haute
+    résolution et MSX1, index~2 en C64 multicolore), la couleur choisie ne
+    concerne que le sprite courant (\enquote{Registre propre au sprite : la
+    couleur ne concerne que le sprite courant.}). Le bouton \ui{Utiliser la
+    valeur de la palette partagée} supprime cette couleur propre. La section
+    \ui{Sprite} indique \enquote{N couleur(s) propre(s) au sprite}.
+\end{itemize}
+
+En palette \textbf{libre} (CPC, PC indexé), les boutons \ui{+ entrée} et
+\ui{− dernière} ajoutent une entrée (blanche) ou retirent la dernière, dans
+la limite du mode. Retirer une entrée encore utilisée rend les pixels
+correspondants invalides : ils sont signalés par les diagnostics
+(\id{frame.index-range}).
+
+\begin{attention}[Palette imposée du Spectrum]
+La palette du Spectrum est fixe (\enquote{Palette imposée par le matériel : non
+modifiable.}). Un \kbd{Maj}+clic sur une de ses entrées n'ouvre pas la fenêtre
+\ui{Couleur de palette} : la barre d'état rappelle que l'entrée n'est pas
+modifiable. Un fichier projet modifié à la main est signalé par le diagnostic
+\id{palette.fixed} (\enquote{la palette de ce mode est imposée par le matériel
+et a été modifiée}).
+\end{attention}
+
+\section{Les outils de dessin}
+\label{sec:outils}
+
+La barre d'outils présente seize outils sur deux colonnes, dans cet ordre.
+L'infobulle de chaque bouton donne son nom et son raccourci.
+
+\begin{longtable}{@{}p{3.6cm}p{1.4cm}p{10.4cm}@{}}
+  \caption{Outils de dessin}\label{tab:outils}\\
+  \toprule
+  Outil & Touche & Utilisation \\
+  \midrule\endfirsthead
+  \toprule
+  Outil & Touche & Utilisation \\
+  \midrule\endhead
+  Pinceau & \kbd{B} & peint en glissant ; épaisseur 1 à 32, pointe carrée ou ronde ; un aperçu de la pointe suit la souris. \\
+  Gomme & \kbd{E} & efface (encre transparente) avec l'un ou l'autre bouton. \\
+  Ligne droite & \kbd{L} & glisser du point de départ au point d'arrivée. \\
+  Ligne brisée & --- & un clic gauche par sommet ; double-clic, clic droit ou \kbd{Entrée} pour terminer. \\
+  Rectangle & \kbd{R} & contour, glisser d'un coin à l'autre. \\
+  Rectangle plein & --- & idem, rempli. \\
+  Cercle & \kbd{C} & glisser du centre vers le bord (rayon). \\
+  Ellipse & --- & ellipse inscrite dans le rectangle glissé. \\
+  Ellipse pleine & --- & idem, remplie. \\
+  Arc de cercle & --- & centre puis rayon ; angles de départ et de fin réglables (degrés, sens horaire ; 180° → 360° par défaut). \\
+  Polygone & \kbd{P} & un clic gauche par sommet ; double-clic, clic droit ou \kbd{Entrée} pour fermer ; option \ui{Plein}. \\
+  Polygone régulier & --- & centre puis rayon ; nombre de côtés (3 à 64, 6 par défaut), rotation (−90° par défaut), option \ui{Plein}. \\
+  Remplissage & \kbd{F} & remplit la zone contiguë de même couleur ; 4-connexité (par défaut) ou 8-connexité (diagonales). \\
+  Aérographe & \kbd{A} & projette des points au hasard autour du curseur ; rayon (4), débit en points par seconde (60) et graine (reproductibilité). \\
+  Pipette & \kbd{I} & prend la couleur (ou la transparence) du pixel : clic gauche → encre gauche, clic droit → encre droite. \\
+  Sélection / déplacement & \kbd{S} & glisser pour sélectionner un rectangle ; glisser à l'intérieur pour déplacer son contenu. \\
+  \bottomrule
+\end{longtable}
+
+\paragraph{Encres et boutons.} Le clic gauche utilise l'encre gauche, le clic
+droit l'encre droite, pour le pinceau, les formes glissées, le remplissage et
+l'aérographe. La gomme efface toujours. Les formes à sommets (ligne brisée,
+polygone) sont tracées avec l'encre gauche, le clic droit servant à les
+terminer. \kbd{Échap} abandonne les sommets en cours.
+
+\paragraph{Aperçu et validation.} Les formes glissées s'affichent en aperçu
+pendant le glisser et ne sont appliquées qu'au relâchement du bouton. Chaque
+trait (du clic au relâchement) ou chaque forme constitue \textbf{une seule
+étape} d'historique.
+
+\paragraph{Épaisseur.} Le réglage \ui{Épaisseur} (1 à 32, pointe
+\ui{carrée} ou \ui{ronde}) s'applique au pinceau, à la gomme et aux contours
+(ligne, ligne brisée, rectangle, ellipse, cercle, arc, polygones). Les formes
+pleines n'en tiennent pas compte.
+
+Les réglages de l'outil actif sont regroupés dans la section \ui{Réglages de
+l'outil} du panneau de droite.
+
+\paragraph{Contrôle des contraintes.} Chaque trait est validé à la fin du geste.
+En \textbf{mode strict}, un trait qui ferait apparaître une nouvelle erreur de
+conformité est annulé et la barre d'état explique pourquoi ; en \textbf{mode
+assisté}, il est conservé avec un avertissement
+(section~\ref{sec:strict-assiste}).
+
+\section{Grilles, zoom et défilement}
+\label{sec:zoom}
+
+\begin{itemize}
+  \item \textbf{Grille des pixels} : dessinée automatiquement lorsqu'un pixel
+    mesure au moins 12 points à l'écran.
+  \item \textbf{Grille des blocs} (bleue) : pas du mode par défaut ;
+    \kbd{G} ou \menu{Affichage}{Grille} l'affiche ou la masque. Dans la
+    section \ui{Affichage} du panneau de droite, le champ \ui{Pas} impose un
+    autre pas (1 à 256 pixels) et le bouton \ui{défaut} revient à celui du
+    mode. La barre d'état donne le bloc survolé selon ce pas.
+  \item \textbf{Zoom} : de ×1 à ×64 ; \kbd{+} (ou \kbd{=}) et \kbd{-},
+    \kbd{Ctrl}+molette sur le canevas, le curseur \ui{Zoom} de la section
+    \ui{Affichage}, les entrées \ui{Zoom +}/\ui{Zoom −} du menu
+    \ui{Affichage}, ou le bouton loupe de la barre d'outils (zoom avant).
+  \item \textbf{Défilement} : molette, barres de défilement, ou glisser avec
+    le bouton du milieu.
+  \item \textbf{Fond} : damier (par défaut) ou couleur unie (décochez
+    \ui{Damier} dans la section \ui{Affichage} pour choisir la couleur).
+\end{itemize}
+
+\section{Sélection, presse-papiers et déplacement}
+\label{sec:selection}
+
+Avec l'outil \ui{Sélection / déplacement} (\kbd{S}) :
+\begin{itemize}
+  \item glisser trace un rectangle de sélection (jaune pendant le glisser, puis
+    noir et blanc) ; \kbd{Ctrl+A} sélectionne toute la frame ;
+  \item glisser \emph{à l'intérieur} de la sélection soulève son contenu et le
+    déplace ; la zone d'origine devient transparente et le contenu est déposé
+    au relâchement (une étape d'historique) ;
+  \item \kbd{Ctrl+C} copie, \kbd{Ctrl+X} coupe (la zone devient transparente) ;
+  \item \kbd{Ctrl+V} colle au coin supérieur gauche de la sélection courante,
+    ou en (0, 0) s'il n'y en a pas ; la zone collée devient la sélection ;
+  \item \kbd{Suppr} rend la sélection transparente ; \kbd{Échap} la supprime.
+\end{itemize}
+Le presse-papiers est interne à l'éditeur ; il reste disponible quand on change
+de frame ou de sprite, ce qui permet de recopier un motif d'une frame à
+l'autre. Il conserve les valeurs de pixels telles quelles (index dans le cas
+d'un mode indexé).
+
+\section{Transformations du menu Image}
+\label{sec:transformations}
+
+\begin{description}
+  \item[\ui{Décaler de n pixels…}] décale la frame de Δx, Δy pixels ; avec
+    \ui{Boucler} (coché par défaut), ce qui sort d'un côté revient de l'autre,
+    sinon les pixels découverts sont effacés. \ui{Toutes les frames de
+    l'animation} applique le décalage à toute l'animation.
+  \item[\ui{Miroir horizontal}, \ui{Miroir vertical}] retournent la frame
+    courante.
+  \item[\ui{Rotation 90° horaire / antihoraire}] font tourner la frame
+    courante d'un sprite carré. Pour un sprite non carré, la rotation est
+    appliquée à \emph{toutes} les frames de toutes ses animations et la taille
+    est transposée (message dans la barre d'état).
+  \item[\ui{Rotation d'un angle…}] angle quelconque en degrés (sens horaire),
+    interpolation au plus proche voisin : aucune couleur hors palette n'est
+    créée ; option \ui{Toutes les frames de l'animation}.
+  \item[\ui{Redimensionner le sprite / la planche…}] nouvelle taille, en
+    \ui{Agrandir/rogner le canevas} (avec une ancre \ui{haut-gauche},
+    \ui{centre} ou \ui{bas-centre}) ou en \ui{Mettre à l'échelle (plus
+    proche voisin)}. La règle de taille du mode est rappelée en tête de la
+    fenêtre. \ui{Appliquer à tous les sprites de la planche} change la
+    résolution de toute la planche : en mise à l'échelle, le facteur défini
+    par le sprite courant (taille cible / taille actuelle) est appliqué à
+    chaque sprite ; en agrandissement/rognage du canevas, tous les sprites
+    prennent la taille indiquée. En mode strict, une taille
+    non permise par le mode est refusée.
+  \item[\ui{Flouter}, \ui{Accentuer}] filtrent la sélection, ou la frame
+    entière s'il n'y en a pas ; le résultat est \textbf{réindexé dans les
+    couleurs autorisées} (message \enquote{Filtre appliqué puis réindexé dans
+    les couleurs autorisées.}).
+  \item[\ui{Réparer la frame (mode assisté)…}] même fonction que le bouton
+    \ui{Réparer la frame…} des diagnostics (section~\ref{sec:reparation}).
+  \item[\ui{Supprimer le masque de la frame}] rend tous les pixels de la frame
+    opaques (utile si le mode n'utilise pas de masque : avertissement
+    \id{frame.mask-ignored}).
+\end{description}
+
+Toutes ces transformations sont annulables. Elles sont soumises à la même
+règle du mode strict que les outils de dessin, sauf le redimensionnement, qui
+ne contrôle en mode strict que la taille demandée. Les pixels ajoutés par un
+agrandissement du canevas, une rotation ou un décalage sans bouclage sont
+effacés (transparents selon le modèle du mode).
+
+\section{Annuler et rétablir}
+
+\kbd{Ctrl+Z} annule et \kbd{Ctrl+Y} (ou \kbd{Ctrl+Maj+Z}) rétablit. L'historique
+conserve les 256 dernières opérations (la barre d'état affiche par exemple
+\enquote{historique 12/256}) : traits, formes, transformations, modifications
+de palette, ajout et suppression de frames, de sprites, d'animations ou de
+planches, réparations, imports et conversions. Une modification de la cadence
+(FPS) n'est enregistrée qu'une fois, à la fin du réglage.

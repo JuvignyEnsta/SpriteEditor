@@ -1,0 +1,582 @@
+//! Types descriptifs des machines, modes vidéo et contraintes.
+//!
+//! Distinctions fondamentales modélisées explicitement :
+//!
+//! - **palette physique** ([`PhysicalPalette`]) : toutes les couleurs que le
+//!   matériel sait produire (27 pour le CPC, 4096 pour un Amiga OCS…) ;
+//! - **palette logique** (`sprite_core::Palette`) : les entrées réellement
+//!   utilisables simultanément, choisies dans la palette physique, avec leur
+//!   règle ([`PaletteRule`]) et leur rôle ([`SlotRole`]) ;
+//! - **contraintes locales** ([`Constraint`]) : couleurs par bloc (color
+//!   clash), attributs ;
+//! - **géométrie** : résolution d'écran, ratio du pixel logique
+//!   ([`PixelAspect`]) et règle de taille du sprite ([`SizeRule`]) ;
+//! - **limites d'objets** ([`HardwareLimits`]) : nombre de sprites matériels
+//!   au total et par ligne de balayage — elles ne concernent qu'une *scène*.
+
+use sprite_core::{HwColor, Rgba8, Size, Transparency};
+
+/// Niveau de prise en charge d'un mode (progression honnête, cf. cahier).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum SupportLevel {
+    /// Mentionné dans le cahier d'inception, non vérifié, non éditable.
+    Planned,
+    /// Spécification vérifiée et consignée, édition pas encore disponible.
+    Specified,
+    /// Édition contrainte fonctionnelle (validation, diagnostics), sans
+    /// export natif vérifié.
+    Editable,
+    /// Édition fonctionnelle et au moins un export natif testé par vecteurs
+    /// de référence.
+    NativeExport,
+}
+
+impl SupportLevel {
+    /// Libellé français.
+    pub fn label(self) -> &'static str {
+        match self {
+            SupportLevel::Planned => "prévue",
+            SupportLevel::Specified => "spécifiée",
+            SupportLevel::Editable => "édition fonctionnelle",
+            SupportLevel::NativeExport => "export natif testé",
+        }
+    }
+
+    /// Vrai si l'on peut créer/éditer un projet dans ce mode.
+    pub fn is_editable(self) -> bool {
+        self >= SupportLevel::Editable
+    }
+}
+
+/// Nature des sprites du mode.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum SpriteKind {
+    /// Sprites gérés par le circuit vidéo (taille/couleurs fixées par le
+    /// matériel).
+    Hardware,
+    /// Sprites dessinés par logiciel dans la mémoire écran.
+    Software,
+    /// Images génériques sans contrainte matérielle (PC moderne).
+    Generic,
+}
+
+impl SpriteKind {
+    /// Libellé français.
+    pub fn label(self) -> &'static str {
+        match self {
+            SpriteKind::Hardware => "matériel",
+            SpriteKind::Software => "logiciel",
+            SpriteKind::Generic => "générique",
+        }
+    }
+}
+
+/// Couleur d'une palette physique fixe.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PaletteColor {
+    /// Code matériel (voir la documentation de la palette concernée).
+    pub code: u32,
+    /// Nom français.
+    pub name: &'static str,
+    /// Couleur d'affichage approchée (les vraies machines produisent un
+    /// signal analogique ; les valeurs RGB sont des approximations
+    /// documentées).
+    pub rgb: Rgba8,
+}
+
+/// Palette physique d'une machine.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PhysicalPalette {
+    /// Liste finie de couleurs (Spectrum, C64, CPC, TMS9918…).
+    Fixed(&'static [PaletteColor]),
+    /// Niveaux RGB : code = `r << (g_bits + b_bits) | g << b_bits | b`
+    /// (ex. 4/4/4 bits = 4096 couleurs Amiga OCS ; 8/8/8 = RGB 24 bits).
+    Rgb {
+        /// Bits de rouge.
+        r_bits: u8,
+        /// Bits de vert.
+        g_bits: u8,
+        /// Bits de bleu.
+        b_bits: u8,
+    },
+}
+
+/// Étend un niveau de `bits` bits sur 0–255 (réplication exacte des
+/// extrémités : 0 → 0, max → 255).
+pub fn expand_level(v: u32, bits: u8) -> u8 {
+    let max = (1u32 << bits) - 1;
+    if max == 0 {
+        return 0;
+    }
+    ((v.min(max) * 255 + max / 2) / max) as u8
+}
+
+/// Réduit une composante 0–255 au niveau le plus proche sur `bits` bits.
+pub fn reduce_level(v: u8, bits: u8) -> u32 {
+    let max = (1u32 << bits) - 1;
+    (v as u32 * max + 127) / 255
+}
+
+impl PhysicalPalette {
+    /// Nombre de couleurs physiques.
+    pub fn len(&self) -> u64 {
+        match self {
+            PhysicalPalette::Fixed(c) => c.len() as u64,
+            PhysicalPalette::Rgb {
+                r_bits,
+                g_bits,
+                b_bits,
+            } => 1u64 << (*r_bits as u32 + *g_bits as u32 + *b_bits as u32),
+        }
+    }
+
+    /// Toujours faux pour une palette valide.
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
+    /// Couleur d'affichage d'un code, `None` si le code n'existe pas.
+    pub fn to_rgba(&self, c: HwColor) -> Option<Rgba8> {
+        match self {
+            PhysicalPalette::Fixed(colors) => colors.iter().find(|p| p.code == c.0).map(|p| p.rgb),
+            PhysicalPalette::Rgb {
+                r_bits,
+                g_bits,
+                b_bits,
+            } => {
+                if (c.0 as u64) >= self.len() {
+                    return None;
+                }
+                let b = c.0 & ((1 << b_bits) - 1);
+                let g = (c.0 >> b_bits) & ((1 << g_bits) - 1);
+                let r = (c.0 >> (b_bits + g_bits)) & ((1 << r_bits) - 1);
+                Some(Rgba8::rgb(
+                    expand_level(r, *r_bits),
+                    expand_level(g, *g_bits),
+                    expand_level(b, *b_bits),
+                ))
+            }
+        }
+    }
+
+    /// Vrai si le code existe dans la palette.
+    pub fn contains(&self, c: HwColor) -> bool {
+        self.to_rgba(c).is_some()
+    }
+
+    /// Code de la couleur physique la plus proche de `rgb`.
+    pub fn nearest(&self, rgb: Rgba8) -> HwColor {
+        match self {
+            PhysicalPalette::Fixed(colors) => colors
+                .iter()
+                .min_by_key(|p| (p.rgb.distance2(rgb), p.code))
+                .map_or(HwColor(0), |p| HwColor(p.code)),
+            PhysicalPalette::Rgb {
+                r_bits,
+                g_bits,
+                b_bits,
+            } => {
+                let r = reduce_level(rgb.r, *r_bits);
+                let g = reduce_level(rgb.g, *g_bits);
+                let b = reduce_level(rgb.b, *b_bits);
+                HwColor(r << (g_bits + b_bits) | g << b_bits | b)
+            }
+        }
+    }
+
+    /// Énumère les couleurs si la palette compte au plus `limit` entrées
+    /// (pour un sélecteur de couleurs), sinon `None`.
+    pub fn enumerate(&self, limit: u64) -> Option<Vec<(HwColor, Rgba8)>> {
+        if self.len() > limit {
+            return None;
+        }
+        Some(match self {
+            PhysicalPalette::Fixed(colors) => {
+                colors.iter().map(|p| (HwColor(p.code), p.rgb)).collect()
+            }
+            PhysicalPalette::Rgb { .. } => (0..self.len() as u32)
+                .filter_map(|c| self.to_rgba(HwColor(c)).map(|rgb| (HwColor(c), rgb)))
+                .collect(),
+        })
+    }
+
+    /// Description lisible d'un code (« n° 6 Rouge vif », « $F80 »…).
+    pub fn describe(&self, c: HwColor) -> String {
+        match self {
+            PhysicalPalette::Fixed(colors) => colors.iter().find(|p| p.code == c.0).map_or_else(
+                || format!("code {} inconnu", c.0),
+                |p| format!("n° {} {}", p.code, p.name),
+            ),
+            PhysicalPalette::Rgb {
+                r_bits,
+                g_bits,
+                b_bits,
+            } => {
+                let digits =
+                    (*r_bits as u32 + *g_bits as u32 + *b_bits as u32).div_ceil(4) as usize;
+                format!("${:0digits$X}", c.0)
+            }
+        }
+    }
+}
+
+/// Rôle d'une entrée de palette logique.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum SlotRole {
+    /// Entrée transparente (sa couleur n'est jamais affichée).
+    Transparent,
+    /// Couleur partagée par tous les sprites (registre global).
+    Shared,
+    /// Couleur propre à chaque sprite (registre individuel), stockée dans
+    /// `Sprite::own_colors`.
+    PerSprite,
+}
+
+impl SlotRole {
+    /// Libellé français.
+    pub fn label(self) -> &'static str {
+        match self {
+            SlotRole::Transparent => "transparent",
+            SlotRole::Shared => "partagée",
+            SlotRole::PerSprite => "propre au sprite",
+        }
+    }
+}
+
+/// Règle de composition de la palette logique.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PaletteRule {
+    /// Entrées libres choisies dans la palette physique.
+    Free,
+    /// Palette logique imposée (codes dans l'ordre des index).
+    Fixed(&'static [u32]),
+    /// Une entrée par rôle, dans l'ordre (sprites matériels).
+    Roles(&'static [SlotRole]),
+}
+
+/// Modèle de couleur du mode.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ColorModel {
+    /// Pixels = index dans une palette logique.
+    Indexed {
+        /// Palette physique de référence.
+        physical: PhysicalPalette,
+        /// Nombre maximal d'entrées logiques simultanées.
+        max_entries: usize,
+        /// Règle de composition.
+        rule: PaletteRule,
+    },
+    /// Pixels = couleur directe RGBA quantifiée.
+    Direct {
+        /// Bits de rouge.
+        r_bits: u8,
+        /// Bits de vert.
+        g_bits: u8,
+        /// Bits de bleu.
+        b_bits: u8,
+        /// Canal alpha 8 bits disponible.
+        alpha: bool,
+    },
+}
+
+impl ColorModel {
+    /// Vrai pour les modes indexés.
+    pub fn is_indexed(&self) -> bool {
+        matches!(self, ColorModel::Indexed { .. })
+    }
+
+    /// Palette physique d'un mode indexé, ou palette RGB équivalente d'un
+    /// mode direct.
+    pub fn physical(&self) -> PhysicalPalette {
+        match *self {
+            ColorModel::Indexed { physical, .. } => physical,
+            ColorModel::Direct {
+                r_bits,
+                g_bits,
+                b_bits,
+                ..
+            } => PhysicalPalette::Rgb {
+                r_bits,
+                g_bits,
+                b_bits,
+            },
+        }
+    }
+
+    /// Nombre de couleurs simultanées maximal (hors transparence).
+    pub fn simultaneous_colors(&self) -> u64 {
+        match self {
+            ColorModel::Indexed { max_entries, .. } => *max_entries as u64,
+            ColorModel::Direct {
+                r_bits,
+                g_bits,
+                b_bits,
+                ..
+            } => 1u64 << (*r_bits as u32 + *g_bits as u32 + *b_bits as u32),
+        }
+    }
+}
+
+/// Règle de taille d'un sprite.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SizeRule {
+    /// Taille imposée par le matériel.
+    Fixed(Size),
+    /// Une taille parmi une liste.
+    OneOf(&'static [Size]),
+    /// Largeur multiple de `width_multiple` (alignement octet de
+    /// l'encodage), hauteur libre, taille maximale `max`.
+    Aligned {
+        /// Multiple imposé pour la largeur.
+        width_multiple: u32,
+        /// Taille maximale.
+        max: Size,
+    },
+    /// Toute taille jusqu'à `max`.
+    Any {
+        /// Taille maximale.
+        max: Size,
+    },
+}
+
+impl SizeRule {
+    /// Vrai si `size` respecte la règle.
+    pub fn accepts(&self, size: Size) -> bool {
+        match *self {
+            SizeRule::Fixed(s) => s == size,
+            SizeRule::OneOf(list) => list.contains(&size),
+            SizeRule::Aligned {
+                width_multiple,
+                max,
+            } => {
+                size.is_valid()
+                    && size.width.is_multiple_of(width_multiple.max(1))
+                    && size.width <= max.width
+                    && size.height <= max.height
+            }
+            SizeRule::Any { max } => {
+                size.is_valid() && size.width <= max.width && size.height <= max.height
+            }
+        }
+    }
+
+    /// Description française de la règle.
+    pub fn describe(&self) -> String {
+        match *self {
+            SizeRule::Fixed(s) => format!("{}×{} imposé", s.width, s.height),
+            SizeRule::OneOf(list) => list
+                .iter()
+                .map(|s| format!("{}×{}", s.width, s.height))
+                .collect::<Vec<_>>()
+                .join(" ou "),
+            SizeRule::Aligned {
+                width_multiple,
+                max,
+            } => format!(
+                "largeur multiple de {width_multiple}, max {}×{}",
+                max.width, max.height
+            ),
+            SizeRule::Any { max } => format!("libre, max {}×{}", max.width, max.height),
+        }
+    }
+}
+
+/// Contrainte locale de couleur.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Constraint {
+    /// Au plus `max` couleurs matérielles distinctes parmi les pixels
+    /// **opaques** de chaque bloc `block` (blocs alignés sur l'origine du
+    /// sprite, supposé positionné sur la grille des attributs).
+    ColorsPerBlock {
+        /// Taille du bloc.
+        block: Size,
+        /// Couleurs maximales par bloc.
+        max: u8,
+    },
+    /// Attributs ZX Spectrum : par bloc 8×8, au plus 2 couleurs (encre et
+    /// papier) et un seul bit BRIGHT commun. Le noir (normal ou brillant) est
+    /// compatible avec les deux valeurs de BRIGHT. Codes de palette attendus :
+    /// 0–7 normaux, 8–15 brillants.
+    SpectrumAttributes,
+}
+
+/// Limites de sprites matériels (contexte de scène).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct HardwareLimits {
+    /// Nombre de sprites matériels gérés simultanément (sans multiplexage
+    /// logiciel).
+    pub max_sprites: u32,
+    /// Nombre maximal de sprites affichables sur une même ligne de balayage
+    /// (`None` si aucune limite inférieure à `max_sprites`).
+    pub max_per_line: Option<u32>,
+    /// Taille commune à tous les sprites (réglage global du circuit, ex.
+    /// registre 1 du TMS9918 : 8×8 *ou* 16×16 pour tout l'écran).
+    pub uniform_size: bool,
+    /// Remarques (agrandissement, superposition…).
+    pub notes: &'static str,
+}
+
+/// Ratio largeur:hauteur d'un pixel logique à l'affichage.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PixelAspect {
+    /// Largeur relative.
+    pub x: u8,
+    /// Hauteur relative.
+    pub y: u8,
+}
+
+impl PixelAspect {
+    /// Pixel carré.
+    pub const SQUARE: PixelAspect = PixelAspect { x: 1, y: 1 };
+    /// Pixel deux fois plus large que haut.
+    pub const WIDE: PixelAspect = PixelAspect { x: 2, y: 1 };
+    /// Pixel deux fois plus haut que large.
+    pub const TALL: PixelAspect = PixelAspect { x: 1, y: 2 };
+}
+
+/// Profil d'un mode vidéo / type de sprite.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ModeProfile {
+    /// Identifiant stable (unique dans la machine).
+    pub id: &'static str,
+    /// Nom français.
+    pub name: &'static str,
+    /// Nature des sprites.
+    pub kind: SpriteKind,
+    /// Résolution de l'écran dans ce mode (`None` = libre).
+    pub screen: Option<Size>,
+    /// Ratio du pixel logique.
+    pub pixel_aspect: PixelAspect,
+    /// Modèle de couleur.
+    pub color: ColorModel,
+    /// Représentation de la transparence.
+    pub transparency: Transparency,
+    /// Règle de taille.
+    pub size_rule: SizeRule,
+    /// Taille proposée pour un nouveau sprite.
+    pub default_size: Size,
+    /// Pas de grille par défaut (blocs d'attributs le cas échéant).
+    pub grid: Size,
+    /// Contraintes locales.
+    pub constraints: &'static [Constraint],
+    /// Limites de sprites matériels.
+    pub limits: Option<HardwareLimits>,
+    /// Palette logique proposée à la création (codes matériels).
+    pub default_palette: &'static [u32],
+    /// Niveau de prise en charge.
+    pub support: SupportLevel,
+    /// Remarques et hypothèses (français).
+    pub notes: &'static str,
+    /// Clés de références (voir `docs/hardware/verification.md`).
+    pub references: &'static [&'static str],
+}
+
+/// Mode mentionné dans le cahier mais non encore spécifié.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PlannedMode {
+    /// Libellé.
+    pub name: &'static str,
+    /// Formulation du cahier d'inception (non vérifiée).
+    pub inception_claim: &'static str,
+    /// Remarque de vérification (correction connue, doute…).
+    pub remark: &'static str,
+}
+
+/// Profil de machine.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct MachineProfile {
+    /// Identifiant stable.
+    pub id: &'static str,
+    /// Nom affiché.
+    pub name: &'static str,
+    /// Famille (regroupement dans l'interface).
+    pub family: &'static str,
+    /// Modèles/révisions couverts.
+    pub models: &'static [&'static str],
+    /// Modes spécifiés (éditables ou non).
+    pub modes: &'static [ModeProfile],
+    /// Modes seulement prévus.
+    pub planned: &'static [PlannedMode],
+    /// Remarques.
+    pub notes: &'static str,
+}
+
+impl MachineProfile {
+    /// Niveau de prise en charge le plus élevé parmi les modes.
+    pub fn support(&self) -> SupportLevel {
+        self.modes
+            .iter()
+            .map(|m| m.support)
+            .max()
+            .unwrap_or(SupportLevel::Planned)
+    }
+
+    /// Recherche un mode par identifiant.
+    pub fn mode(&self, id: &str) -> Option<&'static ModeProfile> {
+        self.modes.iter().find(|m| m.id == id)
+    }
+}
+
+/// Valeur de pixel d'un sprite neuf : transparent si le mode le permet
+/// (index transparent, alpha nul), sinon index 0 ou noir opaque.
+pub fn default_fill(mode: &ModeProfile) -> sprite_core::Px {
+    match (mode.color, mode.transparency) {
+        (_, Transparency::Index(t)) => t,
+        (ColorModel::Direct { .. }, Transparency::Alpha) => Rgba8::TRANSPARENT.to_u32(),
+        (ColorModel::Direct { .. }, _) => Rgba8::BLACK.to_u32(),
+        (ColorModel::Indexed { .. }, _) => 0,
+    }
+}
+
+/// Construit une palette logique par défaut d'un mode.
+pub fn default_palette(mode: &ModeProfile) -> sprite_core::Palette {
+    sprite_core::Palette::new(
+        "Palette 1",
+        mode.default_palette.iter().map(|&c| HwColor(c)).collect(),
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rgb_levels_roundtrip() {
+        let p = PhysicalPalette::Rgb {
+            r_bits: 4,
+            g_bits: 4,
+            b_bits: 4,
+        };
+        assert_eq!(p.len(), 4096);
+        assert_eq!(p.to_rgba(HwColor(0xF80)), Some(Rgba8::rgb(255, 136, 0)));
+        assert_eq!(p.nearest(Rgba8::rgb(255, 136, 0)), HwColor(0xF80));
+        assert_eq!(p.to_rgba(HwColor(0x1000)), None);
+        assert_eq!(p.describe(HwColor(0xF80)), "$F80");
+        for c in [0u32, 0x123, 0xFFF, 0xA5C] {
+            let rgb = p.to_rgba(HwColor(c)).unwrap();
+            assert_eq!(p.nearest(rgb), HwColor(c));
+        }
+    }
+
+    #[test]
+    fn size_rules() {
+        let r = SizeRule::Aligned {
+            width_multiple: 8,
+            max: Size::new(256, 192),
+        };
+        assert!(r.accepts(Size::new(16, 5)));
+        assert!(!r.accepts(Size::new(12, 5)));
+        assert!(!r.accepts(Size::new(264, 5)));
+        assert!(SizeRule::Fixed(Size::new(24, 21)).accepts(Size::new(24, 21)));
+        assert!(!SizeRule::Fixed(Size::new(24, 21)).accepts(Size::new(24, 20)));
+    }
+
+    #[test]
+    fn levels() {
+        assert_eq!(expand_level(0, 3), 0);
+        assert_eq!(expand_level(7, 3), 255);
+        assert_eq!(expand_level(31, 5), 255);
+        assert_eq!(reduce_level(255, 5), 31);
+        assert_eq!(reduce_level(0, 6), 0);
+    }
+}

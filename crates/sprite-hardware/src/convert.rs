@@ -1,0 +1,536 @@
+//! Conversion d'un projet vers une autre machine / un autre mode.
+//!
+//! La conversion est **non destructive** : elle produit un nouveau projet et
+//! un rapport des pertes ([`Conversion::losses`]) que l'interface montre avant
+//! confirmation. Le projet d'origine n'est jamais modifié.
+//!
+//! Étapes, pour chaque sprite :
+//! 1. rendu de chaque frame en RGBA + carte d'opacité dans le mode source ;
+//! 2. palette cible : palette imposée (palette fixe), palette par rôles
+//!    (couleurs les plus représentatives affectées aux entrées peignables),
+//!    ou palette libre (couleurs uniques ramenées à la palette physique,
+//!    réduites par *median cut* si nécessaire) ;
+//! 3. taille : adaptation à la règle de taille (canevas étendu ou rogné en
+//!    haut à gauche) ;
+//! 4. pixels : couleur cible la plus proche ; transparence traduite dans le
+//!    modèle cible (masque, index transparent, alpha) ou perdue ;
+//! 5. réparation optionnelle des contraintes de bloc ;
+//! 6. validation finale.
+//!
+//! Le ratio des pixels n'est pas rééchantillonné : une différence est
+//! signalée dans les pertes.
+
+use crate::catalog::find_mode;
+use crate::context::{ColorContext, snap_direct};
+use crate::model::{ColorModel, ModeProfile, PaletteRule, SizeRule, default_palette};
+use crate::quantize::{median_cut, unique_colors};
+use crate::repair::repair_frame;
+use crate::validate::{Report, validate_project};
+use sprite_core::tools::transform::{Anchor, resize_canvas};
+use sprite_core::{Frame, HwColor, Ink, Palette, Project, Px, Raster, Rgba8, Size, Transparency};
+use std::fmt;
+
+/// Options de conversion.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct ConversionOptions {
+    /// Applique la réparation assistée des contraintes de bloc après
+    /// conversion.
+    pub repair_blocks: bool,
+}
+
+/// Résultat d'une conversion.
+#[derive(Debug, Clone)]
+pub struct Conversion {
+    /// Projet converti.
+    pub project: Project,
+    /// Pertes et adaptations (français).
+    pub losses: Vec<String>,
+    /// Validation du projet converti.
+    pub report: Report,
+}
+
+/// Erreur de conversion.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ConvertError {
+    /// Mode source introuvable.
+    UnknownSource(String),
+    /// Mode cible introuvable ou non éditable.
+    BadTarget(String),
+    /// Erreur du noyau.
+    Core(String),
+}
+
+impl fmt::Display for ConvertError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            ConvertError::UnknownSource(s) => write!(f, "mode source inconnu : {s}"),
+            ConvertError::BadTarget(s) => write!(f, "mode cible invalide : {s}"),
+            ConvertError::Core(s) => write!(f, "erreur interne : {s}"),
+        }
+    }
+}
+
+impl std::error::Error for ConvertError {}
+
+impl From<sprite_core::CoreError> for ConvertError {
+    fn from(e: sprite_core::CoreError) -> Self {
+        ConvertError::Core(e.to_string())
+    }
+}
+
+/// Image intermédiaire : couleurs et opacité.
+struct Rendered {
+    rgba: Raster<Rgba8>,
+    opaque: Raster<bool>,
+}
+
+fn render(frame: &Frame, ctx: &ColorContext, t: Transparency) -> Result<Rendered, ConvertError> {
+    let size = frame.size();
+    let rgba = Raster::from_fn(size, |p| {
+        frame.pixels.get(p).map_or(Rgba8::BLACK, |v| ctx.rgba(v))
+    })?;
+    let opaque = Raster::from_fn(size, |p| frame.is_opaque(p, t))?;
+    Ok(Rendered { rgba, opaque })
+}
+
+/// Taille acceptée par la règle la plus proche de `size`.
+pub fn fit_size(rule: SizeRule, size: Size) -> Size {
+    match rule {
+        SizeRule::Fixed(s) => s,
+        SizeRule::OneOf(list) => list
+            .iter()
+            .copied()
+            .filter(|s| s.width >= size.width && s.height >= size.height)
+            .min_by_key(|s| s.area())
+            .or_else(|| list.iter().copied().max_by_key(|s| s.area()))
+            .unwrap_or(size),
+        SizeRule::Aligned {
+            width_multiple,
+            max,
+        } => {
+            let m = width_multiple.max(1);
+            let w = size.width.div_ceil(m) * m;
+            Size::new(
+                w.min(max.width / m * m).max(m),
+                size.height.clamp(1, max.height),
+            )
+        }
+        SizeRule::Any { max } => Size::new(
+            size.width.clamp(1, max.width),
+            size.height.clamp(1, max.height),
+        ),
+    }
+}
+
+/// Convertit `src` vers `machine`/`mode`.
+///
+/// # Erreurs
+/// Mode source/cible inconnu ou non éditable.
+pub fn convert_project(
+    src: &Project,
+    machine: &str,
+    mode: &str,
+    options: ConversionOptions,
+) -> Result<Conversion, ConvertError> {
+    let (_, src_mode) = find_mode(&src.machine, &src.mode)
+        .ok_or_else(|| ConvertError::UnknownSource(format!("{}/{}", src.machine, src.mode)))?;
+    let (dst_machine, dst_mode) = find_mode(machine, mode)
+        .ok_or_else(|| ConvertError::BadTarget(format!("{machine}/{mode}")))?;
+    if !dst_mode.support.is_editable() {
+        return Err(ConvertError::BadTarget(format!(
+            "{} / {} : {}",
+            dst_machine.name,
+            dst_mode.name,
+            dst_mode.support.label()
+        )));
+    }
+    let mut losses = Vec::new();
+    let mut out = src.clone();
+    out.machine = machine.to_owned();
+    out.mode = mode.to_owned();
+
+    // 1. Rendu de toutes les frames, groupées par palette source.
+    let mut rendered: Vec<Vec<Vec<Rendered>>> = Vec::new(); // [sprite global][anim][frame]
+    let mut palette_samples: Vec<Vec<Rgba8>> = vec![Vec::new(); src.palettes.len()];
+    for (_, sprite) in src.sprites() {
+        let ctx = ColorContext::for_sprite(src_mode, src, sprite);
+        let mut anims = Vec::new();
+        for anim in &sprite.animations {
+            let mut frames = Vec::new();
+            for f in &anim.frames {
+                let r = render(f, &ctx, src_mode.transparency)?;
+                if let Some(samples) = palette_samples.get_mut(sprite.palette) {
+                    samples.extend(
+                        r.rgba
+                            .data()
+                            .iter()
+                            .zip(r.opaque.data())
+                            .filter(|(_, o)| **o)
+                            .map(|(c, _)| *c),
+                    );
+                }
+                frames.push(r);
+            }
+            anims.push(frames);
+        }
+        rendered.push(anims);
+    }
+
+    // 2. Palettes cibles.
+    out.palettes = palette_samples
+        .iter()
+        .enumerate()
+        .map(|(i, samples)| build_palette(dst_mode, &src.palettes[i].name, samples, &mut losses))
+        .collect();
+
+    // 3–4. Sprites.
+    let aspect_changed = src_mode.pixel_aspect != dst_mode.pixel_aspect;
+    let mut transparency_lost = false;
+    let mut recolored = 0usize;
+    let mut global = 0;
+    for sheet in &mut out.sheets {
+        for sprite in &mut sheet.sprites {
+            let anims = &rendered[global];
+            global += 1;
+            if !matches!(
+                dst_mode.color,
+                ColorModel::Indexed {
+                    rule: PaletteRule::Roles(_),
+                    ..
+                }
+            ) {
+                sprite.own_colors.clear();
+            } else {
+                sprite
+                    .own_colors
+                    .retain(|_, c| dst_mode.color.physical().contains(*c));
+            }
+            let target_size = fit_size(dst_mode.size_rule, sprite.size);
+            if target_size != sprite.size {
+                losses.push(format!(
+                    "sprite « {} » : taille {}×{} → {}×{}{}",
+                    sprite.name,
+                    sprite.size.width,
+                    sprite.size.height,
+                    target_size.width,
+                    target_size.height,
+                    if target_size.width < sprite.size.width
+                        || target_size.height < sprite.size.height
+                    {
+                        " (rognage)"
+                    } else {
+                        ""
+                    }
+                ));
+            }
+            let empty = Palette::new("", Vec::new());
+            let palette = out.palettes.get(sprite.palette).unwrap_or(&empty).clone();
+            let ctx = ColorContext::new(dst_mode, &palette, Some(sprite));
+            for (ai, anim) in sprite.animations.iter_mut().enumerate() {
+                for (fi, frame) in anim.frames.iter_mut().enumerate() {
+                    let r = &anims[ai][fi];
+                    let (f, lost, changed) = convert_frame(r, frame, dst_mode, &ctx)?;
+                    transparency_lost |= lost;
+                    recolored += changed;
+                    *frame = if target_size != f.size() {
+                        resize_canvas(&f, target_size, Anchor::TopLeft, dst_mode.transparency)?
+                    } else {
+                        f
+                    };
+                    if options.repair_blocks
+                        && !dst_mode.constraints.is_empty()
+                        && let Some(rep) = repair_frame(dst_mode, &ctx, frame)
+                    {
+                        *frame = rep.frame;
+                    }
+                }
+            }
+            sprite.size = target_size;
+        }
+    }
+    if recolored > 0 {
+        losses.push(format!(
+            "{recolored} pixel(s) ont changé de couleur (couleur cible la plus proche)"
+        ));
+    }
+    if transparency_lost {
+        losses.push("le mode cible n'a pas de transparence : les pixels transparents deviennent la couleur 0".into());
+    }
+    if aspect_changed {
+        losses.push(format!(
+            "ratio de pixel différent ({}:{} → {}:{}) : l'image paraîtra étirée, aucun rééchantillonnage n'est appliqué",
+            src_mode.pixel_aspect.x, src_mode.pixel_aspect.y, dst_mode.pixel_aspect.x, dst_mode.pixel_aspect.y
+        ));
+    }
+    let report = validate_project(&out);
+    Ok(Conversion {
+        project: out,
+        losses,
+        report,
+    })
+}
+
+fn build_palette(
+    mode: &ModeProfile,
+    name: &str,
+    samples: &[Rgba8],
+    losses: &mut Vec<String>,
+) -> Palette {
+    match mode.color {
+        ColorModel::Direct { .. } => Palette::new(name, Vec::new()),
+        ColorModel::Indexed {
+            physical,
+            max_entries,
+            rule,
+        } => match rule {
+            PaletteRule::Fixed(_) => default_palette(mode),
+            PaletteRule::Roles(roles) => {
+                let mut pal = default_palette(mode);
+                let paintable: Vec<usize> = roles
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, r)| **r != crate::model::SlotRole::Transparent)
+                    .map(|(i, _)| i)
+                    .collect();
+                let uniq = unique_colors(samples.iter().copied());
+                let reduced = median_cut(&uniq, paintable.len());
+                if uniq.len() > paintable.len() {
+                    losses.push(format!(
+                        "palette « {name} » : {} couleurs réduites à {}",
+                        uniq.len(),
+                        paintable.len()
+                    ));
+                }
+                for (slot, c) in paintable.iter().zip(reduced) {
+                    pal.entries[*slot] = physical.nearest(c);
+                }
+                pal.name = name.to_owned();
+                pal
+            }
+            PaletteRule::Free => {
+                let uniq = unique_colors(
+                    samples
+                        .iter()
+                        .map(|&c| physical.to_rgba(physical.nearest(c)).unwrap_or(c)),
+                );
+                let reduced = median_cut(&uniq, max_entries);
+                if uniq.len() > max_entries {
+                    losses.push(format!(
+                        "palette « {name} » : {} couleurs réduites à {max_entries}",
+                        uniq.len()
+                    ));
+                }
+                let mut codes: Vec<HwColor> =
+                    reduced.iter().map(|&c| physical.nearest(c)).collect();
+                let mut seen = std::collections::HashSet::new();
+                codes.retain(|c| seen.insert(*c));
+                if codes.is_empty() {
+                    return default_palette(mode);
+                }
+                Palette::new(name, codes)
+            }
+        },
+    }
+}
+
+/// Retourne `(frame, transparence perdue, pixels recolorés)`.
+fn convert_frame(
+    r: &Rendered,
+    original: &Frame,
+    mode: &ModeProfile,
+    ctx: &ColorContext,
+) -> Result<(Frame, bool, usize), ConvertError> {
+    let size = r.rgba.size();
+    let mut f = Frame::new(size, 0)?;
+    f.duration_ms = original.duration_ms;
+    f.events = original.events.clone();
+    let mut lost = false;
+    let mut changed = 0;
+    for p in size.rect().points() {
+        let c = r.rgba.get(p).unwrap_or(Rgba8::BLACK);
+        let opaque = r.opaque.get(p).unwrap_or(true);
+        let v: Px = match mode.color {
+            ColorModel::Direct {
+                r_bits,
+                g_bits,
+                b_bits,
+                alpha,
+            } => snap_direct(c, r_bits, g_bits, b_bits, alpha).to_u32(),
+            ColorModel::Indexed { .. } => ctx.quantize(c),
+        };
+        if opaque {
+            if ctx.rgba(v).to_rgb24() != c.to_rgb24() {
+                changed += 1;
+            }
+            f.paint(p, Ink::Color(v), mode.transparency);
+        } else {
+            match mode.transparency {
+                Transparency::None => {
+                    lost = true;
+                    f.paint(p, Ink::Color(0), mode.transparency);
+                }
+                t => {
+                    f.pixels.set(p, v);
+                    f.paint(p, Ink::Erase, t);
+                }
+            }
+        }
+    }
+    Ok((f, lost, changed))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sprite_core::{Point, SpriteRef};
+
+    fn fr() -> sprite_core::FrameRef {
+        SpriteRef::new(0, 0).anim(0).frame(0)
+    }
+
+    fn rgba_project() -> Project {
+        let (_, mode) = find_mode("pc-modern", "rgba32").unwrap();
+        let mut p = Project::new(
+            "t",
+            "pc-modern",
+            "rgba32",
+            default_palette(mode),
+            Size::new(16, 16),
+            0,
+        )
+        .unwrap();
+        let f = p.frame_mut(fr()).unwrap();
+        for y in 0..16 {
+            for x in 0..16 {
+                let c = if x < 8 {
+                    Rgba8::rgb(250, 10, 10)
+                } else {
+                    Rgba8::rgb(10, 10, 240)
+                };
+                f.pixels.set(Point::new(x, y), c.to_u32());
+            }
+        }
+        f.pixels.set(Point::new(0, 0), Rgba8::TRANSPARENT.to_u32());
+        p
+    }
+
+    #[test]
+    fn rgba_to_spectrum_keeps_transparency_and_validates() {
+        let c = convert_project(
+            &rgba_project(),
+            "zx-spectrum",
+            "sw-attr8x8",
+            ConversionOptions::default(),
+        )
+        .unwrap();
+        assert!(!c.report.has_errors(), "{:?}", c.report.diagnostics);
+        let f = c.project.frame(fr()).unwrap();
+        assert!(!f.is_opaque(Point::new(0, 0), Transparency::Mask));
+        assert!(f.is_opaque(Point::new(1, 0), Transparency::Mask));
+        // rouge → index 10 (rouge brillant), bleu → 9 (bleu brillant)
+        assert_eq!(f.pixels.get(Point::new(1, 0)), Some(10));
+        assert_eq!(f.pixels.get(Point::new(9, 0)), Some(9));
+    }
+
+    #[test]
+    fn rgba_to_c64_resizes_and_maps_transparency() {
+        let c = convert_project(
+            &rgba_project(),
+            "c64",
+            "hw-hires",
+            ConversionOptions::default(),
+        )
+        .unwrap();
+        let f = c.project.frame(fr()).unwrap();
+        assert_eq!(f.size(), Size::new(24, 21));
+        assert_eq!(f.pixels.get(Point::new(0, 0)), Some(0));
+        assert!(c.losses.iter().any(|l| l.contains("taille")));
+        assert!(c.losses.iter().any(|l| l.contains("réduites")));
+    }
+
+    #[test]
+    fn cpc_to_rgba_roundtrip_is_lossless() {
+        let (_, mode) = find_mode("cpc", "sw-mode0").unwrap();
+        let mut p = Project::new(
+            "t",
+            "cpc",
+            "sw-mode0",
+            default_palette(mode),
+            Size::new(8, 4),
+            3,
+        )
+        .unwrap();
+        p.frame_mut(fr())
+            .unwrap()
+            .paint(Point::new(1, 1), Ink::Color(5), Transparency::Mask);
+        let to_rgba =
+            convert_project(&p, "pc-modern", "rgba32", ConversionOptions::default()).unwrap();
+        assert!(!to_rgba.report.has_errors());
+        assert!(
+            to_rgba
+                .losses
+                .iter()
+                .all(|l| !l.contains("changé de couleur"))
+        );
+        let back = convert_project(
+            &to_rgba.project,
+            "cpc",
+            "sw-mode0",
+            ConversionOptions::default(),
+        )
+        .unwrap();
+        assert!(!back.report.has_errors());
+        let ctx_a = ColorContext::for_sprite(mode, &p, &p.sheets[0].sprites[0]);
+        let ctx_b =
+            ColorContext::for_sprite(mode, &back.project, &back.project.sheets[0].sprites[0]);
+        let fa = p.frame(fr()).unwrap();
+        let fb = back.project.frame(fr()).unwrap();
+        for pt in fa.size().rect().points() {
+            assert_eq!(
+                ctx_a.rgba(fa.pixels.get(pt).unwrap()),
+                ctx_b.rgba(fb.pixels.get(pt).unwrap())
+            );
+        }
+    }
+
+    #[test]
+    fn repair_option_fixes_clash() {
+        let mut p = rgba_project();
+        let f = p.frame_mut(fr()).unwrap();
+        f.pixels
+            .set(Point::new(3, 3), Rgba8::rgb(0, 250, 0).to_u32());
+        f.pixels
+            .set(Point::new(4, 3), Rgba8::rgb(10, 10, 240).to_u32());
+        let plain = convert_project(
+            &p,
+            "zx-spectrum",
+            "sw-attr8x8",
+            ConversionOptions::default(),
+        )
+        .unwrap();
+        assert!(plain.report.has_errors());
+        let fixed = convert_project(
+            &p,
+            "zx-spectrum",
+            "sw-attr8x8",
+            ConversionOptions {
+                repair_blocks: true,
+            },
+        )
+        .unwrap();
+        assert!(!fixed.report.has_errors(), "{:?}", fixed.report.diagnostics);
+    }
+
+    #[test]
+    fn planned_target_is_refused() {
+        assert!(
+            convert_project(
+                &rgba_project(),
+                "sam-coupe",
+                "x",
+                ConversionOptions::default()
+            )
+            .is_err()
+        );
+    }
+}

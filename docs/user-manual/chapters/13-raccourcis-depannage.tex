@@ -1,0 +1,186 @@
+\chapter{Raccourcis, dépannage et limitations}
+\label{chap:depannage}
+
+\section{Raccourcis clavier}
+\label{sec:raccourcis}
+
+\kbd{Ctrl} désigne la touche Contrôle (Commande sous macOS). Les raccourcis
+sont inactifs lorsqu'une fenêtre de dialogue est ouverte ou qu'un champ de
+texte a le focus (pour pouvoir y taper des lettres). Le menu
+\menu{Aide}{Raccourcis clavier} en donne un résumé.
+
+\begin{longtable}{@{}p{5.2cm}p{10.0cm}@{}}
+  \caption{Raccourcis clavier et souris}\label{tab:raccourcis}\\
+  \toprule
+  Touches & Action \\
+  \midrule\endfirsthead
+  \toprule
+  Touches & Action \\
+  \midrule\endhead
+  \multicolumn{2}{@{}l}{\textit{Fichier et édition}}\\
+  \kbd{Ctrl+N} & Nouveau projet \\
+  \kbd{Ctrl+O} & Ouvrir \\
+  \kbd{Ctrl+S} & Enregistrer \\
+  \kbd{Ctrl+Maj+S} & Enregistrer sous \\
+  \kbd{Ctrl+Z} & Annuler \\
+  \kbd{Ctrl+Y} ou \kbd{Ctrl+Maj+Z} & Rétablir \\
+  \kbd{Ctrl+C} / \kbd{Ctrl+X} / \kbd{Ctrl+V} & Copier / couper / coller la sélection \\
+  \kbd{Ctrl+A} & Tout sélectionner (active l'outil Sélection) \\
+  \kbd{Suppr} & Effacer la sélection (la rendre transparente) \\
+  \kbd{Échap} & Abandonner les sommets d'une forme en cours et désélectionner \\
+  \midrule
+  \multicolumn{2}{@{}l}{\textit{Outils}}\\
+  \kbd{B} & Pinceau \\
+  \kbd{E} & Gomme \\
+  \kbd{L} & Ligne droite \\
+  \kbd{R} & Rectangle \\
+  \kbd{C} & Cercle \\
+  \kbd{P} & Polygone \\
+  \kbd{F} & Remplissage \\
+  \kbd{A} & Aérographe \\
+  \kbd{I} & Pipette \\
+  \kbd{S} & Sélection / déplacement \\
+  \kbd{Entrée}, double-clic ou clic droit & Terminer une ligne brisée ou un polygone \\
+  Clic gauche / clic droit & Peindre avec l'encre gauche / droite \\
+  \midrule
+  \multicolumn{2}{@{}l}{\textit{Affichage}}\\
+  \kbd{+} (ou \kbd{=}) / \kbd{-} & Zoom avant / arrière \\
+  \kbd{Ctrl}+molette & Zoom sur le canevas \\
+  Bouton du milieu (glisser) & Faire défiler le canevas \\
+  \kbd{G} & Afficher / masquer la grille \\
+  \kbd{O} & Activer / désactiver la table lumineuse \\
+  \midrule
+  \multicolumn{2}{@{}l}{\textit{Animation}}\\
+  \kbd{Espace} & Lecture / pause \\
+  \kbd{,} / \kbd{.} & Frame précédente / suivante \\
+  \bottomrule
+\end{longtable}
+
+Les outils \ui{Ligne brisée}, \ui{Rectangle plein}, \ui{Ellipse},
+\ui{Ellipse pleine}, \ui{Arc de cercle} et \ui{Polygone régulier} n'ont pas de
+raccourci ; on les choisit dans la barre d'outils.
+
+\section{Problèmes fréquents et dépannage}
+\label{sec:depannage}
+
+\begin{description}
+  \item[\enquote{Export refusé : N erreur(s) de conformité\ldots}]
+    Un export natif exige un projet sans erreur. Ouvrez \ui{Diagnostics},
+    cliquez sur chaque erreur pour la localiser, corrigez à la main ou avec
+    \ui{Réparer la frame…} (une frame à la fois), ou convertissez le projet
+    vers son propre mode avec réparation
+    (section~\ref{sec:conversion-reparation}). L'export générique PNG reste
+    possible entre-temps.
+  \item[\enquote{⛔ Refusé (mode strict) : \ldots}]
+    L'opération ajoutait une erreur. Choisissez une couleur compatible avec le
+    bloc (voir la grille, \kbd{G}), ou passez en mode assisté pour dessiner
+    librement puis réparer.
+  \item[La couleur choisie n'est pas exactement celle du nuancier]
+    En mode direct, la couleur est arrondie à la profondeur du mode (5-6-5 en
+    RGB 16 bits) ; en mode indexé, seules les entrées de la palette sont
+    utilisables.
+  \item[Impossible de modifier la palette du Spectrum]
+    Elle est imposée par le matériel : l'éditeur refuse de la modifier. Si
+    l'erreur \id{palette.fixed} apparaît, le fichier a été modifié hors de
+    l'éditeur ; convertissez vers le même mode (\menu{Machine}{Convertir…})
+    pour rétablir la palette.
+  \item[L'export \id{zx-linear} ou \id{cpc-linear} indique \enquote{sans masque}]
+    Aucune frame du sprite n'a de masque : aucun pixel n'a été effacé. Effacez
+    (clic droit, gomme) les pixels qui doivent laisser voir le décor.
+  \item[Le noir de mon sprite Spectrum ou CPC est opaque]
+    Dans les modes à masque, un pixel noir (ou de couleur~0) est une couleur
+    opaque ; seule la gomme le rend transparent. Le damier signale les pixels
+    transparents.
+  \item[Avertissement \id{frame.mask-ignored}]
+    La frame a un masque (après une conversion, par exemple) alors que le mode
+    n'en utilise pas : \menu{Image}{Supprimer le masque de la frame}.
+  \item[Un sprite C64 importé est signalé \id{sprite.size}]
+    Les sprites matériels C64 mesurent exactement 24×21 ou 12×21 pixels.
+    Préparez l'image à cette taille ou utilisez
+    \menu{Image}{Redimensionner le sprite / la planche…}.
+  \item[\enquote{cellule L×H incompatible avec l'image}] la cellule de
+    découpe est plus grande que l'image ou nulle ; \enquote{bords de l'image
+    ignorés} signale une image qui n'est pas un multiple de la cellule.
+  \item[Le sprite paraît étiré]
+    C'est le ratio de pixel du mode (2:1 en C64 multicolore et CPC mode~0, 1:2
+    en CPC mode~2). Décochez \menu{Affichage}{Respecter le ratio des pixels du
+    mode} pour voir des pixels carrés ; les données ne changent pas.
+  \item[Les raccourcis ne répondent plus]
+    Un champ de texte a le focus ou une fenêtre de dialogue est ouverte :
+    cliquez sur le canevas ou fermez la fenêtre.
+  \item[Le canevas ne réagit pas]
+    Pendant la lecture d'une animation, le canevas n'est pas modifiable :
+    \kbd{Espace} pour mettre en pause.
+  \item[\enquote{Un sprite garde au moins une animation.}]
+    On ne peut pas supprimer la dernière animation d'un sprite, ni la
+    dernière frame d'une animation.
+  \item[La rotation de 90° a tourné toutes les frames]
+    Pour un sprite non carré, la rotation transpose la taille du sprite et
+    s'applique donc à toutes ses frames.
+  \item[Le projet ne s'ouvre pas]
+    Lisez le message : JSON invalide (fichier abîmé ou modifié à la main),
+    fichier qui n'est pas un projet de l'éditeur, ou format plus récent que la
+    version installée (mettez le logiciel à jour).
+  \item[\enquote{machine/mode inconnus : édition limitée}]
+    Le projet cible une machine ou un mode que cette version ne connaît pas
+    (fichier créé par une autre version, ou modifié à la main) ; le canevas
+    n'est pas affiché. La conversion n'est pas possible dans ce cas (le mode
+    source doit être connu) : rouvrez le fichier avec la version qui l'a créé,
+    ou créez un nouveau projet.
+  \item[Le sprite Spectrum est correct dans l'éditeur mais pas dans le jeu]
+    Vérifiez que la routine l'affiche à des coordonnées multiples de 8 et
+    qu'elle applique le masque selon la convention AND/OR
+    (figure~\ref{fig:masque}). Le conflit avec les attributs du décor n'est pas
+    simulé par l'éditeur.
+\end{description}
+
+\subsection{Sauvegarde : bonnes pratiques}
+
+\begin{itemize}
+  \item Enregistrez régulièrement (\kbd{Ctrl+S}) : il n'y a pas
+    d'enregistrement automatique. L'historique d'annulation n'est pas
+    enregistré dans le fichier.
+  \item Conservez le fichier \fichier{.rsprite} comme source : c'est le seul
+    format qui garde palettes, animations, masques et couleurs propres. Les
+    exports se régénèrent à tout moment.
+  \item Avant une conversion importante, faites \menu{Fichier}{Enregistrer
+    sous…} pour garder une copie dans la machine d'origine (la conversion est
+    aussi annulable par \kbd{Ctrl+Z} tant que l'éditeur est ouvert).
+  \item Le fichier projet est un JSON lisible, adapté à un gestionnaire de
+    versions (Git).
+\end{itemize}
+
+\section{Limitations connues}
+\label{sec:limitations}
+
+\begin{itemize}
+  \item \textbf{Cinq familles éditables seulement} : PC moderne, ZX Spectrum,
+    Commodore~64 (sprites matériels), Amstrad CPC (modes 0, 1, 2) et MSX1
+    (sprites matériels). Toutes les autres familles et tous les autres modes
+    ont le statut \enquote{prévue} (non éditables, non exportables).
+  \item \textbf{Pas de validation de scène} : nombre de sprites par ligne de
+    balayage (4 sur MSX1), nombre total de sprites matériels, sprites
+    composites (superposition de plusieurs sprites matériels pour obtenir plus
+    de couleurs), conflit d'attributs avec le décor ne sont pas encore
+    vérifiés.
+  \item \textbf{Spectrum : sprite supposé aligné} sur la grille 8×8 des
+    attributs ; un affichage à d'autres coordonnées n'est pas simulé. FLASH
+    n'est pas géré.
+  \item \textbf{Aucun générateur de code} (chargement en Rust, C++ ou Python)
+    et \textbf{aucune routine assembleur} d'affichage ne sont fournis.
+  \item \textbf{Vérification des exports} : par vecteurs de référence et
+    décodeurs inverses uniquement ; aucun export n'a été vérifié dans un
+    émulateur ni sur matériel réel.
+  \item \textbf{Interface en français uniquement} (y compris les messages de
+    la ligne de commande, hormis l'aide générée par la bibliothèque de
+    l'analyseur d'arguments).
+  \item Les \textbf{durées par frame} et les \textbf{événements} de frame
+    existent dans le format de projet et dans les métadonnées d'export, mais ne
+    sont pas modifiables dans l'interface : la cadence se règle par animation
+    (FPS).
+  \item Les réglages d'affichage ne sont pas mémorisés d'une session à
+    l'autre ; il n'y a pas d'enregistrement automatique.
+  \item La conversion ne rééchantillonne pas l'image lorsque le ratio des
+    pixels change, et adapte la taille en rognant ou en étendant depuis le coin
+    supérieur gauche.
+\end{itemize}

@@ -1,0 +1,272 @@
+\chapter{Tests, qualité, performances et dépannage}
+\label{chap:tests}
+
+\section{Organisation des tests}
+
+Les tests unitaires vivent dans le module \code{\#[cfg(test)] mod tests} de
+chaque fichier source, au plus près du code testé. Il existe un seul test
+d'intégration, \fichier{crates/sprite-formats/tests/workflow.rs}, et quelques
+doctests (exemples de la documentation rustdoc exécutés par
+\code{cargo test} \cite{rustdoc-book}). Les tests de propriétés utilisent
+\code{proptest} \cite{proptest} (\emph{dev-dependency} de
+\crate{sprite-core}, \crate{sprite-hardware} et \crate{sprite-formats}).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Résultat de \code{cargo test --workspace} lors de la rédaction
+    (22 novembre 2026, \code{rustc 1.93.0}).}
+  \label{tab:test-counts}
+  \begin{tabular}{@{}lrr@{}}
+    \toprule
+    Cible & Tests & Résultat \\
+    \midrule
+    \crate{sprite-core} (unitaires) & 54 & ok \\
+    \crate{sprite-hardware} (unitaires) & 31 & ok \\
+    \crate{sprite-render} (unitaires) & 4 & ok \\
+    \crate{sprite-formats} (unitaires) & 34 & ok \\
+    \crate{sprite-formats} (intégration \fichier{workflow.rs}) & 3 & ok \\
+    \crate{sprite-app} (binaire \code{sprite-editor}) & 2 & ok \\
+    \crate{sprite-cli} & 0 & --- \\
+    doctests \crate{sprite-core} & 4 & ok \\
+    doctests \crate{sprite-formats} & 1 & ok \\
+    \midrule
+    Total & 133 & 0 échec \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Ces chiffres sont ceux d'une exécution réelle dans l'environnement de
+rédaction ; ils doivent être remesurés et non recopiés lors d'une mise à jour
+(\fichier{CLAUDE.md} §6 : \enquote{ne jamais écrire \enquote{tous les tests
+passent} sans les avoir exécutés}).
+
+\section{Catégories de tests}
+
+\begin{longtable}{@{}p{4.0cm}p{10.8cm}@{}}
+  \caption{Exigences de tests (\fichier{CLAUDE.md} §6) et tests existants.}\label{tab:test-matrix}\\
+  \toprule
+  Exigence & Tests (fichier : exemples) \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Exigence & Tests \\
+  \midrule
+  \endhead
+  Dessin et tracés & \fichier{tools/shapes.rs} : \code{line\_is\_connected\_and\_symmetric}, \code{circle\_is\_symmetric\_and\_within\_radius}, \code{polygon\_fill\_square}, \code{arc\_quarter}, propriétés \code{line\_endpoints\_and\_length}, \code{ellipse\_points\_unique\_and\_in\_box} ; \fichier{brush.rs}, \fichier{spray.rs} \\
+  Sélection, remplissage, décalage, rotation, redimensionnement, filtres & \fichier{fill.rs} (3), \fichier{transform.rs} (6), \fichier{filter.rs} (2), \fichier{clipboard.rs} (1) \\
+  Masques & \fichier{frame.rs} : \code{erase\_with\_mask\_is\_non\_destructive}, \code{mask\_size\_mismatch\_is\_rejected} ; \fichier{history.rs} : \code{delta\_full\_when\_mask\_appears} \\
+  Timeline, lecture, FPS, ping-pong, sens inverse & \fichier{playback.rs} : \code{sequences}, \code{tick\_respects\_fps}, \code{once\_stops\_and\_replays}, \code{manual\_stepping\_wraps}, \code{frame\_count\_shrink\_is\_safe} ; \fichier{animation.rs} : \code{duplicate\_and\_move} \\
+  Onion skin sans modification & \fichier{sprite-render/src/lib.rs} : \code{onion\_skin\_never\_modifies\_project} \\
+  Undo/redo $\ge$ 32, séquence mixte & \fichier{history.rs} : \code{undo\_redo\_at\_least\_32\_mixed\_steps}, \code{capacity\_drops\_oldest}, \code{new\_edit\_clears\_redo\_and\_dirty\_tracking}, \code{cannot\_remove\_last\_frame} \\
+  Invariants, bornes, états vides & \fichier{raster.rs} : \code{empty\_and\_mismatched\_sizes\_are\_rejected}, \code{set\_get\_and\_bounds} ; \fichier{project.rs} : \code{check\_detects\_size\_mismatch}, \code{check\_detects\_bad\_palette\_ref} ; \fichier{geom.rs} \\
+  Contraintes par bloc et palette & \fichier{validate.rs} (10) : \code{spectrum\_two\_colours\_per\_block\_ok}, \code{spectrum\_third\_colour\_is\_located\_in\_its\_block}, \code{spectrum\_bright\_mix\_detected\_but\_black\_is\_neutral}, \code{transparent\_pixels\_do\_not\_count}, \code{index\_out\_of\_range\_detected}, \code{c64\_size\_is\_fixed}, \code{direct\_mode\_rules}, \code{planned\_machine\_is\_rejected}\dots \\
+  Catalogue et profils & \fichier{catalog.rs} : \code{identifiers\_are\_unique}, \code{every\_inception\_family\_is\_listed}, \code{default\_palettes\_are\_consistent\_with\_modes} ; \fichier{model.rs}, \fichier{context.rs}, \fichier{profiles/spectrum.rs} \\
+  Réparation, quantification, conversion & \fichier{repair.rs} (4), \fichier{quantize.rs} (3), \fichier{convert.rs} : \code{rgba\_to\_spectrum\_keeps\_transparency\_and\_validates}, \code{cpc\_to\_rgba\_roundtrip\_is\_lossless}, \code{repair\_option\_fixes\_clash}, \code{planned\_target\_is\_refused} \\
+  Sérialisation, versions, erreurs & \fichier{raster.rs} : propriétés \code{roundtrip\_u32}, \code{roundtrip\_bool}, \code{corrupted\_json\_is\_rejected} ; \fichier{project\_file.rs} : \code{roundtrip\_preserves\_everything}, \code{future\_version\_is\_refused\_explicitly}, \code{foreign\_and\_corrupt\_files}, \code{atomic\_save\_and\_load} \\
+  Vecteurs binaires des encodeurs & \fichier{native/spectrum.rs}, \fichier{c64.rs}, \fichier{cpc.rs}, \fichier{msx1.rs}, \fichier{pc.rs} (chapitre~\ref{chap:exports}) \\
+  Pipeline d'export & \fichier{export.rs} : \code{every\_editable\_mode\_has\_png\_and\_a\_native\_exporter} (déterminisme), \code{native\_export\_refused\_when\_not\_compliant}, \code{incompatible\_exporter\_refused}, \code{c64\_export\_size} \\
+  Génériques & \fichier{atlas.rs} : \code{layout\_is\_stable\_and\_coordinates\_are\_minimal\_corners} ; \fichier{png\_io.rs} (2) ; \fichier{import.rs} (4) ; \fichier{matrix.rs} : \code{matrix\_mentions\_all\_machines} \\
+  Mode strict/assisté & \fichier{sprite-app/src/document.rs} : \code{strict\_mode\_rejects\_clash\_and\_assisted\_accepts}, \code{stroke\_is\_a\_single\_history\_step} \\
+  Parcours complet & \fichier{tests/workflow.rs} : \code{spectrum\_full\_workflow}, \code{pc\_modern\_workflow\_with\_alpha}, \code{conversion\_non\_regression\_palette\_and\_transparency} \\
+  \bottomrule
+\end{longtable}
+
+\section{Vecteurs de référence}
+
+Un vecteur de référence est une entrée minimale et la sortie binaire attendue,
+\emph{calculée à la main à partir de la documentation matérielle} et comparée
+octet par octet. Il protège contre une erreur symétrique (encodeur et décodeur
+faux de la même façon) qu'un simple aller-retour ne détecte pas. Les vecteurs
+actuels sont recensés au chapitre~\ref{chap:exports}
+(tableaux~\ref{tab:vec-zx} à~\ref{tab:vec-pc}). Règles :
+
+\begin{itemize}
+  \item un vecteur par particularité d'ordre des bits (pixel de gauche, bits
+    d'encre dispersés du CPC mode~0, quadrants MSX, petit-boutisme RGB565) ;
+  \item un test négatif par précondition de l'encodeur (taille, index, bloc
+    non conforme) ;
+  \item un test de propriété encode → décode lorsque le décodeur existe ;
+  \item le commentaire du test explique le calcul (voir
+    \code{reference\_vector\_unmasked}).
+\end{itemize}
+
+\section{Tests de propriétés}
+
+\code{proptest} génère des entrées aléatoires et réduit automatiquement un
+contre-exemple. Tests existants : \code{roundtrip\_u32} et
+\code{roundtrip\_bool} (\fichier{raster.rs}), \code{line\_endpoints\_and\_length}
+et \code{ellipse\_points\_unique\_and\_in\_box} (\fichier{shapes.rs}),
+\code{encode\_decode\_roundtrip} (\fichier{native/spectrum.rs}, frames conformes
+aléatoires avec masque aléatoire), \code{roundtrip} (\fichier{native/c64.rs}) et
+\code{byte\_roundtrip} (\fichier{native/cpc.rs}, les 256 octets dans les trois
+modes).
+
+\begin{lstlisting}[language=Rust,caption={Test de propriété du codage des
+  rasters (\fichier{crates/sprite-core/src/raster.rs}).},label={lst:proptest}]
+proptest! {
+    #[test]
+    fn roundtrip_bool(w in 1u32..30, h in 1u32..30, seed in any::<u64>()) {
+        let r = Raster::from_fn(Size::new(w, h), |p| (seed >> ((p.x + p.y) % 64)) & 1 == 1).unwrap();
+        let json = serde_json::to_string(&r).unwrap();
+        let back: Raster<bool> = serde_json::from_str(&json).unwrap();
+        prop_assert_eq!(back, r);
+    }
+}
+\end{lstlisting}
+
+\section{Test d'intégration}
+
+\fichier{crates/sprite-formats/tests/workflow.rs} réalise le parcours exigé par
+\fichier{CLAUDE.md} §6 : créer → dessiner → animer → sauvegarder → recharger →
+exporter → vérifier les métadonnées, pour un profil PC moderne et un profil rétro
+contraint, plus une non-régression de conversion.
+
+\begin{description}[style=nextline]
+  \item[\code{spectrum\_full\_workflow}] disque jaune brillant sur fond
+    transparent (masque), enregistrement dans l'historique, deuxième frame
+    décalée d'un pixel, sauvegarde et rechargement \emph{sans perte}
+    (\code{assert\_eq!(back, p)}), export \code{zx-linear} puis décodage inverse
+    comparé pixel par pixel, atlas PNG 33×16 et ligne TXT attendue ;
+  \item[\code{pc\_modern\_workflow\_with\_alpha}] segment rouge à
+    $\alpha = 128$ en \code{rgba32}, export \code{pc-raw}, octets vérifiés ;
+  \item[\code{conversion\_non\_regression\_palette\_and\_transparency}]
+    CPC mode~0 → Spectrum avec réparation ; transparence, couleur et
+    exportabilité vérifiées.
+\end{description}
+
+Le fichier active \code{\#![allow(clippy::unwrap\_used)]} : l'option
+\code{allow-unwrap-in-tests} de \fichier{clippy.toml} couvre les fonctions
+\code{\#[test]} mais pas les fonctions utilitaires d'un fichier de test
+d'intégration.
+
+\section{Ce qui n'est pas vérifié}
+\label{sec:non-verifie}
+
+\begin{attention}[Niveau de vérification atteint]
+\begin{itemize}
+  \item \textbf{aucune validation sur émulateur ni sur matériel réel} : aucun
+    exporteur n'a le statut \code{EmulatorVerified} ou \code{HardwareVerified} ;
+    la conformité repose sur la documentation, les vecteurs calculés à la main
+    et les décodeurs inverses ;
+  \item l'exporteur \code{pc-raw} n'a pas de décodeur inverse
+    (vecteurs seulement) ; l'exporteur CPC n'a qu'un décodeur d'octet
+    (\code{decode\_byte}), pas de décodeur de frame ;
+  \item aucune routine d'affichage (assembleur) n'est fournie : la
+    \emph{lecture} des données exportées par un programme sur la machine n'est
+    pas testée ;
+  \item les limites par ligne de balayage et le nombre de sprites matériels ne
+    sont pas validés (pas de notion de scène) ;
+  \item l'interface graphique n'a pas de tests automatisés (hors
+    \fichier{document.rs}) ; \crate{sprite-cli} n'a pas de test ;
+  \item il n'y a pas de tests de performance ni de benchmarks ;
+  \item les valeurs RGB des palettes sont des approximations d'affichage
+    (sans effet sur les exports).
+\end{itemize}
+\end{attention}
+
+\section{Intégration continue}
+\label{sec:ci}
+
+\textbf{Aucune intégration continue n'est configurée} dans le dépôt (pas de
+répertoire \fichier{.github/workflows/} ni d'équivalent). Les contrôles sont
+lancés localement, de préférence via \code{make check} (format, Clippy, tests)
+complété de \code{make doc}.
+
+La configuration suivante est une \textbf{proposition} non intégrée au dépôt,
+construite d'après la documentation GitHub Actions pour Rust
+\cite{gh-actions-rust}. Elle reprend les quatre commandes de qualité ; la
+compilation de \crate{sprite-app} peut exiger des bibliothèques système de
+fenêtrage sur l'image Linux, à installer dans une étape préalable selon la
+documentation d'\crate{eframe} \cite{egui}.
+
+\begin{lstlisting}[language={},caption={\textbf{Proposition} de workflow
+  GitHub Actions (\fichier{.github/workflows/ci.yml}, non présent dans le dépôt).},
+  label={lst:ci}]
+name: ci
+on: [push, pull_request]
+jobs:
+  qualite:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo test --workspace
+      - run: cargo doc --workspace --no-deps
+  msrv:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.88
+      - run: cargo build -p sprite-core -p sprite-hardware -p sprite-render -p sprite-formats -p sprite-cli
+\end{lstlisting}
+
+Une étape de compilation des manuels (\code{latexmk}) pourrait être ajoutée
+avec une image TeX Live ; elle n'est pas proposée ici faute d'avoir été testée.
+
+\section{Notes de performance}
+\label{sec:performance}
+
+\begin{itemize}
+  \item \textbf{texture du canevas} reconstruite uniquement quand la clé de vue
+    change (section~\ref{sec:texture-cache}) ; zoom, grille, sélection et
+    aperçus sont dessinés par-dessus sans recalcul. Pendant un trait, chaque
+    appel à \code{stroke\_frame()} incrémente \code{revision}, donc la texture
+    est recalculée à chaque mouvement qui peint : c'est voulu (aperçu en direct)
+    et borné par la taille d'un sprite ;
+  \item \textbf{validation} : \code{Document::report()} ne relance
+    \code{validate\_project} qu'une fois par révision et jamais pendant un trait ;
+    le contrôle strict d'un trait ne valide que la frame concernée
+    (\code{validate\_frame} avant/après) ;
+  \item \textbf{historique} : deltas creux (\code{FrameDelta::Sparse}) pour les
+    petites modifications ; copie complète seulement au-delà d'un quart de la
+    frame ou en cas de changement de forme ; capacité bornée (256 par défaut) ;
+  \item \textbf{masques} \code{Raster<bool>} à 1 octet par pixel : choix de
+    simplicité (algorithmes génériques partagés), négligeable pour des sprites
+    rétro ; compacté à 1 bit par pixel sur disque ;
+  \item \textbf{dépendances optimisées en debug} (\code{opt-level = 2} pour
+    \code{"*"}) afin qu'\crate{egui} reste fluide en développement ;
+  \item \textbf{vignettes} de la timeline recalculées à chaque révision (clé
+    \code{(planche, sprite, animation, frame)}) ; la table \code{thumbs} n'est
+    jamais purgée ;
+  \item \textbf{lecture} : \code{update} clone l'animation courante à chaque
+    image pendant la lecture (pour fournir \code{frame\_duration} au lecteur) ;
+    coût proportionnel à la taille de l'animation, à surveiller pour de très
+    longues animations.
+\end{itemize}
+
+Aucune mesure de performance n'a été réalisée ; toute optimisation doit être
+précédée d'un profilage (\fichier{CLAUDE.md} §4 : pas de recalcul complet
+\enquote{sans nécessité mesurée}, et réciproquement pas d'optimisation non
+mesurée).
+
+\section{Dépannage}
+\label{sec:depannage}
+
+\begin{longtable}{@{}p{5.2cm}p{9.6cm}@{}}
+  \caption{Problèmes fréquents de développement.}\label{tab:depannage}\\
+  \toprule
+  Symptôme & Piste \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Symptôme & Piste \\
+  \midrule
+  \endhead
+  \code{clippy -D warnings} échoue sur \code{unwrap} dans un test d'intégration & ajouter \code{\#![allow(clippy::unwrap\_used)]} en tête du fichier de test (les fonctions utilitaires ne sont pas couvertes par \code{allow-unwrap-in-tests}) ; jamais en code de production \\
+  avertissement \code{missing\_docs} & documenter l'élément \code{pub} par \code{///} (rôle, unités, invariants, erreurs) \\
+  test \code{identifiers\_are\_unique} en échec & identifiant de machine ou de mode dupliqué (penser à retirer la famille de \code{planned::MACHINES}) \\
+  test \code{default\_palettes\_are\_consistent\_with\_modes} en échec & \code{default\_size} refusée par \code{size\_rule}, code absent de la palette physique, nombre d'entrées incompatible avec \code{PaletteRule} \\
+  test \code{every\_editable\_mode\_has\_png\_and\_a\_native\_exporter} en échec & mode \code{NativeExport} sans exporteur natif, ou export non déterministe (date, \code{HashMap} itérée\dots) \\
+  \code{FormatError::NotCompliant} à l'export & lancer \code{sprite-cli validate projet.rsprite} : la première erreur et sa localisation sont affichées \\
+  \code{FutureVersion} au chargement & fichier créé par une version plus récente : mettre à jour le logiciel ; ne jamais \enquote{forcer} la version \\
+  \code{Corrupt} au chargement & JSON modifié à la main (taille de raster, base64, encodage) ou invariant violé ; le message serde indique le champ \\
+  pixels magenta dans le canevas & index hors palette ou code inconnu (\code{INVALID\_COLOR}) ; diagnostic \code{frame.index-range} ou \code{palette.not-physical} \\
+  le canevas ne se rafraîchit pas après une modification & la modification n'est pas passée par \code{Document} (pas d'incrément de \code{revision}) \\
+  trait refusé sans raison apparente & mode strict : le message de \code{StrokeOutcome::Rejected} donne la première nouvelle erreur ; basculer en mode assisté pour inspecter \\
+  \code{latexmk} échoue (manuel) & lire \fichier{main.log} ; caractères Unicode hors liste \code{literate} des listings ; \code{biber} absent \\
+  \bottomrule
+\end{longtable}

@@ -1,0 +1,42 @@
+% Dispositions de bits des encodeurs natifs (sprite-formats/src/native/*.rs).
+% Une ligne = un octet, bit 7 à gauche.
+\begin{tikzpicture}[
+    bit/.style={draw, minimum width=0.85cm, minimum height=0.55cm, font=\scriptsize\ttfamily, inner sep=0pt},
+    hdr/.style={font=\tiny\ttfamily, minimum width=0.85cm},
+    ttl/.style={font=\footnotesize\bfseries, anchor=east}]
+  % En-tête des numéros de bits
+  \foreach \b [count=\i from 0] in {7,6,5,4,3,2,1,0}
+    \node[hdr] at (\i*0.85, 0.5) {b\b};
+
+  % Spectrum : attribut
+  \node[ttl] at (-0.6,0) {Spectrum, attribut};
+  \foreach \t [count=\i from 0] in {F,B,P2,P1,P0,I2,I1,I0}
+    \node[bit, fill=classhead] at (\i*0.85,0) {\t};
+  \node[font=\scriptsize, anchor=west] at (7.0,0) {FLASH = 0, BRIGHT, PAPER, INK (ex. \texttt{0x42})};
+
+  % Spectrum / MSX / CPC mode 2 / C64 hires : 1 bit par pixel
+  \node[ttl] at (-0.6,-0.8) {1 bit/pixel};
+  \foreach \i in {0,...,7}
+    \node[bit, fill=white] at (\i*0.85,-0.8) {p\i};
+  \node[font=\scriptsize, anchor=west, align=left] at (7.0,-0.8) {Spectrum (graphique, masque), C64 haute résolution,\\MSX1, CPC mode 2 : pixel 0 = gauche = bit 7};
+
+  % C64 multicolore
+  \node[ttl] at (-0.6,-1.6) {C64 multicolore};
+  \foreach \t [count=\i from 0] in {p0.1,p0.0,p1.1,p1.0,p2.1,p2.0,p3.1,p3.0}
+    \node[bit, fill=enumhead] at (\i*0.85,-1.6) {\t};
+  \node[font=\scriptsize, anchor=west] at (7.0,-1.6) {paire = index (00 transp., 01 \$D025, 10 \$D027+n, 11 \$D026)};
+
+  % CPC mode 1
+  \node[ttl] at (-0.6,-2.4) {CPC mode 1};
+  \foreach \t [count=\i from 0] in {p0.0,p1.0,p2.0,p3.0,p0.1,p1.1,p2.1,p3.1}
+    \node[bit, fill=traithead] at (\i*0.85,-2.4) {\t};
+  \node[font=\scriptsize, anchor=west] at (7.0,-2.4) {pixel $k$ : bit d'encre 0 → bit $7-k$, bit 1 → bit $3-k$};
+
+  % CPC mode 0
+  \node[ttl] at (-0.6,-3.2) {CPC mode 0};
+  \foreach \t [count=\i from 0] in {g.0,d.0,g.2,d.2,g.1,d.1,g.3,d.3}
+    \node[bit, fill=appnode] at (\i*0.85,-3.2) {\t};
+  \node[font=\scriptsize, anchor=west, align=left] at (7.0,-3.2) {g = pixel gauche (b0→7, b1→3, b2→5, b3→1),\\d = pixel droit (b0→6, b1→2, b2→4, b3→0)};
+
+  \node[font=\scriptsize\itshape, anchor=west] at (-4.0,-4.0) {Notation : \texttt{pK.n} = bit $n$ de l'index (encre) du pixel $K$ de l'octet, pixel 0 à gauche.};
+\end{tikzpicture}

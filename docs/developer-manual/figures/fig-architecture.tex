@@ -1,0 +1,49 @@
+% Dépendances entre crates du workspace (source : crates/*/Cargo.toml).
+% Une flèche A -> B signifie « A dépend de B ».
+\begin{tikzpicture}[
+    crate/.style={draw, rounded corners=3pt, thick, fill=classhead, minimum width=3.4cm,
+      minimum height=1.1cm, align=center, font=\small},
+    appcrate/.style={crate, fill=appnode},
+    ext/.style={draw, dashed, rounded corners=2pt, font=\scriptsize\ttfamily, align=left,
+      fill=white, inner sep=3pt},
+    dep/.style={-{Stealth[length=7pt]}, thick},
+    node distance=1.25cm and 1.6cm]
+  \node[crate] (core) {\texttt{sprite-core}\\[-1pt]{\scriptsize modèle, outils, historique}};
+  \node[crate, above=of core] (hw) {\texttt{sprite-hardware}\\[-1pt]{\scriptsize profils, validation, conversion}};
+  \node[crate, above=of hw] (render) {\texttt{sprite-render}\\[-1pt]{\scriptsize rendu RGBA sans GUI}};
+  \node[crate, above=of render] (formats) {\texttt{sprite-formats}\\[-1pt]{\scriptsize projet, PNG, atlas, exports}};
+  \node[appcrate, above left=1.4cm and 0.4cm of formats] (cli) {\texttt{sprite-cli}\\[-1pt]{\scriptsize binaire \texttt{sprite-cli}}};
+  \node[appcrate, above right=1.4cm and 0.4cm of formats] (app) {\texttt{sprite-app}\\[-1pt]{\scriptsize binaire \texttt{sprite-editor}}};
+
+  % Dépendances internes
+  \draw[dep] (hw) -- (core);
+  \draw[dep] (render) -- (hw);
+  \draw[dep] (render.west) to[bend right=35] (core.west);
+  \draw[dep] (formats) -- (render);
+  \draw[dep] (formats.west) to[bend right=40] (hw.west);
+  \draw[dep] (formats.west) to[bend right=50] ($(core.west)+(0,0.25)$);
+  \draw[dep] (cli) -- (formats);
+  \draw[dep] (cli.west) to[bend right=30] ($(hw.west)+(0,0.3)$);
+  \draw[dep] (cli.west) to[bend right=38] ($(core.west)+(0,-0.25)$);
+  \draw[dep] (app) -- (formats);
+  \draw[dep] (app.east) to[bend left=30] (render.east);
+  \draw[dep] (app.east) to[bend left=38] (hw.east);
+  \draw[dep] (app.east) to[bend left=45] (core.east);
+
+  % Dépendances externes principales
+  \node[ext, right=4.3cm of core] (ecore) {serde, thiserror, base64};
+  \node[ext, right=4.3cm of formats] (eformats) {serde, serde\_json,\\thiserror, png};
+  \node[ext, above=0.35cm of cli] (ecli) {clap};
+  \node[ext, above=0.35cm of app] (eapp) {eframe (egui), rfd};
+  \draw[dotted, thick] (core) -- (ecore);
+  \draw[dotted, thick] (formats) -- (eformats);
+  \draw[dotted, thick] (cli) -- (ecli);
+  \draw[dotted, thick] (app) -- (eapp);
+
+  % Légende
+  \node[draw, fill=white, font=\scriptsize, align=left, anchor=north west]
+    at ($(core.south west)+(-2.6,-0.4)$) {%
+    \tikz[baseline=-0.5ex]\draw[dep] (0,0) -- (0.6,0); : dépend de (Cargo.toml)\quad
+    \tikz[baseline=-0.5ex]\draw[dotted, thick] (0,0) -- (0.6,0); : dépendances externes\quad
+    rose : binaires, bleu : bibliothèques};
+\end{tikzpicture}

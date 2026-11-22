@@ -1,0 +1,20 @@
+[package]
+name = "sprite-cli"
+description = "Outil en ligne de commande : profils, validation, conversion, import et export sans interface graphique."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "sprite-cli"
+path = "src/main.rs"
+
+[dependencies]
+sprite-core.workspace = true
+sprite-hardware.workspace = true
+sprite-formats.workspace = true
+clap.workspace = true
+
+[lints]
+workspace = true

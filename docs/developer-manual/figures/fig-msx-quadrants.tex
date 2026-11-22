@@ -1,0 +1,24 @@
+% Ordre des quadrants d'un motif TMS9918 16×16 (sprite-formats/src/native/msx1.rs).
+\begin{tikzpicture}[scale=0.32]
+  % Grille 16×16
+  \fill[classhead] (0,0) rectangle (8,-8);
+  \fill[enumhead] (0,-8) rectangle (8,-16);
+  \fill[traithead] (8,0) rectangle (16,-8);
+  \fill[appnode] (8,-8) rectangle (16,-16);
+  \draw[step=1, gray!50, very thin] (0,0) grid (16,-16);
+  \draw[thick] (0,0) rectangle (16,-16);
+  \draw[thick] (8,0) -- (8,-16);
+  \draw[thick] (0,-8) -- (16,-8);
+  % Pixels du vecteur de référence
+  \foreach \x in {8,...,15} \fill[black] (\x,0) rectangle ++(1,-1);
+  \fill[black] (0,-8) rectangle ++(1,-1);
+  \node[font=\footnotesize\bfseries] at (4,-4) {0};
+  \node[font=\footnotesize\bfseries] at (4,-12) {1};
+  \node[font=\footnotesize\bfseries] at (12,-4) {2};
+  \node[font=\footnotesize\bfseries] at (12,-12) {3};
+  \node[font=\scriptsize, align=left, anchor=west] at (17,-2) {quadrant 0 : octets 0--7 (haut-gauche)};
+  \node[font=\scriptsize, align=left, anchor=west] at (17,-6) {quadrant 1 : octets 8--15 (bas-gauche)};
+  \node[font=\scriptsize, align=left, anchor=west] at (17,-10) {quadrant 2 : octets 16--23 (haut-droit)};
+  \node[font=\scriptsize, align=left, anchor=west] at (17,-14) {quadrant 3 : octets 24--31 (bas-droit)};
+  \node[font=\scriptsize, anchor=north west, align=left] at (0,-16.8) {pixels noirs : vecteur de\\\texttt{quadrant\_order\_reference\_vector}\\\texttt{b[0]=00 b[8]=80 b[16]=FF b[24]=00}};
+\end{tikzpicture}

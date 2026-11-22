@@ -1,0 +1,919 @@
+//! Validateur de contraintes matérielles.
+//!
+//! Le validateur ne modifie jamais le projet. Il produit des [`Diagnostic`]
+//! avec une **localisation stable** (sprite, animation, frame, bloc, entrée
+//! de palette), une [`Severity`], un code stable (pour les tests et la
+//! documentation) et, si possible, une suggestion de réparation.
+//!
+//! Règle d'export : un projet comportant au moins un diagnostic de sévérité
+//! [`Severity::Error`] ne peut pas être exporté dans un format natif.
+//!
+//! Hypothèse de placement : les contraintes par bloc sont évaluées avec le
+//! sprite **aligné sur la grille des blocs** (coin supérieur gauche du sprite
+//! sur une frontière de bloc). Le placement non aligné relève de la
+//! validation de scène.
+
+use crate::catalog::find_mode;
+use crate::context::ColorContext;
+use crate::model::{ColorModel, Constraint, ModeProfile, PaletteRule, SlotRole};
+use crate::profiles::spectrum;
+use sprite_core::{
+    Frame, HwColor, Palette, Point, Project, Px, Rect, Rgba8, Size, SpriteRef, Transparency,
+};
+use std::collections::BTreeMap;
+use std::fmt;
+
+/// Gravité d'un diagnostic.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Severity {
+    /// Information.
+    Info,
+    /// Avertissement : export possible, résultat peut-être inattendu.
+    Warning,
+    /// Erreur : les données ne sont pas représentables sur la cible.
+    Error,
+}
+
+impl Severity {
+    /// Libellé français.
+    pub fn label(self) -> &'static str {
+        match self {
+            Severity::Info => "info",
+            Severity::Warning => "avertissement",
+            Severity::Error => "erreur",
+        }
+    }
+}
+
+/// Localisation d'un diagnostic.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Hash)]
+pub struct Location {
+    /// Sprite concerné.
+    pub sprite: Option<SpriteRef>,
+    /// Animation.
+    pub anim: Option<usize>,
+    /// Frame.
+    pub frame: Option<usize>,
+    /// Zone de pixels (bloc d'attributs, pixel…), en coordonnées du sprite.
+    pub region: Option<Rect>,
+    /// Palette.
+    pub palette: Option<usize>,
+    /// Entrée de palette.
+    pub palette_entry: Option<usize>,
+}
+
+impl Location {
+    /// Description lisible, avec les noms tirés du projet si fourni.
+    pub fn describe(&self, project: Option<&Project>) -> String {
+        let mut parts = Vec::new();
+        if let Some(s) = self.sprite {
+            let name = project
+                .and_then(|p| p.sprite(s).ok())
+                .map_or_else(|| format!("#{}", s.sprite), |sp| format!("« {} »", sp.name));
+            parts.push(format!("sprite {name}"));
+            if let Some(a) = self.anim {
+                let an = project
+                    .and_then(|p| p.animation(s.anim(a)).ok())
+                    .map_or_else(|| format!("#{a}"), |an| format!("« {} »", an.name));
+                parts.push(format!("animation {an}"));
+            }
+        }
+        if let Some(f) = self.frame {
+            parts.push(format!("frame {}", f + 1));
+        }
+        if let Some(r) = self.region {
+            if r.width == 1 && r.height == 1 {
+                parts.push(format!("pixel ({}, {})", r.x, r.y));
+            } else {
+                parts.push(format!(
+                    "zone ({}, {})–({}, {})",
+                    r.x,
+                    r.y,
+                    r.right() - 1,
+                    r.bottom() - 1
+                ));
+            }
+        }
+        if let Some(p) = self.palette {
+            parts.push(format!("palette {}", p + 1));
+        }
+        if let Some(e) = self.palette_entry {
+            parts.push(format!("entrée {e}"));
+        }
+        parts.join(", ")
+    }
+}
+
+/// Diagnostic produit par le validateur.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Diagnostic {
+    /// Gravité.
+    pub severity: Severity,
+    /// Code stable (ex. `"spectrum.attr.colors"`).
+    pub code: &'static str,
+    /// Message français.
+    pub message: String,
+    /// Suggestion de réparation.
+    pub suggestion: Option<String>,
+    /// Localisation.
+    pub location: Location,
+}
+
+impl fmt::Display for Diagnostic {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "[{}] {}", self.severity.label(), self.message)?;
+        if let Some(s) = &self.suggestion {
+            write!(f, " — {s}")?;
+        }
+        Ok(())
+    }
+}
+
+fn diag(
+    severity: Severity,
+    code: &'static str,
+    message: impl Into<String>,
+    suggestion: Option<&str>,
+    location: Location,
+) -> Diagnostic {
+    Diagnostic {
+        severity,
+        code,
+        message: message.into(),
+        suggestion: suggestion.map(str::to_owned),
+        location,
+    }
+}
+
+/// Résultat d'une validation.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Report {
+    /// Diagnostics dans un ordre stable.
+    pub diagnostics: Vec<Diagnostic>,
+}
+
+impl Report {
+    /// Nombre d'erreurs.
+    pub fn error_count(&self) -> usize {
+        self.count(Severity::Error)
+    }
+
+    /// Nombre de diagnostics d'une gravité.
+    pub fn count(&self, s: Severity) -> usize {
+        self.diagnostics.iter().filter(|d| d.severity == s).count()
+    }
+
+    /// Vrai si au moins une erreur empêche l'export natif.
+    pub fn has_errors(&self) -> bool {
+        self.error_count() > 0
+    }
+
+    /// Diagnostics d'une frame précise.
+    pub fn for_frame(
+        &self,
+        sprite: SpriteRef,
+        anim: usize,
+        frame: usize,
+    ) -> impl Iterator<Item = &Diagnostic> {
+        self.diagnostics.iter().filter(move |d| {
+            d.location.sprite == Some(sprite)
+                && d.location.anim == Some(anim)
+                && d.location.frame == Some(frame)
+        })
+    }
+}
+
+/// Valide un projet entier contre son mode cible.
+pub fn validate_project(project: &Project) -> Report {
+    let mut out = Vec::new();
+    if let Err(e) = project.check() {
+        out.push(diag(
+            Severity::Error,
+            "project.structure",
+            e.to_string(),
+            None,
+            Location::default(),
+        ));
+        return Report { diagnostics: out };
+    }
+    let Some((machine, mode)) = find_mode(&project.machine, &project.mode) else {
+        out.push(diag(
+            Severity::Error,
+            "project.unknown-mode",
+            format!(
+                "machine/mode inconnus : {}/{}",
+                project.machine, project.mode
+            ),
+            Some("choisir un mode du catalogue (commande « profiles » de la CLI)"),
+            Location::default(),
+        ));
+        return Report { diagnostics: out };
+    };
+    if !mode.support.is_editable() {
+        out.push(diag(
+            Severity::Error,
+            "project.mode-not-editable",
+            format!(
+                "le mode {} / {} est au statut « {} »",
+                machine.name,
+                mode.name,
+                mode.support.label()
+            ),
+            None,
+            Location::default(),
+        ));
+    }
+    for (i, pal) in project.palettes.iter().enumerate() {
+        out.extend(validate_palette(mode, pal, i));
+    }
+    for (sref, _) in project.sprites() {
+        out.extend(validate_sprite(mode, project, sref));
+    }
+    if mode.limits.is_some_and(|l| l.uniform_size) {
+        let mut sizes = project.sprites().map(|(_, s)| s.size);
+        if let Some(first) = sizes.next()
+            && sizes.any(|s| s != first)
+        {
+            out.push(diag(
+                    Severity::Error,
+                    "project.uniform-size",
+                    format!(
+                        "tous les sprites doivent avoir la même taille sur ce matériel (réglage global) ; le premier mesure {}×{}",
+                        first.width, first.height
+                    ),
+                    Some("redimensionner les sprites à une taille commune"),
+                    Location::default(),
+                ));
+        }
+    }
+    Report { diagnostics: out }
+}
+
+/// Valide une palette logique.
+pub fn validate_palette(mode: &ModeProfile, palette: &Palette, index: usize) -> Vec<Diagnostic> {
+    let mut out = Vec::new();
+    let loc = Location {
+        palette: Some(index),
+        ..Location::default()
+    };
+    let ColorModel::Indexed {
+        physical,
+        max_entries,
+        rule,
+    } = mode.color
+    else {
+        return out;
+    };
+    if palette.len() > max_entries {
+        out.push(diag(
+            Severity::Error,
+            "palette.too-many",
+            format!(
+                "{} entrées pour {} couleurs simultanées au maximum",
+                palette.len(),
+                max_entries
+            ),
+            Some("supprimer des entrées ou convertir les pixels (mode assisté)"),
+            loc,
+        ));
+    }
+    for (e, &c) in palette.entries.iter().enumerate() {
+        if !physical.contains(c) {
+            out.push(diag(
+                Severity::Error,
+                "palette.not-physical",
+                format!("le code couleur {} n'existe pas sur cette machine", c.0),
+                Some("choisir une couleur de la palette physique"),
+                Location {
+                    palette_entry: Some(e),
+                    ..loc
+                },
+            ));
+        }
+    }
+    match rule {
+        PaletteRule::Fixed(fixed) => {
+            let codes: Vec<u32> = palette.entries.iter().map(|c| c.0).collect();
+            if codes != fixed {
+                out.push(diag(
+                    Severity::Error,
+                    "palette.fixed",
+                    "la palette de ce mode est imposée par le matériel et a été modifiée",
+                    Some("rétablir la palette par défaut du mode"),
+                    loc,
+                ));
+            }
+        }
+        PaletteRule::Roles(roles) => {
+            if palette.len() != roles.len() {
+                out.push(diag(
+                    Severity::Error,
+                    "palette.roles",
+                    format!(
+                        "ce mode attend exactement {} entrées ({})",
+                        roles.len(),
+                        roles
+                            .iter()
+                            .map(|r| r.label())
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    ),
+                    Some("rétablir la palette par défaut du mode"),
+                    loc,
+                ));
+            }
+        }
+        PaletteRule::Free => {}
+    }
+    if let Transparency::Index(t) = mode.transparency
+        && t as usize >= palette.len()
+    {
+        out.push(diag(
+            Severity::Error,
+            "palette.transparent-index",
+            format!("l'index transparent {t} n'existe pas dans la palette"),
+            None,
+            loc,
+        ));
+    }
+    out
+}
+
+/// Valide un sprite et toutes ses frames.
+pub fn validate_sprite(
+    mode: &'static ModeProfile,
+    project: &Project,
+    sref: SpriteRef,
+) -> Vec<Diagnostic> {
+    let mut out = Vec::new();
+    let Ok(sprite) = project.sprite(sref) else {
+        return out;
+    };
+    let base = Location {
+        sprite: Some(sref),
+        ..Location::default()
+    };
+    if !mode.size_rule.accepts(sprite.size) {
+        out.push(diag(
+            Severity::Error,
+            "sprite.size",
+            format!(
+                "taille {}×{} non permise ({})",
+                sprite.size.width,
+                sprite.size.height,
+                mode.size_rule.describe()
+            ),
+            Some("redimensionner le sprite"),
+            base,
+        ));
+    }
+    if let ColorModel::Indexed {
+        physical,
+        rule: PaletteRule::Roles(roles),
+        ..
+    } = mode.color
+    {
+        for (&slot, &c) in &sprite.own_colors {
+            if roles.get(slot as usize) != Some(&SlotRole::PerSprite) {
+                out.push(diag(
+                    Severity::Warning,
+                    "sprite.own-color-slot",
+                    format!("couleur propre définie pour l'index {slot}, qui n'est pas un registre individuel"),
+                    Some("supprimer cette couleur propre (elle est ignorée)"),
+                    base,
+                ));
+            } else if !physical.contains(c) {
+                out.push(diag(
+                    Severity::Error,
+                    "sprite.own-color-code",
+                    format!("couleur propre {} inexistante sur cette machine", c.0),
+                    None,
+                    base,
+                ));
+            }
+        }
+    } else if !sprite.own_colors.is_empty() {
+        out.push(diag(
+            Severity::Warning,
+            "sprite.own-color-slot",
+            "couleurs propres définies alors que ce mode n'a pas de registre individuel",
+            Some("supprimer ces couleurs propres (elles sont ignorées)"),
+            base,
+        ));
+    }
+    let ctx = ColorContext::for_sprite(mode, project, sprite);
+    for (ai, anim) in sprite.animations.iter().enumerate() {
+        for (fi, frame) in anim.frames.iter().enumerate() {
+            let loc = Location {
+                anim: Some(ai),
+                frame: Some(fi),
+                ..base
+            };
+            out.extend(validate_frame(mode, &ctx, frame, loc));
+        }
+    }
+    out
+}
+
+/// Valide une frame (règles indépendantes du placement).
+pub fn validate_frame(
+    mode: &ModeProfile,
+    ctx: &ColorContext,
+    frame: &Frame,
+    loc: Location,
+) -> Vec<Diagnostic> {
+    let mut out = Vec::new();
+    if frame.mask.is_some() && mode.transparency != Transparency::Mask {
+        out.push(diag(
+            Severity::Warning,
+            "frame.mask-ignored",
+            "la frame possède un masque mais ce mode n'utilise pas de masque : il sera ignoré",
+            Some("supprimer le masque"),
+            loc,
+        ));
+    }
+    match mode.color {
+        ColorModel::Indexed { .. } => {
+            let n = ctx.colors.len() as Px;
+            let bad = collect_points(frame, |_, v| v >= n);
+            if let Some((count, rect)) = bad {
+                out.push(diag(
+                    Severity::Error,
+                    "frame.index-range",
+                    format!(
+                        "{count} pixel(s) utilisent un index absent de la palette ({n} entrées)"
+                    ),
+                    Some("réparer : remplacer par l'index 0 ou agrandir la palette"),
+                    Location {
+                        region: Some(rect),
+                        ..loc
+                    },
+                ));
+            }
+        }
+        ColorModel::Direct {
+            r_bits,
+            g_bits,
+            b_bits,
+            alpha,
+        } => {
+            let unq = collect_points(frame, |_, v| {
+                let c = Rgba8::from_u32(v);
+                crate::context::snap_direct(c, r_bits, g_bits, b_bits, true) != c
+            });
+            if let Some((count, rect)) = unq {
+                out.push(diag(
+                    Severity::Error,
+                    "frame.quantization",
+                    format!("{count} pixel(s) ne sont pas représentables en {r_bits}-{g_bits}-{b_bits} bits"),
+                    Some("réparer : arrondir les couleurs"),
+                    Location {
+                        region: Some(rect),
+                        ..loc
+                    },
+                ));
+            }
+            if !alpha {
+                let partial = collect_points(frame, |_, v| Rgba8::from_u32(v).a != 255);
+                if let Some((count, rect)) = partial {
+                    out.push(diag(
+                        Severity::Error,
+                        "frame.alpha",
+                        format!("{count} pixel(s) ont un alpha partiel alors que ce mode n'a pas de canal alpha"),
+                        Some("réparer : convertir l'alpha en masque binaire (seuil 50 %)"),
+                        Location {
+                            region: Some(rect),
+                            ..loc
+                        },
+                    ));
+                }
+            }
+        }
+    }
+    for c in mode.constraints {
+        for issue in block_issues(*c, ctx, frame, mode.transparency) {
+            out.push(issue.to_diagnostic(ctx, loc));
+        }
+    }
+    out
+}
+
+/// Retourne `(nombre, rectangle englobant)` des pixels satisfaisant `pred`.
+fn collect_points(frame: &Frame, pred: impl Fn(Point, Px) -> bool) -> Option<(usize, Rect)> {
+    let mut count = 0;
+    let (mut x0, mut y0, mut x1, mut y1) = (i32::MAX, i32::MAX, i32::MIN, i32::MIN);
+    for p in frame.size().rect().points() {
+        let Some(v) = frame.pixels.get(p) else {
+            continue;
+        };
+        if pred(p, v) {
+            count += 1;
+            x0 = x0.min(p.x);
+            y0 = y0.min(p.y);
+            x1 = x1.max(p.x);
+            y1 = y1.max(p.y);
+        }
+    }
+    (count > 0).then(|| {
+        (
+            count,
+            Rect::from_corners(Point::new(x0, y0), Point::new(x1, y1)),
+        )
+    })
+}
+
+/// Nature d'une violation de bloc.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BlockProblem {
+    /// Trop de couleurs dans le bloc.
+    TooManyColors {
+        /// Maximum autorisé.
+        max: u8,
+    },
+    /// Couleurs normales et brillantes mélangées (Spectrum).
+    BrightMix,
+}
+
+/// Violation d'une contrainte de bloc.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BlockIssue {
+    /// Code stable du diagnostic.
+    pub code: &'static str,
+    /// Bloc concerné (coordonnées du sprite, rogné à la frame).
+    pub rect: Rect,
+    /// Problème.
+    pub problem: BlockProblem,
+    /// Index logiques présents dans le bloc et leur nombre d'occurrences
+    /// (pixels opaques uniquement), par ordre d'index.
+    pub usage: Vec<(Px, usize)>,
+}
+
+impl BlockIssue {
+    fn to_diagnostic(&self, ctx: &ColorContext, loc: Location) -> Diagnostic {
+        let phys = ctx.mode.color.physical();
+        let names: Vec<String> = distinct_codes(ctx, &self.usage)
+            .into_iter()
+            .map(|c| phys.describe(c))
+            .collect();
+        let (message, suggestion) = match self.problem {
+            BlockProblem::TooManyColors { max } => (
+                format!(
+                    "{} couleurs dans un bloc de {}×{} (maximum {max}) : {}",
+                    names.len(),
+                    self.rect.width,
+                    self.rect.height,
+                    names.join(", ")
+                ),
+                "réduire le bloc à ses couleurs majoritaires (réparation assistée)",
+            ),
+            BlockProblem::BrightMix => (
+                format!(
+                    "couleurs normales et brillantes mélangées dans un bloc d'attributs : {}",
+                    names.join(", ")
+                ),
+                "utiliser une seule luminosité par bloc 8×8 (le noir est neutre)",
+            ),
+        };
+        diag(
+            Severity::Error,
+            self.code,
+            message,
+            Some(suggestion),
+            Location {
+                region: Some(self.rect),
+                ..loc
+            },
+        )
+    }
+}
+
+/// Codes matériels distincts utilisés par `usage` (index invalides ignorés).
+fn distinct_codes(ctx: &ColorContext, usage: &[(Px, usize)]) -> Vec<HwColor> {
+    let mut codes: Vec<HwColor> = usage
+        .iter()
+        .filter_map(|&(i, _)| ctx.codes.get(i as usize).copied())
+        .map(|c| spectrum_normalize(ctx, c))
+        .collect();
+    codes.sort();
+    codes.dedup();
+    codes
+}
+
+/// Le noir brillant (code 8) est le même noir que le code 0 : on les fusionne
+/// pour le décompte des couleurs Spectrum.
+fn spectrum_normalize(ctx: &ColorContext, c: HwColor) -> HwColor {
+    let is_spectrum = ctx
+        .mode
+        .constraints
+        .contains(&Constraint::SpectrumAttributes);
+    if is_spectrum && c.0 == 8 {
+        HwColor(0)
+    } else {
+        c
+    }
+}
+
+/// Analyse une contrainte de bloc sur une frame.
+pub fn block_issues(
+    constraint: Constraint,
+    ctx: &ColorContext,
+    frame: &Frame,
+    transparency: Transparency,
+) -> Vec<BlockIssue> {
+    let block = match constraint {
+        Constraint::ColorsPerBlock { block, .. } => block,
+        Constraint::SpectrumAttributes => Size::new(8, 8),
+    };
+    let size = frame.size();
+    let mut out = Vec::new();
+    for by in (0..size.height).step_by(block.height.max(1) as usize) {
+        for bx in (0..size.width).step_by(block.width.max(1) as usize) {
+            let rect = Rect::new(bx as i32, by as i32, block.width, block.height)
+                .intersect(size.rect())
+                .unwrap_or_default();
+            let mut usage: BTreeMap<Px, usize> = BTreeMap::new();
+            for p in rect.points() {
+                if frame.is_opaque(p, transparency)
+                    && let Some(v) = frame.pixels.get(p)
+                {
+                    *usage.entry(v).or_default() += 1;
+                }
+            }
+            let usage: Vec<(Px, usize)> = usage.into_iter().collect();
+            let codes = distinct_codes(ctx, &usage);
+            match constraint {
+                Constraint::ColorsPerBlock { max, .. } => {
+                    if codes.len() > max as usize {
+                        out.push(BlockIssue {
+                            code: "block.colors",
+                            rect,
+                            problem: BlockProblem::TooManyColors { max },
+                            usage,
+                        });
+                    }
+                }
+                Constraint::SpectrumAttributes => {
+                    if codes.len() > 2 {
+                        out.push(BlockIssue {
+                            code: "spectrum.attr.colors",
+                            rect,
+                            problem: BlockProblem::TooManyColors { max: 2 },
+                            usage,
+                        });
+                    } else {
+                        let brights: Vec<bool> = codes
+                            .iter()
+                            .filter(|c| c.0 & 7 != 0)
+                            .map(|c| spectrum::split_code(c.0).1)
+                            .collect();
+                        if brights.windows(2).any(|w| w[0] != w[1]) {
+                            out.push(BlockIssue {
+                                code: "spectrum.attr.bright",
+                                rect,
+                                problem: BlockProblem::BrightMix,
+                                usage,
+                            });
+                        }
+                    }
+                }
+            }
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::default_palette;
+    use sprite_core::{Ink, Project, Size};
+
+    fn spectrum_project(size: Size) -> Project {
+        let (_, mode) = find_mode("zx-spectrum", "sw-attr8x8").unwrap();
+        Project::new(
+            "t",
+            "zx-spectrum",
+            "sw-attr8x8",
+            default_palette(mode),
+            size,
+            0,
+        )
+        .unwrap()
+    }
+
+    fn fr() -> sprite_core::FrameRef {
+        SpriteRef::new(0, 0).anim(0).frame(0)
+    }
+
+    fn paint(p: &mut Project, x: i32, y: i32, v: Px) {
+        p.frame_mut(fr())
+            .unwrap()
+            .paint(Point::new(x, y), Ink::Color(v), Transparency::Mask);
+    }
+
+    #[test]
+    fn spectrum_two_colours_per_block_ok() {
+        let mut p = spectrum_project(Size::new(16, 8));
+        paint(&mut p, 1, 1, 2); // rouge dans le bloc 0 (avec le noir)
+        paint(&mut p, 9, 1, 4); // vert dans le bloc 1
+        let r = validate_project(&p);
+        assert!(!r.has_errors(), "{:?}", r.diagnostics);
+    }
+
+    #[test]
+    fn spectrum_third_colour_is_located_in_its_block() {
+        let mut p = spectrum_project(Size::new(16, 16));
+        paint(&mut p, 9, 9, 2);
+        paint(&mut p, 10, 9, 4);
+        let r = validate_project(&p);
+        assert_eq!(r.error_count(), 1);
+        let d = &r.diagnostics[0];
+        assert_eq!(d.code, "spectrum.attr.colors");
+        assert_eq!(d.location.region, Some(Rect::new(8, 8, 8, 8)));
+        assert_eq!(d.location.frame, Some(0));
+    }
+
+    #[test]
+    fn spectrum_bright_mix_detected_but_black_is_neutral() {
+        let mut p = spectrum_project(Size::new(8, 8));
+        paint(&mut p, 0, 0, 10); // rouge brillant + noir normal : OK
+        assert!(!validate_project(&p).has_errors());
+        paint(&mut p, 1, 0, 8); // noir brillant : même noir, OK
+        assert!(!validate_project(&p).has_errors());
+        let (_, mode) = find_mode("zx-spectrum", "sw-attr8x8").unwrap();
+        let mut q = Project::new(
+            "t",
+            "zx-spectrum",
+            "sw-attr8x8",
+            default_palette(mode),
+            Size::new(8, 8),
+            7,
+        )
+        .unwrap();
+        paint(&mut q, 0, 0, 10); // rouge brillant + blanc normal : erreur
+        let r = validate_project(&q);
+        assert_eq!(r.diagnostics[0].code, "spectrum.attr.bright");
+    }
+
+    #[test]
+    fn transparent_pixels_do_not_count() {
+        let mut p = spectrum_project(Size::new(8, 8));
+        paint(&mut p, 0, 0, 2);
+        paint(&mut p, 1, 0, 4);
+        assert!(validate_project(&p).has_errors());
+        let f = p.frame_mut(fr()).unwrap();
+        for y in 0..8 {
+            for x in 0..8 {
+                if (x, y) != (0, 0) && (x, y) != (1, 0) {
+                    f.paint(Point::new(x, y), Ink::Erase, Transparency::Mask);
+                }
+            }
+        }
+        // Reste rouge + vert opaques, le noir est devenu transparent : 2 couleurs.
+        assert!(!validate_project(&p).has_errors());
+    }
+
+    #[test]
+    fn spectrum_width_must_be_byte_aligned_and_palette_fixed() {
+        let mut p = spectrum_project(Size::new(12, 8));
+        let r = validate_project(&p);
+        assert!(r.diagnostics.iter().any(|d| d.code == "sprite.size"));
+        p.palettes[0].entries[3] = HwColor(1);
+        let r = validate_project(&p);
+        assert!(r.diagnostics.iter().any(|d| d.code == "palette.fixed"));
+    }
+
+    #[test]
+    fn index_out_of_range_detected() {
+        let (_, mode) = find_mode("c64", "hw-hires").unwrap();
+        let mut p = Project::new(
+            "t",
+            "c64",
+            "hw-hires",
+            default_palette(mode),
+            Size::new(24, 21),
+            0,
+        )
+        .unwrap();
+        p.frame_mut(fr())
+            .unwrap()
+            .paint(Point::new(5, 6), Ink::Color(3), Transparency::Index(0));
+        let r = validate_project(&p);
+        let d = r
+            .diagnostics
+            .iter()
+            .find(|d| d.code == "frame.index-range")
+            .unwrap();
+        assert_eq!(d.location.region, Some(Rect::new(5, 6, 1, 1)));
+    }
+
+    #[test]
+    fn c64_size_is_fixed() {
+        let (_, mode) = find_mode("c64", "hw-multicolor").unwrap();
+        let p = Project::new(
+            "t",
+            "c64",
+            "hw-multicolor",
+            default_palette(mode),
+            Size::new(24, 21),
+            0,
+        )
+        .unwrap();
+        assert!(
+            validate_project(&p)
+                .diagnostics
+                .iter()
+                .any(|d| d.code == "sprite.size")
+        );
+    }
+
+    #[test]
+    fn msx1_sprite_size_is_global() {
+        let (_, mode) = find_mode("msx1", "hw-sprite").unwrap();
+        let mut p = Project::new(
+            "t",
+            "msx1",
+            "hw-sprite",
+            default_palette(mode),
+            Size::new(16, 16),
+            0,
+        )
+        .unwrap();
+        p.sheets[0]
+            .sprites
+            .push(sprite_core::Sprite::new("b", Size::new(16, 16), 0).unwrap());
+        assert!(!validate_project(&p).has_errors());
+        p.sheets[0]
+            .sprites
+            .push(sprite_core::Sprite::new("c", Size::new(8, 8), 0).unwrap());
+        let r = validate_project(&p);
+        assert!(
+            r.diagnostics
+                .iter()
+                .any(|d| d.code == "project.uniform-size")
+        );
+    }
+
+    #[test]
+    fn direct_mode_rules() {
+        let (_, mode) = find_mode("pc-modern", "rgb565").unwrap();
+        let mut p = Project::new(
+            "t",
+            "pc-modern",
+            "rgb565",
+            default_palette(mode),
+            Size::new(4, 4),
+            Rgba8::BLACK.to_u32(),
+        )
+        .unwrap();
+        assert!(!validate_project(&p).has_errors());
+        p.frame_mut(fr())
+            .unwrap()
+            .pixels
+            .set(Point::new(0, 0), Rgba8::new(3, 0, 0, 255).to_u32());
+        p.frame_mut(fr())
+            .unwrap()
+            .pixels
+            .set(Point::new(1, 0), Rgba8::new(0, 0, 0, 100).to_u32());
+        let codes: Vec<_> = validate_project(&p)
+            .diagnostics
+            .iter()
+            .map(|d| d.code)
+            .collect();
+        assert!(codes.contains(&"frame.quantization"));
+        assert!(codes.contains(&"frame.alpha"));
+    }
+
+    #[test]
+    fn planned_machine_is_rejected() {
+        let p = Project::new(
+            "t",
+            "sam-coupe",
+            "mode4",
+            Palette::new("p", vec![]),
+            Size::new(8, 8),
+            0,
+        )
+        .unwrap();
+        assert_eq!(
+            validate_project(&p).diagnostics[0].code,
+            "project.unknown-mode"
+        );
+    }
+
+    #[test]
+    fn location_description() {
+        let p = spectrum_project(Size::new(8, 8));
+        let loc = Location {
+            sprite: Some(SpriteRef::new(0, 0)),
+            anim: Some(0),
+            frame: Some(2),
+            region: Some(Rect::new(8, 0, 8, 8)),
+            ..Location::default()
+        };
+        assert_eq!(
+            loc.describe(Some(&p)),
+            "sprite « sprite1 », animation « défaut », frame 3, zone (8, 0)–(15, 7)"
+        );
+    }
+}

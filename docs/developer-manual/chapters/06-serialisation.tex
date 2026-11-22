@@ -1,0 +1,338 @@
+\chapter{Sérialisation et format de projet}
+\label{chap:serialisation}
+
+Le format de projet natif (niveau A de \crate{sprite-formats}) est implémenté
+dans \fichier{crates/sprite-formats/src/project\_file.rs}. Il conserve
+\emph{toutes} les données éditables --- valeurs sous un masque, couleurs propres,
+événements, notes --- même lorsqu'un export les dégrade.
+
+\section{Enveloppe (version 1)}
+\label{sec:envelope}
+
+Fichier JSON UTF-8, extension conseillée \code{.rsprite}
+(constante \code{EXTENSION}). L'objet racine est une \emph{enveloppe} :
+
+\begin{table}[htbp]
+  \centering
+  \caption{Champs de l'enveloppe du format de projet.}
+  \label{tab:envelope}
+  \begin{tabularx}{\linewidth}{@{}llX@{}}
+    \toprule
+    Champ & Type & Règle \\
+    \midrule
+    \code{format} & chaîne & doit valoir \code{FORMAT\_ID} = \code{"retro-sprite-editor/projet"} ; sinon \code{FormatError::NotAProject} \\
+    \code{version} & entier non signé & version du format ; \code{CURRENT\_VERSION} = 1 ; absente ou non entière : \code{NotAProject} \\
+    \code{generator} & chaîne & informatif (\code{"sprite-formats 0.1.0"}, issu de \code{CARGO\_PKG\_VERSION}) ; ignoré au chargement \\
+    \code{project} & objet & sérialisation serde de \code{sprite\_core::Project} ; absent : \code{Corrupt} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\code{to\_json} produit un JSON indenté et déterministe : l'enveloppe est
+construite par \code{serde\_json::json!}, dont la table de clés est triée
+(\code{serde\_json} sans l'option \code{preserve\_order}), si bien que les clés
+apparaissent par ordre alphabétique. L'ordre des clés n'est pas significatif à
+la lecture.
+
+\begin{lstlisting}[language=Rust,caption={[Doctest de \code{to\_json}/\code{from\_json}]Doctest de \code{to\_json} /
+  \code{from\_json} (\fichier{crates/sprite-formats/src/project\_file.rs}).},
+  label={lst:to-json}]
+use sprite_core::{Palette, Project, Size};
+use sprite_formats::project_file::{from_json, to_json};
+let p = Project::new("démo", "pc-modern", "rgba32", Palette::new("p", vec![]), Size::new(8, 8), 0).unwrap();
+let json = to_json(&p).unwrap();
+assert_eq!(from_json(&json).unwrap(), p);
+\end{lstlisting}
+
+\section{Contenu de \code{project}}
+
+Le contenu est la sérialisation \crate{serde} \cite{serde} dérivée
+(\code{\#[derive(Serialize, Deserialize)]}) des types du noyau ; les noms de
+champs JSON sont donc les noms des champs Rust.
+
+\begin{longtable}{@{}lp{3.6cm}p{7.4cm}@{}}
+  \caption{Champs sérialisés du modèle.}\label{tab:fields}\\
+  \toprule
+  Objet & Champ & Remarque \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Objet & Champ & Remarque \\
+  \midrule
+  \endhead
+  \code{Project} & \code{name}, \code{machine}, \code{mode} & chaînes ; \code{machine}/\code{mode} = identifiants du catalogue \\
+   & \code{palettes}, \code{sheets} & tableaux \\
+   & \code{notes} & omis si vide, défaut \code{""} \\
+  \code{Palette} & \code{name}, \code{entries} & \code{entries} : tableau d'entiers (\code{HwColor} est \code{\#[serde(transparent)]}) \\
+  \code{Sheet} & \code{name}, \code{sprites} & \\
+  \code{Sprite} & \code{name}, \code{size} \{\code{width}, \code{height}\} & \\
+   & \code{origin} \{\code{x}, \code{y}\} & défaut $(0, 0)$ \\
+   & \code{palette} & index, défaut 0 \\
+   & \code{own\_colors} & objet \code{\{"index": code\}}, omis si vide \\
+   & \code{animations} & tableau \\
+  \code{Animation} & \code{name}, \code{frames}, \code{fps} & \code{fps} : flottant \\
+   & \code{loop\_mode} & \code{"Loop"} | \code{"PingPong"} | \code{"Once"}, défaut \code{"Loop"} \\
+   & \code{direction} & \code{"Forward"} | \code{"Reverse"}, défaut \code{"Forward"} \\
+  \code{Frame} & \code{pixels} & raster de \code{Px} \\
+   & \code{mask} & raster de booléens, omis si absent \\
+   & \code{duration\_ms} & omis si absent \\
+   & \code{events} & tableau de chaînes, omis si vide \\
+  \code{Raster} & \code{width}, \code{height}, \code{encoding}, \code{data} & voir section~\ref{sec:raster-encodings} \\
+  \bottomrule
+\end{longtable}
+
+Les variantes d'énumération sont sérialisées par leur nom Rust : renommer une
+variante de \code{LoopMode} ou \code{PlayDirection} est donc une
+\textbf{rupture de format} qui exige une nouvelle version et une migration.
+
+\section{Encodage des rasters}
+\label{sec:raster-encodings}
+
+Les rasters sont sérialisés par une implémentation manuelle de
+\code{Serialize}/\code{Deserialize} (\fichier{crates/sprite-core/src/raster.rs})
+via le trait \code{RasterCodec}. L'objet JSON contient \code{width},
+\code{height}, \code{encoding} et \code{data}, chaîne \textbf{base64 standard}
+(alphabet RFC~4648 avec remplissage \code{=}, moteur
+\code{base64::engine::general\_purpose::STANDARD}).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Encodages de \code{Raster} sur disque.}
+  \label{tab:raster-encodings}
+  \begin{tabularx}{\linewidth}{@{}llX@{}}
+    \toprule
+    \code{encoding} & Type & Disposition des octets décodés \\
+    \midrule
+    \code{"u8"} & \code{Raster<u32>} & 1 octet par pixel, ligne par ligne ; choisi à l'écriture si \emph{toutes} les valeurs sont $\le$ \hex{0xFF} ; longueur $= w \times h$ \\
+    \code{"u32le"} & \code{Raster<u32>} & 4 octets par pixel, \textbf{petit-boutiste} ; longueur $= 4wh$ \\
+    \code{"bits"} & \code{Raster<bool>} & 1 bit par pixel, \textbf{bit de poids fort en premier}, flux continu (les lignes ne sont pas alignées sur l'octet) ; bit à 1 = \code{true} (opaque) ; longueur $= \lceil wh/8 \rceil$ \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+À la lecture, la taille est d'abord vérifiée (non nulle, $\le 8192$), puis le
+base64 décodé, puis la longueur contrôlée par rapport à l'encodage. Un encodage
+inconnu, une longueur incohérente ou un base64 invalide produisent une erreur
+serde, convertie en \code{FormatError::Corrupt} par \code{from\_json} (tests
+\code{corrupted\_json\_is\_rejected} et \code{foreign\_and\_corrupt\_files}).
+
+\subsection{Exemples réels}
+
+Projet Spectrum 8×1 dont tous les pixels valent 1 (bleu), pixels 0 et 7 effacés
+(masque), produit par \code{to\_json} (extrait de la partie \code{frames}) :
+
+\begin{lstlisting}[language=json,caption={Frame masquée (encodages
+  \code{u8} et \code{bits}).},label={lst:json-mask}]
+"frames": [
+  {
+    "mask": {
+      "data": "fg==",
+      "encoding": "bits",
+      "height": 1,
+      "width": 8
+    },
+    "pixels": {
+      "data": "AQEBAQEBAQE=",
+      "encoding": "u8",
+      "height": 1,
+      "width": 8
+    }
+  }
+]
+\end{lstlisting}
+
+\begin{itemize}
+  \item \code{"AQEBAQEBAQE="} décode en \hex{01 01 01 01 01 01 01 01} : huit
+    pixels d'index~1 ;
+  \item \code{"fg=="} décode en \hex{7E} = \texttt{0111\,1110} : pixels 1 à 6
+    opaques, pixels 0 et 7 transparents. Les valeurs sous le masque restent
+    stockées (index~1) : l'effacement est non destructif.
+\end{itemize}
+
+Projet PC \code{rgba32} 2×1 : pixel 0 transparent (\hex{0x00000000}), pixel 1
+\hex{0x12345678} ; une valeur dépasse \hex{0xFF}, l'encodage est donc
+\code{u32le} :
+
+\begin{lstlisting}[language=json,caption={Pixels directs (encodage \code{u32le}).},label={lst:json-u32}]
+"pixels": {
+  "data": "AAAAAHhWNBI=",
+  "encoding": "u32le",
+  "height": 1,
+  "width": 2
+}
+\end{lstlisting}
+
+\code{"AAAAAHhWNBI="} décode en \hex{00 00 00 00 78 56 34 12} : deux mots
+petit-boutistes \hex{0x00000000} et \hex{0x12345678}.
+
+Un projet complet minimal (C64 haute résolution, créé par
+\code{sprite-cli new --machine c64 --mode hw-hires --name Demo}) a la structure
+suivante (la chaîne \code{data} de 504 octets nuls, 672 caractères base64, est
+abrégée) :
+
+\begin{lstlisting}[language=json,caption={Fichier \code{.rsprite} produit par
+  \code{sprite-cli new} (données abrégées).},label={lst:json-full}]
+{
+  "format": "retro-sprite-editor/projet",
+  "generator": "sprite-formats 0.1.0",
+  "project": {
+    "machine": "c64",
+    "mode": "hw-hires",
+    "name": "Demo",
+    "palettes": [ { "entries": [0, 1], "name": "Palette 1" } ],
+    "sheets": [ {
+      "name": "Planche 1",
+      "sprites": [ {
+        "animations": [ {
+          "direction": "Forward",
+          "fps": 8.0,
+          "frames": [ { "pixels": { "data": "AAAA…AAAA", "encoding": "u8",
+                                    "height": 21, "width": 24 } } ],
+          "loop_mode": "Loop",
+          "name": "défaut"
+        } ],
+        "name": "sprite1",
+        "origin": { "x": 0, "y": 0 },
+        "palette": 0,
+        "size": { "height": 21, "width": 24 }
+      } ]
+    } ]
+  },
+  "version": 1
+}
+\end{lstlisting}
+
+\section{Chargement, versionnement et migrations}
+\label{sec:migration}
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{!}{0.62\textheight}{\input{figures/fig-project-load.tex}}
+  \caption[Chargement d'un projet]{Chargement d'un projet : contrôle du format
+    et de la version, migration, désérialisation puis \code{Project::check}.
+    Chaque échec produit une variante précise de \code{FormatError}.}
+  \label{fig:project-load}
+\end{figure}
+
+Politique de versionnement :
+\begin{itemize}
+  \item \textbf{version future} ($> \code{CURRENT\_VERSION}$) : refus explicite
+    \code{FormatError::FutureVersion \{found, supported\}}, avec le message
+    \enquote{projet enregistré au format 7, plus récent que le format 1 géré par
+    cette version : mettez le logiciel à jour} ; jamais d'interprétation
+    hasardeuse (test \code{future\_version\_is\_refused\_explicitly}) ;
+  \item \textbf{version antérieure} : chaîne de migrations \code{migrate}
+    appliquée sur le JSON brut (\code{serde\_json::Value}) \emph{avant}
+    désérialisation, pour que les types Rust ne décrivent que le format
+    courant ;
+  \item \textbf{après chargement}, les invariants structurels sont vérifiés par
+    \code{Project::check} ; un projet incohérent est refusé
+    (\code{Corrupt}), par exemple une frame dont la largeur ne correspond plus au
+    sprite.
+\end{itemize}
+
+Aujourd'hui, seule la version~1 existe : \code{migrate} retourne le JSON tel
+quel pour la version courante et \code{Corrupt("version de format v inconnue
+(première version : 1)")} sinon (version 0).
+
+\subsection{Faire évoluer le format}
+
+Toute modification non rétrocompatible du modèle sérialisé (champ renommé ou
+supprimé, variante renommée, changement de sémantique) impose :
+
+\begin{enumerate}
+  \item d'incrémenter \code{CURRENT\_VERSION} ;
+  \item d'ajouter à \code{migrate} une étape \code{n → n+1} \emph{pure} sur le
+    JSON, puis de rappeler \code{migrate} récursivement ;
+  \item d'ajouter un test de migration à partir d'un \emph{fixture} de
+    l'ancienne version (JSON figé dans le test, pas regénéré) et de conserver le
+    test de refus des versions futures ;
+  \item de mettre à jour la spécification de ce chapitre et le commentaire de
+    module de \fichier{project\_file.rs}.
+\end{enumerate}
+
+Ajouter un champ \emph{optionnel} muni de \code{\#[serde(default)]} ne casse
+pas la lecture des anciens fichiers. En revanche, aucun type du modèle n'utilise
+\code{\#[serde(deny\_unknown\_fields)]} : un exécutable plus ancien qui lirait un
+fichier contenant ce champ l'ignorerait silencieusement et le \emph{perdrait} à
+la sauvegarde suivante. Il est donc recommandé d'incrémenter la version dès
+qu'un nouveau champ porte des données éditables : l'ancien exécutable refusera
+alors explicitement le fichier (\code{FutureVersion}).
+
+\begin{lstlisting}[language=Rust,caption={\textbf{Proposition} (non intégrée
+  au dépôt) : forme d'une migration v1 → v2, vérifiée par compilation et test
+  hors dépôt.},label={lst:migrate-proposal}]
+use serde_json::Value;
+use sprite_formats::FormatError;
+
+/// Version courante (après évolution hypothétique du format).
+pub const CURRENT_VERSION: u64 = 2;
+
+/// Proposition : chaîne de migrations n → n+1 appliquée au JSON brut.
+pub fn migrate(project: Value, from: u64) -> Result<Value, FormatError> {
+    match from {
+        CURRENT_VERSION => Ok(project),
+        1 => migrate(v1_to_v2(project)?, 2),
+        v => Err(FormatError::Corrupt(format!(
+            "version de format {v} inconnue (première version : 1)"
+        ))),
+    }
+}
+
+/// Exemple d'étape : ajoute un champ « tags » vide à chaque sprite.
+fn v1_to_v2(mut project: Value) -> Result<Value, FormatError> {
+    let sheets = project
+        .get_mut("sheets")
+        .and_then(Value::as_array_mut)
+        .ok_or_else(|| FormatError::Corrupt("« sheets » absent".into()))?;
+    for sheet in sheets {
+        if let Some(sprites) = sheet.get_mut("sprites").and_then(Value::as_array_mut) {
+            for s in sprites {
+                if let Some(obj) = s.as_object_mut() {
+                    obj.entry("tags").or_insert_with(|| Value::Array(Vec::new()));
+                }
+            }
+        }
+    }
+    Ok(project)
+}
+\end{lstlisting}
+
+\section{Sauvegarde atomique}
+\label{sec:atomic-save}
+
+\code{save\_project(path, project)} :
+
+\begin{enumerate}
+  \item sérialise le projet (\code{to\_json}) ;
+  \item crée un fichier temporaire \code{.<nom>.tmp-<pid>} \textbf{dans le même
+    répertoire} que la cible (répertoire courant si le chemin n'a pas de
+    parent) ;
+  \item écrit tout le contenu, puis \code{sync\_all} (vidage sur disque) ;
+  \item renomme le temporaire sur la cible (\code{fs::rename}, atomique sur un
+    même système de fichiers) ; en cas d'échec du renommage, le temporaire est
+    supprimé (\enquote{best effort}, commenté dans le code) et l'erreur de
+    renommage est retournée.
+\end{enumerate}
+
+Un fichier existant n'est donc jamais laissé à moitié écrit. Le test
+\code{atomic\_save\_and\_load} écrase un fichier existant puis vérifie qu'aucun
+temporaire ne subsiste. Le répertoire parent n'est pas synchronisé après le
+renommage : en cas de coupure de courant immédiatement après, le système de
+fichiers peut, selon sa journalisation, présenter l'ancienne version --- jamais
+un fichier tronqué.
+
+\section{Autres formats génériques}
+
+\begin{description}[style=nextline]
+  \item[PNG (\code{png\_io})] \code{encode\_png(\&Image)} et
+    \code{decode\_png(bytes)} : RGBA 8 bits, via le crate \code{png} ;
+  \item[Atlas (\code{atlas})] métadonnées JSON
+    \code{"format": "retro-sprite-editor/atlas"}, \code{"version": 1},
+    \code{"generic": true} et TXT tabulé (section~\ref{sec:png-atlas}) ;
+  \item[Import (\code{import})] \code{import\_png(bytes, mode, palette, sprite,
+    \&ImportOptions)} : découpe en cellules, seuil d'alpha (128 par défaut),
+    stratégie de palette \code{MapToCurrent} ou \code{Rebuild} (palettes libres
+    seulement) ; le résultat peut violer les contraintes locales, ce que le
+    validateur signale.
+\end{description}

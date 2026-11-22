@@ -1,0 +1,246 @@
+\chapter{Contribution, limitations et feuille de route}
+\label{chap:contribution}
+
+\section{Procédure de contribution}
+
+\begin{enumerate}
+  \item Lire \fichier{CLAUDE.md}, le cahier d'inception
+    (\fichier{conception/inception.md}) et, pour toute règle matérielle,
+    \fichier{docs/hardware/verification.md}.
+  \item Inspecter l'existant (arborescence, \code{git status},
+    \code{rustc --version}) et ne pas écraser de modifications en cours.
+  \item Travailler par \textbf{tranche fonctionnelle} : le dépôt reste
+    compilable et l'éditeur utilisable à chaque étape.
+  \item Livrer ensemble le code, les tests et la documentation (rustdoc, manuel
+    utilisateur, présent manuel, matrices).
+  \item Avant de proposer la modification : \code{make check} (format, Clippy
+    \code{-D warnings}, tests) et \code{make doc} ; régénérer la matrice
+    (\code{make matrix}) si le catalogue ou les exporteurs ont changé ; compiler
+    les manuels (\code{make manuals}).
+  \item Rapporter fidèlement ce qui a été exécuté et ce qui ne l'a pas été.
+\end{enumerate}
+
+Le dépôt Git ne contient encore aucun commit (branche \code{master} vide) ;
+aucune convention de messages de commit ni de revue n'est donc établie. À
+défaut, un message court à l'impératif, en français, décrivant l'effet
+(\enquote{Ajoute l'export \dots}, \enquote{Corrige l'ordre des bits \dots}) est
+recommandé.
+
+\section{Conventions de code}
+\label{sec:conventions}
+
+Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
+\cite{rust-api-guidelines,rust-book,clippy-book}.
+
+\subsection{Lisibilité et API}
+\begin{itemize}
+  \item \code{snake\_case} pour fonctions, variables et modules ;
+    \code{CamelCase} pour types et traits ; \code{SCREAMING\_SNAKE\_CASE} pour
+    constantes (\code{MAX\_DIMENSION}, \code{CURRENT\_VERSION},
+    \code{GATE\_ARRAY\_CODES}) ;
+  \item fonctions courtes à responsabilité unique, sans abstraction gratuite ;
+  \item \code{Option}/\code{Result} et propagation par \code{?}, erreurs
+    contextualisées ;
+  \item \textbf{pas d'\code{unwrap()} ni d'\code{expect()}} sur une opération
+    faillible en production (Clippy \code{unwrap\_used}/\code{expect\_used} en
+    avertissement, \code{-D warnings} en contrôle) ; autorisés dans les tests ;
+  \item \code{match} exhaustif sur les énumérations matérielles : ajouter une
+    variante doit faire échouer la compilation partout où elle doit être traitée
+    (pas de bras \code{\_ =>} sur \code{Constraint}, \code{ColorModel},
+    \code{Transparency}\dots) ;
+  \item \code{unsafe} interdit (\code{unsafe\_code = "forbid"}) ;
+  \item pas de \code{clone()} inutile ni de copie massive de buffers ; pas de
+    recalcul complet du canevas à chaque mouvement de souris sans nécessité
+    mesurée ;
+  \item itérateurs et types standard quand ils clarifient le code.
+\end{itemize}
+
+\subsection{Erreurs}
+\begin{itemize}
+  \item erreurs structurées distinguant problème utilisateur, corruption de
+    fichier, profil invalide, export non supporté et erreur interne
+    (\code{CoreError}, \code{FormatError}, \code{ConvertError}) ;
+  \item messages d'interface en français qui nomment sprite, frame, bloc ou
+    ligne et proposent une piste (\code{Diagnostic::suggestion}) ;
+  \item \textbf{aucune erreur avalée} (\code{let \_ = \dots}) sans commentaire
+    justifiant la décision (exemple conforme :
+    \code{save\_project}, nettoyage \enquote{best effort} commenté) ;
+  \item interface réactive : pas de tâche longue bloquante dans
+    \code{update}.
+\end{itemize}
+
+\subsection{Documentation du code}
+\begin{itemize}
+  \item tout élément \code{pub} documenté par \code{///} : rôle, paramètres,
+    unités, invariants, conditions d'erreur (section \code{\# Erreurs}) et, si
+    utile, exemple compilable (doctest) ;
+  \item commentaire de module \code{//!} : rôle, choix d'architecture, limites ;
+  \item commenter \emph{pourquoi} une règle matérielle est correcte et citer la
+    clé de référence (\code{[zx-ula]}\dots) ;
+  \item documenter dans chaque encodeur l'ordre des bits et des octets, la
+    disposition mémoire et les conversions de palette ;
+  \item supprimer les commentaires périmés.
+\end{itemize}
+
+\subsection{Matériel et exports}
+\begin{itemize}
+  \item ne jamais supposer que l'index 0 est transparent, ni de l'alpha quand le
+    format n'a qu'un masque ;
+  \item ne pas confondre profondeur de palette et couleurs simultanées,
+    couleurs d'écran et de sprite, taille du sprite et agrandissement, alpha et
+    masque binaire (\fichier{CLAUDE.md} §2.7) ;
+  \item un export natif \emph{échoue proprement} si le sprite n'est pas
+    conforme ; statut de vérification honnête
+    (\code{ExportStatus}, \code{SupportLevel}) ;
+  \item exports déterministes ; aucune donnée tierce incluse.
+\end{itemize}
+
+\section{Procédure : ajouter un outil de dessin}
+\label{sec:ajout-outil}
+
+\begin{enumerate}[label=\textbf{Étape \arabic*.}, leftmargin=*, align=left]
+  \item \textbf{Algorithme dans \crate{sprite-core}.} Ajouter une fonction dans
+    \fichier{crates/sprite-core/src/tools/shapes.rs} (ou un nouveau module de
+    \fichier{tools/}, déclaré dans \fichier{tools/mod.rs}) : pour un tracé, elle
+    retourne des \code{Vec<Point>} \emph{uniques} dans un ordre déterministe
+    (utiliser \code{shapes::dedup}) ; pour une transformation, elle prend
+    \code{\&Frame} et la \code{Transparency} et retourne
+    \code{Result<Frame, CoreError>} sans créer de couleur nouvelle (plus proche
+    voisin). Aucune dépendance graphique, aucune règle matérielle.
+  \item \textbf{Tests de l'algorithme} dans le même fichier : cas simples
+    vérifiés à la main, bornes (points négatifs, hors canevas), symétries, et un
+    test \code{proptest} pour les invariants (unicité des points, appartenance à
+    la boîte englobante, extrémités\dots), comme
+    \code{ellipse\_points\_unique\_and\_in\_box}.
+  \item \textbf{Déclarer l'outil} dans \fichier{crates/sprite-app/src/tools.rs} :
+    variante de \code{Tool} (avec \code{///}), ajout dans \code{Tool::ALL}
+    (ajuster la taille du tableau), \code{label} (avec raccourci éventuel),
+    \code{icon} (case de \fichier{assets/icons.png} via \code{ids} ou
+    pictogramme \code{Glyph}), classement par \code{is\_drag\_shape} ou
+    \code{is\_multi\_click}, réglages dans \code{ToolSettings} et
+    \code{Default}, branche de \code{drag\_shape}/\code{multi\_shape}.
+  \item \textbf{Interactions dans \fichier{canvas.rs}} : traiter l'outil dans
+    \code{press}, \code{drag} et \code{release}. Toute écriture dans la frame
+    passe par \code{Document::begin\_stroke}/\code{stroke\_frame}/\code{end\_stroke}
+    (trait continu) ou par \code{EditorApp::commit\_points} (opération
+    ponctuelle), afin de bénéficier de l'historique et du mode strict ; pour une
+    transformation globale, \code{Document::replace\_frame}. Afficher l'aperçu
+    dans \code{draw\_canvas} (surimpression, sans toucher au projet). Appeler
+    \code{report\_outcome} avec le \code{StrokeOutcome}.
+  \item \textbf{Réglages et raccourcis} : panneau des réglages
+    (\code{tool\_settings\_ui}, \fichier{panels.rs}) et raccourci clavier
+    (\code{EditorApp::shortcuts}, \fichier{app.rs}).
+  \item \textbf{Documentation} : tableaux~\ref{tab:tools-core}
+    et~\ref{tab:tools-app} de ce manuel, chapitre des outils et liste des
+    raccourcis du manuel utilisateur.
+\end{enumerate}
+
+\section{Limitations connues}
+\label{sec:limitations}
+
+\begin{itemize}
+  \item cinq machines éditables (PC moderne, ZX Spectrum, C64 sprites
+    matériels, CPC modes 0/1/2, MSX1 sprites matériels) ; les autres familles du
+    cahier sont \enquote{prévues} et non éditables ;
+  \item pas de sprite composite ni de scène : pas de validation des limites
+    par ligne de balayage ni du nombre de sprites matériels, pas de color clash
+    avec un décor, contraintes de bloc évaluées pour un sprite aligné sur la
+    grille ;
+  \item pas d'agrandissement matériel (×2 C64/MSX) dans le modèle ; FLASH
+    Spectrum non géré ;
+  \item conversion sans rééchantillonnage du ratio de pixel ;
+  \item pas d'export de code source (Rust, C++, Python) ni de routine
+    assembleur ;
+  \item aucune vérification sur émulateur ou matériel réel ;
+  \item interface uniquement en français, chaînes écrites en dur dans le code
+    (pas de mécanisme d'internationalisation) ;
+  \item pas d'intégration continue (section~\ref{sec:ci}).
+\end{itemize}
+
+\section{Écarts constatés entre le code et sa documentation}
+\label{sec:ecarts}
+
+La rédaction de ce manuel a mis en évidence des écarts entre le code et sa
+documentation. Ceux qui suivent ont été \textbf{corrigés} dans le jalon~1
+(avec un test lorsque c'était pertinent) :
+
+\begin{itemize}
+  \item exemple d'identifiant périmé dans la rustdoc de \code{Project::mode}
+    (désormais \code{"sw-attr8x8"}) ;
+  \item variante inutilisée \code{CoreError::CorruptRaster} supprimée ;
+  \item documentation des décodeurs précisée : vecteurs de référence pour tous
+    les encodeurs, décodeur inverse pour les encodages non triviaux (Spectrum,
+    C64, MSX1, octet CPC) ; l'export PC, copie directe, n'a que des vecteurs ;
+  \item suivi des modifications après débordement de capacité :
+    \code{History} mémorise l'état de base (\code{base\_state}, identifiant de
+    la dernière édition sortie) ; test
+    \code{dirty\_after\_capacity\_overflow\_and\_full\_undo} ;
+  \item taille commune des sprites MSX1 : champ
+    \code{HardwareLimits::uniform\_size} et diagnostic
+    \code{project.uniform-size} (test \code{msx1\_sprite\_size\_is\_global}) ;
+  \item doublons de palette en conversion et import : déduplication non
+    consécutive (ordre conservé) ;
+  \item erreurs ignorées dans l'application : les résultats de
+    \code{execute}/\code{replace\_sprite} sont affichés dans la barre d'état,
+    et \code{undo}/\code{redo} signalent une incohérence au lieu de l'ignorer ;
+  \item documents de traçabilité, ADR et \fichier{README} : présents.
+\end{itemize}
+
+Restent ouverts :
+
+\begin{enumerate}
+  \item \textbf{Code de diagnostic inatteignable} :
+    \code{project.mode-not-editable} ne peut pas être produit aujourd'hui (aucun
+    mode \code{Specified} dans une machine implémentée ; les familles prévues
+    n'ont pas de mode et donnent \code{project.unknown-mode}). Il est conservé
+    pour les futurs modes au statut \code{Specified}.
+  \item \textbf{Règle non exercée} : \code{Constraint::ColorsPerBlock} (code
+    \code{block.colors}) n'est utilisée par aucun profil ; elle servira aux
+    modes 8×1 (MSX SCREEN~2, Thomson) et devra alors recevoir ses tests.
+  \item \textbf{Couleur transparente comme couleur de sprite MSX1} : le code
+    physique 0 (\enquote{transparent}) est accepté comme couleur de l'index 1,
+    ce qui rend le sprite invisible sans diagnostic.
+  \item \textbf{\code{unreachable!} dans \fichier{app.rs}} : construction du
+    projet par défaut (taille 32×32 toujours valide) ; à remplacer par une
+    construction infaillible.
+\end{enumerate}
+
+\section{Feuille de route}
+\label{sec:roadmap}
+
+Le prompt de lancement organise le travail en phases ; les phases 0 et 1
+(préparation, MVP PC moderne + Spectrum) et une partie de la phase 2 (C64,
+CPC, MSX1 avec exports vérifiés par vecteurs) sont réalisées. Restent, sans
+préjuger de leur ordre :
+
+\begin{description}[style=nextline]
+  \item[Phase 2 (suite)] profil \textbf{CPC Plus/GX4000} (sprites ASIC
+    16×16, 15 couleurs parmi 4096, agrandissement par sprite
+    \cite{arnold-v}) une fois les spécifications validées ; exemples de lecture
+    et d'affichage sur machine ; validation sur émulateur pour passer des
+    exporteurs à \code{EmulatorVerified}.
+  \item[Phase 3 : composition] \textbf{sprites composites} (superposition de
+    sprites matériels C64/MSX, paires attachées Amiga), \textbf{validation de
+    scène par ligne de balayage} (4 sprites/ligne TMS9918, multiplexage),
+    color clash avec le décor.
+  \item[Phase 3 : machines] SAM Coupé, ZX Spectrum Next, Oric, Thomson,
+    Enterprise, DAI, TI-99/4A (réutilisation du profil TMS9918), MSX2/2+/turbo~R,
+    Amiga OCS/ECS/AGA, Atari ST/STE/Falcon, Archimedes, PC MCGA/VGA ; plusieurs
+    exigent de nouvelles contraintes (cellules 8×1, attributs série Oric, YJK
+    4×1, palettes par ligne).
+  \item[Phase 3 : génération de code] chargeurs Rust, C++ et Python et routines
+    assembleur, avec CPU, assembleur, registres, convention d'appel et tests de
+    compilation (\fichier{CLAUDE.md} §8).
+  \item[Outillage] tests sur émulateur, intégration continue
+    (section~\ref{sec:ci}), conversion des extraits de ce manuel en doctests,
+    tests de la CLI, benchmarks.
+  \item[Interface] internationalisation (extraction des chaînes françaises),
+    agrandissement matériel, rééchantillonnage optionnel du ratio de pixel.
+\end{description}
+
+\begin{remarque}
+\fichier{CLAUDE.md} rappelle de \enquote{ne pas confondre progression de la
+roadmap avec fonctionnalité opérationnelle} : une famille n'est annoncée que
+lorsque son profil est vérifié, éditable, testé positivement et négativement,
+et documenté.
+\end{remarque}

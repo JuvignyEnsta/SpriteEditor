@@ -1,0 +1,155 @@
+\chapter{Machines et modes disponibles}
+\label{chap:machines}
+
+\section{Tableau de support}
+
+Le tableau~\ref{tab:support} est \textbf{généré} à partir du catalogue intégré
+au logiciel par la commande
+\lstinline{sprite-cli matrix --format latex} ; il n'est pas édité à la main et
+reflète donc exactement ce que la version installée sait faire. La version
+Markdown, plus détaillée (type, écran, ratio, taille, contraintes, limites,
+exports), est \fichier{docs/hardware/support-matrix.md}.
+
+\begingroup
+\small
+\setlength{\tabcolsep}{3pt}
+\captionsetup{type=table}
+\caption[Machines et modes (généré)]{Machines et modes : statut de
+  prise en charge (généré par \texttt{sprite-cli matrix --format latex}).
+  \enquote{prévue} = mentionnée par le cahier d'inception, non éditable.}
+\label{tab:support}
+\nopagebreak
+\input{generated/support-table.tex}
+\endgroup
+
+\section{Profils éditables}
+
+Les valeurs ci-dessous proviennent des profils du logiciel ; les références
+et les arbitrages sont tracés dans \fichier{docs/hardware/verification.md}
+\cite{verification}. Aucune vérification sur émulateur ni sur matériel n'a été
+faite.
+
+\subsection{PC moderne (\id{pc-modern})}
+
+Profil sans contrainte matérielle, référence du noyau. Taille de sprite libre
+jusqu'à 4096×4096 (32×32 par défaut), pixels carrés, grille 8×8.
+
+\begin{center}
+\begin{tabular}{@{}lllp{5.2cm}@{}}
+  \toprule
+  Mode & Couleurs & Transparence & Remarque \\
+  \midrule
+  \id{rgba32} & directes 8-8-8 & alpha 8 bits & seul mode à transparence partielle \\
+  \id{rgb24} & directes 8-8-8 & masque 1 bit & 16,7 millions de couleurs \\
+  \id{rgb565} & directes 5-6-5 & masque 1 bit & composantes arrondies sur 5/6/5 bits \\
+  \id{indexed8} & 256 entrées libres (RGB 24 bits) & masque 1 bit & palette initiale de 16 couleurs \\
+  \bottomrule
+\end{tabular}
+\end{center}
+Exports : \id{png-atlas}, \id{pc-raw}.
+
+\subsection{ZX Spectrum (\id{zx-spectrum}) --- 16K, 48K, 128K, +2, +3}
+
+Un seul mode, \id{sw-attr8x8} : sprite \textbf{logiciel} sur l'écran ULA de
+256×192 pixels \cite{wos48k,wiki-zxgfx}.
+\begin{itemize}
+  \item Palette logique \textbf{fixe} de 16 entrées : 0–7 = noir, bleu, rouge,
+    magenta, vert, cyan, jaune, blanc ; 8–15 = les mêmes avec BRIGHT. Le noir
+    brillant est identique au noir : 15 couleurs distinctes. Les valeurs RGB
+    d'affichage (\texttt{D7}/\texttt{FF}) sont une approximation courante des
+    émulateurs, sans effet sur l'export.
+  \item Contrainte : attributs 8×8 (2 couleurs par bloc, BRIGHT commun),
+    vérifiée sur les pixels opaques, sprite supposé aligné sur la grille.
+    FLASH non géré.
+  \item Transparence par masque logiciel optionnel.
+  \item Taille : largeur multiple de 8 (contrainte de l'encodeur aligné sur
+    l'octet), au plus 256×192 ; 16×16 par défaut.
+  \item Exports : \id{png-atlas}, \id{zx-linear}, \id{zx-scr}.
+\end{itemize}
+
+\subsection{Commodore 64 (\id{c64}) --- VIC-II 6567/6569, C64C 8562/8565}
+
+Sprites \textbf{matériels} du VIC-II \cite{c64wiki-sprite,c64wiki-vic} ;
+palette physique de 16 couleurs (valeurs d'affichage \enquote{Pepto}).
+\begin{itemize}
+  \item \id{hw-hires} : 24×21 imposé, 1 bit par pixel ; index 0 transparent
+    (bit 0), index 1 = couleur propre \texttt{\$D027+n} (blanc par défaut) ;
+    grille 8×21.
+  \item \id{hw-multicolor} : 12×21 imposé, pixels doubles (ratio 2:1), paires
+    de bits ; index 0 transparent, 1 = \texttt{\$D025} (partagé), 2 =
+    \texttt{\$D027+n} (propre), 3 = \texttt{\$D026} (partagé) ; grille 4×21.
+  \item Limites (information, non validées) : 8 sprites matériels ; les 8
+    peuvent partager une ligne, au-delà multiplexage logiciel ; agrandissement
+    ×2 horizontal et vertical indépendants (\texttt{\$D01D}/\texttt{\$D017}).
+  \item Exports : \id{png-atlas}, \id{c64-raw}.
+  \item Prévu : sprites logiciels en modes bitmap/caractères.
+\end{itemize}
+
+\subsection{Amstrad CPC (\id{cpc}) --- CPC 464, 664, 6128}
+
+Sprites \textbf{logiciels} sur l'écran du Gate Array
+\cite{cpcwiki-display,cpcwiki-palette,wiki-cpc} ; 27 couleurs, désignées par
+leur numéro firmware $n = 9V + 3R + B$ (chaque composante valant 0, 1 ou 2).
+\begin{center}
+\begin{tabular}{@{}lllll@{}}
+  \toprule
+  Mode & Écran & Encres & Ratio & Largeur du sprite \\
+  \midrule
+  \id{sw-mode0} & 160×200 & 16 parmi 27 & 2:1 & multiple de 2 (16×16 par défaut) \\
+  \id{sw-mode1} & 320×200 & 4 parmi 27 & 1:1 & multiple de 4 (16×16 par défaut) \\
+  \id{sw-mode2} & 640×200 & 2 parmi 27 & 1:2 & multiple de 8 (32×16 par défaut) \\
+  \bottomrule
+\end{tabular}
+\end{center}
+Palette libre (initialisée avec la palette du firmware au démarrage),
+transparence par masque logiciel optionnel. Les modes standard ont 200 lignes ;
+l'\emph{overscan} (CRTC reprogrammé) est prévu. Exports : \id{png-atlas},
+\id{cpc-linear}.
+
+\subsection{MSX1 (\id{msx1}) --- VDP TMS9918A/9928A/9929A}
+
+Un mode, \id{hw-sprite} : sprite \textbf{matériel} monochrome
+\cite{msx-redbook,wiki-tms9918,msxorg-screen}.
+\begin{itemize}
+  \item Taille 8×8 ou 16×16 (commune à tous les sprites sur la machine).
+  \item Index 0 transparent, index 1 = couleur du sprite (attribut, codes 1–15 ;
+    blanc par défaut). Palette physique du TMS9918A (code 0 = transparent).
+  \item Limites (information, non validées) : 32 sprites, au plus 4 par ligne ;
+    agrandissement ×2 global.
+  \item Exports : \id{png-atlas}, \id{msx1-patterns}.
+  \item Prévu : mode logiciel SCREEN~2 (256×192, 2 couleurs par segment 8×1).
+\end{itemize}
+
+\section{Familles prévues}
+
+Les familles suivantes sont citées par le cahier d'inception
+\cite{inception}. Elles apparaissent dans les listes avec la mention
+\enquote{(prévue)} mais n'ont aucune règle d'édition ni aucun export. Les
+informations recueillies pour les préparer, et les corrections apportées au
+cahier, sont consignées dans \fichier{docs/hardware/verification.md}.
+
+\begin{longtable}{@{}p{3.7cm}p{8.4cm}p{3.2cm}@{}}
+  \caption{Familles prévues et principales remarques de vérification}\label{tab:prevues}\\
+  \toprule
+  Famille & Remarque & Sources \\
+  \midrule\endfirsthead
+  \toprule
+  Famille & Remarque & Sources \\
+  \midrule\endhead
+  SAM Coupé & MODE 1 à 4 ; \enquote{259×192} du cahier corrigé en 256×192. & \cite{wiki-sam,worldofsam,sam-techman} \\
+  ZX Spectrum Next & 128 sprites 16×16 (64/128 = nombre de motifs 8/4 bits) ; Layer 2 ; ULA amélioré. & \cite{specnext-sprites,specnext-layer2,specnext-palettes,specnext-video} \\
+  Oric-1 / Atmos & HIRES 240×200, 2 couleurs par cellule 6×1, attributs série. & \cite{oric-defence} \\
+  Thomson TO7, MO5, TO8, TO9 & contraintes 8×1 ; TO8 et TO9 ont les mêmes 8 modes. & \cite{wiki-to7,wiki-mo5,wiki-to8,wiki-to9} \\
+  Enterprise 64/128 & mode attributs en cellules 8×1 (et non 8×8). & \cite{wiki-enterprise,nick-gist} \\
+  DAI & résolution choisie par ligne ; 528×240 non confirmé. & \cite{dai-pcrm} \\
+  TI-99/4A & même VDP que le MSX1. & \cite{wiki-tms9918} \\
+  Amstrad CPC Plus / GX4000 & 16 sprites 16×16 ; le \enquote{mode} est un agrandissement ×1/×2/×4. & \cite{cpcplus-arnold} \\
+  MSX2 & sprites mode 2 : 8 par ligne, une couleur par ligne. & \cite{v9938,msx2-handbook} \\
+  MSX2+ & YJK : 19\,268 couleurs, pas 16 millions. & \cite{grauw-yjk} \\
+  MSX turbo R & pas de 512×512 en 256 couleurs. & \cite{wiki-turbor} \\
+  Amiga OCS/ECS, AGA & 8 sprites de 16 pixels, paires attachées. & \cite{amigaos-sprites,amiga-hrm} \\
+  Atari ST, STE, Falcon & palettes 512 / 4096 / 262\,144 couleurs. & --- \\
+  Acorn Archimedes & 16 registres de palette ; format Sprite RISC OS à étudier. & --- \\
+  PC MCGA / VGA & DAC 18 bits : 262\,144 couleurs, pas 16 millions. & \cite{wiki-mcga,wiki-vga} \\
+  \bottomrule
+\end{longtable}

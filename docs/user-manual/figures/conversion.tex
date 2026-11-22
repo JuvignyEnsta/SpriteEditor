@@ -1,0 +1,12 @@
+% Étapes d'une conversion de machine/mode (crates/sprite-hardware/src/convert.rs).
+\begin{tikzpicture}[font=\footnotesize\sffamily,node distance=4mm,
+    etape/.style={draw,rounded corners=2pt,fill=blue!6,align=left,text width=12.5cm,inner sep=4pt},
+    arr/.style={-{Latex[length=2mm]}}]
+  \node[etape] (a) {\textbf{1. Rendu} de chaque frame en couleurs RGBA et carte d'opacité, dans le mode source.};
+  \node[etape,below=of a] (b) {\textbf{2. Palette cible} : palette imposée (Spectrum) ; registres matériels (C64, MSX1) remplis par les couleurs les plus représentatives (\emph{median cut}) ; palette libre (CPC, PC indexé) : couleurs ramenées à la palette physique puis réduites si nécessaire. Modes directs : pas de palette.};
+  \node[etape,below=of b] (c) {\textbf{3. Taille} adaptée à la règle du mode cible ; canevas étendu ou rogné depuis le coin supérieur gauche.};
+  \node[etape,below=of c] (d) {\textbf{4. Pixels} : couleur autorisée la plus proche ; transparence traduite (masque, index transparent ou alpha).};
+  \node[etape,below=of d] (e) {\textbf{5. Réparation} optionnelle des contraintes de bloc (case « Réparer automatiquement… », utile vers le Spectrum).};
+  \node[etape,below=of e] (f) {\textbf{6. Validation} du projet converti : nombre d'erreurs et d'avertissements affiché avant d'appliquer.};
+  \foreach \u/\v in {a/b,b/c,c/d,d/e,e/f} \draw[arr] (\u) -- (\v);
+\end{tikzpicture}

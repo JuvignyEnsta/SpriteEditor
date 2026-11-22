@@ -1,0 +1,17 @@
+% Décalage d'un octet de bitmap dans l'écran Spectrum (sprite-formats/src/native/spectrum.rs, scr_offset).
+\begin{tikzpicture}[
+    bit/.style={draw, minimum width=0.9cm, minimum height=0.6cm, font=\scriptsize\ttfamily, inner sep=0pt},
+    hdr/.style={font=\tiny\ttfamily}]
+  \foreach \t [count=\i from 0] in {y7,y6,y2,y1,y0,y5,y4,y3,x7,x6,x5,x4,x3} {
+    \pgfmathtruncatemacro{\b}{12-\i}
+    \node[hdr] at (\i*0.9, 0.55) {\b};
+  }
+  \foreach \t/\c [count=\i from 0] in {y7/classhead,y6/classhead,y2/enumhead,y1/enumhead,y0/enumhead,y5/traithead,y4/traithead,y3/traithead,x7/appnode,x6/appnode,x5/appnode,x4/appnode,x3/appnode}
+    \node[bit, fill=\c] at (\i*0.9, 0) {\t};
+  \draw[thick] (-0.45,-0.45) -- (1.35,-0.45) node[midway, below, font=\scriptsize, align=center]{tiers\\(0--2)};
+  \draw[thick] (1.35,-0.45) -- (4.05,-0.45) node[midway, below, font=\scriptsize, align=center]{ligne dans\\le caractère};
+  \draw[thick] (4.05,-0.45) -- (6.75,-0.45) node[midway, below, font=\scriptsize, align=center]{rangée de\\caractères};
+  \draw[thick] (6.75,-0.45) -- (11.25,-0.45) node[midway, below, font=\scriptsize, align=center]{colonne d'octets\\\texttt{x\_byte} = $x/8$};
+  \node[font=\scriptsize\ttfamily, anchor=west] at (-0.45,-1.75)
+    {scr\_offset(x\_byte, y) = ((y \& 0xC0) <{}< 5) | ((y \& 0x07) <{}< 8) | ((y \& 0x38) <{}< 2) | x\_byte};
+\end{tikzpicture}

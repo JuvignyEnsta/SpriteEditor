@@ -1,0 +1,424 @@
+% $ biblatex auxiliary file $
+% $ biblatex bbl format version 3.2 $
+% Do not modify the above lines!
+%
+% This is an auxiliary file used by the 'biblatex' package.
+% This file may safely be deleted. It will be recreated by
+% biber as required.
+%
+\begingroup
+\makeatletter
+\@ifundefined{ver@biblatex.sty}
+  {\@latex@error
+     {Missing 'biblatex' package}
+     {The bibliography requires the 'biblatex' package.}
+      \aftergroup\endinput}
+  {}
+\endgroup
+
+
+\refsection{0}
+  \datalist[entry]{none/global//global/global}
+    \entry{serde}{online}{}
+      \field{sortinit}{7}
+      \field{sortinithash}{108d0be1b1bee9773a1173443802c0a3}
+      \field{labeltitlesource}{title}
+      \field{title}{Serde : serialization framework for Rust}
+      \field{urlday}{22}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://serde.rs/
+      \endverb
+      \verb{url}
+      \verb https://serde.rs/
+      \endverb
+    \endentry
+    \entry{egui}{online}{}
+      \name{author}{1}{}{%
+        {{hash=44e0a472c94c129182f89307a4a031cf}{%
+           family={Ernerfeldt},
+           familyi={E\bibinitperiod},
+           given={Emil},
+           giveni={E\bibinitperiod}}}%
+      }
+      \strng{namehash}{44e0a472c94c129182f89307a4a031cf}
+      \strng{fullhash}{44e0a472c94c129182f89307a4a031cf}
+      \strng{bibnamehash}{44e0a472c94c129182f89307a4a031cf}
+      \strng{authorbibnamehash}{44e0a472c94c129182f89307a4a031cf}
+      \strng{authornamehash}{44e0a472c94c129182f89307a4a031cf}
+      \strng{authorfullhash}{44e0a472c94c129182f89307a4a031cf}
+      \field{sortinit}{8}
+      \field{sortinithash}{a231b008ebf0ecbe0b4d96dcc159445f}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{note}{Crates \texttt{egui} et \texttt{eframe} 0.33}
+      \field{title}{egui : an easy-to-use immediate mode {GUI} in Rust}
+      \field{urlday}{22}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://github.com/emilk/egui
+      \endverb
+      \verb{url}
+      \verb https://github.com/emilk/egui
+      \endverb
+    \endentry
+    \entry{proptest}{online}{}
+      \field{sortinit}{9}
+      \field{sortinithash}{0a5ebc79d83c96b6579069544c73c7d4}
+      \field{labeltitlesource}{title}
+      \field{title}{Proptest -- property testing for Rust}
+      \field{urlday}{22}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://proptest-rs.github.io/proptest/
+      \endverb
+      \verb{url}
+      \verb https://proptest-rs.github.io/proptest/
+      \endverb
+    \endentry
+    \entry{cargo-book}{online}{}
+      \list{organization}{1}{%
+        {The Rust Project}%
+      }
+      \field{sortinit}{1}
+      \field{sortinithash}{4f6aaa89bab872aa0999fec09ff8e98a}
+      \field{labeltitlesource}{title}
+      \field{title}{The Cargo Book -- Workspaces}
+      \field{urlday}{22}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://doc.rust-lang.org/cargo/reference/workspaces.html
+      \endverb
+      \verb{url}
+      \verb https://doc.rust-lang.org/cargo/reference/workspaces.html
+      \endverb
+    \endentry
+    \entry{c64wiki-sprite}{online}{}
+      \list{organization}{1}{%
+        {C64-Wiki}%
+      }
+      \field{sortinit}{1}
+      \field{sortinithash}{4f6aaa89bab872aa0999fec09ff8e98a}
+      \field{labeltitlesource}{title}
+      \field{note}{Clé de profil \texttt{c64-vic}}
+      \field{title}{Sprite}
+      \field{urlday}{22}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://www.c64-wiki.com/wiki/Sprite
+      \endverb
+      \verb{url}
+      \verb https://www.c64-wiki.com/wiki/Sprite
+      \endverb
+    \endentry
+    \entry{wos48k}{online}{}
+      \list{organization}{1}{%
+        {World of Spectrum}%
+      }
+      \field{sortinit}{3}
+      \field{sortinithash}{ad6fe7482ffbd7b9f99c9e8b5dccd3d7}
+      \field{labeltitlesource}{title}
+      \field{note}{Clé de profil \texttt{zx-ula}}
+      \field{title}{{ZX Spectrum 48K} Technical Reference}
+      \field{urlday}{22}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://worldofspectrum.org/faq/reference/48kreference.htm
+      \endverb
+      \verb{url}
+      \verb https://worldofspectrum.org/faq/reference/48kreference.htm
+      \endverb
+    \endentry
+    \entry{wiki-zx-graphic}{online}{}
+      \list{organization}{1}{%
+        {Wikipedia}%
+      }
+      \field{sortinit}{3}
+      \field{sortinithash}{ad6fe7482ffbd7b9f99c9e8b5dccd3d7}
+      \field{labeltitlesource}{title}
+      \field{note}{Clé de profil \texttt{zx-ula}}
+      \field{title}{{ZX Spectrum} graphic modes}
+      \field{urlday}{22}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://en.wikipedia.org/wiki/ZX_Spectrum_graphic_modes
+      \endverb
+      \verb{url}
+      \verb https://en.wikipedia.org/wiki/ZX_Spectrum_graphic_modes
+      \endverb
+    \endentry
+    \entry{c64wiki-vic}{online}{}
+      \list{organization}{1}{%
+        {C64-Wiki}%
+      }
+      \field{sortinit}{3}
+      \field{sortinithash}{ad6fe7482ffbd7b9f99c9e8b5dccd3d7}
+      \field{labeltitlesource}{title}
+      \field{note}{Clé de profil \texttt{c64-vic}}
+      \field{title}{{VIC}}
+      \field{urlday}{22}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://www.c64-wiki.com/wiki/VIC
+      \endverb
+      \verb{url}
+      \verb https://www.c64-wiki.com/wiki/VIC
+      \endverb
+    \endentry
+    \entry{cpcwiki-display}{online}{}
+      \list{organization}{1}{%
+        {CPCWiki (oldwiki)}%
+      }
+      \field{sortinit}{3}
+      \field{sortinithash}{ad6fe7482ffbd7b9f99c9e8b5dccd3d7}
+      \field{labeltitlesource}{title}
+      \field{note}{Clé de profil \texttt{cpc-ga}}
+      \field{title}{Amstrad Whole Memory Guide -- The display system}
+      \field{urlday}{22}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://oldwiki.cpcwiki.eu/index.php/Amstrad_Whole_Memory_Guide_-_The_display_system
+      \endverb
+      \verb{url}
+      \verb https://oldwiki.cpcwiki.eu/index.php/Amstrad_Whole_Memory_Guide_-_The_display_system
+      \endverb
+    \endentry
+    \entry{cpcwiki-palette}{online}{}
+      \list{organization}{1}{%
+        {CPCWiki (oldwiki)}%
+      }
+      \field{sortinit}{3}
+      \field{sortinithash}{ad6fe7482ffbd7b9f99c9e8b5dccd3d7}
+      \field{labeltitlesource}{title}
+      \field{note}{Clé de profil \texttt{cpc-ga}}
+      \field{title}{{CPC} Palette}
+      \field{urlday}{22}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://oldwiki.cpcwiki.eu/index.php/CPC_Palette
+      \endverb
+      \verb{url}
+      \verb https://oldwiki.cpcwiki.eu/index.php/CPC_Palette
+      \endverb
+    \endentry
+    \entry{wiki-cpc}{online}{}
+      \list{organization}{1}{%
+        {Wikipedia}%
+      }
+      \field{sortinit}{3}
+      \field{sortinithash}{ad6fe7482ffbd7b9f99c9e8b5dccd3d7}
+      \field{labeltitlesource}{title}
+      \field{note}{Clé de profil \texttt{cpc-ga}}
+      \field{title}{Amstrad {CPC}}
+      \field{urlday}{22}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://en.wikipedia.org/wiki/Amstrad_CPC
+      \endverb
+      \verb{url}
+      \verb https://en.wikipedia.org/wiki/Amstrad_CPC
+      \endverb
+    \endentry
+    \entry{msx-redbook}{online}{}
+      \list{organization}{1}{%
+        {Copie publiée dans le paquet npm @nataliapc/mcp-openmsx 1.2.13}%
+      }
+      \field{sortinit}{3}
+      \field{sortinithash}{ad6fe7482ffbd7b9f99c9e8b5dccd3d7}
+      \field{labeltitlesource}{title}
+      \field{note}{Clé de profil \texttt{tms9918}}
+      \field{title}{The {MSX} Red Book, chapitre 2 : Video Display Processor}
+      \field{urlday}{22}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://unpkg.com/@nataliapc/mcp-openmsx@1.2.13/resources/book--the-msx-red-book/Chapter2_Video_Display_Processor.md
+      \endverb
+      \verb{url}
+      \verb https://unpkg.com/@nataliapc/mcp-openmsx@1.2.13/resources/book--the-msx-red-book/Chapter2_Video_Display_Processor.md
+      \endverb
+    \endentry
+    \entry{msxorg-screen}{online}{}
+      \list{organization}{1}{%
+        {MSX Resource Center Wiki}%
+      }
+      \field{sortinit}{3}
+      \field{sortinithash}{ad6fe7482ffbd7b9f99c9e8b5dccd3d7}
+      \field{labeltitlesource}{title}
+      \field{note}{Clé de profil \texttt{tms9918}}
+      \field{title}{{SCREEN}}
+      \field{urlday}{22}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://www.msx.org/wiki/SCREEN
+      \endverb
+      \verb{url}
+      \verb https://www.msx.org/wiki/SCREEN
+      \endverb
+    \endentry
+    \entry{wiki-tms9918}{online}{}
+      \list{organization}{1}{%
+        {Wikipedia}%
+      }
+      \field{sortinit}{3}
+      \field{sortinithash}{ad6fe7482ffbd7b9f99c9e8b5dccd3d7}
+      \field{labeltitlesource}{title}
+      \field{note}{Clé de profil \texttt{tms9918}}
+      \field{title}{{TMS9918}}
+      \field{urlday}{22}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://en.wikipedia.org/wiki/TMS9918
+      \endverb
+      \verb{url}
+      \verb https://en.wikipedia.org/wiki/TMS9918
+      \endverb
+    \endentry
+    \entry{arnold-v}{online}{}
+      \list{organization}{1}{%
+        {CPCWiki (oldwiki)}%
+      }
+      \field{sortinit}{3}
+      \field{sortinithash}{ad6fe7482ffbd7b9f99c9e8b5dccd3d7}
+      \field{labeltitlesource}{title}
+      \field{note}{Famille prévue, non implémentée}
+      \field{title}{Arnold {V} Specs Revised (ASIC du {CPC} Plus)}
+      \field{urlday}{22}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://oldwiki.cpcwiki.eu/index.php/Arnold_V_Specs_Revised
+      \endverb
+      \verb{url}
+      \verb https://oldwiki.cpcwiki.eu/index.php/Arnold_V_Specs_Revised
+      \endverb
+    \endentry
+    \entry{specnext-sprites}{online}{}
+      \list{organization}{1}{%
+        {ZX Spectrum Next Wiki}%
+      }
+      \field{sortinit}{3}
+      \field{sortinithash}{ad6fe7482ffbd7b9f99c9e8b5dccd3d7}
+      \field{labeltitlesource}{title}
+      \field{note}{Famille prévue, non implémentée}
+      \field{title}{Sprites}
+      \field{urlday}{22}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://wiki.specnext.dev/Sprites
+      \endverb
+      \verb{url}
+      \verb https://wiki.specnext.dev/Sprites
+      \endverb
+    \endentry
+    \entry{sam-techman}{online}{}
+      \field{sortinit}{3}
+      \field{sortinithash}{ad6fe7482ffbd7b9f99c9e8b5dccd3d7}
+      \field{labeltitlesource}{title}
+      \field{note}{Famille prévue, non implémentée}
+      \field{title}{{SAM} Coupé Technical Manual v3.0}
+      \field{urlday}{22}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://sam.speccy.cz/systech/sam-coupe_tech-man_v3-0.txt
+      \endverb
+      \verb{url}
+      \verb https://sam.speccy.cz/systech/sam-coupe_tech-man_v3-0.txt
+      \endverb
+    \endentry
+    \entry{grauw-v9938}{online}{}
+      \list{organization}{1}{%
+        {MSX Assembly Page (Grauw)}%
+      }
+      \field{sortinit}{3}
+      \field{sortinithash}{ad6fe7482ffbd7b9f99c9e8b5dccd3d7}
+      \field{labeltitlesource}{title}
+      \field{note}{Famille prévue (MSX2), non implémentée}
+      \field{title}{{V9938} Technical Data Book}
+      \field{urlday}{22}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://map.grauw.nl/resources/video/v9938/v9938.xhtml
+      \endverb
+      \verb{url}
+      \verb https://map.grauw.nl/resources/video/v9938/v9938.xhtml
+      \endverb
+    \endentry
+    \entry{grauw-yjk}{online}{}
+      \list{organization}{1}{%
+        {MSX Assembly Page (Grauw)}%
+      }
+      \field{sortinit}{3}
+      \field{sortinithash}{ad6fe7482ffbd7b9f99c9e8b5dccd3d7}
+      \field{labeltitlesource}{title}
+      \field{note}{Famille prévue (MSX2+), non implémentée}
+      \field{title}{{YJK} colour mode}
+      \field{urlday}{22}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://map.grauw.nl/articles/yjk/
+      \endverb
+      \verb{url}
+      \verb https://map.grauw.nl/articles/yjk/
+      \endverb
+    \endentry
+    \entry{amiga-hwsprites}{online}{}
+      \list{organization}{1}{%
+        {AmigaOS Documentation Wiki}%
+      }
+      \field{sortinit}{3}
+      \field{sortinithash}{ad6fe7482ffbd7b9f99c9e8b5dccd3d7}
+      \field{labeltitlesource}{title}
+      \field{note}{Famille prévue, non implémentée}
+      \field{title}{Hardware Sprites}
+      \field{urlday}{22}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://wiki.amigaos.net/wiki/Hardware_Sprites
+      \endverb
+      \verb{url}
+      \verb https://wiki.amigaos.net/wiki/Hardware_Sprites
+      \endverb
+    \endentry
+  \enddatalist
+\endrefsection
+\endinput
+

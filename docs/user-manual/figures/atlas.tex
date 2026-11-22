@@ -1,0 +1,23 @@
+% Disposition de l'atlas PNG (crates/sprite-formats/src/atlas.rs) :
+% une ligne par animation (ordre planche → sprite → animation), frames de gauche
+% à droite, espacement 1 pixel, marge 0, coordonnées en pixels logiques.
+% Exemple : sprite « héros » 16×16 (animations « marche » 4 frames, « saut » 2 frames)
+% puis sprite « pièce » 8×8 (animation « tourne » 3 frames).
+\begin{tikzpicture}[font=\scriptsize\sffamily,x=0.12cm,y=-0.12cm]
+  \newcommand{\cellule}[5]{% x y l h couleur
+    \fill[#5] (#1,#2) rectangle ++(#3,#4);
+    \draw (#1,#2) rectangle ++(#3,#4);
+  }
+  \fill[gray!10] (0,0) rectangle (67,42);
+  \foreach \i in {0,...,3} { \cellule{\i*17}{0}{16}{16}{orange!40} }
+  \foreach \i in {0,1} { \cellule{\i*17}{17}{16}{16}{red!30} }
+  \foreach \i in {0,...,2} { \cellule{\i*9}{34}{8}{8}{yellow!50} }
+  \draw[thick] (0,0) rectangle (67,42);
+  \node[anchor=west] at (69,8) {héros / marche : frames 0 à 3, $y_{\min}=0$};
+  \node[anchor=west] at (69,25) {héros / saut : frames 0 et 1, $y_{\min}=17$};
+  \node[anchor=west] at (69,38) {pièce / tourne : frames 0 à 2, $y_{\min}=34$};
+  \node at (25,8) {(17, 0)};
+  \draw[{Latex[length=1.5mm]}-{Latex[length=1.5mm]}] (16,-2) -- (17,-2);
+  \node[above] at (16.5,-2.5) {1 px};
+  \node[below] at (33.5,42.5) {image 67×42 pixels (largeur = ligne la plus large)};
+\end{tikzpicture}

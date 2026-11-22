@@ -1,0 +1,541 @@
+\chapter{Exports : pipeline et spécifications}
+\label{chap:exports}
+
+Les exports (niveaux B et C de \crate{sprite-formats}) obéissent à
+\fichier{CLAUDE.md} §8 : chaque export déclare son profil, son format et son
+statut de vérification, valide les données et refuse les états incompatibles,
+est \textbf{déterministe} (aucune date ni valeur aléatoire) et documente
+coordonnées, ordre des bits/octets, palettes et masques.
+
+\section{Interface \code{Exporter}}
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/fig-export-classes.tex}}
+  \caption[Interface des exporteurs]{Trait \code{Exporter}, contexte et
+    résultat d'export (\fichier{crates/sprite-formats/src/export.rs}).}
+  \label{fig:export-classes}
+\end{figure}
+
+\code{ExportStatus} est ordonné du moins au plus vérifié : \code{Generic}
+(échange générique, pas un format natif), \code{Experimental} (implémenté, non
+vérifié par vecteurs), \code{TestedByVectors} (vecteurs de référence et décodeur
+inverse), \code{EmulatorVerified}, \code{HardwareVerified}. Les libellés
+français correspondent aux marquages exigés par \fichier{CLAUDE.md} §8
+(\enquote{générique}, \enquote{expérimental}, \enquote{validé par tests
+(vecteurs)}, \enquote{validé par émulateur}, \enquote{validé sur matériel}).
+Aucun exporteur n'a dépassé \code{TestedByVectors}.
+
+\section{Pipeline \code{run\_export}}
+\label{sec:run-export}
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{!}{0.66\textheight}{\input{figures/fig-export-pipeline.tex}}
+  \caption[Pipeline d'export]{Pipeline de \code{run\_export} : recherche de
+    l'exporteur, compatibilité, validation, refus des exports natifs non
+    conformes, encodage, manifeste.}
+  \label{fig:export-pipeline}
+\end{figure}
+
+Tous les exports, de l'application comme de la CLI, passent par
+\code{run\_export(project, exporter\_id, scope)}. Un exporteur
+\emph{natif} (\code{is\_native()}, vrai pour tout statut autre que
+\code{Generic}) refuse un projet comportant une erreur de conformité ; l'erreur
+\code{FormatError::NotCompliant \{count, first\}} contient le nombre d'erreurs et
+la première, localisée par \code{Location::describe}. Un export générique reste
+possible mais le manifeste porte une ligne \code{ATTENTION} (test
+\code{native\_export\_refused\_when\_not\_compliant}).
+
+\subsection{Manifeste}
+
+\code{run\_export} ajoute toujours un fichier \code{<base>.manifest.txt}. Exemple
+réel produit par \code{sprite-cli export demo.rsprite --format c64-raw} pour un
+projet C64 haute résolution d'une frame :
+
+\begin{lstlisting}[language={},caption={Manifeste d'un export \code{c64-raw}.},label={lst:manifest}]
+# Manifeste d'export — éditeur de sprites rétro 0.1.0
+projet      : Demo
+machine     : Commodore 64 (c64)
+modèles     : C64 (VIC-II 6567/6569), C64C (8562/8565)
+mode        : Sprite matériel haute résolution 24×21 (hw-hires)
+type        : sprite matériel
+exporteur   : C64 : blocs de sprites VIC-II (64 octets) (c64-raw)
+statut      : validé par tests (vecteurs)
+
+## Format
+Un bloc de 64 octets par frame (21 lignes × 3 octets + 1 octet 00), à placer
+à une adresse multiple de 64 de la banque VIC ; pointeur de sprite =
+adresse/64. [...]
+
+## Contenu
+  frame #0   sprite1/défaut/0                 décalage      0 (0x0000), 64 octets
+couleurs du sprite « sprite1 » :
+    index   0 → n° 0 noir
+    index   1 → n° 1 blanc
+index 0 = transparent ; la couleur propre est à écrire dans $D027+n.
+
+## Licence
+Les données exportées appartiennent à l'auteur du projet. Aucun code tiers n'est inclus.
+\end{lstlisting}
+
+\subsection{Registre des exporteurs}
+
+\begin{longtable}{@{}p{2.6cm}p{4.4cm}p{8.4cm}@{}}
+  \caption{Exporteurs enregistrés dans \code{exporters()}.}\label{tab:exporters}\\
+  \toprule
+  Identifiant & Modes & Fichiers produits (\code{base} = nom du projet ou du sprite, assaini) \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Identifiant & Modes & Fichiers produits \\
+  \midrule
+  \endhead
+  \code{png-atlas} & tout mode éditable & \code{base.png}, \code{base.txt}, \code{base.json} ; statut \code{Generic} \\
+  \code{pc-raw} & \code{pc-modern/*} & \code{base.rgba} | \code{.rgb} | \code{.rgb565} | \code{.idx} ; \code{base.mask} si \code{Transparency::Mask} ; \code{base.pal} (JASC-PAL) en \code{indexed8} \\
+  \code{zx-linear} & \code{zx-spectrum/sw-attr8x8} & \code{base\_<sprite>.zxs} par sprite \\
+  \code{zx-scr} & \code{zx-spectrum/sw-attr8x8} & \code{base\_<sprite>\_<anim>\_<frame>.scr} par frame (6912 octets) \\
+  \code{c64-raw} & \code{c64/hw-hires}, \code{hw-multicolor} & \code{base.spr} (64 octets par frame) \\
+  \code{cpc-linear} & \code{cpc/sw-mode0..2} & \code{base\_<sprite>.cpcs} par sprite, \code{base\_palette.bas}, \code{base\_palette.txt} \\
+  \code{msx1-patterns} & \code{msx1/hw-sprite} & \code{base.pat} \\
+  \bottomrule
+\end{longtable}
+
+Les noms de fichiers sont assainis par \code{native::sanitize} (ASCII
+alphanumérique, \code{-}, \code{\_} ; voyelles accentuées françaises
+désaccentuées ; autres caractères remplacés par \code{\_}). Les frames sont
+parcourues dans l'ordre planche → sprite → animation → frame
+(\code{native::scoped\_frames}), et les manifestes donnent le décalage de chaque
+frame dans le fichier.
+
+\section{Formats natifs}
+
+La figure~\ref{fig:byte-layouts} résume les dispositions de bits. Tous les
+exemples hexadécimaux qui suivent sont \textbf{copiés de tests unitaires qui
+passent} (\code{cargo test --workspace}, 22 novembre 2026) ; le nom du test est
+indiqué entre parenthèses.
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/fig-byte-layouts.tex}}
+  \caption[Dispositions de bits des encodeurs]{Dispositions de bits des
+    encodeurs natifs ; chaque ligne représente un octet, bit 7 à gauche.}
+  \label{fig:byte-layouts}
+\end{figure}
+
+\subsection{ZX Spectrum : sprite linéaire \code{.zxs}}
+\label{sec:zx-linear}
+
+Référence \code{[zx-ula]} \cite{wos48k}. Module
+\fichier{native/spectrum.rs}. Largeur multiple de 8 obligatoire
+(\code{FormatError::Unsupported} sinon).
+
+Pour chaque frame :
+\begin{enumerate}
+  \item \textbf{lignes de pixels} de haut en bas ; pour chaque ligne, les
+    $w/8$ colonnes d'octets de gauche à droite ; pour chaque colonne :
+    \emph{octet de masque puis octet graphique} si le sprite est masqué, sinon
+    octet graphique seul ;
+  \item \textbf{attributs} : un octet par bloc 8×8, rangée par rangée
+    ($\lceil h/8 \rceil \times w/8$ octets).
+\end{enumerate}
+
+Bit 7 = pixel de gauche. Graphique : 1 = encre, 0 = papier. Masque (convention
+AND/OR) : \textbf{1 = pixel transparent}, affichage typique
+\code{écran = (écran AND masque) OR graphique}. Taille d'une frame
+(\code{encoded\_len}) :
+\[
+  \frac{w}{8}\cdot h \cdot (2 \text{ si masqué, sinon } 1) + \frac{w}{8}\cdot\left\lceil \frac{h}{8}\right\rceil .
+\]
+Un sprite est \enquote{masqué} si au moins une de ses frames possède un masque
+(\code{sprite\_is\_masked}).
+
+\paragraph{Choix de l'attribut} (\code{derive\_attr}), parmi les couleurs
+\emph{opaques} du bloc, de façon déterministe :
+\begin{itemize}
+  \item deux couleurs : papier = la plus fréquente (égalité : plus petit
+    numéro), encre = l'autre ;
+  \item une couleur : encre = cette couleur, papier = noir ;
+  \item bloc entièrement transparent : \hex{0x07} (encre 7, papier 0 ; non
+    significatif : une routine ne devrait pas réécrire cet attribut) ;
+  \item BRIGHT = luminosité des couleurs non noires (0 si noir seul) ;
+    FLASH toujours 0 ;
+  \item plus de deux couleurs ou luminosités mélangées :
+    \code{FormatError::NotCompliant} (test \code{non\_compliant\_block\_is\_refused}).
+\end{itemize}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Vecteurs de référence Spectrum (\fichier{native/spectrum.rs}).}
+  \label{tab:vec-zx}
+  \begin{tabularx}{\linewidth}{@{}Xl@{}}
+    \toprule
+    Entrée & Octets attendus \\
+    \midrule
+    8×8, quatre pixels rouge brillant (index 10) en haut à gauche, reste noir, sans masque (\code{reference\_vector\_unmasked}) & \hex{F0 00 00 00 00 00 00 00 42} \\
+    8×1 bleu (index 1), pixels 0 et 7 effacés, masqué (\code{reference\_vector\_masked}) & \hex{81 7E 01} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Lecture du premier vecteur : la ligne 0 vaut \hex{F0} (pixels 0--3 à l'encre),
+les sept lignes suivantes \hex{00} ; papier = noir (60 pixels), encre = rouge
+(4 pixels), BRIGHT = 1, d'où l'attribut
+\texttt{0\,1\,000\,010} = \hex{0x42}. Second vecteur : masque \hex{81}
+(pixels 0 et 7 transparents), graphique \hex{7E}, attribut \hex{01} (une seule
+couleur : encre bleue, papier noir). \code{decode\_frame} est le décodeur
+inverse ; il retourne \code{None} pour un pixel transparent et sinon le code
+$\mathit{BRIGHT}\times 8 + \mathit{couleur}$. Le test de propriété
+\code{encode\_decode\_roundtrip} vérifie, sur des frames aléatoires conformes,
+la longueur, l'opacité et la couleur affichée de chaque pixel.
+
+\subsection{ZX Spectrum : écran \code{.SCR}}
+
+Image mémoire de l'écran à charger en 16384 : 6144 octets de bitmap entrelacé
+(\code{SCR\_SIZE} = 6912 au total) puis 768 octets d'attributs. La frame est
+placée en $(0, 0)$ ; elle doit tenir dans 256×192. Les octets de bitmap sont
+ceux de l'encodage linéaire sans masque, replacés par \code{scr\_offset} ; les
+pixels transparents valent papier. Les blocs non couverts \emph{ou sans pixel
+opaque} gardent l'attribut \hex{0x38} (papier blanc, encre noire, valeur après
+\code{CLS}).
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/fig-scr-address.tex}}
+  \caption[Adresse d'un octet de l'écran Spectrum]{Décalage (relatif à 16384)
+    d'un octet de bitmap de l'écran Spectrum : tiers entrelacés.}
+  \label{fig:scr-address}
+\end{figure}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Vecteurs \code{.SCR} (tests \code{scr\_addresses} et \code{scr\_layout}).}
+  \label{tab:vec-scr}
+  \begin{tabularx}{\linewidth}{@{}Xl@{}}
+    \toprule
+    Appel / donnée & Résultat \\
+    \midrule
+    \code{scr\_offset(0, 0)} & 0 \\
+    \code{scr\_offset(0, 1)} & 256 \\
+    \code{scr\_offset(0, 8)} & 32 \\
+    \code{scr\_offset(31, 63)} & 2047 \\
+    \code{scr\_offset(0, 64)} & 2048 \\
+    \code{scr\_offset(0, 191)} & 6112 \\
+    frame 8×16, pixels cyan (index 5) en (0,1) et (0,9) : \code{scr[256]}, \code{scr[288]} & \hex{0x80}, \hex{0x80} \\
+    attribut du bloc (0,0) : \code{scr[6144]} & \hex{0x05} (encre cyan, papier noir) \\
+    bloc non couvert : \code{scr[6145]} & \hex{0x38} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Commodore 64 : blocs VIC-II \code{.spr}}
+\label{sec:c64-format}
+
+Référence \code{[c64-vic]} \cite{c64wiki-sprite,c64wiki-vic}. Module
+\fichier{native/c64.rs}. Chaque frame produit un bloc de \textbf{64 octets} :
+21 lignes × 3 octets (63 octets) puis un octet \hex{00}. Le bloc se copie tel
+quel à une adresse multiple de 64 de la banque VIC (pointeur = adresse/64). Les
+registres de couleur ne font pas partie du bloc : ils sont listés dans le
+manifeste.
+
+\begin{itemize}
+  \item haute résolution (24×21) : 1 bit par pixel, bit 7 du premier octet
+    d'une ligne = pixel de gauche ;
+  \item multicolore (12×21) : 2 bits par pixel, paire de bits 7--6 = pixel de
+    gauche ; la paire vaut l'index logique (\code{00} transparent, \code{01}
+    \code{\$D025}, \code{10} \code{\$D027+n}, \code{11} \code{\$D026}) ; le bit
+    du sprite doit être à 1 dans \code{\$D01C} ;
+  \item octet et décalage d'un pixel $(x, y)$ : \code{byte = y·3 + x / ppb},
+    \code{shift = 8 − bits·(x mod ppb + 1)} avec \code{ppb} = 8/bits ;
+  \item taille autre que 24×21 / 12×21 : \code{Unsupported} ; index supérieur à 1
+    (haute résolution) ou 3 (multicolore) : \code{NotCompliant}.
+\end{itemize}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Vecteurs C64 (\fichier{native/c64.rs}).}
+  \label{tab:vec-c64}
+  \begin{tabularx}{\linewidth}{@{}Xl@{}}
+    \toprule
+    Entrée & Octets attendus \\
+    \midrule
+    hires : ligne 0 entièrement à 1, pixel (0, 1) et pixel (23, 20) à 1 (\code{hires\_reference\_vector}) & \code{b[0..4]} = \hex{FF FF FF 80}, \code{b[62]} = \hex{01}, \code{b[63]} = \hex{00} \\
+    multicolore : ligne 0 = index 1, 2, 3, 0 (\code{multicolor\_reference\_vector}) & \code{b[0]} = \texttt{0b01\_10\_11\_00} = \hex{0x6C} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\code{decode\_sprite} est le décodeur inverse ; le test de propriété
+\code{roundtrip} vérifie l'aller-retour pour les deux modes. Le test
+\code{c64\_export\_size} vérifie qu'un sprite de deux frames donne 128 octets.
+
+\subsection{Amstrad CPC : octets écran \code{.cpcs}}
+\label{sec:cpc-format}
+
+Référence \code{[cpc-ga]} \cite{cpcwiki-display,cpcwiki-palette}. Module
+\fichier{native/cpc.rs}. Codage d'un octet par le Gate Array :
+
+\begin{table}[htbp]
+  \centering
+  \caption{Codage des octets écran CPC (\code{CpcMode::bit\_positions}).}
+  \label{tab:cpc-bits}
+  \begin{tabularx}{\linewidth}{@{}llX@{}}
+    \toprule
+    Mode & Pixels/octet & Bits d'encre → bits de l'octet \\
+    \midrule
+    0 & 2 & pixel gauche : b0→7, b1→3, b2→5, b3→1 ; pixel droit : b0→6, b1→2, b2→4, b3→0 \\
+    1 & 4 & pixel $k$ : b0→$7-k$, b1→$3-k$ \\
+    2 & 8 & pixel $k$ : b0→$7-k$ \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Pour chaque frame : lignes de haut en bas, octets de gauche à droite ($w$ /
+pixels par octet octets par ligne). Si le sprite est masqué, chaque octet de
+données est \textbf{précédé} de son octet de masque, dont tous les bits d'un
+pixel transparent valent 1 (\code{écran = (écran AND masque) OR données}) ; les
+données d'un pixel transparent valent 0. Les lignes sont \textbf{consécutives} :
+la routine d'affichage doit passer d'une ligne écran à la suivante
+(\code{+\&800}, avec retour de \code{\&3FB0} en fin de rangée de caractères en
+configuration standard). Largeur non multiple du nombre de pixels par octet :
+\code{Unsupported} ; encre supérieure à 15/3/1 : \code{NotCompliant}.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Vecteurs CPC (\fichier{native/cpc.rs}).}
+  \label{tab:vec-cpc}
+  \begin{tabular}{@{}lll@{}}
+    \toprule
+    Test & Entrée (encres, pixel gauche d'abord) & Octet(s) \\
+    \midrule
+    \code{mode0\_reference\_vectors} & \code{[1, 0]} & \hex{80} \\
+     & \code{[0, 1]} & \hex{40} \\
+     & \code{[2, 0]} & \hex{08} \\
+     & \code{[4, 0]} & \hex{20} \\
+     & \code{[8, 0]} & \hex{02} \\
+     & \code{[15, 15]} & \hex{FF} \\
+     & \code{[0, 8]} & \hex{01} \\
+    \code{mode1\_reference\_vectors} & \code{[1, 0, 0, 0]} & \hex{80} \\
+     & \code{[2, 0, 0, 0]} & \hex{08} \\
+     & \code{[1, 1, 1, 1]} & \hex{F0} \\
+     & \code{[2, 2, 2, 2]} & \hex{0F} \\
+     & \code{[0, 0, 0, 3]} & \hex{11} \\
+    \code{mode2\_reference\_vectors} & \code{[1, 0, 0, 0, 0, 0, 0, 1]} & \hex{81} \\
+    \code{masked\_frame} & mode 1, 4×1 d'encre 3, pixel 1 effacé, masqué & \hex{44 BB} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Lecture du dernier vecteur : masque \hex{44} = bits 6 et 2, ceux du pixel 1 en
+mode 1 ; données \hex{BB} = pixels d'encre 3, 0, 3, 3. \code{decode\_byte} est
+le décodeur inverse d'un octet ; le test de propriété \code{byte\_roundtrip}
+vérifie \code{encode\_byte(decode\_byte(b)) == b} pour tout octet et tout mode.
+
+\paragraph{Palette.} L'exporteur \code{cpc-linear} écrit, pour le premier sprite
+exporté, \code{base\_palette.bas} (Locomotive BASIC, lignes séparées par CR LF :
+\code{10 MODE n}, puis \code{20 INK 0,<firmware>}, \code{30 INK 1,\dots}) et
+\code{base\_palette.txt} (encre, numéro firmware, code Gate Array issu de
+\code{GATE\_ARRAY\_CODES}, par exemple firmware 0 → \code{\&54}).
+
+\subsection{MSX1 : motifs TMS9918 \code{.pat}}
+\label{sec:msx-format}
+
+Référence \code{[tms9918]} \cite{msx-redbook,wiki-tms9918}. Module
+\fichier{native/msx1.rs}. 8×8 : 8 octets, un par ligne, bit 7 = pixel de
+gauche. 16×16 : 32 octets = 4 blocs de 8 octets dans l'ordre
+\textbf{haut-gauche, bas-gauche, haut-droit, bas-droit}
+(figure~\ref{fig:msx-quadrants}). Bit 1 = couleur du sprite (index logique 1),
+bit 0 = transparent ; un index supérieur à 1 donne \code{NotCompliant}. La
+couleur (code 1--15) est un attribut du plan, listée dans le manifeste avec le
+numéro de motif (décalage/8 ; un motif 16×16 a un numéro multiple de 4).
+
+\begin{figure}[htbp]
+  \centering
+  \input{figures/fig-msx-quadrants.tex}
+  \caption[Ordre des quadrants d'un motif MSX1 16×16]{Ordre des quadrants
+    d'un motif TMS9918 16×16 et vecteur de référence.}
+  \label{fig:msx-quadrants}
+\end{figure}
+
+Vecteur \code{quadrant\_order\_reference\_vector} : ligne 0 du quadrant
+haut-droit entièrement à 1 et pixel (0, 8) à 1 donnent \code{b[0]} = \hex{00},
+\code{b[8]} = \hex{80}, \code{b[16]} = \hex{FF}, \code{b[24]} = \hex{00}.
+\code{decode\_pattern} est le décodeur inverse (test
+\code{roundtrip\_and\_errors}).
+
+\subsection{PC moderne : données brutes}
+\label{sec:pc-format}
+
+Module \fichier{native/pc.rs}. Lignes de haut en bas, pixels de gauche à
+droite, frames concaténées.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Dispositions PC (\code{PcLayout}).}
+  \label{tab:pc-layouts}
+  \begin{tabularx}{\linewidth}{@{}lllX@{}}
+    \toprule
+    Mode & Fichier & Octets/pixel & Disposition \\
+    \midrule
+    \code{rgba32} & \code{.rgba} & 4 & R, G, B, A \\
+    \code{rgb24} & \code{.rgb} & 3 & R, G, B \\
+    \code{rgb565} & \code{.rgb565} & 2 & mot petit-boutiste \texttt{RRRRRGGG GGGBBBBB} (bit 15 = R4) \\
+    \code{indexed8} & \code{.idx} & 1 & index de palette \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\code{rgb565(c) = ((r >{}> 3) <{}< 11) | ((g >{}> 2) <{}< 5) | (b >{}> 3)}.
+Masque (\code{.mask}) : 1 octet par pixel, \hex{00} transparent, \hex{FF}
+opaque. Palette des modes indexés : fichier texte JASC-PAL (\code{JASC-PAL},
+\code{0100}, nombre d'entrées, puis \code{R G B} décimaux par ligne, séparateur
+CR LF), à partir de la palette du premier sprite exporté.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Vecteurs PC (\code{reference\_vectors}, \fichier{native/pc.rs} ;
+    \code{pc\_modern\_workflow\_with\_alpha}, \fichier{tests/workflow.rs}).}
+  \label{tab:vec-pc}
+  \begin{tabularx}{\linewidth}{@{}Xl@{}}
+    \toprule
+    Entrée & Sortie \\
+    \midrule
+    \code{rgb565(rgb(255, 0, 0))} & \hex{0xF800} \\
+    \code{rgb565(rgb(0, 255, 0))} & \hex{0x07E0} \\
+    \code{rgb565(rgb(0, 0, 255))} & \hex{0x001F} \\
+    pixel rouge en \code{Rgb565} & octets \hex{00 F8} (petit-boutiste) \\
+    pixel rouge en \code{Rgba32} & \hex{FF 00 00 FF} \\
+    \code{jasc\_pal(\&[HwColor(0x102030)])} & \texttt{"JASC-PAL\textbackslash r\textbackslash n0100\textbackslash r\textbackslash n1\textbackslash r\textbackslash n16 32 48\textbackslash r\textbackslash n"} \\
+    segment rouge $\alpha = 128$ en \code{rgba32} ; pixel hors segment & \hex{FF 00 00 80} ; \hex{00 00 00 00} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{remarque}
+Contrairement à ce qu'affirme le commentaire de module de
+\fichier{native/mod.rs} (\enquote{chaque encodeur possède un décodeur
+inverse}), \fichier{native/pc.rs} ne contient pas de décodeur : la vérification
+des exports PC repose uniquement sur des vecteurs (voir
+section~\ref{sec:ecarts}).
+\end{remarque}
+
+\subsection{Atlas PNG générique}
+\label{sec:png-atlas}
+
+Module \fichier{atlas.rs}, exporteur \code{png-atlas} (statut
+\code{Generic}). Disposition stable :
+\begin{itemize}
+  \item une \textbf{ligne par animation}, dans l'ordre planche → sprite →
+    animation ; frames de gauche à droite dans l'ordre de lecture ;
+  \item marge \code{margin} autour de l'atlas, espacement \code{spacing} entre
+    cellules et entre lignes (\code{AtlasOptions::default()} : marge 0,
+    espacement 1) ; hauteur d'une ligne = hauteur du sprite ; largeur = ligne
+    la plus large ;
+  \item coordonnées en \textbf{pixels logiques} (aucun ratio appliqué),
+    origine en haut à gauche ; pixels transparents à alpha 0 ;
+  \item TXT : en-têtes commentés \code{\#} puis une ligne par frame, champs
+    séparés par des tabulations : \code{sprite animation frame x\_min y\_min
+    largeur hauteur origine\_x origine\_y fps boucle sens duree\_ms evenements}
+    (\code{-} si absent ; champs contenant un blanc entre guillemets) ;
+  \item JSON : \code{format}, \code{version}, \code{generic: true},
+    \code{project}, \code{machine}, \code{mode}, \code{image},
+    \code{coordinates} et \code{layout} (entrées \code{AtlasEntry}).
+\end{itemize}
+
+Le test d'intégration \code{spectrum\_full\_workflow} vérifie qu'un sprite
+16×16 de deux frames à 12 images/s donne une image 33×16 et la ligne TXT
+\verb|sprite1\tdéfaut\t1\t17\t0\t16\t16\t0\t0\t12\tboucle\tavant| (seconde
+frame en $x = 17$).
+
+\section{Procédure : ajouter un exporteur}
+\label{sec:ajout-exporteur}
+
+\begin{enumerate}[label=\textbf{Étape \arabic*.}, leftmargin=*, align=left]
+  \item \textbf{Documenter le format} dans le commentaire de module d'un
+    nouveau fichier \fichier{crates/sprite-formats/src/native/<machine>.rs} :
+    référence \code{[clé]}, ordre des bits et des octets, disposition mémoire,
+    convention de masque et de palette, prérequis d'affichage. Déclarer le
+    module dans \fichier{native/mod.rs}.
+  \item \textbf{Écrire l'encodeur et son décodeur inverse} : fonctions pures
+    (\code{encode\_\dots(\&Frame, \dots) -> Result<Vec<u8>, FormatError>} et
+    \code{decode\_\dots}). L'encodeur revérifie ses préconditions et retourne
+    \code{Unsupported} (taille, largeur) ou \code{NotCompliant} (donnée non
+    représentable) au lieu de produire des octets faux.
+  \item \textbf{Écrire les vecteurs de référence} : quelques octets calculés
+    \emph{à la main} depuis la documentation matérielle (pas depuis la sortie de
+    l'encodeur), comparés octet par octet ; un test de propriété (proptest)
+    encode → décode ; un test négatif par précondition.
+  \item \textbf{Implémenter \code{Exporter}} dans \fichier{export.rs} :
+    \code{id} stable (utilisé par la CLI), \code{name} et \code{description}
+    en français (la description est recopiée dans le manifeste), \code{supports}
+    sur les identifiants de machine/mode, \code{status} honnête, \code{export}
+    qui parcourt \code{scoped\_frames(ctx.project, \&ctx.sprites)} et remplit
+    \code{ExportOutput::manifest} (décalages, couleurs, registres).
+  \item \textbf{Enregistrer l'exporteur} dans la liste de \code{exporters()}.
+    Le test \code{every\_editable\_mode\_has\_png\_and\_a\_native\_exporter}
+    exécute alors automatiquement l'export sur un projet par défaut de chaque
+    mode supporté et vérifie le manifeste et le \textbf{déterminisme} (deux
+    exports identiques).
+  \item \textbf{Choisir le statut} : \code{Experimental} tant que vecteurs et
+    décodeur manquent ; \code{TestedByVectors} ensuite ;
+    \code{EmulatorVerified}/\code{HardwareVerified} uniquement après une
+    vérification réelle, documentée (émulateur et version, procédure). Passer le
+    mode à \code{SupportLevel::NativeExport} si c'est son premier export natif
+    vérifié.
+  \item \textbf{Régénérer la matrice} (\code{make matrix}) : la colonne
+    \enquote{Exports} est calculée depuis \code{exporters()}.
+  \item \textbf{Documenter} : section du présent chapitre (format, vecteurs
+    copiés des tests), manuel utilisateur (chapitre exports).
+\end{enumerate}
+
+\begin{lstlisting}[language=Rust,caption={Squelette d'exporteur (extrait
+  vérifié par compilation hors dépôt ; dans le dépôt, il se place dans
+  \fichier{export.rs}).},label={lst:exporter}]
+use sprite_formats::export::{ExportContext, ExportOutput, ExportStatus, Exporter, OutputFile};
+use sprite_formats::native::scoped_frames;
+use sprite_formats::FormatError;
+
+/// Exporteur d'exemple : un octet d'index par pixel.
+pub struct ExempleRaw;
+
+impl Exporter for ExempleRaw {
+    fn id(&self) -> &'static str {
+        "exemple-raw"
+    }
+    fn name(&self) -> &'static str {
+        "Exemple : index bruts"
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::Experimental // TestedByVectors seulement avec vecteurs + décodeur
+    }
+    fn description(&self) -> &'static str {
+        "Un octet par pixel, lignes de haut en bas, frames concaténées."
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        machine == "exemple" && mode == "sw-exemple"
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        let mut bytes = Vec::new();
+        for f in scoped_frames(ctx.project, &ctx.sprites) {
+            for &v in f.frame.pixels.data() {
+                let b = u8::try_from(v).map_err(|_| FormatError::NotCompliant {
+                    count: 1,
+                    first: format!("{} : index {v} > 255", f.label()),
+                })?;
+                bytes.push(b);
+            }
+        }
+        Ok(ExportOutput {
+            files: vec![OutputFile { name: format!("{}.raw", ctx.base), bytes }],
+            manifest: vec!["1 octet par pixel".into()],
+        })
+    }
+}
+\end{lstlisting}
+
+Les exports en code source (Rust, C++, Python) et les routines assembleur ne
+sont pas implémentés. \fichier{CLAUDE.md} §8 impose, s'ils sont ajoutés, de
+documenter syntaxe, protocole de données et hypothèses, de vérifier la
+compilation avec les outils concernés lorsqu'ils sont installés, et pour
+l'assembleur de préciser CPU, assembleur exact, mode vidéo, registres altérés,
+convention d'appel, masque et granularité de positionnement.

@@ -1,0 +1,20 @@
+% Traitement d'un trait ou d'une transformation (crates/sprite-app/src/document.rs).
+\begin{tikzpicture}[font=\footnotesize\sffamily,node distance=6mm and 7mm,
+    box/.style={draw,rounded corners=2pt,align=center,fill=#1,minimum height=8mm,text width=2.7cm,font=\scriptsize\sffamily},
+    box/.default=white,
+    dec/.style={draw,diamond,aspect=2.2,align=center,fill=yellow!15,inner sep=1pt},
+    arr/.style={-{Latex[length=2mm]}}]
+  \node[box] (op) {Trait, forme, remplissage,\\miroir, rotation, filtre…};
+  \node[box,right=of op] (val) {Validation de la frame\\avant / après};
+  \node[dec,right=of val] (new) {Nouvelle\\erreur ?};
+  \node[box=green!12,above right=4mm and 7mm of new] (ok) {Enregistré\\(une étape d'historique)};
+  \node[dec,below right=4mm and 6mm of new] (mode) {Mode ?};
+  \node[box=red!12,right=of mode,yshift=6mm] (ref) {\textbf{Strict} : refusé,\\frame restaurée,\\message « Refusé »};
+  \node[box=orange!15,below=of ref] (warn) {\textbf{Assisté} : enregistré\\avec avertissement ;\\Diagnostics → Réparer};
+  \draw[arr] (op) -- (val);
+  \draw[arr] (val) -- (new);
+  \draw[arr] (new) |- node[pos=0.25,left] {non} (ok);
+  \draw[arr] (new) |- node[pos=0.25,left] {oui} (mode);
+  \draw[arr] (mode) -- (ref);
+  \draw[arr] (mode) |- (warn);
+\end{tikzpicture}

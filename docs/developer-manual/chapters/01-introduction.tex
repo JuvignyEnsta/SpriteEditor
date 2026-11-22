@@ -1,0 +1,207 @@
+\chapter{Introduction, prérequis et construction}
+\label{chap:intro}
+
+\section{Objectifs du logiciel}
+
+L'éditeur de sprites rétro est une application de bureau écrite en Rust pour
+dessiner, animer et exporter des sprites destinés à des machines anciennes
+(ZX Spectrum, Commodore~64, Amstrad CPC, MSX1) ou modernes (PC), en respectant
+les \emph{vraies} limites graphiques de chaque cible. Les principes directeurs,
+fixés par \fichier{CLAUDE.md} (section~1), conditionnent toute l'architecture :
+
+\begin{itemize}
+  \item \textbf{exactitude avant quantité} : une machine ou un export non
+    vérifié n'est jamais présenté comme compatible ; les familles seulement
+    mentionnées par le cahier d'inception apparaissent au catalogue avec le
+    statut \enquote{prévue} et ne sont pas éditables
+    (\code{SupportLevel::Planned}, section~\ref{sec:support-level}) ;
+  \item \textbf{noyau découplé de l'interface} : validateurs, encodeurs et
+    convertisseurs fonctionnent sans interface graphique et sont accessibles par
+    la ligne de commande \crate{sprite-cli} (chapitre~\ref{chap:api}) ;
+  \item \textbf{code, tests et documentation ensemble} : chaque règle matérielle
+    est justifiée par une référence (fichier
+    \fichier{docs/hardware/verification.md}) et couverte par des tests
+    positifs et négatifs (chapitre~\ref{chap:tests}) ;
+  \item interface et manuels en \textbf{français}, identifiants de code en
+    anglais.
+\end{itemize}
+
+Ce manuel s'adresse aux personnes qui modifient le code : ajout d'une machine,
+d'un mode, d'un exporteur ou d'un outil de dessin, correction d'un encodeur,
+évolution du format de projet. Le manuel utilisateur
+(\fichier{docs/user-manual/main.tex}) décrit l'usage de l'application.
+
+\section{Prérequis système et toolchain}
+\label{sec:prerequis}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Toolchain et paramètres du workspace (\fichier{Cargo.toml}).}
+  \label{tab:toolchain}
+  \small
+  \begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    Élément & Valeur \\
+    \midrule
+    Édition Rust & 2024 (\code{edition.workspace}) \\
+    Version minimale (MSRV) & 1.88 (\code{rust-version = "1.88"}) \\
+    Toolchain observée lors de la rédaction & \code{rustc 1.93.0}, \code{cargo 1.93.0} \\
+    Résolveur Cargo & \code{resolver = "3"} \\
+    Licence & \code{MIT OR Apache-2.0} \\
+    Version des crates & 0.1.0 (\code{version.workspace}) \\
+    \code{unsafe} & interdit : \code{[workspace.lints.rust] unsafe\_code = "forbid"} \\
+    Documentation manquante & avertissement : \code{missing\_docs = "warn"} \\
+    Clippy & \code{unwrap\_used = "warn"}, \code{expect\_used = "warn"} \\
+    Optimisation des dépendances en debug & \code{[profile.dev.package."*"] opt-level = 2} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+L'option \code{opt-level = 2} appliquée aux seules dépendances en profil de
+développement rend l'interface \crate{egui} fluide en \code{cargo run} sans
+ralentir la recompilation des crates du projet.
+
+Le fichier \fichier{clippy.toml} autorise \code{unwrap}/\code{expect} dans les
+tests uniquement :
+
+\begin{lstlisting}[language={},caption={\fichier{clippy.toml}}]
+# Les tests peuvent utiliser unwrap/expect (CLAUDE.md §4) ; le code de production non.
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+\end{lstlisting}
+
+\subsection{Dépendances externes}
+
+Les dépendances sont déclarées une seule fois dans
+\code{[workspace.dependencies]} et reprises par chaque crate avec
+\code{xxx.workspace = true}. Leur nombre est volontairement réduit
+(\fichier{CLAUDE.md} §4 : \enquote{encapsuler les dépendances externes et
+limiter leur nombre}).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Dépendances externes et crates qui les utilisent.}
+  \label{tab:deps}
+  \begin{tabularx}{\linewidth}{@{}llX@{}}
+    \toprule
+    Crate & Version & Usage \\
+    \midrule
+    \code{serde} (+ \code{derive}) & 1 & sérialisation du modèle (\crate{sprite-core}, \crate{sprite-formats}) \cite{serde} \\
+    \code{serde\_json} & 1 & format de projet et métadonnées JSON (\crate{sprite-formats}) ; tests de \crate{sprite-core} \\
+    \code{thiserror} & 2 & types d'erreur \code{CoreError}, \code{FormatError} \\
+    \code{base64} & 0.22 & encodage compact des rasters (\crate{sprite-core}) \\
+    \code{png} & 0.18 & lecture/écriture PNG (\crate{sprite-formats}) \\
+    \code{clap} (+ \code{derive}) & 4 & interface en ligne de commande (\crate{sprite-cli}) \\
+    \code{eframe} & 0.33 & fenêtre et boucle \crate{egui} (\crate{sprite-app}) \cite{egui} \\
+    \code{rfd} & 0.15 & boîtes de dialogue de fichiers natives (\crate{sprite-app}) \\
+    \code{proptest} & 1 & tests de propriétés (dev-dependency) \cite{proptest} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{remarque}
+\crate{eframe} s'appuie sur les bibliothèques de fenêtrage et d'accélération
+graphique du système (X11/Wayland sous Linux). Ces paquets système ne sont pas
+gérés par Cargo ; en cas d'échec d'édition de liens ou de lancement, consulter la
+documentation d'\crate{egui}/\crate{eframe} \cite{egui}. Les crates du noyau,
+la CLI et tous les tests autres que ceux de \crate{sprite-app} n'en dépendent pas.
+\end{remarque}
+
+\section{Construire, lancer et tester}
+\label{sec:build}
+
+Toutes les commandes s'exécutent à la racine du dépôt.
+
+\begin{lstlisting}[language=bash,caption={Construction et lancement.}]
+cargo build --workspace              # debug
+cargo build --workspace --release    # release (cible « make build »)
+cargo run --release -p sprite-app [fichier.rsprite]   # binaire « sprite-editor »
+cargo run -p sprite-cli -- --help    # binaire « sprite-cli »
+\end{lstlisting}
+
+Le binaire graphique s'appelle \code{sprite-editor}
+(\code{[[bin]] name = "sprite-editor"} dans
+\fichier{crates/sprite-app/Cargo.toml}) ; il accepte un chemin de projet
+optionnel comme premier argument (\fichier{crates/sprite-app/src/main.rs}).
+
+\subsection{Commandes de qualité}
+
+Les quatre commandes exigées par \fichier{CLAUDE.md} §4 avant chaque jalon :
+
+\begin{lstlisting}[language=bash,caption={Commandes de qualité obligatoires.}]
+cargo fmt --all --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+cargo doc --workspace --no-deps
+\end{lstlisting}
+
+\subsection{Cibles du \fichier{Makefile}}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Cibles du \fichier{Makefile} racine.}
+  \label{tab:make}
+  \begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    Cible & Effet \\
+    \midrule
+    \code{make} / \code{make check} & \code{fmt --check}, \code{clippy -D warnings}, \code{test} \\
+    \code{make build} & \code{cargo build --workspace --release} \\
+    \code{make test} & \code{cargo test --workspace} \\
+    \code{make fmt} & \code{cargo fmt --all} (modifie les sources) \\
+    \code{make clippy} & \code{cargo clippy --workspace --all-targets -- -D warnings} \\
+    \code{make doc} & \code{cargo doc --workspace --no-deps} \\
+    \code{make matrix} & régénère \fichier{docs/hardware/support-matrix.md} et \fichier{docs/user-manual/generated/support-table.tex} via \code{sprite-cli matrix} \\
+    \code{make manuals} & \fichier{scripts/build-manuals.sh} : régénère la matrice puis compile les deux manuels \\
+    \code{make clean-manuals} & \code{latexmk -C} dans les deux répertoires de manuels \\
+    \code{make run} & \code{cargo run --release -p sprite-app} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Construction de ce manuel}
+
+\begin{lstlisting}[language=bash,caption={Compilation du manuel développeur.}]
+cd docs/developer-manual
+latexmk -pdf -interaction=nonstopmode -halt-on-error main.tex
+# nettoyage : latexmk -C main.tex
+\end{lstlisting}
+
+La chaîne est \code{pdflatex} + \code{biber} (bibliographie \code{biblatex}).
+Paquets TeX requis : \code{babel-french}, \code{lmodern}, \code{geometry},
+\code{xcolor}, \code{tikz}/\code{pgf} (bibliothèques \code{positioning},
+\code{arrows.meta}, \code{shapes}, \code{calc}, \code{fit},
+\code{backgrounds}), \code{listings}, \code{booktabs}, \code{longtable},
+\code{tabularx}, \code{enumitem}, \code{fancyhdr}, \code{tcolorbox},
+\code{csquotes}, \code{biblatex}, \code{hyperref}. Le script
+\fichier{scripts/build-manuals.sh} indique TeX Live 2023 (Ubuntu 24.04) comme
+environnement testé. Les figures sont des sources TikZ éditables dans
+\fichier{docs/developer-manual/figures/*.tex}, incluses par \verb|\input|.
+
+Le tableau des machines de l'annexe~\ref{chap:annexes} est inclus depuis le
+fichier \emph{généré}
+\fichier{docs/user-manual/generated/support-table.tex}, produit par \code{sprite-cli matrix --format latex} : il ne doit jamais être édité à la
+main.
+
+\section{Organisation de ce manuel}
+
+\begin{description}[style=nextline]
+  \item[Chapitre~\ref{chap:architecture}] workspace Cargo, dépendances entre
+    crates, responsabilités.
+  \item[Chapitre~\ref{chap:modele}] modèle de données, coordonnées, pixels,
+    palettes, masques, invariants.
+  \item[Chapitre~\ref{chap:edition}] historique annuler/rétablir, document,
+    modes strict/assisté, outils, rendu, timeline.
+  \item[Chapitre~\ref{chap:materiel}] moteur de profils matériels, validation,
+    réparation, conversion ; ajout d'une machine.
+  \item[Chapitre~\ref{chap:serialisation}] format de projet versionné,
+    migrations, sauvegarde atomique.
+  \item[Chapitre~\ref{chap:exports}] pipeline d'export, spécification de chaque
+    format natif avec exemples hexadécimaux ; ajout d'un exporteur.
+  \item[Chapitre~\ref{chap:api}] API publiques, intégration dans l'application
+    et la CLI.
+  \item[Chapitre~\ref{chap:tests}] tests, vecteurs de référence, intégration
+    continue, performances, dépannage.
+  \item[Chapitre~\ref{chap:contribution}] conventions, ajout d'un outil de
+    dessin, limitations et feuille de route.
+\end{description}

@@ -1,0 +1,126 @@
+\chapter{Frames et animations}
+\label{chap:animation}
+
+\section{La timeline}
+
+La timeline, en bas de la fenêtre, comporte deux rangées.
+
+\paragraph{Première rangée : lecture et propriétés.}
+\begin{itemize}
+  \item \ui{|◀} image précédente (\kbd{,}), \ui{▶} lecture / pause
+    (\kbd{Espace}), \ui{■} arrêt (retour à la première frame jouée selon le
+    sens), \ui{▶|} image suivante (\kbd{.}). Les pas image par image bouclent
+    d'une extrémité à l'autre et mettent la lecture en pause.
+  \item \ui{Animation} : nom de l'animation (validé quand le champ perd le
+    focus).
+  \item \ui{FPS} : cadence en images par seconde, de 0,5 à 120 (8 par défaut).
+  \item mode de répétition : \ui{Boucle}, \ui{Ping-pong} ou \ui{Une fois}.
+  \item \ui{Sens inverse} : lecture de la dernière vers la première frame.
+  \item \ui{Frame i/n} : numéro de la frame affichée.
+\end{itemize}
+Le nom, la cadence, le mode de répétition et le sens sont \textbf{enregistrés
+dans le projet} et repris dans les métadonnées d'export (TXT et JSON).
+
+\paragraph{Seconde rangée : gestion des frames et vignettes.}
+\begin{center}
+\begin{tabular}{@{}p{5.2cm}p{9.6cm}@{}}
+  \toprule
+  Bouton (infobulle) & Effet \\
+  \midrule
+  \ui{Nouvelle frame : copie de la frame courante, insérée après} & duplique la frame courante ; la copie devient courante. \\
+  \ui{Insérer une copie avant la frame courante} & duplique la frame courante et place la copie avant. \\
+  \ui{Insérer une frame vide au début} & frame vide en première position. \\
+  \ui{Ajouter une frame vide à la fin} & frame vide en dernière position. \\
+  \ui{◀} / \ui{▶} & déplace la frame courante d'un rang vers la gauche / la droite. \\
+  \ui{✕} \ui{Supprimer la frame courante} & supprime la frame (une animation garde au moins une frame). \\
+  \bottomrule
+\end{tabular}
+\end{center}
+
+Une frame \enquote{vide} est remplie avec la valeur par défaut du mode :
+transparente en RGBA et dans les sprites matériels (index transparent),
+couleur~0 opaque et sans masque dans les modes à masque (noir sur Spectrum,
+première encre sur CPC, noir en RGB).
+
+Les \textbf{vignettes} montrent chaque frame sur fond de damier, avec le ratio
+des pixels du mode ; elles sont numérotées à partir de 1 et la frame affichée
+est entourée d'orange. Un clic sur une vignette met la lecture en pause et
+sélectionne cette frame pour l'édition.
+
+\section{Lecture, boucle, ping-pong et sens inverse}
+
+Pendant la lecture, la frame affichée avance selon la cadence ; le canevas
+n'est pas modifiable, la table lumineuse et l'encadrement des blocs fautifs
+sont masqués. La lecture part de la frame courante. Mettre en pause conserve la
+frame atteinte, qui devient la frame courante ; \ui{■} revient au début (la
+dernière frame si le sens est inversé).
+
+La figure~\ref{fig:boucles} donne les séquences exactes produites pour une
+animation de quatre frames.
+
+\begin{figure}[htbp]
+  \centering
+  \input{figures/boucles}
+  \caption[Modes de répétition et sens de lecture]{Séquences de lecture d'une
+    animation de 4 frames selon le mode de répétition et le sens. En
+    ping-pong, les extrémités ne sont pas répétées. En \enquote{une fois}, la
+    lecture s'arrête sur la dernière frame jouée ; relancer la lecture depuis
+    cette frame repart du début.}
+  \label{fig:boucles}
+\end{figure}
+
+\begin{astuce}[Numérotation]
+L'interface numérote les frames à partir de 1 (vignettes, \ui{Frame i/n},
+messages de diagnostic). Les métadonnées d'export (TXT, JSON, manifestes)
+numérotent à partir de 0.
+\end{astuce}
+
+\section{Table lumineuse (onion skin)}
+\label{sec:onion}
+
+La table lumineuse superpose, en transparence, les frames voisines de la frame
+courante, pour dessiner un mouvement fluide. Elle s'active par \kbd{O}, par le
+bouton de la barre d'outils (icône enfoncée quand elle est active) ou par
+\menu{Affichage}{Table lumineuse}. Ses réglages se trouvent dans la section
+\ui{Affichage} du panneau de droite :
+
+\begin{description}
+  \item[\ui{Avant} / \ui{Après}] nombre de frames précédentes et suivantes
+    affichées (0 à 8 ; 1 et 1 par défaut) ;
+  \item[\ui{opacité}] opacité de la frame fantôme la plus proche (0,05 à 1 ;
+    0,35 par défaut) ; une frame située à une distance $d$ est affichée avec
+    l'opacité divisée par $d$ ;
+  \item[\ui{Teinter (rouge avant, bleu après)}] teinte les frames précédentes
+    en rouge et les suivantes en bleu (coché par défaut) ;
+  \item[\ui{Boucler aux extrémités}] sur la première frame, montre aussi la
+    dernière comme \enquote{précédente} (et inversement).
+\end{description}
+
+\begin{figure}[htbp]
+  \centering
+  \input{figures/onion}
+  \caption[Table lumineuse]{Table lumineuse réglée sur 2 frames avant et 1
+    après, opacité 0,35 : les frames précédentes sont teintées en rouge, la
+    suivante en bleu, et l'opacité décroît avec la distance. Seule la frame
+    courante est modifiée par les outils.}
+  \label{fig:onion}
+\end{figure}
+
+La table lumineuse est une \textbf{vue} : elle ne modifie jamais les données
+des frames et n'apparaît dans aucun export. Elle est masquée pendant la lecture.
+
+\section{Fond de prévisualisation}
+
+Le canevas et les vignettes montrent les pixels transparents sur un damier.
+Pour juger un sprite sur un fond donné, décochez \ui{Damier} dans la section
+\ui{Affichage} (ou \menu{Affichage}{Fond en damier}) et choisissez une couleur
+de \ui{Fond}. Ce fond n'est qu'un affichage : il n'est pas enregistré dans le
+projet ni exporté.
+
+\section{Copier une frame}
+
+Pour créer une frame à partir de la précédente, utilisez \ui{Nouvelle frame :
+copie de la frame courante, insérée après} : c'est le geste de base de
+l'animation image par image. Pour recopier seulement une partie d'une frame
+dans une autre, sélectionnez la zone (\kbd{S}), copiez (\kbd{Ctrl+C}), changez
+de frame et collez (\kbd{Ctrl+V}).

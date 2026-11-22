@@ -1,0 +1,119 @@
+% Types descriptifs des profils matériels (sprite-hardware/src/model.rs) et
+% contexte de couleur (sprite-hardware/src/context.rs).
+\begin{tikzpicture}
+  % ---------------- Colonne A ----------------
+  \node[umlclass, text width=5.2cm, anchor=north west] (machine) at (0,0) {%
+    \textbf{MachineProfile}\quad{\tiny(Copy, données const)}\nodepart{second}%
+    + id : \&'static str\\
+    + name : \&'static str\\
+    + family : \&'static str\\
+    + models : \&'static [\&'static str]\\
+    + modes : \&'static [ModeProfile]\\
+    + planned : \&'static [PlannedMode]\\
+    + notes : \&'static str\nodepart{third}%
+    + support() -> SupportLevel\\
+    + mode(id) -> Option<\&'static ModeProfile>};
+
+  \node[umlclass, text width=5.2cm, below=0.8cm of machine.south west, anchor=north west] (planned) {%
+    \textbf{PlannedMode}\nodepart{second}%
+    + name : \&'static str\\
+    + inception\_claim : \&'static str\\
+    + remark : \&'static str\nodepart{third}{\tiny(famille prévue, non éditable)}};
+
+  \node[umlenum, text width=2.7cm, below=0.6cm of planned.south west, anchor=north west] (support) {%
+    {\tiny«enum», Ord}\\\textbf{SupportLevel}\nodepart{second}%
+    Planned\\ Specified\\ Editable\\ NativeExport\\[2pt]
+    \textit{+ label()}\\ \textit{+ is\_editable()}};
+
+  \node[umlenum, text width=2.1cm, right=0.25cm of support.north east, anchor=north west] (kind) {%
+    {\tiny«enum»}\\\textbf{SpriteKind}\nodepart{second}Hardware\\ Software\\ Generic};
+
+  \node[umlclass, text width=2.1cm, below=0.4cm of kind.south west, anchor=north west] (aspect) {%
+    \textbf{PixelAspect}\nodepart{second}+ x : u8\\ + y : u8\nodepart{third}SQUARE\\WIDE / TALL};
+
+  % ---------------- Colonne B ----------------
+  \node[umlclass, text width=5.6cm, anchor=north west] (mode) at (6.2,0) {%
+    \textbf{ModeProfile}\nodepart{second}%
+    + id, name : \&'static str\\
+    + kind : SpriteKind\\
+    + screen : Option<Size>\\
+    + pixel\_aspect : PixelAspect\\
+    + color : ColorModel\\
+    + transparency : Transparency\\
+    + size\_rule : SizeRule\\
+    + default\_size, grid : Size\\
+    + constraints : \&'static [Constraint]\\
+    + limits : Option<HardwareLimits>\\
+    + default\_palette : \&'static [u32]\\
+    + support : SupportLevel\\
+    + notes : \&'static str\\
+    + references : \&'static [\&'static str]\nodepart{third}%
+    {\tiny fonctions libres du module :}\\
+    default\_fill(\&ModeProfile) -> Px\\
+    default\_palette(\&ModeProfile) -> Palette};
+
+  \node[umlenum, text width=5.0cm, below=0.6cm of mode.south east, anchor=north east] (size) {%
+    {\tiny«enum»}\\\textbf{SizeRule}\nodepart{second}%
+    Fixed(Size)\\ OneOf(\&'static [Size])\\ Aligned \{ width\_multiple: u32, max: Size \}\\ Any \{ max: Size \}\\[2pt]
+    \textit{+ accepts(Size) / describe()}};
+
+  \node[umlenum, text width=5.0cm, below=0.4cm of size.south west, anchor=north west] (constraint) {%
+    {\tiny«enum»}\\\textbf{Constraint}\nodepart{second}%
+    ColorsPerBlock \{ block: Size, max: u8 \}\\ SpectrumAttributes};
+
+  \node[umlclass, text width=5.0cm, below=0.4cm of constraint.south west, anchor=north west] (limits) {%
+    \textbf{HardwareLimits}\nodepart{second}%
+    + max\_sprites : u32\\ + max\_per\_line : Option<u32>\\ + uniform\_size : bool\\ + notes : \&'static str\nodepart{third}{\tiny(affiché, non validé : contexte de scène)}};
+
+  % ---------------- Colonne C ----------------
+  \node[umlenum, text width=5.7cm, anchor=north west] (colormodel) at (12.6,0) {%
+    {\tiny«enum»}\\\textbf{ColorModel}\nodepart{second}%
+    Indexed \{ physical: PhysicalPalette,\\
+    \hspace*{4.6em}max\_entries: usize, rule: PaletteRule \}\\
+    Direct \{ r\_bits, g\_bits, b\_bits: u8, alpha: bool \}\\[2pt]
+    \textit{+ is\_indexed() / physical()}\\
+    \textit{+ simultaneous\_colors() -> u64}};
+
+  \node[umlenum, text width=5.7cm, below=0.6cm of colormodel.south west, anchor=north west] (physical) {%
+    {\tiny«enum»}\\\textbf{PhysicalPalette}\nodepart{second}%
+    Fixed(\&'static [PaletteColor])\\
+    Rgb \{ r\_bits, g\_bits, b\_bits: u8 \}\\[2pt]
+    \textit{+ len() / to\_rgba(HwColor) / contains(HwColor)}\\
+    \textit{+ nearest(Rgba8) -> HwColor}\\
+    \textit{+ enumerate(limit) / describe(HwColor)}};
+
+  \node[umlclass, text width=2.5cm, below=0.6cm of physical.south west, anchor=north west] (pcolor) {%
+    \textbf{PaletteColor}\nodepart{second}%
+    + code : u32\\ + name : \&'static str\\ + rgb : Rgba8\nodepart{third}{\tiny(RGB approché)}};
+
+  \node[umlenum, text width=2.9cm, below=0.6cm of physical.south east, anchor=north east] (rule) {%
+    {\tiny«enum»}\\\textbf{PaletteRule}\nodepart{second}%
+    Free\\ Fixed(\&'static [u32])\\ Roles(\&'static [SlotRole])};
+
+  \node[umlenum, text width=2.9cm, below=0.4cm of rule.south west, anchor=north west] (slot) {%
+    {\tiny«enum»}\\\textbf{SlotRole}\nodepart{second}Transparent\\ Shared\\ PerSprite};
+
+  % ColorContext (sous la colonne A/B)
+  \node[umlclass, text width=5.7cm, fill=traithead, anchor=north west] (ctx) at ($(aspect.south west -| support.west)+(0,-0.8)$) {%
+    \textbf{ColorContext}\quad{\tiny(context.rs)}\nodepart{second}%
+    + mode : \&'static ModeProfile\\
+    + colors : Vec<Rgba8>\quad{\tiny// couleur de chaque index logique}\\
+    + codes : Vec<HwColor>\quad{\tiny// own\_colors appliquées}\\
+    + paintable : Vec<Px>\quad{\tiny// index hors rôle Transparent}\nodepart{third}%
+    + for\_sprite(mode, \&Project, \&Sprite) -> Self\\
+    + new(mode, \&Palette, Option<\&Sprite>) -> Self\\
+    + is\_direct() / rgba(Px) -> Rgba8\\
+    + quantize(Rgba8) -> Px};
+
+  % ---------------- Associations ----------------
+  \draw[compose] (mode.west |- machine.text) -- node[mult, above]{0..*} (machine.east |- machine.text);
+  \draw[compose] (planned.north) -- node[mult, right]{0..*} (planned.north |- machine.south);
+  \draw[compose] (colormodel.west |- mode.text) -- node[mult, above]{1} (mode.east |- mode.text);
+  \draw[compose] (physical.north) -- (physical.north |- colormodel.south);
+  \draw[compose] (pcolor.north) -- node[mult, right]{1..*} (pcolor.north |- physical.south);
+  \draw[compose] (rule.east) -- ++(0.35,0) |- ($(colormodel.east)+(0,-0.3)$);
+  \draw[compose] (slot.north) -- node[mult, right]{Roles} (slot.north |- rule.south);
+  \draw[compose] (size.west) -- ++(-0.3,0) |- ($(mode.south west)+(0,0.3)$);
+  \draw[compose] (constraint.west) -- ++(-0.3,0) |- ($(mode.south west)+(0,0.3)$);
+  \draw[compose] (limits.west) -- ++(-0.3,0) |- ($(mode.south west)+(0,0.3)$);
+\end{tikzpicture}

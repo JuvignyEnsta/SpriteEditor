@@ -1,0 +1,167 @@
+% Manuel utilisateur de l'éditeur de sprites rétro.
+%
+% Compilation (depuis ce répertoire) :
+%   latexmk -pdf -interaction=nonstopmode -halt-on-error main.tex
+% ou, depuis la racine du dépôt : scripts/build-manuals.sh (make manuals).
+%
+% Le tableau generated/support-table.tex est produit par
+%   sprite-cli matrix --format latex --output docs/user-manual/generated/support-table.tex
+% et ne doit pas être édité à la main.
+
+\documentclass[11pt,a4paper]{report}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[french]{babel}
+\usepackage[a4paper,margin=2.2cm,headheight=14pt]{geometry}
+\usepackage{microtype}
+\usepackage{amssymb}
+\usepackage[dvipsnames]{xcolor}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,fit,backgrounds,
+  decorations.pathreplacing,shapes.geometric,babel}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{tabularx}
+\usepackage{listings}
+\usepackage[most]{tcolorbox}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{csquotes}
+\usepackage{caption}
+\usepackage[backend=biber,style=numeric,sorting=nyt,maxbibnames=3]{biblatex}
+\addbibresource{refs.bib}
+\usepackage[hidelinks,unicode,bookmarksnumbered]{hyperref}
+
+% --- Caractères Unicode utilisés dans le texte ------------------------------
+\DeclareUnicodeCharacter{2192}{\ensuremath{\rightarrow}}
+\DeclareUnicodeCharacter{2190}{\ensuremath{\leftarrow}}
+\DeclareUnicodeCharacter{2212}{\ensuremath{-}}
+\DeclareUnicodeCharacter{2265}{\ensuremath{\geq}}
+\DeclareUnicodeCharacter{2264}{\ensuremath{\leq}}
+\DeclareUnicodeCharacter{0394}{\ensuremath{\Delta}}
+\DeclareUnicodeCharacter{2714}{\ensuremath{\checkmark}}
+\DeclareUnicodeCharacter{2716}{\ensuremath{\times}}
+\DeclareUnicodeCharacter{2715}{\ensuremath{\times}}
+\DeclareUnicodeCharacter{25B6}{\ensuremath{\blacktriangleright}}
+\DeclareUnicodeCharacter{25C0}{\ensuremath{\blacktriangleleft}}
+\DeclareUnicodeCharacter{25A0}{\ensuremath{\blacksquare}}
+\DeclareUnicodeCharacter{25BE}{\ensuremath{\blacktriangledown}}
+\DeclareUnicodeCharacter{25B8}{\ensuremath{\blacktriangleright}}
+\DeclareUnicodeCharacter{26A0}{\ensuremath{\triangle}}
+\DeclareUnicodeCharacter{26D4}{\ensuremath{\ominus}}
+\DeclareUnicodeCharacter{2139}{\textbf{\textit{i}}}
+
+% --- Mise en page -------------------------------------------------------------
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\nouppercase{\leftmark}}
+\fancyfoot[L]{\footnotesize Éditeur de sprites rétro --- manuel utilisateur}
+\fancyfoot[R]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\setlist{itemsep=2pt,topsep=4pt}
+\setlength{\emergencystretch}{3em}
+\hypersetup{
+  pdftitle={Éditeur de sprites rétro -- Manuel utilisateur},
+  pdfauthor={Projet Éditeur de sprites rétro},
+  pdflang={fr}
+}
+
+% --- Commandes du manuel -------------------------------------------------------
+% Touche ou combinaison de touches.
+\newcommand{\kbd}[1]{{\setlength{\fboxsep}{1.5pt}\fbox{\footnotesize\ttfamily #1}}}
+% Libellé d'interface (bouton, case, menu) tel qu'affiché.
+\newcommand{\ui}[1]{\textsf{#1}}
+% Chemin de menu : \menu{Fichier}{Nouveau…}
+\newcommand{\menu}[2]{\textsf{#1~\textrightarrow~#2}}
+% Identifiant technique (machine, mode, exporteur, code de diagnostic).
+\newcommand{\id}[1]{\texttt{#1}}
+% Fichier ou répertoire.
+\newcommand{\fichier}[1]{\texttt{#1}}
+
+\definecolor{codebg}{gray}{0.96}
+\definecolor{statusblue}{RGB}{30,90,170}
+
+\lstset{
+  basicstyle=\ttfamily\scriptsize,
+  tabsize=4,
+  backgroundcolor=\color{codebg},
+  frame=single,
+  rulecolor=\color{gray!50},
+  columns=fullflexible,
+  keepspaces=true,
+  breaklines=true,
+  breakatwhitespace=false,
+  showstringspaces=false,
+  upquote=true,
+  xleftmargin=2pt,
+  xrightmargin=2pt,
+  literate=
+    {é}{{\'e}}1 {è}{{\`e}}1 {ê}{{\^e}}1 {ë}{{\"e}}1 {à}{{\`a}}1 {â}{{\^a}}1
+    {ç}{{\c{c}}}1 {ô}{{\^o}}1 {î}{{\^i}}1 {ï}{{\"i}}1 {ù}{{\`u}}1 {û}{{\^u}}1
+    {É}{{\'E}}1 {À}{{\`A}}1 {«}{{\guillemotleft}}1 {»}{{\guillemotright}}1
+    {×}{{$\times$}}1 {→}{{$\rightarrow$}}1 {—}{{---}}1 {–}{{--}}1
+    {…}{{\ldots}}1 {’}{{'}}1 {°}{{\textdegree}}1 {−}{{-}}1
+}
+
+% Encadrés.
+\newtcolorbox{attention}[1][Attention]{colback=red!4,colframe=red!55!black,
+  fonttitle=\bfseries,title=#1,breakable}
+\newtcolorbox{astuce}[1][Astuce]{colback=green!4,colframe=green!40!black,
+  fonttitle=\bfseries,title=#1,breakable}
+\newtcolorbox{verif}[1][Niveau de vérification]{colback=blue!4,
+  colframe=statusblue,fonttitle=\bfseries,title=#1,breakable}
+
+\title{\Huge Éditeur de sprites rétro\\[0.6em]
+  \LARGE Manuel utilisateur\\[1.2em]
+  \large Version 0.1.0 du logiciel}
+\author{Projet Éditeur de sprites rétro}
+\date{22 novembre 2026}
+
+\begin{document}
+
+\pagenumbering{alph}
+\begin{titlepage}
+  \centering
+  \vspace*{3cm}
+  {\Huge\bfseries Éditeur de sprites rétro\par}
+  \vspace{0.8cm}
+  {\LARGE Manuel utilisateur\par}
+  \vspace{0.5cm}
+  {\large Logiciel version 0.1.0 --- édition du 22 novembre 2026\par}
+  \vspace{2cm}
+  \input{figures/couverture}
+  \vfill
+  {\large Édition, animation et export de sprites\\
+    dans le respect des contraintes réelles des machines cibles\par}
+  \vspace{1cm}
+\end{titlepage}
+
+\pagenumbering{roman}
+\tableofcontents
+\listoffigures
+\listoftables
+\clearpage
+\pagenumbering{arabic}
+
+\include{chapters/01-presentation}
+\include{chapters/02-concepts}
+\include{chapters/03-dessin}
+\include{chapters/04-animation}
+\include{chapters/05-contraintes}
+\include{chapters/06-conversion}
+\include{chapters/07-sauvegarde-export}
+\include{chapters/08-tutoriel-pc}
+\include{chapters/09-tutoriel-spectrum}
+\include{chapters/10-tutoriel-c64-cpc}
+\include{chapters/11-cli}
+\include{chapters/12-machines}
+\include{chapters/13-raccourcis-depannage}
+\include{chapters/14-glossaire}
+
+\printbibliography[heading=bibintoc,title={Bibliographie}]
+
+\end{document}

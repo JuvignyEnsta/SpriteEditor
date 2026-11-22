@@ -1,0 +1,50 @@
+% Color clash Spectrum : deux blocs d'attributs 8×8.
+% Bloc de gauche : 2 couleurs (conforme). Bloc de droite : 4 couleurs (erreur
+% spectrum.attr.colors). Le troisième panneau montre le résultat exact de la
+% réparation assistée (crates/sprite-hardware/src/repair.rs) : les deux couleurs
+% majoritaires du bloc (noir 28 px, jaune 18 px) sont conservées ; le blanc
+% (12 px) devient la plus proche conservée (jaune), le bleu (6 px) devient noir.
+% Lettres : K noir, Y jaune, W blanc, B bleu (couleurs normales, sans BRIGHT).
+\colorlet{pK}{black}
+\definecolor{pY}{RGB}{215,215,0}
+\definecolor{pW}{RGB}{215,215,215}
+\definecolor{pB}{RGB}{0,0,215}
+\newcommand{\zxpanel}[3]{% #1 = abscisse, #2 = titre, #3 = lignes
+  \begin{scope}[shift={(#1,0)}]
+    \foreach \row [count=\y from 0] in {#3} {
+      \foreach \c [count=\x from 0] in \row {
+        \fill[p\c] (\x*0.3,-\y*0.3) rectangle ++(0.3,-0.3);
+      }
+    }
+    \draw[gray!60,very thin] (0,0) grid[step=0.3] (4.8,-2.4);
+    \draw[blue!80,thick] (0,0) rectangle (2.4,-2.4) (2.4,0) rectangle (4.8,-2.4);
+    \node[above,font=\small\sffamily] at (2.4,0.05) {#2};
+  \end{scope}
+}
+\begin{tikzpicture}[font=\footnotesize\sffamily]
+  \zxpanel{0}{Dessin}{
+    {K,K,K,Y,Y,K,K,K, K,K,K,Y,Y,K,K,K},
+    {K,K,Y,Y,Y,Y,K,K, K,K,Y,Y,Y,Y,K,K},
+    {K,Y,Y,K,K,Y,Y,K, K,Y,W,W,W,W,Y,K},
+    {Y,Y,K,K,K,K,Y,Y, Y,Y,W,K,K,W,Y,Y},
+    {Y,Y,K,K,K,K,Y,Y, Y,Y,W,K,K,W,Y,Y},
+    {K,Y,Y,K,K,Y,Y,K, K,Y,W,W,W,W,Y,K},
+    {K,K,Y,Y,Y,Y,K,K, K,K,B,B,B,B,K,K},
+    {K,K,K,Y,Y,K,K,K, K,K,K,B,B,K,K,K}}
+  \draw[red,very thick] (2.4,0) rectangle (4.8,-2.4);
+  \node[anchor=north,align=center,text width=2.2cm] at (1.2,-2.55) {2 couleurs :\\noir + jaune\\\textcolor{green!45!black}{conforme}};
+  \node[anchor=north,align=center,text width=2.4cm] at (3.6,-2.55) {4 couleurs :\\noir, jaune, blanc, bleu\\\textcolor{red!70!black}{erreur}};
+
+  \zxpanel{6.2}{Après « Réparer la frame… »}{
+    {K,K,K,Y,Y,K,K,K, K,K,K,Y,Y,K,K,K},
+    {K,K,Y,Y,Y,Y,K,K, K,K,Y,Y,Y,Y,K,K},
+    {K,Y,Y,K,K,Y,Y,K, K,Y,Y,Y,Y,Y,Y,K},
+    {Y,Y,K,K,K,K,Y,Y, Y,Y,Y,K,K,Y,Y,Y},
+    {Y,Y,K,K,K,K,Y,Y, Y,Y,Y,K,K,Y,Y,Y},
+    {K,Y,Y,K,K,Y,Y,K, K,Y,Y,Y,Y,Y,Y,K},
+    {K,K,Y,Y,Y,Y,K,K, K,K,K,K,K,K,K,K},
+    {K,K,K,Y,Y,K,K,K, K,K,K,K,K,K,K,K}}
+  \node[anchor=north,align=center,text width=4.6cm] at (8.6,-2.55) {couleurs majoritaires conservées\\(noir 28 px, jaune 18 px) ;\\blanc → jaune, bleu → noir};
+
+  \draw[-{Latex[length=3mm]},thick] (5.0,-1.2) -- (6.0,-1.2);
+\end{tikzpicture}

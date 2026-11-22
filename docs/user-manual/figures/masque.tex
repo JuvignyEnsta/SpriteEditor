@@ -1,0 +1,27 @@
+% Principe du masque binaire AND/OR (convention des exports zx-linear et cpc-linear) :
+%   écran ← (écran AND masque) OR graphique
+% masque : 1 = pixel transparent (l'écran est conservé), 0 = pixel du sprite.
+% Dans l'éditeur, le masque est stocké « à l'endroit » (vrai = opaque) ;
+% l'exporteur l'inverse pour produire l'octet de masque.
+\begin{tikzpicture}[font=\footnotesize\sffamily,x=0.62cm,y=0.62cm]
+  \newcommand{\bitrow}[4]{% #1 y, #2 libellé, #3 bits, #4 couleur des 1
+    \node[anchor=east,align=right,text width=3.6cm] at (-0.3,#1+0.5) {#2};
+    \foreach \b [count=\i from 0] in {#3} {
+      \ifnum\b=1 \fill[#4] (\i,#1) rectangle ++(1,1); \else \fill[white] (\i,#1) rectangle ++(1,1); \fi
+      \draw (\i,#1) rectangle ++(1,1);
+      \node[font=\ttfamily\scriptsize,text=gray] at (\i+0.5,#1-0.25) {\b};
+    }
+  }
+  \bitrow{6}{octet écran (décor)}{0,1,0,1,0,1,0,1}{gray!60}
+  \bitrow{4}{octet de masque\\(1 = transparent)}{1,1,0,0,0,0,1,1}{blue!25}
+  \bitrow{2}{octet graphique\\(1 = encre)}{0,0,1,0,1,1,0,0}{orange!80!black}
+  \bitrow{0}{résultat}{0,1,1,0,1,1,0,1}{black!75}
+  \node[anchor=west] at (8.4,5.5) {AND};
+  \node[anchor=west] at (8.4,3.5) {OR};
+  \node[anchor=west] at (8.4,1.5) {=};
+  \draw[decorate,decoration={brace,amplitude=4pt}] (2,7.1) -- (6,7.1) node[midway,above=4pt] {zone du sprite (masque à 0)};
+  \node[anchor=west,align=left,text width=5.4cm] at (9.6,3.5) {%
+    1.~\texttt{écran AND masque} efface le décor sous le sprite et le conserve ailleurs ;\\[3pt]
+    2.~\texttt{OR graphique} pose les pixels d'encre du sprite ;\\[3pt]
+    3.~un pixel du sprite à 0 dans le graphique et dans le masque laisse un \enquote{trou} de papier : c'est un pixel opaque de couleur papier, différent d'un pixel transparent.};
+\end{tikzpicture}

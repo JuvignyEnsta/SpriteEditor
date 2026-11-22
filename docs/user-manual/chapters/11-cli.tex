@@ -1,0 +1,183 @@
+\chapter{La ligne de commande sprite-cli}
+\label{chap:cli}
+
+\id{sprite-cli} réutilise le noyau de l'éditeur (validateurs, convertisseurs,
+importeur, exporteurs) sans interface graphique. Il sert à automatiser des
+exports, à contrôler des projets dans une chaîne de construction ou à créer
+des projets en série. Ses messages sont en français.
+
+\begin{lstlisting}
+$ sprite-cli --help
+Éditeur de sprites rétro — outils en ligne de commande
+
+Usage: sprite-cli <COMMAND>
+
+Commands:
+  profiles    Liste les machines et modes (statut de prise en charge)
+  exporters   Liste les exporteurs (tous, ou ceux compatibles avec un projet)
+  new         Crée un projet vide
+  info        Affiche le contenu d'un projet
+  validate    Valide un projet contre sa machine cible
+  export      Exporte un projet
+  convert     Convertit un projet vers une autre machine/mode
+  import-png  Crée un projet à partir d'un PNG
+  matrix      Génère la matrice de support
+  help        Print this message or the help of the given subcommand(s)
+\end{lstlisting}
+
+\paragraph{Codes de sortie.} 0 en cas de succès ; 1 si \id{validate} trouve au
+moins une erreur de conformité ; 2 pour toute autre erreur (fichier illisible,
+mode inconnu, export refusé\ldots), avec un message \enquote{erreur : \ldots}
+sur la sortie d'erreur.
+
+Depuis les sources, remplacez \texttt{sprite-cli} par
+\lstinline{cargo run --release -p sprite-cli --}.
+
+\section{Lister machines, modes et exporteurs}
+
+\lstinline{sprite-cli profiles} liste les machines éditables et leurs modes
+avec l'identifiant à utiliser dans les autres commandes ; \lstinline{--all}
+ajoute les familles et modes prévus.
+\begin{lstlisting}
+$ sprite-cli profiles
+PC moderne [pc-modern] — export natif testé
+    rgba32           RGBA 32 bits (alpha 8 bits)                             export natif testé
+    rgb24            RGB 24 bits + masque 1 bit                              export natif testé
+    rgb565           RGB 16 bits (5-6-5) + masque                            export natif testé
+    indexed8         Indexé 256 couleurs (palette 24 bits) + masque          export natif testé
+ZX Spectrum [zx-spectrum] — export natif testé
+    sw-attr8x8       Logiciel, écran 256×192, attributs 8×8                  export natif testé
+Commodore 64 [c64] — export natif testé
+    hw-hires         Sprite matériel haute résolution 24×21                  export natif testé
+    hw-multicolor    Sprite matériel multicolore 12×21 (pixels doubles)      export natif testé
+Amstrad CPC [cpc] — export natif testé
+    sw-mode0         Logiciel, mode 0 (160×200, 16 encres)                   export natif testé
+    sw-mode1         Logiciel, mode 1 (320×200, 4 encres)                    export natif testé
+    sw-mode2         Logiciel, mode 2 (640×200, 2 encres)                    export natif testé
+MSX1 [msx1] — export natif testé
+    hw-sprite        Sprite matériel monochrome 8×8 / 16×16                  export natif testé
+\end{lstlisting}
+
+\lstinline{sprite-cli exporters [projet]} liste tous les exporteurs, ou
+seulement ceux compatibles avec le projet donné, avec leur statut :
+\begin{lstlisting}
+$ sprite-cli exporters
+png-atlas      Planche PNG + métadonnées TXT/JSON                           générique
+pc-raw         PC : pixels bruts (+ masque, palette JASC-PAL)               validé par tests (vecteurs)
+zx-linear      ZX Spectrum : sprite linéaire masque/graphique + attributs   validé par tests (vecteurs)
+zx-scr         ZX Spectrum : écran .SCR (6912 octets) par frame             validé par tests (vecteurs)
+c64-raw        C64 : blocs de sprites VIC-II (64 octets)                    validé par tests (vecteurs)
+cpc-linear     Amstrad CPC : octets écran linéaires (+ masque) et palette   validé par tests (vecteurs)
+msx1-patterns  MSX1 : motifs de sprites TMS9918 (table des générateurs)     validé par tests (vecteurs)
+\end{lstlisting}
+
+\section{Créer et inspecter un projet}
+
+\begin{lstlisting}
+sprite-cli new --machine <id> --mode <id> [--size LxH] [--name NOM] <sortie.rsprite>
+sprite-cli info <projet.rsprite>
+\end{lstlisting}
+\id{new} crée un projet d'un sprite (taille par défaut du mode si
+\lstinline{--size} est omis ; nom \enquote{Nouveau projet} par défaut). Il
+refuse un mode inconnu ou non éditable. La taille s'écrit \texttt{16x16} (le
+séparateur peut être \texttt{x}, \texttt{X} ou \texttt{×}).
+
+\begin{lstlisting}
+$ sprite-cli new --machine zx-spectrum --mode sw-attr8x8 --size 16x16 heros.rsprite
+projet créé : heros.rsprite
+$ sprite-cli info heros.rsprite
+projet  : Nouveau projet
+cible   : zx-spectrum/sw-attr8x8
+palettes: 1
+  [0:0] sprite1 16×16 palette 0 — 1 animation(s), 1 frame(s)
+      « défaut » : 1 frame(s), 8 fps, boucle
+\end{lstlisting}
+Dans la sortie de \id{info}, \texttt{[0:0]} est la référence
+\enquote{planche:index} du sprite (à partir de 0) utilisée par
+\lstinline{export --sprite} ; le mode de répétition est affiché en clair (\texttt{boucle},
+\texttt{ping-pong}, \texttt{une fois}, avec \texttt{sens inverse} le cas
+échéant).
+
+\section{Valider}
+\label{sec:cli-validate}
+
+\lstinline{sprite-cli validate <projet>} affiche chaque diagnostic (sévérité,
+message, suggestion, code et localisation) puis le bilan ; le code de sortie
+vaut 1 s'il reste au moins une erreur. Sur le projet de la
+figure~\ref{fig:capture-clash} :
+\begin{lstlisting}
+$ sprite-cli validate perso-zx.rsprite
+[erreur] 5 couleurs dans un bloc de 8×8 (maximum 2) : n° 0 noir, n° 2 rouge, n° 4 vert, n° 6 jaune, n° 9 bleu brillant — réduire le bloc à ses couleurs majoritaires (réparation assistée) [spectrum.attr.colors] sprite « perso », animation « défaut », frame 1, zone (8, 16)–(15, 23)
+…
+[erreur] couleurs normales et brillantes mélangées dans un bloc d'attributs : n° 4 vert, n° 9 bleu brillant — utiliser une seule luminosité par bloc 8×8 (le noir est neutre) [spectrum.attr.bright] sprite « perso », animation « défaut », frame 1, zone (16, 24)–(23, 31)
+4 erreur(s), 0 avertissement(s)
+$ echo $?
+1
+\end{lstlisting}
+Les zones sont données en pixels du sprite, coins inclus ; les frames sont
+numérotées à partir de 1, comme dans l'interface.
+
+\section{Exporter}
+
+\begin{lstlisting}
+sprite-cli export <projet> --format <exporteur> --out <répertoire> [--sprite planche:index]
+\end{lstlisting}
+Les fichiers produits sont identiques à ceux de la fenêtre d'export,
+manifeste compris. Un export natif d'un projet non conforme est refusé :
+\begin{lstlisting}
+$ sprite-cli export perso-zx.rsprite --format zx-linear --out build
+erreur : export refusé : 4 erreur(s) de conformité, la première : 5 couleurs dans un bloc de 8×8 (maximum 2) : n° 0 noir, n° 2 rouge, n° 4 vert, n° 6 jaune, n° 9 bleu brillant (sprite « perso », animation « défaut », frame 1, zone (8, 16)–(15, 23))
+\end{lstlisting}
+Après réparation :
+\begin{lstlisting}
+$ sprite-cli export perso-repare.rsprite --format zx-linear --out build
+build/perso_perso.zxs (272 octets)
+build/perso.manifest.txt (1221 octets)
+\end{lstlisting}
+
+\section{Convertir}
+
+\begin{lstlisting}
+sprite-cli convert <projet> --machine <id> --mode <id> [--repair] <sortie.rsprite>
+\end{lstlisting}
+Affiche les pertes (\texttt{perte : \ldots}) et les diagnostics du projet
+converti, puis enregistre le résultat (même si des erreurs subsistent).
+\lstinline{--repair} correspond à la case \ui{Réparer automatiquement les
+contraintes de bloc}. Convertir un projet vers \emph{son propre} mode avec
+\lstinline{--repair} répare toutes ses frames :
+\begin{lstlisting}
+$ sprite-cli convert perso-zx.rsprite --machine zx-spectrum --mode sw-attr8x8 --repair perso-repare.rsprite
+projet converti : perso-repare.rsprite
+$ sprite-cli validate perso-repare.rsprite
+0 erreur(s), 0 avertissement(s)
+\end{lstlisting}
+
+\section{Importer un PNG}
+
+\begin{lstlisting}
+sprite-cli import-png <image.png> --machine <id> --mode <id> [--cell LxH] [--rebuild-palette] <sortie.rsprite>
+\end{lstlisting}
+Crée un projet dont l'unique sprite contient l'image (une frame par cellule
+avec \lstinline{--cell}). \lstinline{--rebuild-palette} calcule la palette
+depuis l'image pour les palettes libres et à registres
+(section~\ref{sec:import}) ; sans cette option, la palette par défaut du mode
+est utilisée. La commande indique les remarques d'import et le nombre d'erreurs
+de conformité :
+\begin{lstlisting}
+$ sprite-cli import-png perso.png --machine zx-spectrum --mode sw-attr8x8 perso-zx.rsprite
+note : 364 pixel(s) ramenés à la couleur autorisée la plus proche
+4 erreur(s) de conformité après import
+projet créé : perso-zx.rsprite
+\end{lstlisting}
+
+\section{Générer la matrice de support}
+
+\begin{lstlisting}
+sprite-cli matrix [--format markdown|latex] [--output FICHIER]
+\end{lstlisting}
+Produit le tableau des machines et des modes à partir du catalogue intégré.
+\lstinline{--format markdown} (par défaut) génère
+\fichier{docs/hardware/support-matrix.md} ; \lstinline{--format latex} génère
+le tableau~\ref{tab:support} de ce manuel
+(\fichier{docs/user-manual/generated/support-table.tex}). Sans
+\lstinline{--output}, le résultat est écrit sur la sortie standard.

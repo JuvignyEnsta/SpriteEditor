@@ -1,0 +1,1281 @@
+//! Panneaux : barre supérieure, outils, arbre du projet, couleurs et
+//! propriétés, diagnostics, timeline et barre d'état.
+
+use crate::app::EditorApp;
+use crate::dialogs::Dialog;
+use crate::document::EditMode;
+use crate::icons::{Glyph, Icon, ids};
+use crate::tools::Tool;
+use eframe::egui::{self, Color32, RichText, Sense, Stroke, StrokeKind, Vec2};
+use sprite_core::tools::brush::BrushShape;
+use sprite_core::tools::fill::Connectivity;
+use sprite_core::{
+    Animation, Edit, Frame, HwColor, Ink, LoopMode, PlayDirection, Rgba8, Sheet, Sprite, SpriteRef,
+};
+use sprite_hardware::model::{ColorModel, PaletteRule, SlotRole, default_fill};
+use sprite_hardware::{Severity, find_mode};
+use sprite_render::{Background, Image, render_frame};
+
+fn checker_swatch(ui: &mut egui::Ui, rect: egui::Rect) {
+    let p = ui.painter();
+    let h = rect.width() / 2.0;
+    p.rect_filled(rect, 0.0, Color32::from_gray(200));
+    p.rect_filled(
+        egui::Rect::from_min_size(rect.min, Vec2::splat(h)),
+        0.0,
+        Color32::from_gray(120),
+    );
+    p.rect_filled(
+        egui::Rect::from_min_size(rect.min + Vec2::splat(h), Vec2::splat(h)),
+        0.0,
+        Color32::from_gray(120),
+    );
+}
+
+/// Champ texte validé à la perte du focus (une seule étape d'historique) :
+/// retourne le nouveau texte s'il a changé.
+fn text_commit(ui: &mut egui::Ui, id: egui::Id, current: &str, width: f32) -> Option<String> {
+    let mut buf = ui
+        .data_mut(|d| d.get_temp::<String>(id))
+        .unwrap_or_else(|| current.to_owned());
+    let resp = ui.add(egui::TextEdit::singleline(&mut buf).desired_width(width));
+    if resp.has_focus() {
+        ui.data_mut(|d| d.insert_temp(id, buf));
+        None
+    } else {
+        ui.data_mut(|d| d.remove::<String>(id));
+        (resp.lost_focus() && buf != current && !buf.trim().is_empty()).then_some(buf)
+    }
+}
+
+impl EditorApp {
+    /// Barre supérieure : projet, machine, mode, conformité, import/export.
+    pub fn top_bar(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal(|ui| {
+            ui.label(RichText::new(&self.doc.project.name).strong());
+            ui.separator();
+            let (machine, mode) = match find_mode(&self.doc.project.machine, &self.doc.project.mode) {
+                Some((m, md)) => (m.name.to_string(), format!("{} — {}", md.name, md.support.label())),
+                None => (self.doc.project.machine.clone(), format!("{} (inconnu)", self.doc.project.mode)),
+            };
+            ui.label(format!("Machine : {machine}"));
+            if let Some((m, _)) = find_mode(&self.doc.project.machine, &self.doc.project.mode)
+                && !m.models.is_empty() {
+                    ui.label(RichText::new(format!("({})", m.models.join(", "))).weak());
+                }
+            ui.separator();
+            ui.label(format!("Mode : {mode}"));
+            ui.separator();
+            let errors = self.doc.report().error_count();
+            let warnings = self.doc.report().count(Severity::Warning);
+            let txt = if errors == 0 {
+                RichText::new(format!("✔ conforme ({warnings} avert.)")).color(Color32::from_rgb(40, 160, 60))
+            } else {
+                RichText::new(format!("✖ {errors} erreur(s) de conformité")).color(Color32::from_rgb(220, 50, 40))
+            };
+            ui.label(txt);
+            ui.separator();
+            let strict = self.edit_mode == EditMode::Strict;
+            if ui
+                .selectable_label(strict, if strict { "Mode strict" } else { "Mode assisté" })
+                .on_hover_text("Strict : refuse toute opération créant une erreur. Assisté : avertit et propose une réparation.")
+                .clicked()
+            {
+                self.edit_mode = if strict { EditMode::Assisted } else { EditMode::Strict };
+            }
+            ui.separator();
+            if ui.button("Importer PNG…").clicked() {
+                self.dialog = Some(Dialog::import(self));
+            }
+            if ui.button("Exporter…").clicked() {
+                self.dialog = Some(Dialog::export(self));
+            }
+        });
+    }
+
+    /// Barre d'outils verticale.
+    pub fn tool_strip(&mut self, ui: &mut egui::Ui) {
+        ui.spacing_mut().item_spacing = Vec2::splat(2.0);
+        egui::Grid::new("outils")
+            .spacing([2.0, 2.0])
+            .show(ui, |ui| {
+                for (i, tool) in Tool::ALL.iter().enumerate() {
+                    if self
+                        .icons
+                        .button(ui, tool.icon(), self.tool == *tool, tool.label())
+                        .clicked()
+                    {
+                        self.tool = *tool;
+                        self.canvas.vertices.clear();
+                    }
+                    if i % 2 == 1 {
+                        ui.end_row();
+                    }
+                }
+                let onion = if self.view.onion_enabled {
+                    ids::ONION_ON
+                } else {
+                    ids::ONION
+                };
+                if self
+                    .icons
+                    .button(ui, onion, false, "Table lumineuse (O)")
+                    .clicked()
+                {
+                    self.view.onion_enabled = !self.view.onion_enabled;
+                }
+                let zoom = self
+                    .icons
+                    .button(ui, ids::ZOOM, false, "Zoom + (clic droit : zoom −)");
+                if zoom.clicked() {
+                    self.view.zoom = (self.view.zoom + 1).min(64);
+                }
+                if zoom.secondary_clicked() {
+                    self.view.zoom = self.view.zoom.saturating_sub(1).max(1);
+                }
+                ui.end_row();
+            });
+        ui.separator();
+        // Encres primaire / secondaire.
+        ui.label("Encres");
+        for (label, secondary) in [("G", false), ("D", true)] {
+            ui.horizontal(|ui| {
+                ui.label(label);
+                let ink = if secondary {
+                    self.secondary
+                } else {
+                    self.primary
+                };
+                let (rect, resp) = ui.allocate_exact_size(Vec2::splat(22.0), Sense::click());
+                match ink {
+                    Ink::Erase => checker_swatch(ui, rect),
+                    Ink::Color(_) => {
+                        ui.painter().rect_filled(rect, 0.0, self.ink_color(ink));
+                    }
+                }
+                ui.painter().rect_stroke(
+                    rect,
+                    0.0,
+                    Stroke::new(1.0, Color32::BLACK),
+                    StrokeKind::Inside,
+                );
+                resp.on_hover_text(if secondary {
+                    "Encre du bouton droit"
+                } else {
+                    "Encre du bouton gauche"
+                });
+            });
+        }
+        if ui
+            .small_button("Échanger")
+            .on_hover_text("Échanger les encres")
+            .clicked()
+        {
+            std::mem::swap(&mut self.primary, &mut self.secondary);
+        }
+    }
+
+    /// Barre d'état.
+    pub fn status_bar(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal(|ui| {
+            match (
+                self.canvas.hover,
+                self.doc.frame(),
+                self.doc.color_context(),
+                self.doc.mode(),
+            ) {
+                (Some(p), Some(f), Some(ctx), Some(mode)) if f.size().contains(p) => {
+                    ui.label(format!("({}, {})", p.x, p.y));
+                    let opaque = f.is_opaque(p, mode.transparency);
+                    let v = f.pixels.get(p).unwrap_or(0);
+                    let desc = if ctx.is_direct() {
+                        let c = Rgba8::from_u32(v);
+                        format!("#{:02X}{:02X}{:02X} α{}", c.r, c.g, c.b, c.a)
+                    } else {
+                        let code = ctx
+                            .codes
+                            .get(v as usize)
+                            .copied()
+                            .unwrap_or(HwColor(u32::MAX));
+                        format!("index {v} = {}", mode.color.physical().describe(code))
+                    };
+                    ui.label(if opaque {
+                        desc
+                    } else {
+                        format!("transparent ({desc})")
+                    });
+                    let (gw, gh) = self.grid_step();
+                    ui.label(format!(
+                        "bloc ({}, {})",
+                        p.x / gw.max(1) as i32,
+                        p.y / gh.max(1) as i32
+                    ));
+                }
+                _ => {
+                    ui.label("(—, —)");
+                }
+            }
+            ui.separator();
+            ui.label(format!("zoom ×{}", self.view.zoom));
+            ui.separator();
+            ui.label(format!(
+                "historique {}/{}",
+                self.doc.history.undo_len(),
+                self.doc.history.capacity()
+            ));
+            ui.separator();
+            let e = self.doc.report().error_count();
+            ui.label(format!("{e} erreur(s) restante(s)"));
+            ui.separator();
+            ui.label(&self.status);
+        });
+    }
+
+    /// Arbre planches → sprites → animations.
+    pub fn left_panel(&mut self, ui: &mut egui::Ui) {
+        ui.heading("Projet");
+        ui.horizontal(|ui| {
+            if ui.button("+ Planche").clicked() {
+                self.add_sheet();
+            }
+            if ui.button("+ Sprite").clicked() {
+                self.add_sprite();
+            }
+        });
+        ui.horizontal(|ui| {
+            if ui
+                .button("Dupliquer")
+                .on_hover_text("Dupliquer le sprite courant")
+                .clicked()
+            {
+                self.duplicate_sprite();
+            }
+            if ui
+                .button("Supprimer")
+                .on_hover_text("Supprimer le sprite courant")
+                .clicked()
+            {
+                self.remove_sprite();
+            }
+        });
+        ui.separator();
+        let cursor = self.doc.cursor;
+        let mut select: Option<(SpriteRef, usize)> = None;
+        egui::ScrollArea::vertical().show(ui, |ui| {
+            for (si, sheet) in self.doc.project.sheets.iter().enumerate() {
+                egui::CollapsingHeader::new(format!("🗀 {} ({})", sheet.name, sheet.sprites.len()))
+                    .id_salt(("planche", si))
+                    .default_open(true)
+                    .show(ui, |ui| {
+                        for (pi, sprite) in sheet.sprites.iter().enumerate() {
+                            let r = SpriteRef::new(si, pi);
+                            let current = cursor.sprite == r;
+                            let label = format!(
+                                "{} {}×{}",
+                                sprite.name, sprite.size.width, sprite.size.height
+                            );
+                            egui::CollapsingHeader::new(RichText::new(label).strong().color(
+                                if current {
+                                    Color32::from_rgb(230, 120, 30)
+                                } else {
+                                    ui.visuals().text_color()
+                                },
+                            ))
+                            .id_salt(("sprite", si, pi))
+                            .default_open(current)
+                            .show(ui, |ui| {
+                                for (ai, anim) in sprite.animations.iter().enumerate() {
+                                    let sel = current && cursor.anim == ai;
+                                    if ui
+                                        .selectable_label(
+                                            sel,
+                                            format!("▶ {} ({} fr.)", anim.name, anim.len()),
+                                        )
+                                        .clicked()
+                                    {
+                                        select = Some((r, ai));
+                                    }
+                                }
+                            });
+                        }
+                    });
+            }
+        });
+        if let Some((r, ai)) = select {
+            self.doc.cancel_stroke();
+            self.doc.cursor.sprite = r;
+            self.doc.cursor.anim = ai;
+            self.doc.cursor.frame = 0;
+            self.doc.clamp_cursor();
+            self.canvas.selection = None;
+        }
+        ui.separator();
+        ui.horizontal(|ui| {
+            if ui.button("+ Animation").clicked() {
+                self.add_animation();
+            }
+            if ui.button("− Animation").clicked() {
+                self.remove_animation();
+            }
+        });
+        let si = self.doc.cursor.sprite.sheet;
+        if let Some(name) = self.doc.project.sheets.get(si).map(|s| s.name.clone()) {
+            let mut renamed = None;
+            ui.horizontal(|ui| {
+                ui.label("Planche :");
+                renamed = text_commit(ui, egui::Id::new(("nom-planche", si)), &name, 140.0);
+            });
+            if let Some(new) = renamed {
+                let mut p = self.doc.project.clone();
+                p.sheets[si].name = new;
+                let before = Box::new(self.doc.project.clone());
+                if let Err(e) = self.doc.execute(Edit::Project {
+                    before,
+                    after: Box::new(p),
+                }) {
+                    self.notify(e);
+                }
+            }
+        }
+    }
+
+    fn new_sprite_for_mode(&self, name: String) -> Option<Sprite> {
+        let mode = self.doc.mode()?;
+        let size = self.doc.sprite().map_or(mode.default_size, |s| s.size);
+        let size = if mode.size_rule.accepts(size) {
+            size
+        } else {
+            mode.default_size
+        };
+        let mut s = Sprite::new(name, size, default_fill(mode)).ok()?;
+        s.palette = self.doc.sprite().map_or(0, |c| c.palette);
+        Some(s)
+    }
+
+    fn add_sheet(&mut self) {
+        let n = self.doc.project.sheets.len();
+        let Some(sprite) = self.new_sprite_for_mode("sprite1".into()) else {
+            return;
+        };
+        let sheet = Sheet {
+            name: format!("Planche {}", n + 1),
+            sprites: vec![sprite],
+        };
+        if self
+            .doc
+            .execute(Edit::InsertSheet {
+                index: n,
+                sheet: Box::new(sheet),
+            })
+            .is_ok()
+        {
+            self.doc.cursor.sprite = SpriteRef::new(n, 0);
+            self.doc.cursor.anim = 0;
+            self.doc.cursor.frame = 0;
+        }
+    }
+
+    fn add_sprite(&mut self) {
+        let sheet = self.doc.cursor.sprite.sheet;
+        let n = self
+            .doc
+            .project
+            .sheets
+            .get(sheet)
+            .map_or(0, |s| s.sprites.len());
+        let Some(sprite) = self.new_sprite_for_mode(format!("sprite{}", n + 1)) else {
+            return;
+        };
+        if self
+            .doc
+            .execute(Edit::InsertSprite {
+                sheet,
+                index: n,
+                sprite: Box::new(sprite),
+            })
+            .is_ok()
+        {
+            self.doc.cursor.sprite = SpriteRef::new(sheet, n);
+            self.doc.cursor.anim = 0;
+            self.doc.cursor.frame = 0;
+        }
+    }
+
+    fn duplicate_sprite(&mut self) {
+        let r = self.doc.cursor.sprite;
+        let Some(mut s) = self.doc.sprite().cloned() else {
+            return;
+        };
+        s.name.push_str(" (copie)");
+        if self
+            .doc
+            .execute(Edit::InsertSprite {
+                sheet: r.sheet,
+                index: r.sprite + 1,
+                sprite: Box::new(s),
+            })
+            .is_ok()
+        {
+            self.doc.cursor.sprite.sprite += 1;
+        }
+    }
+
+    fn remove_sprite(&mut self) {
+        let r = self.doc.cursor.sprite;
+        let Some(s) = self.doc.sprite().cloned() else {
+            return;
+        };
+        if let Err(e) = self.doc.execute(Edit::RemoveSprite {
+            sheet: r.sheet,
+            index: r.sprite,
+            sprite: Box::new(s),
+        }) {
+            self.notify(e);
+        }
+    }
+
+    fn add_animation(&mut self) {
+        let r = self.doc.cursor.sprite;
+        let Some(mut s) = self.doc.sprite().cloned() else {
+            return;
+        };
+        let Some(mode) = self.doc.mode() else { return };
+        let Ok(frame) = Frame::new(s.size, default_fill(mode)) else {
+            return;
+        };
+        let n = s.animations.len();
+        s.animations
+            .push(Animation::new(format!("animation{}", n + 1), frame));
+        if self.doc.replace_sprite(r, s).is_ok() {
+            self.doc.cursor.anim = n;
+            self.doc.cursor.frame = 0;
+        }
+    }
+
+    fn remove_animation(&mut self) {
+        let r = self.doc.cursor.sprite;
+        let Some(mut s) = self.doc.sprite().cloned() else {
+            return;
+        };
+        if s.animations.len() <= 1 {
+            self.notify("Un sprite garde au moins une animation.");
+            return;
+        }
+        s.animations.remove(self.doc.cursor.anim);
+        if let Err(e) = self.doc.replace_sprite(r, s) {
+            self.notify(e);
+        }
+    }
+
+    /// Panneau de droite.
+    pub fn right_panel(&mut self, ui: &mut egui::Ui) {
+        egui::ScrollArea::vertical().show(ui, |ui| {
+            egui::CollapsingHeader::new("Couleurs")
+                .default_open(true)
+                .show(ui, |ui| self.colors_ui(ui));
+            egui::CollapsingHeader::new("Réglages de l'outil")
+                .default_open(true)
+                .show(ui, |ui| self.tool_settings_ui(ui));
+            egui::CollapsingHeader::new("Sprite")
+                .default_open(true)
+                .show(ui, |ui| self.sprite_props_ui(ui));
+            egui::CollapsingHeader::new("Affichage")
+                .default_open(false)
+                .show(ui, |ui| self.view_ui(ui));
+            egui::CollapsingHeader::new("Diagnostics")
+                .default_open(true)
+                .show(ui, |ui| self.diagnostics_ui(ui));
+        });
+    }
+
+    fn colors_ui(&mut self, ui: &mut egui::Ui) {
+        let Some(mode) = self.doc.mode() else { return };
+        let Some(ctx) = self.doc.color_context() else {
+            return;
+        };
+        match mode.color {
+            ColorModel::Direct { alpha, .. } => {
+                for (label, secondary) in [("Gauche", false), ("Droite", true)] {
+                    ui.horizontal(|ui| {
+                        ui.label(label);
+                        let ink = if secondary {
+                            self.secondary
+                        } else {
+                            self.primary
+                        };
+                        let mut c = match ink {
+                            Ink::Color(v) => {
+                                let c = Rgba8::from_u32(v);
+                                Color32::from_rgba_unmultiplied(c.r, c.g, c.b, c.a)
+                            }
+                            Ink::Erase => Color32::TRANSPARENT,
+                        };
+                        let a = if alpha {
+                            egui::color_picker::Alpha::BlendOrAdditive
+                        } else {
+                            egui::color_picker::Alpha::Opaque
+                        };
+                        if egui::color_picker::color_edit_button_srgba(ui, &mut c, a).changed() {
+                            let [r, g, b, al] = c.to_srgba_unmultiplied();
+                            let q = ctx.quantize(Rgba8::new(r, g, b, if alpha { al } else { 255 }));
+                            if secondary {
+                                self.secondary = Ink::Color(q)
+                            } else {
+                                self.primary = Ink::Color(q)
+                            }
+                        }
+                        if ui.small_button("transparent").clicked() {
+                            if secondary {
+                                self.secondary = Ink::Erase
+                            } else {
+                                self.primary = Ink::Erase
+                            }
+                        }
+                    });
+                }
+                ui.label(
+                    RichText::new("Les couleurs choisies sont arrondies à la profondeur du mode.")
+                        .weak(),
+                );
+            }
+            ColorModel::Indexed {
+                physical,
+                max_entries,
+                rule,
+            } => {
+                let pal_idx = self.doc.sprite().map_or(0, |s| s.palette);
+                let shared_by = self
+                    .doc
+                    .project
+                    .sprites()
+                    .filter(|(_, s)| s.palette == pal_idx)
+                    .count();
+                ui.label(format!(
+                    "Palette {} : {}/{} entrées ({}) — partagée par {} sprite(s)",
+                    pal_idx + 1,
+                    ctx.codes.len(),
+                    max_entries,
+                    match rule {
+                        PaletteRule::Free => "libre",
+                        PaletteRule::Fixed(_) => "imposée par le matériel",
+                        PaletteRule::Roles(_) => "registres matériels",
+                    },
+                    shared_by
+                ));
+                ui.label(RichText::new("Clic gauche : encre gauche ; clic droit : encre droite ; Maj+clic : éditer l'entrée.").weak());
+                let mut edit_entry: Option<usize> = None;
+                ui.horizontal_wrapped(|ui| {
+                    let (rect, resp) = ui.allocate_exact_size(Vec2::splat(26.0), Sense::click());
+                    checker_swatch(ui, rect);
+                    if resp.on_hover_text("Transparent / gomme").clicked() {
+                        self.primary = Ink::Erase;
+                    }
+                    for (i, c) in ctx.colors.iter().enumerate() {
+                        let role = match rule {
+                            PaletteRule::Roles(r) => r.get(i).copied(),
+                            _ => None,
+                        };
+                        let (rect, resp) =
+                            ui.allocate_exact_size(Vec2::splat(26.0), Sense::click());
+                        if role == Some(SlotRole::Transparent) {
+                            checker_swatch(ui, rect);
+                        } else {
+                            ui.painter()
+                                .rect_filled(rect, 0.0, Color32::from_rgb(c.r, c.g, c.b));
+                        }
+                        let selected = self.primary == Ink::Color(i as u32);
+                        ui.painter().rect_stroke(
+                            rect,
+                            0.0,
+                            Stroke::new(
+                                if selected { 3.0 } else { 1.0 },
+                                if selected {
+                                    Color32::from_rgb(230, 60, 40)
+                                } else {
+                                    Color32::BLACK
+                                },
+                            ),
+                            StrokeKind::Inside,
+                        );
+                        let code = ctx.codes[i];
+                        let tip = format!(
+                            "index {i} — {}{}",
+                            physical.describe(code),
+                            role.map_or_else(String::new, |r| format!(" — {}", r.label()))
+                        );
+                        let resp = resp.on_hover_text(tip);
+                        let shift = ui.input(|inp| inp.modifiers.shift);
+                        let fixed = matches!(rule, PaletteRule::Fixed(_));
+                        if resp.clicked() {
+                            if shift && fixed {
+                                self.notify(
+                                    "Palette imposée par le matériel : entrée non modifiable.",
+                                );
+                            } else if shift {
+                                edit_entry = Some(i)
+                            } else if role != Some(SlotRole::Transparent) {
+                                self.primary = Ink::Color(i as u32)
+                            } else {
+                                self.primary = Ink::Erase
+                            }
+                        }
+                        if resp.secondary_clicked() {
+                            self.secondary = if role == Some(SlotRole::Transparent) {
+                                Ink::Erase
+                            } else {
+                                Ink::Color(i as u32)
+                            };
+                        }
+                    }
+                });
+                if let Some(i) = edit_entry {
+                    self.dialog = Some(Dialog::PaletteEntry {
+                        index: i,
+                        per_sprite: matches!(rule, PaletteRule::Roles(r) if r.get(i) == Some(&SlotRole::PerSprite)),
+                    });
+                }
+                if rule == PaletteRule::Free {
+                    ui.horizontal(|ui| {
+                        if ui
+                            .add_enabled(
+                                ctx.codes.len() < max_entries,
+                                egui::Button::new("+ entrée"),
+                            )
+                            .clicked()
+                        {
+                            let mut pal = self.doc.project.palettes[pal_idx].clone();
+                            let before = pal.clone();
+                            pal.entries.push(physical.nearest(Rgba8::WHITE));
+                            if let Err(e) = self.doc.execute(Edit::Palette {
+                                palette: pal_idx,
+                                before,
+                                after: pal,
+                            }) {
+                                self.notify(e);
+                            }
+                        }
+                        if ui
+                            .add_enabled(ctx.codes.len() > 1, egui::Button::new("− dernière"))
+                            .on_hover_text(
+                                "Les pixels utilisant cet index deviendront invalides (signalés)",
+                            )
+                            .clicked()
+                        {
+                            let mut pal = self.doc.project.palettes[pal_idx].clone();
+                            let before = pal.clone();
+                            pal.entries.pop();
+                            if let Err(e) = self.doc.execute(Edit::Palette {
+                                palette: pal_idx,
+                                before,
+                                after: pal,
+                            }) {
+                                self.notify(e);
+                            }
+                        }
+                    });
+                }
+                if matches!(rule, PaletteRule::Fixed(_)) {
+                    ui.label(
+                        RichText::new("Palette imposée par le matériel : non modifiable.").weak(),
+                    );
+                }
+            }
+        }
+    }
+
+    fn tool_settings_ui(&mut self, ui: &mut egui::Ui) {
+        let s = &mut self.settings;
+        ui.label(RichText::new(self.tool.label()).strong());
+        match self.tool {
+            Tool::Brush
+            | Tool::Eraser
+            | Tool::Line
+            | Tool::Polyline
+            | Tool::Rect
+            | Tool::Ellipse
+            | Tool::Circle
+            | Tool::Arc
+            | Tool::Polygon
+            | Tool::RegularPolygon => {
+                ui.horizontal(|ui| {
+                    ui.label("Épaisseur");
+                    ui.add(egui::DragValue::new(&mut s.brush.size).range(1..=32));
+                    ui.radio_value(&mut s.brush.shape, BrushShape::Square, "carrée");
+                    ui.radio_value(&mut s.brush.shape, BrushShape::Round, "ronde");
+                });
+            }
+            _ => {}
+        }
+        match self.tool {
+            Tool::Arc => {
+                ui.horizontal(|ui| {
+                    ui.label("Angles (°, sens horaire)");
+                    ui.add(egui::DragValue::new(&mut s.arc_start).range(-360.0..=720.0));
+                    ui.label("→");
+                    ui.add(egui::DragValue::new(&mut s.arc_end).range(-360.0..=720.0));
+                });
+            }
+            Tool::RegularPolygon => {
+                ui.horizontal(|ui| {
+                    ui.label("Côtés");
+                    ui.add(egui::DragValue::new(&mut s.sides).range(3..=64));
+                    ui.label("Rotation °");
+                    ui.add(egui::DragValue::new(&mut s.polygon_rotation).range(-360.0..=360.0));
+                });
+                ui.checkbox(&mut s.filled_polygon, "Plein");
+            }
+            Tool::Polygon => {
+                ui.checkbox(&mut s.filled_polygon, "Plein");
+            }
+            Tool::Fill => {
+                ui.radio_value(&mut s.connectivity, Connectivity::Four, "4-connexité");
+                ui.radio_value(
+                    &mut s.connectivity,
+                    Connectivity::Eight,
+                    "8-connexité (diagonales)",
+                );
+            }
+            Tool::Spray => {
+                ui.horizontal(|ui| {
+                    ui.label("Rayon");
+                    ui.add(egui::DragValue::new(&mut s.spray_radius).range(1..=64));
+                });
+                ui.horizontal(|ui| {
+                    ui.label("Points/seconde");
+                    ui.add(egui::DragValue::new(&mut s.spray_rate).range(1.0..=5000.0));
+                });
+                ui.horizontal(|ui| {
+                    ui.label("Graine");
+                    ui.add(egui::DragValue::new(&mut s.spray_seed));
+                });
+            }
+            Tool::Select => {
+                ui.label("Glisser pour sélectionner ; glisser dans la sélection pour la déplacer. Ctrl+C/X/V, Suppr.");
+            }
+            _ => {}
+        }
+    }
+
+    fn sprite_props_ui(&mut self, ui: &mut egui::Ui) {
+        let r = self.doc.cursor.sprite;
+        let Some(sprite) = self.doc.sprite().cloned() else {
+            return;
+        };
+        let mut s = sprite.clone();
+        ui.horizontal(|ui| {
+            ui.label("Nom");
+            if let Some(n) = text_commit(ui, egui::Id::new(("nom-sprite", r)), &sprite.name, 160.0)
+            {
+                s.name = n;
+            }
+        });
+        ui.label(format!(
+            "Taille : {}×{} (Image > Redimensionner)",
+            s.size.width, s.size.height
+        ));
+        ui.horizontal(|ui| {
+            ui.label("Origine");
+            ui.add(egui::DragValue::new(&mut s.origin.x).range(-4096..=4096));
+            ui.add(egui::DragValue::new(&mut s.origin.y).range(-4096..=4096));
+        });
+        let n_pal = self.doc.project.palettes.len();
+        ui.horizontal(|ui| {
+            ui.label("Palette");
+            egui::ComboBox::from_id_salt("palette-sprite")
+                .selected_text(format!("{}", s.palette + 1))
+                .show_ui(ui, |ui| {
+                    for i in 0..n_pal {
+                        ui.selectable_value(
+                            &mut s.palette,
+                            i,
+                            format!("{} — {}", i + 1, self.doc.project.palettes[i].name),
+                        );
+                    }
+                });
+            if ui
+                .small_button("+ palette")
+                .on_hover_text("Nouvelle palette (copie de la courante) pour ce sprite")
+                .clicked()
+            {
+                let copy = self.doc.project.palettes[s.palette].clone();
+                let mut p = self.doc.project.clone();
+                p.palettes.push(sprite_core::Palette::new(
+                    format!("Palette {}", n_pal + 1),
+                    copy.entries,
+                ));
+                if let Ok(sp) = p.sprite_mut(r) {
+                    sp.palette = n_pal;
+                }
+                let before = Box::new(self.doc.project.clone());
+                if let Err(e) = self.doc.execute(Edit::Project {
+                    before,
+                    after: Box::new(p),
+                }) {
+                    self.notify(e);
+                }
+            }
+        });
+        if !s.own_colors.is_empty() {
+            ui.label(format!(
+                "{} couleur(s) propre(s) au sprite",
+                s.own_colors.len()
+            ));
+        }
+        if s != sprite
+            && let Err(e) = self.doc.replace_sprite(r, s)
+        {
+            self.notify(e);
+        }
+    }
+
+    fn view_ui(&mut self, ui: &mut egui::Ui) {
+        ui.checkbox(&mut self.view.show_grid, "Grille");
+        let (gw, gh) = self.grid_step();
+        let (mut w, mut h) = (gw, gh);
+        ui.horizontal(|ui| {
+            ui.label("Pas");
+            let a = ui
+                .add(egui::DragValue::new(&mut w).range(1..=256))
+                .changed();
+            let b = ui
+                .add(egui::DragValue::new(&mut h).range(1..=256))
+                .changed();
+            if a || b {
+                self.view.grid_override = Some((w, h));
+            }
+            if ui.small_button("défaut").clicked() {
+                self.view.grid_override = None;
+            }
+        });
+        ui.horizontal(|ui| {
+            ui.label("Zoom");
+            ui.add(egui::Slider::new(&mut self.view.zoom, 1..=64));
+        });
+        ui.checkbox(&mut self.view.checker, "Damier");
+        if !self.view.checker {
+            ui.horizontal(|ui| {
+                ui.label("Fond");
+                ui.color_edit_button_srgb(&mut self.view.bg_color);
+            });
+        }
+        ui.checkbox(&mut self.view.apply_aspect, "Ratio des pixels du mode");
+        ui.checkbox(
+            &mut self.view.show_clash,
+            "Encadrer les blocs non conformes",
+        );
+        ui.separator();
+        ui.checkbox(&mut self.view.onion_enabled, "Table lumineuse");
+        ui.horizontal(|ui| {
+            ui.label("Avant");
+            ui.add(egui::DragValue::new(&mut self.view.onion.before).range(0..=8));
+            ui.label("Après");
+            ui.add(egui::DragValue::new(&mut self.view.onion.after).range(0..=8));
+        });
+        ui.add(egui::Slider::new(&mut self.view.onion.opacity, 0.05..=1.0).text("opacité"));
+        ui.checkbox(
+            &mut self.view.onion.tint,
+            "Teinter (rouge avant, bleu après)",
+        );
+        ui.checkbox(&mut self.view.onion.wrap, "Boucler aux extrémités");
+    }
+
+    fn diagnostics_ui(&mut self, ui: &mut egui::Ui) {
+        let project = self.doc.project.clone();
+        let report = self.doc.report().clone();
+        if report.diagnostics.is_empty() {
+            ui.label(
+                RichText::new("Aucun problème : le projet respecte la machine cible.")
+                    .color(Color32::from_rgb(40, 160, 60)),
+            );
+            return;
+        }
+        let c = self.doc.cursor;
+        ui.horizontal(|ui| {
+            let has_frame_errors = report
+                .for_frame(c.sprite, c.anim, c.frame)
+                .any(|d| d.severity == Severity::Error);
+            if ui
+                .add_enabled(has_frame_errors, egui::Button::new("Réparer la frame…"))
+                .on_hover_text("Aperçu de la réparation assistée, annulable")
+                .clicked()
+            {
+                self.dialog = Some(Dialog::repair(self));
+            }
+        });
+        for (i, d) in report.diagnostics.iter().enumerate().take(300) {
+            let color = match d.severity {
+                Severity::Error => Color32::from_rgb(220, 50, 40),
+                Severity::Warning => Color32::from_rgb(220, 150, 20),
+                Severity::Info => ui.visuals().text_color(),
+            };
+            let text = RichText::new(format!(
+                "{} {}",
+                match d.severity {
+                    Severity::Error => "✖",
+                    Severity::Warning => "⚠",
+                    Severity::Info => "ℹ",
+                },
+                d.message
+            ))
+            .color(color);
+            let resp = ui.selectable_label(self.selected_diag == Some(i), text);
+            let resp = resp.on_hover_text(format!(
+                "{}\n{}\ncode : {}",
+                d.location.describe(Some(&project)),
+                d.suggestion.clone().unwrap_or_default(),
+                d.code
+            ));
+            if resp.clicked() {
+                self.selected_diag = Some(i);
+                if let (Some(s), Some(a), Some(f)) =
+                    (d.location.sprite, d.location.anim, d.location.frame)
+                {
+                    self.doc.cursor.sprite = s;
+                    self.doc.cursor.anim = a;
+                    self.doc.cursor.frame = f;
+                    self.doc.clamp_cursor();
+                } else if let Some(s) = d.location.sprite {
+                    self.doc.cursor.sprite = s;
+                    self.doc.clamp_cursor();
+                }
+                self.canvas.highlight = d.location.region;
+            }
+        }
+        if report.diagnostics.len() > 300 {
+            ui.label(format!("… {} autres", report.diagnostics.len() - 300));
+        }
+    }
+
+    fn thumbnail(
+        &mut self,
+        ctx: &egui::Context,
+        key: (usize, usize, usize, usize),
+        frame: &Frame,
+    ) -> Option<egui::TextureHandle> {
+        if let Some((rev, t)) = self.thumbs.get(&key)
+            && *rev == self.doc.revision
+        {
+            return Some(t.clone());
+        }
+        let mode = self.doc.mode()?;
+        let cctx = self.doc.color_context()?;
+        let img = render_frame(frame, &cctx, mode.transparency);
+        let mut bg = Background::CHECKER.image(img.size);
+        bg.draw(&img, 0, 0, 1.0);
+        let Image { size, .. } = bg;
+        let color = egui::ColorImage::from_rgba_unmultiplied(
+            [size.width as usize, size.height as usize],
+            &bg.to_rgba_bytes(),
+        );
+        let tex = ctx.load_texture(
+            format!("vignette{key:?}"),
+            color,
+            egui::TextureOptions::NEAREST,
+        );
+        self.thumbs.insert(key, (self.doc.revision, tex.clone()));
+        Some(tex)
+    }
+
+    /// Timeline : propriétés de l'animation, lecture, vignettes des frames.
+    pub fn timeline(&mut self, ui: &mut egui::Ui) {
+        let aref = self.doc.cursor.anim_ref();
+        let Ok(anim) = self.doc.project.animation(aref).cloned() else {
+            ui.label("Aucune animation.");
+            return;
+        };
+        ui.horizontal(|ui| {
+            // Contrôles de lecture.
+            if self
+                .icons
+                .button(
+                    ui,
+                    Icon::Drawn(Glyph::StepBack),
+                    false,
+                    "Image précédente ( , )",
+                )
+                .clicked()
+            {
+                self.step_frame(-1);
+            }
+            let play_icon = if self.player.playing {
+                Glyph::Pause
+            } else {
+                Glyph::Play
+            };
+            if self
+                .icons
+                .button(
+                    ui,
+                    Icon::Drawn(play_icon),
+                    self.player.playing,
+                    "Lecture / pause (Espace)",
+                )
+                .clicked()
+            {
+                self.toggle_play();
+            }
+            if self
+                .icons
+                .button(
+                    ui,
+                    Icon::Drawn(Glyph::Stop),
+                    false,
+                    "Arrêt (retour au début)",
+                )
+                .clicked()
+            {
+                let n = self.frame_count();
+                self.player.stop(n);
+                self.doc.cursor.frame = self.player.frame;
+            }
+            if self
+                .icons
+                .button(
+                    ui,
+                    Icon::Drawn(Glyph::StepForward),
+                    false,
+                    "Image suivante ( . )",
+                )
+                .clicked()
+            {
+                self.step_frame(1);
+            }
+            ui.separator();
+            // Propriétés de l'animation (modifiables).
+            let mut a = anim.clone();
+            ui.label("Animation");
+            if let Some(n) = text_commit(ui, egui::Id::new(("nom-anim", aref)), &anim.name, 100.0) {
+                a.name = n;
+            }
+            ui.label("FPS");
+            // La cadence n'est enregistrée qu'à la fin du glisser (une étape).
+            let fps_id = egui::Id::new(("fps", aref));
+            let mut fps = ui
+                .data_mut(|d| d.get_temp::<f32>(fps_id))
+                .unwrap_or(anim.fps);
+            let resp = ui.add(egui::DragValue::new(&mut fps).range(0.5..=120.0).speed(0.2));
+            if resp.dragged() || resp.has_focus() {
+                ui.data_mut(|d| d.insert_temp(fps_id, fps));
+            } else {
+                ui.data_mut(|d| d.remove::<f32>(fps_id));
+                a.fps = fps;
+            }
+            egui::ComboBox::from_id_salt("boucle")
+                .selected_text(match a.loop_mode {
+                    LoopMode::Loop => "Boucle",
+                    LoopMode::PingPong => "Ping-pong",
+                    LoopMode::Once => "Une fois",
+                })
+                .show_ui(ui, |ui| {
+                    ui.selectable_value(&mut a.loop_mode, LoopMode::Loop, "Boucle");
+                    ui.selectable_value(&mut a.loop_mode, LoopMode::PingPong, "Ping-pong");
+                    ui.selectable_value(&mut a.loop_mode, LoopMode::Once, "Une fois");
+                });
+            let mut reverse = a.direction == PlayDirection::Reverse;
+            ui.checkbox(&mut reverse, "Sens inverse");
+            a.direction = if reverse {
+                PlayDirection::Reverse
+            } else {
+                PlayDirection::Forward
+            };
+            if a != anim {
+                let r = self.doc.cursor.sprite;
+                if let Some(mut s) = self.doc.sprite().cloned() {
+                    if let Some(slot) = s.animations.get_mut(self.doc.cursor.anim) {
+                        *slot = a;
+                    }
+                    if let Err(e) = self.doc.replace_sprite(r, s) {
+                        self.notify(e);
+                    }
+                }
+            }
+            ui.separator();
+            ui.label(format!(
+                "Frame {}/{}",
+                self.displayed_frame() + 1,
+                anim.len()
+            ));
+        });
+        ui.horizontal(|ui| {
+            let cur = self.doc.cursor.frame;
+            if self
+                .icons
+                .button(
+                    ui,
+                    ids::FRAME_DUPLICATE,
+                    false,
+                    "Nouvelle frame : copie de la frame courante, insérée après",
+                )
+                .clicked()
+            {
+                self.insert_frame(cur + 1, true);
+            }
+            if self
+                .icons
+                .button(
+                    ui,
+                    ids::FRAME_INSERT_BEFORE,
+                    false,
+                    "Insérer une copie avant la frame courante",
+                )
+                .clicked()
+            {
+                self.insert_frame(cur, true);
+            }
+            if self
+                .icons
+                .button(
+                    ui,
+                    ids::FRAME_INSERT_START,
+                    false,
+                    "Insérer une frame vide au début",
+                )
+                .clicked()
+            {
+                self.insert_frame(0, false);
+            }
+            if self
+                .icons
+                .button(
+                    ui,
+                    ids::FRAME_APPEND_END,
+                    false,
+                    "Ajouter une frame vide à la fin",
+                )
+                .clicked()
+            {
+                let n = self.frame_count();
+                self.insert_frame(n, false);
+            }
+            if self
+                .icons
+                .button(
+                    ui,
+                    Icon::Drawn(Glyph::Left),
+                    false,
+                    "Déplacer la frame vers la gauche",
+                )
+                .clicked()
+                && cur > 0
+            {
+                if let Err(e) = self.doc.execute(Edit::MoveFrame {
+                    anim: aref,
+                    from: cur,
+                    to: cur - 1,
+                }) {
+                    self.notify(e);
+                }
+                self.doc.cursor.frame = cur - 1;
+            }
+            if self
+                .icons
+                .button(
+                    ui,
+                    Icon::Drawn(Glyph::Right),
+                    false,
+                    "Déplacer la frame vers la droite",
+                )
+                .clicked()
+                && cur + 1 < anim.len()
+            {
+                if let Err(e) = self.doc.execute(Edit::MoveFrame {
+                    anim: aref,
+                    from: cur,
+                    to: cur + 1,
+                }) {
+                    self.notify(e);
+                }
+                self.doc.cursor.frame = cur + 1;
+            }
+            if self
+                .icons
+                .button(
+                    ui,
+                    Icon::Drawn(Glyph::Delete),
+                    false,
+                    "Supprimer la frame courante",
+                )
+                .clicked()
+                && let Ok(f) = self.doc.project.frame(self.doc.cursor.frame_ref()).cloned()
+                && let Err(e) = self.doc.execute(Edit::RemoveFrame {
+                    anim: aref,
+                    index: cur,
+                    frame: Box::new(f),
+                })
+            {
+                self.notify(e);
+            }
+            ui.separator();
+            // Vignettes.
+            let aspect = self
+                .doc
+                .mode()
+                .map_or(1.0, |m| m.pixel_aspect.x as f32 / m.pixel_aspect.y as f32);
+            let shown = self.displayed_frame();
+            let mut clicked: Option<usize> = None;
+            egui::ScrollArea::horizontal()
+                .id_salt("vignettes")
+                .show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        for (i, f) in anim.frames.iter().enumerate() {
+                            let key = (aref.sprite.sheet, aref.sprite.sprite, aref.anim, i);
+                            let Some(tex) = self.thumbnail(ui.ctx(), key, f) else {
+                                continue;
+                            };
+                            let s = f.size();
+                            let h = 64.0;
+                            let w =
+                                (h * s.width as f32 / s.height as f32 * aspect).clamp(16.0, 160.0);
+                            ui.vertical(|ui| {
+                                let resp = ui.add(
+                                    egui::Image::from_texture((tex.id(), Vec2::new(w, h)))
+                                        .sense(Sense::click()),
+                                );
+                                if i == shown {
+                                    ui.painter().rect_stroke(
+                                        resp.rect.expand(2.0),
+                                        0.0,
+                                        Stroke::new(2.0, Color32::from_rgb(230, 120, 30)),
+                                        StrokeKind::Outside,
+                                    );
+                                }
+                                if resp.clicked() {
+                                    clicked = Some(i);
+                                }
+                                ui.label(format!("{}", i + 1));
+                            });
+                        }
+                    });
+                });
+            if let Some(i) = clicked {
+                self.doc.cancel_stroke();
+                self.player.pause();
+                self.doc.cursor.frame = i;
+            }
+        });
+    }
+
+    fn insert_frame(&mut self, index: usize, copy_current: bool) {
+        let aref = self.doc.cursor.anim_ref();
+        let Some(mode) = self.doc.mode() else { return };
+        let frame = if copy_current {
+            self.doc.frame().cloned()
+        } else {
+            self.doc
+                .sprite()
+                .and_then(|s| Frame::new(s.size, default_fill(mode)).ok())
+        };
+        let Some(frame) = frame else { return };
+        if self
+            .doc
+            .execute(Edit::InsertFrame {
+                anim: aref,
+                index,
+                frame: Box::new(frame),
+            })
+            .is_ok()
+        {
+            self.doc.cursor.frame = index;
+        }
+    }
+}

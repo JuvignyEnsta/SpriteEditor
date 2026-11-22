@@ -1,0 +1,216 @@
+\chapter{Présentation et prise en main}
+\label{chap:presentation}
+
+\section{À quoi sert l'éditeur}
+
+L'\emph{Éditeur de sprites rétro} est une application de bureau écrite en
+Rust qui permet de dessiner, d'animer et d'exporter des sprites destinés à des
+machines anciennes (ZX Spectrum, Commodore~64, Amstrad CPC, MSX1) ou à un PC
+moderne. Sa particularité est de \textbf{respecter les vraies limites
+graphiques} de la machine choisie, pendant l'édition comme à l'export :
+nombre de couleurs, palettes imposées ou registres partagés, couleurs par bloc
+d'attributs, taille des sprites matériels, forme de la transparence (masque,
+index transparent ou alpha).
+
+Concrètement, l'éditeur :
+\begin{itemize}
+  \item \textbf{valide en permanence} le projet par rapport à la machine et au
+    mode cibles et affiche les problèmes (panneau \ui{Diagnostics}, blocs
+    fautifs encadrés en rouge) ;
+  \item propose un \textbf{mode strict}, qui refuse toute opération créant une
+    erreur de conformité, et un \textbf{mode assisté}, qui l'accepte, avertit et
+    propose une réparation explicite et annulable
+    (chapitre~\ref{chap:contraintes}) ;
+  \item \textbf{convertit} un projet d'une machine à l'autre en listant les
+    pertes avant de les appliquer (chapitre~\ref{chap:conversion}) ;
+  \item \textbf{exporte} vers une planche PNG accompagnée de métadonnées TXT et
+    JSON (export générique) et vers des formats binaires natifs documentés
+    (chapitre~\ref{chap:export}) ; un export natif est refusé tant que le
+    projet n'est pas conforme ;
+  \item fournit un outil en ligne de commande, \id{sprite-cli}, qui réutilise
+    exactement les mêmes validateurs, convertisseurs et exporteurs
+    (chapitre~\ref{chap:cli}).
+\end{itemize}
+
+\subsection{Ce qui est disponible dans cette version}
+
+\begin{verif}[État de la version 0.1.0]
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Cinq familles de machines sont éditables} : PC moderne (4 modes),
+    ZX Spectrum (1 mode), Commodore~64 (2 modes de sprites matériels),
+    Amstrad CPC (modes 0, 1 et 2), MSX1 (sprites matériels). Soit 11 modes,
+    tous au statut \enquote{export natif testé}.
+  \item Les autres familles citées par le cahier d'inception (SAM Coupé,
+    ZX Spectrum Next, Oric, Thomson, Enterprise, DAI, TI-99/4A, CPC Plus,
+    MSX2, MSX2+, MSX turbo R, Amiga, Atari, Archimedes, PC MCGA/VGA) sont
+    seulement \textbf{\enquote{prévues}} : elles apparaissent dans les listes,
+    grisées, mais ne sont ni éditables ni exportables.
+  \item Les exports natifs sont \textbf{validés par tests (vecteurs de
+    référence)} : chaque encodeur est comparé à des octets calculés à la main
+    d'après la documentation technique et relu par un décodeur inverse.
+    \textbf{Aucun export n'a encore été vérifié dans un émulateur ni sur
+    matériel réel.}
+\end{itemize}
+\end{verif}
+
+Le chapitre~\ref{chap:machines} détaille chaque machine et chaque mode, et le
+tableau~\ref{tab:support} (généré automatiquement) récapitule leur statut. Les
+limitations connues sont listées à la section~\ref{sec:limitations}.
+
+\section{Installation}
+\label{sec:installation}
+
+L'éditeur est distribué sous forme de sources (espace de travail Cargo). Il
+faut :
+\begin{itemize}
+  \item une chaîne d'outils Rust récente : le projet déclare
+    \id{rust-version = "1.88"} et l'édition 2024 ; il a été construit avec
+    \id{rustc 1.93.0} ;
+  \item une session graphique (l'interface utilise les bibliothèques
+    \id{egui}/\id{eframe}, et \id{rfd} pour les boîtes de dialogue de
+    fichiers du système).
+\end{itemize}
+
+Depuis la racine du dépôt :
+\begin{lstlisting}[language=bash]
+cargo build --workspace --release        # ou : make build
+cargo run --release -p sprite-app        # lance l'éditeur (ou : make run)
+cargo run --release -p sprite-app -- mon-projet.rsprite   # ouvre un projet
+cargo run --release -p sprite-cli -- profiles             # outil en ligne de commande
+\end{lstlisting}
+
+Après construction, les exécutables se trouvent dans
+\fichier{target/release/} : \fichier{sprite-editor} (application
+graphique, paquet \id{sprite-app}) et \fichier{sprite-cli}. L'application
+graphique accepte un seul argument facultatif : le chemin d'un projet à ouvrir
+au démarrage.
+
+\subsection{Construire ce manuel}
+
+Le manuel est écrit en \LaTeX{} avec des figures TikZ ; ses sources sont dans
+\fichier{docs/user-manual/}. Il se construit avec
+\lstinline{latexmk -pdf main.tex} dans ce répertoire, ou avec
+\lstinline{make manuals} (script \fichier{scripts/build-manuals.sh}) depuis la
+racine, ce qui régénère aussi le tableau des machines. Paquets nécessaires
+(TeX Live) : \id{tikz}/\id{pgf}, \id{babel-french}, \id{listings},
+\id{hyperref}, \id{geometry}, \id{xcolor}, \id{booktabs}, \id{longtable},
+\id{tcolorbox}, \id{enumitem}, \id{fancyhdr}, \id{biblatex} avec \id{biber},
+\id{csquotes}, \id{lmodern}.
+
+\section{Premier lancement}
+
+Au démarrage, la fenêtre (1400×900 pixels par défaut, 900×600 au minimum)
+s'ouvre sur un projet \enquote{Sans titre} ciblant le \textbf{PC moderne en
+RGBA 32 bits}, avec un sprite de 32×32 pixels entièrement transparent. La barre
+d'état affiche :
+
+\begin{center}
+\ui{Bienvenue : Fichier > Nouveau pour choisir une machine cible.}
+\end{center}
+
+Pour commencer un vrai projet, utilisez \menu{Fichier}{Nouveau…}
+(\kbd{Ctrl+N}). La fenêtre \ui{Nouveau projet} demande :
+\begin{itemize}
+  \item un \ui{Nom} de projet ;
+  \item la \textbf{machine}, puis le \textbf{mode} : les machines seulement
+    prévues sont affichées avec la mention \enquote{(prévue)} et ne peuvent pas
+    être choisies ; chaque mode est suivi de son statut ;
+  \item la \ui{Taille du premier sprite} ; la règle du mode est rappelée à côté
+    (par exemple \enquote{largeur multiple de 8, max 256×192} pour le Spectrum
+    ou \enquote{24×21 imposé} pour un sprite C64 haute résolution). Le bouton
+    \ui{Créer} reste grisé tant que la taille n'est pas permise
+    (\enquote{Taille non permise par ce mode.}).
+\end{itemize}
+Une courte note sur le mode choisi est affichée sous les listes. Changer de
+machine ou de mode propose la taille par défaut du mode.
+
+\subsection{Configuration}
+
+L'éditeur ne possède pas de fichier de configuration ni de préférences
+enregistrées : les réglages d'affichage (zoom, grille, fond, table lumineuse,
+mode strict ou assisté) valent pour la session en cours et reprennent leurs
+valeurs par défaut au lancement suivant. Par défaut : zoom ×16 (ajusté à
+l'ouverture d'un projet selon la taille du sprite), grille visible, fond en
+damier, table lumineuse désactivée, blocs non conformes encadrés, ratio des
+pixels respecté, \textbf{mode assisté}.
+
+Tout ce qui décrit le travail (machine, mode, palettes, sprites, animations,
+cadence, mode de boucle\ldots) est enregistré dans le fichier projet
+(section~\ref{sec:sauvegarde}).
+
+\section{La fenêtre principale}
+\label{sec:fenetre}
+
+La figure~\ref{fig:fenetre} schématise la fenêtre ; les captures réelles des
+figures~\ref{fig:capture-clash} et~\ref{fig:capture-c64} montrent la même
+disposition.
+
+\begin{figure}[htbp]
+  \centering
+  \input{figures/fenetre}
+  \caption[Disposition de la fenêtre principale]{Disposition de la fenêtre
+    principale. Les barres du haut et du bas occupent toute la largeur ; les
+    panneaux latéraux sont placés entre la barre supérieure et la timeline.
+    Les panneaux de gauche, de droite et la timeline sont redimensionnables.}
+  \label{fig:fenetre}
+\end{figure}
+
+\begin{enumerate}
+  \item \textbf{Barre de menus} : \ui{Fichier} (nouveau, ouvrir, enregistrer,
+    importer un PNG, exporter, quitter), \ui{Édition} (annuler, rétablir,
+    presse-papiers, choix du mode strict ou assisté), \ui{Image}
+    (transformations, filtres, réparation, suppression du masque),
+    \ui{Affichage} (grille, damier, table lumineuse, encadrement des blocs
+    fautifs, ratio des pixels, zoom), \ui{Machine} (conversion, informations
+    sur le mode) et \ui{Aide} (raccourcis clavier, à propos).
+  \item \textbf{Barre supérieure} : nom du projet ; \ui{Machine} et modèles
+    couverts ; \ui{Mode} suivi de son statut ; état de conformité
+    (\enquote{\textcolor{green!50!black}{✔ conforme (N avert.)}} en vert ou
+    \enquote{\textcolor{red!70!black}{✖ N erreur(s) de conformité}} en
+    rouge) ; bouton \ui{Mode assisté}/\ui{Mode strict} (un clic bascule de
+    l'un à l'autre) ; boutons \ui{Importer PNG…} et \ui{Exporter…}.
+  \item \textbf{Arbre du projet} (panneau \ui{Projet}) : boutons
+    \ui{+ Planche}, \ui{+ Sprite}, \ui{Dupliquer}, \ui{Supprimer} ;
+    arborescence planches → sprites (nom et taille, le sprite courant en
+    orange) → animations (nom et nombre de frames) ; boutons
+    \ui{+ Animation}, \ui{− Animation} ; champ \ui{Planche :} pour renommer
+    la planche courante.
+  \item \textbf{Barre d'outils} : seize outils de dessin, le bouton de la
+    table lumineuse et un bouton de zoom ; en dessous, les encres
+    \ui{G} (bouton gauche) et \ui{D} (bouton droit) et le bouton
+    \ui{Échanger}.
+  \item \textbf{Canevas} : le sprite zoomé, la grille des pixels (à partir d'un
+    zoom suffisant), la grille des blocs du mode en bleu, les blocs non
+    conformes en rouge, la zone d'un diagnostic sélectionné en jaune et le
+    point d'origine du sprite (petite croix verte).
+  \item \textbf{Panneau de droite} : sections repliables \ui{Couleurs},
+    \ui{Réglages de l'outil}, \ui{Sprite}, \ui{Affichage} (repliée par
+    défaut) et \ui{Diagnostics}.
+  \item \textbf{Timeline} : commandes de lecture, propriétés de l'animation
+    (nom, FPS, mode de boucle, sens inverse), gestion des frames et vignettes
+    (chapitre~\ref{chap:animation}).
+  \item \textbf{Barre d'état} : coordonnées du pixel survolé, sa couleur (ou
+    \enquote{transparent}), le bloc qui le contient, le zoom, l'occupation de
+    l'historique (par exemple \enquote{historique 3/256}), le nombre
+    d'erreurs restantes et le dernier message.
+\end{enumerate}
+
+Le titre de la fenêtre indique le nom du fichier (ou du projet) et commence par
+\enquote{•} lorsque des modifications ne sont pas enregistrées.
+
+\subsection{Fenêtres d'information}
+
+\begin{description}
+  \item[\menu{Machine}{Informations sur le mode}] ouvre la fenêtre
+    \ui{Mode cible} : machine et modèles, mode et identifiant, type de sprite
+    (matériel, logiciel, générique), écran, ratio de pixel, couleurs
+    simultanées et palette physique, transparence, règle de taille, contraintes
+    locales, limites matérielles, statut, clés de références et, le cas
+    échéant, la liste des modes prévus pour la machine. La ligne
+    \ui{Transparence} indique \enquote{masque 1 bit (optionnel)},
+    \enquote{index logique 0}, \enquote{alpha 8 bits} ou \enquote{aucune}.
+  \item[\menu{Aide}{Raccourcis clavier}] rappelle les raccourcis
+    (tableau~\ref{tab:raccourcis}).
+  \item[\menu{Aide}{À propos}] affiche la version et l'emplacement des
+    manuels.
+\end{description}

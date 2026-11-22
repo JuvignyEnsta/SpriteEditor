@@ -1,0 +1,28 @@
+% Disposition des bits d'un octet écran Amstrad CPC en modes 0 et 1
+% (crates/sprite-formats/src/native/cpc.rs, référence [cpc-ga]).
+% Mode 0 : pixel gauche b0→7, b1→3, b2→5, b3→1 ; pixel droit b0→6, b1→2, b2→4, b3→0.
+% Mode 1 : pixel k (0 à 3) : b0→7−k, b1→3−k.
+\begin{tikzpicture}[font=\footnotesize\sffamily,x=1.05cm,y=0.9cm]
+  \colorlet{pa}{orange!35}
+  \colorlet{pb}{cyan!30}
+  \colorlet{pc}{green!30}
+  \colorlet{pd}{magenta!25}
+  \newcommand{\octet}[4]{% #1 y, #2 titre, #3 liste libellé/couleur, #4 valeurs
+    \node[anchor=west,font=\small\sffamily\bfseries] at (0,#1+1.35) {#2};
+    \foreach \lab/\col [count=\i from 0] in {#3} {
+      \pgfmathtruncatemacro{\bit}{7-\i}
+      \fill[\col] (\i,#1) rectangle ++(1,0.8);
+      \draw (\i,#1) rectangle ++(1,0.8);
+      \node at (\i+0.5,#1+0.4) {\lab};
+      \node[font=\scriptsize] at (\i+0.5,#1+1.0) {bit \bit};
+    }
+    \foreach \v [count=\i from 0] in {#4} { \node[font=\ttfamily] at (\i+0.5,#1-0.3) {\v}; }
+  }
+  \octet{3}{Mode 0 : 2 pixels par octet (encres 0–15)}
+    {G0/pa,D0/pb,G2/pa,D2/pb,G1/pa,D1/pb,G3/pa,D3/pb}{1,0,1,0,0,1,0,1}
+  \node[anchor=west,align=left] at (8.3,3.4) {G = pixel gauche, D = pixel droit,\\chiffre = bit de l'encre.\\Exemple : G = encre 5, D = encre 10\\→ octet \texttt{\&A5}.};
+  \octet{0}{Mode 1 : 4 pixels par octet (encres 0–3)}
+    {P0.0/pa,P1.0/pb,P2.0/pc,P3.0/pd,P0.1/pa,P1.1/pb,P2.1/pc,P3.1/pd}{0,1,0,1,0,0,1,1}
+  \node[anchor=west,align=left] at (8.3,0.4) {P$k$.$b$ = bit $b$ de l'encre du pixel $k$\\(pixel 0 à gauche).\\Exemple : encres 0, 1, 2, 3\\→ octet \texttt{\&53}.};
+  \node[anchor=west,align=left,text width=14cm] at (0,-1.3) {Mode 2 : 8 pixels par octet, bit 7 = pixel de gauche (encres 0–1).};
+\end{tikzpicture}

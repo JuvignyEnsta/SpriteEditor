@@ -1,0 +1,269 @@
+//! Réparations explicites (mode assisté).
+//!
+//! Une réparation **ne s'applique jamais silencieusement** : elle calcule une
+//! nouvelle frame et la liste des actions effectuées ; l'application montre
+//! l'aperçu puis enregistre le résultat comme une édition annulable.
+//!
+//! Réparations disponibles :
+//! - index hors palette → première entrée peignable ;
+//! - couleur directe non représentable → arrondi au niveau le plus proche ;
+//! - alpha partiel dans un mode sans alpha → masque binaire (seuil 50 %) ;
+//! - trop de couleurs par bloc → conservation des couleurs majoritaires du
+//!   bloc et remplacement des autres par la plus proche conservée ;
+//! - mélange BRIGHT (Spectrum) → luminosité majoritaire du bloc.
+
+use crate::context::{ColorContext, snap_direct};
+use crate::model::{ColorModel, Constraint, ModeProfile};
+use crate::profiles::spectrum;
+use crate::validate::block_issues;
+use sprite_core::{Frame, HwColor, Ink, Px, Rgba8, color::nearest_index};
+use std::collections::BTreeMap;
+
+/// Résultat d'une réparation.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RepairOutcome {
+    /// Frame réparée.
+    pub frame: Frame,
+    /// Nombre de pixels modifiés.
+    pub changed: usize,
+    /// Actions effectuées (français).
+    pub actions: Vec<String>,
+}
+
+/// Calcule la réparation d'une frame ; `None` si rien n'est à réparer.
+pub fn repair_frame(
+    mode: &ModeProfile,
+    ctx: &ColorContext,
+    frame: &Frame,
+) -> Option<RepairOutcome> {
+    let mut out = frame.clone();
+    let mut actions = Vec::new();
+    match mode.color {
+        ColorModel::Indexed { .. } => {
+            let n = ctx.colors.len() as Px;
+            let fallback = ctx.paintable.first().copied().unwrap_or(0);
+            let mut count = 0;
+            for v in out.pixels.data_mut() {
+                if *v >= n {
+                    *v = fallback;
+                    count += 1;
+                }
+            }
+            if count > 0 {
+                actions.push(format!(
+                    "{count} index hors palette remplacés par l'index {fallback}"
+                ));
+            }
+        }
+        ColorModel::Direct {
+            r_bits,
+            g_bits,
+            b_bits,
+            alpha,
+        } => {
+            let mut snapped = 0;
+            let mut thresholded = 0;
+            let size = out.size();
+            for p in size.rect().points() {
+                let Some(v) = out.pixels.get(p) else { continue };
+                let c = Rgba8::from_u32(v);
+                let mut s = snap_direct(c, r_bits, g_bits, b_bits, true);
+                if s.to_u32() & 0xFFFF_FF00 != c.to_u32() & 0xFFFF_FF00 {
+                    snapped += 1;
+                }
+                if !alpha && c.a != 255 {
+                    thresholded += 1;
+                    let visible = c.a >= 128;
+                    s.a = 255;
+                    out.pixels.set(p, s.to_u32());
+                    if !visible {
+                        out.paint(p, Ink::Erase, mode.transparency);
+                    }
+                    continue;
+                }
+                out.pixels.set(p, s.to_u32());
+            }
+            if snapped > 0 {
+                actions.push(format!(
+                    "{snapped} couleur(s) arrondie(s) en {r_bits}-{g_bits}-{b_bits} bits"
+                ));
+            }
+            if thresholded > 0 {
+                actions.push(format!(
+                    "{thresholded} pixel(s) d'alpha partiel convertis en transparence binaire"
+                ));
+            }
+        }
+    }
+    for &c in mode.constraints {
+        let issues = block_issues(c, ctx, &out, mode.transparency);
+        if issues.is_empty() {
+            continue;
+        }
+        let blocks = issues.len();
+        let mut recolored = 0;
+        for issue in issues {
+            let keep = choose_kept(c, ctx, &issue.usage);
+            let keep_rgb: Vec<Rgba8> = keep.iter().map(|&i| ctx.rgba(i)).collect();
+            for p in issue.rect.points() {
+                if !out.is_opaque(p, mode.transparency) {
+                    continue;
+                }
+                let Some(v) = out.pixels.get(p) else { continue };
+                if keep.contains(&v) {
+                    continue;
+                }
+                if let Some(k) = nearest_index(&keep_rgb, ctx.rgba(v)) {
+                    out.pixels.set(p, keep[k]);
+                    recolored += 1;
+                }
+            }
+        }
+        actions.push(format!(
+            "{blocks} bloc(s) réduits à leurs couleurs majoritaires ({recolored} pixel(s) recolorés)"
+        ));
+    }
+    let changed = count_changes(frame, &out);
+    (changed > 0 || !actions.is_empty()).then_some(RepairOutcome {
+        frame: out,
+        changed,
+        actions,
+    })
+}
+
+/// Choisit les index conservés dans un bloc.
+fn choose_kept(c: Constraint, ctx: &ColorContext, usage: &[(Px, usize)]) -> Vec<Px> {
+    // Regroupe les index par code matériel (deux index de même code comptent
+    // ensemble ; le noir brillant Spectrum est fusionné avec le noir).
+    let is_spectrum = c == Constraint::SpectrumAttributes;
+    let code_of = |i: Px| -> HwColor {
+        let code = ctx
+            .codes
+            .get(i as usize)
+            .copied()
+            .unwrap_or(HwColor(u32::MAX));
+        if is_spectrum && code.0 == 8 {
+            HwColor(0)
+        } else {
+            code
+        }
+    };
+    let mut by_code: BTreeMap<HwColor, (usize, Px)> = BTreeMap::new();
+    for &(i, n) in usage {
+        let e = by_code.entry(code_of(i)).or_insert((0, i));
+        e.0 += n;
+    }
+    let max = match c {
+        Constraint::ColorsPerBlock { max, .. } => max as usize,
+        Constraint::SpectrumAttributes => 2,
+    };
+    let mut candidates: Vec<(HwColor, usize, Px)> = by_code
+        .into_iter()
+        .map(|(code, (n, i))| (code, n, i))
+        .collect();
+    if is_spectrum {
+        let weight = |bright: bool| {
+            candidates
+                .iter()
+                .filter(|(code, _, _)| code.0 & 7 != 0 && spectrum::split_code(code.0).1 == bright)
+                .map(|(_, n, _)| n)
+                .sum::<usize>()
+        };
+        let bright = weight(true) > weight(false);
+        candidates
+            .retain(|(code, _, _)| code.0 & 7 == 0 || spectrum::split_code(code.0).1 == bright);
+    }
+    candidates.sort_by_key(|&(code, n, _)| (std::cmp::Reverse(n), code));
+    candidates.truncate(max);
+    // Index conservés : tous les index dont le code fait partie des codes
+    // retenus (évite de recolorer un doublon de même couleur).
+    let kept_codes: Vec<HwColor> = candidates.iter().map(|(c, _, _)| *c).collect();
+    usage
+        .iter()
+        .map(|&(i, _)| i)
+        .filter(|&i| kept_codes.contains(&code_of(i)))
+        .collect()
+}
+
+fn count_changes(a: &Frame, b: &Frame) -> usize {
+    let px = a
+        .pixels
+        .data()
+        .iter()
+        .zip(b.pixels.data())
+        .filter(|(x, y)| x != y)
+        .count();
+    let mask = match (&a.mask, &b.mask) {
+        (Some(x), Some(y)) => x
+            .data()
+            .iter()
+            .zip(y.data())
+            .filter(|(p, q)| p != q)
+            .count(),
+        (None, Some(y)) => y.data().iter().filter(|v| !**v).count(),
+        _ => 0,
+    };
+    px + mask
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::catalog::find_mode;
+    use crate::model::default_palette;
+    use crate::validate::Location;
+    use crate::validate::validate_frame;
+    use sprite_core::{Point, Size, Transparency};
+
+    #[test]
+    fn spectrum_block_repair_keeps_majority() {
+        let (_, mode) = find_mode("zx-spectrum", "sw-attr8x8").unwrap();
+        let pal = default_palette(mode);
+        let ctx = ColorContext::new(mode, &pal, None);
+        let mut f = Frame::new(Size::new(8, 8), 1).unwrap(); // bleu
+        for x in 0..8 {
+            f.paint(Point::new(x, 0), Ink::Color(2), Transparency::Mask); // rouge ×8
+        }
+        f.paint(Point::new(0, 1), Ink::Color(14), Transparency::Mask); // jaune brillant ×1
+        assert!(!validate_frame(mode, &ctx, &f, Location::default()).is_empty());
+        let r = repair_frame(mode, &ctx, &f).unwrap();
+        assert!(validate_frame(mode, &ctx, &r.frame, Location::default()).is_empty());
+        assert_eq!(r.changed, 1);
+        let p = r.frame.pixels.get(Point::new(0, 1)).unwrap();
+        assert!(p == 1 || p == 2);
+    }
+
+    #[test]
+    fn spectrum_bright_repair() {
+        let (_, mode) = find_mode("zx-spectrum", "sw-attr8x8").unwrap();
+        let pal = default_palette(mode);
+        let ctx = ColorContext::new(mode, &pal, None);
+        let mut f = Frame::new(Size::new(8, 8), 9).unwrap(); // bleu brillant majoritaire
+        f.paint(Point::new(0, 0), Ink::Color(2), Transparency::Mask); // rouge normal
+        let r = repair_frame(mode, &ctx, &f).unwrap();
+        assert!(validate_frame(mode, &ctx, &r.frame, Location::default()).is_empty());
+    }
+
+    #[test]
+    fn nothing_to_repair() {
+        let (_, mode) = find_mode("cpc", "sw-mode1").unwrap();
+        let pal = default_palette(mode);
+        let ctx = ColorContext::new(mode, &pal, None);
+        let f = Frame::new(Size::new(8, 8), 1).unwrap();
+        assert!(repair_frame(mode, &ctx, &f).is_none());
+    }
+
+    #[test]
+    fn alpha_to_mask() {
+        let (_, mode) = find_mode("pc-modern", "rgb24").unwrap();
+        let pal = default_palette(mode);
+        let ctx = ColorContext::new(mode, &pal, None);
+        let mut f = Frame::new(Size::new(2, 1), Rgba8::WHITE.to_u32()).unwrap();
+        f.pixels
+            .set(Point::new(0, 0), Rgba8::new(10, 10, 10, 20).to_u32());
+        let r = repair_frame(mode, &ctx, &f).unwrap();
+        assert!(!r.frame.is_opaque(Point::new(0, 0), Transparency::Mask));
+        assert!(r.frame.is_opaque(Point::new(1, 0), Transparency::Mask));
+        assert!(validate_frame(mode, &ctx, &r.frame, Location::default()).is_empty());
+    }
+}

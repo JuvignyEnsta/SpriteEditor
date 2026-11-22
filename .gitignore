@@ -1,0 +1,17 @@
+target/
+*.aux
+*.log
+*.out
+*.toc
+*.fls
+*.fdb_latexmk
+*.bbl
+*.bcf
+*.blg
+*.run.xml
+*.synctex.gz
+build/
+*.lof
+*.lot
+*.lol
+*~

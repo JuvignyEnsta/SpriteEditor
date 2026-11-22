@@ -1,0 +1,336 @@
+\chapter{Modèle de données}
+\label{chap:modele}
+
+Ce chapitre décrit le modèle éditable du crate \crate{sprite-core} : sa
+hiérarchie, la convention de coordonnées, la sémantique des valeurs de pixels,
+les palettes, la transparence et les invariants.
+
+\section{Hiérarchie du projet}
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/fig-model-classes.tex}}
+  \caption[Structures du modèle éditable]{Structures du modèle éditable
+    (\crate{sprite-core}). Losange plein : composition (possession par
+    \code{Vec}) ; flèche pointillée : référence par index. Les champs préfixés
+    par \code{-} sont privés.}
+  \label{fig:model-classes}
+\end{figure}
+
+La racine est \code{Project} (\fichier{project.rs}) :
+
+\begin{description}[style=nextline]
+  \item[\code{Project}] nom, identifiants \emph{stables} de machine et de mode
+    (chaînes du catalogue \crate{sprite-hardware}, non interprétées par le
+    noyau), palettes logiques partagées (au moins une), planches (au moins une)
+    et notes libres ;
+  \item[\code{Sheet}] planche nommée regroupant des sprites (éventuellement
+    aucun) ;
+  \item[\code{Sprite}] nom, taille, point d'ancrage \code{origin}, index de
+    palette \code{palette}, couleurs propres \code{own\_colors}, animations (au
+    moins une) ;
+  \item[\code{Animation}] frames dans l'ordre de lecture, cadence \code{fps}
+    (> 0, 8 par défaut), \code{LoopMode} et \code{PlayDirection} ;
+  \item[\code{Frame}] pixels (\code{Raster<Px>}), masque optionnel
+    (\code{Raster<bool>}), durée propre \code{duration\_ms} (sinon $1/\mathit{fps}$)
+    et événements libres exportés dans les métadonnées.
+\end{description}
+
+Les références \code{SpriteRef \{sheet, sprite\}}, \code{AnimRef \{sprite,
+anim\}} et \code{FrameRef \{anim, frame\}} sont des \emph{chemins d'indices}.
+Elles se construisent par chaînage :
+\code{SpriteRef::new(0, 0).anim(0).frame(0)}. Elles restent valides tant que
+l'historique est rejoué dans l'ordre (propriété garantie par \code{History},
+chapitre~\ref{chap:edition}). Les accesseurs \code{Project::sprite},
+\code{animation}, \code{frame} (et leurs variantes \code{\_mut}) retournent
+\code{CoreError::BadReference} pour une référence invalide.
+
+\begin{lstlisting}[language=Rust,caption={Doctest de \code{Project::new}
+  (\fichier{crates/sprite-core/src/project.rs}).},label={lst:project-new}]
+use sprite_core::{Project, Palette, Size};
+let p = Project::new("démo", "pc-modern", "rgba32", Palette::new("p", vec![]),
+                     Size::new(16, 16), 0).unwrap();
+assert!(p.check().is_ok());
+\end{lstlisting}
+
+\code{Project::new} crée une planche \enquote{Planche 1} contenant un sprite
+\enquote{sprite1} dont l'unique animation \enquote{défaut} possède une frame
+remplie de \code{fill}.
+
+\section{Modèle de coordonnées}
+\label{sec:coordonnees}
+
+Convention unique pour tout le projet (\fichier{geom.rs}) : origine $(0,0)$ au
+\textbf{coin supérieur gauche}, $x$ croissant vers la droite, $y$ vers le bas ;
+unité : le \textbf{pixel logique} du mode cible. Un pixel logique peut être
+affiché plus large que haut : le ratio est une propriété du mode
+(\code{PixelAspect}, par exemple \code{WIDE} = 2:1 pour le CPC mode~0 ou le C64
+multicolore) appliquée uniquement à l'affichage
+(\code{EditorApp::pixel\_size} dans \fichier{canvas.rs}). Les données, les
+exports et les coordonnées de l'atlas restent en pixels logiques.
+
+\begin{itemize}
+  \item \code{Point \{x: i32, y: i32\}} peut être négatif (pointeur hors
+    canevas, décalages) ;
+  \item \code{Size \{width: u32, height: u32\}} est valide si
+    $1 \le w, h \le$ \code{MAX\_DIMENSION} (8192), limite de sécurité contre les
+    allocations aberrantes lors du chargement de fichiers corrompus ;
+  \item \code{Rect \{x, y, width, height\}} désigne l'intervalle
+    \emph{semi-ouvert} $[x, x+w) \times [y, y+h)$ ; \code{right()} et
+    \code{bottom()} sont exclusifs ; \code{Rect::from\_corners} prend deux coins
+    \emph{inclus}.
+\end{itemize}
+
+\begin{lstlisting}[language=Rust,caption={Doctest de \code{Rect::from\_corners}
+  (\fichier{crates/sprite-core/src/geom.rs}).},label={lst:from-corners}]
+use sprite_core::{Point, Rect};
+let r = Rect::from_corners(Point::new(3, 4), Point::new(1, 2));
+assert_eq!(r, Rect::new(1, 2, 3, 3));
+\end{lstlisting}
+
+\begin{figure}[htbp]
+  \centering
+  \input{figures/fig-coordinates.tex}
+  \caption[Coordonnées et disposition d'un \code{Raster}]{Coordonnées logiques
+    et disposition mémoire ligne par ligne d'un \code{Raster} 6×4 ; le rectangle
+    bleu illustre la convention semi-ouverte de \code{Rect}.}
+  \label{fig:coordinates}
+\end{figure}
+
+Les angles des tracés (\code{shapes::arc},
+\code{regular\_polygon\_vertices}) sont en degrés, 0° vers la droite,
+croissants dans le \textbf{sens horaire à l'écran} puisque l'axe $y$ est
+orienté vers le bas (\fichier{tools/shapes.rs}).
+
+\section{La grille générique \code{Raster<T>}}
+
+\code{Raster<T: Copy>} stocke $w \times h$ éléments ligne par ligne
+(index $= y \times w + x$, figure~\ref{fig:coordinates}). Invariant :
+\code{data.len() == width × height} et taille valide ; les champs sont privés
+et tous les constructeurs (\code{new}, \code{from\_vec}, \code{from\_fn})
+vérifient la taille (\code{CoreError::EmptySize}, \code{TooLarge},
+\code{SizeMismatch}). \code{get}/\code{set} retournent \code{None} hors limites
+(et \code{set} est alors sans effet) ; \code{crop} rogne aux limites ;
+\code{blit} ignore les parties hors limites.
+
+\begin{remarque}[Choix de structure du masque]
+Le masque est un \code{Raster<bool>} (1 octet par pixel) et non un bitset. Ce
+choix, documenté dans \fichier{raster.rs}, permet de partager les algorithmes
+génériques (remplissage, transformations, presse-papiers) entre pixels et
+masques. Le surcoût (1 octet/pixel) est négligeable pour des sprites rétro ; il
+pourra être révisé après profilage pour de très grandes planches. Sur disque,
+le masque est compacté à 1 bit par pixel (encodage \code{bits},
+section~\ref{sec:raster-encodings}).
+\end{remarque}
+
+\section{Sémantique des pixels}
+\label{sec:pixels}
+
+\subsection{Valeur stockée : \code{Px}}
+
+Un pixel est un \code{Px} (\code{type Px = u32}, \fichier{frame.rs}) dont
+l'interprétation dépend du \textbf{modèle de couleur du mode}
+(\code{ColorModel}, chapitre~\ref{chap:materiel}) :
+
+\begin{itemize}
+  \item \textbf{mode indexé} (\code{ColorModel::Indexed}) : index dans la
+    \emph{palette logique} du sprite ;
+  \item \textbf{mode direct} (\code{ColorModel::Direct}) : couleur RGBA
+    empaquetée \code{0xRRGGBBAA}.
+\end{itemize}
+
+\begin{lstlisting}[language=Rust,caption={Doctest de \code{Rgba8::to\_u32}
+  (\fichier{crates/sprite-core/src/color.rs}).},label={lst:to-u32}]
+use sprite_core::Rgba8;
+let c = Rgba8::new(0x12, 0x34, 0x56, 0x78);
+assert_eq!(c.to_u32(), 0x1234_5678);
+assert_eq!(Rgba8::from_u32(c.to_u32()), c);
+\end{lstlisting}
+
+Le noyau ne connaît pas le mode : c'est l'appelant (application, validateur,
+encodeur) qui fournit la \code{Transparency} et, pour l'affichage, un
+\code{ColorContext} (section~\ref{sec:colorcontext}).
+
+\subsection{Couleur d'affichage et code matériel}
+
+Deux notions sont volontairement séparées (\fichier{color.rs}) :
+\begin{description}[style=nextline]
+  \item[\code{Rgba8}] couleur d'\emph{affichage} sur l'écran hôte
+    (non prémultipliée) ; \code{distance2} implémente une distance
+    \enquote{redmean} utilisée par \code{nearest\_index}, qui départage les
+    égalités par le plus petit index (résultat déterministe) ;
+  \item[\code{HwColor(pub u32)}] \emph{code matériel} opaque de la machine
+    cible : numéro firmware CPC (0--26), code Spectrum
+    $\mathit{BRIGHT}\times 8 + \mathit{couleur}$, index VIC-II, valeur
+    \code{0xRRGGBB} d'un PC\dots{} Son interprétation est fournie par la
+    \code{PhysicalPalette} du profil.
+\end{description}
+
+\subsection{Palettes physique et logique}
+
+\fichier{CLAUDE.md} §2.7 interdit de confondre profondeur de palette et couleurs
+simultanées. Le modèle les distingue :
+
+\begin{itemize}
+  \item la \textbf{palette physique} (\code{sprite\_hardware::model::PhysicalPalette})
+    décrit toutes les couleurs que le matériel sait produire : 16 pour le
+    Spectrum (dont deux noirs identiques), 16 pour le VIC-II, 27 pour le CPC,
+    16 pour le TMS9918A, $2^{24}$ pour le PC indexé ;
+  \item la \textbf{palette logique} (\code{sprite\_core::Palette}) est la liste
+    ordonnée de \code{HwColor} réellement utilisables simultanément ; l'index
+    d'une entrée est la valeur stockée dans les pixels indexés. Sa taille
+    maximale, son caractère fixe ou libre et le rôle de chaque entrée sont des
+    règles du profil (\code{PaletteRule}, \code{SlotRole}).
+\end{itemize}
+
+Une palette logique est \emph{partagée} : plusieurs sprites peuvent référencer
+le même index de \code{Project::palettes}. Modifier une entrée
+(\code{Edit::PaletteEntry}) affecte donc tous ces sprites.
+
+\subsection{Attributs locaux : couleurs propres au sprite}
+
+Certains modes associent une couleur à \emph{chaque} sprite matériel (registre
+\code{\$D027+n} du C64, attribut de couleur d'un plan TMS9918). Le modèle
+représente ce cas par \code{Sprite::own\_colors : BTreeMap<u32, HwColor>}
+(index logique → code matériel), qui remplace l'entrée correspondante de la
+palette partagée lors de la résolution des couleurs. Seules les entrées de rôle
+\code{SlotRole::PerSprite} sont concernées ; une couleur propre sur un autre
+index déclenche l'avertissement \code{sprite.own-color-slot}.
+
+Les contraintes \emph{locales} par bloc (attributs 8×8 du Spectrum, couleurs par
+bloc) ne sont \emph{pas} stockées dans le modèle : elles sont \emph{dérivées} des
+pixels à la validation et à l'export (l'attribut Spectrum d'un bloc est calculé
+par \code{native::spectrum::derive\_attr}). Le projet conserve donc toujours
+les données éditables, conformément à \fichier{CLAUDE.md} §3.
+
+\section{Transparence et masques}
+\label{sec:transparence}
+
+\subsection{L'énumération \code{Transparency}}
+
+La transparence n'est \textbf{jamais} supposée être l'index~0. Elle est décrite
+par \code{Transparency}, fournie par le profil du mode
+(\code{ModeProfile::transparency}) ; le noyau ne choisit jamais lui-même.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Variantes de \code{Transparency} et modes qui les utilisent.}
+  \label{tab:transparency}
+  \begin{tabularx}{\linewidth}{@{}lXl@{}}
+    \toprule
+    Variante & Sémantique (\code{Frame::is\_opaque}) & Modes \\
+    \midrule
+    \code{None} & tous les pixels sont opaques & aucun mode actuel \\
+    \code{Index(t)} & opaque si \code{v != t} & \code{c64/hw-*}, \code{msx1/hw-sprite} (\code{t} = 0) \\
+    \code{Mask} & opaque si le masque est absent ou vaut \code{true} & \code{zx-spectrum}, \code{cpc/sw-mode*}, \code{pc-modern/rgb24}, \code{rgb565}, \code{indexed8} \\
+    \code{Alpha} & opaque si $\alpha > 0$ (\code{Rgba8::from\_u32(v).a}) & \code{pc-modern/rgba32} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Pour le C64, l'index~0 transparent correspond au \emph{motif de bits} \code{0}
+(haute résolution) ou \code{00} (multicolore), pas à la couleur noire n°~0 de la
+palette : c'est une correction du cahier d'inception documentée dans
+\fichier{docs/hardware/verification.md} \cite{c64wiki-sprite}.
+
+\subsection{Convention du masque}
+
+Dans le modèle, \textbf{\code{true} = pixel opaque} (dessiné) et \code{false} =
+pixel transparent. Cette convention interne est indépendante de celle des
+exports natifs, souvent inversée pour les routines AND/OR (le masque Spectrum
+et CPC vaut 1 pour un pixel \emph{transparent}, le fichier \fichier{.mask} du
+PC vaut \hex{0xFF} pour un pixel \emph{opaque}) ; chaque encodeur documente la
+sienne (chapitre~\ref{chap:exports}).
+
+\subsection{Peindre : \code{Ink} et \code{Frame::paint}}
+
+Un outil applique une \code{Ink} : \code{Ink::Color(v)} ou \code{Ink::Erase}.
+\code{Frame::paint(p, ink, transparency)} retourne \code{true} si la frame a
+changé et ignore les points hors limites.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Effet de \code{Frame::paint} selon l'encre et la transparence.}
+  \label{tab:paint}
+  \begin{tabularx}{\linewidth}{@{}llX@{}}
+    \toprule
+    Encre & Transparence & Effet \\
+    \midrule
+    \code{Color(v)} & toutes & pixel $\leftarrow v$ ; si un masque existe, bit $\leftarrow$ \code{true} \\
+    \code{Erase} & \code{None} & pixel $\leftarrow 0$ (couleur de fond / papier) \\
+    \code{Erase} & \code{Index(t)} & pixel $\leftarrow t$ \\
+    \code{Erase} & \code{Alpha} & pixel $\leftarrow 0$ (\code{0x00000000}, alpha nul) \\
+    \code{Erase} & \code{Mask} & crée le masque si besoin (\code{ensure\_mask}), bit $\leftarrow$ \code{false} ; \textbf{la valeur du pixel est conservée} (effacement non destructif) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\code{Frame::ink\_at} (pipette) renvoie \code{Ink::Erase} pour un pixel
+transparent. Le remplissage (\code{tools::fill::flood\_region}) compare
+l'\emph{encre visible} : même valeur \emph{et} même opacité, afin qu'un pixel
+transparent ne soit pas confondu avec un pixel opaque de même valeur
+sous-jacente.
+
+\section{Données composites}
+
+Le modèle actuel ne contient \textbf{aucun type de sprite composite} (sprite
+formé de plusieurs sprites matériels superposés) ni de scène : une
+\code{Sheet} est un simple regroupement. Les limites de sprites matériels
+(\code{HardwareLimits::max\_sprites}, \code{max\_per\_line}) sont décrites par
+les profils et affichées, mais \emph{pas validées} faute de notion de scène.
+La superposition de sprites C64/MSX et la validation par ligne de balayage sont
+prévues en phase~3 (section~\ref{sec:roadmap}).
+
+\section{Invariants}
+\label{sec:invariants}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Invariants du modèle et leur contrôle.}
+  \label{tab:invariants}
+  \begin{tabularx}{\linewidth}{@{}XlX@{}}
+    \toprule
+    Invariant & Vérifié par & Erreur \\
+    \midrule
+    taille $1..8192$ & \code{Raster::new/from\_vec/from\_fn}, désérialisation & \code{EmptySize}, \code{TooLarge} \\
+    \code{data.len() = w × h} & \code{Raster::from\_vec}, désérialisation & \code{SizeMismatch} \\
+    masque de même taille que les pixels & \code{Frame::from\_parts}, \code{Frame::check} & \code{Invariant} \\
+    sprite : taille valide, $\ge 1$ animation & \code{Sprite::check} & \code{Invariant} \\
+    animation : $\ge 1$ frame, \code{fps} fini et $> 0$ & \code{Sprite::check} & \code{Invariant} \\
+    toutes les frames ont la taille du sprite & \code{Sprite::check} & \code{Invariant} \\
+    $\ge 1$ palette, $\ge 1$ planche & \code{Project::check} & \code{Invariant} \\
+    \code{Sprite::palette} < nombre de palettes & \code{Project::check} & \code{Invariant} \\
+    une animation garde $\ge 1$ frame & \code{Edit::RemoveFrame} & \code{WouldBeEmpty} \\
+    un projet garde $\ge 1$ planche & \code{Edit::RemoveSheet} & \code{WouldBeEmpty} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\code{Project::check} est appelé après chaque chargement de fichier
+(\code{project\_file::from\_json}) et en tête de \code{validate\_project}, qui
+transforme une erreur structurelle en diagnostic \code{project.structure}.
+Les invariants \emph{matériels} (indices dans la palette, couleurs par bloc,
+taille imposée\dots) ne sont pas des invariants du modèle : ils sont vérifiés par
+le validateur (chapitre~\ref{chap:materiel}), car un projet en mode assisté
+peut temporairement les violer.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Variantes de \code{CoreError} (\fichier{crates/sprite-core/src/error.rs}).}
+  \label{tab:coreerror}
+  \begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    Variante & Signification \\
+    \midrule
+    \code{SizeMismatch \{expected, actual\}} & tampon de longueur incohérente \\
+    \code{EmptySize(Size)} & largeur ou hauteur nulle \\
+    \code{TooLarge(Size)} & dépasse \code{MAX\_DIMENSION} \\
+    \code{BadReference(String)} & planche/sprite/animation/frame inexistante \\
+    \code{WouldBeEmpty(\&'static str)} & opération qui viderait une collection non vide par contrat \\
+    \code{Invariant(String)} & invariant de structure violé \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Les messages d'erreur sont rédigés en français car ils peuvent remonter jusqu'à
+l'utilisateur.

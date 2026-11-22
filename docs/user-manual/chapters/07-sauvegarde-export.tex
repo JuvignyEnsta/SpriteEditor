@@ -1,0 +1,290 @@
+\chapter{Sauvegarder, importer et exporter}
+\label{chap:export}
+
+\section{Sauvegarde et restauration du projet}
+\label{sec:sauvegarde}
+
+\subsection{Enregistrer}
+
+\menu{Fichier}{Enregistrer} (\kbd{Ctrl+S}) écrit le projet dans son fichier ;
+pour un projet jamais enregistré, ou avec \menu{Fichier}{Enregistrer sous…}
+(\kbd{Ctrl+Maj+S}), une boîte de dialogue demande le nom (filtre
+\enquote{Projet de sprites}, extension \fichier{.rsprite} ajoutée si elle
+manque). La barre d'état confirme \enquote{Enregistré : \ldots}.
+
+L'enregistrement est \textbf{atomique} : le projet est d'abord écrit dans un
+fichier temporaire du même répertoire, synchronisé sur disque, puis renommé.
+Une coupure pendant l'enregistrement ne laisse donc jamais un fichier existant
+à moitié écrit.
+
+\subsection{Ouvrir}
+
+\menu{Fichier}{Ouvrir…} (\kbd{Ctrl+O}) accepte les fichiers \fichier{.rsprite}
+(et \fichier{.json}). On peut aussi passer le chemin d'un projet en argument au
+lancement de l'application. À l'ouverture, le projet est vérifié ; en cas de
+problème, un message explique la cause :
+\begin{itemize}
+  \item \enquote{fichier projet illisible (JSON invalide)} ;
+  \item \enquote{ce fichier n'est pas un projet de l'éditeur de sprites} ;
+  \item \enquote{projet enregistré au format N, plus récent que le format 1
+    géré par cette version : mettez le logiciel à jour} --- un fichier plus
+    récent n'est jamais interprété au hasard ;
+  \item \enquote{projet corrompu} (invariants non respectés).
+\end{itemize}
+Un projet dont la machine ou le mode sont inconnus de cette version s'ouvre en
+\enquote{édition limitée} : le canevas n'est pas affiché
+(section~\ref{sec:depannage}).
+
+\subsection{Modifications non enregistrées}
+
+Le titre de la fenêtre commence par \enquote{•} tant que des modifications ne
+sont pas enregistrées. \ui{Nouveau}, \ui{Ouvrir}, \ui{Quitter} ou la fermeture
+de la fenêtre demandent alors confirmation (fenêtre \ui{Modifications non
+enregistrées}) : \ui{Enregistrer}, \ui{Abandonner les modifications} ou
+\ui{Annuler}.
+
+\subsection{Le format de projet}
+
+Le fichier \fichier{.rsprite} est un texte JSON UTF-8 indenté et déterministe :
+\begin{lstlisting}
+{
+  "format": "retro-sprite-editor/projet",
+  "version": 1,
+  "generator": "sprite-formats 0.1.0",
+  "project": { "name": …, "machine": …, "mode": …, "palettes": […], "sheets": […] }
+}
+\end{lstlisting}
+Il contient tout le projet : machine et mode, palettes, planches, sprites
+(nom, taille, origine, palette, couleurs propres), animations (nom, FPS, mode
+de répétition, sens) et frames (pixels encodés en base64, masque éventuel). Les
+réglages d'affichage n'y figurent pas. Le champ \id{version} permet aux
+versions futures de migrer les anciens fichiers. Le format \fichier{.rsprite}
+est le seul qui conserve \emph{tout} : gardez-le comme source et considérez les
+exports comme des produits dérivés.
+
+\section{Importer une image PNG}
+\label{sec:import}
+
+\menu{Fichier}{Importer un PNG…} ou le bouton \ui{Importer PNG…} ouvre la
+fenêtre \ui{Importer un PNG} :
+\begin{itemize}
+  \item \ui{Fichier PNG} : chemin du fichier (bouton \ui{…} pour parcourir) ;
+  \item \ui{Découper en cellules (une frame par cellule)} et \ui{Cellule}
+    L×H : découpe l'image en cellules lues ligne par ligne, de gauche à
+    droite, chacune devenant une frame ; la taille proposée est celle du
+    sprite courant. Si l'image n'est pas un multiple de la cellule, les bords
+    sont ignorés (signalé) ;
+  \item \ui{Calculer une nouvelle palette depuis l'image} : disponible pour les
+    palettes libres (CPC, PC indexé) et pour les palettes à registres (C64,
+    MSX1). Les couleurs les plus représentatives de l'image (\emph{median cut})
+    remplissent la palette libre, ou les registres peignables en laissant
+    intacte l'entrée transparente. La palette obtenue est ajoutée au projet
+    (\enquote{Import N}) et attribuée au nouveau sprite. Sans cette option, ou
+    pour une palette imposée (Spectrum), chaque pixel est projeté sur la
+    couleur la plus proche de la palette du sprite courant.
+\end{itemize}
+
+L'image est ajoutée comme \textbf{nouveau sprite} de la planche courante,
+nommé d'après le fichier. Un pixel PNG d'alpha inférieur à 128 devient
+transparent (masque ou index transparent), sauf en RGBA où l'alpha est conservé.
+En mode direct, les couleurs sont arrondies à la profondeur du mode. La barre
+d'état résume l'import, par exemple \enquote{1 frame(s) importée(s). 364
+pixel(s) ramenés à la couleur autorisée la plus proche 4 erreur(s) de
+conformité.}
+
+\begin{attention}[Une image importée peut être non conforme]
+L'import ne corrige pas les contraintes locales : l'image peut contenir du
+color clash ou avoir une taille non permise (un sprite C64 doit mesurer
+exactement 24×21 ou 12×21). Elle est alors signalée par les diagnostics et ne
+peut pas être exportée nativement avant correction ou réparation. Préparez
+l'image à la bonne taille avant l'import.
+\end{attention}
+
+\section{Exporter}
+\label{sec:exporter}
+
+\subsection{La fenêtre d'export}
+
+\menu{Fichier}{Exporter…} ou le bouton \ui{Exporter…} ouvre la fenêtre
+\ui{Exporter} :
+\begin{itemize}
+  \item la liste des exporteurs \textbf{compatibles avec le mode du projet},
+    chacun suivi de son statut de vérification ; sous la liste, le statut et
+    la description du format (ordre des bits, disposition, prérequis) ;
+  \item \ui{Uniquement le sprite courant} : exporte le sprite courant au lieu
+    de tout le projet ;
+  \item \ui{Répertoire} : dossier de destination, créé au besoin (par défaut
+    le sous-dossier \fichier{export} du dossier du projet, ou \fichier{export}
+    dans le répertoire courant si le projet n'a jamais été enregistré) ;
+  \item un avertissement rouge si l'exporteur est natif et que le projet n'est
+    pas conforme ;
+  \item \ui{Exporter} écrit les fichiers et affiche leur liste et leur taille,
+    ou la raison du refus ; la fenêtre reste ouverte jusqu'à \ui{Fermer}.
+\end{itemize}
+
+\subsection{Générique ou natif, et niveau de vérification}
+
+\begin{verif}[Statuts des exports]
+\begin{description}[leftmargin=0pt]
+  \item[générique] format d'échange (PNG + TXT/JSON) ; n'est pas un format de
+    la machine ; possible même si le projet n'est pas conforme (le manifeste
+    porte alors un avertissement).
+  \item[expérimental] implémenté mais non vérifié par vecteurs de référence
+    (aucun exporteur de cette version n'a ce statut).
+  \item[validé par tests (vecteurs)] encodeur comparé bit à bit à des vecteurs
+    de référence calculés d'après la documentation matérielle, et relu par un
+    décodeur inverse. \textbf{C'est le niveau atteint par tous les exports
+    natifs de cette version.}
+  \item[validé par émulateur] vérifié dans un émulateur identifié --- aucun
+    export ne l'est encore.
+  \item[validé sur matériel] vérifié sur la machine réelle --- aucun export ne
+    l'est encore.
+\end{description}
+Un export \textbf{natif} (tout statut autre que \enquote{générique}) est
+\textbf{refusé} si le projet contient la moindre erreur de conformité, avec le
+message \enquote{export refusé : N erreur(s) de conformité, la première :
+\ldots}.
+\end{verif}
+
+Les exports sont \textbf{déterministes} : deux exports du même projet
+produisent des fichiers identiques (aucune date, aucune valeur aléatoire). Ils
+ne contiennent aucune routine d'affichage ni aucun code à compiler : seuls des
+données et leur description.
+
+\subsection{Le manifeste}
+
+Chaque export ajoute un fichier \fichier{<nom>.manifest.txt} qui décrit :
+projet, machine et modèles, mode, type de sprite, exporteur, statut de
+vérification, description du format, contenu (fichiers, décalage et taille de
+chaque frame, premiers octets, couleurs) et licence. Exemple réel pour un
+sprite Spectrum masqué :
+\begin{lstlisting}
+# Manifeste d'export — éditeur de sprites rétro 0.1.0
+projet      : perso
+machine     : ZX Spectrum (zx-spectrum)
+modèles     : 16K, 48K, 128K, +2, +3
+mode        : Logiciel, écran 256×192, attributs 8×8 (sw-attr8x8)
+type        : sprite logiciel
+exporteur   : ZX Spectrum : sprite linéaire masque/graphique + attributs (zx-linear)
+statut      : validé par tests (vecteurs)
+…
+## Contenu
+perso_perso.zxs : sprite « perso » 32×32, masqué (masque, graphique), 272 octets par frame
+  frame #0   perso/défaut/0                   décalage      0 (0x0000), 272 octets
+  premiers octets : FF 00 FF 00 FF 00 FF 00 FF 00 FF 00 FF 00 FF 00
+\end{lstlisting}
+
+Les noms de fichiers sont dérivés du nom du projet (ou du sprite exporté seul),
+débarrassés des accents et des espaces : \enquote{Héros PC} donne
+\fichier{Heros\_PC}.
+
+\subsection{Planche PNG + métadonnées TXT/JSON (\id{png-atlas}, générique)}
+\label{sec:atlas}
+
+Disponible pour tous les modes éditables. Produit :
+\begin{itemize}
+  \item \fichier{<nom>.png} : image RGBA 8 bits, pixels transparents à alpha 0 ;
+    \textbf{une ligne par animation} (ordre planche → sprite → animation),
+    frames de gauche à droite dans l'ordre de lecture, espacement de 1 pixel,
+    sans marge ; coordonnées en \textbf{pixels logiques} du mode (aucun ratio
+    appliqué), origine en haut à gauche (figure~\ref{fig:atlas}) ;
+  \item \fichier{<nom>.txt} : en-têtes commentés par \texttt{\#}, puis une ligne
+    par frame, champs séparés par des tabulations : sprite, animation, frame
+    (à partir de 0), \texttt{x\_min}, \texttt{y\_min} (coin supérieur gauche de
+    la cellule), largeur, hauteur, origine x et y, fps, boucle
+    (\texttt{boucle}, \texttt{ping-pong}, \texttt{une-fois}), sens
+    (\texttt{avant}, \texttt{arriere}), durée en ms (\texttt{-} si aucune) et
+    événements ;
+  \item \fichier{<nom>.json} : les mêmes données, structurées, avec en plus
+    l'index de palette et un indicateur \texttt{masked} par frame.
+\end{itemize}
+
+\begin{figure}[htbp]
+  \centering
+  \input{figures/atlas}
+  \caption[Disposition de la planche PNG]{Disposition de l'atlas PNG : une
+    ligne par animation, espacement de 1 pixel ; la hauteur d'une ligne est
+    celle du sprite, la largeur de l'image celle de la ligne la plus large.}
+  \label{fig:atlas}
+\end{figure}
+
+Exemple réel de fichier TXT (projet PC d'un sprite 32×32) :
+\begin{lstlisting}
+# Planche de sprites : Héros PC
+# Machine/mode : pc-modern/rgba32
+# Export générique (PNG) : pas un format natif de la machine.
+# Coordonnées en pixels logiques, origine en haut à gauche de l'image.
+# image: Heros_PC.png  taille: 32x32  marge: 0  espacement: 1
+# sprite	animation	frame	x_min	y_min	largeur	hauteur	origine_x	origine_y	fps	boucle	sens	duree_ms	evenements
+sprite1	défaut	0	0	0	32	32	0	0	8	boucle	avant	-	-
+\end{lstlisting}
+
+\subsection{Exports natifs}
+\label{sec:natifs}
+
+Tous ont le statut \enquote{validé par tests (vecteurs)}.
+
+\begin{longtable}{@{}p{2.9cm}p{2.5cm}p{9.9cm}@{}}
+  \caption{Exporteurs natifs}\label{tab:exporteurs}\\
+  \toprule
+  Identifiant & Modes & Fichiers et format \\
+  \midrule\endfirsthead
+  \toprule
+  Identifiant & Modes & Fichiers et format \\
+  \midrule\endhead
+  \id{pc-raw} & PC (4 modes) &
+    \fichier{.rgba} (R, G, B, A), \fichier{.rgb} (R, G, B), \fichier{.rgb565}
+    (mot 16 bits petit-boutiste \texttt{RRRRRGGGGGGBBBBB}) ou \fichier{.idx}
+    (1 octet d'index) ; lignes de haut en bas, frames concaténées. Modes à
+    masque : \fichier{.mask}, 1 octet par pixel (\texttt{00} transparent,
+    \texttt{FF} opaque). Mode indexé : palette \fichier{.pal} au format
+    JASC-PAL (celle du premier sprite exporté). \\
+  \id{zx-linear} & Spectrum &
+    un fichier \fichier{<nom>\_<sprite>.zxs} par sprite. Par frame : lignes de
+    haut en bas ; pour chaque colonne d'octets, [octet de masque] puis octet
+    graphique (bit 7 = pixel gauche, graphique 1 = encre, masque 1 =
+    transparent) ; puis un octet d'attribut \texttt{FBPPPIII} par bloc 8×8
+    (FLASH = 0 ; papier = couleur la plus fréquente du bloc, encre = l'autre ;
+    bloc d'une seule couleur : encre = cette couleur, papier noir). Le
+    sprite est exporté \enquote{masqué} si l'une de ses frames possède un
+    masque. Prérequis : afficher le sprite à une abscisse multiple de 8. \\
+  \id{zx-scr} & Spectrum &
+    un écran \fichier{.scr} de 6912 octets par frame (6144 octets de bitmap
+    entrelacé puis 768 octets d'attributs, à charger en 16384) ; frame placée
+    en haut à gauche, blocs non couverts à l'attribut \texttt{0x38}, pixels
+    transparents en papier. \\
+  \id{c64-raw} & C64 (2 modes) &
+    \fichier{<nom>.spr} : un bloc de 64 octets par frame (21 lignes × 3
+    octets + 1 octet \texttt{00}), à placer à une adresse multiple de 64 de la
+    banque VIC (pointeur = adresse / 64). Haute résolution : 1 bit par pixel ;
+    multicolore : paires de bits (figure~\ref{fig:c64mc}) et bit du sprite à 1
+    dans \texttt{\$D01C}. Les couleurs à écrire dans les registres sont
+    listées dans le manifeste. \\
+  \id{cpc-linear} & CPC (3 modes) &
+    un fichier \fichier{<nom>\_<sprite>.cpcs} par sprite : lignes
+    consécutives d'octets codés comme la mémoire écran du mode
+    (figure~\ref{fig:cpc}) ; sprite masqué : chaque octet précédé de son
+    masque (1 = transparent). La routine d'affichage doit gérer le passage
+    à la ligne écran suivante (\texttt{+\&800}). Palette du premier sprite :
+    \fichier{<nom>\_palette.bas} (Locomotive BASIC : \texttt{MODE}, \texttt{INK})
+    et \fichier{<nom>\_palette.txt} (numéros firmware et Gate Array). \\
+  \id{msx1-patterns} & MSX1 &
+    \fichier{<nom>.pat} : motifs concaténés de 8 octets (8×8) ou 32 octets
+    (16×16 : blocs haut-gauche, bas-gauche, haut-droit, bas-droit) ; bit 7 =
+    pixel gauche, 1 = couleur du sprite. À copier dans la table des
+    générateurs de sprites en VRAM ; le numéro de motif d'un sprite 16×16 est
+    multiple de 4. La couleur de chaque motif est listée dans le manifeste. \\
+  \bottomrule
+\end{longtable}
+
+\begin{attention}[Ce que les exports natifs ne font pas]
+\begin{itemize}[leftmargin=*]
+  \item Aucune routine d'affichage (assembleur) ni aucun code de chargement
+    (Rust, C++, Python) n'est fourni dans cette version.
+  \item La vérification repose sur des vecteurs de référence et des décodeurs
+    inverses, pas sur un émulateur ni sur la machine réelle.
+  \item Les fichiers \fichier{.zxs}, \fichier{.cpcs}, \fichier{.spr},
+    \fichier{.pat} sont des données brutes documentées par le manifeste ;
+    ils ne sont pas enveloppés dans un format de cassette ou de disquette.
+\end{itemize}
+\end{attention}

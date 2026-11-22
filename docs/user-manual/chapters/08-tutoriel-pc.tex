@@ -1,0 +1,115 @@
+\chapter{Tutoriel 1 : une balle animée pour PC moderne}
+\label{chap:tuto-pc}
+
+Objectif : dessiner une balle en RGBA 32 bits, l'animer en quatre frames avec
+la table lumineuse, puis exporter une planche PNG avec ses métadonnées. Ce
+profil n'a aucune contrainte matérielle : c'est le bon terrain pour apprendre
+les gestes de base.
+
+\section{Créer le projet}
+
+\begin{enumerate}
+  \item \menu{Fichier}{Nouveau…} (\kbd{Ctrl+N}).
+  \item \ui{Nom} : \texttt{Balle}.
+  \item Machine \ui{PC moderne}, mode \ui{RGBA 32 bits (alpha 8 bits) ---
+    export natif testé}.
+  \item \ui{Taille du premier sprite} : 16 × 24 (la règle \enquote{libre, max
+    4096×4096} est rappelée à droite).
+  \item \ui{Créer}. La barre supérieure affiche \enquote{Machine : PC moderne
+    (PC actuel)} et \enquote{✔ conforme (0 avert.)}.
+\end{enumerate}
+
+Le sprite est entièrement transparent (damier). Dans la section \ui{Sprite}
+du panneau de droite, renommez-le \texttt{balle} (champ \ui{Nom}, puis cliquez
+ailleurs pour valider) et réglez l'\ui{Origine} sur 8 et 23 : le point
+d'ancrage (croix verte) se place au milieu du bord inférieur, ce qui sera
+pratique pour poser la balle au sol dans un jeu.
+
+\section{Dessiner la première frame}
+
+\begin{enumerate}
+  \item Dans la section \ui{Couleurs}, cliquez sur le sélecteur \ui{Gauche} et
+    choisissez un rouge franc. Laissez l'encre \ui{Droite} transparente.
+  \item Choisissez l'outil \ui{Ellipse pleine} (première colonne de la
+    barre d'outils, sous le cercle) et glissez du pixel (2, 0) au pixel
+    (13, 11) : un disque de 12 pixels apparaît en aperçu puis est posé au
+    relâchement. La barre d'état donne les coordonnées du pixel survolé.
+  \item Choisissez le \ui{Pinceau} (\kbd{B}), réglez l'\ui{Épaisseur} sur 2 et
+    la pointe sur \ui{ronde}, prenez du blanc dans le sélecteur \ui{Gauche}
+    et posez un reflet en haut à gauche de la balle.
+  \item Pour adoucir le reflet, prenez un blanc semi-transparent (curseur
+    d'opacité du nuancier) : le mode RGBA conserve l'alpha.
+  \item Une erreur ? \kbd{Ctrl+Z}. Un clic droit efface (encre transparente).
+\end{enumerate}
+
+\begin{astuce}
+Le zoom se règle avec \kbd{+}/\kbd{-} ou \kbd{Ctrl}+molette ; au-delà d'un
+certain zoom, la grille des pixels apparaît. La grille bleue de 8×8 n'est
+qu'un repère dans ce mode.
+\end{astuce}
+
+\section{Animer}
+
+\begin{enumerate}
+  \item Dans la timeline, renommez l'animation \enquote{défaut} en
+    \texttt{rebond}.
+  \item Cliquez sur \ui{Nouvelle frame : copie de la frame courante, insérée
+    après} : la frame 2 est une copie de la frame 1 et devient courante.
+  \item \menu{Image}{Décaler de n pixels…} : Δx = 0, Δy = 4, \textbf{décochez}
+    \ui{Boucler}, \ui{Appliquer}. La balle descend de 4 pixels.
+  \item Recommencez deux fois (nouvelle frame, décalage de 4) pour obtenir 4
+    frames, la balle touchant le bas du sprite sur la dernière.
+  \item Activez la table lumineuse (\kbd{O}) : sur la frame 3, la frame 2
+    apparaît teintée de rouge et la frame 4 teintée de bleu
+    (figure~\ref{fig:onion}). Ajustez au besoin la position d'une frame avec
+    l'outil \ui{Sélection / déplacement} (\kbd{S}, \kbd{Ctrl+A}, puis glisser).
+  \item Sur la dernière frame, écrasez légèrement la balle : sélectionnez la
+    rangée du bas, effacez quelques pixels sur les côtés en haut et
+    élargissez la base avec le pinceau.
+  \item Réglez \ui{FPS} sur 10 et le mode de répétition sur \ui{Ping-pong} :
+    la balle descend puis remonte sans répéter les extrémités
+    (figure~\ref{fig:boucles}).
+  \item \kbd{Espace} lance la lecture, \kbd{Espace} la met en pause ; le bouton
+    \ui{■} revient à la frame 1.
+\end{enumerate}
+
+\section{Enregistrer et exporter}
+
+\begin{enumerate}
+  \item \kbd{Ctrl+S} : choisissez par exemple \fichier{balle.rsprite}.
+  \item \ui{Exporter…} ; choisissez \ui{Planche PNG + métadonnées TXT/JSON ---
+    générique} ; laissez \ui{Répertoire} sur le dossier \fichier{export}
+    proposé ; \ui{Exporter}.
+  \item La fenêtre liste quatre fichiers : \fichier{Balle.png},
+    \fichier{Balle.txt}, \fichier{Balle.json} et \fichier{Balle.manifest.txt}.
+\end{enumerate}
+
+La planche PNG mesure 67×24 pixels : une seule ligne (une animation) de 4
+cellules de 16 pixels séparées d'un pixel. Le fichier TXT contient une ligne
+par frame, avec \texttt{x\_min} = 0, 17, 34, 51, \texttt{y\_min} = 0, la taille
+16×24, l'origine (8, 23), la cadence 10, \texttt{ping-pong} et
+\texttt{avant} :
+\begin{lstlisting}
+# sprite	animation	frame	x_min	y_min	largeur	hauteur	origine_x	origine_y	fps	boucle	sens	duree_ms	evenements
+balle	rebond	0	0	0	16	24	8	23	10	ping-pong	avant	-	-
+balle	rebond	1	17	0	16	24	8	23	10	ping-pong	avant	-	-
+balle	rebond	2	34	0	16	24	8	23	10	ping-pong	avant	-	-
+balle	rebond	3	51	0	16	24	8	23	10	ping-pong	avant	-	-
+\end{lstlisting}
+
+Un moteur de jeu lit ce fichier (ou le JSON) pour découper la planche. Pour des
+données brutes, l'exporteur \ui{PC : pixels bruts (+ masque, palette
+JASC-PAL)} produit \fichier{Balle.rgba} : 4 octets (R, G, B, A) par pixel, lignes
+de haut en bas, frames concaténées, soit 16 × 24 × 4 = 1536 octets par frame.
+Le mode RGBA utilisant l'alpha, aucun fichier \fichier{.mask} n'est produit.
+
+\section{Pour aller plus loin}
+
+\begin{itemize}
+  \item Convertissez le projet vers \ui{RGB 16 bits (5-6-5) + masque}
+    (\menu{Machine}{Convertir vers une autre machine/mode…}) : le reflet
+    semi-transparent devient opaque (alpha non nul) et les couleurs sont
+    arrondies ; la prévisualisation l'annonce avant d'appliquer.
+  \item Ajoutez une seconde animation (\ui{+ Animation}) : elle occupera une
+    seconde ligne de la planche PNG.
+\end{itemize}

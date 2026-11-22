@@ -1,0 +1,314 @@
+//! Import PNG avec quantification contrôlée (niveau B).
+//!
+//! Une image importée est convertie dans le modèle de couleur du mode cible :
+//!
+//! - mode direct : couleurs arrondies à la profondeur du mode ;
+//! - mode indexé : soit **projection sur la palette courante**
+//!   ([`PaletteStrategy::MapToCurrent`]), soit **reconstruction** d'une
+//!   palette (median cut puis couleur physique la plus proche,
+//!   [`PaletteStrategy::Rebuild`], seulement pour les palettes libres).
+//!
+//! La transparence PNG (alpha < seuil) devient masque, index transparent ou
+//! alpha selon le mode. Le résultat peut **ne pas respecter** les contraintes
+//! locales (color clash…) : il est alors signalé par le validateur et ne
+//! peut pas être exporté nativement avant réparation.
+
+use crate::error::FormatError;
+use crate::png_io::decode_png;
+use sprite_core::{Frame, HwColor, Ink, Palette, Point, Rgba8, Size, Sprite};
+use sprite_hardware::model::{ColorModel, ModeProfile, PaletteRule, SlotRole};
+use sprite_hardware::quantize::{median_cut, unique_colors};
+use sprite_hardware::{ColorContext, context::snap_direct};
+use sprite_render::Image;
+
+/// Stratégie de palette.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum PaletteStrategy {
+    /// Couleur la plus proche dans la palette courante.
+    #[default]
+    MapToCurrent,
+    /// Nouvelle palette calculée à partir de l'image (palettes libres).
+    Rebuild,
+}
+
+/// Options d'import.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ImportOptions {
+    /// Découpe en cellules de cette taille (une frame par cellule, lecture
+    /// ligne par ligne). `None` = image entière en une frame.
+    pub cell: Option<Size>,
+    /// Stratégie de palette.
+    pub palette: PaletteStrategy,
+    /// Seuil d'alpha en dessous duquel un pixel est transparent.
+    pub alpha_threshold: u8,
+}
+
+impl Default for ImportOptions {
+    fn default() -> Self {
+        Self {
+            cell: None,
+            palette: PaletteStrategy::MapToCurrent,
+            alpha_threshold: 128,
+        }
+    }
+}
+
+/// Résultat d'un import.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ImportResult {
+    /// Frames importées (même taille).
+    pub frames: Vec<Frame>,
+    /// Palette à utiliser (nouvelle si reconstruite, sinon copie de la
+    /// palette courante).
+    pub palette: Palette,
+    /// Remarques (couleurs réduites…).
+    pub notes: Vec<String>,
+}
+
+/// Importe un PNG.
+///
+/// # Erreurs
+/// PNG invalide, découpe impossible.
+pub fn import_png(
+    bytes: &[u8],
+    mode: &'static ModeProfile,
+    current: &Palette,
+    sprite: Option<&Sprite>,
+    opts: &ImportOptions,
+) -> Result<ImportResult, FormatError> {
+    let img = decode_png(bytes)?;
+    import_image(&img, mode, current, sprite, opts)
+}
+
+/// Importe une image déjà décodée.
+///
+/// # Erreurs
+/// Découpe impossible.
+pub fn import_image(
+    img: &Image,
+    mode: &'static ModeProfile,
+    current: &Palette,
+    sprite: Option<&Sprite>,
+    opts: &ImportOptions,
+) -> Result<ImportResult, FormatError> {
+    let mut notes = Vec::new();
+    let cell = opts.cell.unwrap_or(img.size);
+    if cell.width == 0
+        || cell.height == 0
+        || cell.width > img.size.width
+        || cell.height > img.size.height
+    {
+        return Err(FormatError::Unsupported(format!(
+            "cellule {}×{} incompatible avec l'image {}×{}",
+            cell.width, cell.height, img.size.width, img.size.height
+        )));
+    }
+    let palette = match (mode.color, opts.palette) {
+        (
+            ColorModel::Indexed {
+                physical,
+                max_entries,
+                rule: PaletteRule::Free,
+            },
+            PaletteStrategy::Rebuild,
+        ) => {
+            let uniq = unique_colors(
+                img.pixels
+                    .iter()
+                    .filter(|c| c.a >= opts.alpha_threshold)
+                    .copied(),
+            );
+            let reduced = median_cut(&uniq, max_entries);
+            if uniq.len() > max_entries {
+                notes.push(format!(
+                    "{} couleurs réduites à {}",
+                    uniq.len(),
+                    reduced.len()
+                ));
+            }
+            let mut codes: Vec<HwColor> =
+                reduced.into_iter().map(|c| physical.nearest(c)).collect();
+            let mut seen = std::collections::HashSet::new();
+            codes.retain(|c| seen.insert(*c));
+            if codes.is_empty() {
+                codes.push(physical.nearest(Rgba8::BLACK));
+            }
+            Palette::new(current.name.clone(), codes)
+        }
+        (
+            ColorModel::Indexed {
+                physical,
+                rule: PaletteRule::Roles(roles),
+                ..
+            },
+            PaletteStrategy::Rebuild,
+        ) => {
+            // Registres matériels : les couleurs les plus représentatives
+            // sont affectées aux entrées peignables (partagées ou propres),
+            // l'entrée transparente reste inchangée.
+            let slots: Vec<usize> = roles
+                .iter()
+                .enumerate()
+                .filter(|(_, r)| **r != SlotRole::Transparent)
+                .map(|(i, _)| i)
+                .collect();
+            let uniq = unique_colors(
+                img.pixels
+                    .iter()
+                    .filter(|c| c.a >= opts.alpha_threshold)
+                    .copied(),
+            );
+            let reduced = median_cut(&uniq, slots.len());
+            if uniq.len() > slots.len() {
+                notes.push(format!(
+                    "{} couleurs réduites à {}",
+                    uniq.len(),
+                    slots.len()
+                ));
+            }
+            let mut pal = current.clone();
+            for (slot, c) in slots.iter().zip(reduced) {
+                if let Some(e) = pal.entries.get_mut(*slot) {
+                    *e = physical.nearest(c);
+                }
+            }
+            pal
+        }
+        (_, PaletteStrategy::Rebuild) => {
+            notes.push("palette imposée par le mode : projection sur la palette courante".into());
+            current.clone()
+        }
+        _ => current.clone(),
+    };
+    let ctx = ColorContext::new(mode, &palette, sprite);
+    let cols = img.size.width / cell.width;
+    let rows = img.size.height / cell.height;
+    if cols * cell.width != img.size.width || rows * cell.height != img.size.height {
+        notes.push("bords de l'image ignorés (taille non multiple de la cellule)".into());
+    }
+    let mut frames = Vec::new();
+    let mut changed = 0usize;
+    for r in 0..rows {
+        for c in 0..cols {
+            let mut f = Frame::new(cell, 0)?;
+            for p in cell.rect().points() {
+                let src = img
+                    .get(c * cell.width + p.x as u32, r * cell.height + p.y as u32)
+                    .unwrap_or(Rgba8::TRANSPARENT);
+                let v = match mode.color {
+                    ColorModel::Direct {
+                        r_bits,
+                        g_bits,
+                        b_bits,
+                        alpha,
+                    } => snap_direct(src, r_bits, g_bits, b_bits, alpha).to_u32(),
+                    ColorModel::Indexed { .. } => ctx.quantize(src),
+                };
+                if src.a < opts.alpha_threshold
+                    && mode.transparency != sprite_core::Transparency::Alpha
+                {
+                    f.pixels.set(p, v);
+                    f.paint(Point::new(p.x, p.y), Ink::Erase, mode.transparency);
+                } else {
+                    if ctx.rgba(v).to_rgb24() != src.to_rgb24() {
+                        changed += 1;
+                    }
+                    f.paint(p, Ink::Color(v), mode.transparency);
+                }
+            }
+            frames.push(f);
+        }
+    }
+    if changed > 0 {
+        notes.push(format!(
+            "{changed} pixel(s) ramenés à la couleur autorisée la plus proche"
+        ));
+    }
+    Ok(ImportResult {
+        frames,
+        palette,
+        notes,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::png_io::encode_png;
+    use sprite_core::Transparency;
+    use sprite_hardware::find_mode;
+    use sprite_hardware::model::default_palette;
+
+    fn img() -> Image {
+        let mut i = Image::new(Size::new(4, 2), Rgba8::rgb(255, 0, 0));
+        i.set(0, 0, Rgba8::TRANSPARENT);
+        i.set(3, 1, Rgba8::rgb(0, 0, 250));
+        i
+    }
+
+    #[test]
+    fn import_to_cpc_with_rebuilt_palette() {
+        let (_, mode) = find_mode("cpc", "sw-mode1").unwrap();
+        let bytes = encode_png(&img()).unwrap();
+        let opts = ImportOptions {
+            palette: PaletteStrategy::Rebuild,
+            ..ImportOptions::default()
+        };
+        let r = import_png(&bytes, mode, &default_palette(mode), None, &opts).unwrap();
+        assert_eq!(r.frames.len(), 1);
+        assert_eq!(r.palette.entries.len(), 2);
+        let f = &r.frames[0];
+        assert!(!f.is_opaque(Point::new(0, 0), Transparency::Mask));
+        assert!(f.is_opaque(Point::new(1, 0), Transparency::Mask));
+    }
+
+    #[test]
+    fn import_slices_cells() {
+        let (_, mode) = find_mode("pc-modern", "rgba32").unwrap();
+        let opts = ImportOptions {
+            cell: Some(Size::new(2, 2)),
+            ..ImportOptions::default()
+        };
+        let r = import_image(&img(), mode, &default_palette(mode), None, &opts).unwrap();
+        assert_eq!(r.frames.len(), 2);
+        assert_eq!(
+            Rgba8::from_u32(r.frames[1].pixels.get(Point::new(1, 1)).unwrap()),
+            Rgba8::rgb(0, 0, 250)
+        );
+        assert_eq!(
+            Rgba8::from_u32(r.frames[0].pixels.get(Point::new(0, 0)).unwrap()).a,
+            0
+        );
+    }
+
+    #[test]
+    fn rebuild_assigns_hardware_registers() {
+        let (_, mode) = find_mode("c64", "hw-multicolor").unwrap();
+        let mut i = Image::new(Size::new(12, 21), Rgba8::TRANSPARENT);
+        for x in 0..12 {
+            i.set(x, 0, Rgba8::rgb(0x68, 0x37, 0x2B)); // rouge C64
+            i.set(x, 1, Rgba8::rgb(0x58, 0x8D, 0x43)); // vert C64
+            i.set(x, 2, Rgba8::rgb(0x35, 0x28, 0x79)); // bleu C64
+        }
+        let opts = ImportOptions {
+            palette: PaletteStrategy::Rebuild,
+            ..ImportOptions::default()
+        };
+        let r = import_image(&i, mode, &default_palette(mode), None, &opts).unwrap();
+        let mut codes: Vec<u32> = r.palette.entries[1..].iter().map(|c| c.0).collect();
+        codes.sort_unstable();
+        assert_eq!(codes, vec![2, 5, 6]);
+        assert_eq!(r.palette.entries[0].0, 0);
+        assert_eq!(r.frames[0].pixels.get(Point::new(0, 5)), Some(0));
+    }
+
+    #[test]
+    fn bad_cell_is_rejected() {
+        let (_, mode) = find_mode("pc-modern", "rgba32").unwrap();
+        let opts = ImportOptions {
+            cell: Some(Size::new(9, 9)),
+            ..ImportOptions::default()
+        };
+        assert!(import_image(&img(), mode, &default_palette(mode), None, &opts).is_err());
+    }
+}

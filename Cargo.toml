@@ -1,0 +1,43 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/sprite-core",
+    "crates/sprite-hardware",
+    "crates/sprite-render",
+    "crates/sprite-formats",
+    "crates/sprite-app",
+    "crates/sprite-cli",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+authors = ["Projet Éditeur de sprites rétro"]
+rust-version = "1.88"
+
+[workspace.dependencies]
+sprite-core = { path = "crates/sprite-core" }
+sprite-hardware = { path = "crates/sprite-hardware" }
+sprite-render = { path = "crates/sprite-render" }
+sprite-formats = { path = "crates/sprite-formats" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+base64 = "0.22"
+png = "0.18"
+clap = { version = "4", features = ["derive"] }
+proptest = "1"
+eframe = "0.33"
+rfd = "0.15"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[workspace.lints.clippy]
+unwrap_used = "warn"
+expect_used = "warn"
+
+[profile.dev.package."*"]
+opt-level = 2

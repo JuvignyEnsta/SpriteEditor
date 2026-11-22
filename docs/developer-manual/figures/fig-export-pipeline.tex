@@ -1,0 +1,34 @@
+% Pipeline d'export (sprite-formats/src/export.rs : run_export).
+\begin{tikzpicture}[node distance=0.5cm]
+  \node[flowstep=6.6cm] (s0) {\texttt{run\_export(project, exporter\_id, scope)}};
+  \node[flowdec, below=of s0] (d1) {\texttt{find\_exporter(id)}\\trouvé ?};
+  \node[flowdec, below=of d1] (d2) {\texttt{find\_mode(machine, mode)}\\trouvé ?};
+  \node[flowdec, below=of d2] (d3) {\texttt{exporter.supports(}\\\texttt{machine.id, mode.id)} ?};
+  \node[flowstep=6.6cm, below=of d3] (s1) {\texttt{report = validate\_project(project)}};
+  \node[flowdec, below=of s1] (d4) {\texttt{is\_native()} et\\\texttt{report.has\_errors()} ?};
+  \node[flowstep=6.6cm, below=of d4] (s2) {\texttt{sprites = scope.sprites(project)} ;\\ \texttt{project.sprite(r)?} pour chacun};
+  \node[flowstep=6.6cm, below=of s2] (s3) {\texttt{ExportContext \{ project, machine, mode, sprites, base \}}};
+  \node[flowstep=6.6cm, below=of s3] (s4) {\texttt{exporter.export(\&ctx)?}\\ $\to$ \texttt{ExportOutput \{ files, manifest \}}};
+  \node[flowstep=6.6cm, below=of s4] (s5) {Manifeste \texttt{<base>.manifest.txt} : projet, machine,\\modèles, mode, type, exporteur, statut, [ATTENTION],\\\#\# Format, \#\# Contenu, \#\# Licence};
+  \node[flowok, below=of s5] (ok) {\texttt{Ok(Vec<OutputFile>)}\\{\scriptsize puis \texttt{write\_outputs(dir, \&files)}}};
+
+  \node[flowerr, right=1.3cm of d1] (e1) {Unsupported(\\"exporteur inconnu")};
+  \node[flowerr, right=1.3cm of d2] (e2) {Unsupported(\\"mode inconnu")};
+  \node[flowerr, right=1.3cm of d3] (e3) {Unsupported(\\"ne prend pas en charge")};
+  \node[flowerr, right=1.3cm of d4] (e4) {NotCompliant \{ count,\\first : message (lieu) \}};
+  \node[flowerr, right=1.3cm of s2] (e5) {Core(BadReference)};
+  \node[flowerr, right=1.3cm of s4] (e6) {erreur de l'encodeur\\(NotCompliant, Unsupported, Png\dots)};
+
+  \foreach \a/\b in {s0/d1, s1/d4, s2/s3, s3/s4, s4/s5, s5/ok}
+    \draw[flowarrow] (\a) -- (\b);
+  \draw[flowarrow] (d1) -- node[right, font=\scriptsize]{oui} (d2);
+  \draw[flowarrow] (d2) -- node[right, font=\scriptsize]{oui} (d3);
+  \draw[flowarrow] (d3) -- node[right, font=\scriptsize]{oui} (s1);
+  \draw[flowarrow] (d4) -- node[right, font=\scriptsize]{non} (s2);
+  \foreach \a/\b in {d1/e1, d2/e2, d3/e3}
+    \draw[flowarrow, red!60!black] (\a) -- node[above, font=\tiny]{non} (\b);
+  \draw[flowarrow, red!60!black] (d4) -- node[above, font=\tiny]{oui} (e4);
+  \draw[flowarrow, red!60!black] (s2) -- node[above, font=\tiny]{échec} (e5);
+  \draw[flowarrow, red!60!black] (s4) -- node[above, font=\tiny]{échec} (e6);
+  \node[font=\scriptsize\itshape, align=left, left=0.3cm of d4] {export générique :\\les erreurs sont\\signalées dans le\\manifeste (ATTENTION)};
+\end{tikzpicture}

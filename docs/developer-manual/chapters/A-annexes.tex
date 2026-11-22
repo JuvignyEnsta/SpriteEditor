@@ -1,0 +1,88 @@
+\chapter{Annexes}
+\label{chap:annexes}
+
+\section{Machines et modes du catalogue}
+\label{sec:annexe-matrice}
+
+Le tableau suivant est \textbf{généré} par \code{sprite-cli matrix --format
+latex} (fichier \fichier{docs/user-manual/generated/support-table.tex}, régénéré
+par \code{make matrix} ou \fichier{scripts/build-manuals.sh}). La version
+Markdown détaillée (type, écran, ratio, taille, contraintes, limites, exports)
+est \fichier{docs/hardware/support-matrix.md}.
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\IfFileExists{../user-manual/generated/support-table.tex}{%
+  \input{../user-manual/generated/support-table.tex}}{%
+  \par\emph{Tableau généré absent : lancer \code{make matrix}.}\par}
+\endgroup
+
+\section{Arborescence du dépôt}
+
+\begin{lstlisting}[language={},caption={Arborescence utile du dépôt (fichiers
+  sources Rust et documentation).},label={lst:tree}]
+Cargo.toml  clippy.toml  Makefile  CLAUDE.md
+conception/inception.md
+scripts/build-manuals.sh
+crates/
+  sprite-core/src/      lib.rs error.rs geom.rs color.rs raster.rs frame.rs
+                        palette.rs sprite.rs animation.rs project.rs
+                        history.rs playback.rs
+                        tools/{mod,shapes,brush,fill,spray,transform,filter,clipboard}.rs
+  sprite-hardware/src/  lib.rs model.rs catalog.rs context.rs validate.rs
+                        repair.rs quantize.rs convert.rs
+                        profiles/{mod,pc,spectrum,c64,cpc,msx1,planned}.rs
+  sprite-render/src/    lib.rs
+  sprite-formats/src/   lib.rs error.rs project_file.rs png_io.rs atlas.rs
+                        import.rs export.rs matrix.rs
+                        native/{mod,spectrum,c64,cpc,msx1,pc}.rs
+  sprite-formats/tests/ workflow.rs
+  sprite-cli/src/       main.rs
+  sprite-app/src/       main.rs app.rs document.rs canvas.rs panels.rs
+                        dialogs.rs tools.rs icons.rs
+  sprite-app/assets/    icons.png
+docs/
+  hardware/             verification.md support-matrix.md
+  user-manual/          main.tex figures/ generated/support-table.tex
+  developer-manual/     main.tex refs.bib chapters/*.tex figures/*.tex
+\end{lstlisting}
+
+\section{Glossaire}
+
+\begin{description}[style=nextline]
+  \item[Attribut] donnée de couleur associée à un bloc de pixels (octet
+    FBPPPIII du Spectrum) plutôt qu'à chaque pixel.
+  \item[Bloc] zone rectangulaire soumise à une contrainte de couleurs (8×8 pour
+    le Spectrum).
+  \item[Color clash] artefact dû au partage des couleurs d'un bloc ; détecté
+    par \code{spectrum.attr.colors} / \code{block.colors}.
+  \item[Code matériel] valeur \code{HwColor} interprétée par la palette
+    physique d'une machine.
+  \item[Delta creux] \code{FrameDelta::Sparse} : liste des seuls pixels
+    modifiés.
+  \item[Diagnostic] résultat localisé du validateur (\code{Diagnostic}).
+  \item[Encre / papier] couleurs de premier plan et de fond d'un bloc
+    d'attributs.
+  \item[Exporteur natif] exporteur de statut autre que \code{Generic}, refusé
+    sur un projet non conforme.
+  \item[Frame] image d'une animation (\code{Frame}).
+  \item[Masque] \code{Raster<bool>} de transparence ; \code{true} = opaque dans
+    le modèle.
+  \item[Mode] profil vidéo/type de sprite d'une machine (\code{ModeProfile}).
+  \item[Palette logique] entrées utilisables simultanément (\code{Palette}).
+  \item[Palette physique] couleurs que le matériel sait produire
+    (\code{PhysicalPalette}).
+  \item[Pixel logique] unité de coordonnées du mode, éventuellement non carrée
+    à l'affichage (\code{PixelAspect}).
+  \item[Planche] regroupement de sprites (\code{Sheet}).
+  \item[Révision] compteur \code{Document::revision}, clé des caches de rendu
+    et de validation.
+  \item[Sprite matériel / logiciel] sprite géré par le circuit vidéo
+    (\code{SpriteKind::Hardware}) ou dessiné par programme dans la mémoire écran
+    (\code{SpriteKind::Software}).
+  \item[Table lumineuse] affichage des frames voisines en transparence
+    (\code{OnionSkin}).
+  \item[Vecteur de référence] entrée minimale et sortie binaire attendue,
+    calculée à la main depuis la documentation matérielle.
+\end{description}

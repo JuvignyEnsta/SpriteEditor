@@ -1,0 +1,177 @@
+\chapter{Concepts}
+\label{chap:concepts}
+
+Ce chapitre définit le vocabulaire employé dans l'interface et dans la suite du
+manuel. Un glossaire alphabétique est donné au chapitre~\ref{chap:glossaire}.
+
+\section{Machine, modèle et mode}
+
+Une \textbf{machine} (ou famille) regroupe des ordinateurs qui partagent le
+même circuit vidéo : par exemple \enquote{ZX Spectrum} couvre les modèles 16K,
+48K, 128K, +2 et +3, et \enquote{Amstrad CPC} les CPC 464, 664 et 6128. La
+barre supérieure affiche les modèles couverts entre parenthèses.
+
+Un \textbf{mode} décrit une manière précise de produire un sprite sur cette
+machine : résolution de l'écran, modèle de couleur, transparence, règle de
+taille, contraintes locales et limites. Chaque mode a un identifiant stable
+(\id{sw-attr8x8}, \id{hw-multicolor}, \id{sw-mode0}\ldots) utilisé dans le
+fichier projet et par la ligne de commande. Un projet entier cible \emph{un}
+couple machine/mode.
+
+Chaque mode porte un \textbf{statut} visible dans l'interface et dans le
+tableau~\ref{tab:support} :
+\begin{description}
+  \item[prévue] mentionné par le cahier d'inception, non encore spécifié ;
+    non éditable ;
+  \item[spécifiée] règles décrites mais pas encore éditables ;
+  \item[édition fonctionnelle] éditable, sans export natif testé ;
+  \item[export natif testé] éditable et doté d'au moins un export natif
+    validé par vecteurs de référence. C'est le cas des 11 modes disponibles.
+\end{description}
+
+\section{Sprite matériel, sprite logiciel, mode générique}
+
+\begin{description}
+  \item[Sprite matériel] objet affiché directement par le circuit vidéo,
+    indépendamment de l'image de l'écran : sa taille, son nombre de couleurs
+    et ses registres sont imposés par le circuit (sprites du VIC-II du C64,
+    sprites du TMS9918 du MSX1).
+  \item[Sprite logiciel] dessin recopié dans la mémoire écran par une routine
+    du programme. Il subit les règles de l'écran : couleurs par bloc
+    d'attributs sur Spectrum, nombre d'encres du mode sur CPC. La transparence
+    n'existe pas en matériel : elle est obtenue par un \textbf{masque}
+    appliqué par la routine d'affichage.
+  \item[Générique] mode sans limite matérielle (PC moderne) : conventions
+    logicielles universelles (RGBA, RGB 5-6-5, palette de 256 couleurs).
+\end{description}
+
+\section{Palette physique, palette logique et registres}
+\label{sec:palettes}
+
+Il ne faut pas confondre :
+\begin{itemize}
+  \item la \textbf{palette physique} : toutes les couleurs que la machine sait
+    produire (16 sur Spectrum, C64 et MSX1, 27 sur CPC, 16,7~millions en RGB
+    24 bits) ;
+  \item la \textbf{palette logique} : la liste d'entrées (index) utilisée par
+    le projet ; chaque pixel d'un mode indexé stocke un \emph{index} dans
+    cette liste, et chaque entrée désigne une couleur physique ;
+  \item le nombre de \textbf{couleurs simultanées} : la taille maximale de la
+    palette logique (16 encres en mode~0 du CPC, 4 en mode~1, 2 en mode~2).
+\end{itemize}
+
+Selon le mode, la palette logique obéit à l'une de trois règles, affichée dans
+la section \ui{Couleurs} :
+\begin{description}
+  \item[libre] (CPC, PC indexé 256 couleurs) : chaque entrée peut recevoir
+    n'importe quelle couleur physique ; on peut ajouter ou retirer des
+    entrées dans la limite du mode ;
+  \item[imposée par le matériel] (Spectrum) : les 16 entrées sont fixes et non
+    modifiables ;
+  \item[registres matériels] (C64, MSX1) : chaque entrée correspond à un rôle
+    précis : \emph{transparent}, couleur \emph{partagée} par tous les sprites
+    (registres \texttt{\$D025}/\texttt{\$D026} du C64 multicolore) ou couleur
+    \emph{propre au sprite} (\texttt{\$D027+n} sur C64, couleur de
+    l'attribut sur MSX1). Le rôle de chaque entrée est indiqué dans l'infobulle
+    de sa pastille.
+\end{description}
+
+Un projet peut contenir plusieurs palettes logiques : chaque sprite en utilise
+une (champ \ui{Palette} de la section \ui{Sprite}) et une palette peut être
+partagée par plusieurs sprites ; l'interface indique \enquote{partagée par N
+sprite(s)}. Dans les modes à registres, une couleur \emph{propre au sprite}
+peut être fixée pour un seul sprite sans toucher à la palette partagée
+(section~\ref{sec:edition-palette}).
+
+Dans les \textbf{modes directs} (PC RGBA, RGB 24 bits, RGB 5-6-5), il n'y a
+pas de palette : chaque pixel stocke sa couleur, arrondie à la profondeur du
+mode (5 bits rouge, 6 bits vert, 5 bits bleu en RGB 16 bits).
+
+\section{Projet, planche, sprite, animation, frame}
+\label{sec:hierarchie}
+
+\begin{description}
+  \item[Projet] le document enregistré dans un fichier \fichier{.rsprite} :
+    un nom, une machine et un mode, des palettes et des planches.
+  \item[Planche] (\emph{sprite sheet}) un groupe nommé de sprites (\enquote{Planche 1}\ldots).
+  \item[Sprite] un objet graphique de taille fixe (toutes ses frames ont la
+    même taille), avec un nom, une palette, un \textbf{point d'origine}
+    (point d'ancrage, exporté dans les métadonnées) et une ou plusieurs
+    animations. Un nouveau sprite possède une animation nommée
+    \enquote{défaut}.
+  \item[Animation] une suite ordonnée de frames avec une cadence (FPS), un mode
+    de répétition (boucle, ping-pong, une fois) et un sens de lecture. Un
+    sprite garde toujours au moins une animation, et une animation au moins
+    une frame.
+  \item[Frame] une image de l'animation : ses pixels et, éventuellement, son
+    masque.
+\end{description}
+
+\section{Transparence : masque, index transparent et alpha}
+\label{sec:transparence}
+
+La transparence n'est \textbf{pas} la même chose d'une machine à l'autre ;
+l'éditeur applique le modèle imposé par le mode, sans jamais décider seul que
+\enquote{la couleur~0 est transparente}.
+
+\begin{description}
+  \item[Masque binaire] (Spectrum, CPC, PC RGB 24 bits, RGB 16 bits et
+    indexé) : chaque pixel est opaque ou transparent, indépendamment de sa
+    couleur. Le masque est \emph{optionnel} : une frame neuve n'en a pas et
+    tous ses pixels sont opaques ; il est créé dès que l'on efface un pixel.
+    Effacer ne détruit pas la couleur sous-jacente : seul le bit du masque
+    change. À l'export, l'octet de masque suit la convention AND/OR décrite
+    figure~\ref{fig:masque}.
+  \item[Index transparent] (sprites matériels C64 et MSX1) : une valeur de
+    pixel précise est transparente : le motif de bits \texttt{0} (haute
+    résolution, MSX1) ou \texttt{00} (multicolore). C'est l'index logique~0
+    de la palette ; il n'a pas de couleur affichée.
+  \item[Alpha] (PC RGBA 32 bits uniquement) : un canal d'opacité sur 8 bits
+    par pixel ; 0 est totalement transparent, 255 totalement opaque, les
+    valeurs intermédiaires sont des transparences partielles.
+\end{description}
+
+\begin{figure}[htbp]
+  \centering
+  \input{figures/masque}
+  \caption[Principe du masque binaire AND/OR]{Principe du masque binaire à
+    l'affichage, convention des exports \id{zx-linear} et \id{cpc-linear} :
+    \texttt{écran = (écran AND masque) OR graphique}. Dans l'éditeur, le
+    masque mémorise \enquote{opaque/transparent} ; l'exporteur produit un
+    octet de masque où 1 signifie \emph{transparent}.}
+  \label{fig:masque}
+\end{figure}
+
+\begin{attention}[Alpha et masque ne sont pas interchangeables]
+Un mode à masque n'admet pas d'opacité partielle. Une image importée ou
+convertie vers un tel mode perd ses demi-transparences : à l'import PNG, un
+pixel dont l'alpha est inférieur à 128 devient transparent ; à la conversion
+depuis le mode RGBA, tout pixel d'alpha non nul est traité comme opaque. Dans
+un mode sans alpha, des pixels d'alpha partiel sont signalés (diagnostic
+\id{frame.alpha}) et la réparation les convertit en transparence binaire avec
+un seuil de 50~\%.
+\end{attention}
+
+\section{Encres gauche et droite}
+
+L'éditeur associe une \textbf{encre} à chaque bouton de la souris : clic
+gauche → encre \ui{G}, clic droit → encre \ui{D}. Une encre est soit une
+couleur (un index de palette ou une couleur directe), soit \enquote{transparent},
+représenté par un petit damier. Peindre avec l'encre transparente efface selon
+le modèle du mode (masque, index transparent ou alpha nul). Au chargement d'un
+projet, l'encre gauche reçoit une couleur peignable du mode (le blanc en mode
+direct) et l'encre droite la transparence : un clic droit efface donc par
+défaut.
+
+\section{Ratio des pixels et grille des blocs}
+
+Certains modes ont des pixels non carrés : \textbf{2:1} (deux fois plus larges
+que hauts) pour le C64 multicolore et le mode~0 du CPC, \textbf{1:2} pour le
+mode~2 du CPC. L'option \menu{Affichage}{Respecter le ratio des pixels du mode}
+(cochée par défaut) les affiche avec leurs proportions réelles ; le sprite reste
+stocké en pixels logiques.
+
+Chaque mode définit aussi un \textbf{pas de grille} adapté à ses contraintes,
+affiché en bleu sur le canevas : 8×8 (blocs d'attributs du Spectrum, PC, MSX1,
+CPC mode~2), 8×21 et 4×21 (octets d'une ligne de sprite C64 haute résolution et
+multicolore), 2×8 et 4×8 (octets des modes~0 et~1 du CPC).

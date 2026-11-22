@@ -1,0 +1,27 @@
+% Séquences de lecture pour une animation de 4 frames (crates/sprite-core/src/playback.rs).
+% Numérotation de l'interface (1 à 4) ; le code et les métadonnées TXT/JSON numérotent de 0 à 3.
+% Ping-pong : les extrémités ne sont pas répétées. Une fois : arrêt sur la dernière frame jouée.
+\begin{tikzpicture}[font=\footnotesize\sffamily,
+    fr/.style={draw,minimum size=6mm,inner sep=0pt,fill=#1},
+    fr/.default=white,
+    stop/.style={draw,minimum size=6mm,inner sep=0pt,fill=black!80,text=white,font=\scriptsize\sffamily}]
+  \newcommand{\seq}[4]{% #1 y, #2 libellé, #3 séquence, #4 suite
+    \node[anchor=east,align=right,text width=3.3cm] at (-0.3,#1) {#2};
+    \foreach \f [count=\i from 0] in {#3} {
+      \pgfmathsetmacro{\hue}{(\f-1)*25}
+      \node[fr=blue!\hue!white] (n\i) at (\i*0.95,#1) {\f};
+      \ifnum\i>0 \pgfmathtruncatemacro{\prev}{\i-1}\draw[-{Latex[length=1.6mm]}] (n\prev) -- (n\i); \fi
+    }
+    \node[anchor=west] at (7.4,#1) {#4};
+  }
+  \seq{0}{Boucle, avant}{1,2,3,4,1,2,3,4}{… (sans fin)}
+  \seq{-0.9}{Boucle, sens inverse}{4,3,2,1,4,3,2,1}{… (sans fin)}
+  \seq{-2.0}{Ping-pong, avant}{1,2,3,4,3,2,1,2}{… (sans fin)}
+  \seq{-2.9}{Ping-pong, sens inverse}{4,3,2,1,2,3,4,3}{… (sans fin)}
+  \seq{-4.0}{Une fois, avant}{1,2,3,4}{}
+  \node[stop] at (4*0.95,-4.0) {arrêt};
+  \draw[-{Latex[length=1.6mm]}] (n3) -- (4*0.95-0.3,-4.0);
+  \seq{-4.9}{Une fois, sens inverse}{4,3,2,1}{}
+  \node[stop] at (4*0.95,-4.9) {arrêt};
+  \draw[-{Latex[length=1.6mm]}] (n3) -- (4*0.95-0.3,-4.9);
+\end{tikzpicture}

@@ -1,0 +1,93 @@
+% Historique réversible (sprite-core/src/history.rs) et document de
+% l'application (sprite-app/src/document.rs).
+\begin{tikzpicture}
+  % --- sprite-core::history -------------------------------------------------
+  \node[umlclass, text width=5.6cm, anchor=north west] (history) at (0,0) {%
+    \textbf{History}\nodepart{second}%
+    - undo : VecDeque<(u64, Edit)>\\
+    - redo : Vec<(u64, Edit)>\\
+    - capacity : usize\quad{\tiny// $\ge$ MIN\_CAPACITY = 32}\\
+    - next\_id : u64\\
+    - saved\_state : u64\nodepart{third}%
+    + new(capacity) / default()\quad{\tiny// 256}\\
+    + execute(\&mut Project, Edit) -> Result\\
+    + record(Edit)\quad{\tiny// déjà appliquée}\\
+    + undo / redo(\&mut Project)\\
+    \hspace*{1.5em}-> Result<Option<String>, CoreError>\\
+    + undo\_len() / redo\_len() / capacity()\\
+    + mark\_saved() / is\_dirty() / clear()};
+
+  \node[umlenum, text width=6.3cm, anchor=north west] (edit) at (6.6,0) {%
+    {\tiny«enum»}\\\textbf{Edit}\nodepart{second}%
+    Frame \{ at: FrameRef, delta: FrameDelta \}\\
+    InsertFrame / RemoveFrame \{ anim, index, frame \}\\
+    MoveFrame \{ anim, from, to \}\\
+    PaletteEntry \{ palette, index, before, after \}\\
+    Palette \{ palette, before, after \}\\
+    Sprite \{ at: SpriteRef, before, after \}\\
+    InsertSprite / RemoveSprite \{ sheet, index, sprite \}\\
+    InsertSheet / RemoveSheet \{ index, sheet \}\\
+    Project \{ before, after \}\\
+    Batch \{ label: String, edits: Vec<Edit> \}\\[2pt]
+    \textit{+ label() -> String}\\
+    \textit{+ apply(\&mut Project, forward: bool) -> Result}};
+
+  \node[umlenum, text width=5.0cm, anchor=north west] (delta) at (13.6,0) {%
+    {\tiny«enum»}\\\textbf{FrameDelta}\nodepart{second}%
+    Sparse \{ pixels: Vec<PixelChange>,\\
+    \hspace*{4.2em}mask: Vec<MaskChange> \}\\
+    Full \{ before: Box<Frame>,\\
+    \hspace*{3.2em}after: Box<Frame> \}\\[2pt]
+    \textit{+ between(\&Frame, \&Frame)}\\
+    \textit{\hspace*{1em}-> Option<FrameDelta>}};
+
+  \node[umlclass, text width=2.9cm, anchor=north west] (pc) at (13.6,-4.3) {%
+    \textbf{PixelChange}\nodepart{second}%
+    + index : u32\\ + before : Px\\ + after : Px\nodepart{third}{\tiny(Copy)}};
+  \node[umlclass, text width=2.9cm, anchor=north west] (mc) at (16.8,-4.3) {%
+    \textbf{MaskChange}\nodepart{second}%
+    + index : u32\\ + before : bool\\ + after : bool\nodepart{third}{\tiny(Copy)}};
+
+  \draw[compose] (edit.west |- history.text) -- node[mult, above]{0..*} (history.east |- history.text);
+  \draw[compose] (delta.west |- edit.text) -- node[mult, above]{1} (edit.east |- edit.text);
+  \draw[compose] (pc.north) -- (pc.north |- delta.south);
+  \draw[compose] (mc.north) -- (mc.north |- delta.south);
+
+  % --- sprite-app::document ------------------------------------------------
+  \node[font=\small\bfseries, anchor=west] at (7.2,-6.8) {crate \texttt{sprite-app} (module \texttt{document})};
+  \node[umlclass, text width=6.3cm, fill=appnode, anchor=north west] (doc) at (0,-7.4) {%
+    \textbf{Document}\nodepart{second}%
+    + project : Project\\
+    + path : Option<PathBuf>\\
+    + history : History\\
+    + revision : u64\\
+    + cursor : Cursor\\
+    - stroke : Option<PendingStroke>\\
+    - report : Report \quad - report\_revision : u64\nodepart{third}%
+    + execute(Edit) / undo() / redo()\\
+    + begin\_stroke() / stroke\_frame() -> Option<\&mut Frame>\\
+    + end\_stroke(EditMode) -> StrokeOutcome\\
+    + cancel\_stroke()\\
+    + replace\_frame(FrameRef, Frame, EditMode) -> StrokeOutcome\\
+    + replace\_sprite(SpriteRef, Sprite) -> Result<(), String>\\
+    + report() -> \&Report\quad - new\_errors(\&Frame, \&Frame)\\
+    + mode() / sprite() / frame() / color\_context() / title()};
+
+  \node[umlclass, text width=3.2cm, anchor=north west] (pending) at (7.2,-7.4) {%
+    \textbf{PendingStroke}\nodepart{second}%
+    at : FrameRef\\ before : Frame\nodepart{third}{\tiny(privée)}};
+  \node[umlclass, text width=3.6cm, anchor=north west] (cursor) at (7.2,-9.6) {%
+    \textbf{Cursor}\nodepart{second}%
+    + sprite : SpriteRef\\ + anim : usize\\ + frame : usize\nodepart{third}%
+    + frame\_ref() / anim\_ref()};
+  \node[umlenum, text width=2.4cm, anchor=north west] (editmode) at (11.6,-7.4) {%
+    {\tiny«enum»}\\\textbf{EditMode}\nodepart{second}Strict\\ Assisted};
+  \node[umlenum, text width=4.6cm, anchor=north west] (outcome) at (11.6,-9.6) {%
+    {\tiny«enum»}\\\textbf{StrokeOutcome}\nodepart{second}%
+    Unchanged\\ Committed(Option<String>)\quad{\tiny// avert.}\\ Rejected(String)\quad{\tiny// raison}};
+
+  \draw[compose] (pending.west |- pending.text) -- (doc.east |- pending.text);
+  \draw[compose] (cursor.west) -- (doc.east |- cursor.west);
+  \draw[compose] (doc.north) ++(-1.5,0) coordinate (dn) -- (dn |- history.south);
+  \node[mult, right] at ($(dn)+(0,0.5)$) {champ history (1)};
+\end{tikzpicture}

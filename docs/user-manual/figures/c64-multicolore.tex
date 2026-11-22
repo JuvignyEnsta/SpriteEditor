@@ -1,0 +1,47 @@
+% Sprite C64 multicolore : une ligne de 12 pixels doubles = 3 octets.
+% Chaque paire de bits vaut l'index logique de l'éditeur (crates/sprite-formats/src/native/c64.rs).
+% Couleurs d'exemple (palette « Pepto ») : bleu n° 6, marron n° 9, vert clair n° 13.
+\definecolor{c64bleu}{HTML}{352879}
+\definecolor{c64marron}{HTML}{433900}
+\definecolor{c64vertclair}{HTML}{9AD284}
+\begin{tikzpicture}[font=\footnotesize\sffamily,x=0.55cm,y=0.6cm]
+  % Pixels doubles (2 unités de large chacun).
+  \foreach \v [count=\i from 0] in {0,0,1,1,2,2,3,3,2,1,0,0} {
+    \ifcase\v
+      \fill[gray!15] (\i*2,0) rectangle ++(2,1);
+      \fill[gray!35] (\i*2,0) rectangle ++(1,0.5) (\i*2+1,0.5) rectangle ++(1,0.5);
+    \or \fill[c64bleu] (\i*2,0) rectangle ++(2,1);
+    \or \fill[c64marron] (\i*2,0) rectangle ++(2,1);
+    \or \fill[c64vertclair] (\i*2,0) rectangle ++(2,1);
+    \fi
+    \draw (\i*2,0) rectangle ++(2,1);
+    \node[font=\scriptsize\ttfamily] at (\i*2+1,1.35) {\v};
+  }
+  \node[anchor=east] at (-0.2,0.5) {pixels (index)};
+  % Octets.
+  \foreach \b [count=\i from 0] in {0,0,0,0,0,1,0,1, 1,0,1,0,1,1,1,1, 1,0,0,1,0,0,0,0} {
+    \draw (\i,-2) rectangle ++(1,0.9);
+    \node[font=\ttfamily] at (\i+0.5,-1.55) {\b};
+  }
+  \foreach \k in {0,...,11} { \draw[gray,densely dotted] (\k*2+1,0) -- (\k*2+1,-1.1); }
+  \foreach \o/\hex in {0/05,1/AF,2/90} {
+    \draw[very thick] (\o*8,-2) rectangle ++(8,0.9);
+    \node[below] at (\o*8+4,-2.05) {octet \o{} = \texttt{\$\hex}};
+  }
+  \node[anchor=east] at (-0.2,-1.55) {octets};
+  \draw[-{Latex[length=2mm]}] (0.5,-2.9) -- (0.5,-2.35) node[pos=0,below,font=\scriptsize] {bit 7 = pixel gauche};
+  % Légende des paires.
+  \begin{scope}[shift={(0,-5.2)}]
+    \foreach \y/\pair/\idx/\col/\txt in {
+        0/00/0/white/{transparent (aucun registre)},
+        -1/01/1/c64bleu/{multicolore 0 \texttt{\$D025} --- partagé par tous les sprites multicolores},
+        -2/10/2/c64marron/{couleur propre \texttt{\$D027+n} --- propre au sprite},
+        -3/11/3/c64vertclair/{multicolore 1 \texttt{\$D026} --- partagé par tous les sprites multicolores}} {
+      \node[font=\ttfamily] at (0.5,\y) {\pair};
+      \node at (2.2,\y) {→ index \idx};
+      \fill[\col] (4,\y-0.35) rectangle ++(1,0.7);
+      \draw (4,\y-0.35) rectangle ++(1,0.7);
+      \node[anchor=west] at (5.3,\y) {\txt};
+    }
+  \end{scope}
+\end{tikzpicture}

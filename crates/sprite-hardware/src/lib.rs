@@ -1,0 +1,35 @@
+//! # sprite-hardware — profils de machines et moteur de règles
+//!
+//! Ce crate décrit **ce que chaque machine cible sait réellement afficher** et
+//! vérifie qu'un projet le respecte :
+//!
+//! - [`model`] : types descriptifs ([`model::MachineProfile`],
+//!   [`model::ModeProfile`], [`model::PhysicalPalette`], [`model::Constraint`]…) ;
+//! - [`catalog`] : catalogue des machines (profils implémentés et familles
+//!   prévues, avec leur statut de vérification) ;
+//! - [`context`] : résolution des couleurs d'un sprite (palette logique →
+//!   couleurs d'affichage, quantification) ;
+//! - [`validate`] : validateur produisant des [`validate::Diagnostic`]
+//!   localisés ;
+//! - [`repair`] : réparations explicites proposées en mode assisté ;
+//! - [`quantize`] : réduction de couleurs (median cut) ;
+//! - [`convert`] : conversion entre machines/modes avec rapport de pertes.
+//!
+//! Toute règle encodée ici doit être justifiée par une référence listée dans
+//! `docs/hardware/verification.md`. Les familles non vérifiées sont
+//! présentes dans le catalogue avec le statut [`model::SupportLevel::Planned`]
+//! et ne sont **pas** éditables.
+
+pub mod catalog;
+pub mod context;
+pub mod convert;
+pub mod model;
+pub mod profiles;
+pub mod quantize;
+pub mod repair;
+pub mod validate;
+
+pub use catalog::{find_mode, machines};
+pub use context::ColorContext;
+pub use model::{MachineProfile, ModeProfile, SupportLevel};
+pub use validate::{Diagnostic, Report, Severity};

@@ -1,0 +1,22 @@
+[package]
+name = "sprite-app"
+description = "Éditeur de sprites rétro : application desktop (egui/eframe)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "sprite-editor"
+path = "src/main.rs"
+
+[dependencies]
+sprite-core.workspace = true
+sprite-hardware.workspace = true
+sprite-render.workspace = true
+sprite-formats.workspace = true
+eframe.workspace = true
+rfd.workspace = true
+
+[lints]
+workspace = true

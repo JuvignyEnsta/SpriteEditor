@@ -1,0 +1,441 @@
+\chapter{Édition, historique, rendu et timeline}
+\label{chap:edition}
+
+\section{Transactions réversibles : \code{Edit} et \code{History}}
+\label{sec:history}
+
+\subsection{Principe}
+
+Chaque modification du projet est décrite par un \code{Edit}
+(\fichier{crates/sprite-core/src/history.rs}) qui contient \textbf{l'état avant
+et l'état après} de la partie modifiée. \code{Edit::apply(project, true)}
+rejoue la modification, \code{apply(project, false)} l'annule. Il n'y a ni
+fermeture ni pointeur vers le projet dans un \code{Edit} : uniquement des
+références par indices et des copies de données. C'est ce qui rend l'historique
+sérialisable en principe et facile à tester.
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/fig-history-classes.tex}}
+  \caption[Historique et document de l'application]{Historique réversible
+    (\crate{sprite-core}) et document de l'application (\crate{sprite-app}).
+    Les éléments en rose appartiennent à l'application.}
+  \label{fig:history-classes}
+\end{figure}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Variantes d'\code{Edit} et leur libellé d'interface (\code{Edit::label}).}
+  \label{tab:edits}
+  \begin{tabularx}{\linewidth}{@{}llX@{}}
+    \toprule
+    Variante & Libellé & Usage dans l'application \\
+    \midrule
+    \code{Frame} & dessin & traits, formes, remplissage, collage, transformations et réparation d'une frame \\
+    \code{InsertFrame} & insertion de frame & timeline (copie ou frame vide) \\
+    \code{RemoveFrame} & suppression de frame & timeline (refusée si dernière frame) \\
+    \code{MoveFrame} & déplacement de frame & timeline (vers la gauche/droite) \\
+    \code{PaletteEntry} & couleur de palette & choix d'une couleur (dialogue de palette) \\
+    \code{Palette} & palette & ajout/retrait d'entrée \\
+    \code{Sprite} & modification du sprite & propriétés, redimensionnement, couleurs propres, transformations de toutes les frames \\
+    \code{InsertSprite} / \code{RemoveSprite} & ajout/suppression de sprite & arbre du projet \\
+    \code{InsertSheet} / \code{RemoveSheet} & ajout/suppression de planche & arbre du projet \\
+    \code{Project} & transformation du projet & conversion de machine, import PNG, renommages \\
+    \code{Batch} & libellé fourni & groupe annulé/rétabli d'un bloc \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Différences de frame : \code{Sparse} ou \code{Full}}
+\label{sec:framedelta}
+
+Les éditions de frame, les plus fréquentes, utilisent un \code{FrameDelta}
+calculé par \code{FrameDelta::between(before, after)} :
+
+\begin{enumerate}
+  \item frames égales $\Rightarrow$ \code{None} (aucune édition enregistrée) ;
+  \item si la \enquote{forme} est identique (même taille, même présence de
+    masque, même \code{duration\_ms}, mêmes \code{events}), on liste les pixels
+    (\code{PixelChange \{index, before, after\}}) et les bits de masque
+    (\code{MaskChange}) modifiés ; si
+    $4 \times (\mathit{pixels} + \mathit{masque}) \le w \times h$, c'est-à-dire
+    si au plus un quart de la frame change, le résultat est
+    \code{Sparse} ;
+  \item sinon (changement de taille, apparition/disparition du masque,
+    métadonnées modifiées ou plus d'un quart des pixels) : \code{Full}, copie
+    complète avant/après dans des \code{Box<Frame>}.
+\end{enumerate}
+
+Un trait de pinceau continu produit \textbf{une seule} édition : la frame est
+capturée au début du trait et le delta calculé à la fin. Le test
+\code{delta\_full\_when\_mask\_appears} vérifie qu'un premier effacement en
+mode masque (qui crée le masque) produit un delta \code{Full}.
+
+\subsection{Atomicité des lots}
+
+\code{Edit::Batch} applique ses éditions dans l'ordre (ou en ordre inverse pour
+l'annulation). Si l'une échoue, les éditions \emph{déjà appliquées} sont
+défaites en ordre inverse avant de propager l'erreur : le projet revient à son
+état initial. \code{History::execute} n'enregistre l'édition que si
+\code{apply} a réussi ; une édition refusée (par exemple
+\code{RemoveFrame} sur la dernière frame, erreur \code{WouldBeEmpty}) ne laisse
+aucune trace (test \code{cannot\_remove\_last\_frame}).
+
+\subsection{La pile \code{History}}
+
+\begin{itemize}
+  \item \textbf{capacité} : \code{History::new(capacity)} relève la capacité à
+    \code{MIN\_CAPACITY} = 32 si nécessaire (exigence du cahier) ;
+    \code{History::default()} utilise \code{DEFAULT\_CAPACITY} = 256. Au-delà,
+    l'édition la plus ancienne est abandonnée (\code{VecDeque::pop\_front}) ;
+  \item \textbf{\code{execute} vs \code{record}} : \code{execute} applique puis
+    enregistre ; \code{record} enregistre une édition \emph{déjà appliquée}
+    (trait dessiné en direct). Les deux vident la pile de rétablissement ;
+  \item \textbf{identifiants} : chaque édition reçoit un identifiant croissant
+    (\code{next\_id}) conservé lors des passages undo $\leftrightarrow$ redo ;
+  \item \textbf{suivi des modifications} : \code{mark\_saved} mémorise
+    l'identifiant de l'édition au sommet de la pile d'annulation ;
+    \code{is\_dirty} compare cet identifiant au sommet courant (ou, pile
+    vide, à l'état de base : identifiant de la dernière édition sortie par
+    dépassement de capacité). Annuler puis
+    rétablir revient donc à l'état \enquote{enregistré} (test
+    \code{new\_edit\_clears\_redo\_and\_dirty\_tracking}). \code{clear}
+    (nouveau projet) remet \code{saved\_state} à 0.
+\end{itemize}
+
+\begin{lstlisting}[language=Rust,caption={Enregistrement d'un trait déjà
+  appliqué puis annulation (extrait vérifié par compilation hors dépôt).},
+  label={lst:history}]
+use sprite_core::{Edit, FrameDelta, History, Ink, Point, Project, SpriteRef};
+
+/// Un trait direct puis son annulation.
+pub fn history_demo(p: &mut Project) -> Result<(), sprite_core::CoreError> {
+    let at = SpriteRef::new(0, 0).anim(0).frame(0);
+    let mut h = History::default(); // capacité 256 (≥ MIN_CAPACITY = 32)
+    let before = p.frame(at)?.clone();
+    p.frame_mut(at)?
+        .paint(Point::new(1, 1), Ink::Color(1), sprite_core::Transparency::None);
+    let after = p.frame(at)?.clone();
+    if let Some(delta) = FrameDelta::between(&before, &after) {
+        h.record(Edit::Frame { at, delta }); // déjà appliqué : record
+    }
+    assert!(h.is_dirty());
+    h.undo(p)?; // rejoue le delta « en arrière »
+    assert_eq!(p.frame(at)?, &before);
+    Ok(())
+}
+\end{lstlisting}
+
+Le test de référence \code{undo\_redo\_at\_least\_32\_mixed\_steps} enchaîne 32
+opérations mélangeant dessins, changements de palette et insertions de frames,
+avec une capacité demandée de 8 (relevée à 32), puis vérifie que chaque
+annulation et chaque rétablissement restaure exactement l'état attendu :
+
+\begin{lstlisting}[language=Rust,caption={[Test d'annulation de 32 opérations mixtes]Extrait de
+  \code{undo\_redo\_at\_least\_32\_mixed\_steps}
+  (\fichier{crates/sprite-core/src/history.rs}).},label={lst:undo32}]
+let mut h = History::new(8); // relevé à 32
+assert_eq!(h.capacity(), 32);
+let mut states = vec![p.clone()];
+for i in 0..32 {
+    match i % 4 {
+        0 | 1 => draw(&mut p, &mut h, i, 1 + (i as u32 % 2)),
+        2 => { /* Edit::PaletteEntry via h.execute(...) */ }
+        _ => { /* Edit::InsertFrame via h.execute(...) */ }
+    }
+    states.push(p.clone());
+}
+assert_eq!(h.undo_len(), 32);
+for expected in states.iter().rev().skip(1) {
+    h.undo(&mut p).unwrap().unwrap();
+    assert_eq!(&p, expected);
+}
+\end{lstlisting}
+
+\section{Le document de l'application}
+\label{sec:document}
+
+\code{sprite\_app::document::Document} est le point de passage obligé de toute
+modification dans l'interface. Il regroupe le projet, son chemin, l'historique,
+un compteur \code{revision}, le curseur (\code{Cursor} : sprite, animation,
+frame) et le trait en cours. Il garantit :
+
+\begin{itemize}
+  \item l'enregistrement dans l'historique (\code{execute}, \code{end\_stroke},
+    \code{replace\_frame}, \code{replace\_sprite}) ;
+  \item la règle du \textbf{mode strict} ;
+  \item l'invalidation des caches : toute modification incrémente
+    \code{revision}, clé des caches de rendu et de validation ;
+  \item un curseur toujours valide (\code{clamp\_cursor} après chaque
+    modification, annulation ou rétablissement) ;
+  \item l'abandon propre d'un trait en cours avant annuler/rétablir
+    (\code{cancel\_stroke} restaure la frame capturée).
+\end{itemize}
+
+\subsection{Modes strict et assisté}
+\label{sec:strict}
+
+\fichier{CLAUDE.md} §5 : \enquote{le mode strict refuse l'opération ; le mode
+assisté propose une réparation explicite et annulable}. L'énumération
+\code{EditMode} a deux variantes, \code{Strict} et \code{Assisted}, choisies
+dans le menu \emph{Édition}.
+
+\begin{description}[style=nextline]
+  \item[Traits et formes (\code{end\_stroke})] \code{new\_errors(before,
+    after)} valide la frame avant et après le trait avec
+    \code{validate\_frame} et retourne le premier diagnostic de sévérité
+    \code{Error} présent après mais absent avant. En mode strict, la frame est
+    restaurée et le résultat est \code{StrokeOutcome::Rejected(message)} ; en
+    mode assisté (ou sans nouvelle erreur), le delta est enregistré et le
+    résultat est \code{Committed(Some(avertissement))} ou
+    \code{Committed(None)}.
+  \item[Remplacement d'une frame (\code{replace\_frame})] même règle, utilisée
+    par les transformations d'une frame, les filtres et la réparation.
+  \item[Transformation de toutes les frames (\code{dialogs::commit\_sprite})]
+    le projet est validé avant et après sur une copie ; si le nombre d'erreurs
+    augmente, l'opération est refusée en mode strict.
+  \item[Réparation] \code{repair\_frame} (chapitre~\ref{chap:materiel}) calcule
+    une frame réparée et la liste des actions ; le dialogue \code{Dialog::Repair}
+    montre l'aperçu, puis applique par \code{replace\_frame(\dots,
+    EditMode::Assisted)} : la réparation est une édition annulable comme une
+    autre.
+\end{description}
+
+Les autres éditions (palette, propriétés de sprite, timeline) passent par
+\code{Document::execute} sans filtrage strict ; le validateur signale alors les
+éventuelles erreurs dans le panneau des diagnostics.
+
+\begin{figure}[p]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/fig-stroke-sequence.tex}}
+  \caption[Séquence d'un trait de pinceau]{Séquence d'un trait de pinceau :
+    capture, peinture en direct, contrôle des nouvelles erreurs, refus (mode
+    strict) ou enregistrement dans l'historique.}
+  \label{fig:stroke-sequence}
+\end{figure}
+
+\subsection{Rapport de validation mis en cache}
+
+\code{Document::report()} ne relance \code{validate\_project} que si
+\code{revision} a changé depuis le dernier calcul \emph{et} qu'aucun trait n'est
+en cours : la validation complète n'est donc pas recalculée à chaque mouvement
+de souris pendant un trait, mais au plus une fois par révision.
+
+\section{Outils de dessin}
+\label{sec:outils}
+
+\subsection{Découplage algorithme / application}
+
+Les algorithmes de \code{sprite\_core::tools} sont sans état graphique
+(\fichier{tools/mod.rs}) : les fonctions de tracé de \code{shapes} retournent
+des \textbf{listes de points uniques dans un ordre déterministe}, le pinceau
+(\code{Brush::stamp}) les épaissit, puis \code{paint\_points} les peint avec
+\code{Frame::paint} et retourne le nombre de pixels modifiés. Les règles
+matérielles sont appliquées \emph{après coup} sur la frame résultante
+(section~\ref{sec:strict}). Ce découplage permet de tester chaque algorithme
+isolément.
+
+\begin{lstlisting}[language=Rust,caption={[Doctest de \code{shapes::line}]Doctest de \code{shapes::line}
+  (Bresenham, \fichier{crates/sprite-core/src/tools/shapes.rs}).},label={lst:line}]
+use sprite_core::{Point, tools::shapes::line};
+let pts = line(Point::new(0, 0), Point::new(3, 1));
+assert_eq!(pts.len(), 4);
+assert_eq!(pts[0], Point::new(0, 0));
+assert_eq!(pts[3], Point::new(3, 1));
+\end{lstlisting}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Algorithmes de \code{sprite\_core::tools}.}
+  \label{tab:tools-core}
+  \begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    Module & Fonctions et types \\
+    \midrule
+    \code{shapes} & \code{line} (Bresenham), \code{polyline}, \code{polygon\_outline}, \code{polygon\_filled}, \code{regular\_polygon\_vertices}, \code{rect\_outline}, \code{rect\_filled}, \code{ellipse\_outline}, \code{ellipse\_filled}, \code{circle\_outline}, \code{circle\_filled}, \code{arc}, \code{dedup} \\
+    \code{brush} & \code{Brush \{shape, size\}}, \code{BrushShape::\{Square, Round\}}, \code{footprint}, \code{stamp} \\
+    \code{fill} & \code{flood\_region(frame, start, transparency, Connectivity::\{Four, Eight\})} \\
+    \code{spray} & \code{Spray::new(radius, rate\_per\_second, seed)}, \code{emit(center, dt)}, générateur \code{SplitMix64} reproductible \\
+    \code{transform} & \code{shift}, \code{flip\_horizontal}, \code{flip\_vertical}, \code{rotate\_quarter}, \code{rotate}, \code{resize\_canvas} (\code{Anchor}), \code{scale\_nearest}, \code{map\_frames} ; toujours au plus proche voisin \\
+    \code{filter} & \code{apply\_filter(frame, region, FilterKind::\{Blur, Sharpen\}, transparency, to\_rgba, quantize)} \\
+    \code{clipboard} & \code{Clip \{pixels, opaque\}} : \code{copy}, \code{paste}, \code{clear}, \code{from\_pixels} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Points de conception notables :
+\begin{itemize}
+  \item les transformations utilisent le \textbf{plus proche voisin} : aucune
+    couleur nouvelle n'est créée, les index restent valides ; les pixels
+    découverts sont effacés selon la \code{Transparency} du mode ;
+  \item les filtres calculent en RGB puis \textbf{réindexent} chaque résultat
+    par la fonction \code{quantize} fournie par l'appelant (dans l'application
+    : \code{ColorContext::quantize}) ; les pixels transparents ne participent
+    pas et ne sont pas modifiés ;
+  \item l'aérographe est reproductible (graine) ; son débit est en points par
+    seconde, l'application accumule le temps et appelle \code{Spray::emit}. Le
+    canevas dérive une graine différente pour chaque trait
+    (\code{spray\_seed + spray\_count}).
+\end{itemize}
+
+\subsection{Interactions dans le canevas}
+
+L'outil actif est un \code{sprite\_app::tools::Tool} (16 variantes,
+\code{Tool::ALL}). Les réglages sont dans \code{ToolSettings} (pinceau,
+connexité, polygones, arcs, aérographe). Le canevas
+(\fichier{canvas.rs}) traduit les événements souris en trois méthodes :
+\code{press}, \code{drag} et \code{release}.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Cycle de vie des outils dans \fichier{canvas.rs}.}
+  \label{tab:tools-app}
+  \begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    Outil(s) & Comportement \\
+    \midrule
+    \code{Brush}, \code{Eraser} & \code{press} : \code{begin\_stroke} puis tampon ; \code{drag} : \code{stamp(line(last, p))} dans \code{stroke\_frame()} ; \code{release} : \code{end\_stroke(edit\_mode)} \\
+    \code{Spray} & \code{press} : \code{begin\_stroke}, nouvel aérographe ; \code{drag} : \code{emit(p, dt)} ; \code{release} : \code{end\_stroke} \\
+    formes glissées (\code{is\_drag\_shape}) & aperçu pendant le glissement ; \code{release} : \code{ToolSettings::drag\_shape} (+ \code{stamp} pour les contours) puis \code{commit\_points} \\
+    \code{Polyline}, \code{Polygon} (\code{is\_multi\_click}) & accumulation de sommets ; fin par double-clic/Entrée, \code{multi\_shape} puis \code{commit\_points} \\
+    \code{Fill} & \code{flood\_region} sur la frame courante puis \code{commit\_points} \\
+    \code{Picker} & \code{Frame::ink\_at} : encre principale (clic gauche) ou secondaire (clic droit) \\
+    \code{Select} & rectangle de sélection ; déplacement : \code{Clip::copy}, \code{Clip::clear} puis \code{Clip::paste} dans un seul trait \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\code{EditorApp::commit\_points(pts, ink)} encapsule une opération ponctuelle
+en \enquote{trait} (\code{begin\_stroke}, \code{paint\_points},
+\code{end\_stroke}) : toutes les formes bénéficient ainsi de la règle stricte et
+d'une seule entrée d'historique.
+
+\section{Rendu}
+\label{sec:rendu}
+
+\subsection{\crate{sprite-render}}
+
+\begin{itemize}
+  \item \code{render\_frame(frame, ctx, transparency)} produit une
+    \code{Image} RGBA : les pixels transparents ont un alpha nul ; hors mode
+    \code{Alpha}, les pixels opaques sont forcés à $\alpha = 255$ ;
+  \item \code{render\_view(project, mode, sprite\_ref, anim, frame, options)}
+    compose le fond (\code{Background::Transparent}, \code{Solid} ou
+    \code{Checker}, damier gris par défaut \code{Background::CHECKER} de
+    cases de 4 pixels), les images fantômes de la table lumineuse puis la frame
+    courante ;
+  \item \code{Image::scaled(sx, sy)} agrandit au plus proche voisin (utilisable
+    pour appliquer un ratio de pixel).
+\end{itemize}
+
+\paragraph{Table lumineuse.} \code{OnionSkin \{before, after, opacity, tint,
+wrap\}} (par défaut 1, 1, 0{,}35, teinte, sans bouclage). Les fantômes sont
+dessinés du plus lointain au plus proche ; l'opacité d'un fantôme situé à
+$d$ frames vaut $\mathit{opacity}/|d|$ ; avec \code{tint}, les frames
+précédentes sont teintées en rouge et les suivantes en bleu. Le rendu ne modifie
+jamais le projet (test \code{onion\_skin\_never\_modifies\_project}) et
+l'application désactive la table lumineuse pendant la lecture
+(\code{EditorApp::view\_options}).
+
+\subsection{Cache de texture du canevas}
+\label{sec:texture-cache}
+
+\fichier{canvas.rs} ne recalcule la texture que si la \textbf{clé de vue}
+change. La clé est un hachage (\code{DefaultHasher}) de :
+
+\begin{lstlisting}[language=Rust,caption={[Clé de vue du cache de texture]Clé de vue de
+  \code{EditorApp::refresh\_texture} (\fichier{crates/sprite-app/src/canvas.rs}).},
+  label={lst:texture-key}]
+let mut h = DefaultHasher::new();
+self.doc.revision.hash(&mut h);
+self.doc.cursor.hash(&mut h);
+frame.hash(&mut h);
+format!("{opts:?}").hash(&mut h);
+let key = h.finish();
+if key == self.canvas.texture_key && self.canvas.texture.is_some() {
+    return;
+}
+\end{lstlisting}
+
+soit : la révision du document, le curseur (sprite, animation, frame), la frame
+affichée (celle du lecteur pendant la lecture) et la représentation
+\code{Debug} des \code{ViewOptions} (fond, table lumineuse). Le zoom, la grille
+et les surimpressions (sélection, aperçus de forme, blocs non conformes) sont
+dessinés par le \code{Painter} d'\crate{egui} \emph{par-dessus} la texture et
+n'invalident pas le cache. La texture est créée avec
+\code{TextureOptions::NEAREST} (agrandissement sans lissage) puis mise à jour en
+place (\code{TextureHandle::set}).
+
+Les vignettes de la timeline (\code{EditorApp::thumbnail}, \fichier{panels.rs})
+sont mises en cache par clé \code{(planche, sprite, animation, frame)} et
+révision : elles sont recalculées dès que \code{revision} change.
+
+\section{Timeline et lecture}
+\label{sec:timeline}
+
+\code{sprite\_core::playback::Player} calcule la frame à afficher à partir du
+temps écoulé, du \code{LoopMode} et du \code{PlayDirection}. Il ne lit ni ne
+modifie jamais les frames : la lecture est une vue.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Séquences produites pour 4 frames (\fichier{playback.rs}, test \code{sequences}).}
+  \label{tab:player}
+  \begin{tabular}{@{}lll@{}}
+    \toprule
+    Mode & \code{Forward} & \code{Reverse} \\
+    \midrule
+    \code{Loop} & 0 1 2 3 0 1 \dots & 3 2 1 0 3 2 \dots \\
+    \code{PingPong} & 0 1 2 3 2 1 0 1 \dots & 3 2 1 0 1 2 3 2 \dots \\
+    \code{Once} & 0 1 2 3 (arrêt) & 3 2 1 0 (arrêt) \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{itemize}
+  \item \code{tick(dt, frame\_count, duration)} accumule le temps et avance
+    tant que l'accumulateur dépasse la durée de la frame courante
+    (\code{duration(i)}, au moins 1~ms), avec au plus 1000 pas par appel pour
+    rester réactif après un gel ; la frame est d'abord ramenée dans
+    $[0, n)$ si l'animation a rétréci ;
+  \item la durée d'une frame est \code{Animation::frame\_duration} :
+    \code{duration\_ms} si présent, sinon $1/\max(\mathit{fps}, 0{,}01)$ ;
+  \item en ping-pong, les extrémités ne sont pas répétées ; en mode
+    \code{Once}, \code{play} repart du début si l'on était sur la dernière
+    frame ;
+  \item \code{step\_by(delta, n)} avance image par image avec bouclage et met en
+    pause ; \code{Player::sequence} donne les \code{count} premières frames
+    (utilisé par les tests).
+\end{itemize}
+
+\begin{lstlisting}[language=Rust,caption={Utilisation de \code{Player}
+  (extrait vérifié par compilation hors dépôt).},label={lst:player}]
+use sprite_core::playback::Player;
+use sprite_core::{LoopMode, PlayDirection};
+
+pub fn player_demo() {
+    let seq = Player::sequence(LoopMode::PingPong, PlayDirection::Forward, 4, 9);
+    assert_eq!(seq, [0, 1, 2, 3, 2, 1, 0, 1, 2]);
+    let mut pl = Player::new(LoopMode::Loop, PlayDirection::Forward);
+    pl.play(4);
+    // 10 images/s → 0,1 s par frame ; 0,25 s écoulées → frame 2.
+    assert_eq!(pl.tick(0.25, 4, |_| 0.1), 2);
+}
+\end{lstlisting}
+
+Dans l'application (\code{EditorApp::update}), pendant la lecture, le mode et le
+sens du lecteur sont recopiés depuis l'animation courante à chaque image, puis
+\code{tick} reçoit \code{stable\_dt} et \code{Animation::frame\_duration}.
+\code{toggle\_play} abandonne un trait en cours avant de lancer la lecture ; à
+la pause, le curseur prend la frame du lecteur.
+
+\section{Masques dans l'édition}
+
+Avec \code{Transparency::Mask}, la gomme rend un pixel transparent \emph{sans
+détruire sa valeur} (section~\ref{sec:transparence}) : repeindre le pixel avec
+n'importe quelle couleur le rend de nouveau opaque. Le premier effacement crée
+un masque entièrement opaque (\code{Frame::ensure\_mask}), ce qui produit une
+édition \code{FrameDelta::Full}. Un masque présent dans un mode qui n'en utilise
+pas déclenche l'avertissement \code{frame.mask-ignored}. Le presse-papiers
+transporte l'opacité (\code{Clip::opaque}) : les pixels transparents copiés ne
+modifient pas la destination au collage.

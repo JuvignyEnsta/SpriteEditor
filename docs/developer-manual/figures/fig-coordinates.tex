@@ -1,0 +1,28 @@
+% Convention de coordonnées et disposition mémoire d'un Raster 6×4
+% (crates/sprite-core/src/geom.rs, raster.rs).
+\begin{tikzpicture}[scale=0.75, every node/.style={font=\scriptsize}]
+  % Grille de pixels
+  \foreach \y in {0,...,3} {
+    \foreach \x in {0,...,5} {
+      \pgfmathtruncatemacro{\idx}{\y*6+\x}
+      \draw[fill=white] (\x,-\y) rectangle ++(1,-1);
+      \node at (\x+0.5,-\y-0.5) {\idx};
+    }
+  }
+  % Rect(1, 1, 3, 2) mis en évidence
+  \draw[very thick, blue!70!black, fill=blue!10, fill opacity=0.5] (1,-1) rectangle (4,-3);
+  \node[blue!70!black, anchor=west, align=left] at (6.4,-1.6)
+    {\texttt{Rect::new(1, 1, 3, 2)}\\ couvre $[1,4)\times[1,3)$};
+  % Axes
+  \draw[-{Stealth}, thick] (0,0.4) -- (6.8,0.4) node[right] {$x$};
+  \draw[-{Stealth}, thick] (-0.4,0) -- (-0.4,-4.8) node[below] {$y$};
+  \node[anchor=south east] at (-0.4,0.4) {$(0,0)$};
+  \foreach \x in {0,...,5} \node at (\x+0.5,0.75) {\x};
+  \foreach \y in {0,...,3} \node at (-0.75,-\y-0.5) {\y};
+  % Formule d'index
+  \node[anchor=west, align=left] at (6.4,-3.4)
+    {index linéaire $= y \times \mathit{width} + x$\\
+     \texttt{Raster::index\_of(Point::new(2, 1))} $= 8$\\
+     hors limites : \texttt{get}/\texttt{set} $\to$ \texttt{None}};
+  \draw[red!70!black, very thick] (2,-1) rectangle ++(1,-1);
+\end{tikzpicture}

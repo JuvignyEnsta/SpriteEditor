@@ -1,0 +1,258 @@
+\chapter{API publiques et intégration}
+\label{chap:api}
+
+Les quatre bibliothèques exposent une API Rust utilisable sans interface
+graphique. Ce chapitre en donne une vue d'ensemble orientée usage, puis décrit
+comment l'application et la CLI s'y branchent. La documentation de référence
+complète s'obtient par \code{cargo doc --workspace --no-deps --open} : tout
+élément \code{pub} porte un commentaire rustdoc (\code{missing\_docs = "warn"}).
+
+\section{Réexportations à la racine des crates}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Éléments réexportés à la racine (\code{pub use}).}
+  \label{tab:reexports}
+  \begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    Crate & Réexportations \\
+    \midrule
+    \crate{sprite\_core} & \code{Animation}, \code{LoopMode}, \code{PlayDirection}, \code{HwColor}, \code{Rgba8}, \code{CoreError}, \code{Frame}, \code{Ink}, \code{Px}, \code{Transparency}, \code{Point}, \code{Rect}, \code{Size}, \code{Edit}, \code{FrameDelta}, \code{History}, \code{Palette}, \code{AnimRef}, \code{FrameRef}, \code{Project}, \code{Sheet}, \code{SpriteRef}, \code{Raster}, \code{Sprite} \\
+    \crate{sprite\_hardware} & \code{find\_mode}, \code{machines}, \code{ColorContext}, \code{MachineProfile}, \code{ModeProfile}, \code{SupportLevel}, \code{Diagnostic}, \code{Report}, \code{Severity} \\
+    \crate{sprite\_formats} & \code{FormatError}, \code{ExportScope}, \code{ExportStatus}, \code{Exporter}, \code{OutputFile}, \code{exporters}, \code{find\_exporter}, \code{run\_export}, \code{load\_project}, \code{save\_project} \\
+    \crate{sprite\_render} & (crate à un seul module) \code{Image}, \code{Background}, \code{OnionSkin}, \code{ViewOptions}, \code{render\_frame}, \code{render\_view} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Parcours type : créer, dessiner, valider, exporter}
+
+L'extrait suivant enchaîne les API principales. Il a été compilé et exécuté dans
+un crate de test hors dépôt dépendant des quatre bibliothèques par chemin
+(section~\ref{sec:snippets}).
+
+\begin{lstlisting}[language=Rust,caption={Parcours type par l'API (extrait
+  vérifié par compilation et exécution hors dépôt).},label={lst:workflow}]
+use sprite_core::tools::paint_points;
+use sprite_core::tools::shapes::line;
+use sprite_core::{Ink, Point, Project, Size, SpriteRef};
+use sprite_formats::export::{ExportScope, run_export};
+use sprite_formats::project_file::{from_json, to_json};
+use sprite_hardware::find_mode;
+use sprite_hardware::model::{default_fill, default_palette};
+use sprite_hardware::validate::validate_project;
+
+/// Crée un sprite Spectrum, trace une ligne, valide puis exporte.
+pub fn workflow() -> Result<(), Box<dyn std::error::Error>> {
+    let (_, mode) = find_mode("zx-spectrum", "sw-attr8x8").ok_or("mode inconnu")?;
+    let mut p = Project::new(
+        "démo",
+        "zx-spectrum",
+        "sw-attr8x8",
+        default_palette(mode),
+        Size::new(16, 8),
+        default_fill(mode),
+    )?;
+    let at = SpriteRef::new(0, 0).anim(0).frame(0);
+    let frame = p.frame_mut(at)?;
+    let pts = line(Point::new(0, 0), Point::new(7, 7));
+    paint_points(frame, pts, Ink::Color(10), mode.transparency);
+    let report = validate_project(&p);
+    assert!(!report.has_errors());
+    let back = from_json(&to_json(&p)?)?;
+    let files = run_export(&back, "zx-linear", &ExportScope::Project)?;
+    assert!(files.iter().any(|f| f.name.ends_with(".manifest.txt")));
+    Ok(())
+}
+\end{lstlisting}
+
+Points d'attention :
+\begin{itemize}
+  \item \code{find\_mode} retourne \code{Option<(\&'static MachineProfile,
+    \&'static ModeProfile)>} : les profils sont statiques, on peut conserver la
+    référence sans durée de vie particulière ;
+  \item la \code{Transparency} passée à \code{paint\_points} vient
+    \emph{toujours} du mode (\code{mode.transparency}) ;
+  \item \code{validate\_project} ne modifie rien ; les erreurs de conformité ne
+    sont pas des \code{Err} Rust mais des diagnostics ;
+  \item \code{run\_export} renvoie les fichiers en mémoire
+    (\code{Vec<OutputFile>}) ; \code{export::write\_outputs(dir, \&files)} les
+    écrit.
+\end{itemize}
+
+\section{Conversion par l'API}
+
+\begin{lstlisting}[language=Rust,caption={Conversion vers le Spectrum avec
+  réparation des blocs (extrait vérifié par compilation et exécution hors
+  dépôt).},label={lst:convert}]
+use sprite_core::Project;
+use sprite_hardware::convert::{ConversionOptions, convert_project};
+
+pub fn convert_demo(src: &Project) -> Result<Project, Box<dyn std::error::Error>> {
+    let c = convert_project(
+        src,
+        "zx-spectrum",
+        "sw-attr8x8",
+        ConversionOptions { repair_blocks: true },
+    )?;
+    for loss in &c.losses {
+        println!("perte : {loss}");
+    }
+    if c.report.has_errors() {
+        return Err("conversion non conforme".into());
+    }
+    Ok(c.project) // l'appelant l'enregistre via Edit::Project (annulable)
+}
+\end{lstlisting}
+
+Exécuté sur un projet CPC mode~0 16×8 par défaut, cet extrait a affiché :
+\enquote{\texttt{perte : 128 pixel(s) ont changé de couleur (couleur cible la
+plus proche)}} et \enquote{\texttt{perte : ratio de pixel différent (2:1 → 1:1)
+: l'image paraîtra étirée, aucun rééchantillonnage n'est appliqué}}.
+
+\section{Gestion des erreurs}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Types d'erreur publics.}
+  \label{tab:errors}
+  \begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    Type & Usage \\
+    \midrule
+    \code{sprite\_core::CoreError} & invariants et références (tableau~\ref{tab:coreerror}) \\
+    \code{sprite\_formats::FormatError} & \code{Io}, \code{Json}, \code{NotAProject}, \code{FutureVersion}, \code{Corrupt}, \code{Png}, \code{NotCompliant \{count, first\}}, \code{Unsupported}, \code{Core(CoreError)} \\
+    \code{sprite\_hardware::convert::ConvertError} & \code{UnknownSource}, \code{BadTarget}, \code{Core} \\
+    diagnostics (\code{Report}) & non-conformités matérielles (pas des erreurs Rust) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\code{FormatError} distingue, comme l'exige \fichier{CLAUDE.md} §4, problème
+utilisateur (\code{NotCompliant}, \code{Unsupported}), corruption de fichier
+(\code{Corrupt}, \code{Json}, \code{NotAProject}), version
+(\code{FutureVersion}) et erreur système (\code{Io}). Tous les messages
+(\code{thiserror}) sont en français.
+
+\section{Intégration dans l'application}
+\label{sec:integration-app}
+
+\subsection{Boucle principale}
+
+\code{EditorApp} implémente \code{eframe::App}. À chaque image,
+\code{update} :
+\begin{enumerate}
+  \item gère la demande de fermeture (confirmation si
+    \code{history.is\_dirty()}) et met à jour le titre (\code{Document::title},
+    préfixé par \enquote{•} si modifié) ;
+  \item fait avancer le lecteur si la lecture est en cours
+    (section~\ref{sec:timeline}) et redemande un affichage ;
+  \item traite les raccourcis clavier si aucun dialogue n'est ouvert ;
+  \item dessine les panneaux : menus, barre supérieure, barre d'état, timeline,
+    arbre du projet, barre d'outils, propriétés, canevas central ;
+  \item affiche le dialogue courant (\code{dialogs::show}).
+\end{enumerate}
+
+Au démarrage, \code{default\_project()} crée un projet PC moderne
+\code{rgba32} 32×32 (taille et remplissage du mode).
+
+\subsection{Correspondance interface → API}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Fonctions de l'application et API appelées.}
+  \label{tab:ui-api}
+  \begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    Fonction & Appels \\
+    \midrule
+    Ouvrir / enregistrer & \code{load\_project}, \code{save\_project} puis \code{history.mark\_saved()} \\
+    Dessin & \code{Document::begin\_stroke} / \code{stroke\_frame} / \code{end\_stroke}, \code{paint\_points}, \code{shapes::*}, \code{Brush::stamp}, \code{flood\_region}, \code{Spray::emit}, \code{Clip} \\
+    Image (menu) & \code{transform::*}, \code{apply\_filter} + \code{ColorContext::quantize}, \code{Document::replace\_frame}, \code{commit\_sprite} \\
+    Réparer & \code{repair\_frame} puis \code{replace\_frame(\dots, EditMode::Assisted)} \\
+    Diagnostics & \code{Document::report()} (\code{validate\_project} mis en cache par révision) ; clic : sélection de la frame et mise en évidence de \code{location.region} \\
+    Convertir & \code{convert\_project}, aperçu des pertes, \code{Edit::Project} \\
+    Exporter & \code{exporters\_for}, \code{run\_export}, \code{write\_outputs} \\
+    Importer un PNG & \code{import\_png}, puis \code{Edit::Project} \\
+    Rendu & \code{render\_view} (canevas), \code{render\_frame} (vignettes) \\
+    Timeline & \code{Edit::InsertFrame} / \code{RemoveFrame} / \code{MoveFrame}, \code{Player} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+L'application n'appelle jamais d'encodeur natif directement et ne contient
+aucune règle matérielle : un comportement visible dans l'interface doit donc
+être reproductible par l'API (et le plus souvent par la CLI).
+
+\section{Intégration dans la CLI}
+\label{sec:cli}
+
+\fichier{crates/sprite-cli/src/main.rs} définit les sous-commandes par
+\code{clap} (\code{\#[derive(Parser, Subcommand)]}). Codes de sortie : 0 succès,
+1 projet non conforme (\code{validate}), 2 erreur (message sur la sortie
+d'erreur, préfixé \enquote{erreur :}).
+
+\begin{longtable}{@{}p{2.3cm}p{5.6cm}p{7.0cm}@{}}
+  \caption{Sous-commandes de \code{sprite-cli}.}\label{tab:cli}\\
+  \toprule
+  Commande & Arguments & API utilisée \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Commande & Arguments & API utilisée \\
+  \midrule
+  \endhead
+  \code{profiles} & \code{[--all]} & \code{machines()}, \code{SupportLevel::label} \\
+  \code{exporters} & \code{[projet]} & \code{exporters()} ou \code{exporters\_for} \\
+  \code{new} & \code{--machine --mode [--size LxH] [--name] sortie} & \code{find\_mode}, \code{is\_editable}, \code{default\_palette}, \code{default\_fill}, \code{Project::new}, \code{save\_project} \\
+  \code{info} & \code{projet} & \code{load\_project}, \code{Project::sprites} \\
+  \code{validate} & \code{projet} & \code{validate\_project}, \code{Location::describe} \\
+  \code{export} & \code{projet --format ID --out DIR [--sprite planche:index]} & \code{run\_export}, \code{write\_outputs} \\
+  \code{convert} & \code{projet --machine --mode [--repair] sortie} & \code{convert\_project}, \code{save\_project} \\
+  \code{import-png} & \code{png --machine --mode [--cell LxH] [--rebuild-palette] sortie} & \code{import\_png}, \code{validate\_project}, \code{save\_project} \\
+  \code{matrix} & \code{[--format markdown|latex] [--output FICHIER]} & \code{matrix::markdown}, \code{matrix::latex} \\
+  \bottomrule
+\end{longtable}
+
+\begin{lstlisting}[language=bash,caption={Exemples d'utilisation de la CLI
+  (commentaire de module de \fichier{main.rs}).},label={lst:cli}]
+sprite-cli profiles
+sprite-cli new --machine zx-spectrum --mode sw-attr8x8 --size 16x16 heros.rsprite
+sprite-cli validate heros.rsprite
+sprite-cli export heros.rsprite --format zx-linear --out build/
+sprite-cli convert heros.rsprite --machine cpc --mode sw-mode0 heros-cpc.rsprite
+sprite-cli import-png perso.png --machine c64 --mode hw-multicolor --cell 12x21 perso.rsprite
+sprite-cli matrix --format markdown --output docs/hardware/support-matrix.md
+\end{lstlisting}
+
+La CLI est le moyen recommandé pour reproduire un problème signalé dans
+l'interface (validation, export, conversion) et pour écrire des scripts de
+non-régression.
+
+\section{Vérification des extraits de ce manuel}
+\label{sec:snippets}
+
+Les extraits marqués \enquote{vérifié par compilation hors dépôt} ont été placés
+dans un crate temporaire (hors du dépôt) dépendant des crates du workspace par
+chemin, puis compilés et exécutés avec \code{cargo test} :
+
+\begin{lstlisting}[language={},caption={Manifeste du crate de vérification
+  (hors dépôt).},label={lst:snippet-crate}]
+[package]
+name = "snippets"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+sprite-core = { path = "<dépôt>/crates/sprite-core" }
+sprite-hardware = { path = "<dépôt>/crates/sprite-hardware" }
+sprite-render = { path = "<dépôt>/crates/sprite-render" }
+sprite-formats = { path = "<dépôt>/crates/sprite-formats" }
+serde_json = "1"
+\end{lstlisting}
+
+Les autres extraits sont des doctests du dépôt (exécutés par
+\code{cargo test --workspace}) ou des extraits de tests unitaires dont le
+fichier source est cité. Lors d'une modification d'API, reprendre ces extraits ;
+idéalement, les extraits nouveaux devraient devenir des doctests
+(section~\ref{sec:roadmap}).

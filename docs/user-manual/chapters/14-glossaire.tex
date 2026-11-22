@@ -1,0 +1,87 @@
+\chapter{Glossaire}
+\label{chap:glossaire}
+
+\begin{description}[style=nextline,leftmargin=1.2cm]
+  \item[Alpha] canal d'opacité sur 8 bits (0 = transparent, 255 = opaque).
+    Seul le mode PC RGBA 32 bits en dispose. Voir aussi \emph{masque}.
+  \item[Animation] suite ordonnée de frames d'un sprite, avec une cadence
+    (FPS), un mode de répétition et un sens de lecture
+    (chapitre~\ref{chap:animation}).
+  \item[Atlas, planche PNG] image unique regroupant toutes les frames, une
+    ligne par animation, accompagnée de métadonnées TXT et JSON
+    (section~\ref{sec:atlas}).
+  \item[Attribut] sur ZX Spectrum, octet qui fixe l'encre, le papier, BRIGHT
+    et FLASH d'un bloc de 8×8 pixels (figure~\ref{fig:attributs}).
+  \item[Bloc] carré de pixels soumis à une contrainte commune (8×8 pour les
+    attributs Spectrum). La grille bleue du canevas montre le pas de bloc du
+    mode.
+  \item[BRIGHT] bit d'attribut Spectrum qui rend plus lumineuses l'encre
+    \emph{et} le papier d'un bloc.
+  \item[Color clash] débordement de couleurs lorsqu'un bloc d'attributs
+    devrait afficher plus de couleurs que le matériel ne le permet
+    (section~\ref{sec:clash}).
+  \item[Conformité] respect de toutes les règles du mode cible ; un projet
+    conforme n'a aucune erreur de diagnostic.
+  \item[Couleur propre] couleur d'un registre individuel (\texttt{\$D027+n}
+    sur C64, attribut de couleur sur MSX1) fixée pour un seul sprite, sans
+    modifier la palette partagée.
+  \item[Diagnostic] problème détecté par le validateur, avec une sévérité
+    (erreur, avertissement, information), une localisation, une suggestion et
+    un code stable (tableau~\ref{tab:diagnostics}).
+  \item[Encre] (1) couleur associée à un bouton de la souris dans l'éditeur
+    (encre gauche, encre droite) ; (2) sur Spectrum, couleur des bits à 1 d'un
+    bloc ; (3) sur CPC, entrée de la palette du Gate Array (INK).
+  \item[Export générique] export d'échange (PNG + TXT/JSON) qui n'est pas un
+    format de la machine ; toujours possible.
+  \item[Export natif] fichier binaire au format de la machine ; refusé si le
+    projet n'est pas conforme.
+  \item[Frame] une image d'une animation.
+  \item[Gate Array] circuit vidéo de l'Amstrad CPC.
+  \item[Index transparent] valeur de pixel qui signifie \enquote{transparent}
+    (index 0 des sprites matériels C64 et MSX1).
+  \item[Manifeste] fichier texte produit par chaque export, qui décrit la
+    machine, le mode, le format, le statut de vérification et le contenu.
+  \item[Masque binaire] information opaque/transparent par pixel,
+    indépendante de la couleur ; appliquée à l'affichage par
+    \texttt{(écran AND masque) OR graphique} (figure~\ref{fig:masque}).
+  \item[Median cut] méthode de réduction du nombre de couleurs utilisée par
+    l'import PNG et la conversion.
+  \item[Mode] manière précise de produire un sprite sur une machine
+    (résolution, couleurs, transparence, taille, contraintes).
+  \item[Mode assisté] mode d'édition qui accepte une opération non conforme,
+    avertit et propose une réparation.
+  \item[Mode strict] mode d'édition qui refuse toute opération ajoutant une
+    erreur de conformité.
+  \item[Multicolore] mode des sprites C64 où chaque pixel, deux fois plus
+    large, est codé sur une paire de bits (figure~\ref{fig:c64mc}).
+  \item[Origine] point d'ancrage d'un sprite, exporté dans les métadonnées.
+  \item[Palette logique] liste des entrées (index) utilisée par un ou
+    plusieurs sprites.
+  \item[Palette physique] ensemble des couleurs que la machine sait produire.
+  \item[Papier] sur Spectrum, couleur des bits à 0 d'un bloc.
+  \item[Ping-pong] mode de répétition aller-retour, sans répéter les
+    extrémités.
+  \item[Planche] groupe nommé de sprites d'un projet.
+  \item[Ratio de pixel] rapport largeur/hauteur d'un pixel du mode (2:1,
+    1:1, 1:2).
+  \item[Registre partagé] registre de couleur commun à tous les sprites
+    (\texttt{\$D025}, \texttt{\$D026} du C64 multicolore).
+  \item[Réparation] correction calculée par l'éditeur, montrée avant
+    application et annulable (section~\ref{sec:reparation}).
+  \item[Sprite logiciel] dessin recopié dans la mémoire écran par une routine
+    du programme (Spectrum, CPC).
+  \item[Sprite matériel] objet affiché directement par le circuit vidéo
+    (VIC-II du C64, TMS9918 du MSX1).
+  \item[Statut de vérification] niveau de confiance d'un export :
+    générique, expérimental, validé par tests (vecteurs), validé par
+    émulateur, validé sur matériel.
+  \item[Statut de prise en charge] état d'un mode dans le logiciel : prévue,
+    spécifiée, édition fonctionnelle, export natif testé.
+  \item[Table lumineuse] (\emph{onion skin}) affichage en transparence des
+    frames voisines (section~\ref{sec:onion}).
+  \item[TMS9918] processeur vidéo du MSX1 (et du TI-99/4A).
+  \item[ULA] circuit du ZX Spectrum qui produit l'image.
+  \item[Vecteur de référence] données binaires attendues, calculées à la main
+    d'après la documentation, auxquelles un encodeur est comparé bit à bit.
+  \item[VIC-II] processeur vidéo du Commodore~64.
+\end{description}

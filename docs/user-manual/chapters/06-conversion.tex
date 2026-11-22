@@ -1,0 +1,130 @@
+\chapter{Convertir d'une machine à l'autre}
+\label{chap:conversion}
+
+Un projet peut être converti vers une autre machine ou un autre mode, par
+exemple d'un PC moderne vers le Spectrum, ou du mode~1 vers le mode~0 du CPC.
+La conversion est \textbf{non destructive} : elle calcule un nouveau projet et
+la liste des pertes, que vous examinez avant de décider ; le projet d'origine
+n'est modifié qu'au moment où vous appliquez, et l'opération reste annulable.
+
+\section{La fenêtre de conversion}
+
+\menu{Machine}{Convertir vers une autre machine/mode…} ouvre la fenêtre
+\ui{Convertir vers une autre machine} :
+\begin{enumerate}
+  \item la ligne \ui{Source} rappelle la machine et le mode actuels ;
+  \item choisissez la machine et le mode cibles (les familles prévues sont
+    grisées) ;
+  \item cochez éventuellement \ui{Réparer automatiquement les contraintes de
+    bloc (color clash)} ;
+  \item cliquez sur \ui{Prévisualiser les pertes} : la fenêtre liste les
+    pertes (ou \enquote{Aucune perte détectée.}) puis le bilan
+    \enquote{Après conversion : N erreur(s), M avertissement(s) de
+    conformité.} ;
+  \item \ui{Appliquer} (actif seulement après une prévisualisation) remplace
+    le projet par sa version convertie ; la barre d'état affiche
+    \enquote{Projet converti (Ctrl+Z pour revenir).} \ui{Annuler} ferme sans
+    rien changer.
+\end{enumerate}
+Changer de cible ou d'option efface la prévisualisation : il faut la relancer
+avant d'appliquer.
+
+\begin{figure}[htbp]
+  \centering
+  \input{figures/conversion}
+  \caption[Étapes d'une conversion]{Étapes d'une conversion, appliquées à
+    chaque frame de chaque sprite.}
+  \label{fig:conversion}
+\end{figure}
+
+\section{Interpréter les pertes}
+\label{sec:pertes}
+
+Chaque ligne de la liste correspond à une adaptation précise :
+
+\begin{description}[style=nextline]
+  \item[\enquote{palette « P » : N couleurs réduites à M}] le mode cible accepte
+    moins de couleurs simultanées que n'en utilisent les sprites de cette
+    palette. Les couleurs les plus représentatives sont conservées
+    (\emph{median cut}) ; les autres pixels prennent la plus proche. Pour une
+    palette imposée (Spectrum), la palette du mode est utilisée telle quelle
+    et seul le changement de couleur des pixels est compté.
+  \item[\enquote{sprite « S » : taille A×B → C×D (rognage)}] la taille a été
+    adaptée à la règle du mode cible : taille imposée (C64), plus petite
+    taille permise contenant le sprite (MSX1 : 8×8 ou 16×16), largeur
+    arrondie au multiple supérieur (Spectrum, CPC), ou limite maximale. Le
+    canevas est étendu ou rogné \textbf{depuis le coin supérieur gauche} ;
+    \enquote{(rognage)} signale qu'une partie de l'image est perdue.
+  \item[\enquote{N pixel(s) ont changé de couleur (couleur cible la plus proche)}]
+    nombre de pixels opaques dont la couleur affichée diffère après
+    conversion.
+  \item[\enquote{ratio de pixel différent (a:b → c:d) : \ldots}] les pixels de
+    la cible n'ont pas les mêmes proportions ; \textbf{aucun
+    rééchantillonnage} n'est fait, l'image paraîtra étirée ou écrasée sur la
+    machine cible.
+  \item[\enquote{le mode cible n'a pas de transparence : \ldots}] les pixels
+    transparents deviendraient la couleur~0. Tous les modes disponibles dans
+    cette version ont une forme de transparence ; ce message n'apparaît donc
+    pas en pratique.
+\end{description}
+
+Le bilan d'erreurs indique ce qu'il restera à corriger : par exemple, une
+conversion vers le Spectrum sans réparation laisse généralement des blocs à
+plus de deux couleurs.
+
+\section{Masques, transparence et palettes}
+\label{sec:conversion-transparence}
+
+\begin{itemize}
+  \item La transparence est traduite dans le modèle cible : masque binaire,
+    index transparent (C64, MSX1) ou alpha (RGBA). Un pixel transparent de la
+    source reste transparent.
+  \item Depuis le mode RGBA, tout pixel d'alpha non nul est considéré comme
+    opaque ; une demi-transparence devient donc un pixel plein dans un mode à
+    masque ou à index transparent.
+  \item Vers une palette à registres (C64, MSX1), l'index transparent garde
+    son rôle et les couleurs les plus représentatives sont affectées aux
+    entrées peignables. Les couleurs propres aux sprites sont conservées si
+    elles existent sur la cible, et supprimées si la cible n'a pas de registre
+    individuel.
+  \item Vers une palette libre (CPC, PC indexé), les couleurs sont d'abord
+    ramenées à la palette physique de la machine, puis réduites au nombre
+    d'encres du mode.
+  \item Vers un mode direct, il n'y a plus de palette : chaque pixel reçoit sa
+    couleur, arrondie à la profondeur du mode.
+\end{itemize}
+
+\section{Convertir avec réparation}
+\label{sec:conversion-reparation}
+
+L'option \ui{Réparer automatiquement les contraintes de bloc (color clash)}
+applique, après conversion, la réparation assistée des blocs
+(section~\ref{sec:reparation}) à toutes les frames. Elle n'a d'effet que vers
+un mode doté de contraintes locales, c'est-à-dire, dans cette version, le
+Spectrum. Convertir un projet Spectrum vers son propre mode avec cette option
+répare donc toutes ses frames d'un coup.
+
+\section{Exemple commenté}
+
+Le projet Spectrum de la figure~\ref{fig:capture-clash} (sprite 32×32 à cinq
+couleurs) converti vers le sprite matériel multicolore du C64 donne, avec la
+ligne de commande :
+\begin{lstlisting}
+$ sprite-cli convert perso-zx.rsprite --machine c64 --mode hw-multicolor conv-c64.rsprite
+perte : palette « Palette 1 » : 5 couleurs réduites à 3
+perte : sprite « perso » : taille 32×32 → 12×21 (rognage)
+perte : 434 pixel(s) ont changé de couleur (couleur cible la plus proche)
+perte : ratio de pixel différent (1:1 → 2:1) : l'image paraîtra étirée, aucun rééchantillonnage n'est appliqué
+projet converti : conv-c64.rsprite
+\end{lstlisting}
+Lecture : le sprite multicolore n'a que 3 couleurs peignables (plus la
+transparence) ; sa taille est imposée, et seul le coin supérieur gauche 12×21
+du personnage subsiste ; les pixels C64 sont deux fois plus larges. Une telle
+conversion sert de point de départ : il vaut mieux redessiner le personnage à
+la bonne échelle, ou le réduire avant conversion
+(\menu{Image}{Redimensionner le sprite / la planche…}, mise à l'échelle).
+
+À l'inverse, convertir un sprite C64 multicolore 12×21 vers le mode~1 du CPC
+conserve la taille (12 est un multiple de 4) et les couleurs les plus proches
+parmi les 27 du CPC ; seuls le changement de couleur de certains pixels et la
+différence de ratio (2:1 → 1:1) sont signalés.
