@@ -137,6 +137,15 @@ const IMPLEMENTED: &[MachineProfile] = &[
         notes: "",
     },
     MachineProfile {
+        id: "amiga-aga",
+        name: "Amiga AGA",
+        family: "Commodore",
+        models: &["A1200", "A4000", "CD32"],
+        modes: amiga::aga::MODES,
+        planned: planned::AMIGA_AGA,
+        notes: "Sprites matériels larges (FMODE) et palette 24 bits.",
+    },
+    MachineProfile {
         id: "atari-st",
         name: "Atari ST",
         family: "Atari",

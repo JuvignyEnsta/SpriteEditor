@@ -1,0 +1,57 @@
+% Routine st_draw_masked (crates/sprite-formats/src/asm.rs, constante
+% ST_DRAW_MASKED) : décalage de x mod 16 sur 32 bits, mot haut dans la
+% colonne courante, mot bas dans la colonne suivante.
+% Exemple : x = 37 (colonne 2, décalage 5), mot de masque $E001 du vecteur
+% reference_vectors de native/atari.rs.
+\begin{tikzpicture}[
+    b0/.style={draw, minimum width=0.34cm, minimum height=0.42cm, inner sep=0pt,
+      font=\scriptsize\ttfamily, fill=white},
+    b1/.style={b0, fill=classhead},
+    k0/.style={b0, fill=white},
+    k1/.style={b0, fill=enumhead},
+    lbl/.style={font=\scriptsize, align=right, anchor=east},
+    note/.style={font=\scriptsize, align=left, anchor=west},
+    op/.style={draw, rounded corners=2pt, font=\scriptsize, align=left, inner sep=3pt},
+    arr/.style={-{Stealth[length=5pt]}, thick}]
+  \def\w{0.34}
+  % --- Ligne 1 : mot de masque lu dans les données -------------------------
+  \foreach \v [count=\i from 0] in {1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,1}
+    \node[b\v] at ({\i*\w},0) {\v};
+  \node[lbl] at (-0.3,0) {\texttt{move.w (a0)+,d1}\\masque \texttt{\$E001}\\(1 = opaque)};
+  \node[note] at ({16*\w+0.1},0) {bit 15 = pixel de gauche du groupe de 16 pixels};
+  % --- Ligne 2 : après swap et lsr.l d0,d1 (décalage 5) --------------------
+  \foreach \v [count=\i from 0] in {0,0,0,0,0,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0}
+    \node[b\v] at ({\i*\w},-1.5) {\v};
+  \node[lbl] at (-0.3,-1.5) {\texttt{swap d1}\\\texttt{lsr.l d0,d1}\\$s = x \bmod 16 = 5$};
+  \draw[arr] (2.5,-0.3) -- node[right, font=\scriptsize]{décalage sur 32 bits : rien n'est perdu} (2.5,-1.2);
+  \draw[decorate, decoration={brace, amplitude=4pt, mirror}]
+    ({-0.5*\w},-1.78) -- ({15.5*\w},-1.78)
+    node[midway, below=4pt, font=\scriptsize, align=center]{mot haut \texttt{\$0700}\\→ colonne $c$ : \texttt{(a2)}};
+  \draw[decorate, decoration={brace, amplitude=4pt, mirror}]
+    ({15.5*\w},-1.78) -- ({31.5*\w},-1.78)
+    node[midway, below=4pt, font=\scriptsize, align=center]{mot bas \texttt{\$0800}\\→ colonne $c+1$ : \texttt{0(a2,a3.w)}};
+  % --- Ligne 3 : not.l : bits à conserver ----------------------------------
+  \foreach \v [count=\i from 0] in {1,1,1,1,1,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,0,1,1,1,1,1,1,1,1,1,1,1}
+    \node[k\v] at ({\i*\w},-3.4) {\v};
+  \node[lbl] at (-0.3,-3.4) {\texttt{not.l d1}\\bits à conserver\\\texttt{\$F8FF}, \texttt{\$F7FF}};
+  % --- Opérations par plan ---------------------------------------------------
+  \node[op, fill=traithead, anchor=north west, text width=5.2cm] (hi) at ({-0.5*\w},-4.0) {%
+    \textbf{colonne $c$} (mot à \texttt{a2}) :\\
+    \texttt{swap d1 ; and.w d1,(a2)}\\
+    \texttt{swap d6 ; or.w~ d6,(a2)}\\
+    écran = (écran AND NOT masque) OR plan};
+  \node[op, fill=traithead, anchor=north west, text width=5.2cm] (lo) at ({16*\w-0.1},-4.0) {%
+    \textbf{colonne $c+1$} (mot à \texttt{a2 + a3}) :\\
+    \texttt{swap d1 ; and.w d1,0(a2,a3.w)}\\
+    \texttt{swap d6 ; or.w~ d6,0(a2,a3.w)}\\
+    puis \texttt{addq.l \#2,a2} : plan suivant};
+  % --- Encadré d'adresse -------------------------------------------------------
+  \node[op, fill=notebg, anchor=north west, text width=10.6cm] (addr) at ({-0.5*\w},-6.05) {%
+    \textbf{Adresse et boucles} (\texttt{a1} = \texttt{Physbase}, 160 octets par ligne) :
+    \texttt{a1 += 160·y + (x >{}> 4)·plans·2} ; \texttt{a3 = plans·2} (pas entre deux colonnes de
+    16 pixels) ; \texttt{d0 = x \& 15}. Boucles \texttt{dbf} : \texttt{.ligne} (\texttt{d3}),
+    \texttt{.groupe} (\texttt{d2}), \texttt{.plan} (\texttt{d4}). Chaque mot de plan
+    (\texttt{d6}) subit le même décalage que le masque. Exemple $x = 37$ en basse résolution :
+    colonne $c = 2$, \texttt{a1 += 160·y + 16}, $s = 5$. Le mot bas déborde d'une colonne à
+    droite du sprite : 16 pixels de marge sont nécessaires si $x \bmod 16 \neq 0$.};
+\end{tikzpicture}

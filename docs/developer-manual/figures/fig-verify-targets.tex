@@ -1,7 +1,8 @@
-% Cibles de sprite-verify (jalons 2 et 3) : programme exécuté, outil de
+% Cibles de sprite-verify (jalons 2 à 4) : programme exécuté, outil de
 % construction, émulateur, méthode de capture et comparaison.
 % Sources : crates/sprite-verify/src/{main,capture,spectrum,c64,cpc,cpcplus,
-% msx,msxemu,sam,amiga}.rs ; générateurs de crates/sprite-formats/src/asm.rs.
+% msx,msxemu,sam,amiga,atari,next,thomson}.rs ; générateurs de
+% crates/sprite-formats/src/asm.rs.
 \begin{tikzpicture}[
     cell/.style={draw, rounded corners=1.5pt, font=\scriptsize, align=center, inner sep=2pt,
       minimum height=0.95cm, text width=#1},
@@ -13,6 +14,7 @@
     x11/.style={cell=2.9cm, fill=appnode},
     nat/.style={cell=2.9cm, fill=notebg},
     mix/.style={cell=2.9cm, left color=appnode, right color=notebg},
+    xep/.style={cell=2.9cm, fill=traithead},
     cmp/.style={cell=2.9cm, fill=white},
     hdr/.style={font=\footnotesize\bfseries, align=center},
     arr/.style={-{Stealth[length=4pt]}}]
@@ -30,7 +32,10 @@
     msx2/msx2/{\texttt{msx2\_example\_rom}}/{sjasmplus\\\texttt{.rom}}/{msxec \texttt{-m1}\\\emph{et} openMSX 19.1}/mix/{msxec : X11 ×2\\openMSX : \texttt{-raw}}/{256×192 pixels\\dans chaque émulateur},
     msx2or/msx2-or/{\texttt{msx2\_example\_rom}\\bit CC posé (\texttt{|0x40})}/{sjasmplus\\\texttt{.rom}}/{openMSX (arbitre)\\et msxec}/mix/{msxec : X11 ×2\\openMSX : \texttt{-raw}}/{\texttt{render\_scene}\\écart msxec compté},
     sam/sam/{\texttt{sam\_example\_sbt}}/{sjasmplus\\\texttt{.sbt} en \&8000}/{SimCoupe 1.2.15\\HOME jetable}/nat/{F7 = \texttt{SaveSSX}\\(XTest, \texttt{send\_keys})}/{24\,576 + 16 octets\\octet par octet},
-    amiga/amiga/{bloc d'amorçage ADF\\(\texttt{boot\_source})}/{vasm 68000\\+ somme de contrôle}/{FS-UAE 3.0.3\\A500, Kick 1.3}/x11/{fenêtre X11 mise à\\l'échelle ; \texttt{xkill}}/{320×256 pixels\\échelle par repères}} {
+    amiga/amiga/{bloc d'amorçage ADF\\(\texttt{boot\_source})}/{vasm 68000\\+ somme de contrôle}/{FS-UAE 3.0.3\\A500, Kick 1.3}/x11/{fenêtre X11 mise à\\l'échelle ; \texttt{xkill}}/{320×256 pixels\\échelle par repères},
+    atari/atari/{\texttt{st\_example\_prg}\\(+ \texttt{st\_draw\_masked})}/{vasm \texttt{-Ftos}\\disquette FAT12}/{Hatari 2.4.1\\ST (TOS 1.02), STE}/nat/{\texttt{hconsole} :\\\texttt{screenshot} 640×400}/{320 ou 640 × 200\\RVB (± 4)},
+    next/next/{\texttt{next\_example\_nex}}/{sjasmplus\\\texttt{.nex}}/{CSpect 4.5.1\\sous mono}/nat/{F5 (XTest) après\\\texttt{activate\_window}}/{écran ULA\\256×192 pixels},
+    thomson/thomson/{\texttt{thomson\_example\_rom}\\(+ routine 6809)}/{vasm 6809\\\texttt{.rom}}/{dcmoto 2026.01.14\\wine, préfixe jetable}/xep/{Xephyr isolé :\\\texttt{import -window root}}/{320 (160) × 200\\modèle des banques}} {
     \pgfmathsetmacro{\y}{-\k*1.2}
     \node[tgt] (t\vR) at ({\colx[0]},\y) {\vT};
     \node[gen] (g\vR) at ({\colx[1]},\y) {\vG};
@@ -45,10 +50,13 @@
     \draw[arr] (c\vR) -- (m\vR);
   }
   % Légende
-  \node[x11, text width=2.2cm, minimum height=0.6cm] (lx) at (3.29,-11.2) {capture de fenêtre};
-  \node[font=\scriptsize, anchor=west, text width=5.2cm, align=left] at (4.6,-11.2)
+  \node[x11, text width=2.2cm, minimum height=0.6cm] (lx) at (3.29,-14.8) {capture de fenêtre};
+  \node[font=\scriptsize, anchor=west, text width=5.2cm, align=left] at (4.6,-14.8)
     {\texttt{xwininfo} + \texttt{import -window root -crop} (\texttt{capture.rs}) ; arrêt par \texttt{kill}, ou \texttt{xkill} pour FS-UAE (snap)};
-  \node[nat, text width=2.2cm, minimum height=0.6cm] (ln) at (11.6,-11.2) {capture native};
-  \node[font=\scriptsize, anchor=west, text width=4.6cm, align=left] at (12.9,-11.2)
+  \node[nat, text width=2.2cm, minimum height=0.6cm] (ln) at (11.6,-14.8) {capture native};
+  \node[font=\scriptsize, anchor=west, text width=4.6cm, align=left] at (12.9,-14.8)
     {fichier écrit par l'émulateur, sans dépendre de la mise à l'échelle de la fenêtre};
+  \node[xep, text width=2.2cm, minimum height=0.6cm] (lxe) at (3.29,-15.8) {serveur Xephyr};
+  \node[font=\scriptsize, anchor=west, text width=10.0cm, align=left] at (4.6,-15.8)
+    {capture de l'écran racine d'un serveur X imbriqué dédié : émulateur piloté à la souris, isolé du bureau};
 \end{tikzpicture}

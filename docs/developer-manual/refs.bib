@@ -96,7 +96,7 @@
   organization = {ZX Spectrum Next Wiki},
   url     = {https://wiki.specnext.dev/Sprites},
   urldate = {2026-11-22},
-  note    = {Famille prévue, non implémentée}
+  note    = {Référence \texttt{[next-sprites]} : sprites matériels implémentés au jalon~4}
 }
 
 @online{sam-techman,
@@ -284,5 +284,82 @@
   author  = {Wille, Frank and Barthelmann, Volker},
   url     = {http://sun.hasenbraten.de/vasm/},
   urldate = {2026-11-22},
-  note    = {\texttt{vasmm68k\_mot} (syntaxe Motorola) pour le bloc d'amorçage Amiga}
+  note    = {Version 1.9a : \texttt{vasmm68k\_mot} (syntaxe Motorola ; bloc d'amorçage Amiga, programmes Atari ST) et \texttt{vasm6809\_oldstyle} (cartouches Thomson)}
+}
+
+@book{atari-st-internals,
+  title     = {Atari {ST} Internals},
+  publisher = {Data Becker / Abacus Software},
+  year      = {1985},
+  note      = {Référence \texttt{[atari-st]} ; non relue pendant la passe du jalon~4}
+}
+
+@online{atari-xbios,
+  title   = {{TOS} {XBIOS} -- screen functions},
+  organization = {FreeMiNT project, tos.hyp},
+  url     = {https://freemint.github.io/tos.hyp/en/xbios_screen.html},
+  urldate = {2026-11-22},
+  note    = {\texttt{Physbase}, \texttt{Getrez}, \texttt{Setscreen}, \texttt{Setpalette}, \texttt{Setcolor}}
+}
+
+@online{atari-hwregs,
+  title   = {Hardware registers listing},
+  organization = {Atari-Forum Wiki},
+  url     = {https://www.atari-forum.com/wiki/index.php?title=Hardware_registers_listing},
+  urldate = {2026-11-22},
+  note    = {Registres vidéo et palette ST/STE}
+}
+
+@online{specnext-palettes,
+  title   = {Palettes},
+  organization = {ZX Spectrum Next Wiki},
+  url     = {https://wiki.specnext.dev/Palettes},
+  urldate = {2026-11-22},
+  note    = {NextReg \texttt{\$40}, \texttt{\$41}, \texttt{\$43}, \texttt{\$44}}
+}
+
+@online{specnext-vhdl,
+  title   = {{ZX} Spectrum Next {FPGA} -- \texttt{sprites.vhd}},
+  organization = {SpectrumNext},
+  url     = {https://gitlab.com/SpectrumNext/ZX_Spectrum_Next_FPGA},
+  urldate = {2026-11-22},
+  note    = {\texttt{cores/zxnext/src/video/sprites.vhd}, \texttt{nextreg.txt}, \texttt{ports.txt} ; arbitre le bit T}
+}
+
+@online{cspect,
+  title   = {{CSpect} -- {ZX} Spectrum Next emulator},
+  url     = {http://www.cspect.org/},
+  urldate = {2026-11-22},
+  note    = {Version 4.5.1 (sous mono) utilisée par \texttt{sprite-verify next}}
+}
+
+@online{hatari,
+  title   = {Hatari -- Atari {ST/STE/TT/Falcon} emulator},
+  url     = {https://hatari.tuxfamily.org/},
+  urldate = {2026-11-22},
+  note    = {Version 2.4.1 et sa console \texttt{hconsole}, utilisées par \texttt{sprite-verify atari}}
+}
+
+@online{mame-thomson,
+  title   = {{MAME} -- pilotes Thomson (\texttt{to\_video.cpp}, \texttt{thomson.cpp}, \texttt{thomson\_m.cpp})},
+  organization = {MAMEdev},
+  url     = {https://github.com/mamedev/mame/tree/master/src/mame/thomson},
+  urldate = {2026-11-22},
+  note    = {Référence \texttt{[thomson-video]} ; désaccords avec dcmoto documentés}
+}
+
+@online{theodore,
+  title   = {theodore -- Thomson {TO8/TO8D/TO9+/MO5/MO6} emulator},
+  author  = {Zlika},
+  url     = {https://github.com/Zlika/theodore},
+  urldate = {2026-11-22},
+  note    = {\texttt{src/video.c}}
+}
+
+@online{dcmoto,
+  title   = {{DCMOTO} -- émulateur des ordinateurs Thomson},
+  author  = {Coulom, Daniel},
+  url     = {http://dcmoto.free.fr/},
+  urldate = {2026-11-22},
+  note    = {Version 2026.01.14 (Windows, sous wine) utilisée par \texttt{sprite-verify thomson}}
 }

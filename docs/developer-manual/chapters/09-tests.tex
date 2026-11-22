@@ -21,18 +21,18 @@ doctests (exemples de la documentation rustdoc exécutés par
     Cible & Tests & Résultat \\
     \midrule
     \crate{sprite-core} (unitaires) & 57 & ok \\
-    \crate{sprite-hardware} (unitaires) & 48 & ok \\
+    \crate{sprite-hardware} (unitaires) & 51 & ok \\
     \crate{sprite-render} (unitaires) & 6 & ok \\
-    \crate{sprite-formats} (unitaires) & 54 & ok \\
+    \crate{sprite-formats} (unitaires) & 61 & ok \\
     \crate{sprite-formats} (intégration \fichier{workflow.rs}) & 3 & ok \\
     \crate{sprite-app} (binaire \code{sprite-editor}) & 4 & ok \\
     \crate{sprite-cli} & 0 & --- \\
-    \crate{sprite-verify} (binaire, sans émulateur) & 12 & ok \\
+    \crate{sprite-verify} (binaire, sans émulateur) & 18 & ok \\
     doctests \crate{sprite-core} & 4 & ok \\
     doctests \crate{sprite-formats} & 1 & ok \\
     doctests \crate{sprite-hardware}, \crate{sprite-render} & 0 & --- \\
     \midrule
-    Total & 189 & 0 échec \\
+    Total & 205 & 0 échec \\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -40,11 +40,13 @@ doctests (exemples de la documentation rustdoc exécutés par
 Ces chiffres sont ceux d'une exécution réelle dans l'environnement de
 rédaction (jalon~1 : 133 tests ; jalon~2, révision \code{752ddc0} : 170 ;
 jalon~3, révision \code{c4d8e3b} complétée des modifications en cours
-(\code{Exporter::status\_for}) : 189, total obtenu en additionnant les lignes
-\code{test result} de \code{cargo test -{}-workspace}), avec \code{cc}, \code{c++},
-\code{rustc}, \code{python3} et \code{sjasmplus} installés, de sorte que les
-tests qui en dépendent ont réellement compilé ou assemblé le code produit
-(section~\ref{sec:outils-externes}). Ils doivent être remesurés et non recopiés
+(\code{Exporter::status\_for}) : 189 ; jalon~4 : 205, soit 3 tests de profils,
+7 de \crate{sprite-formats} et 6 de \crate{sprite-verify} de plus ; totaux
+obtenus en additionnant les lignes \code{test result} de \code{cargo test
+-{}-workspace}), avec \code{cc}, \code{c++}, \code{rustc}, \code{python3},
+\code{sjasmplus}, \code{vasmm68k\_mot} et \code{vasm6809\_oldstyle}
+installés, de sorte que les tests qui en dépendent ont réellement compilé ou
+assemblé le code produit (section~\ref{sec:outils-externes}). Ils doivent être remesurés et non recopiés
 lors d'une mise à jour
 (\fichier{CLAUDE.md} §6 : \enquote{ne jamais écrire \enquote{tous les tests
 passent} sans les avoir exécutés}).
@@ -70,13 +72,13 @@ passent} sans les avoir exécutés}).
   Invariants, bornes, états vides & \fichier{raster.rs} : \code{empty\_and\_mismatched\_sizes\_are\_rejected}, \code{set\_get\_and\_bounds} ; \fichier{project.rs} : \code{check\_detects\_size\_mismatch}, \code{check\_detects\_bad\_palette\_ref} ; \fichier{geom.rs} \\
   Contraintes par bloc et palette & \fichier{validate.rs} (11) : \code{spectrum\_two\_colours\_per\_block\_ok}, \code{spectrum\_third\_colour\_is\_located\_in\_its\_block}, \code{spectrum\_bright\_mix\_detected\_but\_black\_is\_neutral}, \code{transparent\_pixels\_do\_not\_count}, \code{index\_out\_of\_range\_detected}, \code{c64\_size\_is\_fixed}, \code{direct\_mode\_rules}, \code{planned\_machine\_is\_rejected}, \code{msx1\_sprite\_size\_is\_global}\dots{} ; \fichier{clash.rs} (7, dont le test de propriété \code{always\_conformant\_and\_idempotent}) \\
   Scènes (jalons~2 et~3) & \fichier{sprite-core/src/scene.rs} : \code{ids\_are\_stable\_and\_unique}, \code{scene\_serde\_roundtrip} ; \fichier{sprite-hardware/src/scene.rs} (5, dont \code{combine\_warnings}, tableau~\ref{tab:scene-tests}) ; \fichier{sprite-render} : \code{scene\_priority\_first\_placement\_in\_front}, \code{msx2\_or\_combination} (combinaison OU, figure~\ref{fig:msx2-or}) ; \fichier{export.rs} : \code{scene\_errors\_do\_not\_block\_sprite\_export} \\
-  Catalogue et profils & \fichier{catalog.rs} : \code{identifiers\_are\_unique}, \code{every\_inception\_family\_is\_listed}, \code{default\_palettes\_are\_consistent\_with\_modes}, \code{attribute\_blocks} ; \fichier{model.rs}, \fichier{context.rs}, \fichier{profiles/spectrum.rs} ; jalon~3 : \fichier{profiles/sam.rs} : \code{simcoupe\_levels} (palette calculée confrontée à SimCoupe) \\
+  Catalogue et profils & \fichier{catalog.rs} : \code{identifiers\_are\_unique}, \code{every\_inception\_family\_is\_listed}, \code{default\_palettes\_are\_consistent\_with\_modes}, \code{attribute\_blocks} ; \fichier{model.rs}, \fichier{context.rs}, \fichier{profiles/spectrum.rs} ; jalon~3 : \fichier{profiles/sam.rs} : \code{simcoupe\_levels} (palette calculée confrontée à SimCoupe) ; jalon~4 : \fichier{profiles/atari.rs} : \code{palette\_words} (mots ST et STE, niveaux impairs), \fichier{profiles/next.rs} : \code{identity\_palette}, \fichier{profiles/thomson.rs} : \code{palettes} (EF9369, \code{ef9369\_bytes}, palette de démarrage du TO8) \\
   Réparation, quantification, conversion & \fichier{repair.rs} (4), \fichier{quantize.rs} (4, dont \code{transparent\_entry\_is\_reserved}), \fichier{import.rs} : \code{msx2\_rebuild\_keeps\_transparent\_entry}, \fichier{convert.rs} : \code{rgba\_to\_spectrum\_keeps\_transparency\_and\_validates}, \code{cpc\_to\_rgba\_roundtrip\_is\_lossless}, \code{repair\_option\_fixes\_clash}, \code{planned\_target\_is\_refused} \\
   Sérialisation, versions, erreurs & \fichier{raster.rs} : propriétés \code{roundtrip\_u32}, \code{roundtrip\_bool}, \code{corrupted\_json\_is\_rejected} ; \fichier{project\_file.rs} : \code{roundtrip\_preserves\_everything}, \code{version\_1\_file\_is\_migrated} (jalon~2), \code{future\_version\_is\_refused\_explicitly}, \code{foreign\_and\_corrupt\_files}, \code{atomic\_save\_and\_load} \\
-  Vecteurs binaires des encodeurs & \fichier{native/spectrum.rs}, \fichier{c64.rs}, \fichier{cpc.rs}, \fichier{msx1.rs}, \fichier{pc.rs} ; jalon~2 : \fichier{msx2.rs} (\code{reference\_vectors}, \code{two\_colours\_on\_a\_line\_refused\_but\_duplicate\_entries\_accepted}), \fichier{cpcplus.rs} (\code{reference\_vectors}), \fichier{amiga.rs} (\code{reference\_vector}, \code{ninth\_bits\_of\_positions}, \code{roundtrip\_random}) ; jalon~3 : \fichier{amiga.rs} (\code{attached\_pair\_reference\_vector}), \fichier{sam.rs} (\code{reference\_vectors}) (chapitre~\ref{chap:exports}) \\
-  Pipeline d'export & \fichier{export.rs} : \code{every\_editable\_mode\_has\_png\_and\_a\_native\_exporter} (tous les exporteurs compatibles de chaque mode éditable, générateurs de code compris ; déterminisme), \code{native\_export\_refused\_when\_not\_compliant}, \code{incompatible\_exporter\_refused}, \code{c64\_export\_size}, \code{zx\_asm\_export\_assembles}, \code{example\_programs\_assemble} (jalon~3 : programmes d'exemple CPC, CPC Plus, MSX1, MSX2, SAM), \code{status\_depends\_on\_the\_verified\_machine} (\code{status\_for} : \code{msx1-patterns} validé par émulateur pour \code{msx1}, par vecteurs pour \code{ti99}) \\
+  Vecteurs binaires des encodeurs & \fichier{native/spectrum.rs}, \fichier{c64.rs}, \fichier{cpc.rs}, \fichier{msx1.rs}, \fichier{pc.rs} ; jalon~2 : \fichier{msx2.rs} (\code{reference\_vectors}, \code{two\_colours\_on\_a\_line\_refused\_but\_duplicate\_entries\_accepted}), \fichier{cpcplus.rs} (\code{reference\_vectors}), \fichier{amiga.rs} (\code{reference\_vector}, \code{ninth\_bits\_of\_positions}, \code{roundtrip\_random}) ; jalon~3 : \fichier{amiga.rs} (\code{attached\_pair\_reference\_vector}), \fichier{sam.rs} (\code{reference\_vectors}) ; jalon~4 : \fichier{atari.rs} (\code{reference\_vectors}), \fichier{next.rs} (\code{reference\_vectors}), \fichier{thomson.rs} (\code{attribute\_vectors}, \code{bitmap\_vectors}) (chapitre~\ref{chap:exports}) \\
+  Pipeline d'export & \fichier{export.rs} : \code{every\_editable\_mode\_has\_png\_and\_a\_native\_exporter} (tous les exporteurs compatibles de chaque mode éditable, générateurs de code compris ; déterminisme), \code{native\_export\_refused\_when\_not\_compliant}, \code{incompatible\_exporter\_refused}, \code{c64\_export\_size}, \code{zx\_asm\_export\_assembles}, \code{example\_programs\_assemble} (jalon~3 : programmes d'exemple CPC, CPC Plus, MSX1, MSX2, SAM), \code{status\_depends\_on\_the\_verified\_machine} (\code{status\_for} : \code{msx1-patterns} validé par émulateur pour \code{msx1}, par vecteurs pour \code{ti99}) ; jalon~4 : \code{atari\_example\_assembles}, \code{next\_example\_assembles}, \code{thomson\_examples\_assemble} (section~\ref{sec:asm-tests}) \\
   Code généré et assembleur (jalon~2) & \fichier{codegen.rs} : \code{c\_and\_cpp\_compile\_and\_return\_native\_bytes}, \code{rust\_compiles\_and\_python\_imports}, \code{identifiers\_are\_valid} ; \fichier{asm.rs} : \code{example\_assembles\_with\_sjasmplus}, \code{cpc\_example\_assembles\_with\_sjasmplus}, \code{msx1\_rom\_assembles\_with\_sjasmplus} (outils externes, section~\ref{sec:outils-externes}) \\
-  Outil d'émulation (sans émulateur) & \fichier{sprite-verify} (12) : \code{test\_project\_is\_compliant} (ou \code{test\_projects\_are\_compliant}) pour \code{spectrum}, \code{c64}, \code{cpc}, \code{msx}, \code{msx::msx2}, \code{sam}, \code{amiga} ; \code{spectrum::tests::classify\_fuse\_levels}, \code{c64::tests::prg\_layout}, \code{cpc::tests::screen\_addresses}, \code{sam::tests::positions\_fit\_on\_screen}, \code{amiga::tests::checksum\_makes\_block\_valid} \\
+  Outil d'émulation (sans émulateur) & \fichier{sprite-verify} (18) : \code{test\_project\_is\_compliant} (ou \code{test\_projects\_are\_compliant}) pour \code{spectrum}, \code{c64}, \code{cpc}, \code{msx}, \code{msx::msx2}, \code{sam}, \code{amiga}, \code{atari}, \code{next}, \code{thomson} ; \code{atari::tests::floppy\_layout} (disquette FAT12), \code{atari::tests::background\_pattern}, \code{thomson::tests::model\_decodes\_fill} (modèle des banques) ; \code{spectrum::tests::classify\_fuse\_levels}, \code{c64::tests::prg\_layout}, \code{cpc::tests::screen\_addresses}, \code{sam::tests::positions\_fit\_on\_screen}, \code{amiga::tests::checksum\_makes\_block\_valid} \\
   Génériques & \fichier{atlas.rs} : \code{layout\_is\_stable\_and\_coordinates\_are\_minimal\_corners} ; \fichier{png\_io.rs} (2) ; \fichier{import.rs} (4) ; \fichier{matrix.rs} : \code{matrix\_mentions\_all\_machines} \\
   Modes strict, assisté, attributs & \fichier{sprite-app/src/document.rs} : \code{strict\_mode\_rejects\_clash\_and\_assisted\_accepts}, \code{clash\_mode\_keeps\_blocks\_conformant}, \code{stroke\_is\_a\_single\_history\_step}, \code{new\_and\_duplicated\_sprites\_get\_fresh\_ids} \\
   Parcours complet & \fichier{tests/workflow.rs} : \code{spectrum\_full\_workflow}, \code{pc\_modern\_workflow\_with\_alpha}, \code{conversion\_non\_regression\_palette\_and\_transparency} \\
@@ -115,8 +117,12 @@ modes) et \code{always\_conformant\_and\_idempotent} (\fichier{clash.rs}). Les
 encodeurs des jalons~2 et~3 n'ont pas de test \code{proptest} : \code{msx2},
 \code{cpcplus}, \code{sam} et la paire attachée Amiga vérifient l'aller-retour
 sur leur vecteur, \code{amiga} (mode simple) sur 20 frames déterministes
-(\code{roundtrip\_random}). Les vérifications en émulateur ajoutent, pour chaque
-cible, un contrôle \enquote{dessin ↔ données} par le décodeur inverse.
+(\code{roundtrip\_random}). Ceux du jalon~4 non plus : \code{atari} et
+\code{next} décodent leur vecteur, \code{thomson} n'a pas de décodeur de frame.
+Les vérifications en émulateur ajoutent, pour la plupart des cibles, un
+contrôle \enquote{dessin ↔ données} par le décodeur inverse (les cibles du
+jalon~4 comparent directement l'écran à un modèle calculé depuis le dessin ou
+depuis les octets exportés).
 
 \begin{lstlisting}[language=Rust,caption={Test de propriété du codage des
   rasters (\fichier{crates/sprite-core/src/raster.rs}).},label={lst:proptest}]
@@ -179,12 +185,15 @@ cargo run -p sprite-verify -- msx2       # msxec et openMSX
 cargo run -p sprite-verify -- msx2-or    # combinaison OU (bit CC)
 cargo run -p sprite-verify -- sam        # SimCoupe
 cargo run -p sprite-verify -- amiga      # FS-UAE, sprites simples et attachés
+cargo run -p sprite-verify -- atari      # Hatari, ST basse/moyenne, STE
+cargo run -p sprite-verify -- next       # CSpect, 8 et 4 bits
+cargo run -p sprite-verify -- thomson    # dcmoto (wine) dans Xephyr
 cargo run -p sprite-verify               # « all » par défaut
 # résultats : target/verify/<cible>/ (sources, binaires, captures, rapport.txt)
 \end{lstlisting}
 
 \code{main} exécute les cibles demandées dans l'ordre spectrum, cpc, cpcplus,
-msx1, msx2, msx2-or, sam, amiga, c64 ; chaque module expose
+msx1, msx2, msx2-or, sam, amiga, atari, next, thomson, c64 ; chaque module expose
 \code{run() -> Result<Outcome, String>} (\code{Outcome \{name, ok, details\}}),
 une erreur devenant un \code{Outcome} en échec. Le rapport est affiché
 (\enquote{RÉUSSI} / \enquote{ÉCHEC}) et écrit dans \fichier{rapport.txt} ; le
@@ -205,6 +214,17 @@ exécutable (\code{command -v}).
 \code{AMIGA\_KICKSTART}, sinon
 \fichier{\textasciitilde/Emulations/Amiga/Bios/kick13.rom}) et vasm
 \code{vasmm68k\_mot} (variable \code{VASM}, \code{PATH}, sinon
+\fichier{\textasciitilde/Logiciels/vbcc/bin/}) ; au jalon~4 : Hatari et sa console
+\code{hconsole} (\fichier{/usr/share/hatari/hconsole/hconsole.py} ou
+\fichier{/usr/local/share/…}), une image TOS (variable \code{ATARI\_TOS},
+sinon \fichier{\textasciitilde/Emulations/Atari/tos.img}) et, pour l'STE, une
+TOS $\ge$ 1.06 (variable \code{ATARI\_TOS\_STE}, sinon recherche dans
+\fichier{\textasciitilde/Emulations/Atari/}) ; \code{mono} et CSpect (variable
+\code{CSPECT}, sinon \fichier{\textasciitilde/Logiciels/ZXNext/CSpect.exe}) ;
+\code{Xephyr}, \code{wine}, \code{wineserver}, \code{wineboot}, dcmoto
+(variable \code{DCMOTO}, sinon le plus récent \fichier{.exe} de
+\fichier{\textasciitilde/Logiciels/Thomson/dcmoto-64/}) et
+\code{vasm6809\_oldstyle} (variable \code{VASM6809}, \code{PATH}, sinon
 \fichier{\textasciitilde/Logiciels/vbcc/bin/}). Un outil ou une ROM manquants
 donnent une erreur explicite (\enquote{\texttt{outil manquant : \dots}},
 \enquote{\texttt{FS-UAE introuvable \dots}}) et la cible échoue sans lancer
@@ -214,7 +234,7 @@ d'émulateur.
   \centering
   \resizebox{\linewidth}{!}{\input{figures/fig-verify-targets.tex}}
   \caption[Cibles de \crate{sprite-verify}]{Cibles de \crate{sprite-verify}
-    (jalons~2 et~3) : programme exécuté, construction, émulateur, méthode de
+    (jalons~2 à~4) : programme exécuté, construction, émulateur, méthode de
     capture et comparaison (\fichier{crates/sprite-verify/src/}).}
   \label{fig:verify-targets}
 \end{figure}
@@ -222,7 +242,7 @@ d'émulateur.
 \subsection{Méthodes de capture (\fichier{capture.rs})}
 \label{sec:verify-capture}
 
-Deux familles de captures coexistent (figure~\ref{fig:verify-targets}) :
+Trois familles de captures coexistent (figure~\ref{fig:verify-targets}) :
 
 \begin{description}[style=nextline]
   \item[Capture de fenêtre X11] pour les émulateurs sans export d'écran
@@ -242,15 +262,49 @@ Deux familles de captures coexistent (figure~\ref{fig:verify-targets}) :
   \item[Capture native] quand l'émulateur écrit lui-même l'écran : VICE
     \code{-exitscreenshot}, openMSX \code{screenshot -raw} (image brute
     320×240 sans post-traitement), SimCoupe \code{SaveSSX} (mémoire écran
-    brute). Ces captures ne dépendent ni de la taille de la fenêtre ni d'un
-    filtre d'affichage.
+    brute) ; au jalon~4, Hatari (commande \code{screenshot} de sa console
+    \code{hconsole}, 640×400) et CSpect (touche F5, PNG de 640×512). Ces
+    captures ne dépendent ni de la taille de la fenêtre ni d'un filtre
+    d'affichage.
+  \item[Serveur X imbriqué (jalon~4)] pour un émulateur sans ligne de
+    commande qu'il faut piloter à la souris (dcmoto) : un serveur
+    \code{Xephyr} dédié, dont on capture l'écran racine
+    (\code{import -display :n -window root}) et dont on lit la géométrie des
+    fenêtres (\code{xwininfo -display :n}) ; aucun événement simulé n'atteint
+    le bureau de l'utilisateur (section~\ref{sec:verify-thomson}).
 \end{description}
+
+\paragraph{Affichage isolé pour toutes les cibles (fin du jalon~4).} Depuis
+le commit \code{5aabefc}, \emph{tous} les émulateurs tournent dans un unique
+serveur Xephyr démarré à la première demande par \code{capture::display()}
+(1280×1024, sans gestionnaire de fenêtres) et arrêté par
+\code{capture::shutdown()} en fin d'exécution. \code{capture::on\_display}
+fabrique une \code{Command} dont la variable \code{DISPLAY} désigne ce
+serveur ; \code{find\_window}, \code{capture\_window}, \code{close\_windows},
+\code{send\_keys} et \code{activate\_window} l'utilisent aussi. Motif : une
+capture de fenêtre sur le bureau enregistre ce qui est visible à cet
+endroit ; lors d'un essai A1200, une page du navigateur de l'utilisateur
+recouvrait FS-UAE et a été capturée (fichier aussitôt supprimé). Dans
+Xephyr, aucune fenêtre étrangère ne peut recouvrir l'émulateur ni lui
+prendre le focus, et les touches simulées n'atteignent jamais le bureau.
+La variable \code{SPRITE\_VERIFY\_DISPLAY} désigne un autre affichage (par
+exemple pour observer les émulateurs). La batterie complète a été rejouée
+dans Xephyr : 12 cibles réussies. Les mentions « capture de la fenêtre X11 »
+des sections suivantes s'entendent désormais dans cet affichage isolé.
 
 \code{send\_keys(dir, keys)} écrit un petit script Python (\code{ctypes},
 \fichier{libX11.so.6} et \fichier{libXtst.so.6}) et l'exécute par
 \code{python3 -I} : chaque touche (keysym X11, par exemple \code{F7}) est
 envoyée par \code{XTestFakeKeyEvent} à la fenêtre qui a le focus. Il sert à
-déclencher la capture de SimCoupe. \code{close\_windows(class)} ferme jusqu'à
+déclencher la capture de SimCoupe et de CSpect. \code{activate\_window(dir,
+class)} (jalon~4) le complète : certains gestionnaires de fenêtres (mutter) ne
+donnent pas le focus à une fenêtre qui s'ouvre ; la fonction cherche la
+première fenêtre de la classe (\code{find\_window}), puis un script Python
+(\code{ctypes}, \code{python3 -I}) envoie à la fenêtre racine un message
+client \code{\_NET\_ACTIVE\_WINDOW} (demande d'activation au gestionnaire de
+fenêtres, source \enquote{pager}), lève la fenêtre et lui donne le focus clavier
+(\code{XSetInputFocus}) ; elle attend ensuite 500~ms. Erreur si la fenêtre est
+introuvable ou si Python échoue. \code{close\_windows(class)} ferme jusqu'à
 huit fenêtres de la classe par \code{xkill -id} (déconnexion du client X11) :
 c'est le seul moyen fiable d'arrêter FS-UAE installé en snap, qui ignore les
 signaux venant de l'extérieur de son confinement.
@@ -500,12 +554,176 @@ export utilisateur.
     sprites est donc vérifiée \emph{par rapport au décor}.
 \end{enumerate}
 
+\subsection{Atari ST/STE dans Hatari : disquette \code{AUTO} (jalon~4)}
+\label{sec:verify-atari}
+
+\fichier{atari.rs} vérifie \code{atari-planar} et la routine
+\code{st\_draw\_masked} (programme \code{st\_example\_prg}, celui de
+\code{atari-asm}) dans Hatari~2.4.1 \cite{hatari}.
+
+\begin{enumerate}
+  \item \textbf{Projet.} Sprite 32×16 qui parcourt toutes les couleurs du mode
+    (\code{(x/2 + 3y) mod n}), un pixel sur sept effacé ; pour l'STE, palette
+    remplacée par des niveaux \emph{impairs} (bit de poids faible à 1), dont le
+    codage STE diffère de celui du ST : une erreur d'ordre des bits décale le
+    niveau d'au moins un cran.
+  \item \textbf{Programme.} Export \code{atari-planar} ; \code{st\_example\_prg}
+    avec \code{wait\_key: false} (boucle sans fin), fond de bitplans
+    \code{FILL = [0x0F0F33CC, 0x5555\_00FF]} répété tous les 8~octets, positions
+    (0, 0), (37, 21) et (270, 180) en basse résolution, (0, 0), (37, 21) et
+    (590, 180) en moyenne : deux positions non alignées sur 16~pixels
+    éprouvent le décalage, la dernière est au bord droit (avec la marge de
+    16~pixels). \code{vasmm68k\_mot -quiet -Ftos}.
+  \item \textbf{Disquette \code{AUTO}.} La TOS~1.02 fournie par l'utilisateur
+    ne gère pas le disque dur émulé de Hatari (TOS~1.04 requise) :
+    \code{floppy\_image(name, prg)} fabrique une image FAT12 de 720~Ko
+    (737\,280~octets ; 512~octets par secteur, 2 secteurs par cluster,
+    112 entrées de répertoire racine, 3 secteurs par FAT, 9 secteurs par piste,
+    2 faces, descripteur \hex{F9}) contenant le dossier \code{AUTO} (cluster~2)
+    et \code{\textbackslash AUTO\textbackslash VERIF.PRG} (clusters~3 et
+    suivants, chaîne FAT12 sur 12~bits) ; TOS exécute au démarrage les
+    programmes du dossier \code{AUTO}. Test \code{floppy\_layout} : taille,
+    BPB, entrée \texttt{"AUTO       "} du répertoire racine, octets
+    \hex{F9 FF FF FF FF FF} de la FAT, contenu du programme au cluster~3.
+  \item \textbf{Hatari piloté par \code{hconsole}.} \code{python3 -I
+    hconsole.py <script> -{}-exit -{}- -{}-tos … -{}-machine st|ste -{}-monitor rgb
+    -{}-disk-a <image> -{}-fast-boot on -{}-sound off -{}-screenshot-dir <rép>
+    -{}-borders off -{}-zoom 1 -{}-crop on …} sous \code{timeout -s KILL 90},
+    avec un \code{HOME} jetable ; le script de console est \code{sleep 14},
+    \code{screenshot}, \code{sleep 2}, \code{kill}. La capture
+    \fichier{grab0001.png} mesure 640×400 : un pixel basse résolution y occupe
+    2×2 pixels, un pixel moyenne résolution 1×2.
+  \item \textbf{TOS de l'STE.} Hatari refuse le mode STE avec une TOS
+    $\le$ 1.04 et repasse en ST. \code{find\_ste\_tos} parcourt
+    \fichier{\textasciitilde/Emulations/Atari/} à la recherche d'une image
+    \fichier{.img} de 192, 256 ou 512~Ko dont la version (octets 2--3,
+    \code{tos\_version}) est comprise entre \hex{0x0106} et \hex{0x0500}
+    (variable \code{ATARI\_TOS\_STE} prioritaire). Sans elle, la cible échoue
+    en l'indiquant (\enquote{STE non vérifié}). La vérification consignée a
+    utilisé la TOS~2.06 fournie par l'utilisateur.
+  \item \textbf{Modèle et comparaison.} L'écran attendu est calculé depuis le
+    \emph{dessin} (et non depuis les octets exportés) : fond déduit du motif
+    (\code{background(x, planes)}, test \code{background\_pattern}), puis
+    pixels opaques du sprite aux trois positions. Couleurs telles que Hatari
+    les affiche : niveau STE $v$ → $17v$, valeur ST $v$ → $34v$ ; la
+    comparaison RVB tolère 4 par composante, alors qu'une erreur d'ordre des
+    bits STE produit un écart d'au moins 17 : c'est la \enquote{comparaison
+    RVB stricte} d'ADR-022. Résultat : 0 pixel différent en basse et moyenne
+    résolution (ST) et en basse résolution (STE).
+\end{enumerate}
+
+\subsection{Spectrum Next dans CSpect : focus de fenêtre (jalon~4)}
+\label{sec:verify-next}
+
+\fichier{next.rs} vérifie \code{next-sprites} et le programme
+\code{next\_example\_nex} dans CSpect~4.5.1 \cite{cspect} (sous \code{mono}),
+en 8 et en 4~bits.
+
+\begin{itemize}
+  \item \textbf{Projet.} Deux frames 16×16 ; en 8~bits, les entrées 0--31 de
+    la palette sont remplacées par des couleurs différentes de l'identité
+    RGB332 (\code{(37i + 100) mod 512}) pour prouver le chargement de la
+    palette ; en 4~bits, la palette est placée à l'offset~2 (entrées 32--47).
+  \item \textbf{Sprites.} (32, 32) motif~0 (coin de l'écran ULA), (40, 40)
+    motif~1, qui recouvre le précédent (le numéro supérieur est devant),
+    (150, 97) motif~0, (272, 208) motif~1 (bit X8 : $x \ge 256$).
+  \item \textbf{Exécution.} \code{mono CSpect.exe -w1 -zxnext -nodelay -sound
+    -tv verif<tag>.nex} dans le répertoire de travail ; CSpect n'écrit aucune
+    configuration sans \code{-r}. Après 4~s, \textbf{jusqu'à trois essais} :
+    \code{activate\_window(dir, "mono-sgen")} (la fenêtre n'obtient pas
+    toujours le focus à l'ouverture sous mutter, ADR-023), 1~s d'attente, F5
+    par \code{send\_keys}, 2~s d'attente, recherche d'un fichier
+    \fichier{verif<tag>\_AAAA\_MM\_JJ\_…png} ; puis arrêt forcé du processus.
+  \item \textbf{Comparaison.} La capture fait 640×512 (surface 320×256,
+    pixels doublés) ; l'écran ULA 256×192 commence en (32, 32) de la surface.
+    Le modèle part d'un écran noir et dessine les quatre sprites dans l'ordre
+    (le dernier devant), avec les couleurs de la palette du projet converties
+    par \code{PhysicalPalette::to\_rgba} ; distance euclidienne au carré
+    tolérée : $3 \times 12^2$. Résultat : 0 pixel différent en 8 et en 4~bits.
+\end{itemize}
+
+\subsection{Thomson dans dcmoto : Xephyr isolé (jalon~4)}
+\label{sec:verify-thomson}
+
+\fichier{thomson.rs} vérifie \code{thomson-linear} et la routine 6809
+(programme \code{thomson\_example\_rom}, celui de \code{thomson-asm}) dans
+dcmoto~2026.01.14 \cite{dcmoto}, émulateur Windows exécuté sous wine
+(figure~\ref{fig:thomson-verify}). Cinq cas (\code{CASES}) : MO5, TO7/70, TO8
+attributs, TO8 bitmap~4, TO8 bitmap~16.
+
+\begin{figure}[p]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/fig-thomson-verify.tex}}
+  \caption[Vérification Thomson dans Xephyr]{Séquence de la vérification
+    Thomson : dcmoto sous wine, piloté à la souris dans un serveur Xephyr
+    dédié, avec un préfixe wine jetable
+    (\fichier{crates/sprite-verify/src/thomson.rs}).}
+  \label{fig:thomson-verify}
+\end{figure}
+
+\paragraph{Pourquoi Xephyr.} dcmoto n'a aucune option de ligne de commande :
+machine, cartouche et démarrage se choisissent dans ses menus. Le piloter par
+des événements simulés sur le bureau de l'utilisateur serait fragile (une
+autre fenêtre peut prendre le focus) et intrusif (les clics atteindraient
+d'autres applications). L'outil lance donc un serveur X imbriqué
+\code{Xephyr :n -screen 1024x768 -ac -nolisten tcp -br}, sur le premier
+numéro d'affichage libre entre 70 et 99 (ni \fichier{/tmp/.X11-unix/X$n$} ni
+\fichier{/tmp/.X$n$-lock}), arrêté par le \code{Drop} de la structure
+\code{Xephyr}. Toutes les commandes (wine, pilote, \code{import},
+\code{xwininfo}) reçoivent \code{DISPLAY=:n}. Aucun événement n'atteint le
+bureau et aucune fenêtre étrangère ne peut recouvrir dcmoto.
+
+\paragraph{Préfixe wine jetable.} \code{WINEPREFIX} vaut
+\fichier{target/verify-cache/thomson/wineprefix} (créé par \code{wineboot -i}
+s'il n'a pas de \fichier{system.reg}, puis réutilisé d'une exécution à
+l'autre) ; \fichier{\textasciitilde/.wine} n'est jamais utilisé.
+\code{WINEDEBUG=-all} et \code{WINEDLLOVERRIDES=mscoree,mshtml=} évitent les
+messages et les installations de Mono/Gecko. dcmoto et son \fichier{dcmoto.ini}
+d'origine sont recopiés dans \fichier{target/verify-cache/thomson/dcmoto/} à
+chaque exécution ; la cartouche du cas y est le \emph{seul} fichier
+\fichier{.rom}. \code{wineserver -k} termine tous les processus du préfixe
+après chaque cas.
+
+\paragraph{Pilote souris.} \code{DRIVER\_PY} (écrit dans
+\fichier{dcm\_mouse.py}, exécuté par \code{python3 -I}) utilise \code{ctypes},
+libX11 et libXtst : il repère les fenêtres de dcmoto par \code{xwininfo -root
+-tree}, les lève et clique (\code{XTestFakeMotionEvent},
+\code{XTestFakeButtonEvent}) à des positions relatives connues. Commandes :
+\code{wait} (fenêtre principale), \code{machine mo5|to770|to8} (Options →
+Paramètres), \code{cart} (Supports amovibles → Charger → premier fichier →
+Ouvrir), \code{coldboot} (Fichier → Démarrage à froid, deux fois : coupure
+puis remise sous tension ; la cartouche démarre seule).
+
+\paragraph{Modèle des banques et comparaison.} Le projet de test est un sprite
+24×12 (16×12 en bitmap~16) qui a au plus deux couleurs par groupe 8×1, des
+pixels transparents et, sur TO8, une palette modifiée. L'écran attendu est
+calculé \emph{à partir des octets exportés} par un modèle indépendant de la
+routine : deux tableaux de 8000~octets remplis des octets de fond
+(\code{fill} : \hex{55}/octet couleur (3, 12) en attributs, \hex{0F}/\hex{33}
+en bitmap~4, \hex{12}/\hex{9A} en bitmap~16), puis \code{draw} applique les
+règles du format (table~\ref{tab:thomson-formats}) aux positions (ligne,
+unité) (0, 0), (57, 13) et (188, 40 $-$ unités) ; \code{pixel} relit l'index
+d'un pixel (\code{AttrLayout::decode} en attributs ; test
+\code{model\_decodes\_fill}). Les couleurs viennent de \code{PALETTE16}
+(MO5, TO7/70) ou de \code{EF9369} (TO8). Dans la capture de l'écran Xephyr,
+le pixel $(x, y)$ est échantillonné en (18 + $p\,x$ + $p/2$, 37 + 2$y$) de la
+zone client de la fenêtre principale (zoom 100~\%, $p = 2$, ou 4 en
+bitmap~16), dont l'origine est lue par \code{xwininfo} ; tolérance 6 par
+composante. Résultat : 0 pixel différent dans les cinq cas.
+
+\paragraph{TO7 d'origine.} Le TO7 démarre une cartouche par la touche~1 de son
+menu ; le clavier simulé n'atteint pas wine dans Xephyr. Le mode
+\code{thomson-to7/sw-attr8x1-to7} n'est donc pas exécuté et reste
+\enquote{validé par tests (vecteurs)} (\code{status\_for}) ; le rapport de la
+cible le rappelle.
+
 \subsection{Résultats et enseignements}
 
 \begin{table}[htbp]
   \centering
   \caption{Résultats consignés dans \fichier{docs/hardware/verification.md}
-    (section \enquote{Vérifications en émulateur (jalons 2 et 3)}, 22 novembre 2026).}
+    (section \enquote{Vérifications en émulateur (jalons 2 et 3)}, qui contient
+    aussi les lignes du jalon~4, 22 novembre 2026).}
   \label{tab:emu-results}
   \small
   \begin{tabularx}{\linewidth}{@{}p{3.4cm}Xp{3.0cm}@{}}
@@ -521,12 +739,16 @@ export utilisateur.
     \code{msx2-sprites}, combinaison OU & openMSX 19.1 et msxec ; modèle \code{render\_scene} & openMSX : 0 ; msxec : 0 sur les lignes avec sprite CC~=~0, 85 pixels divergents ailleurs \\
     \code{sam-linear} + \code{sam-asm} & SimCoupe 1.2.15 \cite{simcoupe}, \code{.sbt}, \code{SaveSSX} par F7 & 0 octet différent sur 24\,576 + 16 \\
     \code{amiga-sprite} simple et attaché & FS-UAE 3.0.3 \cite{fsuae} (A500, Kickstart 1.3), bloc d'amorçage vasm \cite{vasm}, capture X11 & 0 pixel différent sur 320×256 (deux modes) \\
+    \code{atari-planar} + \code{st\_draw\_masked} (\code{atari-asm}) & Hatari 2.4.1 \cite{hatari} ; ST avec TOS 1.02, STE avec TOS 2.06 (fournies par l'utilisateur) ; \code{.prg} dans le dossier \code{AUTO} d'une disquette FAT12 ; \code{hconsole}, \code{screenshot} & 0 pixel différent (ST basse et moyenne, STE basse, RVB ± 4) \\
+    \code{next-sprites} + \code{next-nex} & CSpect 4.5.1 \cite{cspect} sous mono ; \code{.nex} ; \code{activate\_window} puis F5 & 0 pixel différent sur l'écran ULA (8 et 4~bits) \\
+    \code{thomson-linear} + routine 6809 (\code{thomson-asm}) & dcmoto 2026.01.14 \cite{dcmoto} sous wine (préfixe jetable) dans Xephyr ; cartouche vasm ; souris seulement & 0 pixel différent (MO5, TO7/70, TO8 attributs, bitmap~4, bitmap~16) ; TO7 8~couleurs non vérifié \\
     \bottomrule
   \end{tabularx}
 \end{table}
 
 Ce manuel reprend ces résultats sans avoir relancé l'outil (qui ouvre des
-fenêtres d'émulateur). Les difficultés rencontrées, et leur solution dans le
+fenêtres d'émulateur) ; en particulier, les cibles \code{atari}, \code{next}
+et \code{thomson} n'ont pas été exécutées pendant sa rédaction. Les difficultés rencontrées, et leur solution dans le
 code, sont à connaître avant d'étendre l'outil :
 
 \begin{description}[style=nextline]
@@ -560,6 +782,22 @@ code, sont à connaître avant d'étendre l'outil :
   \item[Désaccord d'émulateurs] msxec et openMSX diffèrent sur un cas non
     documenté du bit CC ; le désaccord est mesuré et arbitré, pas masqué
     (section~\ref{sec:msx2-or}).
+  \item[TOS ancienne (jalon~4)] la TOS~1.02 ne voit pas le disque dur émulé
+    de Hatari : plutôt que d'exiger une autre ROM, l'outil fabrique une
+    disquette FAT12 (\code{floppy\_image}) ; le mode STE exige une TOS
+    $\ge$ 1.06, cherchée automatiquement.
+  \item[Focus refusé (jalon~4)] sous mutter, la fenêtre de CSpect ne reçoit
+    pas toujours le focus, et F5 se perdait : \code{activate\_window}
+    (\code{\_NET\_ACTIVE\_WINDOW}) et trois essais.
+  \item[Émulateur sans ligne de commande (jalon~4)] dcmoto se pilote à la
+    souris ; le serveur Xephyr dédié rend ce pilotage reproductible et sans
+    effet sur le bureau ; le clavier simulé, lui, n'atteint pas wine dans
+    Xephyr, d'où le TO7 non vérifié.
+  \item[Défaut du programme d'exemple Thomson (jalon~4)] l'adressage direct
+    choisi par vasm pour des étiquettes sous \hex{\$0100} était faux sur TO
+    (DP non nul) ; corrigé par \code{jsr >étiquette}
+    (section~\ref{sec:asm-thomson}). Comme pour le registre \code{E} du
+    Spectrum, seul l'émulateur l'a révélé.
 \end{description}
 
 \subsection{Ajouter une cible d'émulateur}
@@ -593,8 +831,14 @@ code, sont à connaître avant d'étendre l'outil :
     (fichier écrit par l'émulateur) ; sinon \code{run\_and\_capture} ou
     \code{capture\_window} avec une géométrie connue ou mesurée. Lancer
     l'émulateur avec un \code{HOME} ou un répertoire de configuration
-    \textbf{jetable} sous \code{work\_dir} ; prévoir l'arrêt (\code{kill},
-    touche de sortie, ou \code{close\_windows} pour un paquet confiné).
+    \textbf{jetable} sous \code{work\_dir} (ou sous
+    \fichier{target/verify-cache/} pour un état coûteux à recréer, comme le
+    préfixe wine de dcmoto) ; prévoir l'arrêt (\code{kill}, touche de sortie,
+    console de l'émulateur comme \code{hconsole}, \code{close\_windows} pour
+    un paquet confiné, \code{wineserver -k}). Si une touche doit être
+    envoyée, activer d'abord la fenêtre (\code{activate\_window}) et prévoir
+    plusieurs essais ; si l'émulateur ne se pilote qu'à la souris, le faire
+    dans un serveur Xephyr dédié, jamais sur le bureau de l'utilisateur.
   \item \textbf{Comparaison et rapport.} Comparer tout l'écran (ou la mémoire)
     quand c'est possible ; écrire captures, modèle et différences dans
     \code{work\_dir(nom)} ; détailler dans \code{Outcome::details} émulateur,
@@ -623,27 +867,42 @@ code, sont à connaître avant d'étendre l'outil :
     n'est vérifiée que sur une scène de trois sprites, et son cas non documenté
     est arbitré par un émulateur (openMSX), pas par le matériel. Le programme
     d'amorçage Amiga n'est pas un export : seules les structures de sprites le
-    sont. Retro Virtual Machine, installé, n'est pas automatisable en ligne de
+    sont. Jalon~4 : le TO7 d'origine (\code{sw-attr8x1-to7}) n'est pas
+    exécuté (vecteurs et assemblage seulement) ; l'STE n'est vérifié qu'en
+    basse résolution, et seulement si une TOS $\ge$ 1.06 est disponible ; le
+    Next n'est vérifié que sur l'écran ULA (pas sur la bordure, pas
+    d'agrandissement, de miroir, de rotation ni de sprite relatif, que les
+    exports ne produisent pas) ; les palettes RVB affichées des Thomson sont
+    celles de dcmoto, que MAME contredit. Retro Virtual Machine, installé, n'est pas automatisable en ligne de
     commande ; MAME n'a pas les ROM nécessaires dans l'environnement ;
   \item le résultat de \crate{sprite-verify} n'est pas rejoué automatiquement :
     l'outil exige une session X11 et n'est pas lancé par \code{cargo test} ; le
     statut \code{EmulatorVerified} vaut pour la version des encodeurs et des
     générateurs de programmes vérifiée le 22 novembre 2026 ; une capture de
-    fenêtre dépend du gestionnaire de fenêtres et du focus (SimCoupe), ce qui
-    rend l'outil sensible à l'environnement ;
+    fenêtre dépend du gestionnaire de fenêtres et du focus (SimCoupe, CSpect),
+    ce qui rend l'outil sensible à l'environnement ; la cible \code{thomson}
+    dépend des positions des menus de dcmoto codées dans le pilote souris
+    (\code{MACHINES}, décalages de la zone client) et donc de sa version ;
   \item l'exporteur \code{pc-raw} n'a pas de décodeur inverse
     (vecteurs seulement) ; l'exporteur CPC n'a qu'un décodeur d'octet
-    (\code{decode\_byte}), pas de décodeur de frame ;
-  \item routines d'affichage : Z80 seulement (Spectrum, CPC, SAM), sans
-    découpage aux bords de l'écran ni positionnement plus fin que l'octet en
-    $x$ ; pas de routine 6502 ou 68000 livrée. Les générateurs de code sont
+    (\code{decode\_byte}), pas de décodeur de frame ; l'exporteur Thomson
+    non plus (seul l'octet couleur se décode) ;
+  \item routines d'affichage : Z80 (Spectrum, CPC, SAM), 68000 (Atari ST,
+    au pixel près) et 6809 (Thomson, à 8 ou 4~pixels près), toutes sans
+    découpage aux bords de l'écran ; pas de routine 6502 ni de routine Amiga
+    livrée. Les générateurs de code sont
     testés en \emph{compilation} et en \emph{contenu} (octets identiques aux
     données natives), pas en usage sur la machine cible ;
   \item le partage des registres de couleur n'est contrôlé que globalement
     (avertissement \code{project.multiple-palettes} si les sprites d'un mode
     matériel utilisent plusieurs palettes) ; la validation de scène ne vérifie
     ni la répartition en paires des sprites Amiga, ni l'affectation des canaux
-    des sprites attachés, l'agrandissement matériel ou le multiplexage ;
+    des sprites attachés, l'agrandissement matériel ou le multiplexage ; la
+    limite de 100 sprites par ligne du Next et le clash composite 8×1 des
+    scènes Thomson découlent des profils sans test de scène dédié, et la
+    contrainte \code{block.colors} des Thomson n'a pas de test positif et
+    négatif dans \fichier{validate.rs} (seulement le refus de l'encodeur et
+    la conformité des projets de \crate{sprite-verify}) ;
   \item les tests qui appellent un outil externe absent passent sans rien
     vérifier (section~\ref{sec:outils-externes}) ;
   \item l'interface graphique n'a pas de tests automatisés (hors
@@ -780,6 +1039,12 @@ mesurée).
   \code{sprite-verify sam} : \enquote{capture SSX absente} & la fenêtre de SimCoupe n'avait pas le focus quand F7 a été envoyé (XTest) ; ne pas utiliser le clavier ni la souris pendant la cible \\
   \code{sprite-verify amiga} : \enquote{repères introuvables} & FS-UAE n'a pas démarré sur la disquette (Kickstart absent ou mauvais modèle), ou zoom/filtre modifiés ; consulter \fichier{capture-fsuae-*.png} \\
   fenêtre FS-UAE restée ouverte & \code{close\_windows("fs-uae")} a échoué : fermer par \code{xkill} ; le snap ignore \code{kill} \\
+  \code{sprite-verify atari} : \enquote{image TOS introuvable} ou \enquote{hconsole (Hatari) introuvable} & définir \code{ATARI\_TOS} ou placer \fichier{tos.img} dans \fichier{\textasciitilde/Emulations/Atari/} ; installer la console de Hatari (\fichier{/usr/share/hatari/hconsole/}) \\
+  \code{sprite-verify atari} : \enquote{STE non vérifié} & aucune TOS $\ge$ 1.06 trouvée : définir \code{ATARI\_TOS\_STE} (ou EmuTOS) \\
+  \code{sprite-verify atari} : \enquote{capture Hatari absente} & le programme n'a pas démarré depuis le dossier \code{AUTO} (TOS incompatible, disquette non montée) ou délai de 14~s trop court ; consulter \fichier{target/verify/atari/} \\
+  \code{sprite-verify next} : \enquote{capture CSpect absente (F5 non reçu ?)} & la fenêtre \code{mono-sgen} n'a pas obtenu le focus malgré trois essais ; ne pas utiliser clavier ni souris pendant la cible ; vérifier \code{mono} et \code{CSPECT} \\
+  \code{sprite-verify thomson} : \enquote{outil manquant : Xephyr} (ou \code{wine}\dots) & installer \code{xserver-xephyr} et wine ; la cible refuse de piloter dcmoto sur le bureau \\
+  \code{sprite-verify thomson} : \enquote{fenêtre de dcmoto introuvable dans la capture} ou erreur du pilote & dcmoto n'a pas démarré (premier lancement de wine en cours, version de dcmoto différente des positions codées dans \code{DRIVER\_PY}) ; supprimer \fichier{target/verify-cache/thomson/} pour recréer le préfixe \\
   export natif réussi alors que \code{validate} signale des erreurs & normal si toutes les erreurs portent sur des scènes (\code{Report::data\_errors}) \\
   scène : \code{scene.missing-sprite} & le sprite référencé a été supprimé : choisir un autre sprite pour le placement ou le retirer \\
   \code{latexmk} échoue (manuel) & lire \fichier{main.log} ; caractères Unicode hors liste \code{literate} des listings ; \code{biber} absent \\

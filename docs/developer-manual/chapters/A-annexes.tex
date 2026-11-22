@@ -34,12 +34,13 @@ crates/
   sprite-hardware/src/  lib.rs model.rs catalog.rs context.rs validate.rs
                         scene.rs clash.rs repair.rs quantize.rs convert.rs
                         profiles/{mod,pc,spectrum,c64,cpc,msx1,ti99,msx2,
-                                  cpcplus,amiga,sam,planned}.rs
+                                  cpcplus,amiga,sam,atari,next,thomson,
+                                  planned}.rs
   sprite-render/src/    lib.rs
   sprite-formats/src/   lib.rs error.rs project_file.rs png_io.rs atlas.rs
                         import.rs export.rs matrix.rs codegen.rs asm.rs
                         native/{mod,spectrum,c64,cpc,msx1,pc,msx2,
-                                cpcplus,amiga,sam}.rs
+                                cpcplus,amiga,sam,atari,next,thomson}.rs
   sprite-formats/tests/ workflow.rs
   sprite-cli/src/       main.rs
   sprite-app/src/       main.rs app.rs document.rs canvas.rs panels.rs
@@ -47,6 +48,7 @@ crates/
   sprite-app/assets/    icons.png
   sprite-verify/src/    main.rs capture.rs spectrum.rs c64.rs cpc.rs
                         cpcplus.rs msx.rs msxemu.rs sam.rs amiga.rs
+                        atari.rs next.rs thomson.rs
 docs/
   developer/            architecture-decisions.md
   requirements/         traceability.md
@@ -59,7 +61,17 @@ docs/
 
 \begin{description}[style=nextline]
   \item[Attribut] donnée de couleur associée à un bloc de pixels (octet
-    FBPPPIII du Spectrum) plutôt qu'à chaque pixel.
+    FBPPPIII du Spectrum, octet couleur 8×1 des Thomson) plutôt qu'à chaque
+    pixel.
+  \item[Banques forme et couleur] les deux moitiés de la mémoire vidéo des
+    Thomson, à la même adresse et choisies par un registre (\hex{\$A7C0} sur
+    MO5, \hex{\$E7C3} sur TO).
+  \item[Bitplan] plan de bits : l'index de couleur d'un pixel est réparti
+    sur plusieurs plans, un bit par plan (Atari ST : quatre plans entrelacés
+    par mots de 16~bits ; Amiga).
+  \item[Disquette \code{AUTO}] image de disquette dont le dossier
+    \code{AUTO} contient un programme que TOS exécute au démarrage ; moyen de
+    lancer le programme d'exemple Atari dans Hatari.
   \item[Bloc] zone rectangulaire soumise à une contrainte de couleurs (8×8 pour
     le Spectrum).
   \item[Color clash] artefact dû au partage des couleurs d'un bloc ; détecté
@@ -83,6 +95,12 @@ docs/
     ajoute ou supprime d'autres sprites ; référencé par les placements.
   \item[Masque] \code{Raster<bool>} de transparence ; \code{true} = opaque dans
     le modèle.
+  \item[MEMO5, MEMO7] cartouches des Thomson MO5 (en \hex{\$B000}) et TO
+    (en \hex{\$0000}, avec en-tête, démarrage automatique \hex{\$A5A5} et
+    octet de contrôle).
+  \item[Motif (Next)] dessin 16×16 stocké dans la mémoire de motifs du
+    Spectrum Next (256 ou 128~octets), référencé par les attributs de
+    sprite.
   \item[Mode] profil vidéo/type de sprite d'une machine (\code{ModeProfile}).
   \item[Palette logique] entrées utilisables simultanément (\code{Palette}).
   \item[Palette physique] couleurs que le matériel sait produire
@@ -106,4 +124,6 @@ docs/
   \item[Vérification en émulateur] exécution d'un export dans un émulateur et
     comparaison de l'écran à un modèle indépendant (\crate{sprite-verify},
     statut \code{EmulatorVerified}).
+  \item[Xephyr] serveur X imbriqué, affiché dans une fenêtre ; utilisé pour
+    piloter dcmoto à la souris sans toucher au bureau de l'utilisateur.
 \end{description}

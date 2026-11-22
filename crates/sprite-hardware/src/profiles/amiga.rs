@@ -124,3 +124,141 @@ pub const MODES: &[ModeProfile] = &[
         references: &["amiga-hrm"],
     },
 ];
+
+/// Amiga AGA (A1200, A4000) : sprites de 16, 32 ou 64 pixels de large
+/// (`FMODE` bits 3–2 = `00`, `01`, `11`), simples (3 couleurs) ou attachés
+/// (15 couleurs), palette de 16,7 millions de couleurs (24 bits).
+///
+/// Référence `amiga-aga` (spécification « Advanced Amiga (AA) Chip Set »,
+/// code de WinUAE, voir `docs/hardware/verification.md`).
+pub mod aga {
+    use super::{ATTACHED_ROLES, ROLES};
+    use crate::model::*;
+    use sprite_core::{Size, Transparency};
+
+    const RGB24: PhysicalPalette = PhysicalPalette::Rgb {
+        r_bits: 8,
+        g_bits: 8,
+        b_bits: 8,
+    };
+
+    /// Palette simple par défaut (24 bits) : transparent, rouge, noir, crème.
+    const SIMPLE_DEFAULT: &[u32] = &[0x000000, 0xEE4444, 0x000000, 0xEEEECC];
+    /// Palette attachée par défaut : niveaux de gris puis couleurs vives.
+    const ATTACHED_DEFAULT: &[u32] = &[
+        0x000000, 0xFFFFFF, 0xDDDDDD, 0xBBBBBB, 0x999999, 0x777777, 0x555555, 0x333333, 0xFF0000,
+        0x00FF00, 0x0000FF, 0xFFFF00, 0x00FFFF, 0xFF00FF, 0xFF8800, 0x88FF00,
+    ];
+
+    const fn mode(id: &'static str, name: &'static str, width: u32, attached: bool) -> ModeProfile {
+        ModeProfile {
+            id,
+            name,
+            kind: SpriteKind::Hardware,
+            screen: Some(Size::new(320, 256)),
+            pixel_aspect: PixelAspect::SQUARE,
+            color: ColorModel::Indexed {
+                physical: RGB24,
+                max_entries: if attached { 16 } else { 4 },
+                rule: PaletteRule::Roles(if attached { ATTACHED_ROLES } else { ROLES }),
+            },
+            transparency: Transparency::Index(0),
+            size_rule: SizeRule::Aligned {
+                width_multiple: width,
+                max: Size::new(width, 256),
+            },
+            default_size: Size::new(width, 16),
+            grid: Size::new(16, 8),
+            constraints: &[],
+            limits: Some(HardwareLimits {
+                max_sprites: if attached { 4 } else { 8 },
+                max_per_line: None,
+                uniform_size: true,
+                or_combine: false,
+                notes: "8 canaux (4 paires attachées) ; la largeur (FMODE) est commune à tous les sprites.",
+            }),
+            default_palette: if attached {
+                ATTACHED_DEFAULT
+            } else {
+                SIMPLE_DEFAULT
+            },
+            support: SupportLevel::NativeExport,
+            notes: if attached {
+                "Paire attachée : 15 couleurs + transparent, registres OSPRM × 16 + 1…15 (17–31 avec BPLCON4 = $0011). Couleurs 24 bits."
+            } else {
+                "Index 0 transparent ; 1–3 = registres ESPRM/OSPRM × 16 + paire × 4 + 1…3 (17–19 pour la paire 0 avec BPLCON4 = $0011). Couleurs 24 bits."
+            },
+            references: &["amiga-aga"],
+        }
+    }
+
+    /// Modes AGA.
+    pub const MODES: &[ModeProfile] = &[
+        mode(
+            "hw-sprite-16",
+            "Sprite matériel 16 pixels, 3 couleurs + transparent (24 bits)",
+            16,
+            false,
+        ),
+        mode(
+            "hw-sprite-32",
+            "Sprite matériel 32 pixels (FMODE $4), 3 couleurs + transparent",
+            32,
+            false,
+        ),
+        mode(
+            "hw-sprite-64",
+            "Sprite matériel 64 pixels (FMODE $C), 3 couleurs + transparent",
+            64,
+            false,
+        ),
+        mode(
+            "hw-sprite-attached-16",
+            "Sprites attachés 16 pixels, 15 couleurs + transparent",
+            16,
+            true,
+        ),
+        mode(
+            "hw-sprite-attached-32",
+            "Sprites attachés 32 pixels (FMODE $4), 15 couleurs + transparent",
+            32,
+            true,
+        ),
+        mode(
+            "hw-sprite-attached-64",
+            "Sprites attachés 64 pixels (FMODE $C), 15 couleurs + transparent",
+            64,
+            true,
+        ),
+    ];
+
+    /// Largeur (16, 32, 64) et mode attaché d'un mode AGA.
+    pub fn layout(mode: &str) -> Option<(u32, bool)> {
+        let attached = mode.contains("attached");
+        let width = mode.rsplit('-').next()?.parse().ok()?;
+        matches!(width, 16 | 32 | 64).then_some((width, attached))
+    }
+
+    /// Valeur des bits 3–2 de `FMODE` pour une largeur (le code `10` est
+    /// évité : WinUAE n'y lit que le premier mot de chaque long mot).
+    pub fn fmode_sprite_bits(width: u32) -> u16 {
+        match width {
+            32 => 0x0004,
+            64 => 0x000C,
+            _ => 0,
+        }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn layouts() {
+            assert_eq!(layout("hw-sprite-64"), Some((64, false)));
+            assert_eq!(layout("hw-sprite-attached-32"), Some((32, true)));
+            assert_eq!(layout("hw-sprite"), None);
+            assert_eq!(fmode_sprite_bits(64), 0x000C);
+        }
+    }
+}

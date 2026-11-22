@@ -31,7 +31,7 @@
 \usepackage{listings}
 \usepackage[most]{tcolorbox}
 \usepackage{tikz}
-\usetikzlibrary{positioning,arrows.meta,shapes,calc,fit,backgrounds}
+\usetikzlibrary{positioning,arrows.meta,shapes,calc,fit,backgrounds,decorations.pathreplacing}
 \usepackage[backend=biber,style=numeric,sorting=none]{biblatex}
 \addbibresource{refs.bib}
 \usepackage[hidelinks,unicode,bookmarksnumbered]{hyperref}
@@ -208,11 +208,14 @@ types, de fonctions et de fichiers sont ceux du code source ; les exemples
 hexadécimaux proviennent des tests unitaires qui passent ; les extraits de code
 sont soit des doctests du dépôt, soit des extraits vérifiés par compilation dans
 un crate de test hors dépôt, soit des sorties réelles des outils. Cette édition
-couvre le jalon~3 : SAM Coupé MODE~4, sprites attachés de l'Amiga,
-combinaison OU des sprites MSX2, routines et programmes d'exemple pour le CPC,
-le CPC Plus, le MSX et le SAM, vérification dans sept émulateurs (Fuse, VICE,
-cpcec, msxec, openMSX, SimCoupe, FS-UAE), en plus du jalon~2 (scènes, format
-de projet v2, quatre machines, générateurs de code, routine Z80). Le niveau de
+couvre le jalon~4 : Atari ST et STE (bitplans et masque, routine 68000 au
+pixel près), sprites matériels du ZX Spectrum Next (8 et 4~bits, programme
+\texttt{.nex}), Thomson MO5, TO7, TO7/70 et TO8 (deux banques, routine 6809,
+cartouches), vérifiés dans Hatari, CSpect et dcmoto (piloté dans un serveur
+Xephyr isolé) ; elle reprend le jalon~3 (SAM Coupé MODE~4, sprites attachés
+de l'Amiga, combinaison OU des sprites MSX2, routines et programmes d'exemple
+Z80, vérification dans Fuse, VICE, cpcec, msxec, openMSX, SimCoupe et FS-UAE)
+et le jalon~2 (scènes, format de projet v2, générateurs de code). Le niveau de
 vérification de chaque export (vecteurs, émulateur, matériel réel) est signalé
 explicitement.
 \end{abstract}

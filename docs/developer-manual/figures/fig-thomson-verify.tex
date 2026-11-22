@@ -1,0 +1,70 @@
+% Séquence de la vérification Thomson (crates/sprite-verify/src/thomson.rs :
+% Xephyr::start, Env::wine, Env::drive, run_case, run) : dcmoto sous wine,
+% piloté à la souris dans un serveur X imbriqué Xephyr dédié.
+\begin{tikzpicture}[
+    actor/.style={draw, fill=classhead, rounded corners=2pt, font=\scriptsize,
+      minimum width=2.45cm, minimum height=0.85cm, align=center},
+    msg/.style={-{Stealth[length=5pt]}, thick},
+    ret/.style={-{Stealth[length=5pt]}, dashed},
+    lbl/.style={font=\scriptsize, fill=white, inner sep=1pt, align=center},
+    lblr/.style={lbl, above right, pos=0, xshift=2pt},
+    note/.style={font=\scriptsize, align=left, anchor=north west, fill=white, inner sep=1pt},
+    frag/.style={draw, thick, rounded corners=1pt},
+    fraglbl/.style={draw, fill=enumhead, font=\scriptsize\bfseries, inner sep=2pt, anchor=north west}]
+  % Participants
+  \node[actor, fill=traithead] (sv) at (0,0) {\texttt{sprite-verify}\\\texttt{thomson.rs}};
+  \node[actor] (va) at (2.9,0) {\texttt{vasm6809\_oldstyle}};
+  \node[actor, fill=enumhead] (xe) at (5.8,0) {Xephyr \texttt{:n}\\(1024×768)};
+  \node[actor, fill=enumhead] (dc) at (8.7,0) {wine + dcmoto\\(préfixe jetable)};
+  \node[actor] (dr) at (11.6,0) {\texttt{dcm\_mouse.py}\\(XTest, \texttt{DISPLAY=:n})};
+  \node[actor] (im) at (14.5,0) {\texttt{import},\\\texttt{xwininfo}};
+  \foreach \n in {sv,va,xe,dc,dr,im} \draw[densely dotted] (\n.south) -- ++(0,-17.1);
+
+  % Préparation
+  \draw[msg] (0,-1.2) -- node[lblr]{\texttt{Xephyr :n -ac -nolisten tcp}} (5.8,-1.2);
+  \draw[ret] (5.8,-1.65) -- node[lbl, above]{socket X$n$ présente} (0,-1.65);
+  \node[note] at (0.15,-1.95) {$n$ : premier affichage libre entre 70 et 99 ; dcmoto et
+    \texttt{dcmoto.ini} recopiés dans \texttt{target/verify-cache/thomson/dcmoto/}};
+  \draw[msg] (0,-2.85) -- node[lblr]{\texttt{wineboot -i}, si \texttt{system.reg} absent} (8.7,-2.85);
+  \node[note] at (0.15,-2.95) {\texttt{WINEPREFIX = target/verify-cache/thomson/wineprefix}
+    (jamais \texttt{\textasciitilde/.wine})};
+
+  % Boucle des cas
+  \draw[frag] (-1.5,-3.6) rectangle (15.9,-16.6);
+  \node[fraglbl] at (-1.5,-3.6) {loop\ \ CASES : MO5, TO7/70, TO8 attributs, bitmap 4, bitmap 16};
+  \node[note] at (0.15,-4.15) {\texttt{run\_export(\dots, "thomson-linear")} → \texttt{.thm}
+    (+ \texttt{.pal} sur TO8) ; \texttt{thomson\_example\_rom} → \texttt{verif-<tag>.s}};
+  \draw[msg] (0,-5.0) -- node[lbl, above]{\texttt{-Fbin}} (2.9,-5.0);
+  \draw[ret] (2.9,-5.4) -- node[lbl, above]{\texttt{v-<tag>.rom}} (0,-5.4);
+  \node[note, text width=11.5cm] at (0.15,-5.7) {modèle indépendant : banques \texttt{form} et
+    \texttt{colour} de 8000 octets remplies du fond, puis \texttt{draw} aux positions
+    (0, 0), (57, 13), (188, 40 $-$ unités) ; la ROM devient le seul \texttt{.rom} du
+    dossier de dcmoto};
+  \draw[msg] (0,-7.2) -- node[lblr]{\texttt{wine dcmoto-64\_….exe}\quad(\texttt{DISPLAY=:n}, \texttt{WINEDEBUG=-all})} (8.7,-7.2);
+  \draw[msg] (8.7,-7.65) -- node[lbl, above]{fenêtres X} (5.8,-7.65);
+
+  \draw[msg] (0,-8.3) -- node[lbl, above, pos=0.85]{\texttt{wait}} (11.6,-8.3);
+  \draw[msg] (0,-8.95) -- node[lbl, above, pos=0.85]{\texttt{machine mo5|to770|to8}} (11.6,-8.95);
+  \draw[msg] (11.6,-9.3) -- node[lbl, below, pos=0.5]{clics : Options → Paramètres → machine} (5.8,-9.3);
+  \draw[msg] (0,-10.05) -- node[lbl, above, pos=0.85]{\texttt{cart}} (11.6,-10.05);
+  \draw[msg] (11.6,-10.4) -- node[lbl, below, pos=0.5]{Supports amovibles → Charger → Ouvrir} (5.8,-10.4);
+  \draw[msg] (0,-11.15) -- node[lbl, above, pos=0.85]{\texttt{coldboot}} (11.6,-11.15);
+  \draw[msg] (11.6,-11.5) -- node[lbl, below, pos=0.5]{Fichier → Démarrage à froid (×2)} (5.8,-11.5);
+  \draw[msg] (5.8,-12.15) -- node[lbl, above]{événements} (8.7,-12.15);
+  \node[note, text width=6.4cm] at (8.85,-12.3) {la cartouche démarre seule : fond, palette
+    et mode TO8, sprite aux trois positions};
+
+  \draw[msg] (0,-13.2) -- node[lblr]{\texttt{import -display :n -window root capture-<tag>.png}} (14.5,-13.2);
+  \draw[msg] (0,-13.8) -- node[lblr]{\texttt{xwininfo -display :n -root -tree}} (14.5,-13.8);
+  \draw[ret] (14.5,-14.2) -- node[lbl, above, pos=0.3]{origine de la fenêtre principale} (0,-14.2);
+  \draw[msg] (0,-14.8) -- node[lblr]{\texttt{wineserver -k}} (8.7,-14.8);
+  \node[note, text width=8.3cm] at (0.15,-15.0) {comparaison de chaque pixel (écran 320 ou
+    160 × 200) : échantillon en (18 + $p\,x$ + $p/2$, 37 + 2$y$) de la zone client,
+    $p$ = 2 (4 en bitmap 16) ; attendu : \texttt{pixel(form, colour, …)} →
+    \texttt{PALETTE16} ou \texttt{EF9369} ; écart toléré : 6 par composante};
+  \node[note, text width=6.4cm] at (8.85,-15.3) {aucun événement n'atteint le bureau de
+    l'utilisateur ; aucune fenêtre étrangère ne recouvre dcmoto};
+
+  % Fin
+  \draw[msg] (0,-17.0) -- node[lbl, above]{\texttt{kill} (\texttt{Drop})} (5.8,-17.0);
+\end{tikzpicture}

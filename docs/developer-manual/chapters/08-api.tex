@@ -112,6 +112,31 @@ Points d'attention :
         \code{MSX1\_ROM}, \code{MSX2\_ROM}, \code{CpcAsm},
         \code{CpcPlusCpr}, \code{SamLinear}, \code{SamAsm}.
     \end{itemize}
+    Ajouts du jalon~4 (figure~\ref{fig:jalon4-classes}) :
+    \begin{itemize}
+      \item \code{sprite\_hardware::profiles::atari} : \code{ST\_MODES},
+        \code{STE\_MODES}, \code{hardware\_word} ;
+        \code{profiles::next} : \code{MODES}, \code{palette\_bytes} ;
+        \code{profiles::thomson} : \code{PALETTE16}, \code{EF9369},
+        \code{EF9369\_LEVELS}, \code{TO8\_DEFAULT}, \code{rgb4},
+        \code{ef9369\_bytes}, \code{MO5\_MODES}, \code{TO7\_MODES},
+        \code{TO8\_MODES} ;
+      \item \code{sprite\_formats::native::atari} : \code{encode\_frame},
+        \code{decode\_frame}, \code{encode\_palette} ;
+        \code{native::next} : \code{encode\_pattern},
+        \code{decode\_pattern}, \code{encode\_palette} ;
+        \code{native::thomson} : \code{Format}, \code{AttrLayout},
+        \code{encode\_frame} ;
+      \item \code{sprite\_formats::asm} : \code{ST\_DRAW\_MASKED},
+        \code{StExample}, \code{st\_example\_prg}, \code{NextSprite},
+        \code{NextExample}, \code{next\_attributes},
+        \code{next\_example\_nex}, \code{ThomsonTarget},
+        \code{thomson\_draw\_routine}, \code{ThomsonExample},
+        \code{memo7\_checksum}, \code{thomson\_example\_rom} ;
+      \item \code{sprite\_formats::export} : \code{AtariPlanar},
+        \code{AtariAsm}, \code{NextSprites}, \code{NextNex},
+        \code{ThomsonLinear}, \code{ThomsonAsm}.
+    \end{itemize}
     L'extrait du listing~\ref{lst:scene-api} (chapitre~\ref{chap:modele})
     montre la création, la validation et le rendu d'une scène.
 \end{itemize}
@@ -285,7 +310,14 @@ du jalon~2, \emph{tous} ces extraits ont été recompilés et réexécutés cont
 code courant (le squelette d'exporteur a dû recevoir le champ \code{records}) ;
 lors de celle du jalon~3 (22 novembre 2026), de nouveau tous, avec
 \code{rustc 1.93.0} : seul l'extrait de scène (listing~\ref{lst:scene-api}) a
-dû être complété, par le champ \code{Placement::combine}. Les octets complets
+dû être complété, par le champ \code{Placement::combine}. Lors de la mise à
+jour du jalon~4, les six extraits marqués (listings~\ref{lst:workflow},
+\ref{lst:scene-api}, \ref{lst:history}, \ref{lst:player}, \ref{lst:profile}
+et \ref{lst:exporter}) ont été extraits automatiquement des sources LaTeX,
+recompilés et exécutés sans modification ; le même crate a calculé les
+valeurs citées au chapitre~\ref{chap:exports} pour \code{next\_attributes}
+et \code{memo7\_checksum}, et revérifié celles de \code{hardware\_word},
+\code{palette\_bytes}, \code{ef9369\_bytes} et \code{AttrLayout::byte}. Les octets complets
 des paires attachées Amiga cités au chapitre~\ref{chap:exports} ont été
 produits dans le même crate, dont voici le manifeste :
 

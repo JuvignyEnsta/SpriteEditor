@@ -38,7 +38,7 @@
   \node[ext, right=4.3cm of formats] (eformats) {serde, serde\_json,\\thiserror, png};
   \node[ext, above=0.35cm of cli] (ecli) {clap};
   \node[ext, above=0.35cm of app] (eapp) {eframe (egui), rfd};
-  \node[ext, above=0.35cm of verify] (everify) {(exécutables) sjasmplus,\\fuse-sdl, x64sc, import};
+  \node[ext, above=0.35cm of verify] (everify) {(exécutables) sjasmplus, vasm,\\10 émulateurs, wine, Xephyr,\\import, xwininfo};
   \draw[dotted, thick] (core) -- (ecore);
   \draw[dotted, thick] (formats) -- (eformats);
   \draw[dotted, thick] (cli) -- (ecli);

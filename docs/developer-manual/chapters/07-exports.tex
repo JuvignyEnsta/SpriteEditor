@@ -24,7 +24,7 @@ inverse), \code{EmulatorVerified}, \code{HardwareVerified}. Les libellés
 français correspondent aux marquages exigés par \fichier{CLAUDE.md} §8
 (\enquote{générique}, \enquote{expérimental}, \enquote{validé par tests
 (vecteurs)}, \enquote{validé par émulateur}, \enquote{validé sur matériel}).
-Au jalon~3, tous les exporteurs natifs sont au statut \code{EmulatorVerified}
+Au jalon~4, tous les exporteurs natifs sont au statut \code{EmulatorVerified}
 sauf \code{pc-raw}, \code{zx-scr} et les trois générateurs de code
 (\code{TestedByVectors}) ; \code{png-atlas} reste \code{Generic}. Le
 commentaire de module de \fichier{export.rs} liste les émulateurs et versions
@@ -44,7 +44,15 @@ section~\ref{sec:sprite-verify}) :
   \item \code{sam-linear}, \code{sam-asm} : SimCoupe 1.2.15, comparaison
     octet par octet de l'écran MODE~4 et de la CLUT ;
   \item \code{amiga-sprite} : FS-UAE 3.0.3 (A500, Kickstart 1.3), sprites
-    simples et attachés.
+    simples et attachés ;
+  \item \code{atari-planar}, \code{atari-asm} (jalon~4) : Hatari 2.4.1, ST
+    (TOS 1.02) en basse et moyenne résolution, STE (TOS 2.06) avec une palette
+    à niveaux impairs ;
+  \item \code{next-sprites}, \code{next-nex} (jalon~4) : CSpect 4.5.1, motifs
+    8 et 4~bits, offset de palette, bit X8, priorité ;
+  \item \code{thomson-linear}, \code{thomson-asm} (jalon~4) : dcmoto
+    2026.01.14 sous wine, MO5, TO7/70, TO8 en attributs, bitmap~4 et
+    bitmap~16 ; \emph{pas} le TO7 d'origine (8~couleurs).
 \end{itemize}
 
 Aucun n'est \code{HardwareVerified}. Un même format peut être vérifié en
@@ -53,7 +61,12 @@ porte \code{status\_for(\&self, machine, mode) -> ExportStatus}, qui vaut
 \code{status()} par défaut. \code{Msx1Patterns} la surcharge :
 \code{TestedByVectors} pour \code{ti99} (le TI-99/4A n'a pas été émulé, seul le
 VDP commun l'a été sur un MSX), \code{EmulatorVerified} sinon (test
-\code{status\_depends\_on\_the\_verified\_machine}). C'est \code{status\_for}
+\code{status\_depends\_on\_the\_verified\_machine}). Au jalon~4,
+\code{ThomsonLinear} et \code{ThomsonAsm} la surchargent \emph{selon le
+mode} : \code{TestedByVectors} pour \code{sw-attr8x1-to7}, dont la cartouche
+ne démarre dans dcmoto qu'après une touche du menu que l'outil ne peut pas
+envoyer (section~\ref{sec:verify-thomson}), \code{EmulatorVerified} pour les
+autres modes Thomson. C'est \code{status\_for}
 qu'affichent le manifeste (ligne \code{statut}), la matrice de support, l'en-tête
 des sources générés par \code{codegen}, la commande \code{sprite-cli exporters
 <projet>} et la boîte d'export ; \code{status()} reste la valeur de référence
@@ -148,6 +161,12 @@ compatible (section~\ref{sec:codegen}).
   \code{cpc-asm} & \code{cpc/sw-mode0..2} & \code{cpc\_draw.asm}, \code{base\_<sprite>.cpcs} \emph{toujours masqué} par sprite, \code{exemple.asm} (→ \code{exemple.sna}) ; \code{EmulatorVerified} (jalon~3) \\
   \code{sam-linear} & \code{sam-coupe/sw-mode4} & \code{base\_<sprite>.sam4} par sprite, \code{base.clut} (16 octets, premier sprite) ; \code{EmulatorVerified} (jalon~3, section~\ref{sec:sam-format}) \\
   \code{sam-asm} & \code{sam-coupe/sw-mode4} & \code{sam\_draw.asm}, \code{base.sam4} (première frame, masquée), \code{base.clut}, \code{exemple.asm} (→ \code{exemple.sbt}) ; \code{EmulatorVerified} (jalon~3) \\
+  \code{atari-planar} & \code{atari-st/*}, \code{atari-ste/*} (\code{sw-low}, \code{sw-med}) & \code{base\_<sprite>.stp} par sprite, \code{base.pal} (16 mots, premier sprite) ; \code{EmulatorVerified} (jalon~4, section~\ref{sec:atari-format}) \\
+  \code{atari-asm} & idem & \code{st\_draw.s} (routine), \code{base.stp} (première frame), \code{base.pal}, \code{exemple.s} (→ \code{exemple.prg}) ; \code{EmulatorVerified} (jalon~4) \\
+  \code{next-sprites} & \code{spectrum-next/}\allowbreak\code{hw-sprite-8bit}, \code{hw-sprite-4bit} & \code{base.spr} (un motif par frame, 256 ou 128 octets ; 64 ou 128 au plus), \code{base.nxp} (2 octets par entrée, premier sprite) ; \code{EmulatorVerified} (jalon~4, section~\ref{sec:next-format}) \\
+  \code{next-nex} & idem & fichiers de \code{next-sprites} + \code{exemple.asm} (→ \code{exemple.nex}) ; \code{EmulatorVerified} (jalon~4) \\
+  \code{thomson-}\allowbreak\code{linear} & \code{thomson-mo5/*}, \code{thomson-to7/*}, \code{thomson-to8/*} & \code{base\_<sprite>.thm} par sprite ; TO8 : \code{base.pal} (2 octets par registre, premier sprite) ; \code{EmulatorVerified}, \code{TestedByVectors} pour \code{sw-attr8x1-to7} (jalon~4, section~\ref{sec:thomson-format}) \\
+  \code{thomson-asm} & idem & \code{th\_draw.s}, \code{base.thm} (première frame), \code{exemple.s} (→ \code{exemple.rom}), \code{base.pal} (TO8) ; même statut (jalon~4) \\
   \code{msx1-patterns} & \code{msx1/hw-sprite}, \code{ti99/hw-sprite} & \code{base.pat} ; \code{EmulatorVerified} (MSX1), \code{TestedByVectors} pour \code{ti99} (\code{status\_for}) \\
   \code{msx1-rom} & \code{msx1/hw-sprite} & \code{base.pat}, \code{exemple.asm} (→ \code{exemple.rom}, 16~Ko) ; \code{EmulatorVerified} (jalon~3) \\
   \code{msx2-sprites} & \code{msx2/hw-sprite-m2} & \code{base.pat} (motifs), \code{base.col} (16 octets par frame), \code{base.pal} (2 octets par entrée de la palette du premier sprite, au plus 32) ; \code{EmulatorVerified} \\
@@ -198,7 +217,7 @@ générateurs eux-mêmes renvoient un \code{records} vide.
 
 La figure~\ref{fig:byte-layouts} résume les dispositions de bits. Tous les
 exemples hexadécimaux qui suivent sont \textbf{copiés de tests unitaires qui
-passent} (\code{cargo test --workspace}, 22 novembre 2026, 189 tests) ; le nom
+passent} (\code{cargo test --workspace}, 22 novembre 2026, 205 tests) ; le nom
 du test est indiqué entre parenthèses.
 
 \begin{figure}[htbp]
@@ -206,8 +225,9 @@ du test est indiqué entre parenthèses.
   \resizebox{\linewidth}{!}{\input{figures/fig-byte-layouts.tex}}
   \caption[Dispositions de bits des encodeurs]{Dispositions de bits des
     encodeurs natifs du jalon~1 ; chaque ligne représente un octet, bit 7 à
-    gauche. Les formats des jalons~2 et~3 sont décrits dans le texte (SAM
-    Coupé : figure~\ref{fig:sam-layout}).}
+    gauche. Les formats des jalons~2 à~4 sont décrits dans le texte (SAM
+    Coupé : figure~\ref{fig:sam-layout} ; types du jalon~4 :
+    figure~\ref{fig:jalon4-classes}).}
   \label{fig:byte-layouts}
 \end{figure}
 
@@ -729,6 +749,256 @@ exportée est la palette par défaut du profil : \hex{00 10 20 30 40 50 60 78 08
 22 33 44 55 66 7F} (sortie réelle de \code{sprite-cli export --format
 sam-linear}).
 
+\subsection{Types publics du jalon~4}
+
+Les formats des trois machines du jalon~4 ajoutent quelques types publics,
+regroupés dans la figure~\ref{fig:jalon4-classes} : les énumérations
+\code{Format} et \code{AttrLayout} de \fichier{native/thomson.rs}, les
+paramètres des programmes d'exemple de \fichier{asm.rs} (\code{StExample},
+\code{NextSprite}, \code{NextExample}, \code{ThomsonTarget},
+\code{ThomsonExample}) et six exporteurs. Les encodeurs Atari et Next sont des
+fonctions libres, comme ceux des jalons précédents.
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/fig-jalon4-classes.tex}}
+  \caption[Types publics du jalon~4]{Types publics ajoutés au jalon~4 et leurs
+    relations (\fichier{native/thomson.rs}, \fichier{asm.rs},
+    \fichier{export.rs}, \fichier{profiles/\{atari,next,thomson\}.rs}).}
+  \label{fig:jalon4-classes}
+\end{figure}
+
+\subsection{Atari ST/STE : bitplans et masque \code{.stp} (jalon~4)}
+\label{sec:atari-format}
+
+Référence \code{[atari-st]}. Module \fichier{native/atari.rs}, exporteurs
+\code{atari-planar} et \code{atari-asm} (ADR-022). Le format est
+\emph{calqué sur l'écran} pour que la routine \code{st\_draw\_masked}
+travaille mot à mot :
+
+\begin{itemize}
+  \item \textbf{mots de 16 bits gros-boutistes}, comme la mémoire du 68000 ;
+  \item pour chaque frame, lignes de haut en bas ; pour chaque groupe de
+    16 pixels d'une ligne : \textbf{un mot de masque} (bit à 1 = pixel
+    \emph{opaque}), puis \code{planes} mots de bitplans (4 en \code{sw-low},
+    2 en \code{sw-med} ; plan~0 = bit de poids faible de l'index) ;
+    \textbf{bit~15 = pixel de gauche} du groupe ; un pixel transparent a des
+    bits de plans nuls ;
+  \item taille d'une frame : $w/16 \cdot h \cdot (1 + \mathit{plans}) \cdot 2$
+    octets ; largeur non multiple de 16 ou nombre de plans hors de
+    $\{1, 2, 4\}$ : \code{Unsupported} ; index $> 2^{\mathit{plans}} - 1$ :
+    \code{NotCompliant} ;
+  \item \textbf{affichage} : \code{écran = (écran AND NOT masque) OR plan},
+    plan par plan, après décalage de $x \bmod 16$ bits vers la droite
+    (section~\ref{sec:asm-st}) ;
+  \item \textbf{palette} (\code{.pal}, \code{encode\_palette(codes, 16,
+    ste)}) : 16 mots gros-boutistes, valeurs des registres \hex{\$FF8240 + 2n}
+    (\code{hardware\_word}, section~\ref{sec:atari-profile}), entrées absentes
+    à 0 ; elle peut aussi être passée à XBIOS \code{Setpalette}.
+\end{itemize}
+
+\code{decode\_frame(bytes, width, height, planes)} est le décodeur inverse
+(\code{None} = transparent ; \code{Corrupt} si la longueur est incohérente).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Vecteurs Atari ST (\code{reference\_vectors}, \fichier{native/atari.rs}).}
+  \label{tab:vec-atari}
+  \begin{tabularx}{\linewidth}{@{}Xl@{}}
+    \toprule
+    Entrée & Octets attendus \\
+    \midrule
+    frame 16×1, 4 plans : pixel~0 = \hex{F}, 1 = \hex{1}, 2 = \hex{6}, 3--14 effacés, 15 = \hex{8} & \hex{E0 01 C0 00 A0 00 A0 00 80 01} \\
+    même frame, 2 plans & \code{Err} (index 15 > 3) \\
+    frame 8×1 & \code{Err} (largeur non multiple de 16) \\
+    \code{encode\_palette(\&[HwColor(7 <{}< 6), HwColor(0x1FF)], 3, false)} & \hex{07 00 07 77 00 00} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Lecture : masque \hex{E001} (pixels 0, 1, 2 et 15 opaques) ; plan~0
+\hex{C000} (bit~0 des index \hex{F} et \hex{1}) ; plans~1 et~2 \hex{A000}
+(index \hex{F} et \hex{6}) ; plan~3 \hex{8001} (index \hex{F} et \hex{8}). Le
+décodage redonne \code{[Some(15), Some(1), Some(6), None]} et \code{Some(8)}
+pour le pixel~15. Dans la palette, le rouge ST \code{7 <{}< 6} donne
+\hex{\$0700}, le blanc \hex{0x1FF} \hex{\$0777}, l'entrée absente \hex{\$0000}.
+
+\subsection{Spectrum Next : motifs \code{.spr} et palette \code{.nxp} (jalon~4)}
+\label{sec:next-format}
+
+Référence \code{[next-sprites]}. Module \fichier{native/next.rs}, exporteurs
+\code{next-sprites} et \code{next-nex} (ADR-023).
+
+\begin{itemize}
+  \item \textbf{motif 8~bits} : 256 octets, un octet (index de palette) par
+    pixel, lignes de haut en bas ; \hex{\$E3} est transparent ;
+  \item \textbf{motif 4~bits} : 128 octets, deux pixels par octet,
+    \textbf{quartet fort = pixel de gauche} ; le quartet~3 est transparent ; à
+    l'affichage, index = $\mathit{offset} \times 16 + \mathit{quartet}$ ;
+  \item frame différente de 16×16 : \code{Unsupported} ; index > 255 ou > 15 :
+    \code{NotCompliant} ; l'exporteur refuse aussi plus de 64 frames (8~bits)
+    ou 128 frames (4~bits), capacité de la mémoire de motifs de 16~Ko ; les
+    motifs sont concaténés (une frame = un motif) et le manifeste donne le
+    numéro de motif de chaque frame ;
+  \item \textbf{envoi} : numéro du premier motif sur le port \hex{\$303B}, puis
+    octets sur le port \hex{\$5B} ; numéro de motif 7~bits \texttt{N5…N0 N6},
+    adresse = $\mathit{N5..N0} \times 256 + \mathit{N6} \times 128$ ;
+  \item \textbf{palette} (\code{.nxp}, \code{encode\_palette}) : deux octets
+    par entrée, tels qu'écrits dans NextReg \hex{\$44} (\texttt{RRRGGGBB},
+    puis \texttt{0000000B}), après \hex{\$43 = \%00100000} (première palette
+    des sprites) et \hex{\$40} = première entrée ($\mathit{offset} \times 16$
+    pour un sprite 4~bits) ; c'est aussi la disposition des fichiers
+    \code{.nxp} de 512~octets.
+\end{itemize}
+
+\code{decode\_pattern(bytes, four\_bit)} est le décodeur inverse (longueur 128
+ou 256, sinon \code{Corrupt}).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Vecteurs Spectrum Next (\code{reference\_vectors},
+    \fichier{native/next.rs} ; \code{identity\_palette},
+    \fichier{profiles/next.rs}).}
+  \label{tab:vec-next}
+  \begin{tabularx}{\linewidth}{@{}Xl@{}}
+    \toprule
+    Entrée & Octets attendus \\
+    \midrule
+    frame remplie de \hex{E3}, (0, 0) = \hex{1C}, (1, 0) = \hex{0F} ; 8~bits & 256 octets, \hex{1C 0F E3 …} \\
+    même frame en 4~bits & \code{Err} (index \hex{1C} > 15) \\
+    frame remplie de 3, (0, 0) = \hex{A}, (15, 15) = \hex{1} ; 4~bits & 128 octets, premier \hex{A3}, dernier \hex{31} \\
+    frame 8×8 & \code{Err} (16×16 imposé) \\
+    \code{encode\_palette(\&[HwColor(0b111\_000\_111), HwColor(0b000\_111\_010)])} & \hex{E3 01 1D 00} \\
+    \code{palette\_bytes(DEFAULT\_8BIT[0xE3])} & \hex{E3 01} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Lecture : en 4~bits, le premier octet réunit le pixel~0 (\hex{A}, quartet
+fort) et le pixel~1 transparent (3) ; le dernier, le pixel~14 transparent et
+le pixel~15 (\hex{1}). Dans la palette, le vert 9~bits \texttt{000 111 010}
+donne \texttt{000 111 01} = \hex{1D} et un 9\textsuperscript{e} bit nul.
+
+\paragraph{Attributs de sprite.} \code{asm::next\_attributes(sprite,
+four\_bit, palette\_offset) -> [u8; 5]} produit les cinq octets d'un sprite
+visible non agrandi, à envoyer sur le port \hex{\$57} : X[7:0] ; Y[7:0] ;
+\texttt{PPPP XM YM R X8} ; \texttt{V E N5..N0} ; \texttt{H N6 T XX YY Y8}
+(H~=~1 pour un motif 4~bits ; T~=~0, pas de sprite relatif ; miroirs, rotation
+et agrandissement à 0). Coordonnées dans la surface 320×256 : l'écran ULA
+commence en (32, 32). Valeurs calculées par la fonction (crate de vérification
+hors dépôt, section~\ref{sec:snippets}) :
+
+\begin{table}[htbp]
+  \centering
+  \caption{Exemples de \code{next\_attributes}.}
+  \label{tab:next-attrs}
+  \begin{tabularx}{\linewidth}{@{}Xl@{}}
+    \toprule
+    Appel & Octets \\
+    \midrule
+    8~bits, (32, 32), motif~1, offset~0 & \hex{20 20 00 C1 00} \\
+    8~bits, (40, 300), motif~63 (Y8 = 1) & \hex{28 2C 00 FF 01} \\
+    4~bits, (272, 208), motif~1, offset~2 (X8 = 1, N6 = 1) & \hex{10 D0 21 C0 C0} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Thomson : banques forme et couleur \code{.thm} (jalon~4)}
+\label{sec:thomson-format}
+
+Référence \code{[thomson-video]}. Module \fichier{native/thomson.rs},
+exporteurs \code{thomson-linear} et \code{thomson-asm} (ADR-024). La mémoire
+vidéo a deux banques (\enquote{forme} et \enquote{couleur}) de 40~octets par
+ligne, bit~7 = pixel de gauche. Une frame est encodée ligne par ligne, par
+\emph{unité} (octet d'écran, ou groupe de 4~pixels en bitmap~16) ; la
+fonction privée \code{thomson\_setup(machine, mode)} de \fichier{export.rs}
+choisit le format, la cible et la valeur de \hex{\$E7DC} :
+
+\begin{table}[htbp]
+  \centering
+  \caption{Formats Thomson (\code{native::thomson::Format}) et réglages par mode.}
+  \label{tab:thomson-formats}
+  \footnotesize
+  \begin{tabularx}{\linewidth}{@{}p{3.5cm}lllX@{}}
+    \toprule
+    Mode & \code{Format} & Unité & Octets & Contenu par unité \\
+    \midrule
+    \code{mo5/sw-attr8x1} & \code{Attr(Mo5)} & 8 px & 4 & masque, forme, couleur, conserver \\
+    \code{to7/sw-attr8x1-to770} & \code{Attr(To770)} & 8 px & 4 & idem \\
+    \code{to7/sw-attr8x1-to7} & \code{Attr(To7)} & 8 px & 4 & idem (index $\le$ 7) \\
+    \code{to8/sw-attr8x1} & \code{Attr(To770)} & 8 px & 4 & idem ; \hex{\$E7DC = \$00} \\
+    \code{to8/sw-bitmap4} & \code{Bitmap4} & 8 px & 3 & masque, forme, couleur ; \hex{\$E7DC = \$21} \\
+    \code{to8/sw-bitmap16} & \code{Bitmap16} & 4 px & 4 & masque forme, forme, masque couleur, couleur ; \hex{\$E7DC = \$7B} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{description}[style=nextline]
+  \item[Attributs 8×1] banque forme : \code{écran = (écran AND masque) OR
+    forme}, masque à 1 = pixel \emph{transparent} ; banque couleur,
+    \textbf{seulement si masque $\neq$ \hex{\$FF}} : \code{écran = (écran AND
+    conserver) OR couleur}. Dans un groupe à deux couleurs opaques, la plus
+    petite est le fond, la plus grande la forme, et \code{conserver} vaut 0 ;
+    dans un groupe à une seule couleur, elle devient la forme et
+    \code{conserver} = \code{AttrLayout::fond\_bits()} (\hex{\$0F} sur MO5,
+    \hex{\$87} sur TO) garde la couleur de fond de l'écran ; un groupe vide
+    donne \hex{FF 00 00 FF} et ne touche pas la banque couleur. Plus de deux
+    couleurs : \code{NotCompliant} (\enquote{groupe 8×1 (octet $u$, ligne
+    $y$)}).
+  \item[Octet couleur] \code{AttrLayout::byte(forme, fond)} : MO5
+    \texttt{forme <{}< 4 | fond} (\texttt{P B V R} dans chaque quartet) ;
+    TO7/70 et TO8 \texttt{/P\textsubscript{fond} /P\textsubscript{forme}
+    B V R\textsubscript{forme} B V R\textsubscript{fond}} (bit~P inversé :
+    1 = couleur saturée) ; TO7 : même disposition, bits P écrits à 1 (mémoire
+    couleur de 6~bits). \code{decode} est l'inverse.
+  \item[Bitmap~4] par octet : masque (1 = transparent), forme, couleur ; pixel
+    = bit forme × 2 + bit couleur ; le masque sert aux deux banques.
+  \item[Bitmap~16] par groupe de 4~pixels : pixels 0 et 1 = quartets fort et
+    faible de l'octet forme, pixels 2 et 3 = ceux de l'octet couleur ; un
+    quartet de masque \hex{F} par pixel transparent.
+  \item[Palette TO8] (\code{.pal}) : deux octets par registre
+    (\code{ef9369\_bytes} : \texttt{(V <{}< 4) | R}, puis \texttt{B}), à
+    écrire dans \hex{\$E7DA} après \hex{\$E7DB = 0} (adresse
+    auto-incrémentée) ; index logique $i$ → registre $i$.
+\end{description}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Vecteurs Thomson (\code{attribute\_vectors}, \code{bitmap\_vectors},
+    \fichier{native/thomson.rs} ; \code{palettes}, \fichier{profiles/thomson.rs}).}
+  \label{tab:vec-thomson}
+  \begin{tabularx}{\linewidth}{@{}Xl@{}}
+    \toprule
+    Entrée (8 pixels, \enquote{--} = transparent) & Octets attendus \\
+    \midrule
+    MO5 : 9, 2, 9, --, --, 2, 2, 9 & \hex{18 A1 92 00} \\
+    MO5 : 5, puis 7 pixels transparents & \hex{7F 80 50 0F} \\
+    MO5 : 8 pixels transparents & \hex{FF 00 00 FF} \\
+    MO5 : 1, 2, 3, -- \dots & \code{Err} (3 couleurs) \\
+    \code{AttrLayout::To770.byte(9, 2)} ; \code{decode} de cet octet & \hex{8A} ; (9, 2) \\
+    \code{AttrLayout::To7.byte(5, 3)} & \hex{EB} \\
+    bitmap~4 : 3, 2, 1, 0, --, --, --, -- & \hex{0F C0 A0} \\
+    bitmap~4 : huit pixels d'index 4 & \code{Err} (index 4 > 3) \\
+    bitmap~16 (4 pixels) : \hex{A}, --, \hex{3}, \hex{F} & \hex{0F A0 00 3F} \\
+    \code{ef9369\_bytes(0xA3B)} & \hex{3B 0A} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Lecture du premier vecteur : pixels 3 et 4 transparents → masque
+\texttt{0001 1000} = \hex{18} ; la forme est la plus grande couleur (9), en
+pixels 0, 2 et 7 → \texttt{1010 0001} = \hex{A1} ; octet couleur MO5
+\texttt{9 <{}< 4 | 2} = \hex{92} ; \code{conserver} = 0 (deux couleurs). Dans
+\hex{8A} = \texttt{1000 1010} (TO7/70, forme~9 pastel, fond~2 saturé) : bit~7
+= /P du fond = 1, bit~6 = /P de la forme = 0, \texttt{001} = rouge, \texttt{010}
+= vert.
+
+Il n'y a \textbf{pas de décodeur de frame} Thomson dans \crate{sprite-formats}
+(seul \code{AttrLayout::decode} inverse l'octet couleur) : le modèle des
+banques de \fichier{sprite-verify/src/thomson.rs} (\code{draw}, \code{pixel})
+en tient lieu dans la vérification en émulateur, et le test
+\code{model\_decodes\_fill} le contrôle.
+
 \subsection{PC moderne : données brutes}
 \label{sec:pc-format}
 
@@ -974,12 +1244,14 @@ en tête des exporteurs de son mode est converti en code sans autre travail.
 \label{sec:asm}
 
 Le module \fichier{crates/sprite-formats/src/asm.rs} contient les routines
-d'affichage (constantes de source sjasmplus) et les générateurs de programmes
-d'exemple complets. Depuis le jalon~3 (ADR-021), chaque exporteur
-\enquote{assembleur} fournit un programme d'exemple qui s'assemble en un
-fichier exécutable par la machine ou l'émulateur (\code{.sna}, \code{.cpr},
-\code{.rom}, \code{.sbt}), et \crate{sprite-verify} exécute \emph{le même
-générateur} : ce que l'utilisateur reçoit est exactement ce qui a été vérifié.
+d'affichage (constantes de source sjasmplus pour le Z80, vasm pour le 68000 ;
+fonction génératrice pour le 6809) et les générateurs de programmes d'exemple
+complets. Depuis le jalon~3 (ADR-021), chaque exporteur \enquote{assembleur}
+fournit un programme d'exemple qui s'assemble en un fichier exécutable par la
+machine ou l'émulateur (\code{.sna}, \code{.cpr}, \code{.rom}, \code{.sbt},
+et au jalon~4 \code{.prg}, \code{.nex}, cartouche Thomson \code{.rom}), et
+\crate{sprite-verify} exécute \emph{le même générateur} : ce que
+l'utilisateur reçoit est exactement ce qui a été vérifié.
 
 \begin{table}[htbp]
   \centering
@@ -1000,6 +1272,15 @@ générateur} : ce que l'utilisateur reçoit est exactement ce qui a été véri
     \code{msx2\_example\_rom(pat, col, pal, rom, backdrop: u8, sprites: \&[(u8, u8, u8)]) -> String} & cartouche \code{.rom} 16~Ko & \code{msx2-rom} \\
     \code{SAM\_DRAW\_MASKED: \&str} & \code{sam\_draw\_masked}, \code{sam\_scr\_addr} & \code{sam-asm} \\
     \code{sam\_example\_sbt(data, palette, sbt, fill: u8, width\_bytes: u8, height: u8, positions: \&[(u8, u8)]) -> String} & fichier \code{.sbt} chargé en \hex{\&8000} (\code{OUTPUT}) & \code{sam-asm} \\
+    \midrule
+    \multicolumn{3}{@{}l}{\emph{Jalon 4}} \\
+    \code{ST\_DRAW\_MASKED: \&str} & \code{st\_draw\_masked} (68000, vasm) & \code{atari-asm} \\
+    \code{st\_example\_prg(e: \&StExample<'\_>) -> String} & \code{.prg} GEMDOS (\code{-Ftos}) & \code{atari-asm} \\
+    \code{next\_attributes(s: NextSprite, four\_bit: bool, palette\_offset: u8) -> [u8; 5]} & attributs d'un sprite & \code{next-nex} \\
+    \code{next\_example\_nex(e: \&NextExample<'\_>) -> String} & \code{.nex} (\code{SAVENEX}, \code{-{}-zxnext}) & \code{next-nex} \\
+    \code{thomson\_draw\_routine(target: ThomsonTarget, format: Format) -> String} & \code{th\_draw\_attr}, \code{th\_draw\_bm4} ou \code{th\_draw\_bm16} (6809) & \code{thomson-asm} \\
+    \code{thomson\_example\_rom(e: \&ThomsonExample<'\_>) -> String} & cartouche MEMO5 ou MEMO7 & \code{thomson-asm} \\
+    \code{memo7\_checksum(header: \&[u8; 26]) -> u8} & octet de contrôle \hex{\$001A} & \code{thomson-asm} \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -1009,10 +1290,14 @@ inclus par \code{INCBIN} ou produits). \code{CpcExample<'a>} regroupe
 \code{data}, \code{sna}, \code{mode} (0--2), \code{inks} (codes Gate Array
 \hex{\&40 + n} des encres), \code{fill}, \code{width\_bytes}, \code{height} et
 \code{positions} (ligne, colonne d'octet) ; \code{MsxSprite = (u8, u8, u8, u8)}
-est (x, y, numéro de motif, couleur 1--15). Tous les programmes coupent les
-interruptions et finissent par une boucle infinie (ou \code{DI : HALT} sur le
-SAM) : ce sont des démonstrations, pas des routines à appeler depuis un
-programme existant.
+est (x, y, numéro de motif, couleur 1--15). Les structures du jalon~4
+(\code{StExample}, \code{NextExample}, \code{NextSprite},
+\code{ThomsonExample}) sont décrites figure~\ref{fig:jalon4-classes}. Tous
+les programmes coupent les interruptions et finissent par une boucle infinie
+(ou \code{DI : HALT} sur le SAM), sauf le programme Atari livré à
+l'utilisateur (\code{wait\_key: true}), qui attend une touche puis restaure
+la palette et la résolution et rend la main à TOS : ce sont des
+démonstrations, pas des routines à appeler depuis un programme existant.
 
 \subsection{Spectrum : \code{zx\_draw\_masked} (jalon~2)}
 
@@ -1198,6 +1483,223 @@ mémoire normale (LMPR = \hex{\&1F}), affichage (VMPR = \hex{\&64} : MODE~4,
 page~4), bordure~0, puis \code{DI : HALT}. SimCoupe charge et lance
 directement un fichier \code{.sbt} passé en argument.
 
+\subsection{Atari ST/STE : \code{st\_draw\_masked} (jalon~4)}
+\label{sec:asm-st}
+
+Exporteur \code{atari-asm} : \fichier{st\_draw.s} (constante
+\code{ST\_DRAW\_MASKED}), \code{base.stp} (première frame), \code{base.pal} et
+\fichier{exemple.s}. C'est la première routine non Z80 du dépôt.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Contrat de la routine \code{st\_draw\_masked} (commentaire d'en-tête de \code{ST\_DRAW\_MASKED}).}
+  \label{tab:asm-st}
+  \small
+  \begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    Élément & Valeur \\
+    \midrule
+    CPU, assembleur & Motorola 68000 ; vasm \code{vasmm68k\_mot} (syntaxe Motorola), testé avec vasm 1.9a \cite{vasm} \\
+    Machine & Atari ST/STE, basse ou moyenne résolution (160 octets par ligne) \\
+    Données & une frame \code{atari-planar} : par groupe de 16 pixels, masque puis un mot par plan \\
+    Entrée & \code{a0} = données, \code{a1} = base de l'écran (XBIOS \code{Physbase}), \code{d0} = $x$ (0--319 ou 0--639, au \textbf{pixel} près), \code{d1} = $y$, \code{d2} = largeur en groupes de 16, \code{d3} = hauteur, \code{d4} = nombre de plans (4 ou 2) \\
+    Effet & \code{écran = (écran AND NOT masque) OR plan}, après décalage de $x \bmod 16$ bits sur 32 bits \\
+    Registres & tous préservés (\code{movem.l d0-d7/a0-a3}) \\
+    Hypothèses & sprite entièrement à l'écran ; 16 pixels de marge à droite si $x \bmod 16 \neq 0$ (le mot bas déborde d'une colonne) ; aucun découpage \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+ADR-022 justifie le décalage \emph{à l'exécution} : des copies prédécalées
+multiplieraient les données par 16. Chaque mot (masque ou plan) est placé dans
+le mot haut d'un registre de 32~bits (\code{swap}), décalé de
+\code{d0}~=~$x \bmod 16$ bits vers la droite (\code{lsr.l}) ; le mot haut du
+résultat va dans la colonne de 16~pixels courante, le mot bas dans la suivante
+(figure~\ref{fig:st-shift}). Le masque est complémenté (\code{not.l}) pour
+donner les bits d'écran à conserver.
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/fig-st-shift.tex}}
+  \caption[Décalage de \code{st\_draw\_masked}]{\code{st\_draw\_masked} : un
+    mot de masque décalé de $x \bmod 16$ bits sur 32~bits se répartit entre la
+    colonne courante (mot haut) et la suivante (mot bas) ; exemple $x = 37$,
+    masque \hex{\$E001} du vecteur de la table~\ref{tab:vec-atari}
+    (\fichier{crates/sprite-formats/src/asm.rs}).}
+  \label{fig:st-shift}
+\end{figure}
+
+\begin{lstlisting}[language={},caption={[Boucles de \code{st\_draw\_masked}]Boucles de
+  \code{st\_draw\_masked} (\fichier{crates/sprite-formats/src/asm.rs}, constante
+  \code{ST\_DRAW\_MASKED}).},label={lst:asm-st}]
+.ligne: move.l  a1,a2
+        move.w  d2,d5
+.groupe:
+        moveq   #0,d1
+        move.w  (a0)+,d1        ; masque (1 = opaque)
+        swap    d1
+        lsr.l   d0,d1
+        not.l   d1              ; bits à conserver
+        move.w  d4,d7
+.plan:  moveq   #0,d6
+        move.w  (a0)+,d6
+        swap    d6
+        lsr.l   d0,d6           ; d6 = [haut][bas]
+        swap    d1
+        and.w   d1,(a2)
+        swap    d6
+        or.w    d6,(a2)
+        swap    d1
+        and.w   d1,0(a2,a3.w)
+        swap    d6
+        or.w    d6,0(a2,a3.w)
+        addq.l  #2,a2
+        dbf     d7,.plan
+        dbf     d5,.groupe
+        lea     160(a1),a1
+        dbf     d3,.ligne
+\end{lstlisting}
+
+Avant ces boucles, la routine calcule \code{a1 += 160·y + (x >{}> 4)·plans·2}
+(\code{mulu}), garde \code{d0 = x \& 15}, place le pas entre deux colonnes
+(\code{plans·2}) dans \code{a3} et décrémente les compteurs pour
+\code{dbf}. Comme les plans d'un groupe sont contigus, \code{addq.l \#2,a2}
+passe au plan suivant puis, après le dernier plan, au groupe suivant.
+
+\code{st\_example\_prg} produit un programme GEMDOS (section \code{text},
+\code{data}, \code{bss}) : sauvegarde de la résolution (XBIOS \code{Getrez},
+4) et des 16 couleurs (\code{Setcolor(n, -1)}, 7), passage dans la résolution
+voulue (\code{Setscreen(-1, -1, rez)}, 5), palette (\code{Setpalette}, 6, prise
+en compte à la VBL), base de l'écran (\code{Physbase}, 2), remplissage des
+32\,000 octets par les deux mots longs \code{fill}, un appel de
+\code{st\_draw\_masked} par position, puis, si \code{wait\_key}, attente d'une
+touche (GEMDOS \code{Cnecin}), restauration de la palette et de la résolution
+et \code{Pterm0} ; sinon boucle infinie (variante utilisée par
+\crate{sprite-verify}). L'exporteur affiche la première frame en (37, 20) sur
+un fond de couleur~0 ; vasm l'assemble par \code{vasmm68k\_mot -Ftos -o
+exemple.prg exemple.s}.
+
+\subsection{Spectrum Next : programme \code{.nex} (jalon~4)}
+\label{sec:asm-next}
+
+Le Next affichant les sprites en matériel, \code{next-nex} n'a pas de routine
+d'affichage : \code{next\_example\_nex} programme directement le circuit.
+Le programme (\code{DEVICE ZXSPECTRUMNEXT}, \code{ORG \$8000}) : \code{di},
+pile en \hex{\$BFF0}, bordure (\code{out (\$FE)}), écran ULA effacé et
+attributs unis de la couleur de bordure ; palette des sprites : NextReg
+\hex{\$43 = \%00100000} (édition et affichage de la première palette des
+sprites), \hex{\$40} = première entrée ($\mathit{offset} \times 16$ en
+4~bits), puis deux octets par entrée dans \hex{\$44} (boucle \code{djnz},
+256 entrées codées par \code{b = 0}) ; transparence \hex{\$4B = \$E3} ;
+motifs à partir du motif~0 (port \hex{\$303B}, puis octets sur \hex{\$5B}) ;
+attributs à partir du sprite~0 (\code{otir} sur le port \hex{\$57}, cinq octets
+par sprite, \code{next\_attributes}) ; NextReg \hex{\$15 = \%00000001}
+(sprites visibles, ordre SLU, pas sur la bordure) ; boucle infinie. Les
+directives \code{SAVENEX OPEN}, \code{CORE 3, 0, 0}, \code{CFG}, \code{BANK 5, 2,
+0} et \code{CLOSE} de sjasmplus écrivent le fichier \code{.nex} ; le test
+\code{next\_example\_assembles} vérifie l'en-tête \texttt{"Next"}.
+L'exporteur affiche jusqu'à 12 frames sur deux rangées de six, à partir de
+(40, 48) par pas de 40, la palette étant écrite à l'entrée~0 ; le sprite de
+numéro le plus élevé est devant.
+
+\subsection{Thomson : routine 6809 et cartouches (jalon~4)}
+\label{sec:asm-thomson}
+
+Exporteur \code{thomson-asm} : \fichier{th\_draw.s}, \code{base.thm}
+(première frame), \fichier{exemple.s} et, pour le TO8, \code{base.pal}. La
+routine n'est pas une constante mais le résultat de
+\code{thomson\_draw\_routine(target, format)}, car l'adresse du registre de
+banque (\hex{\$A7C0} sur MO5, \hex{\$E7C3} sur TO ; bit~0 = 1 : forme) et les
+décalages des octets dans une unité dépendent de la cible et du format.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Contrat des routines Thomson (\code{thomson\_draw\_routine}).}
+  \label{tab:asm-thomson}
+  \small
+  \begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    Élément & Valeur \\
+    \midrule
+    CPU, assembleur & Motorola 6809 ; vasm \code{vasm6809\_oldstyle} (testé avec vasm 1.9a) \\
+    Nom & \code{th\_draw\_attr} (4 octets par unité), \code{th\_draw\_bm4} (3), \code{th\_draw\_bm16} (4) \\
+    Entrée & \code{X} = données d'une frame, \code{Y} = adresse écran du coin supérieur gauche (base + 40 × ligne + colonne ; base \hex{\$0000} sur MO5, \hex{\$4000} sur TO), \code{A} = largeur en unités (octets, ou groupes de 4~pixels en bitmap~16), \code{B} = hauteur \\
+    Passe 1 & banque forme : \code{écran = (écran AND masque) OR forme} \\
+    Passe 2 & banque couleur : \code{écran = (écran AND masque2) OR donnée2} ; en attributs, unité sautée si le masque vaut \hex{\$FF} \\
+    Registres & \code{D}, \code{X}, \code{Y} préservés (\code{pshs}/\code{puls}) ; la banque forme est laissée active \\
+    Granularité & 8~pixels (attributs, bitmap~4) ou 4~pixels (bitmap~16) ; aucun découpage \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+ADR-024 explique les \textbf{deux passes} : changer de banque exige une
+lecture-modification-écriture du registre ; en traitant toute la forme puis
+toute la couleur, la routine ne bascule que deux fois par sprite (plus le
+retour final à la banque forme). Les décalages \code{masque2}/\code{donnée2}
+valent (3, 2) en attributs (\code{conserver}, \code{couleur}), (0, 2) en
+bitmap~4 (le masque sert aux deux banques) et (2, 3) en bitmap~16. Extrait
+de la passe~2 pour les attributs :
+
+\begin{lstlisting}[language={},caption={[Passe couleur de \code{th\_draw\_attr}]Passe couleur de
+  \code{th\_draw\_attr} (sortie de \code{thomson\_draw\_routine(To, Attr(\_))},
+  \fichier{crates/sprite-formats/src/asm.rs}).},label={lst:asm-thomson}]
+th_draw_attr_o2:
+        lda     ,x
+        cmpa    #$FF            ; groupe entièrement transparent
+        beq     th_draw_attr_s2
+        lda     ,y
+        anda    3,x
+        ora     2,x
+        sta     ,y
+th_draw_attr_s2:
+        leay    1,y
+        leax    4,x
+        decb
+        bne     th_draw_attr_o2
+\end{lstlisting}
+
+\paragraph{Cartouches.} \code{thomson\_example\_rom} produit :
+\begin{itemize}
+  \item \textbf{MO5} (MEMO5) : code en \hex{\$B000}, vecteur de démarrage
+    \hex{\$EFFE} = \code{start} ; image de 16~Ko (\hex{\$B000}--\hex{\$EFFF}) ;
+  \item \textbf{TO7, TO7/70, TO8} (MEMO7) : en-tête en \hex{\$0000} : nom
+    \texttt{" SPRITES"} (dcmoto exige un espace en tête) terminé par
+    \hex{\$04}, \hex{\$A5A5} en \hex{\$0018} (démarrage automatique sur TO7/70
+    et TO8 à froid), octet de contrôle en \hex{\$001A} =
+    \code{memo7\_checksum} $= (\hex{\$55} + \sum_{\hex{\$0000}}^{\hex{\$0019}}
+    \mathit{octet}) \bmod 256$, entrées à chaud et à froid en \hex{\$001C} et
+    \hex{\$001E} ; image complétée à 16~Ko par \hex{\$FF}. Pour cet en-tête,
+    l'octet de contrôle vaut \hex{\$ED} (crate de vérification hors dépôt) ;
+  \item corps : interruptions masquées (\code{orcc \#\$50}), pile en
+    \hex{\$9F00} ; TO8 : palette EF9369 (\code{clr \$E7DB}, puis les octets
+    de \code{.pal} dans \hex{\$E7DA}) et mode (\hex{\$E7DC}) ; remplissage des
+    deux banques (8000~octets chacune) ; appels de la routine ; boucle infinie.
+\end{itemize}
+
+\begin{attention}[Défaut révélé par l'émulateur : adressage direct]
+Le code d'une cartouche TO commence en \hex{\$0000} ; vasm choisit l'adressage
+\emph{direct} (page DP) pour une étiquette située sous \hex{\$0100}. Or le
+moniteur des TO ne laisse pas DP à 0 : \code{jsr th\_draw\_attr} sautait
+ailleurs. Les appels du programme d'exemple forcent donc l'adressage étendu
+(\code{jsr >étiquette}, commentaire \enquote{adressage étendu forcé (DP non
+nul sur TO)}). Ni l'assemblage ni les tests unitaires ne voyaient ce défaut ;
+seule l'exécution dans dcmoto l'a montré (ADR-024).
+\end{attention}
+
+L'exporteur affiche la première frame en ligne~40, colonne~4 (en unités), sur
+un fond de couleur~0 (octets de fond \hex{00} dans les deux banques).
+\code{thomson\_examples\_assemble} assemble les six modes avec
+\code{vasm6809\_oldstyle -Fbin} et vérifie la taille (16\,384~octets), le
+vecteur \hex{\$B000} en fin d'image MO5, \hex{A5 A5} et l'octet de contrôle
+des cartouches MEMO7.
+
+\begin{remarque}[TO7 d'origine]
+Le programme du TO7 8~couleurs est produit et assemblé, mais sur le TO7 la
+cartouche ne démarre qu'après la touche~1 du menu : la vérification en
+émulateur n'a pas pu l'exécuter (section~\ref{sec:verify-thomson}) et le mode
+\code{sw-attr8x1-to7} reste \code{TestedByVectors} (\code{status\_for}).
+\end{remarque}
+
 \subsection{Cartouches d'exemple MSX1, MSX2 et CPC Plus (jalon~3)}
 
 Ces trois exporteurs n'ont pas de routine réutilisable : leurs programmes
@@ -1229,7 +1731,10 @@ programment directement le circuit vidéo puis copient les données exportées.
     d'agrandissement en \hex{\&6004}, écrit en dernier.
 \end{description}
 
-\paragraph{Assemblage vérifié par les tests.} \code{example\_programs\_assemble}
+\subsection{Assemblage vérifié par les tests}
+\label{sec:asm-tests}
+
+\code{example\_programs\_assemble}
 (\fichier{export.rs}) exécute \code{run\_export} pour \code{cpc-asm}
 (\code{cpc/sw-mode0}), \code{cpcplus-cpr} (\code{hw-sprite-x2}),
 \code{msx1-rom}, \code{msx2-rom} et \code{sam-asm}, écrit les fichiers, lance
@@ -1241,7 +1746,17 @@ ajoutent \code{zx\_asm\_export\_assembles}, et dans \fichier{asm.rs}
 \code{msx1\_rom\_assembles\_with\_sjasmplus} (ROM de 16\,384 octets). Ces tests
 passent sans rien vérifier si \code{sjasmplus} est absent
 (section~\ref{sec:outils-externes}) ; il était installé (1.21) lors de la
-mesure du chapitre~\ref{chap:tests}. L'exécution réelle relève de
+mesure du chapitre~\ref{chap:tests}. Au jalon~4 s'ajoutent, dans
+\fichier{export.rs} : \code{atari\_example\_assembles} (\code{atari-asm}
+pour \code{atari-st/sw-low} et \code{atari-ste/sw-med}, \code{vasmm68k\_mot
+-quiet -Ftos}, en-tête GEMDOS \hex{60 1A} vérifié ; vasm cherché dans la
+variable \code{VASM}, le \code{PATH} puis \fichier{\textasciitilde/Logiciels/vbcc/bin/}),
+\code{next\_example\_assembles} (\code{next-nex} en 8 et 4~bits,
+\code{sjasmplus -{}-zxnext}, en-tête \texttt{"Next"}) et
+\code{thomson\_examples\_assemble} (\code{thomson-asm} pour les six modes,
+\code{vasm6809\_oldstyle} cherché dans \code{VASM6809} puis
+\fichier{\textasciitilde/Logiciels/vbcc/bin/}). Les trois assembleurs étaient installés
+lors de la mesure (vasm 1.9a, sjasmplus 1.21). L'exécution réelle relève de
 \crate{sprite-verify}.
 
 \section{Procédure : ajouter un exporteur}
@@ -1360,7 +1875,10 @@ module de \fichier{asm.rs} et tableau~\ref{tab:asm-contract}), de vérifier
 l'assemblage par un test lorsque l'assembleur est installé (comme
 \code{example\_assembles\_with\_sjasmplus} ; pour un programme d'exemple
 d'exporteur, ajouter une ligne au tableau de
-\code{example\_programs\_assemble}), de fournir un programme d'exemple complet
+\code{example\_programs\_assemble}, ou, pour un autre assembleur, un test
+dédié comme \code{atari\_example\_assembles} ou
+\code{thomson\_examples\_assemble}, qui contrôle aussi l'en-tête du
+binaire produit), de fournir un programme d'exemple complet
 produit par un générateur de \fichier{asm.rs} réutilisé tel quel par
 \crate{sprite-verify} (ADR-021) et, avant tout statut
 \code{EmulatorVerified}, de l'exécuter dans un émulateur avec un modèle de

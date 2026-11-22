@@ -1669,7 +1669,7 @@ impl Exporter for AtariAsm {
          groupes de 16, d3 = hauteur, d4 = nombre de plans ; registres préservés ; décalage de x mod 16 \
          à l'exécution. exemple.s : programme GEMDOS (vasmm68k_mot -Ftos -o exemple.prg exemple.s) qui \
          règle la résolution et la palette par XBIOS, affiche la première frame, attend une touche et \
-         restaure l'état initial. Vérifié dans Hatari 2.4.1 (ST, TOS 1.02, disquette AUTO)."
+         restaure l'état initial. Vérifié dans Hatari 2.4.1 (ST avec TOS 1.02, STE avec TOS 2.06, disquette AUTO)."
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         AtariPlanar.supports(machine, mode)

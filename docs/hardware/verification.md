@@ -9,7 +9,7 @@
 > Date de la passe de vérification : **2026-11-22**. Méthode : recherche
 > documentaire (manuels techniques, wikis de référence, datasheets),
 > confrontation des sources, puis tests de conformité dans le code. Les
-> vérifications en émulateur (jalons 2 et 3) sont décrites en fin de
+> vérifications en émulateur (jalons 2 à 4) sont décrites en fin de
 > document ; aucune vérification sur matériel réel n'a encore été faite.
 
 Légende des niveaux de confiance : **haute** (plusieurs sources concordantes
@@ -337,11 +337,11 @@ Décision : seul MODE 4 est éditable ; MODE 1–3 restent « prévus »
 positions de la routine `sam_draw_masked` sont des colonnes d'octets
 (granularité 2 pixels).
 
-## Vérifications en émulateur (jalons 2 et 3)
+## Vérifications en émulateur (jalons 2 à 4)
 
 L'outil `sprite-verify` (`cargo run -p sprite-verify -- <cible>`, cibles
 `spectrum`, `c64`, `cpc`, `cpcplus`, `msx1`, `msx2`, `msx2-or`, `sam`,
-`amiga` ou `all`) exécute les exports dans de vrais émulateurs et compare
+`amiga`, `atari`, `next`, `thomson` ou `all`) exécute les exports dans de vrais émulateurs et compare
 l'écran pixel par pixel (ou octet par octet) à un modèle indépendant de
 l'écran attendu. Chaque vérification contrôle aussi que les données
 exportées redonnent le dessin (« dessin ↔ données »). Fichiers, captures et

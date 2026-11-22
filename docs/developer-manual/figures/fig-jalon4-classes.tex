@@ -1,0 +1,112 @@
+% Types publics ajoutés au jalon 4 (crates/sprite-formats/src/native/thomson.rs,
+% asm.rs, export.rs ; crates/sprite-hardware/src/profiles/{atari,next,thomson}.rs)
+% et leurs relations.
+\begin{tikzpicture}
+  % --- native::thomson -------------------------------------------------------
+  \node[umlenum, text width=4.8cm, anchor=north west] (fmt) at (0,0) {%
+    {\tiny«enum», Copy, Eq}\\\textbf{native::thomson::Format}\nodepart{second}%
+    Attr(AttrLayout)\quad{\tiny// attributs 8×1}\\
+    Bitmap4\quad{\tiny// TO8 \$E7DC = \$21}\\
+    Bitmap16\quad{\tiny// TO8 \$E7DC = \$7B}\\[2pt]
+    \textit{+ stride() -> usize}\quad{\tiny// 4, 3, 4}\\
+    \textit{+ pixels\_per\_unit() -> u32}\quad{\tiny// 8, 8, 4}};
+  \node[umlenum, text width=4.9cm, anchor=north west] (lay) at (5.7,0) {%
+    {\tiny«enum», Copy, Eq}\\\textbf{native::thomson::AttrLayout}\nodepart{second}%
+    Mo5\quad{\tiny// forme << 4 | fond}\\
+    To770\quad{\tiny// /P fond, /P forme, BVR, BVR}\\
+    To7\quad{\tiny// idem, bits P à 1 (8 couleurs)}\\[2pt]
+    \textit{+ byte(forme, fond) -> u8}\\
+    \textit{+ fond\_bits() -> u8}\quad{\tiny// \$0F ou \$87}\\
+    \textit{+ decode(u8) -> (u32, u32)}};
+  \node[draw, fill=white, font=\scriptsize\ttfamily, align=left, anchor=north west, text width=4.7cm]
+    (tfns) at (11.6,0) {%
+    native::thomson::encode\_frame(\\
+    \hspace*{1em}\&Frame, Format, Transparency)\\
+    \hspace*{1em}-> Result<Vec<u8>, FormatError>\\[3pt]
+    {\rmfamily\tiny aucun décodeur de frame : le modèle des banques de \texttt{sprite-verify}
+    (\texttt{draw}, \texttt{pixel}) en tient lieu}};
+
+  % --- asm : Thomson ---------------------------------------------------------
+  \node[umlenum, text width=4.0cm, anchor=north west] (tgt) at (0,-3.9) {%
+    {\tiny«enum», Copy, Eq}\\\textbf{asm::ThomsonTarget}\nodepart{second}%
+    Mo5\quad{\tiny// écran \$0000, banque \$A7C0}\\
+    To\quad{\tiny// écran \$4000, banque \$E7C3}};
+  \umlclass[text width=6.0cm, anchor=north west, at={(5.0,-3.9)}]{tex}{asm::ThomsonExample<'a>}{%
+    + target : ThomsonTarget\\
+    + format : Format\\
+    + data, rom : \&'a str\\
+    + units, height : u8\\
+    + to8 : Option<(u8, \&'a str, usize)>\\
+    \hspace*{1em}{\tiny// (\$E7DC, fichier .pal, octets)}\\
+    + fill : (u8, u8)\quad{\tiny// fonds forme, couleur}\\
+    + positions : \&'a [(u8, u8)]\quad{\tiny// (ligne, unité)}}{%
+    thomson\_example\_rom(\&ThomsonExample)\\
+    thomson\_draw\_routine(ThomsonTarget, Format)\\
+    memo7\_checksum(\&[u8; 26]) -> u8}
+  \node[draw, fill=traithead, rounded corners=1pt, font=\scriptsize\ttfamily, align=left,
+        anchor=north west, text width=4.7cm] (thexp) at (11.6,-3.9) {%
+    {\rmfamily\tiny«Exporter»}\\
+    ThomsonLinear ("thomson-linear")\\
+    ThomsonAsm ("thomson-asm")\\[2pt]
+    {\rmfamily\tiny fonction privée :}\\
+    thomson\_setup(machine, mode)\\
+    \hspace*{1em}-> Option<(Format,\\
+    \hspace*{2em}ThomsonTarget, Option<u8>)>\\[2pt]
+    {\rmfamily\tiny status\_for : TestedByVectors pour \texttt{sw-attr8x1-to7}}};
+
+  % --- asm : Atari et Next ---------------------------------------------------
+  \umlclass[text width=4.8cm, anchor=north west, at={(0,-9.2)}]{stx}{asm::StExample<'a>}{%
+    + data, palette, prg : \&'a str\\
+    + rez : u8\quad{\tiny// 0 basse, 1 moyenne}\\
+    + planes : u8\quad{\tiny// 4 ou 2}\\
+    + groups, height : u16\\
+    + fill : [u32; 2]\quad{\tiny// motif de fond}\\
+    + positions : \&'a [(u16, u16)]\\
+    + wait\_key : bool}{%
+    ST\_DRAW\_MASKED : \&str\\
+    st\_example\_prg(\&StExample) -> String}
+  \umlclass[text width=5.3cm, anchor=north west, at={(5.7,-9.2)}]{nex}{asm::NextExample<'a>}{%
+    + patterns, palette, nex : \&'a str\\
+    + pattern\_bytes : usize\\
+    + palette\_entries : usize\\
+    + four\_bit : bool\\
+    + palette\_offset : u8\quad{\tiny// entrée offset × 16}\\
+    + sprites : \&'a [NextSprite]\\
+    + border : u8}{%
+    next\_example\_nex(\&NextExample) -> String}
+  \umlclass[text width=4.7cm, anchor=north west, at={(11.6,-9.2)}]{nsp}{asm::NextSprite}{%
+    + x, y : u16\quad{\tiny// surface 320×256}\\
+    + pattern : u8\quad{\tiny// 0–63 ou 0–127}}{%
+    next\_attributes(NextSprite,\\
+    \hspace*{1em}four\_bit, palette\_offset)\\
+    \hspace*{1em}-> [u8; 5]}
+  \node[draw, fill=traithead, rounded corners=1pt, font=\scriptsize\ttfamily, align=left,
+        anchor=north west, text width=4.8cm] (atexp) at (0,-13.9) {%
+    {\rmfamily\tiny«Exporter»}\\
+    AtariPlanar ("atari-planar")\\
+    AtariAsm ("atari-asm")};
+  \node[draw, fill=traithead, rounded corners=1pt, font=\scriptsize\ttfamily, align=left,
+        anchor=north west, text width=5.3cm] (nxexp) at (5.7,-13.9) {%
+    {\rmfamily\tiny«Exporter»}\\
+    NextSprites ("next-sprites")\\
+    NextNex ("next-nex")\quad{\rmfamily\tiny appelle NextSprites}};
+  \node[draw, fill=white, font=\scriptsize\ttfamily, align=left, anchor=north west, text width=4.7cm]
+    (hwfns) at (11.6,-12.2) {%
+    {\rmfamily\tiny sprite\_hardware::profiles :}\\
+    atari::hardware\_word(u32, bool)\\
+    \hspace*{1em}-> u16\\
+    next::palette\_bytes(u32) -> [u8; 2]\\
+    thomson::ef9369\_bytes(u32)\\
+    \hspace*{1em}-> [u8; 2]\\
+    thomson::rgb4(r, g, b) -> u32\quad{\rmfamily\tiny const}};
+
+  % --- Relations ---------------------------------------------------------------
+  \draw[compose] (lay.west |- fmt.text) -- (fmt.east |- fmt.text);
+  \draw[uses] (tfns.west) -- (tfns.west -| lay.east);
+  \draw[assoc] (tex.west |- tgt.text) -- node[mult, below]{target} (tgt.east |- tgt.text);
+  \draw[assoc] ([xshift=0.35cm]tex.north west) |- node[mult, pos=0.3, right]{format} ([yshift=0.3cm]fmt.south east);
+  \draw[uses] (thexp.west |- tex.text) -- node[mult, below]{produit} (tex.east |- tex.text);
+  \draw[aggreg] (nsp.west |- nex.text) -- node[mult, below]{0..*} (nex.east |- nex.text);
+  \draw[uses] (atexp.north) -- node[mult, right]{\texttt{atari-asm}} (atexp.north |- stx.south);
+  \draw[uses] (nxexp.north) -- node[mult, right]{\texttt{next-nex}} (nxexp.north |- nex.south);
+\end{tikzpicture}

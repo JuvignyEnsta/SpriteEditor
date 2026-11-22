@@ -81,14 +81,18 @@ CPC) ; elles n'ont aucun effet sur les exports.
   \item \code{SizeRule::Fixed(size)} (C64 : 24×21 ou 12×21),
     \code{OneOf(list)} (MSX1 : 8×8 ou 16×16), \code{Aligned \{width\_multiple,
     max\}} (Spectrum, CPC : largeur multiple de 8, 2, 4 ou 8 pour un encodage
-    aligné octet) et \code{Any \{max\}} (PC : jusqu'à 4096×4096) ;
+    aligné octet ; Atari ST : 16, groupes de bitplans ; Thomson : 8, ou 4 en
+    bitmap~16) et \code{Any \{max\}} (PC : jusqu'à 4096×4096) ; le Spectrum
+    Next utilise \code{Fixed(16×16)} ;
   \item \code{Constraint::ColorsPerBlock \{block, max\}} : au plus \code{max}
     couleurs matérielles distinctes parmi les pixels \textbf{opaques} de chaque
     bloc ; \code{Constraint::SpectrumAttributes} : par bloc 8×8, au plus deux
     couleurs et un seul bit BRIGHT commun, le noir (normal ou brillant) étant
-    compatible avec les deux valeurs de BRIGHT. Aucun profil actuel n'utilise
-    \code{ColorsPerBlock} ; il est prévu pour les modes 8×1 (MSX SCREEN~2,
-    Thomson, SAM MODE~2\dots) ;
+    compatible avec les deux valeurs de BRIGHT. Depuis le jalon~4,
+    \code{ColorsPerBlock \{block: 8×1, max: 2\}} est utilisée par les modes à
+    attributs des Thomson (constante \code{ATTR8X1} de
+    \fichier{profiles/thomson.rs}, section~\ref{sec:thomson-profile}) ; elle
+    servira aussi aux autres modes 8×1 (MSX SCREEN~2, SAM MODE~2\dots) ;
   \item \code{Constraint::ColorsPerSpriteLine \{max\}} (jalon~2, ADR-015) : au
     plus \code{max} couleurs matérielles distinctes parmi les pixels opaques de
     \emph{chaque ligne du sprite} (MSX2 mode~2 : \code{max = 1}). C'est une
@@ -146,8 +150,12 @@ construit la palette \enquote{Palette 1} à partir de
 \fichier{catalog.rs} déclare le tableau constant \code{IMPLEMENTED} (PC moderne,
 ZX Spectrum, Commodore 64, Amstrad CPC, MSX1 et, depuis le jalon~2, TI-99/4A
 \code{ti99}, MSX2 \code{msx2}, CPC Plus/GX4000 \code{cpc-plus}, Amiga OCS/ECS
-\code{amiga-ocs}, puis au jalon~3 SAM Coupé \code{sam-coupe}, placé après le
-MSX1 et dont les modes encore non éditables sont dans \code{planned::SAM}) ;
+\code{amiga-ocs}, puis au jalon~3 SAM Coupé \code{sam-coupe}, dont les modes
+encore non éditables sont dans \code{planned::SAM}, et au jalon~4 ZX Spectrum
+Next \code{spectrum-next}, Thomson TO7 et TO7/70 \code{thomson-to7}, MO5
+\code{thomson-mo5} et TO8 \code{thomson-to8}, placés après le MSX1 et avant le
+SAM, puis Atari ST \code{atari-st} et STE \code{atari-ste} en fin de tableau ;
+seize machines en tout ; modes du jalon~4 : tableau~\ref{tab:modes-j4}) ;
 \code{machines()} y ajoute, une
 seule fois (\code{OnceLock}), les familles \emph{prévues} de
 \code{profiles::planned::MACHINES}, transformées en \code{MachineProfile} sans
@@ -190,6 +198,33 @@ machine prévue est donc rejeté par le validateur avec
     \code{msx2/hw-sprite-m2} & \multicolumn{4}{l}{inchangé, mais \code{HardwareLimits::or\_combine = true} (bit CC, section~\ref{sec:msx2-or})} \\
     \code{amiga-ocs/…-attached} & 16 \code{Roles} / 4096 & \code{Index(0)} & \code{Aligned} 16, 16×256 & \code{hw-sprite-attached} : 15 couleurs partagées (registres 17--31) ; 4 sprites attachés ; écran 320×256 \\
     \code{sam-coupe/sw-mode4} & 16 \code{Free} / 128 & \code{Mask} & \code{Aligned} 2, 256×192 & logiciel ; grille 2×8 ; pas de contrainte locale \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \footnotesize
+  \caption[Modes implémentés au jalon~4]{Modes implémentés au jalon~4
+    (\fichier{profiles/\{next,atari,thomson\}.rs} ; \code{next} =
+    \code{spectrum-next}, \code{th-}$m$ = \code{thomson-}$m$).}
+  \label{tab:modes-j4}
+  \begin{tabularx}{\linewidth}{@{}llllX@{}}
+    \toprule
+    Machine / mode & Couleur & Transp. & Taille & Contraintes, remarques \\
+    \midrule
+    \code{next/hw-sprite-8bit} & 256 \code{Free} / 512 & \code{Index(0xE3)} & \code{Fixed} 16×16 & 128 sprites, 100 par ligne ; écran 256×192 \\
+    \code{next/hw-sprite-4bit} & 16 \code{Free} / 512 & \code{Index(3)} & \code{Fixed} 16×16 & idem \\
+    \code{atari-st/sw-low} & 16 \code{Free} / 512 & \code{Mask} & \code{Aligned} 16, 320×200 & logiciel ; grille 16×8 \\
+    \code{atari-st/sw-med} & 4 \code{Free} / 512 & \code{Mask} & \code{Aligned} 16, 640×200 & pixel 1:2 \\
+    \code{atari-ste/sw-low} & 16 \code{Free} / 4096 & \code{Mask} & \code{Aligned} 16, 320×200 & comme l'ST \\
+    \code{atari-ste/sw-med} & 4 \code{Free} / 4096 & \code{Mask} & \code{Aligned} 16, 640×200 & pixel 1:2 \\
+    \code{th-mo5/sw-attr8x1} & 16 \code{Fixed} & \code{Mask} & \code{Aligned} 8, 320×200 & 2 couleurs par bloc 8×1 \\
+    \code{th-to7/…-to770} & 16 \code{Fixed} & \code{Mask} & \code{Aligned} 8, 320×200 & idem (TO7/70) \\
+    \code{th-to7/…-to7} & 8 \code{Fixed} & \code{Mask} & \code{Aligned} 8, 320×200 & idem (TO7) \\
+    \code{th-to8/sw-attr8x1} & 16 \code{Free} / 4096 & \code{Mask} & \code{Aligned} 8, 320×200 & idem ; EF9369 \\
+    \code{th-to8/sw-bitmap4} & 4 \code{Free} / 4096 & \code{Mask} & \code{Aligned} 8, 320×200 & --- \\
+    \code{th-to8/sw-bitmap16} & 16 \code{Free} / 4096 & \code{Mask} & \code{Aligned} 4, 160×200 & pixel 2:1 ; grille 4×8 \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -279,6 +314,197 @@ tort \enquote{cyan}. Comme pour les autres machines, ces RGB ne servent qu'à
 l'affichage : l'export écrit les codes CLUT. La CLUT par défaut
 (\code{DEFAULT}) est \code{0, 16, 32, 48, 64, 80, 96, 120, 8, 17, 34, 51, 68,
 85, 102, 127}.
+
+\subsection{Atari ST et STE (jalon~4)}
+\label{sec:atari-profile}
+
+L'Atari ST n'a pas de sprites matériels et le blitter du STE n'est pas utilisé
+(ADR-022) : \fichier{profiles/atari.rs} décrit deux modes \emph{logiciels}
+masqués par machine, \code{ST\_MODES} (machine \code{atari-st}) et
+\code{STE\_MODES} (\code{atari-ste}), produits par une fonction constante
+privée \code{mode()}. Référence \code{[atari-st]}
+\cite{atari-st-internals,atari-xbios,atari-hwregs}.
+
+\begin{itemize}
+  \item \code{sw-low} : 320×200, 16 couleurs, quatre bitplans entrelacés par
+    mots ; \code{sw-med} : 640×200, 4 couleurs, deux bitplans, pixel
+    \code{PixelAspect::TALL} (1:2) ; 160 octets par ligne dans les deux cas ;
+  \item \code{SizeRule::Aligned \{width\_multiple: 16, max: écran\}} : la
+    largeur est un multiple de 16 parce que l'export reprend les groupes de
+    16 pixels de l'écran ; la \emph{position}, elle, est libre au pixel près (la
+    routine décale les données à l'exécution, section~\ref{sec:asm-st}) ;
+  \item \code{Transparency::Mask}, \code{PaletteRule::Free}, aucune contrainte
+    locale, \code{limits: None}, grille 16×8 ;
+  \item palette physique \code{PhysicalPalette::Rgb} : 3~bits par composante
+    sur ST (512 couleurs, code \code{r <{}< 6 | g <{}< 3 | b}), 4~bits sur STE
+    (4096 couleurs, code \code{r <{}< 8 | g <{}< 4 | b}).
+\end{itemize}
+
+La palette par défaut reproduit celle de TOS en basse résolution
+(\code{ST\_LOW\_DEFAULT\_RGB}, valeurs sur 3~bits) ; pour le STE, chaque valeur
+ST $v$ devient le niveau $2v$ (\code{ste\_code}). Les deux tableaux sont
+calculés à la compilation par la fonction générique \code{build::<N>(ste)}.
+
+\paragraph{Mot de palette matériel.} Le code du profil n'est pas la valeur du
+registre \hex{\$FF8240 + 2n}. \code{hardware\_word(code, ste) -> u16} fait la
+conversion : sur ST, \texttt{0000 0RRR 0GGG 0BBB} ; sur STE, chaque quartet est
+réordonné avec son bit de poids faible \emph{en tête} (bit~3 du quartet = bit~0
+du niveau, bits~2--0 = bits~3--1), ce qui rend le format compatible avec le ST
+(un niveau STE pair $2v$ s'écrit comme la valeur ST $v$) :
+
+\begin{lstlisting}[language=Rust,caption={[Mot de palette ST/STE]\code{hardware\_word}
+  (\fichier{crates/sprite-hardware/src/profiles/atari.rs}).},label={lst:atari-hw-word}]
+pub fn hardware_word(code: u32, ste: bool) -> u16 {
+    if ste {
+        let nib = |v: u32| ((v & 1) << 3 | (v >> 1) & 7) as u16;
+        nib(code >> 8 & 15) << 8 | nib(code >> 4 & 15) << 4 | nib(code & 15)
+    } else {
+        ((code >> 6 & 7) << 8 | (code >> 3 & 7) << 4 | (code & 7)) as u16
+    }
+}
+\end{lstlisting}
+
+Test \code{palette\_words} : blanc ST \hex{\$0777}, rouge \hex{\$0700} ; blanc
+STE (niveau 14 = ST~7) \hex{\$0777} ; \code{hardware\_word(0xF01, true)} =
+\hex{\$0F08} (niveau~1 → quartet \texttt{1000}) ; \code{hardware\_word(0x842,
+true)} = \hex{\$0421}. L'ordre des bits STE a été confirmé dans Hatari avec
+des niveaux impairs (section~\ref{sec:verify-atari}). La haute résolution
+(640×400 monochrome) et le blitter restent dans \code{planned::ATARI\_ST} et
+\code{planned::ATARI\_STE}.
+
+\subsection{ZX Spectrum Next : sprites matériels (jalon~4)}
+\label{sec:next-profile}
+
+\fichier{profiles/next.rs} (référence \code{[next-sprites]}
+\cite{specnext-sprites,specnext-palettes,specnext-vhdl}) décrit deux modes
+matériels plutôt qu'une option (ADR-023), parce que la palette (256 ou 16
+entrées), l'index transparent et la capacité de la mémoire de motifs
+diffèrent :
+
+\begin{itemize}
+  \item \code{hw-sprite-8bit} : un octet par pixel, 256 entrées
+    \code{PaletteRule::Free} parmi 512 couleurs (\code{PhysicalPalette::Rgb}
+    3-3-3), \code{Transparency::Index(0xE3)} ;
+  \item \code{hw-sprite-4bit} : deux pixels par octet, 16 entrées,
+    \code{Transparency::Index(3)} ; à l'affichage, les 16 couleurs occupent
+    les entrées $\mathit{offset} \times 16$ à $\mathit{offset} \times 16 + 15$
+    de la palette des sprites (offset choisi au placement) ;
+  \item taille \code{SizeRule::Fixed(16×16)} : l'agrandissement ×2/×4/×8, les
+    miroirs et la rotation sont des attributs de \emph{placement}, pas des
+    propriétés du dessin ; ils ne sont pas encore exposés ;
+  \item \code{HardwareLimits \{max\_sprites: 128, max\_per\_line: Some(100),
+    uniform\_size: true, or\_combine: false\}} : 128 sprites, au moins
+    100 sprites non agrandis par ligne (budget de cycles, valeur basse retenue) ;
+    la validation de scène les applique sans code spécifique.
+\end{itemize}
+
+Les index transparents sont ceux de la valeur par défaut du registre
+\hex{\$4B} (global à tous les sprites) : l'octet \hex{\$E3} en 8~bits, son
+quartet bas~3 en 4~bits. Le VHDL compare la valeur \emph{brute} du motif,
+avant l'offset de palette, ce qui justifie que la transparence soit une
+propriété du mode et non de la palette.
+
+\paragraph{Palette identité calculée à la compilation.} La palette par défaut
+du matériel est l'identité RGB332 : l'entrée $i$ vaut \texttt{RRRGGGBB} et le
+neuvième bit bleu est B1~OU~B0. La fonction constante \code{identity(i)} produit
+le code 9~bits et \code{build256()} remplit \code{DEFAULT\_8BIT} ;
+\code{DEFAULT\_4BIT} choisit 16 couleurs distinctes de l'identité (les 16
+premières ne sont que des noirs et des bleus) et garde \code{identity(0x03)} à
+l'entrée~3, la transparente. \code{palette\_bytes(code) -> [u8; 2]} donne les
+deux octets à écrire dans NextReg \hex{\$44} : \texttt{RRRGGGBB} puis
+\texttt{0000000B}. Test \code{identity\_palette} : \code{DEFAULT\_8BIT[0xE3]} =
+\code{7 <{}< 6 | 7} (magenta), \code{palette\_bytes} de ce code =
+\hex{[E3, 01]}, \code{DEFAULT\_8BIT[2] \& 7} = \texttt{101}.
+
+\paragraph{Désaccord de sources.} Le wiki décrit le bit~T du cinquième octet
+d'attribut de deux façons contradictoires ; le VHDL (lignes 924, 782--783)
+tranche : T~=~1 signifie \enquote{unifié}. Les sprites relatifs (composites)
+ne sont pas exportés, ce qui évite d'avoir à s'en servir. La correction du
+cahier d'inception (\enquote{64 ou 128 sprites} : il s'agit de 64 ou 128
+\emph{motifs}, pour 128 sprites) est appliquée. ULA amélioré et Layer~2
+restent dans \code{planned::NEXT}.
+
+\subsection{Thomson MO5, TO7, TO7/70 et TO8 (jalon~4)}
+\label{sec:thomson-profile}
+
+\fichier{profiles/thomson.rs} (référence \code{[thomson-video]}
+\cite{mame-thomson,theodore,dcmoto}) décrit des sprites logiciels masqués dans
+la mémoire vidéo à deux banques, \enquote{forme} et \enquote{couleur}
+(40~octets par ligne, 200 lignes, bit~7 = pixel de gauche). Trois tableaux :
+\code{MO5\_MODES}, \code{TO7\_MODES} (un mode par modèle, car le TO7 n'a que
+8~couleurs) et \code{TO8\_MODES}. Tous sont construits par la fonction
+constante privée \code{soft()}, qui prend onze paramètres ; c'est la seule
+exception Clippy du crate, locale et commentée :
+
+\begin{lstlisting}[language=Rust,caption={[Exception Clippy commentée]Exception localisée, signature abrégée
+  (\fichier{crates/sprite-hardware/src/profiles/thomson.rs}).},label={lst:thomson-clippy}]
+// Constructeur `const` des profils statiques de ce module (appelé localement
+// six fois) : une structure intermédiaire n'apporterait pas de clarté.
+#[allow(clippy::too_many_arguments)]
+const fn soft(
+    id: &'static str,
+    name: &'static str,
+    // ... physical, colours, rule, screen, aspect, width_multiple,
+    // constraints, default_palette, notes
+) -> ModeProfile {
+\end{lstlisting}
+
+\begin{itemize}
+  \item \textbf{attributs 8×1} (MO5 \code{sw-attr8x1}, TO7/70
+    \code{sw-attr8x1-to770}, TO7 \code{sw-attr8x1-to7}, TO8
+    \code{sw-attr8x1}) : 320×200, deux couleurs par groupe de 8×1 pixels,
+    exprimées par \code{Constraint::ColorsPerBlock \{block: 8×1, max: 2\}}
+    (code de diagnostic \code{block.colors}) ; largeur multiple de 8, grille
+    8×1. Comme la contrainte porte sur les blocs de l'écran
+    (\code{screen\_constraint()}), la validation de scène y applique aussi le
+    clash composite et l'avertissement de placement non aligné
+    (section~\ref{sec:scene-validation}) ;
+  \item \textbf{bitmap~4} (TO8 \code{sw-bitmap4}, \hex{\$E7DC = \$21}) :
+    320×200, 4 couleurs sans contrainte locale (pixel = bit forme × 2 + bit
+    couleur) ;
+  \item \textbf{bitmap~16} (TO8 \code{sw-bitmap16}, \hex{\$E7DC = \$7B}) :
+    160×200, 16 couleurs, pixel 2:1, largeur multiple de 4 (quatre pixels par
+    paire d'octets), grille 4×8 ;
+  \item partout : \code{Transparency::Mask}, \code{limits: None}, index de
+    couleur \texttt{P B V R} (bit~0 = rouge, bit~3 = pastel).
+\end{itemize}
+
+\paragraph{Palettes.} Le MO5 et le TO7/70 ont une palette fixe de 16 couleurs
+(\code{PALETTE16}, \code{PaletteRule::Fixed}), dont les RVB sont ceux de
+dcmoto (niveaux \hex{00}, \hex{2B}, \hex{AA}, \hex{FF}) ; le TO7 en garde les
+8 premières (\code{PALETTE8 = PALETTE16.split\_at(8).0}, évalué à la
+compilation). Le TO8 dispose de l'EF9369 : 16 registres de 4096 couleurs, à
+niveaux non linéaires. \code{EF9369} est un tableau statique de 4096
+\code{PaletteColor} construit par \code{const fn} (\code{build\_ef},
+\code{ef\_colour}) avec le code \code{R | V <{}< 4 | B <{}< 8}, celui que forment
+les deux octets écrits dans \hex{\$E7DA} ; \code{EF9369\_LEVELS} donne les
+16 niveaux rendus par dcmoto (0, 97, 122, 143, 158, 171, 184, 194, 204, 212,
+219, 227, 235, 242, 250, 255). \code{rgb4(r, g, b)} est une \code{const fn}
+publique qui compose un code ; \code{TO8\_DEFAULT} est la palette du BIOS
+(\hex{000 00F 0F0 0FF F00 F0F FF0 FFF 777 33A 3A3 3AA A33 A3A EE7 07B} en
+notation \texttt{BVR}) ; \code{ef9369\_bytes(code) -> [u8; 2]} renvoie
+\code{[(V <{}< 4) | R, B]}. Test \code{palettes} : \code{EF9369[0xFFF]} blanc,
+\code{EF9369[0x00F]} rouge pur, composante verte de \code{EF9369[0x070]} =
+194, \code{ef9369\_bytes(0xA3B)} = \hex{[3B, 0A]}, \code{TO8\_DEFAULT[9]} =
+\code{rgb4(10, 3, 3)}.
+
+\paragraph{Désaccords documentés.} (1) Les RVB de la palette fixe diffèrent
+entre dcmoto et MAME ; le modèle suit dcmoto, émulateur de vérification
+(ces valeurs n'affectent pas les exports). (2) En bitmap~16, MAME adresse le
+registre \code{index \^{} 8}, dcmoto et theodore le registre \code{index} ; le
+modèle suit dcmoto, ce que la vérification confirme. (3) Selon MAME, le TO9
+n'inverse pas le bit~P en mode \hex{\$00} : le TO9 reste prévu
+(\code{planned::MACHINES}). La correction du cahier (\enquote{TO9 = TO8 +
+320×200 4~couleurs} : les deux ont les mêmes modes) est appliquée au TO8
+(mode bitmap~4). Les modes 640×200 et à pages superposées restent dans
+\code{planned::TO8}.
+
+\paragraph{Limite matérielle propre aux attributs.} Dans un groupe 8×1 touché
+par le sprite, les pixels transparents prennent les couleurs du nouvel octet
+couleur (l'écran n'a qu'un octet couleur par groupe) ; seul un groupe à
+\emph{une} couleur peut conserver la couleur de fond de l'écran (octet
+\enquote{conserver}, section~\ref{sec:thomson-format}). C'est l'équivalent
+Thomson du color clash, documenté et non masqué.
 
 \section{Résolution des couleurs : \code{ColorContext}}
 \label{sec:colorcontext}
@@ -724,14 +950,16 @@ références consultées, la valeur retenue et son niveau de confiance
 (\emph{haute}, \emph{moyenne}, \emph{faible}), les décisions prises dans le code
 et les désaccords avec le cahier d'inception, qui sont \emph{documentés et
 jamais appliqués silencieusement}. Les clés entre crochets (\code{[zx-ula]},
-\code{[c64-vic]}, \code{[cpc-ga]}, \code{[tms9918]}, \code{[pc-modern]}) sont
+\code{[c64-vic]}, \code{[cpc-ga]}, \code{[tms9918]}, \code{[pc-modern]},
+\code{[atari-st]}, \code{[next-sprites]}, \code{[thomson-video]}\dots) sont
 celles du champ \code{references} des profils. Date de la passe de
 vérification : 22 novembre 2026 ; méthode : recherche documentaire puis tests de
 conformité. La section \enquote{Vérifications en émulateur (jalons 2 et 3)} du
-même fichier consigne les exports exécutés par \crate{sprite-verify}
+même fichier (titre resté inchangé alors qu'elle contient aussi les lignes du
+jalon~4) consigne les exports exécutés par \crate{sprite-verify}
 (section~\ref{sec:sprite-verify}) dans Fuse, VICE, cpcec, msxec, openMSX,
-SimCoupe et FS-UAE ; \textbf{aucune vérification sur matériel réel} n'a été
-faite.
+SimCoupe, FS-UAE, Hatari, CSpect et dcmoto ; \textbf{aucune vérification sur
+matériel réel} n'a été faite.
 
 \begin{table}[htbp]
   \centering
@@ -757,20 +985,27 @@ faite.
     \code{v9938} (bit CC) & V9938 Technical Data Book \cite{grauw-v9938} ; cas non documenté arbitré par le code d'openMSX \cite{openmsx} (\code{SpriteConverter.hh}), confiance moyenne-haute \\
     \code{amiga-hrm} (attachés) & HRM, nœuds des sprites attachés \cite{amiga-hrm} \\
     \code{sam-tech} & SAM Coupé Technical Manual v3.0 \cite{sam-techman}, code de SimCoupe 1.2.15 \cite{simcoupe} (niveaux analogiques), World of SAM \cite{worldofsam} \\
+    \midrule
+    \multicolumn{2}{@{}l}{\emph{Jalon 4}} \\
+    \code{atari-st} & Atari ST Internals \cite{atari-st-internals}, documentation XBIOS de TOS \cite{atari-xbios}, liste des registres ST/STE \cite{atari-hwregs} ; ces sources n'ont pas été relues pendant la passe : bitplans, palette, appels XBIOS et ordre des bits STE sont \emph{confirmés par l'exécution} dans Hatari \cite{hatari} \\
+    \code{next-sprites} & wiki officiel \cite{specnext-sprites,specnext-palettes}, VHDL du cœur \cite{specnext-vhdl} (\fichier{sprites.vhd}, \fichier{nextreg.txt}, \fichier{ports.txt}), documentation de sjasmplus \cite{sjasmplus} (\code{SAVENEX}), CSpect 4.5.1 \cite{cspect} \\
+    \code{thomson-video} & code de MAME \cite{mame-thomson} et de theodore \cite{theodore}, désassemblage des moniteurs TO7, TO7/70, MO5 et TO8, essais dans dcmoto 2026.01.14 \cite{dcmoto} \\
     \bottomrule
   \end{tabularx}
 \end{table}
 
-Les familles encore prévues (Spectrum Next, Oric, Thomson, Enterprise, DAI,
-MSX2+/turbo R, Amiga AGA, Atari, Archimedes, PC VGA), les modes SAM MODE~1
-à~3 (\code{planned::SAM}) et les modes logiciels prévus des machines du
-jalon~2 (\code{planned::CPC\_PLUS}, \code{planned::MSX2},
-\code{planned::AMIGA\_OCS}) ont leurs sources consignées dans le même fichier
-(par exemple \cite{specnext-sprites,grauw-yjk}) mais aucun profil éditable
-n'en dérive. \code{planned::AMIGA\_OCS} contient encore une entrée
-\enquote{Sprites attachés (15 couleurs)}, alors que ce mode est implémenté
-depuis le jalon~3 : la matrice générée le montre donc à la fois comme mode
-éditable et comme mode prévu (écart, section~\ref{sec:ecarts}).
+Les dix familles encore prévues (\code{planned::MACHINES} : Oric, Thomson
+TO9, Enterprise, DAI, MSX2+, MSX turbo~R, Amiga AGA, Atari Falcon,
+Archimedes, PC VGA), les modes SAM MODE~1 à~3 (\code{planned::SAM}), les
+modes logiciels prévus des machines du jalon~2 (\code{planned::CPC\_PLUS},
+\code{planned::MSX2}, \code{planned::AMIGA\_OCS}) et les modes non éditables
+des machines du jalon~4 (\code{planned::NEXT} : ULA amélioré, Layer~2 ;
+\code{planned::TO8} : 640×200, pages superposées ; \code{planned::ATARI\_ST}
+et \code{ATARI\_STE} : haute résolution, blitter) ont leurs sources
+consignées dans le même fichier (par exemple \cite{grauw-yjk}) mais aucun
+profil éditable n'en dérive. L'entrée \enquote{Sprites attachés} de
+\code{planned::AMIGA\_OCS}, signalée au jalon~3, a été retirée
+(section~\ref{sec:ecarts}).
 
 \paragraph{Pièges documentaires relevés au jalon~2} (détaillés dans
 \fichier{verification.md}) : les documents TI numérotent les bits du poids fort
@@ -786,6 +1021,15 @@ SimCoupe permute les entrées 1 et~2 de la CLUT en MODE~3 (raison
 supplémentaire de laisser ce mode prévu) ; le comportement du bit CC sans
 sprite de base n'est écrit nulle part et diffère entre émulateurs
 (section~\ref{sec:msx2-or}).
+
+\paragraph{Pièges relevés au jalon~4.} Le wiki du Next se contredit sur le
+bit~T (arbitré par le VHDL) ; MAME et dcmoto divergent sur les RVB Thomson et
+sur l'adressage de la palette en bitmap~16 (arbitré par l'exécution) ; la TOS
+1.02 disponible ne gère pas le disque dur émulé de Hatari et Hatari refuse le
+mode STE avec une TOS $\le$ 1.04, ce qui a imposé la disquette \code{AUTO} et
+la recherche d'une TOS $\ge$ 1.06 (section~\ref{sec:verify-atari}) ; vasm
+choisit l'adressage direct pour les étiquettes sous \hex{\$0100}, faux sur TO
+où le moniteur laisse DP non nul (section~\ref{sec:asm-thomson}).
 
 La matrice \fichier{docs/hardware/support-matrix.md} et le tableau LaTeX du
 manuel utilisateur sont \textbf{générés} depuis le catalogue et le registre des
@@ -814,8 +1058,15 @@ pas diverger du code.
     découle d'une formule documentée (bits du registre de couleur), la
     construire par \code{const fn} plutôt que de recopier 128 ou 512 valeurs,
     et confronter quelques entrées à un émulateur ou à la documentation par un
-    test (modèle : \code{sam::PALETTE}, test \code{simcoupe\_levels},
-    section~\ref{sec:sam-profile}).
+    test (modèles : \code{sam::PALETTE}, test \code{simcoupe\_levels},
+    section~\ref{sec:sam-profile} ; au jalon~4, palette identité du Next et
+    4096 entrées de l'EF9369 du TO8, section~\ref{sec:thomson-profile}). Si
+    la valeur écrite dans le registre diffère du code du profil, fournir une
+    fonction publique de conversion testée (\code{atari::hardware\_word},
+    \code{next::palette\_bytes}, \code{thomson::ef9369\_bytes}) plutôt que de
+    la recoder dans l'exporteur. Un constructeur \code{const fn} à nombreux
+    paramètres peut justifier une exception Clippy \emph{locale et commentée}
+    (listing~\ref{lst:thomson-clippy}), jamais une exception globale.
   \item \textbf{Déclarer la machine au catalogue} : ajouter une entrée
     \code{MachineProfile} au tableau \code{IMPLEMENTED} de
     \fichier{catalog.rs} (id stable, nom, famille, modèles couverts,
@@ -862,7 +1113,9 @@ pas diverger du code.
     du mode (section~\ref{sec:codegen}). Le statut
     \code{EmulatorVerified} exige une cible de \crate{sprite-verify}
     exécutant le programme d'exemple de l'export (ADR-021,
-    section~\ref{sec:verify-add}) avec 0 écart.
+    section~\ref{sec:verify-add}) avec 0 écart. Un mode qui n'a pas pu être
+    exécuté garde un statut inférieur par \code{status\_for} (TO7 8~couleurs :
+    \code{TestedByVectors}, section~\ref{sec:asm-thomson}).
   \item \textbf{Écrire les tests} dans le module \code{\#[cfg(test)]} du profil
     et dans \fichier{validate.rs} : pour \emph{chaque} règle importante, un test
     positif (données conformes, aucun diagnostic d'erreur) et un test négatif
@@ -877,7 +1130,7 @@ pas diverger du code.
     \fichier{docs/hardware/support-matrix.md} et
     \fichier{docs/user-manual/generated/support-table.tex}. Ne jamais éditer ces
     fichiers à la main.
-  \item \textbf{Mettre à jour les manuels} : tableau~\ref{tab:modes} et
+  \item \textbf{Mettre à jour les manuels} : tableaux~\ref{tab:modes} et~\ref{tab:modes-j4},
     section~\ref{sec:verification} de ce manuel, chapitres \enquote{contraintes
     matérielles} et tutoriels du manuel utilisateur ; puis lancer les quatre
     commandes de qualité et \code{make manuals}.

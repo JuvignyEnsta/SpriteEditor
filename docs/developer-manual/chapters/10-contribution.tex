@@ -145,12 +145,15 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
 \label{sec:limitations}
 
 \begin{itemize}
-  \item dix machines éditables (PC moderne, ZX Spectrum, C64 sprites
+  \item seize machines éditables (PC moderne, ZX Spectrum, C64 sprites
     matériels, CPC modes 0/1/2, MSX1 et TI-99/4A sprites matériels, MSX2
     sprites mode~2, CPC Plus sprites ASIC, Amiga OCS/ECS sprites simples et
-    attachés, SAM Coupé MODE~4) ; les 16 autres familles du cahier sont
-    \enquote{prévues} et non éditables, de même que SAM MODE~1 à~3 et les modes
-    logiciels CPC Plus, MSX2 et Amiga ;
+    attachés, SAM Coupé MODE~4 et, au jalon~4, ZX Spectrum Next sprites
+    matériels, Thomson MO5, TO7/TO7/70 et TO8, Atari ST et STE en basse et
+    moyenne résolution) ; dix familles du catalogue sont \enquote{prévues} et
+    non éditables, de même que SAM MODE~1 à~3, les modes logiciels CPC Plus,
+    MSX2 et Amiga, ULA et Layer~2 du Next, les modes 640×200 et à pages du
+    TO8, la haute résolution et le blitter de l'Atari ;
   \item scènes : pas de décor (donc pas de color clash avec un décor), pas de
     multiplexage, partage des registres de couleur contrôlé seulement par
     l'avertissement global \code{project.multiple-palettes} (pas de répartition
@@ -159,19 +162,27 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
     (section~\ref{sec:msx2-or}) et le bit CC n'est pas écrit dans \code{.col}
     (indiqué dans le manifeste) ; bits EC et IC non gérés ; les contraintes de
     bloc d'un sprite seul restent évaluées pour un sprite aligné sur la grille ;
-  \item pas d'agrandissement matériel (×2 C64/MSX) dans le modèle (le CPC Plus
-    le représente par trois modes) ; FLASH Spectrum non géré ;
+  \item pas d'agrandissement matériel (×2 C64/MSX, ×2/×4/×8 Next) dans le
+    modèle (le CPC Plus le représente par trois modes) ; ni miroirs, ni
+    rotation, ni sprites relatifs du Next ; FLASH Spectrum non géré ;
+    Thomson : dans un groupe 8×1 touché par un sprite, les pixels
+    transparents prennent les couleurs du sprite (limite matérielle
+    documentée) ;
   \item conversion sans rééchantillonnage du ratio de pixel ;
-  \item routines assembleur Z80 seulement (Spectrum : au caractère près en $x$ ;
-    CPC : à l'octet près ; SAM : à 2~pixels près), masquées, sans découpage ;
-    les autres machines ont des programmes d'exemple (cartouches MSX et CPC
-    Plus) mais pas de routine réutilisable ; le bloc d'amorçage Amiga n'est pas
-    un export ;
-  \item vérification en émulateur sur un projet de test par mode ; TI-99/4A non
-    émulé ; \code{zx-scr}, \code{pc-raw} et générateurs de code vérifiés par
+  \item routines assembleur masquées, sans découpage : Z80 (Spectrum : au
+    caractère près en $x$ ; CPC : à l'octet près ; SAM : à 2~pixels près),
+    68000 (Atari ST/STE : au pixel près, 16~pixels de marge à droite) et 6809
+    (Thomson : à 8 ou 4~pixels près) ; les machines à sprites matériels ont des
+    programmes d'exemple (cartouches MSX et CPC Plus, \code{.nex} du Next) mais
+    pas de routine réutilisable ; le bloc d'amorçage Amiga n'est pas un
+    export ;
+  \item vérification en émulateur sur un projet de test par mode ; TI-99/4A et
+    TO7 d'origine non émulés ; STE vérifié en basse résolution seulement ;
+    \code{zx-scr}, \code{pc-raw} et générateurs de code vérifiés par
     vecteurs ou compilation seulement ; aucune vérification sur matériel réel ;
-    \crate{sprite-verify} dépend d'une session X11, du focus des fenêtres et
-    d'émulateurs installés hors de Cargo ;
+    \crate{sprite-verify} dépend d'une session X11, du focus des fenêtres,
+    d'émulateurs et de ROM (TOS) installés hors de Cargo, et pour dcmoto de
+    wine, de Xephyr et des positions de ses menus ;
   \item interface uniquement en français, chaînes écrites en dur dans le code
     (pas de mécanisme d'internationalisation) ;
   \item pas d'intégration continue (section~\ref{sec:ci}).
@@ -214,9 +225,12 @@ Restent ouverts (jalon~1) :
     mode \code{Specified} dans une machine implémentée ; les familles prévues
     n'ont pas de mode et donnent \code{project.unknown-mode}). Il est conservé
     pour les futurs modes au statut \code{Specified}.
-  \item \textbf{Règle non exercée} : \code{Constraint::ColorsPerBlock} (code
-    \code{block.colors}) n'est utilisée par aucun profil ; elle servira aux
-    modes 8×1 (MSX SCREEN~2, Thomson) et devra alors recevoir ses tests.
+  \item \textbf{Règle peu testée} : \code{Constraint::ColorsPerBlock} (code
+    \code{block.colors}) n'était utilisée par aucun profil ; depuis le
+    jalon~4, les modes à attributs 8×1 des Thomson l'utilisent, mais
+    \fichier{validate.rs} n'a toujours pas de test positif et négatif de ce
+    code (le refus d'un groupe à trois couleurs n'est testé qu'au niveau de
+    l'encodeur, \code{attribute\_vectors}) ; à ajouter.
   \item \textbf{\code{unreachable!} dans \fichier{app.rs}} : construction du
     projet par défaut (taille 32×32 toujours valide) ; à remplacer par une
     construction infaillible.
@@ -276,6 +290,37 @@ TI-99/4A, alors que seul le MSX1 avait été émulé ; la méthode
 \code{Exporter::status\_for} donne désormais \code{TestedByVectors} pour
 \code{ti99} (test \code{status\_depends\_on\_the\_verified\_machine}).
 
+Constatés pendant la rédaction du manuel du jalon~4, \textbf{non corrigés}
+(la mise à jour de ce manuel n'a modifié ni le code ni les autres documents ;
+à reprendre) :
+
+\begin{enumerate}[resume]
+  \item \textbf{Commentaires de module en retard} : celui de
+    \fichier{native/mod.rs} liste les décodeurs inverses sans ceux de
+    l'Atari (\code{decode\_frame}) et du Next (\code{decode\_pattern}) et ne
+    dit pas que le Thomson n'en a pas ; celui de \fichier{asm.rs} ne décrit
+    que la routine Spectrum (les contrats 68000 et 6809 sont dans les en-têtes
+    des routines) ; celui de \fichier{sprite-verify/src/main.rs} ne cite ni
+    les cibles \code{atari}, \code{next}, \code{thomson} ni leurs prérequis.
+  \item \textbf{Descriptions de crates} : la \code{description} de
+    \fichier{sprite-formats/Cargo.toml} ne cite ni le SAM ni les machines du
+    jalon~4, celle de \fichier{sprite-verify/Cargo.toml} ni Hatari, ni
+    CSpect, ni dcmoto.
+  \item \textbf{Description de \code{atari-asm}} : elle annonce une
+    vérification \enquote{ST, TOS 1.02}, alors que la cible \code{atari}
+    exécute le même programme sur STE (TOS 2.06), comme le dit
+    \code{atari-planar}.
+  \item \textbf{Documents} : dans \fichier{verification.md}, la section
+    \enquote{Vérifications en émulateur (jalons 2 et 3)} et son introduction
+    (liste des cibles) n'ont pas été renommées ni complétées alors que le
+    tableau contient les lignes du jalon~4 ; dans \fichier{README.md}, le titre
+    \enquote{État actuel (jalon 3)}, la ligne \crate{sprite-verify}
+    (\enquote{Fuse et VICE}) de l'arborescence, les limites (routines
+    \enquote{Z80}, TO7 non cité parmi les exports non émulés) et la feuille de
+    route (Next, Thomson et Atari encore annoncés pour le jalon~4) sont en
+    retard sur le tableau des machines.
+\end{enumerate}
+
 \section{Feuille de route}
 \label{sec:roadmap}
 
@@ -285,41 +330,52 @@ avec exports vérifiés par vecteurs, mode attributs), le jalon~2 (CPC
 Plus/GX4000, MSX2, Amiga OCS/ECS et TI-99/4A ; scènes, identifiants stables et
 format v2 ; validation par ligne de balayage, du nombre de sprites et du clash
 composite ; générateurs C/C++, Rust et Python ; routine Z80 Spectrum ;
-vérification Fuse et VICE) et, du \textbf{jalon~3} annoncé par le
-\fichier{README.md} :
+vérification Fuse et VICE), le jalon~3 (routines Z80 CPC et SAM, cartouches
+d'exemple MSX1, MSX2 et CPC Plus ; vérification de tous les exports natifs
+sauf \code{zx-scr} et \code{pc-raw} dans cpcec, msxec, openMSX, SimCoupe et
+FS-UAE ; combinaison OU MSX2 ; sprites attachés Amiga ; SAM Coupé MODE~4) et,
+du \textbf{jalon~4} :
 
 \begin{itemize}
-  \item routines Z80 pour le CPC (\code{cpc-asm}) et le SAM (\code{sam-asm}),
-    cartouches d'exemple MSX1, MSX2 et CPC Plus ;
-  \item vérification en émulateur de tous les exports natifs sauf
-    \code{zx-scr} et \code{pc-raw} (cpcec, msxec, openMSX, SimCoupe, FS-UAE),
-    routines comprises ; Retro Virtual Machine, non automatisable, n'a pas été
-    utilisé ;
-  \item combinaison OU des sprites MSX2 et sprites attachés de l'Amiga ;
-  \item SAM Coupé, en MODE~4 seulement.
+  \item Atari ST et STE, basse et moyenne résolution : format
+    \code{atari-planar}, routine 68000 \code{st\_draw\_masked} au pixel près
+    et programme \code{.prg} (ADR-022) ;
+  \item ZX Spectrum Next, sprites matériels 8 et 4~bits : motifs, palette
+    9~bits et programme \code{.nex} (ADR-023) ;
+  \item Thomson MO5, TO7, TO7/70 et TO8 (attributs 8×1, bitmap~4,
+    bitmap~16) : format à deux banques, routine 6809 en deux passes,
+    cartouches MEMO5/MEMO7 (ADR-024) ;
+  \item vérification de ces exports dans Hatari, CSpect et dcmoto, ce
+    dernier dans un serveur Xephyr isolé ; TO7 d'origine excepté.
 \end{itemize}
 
-Restent du jalon~3 annoncé :
+Restent du jalon~4 annoncé par le \fichier{README.md} :
 
 \begin{description}[style=nextline]
-  \item[Machines] SAM MODE~1 à~3, ZX Spectrum Next, Thomson, Oric, Atari
-    ST/STE, Amiga AGA, PC MCGA/VGA, Archimedes ; encodeur YJK pour le MSX2+.
-    Plusieurs exigent de nouvelles contraintes (cellules 8×1, attributs série
-    Oric, YJK 4×1, palettes par ligne).
-  \item[Vérification] instantanés pour vérification manuelle dans Retro Virtual
-    Machine ; vérification du TI-99/4A dans un émulateur dédié.
+  \item[Machines] Oric, Amiga AGA, PC MCGA/VGA, Archimedes ; SAM MODE~1 à~3 ;
+    encodeur YJK pour le MSX2+ ; modes logiciels (CPC Plus, MSX2, Amiga), TO9
+    et modes non éditables du TO8, ULA amélioré et Layer~2 du Next, haute
+    résolution et blitter de l'Atari. Plusieurs exigent de nouvelles
+    contraintes (attributs série Oric, YJK 4×1, palettes par ligne).
+  \item[Exports] exemple 68000 Amiga exporté (le bloc d'amorçage de
+    \crate{sprite-verify} reste interne).
+  \item[Vérification] TO7 d'origine (envoi d'une touche à wine dans Xephyr,
+    ou autre émulateur), STE en moyenne résolution, TI-99/4A dans un émulateur
+    dédié ; instantanés pour vérification manuelle dans Retro Virtual Machine.
   \item[Interface] traduction de l'interface (extraction des chaînes
     françaises).
 \end{description}
 
 Restent en outre, d'après ce manuel : la correction des écarts de la
-section~\ref{sec:ecarts} (en premier lieu l'entrée prévue des sprites attachés),
-le contrôle des paires et des canaux de sprites Amiga en scène, l'écriture du
-bit CC dans un export de scène, un export du bloc d'amorçage Amiga ou d'une
-routine 68000, l'agrandissement matériel, le rééchantillonnage optionnel du
-ratio de pixel, l'intégration continue (section~\ref{sec:ci}), des tests de la
-CLI et de la fenêtre des scènes, la conversion des extraits de ce manuel en
-doctests et des benchmarks.
+section~\ref{sec:ecarts} (tests de \code{block.colors}, commentaires de
+module et descriptions de crates, documents en retard), le contrôle des paires
+et des canaux de sprites Amiga en scène, l'écriture du bit CC dans un export de
+scène, l'agrandissement matériel (C64, MSX, Next) et les attributs de
+placement du Next (miroirs, rotation, sprites relatifs), le découpage aux bords
+de l'écran dans les routines, le rééchantillonnage optionnel du ratio de pixel,
+l'intégration continue (section~\ref{sec:ci}), des tests de la CLI et de la
+fenêtre des scènes, la conversion des extraits de ce manuel en doctests et des
+benchmarks.
 
 \begin{remarque}
 \fichier{CLAUDE.md} rappelle de \enquote{ne pas confondre progression de la

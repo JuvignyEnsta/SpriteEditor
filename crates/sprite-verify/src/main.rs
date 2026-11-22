@@ -13,11 +13,17 @@
 //!   (voir [`msxemu`]) ; `msx2-or` vérifie la combinaison OU (bit CC) ;
 //! - `sam` : `sam-linear`/`sam-asm`, SimCoupe (écran brut `SaveSSX`) ;
 //! - `amiga` : `amiga-sprite` simple et attaché, FS-UAE (bloc d'amorçage
-//!   ADF assemblé par vasm).
+//!   ADF assemblé par vasm) ;
+//! - `atari` : `atari-planar`/`atari-asm`, Hatari (disquette `AUTO`,
+//!   console `hconsole`) ;
+//! - `next` : `next-sprites`/`next-nex`, CSpect sous mono ;
+//! - `thomson` : `thomson-linear`/`thomson-asm`, dcmoto sous wine.
 //!
-//! Prérequis : session graphique X11, ImageMagick (`import`), `xwininfo`,
-//! `xkill`, Python 3 (XTest), sjasmplus et les émulateurs des cibles
-//! demandées. Usage : `cargo run -p sprite-verify -- [cible|all]`. Les
+//! Tous les émulateurs tournent dans un serveur Xephyr dédié
+//! ([`capture::display`]) : rien n'apparaît ni n'est capturé sur le bureau
+//! de l'utilisateur. Prérequis : Xephyr, ImageMagick (`import`),
+//! `xwininfo`, `xkill`, Python 3 (XTest), sjasmplus et les émulateurs des
+//! cibles demandées. Usage : `cargo run -p sprite-verify -- [cible|all]`. Les
 //! fichiers (sources, binaires, captures, rapport) sont écrits dans
 //! `target/verify/<cible>/`. Code de sortie 0 si toutes les vérifications
 //! demandées réussissent.

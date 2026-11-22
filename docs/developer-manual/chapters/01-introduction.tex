@@ -90,16 +90,20 @@ leur succès n'est donc probant que si l'outil est installé.
     \midrule
     \code{cc}, \code{c++} & système & \code{codegen::tests::c\_and\_cpp\_compile\_and\_return\_native\_bytes} \\
     \code{rustc}, \code{python3} & 1.93.0, système & \code{codegen::tests::rust\_compiles\_and\_python\_imports} \\
-    \code{sjasmplus} & 1.21.0 \cite{sjasmplus} & \code{asm::tests::*\_assembles\_with\_sjasmplus} (3), \code{export::tests::zx\_asm\_export\_assembles}, \code{export::tests::example\_programs\_assemble}, \crate{sprite-verify} \\
+    \code{sjasmplus} & 1.21.0 \cite{sjasmplus} & \code{asm::tests::*\_assembles\_with\_sjasmplus} (3), \code{export::tests::zx\_asm\_export\_assembles}, \code{export::tests::example\_programs\_assemble}, \code{export::tests::next\_example\_assembles}, \crate{sprite-verify} \\
     \code{fuse-sdl} + ROM \fichier{opense.rom} & Fuse 1.6.0 \cite{fuse} & \crate{sprite-verify spectrum} (paquet \code{spectrum-roms}) \\
     \code{x64sc} & VICE 3.7.1 \cite{vice} & \crate{sprite-verify c64} (ROM du C64 installées) \\
     \code{cpcec}, \code{msxec} & 20241224 \cite{cpcec} & \crate{sprite-verify cpc}, \code{cpcplus}, \code{msx1}, \code{msx2}, \code{msx2-or} \\
     \code{openmsx} & 19.1, machines C-BIOS \cite{openmsx} & \crate{sprite-verify msx1}, \code{msx2}, \code{msx2-or} \\
     \code{simcoupe} & 1.2.15 \cite{simcoupe} & \crate{sprite-verify sam} \\
     \code{fsuae.fs-uae} (snap) + Kickstart 1.3 & FS-UAE 3.0.3 \cite{fsuae} & \crate{sprite-verify amiga} \\
-    \code{vasmm68k\_mot} & vasm \cite{vasm} & bloc d'amorçage de \crate{sprite-verify amiga} \\
+    \code{vasmm68k\_mot} & vasm 1.9a \cite{vasm} & \code{export::tests::atari\_example\_assembles} ; bloc d'amorçage de \crate{sprite-verify amiga}, \crate{sprite-verify atari} \\
+    \code{vasm6809\_oldstyle} & vasm 1.9a & \code{export::tests::thomson\_examples\_assemble} ; \crate{sprite-verify thomson} \\
+    \code{hatari} + \code{hconsole} + TOS & Hatari 2.4.1 \cite{hatari}, TOS 1.02 et 2.06 & \crate{sprite-verify atari} \\
+    \code{mono} + CSpect & CSpect 4.5.1 \cite{cspect} & \crate{sprite-verify next} \\
+    \code{wine}, \code{Xephyr} + dcmoto & dcmoto 2026.01.14 \cite{dcmoto} & \crate{sprite-verify thomson} \\
     \code{xwininfo}, \code{import}, \code{xkill} & X11, ImageMagick & capture et fermeture des fenêtres d'émulateur \\
-    \code{python3} (\code{ctypes}, libXtst) & système & envoi de touches XTest (\crate{sprite-verify sam}) \\
+    \code{python3} (\code{ctypes}, libXtst) & système & envoi de touches XTest (\crate{sprite-verify sam}, \code{next}), activation de fenêtre, pilote souris de dcmoto \\
     \bottomrule
   \end{tabularx}
 \end{table}

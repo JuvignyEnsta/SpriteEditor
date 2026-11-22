@@ -87,6 +87,20 @@ pub const TO8: &[PlannedMode] = &[
     ),
 ];
 
+/// Amiga AGA : modes encore prévus (les sprites sont éditables).
+pub const AMIGA_AGA: &[PlannedMode] = &[
+    p(
+        "Logiciel (bitplans)",
+        "Jusqu'à 8 bitplans, 256 couleurs ; HAM8.",
+        "",
+    ),
+    p(
+        "Sprites haute résolution",
+        "SPRES (BPLCON3) : pixels de sprite de 70 ou 35 ns ; doublement de ligne SSCAN2.",
+        "",
+    ),
+];
+
 /// Atari ST : mode haute résolution prévu.
 pub const ATARI_ST: &[PlannedMode] = &[p(
     "Logiciel, haute résolution",
@@ -187,16 +201,6 @@ pub const MACHINES: &[(&str, &str, &str, &[PlannedMode])] = &[
             "Logiciel",
             "512×512 en 256 couleurs.",
             "Correction : pas de 512×512 256 c. ; même V9958 que le MSX2+ (max 512×212 16 c.).",
-        )],
-    ),
-    (
-        "amiga-aga",
-        "Amiga AGA",
-        "Commodore",
-        &[p(
-            "Sprites matériels",
-            "Largeur 16, 32 ou 64 pixels, indépendant de la résolution écran.",
-            "",
         )],
     ),
     (
