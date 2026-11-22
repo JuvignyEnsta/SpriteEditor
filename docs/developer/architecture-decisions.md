@@ -107,6 +107,12 @@ Format court : contexte, décision, conséquences. Les décisions sont réversib
 - **Captures** : capture de fenêtre X11 quand l'émulateur n'a pas d'export d'écran scriptable (Fuse, cpcec, msxec, FS-UAE), capture native sinon (VICE `-exitscreenshot`, openMSX `screenshot -raw`, SimCoupe `SaveSSX`, ce dernier comparé octet par octet). Pour FS-UAE, dont la fenêtre est mise à l'échelle, deux pixels repères d'un bitplan donnent l'origine et l'échelle ; la position des sprites est donc vérifiée par rapport au décor.
 - **Amiga** : le programme est un bloc d'amorçage de disquette (1 024 octets) généré par `sprite-verify` (pas encore proposé comme export utilisateur) ; il prend le contrôle de la machine après `AllocMem` et ne rend pas la main.
 
+## ADR-022 — Atari ST : bitplans + masque, vérification par disquette AUTO
+
+- **Décision** : format `atari-planar` calqué sur l'écran (groupes de 16 pixels, un mot de masque puis un mot par plan) pour que la routine `st_draw_masked` travaille mot à mot ; décalage de `x mod 16` à l'exécution sur 32 bits plutôt que des copies prédécalées (16 fois plus de données). Largeur multiple de 16 imposée par le profil.
+- **Vérification** : la TOS disponible (1.02) ne gère pas le disque dur émulé de Hatari ; `sprite-verify` fabrique donc une disquette FAT12 de 720 Ko contenant `\AUTO\VERIF.PRG` et pilote Hatari par `hconsole` (capture `screenshot`, puis `kill`).
+- **Statut par machine** : `Exporter::status_for` garde l'STE en « validé par tests » tant qu'une TOS ≥ 1.06 (ou EmuTOS) n'est pas disponible pour Hatari (variable `ATARI_TOS_STE`).
+
 ## ADR-012 — Chaînes de l'interface
 
 - **Décision provisoire** : les chaînes sont en français, directement dans le code de l'application et des diagnostics. L'extraction vers un catalogue de traduction (par exemple Fluent) est inscrite dans la feuille de route. Les identifiants de code et les codes de diagnostic (`spectrum.attr.colors`…) sont stables et en anglais.

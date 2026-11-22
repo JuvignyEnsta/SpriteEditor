@@ -59,6 +59,27 @@ pub const AMIGA_OCS: &[PlannedMode] = &[p(
     "",
 )];
 
+/// Atari ST : mode haute résolution prévu.
+pub const ATARI_ST: &[PlannedMode] = &[p(
+    "Logiciel, haute résolution",
+    "640×400 monochrome (moniteur SM124).",
+    "1 bitplan, 80 octets par ligne.",
+)];
+
+/// Atari STE : haute résolution et blitter prévus.
+pub const ATARI_STE: &[PlannedMode] = &[
+    p(
+        "Logiciel, haute résolution",
+        "640×400 monochrome.",
+        "1 bitplan, 80 octets par ligne.",
+    ),
+    p(
+        "Blitter",
+        "Copie masquée par le blitter du STE.",
+        "Registres $FF8A00–$FF8A3C.",
+    ),
+];
+
 /// SAM Coupé : modes non encore spécifiés pour l'édition.
 pub const SAM: &[PlannedMode] = &[
     p(
@@ -195,26 +216,6 @@ pub const MACHINES: &[(&str, &str, &str, &[PlannedMode])] = &[
         &[p(
             "Sprites matériels",
             "Largeur 16, 32 ou 64 pixels, indépendant de la résolution écran.",
-            "",
-        )],
-    ),
-    (
-        "atari-st",
-        "Atari ST",
-        "Atari",
-        &[p(
-            "Logiciel",
-            "Palette 512, 320×200 16 couleurs, 640×200 4 couleurs.",
-            "",
-        )],
-    ),
-    (
-        "atari-ste",
-        "Atari STE",
-        "Atari",
-        &[p(
-            "Logiciel + blitter",
-            "Palette 4096, résolutions du ST.",
             "",
         )],
     ),

@@ -1,0 +1,460 @@
+//! Vérification Atari ST : `atari-planar` + routine 68000 `st_draw_masked`
+//! dans l'émulateur **Hatari** (ST, TOS fournie par l'utilisateur).
+//!
+//! Le programme d'exemple ([`st_example_prg`], `vasmm68k_mot -Ftos`) est
+//! placé dans le dossier `AUTO` d'une **disquette FAT12 de 720 Ko** générée
+//! ici ([`floppy_image`]) : la TOS 1.02 disponible ne prend pas en charge
+//! le disque dur émulé de Hatari (TOS 1.04 requise). Le programme règle la
+//! résolution et la palette par XBIOS, remplit l'écran d'un motif de
+//! bitplans, affiche le sprite en trois positions (dont deux non alignées
+//! sur 16 pixels, pour éprouver le décalage) puis boucle.
+//!
+//! Hatari est piloté par sa console (`hconsole`, socket de contrôle) :
+//! attente, raccourci `screenshot` (fichier `grab0001.png`, 640×400 : un
+//! pixel basse résolution = 2×2, un pixel moyenne résolution = 1×2), puis
+//! `kill`. `HOME` jetable : la configuration de l'utilisateur n'est pas lue
+//! ni modifiée.
+
+use crate::{Outcome, work_dir};
+use sprite_core::{Ink, Project, Rgba8, Size, SpriteRef, Transparency};
+use sprite_formats::asm::{StExample, st_example_prg};
+use sprite_formats::export::{ExportScope, run_export};
+use sprite_formats::png_io::decode_png;
+use sprite_hardware::model::{PhysicalPalette, default_palette};
+use sprite_hardware::{ColorContext, find_mode};
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+
+/// Motif de fond : mots de plans répétés (8 octets).
+const FILL: [u32; 2] = [0x0F0F_33CC, 0x5555_00FF];
+/// Taille du sprite de test.
+const SIZE: Size = Size::new(32, 16);
+
+/// TOS : variable `ATARI_TOS`, sinon `~/Emulations/Atari/tos.img`.
+fn find_tos() -> Option<PathBuf> {
+    if let Ok(p) = std::env::var("ATARI_TOS") {
+        return Some(PathBuf::from(p));
+    }
+    let p = Path::new(&std::env::var("HOME").ok()?).join("Emulations/Atari/tos.img");
+    p.exists().then_some(p)
+}
+
+/// vasm 68000 (même recherche que pour l'Amiga).
+fn find_vasm() -> Option<String> {
+    if let Ok(p) = std::env::var("VASM") {
+        return Some(p);
+    }
+    if crate::has("vasmm68k_mot") {
+        return Some("vasmm68k_mot".into());
+    }
+    let p = Path::new(&std::env::var("HOME").ok()?).join("Logiciels/vbcc/bin/vasmm68k_mot");
+    p.exists().then(|| p.display().to_string())
+}
+
+/// Console de Hatari (`hconsole`).
+fn find_hconsole() -> Option<PathBuf> {
+    [
+        "/usr/share/hatari/hconsole/hconsole.py",
+        "/usr/local/share/hatari/hconsole/hconsole.py",
+    ]
+    .into_iter()
+    .map(PathBuf::from)
+    .find(|p| p.exists())
+}
+
+/// Image de disquette double face 720 Ko (FAT12, 2 secteurs par cluster,
+/// 112 entrées de répertoire, 3 secteurs par FAT) contenant
+/// `\AUTO\<name>` : TOS exécute au démarrage les programmes du dossier
+/// `AUTO`. `name` est au format 8.3 en majuscules.
+pub fn floppy_image(name: &str, prg: &[u8]) -> Result<Vec<u8>, String> {
+    let (base, ext) = name.split_once('.').ok_or("nom 8.3 attendu")?;
+    if base.len() > 8 || ext.len() > 3 || prg.len() > 700 * 1024 {
+        return Err("nom ou taille de programme invalide".into());
+    }
+    let mut short = [b' '; 11];
+    short[..base.len()].copy_from_slice(base.as_bytes());
+    short[8..8 + ext.len()].copy_from_slice(ext.as_bytes());
+    let mut img = vec![0u8; 1440 * 512];
+    // Secteur d'amorçage (non exécutable) et BPB.
+    img[0..2].copy_from_slice(&[0xEB, 0x34]);
+    img[2..8].copy_from_slice(b"Loader");
+    img[8..11].copy_from_slice(&[0x12, 0x34, 0x56]);
+    let bpb: [(usize, u16); 10] = [
+        (11, 512),  // octets par secteur
+        (14, 1),    // secteurs réservés
+        (17, 112),  // entrées du répertoire racine
+        (19, 1440), // secteurs
+        (22, 3),    // secteurs par FAT
+        (24, 9),    // secteurs par piste
+        (26, 2),    // faces
+        (28, 0),    // secteurs cachés
+        (0, 0),
+        (0, 0),
+    ];
+    for (off, v) in bpb.into_iter().filter(|&(o, _)| o != 0) {
+        img[off..off + 2].copy_from_slice(&v.to_le_bytes());
+    }
+    img[13] = 2; // secteurs par cluster
+    img[16] = 2; // nombre de FAT
+    img[21] = 0xF9; // descripteur de média
+    let mut fat = vec![0u8; 3 * 512];
+    let mut set = |n: usize, v: u16| {
+        let o = n * 3 / 2;
+        if n.is_multiple_of(2) {
+            fat[o] = v as u8;
+            fat[o + 1] = (fat[o + 1] & 0xF0) | ((v >> 8) as u8 & 0x0F);
+        } else {
+            fat[o] = (fat[o] & 0x0F) | ((v as u8 & 0x0F) << 4);
+            fat[o + 1] = (v >> 4) as u8;
+        }
+    };
+    set(0, 0xFF9);
+    set(1, 0xFFF);
+    set(2, 0xFFF); // dossier AUTO
+    let clusters = prg.len().div_ceil(1024).max(1);
+    for i in 0..clusters {
+        set(
+            3 + i,
+            if i + 1 == clusters {
+                0xFFF
+            } else {
+                (4 + i) as u16
+            },
+        );
+    }
+    for start in [512, 4 * 512] {
+        img[start..start + fat.len()].copy_from_slice(&fat);
+    }
+    let entry = |name: &[u8; 11], attr: u8, cluster: u16, size: u32| {
+        let mut e = [0u8; 32];
+        e[..11].copy_from_slice(name);
+        e[11] = attr;
+        e[26..28].copy_from_slice(&cluster.to_le_bytes());
+        e[28..32].copy_from_slice(&size.to_le_bytes());
+        e
+    };
+    let root = 7 * 512;
+    img[root..root + 32].copy_from_slice(&entry(b"AUTO       ", 0x10, 2, 0));
+    let cluster = |n: usize| 14 * 512 + (n - 2) * 1024;
+    let d = cluster(2);
+    img[d..d + 32].copy_from_slice(&entry(b".          ", 0x10, 2, 0));
+    img[d + 32..d + 64].copy_from_slice(&entry(b"..         ", 0x10, 0, 0));
+    img[d + 64..d + 96].copy_from_slice(&entry(&short, 0, 3, prg.len() as u32));
+    img[cluster(3)..cluster(3) + prg.len()].copy_from_slice(prg);
+    Ok(img)
+}
+
+/// Projet de test : toutes les couleurs du mode et des pixels transparents.
+fn test_project(machine: &str, mode_id: &str) -> Result<Project, String> {
+    let (_, mode) = find_mode(machine, mode_id).ok_or("profil absent")?;
+    let pal = default_palette(mode);
+    let n = pal.entries.len() as i32;
+    let mut p =
+        Project::new("verif-atari", machine, mode_id, pal, SIZE, 0).map_err(|e| e.to_string())?;
+    let f = p
+        .frame_mut(SpriteRef::new(0, 0).anim(0).frame(0))
+        .map_err(|e| e.to_string())?;
+    for pt in SIZE.rect().points() {
+        f.paint(
+            pt,
+            Ink::Color(((pt.x / 2 + pt.y * 3) % n) as u32),
+            Transparency::Mask,
+        );
+        if (pt.x + 2 * pt.y) % 7 == 0 {
+            f.paint(pt, Ink::Erase, Transparency::Mask);
+        }
+    }
+    Ok(p)
+}
+
+/// Index du fond en (x, y) d'après le motif répété tous les 8 octets.
+fn background(x: u32, planes: u32) -> u32 {
+    let words = [
+        (FILL[0] >> 16) as u16,
+        FILL[0] as u16,
+        (FILL[1] >> 16) as u16,
+        FILL[1] as u16,
+    ];
+    let col = (x / 16) as usize;
+    let bit = 0x8000u16 >> (x % 16);
+    (0..planes as usize)
+        .map(|n| u32::from(words[(col * planes as usize + n) % 4] & bit != 0) << n)
+        .sum()
+}
+
+fn run_mode(
+    dir: &Path,
+    tos: &Path,
+    vasm: &str,
+    hconsole: &Path,
+    machine: &str,
+    mode_id: &str,
+) -> Result<(bool, Vec<String>), String> {
+    let ste = machine == "atari-ste";
+    let (_, mode) = find_mode(machine, mode_id).ok_or("profil absent")?;
+    let med = mode_id == "sw-med";
+    let (planes, width, rez) = if med {
+        (2u32, 640u32, 1u8)
+    } else {
+        (4, 320, 0)
+    };
+    let positions: [(u16, u16); 3] = if med {
+        [(0, 0), (37, 21), (590, 180)]
+    } else {
+        [(0, 0), (37, 21), (270, 180)]
+    };
+    let project = test_project(machine, mode_id)?;
+    let files =
+        run_export(&project, "atari-planar", &ExportScope::Project).map_err(|e| e.to_string())?;
+    let data = &files
+        .iter()
+        .find(|f| f.name.ends_with(".stp"))
+        .ok_or("pas de .stp")?
+        .bytes;
+    let pal = &files
+        .iter()
+        .find(|f| f.name.ends_with(".pal"))
+        .ok_or("pas de .pal")?
+        .bytes;
+    let tag = format!(
+        "{}-{}",
+        if ste { "ste" } else { "st" },
+        mode_id.trim_start_matches("sw-")
+    );
+    std::fs::write(dir.join(format!("{tag}.stp")), data).map_err(|e| e.to_string())?;
+    std::fs::write(dir.join(format!("{tag}.pal")), pal).map_err(|e| e.to_string())?;
+    let src = st_example_prg(&StExample {
+        data: &format!("{tag}.stp"),
+        palette: &format!("{tag}.pal"),
+        prg: "VERIF.PRG",
+        rez,
+        planes: planes as u8,
+        groups: (SIZE.width / 16) as u16,
+        height: SIZE.height as u16,
+        fill: FILL,
+        positions: &positions,
+        wait_key: false,
+    });
+    let asm = format!("verif-{tag}.s");
+    std::fs::write(dir.join(&asm), src).map_err(|e| e.to_string())?;
+    let prg_name = format!("verif-{tag}.prg");
+    let out = Command::new(vasm)
+        .args(["-quiet", "-Ftos", "-o", &prg_name, &asm])
+        .current_dir(dir)
+        .output()
+        .map_err(|e| e.to_string())?;
+    if !out.status.success() {
+        return Err(format!("vasm : {}", String::from_utf8_lossy(&out.stderr)));
+    }
+    let prg = std::fs::read(dir.join(&prg_name)).map_err(|e| e.to_string())?;
+    let floppy =
+        std::path::absolute(dir.join(format!("verif-{tag}.st"))).map_err(|e| e.to_string())?;
+    std::fs::write(&floppy, floppy_image("VERIF.PRG", &prg)?).map_err(|e| e.to_string())?;
+
+    // Modèle de l'écran : fond, puis sprite aux positions (dans l'ordre).
+    let frame = project
+        .frame(SpriteRef::new(0, 0).anim(0).frame(0))
+        .map_err(|e| e.to_string())?;
+    let mut screen: Vec<u32> = (0..200 * width)
+        .map(|i| background(i % width, planes))
+        .collect();
+    for &(x0, y0) in &positions {
+        for p in SIZE.rect().points() {
+            if frame.is_opaque(p, mode.transparency) {
+                let (x, y) = (u32::from(x0) + p.x as u32, u32::from(y0) + p.y as u32);
+                screen[(y * width + x) as usize] = frame.pixels.get(p).unwrap_or(0);
+            }
+        }
+    }
+
+    // Hatari piloté par hconsole.
+    let home = dir.join(format!("home-{tag}"));
+    let shots =
+        std::path::absolute(dir.join(format!("captures-{tag}"))).map_err(|e| e.to_string())?;
+    std::fs::create_dir_all(&home).map_err(|e| e.to_string())?;
+    std::fs::create_dir_all(&shots).map_err(|e| e.to_string())?;
+    let script = dir.join(format!("hconsole-{tag}.txt"));
+    std::fs::write(&script, "sleep 14\nscreenshot\nsleep 2\nkill\n").map_err(|e| e.to_string())?;
+    let status = Command::new("timeout")
+        .args(["-s", "KILL", "90", "python3", "-I"])
+        .arg(hconsole)
+        .arg(&script)
+        .args(["--exit", "--", "--tos"])
+        .arg(tos)
+        .args([
+            "--machine",
+            if ste { "ste" } else { "st" },
+            "--monitor",
+            "rgb",
+            "--disk-a",
+        ])
+        .arg(&floppy)
+        .args(["--fast-boot", "on", "--sound", "off", "--screenshot-dir"])
+        .arg(&shots)
+        .args([
+            "--borders",
+            "off",
+            "--zoom",
+            "1",
+            "--statusbar",
+            "off",
+            "--drive-led",
+            "off",
+            "--crop",
+            "on",
+            "--confirm-quit",
+            "off",
+            "-w",
+        ])
+        .env("HOME", &home)
+        .current_dir(dir)
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .map_err(|e| e.to_string())?;
+    let cap = shots.join("grab0001.png");
+    let img = decode_png(
+        &std::fs::read(&cap).map_err(|e| format!("capture Hatari absente ({e}, {status})"))?,
+    )
+    .map_err(|e| e.to_string())?;
+    let (sx, sy) = (img.size.width / width, img.size.height / 200);
+    if sx == 0 || sy == 0 {
+        return Err(format!(
+            "capture de {}×{} inattendue",
+            img.size.width, img.size.height
+        ));
+    }
+    let ctx = ColorContext::for_sprite(mode, &project, &project.sheets[0].sprites[0]);
+    let bits = if ste { 4 } else { 3 };
+    let phys = PhysicalPalette::Rgb {
+        r_bits: bits,
+        g_bits: bits,
+        b_bits: bits,
+    };
+    let rgb: Vec<Rgba8> = ctx
+        .codes
+        .iter()
+        .map(|c| phys.to_rgba(*c).unwrap_or(Rgba8::BLACK))
+        .collect();
+    let classify = |c: Rgba8| {
+        (0..rgb.len())
+            .min_by_key(|&i| rgb[i].distance2(c))
+            .map(|i| i as u32)
+    };
+    let (mut mismatches, mut first) = (0, None);
+    for y in 0..200u32 {
+        for x in 0..width {
+            let want = screen[(y * width + x) as usize];
+            let got = img.get(x * sx + sx / 2, y * sy).and_then(classify);
+            if got != Some(want) {
+                mismatches += 1;
+                first.get_or_insert((x, y, want, got));
+            }
+        }
+    }
+    let mut details = vec![
+        format!(
+            "{} — {} : sprite {}×{} masqué ({planes} plans), positions {positions:?}, fond de bitplans",
+            if ste { "STE" } else { "ST" },
+            mode.name,
+            SIZE.width,
+            SIZE.height
+        ),
+        format!(
+            "  capture Hatari {}×{} (pixel = {sx}×{sy})",
+            img.size.width, img.size.height
+        ),
+        format!("  écran Hatari ↔ attendu ({width}×200) : {mismatches} pixel(s) différent(s)"),
+    ];
+    if let Some(f) = first {
+        details.push(format!("  premier écart (x, y, attendu, capturé) : {f:?}"));
+    }
+    Ok((mismatches == 0, details))
+}
+
+/// Exécute la vérification Atari ST (basse et moyenne résolution).
+pub fn run() -> Result<Outcome, String> {
+    if !crate::has("hatari") {
+        return Err("outil manquant : hatari".into());
+    }
+    let tos = find_tos().ok_or("image TOS introuvable (variable ATARI_TOS)")?;
+    let vasm = find_vasm().ok_or("vasmm68k_mot introuvable (variable VASM)")?;
+    let hconsole = find_hconsole().ok_or("hconsole (Hatari) introuvable")?;
+    let dir = work_dir("atari")?;
+    let version = Command::new("hatari")
+        .arg("--version")
+        .output()
+        .map(|o| {
+            String::from_utf8_lossy(&o.stdout)
+                .lines()
+                .find(|l| !l.trim().is_empty())
+                .unwrap_or("")
+                .trim()
+                .to_owned()
+        })
+        .unwrap_or_default();
+    let mut ok = true;
+    // STE : Hatari exige TOS ≥ 1.06 (ou EmuTOS) pour le mode STE ; avec une
+    // TOS plus ancienne il repasse en ST. Variable ATARI_TOS_STE pour
+    // vérifier aussi la palette 4096 couleurs.
+    let ste_tos = std::env::var("ATARI_TOS_STE").ok().map(PathBuf::from);
+    let mut details = vec![format!("émulateur : {version}, TOS {}", tos.display())];
+    for (machine, mode) in [("atari-st", "sw-low"), ("atari-st", "sw-med")] {
+        let (good, d) = run_mode(&dir, &tos, &vasm, &hconsole, machine, mode)?;
+        ok &= good;
+        details.extend(d);
+    }
+    match &ste_tos {
+        Some(t) => {
+            let (good, d) = run_mode(&dir, t, &vasm, &hconsole, "atari-ste", "sw-low")?;
+            ok &= good;
+            details.extend(d);
+        }
+        None => details.push(
+            "STE non vérifié : Hatari exige une TOS ≥ 1.06 ou EmuTOS pour le mode STE (variable ATARI_TOS_STE)"
+                .into(),
+        ),
+    }
+    details.push(format!("fichiers : {}", dir.display()));
+    Ok(Outcome {
+        name: "atari",
+        ok,
+        details,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn floppy_layout() {
+        let img = floppy_image("VERIF.PRG", &[0x60, 0x1A, 1, 2]).unwrap();
+        assert_eq!(img.len(), 737_280);
+        assert_eq!(&img[11..13], &[0x00, 0x02]); // 512 octets par secteur
+        assert_eq!(img[13], 2);
+        assert_eq!(&img[7 * 512..7 * 512 + 11], b"AUTO       ");
+        // FAT : clusters 2 et 3 en fin de chaîne.
+        assert_eq!(&img[512..512 + 6], &[0xF9, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF]);
+        let file = 14 * 512 + 1024;
+        assert_eq!(&img[file..file + 4], &[0x60, 0x1A, 1, 2]);
+    }
+
+    #[test]
+    fn background_pattern() {
+        // Pixel 7 = bit 8 : 0F0F → 1, 33CC → 1, 5555 → 1, 00FF → 0.
+        assert_eq!(background(7, 4), 7);
+        assert_eq!(background(15, 4), 13); // plans 0, 2 et 3
+    }
+
+    #[test]
+    fn test_projects_are_compliant() {
+        for m in ["sw-low", "sw-med"] {
+            let p = test_project("atari-st", m).unwrap();
+            assert!(
+                !sprite_hardware::validate::validate_project(&p).has_errors(),
+                "{m}"
+            );
+        }
+    }
+}

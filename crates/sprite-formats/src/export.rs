@@ -26,8 +26,8 @@
 use crate::atlas::{self, AtlasOptions};
 use crate::error::FormatError;
 use crate::native::{
-    ScopedFrame, amiga, c64, cpc, cpcplus, hex, msx1, msx2, pc, sam, sanitize, scoped_frames,
-    spectrum,
+    ScopedFrame, amiga, atari, c64, cpc, cpcplus, hex, msx1, msx2, pc, sam, sanitize,
+    scoped_frames, spectrum,
 };
 use crate::png_io::encode_png;
 use sprite_core::{Project, SpriteRef, Transparency};
@@ -183,6 +183,8 @@ static EXPORTERS: &[&dyn Exporter] = &[
     &CpcAsm,
     &SamLinear,
     &SamAsm,
+    &AtariPlanar,
+    &AtariAsm,
     &Msx1Patterns,
     &MSX1_ROM,
     &Msx2Sprites,
@@ -1208,6 +1210,178 @@ pub static MSX1_ROM: MsxRom = MsxRom(false);
 /// Cartouche MSX2.
 pub static MSX2_ROM: MsxRom = MsxRom(true);
 
+/// Nombre de bitplans d'un mode Atari ST/STE.
+fn atari_planes(mode: &sprite_hardware::model::ModeProfile) -> u32 {
+    if mode.id == "sw-med" { 2 } else { 4 }
+}
+
+/// Atari ST/STE : bitplans entrelacés + masque, palette.
+pub struct AtariPlanar;
+
+impl Exporter for AtariPlanar {
+    fn id(&self) -> &'static str {
+        "atari-planar"
+    }
+    fn name(&self) -> &'static str {
+        "Atari ST/STE : bitplans entrelacés + masque, palette"
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::EmulatorVerified
+    }
+    fn status_for(&self, machine: &str, _mode: &str) -> ExportStatus {
+        // Palette STE non vérifiée en émulateur (TOS ≥ 1.06 requise par Hatari).
+        if machine == "atari-ste" {
+            ExportStatus::TestedByVectors
+        } else {
+            ExportStatus::EmulatorVerified
+        }
+    }
+    fn description(&self) -> &'static str {
+        "Par frame : lignes de haut en bas ; pour chaque groupe de 16 pixels, un mot de masque (bit à 1 = \
+         opaque) puis un mot par bitplan (4 en basse résolution, 2 en moyenne ; plan 0 = bit de poids \
+         faible), mots de 16 bits gros-boutistes, bit 15 = pixel de gauche (disposition de l'écran du \
+         ST). Fichier .pal : 16 mots à écrire en $FF8240 (ou à passer à XBIOS Setpalette) ; ST : \
+         0000 0RRR 0GGG 0BBB ; STE : quartets avec le bit de poids faible en tête. Vérifié dans Hatari 2.4.1 \
+         (ST, TOS 1.02, basse et moyenne résolution) ; palette STE vérifiée par vecteurs seulement."
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        matches!(machine, "atari-st" | "atari-ste") && matches!(mode, "sw-low" | "sw-med")
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        let planes = atari_planes(ctx.mode);
+        let ste = ctx.machine.id == "atari-ste";
+        let mut files = Vec::new();
+        let mut manifest = Vec::new();
+        let mut records = Vec::new();
+        for &sref in &ctx.sprites {
+            let sprite = ctx.project.sprite(sref)?;
+            let frames = scoped_frames(ctx.project, &[sref]);
+            let len = (sprite.size.width / 16 * sprite.size.height * (1 + planes) * 2) as usize;
+            let mut bytes = Vec::new();
+            for f in &frames {
+                bytes.extend(atari::encode_frame(f.frame, planes, ctx.mode.transparency)?);
+            }
+            let name = format!("{}_{}.stp", ctx.base, sanitize(&sprite.name));
+            manifest.push(format!(
+                "{name} : « {} » {}×{}, {planes} plans + masque, {len} octets par frame ({} groupe(s) de 16 pixels par ligne)",
+                sprite.name,
+                sprite.size.width,
+                sprite.size.height,
+                sprite.size.width / 16
+            ));
+            records.push((name.clone(), offsets(frames.iter().map(|_| len))));
+            files.push(OutputFile { name, bytes });
+        }
+        if let Some(sprite) = ctx
+            .sprites
+            .first()
+            .and_then(|r| ctx.project.sprite(*r).ok())
+        {
+            let cc = ColorContext::for_sprite(ctx.mode, ctx.project, sprite);
+            files.push(OutputFile {
+                name: format!("{}.pal", ctx.base),
+                bytes: atari::encode_palette(&cc.codes, 16, ste),
+            });
+            manifest.push(format!(
+                "Palette (premier sprite) : .pal, 16 mots au format {}.",
+                if ste {
+                    "STE (4096 couleurs)"
+                } else {
+                    "ST (512 couleurs)"
+                }
+            ));
+        }
+        Ok(ExportOutput {
+            files,
+            manifest,
+            records,
+        })
+    }
+}
+
+/// Routine 68000 Atari ST + données + programme d'exemple `.prg`.
+pub struct AtariAsm;
+
+impl Exporter for AtariAsm {
+    fn id(&self) -> &'static str {
+        "atari-asm"
+    }
+    fn name(&self) -> &'static str {
+        "Atari ST/STE : routine 68000 d'affichage masqué (vasm) + exemple .prg"
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::EmulatorVerified
+    }
+    fn status_for(&self, machine: &str, _mode: &str) -> ExportStatus {
+        // Palette STE non vérifiée en émulateur (TOS ≥ 1.06 requise par Hatari).
+        if machine == "atari-ste" {
+            ExportStatus::TestedByVectors
+        } else {
+            ExportStatus::EmulatorVerified
+        }
+    }
+    fn description(&self) -> &'static str {
+        "st_draw.s : routine st_draw_masked (68000, syntaxe Motorola, vasm vasmm68k_mot) : a0 = données \
+         atari-planar d'une frame, a1 = base de l'écran, d0 = x au pixel près, d1 = y, d2 = largeur en \
+         groupes de 16, d3 = hauteur, d4 = nombre de plans ; registres préservés ; décalage de x mod 16 \
+         à l'exécution. exemple.s : programme GEMDOS (vasmm68k_mot -Ftos -o exemple.prg exemple.s) qui \
+         règle la résolution et la palette par XBIOS, affiche la première frame, attend une touche et \
+         restaure l'état initial. Vérifié dans Hatari 2.4.1 (ST, TOS 1.02, disquette AUTO)."
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        AtariPlanar.supports(machine, mode)
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        let f = scoped_frames(ctx.project, &ctx.sprites)
+            .into_iter()
+            .next()
+            .ok_or_else(|| FormatError::Unsupported("aucun sprite".into()))?;
+        let planes = atari_planes(ctx.mode);
+        let ste = ctx.machine.id == "atari-ste";
+        let data = atari::encode_frame(f.frame, planes, ctx.mode.transparency)?;
+        let cc = ColorContext::for_sprite(ctx.mode, ctx.project, f.sprite);
+        let (dn, pn) = (format!("{}.stp", ctx.base), format!("{}.pal", ctx.base));
+        let size = f.frame.size();
+        let program = crate::asm::st_example_prg(&crate::asm::StExample {
+            data: &dn,
+            palette: &pn,
+            prg: "exemple.prg",
+            rez: if planes == 2 { 1 } else { 0 },
+            planes: planes as u8,
+            groups: (size.width / 16) as u16,
+            height: size.height as u16,
+            fill: [0, 0],
+            positions: &[(37, 20)],
+            wait_key: true,
+        });
+        Ok(ExportOutput {
+            files: vec![
+                OutputFile {
+                    name: "st_draw.s".into(),
+                    bytes: crate::asm::ST_DRAW_MASKED.as_bytes().to_vec(),
+                },
+                OutputFile {
+                    name: dn,
+                    bytes: data,
+                },
+                OutputFile {
+                    name: pn,
+                    bytes: atari::encode_palette(&cc.codes, 16, ste),
+                },
+                OutputFile {
+                    name: "exemple.s".into(),
+                    bytes: program.into_bytes(),
+                },
+            ],
+            manifest: vec![format!(
+                "exemple.s : « {} », frame {}, en (37, 20) sur fond de couleur 0 ; une touche rend la main.",
+                f.sprite.name, f.frame_index
+            )],
+            records: Vec::new(),
+        })
+    }
+}
+
 /// SAM Coupé MODE 4 : sprite linéaire (+ masque) et CLUT.
 pub struct SamLinear;
 
@@ -1749,6 +1923,50 @@ mod tests {
                 String::from_utf8_lossy(&r.stdout)
             );
             assert!(dir.join(out).exists(), "{id}");
+            std::fs::remove_dir_all(&dir).unwrap();
+        }
+    }
+
+    /// vasm 68000 : variable `VASM`, `PATH`, puis `~/Logiciels/vbcc/bin`.
+    fn vasm68k() -> Option<std::path::PathBuf> {
+        if let Ok(p) = std::env::var("VASM") {
+            return Some(p.into());
+        }
+        if std::process::Command::new("vasmm68k_mot")
+            .arg("-v")
+            .output()
+            .is_ok()
+        {
+            return Some("vasmm68k_mot".into());
+        }
+        let p = std::path::Path::new(&std::env::var("HOME").ok()?)
+            .join("Logiciels/vbcc/bin/vasmm68k_mot");
+        p.exists().then_some(p)
+    }
+
+    #[test]
+    fn atari_example_assembles() {
+        let Some(vasm) = vasm68k() else {
+            eprintln!("vasmm68k_mot absent : assemblage non vérifié");
+            return;
+        };
+        for (machine, mode) in [("atari-st", "sw-low"), ("atari-ste", "sw-med")] {
+            let p = project(machine, mode);
+            let files = run_export(&p, "atari-asm", &ExportScope::Project).unwrap();
+            let dir = std::env::temp_dir().join(format!("ex-atari-{mode}-{}", std::process::id()));
+            write_outputs(&dir, &files).unwrap();
+            let r = std::process::Command::new(&vasm)
+                .args(["-quiet", "-Ftos", "-o", "exemple.prg", "exemple.s"])
+                .current_dir(&dir)
+                .output()
+                .unwrap();
+            assert!(
+                r.status.success(),
+                "{machine}: {}",
+                String::from_utf8_lossy(&r.stderr)
+            );
+            let prg = std::fs::read(dir.join("exemple.prg")).unwrap();
+            assert_eq!(&prg[..2], &[0x60, 0x1A], "en-tête GEMDOS");
             std::fs::remove_dir_all(&dir).unwrap();
         }
     }

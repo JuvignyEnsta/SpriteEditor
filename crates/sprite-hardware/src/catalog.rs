@@ -4,7 +4,9 @@
 //! n'est spécifié n'ont que des [`PlannedMode`](crate::model::PlannedMode).
 
 use crate::model::{MachineProfile, ModeProfile};
-use crate::profiles::{amiga, c64, cpc, cpcplus, msx1, msx2, pc, planned, sam, spectrum, ti99};
+use crate::profiles::{
+    amiga, atari, c64, cpc, cpcplus, msx1, msx2, pc, planned, sam, spectrum, ti99,
+};
 use std::sync::OnceLock;
 
 const IMPLEMENTED: &[MachineProfile] = &[
@@ -97,6 +99,24 @@ const IMPLEMENTED: &[MachineProfile] = &[
         modes: amiga::MODES,
         planned: planned::AMIGA_OCS,
         notes: "",
+    },
+    MachineProfile {
+        id: "atari-st",
+        name: "Atari ST",
+        family: "Atari",
+        models: &["520 ST", "520 STF", "1040 STF", "Mega ST"],
+        modes: atari::ST_MODES,
+        planned: planned::ATARI_ST,
+        notes: "Sprites logiciels uniquement (pas de blitter sur le ST d'origine).",
+    },
+    MachineProfile {
+        id: "atari-ste",
+        name: "Atari STE",
+        family: "Atari",
+        models: &["520 STE", "1040 STE", "Mega STE"],
+        modes: atari::STE_MODES,
+        planned: planned::ATARI_STE,
+        notes: "Palette de 4096 couleurs ; le blitter n'est pas utilisé par les exports.",
     },
 ];
 

@@ -233,6 +233,31 @@ le HRM et par son propre exemple.
 Non géré : réutilisation verticale d'un canal (plusieurs structures
 enchaînées), sprites ECS/AGA larges.
 
+### [atari-st] Atari ST / STE — sprites logiciels en bitplans (jalon 4)
+
+| Point | Valeur retenue | Confiance |
+|---|---|---|
+| Basse résolution | 320×200, 16 couleurs, 4 bitplans **entrelacés par mots** : pour chaque groupe de 16 pixels, mots des plans 0, 1, 2, 3 ; bit 15 = pixel de gauche ; 160 octets par ligne, 32 000 octets | haute (vérifiée dans Hatari) |
+| Moyenne résolution | 640×200, 4 couleurs, 2 bitplans entrelacés, 160 octets par ligne ; pixels deux fois plus hauts que larges | haute (vérifiée dans Hatari) |
+| Palette ST | 16 registres `$FF8240`–`$FF825E`, `0000 0RRR 0GGG 0BBB` (512 couleurs) ; XBIOS `Setpalette` (6), `Setcolor` (7) | haute |
+| Palette STE | 4 bits par composante ; chaque quartet stocké avec le **bit de poids faible en tête** (`b3` = bit 0, `b2–b0` = bits 3–1) ; valeur ST `v` = niveau STE `2v` | moyenne-haute (documentation, non vérifiée en émulateur) |
+| Résolution | XBIOS `Getrez` (4), `Setscreen(-1, -1, rez)` (5), `Physbase` (2) | haute |
+| Sprites | aucun sprite matériel ; blitter du STE non utilisé | haute |
+
+Sources : Atari ST Internals (Data Becker, 1985), documentation XBIOS de
+TOS <https://freemint.github.io/tos.hyp/en/xbios_screen.html>, listes des
+registres vidéo ST/STE (<https://www.atari-forum.com/wiki/index.php?title=Hardware_registers_listing>).
+Ces références n'ont pas été relues pendant cette passe : les règles ST
+(disposition des bitplans, format de palette, appels XBIOS) sont
+**confirmées par l'exécution dans Hatari** ; l'ordre des bits de la palette
+STE repose sur la documentation seule (confiance moyenne-haute tant qu'elle
+n'est pas vérifiée en émulateur).
+
+Décision : modes `sw-low` et `sw-med` pour l'ST (`atari-st`) et l'STE
+(`atari-ste`) ; largeur multiple de 16 (groupes de bitplans), position au
+pixel près (la routine 68000 décale les données à l'exécution). La haute
+résolution (640×400 monochrome) et le blitter restent prévus.
+
 ### [sam-tech] SAM Coupé — MODE 4 logiciel (jalon 3)
 
 | Point | Valeur retenue | Confiance |
@@ -274,6 +299,7 @@ rapport : `target/verify/<cible>/`. Résultats du **2026-11-22** :
 | `msx2-sprites` + exemple `msx2-rom` | msxec (`-m1`) **et** openMSX 19.1 (C-BIOS MSX2) | Graphic 4, sprites mode 2, une couleur par ligne, palette personnalisée (R#16, port `#9A`) | **0 pixel différent** dans les deux émulateurs |
 | `msx2-sprites`, combinaison OU (scène, bit CC) | openMSX 19.1 et msxec | scène de trois sprites dont un combiné (5 OU 10 = 15) ; comparaison avec `render_scene` | openMSX : **0 pixel différent** sur tout l'écran ; msxec : 0 écart sur les lignes avec sprite CC = 0, 85 pixels divergents ailleurs (voir [v9938]) |
 | `sam-linear` + `sam_draw_masked` (`sam-asm`) | SimCoupe 1.2.15 | fichier `.sbt` (sjasmplus `OUTPUT`) chargé en `&8000` : CLUT, écran MODE 4 en page 4, sprite masqué 16×16 en trois positions (coin, milieu, bord droit) ; touche F7 (`SaveSSX`, XTest) : écran brut + CLUT | **0 octet différent** sur 24 576 + 16 octets |
+| `atari-planar` + `st_draw_masked` (`atari-asm`) | Hatari 2.4.1 (machine ST, TOS 1.02 fournie par l'utilisateur) | programme GEMDOS (vasm `-Ftos`) dans le dossier `AUTO` d'une disquette FAT12 de 720 Ko générée par l'outil (TOS 1.02 ne gère pas le disque dur émulé) ; résolution et palette par XBIOS, fond de bitplans, sprite 32×16 masqué en (0, 0), (37, 21), (270, 180) en basse résolution et (0, 0), (37, 21), (590, 180) en moyenne ; capture par la console `hconsole` (`screenshot`, 640×400) | **0 pixel différent** en basse et moyenne résolution ; **STE non vérifié** (Hatari exige TOS ≥ 1.06 ou EmuTOS pour le mode STE) |
 | `amiga-sprite` (simple et attaché) | FS-UAE 3.0.3 (A500, Kickstart 1.3, sans mémoire lente) | bloc d'amorçage ADF (vasm 68000) : `AllocMem` Chip, liste Copper, 1 bitplan avec deux repères (mesure de l'échelle), structures en (0, 0) **telles qu'exportées** et avec mots de contrôle réécrits en (37, 21) et (250, 200) (bits H0, HSTART[8], VSTOP[8]) ; capture X11 | **0 pixel différent** sur 320×256 dans les deux modes |
 
 Ces exports ont le statut « validé par émulateur ». Aucun n'est encore
@@ -459,6 +485,9 @@ restent prévus.
   Reference Manual (chapitre Sprites).
 
 ### Atari ST / STE / Falcon 030 — confiance haute (modes), moyenne (détails)
+
+ST et STE (basse et moyenne résolution) sont implémentés depuis le jalon 4
+(voir [atari-st]) ; haute résolution, blitter et Falcon restent prévus.
 
 - ST : 512 couleurs (3 bits/composante) ; 320×200 16 c., 640×200 4 c.,
   640×400 mono ; basse résolution = 4 plans entrelacés par mots de 16 bits.

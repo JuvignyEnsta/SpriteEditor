@@ -26,6 +26,10 @@
 | Amstrad CPC Plus / GX4000 | Sprite ASIC 16×16, agrandissement ×4 (pixel « mode 0 ») (`hw-sprite-x4`) | matériel | 160×200 | 2:1 | 16 par rôles parmi 4096 | index 0 | 16×16 imposé | — | 16 sprites | png-atlas (générique), cpcplus-asic (validé par émulateur), cpcplus-cpr (validé par émulateur), code-c (validé par tests (vecteurs)), code-rust (validé par tests (vecteurs)), code-python (validé par tests (vecteurs)) | export natif testé |
 | Amiga OCS/ECS | Sprite matériel 16 pixels, 3 couleurs + transparent (`hw-sprite`) | matériel | 320×256 | 1:1 | 4 par rôles parmi 4096 | index 0 | largeur multiple de 16, max 16×256 | — | 8 sprites | png-atlas (générique), amiga-sprite (validé par émulateur), code-c (validé par tests (vecteurs)), code-rust (validé par tests (vecteurs)), code-python (validé par tests (vecteurs)) | export natif testé |
 | Amiga OCS/ECS | Sprites attachés (paire de canaux) : 16 pixels, 15 couleurs + transparent (`hw-sprite-attached`) | matériel | 320×256 | 1:1 | 16 par rôles parmi 4096 | index 0 | largeur multiple de 16, max 16×256 | — | 4 sprites | png-atlas (générique), amiga-sprite (validé par émulateur), code-c (validé par tests (vecteurs)), code-rust (validé par tests (vecteurs)), code-python (validé par tests (vecteurs)) | export natif testé |
+| Atari ST | Logiciel, basse résolution (320×200, 16 couleurs parmi 512) (`sw-low`) | logiciel | 320×200 | 1:1 | 16 libres parmi 512 | masque 1 bit | largeur multiple de 16, max 320×200 | — | — | png-atlas (générique), atari-planar (validé par émulateur), atari-asm (validé par émulateur), code-c (validé par tests (vecteurs)), code-rust (validé par tests (vecteurs)), code-python (validé par tests (vecteurs)) | export natif testé |
+| Atari ST | Logiciel, moyenne résolution (640×200, 4 couleurs parmi 512) (`sw-med`) | logiciel | 640×200 | 1:2 | 4 libres parmi 512 | masque 1 bit | largeur multiple de 16, max 640×200 | — | — | png-atlas (générique), atari-planar (validé par émulateur), atari-asm (validé par émulateur), code-c (validé par tests (vecteurs)), code-rust (validé par tests (vecteurs)), code-python (validé par tests (vecteurs)) | export natif testé |
+| Atari STE | Logiciel, basse résolution (320×200, 16 couleurs parmi 4096) (`sw-low`) | logiciel | 320×200 | 1:1 | 16 libres parmi 4096 | masque 1 bit | largeur multiple de 16, max 320×200 | — | — | png-atlas (générique), atari-planar (validé par tests (vecteurs)), atari-asm (validé par tests (vecteurs)), code-c (validé par tests (vecteurs)), code-rust (validé par tests (vecteurs)), code-python (validé par tests (vecteurs)) | export natif testé |
+| Atari STE | Logiciel, moyenne résolution (640×200, 4 couleurs parmi 4096) (`sw-med`) | logiciel | 640×200 | 1:2 | 4 libres parmi 4096 | masque 1 bit | largeur multiple de 16, max 640×200 | — | — | png-atlas (générique), atari-planar (validé par tests (vecteurs)), atari-asm (validé par tests (vecteurs)), code-c (validé par tests (vecteurs)), code-rust (validé par tests (vecteurs)), code-python (validé par tests (vecteurs)) | export natif testé |
 
 ## Familles et modes prévus (non vérifiés, non éditables)
 
@@ -40,6 +44,9 @@
 | MSX2 | Logiciel (SCREEN 5–8) | MSX1 + 256×212 16c, 512×212 4c, 512×212 16c, 256×212 256c ; palette 512. | — |
 | Amstrad CPC Plus / GX4000 | Logiciel (modes CPC, palette 4096) | Idem CPC, palette 4096 couleurs. | — |
 | Amiga OCS/ECS | Logiciel (blitter) | Tous les modes Amiga + masque. | — |
+| Atari ST | Logiciel, haute résolution | 640×400 monochrome (moniteur SM124). | 1 bitplan, 80 octets par ligne. |
+| Atari STE | Logiciel, haute résolution | 640×400 monochrome. | 1 bitplan, 80 octets par ligne. |
+| Atari STE | Blitter | Copie masquée par le blitter du STE. | Registres $FF8A00–$FF8A3C. |
 | ZX Spectrum Next | Sprites matériels | 16×16 en 16 ou 256 couleurs, 64 ou 128 sprites simultanés. | Correction : 128 sprites ; 64/128 = nombre de motifs 8/4 bits ; ≥ 100 sprites par ligne. |
 | ZX Spectrum Next | ULA amélioré | Basse/haute résolution avec contrainte 8×8 ou 8×1. | — |
 | ZX Spectrum Next | Layer 2 | 256×192 / 320×256 en 256 couleurs, 640×256 en 16 couleurs. | — |
@@ -53,8 +60,6 @@
 | MSX2+ | Logiciel YJK | 256×212 en 19268 couleurs ; « 16 millions de couleurs ? ». | Correction : pas de 16 millions ; 19 268 (SCREEN 12) ou 12 499 + 16 (SCREEN 10/11). Groupes YJK 4×1. |
 | MSX turbo R | Logiciel | 512×512 en 256 couleurs. | Correction : pas de 512×512 256 c. ; même V9958 que le MSX2+ (max 512×212 16 c.). |
 | Amiga AGA | Sprites matériels | Largeur 16, 32 ou 64 pixels, indépendant de la résolution écran. | — |
-| Atari ST | Logiciel | Palette 512, 320×200 16 couleurs, 640×200 4 couleurs. | — |
-| Atari STE | Logiciel + blitter | Palette 4096, résolutions du ST. | — |
 | Atari Falcon 030 | Logiciel | 640×480 en 16, 256, 65536 couleurs ; palette 262 144. | — |
 | Acorn Archimedes | Logiciel | Palette 4096, 640×512 16 couleurs ou 640×256 256 couleurs. | Format natif Sprite RISC OS à étudier. |
 | PC MCGA / VGA | MCGA 13h | 320×200, 256 couleurs parmi 16 millions. | DAC 18 bits : 262 144 couleurs, pas 16 millions. |

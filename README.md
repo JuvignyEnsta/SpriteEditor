@@ -17,8 +17,9 @@
 | TI-99/4A | sprites matériels 8×8 et 16×16 (même VDP que le MSX1) | idem MSX1 | `msx1-patterns` | validé par tests (vecteurs) ; VDP vérifié via le MSX1, TI-99 non émulé |
 | MSX2 (V9938) | sprites mode 2, 8×8 et 16×16 | une couleur par ligne de sprite, palette 16 parmi 512, 8 par ligne et combinaison OU (bit CC) dans les scènes | `msx2-sprites` (motifs, couleurs, palette), `msx2-rom` | **validé par émulateur** (msxec et openMSX 19.1 ; OU arbitré par openMSX) |
 | Amiga OCS/ECS | sprites matériels 16 pixels de large, simples ou attachés | 3 ou 15 couleurs + transparent parmi 4096 | `amiga-sprite` (structure DMA, paire attachée) | **validé par émulateur** (FS-UAE 3.0.3, A500, Kickstart 1.3) |
+| Atari ST / STE | logiciel basse (320×200) et moyenne (640×200) résolution | 16 ou 4 couleurs parmi 512 (ST) ou 4096 (STE), largeur multiple de 16 | `atari-planar` (bitplans + masque, palette), `atari-asm` (routine 68000 + `.prg`) | **validé par émulateur** (Hatari 2.4.1) pour l'ST ; STE validé par tests |
 | SAM Coupé | logiciel MODE 4 (256×192) | 16 couleurs parmi 128, masque, largeur paire | `sam-linear` (+ masque, CLUT), `sam-asm` (routine Z80 + `.sbt`) | **validé par émulateur** (SimCoupe 1.2.15) |
-| 16 autres familles | — | — | — | **prévues** (catalogue, non éditables) |
+| 14 autres familles | — | — | — | **prévues** (catalogue, non éditables) |
 
 Toutes les machines éditables disposent aussi de l'export générique `png-atlas` (planche PNG, métadonnées TXT et JSON) et des **générateurs de code** `code-c`, `code-rust` et `code-python` : données natives plus fonction d'accès `frame(i)`, dont la compilation est vérifiée par les tests.
 
@@ -78,7 +79,7 @@ sprite-cli matrix --format markdown --output docs/hardware/support-matrix.md
 
 ```bash
 cargo run -p sprite-verify -- all
-# ou une cible : spectrum, c64, cpc, cpcplus, msx1, msx2, msx2-or, sam, amiga
+# ou une cible : spectrum, c64, cpc, cpcplus, msx1, msx2, msx2-or, sam, amiga, atari
 ```
 
 Prérequis : session graphique X11, ImageMagick (`import`), `xwininfo`,
@@ -87,7 +88,9 @@ Prérequis : session graphique X11, ImageMagick (`import`), `xwininfo`,
 (`~/Logiciels/cpcec/` ou variables `CPCEC`, `MSXEC`), `openmsx`,
 `simcoupe`, FS-UAE (`fs-uae` ou `fsuae.fs-uae`) avec un Kickstart 1.3
 (`~/Emulations/Amiga/Bios/kick13.rom` ou variable `AMIGA_KICKSTART`) et vasm
-(`vasmm68k_mot`, variable `VASM`). Les émulateurs ouvrent brièvement une
+(`vasmm68k_mot`, variable `VASM`), Hatari avec une image TOS
+(`~/Emulations/Atari/tos.img` ou variable `ATARI_TOS` ; `ATARI_TOS_STE` pour
+une TOS ≥ 1.06 permettant de vérifier l'STE). Les émulateurs ouvrent brièvement une
 fenêtre ; la configuration de l'utilisateur n'est pas modifiée.
 
 Résultats, captures et rapports : `target/verify/<cible>/`.
@@ -129,7 +132,7 @@ Les icônes de la barre d'outils proviennent de `imgs/icons.png`.
 
 ## Limites connues
 
-- 10 familles sont éditables ; les 16 autres familles du cahier sont cataloguées avec le statut « prévue ». SAM Coupé : MODE 4 seulement.
+- 12 familles sont éditables ; les 14 autres familles du cahier sont cataloguées avec le statut « prévue ». SAM Coupé : MODE 4 seulement.
 - Non gérés : décalage EC des sprites MSX2, pose automatique du bit CC dans l'export d'une scène (le manifeste indique les plans), réutilisation verticale des canaux Amiga, modes logiciels CPC Plus, MSX2 et Amiga.
 - Routines assembleur Z80 (Spectrum, CPC, SAM Coupé) et cartouches d'exemple (CPC Plus, MSX1, MSX2) ; pas encore de programme d'exemple 68000 pour l'Amiga côté utilisateur (celui de `sprite-verify` est interne).
 - Vérification en émulateur : tous les exports natifs rétro sauf `zx-scr` et le TI-99/4A (non émulé) ; aucun export n'est validé sur matériel réel. La règle OU du MSX2 suit openMSX (msxec diverge, voir `verification.md`).

@@ -799,6 +799,185 @@ sprite:
     )
 }
 
+/// Routine 68000 d'affichage masqué Atari ST (syntaxe Motorola, vasm
+/// `vasmm68k_mot`), au pixel près en X.
+pub const ST_DRAW_MASKED: &str = r#"; ---------------------------------------------------------------------------
+; st_draw_masked : sprite masqué en bitplans entrelacés (format atari-planar).
+;   CPU 68000, vasm (vasmm68k_mot), Atari ST/STE basse ou moyenne résolution
+;   (160 octets par ligne).
+;   Entrée : a0 = données d'une frame (par groupe de 16 pixels : masque,
+;            puis un mot par plan), a1 = base de l'écran (Physbase),
+;            d0 = x (0-319 ou 0-639), d1 = y, d2 = largeur en groupes de 16,
+;            d3 = hauteur, d4 = nombre de plans (4 en basse, 2 en moyenne).
+;   Tous les registres sont préservés. Le sprite doit tenir dans l'écran
+;   avec 16 pixels de marge à droite si x n'est pas multiple de 16.
+;   Méthode : chaque mot est décalé de (x mod 16) bits vers la droite sur
+;   32 bits ; le mot haut va dans la colonne courante, le mot bas dans la
+;   suivante ; écran = (écran AND NOT masque) OR plan.
+; ---------------------------------------------------------------------------
+st_draw_masked:
+        movem.l d0-d7/a0-a3,-(sp)
+        mulu    #160,d1
+        add.l   d1,a1
+        move.w  d0,d1
+        lsr.w   #4,d1           ; colonne de 16 pixels
+        mulu    d4,d1
+        add.l   d1,d1           ; colonne * plans * 2
+        add.l   d1,a1
+        and.w   #15,d0          ; décalage
+        move.w  d4,d7
+        add.w   d7,d7
+        movea.w d7,a3           ; pas entre deux colonnes (plans * 2)
+        subq.w  #1,d4
+        subq.w  #1,d3
+        subq.w  #1,d2
+.ligne: move.l  a1,a2
+        move.w  d2,d5
+.groupe:
+        moveq   #0,d1
+        move.w  (a0)+,d1        ; masque (1 = opaque)
+        swap    d1
+        lsr.l   d0,d1
+        not.l   d1              ; bits à conserver
+        move.w  d4,d7
+.plan:  moveq   #0,d6
+        move.w  (a0)+,d6
+        swap    d6
+        lsr.l   d0,d6           ; d6 = [haut][bas]
+        swap    d1
+        and.w   d1,(a2)
+        swap    d6
+        or.w    d6,(a2)
+        swap    d1
+        and.w   d1,0(a2,a3.w)
+        swap    d6
+        or.w    d6,0(a2,a3.w)
+        addq.l  #2,a2
+        dbf     d7,.plan
+        dbf     d5,.groupe
+        lea     160(a1),a1
+        dbf     d3,.ligne
+        movem.l (sp)+,d0-d7/a0-a3
+        rts
+"#;
+
+/// Paramètres du programme d'exemple Atari ST.
+pub struct StExample<'a> {
+    /// Fichier de données (une frame `atari-planar`).
+    pub data: &'a str,
+    /// Fichier de palette (16 mots).
+    pub palette: &'a str,
+    /// Programme produit (`.prg`).
+    pub prg: &'a str,
+    /// Résolution TOS : 0 basse, 1 moyenne.
+    pub rez: u8,
+    /// Nombre de bitplans (4 ou 2).
+    pub planes: u8,
+    /// Largeur en groupes de 16 pixels.
+    pub groups: u16,
+    /// Hauteur.
+    pub height: u16,
+    /// Motif de fond (deux mots longs répétés sur tout l'écran).
+    pub fill: [u32; 2],
+    /// Positions (x, y) en pixels.
+    pub positions: &'a [(u16, u16)],
+    /// Attendre une touche puis rendre la main à TOS (sinon boucle sans fin).
+    pub wait_key: bool,
+}
+
+/// Programme d'exemple Atari ST (`.prg` GEMDOS, `vasmm68k_mot -Ftos`) :
+/// sauvegarde la palette et la résolution, passe dans la résolution voulue
+/// (XBIOS `Setscreen`), écrit la palette (XBIOS `Setpalette`), remplit
+/// l'écran d'un motif, affiche le sprite aux positions demandées, puis
+/// attend une touche et restaure l'état initial (ou boucle sans fin).
+pub fn st_example_prg(e: &StExample<'_>) -> String {
+    let mut calls = String::new();
+    for &(x, y) in e.positions {
+        calls.push_str(&format!(
+            "        lea     sprite,a0\n        move.l  a4,a1\n        move.w  #{x},d0\n        move.w  #{y},d1\n        move.w  #{},d2\n        move.w  #{},d3\n        move.w  #{},d4\n        bsr     st_draw_masked\n",
+            e.groups, e.height, e.planes
+        ));
+    }
+    let end = if e.wait_key {
+        r#"        move.w  #1,-(sp)        ; Cnecin : attendre une touche
+        trap    #1
+        addq.l  #2,sp
+        pea     oldpal          ; restaurer palette et résolution
+        move.w  #6,-(sp)
+        trap    #14
+        addq.l  #6,sp
+        move.w  oldrez,-(sp)
+        move.l  #-1,-(sp)
+        move.l  #-1,-(sp)
+        move.w  #5,-(sp)
+        trap    #14
+        lea     12(sp),sp
+        clr.w   -(sp)           ; Pterm0
+        trap    #1
+"#
+    } else {
+        "fin:    bra.s   fin\n"
+    };
+    format!(
+        r#"; Programme Atari ST d'exemple généré par l'éditeur de sprites rétro.
+; Assemblage : vasmm68k_mot -Ftos -o {prg} <ce fichier>.s
+        section text
+start:  move.w  #4,-(sp)        ; Getrez
+        trap    #14
+        addq.l  #2,sp
+        move.w  d0,oldrez
+        lea     oldpal,a3       ; sauvegarde de la palette (Setcolor n, -1)
+        moveq   #0,d3
+.sauve: move.w  #-1,-(sp)
+        move.w  d3,-(sp)
+        move.w  #7,-(sp)
+        trap    #14
+        addq.l  #6,sp
+        move.w  d0,(a3)+
+        addq.w  #1,d3
+        cmp.w   #16,d3
+        bne.s   .sauve
+        move.w  #{rez},-(sp)          ; Setscreen(-1, -1, résolution)
+        move.l  #-1,-(sp)
+        move.l  #-1,-(sp)
+        move.w  #5,-(sp)
+        trap    #14
+        lea     12(sp),sp
+        pea     palette         ; Setpalette (prise en compte à la VBL)
+        move.w  #6,-(sp)
+        trap    #14
+        addq.l  #6,sp
+        move.w  #2,-(sp)        ; Physbase
+        trap    #14
+        addq.l  #2,sp
+        move.l  d0,a4
+        move.l  a4,a1           ; fond
+        move.w  #32000/8-1,d7
+.fond:  move.l  #${f0:08X},(a1)+
+        move.l  #${f1:08X},(a1)+
+        dbf     d7,.fond
+{calls}{end}
+{routine}
+        section data
+        even
+palette:
+        incbin  "{palette}"
+        even
+sprite: incbin  "{data}"
+        section bss
+oldrez: ds.w    1
+oldpal: ds.w    16
+"#,
+        prg = e.prg,
+        rez = e.rez,
+        f0 = e.fill[0],
+        f1 = e.fill[1],
+        palette = e.palette,
+        data = e.data,
+        routine = ST_DRAW_MASKED
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

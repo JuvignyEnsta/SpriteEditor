@@ -23,6 +23,7 @@
 //! demandées réussissent.
 
 mod amiga;
+mod atari;
 mod c64;
 mod capture;
 mod cpc;
@@ -124,6 +125,13 @@ fn main() -> ExitCode {
             details: vec![format!("erreur : {e}")],
         }));
     }
+    if what == "atari" || what == "all" {
+        results.push(atari::run().unwrap_or_else(|e| Outcome {
+            name: "atari",
+            ok: false,
+            details: vec![format!("erreur : {e}")],
+        }));
+    }
     if what == "c64" || what == "all" {
         results.push(c64::run().unwrap_or_else(|e| Outcome {
             name: "c64",
@@ -133,7 +141,7 @@ fn main() -> ExitCode {
     }
     if results.is_empty() {
         eprintln!(
-            "usage : sprite-verify [spectrum|c64|cpc|cpcplus|msx1|msx2|msx2-or|sam|amiga|all]"
+            "usage : sprite-verify [spectrum|c64|cpc|cpcplus|msx1|msx2|msx2-or|sam|amiga|atari|all]"
         );
         return ExitCode::from(2);
     }
