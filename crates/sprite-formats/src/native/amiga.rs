@@ -71,6 +71,54 @@ pub fn encode_sprite(frame: &Frame, hstart: u16, vstart: u16) -> Result<Vec<u8>,
     Ok(words.iter().flat_map(|w| w.to_be_bytes()).collect())
 }
 
+/// Encode une frame 4 bits par pixel en paire de sprites attachés :
+/// `(structure du sprite pair, structure du sprite impair)`. Le sprite pair
+/// porte les bits 0–1 de la couleur, l'impair les bits 2–3 et le bit
+/// ATTACH (bit 7 de `SPRxCTL`). Les deux sont à la même position.
+///
+/// # Erreurs
+/// Largeur ≠ 16, index > 15.
+pub fn encode_attached(
+    frame: &Frame,
+    hstart: u16,
+    vstart: u16,
+) -> Result<(Vec<u8>, Vec<u8>), FormatError> {
+    let mut low = frame.clone();
+    let mut high = frame.clone();
+    for (i, &v) in frame.pixels.data().iter().enumerate() {
+        if v > 15 {
+            return Err(FormatError::NotCompliant {
+                count: 1,
+                first: format!("pixel {} : index {v} > 15", i),
+            });
+        }
+        low.pixels.data_mut()[i] = v & 3;
+        high.pixels.data_mut()[i] = v >> 2;
+    }
+    let even = encode_sprite(&low, hstart, vstart)?;
+    let mut odd = encode_sprite(&high, hstart, vstart)?;
+    // ATTACH : bit 7 du mot SPRxCTL (octet de poids faible du 2ᵉ mot).
+    odd[3] |= 0x80;
+    Ok((even, odd))
+}
+
+/// Décode une paire attachée en index 0–15.
+///
+/// # Erreurs
+/// Structures incohérentes ou bit ATTACH absent.
+pub fn decode_attached(even: &[u8], odd: &[u8]) -> Result<Vec<u32>, FormatError> {
+    if odd.get(3).is_none_or(|b| b & 0x80 == 0) {
+        return Err(FormatError::Corrupt(
+            "bit ATTACH absent du sprite impair".into(),
+        ));
+    }
+    let mut odd_clean = odd.to_vec();
+    odd_clean[3] &= 0x7F;
+    let (_, lo) = decode_sprite(even)?;
+    let (_, hi) = decode_sprite(&odd_clean)?;
+    Ok(lo.iter().zip(&hi).map(|(l, h)| l | h << 2).collect())
+}
+
 /// Décode une structure de sprite : `(hauteur, index par pixel)`.
 ///
 /// # Erreurs
@@ -129,6 +177,23 @@ mod tests {
             ]
         );
         assert_eq!(decode_sprite(&b).unwrap(), (2, f.pixels.data().to_vec()));
+    }
+
+    #[test]
+    fn attached_pair_reference_vector() {
+        let mut f = Frame::new(Size::new(16, 1), 0).unwrap();
+        f.pixels.set(Point::new(0, 0), 0b1101); // impair B=1 A=1 ; pair B=0 A=1
+        f.pixels.set(Point::new(15, 0), 0b0110); // impair A=1 ; pair B=1
+        let (even, odd) = encode_attached(&f, DEFAULT_HSTART, DEFAULT_VSTART).unwrap();
+        assert_eq!(&even[4..8], &[0x80, 0x00, 0x00, 0x01]);
+        assert_eq!(&odd[4..8], &[0x80, 0x01, 0x80, 0x00]);
+        assert_eq!(odd[3], 0x80); // ATTACH
+        assert_eq!(even[3], 0x00);
+        assert_eq!(
+            decode_attached(&even, &odd).unwrap(),
+            f.pixels.data().to_vec()
+        );
+        assert!(decode_attached(&even, &even).is_err());
     }
 
     #[test]

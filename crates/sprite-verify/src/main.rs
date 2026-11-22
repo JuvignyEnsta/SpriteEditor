@@ -96,6 +96,13 @@ fn main() -> ExitCode {
             details: vec![format!("erreur : {e}")],
         }));
     }
+    if what == "msx2-or" || what == "all" {
+        results.push(msx::msx2::run_or().unwrap_or_else(|e| Outcome {
+            name: "msx2-or",
+            ok: false,
+            details: vec![format!("erreur : {e}")],
+        }));
+    }
     if what == "c64" || what == "all" {
         results.push(c64::run().unwrap_or_else(|e| Outcome {
             name: "c64",
@@ -104,7 +111,7 @@ fn main() -> ExitCode {
         }));
     }
     if results.is_empty() {
-        eprintln!("usage : sprite-verify [spectrum|c64|cpc|cpcplus|msx1|msx2|all]");
+        eprintln!("usage : sprite-verify [spectrum|c64|cpc|cpcplus|msx1|msx2|msx2-or|all]");
         return ExitCode::from(2);
     }
     let mut ok = true;

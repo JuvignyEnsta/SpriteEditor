@@ -1254,6 +1254,15 @@ impl Exporter for Msx2Sprites {
                 bytes: pal,
             });
         }
+        // Sprites composites (scènes) : plans à combiner par OU (bit CC).
+        for sc in &ctx.project.scenes {
+            for (plane, _) in sc.placements.iter().enumerate().filter(|(_, p)| p.combine) {
+                manifest.push(format!(
+                    "scène « {} », plan {plane} : combiné par OU (CC), mettre le bit 6 de ses 16 octets de couleur",
+                    sc.name
+                ));
+            }
+        }
         let records = vec![
             (format!("{}.pat", ctx.base), offsets(sizes)),
             (
@@ -1358,21 +1367,36 @@ impl Exporter for AmigaSprites {
          mot) : SPRxPOS, SPRxCTL (VSTART $2C, HSTART $80, VSTOP = VSTART + hauteur), puis pour chaque ligne \
          SPRxDATA (bit faible) et SPRxDATB (bit fort), bit 15 = gauche, puis deux mots nuls. Couleurs : \
          registres 17–19 (paire 0/1), 21–23, 25–27 ou 29–31 selon la paire, valeurs 12 bits listées \
-         ci-dessous."
+         ci-dessous. Mode attaché : par frame, structure du sprite pair (bits 0–1) puis du sprite impair \
+         (bits 2–3, ATTACH = bit 7 de SPRxCTL), registres 17–31."
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
-        machine == "amiga-ocs" && mode == "hw-sprite"
+        machine == "amiga-ocs" && (mode == "hw-sprite" || mode == "hw-sprite-attached")
     }
     fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
         let frames = scoped_frames(ctx.project, &ctx.sprites);
         let mut bytes = Vec::new();
         let mut sizes = Vec::new();
+        let attached = ctx.mode.id == "hw-sprite-attached";
         for f in &frames {
-            let b = amiga::encode_sprite(f.frame, amiga::DEFAULT_HSTART, amiga::DEFAULT_VSTART)?;
-            sizes.push(b.len());
-            bytes.extend(b);
+            if attached {
+                // Paire : structure du sprite pair puis du sprite impair (ATTACH).
+                let (even, odd) =
+                    amiga::encode_attached(f.frame, amiga::DEFAULT_HSTART, amiga::DEFAULT_VSTART)?;
+                sizes.push(even.len() + odd.len());
+                bytes.extend(even);
+                bytes.extend(odd);
+            } else {
+                let b =
+                    amiga::encode_sprite(f.frame, amiga::DEFAULT_HSTART, amiga::DEFAULT_VSTART)?;
+                sizes.push(b.len());
+                bytes.extend(b);
+            }
         }
         let mut manifest = Vec::new();
+        if attached {
+            manifest.push("Sprites attachés : chaque frame = structure du sprite pair (bits 0–1, canal 0/2/4/6) suivie de celle du sprite impair (bits 2–3, bit ATTACH, canal 1/3/5/7) ; couleurs COLOR17–31.".into());
+        }
         let mut offset = 0;
         for (i, (f, n)) in frames.iter().zip(&sizes).enumerate() {
             manifest.push(format!(
@@ -1548,6 +1572,7 @@ mod tests {
                 anim: 0,
                 frame: 0,
                 at: sprite_core::Point::new(i * 20, 0),
+                combine: false,
             });
         }
         p.scenes.push(sc);

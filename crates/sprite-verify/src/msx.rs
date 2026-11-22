@@ -384,6 +384,177 @@ pub mod msx2 {
         })
     }
 
+    /// Combinaison OU (bit CC) : le rendu de scène de l'éditeur doit
+    /// coïncider avec l'écran émulé.
+    pub fn run_or() -> Result<Outcome, String> {
+        use sprite_core::{Placement, Point, Scene};
+        use sprite_render::{Background, render_scene};
+        let msxec = find_cpcec("msxec").ok_or("msxec introuvable")?;
+        let dir = work_dir("msx2-or")?;
+        let (_, mode) = find_mode("msx2", "hw-sprite-m2").ok_or("profil absent")?;
+        let mut p = Project::new(
+            "verif-msx2-or",
+            "msx2",
+            "hw-sprite-m2",
+            default_palette(mode),
+            Size::new(16, 16),
+            0,
+        )
+        .map_err(|e| e.to_string())?;
+        let mut b = Sprite::new("b", Size::new(16, 16), 0).map_err(|e| e.to_string())?;
+        b.id = p.next_sprite_id();
+        p.sheets[0].sprites.push(b);
+        for (i, v) in [(0usize, 5u32), (1, 10)] {
+            let f = &mut p.sheets[0].sprites[i].animations[0].frames[0];
+            for pt in Size::new(16, 16).rect().points() {
+                if (pt.x + pt.y) % 3 != 0 {
+                    f.paint(pt, Ink::Color(v), Transparency::Index(0));
+                }
+            }
+        }
+        let placed = [
+            ((40, 30), 0usize, false),
+            ((48, 38), 1, true),
+            ((180, 120), 1, false),
+        ];
+        let mut sc = Scene::new("or", Size::new(256, 192));
+        for &((x, y), s, combine) in &placed {
+            sc.placements.push(Placement {
+                sprite: p.sheets[0].sprites[s].id,
+                anim: 0,
+                frame: 0,
+                at: Point::new(x, y),
+                combine,
+            });
+        }
+        p.scenes.push(sc);
+        let files =
+            run_export(&p, "msx2-sprites", &ExportScope::Project).map_err(|e| e.to_string())?;
+        let get = |ext: &str| {
+            files
+                .iter()
+                .find(|f| f.name.ends_with(ext))
+                .map(|f| f.bytes.clone())
+                .ok_or(format!("pas de {ext}"))
+        };
+        let (pat, col, pal) = (get(".pat")?, get(".col")?, get(".pal")?);
+        let mut planes = Vec::new();
+        for &(_, s, combine) in &placed {
+            planes.extend(
+                col[s * 16..s * 16 + 16]
+                    .iter()
+                    .map(|c| if combine { c | 0x40 } else { *c }),
+            );
+        }
+        for (n, b) in [("s.pat", &pat), ("s-plans.col", &planes), ("s.pal", &pal)] {
+            std::fs::write(dir.join(n), b).map_err(|e| e.to_string())?;
+        }
+        let sprites: Vec<(u8, u8, u8)> = placed
+            .iter()
+            .map(|&((x, y), s, _)| (x as u8, y as u8, (s * 4) as u8))
+            .collect();
+        std::fs::write(
+            dir.join("verif.asm"),
+            msx2_example_rom(
+                "s.pat",
+                "s-plans.col",
+                "s.pal",
+                "verif.rom",
+                BACKDROP,
+                &sprites,
+            ),
+        )
+        .map_err(|e| e.to_string())?;
+        let out = Command::new("sjasmplus")
+            .args(["--nologo", "verif.asm"])
+            .current_dir(&dir)
+            .output()
+            .map_err(|e| e.to_string())?;
+        if !out.status.success() {
+            return Err(format!(
+                "sjasmplus : {}",
+                String::from_utf8_lossy(&out.stdout)
+            ));
+        }
+        let ctx = ColorContext::for_sprite(mode, &p, &p.sheets[0].sprites[0]);
+        let phys = PhysicalPalette::Rgb {
+            r_bits: 3,
+            g_bits: 3,
+            b_bits: 3,
+        };
+        let palette_rgb: Vec<Rgba8> = ctx
+            .codes
+            .iter()
+            .map(|c| phys.to_rgba(*c).unwrap_or(Rgba8::BLACK))
+            .collect();
+        let expected = render_scene(
+            &p,
+            mode,
+            0,
+            Background::Solid(palette_rgb[BACKDROP as usize]),
+        )
+        .map_err(|e| e.to_string())?;
+        let cap = dir.join("capture-msxec-or.png");
+        let mut cmd = Command::new(&msxec);
+        cmd.args(["-m1", "-O", "-S", "-+"])
+            .arg(dir.join("verif.rom"));
+        if let Some(parent) = msxec.parent() {
+            cmd.current_dir(parent);
+        }
+        run_and_capture(&mut cmd, "msxec", 7, &cap)?;
+        let img = decode_png(&std::fs::read(&cap).map_err(|e| e.to_string())?)
+            .map_err(|e| e.to_string())?;
+        let nearest = |c: Rgba8| {
+            palette_rgb
+                .iter()
+                .copied()
+                .min_by_key(|q| q.distance2(c))
+                .unwrap_or(Rgba8::BLACK)
+        };
+        // Lignes où un sprite non combiné (CC = 0) est présent : la règle
+        // d'affichage du sprite combiné y est la même pour tous. Ailleurs,
+        // openMSX (modèle retenu) masque le sprite combiné, msxec l'affiche.
+        let cc0_line = |y: u32| {
+            placed
+                .iter()
+                .any(|&((_, py), _, combine)| !combine && y >= py as u32 && y < py as u32 + 16)
+        };
+        let (mut mismatches, mut divergent) = (0, 0);
+        let mut first = None;
+        for y in 0..192u32 {
+            for x in 0..256u32 {
+                let want = expected.get(x, y).map(nearest);
+                let got = img.get(ORIGIN.0 + x * 2 + 1, ORIGIN.1 + y * 2).map(nearest);
+                if want != got {
+                    if cc0_line(y) {
+                        mismatches += 1;
+                        first.get_or_insert((x, y, want, got));
+                    } else {
+                        divergent += 1;
+                    }
+                }
+            }
+        }
+        let mut details = vec![
+            "combinaison OU (bit CC) : sprite 1 combiné avec le sprite 0 (5 OU 10 = 15)".to_owned(),
+            format!(
+                "lignes avec un sprite CC = 0 (recouvrement compris) : {mismatches} pixel(s) différent(s)"
+            ),
+            format!(
+                "lignes sans sprite CC = 0 : {divergent} pixel(s) affichés par msxec mais masqués par le modèle (règle d'openMSX, SpriteConverter.hh) : divergence d'émulateurs documentée"
+            ),
+            format!("fichiers : {}", dir.display()),
+        ];
+        if let Some(f) = first {
+            details.push(format!("premier écart (x, y, attendu, capturé) : {f:?}"));
+        }
+        Ok(Outcome {
+            name: "msx2-or",
+            ok: mismatches == 0,
+            details,
+        })
+    }
+
     #[cfg(test)]
     mod tests {
         #[test]

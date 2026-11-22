@@ -44,6 +44,7 @@ const LIMITS: HardwareLimits = HardwareLimits {
     max_sprites: 16,
     max_per_line: None,
     uniform_size: false,
+    or_combine: false,
     notes: "Aucune limite par ligne documentée (spécification Arnold V) ; agrandissement ×1/×2/×4 par axe et par sprite.",
 };
 

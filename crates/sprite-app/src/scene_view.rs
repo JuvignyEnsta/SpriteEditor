@@ -189,6 +189,7 @@ impl EditorApp {
                         anim: self.doc.cursor.anim,
                         frame: self.doc.cursor.frame,
                         at,
+                        combine: false,
                     },
                 );
                 self.scenes.selected = Some(0);
@@ -218,6 +219,7 @@ impl EditorApp {
             );
         }
 
+        let or_capable = mode.limits.is_some_and(|l| l.or_combine);
         let sprites: Vec<(u64, String, usize, Vec<usize>)> = self
             .doc
             .project
@@ -310,6 +312,10 @@ impl EditorApp {
                                         .clicked()
                                     {
                                         action = Some((i, "down"));
+                                    }
+                                    if or_capable {
+                                        ui.checkbox(&mut pl.combine, "OU")
+                                            .on_hover_text("Combiner par OU avec le sprite plus prioritaire (bit CC du V9938)");
                                     }
                                     if ui.small_button("Retirer").clicked() {
                                         action = Some((i, "del"));

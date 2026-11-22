@@ -288,6 +288,10 @@ pub fn render_scene(
         .get(scene)
         .ok_or_else(|| CoreError::BadReference(format!("scène {scene}")))?;
     let mut img = background.image(sc.size);
+    if mode.limits.is_some_and(|l| l.or_combine) && sc.placements.iter().any(|p| p.combine) {
+        draw_or_combined(project, mode, sc, &mut img);
+        return Ok(img);
+    }
     for pl in sc.placements.iter().rev() {
         let Some((_, sprite)) = project.sprite_by_id(pl.sprite) else {
             continue;
@@ -308,6 +312,70 @@ pub fn render_scene(
         );
     }
     Ok(img)
+}
+
+/// Composition avec combinaison OU (bit CC des sprites MSX2) : les
+/// placements sont traités du plus prioritaire au moins prioritaire. Un
+/// placement « combiné » combine par OU ses index avec ceux déjà présents ;
+/// hors recouvrement, il n'est affiché que sur les lignes où un placement
+/// plus prioritaire non combiné est présent. Un placement non combiné ne
+/// s'affiche que sur les pixels encore libres (il est derrière).
+fn draw_or_combined(
+    project: &Project,
+    mode: &'static ModeProfile,
+    sc: &sprite_core::Scene,
+    img: &mut Image,
+) {
+    let (w, h) = (sc.size.width as i32, sc.size.height as i32);
+    let mut idx: Vec<Option<(u32, usize)>> = vec![None; (w * h).max(0) as usize];
+    let mut line_cc0 = vec![false; h.max(0) as usize];
+    let mut contexts = Vec::new();
+    for pl in &sc.placements {
+        let Some((_, sprite)) = project.sprite_by_id(pl.sprite) else {
+            continue;
+        };
+        let Some(frame) = sprite
+            .animations
+            .get(pl.anim)
+            .and_then(|a| a.frames.get(pl.frame))
+        else {
+            continue;
+        };
+        contexts.push(ColorContext::for_sprite(mode, project, sprite));
+        let ci = contexts.len() - 1;
+        for p in frame.size().rect().points() {
+            if !frame.is_opaque(p, mode.transparency) {
+                continue;
+            }
+            let (sx, sy) = (pl.at.x + p.x, pl.at.y + p.y);
+            if sx < 0 || sy < 0 || sx >= w || sy >= h {
+                continue;
+            }
+            let own = frame.pixels.get(p).unwrap_or(0);
+            let slot = &mut idx[(sy * w + sx) as usize];
+            *slot = match (*slot, pl.combine) {
+                (Some((v, c)), true) => Some((v | own, c)),
+                (None, true) if line_cc0[sy as usize] => Some((own, ci)),
+                (None, true) => None,
+                (Some(v), false) => Some(v),
+                (None, false) => Some((own, ci)),
+            };
+        }
+        if !pl.combine {
+            for y in pl.at.y.max(0)..(pl.at.y + sprite.size.height as i32).min(h) {
+                line_cc0[y as usize] = true;
+            }
+        }
+    }
+    for y in 0..h {
+        for x in 0..w {
+            if let Some((v, c)) = idx[(y * w + x) as usize] {
+                let mut colour = contexts[c].rgba(v);
+                colour.a = 255;
+                img.set(x as u32, y as u32, colour);
+            }
+        }
+    }
 }
 
 #[cfg(test)]
@@ -390,12 +458,14 @@ mod tests {
             anim: 0,
             frame: 0,
             at: Point::new(2, 0),
+            combine: false,
         });
         sc.placements.push(sprite_core::Placement {
             sprite: 1,
             anim: 0,
             frame: 0,
             at: Point::new(0, 0),
+            combine: false,
         });
         p.scenes.push(sc);
         let img = render_scene(&p, mode, 0, Background::Solid(Rgba8::BLACK)).unwrap();
@@ -403,6 +473,52 @@ mod tests {
         assert_eq!(img.get(2, 0), Some(Rgba8::rgb(0, 255, 255)));
         assert_eq!(img.get(1, 0), Some(Rgba8::rgb(255, 255, 0)));
         assert_eq!(img.get(7, 0), Some(Rgba8::BLACK));
+    }
+
+    #[test]
+    fn msx2_or_combination() {
+        use sprite_core::{Placement, Scene, Sprite, Transparency};
+        let (_, mode) = find_mode("msx2", "hw-sprite-m2").unwrap();
+        let mut p = Project::new(
+            "t",
+            "msx2",
+            "hw-sprite-m2",
+            default_palette(mode),
+            Size::new(8, 8),
+            0,
+        )
+        .unwrap();
+        let mut b = Sprite::new("b", Size::new(8, 8), 0).unwrap();
+        b.id = 2;
+        p.sheets[0].sprites.push(b);
+        for (i, v) in [(0usize, 1u32), (1, 2)] {
+            let f = &mut p.sheets[0].sprites[i].animations[0].frames[0];
+            for q in Size::new(8, 8).rect().points() {
+                f.paint(q, Ink::Color(v), Transparency::Index(0));
+            }
+        }
+        let mut sc = Scene::new("s", Size::new(20, 20));
+        sc.placements.push(Placement {
+            sprite: 1,
+            anim: 0,
+            frame: 0,
+            at: Point::new(0, 0),
+            combine: false,
+        });
+        sc.placements.push(Placement {
+            sprite: 2,
+            anim: 0,
+            frame: 0,
+            at: Point::new(4, 4),
+            combine: true,
+        });
+        p.scenes.push(sc);
+        let img = render_scene(&p, mode, 0, Background::Solid(Rgba8::BLACK)).unwrap();
+        let ctx = ColorContext::for_sprite(mode, &p, &p.sheets[0].sprites[0]);
+        assert_eq!(img.get(5, 5), Some(ctx.rgba(3))); // 1 OU 2
+        assert_eq!(img.get(9, 5), Some(ctx.rgba(2))); // ligne avec un sprite CC=0 : affiché
+        assert_eq!(img.get(9, 10), Some(Rgba8::BLACK)); // pas de sprite CC=0 sur la ligne
+        assert_eq!(img.get(1, 1), Some(ctx.rgba(1)));
     }
 
     #[test]

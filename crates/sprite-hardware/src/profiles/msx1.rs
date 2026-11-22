@@ -70,6 +70,7 @@ pub const MODES: &[ModeProfile] = &[ModeProfile {
         max_sprites: 32,
         max_per_line: Some(4),
         uniform_size: true,
+        or_combine: false,
         notes: "Taille 8×8 ou 16×16 commune à tous les sprites ; agrandissement ×2 global.",
     }),
     default_palette: &[0, 15],

@@ -30,6 +30,13 @@ pub struct Placement {
     /// Position du coin supérieur gauche du sprite dans la scène (pixels
     /// logiques).
     pub at: Point,
+    /// Combinaison par OU avec les sprites plus prioritaires (bit CC des
+    /// sprites MSX2) : là où ce sprite recouvre un sprite plus prioritaire,
+    /// les index de couleur sont combinés par OU ; le sprite n'est affiché
+    /// que sur les lignes où un sprite plus prioritaire non combiné est
+    /// présent. Ignoré par les machines sans cette capacité.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub combine: bool,
 }
 
 /// Composition de sprites.
@@ -91,6 +98,7 @@ mod tests {
             anim: 0,
             frame: 1,
             at: Point::new(-3, 40),
+            combine: false,
         });
         let json = serde_json::to_string(&s).unwrap();
         assert_eq!(serde_json::from_str::<Scene>(&json).unwrap(), s);

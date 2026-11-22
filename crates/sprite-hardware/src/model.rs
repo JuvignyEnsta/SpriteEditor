@@ -421,6 +421,9 @@ pub struct HardwareLimits {
     /// Taille commune à tous les sprites (réglage global du circuit, ex.
     /// registre 1 du TMS9918 : 8×8 *ou* 16×16 pour tout l'écran).
     pub uniform_size: bool,
+    /// Combinaison des couleurs par OU entre sprites superposés (bit CC du
+    /// V9938) : voir `sprite_core::Placement::combine`.
+    pub or_combine: bool,
     /// Remarques (agrandissement, superposition…).
     pub notes: &'static str,
 }

@@ -67,6 +67,7 @@ const LIMITS: HardwareLimits = HardwareLimits {
     max_sprites: 8,
     max_per_line: None,
     uniform_size: false,
+    or_combine: false,
     notes: "Les 8 sprites peuvent partager une même ligne ; au-delà, multiplexage \
             logiciel. Agrandissement ×2 horizontal/vertical indépendant ($D01D/$D017).",
 };

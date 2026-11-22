@@ -90,6 +90,35 @@ pub fn validate_scene(project: &Project, index: usize) -> Vec<Diagnostic> {
         }
     }
 
+    // Combinaison OU (bit CC) : machine compatible et placement non premier.
+    let or_capable = mode.limits.is_some_and(|l| l.or_combine);
+    for (i, pl) in scene.placements.iter().enumerate() {
+        if !pl.combine {
+            continue;
+        }
+        let loc = Location {
+            placement: Some(i),
+            ..base
+        };
+        if !or_capable {
+            out.push(diag(
+                Severity::Warning,
+                "scene.combine-unsupported",
+                "combinaison OU demandée mais cette machine ne combine pas les couleurs des sprites : ignorée",
+                Some("décocher « combiner (OU) »"),
+                loc,
+            ));
+        } else if i == 0 {
+            out.push(diag(
+                Severity::Warning,
+                "scene.combine-first",
+                "le placement le plus prioritaire ne peut pas être combiné : aucun sprite plus prioritaire",
+                Some("placer d'abord le sprite non combiné, puis le sprite combiné juste derrière"),
+                loc,
+            ));
+        }
+    }
+
     // 2. Limites des sprites matériels.
     if let Some(limits) = mode.limits {
         if placed.len() as u32 > limits.max_sprites {
@@ -298,6 +327,7 @@ mod tests {
                 anim: 0,
                 frame: 0,
                 at: Point::new(x, y),
+                combine: false,
             });
         }
         p.scenes = vec![s];
@@ -330,6 +360,33 @@ mod tests {
     }
 
     #[test]
+    fn combine_warnings() {
+        let mut p = project("msx1", "hw-sprite", 2);
+        place(&mut p, &[(1, 0, 0), (2, 4, 4)]);
+        p.scenes[0].placements[1].combine = true;
+        assert!(
+            validate_scene(&p, 0)
+                .iter()
+                .any(|d| d.code == "scene.combine-unsupported")
+        );
+        let mut q = project("msx2", "hw-sprite-m2", 2);
+        place(&mut q, &[(1, 0, 0), (2, 4, 4)]);
+        q.scenes[0].placements[0].combine = true;
+        assert!(
+            validate_scene(&q, 0)
+                .iter()
+                .any(|d| d.code == "scene.combine-first")
+        );
+        q.scenes[0].placements[0].combine = false;
+        q.scenes[0].placements[1].combine = true;
+        assert!(
+            validate_scene(&q, 0)
+                .iter()
+                .all(|d| !d.code.starts_with("scene.combine"))
+        );
+    }
+
+    #[test]
     fn c64_total_limit() {
         let mut p = project("c64", "hw-hires", 1);
         let ids: Vec<(u64, i32, i32)> = (0..9).map(|i| (1, i * 30, 0)).collect();
@@ -349,6 +406,7 @@ mod tests {
             anim: 0,
             frame: 3,
             at: Point::new(0, 0),
+            combine: false,
         });
         let codes: Vec<_> = validate_scene(&p, 0).iter().map(|d| d.code).collect();
         assert_eq!(codes, vec!["scene.missing-sprite", "scene.missing-frame"]);

@@ -67,6 +67,7 @@ pub const MODES: &[ModeProfile] = &[ModeProfile {
         max_sprites: 32,
         max_per_line: Some(8),
         uniform_size: true,
+        or_combine: true,
         notes: "Taille et agrandissement communs. Combinaison OU (CC) non gérée.",
     }),
     default_palette: DEFAULT_PALETTE,
