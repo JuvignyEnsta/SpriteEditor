@@ -51,13 +51,20 @@ pub const MSX2: &[PlannedMode] = &[p(
     "",
 )];
 
-/// Amiga OCS/ECS : modes logiciels (les sprites attachés sont éditables
-/// depuis le jalon 3 : `hw-sprite-attached`).
-pub const AMIGA_OCS: &[PlannedMode] = &[p(
-    "Logiciel (blitter)",
-    "Tous les modes Amiga + masque.",
-    "",
-)];
+/// Amiga OCS/ECS : modes encore prévus (sprites simples et attachés et
+/// bitplans 320×256 / 640×256 éditables).
+pub const AMIGA_OCS: &[PlannedMode] = &[
+    p(
+        "EHB et HAM6",
+        "Extra Half-Brite (64 couleurs : 32 + demi-teintes), Hold-And-Modify (4096 couleurs).",
+        "Contraintes de voisinage HAM à modéliser.",
+    ),
+    p(
+        "Routine blitter, entrelacé, 2 et 8 couleurs",
+        "Cookie-cut au blitter ; écrans entrelacés ; modes à 1–3 bitplans et superhires ECS.",
+        "La routine actuelle est au 68000.",
+    ),
+];
 
 /// ZX Spectrum Next : modes d'écran prévus (les sprites sont éditables).
 pub const NEXT: &[PlannedMode] = &[
@@ -90,8 +97,8 @@ pub const TO8: &[PlannedMode] = &[
 /// Amiga AGA : modes encore prévus (les sprites sont éditables).
 pub const AMIGA_AGA: &[PlannedMode] = &[
     p(
-        "Logiciel (bitplans)",
-        "Jusqu'à 8 bitplans, 256 couleurs ; HAM8.",
+        "Logiciel : HAM8, haute résolution 256 couleurs",
+        "HAM8 (262 144 couleurs à l'écran), 640×256 en 8 bitplans (FMODE requis).",
         "",
     ),
     p(

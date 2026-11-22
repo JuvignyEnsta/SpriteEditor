@@ -327,6 +327,30 @@ Décision : six modes `amiga-aga/hw-sprite-{16,32,64}` et
 `FMODE`), palette 24 bits. SSCAN2, SPRES ≠ `00` et positions sous-pixel ne
 sont pas exposés dans l'éditeur.
 
+### [amiga-planar] Amiga — modes logiciels en bitplans (jalon 5)
+
+| Point | Valeur retenue | Confiance |
+|---|---|---|
+| Affichage | PAL 256 lignes : `DIWSTRT = $2C81`, `DIWSTOP = $2CC1` ; basse résolution `DDFSTRT = $38`, `DDFSTOP = $D0` (40 octets par ligne) ; haute résolution `$3C`/`$D4` (80 octets) ; `BPLxMOD = 0` (plans non entrelacés) | très haute (HRM, vérifiée) |
+| `BPLCON0` | bits 14–12 = nombre de plans (1–6), bit 15 HIRES, bit 9 COLOR ; AGA : bit 4 (BPU3) avec bits 14–12 à 0 = **8 plans** ; OCS : au plus 6 plans en basse résolution, 4 en haute | très haute (HRM, spec AA, vérifiée pour 4, 5 et 8 plans) |
+| Pixels | bit 15 du mot = pixel de gauche ; plan 0 = bit de poids faible de l'index | très haute (vérifiée) |
+| AGA 8 plans | `FMODE = 0` suffit en basse résolution 320 pixels ; palette 24 bits par `BPLCON3` (banque, LOCT), comme pour [amiga-aga] | haute (vérifiée) |
+| IFF ILBM | `BMHD` de 20 octets (w, h, x, y, nPlanes, masking, compression, pad, transparentColor, xAspect, yAspect, pageWidth, pageHeight) ; `masking = 1` : chaque ligne du `BODY` = plans puis masque ; `CMAP` RVB 8 bits ; `CAMG` `$8000` = HIRES | très haute (spécification EA IFF 85, relu par `ilbmtoppm`) |
+
+Sources : *Amiga Hardware Reference Manual* (chapitres Playfield et Copper),
+spécification AA (voir [amiga-aga]), « EA IFF 85 » et « ILBM IFF Interleaved
+Bitmap » (Electronic Arts, 1985–1986)
+<https://wiki.amigaos.net/wiki/ILBM_IFF_Interleaved_Bitmap>.
+
+Décision : modes `amiga-ocs/sw-lores32` (5 plans), `sw-lores16` et
+`sw-hires16` (4 plans), `amiga-aga/sw-lores256` (8 plans). Les données
+reprennent l'ordre du `BODY` ILBM avec masque, et l'export fournit aussi
+un vrai fichier IFF par frame. La routine fournie est au 68000 (sans
+blitter) ; EHB, HAM6/HAM8, écrans entrelacés, modes à 1–3 plans et
+routine blitter restent prévus. Le programme d'exemple est relogeable :
+le même source donne l'exécutable AmigaDOS (`-Fhunkexe`, sans bloc de
+relogement) et le binaire chargé par le bloc d'amorçage de la vérification.
+
 ### [oric-hires] Oric-1 / Atmos — sprites logiciels HIRES (jalon 4)
 
 | Point | Valeur retenue | Confiance |
@@ -504,7 +528,7 @@ positions de la routine `sam_draw_masked` sont des colonnes d'octets
 
 L'outil `sprite-verify` (`cargo run -p sprite-verify -- <cible>`, cibles
 `spectrum`, `c64`, `cpc`, `cpcplus`, `msx1`, `msx2`, `msx2-or`, `msx2plus`, `sam`,
-`amiga`, `aga`, `archimedes`, `atari`, `next`, `oric`, `thomson`, `vga` ou `all`) exécute les exports dans de vrais émulateurs et compare
+`amiga`, `aga`, `amiga-sw`, `archimedes`, `atari`, `next`, `oric`, `thomson`, `vga` ou `all`) exécute les exports dans de vrais émulateurs et compare
 l'écran pixel par pixel (ou octet par octet) à un modèle indépendant de
 l'écran attendu. Chaque vérification contrôle aussi que les données
 exportées redonnent le dessin (« dessin ↔ données »). Fichiers, captures et
@@ -530,6 +554,7 @@ rapport : `target/verify/<cible>/`. Résultats du **2026-11-22** :
 | `archimedes-sprite` + routine ARM2 (`archimedes-asm`) | MAME 0.264 (`aa310`, RISC OS 3.10, ROM fournies par l'utilisateur ; `-noreadconfig`, répertoires jetables, `-str 120`) | script Lua : F12, binaire écrit à `&8000` et relu, `Go 8000`, `video:snapshot()` ; programme : `VDU 22`, palette `VDU 19` personnalisée (modes 9/12), `OS_ReadVduVariables`, fond, sprite 24×16 masqué en trois positions | **0 pixel différent** en modes 9, 12 et 13 |
 | `vga-linear` + routine x86 (`vga-asm`) | DOSBox 0.74-3 (machine `svga_s3`, configuration et `HOME` jetables, rendu `surface`, `scaler=none`) | programme `.COM` (vasm `vasmx86_std`) lancé par `[autoexec]` : mode 13h, palette DAC personnalisée, fond, sprite 25×20 masqué en (0, 0), (131, 77), (295, 180) ; fenêtre de 320×200 capturée dans Xephyr | **0 pixel différent** (couleurs DAC ± 4) |
 | `thomson-linear` + routine 6809 (`thomson-asm`) | dcmoto 2026.01.14 sous wine (préfixe jetable), dans un serveur **Xephyr** dédié | cartouche MEMO5/MEMO7 (vasm `vasm6809_oldstyle`) : fond des deux banques, palette et mode TO8, sprite masqué en trois positions ; dcmoto piloté **à la souris seulement** (menus Paramètres, Supports amovibles, Démarrage à froid) ; capture de l'écran Xephyr | **0 pixel différent** sur MO5, TO7/70, TO8 attributs, bitmap 4 et bitmap 16, TO9 attributs (jalon 5) ; **TO7 8 couleurs non vérifié** (démarrage par touche du menu) ; TO9 bitmap 4/16 : échec, modes non exposés |
+| `amiga-planar` + `amiga_draw_masked` (`amiga-asm`), modes OCS 320×256 32 et 16 couleurs, 640×256 16 couleurs, AGA 320×256 256 couleurs | FS-UAE 3.0.3 (A500 + Kickstart 1.3 ; A1200 + Kickstart 40.063) | bloc d'amorçage qui lit le programme d'exemple (assemblé avec `-Fbin`) sur la disquette et l'appelle ; fond, deux repères, sprite 48×20 en trois positions (deux qui se chevauchent, décalages variés) ; haute résolution capturée à l'échelle 2 × 4 ; `.iff` relu par `ilbmtoppm` | **0 pixel différent** dans les quatre modes |
 | `amiga-sprite` (simple et attaché) | FS-UAE 3.0.3 (A500, Kickstart 1.3, sans mémoire lente) | bloc d'amorçage ADF (vasm 68000) : `AllocMem` Chip, liste Copper, 1 bitplan avec deux repères (mesure de l'échelle), structures en (0, 0) **telles qu'exportées** et avec mots de contrôle réécrits en (37, 21) et (250, 200) (bits H0, HSTART[8], VSTOP[8]) ; capture X11 | **0 pixel différent** sur 320×256 dans les deux modes |
 
 Ces exports ont le statut « validé par émulateur ». Aucun n'est encore

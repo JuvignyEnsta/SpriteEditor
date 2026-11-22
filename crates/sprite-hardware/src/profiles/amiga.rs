@@ -123,7 +123,111 @@ pub const MODES: &[ModeProfile] = &[
         notes: "Index 0 transparent ; index 1–15 = registres 17–31 (paire 0/1). Bits 0–1 dans le sprite pair, bits 2–3 dans le sprite impair (ATTACH).",
         references: &["amiga-hrm"],
     },
+    sw_mode(
+        "sw-lores32",
+        "Logiciel, basse résolution (320×256, 5 bitplans, 32 couleurs parmi 4096)",
+        RGB12,
+        32,
+        false,
+        LORES32_DEFAULT,
+    ),
+    sw_mode(
+        "sw-lores16",
+        "Logiciel, basse résolution (320×256, 4 bitplans, 16 couleurs parmi 4096)",
+        RGB12,
+        16,
+        false,
+        LORES16_DEFAULT,
+    ),
+    sw_mode(
+        "sw-hires16",
+        "Logiciel, haute résolution (640×256, 4 bitplans, 16 couleurs parmi 4096)",
+        RGB12,
+        16,
+        true,
+        LORES16_DEFAULT,
+    ),
 ];
+
+const RGB12: PhysicalPalette = PhysicalPalette::Rgb {
+    r_bits: 4,
+    g_bits: 4,
+    b_bits: 4,
+};
+
+/// Palette par défaut des modes logiciels OCS (codes 12 bits) : 16 couleurs
+/// proches de celles du Workbench et des jeux, puis une rampe de gris.
+const LORES32_DEFAULT: &[u32] = &[
+    0x000, 0xFFF, 0xE44, 0x4C4, 0x44E, 0xEE4, 0x4EE, 0xE4E, 0x842, 0xA64, 0xFA0, 0x080, 0x08F,
+    0x888, 0xBBB, 0x555, 0x111, 0x222, 0x333, 0x444, 0x666, 0x777, 0x999, 0xAAA, 0xCCC, 0xDDD,
+    0xEEE, 0x300, 0x030, 0x003, 0x330, 0x033,
+];
+
+/// Les 16 premières entrées, pour les modes à 4 bitplans.
+const LORES16_DEFAULT: &[u32] = LORES32_DEFAULT.split_at(16).0;
+
+/// Mode logiciel en bitplans (OCS/ECS ou AGA) : PAL 256 lignes, transparence
+/// par masque, largeur alignée sur 16 pixels (mots des bitplans).
+const fn sw_mode(
+    id: &'static str,
+    name: &'static str,
+    physical: PhysicalPalette,
+    colours: usize,
+    hires: bool,
+    default_palette: &'static [u32],
+) -> ModeProfile {
+    let screen = if hires {
+        Size::new(640, 256)
+    } else {
+        Size::new(320, 256)
+    };
+    ModeProfile {
+        id,
+        name,
+        kind: SpriteKind::Software,
+        screen: Some(screen),
+        pixel_aspect: if hires {
+            PixelAspect::TALL
+        } else {
+            PixelAspect::SQUARE
+        },
+        color: ColorModel::Indexed {
+            physical,
+            max_entries: colours,
+            rule: PaletteRule::Free,
+        },
+        transparency: Transparency::Mask,
+        size_rule: SizeRule::Aligned {
+            width_multiple: 16,
+            max: screen,
+        },
+        default_size: Size::new(16, 16),
+        grid: Size::new(16, 8),
+        constraints: &[],
+        limits: None,
+        default_palette,
+        support: SupportLevel::NativeExport,
+        notes: "Bitplans non entrelacés (un plan après l'autre), écran PAL 256 lignes ; données exportées \
+                ligne par ligne, plans puis masque (ordre du BODY ILBM). Largeur multiple de 16, position \
+                libre au pixel près (la routine 68000 décale les données). Ratio de pixel approché.",
+        references: &["amiga-planar"],
+    }
+}
+
+/// Nombre de bitplans d'un mode logiciel Amiga (`None` pour les sprites).
+pub fn planes(mode: &str) -> Option<u32> {
+    match mode {
+        "sw-lores32" => Some(5),
+        "sw-lores16" | "sw-hires16" => Some(4),
+        "sw-lores256" => Some(8),
+        _ => None,
+    }
+}
+
+/// Mode logiciel haute résolution (640 pixels).
+pub fn is_hires(mode: &str) -> bool {
+    mode.starts_with("sw-hires")
+}
 
 /// Amiga AGA (A1200, A4000) : sprites de 16, 32 ou 64 pixels de large
 /// (`FMODE` bits 3–2 = `00`, `01`, `11`), simples (3 couleurs) ou attachés
@@ -132,7 +236,7 @@ pub const MODES: &[ModeProfile] = &[
 /// Référence `amiga-aga` (spécification « Advanced Amiga (AA) Chip Set »,
 /// code de WinUAE, voir `docs/hardware/verification.md`).
 pub mod aga {
-    use super::{ATTACHED_ROLES, ROLES};
+    use super::{ATTACHED_ROLES, ROLES, sw_mode};
     use crate::model::*;
     use sprite_core::{Size, Transparency};
 
@@ -230,7 +334,40 @@ pub mod aga {
             64,
             true,
         ),
+        sw_mode(
+            "sw-lores256",
+            "Logiciel, basse résolution (320×256, 8 bitplans, 256 couleurs parmi 16,7 millions)",
+            RGB24,
+            256,
+            false,
+            &LORES256_DEFAULT,
+        ),
     ];
+
+    /// Palette AGA par défaut : 16 couleurs vives, puis cube 6×6×6, puis gris.
+    const LORES256_DEFAULT: [u32; 256] = build_default();
+
+    const fn build_default() -> [u32; 256] {
+        const BASE: [u32; 16] = [
+            0x000000, 0xFFFFFF, 0xEE4444, 0x44CC44, 0x4444EE, 0xEEEE44, 0x44EEEE, 0xEE44EE,
+            0x884422, 0xAA6644, 0xFFAA00, 0x008800, 0x0088FF, 0x888888, 0xBBBBBB, 0x555555,
+        ];
+        let mut out = [0u32; 256];
+        let mut i = 0;
+        while i < 256 {
+            out[i] = if i < 16 {
+                BASE[i]
+            } else if i < 232 {
+                let c = (i - 16) as u32;
+                (c / 36 * 51) << 16 | (c / 6 % 6 * 51) << 8 | (c % 6 * 51)
+            } else {
+                let g = ((i - 232) as u32) * 10 + 8;
+                g << 16 | g << 8 | g
+            };
+            i += 1;
+        }
+        out
+    }
 
     /// Largeur (16, 32, 64) et mode attaché d'un mode AGA.
     pub fn layout(mode: &str) -> Option<(u32, bool)> {

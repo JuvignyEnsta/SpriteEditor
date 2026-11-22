@@ -61,7 +61,7 @@ pub(crate) fn find_fsuae() -> Option<String> {
 
 /// Kickstart 1.3 : variable `AMIGA_KICKSTART`, sinon
 /// `~/Emulations/Amiga/Bios/kick13.rom`.
-fn find_kickstart() -> Option<PathBuf> {
+pub(crate) fn find_kickstart() -> Option<PathBuf> {
     if let Ok(p) = std::env::var("AMIGA_KICKSTART") {
         return Some(PathBuf::from(p));
     }

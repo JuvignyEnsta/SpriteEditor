@@ -150,6 +150,11 @@ Format court : contexte, décision, conséquences. Les décisions sont réversib
 - **Décision** : le mode SCREEN 12 est un mode à couleur directe 5-5-5 (le dessin garde des couleurs RGB éditables) avec une contrainte `YjkGroups` validée par groupe de 4×1, plutôt qu'un mode indexé : la palette YJK dépend du groupe et ne peut pas être une palette globale. Le module `sprite_hardware::yjk` résout exactement un groupe (`solve`) ou en donne la meilleure approximation (`best`), partagé par le validateur, la réparation et l'encodeur. Le masque est par groupe (la routine Z80 écrit les 4 octets ou saute le groupe, sans relire la VRAM).
 - **Vérification** : la conversion 5 → 8 bits d'openMSX n'étant pas linéaire, la cartouche de vérification écrit une ligne d'étalonnage dont la composante rouge donne la table des niveaux ; c'est cette ligne qui a révélé l'arrondi du bleu (`+ 2`), confirmé ensuite dans le code d'openMSX.
 
+## ADR-030 — Amiga logiciel : ordre ILBM, routine 68000, programme relogeable
+
+- **Décision** : les données d'un sprite logiciel Amiga suivent l'ordre du `BODY` d'un fichier ILBM avec masque (par ligne : plans puis masque), ce qui permet d'exporter de vrais fichiers IFF lisibles par les outils de l'époque et par Netpbm, et de vérifier l'export par un décodeur indépendant. La routine fournie est au 68000 (décalage par `lsr.l`, accès longs) plutôt qu'au blitter : plus simple à documenter et à vérifier, utilisable sur toutes les machines ; une routine blitter reste prévue. Le programme d'exemple n'emploie que l'adressage relatif au PC : le même source donne l'exécutable AmigaDOS (`-Fhunkexe`) et le binaire brut chargé par le bloc d'amorçage de vérification, donc c'est bien le programme exporté qui est vérifié.
+- **Vérification** : à l'échelle 1,45 de la fenêtre FS-UAE, l'échantillonnage des pixels haute résolution était ambigu (186 écarts) ; une fenêtre de 1280 × 1024 sans bordure (échelle 2 × 4) donne 0 écart.
+
 ## ADR-012 — Chaînes de l'interface
 
 - **Décision provisoire** : les chaînes sont en français, directement dans le code de l'application et des diagnostics. L'extraction vers un catalogue de traduction (par exemple Fluent) est inscrite dans la feuille de route. Les identifiants de code et les codes de diagnostic (`spectrum.attr.colors`…) sont stables et en anglais.

@@ -51,7 +51,7 @@ const CASES: [(&str, u16); 4] = [
 
 /// Kickstart pour l'A1200 : variable `AMIGA_KICKSTART_AGA`, sinon une ROM
 /// de 512 Kio version 40.x de `~/Emulations/Amiga/Bios`.
-fn find_kickstart_aga() -> Option<PathBuf> {
+pub(crate) fn find_kickstart_aga() -> Option<PathBuf> {
     if let Ok(p) = std::env::var("AMIGA_KICKSTART_AGA") {
         return Some(PathBuf::from(p));
     }

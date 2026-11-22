@@ -2220,6 +2220,364 @@ regs:   db 0x0E, 0x80, 0x40, 0x81, 0x1F, 0x82, 0x08, 0x88, 0x80, 0x89, 0x08, 0x9
     )
 }
 
+/// Routine 68000 Amiga (vasm `vasmm68k_mot`) : sprite logiciel masqué en
+/// bitplans, au pixel près.
+pub const AMIGA_DRAW_MASKED: &str = r#"; ---------------------------------------------------------------------------
+; amiga_draw_masked : sprite logiciel masqué (format amiga-planar), Amiga
+;   OCS/ECS/AGA, CPU 68000, vasm vasmm68k_mot (syntaxe Motorola).
+; Entrée : a0 = données d'une frame (par ligne : plans puis masque),
+;   a1 = adresse du plan 0 de l'écran, d0.w = x (pixels), d1.w = y,
+;   d2.w = largeur en mots (16 pixels), d3.w = hauteur, d4.w = plans,
+;   d5.w = octets par ligne d'un plan de l'écran, d6.l = distance entre
+;   deux plans de l'écran (octets). Tous les registres sont préservés.
+; Pour chaque mot : écran = (écran AND NOT masque) OR plan, après décalage
+; de x mod 16 bits (accès longs : le mot qui suit le sprite est relu et
+; réécrit inchangé ; le sprite doit tenir dans l'écran). Code relogeable,
+; sans blitter (le blitter peut rester en service pour d'autres tâches).
+; ---------------------------------------------------------------------------
+amiga_draw_masked:
+        movem.l d0-d7/a0-a6,-(sp)
+        mulu    d5,d1
+        adda.l  d1,a1           ; ligne y
+        move.w  d0,d7
+        lsr.w   #4,d7
+        add.w   d7,d7
+        adda.w  d7,a1           ; mot contenant x
+        and.w   #15,d0          ; décalage
+        move.w  d2,d1
+        add.w   d1,d1           ; d1 = octets d'une rangée du sprite
+        subq.w  #1,d3
+.ligne: move.l  a0,a2           ; rangée du plan courant
+        move.w  d1,d7
+        mulu    d4,d7
+        lea     0(a0,d7.l),a3   ; rangée du masque
+        move.l  a1,a4           ; destination du plan courant
+        move.w  d4,-(sp)
+.plan:  move.l  a3,a5
+        move.l  a4,a6
+        move.w  d2,-(sp)
+.mot:   moveq   #0,d7
+        move.w  (a5)+,d7
+        swap    d7
+        lsr.l   d0,d7
+        not.l   d7
+        and.l   d7,(a6)         ; efface sous le masque
+        moveq   #0,d7
+        move.w  (a2)+,d7
+        swap    d7
+        lsr.l   d0,d7
+        or.l    d7,(a6)         ; pose le plan
+        addq.l  #2,a6
+        subq.w  #1,(sp)
+        bne.s   .mot
+        addq.l  #2,sp
+        adda.l  d6,a4           ; plan suivant de l'écran
+        subq.w  #1,(sp)
+        bne.s   .plan
+        addq.l  #2,sp
+        lea     0(a3,d1.w),a0   ; ligne suivante (après le masque)
+        adda.w  d5,a1
+        dbf     d3,.ligne
+        movem.l (sp)+,d0-d7/a0-a6
+        rts
+"#;
+
+/// Paramètres du programme d'exemple Amiga.
+pub struct AmigaExample<'a> {
+    /// Fichier de données (une frame `amiga-planar`).
+    pub data: &'a str,
+    /// Fichier de palette (`.pal` de l'exporteur).
+    pub palette: &'a str,
+    /// Nombre de bitplans (4, 5 ou 8).
+    pub planes: u8,
+    /// Largeur du sprite en mots, hauteur.
+    pub words: u16,
+    /// Hauteur du sprite.
+    pub height: u16,
+    /// Haute résolution (640 pixels).
+    pub hires: bool,
+    /// AGA (8 bitplans, palette 24 bits par banques).
+    pub aga: bool,
+    /// Index de couleur du fond.
+    pub fill: u8,
+    /// Pixels repères (x, y) et leur index (vérification).
+    pub marks: &'a [(u16, u16)],
+    /// Index des repères.
+    pub mark_index: u8,
+    /// Positions (x, y) du sprite, dans l'ordre de dessin.
+    pub positions: &'a [(u16, u16)],
+    /// Attendre le bouton gauche de la souris puis rendre la main au système.
+    pub wait_mouse: bool,
+}
+
+impl AmigaExample<'_> {
+    /// Octets par ligne d'un plan de l'écran.
+    pub fn bytes_per_row(&self) -> u32 {
+        if self.hires { 80 } else { 40 }
+    }
+
+    /// Taille d'un plan de l'écran (256 lignes).
+    pub fn plane_size(&self) -> u32 {
+        self.bytes_per_row() * 256
+    }
+
+    /// Taille de la liste Copper (multiple de 8).
+    pub fn copper_size(&self) -> u32 {
+        let regs = if self.aga { 11 } else { 9 };
+        let palette = if self.aga {
+            2 * 8 * 33 + 1
+        } else {
+            1u32 << self.planes
+        };
+        ((regs + 2 * u32::from(self.planes) + palette + 1) * 4 + 7) & !7
+    }
+}
+
+/// Programme d'exemple Amiga en code **relogeable** (adressage relatif au
+/// PC) : `vasmm68k_mot -Fhunkexe -o exemple exemple.s` donne un exécutable
+/// AmigaDOS ; le même source assemblé avec `-Fbin` peut être chargé
+/// n'importe où (vérification par bloc d'amorçage). Le programme ouvre la
+/// `graphics.library`, alloue l'écran et la liste Copper en mémoire Chip,
+/// coupe le système (`Forbid`, DMA et interruptions), construit la liste
+/// Copper (affichage PAL 320 ou 640 × 256, bitplans non entrelacés,
+/// palette), remplit le fond, dessine le sprite puis, si demandé, attend le
+/// bouton gauche de la souris et restaure le système (`gb_copinit`).
+pub fn amiga_example(e: &AmigaExample<'_>) -> String {
+    let planes = u32::from(e.planes);
+    let (bpr, psize, cop) = (e.bytes_per_row(), e.plane_size(), e.copper_size());
+    let chip = cop + planes * psize + 8;
+    let bplcon0 = (if e.hires { 0x8000u32 } else { 0 })
+        | 0x0200
+        | if planes == 8 { 0x0010 } else { planes << 12 };
+    let (ddfstrt, ddfstop) = if e.hires { (0x3C, 0xD4) } else { (0x38, 0xD0) };
+    let mut regs = vec![
+        (0x8E, 0x2C81),
+        (0x90, 0x2CC1),
+        (0x92, ddfstrt),
+        (0x94, ddfstop),
+        (0x100, bplcon0),
+        (0x102, 0),
+        (0x104, 0x24),
+        (0x108, 0),
+        (0x10A, 0),
+    ];
+    if e.aga {
+        regs.extend([(0x1FC, 0), (0x10C, 0x11)]);
+    }
+    let regs_src: String = regs
+        .iter()
+        .map(|(r, v)| format!("        dc.w ${r:03X},${v:04X}\n"))
+        .collect();
+    let palette_code = if e.aga {
+        r#"        lea     palette(pc),a0  ; 256 quartets forts puis 256 faibles
+        move.w  #$0C00,d5       ; BPLCON3 (LOCT = 0)
+.loct:  moveq   #0,d4           ; banque << 13
+        moveq   #7,d6
+.banq:  move.w  #$106,(a1)+
+        move.w  d4,d0
+        or.w    d5,d0
+        move.w  d0,(a1)+
+        move.w  #$180,d2
+        moveq   #31,d3
+.coul:  move.w  d2,(a1)+
+        move.w  (a0)+,(a1)+
+        addq.w  #2,d2
+        dbf     d3,.coul
+        add.w   #$2000,d4
+        dbf     d6,.banq
+        cmp.w   #$0C00,d5
+        bne.s   .palf
+        move.w  #$0E00,d5       ; LOCT = 1 : quartets faibles
+        bra.s   .loct
+.palf:  move.w  #$106,(a1)+
+        move.w  #$0C00,(a1)+
+"#
+        .to_string()
+    } else {
+        format!(
+            r#"        lea     palette(pc),a0
+        move.w  #$180,d2
+        move.w  #{}-1,d3
+.coul:  move.w  d2,(a1)+
+        move.w  (a0)+,(a1)+
+        addq.w  #2,d2
+        dbf     d3,.coul
+"#,
+            1u32 << planes
+        )
+    };
+    let marks_code = if e.marks.is_empty() {
+        String::new()
+    } else {
+        format!(
+            r#"        lea     marks(pc),a0    ; repères : (décalage, bit) dans chaque plan
+        move.w  #{n}-1,d7
+.mk:    move.w  (a0)+,d0
+        move.w  (a0)+,d1
+        move.l  12(a4),a1
+        adda.w  d0,a1
+        moveq   #{mi},d4
+        moveq   #{p}-1,d3
+.mkp:   lsr.b   #1,d4
+        bcc.s   .mk0
+        or.b    d1,(a1)
+        bra.s   .mkn
+.mk0:   move.b  d1,d2
+        not.b   d2
+        and.b   d2,(a1)
+.mkn:   adda.l  #{psize},a1
+        dbf     d3,.mkp
+        dbf     d7,.mk
+"#,
+            n = e.marks.len(),
+            mi = e.mark_index as i8,
+            p = planes,
+        )
+    };
+    let marks_data = if e.marks.is_empty() {
+        String::new()
+    } else {
+        let items: Vec<String> = e
+            .marks
+            .iter()
+            .map(|&(x, y)| {
+                format!(
+                    "{},${:02X}",
+                    u32::from(y) * bpr + u32::from(x) / 8,
+                    0x80 >> (x % 8)
+                )
+            })
+            .collect();
+        format!("marks:  dc.w {}\n", items.join(","))
+    };
+    let mut calls = String::new();
+    for &(x, y) in e.positions {
+        calls.push_str(&format!(
+            "        lea     sprite(pc),a0\n        move.l  12(a4),a1\n        move.w  #{x},d0\n        move.w  #{y},d1\n        move.w  #{},d2\n        move.w  #{},d3\n        move.w  #{planes},d4\n        move.w  #{bpr},d5\n        move.l  #{psize},d6\n        bsr     amiga_draw_masked\n",
+            e.words, e.height
+        ));
+    }
+    let wait = if e.wait_mouse {
+        r#".attend:
+        btst    #6,$bfe001      ; bouton gauche de la souris (CIA-A)
+        bne.s   .attend
+        move.l  0(a4),a0
+        move.l  38(a0),$80(a5)  ; gb_copinit : liste Copper du système
+        move.w  d0,$88(a5)
+        move.w  #$7fff,$96(a5)
+        move.w  8(a4),d0
+        or.w    #$8000,d0
+        move.w  d0,$96(a5)      ; DMA d'origine
+        move.w  10(a4),d0
+        or.w    #$8000,d0
+        move.w  d0,$9a(a5)      ; interruptions d'origine
+        jsr     -138(a6)        ; Permit
+        move.l  4(a4),a1
+        move.l  #CHIP,d0
+        jsr     -210(a6)        ; FreeMem
+"#
+    } else {
+        ".boucle:\n        bra.s   .boucle\n"
+    };
+    format!(
+        r#"; Programme Amiga d'exemple généré par l'éditeur de sprites rétro.
+; Assemblage : vasmm68k_mot -Fhunkexe -nosym -o exemple exemple.s
+; (exécutable AmigaDOS à lancer depuis le Shell ; code relogeable, aussi
+; utilisable avec -Fbin). {mode}, {planes} bitplans, écran PAL 256 lignes.
+CHIP    equ     {chip}
+COPSIZE equ     {cop}
+        section code,code
+start:  movem.l d1-d7/a0-a6,-(sp)
+        lea     vars(pc),a4
+        move.l  4.w,a6          ; ExecBase
+        lea     gfxname(pc),a1
+        moveq   #0,d0
+        jsr     -552(a6)        ; OpenLibrary
+        move.l  d0,0(a4)
+        beq     .fin
+        move.l  #CHIP,d0
+        move.l  #$10002,d1      ; MEMF_CHIP | MEMF_CLEAR
+        jsr     -198(a6)        ; AllocMem
+        move.l  d0,4(a4)
+        beq     .ferme
+        jsr     -132(a6)        ; Forbid
+        lea     $dff000,a5
+        move.w  $02(a5),8(a4)   ; DMACONR
+        move.w  $1c(a5),10(a4)  ; INTENAR
+        move.w  #$7fff,$9a(a5)  ; interruptions coupées
+        move.w  #$7fff,$96(a5)  ; DMA coupé
+        move.l  4(a4),a1        ; liste Copper
+        lea     regs(pc),a0
+.reg:   move.l  (a0)+,d0
+        beq.s   .plans
+        move.l  d0,(a1)+
+        bra.s   .reg
+.plans: move.l  4(a4),d1
+        add.l   #COPSIZE,d1
+        move.l  d1,12(a4)       ; plan 0 de l'écran
+        move.w  #$e0,d2         ; BPL1PTH
+        moveq   #{planes}-1,d3
+.bp:    move.w  d2,(a1)+
+        swap    d1
+        move.w  d1,(a1)+
+        addq.w  #2,d2
+        move.w  d2,(a1)+
+        swap    d1
+        move.w  d1,(a1)+
+        addq.w  #2,d2
+        add.l   #{psize},d1
+        dbf     d3,.bp
+{palette_code}        move.l  #$fffffffe,(a1)+
+        move.l  12(a4),a1       ; fond : index {fill}
+        moveq   #{planes}-1,d3
+        move.w  #{fill},d4
+.fp:    moveq   #0,d0
+        lsr.w   #1,d4
+        bcc.s   .f0
+        moveq   #-1,d0
+.f0:    move.w  #{psize}/4-1,d2
+.fl:    move.l  d0,(a1)+
+        dbf     d2,.fl
+        dbf     d3,.fp
+{marks_code}{calls}        move.l  4(a4),$80(a5)   ; COP1LC
+        move.w  d0,$88(a5)      ; COPJMP1
+        move.w  #$8380,$96(a5)  ; DMAEN | BPLEN | COPEN
+{wait}.ferme: move.l  0(a4),a1
+        jsr     -414(a6)        ; CloseLibrary
+.fin:   movem.l (sp)+,d1-d7/a0-a6
+        moveq   #0,d0
+        rts
+
+{routine}
+        even
+vars:   dc.l    0,0             ; GfxBase, mémoire Chip
+        dc.w    0,0             ; DMACON, INTENA d'origine
+        dc.l    0               ; plan 0 de l'écran
+regs:
+{regs_src}        dc.l    0
+gfxname:
+        dc.b    "graphics.library",0
+        even
+{marks_data}palette:
+        incbin  "{pal}"
+        even
+sprite:
+        incbin  "{data}"
+"#,
+        mode = if e.aga {
+            "AGA basse résolution"
+        } else if e.hires {
+            "OCS haute résolution"
+        } else {
+            "OCS basse résolution"
+        },
+        fill = e.fill,
+        routine = AMIGA_DRAW_MASKED,
+        pal = e.palette,
+        data = e.data,
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

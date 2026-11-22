@@ -36,6 +36,7 @@
 
 mod aga;
 mod amiga;
+mod amiga_sw;
 mod archimedes;
 mod atari;
 mod c64;
@@ -121,6 +122,13 @@ fn main() -> ExitCode {
             name: "msx2",
             ok: false,
             details: vec![format!("erreur : {e}")],
+        }));
+    }
+    if what == "amiga-sw" || what == "all" {
+        results.push(amiga_sw::run().unwrap_or_else(|e| Outcome {
+            name: "amiga-sw",
+            ok: false,
+            details: vec![e],
         }));
     }
     if what == "msx2plus" || what == "all" {
@@ -210,7 +218,7 @@ fn main() -> ExitCode {
     capture::shutdown();
     if results.is_empty() {
         eprintln!(
-            "usage : sprite-verify [spectrum|c64|cpc|cpcplus|msx1|msx2|msx2-or|msx2plus|sam|amiga|aga|archimedes|atari|next|oric|thomson|vga|all]"
+            "usage : sprite-verify [spectrum|c64|cpc|cpcplus|msx1|msx2|msx2-or|msx2plus|sam|amiga|aga|amiga-sw|archimedes|atari|next|oric|thomson|vga|all]"
         );
         return ExitCode::from(2);
     }

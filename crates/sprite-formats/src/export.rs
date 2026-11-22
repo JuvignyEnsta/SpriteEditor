@@ -32,8 +32,8 @@
 use crate::atlas::{self, AtlasOptions};
 use crate::error::FormatError;
 use crate::native::{
-    ScopedFrame, amiga, archimedes, atari, c64, cpc, cpcplus, hex, msx1, msx2, msx2plus, next,
-    oric, pc, sam, sanitize, scoped_frames, spectrum, thomson, vga,
+    ScopedFrame, amiga, amiga_planar, archimedes, atari, c64, cpc, cpcplus, hex, msx1, msx2,
+    msx2plus, next, oric, pc, sam, sanitize, scoped_frames, spectrum, thomson, vga,
 };
 use crate::png_io::encode_png;
 use sprite_core::{HwColor, Project, SpriteRef, Transparency};
@@ -197,6 +197,8 @@ static EXPORTERS: &[&dyn Exporter] = &[
     &ArcAsm,
     &Msx2PlusYjk,
     &Msx2PlusRom,
+    &AmigaPlanar,
+    &AmigaAsm,
     &NextSprites,
     &NextNex,
     &ThomsonLinear,
@@ -2442,6 +2444,219 @@ impl Exporter for AtariPlanar {
     }
 }
 
+/// Bitplans et palette d'un mode logiciel Amiga.
+struct AmigaSw {
+    planes: u32,
+    hires: bool,
+    aga: bool,
+}
+
+fn amiga_sw(machine: &str, mode: &str) -> Option<AmigaSw> {
+    use sprite_hardware::profiles::amiga::{is_hires, planes};
+    let aga = machine == "amiga-aga";
+    if !(aga || machine == "amiga-ocs") {
+        return None;
+    }
+    let planes = planes(mode)?;
+    (aga == (planes == 8)).then_some(AmigaSw {
+        planes,
+        hires: is_hires(mode),
+        aga,
+    })
+}
+
+/// Palette d'un mode logiciel Amiga : fichier `.pal` et couleurs `$RRGGBB`.
+fn amiga_palette(ctx: &ExportContext<'_>, sw: &AmigaSw, codes: &[HwColor]) -> (Vec<u8>, Vec<u32>) {
+    let raw: Vec<u32> = codes.iter().map(|c| c.0).collect();
+    let rgb = match ctx.mode.color {
+        sprite_hardware::model::ColorModel::Indexed { physical, .. } => codes
+            .iter()
+            .map(|c| {
+                physical.to_rgba(*c).map_or(0, |v| {
+                    u32::from(v.r) << 16 | u32::from(v.g) << 8 | u32::from(v.b)
+                })
+            })
+            .collect(),
+        _ => Vec::new(),
+    };
+    let pal = if sw.aga {
+        amiga_planar::encode_palette_aga_split(&raw)
+    } else {
+        amiga_planar::encode_palette_ocs(&raw, 1 << sw.planes)
+    };
+    (pal, rgb)
+}
+
+/// Amiga, modes logiciels : bitplans + masque (ordre ILBM), IFF, palette.
+pub struct AmigaPlanar;
+
+impl Exporter for AmigaPlanar {
+    fn id(&self) -> &'static str {
+        "amiga-planar"
+    }
+    fn name(&self) -> &'static str {
+        "Amiga : bitplans + masque (ordre ILBM), images IFF ILBM, palette"
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::EmulatorVerified
+    }
+    fn description(&self) -> &'static str {
+        "Fichier .bob : par frame, ligne par ligne, une rangée par bitplan (plan 0 = bit de poids faible) \
+         puis une rangée de masque (bit à 1 = opaque) ; mots de 16 bits gros-boutistes, bit 15 = pixel de \
+         gauche (ordre du BODY ILBM avec masque). Fichiers .iff : une image IFF ILBM par frame (BMHD \
+         mskHasMask, sans compression, CMAP, CAMG). Fichier .pal : OCS/ECS, 2^plans mots COLORxx ($0RGB) ; \
+         AGA, 256 mots des quartets forts (BPLCON3.LOCT = 0) puis 256 des quartets faibles (LOCT = 1). \
+         Vérifié dans FS-UAE 3.0.3 (OCS 320×256 en 32/16 couleurs, 640×256 en 16 couleurs, AGA 256 \
+         couleurs) ; .iff relu par ilbmtoppm (Netpbm)."
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        amiga_sw(machine, mode).is_some()
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        let sw = amiga_sw(ctx.machine.id, ctx.mode.id)
+            .ok_or_else(|| FormatError::Unsupported("mode logiciel Amiga attendu".into()))?;
+        let mut files = Vec::new();
+        let mut manifest = Vec::new();
+        let mut records = Vec::new();
+        for &sref in &ctx.sprites {
+            let sprite = ctx.project.sprite(sref)?;
+            let cc = ColorContext::for_sprite(ctx.mode, ctx.project, sprite);
+            let (_, rgb) = amiga_palette(ctx, &sw, &cc.codes);
+            let frames = scoped_frames(ctx.project, &[sref]);
+            let len = amiga_planar::frame_len(sprite.size.width, sprite.size.height, sw.planes);
+            let mut bytes = Vec::new();
+            let stem = format!("{}_{}", ctx.base, sanitize(&sprite.name));
+            for (k, f) in frames.iter().enumerate() {
+                bytes.extend(amiga_planar::encode_frame(
+                    f.frame,
+                    sw.planes,
+                    ctx.mode.transparency,
+                )?);
+                files.push(OutputFile {
+                    name: format!("{stem}_{k}.iff"),
+                    bytes: amiga_planar::ilbm(
+                        f.frame,
+                        sw.planes,
+                        ctx.mode.transparency,
+                        &rgb,
+                        sw.hires,
+                    )?,
+                });
+            }
+            let name = format!("{stem}.bob");
+            manifest.push(format!(
+                "{name} : « {} » {}×{}, {} plans + masque, {len} octets par frame ; {stem}_N.iff : frame N en IFF ILBM",
+                sprite.name, sprite.size.width, sprite.size.height, sw.planes
+            ));
+            records.push((name.clone(), offsets(frames.iter().map(|_| len))));
+            files.push(OutputFile { name, bytes });
+        }
+        if let Some(sprite) = ctx
+            .sprites
+            .first()
+            .and_then(|r| ctx.project.sprite(*r).ok())
+        {
+            let cc = ColorContext::for_sprite(ctx.mode, ctx.project, sprite);
+            files.push(OutputFile {
+                name: format!("{}.pal", ctx.base),
+                bytes: amiga_palette(ctx, &sw, &cc.codes).0,
+            });
+            manifest.push(format!(
+                "Palette (premier sprite) : .pal, {}.",
+                if sw.aga {
+                    "512 mots (quartets forts puis faibles, 8 banques de 32 registres)"
+                } else {
+                    "mots COLOR00… ($0RGB)"
+                }
+            ));
+        }
+        Ok(ExportOutput {
+            files,
+            manifest,
+            records,
+        })
+    }
+}
+
+/// Amiga : routine 68000 + programme d'exemple (exécutable AmigaDOS).
+pub struct AmigaAsm;
+
+impl Exporter for AmigaAsm {
+    fn id(&self) -> &'static str {
+        "amiga-asm"
+    }
+    fn name(&self) -> &'static str {
+        "Amiga : routine 68000 d'affichage masqué (vasm) + exécutable d'exemple"
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::EmulatorVerified
+    }
+    fn description(&self) -> &'static str {
+        "amiga_draw.s : routine amiga_draw_masked (68000, syntaxe Motorola, vasm vasmm68k_mot) : a0 = \
+         données amiga-planar d'une frame, a1 = plan 0 de l'écran, d0 = x au pixel près, d1 = y, d2 = \
+         largeur en mots, d3 = hauteur, d4 = plans, d5 = octets par ligne d'un plan, d6.l = distance entre \
+         plans ; registres préservés ; sans blitter. exemple.s : vasmm68k_mot -Fhunkexe -nosym -o exemple \
+         exemple.s (exécutable AmigaDOS, code relogeable) : écran PAL 256 lignes en mémoire Chip, liste \
+         Copper et palette, première frame, attente du bouton gauche de la souris puis retour au système. \
+         Vérifié dans FS-UAE 3.0.3 (A500 + Kickstart 1.3 ; A1200 + Kickstart 3.1, 40.063, pour l'AGA)."
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        AmigaPlanar.supports(machine, mode)
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        let sw = amiga_sw(ctx.machine.id, ctx.mode.id)
+            .ok_or_else(|| FormatError::Unsupported("mode logiciel Amiga attendu".into()))?;
+        let f = scoped_frames(ctx.project, &ctx.sprites)
+            .into_iter()
+            .next()
+            .ok_or_else(|| FormatError::Unsupported("aucun sprite".into()))?;
+        let data = amiga_planar::encode_frame(f.frame, sw.planes, ctx.mode.transparency)?;
+        let cc = ColorContext::for_sprite(ctx.mode, ctx.project, f.sprite);
+        let (pal, _) = amiga_palette(ctx, &sw, &cc.codes);
+        let (dn, pn) = (format!("{}.bob", ctx.base), format!("{}.pal", ctx.base));
+        let size = f.frame.size();
+        let program = crate::asm::amiga_example(&crate::asm::AmigaExample {
+            data: &dn,
+            palette: &pn,
+            planes: sw.planes as u8,
+            words: (size.width / 16) as u16,
+            height: size.height as u16,
+            hires: sw.hires,
+            aga: sw.aga,
+            fill: 0,
+            marks: &[],
+            mark_index: 0,
+            positions: &[(37, 20)],
+            wait_mouse: true,
+        });
+        Ok(ExportOutput {
+            files: vec![
+                OutputFile {
+                    name: "amiga_draw.s".into(),
+                    bytes: crate::asm::AMIGA_DRAW_MASKED.as_bytes().to_vec(),
+                },
+                OutputFile {
+                    name: dn,
+                    bytes: data,
+                },
+                OutputFile {
+                    name: pn,
+                    bytes: pal,
+                },
+                OutputFile {
+                    name: "exemple.s".into(),
+                    bytes: program.into_bytes(),
+                },
+            ],
+            manifest: vec![format!(
+                "exemple.s : « {} », frame {}, en (37, 20) sur fond de couleur 0 ; bouton gauche de la souris pour quitter.",
+                f.sprite.name, f.frame_index
+            )],
+            records: Vec::new(),
+        })
+    }
+}
+
 /// Routine 68000 Atari ST + données + programme d'exemple `.prg`.
 pub struct AtariAsm;
 
@@ -3439,6 +3654,46 @@ mod tests {
             );
             let prg = std::fs::read(dir.join("exemple.prg")).unwrap();
             assert_eq!(&prg[..2], &[0x60, 0x1A], "en-tête GEMDOS");
+            std::fs::remove_dir_all(&dir).unwrap();
+        }
+    }
+
+    #[test]
+    fn amiga_example_assembles() {
+        let Some(vasm) = vasm68k() else {
+            eprintln!("vasmm68k_mot absent : assemblage non vérifié");
+            return;
+        };
+        for (machine, mode) in [
+            ("amiga-ocs", "sw-lores32"),
+            ("amiga-ocs", "sw-hires16"),
+            ("amiga-aga", "sw-lores256"),
+        ] {
+            let p = project(machine, mode);
+            let files = run_export(&p, "amiga-asm", &ExportScope::Project).unwrap();
+            let dir = std::env::temp_dir().join(format!("ex-amiga-{mode}-{}", std::process::id()));
+            write_outputs(&dir, &files).unwrap();
+            for format in ["-Fhunkexe", "-Fbin"] {
+                let r = std::process::Command::new(&vasm)
+                    .args(["-quiet", format, "-nosym", "-o", "exemple", "exemple.s"])
+                    .current_dir(&dir)
+                    .output()
+                    .unwrap();
+                assert!(
+                    r.status.success(),
+                    "{machine} {mode} {format}: {}",
+                    String::from_utf8_lossy(&r.stderr)
+                );
+                let exe = std::fs::read(dir.join("exemple")).unwrap();
+                if format == "-Fhunkexe" {
+                    assert_eq!(&exe[..4], &[0, 0, 3, 0xF3], "HUNK_HEADER");
+                    // Code relogeable : aucun bloc HUNK_RELOC32 ($3EC).
+                    assert!(
+                        !exe.chunks_exact(4).any(|w| w == [0, 0, 3, 0xEC]),
+                        "relogement"
+                    );
+                }
+            }
             std::fs::remove_dir_all(&dir).unwrap();
         }
     }
