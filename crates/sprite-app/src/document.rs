@@ -297,6 +297,26 @@ impl Document {
         }
     }
 
+    /// Insère un sprite neuf (création, duplication, import) en lui
+    /// attribuant un **identifiant stable inédit** : un sprite dupliqué ne
+    /// garde jamais l'identifiant de l'original (les scènes le référencent).
+    ///
+    /// # Erreurs
+    /// Position invalide.
+    pub fn insert_new_sprite(
+        &mut self,
+        sheet: usize,
+        index: usize,
+        mut sprite: Sprite,
+    ) -> Result<(), String> {
+        sprite.id = self.project.next_sprite_id();
+        self.execute(Edit::InsertSprite {
+            sheet,
+            index,
+            sprite: Box::new(sprite),
+        })
+    }
+
     /// Vrai si le mode « attributs » s'applique au mode cible.
     pub fn supports_clash(&self) -> bool {
         self.mode().is_some_and(|m| supports_clash(m.constraints))
@@ -455,6 +475,21 @@ mod tests {
         // Une seule étape d'historique par trait, annulable.
         d.undo();
         assert_eq!(d.frame().unwrap().pixels.get(Point::new(0, 0)), Some(2));
+    }
+
+    #[test]
+    fn new_and_duplicated_sprites_get_fresh_ids() {
+        let mut d = spectrum();
+        let original = d.sprite().unwrap().clone();
+        d.insert_new_sprite(0, 1, original.clone()).unwrap(); // duplication
+        d.insert_new_sprite(0, 2, Sprite::new("neuf", original.size, 0).unwrap())
+            .unwrap();
+        let ids: Vec<u64> = d.project.sprites().map(|(_, s)| s.id).collect();
+        assert_eq!(ids, vec![1, 2, 3]);
+        d.undo();
+        d.redo();
+        let ids: Vec<u64> = d.project.sprites().map(|(_, s)| s.id).collect();
+        assert_eq!(ids, vec![1, 2, 3]);
     }
 
     #[test]

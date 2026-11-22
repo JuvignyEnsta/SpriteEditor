@@ -3,8 +3,10 @@
 
 \section{Workspace Cargo}
 
-Le dépôt est un workspace Cargo \cite{cargo-book} de six crates déclarés dans
-\fichier{Cargo.toml} (\code{members}). Les dépendances sont orientées
+Le dépôt est un workspace Cargo \cite{cargo-book} de sept crates déclarés dans
+\fichier{Cargo.toml} (\code{members}) : quatre bibliothèques, deux binaires
+destinés aux utilisateurs et, depuis le jalon~2, l'outil de vérification
+\crate{sprite-verify} (\code{publish = false}). Les dépendances sont orientées
 \emph{vers le noyau} : un crate ne dépend jamais d'un crate situé
 \enquote{au-dessus} de lui dans la figure~\ref{fig:architecture}. Cette
 orientation, imposée par \fichier{CLAUDE.md} §3, garantit qu'un validateur ou un
@@ -15,8 +17,8 @@ encodeur fonctionne sans interface graphique.
   \resizebox{\linewidth}{!}{\input{figures/fig-architecture.tex}}
   \caption[Dépendances entre crates]{Dépendances entre crates du workspace,
     relevées dans les fichiers \fichier{crates/*/Cargo.toml}. \crate{sprite-cli}
-    ne dépend pas de \crate{sprite-render} ; \crate{sprite-app} dépend des quatre
-    bibliothèques.}
+    ne dépend pas de \crate{sprite-render} ; \crate{sprite-app} et
+    \crate{sprite-verify} dépendent des quatre bibliothèques.}
   \label{fig:architecture}
 \end{figure}
 
@@ -34,6 +36,7 @@ encodeur fonctionne sans interface graphique.
     \crate{sprite-formats} & oui & oui & oui & --- \\
     \crate{sprite-cli} & oui & oui & & oui \\
     \crate{sprite-app} & oui & oui & oui & oui \\
+    \crate{sprite-verify} & oui & oui & oui & oui \\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -41,9 +44,13 @@ encodeur fonctionne sans interface graphique.
 L'arborescence réelle diffère légèrement de la proposition de
 \fichier{CLAUDE.md} §3 : le répertoire racine \fichier{tests/} existe mais est
 vide ; le seul test d'intégration est
-\fichier{crates/sprite-formats/tests/workflow.rs}. Les répertoires
-\fichier{docs/requirements/} et \fichier{docs/developer/} sont présents mais
-vides à la date de rédaction (voir section~\ref{sec:ecarts}).
+\fichier{crates/sprite-formats/tests/workflow.rs}. Les décisions
+d'architecture sont consignées dans
+\fichier{docs/developer/architecture-decisions.md} (ADR-001 à ADR-017) et la
+traçabilité des exigences dans \fichier{docs/requirements/traceability.md}.
+Le répertoire \fichier{examples/} contient trois projets d'exemple
+(\fichier{c64-multicolore.rsprite}, \fichier{msx1-scene.rsprite},
+\fichier{spectrum-perso.rsprite}).
 
 \section{Responsabilités des crates}
 
@@ -65,7 +72,8 @@ une machine cible ou à une boucle d'événements
     \code{color} & \code{Rgba8} (couleur d'affichage), \code{HwColor} (code matériel opaque), \code{nearest\_index} \\
     \code{raster} & \code{Raster<T>} et trait \code{RasterCodec} (sérialisation base64) \\
     \code{frame} & \code{Frame}, \code{Px}, \code{Transparency}, \code{Ink} \\
-    \code{palette}, \code{sprite}, \code{animation}, \code{project} & hiérarchie \code{Project} → \code{Sheet} → \code{Sprite} → \code{Animation} → \code{Frame} ; références \code{SpriteRef}, \code{AnimRef}, \code{FrameRef} \\
+    \code{palette}, \code{sprite}, \code{animation}, \code{project} & hiérarchie \code{Project} → \code{Sheet} → \code{Sprite} → \code{Animation} → \code{Frame} ; références \code{SpriteRef}, \code{AnimRef}, \code{FrameRef} ; identifiants stables \code{Sprite::id} \\
+    \code{scene} & \code{Scene}, \code{Placement} (jalon~2) : compositions de frames placées \\
     \code{history} & \code{History}, \code{Edit}, \code{FrameDelta}, \code{PixelChange}, \code{MaskChange} \\
     \code{playback} & \code{Player} (séquencement boucle/ping-pong/une fois, avant/arrière) \\
     \code{tools} & \code{shapes}, \code{brush}, \code{fill}, \code{spray}, \code{transform}, \code{filter}, \code{clipboard}, fonction \code{paint\_points} \\
@@ -89,9 +97,10 @@ respecte (\fichier{crates/sprite-hardware/src/lib.rs}).
     \midrule
     \code{model} & types descriptifs : \code{SupportLevel}, \code{SpriteKind}, \code{PaletteColor}, \code{PhysicalPalette}, \code{SlotRole}, \code{PaletteRule}, \code{ColorModel}, \code{SizeRule}, \code{Constraint}, \code{HardwareLimits}, \code{PixelAspect}, \code{ModeProfile}, \code{PlannedMode}, \code{MachineProfile} ; fonctions \code{default\_fill}, \code{default\_palette}, \code{expand\_level}, \code{reduce\_level} \\
     \code{catalog} & tableau \code{IMPLEMENTED}, \code{machines()}, \code{find\_machine}, \code{find\_mode} \\
-    \code{profiles} & \code{pc}, \code{spectrum}, \code{c64}, \code{cpc}, \code{msx1}, \code{planned} \\
+    \code{profiles} & \code{pc}, \code{spectrum}, \code{c64}, \code{cpc}, \code{msx1}, \code{ti99}, \code{msx2}, \code{cpcplus} (avec \code{magnification\_register}), \code{amiga}, \code{planned} \\
     \code{context} & \code{ColorContext}, \code{snap\_direct}, \code{INVALID\_COLOR} \\
     \code{validate} & \code{Severity}, \code{Location}, \code{Diagnostic}, \code{Report}, \code{validate\_project}, \code{validate\_palette}, \code{validate\_sprite}, \code{validate\_frame}, \code{block\_issues}, \code{BlockIssue}, \code{BlockProblem} \\
+    \code{scene} & \code{validate\_scene} : limites matérielles en contexte (jalon~2) \\
     \code{repair} & \code{RepairOutcome}, \code{repair\_frame} \\
     \code{clash} & \code{resolve\_attribute\_clash}, \code{supports\_clash} (mode attributs) \\
     \code{quantize} & \code{unique\_colors}, \code{median\_cut} \\
@@ -104,8 +113,8 @@ respecte (\fichier{crates/sprite-hardware/src/lib.rs}).
 
 Un seul fichier (\fichier{crates/sprite-render/src/lib.rs}) : \code{Image}
 (RGBA ligne par ligne), \code{Background} (transparent, uni, damier),
-\code{OnionSkin}, \code{ViewOptions}, \code{render\_frame} et
-\code{render\_view}. Le rendu ne modifie jamais le projet (test
+\code{OnionSkin}, \code{ViewOptions}, \code{render\_frame},
+\code{render\_view} et, depuis le jalon~2, \code{render\_scene}. Le rendu ne modifie jamais le projet (test
 \code{onion\_skin\_never\_modifies\_project}).
 
 \subsection{\crate{sprite-formats} : stockage, imports et exports}
@@ -117,7 +126,10 @@ Trois niveaux strictement séparés (\fichier{crates/sprite-formats/src/lib.rs})
   \item \textbf{échanges génériques} : \code{png\_io}, \code{atlas},
     \code{import} ;
   \item \textbf{exports machine} : \code{export} (registre, validation,
-    manifeste) et \code{native::\{spectrum, c64, cpc, msx1, pc\}}.
+    manifeste), \code{native::\{spectrum, c64, cpc, msx1, pc, msx2, cpcplus,
+    amiga\}}, \code{codegen} (générateurs C/C++, Rust, Python adossés aux
+    exports natifs) et \code{asm} (routine Z80 \code{ZX\_DRAW\_MASKED} et
+    programme d'exemple).
 \end{enumerate}
 S'y ajoutent \code{matrix} (génération de la matrice de support en Markdown et
 LaTeX) et \code{error} (\code{FormatError}).
@@ -151,9 +163,18 @@ bibliothèques.
     \code{panels} & barres, arbre du projet, propriétés, couleurs, diagnostics, timeline, vignettes \\
     \code{dialogs} & \code{Dialog} : nouveau projet, conversion, export, import, réparation, redimensionnement, décalage, rotation, palette, informations \\
     \code{icons} & planche \fichier{assets/icons.png} (cases 32×32) et pictogrammes vectoriels \\
+    \code{scene\_view} & \code{SceneState} : fenêtre « Scènes et sprites composites » (jalon~2, section~\ref{sec:scene-window}) \\
     \bottomrule
   \end{tabularx}
 \end{table}
+
+\subsection{\crate{sprite-verify} : vérification en émulateur}
+
+Binaire outil (\fichier{crates/sprite-verify/src/\{main, spectrum, c64\}.rs})
+qui exécute des exports natifs dans les émulateurs Fuse et VICE et compare
+l'écran émulé, pixel par pixel, à un modèle indépendant
+(section~\ref{sec:sprite-verify}, ADR-017). Il n'est utilisé ni par
+l'application ni par la CLI ; il n'est jamais lancé par \code{cargo test}.
 
 \section{Règles d'architecture}
 \label{sec:regles-archi}
@@ -168,7 +189,9 @@ préservées :
   \item \textbf{types forts} : \code{Point}/\code{Size}/\code{Rect} pour la
     géométrie, \code{HwColor} distinct de \code{Rgba8}, références typées
     \code{SpriteRef}/\code{AnimRef}/\code{FrameRef}, identifiants de mode
-    stables (\code{\&'static str}) ;
+    stables (\code{\&'static str}) ; les données persistantes qui doivent
+    survivre à l'ajout ou à la suppression de sprites (placements de scène)
+    utilisent l'identifiant stable \code{Sprite::id} et non un indice ;
   \item \textbf{enum plutôt que booléens} : \code{Transparency},
     \code{Ink}, \code{LoopMode}, \code{PlayDirection}, \code{EditMode},
     \code{SupportLevel}, \code{ExportStatus}, \code{ColorModel}\dots{} ;
@@ -187,5 +210,8 @@ préservées :
 \end{itemize}
 
 Toute évolution de la structure doit être motivée dans un ADR
-(\fichier{docs/developer/architecture-decisions.md} selon
-\fichier{CLAUDE.md}) ; ce fichier n'existe pas encore.
+(\fichier{docs/developer/architecture-decisions.md}). Les ADR du jalon~2 sont
+ADR-013 (mode \enquote{attributs}), ADR-014 (scènes et identifiants stables,
+format v2), ADR-015 (contrainte \enquote{couleurs par ligne de sprite}), ADR-016
+(générateurs de code adossés aux exports natifs) et ADR-017 (vérification en
+émulateur automatisée).

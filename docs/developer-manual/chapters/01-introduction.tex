@@ -5,7 +5,8 @@
 
 L'éditeur de sprites rétro est une application de bureau écrite en Rust pour
 dessiner, animer et exporter des sprites destinés à des machines anciennes
-(ZX Spectrum, Commodore~64, Amstrad CPC, MSX1) ou modernes (PC), en respectant
+(ZX Spectrum, Commodore~64, Amstrad CPC et CPC Plus, MSX1, TI-99/4A, MSX2,
+Amiga OCS/ECS) ou modernes (PC), en respectant
 les \emph{vraies} limites graphiques de chaque cible. Les principes directeurs,
 fixés par \fichier{CLAUDE.md} (section~1), conditionnent toute l'architecture :
 
@@ -28,7 +29,7 @@ fixés par \fichier{CLAUDE.md} (section~1), conditionnent toute l'architecture :
 
 Ce manuel s'adresse aux personnes qui modifient le code : ajout d'une machine,
 d'un mode, d'un exporteur ou d'un outil de dessin, correction d'un encodeur,
-évolution du format de projet. Le manuel utilisateur
+évolution du format de projet, validation de scène, vérification en émulateur. Le manuel utilisateur
 (\fichier{docs/user-manual/main.tex}) décrit l'usage de l'application.
 
 \section{Prérequis système et toolchain}
@@ -69,6 +70,33 @@ tests uniquement :
 allow-unwrap-in-tests = true
 allow-expect-in-tests = true
 \end{lstlisting}
+
+\subsection{Outils externes facultatifs}
+\label{sec:outils-externes}
+
+Certains tests et l'outil \crate{sprite-verify} appellent des exécutables du
+système. Les tests concernés \textbf{passent sans rien vérifier} lorsque l'outil
+est absent (ils écrivent un message sur la sortie d'erreur puis retournent) :
+leur succès n'est donc probant que si l'outil est installé.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Exécutables externes utilisés (versions observées lors de la rédaction).}
+  \label{tab:outils-externes}
+  \small
+  \begin{tabularx}{\linewidth}{@{}llX@{}}
+    \toprule
+    Exécutable & Version observée & Utilisé par \\
+    \midrule
+    \code{cc}, \code{c++} & système & \code{codegen::tests::c\_and\_cpp\_compile\_and\_return\_native\_bytes} \\
+    \code{rustc}, \code{python3} & 1.93.0, système & \code{codegen::tests::rust\_compiles\_and\_python\_imports} \\
+    \code{sjasmplus} & 1.21.0 \cite{sjasmplus} & \code{asm::tests::example\_assembles\_with\_sjasmplus}, \code{export::tests::zx\_asm\_export\_assembles}, \crate{sprite-verify} \\
+    \code{fuse-sdl} + ROM \fichier{opense.rom} & Fuse 1.6.0 \cite{fuse} & \crate{sprite-verify spectrum} (paquet \code{spectrum-roms}) \\
+    \code{x64sc} & VICE 3.7.1 \cite{vice} & \crate{sprite-verify c64} (ROM du C64 installées) \\
+    \code{xwininfo}, \code{import} & X11, ImageMagick & capture de la fenêtre Fuse \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
 
 \subsection{Dépendances externes}
 
@@ -115,14 +143,20 @@ Toutes les commandes s'exécutent à la racine du dépôt.
 \begin{lstlisting}[language=bash,caption={Construction et lancement.}]
 cargo build --workspace              # debug
 cargo build --workspace --release    # release (cible « make build »)
-cargo run --release -p sprite-app [fichier.rsprite]   # binaire « sprite-editor »
+cargo run --release -p sprite-app [fichier.rsprite] [--scenes]   # « sprite-editor »
 cargo run -p sprite-cli -- --help    # binaire « sprite-cli »
+cargo run -p sprite-verify -- [spectrum|c64|all]   # outil, session X11 requise
 \end{lstlisting}
 
 Le binaire graphique s'appelle \code{sprite-editor}
 (\code{[[bin]] name = "sprite-editor"} dans
-\fichier{crates/sprite-app/Cargo.toml}) ; il accepte un chemin de projet
-optionnel comme premier argument (\fichier{crates/sprite-app/src/main.rs}).
+\fichier{crates/sprite-app/Cargo.toml}). Il accepte un chemin de projet
+optionnel (premier argument qui ne commence pas par \code{-{}-}) et l'option
+\code{-{}-scenes}, qui ouvre la fenêtre des scènes dès le démarrage
+(\fichier{crates/sprite-app/src/main.rs}). Le binaire \code{sprite-verify}
+(section~\ref{sec:sprite-verify}) lance de vrais émulateurs : il n'est
+\emph{pas} exécuté par \code{cargo test} (seuls ses quatre tests unitaires, qui
+n'ouvrent aucun émulateur, le sont).
 
 \subsection{Commandes de qualité}
 
@@ -189,19 +223,21 @@ main.
   \item[Chapitre~\ref{chap:architecture}] workspace Cargo, dépendances entre
     crates, responsabilités.
   \item[Chapitre~\ref{chap:modele}] modèle de données, coordonnées, pixels,
-    palettes, masques, invariants.
+    palettes, masques, scènes et identifiants stables, invariants.
   \item[Chapitre~\ref{chap:edition}] historique annuler/rétablir, document,
     modes strict/assisté, outils, rendu, timeline.
   \item[Chapitre~\ref{chap:materiel}] moteur de profils matériels, validation,
-    réparation, conversion ; ajout d'une machine.
+    validation de scène, réparation, conversion ; ajout d'une machine.
   \item[Chapitre~\ref{chap:serialisation}] format de projet versionné,
     migrations, sauvegarde atomique.
   \item[Chapitre~\ref{chap:exports}] pipeline d'export, spécification de chaque
-    format natif avec exemples hexadécimaux ; ajout d'un exporteur.
+    format natif avec exemples hexadécimaux, générateurs de code, routine Z80 ;
+    ajout d'un exporteur.
   \item[Chapitre~\ref{chap:api}] API publiques, intégration dans l'application
     et la CLI.
-  \item[Chapitre~\ref{chap:tests}] tests, vecteurs de référence, intégration
-    continue, performances, dépannage.
+  \item[Chapitre~\ref{chap:tests}] tests, vecteurs de référence, vérification
+    en émulateur (\crate{sprite-verify}), intégration continue, performances,
+    dépannage.
   \item[Chapitre~\ref{chap:contribution}] conventions, ajout d'un outil de
     dessin, limitations et feuille de route.
 \end{description}

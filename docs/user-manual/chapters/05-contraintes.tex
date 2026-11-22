@@ -154,6 +154,7 @@ la fenêtre des scènes (\kbd{Ctrl+E}).
   \id{palette.roles} & erreur & nombre d'entrées différent du nombre de registres attendu (C64, MSX1, TI-99/4A, CPC Plus, Amiga). \\
   \id{palette.transparent-index} & erreur & l'index transparent du mode n'existe pas dans la palette. \\
   \id{project.uniform-size} & erreur & sprites de tailles différentes alors que le matériel impose une taille commune (MSX1, TI-99/4A, MSX2). \\
+  \id{palette.invisible-colour} & avert. & une entrée affichée (ou la couleur propre d'un sprite) utilise la couleur « transparent » du TMS9918 (MSX1, TI-99/4A) : le sprite serait invisible. \\
   \id{project.multiple-palettes} & avert. & plusieurs palettes logiques pour des sprites matériels, alors que le circuit n'a qu'un jeu de registres de couleur (l'export n'écrit que la palette du premier sprite). \\
   \id{sprite.size} & erreur & taille de sprite non permise par le mode. \\
   \id{sprite.own-color-slot} & avert. & couleur propre définie sur une entrée qui n'est pas un registre individuel (ignorée). \\

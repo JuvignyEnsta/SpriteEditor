@@ -1,10 +1,11 @@
-% Résultats du validateur (sprite-hardware/src/validate.rs).
+% Résultats du validateur (sprite-hardware/src/validate.rs, scene.rs).
 \begin{tikzpicture}
   \node[umlclass, text width=5.4cm, anchor=north west] (report) at (0,0) {%
     \textbf{Report}\nodepart{second}%
     + diagnostics : Vec<Diagnostic>\quad{\tiny// ordre stable}\nodepart{third}%
     + error\_count() / count(Severity) -> usize\\
-    + has\_errors() -> bool\\
+    + has\_errors() -> bool\quad{\tiny// scènes comprises}\\
+    + data\_errors() -> impl Iterator\quad{\tiny// hors scènes}\\
     + for\_frame(SpriteRef, anim, frame)\\
     \hspace*{1.5em}-> impl Iterator<Item = \&Diagnostic>};
 
@@ -24,7 +25,9 @@
     + frame : Option<usize>\\
     + region : Option<Rect>\\
     + palette : Option<usize>\\
-    + palette\_entry : Option<usize>\nodepart{third}%
+    + palette\_entry : Option<usize>\\
+    + scene : Option<usize>\\
+    + placement : Option<usize>\nodepart{third}%
     + describe(Option<\&Project>) -> String};
 
   \node[umlclass, text width=5.0cm, below=0.7cm of report.south west, anchor=north west] (issue) {%
@@ -45,7 +48,8 @@
     validate\_palette(\&ModeProfile, \&Palette, index) -> Vec<Diagnostic>\\
     validate\_sprite(\&'static ModeProfile, \&Project, SpriteRef) -> Vec<Diagnostic>\\
     validate\_frame(\&ModeProfile, \&ColorContext, \&Frame, Location) -> Vec<Diagnostic>\\
-    block\_issues(Constraint, \&ColorContext, \&Frame, Transparency) -> Vec<BlockIssue>};
+    block\_issues(Constraint, \&ColorContext, \&Frame, Transparency) -> Vec<BlockIssue>\\
+    scene::validate\_scene(\&Project, index) -> Vec<Diagnostic>};
 
   \draw[compose] (diag.west |- report.text) -- node[mult, above]{0..*} (report.east |- report.text);
   \draw[compose] (loc.west |- diag.text) -- node[mult, above]{1} (diag.east |- diag.text);

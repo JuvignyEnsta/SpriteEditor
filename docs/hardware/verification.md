@@ -8,8 +8,8 @@
 >
 > Date de la passe de vérification : **2026-11-22**. Méthode : recherche
 > documentaire (manuels techniques, wikis de référence, datasheets),
-> confrontation des sources, puis tests de conformité dans le code. Aucune
-> vérification sur émulateur ni sur matériel réel n'a encore été faite.
+> confrontation des sources, puis tests de conformité dans le code. Les vérifications en émulateur (jalon 2) sont décrites en fin de
+> document ; aucune vérification sur matériel réel n'a encore été faite.
 
 Légende des niveaux de confiance : **haute** (plusieurs sources concordantes
 ou documentation constructeur), **moyenne** (une seule source secondaire),

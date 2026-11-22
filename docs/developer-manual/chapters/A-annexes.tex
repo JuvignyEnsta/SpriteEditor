@@ -25,24 +25,30 @@ est \fichier{docs/hardware/support-matrix.md}.
 Cargo.toml  clippy.toml  Makefile  CLAUDE.md
 conception/inception.md
 scripts/build-manuals.sh
+examples/             c64-multicolore.rsprite msx1-scene.rsprite spectrum-perso.rsprite
 crates/
   sprite-core/src/      lib.rs error.rs geom.rs color.rs raster.rs frame.rs
                         palette.rs sprite.rs animation.rs project.rs
-                        history.rs playback.rs
+                        scene.rs history.rs playback.rs
                         tools/{mod,shapes,brush,fill,spray,transform,filter,clipboard}.rs
   sprite-hardware/src/  lib.rs model.rs catalog.rs context.rs validate.rs
-                        repair.rs quantize.rs convert.rs
-                        profiles/{mod,pc,spectrum,c64,cpc,msx1,planned}.rs
+                        scene.rs clash.rs repair.rs quantize.rs convert.rs
+                        profiles/{mod,pc,spectrum,c64,cpc,msx1,ti99,msx2,
+                                  cpcplus,amiga,planned}.rs
   sprite-render/src/    lib.rs
   sprite-formats/src/   lib.rs error.rs project_file.rs png_io.rs atlas.rs
-                        import.rs export.rs matrix.rs
-                        native/{mod,spectrum,c64,cpc,msx1,pc}.rs
+                        import.rs export.rs matrix.rs codegen.rs asm.rs
+                        native/{mod,spectrum,c64,cpc,msx1,pc,msx2,
+                                cpcplus,amiga}.rs
   sprite-formats/tests/ workflow.rs
   sprite-cli/src/       main.rs
   sprite-app/src/       main.rs app.rs document.rs canvas.rs panels.rs
-                        dialogs.rs tools.rs icons.rs
+                        dialogs.rs tools.rs icons.rs scene_view.rs
   sprite-app/assets/    icons.png
+  sprite-verify/src/    main.rs spectrum.rs c64.rs
 docs/
+  developer/            architecture-decisions.md
+  requirements/         traceability.md
   hardware/             verification.md support-matrix.md
   user-manual/          main.tex figures/ generated/support-table.tex
   developer-manual/     main.tex refs.bib chapters/*.tex figures/*.tex
@@ -59,6 +65,8 @@ docs/
     par \code{spectrum.attr.colors} / \code{block.colors}.
   \item[Code matériel] valeur \code{HwColor} interprétée par la palette
     physique d'une machine.
+  \item[Composite (sprite)] objet formé de plusieurs sprites matériels placés
+    à positions relatives ; représenté par une scène.
   \item[Delta creux] \code{FrameDelta::Sparse} : liste des seuls pixels
     modifiés.
   \item[Diagnostic] résultat localisé du validateur (\code{Diagnostic}).
@@ -67,6 +75,11 @@ docs/
   \item[Exporteur natif] exporteur de statut autre que \code{Generic}, refusé
     sur un projet non conforme.
   \item[Frame] image d'une animation (\code{Frame}).
+  \item[Générateur de code] exporteur \code{code-c}, \code{code-rust} ou
+    \code{code-python} qui convertit les fichiers d'un exporteur natif en
+    source (\code{CodeExporter}).
+  \item[Identifiant stable] \code{Sprite::id}, qui ne change pas quand on
+    ajoute ou supprime d'autres sprites ; référencé par les placements.
   \item[Masque] \code{Raster<bool>} de transparence ; \code{true} = opaque dans
     le modèle.
   \item[Mode] profil vidéo/type de sprite d'une machine (\code{ModeProfile}).
@@ -75,9 +88,13 @@ docs/
     (\code{PhysicalPalette}).
   \item[Pixel logique] unité de coordonnées du mode, éventuellement non carrée
     à l'affichage (\code{PixelAspect}).
+  \item[Placement] frame d'un sprite positionnée dans une scène
+    (\code{Placement}) ; l'indice donne la priorité (0 = devant).
   \item[Planche] regroupement de sprites (\code{Sheet}).
   \item[Révision] compteur \code{Document::revision}, clé des caches de rendu
     et de validation.
+  \item[Scène] composition de placements sur l'écran cible (\code{Scene}),
+    validée en contexte (sprites par ligne, nombre total, clash composite).
   \item[Sprite matériel / logiciel] sprite géré par le circuit vidéo
     (\code{SpriteKind::Hardware}) ou dessiné par programme dans la mémoire écran
     (\code{SpriteKind::Software}).
@@ -85,4 +102,7 @@ docs/
     (\code{OnionSkin}).
   \item[Vecteur de référence] entrée minimale et sortie binaire attendue,
     calculée à la main depuis la documentation matérielle.
+  \item[Vérification en émulateur] exécution d'un export dans un émulateur et
+    comparaison de l'écran à un modèle indépendant (\crate{sprite-verify},
+    statut \code{EmulatorVerified}).
 \end{description}

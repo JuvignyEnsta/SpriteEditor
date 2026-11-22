@@ -1,6 +1,7 @@
 % Références du manuel développeur.
 % Les sources matérielles reprennent docs/hardware/verification.md (clés entre
-% crochets du champ `references` des profils : zx-ula, c64-vic, cpc-ga, tms9918).
+% crochets du champ `references` des profils : zx-ula, c64-vic, cpc-ga, tms9918,
+% v9938, cpc-asic, amiga-hrm).
 
 @online{wos48k,
   title   = {{ZX Spectrum 48K} Technical Reference},
@@ -87,7 +88,7 @@
   organization = {CPCWiki (oldwiki)},
   url     = {https://oldwiki.cpcwiki.eu/index.php/Arnold_V_Specs_Revised},
   urldate = {2026-11-22},
-  note    = {Famille prévue, non implémentée}
+  note    = {Clé de profil \texttt{cpc-asic} (jalon 2)}
 }
 
 @online{specnext-sprites,
@@ -110,7 +111,7 @@
   organization = {MSX Assembly Page (Grauw)},
   url     = {https://map.grauw.nl/resources/video/v9938/v9938.xhtml},
   urldate = {2026-11-22},
-  note    = {Famille prévue (MSX2), non implémentée}
+  note    = {Clé de profil \texttt{v9938} (jalon 2)}
 }
 
 @online{grauw-yjk,
@@ -126,7 +127,7 @@
   organization = {AmigaOS Documentation Wiki},
   url     = {https://wiki.amigaos.net/wiki/Hardware_Sprites},
   urldate = {2026-11-22},
-  note    = {Famille prévue, non implémentée}
+  note    = {Clé de profil \texttt{amiga-hrm} (jalon 2)}
 }
 
 @online{rust-api-guidelines,
@@ -191,4 +192,60 @@
   organization = {GitHub Docs},
   url     = {https://docs.github.com/en/actions/use-cases-and-examples/building-and-testing/building-and-testing-rust},
   urldate = {2026-11-22}
+}
+
+% --- Jalon 2 -----------------------------------------------------------------
+
+@online{msx2-th,
+  title   = {{MSX2} Technical Handbook, chapitre 4 : {VDP}},
+  organization = {ASCII Corporation ; transcription Markdown de Konamiman},
+  url     = {https://raw.githubusercontent.com/Konamiman/MSX2-Technical-Handbook/master/md/Chapter4a.md},
+  urldate = {2026-11-22},
+  note    = {Clé de profil \texttt{v9938} (palette par défaut)}
+}
+
+@online{ti-vdp,
+  title   = {{TI} Video Display Processors -- Programmer's Guide},
+  organization = {Texas Instruments ; copie MSX Assembly Page (Grauw)},
+  url     = {https://map.grauw.nl/resources/video/ti-vdp-programmers-guide.pdf},
+  urldate = {2026-11-22},
+  note    = {Clé de profil \texttt{tms9918} (TI-99/4A), §7 et §9}
+}
+
+@online{amiga-hrm,
+  title   = {Amiga Hardware Reference Manual -- Sprites},
+  organization = {Commodore-Amiga ; copie amigadev.grimore.org},
+  url     = {https://amigadev.grimore.org/Hardware_Manual_guide/node00BA.html},
+  urldate = {2026-11-22},
+  note    = {Clé de profil \texttt{amiga-hrm} (nœuds 00B9 à 00BC, 00C8)}
+}
+
+@online{openmsx,
+  title   = {openMSX -- the {MSX} emulator that aims for perfection},
+  organization = {openMSX team},
+  url     = {https://openmsx.org/},
+  urldate = {2026-11-22},
+  note    = {Source \texttt{SpriteConverter.hh} consultée (table de couleurs des sprites 8×8)}
+}
+
+@online{fuse,
+  title   = {Fuse -- the Free Unix Spectrum Emulator},
+  url     = {https://fuse-emulator.sourceforge.net/},
+  urldate = {2026-11-22},
+  note    = {Version 1.6.0 (\texttt{fuse-sdl}) utilisée par \texttt{sprite-verify}}
+}
+
+@online{vice,
+  title   = {{VICE} -- the Versatile Commodore Emulator},
+  url     = {https://vice-emu.sourceforge.io/},
+  urldate = {2026-11-22},
+  note    = {Version 3.7.1 (\texttt{x64sc}) utilisée par \texttt{sprite-verify}}
+}
+
+@online{sjasmplus,
+  title   = {{SjASMPlus} -- {Z80} cross-assembler},
+  author  = {z00m128 and contributeurs},
+  url     = {https://github.com/z00m128/sjasmplus},
+  urldate = {2026-11-22},
+  note    = {Version 1.21.0}
 }

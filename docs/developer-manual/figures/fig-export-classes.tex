@@ -1,4 +1,4 @@
-% Interface des exporteurs (sprite-formats/src/export.rs, native/mod.rs).
+% Interface des exporteurs (sprite-formats/src/export.rs, codegen.rs, native/mod.rs).
 \begin{tikzpicture}
   \node[umltrait, text width=6.2cm, anchor=north west] (exp) at (0,0) {%
     {\tiny«trait»}\\\textbf{Exporter : Sync}\nodepart{second}%
@@ -11,7 +11,7 @@
     + export(\&self, \&ExportContext<'\_>)\\
     \hspace*{2em}-> Result<ExportOutput, FormatError>};
 
-  \node[umlclass, text width=5.4cm, anchor=north west] (ctx) at (7.0,0) {%
+  \node[umlclass, text width=5.4cm, anchor=north west] (ctx) at (7.8,0) {%
     \textbf{ExportContext<'a>}\nodepart{second}%
     + project : \&'a Project\quad{\tiny// validé}\\
     + machine : \&'static MachineProfile\\
@@ -19,10 +19,11 @@
     + sprites : Vec<SpriteRef>\\
     + base : String\quad{\tiny// nom de base des fichiers}\nodepart{third}{\tiny(construit par run\_export)}};
 
-  \node[umlclass, text width=4.4cm, below=0.7cm of ctx.south west, anchor=north west] (out) {%
-    \textbf{ExportOutput}\nodepart{second}%
+  \node[umlclass, text width=5.4cm, below=0.7cm of ctx.south west, anchor=north west] (out) {%
+    \textbf{ExportOutput}\quad{\tiny(Default)}\nodepart{second}%
     + files : Vec<OutputFile>\\
-    + manifest : Vec<String>\nodepart{third}{\tiny(lignes « \#\# Contenu »)}};
+    + manifest : Vec<String>\\
+    + records : Vec<(String, Vec<usize>)>\nodepart{third}{\tiny manifest : lignes « \#\# Contenu » ;}\\{\tiny records : début de chaque frame par fichier}};
 
   \node[umlclass, text width=3.6cm, right=0.6cm of out.north east, anchor=north west] (file) {%
     \textbf{OutputFile}\nodepart{second}%
@@ -40,17 +41,35 @@
   % Implémentations
   \node[draw, fill=traithead, rounded corners=1pt, font=\scriptsize\ttfamily, align=left,
         below=0.9cm of status.south west, anchor=north west, text width=12.4cm] (impls) {%
-    \textbf{Implémentations enregistrées dans} exporters() :\\
-    PngAtlas ("png-atlas", Generic)\quad PcRaw ("pc-raw")\quad SpectrumLinear ("zx-linear")\quad SpectrumScr ("zx-scr")\\
-    C64Raw ("c64-raw")\quad CpcLinear ("cpc-linear")\quad Msx1Patterns ("msx1-patterns")\quad {\rmfamily(toutes sauf PngAtlas : TestedByVectors)}};
+    \textbf{Implémentations du registre statique} EXPORTERS {\rmfamily(ordre d'affichage)} :\\
+    PngAtlas ("png-atlas", Generic)\quad PcRaw ("pc-raw")\\
+    SpectrumLinear ("zx-linear", EmulatorVerified)\quad SpectrumScr ("zx-scr")\\
+    SpectrumAsm ("zx-asm", EmulatorVerified)\\
+    C64Raw ("c64-raw", EmulatorVerified)\quad CpcLinear ("cpc-linear")\\
+    Msx1Patterns ("msx1-patterns")\quad Msx2Sprites ("msx2-sprites")\\
+    CpcPlusAsic ("cpcplus-asic")\quad AmigaSprites ("amiga-sprite")\\
+    CODE\_C, CODE\_RUST, CODE\_PYTHON : CodeExporter\\
+    \hspace*{2em}("code-c", "code-rust", "code-python")\\
+    {\rmfamily(statut non précisé : TestedByVectors)}};
+
+  \node[umlclass, text width=5.0cm, right=0.6cm of impls.north east, anchor=north west] (code) {%
+    \textbf{CodeExporter(pub Language)}\quad{\tiny(codegen.rs)}\nodepart{second}%
+    {\tiny exporteur natif de base :}\\
+    base\_exporter(machine, mode)\\
+    \hspace*{1em}-> Option<\&'static dyn Exporter>\nodepart{third}%
+    generate(Language, stem, bytes,\\
+    \hspace*{1em}offsets, header) -> String};
+  \node[umlenum, text width=1.6cm, below=0.5cm of code.south east, anchor=north east] (lang) {%
+    {\tiny«enum»}\\\textbf{Language}\nodepart{second}C\\ Rust\\ Python};
 
   \node[draw, fill=white, font=\scriptsize\ttfamily, align=left, below=0.5cm of impls.south west, anchor=north west] (fns) {%
-    exporters() -> \&'static [\&'static dyn Exporter]\\
+    exporters() -> \&'static [\&'static dyn Exporter]\quad{\rmfamily// renvoie EXPORTERS}\\
     find\_exporter(id) -> Option<\&'static dyn Exporter>\\
     exporters\_for(\&Project) -> Vec<\&'static dyn Exporter>\\
     run\_export(\&Project, exporter\_id, \&ExportScope) -> Result<Vec<OutputFile>, FormatError>\\
     write\_outputs(dir, \&[OutputFile]) -> Result<(), FormatError>\\
-    native::scoped\_frames(\&Project, \&[SpriteRef]) -> Vec<ScopedFrame>};
+    native::scoped\_frames(\&Project, \&[SpriteRef]) -> Vec<ScopedFrame>\\
+    offsets(sizes: impl IntoIterator<Item = usize>) -> Vec<usize>\quad{\rmfamily// débuts de frames}};
 
   \draw[uses] (exp.east |- ctx.text) -- node[mult, above]{reçoit} (ctx.west |- ctx.text);
   \draw[uses] (exp.east |- out.text) -- node[mult, above]{produit} (out.west |- out.text);
@@ -58,4 +77,6 @@
   \draw[uses] (status.north) -- (status.north |- exp.south);
   \path ($(status.north east)!0.5!(scope.north west)$) coordinate (mid);
   \draw[realize] (impls.north -| mid) -- (mid |- exp.south) node[mult, pos=0.15, right]{implémente};
+  \draw[compose] (lang.north) -- (lang.north |- code.south);
+  \draw[uses] (code.west) -- node[mult, above]{appelle} (code.west -| impls.east);
 \end{tikzpicture}

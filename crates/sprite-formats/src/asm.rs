@@ -17,7 +17,7 @@
 //!   `D / 8`, colonne `E`). Si `D` n'est pas multiple de 8, les attributs ne
 //!   coïncident pas avec les blocs du sprite (color clash du Spectrum).
 //! - **Registres détruits** : `AF`, `BC`, `DE`, `HL`, `IX` (en fin de
-//!   données). Pile : 4 octets. Pas d'interruption désactivée par la
+//!   données). Pile : 10 octets au plus (sauvegardes et appel de `zx_scr_addr`). Pas d'interruption désactivée par la
 //!   routine.
 //! - **Hypothèses** : le sprite tient entièrement à l'écran (aucun
 //!   découpage) ; aucune protection contre le débordement de colonne.

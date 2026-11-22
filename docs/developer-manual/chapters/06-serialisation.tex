@@ -6,7 +6,7 @@ dans \fichier{crates/sprite-formats/src/project\_file.rs}. Il conserve
 \emph{toutes} les données éditables --- valeurs sous un masque, couleurs propres,
 événements, notes --- même lorsqu'un export les dégrade.
 
-\section{Enveloppe (version 1)}
+\section{Enveloppe (version 2)}
 \label{sec:envelope}
 
 Fichier JSON UTF-8, extension conseillée \code{.rsprite}
@@ -21,7 +21,7 @@ Fichier JSON UTF-8, extension conseillée \code{.rsprite}
     Champ & Type & Règle \\
     \midrule
     \code{format} & chaîne & doit valoir \code{FORMAT\_ID} = \code{"retro-sprite-editor/projet"} ; sinon \code{FormatError::NotAProject} \\
-    \code{version} & entier non signé & version du format ; \code{CURRENT\_VERSION} = 1 ; absente ou non entière : \code{NotAProject} \\
+    \code{version} & entier non signé & version du format ; \code{CURRENT\_VERSION} = 2 depuis le jalon~2 (1 auparavant) ; absente ou non entière : \code{NotAProject} \\
     \code{generator} & chaîne & informatif (\code{"sprite-formats 0.1.0"}, issu de \code{CARGO\_PKG\_VERSION}) ; ignoré au chargement \\
     \code{project} & objet & sérialisation serde de \code{sprite\_core::Project} ; absent : \code{Corrupt} \\
     \bottomrule
@@ -63,9 +63,11 @@ champs JSON sont donc les noms des champs Rust.
   \code{Project} & \code{name}, \code{machine}, \code{mode} & chaînes ; \code{machine}/\code{mode} = identifiants du catalogue \\
    & \code{palettes}, \code{sheets} & tableaux \\
    & \code{notes} & omis si vide, défaut \code{""} \\
+   & \code{scenes} & tableau de \code{Scene} ; omis si vide, défaut \code{[]} (v2) \\
   \code{Palette} & \code{name}, \code{entries} & \code{entries} : tableau d'entiers (\code{HwColor} est \code{\#[serde(transparent)]}) \\
   \code{Sheet} & \code{name}, \code{sprites} & \\
-  \code{Sprite} & \code{name}, \code{size} \{\code{width}, \code{height}\} & \\
+  \code{Sprite} & \code{id} & entier, défaut 0 (= non attribué, réattribué au chargement) (v2) \\
+   & \code{name}, \code{size} \{\code{width}, \code{height}\} & \\
    & \code{origin} \{\code{x}, \code{y}\} & défaut $(0, 0)$ \\
    & \code{palette} & index, défaut 0 \\
    & \code{own\_colors} & objet \code{\{"index": code\}}, omis si vide \\
@@ -78,6 +80,10 @@ champs JSON sont donc les noms des champs Rust.
    & \code{duration\_ms} & omis si absent \\
    & \code{events} & tableau de chaînes, omis si vide \\
   \code{Raster} & \code{width}, \code{height}, \code{encoding}, \code{data} & voir section~\ref{sec:raster-encodings} \\
+  \code{Scene} & \code{name}, \code{size}, \code{placements} & tableau ordonné, indice 0 = devant (v2) \\
+  \code{Placement} & \code{sprite} & identifiant stable du sprite (\code{Sprite::id}) \\
+   & \code{anim}, \code{frame} & index, défaut 0 \\
+   & \code{at} \{\code{x}, \code{y}\} & entiers signés, coin supérieur gauche \\
   \bottomrule
 \end{longtable}
 
@@ -166,9 +172,9 @@ Projet PC \code{rgba32} 2×1 : pixel 0 transparent (\hex{0x00000000}), pixel 1
 petit-boutistes \hex{0x00000000} et \hex{0x12345678}.
 
 Un projet complet minimal (C64 haute résolution, créé par
-\code{sprite-cli new --machine c64 --mode hw-hires --name Demo}) a la structure
-suivante (la chaîne \code{data} de 504 octets nuls, 672 caractères base64, est
-abrégée) :
+\code{sprite-cli new --machine c64 --mode hw-hires --name Demo} au jalon~2) a la
+structure suivante (la chaîne \code{data} de 504 octets nuls, 672 caractères
+base64, est abrégée ; les tableaux courts sont remis sur une ligne) :
 
 \begin{lstlisting}[language=json,caption={Fichier \code{.rsprite} produit par
   \code{sprite-cli new} (données abrégées).},label={lst:json-full}]
@@ -191,6 +197,7 @@ abrégée) :
           "loop_mode": "Loop",
           "name": "défaut"
         } ],
+        "id": 1,
         "name": "sprite1",
         "origin": { "x": 0, "y": 0 },
         "palette": 0,
@@ -198,8 +205,29 @@ abrégée) :
       } ]
     } ]
   },
-  "version": 1
+  "version": 2
 }
+\end{lstlisting}
+
+Le champ \code{scenes} est omis lorsqu'il est vide. Une scène d'un placement,
+telle que l'écrit \code{to\_json} (sortie réelle obtenue dans le crate de
+vérification hors dépôt ; clés triées) :
+
+\begin{lstlisting}[language=json,caption={Scène sérialisée (format v2).},label={lst:json-scene}]
+"scenes": [
+  {
+    "name": "niveau 1",
+    "placements": [
+      {
+        "anim": 0,
+        "at": { "x": -3, "y": 40 },
+        "frame": 0,
+        "sprite": 1
+      }
+    ],
+    "size": { "height": 192, "width": 256 }
+  }
+],
 \end{lstlisting}
 
 \section{Chargement, versionnement et migrations}
@@ -218,35 +246,140 @@ Politique de versionnement :
 \begin{itemize}
   \item \textbf{version future} ($> \code{CURRENT\_VERSION}$) : refus explicite
     \code{FormatError::FutureVersion \{found, supported\}}, avec le message
-    \enquote{projet enregistré au format 7, plus récent que le format 1 géré par
+    \enquote{projet enregistré au format 7, plus récent que le format 2 géré par
     cette version : mettez le logiciel à jour} ; jamais d'interprétation
-    hasardeuse (test \code{future\_version\_is\_refused\_explicitly}) ;
+    hasardeuse (test \code{future\_version\_is\_refused\_explicitly}, qui
+    attend \code{FutureVersion \{ found: 7, supported: 2 \}}) ;
   \item \textbf{version antérieure} : chaîne de migrations \code{migrate}
     appliquée sur le JSON brut (\code{serde\_json::Value}) \emph{avant}
     désérialisation, pour que les types Rust ne décrivent que le format
     courant ;
-  \item \textbf{après chargement}, les invariants structurels sont vérifiés par
+  \item \textbf{après désérialisation}, \code{Project::assign\_ids} attribue un
+    identifiant aux sprites qui n'en ont pas ou dont l'identifiant est en double
+    (fichiers édités à la main) ;
+  \item \textbf{enfin}, les invariants structurels sont vérifiés par
     \code{Project::check} ; un projet incohérent est refusé
     (\code{Corrupt}), par exemple une frame dont la largeur ne correspond plus au
     sprite.
 \end{itemize}
 
-Aujourd'hui, seule la version~1 existe : \code{migrate} retourne le JSON tel
-quel pour la version courante et \code{Corrupt("version de format v inconnue
-(première version : 1)")} sinon (version 0).
+\subsection{Migration v1 → v2 (jalon~2)}
+
+La version~2 ajoute l'identifiant stable des sprites et les scènes
+(ADR-014). \code{migrate} est une \textbf{boucle} qui applique les étapes
+$n \to n+1$ jusqu'à \code{CURRENT\_VERSION} ; la version~0 est refusée et une
+version sans étape connue produit \code{Corrupt}. Code réel :
+
+\begin{lstlisting}[language=Rust,caption={[Migrations du format de projet]\code{migrate} et
+  \code{migrate\_v1\_to\_v2} (\fichier{crates/sprite-formats/src/project\_file.rs}).},
+  label={lst:migrate}]
+pub fn migrate(mut project: Value, from: u64) -> Result<Value, FormatError> {
+    if from == 0 {
+        return Err(FormatError::Corrupt(
+            "version de format 0 inconnue (première version : 1)".into(),
+        ));
+    }
+    let mut version = from;
+    while version < CURRENT_VERSION {
+        project = match version {
+            1 => migrate_v1_to_v2(project)?,
+            v => {
+                return Err(FormatError::Corrupt(format!(
+                    "aucune migration depuis la version {v}"
+                )));
+            }
+        };
+        version += 1;
+    }
+    Ok(project)
+}
+
+/// Version 1 → 2 : chaque sprite reçoit un identifiant stable `id`
+/// (numérotation 1, 2, 3… dans l'ordre planche → sprite) et le projet reçoit
+/// une liste de scènes vide.
+fn migrate_v1_to_v2(mut project: Value) -> Result<Value, FormatError> {
+    let obj = project
+        .as_object_mut()
+        .ok_or_else(|| FormatError::Corrupt("projet v1 : objet attendu".into()))?;
+    let mut next = 1u64;
+    if let Some(sheets) = obj.get_mut("sheets").and_then(Value::as_array_mut) {
+        for sheet in sheets {
+            if let Some(sprites) = sheet.get_mut("sprites").and_then(Value::as_array_mut) {
+                for sprite in sprites {
+                    if let Some(s) = sprite.as_object_mut() {
+                        s.insert("id".into(), Value::from(next));
+                        next += 1;
+                    }
+                }
+            }
+        }
+    }
+    obj.entry("scenes")
+        .or_insert_with(|| Value::Array(Vec::new()));
+    Ok(project)
+}
+\end{lstlisting}
+
+Points à noter :
+\begin{itemize}
+  \item l'étape est \emph{pure} sur le JSON et tolérante : un tableau
+    \code{sheets} ou \code{sprites} absent est laissé tel quel (la
+    désérialisation qui suit le refusera s'il est obligatoire) ;
+  \item un \code{id} éventuellement présent dans un fichier v1 est écrasé par
+    la numérotation ; la numérotation de la migration (1, 2, 3\dots{} dans
+    l'ordre planche → sprite) coïncide avec celle que produirait
+    \code{assign\_ids} sur des identifiants nuls ;
+  \item le fichier n'est pas réécrit au chargement : il passe au format~2 à la
+    prochaine sauvegarde (\code{to\_json} écrit toujours
+    \code{CURRENT\_VERSION}).
+\end{itemize}
+
+Le test \code{version\_1\_file\_is\_migrated} part d'un projet courant, le
+ramène au format~1 (version 1, deux sprites sans \code{id}), puis vérifie la
+numérotation et la réécriture au format courant :
+
+\begin{lstlisting}[language=Rust,caption={[Test de migration v1 → v2]Test \code{version\_1\_file\_is\_migrated}
+  (\fichier{crates/sprite-formats/src/project\_file.rs}).},label={lst:test-migrate}]
+// Fichier au format 1 : pas d'identifiant de sprite ni de scènes.
+let mut v: Value = serde_json::from_str(&to_json(&sample()).unwrap()).unwrap();
+v["version"] = Value::from(1);
+let sprites = v["project"]["sheets"][0]["sprites"].as_array_mut().unwrap();
+let copy = sprites[0].clone();
+sprites.push(copy);
+for s in sprites.iter_mut() {
+    s.as_object_mut().unwrap().remove("id");
+}
+let p = from_json(&v.to_string()).unwrap();
+let ids: Vec<u64> = p.sprites().map(|(_, s)| s.id).collect();
+assert_eq!(ids, vec![1, 2]);
+assert!(p.scenes.is_empty());
+// Réenregistré au format courant.
+assert!(to_json(&p).unwrap().contains("\"version\": 2"));
+\end{lstlisting}
+
+\begin{remarque}
+Ce test construit son fichier v1 à partir de la sortie v2 du code courant au
+lieu d'un \emph{fixture} figé, contrairement à la règle énoncée ci-dessous : il
+ne protège donc pas contre une évolution future de la sérialisation des autres
+champs.
+\end{remarque}
 
 \subsection{Faire évoluer le format}
 
 Toute modification non rétrocompatible du modèle sérialisé (champ renommé ou
-supprimé, variante renommée, changement de sémantique) impose :
+supprimé, variante renommée, changement de sémantique) ou tout ajout de données
+éditables impose :
 
 \begin{enumerate}
   \item d'incrémenter \code{CURRENT\_VERSION} ;
-  \item d'ajouter à \code{migrate} une étape \code{n → n+1} \emph{pure} sur le
-    JSON, puis de rappeler \code{migrate} récursivement ;
+  \item d'écrire une fonction \code{migrate\_vN\_to\_vN+1} \emph{pure} sur le
+    JSON et d'ajouter le bras \code{N => \dots} au \code{match} de la boucle de
+    \code{migrate} ;
   \item d'ajouter un test de migration à partir d'un \emph{fixture} de
-    l'ancienne version (JSON figé dans le test, pas regénéré) et de conserver le
-    test de refus des versions futures ;
+    l'ancienne version (JSON figé dans le test, pas regénéré) et de mettre à
+    jour les tests qui contiennent la version en dur
+    (\code{future\_version\_is\_refused\_explicitly},
+    \code{version\_1\_file\_is\_migrated}) ;
   \item de mettre à jour la spécification de ce chapitre et le commentaire de
     module de \fichier{project\_file.rs}.
 \end{enumerate}
@@ -255,48 +388,10 @@ Ajouter un champ \emph{optionnel} muni de \code{\#[serde(default)]} ne casse
 pas la lecture des anciens fichiers. En revanche, aucun type du modèle n'utilise
 \code{\#[serde(deny\_unknown\_fields)]} : un exécutable plus ancien qui lirait un
 fichier contenant ce champ l'ignorerait silencieusement et le \emph{perdrait} à
-la sauvegarde suivante. Il est donc recommandé d'incrémenter la version dès
-qu'un nouveau champ porte des données éditables : l'ancien exécutable refusera
-alors explicitement le fichier (\code{FutureVersion}).
-
-\begin{lstlisting}[language=Rust,caption={\textbf{Proposition} (non intégrée
-  au dépôt) : forme d'une migration v1 → v2, vérifiée par compilation et test
-  hors dépôt.},label={lst:migrate-proposal}]
-use serde_json::Value;
-use sprite_formats::FormatError;
-
-/// Version courante (après évolution hypothétique du format).
-pub const CURRENT_VERSION: u64 = 2;
-
-/// Proposition : chaîne de migrations n → n+1 appliquée au JSON brut.
-pub fn migrate(project: Value, from: u64) -> Result<Value, FormatError> {
-    match from {
-        CURRENT_VERSION => Ok(project),
-        1 => migrate(v1_to_v2(project)?, 2),
-        v => Err(FormatError::Corrupt(format!(
-            "version de format {v} inconnue (première version : 1)"
-        ))),
-    }
-}
-
-/// Exemple d'étape : ajoute un champ « tags » vide à chaque sprite.
-fn v1_to_v2(mut project: Value) -> Result<Value, FormatError> {
-    let sheets = project
-        .get_mut("sheets")
-        .and_then(Value::as_array_mut)
-        .ok_or_else(|| FormatError::Corrupt("« sheets » absent".into()))?;
-    for sheet in sheets {
-        if let Some(sprites) = sheet.get_mut("sprites").and_then(Value::as_array_mut) {
-            for s in sprites {
-                if let Some(obj) = s.as_object_mut() {
-                    obj.entry("tags").or_insert_with(|| Value::Array(Vec::new()));
-                }
-            }
-        }
-    }
-    Ok(project)
-}
-\end{lstlisting}
+la sauvegarde suivante. C'est pourquoi l'ajout de \code{Sprite::id} et de
+\code{Project::scenes}, pourtant tous deux munis de \code{\#[serde(default)]},
+s'est accompagné du passage en version~2 : un exécutable du jalon~1 refuse
+explicitement un fichier v2 (\code{FutureVersion}) au lieu de perdre les scènes.
 
 \section{Sauvegarde atomique}
 \label{sec:atomic-save}
@@ -333,6 +428,7 @@ un fichier tronqué.
   \item[Import (\code{import})] \code{import\_png(bytes, mode, palette, sprite,
     \&ImportOptions)} : découpe en cellules, seuil d'alpha (128 par défaut),
     stratégie de palette \code{MapToCurrent} ou \code{Rebuild} (palettes libres
-    seulement) ; le résultat peut violer les contraintes locales, ce que le
+    seulement, par \code{quantize::free\_palette}, qui réserve l'entrée
+    transparente d'un mode \code{Transparency::Index}, section~\ref{sec:quantize}) ; le résultat peut violer les contraintes locales, ce que le
     validateur signale.
 \end{description}

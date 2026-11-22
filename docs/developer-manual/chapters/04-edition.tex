@@ -40,7 +40,7 @@ sérialisable en principe et facile à tester.
     \code{Sprite} & modification du sprite & propriétés, redimensionnement, couleurs propres, transformations de toutes les frames \\
     \code{InsertSprite} / \code{RemoveSprite} & ajout/suppression de sprite & arbre du projet \\
     \code{InsertSheet} / \code{RemoveSheet} & ajout/suppression de planche & arbre du projet \\
-    \code{Project} & transformation du projet & conversion de machine, import PNG, renommages \\
+    \code{Project} & transformation du projet & conversion de machine, import PNG, renommages, scènes (ajout, suppression, brouillon de la fenêtre Scènes) \\
     \code{Batch} & libellé fourni & groupe annulé/rétabli d'un bloc \\
     \bottomrule
   \end{tabularx}
@@ -338,7 +338,15 @@ d'une seule entrée d'historique.
     cases de 4 pixels), les images fantômes de la table lumineuse puis la frame
     courante ;
   \item \code{Image::scaled(sx, sy)} agrandit au plus proche voisin (utilisable
-    pour appliquer un ratio de pixel).
+    pour appliquer un ratio de pixel) ;
+  \item \code{render\_scene(project, mode, scene, background)} (jalon~2) part de
+    \code{background.image(scene.size)} puis dessine les placements \textbf{du
+    dernier au premier} (\code{placements.iter().rev()}), chacun avec le
+    \code{ColorContext} de son sprite : le placement~0, dessiné en dernier, est
+    devant. Les placements dont le sprite ou la frame n'existent pas sont
+    ignorés (la validation de scène les signale) ; une scène inexistante donne
+    \code{CoreError::BadReference}. Test :
+    \code{scene\_priority\_first\_placement\_in\_front}.
 \end{itemize}
 
 \paragraph{Table lumineuse.} \code{OnionSkin \{before, after, opacity, tint,
@@ -382,6 +390,57 @@ place (\code{TextureHandle::set}).
 Les vignettes de la timeline (\code{EditorApp::thumbnail}, \fichier{panels.rs})
 sont mises en cache par clé \code{(planche, sprite, animation, frame)} et
 révision : elles sont recalculées dès que \code{revision} change.
+
+\section{Fenêtre des scènes}
+\label{sec:scene-window}
+
+La fenêtre \enquote{Scènes et sprites composites}
+(\fichier{crates/sprite-app/src/scene\_view.rs}) s'ouvre par le menu
+\emph{Scènes}, le raccourci Ctrl+E (bascule, \code{EditorApp::shortcuts}) ou
+l'option de lancement \code{-{}-scenes}. Son état est un \code{SceneState} :
+\code{open}, \code{index} (scène affichée), \code{selected} (placement
+sélectionné), \code{draft} (brouillon), \code{drag} (glisser en cours : indice,
+point de départ, position initiale), \code{texture} et \code{key} (cache de
+l'aperçu), \code{zoom} (1 à 8, 2 par défaut). \code{EditorApp::set\_document}
+réinitialise cet état en conservant seulement \code{open}.
+
+\paragraph{Brouillon et historique.} Les widgets (nom, liste déroulante du
+sprite, valeurs \code{anim}, \code{frame}, $x$, $y$, boutons \emph{Devant},
+\emph{Derrière}, \emph{Retirer}, glisser dans l'aperçu) modifient une copie de
+la scène, le brouillon. À la fin de chaque image, si aucune interaction n'est en
+cours --- ni pointeur utilisé (\code{is\_using\_pointer}), ni saisie clavier
+(\code{wants\_keyboard\_input}), ni glisser --- \code{commit\_scene} compare le
+brouillon à la scène du projet et, s'ils diffèrent, enregistre \textbf{une seule}
+édition \code{Edit::Project \{before, after\}}. Un glisser ou la saisie d'un nom
+produisent donc une seule étape annulable. L'ajout et la suppression d'une scène
+passent aussi par \code{Edit::Project}. \enquote{+ Placer le sprite courant}
+insère la frame courante au centre, en tête de liste (devant). Les champs
+\code{anim} et \code{frame} sont \emph{affichés} à partir de~1 (comme dans
+les diagnostics) grâce à \code{custom\_formatter}/\code{custom\_parser} des
+\code{DragValue}, mais stockés à partir de~0. Une nouvelle scène prend la taille
+de \code{ModeProfile::screen} (par exemple 160×200 pour
+\code{cpc-plus/hw-sprite-x4}), à défaut 320×200.
+
+\paragraph{Aperçu.} \code{scene\_preview} rend le brouillon par
+\code{render\_scene} sur une copie du projet, fond uni \code{(24, 24, 32)} ; la
+texture (\code{TextureOptions::NEAREST}) n'est recalculée que si la clé change
+(hachage de \code{revision} et de la représentation \code{Debug} du brouillon).
+Le pixel affiché mesure $\mathit{zoom} \times$ \code{pixel\_aspect}. Par-dessus
+la texture sont peints : les bandes \code{scene.per-line} en rouge translucide,
+le contour rouge des autres régions en erreur, le cadre de chaque placement
+(orange pour la sélection). Le clic et le glisser choisissent le
+\emph{premier} placement dont le rectangle contient le point, c'est-à-dire
+celui qui est devant.
+
+\paragraph{Diagnostics.} La liste sous l'aperçu provient de
+\code{validate\_scene} sur l'état \emph{enregistré} du projet (au plus 30
+lignes) ; les surimpressions proviennent du brouillon. Les erreurs de scène
+apparaissent aussi dans le panneau des diagnostics, puisque
+\code{validate\_project} valide toutes les scènes ; un clic sur l'une d'elles
+ouvre la fenêtre des scènes sur la scène (\code{location.scene}) et le placement
+(\code{location.placement}) concernés, au lieu de mettre en évidence une région
+sur le canevas du sprite (\fichier{panels.rs}). La boîte des raccourcis liste
+Ctrl+E et K.
 
 \section{Timeline et lecture}
 \label{sec:timeline}

@@ -1,6 +1,6 @@
 % Diagramme de structures du modèle éditable (crate sprite-core).
 % Noms de champs et types relevés dans crates/sprite-core/src/{project,sprite,
-% animation,frame,raster,palette,geom,color}.rs.
+% animation,frame,raster,palette,geom,color,scene}.rs.
 % Remarque : « >{}> » évite la ligature « >> » → « » » de la police T1.
 \begin{tikzpicture}
   % Colonne 1
@@ -11,10 +11,13 @@
     + mode : String\\
     + palettes : Vec<Palette>\quad{\tiny// $\ge 1$}\\
     + sheets : Vec<Sheet>\quad{\tiny// $\ge 1$}\\
-    + notes : String\nodepart{third}%
+    + notes : String\\
+    + scenes : Vec<Scene>\quad{\tiny// format v2}\nodepart{third}%
     + new(name, machine, mode, palette,\\
     \hspace*{2.2em}size, fill) -> Result<Self, CoreError>\\
     + check() -> Result<(), CoreError>\\
+    + next\_sprite\_id() -> u64 / assign\_ids()\\
+    + sprite\_by\_id(id) -> Option<(SpriteRef, \&Sprite)>\\
     + sprite(r) / sprite\_mut(r)\\
     + animation(r) / animation\_mut(r)\\
     + frame(r) / frame\_mut(r)\\
@@ -37,6 +40,7 @@
   % Colonne 2
   \node[umlclass, text width=6.1cm, anchor=north west] (sprite) at (7.4,0) {%
     \textbf{Sprite}\nodepart{second}%
+    + id : u64\quad{\tiny// stable, 0 = non attribué}\\
     + name : String\\
     + size : Size\\
     + origin : Point\\
@@ -91,8 +95,21 @@
   \node[umlenum, text width=1.9cm, right=0.6cm of transp.north east, anchor=north west] (ink) {%
     {\tiny«enum»}\\\textbf{Ink}\nodepart{second}Color(Px)\\ Erase};
 
+  \node[umlclass, text width=4.3cm, below=0.9cm of palette.south west, anchor=north west] (scene) {%
+    \textbf{Scene}\quad{\tiny(scene.rs)}\nodepart{second}%
+    + name : String\\
+    + size : Size\\
+    + placements : Vec<Placement>\nodepart{third}%
+    + new(name, size)};
+  \node[umlclass, text width=4.4cm, right=0.7cm of scene.north east, anchor=north west] (placement) {%
+    \textbf{Placement}\nodepart{second}%
+    + sprite : u64\quad{\tiny// = Sprite::id}\\
+    + anim : usize\\
+    + frame : usize\\
+    + at : Point\quad{\tiny// coin sup. gauche}\nodepart{third}{\tiny(indice 0 = devant)}};
+
   \node[draw, fill=white, font=\scriptsize\ttfamily, align=left, anchor=north west]
-    (alias) at ($(palette.south west)+(0,-0.8)$) {type Px = u32\quad\ // index logique (indexé) ou 0xRRGGBBAA (direct)\\
+    (alias) at ($(scene.south west)+(0,-0.8)$) {type Px = u32\quad\ // index logique (indexé) ou 0xRRGGBBAA (direct)\\
              struct HwColor(pub u32)\quad\ // code matériel, interprété par PhysicalPalette};
 
   % Associations
@@ -104,6 +121,8 @@
   \draw[compose] (anim.north) -- node[mult, right, pos=0.3]{1..*} (anim.north |- sprite.south);
   \draw[compose] (frame.west) -- ++(-0.45,0) |- node[mult, above, pos=0.75]{1..*} (anim.east);
   \draw[compose] (raster.north) -- node[mult, right, pos=0.35]{pixels (1) + masque (0..1)} (raster.north |- frame.south);
+  \draw[compose] (scene.west) -- ++(-0.4,0) |- node[mult, above, pos=0.75]{0..*} ($(project.south west)+(0,0.5)$);
+  \draw[compose] (placement.west |- scene.text) -- node[mult, above]{0..*} (scene.east |- scene.text);
   \draw[uses] (anim.south -| loopB.north) -- (loopB.north);
   \draw[uses] (anim.south -| dir.north) -- (dir.north);
 \end{tikzpicture}

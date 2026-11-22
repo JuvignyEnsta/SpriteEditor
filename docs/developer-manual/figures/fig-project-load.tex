@@ -1,5 +1,5 @@
 % Chargement d'un projet (sprite-formats/src/project_file.rs : load_project,
-% from_json, migrate).
+% from_json, migrate, migrate_v1_to_v2).
 \begin{tikzpicture}[node distance=0.5cm]
   \node[flowstep=7.6cm] (s0) {\texttt{load\_project(path)} : \texttt{fs::read\_to\_string}};
   \node[flowstep=7.6cm, below=of s0] (s1) {\texttt{serde\_json::from\_str::<Value>(text)}};
@@ -8,9 +8,10 @@
   \node[flowdec, below=of d2] (d3) {\texttt{"version"}\\entier u64 ?};
   \node[flowdec, below=of d3] (d4) {version $\le$\\ \texttt{CURRENT\_VERSION} ?};
   \node[flowstep=7.6cm, below=of d4] (s2) {\texttt{obj.remove("project")}};
-  \node[flowstep=7.6cm, below=of s2] (s3) {\texttt{migrate(raw, version)}\\{\scriptsize chaîne d'étapes $n \to n+1$ sur le JSON brut}};
+  \node[flowstep=7.6cm, below=of s2] (s3) {\texttt{migrate(raw, version)}\\{\scriptsize boucle d'étapes $n \to n+1$ sur le JSON brut ;}\\{\scriptsize $1 \to 2$ : \texttt{migrate\_v1\_to\_v2} (\texttt{id} des sprites, \texttt{scenes})}};
   \node[flowstep=7.6cm, below=of s3] (s4) {\texttt{serde\_json::from\_value::<Project>(migrated)}\\{\scriptsize décodage base64 des rasters, contrôle des tailles}};
-  \node[flowstep=7.6cm, below=of s4] (s5) {\texttt{project.check()}};
+  \node[flowstep=7.6cm, below=of s4] (s4b) {\texttt{project.assign\_ids()}\\{\scriptsize identifiants nuls ou en double (fichiers édités à la main)}};
+  \node[flowstep=7.6cm, below=of s4b] (s5) {\texttt{project.check()}};
   \node[flowok, below=of s5] (ok) {\texttt{Ok(Project)}};
 
   \node[flowerr, right=1.4cm of s0] (e0) {FormatError::Io};
@@ -20,11 +21,11 @@
   \node[flowerr, right=1.4cm of d3] (e4) {NotAProject(version absente)};
   \node[flowerr, right=1.4cm of d4] (e5) {FutureVersion \{ found, supported \}};
   \node[flowerr, right=1.4cm of s2] (e6) {Corrupt("champ project absent")};
-  \node[flowerr, right=1.4cm of s3] (e7) {Corrupt(version inconnue)};
+  \node[flowerr, right=1.4cm of s3] (e7) {Corrupt(version 0 ou\\étape de migration absente)};
   \node[flowerr, right=1.4cm of s4] (e8) {Corrupt(message serde)};
   \node[flowerr, right=1.4cm of s5] (e9) {Corrupt(message CoreError)};
 
-  \foreach \a/\b in {s0/s1, s1/d1, d1/d2, d2/d3, d3/d4, d4/s2, s2/s3, s3/s4, s4/s5, s5/ok}
+  \foreach \a/\b in {s0/s1, s1/d1, d1/d2, d2/d3, d3/d4, d4/s2, s2/s3, s3/s4, s4/s4b, s4b/s5, s5/ok}
     \draw[flowarrow] (\a) -- (\b);
   \foreach \a/\b in {s0/e0, s1/e1, s2/e6, s3/e7, s4/e8, s5/e9}
     \draw[flowarrow, red!60!black] (\a) -- node[above, font=\tiny]{échec} (\b);

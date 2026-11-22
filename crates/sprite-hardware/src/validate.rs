@@ -348,6 +348,24 @@ pub fn validate_palette(mode: &ModeProfile, palette: &Palette, index: usize) -> 
             }
         }
         PaletteRule::Roles(roles) => {
+            // Couleur physique transparente (code 0 du TMS9918) dans une entrée
+            // affichée : le sprite serait invisible.
+            for (e, &c) in palette.entries.iter().enumerate() {
+                if roles.get(e).is_some_and(|r| *r != SlotRole::Transparent)
+                    && is_invisible(physical, c)
+                {
+                    out.push(diag(
+                        Severity::Warning,
+                        "palette.invisible-colour",
+                        format!("l'entrée {e} utilise la couleur « transparent » du circuit : ces pixels seront invisibles"),
+                        Some("choisir une couleur visible (1–15)"),
+                        Location {
+                            palette_entry: Some(e),
+                            ..loc
+                        },
+                    ));
+                }
+            }
             if palette.len() != roles.len() {
                 out.push(diag(
                     Severity::Error,
@@ -423,6 +441,14 @@ pub fn validate_sprite(
                     "sprite.own-color-slot",
                     format!("couleur propre définie pour l'index {slot}, qui n'est pas un registre individuel"),
                     Some("supprimer cette couleur propre (elle est ignorée)"),
+                    base,
+                ));
+            } else if is_invisible(physical, c) {
+                out.push(diag(
+                    Severity::Warning,
+                    "palette.invisible-colour",
+                    "la couleur propre du sprite est la couleur « transparent » du circuit : le sprite sera invisible",
+                    Some("choisir une couleur visible (1–15)"),
                     base,
                 ));
             } else if !physical.contains(c) {
@@ -539,6 +565,13 @@ pub fn validate_frame(
         }
     }
     out
+}
+
+/// Vrai si le code désigne la couleur « transparent » d'une palette physique
+/// fixe (code 0 du TMS9918 : il n'affiche rien).
+fn is_invisible(physical: crate::model::PhysicalPalette, c: HwColor) -> bool {
+    matches!(physical, crate::model::PhysicalPalette::Fixed(colors)
+        if colors.iter().any(|p| p.code == c.0 && p.name == "transparent"))
 }
 
 /// Retourne `(nombre, rectangle englobant)` des pixels satisfaisant `pred`.
@@ -859,6 +892,49 @@ mod tests {
             .find(|d| d.code == "frame.index-range")
             .unwrap();
         assert_eq!(d.location.region, Some(Rect::new(5, 6, 1, 1)));
+    }
+
+    #[test]
+    fn msx1_transparent_colour_as_sprite_colour_warns() {
+        let (_, mode) = find_mode("msx1", "hw-sprite").unwrap();
+        let mut p = Project::new(
+            "t",
+            "msx1",
+            "hw-sprite",
+            default_palette(mode),
+            Size::new(16, 16),
+            0,
+        )
+        .unwrap();
+        assert!(validate_project(&p).diagnostics.is_empty());
+        p.sheets[0].sprites[0].own_colors.insert(1, HwColor(0));
+        assert!(
+            validate_project(&p)
+                .diagnostics
+                .iter()
+                .any(|d| d.code == "palette.invisible-colour")
+        );
+        p.sheets[0].sprites[0].own_colors.clear();
+        p.palettes[0].entries[1] = HwColor(0);
+        assert!(
+            validate_project(&p)
+                .diagnostics
+                .iter()
+                .any(|d| d.code == "palette.invisible-colour")
+        );
+        // Sur C64, le code 0 (noir) est une couleur visible.
+        let (_, c64) = find_mode("c64", "hw-hires").unwrap();
+        let mut q = Project::new(
+            "t",
+            "c64",
+            "hw-hires",
+            default_palette(c64),
+            Size::new(24, 21),
+            0,
+        )
+        .unwrap();
+        q.palettes[0].entries[1] = HwColor(0);
+        assert!(validate_project(&q).diagnostics.is_empty());
     }
 
     #[test]

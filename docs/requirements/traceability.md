@@ -1,6 +1,6 @@
 # Matrice de traçabilité des exigences
 
-Source : `conception/inception.md`. Statuts : **à étudier**, **spécifié**, **implémenté**, **testé** (tests automatisés exécutés), **validé matériellement** (émulateur ou machine réelle ; aucune exigence n'a encore atteint ce statut).
+Source : `conception/inception.md`. Statuts : **à étudier**, **spécifié**, **implémenté**, **testé** (tests automatisés exécutés), **validé matériellement** (émulateur ou machine réelle, précisé dans la ligne ; aucune exigence n'est encore validée sur machine réelle).
 
 Mise à jour : 2026-11-22 (jalon 2).
 
@@ -20,7 +20,7 @@ Mise à jour : 2026-11-22 (jalon 2).
 |---|---|---|---|---|---|
 | M1 | C64 hardware 24×21 mono/multicolore, transparence | `c64/hw-hires`, `c64/hw-multicolor` | `validate::tests::c64_size_is_fixed`, `index_out_of_range_detected`, `native::c64::tests::*` | validé matériellement (émulateur VICE 3.7.1) | corrections : motif `0`/`00` transparent, multicolore par sprite (verification.md) |
 | M2 | C64 software, modes écran, masque | — | — | à étudier | `PlannedMode` |
-| M3 | Spectrum software, masque optionnel, encre/papier 8×8, attributs changeables entre frames | `zx-spectrum/sw-attr8x8` | `validate::tests::spectrum_*`, `transparent_pixels_do_not_count`, `native::spectrum::tests::*`, `tests/workflow.rs::spectrum_full_workflow` | validé matériellement (émulateur Fuse 1.6.0) | BRIGHT commun vérifié ; validation de scène à faire |
+| M3 | Spectrum software, masque optionnel, encre/papier 8×8, attributs changeables entre frames | `zx-spectrum/sw-attr8x8` | `validate::tests::spectrum_*`, `transparent_pixels_do_not_count`, `native::spectrum::tests::*`, `tests/workflow.rs::spectrum_full_workflow` | validé matériellement (émulateur Fuse 1.6.0) | BRIGHT commun vérifié ; clash de scène vérifié (image assemblée) |
 | M4 | SAM Coupé, 4 modes, palette 128 | catalogue (prévue) | — | spécifié (partiel) | 259×192 → 256×192 ; correspondance attributs → CLUT non confirmée |
 | M5 | Spectrum Next hardware et software | catalogue (prévue) | — | spécifié (partiel) | 128 sprites ; 64/128 = motifs |
 | M6 | Oric, masque, 2 couleurs par 6 pixels, 240×200 | catalogue (prévue) | — | spécifié (partiel) | attributs série |
@@ -30,7 +30,7 @@ Mise à jour : 2026-11-22 (jalon 2).
 | M10 | TI-99 hardware 8×8/16×16 | `ti99/hw-sprite` (profil TMS9918 partagé) | `native::msx1::tests::*`, `export::tests::every_editable_mode_has_png_and_a_native_exporter` | testé | même VDP que le MSX1 |
 | M11 | Amstrad CPC software, 27 couleurs, modes 0/1/2 | `cpc/sw-mode0/1/2` | `native::cpc::tests::*` (vecteurs modes 0/1/2), `convert::tests::cpc_to_rgba_roundtrip_is_lossless`, `tests/workflow.rs::conversion_non_regression_*` | testé | 200 lignes (pas 256) |
 | M12 | CPC Plus hardware 16×16, palette 4096 | `cpc-plus/hw-sprite-x1/x2/x4` | `native::cpcplus::tests::reference_vectors` | testé (sprites) | « sprite mode » = agrandissement ; logiciel prévu |
-| M13 | MSX1 hardware 8×8/16×16, 32 sprites | `msx1/hw-sprite` | `native::msx1::tests::*`, `validate::tests::msx1_sprite_size_is_global` | testé (sprite) | taille commune vérifiée ; limite de 4 par ligne consignée, validation de scène à faire |
+| M13 | MSX1 hardware 8×8/16×16, 32 sprites | `msx1/hw-sprite` | `native::msx1::tests::*`, `validate::tests::msx1_sprite_size_is_global` | testé (sprite) | taille commune vérifiée ; limite de 4 par ligne vérifiée dans les scènes |
 | M14 | MSX1 software | catalogue (prévue) | — | spécifié | pas de mode « Spectrum » |
 | M15 | MSX2 hardware et software, palette 512 | `msx2/hw-sprite-m2` (contrainte une couleur par ligne) | `native::msx2::tests::*` | testé (sprites) | OU (CC) non géré ; logiciel prévu |
 | M16 | MSX2+ | catalogue (prévue) | — | spécifié | pas de 16 millions ; YJK par groupes de 4×1 |

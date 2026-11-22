@@ -1,0 +1,80 @@
+% Séquence de vérification en émulateur (crates/sprite-verify/src/{main,spectrum,c64}.rs ;
+% sprite-formats/src/{export,asm}.rs). Options relevées dans le code source.
+\begin{tikzpicture}[
+    actor/.style={draw, fill=classhead, rounded corners=2pt, font=\scriptsize\ttfamily,
+      minimum width=2.8cm, minimum height=0.8cm, align=center},
+    msg/.style={-{Stealth[length=5pt]}, thick},
+    ret/.style={-{Stealth[length=5pt]}, dashed},
+    lbl/.style={font=\scriptsize\ttfamily, inner sep=1pt, anchor=south west},
+    rlbl/.style={font=\scriptsize\ttfamily, inner sep=1pt, anchor=south east},
+    note/.style={draw, fill=warnbg, font=\scriptsize, align=left, inner sep=2pt, anchor=north west,
+      text width=15.4cm},
+    cmd/.style={draw, fill=white, font=\scriptsize\ttfamily, align=left, inner sep=2pt,
+      anchor=north west, text width=15.4cm},
+    act/.style={draw, fill=white, minimum width=0.22cm},
+    frag/.style={draw, thick, rounded corners=1pt},
+    fraglbl/.style={draw, fill=enumhead, font=\scriptsize\bfseries, inner sep=2pt, anchor=north west}]
+  % Participants
+  \node[actor, fill=traithead] (ver) at (0,0)    {sprite-verify\\(main.rs)};
+  \node[actor] (fmt) at (4.4,0)  {sprite-formats\\(export.rs, asm.rs)};
+  \node[actor, fill=white] (asm) at (8.4,0)  {sjasmplus 1.21};
+  \node[actor, fill=white] (emu) at (12.4,0) {émulateur\\fuse-sdl / x64sc};
+  \node[actor, fill=white] (cap) at (16.4,0) {capture X11\\xwininfo, import};
+  \foreach \n in {ver,fmt,asm,emu,cap} \draw[densely dotted] (\n.south) -- ++(0,-21.2);
+  \draw[act] (-0.11,-0.9) rectangle (0.11,-21.0);
+
+  % Commun
+  \node[font=\scriptsize\ttfamily, align=right, anchor=east] at (-0.3,-1.25)
+    {cargo run -p sprite-verify\\-{}- spectrum|c64|all};
+  \node[note] at (0.4,-1.0) {test\_project() : projet conforme (test unitaire \texttt{test\_project\_is\_compliant}) ;
+    répertoire de travail \texttt{target/verify/<machine>/}};
+  \draw[msg] (0.11,-2.3) -- node[lbl, pos=0.02] {run\_export("zx-linear" | "c64-raw")} (4.4,-2.3);
+  \draw[ret] (4.4,-2.75) -- node[lbl, pos=0.97] {.zxs / .spr} (0.11,-2.75);
+
+  % alt Spectrum / C64
+  \draw[frag] (-1.0,-3.15) rectangle (18.3,-19.3);
+  \node[fraglbl] at (-1.0,-3.15) {alt};
+  \node[font=\scriptsize\itshape, anchor=west] at (0.2,-3.75) {[spectrum]};
+  \draw[msg] (0.11,-4.3) -- node[lbl, pos=0.02] {zx\_example\_program(…)} (4.4,-4.3);
+  \node[cmd, text width=7.0cm, anchor=west] at (4.7,-4.3) {("sprite.zxs", "verif.sna", 3, 16, [(16, 2), (101, 20)])};
+  \draw[ret] (4.4,-4.75) -- node[lbl, pos=0.97] {verif.asm} (0.11,-4.75);
+  \draw[msg] (0.11,-5.3) -- node[lbl, pos=0.02] {sjasmplus -{}-nologo verif.asm} (8.4,-5.3);
+  \draw[ret] (8.4,-5.75) -- node[lbl, pos=0.98] {verif.sna (SAVESNA)} (0.11,-5.75);
+  \node[note] at (0.4,-6.05) {expected\_screen(données) : modèle \emph{linéaire} de l'écran, indépendant du Z80 et de
+    l'entrelacement (fond 0xAA/0x55, écran = (écran AND masque) OR graphique, attributs 0x38 puis ceux du sprite)};
+  \draw[msg] (0.11,-7.35) -- node[lbl, pos=0.02] {lancement (processus fils)} (12.4,-7.35);
+  \node[cmd] at (0.4,-7.55) {fuse-sdl -{}-no-sound -{}-machine 48 -{}-rom-48 /usr/share/spectrum-roms/opense.rom
+    -{}-snapshot verif.sna};
+  \node[note] at (0.4,-8.25) {attente de 4 s (sleep)};
+  \draw[msg] (0.11,-9.05) -- node[lbl, pos=0.02] {capture\_window("fuse-sdl")} (16.4,-9.05);
+  \node[cmd] at (0.4,-9.25) {xwininfo -root -tree ; xwininfo -id <id> ; import -window root -crop LxH+X+Y capture-fuse.png};
+  \draw[ret] (16.4,-10.15) -- node[lbl, pos=0.99] {capture-fuse.png} (0.11,-10.15);
+  \draw[msg] (0.11,-10.65) -- node[lbl, pos=0.02] {kill() puis wait()} (12.4,-10.65);
+  \node[note] at (0.4,-10.95) {classify : niveaux Fuse $\approx$ 0xC5 (normal), 0xFF (BRIGHT), seuil 0x60 ; échantillon au
+    centre de chaque pixel agrandi, bordure de 32×24 pixels ; comparaison des 256×192 pixels ; écrit attendu.png et
+    differences.png};
+
+  \draw[dashed] (-1.0,-12.25) -- (18.3,-12.25);
+  \node[font=\scriptsize\itshape, anchor=west] at (0.2,-12.6) {[c64]\quad multicolore puis haute résolution};
+  \node[note] at (0.4,-12.95) {build\_prg(bloc, multicolore) : chargement en \$0801, ligne BASIC \texttt{10 SYS2061}, chargeur
+    6502 assemblé à la main (pointeur \$07F8 = 128, \$D000/\$D001, couleurs \$D025--\$D027, \$D01C, \$D015), bloc de 64
+    octets en \$2000};
+  \draw[msg] (0.11,-14.3) -- node[lbl, pos=0.02] {lancement (attente de la fin)} (12.4,-14.3);
+  \node[cmd] at (0.4,-14.5) {x64sc -default -warp -sounddev dummy -autostartprgmode 1 -VICIIextpal -VICIIpalette pepto-pal.vpl
+    -VICIIfilter 0 -limitcycles 8000000 -exitscreenshot cap.png -autostart verif.prg};
+  \draw[act] (12.29,-15.2) rectangle (12.51,-15.9);
+  \node[font=\scriptsize, align=left, anchor=west] at (12.7,-15.5) {limite de cycles atteinte :\\capture écrite à la sortie};
+  \draw[ret] (12.29,-15.9) -- node[lbl, pos=0.99] {cap.png (code de sortie ignoré)} (0.11,-15.9);
+  \node[note] at (0.4,-16.2) {localisation : boîte englobante des pixels proches des couleurs du sprite ; recalage sur le premier
+    pixel opaque ; classify : couleur la plus proche dans la palette Pepto du profil (\texttt{profiles::c64::PALETTE}) ;
+    comparaison des 21 lignes (pixels doublés en multicolore) ; boîte $\le$ 24×21 exigée};
+
+  \draw[dashed] (-1.0,-17.7) -- (18.3,-17.7);
+  \node[font=\scriptsize\itshape, anchor=west] at (0.2,-18.05) {[outil ou ROM absents]};
+  \node[note] at (0.4,-18.4) {\texttt{Err("outil manquant : …")} ou \texttt{Err("ROM absente : …")} : vérification en échec,
+    aucun émulateur lancé};
+
+  % Fin
+  \node[note] at (0.4,-19.6) {Outcome \{ name, ok, details \} affiché (« RÉUSSI » / « ÉCHEC ») et écrit dans
+    \texttt{rapport.txt} ; code de sortie 0 si tout réussit, 1 sinon, 2 si l'argument est inconnu};
+\end{tikzpicture}

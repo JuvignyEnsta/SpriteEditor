@@ -2,10 +2,11 @@
 
 Format court : contexte, décision, conséquences. Les décisions sont réversibles sauf mention contraire.
 
-## ADR-001 — Workspace Cargo à six crates
+## ADR-001 — Workspace Cargo à six crates (sept depuis le jalon 2)
 
 - **Contexte** : `CLAUDE.md` impose un noyau indépendant de l'interface, des validateurs et encodeurs utilisables sans GUI, et une CLI.
 - **Décision** : `sprite-core` (modèle) ← `sprite-hardware` (règles) ← `sprite-render` (rendu) ← `sprite-formats` (stockage et exports) ← `sprite-cli` et `sprite-app`. Chaque crate ne dépend que des crates situées avant lui.
+- **Jalon 2** : ajout du crate outil `sprite-verify` (vérification en émulateur, hors des tests par défaut).
 - **Conséquences** : le noyau se teste sans fenêtre et la CLI réutilise exactement le code de l'application. Le crate `sprite-render` reste petit, mais il isole le rendu de la logique d'export.
 
 ## ADR-002 — Interface en egui/eframe 0.33

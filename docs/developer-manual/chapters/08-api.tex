@@ -17,10 +17,10 @@ complète s'obtient par \code{cargo doc --workspace --no-deps --open} : tout
     \toprule
     Crate & Réexportations \\
     \midrule
-    \crate{sprite\_core} & \code{Animation}, \code{LoopMode}, \code{PlayDirection}, \code{HwColor}, \code{Rgba8}, \code{CoreError}, \code{Frame}, \code{Ink}, \code{Px}, \code{Transparency}, \code{Point}, \code{Rect}, \code{Size}, \code{Edit}, \code{FrameDelta}, \code{History}, \code{Palette}, \code{AnimRef}, \code{FrameRef}, \code{Project}, \code{Sheet}, \code{SpriteRef}, \code{Raster}, \code{Sprite} \\
+    \crate{sprite\_core} & \code{Animation}, \code{LoopMode}, \code{PlayDirection}, \code{HwColor}, \code{Rgba8}, \code{CoreError}, \code{Frame}, \code{Ink}, \code{Px}, \code{Transparency}, \code{Point}, \code{Rect}, \code{Size}, \code{Edit}, \code{FrameDelta}, \code{History}, \code{Palette}, \code{AnimRef}, \code{FrameRef}, \code{Project}, \code{Sheet}, \code{SpriteRef}, \code{Raster}, \code{Sprite}, \code{Placement}, \code{Scene} (jalon~2) \\
     \crate{sprite\_hardware} & \code{find\_mode}, \code{machines}, \code{ColorContext}, \code{MachineProfile}, \code{ModeProfile}, \code{SupportLevel}, \code{Diagnostic}, \code{Report}, \code{Severity} \\
     \crate{sprite\_formats} & \code{FormatError}, \code{ExportScope}, \code{ExportStatus}, \code{Exporter}, \code{OutputFile}, \code{exporters}, \code{find\_exporter}, \code{run\_export}, \code{load\_project}, \code{save\_project} \\
-    \crate{sprite\_render} & (crate à un seul module) \code{Image}, \code{Background}, \code{OnionSkin}, \code{ViewOptions}, \code{render\_frame}, \code{render\_view} \\
+    \crate{sprite\_render} & (crate à un seul module) \code{Image}, \code{Background}, \code{OnionSkin}, \code{ViewOptions}, \code{render\_frame}, \code{render\_view}, \code{render\_scene} \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -77,7 +77,25 @@ Points d'attention :
     sont pas des \code{Err} Rust mais des diagnostics ;
   \item \code{run\_export} renvoie les fichiers en mémoire
     (\code{Vec<OutputFile>}) ; \code{export::write\_outputs(dir, \&files)} les
-    écrit.
+    écrit ;
+  \item les nouveaux éléments du jalon~2 ne sont pas réexportés à la racine ;
+    on les atteint par leur module :
+    \begin{itemize}
+      \item \code{sprite\_hardware::scene} : \code{validate\_scene} ;
+      \item \code{sprite\_hardware::profiles::cpcplus} :
+        \code{magnification\_register} ;
+      \item \code{sprite\_formats::codegen} : \code{CodeExporter},
+        \code{Language}, \code{base\_exporter}, \code{generate},
+        \code{identifier}, \code{CODE\_C}, \code{CODE\_RUST},
+        \code{CODE\_PYTHON} ;
+      \item \code{sprite\_formats::asm} : \code{ZX\_DRAW\_MASKED},
+        \code{zx\_example\_program} ;
+      \item \code{sprite\_formats::export} : \code{offsets} ;
+      \item \code{sprite\_formats::native} : modules \code{msx2},
+        \code{cpcplus}, \code{amiga}.
+    \end{itemize}
+    L'extrait du listing~\ref{lst:scene-api} (chapitre~\ref{chap:modele})
+    montre la création, la validation et le rendu d'une scène.
 \end{itemize}
 
 \section{Conversion par l'API}
@@ -150,11 +168,15 @@ utilisateur (\code{NotCompliant}, \code{Unsupported}), corruption de fichier
   \item traite les raccourcis clavier si aucun dialogue n'est ouvert ;
   \item dessine les panneaux : menus, barre supérieure, barre d'état, timeline,
     arbre du projet, barre d'outils, propriétés, canevas central ;
+  \item affiche la fenêtre des scènes si elle est ouverte
+    (\code{scene\_window}, section~\ref{sec:scene-window}) ;
   \item affiche le dialogue courant (\code{dialogs::show}).
 \end{enumerate}
 
 Au démarrage, \code{default\_project()} crée un projet PC moderne
-\code{rgba32} 32×32 (taille et remplissage du mode).
+\code{rgba32} 32×32 (taille et remplissage du mode), sauf si un chemin de
+projet est passé en argument ; l'option \code{-{}-scenes} positionne
+\code{app.scenes.open} (\fichier{main.rs}).
 
 \subsection{Correspondance interface → API}
 
@@ -172,10 +194,11 @@ Au démarrage, \code{default\_project()} crée un projet PC moderne
     Réparer & \code{repair\_frame} puis \code{replace\_frame(\dots, EditMode::Assisted)} \\
     Diagnostics & \code{Document::report()} (\code{validate\_project} mis en cache par révision) ; clic : sélection de la frame et mise en évidence de \code{location.region} \\
     Convertir & \code{convert\_project}, aperçu des pertes, \code{Edit::Project} \\
-    Exporter & \code{exporters\_for}, \code{run\_export}, \code{write\_outputs} \\
+    Exporter & \code{exporters\_for}, \code{run\_export}, \code{write\_outputs} ; avertissement préalable si \code{report().data\_errors()} n'est pas vide \\
     Importer un PNG & \code{import\_png}, puis \code{Edit::Project} \\
     Rendu & \code{render\_view} (canevas), \code{render\_frame} (vignettes) \\
     Timeline & \code{Edit::InsertFrame} / \code{RemoveFrame} / \code{MoveFrame}, \code{Player} \\
+    Scènes (Ctrl+E) & \code{render\_scene}, \code{validate\_scene}, \code{Project::sprite\_by\_id}, \code{Edit::Project} (ajout, suppression, brouillon) \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -204,10 +227,10 @@ d'erreur, préfixé \enquote{erreur :}).
   \endhead
   \code{profiles} & \code{[--all]} & \code{machines()}, \code{SupportLevel::label} \\
   \code{exporters} & \code{[projet]} & \code{exporters()} ou \code{exporters\_for} \\
-  \code{new} & \code{--machine --mode [--size LxH] [--name] sortie} & \code{find\_mode}, \code{is\_editable}, \code{default\_palette}, \code{default\_fill}, \code{Project::new}, \code{save\_project} \\
-  \code{info} & \code{projet} & \code{load\_project}, \code{Project::sprites} \\
+  \code{new} & \code{--machine --mode [--size LxH] [--name] sortie} & \code{find\_mode}, \code{is\_editable}, \code{size\_rule.accepts} (taille refusée si non permise par le mode), \code{default\_palette}, \code{default\_fill}, \code{Project::new}, \code{save\_project} \\
+  \code{info} & \code{projet} & \code{load\_project}, \code{Project::sprites}, \code{Project::scenes} (nom, taille, nombre de placements) \\
   \code{validate} & \code{projet} & \code{validate\_project}, \code{Location::describe} \\
-  \code{export} & \code{projet --format ID --out DIR [--sprite planche:index]} & \code{run\_export}, \code{write\_outputs} \\
+  \code{export} & \code{projet --format ID --out DIR [--sprite planche:index]} & \code{run\_export}, \code{write\_outputs} ; \code{ID} parmi les 14 exporteurs, dont \code{zx-asm} et \code{code-c|code-rust|code-python} \\
   \code{convert} & \code{projet --machine --mode [--repair] sortie} & \code{convert\_project}, \code{save\_project} \\
   \code{import-png} & \code{png --machine --mode [--cell LxH] [--rebuild-palette] sortie} & \code{import\_png}, \code{validate\_project}, \code{save\_project} \\
   \code{matrix} & \code{[--format markdown|latex] [--output FICHIER]} & \code{matrix::markdown}, \code{matrix::latex} \\
@@ -227,14 +250,21 @@ sprite-cli matrix --format markdown --output docs/hardware/support-matrix.md
 
 La CLI est le moyen recommandé pour reproduire un problème signalé dans
 l'interface (validation, export, conversion) et pour écrire des scripts de
-non-régression.
+non-régression. Elle n'a pas de commande d'édition des scènes : \code{info} les liste,
+\code{validate} affiche leurs diagnostics (localisés par
+\code{Location::describe}), mais les scènes ne se créent que dans
+l'application ou par l'API. Le code de sortie
+de \code{validate} vaut 1 dès qu'une erreur existe, \emph{scènes comprises},
+alors que \code{export} réussit si seules des scènes sont en erreur.
 
 \section{Vérification des extraits de ce manuel}
 \label{sec:snippets}
 
 Les extraits marqués \enquote{vérifié par compilation hors dépôt} ont été placés
 dans un crate temporaire (hors du dépôt) dépendant des crates du workspace par
-chemin, puis compilés et exécutés avec \code{cargo test} :
+chemin, puis compilés et exécutés avec \code{cargo test}. Lors de la mise à jour
+du jalon~2, \emph{tous} ces extraits ont été recompilés et réexécutés contre le
+code courant (le squelette d'exporteur a dû recevoir le champ \code{records}) :
 
 \begin{lstlisting}[language={},caption={Manifeste du crate de vérification
   (hors dépôt).},label={lst:snippet-crate}]
@@ -249,6 +279,8 @@ sprite-hardware = { path = "<dépôt>/crates/sprite-hardware" }
 sprite-render = { path = "<dépôt>/crates/sprite-render" }
 sprite-formats = { path = "<dépôt>/crates/sprite-formats" }
 serde_json = "1"
+
+[workspace]          # crate autonome, hors du workspace du dépôt
 \end{lstlisting}
 
 Les autres extraits sont des doctests du dépôt (exécutés par

@@ -1,6 +1,6 @@
 [package]
 name = "sprite-formats"
-description = "Formats : projet versionné, PNG, atlas + métadonnées, exports natifs (Spectrum, C64, CPC, MSX1, PC)."
+description = "Formats : projet versionné, PNG, atlas + métadonnées, exports natifs (Spectrum, C64, CPC, CPC Plus, MSX1/TI-99, MSX2, Amiga, PC), générateurs de code et routines assembleur."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

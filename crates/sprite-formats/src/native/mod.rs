@@ -4,7 +4,8 @@
 //! octets**, la disposition mémoire et la référence matérielle. Chaque
 //! encodeur est confronté à des vecteurs de référence calculés à la main à
 //! partir de la documentation ; les encodages non triviaux ont en plus un
-//! décodeur inverse testé en aller-retour (Spectrum, C64, MSX1, octet CPC).
+//! décodeur inverse testé en aller-retour (Spectrum, C64, MSX1, MSX2, CPC Plus,
+//! Amiga, octet CPC).
 //! L'export PC (copie directe des composantes) n'a que des vecteurs.
 
 pub mod amiga;

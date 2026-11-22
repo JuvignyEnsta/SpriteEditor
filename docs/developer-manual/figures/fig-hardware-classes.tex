@@ -48,9 +48,13 @@
     + support : SupportLevel\\
     + notes : \&'static str\\
     + references : \&'static [\&'static str]\nodepart{third}%
+    + attribute\_block() -> Option<Size>\\
+    + screen\_constraint()\\
+    \hspace*{2em}-> Option<Constraint>\\
     {\tiny fonctions libres du module :}\\
     default\_fill(\&ModeProfile) -> Px\\
-    default\_palette(\&ModeProfile) -> Palette};
+    default\_palette(\&ModeProfile)\\
+    \hspace*{2em}-> Palette};
 
   \node[umlenum, text width=5.0cm, below=0.6cm of mode.south east, anchor=north east] (size) {%
     {\tiny«enum»}\\\textbf{SizeRule}\nodepart{second}%
@@ -59,11 +63,11 @@
 
   \node[umlenum, text width=5.0cm, below=0.4cm of size.south west, anchor=north west] (constraint) {%
     {\tiny«enum»}\\\textbf{Constraint}\nodepart{second}%
-    ColorsPerBlock \{ block: Size, max: u8 \}\\ SpectrumAttributes};
+    ColorsPerBlock \{ block: Size, max: u8 \}\\ SpectrumAttributes\\ ColorsPerSpriteLine \{ max: u8 \}};
 
   \node[umlclass, text width=5.0cm, below=0.4cm of constraint.south west, anchor=north west] (limits) {%
     \textbf{HardwareLimits}\nodepart{second}%
-    + max\_sprites : u32\\ + max\_per\_line : Option<u32>\\ + uniform\_size : bool\\ + notes : \&'static str\nodepart{third}{\tiny(affiché, non validé : contexte de scène)}};
+    + max\_sprites : u32\\ + max\_per\_line : Option<u32>\\ + uniform\_size : bool\\ + notes : \&'static str\nodepart{third}{\tiny(validé par scene::validate\_scene ;}\\{\tiny uniform\_size aussi au niveau projet)}};
 
   % ---------------- Colonne C ----------------
   \node[umlenum, text width=5.7cm, anchor=north west] (colormodel) at (12.6,0) {%

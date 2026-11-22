@@ -16,6 +16,9 @@
 \usepackage[french]{babel}
 \usepackage[a4paper,margin=2.4cm,headheight=14pt]{geometry}
 \usepackage{microtype}
+% Chasse fixe : pas de ligatures « -- » → « – » ni « << » → « « » (options de
+% commandes, opérateurs de décalage).
+\DisableLigatures[-,<,>]{encoding = T1, family = tt*}
 \usepackage[table]{xcolor}
 \usepackage{amsmath,amssymb}
 \usepackage{booktabs}
@@ -44,6 +47,7 @@
 \DeclareUnicodeCharacter{2309}{\ensuremath{\rceil}}
 \DeclareUnicodeCharacter{1D49}{\textsuperscript{e}}
 \DeclareUnicodeCharacter{2212}{\ensuremath{-}}
+\DeclareUnicodeCharacter{2194}{\ensuremath{\leftrightarrow}}
 
 % --- Couleurs ----------------------------------------------------------------
 \definecolor{codebg}{HTML}{F6F8FA}
@@ -203,8 +207,11 @@ natifs, interfaces publiques, tests et procédures de contribution. Les noms de
 types, de fonctions et de fichiers sont ceux du code source ; les exemples
 hexadécimaux proviennent des tests unitaires qui passent ; les extraits de code
 sont soit des doctests du dépôt, soit des extraits vérifiés par compilation dans
-un crate de test hors dépôt. Ce qui n'est pas vérifié (émulateur, matériel réel)
-est signalé comme tel.
+un crate de test hors dépôt, soit des sorties réelles des outils. Cette édition
+couvre le jalon~2 (scènes, format de projet v2, quatre nouvelles machines,
+générateurs de code, routine Z80, vérification en émulateur). Le niveau de
+vérification de chaque export (vecteurs, émulateur, matériel réel) est signalé
+explicitement.
 \end{abstract}
 
 \tableofcontents

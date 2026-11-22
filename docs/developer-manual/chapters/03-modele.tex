@@ -13,7 +13,8 @@ les palettes, la transparence et les invariants.
   \caption[Structures du modèle éditable]{Structures du modèle éditable
     (\crate{sprite-core}). Losange plein : composition (possession par
     \code{Vec}) ; flèche pointillée : référence par index. Les champs préfixés
-    par \code{-} sont privés.}
+    par \code{-} sont privés. \code{Placement::sprite} référence
+    \code{Sprite::id} (identifiant stable, pas un indice).}
   \label{fig:model-classes}
 \end{figure}
 
@@ -22,13 +23,15 @@ La racine est \code{Project} (\fichier{project.rs}) :
 \begin{description}[style=nextline]
   \item[\code{Project}] nom, identifiants \emph{stables} de machine et de mode
     (chaînes du catalogue \crate{sprite-hardware}, non interprétées par le
-    noyau), palettes logiques partagées (au moins une), planches (au moins une)
-    et notes libres ;
+    noyau), palettes logiques partagées (au moins une), planches (au moins une),
+    notes libres et, depuis le format v2, scènes (\code{scenes}, éventuellement
+    aucune, section~\ref{sec:scenes}) ;
   \item[\code{Sheet}] planche nommée regroupant des sprites (éventuellement
     aucun) ;
-  \item[\code{Sprite}] nom, taille, point d'ancrage \code{origin}, index de
-    palette \code{palette}, couleurs propres \code{own\_colors}, animations (au
-    moins une) ;
+  \item[\code{Sprite}] identifiant stable \code{id} (\code{u64}, 0 = non
+    attribué), nom, taille, point d'ancrage \code{origin}, index de palette
+    \code{palette}, couleurs propres \code{own\_colors}, animations (au moins
+    une) ;
   \item[\code{Animation}] frames dans l'ordre de lecture, cadence \code{fps}
     (> 0, 8 par défaut), \code{LoopMode} et \code{PlayDirection} ;
   \item[\code{Frame}] pixels (\code{Raster<Px>}), masque optionnel
@@ -55,7 +58,8 @@ assert!(p.check().is_ok());
 
 \code{Project::new} crée une planche \enquote{Planche 1} contenant un sprite
 \enquote{sprite1} dont l'unique animation \enquote{défaut} possède une frame
-remplie de \code{fill}.
+remplie de \code{fill}, puis appelle \code{assign\_ids} : ce sprite reçoit
+l'identifiant~1.
 
 \section{Modèle de coordonnées}
 \label{sec:coordonnees}
@@ -175,7 +179,8 @@ simultanées. Le modèle les distingue :
   \item la \textbf{palette physique} (\code{sprite\_hardware::model::PhysicalPalette})
     décrit toutes les couleurs que le matériel sait produire : 16 pour le
     Spectrum (dont deux noirs identiques), 16 pour le VIC-II, 27 pour le CPC,
-    16 pour le TMS9918A, $2^{24}$ pour le PC indexé ;
+    16 pour le TMS9918A, 512 pour le V9938 (MSX2), 4096 pour l'ASIC du CPC Plus
+    et l'Amiga OCS, $2^{24}$ pour le PC indexé ;
   \item la \textbf{palette logique} (\code{sprite\_core::Palette}) est la liste
     ordonnée de \code{HwColor} réellement utilisables simultanément ; l'index
     d'une entrée est la valeur stockée dans les pixels indexés. Sa taille
@@ -216,12 +221,12 @@ par \code{Transparency}, fournie par le profil du mode
   \centering
   \caption{Variantes de \code{Transparency} et modes qui les utilisent.}
   \label{tab:transparency}
-  \begin{tabularx}{\linewidth}{@{}lXl@{}}
+  \begin{tabularx}{\linewidth}{@{}lX>{\raggedright\arraybackslash}p{5.6cm}@{}}
     \toprule
     Variante & Sémantique (\code{Frame::is\_opaque}) & Modes \\
     \midrule
     \code{None} & tous les pixels sont opaques & aucun mode actuel \\
-    \code{Index(t)} & opaque si \code{v != t} & \code{c64/hw-*}, \code{msx1/hw-sprite} (\code{t} = 0) \\
+    \code{Index(t)} & opaque si \code{v != t} & \code{c64/hw-*}, \code{msx1/hw-sprite}, \code{ti99/hw-sprite}, \code{msx2/hw-sprite-m2}, \code{cpc-plus/hw-sprite-x*}, \code{amiga-ocs/hw-sprite} (\code{t} = 0) \\
     \code{Mask} & opaque si le masque est absent ou vaut \code{true} & \code{zx-spectrum}, \code{cpc/sw-mode*}, \code{pc-modern/rgb24}, \code{rgb565}, \code{indexed8} \\
     \code{Alpha} & opaque si $\alpha > 0$ (\code{Rgba8::from\_u32(v).a}) & \code{pc-modern/rgba32} \\
     \bottomrule
@@ -271,15 +276,124 @@ l'\emph{encre visible} : même valeur \emph{et} même opacité, afin qu'un pixel
 transparent ne soit pas confondu avec un pixel opaque de même valeur
 sous-jacente.
 
-\section{Données composites}
+\section{Scènes et identifiants stables (jalon~2)}
+\label{sec:scenes}
 
-Le modèle actuel ne contient \textbf{aucun type de sprite composite} (sprite
-formé de plusieurs sprites matériels superposés) ni de scène : une
-\code{Sheet} est un simple regroupement. Les limites de sprites matériels
-(\code{HardwareLimits::max\_sprites}, \code{max\_per\_line}) sont décrites par
-les profils et affichées, mais \emph{pas validées} faute de notion de scène.
-La superposition de sprites C64/MSX et la validation par ligne de balayage sont
-prévues en phase~3 (section~\ref{sec:roadmap}).
+Le module \fichier{crates/sprite-core/src/scene.rs} introduit deux structures
+sérialisées (ADR-014) :
+
+\begin{description}[style=nextline]
+  \item[\code{Scene \{name, size, placements\}}] composition nommée de la taille
+    de l'écran cible (l'application utilise \code{ModeProfile::screen}, à défaut
+    320×200) ; \code{Scene::new(name, size)} crée une scène vide ;
+  \item[\code{Placement \{sprite, anim, frame, at\}}] une frame d'un sprite
+    placée en \code{at} (coin supérieur gauche du sprite, en pixels logiques de
+    la scène, éventuellement négatif) ; \code{anim} et \code{frame} valent 0 par
+    défaut (\code{\#[serde(default)]}).
+\end{description}
+
+\paragraph{Priorité.} L'ordre de \code{Scene::placements} est l'ordre de
+priorité d'affichage : le placement~0 est \textbf{devant}, comme le sprite
+matériel~0 des VDP TMS9918/V9938 et du VIC-II. Le rendu
+(\code{render\_scene}, section~\ref{sec:rendu}) dessine donc les placements en
+ordre inverse, et la validation par ligne considère que les placements de
+numéro élevé sont ceux qui disparaissent au-delà de la limite.
+
+\paragraph{Identifiants stables.} Un placement ne référence pas un sprite par
+un chemin d'indices (\code{SpriteRef}), qui changerait à chaque insertion ou
+suppression, mais par \code{Sprite::id} :
+
+\begin{itemize}
+  \item \code{0} signifie \enquote{pas encore attribué} (valeur de
+    \code{Sprite::new} et valeur par défaut à la désérialisation) ;
+  \item \code{Project::next\_sprite\_id()} renvoie le maximum des identifiants
+    existants plus~1 (1 pour un projet sans sprite) ;
+  \item \code{Project::assign\_ids()} parcourt les sprites dans l'ordre planche
+    → sprite et attribue un nouvel identifiant aux sprites d'identifiant~0 ou
+    en double (le premier rencontré garde le sien) ; elle est appelée par
+    \code{Project::new} et par \code{project\_file::from\_json} après
+    désérialisation ;
+  \item \code{Project::sprite\_by\_id(id)} renvoie
+    \code{Option<(SpriteRef, \&Sprite)>} (premier sprite portant cet identifiant).
+\end{itemize}
+
+Le test \code{ids\_are\_stable\_and\_unique} (\fichier{scene.rs}) vérifie qu'une
+copie d'un sprite (même identifiant) reçoit un nouvel identifiant, et que la
+suppression d'un sprite ne change pas les identifiants des autres :
+
+\begin{lstlisting}[language=Rust,caption={[Test des identifiants stables]Extrait de
+  \code{ids\_are\_stable\_and\_unique} (\fichier{crates/sprite-core/src/scene.rs}).},
+  label={lst:ids-stable}]
+let mut dup = p.sheets[0].sprites[0].clone();
+dup.name = "copie".into();
+p.sheets[0].sprites.push(dup);
+p.assign_ids();
+let ids: Vec<u64> = p.sprites().map(|(_, s)| s.id).collect();
+assert_eq!(ids, vec![1, 2, 3]);
+// Supprimer un sprite ne change pas les identifiants des autres.
+p.sheets[0].sprites.remove(0);
+assert_eq!(p.sprite_by_id(2).map(|(r, _)| r.sprite), Some(0));
+assert_eq!(p.next_sprite_id(), 4);
+\end{lstlisting}
+
+\begin{attention}[Attribution des identifiants]
+\code{assign\_ids} est appelée par \code{Project::new} et au chargement. Les
+éditions \code{Edit::InsertSprite} et \code{Edit::InsertSheet} insèrent le
+sprite tel quel : le code qui crée un sprite doit lui donner
+\code{project.next\_sprite\_id()}. Dans l'application, c'est le rôle de
+\code{Document::insert\_new\_sprite} (ajout, duplication) ; l'ajout de planche
+et l'import PNG font de même (section~\ref{sec:ecarts}).
+\end{attention}
+
+Utilisation par l'API (extrait vérifié par compilation et exécution hors dépôt,
+section~\ref{sec:snippets}) : cinq sprites MSX1 16×16 sur les mêmes lignes
+dépassent la limite de quatre sprites par ligne du TMS9918.
+
+\begin{lstlisting}[language=Rust,caption={Construction et validation d'une
+  scène (extrait vérifié par compilation et exécution hors dépôt).},
+  label={lst:scene-api}]
+use sprite_core::{Placement, Point, Project, Rect, Scene, Size, Sprite};
+use sprite_hardware::find_mode;
+use sprite_hardware::model::{default_fill, default_palette};
+use sprite_hardware::scene::validate_scene;
+use sprite_render::{Background, render_scene};
+
+/// Cinq sprites MSX1 16×16 sur les mêmes lignes : limite de 4 par ligne.
+pub fn scene_demo() -> Result<(), Box<dyn std::error::Error>> {
+    let (_, mode) = find_mode("msx1", "hw-sprite").ok_or("mode inconnu")?;
+    let mut p = Project::new("démo", "msx1", "hw-sprite", default_palette(mode),
+                             Size::new(16, 16), default_fill(mode))?;
+    for i in 2..=5 {
+        let s = Sprite::new(format!("s{i}"), Size::new(16, 16), default_fill(mode))?;
+        p.sheets[0].sprites.push(s);
+    }
+    p.assign_ids(); // identifiants stables 1..=5 (0 = non attribué)
+    let mut sc = Scene::new("niveau 1", mode.screen.unwrap_or(Size::new(256, 192)));
+    for id in 1..=5u64 {
+        sc.placements.push(Placement { sprite: id, anim: 0, frame: 0,
+                                       at: Point::new(id as i32 * 20, 10) });
+    }
+    p.scenes.push(sc); // placement 0 = devant
+    let d = validate_scene(&p, 0);
+    let line = d.iter().find(|d| d.code == "scene.per-line").ok_or("attendu")?;
+    assert_eq!(line.location.region, Some(Rect::new(0, 10, 256, 16)));
+    assert_eq!(line.location.scene, Some(0));
+    let img = render_scene(&p, mode, 0, Background::Transparent)?;
+    assert_eq!(img.size, Size::new(256, 192));
+    Ok(())
+}
+\end{lstlisting}
+
+\paragraph{Sprites composites.} Il n'existe pas de type \enquote{sprite
+composite} distinct : un composite (plusieurs sprites matériels superposés ou
+juxtaposés à positions relatives) est une scène, dont la validation compte les
+canaux matériels utilisés. La combinaison OU des couleurs du MSX2 (bit CC) et
+les sprites attachés de l'Amiga ne sont pas modélisés.
+
+Les règles matérielles de scène (nombre de sprites, sprites par ligne, taille
+commune, color clash de l'image assemblée) sont décrites à la
+section~\ref{sec:scene-validation}. Une \code{Sheet} reste un simple
+regroupement de sprites.
 
 \section{Invariants}
 \label{sec:invariants}
@@ -302,6 +416,8 @@ prévues en phase~3 (section~\ref{sec:roadmap}).
     \code{Sprite::palette} < nombre de palettes & \code{Project::check} & \code{Invariant} \\
     une animation garde $\ge 1$ frame & \code{Edit::RemoveFrame} & \code{WouldBeEmpty} \\
     un projet garde $\ge 1$ planche & \code{Edit::RemoveSheet} & \code{WouldBeEmpty} \\
+    identifiants de sprite non nuls et uniques & \code{assign\_ids} (\code{Project::new}, \code{from\_json}) & aucune : réattribution silencieuse \\
+    placements référençant un sprite et une frame existants & \code{validate\_scene} & diagnostics \code{scene.missing-*} (pas d'invariant) \\
     \bottomrule
   \end{tabularx}
 \end{table}

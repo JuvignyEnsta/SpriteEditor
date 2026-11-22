@@ -189,7 +189,7 @@ impl Exporter for CodeExporter {
          DATA (octets au format natif), OFFSETS (début de chaque frame puis taille totale), FRAME_COUNT \
          et une fonction frame(i) qui retourne les octets d'une frame. La description du format natif \
          est recopiée en commentaire. Compilation vérifiée par les tests (cc -std=c99 -Wall -Wextra \
-         -Werror, c++ -std=c++17, rustc, python3)."
+         -Werror -pedantic, c++ -std=c++17, rustc, python3)."
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         base_exporter(machine, mode).is_some()

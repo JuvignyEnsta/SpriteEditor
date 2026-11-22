@@ -1037,6 +1037,8 @@ fn do_import(app: &mut EditorApp, st: &ImportState) -> Result<String, String> {
     };
     let sheet = app.doc.cursor.sprite.sheet;
     let index = p.sheets.get(sheet).map_or(0, |s| s.sprites.len());
+    // Identifiant stable inédit (référencé par les scènes).
+    sprite.id = p.next_sprite_id();
     if let Some(sh) = p.sheets.get_mut(sheet) {
         sh.sprites.push(sprite);
     }

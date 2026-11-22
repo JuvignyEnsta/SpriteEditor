@@ -20,11 +20,13 @@
   \item Rapporter fidèlement ce qui a été exécuté et ce qui ne l'a pas été.
 \end{enumerate}
 
-Le dépôt Git ne contient encore aucun commit (branche \code{master} vide) ;
-aucune convention de messages de commit ni de revue n'est donc établie. À
-défaut, un message court à l'impératif, en français, décrivant l'effet
-(\enquote{Ajoute l'export \dots}, \enquote{Corrige l'ordre des bits \dots}) est
-recommandé.
+L'historique Git compte trois commits à la date de cette mise à jour, un par
+étape : \enquote{Jalon 1 : éditeur de sprites rétro (noyau, profils, formats,
+GUI, CLI, manuels)}, \enquote{Spectrum : mode attributs (color clash) et damier
+8×8} et \enquote{Jalon 2 : scènes, nouveaux profils, générateurs de code,
+vérification en émulateur}. L'usage observé est donc un message en français,
+préfixé par le jalon ou le domaine (\enquote{Spectrum :}), suivi d'un résumé des
+effets ; aucune convention de revue n'est établie.
 
 \section{Conventions de code}
 \label{sec:conventions}
@@ -139,19 +141,24 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
 \label{sec:limitations}
 
 \begin{itemize}
-  \item cinq machines éditables (PC moderne, ZX Spectrum, C64 sprites
-    matériels, CPC modes 0/1/2, MSX1 sprites matériels) ; les autres familles du
-    cahier sont \enquote{prévues} et non éditables ;
-  \item pas de sprite composite ni de scène : pas de validation des limites
-    par ligne de balayage ni du nombre de sprites matériels, pas de color clash
-    avec un décor, contraintes de bloc évaluées pour un sprite aligné sur la
-    grille ;
-  \item pas d'agrandissement matériel (×2 C64/MSX) dans le modèle ; FLASH
-    Spectrum non géré ;
+  \item neuf machines éditables (PC moderne, ZX Spectrum, C64 sprites
+    matériels, CPC modes 0/1/2, MSX1 et TI-99/4A sprites matériels, MSX2
+    sprites mode~2, CPC Plus sprites ASIC, Amiga OCS/ECS sprites matériels) ;
+    les 17 autres familles du cahier sont \enquote{prévues} et non éditables, de
+    même que les modes logiciels CPC Plus, MSX2 et Amiga ;
+  \item scènes : pas de décor (donc pas de color clash avec un décor), pas de
+    multiplexage, partage des registres de couleur contrôlé seulement par
+    l'avertissement global \code{project.multiple-palettes} (pas de répartition
+    en paires Amiga), combinaison OU MSX2 (bit CC) et sprites attachés Amiga non
+    modélisés ; les contraintes de bloc d'un sprite seul restent évaluées pour
+    un sprite aligné sur la grille ;
+  \item pas d'agrandissement matériel (×2 C64/MSX) dans le modèle (le CPC Plus
+    le représente par trois modes) ; FLASH Spectrum non géré ;
   \item conversion sans rééchantillonnage du ratio de pixel ;
-  \item pas d'export de code source (Rust, C++, Python) ni de routine
-    assembleur ;
-  \item aucune vérification sur émulateur ou matériel réel ;
+  \item une seule routine assembleur (Z80 Spectrum, au caractère près en $x$,
+    au pixel près en $y$, masquée, sans découpage) ;
+  \item vérification en émulateur limitée à \code{zx-linear}, \code{zx-asm} et
+    \code{c64-raw} ; aucune vérification sur matériel réel ;
   \item interface uniquement en français, chaînes écrites en dur dans le code
     (pas de mécanisme d'internationalisation) ;
   \item pas d'intégration continue (section~\ref{sec:ci}).
@@ -186,7 +193,7 @@ documentation. Ceux qui suivent ont été \textbf{corrigés} dans le jalon~1
   \item documents de traçabilité, ADR et \fichier{README} : présents.
 \end{itemize}
 
-Restent ouverts :
+Restent ouverts (jalon~1) :
 
 \begin{enumerate}
   \item \textbf{Code de diagnostic inatteignable} :
@@ -197,46 +204,88 @@ Restent ouverts :
   \item \textbf{Règle non exercée} : \code{Constraint::ColorsPerBlock} (code
     \code{block.colors}) n'est utilisée par aucun profil ; elle servira aux
     modes 8×1 (MSX SCREEN~2, Thomson) et devra alors recevoir ses tests.
-  \item \textbf{Couleur transparente comme couleur de sprite MSX1} : le code
-    physique 0 (\enquote{transparent}) est accepté comme couleur de l'index 1,
-    ce qui rend le sprite invisible sans diagnostic.
   \item \textbf{\code{unreachable!} dans \fichier{app.rs}} : construction du
     projet par défaut (taille 32×32 toujours valide) ; à remplacer par une
     construction infaillible.
 \end{enumerate}
 
+Constatés pendant la rédaction du jalon~2 et \textbf{corrigés} dans la
+révision \code{752ddc0} : divergence entre le validateur MSX2 (codes
+matériels) et \code{msx2::encode\_colors} (index), qui compare désormais les
+codes ; avertissement du dialogue d'export calculé sur \code{has\_errors()} au
+lieu de \code{data\_errors()} ; clic sur un diagnostic de scène qui mettait en
+évidence une région en coordonnées de scène sur le canevas du sprite (il ouvre
+maintenant la fenêtre des scènes) ; commentaire de module de
+\fichier{project\_file.rs} resté en version~1 ; description de \code{zx-linear}
+qui affirmait \enquote{routine d'affichage non fournie}. La même révision
+réserve l'entrée transparente des palettes libres à l'import et à la
+conversion (\code{free\_palette}) et ajoute \code{project.multiple-palettes}.
+
+Constatés pendant la rédaction du manuel du jalon~2 et \textbf{corrigés}
+ensuite :
+\begin{itemize}
+  \item \textbf{identifiants de sprite dans l'application} : la création, la
+    duplication (\code{Document::insert\_new\_sprite}), l'ajout de planche et
+    l'import PNG attribuent désormais \code{Project::next\_sprite\_id()} ; un
+    sprite dupliqué ne garde plus l'identifiant de l'original (test
+    \code{new\_and\_duplicated\_sprites\_get\_fresh\_ids}) ;
+  \item \textbf{couleur transparente comme couleur de sprite MSX1/TI-99} :
+    avertissement \code{palette.invisible-colour} (test
+    \code{msx1\_transparent\_colour\_as\_sprite\_colour\_warns}) ;
+  \item commentaire de pile de \code{zx\_draw\_masked} (10~octets au plus),
+    liste des décodeurs inverses de \fichier{native/mod.rs}, description du
+    crate \crate{sprite-formats}, option \code{-pedantic} citée dans la
+    description des générateurs, commentaires de \fichier{sprite-verify/src/c64.rs} ;
+  \item en-tête de \fichier{verification.md}, légende et lignes M3/M13 de
+    \fichier{traceability.md}, titre d'ADR-001.
+\end{itemize}
+
+Restent ouverts (jalon~2) :
+
+\begin{enumerate}[resume]
+  \item \textbf{Test de migration sans fixture figé} :
+    \code{version\_1\_file\_is\_migrated} fabrique le fichier v1 à partir de la
+    sortie v2 courante (section~\ref{sec:migration}).
+  \item \textbf{Tests dépendant d'outils externes} : ils réussissent sans rien
+    vérifier si l'outil est absent, en l'indiquant seulement sur la sortie
+    d'erreur (section~\ref{sec:outils-externes}) ; un marquage
+    \code{\#[ignore]} ou un message de synthèse rendrait la situation visible.
+\end{enumerate}
+
 \section{Feuille de route}
 \label{sec:roadmap}
 
-Le prompt de lancement organise le travail en phases ; les phases 0 et 1
-(préparation, MVP PC moderne + Spectrum) et une partie de la phase 2 (C64,
-CPC, MSX1 avec exports vérifiés par vecteurs) sont réalisées. Restent, sans
-préjuger de leur ordre :
+Le prompt de lancement organise le travail en phases et jalons. Sont
+réalisés : le jalon~1 (préparation, MVP PC moderne + Spectrum, C64, CPC, MSX1
+avec exports vérifiés par vecteurs, mode attributs) et le \textbf{jalon~2} :
+CPC Plus/GX4000, MSX2, Amiga OCS/ECS et TI-99/4A ; scènes, identifiants stables
+et format v2 ; validation par ligne de balayage, du nombre de sprites et du
+clash composite ; générateurs C/C++, Rust et Python ; routine Z80 Spectrum ;
+vérification de \code{zx-linear}, \code{zx-asm} et \code{c64-raw} dans Fuse et
+VICE. Le \fichier{README.md} annonce pour le \textbf{jalon~3}, sans préjuger de
+l'ordre :
 
 \begin{description}[style=nextline]
-  \item[Phase 2 (suite)] profil \textbf{CPC Plus/GX4000} (sprites ASIC
-    16×16, 15 couleurs parmi 4096, agrandissement par sprite
-    \cite{arnold-v}) une fois les spécifications validées ; exemples de lecture
-    et d'affichage sur machine ; validation sur émulateur pour passer des
-    exporteurs à \code{EmulatorVerified}.
-  \item[Phase 3 : composition] \textbf{sprites composites} (superposition de
-    sprites matériels C64/MSX, paires attachées Amiga), \textbf{validation de
-    scène par ligne de balayage} (4 sprites/ligne TMS9918, multiplexage),
-    color clash avec le décor.
-  \item[Phase 3 : machines] SAM Coupé, ZX Spectrum Next, Oric, Thomson,
-    Enterprise, DAI, TI-99/4A (réutilisation du profil TMS9918), MSX2/2+/turbo~R,
-    Amiga OCS/ECS/AGA, Atari ST/STE/Falcon, Archimedes, PC MCGA/VGA ; plusieurs
+  \item[Vérification] instantanés de vérification pour Retro Virtual Machine
+    (CPC, CPC Plus, MSX), vérification manuelle puisque l'outil n'est pas
+    automatisable ; routines assembleur testées en émulateur.
+  \item[Génération de code] routines Z80 pour le CPC.
+  \item[Composition] combinaison OU des sprites MSX2 (bit CC) et sprites
+    attachés de l'Amiga (15 couleurs).
+  \item[Machines] SAM Coupé, ZX Spectrum Next, Thomson, Oric, Atari ST/STE,
+    Amiga AGA, PC MCGA/VGA, Archimedes ; encodeur YJK pour le MSX2+. Plusieurs
     exigent de nouvelles contraintes (cellules 8×1, attributs série Oric, YJK
     4×1, palettes par ligne).
-  \item[Phase 3 : génération de code] chargeurs Rust, C++ et Python et routines
-    assembleur, avec CPU, assembleur, registres, convention d'appel et tests de
-    compilation (\fichier{CLAUDE.md} §8).
-  \item[Outillage] tests sur émulateur, intégration continue
-    (section~\ref{sec:ci}), conversion des extraits de ce manuel en doctests,
-    tests de la CLI, benchmarks.
-  \item[Interface] internationalisation (extraction des chaînes françaises),
-    agrandissement matériel, rééchantillonnage optionnel du ratio de pixel.
+  \item[Interface] traduction de l'interface (extraction des chaînes
+    françaises).
 \end{description}
+
+Restent en outre, d'après ce manuel : la correction des écarts de la
+section~\ref{sec:ecarts} (en premier lieu les identifiants de sprite dans
+l'application), le contrôle des paires de sprites Amiga en scène, l'agrandissement matériel, le rééchantillonnage optionnel du
+ratio de pixel, l'intégration continue (section~\ref{sec:ci}), des tests de la
+CLI et de la fenêtre des scènes, la conversion des extraits de ce manuel en
+doctests et des benchmarks.
 
 \begin{remarque}
 \fichier{CLAUDE.md} rappelle de \enquote{ne pas confondre progression de la

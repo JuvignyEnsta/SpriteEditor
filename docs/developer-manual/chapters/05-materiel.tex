@@ -40,7 +40,7 @@ par une référence listée dans \fichier{docs/hardware/verification.md}
     \code{default\_size} & taille d'un nouveau sprite (doit satisfaire \code{size\_rule}) \\
     \code{grid} & pas de grille par défaut (blocs d'attributs le cas échéant) \\
     \code{constraints} & contraintes locales (\code{Constraint}) \\
-    \code{limits} & limites de sprites matériels (\code{HardwareLimits}), contexte de scène \\
+    \code{limits} & limites de sprites matériels (\code{HardwareLimits}), vérifiées par la validation de scène \\
     \code{default\_palette} & codes matériels de la palette proposée à la création \\
     \code{support} & niveau de prise en charge (\code{SupportLevel}) \\
     \code{notes} & hypothèses et remarques (français) \\
@@ -89,13 +89,33 @@ CPC) ; elles n'ont aucun effet sur les exports.
     compatible avec les deux valeurs de BRIGHT. Aucun profil actuel n'utilise
     \code{ColorsPerBlock} ; il est prévu pour les modes 8×1 (MSX SCREEN~2,
     Thomson, SAM MODE~2\dots) ;
+  \item \code{Constraint::ColorsPerSpriteLine \{max\}} (jalon~2, ADR-015) : au
+    plus \code{max} couleurs matérielles distinctes parmi les pixels opaques de
+    \emph{chaque ligne du sprite} (MSX2 mode~2 : \code{max = 1}). C'est une
+    contrainte \emph{du sprite}, pas des blocs de l'écran : deux sprites peuvent
+    avoir des couleurs différentes sur une même ligne d'écran.
+    \code{block\_issues} la traite avec des \enquote{blocs} de la largeur de la
+    frame et d'une ligne de haut (code \code{sprite.line.colors}) ;
+    \code{ModeProfile::attribute\_block()} et \code{screen\_constraint()}
+    l'ignorent, si bien qu'elle ne produit ni damier de blocs ni clash de
+    scène ;
   \item \code{HardwareLimits \{max\_sprites, max\_per\_line, uniform\_size,
-    notes\}} : \code{max\_sprites} et \code{max\_per\_line} ne concernent
-    qu'une \emph{scène} ; elles sont affichées (matrice, dialogue
-    \emph{Informations sur le mode}) mais \textbf{pas validées}.
-    \code{uniform\_size} (taille commune imposée par un réglage global, MSX1)
-    est vérifiée au niveau du projet (diagnostic \code{project.uniform-size}).
+    notes\}} : \code{max\_sprites} (sprites matériels simultanés sans
+    multiplexage) et \code{max\_per\_line} (\code{None} si aucune limite
+    inférieure à \code{max\_sprites}) ne concernent qu'une \emph{scène} ; depuis
+    le jalon~2 elles sont \textbf{validées} par \code{validate\_scene}
+    (section~\ref{sec:scene-validation}). \code{uniform\_size} (taille commune
+    imposée par un réglage global : TMS9918, V9938) est vérifiée au niveau du
+    projet (\code{project.uniform-size}) et de chaque scène
+    (\code{scene.uniform-size}).
 \end{itemize}
+
+\code{ModeProfile::attribute\_block()} renvoie la taille du bloc de la première
+contrainte de blocs de l'écran (\code{SpectrumAttributes} : 8×8 ;
+\code{ColorsPerBlock} : \code{block}) et \code{screen\_constraint()} la
+première contrainte qui n'est pas \code{ColorsPerSpriteLine}. Le test
+\code{attribute\_blocks} (\fichier{catalog.rs}) vérifie 8×8 pour le Spectrum et
+\code{None} pour \code{pc-modern/rgba32}.
 
 \subsection{Niveau de prise en charge}
 \label{sec:support-level}
@@ -118,7 +138,9 @@ construit la palette \enquote{Palette 1} à partir de
 \label{sec:catalogue}
 
 \fichier{catalog.rs} déclare le tableau constant \code{IMPLEMENTED} (PC moderne,
-ZX Spectrum, Commodore 64, Amstrad CPC, MSX1) ; \code{machines()} y ajoute, une
+ZX Spectrum, Commodore 64, Amstrad CPC, MSX1 et, depuis le jalon~2, TI-99/4A
+\code{ti99}, MSX2 \code{msx2}, CPC Plus/GX4000 \code{cpc-plus}, Amiga OCS/ECS
+\code{amiga-ocs}) ; \code{machines()} y ajoute, une
 seule fois (\code{OnceLock}), les familles \emph{prévues} de
 \code{profiles::planned::MACHINES}, transformées en \code{MachineProfile} sans
 mode (\code{modes: \&[]}) avec leurs \code{PlannedMode}. L'ordre du catalogue est
@@ -146,12 +168,35 @@ machine prévue est donc rejeté par le validateur avec
     \code{cpc/sw-mode0} & 16 \code{Free} / 27 & \code{Mask} & \code{Aligned} 2, 160×200 & pixel 2:1 \\
     \code{cpc/sw-mode1} & 4 \code{Free} / 27 & \code{Mask} & \code{Aligned} 4, 320×200 & --- \\
     \code{cpc/sw-mode2} & 2 \code{Free} / 27 & \code{Mask} & \code{Aligned} 8, 640×200 & pixel 1:2 \\
-    \code{msx1/hw-sprite} & 2 \code{Roles} / 16 & \code{Index(0)} & \code{OneOf} 8×8, 16×16 & 32 sprites, 4 par ligne \\
+    \code{msx1/hw-sprite} & 2 \code{Roles} / 16 & \code{Index(0)} & \code{OneOf} 8×8, 16×16 & 32 sprites, 4 par ligne, taille commune \\
+    \midrule
+    \multicolumn{5}{@{}l}{\emph{Jalon 2} (\code{cpc-plus/…-x$n$} = \code{cpc-plus/hw-sprite-x$n$})} \\
+    \code{ti99/hw-sprite} & \multicolumn{4}{l}{\code{ti99::MODES = msx1::MODES} (même VDP TMS9918A, mêmes règles)} \\
+    \code{msx2/hw-sprite-m2} & 16 \code{Free} / 512 & \code{Index(0)} & \code{OneOf} 8×8, 16×16 & \code{ColorsPerSpriteLine \{max: 1\}} ; 32 sprites, 8 par ligne, taille commune ; écran 256×212 \\
+    \code{cpc-plus/…-x1} & 16 \code{Roles} / 4096 & \code{Index(0)} & \code{Fixed} 16×16 & pixel 1:2 ; 16 sprites, pas de limite par ligne ; écran 640×200 \\
+    \code{cpc-plus/…-x2} & idem & idem & idem & pixel 1:1 ; écran 320×200 \\
+    \code{cpc-plus/…-x4} & idem & idem & idem & pixel 2:1 ; écran 160×200 \\
+    \code{amiga-ocs/hw-sprite} & 4 \code{Roles} / 4096 & \code{Index(0)} & \code{Aligned} 16, 16×256 & 8 sprites ; écran 320×256 \\
     \bottomrule
   \end{tabularx}
 \end{table}
 
-Tous ces modes sont au niveau \code{NativeExport}. Les rôles C64 sont
+Tous ces modes sont au niveau \code{NativeExport}. Les codes matériels des
+palettes \code{PhysicalPalette::Rgb} suivent la formule générale :
+\code{r <{}< 6 | g <{}< 3 | b} pour le V9938 (MSX2, 512 couleurs) et
+\code{r <{}< 8 | g <{}< 4 | b} pour l'ASIC du CPC Plus et l'Amiga (4096 couleurs).
+Le CPC Plus a un rôle \code{Transparent} suivi de 15 rôles \code{Shared} (les
+15 couleurs sont partagées par les 16 sprites) ; l'Amiga a
+\code{[Transparent, Shared, Shared, Shared]} (trois registres partagés par une
+paire de sprites, 17--19 pour les sprites 0/1). Les trois modes CPC Plus ont
+des données identiques et ne diffèrent que par l'agrandissement horizontal,
+donc par le ratio de pixel et par la largeur d'écran exprimée en pixels de
+sprite (640, 320 ou 160 pour 200 lignes : paramètre \code{screen\_width} de la
+fonction constante privée \code{mode()} de \fichier{profiles/cpcplus.rs}) ;
+\code{profiles::cpcplus::magnification\_register(mode)} renvoie la valeur du
+registre \code{\&6004 + 8n} (bits 3--2 : X, bits 1--0 : Y = ×1) :
+\hex{\&05}, \hex{\&09} et \hex{\&0D} pour \code{hw-sprite-x1/x2/x4},
+\code{None} pour un autre identifiant. Les rôles C64 sont
 \code{HIRES\_ROLES = [Transparent, PerSprite]} et
 \code{MULTI\_ROLES = [Transparent, Shared, PerSprite, Shared]} (index = valeur de
 la paire de bits : \code{\$D025}, \code{\$D027+n}, \code{\$D026}) ; le MSX1 utilise
@@ -190,7 +235,7 @@ endroit où la palette logique est interprétée.
   \centering
   \resizebox{\linewidth}{!}{\input{figures/fig-validate-classes.tex}}
   \caption[Types du validateur]{Résultats du validateur
-    (\fichier{validate.rs}) : rapport, diagnostics localisés, problèmes de bloc.}
+    (\fichier{validate.rs}, \fichier{scene.rs}) : rapport, diagnostics localisés, problèmes de bloc.}
   \label{fig:validate-classes}
 \end{figure}
 
@@ -207,7 +252,15 @@ procède ainsi :
   \item \code{validate\_sprite} pour chaque sprite (taille, couleurs propres),
     puis \code{validate\_frame} pour chacune de ses frames (masque ignoré,
     index hors palette, quantification et alpha en direct, contraintes de
-    bloc).
+    bloc et de ligne de sprite) ;
+  \item \code{scene::validate\_scene} pour chaque scène
+    (section~\ref{sec:scene-validation}) ;
+  \item si \code{limits.uniform\_size} : tailles des sprites du projet
+    (\code{project.uniform-size}) ;
+  \item si le mode est \code{SpriteKind::Hardware} et que les sprites
+    utilisent plus d'une palette logique : avertissement
+    \code{project.multiple-palettes} (le circuit n'a qu'un jeu de registres de
+    couleur ; les exports n'écrivent que la palette du premier sprite).
 \end{enumerate}
 
 Les diagnostics sont produits dans un ordre stable. Chaque
@@ -230,6 +283,7 @@ frame et par règle, avec le nombre de pixels et leur rectangle englobant.
   \code{project.structure} & erreur & \code{Project::check} échoue \\
   \code{project.unknown-mode} & erreur & machine/mode absents du catalogue (y compris familles prévues) \\
   \code{project.uniform-size} & erreur & tailles différentes alors que le matériel impose une taille commune (MSX1) \\
+  \code{project.multiple-palettes} & avertissement & mode à sprites matériels dont les sprites utilisent plus d'une palette logique \\
   \code{project.mode-not-editable} & erreur & mode trouvé mais \code{support} < \code{Editable} \\
   \code{palette.too-many} & erreur & plus d'entrées que \code{max\_entries} \\
   \code{palette.not-physical} & erreur & code absent de la palette physique \\
@@ -246,6 +300,16 @@ frame et par règle, avec le nombre de pixels et leur rectangle englobant.
   \code{spectrum.attr.colors} & erreur & plus de 2 couleurs opaques dans un bloc 8×8 \\
   \code{spectrum.attr.bright} & erreur & couleurs normales et brillantes (hors noir) mélangées dans un bloc \\
   \code{block.colors} & erreur & plus de \code{max} couleurs dans un bloc (\code{ColorsPerBlock}) \\
+  \code{sprite.line.colors} & erreur & plus de \code{max} couleurs sur une ligne du sprite (\code{ColorsPerSpriteLine}, MSX2) \\
+  \midrule
+  \multicolumn{3}{@{}l}{\emph{Codes de scène} (\fichier{scene.rs}, \code{location.scene} renseigné)} \\
+  \code{scene.missing-sprite} & erreur & aucun sprite ne porte l'identifiant du placement \\
+  \code{scene.missing-frame} & erreur & animation ou frame du placement inexistante \\
+  \code{scene.too-many-sprites} & erreur & placements visibles > \code{max\_sprites} \\
+  \code{scene.per-line} & erreur & plus de \code{max\_per\_line} sprites sur une suite de lignes (un diagnostic par bande) \\
+  \code{scene.uniform-size} & erreur & deux placements de tailles différentes alors que la taille est un réglage global \\
+  \code{scene.unaligned} & avertissement & placement non aligné sur les blocs d'attributs de l'écran \\
+  \code{scene.attr-clash} & erreur & bloc de l'écran non conforme sur l'image assemblée \\
   \bottomrule
 \end{longtable}
 
@@ -261,10 +325,12 @@ la luminosité est ensuite contrôlée sur les seules couleurs non noires
 (\code{code \& 7 != 0}).
 
 \begin{attention}[Hypothèse de placement]
-Les contraintes par bloc sont évaluées avec le sprite \textbf{aligné sur la
-grille des blocs} (coin supérieur gauche sur une frontière de bloc). Le
-placement non aligné et le \emph{color clash} avec le décor relèvent de la
-validation de scène, non implémentée (section~\ref{sec:roadmap}).
+Les contraintes par bloc de \code{validate\_frame} sont évaluées avec le sprite
+\textbf{aligné sur la grille des blocs} (coin supérieur gauche sur une frontière
+de bloc). Le placement non aligné et le \emph{color clash} entre sprites
+voisins relèvent de la validation de scène
+(section~\ref{sec:scene-validation}) ; le clash avec un \emph{décor} n'est pas
+vérifié, faute de notion de décor dans le modèle.
 \end{attention}
 
 Le test suivant illustre un cas négatif localisé (troisième couleur dans le bloc
@@ -291,12 +357,94 @@ exemple :
 
 \subsection{Règle d'export}
 
-Un projet comportant au moins un diagnostic de sévérité \code{Error} ne peut pas
-être exporté dans un format natif (\code{run\_export},
-section~\ref{sec:run-export}). Les encodeurs revérifient en outre leurs propres
-préconditions (largeur, index) et retournent
-\code{FormatError::NotCompliant} ou \code{Unsupported} : la validation n'est pas
-la seule barrière.
+Un projet comportant au moins une erreur \emph{de données} ne peut pas être
+exporté dans un format natif (\code{run\_export},
+section~\ref{sec:run-export}). Depuis le jalon~2, \code{Report::has\_errors()}
+compte toutes les erreurs, scènes comprises, tandis que
+\code{Report::data\_errors()} ne garde que les erreurs dont
+\code{location.scene} est \code{None} : une scène non conforme est signalée mais
+ne bloque pas l'export des sprites (test
+\code{scene\_errors\_do\_not\_block\_sprite\_export}). Les encodeurs
+revérifient en outre leurs propres préconditions (largeur, index, couleurs par
+ligne) et retournent \code{FormatError::NotCompliant} ou \code{Unsupported} :
+la validation n'est pas la seule barrière.
+
+\section{Validation de scène (\fichier{scene.rs})}
+\label{sec:scene-validation}
+
+\code{sprite\_hardware::scene::validate\_scene(project, index)} vérifie ce qui
+ne peut pas l'être sprite par sprite (ADR-014). Elle ne modifie rien, renvoie un
+\code{Vec<Diagnostic>} vide si la scène ou le mode n'existent pas, et localise
+chaque diagnostic par \code{Location::scene} (et \code{placement} pour un
+placement précis) ; les régions sont en \textbf{coordonnées de la scène}.
+\code{Location::describe} préfixe alors la description par
+\enquote{\texttt{scène « nom », placement n}}.
+
+\begin{figure}[p]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/fig-scene-validation.tex}}
+  \caption[Validation d'une scène]{Étapes de \code{validate\_scene}
+    (\fichier{crates/sprite-hardware/src/scene.rs}) et codes de diagnostic
+    produits.}
+  \label{fig:scene-validation}
+\end{figure}
+
+\begin{enumerate}
+  \item \textbf{Références.} Chaque placement est résolu par
+    \code{sprite\_by\_id}, puis \code{animations[anim].frames[frame]} ; un
+    placement invalide produit \code{scene.missing-sprite} ou
+    \code{scene.missing-frame} et n'est plus considéré. Un placement valide dont
+    le rectangle ne coupe pas la scène est ignoré (hors écran).
+  \item \textbf{Limites} (si \code{mode.limits} existe) :
+    \begin{itemize}
+      \item \code{scene.too-many-sprites} si le nombre de placements visibles
+        dépasse \code{max\_sprites} (un placement = un sprite matériel) ;
+      \item \code{scene.per-line} : pour chaque ligne $y$ de la scène, nombre
+        de rectangles qui la couvrent. Le matériel compte un sprite sur
+        \emph{toutes} les lignes de sa hauteur, pixels transparents compris.
+        Les lignes consécutives en dépassement forment une bande ; un diagnostic
+        par bande, avec le maximum atteint et la région
+        \code{(0, début, largeur de la scène, hauteur de la bande)} ;
+      \item \code{scene.uniform-size} si \code{uniform\_size} et qu'un
+        placement n'a pas la taille du premier (localisé sur ce placement).
+    \end{itemize}
+  \item \textbf{Écrans à attributs} (si \code{mode.attribute\_block()}
+    existe) : \code{scene.unaligned} (avertissement) pour chaque placement dont
+    $x$ ou $y$ n'est pas multiple de la taille du bloc ; puis
+    \code{composite\_clash} assemble l'image de la scène --- placements du
+    dernier au premier, seuls les pixels opaques, chaque couleur convertie en
+    code matériel par le \code{ColorContext} de son sprite --- dans une frame
+    masquée dont la palette est la liste des codes rencontrés, et lui applique
+    \code{block\_issues(mode.screen\_constraint(), \dots)} :
+    \code{scene.attr-clash} par bloc de l'écran non conforme.
+\end{enumerate}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Tests de la validation de scène (\fichier{crates/sprite-hardware/src/scene.rs}).}
+  \label{tab:scene-tests}
+  \begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    Test & Cas vérifié \\
+    \midrule
+    \code{msx1\_four\_per\_line\_ok\_five\_refused} & 4 sprites 16×16 sur les mêmes lignes : aucune erreur ; 5 sprites en $y$ = 10, 12, 14, 10, 20 : \code{scene.per-line}, région \code{Rect::new(0, 20, 256, 6)} (lignes 20 à 25, seules lignes couvertes par les cinq), \code{location.scene = Some(0)} \\
+    \code{c64\_total\_limit} & 9 placements C64 : \code{scene.too-many-sprites} ; pas de \code{scene.per-line} (limite par ligne \code{None}) \\
+    \code{missing\_references\_are\_reported} & identifiant 42 inexistant puis frame 3 inexistante : codes \code{scene.missing-sprite}, \code{scene.missing-frame} dans cet ordre \\
+    \code{spectrum\_composite\_clash\_and\_alignment} & deux sprites 16×16 rouge et vert côte à côte alignés : aucun diagnostic ; vert en $x = 12$ : \code{scene.unaligned} sans clash (2 couleurs) ; rouge en $x = -6$, vert en 12, jaune derrière en 8 : \code{scene.attr-clash} dans le bloc \code{Rect::new(8, 0, 8, 8)} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{remarque}[Ce que la validation de scène ne vérifie pas]
+Le partage des registres de couleur n'est contrôlé qu'au niveau du projet
+(\code{project.multiple-palettes}, un simple avertissement) ; la validation de
+scène ne vérifie pas la répartition en paires des sprites Amiga (trois
+registres par paire). Le multiplexage logiciel, la combinaison OU du MSX2, les sprites attachés Amiga,
+l'agrandissement matériel et le décor ne sont pas modélisés. Les priorités
+réelles entre sprites et écran (par exemple bordure > sprites > écran sur le
+CPC Plus) ne sont pas rendues : \code{render\_scene} dessine seulement les
+sprites sur un fond.
+\end{remarque}
 
 \section{Réparations du mode assisté}
 \label{sec:repair}
@@ -339,10 +487,12 @@ pixels transparents et les blocs non modifiés sont intacts ; tests unitaires
 pour la troisième couleur, la peinture au papier, BRIGHT et le noir neutre.
 
 \code{ModeProfile::attribute\_block()} donne la taille du bloc de la première
-contrainte locale ; l'application s'en sert pour le damier du fond (cases de
+contrainte de blocs de l'écran (\code{ColorsPerSpriteLine} exclue) ;
+l'application s'en sert pour le damier du fond (cases de
 8×8 sur Spectrum, réglables) et pour le voile alterné des blocs.
 
 \section{Réduction de couleurs}
+\label{sec:quantize}
 
 \code{quantize::median\_cut(colors, max)} implémente un \emph{median cut}
 pondéré et déterministe : on part d'une boîte contenant toutes les couleurs
@@ -351,6 +501,20 @@ récursivement la boîte divisible de plus grande étendue au niveau de sa médi
 pondérée, puis chaque boîte donne sa moyenne pondérée ; le résultat est trié
 (\code{to\_rgb24}). Il est utilisé par la conversion et par l'import PNG
 (\code{PaletteStrategy::Rebuild}).
+
+\code{quantize::free\_palette(physical, max\_entries, transparent, colors)}
+construit une palette \code{PaletteRule::Free} : \code{median\_cut} vers le
+nombre d'entrées disponibles, projection sur la palette physique
+(\code{nearest}), suppression des doublons en conservant l'ordre. Si le mode
+réserve une entrée transparente (\code{transparent = Some((index, code))},
+dérivé de \code{Transparency::Index}, par exemple l'entrée~0 du MSX2), cette
+entrée est retirée du budget (\code{max\_entries - 1}) puis réinsérée à sa
+place : aucune couleur de l'image ne peut y tomber, ce qui faisait auparavant
+disparaître des pixels. Elle est appelée par \code{convert::build\_palette}
+(règle \code{Free}) et par l'import PNG (\code{Rebuild} sur palette libre).
+Tests : \code{transparent\_entry\_is\_reserved} (\fichier{quantize.rs}) et
+\code{msx2\_rebuild\_keeps\_transparent\_entry} (\fichier{import.rs} : trois
+couleurs importées vers le MSX2 donnent quatre entrées et restent opaques).
 
 \section{Conversion entre machines}
 \label{sec:conversion}
@@ -404,7 +568,12 @@ jamais appliqués silencieusement}. Les clés entre crochets (\code{[zx-ula]},
 \code{[c64-vic]}, \code{[cpc-ga]}, \code{[tms9918]}, \code{[pc-modern]}) sont
 celles du champ \code{references} des profils. Date de la passe de
 vérification : 22 novembre 2026 ; méthode : recherche documentaire puis tests de
-conformité ; \textbf{aucune vérification sur émulateur ni sur matériel réel}.
+conformité. Depuis le jalon~2, la section \enquote{Vérifications en émulateur}
+du même fichier consigne les exports exécutés dans Fuse et VICE par
+\crate{sprite-verify} (section~\ref{sec:sprite-verify}) ;
+\textbf{aucune vérification sur matériel réel} n'a été faite. (L'en-tête de
+\fichier{verification.md} affirme encore qu'aucune vérification sur émulateur
+n'a été faite : voir section~\ref{sec:ecarts}.)
 
 \begin{table}[htbp]
   \centering
@@ -419,15 +588,30 @@ conformité ; \textbf{aucune vérification sur émulateur ni sur matériel réel
     \code{cpc-ga} & CPCWiki \cite{cpcwiki-display,cpcwiki-palette}, Wikipedia \cite{wiki-cpc} \\
     \code{tms9918} & MSX Red Book \cite{msx-redbook}, MSX Resource Center \cite{msxorg-screen}, Wikipedia \cite{wiki-tms9918} \\
     \code{pc-modern} & conventions logicielles (RGB565, RGB24, RGBA32, indexé 8 bits) \\
+    \midrule
+    \multicolumn{2}{@{}l}{\emph{Jalon 2}} \\
+    \code{tms9918} (TI-99/4A) & TI VDP Programmer's Guide \cite{ti-vdp} \\
+    \code{v9938} & V9938 Technical Data Book \cite{grauw-v9938}, MSX2 Technical Handbook \cite{msx2-th} (palette par défaut), code d'openMSX \cite{openmsx} (table de couleurs en 8×8, confiance moyenne) \\
+    \code{cpc-asic} & Arnold V Specs Revised \cite{arnold-v} \\
+    \code{amiga-hrm} & Amiga Hardware Reference Manual \cite{amiga-hrm}, AmigaOS Wiki \cite{amiga-hwsprites} \\
     \bottomrule
   \end{tabularx}
 \end{table}
 
-Les familles prévues (SAM Coupé, Spectrum Next, Oric, Thomson, Enterprise, DAI,
-TI-99/4A, CPC Plus, MSX2/2+/turbo R, Amiga, Atari, Archimedes, PC VGA) ont leurs
-sources consignées dans le même fichier (par exemple
-\cite{arnold-v,specnext-sprites,sam-techman,grauw-v9938,grauw-yjk,amiga-hwsprites})
-mais aucun profil éditable n'en dérive.
+Les familles encore prévues (SAM Coupé, Spectrum Next, Oric, Thomson,
+Enterprise, DAI, MSX2+/turbo R, Amiga AGA, Atari, Archimedes, PC VGA) et les
+modes logiciels prévus des machines du jalon~2 (\code{planned::CPC\_PLUS},
+\code{planned::MSX2}, \code{planned::AMIGA\_OCS} : modes logiciels, sprites
+attachés Amiga) ont leurs sources consignées dans le même fichier (par exemple
+\cite{specnext-sprites,sam-techman,grauw-yjk}) mais aucun profil éditable n'en
+dérive.
+
+\paragraph{Pièges documentaires relevés au jalon~2} (détaillés dans
+\fichier{verification.md}) : les documents TI numérotent les bits du poids fort
+(bit~0) au poids faible ; la lecture des seuls octets 0--7 de la table de
+couleurs MSX2 en 8×8 est déduite du code d'openMSX ; un commentaire de
+\code{struct spriteimage} du RKM Amiga inverse l'ordre des mots de contrôle, ce
+que contredisent le HRM et son propre exemple.
 
 La matrice \fichier{docs/hardware/support-matrix.md} et le tableau LaTeX du
 manuel utilisateur sont \textbf{générés} depuis le catalogue et le registre des
@@ -468,22 +652,38 @@ pas diverger du code.
     exprimable (par exemple attributs série Oric, contraintes par ligne), ajouter
     une variante à \code{Constraint} \emph{et} son traitement exhaustif dans
     \code{block\_issues} (\fichier{validate.rs}), \code{choose\_kept}
-    (\fichier{repair.rs}), \code{matrix.rs} et le dialogue d'informations de
-    \fichier{dialogs.rs} --- les \code{match} exhaustifs signalent à la
-    compilation chaque endroit à compléter.
+    (\fichier{repair.rs}), \code{ModeProfile::attribute\_block} (\fichier{model.rs}),
+    \code{matrix.rs} et le dialogue d'informations de \fichier{dialogs.rs} ---
+    les \code{match} exhaustifs signalent à la compilation chaque endroit à
+    compléter. \code{ModeProfile::screen\_constraint} utilise
+    \code{matches!} et n'est \emph{pas} signalé : décider explicitement si la
+    nouvelle contrainte porte sur les blocs de l'écran (clash de scène) ou sur
+    le sprite seul, comme \code{ColorsPerSpriteLine} (exemple : ajout de
+    \code{ColorsPerSpriteLine} au jalon~2, ADR-015). Renseigner
+    \code{HardwareLimits} (\code{max\_sprites}, \code{max\_per\_line},
+    \code{uniform\_size}) : la validation de scène l'exploite sans autre code.
+    Si la machine réutilise un circuit déjà décrit, réutiliser son tableau de
+    modes (\code{ti99::MODES = msx1::MODES}) et étendre \code{supports} des
+    exporteurs concernés (\code{msx1-patterns} accepte \code{ti99}).
   \item \textbf{Choisir honnêtement le niveau} \code{support} :
     \code{Editable} tant qu'aucun export natif n'est vérifié par vecteurs ;
-    \code{NativeExport} seulement avec un exporteur
+    \code{NativeExport} seulement avec un exporteur au moins
     \code{ExportStatus::TestedByVectors} (chapitre~\ref{chap:exports}). Le test
     \code{every\_editable\_mode\_has\_png\_and\_a\_native\_exporter} échoue si un
-    mode \code{NativeExport} n'a pas d'exporteur natif.
+    mode \code{NativeExport} n'a pas d'exporteur natif ; il exécute aussi les
+    générateurs de code, qui couvrent automatiquement le premier exporteur natif
+    du mode (section~\ref{sec:codegen}). Le statut
+    \code{EmulatorVerified} exige une vérification par \crate{sprite-verify}
+    (section~\ref{sec:sprite-verify}).
   \item \textbf{Écrire les tests} dans le module \code{\#[cfg(test)]} du profil
     et dans \fichier{validate.rs} : pour \emph{chaque} règle importante, un test
     positif (données conformes, aucun diagnostic d'erreur) et un test négatif
     (violation détectée avec le bon \code{code} et la bonne
     \code{location.region}). Le test \code{default\_palettes\_are\_consistent\_with\_modes}
     vérifie automatiquement \code{default\_size}, \code{default\_palette} et la
-    cohérence avec \code{PaletteRule}.
+    cohérence avec \code{PaletteRule}. Si le mode a des \code{limits}, ajouter
+    dans \fichier{scene.rs} un test de scène positif et négatif (comme
+    \code{msx1\_four\_per\_line\_ok\_five\_refused}).
   \item \textbf{Régénérer la matrice} : \code{make matrix} (ou
     \code{cargo run -p sprite-cli -- matrix \dots}) met à jour
     \fichier{docs/hardware/support-matrix.md} et

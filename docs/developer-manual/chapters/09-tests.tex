@@ -20,23 +20,28 @@ doctests (exemples de la documentation rustdoc exécutés par
     \toprule
     Cible & Tests & Résultat \\
     \midrule
-    \crate{sprite-core} (unitaires) & 54 & ok \\
-    \crate{sprite-hardware} (unitaires) & 31 & ok \\
-    \crate{sprite-render} (unitaires) & 4 & ok \\
-    \crate{sprite-formats} (unitaires) & 34 & ok \\
+    \crate{sprite-core} (unitaires) & 57 & ok \\
+    \crate{sprite-hardware} (unitaires) & 45 & ok \\
+    \crate{sprite-render} (unitaires) & 5 & ok \\
+    \crate{sprite-formats} (unitaires) & 48 & ok \\
     \crate{sprite-formats} (intégration \fichier{workflow.rs}) & 3 & ok \\
-    \crate{sprite-app} (binaire \code{sprite-editor}) & 2 & ok \\
+    \crate{sprite-app} (binaire \code{sprite-editor}) & 3 & ok \\
     \crate{sprite-cli} & 0 & --- \\
+    \crate{sprite-verify} (binaire, sans émulateur) & 4 & ok \\
     doctests \crate{sprite-core} & 4 & ok \\
     doctests \crate{sprite-formats} & 1 & ok \\
     \midrule
-    Total & 133 & 0 échec \\
+    Total & 170 & 0 échec \\
     \bottomrule
   \end{tabular}
 \end{table}
 
 Ces chiffres sont ceux d'une exécution réelle dans l'environnement de
-rédaction ; ils doivent être remesurés et non recopiés lors d'une mise à jour
+rédaction (jalon~1 : 133 tests ; jalon~2, révision \code{752ddc0} : 170), avec \code{cc}, \code{c++},
+\code{rustc}, \code{python3} et \code{sjasmplus} installés, de sorte que les
+tests qui en dépendent ont réellement compilé ou assemblé le code produit
+(section~\ref{sec:outils-externes}). Ils doivent être remesurés et non recopiés
+lors d'une mise à jour
 (\fichier{CLAUDE.md} §6 : \enquote{ne jamais écrire \enquote{tous les tests
 passent} sans les avoir exécutés}).
 
@@ -59,14 +64,17 @@ passent} sans les avoir exécutés}).
   Onion skin sans modification & \fichier{sprite-render/src/lib.rs} : \code{onion\_skin\_never\_modifies\_project} \\
   Undo/redo $\ge$ 32, séquence mixte & \fichier{history.rs} : \code{undo\_redo\_at\_least\_32\_mixed\_steps}, \code{capacity\_drops\_oldest}, \code{new\_edit\_clears\_redo\_and\_dirty\_tracking}, \code{cannot\_remove\_last\_frame} \\
   Invariants, bornes, états vides & \fichier{raster.rs} : \code{empty\_and\_mismatched\_sizes\_are\_rejected}, \code{set\_get\_and\_bounds} ; \fichier{project.rs} : \code{check\_detects\_size\_mismatch}, \code{check\_detects\_bad\_palette\_ref} ; \fichier{geom.rs} \\
-  Contraintes par bloc et palette & \fichier{validate.rs} (10) : \code{spectrum\_two\_colours\_per\_block\_ok}, \code{spectrum\_third\_colour\_is\_located\_in\_its\_block}, \code{spectrum\_bright\_mix\_detected\_but\_black\_is\_neutral}, \code{transparent\_pixels\_do\_not\_count}, \code{index\_out\_of\_range\_detected}, \code{c64\_size\_is\_fixed}, \code{direct\_mode\_rules}, \code{planned\_machine\_is\_rejected}\dots \\
-  Catalogue et profils & \fichier{catalog.rs} : \code{identifiers\_are\_unique}, \code{every\_inception\_family\_is\_listed}, \code{default\_palettes\_are\_consistent\_with\_modes} ; \fichier{model.rs}, \fichier{context.rs}, \fichier{profiles/spectrum.rs} \\
-  Réparation, quantification, conversion & \fichier{repair.rs} (4), \fichier{quantize.rs} (3), \fichier{convert.rs} : \code{rgba\_to\_spectrum\_keeps\_transparency\_and\_validates}, \code{cpc\_to\_rgba\_roundtrip\_is\_lossless}, \code{repair\_option\_fixes\_clash}, \code{planned\_target\_is\_refused} \\
-  Sérialisation, versions, erreurs & \fichier{raster.rs} : propriétés \code{roundtrip\_u32}, \code{roundtrip\_bool}, \code{corrupted\_json\_is\_rejected} ; \fichier{project\_file.rs} : \code{roundtrip\_preserves\_everything}, \code{future\_version\_is\_refused\_explicitly}, \code{foreign\_and\_corrupt\_files}, \code{atomic\_save\_and\_load} \\
-  Vecteurs binaires des encodeurs & \fichier{native/spectrum.rs}, \fichier{c64.rs}, \fichier{cpc.rs}, \fichier{msx1.rs}, \fichier{pc.rs} (chapitre~\ref{chap:exports}) \\
-  Pipeline d'export & \fichier{export.rs} : \code{every\_editable\_mode\_has\_png\_and\_a\_native\_exporter} (déterminisme), \code{native\_export\_refused\_when\_not\_compliant}, \code{incompatible\_exporter\_refused}, \code{c64\_export\_size} \\
+  Contraintes par bloc et palette & \fichier{validate.rs} (11) : \code{spectrum\_two\_colours\_per\_block\_ok}, \code{spectrum\_third\_colour\_is\_located\_in\_its\_block}, \code{spectrum\_bright\_mix\_detected\_but\_black\_is\_neutral}, \code{transparent\_pixels\_do\_not\_count}, \code{index\_out\_of\_range\_detected}, \code{c64\_size\_is\_fixed}, \code{direct\_mode\_rules}, \code{planned\_machine\_is\_rejected}, \code{msx1\_sprite\_size\_is\_global}\dots{} ; \fichier{clash.rs} (7, dont le test de propriété \code{always\_conformant\_and\_idempotent}) \\
+  Scènes (jalon~2) & \fichier{sprite-core/src/scene.rs} : \code{ids\_are\_stable\_and\_unique}, \code{scene\_serde\_roundtrip} ; \fichier{sprite-hardware/src/scene.rs} (4, tableau~\ref{tab:scene-tests}) ; \fichier{sprite-render} : \code{scene\_priority\_first\_placement\_in\_front} ; \fichier{export.rs} : \code{scene\_errors\_do\_not\_block\_sprite\_export} \\
+  Catalogue et profils & \fichier{catalog.rs} : \code{identifiers\_are\_unique}, \code{every\_inception\_family\_is\_listed}, \code{default\_palettes\_are\_consistent\_with\_modes}, \code{attribute\_blocks} ; \fichier{model.rs}, \fichier{context.rs}, \fichier{profiles/spectrum.rs} \\
+  Réparation, quantification, conversion & \fichier{repair.rs} (4), \fichier{quantize.rs} (4, dont \code{transparent\_entry\_is\_reserved}), \fichier{import.rs} : \code{msx2\_rebuild\_keeps\_transparent\_entry}, \fichier{convert.rs} : \code{rgba\_to\_spectrum\_keeps\_transparency\_and\_validates}, \code{cpc\_to\_rgba\_roundtrip\_is\_lossless}, \code{repair\_option\_fixes\_clash}, \code{planned\_target\_is\_refused} \\
+  Sérialisation, versions, erreurs & \fichier{raster.rs} : propriétés \code{roundtrip\_u32}, \code{roundtrip\_bool}, \code{corrupted\_json\_is\_rejected} ; \fichier{project\_file.rs} : \code{roundtrip\_preserves\_everything}, \code{version\_1\_file\_is\_migrated} (jalon~2), \code{future\_version\_is\_refused\_explicitly}, \code{foreign\_and\_corrupt\_files}, \code{atomic\_save\_and\_load} \\
+  Vecteurs binaires des encodeurs & \fichier{native/spectrum.rs}, \fichier{c64.rs}, \fichier{cpc.rs}, \fichier{msx1.rs}, \fichier{pc.rs} ; jalon~2 : \fichier{msx2.rs} (\code{reference\_vectors}, \code{two\_colours\_on\_a\_line\_refused\_but\_duplicate\_entries\_accepted}), \fichier{cpcplus.rs} (\code{reference\_vectors}), \fichier{amiga.rs} (\code{reference\_vector}, \code{ninth\_bits\_of\_positions}, \code{roundtrip\_random}) (chapitre~\ref{chap:exports}) \\
+  Pipeline d'export & \fichier{export.rs} : \code{every\_editable\_mode\_has\_png\_and\_a\_native\_exporter} (tous les exporteurs compatibles de chaque mode éditable, générateurs de code compris ; déterminisme), \code{native\_export\_refused\_when\_not\_compliant}, \code{incompatible\_exporter\_refused}, \code{c64\_export\_size}, \code{zx\_asm\_export\_assembles} \\
+  Code généré et assembleur (jalon~2) & \fichier{codegen.rs} : \code{c\_and\_cpp\_compile\_and\_return\_native\_bytes}, \code{rust\_compiles\_and\_python\_imports}, \code{identifiers\_are\_valid} ; \fichier{asm.rs} : \code{example\_assembles\_with\_sjasmplus} (outils externes, section~\ref{sec:outils-externes}) \\
+  Outil d'émulation (sans émulateur) & \fichier{sprite-verify} : \code{spectrum::tests::test\_project\_is\_compliant}, \code{classify\_fuse\_levels}, \code{c64::tests::prg\_layout}, \code{test\_project\_is\_compliant} \\
   Génériques & \fichier{atlas.rs} : \code{layout\_is\_stable\_and\_coordinates\_are\_minimal\_corners} ; \fichier{png\_io.rs} (2) ; \fichier{import.rs} (4) ; \fichier{matrix.rs} : \code{matrix\_mentions\_all\_machines} \\
-  Mode strict/assisté & \fichier{sprite-app/src/document.rs} : \code{strict\_mode\_rejects\_clash\_and\_assisted\_accepts}, \code{stroke\_is\_a\_single\_history\_step} \\
+  Modes strict, assisté, attributs & \fichier{sprite-app/src/document.rs} : \code{strict\_mode\_rejects\_clash\_and\_assisted\_accepts}, \code{clash\_mode\_keeps\_blocks\_conformant}, \code{stroke\_is\_a\_single\_history\_step} \\
   Parcours complet & \fichier{tests/workflow.rs} : \code{spectrum\_full\_workflow}, \code{pc\_modern\_workflow\_with\_alpha}, \code{conversion\_non\_regression\_palette\_and\_transparency} \\
   \bottomrule
 \end{longtable}
@@ -97,9 +105,12 @@ contre-exemple. Tests existants : \code{roundtrip\_u32} et
 \code{roundtrip\_bool} (\fichier{raster.rs}), \code{line\_endpoints\_and\_length}
 et \code{ellipse\_points\_unique\_and\_in\_box} (\fichier{shapes.rs}),
 \code{encode\_decode\_roundtrip} (\fichier{native/spectrum.rs}, frames conformes
-aléatoires avec masque aléatoire), \code{roundtrip} (\fichier{native/c64.rs}) et
+aléatoires avec masque aléatoire), \code{roundtrip} (\fichier{native/c64.rs}),
 \code{byte\_roundtrip} (\fichier{native/cpc.rs}, les 256 octets dans les trois
-modes).
+modes) et \code{always\_conformant\_and\_idempotent} (\fichier{clash.rs}). Les
+encodeurs du jalon~2 n'ont pas de test \code{proptest} : \code{msx2} et
+\code{cpcplus} vérifient l'aller-retour sur leur vecteur, \code{amiga} sur 20
+frames déterministes (\code{roundtrip\_random}).
 
 \begin{lstlisting}[language=Rust,caption={Test de propriété du codage des
   rasters (\fichier{crates/sprite-core/src/raster.rs}).},label={lst:proptest}]
@@ -139,25 +150,202 @@ Le fichier active \code{\#![allow(clippy::unwrap\_used)]} : l'option
 \code{\#[test]} mais pas les fonctions utilitaires d'un fichier de test
 d'intégration.
 
+\section{Vérification en émulateur : \crate{sprite-verify}}
+\label{sec:sprite-verify}
+
+Le crate outil \crate{sprite-verify} (ADR-017) exécute des exports natifs dans de
+vrais émulateurs et compare l'écran émulé, pixel par pixel, à un modèle de
+l'écran attendu calculé \emph{sans} l'émulateur. Il ne fait pas partie des tests
+par défaut, car il ouvre des fenêtres et exige une session graphique.
+
+\begin{lstlisting}[language=bash,caption={Lancement de la vérification en émulateur.},label={lst:verify-run}]
+cargo run -p sprite-verify -- spectrum   # Fuse
+cargo run -p sprite-verify -- c64        # VICE (multicolore puis haute résolution)
+cargo run -p sprite-verify               # « all » par défaut
+# résultats : target/verify/<machine>/ (sources, binaires, captures, rapport.txt)
+\end{lstlisting}
+
+Prérequis (commentaire de module de \fichier{main.rs}) : session X11,
+\code{sjasmplus}, \code{fuse-sdl} et le paquet \code{spectrum-roms}
+(\fichier{/usr/share/spectrum-roms/opense.rom}), \code{x64sc} avec les ROM du
+C64, ImageMagick (\code{import}) et \code{xwininfo}. Un outil ou la ROM
+manquants donnent une erreur explicite (\enquote{\texttt{outil manquant :
+\dots}}, \enquote{\texttt{ROM absente : \dots}}) et la vérification échoue.
+Code de sortie : 0 si toutes les vérifications demandées réussissent, 1 sinon,
+2 pour un argument inconnu.
+
+\begin{figure}[p]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/fig-emulator-pipeline.tex}}
+  \caption[Vérification en émulateur]{Séquence de \crate{sprite-verify} :
+    export, assemblage, exécution dans l'émulateur, capture et comparaison avec
+    un modèle indépendant (\fichier{crates/sprite-verify/src/}).}
+  \label{fig:emulator-pipeline}
+\end{figure}
+
+\subsection{Spectrum : \code{zx-linear} et \code{zx\_draw\_masked} dans Fuse}
+
+\fichier{spectrum.rs} :
+\begin{enumerate}
+  \item \code{test\_project()} : sprite 24×16 masqué ; chaque bloc 8×8 utilise
+    deux couleurs de même luminosité (paires \code{[2, 6]}, \code{[9, 14]},
+    \code{[4, 7]}, \code{[11, 13]}, \code{[0, 10]}, \code{[5, 3]}) ; un pixel
+    sur sept, en motif, est effacé. Le test unitaire
+    \code{test\_project\_is\_compliant} garantit qu'il est conforme ;
+  \item export \code{zx-linear} (masqué) puis
+    \code{zx\_example\_program("sprite.zxs", "verif.sna", 3, 16, POSITIONS)}
+    avec \code{POSITIONS = [(16, 2), (101, 20)]} : une position alignée et une
+    position au pixel près en $y$ (101 n'est pas multiple de 8) ; assemblage par
+    \code{sjasmplus -{}-nologo verif.asm} ;
+  \item \code{expected\_screen} : modèle de l'écran après le programme --- fond
+    \hex{0xAA}/\hex{0x55}, attributs \hex{0x38}, puis pour chaque position
+    \code{(écran AND masque) OR graphique} et les attributs du sprite à partir
+    de la ligne d'attributs $y/8$. Ce modèle est \textbf{linéaire}
+    (\code{y·32 + x\_octet}) : il ne réutilise ni le calcul d'adresse
+    entrelacé, ni le code Z80, ce qui permet de détecter une erreur de
+    \code{zx\_scr\_addr}. Un contrôle préalable compare aussi, à la première
+    position, la couleur de chaque pixel opaque du dessin à celle du modèle
+    (\enquote{\texttt{contrôle dessin ↔ données exportées}}) ;
+  \item \code{fuse-sdl -{}-no-sound -{}-machine 48} \code{-{}-rom-48}
+    \fichier{/usr/share/}\allowbreak\fichier{spectrum-roms/opense.rom}
+    \code{-{}-snapshot verif.sna}, attente de 4~s,
+    capture de la fenêtre (\code{capture\_window}) : \code{xwininfo -root
+    -tree} trouve la fenêtre de classe \code{fuse-sdl}, \code{xwininfo -id}
+    donne sa position et sa taille, puis \code{import -window root -crop
+    LxH+X+Y} découpe l'écran (la fenêtre SDL n'étant pas lisible directement) ;
+    l'émulateur est ensuite arrêté (\code{kill}) ;
+  \item comparaison des 256×192 pixels : le facteur d'agrandissement est
+    \code{largeur / 320}, la bordure mesure 32×24 pixels non agrandis, chaque
+    pixel est échantillonné en son centre et classé par \code{classify}
+    (composante allumée au-dessus de \hex{0x60} ; BRIGHT si le maximum atteint
+    \hex{0xE8} ; niveaux Fuse d'environ \hex{0xC5} et \hex{0xFF}, test
+    \code{classify\_fuse\_levels}) ; le noir normal et le noir brillant sont
+    confondus. Les images \fichier{attendu.png} et \fichier{differences.png} sont
+    écrites à côté de la capture.
+\end{enumerate}
+
+\subsection{C64 : \code{c64-raw} dans VICE}
+
+\fichier{c64.rs}, pour le mode multicolore puis le mode haute résolution :
+\begin{enumerate}
+  \item \code{test\_project(multicolore)} : sprite 12×21 (ou 24×21) dont la
+    palette est imposée à \code{[0, 2, 5, 7]} (ou \code{[0, 5]}), pixels
+    \code{((x + 2y) mod 5) mod n} ;
+  \item \code{build\_prg(bloc, multicolore)} : programme chargé en \hex{\$0801},
+    ligne BASIC \code{10 SYS2061} (lien \hex{\$080B}, jeton \hex{\$9E}), chargeur
+    6502 \textbf{assemblé à la main} en Rust (octets commentés : \code{SEI},
+    pointeur du sprite~0 en \hex{\$07F8} = 128, position \hex{\$D000}/\hex{\$D001}
+    = (160, 150), \hex{\$D010}, \hex{\$D017}, \hex{\$D01D}, bordure et fond à~0,
+    couleurs \hex{\$D027}, \hex{\$D025}, \hex{\$D026}, mode \hex{\$D01C}, activation
+    \hex{\$D015}, \code{JMP} sur place), remplissage jusqu'à \hex{\$2000} puis le
+    bloc de 64 octets (test \code{prg\_layout}) ;
+  \item \code{x64sc -default -warp -sounddev dummy -autostartprgmode 1
+    -VICIIextpal -VICIIpalette pepto-pal.vpl -VICIIfilter 0 -limitcycles 8000000
+    -exitscreenshot cap.png -autostart verif.prg} : VICE démarre le programme,
+    s'arrête à la limite de cycles et écrit la capture ; son code de sortie
+    (non nul dans ce cas) est ignoré, seule la présence de la capture compte ;
+  \item localisation du sprite (boîte englobante des pixels proches de ses
+    couleurs), recalage sur le premier pixel opaque attendu, classement de chaque
+    pixel par la couleur la plus proche de la palette Pepto du profil
+    (\code{profiles::c64::PALETTE}), comparaison des 21 lignes (deux pixels écran
+    par pixel logique en multicolore) ; la boîte doit en outre tenir dans 24×21.
+\end{enumerate}
+
+\subsection{Résultats et enseignements}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Résultats consignés dans \fichier{docs/hardware/verification.md}
+    (section \enquote{Vérifications en émulateur}, 22 novembre 2026).}
+  \label{tab:emu-results}
+  \small
+  \begin{tabularx}{\linewidth}{@{}lXl@{}}
+    \toprule
+    Export & Émulateur et méthode & Résultat \\
+    \midrule
+    \code{zx-linear} + \code{zx\_draw\_masked} (\code{zx-asm}) & Fuse 1.6.0 \cite{fuse}, machine 48K, ROM libre OpenSE ; sjasmplus 1.21 ; capture X11 ; 256×192 pixels & 0 pixel différent \\
+    \code{c64-raw} haute résolution et multicolore & VICE 3.7.1 \cite{vice} (\code{x64sc}), palette externe Pepto, filtre CRT désactivé & 0 écart dans les deux modes \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Ce manuel reprend ces résultats sans avoir relancé l'outil (qui ouvre des
+fenêtres d'émulateur). Les difficultés rencontrées, et leur solution dans le
+code, sont à connaître avant d'étendre l'outil :
+
+\begin{description}[style=nextline]
+  \item[Fuse sans ROM 48K] sans \fichier{48.rom}, Fuse ouvre une boîte de
+    dialogue modale et attend : la capture montre alors le dialogue. L'outil
+    passe explicitement la ROM libre OpenSE (\code{-{}-rom-48
+    /usr/share/spectrum-roms/opense.rom}) et vérifie sa présence avant de lancer
+    l'émulateur.
+  \item[Démarrage automatique de VICE] le démarrage par disquette virtuelle
+    exige les ROM du lecteur 1541, absentes : l'outil utilise le mode
+    \enquote{injection} en mémoire (\code{-autostartprgmode 1}).
+  \item[Palette de VICE] la palette interne par défaut de VICE n'est pas la
+    palette Pepto du profil, et le filtre CRT mélange les couleurs : l'outil
+    force la palette externe \fichier{pepto-pal.vpl} (\code{-VICIIextpal
+    -VICIIpalette}) et \code{-VICIIfilter 0}, si bien que la capture contient
+    exactement les couleurs du profil.
+  \item[Défaut du programme d'exemple] la première exécution dans Fuse a révélé
+    que le registre \code{E} n'était pas initialisé dans le programme d'exemple
+    (section~\ref{sec:asm}) ; ni l'assemblage ni les tests unitaires ne le
+    voyaient.
+\end{description}
+
+\subsection{Ajouter une vérification}
+
+Pour une nouvelle machine : écrire un module
+\fichier{crates/sprite-verify/src/<machine>.rs} exposant
+\code{run() -> Result<Outcome, String>} et le brancher dans \code{main}
+(argument et \enquote{all}) ; fournir un \code{test\_project} conforme
+(avec son test unitaire), un programme minimal qui affiche l'export, un
+lancement non interactif de l'émulateur avec capture, et un \textbf{modèle de
+l'écran attendu indépendant} du code testé (ni l'encodeur, ni la routine
+assembleur, ni le calcul d'adresse de l'écran) ; vérifier d'abord les outils
+et ROM (\code{has}) ; écrire les captures et images de différences dans
+\code{work\_dir(nom)}. Après 0 écart, passer le statut de l'exporteur à
+\code{EmulatorVerified}, compléter \fichier{verification.md} (émulateur,
+version, date, méthode) et le commentaire de module de \fichier{export.rs}.
+
 \section{Ce qui n'est pas vérifié}
 \label{sec:non-verifie}
 
 \begin{attention}[Niveau de vérification atteint]
 \begin{itemize}
-  \item \textbf{aucune validation sur émulateur ni sur matériel réel} : aucun
-    exporteur n'a le statut \code{EmulatorVerified} ou \code{HardwareVerified} ;
-    la conformité repose sur la documentation, les vecteurs calculés à la main
-    et les décodeurs inverses ;
+  \item \textbf{aucune validation sur matériel réel} ;
+  \item \textbf{émulateur} : seuls \code{zx-linear}, \code{zx-asm} (Fuse) et
+    \code{c64-raw} (VICE) sont vérifiés, sur \emph{un} projet de test chacun
+    (sprite Spectrum 24×16 masqué à deux positions ; sprite C64 haute résolution
+    et multicolore, une frame, sprite~0, sans agrandissement). \code{zx-scr},
+    \code{cpc-linear}, \code{cpcplus-asic}, \code{msx1-patterns} (MSX1 et
+    TI-99/4A), \code{msx2-sprites}, \code{amiga-sprite} et \code{pc-raw} reposent
+    sur la documentation, les vecteurs calculés à la main et les décodeurs
+    inverses. Retro Virtual Machine, installé, n'est pas automatisable en ligne
+    de commande ; MAME n'a pas les ROM nécessaires dans l'environnement ;
+  \item le résultat de \crate{sprite-verify} n'est pas rejoué automatiquement :
+    l'outil exige une session X11 et n'est pas lancé par \code{cargo test} ; le
+    statut \code{EmulatorVerified} vaut pour la version des encodeurs vérifiée
+    le 22 novembre 2026 ;
   \item l'exporteur \code{pc-raw} n'a pas de décodeur inverse
     (vecteurs seulement) ; l'exporteur CPC n'a qu'un décodeur d'octet
     (\code{decode\_byte}), pas de décodeur de frame ;
-  \item aucune routine d'affichage (assembleur) n'est fournie : la
-    \emph{lecture} des données exportées par un programme sur la machine n'est
-    pas testée ;
-  \item les limites par ligne de balayage et le nombre de sprites matériels ne
-    sont pas validés (pas de notion de scène) ;
+  \item routines d'affichage : seule la routine Z80 du Spectrum existe ; la
+    lecture des données exportées par un programme n'est pas testée pour les
+    autres machines. Les générateurs de code sont testés en \emph{compilation}
+    et en \emph{contenu} (octets identiques aux données natives), pas en usage
+    sur la machine cible ;
+  \item le partage des registres de couleur n'est contrôlé que globalement
+    (avertissement \code{project.multiple-palettes} si les sprites d'un mode
+    matériel utilisent plusieurs palettes) ; la validation de scène ne vérifie
+    ni la répartition en paires des sprites Amiga, ni la combinaison OU MSX2,
+    les sprites attachés, l'agrandissement matériel ou le multiplexage ;
+  \item les tests qui appellent un outil externe absent passent sans rien
+    vérifier (section~\ref{sec:outils-externes}) ;
   \item l'interface graphique n'a pas de tests automatisés (hors
-    \fichier{document.rs}) ; \crate{sprite-cli} n'a pas de test ;
+    \fichier{document.rs}) ; en particulier la fenêtre des scènes
+    (\fichier{scene\_view.rs}) n'est pas testée ; \crate{sprite-cli} n'a pas
+    de test ;
   \item il n'y a pas de tests de performance ni de benchmarks ;
   \item les valeurs RGB des palettes sont des approximations d'affichage
     (sans effet sur les exports).
@@ -235,7 +423,19 @@ avec une image TeX Live ; elle n'est pas proposée ici faute d'avoir été test�
   \item \textbf{lecture} : \code{update} clone l'animation courante à chaque
     image pendant la lecture (pour fournir \code{frame\_duration} au lecteur) ;
     coût proportionnel à la taille de l'animation, à surveiller pour de très
-    longues animations.
+    longues animations ;
+  \item \textbf{fenêtre des scènes} : à chaque image où elle est ouverte,
+    \code{scene\_preview} clone le projet entier pour y placer le brouillon,
+    même quand la texture est en cache, et \code{validate\_scene} est appelée
+    deux fois (brouillon pour les surimpressions, état enregistré pour la
+    liste) ; chaque enregistrement du brouillon stocke deux copies complètes du
+    projet dans l'historique (\code{Edit::Project}). Coûts proportionnels à la
+    taille du projet, non mesurés ;
+  \item \textbf{validation par ligne} : \code{per\_line} parcourt toutes les
+    lignes de la scène et, pour chacune, tous les placements
+    ($O(\mathit{hauteur} \times \mathit{placements})$) ; le clash composite
+    peint chaque pixel opaque de chaque placement dans une frame de la taille de
+    la scène.
 \end{itemize}
 
 Aucune mesure de performance n'a été réalisée ; toute optimisation doit être
@@ -267,6 +467,12 @@ mesurée).
   pixels magenta dans le canevas & index hors palette ou code inconnu (\code{INVALID\_COLOR}) ; diagnostic \code{frame.index-range} ou \code{palette.not-physical} \\
   le canevas ne se rafraîchit pas après une modification & la modification n'est pas passée par \code{Document} (pas d'incrément de \code{revision}) \\
   trait refusé sans raison apparente & mode strict : le message de \code{StrokeOutcome::Rejected} donne la première nouvelle erreur ; basculer en mode assisté pour inspecter \\
+  \code{sprite-verify spectrum} : capture montrant un dialogue de Fuse & ROM 48K introuvable : vérifier \fichier{/usr/share/spectrum-roms/opense.rom} (paquet \code{spectrum-roms}) \\
+  \code{sprite-verify} : \enquote{fenêtre fuse-sdl introuvable} & pas de session X11 accessible, ou Fuse trop lent à démarrer (attente fixe de 4~s) \\
+  \code{sprite-verify c64} : \enquote{capture absente} & ROM du C64 absentes, ou \code{-autostartprgmode} modifié (le mode disquette exige les ROM du 1541) \\
+  \code{sprite-verify c64} : écarts de couleur sur tout le sprite & palette externe Pepto non chargée (\fichier{pepto-pal.vpl} absent de l'installation de VICE) ou filtre CRT actif \\
+  export natif réussi alors que \code{validate} signale des erreurs & normal si toutes les erreurs portent sur des scènes (\code{Report::data\_errors}) \\
+  scène : \code{scene.missing-sprite} & le sprite référencé a été supprimé : choisir un autre sprite pour le placement ou le retirer \\
   \code{latexmk} échoue (manuel) & lire \fichier{main.log} ; caractères Unicode hors liste \code{literate} des listings ; \code{biber} absent \\
   \bottomrule
 \end{longtable}

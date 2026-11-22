@@ -359,9 +359,10 @@ impl EditorApp {
 
     fn add_sheet(&mut self) {
         let n = self.doc.project.sheets.len();
-        let Some(sprite) = self.new_sprite_for_mode("sprite1".into()) else {
+        let Some(mut sprite) = self.new_sprite_for_mode("sprite1".into()) else {
             return;
         };
+        sprite.id = self.doc.project.next_sprite_id();
         let sheet = Sheet {
             name: format!("Planche {}", n + 1),
             sprites: vec![sprite],
@@ -391,15 +392,7 @@ impl EditorApp {
         let Some(sprite) = self.new_sprite_for_mode(format!("sprite{}", n + 1)) else {
             return;
         };
-        if self
-            .doc
-            .execute(Edit::InsertSprite {
-                sheet,
-                index: n,
-                sprite: Box::new(sprite),
-            })
-            .is_ok()
-        {
+        if self.doc.insert_new_sprite(sheet, n, sprite).is_ok() {
             self.doc.cursor.sprite = SpriteRef::new(sheet, n);
             self.doc.cursor.anim = 0;
             self.doc.cursor.frame = 0;
@@ -412,15 +405,7 @@ impl EditorApp {
             return;
         };
         s.name.push_str(" (copie)");
-        if self
-            .doc
-            .execute(Edit::InsertSprite {
-                sheet: r.sheet,
-                index: r.sprite + 1,
-                sprite: Box::new(s),
-            })
-            .is_ok()
-        {
+        if self.doc.insert_new_sprite(r.sheet, r.sprite + 1, s).is_ok() {
             self.doc.cursor.sprite.sprite += 1;
         }
     }

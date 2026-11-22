@@ -1,4 +1,5 @@
-//! Vérification C64 : `c64-raw` (sprite multicolore) dans VICE.
+//! Vérification C64 : `c64-raw` (sprites haute résolution et multicolore)
+//! dans VICE.
 //!
 //! Le programme `.prg` contient une ligne BASIC `10 SYS2061`, un chargeur
 //! 6502 (assemblé à la main ci-dessous, octets commentés) et le bloc de 64
@@ -92,8 +93,8 @@ pub fn build_prg(block: &[u8; 64], multicolor: bool) -> Vec<u8> {
 
 /// Index de la couleur VICE la plus proche, parmi les couleurs utilisées.
 fn classify(c: Rgba8, candidates: &[u32]) -> u32 {
-    // Comparaison avec la palette « Pepto » du profil ; VICE utilise une
-    // palette voisine : seules des couleurs très distinctes sont employées.
+    // VICE est lancé avec la palette externe « Pepto », identique à celle du
+    // profil : la couleur la plus proche est exacte.
     candidates
         .iter()
         .copied()
