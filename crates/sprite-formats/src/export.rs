@@ -21,17 +21,18 @@
 //! comparaison octet par octet de l'écran MODE 4 et de la CLUT) ;
 //! `amiga-sprite` (FS-UAE 3.0.3, A500 + Kickstart 1.3, sprites simples et
 //! attachés) ; `atari-planar` et `atari-asm` (Hatari 2.4.1, ST et STE) ;
-//! `next-sprites` et `next-nex` (CSpect 4.5.1). Relancer `cargo run -p sprite-verify` après toute
+//! `next-sprites` et `next-nex` (CSpect 4.5.1) ; `thomson-linear` et
+//! `thomson-asm` (dcmoto 2026.01.14 sous wine, MO5, TO7/70, TO8). Relancer `cargo run -p sprite-verify` après toute
 //! modification de ces encodeurs.
 
 use crate::atlas::{self, AtlasOptions};
 use crate::error::FormatError;
 use crate::native::{
     ScopedFrame, amiga, atari, c64, cpc, cpcplus, hex, msx1, msx2, next, pc, sam, sanitize,
-    scoped_frames, spectrum,
+    scoped_frames, spectrum, thomson,
 };
 use crate::png_io::encode_png;
-use sprite_core::{Project, SpriteRef, Transparency};
+use sprite_core::{HwColor, Project, SpriteRef, Transparency};
 use sprite_hardware::catalog::find_mode;
 use sprite_hardware::model::{ModeProfile, PhysicalPalette};
 use sprite_hardware::validate::validate_project;
@@ -188,6 +189,8 @@ static EXPORTERS: &[&dyn Exporter] = &[
     &AtariAsm,
     &NextSprites,
     &NextNex,
+    &ThomsonLinear,
+    &ThomsonAsm,
     &Msx1Patterns,
     &MSX1_ROM,
     &Msx2Sprites,
@@ -1213,6 +1216,210 @@ pub static MSX1_ROM: MsxRom = MsxRom(false);
 /// Cartouche MSX2.
 pub static MSX2_ROM: MsxRom = MsxRom(true);
 
+/// Format, cible et réglages TO8 d'un mode Thomson.
+fn thomson_setup(
+    machine: &str,
+    mode: &str,
+) -> Option<(thomson::Format, crate::asm::ThomsonTarget, Option<u8>)> {
+    use crate::asm::ThomsonTarget::{Mo5, To};
+    use thomson::{AttrLayout, Format};
+    Some(match (machine, mode) {
+        ("thomson-mo5", "sw-attr8x1") => (Format::Attr(AttrLayout::Mo5), Mo5, None),
+        ("thomson-to7", "sw-attr8x1-to770") => (Format::Attr(AttrLayout::To770), To, None),
+        ("thomson-to7", "sw-attr8x1-to7") => (Format::Attr(AttrLayout::To7), To, None),
+        ("thomson-to8", "sw-attr8x1") => (Format::Attr(AttrLayout::To770), To, Some(0x00)),
+        ("thomson-to8", "sw-bitmap4") => (Format::Bitmap4, To, Some(0x21)),
+        ("thomson-to8", "sw-bitmap16") => (Format::Bitmap16, To, Some(0x7B)),
+        _ => return None,
+    })
+}
+
+/// Palette EF9369 (TO8) : deux octets par entrée.
+fn ef9369_palette(codes: &[HwColor]) -> Vec<u8> {
+    codes
+        .iter()
+        .flat_map(|c| sprite_hardware::profiles::thomson::ef9369_bytes(c.0))
+        .collect()
+}
+
+/// Thomson : sprite masqué (banques forme et couleur) et palette TO8.
+pub struct ThomsonLinear;
+
+impl Exporter for ThomsonLinear {
+    fn id(&self) -> &'static str {
+        "thomson-linear"
+    }
+    fn name(&self) -> &'static str {
+        "Thomson MO5/TO7/TO8 : sprite masqué (forme + couleur), palette TO8"
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::EmulatorVerified
+    }
+    fn status_for(&self, _machine: &str, mode: &str) -> ExportStatus {
+        // TO7 d'origine (8 couleurs) non exécuté dans dcmoto : la cartouche
+        // n'y démarre qu'après une touche du menu.
+        if mode == "sw-attr8x1-to7" {
+            ExportStatus::TestedByVectors
+        } else {
+            ExportStatus::EmulatorVerified
+        }
+    }
+    fn description(&self) -> &'static str {
+        "Par frame, ligne par ligne. Attributs 8×1 : par octet d'écran, masque (1 = transparent), forme, \
+         couleur, conserver ; banque forme : écran = (écran AND masque) OR forme ; banque couleur, si \
+         masque ≠ $FF : écran = (écran AND conserver) OR couleur (octet couleur MO5 : forme << 4 | fond ; \
+         TO7/70 et TO8 : /P fond, /P forme, BVR forme, BVR fond). Bitmap 4 (TO8 $21) : masque, forme, \
+         couleur. Bitmap 16 (TO8 $7B) : par groupe de 4 pixels, masque forme, forme, masque couleur, \
+         couleur. Fichier .pal (TO8) : 2 octets par registre ((V << 4) | R, puis B) à écrire dans $E7DA \
+         après $E7DB = 0. Bit 7 = pixel de gauche ; 40 octets par ligne. Vérifié dans dcmoto 2026.01.14 \
+         (MO5, TO7/70, TO8 en attributs, bitmap 4 et bitmap 16) ; TO7 8 couleurs par vecteurs."
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        thomson_setup(machine, mode).is_some()
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        let (format, _, to8) = thomson_setup(ctx.machine.id, ctx.mode.id)
+            .ok_or_else(|| FormatError::Unsupported("mode Thomson inconnu".into()))?;
+        let mut files = Vec::new();
+        let mut manifest = Vec::new();
+        let mut records = Vec::new();
+        for &sref in &ctx.sprites {
+            let sprite = ctx.project.sprite(sref)?;
+            let frames = scoped_frames(ctx.project, &[sref]);
+            let units = sprite.size.width / format.pixels_per_unit();
+            let len = units as usize * sprite.size.height as usize * format.stride();
+            let mut bytes = Vec::new();
+            for f in &frames {
+                bytes.extend(thomson::encode_frame(
+                    f.frame,
+                    format,
+                    ctx.mode.transparency,
+                )?);
+            }
+            let name = format!("{}_{}.thm", ctx.base, sanitize(&sprite.name));
+            manifest.push(format!(
+                "{name} : « {} » {}×{}, {units} unité(s) de {} pixels par ligne, {} octets par unité, {len} octets par frame",
+                sprite.name,
+                sprite.size.width,
+                sprite.size.height,
+                format.pixels_per_unit(),
+                format.stride()
+            ));
+            records.push((name.clone(), offsets(frames.iter().map(|_| len))));
+            files.push(OutputFile { name, bytes });
+        }
+        if let (Some(mode_reg), Some(sprite)) = (
+            to8,
+            ctx.sprites
+                .first()
+                .and_then(|r| ctx.project.sprite(*r).ok()),
+        ) {
+            let cc = ColorContext::for_sprite(ctx.mode, ctx.project, sprite);
+            files.push(OutputFile {
+                name: format!("{}.pal", ctx.base),
+                bytes: ef9369_palette(&cc.codes),
+            });
+            manifest.push(format!(
+                "Palette TO8 (premier sprite) : .pal, {} registres ; mode vidéo $E7DC = ${mode_reg:02X}.",
+                cc.codes.len()
+            ));
+        }
+        Ok(ExportOutput {
+            files,
+            manifest,
+            records,
+        })
+    }
+}
+
+/// Thomson : routine 6809 + programme d'exemple en cartouche.
+pub struct ThomsonAsm;
+
+impl Exporter for ThomsonAsm {
+    fn id(&self) -> &'static str {
+        "thomson-asm"
+    }
+    fn name(&self) -> &'static str {
+        "Thomson MO5/TO7/TO8 : routine 6809 d'affichage masqué (vasm) + cartouche d'exemple"
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::EmulatorVerified
+    }
+    fn status_for(&self, _machine: &str, mode: &str) -> ExportStatus {
+        // TO7 d'origine (8 couleurs) non exécuté dans dcmoto : la cartouche
+        // n'y démarre qu'après une touche du menu.
+        if mode == "sw-attr8x1-to7" {
+            ExportStatus::TestedByVectors
+        } else {
+            ExportStatus::EmulatorVerified
+        }
+    }
+    fn description(&self) -> &'static str {
+        "th_draw.s : routine 6809 (vasm6809_oldstyle) en deux passes, banque forme puis banque couleur : \
+         X = données thomson-linear d'une frame, Y = adresse écran (base + 40 × ligne + colonne ; base \
+         $0000 sur MO5, $4000 sur TO), A = largeur en unités (octets, ou groupes de 4 pixels en bitmap \
+         16), B = hauteur ; registres préservés. exemple.s (vasm6809_oldstyle -Fbin -o exemple.rom \
+         exemple.s) : cartouche MEMO5 (MO5, $B000) ou MEMO7 (TO, $0000, démarrage automatique $A5A5, \
+         octet de contrôle calculé), palette et mode TO8, fond, affichage de la première frame. Vérifié \
+         dans dcmoto 2026.01.14 (sauf TO7 8 couleurs)."
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        thomson_setup(machine, mode).is_some()
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        let (format, target, to8) = thomson_setup(ctx.machine.id, ctx.mode.id)
+            .ok_or_else(|| FormatError::Unsupported("mode Thomson inconnu".into()))?;
+        let f = scoped_frames(ctx.project, &ctx.sprites)
+            .into_iter()
+            .next()
+            .ok_or_else(|| FormatError::Unsupported("aucun sprite".into()))?;
+        let data = thomson::encode_frame(f.frame, format, ctx.mode.transparency)?;
+        let (dn, pn) = (format!("{}.thm", ctx.base), format!("{}.pal", ctx.base));
+        let cc = ColorContext::for_sprite(ctx.mode, ctx.project, f.sprite);
+        let palette = ef9369_palette(&cc.codes);
+        let size = f.frame.size();
+        let program = crate::asm::thomson_example_rom(&crate::asm::ThomsonExample {
+            target,
+            format,
+            data: &dn,
+            units: (size.width / format.pixels_per_unit()) as u8,
+            height: size.height.min(255) as u8,
+            to8: to8.map(|m| (m, pn.as_str(), palette.len())),
+            fill: (0x00, 0x00),
+            positions: &[(40, 4)],
+            rom: "exemple.rom",
+        });
+        let mut files = vec![
+            OutputFile {
+                name: "th_draw.s".into(),
+                bytes: crate::asm::thomson_draw_routine(target, format).into_bytes(),
+            },
+            OutputFile {
+                name: dn,
+                bytes: data,
+            },
+            OutputFile {
+                name: "exemple.s".into(),
+                bytes: program.into_bytes(),
+            },
+        ];
+        if to8.is_some() {
+            files.push(OutputFile {
+                name: pn,
+                bytes: palette,
+            });
+        }
+        Ok(ExportOutput {
+            files,
+            manifest: vec![format!(
+                "exemple.s : « {} », frame {}, ligne 40, colonne 4 (unités), sur fond de couleur 0.",
+                f.sprite.name, f.frame_index
+            )],
+            records: Vec::new(),
+        })
+    }
+}
+
 /// Spectrum Next : motifs de sprites et palette.
 pub struct NextSprites;
 
@@ -2090,6 +2297,65 @@ mod tests {
             );
             let nex = std::fs::read(dir.join("exemple.nex")).unwrap();
             assert_eq!(&nex[..4], b"Next", "en-tête NEX");
+            std::fs::remove_dir_all(&dir).unwrap();
+        }
+    }
+
+    #[test]
+    fn thomson_examples_assemble() {
+        let vasm = std::env::var("VASM6809")
+            .map(std::path::PathBuf::from)
+            .ok()
+            .or_else(|| {
+                let p = std::path::Path::new(&std::env::var("HOME").ok()?)
+                    .join("Logiciels/vbcc/bin/vasm6809_oldstyle");
+                p.exists().then_some(p)
+            });
+        let Some(vasm) = vasm else {
+            eprintln!("vasm6809_oldstyle absent : assemblage non vérifié");
+            return;
+        };
+        for (machine, mode, size) in [
+            ("thomson-mo5", "sw-attr8x1", None),
+            ("thomson-to7", "sw-attr8x1-to770", Some(16384)),
+            ("thomson-to7", "sw-attr8x1-to7", Some(16384)),
+            ("thomson-to8", "sw-attr8x1", Some(16384)),
+            ("thomson-to8", "sw-bitmap4", Some(16384)),
+            ("thomson-to8", "sw-bitmap16", Some(16384)),
+        ] {
+            let p = project(machine, mode);
+            let files = run_export(&p, "thomson-asm", &ExportScope::Project).unwrap();
+            let dir = std::env::temp_dir().join(format!("ex-th-{mode}-{}", std::process::id()));
+            write_outputs(&dir, &files).unwrap();
+            let r = std::process::Command::new(&vasm)
+                .args(["-quiet", "-Fbin", "-o", "exemple.rom", "exemple.s"])
+                .current_dir(&dir)
+                .output()
+                .unwrap();
+            assert!(
+                r.status.success(),
+                "{machine}/{mode}: {}",
+                String::from_utf8_lossy(&r.stderr)
+            );
+            let rom = std::fs::read(dir.join("exemple.rom")).unwrap();
+            match size {
+                Some(n) => {
+                    assert_eq!(rom.len(), n, "{mode}");
+                    let mut h = [0u8; 26];
+                    h.copy_from_slice(&rom[..26]);
+                    assert_eq!(
+                        rom[0x1A],
+                        crate::asm::memo7_checksum(&h),
+                        "octet de contrôle"
+                    );
+                    assert_eq!(&rom[0x18..0x1A], &[0xA5, 0xA5]);
+                }
+                None => {
+                    // MO5 : $B000–$EFFF, vecteur de démarrage en $EFFE.
+                    assert_eq!(rom.len(), 0x4000, "taille MO5");
+                    assert_eq!(&rom[0x3FFE..], &[0xB0, 0x00]);
+                }
+            }
             std::fs::remove_dir_all(&dir).unwrap();
         }
     }

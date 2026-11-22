@@ -19,6 +19,7 @@ pub mod next;
 pub mod pc;
 pub mod sam;
 pub mod spectrum;
+pub mod thomson;
 
 use sprite_core::{Frame, Project, Sprite, SpriteRef};
 

@@ -33,6 +33,7 @@ mod msxemu;
 mod next;
 mod sam;
 mod spectrum;
+mod thomson;
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
@@ -140,6 +141,13 @@ fn main() -> ExitCode {
             details: vec![format!("erreur : {e}")],
         }));
     }
+    if what == "thomson" || what == "all" {
+        results.push(thomson::run().unwrap_or_else(|e| Outcome {
+            name: "thomson",
+            ok: false,
+            details: vec![format!("erreur : {e}")],
+        }));
+    }
     if what == "c64" || what == "all" {
         results.push(c64::run().unwrap_or_else(|e| Outcome {
             name: "c64",
@@ -149,7 +157,7 @@ fn main() -> ExitCode {
     }
     if results.is_empty() {
         eprintln!(
-            "usage : sprite-verify [spectrum|c64|cpc|cpcplus|msx1|msx2|msx2-or|sam|amiga|atari|next|all]"
+            "usage : sprite-verify [spectrum|c64|cpc|cpcplus|msx1|msx2|msx2-or|sam|amiga|atari|next|thomson|all]"
         );
         return ExitCode::from(2);
     }

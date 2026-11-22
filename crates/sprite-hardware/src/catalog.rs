@@ -5,7 +5,7 @@
 
 use crate::model::{MachineProfile, ModeProfile};
 use crate::profiles::{
-    amiga, atari, c64, cpc, cpcplus, msx1, msx2, next, pc, planned, sam, spectrum, ti99,
+    amiga, atari, c64, cpc, cpcplus, msx1, msx2, next, pc, planned, sam, spectrum, thomson, ti99,
 };
 use std::sync::OnceLock;
 
@@ -63,6 +63,33 @@ const IMPLEMENTED: &[MachineProfile] = &[
         modes: next::MODES,
         planned: planned::NEXT,
         notes: "Sprites matériels ; ULA, Layer 2 et tilemap prévus.",
+    },
+    MachineProfile {
+        id: "thomson-to7",
+        name: "Thomson TO7 et TO7/70",
+        family: "Thomson",
+        models: &["TO7 (8 couleurs)", "TO7/70 (16 couleurs)"],
+        modes: thomson::TO7_MODES,
+        planned: &[],
+        notes: "Sprites logiciels ; un mode par modèle (palette de 8 ou 16 couleurs).",
+    },
+    MachineProfile {
+        id: "thomson-mo5",
+        name: "Thomson MO5",
+        family: "Thomson",
+        models: &["MO5", "MO5E"],
+        modes: thomson::MO5_MODES,
+        planned: &[],
+        notes: "Sprites logiciels.",
+    },
+    MachineProfile {
+        id: "thomson-to8",
+        name: "Thomson TO8",
+        family: "Thomson",
+        models: &["TO8", "TO8D"],
+        modes: thomson::TO8_MODES,
+        planned: planned::TO8,
+        notes: "Sprites logiciels ; palette EF9369 de 4096 couleurs.",
     },
     MachineProfile {
         id: "sam-coupe",

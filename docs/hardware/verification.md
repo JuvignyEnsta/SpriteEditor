@@ -263,6 +263,36 @@ Décision : modes `hw-sprite-8bit` (256 entrées, index transparent `$E3`) et
 Sprites composites (relatifs), rotation et miroirs d'affichage ne sont pas
 encore exposés dans l'éditeur.
 
+### [thomson-video] Thomson MO5, TO7, TO7/70, TO8 — sprites logiciels (jalon 4)
+
+| Point | Valeur retenue | Confiance |
+|---|---|---|
+| Mémoire vidéo | deux banques de 8000 octets, « forme » et « couleur », 40 octets par ligne, 200 lignes, **bit 7 = pixel de gauche** ; MO5 en `$0000`, banque par `$A7C0` bit 0 ; TO7, TO7/70, TO8 en `$4000`, banque par `$E7C3` bit 0 (1 = forme, 0 = couleur), lecture-modification-écriture obligatoire | haute (MAME, theodore, dcmoto) |
+| Octet couleur (8×1) | index : bit 0 = R, bit 1 = V, bit 2 = B, bit 3 = P ; MO5 : quartet fort = forme, faible = fond ; TO7/70 et TO8 (`$E7DC = $00`) : `b7 = /P fond, b6 = /P forme, b5–b3 = BVR forme, b2–b0 = BVR fond` (P inversé) ; TO7 : même disposition, 8 couleurs (mémoire couleur de 6 bits) | haute (vérifiée dans dcmoto) |
+| Palette fixe MO5, TO7/70 | 16 couleurs, niveaux 00/2B/AA/FF rendus par dcmoto | moyenne (MAME publie d'autres valeurs RVB pour le MO5, d'après le manuel technique p. 19) |
+| TO8 `$E7DC` | `$00` attributs 8×1 ; `$21` bitmap 4 (pixel = bit forme × 2 + bit couleur) ; `$7B` bitmap 16 (160×200, quartets forme fort, forme faible, couleur fort, couleur faible) ; `$2A` 640×200, `$24`–`$26`, `$3F` pages : non éditables | haute pour `$00`, `$21`, `$7B` (vérifiés) |
+| Palette EF9369 | `$E7DB` = adresse (auto-incrémentée), `$E7DA` reçoit `(V << 4) \| R` puis `B` ; 16 niveaux non linéaires (dcmoto : 0, 97, 122, 143, 158, 171, 184, 194, 204, 212, 219, 227, 235, 242, 250, 255) ; registre i = index logique i (dcmoto, theodore) | haute (ordre des octets) ; moyenne (niveaux analogiques) |
+| Cartouches | MO5 : 16 Ko en `$B000`, vecteur en `$EFFE` ; TO : MEMO7 en `$0000`, nom terminé par `$04`, `$A5A5` en `$0018` (démarrage automatique sur TO7/70 et TO8 à froid), octet de contrôle en `$001A` = `($55 + Σ $0000–$0019) & $FF`, entrées en `$001C`/`$001E` ; dcmoto exige un espace en `$0000` | haute (désassemblage, dcmoto) |
+
+Sources : MAME `src/mame/thomson/to_video.cpp`, `thomson.cpp`, `thomson_m.cpp`
+(<https://github.com/mamedev/mame/tree/master/src/mame/thomson>), theodore
+`src/video.c` (<https://github.com/Zlika/theodore>), désassemblage des moniteurs
+TO7, TO7/70, MO5 et TO8, essais dans dcmoto 2026.01.14.
+
+**Désaccords** : (1) valeurs RVB de la palette fixe (dcmoto ≠ MAME) — le
+modèle suit dcmoto ; (2) MAME adresse le registre `index ^ 8` en bitmap 16,
+dcmoto et theodore le registre `index` — le modèle suit dcmoto (vérifié) ;
+(3) selon MAME, le TO9 n'inverse pas le bit P en mode `$00` : le TO9 reste
+« prévu ».
+
+Décision : modes `thomson-mo5/sw-attr8x1`, `thomson-to7/sw-attr8x1-to770` et
+`sw-attr8x1-to7`, `thomson-to8/sw-attr8x1`, `sw-bitmap4`, `sw-bitmap16` ;
+transparence par masque ; position par octets (8 pixels) ou par groupes de
+4 pixels (bitmap 16). Dans un groupe 8×1 touché par le sprite, les pixels
+transparents prennent les couleurs du nouvel octet couleur (limite
+matérielle) ; un groupe à une seule couleur garde la couleur de fond de
+l'écran.
+
 ### [atari-st] Atari ST / STE — sprites logiciels en bitplans (jalon 4)
 
 | Point | Valeur retenue | Confiance |
@@ -329,6 +359,7 @@ rapport : `target/verify/<cible>/`. Résultats du **2026-11-22** :
 | `sam-linear` + `sam_draw_masked` (`sam-asm`) | SimCoupe 1.2.15 | fichier `.sbt` (sjasmplus `OUTPUT`) chargé en `&8000` : CLUT, écran MODE 4 en page 4, sprite masqué 16×16 en trois positions (coin, milieu, bord droit) ; touche F7 (`SaveSSX`, XTest) : écran brut + CLUT | **0 octet différent** sur 24 576 + 16 octets |
 | `atari-planar` + `st_draw_masked` (`atari-asm`) | Hatari 2.4.1 (machine ST, TOS 1.02 fournie par l'utilisateur) | programme GEMDOS (vasm `-Ftos`) dans le dossier `AUTO` d'une disquette FAT12 de 720 Ko générée par l'outil (TOS 1.02 ne gère pas le disque dur émulé) ; résolution et palette par XBIOS, fond de bitplans, sprite 32×16 masqué en (0, 0), (37, 21), (270, 180) en basse résolution et (0, 0), (37, 21), (590, 180) en moyenne ; capture par la console `hconsole` (`screenshot`, 640×400) | **0 pixel différent** en basse et moyenne résolution (ST) ; **STE** (machine STE, TOS 2.06 fournie par l'utilisateur, palette à niveaux impairs, comparaison RVB à ± 4) : **0 pixel différent** |
 | `next-sprites` + exemple `next-nex` | CSpect 4.5.1 sous mono (`-w1 -zxnext -nodelay -sound -tv`) | `.nex` (sjasmplus `SAVENEX`) : palette différente de la palette par défaut (8 bits) ou placée à l'offset 2 (4 bits), deux motifs, quatre sprites dont un recouvrement et un à x = 272 (bit X8) ; activation de la fenêtre puis F5 (XTest), capture 640×512 | **0 pixel différent** sur l'écran ULA 256×192, en 8 et en 4 bits |
+| `thomson-linear` + routine 6809 (`thomson-asm`) | dcmoto 2026.01.14 sous wine (préfixe jetable), dans un serveur **Xephyr** dédié | cartouche MEMO5/MEMO7 (vasm `vasm6809_oldstyle`) : fond des deux banques, palette et mode TO8, sprite masqué en trois positions ; dcmoto piloté **à la souris seulement** (menus Paramètres, Supports amovibles, Démarrage à froid) ; capture de l'écran Xephyr | **0 pixel différent** sur MO5, TO7/70, TO8 attributs, bitmap 4 et bitmap 16 ; **TO7 8 couleurs non vérifié** (démarrage par touche du menu) |
 | `amiga-sprite` (simple et attaché) | FS-UAE 3.0.3 (A500, Kickstart 1.3, sans mémoire lente) | bloc d'amorçage ADF (vasm 68000) : `AllocMem` Chip, liste Copper, 1 bitplan avec deux repères (mesure de l'échelle), structures en (0, 0) **telles qu'exportées** et avec mots de contrôle réécrits en (37, 21) et (250, 200) (bits H0, HSTART[8], VSTOP[8]) ; capture X11 | **0 pixel différent** sur 320×256 dans les deux modes |
 
 Ces exports ont le statut « validé par émulateur ». Aucun n'est encore
@@ -401,6 +432,10 @@ Les sprites matériels sont implémentés depuis le jalon 4 (voir
 - Sources : <https://www.defence-force.org/computing/oric/coding/part_7/index.htm>.
 
 ### Thomson TO7, TO7/70, MO5, TO8, TO9, TO9+ — confiance haute (modes), moyenne (8×1 sur MO5)
+
+MO5, TO7, TO7/70 et TO8 (attributs, bitmap 4, bitmap 16) sont implémentés
+depuis le jalon 4 (voir [thomson-video]) ; le TO9/TO9+ et les autres modes
+du TO8 restent prévus.
 
 - TO7 : 320×200, 8 couleurs, 2 couleurs par 8×1.
 - TO7/70, MO5 : 320×200, 16 couleurs, contrainte de proximité 8×1.
@@ -559,7 +594,7 @@ ST et STE (basse et moyenne résolution) sont implémentés depuis le jalon 4
 | 6 | MSX1 : mode « contraintes Spectrum » | inexistant (8×1 en SCREEN 2) | consigné |
 | 7 | MSX2+ : « 16 millions de couleurs ? » | 19 268 (YJK) / 12 499 + 16 | consigné |
 | 8 | turbo R : 512×512 256 couleurs | inexistant | consigné |
-| 9 | TO9 = TO8 + 320×200 4 c. | modes identiques TO8/TO9 | consigné |
+| 9 | TO9 = TO8 + 320×200 4 c. | modes identiques TO8/TO9 | appliqué au TO8 (bitmap 4) ; TO9 prévu |
 | 10 | Enterprise : 320×256 « comme Spectrum » | attributs 8×1 | consigné |
 | 11 | DAI : 528×240 | non confirmé (528 = mode texte) | consigné |
 | 12 | MCGA : « 256 parmi 16 millions » | parmi 262 144 | consigné |

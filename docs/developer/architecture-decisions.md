@@ -118,6 +118,12 @@ Format court : contexte, décision, conséquences. Les décisions sont réversib
 - **Décision** : `hw-sprite-8bit` et `hw-sprite-4bit` plutôt qu'une option, car palette (256 ou 16 entrées), index transparent (`$E3` ou 3) et capacité de la mémoire de motifs (64 ou 128) diffèrent. Taille imposée 16×16 : l'agrandissement ×2/×4/×8 et la rotation sont des attributs de placement, pas des propriétés du dessin. Les index transparents suivent la valeur par défaut du registre `$4B`, global à tous les sprites.
 - **Vérification** : CSpect n'obtient pas toujours le focus à l'ouverture (mutter) ; `sprite-verify` active la fenêtre par un message `_NET_ACTIVE_WINDOW` avant d'envoyer F5, avec trois essais.
 
+## ADR-024 — Thomson : deux banques, octet couleur conservé, dcmoto dans Xephyr
+
+- **Format** : `thomson-linear` suit la disposition en deux banques ; la routine 6809 fait deux passes (forme puis couleur) pour ne changer de banque que deux fois par sprite. En attributs 8×1, un octet `conserver` permet de garder la couleur de fond de l'écran dans un groupe à une seule couleur ; un groupe entièrement transparent ne touche pas la banque couleur.
+- **Cartouches** : le code d'une cartouche TO est en `$0000` ; vasm choisit l'adressage direct pour les étiquettes sous `$0100`, or le moniteur TO ne laisse pas DP à 0. Les appels du programme d'exemple forcent l'adressage étendu (`jsr >étiquette`) — défaut trouvé par la vérification en émulateur.
+- **Vérification** : dcmoto (Windows) n'a pas de ligne de commande ; il est piloté à la souris dans un serveur X imbriqué Xephyr dédié, avec un préfixe wine jetable : aucun événement n'atteint le bureau de l'utilisateur et aucune fenêtre ne peut prendre le focus. Le clavier simulé n'atteint pas wine dans Xephyr : le TO7 d'origine (démarrage par une touche du menu) reste « validé par tests ».
+
 ## ADR-012 — Chaînes de l'interface
 
 - **Décision provisoire** : les chaînes sont en français, directement dans le code de l'application et des diagnostics. L'extraction vers un catalogue de traduction (par exemple Fluent) est inscrite dans la feuille de route. Les identifiants de code et les codes de diagnostic (`spectrum.attr.colors`…) sont stables et en anglais.

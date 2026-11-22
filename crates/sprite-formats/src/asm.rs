@@ -1123,6 +1123,237 @@ patterns:
     )
 }
 
+/// Machine cible d'un programme Thomson.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ThomsonTarget {
+    /// MO5 : écran en `$0000`, banque par `$A7C0`, cartouche en `$B000`.
+    Mo5,
+    /// TO7, TO7/70, TO8 : écran en `$4000`, banque par `$E7C3`, cartouche
+    /// MEMO7 en `$0000`.
+    To,
+}
+
+impl ThomsonTarget {
+    fn bank(self) -> &'static str {
+        match self {
+            ThomsonTarget::Mo5 => "$A7C0",
+            ThomsonTarget::To => "$E7C3",
+        }
+    }
+    fn screen(self) -> u16 {
+        match self {
+            ThomsonTarget::Mo5 => 0x0000,
+            ThomsonTarget::To => 0x4000,
+        }
+    }
+}
+
+/// Routine 6809 d'affichage masqué Thomson (vasm `vasm6809_oldstyle`),
+/// en deux passes (banque forme puis banque couleur), pour les formats
+/// de [`crate::native::thomson`] : `attr` (4 octets par
+/// unité, couleur écrite seulement si le masque n'est pas `$FF`),
+/// `bitmap4` (3 octets) ou `bitmap16` (4 octets).
+pub fn thomson_draw_routine(
+    target: ThomsonTarget,
+    format: crate::native::thomson::Format,
+) -> String {
+    use crate::native::thomson::Format;
+    let (name, stride, m2, d2, skip) = match format {
+        Format::Attr(_) => ("th_draw_attr", 4, 3, 2, true),
+        Format::Bitmap4 => ("th_draw_bm4", 3, 0, 2, false),
+        Format::Bitmap16 => ("th_draw_bm16", 4, 2, 3, false),
+    };
+    let bank = target.bank();
+    let skip_test = if skip {
+        format!(
+            "        lda     ,x\n        cmpa    #$FF            ; groupe entièrement transparent\n        beq     {name}_s2\n"
+        )
+    } else {
+        String::new()
+    };
+    format!(
+        r#"; ---------------------------------------------------------------------------
+; {name} : sprite masqué Thomson (CPU 6809, vasm6809_oldstyle).
+;   Entrée : X = données d'une frame, Y = adresse écran du coin supérieur
+;            gauche (base + 40 × ligne + colonne), A = largeur en unités
+;            (octets d'écran ; groupes de 4 pixels en bitmap 16), B = hauteur.
+;   Registres préservés. Passe 1 (banque forme, {bank} bit 0 = 1) :
+;   écran = (écran AND masque) OR forme ; passe 2 (banque couleur) :
+;   écran = (écran AND masque2) OR donnée2. Laisse la banque forme active.
+; ---------------------------------------------------------------------------
+{name}:
+        pshs    d,x,y
+        lda     {bank}
+        ora     #$01
+        sta     {bank}          ; banque forme
+        ldx     2,s
+        ldy     4,s
+        ldb     1,s
+        pshs    b               ; compteur de lignes
+{name}_l1:
+        pshs    y
+        ldb     3,s             ; largeur
+{name}_o1:
+        lda     ,y
+        anda    ,x
+        ora     1,x
+        sta     ,y+
+        leax    {stride},x
+        decb
+        bne     {name}_o1
+        puls    y
+        leay    40,y
+        dec     ,s
+        bne     {name}_l1
+        leas    1,s
+        lda     {bank}
+        anda    #$FE
+        sta     {bank}          ; banque couleur
+        ldx     2,s
+        ldy     4,s
+        ldb     1,s
+        pshs    b
+{name}_l2:
+        pshs    y
+        ldb     3,s
+{name}_o2:
+{skip_test}        lda     ,y
+        anda    {m2},x
+        ora     {d2},x
+        sta     ,y
+{name}_s2:
+        leay    1,y
+        leax    {stride},x
+        decb
+        bne     {name}_o2
+        puls    y
+        leay    40,y
+        dec     ,s
+        bne     {name}_l2
+        leas    1,s
+        lda     {bank}
+        ora     #$01
+        sta     {bank}          ; retour à la banque forme
+        puls    d,x,y,pc
+"#
+    )
+}
+
+/// Paramètres du programme d'exemple Thomson.
+pub struct ThomsonExample<'a> {
+    /// Machine.
+    pub target: ThomsonTarget,
+    /// Format des données.
+    pub format: crate::native::thomson::Format,
+    /// Fichier de données (une frame).
+    pub data: &'a str,
+    /// Largeur en unités, hauteur en lignes.
+    pub units: u8,
+    /// Hauteur.
+    pub height: u8,
+    /// TO8 : (valeur de `$E7DC`, fichier de palette EF9369, nombre d'octets).
+    pub to8: Option<(u8, &'a str, usize)>,
+    /// Octets de fond des banques forme et couleur.
+    pub fill: (u8, u8),
+    /// Positions (ligne, colonne en unités).
+    pub positions: &'a [(u8, u8)],
+    /// Fichier produit (`.rom`).
+    pub rom: &'a str,
+}
+
+/// Octet de contrôle MEMO7 (`$001A`) : `($55 + Σ octets $0000–$0019) & $FF`.
+pub fn memo7_checksum(header: &[u8; 26]) -> u8 {
+    header.iter().fold(0x55u8, |a, &b| a.wrapping_add(b))
+}
+
+/// Programme d'exemple Thomson : cartouche MEMO5 (MO5, `$B000`, vecteur en
+/// `$EFFE`) ou MEMO7 (TO, `$0000`, en-tête à démarrage automatique
+/// `$A5A5`) ; TO8 : palette (`$E7DB`, `$E7DA`) et mode (`$E7DC`) ; remplit
+/// les deux banques, affiche la frame aux positions, puis boucle.
+pub fn thomson_example_rom(e: &ThomsonExample<'_>) -> String {
+    use crate::native::thomson::Format;
+    let routine_name = match e.format {
+        Format::Attr(_) => "th_draw_attr",
+        Format::Bitmap4 => "th_draw_bm4",
+        Format::Bitmap16 => "th_draw_bm16",
+    };
+    let base = e.target.screen();
+    let bank = e.target.bank();
+    let mut calls = String::new();
+    for &(row, col) in e.positions {
+        let addr = base as u32 + 40 * row as u32 + col as u32;
+        calls.push_str(&format!(
+            "        ldx     #sprite\n        ldy     #${addr:04X}\n        lda     #{}\n        ldb     #{}\n        jsr     >{routine_name}     ; adressage étendu forcé (DP non nul sur TO)\n",
+            e.units, e.height
+        ));
+    }
+    let header = match e.target {
+        ThomsonTarget::Mo5 => "        org     $B000\n".to_owned(),
+        ThomsonTarget::To => {
+            let mut h = [0u8; 26];
+            let name = b" SPRITES";
+            h[..name.len()].copy_from_slice(name);
+            h[name.len()] = 0x04;
+            h[24] = 0xA5;
+            h[25] = 0xA5;
+            format!(
+                "        org     $0000\n        fcc     \" SPRITES\"     ; nom (dcmoto exige un espace en tête)\n        fcb     $04\n        rmb     $18-*,0\n        fdb     $A5A5           ; démarrage automatique\n        fcb     ${:02X}             ; octet de contrôle ($55 + somme $0000-$0019)\n        fcb     0\n        fdb     start           ; entrée à chaud\n        fdb     start           ; entrée à froid\n",
+                memo7_checksum(&h)
+            )
+        }
+    };
+    let to8 = match e.to8 {
+        Some((mode, _, bytes)) => format!(
+            "        clr     $E7DB           ; palette EF9369 : adresse 0\n        ldx     #palette\n        ldb     #{bytes}\npal:    lda     ,x+\n        sta     $E7DA           ; (V << 4) | R, puis B\n        decb\n        bne     pal\n        lda     #${mode:02X}\n        sta     $E7DC           ; mode vidéo\n"
+        ),
+        None => String::new(),
+    };
+    let palette_data = e
+        .to8
+        .map(|(_, p, _)| format!("palette:\n        incbin  \"{p}\"\n"))
+        .unwrap_or_default();
+    let tail = match e.target {
+        ThomsonTarget::Mo5 => "        org     $EFFE\n        fdb     start\n".to_owned(),
+        ThomsonTarget::To => "        rmb     $4000-*,$FF\n".to_owned(),
+    };
+    format!(
+        r#"; Programme Thomson d'exemple généré par l'éditeur de sprites rétro.
+; Assemblage : vasm6809_oldstyle -Fbin -o {rom} <ce fichier>.s
+{header}start:
+        orcc    #$50            ; interruptions masquées
+        lds     #$9F00
+{to8}        lda     {bank}          ; fond : banque forme
+        ora     #$01
+        sta     {bank}
+        ldx     #${base:04X}
+        lda     #${ff:02X}
+fill1:  sta     ,x+
+        cmpx    #${end:04X}
+        bne     fill1
+        lda     {bank}          ; banque couleur
+        anda    #$FE
+        sta     {bank}
+        ldx     #${base:04X}
+        lda     #${fc:02X}
+fill2:  sta     ,x+
+        cmpx    #${end:04X}
+        bne     fill2
+        lda     {bank}
+        ora     #$01
+        sta     {bank}
+{calls}loop:   bra     loop
+{routine}sprite:
+        incbin  "{data}"
+{palette_data}{tail}"#,
+        rom = e.rom,
+        ff = e.fill.0,
+        fc = e.fill.1,
+        end = base as u32 + 8000,
+        routine = thomson_draw_routine(e.target, e.format),
+        data = e.data,
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

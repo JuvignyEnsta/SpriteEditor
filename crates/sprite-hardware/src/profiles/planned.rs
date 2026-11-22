@@ -73,6 +73,20 @@ pub const NEXT: &[PlannedMode] = &[
     ),
 ];
 
+/// Thomson TO8 : modes non encore éditables.
+pub const TO8: &[PlannedMode] = &[
+    p(
+        "640×200, 2 couleurs",
+        "$E7DC = $2A.",
+        "Disposition non vérifiée en émulateur.",
+    ),
+    p(
+        "Pages superposées",
+        "320×200 2 pages (3 couleurs), 160×200 4 pages (5 couleurs).",
+        "$E7DC = $26 et $3F.",
+    ),
+];
+
 /// Atari ST : mode haute résolution prévu.
 pub const ATARI_ST: &[PlannedMode] = &[p(
     "Logiciel, haute résolution",
@@ -123,32 +137,6 @@ pub const MACHINES: &[(&str, &str, &str, &[PlannedMode])] = &[
             "HIRES logiciel",
             "Sprite avec masque, 8 couleurs, 2 couleurs par 6 pixels, 240×200.",
             "Attributs série occupant une cellule : à modéliser.",
-        )],
-    ),
-    (
-        "thomson-to7",
-        "Thomson TO7",
-        "Thomson",
-        &[p(
-            "Logiciel",
-            "8 couleurs avec contrainte 8×1 encre/papier.",
-            "",
-        )],
-    ),
-    (
-        "thomson-mo5",
-        "Thomson MO5",
-        "Thomson",
-        &[p("Logiciel", "Idem TO7 mais 16 couleurs.", "")],
-    ),
-    (
-        "thomson-to8",
-        "Thomson TO8",
-        "Thomson",
-        &[p(
-            "Logiciel",
-            "160×200 16 couleurs libres, 320×200 16 couleurs contraintes 8×1, 640×200 2 couleurs ; palette 4096.",
-            "",
         )],
     ),
     (

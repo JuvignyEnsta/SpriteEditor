@@ -15,4 +15,5 @@ pub mod pc;
 pub mod planned;
 pub mod sam;
 pub mod spectrum;
+pub mod thomson;
 pub mod ti99;
