@@ -170,6 +170,97 @@ pub const STE_MODES: &[ModeProfile] = &[
     ),
 ];
 
+/// Palette par défaut du Falcon en 256 couleurs : 16 couleurs de TOS puis
+/// une rampe de gris (codes 6 bits `r << 12 | g << 6 | b`).
+const fn build_falcon() -> [u32; 256] {
+    let mut out = [0u32; 256];
+    let mut i = 0;
+    while i < 256 {
+        out[i] = if i < 16 {
+            let (r, g, b) = ST_LOW_DEFAULT_RGB[i];
+            // Valeur ST v (3 bits) → niveau 6 bits 9v (7 → 63).
+            (r * 9) << 12 | (g * 9) << 6 | (b * 9)
+        } else {
+            let g = (i as u32 - 16) * 63 / 239;
+            g << 12 | g << 6 | g
+        };
+        i += 1;
+    }
+    out
+}
+
+static FALCON_DEFAULT: [u32; 256] = build_falcon();
+
+/// Modes de l'Atari Falcon 030 (Videl) : 320×240 sur moniteur VGA (lignes
+/// doublées).
+///
+/// - `sw-256` : 256 couleurs parmi 262 144 (registres de 6 bits par
+///   composante, `VsetRGB`), **8 bitplans entrelacés** comme sur l'ST,
+///   320 octets par ligne ; mode `VsetScreen` `$113` ;
+/// - `sw-tc` : couleur vraie 16 bits **RGB 565** (mot gros-boutiste,
+///   `RRRRRGGG GGGBBBBB`), 640 octets par ligne ; mode `$114`.
+pub const FALCON_MODES: &[ModeProfile] = &[
+    ModeProfile {
+        id: "sw-256",
+        name: "Logiciel, 320×240, 256 couleurs parmi 262 144 (8 bitplans)",
+        kind: SpriteKind::Software,
+        screen: Some(Size::new(320, 240)),
+        pixel_aspect: PixelAspect::SQUARE,
+        color: ColorModel::Indexed {
+            physical: PhysicalPalette::Rgb {
+                r_bits: 6,
+                g_bits: 6,
+                b_bits: 6,
+            },
+            max_entries: 256,
+            rule: PaletteRule::Free,
+        },
+        transparency: Transparency::Mask,
+        size_rule: SizeRule::Aligned {
+            width_multiple: 16,
+            max: Size::new(320, 240),
+        },
+        default_size: Size::new(16, 16),
+        grid: Size::new(16, 8),
+        constraints: &[],
+        limits: None,
+        default_palette: &FALCON_DEFAULT,
+        support: SupportLevel::NativeExport,
+        notes: "8 bitplans entrelacés par groupes de 16 pixels (largeur multiple de 16), palette VsetRGB 6 bits par composante.",
+        references: &["atari-falcon"],
+    },
+    ModeProfile {
+        id: "sw-tc",
+        name: "Logiciel, 320×240, couleur vraie 16 bits (RGB 565)",
+        kind: SpriteKind::Software,
+        screen: Some(Size::new(320, 240)),
+        pixel_aspect: PixelAspect::SQUARE,
+        color: ColorModel::Direct {
+            r_bits: 5,
+            g_bits: 6,
+            b_bits: 5,
+            alpha: false,
+        },
+        transparency: Transparency::Mask,
+        size_rule: SizeRule::Any {
+            max: Size::new(320, 240),
+        },
+        default_size: Size::new(16, 16),
+        grid: Size::new(8, 8),
+        constraints: &[],
+        limits: None,
+        default_palette: &[],
+        support: SupportLevel::NativeExport,
+        notes: "Un mot gros-boutiste RGB 565 par pixel, masque logiciel.",
+        references: &["atari-falcon"],
+    },
+];
+
+/// Valeur `VsetRGB` (`$00RRGGBB`, composantes 8 bits) d'un code 6 bits.
+pub fn falcon_vsetrgb(code: u32) -> u32 {
+    (code >> 12 & 63) << 18 | (code >> 6 & 63) << 10 | (code & 63) << 2
+}
+
 /// Mot de palette matériel (`$FF8240 + 2n`) d'un code couleur du profil.
 ///
 /// ST : code `r << 6 | g << 3 | b` (3 bits) → `0000 0RRR 0GGG 0BBB`.

@@ -24,7 +24,8 @@
 //! `next-sprites` et `next-nex` (CSpect 4.5.1) ; `thomson-linear` et
 //! `thomson-asm` (dcmoto 2026.01.14 sous wine, MO5, TO7/70, TO8) ;
 //! `amiga-aga-sprite` (FS-UAE 3.0.3, A1200) ; `oric-hires` et `oric-asm`
-//! (Oricutron, Atmos) ; `vga-linear` et `vga-asm` (DOSBox 0.74-3). Relancer `cargo run -p sprite-verify` après toute
+//! (Oricutron, Atmos) ; `vga-linear` et `vga-asm` (DOSBox 0.74-3) ;
+//! `falcon-sprite` et `falcon-asm` (Hatari 2.4.1, Falcon). Relancer `cargo run -p sprite-verify` après toute
 //! modification de ces encodeurs.
 
 use crate::atlas::{self, AtlasOptions};
@@ -189,6 +190,8 @@ static EXPORTERS: &[&dyn Exporter] = &[
     &SamAsm,
     &AtariPlanar,
     &AtariAsm,
+    &FalconSprites,
+    &FalconAsm,
     &NextSprites,
     &NextNex,
     &ThomsonLinear,
@@ -1770,6 +1773,172 @@ impl Exporter for ThomsonAsm {
     }
 }
 
+/// Atari Falcon : 256 couleurs (8 bitplans) ou couleur vraie.
+pub struct FalconSprites;
+
+impl Exporter for FalconSprites {
+    fn id(&self) -> &'static str {
+        "falcon-sprite"
+    }
+    fn name(&self) -> &'static str {
+        "Atari Falcon : sprite masqué 256 couleurs (8 bitplans) ou couleur vraie (RGB 565)"
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::EmulatorVerified
+    }
+    fn description(&self) -> &'static str {
+        "256 couleurs (sw-256) : comme atari-planar avec 8 bitplans (par groupe de 16 pixels : masque puis 8 \
+         mots de plans), 320 octets par ligne ; fichier .pal : 256 longs $00RRGGBB pour XBIOS VsetRGB \
+         (composantes 6 bits dans les bits 7–2). Couleur vraie (sw-tc) : par pixel, mot de masque ($FFFF \
+         transparent) puis mot RGB 565 gros-boutiste ; 640 octets par ligne. Mode VsetScreen : $113 (256 \
+         couleurs) ou $114 (couleur vraie), 320×240 VGA. Vérifié dans Hatari 2.4.1 (Falcon, TOS 4.04)."
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        machine == "atari-falcon" && matches!(mode, "sw-256" | "sw-tc")
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        let tc = ctx.mode.id == "sw-tc";
+        let mut files = Vec::new();
+        let mut manifest = Vec::new();
+        let mut records = Vec::new();
+        for &sref in &ctx.sprites {
+            let sprite = ctx.project.sprite(sref)?;
+            let frames = scoped_frames(ctx.project, &[sref]);
+            let len = if tc {
+                (sprite.size.width * sprite.size.height * 4) as usize
+            } else {
+                (sprite.size.width / 16 * sprite.size.height * 9 * 2) as usize
+            };
+            let mut bytes = Vec::new();
+            for f in &frames {
+                bytes.extend(if tc {
+                    atari::encode_frame_tc(f.frame, ctx.mode.transparency)?
+                } else {
+                    atari::encode_frame(f.frame, 8, ctx.mode.transparency)?
+                });
+            }
+            let name = format!(
+                "{}_{}.{}",
+                ctx.base,
+                sanitize(&sprite.name),
+                if tc { "ftc" } else { "fp8" }
+            );
+            manifest.push(format!(
+                "{name} : « {} » {}×{}, {len} octets par frame",
+                sprite.name, sprite.size.width, sprite.size.height
+            ));
+            records.push((name.clone(), offsets(frames.iter().map(|_| len))));
+            files.push(OutputFile { name, bytes });
+        }
+        if !tc
+            && let Some(sprite) = ctx
+                .sprites
+                .first()
+                .and_then(|r| ctx.project.sprite(*r).ok())
+        {
+            let cc = ColorContext::for_sprite(ctx.mode, ctx.project, sprite);
+            files.push(OutputFile {
+                name: format!("{}.pal", ctx.base),
+                bytes: atari::encode_palette_falcon(&cc.codes),
+            });
+            manifest.push("Palette (premier sprite) : .pal, 256 longs pour VsetRGB.".into());
+        }
+        Ok(ExportOutput {
+            files,
+            manifest,
+            records,
+        })
+    }
+}
+
+/// Atari Falcon : routine 68000 + programme d'exemple.
+pub struct FalconAsm;
+
+impl Exporter for FalconAsm {
+    fn id(&self) -> &'static str {
+        "falcon-asm"
+    }
+    fn name(&self) -> &'static str {
+        "Atari Falcon : routine 68000 d'affichage masqué (vasm) + exemple .prg"
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::EmulatorVerified
+    }
+    fn description(&self) -> &'static str {
+        "falcon_draw.s : falcon_draw_masked (256 couleurs : a0 = données, a1 = écran, d0 = x au pixel près, d1 = y, \
+         d2 = largeur en groupes de 16, d3 = hauteur, d4 = 8) ou falcon_tc_draw (couleur vraie : d2 = largeur en \
+         pixels) ; registres préservés. exemple.s : vasmm68k_mot -Ftos -o exemple.prg exemple.s : VsetMode, \
+         VsetScreen 320×240, VsetRGB, fond, première frame, touche, restauration du mode. Vérifié dans \
+         Hatari 2.4.1 (Falcon, TOS 4.04)."
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        FalconSprites.supports(machine, mode)
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        let tc = ctx.mode.id == "sw-tc";
+        let f = scoped_frames(ctx.project, &ctx.sprites)
+            .into_iter()
+            .next()
+            .ok_or_else(|| FormatError::Unsupported("aucun sprite".into()))?;
+        let size = f.frame.size();
+        let data = if tc {
+            atari::encode_frame_tc(f.frame, ctx.mode.transparency)?
+        } else {
+            atari::encode_frame(f.frame, 8, ctx.mode.transparency)?
+        };
+        let dn = format!("{}.{}", ctx.base, if tc { "ftc" } else { "fp8" });
+        let pn = format!("{}.pal", ctx.base);
+        let program = crate::asm::falcon_example_prg(&crate::asm::FalconExample {
+            data: &dn,
+            palette: (!tc).then_some(pn.as_str()),
+            true_colour: tc,
+            width: if tc {
+                size.width as u16
+            } else {
+                (size.width / 16) as u16
+            },
+            height: size.height as u16,
+            fill: 0,
+            positions: &[(37, 20)],
+            wait_key: true,
+        });
+        let routine = if tc {
+            crate::asm::FALCON_TC_DRAW.to_owned()
+        } else {
+            crate::asm::falcon_planar_routine()
+        };
+        let mut files = vec![
+            OutputFile {
+                name: "falcon_draw.s".into(),
+                bytes: routine.into_bytes(),
+            },
+            OutputFile {
+                name: dn,
+                bytes: data,
+            },
+            OutputFile {
+                name: "exemple.s".into(),
+                bytes: program.into_bytes(),
+            },
+        ];
+        if !tc {
+            let cc = ColorContext::for_sprite(ctx.mode, ctx.project, f.sprite);
+            files.push(OutputFile {
+                name: pn,
+                bytes: atari::encode_palette_falcon(&cc.codes),
+            });
+        }
+        Ok(ExportOutput {
+            files,
+            manifest: vec![format!(
+                "exemple.s : « {} », frame {}, en (37, 20).",
+                f.sprite.name, f.frame_index
+            )],
+            records: Vec::new(),
+        })
+    }
+}
+
 /// Spectrum Next : motifs de sprites et palette.
 pub struct NextSprites;
 
@@ -2798,9 +2967,14 @@ mod tests {
             eprintln!("vasmm68k_mot absent : assemblage non vérifié");
             return;
         };
-        for (machine, mode) in [("atari-st", "sw-low"), ("atari-ste", "sw-med")] {
+        for (machine, mode, id) in [
+            ("atari-st", "sw-low", "atari-asm"),
+            ("atari-ste", "sw-med", "atari-asm"),
+            ("atari-falcon", "sw-256", "falcon-asm"),
+            ("atari-falcon", "sw-tc", "falcon-asm"),
+        ] {
             let p = project(machine, mode);
-            let files = run_export(&p, "atari-asm", &ExportScope::Project).unwrap();
+            let files = run_export(&p, id, &ExportScope::Project).unwrap();
             let dir = std::env::temp_dir().join(format!("ex-atari-{mode}-{}", std::process::id()));
             write_outputs(&dir, &files).unwrap();
             let r = std::process::Command::new(&vasm)

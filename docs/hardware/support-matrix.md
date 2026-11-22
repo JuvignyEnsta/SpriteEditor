@@ -47,6 +47,8 @@
 | Atari ST | Logiciel, moyenne résolution (640×200, 4 couleurs parmi 512) (`sw-med`) | logiciel | 640×200 | 1:2 | 4 libres parmi 512 | masque 1 bit | largeur multiple de 16, max 640×200 | — | — | png-atlas (générique), atari-planar (validé par émulateur), atari-asm (validé par émulateur), code-c (validé par tests (vecteurs)), code-rust (validé par tests (vecteurs)), code-python (validé par tests (vecteurs)) | export natif testé |
 | Atari STE | Logiciel, basse résolution (320×200, 16 couleurs parmi 4096) (`sw-low`) | logiciel | 320×200 | 1:1 | 16 libres parmi 4096 | masque 1 bit | largeur multiple de 16, max 320×200 | — | — | png-atlas (générique), atari-planar (validé par émulateur), atari-asm (validé par émulateur), code-c (validé par tests (vecteurs)), code-rust (validé par tests (vecteurs)), code-python (validé par tests (vecteurs)) | export natif testé |
 | Atari STE | Logiciel, moyenne résolution (640×200, 4 couleurs parmi 4096) (`sw-med`) | logiciel | 640×200 | 1:2 | 4 libres parmi 4096 | masque 1 bit | largeur multiple de 16, max 640×200 | — | — | png-atlas (générique), atari-planar (validé par émulateur), atari-asm (validé par émulateur), code-c (validé par tests (vecteurs)), code-rust (validé par tests (vecteurs)), code-python (validé par tests (vecteurs)) | export natif testé |
+| Atari Falcon 030 | Logiciel, 320×240, 256 couleurs parmi 262 144 (8 bitplans) (`sw-256`) | logiciel | 320×240 | 1:1 | 256 libres parmi 262144 | masque 1 bit | largeur multiple de 16, max 320×240 | — | — | png-atlas (générique), falcon-sprite (validé par émulateur), falcon-asm (validé par émulateur), code-c (validé par tests (vecteurs)), code-rust (validé par tests (vecteurs)), code-python (validé par tests (vecteurs)) | export natif testé |
+| Atari Falcon 030 | Logiciel, 320×240, couleur vraie 16 bits (RGB 565) (`sw-tc`) | logiciel | 320×240 | 1:1 | direct 5-6-5 | masque 1 bit | libre, max 320×240 | — | — | png-atlas (générique), falcon-sprite (validé par émulateur), falcon-asm (validé par émulateur), code-c (validé par tests (vecteurs)), code-rust (validé par tests (vecteurs)), code-python (validé par tests (vecteurs)) | export natif testé |
 
 ## Familles et modes prévus (non vérifiés, non éditables)
 
@@ -73,9 +75,9 @@
 | Atari ST | Logiciel, haute résolution | 640×400 monochrome (moniteur SM124). | 1 bitplan, 80 octets par ligne. |
 | Atari STE | Logiciel, haute résolution | 640×400 monochrome. | 1 bitplan, 80 octets par ligne. |
 | Atari STE | Blitter | Copie masquée par le blitter du STE. | Registres $FF8A00–$FF8A3C. |
+| Atari Falcon 030 | Autres résolutions | 640×480 (VGA), modes RGB/TV, 2/4/16 couleurs, overscan. | Mêmes formats de pixels ; seuls 320×240 en 256 couleurs et en couleur vraie sont éditables. |
 | Enterprise 64/128 | Logiciel (Nick) | 80×256 en 256 couleurs, 640×256 ou 640×512 en 2 couleurs, 16 couleurs en réduisant la résolution, 320×256 16 couleurs contrainte Spectrum. | Correction : le mode attributs 320×256 utilise des cellules 8×1, pas 8×8. |
 | DAI Imagination Machine | Logiciel | 352×260 ou 528×240, palette 16 couleurs ; 4 couleurs par ligne (une change par ligne) ou 16 couleurs avec 2 couleurs par bloc de 8 pixels. | 352×260 confirmé (résolution choisie par ligne) ; 528×240 non confirmé (528 = mode texte). |
 | MSX2+ | Logiciel YJK | 256×212 en 19268 couleurs ; « 16 millions de couleurs ? ». | Correction : pas de 16 millions ; 19 268 (SCREEN 12) ou 12 499 + 16 (SCREEN 10/11). Groupes YJK 4×1. |
 | MSX turbo R | Logiciel | 512×512 en 256 couleurs. | Correction : pas de 512×512 256 c. ; même V9958 que le MSX2+ (max 512×212 16 c.). |
-| Atari Falcon 030 | Logiciel | 640×480 en 16, 256, 65536 couleurs ; palette 262 144. | — |
 | Acorn Archimedes | Logiciel | Palette 4096, 640×512 16 couleurs ou 640×256 256 couleurs. | Format natif Sprite RISC OS à étudier. |

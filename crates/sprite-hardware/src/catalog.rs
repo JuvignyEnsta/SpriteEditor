@@ -191,6 +191,15 @@ const IMPLEMENTED: &[MachineProfile] = &[
         planned: planned::ATARI_STE,
         notes: "Palette de 4096 couleurs ; le blitter n'est pas utilisé par les exports.",
     },
+    MachineProfile {
+        id: "atari-falcon",
+        name: "Atari Falcon 030",
+        family: "Atari",
+        models: &["Falcon 030 (Videl)"],
+        modes: atari::FALCON_MODES,
+        planned: planned::ATARI_FALCON,
+        notes: "Sprites logiciels ; 320×240 sur moniteur VGA.",
+    },
 ];
 
 /// Toutes les machines du catalogue (implémentées puis prévues).

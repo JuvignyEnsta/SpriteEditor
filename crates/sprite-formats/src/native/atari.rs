@@ -17,7 +17,8 @@ use crate::error::FormatError;
 use sprite_core::{Frame, HwColor, Point, Transparency};
 use sprite_hardware::profiles::atari::hardware_word;
 
-/// Encode une frame avec `planes` bitplans (1, 2 ou 4).
+/// Encode une frame avec `planes` bitplans (1, 2, 4 ou 8 — 8 pour le
+/// Falcon en 256 couleurs).
 ///
 /// # Erreurs
 /// Largeur non multiple de 16, nombre de plans invalide ou index trop grand.
@@ -29,7 +30,7 @@ pub fn encode_frame(frame: &Frame, planes: u32, t: Transparency) -> Result<Vec<u
             size.width
         )));
     }
-    if !matches!(planes, 1 | 2 | 4) {
+    if !matches!(planes, 1 | 2 | 4 | 8) {
         return Err(FormatError::Unsupported(format!("{planes} bitplans")));
     }
     let max = (1u32 << planes) - 1;
@@ -37,7 +38,7 @@ pub fn encode_frame(frame: &Frame, planes: u32, t: Transparency) -> Result<Vec<u
     for y in 0..size.height as i32 {
         for g in 0..(size.width / 16) as i32 {
             let mut mask = 0u16;
-            let mut plane = [0u16; 4];
+            let mut plane = [0u16; 8];
             for k in 0..16 {
                 let p = Point::new(g * 16 + k, y);
                 if !frame.is_opaque(p, t) {
@@ -63,6 +64,58 @@ pub fn encode_frame(frame: &Frame, planes: u32, t: Transparency) -> Result<Vec<u
         }
     }
     Ok(words.iter().flat_map(|w| w.to_be_bytes()).collect())
+}
+
+/// Encode une frame Falcon en couleur vraie : pour chaque pixel, un mot de
+/// masque (`$FFFF` transparent, `$0000` opaque) puis la couleur en
+/// **RGB 565** (`RRRRRGGG GGGBBBBB`), mots gros-boutistes.
+///
+/// # Erreurs
+/// Composante non représentable sur 5/6/5 bits.
+pub fn encode_frame_tc(frame: &Frame, t: Transparency) -> Result<Vec<u8>, FormatError> {
+    let size = frame.size();
+    let mut out = Vec::with_capacity((size.width * size.height * 4) as usize);
+    for p in size.rect().points() {
+        if !frame.is_opaque(p, t) {
+            out.extend([0xFF, 0xFF, 0, 0]);
+            continue;
+        }
+        let c = sprite_core::Rgba8::from_u32(frame.pixels.get(p).unwrap_or(0));
+        // Couleur représentable : niveaux 5/6/5 étendus sur 8 bits par le
+        // modèle de l'éditeur (`expand_level`), comme pour le RGB 565 du PC.
+        let (r5, g6, b5) = (
+            u32::from(c.r >> 3),
+            u32::from(c.g >> 2),
+            u32::from(c.b >> 3),
+        );
+        use sprite_hardware::model::expand_level;
+        if expand_level(r5, 5) != c.r || expand_level(g6, 6) != c.g || expand_level(b5, 5) != c.b {
+            return Err(FormatError::NotCompliant {
+                count: 1,
+                first: format!(
+                    "pixel ({}, {}) : couleur non représentable en RGB 565",
+                    p.x, p.y
+                ),
+            });
+        }
+        let w = (r5 << 11 | g6 << 5 | b5) as u16;
+        out.extend([0, 0]);
+        out.extend(w.to_be_bytes());
+    }
+    Ok(out)
+}
+
+/// Palette Falcon pour `VsetRGB` : 256 longs gros-boutistes `$00RRGGBB`
+/// (composantes 6 bits placées dans les bits 7–2).
+pub fn encode_palette_falcon(codes: &[HwColor]) -> Vec<u8> {
+    (0..256)
+        .flat_map(|i| {
+            codes
+                .get(i)
+                .map_or(0, |c| sprite_hardware::profiles::atari::falcon_vsetrgb(c.0))
+                .to_be_bytes()
+        })
+        .collect()
 }
 
 /// Décode une frame : `None` = transparent, sinon index.
@@ -149,6 +202,22 @@ mod tests {
                 Transparency::Mask
             )
             .is_err()
+        );
+        // Couleur vraie : rouge pur opaque, puis transparent.
+        let mut t = Frame::new(Size::new(2, 1), 0).unwrap();
+        t.paint(
+            Point::new(0, 0),
+            Ink::Color(sprite_core::Rgba8::rgb(255, 4, 8).to_u32()),
+            Transparency::Mask,
+        );
+        t.paint(Point::new(1, 0), Ink::Erase, Transparency::Mask);
+        assert_eq!(
+            encode_frame_tc(&t, Transparency::Mask).unwrap(),
+            vec![0, 0, 0xF8, 0x21, 0xFF, 0xFF, 0, 0]
+        );
+        assert_eq!(
+            &encode_palette_falcon(&[HwColor(63 << 12 | 1 << 6 | 2)])[..4],
+            &[0, 0xFC, 0x04, 0x08]
         );
         assert_eq!(
             encode_palette(&[HwColor(7 << 6), HwColor(0x1FF)], 3, false),

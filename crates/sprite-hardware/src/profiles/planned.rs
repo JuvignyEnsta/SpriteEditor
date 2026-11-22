@@ -118,6 +118,13 @@ pub const TO9: &[PlannedMode] = &[p(
     "Avec $E7DC = $21 / $7B (valeurs du TO8), dcmoto affiche un autre mode sur TO9 : codes à établir.",
 )];
 
+/// Atari Falcon : autres résolutions prévues.
+pub const ATARI_FALCON: &[PlannedMode] = &[p(
+    "Autres résolutions",
+    "640×480 (VGA), modes RGB/TV, 2/4/16 couleurs, overscan.",
+    "Mêmes formats de pixels ; seuls 320×240 en 256 couleurs et en couleur vraie sont éditables.",
+)];
+
 /// Atari ST : mode haute résolution prévu.
 pub const ATARI_ST: &[PlannedMode] = &[p(
     "Logiciel, haute résolution",
@@ -198,16 +205,6 @@ pub const MACHINES: &[(&str, &str, &str, &[PlannedMode])] = &[
             "Logiciel",
             "512×512 en 256 couleurs.",
             "Correction : pas de 512×512 256 c. ; même V9958 que le MSX2+ (max 512×212 16 c.).",
-        )],
-    ),
-    (
-        "atari-falcon",
-        "Atari Falcon 030",
-        "Atari",
-        &[p(
-            "Logiciel",
-            "640×480 en 16, 256, 65536 couleurs ; palette 262 144.",
-            "",
         )],
     ),
     (

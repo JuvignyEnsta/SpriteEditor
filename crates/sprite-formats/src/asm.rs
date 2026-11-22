@@ -880,6 +880,158 @@ st_draw_masked:
         rts
 "#;
 
+/// Routine 68000 bitplans du Falcon (256 couleurs, 8 plans, 320 octets par
+/// ligne) : même algorithme que [`ST_DRAW_MASKED`], pas de ligne 320.
+pub fn falcon_planar_routine() -> String {
+    ST_DRAW_MASKED
+        .replace("st_draw_masked", "falcon_draw_masked")
+        .replace(
+            "Atari ST/STE basse ou moyenne résolution\n;   (160 octets par ligne)",
+            "Atari Falcon, 256 couleurs en 320×240\n;   (8 bitplans, 320 octets par ligne)",
+        )
+        .replace(
+            "d4 = nombre de plans (4 en basse, 2 en moyenne)",
+            "d4 = nombre de plans (8)",
+        )
+        .replace("mulu    #160,d1", "mulu    #320,d1")
+        .replace("lea     160(a1),a1", "lea     320(a1),a1")
+        .replace("d0 = x (0-319 ou 0-639)", "d0 = x (0-319)")
+}
+
+/// Routine 68000 Falcon en couleur vraie (vasm `vasmm68k_mot`).
+pub const FALCON_TC_DRAW: &str = r#"; ---------------------------------------------------------------------------
+; falcon_tc_draw : sprite masqué en couleur vraie 16 bits (format falcon-tc).
+;   CPU 68030 (code 68000), vasm (vasmm68k_mot), Atari Falcon 320×240
+;   couleur vraie (640 octets par ligne).
+;   Entrée : a0 = données d'une frame (masque.w, couleur.w par pixel),
+;            a1 = base de l'écran, d0 = x, d1 = y, d2 = largeur, d3 = hauteur.
+;   Registres préservés. écran = (écran AND masque) OR couleur.
+; ---------------------------------------------------------------------------
+falcon_tc_draw:
+        movem.l d0-d7/a0-a2,-(sp)
+        mulu    #640,d1
+        add.l   d1,a1
+        andi.l  #$FFFF,d0
+        add.l   d0,d0
+        add.l   d0,a1
+        subq.w  #1,d3
+        subq.w  #1,d2
+.ligne: move.l  a1,a2
+        move.w  d2,d5
+.pixel: move.w  (a2),d6
+        and.w   (a0)+,d6
+        or.w    (a0)+,d6
+        move.w  d6,(a2)+
+        dbf     d5,.pixel
+        lea     640(a1),a1
+        dbf     d3,.ligne
+        movem.l (sp)+,d0-d7/a0-a2
+        rts
+"#;
+
+/// Paramètres du programme d'exemple Falcon.
+pub struct FalconExample<'a> {
+    /// Fichier de données (une frame).
+    pub data: &'a str,
+    /// Palette `VsetRGB` (256 longs) en 256 couleurs, `None` en couleur vraie.
+    pub palette: Option<&'a str>,
+    /// Couleur vraie (sinon 256 couleurs, 8 plans).
+    pub true_colour: bool,
+    /// Largeur en groupes de 16 pixels (256 couleurs) ou en pixels (couleur vraie).
+    pub width: u16,
+    /// Hauteur.
+    pub height: u16,
+    /// Long de fond répété sur tout l'écran.
+    pub fill: u32,
+    /// Positions (x, y).
+    pub positions: &'a [(u16, u16)],
+    /// Attendre une touche puis restaurer le mode (sinon boucle).
+    pub wait_key: bool,
+}
+
+/// Programme d'exemple Falcon (`.prg`, `vasmm68k_mot -Ftos`) : lit le mode
+/// courant (`VsetMode(-1)`), passe en 320×240 VGA (`VsetScreen` mode `$113`
+/// en 256 couleurs, `$114` en couleur vraie), écrit la palette (`VsetRGB`),
+/// remplit l'écran, affiche le sprite, puis attend une touche et restaure
+/// le mode (ou boucle).
+pub fn falcon_example_prg(e: &FalconExample<'_>) -> String {
+    let (mode, bytes) = if e.true_colour {
+        (0x114, 320 * 240 * 2)
+    } else {
+        (0x113, 320 * 240)
+    };
+    let mut calls = String::new();
+    for &(x, y) in e.positions {
+        if e.true_colour {
+            calls.push_str(&format!(
+                "        lea     sprite,a0\n        move.l  a4,a1\n        move.w  #{x},d0\n        move.w  #{y},d1\n        move.w  #{},d2\n        move.w  #{},d3\n        bsr     falcon_tc_draw\n",
+                e.width, e.height
+            ));
+        } else {
+            calls.push_str(&format!(
+                "        lea     sprite,a0\n        move.l  a4,a1\n        move.w  #{x},d0\n        move.w  #{y},d1\n        move.w  #{},d2\n        move.w  #{},d3\n        move.w  #8,d4\n        bsr     falcon_draw_masked\n",
+                e.width, e.height
+            ));
+        }
+    }
+    let palette_call = if e.palette.is_some() {
+        "        pea     palette         ; VsetRGB(0, 256, palette)\n        move.w  #256,-(sp)\n        move.w  #0,-(sp)\n        move.w  #93,-(sp)\n        trap    #14\n        lea     10(sp),sp\n"
+    } else {
+        ""
+    };
+    let end = if e.wait_key {
+        "        move.w  #1,-(sp)        ; Cnecin\n        trap    #1\n        addq.l  #2,sp\n        move.w  oldmode,-(sp)   ; mode d'origine\n        move.w  #3,-(sp)\n        move.l  #-1,-(sp)\n        move.l  #-1,-(sp)\n        move.w  #5,-(sp)\n        trap    #14\n        lea     14(sp),sp\n        clr.w   -(sp)\n        trap    #1\n"
+    } else {
+        "fin:    bra.s   fin\n"
+    };
+    let routine = if e.true_colour {
+        FALCON_TC_DRAW.to_owned()
+    } else {
+        falcon_planar_routine()
+    };
+    let palette_data = e
+        .palette
+        .map(|p| format!("        even\npalette:\n        incbin  \"{p}\"\n"))
+        .unwrap_or_default();
+    format!(
+        r#"; Programme Atari Falcon d'exemple généré par l'éditeur de sprites rétro.
+; Assemblage : vasmm68k_mot -Ftos -o exemple.prg <ce fichier>.s
+        section text
+start:  move.w  #-1,-(sp)       ; VsetMode(-1) : mode courant
+        move.w  #88,-(sp)
+        trap    #14
+        addq.l  #4,sp
+        move.w  d0,oldmode
+        move.w  #${mode:03X},-(sp)       ; VsetScreen(-1, -1, 3, mode)
+        move.w  #3,-(sp)
+        move.l  #-1,-(sp)
+        move.l  #-1,-(sp)
+        move.w  #5,-(sp)
+        trap    #14
+        lea     14(sp),sp
+{palette_call}        move.w  #2,-(sp)        ; Physbase
+        trap    #14
+        addq.l  #2,sp
+        move.l  d0,a4
+        move.l  a4,a1           ; fond
+        move.l  #{longs}-1,d7
+.fond:  move.l  #${fill:08X},(a1)+
+        subq.l  #1,d7
+        bpl.s   .fond
+{calls}{end}
+{routine}
+        section data
+{palette_data}        even
+sprite: incbin  "{data}"
+        section bss
+oldmode: ds.w   1
+"#,
+        longs = bytes / 4,
+        fill = e.fill,
+        data = e.data,
+    )
+}
+
 /// Paramètres du programme d'exemple Atari ST.
 pub struct StExample<'a> {
     /// Fichier de données (une frame `atari-planar`).
@@ -1616,6 +1768,14 @@ sprite: .incbin "{data}"
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn falcon_routine_uses_320_byte_lines() {
+        let r = falcon_planar_routine();
+        assert!(r.contains("mulu    #320,d1") && r.contains("lea     320(a1),a1"));
+        assert!(!r.contains("#160") && !r.contains("160(a1)"));
+        assert!(r.contains("falcon_draw_masked:"));
+    }
     use std::process::Command;
 
     #[test]

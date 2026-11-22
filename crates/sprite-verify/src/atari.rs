@@ -413,6 +413,268 @@ fn run_mode(
     Ok((mismatches == 0, details))
 }
 
+/// TOS du Falcon : variable `ATARI_TOS_FALCON`, sinon une image TOS 4.x de
+/// `~/Emulations/Atari` ou de `/media/*/SHARE/bios/atarist`.
+fn find_falcon_tos() -> Option<PathBuf> {
+    if let Ok(p) = std::env::var("ATARI_TOS_FALCON") {
+        return Some(PathBuf::from(p));
+    }
+    let home = std::env::var("HOME").ok()?;
+    let user = Path::new(&home).file_name()?.to_str()?.to_owned();
+    for dir in [
+        Path::new(&home).join("Emulations/Atari"),
+        Path::new("/media").join(&user).join("SHARE/bios/atarist"),
+    ] {
+        let Ok(rd) = std::fs::read_dir(&dir) else {
+            continue;
+        };
+        let mut found: Vec<PathBuf> = rd
+            .filter_map(Result::ok)
+            .map(|e| e.path())
+            .filter(|p| tos_version(p).is_some_and(|v| (0x0400..0x0500).contains(&v)))
+            .collect();
+        found.sort();
+        if let Some(p) = found.into_iter().next() {
+            return Some(p);
+        }
+    }
+    None
+}
+
+/// Vérification Falcon (320×240 VGA) : 256 couleurs ou couleur vraie.
+fn run_falcon(
+    dir: &Path,
+    tos: &Path,
+    vasm: &str,
+    hconsole: &Path,
+    mode_id: &str,
+) -> Result<(bool, Vec<String>), String> {
+    use sprite_formats::asm::{FalconExample, falcon_example_prg};
+    let tc = mode_id == "sw-tc";
+    let (_, mode) = find_mode("atari-falcon", mode_id).ok_or("profil absent")?;
+    let size = Size::new(32, 16);
+    let mut pal = default_palette(mode);
+    if !tc {
+        for i in 16..80u32 {
+            pal.entries[i as usize] = sprite_core::HwColor(
+                ((i * 5) % 64) << 12 | ((i * 11 + 7) % 64) << 6 | ((i * 23 + 3) % 64),
+            );
+        }
+    }
+    let mut project = Project::new("verif-falcon", "atari-falcon", mode_id, pal, size, 0)
+        .map_err(|e| e.to_string())?;
+    {
+        let f = project
+            .frame_mut(SpriteRef::new(0, 0).anim(0).frame(0))
+            .map_err(|e| e.to_string())?;
+        for pt in size.rect().points() {
+            let v = if tc {
+                use sprite_hardware::model::expand_level;
+                Rgba8::rgb(
+                    expand_level((pt.x % 32) as u32, 5),
+                    expand_level(((pt.y * 4 + pt.x) % 64) as u32, 6),
+                    expand_level(((pt.x * pt.y) % 32) as u32, 5),
+                )
+                .to_u32()
+            } else {
+                16 + ((pt.x / 2 + pt.y * 3) % 64) as u32
+            };
+            f.paint(pt, Ink::Color(v), Transparency::Mask);
+            if (pt.x + 2 * pt.y) % 7 == 0 {
+                f.paint(pt, Ink::Erase, Transparency::Mask);
+            }
+        }
+    }
+    let files =
+        run_export(&project, "falcon-sprite", &ExportScope::Project).map_err(|e| e.to_string())?;
+    let data = files
+        .iter()
+        .find(|f| f.name.ends_with(if tc { ".ftc" } else { ".fp8" }))
+        .ok_or("données absentes")?
+        .bytes
+        .clone();
+    let tag = format!("falcon-{}", mode_id.trim_start_matches("sw-"));
+    std::fs::write(dir.join(format!("{tag}.dat")), &data).map_err(|e| e.to_string())?;
+    let pal_bytes = files
+        .iter()
+        .find(|f| f.name.ends_with(".pal"))
+        .map(|f| f.bytes.clone());
+    if let Some(p) = &pal_bytes {
+        std::fs::write(dir.join(format!("{tag}.pal")), p).map_err(|e| e.to_string())?;
+    }
+    let fill: u32 = if tc { 0x1234_8C51 } else { 0x0F0F_33CC };
+    let positions: [(u16, u16); 3] = [(0, 0), (37, 21), (270, 220)];
+    let pal_name = format!("{tag}.pal");
+    let src = falcon_example_prg(&FalconExample {
+        data: &format!("{tag}.dat"),
+        palette: (!tc).then_some(pal_name.as_str()),
+        true_colour: tc,
+        width: if tc {
+            size.width as u16
+        } else {
+            (size.width / 16) as u16
+        },
+        height: size.height as u16,
+        fill,
+        positions: &positions,
+        wait_key: false,
+    });
+    let asm = format!("verif-{tag}.s");
+    std::fs::write(dir.join(&asm), src).map_err(|e| e.to_string())?;
+    let prg_name = format!("verif-{tag}.prg");
+    let out = Command::new(vasm)
+        .args(["-quiet", "-Ftos", "-o", &prg_name, &asm])
+        .current_dir(dir)
+        .output()
+        .map_err(|e| e.to_string())?;
+    if !out.status.success() {
+        return Err(format!("vasm : {}", String::from_utf8_lossy(&out.stderr)));
+    }
+    let prg = std::fs::read(dir.join(&prg_name)).map_err(|e| e.to_string())?;
+    let floppy =
+        std::path::absolute(dir.join(format!("verif-{tag}.st"))).map_err(|e| e.to_string())?;
+    std::fs::write(&floppy, floppy_image("VERIF.PRG", &prg)?).map_err(|e| e.to_string())?;
+
+    // Modèle de l'écran (couleurs 8 bits telles qu'affichées par Hatari).
+    let frame = project
+        .frame(SpriteRef::new(0, 0).anim(0).frame(0))
+        .map_err(|e| e.to_string())?;
+    let codes = &project.palettes[0].entries;
+    let index_rgb = |v: u32| {
+        let c = codes.get(v as usize).map_or(0, |c| c.0);
+        Rgba8::rgb(
+            ((c >> 12 & 63) << 2) as u8,
+            ((c >> 6 & 63) << 2) as u8,
+            ((c & 63) << 2) as u8,
+        )
+    };
+    let word_rgb = |w: u16| {
+        Rgba8::rgb(
+            ((w >> 11) << 3) as u8,
+            (((w >> 5) & 63) << 2) as u8,
+            ((w & 31) << 3) as u8,
+        )
+    };
+    let mut screen = vec![Rgba8::BLACK; 320 * 240];
+    for y in 0..240usize {
+        for x in 0..320usize {
+            screen[y * 320 + x] = if tc {
+                let w = if x % 2 == 0 {
+                    (fill >> 16) as u16
+                } else {
+                    fill as u16
+                };
+                word_rgb(w)
+            } else {
+                // 8 plans : 16 octets par groupe, le motif de 8 octets se répète.
+                let words = [(fill >> 16) as u16, fill as u16];
+                let bit = 0x8000u16 >> (x % 16);
+                let v: u32 = (0..8)
+                    .map(|n| u32::from(words[n % 2] & bit != 0) << n)
+                    .sum();
+                index_rgb(v)
+            };
+        }
+    }
+    for &(x0, y0) in &positions {
+        for p in size.rect().points() {
+            if frame.is_opaque(p, mode.transparency) {
+                let v = frame.pixels.get(p).unwrap_or(0);
+                let (x, y) = (x0 as usize + p.x as usize, y0 as usize + p.y as usize);
+                screen[y * 320 + x] = if tc {
+                    // Hatari affiche le mot RGB 565 décalé (r5 << 3…).
+                    let c = Rgba8::from_u32(v);
+                    word_rgb(
+                        u16::from(c.r >> 3) << 11 | u16::from(c.g >> 2) << 5 | u16::from(c.b >> 3),
+                    )
+                } else {
+                    index_rgb(v)
+                };
+            }
+        }
+    }
+
+    let home = dir.join(format!("home-{tag}"));
+    let shots =
+        std::path::absolute(dir.join(format!("captures-{tag}"))).map_err(|e| e.to_string())?;
+    std::fs::create_dir_all(&home).map_err(|e| e.to_string())?;
+    std::fs::create_dir_all(&shots).map_err(|e| e.to_string())?;
+    let script = dir.join(format!("hconsole-{tag}.txt"));
+    std::fs::write(&script, "sleep 20\nscreenshot\nsleep 2\nkill\n").map_err(|e| e.to_string())?;
+    let status = crate::capture::on_display("timeout")?
+        .args(["-s", "KILL", "90", "python3", "-I"])
+        .arg(hconsole)
+        .arg(&script)
+        .args(["--exit", "--", "--tos"])
+        .arg(tos)
+        .args(["--machine", "falcon", "--monitor", "vga", "--disk-a"])
+        .arg(&floppy)
+        .args(["--fast-boot", "on", "--sound", "off", "--screenshot-dir"])
+        .arg(&shots)
+        .args([
+            "--borders",
+            "off",
+            "--zoom",
+            "1",
+            "--statusbar",
+            "off",
+            "--drive-led",
+            "off",
+            "--crop",
+            "on",
+            "--confirm-quit",
+            "off",
+            "-w",
+        ])
+        .env("HOME", &home)
+        .current_dir(dir)
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .map_err(|e| e.to_string())?;
+    let cap = shots.join("grab0001.png");
+    let img = decode_png(
+        &std::fs::read(&cap).map_err(|e| format!("capture Hatari absente ({e}, {status})"))?,
+    )
+    .map_err(|e| e.to_string())?;
+    let (sx, sy) = (img.size.width / 320, img.size.height / 240);
+    if sx == 0 || sy == 0 {
+        return Err(format!(
+            "capture de {}×{} inattendue",
+            img.size.width, img.size.height
+        ));
+    }
+    let (mut mismatches, mut first) = (0, None);
+    for y in 0..240u32 {
+        for x in 0..320u32 {
+            let want = screen[(y * 320 + x) as usize];
+            let got = img.get(x * sx + sx / 2, y * sy).unwrap_or(Rgba8::BLACK);
+            if want.r.abs_diff(got.r) > 4
+                || want.g.abs_diff(got.g) > 4
+                || want.b.abs_diff(got.b) > 4
+            {
+                mismatches += 1;
+                first.get_or_insert((x, y, want, got));
+            }
+        }
+    }
+    let mut details = vec![
+        format!(
+            "Falcon — {} : sprite {}×{} masqué, positions {positions:?}",
+            mode.name, size.width, size.height
+        ),
+        format!(
+            "  capture Hatari {}×{} (pixel = {sx}×{sy})",
+            img.size.width, img.size.height
+        ),
+        format!("  écran Hatari ↔ attendu (320×240) : {mismatches} pixel(s) différent(s)"),
+    ];
+    if let Some(f) = first {
+        details.push(format!("  premier écart (x, y, attendu, capturé) : {f:?}"));
+    }
+    Ok((mismatches == 0, details))
+}
+
 /// Exécute la vérification Atari ST (basse et moyenne résolution).
 pub fn run() -> Result<Outcome, String> {
     if !crate::has("hatari") {
@@ -466,6 +728,22 @@ pub fn run() -> Result<Outcome, String> {
                     .into(),
             );
         }
+    }
+    match find_falcon_tos() {
+        Some(t) => {
+            details.push(format!(
+                "TOS Falcon : {} (version {:04X})",
+                t.display(),
+                tos_version(&t).unwrap_or(0)
+            ));
+            for mode in ["sw-256", "sw-tc"] {
+                let (good, d) = run_falcon(&dir, &t, &vasm, &hconsole, mode)?;
+                ok &= good;
+                details.extend(d);
+            }
+        }
+        None => details
+            .push("Falcon non vérifié : TOS 4.x introuvable (variable ATARI_TOS_FALCON)".into()),
     }
     details.push(format!("fichiers : {}", dir.display()));
     Ok(Outcome {
