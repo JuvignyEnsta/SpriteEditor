@@ -146,25 +146,6 @@ pub const ATARI_STE: &[PlannedMode] = &[
     ),
 ];
 
-/// SAM Coupé : modes non encore spécifiés pour l'édition.
-pub const SAM: &[PlannedMode] = &[
-    p(
-        "MODE 3",
-        "512×192 en 4 couleurs.",
-        "2 bpp, bits 7–6 = pixel de gauche ; SimCoupe permute les entrées 1 et 2 de la CLUT.",
-    ),
-    p(
-        "MODE 2",
-        "256×192, blocs 8×1 encre/papier, palette de 16.",
-        "Attributs en +&2000, un octet par cellule 8×1.",
-    ),
-    p(
-        "MODE 1",
-        "259×192 avec même contrainte que Spectrum sur palette de 16 couleurs.",
-        "Correction : 256×192 ; disposition Spectrum, encre = CLUT(BRIGHT×8+INK).",
-    ),
-];
-
 /// Planned-only machines : (id, nom, famille, modes prévus).
 pub const MACHINES: &[(&str, &str, &str, &[PlannedMode])] = &[
     (

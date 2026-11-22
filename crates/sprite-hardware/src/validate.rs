@@ -697,7 +697,7 @@ pub fn block_issues(
     transparency: Transparency,
 ) -> Vec<BlockIssue> {
     let block = match constraint {
-        Constraint::ColorsPerBlock { block, .. } => block,
+        Constraint::ColorsPerBlock { block, .. } | Constraint::BrightHalves { block } => block,
         Constraint::SpectrumAttributes => Size::new(8, 8),
         Constraint::ColorsPerSpriteLine { .. } => Size::new(frame.size().width, 1),
     };
@@ -735,6 +735,25 @@ pub fn block_issues(
                             code: "sprite.line.colors",
                             rect,
                             problem: BlockProblem::TooManyColors { max },
+                            usage,
+                        });
+                    }
+                }
+                Constraint::BrightHalves { .. } => {
+                    // Index distincts (la moitié de la CLUT dépend de l'index).
+                    let halves: Vec<Px> = usage.iter().map(|&(i, _)| i / 8).collect();
+                    if usage.len() > 2 {
+                        out.push(BlockIssue {
+                            code: "sam.attr.colors",
+                            rect,
+                            problem: BlockProblem::TooManyColors { max: 2 },
+                            usage,
+                        });
+                    } else if halves.windows(2).any(|w| w[0] != w[1]) {
+                        out.push(BlockIssue {
+                            code: "sam.attr.bright",
+                            rect,
+                            problem: BlockProblem::BrightMix,
                             usage,
                         });
                     }
@@ -786,6 +805,36 @@ mod tests {
             0,
         )
         .unwrap()
+    }
+
+    #[test]
+    fn sam_bright_halves() {
+        let (_, mode) = find_mode("sam-coupe", "sw-mode2").unwrap();
+        let mut p = Project::new(
+            "t",
+            "sam-coupe",
+            "sw-mode2",
+            default_palette(mode),
+            Size::new(8, 2),
+            0,
+        )
+        .unwrap();
+        // Ligne 0 : index 2 et 5 (même moitié) : conforme.
+        for x in 0..8 {
+            paint(&mut p, x, 0, if x < 4 { 2 } else { 5 });
+        }
+        // Ligne 1 : index 3 et 11 (moitiés différentes) : BRIGHT mélangé.
+        for x in 0..8 {
+            paint(&mut p, x, 1, if x < 4 { 3 } else { 11 });
+        }
+        let r = validate_project(&p);
+        let codes: Vec<&str> = r.diagnostics.iter().map(|d| d.code).collect();
+        assert!(codes.contains(&"sam.attr.bright"), "{codes:?}");
+        assert!(!codes.contains(&"sam.attr.colors"));
+        // Trois index dans une cellule 8×1 : trop de couleurs.
+        paint(&mut p, 7, 0, 6);
+        let r = validate_project(&p);
+        assert!(r.diagnostics.iter().any(|d| d.code == "sam.attr.colors"));
     }
 
     fn fr() -> sprite_core::FrameRef {

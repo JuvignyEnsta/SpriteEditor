@@ -1,4 +1,4 @@
-//! SAM Coupé — sprites logiciels en MODE 4 (256×192, 16 couleurs).
+//! SAM Coupé — sprites logiciels en MODE 1 à 4.
 //!
 //! Règles (référence `sam-tech`, voir `docs/hardware/verification.md`) :
 //!
@@ -12,8 +12,17 @@
 //!   SimCoupe) : composante sur 3 bits `c1 c0 BRIGHT`, niveau
 //!   `arrondi(c × 255 / 7)`.
 //!
-//! Les modes 1 (attributs 8×8), 2 (8×1) et 3 (512×192, 4 couleurs) restent
-//! prévus.
+//! Modes 1 à 3 (jalon 5) :
+//!
+//! - MODE 1 : 256×192, **disposition de l'écran du Spectrum** (bitmap de
+//!   6144 octets puis 768 attributs), attributs 8×8 ;
+//! - MODE 2 : 256×192, bitmap **linéaire** (32 octets par ligne), un
+//!   attribut par cellule **8×1** à `+$2000` (32 octets par ligne) ;
+//! - octet d'attribut (MODE 1 et 2) : `F B P2 P1 P0 I2 I1 I0` ; encre =
+//!   CLUT(INK + 8 × BRIGHT), papier = CLUT(PAPER + 8 × BRIGHT) : les deux
+//!   couleurs d'un bloc sont dans la même moitié de la CLUT ;
+//! - MODE 3 : 512×192, 2 bits par pixel, 128 octets par ligne, bits 7–6 =
+//!   pixel de gauche, 4 couleurs (entrées 0–3 de la CLUT).
 
 use crate::model::*;
 use sprite_core::{Rgba8, Size, Transparency};
@@ -53,31 +62,108 @@ const DEFAULT: &[u32] = &[
 ];
 
 /// Modes du SAM Coupé.
-pub const MODES: &[ModeProfile] = &[ModeProfile {
-    id: "sw-mode4",
-    name: "Logiciel, MODE 4 (256×192, 16 couleurs parmi 128)",
-    kind: SpriteKind::Software,
-    screen: Some(Size::new(256, 192)),
-    pixel_aspect: PixelAspect::SQUARE,
-    color: ColorModel::Indexed {
-        physical: PhysicalPalette::Fixed(&PALETTE),
-        max_entries: 16,
-        rule: PaletteRule::Free,
-    },
-    transparency: Transparency::Mask,
-    size_rule: SizeRule::Aligned {
-        width_multiple: 2,
-        max: Size::new(256, 192),
-    },
-    default_size: Size::new(16, 16),
-    grid: Size::new(2, 8),
-    constraints: &[],
-    limits: None,
-    default_palette: DEFAULT,
-    support: SupportLevel::NativeExport,
-    notes: "2 pixels par octet (quartet fort à gauche) : largeur paire pour un export aligné. Transparence par masque logiciel.",
-    references: &["sam-tech"],
+const fn attr_mode(id: &'static str, name: &'static str, block: Size) -> ModeProfile {
+    ModeProfile {
+        id,
+        name,
+        kind: SpriteKind::Software,
+        screen: Some(Size::new(256, 192)),
+        pixel_aspect: PixelAspect::SQUARE,
+        color: ColorModel::Indexed {
+            physical: PhysicalPalette::Fixed(&PALETTE),
+            max_entries: 16,
+            rule: PaletteRule::Free,
+        },
+        transparency: Transparency::Mask,
+        size_rule: SizeRule::Aligned {
+            width_multiple: 8,
+            max: Size::new(256, 192),
+        },
+        default_size: Size::new(16, 16),
+        grid: block,
+        constraints: if block.height == 8 {
+            ATTR_8X8
+        } else {
+            ATTR_8X1
+        },
+        limits: None,
+        default_palette: DEFAULT,
+        support: SupportLevel::NativeExport,
+        notes: "Index 0–7 : encre/papier avec BRIGHT = 0 ; 8–15 : BRIGHT = 1. Deux couleurs par bloc, de la même moitié de la CLUT. Position par octets (8 pixels).",
+        references: &["sam-tech"],
+    }
+}
+
+const ATTR_8X8: &[Constraint] = &[Constraint::BrightHalves {
+    block: Size::new(8, 8),
 }];
+const ATTR_8X1: &[Constraint] = &[Constraint::BrightHalves {
+    block: Size::new(8, 1),
+}];
+
+/// Modes du SAM Coupé (MODE 1 à 4).
+pub const MODES: &[ModeProfile] = &[
+    attr_mode(
+        "sw-mode1",
+        "Logiciel, MODE 1 (256×192, attributs 8×8 comme le Spectrum)",
+        Size::new(8, 8),
+    ),
+    attr_mode(
+        "sw-mode2",
+        "Logiciel, MODE 2 (256×192, attributs 8×1)",
+        Size::new(8, 1),
+    ),
+    ModeProfile {
+        id: "sw-mode3",
+        name: "Logiciel, MODE 3 (512×192, 4 couleurs parmi 128)",
+        kind: SpriteKind::Software,
+        screen: Some(Size::new(512, 192)),
+        pixel_aspect: PixelAspect::TALL,
+        color: ColorModel::Indexed {
+            physical: PhysicalPalette::Fixed(&PALETTE),
+            max_entries: 4,
+            rule: PaletteRule::Free,
+        },
+        transparency: Transparency::Mask,
+        size_rule: SizeRule::Aligned {
+            width_multiple: 4,
+            max: Size::new(512, 192),
+        },
+        default_size: Size::new(16, 16),
+        grid: Size::new(4, 8),
+        constraints: &[],
+        limits: None,
+        default_palette: &[0, 34, 68, 127],
+        support: SupportLevel::NativeExport,
+        notes: "2 bits par pixel (bits 7–6 = pixel de gauche), 4 pixels par octet : largeur multiple de 4. Transparence par masque logiciel.",
+        references: &["sam-tech"],
+    },
+    ModeProfile {
+        id: "sw-mode4",
+        name: "Logiciel, MODE 4 (256×192, 16 couleurs parmi 128)",
+        kind: SpriteKind::Software,
+        screen: Some(Size::new(256, 192)),
+        pixel_aspect: PixelAspect::SQUARE,
+        color: ColorModel::Indexed {
+            physical: PhysicalPalette::Fixed(&PALETTE),
+            max_entries: 16,
+            rule: PaletteRule::Free,
+        },
+        transparency: Transparency::Mask,
+        size_rule: SizeRule::Aligned {
+            width_multiple: 2,
+            max: Size::new(256, 192),
+        },
+        default_size: Size::new(16, 16),
+        grid: Size::new(2, 8),
+        constraints: &[],
+        limits: None,
+        default_palette: DEFAULT,
+        support: SupportLevel::NativeExport,
+        notes: "2 pixels par octet (quartet fort à gauche) : largeur paire pour un export aligné. Transparence par masque logiciel.",
+        references: &["sam-tech"],
+    },
+];
 
 #[cfg(test)]
 mod tests {

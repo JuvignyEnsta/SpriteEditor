@@ -2252,7 +2252,7 @@ impl Exporter for SamLinear {
         "sam-linear"
     }
     fn name(&self) -> &'static str {
-        "SAM Coupé MODE 4 : sprite linéaire 4 bits (+ masque) et CLUT"
+        "SAM Coupé MODE 1 à 4 : sprite masqué (+ attributs en MODE 1/2) et CLUT"
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
@@ -2264,10 +2264,18 @@ impl Exporter for SamLinear {
          valeurs CLUT (b6 G1, b5 R1, b4 B1, b3 demi-teinte, b2 G0, b1 R0, b0 B0) à écrire sur les ports \
          n×256 + &F8. Vérifié dans SimCoupe 1.2.15 (sprite-verify)."
     }
+    fn status_for(&self, _machine: &str, mode: &str) -> ExportStatus {
+        sam_mode_status(mode)
+    }
     fn supports(&self, machine: &str, mode: &str) -> bool {
-        machine == "sam-coupe" && mode == "sw-mode4"
+        machine == "sam-coupe" && sam_mode_number(mode).is_some()
     }
     fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        let n = sam_mode_number(ctx.mode.id)
+            .ok_or_else(|| FormatError::Unsupported("mode SAM inconnu".into()))?;
+        if n != 4 {
+            return export_sam_mode(ctx, n);
+        }
         let mut files = Vec::new();
         let mut manifest = Vec::new();
         let mut records = Vec::new();
@@ -2316,6 +2324,83 @@ impl Exporter for SamLinear {
     }
 }
 
+/// Numéro de mode SAM (1–4) d'un identifiant de mode.
+fn sam_mode_number(mode: &str) -> Option<u8> {
+    match mode {
+        "sw-mode1" => Some(1),
+        "sw-mode2" => Some(2),
+        "sw-mode3" => Some(3),
+        "sw-mode4" => Some(4),
+        _ => None,
+    }
+}
+
+/// Statut des exports SAM selon le mode : les quatre modes sont vérifiés
+/// dans SimCoupe (MODE 1–3 au jalon 5).
+fn sam_mode_status(_mode: &str) -> ExportStatus {
+    ExportStatus::EmulatorVerified
+}
+
+/// Encode une frame SAM MODE 1, 2 ou 3 (toujours masquée) ; renvoie aussi
+/// la largeur en octets d'écran.
+fn sam_encode_mode(
+    f: &sprite_core::Frame,
+    n: u8,
+    t: Transparency,
+) -> Result<(Vec<u8>, u32), FormatError> {
+    let w = f.size().width;
+    Ok(match n {
+        1 => (sam::encode_mode1(f, t)?, w / 8),
+        2 => (sam::encode_mode2(f, t)?, w / 8),
+        _ => (sam::encode_mode3(f, t)?, w / 4),
+    })
+}
+
+/// Export `sam-linear` des MODE 1 à 3.
+fn export_sam_mode(ctx: &ExportContext<'_>, n: u8) -> Result<ExportOutput, FormatError> {
+    let mut files = Vec::new();
+    let mut manifest = Vec::new();
+    let mut records = Vec::new();
+    for &sref in &ctx.sprites {
+        let sprite = ctx.project.sprite(sref)?;
+        let frames = scoped_frames(ctx.project, &[sref]);
+        let mut bytes = Vec::new();
+        let mut sizes = Vec::new();
+        for f in &frames {
+            let (b, _) = sam_encode_mode(f.frame, n, ctx.mode.transparency)?;
+            sizes.push(b.len());
+            bytes.extend(b);
+        }
+        let name = format!("{}_{}.sam{n}", ctx.base, sanitize(&sprite.name));
+        manifest.push(format!(
+            "{name} : « {} » {}×{}, MODE {n}, {} octets par frame",
+            sprite.name,
+            sprite.size.width,
+            sprite.size.height,
+            sizes.first().copied().unwrap_or(0)
+        ));
+        records.push((name.clone(), offsets(sizes)));
+        files.push(OutputFile { name, bytes });
+    }
+    if let Some(sprite) = ctx
+        .sprites
+        .first()
+        .and_then(|r| ctx.project.sprite(*r).ok())
+    {
+        let cc = ColorContext::for_sprite(ctx.mode, ctx.project, sprite);
+        files.push(OutputFile {
+            name: format!("{}.clut", ctx.base),
+            bytes: sam::encode_palette(&cc.codes),
+        });
+        manifest.push("CLUT (premier sprite) : .clut, 16 octets.".into());
+    }
+    Ok(ExportOutput {
+        files,
+        manifest,
+        records,
+    })
+}
+
 /// Routine Z80 SAM Coupé + données + programme d'exemple `.sbt`.
 pub struct SamAsm;
 
@@ -2324,7 +2409,7 @@ impl Exporter for SamAsm {
         "sam-asm"
     }
     fn name(&self) -> &'static str {
-        "SAM Coupé : routine Z80 d'affichage masqué MODE 4 (sjasmplus) + exemple .sbt"
+        "SAM Coupé : routine Z80 d'affichage masqué MODE 1 à 4 (sjasmplus) + exemple .sbt"
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
@@ -2334,16 +2419,69 @@ impl Exporter for SamAsm {
          C = largeur en octets, HL = adresse dans l'écran mappé en &0000 ; ligne suivante +128) et \
          sam_scr_addr (D = ligne, E = octet → HL = D×128 + E). Détruisent AF, BC, DE, HL, IX. exemple.asm : \
          CLUT, écran MODE 4 en page 4, affichage de la première frame, fichier exemple.sbt (chargé en &8000 \
-         et lancé par SimCoupe/SAMDOS). Vérifié dans SimCoupe 1.2.15."
+         et lancé par SimCoupe/SAMDOS). MODE 1 : routine zx_draw_masked (écran en &4000, disposition du \
+         Spectrum) ; MODE 2 : sam_mode2_draw (bitmap en &0000, attributs 8×1 en &2000) ; MODE 3 : \
+         sam_draw_masked. Vérifié dans SimCoupe 1.2.15."
+    }
+    fn status_for(&self, _machine: &str, mode: &str) -> ExportStatus {
+        sam_mode_status(mode)
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
-        machine == "sam-coupe" && mode == "sw-mode4"
+        machine == "sam-coupe" && sam_mode_number(mode).is_some()
     }
     fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
         let f = scoped_frames(ctx.project, &ctx.sprites)
             .into_iter()
             .next()
             .ok_or_else(|| FormatError::Unsupported("aucun sprite".into()))?;
+        let n = sam_mode_number(ctx.mode.id)
+            .ok_or_else(|| FormatError::Unsupported("mode SAM inconnu".into()))?;
+        if n != 4 {
+            let (data, width_bytes) = sam_encode_mode(f.frame, n, ctx.mode.transparency)?;
+            let cc = ColorContext::for_sprite(ctx.mode, ctx.project, f.sprite);
+            let (dn, pn) = (format!("{}.sam{n}", ctx.base), format!("{}.clut", ctx.base));
+            let program = crate::asm::sam_mode_example_sbt(&crate::asm::SamModeExample {
+                mode: n,
+                data: &dn,
+                palette: &pn,
+                sbt: "exemple.sbt",
+                fill: 0x00,
+                fill_attr: 0x07,
+                width_bytes: width_bytes as u8,
+                height: f.frame.size().height.min(192) as u8,
+                positions: &[(40, 4)],
+            });
+            let routine = match n {
+                1 => crate::asm::ZX_DRAW_MASKED,
+                2 => crate::asm::SAM_MODE2_DRAW,
+                _ => crate::asm::SAM_DRAW_MASKED,
+            };
+            return Ok(ExportOutput {
+                files: vec![
+                    OutputFile {
+                        name: "sam_draw.asm".into(),
+                        bytes: routine.as_bytes().to_vec(),
+                    },
+                    OutputFile {
+                        name: dn,
+                        bytes: data,
+                    },
+                    OutputFile {
+                        name: pn,
+                        bytes: sam::encode_palette(&cc.codes),
+                    },
+                    OutputFile {
+                        name: "exemple.asm".into(),
+                        bytes: program.into_bytes(),
+                    },
+                ],
+                manifest: vec![format!(
+                    "exemple.asm (MODE {n}) : « {} », frame {}, ligne 40, octet 4.",
+                    f.sprite.name, f.frame_index
+                )],
+                records: Vec::new(),
+            });
+        }
         let data = sam::encode_frame(f.frame, true, ctx.mode.transparency)?;
         let cc = ColorContext::for_sprite(ctx.mode, ctx.project, f.sprite);
         let (dn, pn) = (format!("{}.sam4", ctx.base), format!("{}.clut", ctx.base));
@@ -2769,6 +2907,9 @@ mod tests {
             ("msx1", "hw-sprite", "msx1-rom", "exemple.rom"),
             ("msx2", "hw-sprite-m2", "msx2-rom", "exemple.rom"),
             ("sam-coupe", "sw-mode4", "sam-asm", "exemple.sbt"),
+            ("sam-coupe", "sw-mode1", "sam-asm", "exemple.sbt"),
+            ("sam-coupe", "sw-mode2", "sam-asm", "exemple.sbt"),
+            ("sam-coupe", "sw-mode3", "sam-asm", "exemple.sbt"),
         ] {
             let p = project(machine, mode);
             let files = run_export(&p, id, &ExportScope::Project).unwrap();

@@ -133,6 +133,25 @@ pub fn repair_frame(
 
 /// Choisit les index conservés dans un bloc.
 fn choose_kept(c: Constraint, ctx: &ColorContext, usage: &[(Px, usize)]) -> Vec<Px> {
+    if let Constraint::BrightHalves { .. } = c {
+        // SAM : on garde la moitié de palette la plus utilisée, puis ses deux
+        // index les plus fréquents.
+        let weight = |half: Px| {
+            usage
+                .iter()
+                .filter(|(i, _)| i / 8 == half)
+                .map(|(_, n)| n)
+                .sum::<usize>()
+        };
+        let half = if weight(1) > weight(0) { 1 } else { 0 };
+        let mut kept: Vec<(Px, usize)> = usage
+            .iter()
+            .copied()
+            .filter(|(i, _)| i / 8 == half)
+            .collect();
+        kept.sort_by_key(|&(i, n)| (std::cmp::Reverse(n), i));
+        return kept.into_iter().take(2).map(|(i, _)| i).collect();
+    }
     // Regroupe les index par code matériel (deux index de même code comptent
     // ensemble ; le noir brillant Spectrum est fusionné avec le noir).
     let is_spectrum = c == Constraint::SpectrumAttributes;
@@ -157,7 +176,7 @@ fn choose_kept(c: Constraint, ctx: &ColorContext, usage: &[(Px, usize)]) -> Vec<
         Constraint::ColorsPerBlock { max, .. } | Constraint::ColorsPerSpriteLine { max } => {
             max as usize
         }
-        Constraint::SpectrumAttributes => 2,
+        Constraint::SpectrumAttributes | Constraint::BrightHalves { .. } => 2,
     };
     let mut candidates: Vec<(HwColor, usize, Px)> = by_code
         .into_iter()

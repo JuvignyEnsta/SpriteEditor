@@ -218,12 +218,306 @@ pub fn run() -> Result<Outcome, String> {
             want[i], ssx[i]
         ));
     }
+    let mut ok = diff == 0 && drawing == 0;
+    for n in 1..=3u8 {
+        match run_mode(&dir, n) {
+            Ok((good, d)) => {
+                ok &= good;
+                details.extend(d);
+            }
+            Err(e) => {
+                ok = false;
+                details.push(format!("MODE {n} : erreur : {e}"));
+            }
+        }
+    }
     details.push(format!("fichiers : {}", dir.display()));
     Ok(Outcome {
         name: "sam",
-        ok: diff == 0 && drawing == 0,
+        ok,
         details,
     })
+}
+
+/// CLUT de test des MODE 1 à 3 : 16 codes distincts, différents de la
+/// palette par défaut.
+const MODE_CLUT: [u32; 16] = [
+    2, 21, 40, 59, 78, 97, 116, 7, 9, 30, 49, 68, 87, 106, 125, 15,
+];
+
+/// Projet de test d'un MODE 1, 2 ou 3.
+fn mode_project(n: u8) -> Result<Project, String> {
+    let mode_id = format!("sw-mode{n}");
+    let (_, mode) = find_mode("sam-coupe", &mode_id).ok_or("profil absent")?;
+    let mut pal = default_palette(mode);
+    for (i, e) in pal.entries.iter_mut().enumerate() {
+        *e = sprite_core::HwColor(MODE_CLUT[i]);
+    }
+    let size = Size::new(16, 16);
+    let mut p = Project::new("verif-sam", "sam-coupe", &mode_id, pal, size, 0)
+        .map_err(|e| e.to_string())?;
+    let f = p
+        .frame_mut(SpriteRef::new(0, 0).anim(0).frame(0))
+        .map_err(|e| e.to_string())?;
+    for pt in size.rect().points() {
+        let v = match n {
+            // Bloc 8×8 (MODE 1) ou cellule 8×1 (MODE 2) : deux index de la même moitié.
+            1 | 2 => {
+                let cell = if n == 1 {
+                    (pt.x / 8 + pt.y / 8 * 2) as u32
+                } else {
+                    (pt.x / 8 + pt.y * 2) as u32
+                };
+                let half = (cell % 2) * 8;
+                let (a, b) = (half + cell % 7, half + (cell * 3 + 1) % 8);
+                let (a, b) = if a == b {
+                    (a, half + (a + 1) % 8)
+                } else {
+                    (a, b)
+                };
+                if (pt.x + pt.y) % 3 == 0 { a } else { b }
+            }
+            _ => ((pt.x + pt.y * 3) % 4) as u32,
+        };
+        f.paint(pt, Ink::Color(v), Transparency::Mask);
+        if (pt.x * 2 + pt.y) % 7 == 0 {
+            f.paint(pt, Ink::Erase, Transparency::Mask);
+        }
+    }
+    Ok(p)
+}
+
+/// Adresse (relative à la page écran) d'un octet de bitmap en MODE 1
+/// (disposition du Spectrum).
+fn mode1_addr(y: usize, xb: usize) -> usize {
+    (y & 0xC0) << 5 | (y & 7) << 8 | (y & 0x38) << 2 | xb
+}
+
+/// Vérifie un MODE 1, 2 ou 3 : mémoire brute (SSX) et écran rendu (PNG).
+fn run_mode(dir: &std::path::Path, n: u8) -> Result<(bool, Vec<String>), String> {
+    use sprite_formats::asm::{SamModeExample, sam_mode_example_sbt};
+    use sprite_hardware::profiles::sam::PALETTE;
+    let project = mode_project(n)?;
+    let files =
+        run_export(&project, "sam-linear", &ExportScope::Project).map_err(|e| e.to_string())?;
+    let data = files
+        .iter()
+        .find(|f| f.name.ends_with(&format!(".sam{n}")))
+        .ok_or("données absentes")?
+        .bytes
+        .clone();
+    let clut = files
+        .iter()
+        .find(|f| f.name.ends_with(".clut"))
+        .ok_or("pas de .clut")?
+        .bytes
+        .clone();
+    let tag = format!("mode{n}");
+    std::fs::write(dir.join(format!("{tag}.dat")), &data).map_err(|e| e.to_string())?;
+    std::fs::write(dir.join(format!("{tag}.clut")), &clut).map_err(|e| e.to_string())?;
+    let (h, wb) = (16usize, if n == 3 { 4usize } else { 2 });
+    let positions: [(u8, u8); 3] = match n {
+        1 => [(0, 0), (80, 13), (176, 30)],
+        2 => [(0, 0), (77, 13), (176, 30)],
+        _ => [(0, 0), (77, 45), (176, 124)],
+    };
+    let (fill, fill_attr) = (if n == 3 { 0x1B } else { 0x55 }, 0x0Eu8);
+    let src = sam_mode_example_sbt(&SamModeExample {
+        mode: n,
+        data: &format!("{tag}.dat"),
+        palette: &format!("{tag}.clut"),
+        sbt: &format!("{tag}.sbt"),
+        fill,
+        fill_attr,
+        width_bytes: wb as u8,
+        height: h as u8,
+        positions: &positions,
+    });
+    std::fs::write(dir.join(format!("{tag}.asm")), src).map_err(|e| e.to_string())?;
+    let out = Command::new("sjasmplus")
+        .args(["--nologo", &format!("{tag}.asm")])
+        .current_dir(dir)
+        .output()
+        .map_err(|e| e.to_string())?;
+    if !out.status.success() {
+        return Err(format!(
+            "sjasmplus : {}",
+            String::from_utf8_lossy(&out.stdout)
+        ));
+    }
+
+    // Modèle de la mémoire écran (bitmap, attributs) après le programme.
+    let (bitmap_len, attr_len) = match n {
+        1 => (6144, 768),
+        2 => (6144, 6144),
+        _ => (24576, 0),
+    };
+    let mut bitmap = vec![fill; bitmap_len];
+    let mut attrs = vec![fill_attr; attr_len];
+    for &(y0, xb0) in &positions {
+        let (y0, xb0) = (y0 as usize, xb0 as usize);
+        match n {
+            1 => {
+                for r in 0..h {
+                    for c in 0..wb {
+                        let (m, d) = (data[(r * wb + c) * 2], data[(r * wb + c) * 2 + 1]);
+                        let a = mode1_addr(y0 + r, xb0 + c);
+                        bitmap[a] = (bitmap[a] & m) | d;
+                    }
+                }
+                let base = h * wb * 2;
+                for br in 0..h.div_ceil(8) {
+                    for c in 0..wb {
+                        attrs[(y0 / 8 + br) * 32 + xb0 + c] = data[base + br * wb + c];
+                    }
+                }
+            }
+            2 => {
+                for r in 0..h {
+                    for c in 0..wb {
+                        let d = &data[(r * wb + c) * 4..][..4];
+                        let a = (y0 + r) * 32 + xb0 + c;
+                        bitmap[a] = (bitmap[a] & d[0]) | d[1];
+                        if d[0] != 0xFF {
+                            attrs[a] = (attrs[a] & d[3]) | d[2];
+                        }
+                    }
+                }
+            }
+            _ => {
+                for r in 0..h {
+                    for c in 0..wb {
+                        let (m, d) = (data[(r * wb + c) * 2], data[(r * wb + c) * 2 + 1]);
+                        let a = (y0 + r) * 128 + xb0 + c;
+                        bitmap[a] = (bitmap[a] & m) | d;
+                    }
+                }
+            }
+        }
+    }
+    // Écran rendu attendu : index de CLUT par pixel.
+    let width = if n == 3 { 512 } else { 256 };
+    let pixel = |x: usize, y: usize| -> usize {
+        match n {
+            1 | 2 => {
+                let (b, a) = if n == 1 {
+                    (bitmap[mode1_addr(y, x / 8)], attrs[(y / 8) * 32 + x / 8])
+                } else {
+                    (bitmap[y * 32 + x / 8], attrs[y * 32 + x / 8])
+                };
+                let bright = usize::from(a >> 6 & 1) * 8;
+                if b & (0x80 >> (x % 8)) != 0 {
+                    (a & 7) as usize + bright
+                } else {
+                    (a >> 3 & 7) as usize + bright
+                }
+            }
+            // MODE 3 : la valeur de pixel v affiche l'entrée [0, 2, 1, 3][v].
+            _ => {
+                sprite_formats::native::sam::MODE3_PIXEL_OF_ENTRY
+                    [(bitmap[y * 128 + x / 4] >> (6 - 2 * (x % 4)) & 3) as usize]
+                    as usize
+            }
+        }
+    };
+
+    // SimCoupe : F7 (écran brut) puis F9 (image rendue), HOME jetable.
+    let home = dir.join(format!("home-{tag}"));
+    let outdir = dir.join(format!("out-{tag}"));
+    std::fs::create_dir_all(&home).map_err(|e| e.to_string())?;
+    std::fs::create_dir_all(&outdir).map_err(|e| e.to_string())?;
+    let sbt = dir
+        .join(format!("{tag}.sbt"))
+        .canonicalize()
+        .map_err(|e| e.to_string())?;
+    let mut child = crate::capture::on_display("simcoupe")?
+        .env("HOME", &home)
+        .args([
+            "-firstrun",
+            "0",
+            "-visiblearea",
+            "0",
+            "-smooth",
+            "0",
+            "-outpath",
+        ])
+        .arg(&outdir)
+        .args(["-fkeys", "F7=SaveSSX,F9=SavePNG,F10=ExitApp"])
+        .arg(&sbt)
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|e| e.to_string())?;
+    sleep(Duration::from_secs(9));
+    let keys = send_keys(dir, &["F7", "F9"]);
+    sleep(Duration::from_secs(2));
+    let _ = send_keys(dir, &["F10"]);
+    sleep(Duration::from_secs(1));
+    let _ = child.kill();
+    let _ = child.wait();
+    keys?;
+    let find = |ext: &str| {
+        std::fs::read_dir(&outdir)
+            .ok()?
+            .filter_map(Result::ok)
+            .map(|e| e.path())
+            .find(|p| p.extension().is_some_and(|x| x == ext))
+    };
+    let ssx =
+        std::fs::read(find("ssx").ok_or("capture SSX absente")?).map_err(|e| e.to_string())?;
+    let mut want = bitmap.clone();
+    want.extend_from_slice(&attrs);
+    if n == 3 {
+        // SimCoupe n'enregistre que 4 entrées en MODE 3, dans l'ordre des
+        // valeurs de pixel : entrées 0, 2, 1, 3.
+        want.extend([clut[0], clut[2], clut[1], clut[3]]);
+    } else {
+        want.extend_from_slice(&clut);
+    }
+    let mem_diff =
+        ssx.iter().zip(&want).filter(|(a, b)| a != b).count() + ssx.len().abs_diff(want.len());
+    let img = sprite_formats::png_io::decode_png(
+        &std::fs::read(find("png").ok_or("capture PNG absente")?).map_err(|e| e.to_string())?,
+    )
+    .map_err(|e| e.to_string())?;
+    let (sx, sy) = (
+        (img.size.width as usize / width).max(1),
+        (img.size.height as usize / 192).max(1),
+    );
+    let (mut px_diff, mut first) = (0, None);
+    for y in 0..192usize {
+        for x in 0..width {
+            let entry = pixel(x, y);
+            let want = PALETTE[MODE_CLUT[entry] as usize].rgb;
+            let got = img
+                .get((x * sx) as u32, (y * sy) as u32)
+                .unwrap_or(sprite_core::Rgba8::BLACK);
+            if want.distance2(got) > 3 * 6 * 6 {
+                px_diff += 1;
+                first.get_or_insert((x, y, entry, want, got));
+            }
+        }
+    }
+    let mut details = vec![
+        format!(
+            "MODE {n} : sprite 16×16 masqué, positions (ligne, octet) {positions:?}, CLUT personnalisée"
+        ),
+        format!(
+            "  mémoire SSX ({} octets) ↔ attendu ({} octets) : {mem_diff} octet(s) différent(s)",
+            ssx.len(),
+            want.len()
+        ),
+        format!(
+            "  écran rendu PNG {}×{} ↔ attendu ({width}×192) : {px_diff} pixel(s) différent(s)",
+            img.size.width, img.size.height
+        ),
+    ];
+    if let Some(f) = first {
+        details.push(format!(
+            "  premier écart (x, y, entrée de CLUT, attendu, capturé) : {f:?}"
+        ));
+    }
+    Ok((mem_diff == 0 && px_diff == 0, details))
 }
 
 #[cfg(test)]

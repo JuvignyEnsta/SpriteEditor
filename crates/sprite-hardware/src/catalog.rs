@@ -125,7 +125,7 @@ const IMPLEMENTED: &[MachineProfile] = &[
         family: "MGT",
         models: &["SAM Coupé (ASIC, ROM 3.0)"],
         modes: sam::MODES,
-        planned: planned::SAM,
+        planned: &[],
         notes: "",
     },
     MachineProfile {

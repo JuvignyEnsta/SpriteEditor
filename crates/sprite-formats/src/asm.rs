@@ -762,6 +762,160 @@ sam_scr_addr:
         ret
 "#;
 
+/// Routine Z80 SAM Coupé MODE 2 (sjasmplus) : bitmap linéaire et
+/// attributs 8×1 (format `sam-linear` MODE 2, 4 octets par octet d'écran).
+pub const SAM_MODE2_DRAW: &str = r#"; ---------------------------------------------------------------------------
+; sam_mode2_draw : sprite masqué MODE 2 (bitmap 32 octets par ligne en &0000,
+;   attributs 8×1 en &2000 ; écran MODE 2 projeté en &0000 par LMPR).
+;   CPU Z80, sjasmplus. Entrée : IX = données (masque, forme, attribut,
+;   conserver par octet), B = hauteur, C = largeur en octets, HL = adresse
+;   du bitmap (32 × ligne + colonne). Détruit AF, BC, DE, HL, IX.
+;   Bitmap : (écran AND masque) OR forme ; attribut, si masque ≠ &FF :
+;   (attribut AND conserver) OR attribut du sprite.
+; ---------------------------------------------------------------------------
+sam_mode2_draw:
+        ld de, 32
+.ligne:
+        push bc
+        push hl
+        ld b, c
+.octet:
+        ld a, (hl)
+        and (ix+0)
+        or (ix+1)
+        ld (hl), a
+        ld a, (ix+0)
+        cp 0xFF
+        jr z, .suite            ; groupe entièrement transparent
+        set 5, h                ; attribut : adresse + &2000
+        ld a, (hl)
+        and (ix+3)
+        or (ix+2)
+        ld (hl), a
+        res 5, h
+.suite:
+        inc ix
+        inc ix
+        inc ix
+        inc ix
+        inc hl
+        djnz .octet
+        pop hl
+        add hl, de              ; ligne suivante
+        pop bc
+        djnz .ligne
+        ret
+"#;
+
+/// Paramètres du programme d'exemple SAM Coupé MODE 1 à 3.
+pub struct SamModeExample<'a> {
+    /// Mode (1, 2 ou 3).
+    pub mode: u8,
+    /// Fichier de données (une frame).
+    pub data: &'a str,
+    /// Fichier CLUT (16 octets).
+    pub palette: &'a str,
+    /// Fichier produit (`.sbt`).
+    pub sbt: &'a str,
+    /// Octet de fond du bitmap.
+    pub fill: u8,
+    /// Octet de fond des attributs (MODE 1 et 2).
+    pub fill_attr: u8,
+    /// Largeur en octets.
+    pub width_bytes: u8,
+    /// Hauteur en lignes.
+    pub height: u8,
+    /// Positions (ligne, colonne d'octet) ; MODE 1 : ligne multiple de 8
+    /// pour que les attributs coïncident avec les blocs.
+    pub positions: &'a [(u8, u8)],
+}
+
+/// Programme d'exemple SAM Coupé MODE 1, 2 ou 3 (`.sbt` en `&8000`) :
+/// CLUT, écran en page 4 (MODE 1 : projeté en `&4000`, disposition du
+/// Spectrum, routine `zx_draw_masked` ; MODE 2 : en `&0000`, routine
+/// `sam_mode2_draw` ; MODE 3 : en `&0000`, routine `sam_draw_masked`),
+/// fond, sprite aux positions, puis `VMPR` (mode − 1 en bits 6–5) et arrêt.
+pub fn sam_mode_example_sbt(e: &SamModeExample<'_>) -> String {
+    let mut calls = String::new();
+    for &(y, xb) in e.positions {
+        match e.mode {
+            1 => calls.push_str(&format!(
+                "        ld ix, sprite\n        ld b, {}\n        ld c, {}\n        ld d, {y}\n        ld e, {xb}\n        call zx_draw_masked\n",
+                e.height, e.width_bytes
+            )),
+            2 => calls.push_str(&format!(
+                "        ld ix, sprite\n        ld b, {}\n        ld c, {}\n        ld hl, {}\n        call sam_mode2_draw\n",
+                e.height,
+                e.width_bytes,
+                32 * y as u32 + xb as u32
+            )),
+            _ => calls.push_str(&format!(
+                "        ld d, {y}\n        ld e, {xb}\n        call sam_scr_addr\n        ld ix, sprite\n        ld b, {}\n        ld c, {}\n        call sam_draw_masked\n",
+                e.height, e.width_bytes
+            )),
+        }
+    }
+    // (adresse du bitmap, longueur, adresse des attributs, longueur)
+    let (lmpr, fill_code, routine) = match e.mode {
+        1 => (
+            "0x20 | 3                ; page 3 en &0000, page 4 (écran) en &4000",
+            format!(
+                "        ld hl, 0x4000           ; bitmap (disposition Spectrum)\n        ld de, 0x4001\n        ld bc, 6143\n        ld (hl), 0x{:02X}\n        ldir\n        ld hl, 0x5800           ; attributs 8×8\n        ld de, 0x5801\n        ld bc, 767\n        ld (hl), 0x{:02X}\n        ldir\n",
+                e.fill, e.fill_attr
+            ),
+            ZX_DRAW_MASKED.to_owned(),
+        ),
+        2 => (
+            "0x20 | 4                ; page 4 (écran) en &0000",
+            format!(
+                "        ld hl, 0x0000           ; bitmap linéaire\n        ld de, 0x0001\n        ld bc, 6143\n        ld (hl), 0x{:02X}\n        ldir\n        ld hl, 0x2000           ; attributs 8×1\n        ld de, 0x2001\n        ld bc, 6143\n        ld (hl), 0x{:02X}\n        ldir\n",
+                e.fill, e.fill_attr
+            ),
+            SAM_MODE2_DRAW.to_owned(),
+        ),
+        _ => (
+            "0x20 | 4                ; page 4 (écran) en &0000",
+            format!(
+                "        ld hl, 0x0000           ; écran MODE 3 (128 octets par ligne)\n        ld de, 0x0001\n        ld bc, 24575\n        ld (hl), 0x{:02X}\n        ldir\n",
+                e.fill
+            ),
+            SAM_DRAW_MASKED.to_owned(),
+        ),
+    };
+    let vmpr = (u32::from(e.mode.clamp(1, 4)) - 1) << 5 | 4;
+    format!(
+        r#"; Programme SAM Coupé MODE {mode} d'exemple généré par l'éditeur de sprites rétro.
+; Assemblage : sjasmplus <ce fichier>.asm  -> {sbt}  (chargé en &8000)
+        OUTPUT "{sbt}"
+        ORG 0x8000
+start:
+        di
+        ld sp, 0xFFF0
+        ld hl, clut + 15        ; CLUT 15 à 0
+        ld bc, 0x10F8
+        otdr
+        ld a, {lmpr}
+        out (250), a
+{fill_code}{calls}        ld a, 0x1F              ; mémoire normale
+        out (250), a
+        ld a, 0x{vmpr:02X}               ; MODE {mode}, écran en page 4
+        out (252), a
+        xor a                   ; bordure = CLUT 0
+        out (254), a
+        di
+        halt
+{routine}clut:
+        INCBIN "{palette}"
+sprite:
+        INCBIN "{data}"
+"#,
+        mode = e.mode,
+        sbt = e.sbt,
+        palette = e.palette,
+        data = e.data,
+    )
+}
+
 /// Programme d'exemple SAM Coupé (fichier `.sbt` chargé en `&8000` et
 /// exécuté par SimCoupe / SAMDOS) : CLUT, écran MODE 4 en page 4 rempli de
 /// `fill`, sprite aux positions (ligne, octet), puis affichage (VMPR =

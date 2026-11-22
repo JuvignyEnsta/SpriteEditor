@@ -432,8 +432,22 @@ Sources : SAM Coupé Technical Manual v3.0
 <https://sam.speccy.cz/systech/sam-coupe_tech-man_v3-0.txt>, code de
 SimCoupe 1.2.15, <https://www.worldofsam.org/>.
 
-Décision : seul MODE 4 est éditable ; MODE 1–3 restent « prévus »
-(correspondance attribut → CLUT en MODE 1/2 non confirmée). Le profil
+**MODE 1 à 3 (jalon 5)** :
+
+| Point | Valeur retenue | Confiance |
+|---|---|---|
+| MODE 1 | 256×192, disposition de l'écran du Spectrum (6144 octets de bitmap, 768 attributs) en tête de la page écran ; `VMPR = $00 \| page` | haute (vérifiée) |
+| MODE 2 | 256×192, bitmap linéaire de 32 octets par ligne, un attribut par cellule 8×1 à `+$2000` (32 octets par ligne) ; `VMPR = $20 \| page` | haute (vérifiée) |
+| Attributs | `F B P2 P1 P0 I2 I1 I0` ; encre = CLUT(INK + 8 × BRIGHT), papier = CLUT(PAPER + 8 × BRIGHT) : **résolu** (point non confirmé jusqu'ici) | haute (vérifiée dans SimCoupe avec une CLUT personnalisée) |
+| MODE 3 | 512×192, 2 bits par pixel, bits 7–6 = pixel de gauche, 128 octets par ligne ; `VMPR = $40 \| page` ; **les valeurs de pixel 1 et 2 affichent les entrées 2 et 1 de la CLUT** | haute pour la disposition ; permutation 1/2 vérifiée dans SimCoupe (dont le SSX enregistre la CLUT dans l'ordre 0, 2, 1, 3), non confirmée sur matériel |
+
+Décision : modes `sw-mode1` (contrainte `BrightHalves` 8×8 : deux index de
+la même moitié de la CLUT, contrairement au Spectrum dont le noir est
+commun aux deux luminosités), `sw-mode2` (`BrightHalves` 8×1) et `sw-mode3`
+(4 couleurs, l'index du sprite étant l'entrée de la CLUT et la valeur écrite
+`[0, 2, 1, 3][index]`). MODE 1 réutilise le format et la routine
+`zx_draw_masked` du Spectrum, l'écran étant projeté en `&4000` (LMPR =
+`$23`). Le profil
 `sw-mode4` impose une largeur paire (deux pixels par octet) ; les
 positions de la routine `sam_draw_masked` sont des colonnes d'octets
 (granularité 2 pixels).
@@ -460,6 +474,7 @@ rapport : `target/verify/<cible>/`. Résultats du **2026-11-22** :
 | `sam-linear` + `sam_draw_masked` (`sam-asm`) | SimCoupe 1.2.15 | fichier `.sbt` (sjasmplus `OUTPUT`) chargé en `&8000` : CLUT, écran MODE 4 en page 4, sprite masqué 16×16 en trois positions (coin, milieu, bord droit) ; touche F7 (`SaveSSX`, XTest) : écran brut + CLUT | **0 octet différent** sur 24 576 + 16 octets |
 | `atari-planar` + `st_draw_masked` (`atari-asm`) | Hatari 2.4.1 (machine ST, TOS 1.02 fournie par l'utilisateur) | programme GEMDOS (vasm `-Ftos`) dans le dossier `AUTO` d'une disquette FAT12 de 720 Ko générée par l'outil (TOS 1.02 ne gère pas le disque dur émulé) ; résolution et palette par XBIOS, fond de bitplans, sprite 32×16 masqué en (0, 0), (37, 21), (270, 180) en basse résolution et (0, 0), (37, 21), (590, 180) en moyenne ; capture par la console `hconsole` (`screenshot`, 640×400) | **0 pixel différent** en basse et moyenne résolution (ST) ; **STE** (machine STE, TOS 2.06 fournie par l'utilisateur, palette à niveaux impairs, comparaison RVB à ± 4) : **0 pixel différent** |
 | `next-sprites` + exemple `next-nex` | CSpect 4.5.1 sous mono (`-w1 -zxnext -nodelay -sound -tv`) | `.nex` (sjasmplus `SAVENEX`) : palette différente de la palette par défaut (8 bits) ou placée à l'offset 2 (4 bits), deux motifs, quatre sprites dont un recouvrement et un à x = 272 (bit X8) ; activation de la fenêtre puis F5 (XTest), capture 640×512 | **0 pixel différent** sur l'écran ULA 256×192, en 8 et en 4 bits |
+| `sam-linear` + `sam-asm`, MODE 1, 2 et 3 (jalon 5) | SimCoupe 1.2.15 | `.sbt` par mode (CLUT personnalisée, fond bitmap et attributs, sprite masqué en trois positions) ; F7 (`SaveSSX`, mémoire écran brute + CLUT) et F9 (`SavePNG`, écran rendu 512×384) | **0 octet différent** (mémoire) et **0 pixel différent** (rendu) dans les trois modes, après prise en compte de la permutation 1/2 du MODE 3 |
 | `amiga-aga-sprite` (16, 32, 64 px, attaché 64) | FS-UAE 3.0.3 (A1200, Kickstart 40.063 fournie par l'utilisateur) | bloc d'amorçage chargeant la suite de la disquette (`DoIO`, `CMD_READ`) ; Copper : `FMODE` $0/$4/$C, `BPLCON4` $0011, $0033, $0022, couleurs 24 bits par `BPLCON3` (banques 0 et 1, LOCT) ; structures telles qu'exportées et mots de contrôle réécrits ; capture dans Xephyr | **0 pixel différent** (comparaison RVB ± 3) dans les quatre cas |
 | `oric-hires` + routine 6502 (`oric-asm`) | Oricutron 1.2 (git `002279f`, copie privée de l'exécutable, ROM Atmos 1.1b issue du jar JOric de l'utilisateur ; rendu logiciel) | cassette `.tap` produite par vasm `vasm6502_oldstyle` (en-tête compris), chargée par `CLOAD""` automatique : écran HIRES, attributs d'encre et de papier variables en début de ligne, sprite 18×16 masqué en trois positions ; capture dans Xephyr | **0 pixel différent** (240×200) |
 | `falcon-sprite` + exemple `falcon-asm` | Hatari 2.4.1 (machine Falcon, moniteur VGA, TOS 4.04 de l'utilisateur) | programme GEMDOS sur disquette `AUTO` : `VsetScreen` `$113`/`$114`, `VsetRGB` (palette personnalisée), fond, sprite 32×16 masqué en (0, 0), (37, 21), (270, 220) ; capture `hconsole` 640×480 | **0 pixel différent** en 256 couleurs et en couleur vraie |
@@ -497,8 +512,8 @@ suivantes ; aucun profil éditable n'en dérive encore.
 
 ### SAM Coupé — confiance haute (modes), moyenne (attributs)
 
-MODE 4 est implémenté depuis le jalon 3 (voir [sam-tech]) ; MODE 1 à 3
-restent prévus.
+MODE 4 est implémenté depuis le jalon 3, MODE 1 à 3 depuis le jalon 5
+(voir [sam-tech]).
 
 - MODE 1 : 256×192, attributs 8×8 identiques au Spectrum (les 6912 premiers
   octets ont la disposition d'un `.SCR`).
@@ -707,7 +722,7 @@ Le mode 13h est implémenté depuis le jalon 5 (voir [pc-vga]).
 
 | # | Formulation du cahier | Correction | Statut dans le code |
 |---|---|---|---|
-| 1 | SAM : « 259×192 » | 256×192 | appliqué (`sam.rs`, MODE 4) ; MODE 1–3 prévus |
+| 1 | SAM : « 259×192 » | 256×192 | appliqué (`sam.rs`, MODE 1 à 4) |
 | 2 | C64 : « couleur 0 réservée pour la transparence » | motif de bits 0/00, pas la couleur noire | appliqué (`c64.rs`) |
 | 3 | C64 : multicolore « en regroupant les sprites par paire » | bit par sprite `$D01C` | appliqué (`c64.rs`) |
 | 4 | CPC : 160/320/640×256 | 200 lignes en standard | appliqué (`cpc.rs`) |
@@ -724,7 +739,7 @@ Le mode 13h est implémenté depuis le jalon 5 (voir [pc-vga]).
 
 ## Points non résolus
 
-- SAM Coupé : correspondance attribut → CLUT en MODE 1/2.
+- SAM Coupé : permutation des entrées 1 et 2 en MODE 3 à confirmer sur matériel (observée dans SimCoupe).
 - CPC : dimensions d'overscan.
 - Oric : signification exacte des valeurs 32–63 et effet de l'inversion sur
   la couleur.

@@ -398,6 +398,15 @@ pub enum Constraint {
     /// compatible avec les deux valeurs de BRIGHT. Codes de palette attendus :
     /// 0–7 normaux, 8–15 brillants.
     SpectrumAttributes,
+    /// Attributs SAM Coupé (MODE 1 : blocs 8×8, MODE 2 : blocs 8×1) : au
+    /// plus **2 index** par bloc, tous dans la **même moitié** de la palette
+    /// (0–7 ou 8–15), car l'octet d'attribut porte un seul bit BRIGHT qui
+    /// choisit la moitié de la CLUT pour l'encre et le papier. Contrairement
+    /// au Spectrum, les entrées 0 et 8 sont des couleurs distinctes.
+    BrightHalves {
+        /// Taille du bloc.
+        block: Size,
+    },
     /// Au plus `max` couleurs opaques par **ligne du sprite** (ex. sprites
     /// MSX2 en mode 2 : une couleur par ligne, table de couleurs des
     /// sprites). Contrainte propre au sprite, pas aux blocs de l'écran : deux
@@ -489,7 +498,9 @@ impl ModeProfile {
     pub fn attribute_block(&self) -> Option<Size> {
         self.constraints.iter().find_map(|c| match c {
             Constraint::SpectrumAttributes => Some(Size::new(8, 8)),
-            Constraint::ColorsPerBlock { block, .. } => Some(*block),
+            Constraint::ColorsPerBlock { block, .. } | Constraint::BrightHalves { block } => {
+                Some(*block)
+            }
             Constraint::ColorsPerSpriteLine { .. } => None,
         })
     }

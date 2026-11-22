@@ -135,6 +135,11 @@ Format court : contexte, décision, conséquences. Les décisions sont réversib
 - **Décision** : les couleurs de l'Oric dépendent d'attributs série qui occupent chacun une cellule de 6 pixels ; les modéliser dans le dessin imposerait de réserver des cellules dans chaque ligne du sprite. Le mode `sw-hires` exporte donc un sprite à deux couleurs logiques (papier, encre) avec masque ; les attributs de ligne restent à la charge du programme (le programme d'exemple en place un en début de ligne). Le bit 6 des données est forcé à 1 pour qu'un octet du sprite ne devienne jamais un attribut.
 - **Vérification** : Oricutron lit ROM et configuration à côté de son exécutable ; `sprite-verify` en utilise une copie privée (`target/verify-cache/oric/`) avec la ROM Atmos extraite du jar JOric de l'utilisateur, sans modifier son installation. La cassette est produite directement par vasm (`rorg` pour l'en-tête).
 
+## ADR-027 — SAM MODE 1 à 3 : contrainte de moitié de CLUT, réutilisation du Spectrum
+
+- **Décision** : contrainte `BrightHalves { block }` (deux index par bloc, de la même moitié de la palette) distincte de `SpectrumAttributes`, car sur le SAM les entrées 0 et 8 sont deux couleurs programmables distinctes. MODE 1 reprend le format et la routine Z80 du Spectrum en projetant la page écran en `&4000` ; MODE 2 reprend le principe « masque, forme, attribut, conserver » du Thomson ; MODE 3 réutilise la routine du MODE 4.
+- **Vérification** : le `SaveSSX` de SimCoupe n'enregistre que la mémoire écran (il ne prouve pas la correspondance des couleurs) ; la vérification compare aussi le `SavePNG` (écran rendu) avec une CLUT personnalisée. C'est ce rendu qui a établi la permutation des entrées 1 et 2 du MODE 3, intégrée à l'encodeur.
+
 ## ADR-012 — Chaînes de l'interface
 
 - **Décision provisoire** : les chaînes sont en français, directement dans le code de l'application et des diagnostics. L'extraction vers un catalogue de traduction (par exemple Fluent) est inscrite dans la feuille de route. Les identifiants de code et les codes de diagnostic (`spectrum.attr.colors`…) sont stables et en anglais.
