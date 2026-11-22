@@ -5,8 +5,8 @@
 
 use crate::model::{MachineProfile, ModeProfile};
 use crate::profiles::{
-    amiga, archimedes, atari, c64, cpc, cpcplus, msx1, msx2, next, oric, pc, planned, sam,
-    spectrum, thomson, ti99, vga,
+    amiga, archimedes, atari, c64, cpc, cpcplus, msx1, msx2, msx2plus, next, oric, pc, planned,
+    sam, spectrum, thomson, ti99, vga,
 };
 use std::sync::OnceLock;
 
@@ -145,6 +145,15 @@ const IMPLEMENTED: &[MachineProfile] = &[
         modes: msx2::MODES,
         planned: planned::MSX2,
         notes: "",
+    },
+    MachineProfile {
+        id: "msx2plus",
+        name: "MSX2+",
+        family: "MSX",
+        models: &["MSX2+ (V9958)"],
+        modes: msx2plus::MODES,
+        planned: planned::MSX2PLUS,
+        notes: "Sprites logiciels en SCREEN 12 (YJK).",
     },
     MachineProfile {
         id: "cpc-plus",

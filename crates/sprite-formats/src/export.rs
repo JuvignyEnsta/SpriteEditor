@@ -32,8 +32,8 @@
 use crate::atlas::{self, AtlasOptions};
 use crate::error::FormatError;
 use crate::native::{
-    ScopedFrame, amiga, archimedes, atari, c64, cpc, cpcplus, hex, msx1, msx2, next, oric, pc, sam,
-    sanitize, scoped_frames, spectrum, thomson, vga,
+    ScopedFrame, amiga, archimedes, atari, c64, cpc, cpcplus, hex, msx1, msx2, msx2plus, next,
+    oric, pc, sam, sanitize, scoped_frames, spectrum, thomson, vga,
 };
 use crate::png_io::encode_png;
 use sprite_core::{HwColor, Project, SpriteRef, Transparency};
@@ -195,6 +195,8 @@ static EXPORTERS: &[&dyn Exporter] = &[
     &FalconAsm,
     &ArcSprites,
     &ArcAsm,
+    &Msx2PlusYjk,
+    &Msx2PlusRom,
     &NextSprites,
     &NextNex,
     &ThomsonLinear,
@@ -1929,6 +1931,121 @@ impl Exporter for ArcAsm {
     }
 }
 
+/// MSX2+ SCREEN 12 : sprite YJK masqué par groupes.
+pub struct Msx2PlusYjk;
+
+impl Exporter for Msx2PlusYjk {
+    fn id(&self) -> &'static str {
+        "msx2plus-yjk"
+    }
+    fn name(&self) -> &'static str {
+        "MSX2+ SCREEN 12 : sprite YJK (groupes de 4 pixels) masqué"
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::EmulatorVerified
+    }
+    fn description(&self) -> &'static str {
+        "Par frame, ligne par ligne, groupe de 4 pixels par groupe : pour chaque pixel, masque ($FF pour un \
+         groupe transparent, $00 sinon) puis octet VRAM (Y en bits 7–3 ; bits 2–0 : K bas, K haut, J bas, \
+         J haut). VRAM SCREEN 12 : 256 octets par ligne, adresse 256 × ligne + x ; R#25 = $08 (YJK)."
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        machine == "msx2plus" && mode == "sw-yjk"
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        let mut files = Vec::new();
+        let mut manifest = Vec::new();
+        let mut records = Vec::new();
+        for &sref in &ctx.sprites {
+            let sprite = ctx.project.sprite(sref)?;
+            let frames = scoped_frames(ctx.project, &[sref]);
+            let len = (sprite.size.width * sprite.size.height * 2) as usize;
+            let mut bytes = Vec::new();
+            for f in &frames {
+                bytes.extend(msx2plus::encode_frame(f.frame, ctx.mode.transparency)?);
+            }
+            let name = format!("{}_{}.yjk", ctx.base, sanitize(&sprite.name));
+            manifest.push(format!(
+                "{name} : « {} » {}×{}, {} groupe(s) par ligne, {len} octets par frame",
+                sprite.name,
+                sprite.size.width,
+                sprite.size.height,
+                sprite.size.width / 4
+            ));
+            records.push((name.clone(), offsets(frames.iter().map(|_| len))));
+            files.push(OutputFile { name, bytes });
+        }
+        Ok(ExportOutput {
+            files,
+            manifest,
+            records,
+        })
+    }
+}
+
+/// MSX2+ : routine Z80 + cartouche d'exemple.
+pub struct Msx2PlusRom;
+
+impl Exporter for Msx2PlusRom {
+    fn id(&self) -> &'static str {
+        "msx2plus-rom"
+    }
+    fn name(&self) -> &'static str {
+        "MSX2+ : routine Z80 YJK (sjasmplus) + cartouche d'exemple SCREEN 12"
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::EmulatorVerified
+    }
+    fn description(&self) -> &'static str {
+        "yjk_draw.asm : routine yjk_draw (IX = données msx2plus-yjk d'une frame, B = hauteur, C = largeur en \
+         groupes, D = ligne, E = colonne de groupe ; détruit AF, BC, DE, IX ; interruptions masquées). \
+         exemple.asm : sjasmplus exemple.asm → exemple.rom (16 Ko en &4000) : SCREEN 12 par les registres \
+         du VDP, fond, première frame."
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        Msx2PlusYjk.supports(machine, mode)
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        let f = scoped_frames(ctx.project, &ctx.sprites)
+            .into_iter()
+            .next()
+            .ok_or_else(|| FormatError::Unsupported("aucun sprite".into()))?;
+        let data = msx2plus::encode_frame(f.frame, ctx.mode.transparency)?;
+        let dn = format!("{}.yjk", ctx.base);
+        let size = f.frame.size();
+        let program = crate::asm::yjk_example_rom(&crate::asm::YjkExample {
+            data: &dn,
+            rom: "exemple.rom",
+            groups: (size.width / 4) as u8,
+            height: size.height.min(212) as u8,
+            fill: [0, 0, 0, 0],
+            calibration: false,
+            positions: &[(60, 16)],
+        });
+        Ok(ExportOutput {
+            files: vec![
+                OutputFile {
+                    name: "yjk_draw.asm".into(),
+                    bytes: crate::asm::YJK_DRAW.as_bytes().to_vec(),
+                },
+                OutputFile {
+                    name: dn,
+                    bytes: data,
+                },
+                OutputFile {
+                    name: "exemple.asm".into(),
+                    bytes: program.into_bytes(),
+                },
+            ],
+            manifest: vec![format!(
+                "exemple.asm : « {} », frame {}, ligne 60, groupe 16.",
+                f.sprite.name, f.frame_index
+            )],
+            records: Vec::new(),
+        })
+    }
+}
+
 /// Atari Falcon : 256 couleurs (8 bitplans) ou couleur vraie.
 pub struct FalconSprites;
 
@@ -3066,6 +3183,7 @@ mod tests {
             ("sam-coupe", "sw-mode1", "sam-asm", "exemple.sbt"),
             ("sam-coupe", "sw-mode2", "sam-asm", "exemple.sbt"),
             ("sam-coupe", "sw-mode3", "sam-asm", "exemple.sbt"),
+            ("msx2plus", "sw-yjk", "msx2plus-rom", "exemple.rom"),
         ] {
             let p = project(machine, mode);
             let files = run_export(&p, id, &ExportScope::Project).unwrap();

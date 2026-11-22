@@ -145,6 +145,11 @@ Format court : contexte, décision, conséquences. Les décisions sont réversib
 - **Décision** : le programme d'exemple est un binaire pour `&8000` (directement exécutable comme fichier *Absolute*). Pour la vérification, plutôt que de construire une disquette ADFS, un script Lua de MAME ouvre la ligne de commande (F12), écrit le binaire en mémoire, le relit, puis tape `Go 8000` ; la capture est la vue native de MAME (`video:snapshot()`). `-str 120` est nécessaire pour que l'écran d'avertissement de l'`aa310` ne bloque pas le script ; `-noreadconfig` et des répertoires jetables protègent la configuration de l'utilisateur.
 - **Conséquences** : le mode 256 couleurs n'expose que la palette par défaut (les 16 registres « teinte » ne fournissent que les bits faibles des composantes) ; le mode 15, refusé par l'A310 émulé, reste prévu.
 
+## ADR-029 — MSX2+ : couleur directe contrainte par groupes YJK
+
+- **Décision** : le mode SCREEN 12 est un mode à couleur directe 5-5-5 (le dessin garde des couleurs RGB éditables) avec une contrainte `YjkGroups` validée par groupe de 4×1, plutôt qu'un mode indexé : la palette YJK dépend du groupe et ne peut pas être une palette globale. Le module `sprite_hardware::yjk` résout exactement un groupe (`solve`) ou en donne la meilleure approximation (`best`), partagé par le validateur, la réparation et l'encodeur. Le masque est par groupe (la routine Z80 écrit les 4 octets ou saute le groupe, sans relire la VRAM).
+- **Vérification** : la conversion 5 → 8 bits d'openMSX n'étant pas linéaire, la cartouche de vérification écrit une ligne d'étalonnage dont la composante rouge donne la table des niveaux ; c'est cette ligne qui a révélé l'arrondi du bleu (`+ 2`), confirmé ensuite dans le code d'openMSX.
+
 ## ADR-012 — Chaînes de l'interface
 
 - **Décision provisoire** : les chaînes sont en français, directement dans le code de l'application et des diagnostics. L'extraction vers un catalogue de traduction (par exemple Fluent) est inscrite dans la feuille de route. Les identifiants de code et les codes de diagnostic (`spectrum.attr.colors`…) sont stables et en anglais.

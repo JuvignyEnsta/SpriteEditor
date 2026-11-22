@@ -103,53 +103,9 @@ pub fn capture(emu: MsxEmu, dir: &Path, rom: &str, msx2: bool) -> Result<Shot, S
             })
         }
         MsxEmu::OpenMsx => {
-            let home = dir.join(format!("home-{tag}"));
-            std::fs::create_dir_all(&home).map_err(|e| e.to_string())?;
-            let cap_abs = std::path::absolute(&cap).map_err(|e| e.to_string())?;
-            let script = dir.join(format!("{tag}.tcl"));
-            std::fs::write(
-                &script,
-                format!(
-                    "set save_settings_on_exit off\nafter time 6 {{ screenshot -raw {{{}}} ; exit }}\n",
-                    cap_abs.display()
-                ),
-            )
-            .map_err(|e| e.to_string())?;
             let machine = if msx2 { "C-BIOS_MSX2" } else { "C-BIOS_MSX1" };
-            let status = crate::capture::on_display("timeout")?
-                .args(["40", "openmsx", "-machine", machine, "-cart"])
-                .arg(dir.join(rom))
-                .arg("-script")
-                .arg(&script)
-                .env("HOME", &home)
-                .stdout(Stdio::null())
-                .stderr(Stdio::null())
-                .status()
-                .map_err(|e| e.to_string())?;
-            if !status.success() {
-                return Err(format!("openMSX s'est terminé en erreur ({status})"));
-            }
-            let img = decode_png(
-                &std::fs::read(&cap).map_err(|e| format!("capture openMSX absente : {e}"))?,
-            )
-            .map_err(|e| e.to_string())?;
-            if (img.size.width, img.size.height) != (320, 240) {
-                return Err(format!(
-                    "capture openMSX de {}×{} au lieu de 320×240",
-                    img.size.width, img.size.height
-                ));
-            }
-            let version = Command::new("openmsx")
-                .arg("-v")
-                .output()
-                .map(|o| {
-                    String::from_utf8_lossy(&o.stdout)
-                        .lines()
-                        .next()
-                        .unwrap_or("")
-                        .to_owned()
-                })
-                .unwrap_or_default();
+            let img = openmsx_raw(dir, rom, machine, &tag)?;
+            let version = openmsx_version();
             Ok(Shot {
                 img,
                 origin: (32, 24),
@@ -158,4 +114,63 @@ pub fn capture(emu: MsxEmu, dir: &Path, rom: &str, msx2: bool) -> Result<Shot, S
             })
         }
     }
+}
+
+/// Exécute `rom` dans openMSX (machine `machine`, `HOME` jetable,
+/// configuration non sauvegardée) et renvoie la capture **brute** 320×240.
+///
+/// # Erreurs
+/// Échec du lancement, capture absente ou de taille inattendue.
+pub fn openmsx_raw(dir: &Path, rom: &str, machine: &str, tag: &str) -> Result<Image, String> {
+    let cap = dir.join(format!("capture-{tag}.png"));
+    let home = dir.join(format!("home-{tag}"));
+    std::fs::create_dir_all(&home).map_err(|e| e.to_string())?;
+    let cap_abs = std::path::absolute(&cap).map_err(|e| e.to_string())?;
+    let script = dir.join(format!("{tag}.tcl"));
+    std::fs::write(
+        &script,
+        format!(
+            "set save_settings_on_exit off\nafter time 6 {{ screenshot -raw {{{}}} ; exit }}\n",
+            cap_abs.display()
+        ),
+    )
+    .map_err(|e| e.to_string())?;
+    let status = crate::capture::on_display("timeout")?
+        .args(["40", "openmsx", "-machine", machine, "-cart"])
+        .arg(dir.join(rom))
+        .arg("-script")
+        .arg(&script)
+        .env("HOME", &home)
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .map_err(|e| e.to_string())?;
+    if !status.success() {
+        return Err(format!("openMSX s'est terminé en erreur ({status})"));
+    }
+    let img =
+        decode_png(&std::fs::read(&cap).map_err(|e| format!("capture openMSX absente : {e}"))?)
+            .map_err(|e| e.to_string())?;
+    if (img.size.width, img.size.height) != (320, 240) {
+        return Err(format!(
+            "capture openMSX de {}×{} au lieu de 320×240",
+            img.size.width, img.size.height
+        ));
+    }
+    Ok(img)
+}
+
+/// Première ligne de `openmsx -v`.
+pub fn openmsx_version() -> String {
+    Command::new("openmsx")
+        .arg("-v")
+        .output()
+        .map(|o| {
+            String::from_utf8_lossy(&o.stdout)
+                .lines()
+                .next()
+                .unwrap_or("")
+                .to_owned()
+        })
+        .unwrap_or_default()
 }

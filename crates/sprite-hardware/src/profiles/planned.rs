@@ -135,6 +135,20 @@ pub const ARCHIMEDES: &[PlannedMode] = &[
     p("Modes 640×512", "Moniteur multisync (modes 18 à 21).", ""),
 ];
 
+/// MSX2+ : modes encore prévus.
+pub const MSX2PLUS: &[PlannedMode] = &[
+    p(
+        "SCREEN 10 / 11",
+        "YJK + palette (bit A) : 12 499 couleurs + 16.",
+        "Correction du cahier : pas de 16 millions de couleurs.",
+    ),
+    p(
+        "Sprites matériels",
+        "Identiques au MSX2 (V9958 = V9938 pour les sprites).",
+        "À exposer avec une vérification sur machine MSX2+.",
+    ),
+];
+
 /// Atari ST : mode haute résolution prévu.
 pub const ATARI_ST: &[PlannedMode] = &[p(
     "Logiciel, haute résolution",
@@ -176,16 +190,6 @@ pub const MACHINES: &[(&str, &str, &str, &[PlannedMode])] = &[
             "Logiciel",
             "352×260 ou 528×240, palette 16 couleurs ; 4 couleurs par ligne (une change par ligne) ou 16 couleurs avec 2 couleurs par bloc de 8 pixels.",
             "352×260 confirmé (résolution choisie par ligne) ; 528×240 non confirmé (528 = mode texte).",
-        )],
-    ),
-    (
-        "msx2plus",
-        "MSX2+",
-        "MSX",
-        &[p(
-            "Logiciel YJK",
-            "256×212 en 19268 couleurs ; « 16 millions de couleurs ? ».",
-            "Correction : pas de 16 millions ; 19 268 (SCREEN 12) ou 12 499 + 16 (SCREEN 10/11). Groupes YJK 4×1.",
         )],
     ),
     (

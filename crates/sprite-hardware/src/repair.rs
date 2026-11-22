@@ -100,6 +100,10 @@ pub fn repair_frame(
         if issues.is_empty() {
             continue;
         }
+        if c == Constraint::YjkGroups {
+            actions.push(repair_yjk(&mut out, &issues, mode));
+            continue;
+        }
         let blocks = issues.len();
         let mut recolored = 0;
         for issue in issues {
@@ -129,6 +133,70 @@ pub fn repair_frame(
         changed,
         actions,
     })
+}
+
+/// Répare des groupes YJK : masque rendu uniforme dans chaque groupe (opaque
+/// si au moins 2 pixels sur 4 le sont), puis couleurs remplacées par la
+/// meilleure approximation YJK à chrominance commune.
+fn repair_yjk(
+    out: &mut Frame,
+    issues: &[crate::validate::BlockIssue],
+    mode: &ModeProfile,
+) -> String {
+    use crate::model::expand_level;
+    let t = mode.transparency;
+    let (mut masks, mut quantized) = (0, 0);
+    for issue in issues {
+        let points: Vec<sprite_core::Point> = issue.rect.points().collect();
+        let opaque: Vec<sprite_core::Point> = points
+            .iter()
+            .copied()
+            .filter(|&p| out.is_opaque(p, t))
+            .collect();
+        if opaque.len() != points.len() {
+            masks += 1;
+            if opaque.len() >= 2 {
+                for &p in &points {
+                    if !out.is_opaque(p, t) {
+                        let src = opaque
+                            .iter()
+                            .min_by_key(|q| (q.x - p.x).abs())
+                            .copied()
+                            .unwrap_or(p);
+                        let v = out.pixels.get(src).unwrap_or(0);
+                        out.paint(p, Ink::Color(v), t);
+                    }
+                }
+            } else {
+                for &p in &points {
+                    out.paint(p, Ink::Erase, t);
+                }
+                continue;
+            }
+        }
+        let cols: Vec<(u8, u8, u8)> = points
+            .iter()
+            .map(|&p| {
+                let c = Rgba8::from_u32(out.pixels.get(p).unwrap_or(0));
+                (c.r >> 3, c.g >> 3, c.b >> 3)
+            })
+            .collect();
+        if crate::yjk::solve(&cols).is_some() {
+            continue;
+        }
+        let (g, _) = crate::yjk::best(&cols);
+        for (i, &p) in points.iter().enumerate() {
+            let (r, gg, b) = crate::yjk::to_rgb5(i32::from(g.y[i]), g.j, g.k);
+            let c = Rgba8::rgb(
+                expand_level(r.into(), 5),
+                expand_level(gg.into(), 5),
+                expand_level(b.into(), 5),
+            );
+            out.pixels.set(p, c.to_u32());
+        }
+        quantized += 1;
+    }
+    format!("{masks} groupe(s) YJK au masque uniformisé, {quantized} groupe(s) quantifiés en YJK")
 }
 
 /// Choisit les index conservés dans un bloc.
@@ -177,6 +245,7 @@ fn choose_kept(c: Constraint, ctx: &ColorContext, usage: &[(Px, usize)]) -> Vec<
             max as usize
         }
         Constraint::SpectrumAttributes | Constraint::BrightHalves { .. } => 2,
+        Constraint::YjkGroups => 4,
     };
     let mut candidates: Vec<(HwColor, usize, Px)> = by_code
         .into_iter()

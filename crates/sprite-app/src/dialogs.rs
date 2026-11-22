@@ -1252,6 +1252,9 @@ fn mode_info(app: &EditorApp, ui: &mut egui::Ui) {
                     Constraint::SpectrumAttributes => {
                         "attributs 8×8 (encre, papier, BRIGHT commun)".into()
                     }
+                    Constraint::YjkGroups => {
+                        "groupes YJK de 4×1 (chrominance commune, masque par groupe)".into()
+                    }
                     Constraint::BrightHalves { block } => format!(
                         "attributs {}×{} (2 couleurs de la même moitié de la CLUT)",
                         block.width, block.height

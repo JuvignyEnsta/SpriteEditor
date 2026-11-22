@@ -606,8 +606,13 @@ pub enum BlockProblem {
         /// Maximum autorisé.
         max: u8,
     },
-    /// Couleurs normales et brillantes mélangées (Spectrum).
+    /// Couleurs normales et brillantes mélangées (Spectrum) ou de moitiés de
+    /// CLUT différentes (SAM).
     BrightMix,
+    /// Groupe YJK partiellement transparent.
+    YjkPartialMask,
+    /// Couleurs d'un groupe YJK sans chrominance commune.
+    YjkColors,
 }
 
 /// Violation d'une contrainte de bloc.
@@ -644,10 +649,32 @@ impl BlockIssue {
             ),
             BlockProblem::BrightMix => (
                 format!(
-                    "couleurs normales et brillantes mélangées dans un bloc d'attributs : {}",
+                    "couleurs de luminosités (BRIGHT) différentes dans un bloc d'attributs de {}×{} : {}",
+                    self.rect.width,
+                    self.rect.height,
                     names.join(", ")
                 ),
-                "utiliser une seule luminosité par bloc 8×8 (le noir est neutre)",
+                if self.code.starts_with("sam.") {
+                    "utiliser deux couleurs de la même moitié de la CLUT (index 0–7 ou 8–15)"
+                } else {
+                    "utiliser une seule luminosité par bloc 8×8 (le noir est neutre)"
+                },
+            ),
+            BlockProblem::YjkPartialMask => (
+                format!(
+                    "groupe YJK de 4 pixels ({}, {}) partiellement transparent",
+                    self.rect.x, self.rect.y
+                ),
+                "rendre le groupe entièrement opaque ou entièrement transparent",
+            ),
+            BlockProblem::YjkColors => (
+                format!(
+                    "couleurs du groupe YJK ({}, {}) sans chrominance commune : {}",
+                    self.rect.x,
+                    self.rect.y,
+                    names.join(", ")
+                ),
+                "quantifier le groupe en YJK (réparation assistée)",
             ),
         };
         diag(
@@ -698,6 +725,7 @@ pub fn block_issues(
 ) -> Vec<BlockIssue> {
     let block = match constraint {
         Constraint::ColorsPerBlock { block, .. } | Constraint::BrightHalves { block } => block,
+        Constraint::YjkGroups => Size::new(4, 1),
         Constraint::SpectrumAttributes => Size::new(8, 8),
         Constraint::ColorsPerSpriteLine { .. } => Size::new(frame.size().width, 1),
     };
@@ -737,6 +765,37 @@ pub fn block_issues(
                             problem: BlockProblem::TooManyColors { max },
                             usage,
                         });
+                    }
+                }
+                Constraint::YjkGroups => {
+                    let opaque = rect
+                        .points()
+                        .filter(|&p| frame.is_opaque(p, transparency))
+                        .count();
+                    if opaque != 0 && opaque != rect.points().count() {
+                        out.push(BlockIssue {
+                            code: "yjk.group.mask",
+                            rect,
+                            problem: BlockProblem::YjkPartialMask,
+                            usage,
+                        });
+                    } else if opaque != 0 {
+                        let cols: Vec<(u8, u8, u8)> = rect
+                            .points()
+                            .filter_map(|p| frame.pixels.get(p))
+                            .map(|v| {
+                                let c = sprite_core::Rgba8::from_u32(v);
+                                (c.r >> 3, c.g >> 3, c.b >> 3)
+                            })
+                            .collect();
+                        if crate::yjk::solve(&cols).is_none() {
+                            out.push(BlockIssue {
+                                code: "yjk.group.colors",
+                                rect,
+                                problem: BlockProblem::YjkColors,
+                                usage,
+                            });
+                        }
                     }
                 }
                 Constraint::BrightHalves { .. } => {
@@ -805,6 +864,61 @@ mod tests {
             0,
         )
         .unwrap()
+    }
+
+    #[test]
+    fn yjk_groups() {
+        use crate::model::expand_level;
+        let (_, mode) = find_mode("msx2plus", "sw-yjk").unwrap();
+        let mut p = Project::new(
+            "t",
+            "msx2plus",
+            "sw-yjk",
+            default_palette(mode),
+            Size::new(8, 1),
+            0,
+        )
+        .unwrap();
+        let rgb = |c: (u8, u8, u8)| {
+            Rgba8::rgb(
+                expand_level(c.0.into(), 5),
+                expand_level(c.1.into(), 5),
+                expand_level(c.2.into(), 5),
+            )
+            .to_u32()
+        };
+        // Groupe 0 : un vrai groupe YJK ; groupe 1 : rouge et cyan (impossible).
+        for x in 0..4 {
+            paint(&mut p, x, 0, rgb(crate::yjk::to_rgb5(4 + 6 * x, -7, 5)));
+        }
+        for x in 4..8 {
+            paint(
+                &mut p,
+                x,
+                0,
+                rgb(if x < 6 { (31, 0, 0) } else { (0, 31, 31) }),
+            );
+        }
+        let codes = |p: &Project| {
+            validate_project(p)
+                .diagnostics
+                .iter()
+                .map(|d| d.code)
+                .collect::<Vec<_>>()
+        };
+        let c = codes(&p);
+        assert!(c.contains(&"yjk.group.colors"), "{c:?}");
+        assert_eq!(c.iter().filter(|&&x| x == "yjk.group.colors").count(), 1);
+        // Masque partiel dans le groupe 0.
+        p.frame_mut(fr())
+            .unwrap()
+            .paint(Point::new(1, 0), Ink::Erase, Transparency::Mask);
+        assert!(codes(&p).contains(&"yjk.group.mask"));
+        // La réparation assistée rend le sprite conforme.
+        let ctx = crate::ColorContext::for_sprite(mode, &p, &p.sheets[0].sprites[0]);
+        let fixed = crate::repair::repair_frame(mode, &ctx, p.frame(fr()).unwrap()).unwrap();
+        *p.frame_mut(fr()).unwrap() = fixed.frame;
+        assert!(!validate_project(&p).has_errors(), "{:?}", codes(&p));
     }
 
     #[test]

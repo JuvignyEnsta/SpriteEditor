@@ -407,6 +407,12 @@ pub enum Constraint {
         /// Taille du bloc.
         block: Size,
     },
+    /// Groupes YJK du V9958 (MSX2+, SCREEN 12) : chaque groupe de 4 pixels
+    /// horizontaux partage sa chrominance (J, K) ; ses couleurs doivent être
+    /// exprimables en YJK avec une chrominance commune, et le groupe doit
+    /// être entièrement opaque ou entièrement transparent (un masque partiel
+    /// mélangerait la chrominance du sprite et celle de l'écran).
+    YjkGroups,
     /// Au plus `max` couleurs opaques par **ligne du sprite** (ex. sprites
     /// MSX2 en mode 2 : une couleur par ligne, table de couleurs des
     /// sprites). Contrainte propre au sprite, pas aux blocs de l'écran : deux
@@ -501,6 +507,7 @@ impl ModeProfile {
             Constraint::ColorsPerBlock { block, .. } | Constraint::BrightHalves { block } => {
                 Some(*block)
             }
+            Constraint::YjkGroups => Some(Size::new(4, 1)),
             Constraint::ColorsPerSpriteLine { .. } => None,
         })
     }

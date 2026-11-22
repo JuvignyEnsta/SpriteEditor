@@ -11,6 +11,7 @@
 //!   cpcec ;
 //! - `msx1`, `msx2`, `msx2-or` : exports MSX dans msxec **et** openMSX
 //!   (voir [`msxemu`]) ; `msx2-or` vérifie la combinaison OU (bit CC) ;
+//! - `msx2plus` : SCREEN 12 (YJK) dans openMSX (C-BIOS MSX2+) ;
 //! - `sam` : `sam-linear`/`sam-asm`, SimCoupe (écran brut `SaveSSX`) ;
 //! - `amiga` : `amiga-sprite` simple et attaché, FS-UAE (bloc d'amorçage
 //!   ADF assemblé par vasm) ;
@@ -42,6 +43,7 @@ mod capture;
 mod cpc;
 mod cpcplus;
 mod msx;
+mod msx2plus;
 mod msxemu;
 mod next;
 mod oric;
@@ -119,6 +121,13 @@ fn main() -> ExitCode {
             name: "msx2",
             ok: false,
             details: vec![format!("erreur : {e}")],
+        }));
+    }
+    if what == "msx2plus" || what == "all" {
+        results.push(msx2plus::run().unwrap_or_else(|e| Outcome {
+            name: "msx2plus",
+            ok: false,
+            details: vec![e],
         }));
     }
     if what == "msx2-or" || what == "all" {
@@ -201,7 +210,7 @@ fn main() -> ExitCode {
     capture::shutdown();
     if results.is_empty() {
         eprintln!(
-            "usage : sprite-verify [spectrum|c64|cpc|cpcplus|msx1|msx2|msx2-or|sam|amiga|aga|archimedes|atari|next|oric|thomson|vga|all]"
+            "usage : sprite-verify [spectrum|c64|cpc|cpcplus|msx1|msx2|msx2-or|msx2plus|sam|amiga|aga|archimedes|atari|next|oric|thomson|vga|all]"
         );
         return ExitCode::from(2);
     }

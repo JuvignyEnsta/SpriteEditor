@@ -423,6 +423,30 @@ mémoire écran de 80 Kio) : il reste prévu, de même que les registres
 « teinte » reprogrammés et le format natif Sprite de RISC OS. Rapport des
 pixels : carré nominal (XEig = YEig) en modes 9/13, 1:2 en mode 12.
 
+### [msx2plus-yjk] MSX2+ — SCREEN 12 (YJK) du V9958 (jalon 5)
+
+| Point | Valeur retenue | Confiance |
+|---|---|---|
+| Groupes | 4 pixels horizontaux alignés sur 4 ; un octet par pixel : Y du pixel en bits 7–3 ; bits 2–0 : K bas, K haut, J bas, J haut (octets 0 à 3) ; J et K signés sur 6 bits | très haute (grauw, vérifiée dans openMSX) |
+| Couleur | R = Y + J, V = Y + K, **B = (5Y − 2J − K + 2) / 4** (division tronquée), bornées à 0…31 ; 19 268 couleurs distinctes (même nombre avec ou sans le `+ 2`) | haute : formule d'openMSX (`BitmapConverter.cc`, `yjk2rgb`), dont le commentaire indique un arrondi différent de la fiche du V9958, confirmé sur turbo R (issue openMSX n° 1394) ; mesurée par la ligne d'étalonnage |
+| Activation | R#0 = `&0E` (G7), R#1 = `&40`, R#2 = `&1F`, R#8 = `&08`, R#9 = `&80` (212 lignes), **R#25 = `&08`** (YJK, YAE = 0) | haute (vérifiée) |
+| VRAM | 256 octets par ligne, adresse 256 × ligne + x ; A16–A14 dans R#14, puis octet bas et `(A13–A8) \| &40` sur le port `&99`, données sur `&98` | très haute (V9938/V9958, vérifiée) |
+| Rendu d'openMSX | niveaux 5 → 8 bits **non linéaires** (0, 11, 21, 30, … 247, 255) ; capture brute 320×240, écran 256×212 en (36, 14) | mesurée (openMSX 19.1) |
+
+Sources : <https://map.grauw.nl/articles/yjk/>, V9958 Technical Data Book
+(registre 25), code d'openMSX
+<https://github.com/openMSX/openMSX/blob/master/src/video/BitmapConverter.cc>
+et <https://github.com/openMSX/openMSX/issues/1394>.
+
+Décision : mode `msx2plus/sw-yjk` (couleur directe 5-5-5 limitée par la
+contrainte `YjkGroups` : un groupe est entièrement opaque ou entièrement
+transparent, et ses couleurs doivent partager une chrominance). La
+réparation assistée uniformise le masque du groupe puis choisit la
+chrominance minimisant l'erreur. Désaccord consigné : la formule de la
+fiche technique (sans arrondi) diffère d'un niveau de bleu pour certains
+triplets ; l'éditeur suit openMSX et la mesure. SCREEN 10/11 (YJK + YAE)
+et les sprites matériels du V9958 restent prévus.
+
 ### [atari-falcon] Atari Falcon 030 — Videl (jalon 5)
 
 | Point | Valeur retenue | Confiance |
@@ -479,7 +503,7 @@ positions de la routine `sam_draw_masked` sont des colonnes d'octets
 ## Vérifications en émulateur (jalons 2 à 4)
 
 L'outil `sprite-verify` (`cargo run -p sprite-verify -- <cible>`, cibles
-`spectrum`, `c64`, `cpc`, `cpcplus`, `msx1`, `msx2`, `msx2-or`, `sam`,
+`spectrum`, `c64`, `cpc`, `cpcplus`, `msx1`, `msx2`, `msx2-or`, `msx2plus`, `sam`,
 `amiga`, `aga`, `archimedes`, `atari`, `next`, `oric`, `thomson`, `vga` ou `all`) exécute les exports dans de vrais émulateurs et compare
 l'écran pixel par pixel (ou octet par octet) à un modèle indépendant de
 l'écran attendu. Chaque vérification contrôle aussi que les données
@@ -495,6 +519,7 @@ rapport : `target/verify/<cible>/`. Résultats du **2026-11-22** :
 | `msx1-patterns` + exemple `msx1-rom` | msxec 20241224 (`-m0`) **et** openMSX 19.1 (C-BIOS MSX1) | cartouche ROM : Graphic 1, sprites 16×16, trois sprites dont deux superposés (priorité) | **0 pixel différent** dans les deux émulateurs |
 | `msx2-sprites` + exemple `msx2-rom` | msxec (`-m1`) **et** openMSX 19.1 (C-BIOS MSX2) | Graphic 4, sprites mode 2, une couleur par ligne, palette personnalisée (R#16, port `#9A`) | **0 pixel différent** dans les deux émulateurs |
 | `msx2-sprites`, combinaison OU (scène, bit CC) | openMSX 19.1 et msxec | scène de trois sprites dont un combiné (5 OU 10 = 15) ; comparaison avec `render_scene` | openMSX : **0 pixel différent** sur tout l'écran ; msxec : 0 écart sur les lignes avec sprite CC = 0, 85 pixels divergents ailleurs (voir [v9938]) |
+| `msx2plus-yjk` + `yjk_draw` (`msx2plus-rom`) | openMSX 19.1 (C-BIOS MSX2+, `HOME` jetable) | cartouche : SCREEN 12 par les registres du VDP, fond YJK (J = 3, K = −4), ligne 0 d'étalonnage (Y = 0…31, J = K = 0), sprite 32×24 (chrominance différente par groupe, groupes transparents) en trois positions dont deux qui se chevauchent ; capture brute, écran en (36, 14) ; niveaux 5 → 8 bits lus sur la ligne d'étalonnage | **0 pixel différent** (256×212) |
 | `sam-linear` + `sam_draw_masked` (`sam-asm`) | SimCoupe 1.2.15 | fichier `.sbt` (sjasmplus `OUTPUT`) chargé en `&8000` : CLUT, écran MODE 4 en page 4, sprite masqué 16×16 en trois positions (coin, milieu, bord droit) ; touche F7 (`SaveSSX`, XTest) : écran brut + CLUT | **0 octet différent** sur 24 576 + 16 octets |
 | `atari-planar` + `st_draw_masked` (`atari-asm`) | Hatari 2.4.1 (machine ST, TOS 1.02 fournie par l'utilisateur) | programme GEMDOS (vasm `-Ftos`) dans le dossier `AUTO` d'une disquette FAT12 de 720 Ko générée par l'outil (TOS 1.02 ne gère pas le disque dur émulé) ; résolution et palette par XBIOS, fond de bitplans, sprite 32×16 masqué en (0, 0), (37, 21), (270, 180) en basse résolution et (0, 0), (37, 21), (590, 180) en moyenne ; capture par la console `hconsole` (`screenshot`, 640×400) | **0 pixel différent** en basse et moyenne résolution (ST) ; **STE** (machine STE, TOS 2.06 fournie par l'utilisateur, palette à niveaux impairs, comparaison RVB à ± 4) : **0 pixel différent** |
 | `next-sprites` + exemple `next-nex` | CSpect 4.5.1 sous mono (`-w1 -zxnext -nodelay -sound -tv`) | `.nex` (sjasmplus `SAVENEX`) : palette différente de la palette par défaut (8 bits) ou placée à l'offset 2 (4 bits), deux motifs, quatre sprites dont un recouvrement et un à x = 272 (bit X8) ; activation de la fenêtre puis F5 (XTest), capture 640×512 | **0 pixel différent** sur l'écran ULA 256×192, en 8 et en 4 bits |
@@ -679,9 +704,10 @@ du TO8 restent prévus.
   palette ; 256×212.
 - Encodage YJK par groupe de 4 pixels (un octet par pixel) : bits 7–3 = Y du
   pixel ; bits 2–0 = K bas, K haut, J bas, J haut pour les octets 1 à 4.
-  J et K signés sur 6 bits. R = Y+J, G = Y+K, B = (5Y−2J−K)/4.
-- Un encodeur YJK devra donc optimiser chaque groupe 4×1 : pas de RGB libre
-  par pixel.
+  J et K signés sur 6 bits. R = Y+J, G = Y+K, B = (5Y−2J−K+2)/4 (arrondi
+  d'openMSX, voir [msx2plus-yjk]).
+- SCREEN 12 est implémenté depuis le jalon 5 (voir [msx2plus-yjk]) ;
+  SCREEN 10/11 et les sprites matériels restent prévus.
 - Source : <https://map.grauw.nl/articles/yjk/>.
 
 ### MSX turbo R — confiance haute

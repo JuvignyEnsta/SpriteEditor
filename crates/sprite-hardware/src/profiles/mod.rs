@@ -11,6 +11,7 @@ pub mod cpc;
 pub mod cpcplus;
 pub mod msx1;
 pub mod msx2;
+pub mod msx2plus;
 pub mod next;
 pub mod oric;
 pub mod pc;

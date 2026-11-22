@@ -31,6 +31,7 @@ pub mod quantize;
 pub mod repair;
 pub mod scene;
 pub mod validate;
+pub mod yjk;
 
 pub use catalog::{find_mode, machines};
 pub use context::ColorContext;

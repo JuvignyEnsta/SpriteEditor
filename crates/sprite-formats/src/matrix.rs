@@ -53,6 +53,7 @@ fn constraints(m: &ModeProfile) -> String {
                 format!("{max} coul./bloc {}×{}", block.width, block.height)
             }
             Constraint::SpectrumAttributes => "attributs 8×8 + BRIGHT".into(),
+            Constraint::YjkGroups => "groupes YJK 4×1".into(),
             Constraint::BrightHalves { block } => {
                 format!(
                     "attributs {}×{} (moitié de CLUT)",

@@ -2065,6 +2065,161 @@ pile_haut:
     )
 }
 
+/// Routine Z80 MSX2+ SCREEN 12 (sjasmplus) : écriture des groupes YJK.
+pub const YJK_DRAW: &str = r#"; ---------------------------------------------------------------------------
+; yjk_draw : sprite SCREEN 12 (format msx2plus-yjk), MSX2+ (V9958).
+;   CPU Z80, sjasmplus. Entrée : IX = données d'une frame (masque, octet VRAM
+;   par pixel), B = hauteur, C = largeur en groupes de 4 pixels, D = ligne
+;   (0-211), E = colonne de groupe (0-63). Détruit AF, BC, DE, IX.
+;   Interruptions masquées (accès aux ports du VDP). Groupe transparent
+;   (masque &FF) : sauté ; groupe opaque : adresse VRAM D×256 + 4E fixée
+;   (R#14, port &99), puis 4 octets sur le port &98.
+; ---------------------------------------------------------------------------
+yjk_draw:
+.ligne:
+        push bc
+        push de
+        ld b, c
+.groupe:
+        ld a, (ix+0)
+        cp 0xFF
+        jr z, .suivant          ; groupe transparent : écran conservé
+        ld a, d                 ; R#14 = A16-A14 = D >> 6
+        rlca
+        rlca
+        and 3
+        out (0x99), a
+        ld a, 0x8E
+        out (0x99), a
+        ld a, e                 ; A7-A0 = 4 × E
+        add a, a
+        add a, a
+        out (0x99), a
+        ld a, d                 ; A13-A8 + écriture
+        and 0x3F
+        or 0x40
+        out (0x99), a
+        ld a, (ix+1)
+        out (0x98), a
+        ld a, (ix+3)
+        out (0x98), a
+        ld a, (ix+5)
+        out (0x98), a
+        ld a, (ix+7)
+        out (0x98), a
+.suivant:
+        ld a, 8
+.saut:  inc ix
+        dec a
+        jr nz, .saut
+        inc e
+        djnz .groupe
+        pop de
+        pop bc
+        inc d
+        djnz .ligne
+        ret
+"#;
+
+/// Paramètres du programme d'exemple MSX2+.
+pub struct YjkExample<'a> {
+    /// Fichier de données (une frame).
+    pub data: &'a str,
+    /// Fichier produit (`.rom`).
+    pub rom: &'a str,
+    /// Largeur en groupes, hauteur.
+    pub groups: u8,
+    /// Hauteur.
+    pub height: u8,
+    /// Groupe de fond (4 octets VRAM) répété sur l'écran.
+    pub fill: [u8; 4],
+    /// Ligne 0 d'étalonnage (Y = 0…31, J = K = 0) pour la vérification.
+    pub calibration: bool,
+    /// Positions (ligne, colonne de groupe).
+    pub positions: &'a [(u8, u8)],
+}
+
+/// Cartouche d'exemple MSX2+ (`.rom` de 16 Ko en `&4000`) : SCREEN 12 par
+/// les registres du VDP (R#0 = `&0E` G7, R#1 = `&40`, R#2 = `&1F`, R#8 =
+/// `&08`, R#9 = `&80` 212 lignes, R#25 = `&08` YJK), fond, sprite aux
+/// positions, boucle.
+pub fn yjk_example_rom(e: &YjkExample<'_>) -> String {
+    let mut calls = String::new();
+    for &(y, g) in e.positions {
+        calls.push_str(&format!(
+            "        ld ix, sprite\n        ld b, {}\n        ld c, {}\n        ld d, {y}\n        ld e, {g}\n        call yjk_draw\n",
+            e.height, e.groups
+        ));
+    }
+    let calib = if e.calibration {
+        // Ligne 0 : 8 groupes Y = 4g … 4g + 3, J = K = 0.
+        let bytes: Vec<String> = (0..32u8).map(|y| format!("0x{:02X}", y << 3)).collect();
+        "        xor a                   ; ligne 0 : étalonnage des niveaux\n        out (0x99), a\n        ld a, 0x8E\n        out (0x99), a\n        xor a\n        out (0x99), a\n        ld a, 0x40\n        out (0x99), a\n        ld hl, etalon\n        ld b, 32\n.etal:  ld a, (hl)\n        out (0x98), a\n        inc hl\n        djnz .etal\n".to_string()
+            + &format!(
+            "        jr apres_etal\netalon: db {}\napres_etal:\n",
+            bytes.join(", ")
+        )
+    } else {
+        String::new()
+    };
+    format!(
+        r#"; Programme MSX2+ (SCREEN 12, YJK) d'exemple généré par l'éditeur de sprites rétro.
+; Assemblage : sjasmplus <ce fichier>.asm  -> {rom}
+        OUTPUT "{rom}"
+        ORG 0x4000
+        db "AB"
+        dw start
+        dw 0, 0, 0, 0, 0, 0
+start:  di
+        ld hl, regs             ; registres du VDP (valeur, &80 + numéro)
+.reg:   ld a, (hl)
+        cp 0xFF
+        jr z, .fond
+        out (0x99), a
+        inc hl
+        ld a, (hl)
+        out (0x99), a
+        inc hl
+        jr .reg
+.fond:  xor a                   ; VRAM 0 en écriture
+        out (0x99), a
+        ld a, 0x8E
+        out (0x99), a
+        xor a
+        out (0x99), a
+        ld a, 0x40
+        out (0x99), a
+        ld d, 212
+.f_ligne:
+        ld e, 64
+.f_grp: ld a, 0x{f0:02X}
+        out (0x98), a
+        ld a, 0x{f1:02X}
+        out (0x98), a
+        ld a, 0x{f2:02X}
+        out (0x98), a
+        ld a, 0x{f3:02X}
+        out (0x98), a
+        dec e
+        jr nz, .f_grp
+        dec d
+        jr nz, .f_ligne
+{calib}{calls}fin:    jr fin
+regs:   db 0x0E, 0x80, 0x40, 0x81, 0x1F, 0x82, 0x08, 0x88, 0x80, 0x89, 0x08, 0x99, 0x00, 0x87, 0xFF
+{routine}sprite:
+        INCBIN "{data}"
+        ds 0x8000 - $, 0xFF
+"#,
+        rom = e.rom,
+        f0 = e.fill[0],
+        f1 = e.fill[1],
+        f2 = e.fill[2],
+        f3 = e.fill[3],
+        routine = YJK_DRAW,
+        data = e.data,
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
