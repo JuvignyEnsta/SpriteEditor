@@ -56,6 +56,18 @@ Amstrad CPC [cpc] — export natif testé
     sw-mode2         Logiciel, mode 2 (640×200, 2 encres)                    export natif testé
 MSX1 [msx1] — export natif testé
     hw-sprite        Sprite matériel monochrome 8×8 / 16×16                  export natif testé
+ZX Spectrum Next [spectrum-next] — export natif testé
+    hw-sprite-8bit   Sprite matériel 16×16, 256 couleurs parmi 512           export natif testé
+    hw-sprite-4bit   Sprite matériel 16×16, 16 couleurs parmi 512            export natif testé
+Thomson TO7 et TO7/70 [thomson-to7] — export natif testé
+    sw-attr8x1-to770 TO7/70 : logiciel, 320×200, 2 couleurs par groupe de 8×1 (16 couleurs) export natif testé
+    sw-attr8x1-to7   TO7 : logiciel, 320×200, 2 couleurs par groupe de 8×1 (8 couleurs) export natif testé
+Thomson MO5 [thomson-mo5] — export natif testé
+    sw-attr8x1       Logiciel, 320×200, 2 couleurs par groupe de 8×1 (16 couleurs) export natif testé
+Thomson TO8 [thomson-to8] — export natif testé
+    sw-attr8x1       Logiciel, 320×200, 2 couleurs par groupe de 8×1 (16 couleurs parmi 4096) export natif testé
+    sw-bitmap4       Logiciel, bitmap 4 (320×200, 4 couleurs parmi 4096)     export natif testé
+    sw-bitmap16      Logiciel, bitmap 16 (160×200, 16 couleurs parmi 4096)   export natif testé
 SAM Coupé [sam-coupe] — export natif testé
     sw-mode4         Logiciel, MODE 4 (256×192, 16 couleurs parmi 128)       export natif testé
 TI-99/4A [ti99] — export natif testé
@@ -69,6 +81,12 @@ Amstrad CPC Plus / GX4000 [cpc-plus] — export natif testé
 Amiga OCS/ECS [amiga-ocs] — export natif testé
     hw-sprite        Sprite matériel 16 pixels, 3 couleurs + transparent     export natif testé
     hw-sprite-attached Sprites attachés (paire de canaux) : 16 pixels, 15 couleurs + transparent export natif testé
+Atari ST [atari-st] — export natif testé
+    sw-low           Logiciel, basse résolution (320×200, 16 couleurs parmi 512) export natif testé
+    sw-med           Logiciel, moyenne résolution (640×200, 4 couleurs parmi 512) export natif testé
+Atari STE [atari-ste] — export natif testé
+    sw-low           Logiciel, basse résolution (320×200, 16 couleurs parmi 4096) export natif testé
+    sw-med           Logiciel, moyenne résolution (640×200, 4 couleurs parmi 4096) export natif testé
 \end{lstlisting}
 
 \lstinline{sprite-cli exporters [projet]} liste tous les exporteurs, ou
@@ -85,6 +103,12 @@ cpc-linear     Amstrad CPC : octets écran linéaires (+ masque) et palette   va
 cpc-asm        Amstrad CPC : routine Z80 d'affichage masqué (sjasmplus) + données + exemple validé par émulateur
 sam-linear     SAM Coupé MODE 4 : sprite linéaire 4 bits (+ masque) et CLUT validé par émulateur
 sam-asm        SAM Coupé : routine Z80 d'affichage masqué MODE 4 (sjasmplus) + exemple .sbt validé par émulateur
+atari-planar   Atari ST/STE : bitplans entrelacés + masque, palette         validé par émulateur
+atari-asm      Atari ST/STE : routine 68000 d'affichage masqué (vasm) + exemple .prg validé par émulateur
+next-sprites   ZX Spectrum Next : motifs de sprites (8 ou 4 bits) et palette 9 bits validé par émulateur
+next-nex       ZX Spectrum Next : programme d'exemple .nex (sjasmplus) affichant les sprites validé par émulateur
+thomson-linear Thomson MO5/TO7/TO8 : sprite masqué (forme + couleur), palette TO8 validé par émulateur
+thomson-asm    Thomson MO5/TO7/TO8 : routine 6809 d'affichage masqué (vasm) + cartouche d'exemple validé par émulateur
 msx1-patterns  TMS9918 (MSX1, TI-99/4A) : motifs de sprites (table des générateurs) validé par émulateur
 msx1-rom       MSX1 : cartouche d'exemple (.rom, sjasmplus) affichant les sprites validé par émulateur
 msx2-sprites   MSX2 : sprites mode 2 (motifs, couleurs par ligne, palette V9938) validé par émulateur
@@ -96,6 +120,11 @@ code-c         Code C/C++ : données natives + fonction d'accès (en-tête .h) v
 code-rust      Code Rust : données natives + fonction d'accès (module .rs)  validé par tests (vecteurs)
 code-python    Code Python : données natives + fonction d'accès (module .py) validé par tests (vecteurs)
 \end{lstlisting}
+Sans projet, la liste donne le statut général de chaque exporteur ; avec un
+projet, elle donne le statut pour son mode, qui peut être moins élevé. Pour
+un projet TO7 en 8 couleurs (\id{thomson-to7/sw-attr8x1-to7}), par exemple,
+\id{thomson-linear} et \id{thomson-asm} sont affichés \enquote{validé par
+tests (vecteurs)}, car ce modèle n'a pas été exécuté dans dcmoto.
 
 \section{Créer et inspecter un projet}
 

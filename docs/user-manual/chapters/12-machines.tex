@@ -29,7 +29,8 @@ et les arbitrages sont tracés dans \fichier{docs/hardware/verification.md}
 \cite{verification}. Tous les exports natifs des machines rétro, sauf
 \id{zx-scr}, ont été vérifiés dans un émulateur
 (tableau~\ref{tab:verif}, section~\ref{sec:verif-emulateur}) ; le TI-99/4A,
-qui partage l'export du MSX1, n'a pas été émulé lui-même. Aucun export n'a
+qui partage l'export du MSX1, n'a pas été émulé lui-même, et le TO7
+d'origine (8 couleurs) n'a pas été exécuté. Aucun export n'a
 été vérifié sur matériel réel. Tous les modes acceptent aussi l'export
 générique \id{png-atlas} et, s'ils ont un exporteur natif, les générateurs de
 code \id{code-c}, \id{code-rust} et \id{code-python}
@@ -238,14 +239,137 @@ chapitre~\ref{chap:tuto-sam}).
     pas confirmée.
 \end{itemize}
 
+\subsection{ZX Spectrum Next (\id{spectrum-next}) --- cœur 3.x, N-Go}
+
+Sprites \textbf{matériels} du Next (jalon 4)
+\cite{specnext-sprites,specnext-palettes,next-vhdl}.
+\begin{itemize}
+  \item Deux modes, taille \textbf{16×16 imposée} (l'agrandissement ×2, ×4,
+    ×8 et la rotation sont des attributs de placement, pas des propriétés
+    du dessin) ; grille 16×16 ; pixels carrés ; écran des scènes 256×192
+    (écran ULA).
+  \item \id{hw-sprite-8bit} : un octet par pixel ; palette \textbf{libre}
+    de 256 entrées parmi 512 couleurs (9 bits) ; \textbf{index transparent
+    \texttt{\$E3}} (227, valeur par défaut du registre \texttt{\$4B}) ;
+    palette initiale = identité RGB332 ; 64 motifs au plus dans la mémoire
+    de 16~Ko.
+  \item \id{hw-sprite-4bit} : deux pixels par octet (quartet fort à
+    gauche) ; palette libre de 16 entrées parmi 512 ; \textbf{index
+    transparent 3} (quartet bas de \texttt{\$E3}) ; les 16 entrées occupent
+    une tranche \texttt{offset × 16} de la palette des sprites ; 128 motifs
+    au plus.
+  \item La transparence est testée sur la valeur \emph{brute} du motif,
+    avant l'offset de palette. Le registre \texttt{\$4B} est global :
+    l'éditeur suit sa valeur par défaut.
+  \item Limites vérifiées dans les scènes : 128 sprites, au moins 100 par
+    ligne (valeur garantie à 28~MHz pour des sprites non agrandis).
+  \item Non gérés : sprites relatifs (composites ou unifiés), rotation et
+    miroirs d'affichage, coordonnées sur la surface de 320×256 pixels.
+  \item Exports : \id{png-atlas}, \id{next-sprites} (motifs \fichier{.spr},
+    palette \fichier{.nxp}) et \id{next-nex} (programme d'exemple), validés
+    par émulateur (CSpect 4.5.1), générateurs de code.
+  \item Prévu : ULA amélioré, Layer~2, tilemap.
+\end{itemize}
+
+\subsection{Atari ST (\id{atari-st}) et Atari STE (\id{atari-ste})}
+
+Sprites \textbf{logiciels} en bitplans (jalon 4 ; tutoriel au
+chapitre~\ref{chap:tuto-atari}) \cite{atari-st-internals,tos-xbios,atari-hwregs}.
+Modèles : 520 ST, 520 STF, 1040 STF, Mega ST ; 520 STE, 1040 STE, Mega STE.
+\begin{center}
+\begin{tabular}{@{}lllll@{}}
+  \toprule
+  Mode & Écran & Couleurs (ST / STE) & Ratio & Bitplans \\
+  \midrule
+  \id{sw-low} & 320×200 & 16 parmi 512 / 4096 & 1:1 & 4 \\
+  \id{sw-med} & 640×200 & 4 parmi 512 / 4096 & 1:2 & 2 \\
+  \bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}
+  \item Bitplans entrelacés par groupes de 16 pixels, bit~15 = pixel de
+    gauche, 160 octets par ligne (figure~\ref{fig:atari-bitplans}).
+  \item Palette \textbf{libre} ; registres \texttt{\$FF8240}--\texttt{\$FF825E} ;
+    ST : \texttt{0000 0RRR 0GGG 0BBB} ; STE : 4 bits par composante, chaque
+    quartet avec son bit de poids faible en tête. Palette initiale = palette
+    de TOS.
+  \item Transparence par masque logiciel ; aucune contrainte locale de
+    couleur ; largeur multiple de 16, au plus la taille de l'écran ; 16×16
+    par défaut ; grille 16×8. Position libre au pixel près (décalage à
+    l'exécution par la routine).
+  \item Pas de sprites matériels : les scènes ne vérifient que les
+    références des placements.
+  \item Exports : \id{png-atlas}, \id{atari-planar} et \id{atari-asm}
+    (routine 68000 \id{st\_draw\_masked} et programme \fichier{.prg}),
+    validés par émulateur (Hatari 2.4.1, ST avec TOS 1.02 et STE avec
+    TOS 2.06), générateurs de code.
+  \item Prévu : haute résolution (640×400 monochrome), blitter du STE ;
+    Falcon 030.
+\end{itemize}
+
+\subsection{Thomson MO5 (\id{thomson-mo5}), TO7 et TO7/70 (\id{thomson-to7}), TO8 (\id{thomson-to8})}
+
+Sprites \textbf{logiciels} masqués sur la mémoire vidéo à deux banques
+\enquote{forme} et \enquote{couleur} (jalon 4) \cite{mame-thomson,theodore,wiki-mo5,wiki-to7,wiki-to8}.
+Écran de 320×200 pixels, 40 octets par ligne, bit~7 = pixel de gauche ;
+mémoire vidéo en \texttt{\$0000} (MO5) ou \texttt{\$4000} (TO7, TO7/70,
+TO8).
+\begin{center}
+\small
+\begin{tabular}{@{}lllll@{}}
+  \toprule
+  Machine & Mode & Couleurs & Contrainte & Largeur \\
+  \midrule
+  MO5, MO5E & \id{sw-attr8x1} & 16 fixes & 2 par groupe 8×1 & multiple de 8 \\
+  TO7/70 & \id{sw-attr8x1-to770} & 16 fixes & 2 par groupe 8×1 & multiple de 8 \\
+  TO7 & \id{sw-attr8x1-to7} & 8 fixes & 2 par groupe 8×1 & multiple de 8 \\
+  TO8, TO8D & \id{sw-attr8x1} & 16 parmi 4096 & 2 par groupe 8×1 & multiple de 8 \\
+  TO8, TO8D & \id{sw-bitmap4} & 4 parmi 4096 & --- & multiple de 8 \\
+  TO8, TO8D & \id{sw-bitmap16} (160×200, ratio 2:1) & 16 parmi 4096 & --- & multiple de 4 \\
+  \bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}
+  \item Index de couleur : bit~0 = rouge, bit~1 = vert, bit~2 = bleu,
+    bit~3 = pastel (P). Palette fixe du MO5 et du TO7/70 : valeurs RVB de
+    l'émulateur dcmoto (MAME en publie d'autres, désaccord consigné dans
+    \fichier{verification.md}) ; TO7 : les 8 couleurs saturées (pas de
+    bit~P). TO8 : palette \textbf{libre} sur le circuit EF9369
+    (section~\ref{sec:memoire-video}), palette initiale = palette du BIOS.
+  \item Mode attributs : au plus deux couleurs par groupe de 8×1 pixels
+    (diagnostic \id{block.colors}, section~\ref{sec:thomson-8x1}) ; octet
+    couleur du MO5 = forme × 16 + fond ; TO7/70 et TO8 :
+    \texttt{/P fond, /P forme, B V R forme, B V R fond}. Dans un groupe
+    touché par le sprite, les pixels transparents prennent les couleurs du
+    sprite ; un groupe à une seule couleur conserve le fond de l'écran.
+  \item TO8 : registre de mode \texttt{\$E7DC} = \texttt{\$00} (attributs),
+    \texttt{\$21} (bitmap~4 : pixel = bit forme × 2 + bit couleur) ou
+    \texttt{\$7B} (bitmap~16 : quartets forme fort, forme faible, couleur
+    fort, couleur faible).
+  \item Transparence par masque logiciel ; position par octets (8 pixels)
+    ou, en bitmap~16, par groupes de 4 pixels ; grille 8×1 (4×8 en
+    bitmap~16).
+  \item Scènes : alignement et color clash 8×1 de l'image assemblée en mode
+    attributs ; références seulement en bitmap.
+  \item Exports : \id{png-atlas}, \id{thomson-linear} et \id{thomson-asm}
+    (routine 6809 et cartouche MEMO5/MEMO7), validés par émulateur (dcmoto
+    2026.01.14) pour le MO5, le TO7/70 et les trois modes du TO8 ;
+    \enquote{validés par tests (vecteurs)} seulement pour le TO7 d'origine
+    (8 couleurs) ; générateurs de code.
+  \item Prévu : TO9 et TO9+ (le bit~P n'y serait pas inversé selon MAME),
+    modes 640×200 et pages superposées du TO8.
+\end{itemize}
+
 \section{Familles prévues}
 
 Les familles suivantes sont citées par le cahier d'inception
 \cite{inception}. Elles apparaissent dans les listes avec la mention
 \enquote{(prévue)} mais n'ont aucune règle d'édition ni aucun export. Pour le
-TI-99/4A, le MSX2, le CPC Plus et l'Amiga OCS/ECS, seuls les sprites matériels
-sont éditables, et pour le SAM Coupé seul le MODE~4 ; leurs autres modes
-restent prévus. Les
+TI-99/4A, le MSX2, le CPC Plus, l'Amiga OCS/ECS et le Spectrum Next, seuls
+les sprites matériels sont éditables ; pour le SAM Coupé seul le MODE~4,
+pour l'Atari ST/STE les basse et moyenne résolutions et pour le TO8 les
+modes attributs, bitmap~4 et bitmap~16 ; leurs autres modes restent
+prévus. Les
 informations recueillies pour les préparer, et les corrections apportées au
 cahier, sont consignées dans \fichier{docs/hardware/verification.md}.
 
@@ -258,9 +382,9 @@ cahier, sont consignées dans \fichier{docs/hardware/verification.md}.
   Famille & Remarque & Sources \\
   \midrule\endhead
   SAM Coupé & MODE~4 éditable (jalon 3) ; MODE~1 à 3 prévus ; \enquote{259×192} du cahier corrigé en 256×192. & \cite{wiki-sam,worldofsam,sam-techman} \\
-  ZX Spectrum Next & 128 sprites 16×16 (64/128 = nombre de motifs 8/4 bits) ; Layer 2 ; ULA amélioré. & \cite{specnext-sprites,specnext-layer2,specnext-palettes,specnext-video} \\
+  ZX Spectrum Next & sprites matériels 8 et 4 bits éditables (jalon 4) ; Layer~2, ULA amélioré et tilemap prévus. & \cite{specnext-sprites,specnext-layer2,specnext-palettes,specnext-video} \\
   Oric-1 / Atmos & HIRES 240×200, 2 couleurs par cellule 6×1, attributs série. & \cite{oric-defence} \\
-  Thomson TO7, MO5, TO8, TO9 & contraintes 8×1 ; TO8 et TO9 ont les mêmes 8 modes. & \cite{wiki-to7,wiki-mo5,wiki-to8,wiki-to9} \\
+  Thomson TO7, MO5, TO8, TO9 & MO5, TO7, TO7/70 et 3 modes du TO8 éditables (jalon 4) ; TO9/TO9+ et autres modes du TO8 prévus ; TO8 et TO9 ont les mêmes 8 modes. & \cite{wiki-to7,wiki-mo5,wiki-to8,wiki-to9} \\
   Enterprise 64/128 & mode attributs en cellules 8×1 (et non 8×8). & \cite{wiki-enterprise,nick-gist} \\
   DAI & résolution choisie par ligne ; 528×240 non confirmé. & \cite{dai-pcrm} \\
   TI-99/4A & sprites matériels éditables (jalon 2) ; autres modes non proposés. & \cite{ti-vdp,wiki-tms9918} \\
@@ -270,7 +394,7 @@ cahier, sont consignées dans \fichier{docs/hardware/verification.md}.
   MSX turbo R & pas de 512×512 en 256 couleurs. & \cite{wiki-turbor} \\
   Amiga OCS/ECS & sprites matériels éditables (jalon 2), sprites attachés (jalon 3) ; blitter prévu. & \cite{amigaos-sprites,amiga-hrm} \\
   Amiga AGA & sprites de 16/32/64 pixels, palette 256 × 24 bits. & \cite{amigaos-sprites} \\
-  Atari ST, STE, Falcon & palettes 512 / 4096 / 262\,144 couleurs. & --- \\
+  Atari ST, STE, Falcon & ST et STE éditables en basse et moyenne résolution (jalon 4) ; haute résolution, blitter et Falcon (262\,144 couleurs) prévus. & \cite{atari-st-internals,tos-xbios} \\
   Acorn Archimedes & 16 registres de palette ; format Sprite RISC OS à étudier. & --- \\
   PC MCGA / VGA & DAC 18 bits : 262\,144 couleurs, pas 16 millions. & \cite{wiki-mcga,wiki-vga} \\
   \bottomrule

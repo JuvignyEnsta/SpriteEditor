@@ -5,8 +5,8 @@ Les règles du chapitre~\ref{chap:contraintes} portent sur chaque sprite pris
 isolément. Certaines limites n'apparaissent pourtant qu'\emph{en contexte},
 lorsque plusieurs sprites sont affichés en même temps : nombre de sprites
 matériels disponibles, nombre de sprites sur une même ligne de balayage, taille
-commune imposée par le circuit vidéo, color clash entre un sprite Spectrum et
-ses voisins. Une \textbf{scène} sert à vérifier ces limites : elle place des
+commune imposée par le circuit vidéo, color clash entre un sprite Spectrum
+ou Thomson et ses voisins. Une \textbf{scène} sert à vérifier ces limites : elle place des
 frames de sprites sur l'écran de la machine cible, dans un ordre de priorité
 donné.
 
@@ -41,8 +41,11 @@ modifications des sprites.
     TI-99/4A et le Spectrum, 256×212 pour le MSX2, 320×200 ou 160×200 pour le
     C64, 160, 320 ou 640×200 pour le CPC, 640, 320 ou 160×200 pour le CPC Plus
     (selon l'agrandissement ×1, ×2, ×4), 320×256
-    pour l'Amiga (sprites simples ou attachés), 256×192 pour le SAM Coupé ;
-    320×200 pour le PC moderne, qui n'a pas d'écran défini).
+    pour l'Amiga (sprites simples ou attachés), 256×192 pour le SAM Coupé et
+    le Spectrum Next (écran ULA), 320×200 ou 640×200 pour l'Atari ST/STE
+    (basse ou moyenne résolution), 320×200 pour les Thomson, sauf 160×200
+    en bitmap 16 du TO8 ; 320×200 pour le PC moderne, qui n'a pas d'écran
+    défini).
     Elle n'est pas modifiable.
   \item[\ui{+ Placer le sprite courant}] ajoute la frame affichée dans la
     fenêtre principale (sprite, animation et frame courants) au centre de la
@@ -51,8 +54,10 @@ modifications des sprites.
 
 Sous ces commandes, une ligne rappelle les limites du mode, par exemple
 \enquote{Limites : 32 sprites, 4 par ligne, taille commune. Le placement 1 est
-devant (priorité la plus haute).} Pour le Spectrum, elle indique \enquote{Écran
-à attributs : le color clash est vérifié sur l'image assemblée.}
+devant (priorité la plus haute).} Pour le Spectrum et les Thomson en mode
+attributs, elle indique \enquote{Écran à attributs : le color clash est
+vérifié sur l'image assemblée.} Pour le Spectrum Next : \enquote{Limites :
+128 sprites, 100 par ligne, taille commune.}
 
 \subsection{La liste des placements}
 
@@ -148,18 +153,23 @@ entièrement hors de l'écran est ignoré par les règles de limites.
     n'existe pas (ou plus). Toutes machines. \\
   \id{scene.too-many-sprites} & erreur & plus de sprites visibles que de
     sprites matériels : 8 (C64, Amiga), 4 (Amiga, sprites attachés : deux
-    canaux par sprite), 16 (CPC Plus), 32 (MSX1, TI-99/4A, MSX2). \\
+    canaux par sprite), 16 (CPC Plus), 32 (MSX1, TI-99/4A, MSX2), 128
+    (Spectrum Next). \\
   \id{scene.per-line} & erreur & trop de sprites sur une même ligne de
-    balayage : plus de 4 (MSX1, TI-99/4A) ou de 8 (MSX2). Une erreur par
-    groupe de lignes consécutives, avec le maximum atteint. \\
+    balayage : plus de 4 (MSX1, TI-99/4A), de 8 (MSX2) ou de 100
+    (Spectrum Next). Une erreur par groupe de lignes consécutives, avec le
+    maximum atteint. \\
   \id{scene.uniform-size} & erreur & sprites de tailles différentes dans la
     scène alors que la taille est un réglage global du VDP (MSX1, TI-99/4A,
-    MSX2). \\
-  \id{scene.unaligned} & avert. & sprite Spectrum placé hors de la grille 8×8
-    des attributs : ses couleurs débordent sur les blocs voisins. \\
+    MSX2) ; le Spectrum Next impose de toute façon 16×16. \\
+  \id{scene.unaligned} & avert. & sprite placé hors de la grille des
+    attributs (8×8 sur Spectrum ; abscisse non multiple de 8 sur les
+    Thomson en mode attributs) : ses couleurs débordent sur les blocs
+    voisins. \\
   \id{scene.attr-clash} & erreur & sur l'image assemblée d'un écran à
-    attributs (Spectrum), un bloc 8×8 de la scène dépasse deux couleurs ou
-    mélange couleurs normales et brillantes. \\
+    attributs, un bloc 8×8 (Spectrum) ou un groupe 8×1 (Thomson) de la
+    scène dépasse deux couleurs, ou mélange couleurs normales et brillantes
+    (Spectrum). \\
   \id{scene.combine-first} & avert. & placement combiné par OU (case
     \ui{OU}) en première position : aucun sprite n'est plus prioritaire que
     lui, il n'a rien avec quoi se combiner (MSX2). \\
@@ -174,9 +184,22 @@ entièrement hors de l'écran est ignoré par les règles de limites.
 Aucune limite par ligne n'est appliquée au C64 (ses 8 sprites peuvent partager
 une ligne), au CPC Plus (aucune limite documentée par la spécification de
 l'ASIC \cite{cpcplus-arnold}) ni à l'Amiga (les 8 canaux de sprites peuvent
-partager une ligne, simples ou attachés). Pour le CPC, le SAM Coupé et le PC
-moderne, qui n'ont pas de sprites matériels, seules les références des
-placements sont vérifiées.
+partager une ligne, simples ou attachés). Pour le CPC, le SAM Coupé,
+l'Atari ST/STE, les modes bitmap du TO8 et le PC moderne, qui n'ont pas de
+sprites matériels ni d'attributs, seules les références des placements sont
+vérifiées ; pour les Thomson en mode attributs s'y ajoutent l'alignement et
+le color clash 8×1 de l'image assemblée.
+
+\paragraph{Spectrum Next.} La limite d'au moins 100 sprites par ligne
+correspond au budget de cycles du circuit à 28~MHz pour des sprites non
+agrandis ; davantage peuvent passer selon la synchronisation vidéo, mais
+l'éditeur applique la valeur garantie de 100 \cite{specnext-sprites}. La
+scène couvre l'écran ULA de 256×192 pixels : la surface de 320×256 pixels
+des sprites du Next (bordure comprise) et l'agrandissement ×2, ×4 ou ×8 ne
+sont pas modélisés. Sur la machine, la priorité dépend du numéro de
+sprite : par défaut, le sprite de \emph{plus grand} numéro est devant
+(sprite 127) ; c'est au programme de numéroter ses sprites pour reproduire
+l'ordre des placements de la scène.
 
 \subsection{Comptage par ligne de balayage}
 
@@ -207,7 +230,7 @@ lieu de 16×16). Le multiplexage (réutilisation d'un sprite plus bas sur
 l'écran, ou rotation des priorités d'une image à l'autre) n'est pas simulé.
 \end{astuce}
 
-\subsection{Color clash d'une scène Spectrum}
+\subsection{Color clash d'une scène Spectrum ou Thomson}
 
 Pour le Spectrum, la scène vérifie l'image \textbf{assemblée} : les pixels
 opaques de tous les placements sont superposés (le placement 1 devant), puis la
@@ -218,6 +241,12 @@ chevauchent dans un même bloc (\id{scene.attr-clash}, bloc encadré en rouge).
 Un sprite dont la position n'est pas multiple de 8 reçoit en plus
 l'avertissement \id{scene.unaligned}. Le décor (attributs de l'écran sous les
 sprites) ne fait pas partie de la scène et n'est donc pas vérifié.
+
+Pour les Thomson en mode attributs, la même vérification porte sur les
+groupes de 8×1 pixels (deux couleurs au plus, section~\ref{sec:thomson-8x1}),
+et l'avertissement \id{scene.unaligned} vise une abscisse non multiple
+de~8. Les pixels transparents d'un groupe touché, qui prendront les
+couleurs du sprite sur la machine, ne sont pas représentés dans l'aperçu.
 
 \subsection{Combinaison OU des sprites MSX2 (bit CC)}
 \label{sec:scene-ou}

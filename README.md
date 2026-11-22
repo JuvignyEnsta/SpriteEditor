@@ -4,7 +4,7 @@
 
 ![Projet ZX Spectrum : blocs en color clash encadrés en rouge et listés dans les diagnostics](docs/user-manual/figures/captures/spectrum-clash.png)
 
-## État actuel (jalon 3)
+## État actuel (jalon 4)
 
 | Machine | Modes éditables | Contraintes vérifiées | Export natif | Statut de l'export |
 |---|---|---|---|---|
@@ -97,7 +97,9 @@ Prérequis : session graphique X11, ImageMagick (`import`), `xwininfo`,
 (`~/Logiciels/Thomson/dcmoto-64/` ou variable `DCMOTO`) avec wine, Xephyr et
 vasm 6809 (`vasm6809_oldstyle`, variable `VASM6809`) ; dcmoto tourne dans un
 écran Xephyr isolé et un préfixe wine jetable (`target/verify-cache/`). Les émulateurs ouvrent brièvement une
-fenêtre ; la configuration de l'utilisateur n'est pas modifiée.
+fenêtre **dans un écran Xephyr dédié** (Xephyr requis ; aucune fenêtre ni
+touche simulée n'atteint le bureau) ; la configuration de l'utilisateur
+n'est pas modifiée.
 
 Résultats, captures et rapports : `target/verify/<cible>/`.
 

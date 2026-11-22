@@ -155,7 +155,7 @@ fn run_mode(dir: &std::path::Path, multicolor: bool) -> Result<Outcome, String> 
     } else {
         "capture-vice-hires.png"
     });
-    let status = Command::new("x64sc")
+    let status = crate::capture::on_display("x64sc")?
         .args([
             "-default",
             "-warp",

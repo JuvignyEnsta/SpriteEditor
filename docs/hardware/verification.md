@@ -363,11 +363,19 @@ rapport : `target/verify/<cible>/`. Résultats du **2026-11-22** :
 | `amiga-sprite` (simple et attaché) | FS-UAE 3.0.3 (A500, Kickstart 1.3, sans mémoire lente) | bloc d'amorçage ADF (vasm 68000) : `AllocMem` Chip, liste Copper, 1 bitplan avec deux repères (mesure de l'échelle), structures en (0, 0) **telles qu'exportées** et avec mots de contrôle réécrits en (37, 21) et (250, 200) (bits H0, HSTART[8], VSTOP[8]) ; capture X11 | **0 pixel différent** sur 320×256 dans les deux modes |
 
 Ces exports ont le statut « validé par émulateur ». Aucun n'est encore
-« validé sur matériel réel ». Précautions d'automatisation : SimCoupe et
-openMSX sont lancés avec un `HOME` jetable et FS-UAE avec un `base_dir`
-jetable (la configuration de l'utilisateur n'est jamais modifiée) ;
-FS-UAE (paquet snap) ignore les signaux venant de l'extérieur de son
-confinement et est fermé par `xkill` sur sa fenêtre.
+« validé sur matériel réel ». Précautions d'automatisation :
+
+- **tous les émulateurs tournent dans un serveur X imbriqué Xephyr** démarré
+  par `sprite-verify` (1280×1024, sans gestionnaire de fenêtres) : une
+  capture de fenêtre ne peut plus enregistrer une fenêtre de l'utilisateur
+  qui la recouvrirait, et les touches simulées n'atteignent jamais son
+  bureau (`SPRITE_VERIFY_DISPLAY` permet de choisir un autre affichage) ;
+  batterie complète rejouée dans Xephyr le 2026-11-22 : 12 cibles réussies ;
+- SimCoupe, openMSX et Hatari sont lancés avec un `HOME` jetable, FS-UAE
+  avec un `base_dir` jetable, dcmoto avec un préfixe wine jetable (la
+  configuration de l'utilisateur n'est jamais modifiée) ;
+- FS-UAE (paquet snap) ignore les signaux venant de l'extérieur de son
+  confinement et est fermé par `xkill` sur sa fenêtre.
 
 Non vérifié en émulateur : PC (formats génériques), TI-99/4A (même VDP que
 le MSX1, non émulé ici), générateurs de code C/Rust/Python (compilation

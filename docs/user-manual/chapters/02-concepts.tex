@@ -26,7 +26,7 @@ tableau~\ref{tab:support} :
   \item[spécifiée] règles décrites mais pas encore éditables ;
   \item[édition fonctionnelle] éditable, sans export natif testé ;
   \item[export natif testé] éditable et doté d'au moins un export natif
-    validé par vecteurs de référence. C'est le cas des 19 modes disponibles.
+    validé par vecteurs de référence. C'est le cas des 31 modes disponibles.
 \end{description}
 
 \section{Sprite matériel, sprite logiciel, mode générique}
@@ -36,11 +36,12 @@ tableau~\ref{tab:support} :
     indépendamment de l'image de l'écran : sa taille, son nombre de couleurs
     et ses registres sont imposés par le circuit (sprites du VIC-II du C64,
     du TMS9918 du MSX1 et du TI-99/4A, du V9938 du MSX2, de l'ASIC du CPC
-    Plus, sprites DMA de l'Amiga).
+    Plus, sprites DMA de l'Amiga, sprites 16×16 du ZX Spectrum Next).
   \item[Sprite logiciel] dessin recopié dans la mémoire écran par une routine
     du programme. Il subit les règles de l'écran : couleurs par bloc
     d'attributs sur Spectrum, nombre d'encres du mode sur CPC, 16 couleurs
-    de la CLUT sur SAM Coupé. La transparence
+    de la CLUT sur SAM Coupé, bitplans entrelacés sur Atari ST, deux
+    couleurs par groupe de 8×1 pixels sur Thomson. La transparence
     n'existe pas en matériel : elle est obtenue par un \textbf{masque}
     appliqué par la routine d'affichage.
   \item[Générique] mode sans limite matérielle (PC moderne) : conventions
@@ -53,25 +54,29 @@ tableau~\ref{tab:support} :
 Il ne faut pas confondre :
 \begin{itemize}
   \item la \textbf{palette physique} : toutes les couleurs que la machine sait
-    produire (16 sur Spectrum, C64, MSX1 et TI-99/4A, 27 sur CPC, 128 sur
-    SAM Coupé, 512 sur MSX2, 4096 sur CPC Plus et Amiga, 16,7~millions en
-    RGB 24 bits) ;
+    produire (8 sur TO7, 16 sur Spectrum, C64, MSX1, TI-99/4A, MO5 et
+    TO7/70, 27 sur CPC, 128 sur SAM Coupé, 512 sur MSX2, Atari ST et
+    Spectrum Next, 4096 sur CPC Plus, Amiga, Atari STE et TO8,
+    16,7~millions en RGB 24 bits) ;
   \item la \textbf{palette logique} : la liste d'entrées (index) utilisée par
     le projet ; chaque pixel d'un mode indexé stocke un \emph{index} dans
     cette liste, et chaque entrée désigne une couleur physique ;
   \item le nombre de \textbf{couleurs simultanées} : la taille maximale de la
     palette logique (16 encres en mode~0 du CPC, 4 en mode~1, 2 en mode~2 ;
-    16 registres de CLUT en MODE~4 du SAM Coupé).
+    16 registres de CLUT en MODE~4 du SAM Coupé ; 16 couleurs en basse
+    résolution et 4 en moyenne résolution de l'Atari ; 256 ou 16 entrées
+    pour un sprite Next 8 ou 4 bits).
 \end{itemize}
 
 Selon le mode, la palette logique obéit à l'une de trois règles, affichée dans
 la section \ui{Couleurs} :
 \begin{description}
-  \item[libre] (CPC, PC indexé 256 couleurs, MSX2, SAM Coupé) : chaque entrée peut recevoir
+  \item[libre] (CPC, PC indexé 256 couleurs, MSX2, SAM Coupé, Atari ST et
+    STE, Spectrum Next, TO8) : chaque entrée peut recevoir
     n'importe quelle couleur physique ; on peut ajouter ou retirer des
     entrées dans la limite du mode ;
-  \item[imposée par le matériel] (Spectrum) : les 16 entrées sont fixes et non
-    modifiables ;
+  \item[imposée par le matériel] (Spectrum, MO5, TO7/70, TO7) : les 16 (ou
+    8 sur TO7) entrées sont fixes et non modifiables ;
   \item[registres matériels] (C64, MSX1, TI-99/4A, CPC Plus, Amiga) : chaque
     entrée correspond à un rôle précis : \emph{transparent}, couleur
     \emph{partagée} (registres \texttt{\$D025}/\texttt{\$D026} du C64
@@ -126,19 +131,23 @@ l'éditeur applique le modèle imposé par le mode, sans jamais décider seul qu
 \enquote{la couleur~0 est transparente}.
 
 \begin{description}
-  \item[Masque binaire] (Spectrum, CPC, SAM Coupé, PC RGB 24 bits, RGB
-    16 bits et indexé) : chaque pixel est opaque ou transparent, indépendamment de sa
+  \item[Masque binaire] (Spectrum, CPC, SAM Coupé, Atari ST et STE,
+    Thomson, PC RGB 24 bits, RGB 16 bits et indexé) : chaque pixel est opaque ou transparent, indépendamment de sa
     couleur. Le masque est \emph{optionnel} : une frame neuve n'en a pas et
     tous ses pixels sont opaques ; il est créé dès que l'on efface un pixel.
     Effacer ne détruit pas la couleur sous-jacente : seul le bit du masque
     change. À l'export, l'octet de masque suit la convention AND/OR décrite
     figure~\ref{fig:masque}.
   \item[Index transparent] (sprites matériels C64, MSX1, TI-99/4A, MSX2, CPC
-    Plus, Amiga) : une valeur de pixel précise est transparente : le motif de
+    Plus, Amiga, Spectrum Next) : une valeur de pixel précise est transparente : le motif de
     bits \texttt{0} (C64 haute résolution, MSX1, TI-99/4A), \texttt{00} (C64
     multicolore, Amiga) ou la valeur~0 (MSX2, CPC Plus, sprites attachés
     de l'Amiga, dont l'index sur 4 bits est réparti sur deux canaux). C'est l'index
-    logique~0 de la palette ; il n'est jamais affiché.
+    logique~0 de la palette ; il n'est jamais affiché. Le \textbf{Spectrum
+    Next} fait exception : l'index transparent y est celui du registre
+    \texttt{\$4B}, soit \texttt{\$E3} (227) pour un sprite 8 bits et~3 (le
+    quartet bas de \texttt{\$E3}) pour un sprite 4 bits ; l'entrée
+    correspondante de la palette n'est jamais affichée par un sprite.
   \item[Alpha] (PC RGBA 32 bits uniquement) : un canal d'opacité sur 8 bits
     par pixel ; 0 est totalement transparent, 255 totalement opaque, les
     valeurs intermédiaires sont des transparences partielles.
@@ -150,10 +159,12 @@ l'éditeur applique le modèle imposé par le mode, sans jamais décider seul qu
   \caption[Principe du masque binaire AND/OR]{Principe du masque binaire à
     l'affichage, convention des exports \id{zx-linear}, \id{cpc-linear} et
     \id{sam-linear} (où masque et données sont des quartets,
-    figure~\ref{fig:sam-octets}) :
+    figure~\ref{fig:sam-octets}) et \id{thomson-linear} (banque forme) :
     \texttt{écran = (écran AND masque) OR graphique}. Dans l'éditeur, le
-    masque mémorise \enquote{opaque/transparent} ; l'exporteur produit un
-    octet de masque où 1 signifie \emph{transparent}.}
+    masque mémorise \enquote{opaque/transparent} ; ces exporteurs produisent
+    un octet de masque où 1 signifie \emph{transparent}. Attention :
+    le mot de masque de \id{atari-planar} suit la convention inverse
+    (1 = \emph{opaque}, figure~\ref{fig:atari-bitplans}).}
   \label{fig:masque}
 \end{figure}
 
@@ -182,8 +193,10 @@ défaut.
 
 Certains modes ont des pixels non carrés : \textbf{2:1} (deux fois plus larges
 que hauts) pour le C64 multicolore, le mode~0 du CPC et les sprites CPC Plus
-agrandis ×4, \textbf{1:2} pour le mode~2 du CPC et les sprites CPC Plus non
-agrandis (×1). L'option \menu{Affichage}{Respecter le ratio des pixels du mode}
+agrandis ×4, ainsi que le bitmap 16 couleurs du TO8 (160×200),
+\textbf{1:2} (deux fois plus hauts que larges) pour le mode~2 du CPC, les
+sprites CPC Plus non agrandis (×1) et la moyenne résolution de l'Atari ST
+(640×200). L'option \menu{Affichage}{Respecter le ratio des pixels du mode}
 (cochée par défaut) les affiche avec leurs proportions réelles ; le sprite reste
 stocké en pixels logiques.
 
@@ -192,5 +205,97 @@ affiché en bleu sur le canevas : 8×8 (blocs d'attributs du Spectrum, PC, MSX1,
 TI-99/4A, CPC mode~2), 8×21 et 4×21 (octets d'une ligne de sprite C64 haute
 résolution et multicolore), 2×8 et 4×8 (octets des modes~0 et~1 du CPC, et
 2×8 pour les octets du MODE~4 du SAM Coupé), 16×1
-(lignes d'un sprite MSX2, une couleur chacune), 4×4 (CPC Plus) et 16×8
-(Amiga).
+(lignes d'un sprite MSX2, une couleur chacune), 4×4 (CPC Plus), 16×8
+(Amiga et Atari ST/STE : groupes de 16 pixels des bitplans), 16×16
+(sprite du Spectrum Next), 8×1 (groupes d'attributs des Thomson et octets
+du bitmap 4 du TO8) et 4×8 (groupes de 4 pixels du bitmap 16 du TO8).
+
+\section{Organisations particulières de la mémoire vidéo}
+\label{sec:memoire-video}
+
+Trois familles ajoutées au jalon 4 rangent leurs pixels d'une façon qui
+explique leurs règles de taille, de position et de couleur.
+
+\subsection{Bitplans entrelacés (Atari ST et STE)}
+
+L'écran de l'Atari ST n'est pas une suite d'index de couleur : chaque groupe
+de \textbf{16 pixels} d'une ligne occupe un mot de 16 bits \emph{par plan}
+de bits (\emph{bitplan}) --- 4 plans en basse résolution (16 couleurs),
+2 en moyenne résolution (4 couleurs) --- rangés l'un après l'autre
+(\emph{entrelacés}). Le bit~15 de chaque mot est le pixel de gauche, et
+l'index d'un pixel s'obtient en réunissant ses bits des différents plans
+(plan~0 = bit de poids faible). Une ligne occupe 160 octets dans les deux
+résolutions \cite{atari-st-internals}.
+
+Un sprite ST se range donc par groupes de 16 pixels : c'est pourquoi sa
+\textbf{largeur doit être un multiple de 16}. Le format \id{atari-planar}
+ajoute devant les plans de chaque groupe un \textbf{mot de masque} (bit
+à~1 = pixel opaque), utilisé par la routine d'affichage pour préserver le
+décor (figure~\ref{fig:atari-bitplans}). La position, elle, reste libre
+au pixel près : la routine \id{st\_draw\_masked} décale les mots à
+l'exécution.
+
+\begin{figure}[htbp]
+  \centering
+  \input{figures/atari-bitplans}
+  \caption[Bitplans entrelacés de l'Atari ST et mot de masque]{Un groupe de
+    16 pixels en basse résolution (octets réels du tutoriel,
+    chapitre~\ref{chap:tuto-atari}). Dans le fichier \fichier{.stp}, le mot
+    de masque précède les quatre mots de plans ; à l'écran, seuls les plans
+    sont présents.}
+  \label{fig:atari-bitplans}
+\end{figure}
+
+\subsection{Banques \enquote{forme} et \enquote{couleur} (Thomson)}
+
+Les Thomson MO5, TO7, TO7/70 et TO8 ont deux mémoires vidéo de 8000 octets
+partageant les mêmes adresses : la banque \textbf{forme} contient un bit
+par pixel, la banque \textbf{couleur} un octet par groupe de \textbf{8×1}
+pixels qui donne la couleur des bits à~1 (couleur de \emph{forme}) et celle
+des bits à~0 (couleur de \emph{fond}) ; on passe d'une banque à l'autre par
+un registre du circuit (\texttt{\$A7C0} sur MO5, \texttt{\$E7C3} sur TO)
+\cite{mame-thomson,theodore}. D'où la contrainte : \textbf{au plus deux
+couleurs par groupe horizontal de 8 pixels}, analogue au color clash du
+Spectrum mais sur une seule ligne (section~\ref{sec:thomson-8x1}). Le
+TO8 propose en plus deux modes \enquote{bitmap} qui utilisent les deux
+banques autrement : bitmap~4 (320×200, pixel = bit de forme × 2 + bit de
+couleur) et bitmap~16 (160×200, quatre pixels de 4 bits par paire
+d'octets). La figure~\ref{fig:thomson-octets} montre l'octet couleur de
+deux groupes et les octets produits par l'export \id{thomson-linear}.
+
+\begin{figure}[htbp]
+  \centering
+  \input{figures/thomson-octets}
+  \caption[Banques forme et couleur des Thomson, octet couleur 8×1]{Deux
+    groupes de 8×1 pixels d'un sprite Thomson et les quatre octets que
+    l'export \id{thomson-linear} produit pour chacun (octets réels, MO5 et
+    TO7/70). Dans un groupe touché par le sprite, l'octet couleur est
+    réécrit : les pixels transparents prennent ses couleurs. Un groupe à une
+    seule couleur conserve la couleur de fond de l'écran.}
+  \label{fig:thomson-octets}
+\end{figure}
+
+\subsection{Palettes du Spectrum Next et du TO8}
+
+\begin{description}
+  \item[Palette 9 bits du Next] chaque entrée de la palette des sprites
+    (256 entrées) est une couleur \texttt{RRRGGGBBB} sur 9 bits, soit
+    512 couleurs. Elle s'écrit en deux octets dans le registre NextReg
+    \texttt{\$44} : \texttt{RRRGGGBB}, puis \texttt{0000000B} (bit bleu de
+    poids faible). La palette par défaut est l'identité \enquote{RGB332} :
+    l'entrée $n$ vaut la couleur de l'octet $n$, le troisième bit bleu
+    étant B1 OU B0. Un sprite 4 bits n'utilise que 16 entrées consécutives,
+    \texttt{offset × 16} à \texttt{offset × 16 + 15}, l'offset étant choisi
+    au placement \cite{specnext-sprites,specnext-palettes}. Dans l'éditeur,
+    le code affiché (\texttt{\$1C0} pour le rouge) vaut
+    $R \times 64 + V \times 8 + B$, comme pour le MSX2.
+  \item[EF9369 du TO8] le TO8 choisit ses 16 couleurs parmi 4096 grâce au
+    circuit de palette EF9369 : 4 bits par composante, avec des niveaux
+    \textbf{non linéaires} (l'éditeur affiche ceux de dcmoto : 0, 97, 122,
+    143, \ldots, 250, 255). Le registre $i$ correspond à l'index logique $i$.
+    Une couleur s'écrit en deux octets dans \texttt{\$E7DA} :
+    \texttt{(V << 4) | R}, puis \texttt{B}. Dans la fenêtre \ui{Couleur de
+    palette}, l'infobulle indique \enquote{n° $c$ couleur EF9369} avec
+    $c = R + 16\,V + 256\,B$. Le MO5, le TO7/70 et le TO7 ont en revanche
+    une palette fixe de 16 ou 8 couleurs.
+\end{description}

@@ -155,6 +155,7 @@ fn main() -> ExitCode {
             details: vec![format!("erreur : {e}")],
         }));
     }
+    capture::shutdown();
     if results.is_empty() {
         eprintln!(
             "usage : sprite-verify [spectrum|c64|cpc|cpcplus|msx1|msx2|msx2-or|sam|amiga|atari|next|thomson|all]"

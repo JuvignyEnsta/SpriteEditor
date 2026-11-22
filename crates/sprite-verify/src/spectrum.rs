@@ -184,7 +184,7 @@ pub fn run() -> Result<Outcome, String> {
     }
 
     // Exécution dans Fuse et capture.
-    let mut child = Command::new("fuse-sdl")
+    let mut child = crate::capture::on_display("fuse-sdl")?
         .args([
             "--no-sound",
             "--machine",

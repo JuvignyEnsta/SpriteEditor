@@ -5,8 +5,9 @@
 
 L'\emph{Éditeur de sprites rétro} est une application de bureau écrite en
 Rust qui permet de dessiner, d'animer et d'exporter des sprites destinés à des
-machines anciennes (ZX Spectrum, Commodore~64, Amstrad CPC et CPC Plus,
-MSX1, MSX2, TI-99/4A, SAM Coupé, Amiga) ou à un PC moderne. Sa particularité est de \textbf{respecter les vraies limites
+machines anciennes (ZX Spectrum, ZX Spectrum Next, Commodore~64, Amstrad
+CPC et CPC Plus, MSX1, MSX2, TI-99/4A, SAM Coupé, Amiga, Atari ST et STE,
+Thomson MO5, TO7, TO7/70 et TO8) ou à un PC moderne. Sa particularité est de \textbf{respecter les vraies limites
 graphiques} de la machine choisie, pendant l'édition comme à l'export :
 nombre de couleurs, palettes imposées ou registres partagés, couleurs par bloc
 d'attributs, taille des sprites matériels, forme de la transparence (masque,
@@ -29,11 +30,12 @@ Concrètement, l'éditeur :
     pertes avant de les appliquer (chapitre~\ref{chap:conversion}) ;
   \item \textbf{exporte} vers une planche PNG accompagnée de métadonnées TXT et
     JSON (export générique), vers des formats binaires natifs documentés,
-    vers des routines d'affichage Z80 (Spectrum, CPC, SAM Coupé)
-    accompagnées d'un programme d'exemple prêt à assembler, vers des
-    cartouches d'exemple (MSX1, MSX2, CPC Plus) et vers du code source
-    C/C++, Rust ou Python (chapitre~\ref{chap:export}) ; un export natif est
-    refusé tant que les sprites ne sont pas conformes ;
+    vers des routines d'affichage Z80 (Spectrum, CPC, SAM Coupé), 68000
+    (Atari ST/STE) et 6809 (Thomson) accompagnées d'un programme d'exemple
+    prêt à assembler, vers des cartouches ou programmes d'exemple (MSX1,
+    MSX2, CPC Plus, Thomson, programme \fichier{.nex} du Spectrum Next) et
+    vers du code source C/C++, Rust ou Python (chapitre~\ref{chap:export}) ;
+    un export natif est refusé tant que les sprites ne sont pas conformes ;
   \item fournit un outil en ligne de commande, \id{sprite-cli}, qui réutilise
     exactement les mêmes validateurs, convertisseurs et exporteurs
     (chapitre~\ref{chap:cli}).
@@ -41,36 +43,56 @@ Concrètement, l'éditeur :
 
 \subsection{Ce qui est disponible dans cette version}
 
-\begin{verif}[État de la version 0.1.0 (jalon 3)]
+\begin{verif}[État de la version 0.1.0 (jalon 4 en cours)]
 \begin{itemize}[leftmargin=*]
-  \item \textbf{Dix familles de machines sont éditables} : PC moderne (4 modes),
-    ZX Spectrum (1 mode), Commodore~64 (2 modes de sprites matériels),
-    Amstrad CPC (modes 0, 1 et 2), MSX1 (sprites matériels), TI-99/4A
-    (sprites matériels), MSX2 (sprites en mode 2), Amstrad CPC Plus / GX4000
-    (sprites de l'ASIC, 3 agrandissements), Amiga OCS/ECS (sprites matériels
-    simples et, depuis le jalon 3, \textbf{sprites attachés}) et, nouveau au
-    jalon 3, \textbf{SAM Coupé} (MODE~4, sprites logiciels). Soit 19 modes,
-    tous au statut \enquote{export natif testé}.
-  \item Au jalon 3, les scènes MSX2 simulent la \textbf{combinaison OU} des
-    couleurs de deux sprites superposés (bit CC du V9938,
-    section~\ref{sec:scene-ou}).
-  \item Les autres familles citées par le cahier d'inception (ZX Spectrum
-    Next, Oric, Thomson, Enterprise, DAI, MSX2+, MSX turbo R, Amiga AGA,
-    Atari, Archimedes, PC MCGA/VGA), ainsi que les modes logiciels du
-    TI-99/4A, du MSX2, du CPC Plus et de l'Amiga et les MODE~1 à 3 du SAM
-    Coupé, sont seulement \textbf{\enquote{prévus}} : ils apparaissent dans
-    les listes, grisés, mais ne sont ni éditables ni exportables.
+  \item \textbf{Treize familles de machines sont éditables}, réparties en
+    16 profils de machine et \textbf{31 modes}, tous au statut
+    \enquote{export natif testé} : PC moderne (4 modes), ZX Spectrum
+    (1 mode), Commodore~64 (2 modes de sprites matériels), Amstrad CPC
+    (modes 0, 1 et 2), MSX1 et TI-99/4A (sprites matériels), MSX2 (sprites
+    en mode 2), Amstrad CPC Plus / GX4000 (sprites de l'ASIC,
+    3 agrandissements), Amiga OCS/ECS (sprites matériels simples et
+    attachés), SAM Coupé (MODE~4, sprites logiciels) et, \textbf{nouveau au
+    jalon 4} :
+    \begin{itemize}
+      \item \textbf{Atari ST et STE} : sprites logiciels en basse
+        (320×200, 16 couleurs) et moyenne (640×200, 4 couleurs) résolution,
+        palette de 512 (ST) ou 4096 (STE) couleurs, bitplans entrelacés et
+        masque, routine 68000 au pixel près (tutoriel au
+        chapitre~\ref{chap:tuto-atari}) ;
+      \item \textbf{ZX Spectrum Next} : sprites matériels 16×16 en 8 bits
+        (256 couleurs parmi 512, index transparent \texttt{\$E3}) et en
+        4 bits (16 couleurs parmi 512, index transparent 3), 128 sprites,
+        au moins 100 par ligne ;
+      \item \textbf{Thomson} MO5, TO7, TO7/70 et TO8 : sprites logiciels
+        masqués en mode attributs (2 couleurs par groupe de 8×1 pixels) et,
+        sur TO8, en bitmap 4 couleurs (320×200) et bitmap 16 couleurs
+        (160×200), palette EF9369 de 4096 couleurs sur TO8, routine 6809 et
+        cartouche d'exemple.
+    \end{itemize}
+  \item Les scènes MSX2 simulent la \textbf{combinaison OU} des couleurs de
+    deux sprites superposés (bit CC du V9938, section~\ref{sec:scene-ou}).
+  \item Les autres familles citées par le cahier d'inception (Oric,
+    Thomson TO9, Enterprise, DAI, MSX2+, MSX turbo R, Amiga AGA, Atari
+    Falcon, Archimedes, PC MCGA/VGA), ainsi que les modes logiciels du
+    TI-99/4A, du MSX2, du CPC Plus et de l'Amiga, les MODE~1 à 3 du SAM
+    Coupé, la haute résolution et le blitter de l'Atari, les modes ULA,
+    Layer~2 et tilemap du Next et les autres modes du TO8, sont seulement
+    \textbf{\enquote{prévus}} : ils apparaissent dans les listes, grisés,
+    mais ne sont ni éditables ni exportables.
   \item \textbf{Les exports natifs des machines rétro sont validés par
-    émulateur}, sauf l'écran \id{zx-scr} : Spectrum (Fuse), C64 (VICE), CPC
-    et CPC Plus (cpcec), MSX1 et MSX2 (msxec \emph{et} openMSX), SAM Coupé
-    (SimCoupe), Amiga (FS-UAE). L'écran émulé est comparé pixel par pixel
-    (octet par octet pour SimCoupe) à l'écran attendu. Le TI-99/4A partage
-    l'export \id{msx1-patterns} du MSX1, affiché \enquote{validé par
-    émulateur} parce qu'il a été vérifié sur MSX1 ; la machine TI-99/4A
-    elle-même n'a pas été émulée, et ses sprites sont donc seulement
-    \textbf{validés par tests (vecteurs)}, comme \id{pc-raw}, \id{zx-scr}
-    et les générateurs de code. \textbf{Aucun export n'a encore été vérifié
-    sur matériel réel} (section~\ref{sec:verif-emulateur}).
+    émulateur}, sauf l'écran \id{zx-scr} et le TO7 d'origine en
+    8 couleurs : Spectrum (Fuse), C64 (VICE), CPC et CPC Plus (cpcec), MSX1
+    et MSX2 (msxec \emph{et} openMSX), SAM Coupé (SimCoupe), Amiga
+    (FS-UAE), Atari ST et STE (Hatari 2.4.1), Spectrum Next (CSpect 4.5.1),
+    Thomson MO5, TO7/70 et TO8 (dcmoto 2026.01.14). L'écran émulé est
+    comparé pixel par pixel (octet par octet pour SimCoupe) à l'écran
+    attendu. Le TI-99/4A partage l'export \id{msx1-patterns} du MSX1 mais
+    n'a pas été émulé lui-même ; ses sprites, comme ceux du TO7 en
+    8 couleurs, sont donc seulement \textbf{validés par tests (vecteurs)},
+    comme \id{pc-raw}, \id{zx-scr} et les générateurs de code.
+    \textbf{Aucun export n'a encore été vérifié sur matériel réel}
+    (section~\ref{sec:verif-emulateur}).
 \end{itemize}
 \end{verif}
 

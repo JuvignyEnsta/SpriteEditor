@@ -310,7 +310,7 @@ fn run_mode(
     std::fs::create_dir_all(&shots).map_err(|e| e.to_string())?;
     let script = dir.join(format!("hconsole-{tag}.txt"));
     std::fs::write(&script, "sleep 14\nscreenshot\nsleep 2\nkill\n").map_err(|e| e.to_string())?;
-    let status = Command::new("timeout")
+    let status = crate::capture::on_display("timeout")?
         .args(["-s", "KILL", "90", "python3", "-I"])
         .arg(hconsole)
         .arg(&script)

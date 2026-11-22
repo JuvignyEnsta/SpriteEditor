@@ -18,18 +18,29 @@
     (section~\ref{sec:atlas}).
   \item[Attribut] sur ZX Spectrum, octet qui fixe l'encre, le papier, BRIGHT
     et FLASH d'un bloc de 8×8 pixels (figure~\ref{fig:attributs}).
+  \item[Banque forme, banque couleur] sur les Thomson, les deux mémoires
+    vidéo de 8000 octets qui partagent les mêmes adresses : un bit par pixel
+    (forme) et un octet par groupe de 8×1 pixels (couleurs de forme et de
+    fond) ; on passe de l'une à l'autre par \texttt{\$A7C0} (MO5) ou
+    \texttt{\$E7C3} (TO) (figure~\ref{fig:thomson-octets}).
   \item[Bit CC] bit~6 d'un octet de la table de couleurs des sprites du
     V9938 (MSX2) : la ligne de sprite correspondante se \emph{combine par OU}
     avec les sprites plus prioritaires qu'elle recouvre
     (section~\ref{sec:scene-ou}).
-  \item[Bloc] carré de pixels soumis à une contrainte commune (8×8 pour les
-    attributs Spectrum). La grille bleue du canevas montre le pas de bloc du
+  \item[Bitplan] plan de bits : mémoire où chaque pixel n'occupe qu'un bit ;
+    l'index de couleur d'un pixel réunit ses bits de plusieurs plans. Sur
+    Atari ST, les plans sont \emph{entrelacés} par mots de 16 bits
+    (figure~\ref{fig:atari-bitplans}).
+  \item[Bloc] rectangle de pixels soumis à une contrainte commune (8×8 pour
+    les attributs Spectrum, 8×1 pour les Thomson). La grille bleue du canevas montre le pas de bloc du
     mode.
   \item[BRIGHT] bit d'attribut Spectrum qui rend plus lumineuses l'encre
     \emph{et} le papier d'un bloc.
   \item[Cartouche d'exemple] fichier \fichier{.rom} (MSX) ou \fichier{.cpr}
     (CPC Plus, GX4000) produit par sjasmplus à partir de l'\fichier{exemple.asm}
-    des exports \id{msx1-rom}, \id{msx2-rom} et \id{cpcplus-cpr}
+    des exports \id{msx1-rom}, \id{msx2-rom} et \id{cpcplus-cpr}, ou
+    cartouche Thomson MEMO5/MEMO7 (\fichier{exemple.rom}) produite par vasm
+    à partir de l'\fichier{exemple.s} de \id{thomson-asm}
     (section~\ref{sec:exemples}).
   \item[CLUT] (\emph{Colour Look-Up Table}) table de 16 registres de couleur
     du SAM Coupé ; chaque pixel du MODE~4 désigne un registre, chaque registre
@@ -55,6 +66,9 @@
   \item[Diagnostic] problème détecté par le validateur, avec une sévérité
     (erreur, avertissement, information), une localisation, une suggestion et
     un code stable (tableau~\ref{tab:diagnostics}).
+  \item[EF9369] circuit de palette du Thomson TO8 : 16 registres, chacun
+    choisi parmi 4096 couleurs (4 bits par composante, niveaux non
+    linéaires).
   \item[Émulateur] logiciel qui reproduit le fonctionnement d'une machine
     (Fuse pour le Spectrum, VICE pour le C64, cpcec pour le CPC et le CPC
     Plus, msxec et openMSX pour le MSX, SimCoupe pour le SAM Coupé, FS-UAE
@@ -77,6 +91,9 @@
     \id{code-python}) qui transforme les données d'un export natif en code
     source : \texttt{DATA}, \texttt{OFFSETS}, \texttt{FRAME\_COUNT} et
     fonction \texttt{frame(i)} (section~\ref{sec:codegen}).
+  \item[Groupe 8×1] sur les Thomson en mode attributs, ensemble de 8 pixels
+    consécutifs d'une ligne qui partagent un octet couleur, donc deux
+    couleurs au plus (section~\ref{sec:thomson-8x1}).
   \item[Identifiant stable] numéro unique d'un sprite dans le projet, invisible
     dans l'interface ; les placements des scènes l'utilisent pour désigner
     leur sprite, si bien que réordonner ou supprimer d'autres sprites ne les
@@ -84,6 +101,9 @@
   \item[Index transparent] valeur de pixel qui signifie \enquote{transparent}
     (index 0 des sprites matériels C64, MSX1, TI-99/4A, MSX2, CPC Plus et
     Amiga).
+  \item[Index transparent du Next] valeur de pixel transparente des sprites
+    du ZX Spectrum Next, fixée par le registre \texttt{\$4B} : \texttt{\$E3}
+    en 8 bits, 3 en 4 bits.
   \item[Instantané (\fichier{.sna})] image complète de la mémoire et des
     registres d'un Spectrum 48K ou d'un CPC, chargée directement par les
     émulateurs ; produite par sjasmplus à partir de l'\fichier{exemple.asm}
@@ -98,6 +118,12 @@
   \item[Masque binaire] information opaque/transparent par pixel,
     indépendante de la couleur ; appliquée à l'affichage par
     \texttt{(écran AND masque) OR graphique} (figure~\ref{fig:masque}).
+  \item[Masque (mot de)] dans le format \id{atari-planar}, mot de 16 bits
+    placé devant les plans de chaque groupe de 16 pixels ; un bit à~1 y
+    signifie \emph{opaque}, à l'inverse des octets de masque des autres
+    exports.
+  \item[MEMO5, MEMO7] cartouches des Thomson MO5 (en \texttt{\$B000}) et TO
+    (en \texttt{\$0000}) ; format du programme d'exemple de \id{thomson-asm}.
   \item[Median cut] méthode de réduction du nombre de couleurs utilisée par
     l'import PNG et la conversion.
   \item[MODE 4] mode graphique du SAM Coupé : 256×192 pixels, 4 bits par
@@ -109,8 +135,17 @@
     avertit et propose une réparation.
   \item[Mode strict] mode d'édition qui refuse toute opération ajoutant une
     erreur de conformité.
+  \item[Motif] (\emph{pattern}) sur Spectrum Next, image 16×16 stockée dans
+    la mémoire de motifs de 16~Ko (64 motifs 8 bits ou 128 motifs 4 bits) ;
+    un sprite affiche un motif désigné par ses attributs.
   \item[Multicolore] mode des sprites C64 où chaque pixel, deux fois plus
     large, est codé sur une paire de bits (figure~\ref{fig:c64mc}).
+  \item[\fichier{.nex}] format de programme du ZX Spectrum Next, produit par
+    la directive \texttt{SAVENEX} de sjasmplus à partir de
+    l'\fichier{exemple.asm} de \id{next-nex}.
+  \item[NextReg] registres de configuration du Spectrum Next (par exemple
+    \texttt{\$15} pour l'affichage des sprites, \texttt{\$40}--\texttt{\$44}
+    pour la palette, \texttt{\$4B} pour la transparence).
   \item[OFFSETS] dans le code produit par les générateurs de code, tableau du
     décalage de début de chaque frame dans \texttt{DATA}, suivi de la taille
     totale : la frame $i$ occupe les octets \texttt{OFFSETS[i]} à
@@ -119,6 +154,9 @@
   \item[Paire de canaux attachée] voir \emph{sprite attaché}.
   \item[Paire de sprites] sur Amiga, deux canaux de sprites consécutifs (0/1,
     2/3, 4/5, 6/7) qui partagent leurs trois registres de couleur.
+  \item[Palette 9 bits] palette des sprites du Spectrum Next : 256 entrées
+    \texttt{RRRGGGBBB}, soit 512 couleurs, écrites en deux octets dans
+    NextReg \texttt{\$44}.
   \item[Palette logique] liste des entrées (index) utilisée par un ou
     plusieurs sprites.
   \item[Palette physique] ensemble des couleurs que la machine sait produire.
@@ -143,10 +181,12 @@
   \item[Réparation] correction calculée par l'éditeur, montrée avant
     application et annulable (section~\ref{sec:reparation}).
   \item[Routine d'affichage] code machine qui recopie un sprite dans la
-    mémoire écran ; \id{zx-asm}, \id{cpc-asm} et \id{sam-asm} fournissent
-    \id{zx\_draw\_masked}, \id{cpc\_draw\_masked} et
-    \id{sam\_draw\_masked} (sections~\ref{sec:zx-asm}
-    et~\ref{sec:exemples}, chapitre~\ref{chap:tuto-sam}).
+    mémoire écran ; \id{zx-asm}, \id{cpc-asm}, \id{sam-asm},
+    \id{atari-asm} et \id{thomson-asm} fournissent \id{zx\_draw\_masked},
+    \id{cpc\_draw\_masked}, \id{sam\_draw\_masked}, \id{st\_draw\_masked}
+    et \id{th\_draw\_attr}/\id{th\_draw\_bm4}/\id{th\_draw\_bm16}
+    (sections~\ref{sec:zx-asm} et~\ref{sec:exemples},
+    chapitres~\ref{chap:tuto-sam} et~\ref{chap:tuto-atari}).
   \item[\fichier{.sbt}] fichier binaire que SimCoupe charge en
     \texttt{\&8000} et exécute ; produit par sjasmplus à partir de
     l'\fichier{exemple.asm} de l'export \id{sam-asm}.
@@ -155,7 +195,8 @@
     composites (chapitre~\ref{chap:scenes}).
   \item[sjasmplus] assembleur Z80 libre dont la syntaxe est utilisée par
     les exports \id{zx-asm}, \id{cpc-asm}, \id{sam-asm}, \id{msx1-rom},
-    \id{msx2-rom} et \id{cpcplus-cpr}.
+    \id{msx2-rom}, \id{cpcplus-cpr} et \id{next-nex} (option
+    \texttt{--zxnext}).
   \item[Sprite attaché] sur Amiga, paire de canaux de sprites (pair et
     impair) placés au même endroit, le sprite impair ayant le bit ATTACH :
     leurs bits forment un index de 4 bits, soit 15 couleurs (COLOR17 à 31)
@@ -164,14 +205,14 @@
   \item[Sprite composite] objet formé de plusieurs sprites matériels
     superposés ou juxtaposés (section~\ref{sec:composites}).
   \item[Sprite logiciel] dessin recopié dans la mémoire écran par une routine
-    du programme (Spectrum, CPC, SAM Coupé).
+    du programme (Spectrum, CPC, SAM Coupé, Atari ST/STE, Thomson).
   \item[Sprite matériel] objet affiché directement par le circuit vidéo
     (VIC-II du C64, TMS9918 du MSX1 et du TI-99/4A, V9938 du MSX2, ASIC du
-    CPC Plus, sprites DMA de l'Amiga).
+    CPC Plus, sprites DMA de l'Amiga, sprites du Spectrum Next).
   \item[sprite-verify] outil du dépôt, pour utilisateurs avancés, qui
     exécute les exports dans des émulateurs (cibles \id{spectrum}, \id{c64},
     \id{cpc}, \id{cpcplus}, \id{msx1}, \id{msx2}, \id{msx2-or}, \id{sam},
-    \id{amiga}, \id{all}) et compare l'écran émulé au résultat attendu
+    \id{amiga}, \id{atari}, \id{next}, \id{thomson}, \id{all}) et compare l'écran émulé au résultat attendu
     (section~\ref{sec:verif-emulateur}).
   \item[Statut de vérification] niveau de confiance d'un export :
     générique, expérimental, validé par tests (vecteurs), validé par
@@ -186,7 +227,14 @@
   \item[V9938] processeur vidéo du MSX2 : en mode~2, 32 sprites, 8 par ligne,
     une couleur par ligne de sprite, palette de 16 couleurs parmi 512,
     combinaison OU des sprites superposés (bit CC).
+  \item[vasm] assembleur multiprocesseur libre ; \texttt{vasmm68k\_mot}
+    (68000, syntaxe Motorola) assemble l'exemple de \id{atari-asm} et
+    \texttt{vasm6809\_oldstyle} (6809) celui de \id{thomson-asm}.
   \item[Vecteur de référence] données binaires attendues, calculées à la main
     d'après la documentation, auxquelles un encodeur est comparé bit à bit.
   \item[VIC-II] processeur vidéo du Commodore~64.
+  \item[XBIOS] fonctions du système TOS de l'Atari appelées par
+    \texttt{trap \#14} (\texttt{Getrez}, \texttt{Setscreen},
+    \texttt{Setpalette}, \texttt{Physbase}\ldots), utilisées par le
+    programme d'exemple de \id{atari-asm}.
 \end{description}

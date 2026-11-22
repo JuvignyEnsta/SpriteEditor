@@ -388,7 +388,7 @@ fn run_mode(
     let base = std::path::absolute(dir.join(format!("fsuae-{tag}"))).map_err(|e| e.to_string())?;
     std::fs::create_dir_all(&base).map_err(|e| e.to_string())?;
     close_windows("fs-uae");
-    let mut child = Command::new(fsuae)
+    let mut child = crate::capture::on_display(fsuae)?
         .arg(format!("--base_dir={}", base.display()))
         .arg("--amiga_model=A500")
         .arg(format!("--kickstart_file={}", kick.display()))

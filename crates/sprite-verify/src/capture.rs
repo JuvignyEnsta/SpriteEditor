@@ -1,14 +1,97 @@
-//! Capture d'une fenêtre d'émulateur (X11, ImageMagick) et lancement
-//! temporisé.
+//! Affichage isolé, capture d'une fenêtre d'émulateur (X11, ImageMagick),
+//! envoi de touches et lancement temporisé.
+//!
+//! Tous les émulateurs sont lancés dans **un serveur X imbriqué Xephyr**
+//! dédié ([`display`]) : leurs fenêtres ne peuvent être ni recouvertes par
+//! celles de l'utilisateur (une capture d'écran enregistrerait sinon son
+//! contenu), ni privées du focus, et les touches simulées n'atteignent
+//! jamais le bureau de l'utilisateur. La variable `SPRITE_VERIFY_DISPLAY`
+//! désigne un affichage existant à utiliser à la place (par exemple
+//! `:0` pour observer les émulateurs ; déconseillé pendant un travail sur le
+//! bureau).
 
 use std::path::Path;
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Stdio};
+use std::sync::{Mutex, OnceLock};
 use std::thread::sleep;
 use std::time::Duration;
 
+static DISPLAY: OnceLock<Result<String, String>> = OnceLock::new();
+static XEPHYR: Mutex<Option<Child>> = Mutex::new(None);
+
+/// Affichage X11 des émulateurs : Xephyr démarré à la première demande
+/// (1280×1024, sans gestionnaire de fenêtres), ou `SPRITE_VERIFY_DISPLAY`.
+///
+/// # Erreurs
+/// Xephyr absent ou qui ne démarre pas.
+pub fn display() -> Result<&'static str, String> {
+    DISPLAY
+        .get_or_init(|| {
+            if let Ok(d) = std::env::var("SPRITE_VERIFY_DISPLAY") {
+                return Ok(d);
+            }
+            let n = (70..100)
+                .find(|n| {
+                    !Path::new(&format!("/tmp/.X11-unix/X{n}")).exists()
+                        && !Path::new(&format!("/tmp/.X{n}-lock")).exists()
+                })
+                .ok_or("aucun numéro d'affichage libre pour Xephyr")?;
+            let d = format!(":{n}");
+            let child = Command::new("Xephyr")
+                .args([
+                    d.as_str(),
+                    "-screen",
+                    "1280x1024",
+                    "-ac",
+                    "-nolisten",
+                    "tcp",
+                    "-br",
+                ])
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn()
+                .map_err(|e| format!("Xephyr : {e}"))?;
+            if let Ok(mut slot) = XEPHYR.lock() {
+                *slot = Some(child);
+            }
+            for _ in 0..50 {
+                if Path::new(&format!("/tmp/.X11-unix/X{n}")).exists() {
+                    sleep(Duration::from_millis(500));
+                    return Ok(d);
+                }
+                sleep(Duration::from_millis(100));
+            }
+            Err("Xephyr ne démarre pas".into())
+        })
+        .as_deref()
+        .map_err(|e| e.clone())
+}
+
+/// Arrête le serveur Xephyr s'il a été démarré (fin de `sprite-verify`).
+pub fn shutdown() {
+    if let Ok(mut slot) = XEPHYR.lock()
+        && let Some(mut child) = slot.take()
+    {
+        // Le serveur peut déjà être terminé : erreur sans conséquence.
+        let _ = child.kill();
+        let _ = child.wait();
+    }
+}
+
+/// Commande dirigée vers l'affichage des émulateurs.
+///
+/// # Erreurs
+/// Affichage indisponible.
+pub fn on_display(program: impl AsRef<std::ffi::OsStr>) -> Result<Command, String> {
+    let mut c = Command::new(program);
+    c.env("DISPLAY", display()?);
+    Ok(c)
+}
+
 /// Identifiant de la première fenêtre X11 dont la classe est `class`.
 pub fn find_window(class: &str) -> Option<String> {
-    let tree = Command::new("xwininfo")
+    let tree = on_display("xwininfo")
+        .ok()?
         .args(["-root", "-tree"])
         .output()
         .ok()?;
@@ -27,7 +110,10 @@ pub fn close_windows(class: &str) {
     for _ in 0..8 {
         let Some(id) = find_window(class) else { return };
         // Échec possible si la fenêtre vient de disparaître : on réessaie.
-        let _ = Command::new("xkill")
+        let Ok(mut xkill) = on_display("xkill") else {
+            return;
+        };
+        let _ = xkill
             .args(["-id", &id])
             .stdout(Stdio::null())
             .stderr(Stdio::null())
@@ -39,7 +125,7 @@ pub fn close_windows(class: &str) {
 /// Capture le contenu de la fenêtre X11 dont le nom de classe est `class`.
 pub fn capture_window(class: &str, out: &Path) -> Result<(), String> {
     let id = find_window(class).ok_or_else(|| format!("fenêtre {class} introuvable"))?;
-    let info = Command::new("xwininfo")
+    let info = on_display("xwininfo")?
         .args(["-id", &id])
         .output()
         .map_err(|e| e.to_string())?;
@@ -56,8 +142,9 @@ pub fn capture_window(class: &str, out: &Path) -> Result<(), String> {
         get("Width").ok_or("largeur")?,
         get("Height").ok_or("hauteur")?,
     );
-    // La fenêtre SDL n'est pas lisible directement : on découpe l'écran.
-    let status = Command::new("import")
+    // La fenêtre SDL n'est pas lisible directement : on découpe l'écran
+    // (de l'affichage isolé : aucune autre fenêtre ne peut la recouvrir).
+    let status = on_display("import")?
         .args(["-window", "root", "-crop", &format!("{w}x{h}+{x}+{y}")])
         .arg(out)
         .status()
@@ -80,6 +167,7 @@ pub fn run_and_capture(
     out: &Path,
 ) -> Result<(), String> {
     let mut child = cmd
+        .env("DISPLAY", display()?)
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()
@@ -119,7 +207,7 @@ for k in sys.argv[1:]:
 pub fn send_keys(dir: &Path, keys: &[&str]) -> Result<(), String> {
     let script = dir.join("send_keys.py");
     std::fs::write(&script, SEND_KEYS_PY).map_err(|e| e.to_string())?;
-    let status = Command::new("python3")
+    let status = on_display("python3")?
         .arg("-I")
         .arg(&script)
         .args(keys)
@@ -182,7 +270,7 @@ pub fn activate_window(dir: &Path, class: &str) -> Result<(), String> {
     let id = find_window(class).ok_or_else(|| format!("fenêtre {class} introuvable"))?;
     let script = dir.join("activate.py");
     std::fs::write(&script, ACTIVATE_PY).map_err(|e| e.to_string())?;
-    let status = Command::new("python3")
+    let status = on_display("python3")?
         .arg("-I")
         .arg(&script)
         .arg(&id)

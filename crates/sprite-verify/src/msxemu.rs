@@ -116,7 +116,7 @@ pub fn capture(emu: MsxEmu, dir: &Path, rom: &str, msx2: bool) -> Result<Shot, S
             )
             .map_err(|e| e.to_string())?;
             let machine = if msx2 { "C-BIOS_MSX2" } else { "C-BIOS_MSX1" };
-            let status = Command::new("timeout")
+            let status = crate::capture::on_display("timeout")?
                 .args(["40", "openmsx", "-machine", machine, "-cart"])
                 .arg(dir.join(rom))
                 .arg("-script")

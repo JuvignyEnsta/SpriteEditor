@@ -340,3 +340,91 @@
   url     = {https://en.wikipedia.org/wiki/Video_Graphics_Array},
   urldate = {2026-11-22}
 }
+
+% --- Jalon 4 : Atari ST/STE [atari-st] ----------------------------------------
+
+@book{atari-st-internals,
+  author    = {Gerits, K. and Englisch, L. and Bruckmann, R.},
+  title     = {Atari ST Internals},
+  publisher = {Data Becker / Abacus Software},
+  year      = {1985},
+  note      = {Disposition des bitplans, registres de palette, XBIOS ; non relu pendant la passe du 2026-11-22, règles confirmées dans Hatari}
+}
+
+@online{tos-xbios,
+  author  = {{Projet FreeMiNT}},
+  title   = {TOS.HYP -- XBIOS : fonctions d'écran (Physbase, Getrez, Setscreen, Setpalette, Setcolor)},
+  url     = {https://freemint.github.io/tos.hyp/en/xbios_screen.html},
+  urldate = {2026-11-22}
+}
+
+@online{atari-hwregs,
+  author  = {{Atari-Forum Wiki}},
+  title   = {Hardware registers listing (ST/STE)},
+  url     = {https://www.atari-forum.com/wiki/index.php?title=Hardware_registers_listing},
+  urldate = {2026-11-22}
+}
+
+% --- Jalon 4 : ZX Spectrum Next [next-sprites] -----------------------------------
+
+@online{next-vhdl,
+  author  = {{ZX Spectrum Next Team}},
+  title   = {ZX Spectrum Next FPGA -- sprites.vhd (cœur zxnext)},
+  url     = {https://gitlab.com/SpectrumNext/ZX_Spectrum_Next_FPGA/-/raw/master/cores/zxnext/src/video/sprites.vhd},
+  urldate = {2026-11-22},
+  note    = {Avec nextreg.txt, ports.txt et zxnext.vhd du même dépôt ; tranche le désaccord du wiki sur le bit T}
+}
+
+% --- Jalon 4 : Thomson [thomson-video] ---------------------------------------------
+
+@online{mame-thomson,
+  author  = {{MAME team}},
+  title   = {MAME -- pilotes Thomson (to\_video.cpp, thomson.cpp, thomson\_m.cpp)},
+  url     = {https://github.com/mamedev/mame/tree/master/src/mame/thomson},
+  urldate = {2026-11-22}
+}
+
+@online{theodore,
+  author  = {{Zlika et contributeurs}},
+  title   = {theodore -- émulateur Thomson (src/video.c)},
+  url     = {https://github.com/Zlika/theodore},
+  urldate = {2026-11-22}
+}
+
+% --- Outils de vérification (jalon 4) ----------------------------------------------
+
+@online{hatari,
+  author  = {{Projet Hatari}},
+  title   = {Hatari -- émulateur Atari ST/STE/TT/Falcon},
+  version = {2.4.1},
+  url     = {https://hatari.tuxfamily.org/},
+  urldate = {2026-11-22},
+  note    = {Version utilisée : hatari 2.4.1, pilotée par hconsole ; ST avec TOS 1.02, STE avec TOS 2.06}
+}
+
+@online{cspect,
+  author  = {Mike Dailly},
+  title   = {CSpect -- émulateur ZX Spectrum Next},
+  version = {4.5.1},
+  url     = {http://www.cspect.org/},
+  urldate = {2026-11-22},
+  note    = {Version utilisée : CSpect 4.5.1 sous mono}
+}
+
+@online{dcmoto,
+  author  = {Daniel Coulom},
+  title   = {DCMOTO -- émulateur des ordinateurs Thomson},
+  version = {2026.01.14},
+  url     = {http://dcmoto.free.fr/},
+  urldate = {2026-11-22},
+  note    = {Version utilisée : dcmoto 2026.01.14 (Windows) sous wine, dans un serveur Xephyr}
+}
+
+@online{vasm,
+  author  = {Volker Barthelmann and Frank Wille},
+  title   = {vasm -- assembleur portable et multiprocesseur},
+  version = {1.9a},
+  url     = {http://sun.hasenbraten.de/vasm/},
+  urldate = {2026-11-22},
+  note    = {Modules utilisés : 68000 syntaxe Motorola (vasmm68k\_mot, sortie -Ftos) et 6809 syntaxe oldstyle (vasm6809\_oldstyle)}
+}

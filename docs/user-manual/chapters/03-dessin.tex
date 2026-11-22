@@ -90,9 +90,12 @@ La fenêtre \ui{Couleur de palette} (\kbd{Maj}+clic sur une pastille) indique
 l'index et sa couleur actuelle, puis présente la palette physique de la
 machine sous forme de grille (16 couleurs pour le C64, le MSX1 ou le TI-99/4A,
 27 pour le CPC ; 128 pour le SAM Coupé, dont l'infobulle donne la valeur de
-CLUT, \enquote{n° 34 couleur SAM} ; 512 pour le MSX2 et 4096 pour le CPC Plus
-et l'Amiga ; au-delà de 64 couleurs, en petites cases de 64 colonnes, dont
-l'infobulle donne le code \texttt{\$\ldots} pour le MSX2, le CPC Plus et l'Amiga) ;
+CLUT, \enquote{n° 34 couleur SAM} ; 512 pour le MSX2, l'Atari ST et le
+Spectrum Next, 4096 pour le CPC Plus, l'Amiga, l'Atari STE et le TO8 ;
+au-delà de 64 couleurs, en petites cases de 64 colonnes, dont
+l'infobulle donne le code \texttt{\$\ldots} pour le MSX2, le CPC Plus,
+l'Amiga, l'Atari et le Next, et \enquote{n° $c$ couleur EF9369} pour le
+TO8, section~\ref{sec:memoire-video}) ;
 un clic choisit la nouvelle couleur, l'entrée courante est entourée de rouge.
 Pour le PC indexé (16,7~millions de couleurs), un nuancier remplace la grille.
 
@@ -108,15 +111,17 @@ Pour le PC indexé (16,7~millions de couleurs), un nuancier remplace la grille.
     \ui{Sprite} indique \enquote{N couleur(s) propre(s) au sprite}.
 \end{itemize}
 
-En palette \textbf{libre} (CPC, PC indexé, MSX2), les boutons \ui{+ entrée} et
+En palette \textbf{libre} (CPC, PC indexé, MSX2, SAM Coupé, Atari,
+Spectrum Next, TO8), les boutons \ui{+ entrée} et
 \ui{− dernière} ajoutent une entrée (blanche) ou retirent la dernière, dans
 la limite du mode. Retirer une entrée encore utilisée rend les pixels
 correspondants invalides : ils sont signalés par les diagnostics
 (\id{frame.index-range}).
 
-\begin{attention}[Palette imposée du Spectrum]
+\begin{attention}[Palette imposée du Spectrum et des Thomson autres que le TO8]
 La palette du Spectrum est fixe (\enquote{Palette imposée par le matériel : non
-modifiable.}). Un \kbd{Maj}+clic sur une de ses entrées n'ouvre pas la fenêtre
+modifiable.}), comme celles du MO5, du TO7/70 et du TO7 (mais pas celle du
+TO8). Un \kbd{Maj}+clic sur une de ses entrées n'ouvre pas la fenêtre
 \ui{Couleur de palette} : la barre d'état rappelle que l'entrée n'est pas
 modifiable. Un fichier projet modifié à la main est signalé par le diagnostic
 \id{palette.fixed} (\enquote{la palette de ce mode est imposée par le matériel

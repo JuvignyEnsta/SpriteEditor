@@ -1,0 +1,348 @@
+\chapter{Tutoriel 6 : un sprite masqué sur Atari ST}
+\label{chap:tuto-atari}
+
+L'Atari ST (1985) et l'Atari STE (1989) sont éditables depuis le jalon 4,
+en basse résolution (320×200, 16 couleurs) et en moyenne résolution
+(640×200, 4 couleurs) \cite{atari-st-internals}. Ces machines n'ont
+\textbf{aucun sprite matériel} (le blitter du STE n'est pas utilisé) : un
+sprite Atari est un \textbf{sprite logiciel}, recopié dans la mémoire écran
+par une routine 68000 qui applique un masque. Ce tutoriel dessine un petit
+vaisseau de 32×16 pixels, l'exporte avec la routine fournie, assemble le
+programme d'exemple avec vasm et explique comment le lancer dans l'émulateur
+Hatari.
+
+\begin{verif}[Niveau de vérification]
+Les deux exports de l'Atari, \id{atari-planar} et \id{atari-asm}, sont
+\enquote{validés par émulateur} : l'outil \id{sprite-verify} exécute le
+programme d'exemple dans Hatari 2.4.1 \cite{hatari} --- machine ST avec
+TOS~1.02 en basse et moyenne résolution, machine STE avec TOS~2.06 et une
+palette à niveaux impairs --- et compare l'écran capturé, pixel par pixel,
+à l'écran attendu : 0 pixel différent (section~\ref{sec:verif-emulateur}).
+Ils n'ont pas été vérifiés sur une machine réelle. Pour ce manuel, les
+commandes \lstinline{sprite-cli} et l'assemblage par vasm reproduits
+ci-dessous ont été réellement exécutés ; le lancement dans Hatari décrit à
+la fin \textbf{n'a pas été exécuté} pendant la rédaction (il correspond à
+ce que fait \id{sprite-verify}). La haute résolution (640×400 monochrome)
+et le blitter du STE restent \enquote{prévus}.
+\end{verif}
+
+\section{Créer le projet}
+
+\menu{Fichier}{Nouveau…}, machine \ui{Atari ST}, mode \ui{Logiciel, basse
+résolution (320×200, 16 couleurs parmi 512)} (\id{atari-st/sw-low}). Pour un
+STE, choisissez la machine \ui{Atari STE} : le mode est le même, mais la
+palette physique compte 4096 couleurs au lieu de 512. La règle de taille
+rappelée à côté du champ est \enquote{largeur multiple de 16, max 320×200}.
+Saisissez la taille \textbf{32×16}, nommez le projet \enquote{vaisseau} et
+cliquez sur \ui{Créer}.
+
+Pourquoi un multiple de 16 ? L'écran du ST est organisé en
+\textbf{bitplans entrelacés} : chaque groupe de 16 pixels d'une ligne
+occupe un mot de 16 bits par plan (section~\ref{sec:memoire-video}). Un
+sprite dont la largeur est un multiple de 16 se range en groupes complets,
+ce qui permet à la routine de le recopier mot par mot. Une largeur
+différente est signalée par \id{sprite.size} ; l'export la refuse.
+
+Les pixels sont carrés en basse résolution. La grille bleue du canevas a un
+pas de 16×8 : chaque colonne de la grille correspond à un groupe de bitplans.
+
+\section{La palette : 16 couleurs parmi 512}
+
+Chaque pixel de la basse résolution contient un index de 0 à 15 ; chacun des
+16 registres de couleur du circuit vidéo (en \texttt{\$FF8240}) reçoit une
+couleur à 3 bits par composante sur le ST, soit 512 couleurs. Dans
+l'éditeur, la palette est \textbf{libre} : 16 entrées au plus, chacune
+choisie parmi les 512 couleurs (\kbd{Maj}+clic sur une pastille). L'infobulle
+de la grille affiche un code \texttt{\$\ldots} qui vaut
+$R \times 64 + V \times 8 + B$, chaque composante allant de 0 à 7 : par
+exemple \texttt{\$1C0} pour le rouge pur (7, 0, 0).
+
+La palette initiale est celle que TOS installe en basse résolution :
+\begin{center}
+\small
+\begin{tabular}{@{}lcccccccc@{}}
+  \toprule
+  Entrée & 0 & 1 & 2 & 3 & 4 & 5 & 6 & 7 \\
+  Couleur & blanc & rouge & vert & jaune & bleu & magenta & cyan & gris clair \\
+  Mot ST & \texttt{777} & \texttt{700} & \texttt{070} & \texttt{770} & \texttt{007} & \texttt{707} & \texttt{077} & \texttt{555} \\
+  \midrule
+  Entrée & 8 & 9 & 10 & 11 & 12 & 13 & 14 & 15 \\
+  Couleur & gris foncé & rose & vert clair & jaune clair & bleu clair & mauve & cyan clair & noir \\
+  Mot ST & \texttt{333} & \texttt{733} & \texttt{373} & \texttt{773} & \texttt{337} & \texttt{737} & \texttt{377} & \texttt{000} \\
+  \bottomrule
+\end{tabular}
+\end{center}
+La ligne \enquote{Mot ST} donne la valeur hexadécimale écrite dans le
+registre, au format \texttt{0000 0RRR 0GGG 0BBB} : c'est elle que l'export
+place dans le fichier de palette, pas le code affiché par l'éditeur.
+
+\begin{attention}[L'entrée 0 n'est pas transparente]
+Comme sur le SAM Coupé, aucune entrée de la palette ne signifie
+\enquote{transparent} : l'entrée~0 (blanc par défaut, couleur du fond de
+l'écran de TOS) est une couleur opaque. La transparence d'un sprite Atari
+est un \textbf{masque binaire} indépendant de la couleur.
+\end{attention}
+
+\section{Dessiner avec un masque}
+
+Il n'y a \textbf{aucune contrainte locale} : les 16 couleurs peuvent être
+utilisées sur n'importe quel pixel. Le sprite neuf est rempli de
+l'entrée~0 opaque, sans masque. Dessinez le vaisseau :
+\begin{enumerate}
+  \item outil \ui{Remplissage} (\kbd{F}), clic \textbf{droit} dans le
+    sprite : l'encre droite étant la transparence, tout le fond devient
+    transparent (damier) et la frame reçoit un masque ;
+  \item avec l'entrée~15 (noir) en encre gauche et l'outil \ui{Polygone},
+    tracez la silhouette : une pointe vers la droite, de 32 pixels de long
+    et 14 de haut ; remplissez-la de blanc (entrée~0) ;
+  \item au pinceau (\kbd{B}), ajoutez une bande rouge (entrée~1) au milieu,
+    une flamme jaune (entrée~3) à l'arrière, un hublot cyan (entrée~6) en
+    haut et un bleu (entrée~4) en bas. Le contour noir rendra le vaisseau
+    visible sur le fond blanc du programme d'exemple.
+\end{enumerate}
+Le validateur contrôle seulement la palette (16 entrées au plus, couleurs
+existant sur la machine) et la taille. Un sprite logiciel n'a pas de limite
+de nombre ni de limite par ligne : dans une scène, seules les références
+des placements sont vérifiées (chapitre~\ref{chap:scenes}).
+
+Enregistrez le projet (\kbd{Ctrl+S}). Le même projet peut être obtenu en ligne
+de commande à partir d'une image PNG de 32×16 pixels au fond transparent,
+dessinée avec les couleurs pures de la palette (noir, blanc, rouge, jaune,
+cyan, bleu) ; sortie réelle :
+\begin{lstlisting}
+$ sprite-cli import-png --machine atari-st --mode sw-low vaisseau.png vaisseau.rsprite
+0 erreur(s) de conformité après import
+projet créé : vaisseau.rsprite
+$ sprite-cli exporters vaisseau.rsprite
+png-atlas      Planche PNG + métadonnées TXT/JSON                           générique
+atari-planar   Atari ST/STE : bitplans entrelacés + masque, palette         validé par émulateur
+atari-asm      Atari ST/STE : routine 68000 d'affichage masqué (vasm) + exemple .prg validé par émulateur
+code-c         Code C/C++ : données natives + fonction d'accès (en-tête .h) validé par tests (vecteurs)
+code-rust      Code Rust : données natives + fonction d'accès (module .rs)  validé par tests (vecteurs)
+code-python    Code Python : données natives + fonction d'accès (module .py) validé par tests (vecteurs)
+\end{lstlisting}
+
+\section{Exporter les données (\id{atari-planar})}
+\label{sec:atari-planar}
+
+\ui{Exporter…}, puis \ui{Atari ST/STE : bitplans entrelacés + masque,
+palette --- validé par émulateur}. Sortie réelle de la commande
+équivalente :
+\begin{lstlisting}
+$ sprite-cli export vaisseau.rsprite --format atari-planar --out planar
+planar/vaisseau_vaisseau.stp (320 octets)
+planar/vaisseau.pal (32 octets)
+planar/vaisseau.manifest.txt (1294 octets)
+\end{lstlisting}
+\begin{itemize}
+  \item \fichier{<nom>\_<sprite>.stp}, un fichier par sprite, toutes ses
+    frames à la suite. Par frame : lignes de haut en bas ; pour chaque
+    groupe de 16 pixels, \textbf{un mot de masque} (bit à 1 = pixel
+    \emph{opaque}) puis \textbf{un mot par bitplan} (4 en basse résolution,
+    2 en moyenne ; plan~0 = bit de poids faible de l'index), mots de 16 bits
+    \textbf{gros-boutistes} (octet de poids fort en tête, comme sur le
+    68000), bit~15 = pixel de gauche. Pour le vaisseau : 2 groupes × 16
+    lignes × 5 mots × 2 octets = \textbf{320 octets par frame} ;
+  \item \fichier{<nom>.pal} : la palette du premier sprite, 16 mots à
+    écrire en \texttt{\$FF8240} ou à passer à l'appel XBIOS
+    \texttt{Setpalette}. Avec la palette initiale :
+    \texttt{0777 0700 0070 0770 0007 0707 0077 0555 0333 0733 0373 0773
+    0337 0737 0377 0000} ;
+  \item le manifeste.
+\end{itemize}
+La figure~\ref{fig:atari-bitplans} (section~\ref{sec:memoire-video}) détaille
+le premier groupe de la ligne~5 du vaisseau : octets réels
+\texttt{3F FF 3C 00 30 00 30 00 30 00}. Extrait réel du manifeste :
+\begin{lstlisting}
+exporteur   : Atari ST/STE : bitplans entrelacés + masque, palette (atari-planar)
+statut      : validé par émulateur
+…
+## Contenu
+vaisseau_vaisseau.stp : « vaisseau » 32×16, 4 plans + masque, 320 octets par frame (2 groupe(s) de 16 pixels par ligne)
+Palette (premier sprite) : .pal, 16 mots au format ST (512 couleurs).
+\end{lstlisting}
+
+\section{Exporter la routine et le programme d'exemple (\id{atari-asm})}
+\label{sec:atari-asm}
+
+Choisissez maintenant \ui{Atari ST/STE : routine 68000 d'affichage masqué
+(vasm) + exemple .prg --- validé par émulateur}. Sortie réelle :
+\begin{lstlisting}
+$ sprite-cli export vaisseau.rsprite --format atari-asm --out export
+export/st_draw.s (2207 octets)
+export/vaisseau.stp (320 octets)
+export/vaisseau.pal (32 octets)
+export/exemple.s (4201 octets)
+export/vaisseau.manifest.txt (1207 octets)
+\end{lstlisting}
+\begin{itemize}
+  \item \fichier{st\_draw.s} : la routine \id{st\_draw\_masked}, pour
+    processeur 68000, en syntaxe Motorola de l'assembleur \textbf{vasm}
+    \cite{vasm} (\texttt{vasmm68k\_mot}, version 1.9a testée) ;
+  \item \fichier{<nom>.stp} : la \textbf{première frame du premier
+    sprite}, au format \id{atari-planar}. Attention : ce fichier ne contient
+    qu'une frame et ne porte pas le nom du sprite, contrairement à celui de
+    \id{atari-planar} ;
+  \item \fichier{<nom>.pal} : la palette du premier sprite ;
+  \item \fichier{exemple.s} : un programme GEMDOS complet qui affiche cette
+    frame ; il contient sa propre copie de la routine.
+\end{itemize}
+
+\paragraph{Convention d'appel.} Elle est rappelée en tête de
+\fichier{st\_draw.s} :
+\begin{center}
+\begin{tabular}{@{}lp{11.5cm}@{}}
+  \toprule
+  Registre & Rôle \\
+  \midrule
+  \texttt{a0} & adresse des données \id{atari-planar} d'une frame \\
+  \texttt{a1} & base de l'écran (résultat de XBIOS \texttt{Physbase}) \\
+  \texttt{d0} & abscisse $x$ \textbf{au pixel près} (0–319 en basse
+    résolution, 0–639 en moyenne) \\
+  \texttt{d1} & ordonnée $y$ (ligne 0–199) \\
+  \texttt{d2} & largeur en groupes de 16 pixels ($L/16$) \\
+  \texttt{d3} & hauteur en lignes \\
+  \texttt{d4} & nombre de plans : 4 en basse résolution, 2 en moyenne \\
+  \midrule
+  Effet & pour chaque mot, décalage de $x \bmod 16$ bits vers la droite sur
+    32 bits (le mot haut va dans la colonne courante, le mot bas dans la
+    suivante), puis, plan par plan,
+    \texttt{écran = (écran AND NOT masque) OR plan} ; 160 octets par
+    ligne \\
+  Registres & \textbf{tous préservés} (\texttt{movem.l}, 48 octets de
+    pile) \\
+  Prérequis & le sprite doit tenir dans l'écran, avec 16 pixels de marge à
+    droite si $x$ n'est pas multiple de 16 ; aucun découpage \\
+  \bottomrule
+\end{tabular}
+\end{center}
+Le décalage est fait à l'exécution plutôt qu'avec des copies prédécalées,
+qui occuperaient 16 fois plus de place : la position horizontale est donc
+libre au pixel près, au prix de quelques instructions par mot.
+
+\paragraph{Ce que fait \fichier{exemple.s}.} Le programme lit la résolution
+courante (XBIOS \texttt{Getrez}) et sauvegarde les 16 couleurs
+(\texttt{Setcolor}), passe dans la résolution du mode (\texttt{Setscreen},
+0 = basse, 1 = moyenne), installe la palette exportée (\texttt{Setpalette},
+prise en compte à la synchronisation verticale suivante), récupère
+l'adresse de l'écran (\texttt{Physbase}), remplit l'écran de la couleur~0
+(blanc avec la palette initiale), affiche la frame en \textbf{(37, 20)} ---
+une abscisse volontairement non multiple de 16 ---, attend une touche
+(GEMDOS \texttt{Cnecin}), puis restaure palette et résolution et rend la main
+(\texttt{Pterm0}). Le manifeste le résume :
+\enquote{exemple.s : « vaisseau », frame 0, en (37, 20) sur fond de
+couleur 0 ; une touche rend la main.}
+
+\paragraph{Assembler.} Dans le répertoire d'export, sortie réelle de vasm :
+\begin{lstlisting}
+$ vasmm68k_mot -Ftos -o exemple.prg exemple.s
+vasm 1.9a (c) in 2002-2022 Volker Barthelmann
+vasm M68k/CPU32/ColdFire cpu backend 2.5a (c) 2002-2022 Frank Wille
+vasm motorola syntax module 3.15d (c) 2002-2022 Frank Wille
+vasm tos output module 1.2 (c) 2009-2016,2020,2021 Frank Wille
+
+text(acrx2):            306 bytes
+data(adrw2):            352 bytes
+bss(aurw1):              34 bytes
+\end{lstlisting}
+L'option \texttt{-Ftos} produit un exécutable GEMDOS \fichier{exemple.prg}
+(794 octets pour le vaisseau) : 352 octets de données = palette (32) +
+frame (320).
+
+\paragraph{Lancer dans Hatari (non exécuté pour ce manuel).} Hatari accepte
+un programme en dernier argument : il fait alors du répertoire du programme
+le lecteur {\NoAutoSpacing\texttt{C:}} émulé et lance le programme au démarrage. Il faut une image
+TOS (non fournie avec l'éditeur) :
+\begin{lstlisting}[language=bash]
+hatari --machine st --tos ~/Emulations/Atari/tos.img exemple.prg
+hatari --machine ste --tos ~/Emulations/Atari/tos206.img exemple.prg   # STE
+\end{lstlisting}
+Les chemins des images TOS sont des exemples. Ce raccourci passe par le
+disque dur émulé, que la TOS~1.02 ne gère pas : avec cette TOS, copiez
+\fichier{exemple.prg} dans le dossier \fichier{AUTO} d'une disquette (c'est
+ce que fait \id{sprite-verify}, qui fabrique une image de disquette de
+720~Ko et démarre dessus). Hatari refuse aussi le mode STE avec une TOS
+antérieure à 1.06. D'après le programme, le vaisseau devrait apparaître
+près du coin supérieur gauche sur fond blanc, et une touche ramener au
+bureau de TOS dans sa résolution d'origine ; \id{sprite-verify} a constaté
+l'exactitude de l'affichage avec son propre programme de test, généré par
+le même code (fond à motif de bitplans, trois positions, sans attente de touche).
+
+\paragraph{Utiliser la routine dans votre programme.} Incluez
+\fichier{st\_draw.s} et les données, puis appelez la routine avec les
+registres de la convention. Le programme ci-dessous a été vérifié par
+assemblage avec \lstinline{vasmm68k_mot -Ftos -o jeu.prg jeu.s} (il n'a pas
+été exécuté). Il suppose que l'écran est déjà en basse résolution avec la
+palette par défaut de TOS, qui est aussi celle du projet ; il n'efface pas
+l'écran :
+\begin{lstlisting}
+        section text
+start:  move.w  #2,-(sp)        ; Physbase
+        trap    #14
+        addq.l  #2,sp
+        move.l  d0,a1           ; a1 = base de l'écran
+        lea     vaisseau,a0     ; frame 0 (320 octets par frame)
+        move.w  #150,d0         ; x au pixel près (0-319)
+        move.w  #90,d1          ; y (0-199)
+        move.w  #2,d2           ; largeur en groupes de 16 (32 / 16)
+        move.w  #16,d3          ; hauteur en lignes
+        move.w  #4,d4           ; nombre de plans (basse résolution)
+        bsr     st_draw_masked
+        move.w  #1,-(sp)        ; Cnecin : attendre une touche
+        trap    #1
+        addq.l  #2,sp
+        clr.w   -(sp)           ; Pterm0
+        trap    #1
+
+        include "st_draw.s"
+
+        section data
+        even
+vaisseau:
+        incbin  "vaisseau_vaisseau.stp"
+\end{lstlisting}
+Le fichier \fichier{vaisseau\_vaisseau.stp} est celui de \id{atari-planar},
+qui contient toutes les frames : la frame $i$ commence à l'octet
+$i \times 320$. La routine ne restaure pas le décor : sauvegardez la zone
+écran avant l'affichage, ou redessinez le fond.
+
+\section{Moyenne résolution et STE}
+
+\begin{description}
+  \item[Moyenne résolution] mode \id{sw-med} : 640×200 pixels, 4 couleurs
+    (2 bitplans), pixels deux fois plus hauts que larges (ratio 1:2, que
+    l'éditeur respecte à l'affichage). La largeur reste un multiple de 16.
+    Chaque groupe occupe 3 mots dans le fichier (masque, plan~0, plan~1) ;
+    on appelle la routine avec \texttt{d4 = 2}, et le programme d'exemple
+    passe en résolution~1. Convertir le vaisseau vers ce mode
+    (\menu{Machine}{Convertir…}) réduit sa palette de 6 à 4 couleurs et
+    recolore 152 pixels : la conversion annonce ces pertes avant de les
+    appliquer.
+  \item[Atari STE] palette de 4096 couleurs (4 bits par composante) ; le
+    code affiché par l'éditeur vaut $R \times 256 + V \times 16 + B$. Dans
+    le registre, chaque quartet est stocké \textbf{avec son bit de poids
+    faible en tête} : bit~3 = bit~0 du niveau, bits 2--0 = bits 3--1. Ainsi
+    le niveau~15 s'écrit \texttt{F}, le niveau~14 \texttt{7} et le niveau~1
+    \texttt{8} ; une valeur ST $v$ correspond au niveau STE $2v$, ce qui
+    rend les anciens mots de palette compatibles. L'export applique cette
+    transformation dans \fichier{<nom>.pal} ; les données d'image sont
+    identiques à celles du ST.
+\end{description}
+
+\section{Ce qui reste à la charge du programme}
+
+\begin{itemize}
+  \item La palette est \textbf{unique} sur la machine : l'export n'écrit
+    que celle du premier sprite. Donnez la même palette à tous les sprites
+    affichés ensemble.
+  \item Ni découpage aux bords de l'écran, ni double tampon, ni
+    synchronisation avec le balayage : la routine recopie les mots, c'est
+    tout. Pour une animation sans scintillement, alternez deux écrans
+    (XBIOS \texttt{Setscreen}) et attendez la synchronisation verticale.
+  \item \id{atari-asm} n'exporte que la première frame du premier sprite ;
+    pour un autre sprite, exportez-le seul (\ui{Uniquement le sprite
+    courant}) ou utilisez \id{atari-planar}.
+  \item La haute résolution (640×400 monochrome, moniteur SM124), le
+    blitter du STE et le Falcon restent \enquote{prévus}
+    (\fichier{docs/hardware/verification.md} \cite{verification}).
+\end{itemize}

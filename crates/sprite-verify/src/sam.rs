@@ -157,7 +157,7 @@ pub fn run() -> Result<Outcome, String> {
         .join("verif.sbt")
         .canonicalize()
         .map_err(|e| e.to_string())?;
-    let mut child = Command::new("simcoupe")
+    let mut child = crate::capture::on_display("simcoupe")?
         .env("HOME", &home)
         .args([
             "-firstrun",

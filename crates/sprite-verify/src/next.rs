@@ -181,7 +181,7 @@ fn run_mode(dir: &Path, cspect: &Path, mode_id: &str) -> Result<(bool, Vec<Strin
     }
 
     // Exécution dans CSpect.
-    let mut child = Command::new("mono")
+    let mut child = crate::capture::on_display("mono")?
         .arg(cspect)
         .args(["-w1", "-zxnext", "-nodelay", "-sound", "-tv"])
         .arg(dir.join(&nex))

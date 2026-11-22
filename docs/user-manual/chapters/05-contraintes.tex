@@ -12,11 +12,13 @@ Le validateur contrôle, pour le mode du projet :
   \item la \textbf{palette} : nombre d'entrées, couleurs existant réellement
     sur la machine, palette imposée intacte (Spectrum), nombre exact
     d'entrées pour les modes à registres (C64, MSX1, TI-99/4A, CPC Plus,
-    Amiga) ;
+    Amiga), palette fixe intacte (Spectrum, MO5, TO7, TO7/70) ;
   \item la \textbf{taille} de chaque sprite (24×21 ou 12×21 imposés sur C64,
-    16×16 sur CPC Plus, 8×8 ou 16×16 sur MSX1, TI-99/4A et MSX2, 16 pixels de
-    large sur Amiga, largeur multiple de 8, 4 ou 2 pour le Spectrum et les
-    modes du CPC, largeur paire pour le SAM Coupé, maximum de l'écran) et la \textbf{taille commune} des
+    16×16 sur CPC Plus et Spectrum Next, 8×8 ou 16×16 sur MSX1, TI-99/4A et
+    MSX2, 16 pixels de large sur Amiga, largeur multiple de 8, 4 ou 2 pour le
+    Spectrum et les modes du CPC, largeur paire pour le SAM Coupé, multiple
+    de 16 pour l'Atari ST/STE, multiple de 8 pour les Thomson, ou de 4 en
+    bitmap 16 du TO8, maximum de l'écran) et la \textbf{taille commune} des
     sprites lorsque le matériel l'impose (MSX1, TI-99/4A, MSX2) ;
   \item les \textbf{pixels} : index présents dans la palette ; couleurs
     représentables dans la profondeur du mode (RGB 5-6-5) ; absence d'alpha
@@ -24,14 +26,16 @@ Le validateur contrôle, pour le mode du projet :
   \item les \textbf{couleurs propres} des sprites (registres individuels) ;
   \item les \textbf{contraintes locales} : sur le Spectrum, les blocs
     d'attributs 8×8 (section~\ref{sec:clash}) ; sur le MSX2, une couleur par
-    ligne de sprite.
+    ligne de sprite ; sur les Thomson en mode attributs, deux couleurs par
+    groupe de 8×1 pixels (section~\ref{sec:thomson-8x1}).
 \end{itemize}
 
 Les limites qui dépendent de l'\emph{affichage simultané} de plusieurs
 sprites (nombre de sprites matériels, sprites par ligne de balayage, color
-clash entre sprites Spectrum voisins, sprite placé hors de la grille 8×8) sont
-vérifiées dans les \textbf{scènes} (chapitre~\ref{chap:scenes}). Le conflit
-d'attributs entre un sprite Spectrum et le \emph{décor} n'est pas vérifié.
+clash entre sprites Spectrum ou Thomson voisins, sprite placé hors de la
+grille des blocs) sont vérifiées dans les \textbf{scènes}
+(chapitre~\ref{chap:scenes}). Le conflit d'attributs entre un sprite
+Spectrum ou Thomson et le \emph{décor} n'est pas vérifié.
 
 \section{Le color clash du ZX Spectrum}
 \label{sec:clash}
@@ -79,6 +83,53 @@ La première règle produit le diagnostic \id{spectrum.attr.colors}, la seconde
   \label{fig:clash}
 \end{figure}
 
+\section{La contrainte 8×1 des Thomson}
+\label{sec:thomson-8x1}
+
+En mode attributs (MO5, TO7, TO7/70 et mode \id{sw-attr8x1} du TO8), chaque
+groupe horizontal de \textbf{8×1 pixels} n'a qu'un octet couleur : une
+couleur de \emph{forme} et une couleur de \emph{fond}
+(section~\ref{sec:memoire-video}, figure~\ref{fig:thomson-octets})
+\cite{mame-thomson,theodore}. L'éditeur applique, pour chaque groupe de
+chaque frame (groupes comptés depuis le bord gauche du sprite, dont la
+largeur est un multiple de 8) :
+\begin{enumerate}
+  \item seuls les \textbf{pixels opaques} comptent ; un groupe entièrement
+    transparent ne pose aucune contrainte ;
+  \item au plus \textbf{deux couleurs} distinctes, parmi 16 (MO5, TO7/70,
+    TO8) ou 8 (TO7). Sinon : diagnostic \id{block.colors}, message
+    \enquote{3 couleurs dans un bloc de 8×1 (maximum 2) : \ldots}, groupe
+    encadré en rouge ; la réparation assistée garde les deux couleurs
+    majoritaires du groupe.
+\end{enumerate}
+Il n'y a pas de bit BRIGHT comme sur le Spectrum : les 16 couleurs se
+mélangent librement deux à deux. Le \ui{Mode attributs (color clash)} de
+l'édition reste réservé au Spectrum ; pour les Thomson, utilisez le mode
+strict ou le mode assisté et la réparation.
+
+\begin{attention}[Pixels transparents dans un groupe touché]
+Le masque ne protège que la banque \emph{forme}. Dès qu'un groupe 8×1
+contient au moins un pixel opaque du sprite, la routine d'affichage
+réécrit son octet couleur : les pixels transparents de ce groupe gardent
+leur bit de forme (le dessin du décor) mais \textbf{prennent les couleurs du
+sprite}. C'est une limite matérielle, comparable au color clash du
+Spectrum ; l'éditeur ne la simule pas sur le décor. Exceptions prévues par
+l'export :
+\begin{itemize}
+  \item un groupe dont le sprite n'utilise \textbf{qu'une couleur} ne
+    remplace que la couleur de forme et \textbf{conserve la couleur de
+    fond} de l'écran (octet \texttt{conserver}) ;
+  \item un groupe entièrement transparent ne touche pas la banque couleur.
+\end{itemize}
+Dans un groupe à deux couleurs, la plus petite (en numéro) devient le fond
+et la plus grande la forme. Pour limiter l'effet, faites coïncider les bords
+du sprite avec les groupes de 8 pixels, ou donnez au sprite et au décor des
+couleurs de fond communes.
+\end{attention}
+
+Les modes bitmap du TO8 (\id{sw-bitmap4}, \id{sw-bitmap16}) n'ont pas de
+contrainte locale : 4 ou 16 couleurs librement réparties.
+
 \section{Contraintes des autres machines}
 
 \begin{description}
@@ -100,6 +151,16 @@ La première règle produit le diagnostic \id{spectrum.attr.colors}, la seconde
     \cite{amiga-hrm}. En mode \emph{sprites attachés}, une paire de canaux
     forme un seul sprite de 15 couleurs (index 1 à 15, registres COLOR17 à
     31) ; 4 sprites attachés au plus dans une scène.
+  \item[Spectrum Next] sprite matériel 16×16 imposé ; 256 couleurs (8 bits)
+    ou 16 couleurs (4 bits) parmi 512 ; l'index \texttt{\$E3} (8 bits) ou~3
+    (4 bits) est transparent \cite{specnext-sprites}. Le nombre de sprites
+    (128) et la limite par ligne (au moins 100) sont vérifiés dans les
+    scènes.
+  \item[Atari ST et STE] sprite logiciel, sans contrainte locale de
+    couleur ; 16 couleurs en basse résolution, 4 en moyenne résolution,
+    parmi 512 (ST) ou 4096 (STE) ; largeur multiple de 16 (groupes de
+    bitplans), au plus la taille de l'écran ; transparence par masque
+    binaire \cite{atari-st-internals}.
   \item[SAM Coupé (MODE 4)] sprite logiciel ; 16 couleurs (registres de la
     CLUT) parmi 128, sans contrainte par bloc ; largeur paire (deux pixels
     par octet), au plus 256×192 ; transparence par masque binaire
@@ -156,7 +217,7 @@ la fenêtre des scènes (\kbd{Ctrl+E}).
   \id{project.mode-not-editable} & erreur & le mode existe mais n'est pas éditable (statut \enquote{prévue}). \\
   \id{palette.too-many} & erreur & plus d'entrées que de couleurs simultanées permises. \\
   \id{palette.not-physical} & erreur & code de couleur inexistant sur la machine. \\
-  \id{palette.fixed} & erreur & palette imposée (Spectrum) modifiée. \\
+  \id{palette.fixed} & erreur & palette imposée (Spectrum, MO5, TO7, TO7/70) modifiée. \\
   \id{palette.roles} & erreur & nombre d'entrées différent du nombre de registres attendu (C64, MSX1, TI-99/4A, CPC Plus, Amiga). \\
   \id{palette.transparent-index} & erreur & l'index transparent du mode n'existe pas dans la palette. \\
   \id{project.uniform-size} & erreur & sprites de tailles différentes alors que le matériel impose une taille commune (MSX1, TI-99/4A, MSX2). \\
@@ -171,6 +232,7 @@ la fenêtre des scènes (\kbd{Ctrl+E}).
   \id{frame.alpha} & erreur & alpha partiel dans un mode sans canal alpha. \\
   \id{spectrum.attr.colors} & erreur & plus de deux couleurs dans un bloc d'attributs 8×8. \\
   \id{spectrum.attr.bright} & erreur & couleurs normales et brillantes mélangées dans un bloc. \\
+  \id{block.colors} & erreur & plus de deux couleurs dans un groupe de 8×1 pixels (Thomson en mode attributs) ; message \enquote{N couleurs dans un bloc de 8×1 (maximum 2)}. \\
   \id{sprite.line.colors} & erreur & plus d'une couleur sur une ligne de sprite (MSX2) ; message \enquote{N couleurs dans un bloc de L×1 (maximum 1)}. \\
   \id{scene.*} & --- & diagnostics des scènes (tableau~\ref{tab:diag-scenes}). \\
   \bottomrule
@@ -186,7 +248,8 @@ Le mode d'édition se choisit dans le menu \ui{Édition} (\ui{Mode strict
 (refuse les opérations non conformes)} / \ui{Mode assisté (avertit et propose
 une réparation)} / \ui{Mode attributs (la couleur peinte devient l'encre du
 bloc 8×8)}) ou dans la liste déroulante de la barre supérieure. Le mode
-attributs n'est proposé que pour les modes à attributs (ZX Spectrum) ; il est
+attributs n'est proposé que pour le ZX Spectrum (pas pour les attributs
+8×1 des Thomson) ; il est
 sélectionné automatiquement à l'ouverture ou à la création d'un projet
 Spectrum, et le mode assisté l'est pour les autres machines.
 
@@ -250,8 +313,8 @@ Réparations disponibles :
   \item couleur directe non représentable → arrondie au niveau le plus proche ;
   \item alpha partiel dans un mode sans alpha → transparence binaire (pixel
     transparent si alpha < 50~\%, opaque sinon) ;
-  \item trop de couleurs dans un bloc (Spectrum) ou sur une ligne de sprite
-    (MSX2) → conservation des couleurs majoritaires du bloc ou de la ligne,
+  \item trop de couleurs dans un bloc (Spectrum), un groupe 8×1 (Thomson)
+    ou sur une ligne de sprite (MSX2) → conservation des couleurs majoritaires du bloc ou de la ligne,
     les autres étant remplacées par la plus proche des couleurs conservées ;
   \item mélange BRIGHT (Spectrum) → luminosité majoritaire du bloc (pondérée
     par le nombre de pixels), le noir restant neutre.

@@ -78,8 +78,9 @@ plus de deux couleurs.
 
 \begin{itemize}
   \item La transparence est traduite dans le modèle cible : masque binaire
-    (Spectrum, CPC, SAM Coupé, PC à masque), index transparent (C64, MSX1, TI-99/4A, MSX2, CPC Plus, Amiga) ou alpha
-    (RGBA). Un pixel transparent de la
+    (Spectrum, CPC, SAM Coupé, Atari, Thomson, PC à masque), index
+    transparent (C64, MSX1, TI-99/4A, MSX2, CPC Plus, Amiga, Spectrum Next)
+    ou alpha (RGBA). Un pixel transparent de la
     source reste transparent.
   \item Depuis le mode RGBA, tout pixel d'alpha non nul est considéré comme
     opaque ; une demi-transparence devient donc un pixel plein dans un mode à
@@ -90,9 +91,14 @@ plus de deux couleurs.
     entrées peignables. Les couleurs propres aux sprites sont conservées si
     elles existent sur la cible, et supprimées si la cible n'a pas de registre
     individuel.
-  \item Vers une palette libre (CPC, PC indexé, MSX2, SAM Coupé), les couleurs sont d'abord
+  \item Vers une palette libre (CPC, PC indexé, MSX2, SAM Coupé, Atari,
+    Spectrum Next, TO8), les couleurs sont d'abord
     ramenées à la palette physique de la machine, puis réduites au nombre
-    d'encres du mode.
+    d'encres du mode. Si le mode a un index transparent, cette entrée est
+    réservée et garde la couleur de la palette par défaut (entrée~0 du
+    MSX2, entrée \texttt{\$E3} ou~3 du Spectrum Next).
+  \item Vers une palette fixe (Spectrum, MO5, TO7, TO7/70), chaque couleur
+    est remplacée par la plus proche des couleurs imposées.
   \item Vers un mode direct, il n'y a plus de palette : chaque pixel reçoit sa
     couleur, arrondie à la profondeur du mode.
 \end{itemize}
@@ -104,7 +110,8 @@ L'option \ui{Réparer automatiquement les contraintes de bloc (color clash)}
 applique, après conversion, la réparation assistée des blocs
 (section~\ref{sec:reparation}) à toutes les frames. Elle n'a d'effet que vers
 un mode doté de contraintes locales, c'est-à-dire, dans cette version, le
-Spectrum (attributs 8×8) et le MSX2 (une couleur par ligne de sprite).
+Spectrum (attributs 8×8), le MSX2 (une couleur par ligne de sprite) et les
+Thomson en mode attributs (deux couleurs par groupe de 8×1).
 Convertir un projet vers son propre mode avec cette option répare donc toutes
 ses frames d'un coup. Les scènes sont conservées telles quelles par la
 conversion ; elles sont revalidées avec les limites du mode cible. Un

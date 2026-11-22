@@ -1,0 +1,84 @@
+% Banques « forme » et « couleur » des Thomson en mode attributs 8×1 et
+% octets du format thomson-linear (crates/sprite-formats/src/native/thomson.rs,
+% référence [thomson-video] de docs/hardware/verification.md).
+%   - par octet d'écran (8 pixels) : masque (1 = transparent), forme,
+%     couleur, conserver ; bit 7 = pixel de gauche ;
+%   - banque forme : écran = (écran AND masque) OR forme ;
+%   - banque couleur (si masque ≠ $FF) : écran = (écran AND conserver) OR couleur ;
+%   - octet couleur MO5 : forme << 4 | fond ; TO7/70 et TO8 :
+%     /P fond, /P forme, B V R forme, B V R fond.
+% Exemple : deux groupes 8×1 d'un sprite MO5 / TO7/70 (octets réels de
+% l'export : C0 3C 30 00 puis C3 3C 30 0F sur MO5 ; C0 3C D8 00 puis
+% C3 3C 58 87 sur TO7/70).
+\begin{tikzpicture}[font=\footnotesize\sffamily,x=0.5cm,y=0.5cm]
+  \colorlet{transp}{gray!12}
+  \newcommand{\groupe}[2]{% #1 x0, #2 liste : 0 = transparent, 1 = jaune (3), 2 = noir (0)
+    \foreach \v [count=\i from 0] in {#2} {
+      \pgfmathsetmacro{\xx}{#1+\i}
+      \ifcase\v
+        \fill[transp] (\xx,10) rectangle ++(1,1);
+        \fill[gray!35] (\xx,10) rectangle ++(0.5,0.5);
+        \fill[gray!35] (\xx+0.5,10.5) rectangle ++(0.5,0.5);
+      \or
+        \fill[yellow!90!orange] (\xx,10) rectangle ++(1,1);
+        \node[font=\tiny\sffamily] at (\xx+0.5,10.5) {3};
+      \or
+        \fill[black] (\xx,10) rectangle ++(1,1);
+        \node[text=white,font=\tiny\sffamily] at (\xx+0.5,10.5) {0};
+      \fi
+      \draw[gray] (\xx,10) rectangle ++(1,1);
+    }
+  }
+  \newcommand{\bits}[5]{% #1 x0, #2 y, #3 bits, #4 valeur, #5 couleur
+    \foreach \b [count=\i from 0] in {#3} {
+      \pgfmathsetmacro{\xx}{#1+\i}
+      \ifnum\b=1 \fill[#5] (\xx,#2) rectangle ++(1,1); \fi
+      \draw[gray] (\xx,#2) rectangle ++(1,1);
+      \node[font=\scriptsize\ttfamily] at (\xx+0.5,#2+0.5) {\b};
+    }
+    \node[font=\ttfamily] at (#1+4,#2-0.45) {#4};
+  }
+  % --- Pixels --------------------------------------------------------------------
+  \node[anchor=east,align=right] at (-0.4,10.5) {pixels\\(index)};
+  \groupe{0}{0,0,1,1,1,1,2,2}
+  \groupe{10}{0,0,1,1,1,1,0,0}
+  \node at (4,11.6) {groupe A : 2 couleurs};
+  \node at (14,11.6) {groupe B : 1 couleur};
+  % --- Octets ----------------------------------------------------------------------
+  \node[anchor=east] at (-0.4,8.5) {masque};
+  \bits{0}{8}{1,1,0,0,0,0,0,0}{\$C0}{blue!20}
+  \bits{10}{8}{1,1,0,0,0,0,1,1}{\$C3}{blue!20}
+  \node[anchor=east] at (-0.4,6.2) {forme};
+  \bits{0}{5.7}{0,0,1,1,1,1,0,0}{\$3C}{orange!35}
+  \bits{10}{5.7}{0,0,1,1,1,1,0,0}{\$3C}{orange!35}
+  % Octet couleur et octet conserver (MO5 et TO7/70).
+  \node[anchor=east] at (-0.4,3.7) {couleur};
+  \node[draw,fill=green!12,minimum width=4cm,minimum height=0.5cm,anchor=west,font=\scriptsize\ttfamily]
+    at (0,3.7) {MO5 \$30 | TO7/70 \$D8};
+  \node[draw,fill=green!12,minimum width=4cm,minimum height=0.5cm,anchor=west,font=\scriptsize\ttfamily]
+    at (10,3.7) {MO5 \$30 | TO7/70 \$58};
+  \node[anchor=east] at (-0.4,2.4) {conserver};
+  \node[draw,fill=gray!10,minimum width=4cm,minimum height=0.5cm,anchor=west,font=\scriptsize\ttfamily]
+    at (0,2.4) {MO5 \$00 | TO7/70 \$00};
+  \node[draw,fill=gray!10,minimum width=4cm,minimum height=0.5cm,anchor=west,font=\scriptsize\ttfamily]
+    at (10,2.4) {MO5 \$0F | TO7/70 \$87};
+  \node[anchor=north,font=\scriptsize\sffamily,align=center,text width=4.6cm] at (4,1.6)
+    {forme = 3 (jaune), fond = 0 (noir) :\\les 2 pixels transparents prennent\\ces couleurs à l'écran};
+  \node[anchor=north,font=\scriptsize\sffamily,align=center,text width=4.6cm] at (14,1.6)
+    {forme = 3 ; le fond de l'écran\\est conservé (bits \enquote{fond}\\de \texttt{conserver} à 1)};
+  % --- Explications --------------------------------------------------------------
+  \node[anchor=north west,align=left,text width=4.1cm,font=\scriptsize\sffamily] at (19,11.4) {%
+    \textbf{Deux banques} de 8000~octets, 40~octets par ligne, bit~7 = pixel
+    de gauche :\\[2pt]
+    banque \emph{forme} : 1 bit par pixel (1 = couleur de forme,
+    0 = couleur de fond) ;\\[2pt]
+    banque \emph{couleur} : un octet par groupe de 8×1 pixels (couleurs de
+    forme et de fond).\\[4pt]
+    Le fichier donne, par octet d'écran : \texttt{masque, forme, couleur,
+    conserver}.\\[4pt]
+    Banque forme :\\\texttt{écran = (écran AND masque) OR forme}\\[2pt]
+    Banque couleur, si \texttt{masque} $\neq$ \texttt{\$FF} :\\
+    \texttt{écran = (écran AND conserver) OR couleur}\\[4pt]
+    Octet couleur MO5 : forme $\times$ 16 + fond (\texttt{P B V R}).
+    TO7/70 et TO8 : \texttt{/P fond, /P forme, B V R forme, B V R fond}.};
+\end{tikzpicture}

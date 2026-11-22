@@ -306,6 +306,36 @@
       \verb https://www.defence-force.org/computing/oric/coding/part_7/index.htm
       \endverb
     \endentry
+    \entry{fsuae}{online}{}
+      \name{author}{1}{}{%
+        {{hash=64281647d123b9378846f38e307f437c}{%
+           family={{Frode Solheim et contributeurs}},
+           familyi={F\bibinitperiod}}}%
+      }
+      \strng{namehash}{64281647d123b9378846f38e307f437c}
+      \strng{fullhash}{64281647d123b9378846f38e307f437c}
+      \strng{bibnamehash}{64281647d123b9378846f38e307f437c}
+      \strng{authorbibnamehash}{64281647d123b9378846f38e307f437c}
+      \strng{authornamehash}{64281647d123b9378846f38e307f437c}
+      \strng{authorfullhash}{64281647d123b9378846f38e307f437c}
+      \field{sortinit}{F}
+      \field{sortinithash}{2638baaa20439f1b5a8f80c6c08a13b4}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{note}{Version utilisée : FS-UAE 3.0.3, Amiga 500, Kickstart 1.3}
+      \field{title}{FS-UAE -- émulateur Amiga}
+      \field{urlday}{22}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{version}{3.0.3}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://fs-uae.net/
+      \endverb
+      \verb{url}
+      \verb https://fs-uae.net/
+      \endverb
+    \endentry
     \entry{nick-gist}{online}{}
       \name{author}{1}{}{%
         {{hash=07f1c50acb3a92798cd1f514a8c6aa41}{%
@@ -464,6 +494,66 @@
       \field{title}{Vérification matérielle : sources, arbitrages et corrections du cahier (docs/hardware/verification.md)}
       \field{year}{2026}
     \endentry
+    \entry{fuse}{online}{}
+      \name{author}{1}{}{%
+        {{hash=a14478a14aa43b04e6acdaee4d917264}{%
+           family={{Projet Fuse}},
+           familyi={P\bibinitperiod}}}%
+      }
+      \strng{namehash}{a14478a14aa43b04e6acdaee4d917264}
+      \strng{fullhash}{a14478a14aa43b04e6acdaee4d917264}
+      \strng{bibnamehash}{a14478a14aa43b04e6acdaee4d917264}
+      \strng{authorbibnamehash}{a14478a14aa43b04e6acdaee4d917264}
+      \strng{authornamehash}{a14478a14aa43b04e6acdaee4d917264}
+      \strng{authorfullhash}{a14478a14aa43b04e6acdaee4d917264}
+      \field{sortinit}{P}
+      \field{sortinithash}{ff3bcf24f47321b42cb156c2cc8a8422}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{note}{Version utilisée : fuse-sdl 1.6.0, ROM libre OpenSE (paquet spectrum-roms)}
+      \field{title}{Fuse -- the Free Unix Spectrum Emulator}
+      \field{urlday}{22}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{version}{1.6.0}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://fuse-emulator.sourceforge.net/
+      \endverb
+      \verb{url}
+      \verb https://fuse-emulator.sourceforge.net/
+      \endverb
+    \endentry
+    \entry{simcoupe}{online}{}
+      \name{author}{1}{}{%
+        {{hash=41673f3f85872035ce603a7c4e4a9345}{%
+           family={{Simon Owen et contributeurs}},
+           familyi={S\bibinitperiod}}}%
+      }
+      \strng{namehash}{41673f3f85872035ce603a7c4e4a9345}
+      \strng{fullhash}{41673f3f85872035ce603a7c4e4a9345}
+      \strng{bibnamehash}{41673f3f85872035ce603a7c4e4a9345}
+      \strng{authorbibnamehash}{41673f3f85872035ce603a7c4e4a9345}
+      \strng{authornamehash}{41673f3f85872035ce603a7c4e4a9345}
+      \strng{authorfullhash}{41673f3f85872035ce603a7c4e4a9345}
+      \field{sortinit}{S}
+      \field{sortinithash}{b164b07b29984b41daf1e85279fbc5ab}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{note}{Version utilisée : simcoupe 1.2.15 ; capture de l'écran brut par SaveSSX}
+      \field{title}{SimCoupe -- émulateur du SAM Coupé}
+      \field{urlday}{22}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{version}{1.2.15}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://simcoupe.org/
+      \endverb
+      \verb{url}
+      \verb https://simcoupe.org/
+      \endverb
+    \endentry
     \entry{msx-redbook}{online}{}
       \name{author}{1}{}{%
         {{hash=aae7487627ae1d4b5144865e78df540a}{%
@@ -493,6 +583,95 @@
       \endverb
       \verb{url}
       \verb https://unpkg.com/@nataliapc/mcp-openmsx@1.2.13/resources/book--the-msx-red-book/Chapter2_Video_Display_Processor.md
+      \endverb
+    \endentry
+    \entry{ti-vdp}{manual}{}
+      \name{author}{1}{}{%
+        {{hash=67e54b1ee931f3f4bddfefa5fbde5fd8}{%
+           family={{Texas Instruments}},
+           familyi={T\bibinitperiod}}}%
+      }
+      \strng{namehash}{67e54b1ee931f3f4bddfefa5fbde5fd8}
+      \strng{fullhash}{67e54b1ee931f3f4bddfefa5fbde5fd8}
+      \strng{bibnamehash}{67e54b1ee931f3f4bddfefa5fbde5fd8}
+      \strng{authorbibnamehash}{67e54b1ee931f3f4bddfefa5fbde5fd8}
+      \strng{authornamehash}{67e54b1ee931f3f4bddfefa5fbde5fd8}
+      \strng{authorfullhash}{67e54b1ee931f3f4bddfefa5fbde5fd8}
+      \field{sortinit}{T}
+      \field{sortinithash}{9af77f0292593c26bde9a56e688eaee9}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{note}{Sections 7 et 9 (sprites)}
+      \field{title}{TI VDP Programmer's Guide (TMS9918A/TMS9928A/TMS9929A)}
+      \field{urlday}{22}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://map.grauw.nl/resources/video/ti-vdp-programmers-guide.pdf
+      \endverb
+      \verb{url}
+      \verb https://map.grauw.nl/resources/video/ti-vdp-programmers-guide.pdf
+      \endverb
+    \endentry
+    \entry{openmsx}{online}{}
+      \name{author}{1}{}{%
+        {{hash=300aa3ce9e4d4a07b7b0e46985259041}{%
+           family={{The openMSX Team}},
+           familyi={T\bibinitperiod}}}%
+      }
+      \strng{namehash}{300aa3ce9e4d4a07b7b0e46985259041}
+      \strng{fullhash}{300aa3ce9e4d4a07b7b0e46985259041}
+      \strng{bibnamehash}{300aa3ce9e4d4a07b7b0e46985259041}
+      \strng{authorbibnamehash}{300aa3ce9e4d4a07b7b0e46985259041}
+      \strng{authornamehash}{300aa3ce9e4d4a07b7b0e46985259041}
+      \strng{authorfullhash}{300aa3ce9e4d4a07b7b0e46985259041}
+      \field{sortinit}{T}
+      \field{sortinithash}{9af77f0292593c26bde9a56e688eaee9}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{note}{Version utilisée : openmsx 19.1 avec les machines C-BIOS MSX1 et MSX2}
+      \field{title}{openMSX -- the MSX emulator that aims for perfection}
+      \field{urlday}{22}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{version}{19.1}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://openmsx.org/
+      \endverb
+      \verb{url}
+      \verb https://openmsx.org/
+      \endverb
+    \endentry
+    \entry{vice}{online}{}
+      \name{author}{1}{}{%
+        {{hash=d3de7f50d9e8ed573c779b6d52ceaa55}{%
+           family={{The VICE Team}},
+           familyi={T\bibinitperiod}}}%
+      }
+      \strng{namehash}{d3de7f50d9e8ed573c779b6d52ceaa55}
+      \strng{fullhash}{d3de7f50d9e8ed573c779b6d52ceaa55}
+      \strng{bibnamehash}{d3de7f50d9e8ed573c779b6d52ceaa55}
+      \strng{authorbibnamehash}{d3de7f50d9e8ed573c779b6d52ceaa55}
+      \strng{authornamehash}{d3de7f50d9e8ed573c779b6d52ceaa55}
+      \strng{authorfullhash}{d3de7f50d9e8ed573c779b6d52ceaa55}
+      \field{sortinit}{T}
+      \field{sortinithash}{9af77f0292593c26bde9a56e688eaee9}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{note}{Version utilisée : x64sc 3.7.1}
+      \field{title}{VICE -- the Versatile Commodore Emulator}
+      \field{urlday}{22}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{version}{3.7.1}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://vice-emu.sourceforge.io/
+      \endverb
+      \verb{url}
+      \verb https://vice-emu.sourceforge.io/
       \endverb
     \endentry
     \entry{wiki-mo5}{online}{}
@@ -928,6 +1107,35 @@
       \endverb
       \verb{url}
       \verb https://map.grauw.nl/resources/video/v9938/v9938.xhtml
+      \endverb
+    \endentry
+    \entry{sjasmplus}{online}{}
+      \name{author}{1}{}{%
+        {{hash=549f4c839f8afb90c8227bb0607ebe90}{%
+           family={{z00m128 et contributeurs}},
+           familyi={z\bibinitperiod}}}%
+      }
+      \strng{namehash}{549f4c839f8afb90c8227bb0607ebe90}
+      \strng{fullhash}{549f4c839f8afb90c8227bb0607ebe90}
+      \strng{bibnamehash}{549f4c839f8afb90c8227bb0607ebe90}
+      \strng{authorbibnamehash}{549f4c839f8afb90c8227bb0607ebe90}
+      \strng{authornamehash}{549f4c839f8afb90c8227bb0607ebe90}
+      \strng{authorfullhash}{549f4c839f8afb90c8227bb0607ebe90}
+      \field{sortinit}{z}
+      \field{sortinithash}{96892c0b0a36bb8557c40c49813d48b3}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{title}{sjasmplus -- assembleur Z80}
+      \field{urlday}{22}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{version}{1.21}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://github.com/z00m128/sjasmplus
+      \endverb
+      \verb{url}
+      \verb https://github.com/z00m128/sjasmplus
       \endverb
     \endentry
     \entry{specnext-layer2}{online}{}

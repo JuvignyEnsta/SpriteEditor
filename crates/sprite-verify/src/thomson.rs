@@ -32,7 +32,7 @@ use sprite_hardware::find_mode;
 use sprite_hardware::model::default_palette;
 use sprite_hardware::profiles::thomson::{EF9369, PALETTE16};
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::process::{Command, Stdio};
 use std::thread::sleep;
 use std::time::Duration;
 
@@ -317,66 +317,18 @@ fn pixel(form: &[u8], colour: &[u8], format: Format, x: usize, y: usize) -> u32 
     }
 }
 
-/// Serveur Xephyr dédié (arrêté à la destruction).
-struct Xephyr {
-    child: Child,
-    display: String,
-}
-
-impl Xephyr {
-    fn start() -> Result<Self, String> {
-        let n = (70..100)
-            .find(|n| {
-                !Path::new(&format!("/tmp/.X11-unix/X{n}")).exists()
-                    && !Path::new(&format!("/tmp/.X{n}-lock")).exists()
-            })
-            .ok_or("aucun numéro d'affichage libre pour Xephyr")?;
-        let display = format!(":{n}");
-        let child = Command::new("Xephyr")
-            .args([
-                display.as_str(),
-                "-screen",
-                "1024x768",
-                "-ac",
-                "-nolisten",
-                "tcp",
-                "-br",
-            ])
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()
-            .map_err(|e| e.to_string())?;
-        for _ in 0..50 {
-            if Path::new(&format!("/tmp/.X11-unix/X{n}")).exists() {
-                sleep(Duration::from_millis(500));
-                return Ok(Self { child, display });
-            }
-            sleep(Duration::from_millis(100));
-        }
-        Err("Xephyr ne démarre pas".into())
-    }
-}
-
-impl Drop for Xephyr {
-    fn drop(&mut self) {
-        // Arrêt du serveur imbriqué ; erreur ignorée s'il est déjà terminé.
-        let _ = self.child.kill();
-        let _ = self.child.wait();
-    }
-}
-
-struct Env<'a> {
-    x: &'a Xephyr,
+struct Env {
+    display: &'static str,
     prefix: PathBuf,
     emu: PathBuf,
     exe: String,
     driver: PathBuf,
 }
 
-impl Env<'_> {
+impl Env {
     fn wine(&self, program: &str) -> Command {
         let mut c = Command::new(program);
-        c.env("DISPLAY", &self.x.display)
+        c.env("DISPLAY", self.display)
             .env("WINEPREFIX", &self.prefix)
             .env("WINEDEBUG", "-all")
             .env("WINEDLLOVERRIDES", "mscoree,mshtml=")
@@ -391,7 +343,7 @@ impl Env<'_> {
             .arg("-I")
             .arg(&self.driver)
             .args(args)
-            .env("DISPLAY", &self.x.display)
+            .env("DISPLAY", self.display)
             .output()
             .map_err(|e| e.to_string())?;
         if out.status.success() {
@@ -412,7 +364,7 @@ impl Env<'_> {
 }
 
 fn run_case(
-    env: &Env<'_>,
+    env: &Env,
     dir: &Path,
     vasm: &str,
     machine: &str,
@@ -517,12 +469,12 @@ fn run_case(
     sleep(Duration::from_secs(3));
     let cap = dir.join(format!("capture-{tag}.png"));
     let captured = Command::new("import")
-        .args(["-display", env.x.display.as_str(), "-window", "root"])
+        .args(["-display", env.display, "-window", "root"])
         .arg(&cap)
         .status()
         .map_err(|e| e.to_string());
     let geometry = Command::new("xwininfo")
-        .args(["-display", env.x.display.as_str(), "-root", "-tree"])
+        .args(["-display", env.display, "-root", "-tree"])
         .output()
         .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
         .unwrap_or_default();
@@ -612,9 +564,9 @@ pub fn run() -> Result<Outcome, String> {
     }
     let driver = dir.join("dcm_mouse.py");
     std::fs::write(&driver, DRIVER_PY).map_err(|e| e.to_string())?;
-    let x = Xephyr::start()?;
+    let display = crate::capture::display()?;
     let env = Env {
-        x: &x,
+        display,
         prefix: cache.join("wineprefix"),
         emu,
         exe,
@@ -630,7 +582,7 @@ pub fn run() -> Result<Outcome, String> {
     let mut details = vec![format!(
         "émulateur : {} sous wine, affichage Xephyr {} (isolé du bureau)",
         exe_src.display(),
-        x.display
+        display
     )];
     for (machine, mode, dcm) in CASES {
         match run_case(&env, &dir, &vasm, machine, mode, dcm) {
