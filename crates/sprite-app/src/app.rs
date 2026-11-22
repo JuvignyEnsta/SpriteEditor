@@ -27,6 +27,12 @@ pub struct ViewState {
     pub grid_override: Option<(u32, u32)>,
     /// Damier (sinon couleur unie).
     pub checker: bool,
+    /// Taille des cases du damier en pixels logiques (`None` = automatique :
+    /// taille des blocs d'attributs du mode, 8×8 sur Spectrum, sinon 4).
+    pub checker_cell: Option<u32>,
+    /// Voile en damier sur les blocs d'attributs, visible même sous les
+    /// pixels opaques (repère des limites de couleur).
+    pub block_overlay: bool,
     /// Couleur de fond unie.
     pub bg_color: [u8; 3],
     /// Table lumineuse active.
@@ -46,6 +52,8 @@ impl Default for ViewState {
             show_grid: true,
             grid_override: None,
             checker: true,
+            checker_cell: None,
+            block_overlay: false,
             bg_color: [40, 40, 48],
             onion_enabled: false,
             onion: OnionSkin::default(),
@@ -192,16 +200,30 @@ impl EditorApp {
         self.thumbs.clear();
         self.player = Player::new(Default::default(), Default::default());
         self.selected_diag = None;
-        if let Some(mode) = self.doc.mode() {
+        if self.doc.mode().is_some() {
             let w = self
                 .doc
                 .sprite()
                 .map_or(16, |s| s.size.width.max(s.size.height));
             self.view.zoom = (512 / w.max(1)).clamp(2, 32);
+            // Le pas de grille par défaut est lu dans le mode à l'affichage.
             self.view.grid_override = None;
-            let _ = mode; // le pas de grille par défaut est lu dans le mode à l'affichage
+            self.view.checker_cell = None;
         }
+        self.adapt_to_mode();
         self.reset_inks();
+    }
+
+    /// Choisit le mode d'édition et l'affichage adaptés au mode cible : mode
+    /// « attributs » et damier des blocs pour les écrans à attributs.
+    pub fn adapt_to_mode(&mut self) {
+        let clash = self.doc.supports_clash();
+        if clash {
+            self.edit_mode = EditMode::Clash;
+        } else if self.edit_mode == EditMode::Clash {
+            self.edit_mode = EditMode::Assisted;
+        }
+        self.view.block_overlay = clash;
     }
 
     /// Affiche un message dans la barre d'état.
@@ -371,6 +393,9 @@ impl EditorApp {
         }
         if pressed(plain(Key::G)) {
             self.view.show_grid = !self.view.show_grid;
+        }
+        if pressed(plain(Key::K)) {
+            self.view.block_overlay = !self.view.block_overlay;
         }
         if pressed(plain(Key::O)) {
             self.view.onion_enabled = !self.view.onion_enabled;
@@ -582,11 +607,23 @@ impl EditorApp {
                     EditMode::Assisted,
                     "Mode assisté (avertit et propose une réparation)",
                 );
+                let clash = self.doc.supports_clash();
+                ui.add_enabled_ui(clash, |ui| {
+                    ui.radio_value(
+                        &mut self.edit_mode,
+                        EditMode::Clash,
+                        "Mode attributs (la couleur peinte devient l'encre du bloc 8×8)",
+                    );
+                });
             });
             ui.menu_button("Image", |ui| crate::dialogs::image_menu(self, ui));
             ui.menu_button("Affichage", |ui| {
                 ui.checkbox(&mut self.view.show_grid, "Grille  (G)");
                 ui.checkbox(&mut self.view.checker, "Fond en damier");
+                ui.checkbox(
+                    &mut self.view.block_overlay,
+                    "Damier des blocs d'attributs  (K)",
+                );
                 ui.checkbox(&mut self.view.onion_enabled, "Table lumineuse  (O)");
                 ui.checkbox(
                     &mut self.view.show_clash,

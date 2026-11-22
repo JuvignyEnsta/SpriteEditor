@@ -26,9 +26,13 @@ noir).
 
 \section{Passer en mode strict et dessiner}
 
+À l'ouverture d'un projet Spectrum, l'éditeur choisit le \ui{Mode attributs
+(color clash)} (section~\ref{sec:clash-tuto}) et affiche le damier des blocs
+8×8. Pour ce premier exercice, nous utilisons le mode strict.
+
 \begin{enumerate}
-  \item Cliquez sur le bouton \ui{Mode assisté} de la barre supérieure : il
-    devient \ui{Mode strict}.
+  \item Dans la liste déroulante de la barre supérieure, choisissez
+    \ui{Mode strict}.
   \item Clic gauche sur la pastille \enquote{n° 15 blanc brillant} : c'est
     l'encre gauche. L'encre droite est la transparence (damier).
   \item Avec le \ui{Pinceau} et le \ui{Rectangle plein}, dessinez la silhouette
@@ -59,11 +63,41 @@ noir, n° 9 bleu brillant, n° 15 blanc brillant (\ldots)}
 le bloc ne peut avoir qu'une encre et un papier. Des yeux bleus sur fond
 blanc imposeraient un bloc bleu/blanc sans noir.
 
+\section{Mode attributs : dessiner comme sur la machine}
+\label{sec:clash-tuto}
+
+\begin{enumerate}
+  \item Choisissez \ui{Mode attributs (color clash)} dans la liste
+    déroulante.
+  \item Peignez maintenant les pupilles en \enquote{n° 9 bleu brillant} dans
+    le bloc noir/blanc. Le trait est accepté : le bleu devient l'\emph{encre}
+    du bloc et \textbf{tous les pixels d'encre du bloc deviennent bleus}
+    pendant que vous dessinez, le papier restant inchangé. C'est le
+    \emph{color clash} du Spectrum, visible immédiatement ; le voile en damier
+    montre l'étendue du bloc touché.
+  \item Si le résultat ne vous plaît pas, \kbd{Ctrl+Z} annule le trait entier
+    (pixels peints et pixels recolorés).
+\end{enumerate}
+
+Dans ce mode, le projet ne peut pas devenir non conforme à cause d'un trait :
+la barre supérieure reste à \enquote{✔ conforme}.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{figures/captures/spectrum-attributs.png}
+  \caption[Projet Spectrum en mode attributs]{Capture réelle : projet Spectrum
+    ouvert en \ui{Mode attributs (color clash)} (liste déroulante de la barre
+    supérieure). Les cases du damier de fond mesurent 8×8 pixels, comme les
+    blocs d'attributs, et le voile assombrit un bloc sur deux par-dessus les
+    pixels ; chaque bloc ne contient qu'une encre et un papier.}
+  \label{fig:capture-attributs}
+\end{figure}
+
 \section{Mode assisté et réparation}
 
 \begin{enumerate}
-  \item Repassez en \ui{Mode assisté} (bouton de la barre supérieure ou menu
-    \ui{Édition}).
+  \item Passez en \ui{Mode assisté} (liste déroulante de la barre supérieure
+    ou menu \ui{Édition}).
   \item Peignez une bande \enquote{n° 13 cyan brillant} en travers du haut de
     la tête. Le trait est accepté, mais la barre d'état affiche
     \enquote{⚠ Non conforme (mode assisté) : \ldots{} Voir Diagnostics >

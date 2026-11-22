@@ -93,6 +93,7 @@ respecte (\fichier{crates/sprite-hardware/src/lib.rs}).
     \code{context} & \code{ColorContext}, \code{snap\_direct}, \code{INVALID\_COLOR} \\
     \code{validate} & \code{Severity}, \code{Location}, \code{Diagnostic}, \code{Report}, \code{validate\_project}, \code{validate\_palette}, \code{validate\_sprite}, \code{validate\_frame}, \code{block\_issues}, \code{BlockIssue}, \code{BlockProblem} \\
     \code{repair} & \code{RepairOutcome}, \code{repair\_frame} \\
+    \code{clash} & \code{resolve\_attribute\_clash}, \code{supports\_clash} (mode attributs) \\
     \code{quantize} & \code{unique\_colors}, \code{median\_cut} \\
     \code{convert} & \code{ConversionOptions}, \code{Conversion}, \code{ConvertError}, \code{fit\_size}, \code{convert\_project} \\
     \bottomrule
@@ -144,7 +145,7 @@ bibliothèques.
     Module & Rôle \\
     \midrule
     \code{app} & \code{EditorApp} (état global), \code{ViewState}, \code{CanvasState}, \code{MoveState}, \code{PendingAction}, menus, boucle \code{eframe::App::update}, \code{default\_project} \\
-    \code{document} & \code{Document} (projet + historique + curseur + trait en cours), \code{EditMode}, \code{StrokeOutcome}, \code{Cursor} ; règle du mode strict \\
+    \code{document} & \code{Document} (projet + historique + curseur + trait en cours), \code{EditMode}, \code{StrokeOutcome}, \code{Cursor} ; règles des modes strict et attributs \\
     \code{canvas} & canevas zoomé, cache de texture, interactions des outils (\code{press}, \code{drag}, \code{release}, \code{commit\_points}) \\
     \code{tools} & \code{Tool} (16 outils), \code{ToolSettings} \\
     \code{panels} & barres, arbre du projet, propriétés, couleurs, diagnostics, timeline, vignettes \\

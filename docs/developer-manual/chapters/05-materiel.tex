@@ -318,6 +318,30 @@ silencieusement. Réparations disponibles :
     nombre de pixels non noirs) est conservée.
 \end{itemize}
 
+\section{Résolution du color clash (\fichier{clash.rs})}
+\label{sec:clash}
+
+\code{resolve\_attribute\_clash(ctx, before, after) -> usize} applique aux
+blocs 8×8 modifiés la règle des écrans à attributs : le \emph{papier} est la
+couleur opaque la plus fréquente du bloc avant la modification (bloc
+auparavant transparent : la plus fréquente après) ; l'\emph{encre} est la
+couleur nouvellement peinte différente du papier (sinon l'ancienne encre) ;
+BRIGHT suit la couleur peinte non noire et s'applique aux deux ; chaque pixel
+opaque du bloc devient papier ou encre. Les couleurs sont comparées par leur
+numéro 0--7 (noir normal et brillant confondus) et reconverties en index
+logiques via \code{ColorContext::codes}. Elle ne s'applique qu'aux modes ayant
+la contrainte \code{SpectrumAttributes} (\code{supports\_clash}).
+
+Propriétés garanties et testées : le résultat respecte toujours la contrainte
+(test de propriété \code{always\_conformant\_and\_idempotent} sur des suites
+aléatoires de pixels peints ou effacés) ; la fonction est idempotente ; les
+pixels transparents et les blocs non modifiés sont intacts ; tests unitaires
+pour la troisième couleur, la peinture au papier, BRIGHT et le noir neutre.
+
+\code{ModeProfile::attribute\_block()} donne la taille du bloc de la première
+contrainte locale ; l'application s'en sert pour le damier du fond (cases de
+8×8 sur Spectrum, réglables) et pour le voile alterné des blocs.
+
 \section{Réduction de couleurs}
 
 \code{quantize::median\_cut(colors, max)} implémente un \emph{median cut}

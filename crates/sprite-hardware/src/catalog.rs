@@ -98,6 +98,14 @@ mod tests {
     use std::collections::HashSet;
 
     #[test]
+    fn attribute_blocks() {
+        let (_, zx) = find_mode("zx-spectrum", "sw-attr8x8").unwrap();
+        assert_eq!(zx.attribute_block(), Some(sprite_core::Size::new(8, 8)));
+        let (_, pc) = find_mode("pc-modern", "rgba32").unwrap();
+        assert_eq!(pc.attribute_block(), None);
+    }
+
+    #[test]
     fn identifiers_are_unique() {
         let mut ids = HashSet::new();
         for m in machines() {

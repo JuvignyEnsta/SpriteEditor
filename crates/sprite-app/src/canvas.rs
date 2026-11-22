@@ -36,6 +36,38 @@ impl EditorApp {
             .unwrap_or((8, 8))
     }
 
+    /// Taille des cases du damier : réglage manuel, sinon taille des blocs
+    /// d'attributs du mode (8 sur Spectrum), sinon 4.
+    pub fn checker_cell(&self) -> u32 {
+        self.view.checker_cell.unwrap_or_else(|| {
+            self.doc
+                .mode()
+                .and_then(|m| m.attribute_block())
+                .map_or(4, |b| b.width.min(b.height))
+        })
+    }
+
+    /// Fond en damier aligné sur les blocs d'attributs.
+    pub fn checker_background(&self) -> Background {
+        match Background::CHECKER {
+            Background::Checker { light, dark, .. } => Background::Checker {
+                cell: self.checker_cell(),
+                light,
+                dark,
+            },
+            other => other,
+        }
+    }
+
+    /// Taille des blocs pour le voile en damier (blocs de contrainte, sinon
+    /// pas de grille).
+    fn overlay_block(&self) -> (u32, u32) {
+        self.doc
+            .mode()
+            .and_then(|m| m.attribute_block())
+            .map_or_else(|| self.grid_step(), |b| (b.width, b.height))
+    }
+
     /// Frame affichée (frame du lecteur pendant la lecture).
     pub fn displayed_frame(&self) -> usize {
         if self.player.playing {
@@ -48,7 +80,7 @@ impl EditorApp {
     fn view_options(&self) -> ViewOptions {
         ViewOptions {
             background: if self.view.checker {
-                Background::CHECKER
+                self.checker_background()
             } else {
                 let [r, g, b] = self.view.bg_color;
                 Background::Solid(Rgba8::rgb(r, g, b))
@@ -187,6 +219,21 @@ impl EditorApp {
                 ERect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)),
                 Color32::WHITE,
             );
+        }
+        // Voile en damier des blocs d'attributs (une case sur deux assombrie).
+        if self.view.block_overlay {
+            let (bw, bh) = self.overlay_block();
+            let shade = Color32::from_rgba_unmultiplied(0, 0, 0, 56);
+            for by in (0..size.height).step_by(bh.max(1) as usize) {
+                for bx in (0..size.width).step_by(bw.max(1) as usize) {
+                    if ((bx / bw.max(1)) + (by / bh.max(1))) % 2 == 1 {
+                        let r = Rect::new(bx as i32, by as i32, bw, bh)
+                            .intersect(size.rect())
+                            .unwrap_or_default();
+                        painter.rect_filled(Self::area_rect(rect, px, r), 0.0, shade);
+                    }
+                }
+            }
         }
         // Grille des pixels (zoom fort) puis grille des blocs.
         if px.x.min(px.y) >= 12.0 {
@@ -432,6 +479,7 @@ impl EditorApp {
                 if let Some(f) = self.doc.stroke_frame() {
                     paint_points(f, pts, ink, t);
                 }
+                self.doc.apply_clash(self.edit_mode);
                 self.canvas.last = Some(p);
                 self.canvas.action = Some((button, p));
             }
@@ -517,6 +565,7 @@ impl EditorApp {
                     if let Some(f) = self.doc.stroke_frame() {
                         paint_points(f, pts, ink, t);
                     }
+                    self.doc.apply_clash(self.edit_mode);
                     self.canvas.last = Some(p);
                 }
             }
@@ -532,6 +581,7 @@ impl EditorApp {
                 {
                     paint_points(f, pts, ink, t);
                 }
+                self.doc.apply_clash(self.edit_mode);
             }
             _ => {}
         }

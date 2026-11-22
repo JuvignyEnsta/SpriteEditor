@@ -56,6 +56,13 @@ Format court : contexte, décision, conséquences. Les décisions sont réversib
 
 - **Décision** : `convert_project` produit un nouveau projet et la liste des pertes (couleurs modifiées, palette réduite, taille adaptée, transparence perdue, ratio de pixel différent). L'interface les montre avant que l'utilisateur applique, puis enregistre une étape `Edit::Project` annulable. Le ratio de pixel n'est pas rééchantillonné.
 
+## ADR-013 — Mode « attributs » (color clash géré comme sur la machine)
+
+- **Contexte** : sur Spectrum, l'utilisateur veut dessiner sans jamais dépasser une encre et un papier par bloc 8×8, comme sur la machine, plutôt que de voir ses traits refusés (mode strict) ou signalés (mode assisté).
+- **Décision** : un troisième `EditMode::Clash`. La couleur peinte devient l'encre du bloc et recolore les pixels d'encre ; le papier est la couleur dominante du bloc avant le trait ; BRIGHT suit la couleur peinte. La règle est calculée par `sprite_hardware::clash::resolve_attribute_clash` à partir de la frame capturée au début du trait, appliquée pendant le tracé pour l'aperçu et à la fin pour l'enregistrement (fonction idempotente, une seule étape d'historique). Ce mode est choisi par défaut pour les projets Spectrum.
+- **Conséquences** : un trait ne peut plus rendre un bloc non conforme (test de propriété). Le choix « papier = couleur dominante avant le trait » est une heuristique déterministe ; une gestion explicite des attributs par bloc (pipette d'attribut, échange encre/papier) pourra compléter ce mode.
+- **Affichage associé** : les cases du damier de fond prennent la taille des blocs d'attributs du mode (`ModeProfile::attribute_block`, 8×8 sur Spectrum), et un voile alterné optionnel (touche K) marque les blocs par-dessus les pixels.
+
 ## ADR-012 — Chaînes de l'interface
 
 - **Décision provisoire** : les chaînes sont en français, directement dans le code de l'application et des diagnostics. L'extraction vers un catalogue de traduction (par exemple Fluent) est inscrite dans la feuille de route. Les identifiants de code et les codes de diagnostic (`spectrum.attr.colors`…) sont stables et en anglais.

@@ -177,8 +177,11 @@ frame) et le trait en cours. Il garantit :
 
 \fichier{CLAUDE.md} §5 : \enquote{le mode strict refuse l'opération ; le mode
 assisté propose une réparation explicite et annulable}. L'énumération
-\code{EditMode} a deux variantes, \code{Strict} et \code{Assisted}, choisies
-dans le menu \emph{Édition}.
+\code{EditMode} a trois variantes, \code{Strict}, \code{Assisted} et
+\code{Clash}, choisies dans le menu \emph{Édition} ou la liste déroulante de la
+barre supérieure. \code{EditorApp::adapt\_to\_mode} sélectionne \code{Clash}
+(et le voile des blocs) quand le mode cible a des attributs
+(\code{Document::supports\_clash}), \code{Assisted} sinon.
 
 \begin{description}[style=nextline]
   \item[Traits et formes (\code{end\_stroke})] \code{new\_errors(before,
@@ -189,6 +192,16 @@ dans le menu \emph{Édition}.
     mode assisté (ou sans nouvelle erreur), le delta est enregistré et le
     résultat est \code{Committed(Some(avertissement))} ou
     \code{Committed(None)}.
+  \item[Mode attributs (\code{Clash})] \code{Document::apply\_clash} appelle
+    \code{sprite\_hardware::clash::resolve\_attribute\_clash(ctx, before,
+    frame)} avec la frame capturée au début du trait. Le canevas l'invoque
+    après chaque application du pinceau, de la gomme ou de l'aérographe (aperçu
+    immédiat), et \code{end\_stroke} l'invoque une dernière fois avant de
+    calculer le delta ; la fonction étant idempotente, les appels répétés sont
+    sans effet supplémentaire. Le delta enregistré contient donc les pixels
+    peints \emph{et} les pixels recolorés : une seule étape d'historique.
+    \code{replace\_frame} applique la même résolution entre l'ancienne et la
+    nouvelle frame.
   \item[Remplacement d'une frame (\code{replace\_frame})] même règle, utilisée
     par les transformations d'une frame, les filtres et la réparation.
   \item[Transformation de toutes les frames (\code{dialogs::commit\_sprite})]

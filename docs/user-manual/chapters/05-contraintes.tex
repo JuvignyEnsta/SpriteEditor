@@ -153,13 +153,16 @@ signalent des données ignorées.
 Les mêmes diagnostics sont produits par la commande
 \lstinline{sprite-cli validate} (section~\ref{sec:cli-validate}).
 
-\section{Modes strict et assisté}
+\section{Modes strict, assisté et attributs}
 \label{sec:strict-assiste}
 
 Le mode d'édition se choisit dans le menu \ui{Édition} (\ui{Mode strict
 (refuse les opérations non conformes)} / \ui{Mode assisté (avertit et propose
-une réparation)}) ou en cliquant sur le bouton \ui{Mode assisté}/\ui{Mode
-strict} de la barre supérieure. Le mode assisté est actif au lancement.
+une réparation)} / \ui{Mode attributs (la couleur peinte devient l'encre du
+bloc 8×8)}) ou dans la liste déroulante de la barre supérieure. Le mode
+attributs n'est proposé que pour les modes à attributs (ZX Spectrum) ; il est
+sélectionné automatiquement à l'ouverture ou à la création d'un projet
+Spectrum, et le mode assisté l'est pour les autres machines.
 
 \begin{figure}[htbp]
   \centering
@@ -179,10 +182,27 @@ strict} de la barre supérieure. Le mode assisté est actif au lancement.
   \item[Mode assisté] l'opération est \textbf{conservée} ; la barre d'état
     affiche \enquote{⚠ Non conforme (mode assisté) : \ldots{} Voir Diagnostics
     > Réparer.} Le projet reste non conforme jusqu'à correction.
+  \item[Mode attributs (color clash)] l'éditeur se comporte comme la machine :
+    un bloc 8×8 n'a qu'une \textbf{encre} et un \textbf{papier}. La couleur
+    peinte devient l'encre du bloc et \textbf{tous les pixels d'encre du bloc
+    prennent cette couleur} ; le papier (couleur la plus fréquente du bloc
+    avant le trait) ne change pas. Peindre avec la couleur du papier conserve
+    l'encre. BRIGHT suit la couleur peinte et s'applique au papier comme à
+    l'encre (le noir est neutre). Le résultat est visible pendant le tracé, le
+    bloc reste toujours conforme, et le trait complet s'annule en une étape
+    (\kbd{Ctrl+Z}). Les pixels transparents ne sont jamais modifiés et les
+    blocs non touchés par le trait restent tels quels.
 \end{description}
 
-Le mode strict s'applique aux outils de dessin, au presse-papiers et aux
-transformations du menu \ui{Image} ; pour le redimensionnement, il refuse les
+\begin{astuce}[Exemple]
+Un bloc a un papier noir et quelques pixels d'encre rouge. Un point vert peint
+dans ce bloc rend vert ce point \emph{et} les pixels rouges : le bloc devient
+noir/vert, exactement ce qu'afficherait le Spectrum après un \texttt{INK 4}
+sur ce bloc.
+\end{astuce}
+
+Les modes strict et attributs s'appliquent aux outils de dessin, au
+presse-papiers et aux transformations du menu \ui{Image} ; pour le redimensionnement, il refuse les
 tailles non permises. Les modifications de palette, l'import PNG et la
 conversion ne sont pas bloqués par le mode strict : leur effet est signalé par
 les diagnostics.

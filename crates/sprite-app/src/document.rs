@@ -10,6 +10,7 @@
 use sprite_core::{
     AnimRef, Edit, Frame, FrameDelta, FrameRef, History, Project, Sprite, SpriteRef,
 };
+use sprite_hardware::clash::{resolve_attribute_clash, supports_clash};
 use sprite_hardware::validate::{Location, Report, validate_frame, validate_project};
 use sprite_hardware::{ColorContext, ModeProfile, Severity, find_mode};
 use std::path::PathBuf;
@@ -21,6 +22,21 @@ pub enum EditMode {
     Strict,
     /// Opération acceptée avec avertissement ; réparation proposée.
     Assisted,
+    /// Comportement des écrans à attributs (Spectrum) : la couleur peinte
+    /// devient l'encre du bloc 8×8 et recolore ses pixels d'encre ; le bloc
+    /// reste toujours conforme (voir `sprite_hardware::clash`).
+    Clash,
+}
+
+impl EditMode {
+    /// Libellé court pour l'interface.
+    pub fn label(self) -> &'static str {
+        match self {
+            EditMode::Strict => "Mode strict",
+            EditMode::Assisted => "Mode assisté",
+            EditMode::Clash => "Mode attributs (color clash)",
+        }
+    }
 }
 
 /// Résultat de la fin d'un trait.
@@ -232,6 +248,7 @@ impl Document {
 
     /// Termine le trait : enregistre le delta ou le refuse en mode strict.
     pub fn end_stroke(&mut self, mode: EditMode) -> StrokeOutcome {
+        self.apply_clash(mode);
         let Some(s) = self.stroke.take() else {
             return StrokeOutcome::Unchanged;
         };
@@ -258,10 +275,15 @@ impl Document {
     }
 
     /// Remplace une frame entière (transformation) avec contrôle strict.
-    pub fn replace_frame(&mut self, at: FrameRef, new: Frame, mode: EditMode) -> StrokeOutcome {
+    pub fn replace_frame(&mut self, at: FrameRef, mut new: Frame, mode: EditMode) -> StrokeOutcome {
         let Ok(before) = self.project.frame(at).cloned() else {
             return StrokeOutcome::Unchanged;
         };
+        if mode == EditMode::Clash
+            && let Some(ctx) = self.color_context()
+        {
+            resolve_attribute_clash(&ctx, &before, &mut new);
+        }
         let Some(delta) = FrameDelta::between(&before, &new) else {
             return StrokeOutcome::Unchanged;
         };
@@ -273,6 +295,34 @@ impl Document {
             Ok(()) => StrokeOutcome::Committed(check),
             Err(e) => StrokeOutcome::Rejected(e),
         }
+    }
+
+    /// Vrai si le mode « attributs » s'applique au mode cible.
+    pub fn supports_clash(&self) -> bool {
+        self.mode().is_some_and(|m| supports_clash(m.constraints))
+    }
+
+    /// En mode [`EditMode::Clash`], applique la règle du color clash au trait
+    /// en cours (aperçu immédiat pendant le dessin ; idempotent). Retourne le
+    /// nombre de pixels recolorés.
+    pub fn apply_clash(&mut self, mode: EditMode) -> usize {
+        if mode != EditMode::Clash {
+            return 0;
+        }
+        let Some(ctx) = self.color_context() else {
+            return 0;
+        };
+        let Some(stroke) = self.stroke.as_ref() else {
+            return 0;
+        };
+        let Ok(frame) = self.project.frame_mut(stroke.at) else {
+            return 0;
+        };
+        let n = resolve_attribute_clash(&ctx, &stroke.before, frame);
+        if n > 0 {
+            self.revision += 1;
+        }
+        n
     }
 
     /// Remplace un sprite (redimensionnement, couleurs propres…).
@@ -382,6 +432,29 @@ mod tests {
         assert!(d.report().has_errors());
         d.undo();
         assert!(!d.report().has_errors());
+    }
+
+    #[test]
+    fn clash_mode_keeps_blocks_conformant() {
+        let mut d = spectrum();
+        paint(&mut d, 0, 2);
+        assert_eq!(
+            d.end_stroke(EditMode::Clash),
+            StrokeOutcome::Committed(None)
+        );
+        paint(&mut d, 1, 4); // vert dans un bloc noir + rouge
+        assert_eq!(
+            d.end_stroke(EditMode::Clash),
+            StrokeOutcome::Committed(None)
+        );
+        assert!(!d.report().has_errors());
+        let f = d.frame().unwrap();
+        // L'ancienne encre rouge est devenue verte.
+        assert_eq!(f.pixels.get(Point::new(0, 0)), Some(4));
+        assert_eq!(f.pixels.get(Point::new(1, 0)), Some(4));
+        // Une seule étape d'historique par trait, annulable.
+        d.undo();
+        assert_eq!(d.frame().unwrap().pixels.get(Point::new(0, 0)), Some(2));
     }
 
     #[test]

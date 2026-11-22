@@ -14,7 +14,7 @@ use sprite_core::{
 };
 use sprite_hardware::model::{ColorModel, PaletteRule, SlotRole, default_fill};
 use sprite_hardware::{Severity, find_mode};
-use sprite_render::{Background, Image, render_frame};
+use sprite_render::{Image, render_frame};
 
 fn checker_swatch(ui: &mut egui::Ui, rect: egui::Rect) {
     let p = ui.painter();
@@ -75,14 +75,19 @@ impl EditorApp {
             };
             ui.label(txt);
             ui.separator();
-            let strict = self.edit_mode == EditMode::Strict;
-            if ui
-                .selectable_label(strict, if strict { "Mode strict" } else { "Mode assisté" })
-                .on_hover_text("Strict : refuse toute opération créant une erreur. Assisté : avertit et propose une réparation.")
-                .clicked()
-            {
-                self.edit_mode = if strict { EditMode::Assisted } else { EditMode::Strict };
-            }
+            let clash = self.doc.supports_clash();
+            egui::ComboBox::from_id_salt("mode-edition")
+                .selected_text(self.edit_mode.label())
+                .show_ui(ui, |ui| {
+                    ui.selectable_value(&mut self.edit_mode, EditMode::Strict, EditMode::Strict.label())
+                        .on_hover_text("Refuse toute opération qui créerait une erreur de conformité.");
+                    ui.selectable_value(&mut self.edit_mode, EditMode::Assisted, EditMode::Assisted.label())
+                        .on_hover_text("Accepte l'opération, avertit et propose une réparation annulable.");
+                    ui.add_enabled_ui(clash, |ui| {
+                        ui.selectable_value(&mut self.edit_mode, EditMode::Clash, EditMode::Clash.label())
+                            .on_hover_text("Comme sur la machine : la couleur peinte devient l'encre du bloc 8×8 et recolore ses pixels d'encre ; le papier reste.");
+                    });
+                });
             ui.separator();
             if ui.button("Importer PNG…").clicked() {
                 self.dialog = Some(Dialog::import(self));
@@ -852,6 +857,32 @@ impl EditorApp {
             ui.add(egui::Slider::new(&mut self.view.zoom, 1..=64));
         });
         ui.checkbox(&mut self.view.checker, "Damier");
+        if self.view.checker {
+            let mut cell = self.checker_cell();
+            ui.horizontal(|ui| {
+                ui.label("Case du damier");
+                if ui
+                    .add(egui::DragValue::new(&mut cell).range(1..=64))
+                    .changed()
+                {
+                    self.view.checker_cell = Some(cell);
+                }
+                if ui
+                    .small_button("auto")
+                    .on_hover_text("Taille des blocs d'attributs du mode (8×8 sur Spectrum)")
+                    .clicked()
+                {
+                    self.view.checker_cell = None;
+                }
+            });
+        }
+        ui.checkbox(
+            &mut self.view.block_overlay,
+            "Damier des blocs d'attributs (K)",
+        )
+        .on_hover_text(
+            "Voile alterné sur les blocs : chaque case ne peut contenir qu'une encre et un papier.",
+        );
         if !self.view.checker {
             ui.horizontal(|ui| {
                 ui.label("Fond");
@@ -960,7 +991,7 @@ impl EditorApp {
         let mode = self.doc.mode()?;
         let cctx = self.doc.color_context()?;
         let img = render_frame(frame, &cctx, mode.transparency);
-        let mut bg = Background::CHECKER.image(img.size);
+        let mut bg = self.checker_background().image(img.size);
         bg.draw(&img, 0, 0, 1.0);
         let Image { size, .. } = bg;
         let color = egui::ColorImage::from_rgba_unmultiplied(

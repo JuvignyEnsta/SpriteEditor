@@ -471,6 +471,17 @@ pub struct ModeProfile {
     pub references: &'static [&'static str],
 }
 
+impl ModeProfile {
+    /// Taille des blocs d'attributs (première contrainte de bloc du mode),
+    /// `None` si le mode n'a pas de contrainte locale de couleur.
+    pub fn attribute_block(&self) -> Option<Size> {
+        self.constraints.first().map(|c| match c {
+            Constraint::SpectrumAttributes => Size::new(8, 8),
+            Constraint::ColorsPerBlock { block, .. } => *block,
+        })
+    }
+}
+
 /// Mode mentionné dans le cahier mais non encore spécifié.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PlannedMode {

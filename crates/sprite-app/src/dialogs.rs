@@ -843,6 +843,7 @@ fn convert_body(app: &mut EditorApp, ui: &mut egui::Ui, st: &mut ConvertState) -
                     Ok(()) => {
                         app.canvas = Default::default();
                         app.thumbs.clear();
+                        app.adapt_to_mode();
                         app.reset_inks();
                         app.notify("Projet converti (Ctrl+Z pour revenir).");
                     }

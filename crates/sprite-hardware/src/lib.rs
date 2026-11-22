@@ -12,6 +12,7 @@
 //! - [`validate`] : validateur produisant des [`validate::Diagnostic`]
 //!   localisés ;
 //! - [`repair`] : réparations explicites proposées en mode assisté ;
+//! - [`clash`] : gestion du color clash comme sur la machine (mode attributs) ;
 //! - [`quantize`] : réduction de couleurs (median cut) ;
 //! - [`convert`] : conversion entre machines/modes avec rapport de pertes.
 //!
@@ -21,6 +22,7 @@
 //! et ne sont **pas** éditables.
 
 pub mod catalog;
+pub mod clash;
 pub mod context;
 pub mod convert;
 pub mod model;

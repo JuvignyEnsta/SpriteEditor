@@ -47,7 +47,7 @@ Mise à jour : 2026-11-22 (jalon 1).
 | # | Exigence (cahier) | Composant | Tests | Statut |
 |---|---|---|---|---|
 | F1 | Choisir sa machine cible | dialogue « Nouveau projet », `catalog` | `catalog::tests::*` | implémenté (GUI), testé (catalogue) |
-| F2 | Dessin zoomé, grille (8×8 par défaut, pas réglable) | `canvas.rs`, `ViewState` | — (GUI ; vérifié manuellement par capture) | implémenté |
+| F2 | Dessin zoomé, grille (8×8 par défaut, pas réglable), damier aligné sur les blocs d'attributs | `canvas.rs`, `ViewState`, `ModeProfile::attribute_block` | `catalog::tests::attribute_blocks` ; rendu vérifié par capture | implémenté |
 | F3 | Droite, ligne brisée, cercle, ellipse, arc, polygone, polygone régulier, forme de pinceau | `sprite-core::tools::shapes`, `brush` | `shapes::tests::*` (dont tests de propriétés), `brush::tests::*` | testé |
 | F4 | Flouter et rendre plus net une zone | `tools::filter` (réindexé) | `filter::tests::*` | testé |
 | F5 | Remplissage de zone | `tools::fill` | `fill::tests::*` | testé |
@@ -70,7 +70,7 @@ Mise à jour : 2026-11-22 (jalon 1).
 | F22 | Utilisation à la souris | canevas (boutons gauche, droit et milieu) | — | implémenté |
 | F23 | Frames affichées en bas de l'écran | timeline à vignettes | — | implémenté |
 | F24 | Visualiser la planche de sprites | export `png-atlas` ; arbre du projet | `atlas::tests::*` | testé ; vue planche intégrée à la GUI à faire |
-| F25 | Respecter ou non le color clash | validateur + mode strict/assisté | `validate::tests::spectrum_*`, `document::tests::strict_mode_rejects_clash_and_assisted_accepts` | testé |
+| F25 | Respecter ou non le color clash | validateur + modes strict/assisté/attributs (`clash.rs` : la couleur peinte devient l'encre du bloc 8×8) | `validate::tests::spectrum_*`, `clash::tests::*` (dont propriété `always_conformant_and_idempotent`), `document::tests::strict_mode_rejects_clash_and_assisted_accepts`, `document::tests::clash_mode_keeps_blocks_conformant` | testé |
 | F26 | Planche PNG + TXT (taille et coordonnée minimale de chaque sprite) | `atlas::to_txt` / `to_json` | `atlas::tests::layout_is_stable_*`, `tests/workflow.rs` | testé |
 | F27 | Fonctions de chargement Rust/C++/Python ; routines assembleur au pixel ou au caractère, avec ou sans masque | — | — | à étudier (jalons 2–3) |
 | F28 | Import PNG (complément du prompt) | `import.rs` | `import::tests::*` | testé |

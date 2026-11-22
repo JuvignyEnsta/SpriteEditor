@@ -196,7 +196,19 @@ assisté}, il est conservé avec un avertissement
   \item \textbf{Défilement} : molette, barres de défilement, ou glisser avec
     le bouton du milieu.
   \item \textbf{Fond} : damier (par défaut) ou couleur unie (décochez
-    \ui{Damier} dans la section \ui{Affichage} pour choisir la couleur).
+    \ui{Damier} dans la section \ui{Affichage} pour choisir la couleur). Les
+    cases du damier ont par défaut la taille des \textbf{blocs d'attributs} du
+    mode : 8×8 pixels sur Spectrum, si bien que chaque case du damier visible
+    à travers les pixels transparents correspond à un bloc qui ne peut avoir
+    qu'une encre et un papier (4 pixels pour les modes sans attributs). Le
+    champ \ui{Case du damier} permet de choisir une autre taille, le bouton
+    \ui{auto} revient à la taille des blocs.
+  \item \textbf{Damier des blocs d'attributs} (\kbd{K}, menu
+    \ui{Affichage} ou section \ui{Affichage}) : un voile assombrit un bloc
+    8×8 sur deux, \emph{par-dessus} les pixels, pour repérer les limites de
+    couleur même sur un sprite entièrement opaque. Activé automatiquement
+    pour un projet Spectrum ; il n'apparaît ni dans le projet ni dans les
+    exports.
 \end{itemize}
 
 \section{Sélection, presse-papiers et déplacement}
