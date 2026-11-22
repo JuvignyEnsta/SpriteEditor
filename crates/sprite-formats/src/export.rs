@@ -22,7 +22,8 @@
 //! `amiga-sprite` (FS-UAE 3.0.3, A500 + Kickstart 1.3, sprites simples et
 //! attachés) ; `atari-planar` et `atari-asm` (Hatari 2.4.1, ST et STE) ;
 //! `next-sprites` et `next-nex` (CSpect 4.5.1) ; `thomson-linear` et
-//! `thomson-asm` (dcmoto 2026.01.14 sous wine, MO5, TO7/70, TO8). Relancer `cargo run -p sprite-verify` après toute
+//! `thomson-asm` (dcmoto 2026.01.14 sous wine, MO5, TO7/70, TO8) ;
+//! `amiga-aga-sprite` (FS-UAE 3.0.3, A1200). Relancer `cargo run -p sprite-verify` après toute
 //! modification de ces encodeurs.
 
 use crate::atlas::{self, AtlasOptions};
@@ -198,6 +199,7 @@ static EXPORTERS: &[&dyn Exporter] = &[
     &CpcPlusAsic,
     &CpcPlusCpr,
     &AmigaSprites,
+    &AmigaAgaSprites,
     &crate::codegen::CODE_C,
     &crate::codegen::CODE_RUST,
     &crate::codegen::CODE_PYTHON,
@@ -1215,6 +1217,100 @@ impl Exporter for MsxRom {
 pub static MSX1_ROM: MsxRom = MsxRom(false);
 /// Cartouche MSX2.
 pub static MSX2_ROM: MsxRom = MsxRom(true);
+
+/// Amiga AGA : structures de sprites larges et palette 24 bits.
+pub struct AmigaAgaSprites;
+
+impl Exporter for AmigaAgaSprites {
+    fn id(&self) -> &'static str {
+        "amiga-aga-sprite"
+    }
+    fn name(&self) -> &'static str {
+        "Amiga AGA : structures de sprites 16/32/64 pixels et palette 24 bits"
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::EmulatorVerified
+    }
+    fn description(&self) -> &'static str {
+        "Une structure par frame (paire pair puis impair en mode attaché), à placer en mémoire Chip alignée \
+         sur l'unité de lecture u = largeur/8 octets (2, 4 ou 8) : ligne de contrôle de 2 unités (SPRxPOS au \
+         début de la 1re, SPRxCTL au début de la 2e, autres mots à 0 ; HSTART sur 11 bits en unités de \
+         35 ns, VSTART/VSTOP sur 10 bits : bits SV9/EV9/SH1/SH0 de SPRxCTL), puis par ligne une unité \
+         SPRxDATA et une unité SPRxDATB, enfin deux unités nulles. FMODE bits 3–2 : 00 (16), 01 (32), \
+         11 (64). Fichier .pal : pour chaque entrée, mot des bits forts (BPLCON3.LOCT = 0) puis mot des \
+         bits faibles (LOCT = 1). Registres : ESPRM/OSPRM × 16 + paire × 4 + index (17–19 avec BPLCON4 = \
+         $0011) ; attaché : OSPRM × 16 + index. Vérifié dans FS-UAE 3.0.3 (A1200 : 16, 32, 64 pixels, attaché \
+         64, BPLCON4 $0011/$0022/$0033, couleurs 24 bits)."
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        machine == "amiga-aga" && sprite_hardware::profiles::amiga::aga::layout(mode).is_some()
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        let (width, attached) = sprite_hardware::profiles::amiga::aga::layout(ctx.mode.id)
+            .ok_or_else(|| FormatError::Unsupported("mode AGA inconnu".into()))?;
+        let frames = scoped_frames(ctx.project, &ctx.sprites);
+        let mut bytes = Vec::new();
+        let mut sizes = Vec::new();
+        for f in &frames {
+            let (h35, v) = (amiga::AGA_DEFAULT_HSTART35, amiga::DEFAULT_VSTART);
+            if attached {
+                let (even, odd) = amiga::encode_attached_aga(f.frame, width, h35, v)?;
+                sizes.push(even.len() + odd.len());
+                bytes.extend(even);
+                bytes.extend(odd);
+            } else {
+                let b = amiga::encode_sprite_aga(f.frame, width, h35, v)?;
+                sizes.push(b.len());
+                bytes.extend(b);
+            }
+        }
+        let fmode = sprite_hardware::profiles::amiga::aga::fmode_sprite_bits(width);
+        let mut manifest = vec![format!(
+            "Largeur {width} pixels : FMODE bits 3–2 = ${fmode:04X} ; unité de lecture {} octets (alignement requis) ; position par défaut HSTART35 = ${:03X}, VSTART = ${:02X}.",
+            width / 8,
+            amiga::AGA_DEFAULT_HSTART35,
+            amiga::DEFAULT_VSTART
+        )];
+        if attached {
+            manifest.push("Sprites attachés : structure du sprite pair (bits 0–1) suivie de celle du sprite impair (bits 2–3, ATTACH).".into());
+        }
+        let mut offset = 0;
+        for (i, (f, n)) in frames.iter().zip(&sizes).enumerate() {
+            manifest.push(format!(
+                "  frame #{i:<3} {:<32} décalage {offset:>6} (0x{offset:04X}), {n} octets",
+                f.label()
+            ));
+            offset += n;
+        }
+        let name = format!("{}.spr", ctx.base);
+        let mut files = vec![OutputFile {
+            name: name.clone(),
+            bytes,
+        }];
+        if let Some(sprite) = ctx
+            .sprites
+            .first()
+            .and_then(|r| ctx.project.sprite(*r).ok())
+        {
+            let cc = ColorContext::for_sprite(ctx.mode, ctx.project, sprite);
+            let codes: Vec<u32> = cc.codes.iter().map(|c| c.0).collect();
+            files.push(OutputFile {
+                name: format!("{}.pal", ctx.base),
+                bytes: amiga::encode_palette_aga(&codes),
+            });
+            manifest.push(format!(
+                "Palette (premier sprite) : .pal, {} entrées × 2 mots (forts, faibles) ; entrée i → registre {} + i avec BPLCON4 = $0011.",
+                codes.len(),
+                16
+            ));
+        }
+        Ok(ExportOutput {
+            files,
+            manifest,
+            records: vec![(name, offsets(sizes))],
+        })
+    }
+}
 
 /// Format, cible et réglages TO8 d'un mode Thomson.
 fn thomson_setup(

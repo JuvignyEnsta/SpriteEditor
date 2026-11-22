@@ -293,6 +293,35 @@ transparents prennent les couleurs du nouvel octet couleur (limite
 matérielle) ; un groupe à une seule couleur garde la couleur de fond de
 l'écran.
 
+### [amiga-aga] Amiga AGA — sprites matériels larges (jalon 4)
+
+| Point | Valeur retenue | Confiance |
+|---|---|---|
+| Largeur | `FMODE` (`$DFF1FC`) bits 3–2 : `00` 16 px, `01` 32 px, `11` 64 px ; `10` non exporté (WinUAE n'y lit que le premier mot de chaque long mot) | haute (16/32/64 vérifiés) |
+| Structure | unité de lecture DMA de W/8 octets ; ligne de contrôle de 2 unités : `SPRxPOS` au début de la 1re, `SPRxCTL` au début de la 2e, autres mots ignorés (écrits à 0) ; par ligne une unité DATA (bit 0) puis une unité DATB (bit 1), bit de poids fort = pixel de gauche ; fin : 2 unités nulles ; alignement sur W/8 octets | haute (vérifiée) |
+| `SPRxCTL` | bit 7 ATT, 6 SV9, 5 EV9, 4 SH1, 3 SH0, 2 SV8, 1 EV8, 0 SH2 ; HSTART sur 11 bits en unités de 35 ns (`$200` = bord gauche de la fenêtre standard), VSTART/VSTOP sur 10 bits | haute (bits SH2/SV8/EV8 vérifiés ; SH1/SH0, SV9/EV9 d'après les sources) |
+| Couleurs | `BPLCON4` (`$DFF10C`) : ESPRM (bits 7–4) pour les sprites pairs, OSPRM (bits 3–0) pour les impairs et toutes les paires attachées ; registre = banque × 16 + paire × 4 + index (simple), banque × 16 + index (attaché) ; défaut `$0011` = registres OCS | haute (`$0011`, `$0022`, `$0033` vérifiés) |
+| Palette | 256 registres de 24 bits ; `BPLCON3` (`$DFF106`) bits 15–13 = banque de 32 registres, bit 9 LOCT ; écrire les 4 bits forts (LOCT = 0, recopiés dans les bits faibles) puis les 4 bits faibles (LOCT = 1) | haute (vérifiée, banques 0 et 1) |
+| Résolution | `BPLCON3` SPRES (bits 7–6) : `00` comportement ECS, `01` 140 ns, `10` 70 ns, `11` 35 ns ; l'éditeur suppose 140 ns (pixel basse résolution) | haute (sources) ; seul `00` vérifié |
+
+Sources : *Specification for the Advanced Amiga (AA) Chip Set* (Commodore,
+retapée par C18) <https://github.com/rkrajnc/minimig-mist/tree/master/doc/amiga/aga>,
+WinUAE `custom.cpp`/`drawing.cpp` <https://github.com/tonioni/WinUAE>, moteurs
+Tornado <https://github.com/flynn-nrg/tornado-amiga> et ACE
+<https://github.com/AmigaPorts/ACE> ; documents de démoscène (« AGA by Randy
+of Comax », Howtocode AGA) consultés mais contredits sur plusieurs points.
+
+**Désaccords** : CTL recopié dans le mot faible de la ligne de contrôle
+(Randy : obligatoire ; WinUAE, Tornado, ACE : ignoré) — écrit à 0, vérifié ;
+alignement 64 px (Randy : 16 octets ; spec AA, WinUAE : 8) — 8 octets,
+vérifié ; ESPRM/OSPRM inversés et numéros décalés dans Howtocode — contredit
+par la spec AA et WinUAE, et par l'émulateur.
+
+Décision : six modes `amiga-aga/hw-sprite-{16,32,64}` et
+`hw-sprite-attached-{16,32,64}` (largeur commune à tous les sprites, comme
+`FMODE`), palette 24 bits. SSCAN2, SPRES ≠ `00` et positions sous-pixel ne
+sont pas exposés dans l'éditeur.
+
 ### [atari-st] Atari ST / STE — sprites logiciels en bitplans (jalon 4)
 
 | Point | Valeur retenue | Confiance |
@@ -359,6 +388,7 @@ rapport : `target/verify/<cible>/`. Résultats du **2026-11-22** :
 | `sam-linear` + `sam_draw_masked` (`sam-asm`) | SimCoupe 1.2.15 | fichier `.sbt` (sjasmplus `OUTPUT`) chargé en `&8000` : CLUT, écran MODE 4 en page 4, sprite masqué 16×16 en trois positions (coin, milieu, bord droit) ; touche F7 (`SaveSSX`, XTest) : écran brut + CLUT | **0 octet différent** sur 24 576 + 16 octets |
 | `atari-planar` + `st_draw_masked` (`atari-asm`) | Hatari 2.4.1 (machine ST, TOS 1.02 fournie par l'utilisateur) | programme GEMDOS (vasm `-Ftos`) dans le dossier `AUTO` d'une disquette FAT12 de 720 Ko générée par l'outil (TOS 1.02 ne gère pas le disque dur émulé) ; résolution et palette par XBIOS, fond de bitplans, sprite 32×16 masqué en (0, 0), (37, 21), (270, 180) en basse résolution et (0, 0), (37, 21), (590, 180) en moyenne ; capture par la console `hconsole` (`screenshot`, 640×400) | **0 pixel différent** en basse et moyenne résolution (ST) ; **STE** (machine STE, TOS 2.06 fournie par l'utilisateur, palette à niveaux impairs, comparaison RVB à ± 4) : **0 pixel différent** |
 | `next-sprites` + exemple `next-nex` | CSpect 4.5.1 sous mono (`-w1 -zxnext -nodelay -sound -tv`) | `.nex` (sjasmplus `SAVENEX`) : palette différente de la palette par défaut (8 bits) ou placée à l'offset 2 (4 bits), deux motifs, quatre sprites dont un recouvrement et un à x = 272 (bit X8) ; activation de la fenêtre puis F5 (XTest), capture 640×512 | **0 pixel différent** sur l'écran ULA 256×192, en 8 et en 4 bits |
+| `amiga-aga-sprite` (16, 32, 64 px, attaché 64) | FS-UAE 3.0.3 (A1200, Kickstart 40.063 fournie par l'utilisateur) | bloc d'amorçage chargeant la suite de la disquette (`DoIO`, `CMD_READ`) ; Copper : `FMODE` $0/$4/$C, `BPLCON4` $0011, $0033, $0022, couleurs 24 bits par `BPLCON3` (banques 0 et 1, LOCT) ; structures telles qu'exportées et mots de contrôle réécrits ; capture dans Xephyr | **0 pixel différent** (comparaison RVB ± 3) dans les quatre cas |
 | `thomson-linear` + routine 6809 (`thomson-asm`) | dcmoto 2026.01.14 sous wine (préfixe jetable), dans un serveur **Xephyr** dédié | cartouche MEMO5/MEMO7 (vasm `vasm6809_oldstyle`) : fond des deux banques, palette et mode TO8, sprite masqué en trois positions ; dcmoto piloté **à la souris seulement** (menus Paramètres, Supports amovibles, Démarrage à froid) ; capture de l'écran Xephyr | **0 pixel différent** sur MO5, TO7/70, TO8 attributs, bitmap 4 et bitmap 16 ; **TO7 8 couleurs non vérifié** (démarrage par touche du menu) |
 | `amiga-sprite` (simple et attaché) | FS-UAE 3.0.3 (A500, Kickstart 1.3, sans mémoire lente) | bloc d'amorçage ADF (vasm 68000) : `AllocMem` Chip, liste Copper, 1 bitplan avec deux repères (mesure de l'échelle), structures en (0, 0) **telles qu'exportées** et avec mots de contrôle réécrits en (37, 21) et (250, 200) (bits H0, HSTART[8], VSTOP[8]) ; capture X11 | **0 pixel différent** sur 320×256 dans les deux modes |
 
@@ -544,6 +574,9 @@ du TO8 restent prévus.
 
 ### Amiga OCS/ECS/AGA — confiance haute
 
+Les sprites AGA (16/32/64 pixels, palette 24 bits) sont implémentés depuis
+le jalon 4 (voir [amiga-aga]) ; bitplans AGA, HAM8 et SPRES restent prévus.
+
 > Sprites matériels implémentés au jalon 2 (voir les sections détaillées
 > plus haut) ; les autres modes restent prévus.
 
@@ -607,7 +640,7 @@ ST et STE (basse et moyenne résolution) sont implémentés depuis le jalon 4
 | 11 | DAI : 528×240 | non confirmé (528 = mode texte) | consigné |
 | 12 | MCGA : « 256 parmi 16 millions » | parmi 262 144 | consigné |
 | 13 | Next : « 64 ou 128 sprites » | 128 sprites ; 64/128 = motifs | appliqué (`next.rs`) |
-| 14 | Amiga ECS : sprites « dépendent résolution écran » | résolution des sprites propre (70 ns en superhires) | consigné |
+| 14 | Amiga ECS : sprites « dépendent résolution écran » | résolution des sprites propre (SPRES de BPLCON3, AGA) | consigné ; l'éditeur suppose des pixels de 140 ns |
 
 ## Points non résolus
 

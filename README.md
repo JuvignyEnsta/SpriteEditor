@@ -17,11 +17,12 @@
 | TI-99/4A | sprites matériels 8×8 et 16×16 (même VDP que le MSX1) | idem MSX1 | `msx1-patterns` | validé par tests (vecteurs) ; VDP vérifié via le MSX1, TI-99 non émulé |
 | MSX2 (V9938) | sprites mode 2, 8×8 et 16×16 | une couleur par ligne de sprite, palette 16 parmi 512, 8 par ligne et combinaison OU (bit CC) dans les scènes | `msx2-sprites` (motifs, couleurs, palette), `msx2-rom` | **validé par émulateur** (msxec et openMSX 19.1 ; OU arbitré par openMSX) |
 | Amiga OCS/ECS | sprites matériels 16 pixels de large, simples ou attachés | 3 ou 15 couleurs + transparent parmi 4096 | `amiga-sprite` (structure DMA, paire attachée) | **validé par émulateur** (FS-UAE 3.0.3, A500, Kickstart 1.3) |
+| Amiga AGA | sprites matériels 16, 32 ou 64 pixels, simples ou attachés | 3 ou 15 couleurs + transparent parmi 16,7 millions (24 bits), banques BPLCON4 | `amiga-aga-sprite` (structures larges, palette 24 bits) | **validé par émulateur** (FS-UAE 3.0.3, A1200) |
 | Atari ST / STE | logiciel basse (320×200) et moyenne (640×200) résolution | 16 ou 4 couleurs parmi 512 (ST) ou 4096 (STE), largeur multiple de 16 | `atari-planar` (bitplans + masque, palette), `atari-asm` (routine 68000 + `.prg`) | **validé par émulateur** (Hatari 2.4.1, ST et STE) |
 | ZX Spectrum Next | sprites matériels 16×16 en 8 bits et 4 bits | 256 ou 16 entrées parmi 512 couleurs, index transparent $E3 / 3, 128 sprites, ≥ 100 par ligne (scène) | `next-sprites` (motifs, palette `.nxp`), `next-nex` (programme d'exemple) | **validé par émulateur** (CSpect 4.5.1) |
 | Thomson MO5, TO7, TO7/70, TO8 | logiciel 320×200 attributs 8×1 ; TO8 : aussi bitmap 4 (320×200) et bitmap 16 (160×200) | 2 couleurs par groupe 8×1 parmi 16 (8 sur TO7) ; TO8 : 4 ou 16 couleurs parmi 4096 (EF9369) | `thomson-linear` (banques forme/couleur + masque, palette TO8), `thomson-asm` (routine 6809 + cartouche) | **validé par émulateur** (dcmoto 2026.01.14) sauf TO7 8 couleurs (vecteurs) |
 | SAM Coupé | logiciel MODE 4 (256×192) | 16 couleurs parmi 128, masque, largeur paire | `sam-linear` (+ masque, CLUT), `sam-asm` (routine Z80 + `.sbt`) | **validé par émulateur** (SimCoupe 1.2.15) |
-| 10 autres familles | — | — | — | **prévues** (catalogue, non éditables) |
+| 9 autres familles | — | — | — | **prévues** (catalogue, non éditables) |
 
 Toutes les machines éditables disposent aussi de l'export générique `png-atlas` (planche PNG, métadonnées TXT et JSON) et des **générateurs de code** `code-c`, `code-rust` et `code-python` : données natives plus fonction d'accès `frame(i)`, dont la compilation est vérifiée par les tests.
 
@@ -81,7 +82,7 @@ sprite-cli matrix --format markdown --output docs/hardware/support-matrix.md
 
 ```bash
 cargo run -p sprite-verify -- all
-# ou une cible : spectrum, c64, cpc, cpcplus, msx1, msx2, msx2-or, sam, amiga, atari, next, thomson
+# ou une cible : spectrum, c64, cpc, cpcplus, msx1, msx2, msx2-or, sam, amiga, aga, atari, next, thomson
 ```
 
 Prérequis : session graphique X11, ImageMagick (`import`), `xwininfo`,
@@ -140,7 +141,7 @@ Les icônes de la barre d'outils proviennent de `imgs/icons.png`.
 
 ## Limites connues
 
-- 16 familles sont éditables ; les 10 autres familles du cahier sont cataloguées avec le statut « prévue ». SAM Coupé : MODE 4 seulement.
+- 17 familles sont éditables ; les 9 autres familles du cahier sont cataloguées avec le statut « prévue ». SAM Coupé : MODE 4 seulement.
 - Non gérés : décalage EC des sprites MSX2, pose automatique du bit CC dans l'export d'une scène (le manifeste indique les plans), réutilisation verticale des canaux Amiga, modes logiciels CPC Plus, MSX2 et Amiga.
 - Routines assembleur Z80 (Spectrum, CPC, SAM Coupé) et cartouches d'exemple (CPC Plus, MSX1, MSX2) ; pas encore de programme d'exemple 68000 pour l'Amiga côté utilisateur (celui de `sprite-verify` est interne).
 - Vérification en émulateur : tous les exports natifs rétro sauf `zx-scr` et le TI-99/4A (non émulé) ; aucun export n'est validé sur matériel réel. La règle OU du MSX2 suit openMSX (msxec diverge, voir `verification.md`).

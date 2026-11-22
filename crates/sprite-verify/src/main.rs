@@ -14,6 +14,7 @@
 //! - `sam` : `sam-linear`/`sam-asm`, SimCoupe (écran brut `SaveSSX`) ;
 //! - `amiga` : `amiga-sprite` simple et attaché, FS-UAE (bloc d'amorçage
 //!   ADF assemblé par vasm) ;
+//! - `aga` : `amiga-aga-sprite` 16/32/64 pixels, FS-UAE (A1200) ;
 //! - `atari` : `atari-planar`/`atari-asm`, Hatari (disquette `AUTO`,
 //!   console `hconsole`) ;
 //! - `next` : `next-sprites`/`next-nex`, CSpect sous mono ;
@@ -28,6 +29,7 @@
 //! `target/verify/<cible>/`. Code de sortie 0 si toutes les vérifications
 //! demandées réussissent.
 
+mod aga;
 mod amiga;
 mod atari;
 mod c64;
@@ -133,6 +135,13 @@ fn main() -> ExitCode {
             details: vec![format!("erreur : {e}")],
         }));
     }
+    if what == "aga" || what == "all" {
+        results.push(aga::run().unwrap_or_else(|e| Outcome {
+            name: "aga",
+            ok: false,
+            details: vec![format!("erreur : {e}")],
+        }));
+    }
     if what == "atari" || what == "all" {
         results.push(atari::run().unwrap_or_else(|e| Outcome {
             name: "atari",
@@ -164,7 +173,7 @@ fn main() -> ExitCode {
     capture::shutdown();
     if results.is_empty() {
         eprintln!(
-            "usage : sprite-verify [spectrum|c64|cpc|cpcplus|msx1|msx2|msx2-or|sam|amiga|atari|next|thomson|all]"
+            "usage : sprite-verify [spectrum|c64|cpc|cpcplus|msx1|msx2|msx2-or|sam|amiga|aga|atari|next|thomson|all]"
         );
         return ExitCode::from(2);
     }

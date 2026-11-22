@@ -125,6 +125,11 @@ Format court : contexte, décision, conséquences. Les décisions sont réversib
 - **Cartouches** : le code d'une cartouche TO est en `$0000` ; vasm choisit l'adressage direct pour les étiquettes sous `$0100`, or le moniteur TO ne laisse pas DP à 0. Les appels du programme d'exemple forcent l'adressage étendu (`jsr >étiquette`) — défaut trouvé par la vérification en émulateur.
 - **Vérification** : dcmoto (Windows) n'a pas de ligne de commande ; il est piloté à la souris dans un serveur X imbriqué Xephyr dédié, avec un préfixe wine jetable : aucun événement n'atteint le bureau de l'utilisateur et aucune fenêtre ne peut prendre le focus. Le clavier simulé n'atteint pas wine dans Xephyr : le TO7 d'origine (démarrage par une touche du menu) reste « validé par tests ».
 
+## ADR-025 — Amiga AGA : un mode par largeur, vérification avec chargement disque
+
+- **Décision** : la largeur des sprites (`FMODE`) est globale ; elle est donc une propriété du mode (`hw-sprite-16/32/64`, simple ou attaché) et non du sprite. Le code `FMODE = 10` (32 px en page mode) est exclu : WinUAE n'y lit que le premier mot de chaque long mot. La position par défaut garde le bord gauche de la fenêtre standard (`HSTART35 = $200`).
+- **Vérification** : une structure de 64 pixels attachée dépasse les 1024 octets d'un bloc d'amorçage ; le bloc AGA lit donc ses données dans les secteurs suivants (`trackdisk`, `CMD_READ` par `DoIO`) avant de prendre le contrôle. Les cas éprouvent `BPLCON4` hors valeur par défaut et l'écriture 24 bits (bits forts puis LOCT) en banques 0 et 1.
+
 ## ADR-012 — Chaînes de l'interface
 
 - **Décision provisoire** : les chaînes sont en français, directement dans le code de l'application et des diagnostics. L'extraction vers un catalogue de traduction (par exemple Fluent) est inscrite dans la feuille de route. Les identifiants de code et les codes de diagnostic (`spectrum.attr.colors`…) sont stables et en anglais.

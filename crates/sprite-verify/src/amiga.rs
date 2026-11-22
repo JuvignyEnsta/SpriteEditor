@@ -49,7 +49,7 @@ const CHIP_SIZE: u32 = 16384;
 
 /// Recherche FS-UAE : variable `FSUAE`, puis `fs-uae`, puis
 /// `fsuae.fs-uae` (paquet snap).
-fn find_fsuae() -> Option<String> {
+pub(crate) fn find_fsuae() -> Option<String> {
     if let Ok(p) = std::env::var("FSUAE") {
         return Some(p);
     }
@@ -72,7 +72,7 @@ fn find_kickstart() -> Option<PathBuf> {
 
 /// vasm (syntaxe Motorola) : variable `VASM`, `PATH`, puis
 /// `~/Logiciels/vbcc/bin/vasmm68k_mot`.
-fn find_vasm() -> Option<String> {
+pub(crate) fn find_vasm() -> Option<String> {
     if let Ok(p) = std::env::var("VASM") {
         return Some(p);
     }
@@ -255,7 +255,7 @@ blob:
 
 /// Somme de contrôle d'un bloc d'amorçage (addition 32 bits avec report
 /// de retenue, puis complément), placée à l'octet 4.
-fn bootblock_checksum(block: &mut [u8; 1024]) {
+pub(crate) fn bootblock_checksum(block: &mut [u8; 1024]) {
     block[4..8].fill(0);
     let mut sum: u32 = 0;
     for c in block.chunks_exact(4) {

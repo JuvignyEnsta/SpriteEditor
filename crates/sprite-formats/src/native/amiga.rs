@@ -154,10 +154,191 @@ pub fn decode_sprite(bytes: &[u8]) -> Result<(u16, Vec<u32>), FormatError> {
     Ok((height, out))
 }
 
+/// Mots de contrôle AGA : `hstart35` en unités de 35 ns (11 bits ; 4 par
+/// pixel basse résolution, `$200` = bord gauche de la fenêtre standard),
+/// `vstart` sur 10 bits, `vstop = vstart + hauteur`.
+///
+/// `SPRxPOS` = `SV7–SV0 << 8 | SH10–SH3` ; `SPRxCTL` = `EV7–EV0 << 8 | ATT
+/// (0) | SV9 << 6 | EV9 << 5 | SH1 << 4 | SH0 << 3 | SV8 << 2 | EV8 << 1 |
+/// SH2`.
+pub fn aga_control_words(hstart35: u16, vstart: u16, height: u16) -> (u16, u16) {
+    let vstop = vstart + height;
+    let pos = (vstart & 0xFF) << 8 | (hstart35 >> 3) & 0xFF;
+    let ctl = (vstop & 0xFF) << 8
+        | ((vstart >> 9) & 1) << 6
+        | ((vstop >> 9) & 1) << 5
+        | ((hstart35 >> 1) & 1) << 4
+        | (hstart35 & 1) << 3
+        | ((vstart >> 8) & 1) << 2
+        | ((vstop >> 8) & 1) << 1
+        | ((hstart35 >> 2) & 1);
+    (pos, ctl)
+}
+
+/// Position AGA par défaut (`$200` en unités de 35 ns, ligne `$2C`).
+pub const AGA_DEFAULT_HSTART35: u16 = DEFAULT_HSTART * 4;
+
+/// Encode une frame en structure de sprite AGA de `width` pixels (16, 32
+/// ou 64), 2 bits par pixel.
+///
+/// Unité de lecture DMA : `u = width / 8` octets. Ligne de contrôle :
+/// `SPRxPOS` au début de la première unité, `SPRxCTL` au début de la
+/// seconde, autres mots à 0 ; puis par ligne une unité `SPRxDATA` (bit 0
+/// de la couleur) et une unité `SPRxDATB` (bit 1), bit de poids fort du
+/// premier octet = pixel de gauche ; fin par deux unités nulles. La
+/// structure doit être placée en mémoire Chip alignée sur `u` octets.
+///
+/// # Erreurs
+/// Largeur différente de `width`, `width` invalide, index > 3.
+pub fn encode_sprite_aga(
+    frame: &Frame,
+    width: u32,
+    hstart35: u16,
+    vstart: u16,
+) -> Result<Vec<u8>, FormatError> {
+    let size = frame.size();
+    if !matches!(width, 16 | 32 | 64) || size.width != width {
+        return Err(FormatError::Unsupported(format!(
+            "sprite AGA de {} pixels de large (16, 32 ou 64 attendus, largeur du mode {width})",
+            size.width
+        )));
+    }
+    let unit = (width / 8) as usize;
+    let (pos, ctl) = aga_control_words(hstart35, vstart, size.height as u16);
+    let mut out = vec![0u8; 2 * unit];
+    out[0..2].copy_from_slice(&pos.to_be_bytes());
+    out[unit..unit + 2].copy_from_slice(&ctl.to_be_bytes());
+    for y in 0..size.height as i32 {
+        let (mut a, mut b) = (vec![0u8; unit], vec![0u8; unit]);
+        for x in 0..width as i32 {
+            let v = frame.pixels.get(Point::new(x, y)).unwrap_or(0);
+            if v > 3 {
+                return Err(FormatError::NotCompliant {
+                    count: 1,
+                    first: format!("pixel ({x}, {y}) : index {v} > 3"),
+                });
+            }
+            let (byte, bit) = ((x / 8) as usize, 0x80u8 >> (x % 8));
+            if v & 1 != 0 {
+                a[byte] |= bit;
+            }
+            if v & 2 != 0 {
+                b[byte] |= bit;
+            }
+        }
+        out.extend(a);
+        out.extend(b);
+    }
+    out.extend(vec![0u8; 2 * unit]);
+    Ok(out)
+}
+
+/// Paire attachée AGA : `(sprite pair, sprite impair)` ; le sprite impair
+/// porte les bits 2–3 et le bit ATTACH (bit 7 de `SPRxCTL`).
+///
+/// # Erreurs
+/// Comme [`encode_sprite_aga`], index > 15.
+pub fn encode_attached_aga(
+    frame: &Frame,
+    width: u32,
+    hstart35: u16,
+    vstart: u16,
+) -> Result<(Vec<u8>, Vec<u8>), FormatError> {
+    let mut low = frame.clone();
+    let mut high = frame.clone();
+    for (i, &v) in frame.pixels.data().iter().enumerate() {
+        if v > 15 {
+            return Err(FormatError::NotCompliant {
+                count: 1,
+                first: format!("pixel {i} : index {v} > 15"),
+            });
+        }
+        low.pixels.data_mut()[i] = v & 3;
+        high.pixels.data_mut()[i] = v >> 2;
+    }
+    let even = encode_sprite_aga(&low, width, hstart35, vstart)?;
+    let mut odd = encode_sprite_aga(&high, width, hstart35, vstart)?;
+    odd[(width / 8) as usize + 1] |= 0x80;
+    Ok((even, odd))
+}
+
+/// Décode une structure AGA : `(hauteur, index par pixel)`.
+///
+/// # Erreurs
+/// Longueur incohérente.
+pub fn decode_sprite_aga(bytes: &[u8], width: u32) -> Result<(u16, Vec<u32>), FormatError> {
+    let unit = (width / 8) as usize;
+    if unit == 0 || bytes.len() < 4 * unit || !bytes.len().is_multiple_of(2 * unit) {
+        return Err(FormatError::Corrupt(format!(
+            "structure AGA de {} octets",
+            bytes.len()
+        )));
+    }
+    let h = bytes.len() / (2 * unit) - 2;
+    let mut out = Vec::with_capacity(h * width as usize);
+    for y in 0..h {
+        let a = &bytes[(1 + y) * 2 * unit..][..unit];
+        let b = &bytes[(1 + y) * 2 * unit + unit..][..unit];
+        for x in 0..width as usize {
+            let bit = 0x80u8 >> (x % 8);
+            out.push(u32::from(a[x / 8] & bit != 0) | u32::from(b[x / 8] & bit != 0) << 1);
+        }
+    }
+    Ok((h as u16, out))
+}
+
+/// Palette AGA : pour chaque entrée, le mot des 4 bits forts
+/// (`R7–4 G7–4 B7–4`, écrit avec `BPLCON3.LOCT = 0`) puis celui des 4 bits
+/// faibles (`R3–0 G3–0 B3–0`, écrit avec `LOCT = 1`), gros-boutistes.
+pub fn encode_palette_aga(codes: &[u32]) -> Vec<u8> {
+    codes
+        .iter()
+        .flat_map(|&c| {
+            let (r, g, b) = (c >> 16 & 0xFF, c >> 8 & 0xFF, c & 0xFF);
+            let hi = ((r >> 4) << 8 | (g >> 4) << 4 | (b >> 4)) as u16;
+            let lo = ((r & 15) << 8 | (g & 15) << 4 | (b & 15)) as u16;
+            [hi.to_be_bytes(), lo.to_be_bytes()].concat()
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use sprite_core::{Raster, Size};
+
+    #[test]
+    fn aga_reference_vectors() {
+        // Contrôle : HSTART35 = $205 (x lores 129, quart 1), VSTART = $12C (ligne 300),
+        // hauteur 2 → VSTOP $12E.
+        let (pos, ctl) = aga_control_words(0x205, 0x12C, 2);
+        assert_eq!(pos, 0x2C40);
+        // EV7-0 = $2E, SV8 = 1 (bit 2), EV8 = 1 (bit 1), SH2 = 1 (bit 0), SH0 = 1 (bit 3).
+        assert_eq!(ctl, 0x2E00 | 1 << 3 | 1 << 2 | 1 << 1 | 1);
+        // Structure 32 pixels, 1 ligne : pixel 0 = 1, pixel 31 = 2, pixel 8 = 3.
+        let mut f = Frame::new(sprite_core::Size::new(32, 1), 0).unwrap();
+        f.pixels.set(Point::new(0, 0), 1);
+        f.pixels.set(Point::new(31, 0), 2);
+        f.pixels.set(Point::new(8, 0), 3);
+        let b = encode_sprite_aga(&f, 32, AGA_DEFAULT_HSTART35, DEFAULT_VSTART).unwrap();
+        assert_eq!(
+            b,
+            vec![
+                0x2C, 0x40, 0, 0, 0x2D, 0x00, 0, 0, // POS, CTL (unités de 4 octets)
+                0x80, 0x80, 0x00, 0x00, // DATA : pixels 0 et 8
+                0x00, 0x80, 0x00, 0x01, // DATB : pixels 8 et 31
+                0, 0, 0, 0, 0, 0, 0, 0, // fin
+            ]
+        );
+        assert_eq!(decode_sprite_aga(&b, 32).unwrap().1[31], 2);
+        let (_, odd) = encode_attached_aga(&f, 32, AGA_DEFAULT_HSTART35, DEFAULT_VSTART).unwrap();
+        assert_eq!(odd[5], 0x80); // ATTACH dans le mot CTL (2ᵉ unité)
+        assert!(encode_sprite_aga(&f, 64, 0, 0).is_err());
+        assert_eq!(
+            encode_palette_aga(&[0x123456]),
+            vec![0x01, 0x35, 0x02, 0x46]
+        );
+    }
 
     #[test]
     fn reference_vector() {
