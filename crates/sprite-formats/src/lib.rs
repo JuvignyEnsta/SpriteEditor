@@ -10,7 +10,9 @@
 //!   natifs, uniquement pour les modes vérifiés, refusés si le projet n'est
 //!   pas conforme.
 
+pub mod asm;
 pub mod atlas;
+pub mod codegen;
 pub mod error;
 pub mod export;
 pub mod import;

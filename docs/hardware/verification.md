@@ -143,6 +143,93 @@ d'une tuile.
 Palette d'affichage : valeurs approchées couramment publiées pour le
 TMS9918A (variantes selon la source vidéo).
 
+### [tms9918] TI-99/4A — sprites matériels (jalon 2)
+
+- Même VDP TMS9918A/9929A que le MSX1 : 32 sprites, 4 par ligne (le 5ᵉ
+  positionne 5S et son numéro), 8×8 ou 16×16, motif 16×16 en quatre blocs
+  haut-gauche, bas-gauche, haut-droit, bas-droit (noms multiples de 4),
+  agrandissement ×2 séparé, couleur 0 transparente. Profil `ti99/hw-sprite`
+  identique à `msx1/hw-sprite`, export `msx1-patterns` commun.
+- Piège documentaire : les documents TI numérotent les bits du poids fort
+  (bit 0) au poids faible ; « bit 6 » de VR1 (taille) = masque `>02`.
+- Source : TI VDP Programmer's Guide, §7 et §9
+  <https://map.grauw.nl/resources/video/ti-vdp-programmers-guide.pdf>. Confiance haute.
+
+### [v9938] MSX2 — sprites en mode 2 (jalon 2)
+
+| Point | Valeur retenue | Confiance |
+|---|---|---|
+| Nombre / par ligne | 32 sprites, 8 par ligne (le 9ᵉ positionne S#0 bit 6) | haute |
+| Couleurs | table de 16 octets par sprite, une couleur par ligne : bit 7 EC, bit 6 CC, bit 5 IC, bit 4 = 0, bits 3–0 couleur ; table placée 512 octets avant la table d'attributs | haute |
+| 8×8 | seuls les octets 0–7 de la table sont lus (déduit du code d'openMSX, non écrit dans les documents) | moyenne |
+| Transparence | code 0 transparent tant que TP (R#8 bit 5) = 0 | haute |
+| Motifs | même disposition que le TMS9918 (HG, BG, HD, BD) | haute |
+| Palette | 16 entrées × 9 bits ; écriture : R#16 = n° d'entrée, puis deux octets sur le port #9A : `0 R2 R1 R0 0 B2 B1 B0` puis `0 0 0 0 0 G2 G1 G0` (auto-incrément) | haute |
+| Palette par défaut | valeurs du MSX2 Technical Handbook (0,0,0), (0,0,0), (1,6,1), (3,7,3)… | haute |
+
+Sources : V9938 Technical Data Book <http://map.grauw.nl/resources/video/v9938/v9938.xhtml>,
+MSX2 Technical Handbook ch. 4 <https://raw.githubusercontent.com/Konamiman/MSX2-Technical-Handbook/master/md/Chapter4a.md>,
+code d'openMSX (`SpriteConverter.hh`).
+
+Non géré : combinaison OU des couleurs (CC), décalage EC.
+
+### [cpc-asic] Amstrad CPC Plus / GX4000 — sprites de l'ASIC (jalon 2)
+
+| Point | Valeur retenue | Confiance |
+|---|---|---|
+| Données | sprite n en `&4000 + &100·n`, un pixel par octet (quartet bas), 16 octets par ligne, 16 lignes ; valeur 0 transparente | haute |
+| Palette des sprites | couleurs 1–15 en `&6422–&643F`, 2 octets : adresse paire `RRRR BBBB`, impaire `0000 GGGG` (exemple de la spécification : `&0F00` = vert) | haute |
+| Position | X, Y sur 16 bits petit-boutistes en `&6000 + 8n` (+0/+1, +2/+3), complément à deux | haute |
+| Agrandissement | `&6004 + 8n` : bits 3–2 X, bits 1–0 Y ; 00 caché, 01 ×1, 10 ×2, 11 ×4 ; registre en écriture seule, à écrire en dernier | haute |
+| Limite par ligne | **aucune limite documentée** ; priorité bordure > sprite 0 … sprite 15 > écran | moyenne |
+| Prérequis | ASIC déverrouillé et page des registres connectée (RMR2) | haute |
+
+Source : Arnold V Specs Revised <https://oldwiki.cpcwiki.eu/index.php/Arnold_V_Specs_Revised>
+et version 1.5 d'origine.
+
+Décision : trois modes `hw-sprite-x1/x2/x4` (agrandissement horizontal, Y ×1),
+données identiques, registre `&05`, `&09`, `&0D` indiqué dans le manifeste.
+La palette des sprites est partagée par les 16 sprites (rôles « partagée »).
+
+### [amiga-hrm] Amiga OCS/ECS — sprites matériels (jalon 2)
+
+| Point | Valeur retenue | Confiance |
+|---|---|---|
+| `SPRxPOS` | `VSTART[7:0] << 8 | HSTART[8:1]` | haute |
+| `SPRxCTL` | `VSTOP[7:0] << 8`, bit 7 ATTACH (sprites impairs), bit 2 `VSTART[8]`, bit 1 `VSTOP[8]`, bit 0 `HSTART[0]` ; `VSTOP` = ligne après la dernière | haute |
+| Données | par ligne `SPRxDATA` (bit faible de couleur) puis `SPRxDATB` (bit fort), bit 15 = gauche ; fin par deux mots nuls ; gros-boutiste, aligné sur un mot en mémoire Chip | haute |
+| Couleurs | 00 transparent ; 01/10/11 = registres 17–19 (sprites 0–1), 21–23, 25–27, 29–31 | haute |
+| Position par défaut | `VSTART = $2C`, `HSTART = $80` (fenêtre standard `DIWSTRT = $2C81`) | moyenne-haute |
+
+Sources : Hardware Reference Manual (nœuds 00B9, 00BA, 00BB, 00BC, 00C8)
+<https://amigadev.grimore.org/Hardware_Manual_guide/node00BA.html>, exemple
+`sprite_move.asm` du Developer CD 2.1. Attention : un commentaire de
+`struct spriteimage` du RKM inverse l'ordre des mots ; il est contredit par
+le HRM et par son propre exemple.
+
+Non géré : sprites attachés (15 couleurs), réutilisation verticale d'un canal.
+
+## Vérifications en émulateur (jalon 2)
+
+L'outil `sprite-verify` (`cargo run -p sprite-verify -- [spectrum|c64|all]`)
+exécute les exports dans de vrais émulateurs et compare l'écran pixel par
+pixel. Résultats du **2026-11-22** :
+
+| Export | Émulateur | Méthode | Résultat |
+|---|---|---|---|
+| `zx-linear` + routine `zx_draw_masked` (`zx-asm`) | Fuse 1.6.0 (`fuse-sdl`, machine 48K, ROM libre OpenSE) | programme Z80 assemblé par sjasmplus 1.21 en `.sna`, fond rayé, sprite 24×16 masqué en (ligne 16, colonne 2) et (ligne 101, colonne 20) ; capture de la fenêtre X11 ; comparaison des 256×192 pixels avec un modèle indépendant de l'écran | **0 pixel différent** ; couleurs des pixels opaques identiques au dessin |
+| `c64-raw` (haute résolution et multicolore) | VICE 3.7.1 (`x64sc`, palette externe Pepto, filtre CRT désactivé) | `.prg` : `SYS 2061`, chargeur 6502 assemblé à la main, bloc en `$2000` ; `-autostartprgmode 1 -limitcycles -exitscreenshot` | **0 écart** dans les deux modes (24×21 et 12×21 à pixels doubles) |
+
+Ces exports passent au statut « validé par émulateur ». Aucun n'est encore
+« validé sur matériel réel ».
+
+Non vérifié en émulateur : CPC, CPC Plus, MSX1/TI-99, MSX2, Amiga, PC
+(validés par vecteurs). Retro Virtual Machine (installé) couvre CPC, CPC
+Plus, MSX1 et Spectrum mais ne s'automatise pas en ligne de commande (seule
+l'option `-b` de démarrage existe) : une vérification manuelle reste
+possible avec des instantanés générés (prochain jalon). MAME ne dispose pas
+des ROM nécessaires dans cet environnement.
+
 ---
 
 ## Familles prévues (non éditables)
@@ -235,10 +322,16 @@ suivantes ; aucun profil éditable n'en dérive encore.
 
 ### TI-99/4A — confiance haute
 
+> Sprites matériels implémentés au jalon 2 (voir les sections détaillées
+> plus haut) ; les autres modes restent prévus.
+
 - Même VDP TMS9918A que le MSX1 : règles de sprites identiques. Le profil
   `msx1/hw-sprite` sera réutilisé après ajout des formats propres au TI.
 
 ### Amstrad CPC Plus / GX4000 (ASIC) — confiance haute
+
+> Sprites matériels implémentés au jalon 2 (voir les sections détaillées
+> plus haut) ; les autres modes restent prévus.
 
 - 16 sprites 16×16, 4 bits/pixel, valeur 0 transparente → 15 couleurs prises
   dans des registres dédiés (palette 12 bits, 4096 couleurs).
@@ -253,6 +346,9 @@ suivantes ; aucun profil éditable n'en dérive encore.
 - Source : <https://oldwiki.cpcwiki.eu/index.php/Arnold_V_Specs_Revised>.
 
 ### MSX2 (V9938) — confiance haute
+
+> Sprites matériels implémentés au jalon 2 (voir les sections détaillées
+> plus haut) ; les autres modes restent prévus.
 
 - Sprites mode 2 (SCREEN 4–8) : 32 sprites, **8 par ligne** ; table de
   couleurs de 16 octets par sprite (une couleur par ligne : bit 7 EC, bit 6
@@ -283,6 +379,9 @@ suivantes ; aucun profil éditable n'en dérive encore.
 - Source : <https://en.wikipedia.org/wiki/MSX_turbo_R>.
 
 ### Amiga OCS/ECS/AGA — confiance haute
+
+> Sprites matériels implémentés au jalon 2 (voir les sections détaillées
+> plus haut) ; les autres modes restent prévus.
 
 - OCS/ECS : 8 sprites de 16 pixels, hauteur libre, 2 bpp (3 couleurs +
   transparent) ; paires 0/1, 2/3, 4/5, 6/7 partageant les registres 17–19,

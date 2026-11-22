@@ -1,5 +1,5 @@
 # Raccourcis de développement (voir README).
-.PHONY: all build test check fmt clippy doc manuals matrix run clean-manuals
+.PHONY: all build test check fmt clippy doc manuals matrix run clean-manuals verify
 
 all: check
 
@@ -36,3 +36,7 @@ clean-manuals:
 
 run:
 	cargo run --release -p sprite-app
+
+# Vérification des exports dans les émulateurs (session graphique requise).
+verify:
+	cargo run -q -p sprite-verify -- all

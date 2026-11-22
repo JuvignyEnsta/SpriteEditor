@@ -29,6 +29,7 @@ pub mod model;
 pub mod profiles;
 pub mod quantize;
 pub mod repair;
+pub mod scene;
 pub mod validate;
 
 pub use catalog::{find_mode, machines};

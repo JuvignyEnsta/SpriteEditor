@@ -138,6 +138,8 @@ pub struct EditorApp {
     pub selected_diag: Option<usize>,
     /// Fermeture confirmée.
     pub allow_close: bool,
+    /// Fenêtre des scènes.
+    pub scenes: crate::scene_view::SceneState,
 }
 
 /// Action différée nécessitant de confirmer l'abandon des modifications.
@@ -172,6 +174,7 @@ impl EditorApp {
             thumbs: HashMap::new(),
             selected_diag: None,
             allow_close: false,
+            scenes: Default::default(),
         };
         app.reset_inks();
         if let Some(p) = path {
@@ -200,6 +203,10 @@ impl EditorApp {
         self.thumbs.clear();
         self.player = Player::new(Default::default(), Default::default());
         self.selected_diag = None;
+        self.scenes = crate::scene_view::SceneState {
+            open: self.scenes.open,
+            ..Default::default()
+        };
         if self.doc.mode().is_some() {
             let w = self
                 .doc
@@ -367,6 +374,9 @@ impl EditorApp {
         }
         if pressed(sc(Modifiers::COMMAND, Key::V)) {
             self.paste();
+        }
+        if pressed(sc(Modifiers::COMMAND, Key::E)) {
+            self.scenes.open = !self.scenes.open;
         }
         if pressed(sc(Modifiers::COMMAND, Key::A)) {
             self.canvas.selection = self.doc.sprite().map(|s| s.size.rect());
@@ -641,6 +651,15 @@ impl EditorApp {
                     self.view.zoom = self.view.zoom.saturating_sub(1).max(1);
                 }
             });
+            ui.menu_button("Scènes", |ui| {
+                if ui
+                    .button("Scènes et sprites composites…  (Ctrl+E)")
+                    .clicked()
+                {
+                    self.scenes.open = true;
+                    ui.close();
+                }
+            });
             ui.menu_button("Machine", |ui| {
                 if ui
                     .button("Convertir vers une autre machine/mode…")
@@ -758,6 +777,7 @@ impl eframe::App for EditorApp {
             .show(ctx, |ui| self.right_panel(ui));
         egui::CentralPanel::default().show(ctx, |ui| self.canvas_panel(ui));
 
+        self.scene_window(ctx);
         crate::dialogs::show(self, ctx);
     }
 }

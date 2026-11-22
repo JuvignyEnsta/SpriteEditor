@@ -1,0 +1,105 @@
+//! `sprite-verify` — vérification des exports natifs dans de vrais
+//! émulateurs.
+//!
+//! - `spectrum` : export `zx-linear` + routine Z80 `zx_draw_masked`
+//!   assemblée par sjasmplus en instantané `.sna`, exécutée dans **Fuse**
+//!   (`fuse-sdl`) ; l'écran émulé est capturé (fenêtre X11, ImageMagick
+//!   `import`) et comparé pixel par pixel au rendu attendu ;
+//! - `c64` : export `c64-raw` dans un programme `.prg` (chargeur 6502
+//!   assemblé à la main, documenté), exécuté dans **VICE** (`x64sc`) qui
+//!   écrit une capture d'écran à la sortie (`-exitscreenshot`).
+//!
+//! Prérequis : session graphique X11 (les émulateurs ouvrent une fenêtre
+//! quelques secondes), `sjasmplus`, `fuse-sdl` + `spectrum-roms`, `x64sc`
+//! (ROM du C64 installées), ImageMagick (`import`, `xwininfo`).
+//!
+//! Usage : `cargo run -p sprite-verify -- [spectrum|c64|all]`. Les fichiers
+//! (sources, binaires, captures, rapport) sont écrits dans
+//! `target/verify/<machine>/`. Code de sortie 0 si toutes les vérifications
+//! demandées réussissent.
+
+mod c64;
+mod spectrum;
+
+use std::path::{Path, PathBuf};
+use std::process::{Command, ExitCode};
+
+/// Résultat d'une vérification.
+pub struct Outcome {
+    /// Nom.
+    pub name: &'static str,
+    /// Succès.
+    pub ok: bool,
+    /// Détails (rapport texte).
+    pub details: Vec<String>,
+}
+
+/// Répertoire de travail d'une vérification.
+pub fn work_dir(name: &str) -> Result<PathBuf, String> {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../target/verify")
+        .join(name);
+    if dir.exists() {
+        std::fs::remove_dir_all(&dir).map_err(|e| e.to_string())?;
+    }
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    Ok(dir)
+}
+
+/// Vrai si une commande est disponible.
+pub fn has(cmd: &str) -> bool {
+    Command::new("sh")
+        .args(["-c", &format!("command -v {cmd}")])
+        .output()
+        .is_ok_and(|o| o.status.success())
+}
+
+fn main() -> ExitCode {
+    let what = std::env::args().nth(1).unwrap_or_else(|| "all".into());
+    let mut results = Vec::new();
+    if what == "spectrum" || what == "all" {
+        results.push(spectrum::run().unwrap_or_else(|e| Outcome {
+            name: "spectrum",
+            ok: false,
+            details: vec![format!("erreur : {e}")],
+        }));
+    }
+    if what == "c64" || what == "all" {
+        results.push(c64::run().unwrap_or_else(|e| Outcome {
+            name: "c64",
+            ok: false,
+            details: vec![format!("erreur : {e}")],
+        }));
+    }
+    if results.is_empty() {
+        eprintln!("usage : sprite-verify [spectrum|c64|all]");
+        return ExitCode::from(2);
+    }
+    let mut ok = true;
+    for r in &results {
+        println!("== {} : {}", r.name, if r.ok { "RÉUSSI" } else { "ÉCHEC" });
+        for d in &r.details {
+            println!("   {d}");
+        }
+        ok &= r.ok;
+        if let Ok(dir) = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../target/verify")
+            .join(r.name)
+            .canonicalize()
+        {
+            let report = format!(
+                "{} : {}\n{}\n",
+                r.name,
+                if r.ok { "réussi" } else { "échec" },
+                r.details.join("\n")
+            );
+            // Rapport facultatif : un échec d'écriture n'invalide pas le résultat.
+            let _ = std::fs::write(dir.join("rapport.txt"), report);
+        }
+    }
+    if ok {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::from(1)
+    }
+}

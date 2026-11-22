@@ -154,7 +154,9 @@ fn choose_kept(c: Constraint, ctx: &ColorContext, usage: &[(Px, usize)]) -> Vec<
         e.0 += n;
     }
     let max = match c {
-        Constraint::ColorsPerBlock { max, .. } => max as usize,
+        Constraint::ColorsPerBlock { max, .. } | Constraint::ColorsPerSpriteLine { max } => {
+            max as usize
+        }
         Constraint::SpectrumAttributes => 2,
     };
     let mut candidates: Vec<(HwColor, usize, Px)> = by_code

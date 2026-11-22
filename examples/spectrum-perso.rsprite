@@ -1,0 +1,76 @@
+{
+  "format": "retro-sprite-editor/projet",
+  "generator": "sprite-formats 0.1.0",
+  "project": {
+    "machine": "zx-spectrum",
+    "mode": "sw-attr8x8",
+    "name": "perso",
+    "palettes": [
+      {
+        "entries": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "name": "Palette 1"
+      }
+    ],
+    "sheets": [
+      {
+        "name": "Planche 1",
+        "sprites": [
+          {
+            "animations": [
+              {
+                "direction": "Forward",
+                "fps": 8.0,
+                "frames": [
+                  {
+                    "mask": {
+                      "data": "AAAAAAAAAAAAB+AAAB/4AAA//AAAf/4AAP//AAH//4AB//+AA///wAP//8AD///AA///wAP//8AD///AAf//gAH//4AA//8AAH/+AAA//AAAH/gAAAfgAAB//gAAf/4AAH/+AAB//gAAf/4AAH/+AAB//gAAf/4AAH/+AAAAAAA=",
+                      "encoding": "bits",
+                      "height": 32,
+                      "width": 32
+                    },
+                    "pixels": {
+                      "data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAYGBgYGBgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAYGBgYGBgYGBgYAAAAAAAAAAAAAAAAAAAAAAAAAAAAGBgYGBgYGBgYGBgYAAAAAAAAAAAAAAAAAAAAAAAAABgYGBgYGBgYGBgYGBgYAAAAAAAAAAAAAAAAAAAAAAAYGBgYGBgYGBgYGBgYGBgYAAAAAAAAAAAAAAAAAAAAABgYGBgYGBgYGBgYGBgYGBgAAAAAAAAAAAAAAAAAAAAYGBgYAAAAGBgYGAAAABgYGBgAAAAAAAAAAAAAAAAAABgYGBgAAAAYGBgYAAAAGBgYGAAAAAAAAAAAAAAAAAAAGBgYGAAAABgYGBgAAAAYGBgYAAAAAAAAAAAAAAAAAAAYGBgYGBgYGBgYGBgYGBgYGBgAAAAAAAAAAAAAAAAAABgYGBgYGBgYGBgYGBgYGBgYGAAAAAAAAAAAAAAAAAAAGBgYGBgYGBgYGBgYGBgYGBgYAAAAAAAAAAAAAAAAAAAAGBgYGBgYGBgYGBgYGBgYGAAAAAAAAAAAAAAAAAAAAAAYGBgAGBgYGBgYGBgAGBgYAAAAAAAAAAAAAAAAAAAAAAAYGBgAGBgYGBgYABgYGAAAAAAAAAAAAAAAAAAAAAAAAAAYGBgAAAAAAAAYGBgAAAAAAAAAAAAAAAAAAAAAAAAAAAAYGBgYGBgYGBgYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGBgYGBgYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAYGBgYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABgYGBgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACQkJCQkJCQkJCQkJCQkAAAAAAAAAAAAAAAAAAAAAAAAJCQkJCQkJCQkJCQkJCQAAAAAAAAAAAAAAAAAAAAAAAAkJCQkJCQkJCQkJCQkJAAAAAAAAAAAAAAAAAAAAAAAACQkJCQkJCQkJCQkJCQkAAAAAAAAAAAAAAAAAAAAAAAAJCQkJCQkJCQkJCQkJCQAAAAAAAAAAAAAAAAAAAAAAAAkJCQkJCQkJCQkJCQkJAAAAAAAAAAAAAAAAAAAAAAAACQkJCQkJCQkJCQkJCQkAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+                      "encoding": "u8",
+                      "height": 32,
+                      "width": 32
+                    }
+                  }
+                ],
+                "loop_mode": "Loop",
+                "name": "défaut"
+              }
+            ],
+            "name": "perso",
+            "origin": {
+              "x": 0,
+              "y": 0
+            },
+            "palette": 0,
+            "size": {
+              "height": 32,
+              "width": 32
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "version": 1
+}

@@ -1,0 +1,58 @@
+{
+  "format": "retro-sprite-editor/projet",
+  "generator": "sprite-formats 0.1.0",
+  "project": {
+    "machine": "c64",
+    "mode": "hw-multicolor",
+    "name": "c64",
+    "palettes": [
+      {
+        "entries": [
+          0,
+          6,
+          2,
+          7
+        ],
+        "name": "Palette 1"
+      }
+    ],
+    "sheets": [
+      {
+        "name": "Planche 1",
+        "sprites": [
+          {
+            "animations": [
+              {
+                "direction": "Forward",
+                "fps": 8.0,
+                "frames": [
+                  {
+                    "pixels": {
+                      "data": "AAAAAAMDAwMAAAAAAAAAAwMDAwMDAAAAAAADAwEDAwEDAwAAAAADAwEDAwEDAwAAAAADAwMDAwMDAwAAAAADAwICAgIDAwAAAAAAAwMDAwMDAAAAAAAAAAMDAwMAAAAAAAAAAAADAwAAAAAAAAAAAQEBAQEBAAAAAAABAQEBAQEBAQAAAAEBAAEBAQEAAQEAAAEBAAEBAQEAAQEAAAMDAAEBAQEAAwMAAAAAAAICAgIAAAAAAAAAAAIAAAIAAAAAAAAAAAIAAAIAAAAAAAAAAAIAAAIAAAAAAAAAAgIAAAICAAAAAAACAgIAAAICAgAAAAAAAAAAAAAAAAAA",
+                      "encoding": "u8",
+                      "height": 21,
+                      "width": 12
+                    }
+                  }
+                ],
+                "loop_mode": "Loop",
+                "name": "défaut"
+              }
+            ],
+            "name": "c64",
+            "origin": {
+              "x": 0,
+              "y": 0
+            },
+            "palette": 0,
+            "size": {
+              "height": 21,
+              "width": 12
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "version": 1
+}

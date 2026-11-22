@@ -271,6 +271,45 @@ pub fn render_view(
     Ok(img)
 }
 
+/// Rend une scène : fond puis placements du moins prioritaire (dernier) au
+/// plus prioritaire (premier, devant). Les placements invalides sont
+/// ignorés (ils sont signalés par la validation de scène).
+///
+/// # Erreurs
+/// Scène inexistante.
+pub fn render_scene(
+    project: &Project,
+    mode: &'static ModeProfile,
+    scene: usize,
+    background: Background,
+) -> Result<Image, CoreError> {
+    let sc = project
+        .scenes
+        .get(scene)
+        .ok_or_else(|| CoreError::BadReference(format!("scène {scene}")))?;
+    let mut img = background.image(sc.size);
+    for pl in sc.placements.iter().rev() {
+        let Some((_, sprite)) = project.sprite_by_id(pl.sprite) else {
+            continue;
+        };
+        let Some(frame) = sprite
+            .animations
+            .get(pl.anim)
+            .and_then(|a| a.frames.get(pl.frame))
+        else {
+            continue;
+        };
+        let ctx = ColorContext::for_sprite(mode, project, sprite);
+        img.draw(
+            &render_frame(frame, &ctx, mode.transparency),
+            pl.at.x,
+            pl.at.y,
+            1.0,
+        );
+    }
+    Ok(img)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -335,6 +374,35 @@ mod tests {
         // La frame 1 est transparente : on voit le fantôme de la frame 0.
         let c = img.get(2, 2).unwrap();
         assert!(c.r > 0 && c != Rgba8::rgb(255, 255, 0));
+    }
+
+    #[test]
+    fn scene_priority_first_placement_in_front() {
+        let (mut p, mode) = project();
+        let mut b = p.sheets[0].sprites[0].clone();
+        b.id = 0;
+        b.animations[0].frames[0].pixels.fill(2);
+        p.sheets[0].sprites.push(b);
+        p.assign_ids();
+        let mut sc = sprite_core::Scene::new("s", Size::new(8, 4));
+        sc.placements.push(sprite_core::Placement {
+            sprite: 2,
+            anim: 0,
+            frame: 0,
+            at: Point::new(2, 0),
+        });
+        sc.placements.push(sprite_core::Placement {
+            sprite: 1,
+            anim: 0,
+            frame: 0,
+            at: Point::new(0, 0),
+        });
+        p.scenes.push(sc);
+        let img = render_scene(&p, mode, 0, Background::Solid(Rgba8::BLACK)).unwrap();
+        // Encre 2 (fw 20, cyan vif) devant l'encre 1 (jaune vif) sur x 2..3.
+        assert_eq!(img.get(2, 0), Some(Rgba8::rgb(0, 255, 255)));
+        assert_eq!(img.get(1, 0), Some(Rgba8::rgb(255, 255, 0)));
+        assert_eq!(img.get(7, 0), Some(Rgba8::BLACK));
     }
 
     #[test]

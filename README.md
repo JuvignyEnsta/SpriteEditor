@@ -4,20 +4,28 @@
 
 ![Projet ZX Spectrum : blocs en color clash encadrés en rouge et listés dans les diagnostics](docs/user-manual/figures/captures/spectrum-clash.png)
 
-## État actuel (jalon 1)
+## État actuel (jalon 2)
 
 | Machine | Modes éditables | Contraintes vérifiées | Export natif | Statut de l'export |
 |---|---|---|---|---|
 | PC moderne | RGBA 32, RGB 24 + masque, RGB 565 + masque, indexé 256 | quantification, alpha | `pc-raw` (pixels bruts, masque, JASC-PAL) | validé par tests (vecteurs) |
-| ZX Spectrum | logiciel 256×192, attributs 8×8 | 2 couleurs par bloc 8×8, BRIGHT commun, palette fixe | `zx-linear` (masque/graphique + attributs), `zx-scr` | validé par tests (vecteurs) |
-| Commodore 64 | sprites matériels haute résolution 24×21 et multicolores 12×21 | taille imposée, registres partagés et propres | `c64-raw` (blocs de 64 octets) | validé par tests (vecteurs) |
+| ZX Spectrum | logiciel 256×192, attributs 8×8 | 2 couleurs par bloc 8×8, BRIGHT commun, palette fixe | `zx-linear`, `zx-asm` (routine Z80), `zx-scr` | **validé par émulateur** (Fuse 1.6.0) pour `zx-linear` et `zx-asm` |
+| Commodore 64 | sprites matériels haute résolution 24×21 et multicolores 12×21 | taille imposée, registres partagés et propres | `c64-raw` (blocs de 64 octets) | **validé par émulateur** (VICE 3.7.1) |
 | Amstrad CPC | logiciel modes 0, 1 et 2 | 16, 4 ou 2 encres parmi 27, alignement octet | `cpc-linear` (+ masque, palette BASIC) | validé par tests (vecteurs) |
-| MSX1 (TMS9918A) | sprites matériels 8×8 et 16×16 | une couleur par sprite, taille | `msx1-patterns` | validé par tests (vecteurs) |
-| 21 autres familles | — | — | — | **prévues** (catalogue, non éditables) |
+| Amstrad CPC Plus / GX4000 | sprites ASIC 16×16, agrandissement ×1/×2/×4 | 15 couleurs partagées parmi 4096, taille | `cpcplus-asic` (+ palette des sprites) | validé par tests (vecteurs) |
+| MSX1 (TMS9918A) | sprites matériels 8×8 et 16×16 | une couleur par sprite, taille commune, 4 par ligne (scène) | `msx1-patterns` | validé par tests (vecteurs) |
+| TI-99/4A | sprites matériels 8×8 et 16×16 (même VDP que le MSX1) | idem MSX1 | `msx1-patterns` | validé par tests (vecteurs) |
+| MSX2 (V9938) | sprites mode 2, 8×8 et 16×16 | une couleur par ligne de sprite, palette 16 parmi 512, 8 par ligne (scène) | `msx2-sprites` (motifs, couleurs, palette) | validé par tests (vecteurs) |
+| Amiga OCS/ECS | sprites matériels 16 pixels de large | 3 couleurs + transparent parmi 4096 | `amiga-sprite` (structure DMA) | validé par tests (vecteurs) |
+| 17 autres familles | — | — | — | **prévues** (catalogue, non éditables) |
 
-Toutes les machines remplissent l'export générique `png-atlas` : planche PNG, métadonnées TXT et JSON.
+Toutes les machines éditables disposent aussi de l'export générique `png-atlas` (planche PNG, métadonnées TXT et JSON) et des **générateurs de code** `code-c`, `code-rust` et `code-python` : données natives plus fonction d'accès `frame(i)`, dont la compilation est vérifiée par les tests.
 
-« Validé par tests (vecteurs) » signifie que l'encodeur est confronté à des vecteurs de référence calculés à partir de la documentation et à un décodeur inverse. **Aucun export n'a encore été vérifié dans un émulateur ni sur une machine réelle.** Le détail, mode par mode, se trouve dans [`docs/hardware/support-matrix.md`](docs/hardware/support-matrix.md) (fichier généré) ; les sources et les corrections du cahier sont dans [`docs/hardware/verification.md`](docs/hardware/verification.md).
+Les niveaux de vérification :
+- « validé par tests (vecteurs) » : l'encodeur est confronté à des vecteurs de référence calculés à partir de la documentation et à un décodeur inverse ;
+- « validé par émulateur » : l'outil `sprite-verify` exécute l'export dans l'émulateur et compare l'écran pixel par pixel (0 écart obtenu).
+
+**Aucun export n'a encore été vérifié sur une machine réelle.** Le détail, mode par mode, se trouve dans [`docs/hardware/support-matrix.md`](docs/hardware/support-matrix.md) (fichier généré) ; les sources, corrections du cahier et vérifications sont dans [`docs/hardware/verification.md`](docs/hardware/verification.md).
 
 ### Fonctionnalités disponibles
 
@@ -27,6 +35,7 @@ Toutes les machines remplissent l'export générique `png-atlas` : planche PNG, 
 - **Contraintes** : *mode strict* (toute opération qui créerait une erreur est refusée), *mode assisté* (l'opération passe, un avertissement s'affiche et une réparation annulable est proposée) et, pour le Spectrum, *mode attributs* (color clash géré comme sur la machine : la couleur peinte devient l'encre du bloc 8×8, qui garde toujours une seule encre et un seul papier). Les diagnostics sont localisés au sprite, à l'animation, à la frame et au bloc.
 - **Animation** : timeline à vignettes, insertion, duplication, suppression et réordonnancement des frames, lecture et pause, image par image, boucle, ping-pong ou lecture unique, sens inverse, FPS réglable, table lumineuse (*onion skin*).
 - **Affichage** : zoom entier pixel-perfect, ratio de pixel du mode respecté (pixels 2:1 en C64 multicolore et en CPC mode 0), grille réglable (par défaut celle des blocs d'attributs), fond en damier dont les cases ont la taille des blocs d'attributs (8×8 sur Spectrum) ou fond uni, voile en damier des blocs (touche K), coordonnées et valeur du pixel sous le curseur.
+- **Scènes et sprites composites** (menu Scènes, Ctrl+E) : placement de frames sur l'écran de la machine, priorité d'affichage, déplacement à la souris ; vérification du nombre total de sprites, des sprites par ligne de balayage (lignes en surcharge en rouge), de la taille commune et du color clash de l'image assemblée.
 - **Historique** : annuler/rétablir sur 256 étapes (le cahier en exige au moins 32) ; un trait continu compte pour une seule étape.
 - **Conversion** entre machines, avec aperçu des pertes avant confirmation, réparation optionnelle du color clash, et annulation possible.
 - **Import PNG** avec quantification (projection sur la palette, ou nouvelle palette par *median cut*) et découpe en cellules.
@@ -64,6 +73,14 @@ sprite-cli import-png perso.png --machine c64 --mode hw-multicolor --rebuild-pal
 sprite-cli matrix --format markdown --output docs/hardware/support-matrix.md
 ```
 
+### Vérification en émulateur
+
+```bash
+cargo run -p sprite-verify -- all        # ou : spectrum, c64
+```
+
+Prérequis : session graphique, `sjasmplus`, `fuse-sdl` avec le paquet `spectrum-roms`, `x64sc` (VICE, avec les ROM du C64) et ImageMagick. Les émulateurs ouvrent une fenêtre pendant quelques secondes. Résultats et captures : `target/verify/`.
+
 (`sprite-cli` correspond à `cargo run -p sprite-cli --`.)
 
 ## Manuels (LaTeX / TikZ)
@@ -87,6 +104,8 @@ crates/
   sprite-formats/   projet versionné, PNG, atlas et métadonnées, exports natifs, matrice
   sprite-cli/       outil en ligne de commande
   sprite-app/       application egui/eframe
+  sprite-verify/    vérification des exports dans Fuse et VICE (outil)
+examples/           projets d'exemple (.rsprite) : Spectrum, C64, scène MSX1
 docs/
   requirements/traceability.md        exigences → composants → tests → statut
   hardware/verification.md            sources, arbitrages, corrections du cahier
@@ -99,17 +118,17 @@ Les icônes de la barre d'outils proviennent de `imgs/icons.png`.
 
 ## Limites connues
 
-- Seules 5 familles sont éditables ; les 21 autres familles du cahier sont cataloguées avec le statut « prévue ».
-- Pas encore de sprites composites (plusieurs sprites matériels superposés) ni de validation de scène : limites par ligne de balayage, placement non aligné sur la grille des attributs.
-- Pas encore de générateurs de code (Rust, C++, Python) ni de routines assembleur.
-- Exports vérifiés par vecteurs de référence uniquement (pas d'émulateur ni de matériel réel).
+- 9 familles sont éditables ; les 17 autres familles du cahier sont cataloguées avec le statut « prévue ».
+- Non gérés : combinaison OU des sprites MSX2 (bit CC), sprites attachés de l'Amiga (15 couleurs), modes logiciels CPC Plus, MSX2 et Amiga.
+- Routines assembleur : Spectrum seulement (Z80, affichage masqué au caractère près en X et au pixel près en Y).
+- Vérification en émulateur : Spectrum et C64 seulement ; les autres exports sont validés par vecteurs. Aucun export n'est validé sur matériel réel.
 - Interface en français uniquement ; l'extraction des chaînes pour la traduction n'est pas encore faite.
 - Les boîtes de dialogue de fichiers passent par le portail XDG (`rfd`). Sans portail : passez le projet en argument de la ligne de commande pour l'ouvrir, et saisissez les chemins dans les champs texte des dialogues d'import et d'export. « Enregistrer sous » nécessite le portail.
 
 ## Feuille de route
 
-1. **Jalon 2** : CPC Plus (sprites ASIC), MSX2 (sprites mode 2, 8 par ligne), Amiga OCS (sprites matériels), TI-99/4A (réutilisation du TMS9918) ; sprites composites et validation de scène par ligne de balayage ; générateurs de chargeurs Rust/C/Python avec test de compilation.
-2. **Jalon 3** : SAM Coupé, Spectrum Next, Thomson, Oric, Atari ST/STE, Amiga AGA, MCGA/VGA, Archimedes ; encodeur YJK pour MSX2+ ; routines assembleur testées en émulateur ; traduction de l'interface.
+1. **Jalon 2 (fait)** : CPC Plus, MSX2, Amiga OCS, TI-99/4A ; scènes et validation par ligne de balayage ; générateurs Rust/C/Python ; routine Z80 Spectrum ; vérification Fuse et VICE.
+2. **Jalon 3** : instantanés de vérification pour Retro Virtual Machine (CPC, CPC Plus, MSX) et routines Z80 CPC ; OU MSX2 et sprites attachés Amiga ; SAM Coupé, Spectrum Next, Thomson, Oric, Atari ST/STE, Amiga AGA, MCGA/VGA, Archimedes ; encodeur YJK pour MSX2+ ; routines assembleur testées en émulateur ; traduction de l'interface.
 
 ## Licence
 

@@ -15,6 +15,10 @@ use std::collections::BTreeMap;
 /// du sprite.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Sprite {
+    /// Identifiant stable dans le projet (référencé par les scènes). `0` =
+    /// pas encore attribué ; voir [`crate::Project::assign_ids`].
+    #[serde(default)]
+    pub id: u64,
     /// Nom unique dans la planche (recommandé).
     pub name: String,
     /// Taille en pixels logiques.
@@ -43,6 +47,7 @@ impl Sprite {
     /// Taille invalide.
     pub fn new(name: impl Into<String>, size: Size, fill: Px) -> Result<Self, CoreError> {
         Ok(Self {
+            id: 0,
             name: name.into(),
             size,
             origin: Point::default(),

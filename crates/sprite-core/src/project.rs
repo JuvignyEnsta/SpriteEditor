@@ -14,6 +14,7 @@ use crate::error::CoreError;
 use crate::frame::Frame;
 use crate::geom::Size;
 use crate::palette::Palette;
+use crate::scene::Scene;
 use crate::sprite::Sprite;
 use serde::{Deserialize, Serialize};
 
@@ -87,6 +88,10 @@ pub struct Project {
     /// Notes libres de l'auteur.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub notes: String,
+    /// Scènes (compositions de sprites placés), pour vérifier les limites
+    /// matérielles en contexte et construire des sprites composites.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub scenes: Vec<Scene>,
 }
 
 impl Project {
@@ -110,7 +115,7 @@ impl Project {
         size: Size,
         fill: u32,
     ) -> Result<Self, CoreError> {
-        Ok(Self {
+        let mut p = Self {
             name: name.into(),
             machine: machine.into(),
             mode: mode.into(),
@@ -120,7 +125,37 @@ impl Project {
                 sprites: vec![Sprite::new("sprite1", size, fill)?],
             }],
             notes: String::new(),
-        })
+            scenes: Vec::new(),
+        };
+        p.assign_ids();
+        Ok(p)
+    }
+
+    /// Prochain identifiant de sprite libre (> tous les identifiants
+    /// existants).
+    pub fn next_sprite_id(&self) -> u64 {
+        self.sprites().map(|(_, s)| s.id).max().unwrap_or(0) + 1
+    }
+
+    /// Attribue un identifiant unique aux sprites qui n'en ont pas (`0`) ou
+    /// dont l'identifiant est en double (le premier garde le sien).
+    pub fn assign_ids(&mut self) {
+        let mut seen = std::collections::HashSet::new();
+        let mut next = self.next_sprite_id();
+        for sheet in &mut self.sheets {
+            for s in &mut sheet.sprites {
+                if s.id == 0 || !seen.insert(s.id) {
+                    s.id = next;
+                    seen.insert(next);
+                    next += 1;
+                }
+            }
+        }
+    }
+
+    /// Recherche un sprite par identifiant stable.
+    pub fn sprite_by_id(&self, id: u64) -> Option<(SpriteRef, &Sprite)> {
+        self.sprites().find(|(_, s)| s.id == id)
     }
 
     /// Vérifie tous les invariants structurels (indépendants de la machine).

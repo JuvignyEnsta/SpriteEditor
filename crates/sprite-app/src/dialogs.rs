@@ -1239,6 +1239,9 @@ fn mode_info(app: &EditorApp, ui: &mut egui::Ui) {
                     Constraint::SpectrumAttributes => {
                         "attributs 8×8 (encre, papier, BRIGHT commun)".into()
                     }
+                    Constraint::ColorsPerSpriteLine { max } => {
+                        format!("{max} couleur(s) par ligne de sprite")
+                    }
                 })
                 .collect::<Vec<_>>()
                 .join(", "),

@@ -3161,6 +3161,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "sprite-verify"
+version = "0.1.0"
+dependencies = [
+ "sprite-core",
+ "sprite-formats",
+ "sprite-hardware",
+ "sprite-render",
+]
+
+[[package]]
 name = "stable_deref_trait"
 version = "1.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"

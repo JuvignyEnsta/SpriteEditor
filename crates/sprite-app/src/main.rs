@@ -13,12 +13,19 @@ mod dialogs;
 mod document;
 mod icons;
 mod panels;
+mod scene_view;
 mod tools;
 
 use eframe::egui;
 
 fn main() -> eframe::Result<()> {
-    let path = std::env::args().nth(1).map(std::path::PathBuf::from);
+    // Arguments : [fichier.rsprite] [--scenes] (ouvre la fenêtre des scènes).
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let open_scenes = args.iter().any(|a| a == "--scenes");
+    let path = args
+        .iter()
+        .find(|a| !a.starts_with("--"))
+        .map(std::path::PathBuf::from);
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([1400.0, 900.0])
@@ -29,6 +36,10 @@ fn main() -> eframe::Result<()> {
     eframe::run_native(
         "Éditeur de sprites rétro",
         options,
-        Box::new(move |cc| Ok(Box::new(app::EditorApp::new(cc, path)))),
+        Box::new(move |cc| {
+            let mut app = app::EditorApp::new(cc, path);
+            app.scenes.open = open_scenes;
+            Ok(Box::new(app))
+        }),
     )
 }

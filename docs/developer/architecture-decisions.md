@@ -63,6 +63,27 @@ Format court : contexte, décision, conséquences. Les décisions sont réversib
 - **Conséquences** : un trait ne peut plus rendre un bloc non conforme (test de propriété). Le choix « papier = couleur dominante avant le trait » est une heuristique déterministe ; une gestion explicite des attributs par bloc (pipette d'attribut, échange encre/papier) pourra compléter ce mode.
 - **Affichage associé** : les cases du damier de fond prennent la taille des blocs d'attributs du mode (`ModeProfile::attribute_block`, 8×8 sur Spectrum), et un voile alterné optionnel (touche K) marque les blocs par-dessus les pixels.
 
+## ADR-014 — Scènes et identifiants stables de sprites (format v2)
+
+- **Contexte** : les limites matérielles (sprites par ligne, nombre total, color clash entre sprites) ne se vérifient qu'en contexte, et les sprites composites demandent un positionnement relatif.
+- **Décision** : `Project::scenes` contient des `Scene` (taille, liste ordonnée de `Placement` : sprite, animation, frame, position). L'ordre des placements donne la priorité : le placement 0 est devant, comme le sprite matériel 0. Les placements référencent les sprites par un **identifiant stable** `Sprite::id`, et non par un indice. Le format de projet passe en version 2 ; la migration v1 → v2 numérote les sprites et ajoute `scenes: []`.
+- **Validation** : `sprite_hardware::scene::validate_scene` vérifie le nombre total de sprites, les sprites par ligne de balayage (le matériel compte un sprite sur toute sa hauteur, pixels transparents compris), la taille commune, l'alignement et le color clash sur l'image assemblée (écrans à attributs). Les erreurs de scène sont signalées dans le rapport mais **ne bloquent pas** l'export natif des sprites (`Report::data_errors`).
+- **Composite** : une scène sert aussi à assembler un sprite composite ; elle compte ses canaux matériels. La combinaison OU du MSX2 (CC) et les sprites attachés de l'Amiga restent à faire.
+
+## ADR-015 — Contrainte « couleurs par ligne de sprite »
+
+- **Décision** : `Constraint::ColorsPerSpriteLine { max }` (MSX2 mode 2) est distincte des contraintes de blocs de l'écran : elle porte sur chaque ligne d'un sprite. Deux sprites peuvent donc avoir des couleurs différentes sur une même ligne d'écran. `ModeProfile::screen_constraint` et `attribute_block` l'ignorent (pas de damier ni de clash de scène).
+
+## ADR-016 — Générateurs de code adossés aux exports natifs
+
+- **Décision** : les exporteurs `code-c`, `code-rust` et `code-python` exécutent le premier exporteur natif du mode et convertissent chaque fichier binaire en source : `DATA`, `OFFSETS`, `FRAME_COUNT` et `frame(i)`. Les exporteurs natifs publient pour cela le décalage de début de chaque frame (`ExportOutput::records`). Les fichiers texte (BASIC, listes, JASC-PAL) sont recopiés tels quels.
+- **Vérification** : les tests compilent le code produit (C99 avec `-Wall -Wextra -Werror -pedantic`, C++17, Rust avec `-D warnings`) et l'exécutent, ou importent le module Python, puis comparent les octets aux données natives.
+
+## ADR-017 — Vérification en émulateur automatisée
+
+- **Décision** : un crate outil `sprite-verify`, hors des tests par défaut, car il exige une session graphique et des émulateurs. Pour le Spectrum : routine Z80 générée (`sprite_formats::asm`), assemblée par sjasmplus en `.sna`, exécutée dans Fuse et capturée par ImageMagick (`import`). Pour le C64 : `.prg` avec un chargeur 6502 assemblé à la main, exécuté dans VICE avec `-exitscreenshot` et la palette externe Pepto. La comparaison se fait pixel par pixel contre un modèle de l'écran indépendant de l'émulateur.
+- **Conséquences** : les statuts « validé par émulateur » sont attachés à une version d'émulateur et à une date (`verification.md`) ; l'outil doit être relancé après toute modification de ces encodeurs. Retro Virtual Machine n'étant pas automatisable en ligne de commande, il servira à des vérifications manuelles.
+
 ## ADR-012 — Chaînes de l'interface
 
 - **Décision provisoire** : les chaînes sont en français, directement dans le code de l'application et des diagnostics. L'extraction vers un catalogue de traduction (par exemple Fluent) est inscrite dans la feuille de route. Les identifiants de code et les codes de diagnostic (`spectrum.attr.colors`…) sont stables et en anglais.

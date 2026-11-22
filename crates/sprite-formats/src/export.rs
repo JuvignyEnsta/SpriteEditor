@@ -9,10 +9,18 @@
 //!    vérification.
 //!
 //! Les exports sont déterministes (aucune date ni valeur aléatoire).
+//!
+//! Statut « validé par émulateur » : `zx-linear` et `zx-asm` (Fuse 1.6.0),
+//! `c64-raw` (VICE 3.7.1, modes haute résolution et multicolore), vérifiés
+//! par l'outil `sprite-verify` (comparaison pixel par pixel de l'écran
+//! émulé), le 2026-11-22. Relancer `cargo run -p sprite-verify` après toute
+//! modification de ces encodeurs.
 
 use crate::atlas::{self, AtlasOptions};
 use crate::error::FormatError;
-use crate::native::{ScopedFrame, c64, cpc, hex, msx1, pc, sanitize, scoped_frames, spectrum};
+use crate::native::{
+    ScopedFrame, amiga, c64, cpc, cpcplus, hex, msx1, msx2, pc, sanitize, scoped_frames, spectrum,
+};
 use crate::png_io::encode_png;
 use sprite_core::{Project, SpriteRef, Transparency};
 use sprite_hardware::catalog::find_mode;
@@ -102,11 +110,28 @@ pub struct ExportContext<'a> {
 }
 
 /// Contenu produit par un exporteur avant ajout du manifeste.
+#[derive(Debug, Clone, Default)]
 pub struct ExportOutput {
     /// Fichiers.
     pub files: Vec<OutputFile>,
     /// Lignes spécifiques du manifeste (disposition, registres…).
     pub manifest: Vec<String>,
+    /// Index des frames : pour un fichier, décalage de début de chaque frame
+    /// (utilisé par les générateurs de code). Fichier absent = une frame.
+    pub records: Vec<(String, Vec<usize>)>,
+}
+
+/// Décalages de début à partir d'une suite de tailles.
+pub fn offsets(sizes: impl IntoIterator<Item = usize>) -> Vec<usize> {
+    let mut acc = 0;
+    sizes
+        .into_iter()
+        .map(|n| {
+            let start = acc;
+            acc += n;
+            start
+        })
+        .collect()
 }
 
 /// Interface d'un exporteur.
@@ -132,17 +157,27 @@ pub trait Exporter: Sync {
     fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError>;
 }
 
+/// Registre statique des exporteurs (ordre d'affichage).
+static EXPORTERS: &[&dyn Exporter] = &[
+    &PngAtlas,
+    &PcRaw,
+    &SpectrumLinear,
+    &SpectrumScr,
+    &SpectrumAsm,
+    &C64Raw,
+    &CpcLinear,
+    &Msx1Patterns,
+    &Msx2Sprites,
+    &CpcPlusAsic,
+    &AmigaSprites,
+    &crate::codegen::CODE_C,
+    &crate::codegen::CODE_RUST,
+    &crate::codegen::CODE_PYTHON,
+];
+
 /// Tous les exporteurs disponibles.
 pub fn exporters() -> &'static [&'static dyn Exporter] {
-    &[
-        &PngAtlas,
-        &PcRaw,
-        &SpectrumLinear,
-        &SpectrumScr,
-        &C64Raw,
-        &CpcLinear,
-        &Msx1Patterns,
-    ]
+    EXPORTERS
 }
 
 /// Recherche un exporteur.
@@ -183,15 +218,14 @@ pub fn run_export(
         )));
     }
     let report = validate_project(project);
-    if exporter.is_native() && report.has_errors() {
-        let first = report
-            .diagnostics
-            .iter()
-            .find(|d| d.severity == sprite_hardware::Severity::Error)
+    let data_errors: Vec<_> = report.data_errors().collect();
+    if exporter.is_native() && !data_errors.is_empty() {
+        let first = data_errors
+            .first()
             .map(|d| format!("{} ({})", d.message, d.location.describe(Some(project))))
             .unwrap_or_default();
         return Err(FormatError::NotCompliant {
-            count: report.error_count(),
+            count: data_errors.len(),
             first,
         });
     }
@@ -332,6 +366,7 @@ impl Exporter for PngAtlas {
         let img = atlas::render_atlas(&sub, ctx.mode, &l)?;
         let png_name = format!("{}.png", ctx.base);
         Ok(ExportOutput {
+            records: Vec::new(),
             files: vec![
                 OutputFile {
                     name: png_name.clone(),
@@ -398,6 +433,14 @@ impl Exporter for PcRaw {
             pc::PcLayout::Indexed8 => 1,
         };
         let mut manifest = frame_index_lines(&frames, |f| f.frame.size().area() * bpp);
+        let areas: Vec<usize> = frames.iter().map(|f| f.frame.size().area()).collect();
+        let mut records = vec![(
+            format!("{}.{}", ctx.base, layout.extension()),
+            offsets(areas.iter().map(|a| a * bpp)),
+        )];
+        if ctx.mode.transparency == Transparency::Mask {
+            records.push((format!("{}.mask", ctx.base), offsets(areas.iter().copied())));
+        }
         let mut files = vec![OutputFile {
             name: format!("{}.{}", ctx.base, layout.extension()),
             bytes: px,
@@ -422,7 +465,11 @@ impl Exporter for PcRaw {
             });
             manifest.push("Palette : celle du premier sprite exporté.".into());
         }
-        Ok(ExportOutput { files, manifest })
+        Ok(ExportOutput {
+            files,
+            manifest,
+            records,
+        })
     }
 }
 
@@ -453,7 +500,7 @@ impl Exporter for SpectrumLinear {
         "ZX Spectrum : sprite linéaire masque/graphique + attributs"
     }
     fn status(&self) -> ExportStatus {
-        ExportStatus::TestedByVectors
+        ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
         "Par frame : lignes de haut en bas ; pour chaque colonne d'octets, [masque] puis graphique \
@@ -467,6 +514,7 @@ impl Exporter for SpectrumLinear {
         machine == "zx-spectrum" && mode == "sw-attr8x8"
     }
     fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        let mut records = Vec::new();
         let mut files = Vec::new();
         let mut manifest = Vec::new();
         for &sref in &ctx.sprites {
@@ -497,9 +545,15 @@ impl Exporter for SpectrumLinear {
             if let Some(first) = bytes.get(..bytes.len().min(16)) {
                 manifest.push(format!("  premiers octets : {}", hex(first)));
             }
+            let len = spectrum::encoded_len(sprite.size, masked);
+            records.push((name.clone(), offsets(frames.iter().map(|_| len))));
             files.push(OutputFile { name, bytes });
         }
-        Ok(ExportOutput { files, manifest })
+        Ok(ExportOutput {
+            files,
+            manifest,
+            records,
+        })
     }
 }
 
@@ -544,7 +598,11 @@ impl Exporter for SpectrumScr {
             .iter()
             .map(|f| format!("{} : 6912 octets", f.name))
             .collect();
-        Ok(ExportOutput { files, manifest })
+        Ok(ExportOutput {
+            files,
+            manifest,
+            ..Default::default()
+        })
     }
 }
 
@@ -563,7 +621,7 @@ impl Exporter for C64Raw {
         "C64 : blocs de sprites VIC-II (64 octets)"
     }
     fn status(&self) -> ExportStatus {
-        ExportStatus::TestedByVectors
+        ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
         "Un bloc de 64 octets par frame (21 lignes × 3 octets + 1 octet 00), à placer à une adresse \
@@ -598,6 +656,10 @@ impl Exporter for C64Raw {
                 bytes,
             }],
             manifest,
+            records: vec![(
+                format!("{}.spr", ctx.base),
+                offsets(frames.iter().map(|_| c64::BLOCK_SIZE)),
+            )],
         })
     }
 }
@@ -632,6 +694,7 @@ impl Exporter for CpcLinear {
     fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
         let mode = cpc::CpcMode::from_profile(ctx.mode.id)
             .ok_or_else(|| FormatError::Unsupported(ctx.mode.id.into()))?;
+        let mut records = Vec::new();
         let mut files = Vec::new();
         let mut manifest = Vec::new();
         for &sref in &ctx.sprites {
@@ -663,6 +726,7 @@ impl Exporter for CpcLinear {
                 }
             ));
             manifest.extend(frame_index_lines(&frames, |_| per_frame));
+            records.push((name.clone(), offsets(frames.iter().map(|_| per_frame))));
             files.push(OutputFile { name, bytes });
         }
         // Palette du premier sprite.
@@ -701,7 +765,11 @@ impl Exporter for CpcLinear {
                     .into(),
             );
         }
-        Ok(ExportOutput { files, manifest })
+        Ok(ExportOutput {
+            files,
+            manifest,
+            records,
+        })
     }
 }
 
@@ -717,7 +785,7 @@ impl Exporter for Msx1Patterns {
         "msx1-patterns"
     }
     fn name(&self) -> &'static str {
-        "MSX1 : motifs de sprites TMS9918 (table des générateurs)"
+        "TMS9918 (MSX1, TI-99/4A) : motifs de sprites (table des générateurs)"
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::TestedByVectors
@@ -729,14 +797,16 @@ impl Exporter for Msx1Patterns {
          (attribut, octet 3 de la table d'attributs) est listée ci-dessous. Limite : 4 sprites par ligne."
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
-        machine == "msx1" && mode == "hw-sprite"
+        (machine == "msx1" || machine == "ti99") && mode == "hw-sprite"
     }
     fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
         let frames = scoped_frames(ctx.project, &ctx.sprites);
         let mut bytes = Vec::new();
         let mut manifest = Vec::new();
+        let mut sizes = Vec::new();
         for (i, f) in frames.iter().enumerate() {
             let pat = msx1::encode_pattern(f.frame)?;
+            sizes.push(pat.len());
             let pattern_number = bytes.len() / 8;
             let cc = ColorContext::for_sprite(ctx.mode, ctx.project, f.sprite);
             manifest.push(format!(
@@ -752,6 +822,306 @@ impl Exporter for Msx1Patterns {
                 bytes,
             }],
             manifest,
+            records: vec![(format!("{}.pat", ctx.base), offsets(sizes))],
+        })
+    }
+}
+
+/// Routine assembleur Z80 d'affichage masqué + données + exemple.
+pub struct SpectrumAsm;
+
+impl Exporter for SpectrumAsm {
+    fn id(&self) -> &'static str {
+        "zx-asm"
+    }
+    fn name(&self) -> &'static str {
+        "ZX Spectrum : routine Z80 d'affichage masqué (sjasmplus) + données + exemple"
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::EmulatorVerified
+    }
+    fn description(&self) -> &'static str {
+        "zx_draw.asm : routine zx_draw_masked (CPU Z80, syntaxe sjasmplus). Entrée : IX = données \
+         zx-linear masquées d'une frame, B = hauteur, C = largeur en octets, D = ligne 0–191 (au pixel \
+         près), E = colonne 0–31 (au caractère près). Effet : écran = (écran AND masque) OR graphique, \
+         puis attributs (ligne D/8). Détruit AF, BC, DE, HL, IX ; le sprite doit tenir à l'écran. \
+         Fichiers .zxs : données masquées par sprite (toutes les frames). exemple.asm : programme qui \
+         affiche la première frame du premier sprite et produit exemple.sna (sjasmplus exemple.asm). \
+         Vérifié dans Fuse 1.6.0 (sprite-verify)."
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        machine == "zx-spectrum" && mode == "sw-attr8x8"
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        let mut files = vec![OutputFile {
+            name: "zx_draw.asm".into(),
+            bytes: crate::asm::ZX_DRAW_MASKED.as_bytes().to_vec(),
+        }];
+        let mut manifest = vec!["zx_draw.asm : routine zx_draw_masked et zx_scr_addr.".to_owned()];
+        let mut records = Vec::new();
+        let mut example: Option<(String, u8, u8)> = None;
+        for &sref in &ctx.sprites {
+            let sprite = ctx.project.sprite(sref)?;
+            if sprite.size.height > 192 || sprite.size.width > 256 {
+                return Err(FormatError::Unsupported(format!(
+                    "« {} » dépasse l'écran",
+                    sprite.name
+                )));
+            }
+            let cc = ColorContext::for_sprite(ctx.mode, ctx.project, sprite);
+            let frames = scoped_frames(ctx.project, &[sref]);
+            let mut bytes = Vec::new();
+            for f in &frames {
+                // Toujours au format masqué (masque nul si le sprite est opaque).
+                bytes.extend(spectrum::encode_frame(&cc, f.frame, true)?);
+            }
+            let name = format!("{}_{}.zxs", ctx.base, sanitize(&sprite.name));
+            let len = spectrum::encoded_len(sprite.size, true);
+            manifest.push(format!(
+                "{name} : « {} » {}×{}, {} frame(s) de {len} octets (B = {}, C = {})",
+                sprite.name,
+                sprite.size.width,
+                sprite.size.height,
+                frames.len(),
+                sprite.size.height,
+                sprite.size.width / 8
+            ));
+            records.push((name.clone(), offsets(frames.iter().map(|_| len))));
+            if example.is_none() {
+                example = Some((
+                    name.clone(),
+                    (sprite.size.width / 8) as u8,
+                    sprite.size.height as u8,
+                ));
+            }
+            files.push(OutputFile { name, bytes });
+        }
+        if let Some((data, w, h)) = example {
+            // L'exemple n'inclut que la première frame : la routine lit les
+            // données à partir de l'étiquette « sprite ».
+            let program = crate::asm::zx_example_program(&data, "exemple.sna", w, h, &[(64, 8)]);
+            files.push(OutputFile {
+                name: "exemple.asm".into(),
+                bytes: program.into_bytes(),
+            });
+            manifest.push("exemple.asm : affiche la première frame en ligne 64, colonne 8.".into());
+        }
+        Ok(ExportOutput {
+            files,
+            manifest,
+            records,
+        })
+    }
+}
+
+// ---------------------------------------------------------------------------
+// MSX2
+// ---------------------------------------------------------------------------
+
+/// Sprites MSX2 mode 2 : motifs, table de couleurs, palette.
+pub struct Msx2Sprites;
+
+impl Exporter for Msx2Sprites {
+    fn id(&self) -> &'static str {
+        "msx2-sprites"
+    }
+    fn name(&self) -> &'static str {
+        "MSX2 : sprites mode 2 (motifs, couleurs par ligne, palette V9938)"
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::TestedByVectors
+    }
+    fn description(&self) -> &'static str {
+        "Fichier .pat : motifs comme le TMS9918 (8 ou 32 octets, blocs HG, BG, HD, BD). Fichier .col : \
+         16 octets par sprite, un par ligne, bits 3–0 = code couleur (EC, CC, IC à 0), à placer dans la \
+         table de couleurs des sprites (512 octets avant la table d'attributs). Fichier .pal : 16 entrées \
+         × 2 octets (0RRR0BBB, 00000GGG) à envoyer sur le port #9A après R#16 = 0. Code 0 transparent \
+         (TP de R#8 à 0). Limite : 8 sprites par ligne."
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        machine == "msx2" && mode == "hw-sprite-m2"
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        let frames = scoped_frames(ctx.project, &ctx.sprites);
+        let (mut pat, mut col) = (Vec::new(), Vec::new());
+        let mut manifest = Vec::new();
+        let mut sizes = Vec::new();
+        for (i, f) in frames.iter().enumerate() {
+            let p = msx2::encode_pattern(f.frame)?;
+            sizes.push(p.len());
+            manifest.push(format!(
+                "  sprite #{i:<3} {:<32} motif {:>3}, couleurs à l'offset {}",
+                f.label(),
+                pat.len() / 8,
+                col.len()
+            ));
+            pat.extend(p);
+            col.extend(msx2::encode_colors(f.frame)?);
+        }
+        let mut files = vec![
+            OutputFile {
+                name: format!("{}.pat", ctx.base),
+                bytes: pat,
+            },
+            OutputFile {
+                name: format!("{}.col", ctx.base),
+                bytes: col,
+            },
+        ];
+        if let Some(sprite) = ctx
+            .sprites
+            .first()
+            .and_then(|r| ctx.project.sprite(*r).ok())
+        {
+            let cc = ColorContext::for_sprite(ctx.mode, ctx.project, sprite);
+            files.push(OutputFile {
+                name: format!("{}.pal", ctx.base),
+                bytes: msx2::encode_palette(&cc.codes),
+            });
+            manifest.push("Palette (premier sprite) : .pal, 32 octets.".into());
+        }
+        let records = vec![
+            (format!("{}.pat", ctx.base), offsets(sizes)),
+            (
+                format!("{}.col", ctx.base),
+                offsets(frames.iter().map(|_| 16)),
+            ),
+        ];
+        Ok(ExportOutput {
+            files,
+            manifest,
+            records,
+        })
+    }
+}
+
+// ---------------------------------------------------------------------------
+// CPC Plus
+// ---------------------------------------------------------------------------
+
+/// Sprites ASIC du CPC Plus.
+pub struct CpcPlusAsic;
+
+impl Exporter for CpcPlusAsic {
+    fn id(&self) -> &'static str {
+        "cpcplus-asic"
+    }
+    fn name(&self) -> &'static str {
+        "CPC Plus : sprites ASIC (256 octets) et palette des sprites"
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::TestedByVectors
+    }
+    fn description(&self) -> &'static str {
+        "Fichier .asp : 256 octets par frame, un pixel par octet (quartet bas), 16 octets par ligne, à \
+         copier en &4000 + &100·n (ASIC déverrouillé, registres connectés par RMR2). Fichier .pal : couleurs \
+         des sprites 1 à 15, 2 octets chacune (RRRRBBBB puis 0000GGGG), à écrire à partir de &6422. \
+         Registre d'agrandissement (&6004 + 8·n) indiqué ci-dessous, à écrire en dernier."
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        machine == "cpc-plus"
+            && sprite_hardware::profiles::cpcplus::magnification_register(mode).is_some()
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        let frames = scoped_frames(ctx.project, &ctx.sprites);
+        let mut bytes = Vec::new();
+        for f in &frames {
+            bytes.extend(cpcplus::encode_sprite(f.frame)?);
+        }
+        let mut manifest = frame_index_lines(&frames, |_| cpcplus::SPRITE_BYTES);
+        if let Some(mag) = sprite_hardware::profiles::cpcplus::magnification_register(ctx.mode.id) {
+            manifest.push(format!(
+                "Registre d'agrandissement : &{mag:02X} (X et Y codés sur 2 bits)."
+            ));
+        }
+        let mut files = vec![OutputFile {
+            name: format!("{}.asp", ctx.base),
+            bytes,
+        }];
+        if let Some(sprite) = ctx
+            .sprites
+            .first()
+            .and_then(|r| ctx.project.sprite(*r).ok())
+        {
+            let cc = ColorContext::for_sprite(ctx.mode, ctx.project, sprite);
+            files.push(OutputFile {
+                name: format!("{}.pal", ctx.base),
+                bytes: cpcplus::encode_palette(&cc.codes),
+            });
+            manifest.extend(palette_lines(ctx, ctx.sprites[0]));
+        }
+        let records = vec![(
+            format!("{}.asp", ctx.base),
+            offsets(frames.iter().map(|_| cpcplus::SPRITE_BYTES)),
+        )];
+        Ok(ExportOutput {
+            files,
+            manifest,
+            records,
+        })
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Amiga
+// ---------------------------------------------------------------------------
+
+/// Structures de sprites DMA Amiga.
+pub struct AmigaSprites;
+
+impl Exporter for AmigaSprites {
+    fn id(&self) -> &'static str {
+        "amiga-sprite"
+    }
+    fn name(&self) -> &'static str {
+        "Amiga OCS : structures de sprites DMA (mots de contrôle + données)"
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::TestedByVectors
+    }
+    fn description(&self) -> &'static str {
+        "Une structure par frame, mots de 16 bits gros-boutistes, à placer en mémoire Chip (alignée sur un \
+         mot) : SPRxPOS, SPRxCTL (VSTART $2C, HSTART $80, VSTOP = VSTART + hauteur), puis pour chaque ligne \
+         SPRxDATA (bit faible) et SPRxDATB (bit fort), bit 15 = gauche, puis deux mots nuls. Couleurs : \
+         registres 17–19 (paire 0/1), 21–23, 25–27 ou 29–31 selon la paire, valeurs 12 bits listées \
+         ci-dessous."
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        machine == "amiga-ocs" && mode == "hw-sprite"
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        let frames = scoped_frames(ctx.project, &ctx.sprites);
+        let mut bytes = Vec::new();
+        let mut sizes = Vec::new();
+        for f in &frames {
+            let b = amiga::encode_sprite(f.frame, amiga::DEFAULT_HSTART, amiga::DEFAULT_VSTART)?;
+            sizes.push(b.len());
+            bytes.extend(b);
+        }
+        let mut manifest = Vec::new();
+        let mut offset = 0;
+        for (i, (f, n)) in frames.iter().zip(&sizes).enumerate() {
+            manifest.push(format!(
+                "  frame #{i:<3} {:<32} décalage {offset:>6} (0x{offset:04X}), {n} octets",
+                f.label()
+            ));
+            offset += n;
+        }
+        for &sref in &ctx.sprites {
+            let s = ctx.project.sprite(sref)?;
+            manifest.push(format!(
+                "couleurs du sprite « {} » (COLOR17–19 pour la paire 0/1) :",
+                s.name
+            ));
+            manifest.extend(palette_lines(ctx, sref));
+        }
+        Ok(ExportOutput {
+            files: vec![OutputFile {
+                name: format!("{}.spr", ctx.base),
+                bytes,
+            }],
+            manifest,
+            records: vec![(format!("{}.spr", ctx.base), offsets(sizes))],
         })
     }
 }
@@ -829,6 +1199,51 @@ mod tests {
             .find(|f| f.name.ends_with(".manifest.txt"))
             .unwrap();
         assert!(String::from_utf8_lossy(&manifest.bytes).contains("ATTENTION"));
+    }
+
+    #[test]
+    fn zx_asm_export_assembles() {
+        if std::process::Command::new("sjasmplus")
+            .arg("--version")
+            .output()
+            .is_err()
+        {
+            eprintln!("sjasmplus absent : assemblage non vérifié");
+            return;
+        }
+        let p = project("zx-spectrum", "sw-attr8x8");
+        let files = run_export(&p, "zx-asm", &ExportScope::Project).unwrap();
+        let dir = std::env::temp_dir().join(format!("zx-asm-export-{}", std::process::id()));
+        write_outputs(&dir, &files).unwrap();
+        let out = std::process::Command::new("sjasmplus")
+            .args(["--nologo", "exemple.asm"])
+            .current_dir(&dir)
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stdout)
+        );
+        assert!(dir.join("exemple.sna").exists());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn scene_errors_do_not_block_sprite_export() {
+        let mut p = project("msx1", "hw-sprite");
+        let mut sc = sprite_core::Scene::new("sc", sprite_core::Size::new(256, 192));
+        for i in 0..5 {
+            sc.placements.push(sprite_core::Placement {
+                sprite: 1,
+                anim: 0,
+                frame: 0,
+                at: sprite_core::Point::new(i * 20, 0),
+            });
+        }
+        p.scenes.push(sc);
+        assert!(validate_project(&p).has_errors());
+        assert!(run_export(&p, "msx1-patterns", &ExportScope::Project).is_ok());
     }
 
     #[test]

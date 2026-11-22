@@ -1,0 +1,17 @@
+[package]
+name = "sprite-verify"
+description = "Vérification des exports dans des émulateurs (Fuse pour le Spectrum, VICE pour le C64)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+sprite-core.workspace = true
+sprite-hardware.workspace = true
+sprite-render.workspace = true
+sprite-formats.workspace = true
+
+[lints]
+workspace = true

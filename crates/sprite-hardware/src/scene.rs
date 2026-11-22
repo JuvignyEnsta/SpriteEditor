@@ -1,0 +1,392 @@
+//! Validation de scène : limites matérielles **en contexte**.
+//!
+//! Une scène (`sprite_core::Scene`) place des frames de sprites sur l'écran.
+//! Ce module vérifie ce qui ne peut pas l'être sprite par sprite :
+//!
+//! - références des placements (sprite, animation, frame existants) ;
+//! - nombre de sprites matériels simultanés (`HardwareLimits::max_sprites`) ;
+//! - sprites par ligne de balayage (`HardwareLimits::max_per_line`) : le
+//!   matériel compte un sprite sur toutes les lignes de sa hauteur, pixels
+//!   transparents compris ; au-delà de la limite, les sprites de plus faible
+//!   priorité (placements de numéro élevé) ne sont pas affichés ;
+//! - taille commune (`HardwareLimits::uniform_size`) ;
+//! - écrans à attributs : le color clash est vérifié sur l'**image assemblée**
+//!   (pixels opaques de tous les sprites, le premier placement devant), avec
+//!   les blocs de l'écran ; un placement non aligné sur la grille des blocs
+//!   est signalé.
+//!
+//! Les régions des diagnostics sont en coordonnées de la scène.
+
+use crate::catalog::find_mode;
+use crate::context::ColorContext;
+use crate::validate::{Diagnostic, Location, Severity, block_issues, diag};
+use sprite_core::{Frame, HwColor, Palette, Point, Project, Rect, Size, Transparency};
+
+/// Placement résolu : sprite, frame et rectangle occupé dans la scène.
+struct Resolved<'a> {
+    index: usize,
+    sprite: &'a sprite_core::Sprite,
+    frame: &'a Frame,
+    rect: Rect,
+}
+
+/// Valide la scène `index` du projet.
+pub fn validate_scene(project: &Project, index: usize) -> Vec<Diagnostic> {
+    let mut out = Vec::new();
+    let Some(scene) = project.scenes.get(index) else {
+        return out;
+    };
+    let base = Location {
+        scene: Some(index),
+        ..Location::default()
+    };
+    let Some((_, mode)) = find_mode(&project.machine, &project.mode) else {
+        return out;
+    };
+    // 1. Références.
+    let mut placed: Vec<Resolved<'_>> = Vec::new();
+    for (i, pl) in scene.placements.iter().enumerate() {
+        let loc = Location {
+            placement: Some(i),
+            ..base
+        };
+        let Some((_, sprite)) = project.sprite_by_id(pl.sprite) else {
+            out.push(diag(
+                Severity::Error,
+                "scene.missing-sprite",
+                format!("le sprite n° {} n'existe plus", pl.sprite),
+                Some("supprimer ce placement ou choisir un autre sprite"),
+                loc,
+            ));
+            continue;
+        };
+        let Some(frame) = sprite
+            .animations
+            .get(pl.anim)
+            .and_then(|a| a.frames.get(pl.frame))
+        else {
+            out.push(diag(
+                Severity::Error,
+                "scene.missing-frame",
+                format!(
+                    "« {} » : animation {} / frame {} inexistante",
+                    sprite.name,
+                    pl.anim + 1,
+                    pl.frame + 1
+                ),
+                Some("choisir une frame existante"),
+                loc,
+            ));
+            continue;
+        };
+        let rect = Rect::new(pl.at.x, pl.at.y, sprite.size.width, sprite.size.height);
+        if rect.intersect(scene.size.rect()).is_some() {
+            placed.push(Resolved {
+                index: i,
+                sprite,
+                frame,
+                rect,
+            });
+        }
+    }
+
+    // 2. Limites des sprites matériels.
+    if let Some(limits) = mode.limits {
+        if placed.len() as u32 > limits.max_sprites {
+            out.push(diag(
+                Severity::Error,
+                "scene.too-many-sprites",
+                format!(
+                    "{} sprites visibles pour {} sprites matériels",
+                    placed.len(),
+                    limits.max_sprites
+                ),
+                Some("réduire le nombre de sprites ou prévoir un multiplexage logiciel"),
+                base,
+            ));
+        }
+        if let Some(max) = limits.max_per_line {
+            out.extend(per_line(scene.size, &placed, max, base));
+        }
+        if limits.uniform_size
+            && let Some(first) = placed.first()
+            && let Some(other) = placed.iter().find(|p| p.sprite.size != first.sprite.size)
+        {
+            out.push(diag(
+                        Severity::Error,
+                        "scene.uniform-size",
+                        format!(
+                            "« {} » ({}×{}) et « {} » ({}×{}) : la taille des sprites est un réglage global",
+                            first.sprite.name,
+                            first.sprite.size.width,
+                            first.sprite.size.height,
+                            other.sprite.name,
+                            other.sprite.size.width,
+                            other.sprite.size.height
+                        ),
+                        Some("utiliser la même taille pour tous les sprites de la scène"),
+                        Location {
+                            placement: Some(other.index),
+                            ..base
+                        },
+                    ));
+        }
+    }
+
+    // 3. Écrans à attributs : clash sur l'image assemblée.
+    if let Some(block) = mode.attribute_block() {
+        for p in &placed {
+            if p.rect.x.rem_euclid(block.width as i32) != 0
+                || p.rect.y.rem_euclid(block.height as i32) != 0
+            {
+                out.push(diag(
+                    Severity::Warning,
+                    "scene.unaligned",
+                    format!(
+                        "« {} » en ({}, {}) n'est pas aligné sur les blocs {}×{} : ses couleurs débordent sur les blocs voisins",
+                        p.sprite.name, p.rect.x, p.rect.y, block.width, block.height
+                    ),
+                    Some("placer le sprite sur une coordonnée multiple de la taille des blocs"),
+                    Location {
+                        placement: Some(p.index),
+                        region: Some(p.rect),
+                        ..base
+                    },
+                ));
+            }
+        }
+        out.extend(composite_clash(project, mode, scene.size, &placed, base));
+    }
+    out
+}
+
+fn per_line(size: Size, placed: &[Resolved<'_>], max: u32, base: Location) -> Vec<Diagnostic> {
+    let mut out = Vec::new();
+    let mut run: Option<(i32, usize)> = None; // (première ligne, maximum atteint)
+    let flush = |out: &mut Vec<Diagnostic>, start: i32, end: i32, worst: usize| {
+        out.push(diag(
+            Severity::Error,
+            "scene.per-line",
+            format!(
+                "{worst} sprites sur les lignes {start}–{} (maximum {max} par ligne) : les sprites de plus faible priorité ne seront pas affichés",
+                end - 1
+            ),
+            Some("décaler verticalement des sprites ou réduire leur nombre sur ces lignes"),
+            Location {
+                region: Some(Rect::new(0, start, size.width, (end - start) as u32)),
+                ..base
+            },
+        ));
+    };
+    for y in 0..size.height as i32 {
+        let n = placed
+            .iter()
+            .filter(|p| y >= p.rect.y && y < p.rect.bottom())
+            .count();
+        match (n > max as usize, run) {
+            (true, None) => run = Some((y, n)),
+            (true, Some((s, w))) => run = Some((s, w.max(n))),
+            (false, Some((s, w))) => {
+                flush(&mut out, s, y, w);
+                run = None;
+            }
+            (false, None) => {}
+        }
+    }
+    if let Some((s, w)) = run {
+        flush(&mut out, s, size.height as i32, w);
+    }
+    out
+}
+
+fn composite_clash(
+    project: &Project,
+    mode: &'static crate::model::ModeProfile,
+    size: Size,
+    placed: &[Resolved<'_>],
+    base: Location,
+) -> Vec<Diagnostic> {
+    let Some(constraint) = mode.screen_constraint() else {
+        return Vec::new();
+    };
+    // Image assemblée en codes matériels ; palette de scène = identité des
+    // codes rencontrés.
+    let mut codes: Vec<HwColor> = Vec::new();
+    let Ok(mut composite) = Frame::new(size, 0) else {
+        return Vec::new();
+    };
+    composite.ensure_mask();
+    if let Some(m) = composite.mask.as_mut() {
+        m.fill(false);
+    }
+    for p in placed.iter().rev() {
+        let ctx = ColorContext::for_sprite(mode, project, p.sprite);
+        for q in p.frame.size().rect().points() {
+            if !p.frame.is_opaque(q, mode.transparency) {
+                continue;
+            }
+            let Some(v) = p.frame.pixels.get(q) else {
+                continue;
+            };
+            let Some(code) = ctx.codes.get(v as usize).copied() else {
+                continue;
+            };
+            let idx = codes.iter().position(|c| *c == code).unwrap_or_else(|| {
+                codes.push(code);
+                codes.len() - 1
+            });
+            composite.paint(
+                Point::new(p.rect.x + q.x, p.rect.y + q.y),
+                sprite_core::Ink::Color(idx as u32),
+                Transparency::Mask,
+            );
+        }
+    }
+    let palette = Palette::new("scène", codes);
+    let scene_ctx = ColorContext::new(mode, &palette, None);
+    block_issues(constraint, &scene_ctx, &composite, Transparency::Mask)
+        .into_iter()
+        .map(|issue| {
+            diag(
+                Severity::Error,
+                "scene.attr-clash",
+                format!(
+                    "color clash dans le bloc ({}, {}) de la scène : les sprites qui s'y superposent ou s'y touchent dépassent les couleurs permises",
+                    issue.rect.x, issue.rect.y
+                ),
+                Some("déplacer un sprite, harmoniser leurs couleurs ou aligner les sprites sur les blocs"),
+                Location {
+                    region: Some(issue.rect),
+                    ..base
+                },
+            )
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::default_palette;
+    use sprite_core::{Ink, Placement, Scene, Sprite};
+
+    fn project(machine: &str, mode_id: &str, n: usize) -> Project {
+        let (_, mode) = find_mode(machine, mode_id).unwrap();
+        let mut p = Project::new(
+            "t",
+            machine,
+            mode_id,
+            default_palette(mode),
+            mode.default_size,
+            0,
+        )
+        .unwrap();
+        for i in 1..n {
+            p.sheets[0]
+                .sprites
+                .push(Sprite::new(format!("s{i}"), mode.default_size, 0).unwrap());
+        }
+        p.assign_ids();
+        p
+    }
+
+    fn place(p: &mut Project, ids: &[(u64, i32, i32)]) {
+        let mut s = Scene::new("sc", Size::new(256, 192));
+        for &(id, x, y) in ids {
+            s.placements.push(Placement {
+                sprite: id,
+                anim: 0,
+                frame: 0,
+                at: Point::new(x, y),
+            });
+        }
+        p.scenes = vec![s];
+    }
+
+    #[test]
+    fn msx1_four_per_line_ok_five_refused() {
+        let mut p = project("msx1", "hw-sprite", 5);
+        place(&mut p, &[(1, 0, 10), (2, 20, 10), (3, 40, 10), (4, 60, 10)]);
+        assert!(
+            validate_scene(&p, 0)
+                .iter()
+                .all(|d| d.severity != Severity::Error)
+        );
+        place(
+            &mut p,
+            &[
+                (1, 0, 10),
+                (2, 20, 12),
+                (3, 40, 14),
+                (4, 60, 10),
+                (5, 80, 20),
+            ],
+        );
+        let d = validate_scene(&p, 0);
+        let line = d.iter().find(|d| d.code == "scene.per-line").unwrap();
+        // Les 5 sprites 16×16 se chevauchent sur les lignes 20 à 25.
+        assert_eq!(line.location.region, Some(Rect::new(0, 20, 256, 6)));
+        assert_eq!(line.location.scene, Some(0));
+    }
+
+    #[test]
+    fn c64_total_limit() {
+        let mut p = project("c64", "hw-hires", 1);
+        let ids: Vec<(u64, i32, i32)> = (0..9).map(|i| (1, i * 30, 0)).collect();
+        place(&mut p, &ids);
+        let d = validate_scene(&p, 0);
+        assert!(d.iter().any(|d| d.code == "scene.too-many-sprites"));
+        // Le C64 n'a pas de limite par ligne inférieure à 8 : pas d'erreur par ligne.
+        assert!(!d.iter().any(|d| d.code == "scene.per-line"));
+    }
+
+    #[test]
+    fn missing_references_are_reported() {
+        let mut p = project("msx1", "hw-sprite", 1);
+        place(&mut p, &[(42, 0, 0)]);
+        p.scenes[0].placements.push(Placement {
+            sprite: 1,
+            anim: 0,
+            frame: 3,
+            at: Point::new(0, 0),
+        });
+        let codes: Vec<_> = validate_scene(&p, 0).iter().map(|d| d.code).collect();
+        assert_eq!(codes, vec!["scene.missing-sprite", "scene.missing-frame"]);
+    }
+
+    #[test]
+    fn spectrum_composite_clash_and_alignment() {
+        let mut p = project("zx-spectrum", "sw-attr8x8", 2);
+        // Sprite 1 : rouge opaque 16×16 ; sprite 2 : vert opaque.
+        for (i, colour) in [(0usize, 2u32), (1, 4)] {
+            let f = &mut p.sheets[0].sprites[i].animations[0].frames[0];
+            for q in Size::new(16, 16).rect().points() {
+                f.paint(q, Ink::Color(colour), Transparency::Mask);
+            }
+        }
+        // Côte à côte, alignés : pas de clash.
+        place(&mut p, &[(1, 0, 0), (2, 16, 0)]);
+        assert!(validate_scene(&p, 0).is_empty());
+        // Non aligné : rouge + vert dans un même bloc = 2 couleurs, permis,
+        // mais le placement est signalé.
+        place(&mut p, &[(1, 0, 0), (2, 12, 0)]);
+        let d = validate_scene(&p, 0);
+        assert!(d.iter().any(|d| d.code == "scene.unaligned"));
+        assert!(!d.iter().any(|d| d.code == "scene.attr-clash"));
+        // Un 3ᵉ sprite jaune dans le même bloc → clash.
+        let mut copy = p.sheets[0].sprites[0].clone();
+        copy.id = 0;
+        p.sheets[0].sprites.push(copy);
+        p.assign_ids();
+        let f = &mut p.sheets[0].sprites[2].animations[0].frames[0];
+        for q in Size::new(16, 16).rect().points() {
+            f.paint(q, Ink::Color(6), Transparency::Mask);
+        }
+        // Rouge devant (x −6..9), vert (12..27), jaune derrière (8..23) : le
+        // bloc x 8..15 voit rouge (8–9), jaune (10–11) et vert (12–15).
+        place(&mut p, &[(1, -6, 0), (2, 12, 0), (3, 8, 0)]);
+        let d = validate_scene(&p, 0);
+        let clash = d.iter().find(|d| d.code == "scene.attr-clash").unwrap();
+        assert_eq!(clash.location.region, Some(Rect::new(8, 0, 8, 8)));
+    }
+}

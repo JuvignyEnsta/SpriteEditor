@@ -60,12 +60,25 @@ pub struct Location {
     pub palette: Option<usize>,
     /// Entrée de palette.
     pub palette_entry: Option<usize>,
+    /// Scène (la zone `region` est alors en coordonnées de la scène).
+    pub scene: Option<usize>,
+    /// Placement dans la scène.
+    pub placement: Option<usize>,
 }
 
 impl Location {
     /// Description lisible, avec les noms tirés du projet si fourni.
     pub fn describe(&self, project: Option<&Project>) -> String {
         let mut parts = Vec::new();
+        if let Some(sc) = self.scene {
+            let name = project
+                .and_then(|p| p.scenes.get(sc))
+                .map_or_else(|| format!("#{}", sc + 1), |s| format!("« {} »", s.name));
+            parts.push(format!("scène {name}"));
+            if let Some(pl) = self.placement {
+                parts.push(format!("placement {}", pl + 1));
+            }
+        }
         if let Some(s) = self.sprite {
             let name = project
                 .and_then(|p| p.sprite(s).ok())
@@ -129,7 +142,7 @@ impl fmt::Display for Diagnostic {
     }
 }
 
-fn diag(
+pub(crate) fn diag(
     severity: Severity,
     code: &'static str,
     message: impl Into<String>,
@@ -163,9 +176,18 @@ impl Report {
         self.diagnostics.iter().filter(|d| d.severity == s).count()
     }
 
-    /// Vrai si au moins une erreur empêche l'export natif.
+    /// Vrai si au moins une erreur est présente (scènes comprises).
     pub fn has_errors(&self) -> bool {
         self.error_count() > 0
+    }
+
+    /// Erreurs portant sur les données des sprites (hors scènes) : ce sont
+    /// elles qui empêchent un export natif. Une scène non conforme est
+    /// signalée sans bloquer l'export des sprites.
+    pub fn data_errors(&self) -> impl Iterator<Item = &Diagnostic> {
+        self.diagnostics
+            .iter()
+            .filter(|d| d.severity == Severity::Error && d.location.scene.is_none())
     }
 
     /// Diagnostics d'une frame précise.
@@ -228,6 +250,9 @@ pub fn validate_project(project: &Project) -> Report {
     }
     for (sref, _) in project.sprites() {
         out.extend(validate_sprite(mode, project, sref));
+    }
+    for i in 0..project.scenes.len() {
+        out.extend(crate::scene::validate_scene(project, i));
     }
     if mode.limits.is_some_and(|l| l.uniform_size) {
         let mut sizes = project.sprites().map(|(_, s)| s.size);
@@ -623,6 +648,7 @@ pub fn block_issues(
     let block = match constraint {
         Constraint::ColorsPerBlock { block, .. } => block,
         Constraint::SpectrumAttributes => Size::new(8, 8),
+        Constraint::ColorsPerSpriteLine { .. } => Size::new(frame.size().width, 1),
     };
     let size = frame.size();
     let mut out = Vec::new();
@@ -646,6 +672,16 @@ pub fn block_issues(
                     if codes.len() > max as usize {
                         out.push(BlockIssue {
                             code: "block.colors",
+                            rect,
+                            problem: BlockProblem::TooManyColors { max },
+                            usage,
+                        });
+                    }
+                }
+                Constraint::ColorsPerSpriteLine { max } => {
+                    if codes.len() > max as usize {
+                        out.push(BlockIssue {
+                            code: "sprite.line.colors",
                             rect,
                             problem: BlockProblem::TooManyColors { max },
                             usage,

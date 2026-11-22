@@ -39,6 +39,7 @@ pub mod palette;
 pub mod playback;
 pub mod project;
 pub mod raster;
+pub mod scene;
 pub mod sprite;
 pub mod tools;
 
@@ -51,4 +52,5 @@ pub use history::{Edit, FrameDelta, History};
 pub use palette::Palette;
 pub use project::{AnimRef, FrameRef, Project, Sheet, SpriteRef};
 pub use raster::Raster;
+pub use scene::{Placement, Scene};
 pub use sprite::Sprite;

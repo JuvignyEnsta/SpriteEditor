@@ -7,9 +7,12 @@
 //! décodeur inverse testé en aller-retour (Spectrum, C64, MSX1, octet CPC).
 //! L'export PC (copie directe des composantes) n'a que des vecteurs.
 
+pub mod amiga;
 pub mod c64;
 pub mod cpc;
+pub mod cpcplus;
 pub mod msx1;
+pub mod msx2;
 pub mod pc;
 pub mod spectrum;
 

@@ -1,0 +1,122 @@
+{
+ "format": "retro-sprite-editor/projet",
+ "generator": "sprite-formats 0.1.0",
+ "project": {
+  "machine": "msx1",
+  "mode": "hw-sprite",
+  "name": "Sc\u00e8ne MSX1",
+  "palettes": [
+   {
+    "entries": [
+     0,
+     15
+    ],
+    "name": "Palette 1"
+   }
+  ],
+  "sheets": [
+   {
+    "name": "Planche 1",
+    "sprites": [
+     {
+      "animations": [
+       {
+        "direction": "Forward",
+        "fps": 8.0,
+        "frames": [
+         {
+          "pixels": {
+           "data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAQEBAQEBAAAAAAAAAAAAAQEBAQEBAQEAAAAAAAAAAQEBAQEBAQEBAQAAAAAAAQEBAQEBAQEBAQEBAAAAAQEBAQEBAQEBAQEBAQEAAAEBAQEBAQEBAQEBAQEBAAABAQEBAQEBAQEBAQEBAQAAAQEBAQEBAQEBAQEBAQEAAAEBAQEBAQEBAQEBAQEBAAABAQEBAQEBAQEBAQEBAQAAAAEBAQEBAQEBAQEBAQAAAAAAAQEBAQEBAQEBAQAAAAAAAAABAQEBAQEBAQAAAAAAAAAAAAEBAQEBAQAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+           "encoding": "u8",
+           "height": 16,
+           "width": 16
+          }
+         }
+        ],
+        "loop_mode": "Loop",
+        "name": "d\u00e9faut"
+       }
+      ],
+      "id": 1,
+      "name": "sprite1",
+      "origin": {
+       "x": 0,
+       "y": 0
+      },
+      "palette": 0,
+      "size": {
+       "height": 16,
+       "width": 16
+      }
+     }
+    ]
+   }
+  ],
+  "scenes": [
+   {
+    "name": "Niveau 1",
+    "size": {
+     "width": 256,
+     "height": 192
+    },
+    "placements": [
+     {
+      "sprite": 1,
+      "anim": 0,
+      "frame": 0,
+      "at": {
+       "x": 20,
+       "y": 60
+      }
+     },
+     {
+      "sprite": 1,
+      "anim": 0,
+      "frame": 0,
+      "at": {
+       "x": 60,
+       "y": 66
+      }
+     },
+     {
+      "sprite": 1,
+      "anim": 0,
+      "frame": 0,
+      "at": {
+       "x": 100,
+       "y": 60
+      }
+     },
+     {
+      "sprite": 1,
+      "anim": 0,
+      "frame": 0,
+      "at": {
+       "x": 140,
+       "y": 66
+      }
+     },
+     {
+      "sprite": 1,
+      "anim": 0,
+      "frame": 0,
+      "at": {
+       "x": 180,
+       "y": 60
+      }
+     },
+     {
+      "sprite": 1,
+      "anim": 0,
+      "frame": 0,
+      "at": {
+       "x": 100,
+       "y": 130
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "version": 2
+}

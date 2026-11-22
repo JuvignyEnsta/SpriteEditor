@@ -2,7 +2,7 @@
 
 Source : `conception/inception.md`. Statuts : **à étudier**, **spécifié**, **implémenté**, **testé** (tests automatisés exécutés), **validé matériellement** (émulateur ou machine réelle ; aucune exigence n'a encore atteint ce statut).
 
-Mise à jour : 2026-11-22 (jalon 1).
+Mise à jour : 2026-11-22 (jalon 2).
 
 ## Exigences générales (toutes machines)
 
@@ -18,24 +18,24 @@ Mise à jour : 2026-11-22 (jalon 1).
 
 | # | Exigence (cahier) | Profil | Tests de conformité | Statut | Remarques |
 |---|---|---|---|---|---|
-| M1 | C64 hardware 24×21 mono/multicolore, transparence | `c64/hw-hires`, `c64/hw-multicolor` | `validate::tests::c64_size_is_fixed`, `index_out_of_range_detected`, `native::c64::tests::*` | testé | corrections : motif `0`/`00` transparent, multicolore par sprite (verification.md) |
+| M1 | C64 hardware 24×21 mono/multicolore, transparence | `c64/hw-hires`, `c64/hw-multicolor` | `validate::tests::c64_size_is_fixed`, `index_out_of_range_detected`, `native::c64::tests::*` | validé matériellement (émulateur VICE 3.7.1) | corrections : motif `0`/`00` transparent, multicolore par sprite (verification.md) |
 | M2 | C64 software, modes écran, masque | — | — | à étudier | `PlannedMode` |
-| M3 | Spectrum software, masque optionnel, encre/papier 8×8, attributs changeables entre frames | `zx-spectrum/sw-attr8x8` | `validate::tests::spectrum_*`, `transparent_pixels_do_not_count`, `native::spectrum::tests::*`, `tests/workflow.rs::spectrum_full_workflow` | testé | BRIGHT commun vérifié ; validation de scène à faire |
+| M3 | Spectrum software, masque optionnel, encre/papier 8×8, attributs changeables entre frames | `zx-spectrum/sw-attr8x8` | `validate::tests::spectrum_*`, `transparent_pixels_do_not_count`, `native::spectrum::tests::*`, `tests/workflow.rs::spectrum_full_workflow` | validé matériellement (émulateur Fuse 1.6.0) | BRIGHT commun vérifié ; validation de scène à faire |
 | M4 | SAM Coupé, 4 modes, palette 128 | catalogue (prévue) | — | spécifié (partiel) | 259×192 → 256×192 ; correspondance attributs → CLUT non confirmée |
 | M5 | Spectrum Next hardware et software | catalogue (prévue) | — | spécifié (partiel) | 128 sprites ; 64/128 = motifs |
 | M6 | Oric, masque, 2 couleurs par 6 pixels, 240×200 | catalogue (prévue) | — | spécifié (partiel) | attributs série |
 | M7 | Thomson TO7, MO5, TO8, TO9 | catalogue (prévue) | — | spécifié (partiel) | TO8 et TO9 : mêmes modes |
 | M8 | Enterprise | catalogue (prévue) | — | spécifié (partiel) | attributs 8×1 |
 | M9 | DAI | catalogue (prévue) | — | à étudier | 528×240 non confirmé |
-| M10 | TI-99 hardware 8×8/16×16 | catalogue (prévue) | — | spécifié | même VDP que le MSX1 |
+| M10 | TI-99 hardware 8×8/16×16 | `ti99/hw-sprite` (profil TMS9918 partagé) | `native::msx1::tests::*`, `export::tests::every_editable_mode_has_png_and_a_native_exporter` | testé | même VDP que le MSX1 |
 | M11 | Amstrad CPC software, 27 couleurs, modes 0/1/2 | `cpc/sw-mode0/1/2` | `native::cpc::tests::*` (vecteurs modes 0/1/2), `convert::tests::cpc_to_rgba_roundtrip_is_lossless`, `tests/workflow.rs::conversion_non_regression_*` | testé | 200 lignes (pas 256) |
-| M12 | CPC Plus hardware 16×16, palette 4096 | catalogue (prévue) | — | spécifié | « sprite mode » = agrandissement |
+| M12 | CPC Plus hardware 16×16, palette 4096 | `cpc-plus/hw-sprite-x1/x2/x4` | `native::cpcplus::tests::reference_vectors` | testé (sprites) | « sprite mode » = agrandissement ; logiciel prévu |
 | M13 | MSX1 hardware 8×8/16×16, 32 sprites | `msx1/hw-sprite` | `native::msx1::tests::*`, `validate::tests::msx1_sprite_size_is_global` | testé (sprite) | taille commune vérifiée ; limite de 4 par ligne consignée, validation de scène à faire |
 | M14 | MSX1 software | catalogue (prévue) | — | spécifié | pas de mode « Spectrum » |
-| M15 | MSX2 hardware et software, palette 512 | catalogue (prévue) | — | spécifié | |
+| M15 | MSX2 hardware et software, palette 512 | `msx2/hw-sprite-m2` (contrainte une couleur par ligne) | `native::msx2::tests::*` | testé (sprites) | OU (CC) non géré ; logiciel prévu |
 | M16 | MSX2+ | catalogue (prévue) | — | spécifié | pas de 16 millions ; YJK par groupes de 4×1 |
 | M17 | MSX turbo R | catalogue (prévue) | — | spécifié | pas de 512×512 256 c. |
-| M18 | Amiga OCS/ECS hardware et software | catalogue (prévue) | — | spécifié | |
+| M18 | Amiga OCS/ECS hardware et software | `amiga-ocs/hw-sprite` | `native::amiga::tests::*` | testé (sprites) | sprites attachés et logiciel prévus |
 | M19 | Amiga AGA | catalogue (prévue) | — | spécifié | |
 | M20 | Atari ST / STE / Falcon | catalogue (prévue) | — | spécifié (partiel) | |
 | M21 | Archimedes | catalogue (prévue) | — | spécifié (partiel) | format Sprite RISC OS à étudier |
@@ -60,11 +60,11 @@ Mise à jour : 2026-11-22 (jalon 1).
 | F12 | Décaler un sprite de *n* pixels | `transform::shift` + dialogue | `transform::tests::shift_wrap_and_clear` | testé |
 | F13 | Coordonnées du pixel pointé depuis le coin supérieur gauche | barre d'état | — (GUI) | implémenté |
 | F14 | Couleurs indexées choisies dans la palette de la machine | panneau Couleurs, dialogue d'entrée de palette | `validate::tests::*palette*` | implémenté |
-| F15 | Composer un sprite avec plusieurs sprites matériels | — | — | à étudier (jalon 2) |
+| F15 | Composer un sprite avec plusieurs sprites matériels | scènes (`sprite_core::Scene`, `sprite_hardware::scene`, fenêtre Scènes) | `scene::tests::*`, `render::tests::scene_priority_first_placement_in_front` | testé (composition, limites) ; OU MSX2 / sprites attachés Amiga à faire |
 | F16 | Vue par calques transparents (table lumineuse) | voir G3 | voir G3 | testé |
 | F17 | Lecture : FPS, boucle, ping-pong, une fois, arrêt, image par image, sens inverse, fond tramé, zoom | `Player`, timeline, damier | `playback::tests::*` | testé (lecteur), implémenté (GUI) |
 | F18 | Insérer ou supprimer une frame entre deux frames | `Edit::InsertFrame/RemoveFrame` | `history::tests::*` | testé |
-| F19 | Sauvegarder/charger ; exporter dans un format usuel de la machine | `project_file`, `export`, `native::*` | `project_file::tests::*`, `export::tests::*`, `native::*::tests` | testé (vecteurs), non validé matériellement |
+| F19 | Sauvegarder/charger ; exporter dans un format usuel de la machine | `project_file`, `export`, `native::*` | `project_file::tests::*`, `export::tests::*`, `native::*::tests` | testé (vecteurs) ; Spectrum et C64 validés en émulateur |
 | F20 | Annuler et rétablir sur plusieurs pas (32 ?) | `History` (≥ 32, 256 par défaut) | `history::tests::undo_redo_at_least_32_mixed_steps` | testé |
 | F21 | Zoom et défilement si le sprite ne tient pas à l'écran | `ScrollArea`, bouton du milieu, Ctrl+molette | — (GUI) | implémenté |
 | F22 | Utilisation à la souris | canevas (boutons gauche, droit et milieu) | — | implémenté |
@@ -72,7 +72,10 @@ Mise à jour : 2026-11-22 (jalon 1).
 | F24 | Visualiser la planche de sprites | export `png-atlas` ; arbre du projet | `atlas::tests::*` | testé ; vue planche intégrée à la GUI à faire |
 | F25 | Respecter ou non le color clash | validateur + modes strict/assisté/attributs (`clash.rs` : la couleur peinte devient l'encre du bloc 8×8) | `validate::tests::spectrum_*`, `clash::tests::*` (dont propriété `always_conformant_and_idempotent`), `document::tests::strict_mode_rejects_clash_and_assisted_accepts`, `document::tests::clash_mode_keeps_blocks_conformant` | testé |
 | F26 | Planche PNG + TXT (taille et coordonnée minimale de chaque sprite) | `atlas::to_txt` / `to_json` | `atlas::tests::layout_is_stable_*`, `tests/workflow.rs` | testé |
-| F27 | Fonctions de chargement Rust/C++/Python ; routines assembleur au pixel ou au caractère, avec ou sans masque | — | — | à étudier (jalons 2–3) |
+| F27 | Fonctions de chargement Rust/C++/Python ; routines assembleur au pixel ou au caractère, avec ou sans masque | `codegen.rs` (code-c, code-rust, code-python), `asm.rs` + exporteur `zx-asm` | `codegen::tests::*` (compilation cc/c++/rustc, import python3), `export::tests::zx_asm_export_assembles`, `sprite-verify spectrum` | testé ; routine Z80 Spectrum validée en émulateur (au pixel en Y, au caractère en X, masquée) ; autres CPU à faire |
 | F28 | Import PNG (complément du prompt) | `import.rs` | `import::tests::*` | testé |
 | F29 | Mode strict / assisté, réparation annulable (prompt) | `document.rs`, `repair.rs` | `repair::tests::*`, `document::tests::*` | testé |
 | F30 | CLI (prompt) | `sprite-cli` | essais manuels de chaque commande (jalon 1) | implémenté |
+| F31 | Vérification des limites en contexte de scène (prompt) | `sprite_hardware::scene` | `scene::tests::msx1_four_per_line_ok_five_refused`, `c64_total_limit`, `spectrum_composite_clash_and_alignment` | testé |
+| F32 | Vérification en émulateur (prompt) | `sprite-verify` (Fuse, VICE) | exécution manuelle de l'outil (session graphique) | validé matériellement (émulateurs) pour Spectrum et C64 |
+| F33 | Format de projet versionné avec migrations (prompt) | `project_file::migrate` (v1 → v2) | `project_file::tests::version_1_file_is_migrated` | testé |

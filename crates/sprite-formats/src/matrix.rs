@@ -53,6 +53,7 @@ fn constraints(m: &ModeProfile) -> String {
                 format!("{max} coul./bloc {}×{}", block.width, block.height)
             }
             Constraint::SpectrumAttributes => "attributs 8×8 + BRIGHT".into(),
+            Constraint::ColorsPerSpriteLine { max } => format!("{max} coul./ligne de sprite"),
         })
         .collect::<Vec<_>>()
         .join(", ")

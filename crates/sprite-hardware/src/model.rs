@@ -398,6 +398,15 @@ pub enum Constraint {
     /// compatible avec les deux valeurs de BRIGHT. Codes de palette attendus :
     /// 0–7 normaux, 8–15 brillants.
     SpectrumAttributes,
+    /// Au plus `max` couleurs opaques par **ligne du sprite** (ex. sprites
+    /// MSX2 en mode 2 : une couleur par ligne, table de couleurs des
+    /// sprites). Contrainte propre au sprite, pas aux blocs de l'écran : deux
+    /// sprites différents peuvent avoir des couleurs différentes sur une même
+    /// ligne d'écran.
+    ColorsPerSpriteLine {
+        /// Couleurs maximales par ligne.
+        max: u8,
+    },
 }
 
 /// Limites de sprites matériels (contexte de scène).
@@ -472,13 +481,22 @@ pub struct ModeProfile {
 }
 
 impl ModeProfile {
-    /// Taille des blocs d'attributs (première contrainte de bloc du mode),
+    /// Taille des blocs d'attributs de l'écran (première contrainte de bloc),
     /// `None` si le mode n'a pas de contrainte locale de couleur.
     pub fn attribute_block(&self) -> Option<Size> {
-        self.constraints.first().map(|c| match c {
-            Constraint::SpectrumAttributes => Size::new(8, 8),
-            Constraint::ColorsPerBlock { block, .. } => *block,
+        self.constraints.iter().find_map(|c| match c {
+            Constraint::SpectrumAttributes => Some(Size::new(8, 8)),
+            Constraint::ColorsPerBlock { block, .. } => Some(*block),
+            Constraint::ColorsPerSpriteLine { .. } => None,
         })
+    }
+
+    /// Contrainte de blocs de l'écran (attributs), s'il y en a une.
+    pub fn screen_constraint(&self) -> Option<Constraint> {
+        self.constraints
+            .iter()
+            .copied()
+            .find(|c| !matches!(c, Constraint::ColorsPerSpriteLine { .. }))
     }
 }
 

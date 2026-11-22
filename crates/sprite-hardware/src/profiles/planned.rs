@@ -37,6 +37,30 @@ pub const MSX1: &[PlannedMode] = &[p(
     "Correction : pas de mode « contraintes Spectrum 8×8 » sur MSX1 ; SCREEN 2 = 2 couleurs par 8×1.",
 )];
 
+/// CPC Plus : modes logiciels.
+pub const CPC_PLUS: &[PlannedMode] = &[p(
+    "Logiciel (modes CPC, palette 4096)",
+    "Idem CPC, palette 4096 couleurs.",
+    "",
+)];
+
+/// MSX2 : modes logiciels.
+pub const MSX2: &[PlannedMode] = &[p(
+    "Logiciel (SCREEN 5–8)",
+    "MSX1 + 256×212 16c, 512×212 4c, 512×212 16c, 256×212 256c ; palette 512.",
+    "",
+)];
+
+/// Amiga OCS/ECS : sprites attachés et logiciel.
+pub const AMIGA_OCS: &[PlannedMode] = &[
+    p(
+        "Sprites attachés (15 couleurs)",
+        "Paires attachées pour 15 couleurs.",
+        "",
+    ),
+    p("Logiciel (blitter)", "Tous les modes Amiga + masque.", ""),
+];
+
 /// Planned-only machines : (id, nom, famille, modes prévus).
 pub const MACHINES: &[(&str, &str, &str, &[PlannedMode])] = &[
     (
@@ -152,46 +176,6 @@ pub const MACHINES: &[(&str, &str, &str, &[PlannedMode])] = &[
         )],
     ),
     (
-        "ti99",
-        "TI-99/4A",
-        "Texas Instruments",
-        &[p(
-            "Sprites matériels",
-            "8×8 ou 16×16, une couleur, combinaison pour multicolore.",
-            "Même VDP que le MSX1 (TMS9918A) : profil réutilisable après vérification.",
-        )],
-    ),
-    (
-        "cpc-plus",
-        "Amstrad CPC Plus / GX4000",
-        "Amstrad",
-        &[
-            p(
-                "Sprites matériels (ASIC)",
-                "16×16 en 16 couleurs, 16 sprites max, choisir sprite mode 2, 1 ou 0.",
-                "Correction : le « mode » est l'agrandissement horizontal ×1/×2/×4 de chaque sprite.",
-            ),
-            p("Logiciel", "Idem CPC, palette 4096 couleurs.", ""),
-        ],
-    ),
-    (
-        "msx2",
-        "MSX2",
-        "MSX",
-        &[
-            p(
-                "Sprites matériels (mode 2)",
-                "8 sprites par ligne, 8×8 ou 16×16, une couleur par ligne, superposition/fusion.",
-                "",
-            ),
-            p(
-                "Logiciel",
-                "MSX1 + 256×212 16c, 512×212 4c, 512×212 16c, 256×212 256c ; palette 512.",
-                "",
-            ),
-        ],
-    ),
-    (
         "msx2plus",
         "MSX2+",
         "MSX",
@@ -210,19 +194,6 @@ pub const MACHINES: &[(&str, &str, &str, &[PlannedMode])] = &[
             "512×512 en 256 couleurs.",
             "Correction : pas de 512×512 256 c. ; même V9958 que le MSX2+ (max 512×212 16 c.).",
         )],
-    ),
-    (
-        "amiga-ocs",
-        "Amiga OCS/ECS",
-        "Commodore",
-        &[
-            p(
-                "Sprites matériels",
-                "8 sprites de 16 pixels de large, hauteur libre, 3 couleurs + transparent, palette 4096.",
-                "Paires attachées pour 15 couleurs.",
-            ),
-            p("Logiciel (blitter)", "Tous les modes Amiga + masque.", ""),
-        ],
     ),
     (
         "amiga-aga",

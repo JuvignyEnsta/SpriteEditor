@@ -40,7 +40,7 @@ use std::path::Path;
 /// Identifiant du format.
 pub const FORMAT_ID: &str = "retro-sprite-editor/projet";
 /// Version courante du format.
-pub const CURRENT_VERSION: u64 = 1;
+pub const CURRENT_VERSION: u64 = 2;
 /// Extension conseillée.
 pub const EXTENSION: &str = "rsprite";
 
@@ -94,8 +94,10 @@ pub fn from_json(text: &str) -> Result<Project, FormatError> {
         .remove("project")
         .ok_or_else(|| FormatError::Corrupt("champ « project » absent".into()))?;
     let migrated = migrate(raw, version)?;
-    let project: Project =
+    let mut project: Project =
         serde_json::from_value(migrated).map_err(|e| FormatError::Corrupt(e.to_string()))?;
+    // Fichiers édités à la main : identifiants manquants ou en double.
+    project.assign_ids();
     project
         .check()
         .map_err(|e| FormatError::Corrupt(e.to_string()))?;
@@ -108,13 +110,50 @@ pub fn from_json(text: &str) -> Result<Project, FormatError> {
 ///
 /// # Erreurs
 /// Version inconnue (inférieure à 1).
-pub fn migrate(project: Value, from: u64) -> Result<Value, FormatError> {
-    match from {
-        CURRENT_VERSION => Ok(project),
-        v => Err(FormatError::Corrupt(format!(
-            "version de format {v} inconnue (première version : 1)"
-        ))),
+pub fn migrate(mut project: Value, from: u64) -> Result<Value, FormatError> {
+    if from == 0 {
+        return Err(FormatError::Corrupt(
+            "version de format 0 inconnue (première version : 1)".into(),
+        ));
     }
+    let mut version = from;
+    while version < CURRENT_VERSION {
+        project = match version {
+            1 => migrate_v1_to_v2(project)?,
+            v => {
+                return Err(FormatError::Corrupt(format!(
+                    "aucune migration depuis la version {v}"
+                )));
+            }
+        };
+        version += 1;
+    }
+    Ok(project)
+}
+
+/// Version 1 → 2 : chaque sprite reçoit un identifiant stable `id`
+/// (numérotation 1, 2, 3… dans l'ordre planche → sprite) et le projet reçoit
+/// une liste de scènes vide.
+fn migrate_v1_to_v2(mut project: Value) -> Result<Value, FormatError> {
+    let obj = project
+        .as_object_mut()
+        .ok_or_else(|| FormatError::Corrupt("projet v1 : objet attendu".into()))?;
+    let mut next = 1u64;
+    if let Some(sheets) = obj.get_mut("sheets").and_then(Value::as_array_mut) {
+        for sheet in sheets {
+            if let Some(sprites) = sheet.get_mut("sprites").and_then(Value::as_array_mut) {
+                for sprite in sprites {
+                    if let Some(s) = sprite.as_object_mut() {
+                        s.insert("id".into(), Value::from(next));
+                        next += 1;
+                    }
+                }
+            }
+        }
+    }
+    obj.entry("scenes")
+        .or_insert_with(|| Value::Array(Vec::new()));
+    Ok(project)
 }
 
 /// Enregistre un projet de façon atomique.
@@ -188,14 +227,33 @@ mod tests {
     }
 
     #[test]
+    fn version_1_file_is_migrated() {
+        // Fichier au format 1 : pas d'identifiant de sprite ni de scènes.
+        let mut v: Value = serde_json::from_str(&to_json(&sample()).unwrap()).unwrap();
+        v["version"] = Value::from(1);
+        let sprites = v["project"]["sheets"][0]["sprites"].as_array_mut().unwrap();
+        let copy = sprites[0].clone();
+        sprites.push(copy);
+        for s in sprites.iter_mut() {
+            s.as_object_mut().unwrap().remove("id");
+        }
+        let p = from_json(&v.to_string()).unwrap();
+        let ids: Vec<u64> = p.sprites().map(|(_, s)| s.id).collect();
+        assert_eq!(ids, vec![1, 2]);
+        assert!(p.scenes.is_empty());
+        // Réenregistré au format courant.
+        assert!(to_json(&p).unwrap().contains("\"version\": 2"));
+    }
+
+    #[test]
     fn future_version_is_refused_explicitly() {
         let json = to_json(&sample())
             .unwrap()
-            .replace("\"version\": 1", "\"version\": 7");
+            .replace("\"version\": 2", "\"version\": 7");
         match from_json(&json) {
             Err(FormatError::FutureVersion {
                 found: 7,
-                supported: 1,
+                supported: 2,
             }) => {}
             other => panic!("{other:?}"),
         }

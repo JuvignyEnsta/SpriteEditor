@@ -4,7 +4,7 @@
 //! n'est spécifié n'ont que des [`PlannedMode`](crate::model::PlannedMode).
 
 use crate::model::{MachineProfile, ModeProfile};
-use crate::profiles::{c64, cpc, msx1, pc, planned, spectrum};
+use crate::profiles::{amiga, c64, cpc, cpcplus, msx1, msx2, pc, planned, spectrum, ti99};
 use std::sync::OnceLock;
 
 const IMPLEMENTED: &[MachineProfile] = &[
@@ -51,6 +51,42 @@ const IMPLEMENTED: &[MachineProfile] = &[
         models: &["VDP TMS9918A/9928A/9929A"],
         modes: msx1::MODES,
         planned: planned::MSX1,
+        notes: "",
+    },
+    MachineProfile {
+        id: "ti99",
+        name: "TI-99/4A",
+        family: "Texas Instruments",
+        models: &["TI-99/4A (TMS9918A/9929A)"],
+        modes: ti99::MODES,
+        planned: &[],
+        notes: "Même VDP que le MSX1.",
+    },
+    MachineProfile {
+        id: "msx2",
+        name: "MSX2",
+        family: "MSX",
+        models: &["VDP V9938"],
+        modes: msx2::MODES,
+        planned: planned::MSX2,
+        notes: "",
+    },
+    MachineProfile {
+        id: "cpc-plus",
+        name: "Amstrad CPC Plus / GX4000",
+        family: "Amstrad",
+        models: &["464 Plus", "6128 Plus", "GX4000"],
+        modes: cpcplus::MODES,
+        planned: planned::CPC_PLUS,
+        notes: "",
+    },
+    MachineProfile {
+        id: "amiga-ocs",
+        name: "Amiga OCS/ECS",
+        family: "Commodore",
+        models: &["A500", "A1000", "A2000", "A600 (ECS)"],
+        modes: amiga::MODES,
+        planned: planned::AMIGA_OCS,
         notes: "",
     },
 ];
