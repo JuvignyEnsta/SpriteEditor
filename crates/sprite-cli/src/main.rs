@@ -197,15 +197,19 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
             Ok(ExitCode::SUCCESS)
         }
         Command::Exporters { project } => {
-            let list: Vec<_> = match project {
+            let (list, target): (Vec<_>, Option<(String, String)>) = match project {
                 Some(path) => {
                     let p = load_project(&path).map_err(|e| e.to_string())?;
-                    exporters_for(&p)
+                    (exporters_for(&p), Some((p.machine.clone(), p.mode.clone())))
                 }
-                None => exporters().to_vec(),
+                None => (exporters().to_vec(), None),
             };
             for e in list {
-                println!("{:<14} {:<60} {}", e.id(), e.name(), e.status().label());
+                let status = match &target {
+                    Some((machine, mode)) => e.status_for(machine, mode),
+                    None => e.status(),
+                };
+                println!("{:<14} {:<60} {}", e.id(), e.name(), status.label());
             }
             Ok(ExitCode::SUCCESS)
         }

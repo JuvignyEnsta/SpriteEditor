@@ -18,14 +18,31 @@
     (section~\ref{sec:atlas}).
   \item[Attribut] sur ZX Spectrum, octet qui fixe l'encre, le papier, BRIGHT
     et FLASH d'un bloc de 8×8 pixels (figure~\ref{fig:attributs}).
+  \item[Bit CC] bit~6 d'un octet de la table de couleurs des sprites du
+    V9938 (MSX2) : la ligne de sprite correspondante se \emph{combine par OU}
+    avec les sprites plus prioritaires qu'elle recouvre
+    (section~\ref{sec:scene-ou}).
   \item[Bloc] carré de pixels soumis à une contrainte commune (8×8 pour les
     attributs Spectrum). La grille bleue du canevas montre le pas de bloc du
     mode.
   \item[BRIGHT] bit d'attribut Spectrum qui rend plus lumineuses l'encre
     \emph{et} le papier d'un bloc.
+  \item[Cartouche d'exemple] fichier \fichier{.rom} (MSX) ou \fichier{.cpr}
+    (CPC Plus, GX4000) produit par sjasmplus à partir de l'\fichier{exemple.asm}
+    des exports \id{msx1-rom}, \id{msx2-rom} et \id{cpcplus-cpr}
+    (section~\ref{sec:exemples}).
+  \item[CLUT] (\emph{Colour Look-Up Table}) table de 16 registres de couleur
+    du SAM Coupé ; chaque pixel du MODE~4 désigne un registre, chaque registre
+    contient une valeur de 7 bits choisie parmi 128 couleurs. L'export
+    \id{sam-linear} l'écrit dans un fichier \fichier{.clut}
+    (chapitre~\ref{chap:tuto-sam}).
   \item[Color clash] débordement de couleurs lorsqu'un bloc d'attributs
     devrait afficher plus de couleurs que le matériel ne le permet
     (section~\ref{sec:clash}).
+  \item[Combinaison OU] sur MSX2, affichage de deux sprites superposés dont
+    le moins prioritaire a le bit CC : l'index affiché est le OU binaire des
+    deux index (5 OU 10 = 15), ce qui donne trois couleurs avec deux sprites
+    d'une couleur par ligne (figure~\ref{fig:msx2-ou}).
   \item[Conformité] respect de toutes les règles du mode cible ; un projet
     conforme n'a aucune erreur de diagnostic.
   \item[Couleur propre] couleur d'un registre individuel (\texttt{\$D027+n}
@@ -33,12 +50,16 @@
     modifier la palette partagée.
   \item[Décodeur inverse] programme de test qui relit un fichier exporté et
     reconstruit les pixels, pour vérifier que l'encodage est réversible.
+  \item[Demi-teinte] bit~3 d'une valeur de CLUT du SAM Coupé, commun aux
+    trois composantes : il ajoute un demi-niveau au rouge, au vert et au bleu.
   \item[Diagnostic] problème détecté par le validateur, avec une sévérité
     (erreur, avertissement, information), une localisation, une suggestion et
     un code stable (tableau~\ref{tab:diagnostics}).
   \item[Émulateur] logiciel qui reproduit le fonctionnement d'une machine
-    (Fuse pour le Spectrum, VICE pour le C64). Un export \enquote{validé par
-    émulateur} y a été exécuté et l'écran obtenu comparé pixel par pixel
+    (Fuse pour le Spectrum, VICE pour le C64, cpcec pour le CPC et le CPC
+    Plus, msxec et openMSX pour le MSX, SimCoupe pour le SAM Coupé, FS-UAE
+    pour l'Amiga). Un export \enquote{validé par émulateur} y a été exécuté
+    et l'écran obtenu comparé pixel par pixel, ou octet par octet
     (section~\ref{sec:verif-emulateur}).
   \item[Encre] (1) couleur associée à un bouton de la souris dans l'éditeur
     (encre gauche, encre droite) ; (2) sur Spectrum, couleur des bits à 1 d'un
@@ -64,8 +85,9 @@
     (index 0 des sprites matériels C64, MSX1, TI-99/4A, MSX2, CPC Plus et
     Amiga).
   \item[Instantané (\fichier{.sna})] image complète de la mémoire et des
-    registres d'un Spectrum 48K, chargée directement par les émulateurs ;
-    produite par sjasmplus à partir d'\fichier{exemple.asm}.
+    registres d'un Spectrum 48K ou d'un CPC, chargée directement par les
+    émulateurs ; produite par sjasmplus à partir de l'\fichier{exemple.asm}
+    des exports \id{zx-asm} et \id{cpc-asm}.
   \item[Ligne de balayage] ligne horizontale de l'image, produite l'une après
     l'autre par le circuit vidéo. Certains circuits limitent le nombre de
     sprites affichés sur une même ligne (4 pour le TMS9918, 8 pour le V9938) ;
@@ -78,6 +100,9 @@
     \texttt{(écran AND masque) OR graphique} (figure~\ref{fig:masque}).
   \item[Median cut] méthode de réduction du nombre de couleurs utilisée par
     l'import PNG et la conversion.
+  \item[MODE 4] mode graphique du SAM Coupé : 256×192 pixels, 4 bits par
+    pixel (deux pixels par octet, quartet fort à gauche), 16 couleurs de la
+    CLUT parmi 128 ; seul mode du SAM Coupé éditable dans cette version.
   \item[Mode] manière précise de produire un sprite sur une machine
     (résolution, couleurs, transparence, taille, contraintes).
   \item[Mode assisté] mode d'édition qui accepte une opération non conforme,
@@ -91,6 +116,7 @@
     totale : la frame $i$ occupe les octets \texttt{OFFSETS[i]} à
     \texttt{OFFSETS[i+1]} exclus.
   \item[Origine] point d'ancrage d'un sprite, exporté dans les métadonnées.
+  \item[Paire de canaux attachée] voir \emph{sprite attaché}.
   \item[Paire de sprites] sur Amiga, deux canaux de sprites consécutifs (0/1,
     2/3, 4/5, 6/7) qui partagent leurs trois registres de couleur.
   \item[Palette logique] liste des entrées (index) utilisée par un ou
@@ -106,30 +132,46 @@
     placement~1 est devant, comme le sprite matériel~0 des VDP et du VIC-II.
     Au-delà d'une limite par ligne, ce sont les sprites de plus faible
     priorité qui ne sont pas affichés.
+  \item[Quartet] moitié d'un octet (4 bits). En MODE~4 du SAM Coupé, le
+    quartet fort d'un octet est le pixel de gauche (figure~\ref{fig:sam-octets}).
   \item[Ratio de pixel] rapport largeur/hauteur d'un pixel du mode (2:1,
     1:1, 1:2).
   \item[Registre partagé] registre de couleur commun à plusieurs sprites
     (\texttt{\$D025}, \texttt{\$D026} du C64 multicolore, couleurs 1 à 15
-    des sprites du CPC Plus, trois couleurs d'une paire de sprites Amiga).
+    des sprites du CPC Plus, trois couleurs d'une paire de sprites Amiga,
+    COLOR17 à 31 des sprites attachés de l'Amiga).
   \item[Réparation] correction calculée par l'éditeur, montrée avant
     application et annulable (section~\ref{sec:reparation}).
   \item[Routine d'affichage] code machine qui recopie un sprite dans la
-    mémoire écran ; \id{zx-asm} fournit \id{zx\_draw\_masked} pour le
-    Spectrum (section~\ref{sec:zx-asm}).
+    mémoire écran ; \id{zx-asm}, \id{cpc-asm} et \id{sam-asm} fournissent
+    \id{zx\_draw\_masked}, \id{cpc\_draw\_masked} et
+    \id{sam\_draw\_masked} (sections~\ref{sec:zx-asm}
+    et~\ref{sec:exemples}, chapitre~\ref{chap:tuto-sam}).
+  \item[\fichier{.sbt}] fichier binaire que SimCoupe charge en
+    \texttt{\&8000} et exécute ; produit par sjasmplus à partir de
+    l'\fichier{exemple.asm} de l'export \id{sam-asm}.
   \item[Scène] composition de sprites placés sur l'écran de la machine cible,
     servant à vérifier les limites en contexte et à construire des sprites
     composites (chapitre~\ref{chap:scenes}).
   \item[sjasmplus] assembleur Z80 libre dont la syntaxe est utilisée par
-    \id{zx-asm}.
+    les exports \id{zx-asm}, \id{cpc-asm}, \id{sam-asm}, \id{msx1-rom},
+    \id{msx2-rom} et \id{cpcplus-cpr}.
+  \item[Sprite attaché] sur Amiga, paire de canaux de sprites (pair et
+    impair) placés au même endroit, le sprite impair ayant le bit ATTACH :
+    leurs bits forment un index de 4 bits, soit 15 couleurs (COLOR17 à 31)
+    plus la transparence. Mode \id{amiga-ocs/hw-sprite-attached}
+    (section~\ref{sec:amiga-attache}).
   \item[Sprite composite] objet formé de plusieurs sprites matériels
     superposés ou juxtaposés (section~\ref{sec:composites}).
   \item[Sprite logiciel] dessin recopié dans la mémoire écran par une routine
-    du programme (Spectrum, CPC).
+    du programme (Spectrum, CPC, SAM Coupé).
   \item[Sprite matériel] objet affiché directement par le circuit vidéo
     (VIC-II du C64, TMS9918 du MSX1 et du TI-99/4A, V9938 du MSX2, ASIC du
     CPC Plus, sprites DMA de l'Amiga).
-  \item[sprite-verify] outil du dépôt qui exécute des exports dans Fuse et
-    VICE et compare l'écran émulé au résultat attendu
+  \item[sprite-verify] outil du dépôt, pour utilisateurs avancés, qui
+    exécute les exports dans des émulateurs (cibles \id{spectrum}, \id{c64},
+    \id{cpc}, \id{cpcplus}, \id{msx1}, \id{msx2}, \id{msx2-or}, \id{sam},
+    \id{amiga}, \id{all}) et compare l'écran émulé au résultat attendu
     (section~\ref{sec:verif-emulateur}).
   \item[Statut de vérification] niveau de confiance d'un export :
     générique, expérimental, validé par tests (vecteurs), validé par
@@ -142,7 +184,8 @@
     monochromes, 4 par ligne.
   \item[ULA] circuit du ZX Spectrum qui produit l'image.
   \item[V9938] processeur vidéo du MSX2 : en mode~2, 32 sprites, 8 par ligne,
-    une couleur par ligne de sprite, palette de 16 couleurs parmi 512.
+    une couleur par ligne de sprite, palette de 16 couleurs parmi 512,
+    combinaison OU des sprites superposés (bit CC).
   \item[Vecteur de référence] données binaires attendues, calculées à la main
     d'après la documentation, auxquelles un encodeur est comparé bit à bit.
   \item[VIC-II] processeur vidéo du Commodore~64.

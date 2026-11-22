@@ -6,7 +6,7 @@
 L'\emph{Éditeur de sprites rétro} est une application de bureau écrite en
 Rust qui permet de dessiner, d'animer et d'exporter des sprites destinés à des
 machines anciennes (ZX Spectrum, Commodore~64, Amstrad CPC et CPC Plus,
-MSX1, MSX2, TI-99/4A, Amiga) ou à un PC moderne. Sa particularité est de \textbf{respecter les vraies limites
+MSX1, MSX2, TI-99/4A, SAM Coupé, Amiga) ou à un PC moderne. Sa particularité est de \textbf{respecter les vraies limites
 graphiques} de la machine choisie, pendant l'édition comme à l'export :
 nombre de couleurs, palettes imposées ou registres partagés, couleurs par bloc
 d'attributs, taille des sprites matériels, forme de la transparence (masque,
@@ -29,7 +29,9 @@ Concrètement, l'éditeur :
     pertes avant de les appliquer (chapitre~\ref{chap:conversion}) ;
   \item \textbf{exporte} vers une planche PNG accompagnée de métadonnées TXT et
     JSON (export générique), vers des formats binaires natifs documentés,
-    vers une routine d'affichage Z80 pour le Spectrum et vers du code source
+    vers des routines d'affichage Z80 (Spectrum, CPC, SAM Coupé)
+    accompagnées d'un programme d'exemple prêt à assembler, vers des
+    cartouches d'exemple (MSX1, MSX2, CPC Plus) et vers du code source
     C/C++, Rust ou Python (chapitre~\ref{chap:export}) ; un export natif est
     refusé tant que les sprites ne sont pas conformes ;
   \item fournit un outil en ligne de commande, \id{sprite-cli}, qui réutilise
@@ -39,28 +41,36 @@ Concrètement, l'éditeur :
 
 \subsection{Ce qui est disponible dans cette version}
 
-\begin{verif}[État de la version 0.1.0 (jalon 2)]
+\begin{verif}[État de la version 0.1.0 (jalon 3)]
 \begin{itemize}[leftmargin=*]
-  \item \textbf{Neuf familles de machines sont éditables} : PC moderne (4 modes),
+  \item \textbf{Dix familles de machines sont éditables} : PC moderne (4 modes),
     ZX Spectrum (1 mode), Commodore~64 (2 modes de sprites matériels),
-    Amstrad CPC (modes 0, 1 et 2), MSX1 (sprites matériels) et, depuis le
-    jalon 2, TI-99/4A (sprites matériels), MSX2 (sprites en mode 2), Amstrad
-    CPC Plus / GX4000 (sprites de l'ASIC, 3 agrandissements) et Amiga OCS/ECS
-    (sprites matériels). Soit 17 modes, tous au statut \enquote{export natif
-    testé}.
-  \item Les autres familles citées par le cahier d'inception (SAM Coupé,
-    ZX Spectrum Next, Oric, Thomson, Enterprise, DAI, MSX2+, MSX turbo R,
-    Amiga AGA, Atari, Archimedes, PC MCGA/VGA), ainsi que les modes
-    logiciels du TI-99/4A, du MSX2, du CPC Plus et de l'Amiga, sont seulement
-    \textbf{\enquote{prévus}} : ils apparaissent dans les listes, grisés, mais
-    ne sont ni éditables ni exportables.
-  \item Trois exports sont \textbf{validés par émulateur} : \id{zx-linear} et
-    la routine \id{zx-asm} dans Fuse 1.6.0, \id{c64-raw} dans VICE 3.7.1
-    (écran émulé comparé pixel par pixel). Les autres exports natifs sont
-    \textbf{validés par tests (vecteurs de référence)} : chaque encodeur est
-    comparé à des octets calculés à la main d'après la documentation technique
-    et relu par un décodeur inverse. \textbf{Aucun export n'a encore été
-    vérifié sur matériel réel} (section~\ref{sec:verif-emulateur}).
+    Amstrad CPC (modes 0, 1 et 2), MSX1 (sprites matériels), TI-99/4A
+    (sprites matériels), MSX2 (sprites en mode 2), Amstrad CPC Plus / GX4000
+    (sprites de l'ASIC, 3 agrandissements), Amiga OCS/ECS (sprites matériels
+    simples et, depuis le jalon 3, \textbf{sprites attachés}) et, nouveau au
+    jalon 3, \textbf{SAM Coupé} (MODE~4, sprites logiciels). Soit 19 modes,
+    tous au statut \enquote{export natif testé}.
+  \item Au jalon 3, les scènes MSX2 simulent la \textbf{combinaison OU} des
+    couleurs de deux sprites superposés (bit CC du V9938,
+    section~\ref{sec:scene-ou}).
+  \item Les autres familles citées par le cahier d'inception (ZX Spectrum
+    Next, Oric, Thomson, Enterprise, DAI, MSX2+, MSX turbo R, Amiga AGA,
+    Atari, Archimedes, PC MCGA/VGA), ainsi que les modes logiciels du
+    TI-99/4A, du MSX2, du CPC Plus et de l'Amiga et les MODE~1 à 3 du SAM
+    Coupé, sont seulement \textbf{\enquote{prévus}} : ils apparaissent dans
+    les listes, grisés, mais ne sont ni éditables ni exportables.
+  \item \textbf{Les exports natifs des machines rétro sont validés par
+    émulateur}, sauf l'écran \id{zx-scr} : Spectrum (Fuse), C64 (VICE), CPC
+    et CPC Plus (cpcec), MSX1 et MSX2 (msxec \emph{et} openMSX), SAM Coupé
+    (SimCoupe), Amiga (FS-UAE). L'écran émulé est comparé pixel par pixel
+    (octet par octet pour SimCoupe) à l'écran attendu. Le TI-99/4A partage
+    l'export \id{msx1-patterns} du MSX1, affiché \enquote{validé par
+    émulateur} parce qu'il a été vérifié sur MSX1 ; la machine TI-99/4A
+    elle-même n'a pas été émulée, et ses sprites sont donc seulement
+    \textbf{validés par tests (vecteurs)}, comme \id{pc-raw}, \id{zx-scr}
+    et les générateurs de code. \textbf{Aucun export n'a encore été vérifié
+    sur matériel réel} (section~\ref{sec:verif-emulateur}).
 \end{itemize}
 \end{verif}
 
@@ -97,8 +107,9 @@ graphique, paquet \id{sprite-app}) et \fichier{sprite-cli}. L'application
 graphique accepte deux arguments facultatifs : le chemin d'un projet à ouvrir
 au démarrage et l'option \lstinline{--scenes}, qui ouvre en plus la fenêtre
 des scènes (chapitre~\ref{chap:scenes}). L'outil \id{sprite-verify}
-(vérification en émulateur, section~\ref{sec:verif-emulateur}) se lance
-depuis les sources avec \lstinline{cargo run -p sprite-verify}.
+(vérification en émulateur, réservé aux utilisateurs avancés,
+section~\ref{sec:verif-emulateur}) se lance depuis les sources avec
+\lstinline{cargo run -p sprite-verify -- <cible>}.
 
 \subsection{Construire ce manuel}
 

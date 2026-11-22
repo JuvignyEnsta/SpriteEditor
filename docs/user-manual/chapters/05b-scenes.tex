@@ -41,7 +41,8 @@ modifications des sprites.
     TI-99/4A et le Spectrum, 256×212 pour le MSX2, 320×200 ou 160×200 pour le
     C64, 160, 320 ou 640×200 pour le CPC, 640, 320 ou 160×200 pour le CPC Plus
     (selon l'agrandissement ×1, ×2, ×4), 320×256
-    pour l'Amiga ; 320×200 pour le PC moderne, qui n'a pas d'écran défini).
+    pour l'Amiga (sprites simples ou attachés), 256×192 pour le SAM Coupé ;
+    320×200 pour le PC moderne, qui n'a pas d'écran défini).
     Elle n'est pas modifiable.
   \item[\ui{+ Placer le sprite courant}] ajoute la frame affichée dans la
     fenêtre principale (sprite, animation et frame courants) au centre de la
@@ -67,7 +68,13 @@ La colonne de gauche liste les \textbf{placements}, un cadre par placement :
     déborder de l'écran) ;
   \item \ui{Devant} et \ui{Derrière} : échangent le placement avec le précédent
     ou le suivant (priorité plus haute ou plus basse) ; \ui{Retirer} le
-    supprime de la scène (le sprite lui-même n'est pas touché).
+    supprime de la scène (le sprite lui-même n'est pas touché) ;
+  \item \ui{OU} (MSX2 seulement) : case à cocher qui combine le placement par
+    OU avec les sprites plus prioritaires qu'il recouvre (bit CC du V9938,
+    section~\ref{sec:scene-ou}) ; son infobulle rappelle \enquote{Combiner
+    par OU avec le sprite plus prioritaire (bit CC du V9938)}. Sur les autres
+    machines, la case n'apparaît que pour un placement resté marqué (projet
+    converti depuis le MSX2), afin de pouvoir retirer la marque.
 \end{itemize}
 
 \begin{astuce}[Ordre = priorité]
@@ -126,7 +133,7 @@ scènes, dans le panneau \ui{Diagnostics} (localisation \enquote{scène
 \lstinline{sprite-cli validate}. Les zones sont données en coordonnées de la scène. Un placement
 entièrement hors de l'écran est ignoré par les règles de limites.
 
-\begin{longtable}{@{}p{4.6cm}p{1.4cm}p{9.4cm}@{}}
+\begin{longtable}{@{}p{5.2cm}p{1.4cm}p{8.8cm}@{}}
   \caption{Codes de diagnostic des scènes}\label{tab:diag-scenes}\\
   \toprule
   Code & Sévérité & Signification et machines concernées \\
@@ -140,8 +147,8 @@ entièrement hors de l'écran est ignoré par les règles de limites.
   \id{scene.missing-frame} & erreur & l'animation ou la frame désignée
     n'existe pas (ou plus). Toutes machines. \\
   \id{scene.too-many-sprites} & erreur & plus de sprites visibles que de
-    sprites matériels : 8 (C64, Amiga), 16 (CPC Plus), 32 (MSX1, TI-99/4A,
-    MSX2). \\
+    sprites matériels : 8 (C64, Amiga), 4 (Amiga, sprites attachés : deux
+    canaux par sprite), 16 (CPC Plus), 32 (MSX1, TI-99/4A, MSX2). \\
   \id{scene.per-line} & erreur & trop de sprites sur une même ligne de
     balayage : plus de 4 (MSX1, TI-99/4A) ou de 8 (MSX2). Une erreur par
     groupe de lignes consécutives, avec le maximum atteint. \\
@@ -153,14 +160,23 @@ entièrement hors de l'écran est ignoré par les règles de limites.
   \id{scene.attr-clash} & erreur & sur l'image assemblée d'un écran à
     attributs (Spectrum), un bloc 8×8 de la scène dépasse deux couleurs ou
     mélange couleurs normales et brillantes. \\
+  \id{scene.combine-first} & avert. & placement combiné par OU (case
+    \ui{OU}) en première position : aucun sprite n'est plus prioritaire que
+    lui, il n'a rien avec quoi se combiner (MSX2). \\
+  \id{scene.combine-unsupported} & avert. & combinaison OU demandée sur une
+    machine qui ne combine pas les couleurs des sprites : elle est ignorée.
+    Ne peut apparaître que dans un fichier modifié hors de l'interface ou
+    après une conversion depuis le MSX2 ; décocher la case \ui{OU} du
+    placement. \\
   \bottomrule
 \end{longtable}
 
 Aucune limite par ligne n'est appliquée au C64 (ses 8 sprites peuvent partager
 une ligne), au CPC Plus (aucune limite documentée par la spécification de
 l'ASIC \cite{cpcplus-arnold}) ni à l'Amiga (les 8 canaux de sprites peuvent
-partager une ligne). Pour le CPC et le PC moderne, qui n'ont pas de sprites
-matériels, seules les références des placements sont vérifiées.
+partager une ligne, simples ou attachés). Pour le CPC, le SAM Coupé et le PC
+moderne, qui n'ont pas de sprites matériels, seules les références des
+placements sont vérifiées.
 
 \subsection{Comptage par ligne de balayage}
 
@@ -202,6 +218,80 @@ chevauchent dans un même bloc (\id{scene.attr-clash}, bloc encadré en rouge).
 Un sprite dont la position n'est pas multiple de 8 reçoit en plus
 l'avertissement \id{scene.unaligned}. Le décor (attributs de l'écran sous les
 sprites) ne fait pas partie de la scène et n'est donc pas vérifié.
+
+\subsection{Combinaison OU des sprites MSX2 (bit CC)}
+\label{sec:scene-ou}
+
+Sur le V9938 du MSX2, chaque ligne d'un sprite a, en plus de sa couleur, un
+bit \textbf{CC} dans la table de couleurs des sprites \cite{v9938}. Un sprite
+dont la ligne a CC~=~1 ne masque pas les sprites plus prioritaires qu'il
+recouvre : là où ils se superposent, le VDP affiche la couleur dont l'index
+est le \textbf{OU binaire} des deux index. Deux sprites d'une seule couleur
+par ligne donnent ainsi trois couleurs : par exemple, avec les index 5
+(\texttt{0101}) et 10 (\texttt{1010}), la zone commune prend l'index 15
+(\texttt{1111}) (figure~\ref{fig:msx2-ou}).
+
+Dans l'éditeur, cochez la case \ui{OU} du placement à combiner. L'aperçu
+applique alors la règle :
+\begin{itemize}
+  \item les placements sont traités du plus prioritaire (placement~1) au
+    moins prioritaire ; un placement combiné fait un OU de ses index avec ceux
+    des placements plus prioritaires déjà présents sous chacun de ses pixels ;
+  \item hors recouvrement, un placement combiné n'est affiché que sur les
+    lignes où se trouve un placement \textbf{non combiné} plus prioritaire
+    (le sprite compte sur toute sa hauteur, comme pour la limite par ligne) ;
+    sur les autres lignes, il \textbf{n'est pas affiché} ;
+  \item la couleur affichée est celle de l'index obtenu dans la palette du
+    sprite plus prioritaire.
+\end{itemize}
+
+\begin{figure}[htbp]
+  \centering
+  \input{figures/msx2-ou}
+  \caption[Combinaison OU de deux sprites MSX2]{Combinaison OU (bit CC) de
+    deux sprites MSX2 dans une scène : le placement~2, combiné, ajoute ses
+    bits à ceux du placement~1. Les lignes où aucun sprite non combiné plus
+    prioritaire n'est présent ne montrent pas le sprite combiné.}
+  \label{fig:msx2-ou}
+\end{figure}
+
+\begin{verif}[Comportement non documenté : choix d'openMSX]
+Les documents techniques ne disent pas ce que fait un sprite CC~=~1 sur une
+ligne où il ne recouvre aucun sprite CC~=~0 plus prioritaire, et les
+émulateurs divergent : openMSX ne l'affiche pas, msxec l'affiche normalement.
+L'éditeur suit \textbf{openMSX} \cite{openmsx}, dont le code décrit
+explicitement cette règle. La vérification \id{sprite-verify msx2-or} (scène de
+trois sprites dont un combiné, 5 OU 10 = 15) obtient un écran openMSX 19.1
+identique, pixel pour pixel, au rendu de la scène ; msxec diffère seulement
+sur les lignes sans sprite CC~=~0 (85 pixels), écart attendu et documenté dans
+\fichier{docs/hardware/verification.md}. Ce comportement n'a pas été vérifié
+sur un MSX2 réel. En pratique, placez toujours le sprite combiné juste
+derrière le sprite de base qu'il complète, sur les mêmes lignes : le cas
+litigieux ne se présente alors pas.
+\end{verif}
+
+Un placement combiné en première position reçoit l'avertissement
+\id{scene.combine-first} : n'ayant aucun sprite plus prioritaire, il ne peut
+rien combiner. Exemple réel, la même scène avec les deux placements inversés :
+\begin{lstlisting}
+$ sprite-cli validate ballon-ou.rsprite
+[avertissement] le placement le plus prioritaire ne peut pas être combiné : aucun sprite plus prioritaire — placer d'abord le sprite non combiné, puis le sprite combiné juste derrière [scene.combine-first] scène « OU », placement 1
+0 erreur(s), 1 avertissement(s)
+\end{lstlisting}
+Un placement combiné reste un sprite matériel à part entière : il compte dans
+le nombre total de sprites et dans la limite de 8 par ligne.
+
+\paragraph{À l'export.} Le bit CC dépend du placement dans la scène, pas du
+dessin du sprite : l'export \id{msx2-sprites} écrit toujours des octets de
+couleur avec CC à 0, et son manifeste liste les plans à combiner. Exemple réel
+pour une scène \enquote{OU} dont le placement~2 est combiné :
+\begin{lstlisting}
+scène « OU », plan 1 : combiné par OU (CC), mettre le bit 6 de ses 16 octets de couleur
+\end{lstlisting}
+Les plans sont numérotés à partir de 0, comme les sprites du VDP : le plan~1
+est le placement~2 de la fenêtre des scènes. Votre programme doit mettre à 1
+le bit~6 (\texttt{OR \#40}) des 16 octets de couleur de ce plan dans la table
+de couleurs des sprites.
 
 \section{Scènes, conformité et export}
 
@@ -248,12 +338,18 @@ rapport aux autres et à vérifier ce que coûte l'assemblage : un objet formé 
 deux sprites superposés compte pour \textbf{deux} sprites sur chacune de ses
 lignes, ce qui limite à deux objets de ce type par ligne sur MSX1.
 
-\begin{attention}[Non simulé]
-Les combinaisons propres à certains circuits ne sont pas simulées : couleurs
-combinées par OU entre sprites du MSX2 (bit CC), sprites attachés de l'Amiga
-(15 couleurs par paire). L'aperçu superpose simplement les pixels opaques
-selon la priorité.
-\end{attention}
+Deux combinaisons propres à un circuit sont prises en charge :
+\begin{itemize}
+  \item la \textbf{combinaison OU} du MSX2 (bit CC), simulée dans l'aperçu
+    de la scène (section~\ref{sec:scene-ou}) ;
+  \item les \textbf{sprites attachés} de l'Amiga (une paire de canaux pour
+    15 couleurs) : ils ne se construisent pas dans une scène mais forment un
+    \textbf{mode à part}, \id{amiga-ocs/hw-sprite-attached}, dans lequel
+    chaque sprite du projet est dessiné directement en 15 couleurs ;
+    l'export répartit ses bits sur les deux canaux (section~\ref{sec:amiga-attache}).
+\end{itemize}
+Pour toutes les autres machines, l'aperçu superpose simplement les pixels
+opaques selon la priorité.
 
 \section{Tutoriel : vérifier une scène MSX1}
 

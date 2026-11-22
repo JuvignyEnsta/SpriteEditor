@@ -26,9 +26,11 @@ exports), est \fichier{docs/hardware/support-matrix.md}.
 
 Les valeurs ci-dessous proviennent des profils du logiciel ; les références
 et les arbitrages sont tracés dans \fichier{docs/hardware/verification.md}
-\cite{verification}. Trois exports ont été vérifiés dans un émulateur
-(\id{zx-linear}, \id{zx-asm}, \id{c64-raw}, section~\ref{sec:verif-emulateur}) ;
-aucun ne l'a été sur matériel réel. Tous les modes acceptent aussi l'export
+\cite{verification}. Tous les exports natifs des machines rétro, sauf
+\id{zx-scr}, ont été vérifiés dans un émulateur
+(tableau~\ref{tab:verif}, section~\ref{sec:verif-emulateur}) ; le TI-99/4A,
+qui partage l'export du MSX1, n'a pas été émulé lui-même. Aucun export n'a
+été vérifié sur matériel réel. Tous les modes acceptent aussi l'export
 générique \id{png-atlas} et, s'ils ont un exporteur natif, les générateurs de
 code \id{code-c}, \id{code-rust} et \id{code-python}
 (section~\ref{sec:codegen}).
@@ -113,7 +115,9 @@ leur numéro firmware $n = 9V + 3R + B$ (chaque composante valant 0, 1 ou 2).
 Palette libre (initialisée avec la palette du firmware au démarrage),
 transparence par masque logiciel optionnel. Les modes standard ont 200 lignes ;
 l'\emph{overscan} (CRTC reprogrammé) est prévu. Exports : \id{png-atlas},
-\id{cpc-linear}, générateurs de code. Sans sprites matériels, les scènes ne
+\id{cpc-linear} et \id{cpc-asm} (routine Z80 \id{cpc\_draw\_masked} et
+programme d'exemple \fichier{.sna}), validés par émulateur (cpcec),
+générateurs de code. Sans sprites matériels, les scènes ne
 vérifient que les références des placements.
 
 \subsection{MSX1 (\id{msx1}) --- VDP TMS9918A/9928A/9929A}
@@ -127,7 +131,9 @@ Un mode, \id{hw-sprite} : sprite \textbf{matériel} monochrome
     blanc par défaut). Palette physique du TMS9918A (code 0 = transparent).
   \item Limites vérifiées dans les scènes : 32 sprites, au plus 4 par ligne
     (chapitre~\ref{chap:scenes}) ; agrandissement ×2 global (information).
-  \item Exports : \id{png-atlas}, \id{msx1-patterns}, générateurs de code.
+  \item Exports : \id{png-atlas}, \id{msx1-patterns} et \id{msx1-rom}
+    (cartouche d'exemple), validés par émulateur (msxec et openMSX),
+    générateurs de code.
   \item Prévu : mode logiciel SCREEN~2 (256×192, 2 couleurs par segment 8×1).
 \end{itemize}
 
@@ -137,8 +143,11 @@ Un mode, \id{hw-sprite}, \textbf{identique} à celui du MSX1 (même VDP)
 \cite{ti-vdp,wiki-tms9918} : sprite matériel monochrome 8×8 ou 16×16 (taille
 commune), index~0 transparent, index~1 = couleur propre au sprite parmi les 15
 couleurs du TMS9918 ; 32 sprites, 4 par ligne (vérifiés dans les scènes).
-Exports : \id{png-atlas}, \id{msx1-patterns} (commun avec le MSX1),
-générateurs de code. Les autres modes du TI-99/4A ne sont pas proposés.
+Exports : \id{png-atlas}, \id{msx1-patterns} (commun avec le MSX1 ;
+\enquote{validé par tests (vecteurs)} pour le TI-99/4A, qui n'a pas été
+émulé, alors qu'il est \enquote{validé par émulateur} pour le MSX1),
+générateurs de code. Les autres modes du TI-99/4A ne sont
+pas proposés.
 
 \subsection{MSX2 (\id{msx2}) --- VDP V9938}
 
@@ -151,9 +160,13 @@ Un mode, \id{hw-sprite-m2} : sprites matériels en \textbf{mode~2}
     de démarrage du V9938. Index~0 transparent.
   \item Contrainte : \textbf{une seule couleur par ligne de sprite}
     (diagnostic \id{sprite.line.colors}) ; grille 16×1.
-  \item Limites vérifiées dans les scènes : 32 sprites, 8 par ligne.
-  \item Non géré : combinaison des couleurs par OU (bit CC), décalage EC.
-  \item Exports : \id{png-atlas}, \id{msx2-sprites}, générateurs de code.
+  \item Limites vérifiées dans les scènes : 32 sprites, 8 par ligne ;
+    combinaison des couleurs par OU (bit CC) simulée pour les placements
+    marqués \ui{OU}, selon la règle d'openMSX (section~\ref{sec:scene-ou}).
+  \item Non géré : décalage EC, bit IC (collisions).
+  \item Exports : \id{png-atlas}, \id{msx2-sprites} et \id{msx2-rom}
+    (cartouche d'exemple), validés par émulateur (msxec et openMSX),
+    générateurs de code.
   \item Prévu : modes logiciels SCREEN 5 à 8.
 \end{itemize}
 
@@ -171,25 +184,58 @@ Sprites matériels de l'ASIC \cite{cpcplus-arnold}.
   \item Limites vérifiées dans les scènes : 16 sprites ; aucune limite par
     ligne n'est documentée. Écran des scènes : 640, 320 ou 160×200 pixels de
     sprite selon l'agrandissement (×1, ×2, ×4).
-  \item Exports : \id{png-atlas}, \id{cpcplus-asic}, générateurs de code.
+  \item Exports : \id{png-atlas}, \id{cpcplus-asic} et \id{cpcplus-cpr}
+    (cartouche d'exemple), validés par émulateur (cpcec), générateurs de
+    code.
   \item Prévu : modes logiciels (modes CPC avec palette de 4096 couleurs).
 \end{itemize}
 
 \subsection{Amiga OCS/ECS (\id{amiga-ocs}) --- A500, A1000, A2000, A600}
 
-Un mode, \id{hw-sprite} : sprites matériels DMA \cite{amiga-hrm,amigaos-sprites}.
+Deux modes de sprites matériels DMA \cite{amiga-hrm,amigaos-sprites} ; largeur
+16 pixels, hauteur de 1 à 256 lignes (16×16 par défaut) ; pixels affichés
+carrés (basse résolution, ratio approché) ; grille 16×8 ; écran des scènes
+320×256 ; aucune limite par ligne.
 \begin{itemize}
-  \item Largeur 16 pixels, hauteur de 1 à 256 lignes (16×16 par défaut) ;
-    pixels affichés carrés (basse résolution, ratio approché) ; grille 16×8.
-  \item 2 bits par pixel : index~0 transparent, index 1 à 3 = trois registres
-    de 12 bits partagés par une paire de sprites (17–19 pour 0/1, 21–23,
-    25–27, 29–31).
-  \item Limites vérifiées dans les scènes : 8 sprites ; les 8 canaux peuvent
-    partager une ligne. Écran des scènes : 320×256.
-  \item Non géré : sprites attachés (15 couleurs), réutilisation verticale d'un
-    canal, superhires ECS.
-  \item Exports : \id{png-atlas}, \id{amiga-sprite}, générateurs de code.
-  \item Prévu : sprites attachés, modes logiciels (blitter).
+  \item \id{hw-sprite} : 2 bits par pixel ; index~0 transparent, index 1 à 3
+    = trois registres de 12 bits partagés par une paire de sprites (17–19
+    pour 0/1, 21–23, 25–27, 29–31). 8 sprites dans une scène.
+  \item \id{hw-sprite-attached} (jalon 3) : sprites attachés, une paire de
+    canaux par sprite ; 4 bits par pixel, index~0 transparent, index 1 à 15
+    = COLOR17 à COLOR31 ; 4 sprites dans une scène
+    (section~\ref{sec:amiga-attache}).
+  \item Non géré : réutilisation verticale d'un canal (plusieurs structures
+    enchaînées), sprites larges ECS/AGA, superhires ECS.
+  \item Exports : \id{png-atlas}, \id{amiga-sprite} (simple et attaché),
+    validé par émulateur (FS-UAE 3.0.3, A500, Kickstart 1.3), générateurs de
+    code.
+  \item Prévu : modes logiciels (blitter).
+\end{itemize}
+
+\subsection{SAM Coupé (\id{sam-coupe}) --- SAM Coupé (ASIC, ROM 3.0)}
+
+Un mode, \id{sw-mode4} : sprite \textbf{logiciel} en MODE~4
+\cite{sam-techman,wiki-sam,worldofsam} (tutoriel au
+chapitre~\ref{chap:tuto-sam}).
+\begin{itemize}
+  \item Écran 256×192, 4 bits par pixel, 128 octets par ligne, mémoire
+    linéaire, quartet fort = pixel de gauche ; pixels carrés ; grille 2×8.
+  \item Palette \textbf{libre} de 16 entrées (registres de la CLUT) parmi 128
+    couleurs ; valeur de CLUT sur 7 bits : b6 G1, b5 R1, b4 B1, b3
+    demi-teinte, b2 G0, b1 R0, b0 B0. Couleurs d'affichage calculées avec la
+    formule de SimCoupe (niveaux analogiques exacts : confiance moyenne).
+  \item Transparence par masque logiciel optionnel ; aucune contrainte par
+    bloc.
+  \item Taille : largeur paire (2 pixels par octet), au plus 256×192 ; 16×16
+    par défaut.
+  \item Pas de sprites matériels : les scènes ne vérifient que les références
+    des placements.
+  \item Exports : \id{png-atlas}, \id{sam-linear} et \id{sam-asm} (routine
+    Z80 \id{sam\_draw\_masked} et programme d'exemple \fichier{.sbt}),
+    validés par émulateur (SimCoupe 1.2.15), générateurs de code.
+  \item Prévu : MODE~1 (attributs 8×8), MODE~2 (attributs 8×1), MODE~3
+    (512×192, 4 couleurs) ; la correspondance entre attributs et CLUT n'est
+    pas confirmée.
 \end{itemize}
 
 \section{Familles prévues}
@@ -198,7 +244,8 @@ Les familles suivantes sont citées par le cahier d'inception
 \cite{inception}. Elles apparaissent dans les listes avec la mention
 \enquote{(prévue)} mais n'ont aucune règle d'édition ni aucun export. Pour le
 TI-99/4A, le MSX2, le CPC Plus et l'Amiga OCS/ECS, seuls les sprites matériels
-sont éditables ; leurs autres modes restent prévus. Les
+sont éditables, et pour le SAM Coupé seul le MODE~4 ; leurs autres modes
+restent prévus. Les
 informations recueillies pour les préparer, et les corrections apportées au
 cahier, sont consignées dans \fichier{docs/hardware/verification.md}.
 
@@ -210,7 +257,7 @@ cahier, sont consignées dans \fichier{docs/hardware/verification.md}.
   \toprule
   Famille & Remarque & Sources \\
   \midrule\endhead
-  SAM Coupé & MODE 1 à 4 ; \enquote{259×192} du cahier corrigé en 256×192. & \cite{wiki-sam,worldofsam,sam-techman} \\
+  SAM Coupé & MODE~4 éditable (jalon 3) ; MODE~1 à 3 prévus ; \enquote{259×192} du cahier corrigé en 256×192. & \cite{wiki-sam,worldofsam,sam-techman} \\
   ZX Spectrum Next & 128 sprites 16×16 (64/128 = nombre de motifs 8/4 bits) ; Layer 2 ; ULA amélioré. & \cite{specnext-sprites,specnext-layer2,specnext-palettes,specnext-video} \\
   Oric-1 / Atmos & HIRES 240×200, 2 couleurs par cellule 6×1, attributs série. & \cite{oric-defence} \\
   Thomson TO7, MO5, TO8, TO9 & contraintes 8×1 ; TO8 et TO9 ont les mêmes 8 modes. & \cite{wiki-to7,wiki-mo5,wiki-to8,wiki-to9} \\
@@ -218,10 +265,10 @@ cahier, sont consignées dans \fichier{docs/hardware/verification.md}.
   DAI & résolution choisie par ligne ; 528×240 non confirmé. & \cite{dai-pcrm} \\
   TI-99/4A & sprites matériels éditables (jalon 2) ; autres modes non proposés. & \cite{ti-vdp,wiki-tms9918} \\
   Amstrad CPC Plus / GX4000 & sprites ASIC éditables (jalon 2) ; modes logiciels prévus. & \cite{cpcplus-arnold} \\
-  MSX2 & sprites mode 2 éditables (jalon 2) ; SCREEN 5 à 8 prévus. & \cite{v9938,msx2-handbook} \\
+  MSX2 & sprites mode 2 éditables (jalon 2), combinaison OU (jalon 3) ; SCREEN 5 à 8 prévus. & \cite{v9938,msx2-handbook} \\
   MSX2+ & YJK : 19\,268 couleurs, pas 16 millions. & \cite{grauw-yjk} \\
   MSX turbo R & pas de 512×512 en 256 couleurs. & \cite{wiki-turbor} \\
-  Amiga OCS/ECS & sprites matériels éditables (jalon 2) ; sprites attachés et blitter prévus. & \cite{amigaos-sprites,amiga-hrm} \\
+  Amiga OCS/ECS & sprites matériels éditables (jalon 2), sprites attachés (jalon 3) ; blitter prévu. & \cite{amigaos-sprites,amiga-hrm} \\
   Amiga AGA & sprites de 16/32/64 pixels, palette 256 × 24 bits. & \cite{amigaos-sprites} \\
   Atari ST, STE, Falcon & palettes 512 / 4096 / 262\,144 couleurs. & --- \\
   Acorn Archimedes & 16 registres de palette ; format Sprite RISC OS à étudier. & --- \\

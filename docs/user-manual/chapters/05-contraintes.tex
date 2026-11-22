@@ -16,7 +16,7 @@ Le validateur contrôle, pour le mode du projet :
   \item la \textbf{taille} de chaque sprite (24×21 ou 12×21 imposés sur C64,
     16×16 sur CPC Plus, 8×8 ou 16×16 sur MSX1, TI-99/4A et MSX2, 16 pixels de
     large sur Amiga, largeur multiple de 8, 4 ou 2 pour le Spectrum et les
-    modes du CPC, maximum de l'écran) et la \textbf{taille commune} des
+    modes du CPC, largeur paire pour le SAM Coupé, maximum de l'écran) et la \textbf{taille commune} des
     sprites lorsque le matériel l'impose (MSX1, TI-99/4A, MSX2) ;
   \item les \textbf{pixels} : index présents dans la palette ; couleurs
     représentables dans la profondeur du mode (RGB 5-6-5) ; absence d'alpha
@@ -97,7 +97,13 @@ La première règle produit le diagnostic \id{spectrum.attr.colors}, la seconde
     partagées par tous les sprites \cite{cpcplus-arnold}.
   \item[Amiga OCS/ECS] 16 pixels de large, au plus 256 lignes, 3 couleurs
     (index 1 à 3) parmi 4096, partagées par une paire de sprites
-    \cite{amiga-hrm}.
+    \cite{amiga-hrm}. En mode \emph{sprites attachés}, une paire de canaux
+    forme un seul sprite de 15 couleurs (index 1 à 15, registres COLOR17 à
+    31) ; 4 sprites attachés au plus dans une scène.
+  \item[SAM Coupé (MODE 4)] sprite logiciel ; 16 couleurs (registres de la
+    CLUT) parmi 128, sans contrainte par bloc ; largeur paire (deux pixels
+    par octet), au plus 256×192 ; transparence par masque binaire
+    \cite{sam-techman}.
   \item[Amstrad CPC] le nombre d'encres dépend du mode (16, 4 ou 2), choisies
     parmi 27 couleurs ; la largeur doit correspondre à un nombre entier
     d'octets écran (multiple de 2, 4 ou 8 pixels) \cite{cpcwiki-display}.

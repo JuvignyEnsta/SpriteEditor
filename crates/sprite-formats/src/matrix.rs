@@ -89,7 +89,7 @@ fn exports(machine: &str, mode: &str) -> String {
     let v: Vec<String> = exporters()
         .iter()
         .filter(|e| e.supports(machine, mode))
-        .map(|e| format!("{} ({})", e.id(), e.status().label()))
+        .map(|e| format!("{} ({})", e.id(), e.status_for(machine, mode).label()))
         .collect();
     if v.is_empty() {
         "—".into()

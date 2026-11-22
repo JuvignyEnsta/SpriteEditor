@@ -1,0 +1,312 @@
+\chapter{Tutoriel 5 : un sprite masqué sur SAM Coupé (MODE 4)}
+\label{chap:tuto-sam}
+
+Le SAM Coupé (MGT, 1989) est éditable depuis le jalon 3, dans son mode
+graphique le plus riche, le MODE~4 : 256×192 pixels, 4 bits par pixel,
+16 couleurs simultanées choisies parmi 128 \cite{sam-techman,worldofsam}. La
+machine n'a \textbf{pas de sprites matériels} : un sprite SAM est un
+\textbf{sprite logiciel}, recopié dans la mémoire écran par une routine qui
+applique un masque. Ce tutoriel crée un petit sprite, règle sa palette,
+l'exporte avec la routine Z80 fournie et l'affiche dans l'émulateur SimCoupe.
+
+\begin{verif}[Niveau de vérification]
+Les deux exports du SAM Coupé, \id{sam-linear} et \id{sam-asm}, sont
+\enquote{validés par émulateur} : l'outil \id{sprite-verify} exécute le
+programme d'exemple dans SimCoupe 1.2.15 \cite{simcoupe} et compare la mémoire
+écran obtenue, \textbf{octet par octet}, à l'écran attendu (0 octet différent
+sur 24\,576 octets d'écran et 16 octets de CLUT,
+section~\ref{sec:verif-emulateur}). Ils n'ont pas été vérifiés sur une machine
+réelle. Seul le MODE~4 est éditable ; les MODE~1 à 3 restent
+\enquote{prévus}.
+\end{verif}
+
+\section{Créer le projet}
+
+\menu{Fichier}{Nouveau…}, machine \ui{SAM Coupé}, mode \ui{Logiciel, MODE 4
+(256×192, 16 couleurs parmi 128)} (\id{sam-coupe/sw-mode4}). La règle de
+taille rappelée à côté du champ est \enquote{largeur multiple de 2, max
+256×192} : en MODE~4, un octet contient deux pixels, et une largeur paire
+permet de recopier le sprite octet par octet. Gardez la taille par défaut,
+16×16, nommez le projet \enquote{balle} et cliquez sur \ui{Créer}.
+
+Les pixels sont carrés. La grille bleue du canevas a un pas de 2×8 : chaque
+colonne de la grille correspond à un octet de la mémoire écran.
+
+\section{La palette : 16 entrées de CLUT parmi 128 couleurs}
+
+Le SAM Coupé produit ses couleurs à partir d'une table de 16 registres, la
+\textbf{CLUT} (\emph{Colour Look-Up Table}). Chaque pixel du MODE~4 contient un
+numéro de registre (0 à 15) ; chaque registre contient une valeur de couleur
+sur 7 bits, soit 128 couleurs possibles. Dans l'éditeur, la palette est donc
+\textbf{libre} (\enquote{Palette 1 : 16/16 entrées (libre)}) : 16 entrées au
+plus, chacune choisie parmi les 128 couleurs de la machine.
+
+\kbd{Maj}+clic sur une pastille ouvre la grille des 128 couleurs (deux rangées
+de 64 cases). L'infobulle de chaque case affiche \enquote{n° $v$ couleur SAM},
+où $v$ est \textbf{la valeur écrite dans le registre de CLUT}. Ses bits se
+lisent ainsi \cite{sam-techman} :
+\begin{center}
+\begin{tabular}{@{}cccccccc@{}}
+  \toprule
+  bit 7 & bit 6 & bit 5 & bit 4 & bit 3 & bit 2 & bit 1 & bit 0 \\
+  \midrule
+  0 & G1 & R1 & B1 & demi-teinte & G0 & R0 & B0 \\
+  \bottomrule
+\end{tabular}
+\end{center}
+Chaque composante a deux bits propres (R1 R0, G1 G0, B1 B0) et partage avec les
+deux autres le bit de \textbf{demi-teinte}. Son niveau sur 3 bits vaut
+$c = 4\,c_1 + 2\,c_0 + \text{demi-teinte}$ ; l'éditeur l'affiche avec la
+formule de SimCoupe, $\operatorname{arrondi}(c \times 255 / 7)$, soit les
+niveaux 0, 36, 73, 109, 146, 182, 219 et 255. Exemple : $v = 34 =
+\texttt{0100010}_2$ donne R1 = 1, R0 = 1, demi-teinte 0, donc un rouge de
+niveau 6, affiché (219, 0, 0). Les niveaux analogiques exacts de la machine
+réelle ne sont connus qu'avec une confiance moyenne : l'affichage est une
+approximation, sans effet sur l'export, qui écrit les valeurs de CLUT.
+
+La palette initiale reprend 8 couleurs de base puis 8 couleurs plus
+lumineuses :
+\begin{center}
+\small
+\begin{tabular}{@{}lcccccccc@{}}
+  \toprule
+  Entrée & 0 & 1 & 2 & 3 & 4 & 5 & 6 & 7 \\
+  Valeur CLUT & 0 & 16 & 32 & 48 & 64 & 80 & 96 & 120 \\
+  Couleur & noir & bleu & rouge & magenta & vert & cyan & jaune & gris clair \\
+  \midrule
+  Entrée & 8 & 9 & 10 & 11 & 12 & 13 & 14 & 15 \\
+  Valeur CLUT & 8 & 17 & 34 & 51 & 68 & 85 & 102 & 127 \\
+  Couleur & gris foncé & bleu vif & rouge vif & magenta vif & vert vif & cyan vif & jaune vif & blanc \\
+  \bottomrule
+\end{tabular}
+\end{center}
+
+\begin{attention}[L'entrée 0 n'est pas transparente]
+Contrairement aux sprites matériels des chapitres précédents, aucune entrée
+de la CLUT ne signifie \enquote{transparent} : l'entrée~0 est une couleur
+opaque comme les autres (noir par défaut). La transparence d'un sprite SAM
+est un \textbf{masque binaire} indépendant de la couleur (section suivante).
+\end{attention}
+
+\section{Dessiner avec un masque}
+
+Il n'y a \textbf{aucune contrainte locale} en MODE~4 : chacune des 16 couleurs
+peut être utilisée sur n'importe quel pixel. Comme pour le Spectrum et le
+CPC, le sprite neuf est rempli de l'entrée~0 (noir) \textbf{opaque}, sans
+masque. Dessinez une balle :
+\begin{enumerate}
+  \item choisissez l'outil \ui{Remplissage} (\kbd{F}) et cliquez avec le
+    bouton \textbf{droit} dans le sprite : l'encre droite étant la
+    transparence, tout le fond noir devient transparent (damier) et la frame
+    reçoit un masque ;
+  \item choisissez l'outil \ui{Ellipse pleine} et l'entrée~10 (rouge vif) en
+    encre gauche, puis tracez un disque de 14 pixels de diamètre ;
+  \item ajoutez un reflet avec l'entrée~15 (blanc) et une ombre avec
+    l'entrée~2 (rouge) au pinceau (\kbd{B}). La gomme (\kbd{E}) ou le clic
+    droit rendent de nouveau transparent un pixel peint par erreur.
+\end{enumerate}
+Un pixel transparent n'a pas de couleur : il laissera voir le décor. Le
+validateur contrôle seulement la palette (16 entrées au plus, couleurs
+existant sur la machine) et la taille (largeur paire, au plus 256×192) ; une
+largeur impaire est signalée par \id{sprite.size}. Un sprite logiciel n'a pas
+de limite de nombre ni de limite par ligne : dans une scène, seules les
+références des placements sont vérifiées (chapitre~\ref{chap:scenes}).
+
+Enregistrez le projet (\kbd{Ctrl+S}). Le même projet peut être obtenu en ligne
+de commande à partir d'une image PNG 16×16 dont le fond est transparent :
+\begin{lstlisting}
+$ sprite-cli import-png --machine sam-coupe --mode sw-mode4 balle.png balle.rsprite
+note : 18 pixel(s) ramenés à la couleur autorisée la plus proche
+0 erreur(s) de conformité après import
+projet créé : balle.rsprite
+\end{lstlisting}
+
+\section{Exporter les données (\id{sam-linear})}
+\label{sec:sam-linear}
+
+\ui{Exporter…}, puis \ui{SAM Coupé MODE 4 : sprite linéaire 4 bits (+ masque)
+et CLUT --- validé par émulateur}. L'export produit :
+\begin{itemize}
+  \item \fichier{<nom>\_<sprite>.sam4}, un fichier par sprite, toutes ses
+    frames à la suite. Par frame : lignes consécutives de $L/2$ octets pour un
+    sprite de largeur $L$ ; dans chaque octet, \textbf{le quartet fort est le
+    pixel de gauche}, comme dans la mémoire écran du MODE~4 (128 octets par
+    ligne). Si le sprite a un masque, chaque octet de données est précédé de
+    son octet de masque : quartet \texttt{F} = pixel transparent, \texttt{0} =
+    pixel du sprite (figure~\ref{fig:sam-octets}) ;
+  \item \fichier{<nom>.clut} : 16 octets, les valeurs de CLUT du premier
+    sprite exporté, dans l'ordre des entrées 0 à 15, à écrire sur les ports
+    $n \times 256 + \texttt{\&F8}$ ;
+  \item le manifeste.
+\end{itemize}
+Pour la balle 16×16 masquée : 16 lignes × 8 colonnes d'octets × 2 (masque,
+donnée) = \textbf{256 octets par frame}. Extrait réel du manifeste :
+\begin{lstlisting}
+exporteur   : SAM Coupé MODE 4 : sprite linéaire 4 bits (+ masque) et CLUT (sam-linear)
+statut      : validé par émulateur
+…
+## Contenu
+balle_balle.sam4 : « balle » 16×16, masqué (masque, donnée), 256 octets par frame
+CLUT (premier sprite) : .clut, 16 octets.
+\end{lstlisting}
+Avec la palette initiale, le fichier \fichier{balle.clut} contient
+\texttt{00 10 20 30 40 50 60 78 08 11 22 33 44 55 66 7F}.
+
+\begin{figure}[htbp]
+  \centering
+  \input{figures/sam-octets}
+  \caption[Octets d'un sprite SAM Coupé MODE 4 masqué]{Début d'une ligne du
+    sprite au format \id{sam-linear} masqué (octets réels de la balle :
+    \texttt{F0 0A 00 AA}) : deux pixels par octet, quartet fort à gauche ;
+    chaque octet de données est précédé de son masque.}
+  \label{fig:sam-octets}
+\end{figure}
+
+\section{Exporter la routine et le programme d'exemple (\id{sam-asm})}
+\label{sec:sam-asm}
+
+Choisissez maintenant \ui{SAM Coupé : routine Z80 d'affichage masqué MODE 4
+(sjasmplus) + exemple .sbt --- validé par émulateur}. Pour le projet
+\enquote{balle}, l'export écrit :
+\begin{lstlisting}
+$ sprite-cli export balle.rsprite --format sam-asm --out export
+export/sam_draw.asm (1158 octets)
+export/balle.sam4 (256 octets)
+export/balle.clut (16 octets)
+export/exemple.asm (2195 octets)
+export/balle.manifest.txt (1052 octets)
+\end{lstlisting}
+\begin{itemize}
+  \item \fichier{sam\_draw.asm} : les routines \id{sam\_draw\_masked} et
+    \id{sam\_scr\_addr}, pour processeur Z80, en syntaxe \textbf{sjasmplus}
+    \cite{sjasmplus} (version 1.21 testée) ;
+  \item \fichier{<nom>.sam4} : la \textbf{première frame du premier sprite},
+    toujours au format \id{sam-linear} \emph{masqué} (masque nul si le sprite
+    n'a pas de pixel transparent). Attention : ce fichier ne contient qu'une
+    frame et ne porte pas le nom du sprite, contrairement à celui de
+    \id{sam-linear} ;
+  \item \fichier{<nom>.clut} : la CLUT du premier sprite ;
+  \item \fichier{exemple.asm} : un programme complet qui affiche cette frame.
+\end{itemize}
+
+\paragraph{Convention d'appel.} Elle est rappelée en tête de
+\fichier{sam\_draw.asm} et dans le manifeste :
+\begin{center}
+\begin{tabular}{@{}lp{11.3cm}@{}}
+  \toprule
+  Routine & Entrée, effet et registres détruits \\
+  \midrule
+  \id{sam\_scr\_addr} & \texttt{D} = ligne 0–191, \texttt{E} = colonne
+    d'octet 0–127 (2 pixels par octet) ; sortie \texttt{HL = D × 128 + E} ;
+    détruit \texttt{AF} \\
+  \id{sam\_draw\_masked} & \texttt{IX} = données \id{sam-linear} masquées
+    d'une frame, \texttt{B} = hauteur en lignes, \texttt{C} = largeur en
+    octets ($L/2$), \texttt{HL} = adresse écran du coin supérieur gauche ;
+    pour chaque octet, \texttt{écran = (écran AND masque) OR donnée}, ligne
+    suivante à \texttt{+128} ; détruit \texttt{AF}, \texttt{BC}, \texttt{DE},
+    \texttt{HL}, \texttt{IX} \\
+  \midrule
+  Prérequis & écran MODE~4 \textbf{visible en \texttt{\&0000}} (registre
+    LMPR, port 250) pendant l'appel ; le sprite doit tenir à l'écran (aucun
+    découpage) ; position horizontale \textbf{par pas de 2 pixels} \\
+  \bottomrule
+\end{tabular}
+\end{center}
+
+\paragraph{Ce que fait \fichier{exemple.asm}.} Le programme est assemblé en
+\texttt{\&8000} et produit le fichier \fichier{exemple.sbt} (directive
+\texttt{OUTPUT} de sjasmplus). Il coupe les interruptions, écrit les 16
+registres de CLUT (\texttt{OTDR} sur le port \texttt{\&F8}), place la page~4
+(mémoire écran) en \texttt{\&0000} (LMPR = \texttt{\&24}), remplit l'écran
+de l'entrée~0 (octet \texttt{\&00}), affiche la frame en \textbf{ligne~40,
+octet~20} (pixel~40), rétablit la mémoire (LMPR = \texttt{\&1F}), passe en
+MODE~4 avec l'écran en page~4 (VMPR, port 252, = \texttt{\&64}), met la
+bordure à l'entrée~0, puis s'arrête (\texttt{DI} puis \texttt{HALT}).
+
+\paragraph{Assembler et lancer.} Dans le répertoire d'export, avec
+sjasmplus et SimCoupe installés :
+\begin{lstlisting}
+$ sjasmplus exemple.asm
+SjASMPlus Z80 Cross-Assembler v1.21.0 (https://github.com/z00m128/sjasmplus)
+Pass 1 complete (0 errors)
+Pass 2 complete (0 errors)
+include data: name=balle.clut (16 bytes) Offset=0  Len=16
+include data: name=balle.sam4 (256 bytes) Offset=0  Len=256
+Pass 3 complete
+Errors: 0, warnings: 0, compiled: 77 lines, work time: 0.000 seconds
+$ simcoupe exemple.sbt
+\end{lstlisting}
+\fichier{exemple.sbt} (370 octets pour la balle) est chargé en
+\texttt{\&8000} et exécuté par SimCoupe ; la balle est affichée sur un fond de
+la couleur de l'entrée~0 (noir avec la palette initiale), près du coin
+supérieur gauche (ligne~40, pixel~40). Le programme ne rend pas la main :
+fermez l'émulateur pour terminer.
+L'outil \id{sprite-verify} lance SimCoupe de la même manière, avec en plus des
+options d'automatisation (dossier personnel jetable, captures, touches de
+fonction).
+
+\begin{attention}[Interruptions et page 0]
+Pendant l'affichage, la mémoire écran remplace la ROM en \texttt{\&0000}. Le
+programme d'exemple coupe donc les interruptions (\texttt{DI}) avant de
+modifier LMPR : une interruption en mode~1 du Z80 sauterait en
+\texttt{\&0038}, qui se trouverait alors dans la mémoire écran.
+\end{attention}
+
+\paragraph{Utiliser la routine dans votre programme.} Incluez
+\fichier{sam\_draw.asm} et les données, puis appelez les routines avec les
+registres de la convention. Le programme ci-dessous a été vérifié par
+assemblage avec sjasmplus 1.21 (il n'a pas été exécuté ; il n'efface pas
+l'écran, contrairement à \fichier{exemple.asm}) :
+\begin{lstlisting}
+        OUTPUT "jeu.sbt"
+        ORG 0x8000
+start:
+        di
+        ld sp, 0xFFF0
+        ld hl, clut + 15        ; CLUT 15 à 0 (comme exemple.asm)
+        ld bc, 0x10F8
+        otdr
+        ld a, 0x20 | 4          ; écran (page 4) visible en &0000
+        out (250), a
+        ld d, 100               ; ligne 0-191
+        ld e, 60                ; colonne d'octet 0-127 (pixel 120)
+        call sam_scr_addr       ; HL = 100 * 128 + 60
+        ld ix, balle + 0 * 256  ; frame 0 (256 octets par frame)
+        ld b, 16                ; hauteur en lignes
+        ld c, 8                 ; largeur en octets (16 / 2)
+        call sam_draw_masked
+        ld a, 0x1F              ; mémoire normale
+        out (250), a
+        ld a, 0x60 | 4          ; MODE 4, écran en page 4
+        out (252), a
+fin:    jr fin
+
+        INCLUDE "sam_draw.asm"
+clut:   INCBIN "balle.clut"
+balle:  INCBIN "balle.sam4"
+\end{lstlisting}
+Pour animer un sprite de plusieurs frames, utilisez le fichier de
+\id{sam-linear} (\fichier{balle\_balle.sam4}), qui contient toutes les frames :
+la frame $i$ commence à l'octet $i \times 256$ pour la balle. La routine
+exige des données \emph{masquées} : \id{sam-linear} n'écrit le masque que si
+une frame du sprite a des pixels transparents (sinon le manifeste indique
+\enquote{sans masque}). La routine ne restaure pas le décor : sauvegardez la
+zone écran avant l'affichage ou redessinez le fond.
+
+\section{Ce qui reste à la charge du programme}
+
+\begin{itemize}
+  \item La CLUT est \textbf{unique} sur la machine : l'export n'écrit que celle
+    du premier sprite. Donnez la même palette à tous les sprites affichés
+    ensemble.
+  \item Les positions horizontales vont par pas de 2 pixels (une colonne
+    d'octets) ; un décalage d'un pixel demanderait des données pré-décalées,
+    que l'éditeur ne produit pas.
+  \item Ni découpage aux bords de l'écran, ni double tampon, ni
+    synchronisation avec le balayage : la routine copie les octets, c'est
+    tout.
+  \item Les MODE~1 (attributs 8×8 comme le Spectrum), MODE~2 (attributs 8×1)
+    et MODE~3 (512×192, 4 couleurs) ne sont pas proposés : la correspondance
+    exacte entre attributs et CLUT n'est pas confirmée par les sources
+    consultées (\fichier{docs/hardware/verification.md} \cite{verification}).
+\end{itemize}

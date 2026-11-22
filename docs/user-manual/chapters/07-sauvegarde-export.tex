@@ -146,12 +146,13 @@ l'image à la bonne taille avant l'import.
     (aucun exporteur de cette version n'a ce statut).
   \item[validé par tests (vecteurs)] encodeur comparé bit à bit à des vecteurs
     de référence calculés d'après la documentation matérielle, et relu par un
-    décodeur inverse. C'est le niveau de la plupart des exports natifs et des
+    décodeur inverse. C'est le niveau de \id{pc-raw}, \id{zx-scr} et des
     générateurs de code.
   \item[validé par émulateur] export exécuté dans un émulateur identifié et
-    écran comparé pixel par pixel au résultat attendu : \id{zx-linear},
-    \id{zx-asm} (Fuse 1.6.0) et \id{c64-raw} (VICE 3.7.1)
-    (section~\ref{sec:verif-emulateur}).
+    écran comparé pixel par pixel (ou octet par octet) au résultat attendu :
+    c'est, depuis le jalon 3, le niveau de tous les exports natifs des
+    machines rétro sauf \id{zx-scr} (tableau~\ref{tab:verif},
+    section~\ref{sec:verif-emulateur}).
   \item[validé sur matériel] vérifié sur la machine réelle --- aucun export ne
     l'est encore.
 \end{description}
@@ -164,9 +165,12 @@ ce refus.
 
 Les exports sont \textbf{déterministes} : deux exports du même projet
 produisent des fichiers identiques (aucune date, aucune valeur aléatoire). Ils
-contiennent des données et leur description ; seuls \id{zx-asm} (routine
-d'affichage Z80, section~\ref{sec:zx-asm}) et les générateurs de code
-(section~\ref{sec:codegen}) produisent du code source.
+contiennent des données et leur description ; seuls les exports
+\enquote{assembleur} (\id{zx-asm}, \id{cpc-asm}, \id{sam-asm},
+\id{cpcplus-cpr}, \id{msx1-rom}, \id{msx2-rom} : routines Z80 et
+programmes d'exemple, sections~\ref{sec:zx-asm} et~\ref{sec:exemples})
+et les générateurs de code (section~\ref{sec:codegen}) produisent du code
+source.
 
 \subsection{Le manifeste}
 
@@ -240,8 +244,10 @@ sprite1	défaut	0	0	0	32	32	0	0	8	boucle	avant	-	-
 \label{sec:natifs}
 
 Le tableau~\ref{tab:exporteurs} décrit les exporteurs de données. Statut :
-\enquote{validé par émulateur} pour \id{zx-linear} et \id{c64-raw},
-\enquote{validé par tests (vecteurs)} pour les autres.
+\enquote{validé par tests (vecteurs)} pour \id{pc-raw} et \id{zx-scr},
+\enquote{validé par émulateur} pour tous les autres (tableau~\ref{tab:verif}).
+Les exporteurs qui ajoutent une routine ou un programme d'exemple sont décrits
+aux sections~\ref{sec:zx-asm} et~\ref{sec:exemples}.
 
 \begin{longtable}{@{}p{2.9cm}p{2.5cm}p{9.9cm}@{}}
   \caption{Exporteurs natifs}\label{tab:exporteurs}\\
@@ -300,7 +306,9 @@ Le tableau~\ref{tab:exporteurs} décrit les exporteurs de données. Statut :
     à 0), pour la table de couleurs des sprites (512 octets avant la table
     d'attributs) ; \fichier{<nom>.pal} : palette du premier sprite, 2 octets
     par entrée (\texttt{0RRR0BBB}, \texttt{00000GGG}) pour le port
-    \texttt{\#9A} après R\#16 = 0. \\
+    \texttt{\#9A} après R\#16 = 0. Si une scène contient des placements
+    combinés par OU, le manifeste liste les plans dont il faut mettre à 1 le
+    bit~6 (CC) des octets de couleur (section~\ref{sec:scene-ou}). \\
   \id{cpcplus-asic} & CPC Plus (3 modes) &
     \fichier{<nom>.asp} : 256 octets par frame, un pixel par octet (quartet
     bas), 16 octets par ligne, à copier en \texttt{\&4000 + \&100·n} ;
@@ -313,23 +321,42 @@ Le tableau~\ref{tab:exporteurs} décrit les exporteurs de données. Statut :
     \texttt{SPRxPOS}, \texttt{SPRxCTL} (\texttt{VSTART = \$2C},
     \texttt{HSTART = \$80}), puis \texttt{SPRxDATA}, \texttt{SPRxDATB} par
     ligne (bit 15 = gauche), puis deux mots nuls ; à placer en mémoire Chip.
-    Couleurs de chaque sprite listées dans le manifeste. \\
+    Couleurs de chaque sprite listées dans le manifeste. Mode
+    \id{hw-sprite-attached} : par frame, la structure du sprite pair (bits 0
+    et 1 de l'index) puis celle du sprite impair (bits 2 et 3, bit ATTACH
+    = bit 7 de \texttt{SPRxCTL}), couleurs COLOR17 à 31
+    (figure~\ref{fig:amiga-attache}). \\
+  \id{sam-linear} & SAM Coupé MODE~4 &
+    un fichier \fichier{<nom>\_<sprite>.sam4} par sprite : par frame, lignes
+    consécutives de largeur/2 octets, quartet fort = pixel de gauche (comme
+    l'écran MODE~4) ; sprite masqué : chaque octet précédé de son masque
+    (quartet \texttt{F} = transparent) (figure~\ref{fig:sam-octets}).
+    CLUT du premier sprite : \fichier{<nom>.clut}, 16 octets (b6 G1, b5 R1,
+    b4 B1, b3 demi-teinte, b2 G0, b1 R0, b0 B0) pour les ports
+    $n \times 256 + \texttt{\&F8}$. \\
   \bottomrule
 \end{longtable}
 
 \begin{attention}[Ce que les exports natifs ne font pas]
 \begin{itemize}[leftmargin=*]
-  \item Une routine d'affichage n'est fournie que pour le ZX Spectrum
-    (\id{zx-asm}). Pour les autres machines, le programme doit copier
-    lui-même les données (et, pour le CPC, gérer le saut de ligne écran).
-  \item Hors \id{zx-linear}, \id{zx-asm} et \id{c64-raw}, la vérification
-    repose sur des vecteurs de référence et des décodeurs inverses ; aucun
-    export n'a été vérifié sur la machine réelle.
-  \item Les fichiers \fichier{.zxs}, \fichier{.cpcs}, \fichier{.spr},
-    \fichier{.pat}, \fichier{.col}, \fichier{.asp} sont des données brutes
-    documentées par le manifeste ; ils ne sont pas enveloppés dans un format de
-    cassette ou de disquette.
-  \item Les scènes ne sont pas exportées.
+  \item Une routine d'affichage n'est fournie que pour les sprites logiciels
+    du ZX Spectrum (\id{zx-asm}), de l'Amstrad CPC (\id{cpc-asm}) et du SAM
+    Coupé (\id{sam-asm}). Pour les sprites matériels, les cartouches
+    d'exemple (\id{msx1-rom}, \id{msx2-rom}, \id{cpcplus-cpr}) montrent la
+    programmation des registres, mais le jeu doit l'intégrer lui-même. Rien
+    n'est fourni pour le C64, le TI-99/4A ni l'Amiga (le programme de
+    vérification Amiga n'est pas proposé comme export).
+  \item Aucun export n'a été vérifié sur la machine réelle ; le TI-99/4A n'a
+    pas été émulé.
+  \item Les fichiers \fichier{.zxs}, \fichier{.cpcs}, \fichier{.sam4},
+    \fichier{.spr}, \fichier{.pat}, \fichier{.col}, \fichier{.asp},
+    \fichier{.clut} sont des données brutes documentées par le manifeste ;
+    ils ne sont pas enveloppés dans un format de cassette ou de disquette.
+    Les seuls fichiers directement exécutables sont ceux que sjasmplus
+    produit à partir des programmes d'exemple (\fichier{.sna}, \fichier{.cpr},
+    \fichier{.rom}, \fichier{.sbt}).
+  \item Les scènes ne sont pas exportées (seule la liste des plans combinés
+    par OU figure dans le manifeste MSX2).
 \end{itemize}
 \end{attention}
 
@@ -420,6 +447,110 @@ perso:  INCBIN "perso_perso.zxs"
 La routine ne restaure pas le décor : pour animer, sauvegardez la zone écran
 avant l'affichage ou redessinez le fond.
 
+\subsection{Routines et programmes d'exemple des autres machines}
+\label{sec:exemples}
+
+Depuis le jalon 3, chaque machine rétro vérifiée en émulateur, sauf le C64 et
+l'Amiga, dispose d'un export \enquote{assembleur} : il produit les données de
+l'export natif et un \fichier{exemple.asm} complet, en syntaxe
+\textbf{sjasmplus} \cite{sjasmplus} pour processeur Z80, que l'on assemble
+dans le répertoire d'export par \lstinline{sjasmplus exemple.asm}. Ce
+programme est généré par le même code que celui qu'exécute l'outil
+\id{sprite-verify} : ce que l'utilisateur obtient est exactement ce qui a
+été vérifié dans l'émulateur. Tous ces exporteurs ont le statut
+\enquote{validé par émulateur}.
+
+\begin{longtable}{@{}p{2.3cm}p{4.6cm}p{8.4cm}@{}}
+  \caption{Exporteurs avec routine ou programme d'exemple}\label{tab:exemples}\\
+  \toprule
+  Exporteur & Fichiers produits & Ce que fait le programme d'exemple \\
+  \midrule\endfirsthead
+  \toprule
+  Exporteur & Fichiers produits & Ce que fait le programme d'exemple \\
+  \midrule\endhead
+  \id{zx-asm} (Spectrum) & \fichier{zx\_draw.asm}, \fichier{.zxs} par
+    sprite, \fichier{exemple.asm} → \fichier{exemple.sna} &
+    fond rayé, première frame en ligne~64, colonne~8
+    (section~\ref{sec:zx-asm}). Vérifié dans Fuse 1.6.0. \\
+  \id{cpc-asm} (CPC, modes 0, 1, 2) & \fichier{cpc\_draw.asm},
+    \fichier{<nom>\_<sprite>.cpcs} par sprite (toujours masqué, toutes les
+    frames), \fichier{exemple.asm} → \fichier{exemple.sna} &
+    choisit le mode, programme les encres de la palette du premier sprite,
+    remplit l'écran de l'encre~0 et affiche la première frame en ligne~40,
+    octet~10. Vérifié dans cpcec, modes 0, 1 et 2. \\
+  \id{sam-asm} (SAM Coupé) & \fichier{sam\_draw.asm}, \fichier{<nom>.sam4}
+    (première frame), \fichier{<nom>.clut}, \fichier{exemple.asm} →
+    \fichier{exemple.sbt} &
+    CLUT, écran MODE~4 en page~4, première frame en ligne~40, octet~20
+    (chapitre~\ref{chap:tuto-sam}). Vérifié dans SimCoupe 1.2.15. \\
+  \id{cpcplus-cpr} (CPC Plus) & \fichier{<nom>.asp} (première frame du
+    premier sprite), \fichier{<nom>.pal}, \fichier{exemple.asm} →
+    \fichier{exemple.cpr} (cartouche) &
+    initialise le CRTC et le mode~1, déverrouille l'ASIC, connecte ses
+    registres (RMR2 = \texttt{\&B8}), copie le sprite en \texttt{\&4000} et
+    la palette en \texttt{\&6422}, puis fixe la position (X = 200 pixels du
+    mode~2, Y = 80) et, en dernier, l'agrandissement du mode. Vérifié dans
+    cpcec (CPC 6128 Plus) à ×1, ×2, ×4. \\
+  \id{msx1-rom} (MSX1) & \fichier{<nom>.pat}, \fichier{exemple.asm} →
+    \fichier{exemple.rom} (cartouche de 16~Ko en \texttt{\&4000}, en-tête
+    \enquote{AB}) &
+    programme directement le VDP en Graphic~1, copie motifs et attributs et
+    affiche chaque frame (32 au plus, 4 par rangée). Vérifié dans msxec et
+    openMSX 19.1 (C-BIOS). \\
+  \id{msx2-rom} (MSX2) & \fichier{<nom>.pat}, \fichier{.col},
+    \fichier{.pal}, \fichier{exemple.asm} → \fichier{exemple.rom} &
+    Graphic~4 (SCREEN~5), palette du V9938, motifs, couleurs par ligne et
+    attributs ; chaque frame (32 au plus, 8 par rangée). Vérifié dans msxec
+    et openMSX 19.1 (C-BIOS). \\
+  \bottomrule
+\end{longtable}
+
+Les données sont \textbf{identiques} à celles de l'export natif
+correspondant (\id{cpc-linear} masqué, \id{sam-linear} masqué,
+\id{cpcplus-asic}, \id{msx1-patterns}, \id{msx2-sprites}) ; le manifeste
+rappelle les registres à charger et la position choisie, par exemple pour
+\id{cpc-asm} :
+\begin{lstlisting}
+cpc_draw.asm : routines cpc_draw_masked et cpc_scr_addr.
+balle_balle.cpcs : « balle », 1 frame(s) de 256 octets (B = 16, C = 8)
+exemple.asm : première frame en ligne 40, octet 10 ; fond à l'encre 0.
+\end{lstlisting}
+
+\paragraph{Routine CPC (\id{cpc-asm}).} \fichier{cpc\_draw.asm} contient
+deux routines pour Z80 et écran standard en \texttt{\&C000} :
+\begin{center}
+\begin{tabular}{@{}lp{11.3cm}@{}}
+  \toprule
+  Routine & Entrée, effet et registres détruits \\
+  \midrule
+  \id{cpc\_scr\_addr} & \texttt{D} = ligne 0–199, \texttt{E} = colonne
+    d'octet 0–79 ; sortie \texttt{HL} = adresse écran ; détruit
+    \texttt{AF}, \texttt{BC} \\
+  \id{cpc\_draw\_masked} & \texttt{IX} = données \id{cpc-linear} masquées
+    d'une frame, \texttt{B} = hauteur, \texttt{C} = largeur en octets,
+    \texttt{HL} = adresse écran du coin supérieur gauche ;
+    \texttt{écran = (écran AND masque) OR donnée} ; ligne suivante à
+    \texttt{+\&800}, ou \texttt{+\&C050} en fin de rangée de caractères ;
+    détruit \texttt{AF}, \texttt{BC}, \texttt{DE}, \texttt{HL}, \texttt{IX}
+    (6 octets de pile au plus) \\
+  \midrule
+  Position & à l'octet près horizontalement (2, 4 ou 8 pixels selon le
+    mode), à la ligne près verticalement ; aucun découpage aux bords \\
+  \bottomrule
+\end{tabular}
+\end{center}
+L'instantané \fichier{exemple.sna} (131\,328 octets) s'ouvre dans un émulateur
+CPC qui lit les instantanés ; la vérification a été faite avec cpcec.
+
+\paragraph{Lancer les cartouches.} \fichier{exemple.cpr} (16\,404 octets) est
+une cartouche CPC Plus / GX4000 ; \fichier{exemple.rom} (16\,384 octets) une
+cartouche MSX. Les commandes utilisées par la vérification sont
+\lstinline{cpcec -m3 exemple.cpr} et, par exemple,
+\lstinline{openmsx -machine C-BIOS_MSX2 -cart exemple.rom} (avec en plus des
+options d'automatisation). Les cartouches MSX affichent les frames
+\emph{côte à côte}, pas la scène : pour la combinaison OU, reportez-vous au
+manifeste de \id{msx2-sprites} (section~\ref{sec:scene-ou}).
+
 \subsection{Générateurs de code (\id{code-c}, \id{code-rust}, \id{code-python})}
 \label{sec:codegen}
 
@@ -435,14 +566,15 @@ avec \texttt{cc -std=c99 -Wall -Wextra -Werror}, \texttt{c++ -std=c++17},
 
 \paragraph{Fonctionnement.} Le générateur exécute le \textbf{premier
 exporteur natif} compatible avec le mode : \id{pc-raw} (PC), \id{zx-linear}
-(Spectrum), \id{c64-raw}, \id{cpc-linear}, \id{msx1-patterns} (MSX1 et
-TI-99/4A), \id{msx2-sprites}, \id{cpcplus-asic} ou \id{amiga-sprite}. Chaque
+(Spectrum), \id{c64-raw}, \id{cpc-linear}, \id{sam-linear},
+\id{msx1-patterns} (MSX1 et TI-99/4A), \id{msx2-sprites}, \id{cpcplus-asic}
+ou \id{amiga-sprite} (jamais un export \enquote{assembleur}). Chaque
 fichier binaire produit devient un fichier source nommé d'après lui, le point
 remplacé par un souligné : \fichier{perso\_perso.zxs} donne
 \fichier{perso\_perso\_zxs.h}, \fichier{.rs} ou \fichier{.py}. Les fichiers
 texte (\fichier{.txt}, \fichier{.bas}, \fichier{.json}, palette JASC-PAL) sont
 recopiés tels quels ; les palettes binaires (MSX2, CPC Plus) deviennent du
-code comme les autres. Les octets sont \textbf{exactement} ceux de
+code comme les autres (de même que la CLUT du SAM Coupé). Les octets sont \textbf{exactement} ceux de
 l'exporteur natif : leur format est rappelé dans le commentaire d'en-tête
 (générateur, machine et mode, exporteur natif et son statut, description du
 format, fichier d'origine) et dans le manifeste.
@@ -473,7 +605,7 @@ découpage en frames (palette) est vu comme une seule frame. Selon l'exporteur
 natif, un fichier contient les frames de tous les sprites exportés
 (\id{c64-raw}, \id{msx1-patterns}, \id{msx2-sprites}, \id{cpcplus-asic},
 \id{amiga-sprite}, \id{pc-raw}) ou celles d'un seul sprite (\id{zx-linear},
-\id{cpc-linear} : un fichier par sprite).
+\id{cpc-linear}, \id{sam-linear} : un fichier par sprite).
 
 \paragraph{Exemples d'utilisation.} Avec le projet
 \fichier{examples/spectrum-perso.rsprite} (sprite \enquote{perso} 32×32,
@@ -547,89 +679,108 @@ Du moins au plus sûr :
     décodeur inverse. Ce niveau garantit la fidélité à la documentation,
     pas l'absence d'erreur d'interprétation de celle-ci ;
   \item \textbf{validé par émulateur} : les données sont exécutées dans un
-    émulateur reconnu et l'écran obtenu est comparé pixel par pixel à l'écran
-    attendu ;
+    émulateur reconnu et l'écran obtenu est comparé pixel par pixel (ou octet
+    par octet, pour SimCoupe) à l'écran attendu ;
   \item \textbf{validé sur matériel} : vérifié sur la machine réelle.
 \end{enumerate}
 
-\begin{longtable}{@{}p{3.2cm}p{4.4cm}p{7.7cm}@{}}
+\begin{longtable}{@{}p{3.4cm}p{3.3cm}p{8.6cm}@{}}
   \caption{Niveau de vérification des exporteurs}\label{tab:verif}\\
   \toprule
-  Exporteur & Niveau & Remarque \\
+  Exporteur & Niveau & Émulateur et remarque \\
   \midrule\endfirsthead
   \toprule
-  Exporteur & Niveau & Remarque \\
+  Exporteur & Niveau & Émulateur et remarque \\
   \midrule\endhead
   \id{png-atlas} & générique & toutes machines \\
-  \id{zx-linear} & validé par émulateur & Fuse 1.6.0, via la routine \id{zx\_draw\_masked} \\
-  \id{zx-asm} & validé par émulateur & Fuse 1.6.0 \\
+  \id{zx-linear}, \id{zx-asm} & validé par émulateur & Fuse 1.6.0 (48K, ROM libre OpenSE), via la routine \id{zx\_draw\_masked} \\
   \id{c64-raw} & validé par émulateur & VICE 3.7.1, haute résolution et multicolore \\
-  \id{pc-raw}, \id{zx-scr}, \id{cpc-linear}, \id{msx1-patterns},
-  \id{msx2-sprites}, \id{cpcplus-asic}, \id{amiga-sprite} & validé par tests (vecteurs) & pas encore exécutés dans un émulateur \\
+  \id{cpc-linear}, \id{cpc-asm} & validé par émulateur & cpcec 20241224, modes 0, 1 et 2, via la routine \id{cpc\_draw\_masked} \\
+  \id{cpcplus-asic}, \id{cpcplus-cpr} & validé par émulateur & cpcec (CPC 6128 Plus), agrandissements ×1, ×2, ×4 \\
+  \id{msx1-patterns}, \id{msx1-rom} & validé par émulateur & msxec 20241224 \emph{et} openMSX 19.1 (C-BIOS MSX1) ; le TI-99/4A, qui utilise le même export, n'a pas été émulé \\
+  \id{msx2-sprites}, \id{msx2-rom} & validé par émulateur & msxec \emph{et} openMSX 19.1 (C-BIOS MSX2) ; combinaison OU arbitrée par openMSX (section~\ref{sec:scene-ou}) \\
+  \id{sam-linear}, \id{sam-asm} & validé par émulateur & SimCoupe 1.2.15 \cite{simcoupe}, comparaison octet par octet de la mémoire écran \\
+  \id{amiga-sprite} & validé par émulateur & FS-UAE 3.0.3 \cite{fsuae} (A500, Kickstart 1.3), sprites simples et attachés \\
+  \id{pc-raw}, \id{zx-scr} & validé par tests (vecteurs) & pas exécutés dans un émulateur \\
   \id{code-c}, \id{code-rust}, \id{code-python} & validé par tests (vecteurs) & compilation vérifiée ; le niveau de l'exporteur natif utilisé est rappelé dans l'en-tête \\
   \bottomrule
 \end{longtable}
 
 \begin{verif}[État au 22 novembre 2026]
-Aucun export n'est \enquote{validé sur matériel}. Retro Virtual Machine,
-qui émule le CPC, le CPC Plus, le MSX1 et le Spectrum, est installé dans
-l'environnement de développement mais ne s'automatise pas en ligne de
-commande ; une vérification manuelle de ces machines à partir d'instantanés
-générés est prévue au jalon 3. MAME ne dispose pas des ROM nécessaires dans
-cet environnement.
+Aucun export n'est \enquote{validé sur matériel}. Le TI-99/4A n'a pas été
+émulé : son processeur vidéo est vérifié à travers le MSX1, mais la machine
+elle-même reste au niveau \enquote{validé par tests (vecteurs)}. Retro
+Virtual Machine ne s'automatise pas en ligne de commande et MAME ne dispose
+pas des ROM nécessaires dans l'environnement de développement : ils n'ont
+pas été utilisés.
 \end{verif}
 
-\subsection{L'outil \id{sprite-verify}}
+\subsection{L'outil \id{sprite-verify} (utilisateurs avancés)}
 
 Les vérifications en émulateur sont rejouables avec l'outil
-\id{sprite-verify} du dépôt :
+\id{sprite-verify} du dépôt. Il n'est pas nécessaire pour utiliser
+l'éditeur : il sert à revérifier les exports après une modification des
+encodeurs, ou à reproduire les résultats annoncés.
 \begin{lstlisting}[language=bash]
 cargo run -p sprite-verify -- spectrum   # zx-linear + zx_draw_masked dans Fuse
 cargo run -p sprite-verify -- c64        # c64-raw dans VICE
-cargo run -p sprite-verify -- all        # les deux (par défaut)
+cargo run -p sprite-verify -- cpc        # cpc-linear + cpc-asm dans cpcec (modes 0, 1, 2)
+cargo run -p sprite-verify -- cpcplus    # cpcplus-asic + cpcplus-cpr dans cpcec
+cargo run -p sprite-verify -- msx1       # msx1-patterns + msx1-rom dans msxec et openMSX
+cargo run -p sprite-verify -- msx2       # msx2-sprites + msx2-rom dans msxec et openMSX
+cargo run -p sprite-verify -- msx2-or    # combinaison OU (bit CC) d'une scène MSX2
+cargo run -p sprite-verify -- sam        # sam-linear + sam-asm dans SimCoupe
+cargo run -p sprite-verify -- amiga      # amiga-sprite simple et attaché dans FS-UAE
+cargo run -p sprite-verify -- all        # toutes les cibles (par défaut)
 \end{lstlisting}
 
 \paragraph{Prérequis.} Une \textbf{session graphique} X11 (les émulateurs
-ouvrent une fenêtre pendant quelques secondes) et les outils suivants :
+ouvrent brièvement une fenêtre), ImageMagick (\texttt{import}),
+\texttt{xwininfo}, \texttt{xkill}, Python~3 (envoi de touches par XTest),
+\texttt{sjasmplus} \cite{sjasmplus} et, selon les cibles :
 \begin{itemize}
-  \item Spectrum : \texttt{sjasmplus} \cite{sjasmplus}, \texttt{fuse-sdl}
-    \cite{fuse} et le paquet \texttt{spectrum-roms} (ROM libre OpenSE,
-    \fichier{/usr/share/spectrum-roms/opense.rom}), ImageMagick
-    (\texttt{import}) et \texttt{xwininfo} pour la capture de la fenêtre ;
-  \item C64 : \texttt{x64sc} de VICE \cite{vice} avec les ROM du C64
-    installées.
+  \item Spectrum : \texttt{fuse-sdl} \cite{fuse} et le paquet
+    \texttt{spectrum-roms} ;
+  \item C64 : \texttt{x64sc} de VICE \cite{vice} avec les ROM du C64 ;
+  \item CPC, CPC Plus, MSX1, MSX2 : cpcec et msxec (dans
+    \fichier{\textasciitilde/Logiciels/cpcec/}, ou désignés par les variables
+    d'environnement \texttt{CPCEC} et \texttt{MSXEC}) et \texttt{openmsx}
+    \cite{openmsx} ;
+  \item SAM Coupé : \texttt{simcoupe} \cite{simcoupe} ;
+  \item Amiga : FS-UAE \cite{fsuae} (\texttt{fs-uae} ou
+    \texttt{fsuae.fs-uae}) avec une ROM Kickstart~1.3
+    (\fichier{\textasciitilde/Emulations/Amiga/Bios/kick13.rom} ou variable
+    \texttt{AMIGA\_KICKSTART}) et l'assembleur 68000 vasm
+    (\texttt{vasmm68k\_mot}, variable \texttt{VASM}).
 \end{itemize}
 Un outil manquant arrête la vérification concernée avec un message
-\enquote{outil manquant : \ldots}.
+\enquote{outil manquant : \ldots}. La configuration de l'utilisateur n'est
+jamais modifiée : SimCoupe et openMSX sont lancés avec un dossier personnel
+jetable, FS-UAE avec un répertoire de base jetable. Pendant les vérifications
+qui envoient des touches (SimCoupe), laissez le focus à la fenêtre de
+l'émulateur.
 
-\paragraph{Ce qui est fait.}
-\begin{itemize}
-  \item \textbf{Spectrum} : un sprite de test 24×16 masqué (deux couleurs de
-    même luminosité par bloc, pixels transparents en motif) est exporté en
-    \id{zx-linear}, puis un programme construit avec le même générateur que
-    \fichier{exemple.asm} l'affiche en (ligne 16, colonne 2) --- position
-    alignée --- et en (ligne 101, colonne 20) --- au pixel près --- sur un fond
-    rayé. sjasmplus produit un \fichier{.sna}, exécuté dans Fuse (machine
-    48K) ; la fenêtre est capturée et ses 256×192 pixels sont comparés à un
-    modèle indépendant de l'écran. L'outil contrôle aussi que les données
-    exportées correspondent au dessin.
-  \item \textbf{C64} : pour chaque mode (multicolore 12×21 et haute résolution
-    24×21), le bloc \id{c64-raw} est intégré à un programme \fichier{.prg}
-    (chargeur 6502 lancé par \texttt{SYS 2061}, bloc en \texttt{\$2000}),
-    exécuté par \texttt{x64sc} avec la palette externe \enquote{Pepto} et sans
-    filtre CRT ; la capture faite à la sortie de l'émulateur est comparée pixel
-    par pixel.
-\end{itemize}
-Les fichiers de travail (sources, binaires, captures, image attendue, image
-des différences, \fichier{rapport.txt}) sont écrits dans
-\fichier{target/verify/spectrum/} et \fichier{target/verify/c64/}. L'outil
-affiche \enquote{== spectrum : RÉUSSI} ou \enquote{ÉCHEC} pour chaque
-machine, suivi du détail ; son code de sortie vaut 0 si toutes les
-vérifications demandées réussissent, 1 sinon.
+\paragraph{Ce qui est fait.} Pour chaque cible, l'outil dessine un sprite de
+test, l'exporte, génère le programme d'exemple de l'exporteur (le même que
+celui fourni à l'utilisateur), l'assemble, l'exécute dans l'émulateur, capture
+l'écran et le compare à un modèle de l'écran attendu, calculé
+indépendamment de l'émulateur. Il contrôle aussi que les données exportées
+redonnent le dessin. Les positions de test couvrent les cas délicats : sprite
+au pixel près sur Spectrum, franchissement d'une rangée de caractères sur CPC,
+coin, milieu et bord droit de l'écran sur SAM Coupé, mots de contrôle réécrits
+(bits H0, HSTART[8], VSTOP[8]) sur Amiga. Les fichiers de travail (sources,
+binaires, captures, image attendue, différences, \fichier{rapport.txt}) sont
+écrits dans \fichier{target/verify/<cible>/}. L'outil affiche
+\enquote{RÉUSSI} ou \enquote{ÉCHEC} pour chaque cible, suivi du détail ; son
+code de sortie vaut 0 si toutes les vérifications demandées réussissent, 1
+sinon.
 
-\paragraph{Résultats du 22 novembre 2026.} Spectrum : 0 pixel différent entre
-l'écran de Fuse 1.6.0 et l'écran attendu, couleurs des pixels opaques
-identiques au dessin. C64 : 0 écart dans VICE 3.7.1, dans les deux modes. Ces
-résultats sont consignés dans \fichier{docs/hardware/verification.md}
-\cite{verification}. Relancez \id{sprite-verify} après toute modification de
-ces encodeurs.
+\paragraph{Résultats du 22 novembre 2026.} 0 pixel différent dans Fuse,
+VICE, cpcec, msxec, openMSX et FS-UAE ; 0 octet différent dans SimCoupe
+(24\,576 octets d'écran et 16 octets de CLUT). Seule exception, attendue : sur
+la scène \id{msx2-or}, msxec diffère d'openMSX sur les lignes où le sprite
+combiné ne recouvre aucun sprite non combiné (85 pixels), comportement non
+documenté arbitré en faveur d'openMSX (section~\ref{sec:scene-ou}). Le détail
+est consigné dans \fichier{docs/hardware/verification.md}
+\cite{verification}. Relancez \id{sprite-verify} après toute modification
+des encodeurs.

@@ -208,7 +208,7 @@ impl Exporter for CodeExporter {
                 "Format natif : {} ({}, {})",
                 base.name(),
                 base.id(),
-                base.status().label()
+                base.status_for(ctx.machine.id, ctx.mode.id).label()
             ),
         ];
         header.extend(textwrap(base.description(), 90));

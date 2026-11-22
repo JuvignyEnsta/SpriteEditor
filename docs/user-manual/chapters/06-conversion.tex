@@ -77,8 +77,8 @@ plus de deux couleurs.
 \label{sec:conversion-transparence}
 
 \begin{itemize}
-  \item La transparence est traduite dans le modèle cible : masque binaire,
-    index transparent (C64, MSX1, TI-99/4A, MSX2, CPC Plus, Amiga) ou alpha
+  \item La transparence est traduite dans le modèle cible : masque binaire
+    (Spectrum, CPC, SAM Coupé, PC à masque), index transparent (C64, MSX1, TI-99/4A, MSX2, CPC Plus, Amiga) ou alpha
     (RGBA). Un pixel transparent de la
     source reste transparent.
   \item Depuis le mode RGBA, tout pixel d'alpha non nul est considéré comme
@@ -90,7 +90,7 @@ plus de deux couleurs.
     entrées peignables. Les couleurs propres aux sprites sont conservées si
     elles existent sur la cible, et supprimées si la cible n'a pas de registre
     individuel.
-  \item Vers une palette libre (CPC, PC indexé, MSX2), les couleurs sont d'abord
+  \item Vers une palette libre (CPC, PC indexé, MSX2, SAM Coupé), les couleurs sont d'abord
     ramenées à la palette physique de la machine, puis réduites au nombre
     d'encres du mode.
   \item Vers un mode direct, il n'y a plus de palette : chaque pixel reçoit sa
@@ -107,7 +107,17 @@ un mode doté de contraintes locales, c'est-à-dire, dans cette version, le
 Spectrum (attributs 8×8) et le MSX2 (une couleur par ligne de sprite).
 Convertir un projet vers son propre mode avec cette option répare donc toutes
 ses frames d'un coup. Les scènes sont conservées telles quelles par la
-conversion ; elles sont revalidées avec les limites du mode cible.
+conversion ; elles sont revalidées avec les limites du mode cible. Un
+placement combiné par OU (MSX2) garde sa marque : converti vers une autre
+machine, il reçoit l'avertissement \id{scene.combine-unsupported} et la
+combinaison est ignorée (section~\ref{sec:depannage}).
+
+\paragraph{Amiga : sprites simples et attachés.} Les deux modes de l'Amiga
+sont distincts : passer d'un sprite simple (3 couleurs) à un sprite attaché
+(15 couleurs), ou l'inverse, se fait par \menu{Machine}{Convertir…}, avec
+l'aperçu des pertes habituel (réduction de 15 à 3 couleurs dans le sens
+attaché → simple). Pensez aussi au nombre de canaux : un sprite attaché en
+occupe deux, et une scène n'en accepte que 4.
 
 \section{Exemple commenté}
 

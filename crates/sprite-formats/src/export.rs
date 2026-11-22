@@ -148,8 +148,14 @@ pub trait Exporter: Sync {
     fn id(&self) -> &'static str;
     /// Nom français.
     fn name(&self) -> &'static str;
-    /// Statut de vérification.
+    /// Statut de vérification général (le meilleur niveau atteint).
     fn status(&self) -> ExportStatus;
+    /// Statut de vérification pour une machine et un mode précis : un même
+    /// format peut être vérifié en émulateur sur une machine et pas sur une
+    /// autre (ex. `msx1-patterns` : MSX1 émulé, TI-99/4A non émulé).
+    fn status_for(&self, _machine: &str, _mode: &str) -> ExportStatus {
+        self.status()
+    }
     /// Description du format (encodage, ordre des bits, prérequis).
     fn description(&self) -> &'static str;
     /// Vrai si le mode est pris en charge.
@@ -268,7 +274,11 @@ pub fn run_export(
     let _ = writeln!(m, "mode        : {} ({})", mode.name, mode.id);
     let _ = writeln!(m, "type        : sprite {}", mode.kind.label());
     let _ = writeln!(m, "exporteur   : {} ({})", exporter.name(), exporter.id());
-    let _ = writeln!(m, "statut      : {}", exporter.status().label());
+    let _ = writeln!(
+        m,
+        "statut      : {}",
+        exporter.status_for(machine.id, mode.id).label()
+    );
     if !exporter.is_native() && report.has_errors() {
         let _ = writeln!(
             m,
@@ -809,6 +819,14 @@ impl Exporter for Msx1Patterns {
          haut-droit, bas-droit) ; bit 7 = pixel gauche, 1 = couleur du sprite. À copier en VRAM dans \
          la table des générateurs de sprites ; un motif 16×16 a un numéro multiple de 4. La couleur \
          (attribut, octet 3 de la table d'attributs) est listée ci-dessous. Limite : 4 sprites par ligne."
+    }
+    fn status_for(&self, machine: &str, _mode: &str) -> ExportStatus {
+        // Même VDP, mais seul le MSX1 a été exécuté en émulateur.
+        if machine == "ti99" {
+            ExportStatus::TestedByVectors
+        } else {
+            self.status()
+        }
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         (machine == "msx1" || machine == "ti99") && mode == "hw-sprite"
@@ -1558,8 +1576,13 @@ impl Exporter for AmigaSprites {
         for &sref in &ctx.sprites {
             let s = ctx.project.sprite(sref)?;
             manifest.push(format!(
-                "couleurs du sprite « {} » (COLOR17–19 pour la paire 0/1) :",
-                s.name
+                "couleurs du sprite « {} » ({}) :",
+                s.name,
+                if attached {
+                    "COLOR17–31, toutes les paires attachées"
+                } else {
+                    "COLOR17–19 pour la paire 0/1"
+                }
             ));
             manifest.extend(palette_lines(ctx, sref));
         }
@@ -1579,6 +1602,22 @@ mod tests {
     use super::*;
     use sprite_core::{Ink, Point};
     use sprite_hardware::model::default_palette;
+
+    #[test]
+    fn status_depends_on_the_verified_machine() {
+        let e = find_exporter("msx1-patterns").unwrap();
+        assert_eq!(
+            e.status_for("msx1", "hw-sprite"),
+            ExportStatus::EmulatorVerified
+        );
+        // Même VDP, mais le TI-99/4A n'a pas été émulé.
+        assert_eq!(
+            e.status_for("ti99", "hw-sprite"),
+            ExportStatus::TestedByVectors
+        );
+        let z = find_exporter("zx-linear").unwrap();
+        assert_eq!(z.status_for("zx-spectrum", "sw-attr8x8"), z.status());
+    }
 
     fn project(machine: &str, mode: &str) -> Project {
         let (_, m) = find_mode(machine, mode).unwrap();

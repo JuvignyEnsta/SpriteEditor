@@ -3,7 +3,10 @@
 
 Quatre machines à sprites matériels sont éditables depuis le jalon 2. Ce
 chapitre en donne la prise en main : création du projet, réglage des couleurs
-dans les registres, contraintes propres et export. Les règles détaillées sont
+dans les registres, contraintes propres et export. Le jalon 3 y a ajouté la
+combinaison OU des sprites MSX2, les sprites attachés de l'Amiga et des
+cartouches d'exemple pour le MSX2 et le CPC Plus ; les exports du MSX2, du
+CPC Plus et de l'Amiga sont désormais \enquote{validés par émulateur}. Les règles détaillées sont
 résumées au chapitre~\ref{chap:machines} et leurs sources dans
 \fichier{docs/hardware/verification.md} \cite{verification}.
 
@@ -30,8 +33,13 @@ règles du MSX1 :
   \item limites de scène : 32 sprites, 4 par ligne (chapitre~\ref{chap:scenes}).
 \end{itemize}
 L'export \ui{TMS9918 (MSX1, TI-99/4A) : motifs de sprites (table des
-générateurs)} (\id{msx1-patterns}) est commun aux deux machines. Son manifeste
-donne, pour chaque frame, le numéro de motif et la couleur :
+générateurs)} (\id{msx1-patterns}) est commun aux deux machines. Son
+statut dépend de la machine du projet : \enquote{validé par émulateur} pour
+un projet MSX1 (msxec et openMSX), \enquote{validé par tests (vecteurs)}
+pour un projet TI-99/4A, aucun émulateur de TI-99/4A n'ayant été utilisé.
+La boîte d'export, le manifeste, la CLI (\texttt{exporters projet.rsprite})
+et la matrice de support affichent le statut propre à la machine. La cartouche d'exemple \id{msx1-rom} est propre au MSX1. Le
+manifeste donne, pour chaque frame, le numéro de motif et la couleur :
 \begin{lstlisting}
   motif #0   sprite1/défaut/0                 numéro de motif   0, couleur 15
 \end{lstlisting}
@@ -87,8 +95,9 @@ ajoute une deuxième couleur sur une ligne est refusé.
 \begin{astuce}[Plus de couleurs par ligne]
 Pour un objet à plusieurs couleurs par ligne, superposez deux sprites dans une
 scène (sprite composite, section~\ref{sec:composites}). La limite de 8 sprites
-par ligne du MSX2 est vérifiée par la scène. La combinaison par OU des couleurs
-de sprites superposés (bit CC de la table de couleurs) n'est pas gérée.
+par ligne du MSX2 est vérifiée par la scène. Cochez la case \ui{OU} du
+sprite placé derrière pour que le V9938 combine les index par OU (bit CC) :
+trois couleurs avec deux sprites (section~\ref{sec:scene-ou}).
 \end{astuce}
 
 \begin{attention}[Import PNG avec nouvelle palette]
@@ -117,11 +126,19 @@ L'export \ui{MSX2 : sprites mode 2 (motifs, couleurs par ligne, palette V9938)}
     port \texttt{\#9A} après avoir écrit 0 dans R\#16.
 \end{itemize}
 Le manifeste indique, pour chaque frame, son numéro de motif et la position de
-ses couleurs dans le \fichier{.col} :
+ses couleurs dans le \fichier{.col}, puis les plans des scènes à combiner par
+OU (exemple réel, projet de deux sprites et une scène \enquote{OU}) :
 \begin{lstlisting}
-  sprite #0   sprite1/défaut/0                 motif   0, couleurs à l'offset 0
+  sprite #0   base/défaut/0                    motif   0, couleurs à l'offset 0
+  sprite #1   dessus/défaut/0                  motif   4, couleurs à l'offset 16
 Palette (premier sprite) : .pal, 16 entrée(s), 32 octets.
+scène « OU », plan 1 : combiné par OU (CC), mettre le bit 6 de ses 16 octets de couleur
 \end{lstlisting}
+L'export \ui{MSX2 : cartouche d'exemple (.rom, sjasmplus) affichant les
+sprites en mode 2} (\id{msx2-rom}) écrit les mêmes fichiers et un
+\fichier{exemple.asm} qui produit une cartouche \fichier{exemple.rom}
+affichant toutes les frames côte à côte (section~\ref{sec:exemples}). Les deux
+exports sont \enquote{validés par émulateur} (msxec et openMSX 19.1).
 
 \section{Amstrad CPC Plus : sprites de l'ASIC}
 
@@ -190,7 +207,12 @@ Registre d'agrandissement : &0D (X et Y codés sur 2 bits).
 Côté programme : déverrouiller l'ASIC et connecter la page des registres (RMR2),
 copier les données et la palette, écrire la position (\texttt{\&6000 + 8·n})
 puis, \textbf{en dernier}, le registre d'agrandissement
-(\texttt{\&6004 + 8·n} ; la valeur 0 cache le sprite).
+(\texttt{\&6004 + 8·n} ; la valeur 0 cache le sprite). L'export
+\ui{CPC Plus : cartouche d'exemple (.cpr, sjasmplus) affichant le sprite
+ASIC 0} (\id{cpcplus-cpr}) fournit un programme complet qui fait exactement
+cela pour la première frame du premier sprite et produit la cartouche
+\fichier{exemple.cpr} (section~\ref{sec:exemples}). Les deux exports sont
+\enquote{validés par émulateur} (cpcec, CPC 6128 Plus, à ×1, ×2 et ×4).
 
 \section{Amiga OCS/ECS : sprites matériels}
 
@@ -217,8 +239,8 @@ projet a donc quatre entrées à rôle fixe (transparent, puis trois couleurs
 L'éditeur ne sait pas sur quel canal chaque sprite sera affiché. Pour rester
 fidèle au matériel, donnez la \textbf{même palette} (champ \ui{Palette} de la
 section \ui{Sprite}) aux sprites destinés à une même paire, et une palette
-distincte à chaque paire. Les sprites attachés (deux sprites d'une paire
-combinés en 15 couleurs) ne sont pas gérés.
+distincte à chaque paire. Pour 15 couleurs, utilisez le mode des sprites
+attachés (section~\ref{sec:amiga-attache}).
 
 \subsection{Exporter}
 
@@ -241,3 +263,63 @@ chaque sprite (\enquote{COLOR17–19 pour la paire 0/1}). Côté programme : cop
 la structure en mémoire Chip, à une adresse paire, faire pointer
 \texttt{SPRxPT} dessus et écrire les trois couleurs dans les registres de la
 paire. Pour déplacer le sprite, il suffit de réécrire les deux premiers mots.
+L'export est \enquote{validé par émulateur} : FS-UAE 3.0.3 (Amiga 500,
+Kickstart 1.3) a affiché les structures telles qu'exportées et avec des mots
+de contrôle réécrits pour d'autres positions, sans aucun pixel différent.
+
+\subsection{Sprites attachés : 15 couleurs avec une paire de canaux}
+\label{sec:amiga-attache}
+
+Deux sprites d'une même paire (canaux 0 et 1, 2 et 3\ldots) peuvent être
+\textbf{attachés} : placés à la même position, le sprite impair ayant le bit
+ATTACH de son mot \texttt{SPRxCTL}, ils forment un seul sprite dont chaque
+pixel a 4 bits, soit 15 couleurs plus la transparence \cite{amiga-hrm}.
+L'éditeur en fait un mode à part, \ui{Sprites attachés (paire de canaux) :
+16 pixels, 15 couleurs + transparent} (\id{amiga-ocs/hw-sprite-attached}) :
+on y dessine directement le sprite en 15 couleurs, et c'est l'export qui
+répartit les bits sur les deux canaux.
+\begin{itemize}
+  \item Taille : comme le sprite simple, 16 pixels de large, 1 à 256 lignes
+    (16×16 par défaut), grille 16×8.
+  \item Palette : 16 entrées à rôle fixe, l'index~0 transparent et les index
+    1 à 15 correspondant aux registres COLOR17 à COLOR31 (4096 couleurs,
+    code \texttt{\$RGB}). Tous les sprites attachés utilisent la
+    \textbf{même} table COLOR17--31, quelle que soit la paire : donnez la
+    même palette à tous les sprites du projet. Palette par défaut : noir,
+    blanc, six gris, puis rouge, vert, bleu, jaune, cyan, magenta,
+    orange et vert clair.
+  \item Limite de scène : chaque sprite attaché occupe deux canaux, il y en a
+    donc \textbf{4 au plus} (\id{scene.too-many-sprites} au-delà) ; aucune
+    limite par ligne.
+\end{itemize}
+
+\begin{figure}[htbp]
+  \centering
+  \input{figures/amiga-attache}
+  \caption[Sprites attachés de l'Amiga]{Sprites attachés de l'Amiga :
+    l'index de 4 bits d'un pixel est réparti entre le sprite impair (bits 3
+    et 2) et le sprite pair (bits 1 et 0) ; une frame exportée contient la
+    structure du sprite pair puis celle du sprite impair, dont le mot
+    \texttt{SPRxCTL} porte le bit ATTACH (mots réels d'un sprite 16×16).}
+  \label{fig:amiga-attache}
+\end{figure}
+
+L'export \id{amiga-sprite} produit dans ce mode, pour chaque frame, la
+structure du sprite \textbf{pair} (bits 0 et 1 de l'index) suivie de celle du
+sprite \textbf{impair} (bits 2 et 3, bit ATTACH = bit~7 de
+\texttt{SPRxCTL}) : $2 \times (4 + 4h + 4)$ octets pour une hauteur $h$, soit
+144 octets pour 16×16. Exemple réel de manifeste :
+\begin{lstlisting}
+Sprites attachés : chaque frame = structure du sprite pair (bits 0–1, canal 0/2/4/6) suivie de celle du sprite impair (bits 2–3, bit ATTACH, canal 1/3/5/7) ; couleurs COLOR17–31.
+  frame #0   sprite1/défaut/0                 décalage      0 (0x0000), 144 octets
+\end{lstlisting}
+La liste des couleurs qui suit est intitulée \enquote{(COLOR17–31, toutes
+les paires attachées)} : l'index $n$ va dans le registre COLOR$(16+n)$. Côté programme : faire pointer
+\texttt{SPRxPT} du canal pair sur la première structure et celui du canal
+impair sur la seconde, écrire les 15 couleurs dans COLOR17 à COLOR31 et
+déplacer les deux sprites ensemble (mêmes mots \texttt{SPRxPOS} et
+\texttt{SPRxCTL}, au bit ATTACH près).
+
+Passer d'un sprite simple à un sprite attaché, ou l'inverse, se fait par
+\menu{Machine}{Convertir…}, avec l'aperçu des pertes habituel
+(section~\ref{sec:conversion-transparence}).

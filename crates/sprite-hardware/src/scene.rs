@@ -105,7 +105,7 @@ pub fn validate_scene(project: &Project, index: usize) -> Vec<Diagnostic> {
                 Severity::Warning,
                 "scene.combine-unsupported",
                 "combinaison OU demandée mais cette machine ne combine pas les couleurs des sprites : ignorée",
-                Some("décocher « combiner (OU) »"),
+                Some("décocher la case « OU » du placement"),
                 loc,
             ));
         } else if i == 0 {

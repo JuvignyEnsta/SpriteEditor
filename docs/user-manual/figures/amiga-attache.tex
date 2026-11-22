@@ -1,0 +1,44 @@
+% Sprites attachés de l'Amiga OCS/ECS (référence [amiga-hrm], export
+% amiga-sprite en mode hw-sprite-attached).
+%   Index 4 bits d'un pixel = (impair DATB, impair DATA, pair DATB, pair DATA)
+%   -> registre COLOR(16 + index) ; index 0 = transparent.
+%   Une frame = structure du sprite pair puis structure du sprite impair
+%   (bit ATTACH = bit 7 de SPRxCTL). Mots réels d'un sprite 16×16 exporté :
+%   pair 2C40 3C00, impair 2C40 3C80.
+\begin{tikzpicture}[font=\footnotesize\sffamily,x=0.95cm,y=0.85cm]
+  \colorlet{impair}{violet!25}
+  \colorlet{pair}{teal!25}
+  % --- Bits de l'index ------------------------------------------------------------
+  \node[anchor=west,font=\small\sffamily\bfseries] at (0,4.9) {Un pixel d'index 13 :};
+  \foreach \lab/\src/\col/\v [count=\i from 0] in
+      {bit 3/impair\\DATB/impair/1, bit 2/impair\\DATA/impair/1,
+       bit 1/pair\\DATB/pair/0, bit 0/pair\\DATA/pair/1} {
+    \fill[\col] (1.6*\i,3.4) rectangle ++(1.5,0.9);
+    \draw (1.6*\i,3.4) rectangle ++(1.5,0.9);
+    \node[font=\normalsize\ttfamily] at (1.6*\i+0.75,3.85) {\v};
+    \node[font=\scriptsize\sffamily] at (1.6*\i+0.75,4.5) {\lab};
+    \node[font=\scriptsize\sffamily,align=center] at (1.6*\i+0.75,2.85) {\src};
+  }
+  \node[anchor=west,align=left] at (6.6,3.85) {$\rightarrow$ index $1101_2 = 13$
+    $\rightarrow$ registre COLOR29 ($16 + 13$)\\
+    index 0 (\texttt{0000}) = transparent ; index 1 à 15 = COLOR17 à COLOR31};
+  % --- Structures exportées --------------------------------------------------------
+  \node[anchor=west,font=\small\sffamily\bfseries] at (0,1.9) {Une frame du fichier \fichier{.spr} :};
+  \newcommand{\mot}[4]{% #1 x, #2 largeur, #3 texte, #4 couleur
+    \fill[#4] (#1,0.4) rectangle ++(#2,0.8);
+    \draw (#1,0.4) rectangle ++(#2,0.8);
+    \node[font=\scriptsize\sffamily,align=center] at (#1+#2/2,0.8) {#3};
+  }
+  \mot{0}{1.1}{POS\\\texttt{2C40}}{pair}
+  \mot{1.1}{1.1}{CTL\\\texttt{3C00}}{pair}
+  \mot{2.2}{2.2}{DATA, DATB\\× hauteur}{pair}
+  \mot{4.4}{0.9}{0, 0}{pair}
+  \mot{5.3}{1.1}{POS\\\texttt{2C40}}{impair}
+  \mot{6.4}{1.1}{CTL\\\texttt{3C80}}{impair}
+  \mot{7.5}{2.2}{DATA, DATB\\× hauteur}{impair}
+  \mot{9.7}{0.9}{0, 0}{impair}
+  \draw[decorate,decoration={brace,amplitude=4pt,mirror}] (0.05,0.3) -- (5.25,0.3)
+    node[midway,below=5pt,align=center] {sprite pair (canal 0, 2, 4 ou 6)\\bits 0–1 de l'index};
+  \draw[decorate,decoration={brace,amplitude=4pt,mirror}] (5.35,0.3) -- (10.55,0.3)
+    node[midway,below=5pt,align=center] {sprite impair (canal 1, 3, 5 ou 7)\\bits 2–3, bit ATTACH (bit 7 de CTL)};
+\end{tikzpicture}

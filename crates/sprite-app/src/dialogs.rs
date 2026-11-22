@@ -867,6 +867,10 @@ fn export_body(app: &mut EditorApp, ui: &mut egui::Ui, st: &mut ExportState) -> 
         return ui.button("Fermer").clicked();
     }
     st.exporter = st.exporter.min(list.len() - 1);
+    let (machine, mode) = (
+        app.doc.project.machine.clone(),
+        app.doc.project.mode.clone(),
+    );
     egui::ComboBox::from_id_salt("exporteur")
         .width(420.0)
         .selected_text(list[st.exporter].name())
@@ -875,12 +879,18 @@ fn export_body(app: &mut EditorApp, ui: &mut egui::Ui, st: &mut ExportState) -> 
                 ui.selectable_value(
                     &mut st.exporter,
                     i,
-                    format!("{} — {}", e.name(), e.status().label()),
+                    format!("{} — {}", e.name(), e.status_for(&machine, &mode).label()),
                 );
             }
         });
     let e = list[st.exporter];
-    ui.label(RichText::new(format!("Statut : {}", e.status().label())).strong());
+    ui.label(
+        RichText::new(format!(
+            "Statut : {}",
+            e.status_for(&machine, &mode).label()
+        ))
+        .strong(),
+    );
     ui.label(RichText::new(e.description()).weak());
     ui.checkbox(&mut st.current_sprite, "Uniquement le sprite courant");
     ui.horizontal(|ui| {

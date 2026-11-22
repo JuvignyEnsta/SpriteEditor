@@ -106,11 +106,44 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     \texttt{E} est une colonne de caractère (0–31), pas une abscisse en
     pixels ; les attributs ne correspondent aux blocs du sprite que si
     \texttt{D} est multiple de 8. La routine ne découpe pas un sprite qui
-    sort de l'écran.
+    sort de l'écran. Les routines CPC et SAM Coupé ne découpent pas non plus.
   \item[\id{sprite-verify} échoue avec \enquote{outil manquant}]
-    Installez l'outil cité (sjasmplus, fuse-sdl et spectrum-roms, x64sc et
-    les ROM du C64, ImageMagick) et lancez la commande dans une session
-    graphique (section~\ref{sec:verif-emulateur}).
+    Installez l'outil cité (sjasmplus, ImageMagick, xwininfo, xkill,
+    Python~3 et l'émulateur de la cible : fuse-sdl et spectrum-roms, x64sc et
+    les ROM du C64, cpcec/msxec, openmsx, simcoupe, FS-UAE avec un Kickstart
+    1.3 et vasm) et lancez la commande dans une session graphique
+    (section~\ref{sec:verif-emulateur}). Pour la cible \id{sam}, laissez le
+    focus à la fenêtre de SimCoupe : la capture est déclenchée par une touche
+    envoyée à la fenêtre active.
+  \item[MSX2 : le sprite combiné (case \ui{OU}) disparaît sur certaines lignes]
+    C'est la règle appliquée (celle d'openMSX) : sur une ligne sans sprite
+    non combiné plus prioritaire, le sprite combiné n'est pas affiché. Placez
+    le sprite combiné juste derrière le sprite de base, sur les mêmes lignes
+    (section~\ref{sec:scene-ou}).
+  \item[\id{scene.combine-first}]
+    Le placement combiné est en première position : cliquez sur
+    \ui{Derrière} pour le placer après le sprite avec lequel il doit se
+    combiner, ou décochez \ui{OU}.
+  \item[\id{scene.combine-unsupported} après une conversion depuis le MSX2]
+    La marque \enquote{OU} des placements est conservée par la conversion.
+    Sur une machine qui ne combine pas les sprites, la case \ui{OU} reste
+    affichée pour les seuls placements marqués : décochez-la, comme le
+    propose l'avertissement. Cet avertissement n'a aucun effet sur
+    l'export.
+  \item[Amiga, sprites attachés : \id{scene.too-many-sprites} avec 5 sprites]
+    Un sprite attaché occupe deux des 8 canaux : une scène en accepte 4.
+    Utilisez des sprites simples (3 couleurs) pour les objets secondaires.
+  \item[SAM Coupé : \id{sprite.size}]
+    La largeur doit être paire (deux pixels par octet). Redimensionnez le
+    sprite (\menu{Image}{Redimensionner le sprite / la planche…}).
+  \item[SAM Coupé : sprite décalé d'un pixel]
+    \id{sam\_draw\_masked} positionne par colonne d'octets (\texttt{E} =
+    0–127), donc par pas de 2 pixels : la colonne d'octet vaut l'abscisse en
+    pixels divisée par 2.
+  \item[SAM Coupé : \fichier{exemple.sbt} montre un autre sprite]
+    \id{sam-asm} n'exporte que la \emph{première frame du premier sprite} ;
+    pour un autre sprite, exportez-le seul (\ui{Uniquement le sprite
+    courant}). Les couleurs sont celles de la CLUT du premier sprite exporté.
   \item[\enquote{⛔ Refusé (mode strict) : \ldots}]
     L'opération ajoutait une erreur. Choisissez une couleur compatible avec le
     bloc (voir la grille, \kbd{G}), ou passez en mode assisté pour dessiner
@@ -124,10 +157,10 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     l'erreur \id{palette.fixed} apparaît, le fichier a été modifié hors de
     l'éditeur ; convertissez vers le même mode (\menu{Machine}{Convertir…})
     pour rétablir la palette.
-  \item[L'export \id{zx-linear} ou \id{cpc-linear} indique \enquote{sans masque}]
+  \item[L'export \id{zx-linear}, \id{cpc-linear} ou \id{sam-linear} indique \enquote{sans masque}]
     Aucune frame du sprite n'a de masque : aucun pixel n'a été effacé. Effacez
     (clic droit, gomme) les pixels qui doivent laisser voir le décor.
-  \item[Le noir de mon sprite Spectrum ou CPC est opaque]
+  \item[Le noir de mon sprite Spectrum, CPC ou SAM Coupé est opaque]
     Dans les modes à masque, un pixel noir (ou de couleur~0) est une couleur
     opaque ; seule la gomme le rend transparent. Le damier signale les pixels
     transparents.
@@ -194,31 +227,40 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
 \label{sec:limitations}
 
 \begin{itemize}
-  \item \textbf{Neuf familles éditables} : PC moderne, ZX Spectrum,
+  \item \textbf{Dix familles éditables} : PC moderne, ZX Spectrum,
     Commodore~64 (sprites matériels), Amstrad CPC (modes 0, 1, 2), MSX1,
-    TI-99/4A, MSX2, CPC Plus et Amiga OCS/ECS (sprites matériels). Toutes les
-    autres familles ont le statut \enquote{prévue} (non éditables, non
-    exportables).
-  \item \textbf{Modes logiciels des nouvelles machines non éditables} :
+    TI-99/4A, MSX2, CPC Plus, Amiga OCS/ECS (sprites matériels simples et
+    attachés) et SAM Coupé (MODE~4). Toutes les autres familles ont le statut
+    \enquote{prévue} (non éditables, non exportables).
+  \item \textbf{Modes non éditables des machines prises en charge} :
     TI-99/4A (modes bitmap), MSX2 (SCREEN 5 à 8), CPC Plus (modes CPC à
-    palette de 4096 couleurs) et Amiga (blitter) restent \enquote{prévus} ;
-    seuls leurs sprites matériels sont éditables.
-  \item \textbf{MSX2 : pas de combinaison OU} des couleurs entre sprites
-    superposés (bit CC de la table de couleurs) ni de décalage EC ; chaque
-    sprite est traité seul, avec une couleur par ligne.
-  \item \textbf{Amiga : pas de sprites attachés} (paire combinée en 15
-    couleurs), ni de réutilisation verticale d'un canal, ni de sprites
-    superhires (ECS). L'éditeur ne sait pas quelle paire de canaux un sprite
-    utilisera : c'est à l'auteur de partager les palettes en conséquence.
+    palette de 4096 couleurs), Amiga (blitter) et SAM Coupé (MODE~1 à 3)
+    restent \enquote{prévus}.
+  \item \textbf{MSX2} : la combinaison OU (bit CC) n'est simulée que dans les
+    scènes ; le bit CC n'est pas écrit dans le fichier \fichier{.col}, le
+    manifeste indique seulement les plans concernés. Sur une ligne sans
+    sprite non combiné plus prioritaire, l'éditeur suit openMSX (sprite
+    combiné masqué), comportement non documenté sur lequel msxec diverge et
+    qui n'a pas été vérifié sur matériel. Le décalage EC et le bit IC ne sont
+    pas gérés.
+  \item \textbf{Amiga} : pas de réutilisation verticale d'un canal, ni de
+    sprites superhires ou larges (ECS/AGA). L'éditeur ne sait pas quelle
+    paire de canaux un sprite utilisera : c'est à l'auteur de partager les
+    palettes en conséquence. Aucun programme d'exemple n'est exporté pour
+    l'Amiga.
   \item \textbf{Palette unique non vérifiée} : le CPC Plus (15 couleurs de
-    sprites) et le MSX2 (palette de 16 couleurs) n'ont qu'une palette
+    sprites), le MSX2 (palette de 16 couleurs), le SAM Coupé (CLUT) et les
+    sprites attachés de l'Amiga (COLOR17--31) n'ont qu'une palette
     matérielle, mais l'éditeur accepte plusieurs palettes logiques et
     l'export n'écrit que celle du premier sprite.
-  \item \textbf{Routine d'affichage pour le Spectrum uniquement} : \id{zx-asm}
-    fournit une routine Z80 ; aucune routine n'est fournie pour les autres
-    machines (copie des données, saut de ligne écran du CPC, registres
-    des sprites matériels à la charge du programme). La routine Spectrum ne
-    découpe pas un sprite qui sort de l'écran et ne restaure pas le décor.
+  \item \textbf{Routines d'affichage} : fournies pour le Spectrum
+    (\id{zx-asm}), le CPC (\id{cpc-asm}) et le SAM Coupé (\id{sam-asm}),
+    toutes en Z80 pour sjasmplus ; elles ne découpent pas un sprite qui sort
+    de l'écran et ne restaurent pas le décor. Les cartouches \id{msx1-rom},
+    \id{msx2-rom} et \id{cpcplus-cpr} sont des démonstrations, pas des
+    bibliothèques. Rien n'est fourni pour le C64, le TI-99/4A ni l'Amiga.
+    \id{sam-asm} et \id{cpcplus-cpr} n'exportent que la première frame du
+    premier sprite.
   \item \textbf{Scènes} : vérification seulement ; elles ne sont pas
     exportées. Le multiplexage des sprites n'est pas simulé, l'aperçu affiche
     même les sprites qu'une limite par ligne masquerait, et le conflit
@@ -228,11 +270,12 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
   \item \textbf{Spectrum} : la validation d'un sprite le suppose aligné sur la
     grille 8×8 des attributs (le placement non aligné est signalé dans les
     scènes). FLASH n'est pas géré.
-  \item \textbf{Vérification des exports} : seuls \id{zx-linear}, \id{zx-asm}
-    et \id{c64-raw} sont validés par émulateur ; les autres le sont par
-    vecteurs de référence et décodeurs inverses. Aucun export n'a été vérifié
-    sur matériel réel ; la vérification manuelle du CPC, du CPC Plus et du
-    MSX1 dans Retro Virtual Machine est prévue au jalon 3.
+  \item \textbf{Vérification des exports} : tous les exports natifs des
+    machines rétro sont validés par émulateur, sauf \id{zx-scr} et
+    \id{msx1-patterns} pour le TI-99/4A (non émulé, statut affiché
+    \enquote{validé par tests}) ; \id{pc-raw}, \id{zx-scr} et les générateurs
+    de code sont validés par vecteurs de référence. Aucun export n'a été
+    vérifié sur matériel réel.
   \item \textbf{Interface en français uniquement} (y compris les messages de
     la ligne de commande, hormis l'aide générée par la bibliothèque de
     l'analyseur d'arguments).

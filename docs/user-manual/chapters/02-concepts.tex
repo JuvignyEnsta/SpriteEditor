@@ -26,7 +26,7 @@ tableau~\ref{tab:support} :
   \item[spécifiée] règles décrites mais pas encore éditables ;
   \item[édition fonctionnelle] éditable, sans export natif testé ;
   \item[export natif testé] éditable et doté d'au moins un export natif
-    validé par vecteurs de référence. C'est le cas des 17 modes disponibles.
+    validé par vecteurs de référence. C'est le cas des 19 modes disponibles.
 \end{description}
 
 \section{Sprite matériel, sprite logiciel, mode générique}
@@ -39,7 +39,8 @@ tableau~\ref{tab:support} :
     Plus, sprites DMA de l'Amiga).
   \item[Sprite logiciel] dessin recopié dans la mémoire écran par une routine
     du programme. Il subit les règles de l'écran : couleurs par bloc
-    d'attributs sur Spectrum, nombre d'encres du mode sur CPC. La transparence
+    d'attributs sur Spectrum, nombre d'encres du mode sur CPC, 16 couleurs
+    de la CLUT sur SAM Coupé. La transparence
     n'existe pas en matériel : elle est obtenue par un \textbf{masque}
     appliqué par la routine d'affichage.
   \item[Générique] mode sans limite matérielle (PC moderne) : conventions
@@ -52,19 +53,21 @@ tableau~\ref{tab:support} :
 Il ne faut pas confondre :
 \begin{itemize}
   \item la \textbf{palette physique} : toutes les couleurs que la machine sait
-    produire (16 sur Spectrum, C64, MSX1 et TI-99/4A, 27 sur CPC, 512 sur
-    MSX2, 4096 sur CPC Plus et Amiga, 16,7~millions en RGB 24 bits) ;
+    produire (16 sur Spectrum, C64, MSX1 et TI-99/4A, 27 sur CPC, 128 sur
+    SAM Coupé, 512 sur MSX2, 4096 sur CPC Plus et Amiga, 16,7~millions en
+    RGB 24 bits) ;
   \item la \textbf{palette logique} : la liste d'entrées (index) utilisée par
     le projet ; chaque pixel d'un mode indexé stocke un \emph{index} dans
     cette liste, et chaque entrée désigne une couleur physique ;
   \item le nombre de \textbf{couleurs simultanées} : la taille maximale de la
-    palette logique (16 encres en mode~0 du CPC, 4 en mode~1, 2 en mode~2).
+    palette logique (16 encres en mode~0 du CPC, 4 en mode~1, 2 en mode~2 ;
+    16 registres de CLUT en MODE~4 du SAM Coupé).
 \end{itemize}
 
 Selon le mode, la palette logique obéit à l'une de trois règles, affichée dans
 la section \ui{Couleurs} :
 \begin{description}
-  \item[libre] (CPC, PC indexé 256 couleurs, MSX2) : chaque entrée peut recevoir
+  \item[libre] (CPC, PC indexé 256 couleurs, MSX2, SAM Coupé) : chaque entrée peut recevoir
     n'importe quelle couleur physique ; on peut ajouter ou retirer des
     entrées dans la limite du mode ;
   \item[imposée par le matériel] (Spectrum) : les 16 entrées sont fixes et non
@@ -73,7 +76,8 @@ la section \ui{Couleurs} :
     entrée correspond à un rôle précis : \emph{transparent}, couleur
     \emph{partagée} (registres \texttt{\$D025}/\texttt{\$D026} du C64
     multicolore, 15 couleurs des sprites du CPC Plus, trois couleurs d'une
-    paire de sprites Amiga) ou couleur \emph{propre au sprite}
+    paire de sprites Amiga, quinze couleurs COLOR17--31 d'un sprite Amiga
+    attaché) ou couleur \emph{propre au sprite}
     (\texttt{\$D027+n} sur C64, couleur de l'attribut sur MSX1 et TI-99/4A).
     Le rôle de chaque entrée est indiqué dans l'infobulle de sa pastille.
 \end{description}
@@ -122,8 +126,8 @@ l'éditeur applique le modèle imposé par le mode, sans jamais décider seul qu
 \enquote{la couleur~0 est transparente}.
 
 \begin{description}
-  \item[Masque binaire] (Spectrum, CPC, PC RGB 24 bits, RGB 16 bits et
-    indexé) : chaque pixel est opaque ou transparent, indépendamment de sa
+  \item[Masque binaire] (Spectrum, CPC, SAM Coupé, PC RGB 24 bits, RGB
+    16 bits et indexé) : chaque pixel est opaque ou transparent, indépendamment de sa
     couleur. Le masque est \emph{optionnel} : une frame neuve n'en a pas et
     tous ses pixels sont opaques ; il est créé dès que l'on efface un pixel.
     Effacer ne détruit pas la couleur sous-jacente : seul le bit du masque
@@ -132,7 +136,8 @@ l'éditeur applique le modèle imposé par le mode, sans jamais décider seul qu
   \item[Index transparent] (sprites matériels C64, MSX1, TI-99/4A, MSX2, CPC
     Plus, Amiga) : une valeur de pixel précise est transparente : le motif de
     bits \texttt{0} (C64 haute résolution, MSX1, TI-99/4A), \texttt{00} (C64
-    multicolore, Amiga) ou la valeur~0 (MSX2, CPC Plus). C'est l'index
+    multicolore, Amiga) ou la valeur~0 (MSX2, CPC Plus, sprites attachés
+    de l'Amiga, dont l'index sur 4 bits est réparti sur deux canaux). C'est l'index
     logique~0 de la palette ; il n'est jamais affiché.
   \item[Alpha] (PC RGBA 32 bits uniquement) : un canal d'opacité sur 8 bits
     par pixel ; 0 est totalement transparent, 255 totalement opaque, les
@@ -143,7 +148,9 @@ l'éditeur applique le modèle imposé par le mode, sans jamais décider seul qu
   \centering
   \input{figures/masque}
   \caption[Principe du masque binaire AND/OR]{Principe du masque binaire à
-    l'affichage, convention des exports \id{zx-linear} et \id{cpc-linear} :
+    l'affichage, convention des exports \id{zx-linear}, \id{cpc-linear} et
+    \id{sam-linear} (où masque et données sont des quartets,
+    figure~\ref{fig:sam-octets}) :
     \texttt{écran = (écran AND masque) OR graphique}. Dans l'éditeur, le
     masque mémorise \enquote{opaque/transparent} ; l'exporteur produit un
     octet de masque où 1 signifie \emph{transparent}.}
@@ -183,6 +190,7 @@ stocké en pixels logiques.
 Chaque mode définit aussi un \textbf{pas de grille} adapté à ses contraintes,
 affiché en bleu sur le canevas : 8×8 (blocs d'attributs du Spectrum, PC, MSX1,
 TI-99/4A, CPC mode~2), 8×21 et 4×21 (octets d'une ligne de sprite C64 haute
-résolution et multicolore), 2×8 et 4×8 (octets des modes~0 et~1 du CPC), 16×1
+résolution et multicolore), 2×8 et 4×8 (octets des modes~0 et~1 du CPC, et
+2×8 pour les octets du MODE~4 du SAM Coupé), 16×1
 (lignes d'un sprite MSX2, une couleur chacune), 4×4 (CPC Plus) et 16×8
 (Amiga).

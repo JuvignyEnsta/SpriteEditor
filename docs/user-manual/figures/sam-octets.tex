@@ -1,0 +1,53 @@
+% Octets d'un sprite SAM Coupé MODE 4 au format sam-linear masqué
+% (crates/sprite-formats/src/native/sam.rs, référence [sam-tech]).
+%   - 4 bits par pixel, 2 pixels par octet, quartet FORT = pixel de GAUCHE
+%     (même disposition que l'écran MODE 4, 128 octets par ligne) ;
+%   - sprite masqué : chaque octet de données est précédé de son octet de
+%     masque ; quartet F = pixel transparent (écran conservé), 0 = pixel opaque ;
+%   - affichage : écran = (écran AND masque) OR donnée.
+% Exemple : début de la ligne 1 du sprite « balle » du tutoriel SAM
+% (octets réels de l'export : F0 0A 00 AA).
+\begin{tikzpicture}[font=\footnotesize\sffamily,x=0.88cm,y=0.9cm]
+  \colorlet{transp}{gray!12}
+  \colorlet{rouge}{red!75!black}
+  % --- Quatre pixels du sprite ------------------------------------------------
+  \node[anchor=east,align=right] at (-0.3,4.4) {pixels du sprite\\(index de CLUT)};
+  \foreach \lab/\col [count=\i from 0] in {T/transp,10/rouge,10/rouge,10/rouge} {
+    \fill[\col] (2*\i,4) rectangle ++(2,0.8);
+    \draw (2*\i,4) rectangle ++(2,0.8);
+    \ifnum\i=0 \node at (2*\i+1,4.4) {transparent};
+    \else \node[text=white] at (2*\i+1,4.4) {index \lab}; \fi
+    \node[font=\scriptsize\sffamily] at (2*\i+1,5.05) {pixel \i};
+  }
+  % --- Paires de pixels -> octets ---------------------------------------------
+  \draw[decorate,decoration={brace,amplitude=4pt,mirror}] (0.05,3.85) -- (3.95,3.85)
+    node[midway,below=5pt] {octet 0 : pixels 0 et 1};
+  \draw[decorate,decoration={brace,amplitude=4pt,mirror}] (4.05,3.85) -- (7.95,3.85)
+    node[midway,below=5pt] {octet 1 : pixels 2 et 3};
+  % --- Octets du fichier ------------------------------------------------------
+  \newcommand{\octet}[5]{% #1 x, #2 libellé, #3 quartet fort, #4 quartet faible, #5 couleur
+    \fill[#5] (#1,1.2) rectangle ++(1.9,0.8);
+    \draw (#1,1.2) rectangle ++(1.9,0.8);
+    \draw[gray] (#1+0.95,1.2) -- ++(0,0.8);
+    \node[font=\ttfamily] at (#1+0.475,1.6) {#3};
+    \node[font=\ttfamily] at (#1+1.425,1.6) {#4};
+    \node[font=\scriptsize\sffamily,align=center] at (#1+0.95,0.75) {#2};
+  }
+  \node[anchor=east,align=right] at (-0.3,1.6) {fichier \fichier{.sam4}\\(ordre des octets)};
+  \octet{0}{masque 0}{F}{0}{blue!15}
+  \octet{2}{donnée 0}{0}{A}{orange!30}
+  \octet{4}{masque 1}{0}{0}{blue!15}
+  \octet{6}{donnée 1}{A}{A}{orange!30}
+  \node[font=\tiny\sffamily,text=gray] at (0.475,2.2) {fort};
+  \node[font=\tiny\sffamily,text=gray] at (1.425,2.2) {faible};
+  % --- Explications ------------------------------------------------------------
+  \node[anchor=west,align=left,text width=5.2cm] at (8.4,2.9) {%
+    \textbf{Quartet fort = pixel de gauche}, comme dans l'écran MODE~4
+    (256×192, 128 octets par ligne).\\[3pt]
+    Masque : quartet \texttt{F} = transparent (l'écran est conservé),
+    \texttt{0} = pixel du sprite.\\[3pt]
+    Affichage par \id{sam\_draw\_masked} :\\
+    \texttt{écran = (écran AND masque) OR donnée}.\\[3pt]
+    Un sprite de largeur $L$ occupe $L/2$ octets de données par ligne ;
+    sa position horizontale se règle donc par pas de 2~pixels.};
+\end{tikzpicture}

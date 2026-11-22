@@ -1,0 +1,64 @@
+% Combinaison OU (bit CC) de deux sprites MSX2 en mode 2 (référence [v9938],
+% rendu de scène crates/sprite-render, règle d'openMSX pour les lignes sans
+% sprite non combiné plus prioritaire).
+%   Placement 1 (plan 0, CC = 0) : carré d'index 5 (0101), lignes 0 à 5.
+%   Placement 2 (plan 1, CC = 1, case « OU ») : carré d'index 10 (1010),
+%   décalé de (2, 2), lignes 2 à 7.
+%   Recouvrement : 5 OU 10 = 15 (1111).
+%   Lignes 6 et 7 : aucun sprite non combiné plus prioritaire -> le sprite
+%   combiné n'est pas affiché (openMSX ; msxec l'affiche).
+% Couleurs : palette de démarrage du MSX2 (5 = bleu clair, 10 = jaune foncé,
+% 15 = blanc).
+\begin{tikzpicture}[font=\footnotesize\sffamily,x=0.36cm,y=0.36cm]
+  \definecolor{msxbleu}{RGB}{73,109,255}
+  \definecolor{msxjaune}{RGB}{219,219,36}
+  \colorlet{vide}{gray!10}
+  % Grille 8×8 ; #1 = abscisse d'origine, #2 = macro de couleur (x, y).
+  \newcommand{\cadre}[2]{%
+    \draw[gray!60,step=1] (#1,0) grid ++(8,8);
+    \draw (#1,0) rectangle ++(8,8);
+    \node[align=center,font=\footnotesize\sffamily\bfseries] at (#1+4,9.4) {#2};
+  }
+  % --- Placement 1 : index 5 sur x 0..5, lignes 0..5 (y vers le bas) ----------
+  \foreach \x in {0,...,5} \foreach \y in {0,...,5}
+    \fill[msxbleu] (\x,7-\y) rectangle ++(1,1);
+  \cadre{0}{Placement 1\\(plan 0, index 5)}
+  % --- Placement 2 : index 10 sur x 2..7, lignes 2..7 ------------------------
+  \foreach \x in {2,...,7} \foreach \y in {2,...,7}
+    \fill[msxjaune] (11+\x,7-\y) rectangle ++(1,1);
+  \cadre{11}{Placement 2, case « OU »\\(plan 1, bit CC, index 10)}
+  % --- Résultat ----------------------------------------------------------------
+  \foreach \x in {0,...,7} \foreach \y in {0,...,7} {
+    \pgfmathtruncatemacro{\a}{(\x<6)&&(\y<6)}
+    \pgfmathtruncatemacro{\b}{(\x>1)&&(\y>1)}
+    \pgfmathtruncatemacro{\l}{\y<6}
+    \ifnum\a=1
+      \ifnum\b=1 \fill[white] (22+\x,7-\y) rectangle ++(1,1);
+      \else \fill[msxbleu] (22+\x,7-\y) rectangle ++(1,1); \fi
+    \else
+      \ifnum\b=1
+        \ifnum\l=1 \fill[msxjaune] (22+\x,7-\y) rectangle ++(1,1);
+        \else \fill[pattern=north east lines,pattern color=red!60] (22+\x,7-\y) rectangle ++(1,1); \fi
+      \fi
+    \fi
+  }
+  \cadre{22}{Scène assemblée}
+  % Repères : index de chaque zone.
+  \node[font=\small\sffamily\bfseries,text=white] at (3,5) {5};
+  \node[font=\small\sffamily\bfseries] at (16,3) {10};
+  \draw[very thick] (24,2) rectangle (28,6);
+  \node[font=\small\sffamily\bfseries] at (26,4) {15};
+  \node[font=\small\sffamily\bfseries,text=white] at (22.5,7) {5};
+  \node[font=\small\sffamily\bfseries] at (29,4) {10};
+  \node[font=\Large] at (9.5,4) {+};
+  \node[font=\Large] at (20.5,4) {=};
+  % --- Légende -------------------------------------------------------------------
+  \node[anchor=west,align=left,text width=4.9cm] at (31,4) {%
+    \fcolorbox{black}{white}{\rule{0pt}{4pt}\rule{4pt}{0pt}}~recouvrement (cadre épais) :
+    $5 \lor 10 = 15$\\ (\texttt{0101} OU \texttt{1010} = \texttt{1111})\\[3pt]
+    \fcolorbox{black}{msxjaune}{\rule{0pt}{4pt}\rule{4pt}{0pt}}~sprite combiné
+    affiché seul : la ligne contient un sprite non combiné plus prioritaire\\[3pt]
+    \tikz\fill[pattern=north east lines,pattern color=red!60] (0,0) rectangle (8pt,8pt);~lignes 6
+    et 7 : aucun sprite non combiné plus prioritaire, le sprite combiné
+    n'est pas affiché (règle d'openMSX)};
+\end{tikzpicture}

@@ -313,9 +313,14 @@ impl EditorApp {
                                     {
                                         action = Some((i, "down"));
                                     }
-                                    if or_capable {
-                                        ui.checkbox(&mut pl.combine, "OU")
-                                            .on_hover_text("Combiner par OU avec le sprite plus prioritaire (bit CC du V9938)");
+                                    // Visible aussi hors MSX2 quand la marque est restée
+                                    // (projet converti) : elle doit pouvoir être retirée.
+                                    if or_capable || pl.combine {
+                                        ui.checkbox(&mut pl.combine, "OU").on_hover_text(if or_capable {
+                                            "Combiner par OU avec le sprite plus prioritaire (bit CC du V9938)"
+                                        } else {
+                                            "Cette machine ne combine pas les sprites : décocher pour retirer la marque"
+                                        });
                                     }
                                     if ui.small_button("Retirer").clicked() {
                                         action = Some((i, "del"));
