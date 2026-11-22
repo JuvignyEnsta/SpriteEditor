@@ -10,6 +10,7 @@ pub mod cpc;
 pub mod cpcplus;
 pub mod msx1;
 pub mod msx2;
+pub mod next;
 pub mod pc;
 pub mod planned;
 pub mod sam;

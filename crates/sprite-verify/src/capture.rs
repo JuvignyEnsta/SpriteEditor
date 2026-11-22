@@ -131,3 +131,67 @@ pub fn send_keys(dir: &Path, keys: &[&str]) -> Result<(), String> {
         Err("envoi des touches impossible (XTest)".into())
     }
 }
+
+/// Script Python (ctypes, libX11) qui demande au gestionnaire de fenêtres
+/// d'activer une fenêtre (message `_NET_ACTIVE_WINDOW`, source « pager »),
+/// puis lui donne le focus clavier.
+const ACTIVATE_PY: &str = r#"import ctypes, sys
+x = ctypes.CDLL('libX11.so.6')
+x.XOpenDisplay.restype = ctypes.c_void_p
+x.XDefaultRootWindow.restype = ctypes.c_ulong
+x.XDefaultRootWindow.argtypes = [ctypes.c_void_p]
+x.XInternAtom.restype = ctypes.c_ulong
+x.XInternAtom.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_int]
+class Ev(ctypes.Structure):
+    _fields_ = [('type', ctypes.c_int), ('serial', ctypes.c_ulong), ('send_event', ctypes.c_int),
+                ('display', ctypes.c_void_p), ('window', ctypes.c_ulong), ('message_type', ctypes.c_ulong),
+                ('format', ctypes.c_int), ('data', ctypes.c_long * 5), ('pad', ctypes.c_long * 16)]
+x.XSendEvent.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_int, ctypes.c_long, ctypes.POINTER(Ev)]
+x.XRaiseWindow.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
+x.XSetInputFocus.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_int, ctypes.c_ulong]
+x.XFlush.argtypes = [ctypes.c_void_p]
+x.XSync.argtypes = [ctypes.c_void_p, ctypes.c_int]
+d = x.XOpenDisplay(None)
+if not d:
+    sys.exit(1)
+w = int(sys.argv[1], 0)
+root = x.XDefaultRootWindow(d)
+e = Ev()
+e.type = 33  # ClientMessage
+e.send_event = 1
+e.display = d
+e.window = w
+e.message_type = x.XInternAtom(d, b'_NET_ACTIVE_WINDOW', 0)
+e.format = 32
+e.data[0] = 2  # source : pager
+e.data[1] = 0  # CurrentTime
+x.XSendEvent(d, root, 0, (1 << 19) | (1 << 20), ctypes.byref(e))
+x.XRaiseWindow(d, w)
+x.XSync(d, 0)
+x.XSetInputFocus(d, w, 1, 0)  # RevertToPointerRoot, CurrentTime
+x.XSync(d, 0)
+"#;
+
+/// Active la première fenêtre de classe `class` (gestionnaire de fenêtres
+/// puis focus clavier) avant un envoi de touches : certains gestionnaires
+/// (mutter) ne donnent pas le focus aux fenêtres qui s'ouvrent.
+///
+/// # Erreurs
+/// Fenêtre introuvable ou Python indisponible.
+pub fn activate_window(dir: &Path, class: &str) -> Result<(), String> {
+    let id = find_window(class).ok_or_else(|| format!("fenêtre {class} introuvable"))?;
+    let script = dir.join("activate.py");
+    std::fs::write(&script, ACTIVATE_PY).map_err(|e| e.to_string())?;
+    let status = Command::new("python3")
+        .arg("-I")
+        .arg(&script)
+        .arg(&id)
+        .status()
+        .map_err(|e| e.to_string())?;
+    sleep(Duration::from_millis(500));
+    if status.success() {
+        Ok(())
+    } else {
+        Err("activation de la fenêtre impossible".into())
+    }
+}

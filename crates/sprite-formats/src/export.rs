@@ -20,13 +20,14 @@
 //! combinaison OU (bit CC) ; `sam-linear` et `sam-asm` (SimCoupe 1.2.15,
 //! comparaison octet par octet de l'écran MODE 4 et de la CLUT) ;
 //! `amiga-sprite` (FS-UAE 3.0.3, A500 + Kickstart 1.3, sprites simples et
-//! attachés). Relancer `cargo run -p sprite-verify` après toute
+//! attachés) ; `atari-planar` et `atari-asm` (Hatari 2.4.1, ST) ;
+//! `next-sprites` et `next-nex` (CSpect 4.5.1). Relancer `cargo run -p sprite-verify` après toute
 //! modification de ces encodeurs.
 
 use crate::atlas::{self, AtlasOptions};
 use crate::error::FormatError;
 use crate::native::{
-    ScopedFrame, amiga, atari, c64, cpc, cpcplus, hex, msx1, msx2, pc, sam, sanitize,
+    ScopedFrame, amiga, atari, c64, cpc, cpcplus, hex, msx1, msx2, next, pc, sam, sanitize,
     scoped_frames, spectrum,
 };
 use crate::png_io::encode_png;
@@ -185,6 +186,8 @@ static EXPORTERS: &[&dyn Exporter] = &[
     &SamAsm,
     &AtariPlanar,
     &AtariAsm,
+    &NextSprites,
+    &NextNex,
     &Msx1Patterns,
     &MSX1_ROM,
     &Msx2Sprites,
@@ -1210,6 +1213,155 @@ pub static MSX1_ROM: MsxRom = MsxRom(false);
 /// Cartouche MSX2.
 pub static MSX2_ROM: MsxRom = MsxRom(true);
 
+/// Spectrum Next : motifs de sprites et palette.
+pub struct NextSprites;
+
+impl Exporter for NextSprites {
+    fn id(&self) -> &'static str {
+        "next-sprites"
+    }
+    fn name(&self) -> &'static str {
+        "ZX Spectrum Next : motifs de sprites (8 ou 4 bits) et palette 9 bits"
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::EmulatorVerified
+    }
+    fn description(&self) -> &'static str {
+        "Fichier .spr : motifs concaténés, une frame par motif ; 8 bits : 256 octets (un index par pixel, \
+         $E3 transparent) ; 4 bits : 128 octets (quartet fort = pixel de gauche, 3 transparent). À envoyer \
+         sur le port $5B après avoir écrit le numéro du premier motif sur le port $303B. Fichier .nxp : deux \
+         octets par entrée (RRRGGGBB puis 0000000B) à écrire dans NextReg $44 après $43 = %00100000 et \
+         $40 = première entrée (offset × 16 pour un sprite 4 bits). Vérifié dans CSpect 4.5.1 (8 et 4 bits, \
+         offset de palette, X8, priorité)."
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        machine == "spectrum-next" && matches!(mode, "hw-sprite-8bit" | "hw-sprite-4bit")
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        let four = ctx.mode.id == "hw-sprite-4bit";
+        let frames = scoped_frames(ctx.project, &ctx.sprites);
+        let (len, capacity) = if four { (128, 128) } else { (256, 64) };
+        if frames.len() > capacity {
+            return Err(FormatError::Unsupported(format!(
+                "{} frames : la mémoire de motifs contient {capacity} motifs {} bits",
+                frames.len(),
+                if four { 4 } else { 8 }
+            )));
+        }
+        let mut bytes = Vec::new();
+        for f in &frames {
+            bytes.extend(next::encode_pattern(f.frame, four)?);
+        }
+        let mut manifest = frame_index_lines(&frames, |_| len);
+        for (i, f) in frames.iter().enumerate() {
+            manifest.push(format!("  motif {i:>3} ← {}", f.label()));
+        }
+        let name = format!("{}.spr", ctx.base);
+        let mut files = vec![OutputFile {
+            name: name.clone(),
+            bytes,
+        }];
+        if let Some(sprite) = ctx
+            .sprites
+            .first()
+            .and_then(|r| ctx.project.sprite(*r).ok())
+        {
+            let cc = ColorContext::for_sprite(ctx.mode, ctx.project, sprite);
+            files.push(OutputFile {
+                name: format!("{}.nxp", ctx.base),
+                bytes: next::encode_palette(&cc.codes),
+            });
+            manifest.push(format!(
+                "Palette (premier sprite) : .nxp, {} entrées × 2 octets{}.",
+                cc.codes.len(),
+                if four {
+                    ", à placer à l'entrée offset × 16"
+                } else {
+                    ""
+                }
+            ));
+        }
+        Ok(ExportOutput {
+            files,
+            manifest,
+            records: vec![(name, offsets(frames.iter().map(|_| len)))],
+        })
+    }
+}
+
+/// Spectrum Next : programme d'exemple `.nex`.
+pub struct NextNex;
+
+impl Exporter for NextNex {
+    fn id(&self) -> &'static str {
+        "next-nex"
+    }
+    fn name(&self) -> &'static str {
+        "ZX Spectrum Next : programme d'exemple .nex (sjasmplus) affichant les sprites"
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::EmulatorVerified
+    }
+    fn description(&self) -> &'static str {
+        "exemple.asm (sjasmplus --zxnext exemple.asm → exemple.nex, programme en $8000) : bordure et écran \
+         ULA noirs, palette des sprites (NextReg $43/$40/$44), transparence $4B = $E3, motifs (ports $303B, \
+         $5B), attributs à 5 octets (port $57 : X, Y, offset de palette + X8, visible + motif, 4 bits/N6/Y8), \
+         NextReg $15 = 1 ; affiche jusqu'à 12 frames côte à côte (le sprite de numéro le plus élevé est devant). \
+         Données de l'export next-sprites. Vérifié dans CSpect 4.5.1."
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        NextSprites.supports(machine, mode)
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        let four = ctx.mode.id == "hw-sprite-4bit";
+        let base = NextSprites.export(ctx)?;
+        let mut files = base.files;
+        let (pn, pal_entries) = files
+            .iter()
+            .find(|f| f.name.ends_with(".nxp"))
+            .map(|f| (f.name.clone(), f.bytes.len() / 2))
+            .ok_or_else(|| FormatError::Unsupported("aucun sprite".into()))?;
+        let (sn, sbytes) = files
+            .iter()
+            .find(|f| f.name.ends_with(".spr"))
+            .map(|f| (f.name.clone(), f.bytes.len()))
+            .ok_or_else(|| FormatError::Unsupported("aucun motif".into()))?;
+        let count = sbytes / if four { 128 } else { 256 };
+        let sprites: Vec<crate::asm::NextSprite> = (0..count.min(12))
+            .map(|i| crate::asm::NextSprite {
+                x: 40 + (i as u16 % 6) * 40,
+                y: 48 + (i as u16 / 6) * 40,
+                pattern: i as u8,
+            })
+            .collect();
+        let program = crate::asm::next_example_nex(&crate::asm::NextExample {
+            patterns: &sn,
+            pattern_bytes: sbytes,
+            palette: &pn,
+            palette_entries: pal_entries,
+            four_bit: four,
+            palette_offset: 0,
+            nex: "exemple.nex",
+            sprites: &sprites,
+            border: 0,
+        });
+        files.push(OutputFile {
+            name: "exemple.asm".into(),
+            bytes: program.into_bytes(),
+        });
+        let mut manifest = base.manifest;
+        manifest.push(format!(
+            "exemple.asm : {} sprite(s) affiché(s), palette à l'entrée 0.",
+            sprites.len()
+        ));
+        Ok(ExportOutput {
+            files,
+            manifest,
+            records: Vec::new(),
+        })
+    }
+}
+
 /// Nombre de bitplans d'un mode Atari ST/STE.
 fn atari_planes(mode: &sprite_hardware::model::ModeProfile) -> u32 {
     if mode.id == "sw-med" { 2 } else { 4 }
@@ -1923,6 +2075,37 @@ mod tests {
                 String::from_utf8_lossy(&r.stdout)
             );
             assert!(dir.join(out).exists(), "{id}");
+            std::fs::remove_dir_all(&dir).unwrap();
+        }
+    }
+
+    #[test]
+    fn next_example_assembles() {
+        if std::process::Command::new("sjasmplus")
+            .arg("--version")
+            .output()
+            .is_err()
+        {
+            eprintln!("sjasmplus absent : assemblage non vérifié");
+            return;
+        }
+        for mode in ["hw-sprite-8bit", "hw-sprite-4bit"] {
+            let p = project("spectrum-next", mode);
+            let files = run_export(&p, "next-nex", &ExportScope::Project).unwrap();
+            let dir = std::env::temp_dir().join(format!("ex-next-{mode}-{}", std::process::id()));
+            write_outputs(&dir, &files).unwrap();
+            let r = std::process::Command::new("sjasmplus")
+                .args(["--nologo", "--zxnext", "exemple.asm"])
+                .current_dir(&dir)
+                .output()
+                .unwrap();
+            assert!(
+                r.status.success(),
+                "{mode}: {}",
+                String::from_utf8_lossy(&r.stdout)
+            );
+            let nex = std::fs::read(dir.join("exemple.nex")).unwrap();
+            assert_eq!(&nex[..4], b"Next", "en-tête NEX");
             std::fs::remove_dir_all(&dir).unwrap();
         }
     }

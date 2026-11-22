@@ -233,6 +233,36 @@ le HRM et par son propre exemple.
 Non géré : réutilisation verticale d'un canal (plusieurs structures
 enchaînées), sprites ECS/AGA larges.
 
+### [next-sprites] ZX Spectrum Next — sprites matériels (jalon 4)
+
+| Point | Valeur retenue | Confiance |
+|---|---|---|
+| Motifs | mémoire de 16 Ko : 64 motifs 8 bits (256 octets, un octet par pixel, ligne par ligne) ou 128 motifs 4 bits (128 octets, **quartet fort = pixel de gauche**) ; numéro de motif 7 bits `N5…N0 N6`, adresse = `N5..N0 × 256 + N6 × 128` | haute (VHDL, CSpect) |
+| Attributs | 5 octets : X[7:0] ; Y[7:0] ; `PPPP XM YM R X8` ; `V E N5..N0` ; `H N6 T XX YY Y8` (H = 4 bits) ; rotation appliquée avant les miroirs | haute (VHDL l. 811–819, CSpect) |
+| Ports | `$303B` (sprite/motif courant ; lecture = collision, dépassement par ligne), `$57` (attributs), `$5B` (motifs) | haute |
+| Registres | `$15` (bit 0 visibles, bit 1 sur la bordure, bit 6 sprite 0 devant, bits 4–2 ordre des couches), `$19` (clipping), `$4B` (transparence, défaut `$E3`), `$43`/`$40`/`$41`/`$44` (palette) | haute |
+| Palette | 256 entrées de 9 bits ; `$44` : `RRRGGGBB` puis `0000000B` (bits 7–1 à 0 pour les sprites) ; `$41` : 9ᵉ bit = B1 OU B0 ; palette par défaut = identité RGB332 | haute (règles) ; moyenne (palette par défaut sur matériel : FPGA ou firmware) |
+| Index affiché | 4 bits : `offset × 16 + quartet` ; 8 bits : `((octet[7:4] + offset) mod 16) × 16 + octet[3:0]` | haute (VHDL l. 968, 971) |
+| Transparence | testée sur la **valeur brute du motif, avant l'offset** : octet = `$4B` (8 bits), quartet = `$4B & $0F` (4 bits) | haute (VHDL, CSpect) |
+| Coordonnées | X et Y sur 9 bits ; (0, 0) = coin de la surface 320×256 ; écran ULA 256×192 en (32, 32)–(287, 223) ; sans bordure (`$15` bit 1 = 0), sprites limités à cette zone | haute (CSpect) |
+| Limites | 128 sprites ; au moins 100 sprites ×1 par ligne (budget de cycles à 28 MHz, davantage selon la synchronisation) ; sprite 127 devant par défaut | haute (règles), moyenne (budget exact) |
+
+Sources : <https://wiki.specnext.dev/Sprites>, <https://wiki.specnext.dev/Palettes>,
+VHDL officiel <https://gitlab.com/SpectrumNext/ZX_Spectrum_Next_FPGA/-/raw/master/cores/zxnext/src/video/sprites.vhd>
+(et `nextreg.txt`, `ports.txt`, `zxnext.vhd` du même dépôt), documentation de
+sjasmplus 1.21 (`SAVENEX`), CSpect 4.5.1.
+
+**Désaccord de sources** : le wiki décrit le bit T du 5ᵉ octet de deux façons
+contradictoires (page des attributs : 0 composite, 1 unifié ; description de
+NextReg `$39` : l'inverse). Le VHDL (l. 924, 782–783) tranche : **T = 1 =
+unifié**. Les sprites relatifs ne sont pas exportés.
+
+Décision : modes `hw-sprite-8bit` (256 entrées, index transparent `$E3`) et
+`hw-sprite-4bit` (16 entrées, quartet transparent 3), taille 16×16 imposée
+(l'agrandissement est un attribut de placement), palette de 512 couleurs.
+Sprites composites (relatifs), rotation et miroirs d'affichage ne sont pas
+encore exposés dans l'éditeur.
+
 ### [atari-st] Atari ST / STE — sprites logiciels en bitplans (jalon 4)
 
 | Point | Valeur retenue | Confiance |
@@ -300,6 +330,7 @@ rapport : `target/verify/<cible>/`. Résultats du **2026-11-22** :
 | `msx2-sprites`, combinaison OU (scène, bit CC) | openMSX 19.1 et msxec | scène de trois sprites dont un combiné (5 OU 10 = 15) ; comparaison avec `render_scene` | openMSX : **0 pixel différent** sur tout l'écran ; msxec : 0 écart sur les lignes avec sprite CC = 0, 85 pixels divergents ailleurs (voir [v9938]) |
 | `sam-linear` + `sam_draw_masked` (`sam-asm`) | SimCoupe 1.2.15 | fichier `.sbt` (sjasmplus `OUTPUT`) chargé en `&8000` : CLUT, écran MODE 4 en page 4, sprite masqué 16×16 en trois positions (coin, milieu, bord droit) ; touche F7 (`SaveSSX`, XTest) : écran brut + CLUT | **0 octet différent** sur 24 576 + 16 octets |
 | `atari-planar` + `st_draw_masked` (`atari-asm`) | Hatari 2.4.1 (machine ST, TOS 1.02 fournie par l'utilisateur) | programme GEMDOS (vasm `-Ftos`) dans le dossier `AUTO` d'une disquette FAT12 de 720 Ko générée par l'outil (TOS 1.02 ne gère pas le disque dur émulé) ; résolution et palette par XBIOS, fond de bitplans, sprite 32×16 masqué en (0, 0), (37, 21), (270, 180) en basse résolution et (0, 0), (37, 21), (590, 180) en moyenne ; capture par la console `hconsole` (`screenshot`, 640×400) | **0 pixel différent** en basse et moyenne résolution ; **STE non vérifié** (Hatari exige TOS ≥ 1.06 ou EmuTOS pour le mode STE) |
+| `next-sprites` + exemple `next-nex` | CSpect 4.5.1 sous mono (`-w1 -zxnext -nodelay -sound -tv`) | `.nex` (sjasmplus `SAVENEX`) : palette différente de la palette par défaut (8 bits) ou placée à l'offset 2 (4 bits), deux motifs, quatre sprites dont un recouvrement et un à x = 272 (bit X8) ; activation de la fenêtre puis F5 (XTest), capture 640×512 | **0 pixel différent** sur l'écran ULA 256×192, en 8 et en 4 bits |
 | `amiga-sprite` (simple et attaché) | FS-UAE 3.0.3 (A500, Kickstart 1.3, sans mémoire lente) | bloc d'amorçage ADF (vasm 68000) : `AllocMem` Chip, liste Copper, 1 bitplan avec deux repères (mesure de l'échelle), structures en (0, 0) **telles qu'exportées** et avec mots de contrôle réécrits en (37, 21) et (250, 200) (bits H0, HSTART[8], VSTOP[8]) ; capture X11 | **0 pixel différent** sur 320×256 dans les deux modes |
 
 Ces exports ont le statut « validé par émulateur ». Aucun n'est encore
@@ -343,6 +374,9 @@ restent prévus.
   <https://sam.speccy.cz/systech/sam-coupe_tech-man_v3-0.txt>.
 
 ### ZX Spectrum Next — confiance haute
+
+Les sprites matériels sont implémentés depuis le jalon 4 (voir
+[next-sprites]) ; ULA amélioré et Layer 2 restent prévus.
 
 - 128 sprites 16×16 ; mémoire de motifs 16 Ko = 64 motifs 8 bits ou 128 motifs
   4 bits. **Correction** : « 64 ou 128 sprites simultanés » confond nombre de
@@ -531,7 +565,7 @@ ST et STE (basse et moyenne résolution) sont implémentés depuis le jalon 4
 | 10 | Enterprise : 320×256 « comme Spectrum » | attributs 8×1 | consigné |
 | 11 | DAI : 528×240 | non confirmé (528 = mode texte) | consigné |
 | 12 | MCGA : « 256 parmi 16 millions » | parmi 262 144 | consigné |
-| 13 | Next : « 64 ou 128 sprites » | 128 sprites ; 64/128 = motifs | consigné |
+| 13 | Next : « 64 ou 128 sprites » | 128 sprites ; 64/128 = motifs | appliqué (`next.rs`) |
 | 14 | Amiga ECS : sprites « dépendent résolution écran » | résolution des sprites propre (70 ns en superhires) | consigné |
 
 ## Points non résolus

@@ -30,6 +30,7 @@ mod cpc;
 mod cpcplus;
 mod msx;
 mod msxemu;
+mod next;
 mod sam;
 mod spectrum;
 
@@ -132,6 +133,13 @@ fn main() -> ExitCode {
             details: vec![format!("erreur : {e}")],
         }));
     }
+    if what == "next" || what == "all" {
+        results.push(next::run().unwrap_or_else(|e| Outcome {
+            name: "next",
+            ok: false,
+            details: vec![format!("erreur : {e}")],
+        }));
+    }
     if what == "c64" || what == "all" {
         results.push(c64::run().unwrap_or_else(|e| Outcome {
             name: "c64",
@@ -141,7 +149,7 @@ fn main() -> ExitCode {
     }
     if results.is_empty() {
         eprintln!(
-            "usage : sprite-verify [spectrum|c64|cpc|cpcplus|msx1|msx2|msx2-or|sam|amiga|atari|all]"
+            "usage : sprite-verify [spectrum|c64|cpc|cpcplus|msx1|msx2|msx2-or|sam|amiga|atari|next|all]"
         );
         return ExitCode::from(2);
     }

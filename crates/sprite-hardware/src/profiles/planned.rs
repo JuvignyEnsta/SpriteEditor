@@ -59,6 +59,20 @@ pub const AMIGA_OCS: &[PlannedMode] = &[p(
     "",
 )];
 
+/// ZX Spectrum Next : modes d'écran prévus (les sprites sont éditables).
+pub const NEXT: &[PlannedMode] = &[
+    p(
+        "ULA amélioré",
+        "Basse/haute résolution avec contrainte 8×8 ou 8×1.",
+        "",
+    ),
+    p(
+        "Layer 2",
+        "256×192 / 320×256 en 256 couleurs, 640×256 en 16 couleurs.",
+        "",
+    ),
+];
+
 /// Atari ST : mode haute résolution prévu.
 pub const ATARI_ST: &[PlannedMode] = &[p(
     "Logiciel, haute résolution",
@@ -101,28 +115,6 @@ pub const SAM: &[PlannedMode] = &[
 
 /// Planned-only machines : (id, nom, famille, modes prévus).
 pub const MACHINES: &[(&str, &str, &str, &[PlannedMode])] = &[
-    (
-        "spectrum-next",
-        "ZX Spectrum Next",
-        "Sinclair",
-        &[
-            p(
-                "Sprites matériels",
-                "16×16 en 16 ou 256 couleurs, 64 ou 128 sprites simultanés.",
-                "Correction : 128 sprites ; 64/128 = nombre de motifs 8/4 bits ; ≥ 100 sprites par ligne.",
-            ),
-            p(
-                "ULA amélioré",
-                "Basse/haute résolution avec contrainte 8×8 ou 8×1.",
-                "",
-            ),
-            p(
-                "Layer 2",
-                "256×192 / 320×256 en 256 couleurs, 640×256 en 16 couleurs.",
-                "",
-            ),
-        ],
-    ),
     (
         "oric",
         "Oric-1 / Atmos",

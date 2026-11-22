@@ -5,7 +5,7 @@
 
 use crate::model::{MachineProfile, ModeProfile};
 use crate::profiles::{
-    amiga, atari, c64, cpc, cpcplus, msx1, msx2, pc, planned, sam, spectrum, ti99,
+    amiga, atari, c64, cpc, cpcplus, msx1, msx2, next, pc, planned, sam, spectrum, ti99,
 };
 use std::sync::OnceLock;
 
@@ -54,6 +54,15 @@ const IMPLEMENTED: &[MachineProfile] = &[
         modes: msx1::MODES,
         planned: planned::MSX1,
         notes: "",
+    },
+    MachineProfile {
+        id: "spectrum-next",
+        name: "ZX Spectrum Next",
+        family: "Sinclair",
+        models: &["ZX Spectrum Next (cœur 3.x)", "N-Go"],
+        modes: next::MODES,
+        planned: planned::NEXT,
+        notes: "Sprites matériels ; ULA, Layer 2 et tilemap prévus.",
     },
     MachineProfile {
         id: "sam-coupe",

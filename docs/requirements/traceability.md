@@ -22,7 +22,7 @@ Mise à jour : 2026-11-22 (jalon 4, en cours).
 | M2 | C64 software, modes écran, masque | — | — | à étudier | `PlannedMode` |
 | M3 | Spectrum software, masque optionnel, encre/papier 8×8, attributs changeables entre frames | `zx-spectrum/sw-attr8x8` | `validate::tests::spectrum_*`, `transparent_pixels_do_not_count`, `native::spectrum::tests::*`, `tests/workflow.rs::spectrum_full_workflow` | validé matériellement (émulateur Fuse 1.6.0) | BRIGHT commun vérifié ; clash de scène vérifié (image assemblée) |
 | M4 | SAM Coupé, 4 modes, palette 128 | `sam-coupe/sw-mode4` (MODE 4, 16 parmi 128, masque) ; MODE 1–3 prévus | `profiles::sam::tests::simcoupe_levels`, `native::sam::tests::reference_vectors`, `export::tests::example_programs_assemble` | validé matériellement pour MODE 4 (émulateur SimCoupe 1.2.15) | 259×192 → 256×192 ; correspondance attributs → CLUT (MODE 1/2) non confirmée |
-| M5 | Spectrum Next hardware et software | catalogue (prévue) | — | spécifié (partiel) | 128 sprites ; 64/128 = motifs |
+| M5 | Spectrum Next hardware et software | `spectrum-next/hw-sprite-8bit`, `hw-sprite-4bit` ; ULA et Layer 2 prévus | `profiles::next::tests::identity_palette`, `native::next::tests::reference_vectors`, `export::tests::next_example_assembles` | validé matériellement pour les sprites (émulateur CSpect 4.5.1) | 128 sprites ; 64/128 = motifs 8/4 bits ; ≥ 100 par ligne |
 | M6 | Oric, masque, 2 couleurs par 6 pixels, 240×200 | catalogue (prévue) | — | spécifié (partiel) | attributs série |
 | M7 | Thomson TO7, MO5, TO8, TO9 | catalogue (prévue) | — | spécifié (partiel) | TO8 et TO9 : mêmes modes |
 | M8 | Enterprise | catalogue (prévue) | — | spécifié (partiel) | attributs 8×1 |

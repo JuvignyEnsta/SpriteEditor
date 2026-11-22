@@ -978,6 +978,151 @@ oldpal: ds.w    16
     )
 }
 
+/// Sprite placé par le programme d'exemple Spectrum Next.
+#[derive(Debug, Clone, Copy)]
+pub struct NextSprite {
+    /// X dans la surface 320×256 (32 = bord gauche de l'écran ULA).
+    pub x: u16,
+    /// Y dans la surface 320×256 (32 = haut de l'écran ULA).
+    pub y: u16,
+    /// Numéro de motif (0–63 en 8 bits, 0–127 en 4 bits).
+    pub pattern: u8,
+}
+
+/// Paramètres du programme d'exemple Spectrum Next.
+pub struct NextExample<'a> {
+    /// Fichier des motifs (concaténés à partir du motif 0).
+    pub patterns: &'a str,
+    /// Taille de ce fichier en octets.
+    pub pattern_bytes: usize,
+    /// Fichier de palette (2 octets par entrée).
+    pub palette: &'a str,
+    /// Nombre d'entrées de palette (1–256).
+    pub palette_entries: usize,
+    /// Motifs 4 bits.
+    pub four_bit: bool,
+    /// Offset de palette (4 bits : première entrée = offset × 16).
+    pub palette_offset: u8,
+    /// Fichier `.nex` produit.
+    pub nex: &'a str,
+    /// Sprites à afficher (le dernier est devant).
+    pub sprites: &'a [NextSprite],
+    /// Couleur de bordure (0–7) ; l'écran ULA est rempli de cette couleur.
+    pub border: u8,
+}
+
+/// Octets d'attributs (5 par sprite) d'un sprite visible non agrandi.
+pub fn next_attributes(s: NextSprite, four_bit: bool, palette_offset: u8) -> [u8; 5] {
+    let x8 = (s.x >> 8) as u8 & 1;
+    let y8 = (s.y >> 8) as u8 & 1;
+    let (n, n6, h) = if four_bit {
+        (s.pattern >> 1 & 0x3F, s.pattern & 1, 0x80)
+    } else {
+        (s.pattern & 0x3F, 0, 0)
+    };
+    [
+        s.x as u8,
+        s.y as u8,
+        (palette_offset & 15) << 4 | x8,
+        0x80 | 0x40 | n, // visible, 5ᵉ octet présent, motif N5–N0
+        h | n6 << 6 | y8,
+    ]
+}
+
+/// Programme d'exemple Spectrum Next (`.nex`, sjasmplus `--zxnext`,
+/// `SAVENEX`) : bordure et écran ULA unis, palette des sprites (NextReg
+/// `$43`, `$40`, `$44`), transparence `$4B = $E3`, motifs (ports `$303B`
+/// et `$5B`), attributs (port `$57`), sprites visibles (NextReg `$15`),
+/// puis boucle sans fin.
+pub fn next_example_nex(e: &NextExample<'_>) -> String {
+    let mut attrs = String::new();
+    for s in e.sprites {
+        let a = next_attributes(*s, e.four_bit, e.palette_offset);
+        attrs.push_str(&format!(
+            "        db ${:02X}, ${:02X}, ${:02X}, ${:02X}, ${:02X}   ; ({}, {}) motif {}\n",
+            a[0], a[1], a[2], a[3], a[4], s.x, s.y, s.pattern
+        ));
+    }
+    let attr_len = e.sprites.len() * 5;
+    let first = if e.four_bit {
+        e.palette_offset as usize * 16
+    } else {
+        0
+    };
+    let ula_attr = (e.border & 7) << 3 | (e.border & 7);
+    format!(
+        r#"; Programme ZX Spectrum Next d'exemple généré par l'éditeur de sprites rétro.
+; Assemblage : sjasmplus --zxnext <ce fichier>.asm  -> {nex}
+        DEVICE ZXSPECTRUMNEXT
+        ORG $8000
+start:
+        di
+        ld sp, $BFF0
+        ld a, {border}
+        out ($FE), a            ; bordure
+        ld hl, $4000            ; écran ULA : pixels à 0, attributs unis
+        ld de, $4001
+        ld bc, 6143
+        ld (hl), 0
+        ldir
+        ld hl, $5800
+        ld de, $5801
+        ld bc, 767
+        ld (hl), ${ula_attr:02X}
+        ldir
+        nextreg $43, %00100000  ; édition et affichage : 1re palette des sprites
+        nextreg $40, {first}         ; première entrée écrite
+        ld hl, palette
+        ld b, {count}             ; (0 = 256)
+.pal:   ld a, (hl)
+        inc hl
+        nextreg $44, a          ; RRRGGGBB
+        ld a, (hl)
+        inc hl
+        nextreg $44, a          ; 0000000B
+        djnz .pal
+        nextreg $4B, $E3        ; index transparent (valeur par défaut)
+        xor a                   ; motifs à partir du motif 0
+        ld bc, $303B
+        out (c), a
+        ld hl, patterns
+        ld de, {pattern_bytes}
+.pat:   ld a, (hl)
+        out ($5B), a
+        inc hl
+        dec de
+        ld a, d
+        or e
+        jr nz, .pat
+        xor a                   ; attributs à partir du sprite 0
+        ld bc, $303B
+        out (c), a
+        ld hl, attrs
+        ld b, {attr_len}
+        ld c, $57
+        otir
+        nextreg $15, %00000001  ; sprites visibles (ordre SLU, sans la bordure)
+fin:    jr fin
+attrs:
+{attrs}palette:
+        INCBIN "{palette}"
+patterns:
+        INCBIN "{patterns}"
+        SAVENEX OPEN "{nex}", start, $BFF0
+        SAVENEX CORE 3, 0, 0
+        SAVENEX CFG {border}, 0, 0, 0
+        SAVENEX BANK 5, 2, 0
+        SAVENEX CLOSE
+"#,
+        nex = e.nex,
+        border = e.border & 7,
+        count = e.palette_entries & 0xFF,
+        pattern_bytes = e.pattern_bytes,
+        palette = e.palette,
+        patterns = e.patterns,
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

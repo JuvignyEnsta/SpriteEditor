@@ -113,6 +113,11 @@ Format court : contexte, décision, conséquences. Les décisions sont réversib
 - **Vérification** : la TOS disponible (1.02) ne gère pas le disque dur émulé de Hatari ; `sprite-verify` fabrique donc une disquette FAT12 de 720 Ko contenant `\AUTO\VERIF.PRG` et pilote Hatari par `hconsole` (capture `screenshot`, puis `kill`).
 - **Statut par machine** : `Exporter::status_for` garde l'STE en « validé par tests » tant qu'une TOS ≥ 1.06 (ou EmuTOS) n'est pas disponible pour Hatari (variable `ATARI_TOS_STE`).
 
+## ADR-023 — Spectrum Next : deux modes de sprites, taille fixe
+
+- **Décision** : `hw-sprite-8bit` et `hw-sprite-4bit` plutôt qu'une option, car palette (256 ou 16 entrées), index transparent (`$E3` ou 3) et capacité de la mémoire de motifs (64 ou 128) diffèrent. Taille imposée 16×16 : l'agrandissement ×2/×4/×8 et la rotation sont des attributs de placement, pas des propriétés du dessin. Les index transparents suivent la valeur par défaut du registre `$4B`, global à tous les sprites.
+- **Vérification** : CSpect n'obtient pas toujours le focus à l'ouverture (mutter) ; `sprite-verify` active la fenêtre par un message `_NET_ACTIVE_WINDOW` avant d'envoyer F5, avec trois essais.
+
 ## ADR-012 — Chaînes de l'interface
 
 - **Décision provisoire** : les chaînes sont en français, directement dans le code de l'application et des diagnostics. L'extraction vers un catalogue de traduction (par exemple Fluent) est inscrite dans la feuille de route. Les identifiants de code et les codes de diagnostic (`spectrum.attr.colors`…) sont stables et en anglais.
