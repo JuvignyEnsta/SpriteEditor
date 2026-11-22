@@ -282,8 +282,13 @@ TO7, TO7/70, MO5 et TO8, essais dans dcmoto 2026.01.14.
 **Désaccords** : (1) valeurs RVB de la palette fixe (dcmoto ≠ MAME) — le
 modèle suit dcmoto ; (2) MAME adresse le registre `index ^ 8` en bitmap 16,
 dcmoto et theodore le registre `index` — le modèle suit dcmoto (vérifié) ;
-(3) selon MAME, le TO9 n'inverse pas le bit P en mode `$00` : le TO9 reste
-« prévu ».
+(3) selon MAME, le TO9 n'inverse pas le bit P en mode `$00` ; dans dcmoto,
+le mode attributs du TO9 se comporte comme celui du TO8 (bit P inversé,
+vérifié au jalon 5) — le modèle suit dcmoto ; (4) sur TO9, les valeurs
+`$21` et `$7B` de `$E7DC` n'affichent pas dans dcmoto les modes bitmap 4 et
+16 du TO8 (programme exécuté, couleurs différentes sur tout l'écran) : ces
+deux modes restent « prévus » pour le TO9 jusqu'à ce que leurs codes soient
+établis.
 
 Décision : modes `thomson-mo5/sw-attr8x1`, `thomson-to7/sw-attr8x1-to770` et
 `sw-attr8x1-to7`, `thomson-to8/sw-attr8x1`, `sw-bitmap4`, `sw-bitmap16` ;
@@ -440,7 +445,7 @@ rapport : `target/verify/<cible>/`. Résultats du **2026-11-22** :
 | `amiga-aga-sprite` (16, 32, 64 px, attaché 64) | FS-UAE 3.0.3 (A1200, Kickstart 40.063 fournie par l'utilisateur) | bloc d'amorçage chargeant la suite de la disquette (`DoIO`, `CMD_READ`) ; Copper : `FMODE` $0/$4/$C, `BPLCON4` $0011, $0033, $0022, couleurs 24 bits par `BPLCON3` (banques 0 et 1, LOCT) ; structures telles qu'exportées et mots de contrôle réécrits ; capture dans Xephyr | **0 pixel différent** (comparaison RVB ± 3) dans les quatre cas |
 | `oric-hires` + routine 6502 (`oric-asm`) | Oricutron 1.2 (git `002279f`, copie privée de l'exécutable, ROM Atmos 1.1b issue du jar JOric de l'utilisateur ; rendu logiciel) | cassette `.tap` produite par vasm `vasm6502_oldstyle` (en-tête compris), chargée par `CLOAD""` automatique : écran HIRES, attributs d'encre et de papier variables en début de ligne, sprite 18×16 masqué en trois positions ; capture dans Xephyr | **0 pixel différent** (240×200) |
 | `vga-linear` + routine x86 (`vga-asm`) | DOSBox 0.74-3 (machine `svga_s3`, configuration et `HOME` jetables, rendu `surface`, `scaler=none`) | programme `.COM` (vasm `vasmx86_std`) lancé par `[autoexec]` : mode 13h, palette DAC personnalisée, fond, sprite 25×20 masqué en (0, 0), (131, 77), (295, 180) ; fenêtre de 320×200 capturée dans Xephyr | **0 pixel différent** (couleurs DAC ± 4) |
-| `thomson-linear` + routine 6809 (`thomson-asm`) | dcmoto 2026.01.14 sous wine (préfixe jetable), dans un serveur **Xephyr** dédié | cartouche MEMO5/MEMO7 (vasm `vasm6809_oldstyle`) : fond des deux banques, palette et mode TO8, sprite masqué en trois positions ; dcmoto piloté **à la souris seulement** (menus Paramètres, Supports amovibles, Démarrage à froid) ; capture de l'écran Xephyr | **0 pixel différent** sur MO5, TO7/70, TO8 attributs, bitmap 4 et bitmap 16 ; **TO7 8 couleurs non vérifié** (démarrage par touche du menu) |
+| `thomson-linear` + routine 6809 (`thomson-asm`) | dcmoto 2026.01.14 sous wine (préfixe jetable), dans un serveur **Xephyr** dédié | cartouche MEMO5/MEMO7 (vasm `vasm6809_oldstyle`) : fond des deux banques, palette et mode TO8, sprite masqué en trois positions ; dcmoto piloté **à la souris seulement** (menus Paramètres, Supports amovibles, Démarrage à froid) ; capture de l'écran Xephyr | **0 pixel différent** sur MO5, TO7/70, TO8 attributs, bitmap 4 et bitmap 16, TO9 attributs (jalon 5) ; **TO7 8 couleurs non vérifié** (démarrage par touche du menu) ; TO9 bitmap 4/16 : échec, modes non exposés |
 | `amiga-sprite` (simple et attaché) | FS-UAE 3.0.3 (A500, Kickstart 1.3, sans mémoire lente) | bloc d'amorçage ADF (vasm 68000) : `AllocMem` Chip, liste Copper, 1 bitplan avec deux repères (mesure de l'échelle), structures en (0, 0) **telles qu'exportées** et avec mots de contrôle réécrits en (37, 21) et (250, 200) (bits H0, HSTART[8], VSTOP[8]) ; capture X11 | **0 pixel différent** sur 320×256 dans les deux modes |
 
 Ces exports ont le statut « validé par émulateur ». Aucun n'est encore

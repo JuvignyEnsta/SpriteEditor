@@ -1575,7 +1575,9 @@ fn thomson_setup(
         ("thomson-mo5", "sw-attr8x1") => (Format::Attr(AttrLayout::Mo5), Mo5, None),
         ("thomson-to7", "sw-attr8x1-to770") => (Format::Attr(AttrLayout::To770), To, None),
         ("thomson-to7", "sw-attr8x1-to7") => (Format::Attr(AttrLayout::To7), To, None),
-        ("thomson-to8", "sw-attr8x1") => (Format::Attr(AttrLayout::To770), To, Some(0x00)),
+        ("thomson-to8" | "thomson-to9", "sw-attr8x1") => {
+            (Format::Attr(AttrLayout::To770), To, Some(0x00))
+        }
         ("thomson-to8", "sw-bitmap4") => (Format::Bitmap4, To, Some(0x21)),
         ("thomson-to8", "sw-bitmap16") => (Format::Bitmap16, To, Some(0x7B)),
         _ => return None,

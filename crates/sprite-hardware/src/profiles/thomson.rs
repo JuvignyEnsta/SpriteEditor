@@ -253,6 +253,11 @@ pub const TO8_MODES: &[ModeProfile] = &[
     ),
 ];
 
+/// TO9 / TO9+ : seul le mode attributs (`$E7DC = $00`) est vérifié ; avec
+/// les valeurs `$21` et `$7B` du TO8, dcmoto n'affiche pas les modes bitmap
+/// attendus sur TO9 (codes du registre à établir).
+pub const TO9_MODES: &[ModeProfile] = TO8_MODES.split_at(1).0;
+
 /// Les deux octets EF9369 (`$E7DA`) d'un code `R | V << 4 | B << 8`.
 pub fn ef9369_bytes(code: u32) -> [u8; 2] {
     [(code & 0xFF) as u8, (code >> 8 & 15) as u8]

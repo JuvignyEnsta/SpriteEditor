@@ -111,6 +111,15 @@ const IMPLEMENTED: &[MachineProfile] = &[
         notes: "Sprites logiciels ; palette EF9369 de 4096 couleurs.",
     },
     MachineProfile {
+        id: "thomson-to9",
+        name: "Thomson TO9",
+        family: "Thomson",
+        models: &["TO9", "TO9+"],
+        modes: thomson::TO9_MODES,
+        planned: planned::TO9,
+        notes: "Mode attributs et palette EF9369 comme le TO8 ; modes bitmap à établir.",
+    },
+    MachineProfile {
         id: "sam-coupe",
         name: "SAM Coupé",
         family: "MGT",

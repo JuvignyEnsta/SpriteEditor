@@ -111,6 +111,13 @@ pub const VGA: &[PlannedMode] = &[
     ),
 ];
 
+/// Thomson TO9 : modes bitmap non encore établis.
+pub const TO9: &[PlannedMode] = &[p(
+    "Bitmap 4 et bitmap 16",
+    "320×200 4 couleurs, 160×200 16 couleurs.",
+    "Avec $E7DC = $21 / $7B (valeurs du TO8), dcmoto affiche un autre mode sur TO9 : codes à établir.",
+)];
+
 /// Atari ST : mode haute résolution prévu.
 pub const ATARI_ST: &[PlannedMode] = &[p(
     "Logiciel, haute résolution",
@@ -153,16 +160,6 @@ pub const SAM: &[PlannedMode] = &[
 
 /// Planned-only machines : (id, nom, famille, modes prévus).
 pub const MACHINES: &[(&str, &str, &str, &[PlannedMode])] = &[
-    (
-        "thomson-to9",
-        "Thomson TO9",
-        "Thomson",
-        &[p(
-            "Logiciel",
-            "Idem TO8 + 320×200 en 4 couleurs.",
-            "Correction : TO8 et TO9 ont les mêmes 8 modes (le 320×200 4 c. existe sur les deux).",
-        )],
-    ),
     (
         "enterprise",
         "Enterprise 64/128",

@@ -46,7 +46,7 @@ import ctypes, re, subprocess, sys, time
 
 EXE = 'dcmoto-64_20260114.exe'
 MAIN = 'Emulateur de tous les ordinateurs'
-MACHINES = {'mo5': (22, 63), 'to7': (232, 47), 'to770': (232, 97), 'to8': (337, 63)}
+MACHINES = {'mo5': (22, 63), 'to7': (232, 47), 'to770': (232, 97), 'to8': (337, 63), 'to9': (337, 30)}
 
 x = ctypes.CDLL('libX11.so.6')
 t = ctypes.CDLL('libXtst.so.6')
@@ -160,12 +160,13 @@ fn positions(units: usize) -> [(u8, u8); 3] {
 }
 
 /// Cas vérifiés : machine du profil, mode, machine dcmoto.
-const CASES: [(&str, &str, &str); 5] = [
+const CASES: [(&str, &str, &str); 6] = [
     ("thomson-mo5", "sw-attr8x1", "mo5"),
     ("thomson-to7", "sw-attr8x1-to770", "to770"),
     ("thomson-to8", "sw-attr8x1", "to8"),
     ("thomson-to8", "sw-bitmap4", "to8"),
     ("thomson-to8", "sw-bitmap16", "to8"),
+    ("thomson-to9", "sw-attr8x1", "to9"),
 ];
 
 /// dcmoto : variable `DCMOTO`, sinon `~/Logiciels/Thomson/dcmoto-64/`.
@@ -215,7 +216,7 @@ fn test_project(machine: &str, mode_id: &str) -> Result<Project, String> {
     let (_, mode) = find_mode(machine, mode_id).ok_or("profil absent")?;
     let mut pal = default_palette(mode);
     let n = pal.entries.len() as u32;
-    if machine == "thomson-to8" {
+    if machine == "thomson-to8" || machine == "thomson-to9" {
         for (i, e) in pal.entries.iter_mut().enumerate() {
             let i = i as u32;
             *e = HwColor(((i * 5 + 2) % 16) | ((15 - i) % 16) << 4 | ((i * 3) % 16) << 8);
@@ -435,7 +436,7 @@ fn run_case(
     let codes = &project.palettes[0].entries;
     let rgb = |idx: u32| -> Rgba8 {
         match machine {
-            "thomson-to8" => codes
+            "thomson-to8" | "thomson-to9" => codes
                 .get(idx as usize)
                 .and_then(|c| EF9369.get(c.0 as usize))
                 .map_or(Rgba8::BLACK, |p| p.rgb),

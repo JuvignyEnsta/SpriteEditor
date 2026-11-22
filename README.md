@@ -22,7 +22,7 @@
 | ZX Spectrum Next | sprites matériels 16×16 en 8 bits et 4 bits | 256 ou 16 entrées parmi 512 couleurs, index transparent $E3 / 3, 128 sprites, ≥ 100 par ligne (scène) | `next-sprites` (motifs, palette `.nxp`), `next-nex` (programme d'exemple) | **validé par émulateur** (CSpect 4.5.1) |
 | PC MCGA / VGA | logiciel mode 13h (320×200) | 256 couleurs parmi 262 144 (DAC 6 bits) | `vga-linear` (masque + couleur, palette `.pal`), `vga-asm` (routine x86 + `.COM`) | **validé par émulateur** (DOSBox 0.74-3) |
 | Oric-1 / Atmos | logiciel HIRES 240×200 | encre/papier des attributs de la ligne, 8 couleurs, largeur multiple de 6 | `oric-hires` (masque + données), `oric-asm` (routine 6502 + cassette `.tap`) | **validé par émulateur** (Oricutron, Atmos) |
-| Thomson MO5, TO7, TO7/70, TO8 | logiciel 320×200 attributs 8×1 ; TO8 : aussi bitmap 4 (320×200) et bitmap 16 (160×200) | 2 couleurs par groupe 8×1 parmi 16 (8 sur TO7) ; TO8 : 4 ou 16 couleurs parmi 4096 (EF9369) | `thomson-linear` (banques forme/couleur + masque, palette TO8), `thomson-asm` (routine 6809 + cartouche) | **validé par émulateur** (dcmoto 2026.01.14) sauf TO7 8 couleurs (vecteurs) |
+| Thomson MO5, TO7, TO7/70, TO8, TO9 | logiciel 320×200 attributs 8×1 ; TO8 : aussi bitmap 4 (320×200) et bitmap 16 (160×200) | 2 couleurs par groupe 8×1 parmi 16 (8 sur TO7) ; TO8 : 4 ou 16 couleurs parmi 4096 (EF9369) | `thomson-linear` (banques forme/couleur + masque, palette TO8), `thomson-asm` (routine 6809 + cartouche) | **validé par émulateur** (dcmoto 2026.01.14) sauf TO7 8 couleurs (vecteurs) |
 | SAM Coupé | logiciel MODE 4 (256×192) | 16 couleurs parmi 128, masque, largeur paire | `sam-linear` (+ masque, CLUT), `sam-asm` (routine Z80 + `.sbt`) | **validé par émulateur** (SimCoupe 1.2.15) |
 | 7 autres familles | — | — | — | **prévues** (catalogue, non éditables) |
 
@@ -146,7 +146,7 @@ Les icônes de la barre d'outils proviennent de `imgs/icons.png`.
 
 ## Limites connues
 
-- 19 profils de machines (16 familles) sont éditables ; 7 familles du cahier restent cataloguées avec le statut « prévue ». SAM Coupé : MODE 4 seulement ; Oric : couleurs par attributs de ligne gérés par le programme ; Thomson TO9 prévu.
+- 20 profils de machines (16 familles) sont éditables ; 7 familles du cahier restent cataloguées avec le statut « prévue ». SAM Coupé : MODE 4 seulement ; Oric : couleurs par attributs de ligne gérés par le programme ; Thomson TO9 prévu.
 - Non gérés : décalage EC des sprites MSX2, pose automatique du bit CC dans l'export d'une scène (le manifeste indique les plans), réutilisation verticale des canaux Amiga, modes logiciels CPC Plus, MSX2 et Amiga.
 - Routines assembleur Z80 (Spectrum, CPC, SAM Coupé), 68000 (Atari ST), 6809 (Thomson) et 6502 (Oric), cartouches ou programmes d'exemple (CPC Plus, MSX1, MSX2, Next, Thomson, Oric, Atari) ; pas encore de programme d'exemple 68000 pour l'Amiga côté utilisateur (celui de `sprite-verify` est interne).
 - Vérification en émulateur : tous les exports natifs rétro sauf `zx-scr`, le TI-99/4A (non émulé) et le TO7 8 couleurs ; aucun export n'est validé sur matériel réel. La règle OU du MSX2 suit openMSX (msxec diverge, voir `verification.md`).
@@ -158,7 +158,7 @@ Les icônes de la barre d'outils proviennent de `imgs/icons.png`.
 1. **Jalon 2 (fait)** : CPC Plus, MSX2, Amiga OCS, TI-99/4A ; scènes et validation par ligne de balayage ; générateurs Rust/C/Python ; routine Z80 Spectrum ; vérification Fuse et VICE.
 2. **Jalon 3 (fait)** : vérification en émulateur de CPC et CPC Plus (cpcec), MSX1/MSX2 (msxec et openMSX), SAM Coupé (SimCoupe) et Amiga (FS-UAE) ; routines Z80 CPC et SAM, cartouches d'exemple ; combinaison OU MSX2 ; sprites attachés Amiga ; SAM Coupé MODE 4.
 3. **Jalon 4 (fait)** : Atari ST/STE (Hatari), Spectrum Next (CSpect), Thomson MO5/TO7/TO7-70/TO8 (dcmoto), Amiga AGA (FS-UAE A1200), Oric-1/Atmos (Oricutron) ; routines 68000, 6809, 6502 ; tous les émulateurs dans un affichage Xephyr isolé.
-4. **Jalon 5 (en cours)** : MCGA/VGA (fait, DOSBox), Archimedes, Atari Falcon, MSX2+ (YJK), turbo R, Enterprise, DAI ; SAM MODE 1–3 ; TO9 ; exemple 68000 Amiga exporté ; modes logiciels (bitplans Amiga, CPC Plus, MSX2) ; traduction de l'interface.
+4. **Jalon 5 (en cours)** : MCGA/VGA (fait, DOSBox), TO9 en mode attributs (fait, dcmoto), Archimedes, Atari Falcon, MSX2+ (YJK), turbo R, Enterprise, DAI ; SAM MODE 1–3 ; modes bitmap du TO9 ; exemple 68000 Amiga exporté ; modes logiciels (bitplans Amiga, CPC Plus, MSX2) ; traduction de l'interface.
 
 ## Licence
 
