@@ -20,7 +20,7 @@ use sprite_core::{Ink, Project, Rgba8, Size, SpriteRef, Transparency};
 use sprite_formats::asm::{StExample, st_example_prg};
 use sprite_formats::export::{ExportScope, run_export};
 use sprite_formats::png_io::decode_png;
-use sprite_hardware::model::{PhysicalPalette, default_palette};
+use sprite_hardware::model::default_palette;
 use sprite_hardware::{ColorContext, find_mode};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -37,6 +37,32 @@ fn find_tos() -> Option<PathBuf> {
     }
     let p = Path::new(&std::env::var("HOME").ok()?).join("Emulations/Atari/tos.img");
     p.exists().then_some(p)
+}
+
+/// Version d'une image TOS (octets 2–3, ex. `0x0206`).
+fn tos_version(path: &Path) -> Option<u16> {
+    let mut head = [0u8; 4];
+    use std::io::Read;
+    std::fs::File::open(path).ok()?.read_exact(&mut head).ok()?;
+    Some(u16::from_be_bytes([head[2], head[3]]))
+}
+
+/// Première image TOS ≥ 1.06 (compatible STE) de `~/Emulations/Atari`.
+fn find_ste_tos() -> Option<PathBuf> {
+    let dir = Path::new(&std::env::var("HOME").ok()?).join("Emulations/Atari");
+    let mut found: Vec<PathBuf> = std::fs::read_dir(dir)
+        .ok()?
+        .filter_map(Result::ok)
+        .map(|e| e.path())
+        .filter(|p| {
+            p.extension().is_some_and(|e| e.eq_ignore_ascii_case("img"))
+                && std::fs::metadata(p)
+                    .is_ok_and(|m| matches!(m.len(), 196_608 | 262_144 | 524_288))
+                && tos_version(p).is_some_and(|v| (0x0106..0x0500).contains(&v))
+        })
+        .collect();
+    found.sort();
+    found.into_iter().next()
 }
 
 /// vasm 68000 (même recherche que pour l'Amiga).
@@ -147,7 +173,16 @@ pub fn floppy_image(name: &str, prg: &[u8]) -> Result<Vec<u8>, String> {
 /// Projet de test : toutes les couleurs du mode et des pixels transparents.
 fn test_project(machine: &str, mode_id: &str) -> Result<Project, String> {
     let (_, mode) = find_mode(machine, mode_id).ok_or("profil absent")?;
-    let pal = default_palette(mode);
+    let mut pal = default_palette(mode);
+    if machine == "atari-ste" {
+        // Niveaux impairs (bit de poids faible à 1) : leur codage STE diffère
+        // de celui de l'ST, ce qui éprouve l'ordre des bits des quartets.
+        for (i, e) in pal.entries.iter_mut().enumerate() {
+            let i = i as u32;
+            let (r, g, b) = (((i * 7 + 1) % 16) | 1, (i * 3 + 5) % 16, 15 - i % 16);
+            *e = sprite_core::HwColor(r << 8 | g << 4 | b);
+        }
+    }
     let n = pal.entries.len() as i32;
     let mut p =
         Project::new("verif-atari", machine, mode_id, pal, SIZE, 0).map_err(|e| e.to_string())?;
@@ -325,28 +360,34 @@ fn run_mode(
         ));
     }
     let ctx = ColorContext::for_sprite(mode, &project, &project.sheets[0].sprites[0]);
-    let bits = if ste { 4 } else { 3 };
-    let phys = PhysicalPalette::Rgb {
-        r_bits: bits,
-        g_bits: bits,
-        b_bits: bits,
+    // Couleurs telles que Hatari les affiche : niveau STE v (4 bits) → v × 17 ;
+    // niveau ST v (3 bits) → 2v × 17 (le ST est traité comme un STE au bit de
+    // poids faible nul). Comparaison RVB stricte (± 4 par composante) : une
+    // erreur d'ordre des bits STE décale le niveau d'au moins un cran (17).
+    let level = |c: u32, shift: u32| -> u8 {
+        if ste {
+            ((c >> shift & 15) * 17) as u8
+        } else {
+            ((c >> shift & 7) * 2 * 17) as u8
+        }
     };
     let rgb: Vec<Rgba8> = ctx
         .codes
         .iter()
-        .map(|c| phys.to_rgba(*c).unwrap_or(Rgba8::BLACK))
+        .map(|c| {
+            let (rs, gs) = if ste { (8, 4) } else { (6, 3) };
+            Rgba8::rgb(level(c.0, rs), level(c.0, gs), level(c.0, 0))
+        })
         .collect();
-    let classify = |c: Rgba8| {
-        (0..rgb.len())
-            .min_by_key(|&i| rgb[i].distance2(c))
-            .map(|i| i as u32)
+    let close = |a: Rgba8, b: Rgba8| {
+        a.r.abs_diff(b.r) <= 4 && a.g.abs_diff(b.g) <= 4 && a.b.abs_diff(b.b) <= 4
     };
     let (mut mismatches, mut first) = (0, None);
     for y in 0..200u32 {
         for x in 0..width {
-            let want = screen[(y * width + x) as usize];
-            let got = img.get(x * sx + sx / 2, y * sy).and_then(classify);
-            if got != Some(want) {
+            let want = rgb[screen[(y * width + x) as usize] as usize];
+            let got = img.get(x * sx + sx / 2, y * sy).unwrap_or(Rgba8::BLACK);
+            if !close(want, got) {
                 mismatches += 1;
                 first.get_or_insert((x, y, want, got));
             }
@@ -397,7 +438,10 @@ pub fn run() -> Result<Outcome, String> {
     // STE : Hatari exige TOS ≥ 1.06 (ou EmuTOS) pour le mode STE ; avec une
     // TOS plus ancienne il repasse en ST. Variable ATARI_TOS_STE pour
     // vérifier aussi la palette 4096 couleurs.
-    let ste_tos = std::env::var("ATARI_TOS_STE").ok().map(PathBuf::from);
+    let ste_tos = std::env::var("ATARI_TOS_STE")
+        .ok()
+        .map(PathBuf::from)
+        .or_else(find_ste_tos);
     let mut details = vec![format!("émulateur : {version}, TOS {}", tos.display())];
     for (machine, mode) in [("atari-st", "sw-low"), ("atari-st", "sw-med")] {
         let (good, d) = run_mode(&dir, &tos, &vasm, &hconsole, machine, mode)?;
@@ -406,14 +450,22 @@ pub fn run() -> Result<Outcome, String> {
     }
     match &ste_tos {
         Some(t) => {
+            details.push(format!(
+                "TOS STE : {} (version {:04X})",
+                t.display(),
+                tos_version(t).unwrap_or(0)
+            ));
             let (good, d) = run_mode(&dir, t, &vasm, &hconsole, "atari-ste", "sw-low")?;
             ok &= good;
             details.extend(d);
         }
-        None => details.push(
-            "STE non vérifié : Hatari exige une TOS ≥ 1.06 ou EmuTOS pour le mode STE (variable ATARI_TOS_STE)"
-                .into(),
-        ),
+        None => {
+            ok = false;
+            details.push(
+                "STE non vérifié : Hatari exige une TOS ≥ 1.06 ou EmuTOS pour le mode STE (variable ATARI_TOS_STE)"
+                    .into(),
+            );
+        }
     }
     details.push(format!("fichiers : {}", dir.display()));
     Ok(Outcome {

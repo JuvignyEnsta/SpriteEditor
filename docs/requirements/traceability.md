@@ -37,7 +37,7 @@ Mise à jour : 2026-11-22 (jalon 4, en cours).
 | M17 | MSX turbo R | catalogue (prévue) | — | spécifié | pas de 512×512 256 c. |
 | M18 | Amiga OCS/ECS hardware et software | `amiga-ocs/hw-sprite`, `amiga-ocs/hw-sprite-attached` | `native::amiga::tests::*` (dont vecteurs des sprites attachés) | validé matériellement pour les sprites (émulateur FS-UAE 3.0.3, A500, Kickstart 1.3) | logiciel (bitplans + blitter) prévu |
 | M19 | Amiga AGA | catalogue (prévue) | — | spécifié | |
-| M20 | Atari ST / STE / Falcon | `atari-st/sw-low, sw-med`, `atari-ste/sw-low, sw-med` (logiciel, bitplans + masque) ; haute résolution, blitter, Falcon prévus | `profiles::atari::tests::palette_words`, `native::atari::tests::reference_vectors`, `export::tests::atari_example_assembles` | validé matériellement pour l'ST (émulateur Hatari 2.4.1) ; STE testé (vecteurs) | palette STE à vérifier avec une TOS ≥ 1.06 |
+| M20 | Atari ST / STE / Falcon | `atari-st/sw-low, sw-med`, `atari-ste/sw-low, sw-med` (logiciel, bitplans + masque) ; haute résolution, blitter, Falcon prévus | `profiles::atari::tests::palette_words`, `native::atari::tests::reference_vectors`, `export::tests::atari_example_assembles` | validé matériellement (émulateur Hatari 2.4.1 : ST avec TOS 1.02, STE avec TOS 2.06) | haute résolution et blitter prévus |
 | M21 | Archimedes | catalogue (prévue) | — | spécifié (partiel) | format Sprite RISC OS à étudier |
 | M22 | PC MCGA / VGA | catalogue (prévue) | — | spécifié | 262 144 couleurs |
 | M23 | PC moderne 65 536 / 16 millions de couleurs, sans limite | `pc-modern/rgba32, rgb24, rgb565, indexed8` | `validate::tests::direct_mode_rules`, `native::pc::tests::reference_vectors`, `tests/workflow.rs::pc_modern_workflow_with_alpha` | testé | |

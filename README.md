@@ -17,7 +17,7 @@
 | TI-99/4A | sprites matériels 8×8 et 16×16 (même VDP que le MSX1) | idem MSX1 | `msx1-patterns` | validé par tests (vecteurs) ; VDP vérifié via le MSX1, TI-99 non émulé |
 | MSX2 (V9938) | sprites mode 2, 8×8 et 16×16 | une couleur par ligne de sprite, palette 16 parmi 512, 8 par ligne et combinaison OU (bit CC) dans les scènes | `msx2-sprites` (motifs, couleurs, palette), `msx2-rom` | **validé par émulateur** (msxec et openMSX 19.1 ; OU arbitré par openMSX) |
 | Amiga OCS/ECS | sprites matériels 16 pixels de large, simples ou attachés | 3 ou 15 couleurs + transparent parmi 4096 | `amiga-sprite` (structure DMA, paire attachée) | **validé par émulateur** (FS-UAE 3.0.3, A500, Kickstart 1.3) |
-| Atari ST / STE | logiciel basse (320×200) et moyenne (640×200) résolution | 16 ou 4 couleurs parmi 512 (ST) ou 4096 (STE), largeur multiple de 16 | `atari-planar` (bitplans + masque, palette), `atari-asm` (routine 68000 + `.prg`) | **validé par émulateur** (Hatari 2.4.1) pour l'ST ; STE validé par tests |
+| Atari ST / STE | logiciel basse (320×200) et moyenne (640×200) résolution | 16 ou 4 couleurs parmi 512 (ST) ou 4096 (STE), largeur multiple de 16 | `atari-planar` (bitplans + masque, palette), `atari-asm` (routine 68000 + `.prg`) | **validé par émulateur** (Hatari 2.4.1, ST et STE) |
 | ZX Spectrum Next | sprites matériels 16×16 en 8 bits et 4 bits | 256 ou 16 entrées parmi 512 couleurs, index transparent $E3 / 3, 128 sprites, ≥ 100 par ligne (scène) | `next-sprites` (motifs, palette `.nxp`), `next-nex` (programme d'exemple) | **validé par émulateur** (CSpect 4.5.1) |
 | SAM Coupé | logiciel MODE 4 (256×192) | 16 couleurs parmi 128, masque, largeur paire | `sam-linear` (+ masque, CLUT), `sam-asm` (routine Z80 + `.sbt`) | **validé par émulateur** (SimCoupe 1.2.15) |
 | 13 autres familles | — | — | — | **prévues** (catalogue, non éditables) |
@@ -90,8 +90,8 @@ Prérequis : session graphique X11, ImageMagick (`import`), `xwininfo`,
 `simcoupe`, FS-UAE (`fs-uae` ou `fsuae.fs-uae`) avec un Kickstart 1.3
 (`~/Emulations/Amiga/Bios/kick13.rom` ou variable `AMIGA_KICKSTART`) et vasm
 (`vasmm68k_mot`, variable `VASM`), Hatari avec une image TOS
-(`~/Emulations/Atari/tos.img` ou variable `ATARI_TOS` ; `ATARI_TOS_STE` pour
-une TOS ≥ 1.06 permettant de vérifier l'STE), CSpect sous mono
+(`~/Emulations/Atari/tos.img` ou variable `ATARI_TOS` ; pour l'STE, une TOS
+≥ 1.06 trouvée dans le même dossier ou désignée par `ATARI_TOS_STE`), CSpect sous mono
 (`~/Logiciels/ZXNext/CSpect.exe` ou variable `CSPECT`). Les émulateurs ouvrent brièvement une
 fenêtre ; la configuration de l'utilisateur n'est pas modifiée.
 

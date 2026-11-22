@@ -111,7 +111,7 @@ Format court : contexte, décision, conséquences. Les décisions sont réversib
 
 - **Décision** : format `atari-planar` calqué sur l'écran (groupes de 16 pixels, un mot de masque puis un mot par plan) pour que la routine `st_draw_masked` travaille mot à mot ; décalage de `x mod 16` à l'exécution sur 32 bits plutôt que des copies prédécalées (16 fois plus de données). Largeur multiple de 16 imposée par le profil.
 - **Vérification** : la TOS disponible (1.02) ne gère pas le disque dur émulé de Hatari ; `sprite-verify` fabrique donc une disquette FAT12 de 720 Ko contenant `\AUTO\VERIF.PRG` et pilote Hatari par `hconsole` (capture `screenshot`, puis `kill`).
-- **Statut par machine** : `Exporter::status_for` garde l'STE en « validé par tests » tant qu'une TOS ≥ 1.06 (ou EmuTOS) n'est pas disponible pour Hatari (variable `ATARI_TOS_STE`).
+- **STE** : Hatari refuse le mode STE avec une TOS ≤ 1.04 ; `sprite-verify` cherche une TOS ≥ 1.06 dans `~/Emulations/Atari` (ou `ATARI_TOS_STE`) et vérifie la palette 4096 couleurs avec des niveaux impairs et une comparaison RVB stricte (une erreur d'ordre des bits décale le niveau d'un cran au moins).
 
 ## ADR-023 — Spectrum Next : deux modes de sprites, taille fixe
 

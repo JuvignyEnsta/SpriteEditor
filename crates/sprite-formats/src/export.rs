@@ -20,7 +20,7 @@
 //! combinaison OU (bit CC) ; `sam-linear` et `sam-asm` (SimCoupe 1.2.15,
 //! comparaison octet par octet de l'écran MODE 4 et de la CLUT) ;
 //! `amiga-sprite` (FS-UAE 3.0.3, A500 + Kickstart 1.3, sprites simples et
-//! attachés) ; `atari-planar` et `atari-asm` (Hatari 2.4.1, ST) ;
+//! attachés) ; `atari-planar` et `atari-asm` (Hatari 2.4.1, ST et STE) ;
 //! `next-sprites` et `next-nex` (CSpect 4.5.1). Relancer `cargo run -p sprite-verify` après toute
 //! modification de ces encodeurs.
 
@@ -1380,21 +1380,13 @@ impl Exporter for AtariPlanar {
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
-    fn status_for(&self, machine: &str, _mode: &str) -> ExportStatus {
-        // Palette STE non vérifiée en émulateur (TOS ≥ 1.06 requise par Hatari).
-        if machine == "atari-ste" {
-            ExportStatus::TestedByVectors
-        } else {
-            ExportStatus::EmulatorVerified
-        }
-    }
     fn description(&self) -> &'static str {
         "Par frame : lignes de haut en bas ; pour chaque groupe de 16 pixels, un mot de masque (bit à 1 = \
          opaque) puis un mot par bitplan (4 en basse résolution, 2 en moyenne ; plan 0 = bit de poids \
          faible), mots de 16 bits gros-boutistes, bit 15 = pixel de gauche (disposition de l'écran du \
          ST). Fichier .pal : 16 mots à écrire en $FF8240 (ou à passer à XBIOS Setpalette) ; ST : \
          0000 0RRR 0GGG 0BBB ; STE : quartets avec le bit de poids faible en tête. Vérifié dans Hatari 2.4.1 \
-         (ST, TOS 1.02, basse et moyenne résolution) ; palette STE vérifiée par vecteurs seulement."
+         (ST avec TOS 1.02, basse et moyenne résolution ; STE avec TOS 2.06, palette 4096 couleurs)."
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         matches!(machine, "atari-st" | "atari-ste") && matches!(mode, "sw-low" | "sw-med")
@@ -1463,14 +1455,6 @@ impl Exporter for AtariAsm {
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
-    }
-    fn status_for(&self, machine: &str, _mode: &str) -> ExportStatus {
-        // Palette STE non vérifiée en émulateur (TOS ≥ 1.06 requise par Hatari).
-        if machine == "atari-ste" {
-            ExportStatus::TestedByVectors
-        } else {
-            ExportStatus::EmulatorVerified
-        }
     }
     fn description(&self) -> &'static str {
         "st_draw.s : routine st_draw_masked (68000, syntaxe Motorola, vasm vasmm68k_mot) : a0 = données \
