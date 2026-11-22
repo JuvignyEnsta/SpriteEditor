@@ -6,8 +6,35 @@
 //! obtenir le nombre de couleurs voulu. Chaque boîte donne sa moyenne
 //! pondérée. Le résultat est déterministe (tri stable, départage par valeur).
 
-use sprite_core::Rgba8;
+use crate::model::PhysicalPalette;
+use sprite_core::{HwColor, Rgba8};
 use std::collections::BTreeMap;
+
+/// Palette libre calculée à partir de couleurs pondérées : réduction par
+/// median cut au nombre d'entrées disponibles, projection sur la palette
+/// physique, suppression des doublons (ordre conservé). Si le mode réserve
+/// une entrée transparente (`transparent = Some((index, code))`), cette
+/// entrée est conservée à sa place et n'est jamais attribuée à une couleur
+/// de l'image.
+pub fn free_palette(
+    physical: PhysicalPalette,
+    max_entries: usize,
+    transparent: Option<(usize, HwColor)>,
+    colors: &[(Rgba8, usize)],
+) -> Vec<HwColor> {
+    let room = max_entries.saturating_sub(usize::from(transparent.is_some()));
+    let reduced = median_cut(colors, room);
+    let mut seen = std::collections::HashSet::new();
+    let mut codes: Vec<HwColor> = reduced
+        .into_iter()
+        .map(|c| physical.nearest(c))
+        .filter(|c| seen.insert(*c))
+        .collect();
+    if let Some((t, keep)) = transparent {
+        codes.insert(t.min(codes.len()), keep);
+    }
+    codes
+}
 
 /// Compte les couleurs distinctes (alpha ignoré), triées par valeur RGB.
 pub fn unique_colors(colors: impl IntoIterator<Item = Rgba8>) -> Vec<(Rgba8, usize)> {
@@ -101,6 +128,28 @@ fn average(b: &[(Rgba8, usize)]) -> Rgba8 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn transparent_entry_is_reserved() {
+        let phys = PhysicalPalette::Rgb {
+            r_bits: 3,
+            g_bits: 3,
+            b_bits: 3,
+        };
+        let colours = unique_colors([
+            Rgba8::rgb(255, 0, 0),
+            Rgba8::rgb(0, 0, 255),
+            Rgba8::rgb(255, 255, 0),
+        ]);
+        let p = free_palette(phys, 16, Some((0, HwColor(0))), &colours);
+        assert_eq!(p.len(), 4);
+        assert_eq!(p[0], HwColor(0));
+        // Aucune couleur de l'image dans l'entrée transparente.
+        assert!(!p[1..].contains(&HwColor(0)) || colours.iter().any(|(c, _)| *c == Rgba8::BLACK));
+        let q = free_palette(phys, 2, Some((0, HwColor(7))), &colours);
+        assert_eq!(q.len(), 2);
+        assert_eq!(q[0], HwColor(7));
+    }
 
     #[test]
     fn few_colors_are_kept() {

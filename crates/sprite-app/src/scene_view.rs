@@ -273,14 +273,23 @@ impl EditorApp {
                                             (s.2, s.3.get(pl.anim).copied().unwrap_or(1))
                                         });
                                     ui.label("anim");
+                                    // Affichage à partir de 1, comme les diagnostics.
                                     ui.add(
                                         egui::DragValue::new(&mut pl.anim)
-                                            .range(0..=anims.saturating_sub(1)),
+                                            .range(0..=anims.saturating_sub(1))
+                                            .custom_formatter(|v, _| format!("{}", v as usize + 1))
+                                            .custom_parser(|t| {
+                                                t.trim().parse::<f64>().ok().map(|v| v - 1.0)
+                                            }),
                                     );
                                     ui.label("frame");
                                     ui.add(
                                         egui::DragValue::new(&mut pl.frame)
-                                            .range(0..=frames.saturating_sub(1)),
+                                            .range(0..=frames.saturating_sub(1))
+                                            .custom_formatter(|v, _| format!("{}", v as usize + 1))
+                                            .custom_parser(|t| {
+                                                t.trim().parse::<f64>().ok().map(|v| v - 1.0)
+                                            }),
                                     );
                                 });
                                 ui.horizontal(|ui| {

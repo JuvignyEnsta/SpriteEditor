@@ -26,6 +26,7 @@ texte a le focus (pour pouvoir y taper des lettres). Le menu
   \kbd{Ctrl+Y} ou \kbd{Ctrl+Maj+Z} & Rétablir \\
   \kbd{Ctrl+C} / \kbd{Ctrl+X} / \kbd{Ctrl+V} & Copier / couper / coller la sélection \\
   \kbd{Ctrl+A} & Tout sélectionner (active l'outil Sélection) \\
+  \kbd{Ctrl+E} & Ouvrir / fermer la fenêtre \ui{Scènes et sprites composites} \\
   \kbd{Suppr} & Effacer la sélection (la rendre transparente) \\
   \kbd{Échap} & Abandonner les sommets d'une forme en cours et désélectionner \\
   \midrule
@@ -59,7 +60,9 @@ texte a le focus (pour pouvoir y taper des lettres). Le menu
 
 Les outils \ui{Ligne brisée}, \ui{Rectangle plein}, \ui{Ellipse},
 \ui{Ellipse pleine}, \ui{Arc de cercle} et \ui{Polygone régulier} n'ont pas de
-raccourci ; on les choisit dans la barre d'outils.
+raccourci ; on les choisit dans la barre d'outils. Le résumé affiché par
+Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
+\kbd{Ctrl+E} figure aussi dans le menu \ui{Scènes}.
 
 \section{Problèmes fréquents et dépannage}
 \label{sec:depannage}
@@ -72,6 +75,42 @@ raccourci ; on les choisit dans la barre d'outils.
     vers son propre mode avec réparation
     (section~\ref{sec:conversion-reparation}). L'export générique PNG reste
     possible entre-temps.
+  \item[La barre supérieure annonce des erreurs mais l'export réussit]
+    Les erreurs restantes sont des erreurs de \emph{scène} (codes
+    \id{scene.*}) : elles sont comptées dans la barre supérieure, la barre
+    d'état et par \lstinline{sprite-cli validate}, mais ne bloquent pas l'export
+    des sprites. Ouvrez la fenêtre des scènes (\kbd{Ctrl+E}) pour les corriger
+    (chapitre~\ref{chap:scenes}).
+  \item[\id{scene.per-line} : trop de sprites sur une ligne]
+    Un sprite compte sur toutes les lignes de sa hauteur, même transparentes.
+    Décalez verticalement un des sprites signalés (bande rouge de l'aperçu) ou
+    réduisez leur nombre (figure~\ref{fig:balayage}).
+  \item[Un placement affiche \enquote{(supprimé)}]
+    Le sprite placé a été supprimé ; choisissez un autre sprite dans la liste
+    ou \ui{Retirer} le placement.
+  \item[\id{sprite.line.colors} (MSX2)]
+    Une ligne du sprite utilise plusieurs couleurs : sur MSX2, chaque ligne
+    d'un sprite n'a qu'une couleur. Réparez la frame, ou superposez deux
+    sprites dans une scène pour obtenir plus de couleurs.
+  \item[Après import sur MSX2, l'entrée~0 n'a pas changé]
+    C'est voulu : avec \ui{Calculer une nouvelle palette depuis l'image},
+    l'entrée~0, transparente pour les sprites, est réservée ; les couleurs de
+    l'image occupent les entrées 1 à 15.
+  \item[CPC Plus ou MSX2 : un seul sprite a les bonnes couleurs]
+    L'export \id{cpcplus-asic} n'écrit que la palette du premier sprite (la
+    machine n'a qu'un jeu de couleurs de sprites) : donnez la même palette à
+    tous les sprites. Il en va de même pour le \fichier{.pal} du MSX2. Le
+    diagnostic \id{project.multiple-palettes} (avertissement) signale ce cas
+    pour tous les modes à sprites matériels.
+  \item[\id{zx-asm} : le sprite est mal placé ou ses couleurs débordent]
+    \texttt{E} est une colonne de caractère (0–31), pas une abscisse en
+    pixels ; les attributs ne correspondent aux blocs du sprite que si
+    \texttt{D} est multiple de 8. La routine ne découpe pas un sprite qui
+    sort de l'écran.
+  \item[\id{sprite-verify} échoue avec \enquote{outil manquant}]
+    Installez l'outil cité (sjasmplus, fuse-sdl et spectrum-roms, x64sc et
+    les ROM du C64, ImageMagick) et lancez la commande dans une session
+    graphique (section~\ref{sec:verif-emulateur}).
   \item[\enquote{⛔ Refusé (mode strict) : \ldots}]
     L'opération ajoutait une erreur. Choisissez une couleur compatible avec le
     bloc (voir la grille, \kbd{G}), ou passez en mode assisté pour dessiner
@@ -103,8 +142,8 @@ raccourci ; on les choisit dans la barre d'outils.
     découpe est plus grande que l'image ou nulle ; \enquote{bords de l'image
     ignorés} signale une image qui n'est pas un multiple de la cellule.
   \item[Le sprite paraît étiré]
-    C'est le ratio de pixel du mode (2:1 en C64 multicolore et CPC mode~0, 1:2
-    en CPC mode~2). Décochez \menu{Affichage}{Respecter le ratio des pixels du
+    C'est le ratio de pixel du mode (2:1 en C64 multicolore, CPC mode~0 et
+    sprites CPC Plus ×4, 1:2 en CPC mode~2 et sprites CPC Plus ×1). Décochez \menu{Affichage}{Respecter le ratio des pixels du
     mode} pour voir des pixels carrés ; les données ne changent pas.
   \item[Les raccourcis ne répondent plus]
     Un champ de texte a le focus ou une fenêtre de dialogue est ouverte :
@@ -155,23 +194,45 @@ raccourci ; on les choisit dans la barre d'outils.
 \label{sec:limitations}
 
 \begin{itemize}
-  \item \textbf{Cinq familles éditables seulement} : PC moderne, ZX Spectrum,
-    Commodore~64 (sprites matériels), Amstrad CPC (modes 0, 1, 2) et MSX1
-    (sprites matériels). Toutes les autres familles et tous les autres modes
-    ont le statut \enquote{prévue} (non éditables, non exportables).
-  \item \textbf{Pas de validation de scène} : nombre de sprites par ligne de
-    balayage (4 sur MSX1), nombre total de sprites matériels, sprites
-    composites (superposition de plusieurs sprites matériels pour obtenir plus
-    de couleurs), conflit d'attributs avec le décor ne sont pas encore
-    vérifiés.
-  \item \textbf{Spectrum : sprite supposé aligné} sur la grille 8×8 des
-    attributs ; un affichage à d'autres coordonnées n'est pas simulé. FLASH
-    n'est pas géré.
-  \item \textbf{Aucun générateur de code} (chargement en Rust, C++ ou Python)
-    et \textbf{aucune routine assembleur} d'affichage ne sont fournis.
-  \item \textbf{Vérification des exports} : par vecteurs de référence et
-    décodeurs inverses uniquement ; aucun export n'a été vérifié dans un
-    émulateur ni sur matériel réel.
+  \item \textbf{Neuf familles éditables} : PC moderne, ZX Spectrum,
+    Commodore~64 (sprites matériels), Amstrad CPC (modes 0, 1, 2), MSX1,
+    TI-99/4A, MSX2, CPC Plus et Amiga OCS/ECS (sprites matériels). Toutes les
+    autres familles ont le statut \enquote{prévue} (non éditables, non
+    exportables).
+  \item \textbf{Modes logiciels des nouvelles machines non éditables} :
+    TI-99/4A (modes bitmap), MSX2 (SCREEN 5 à 8), CPC Plus (modes CPC à
+    palette de 4096 couleurs) et Amiga (blitter) restent \enquote{prévus} ;
+    seuls leurs sprites matériels sont éditables.
+  \item \textbf{MSX2 : pas de combinaison OU} des couleurs entre sprites
+    superposés (bit CC de la table de couleurs) ni de décalage EC ; chaque
+    sprite est traité seul, avec une couleur par ligne.
+  \item \textbf{Amiga : pas de sprites attachés} (paire combinée en 15
+    couleurs), ni de réutilisation verticale d'un canal, ni de sprites
+    superhires (ECS). L'éditeur ne sait pas quelle paire de canaux un sprite
+    utilisera : c'est à l'auteur de partager les palettes en conséquence.
+  \item \textbf{Palette unique non vérifiée} : le CPC Plus (15 couleurs de
+    sprites) et le MSX2 (palette de 16 couleurs) n'ont qu'une palette
+    matérielle, mais l'éditeur accepte plusieurs palettes logiques et
+    l'export n'écrit que celle du premier sprite.
+  \item \textbf{Routine d'affichage pour le Spectrum uniquement} : \id{zx-asm}
+    fournit une routine Z80 ; aucune routine n'est fournie pour les autres
+    machines (copie des données, saut de ligne écran du CPC, registres
+    des sprites matériels à la charge du programme). La routine Spectrum ne
+    découpe pas un sprite qui sort de l'écran et ne restaure pas le décor.
+  \item \textbf{Scènes} : vérification seulement ; elles ne sont pas
+    exportées. Le multiplexage des sprites n'est pas simulé, l'aperçu affiche
+    même les sprites qu'une limite par ligne masquerait, et le conflit
+    d'attributs avec le \emph{décor} Spectrum n'est pas vérifié. La taille
+    d'une scène CPC Plus suit l'agrandissement (640, 320 ou 160×200 pixels de
+    sprite pour ×1, ×2, ×4).
+  \item \textbf{Spectrum} : la validation d'un sprite le suppose aligné sur la
+    grille 8×8 des attributs (le placement non aligné est signalé dans les
+    scènes). FLASH n'est pas géré.
+  \item \textbf{Vérification des exports} : seuls \id{zx-linear}, \id{zx-asm}
+    et \id{c64-raw} sont validés par émulateur ; les autres le sont par
+    vecteurs de référence et décodeurs inverses. Aucun export n'a été vérifié
+    sur matériel réel ; la vérification manuelle du CPC, du CPC Plus et du
+    MSX1 dans Retro Virtual Machine est prévue au jalon 3.
   \item \textbf{Interface en français uniquement} (y compris les messages de
     la ligne de commande, hormis l'aide générée par la bibliothèque de
     l'analyseur d'arguments).

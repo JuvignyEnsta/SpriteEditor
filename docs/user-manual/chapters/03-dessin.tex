@@ -88,24 +88,25 @@ bouton \ui{Échanger} les intervertit.
 
 La fenêtre \ui{Couleur de palette} (\kbd{Maj}+clic sur une pastille) indique
 l'index et sa couleur actuelle, puis présente la palette physique de la
-machine sous forme de grille (16 couleurs pour le C64 ou le MSX1, 27 pour le
-CPC) ; un clic choisit la nouvelle couleur, l'entrée courante est entourée de
-rouge. Pour le PC indexé (16,7~millions de couleurs), un nuancier remplace la
-grille.
+machine sous forme de grille (16 couleurs pour le C64, le MSX1 ou le TI-99/4A,
+27 pour le CPC ; 512 pour le MSX2 et 4096 pour le CPC Plus et l'Amiga, en
+petites cases de 64 colonnes dont l'infobulle donne le code \texttt{\$\ldots}) ;
+un clic choisit la nouvelle couleur, l'entrée courante est entourée de rouge.
+Pour le PC indexé (16,7~millions de couleurs), un nuancier remplace la grille.
 
 \begin{itemize}
   \item Pour une \textbf{entrée partagée} ou une palette libre, la fenêtre
     prévient : \enquote{Palette partagée par N sprite(s) : tous seront
     affectés.}
   \item Pour un \textbf{registre propre au sprite} (index~1 en C64 haute
-    résolution et MSX1, index~2 en C64 multicolore), la couleur choisie ne
+    résolution, MSX1 et TI-99/4A, index~2 en C64 multicolore), la couleur choisie ne
     concerne que le sprite courant (\enquote{Registre propre au sprite : la
     couleur ne concerne que le sprite courant.}). Le bouton \ui{Utiliser la
     valeur de la palette partagée} supprime cette couleur propre. La section
     \ui{Sprite} indique \enquote{N couleur(s) propre(s) au sprite}.
 \end{itemize}
 
-En palette \textbf{libre} (CPC, PC indexé), les boutons \ui{+ entrée} et
+En palette \textbf{libre} (CPC, PC indexé, MSX2), les boutons \ui{+ entrée} et
 \ui{− dernière} ajoutent une entrée (blanche) ou retirent la dernière, dans
 la limite du mode. Retirer une entrée encore utilisée rend les pixels
 correspondants invalides : ils sont signalés par les diagnostics

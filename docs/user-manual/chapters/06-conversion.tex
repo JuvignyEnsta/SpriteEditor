@@ -50,9 +50,10 @@ Chaque ligne de la liste correspond à une adaptation précise :
     palette imposée (Spectrum), la palette du mode est utilisée telle quelle
     et seul le changement de couleur des pixels est compté.
   \item[\enquote{sprite « S » : taille A×B → C×D (rognage)}] la taille a été
-    adaptée à la règle du mode cible : taille imposée (C64), plus petite
-    taille permise contenant le sprite (MSX1 : 8×8 ou 16×16), largeur
-    arrondie au multiple supérieur (Spectrum, CPC), ou limite maximale. Le
+    adaptée à la règle du mode cible : taille imposée (C64, CPC Plus), plus
+    petite taille permise contenant le sprite (MSX1, TI-99/4A, MSX2 : 8×8 ou
+    16×16), largeur arrondie au multiple supérieur (Spectrum, CPC, Amiga), ou
+    limite maximale. Le
     canevas est étendu ou rogné \textbf{depuis le coin supérieur gauche} ;
     \enquote{(rognage)} signale qu'une partie de l'image est perdue.
   \item[\enquote{N pixel(s) ont changé de couleur (couleur cible la plus proche)}]
@@ -77,17 +78,19 @@ plus de deux couleurs.
 
 \begin{itemize}
   \item La transparence est traduite dans le modèle cible : masque binaire,
-    index transparent (C64, MSX1) ou alpha (RGBA). Un pixel transparent de la
+    index transparent (C64, MSX1, TI-99/4A, MSX2, CPC Plus, Amiga) ou alpha
+    (RGBA). Un pixel transparent de la
     source reste transparent.
   \item Depuis le mode RGBA, tout pixel d'alpha non nul est considéré comme
     opaque ; une demi-transparence devient donc un pixel plein dans un mode à
     masque ou à index transparent.
-  \item Vers une palette à registres (C64, MSX1), l'index transparent garde
+  \item Vers une palette à registres (C64, MSX1, TI-99/4A, CPC Plus, Amiga),
+    l'index transparent garde
     son rôle et les couleurs les plus représentatives sont affectées aux
     entrées peignables. Les couleurs propres aux sprites sont conservées si
     elles existent sur la cible, et supprimées si la cible n'a pas de registre
     individuel.
-  \item Vers une palette libre (CPC, PC indexé), les couleurs sont d'abord
+  \item Vers une palette libre (CPC, PC indexé, MSX2), les couleurs sont d'abord
     ramenées à la palette physique de la machine, puis réduites au nombre
     d'encres du mode.
   \item Vers un mode direct, il n'y a plus de palette : chaque pixel reçoit sa
@@ -101,8 +104,10 @@ L'option \ui{Réparer automatiquement les contraintes de bloc (color clash)}
 applique, après conversion, la réparation assistée des blocs
 (section~\ref{sec:reparation}) à toutes les frames. Elle n'a d'effet que vers
 un mode doté de contraintes locales, c'est-à-dire, dans cette version, le
-Spectrum. Convertir un projet Spectrum vers son propre mode avec cette option
-répare donc toutes ses frames d'un coup.
+Spectrum (attributs 8×8) et le MSX2 (une couleur par ligne de sprite).
+Convertir un projet vers son propre mode avec cette option répare donc toutes
+ses frames d'un coup. Les scènes sont conservées telles quelles par la
+conversion ; elles sont revalidées avec les limites du mode cible.
 
 \section{Exemple commenté}
 

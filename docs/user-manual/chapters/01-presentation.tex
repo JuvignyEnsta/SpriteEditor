@@ -5,8 +5,8 @@
 
 L'\emph{Éditeur de sprites rétro} est une application de bureau écrite en
 Rust qui permet de dessiner, d'animer et d'exporter des sprites destinés à des
-machines anciennes (ZX Spectrum, Commodore~64, Amstrad CPC, MSX1) ou à un PC
-moderne. Sa particularité est de \textbf{respecter les vraies limites
+machines anciennes (ZX Spectrum, Commodore~64, Amstrad CPC et CPC Plus,
+MSX1, MSX2, TI-99/4A, Amiga) ou à un PC moderne. Sa particularité est de \textbf{respecter les vraies limites
 graphiques} de la machine choisie, pendant l'édition comme à l'export :
 nombre de couleurs, palettes imposées ou registres partagés, couleurs par bloc
 d'attributs, taille des sprites matériels, forme de la transparence (masque,
@@ -21,12 +21,17 @@ Concrètement, l'éditeur :
     erreur de conformité, et un \textbf{mode assisté}, qui l'accepte, avertit et
     propose une réparation explicite et annulable
     (chapitre~\ref{chap:contraintes}) ;
+  \item vérifie les limites \textbf{en contexte} dans des \textbf{scènes}
+    (sprites par ligne de balayage, nombre de sprites matériels, color clash
+    entre sprites) et aide à construire des sprites composites
+    (chapitre~\ref{chap:scenes}) ;
   \item \textbf{convertit} un projet d'une machine à l'autre en listant les
     pertes avant de les appliquer (chapitre~\ref{chap:conversion}) ;
   \item \textbf{exporte} vers une planche PNG accompagnée de métadonnées TXT et
-    JSON (export générique) et vers des formats binaires natifs documentés
-    (chapitre~\ref{chap:export}) ; un export natif est refusé tant que le
-    projet n'est pas conforme ;
+    JSON (export générique), vers des formats binaires natifs documentés,
+    vers une routine d'affichage Z80 pour le Spectrum et vers du code source
+    C/C++, Rust ou Python (chapitre~\ref{chap:export}) ; un export natif est
+    refusé tant que les sprites ne sont pas conformes ;
   \item fournit un outil en ligne de commande, \id{sprite-cli}, qui réutilise
     exactement les mêmes validateurs, convertisseurs et exporteurs
     (chapitre~\ref{chap:cli}).
@@ -34,22 +39,28 @@ Concrètement, l'éditeur :
 
 \subsection{Ce qui est disponible dans cette version}
 
-\begin{verif}[État de la version 0.1.0]
+\begin{verif}[État de la version 0.1.0 (jalon 2)]
 \begin{itemize}[leftmargin=*]
-  \item \textbf{Cinq familles de machines sont éditables} : PC moderne (4 modes),
+  \item \textbf{Neuf familles de machines sont éditables} : PC moderne (4 modes),
     ZX Spectrum (1 mode), Commodore~64 (2 modes de sprites matériels),
-    Amstrad CPC (modes 0, 1 et 2), MSX1 (sprites matériels). Soit 11 modes,
-    tous au statut \enquote{export natif testé}.
+    Amstrad CPC (modes 0, 1 et 2), MSX1 (sprites matériels) et, depuis le
+    jalon 2, TI-99/4A (sprites matériels), MSX2 (sprites en mode 2), Amstrad
+    CPC Plus / GX4000 (sprites de l'ASIC, 3 agrandissements) et Amiga OCS/ECS
+    (sprites matériels). Soit 17 modes, tous au statut \enquote{export natif
+    testé}.
   \item Les autres familles citées par le cahier d'inception (SAM Coupé,
-    ZX Spectrum Next, Oric, Thomson, Enterprise, DAI, TI-99/4A, CPC Plus,
-    MSX2, MSX2+, MSX turbo R, Amiga, Atari, Archimedes, PC MCGA/VGA) sont
-    seulement \textbf{\enquote{prévues}} : elles apparaissent dans les listes,
-    grisées, mais ne sont ni éditables ni exportables.
-  \item Les exports natifs sont \textbf{validés par tests (vecteurs de
-    référence)} : chaque encodeur est comparé à des octets calculés à la main
-    d'après la documentation technique et relu par un décodeur inverse.
-    \textbf{Aucun export n'a encore été vérifié dans un émulateur ni sur
-    matériel réel.}
+    ZX Spectrum Next, Oric, Thomson, Enterprise, DAI, MSX2+, MSX turbo R,
+    Amiga AGA, Atari, Archimedes, PC MCGA/VGA), ainsi que les modes
+    logiciels du TI-99/4A, du MSX2, du CPC Plus et de l'Amiga, sont seulement
+    \textbf{\enquote{prévus}} : ils apparaissent dans les listes, grisés, mais
+    ne sont ni éditables ni exportables.
+  \item Trois exports sont \textbf{validés par émulateur} : \id{zx-linear} et
+    la routine \id{zx-asm} dans Fuse 1.6.0, \id{c64-raw} dans VICE 3.7.1
+    (écran émulé comparé pixel par pixel). Les autres exports natifs sont
+    \textbf{validés par tests (vecteurs de référence)} : chaque encodeur est
+    comparé à des octets calculés à la main d'après la documentation technique
+    et relu par un décodeur inverse. \textbf{Aucun export n'a encore été
+    vérifié sur matériel réel} (section~\ref{sec:verif-emulateur}).
 \end{itemize}
 \end{verif}
 
@@ -76,14 +87,18 @@ Depuis la racine du dépôt :
 cargo build --workspace --release        # ou : make build
 cargo run --release -p sprite-app        # lance l'éditeur (ou : make run)
 cargo run --release -p sprite-app -- mon-projet.rsprite   # ouvre un projet
+cargo run --release -p sprite-app -- mon-projet.rsprite --scenes   # … et la fenêtre des scènes
 cargo run --release -p sprite-cli -- profiles             # outil en ligne de commande
 \end{lstlisting}
 
 Après construction, les exécutables se trouvent dans
 \fichier{target/release/} : \fichier{sprite-editor} (application
 graphique, paquet \id{sprite-app}) et \fichier{sprite-cli}. L'application
-graphique accepte un seul argument facultatif : le chemin d'un projet à ouvrir
-au démarrage.
+graphique accepte deux arguments facultatifs : le chemin d'un projet à ouvrir
+au démarrage et l'option \lstinline{--scenes}, qui ouvre en plus la fenêtre
+des scènes (chapitre~\ref{chap:scenes}). L'outil \id{sprite-verify}
+(vérification en émulateur, section~\ref{sec:verif-emulateur}) se lance
+depuis les sources avec \lstinline{cargo run -p sprite-verify}.
 
 \subsection{Construire ce manuel}
 
@@ -162,8 +177,9 @@ disposition.
     presse-papiers, choix du mode strict ou assisté), \ui{Image}
     (transformations, filtres, réparation, suppression du masque),
     \ui{Affichage} (grille, damier, table lumineuse, encadrement des blocs
-    fautifs, ratio des pixels, zoom), \ui{Machine} (conversion, informations
-    sur le mode) et \ui{Aide} (raccourcis clavier, à propos).
+    fautifs, ratio des pixels, zoom), \ui{Scènes} (fenêtre des scènes et
+    sprites composites), \ui{Machine} (conversion, informations sur le mode)
+    et \ui{Aide} (raccourcis clavier, à propos).
   \item \textbf{Barre supérieure} : nom du projet ; \ui{Machine} et modèles
     couverts ; \ui{Mode} suivi de son statut ; état de conformité
     (\enquote{\textcolor{green!50!black}{✔ conforme (N avert.)}} en vert ou

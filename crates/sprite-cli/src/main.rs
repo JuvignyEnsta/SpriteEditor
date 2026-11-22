@@ -230,6 +230,14 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
                 .map(parse_size)
                 .transpose()?
                 .unwrap_or(m.default_size);
+            if !m.size_rule.accepts(size) {
+                return Err(format!(
+                    "taille {}×{} non permise par le mode ({})",
+                    size.width,
+                    size.height,
+                    m.size_rule.describe()
+                ));
+            }
             let p = Project::new(
                 name,
                 machine,
@@ -275,6 +283,16 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
                         }
                     );
                 }
+            }
+            for (i, sc) in p.scenes.iter().enumerate() {
+                println!(
+                    "  scène {} « {} » {}×{} : {} placement(s)",
+                    i + 1,
+                    sc.name,
+                    sc.size.width,
+                    sc.size.height,
+                    sc.placements.len()
+                );
             }
             Ok(ExitCode::SUCCESS)
         }

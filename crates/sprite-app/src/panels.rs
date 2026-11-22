@@ -578,6 +578,12 @@ impl EditorApp {
                     for (i, c) in ctx.colors.iter().enumerate() {
                         let role = match rule {
                             PaletteRule::Roles(r) => r.get(i).copied(),
+                            // Index transparent d'une palette libre (ex. MSX2).
+                            _ if mode.transparency
+                                == sprite_core::Transparency::Index(i as u32) =>
+                            {
+                                Some(SlotRole::Transparent)
+                            }
                             _ => None,
                         };
                         let (rect, resp) =
@@ -956,7 +962,15 @@ impl EditorApp {
                 d.suggestion.clone().unwrap_or_default(),
                 d.code
             ));
-            if resp.clicked() {
+            if resp.clicked() && d.location.scene.is_some() {
+                // Diagnostic de scène : coordonnées de la scène, ouvert dans
+                // la fenêtre des scènes plutôt que sur le canevas du sprite.
+                self.selected_diag = Some(i);
+                self.scenes.open = true;
+                self.scenes.index = d.location.scene.unwrap_or(0);
+                self.scenes.selected = d.location.placement;
+                self.scenes.draft = None;
+            } else if resp.clicked() {
                 self.selected_diag = Some(i);
                 if let (Some(s), Some(a), Some(f)) =
                     (d.location.sprite, d.location.anim, d.location.frame)

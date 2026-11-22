@@ -1,0 +1,50 @@
+% Comptage des sprites par ligne de balayage (crates/sprite-hardware/src/scene.rs,
+% fonction per_line). Reprend la scène « Niveau 1 » de examples/msx1-scene.rsprite :
+% cinq sprites 16×16 en (20, 60), (60, 66), (100, 60), (140, 66), (180, 60).
+% Lignes 60–65 : 3 sprites ; 66–75 : 5 sprites ; 76–81 : 2 sprites.
+% Échelle : 1 pixel logique = 0.052 cm (pixels carrés du MSX1) ; y vers le bas.
+\begin{tikzpicture}[font=\footnotesize\sffamily,x=0.052cm,y=-0.052cm]
+  % Extrait de la scène (lignes 54 à 87, colonnes 0 à 210).
+  \fill[black!85] (0,54) rectangle (210,88);
+  % Bande des lignes au-delà de la limite (comme l'aperçu de l'éditeur).
+  \fill[red!60,opacity=0.55] (0,66) rectangle (210,76);
+  % Sprites (boîte englobante 16×16 : elle compte entièrement, pixels
+  % transparents compris).
+  \foreach \x/\y/\n in {20/60/1,60/66/2,100/60/3,140/66/4} {
+    \draw[white,thick] (\x,\y) rectangle ++(16,16);
+    \fill[white] (\x+8,\y+8) circle[radius=6];
+    \node[font=\scriptsize\sffamily\bfseries,text=black] at (\x+8,\y+8) {\n};
+  }
+  % Placement 5 : priorité la plus faible, non affiché par le VDP sur les
+  % lignes 66–75.
+  \draw[white,thick] (180,60) rectangle ++(16,16);
+  \fill[white] (188,68) circle[radius=6];
+  \fill[pattern=north east lines,pattern color=red!90!black] (180,66) rectangle (196,76);
+  \node[font=\scriptsize\sffamily\bfseries,text=black] at (188,68) {5};
+  % Graduation des lignes.
+  \foreach \l in {60,66,76,82} {
+    \draw[gray] (-3,\l) -- (0,\l);
+    \node[anchor=east,font=\scriptsize\sffamily] at (-3,\l) {\l};
+  }
+  \node[anchor=south,font=\scriptsize\sffamily] at (-10,54) {ligne};
+  % Compteur par ligne.
+  \begin{scope}[shift={(222,0)}]
+    \node[anchor=south west,font=\scriptsize\sffamily] at (0,54) {sprites sur la ligne};
+    \fill[green!50!black!60] (0,60) rectangle (30,66);
+    \fill[red!70!black] (0,66) rectangle (50,76);
+    \fill[green!50!black!60] (0,76) rectangle (20,82);
+    \draw[dashed,thick] (40,57) -- (40,85);
+    \node[anchor=north,font=\scriptsize\sffamily] at (40,85) {limite 4};
+    \node[text=white,font=\scriptsize\sffamily\bfseries] at (15,63) {3};
+    \node[text=white,font=\scriptsize\sffamily\bfseries] at (25,71) {5};
+    \node[text=white,font=\scriptsize\sffamily\bfseries] at (10,79) {2};
+    \node[anchor=west,text=red!70!black,font=\scriptsize\sffamily\bfseries] at (52,71) {> 4};
+  \end{scope}
+  % Légende.
+  \node[anchor=north west,align=left,text width=14.5cm] at (-20,92) {%
+    \textcolor{red!60}{\rule{8pt}{6pt}} lignes 66–75 : erreur
+    \id{scene.per-line} « 5 sprites sur les lignes 66–75 (maximum 4 par
+    ligne) ». Sur la machine, le sprite de plus faible priorité (placement
+    \textbf{5}, hachuré) n'y serait pas affiché ; l'aperçu de l'éditeur,
+    lui, dessine tous les sprites.};
+\end{tikzpicture}

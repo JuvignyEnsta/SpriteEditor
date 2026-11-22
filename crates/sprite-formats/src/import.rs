@@ -15,9 +15,9 @@
 
 use crate::error::FormatError;
 use crate::png_io::decode_png;
-use sprite_core::{Frame, HwColor, Ink, Palette, Point, Rgba8, Size, Sprite};
+use sprite_core::{Frame, HwColor, Ink, Palette, Point, Rgba8, Size, Sprite, Transparency};
 use sprite_hardware::model::{ColorModel, ModeProfile, PaletteRule, SlotRole};
-use sprite_hardware::quantize::{median_cut, unique_colors};
+use sprite_hardware::quantize::{free_palette, median_cut, unique_colors};
 use sprite_hardware::{ColorContext, context::snap_direct};
 use sprite_render::Image;
 
@@ -118,18 +118,19 @@ pub fn import_image(
                     .filter(|c| c.a >= opts.alpha_threshold)
                     .copied(),
             );
-            let reduced = median_cut(&uniq, max_entries);
-            if uniq.len() > max_entries {
-                notes.push(format!(
-                    "{} couleurs réduites à {}",
-                    uniq.len(),
-                    reduced.len()
-                ));
+            // Entrée transparente réservée (ex. code 0 des sprites MSX2) :
+            // aucune couleur de l'image n'y est placée.
+            let transparent = match mode.transparency {
+                Transparency::Index(t) => {
+                    Some((t as usize, current.get(t as usize).unwrap_or(HwColor(0))))
+                }
+                _ => None,
+            };
+            let room = max_entries - usize::from(transparent.is_some());
+            if uniq.len() > room {
+                notes.push(format!("{} couleurs réduites à {room}", uniq.len()));
             }
-            let mut codes: Vec<HwColor> =
-                reduced.into_iter().map(|c| physical.nearest(c)).collect();
-            let mut seen = std::collections::HashSet::new();
-            codes.retain(|c| seen.insert(*c));
+            let mut codes = free_palette(physical, max_entries, transparent, &uniq);
             if codes.is_empty() {
                 codes.push(physical.nearest(Rgba8::BLACK));
             }
@@ -235,7 +236,7 @@ pub fn import_image(
 mod tests {
     use super::*;
     use crate::png_io::encode_png;
-    use sprite_core::Transparency;
+
     use sprite_hardware::find_mode;
     use sprite_hardware::model::default_palette;
 
@@ -300,6 +301,29 @@ mod tests {
         assert_eq!(codes, vec![2, 5, 6]);
         assert_eq!(r.palette.entries[0].0, 0);
         assert_eq!(r.frames[0].pixels.get(Point::new(0, 5)), Some(0));
+    }
+
+    #[test]
+    fn msx2_rebuild_keeps_transparent_entry() {
+        let (_, mode) = find_mode("msx2", "hw-sprite-m2").unwrap();
+        let mut i = Image::new(Size::new(8, 8), Rgba8::TRANSPARENT);
+        i.set(0, 0, Rgba8::rgb(255, 0, 0));
+        i.set(1, 1, Rgba8::rgb(0, 0, 255));
+        i.set(2, 2, Rgba8::rgb(255, 255, 0));
+        let opts = ImportOptions {
+            palette: PaletteStrategy::Rebuild,
+            ..ImportOptions::default()
+        };
+        let r = import_image(&i, mode, &default_palette(mode), None, &opts).unwrap();
+        assert_eq!(r.palette.entries.len(), 4);
+        let f = &r.frames[0];
+        for p in [Point::new(0, 0), Point::new(1, 1), Point::new(2, 2)] {
+            assert!(
+                f.is_opaque(p, Transparency::Index(0)),
+                "{p:?} devenu transparent"
+            );
+        }
+        assert!(!f.is_opaque(Point::new(5, 5), Transparency::Index(0)));
     }
 
     #[test]

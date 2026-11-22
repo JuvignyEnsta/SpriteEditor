@@ -29,15 +29,17 @@ pub fn encode_pattern(frame: &Frame) -> Result<Vec<u8>, FormatError> {
     msx1::encode_pattern(&binary)
 }
 
-/// Table de couleurs (16 octets) d'une frame.
+/// Table de couleurs (16 octets) d'une frame. `codes` donne la couleur
+/// matérielle de chaque index : comme le validateur, deux index de même
+/// couleur sont équivalents (le premier rencontré sur la ligne est écrit).
 ///
 /// # Erreurs
-/// Ligne à plusieurs couleurs ou index > 15.
-pub fn encode_colors(frame: &Frame) -> Result<[u8; 16], FormatError> {
+/// Ligne à plusieurs couleurs matérielles ou index > 15.
+pub fn encode_colors(frame: &Frame, codes: &[HwColor]) -> Result<[u8; 16], FormatError> {
     let size = frame.size();
     let mut out = [0u8; 16];
     for y in 0..size.height.min(16) {
-        let mut colour: Option<u32> = None;
+        let mut colour: Option<(u32, Option<HwColor>)> = None;
         for x in 0..size.width {
             let v = frame
                 .pixels
@@ -46,15 +48,17 @@ pub fn encode_colors(frame: &Frame) -> Result<[u8; 16], FormatError> {
             if v == 0 {
                 continue;
             }
-            if v > 15 || colour.is_some_and(|c| c != v) {
+            let code = codes.get(v as usize).copied();
+            let clash = colour.is_some_and(|(_, c)| c != code || code.is_none());
+            if v > 15 || clash {
                 return Err(FormatError::NotCompliant {
                     count: 1,
                     first: format!("ligne {y} : plusieurs couleurs ou index {v} > 15"),
                 });
             }
-            colour = Some(v);
+            colour.get_or_insert((v, code));
         }
-        out[y as usize] = colour.unwrap_or(0) as u8;
+        out[y as usize] = colour.map_or(0, |(v, _)| v as u8);
     }
     Ok(out)
 }
@@ -103,7 +107,8 @@ mod tests {
         f.pixels.set(Point::new(15, 15), 9);
         let pat = encode_pattern(&f).unwrap();
         assert_eq!((pat[0], pat[31]), (0xFF, 0x01));
-        let col = encode_colors(&f).unwrap();
+        let codes: Vec<HwColor> = (0..16).map(|i| HwColor(i * 7)).collect();
+        let col = encode_colors(&f, &codes).unwrap();
         assert_eq!(col[0], 5);
         assert_eq!(col[1], 0);
         assert_eq!(col[15], 9);
@@ -116,10 +121,15 @@ mod tests {
     }
 
     #[test]
-    fn two_colours_on_a_line_refused() {
+    fn two_colours_on_a_line_refused_but_duplicate_entries_accepted() {
         let mut f = Frame::new(Size::new(8, 8), 0).unwrap();
         f.pixels.set(Point::new(0, 3), 2);
         f.pixels.set(Point::new(1, 3), 4);
-        assert!(encode_colors(&f).is_err());
+        let distinct: Vec<HwColor> = (0..16).map(HwColor).collect();
+        assert!(encode_colors(&f, &distinct).is_err());
+        // Entrées 2 et 4 de même couleur : une seule couleur matérielle.
+        let mut same = distinct.clone();
+        same[4] = same[2];
+        assert_eq!(encode_colors(&f, &same).unwrap()[3], 2);
     }
 }

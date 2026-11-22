@@ -146,7 +146,7 @@ pub fn zx_example_program(
     }
     format!(
         r#"; Programme d'exemple généré par l'éditeur de sprites rétro.
-; Assemblage : sjasmplus programme.asm  -> {sna}
+; Assemblage : sjasmplus <ce fichier>.asm  -> {sna}
         DEVICE ZXSPECTRUM48
         ORG 0x8000
 start:

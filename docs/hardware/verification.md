@@ -325,8 +325,9 @@ suivantes ; aucun profil éditable n'en dérive encore.
 > Sprites matériels implémentés au jalon 2 (voir les sections détaillées
 > plus haut) ; les autres modes restent prévus.
 
-- Même VDP TMS9918A que le MSX1 : règles de sprites identiques. Le profil
-  `msx1/hw-sprite` sera réutilisé après ajout des formats propres au TI.
+- Même VDP TMS9918A que le MSX1 : règles de sprites identiques. Profil
+  `ti99/hw-sprite` (jalon 2) : il reprend les règles du profil MSX1, et
+  l'export `msx1-patterns` lui est commun.
 
 ### Amstrad CPC Plus / GX4000 (ASIC) — confiance haute
 

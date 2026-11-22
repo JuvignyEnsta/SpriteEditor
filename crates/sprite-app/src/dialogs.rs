@@ -695,7 +695,8 @@ fn dialog_body(app: &mut EditorApp, ui: &mut egui::Ui, dialog: &mut Dialog) -> b
                     ("Entrée / double-clic / clic droit", "Terminer une ligne brisée ou un polygone"),
                     ("+ / − / Ctrl+molette", "Zoom"),
                     ("Bouton du milieu", "Défiler le canevas"),
-                    ("G / O", "Grille / Table lumineuse"),
+                    ("G / O / K", "Grille / Table lumineuse / Damier des blocs d'attributs"),
+                    ("Ctrl+E", "Scènes et sprites composites"),
                     ("Espace", "Lecture / pause"),
                     (", / .", "Frame précédente / suivante"),
                     ("Clic gauche / droit", "Peindre avec l'encre gauche / droite"),
@@ -891,7 +892,7 @@ fn export_body(app: &mut EditorApp, ui: &mut egui::Ui, st: &mut ExportState) -> 
             st.dir = d.display().to_string();
         }
     });
-    if e.is_native() && app.doc.report().has_errors() {
+    if e.is_native() && app.doc.report().data_errors().next().is_some() {
         ui.colored_label(Color32::from_rgb(220, 50, 40), "Le projet n'est pas conforme : l'export natif sera refusé. Corrigez les erreurs (Diagnostics).");
     }
     if let Some(r) = &st.result {

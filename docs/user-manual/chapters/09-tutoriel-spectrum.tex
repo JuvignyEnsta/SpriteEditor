@@ -143,7 +143,7 @@ du bloc.
     l'export natif sera refusé (la fenêtre d'export l'annonce en rouge).
   \item \kbd{Ctrl+S} pour enregistrer le projet.
   \item \ui{Exporter…}, choisissez \ui{ZX Spectrum : sprite linéaire
-    masque/graphique + attributs --- validé par tests (vecteurs)},
+    masque/graphique + attributs --- validé par émulateur},
     \ui{Exporter}.
 \end{enumerate}
 
@@ -173,12 +173,31 @@ octets du fichier.
 \begin{attention}[Prérequis d'affichage]
 Les attributs ne correspondent aux blocs de l'écran que si le sprite est
 affiché à une abscisse \textbf{et} une ordonnée multiples de 8 (hypothèse de
-validation de l'éditeur). Aucune routine d'affichage n'est fournie : c'est au
-programme Spectrum de recopier masque, graphique et attributs.
+validation de l'éditeur). C'est au programme Spectrum de recopier masque,
+graphique et attributs : l'exporteur \id{zx-asm} fournit pour cela une
+routine Z80 prête à l'emploi.
 \end{attention}
 
-Pour contrôler visuellement le résultat dans un émulateur de votre choix,
-l'exporteur \ui{ZX Spectrum : écran .SCR (6912 octets) par frame} produit une
-image d'écran par frame (sprite en haut à gauche, reste de l'écran à
-l'attribut \texttt{0x38}). Ce contrôle n'a pas été fait par les auteurs : le
-statut reste \enquote{validé par tests (vecteurs)}.
+\section{Afficher le sprite avec la routine Z80 fournie}
+
+Choisissez cette fois \ui{ZX Spectrum : routine Z80 d'affichage masqué
+(sjasmplus) + données + exemple --- validé par émulateur}. L'export ajoute
+\fichier{zx\_draw.asm} (routine \id{zx\_draw\_masked}) et
+\fichier{exemple.asm}, un programme qui affiche la première frame du
+fantôme en ligne 64, colonne 8. Le manifeste rappelle les registres à
+charger (\enquote{B = 16, C = 2} pour ce sprite de 16×16). Avec sjasmplus
+installé :
+\begin{lstlisting}
+sjasmplus exemple.asm      # produit exemple.sna
+fuse-sdl exemple.sna       # ou tout émulateur qui lit les instantanés .sna
+\end{lstlisting}
+La seconde frame commence 68 octets plus loin dans
+\fichier{Fantome\_fantome.zxs}. La convention d'appel et l'intégration dans
+votre propre programme sont décrites section~\ref{sec:zx-asm}. Ce couple
+données + routine est vérifié dans l'émulateur Fuse
+(section~\ref{sec:verif-emulateur}).
+
+L'exporteur \ui{ZX Spectrum : écran .SCR (6912 octets) par frame} produit
+quant à lui une image d'écran par frame (sprite en haut à gauche, reste de
+l'écran à l'attribut \texttt{0x38}), chargeable dans la plupart des
+émulateurs. Son statut reste \enquote{validé par tests (vecteurs)}.

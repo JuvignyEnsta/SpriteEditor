@@ -251,6 +251,24 @@ pub fn validate_project(project: &Project) -> Report {
     for (sref, _) in project.sprites() {
         out.extend(validate_sprite(mode, project, sref));
     }
+    // Sprites matériels : une seule palette dans le circuit vidéo.
+    if mode.kind == crate::model::SpriteKind::Hardware {
+        let mut used: Vec<usize> = project.sprites().map(|(_, s)| s.palette).collect();
+        used.sort_unstable();
+        used.dedup();
+        if used.len() > 1 {
+            out.push(diag(
+                Severity::Warning,
+                "project.multiple-palettes",
+                format!(
+                    "{} palettes logiques utilisées alors que le circuit vidéo n'a qu'un jeu de registres de couleur",
+                    used.len()
+                ),
+                Some("utiliser une seule palette ; les exports n'écrivent que celle du premier sprite"),
+                Location::default(),
+            ));
+        }
+    }
     for i in 0..project.scenes.len() {
         out.extend(crate::scene::validate_scene(project, i));
     }

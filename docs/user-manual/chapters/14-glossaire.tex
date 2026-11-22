@@ -2,11 +2,17 @@
 \label{chap:glossaire}
 
 \begin{description}[style=nextline,leftmargin=1.2cm]
+  \item[Agrandissement] réglage matériel qui affiche chaque pixel d'un sprite
+    sur plusieurs pixels de l'écran. Sur CPC Plus, il est choisi par sprite et
+    par axe (×1, ×2, ×4) ; l'éditeur en fait trois modes
+    (\id{hw-sprite-x1/x2/x4}).
   \item[Alpha] canal d'opacité sur 8 bits (0 = transparent, 255 = opaque).
     Seul le mode PC RGBA 32 bits en dispose. Voir aussi \emph{masque}.
   \item[Animation] suite ordonnée de frames d'un sprite, avec une cadence
     (FPS), un mode de répétition et un sens de lecture
     (chapitre~\ref{chap:animation}).
+  \item[ASIC] circuit du CPC Plus et de la GX4000 qui gère notamment les 16
+    sprites matériels et leur palette de 4096 couleurs.
   \item[Atlas, planche PNG] image unique regroupant toutes les frames, une
     ligne par animation, accompagnée de métadonnées TXT et JSON
     (section~\ref{sec:atlas}).
@@ -23,11 +29,17 @@
   \item[Conformité] respect de toutes les règles du mode cible ; un projet
     conforme n'a aucune erreur de diagnostic.
   \item[Couleur propre] couleur d'un registre individuel (\texttt{\$D027+n}
-    sur C64, attribut de couleur sur MSX1) fixée pour un seul sprite, sans
+    sur C64, attribut de couleur sur MSX1 et TI-99/4A) fixée pour un seul sprite, sans
     modifier la palette partagée.
+  \item[Décodeur inverse] programme de test qui relit un fichier exporté et
+    reconstruit les pixels, pour vérifier que l'encodage est réversible.
   \item[Diagnostic] problème détecté par le validateur, avec une sévérité
     (erreur, avertissement, information), une localisation, une suggestion et
     un code stable (tableau~\ref{tab:diagnostics}).
+  \item[Émulateur] logiciel qui reproduit le fonctionnement d'une machine
+    (Fuse pour le Spectrum, VICE pour le C64). Un export \enquote{validé par
+    émulateur} y a été exécuté et l'écran obtenu comparé pixel par pixel
+    (section~\ref{sec:verif-emulateur}).
   \item[Encre] (1) couleur associée à un bouton de la souris dans l'éditeur
     (encre gauche, encre droite) ; (2) sur Spectrum, couleur des bits à 1 d'un
     bloc ; (3) sur CPC, entrée de la palette du Gate Array (INK).
@@ -35,10 +47,30 @@
     format de la machine ; toujours possible.
   \item[Export natif] fichier binaire au format de la machine ; refusé si le
     projet n'est pas conforme.
+  \item[FRAME\_COUNT] dans le code produit par les générateurs de code,
+    nombre de frames contenues dans le tableau \texttt{DATA}
+    (\texttt{<STEM>\_FRAME\_COUNT} en C).
   \item[Frame] une image d'une animation.
   \item[Gate Array] circuit vidéo de l'Amstrad CPC.
+  \item[Générateur de code] exporteur (\id{code-c}, \id{code-rust},
+    \id{code-python}) qui transforme les données d'un export natif en code
+    source : \texttt{DATA}, \texttt{OFFSETS}, \texttt{FRAME\_COUNT} et
+    fonction \texttt{frame(i)} (section~\ref{sec:codegen}).
+  \item[Identifiant stable] numéro unique d'un sprite dans le projet, invisible
+    dans l'interface ; les placements des scènes l'utilisent pour désigner
+    leur sprite, si bien que réordonner ou supprimer d'autres sprites ne les
+    modifie pas.
   \item[Index transparent] valeur de pixel qui signifie \enquote{transparent}
-    (index 0 des sprites matériels C64 et MSX1).
+    (index 0 des sprites matériels C64, MSX1, TI-99/4A, MSX2, CPC Plus et
+    Amiga).
+  \item[Instantané (\fichier{.sna})] image complète de la mémoire et des
+    registres d'un Spectrum 48K, chargée directement par les émulateurs ;
+    produite par sjasmplus à partir d'\fichier{exemple.asm}.
+  \item[Ligne de balayage] ligne horizontale de l'image, produite l'une après
+    l'autre par le circuit vidéo. Certains circuits limitent le nombre de
+    sprites affichés sur une même ligne (4 pour le TMS9918, 8 pour le V9938) ;
+    un sprite compte sur toutes les lignes de sa hauteur
+    (figure~\ref{fig:balayage}).
   \item[Manifeste] fichier texte produit par chaque export, qui décrit la
     machine, le mode, le format, le statut de vérification et le contenu.
   \item[Masque binaire] information opaque/transparent par pixel,
@@ -54,24 +86,51 @@
     erreur de conformité.
   \item[Multicolore] mode des sprites C64 où chaque pixel, deux fois plus
     large, est codé sur une paire de bits (figure~\ref{fig:c64mc}).
+  \item[OFFSETS] dans le code produit par les générateurs de code, tableau du
+    décalage de début de chaque frame dans \texttt{DATA}, suivi de la taille
+    totale : la frame $i$ occupe les octets \texttt{OFFSETS[i]} à
+    \texttt{OFFSETS[i+1]} exclus.
   \item[Origine] point d'ancrage d'un sprite, exporté dans les métadonnées.
+  \item[Paire de sprites] sur Amiga, deux canaux de sprites consécutifs (0/1,
+    2/3, 4/5, 6/7) qui partagent leurs trois registres de couleur.
   \item[Palette logique] liste des entrées (index) utilisée par un ou
     plusieurs sprites.
   \item[Palette physique] ensemble des couleurs que la machine sait produire.
   \item[Papier] sur Spectrum, couleur des bits à 0 d'un bloc.
   \item[Ping-pong] mode de répétition aller-retour, sans répéter les
     extrémités.
+  \item[Placement] dans une scène, une frame d'un sprite posée à une position
+    (x, y) ; le numéro du placement est sa priorité.
   \item[Planche] groupe nommé de sprites d'un projet.
+  \item[Priorité] ordre d'affichage des sprites qui se recouvrent : le
+    placement~1 est devant, comme le sprite matériel~0 des VDP et du VIC-II.
+    Au-delà d'une limite par ligne, ce sont les sprites de plus faible
+    priorité qui ne sont pas affichés.
   \item[Ratio de pixel] rapport largeur/hauteur d'un pixel du mode (2:1,
     1:1, 1:2).
-  \item[Registre partagé] registre de couleur commun à tous les sprites
-    (\texttt{\$D025}, \texttt{\$D026} du C64 multicolore).
+  \item[Registre partagé] registre de couleur commun à plusieurs sprites
+    (\texttt{\$D025}, \texttt{\$D026} du C64 multicolore, couleurs 1 à 15
+    des sprites du CPC Plus, trois couleurs d'une paire de sprites Amiga).
   \item[Réparation] correction calculée par l'éditeur, montrée avant
     application et annulable (section~\ref{sec:reparation}).
+  \item[Routine d'affichage] code machine qui recopie un sprite dans la
+    mémoire écran ; \id{zx-asm} fournit \id{zx\_draw\_masked} pour le
+    Spectrum (section~\ref{sec:zx-asm}).
+  \item[Scène] composition de sprites placés sur l'écran de la machine cible,
+    servant à vérifier les limites en contexte et à construire des sprites
+    composites (chapitre~\ref{chap:scenes}).
+  \item[sjasmplus] assembleur Z80 libre dont la syntaxe est utilisée par
+    \id{zx-asm}.
+  \item[Sprite composite] objet formé de plusieurs sprites matériels
+    superposés ou juxtaposés (section~\ref{sec:composites}).
   \item[Sprite logiciel] dessin recopié dans la mémoire écran par une routine
     du programme (Spectrum, CPC).
   \item[Sprite matériel] objet affiché directement par le circuit vidéo
-    (VIC-II du C64, TMS9918 du MSX1).
+    (VIC-II du C64, TMS9918 du MSX1 et du TI-99/4A, V9938 du MSX2, ASIC du
+    CPC Plus, sprites DMA de l'Amiga).
+  \item[sprite-verify] outil du dépôt qui exécute des exports dans Fuse et
+    VICE et compare l'écran émulé au résultat attendu
+    (section~\ref{sec:verif-emulateur}).
   \item[Statut de vérification] niveau de confiance d'un export :
     générique, expérimental, validé par tests (vecteurs), validé par
     émulateur, validé sur matériel.
@@ -79,8 +138,11 @@
     spécifiée, édition fonctionnelle, export natif testé.
   \item[Table lumineuse] (\emph{onion skin}) affichage en transparence des
     frames voisines (section~\ref{sec:onion}).
-  \item[TMS9918] processeur vidéo du MSX1 (et du TI-99/4A).
+  \item[TMS9918] processeur vidéo du MSX1 et du TI-99/4A : 32 sprites
+    monochromes, 4 par ligne.
   \item[ULA] circuit du ZX Spectrum qui produit l'image.
+  \item[V9938] processeur vidéo du MSX2 : en mode~2, 32 sprites, 8 par ligne,
+    une couleur par ligne de sprite, palette de 16 couleurs parmi 512.
   \item[Vecteur de référence] données binaires attendues, calculées à la main
     d'après la documentation, auxquelles un encodeur est comparé bit à bit.
   \item[VIC-II] processeur vidéo du Commodore~64.

@@ -11,8 +11,8 @@
 //! - une fonction d'accès `frame(i)` qui retourne les octets de la frame `i`.
 //!
 //! Le format des octets est exactement celui de l'exporteur natif (ordre des
-//! bits, masques, attributs…), documenté dans le manifeste recopié en tête du
-//! fichier. Les fichiers texte de l'exporteur (palette BASIC, listes) sont
+//! bits, masques, attributs…), décrit en tête du fichier (description du
+//! format natif). Les fichiers texte de l'exporteur (palette BASIC, listes) sont
 //! conservés tels quels.
 //!
 //! Vérification : les tests compilent le code produit avec `cc` (C99,
@@ -187,8 +187,8 @@ impl Exporter for CodeExporter {
     fn description(&self) -> &'static str {
         "Les fichiers binaires de l'exporteur natif du mode sont convertis en code source : tableau \
          DATA (octets au format natif), OFFSETS (début de chaque frame puis taille totale), FRAME_COUNT \
-         et une fonction frame(i) qui retourne les octets d'une frame. Le manifeste de l'exporteur natif \
-         est recopié en commentaire. Compilation vérifiée par les tests (cc -std=c99 -Wall -Wextra \
+         et une fonction frame(i) qui retourne les octets d'une frame. La description du format natif \
+         est recopiée en commentaire. Compilation vérifiée par les tests (cc -std=c99 -Wall -Wextra \
          -Werror, c++ -std=c++17, rustc, python3)."
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {

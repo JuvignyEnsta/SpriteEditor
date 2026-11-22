@@ -1,0 +1,287 @@
+\chapter{Scènes et sprites composites}
+\label{chap:scenes}
+
+Les règles du chapitre~\ref{chap:contraintes} portent sur chaque sprite pris
+isolément. Certaines limites n'apparaissent pourtant qu'\emph{en contexte},
+lorsque plusieurs sprites sont affichés en même temps : nombre de sprites
+matériels disponibles, nombre de sprites sur une même ligne de balayage, taille
+commune imposée par le circuit vidéo, color clash entre un sprite Spectrum et
+ses voisins. Une \textbf{scène} sert à vérifier ces limites : elle place des
+frames de sprites sur l'écran de la machine cible, dans un ordre de priorité
+donné.
+
+Une scène sert aussi à construire un \textbf{sprite composite} : un objet
+formé de plusieurs sprites matériels superposés (pour obtenir plus de couleurs)
+ou juxtaposés (pour dépasser la taille d'un sprite), avec un positionnement
+relatif précis.
+
+\section{Ouvrir la fenêtre des scènes}
+
+\menu{Scènes}{Scènes et sprites composites…} (\kbd{Ctrl+E}) ouvre la fenêtre
+\ui{Scènes et sprites composites} ; \kbd{Ctrl+E} la referme. Elle s'ouvre
+aussi au démarrage avec l'option \lstinline{--scenes} :
+\begin{lstlisting}[language=bash]
+sprite-editor examples/msx1-scene.rsprite --scenes
+cargo run --release -p sprite-app -- examples/msx1-scene.rsprite --scenes
+\end{lstlisting}
+La fenêtre est indépendante de la fenêtre principale : on peut continuer à
+dessiner pendant qu'elle est ouverte, et l'aperçu de la scène suit les
+modifications des sprites.
+
+\section{Créer une scène et placer des sprites}
+
+\begin{description}
+  \item[Choix de la scène] la liste déroulante en haut à gauche sélectionne la
+    scène affichée. \ui{+ Scène} crée une scène vide nommée \enquote{Scène N} ;
+    \ui{Supprimer la scène} supprime la scène affichée. Sans scène, la fenêtre
+    explique à quoi elles servent.
+  \item[\ui{Zoom}] grossissement de l'aperçu, de 1 à 8 (2 par défaut).
+  \item[\ui{Nom}] nom de la scène. La \ui{Taille} est affichée à côté : c'est
+    l'écran du mode cible au moment de la création (256×192 pour le MSX1, le
+    TI-99/4A et le Spectrum, 256×212 pour le MSX2, 320×200 ou 160×200 pour le
+    C64, 160, 320 ou 640×200 pour le CPC, 640, 320 ou 160×200 pour le CPC Plus
+    (selon l'agrandissement ×1, ×2, ×4), 320×256
+    pour l'Amiga ; 320×200 pour le PC moderne, qui n'a pas d'écran défini).
+    Elle n'est pas modifiable.
+  \item[\ui{+ Placer le sprite courant}] ajoute la frame affichée dans la
+    fenêtre principale (sprite, animation et frame courants) au centre de la
+    scène, \textbf{en première position}, c'est-à-dire devant les autres.
+\end{description}
+
+Sous ces commandes, une ligne rappelle les limites du mode, par exemple
+\enquote{Limites : 32 sprites, 4 par ligne, taille commune. Le placement 1 est
+devant (priorité la plus haute).} Pour le Spectrum, elle indique \enquote{Écran
+à attributs : le color clash est vérifié sur l'image assemblée.}
+
+\subsection{La liste des placements}
+
+La colonne de gauche liste les \textbf{placements}, un cadre par placement :
+\begin{itemize}
+  \item le \textbf{numéro} du placement, qui est aussi sa priorité ; cliquer
+    dessus le sélectionne (cadre orange) ;
+  \item le \textbf{sprite} (liste déroulante des sprites du projet) ;
+  \item \ui{anim} et \ui{frame} : numéros de l'animation et de la frame
+    affichées, comptés à partir de 1 comme dans les messages de diagnostic ;
+  \item \ui{x} et \ui{y} : position du coin supérieur gauche du sprite dans la
+    scène, en pixels logiques du mode (de $-512$ à $1024$ ; un sprite peut
+    déborder de l'écran) ;
+  \item \ui{Devant} et \ui{Derrière} : échangent le placement avec le précédent
+    ou le suivant (priorité plus haute ou plus basse) ; \ui{Retirer} le
+    supprime de la scène (le sprite lui-même n'est pas touché).
+\end{itemize}
+
+\begin{astuce}[Ordre = priorité]
+Le placement \textbf{1} est le plus prioritaire : il est dessiné devant tous
+les autres, comme le sprite matériel 0 des VDP TMS9918/V9938 et du VIC-II.
+Lorsqu'une ligne compte trop de sprites, ce sont les placements de numéro le
+plus élevé que la machine n'affichera pas.
+\end{astuce}
+
+\subsection{L'aperçu}
+
+La colonne de droite montre la scène assemblée sur un fond sombre, avec le
+ratio des pixels du mode. Les placements sont entourés d'un cadre blanc
+translucide (orange pour le placement sélectionné). Les problèmes détectés
+sont superposés :
+\begin{itemize}
+  \item une \textbf{bande rouge translucide} couvre les lignes de balayage où
+    la limite de sprites par ligne est dépassée ;
+  \item un \textbf{cadre rouge} entoure la zone de toute autre erreur de scène
+    (par exemple un bloc d'attributs en color clash).
+\end{itemize}
+Un clic dans l'aperçu sélectionne le placement le plus prioritaire sous le
+pointeur ; un glisser le déplace, pixel par pixel. Les modifications (glisser,
+saisie d'un champ, ajout, suppression, changement d'ordre) sont enregistrées
+dans l'historique une fois le geste ou la saisie terminés : \kbd{Ctrl+Z} les
+annule comme toute autre modification.
+
+Sous l'aperçu, la liste des diagnostics de la scène (30 au plus) reprend chaque
+problème en rouge (erreur) ou en orange (avertissement) ; l'infobulle donne la
+suggestion de correction. Une scène sans problème affiche \enquote{Scène
+conforme aux limites de la machine.}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{figures/captures/scene-msx1.png}
+  \caption[Capture : scène MSX1 et limite de sprites par ligne]{Capture
+    réelle : projet \fichier{examples/msx1-scene.rsprite}, scène
+    \enquote{Niveau 1} (256×192, zoom 2). Six placements du même sprite
+    16×16 ; les placements 1 à 5 alternent entre $y = 60$ et $y = 66$.
+    Sur les lignes 66 à 75, cinq sprites se chevauchent alors que le
+    TMS9918 n'en affiche que 4 par ligne : la bande rouge marque ces lignes
+    et l'erreur est listée en bas de la fenêtre (\enquote{5 sprites sur les
+    lignes 66–75 (maximum 4 par ligne) : les sprites de plus faible priorité
+    ne seront pas affichés}). La barre supérieure de la fenêtre principale
+    compte cette erreur (\enquote{1 erreur(s) de conformité}).}
+  \label{fig:capture-scene}
+\end{figure}
+
+\section{Ce qui est vérifié dans une scène}
+\label{sec:scene-regles}
+
+La validation de scène est faite pour chaque scène du projet, en même temps que
+la validation des sprites. Ses résultats apparaissent dans la fenêtre des
+scènes, dans le panneau \ui{Diagnostics} (localisation \enquote{scène
+« \ldots{} », placement N}) et dans la sortie de
+\lstinline{sprite-cli validate}. Les zones sont données en coordonnées de la scène. Un placement
+entièrement hors de l'écran est ignoré par les règles de limites.
+
+\begin{longtable}{@{}p{4.6cm}p{1.4cm}p{9.4cm}@{}}
+  \caption{Codes de diagnostic des scènes}\label{tab:diag-scenes}\\
+  \toprule
+  Code & Sévérité & Signification et machines concernées \\
+  \midrule\endfirsthead
+  \toprule
+  Code & Sévérité & Signification et machines concernées \\
+  \midrule\endhead
+  \id{scene.missing-sprite} & erreur & le placement désigne un sprite qui
+    n'existe plus (affiché \enquote{(supprimé)} dans la liste). Toutes
+    machines. \\
+  \id{scene.missing-frame} & erreur & l'animation ou la frame désignée
+    n'existe pas (ou plus). Toutes machines. \\
+  \id{scene.too-many-sprites} & erreur & plus de sprites visibles que de
+    sprites matériels : 8 (C64, Amiga), 16 (CPC Plus), 32 (MSX1, TI-99/4A,
+    MSX2). \\
+  \id{scene.per-line} & erreur & trop de sprites sur une même ligne de
+    balayage : plus de 4 (MSX1, TI-99/4A) ou de 8 (MSX2). Une erreur par
+    groupe de lignes consécutives, avec le maximum atteint. \\
+  \id{scene.uniform-size} & erreur & sprites de tailles différentes dans la
+    scène alors que la taille est un réglage global du VDP (MSX1, TI-99/4A,
+    MSX2). \\
+  \id{scene.unaligned} & avert. & sprite Spectrum placé hors de la grille 8×8
+    des attributs : ses couleurs débordent sur les blocs voisins. \\
+  \id{scene.attr-clash} & erreur & sur l'image assemblée d'un écran à
+    attributs (Spectrum), un bloc 8×8 de la scène dépasse deux couleurs ou
+    mélange couleurs normales et brillantes. \\
+  \bottomrule
+\end{longtable}
+
+Aucune limite par ligne n'est appliquée au C64 (ses 8 sprites peuvent partager
+une ligne), au CPC Plus (aucune limite documentée par la spécification de
+l'ASIC \cite{cpcplus-arnold}) ni à l'Amiga (les 8 canaux de sprites peuvent
+partager une ligne). Pour le CPC et le PC moderne, qui n'ont pas de sprites
+matériels, seules les références des placements sont vérifiées.
+
+\subsection{Comptage par ligne de balayage}
+
+Le circuit vidéo examine les sprites ligne par ligne. Un sprite compte sur
+\textbf{toutes les lignes de sa hauteur}, y compris celles où ses pixels sont
+transparents : un sprite 16×16 placé en $y = 60$ occupe les lignes 60 à 75,
+même si son dessin ne commence qu'à la ligne 64. L'éditeur compte, pour chaque
+ligne de la scène, le nombre de placements dont le rectangle couvre cette
+ligne ; au-delà de la limite, il signale le groupe de lignes concerné
+(figure~\ref{fig:balayage}).
+
+\begin{figure}[htbp]
+  \centering
+  \input{figures/balayage}
+  \caption[Comptage des sprites par ligne de balayage]{Comptage des sprites
+    par ligne de balayage sur la scène de la figure~\ref{fig:capture-scene}
+    (MSX1, limite de 4 sprites par ligne ; le sixième placement, plus bas,
+    n'est pas représenté). Chaque sprite compte sur les 16 lignes de sa
+    hauteur.}
+  \label{fig:balayage}
+\end{figure}
+
+\begin{astuce}[Corriger un dépassement par ligne]
+Décalez verticalement l'un des sprites pour que les rectangles ne se
+chevauchent plus sur les lignes signalées, réduisez le nombre de sprites sur ces
+lignes ou, pour un sprite composite, préférez des sprites plus petits (8×8 au
+lieu de 16×16). Le multiplexage (réutilisation d'un sprite plus bas sur
+l'écran, ou rotation des priorités d'une image à l'autre) n'est pas simulé.
+\end{astuce}
+
+\subsection{Color clash d'une scène Spectrum}
+
+Pour le Spectrum, la scène vérifie l'image \textbf{assemblée} : les pixels
+opaques de tous les placements sont superposés (le placement 1 devant), puis la
+règle des attributs (section~\ref{sec:clash}) est appliquée à chaque bloc 8×8
+de la scène, compté depuis son coin supérieur gauche. Deux sprites conformes
+isolément peuvent ainsi produire un color clash lorsqu'ils se touchent ou se
+chevauchent dans un même bloc (\id{scene.attr-clash}, bloc encadré en rouge).
+Un sprite dont la position n'est pas multiple de 8 reçoit en plus
+l'avertissement \id{scene.unaligned}. Le décor (attributs de l'écran sous les
+sprites) ne fait pas partie de la scène et n'est donc pas vérifié.
+
+\section{Scènes, conformité et export}
+
+\begin{attention}[Une erreur de scène ne bloque pas l'export des sprites]
+Les erreurs de scène sont comptées dans la barre supérieure (\enquote{✖ N
+erreur(s) de conformité}), dans la barre d'état et par
+\lstinline{sprite-cli validate}, dont le code de sortie vaut alors 1. En
+revanche, elles \textbf{n'empêchent pas} un export natif : seuls les problèmes
+des données des sprites (palette, taille, pixels, blocs) le bloquent, car une
+scène décrit une situation d'affichage et non les données exportées.
+L'avertissement rouge de la fenêtre d'export (\enquote{Le projet n'est pas
+conforme : l'export natif sera refusé}) ne s'affiche que pour les erreurs des
+données des sprites. Un clic sur un diagnostic de scène dans le panneau
+\ui{Diagnostics} ouvre la fenêtre des scènes sur la scène et le placement
+concernés.
+\end{attention}
+
+Les scènes ne sont \textbf{pas exportées} : aucun exporteur n'écrit les
+positions ni l'ordre des placements. Reportez les coordonnées et les numéros de
+sprites dans votre programme.
+
+Les scènes sont enregistrées dans le fichier projet (format version 2,
+section~\ref{sec:format-projet}). Un placement désigne son sprite par un
+\textbf{identifiant stable} et non par sa position dans la planche : ajouter,
+supprimer, renommer ou réordonner d'autres sprites ne modifie pas les scènes.
+Supprimer le sprite placé laisse un placement orphelin, signalé par
+\id{scene.missing-sprite}.
+
+\section{Sprites composites}
+\label{sec:composites}
+
+Un sprite composite est un objet affiché avec plusieurs sprites matériels :
+\begin{itemize}
+  \item \textbf{superposés} au même endroit pour additionner leurs couleurs :
+    sur MSX1 ou TI-99/4A, deux sprites monochromes 16×16 de couleurs
+    différentes, placés aux mêmes coordonnées, donnent un objet bicolore ;
+  \item \textbf{juxtaposés} pour obtenir un objet plus grand que la taille
+    maximale d'un sprite (par exemple deux sprites C64 côte à côte pour un
+    objet de 48×21 pixels).
+\end{itemize}
+Chaque composant est un sprite ordinaire du projet, dessiné dans la fenêtre
+principale avec les contraintes du mode. La scène sert à les placer les uns par
+rapport aux autres et à vérifier ce que coûte l'assemblage : un objet formé de
+deux sprites superposés compte pour \textbf{deux} sprites sur chacune de ses
+lignes, ce qui limite à deux objets de ce type par ligne sur MSX1.
+
+\begin{attention}[Non simulé]
+Les combinaisons propres à certains circuits ne sont pas simulées : couleurs
+combinées par OU entre sprites du MSX2 (bit CC), sprites attachés de l'Amiga
+(15 couleurs par paire). L'aperçu superpose simplement les pixels opaques
+selon la priorité.
+\end{attention}
+
+\section{Tutoriel : vérifier une scène MSX1}
+
+Ce court exemple reproduit le projet \fichier{examples/msx1-scene.rsprite}.
+\begin{enumerate}
+  \item Créez un projet \ui{MSX1}, mode \ui{Sprite matériel monochrome 8×8 /
+    16×16}, taille 16×16, et dessinez un objet (une balle, par exemple).
+  \item \kbd{Ctrl+E}, puis \ui{+ Scène} : la scène \enquote{Scène 1} de
+    256×192 est créée. Renommez-la \enquote{Niveau 1}.
+  \item Cliquez cinq fois sur \ui{+ Placer le sprite courant}, puis réglez les
+    positions des cinq placements : $(20, 60)$, $(60, 66)$, $(100, 60)$,
+    $(140, 66)$, $(180, 60)$ (saisie de \ui{x} et \ui{y} ou glisser dans
+    l'aperçu). Ajoutez un sixième placement plus bas, en $(100, 130)$.
+  \item La bande rouge apparaît sur les lignes 66 à 75 et l'erreur
+    \id{scene.per-line} est listée : cinq sprites y partagent la ligne
+    (figure~\ref{fig:capture-scene}).
+  \item Faites glisser le placement 2 vers $y = 80$ : les lignes 66–75 ne
+    comptent plus que 4 sprites et la scène redevient conforme
+    (\enquote{Scène conforme aux limites de la machine.}).
+\end{enumerate}
+
+La même vérification en ligne de commande :
+\begin{lstlisting}
+$ sprite-cli validate examples/msx1-scene.rsprite
+[erreur] 5 sprites sur les lignes 66–75 (maximum 4 par ligne) : les sprites de plus faible priorité ne seront pas affichés — décaler verticalement des sprites ou réduire leur nombre sur ces lignes [scene.per-line] scène « Niveau 1 », zone (0, 66)–(255, 75)
+1 erreur(s), 0 avertissement(s)
+$ sprite-cli export examples/msx1-scene.rsprite --format msx1-patterns --out build
+build/Scene_MSX1.pat (32 octets)
+build/Scene_MSX1.manifest.txt (977 octets)
+\end{lstlisting}
+L'export des motifs est accepté malgré l'erreur de scène.

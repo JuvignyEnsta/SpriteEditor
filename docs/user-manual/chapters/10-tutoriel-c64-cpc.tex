@@ -91,8 +91,8 @@ trois couleurs les plus représentatives de l'image sont affectées aux registre
 \id{sprite.size}.
 \end{astuce}
 
-L'export \ui{C64 : blocs de sprites VIC-II (64 octets) --- validé par tests
-(vecteurs)} produit \fichier{<nom>.spr} : un bloc de 64 octets par frame
+L'export \ui{C64 : blocs de sprites VIC-II (64 octets) --- validé par
+émulateur} (vérifié dans VICE, section~\ref{sec:verif-emulateur}) produit \fichier{<nom>.spr} : un bloc de 64 octets par frame
 (21 lignes de 3 octets, puis un octet \texttt{00}). Le manifeste liste les
 couleurs effectives du sprite, couleur propre comprise ; avec les couleurs de
 ce tutoriel, il contient :
@@ -110,6 +110,11 @@ VIC, écrire le pointeur de sprite (adresse / 64), mettre à 1 le bit du sprite
 dans \texttt{\$D01C} (multicolore) et écrire les trois couleurs dans
 \texttt{\$D025}, \texttt{\$D026} et \texttt{\$D027+n}. L'index 0 figure dans la
 liste avec la couleur de sa palette, mais il n'est jamais affiché.
+Pour inclure le bloc directement dans un programme écrit en C, Rust ou Python
+(outil de construction, émulateur maison\ldots), utilisez les générateurs de
+code (section~\ref{sec:codegen}) : pour un projet nommé \texttt{c64}, \id{code-c} produit
+\fichier{c64\_spr.h} avec \texttt{C64\_SPR\_DATA} et
+\texttt{c64\_spr\_frame()}.
 
 \section{Amstrad CPC : sprite logiciel en mode 0}
 

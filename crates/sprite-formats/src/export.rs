@@ -508,7 +508,7 @@ impl Exporter for SpectrumLinear {
          écran = (écran AND masque) OR graphique). Puis un octet d'attribut FBPPPIII par bloc 8×8 \
          (FLASH = 0 ; papier = couleur la plus fréquente du bloc). Prérequis : sprite affiché à une \
          abscisse multiple de 8 pour que les attributs correspondent aux blocs ; routine d'affichage \
-         non fournie."
+         : voir l'export zx-asm."
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         machine == "zx-spectrum" && mode == "sw-attr8x8"
@@ -956,7 +956,8 @@ impl Exporter for Msx2Sprites {
                 col.len()
             ));
             pat.extend(p);
-            col.extend(msx2::encode_colors(f.frame)?);
+            let cc = ColorContext::for_sprite(ctx.mode, ctx.project, f.sprite);
+            col.extend(msx2::encode_colors(f.frame, &cc.codes)?);
         }
         let mut files = vec![
             OutputFile {
@@ -974,11 +975,16 @@ impl Exporter for Msx2Sprites {
             .and_then(|r| ctx.project.sprite(*r).ok())
         {
             let cc = ColorContext::for_sprite(ctx.mode, ctx.project, sprite);
+            let pal = msx2::encode_palette(&cc.codes);
+            manifest.push(format!(
+                "Palette (premier sprite) : .pal, {} entrée(s), {} octets.",
+                cc.codes.len(),
+                pal.len()
+            ));
             files.push(OutputFile {
                 name: format!("{}.pal", ctx.base),
-                bytes: msx2::encode_palette(&cc.codes),
+                bytes: pal,
             });
-            manifest.push("Palette (premier sprite) : .pal, 32 octets.".into());
         }
         let records = vec![
             (format!("{}.pat", ctx.base), offsets(sizes)),

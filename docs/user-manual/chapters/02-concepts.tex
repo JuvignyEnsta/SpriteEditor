@@ -26,7 +26,7 @@ tableau~\ref{tab:support} :
   \item[spécifiée] règles décrites mais pas encore éditables ;
   \item[édition fonctionnelle] éditable, sans export natif testé ;
   \item[export natif testé] éditable et doté d'au moins un export natif
-    validé par vecteurs de référence. C'est le cas des 11 modes disponibles.
+    validé par vecteurs de référence. C'est le cas des 17 modes disponibles.
 \end{description}
 
 \section{Sprite matériel, sprite logiciel, mode générique}
@@ -35,7 +35,8 @@ tableau~\ref{tab:support} :
   \item[Sprite matériel] objet affiché directement par le circuit vidéo,
     indépendamment de l'image de l'écran : sa taille, son nombre de couleurs
     et ses registres sont imposés par le circuit (sprites du VIC-II du C64,
-    sprites du TMS9918 du MSX1).
+    du TMS9918 du MSX1 et du TI-99/4A, du V9938 du MSX2, de l'ASIC du CPC
+    Plus, sprites DMA de l'Amiga).
   \item[Sprite logiciel] dessin recopié dans la mémoire écran par une routine
     du programme. Il subit les règles de l'écran : couleurs par bloc
     d'attributs sur Spectrum, nombre d'encres du mode sur CPC. La transparence
@@ -51,8 +52,8 @@ tableau~\ref{tab:support} :
 Il ne faut pas confondre :
 \begin{itemize}
   \item la \textbf{palette physique} : toutes les couleurs que la machine sait
-    produire (16 sur Spectrum, C64 et MSX1, 27 sur CPC, 16,7~millions en RGB
-    24 bits) ;
+    produire (16 sur Spectrum, C64, MSX1 et TI-99/4A, 27 sur CPC, 512 sur
+    MSX2, 4096 sur CPC Plus et Amiga, 16,7~millions en RGB 24 bits) ;
   \item la \textbf{palette logique} : la liste d'entrées (index) utilisée par
     le projet ; chaque pixel d'un mode indexé stocke un \emph{index} dans
     cette liste, et chaque entrée désigne une couleur physique ;
@@ -63,17 +64,18 @@ Il ne faut pas confondre :
 Selon le mode, la palette logique obéit à l'une de trois règles, affichée dans
 la section \ui{Couleurs} :
 \begin{description}
-  \item[libre] (CPC, PC indexé 256 couleurs) : chaque entrée peut recevoir
+  \item[libre] (CPC, PC indexé 256 couleurs, MSX2) : chaque entrée peut recevoir
     n'importe quelle couleur physique ; on peut ajouter ou retirer des
     entrées dans la limite du mode ;
   \item[imposée par le matériel] (Spectrum) : les 16 entrées sont fixes et non
     modifiables ;
-  \item[registres matériels] (C64, MSX1) : chaque entrée correspond à un rôle
-    précis : \emph{transparent}, couleur \emph{partagée} par tous les sprites
-    (registres \texttt{\$D025}/\texttt{\$D026} du C64 multicolore) ou couleur
-    \emph{propre au sprite} (\texttt{\$D027+n} sur C64, couleur de
-    l'attribut sur MSX1). Le rôle de chaque entrée est indiqué dans l'infobulle
-    de sa pastille.
+  \item[registres matériels] (C64, MSX1, TI-99/4A, CPC Plus, Amiga) : chaque
+    entrée correspond à un rôle précis : \emph{transparent}, couleur
+    \emph{partagée} (registres \texttt{\$D025}/\texttt{\$D026} du C64
+    multicolore, 15 couleurs des sprites du CPC Plus, trois couleurs d'une
+    paire de sprites Amiga) ou couleur \emph{propre au sprite}
+    (\texttt{\$D027+n} sur C64, couleur de l'attribut sur MSX1 et TI-99/4A).
+    Le rôle de chaque entrée est indiqué dans l'infobulle de sa pastille.
 \end{description}
 
 Un projet peut contenir plusieurs palettes logiques : chaque sprite en utilise
@@ -92,10 +94,11 @@ mode (5 bits rouge, 6 bits vert, 5 bits bleu en RGB 16 bits).
 
 \begin{description}
   \item[Projet] le document enregistré dans un fichier \fichier{.rsprite} :
-    un nom, une machine et un mode, des palettes et des planches.
+    un nom, une machine et un mode, des palettes, des planches et des scènes.
   \item[Planche] (\emph{sprite sheet}) un groupe nommé de sprites (\enquote{Planche 1}\ldots).
   \item[Sprite] un objet graphique de taille fixe (toutes ses frames ont la
-    même taille), avec un nom, une palette, un \textbf{point d'origine}
+    même taille), avec un identifiant stable (invisible dans l'interface,
+    utilisé par les scènes), un nom, une palette, un \textbf{point d'origine}
     (point d'ancrage, exporté dans les métadonnées) et une ou plusieurs
     animations. Un nouveau sprite possède une animation nommée
     \enquote{défaut}.
@@ -105,6 +108,10 @@ mode (5 bits rouge, 6 bits vert, 5 bits bleu en RGB 16 bits).
     une frame.
   \item[Frame] une image de l'animation : ses pixels et, éventuellement, son
     masque.
+  \item[Scène] une composition de frames de sprites placées sur l'écran de la
+    machine (les \emph{placements}), dans un ordre de priorité ; elle sert à
+    vérifier les limites en contexte et à construire des sprites composites
+    (chapitre~\ref{chap:scenes}).
 \end{description}
 
 \section{Transparence : masque, index transparent et alpha}
@@ -122,10 +129,11 @@ l'éditeur applique le modèle imposé par le mode, sans jamais décider seul qu
     Effacer ne détruit pas la couleur sous-jacente : seul le bit du masque
     change. À l'export, l'octet de masque suit la convention AND/OR décrite
     figure~\ref{fig:masque}.
-  \item[Index transparent] (sprites matériels C64 et MSX1) : une valeur de
-    pixel précise est transparente : le motif de bits \texttt{0} (haute
-    résolution, MSX1) ou \texttt{00} (multicolore). C'est l'index logique~0
-    de la palette ; il n'a pas de couleur affichée.
+  \item[Index transparent] (sprites matériels C64, MSX1, TI-99/4A, MSX2, CPC
+    Plus, Amiga) : une valeur de pixel précise est transparente : le motif de
+    bits \texttt{0} (C64 haute résolution, MSX1, TI-99/4A), \texttt{00} (C64
+    multicolore, Amiga) ou la valeur~0 (MSX2, CPC Plus). C'est l'index
+    logique~0 de la palette ; il n'est jamais affiché.
   \item[Alpha] (PC RGBA 32 bits uniquement) : un canal d'opacité sur 8 bits
     par pixel ; 0 est totalement transparent, 255 totalement opaque, les
     valeurs intermédiaires sont des transparences partielles.
@@ -166,12 +174,15 @@ défaut.
 \section{Ratio des pixels et grille des blocs}
 
 Certains modes ont des pixels non carrés : \textbf{2:1} (deux fois plus larges
-que hauts) pour le C64 multicolore et le mode~0 du CPC, \textbf{1:2} pour le
-mode~2 du CPC. L'option \menu{Affichage}{Respecter le ratio des pixels du mode}
+que hauts) pour le C64 multicolore, le mode~0 du CPC et les sprites CPC Plus
+agrandis ×4, \textbf{1:2} pour le mode~2 du CPC et les sprites CPC Plus non
+agrandis (×1). L'option \menu{Affichage}{Respecter le ratio des pixels du mode}
 (cochée par défaut) les affiche avec leurs proportions réelles ; le sprite reste
 stocké en pixels logiques.
 
 Chaque mode définit aussi un \textbf{pas de grille} adapté à ses contraintes,
 affiché en bleu sur le canevas : 8×8 (blocs d'attributs du Spectrum, PC, MSX1,
-CPC mode~2), 8×21 et 4×21 (octets d'une ligne de sprite C64 haute résolution et
-multicolore), 2×8 et 4×8 (octets des modes~0 et~1 du CPC).
+TI-99/4A, CPC mode~2), 8×21 et 4×21 (octets d'une ligne de sprite C64 haute
+résolution et multicolore), 2×8 et 4×8 (octets des modes~0 et~1 du CPC), 16×1
+(lignes d'un sprite MSX2, une couleur chacune), 4×4 (CPC Plus) et 16×8
+(Amiga).

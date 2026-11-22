@@ -11,26 +11,27 @@ Le validateur contrôle, pour le mode du projet :
 \begin{itemize}
   \item la \textbf{palette} : nombre d'entrées, couleurs existant réellement
     sur la machine, palette imposée intacte (Spectrum), nombre exact
-    d'entrées pour les modes à registres (C64, MSX1) ;
+    d'entrées pour les modes à registres (C64, MSX1, TI-99/4A, CPC Plus,
+    Amiga) ;
   \item la \textbf{taille} de chaque sprite (24×21 ou 12×21 imposés sur C64,
-    8×8 ou 16×16 sur MSX1, largeur multiple de 8, 4 ou 2 pour le Spectrum et
-    les modes du CPC, maximum de l'écran) ;
+    16×16 sur CPC Plus, 8×8 ou 16×16 sur MSX1, TI-99/4A et MSX2, 16 pixels de
+    large sur Amiga, largeur multiple de 8, 4 ou 2 pour le Spectrum et les
+    modes du CPC, maximum de l'écran) et la \textbf{taille commune} des
+    sprites lorsque le matériel l'impose (MSX1, TI-99/4A, MSX2) ;
   \item les \textbf{pixels} : index présents dans la palette ; couleurs
     représentables dans la profondeur du mode (RGB 5-6-5) ; absence d'alpha
     partiel dans les modes sans alpha ;
   \item les \textbf{couleurs propres} des sprites (registres individuels) ;
   \item les \textbf{contraintes locales} : sur le Spectrum, les blocs
-    d'attributs 8×8 (section~\ref{sec:clash}).
+    d'attributs 8×8 (section~\ref{sec:clash}) ; sur le MSX2, une couleur par
+    ligne de sprite.
 \end{itemize}
 
-\begin{attention}[Non vérifié dans cette version]
-Les limites \emph{de scène} ne sont pas encore validées : nombre de sprites
-matériels affichés simultanément (8 sur C64, 32 sur MSX1), nombre de sprites
-par ligne (4 sur MSX1), superposition de plusieurs sprites pour former un
-sprite composite, conflit d'attributs entre un sprite Spectrum et le décor ou
-sprite placé hors de la grille 8×8. Ces limites sont affichées à titre
-d'information dans \menu{Machine}{Informations sur le mode}.
-\end{attention}
+Les limites qui dépendent de l'\emph{affichage simultané} de plusieurs
+sprites (nombre de sprites matériels, sprites par ligne de balayage, color
+clash entre sprites Spectrum voisins, sprite placé hors de la grille 8×8) sont
+vérifiées dans les \textbf{scènes} (chapitre~\ref{chap:scenes}). Le conflit
+d'attributs entre un sprite Spectrum et le \emph{décor} n'est pas vérifié.
 
 \section{Le color clash du ZX Spectrum}
 \label{sec:clash}
@@ -48,8 +49,9 @@ troisième, les couleurs \enquote{débordent} sur leurs voisines ; c'est le
   \centering
   \input{figures/grille-attributs}
   \caption[Grille des attributs du Spectrum]{Grille des attributs du Spectrum
-    (blocs 8×8) et octet d'attribut. L'éditeur suppose que le sprite est
-    aligné sur cette grille (cas A).}
+    (blocs 8×8) et octet d'attribut. La validation d'un sprite suppose qu'il
+    est aligné sur cette grille (cas A) ; le cas B est signalé dans les
+    scènes (chapitre~\ref{chap:scenes}).}
   \label{fig:attributs}
 \end{figure}
 
@@ -83,10 +85,19 @@ La première règle produit le diagnostic \id{spectrum.attr.colors}, la seconde
   \item[Commodore 64] un sprite matériel mesure exactement 24×21 (haute
     résolution) ou 12×21 (multicolore) pixels ; ses index sont limités à 2 ou
     4, avec des rôles fixes (figure~\ref{fig:c64mc}) \cite{c64wiki-sprite}.
-  \item[MSX1] un sprite mesure 8×8 ou 16×16 pixels et n'a qu'une couleur plus
-    la transparence \cite{msx-redbook}. La taille est un réglage global du
-    VDP : tous les sprites du projet doivent avoir la même taille (diagnostic
-    \id{project.uniform-size} sinon).
+  \item[MSX1 et TI-99/4A] un sprite mesure 8×8 ou 16×16 pixels et n'a qu'une
+    couleur plus la transparence \cite{msx-redbook,ti-vdp}. La taille est un
+    réglage global du VDP : tous les sprites du projet doivent avoir la même
+    taille (diagnostic \id{project.uniform-size} sinon).
+  \item[MSX2] même règle de taille ; 16 couleurs parmi 512 et \textbf{une
+    seule couleur par ligne} de sprite : les pixels opaques d'une ligne
+    doivent tous avoir la même couleur matérielle (diagnostic
+    \id{sprite.line.colors}) \cite{v9938}.
+  \item[CPC Plus] sprite 16×16 imposé, 15 couleurs (index 1 à 15) parmi 4096,
+    partagées par tous les sprites \cite{cpcplus-arnold}.
+  \item[Amiga OCS/ECS] 16 pixels de large, au plus 256 lignes, 3 couleurs
+    (index 1 à 3) parmi 4096, partagées par une paire de sprites
+    \cite{amiga-hrm}.
   \item[Amstrad CPC] le nombre d'encres dépend du mode (16, 4 ou 2), choisies
     parmi 27 couleurs ; la largeur doit correspondre à un nombre entier
     d'octets écran (multiple de 2, 4 ou 8 pixels) \cite{cpcwiki-display}.
@@ -118,8 +129,13 @@ animation, frame, zone ou pixel), une \textbf{suggestion} de correction et le
 \textbf{code} stable du diagnostic. Cliquer sur une ligne sélectionne la frame
 concernée et entoure la zone en jaune sur le canevas.
 
-Seules les \emph{erreurs} empêchent un export natif ; les avertissements
-signalent des données ignorées.
+Seules les \emph{erreurs} portant sur les données des sprites empêchent un
+export natif ; les avertissements signalent des données ignorées et les
+erreurs de scène (tableau~\ref{tab:diag-scenes}) n'empêchent pas l'export.
+Cliquer sur un diagnostic de scène dans ce panneau ne sélectionne pas de
+frame, et la zone alors entourée en jaune sur le canevas, exprimée en
+coordonnées de la scène, ne correspond pas au sprite affiché : ouvrez plutôt
+la fenêtre des scènes (\kbd{Ctrl+E}).
 
 \begin{longtable}{@{}p{5.25cm}p{1.45cm}p{8.7cm}@{}}
   \caption{Codes de diagnostic}\label{tab:diagnostics}\\
@@ -135,9 +151,10 @@ signalent des données ignorées.
   \id{palette.too-many} & erreur & plus d'entrées que de couleurs simultanées permises. \\
   \id{palette.not-physical} & erreur & code de couleur inexistant sur la machine. \\
   \id{palette.fixed} & erreur & palette imposée (Spectrum) modifiée. \\
-  \id{palette.roles} & erreur & nombre d'entrées différent du nombre de registres attendu (C64, MSX1). \\
+  \id{palette.roles} & erreur & nombre d'entrées différent du nombre de registres attendu (C64, MSX1, TI-99/4A, CPC Plus, Amiga). \\
   \id{palette.transparent-index} & erreur & l'index transparent du mode n'existe pas dans la palette. \\
-  \id{project.uniform-size} & erreur & sprites de tailles différentes alors que le matériel impose une taille commune (MSX1). \\
+  \id{project.uniform-size} & erreur & sprites de tailles différentes alors que le matériel impose une taille commune (MSX1, TI-99/4A, MSX2). \\
+  \id{project.multiple-palettes} & avert. & plusieurs palettes logiques pour des sprites matériels, alors que le circuit n'a qu'un jeu de registres de couleur (l'export n'écrit que la palette du premier sprite). \\
   \id{sprite.size} & erreur & taille de sprite non permise par le mode. \\
   \id{sprite.own-color-slot} & avert. & couleur propre définie sur une entrée qui n'est pas un registre individuel (ignorée). \\
   \id{sprite.own-color-code} & erreur & couleur propre inexistante sur la machine. \\
@@ -147,6 +164,8 @@ signalent des données ignorées.
   \id{frame.alpha} & erreur & alpha partiel dans un mode sans canal alpha. \\
   \id{spectrum.attr.colors} & erreur & plus de deux couleurs dans un bloc d'attributs 8×8. \\
   \id{spectrum.attr.bright} & erreur & couleurs normales et brillantes mélangées dans un bloc. \\
+  \id{sprite.line.colors} & erreur & plus d'une couleur sur une ligne de sprite (MSX2) ; message \enquote{N couleurs dans un bloc de L×1 (maximum 1)}. \\
+  \id{scene.*} & --- & diagnostics des scènes (tableau~\ref{tab:diag-scenes}). \\
   \bottomrule
 \end{longtable}
 
@@ -224,9 +243,9 @@ Réparations disponibles :
   \item couleur directe non représentable → arrondie au niveau le plus proche ;
   \item alpha partiel dans un mode sans alpha → transparence binaire (pixel
     transparent si alpha < 50~\%, opaque sinon) ;
-  \item trop de couleurs dans un bloc → conservation des couleurs
-    majoritaires du bloc, les autres étant remplacées par la plus proche des
-    couleurs conservées ;
+  \item trop de couleurs dans un bloc (Spectrum) ou sur une ligne de sprite
+    (MSX2) → conservation des couleurs majoritaires du bloc ou de la ligne,
+    les autres étant remplacées par la plus proche des couleurs conservées ;
   \item mélange BRIGHT (Spectrum) → luminosité majoritaire du bloc (pondérée
     par le nombre de pixels), le noir restant neutre.
 \end{itemize}

@@ -26,7 +26,7 @@ problème, un message explique la cause :
 \begin{itemize}
   \item \enquote{fichier projet illisible (JSON invalide)} ;
   \item \enquote{ce fichier n'est pas un projet de l'éditeur de sprites} ;
-  \item \enquote{projet enregistré au format N, plus récent que le format 1
+  \item \enquote{projet enregistré au format N, plus récent que le format 2
     géré par cette version : mettez le logiciel à jour} --- un fichier plus
     récent n'est jamais interprété au hasard ;
   \item \enquote{projet corrompu} (invariants non respectés).
@@ -44,21 +44,32 @@ enregistrées}) : \ui{Enregistrer}, \ui{Abandonner les modifications} ou
 \ui{Annuler}.
 
 \subsection{Le format de projet}
+\label{sec:format-projet}
 
 Le fichier \fichier{.rsprite} est un texte JSON UTF-8 indenté et déterministe :
 \begin{lstlisting}
 {
   "format": "retro-sprite-editor/projet",
-  "version": 1,
   "generator": "sprite-formats 0.1.0",
-  "project": { "name": …, "machine": …, "mode": …, "palettes": […], "sheets": […] }
+  "project": { "machine": …, "mode": …, "name": …, "palettes": […], "scenes": […], "sheets": […] },
+  "version": 2
 }
 \end{lstlisting}
 Il contient tout le projet : machine et mode, palettes, planches, sprites
-(nom, taille, origine, palette, couleurs propres), animations (nom, FPS, mode
-de répétition, sens) et frames (pixels encodés en base64, masque éventuel). Les
-réglages d'affichage n'y figurent pas. Le champ \id{version} permet aux
-versions futures de migrer les anciens fichiers. Le format \fichier{.rsprite}
+(identifiant stable \id{id}, nom, taille, origine, palette, couleurs propres),
+animations (nom, FPS, mode de répétition, sens), frames (pixels encodés en
+base64, masque éventuel) et scènes (nom, taille, placements :
+identifiant du sprite, animation, frame, position). Les réglages d'affichage
+n'y figurent pas.
+
+Le champ \id{version} vaut \textbf{2} depuis le jalon 2. Un fichier de
+\textbf{version 1} (créé par la version précédente) est \textbf{migré
+automatiquement} à l'ouverture : chaque sprite reçoit un identifiant (1, 2,
+3\ldots{} dans l'ordre planche → sprite) et le projet une liste de scènes vide.
+Le fichier d'origine n'est pas modifié tant que vous n'enregistrez pas ; il
+est alors réécrit en version 2, que l'ancienne version du logiciel refusera
+d'ouvrir. Des identifiants manquants ou en double (fichier modifié à la main)
+sont réattribués au chargement. Le format \fichier{.rsprite}
 est le seul qui conserve \emph{tout} : gardez-le comme source et considérez les
 exports comme des produits dérivés.
 
@@ -117,7 +128,9 @@ l'image à la bonne taille avant l'import.
     le sous-dossier \fichier{export} du dossier du projet, ou \fichier{export}
     dans le répertoire courant si le projet n'a jamais été enregistré) ;
   \item un avertissement rouge si l'exporteur est natif et que le projet n'est
-    pas conforme ;
+    pas conforme (il s'affiche aussi quand les seules erreurs sont des erreurs
+    de scène, qui ne bloquent pourtant pas l'export, voir
+    chapitre~\ref{chap:scenes}) ;
   \item \ui{Exporter} écrit les fichiers et affiche leur liste et leur taille,
     ou la raison du refus ; la fenêtre reste ouverte jusqu'à \ui{Fermer}.
 \end{itemize}
@@ -133,23 +146,27 @@ l'image à la bonne taille avant l'import.
     (aucun exporteur de cette version n'a ce statut).
   \item[validé par tests (vecteurs)] encodeur comparé bit à bit à des vecteurs
     de référence calculés d'après la documentation matérielle, et relu par un
-    décodeur inverse. \textbf{C'est le niveau atteint par tous les exports
-    natifs de cette version.}
-  \item[validé par émulateur] vérifié dans un émulateur identifié --- aucun
-    export ne l'est encore.
+    décodeur inverse. C'est le niveau de la plupart des exports natifs et des
+    générateurs de code.
+  \item[validé par émulateur] export exécuté dans un émulateur identifié et
+    écran comparé pixel par pixel au résultat attendu : \id{zx-linear},
+    \id{zx-asm} (Fuse 1.6.0) et \id{c64-raw} (VICE 3.7.1)
+    (section~\ref{sec:verif-emulateur}).
   \item[validé sur matériel] vérifié sur la machine réelle --- aucun export ne
     l'est encore.
 \end{description}
 Un export \textbf{natif} (tout statut autre que \enquote{générique}) est
-\textbf{refusé} si le projet contient la moindre erreur de conformité, avec le
-message \enquote{export refusé : N erreur(s) de conformité, la première :
-\ldots}.
+\textbf{refusé} si les données des sprites contiennent la moindre erreur de
+conformité, avec le message \enquote{export refusé : N erreur(s) de
+conformité, la première : \ldots}. Les erreurs de scène ne comptent pas pour
+ce refus.
 \end{verif}
 
 Les exports sont \textbf{déterministes} : deux exports du même projet
 produisent des fichiers identiques (aucune date, aucune valeur aléatoire). Ils
-ne contiennent aucune routine d'affichage ni aucun code à compiler : seuls des
-données et leur description.
+contiennent des données et leur description ; seuls \id{zx-asm} (routine
+d'affichage Z80, section~\ref{sec:zx-asm}) et les générateurs de code
+(section~\ref{sec:codegen}) produisent du code source.
 
 \subsection{Le manifeste}
 
@@ -222,7 +239,9 @@ sprite1	défaut	0	0	0	32	32	0	0	8	boucle	avant	-	-
 \subsection{Exports natifs}
 \label{sec:natifs}
 
-Tous ont le statut \enquote{validé par tests (vecteurs)}.
+Le tableau~\ref{tab:exporteurs} décrit les exporteurs de données. Statut :
+\enquote{validé par émulateur} pour \id{zx-linear} et \id{c64-raw},
+\enquote{validé par tests (vecteurs)} pour les autres.
 
 \begin{longtable}{@{}p{2.9cm}p{2.5cm}p{9.9cm}@{}}
   \caption{Exporteurs natifs}\label{tab:exporteurs}\\
@@ -273,18 +292,344 @@ Tous ont le statut \enquote{validé par tests (vecteurs)}.
     (16×16 : blocs haut-gauche, bas-gauche, haut-droit, bas-droit) ; bit 7 =
     pixel gauche, 1 = couleur du sprite. À copier dans la table des
     générateurs de sprites en VRAM ; le numéro de motif d'un sprite 16×16 est
-    multiple de 4. La couleur de chaque motif est listée dans le manifeste. \\
+    multiple de 4. La couleur de chaque motif est listée dans le manifeste.
+    Sert au MSX1 \emph{et} au TI-99/4A (même VDP). \\
+  \id{msx2-sprites} & MSX2 &
+    \fichier{<nom>.pat} : motifs au format TMS9918 ; \fichier{<nom>.col} :
+    16 octets par frame, un par ligne (bits 3–0 = index de couleur, EC, CC, IC
+    à 0), pour la table de couleurs des sprites (512 octets avant la table
+    d'attributs) ; \fichier{<nom>.pal} : palette du premier sprite, 2 octets
+    par entrée (\texttt{0RRR0BBB}, \texttt{00000GGG}) pour le port
+    \texttt{\#9A} après R\#16 = 0. \\
+  \id{cpcplus-asic} & CPC Plus (3 modes) &
+    \fichier{<nom>.asp} : 256 octets par frame, un pixel par octet (quartet
+    bas), 16 octets par ligne, à copier en \texttt{\&4000 + \&100·n} ;
+    \fichier{<nom>.pal} : couleurs 1 à 15 du premier sprite, 2 octets chacune
+    (\texttt{RRRRBBBB}, \texttt{0000GGGG}), à partir de \texttt{\&6422}. Le
+    manifeste donne la valeur du registre d'agrandissement
+    (\texttt{\&6004 + 8·n}, à écrire en dernier). \\
+  \id{amiga-sprite} & Amiga OCS/ECS &
+    \fichier{<nom>.spr} : une structure DMA par frame en mots gros-boutistes :
+    \texttt{SPRxPOS}, \texttt{SPRxCTL} (\texttt{VSTART = \$2C},
+    \texttt{HSTART = \$80}), puis \texttt{SPRxDATA}, \texttt{SPRxDATB} par
+    ligne (bit 15 = gauche), puis deux mots nuls ; à placer en mémoire Chip.
+    Couleurs de chaque sprite listées dans le manifeste. \\
   \bottomrule
 \end{longtable}
 
 \begin{attention}[Ce que les exports natifs ne font pas]
 \begin{itemize}[leftmargin=*]
-  \item Aucune routine d'affichage (assembleur) ni aucun code de chargement
-    (Rust, C++, Python) n'est fourni dans cette version.
-  \item La vérification repose sur des vecteurs de référence et des décodeurs
-    inverses, pas sur un émulateur ni sur la machine réelle.
+  \item Une routine d'affichage n'est fournie que pour le ZX Spectrum
+    (\id{zx-asm}). Pour les autres machines, le programme doit copier
+    lui-même les données (et, pour le CPC, gérer le saut de ligne écran).
+  \item Hors \id{zx-linear}, \id{zx-asm} et \id{c64-raw}, la vérification
+    repose sur des vecteurs de référence et des décodeurs inverses ; aucun
+    export n'a été vérifié sur la machine réelle.
   \item Les fichiers \fichier{.zxs}, \fichier{.cpcs}, \fichier{.spr},
-    \fichier{.pat} sont des données brutes documentées par le manifeste ;
-    ils ne sont pas enveloppés dans un format de cassette ou de disquette.
+    \fichier{.pat}, \fichier{.col}, \fichier{.asp} sont des données brutes
+    documentées par le manifeste ; ils ne sont pas enveloppés dans un format de
+    cassette ou de disquette.
+  \item Les scènes ne sont pas exportées.
 \end{itemize}
 \end{attention}
+
+\subsection{Routine d'affichage Z80 pour le Spectrum (\id{zx-asm})}
+\label{sec:zx-asm}
+
+L'exporteur \ui{ZX Spectrum : routine Z80 d'affichage masqué (sjasmplus) +
+données + exemple} (\id{zx-asm}, \enquote{validé par émulateur}) fournit, en
+plus des données, le code qui les affiche. Il produit :
+\begin{itemize}
+  \item \fichier{zx\_draw.asm} : la routine \id{zx\_draw\_masked} et son
+    sous-programme \id{zx\_scr\_addr} (calcul de l'adresse écran), en syntaxe
+    \textbf{sjasmplus} \cite{sjasmplus} (testée avec la version 1.21), pour
+    Z80 et ZX Spectrum 48K/128K (écran en \texttt{\$4000}) ;
+  \item un fichier \fichier{<nom>\_<sprite>.zxs} par sprite, toujours au format
+    \id{zx-linear} \emph{masqué} (masque nul si le sprite n'a pas de pixel
+    transparent), toutes ses frames à la suite ;
+  \item \fichier{exemple.asm} : un programme complet qui dessine un fond rayé
+    (lignes \texttt{0xAA}/\texttt{0x55}, papier blanc, bordure cyan) puis
+    affiche la première frame du premier sprite en ligne 64, colonne 8, et
+    produit l'instantané \fichier{exemple.sna}.
+\end{itemize}
+
+\paragraph{Convention d'appel.} Elle est rappelée en tête de
+\fichier{zx\_draw.asm} et dans le manifeste :
+\begin{center}
+\begin{tabular}{@{}lp{11.5cm}@{}}
+  \toprule
+  Registre & Rôle \\
+  \midrule
+  \texttt{IX} & adresse des données de la frame (masque, graphique\ldots{}, puis attributs) \\
+  \texttt{B} & hauteur du sprite en lignes \\
+  \texttt{C} & largeur en octets (largeur en pixels / 8) \\
+  \texttt{D} & ligne écran 0–191, \textbf{au pixel près} \\
+  \texttt{E} & colonne 0–31, \textbf{au caractère près} (8 pixels) \\
+  \midrule
+  Effet & pour chaque octet, \texttt{écran = (écran AND masque) OR graphique} ;
+    puis copie des attributs à partir de la ligne d'attributs \texttt{D/8},
+    colonne \texttt{E} \\
+  Détruits & \texttt{AF}, \texttt{BC}, \texttt{DE}, \texttt{HL}, \texttt{IX}
+    (qui pointe en fin de données) ; 4 octets de pile ; la routine ne coupe
+    pas les interruptions \\
+  \bottomrule
+\end{tabular}
+\end{center}
+Le sprite doit tenir entièrement à l'écran : il n'y a ni découpage ni
+contrôle de débordement. Si \texttt{D} n'est pas multiple de 8, les
+attributs ne coïncident plus avec les blocs du sprite (color clash). Le
+manifeste rappelle les valeurs de \texttt{B} et \texttt{C} de chaque sprite,
+par exemple \enquote{perso\_perso.zxs : « perso » 32×32, 1 frame(s) de 272
+octets (B = 32, C = 4)} ; la frame $i$ commence à l'octet $i \times 272$.
+
+\paragraph{Assembler l'exemple.} Dans le répertoire d'export :
+\begin{lstlisting}
+$ sjasmplus exemple.asm
+…
+include data: name=perso_perso.zxs (272 bytes) Offset=0  Len=272
+Errors: 0, warnings: 0, compiled: 148 lines, work time: 0.001 seconds
+$ fuse-sdl exemple.sna      # ou tout émulateur qui lit les instantanés .sna
+\end{lstlisting}
+L'instantané \fichier{exemple.sna} (49\,179 octets, machine 48K) démarre en
+\texttt{\$8000}. Le commentaire en tête d'\fichier{exemple.asm} mentionne
+\enquote{programme.asm} : c'est bien \fichier{exemple.asm} qu'il faut
+assembler.
+
+\paragraph{Utiliser la routine dans votre programme.} Incluez
+\fichier{zx\_draw.asm} et les données, puis appelez la routine avec les
+registres de la convention (programme vérifié avec sjasmplus) :
+\begin{lstlisting}
+        DEVICE ZXSPECTRUM48
+        ORG 0x8000
+start:
+        di
+        ld sp, 0xFF00
+        ld ix, perso + 0 * 272  ; frame 0 (272 octets par frame)
+        ld b, 32                ; hauteur en lignes
+        ld c, 4                 ; largeur en octets (32 / 8)
+        ld d, 100               ; ligne écran 0-191 (au pixel près)
+        ld e, 12                ; colonne 0-31 (au caractère près)
+        call zx_draw_masked
+fin:    jr fin
+
+        INCLUDE "zx_draw.asm"
+perso:  INCBIN "perso_perso.zxs"
+
+        SAVESNA "jeu.sna", start
+\end{lstlisting}
+La routine ne restaure pas le décor : pour animer, sauvegardez la zone écran
+avant l'affichage ou redessinez le fond.
+
+\subsection{Générateurs de code (\id{code-c}, \id{code-rust}, \id{code-python})}
+\label{sec:codegen}
+
+Les trois générateurs de code transforment les données d'un export natif en
+code source à inclure directement dans un programme :
+\ui{Code C/C++ : données natives + fonction d'accès (en-tête .h)},
+\ui{Code Rust : données natives + fonction d'accès (module .rs)} et
+\ui{Code Python : données natives + fonction d'accès (module .py)}. Ils sont
+proposés pour tout mode doté d'un exporteur natif et ont le statut
+\enquote{validé par tests (vecteurs)} : les tests compilent le code produit
+avec \texttt{cc -std=c99 -Wall -Wextra -Werror}, \texttt{c++ -std=c++17},
+\texttt{rustc} et \texttt{python3} lorsque ces outils sont installés.
+
+\paragraph{Fonctionnement.} Le générateur exécute le \textbf{premier
+exporteur natif} compatible avec le mode : \id{pc-raw} (PC), \id{zx-linear}
+(Spectrum), \id{c64-raw}, \id{cpc-linear}, \id{msx1-patterns} (MSX1 et
+TI-99/4A), \id{msx2-sprites}, \id{cpcplus-asic} ou \id{amiga-sprite}. Chaque
+fichier binaire produit devient un fichier source nommé d'après lui, le point
+remplacé par un souligné : \fichier{perso\_perso.zxs} donne
+\fichier{perso\_perso\_zxs.h}, \fichier{.rs} ou \fichier{.py}. Les fichiers
+texte (\fichier{.txt}, \fichier{.bas}, \fichier{.json}, palette JASC-PAL) sont
+recopiés tels quels ; les palettes binaires (MSX2, CPC Plus) deviennent du
+code comme les autres. Les octets sont \textbf{exactement} ceux de
+l'exporteur natif : leur format est rappelé dans le commentaire d'en-tête
+(générateur, machine et mode, exporteur natif et son statut, description du
+format, fichier d'origine) et dans le manifeste.
+
+\noindent\begin{minipage}{\linewidth}
+\paragraph{Ce que contient chaque fichier.}
+\begin{center}
+\begin{tabular}{@{}lp{4.1cm}p{3.4cm}p{3.4cm}@{}}
+  \toprule
+  & C / C++ (\fichier{.h}) & Rust (\fichier{.rs}) & Python (\fichier{.py}) \\
+  \midrule
+  octets & \texttt{<STEM>\_DATA} & \texttt{DATA: [u8; N]} & \texttt{DATA} (\texttt{bytes}) \\
+  début des frames & \texttt{<STEM>\_OFFSETS} & \texttt{OFFSETS} & \texttt{OFFSETS} (tuple) \\
+  nombre de frames & \texttt{<STEM>\_FRAME\_COUNT} & \texttt{FRAME\_COUNT} & \texttt{FRAME\_COUNT} \\
+  accès & \texttt{<stem>\_frame(i, \&len)} & \texttt{frame(i)} & \texttt{frame(i)} \\
+  hors limites & \texttt{NULL} & \texttt{None} & \texttt{IndexError} \\
+  \bottomrule
+\end{tabular}
+\end{center}
+\end{minipage}
+
+\texttt{<stem>} est le nom du fichier source sans extension
+(\texttt{perso\_perso\_zxs}), \texttt{<STEM>} le même en majuscules ; en Rust
+et en Python, le nom du module joue ce rôle. \texttt{OFFSETS} contient le
+début de chaque frame \textbf{puis la taille totale} : la frame $i$ occupe les
+octets \texttt{OFFSETS[i]} à \texttt{OFFSETS[i+1]} exclus. Un fichier sans
+découpage en frames (palette) est vu comme une seule frame. Selon l'exporteur
+natif, un fichier contient les frames de tous les sprites exportés
+(\id{c64-raw}, \id{msx1-patterns}, \id{msx2-sprites}, \id{cpcplus-asic},
+\id{amiga-sprite}, \id{pc-raw}) ou celles d'un seul sprite (\id{zx-linear},
+\id{cpc-linear} : un fichier par sprite).
+
+\paragraph{Exemples d'utilisation.} Avec le projet
+\fichier{examples/spectrum-perso.rsprite} (sprite \enquote{perso} 32×32,
+une frame de 272 octets), chacun de ces programmes affiche \enquote{1 frame(s)
+; frame 0 : 272 octets, premier octet 0xFF}.
+
+En C (ou C++), après \lstinline{sprite-cli export ... --format code-c} :
+\begin{lstlisting}[language=C]
+#include <stdio.h>
+#include "perso_perso_zxs.h"
+
+int main(void)
+{
+    size_t len = 0;
+    const unsigned char *f = perso_perso_zxs_frame(0, &len);
+    if (f == NULL) {
+        return 1;
+    }
+    printf("%u frame(s) ; frame 0 : %zu octets, premier octet 0x%02X\n",
+           PERSO_PERSO_ZXS_FRAME_COUNT, len, f[0]);
+    return 0;
+}
+\end{lstlisting}
+
+En Rust (\id{code-rust}), le fichier est un module :
+\begin{lstlisting}
+mod perso_perso_zxs;
+
+fn main() {
+    let f = perso_perso_zxs::frame(0).expect("frame 0");
+    println!(
+        "{} frame(s) ; frame 0 : {} octets, premier octet 0x{:02X}",
+        perso_perso_zxs::FRAME_COUNT,
+        f.len(),
+        f[0]
+    );
+}
+\end{lstlisting}
+
+En Python (\id{code-python}) :
+\begin{lstlisting}[language=Python]
+import perso_perso_zxs as spr
+
+f = spr.frame(0)
+print(f"{spr.FRAME_COUNT} frame(s) ; frame 0 : {len(f)} octets, premier octet 0x{f[0]:02X}")
+\end{lstlisting}
+
+\begin{astuce}[Plusieurs fichiers dans un même programme]
+En C, tous les noms sont préfixés par le nom du fichier : plusieurs en-têtes
+peuvent être inclus ensemble. En Rust et en Python, chaque fichier définit les
+mêmes noms (\texttt{DATA}, \texttt{frame}\ldots) : utilisez-les à travers le
+nom du module (\texttt{perso\_perso\_zxs::frame}, \texttt{spr.frame}). Un nom
+de fichier qui contient des majuscules (\fichier{Heros\_CPC\_sprite1\_cpcs.rs})
+donne un nom de module que \texttt{rustc} signale par un avertissement de
+style ; renommez le projet ou le fichier si besoin.
+\end{astuce}
+
+\section{Niveaux de vérification et vérification en émulateur}
+\label{sec:verif-emulateur}
+
+\subsection{Les niveaux}
+
+Chaque exporteur affiche son niveau de vérification (liste de la fenêtre
+d'export, ligne \texttt{statut} du manifeste, \lstinline{sprite-cli exporters}).
+Du moins au plus sûr :
+\begin{enumerate}
+  \item \textbf{générique} : format d'échange, sans prétention de conformité ;
+  \item \textbf{expérimental} : implémenté, non vérifié (aucun exporteur) ;
+  \item \textbf{validé par tests (vecteurs)} : octets comparés à des valeurs
+    calculées à la main d'après la documentation technique, et relus par un
+    décodeur inverse. Ce niveau garantit la fidélité à la documentation,
+    pas l'absence d'erreur d'interprétation de celle-ci ;
+  \item \textbf{validé par émulateur} : les données sont exécutées dans un
+    émulateur reconnu et l'écran obtenu est comparé pixel par pixel à l'écran
+    attendu ;
+  \item \textbf{validé sur matériel} : vérifié sur la machine réelle.
+\end{enumerate}
+
+\begin{longtable}{@{}p{3.2cm}p{4.4cm}p{7.7cm}@{}}
+  \caption{Niveau de vérification des exporteurs}\label{tab:verif}\\
+  \toprule
+  Exporteur & Niveau & Remarque \\
+  \midrule\endfirsthead
+  \toprule
+  Exporteur & Niveau & Remarque \\
+  \midrule\endhead
+  \id{png-atlas} & générique & toutes machines \\
+  \id{zx-linear} & validé par émulateur & Fuse 1.6.0, via la routine \id{zx\_draw\_masked} \\
+  \id{zx-asm} & validé par émulateur & Fuse 1.6.0 \\
+  \id{c64-raw} & validé par émulateur & VICE 3.7.1, haute résolution et multicolore \\
+  \id{pc-raw}, \id{zx-scr}, \id{cpc-linear}, \id{msx1-patterns},
+  \id{msx2-sprites}, \id{cpcplus-asic}, \id{amiga-sprite} & validé par tests (vecteurs) & pas encore exécutés dans un émulateur \\
+  \id{code-c}, \id{code-rust}, \id{code-python} & validé par tests (vecteurs) & compilation vérifiée ; le niveau de l'exporteur natif utilisé est rappelé dans l'en-tête \\
+  \bottomrule
+\end{longtable}
+
+\begin{verif}[État au 22 novembre 2026]
+Aucun export n'est \enquote{validé sur matériel}. Retro Virtual Machine,
+qui émule le CPC, le CPC Plus, le MSX1 et le Spectrum, est installé dans
+l'environnement de développement mais ne s'automatise pas en ligne de
+commande ; une vérification manuelle de ces machines à partir d'instantanés
+générés est prévue au jalon 3. MAME ne dispose pas des ROM nécessaires dans
+cet environnement.
+\end{verif}
+
+\subsection{L'outil \id{sprite-verify}}
+
+Les vérifications en émulateur sont rejouables avec l'outil
+\id{sprite-verify} du dépôt :
+\begin{lstlisting}[language=bash]
+cargo run -p sprite-verify -- spectrum   # zx-linear + zx_draw_masked dans Fuse
+cargo run -p sprite-verify -- c64        # c64-raw dans VICE
+cargo run -p sprite-verify -- all        # les deux (par défaut)
+\end{lstlisting}
+
+\paragraph{Prérequis.} Une \textbf{session graphique} X11 (les émulateurs
+ouvrent une fenêtre pendant quelques secondes) et les outils suivants :
+\begin{itemize}
+  \item Spectrum : \texttt{sjasmplus} \cite{sjasmplus}, \texttt{fuse-sdl}
+    \cite{fuse} et le paquet \texttt{spectrum-roms} (ROM libre OpenSE,
+    \fichier{/usr/share/spectrum-roms/opense.rom}), ImageMagick
+    (\texttt{import}) et \texttt{xwininfo} pour la capture de la fenêtre ;
+  \item C64 : \texttt{x64sc} de VICE \cite{vice} avec les ROM du C64
+    installées.
+\end{itemize}
+Un outil manquant arrête la vérification concernée avec un message
+\enquote{outil manquant : \ldots}.
+
+\paragraph{Ce qui est fait.}
+\begin{itemize}
+  \item \textbf{Spectrum} : un sprite de test 24×16 masqué (deux couleurs de
+    même luminosité par bloc, pixels transparents en motif) est exporté en
+    \id{zx-linear}, puis un programme construit avec le même générateur que
+    \fichier{exemple.asm} l'affiche en (ligne 16, colonne 2) --- position
+    alignée --- et en (ligne 101, colonne 20) --- au pixel près --- sur un fond
+    rayé. sjasmplus produit un \fichier{.sna}, exécuté dans Fuse (machine
+    48K) ; la fenêtre est capturée et ses 256×192 pixels sont comparés à un
+    modèle indépendant de l'écran. L'outil contrôle aussi que les données
+    exportées correspondent au dessin.
+  \item \textbf{C64} : pour chaque mode (multicolore 12×21 et haute résolution
+    24×21), le bloc \id{c64-raw} est intégré à un programme \fichier{.prg}
+    (chargeur 6502 lancé par \texttt{SYS 2061}, bloc en \texttt{\$2000}),
+    exécuté par \texttt{x64sc} avec la palette externe \enquote{Pepto} et sans
+    filtre CRT ; la capture faite à la sortie de l'émulateur est comparée pixel
+    par pixel.
+\end{itemize}
+Les fichiers de travail (sources, binaires, captures, image attendue, image
+des différences, \fichier{rapport.txt}) sont écrits dans
+\fichier{target/verify/spectrum/} et \fichier{target/verify/c64/}. L'outil
+affiche \enquote{== spectrum : RÉUSSI} ou \enquote{ÉCHEC} pour chaque
+machine, suivi du détail ; son code de sortie vaut 0 si toutes les
+vérifications demandées réussissent, 1 sinon.
+
+\paragraph{Résultats du 22 novembre 2026.} Spectrum : 0 pixel différent entre
+l'écran de Fuse 1.6.0 et l'écran attendu, couleurs des pixels opaques
+identiques au dessin. C64 : 0 écart dans VICE 3.7.1, dans les deux modes. Ces
+résultats sont consignés dans \fichier{docs/hardware/verification.md}
+\cite{verification}. Relancez \id{sprite-verify} après toute modification de
+ces encodeurs.

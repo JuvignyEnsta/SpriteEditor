@@ -313,18 +313,26 @@ fn build_palette(
                         .iter()
                         .map(|&c| physical.to_rgba(physical.nearest(c)).unwrap_or(c)),
                 );
-                let reduced = median_cut(&uniq, max_entries);
-                if uniq.len() > max_entries {
+                // Entrée transparente réservée (ex. code 0 des sprites MSX2).
+                let transparent = match mode.transparency {
+                    sprite_core::Transparency::Index(t) => Some((
+                        t as usize,
+                        mode.default_palette
+                            .get(t as usize)
+                            .map_or(HwColor(0), |&c| HwColor(c)),
+                    )),
+                    _ => None,
+                };
+                let room = max_entries - usize::from(transparent.is_some());
+                if uniq.len() > room {
                     losses.push(format!(
-                        "palette « {name} » : {} couleurs réduites à {max_entries}",
+                        "palette « {name} » : {} couleurs réduites à {room}",
                         uniq.len()
                     ));
                 }
-                let mut codes: Vec<HwColor> =
-                    reduced.iter().map(|&c| physical.nearest(c)).collect();
-                let mut seen = std::collections::HashSet::new();
-                codes.retain(|c| seen.insert(*c));
-                if codes.is_empty() {
+                let codes =
+                    crate::quantize::free_palette(physical, max_entries, transparent, &uniq);
+                if codes.len() <= usize::from(transparent.is_some()) {
                     return default_palette(mode);
                 }
                 Palette::new(name, codes)

@@ -1,17 +1,21 @@
 //! Format de projet natif (niveau A).
 //!
-//! ## Spécification (version 1)
+//! ## Spécification (version 2)
 //!
 //! Fichier JSON UTF-8, extension conseillée `.rsprite` :
 //!
 //! ```json
 //! {
 //!   "format": "retro-sprite-editor/projet",
-//!   "version": 1,
+//!   "version": 2,
 //!   "generator": "sprite-formats 0.1.0",
 //!   "project": { "name": …, "machine": …, "mode": …, "palettes": […], "sheets": […] }
 //! }
 //! ```
+//!
+//! Version 2 : chaque sprite porte un identifiant stable `id` et le projet
+//! une liste `scenes` (voir `sprite_core::Scene`). Les fichiers de version 1
+//! sont migrés au chargement ([`migrate`]).
 //!
 //! Les pixels sont encodés en base64 (voir `sprite_core::raster`). Le contenu
 //! de `project` est la sérialisation serde de `sprite_core::Project`.

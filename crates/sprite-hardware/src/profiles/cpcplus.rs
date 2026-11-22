@@ -51,13 +51,16 @@ const fn mode(
     id: &'static str,
     name: &'static str,
     aspect: PixelAspect,
+    screen_width: u32,
     notes: &'static str,
 ) -> ModeProfile {
     ModeProfile {
         id,
         name,
         kind: SpriteKind::Hardware,
-        screen: Some(Size::new(640, 200)),
+        // Largeur de l'écran exprimée en pixels de sprite pour cet
+        // agrandissement (640 pixels « mode 2 » de large).
+        screen: Some(Size::new(screen_width, 200)),
         pixel_aspect: aspect,
         color: ColorModel::Indexed {
             physical: PhysicalPalette::Rgb {
@@ -87,18 +90,21 @@ pub const MODES: &[ModeProfile] = &[
         "hw-sprite-x1",
         "Sprite ASIC 16×16, agrandissement ×1 (pixel « mode 2 »)",
         PixelAspect::TALL,
+        640,
         "Index 0 transparent, 15 couleurs partagées par les 16 sprites. Registre d'agrandissement : &05.",
     ),
     mode(
         "hw-sprite-x2",
         "Sprite ASIC 16×16, agrandissement ×2 (pixel « mode 1 »)",
         PixelAspect::SQUARE,
+        320,
         "Index 0 transparent, 15 couleurs partagées par les 16 sprites. Registre d'agrandissement : &09.",
     ),
     mode(
         "hw-sprite-x4",
         "Sprite ASIC 16×16, agrandissement ×4 (pixel « mode 0 »)",
         PixelAspect::WIDE,
+        160,
         "Index 0 transparent, 15 couleurs partagées par les 16 sprites. Registre d'agrandissement : &0D.",
     ),
 ];
