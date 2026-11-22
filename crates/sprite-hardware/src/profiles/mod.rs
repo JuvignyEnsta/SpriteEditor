@@ -4,6 +4,7 @@
 //! les arbitrages sont consignés dans `docs/hardware/verification.md`.
 
 pub mod amiga;
+pub mod archimedes;
 pub mod atari;
 pub mod c64;
 pub mod cpc;

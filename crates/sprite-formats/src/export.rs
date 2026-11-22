@@ -25,14 +25,15 @@
 //! `thomson-asm` (dcmoto 2026.01.14 sous wine, MO5, TO7/70, TO8) ;
 //! `amiga-aga-sprite` (FS-UAE 3.0.3, A1200) ; `oric-hires` et `oric-asm`
 //! (Oricutron, Atmos) ; `vga-linear` et `vga-asm` (DOSBox 0.74-3) ;
-//! `falcon-sprite` et `falcon-asm` (Hatari 2.4.1, Falcon). Relancer `cargo run -p sprite-verify` après toute
+//! `falcon-sprite` et `falcon-asm` (Hatari 2.4.1, Falcon) ;
+//! `archimedes-sprite` et `archimedes-asm` (MAME 0.264, aa310). Relancer `cargo run -p sprite-verify` après toute
 //! modification de ces encodeurs.
 
 use crate::atlas::{self, AtlasOptions};
 use crate::error::FormatError;
 use crate::native::{
-    ScopedFrame, amiga, atari, c64, cpc, cpcplus, hex, msx1, msx2, next, oric, pc, sam, sanitize,
-    scoped_frames, spectrum, thomson, vga,
+    ScopedFrame, amiga, archimedes, atari, c64, cpc, cpcplus, hex, msx1, msx2, next, oric, pc, sam,
+    sanitize, scoped_frames, spectrum, thomson, vga,
 };
 use crate::png_io::encode_png;
 use sprite_core::{HwColor, Project, SpriteRef, Transparency};
@@ -192,6 +193,8 @@ static EXPORTERS: &[&dyn Exporter] = &[
     &AtariAsm,
     &FalconSprites,
     &FalconAsm,
+    &ArcSprites,
+    &ArcAsm,
     &NextSprites,
     &NextNex,
     &ThomsonLinear,
@@ -1773,6 +1776,159 @@ impl Exporter for ThomsonAsm {
     }
 }
 
+/// Mode RISC OS, profondeur et octets par ligne d'un mode Archimedes.
+fn arc_mode(mode: &str) -> Option<(u8, bool, u32)> {
+    match mode {
+        "sw-mode9" => Some((9, false, 160)),
+        "sw-mode12" => Some((12, false, 320)),
+        "sw-mode13" => Some((13, true, 320)),
+        _ => None,
+    }
+}
+
+/// Archimedes : sprite masqué et palette VDU 19.
+pub struct ArcSprites;
+
+impl Exporter for ArcSprites {
+    fn id(&self) -> &'static str {
+        "archimedes-sprite"
+    }
+    fn name(&self) -> &'static str {
+        "Acorn Archimedes : sprite masqué (modes 9, 12, 13) et palette VDU 19"
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::EmulatorVerified
+    }
+    fn description(&self) -> &'static str {
+        "Par frame, lignes de haut en bas : pour chaque octet d'écran, masque puis donnée ; modes 9 et 12 : \
+         2 pixels par octet, quartet faible = pixel de gauche, quartet de masque F = transparent ; mode 13 : \
+         un octet par pixel (masque $FF ou $00). Affichage : écran = (écran AND masque) OR donnée à \
+         ScreenStart + y × LineLength + octet (OS_ReadVduVariables 148 et 6). Fichier .pal (modes 16 \
+         couleurs) : 16 × R, V, B (8 bits) pour VDU 19,l,16,r,g,b. Vérifié dans MAME 0.264 (aa310, RISC OS 3.10)."
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        machine == "archimedes" && arc_mode(mode).is_some()
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        let (n, eight, _) =
+            arc_mode(ctx.mode.id).ok_or_else(|| FormatError::Unsupported("mode inconnu".into()))?;
+        let mut files = Vec::new();
+        let mut manifest = Vec::new();
+        let mut records = Vec::new();
+        for &sref in &ctx.sprites {
+            let sprite = ctx.project.sprite(sref)?;
+            let frames = scoped_frames(ctx.project, &[sref]);
+            let len = (sprite.size.width * sprite.size.height * if eight { 2 } else { 1 }) as usize;
+            let mut bytes = Vec::new();
+            for f in &frames {
+                bytes.extend(archimedes::encode_frame(
+                    f.frame,
+                    eight,
+                    ctx.mode.transparency,
+                )?);
+            }
+            let name = format!("{}_{}.arc", ctx.base, sanitize(&sprite.name));
+            manifest.push(format!(
+                "{name} : « {} » {}×{}, mode {n}, {len} octets par frame",
+                sprite.name, sprite.size.width, sprite.size.height
+            ));
+            records.push((name.clone(), offsets(frames.iter().map(|_| len))));
+            files.push(OutputFile { name, bytes });
+        }
+        if !eight
+            && let Some(sprite) = ctx
+                .sprites
+                .first()
+                .and_then(|r| ctx.project.sprite(*r).ok())
+        {
+            let cc = ColorContext::for_sprite(ctx.mode, ctx.project, sprite);
+            files.push(OutputFile {
+                name: format!("{}.pal", ctx.base),
+                bytes: archimedes::encode_palette(&cc.codes),
+            });
+            manifest.push("Palette (premier sprite) : .pal, 16 × R, V, B pour VDU 19.".into());
+        }
+        Ok(ExportOutput {
+            files,
+            manifest,
+            records,
+        })
+    }
+}
+
+/// Archimedes : routine ARM2 + programme d'exemple.
+pub struct ArcAsm;
+
+impl Exporter for ArcAsm {
+    fn id(&self) -> &'static str {
+        "archimedes-asm"
+    }
+    fn name(&self) -> &'static str {
+        "Acorn Archimedes : routine ARM2 d'affichage masqué (vasm) + programme d'exemple"
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::EmulatorVerified
+    }
+    fn description(&self) -> &'static str {
+        "arc_draw.s : routine arc_draw_masked (ARM2, vasm vasmarm_std -m2) : r0 = données, r1 = adresse \
+         écran, r2 = largeur en octets, r3 = hauteur, r4 = LineLength ; registres préservés. exemple.s : \
+         vasmarm_std -m2 -Fbin -o exemple exemple.s ; binaire pour &8000 (type Absolute &FF8, ou *Load \
+         exemple 8000 puis *Go 8000) : VDU 22, palette VDU 19, OS_ReadVduVariables, fond, première frame. \
+         Vérifié dans MAME 0.264 (aa310, RISC OS 3.10)."
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        ArcSprites.supports(machine, mode)
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        let (n, eight, line) =
+            arc_mode(ctx.mode.id).ok_or_else(|| FormatError::Unsupported("mode inconnu".into()))?;
+        let f = scoped_frames(ctx.project, &ctx.sprites)
+            .into_iter()
+            .next()
+            .ok_or_else(|| FormatError::Unsupported("aucun sprite".into()))?;
+        let data = archimedes::encode_frame(f.frame, eight, ctx.mode.transparency)?;
+        let cc = ColorContext::for_sprite(ctx.mode, ctx.project, f.sprite);
+        let pal = archimedes::encode_palette(&cc.codes);
+        let dn = format!("{}.arc", ctx.base);
+        let size = f.frame.size();
+        let program = crate::asm::arc_example(&crate::asm::ArcExample {
+            mode: n,
+            data: &dn,
+            palette: (!eight).then_some(pal.as_slice()),
+            width_bytes: if eight {
+                size.width as u16
+            } else {
+                (size.width / 2) as u16
+            },
+            height: size.height as u16,
+            line_length: line,
+            fill: 0,
+            positions: &[(40, 16)],
+        });
+        Ok(ExportOutput {
+            files: vec![
+                OutputFile {
+                    name: "arc_draw.s".into(),
+                    bytes: crate::asm::ARC_DRAW_MASKED.as_bytes().to_vec(),
+                },
+                OutputFile {
+                    name: dn,
+                    bytes: data,
+                },
+                OutputFile {
+                    name: "exemple.s".into(),
+                    bytes: program.into_bytes(),
+                },
+            ],
+            manifest: vec![format!(
+                "exemple.s : mode {n}, « {} », frame {}, ligne 40, octet 16.",
+                f.sprite.name, f.frame_index
+            )],
+            records: Vec::new(),
+        })
+    }
+}
+
 /// Atari Falcon : 256 couleurs (8 bitplans) ou couleur vraie.
 pub struct FalconSprites;
 
@@ -3083,6 +3239,41 @@ mod tests {
         assert_eq!(&com[..4], &[0xFC, 0xB8, 0x13, 0x00]);
         assert!(com.len() < 0xFF00, "un .COM tient dans un segment");
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn archimedes_examples_assemble() {
+        let vasm = std::env::var("VASMARM")
+            .map(std::path::PathBuf::from)
+            .ok()
+            .or_else(|| {
+                let p = std::path::Path::new(&std::env::var("HOME").ok()?)
+                    .join("Logiciels/vbcc/bin/vasmarm_std");
+                p.exists().then_some(p)
+            });
+        let Some(vasm) = vasm else {
+            eprintln!("vasmarm_std absent : assemblage non vérifié");
+            return;
+        };
+        for mode in ["sw-mode9", "sw-mode12", "sw-mode13"] {
+            let p = project("archimedes", mode);
+            let files = run_export(&p, "archimedes-asm", &ExportScope::Project).unwrap();
+            let dir = std::env::temp_dir().join(format!("ex-arc-{mode}-{}", std::process::id()));
+            write_outputs(&dir, &files).unwrap();
+            let r = std::process::Command::new(&vasm)
+                .args(["-quiet", "-m2", "-Fbin", "-o", "exemple", "exemple.s"])
+                .current_dir(&dir)
+                .output()
+                .unwrap();
+            assert!(
+                r.status.success(),
+                "{mode}: {}",
+                String::from_utf8_lossy(&r.stderr)
+            );
+            let bin = std::fs::read(dir.join("exemple")).unwrap();
+            assert!(bin.len() > 64 && bin.len() < 0x8000, "{mode}");
+            std::fs::remove_dir_all(&dir).unwrap();
+        }
     }
 
     /// vasm 68000 : variable `VASM`, `PATH`, puis `~/Logiciels/vbcc/bin`.

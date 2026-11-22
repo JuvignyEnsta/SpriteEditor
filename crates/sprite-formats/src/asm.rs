@@ -1919,6 +1919,152 @@ sprite: .incbin "{data}"
     )
 }
 
+/// Routine ARM2 d'affichage masqué Archimedes (vasm `vasmarm_std -m2`).
+pub const ARC_DRAW_MASKED: &str = r#"; ---------------------------------------------------------------------------
+; arc_draw_masked : sprite masqué Archimedes (format archimedes-sprite).
+;   CPU ARM2 (ARMv2), vasm vasmarm_std -m2, RISC OS (mémoire écran linéaire).
+;   Entrée : r0 = données d'une frame (masque, donnée par octet d'écran),
+;            r1 = adresse écran du coin supérieur gauche
+;                 (ScreenStart + y × LineLength + octet), r2 = largeur en
+;            octets, r3 = hauteur, r4 = LineLength (octets par ligne).
+;   Registres préservés. écran = (écran AND masque) OR donnée.
+; ---------------------------------------------------------------------------
+arc_draw_masked:
+        stmfd   sp!, {r0-r9, lr}
+arc_dm_ligne:
+        mov     r5, r1
+        mov     r6, r2
+arc_dm_octet:
+        ldrb    r7, [r0], #1            ; masque
+        ldrb    r8, [r0], #1            ; donnée
+        ldrb    r9, [r5]
+        and     r9, r9, r7
+        orr     r9, r9, r8
+        strb    r9, [r5], #1
+        subs    r6, r6, #1
+        bne     arc_dm_octet
+        add     r1, r1, r4              ; ligne suivante
+        subs    r3, r3, #1
+        bne     arc_dm_ligne
+        ldmfd   sp!, {r0-r9, pc}
+"#;
+
+/// Paramètres du programme d'exemple Archimedes.
+pub struct ArcExample<'a> {
+    /// Mode d'écran RISC OS (9, 12 ou 13).
+    pub mode: u8,
+    /// Fichier de données (une frame).
+    pub data: &'a str,
+    /// Palette VDU 19 (16 × R, V, B) pour les modes 16 couleurs.
+    pub palette: Option<&'a [u8]>,
+    /// Largeur en octets, hauteur.
+    pub width_bytes: u16,
+    /// Hauteur.
+    pub height: u16,
+    /// Octets par ligne du mode (160 en mode 9, 320 en modes 12 et 13).
+    pub line_length: u32,
+    /// Mot de fond répété sur l'écran.
+    pub fill: u32,
+    /// Positions (ligne, octet).
+    pub positions: &'a [(u32, u32)],
+}
+
+/// Programme d'exemple Archimedes (binaire assemblé pour `&8000` : fichier
+/// *Absolute*, type `&FF8`, ou `*Load` puis `*Go 8000`) : `VDU 22,mode`,
+/// curseur et pointeur invisibles, palette (`VDU 19,l,16,r,g,b`), adresse de
+/// l'écran (`OS_ReadVduVariables` 148), fond, sprite aux positions, boucle.
+pub fn arc_example(e: &ArcExample<'_>) -> String {
+    let palette = match e.palette {
+        Some(p) => {
+            let bytes: Vec<String> = p.iter().map(|b| format!("0x{b:02X}")).collect();
+            (
+                "        ldr     r4, p_pal               ; VDU 19,l,16,r,g,b (l = 0..15)\n        mov     r5, #0\npalp:   swi     OS_WriteI+19\n        mov     r0, r5\n        swi     OS_WriteC\n        swi     OS_WriteI+16\n        ldrb    r0, [r4], #1\n        swi     OS_WriteC\n        ldrb    r0, [r4], #1\n        swi     OS_WriteC\n        ldrb    r0, [r4], #1\n        swi     OS_WriteC\n        add     r5, r5, #1\n        cmp     r5, #16\n        bne     palp\n".to_owned(),
+                format!("pal:    .byte   {}\n        .balign 4\n", bytes.join(", ")),
+            )
+        }
+        None => (String::new(), String::new()),
+    };
+    let offsets: Vec<String> = e
+        .positions
+        .iter()
+        .map(|&(y, xb)| (y * e.line_length + xb).to_string())
+        .collect();
+    format!(
+        r#"; Programme Archimedes d'exemple généré par l'éditeur de sprites rétro.
+; Assemblage : vasmarm_std -m2 -Fbin -o exemple <ce fichier>.s
+; Lancement : fichier de type Absolute (&FF8) ou *Load exemple 8000 puis *Go 8000.
+        .equ    OS_WriteC, 0x00
+        .equ    OS_Byte, 0x06
+        .equ    OS_ReadVduVariables, 0x31
+        .equ    OS_WriteI, 0x100
+        .org    0x8000
+start:
+        ldr     sp, p_pile              ; pile propre au programme
+        swi     OS_WriteI+22            ; VDU 22,{mode}
+        swi     OS_WriteI+{mode}
+        swi     OS_WriteI+23            ; VDU 23,1,0;0;0;0; : curseur invisible
+        swi     OS_WriteI+1
+        mov     r1, #8
+curs:   swi     OS_WriteI+0
+        subs    r1, r1, #1
+        bne     curs
+        mov     r0, #106                ; OS_Byte 106,0 : pointeur invisible
+        mov     r1, #0
+        swi     OS_Byte
+{pal_code}        adr     r0, vars                ; ScreenStart (148), LineLength (6)
+        adr     r1, result
+        swi     OS_ReadVduVariables
+        ldr     r10, result
+        ldr     r11, result+4
+        mov     r2, r10                 ; fond : LineLength × 256 octets
+        ldr     r3, fond
+        mov     r4, r11, lsl #8
+fill:   str     r3, [r2], #4
+        subs    r4, r4, #4
+        bne     fill
+        ldr     r8, p_positions
+        mov     r9, #{count}
+dessin: ldr     r1, [r8], #4
+        add     r1, r1, r10
+        ldr     r0, p_sprite
+        mov     r2, #{w}
+        mov     r3, #{h}
+        mov     r4, r11
+        bl      arc_draw_masked
+        subs    r9, r9, #1
+        bne     dessin
+fin:    b       fin
+p_pile: .long   pile_haut               ; adresses lointaines (ADR limité)
+p_sprite:
+        .long   sprite
+p_positions:
+        .long   positions
+p_pal:  .long   {pal_label}
+{routine}
+vars:   .long   148, 6, -1
+result: .long   0, 0
+fond:   .long   0x{fill:08X}
+positions:
+        .long   {offsets}
+{pal_data}sprite: .incbin  "{data}"
+        .balign 4
+        .space  1024
+pile_haut:
+"#,
+        mode = e.mode,
+        pal_code = palette.0,
+        pal_label = if e.palette.is_some() { "pal" } else { "0" },
+        pal_data = palette.1,
+        count = e.positions.len(),
+        w = e.width_bytes,
+        h = e.height,
+        routine = ARC_DRAW_MASKED,
+        fill = e.fill,
+        offsets = offsets.join(", "),
+        data = e.data,
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

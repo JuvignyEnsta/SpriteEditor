@@ -15,6 +15,8 @@
 //! - `amiga` : `amiga-sprite` simple et attaché, FS-UAE (bloc d'amorçage
 //!   ADF assemblé par vasm) ;
 //! - `aga` : `amiga-aga-sprite` 16/32/64 pixels, FS-UAE (A1200) ;
+//! - `archimedes` : `archimedes-sprite`/`archimedes-asm`, MAME (aa310,
+//!   RISC OS 3.10, script Lua) ;
 //! - `atari` : `atari-planar`/`atari-asm`, Hatari (disquette `AUTO`,
 //!   console `hconsole`) ;
 //! - `next` : `next-sprites`/`next-nex`, CSpect sous mono ;
@@ -33,6 +35,7 @@
 
 mod aga;
 mod amiga;
+mod archimedes;
 mod atari;
 mod c64;
 mod capture;
@@ -146,6 +149,13 @@ fn main() -> ExitCode {
             details: vec![format!("erreur : {e}")],
         }));
     }
+    if what == "archimedes" || what == "all" {
+        results.push(archimedes::run().unwrap_or_else(|e| Outcome {
+            name: "archimedes",
+            ok: false,
+            details: vec![format!("erreur : {e}")],
+        }));
+    }
     if what == "atari" || what == "all" {
         results.push(atari::run().unwrap_or_else(|e| Outcome {
             name: "atari",
@@ -191,7 +201,7 @@ fn main() -> ExitCode {
     capture::shutdown();
     if results.is_empty() {
         eprintln!(
-            "usage : sprite-verify [spectrum|c64|cpc|cpcplus|msx1|msx2|msx2-or|sam|amiga|aga|atari|next|oric|thomson|vga|all]"
+            "usage : sprite-verify [spectrum|c64|cpc|cpcplus|msx1|msx2|msx2-or|sam|amiga|aga|archimedes|atari|next|oric|thomson|vga|all]"
         );
         return ExitCode::from(2);
     }

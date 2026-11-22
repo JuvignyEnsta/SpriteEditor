@@ -140,6 +140,11 @@ Format court : contexte, décision, conséquences. Les décisions sont réversib
 - **Décision** : contrainte `BrightHalves { block }` (deux index par bloc, de la même moitié de la palette) distincte de `SpectrumAttributes`, car sur le SAM les entrées 0 et 8 sont deux couleurs programmables distinctes. MODE 1 reprend le format et la routine Z80 du Spectrum en projetant la page écran en `&4000` ; MODE 2 reprend le principe « masque, forme, attribut, conserver » du Thomson ; MODE 3 réutilise la routine du MODE 4.
 - **Vérification** : le `SaveSSX` de SimCoupe n'enregistre que la mémoire écran (il ne prouve pas la correspondance des couleurs) ; la vérification compare aussi le `SavePNG` (écran rendu) avec une CLUT personnalisée. C'est ce rendu qui a établi la permutation des entrées 1 et 2 du MODE 3, intégrée à l'encodeur.
 
+## ADR-028 — Archimedes : programme injecté par Lua dans MAME
+
+- **Décision** : le programme d'exemple est un binaire pour `&8000` (directement exécutable comme fichier *Absolute*). Pour la vérification, plutôt que de construire une disquette ADFS, un script Lua de MAME ouvre la ligne de commande (F12), écrit le binaire en mémoire, le relit, puis tape `Go 8000` ; la capture est la vue native de MAME (`video:snapshot()`). `-str 120` est nécessaire pour que l'écran d'avertissement de l'`aa310` ne bloque pas le script ; `-noreadconfig` et des répertoires jetables protègent la configuration de l'utilisateur.
+- **Conséquences** : le mode 256 couleurs n'expose que la palette par défaut (les 16 registres « teinte » ne fournissent que les bits faibles des composantes) ; le mode 15, refusé par l'A310 émulé, reste prévu.
+
 ## ADR-012 — Chaînes de l'interface
 
 - **Décision provisoire** : les chaînes sont en français, directement dans le code de l'application et des diagnostics. L'extraction vers un catalogue de traduction (par exemple Fluent) est inscrite dans la feuille de route. Les identifiants de code et les codes de diagnostic (`spectrum.attr.colors`…) sont stables et en anglais.

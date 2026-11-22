@@ -399,6 +399,30 @@ Décision : modes `sw-low` et `sw-med` pour l'ST (`atari-st`) et l'STE
 pixel près (la routine 68000 décale les données à l'exécution). La haute
 résolution (640×400 monochrome) et le blitter restent prévus.
 
+### [archimedes-vidc] Acorn Archimedes — VIDC1 sous RISC OS (jalon 5)
+
+| Point | Valeur retenue | Confiance |
+|---|---|---|
+| Modes | 9 : 320×256, 16 couleurs, 160 octets par ligne ; 12 : 640×256, 16 couleurs, 320 octets ; 13 : 320×256, 256 couleurs, 320 octets (valeurs lues par `OS_ReadVduVariables`) | haute (mesurées dans MAME) |
+| Ordre des pixels | **pixel de gauche dans les bits de poids faible** (quartet faible en 4 bpp ; fiche VIDC § 6.3.2) ; mots petits-boutiens | très haute (fiche, vérifiée) |
+| Adresse de l'écran | `OS_ReadVduVariables`, variable 148 (`ScreenStart`) ; dépend de la mémoire allouée (`&1FEC000` sur l'aa310 émulé) | haute |
+| Palette | 16 registres de 12 bits (R = D0–3, V = D4–7, B = D8–11) ; `VDU 19,l,16,r,g,b` garde les 4 bits forts ; affichage `v × 17` | très haute (fiche, MAME, vérifiée) |
+| 256 couleurs | bits 0–3 du pixel → registre (R0–2, V0–1, B0–2) ; bits 4, 5, 6, 7 → R3, V2, V3, B3 ; palette par défaut de RISC OS : registre i = (R (i&3)\|(i&4), V i&3, B (i&3)\|((i&8)>>1)) | très haute (fiche ; 256/256 valeurs vérifiées) |
+| Sprites matériels | aucun, hormis le pointeur (32 pixels, 2 bpp, 3 couleurs) | très haute (fiche § 6.3.5) |
+
+Sources : fiche technique du VIDC (Acorn, 1986)
+<https://archive.computerhistory.org/resources/text/Acorn/Acorn_VIDCdatasheet.pdf>,
+RISC OS PRM (chapitre VDU), code de MAME `acorn_vidc.cpp`
+<https://github.com/mamedev/mame/blob/master/src/devices/machine/acorn_vidc.cpp>,
+<https://en.wikipedia.org/wiki/VIDC1>.
+
+Décision : modes `archimedes/sw-mode9`, `sw-mode12` et `sw-mode13` (ce
+dernier avec la palette fixe par défaut de RISC OS). Le **mode 15**
+(640×256, 256 couleurs) est refusé par l'A310 émulé (« Bad screen mode »,
+mémoire écran de 80 Kio) : il reste prévu, de même que les registres
+« teinte » reprogrammés et le format natif Sprite de RISC OS. Rapport des
+pixels : carré nominal (XEig = YEig) en modes 9/13, 1:2 en mode 12.
+
 ### [atari-falcon] Atari Falcon 030 — Videl (jalon 5)
 
 | Point | Valeur retenue | Confiance |
@@ -456,7 +480,7 @@ positions de la routine `sam_draw_masked` sont des colonnes d'octets
 
 L'outil `sprite-verify` (`cargo run -p sprite-verify -- <cible>`, cibles
 `spectrum`, `c64`, `cpc`, `cpcplus`, `msx1`, `msx2`, `msx2-or`, `sam`,
-`amiga`, `aga`, `atari`, `next`, `oric`, `thomson`, `vga` ou `all`) exécute les exports dans de vrais émulateurs et compare
+`amiga`, `aga`, `archimedes`, `atari`, `next`, `oric`, `thomson`, `vga` ou `all`) exécute les exports dans de vrais émulateurs et compare
 l'écran pixel par pixel (ou octet par octet) à un modèle indépendant de
 l'écran attendu. Chaque vérification contrôle aussi que les données
 exportées redonnent le dessin (« dessin ↔ données »). Fichiers, captures et
@@ -478,6 +502,7 @@ rapport : `target/verify/<cible>/`. Résultats du **2026-11-22** :
 | `amiga-aga-sprite` (16, 32, 64 px, attaché 64) | FS-UAE 3.0.3 (A1200, Kickstart 40.063 fournie par l'utilisateur) | bloc d'amorçage chargeant la suite de la disquette (`DoIO`, `CMD_READ`) ; Copper : `FMODE` $0/$4/$C, `BPLCON4` $0011, $0033, $0022, couleurs 24 bits par `BPLCON3` (banques 0 et 1, LOCT) ; structures telles qu'exportées et mots de contrôle réécrits ; capture dans Xephyr | **0 pixel différent** (comparaison RVB ± 3) dans les quatre cas |
 | `oric-hires` + routine 6502 (`oric-asm`) | Oricutron 1.2 (git `002279f`, copie privée de l'exécutable, ROM Atmos 1.1b issue du jar JOric de l'utilisateur ; rendu logiciel) | cassette `.tap` produite par vasm `vasm6502_oldstyle` (en-tête compris), chargée par `CLOAD""` automatique : écran HIRES, attributs d'encre et de papier variables en début de ligne, sprite 18×16 masqué en trois positions ; capture dans Xephyr | **0 pixel différent** (240×200) |
 | `falcon-sprite` + exemple `falcon-asm` | Hatari 2.4.1 (machine Falcon, moniteur VGA, TOS 4.04 de l'utilisateur) | programme GEMDOS sur disquette `AUTO` : `VsetScreen` `$113`/`$114`, `VsetRGB` (palette personnalisée), fond, sprite 32×16 masqué en (0, 0), (37, 21), (270, 220) ; capture `hconsole` 640×480 | **0 pixel différent** en 256 couleurs et en couleur vraie |
+| `archimedes-sprite` + routine ARM2 (`archimedes-asm`) | MAME 0.264 (`aa310`, RISC OS 3.10, ROM fournies par l'utilisateur ; `-noreadconfig`, répertoires jetables, `-str 120`) | script Lua : F12, binaire écrit à `&8000` et relu, `Go 8000`, `video:snapshot()` ; programme : `VDU 22`, palette `VDU 19` personnalisée (modes 9/12), `OS_ReadVduVariables`, fond, sprite 24×16 masqué en trois positions | **0 pixel différent** en modes 9, 12 et 13 |
 | `vga-linear` + routine x86 (`vga-asm`) | DOSBox 0.74-3 (machine `svga_s3`, configuration et `HOME` jetables, rendu `surface`, `scaler=none`) | programme `.COM` (vasm `vasmx86_std`) lancé par `[autoexec]` : mode 13h, palette DAC personnalisée, fond, sprite 25×20 masqué en (0, 0), (131, 77), (295, 180) ; fenêtre de 320×200 capturée dans Xephyr | **0 pixel différent** (couleurs DAC ± 4) |
 | `thomson-linear` + routine 6809 (`thomson-asm`) | dcmoto 2026.01.14 sous wine (préfixe jetable), dans un serveur **Xephyr** dédié | cartouche MEMO5/MEMO7 (vasm `vasm6809_oldstyle`) : fond des deux banques, palette et mode TO8, sprite masqué en trois positions ; dcmoto piloté **à la souris seulement** (menus Paramètres, Supports amovibles, Démarrage à froid) ; capture de l'écran Xephyr | **0 pixel différent** sur MO5, TO7/70, TO8 attributs, bitmap 4 et bitmap 16, TO9 attributs (jalon 5) ; **TO7 8 couleurs non vérifié** (démarrage par touche du menu) ; TO9 bitmap 4/16 : échec, modes non exposés |
 | `amiga-sprite` (simple et attaché) | FS-UAE 3.0.3 (A500, Kickstart 1.3, sans mémoire lente) | bloc d'amorçage ADF (vasm 68000) : `AllocMem` Chip, liste Copper, 1 bitplan avec deux repères (mesure de l'échelle), structures en (0, 0) **telles qu'exportées** et avec mots de contrôle réécrits en (37, 21) et (250, 200) (bits H0, HSTART[8], VSTOP[8]) ; capture X11 | **0 pixel différent** sur 320×256 dans les deux modes |
@@ -699,6 +724,9 @@ ST et STE (basse et moyenne résolution) sont implémentés depuis le jalon 4
 - Non confirmé : résolutions exactes du true colour Falcon.
 
 ### Acorn Archimedes (VIDC1) — confiance haute
+
+Les modes 9, 12 et 13 sont implémentés depuis le jalon 5 (voir
+[archimedes-vidc]).
 
 - 16 registres de palette × 12 bits (4096 couleurs) ; 1/2/4/8 bpp ; en 256
   couleurs, 4 bits par couleur sont fixés par le matériel.

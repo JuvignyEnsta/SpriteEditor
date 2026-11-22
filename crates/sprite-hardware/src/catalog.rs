@@ -5,8 +5,8 @@
 
 use crate::model::{MachineProfile, ModeProfile};
 use crate::profiles::{
-    amiga, atari, c64, cpc, cpcplus, msx1, msx2, next, oric, pc, planned, sam, spectrum, thomson,
-    ti99, vga,
+    amiga, archimedes, atari, c64, cpc, cpcplus, msx1, msx2, next, oric, pc, planned, sam,
+    spectrum, thomson, ti99, vga,
 };
 use std::sync::OnceLock;
 
@@ -172,6 +172,15 @@ const IMPLEMENTED: &[MachineProfile] = &[
         modes: amiga::aga::MODES,
         planned: planned::AMIGA_AGA,
         notes: "Sprites matériels larges (FMODE) et palette 24 bits.",
+    },
+    MachineProfile {
+        id: "archimedes",
+        name: "Acorn Archimedes",
+        family: "Acorn",
+        models: &["A305", "A310", "A410", "A3000 (VIDC1)"],
+        modes: archimedes::MODES,
+        planned: planned::ARCHIMEDES,
+        notes: "Sprites logiciels sous RISC OS (VIDC1).",
     },
     MachineProfile {
         id: "atari-st",

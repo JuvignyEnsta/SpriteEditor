@@ -125,6 +125,16 @@ pub const ATARI_FALCON: &[PlannedMode] = &[p(
     "Mêmes formats de pixels ; seuls 320×240 en 256 couleurs et en couleur vraie sont éditables.",
 )];
 
+/// Archimedes : modes encore prévus.
+pub const ARCHIMEDES: &[PlannedMode] = &[
+    p(
+        "Mode 15 et 256 couleurs à palette modifiée",
+        "640×256 en 256 couleurs ; registres « teinte » reprogrammés.",
+        "Mode 15 refusé par l'A310 émulé (mémoire écran) ; format natif Sprite RISC OS à étudier.",
+    ),
+    p("Modes 640×512", "Moniteur multisync (modes 18 à 21).", ""),
+];
+
 /// Atari ST : mode haute résolution prévu.
 pub const ATARI_ST: &[PlannedMode] = &[p(
     "Logiciel, haute résolution",
@@ -186,16 +196,6 @@ pub const MACHINES: &[(&str, &str, &str, &[PlannedMode])] = &[
             "Logiciel",
             "512×512 en 256 couleurs.",
             "Correction : pas de 512×512 256 c. ; même V9958 que le MSX2+ (max 512×212 16 c.).",
-        )],
-    ),
-    (
-        "archimedes",
-        "Acorn Archimedes",
-        "Acorn",
-        &[p(
-            "Logiciel",
-            "Palette 4096, 640×512 16 couleurs ou 640×256 256 couleurs.",
-            "Format natif Sprite RISC OS à étudier.",
         )],
     ),
 ];
