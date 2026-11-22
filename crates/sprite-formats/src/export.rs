@@ -23,13 +23,14 @@
 //! attachés) ; `atari-planar` et `atari-asm` (Hatari 2.4.1, ST et STE) ;
 //! `next-sprites` et `next-nex` (CSpect 4.5.1) ; `thomson-linear` et
 //! `thomson-asm` (dcmoto 2026.01.14 sous wine, MO5, TO7/70, TO8) ;
-//! `amiga-aga-sprite` (FS-UAE 3.0.3, A1200). Relancer `cargo run -p sprite-verify` après toute
+//! `amiga-aga-sprite` (FS-UAE 3.0.3, A1200) ; `oric-hires` et `oric-asm`
+//! (Oricutron, Atmos). Relancer `cargo run -p sprite-verify` après toute
 //! modification de ces encodeurs.
 
 use crate::atlas::{self, AtlasOptions};
 use crate::error::FormatError;
 use crate::native::{
-    ScopedFrame, amiga, atari, c64, cpc, cpcplus, hex, msx1, msx2, next, pc, sam, sanitize,
+    ScopedFrame, amiga, atari, c64, cpc, cpcplus, hex, msx1, msx2, next, oric, pc, sam, sanitize,
     scoped_frames, spectrum, thomson,
 };
 use crate::png_io::encode_png;
@@ -192,6 +193,8 @@ static EXPORTERS: &[&dyn Exporter] = &[
     &NextNex,
     &ThomsonLinear,
     &ThomsonAsm,
+    &OricHires,
+    &OricAsm,
     &Msx1Patterns,
     &MSX1_ROM,
     &Msx2Sprites,
@@ -1308,6 +1311,123 @@ impl Exporter for AmigaAgaSprites {
             files,
             manifest,
             records: vec![(name, offsets(sizes))],
+        })
+    }
+}
+
+/// Oric : sprite HIRES masqué.
+pub struct OricHires;
+
+impl Exporter for OricHires {
+    fn id(&self) -> &'static str {
+        "oric-hires"
+    }
+    fn name(&self) -> &'static str {
+        "Oric-1/Atmos : sprite HIRES masqué (cellules de 6 pixels)"
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::EmulatorVerified
+    }
+    fn description(&self) -> &'static str {
+        "Par frame, ligne par ligne : les w octets de masque puis les w octets de données (w = largeur / 6). \
+         Donnée : $40 (bit 6 à 1, jamais un attribut) + pixels, bit 5 = pixel de gauche, 1 = encre, \
+         0 = papier ; masque : bit 7 et bits des pixels transparents à 1. Affichage : écran = (écran AND \
+         masque) OR donnée, sur des cellules de données (pas sur un attribut série). Les couleurs sont celles \
+         des attributs de la ligne à cet endroit (encre 7 et papier 0 par défaut). Vérifié dans Oricutron (Atmos)."
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        machine == "oric" && mode == "sw-hires"
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        let mut files = Vec::new();
+        let mut manifest = Vec::new();
+        let mut records = Vec::new();
+        for &sref in &ctx.sprites {
+            let sprite = ctx.project.sprite(sref)?;
+            let frames = scoped_frames(ctx.project, &[sref]);
+            let cells = sprite.size.width / 6;
+            let len = (cells * 2 * sprite.size.height) as usize;
+            let mut bytes = Vec::new();
+            for f in &frames {
+                bytes.extend(oric::encode_frame(f.frame, ctx.mode.transparency)?);
+            }
+            let name = format!("{}_{}.ohr", ctx.base, sanitize(&sprite.name));
+            manifest.push(format!(
+                "{name} : « {} » {}×{}, {cells} cellule(s) par ligne, {len} octets par frame",
+                sprite.name, sprite.size.width, sprite.size.height
+            ));
+            records.push((name.clone(), offsets(frames.iter().map(|_| len))));
+            files.push(OutputFile { name, bytes });
+        }
+        Ok(ExportOutput {
+            files,
+            manifest,
+            records,
+        })
+    }
+}
+
+/// Oric : routine 6502 + cassette d'exemple.
+pub struct OricAsm;
+
+impl Exporter for OricAsm {
+    fn id(&self) -> &'static str {
+        "oric-asm"
+    }
+    fn name(&self) -> &'static str {
+        "Oric-1/Atmos : routine 6502 d'affichage masqué (vasm) + cassette .tap d'exemple"
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::EmulatorVerified
+    }
+    fn description(&self) -> &'static str {
+        "oric_draw.s : routine oric_draw_masked (6502, vasm6502_oldstyle) : page zéro $F0/$F1 = données \
+         oric-hires d'une frame, $F2/$F3 = adresse écran ($A000 + 40 × ligne + cellule), $F4 = largeur en \
+         cellules, $F5 = hauteur ; détruit A, Y, $F0–$F9. exemple.s : vasm6502_oldstyle -Fbin -o \
+         exemple.tap exemple.s produit une cassette complète (code en $0500, démarrage automatique) qui \
+         passe en HIRES ($1E en $BFDF), place un attribut d'encre en début de ligne et affiche la première \
+         frame. Vérifié dans Oricutron (Atmos, ROM 1.1b)."
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        OricHires.supports(machine, mode)
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        let f = scoped_frames(ctx.project, &ctx.sprites)
+            .into_iter()
+            .next()
+            .ok_or_else(|| FormatError::Unsupported("aucun sprite".into()))?;
+        let data = oric::encode_frame(f.frame, ctx.mode.transparency)?;
+        let dn = format!("{}.ohr", ctx.base);
+        let size = f.frame.size();
+        let program = crate::asm::oric_example_tap(&crate::asm::OricExample {
+            data: &dn,
+            cells: (size.width / 6) as u8,
+            height: size.height.min(200) as u8,
+            fill: 0x40,
+            line_attrs: &[(3, 0)],
+            positions: &[(60, 10)],
+            name: "SPRITES",
+        });
+        Ok(ExportOutput {
+            files: vec![
+                OutputFile {
+                    name: "oric_draw.s".into(),
+                    bytes: crate::asm::ORIC_DRAW_MASKED.as_bytes().to_vec(),
+                },
+                OutputFile {
+                    name: dn,
+                    bytes: data,
+                },
+                OutputFile {
+                    name: "exemple.s".into(),
+                    bytes: program.into_bytes(),
+                },
+            ],
+            manifest: vec![format!(
+                "exemple.s : « {} », frame {}, ligne 60, cellule 10 ; encre jaune (attribut 3 en cellule 0), papier noir.",
+                f.sprite.name, f.frame_index
+            )],
+            records: Vec::new(),
         })
     }
 }
@@ -2454,6 +2574,40 @@ mod tests {
             }
             std::fs::remove_dir_all(&dir).unwrap();
         }
+    }
+
+    #[test]
+    fn oric_example_assembles() {
+        let vasm = std::env::var("VASM6502")
+            .map(std::path::PathBuf::from)
+            .ok()
+            .or_else(|| {
+                let p = std::path::Path::new(&std::env::var("HOME").ok()?)
+                    .join("Logiciels/vbcc/bin/vasm6502_oldstyle");
+                p.exists().then_some(p)
+            });
+        let Some(vasm) = vasm else {
+            eprintln!("vasm6502_oldstyle absent : assemblage non vérifié");
+            return;
+        };
+        let p = project("oric", "sw-hires");
+        let files = run_export(&p, "oric-asm", &ExportScope::Project).unwrap();
+        let dir = std::env::temp_dir().join(format!("ex-oric-{}", std::process::id()));
+        write_outputs(&dir, &files).unwrap();
+        let r = std::process::Command::new(&vasm)
+            .args(["-quiet", "-Fbin", "-o", "exemple.tap", "exemple.s"])
+            .current_dir(&dir)
+            .output()
+            .unwrap();
+        assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr));
+        let tap = std::fs::read(dir.join("exemple.tap")).unwrap();
+        assert_eq!(&tap[..9], &[0x16, 0x16, 0x16, 0x16, 0x24, 0, 0, 0x80, 0xC7]);
+        // Dernière adresse incluse = $0500 + longueur du code - 1.
+        let code_len = tap.len() - (14 + b"SPRITES".len() + 1);
+        let last = u16::from_be_bytes([tap[9], tap[10]]);
+        assert_eq!(last as usize, 0x0500 + code_len - 1);
+        assert_eq!(&tap[11..13], &[0x05, 0x00]);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     /// vasm 68000 : variable `VASM`, `PATH`, puis `~/Logiciels/vbcc/bin`.

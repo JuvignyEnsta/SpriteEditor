@@ -130,6 +130,11 @@ Format court : contexte, décision, conséquences. Les décisions sont réversib
 - **Décision** : la largeur des sprites (`FMODE`) est globale ; elle est donc une propriété du mode (`hw-sprite-16/32/64`, simple ou attaché) et non du sprite. Le code `FMODE = 10` (32 px en page mode) est exclu : WinUAE n'y lit que le premier mot de chaque long mot. La position par défaut garde le bord gauche de la fenêtre standard (`HSTART35 = $200`).
 - **Vérification** : une structure de 64 pixels attachée dépasse les 1024 octets d'un bloc d'amorçage ; le bloc AGA lit donc ses données dans les secteurs suivants (`trackdisk`, `CMD_READ` par `DoIO`) avant de prendre le contrôle. Les cas éprouvent `BPLCON4` hors valeur par défaut et l'écriture 24 bits (bits forts puis LOCT) en banques 0 et 1.
 
+## ADR-026 — Oric : sprite encre/papier, attributs laissés au programme
+
+- **Décision** : les couleurs de l'Oric dépendent d'attributs série qui occupent chacun une cellule de 6 pixels ; les modéliser dans le dessin imposerait de réserver des cellules dans chaque ligne du sprite. Le mode `sw-hires` exporte donc un sprite à deux couleurs logiques (papier, encre) avec masque ; les attributs de ligne restent à la charge du programme (le programme d'exemple en place un en début de ligne). Le bit 6 des données est forcé à 1 pour qu'un octet du sprite ne devienne jamais un attribut.
+- **Vérification** : Oricutron lit ROM et configuration à côté de son exécutable ; `sprite-verify` en utilise une copie privée (`target/verify-cache/oric/`) avec la ROM Atmos extraite du jar JOric de l'utilisateur, sans modifier son installation. La cassette est produite directement par vasm (`rorg` pour l'en-tête).
+
 ## ADR-012 — Chaînes de l'interface
 
 - **Décision provisoire** : les chaînes sont en français, directement dans le code de l'application et des diagnostics. L'extraction vers un catalogue de traduction (par exemple Fluent) est inscrite dans la feuille de route. Les identifiants de code et les codes de diagnostic (`spectrum.attr.colors`…) sont stables et en anglais.

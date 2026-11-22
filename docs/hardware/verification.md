@@ -322,6 +322,37 @@ Décision : six modes `amiga-aga/hw-sprite-{16,32,64}` et
 `FMODE`), palette 24 bits. SSCAN2, SPRES ≠ `00` et positions sous-pixel ne
 sont pas exposés dans l'éditeur.
 
+### [oric-hires] Oric-1 / Atmos — sprites logiciels HIRES (jalon 4)
+
+| Point | Valeur retenue | Confiance |
+|---|---|---|
+| Écran HIRES | `$A000`–`$BF3F`, 200 lignes × 40 octets, 240×200 pixels, 6 pixels par octet ; 3 lignes de texte en `$BF68`–`$BFDF` | haute (ULA d'Oricutron, ROM, manuel) |
+| Attribut / donnée | attribut si et seulement si les bits 6 et 5 sont à 0 ; sinon donnée : bits 5–0, **bit 5 = pixel de gauche**, 1 = encre, 0 = papier | haute (vérifiée) |
+| Attributs | 0–7 encre, 16–23 papier, 8–15 jeux de caractères/double hauteur/clignotement, 24–31 mode vidéo (persistant ; `$1E` = HIRES 50 Hz) ; la cellule d'un attribut s'affiche en couleur de papier (nouvelle couleur s'il s'agit d'un papier) | haute (encre, papier vérifiés) ; moyenne (clignotement en HIRES : Oricutron seul) |
+| Inversion | bit 7 : la seule cellule s'affiche avec encre et papier `7 − c` | haute (manuel, Oricutron) |
+| Début de ligne | encre 7, papier 0 (le mode vidéo n'est pas réinitialisé) | haute (vérifiée) |
+| Passage en HIRES | écrire `$1E` en `$BFDF` (dernier octet lu par l'ULA à chaque trame), après avoir rempli `$A000`–`$BF3F` et les 3 lignes de texte | haute (ROM `$F920`, vérifié) |
+| Cassette `.tap` | `$16`×4, `$24`, `00 00`, type (`$80` code), démarrage auto (non nul, `$C7` par convention), dernière adresse **incluse** (poids fort d'abord), adresse de départ, `00`, nom terminé par `00`, données | haute (ROM, cc65, Oricutron, vérifié) |
+| Palette | 8 couleurs à composantes pures (Oricutron) | haute |
+
+Sources : manuel de l'Oric Atmos
+<https://www.defence-force.org/computing/oric/library/lib_manual_oric/files/manual_atmos.pdf>,
+Defence-Force « Oric coding part 7 »
+<https://www.defence-force.org/computing/oric/coding/part_7/index.htm>, ROM
+Atmos 1.1b désassemblée (`$EC33`, `$F920`, `$F024`, `$E8DB`), code d'Oricutron
+(`ula.c`, `tape.c`, `main.c`, `render_sw.c`) <https://github.com/pete-gordon/oricutron>,
+en-tête cassette de cc65 (`tapehdr.s`).
+
+**Correction du manuel de l'Atmos** (p. 84) : il attribue le pixel de gauche
+au bit 0 ; la ROM (`$20 >> (x mod 6)`), Oricutron et la vérification
+montrent que c'est le **bit 5**.
+
+Décision : mode `oric/sw-hires` : sprite à deux couleurs logiques (papier 0,
+encre 1) avec masque, largeur multiple de 6, position par cellules ; les
+couleurs réelles viennent des attributs de la ligne, que le programme gère
+(chaque attribut coûte une cellule). Le bit 6 des octets exportés est
+toujours à 1 et le masque conserve le bit d'inversion de l'écran.
+
 ### [atari-st] Atari ST / STE — sprites logiciels en bitplans (jalon 4)
 
 | Point | Valeur retenue | Confiance |
@@ -389,6 +420,7 @@ rapport : `target/verify/<cible>/`. Résultats du **2026-11-22** :
 | `atari-planar` + `st_draw_masked` (`atari-asm`) | Hatari 2.4.1 (machine ST, TOS 1.02 fournie par l'utilisateur) | programme GEMDOS (vasm `-Ftos`) dans le dossier `AUTO` d'une disquette FAT12 de 720 Ko générée par l'outil (TOS 1.02 ne gère pas le disque dur émulé) ; résolution et palette par XBIOS, fond de bitplans, sprite 32×16 masqué en (0, 0), (37, 21), (270, 180) en basse résolution et (0, 0), (37, 21), (590, 180) en moyenne ; capture par la console `hconsole` (`screenshot`, 640×400) | **0 pixel différent** en basse et moyenne résolution (ST) ; **STE** (machine STE, TOS 2.06 fournie par l'utilisateur, palette à niveaux impairs, comparaison RVB à ± 4) : **0 pixel différent** |
 | `next-sprites` + exemple `next-nex` | CSpect 4.5.1 sous mono (`-w1 -zxnext -nodelay -sound -tv`) | `.nex` (sjasmplus `SAVENEX`) : palette différente de la palette par défaut (8 bits) ou placée à l'offset 2 (4 bits), deux motifs, quatre sprites dont un recouvrement et un à x = 272 (bit X8) ; activation de la fenêtre puis F5 (XTest), capture 640×512 | **0 pixel différent** sur l'écran ULA 256×192, en 8 et en 4 bits |
 | `amiga-aga-sprite` (16, 32, 64 px, attaché 64) | FS-UAE 3.0.3 (A1200, Kickstart 40.063 fournie par l'utilisateur) | bloc d'amorçage chargeant la suite de la disquette (`DoIO`, `CMD_READ`) ; Copper : `FMODE` $0/$4/$C, `BPLCON4` $0011, $0033, $0022, couleurs 24 bits par `BPLCON3` (banques 0 et 1, LOCT) ; structures telles qu'exportées et mots de contrôle réécrits ; capture dans Xephyr | **0 pixel différent** (comparaison RVB ± 3) dans les quatre cas |
+| `oric-hires` + routine 6502 (`oric-asm`) | Oricutron 1.2 (git `002279f`, copie privée de l'exécutable, ROM Atmos 1.1b issue du jar JOric de l'utilisateur ; rendu logiciel) | cassette `.tap` produite par vasm `vasm6502_oldstyle` (en-tête compris), chargée par `CLOAD""` automatique : écran HIRES, attributs d'encre et de papier variables en début de ligne, sprite 18×16 masqué en trois positions ; capture dans Xephyr | **0 pixel différent** (240×200) |
 | `thomson-linear` + routine 6809 (`thomson-asm`) | dcmoto 2026.01.14 sous wine (préfixe jetable), dans un serveur **Xephyr** dédié | cartouche MEMO5/MEMO7 (vasm `vasm6809_oldstyle`) : fond des deux banques, palette et mode TO8, sprite masqué en trois positions ; dcmoto piloté **à la souris seulement** (menus Paramètres, Supports amovibles, Démarrage à froid) ; capture de l'écran Xephyr | **0 pixel différent** sur MO5, TO7/70, TO8 attributs, bitmap 4 et bitmap 16 ; **TO7 8 couleurs non vérifié** (démarrage par touche du menu) |
 | `amiga-sprite` (simple et attaché) | FS-UAE 3.0.3 (A500, Kickstart 1.3, sans mémoire lente) | bloc d'amorçage ADF (vasm 68000) : `AllocMem` Chip, liste Copper, 1 bitplan avec deux repères (mesure de l'échelle), structures en (0, 0) **telles qu'exportées** et avec mots de contrôle réécrits en (37, 21) et (250, 200) (bits H0, HSTART[8], VSTOP[8]) ; capture X11 | **0 pixel différent** sur 320×256 dans les deux modes |
 
@@ -459,6 +491,9 @@ Les sprites matériels sont implémentés depuis le jalon 4 (voir
   <https://wiki.specnext.dev/Palettes>, <https://wiki.specnext.dev/Video_Modes>.
 
 ### Oric-1 / Atmos — confiance haute
+
+Le mode HIRES est implémenté depuis le jalon 4 (voir [oric-hires]) ; les
+points ci-dessous (valeurs 32–63, inversion) y sont résolus.
 
 - HIRES 240×200 : 40 octets × 200 lignes, 6 pixels par octet.
 - Bit 7 : inversion de l'octet. Bit 6 = 1 : 6 pixels dans les bits 5–0.

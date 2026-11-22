@@ -1354,6 +1354,146 @@ fill2:  sta     ,x+
     )
 }
 
+/// Routine 6502 d'affichage masqué Oric HIRES (vasm `vasm6502_oldstyle`).
+pub const ORIC_DRAW_MASKED: &str = r#"; ---------------------------------------------------------------------------
+; oric_draw_masked : sprite HIRES masqué (format oric-hires).
+;   CPU 6502, vasm6502_oldstyle, Oric-1 / Atmos (écran HIRES en $A000).
+;   Entrée (page zéro) : $F0/$F1 = données d'une frame, $F2/$F3 = adresse
+;   écran ($A000 + 40 × ligne + cellule), $F4 = largeur en cellules de
+;   6 pixels, $F5 = hauteur. Détruit A, Y, $F0–$F9 (X préservé).
+;   Par ligne : écran = (écran AND masque) OR donnée ; le masque garde le
+;   bit 7 (inversion) de l'écran, la donnée a toujours le bit 6 à 1.
+; ---------------------------------------------------------------------------
+oric_draw_masked:
+        lda $F5
+        sta $F6                 ; compteur de lignes
+odm_row:
+        clc                     ; $F8/$F9 = données de la ligne (après les masques)
+        lda $F0
+        adc $F4
+        sta $F8
+        lda $F1
+        adc #0
+        sta $F9
+        ldy #0
+odm_cell:
+        lda ($F2),y
+        and ($F0),y             ; masque
+        ora ($F8),y             ; donnée
+        sta ($F2),y
+        iny
+        cpy $F4
+        bne odm_cell
+        clc                     ; ligne suivante des données : + 2 × largeur
+        lda $F8
+        adc $F4
+        sta $F0
+        lda $F9
+        adc #0
+        sta $F1
+        clc                     ; ligne suivante de l'écran : + 40
+        lda $F2
+        adc #40
+        sta $F2
+        lda $F3
+        adc #0
+        sta $F3
+        dec $F6
+        bne odm_row
+        rts
+"#;
+
+/// Paramètres du programme d'exemple Oric.
+pub struct OricExample<'a> {
+    /// Fichier de données (une frame `oric-hires`).
+    pub data: &'a str,
+    /// Largeur en cellules, hauteur.
+    pub cells: u8,
+    /// Hauteur.
+    pub height: u8,
+    /// Octet de fond répété sur l'écran HIRES (données : bit 6 à 1).
+    pub fill: u8,
+    /// Attributs placés au début de chaque ligne : la cellule `k` de la
+    /// ligne `y` reçoit `base_k + ((y × pas_k) mod 8)` (`base` 0 pour une
+    /// encre, 16 pour un papier).
+    pub line_attrs: &'a [(u8, u8)],
+    /// Positions (ligne, cellule).
+    pub positions: &'a [(u8, u8)],
+    /// Nom dans l'en-tête de la cassette.
+    pub name: &'a str,
+}
+
+/// Programme d'exemple Oric : fichier `.tap` produit directement par vasm
+/// (en-tête de cassette : synchronisation, code machine `$80`, démarrage
+/// automatique `$C7`, dernière adresse, adresse de départ `$0500`, nom),
+/// puis programme : `SEI`, écran HIRES rempli, attributs d'encre et de
+/// papier au début de chaque ligne (`line_attrs` : base, pas par ligne),
+/// 3 lignes de texte en papier noir, passage en HIRES (`$1E` en `$BFDF`),
+/// affichage du sprite aux positions, boucle.
+pub fn oric_example_tap(e: &OricExample<'_>) -> String {
+    let mut attrs = String::new();
+    for (k, &(base, step)) in e.line_attrs.iter().enumerate() {
+        // Pour chaque ligne y : attribut = base + ((y × step) mod 8).
+        attrs.push_str(&format!(
+            "        lda #$00               ; attributs de la cellule {k} (pointeur $A000)\n        sta $F2\n        lda #$A0\n        sta $F3\n        lda #0\n        sta $F7                 ; y × pas (mod 8)\n        ldx #200\noea{k}:  lda $F7\n        and #7\n        clc\n        adc #{base}\n        ldy #{k}\n        sta ($F2),y\n        lda $F7\n        clc\n        adc #{step}\n        sta $F7\n        clc\n        lda $F2\n        adc #40\n        sta $F2\n        lda $F3\n        adc #0\n        sta $F3\n        dex\n        bne oea{k}\n"
+        ));
+    }
+    let mut calls = String::new();
+    for &(row, cell) in e.positions {
+        let addr = 0xA000u32 + 40 * row as u32 + cell as u32;
+        calls.push_str(&format!(
+            "        lda #<sprite\n        sta $F0\n        lda #>sprite\n        sta $F1\n        lda #${:02X}\n        sta $F2\n        lda #${:02X}\n        sta $F3\n        lda #{}\n        sta $F4\n        lda #{}\n        sta $F5\n        jsr oric_draw_masked\n",
+            addr & 0xFF,
+            addr >> 8,
+            e.cells,
+            e.height
+        ));
+    }
+    format!(
+        r#"; Programme Oric (Atmos) d'exemple généré par l'éditeur de sprites rétro.
+; Assemblage : vasm6502_oldstyle -Fbin -o exemple.tap <ce fichier>.s
+; Le fichier produit est une cassette .tap complète (en-tête + code en $0500,
+; démarrage automatique après CLOAD"").
+        org $0000
+        byte $16,$16,$16,$16,$24,0,0,$80,$C7
+        byte >(fin-1),<(fin-1),>start,<start,0
+        byte "{name}",0
+        rorg $0500
+start:  sei
+        lda #$00                ; écran HIRES $A000-$BFFF rempli
+        sta $F2
+        lda #$A0
+        sta $F3
+        ldy #0
+        ldx #$20
+        lda #${fill:02X}
+oe_fill:
+        sta ($F2),y
+        iny
+        bne oe_fill
+        inc $F3
+        dex
+        bne oe_fill
+{attrs}        ldx #118                ; 3 lignes de texte : papier noir
+        lda #$10
+oe_txt: sta $BF68,x
+        dex
+        bpl oe_txt
+        lda #$1E                ; HIRES 50 Hz (attribut lu en fin de trame)
+        sta $BFDF
+{calls}oe_hang:
+        jmp oe_hang
+{routine}sprite:
+        incbin "{data}"
+fin:
+"#,
+        name = e.name,
+        fill = e.fill,
+        routine = ORIC_DRAW_MASKED,
+        data = e.data,
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

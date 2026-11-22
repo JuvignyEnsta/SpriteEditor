@@ -18,6 +18,7 @@
 //! - `atari` : `atari-planar`/`atari-asm`, Hatari (disquette `AUTO`,
 //!   console `hconsole`) ;
 //! - `next` : `next-sprites`/`next-nex`, CSpect sous mono ;
+//! - `oric` : `oric-hires`/`oric-asm`, Oricutron (copie privée, cassette) ;
 //! - `thomson` : `thomson-linear`/`thomson-asm`, dcmoto sous wine.
 //!
 //! Tous les émulateurs tournent dans un serveur Xephyr dédié
@@ -39,6 +40,7 @@ mod cpcplus;
 mod msx;
 mod msxemu;
 mod next;
+mod oric;
 mod sam;
 mod spectrum;
 mod thomson;
@@ -156,6 +158,13 @@ fn main() -> ExitCode {
             details: vec![format!("erreur : {e}")],
         }));
     }
+    if what == "oric" || what == "all" {
+        results.push(oric::run().unwrap_or_else(|e| Outcome {
+            name: "oric",
+            ok: false,
+            details: vec![format!("erreur : {e}")],
+        }));
+    }
     if what == "thomson" || what == "all" {
         results.push(thomson::run().unwrap_or_else(|e| Outcome {
             name: "thomson",
@@ -173,7 +182,7 @@ fn main() -> ExitCode {
     capture::shutdown();
     if results.is_empty() {
         eprintln!(
-            "usage : sprite-verify [spectrum|c64|cpc|cpcplus|msx1|msx2|msx2-or|sam|amiga|aga|atari|next|thomson|all]"
+            "usage : sprite-verify [spectrum|c64|cpc|cpcplus|msx1|msx2|msx2-or|sam|amiga|aga|atari|next|oric|thomson|all]"
         );
         return ExitCode::from(2);
     }

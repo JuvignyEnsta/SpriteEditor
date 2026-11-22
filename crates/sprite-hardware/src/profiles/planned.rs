@@ -144,16 +144,6 @@ pub const SAM: &[PlannedMode] = &[
 /// Planned-only machines : (id, nom, famille, modes prévus).
 pub const MACHINES: &[(&str, &str, &str, &[PlannedMode])] = &[
     (
-        "oric",
-        "Oric-1 / Atmos",
-        "Tangerine",
-        &[p(
-            "HIRES logiciel",
-            "Sprite avec masque, 8 couleurs, 2 couleurs par 6 pixels, 240×200.",
-            "Attributs série occupant une cellule : à modéliser.",
-        )],
-    ),
-    (
         "thomson-to9",
         "Thomson TO9",
         "Thomson",

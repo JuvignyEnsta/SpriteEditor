@@ -5,7 +5,8 @@
 
 use crate::model::{MachineProfile, ModeProfile};
 use crate::profiles::{
-    amiga, atari, c64, cpc, cpcplus, msx1, msx2, next, pc, planned, sam, spectrum, thomson, ti99,
+    amiga, atari, c64, cpc, cpcplus, msx1, msx2, next, oric, pc, planned, sam, spectrum, thomson,
+    ti99,
 };
 use std::sync::OnceLock;
 
@@ -63,6 +64,15 @@ const IMPLEMENTED: &[MachineProfile] = &[
         modes: next::MODES,
         planned: planned::NEXT,
         notes: "Sprites matériels ; ULA, Layer 2 et tilemap prévus.",
+    },
+    MachineProfile {
+        id: "oric",
+        name: "Oric-1 / Atmos",
+        family: "Tangerine",
+        models: &["Oric-1 48K", "Oric Atmos"],
+        modes: oric::MODES,
+        planned: &[],
+        notes: "Sprites logiciels HIRES ; couleurs par attributs série de la ligne.",
     },
     MachineProfile {
         id: "thomson-to7",
