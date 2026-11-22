@@ -10,10 +10,12 @@
 //!
 //! Les exports sont déterministes (aucune date ni valeur aléatoire).
 //!
-//! Statut « validé par émulateur » : `zx-linear` et `zx-asm` (Fuse 1.6.0),
-//! `c64-raw` (VICE 3.7.1, modes haute résolution et multicolore), vérifiés
-//! par l'outil `sprite-verify` (comparaison pixel par pixel de l'écran
-//! émulé), le 2026-11-22. Relancer `cargo run -p sprite-verify` après toute
+//! Statut « validé par émulateur » (outil `sprite-verify`, comparaison pixel
+//! par pixel de l'écran émulé, 2026-11-22) : `zx-linear` et `zx-asm`
+//! (Fuse 1.6.0), `c64-raw` (VICE 3.7.1), `cpc-linear` et `cpc-asm` (cpcec
+//! 20241224, modes 0/1/2), `cpcplus-asic` et `cpcplus-cpr` (cpcec, ×1/×2/×4),
+//! `msx1-patterns` et `msx1-rom` (msxec 20241224, MSX de 1983 ; le TI-99/4A,
+//! même VDP, n'a pas été émulé), `msx2-sprites` et `msx2-rom` (msxec, MSX2). Relancer `cargo run -p sprite-verify` après toute
 //! modification de ces encodeurs.
 
 use crate::atlas::{self, AtlasOptions};
@@ -166,9 +168,13 @@ static EXPORTERS: &[&dyn Exporter] = &[
     &SpectrumAsm,
     &C64Raw,
     &CpcLinear,
+    &CpcAsm,
     &Msx1Patterns,
+    &MSX1_ROM,
     &Msx2Sprites,
+    &MSX2_ROM,
     &CpcPlusAsic,
+    &CpcPlusCpr,
     &AmigaSprites,
     &crate::codegen::CODE_C,
     &crate::codegen::CODE_RUST,
@@ -679,7 +685,7 @@ impl Exporter for CpcLinear {
         "Amstrad CPC : octets écran linéaires (+ masque) et palette"
     }
     fn status(&self) -> ExportStatus {
-        ExportStatus::TestedByVectors
+        ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
         "Par frame : lignes consécutives, octets codés comme la mémoire écran du mode (mode 0 : \
@@ -788,7 +794,7 @@ impl Exporter for Msx1Patterns {
         "TMS9918 (MSX1, TI-99/4A) : motifs de sprites (table des générateurs)"
     }
     fn status(&self) -> ExportStatus {
-        ExportStatus::TestedByVectors
+        ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
         "Motifs concaténés : 8 octets (8×8) ou 32 octets (16×16, blocs haut-gauche, bas-gauche, \
@@ -914,6 +920,268 @@ impl Exporter for SpectrumAsm {
     }
 }
 
+/// Routine Z80 CPC d'affichage masqué + données + programme d'exemple.
+pub struct CpcAsm;
+
+impl Exporter for CpcAsm {
+    fn id(&self) -> &'static str {
+        "cpc-asm"
+    }
+    fn name(&self) -> &'static str {
+        "Amstrad CPC : routine Z80 d'affichage masqué (sjasmplus) + données + exemple"
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::EmulatorVerified
+    }
+    fn description(&self) -> &'static str {
+        "cpc_draw.asm : routines cpc_draw_masked (IX = données cpc-linear masquées d'une frame, \
+         B = hauteur, C = largeur en octets, HL = adresse écran ; écran = (écran AND masque) OR donnée, \
+         ligne suivante +&800 / +&C050) et cpc_scr_addr (D = ligne 0–199, E = colonne d'octet 0–79 → HL). \
+         Détruisent AF, BC, DE, HL, IX. Positionnement à l'octet près. Fichiers .cpcs : données masquées \
+         (toutes les frames). exemple.asm : mode, encres, affichage de la première frame, instantané \
+         exemple.sna (sjasmplus). Vérifié dans cpcec (sprite-verify)."
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        machine == "cpc" && cpc::CpcMode::from_profile(mode).is_some()
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        let mode = cpc::CpcMode::from_profile(ctx.mode.id)
+            .ok_or_else(|| FormatError::Unsupported(ctx.mode.id.into()))?;
+        let mut files = vec![OutputFile {
+            name: "cpc_draw.asm".into(),
+            bytes: crate::asm::CPC_DRAW_MASKED.as_bytes().to_vec(),
+        }];
+        let mut manifest =
+            vec!["cpc_draw.asm : routines cpc_draw_masked et cpc_scr_addr.".to_owned()];
+        let mut records = Vec::new();
+        let mut first: Option<(String, u8, u8, Vec<u8>)> = None;
+        for &sref in &ctx.sprites {
+            let sprite = ctx.project.sprite(sref)?;
+            let frames = scoped_frames(ctx.project, &[sref]);
+            let wb = sprite.size.width / mode.pixels_per_byte();
+            let len = (wb * sprite.size.height * 2) as usize;
+            let mut bytes = Vec::new();
+            for f in &frames {
+                bytes.extend(cpc::encode_frame(
+                    mode,
+                    f.frame,
+                    true,
+                    ctx.mode.transparency,
+                )?);
+            }
+            let name = format!("{}_{}.cpcs", ctx.base, sanitize(&sprite.name));
+            manifest.push(format!(
+                "{name} : « {} », {} frame(s) de {len} octets (B = {}, C = {wb})",
+                sprite.name,
+                frames.len(),
+                sprite.size.height
+            ));
+            records.push((name.clone(), offsets(frames.iter().map(|_| len))));
+            if first.is_none() {
+                let cc = ColorContext::for_sprite(ctx.mode, ctx.project, sprite);
+                let inks = cc
+                    .codes
+                    .iter()
+                    .map(|c| {
+                        sprite_hardware::profiles::cpc::GATE_ARRAY_CODES
+                            .get(c.0 as usize)
+                            .copied()
+                            .unwrap_or(0x54)
+                    })
+                    .collect();
+                first = Some((name.clone(), wb as u8, sprite.size.height as u8, inks));
+            }
+            files.push(OutputFile { name, bytes });
+        }
+        if let Some((data, wb, h, inks)) = first {
+            let mode_num = match mode {
+                cpc::CpcMode::Mode0 => 0,
+                cpc::CpcMode::Mode1 => 1,
+                cpc::CpcMode::Mode2 => 2,
+            };
+            let program = crate::asm::cpc_example_program(&crate::asm::CpcExample {
+                data: &data,
+                sna: "exemple.sna",
+                mode: mode_num,
+                inks: &inks,
+                fill: 0x00,
+                width_bytes: wb,
+                height: h,
+                positions: &[(40, 10)],
+            });
+            files.push(OutputFile {
+                name: "exemple.asm".into(),
+                bytes: program.into_bytes(),
+            });
+            manifest.push(
+                "exemple.asm : première frame en ligne 40, octet 10 ; fond à l'encre 0.".into(),
+            );
+        }
+        Ok(ExportOutput {
+            files,
+            manifest,
+            records,
+        })
+    }
+}
+
+/// Cartouche CPC Plus d'exemple (sprite ASIC 0).
+pub struct CpcPlusCpr;
+
+impl Exporter for CpcPlusCpr {
+    fn id(&self) -> &'static str {
+        "cpcplus-cpr"
+    }
+    fn name(&self) -> &'static str {
+        "CPC Plus : cartouche d'exemple (.cpr, sjasmplus) affichant le sprite ASIC 0"
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::EmulatorVerified
+    }
+    fn description(&self) -> &'static str {
+        "exemple.asm (sjasmplus → exemple.cpr) : initialise le CRTC et le mode 1, déverrouille l'ASIC, \
+         connecte ses registres (RMR2 = &B8), copie la première frame du premier sprite en &4000 et la \
+         palette des sprites en &6422, puis fixe position (X = 200 pixels mode 2, Y = 80) et agrandissement \
+         du mode. Fichiers .asp et .pal : données de l'export cpcplus-asic. Vérifié dans cpcec -m3."
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        machine == "cpc-plus"
+            && sprite_hardware::profiles::cpcplus::magnification_register(mode).is_some()
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        let mag = sprite_hardware::profiles::cpcplus::magnification_register(ctx.mode.id)
+            .ok_or_else(|| FormatError::Unsupported(ctx.mode.id.into()))?;
+        let f = scoped_frames(ctx.project, &ctx.sprites)
+            .into_iter()
+            .next()
+            .ok_or_else(|| FormatError::Unsupported("aucun sprite".into()))?;
+        let data = cpcplus::encode_sprite(f.frame)?.to_vec();
+        let cc = ColorContext::for_sprite(ctx.mode, ctx.project, f.sprite);
+        let pal = cpcplus::encode_palette(&cc.codes);
+        let (dn, pn) = (format!("{}.asp", ctx.base), format!("{}.pal", ctx.base));
+        let program = crate::asm::cpcplus_example_cpr(&dn, &pn, "exemple.cpr", 0x000, 200, 80, mag);
+        Ok(ExportOutput {
+            files: vec![
+                OutputFile {
+                    name: dn.clone(),
+                    bytes: data,
+                },
+                OutputFile {
+                    name: pn,
+                    bytes: pal,
+                },
+                OutputFile {
+                    name: "exemple.asm".into(),
+                    bytes: program.into_bytes(),
+                },
+            ],
+            manifest: vec![format!(
+                "exemple.asm : sprite « {} », frame {}, registre d'agrandissement &{mag:02X}.",
+                f.sprite.name, f.frame_index
+            )],
+            records: Vec::new(),
+        })
+    }
+}
+
+/// Cartouche MSX d'exemple (MSX1 ou MSX2) affichant toutes les frames.
+pub struct MsxRom(pub bool);
+
+impl Exporter for MsxRom {
+    fn id(&self) -> &'static str {
+        if self.0 { "msx2-rom" } else { "msx1-rom" }
+    }
+    fn name(&self) -> &'static str {
+        if self.0 {
+            "MSX2 : cartouche d'exemple (.rom, sjasmplus) affichant les sprites en mode 2"
+        } else {
+            "MSX1 : cartouche d'exemple (.rom, sjasmplus) affichant les sprites"
+        }
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::EmulatorVerified
+    }
+    fn description(&self) -> &'static str {
+        "exemple.asm (sjasmplus → exemple.rom, cartouche 16 Ko en &4000, en-tête « AB ») : programme le VDP \
+         directement (MSX1 : Graphic 1 ; MSX2 : Graphic 4 / SCREEN 5, palette V9938), copie motifs, \
+         couleurs (MSX2) et attributs, et affiche chaque frame (4 par ligne en MSX1, 8 en MSX2, 32 au plus). \
+         Données identiques aux exports msx1-patterns / msx2-sprites. Vérifié dans msxec (MSX, MSX2)."
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        if self.0 {
+            machine == "msx2" && mode == "hw-sprite-m2"
+        } else {
+            machine == "msx1" && mode == "hw-sprite"
+        }
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        let frames = scoped_frames(ctx.project, &ctx.sprites);
+        let per_line = if self.0 { 8 } else { 4 };
+        let mut pat = Vec::new();
+        let mut col = Vec::new();
+        let mut placed1 = Vec::new();
+        let mut placed2 = Vec::new();
+        for (i, f) in frames.iter().take(32).enumerate() {
+            let size = f.frame.size().width as u8;
+            let x = 8 + (i % per_line) as u8 * (size + 8);
+            let y = 8 + (i / per_line) as u8 * (size + 8);
+            let patn = (pat.len() / 8) as u8;
+            if self.0 {
+                pat.extend(msx2::encode_pattern(f.frame)?);
+                let cc = ColorContext::for_sprite(ctx.mode, ctx.project, f.sprite);
+                col.extend(msx2::encode_colors(f.frame, &cc.codes)?);
+                placed2.push((x, y, patn));
+            } else {
+                pat.extend(msx1::encode_pattern(f.frame)?);
+                let cc = ColorContext::for_sprite(ctx.mode, ctx.project, f.sprite);
+                placed1.push((x, y, patn, cc.codes.get(1).map_or(15, |c| c.0) as u8));
+            }
+        }
+        let size16 = frames.first().is_some_and(|f| f.frame.size().width == 16);
+        let pn = format!("{}.pat", ctx.base);
+        let mut files = vec![OutputFile {
+            name: pn.clone(),
+            bytes: pat,
+        }];
+        let program = if self.0 {
+            let cn = format!("{}.col", ctx.base);
+            let paln = format!("{}.pal", ctx.base);
+            let cc = frames
+                .first()
+                .map(|f| ColorContext::for_sprite(ctx.mode, ctx.project, f.sprite))
+                .ok_or_else(|| FormatError::Unsupported("aucun sprite".into()))?;
+            files.push(OutputFile {
+                name: cn.clone(),
+                bytes: col,
+            });
+            files.push(OutputFile {
+                name: paln.clone(),
+                bytes: msx2::encode_palette(&cc.codes),
+            });
+            crate::asm::msx2_example_rom(&pn, &cn, &paln, "exemple.rom", 1, &placed2)
+        } else {
+            crate::asm::msx1_example_rom(&pn, "exemple.rom", size16, 1, &placed1)
+        };
+        files.push(OutputFile {
+            name: "exemple.asm".into(),
+            bytes: program.into_bytes(),
+        });
+        let shown = frames.len().min(32);
+        Ok(ExportOutput {
+            files,
+            manifest: vec![format!(
+                "exemple.asm : {shown} frame(s) affichée(s) ({per_line} par ligne)."
+            )],
+            records: Vec::new(),
+        })
+    }
+}
+
+/// Cartouche MSX1.
+pub static MSX1_ROM: MsxRom = MsxRom(false);
+/// Cartouche MSX2.
+pub static MSX2_ROM: MsxRom = MsxRom(true);
+
 // ---------------------------------------------------------------------------
 // MSX2
 // ---------------------------------------------------------------------------
@@ -929,7 +1197,7 @@ impl Exporter for Msx2Sprites {
         "MSX2 : sprites mode 2 (motifs, couleurs par ligne, palette V9938)"
     }
     fn status(&self) -> ExportStatus {
-        ExportStatus::TestedByVectors
+        ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
         "Fichier .pat : motifs comme le TMS9918 (8 ou 32 octets, blocs HG, BG, HD, BD). Fichier .col : \
@@ -1016,7 +1284,7 @@ impl Exporter for CpcPlusAsic {
         "CPC Plus : sprites ASIC (256 octets) et palette des sprites"
     }
     fn status(&self) -> ExportStatus {
-        ExportStatus::TestedByVectors
+        ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
         "Fichier .asp : 256 octets par frame, un pixel par octet (quartet bas), 16 octets par ligne, à \
@@ -1233,6 +1501,41 @@ mod tests {
         );
         assert!(dir.join("exemple.sna").exists());
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn example_programs_assemble() {
+        if std::process::Command::new("sjasmplus")
+            .arg("--version")
+            .output()
+            .is_err()
+        {
+            eprintln!("sjasmplus absent : assemblage non vérifié");
+            return;
+        }
+        for (machine, mode, id, out) in [
+            ("cpc", "sw-mode0", "cpc-asm", "exemple.sna"),
+            ("cpc-plus", "hw-sprite-x2", "cpcplus-cpr", "exemple.cpr"),
+            ("msx1", "hw-sprite", "msx1-rom", "exemple.rom"),
+            ("msx2", "hw-sprite-m2", "msx2-rom", "exemple.rom"),
+        ] {
+            let p = project(machine, mode);
+            let files = run_export(&p, id, &ExportScope::Project).unwrap();
+            let dir = std::env::temp_dir().join(format!("ex-{id}-{}", std::process::id()));
+            write_outputs(&dir, &files).unwrap();
+            let r = std::process::Command::new("sjasmplus")
+                .args(["--nologo", "exemple.asm"])
+                .current_dir(&dir)
+                .output()
+                .unwrap();
+            assert!(
+                r.status.success(),
+                "{id}: {}",
+                String::from_utf8_lossy(&r.stdout)
+            );
+            assert!(dir.join(out).exists(), "{id}");
+            std::fs::remove_dir_all(&dir).unwrap();
+        }
     }
 
     #[test]

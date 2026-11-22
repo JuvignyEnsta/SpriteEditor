@@ -19,6 +19,10 @@
 //! demandées réussissent.
 
 mod c64;
+mod capture;
+mod cpc;
+mod cpcplus;
+mod msx;
 mod spectrum;
 
 use std::path::{Path, PathBuf};
@@ -64,6 +68,34 @@ fn main() -> ExitCode {
             details: vec![format!("erreur : {e}")],
         }));
     }
+    if what == "cpc" || what == "all" {
+        results.push(cpc::run().unwrap_or_else(|e| Outcome {
+            name: "cpc",
+            ok: false,
+            details: vec![format!("erreur : {e}")],
+        }));
+    }
+    if what == "cpcplus" || what == "all" {
+        results.push(cpcplus::run().unwrap_or_else(|e| Outcome {
+            name: "cpcplus",
+            ok: false,
+            details: vec![format!("erreur : {e}")],
+        }));
+    }
+    if what == "msx1" || what == "all" {
+        results.push(msx::run().unwrap_or_else(|e| Outcome {
+            name: "msx1",
+            ok: false,
+            details: vec![format!("erreur : {e}")],
+        }));
+    }
+    if what == "msx2" || what == "all" {
+        results.push(msx::msx2::run().unwrap_or_else(|e| Outcome {
+            name: "msx2",
+            ok: false,
+            details: vec![format!("erreur : {e}")],
+        }));
+    }
     if what == "c64" || what == "all" {
         results.push(c64::run().unwrap_or_else(|e| Outcome {
             name: "c64",
@@ -72,7 +104,7 @@ fn main() -> ExitCode {
         }));
     }
     if results.is_empty() {
-        eprintln!("usage : sprite-verify [spectrum|c64|all]");
+        eprintln!("usage : sprite-verify [spectrum|c64|cpc|cpcplus|msx1|msx2|all]");
         return ExitCode::from(2);
     }
     let mut ok = true;

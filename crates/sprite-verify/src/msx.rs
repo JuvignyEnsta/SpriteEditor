@@ -1,0 +1,395 @@
+//! Vérification MSX1 (TMS9918) : `msx1-patterns` dans l'émulateur
+//! **msxec** (modèle MSX de 1983, `-m0`).
+//!
+//! Une cartouche d'exemple (sjasmplus) programme le VDP en Graphic 1,
+//! sprites 16×16, copie les motifs exportés et place trois sprites de deux
+//! couleurs, dont deux qui se chevauchent (le sprite de plus petit numéro
+//! est devant). La fenêtre (zoom 100 %) contient l'écran 256×192 agrandi ×2
+//! à partir de (64, 48).
+
+use crate::capture::run_and_capture;
+use crate::cpc::find_cpcec;
+use crate::{Outcome, work_dir};
+use sprite_core::{HwColor, Ink, Project, Rgba8, Size, Sprite, SpriteRef, Transparency};
+use sprite_formats::asm::{MsxSprite, msx1_example_rom};
+use sprite_formats::export::{ExportScope, run_export};
+use sprite_formats::native::msx1::decode_pattern;
+use sprite_formats::png_io::decode_png;
+use sprite_hardware::find_mode;
+use sprite_hardware::model::default_palette;
+use sprite_hardware::profiles::msx1::PALETTE;
+use std::process::Command;
+
+const ORIGIN: (u32, u32) = (64, 48);
+const BACKDROP: u8 = 4;
+const COLOURS: [u32; 2] = [8, 3]; // rouge moyen, vert clair
+
+/// Projet de test : deux sprites 16×16 de couleurs propres différentes.
+pub fn test_project() -> Result<Project, String> {
+    let (_, mode) = find_mode("msx1", "hw-sprite").ok_or("profil absent")?;
+    let mut p = Project::new(
+        "verif-msx1",
+        "msx1",
+        "hw-sprite",
+        default_palette(mode),
+        Size::new(16, 16),
+        0,
+    )
+    .map_err(|e| e.to_string())?;
+    let mut b = Sprite::new("b", Size::new(16, 16), 0).map_err(|e| e.to_string())?;
+    b.id = p.next_sprite_id();
+    p.sheets[0].sprites.push(b);
+    for (i, colour) in COLOURS.iter().enumerate() {
+        let s = &mut p.sheets[0].sprites[i];
+        s.own_colors.insert(1, HwColor(*colour));
+        let f = &mut s.animations[0].frames[0];
+        for pt in Size::new(16, 16).rect().points() {
+            let on = if i == 0 {
+                (pt.x * pt.y + pt.x) % 3 != 0
+            } else {
+                (pt.x + 2 * pt.y) % 4 < 2
+            };
+            if on {
+                f.paint(pt, Ink::Color(1), Transparency::Index(0));
+            }
+        }
+    }
+    Ok(p)
+}
+
+fn classify(c: Rgba8, candidates: &[u32]) -> u32 {
+    candidates
+        .iter()
+        .copied()
+        .min_by_key(|&k| PALETTE[k as usize].rgb.distance2(c))
+        .unwrap_or(0)
+}
+
+/// Exécute la vérification MSX1.
+pub fn run() -> Result<Outcome, String> {
+    let msxec = find_cpcec("msxec")
+        .ok_or("msxec introuvable (variable MSXEC ou ~/Logiciels/cpcec/msxec)")?;
+    if !crate::has("sjasmplus") {
+        return Err("outil manquant : sjasmplus".into());
+    }
+    let dir = work_dir("msx1")?;
+    let project = test_project()?;
+    let files =
+        run_export(&project, "msx1-patterns", &ExportScope::Project).map_err(|e| e.to_string())?;
+    let pat = &files
+        .iter()
+        .find(|f| f.name.ends_with(".pat"))
+        .ok_or("pas de .pat")?
+        .bytes;
+    std::fs::write(dir.join("motifs.pat"), pat).map_err(|e| e.to_string())?;
+    // Sprites : (x, y, motif, couleur) ; le premier est devant.
+    let sprites: Vec<MsxSprite> = vec![
+        (40, 30, 0, COLOURS[0] as u8),
+        (48, 38, 4, COLOURS[1] as u8),
+        (180, 120, 0, COLOURS[1] as u8),
+    ];
+    std::fs::write(
+        dir.join("verif.asm"),
+        msx1_example_rom("motifs.pat", "verif.rom", true, BACKDROP, &sprites),
+    )
+    .map_err(|e| e.to_string())?;
+    let out = Command::new("sjasmplus")
+        .args(["--nologo", "verif.asm"])
+        .current_dir(&dir)
+        .output()
+        .map_err(|e| e.to_string())?;
+    if !out.status.success() {
+        return Err(format!(
+            "sjasmplus : {}",
+            String::from_utf8_lossy(&out.stdout)
+        ));
+    }
+    // Écran attendu : fond R7, sprites du dernier au premier (le premier devant).
+    let mut screen = vec![BACKDROP as u32; 256 * 192];
+    for &(x, y, patn, col) in sprites.iter().rev() {
+        let start = patn as usize * 8;
+        let (size, bits) = decode_pattern(&pat[start..start + 32]).map_err(|e| e.to_string())?;
+        for p in size.rect().points() {
+            if bits[(p.y as u32 * size.width + p.x as u32) as usize] == 1 {
+                let (sx, sy) = (x as i32 + p.x, y as i32 + p.y);
+                if (0..256).contains(&sx) && (0..192).contains(&sy) {
+                    screen[(sy * 256 + sx) as usize] = col as u32;
+                }
+            }
+        }
+    }
+    // Contrôle « dessin = motif exporté » pour le premier sprite.
+    let frame = project
+        .frame(SpriteRef::new(0, 0).anim(0).frame(0))
+        .map_err(|e| e.to_string())?;
+    let mut drawing = 0;
+    for p in Size::new(16, 16).rect().points() {
+        let opaque = frame.is_opaque(p, Transparency::Index(0));
+        let shown = screen[((30 + p.y) * 256 + 40 + p.x) as usize] == COLOURS[0];
+        if opaque != shown {
+            drawing += 1;
+        }
+    }
+    let cap = dir.join("capture-msxec.png");
+    let mut cmd = Command::new(&msxec);
+    cmd.args(["-m0", "-O", "-S", "-+"])
+        .arg(dir.join("verif.rom"));
+    if let Some(parent) = msxec.parent() {
+        cmd.current_dir(parent);
+    }
+    run_and_capture(&mut cmd, "msxec", 6, &cap)?;
+    let img =
+        decode_png(&std::fs::read(&cap).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+    let candidates = [BACKDROP as u32, COLOURS[0], COLOURS[1]];
+    let mut mismatches = 0;
+    let mut first = None;
+    for y in 0..192u32 {
+        for x in 0..256u32 {
+            let want = screen[(y * 256 + x) as usize];
+            let got = img
+                .get(ORIGIN.0 + x * 2 + 1, ORIGIN.1 + y * 2)
+                .map(|c| classify(c, &candidates));
+            if got != Some(want) {
+                mismatches += 1;
+                first.get_or_insert((x, y, want, got));
+            }
+        }
+    }
+    let mut details = vec![
+        format!("émulateur : {} (-m0, MSX 1983)", msxec.display()),
+        format!("3 sprites 16×16 (x, y, motif, couleur) : {sprites:?} ; fond {BACKDROP}"),
+        format!("contrôle dessin ↔ motif exporté : {drawing} écart(s)"),
+        format!("écran msxec ↔ attendu (256×192) : {mismatches} pixel(s) différent(s)"),
+        format!("fichiers : {}", dir.display()),
+    ];
+    if let Some(f) = first {
+        details.push(format!("premier écart (x, y, attendu, capturé) : {f:?}"));
+    }
+    Ok(Outcome {
+        name: "msx1",
+        ok: mismatches == 0 && drawing == 0,
+        details,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn test_project_is_compliant() {
+        let p = super::test_project().unwrap();
+        assert!(!sprite_hardware::validate::validate_project(&p).has_errors());
+    }
+}
+
+/// Vérification MSX2 (V9938, sprites mode 2) : `msx2-sprites` dans msxec
+/// (`-m1`), cartouche en Graphic 4 (SCREEN 5, 192 lignes).
+pub mod msx2 {
+    use crate::capture::run_and_capture;
+    use crate::cpc::find_cpcec;
+    use crate::{Outcome, work_dir};
+    use sprite_core::{HwColor, Ink, Project, Rgba8, Size, Sprite, SpriteRef, Transparency};
+    use sprite_formats::asm::msx2_example_rom;
+    use sprite_formats::export::{ExportScope, run_export};
+    use sprite_formats::native::msx2::decode;
+    use sprite_formats::png_io::decode_png;
+    use sprite_hardware::model::{PhysicalPalette, default_palette};
+    use sprite_hardware::{ColorContext, find_mode};
+    use std::process::Command;
+
+    const ORIGIN: (u32, u32) = (64, 48);
+    const BACKDROP: u8 = 4;
+
+    /// Projet de test : deux sprites 16×16, une couleur différente par ligne.
+    pub fn test_project() -> Result<Project, String> {
+        let (_, mode) = find_mode("msx2", "hw-sprite-m2").ok_or("profil absent")?;
+        let mut p = Project::new(
+            "verif-msx2",
+            "msx2",
+            "hw-sprite-m2",
+            default_palette(mode),
+            Size::new(16, 16),
+            0,
+        )
+        .map_err(|e| e.to_string())?;
+        // Entrées personnalisées pour tester l'écriture de la palette.
+        p.palettes[0].entries[13] = HwColor(7 << 6 | 2 << 3);
+        p.palettes[0].entries[14] = HwColor(1 << 6 | 7 << 3 | 6);
+        let mut b = Sprite::new("b", Size::new(16, 16), 0).map_err(|e| e.to_string())?;
+        b.id = p.next_sprite_id();
+        p.sheets[0].sprites.push(b);
+        for i in 0..2usize {
+            let f = &mut p.sheets[0].sprites[i].animations[0].frames[0];
+            for pt in Size::new(16, 16).rect().points() {
+                let colour = if i == 0 {
+                    2 + (pt.y as u32 % 13)
+                } else {
+                    15 - (pt.y as u32 % 6)
+                };
+                if (pt.x * 3 + pt.y + i as i32) % 4 != 0 {
+                    f.paint(pt, Ink::Color(colour), Transparency::Index(0));
+                }
+            }
+        }
+        Ok(p)
+    }
+
+    /// Exécute la vérification MSX2.
+    pub fn run() -> Result<Outcome, String> {
+        let msxec = find_cpcec("msxec").ok_or("msxec introuvable")?;
+        if !crate::has("sjasmplus") {
+            return Err("outil manquant : sjasmplus".into());
+        }
+        let dir = work_dir("msx2")?;
+        let project = test_project()?;
+        let (_, mode) = find_mode("msx2", "hw-sprite-m2").ok_or("profil absent")?;
+        let files = run_export(&project, "msx2-sprites", &ExportScope::Project)
+            .map_err(|e| e.to_string())?;
+        let get = |ext: &str| {
+            files
+                .iter()
+                .find(|f| f.name.ends_with(ext))
+                .map(|f| f.bytes.clone())
+                .ok_or(format!("pas de {ext}"))
+        };
+        let (pat, col, pal) = (get(".pat")?, get(".col")?, get(".pal")?);
+        for (n, b) in [("s.pat", &pat), ("s.col", &col), ("s.pal", &pal)] {
+            std::fs::write(dir.join(n), b).map_err(|e| e.to_string())?;
+        }
+        // (x, y, numéro de motif) : sprite 0, sprite 1 qui le chevauche, sprite 0 à nouveau.
+        let placed: [(u8, u8, u8, usize); 3] = [(40, 30, 0, 0), (48, 38, 4, 1), (180, 120, 0, 0)];
+        let sprites: Vec<(u8, u8, u8)> = placed.iter().map(|&(x, y, p, _)| (x, y, p)).collect();
+        // La table de couleurs suit l'ordre des plans : on la reconstruit.
+        let mut col_planes = Vec::new();
+        for &(_, _, _, src) in &placed {
+            col_planes.extend_from_slice(&col[src * 16..src * 16 + 16]);
+        }
+        std::fs::write(dir.join("s-plans.col"), &col_planes).map_err(|e| e.to_string())?;
+        std::fs::write(
+            dir.join("verif.asm"),
+            msx2_example_rom(
+                "s.pat",
+                "s-plans.col",
+                "s.pal",
+                "verif.rom",
+                BACKDROP,
+                &sprites,
+            ),
+        )
+        .map_err(|e| e.to_string())?;
+        let out = Command::new("sjasmplus")
+            .args(["--nologo", "verif.asm"])
+            .current_dir(&dir)
+            .output()
+            .map_err(|e| e.to_string())?;
+        if !out.status.success() {
+            return Err(format!(
+                "sjasmplus : {}",
+                String::from_utf8_lossy(&out.stdout)
+            ));
+        }
+        let ctx = ColorContext::for_sprite(mode, &project, &project.sheets[0].sprites[0]);
+        let phys = PhysicalPalette::Rgb {
+            r_bits: 3,
+            g_bits: 3,
+            b_bits: 3,
+        };
+        let rgb = |idx: u32| {
+            ctx.codes
+                .get(idx as usize)
+                .and_then(|c| phys.to_rgba(*c))
+                .unwrap_or(Rgba8::BLACK)
+        };
+        // Écran attendu (index de palette).
+        let mut screen = vec![BACKDROP as u32; 256 * 192];
+        for (plane, &(x, y, patn, _)) in placed.iter().enumerate().rev() {
+            let start = patn as usize * 8;
+            let colours: [u8; 16] = col_planes[plane * 16..plane * 16 + 16]
+                .try_into()
+                .map_err(|_| "couleurs")?;
+            let idx = decode(&pat[start..start + 32], &colours).map_err(|e| e.to_string())?;
+            for (i, &v) in idx.iter().enumerate() {
+                let (px, py) = ((i % 16) as u32, (i / 16) as u32);
+                if v != 0 {
+                    let (sx, sy) = (x as u32 + px, y as u32 + py);
+                    if sx < 256 && sy < 192 {
+                        screen[(sy * 256 + sx) as usize] = v;
+                    }
+                }
+            }
+        }
+        // Contrôle « dessin = données » pour le sprite 0 en (40, 30).
+        let frame = project
+            .frame(SpriteRef::new(0, 0).anim(0).frame(0))
+            .map_err(|e| e.to_string())?;
+        let mut drawing = 0;
+        for p in Size::new(16, 16).rect().points() {
+            // Pixels opaques seulement : le sprite 1 est visible à travers les
+            // pixels transparents du sprite 0.
+            if frame.is_opaque(p, Transparency::Index(0))
+                && screen[((30 + p.y) * 256 + 40 + p.x) as usize]
+                    != frame.pixels.get(p).unwrap_or(0)
+            {
+                drawing += 1;
+            }
+        }
+        let cap = dir.join("capture-msxec-msx2.png");
+        let mut cmd = Command::new(&msxec);
+        cmd.args(["-m1", "-O", "-S", "-+"])
+            .arg(dir.join("verif.rom"));
+        if let Some(parent) = msxec.parent() {
+            cmd.current_dir(parent);
+        }
+        run_and_capture(&mut cmd, "msxec", 7, &cap)?;
+        let img = decode_png(&std::fs::read(&cap).map_err(|e| e.to_string())?)
+            .map_err(|e| e.to_string())?;
+        let mut used: Vec<u32> = screen.clone();
+        used.sort_unstable();
+        used.dedup();
+        let classify = |c: Rgba8| {
+            used.iter()
+                .copied()
+                .min_by_key(|&k| rgb(k).distance2(c))
+                .unwrap_or(0)
+        };
+        let mut mismatches = 0;
+        let mut first = None;
+        for y in 0..192u32 {
+            for x in 0..256u32 {
+                let want = screen[(y * 256 + x) as usize];
+                let got = img
+                    .get(ORIGIN.0 + x * 2 + 1, ORIGIN.1 + y * 2)
+                    .map(classify);
+                if got.map(rgb) != Some(rgb(want)) {
+                    mismatches += 1;
+                    first.get_or_insert((x, y, want, got));
+                }
+            }
+        }
+        let mut details = vec![
+            format!("émulateur : {} (-m1, MSX2)", msxec.display()),
+            format!(
+                "3 sprites mode 2 (x, y, motif) : {sprites:?} ; une couleur par ligne, palette personnalisée"
+            ),
+            format!("contrôle dessin ↔ données exportées : {drawing} écart(s)"),
+            format!("écran msxec ↔ attendu (256×192) : {mismatches} pixel(s) différent(s)"),
+            format!("fichiers : {}", dir.display()),
+        ];
+        if let Some(f) = first {
+            details.push(format!("premier écart (x, y, attendu, capturé) : {f:?}"));
+        }
+        Ok(Outcome {
+            name: "msx2",
+            ok: mismatches == 0 && drawing == 0,
+            details,
+        })
+    }
+
+    #[cfg(test)]
+    mod tests {
+        #[test]
+        fn test_project_is_compliant() {
+            let p = super::test_project().unwrap();
+            assert!(!sprite_hardware::validate::validate_project(&p).has_errors());
+        }
+    }
+}

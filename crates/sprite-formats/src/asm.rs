@@ -194,10 +194,569 @@ sprite:
     )
 }
 
+/// Source sjasmplus de la routine CPC `cpc_draw_masked` et de son
+/// sous-programme `cpc_scr_addr`.
+///
+/// - **CPU** : Z80. **Assembleur** : sjasmplus 1.21. **Machine** : Amstrad
+///   CPC 464/664/6128 (et Plus), écran standard en `&C000` (80 octets par
+///   ligne, lignes d'une rangée de caractères espacées de `&800`).
+/// - **Format** : export `cpc-linear` *masqué* d'une frame (masque puis
+///   donnée pour chaque octet, lignes consécutives), identique dans les modes
+///   0, 1 et 2.
+/// - **`cpc_scr_addr`** : `D` = ligne 0–199, `E` = colonne d'octet 0–79 →
+///   `HL` = adresse écran ; détruit `AF`, `BC`.
+/// - **`cpc_draw_masked`** : `IX` = données, `B` = hauteur, `C` = largeur en
+///   octets, `HL` = adresse écran du coin supérieur gauche ; effet `écran =
+///   (écran AND masque) OR donnée` ; passage à la ligne suivante par `+&800`
+///   (et `+&C050` en fin de rangée de caractères). Détruit `AF`, `BC`, `DE`,
+///   `HL`, `IX`. Pile : 6 octets au plus.
+/// - **Positionnement** : à l'octet près horizontalement (2, 4 ou 8 pixels
+///   selon le mode), à la ligne près verticalement. Aucun découpage.
+pub const CPC_DRAW_MASKED: &str = r#"; ---------------------------------------------------------------------------
+; cpc_draw_masked : affiche un sprite masqué au format cpc-linear.
+;   CPU Z80, assembleur sjasmplus, Amstrad CPC (écran en &C000).
+;   Entrée : IX = données (masque, donnée, ...)
+;            B  = hauteur (lignes)     C = largeur (octets)
+;            HL = adresse écran du coin supérieur gauche (voir cpc_scr_addr)
+;   Écran : (écran AND masque) OR donnée.
+;   Détruit : AF, BC, DE, HL, IX.
+; ---------------------------------------------------------------------------
+cpc_draw_masked:
+.ligne:
+        push bc
+        push hl
+        ld b, c
+.octet:
+        ld a, (hl)
+        and (ix+0)              ; masque : 1 = conserver l'écran
+        or (ix+1)               ; donnée codée comme la mémoire écran
+        ld (hl), a
+        inc ix
+        inc ix
+        inc hl
+        djnz .octet
+        pop hl
+        ld a, h                 ; ligne suivante : +&800
+        add a, 8
+        ld h, a
+        jr nc, .suite
+        ld de, 0xC050           ; fin de rangée : -&4000 + &50 + &C000
+        add hl, de
+.suite:
+        pop bc
+        djnz .ligne
+        ret
+
+; ---------------------------------------------------------------------------
+; cpc_scr_addr : HL = &C000 + (D / 8) * 80 + (D % 8) * &800 + E
+;   D = ligne 0-199, E = colonne d'octet 0-79. Détruit : AF, BC.
+; ---------------------------------------------------------------------------
+cpc_scr_addr:
+        ld a, d
+        and 0xF8                ; (D / 8) * 8
+        ld l, a
+        ld h, 0
+        add hl, hl              ; (D / 8) * 16
+        ld b, h
+        ld c, l
+        add hl, hl
+        add hl, hl              ; (D / 8) * 64
+        add hl, bc              ; (D / 8) * 80
+        ld a, d
+        and 7
+        add a, a
+        add a, a
+        add a, a                ; (D % 8) * 8
+        or 0xC0
+        add a, h
+        ld h, a
+        ld a, l
+        add a, e
+        ld l, a
+        ret nc
+        inc h
+        ret
+"#;
+
+/// Paramètres du programme d'exemple CPC.
+#[derive(Debug, Clone)]
+pub struct CpcExample<'a> {
+    /// Fichier binaire `cpc-linear` masqué (une frame).
+    pub data: &'a str,
+    /// Instantané produit.
+    pub sna: &'a str,
+    /// Mode écran 0, 1 ou 2.
+    pub mode: u8,
+    /// Codes Gate Array (`&40 + n`) des encres 0, 1, …
+    pub inks: &'a [u8],
+    /// Octet de remplissage du fond.
+    pub fill: u8,
+    /// Largeur du sprite en octets.
+    pub width_bytes: u8,
+    /// Hauteur en lignes.
+    pub height: u8,
+    /// Positions (ligne, colonne d'octet).
+    pub positions: &'a [(u8, u8)],
+}
+
+/// Programme d'exemple CPC : mode et encres, fond uniforme, puis affichage
+/// du sprite aux positions demandées ; produit un instantané `.sna`
+/// (sjasmplus `SAVECPCSNA`).
+pub fn cpc_example_program(e: &CpcExample<'_>) -> String {
+    let CpcExample {
+        data,
+        sna,
+        mode,
+        inks,
+        fill,
+        width_bytes,
+        height,
+        positions,
+    } = e.clone();
+    let mut palette = String::new();
+    for (pen, code) in inks.iter().enumerate() {
+        palette.push_str(&format!(
+            "        ld bc, 0x7F{pen:02X}\n        out (c), c\n        ld a, 0x{code:02X}\n        out (c), a\n"
+        ));
+    }
+    let mut calls = String::new();
+    for &(y, col) in positions {
+        calls.push_str(&format!(
+            "        ld d, {y}\n        ld e, {col}\n        call cpc_scr_addr\n        ld ix, sprite\n        ld b, {height}\n        ld c, {width_bytes}\n        call cpc_draw_masked\n"
+        ));
+    }
+    let ga_mode = 0x8C | (mode & 3);
+    format!(
+        r#"; Programme d'exemple généré par l'éditeur de sprites rétro.
+; Assemblage : sjasmplus <ce fichier>.asm  -> {sna}
+        DEVICE AMSTRADCPC6128
+        ORG 0x4000
+start:
+        di
+        ld sp, 0x3FF0
+        ld bc, 0x7F{ga_mode:02X}         ; mode {mode}, ROM désactivées
+        out (c), c
+        ld bc, 0x7F10           ; bordure noire
+        out (c), c
+        ld a, 0x54
+        out (c), a
+{palette}        ld hl, 0xC000           ; fond uniforme
+        ld de, 0xC001
+        ld bc, 0x3FFF
+        ld (hl), 0x{fill:02X}
+        ldir
+{calls}.boucle:
+        jr .boucle
+
+{routine}
+sprite:
+        INCBIN "{data}"
+
+        SAVECPCSNA "{sna}", start
+"#,
+        routine = CPC_DRAW_MASKED
+    )
+}
+
+/// Sprite placé par le programme d'exemple MSX : (x, y écran, numéro de
+/// motif, couleur 1–15).
+pub type MsxSprite = (u8, u8, u8, u8);
+
+/// Cartouche MSX1 d'exemple (16 Ko en `&4000`, en-tête « AB ») : programme
+/// le VDP TMS9918 en mode Graphic 1 (registres R0–R7), efface la VRAM,
+/// copie les motifs de sprites en `&3800` puis la table d'attributs en
+/// `&1B00` (Y écrit = ligne − 1, terminée par `&D0`). Taille 16×16 si
+/// `size16`. Produit `rom` (sjasmplus `OUTPUT`).
+pub fn msx1_example_rom(
+    data: &str,
+    rom: &str,
+    size16: bool,
+    backdrop: u8,
+    sprites: &[MsxSprite],
+) -> String {
+    let r1 = if size16 { 0xC2 } else { 0xC0 };
+    let mut attrs = String::new();
+    for &(x, y, pat, col) in sprites {
+        attrs.push_str(&format!(
+            "        db {}, {x}, {pat}, {}\n",
+            y.wrapping_sub(1),
+            col & 0x0F
+        ));
+    }
+    format!(
+        r#"; Cartouche MSX1 d'exemple générée par l'éditeur de sprites rétro.
+; CPU Z80, assembleur sjasmplus ; VDP TMS9918 (ports &98 données, &99 contrôle).
+; Assemblage : sjasmplus <ce fichier>.asm  -> {rom}
+        OUTPUT "{rom}"
+        ORG 0x4000
+        db "AB"
+        dw init
+        ds 12, 0
+init:
+        di
+        ld hl, registres
+        ld b, 8
+        ld c, 0x80
+.reg:   ld a, (hl)              ; valeur, puis &80 + numéro de registre
+        out (0x99), a
+        ld a, c
+        out (0x99), a
+        inc hl
+        inc c
+        djnz .reg
+        ld de, 0x0000           ; VRAM entièrement à 0 (fond = couleur R7)
+        call vram_ecriture
+        ld bc, 0x4000
+.efface:
+        xor a
+        out (0x98), a
+        dec bc
+        ld a, b
+        or c
+        jr nz, .efface
+        ld de, 0x3800           ; générateur de motifs de sprites
+        call vram_ecriture
+        ld hl, motifs
+        ld bc, motifs_fin - motifs
+        call vram_copie
+        ld de, 0x1B00           ; table d'attributs des sprites
+        call vram_ecriture
+        ld hl, attributs
+        ld bc, attributs_fin - attributs
+        call vram_copie
+.boucle:
+        jr .boucle
+
+; vram_ecriture : adresse d'écriture VRAM = DE (14 bits). Détruit AF.
+vram_ecriture:
+        ld a, e
+        out (0x99), a
+        ld a, d
+        and 0x3F
+        or 0x40
+        out (0x99), a
+        ret
+
+; vram_copie : copie BC octets depuis HL vers le port de données. Détruit AF, BC, HL.
+vram_copie:
+        ld a, (hl)
+        out (0x98), a
+        inc hl
+        dec bc
+        ld a, b
+        or c
+        jr nz, vram_copie
+        ret
+
+registres:
+        db 0x00, 0x{r1:02X}, 0x06, 0x80, 0x00, 0x36, 0x07, 0x{backdrop:02X}
+attributs:
+{attrs}        db 0xD0
+attributs_fin:
+motifs:
+        INCBIN "{data}"
+motifs_fin:
+        BLOCK 0x8000-$, 0
+"#
+    )
+}
+
+/// Cartouche CPC Plus / GX4000 d'exemple (`.cpr`, sjasmplus `SAVECPR`) :
+/// initialise le CRTC (valeurs standard 50 Hz), le mode 1, déverrouille
+/// l'ASIC (séquence de 17 octets sur `&BCxx`), connecte ses registres en
+/// `&4000` (RMR2 = `&B8`), copie les données du sprite 0 (export
+/// `cpcplus-asic`, 256 octets) et la palette des sprites (30 octets en
+/// `&6422`), fixe l'encre 0 et la bordure (`background`, code `0xRGB`), puis
+/// la position (`x`, `y`) et le registre d'agrandissement `mag` (écrit en
+/// dernier).
+pub fn cpcplus_example_cpr(
+    data: &str,
+    palette: &str,
+    cpr: &str,
+    background: u16,
+    x: u16,
+    y: u16,
+    mag: u8,
+) -> String {
+    let (rb, g) = (
+        ((background >> 8) & 0xF) << 4 | (background & 0xF),
+        (background >> 4) & 0xF,
+    );
+    format!(
+        r#"; Cartouche CPC Plus d'exemple générée par l'éditeur de sprites rétro.
+; CPU Z80, assembleur sjasmplus ; ASIC du CPC Plus / GX4000.
+; Assemblage : sjasmplus <ce fichier>.asm  -> {cpr}
+        DEVICE AMSTRADCPCPLUS
+        ORG 0x0000
+start:
+        di
+        im 1
+        ld sp, 0xBFF0
+        ld hl, crtc             ; registres 0 à 13 du CRTC
+        ld bc, 0xBC00
+        ld e, 0
+.crtc:  out (c), e              ; &BCxx : sélection du registre
+        inc b
+        ld a, (hl)
+        out (c), a              ; &BDxx : valeur
+        dec b
+        inc hl
+        inc e
+        ld a, e
+        cp 14
+        jr nz, .crtc
+        ld bc, 0x7F00
+        ld a, 0x89              ; mode 1, ROM haute coupée, ROM basse (cartouche) active
+        out (c), a
+        ld hl, deverrouillage   ; séquence de déverrouillage de l'ASIC
+        ld b, 0xBC
+        ld e, 17
+.dev:   ld a, (hl)
+        out (c), a
+        inc hl
+        dec e
+        jr nz, .dev
+        ld bc, 0x7F00
+        ld a, 0xB8              ; RMR2 : registres de l'ASIC en &4000-&7FFF
+        out (c), a
+        ld hl, 0xC000           ; écran à l'encre 0
+        ld de, 0xC001
+        ld bc, 0x3FFF
+        ld (hl), 0
+        ldir
+        ld hl, donnees          ; données du sprite 0
+        ld de, 0x4000
+        ld bc, 256
+        ldir
+        ld hl, palette          ; couleurs 1 à 15 des sprites
+        ld de, 0x6422
+        ld bc, 30
+        ldir
+        ld a, 0x{rb:02X}               ; encre 0 et bordure : RRRRBBBB, 0000GGGG
+        ld (0x6400), a
+        ld (0x6420), a
+        ld a, 0x{g:02X}
+        ld (0x6401), a
+        ld (0x6421), a
+        ld hl, {x}
+        ld (0x6000), hl         ; X du sprite 0
+        ld hl, {y}
+        ld (0x6002), hl         ; Y du sprite 0
+        ld a, 0x{mag:02X}
+        ld (0x6004), a          ; agrandissement, écrit en dernier
+.boucle:
+        jr .boucle
+crtc:
+        db 63, 40, 46, 0x8E, 38, 0, 25, 30, 0, 7, 0, 0, 0x30, 0x00
+deverrouillage:
+        db 0xFF, 0x00, 0xFF, 0x77, 0xB3, 0x51, 0xA8, 0xD4, 0x62, 0x39, 0x9C, 0x46, 0x2B, 0x15, 0x8A, 0xCD, 0xEE
+donnees:
+        INCBIN "{data}", 0, 256
+palette:
+        INCBIN "{palette}", 0, 30
+
+        SAVECPR "{cpr}", 1
+"#
+    )
+}
+
+/// Cartouche MSX2 d'exemple (V9938, sprites en mode 2) : programme le VDP
+/// en Graphic 4 (SCREEN 5, 192 lignes ; R0 = `&06`, R1 = `&42` pour des
+/// sprites 16×16, R5 = `&EF` et R11 = 0 → attributs en `&7600` et table de
+/// couleurs en `&7400`, R6 = `&0F` → motifs en `&7800`, R8 = `&08`), efface
+/// la page 0, charge la palette (R16 = 0 puis 32 octets sur le port `&9A`),
+/// les motifs (`.pat`), les couleurs par ligne (`.col`, 16 octets par
+/// sprite) et les attributs (Y écrit = ligne − 1, motif, fin `&D8`). Les
+/// adresses VRAM au-delà de 16 Ko utilisent R14.
+pub fn msx2_example_rom(
+    pat: &str,
+    col: &str,
+    pal: &str,
+    rom: &str,
+    backdrop: u8,
+    sprites: &[(u8, u8, u8)],
+) -> String {
+    let mut attrs = String::new();
+    for &(x, y, patn) in sprites {
+        attrs.push_str(&format!(
+            "        db {}, {x}, {patn}, 0\n",
+            y.wrapping_sub(1)
+        ));
+    }
+    format!(
+        r#"; Cartouche MSX2 d'exemple générée par l'éditeur de sprites rétro.
+; CPU Z80, assembleur sjasmplus ; VDP V9938 (ports &98, &99, &9A).
+; Assemblage : sjasmplus <ce fichier>.asm  -> {rom}
+        OUTPUT "{rom}"
+        ORG 0x4000
+        db "AB"
+        dw init
+        ds 12, 0
+init:
+        di
+        ld hl, registres        ; paires (valeur, registre)
+.reg:   ld a, (hl)
+        cp 0xFF
+        jr z, .regfin
+        out (0x99), a
+        inc hl
+        ld a, (hl)
+        or 0x80
+        out (0x99), a
+        inc hl
+        jr .reg
+.regfin:
+        ld a, 0                 ; R16 = 0 : palette à partir de l'entrée 0
+        out (0x99), a
+        ld a, 0x90
+        out (0x99), a
+        ld hl, palette
+        ld b, palette_fin - palette
+.pal:   ld a, (hl)
+        out (0x9A), a
+        inc hl
+        djnz .pal
+        ld de, 0x0000           ; page 0 effacée (code 0 = transparent : fond R7)
+        call vram_ecriture
+        ld bc, 0x7400
+.efface:
+        xor a
+        out (0x98), a
+        dec bc
+        ld a, b
+        or c
+        jr nz, .efface
+        ld de, 0x7800           ; motifs des sprites
+        call vram_ecriture
+        ld hl, motifs
+        ld bc, motifs_fin - motifs
+        call vram_copie
+        ld de, 0x7400           ; couleurs par ligne (16 octets par sprite)
+        call vram_ecriture
+        ld hl, couleurs
+        ld bc, couleurs_fin - couleurs
+        call vram_copie
+        ld de, 0x7600           ; attributs
+        call vram_ecriture
+        ld hl, attributs
+        ld bc, attributs_fin - attributs
+        call vram_copie
+.boucle:
+        jr .boucle
+
+; vram_ecriture : adresse VRAM DE (16 bits ; R14 = bits 16-14). Détruit AF.
+vram_ecriture:
+        ld a, d
+        rlca
+        rlca
+        and 0x03
+        out (0x99), a
+        ld a, 0x8E              ; R14
+        out (0x99), a
+        ld a, e
+        out (0x99), a
+        ld a, d
+        and 0x3F
+        or 0x40
+        out (0x99), a
+        ret
+
+; vram_copie : BC octets depuis HL vers le port de données. Détruit AF, BC, HL.
+vram_copie:
+        ld a, (hl)
+        out (0x98), a
+        inc hl
+        dec bc
+        ld a, b
+        or c
+        jr nz, vram_copie
+        ret
+
+registres:
+        db 0x06, 0, 0x42, 1, 0x1F, 2, 0xEF, 5, 0x0F, 6, 0x{backdrop:02X}, 7, 0x08, 8, 0x00, 9, 0x00, 11, 0xFF
+attributs:
+{attrs}        db 0xD8
+attributs_fin:
+palette:
+        INCBIN "{pal}"
+palette_fin:
+motifs:
+        INCBIN "{pat}"
+motifs_fin:
+couleurs:
+        INCBIN "{col}"
+couleurs_fin:
+        BLOCK 0x8000-$, 0
+"#
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::process::Command;
+
+    #[test]
+    fn cpc_example_assembles_with_sjasmplus() {
+        if Command::new("sjasmplus").arg("--version").output().is_err() {
+            eprintln!("sjasmplus absent : syntaxe non vérifiée");
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!("cpc-asm-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("s.cpcs"), vec![0u8; 2 * 4 * 8]).unwrap();
+        let prog = cpc_example_program(&CpcExample {
+            data: "s.cpcs",
+            sna: "p.sna",
+            mode: 1,
+            inks: &[0x54, 0x4A],
+            fill: 0x00,
+            width_bytes: 4,
+            height: 8,
+            positions: &[(7, 3)],
+        });
+        std::fs::write(dir.join("p.asm"), prog).unwrap();
+        let out = Command::new("sjasmplus")
+            .args(["--nologo", "p.asm"])
+            .current_dir(&dir)
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stdout)
+        );
+        assert!(dir.join("p.sna").exists());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn msx1_rom_assembles_with_sjasmplus() {
+        if Command::new("sjasmplus").arg("--version").output().is_err() {
+            eprintln!("sjasmplus absent : syntaxe non vérifiée");
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!("msx-asm-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("s.pat"), vec![0xFFu8; 32]).unwrap();
+        std::fs::write(
+            dir.join("p.asm"),
+            msx1_example_rom("s.pat", "p.rom", true, 4, &[(40, 30, 0, 15)]),
+        )
+        .unwrap();
+        let out = Command::new("sjasmplus")
+            .args(["--nologo", "p.asm"])
+            .current_dir(&dir)
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stdout)
+        );
+        assert_eq!(std::fs::metadata(dir.join("p.rom")).unwrap().len(), 16384);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     /// Vérifie la syntaxe avec sjasmplus s'il est installé.
     #[test]

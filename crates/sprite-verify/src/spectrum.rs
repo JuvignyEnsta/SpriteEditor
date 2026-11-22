@@ -1,5 +1,6 @@
 //! Vérification Spectrum : `zx-linear` + `zx_draw_masked` dans Fuse.
 
+use crate::capture::capture_window;
 use crate::{Outcome, has, work_dir};
 use sprite_core::{Ink, Project, Rgba8, Size, SpriteRef, Transparency};
 use sprite_formats::asm::zx_example_program;
@@ -115,49 +116,6 @@ fn zx_rgb(z: Zx) -> Rgba8 {
         if c & 4 != 0 { level } else { 0 },
         if c & 1 != 0 { level } else { 0 },
     )
-}
-
-/// Capture le contenu de la fenêtre X11 dont le nom de classe est `class`.
-pub fn capture_window(class: &str, out: &Path) -> Result<(), String> {
-    let tree = Command::new("xwininfo")
-        .args(["-root", "-tree"])
-        .output()
-        .map_err(|e| e.to_string())?;
-    let text = String::from_utf8_lossy(&tree.stdout);
-    let needle = format!("(\"{class}\" \"{class}\")");
-    let id = text
-        .lines()
-        .find(|l| l.contains(&needle))
-        .and_then(|l| l.split_whitespace().next())
-        .ok_or_else(|| format!("fenêtre {class} introuvable"))?
-        .to_owned();
-    let info = Command::new("xwininfo")
-        .args(["-id", &id])
-        .output()
-        .map_err(|e| e.to_string())?;
-    let info = String::from_utf8_lossy(&info.stdout);
-    let get = |key: &str| -> Option<i64> {
-        info.lines()
-            .find(|l| l.trim_start().starts_with(key))
-            .and_then(|l| l.rsplit(':').next())
-            .and_then(|v| v.trim().parse().ok())
-    };
-    let (x, y, w, h) = (
-        get("Absolute upper-left X").ok_or("position X")?,
-        get("Absolute upper-left Y").ok_or("position Y")?,
-        get("Width").ok_or("largeur")?,
-        get("Height").ok_or("hauteur")?,
-    );
-    // La fenêtre SDL n'est pas lisible directement : on découpe l'écran.
-    let status = Command::new("import")
-        .args(["-window", "root", "-crop", &format!("{w}x{h}+{x}+{y}")])
-        .arg(out)
-        .status()
-        .map_err(|e| e.to_string())?;
-    if !status.success() {
-        return Err("échec de la capture (import)".into());
-    }
-    Ok(())
 }
 
 /// Exécute la vérification.
