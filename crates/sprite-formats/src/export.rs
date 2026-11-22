@@ -24,14 +24,14 @@
 //! `next-sprites` et `next-nex` (CSpect 4.5.1) ; `thomson-linear` et
 //! `thomson-asm` (dcmoto 2026.01.14 sous wine, MO5, TO7/70, TO8) ;
 //! `amiga-aga-sprite` (FS-UAE 3.0.3, A1200) ; `oric-hires` et `oric-asm`
-//! (Oricutron, Atmos). Relancer `cargo run -p sprite-verify` après toute
+//! (Oricutron, Atmos) ; `vga-linear` et `vga-asm` (DOSBox 0.74-3). Relancer `cargo run -p sprite-verify` après toute
 //! modification de ces encodeurs.
 
 use crate::atlas::{self, AtlasOptions};
 use crate::error::FormatError;
 use crate::native::{
     ScopedFrame, amiga, atari, c64, cpc, cpcplus, hex, msx1, msx2, next, oric, pc, sam, sanitize,
-    scoped_frames, spectrum, thomson,
+    scoped_frames, spectrum, thomson, vga,
 };
 use crate::png_io::encode_png;
 use sprite_core::{HwColor, Project, SpriteRef, Transparency};
@@ -195,6 +195,8 @@ static EXPORTERS: &[&dyn Exporter] = &[
     &ThomsonAsm,
     &OricHires,
     &OricAsm,
+    &VgaLinear,
+    &VgaAsm,
     &Msx1Patterns,
     &MSX1_ROM,
     &Msx2Sprites,
@@ -1432,6 +1434,136 @@ impl Exporter for OricAsm {
     }
 }
 
+/// PC VGA mode 13h : sprite masqué et palette DAC.
+pub struct VgaLinear;
+
+impl Exporter for VgaLinear {
+    fn id(&self) -> &'static str {
+        "vga-linear"
+    }
+    fn name(&self) -> &'static str {
+        "PC VGA mode 13h : sprite masqué (masque + couleur par pixel), palette DAC"
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::EmulatorVerified
+    }
+    fn description(&self) -> &'static str {
+        "Par frame, lignes de haut en bas : pour chaque pixel, masque ($FF transparent, $00 opaque) puis \
+         couleur ; affichage : écran = (écran AND masque) OR couleur, écran linéaire en A000:0000 (320 octets \
+         par ligne). Fichier .pal : 768 octets (R, V, B sur 6 bits) à envoyer sur le port 3C9h après 0 sur \
+         3C8h. Vérifié dans DOSBox 0.74-3 (svga_s3)."
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        machine == "pc-vga" && mode == "sw-mode13h"
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        let mut files = Vec::new();
+        let mut manifest = Vec::new();
+        let mut records = Vec::new();
+        for &sref in &ctx.sprites {
+            let sprite = ctx.project.sprite(sref)?;
+            let frames = scoped_frames(ctx.project, &[sref]);
+            let len = (sprite.size.width * sprite.size.height * 2) as usize;
+            let mut bytes = Vec::new();
+            for f in &frames {
+                bytes.extend(vga::encode_frame(f.frame, ctx.mode.transparency)?);
+            }
+            let name = format!("{}_{}.vgs", ctx.base, sanitize(&sprite.name));
+            manifest.push(format!(
+                "{name} : « {} » {}×{}, {len} octets par frame",
+                sprite.name, sprite.size.width, sprite.size.height
+            ));
+            records.push((name.clone(), offsets(frames.iter().map(|_| len))));
+            files.push(OutputFile { name, bytes });
+        }
+        if let Some(sprite) = ctx
+            .sprites
+            .first()
+            .and_then(|r| ctx.project.sprite(*r).ok())
+        {
+            let cc = ColorContext::for_sprite(ctx.mode, ctx.project, sprite);
+            files.push(OutputFile {
+                name: format!("{}.pal", ctx.base),
+                bytes: vga::encode_palette(&cc.codes),
+            });
+            manifest.push("Palette (premier sprite) : .pal, 768 octets (DAC 6 bits).".into());
+        }
+        Ok(ExportOutput {
+            files,
+            manifest,
+            records,
+        })
+    }
+}
+
+/// PC VGA : routine x86 + programme `.COM` d'exemple.
+pub struct VgaAsm;
+
+impl Exporter for VgaAsm {
+    fn id(&self) -> &'static str {
+        "vga-asm"
+    }
+    fn name(&self) -> &'static str {
+        "PC VGA : routine x86 d'affichage masqué (vasm, AT&T) + exemple .COM"
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::EmulatorVerified
+    }
+    fn description(&self) -> &'static str {
+        "vga_draw.s : routine vga_draw_masked (8086 mode réel, vasm vasmx86_std, syntaxe AT&T) : DS:SI = \
+         données vga-linear d'une frame, ES:DI = A000h:(320 × y + x), CX = largeur, DX = hauteur ; détruit \
+         AX, CX, DX, SI, DI, BP. exemple.s : vasmx86_std -Fbin -o exemple.com exemple.s (DOS) : mode 13h, \
+         palette, fond, première frame, attente d'une touche, retour au mode texte. Vérifié dans DOSBox 0.74-3."
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        VgaLinear.supports(machine, mode)
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        let f = scoped_frames(ctx.project, &ctx.sprites)
+            .into_iter()
+            .next()
+            .ok_or_else(|| FormatError::Unsupported("aucun sprite".into()))?;
+        let data = vga::encode_frame(f.frame, ctx.mode.transparency)?;
+        let cc = ColorContext::for_sprite(ctx.mode, ctx.project, f.sprite);
+        let (dn, pn) = (format!("{}.vgs", ctx.base), format!("{}.pal", ctx.base));
+        let size = f.frame.size();
+        let program = crate::asm::vga_example_com(&crate::asm::VgaExample {
+            data: &dn,
+            palette: &pn,
+            width: size.width as u16,
+            height: size.height as u16,
+            fill: 0,
+            positions: &[(100, 60)],
+            wait_key: true,
+        });
+        Ok(ExportOutput {
+            files: vec![
+                OutputFile {
+                    name: "vga_draw.s".into(),
+                    bytes: crate::asm::VGA_DRAW_MASKED.as_bytes().to_vec(),
+                },
+                OutputFile {
+                    name: dn,
+                    bytes: data,
+                },
+                OutputFile {
+                    name: pn,
+                    bytes: vga::encode_palette(&cc.codes),
+                },
+                OutputFile {
+                    name: "exemple.s".into(),
+                    bytes: program.into_bytes(),
+                },
+            ],
+            manifest: vec![format!(
+                "exemple.s : « {} », frame {}, en (100, 60) sur fond de couleur 0 ; une touche rend la main.",
+                f.sprite.name, f.frame_index
+            )],
+            records: Vec::new(),
+        })
+    }
+}
+
 /// Format, cible et réglages TO8 d'un mode Thomson.
 fn thomson_setup(
     machine: &str,
@@ -2607,6 +2739,37 @@ mod tests {
         let last = u16::from_be_bytes([tap[9], tap[10]]);
         assert_eq!(last as usize, 0x0500 + code_len - 1);
         assert_eq!(&tap[11..13], &[0x05, 0x00]);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn vga_example_assembles() {
+        let vasm = std::env::var("VASMX86")
+            .map(std::path::PathBuf::from)
+            .ok()
+            .or_else(|| {
+                let p = std::path::Path::new(&std::env::var("HOME").ok()?)
+                    .join("Logiciels/vbcc/bin/vasmx86_std");
+                p.exists().then_some(p)
+            });
+        let Some(vasm) = vasm else {
+            eprintln!("vasmx86_std absent : assemblage non vérifié");
+            return;
+        };
+        let p = project("pc-vga", "sw-mode13h");
+        let files = run_export(&p, "vga-asm", &ExportScope::Project).unwrap();
+        let dir = std::env::temp_dir().join(format!("ex-vga-{}", std::process::id()));
+        write_outputs(&dir, &files).unwrap();
+        let r = std::process::Command::new(&vasm)
+            .args(["-quiet", "-Fbin", "-o", "exemple.com", "exemple.s"])
+            .current_dir(&dir)
+            .output()
+            .unwrap();
+        assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr));
+        let com = std::fs::read(dir.join("exemple.com")).unwrap();
+        // CLD puis MOV AX, 0013h.
+        assert_eq!(&com[..4], &[0xFC, 0xB8, 0x13, 0x00]);
+        assert!(com.len() < 0xFF00, "un .COM tient dans un segment");
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

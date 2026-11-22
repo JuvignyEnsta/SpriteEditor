@@ -101,6 +101,16 @@ pub const AMIGA_AGA: &[PlannedMode] = &[
     ),
 ];
 
+/// PC VGA : modes encore prévus.
+pub const VGA: &[PlannedMode] = &[
+    p("VGA 12h", "640×480 en 16 couleurs (4 plans).", ""),
+    p(
+        "Mode X",
+        "320×240 256 couleurs, mémoire non chaînée (4 plans).",
+        "",
+    ),
+];
+
 /// Atari ST : mode haute résolution prévu.
 pub const ATARI_ST: &[PlannedMode] = &[p(
     "Logiciel, haute résolution",
@@ -212,18 +222,5 @@ pub const MACHINES: &[(&str, &str, &str, &[PlannedMode])] = &[
             "Palette 4096, 640×512 16 couleurs ou 640×256 256 couleurs.",
             "Format natif Sprite RISC OS à étudier.",
         )],
-    ),
-    (
-        "pc-vga",
-        "PC MCGA / VGA",
-        "IBM PC",
-        &[
-            p(
-                "MCGA 13h",
-                "320×200, 256 couleurs parmi 16 millions.",
-                "DAC 18 bits : 262 144 couleurs, pas 16 millions.",
-            ),
-            p("VGA 12h", "MCGA + 640×480 en 16 couleurs.", ""),
-        ],
     ),
 ];

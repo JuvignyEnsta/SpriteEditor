@@ -6,7 +6,7 @@
 use crate::model::{MachineProfile, ModeProfile};
 use crate::profiles::{
     amiga, atari, c64, cpc, cpcplus, msx1, msx2, next, oric, pc, planned, sam, spectrum, thomson,
-    ti99,
+    ti99, vga,
 };
 use std::sync::OnceLock;
 
@@ -19,6 +19,15 @@ const IMPLEMENTED: &[MachineProfile] = &[
         modes: pc::MODES,
         planned: &[],
         notes: "Profil sans contrainte matérielle, référence du noyau.",
+    },
+    MachineProfile {
+        id: "pc-vga",
+        name: "PC MCGA / VGA",
+        family: "IBM PC",
+        models: &["IBM PS/2 (MCGA)", "VGA"],
+        modes: vga::MODES,
+        planned: planned::VGA,
+        notes: "Sprites logiciels ; palette DAC 18 bits.",
     },
     MachineProfile {
         id: "zx-spectrum",

@@ -1513,6 +1513,106 @@ fin:
     )
 }
 
+/// Routine x86 16 bits d'affichage masqué VGA mode 13h (vasm
+/// `vasmx86_std`, syntaxe AT&T de GNU as).
+pub const VGA_DRAW_MASKED: &str = r#"# ---------------------------------------------------------------------------
+# vga_draw_masked : sprite masqué en mode 13h (format vga-linear).
+#   CPU 8086 (mode réel), vasm vasmx86_std (syntaxe AT&T), DOS.
+#   Entrée : DS:SI = données d'une frame (masque, couleur par pixel),
+#            ES:DI = adresse écran (ES = A000h, DI = 320 × y + x),
+#            CX = largeur en pixels, DX = hauteur.
+#   Détruit : AX, CX, DX, SI, DI, BP. Direction : CLD supposé.
+#   Effet : écran = (écran AND masque) OR couleur, pixel par pixel.
+# ---------------------------------------------------------------------------
+vga_draw_masked:
+        movw %cx,%bp            # largeur
+vdm_row:
+        movw %bp,%cx
+        pushw %di
+vdm_px: lodsw                   # AL = masque, AH = couleur
+        andb %al,%es:(%di)
+        orb %ah,%es:(%di)
+        incw %di
+        loop vdm_px
+        popw %di
+        addw $320,%di           # ligne suivante
+        decw %dx
+        jnz vdm_row
+        ret
+"#;
+
+/// Paramètres du programme d'exemple VGA.
+pub struct VgaExample<'a> {
+    /// Fichier de données (une frame `vga-linear`).
+    pub data: &'a str,
+    /// Fichier de palette (768 octets).
+    pub palette: &'a str,
+    /// Largeur, hauteur.
+    pub width: u16,
+    /// Hauteur.
+    pub height: u16,
+    /// Mot de fond répété sur l'écran (deux pixels).
+    pub fill: u16,
+    /// Positions (x, y).
+    pub positions: &'a [(u16, u16)],
+    /// Attendre une touche puis revenir au mode texte (sinon boucle).
+    pub wait_key: bool,
+}
+
+/// Programme d'exemple DOS `.COM` (vasm `vasmx86_std -Fbin`, origine
+/// `100h`) : mode 13h, palette DAC (768 octets sur `3C9h`), fond, sprite aux
+/// positions, puis attente d'une touche et retour au mode texte (ou boucle).
+pub fn vga_example_com(e: &VgaExample<'_>) -> String {
+    let mut calls = String::new();
+    for &(x, y) in e.positions {
+        calls.push_str(&format!(
+            "        movw $sprite,%si\n        movw ${},%di\n        movw ${},%cx\n        movw ${},%dx\n        call vga_draw_masked\n",
+            320 * y as u32 + x as u32,
+            e.width,
+            e.height
+        ));
+    }
+    let end = if e.wait_key {
+        "        movb $0,%ah             # attente d'une touche (BIOS)\n        int $0x16\n        movw $0x0003,%ax        # retour au mode texte\n        int $0x10\n        int $0x20\n"
+    } else {
+        "fin:    jmp fin\n"
+    };
+    format!(
+        r#"# Programme DOS d'exemple généré par l'éditeur de sprites rétro.
+# Assemblage : vasmx86_std -Fbin -o exemple.com <ce fichier>.s
+        .code16
+        .org 0x100
+start:  cld
+        movw $0x0013,%ax        # mode 13h
+        int $0x10
+        movw $0x3c8,%dx         # palette DAC à partir de l'index 0
+        xorb %al,%al
+        outb %al,%dx
+        incw %dx
+        movw $palette,%si
+        movw $768,%cx
+pal:    lodsb
+        outb %al,%dx
+        loop pal
+        movw $0xa000,%ax
+        movw %ax,%es
+        xorw %di,%di            # fond
+        movw $32000,%cx
+        movw ${fill},%ax
+        rep
+        stosw
+{calls}{end}
+{routine}palette:
+        .incbin "{palette}"
+sprite: .incbin "{data}"
+"#,
+        fill = e.fill,
+        routine = VGA_DRAW_MASKED,
+        palette = e.palette,
+        data = e.data,
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

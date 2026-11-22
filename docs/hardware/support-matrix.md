@@ -11,6 +11,7 @@
 | PC moderne | RGB 24 bits + masque 1 bit (`rgb24`) | générique | libre | 1:1 | direct 8-8-8 | masque 1 bit | libre, max 4096×4096 | — | — | png-atlas (générique), pc-raw (validé par tests (vecteurs)), code-c (validé par tests (vecteurs)), code-rust (validé par tests (vecteurs)), code-python (validé par tests (vecteurs)) | export natif testé |
 | PC moderne | RGB 16 bits (5-6-5) + masque (`rgb565`) | générique | libre | 1:1 | direct 5-6-5 | masque 1 bit | libre, max 4096×4096 | — | — | png-atlas (générique), pc-raw (validé par tests (vecteurs)), code-c (validé par tests (vecteurs)), code-rust (validé par tests (vecteurs)), code-python (validé par tests (vecteurs)) | export natif testé |
 | PC moderne | Indexé 256 couleurs (palette 24 bits) + masque (`indexed8`) | générique | libre | 1:1 | 256 libres parmi 16777216 | masque 1 bit | libre, max 4096×4096 | — | — | png-atlas (générique), pc-raw (validé par tests (vecteurs)), code-c (validé par tests (vecteurs)), code-rust (validé par tests (vecteurs)), code-python (validé par tests (vecteurs)) | export natif testé |
+| PC MCGA / VGA | Logiciel, mode 13h (320×200, 256 couleurs parmi 262 144) (`sw-mode13h`) | logiciel | 320×200 | 1:1 | 256 libres parmi 262144 | masque 1 bit | libre, max 320×200 | — | — | png-atlas (générique), vga-linear (validé par émulateur), vga-asm (validé par émulateur), code-c (validé par tests (vecteurs)), code-rust (validé par tests (vecteurs)), code-python (validé par tests (vecteurs)) | export natif testé |
 | ZX Spectrum | Logiciel, écran 256×192, attributs 8×8 (`sw-attr8x8`) | logiciel | 256×192 | 1:1 | 16 fixes parmi 16 | masque 1 bit | largeur multiple de 8, max 256×192 | attributs 8×8 + BRIGHT | — | png-atlas (générique), zx-linear (validé par émulateur), zx-scr (validé par tests (vecteurs)), zx-asm (validé par émulateur), code-c (validé par tests (vecteurs)), code-rust (validé par tests (vecteurs)), code-python (validé par tests (vecteurs)) | export natif testé |
 | Commodore 64 | Sprite matériel haute résolution 24×21 (`hw-hires`) | matériel | 320×200 | 1:1 | 2 par rôles parmi 16 | index 0 | 24×21 imposé | — | 8 sprites | png-atlas (générique), c64-raw (validé par émulateur), code-c (validé par tests (vecteurs)), code-rust (validé par tests (vecteurs)), code-python (validé par tests (vecteurs)) | export natif testé |
 | Commodore 64 | Sprite matériel multicolore 12×21 (pixels doubles) (`hw-multicolor`) | matériel | 160×200 | 2:1 | 4 par rôles parmi 16 | index 0 | 12×21 imposé | — | 8 sprites | png-atlas (générique), c64-raw (validé par émulateur), code-c (validé par tests (vecteurs)), code-rust (validé par tests (vecteurs)), code-python (validé par tests (vecteurs)) | export natif testé |
@@ -50,6 +51,8 @@
 
 | Machine | Mode | Formulation du cahier | Remarque de vérification |
 |---|---|---|---|
+| PC MCGA / VGA | VGA 12h | 640×480 en 16 couleurs (4 plans). | — |
+| PC MCGA / VGA | Mode X | 320×240 256 couleurs, mémoire non chaînée (4 plans). | — |
 | Commodore 64 | Sprites logiciels (modes bitmap/caractères) | Pas de limite de taille ; choisir le mode écran et sa palette ; masque possible. | Modes hires/multicolores bitmap avec contraintes par bloc 8×8 / 4×8 à spécifier. |
 | Amstrad CPC | Overscan (CRTC reprogrammé) | Modes 160×256, 320×256, 640×256. | 256 lignes = écran étendu par reprogrammation du CRTC, non standard. |
 | MSX1 | Logiciel SCREEN 2 (256×192, 2 couleurs par 8×1) | 256×192, 16 couleurs avec deux couleurs par paquet de 8 pixels ou mêmes contraintes que Spectrum. | Correction : pas de mode « contraintes Spectrum 8×8 » sur MSX1 ; SCREEN 2 = 2 couleurs par 8×1. |
@@ -75,5 +78,3 @@
 | MSX turbo R | Logiciel | 512×512 en 256 couleurs. | Correction : pas de 512×512 256 c. ; même V9958 que le MSX2+ (max 512×212 16 c.). |
 | Atari Falcon 030 | Logiciel | 640×480 en 16, 256, 65536 couleurs ; palette 262 144. | — |
 | Acorn Archimedes | Logiciel | Palette 4096, 640×512 16 couleurs ou 640×256 256 couleurs. | Format natif Sprite RISC OS à étudier. |
-| PC MCGA / VGA | MCGA 13h | 320×200, 256 couleurs parmi 16 millions. | DAC 18 bits : 262 144 couleurs, pas 16 millions. |
-| PC MCGA / VGA | VGA 12h | MCGA + 640×480 en 16 couleurs. | — |

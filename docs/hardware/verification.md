@@ -353,6 +353,24 @@ couleurs réelles viennent des attributs de la ligne, que le programme gère
 (chaque attribut coûte une cellule). Le bit 6 des octets exportés est
 toujours à 1 et le masque conserve le bit d'inversion de l'écran.
 
+### [pc-vga] PC MCGA / VGA — mode 13h (jalon 5)
+
+| Point | Valeur retenue | Confiance |
+|---|---|---|
+| Mode 13h | BIOS `INT 10h`, `AX = 0013h` ; 320×200, 256 couleurs, un octet par pixel, mémoire linéaire en `A000:0000` (`320 × y + x`) | haute (vérifiée dans DOSBox) |
+| DAC | 256 registres de 3 × 6 bits (262 144 couleurs) ; index de départ sur le port `3C8h`, puis R, V, B (0–63) sur `3C9h`, index auto-incrémenté | haute (vérifiée) |
+| Format exporté | par pixel : masque (`$FF` transparent, `$00` opaque) puis couleur ; `écran = (écran AND masque) OR couleur` | décision de format |
+| Rapport des pixels | 320×200 sur écran 4:3 : pixels 5:6, approchés carrés dans l'éditeur | haute (connu), approximation documentée |
+
+Sources : documentation BIOS `INT 10h` et registres VGA (Ralf Brown's Interrupt
+List, FreeVGA <http://www.osdever.net/FreeVGA/vga/colorreg.htm>), non relues
+pendant cette passe ; règles confirmées par l'exécution dans DOSBox 0.74-3.
+**Correction du cahier** déjà consignée : 262 144 couleurs, pas 16 millions.
+
+Décision : mode `pc-vga/sw-mode13h` ; routine x86 16 bits en syntaxe AT&T
+pour vasm `vasmx86_std` (seul assembleur x86 disponible ici). VGA 12h
+(640×480, 16 couleurs, 4 plans) et mode X restent prévus.
+
 ### [atari-st] Atari ST / STE — sprites logiciels en bitplans (jalon 4)
 
 | Point | Valeur retenue | Confiance |
@@ -401,7 +419,7 @@ positions de la routine `sam_draw_masked` sont des colonnes d'octets
 
 L'outil `sprite-verify` (`cargo run -p sprite-verify -- <cible>`, cibles
 `spectrum`, `c64`, `cpc`, `cpcplus`, `msx1`, `msx2`, `msx2-or`, `sam`,
-`amiga`, `aga`, `atari`, `next`, `oric`, `thomson` ou `all`) exécute les exports dans de vrais émulateurs et compare
+`amiga`, `aga`, `atari`, `next`, `oric`, `thomson`, `vga` ou `all`) exécute les exports dans de vrais émulateurs et compare
 l'écran pixel par pixel (ou octet par octet) à un modèle indépendant de
 l'écran attendu. Chaque vérification contrôle aussi que les données
 exportées redonnent le dessin (« dessin ↔ données »). Fichiers, captures et
@@ -421,6 +439,7 @@ rapport : `target/verify/<cible>/`. Résultats du **2026-11-22** :
 | `next-sprites` + exemple `next-nex` | CSpect 4.5.1 sous mono (`-w1 -zxnext -nodelay -sound -tv`) | `.nex` (sjasmplus `SAVENEX`) : palette différente de la palette par défaut (8 bits) ou placée à l'offset 2 (4 bits), deux motifs, quatre sprites dont un recouvrement et un à x = 272 (bit X8) ; activation de la fenêtre puis F5 (XTest), capture 640×512 | **0 pixel différent** sur l'écran ULA 256×192, en 8 et en 4 bits |
 | `amiga-aga-sprite` (16, 32, 64 px, attaché 64) | FS-UAE 3.0.3 (A1200, Kickstart 40.063 fournie par l'utilisateur) | bloc d'amorçage chargeant la suite de la disquette (`DoIO`, `CMD_READ`) ; Copper : `FMODE` $0/$4/$C, `BPLCON4` $0011, $0033, $0022, couleurs 24 bits par `BPLCON3` (banques 0 et 1, LOCT) ; structures telles qu'exportées et mots de contrôle réécrits ; capture dans Xephyr | **0 pixel différent** (comparaison RVB ± 3) dans les quatre cas |
 | `oric-hires` + routine 6502 (`oric-asm`) | Oricutron 1.2 (git `002279f`, copie privée de l'exécutable, ROM Atmos 1.1b issue du jar JOric de l'utilisateur ; rendu logiciel) | cassette `.tap` produite par vasm `vasm6502_oldstyle` (en-tête compris), chargée par `CLOAD""` automatique : écran HIRES, attributs d'encre et de papier variables en début de ligne, sprite 18×16 masqué en trois positions ; capture dans Xephyr | **0 pixel différent** (240×200) |
+| `vga-linear` + routine x86 (`vga-asm`) | DOSBox 0.74-3 (machine `svga_s3`, configuration et `HOME` jetables, rendu `surface`, `scaler=none`) | programme `.COM` (vasm `vasmx86_std`) lancé par `[autoexec]` : mode 13h, palette DAC personnalisée, fond, sprite 25×20 masqué en (0, 0), (131, 77), (295, 180) ; fenêtre de 320×200 capturée dans Xephyr | **0 pixel différent** (couleurs DAC ± 4) |
 | `thomson-linear` + routine 6809 (`thomson-asm`) | dcmoto 2026.01.14 sous wine (préfixe jetable), dans un serveur **Xephyr** dédié | cartouche MEMO5/MEMO7 (vasm `vasm6809_oldstyle`) : fond des deux banques, palette et mode TO8, sprite masqué en trois positions ; dcmoto piloté **à la souris seulement** (menus Paramètres, Supports amovibles, Démarrage à froid) ; capture de l'écran Xephyr | **0 pixel différent** sur MO5, TO7/70, TO8 attributs, bitmap 4 et bitmap 16 ; **TO7 8 couleurs non vérifié** (démarrage par touche du menu) |
 | `amiga-sprite` (simple et attaché) | FS-UAE 3.0.3 (A500, Kickstart 1.3, sans mémoire lente) | bloc d'amorçage ADF (vasm 68000) : `AllocMem` Chip, liste Copper, 1 bitplan avec deux repères (mesure de l'échelle), structures en (0, 0) **telles qu'exportées** et avec mots de contrôle réécrits en (37, 21) et (250, 200) (bits H0, HSTART[8], VSTOP[8]) ; capture X11 | **0 pixel différent** sur 320×256 dans les deux modes |
 
@@ -649,6 +668,8 @@ ST et STE (basse et moyenne résolution) sont implémentés depuis le jalon 4
 - Non vérifié : format de fichier Sprite de RISC OS.
 
 ### PC MCGA / VGA — confiance haute
+
+Le mode 13h est implémenté depuis le jalon 5 (voir [pc-vga]).
 
 - **Correction** : la palette est de **262 144 couleurs** (DAC 18 bits,
   6 bits/composante), pas 16 millions. MCGA : 320×200 256 c. (+ 640×480

@@ -18,3 +18,4 @@ pub mod sam;
 pub mod spectrum;
 pub mod thomson;
 pub mod ti99;
+pub mod vga;

@@ -2,7 +2,7 @@
 
 Source : `conception/inception.md`. Statuts : **à étudier**, **spécifié**, **implémenté**, **testé** (tests automatisés exécutés), **validé matériellement** (émulateur ou machine réelle, précisé dans la ligne ; aucune exigence n'est encore validée sur machine réelle).
 
-Mise à jour : 2026-11-22 (jalon 4, en cours).
+Mise à jour : 2026-11-22 (jalon 5, en cours).
 
 ## Exigences générales (toutes machines)
 
@@ -39,7 +39,7 @@ Mise à jour : 2026-11-22 (jalon 4, en cours).
 | M19 | Amiga AGA | `amiga-aga/hw-sprite-16/32/64`, `hw-sprite-attached-16/32/64` (palette 24 bits) ; bitplans AGA prévus | `native::amiga::tests::aga_reference_vectors`, `profiles::amiga::aga::tests::layouts` | validé matériellement pour les sprites (émulateur FS-UAE 3.0.3, A1200) | FMODE `10` exclu |
 | M20 | Atari ST / STE / Falcon | `atari-st/sw-low, sw-med`, `atari-ste/sw-low, sw-med` (logiciel, bitplans + masque) ; haute résolution, blitter, Falcon prévus | `profiles::atari::tests::palette_words`, `native::atari::tests::reference_vectors`, `export::tests::atari_example_assembles` | validé matériellement (émulateur Hatari 2.4.1 : ST avec TOS 1.02, STE avec TOS 2.06) | haute résolution et blitter prévus |
 | M21 | Archimedes | catalogue (prévue) | — | spécifié (partiel) | format Sprite RISC OS à étudier |
-| M22 | PC MCGA / VGA | catalogue (prévue) | — | spécifié | 262 144 couleurs |
+| M22 | PC MCGA / VGA | `pc-vga/sw-mode13h` (256 couleurs parmi 262 144, masque) ; VGA 12h et mode X prévus | `profiles::vga::tests::palette`, `native::vga::tests::reference_vectors`, `export::tests::vga_example_assembles` | validé matériellement (émulateur DOSBox 0.74-3) | 262 144 couleurs |
 | M23 | PC moderne 65 536 / 16 millions de couleurs, sans limite | `pc-modern/rgba32, rgb24, rgb565, indexed8` | `validate::tests::direct_mode_rules`, `native::pc::tests::reference_vectors`, `tests/workflow.rs::pc_modern_workflow_with_alpha` | testé | |
 
 ## Fonctionnalités de l'éditeur

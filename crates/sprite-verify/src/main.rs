@@ -19,7 +19,8 @@
 //!   console `hconsole`) ;
 //! - `next` : `next-sprites`/`next-nex`, CSpect sous mono ;
 //! - `oric` : `oric-hires`/`oric-asm`, Oricutron (copie privée, cassette) ;
-//! - `thomson` : `thomson-linear`/`thomson-asm`, dcmoto sous wine.
+//! - `thomson` : `thomson-linear`/`thomson-asm`, dcmoto sous wine ;
+//! - `vga` : `vga-linear`/`vga-asm`, DOSBox (mode 13h).
 //!
 //! Tous les émulateurs tournent dans un serveur Xephyr dédié
 //! ([`capture::display`]) : rien n'apparaît ni n'est capturé sur le bureau
@@ -44,6 +45,7 @@ mod oric;
 mod sam;
 mod spectrum;
 mod thomson;
+mod vga;
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
@@ -172,6 +174,13 @@ fn main() -> ExitCode {
             details: vec![format!("erreur : {e}")],
         }));
     }
+    if what == "vga" || what == "all" {
+        results.push(vga::run().unwrap_or_else(|e| Outcome {
+            name: "vga",
+            ok: false,
+            details: vec![format!("erreur : {e}")],
+        }));
+    }
     if what == "c64" || what == "all" {
         results.push(c64::run().unwrap_or_else(|e| Outcome {
             name: "c64",
@@ -182,7 +191,7 @@ fn main() -> ExitCode {
     capture::shutdown();
     if results.is_empty() {
         eprintln!(
-            "usage : sprite-verify [spectrum|c64|cpc|cpcplus|msx1|msx2|msx2-or|sam|amiga|aga|atari|next|oric|thomson|all]"
+            "usage : sprite-verify [spectrum|c64|cpc|cpcplus|msx1|msx2|msx2-or|sam|amiga|aga|atari|next|oric|thomson|vga|all]"
         );
         return ExitCode::from(2);
     }
