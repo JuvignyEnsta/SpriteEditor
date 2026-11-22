@@ -2,7 +2,7 @@
 
 Source : `conception/inception.md`. Statuts : **à étudier**, **spécifié**, **implémenté**, **testé** (tests automatisés exécutés), **validé matériellement** (émulateur ou machine réelle, précisé dans la ligne ; aucune exigence n'est encore validée sur machine réelle).
 
-Mise à jour : 2026-11-22 (jalon 2).
+Mise à jour : 2026-11-22 (jalon 3).
 
 ## Exigences générales (toutes machines)
 
@@ -21,21 +21,21 @@ Mise à jour : 2026-11-22 (jalon 2).
 | M1 | C64 hardware 24×21 mono/multicolore, transparence | `c64/hw-hires`, `c64/hw-multicolor` | `validate::tests::c64_size_is_fixed`, `index_out_of_range_detected`, `native::c64::tests::*` | validé matériellement (émulateur VICE 3.7.1) | corrections : motif `0`/`00` transparent, multicolore par sprite (verification.md) |
 | M2 | C64 software, modes écran, masque | — | — | à étudier | `PlannedMode` |
 | M3 | Spectrum software, masque optionnel, encre/papier 8×8, attributs changeables entre frames | `zx-spectrum/sw-attr8x8` | `validate::tests::spectrum_*`, `transparent_pixels_do_not_count`, `native::spectrum::tests::*`, `tests/workflow.rs::spectrum_full_workflow` | validé matériellement (émulateur Fuse 1.6.0) | BRIGHT commun vérifié ; clash de scène vérifié (image assemblée) |
-| M4 | SAM Coupé, 4 modes, palette 128 | catalogue (prévue) | — | spécifié (partiel) | 259×192 → 256×192 ; correspondance attributs → CLUT non confirmée |
+| M4 | SAM Coupé, 4 modes, palette 128 | `sam-coupe/sw-mode4` (MODE 4, 16 parmi 128, masque) ; MODE 1–3 prévus | `profiles::sam::tests::simcoupe_levels`, `native::sam::tests::reference_vectors`, `export::tests::example_programs_assemble` | validé matériellement pour MODE 4 (émulateur SimCoupe 1.2.15) | 259×192 → 256×192 ; correspondance attributs → CLUT (MODE 1/2) non confirmée |
 | M5 | Spectrum Next hardware et software | catalogue (prévue) | — | spécifié (partiel) | 128 sprites ; 64/128 = motifs |
 | M6 | Oric, masque, 2 couleurs par 6 pixels, 240×200 | catalogue (prévue) | — | spécifié (partiel) | attributs série |
 | M7 | Thomson TO7, MO5, TO8, TO9 | catalogue (prévue) | — | spécifié (partiel) | TO8 et TO9 : mêmes modes |
 | M8 | Enterprise | catalogue (prévue) | — | spécifié (partiel) | attributs 8×1 |
 | M9 | DAI | catalogue (prévue) | — | à étudier | 528×240 non confirmé |
 | M10 | TI-99 hardware 8×8/16×16 | `ti99/hw-sprite` (profil TMS9918 partagé) | `native::msx1::tests::*`, `export::tests::every_editable_mode_has_png_and_a_native_exporter` | testé | même VDP que le MSX1 |
-| M11 | Amstrad CPC software, 27 couleurs, modes 0/1/2 | `cpc/sw-mode0/1/2` | `native::cpc::tests::*` (vecteurs modes 0/1/2), `convert::tests::cpc_to_rgba_roundtrip_is_lossless`, `tests/workflow.rs::conversion_non_regression_*` | testé | 200 lignes (pas 256) |
-| M12 | CPC Plus hardware 16×16, palette 4096 | `cpc-plus/hw-sprite-x1/x2/x4` | `native::cpcplus::tests::reference_vectors` | testé (sprites) | « sprite mode » = agrandissement ; logiciel prévu |
-| M13 | MSX1 hardware 8×8/16×16, 32 sprites | `msx1/hw-sprite` | `native::msx1::tests::*`, `validate::tests::msx1_sprite_size_is_global` | testé (sprite) | taille commune vérifiée ; limite de 4 par ligne vérifiée dans les scènes |
+| M11 | Amstrad CPC software, 27 couleurs, modes 0/1/2 | `cpc/sw-mode0/1/2` | `native::cpc::tests::*` (vecteurs modes 0/1/2), `convert::tests::cpc_to_rgba_roundtrip_is_lossless`, `tests/workflow.rs::conversion_non_regression_*` | validé matériellement (émulateur cpcec 20241224, modes 0/1/2) | 200 lignes (pas 256) |
+| M12 | CPC Plus hardware 16×16, palette 4096 | `cpc-plus/hw-sprite-x1/x2/x4` | `native::cpcplus::tests::reference_vectors` | validé matériellement (émulateur cpcec, ×1/×2/×4) | « sprite mode » = agrandissement ; logiciel prévu |
+| M13 | MSX1 hardware 8×8/16×16, 32 sprites | `msx1/hw-sprite` | `native::msx1::tests::*`, `validate::tests::msx1_sprite_size_is_global` | validé matériellement (émulateurs msxec et openMSX 19.1) | taille commune vérifiée ; limite de 4 par ligne vérifiée dans les scènes |
 | M14 | MSX1 software | catalogue (prévue) | — | spécifié | pas de mode « Spectrum » |
-| M15 | MSX2 hardware et software, palette 512 | `msx2/hw-sprite-m2` (contrainte une couleur par ligne) | `native::msx2::tests::*` | testé (sprites) | OU (CC) non géré ; logiciel prévu |
+| M15 | MSX2 hardware et software, palette 512 | `msx2/hw-sprite-m2` (contrainte une couleur par ligne, combinaison OU des scènes) | `native::msx2::tests::*`, `scene::tests::combine_warnings`, `sprite-render::tests::msx2_or_combination` | validé matériellement pour les sprites (msxec et openMSX 19.1, OU arbitré par openMSX) | EC non géré ; logiciel prévu |
 | M16 | MSX2+ | catalogue (prévue) | — | spécifié | pas de 16 millions ; YJK par groupes de 4×1 |
 | M17 | MSX turbo R | catalogue (prévue) | — | spécifié | pas de 512×512 256 c. |
-| M18 | Amiga OCS/ECS hardware et software | `amiga-ocs/hw-sprite` | `native::amiga::tests::*` | testé (sprites) | sprites attachés et logiciel prévus |
+| M18 | Amiga OCS/ECS hardware et software | `amiga-ocs/hw-sprite`, `amiga-ocs/hw-sprite-attached` | `native::amiga::tests::*` (dont vecteurs des sprites attachés) | validé matériellement pour les sprites (émulateur FS-UAE 3.0.3, A500, Kickstart 1.3) | logiciel (bitplans + blitter) prévu |
 | M19 | Amiga AGA | catalogue (prévue) | — | spécifié | |
 | M20 | Atari ST / STE / Falcon | catalogue (prévue) | — | spécifié (partiel) | |
 | M21 | Archimedes | catalogue (prévue) | — | spécifié (partiel) | format Sprite RISC OS à étudier |

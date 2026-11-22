@@ -15,13 +15,19 @@
 //! (Fuse 1.6.0), `c64-raw` (VICE 3.7.1), `cpc-linear` et `cpc-asm` (cpcec
 //! 20241224, modes 0/1/2), `cpcplus-asic` et `cpcplus-cpr` (cpcec, ×1/×2/×4),
 //! `msx1-patterns` et `msx1-rom` (msxec 20241224, MSX de 1983 ; le TI-99/4A,
-//! même VDP, n'a pas été émulé), `msx2-sprites` et `msx2-rom` (msxec, MSX2). Relancer `cargo run -p sprite-verify` après toute
+//! même VDP, n'a pas été émulé), `msx2-sprites` et `msx2-rom` (msxec, MSX2),
+//! tous les exports MSX également dans openMSX 19.1 (C-BIOS), y compris la
+//! combinaison OU (bit CC) ; `sam-linear` et `sam-asm` (SimCoupe 1.2.15,
+//! comparaison octet par octet de l'écran MODE 4 et de la CLUT) ;
+//! `amiga-sprite` (FS-UAE 3.0.3, A500 + Kickstart 1.3, sprites simples et
+//! attachés). Relancer `cargo run -p sprite-verify` après toute
 //! modification de ces encodeurs.
 
 use crate::atlas::{self, AtlasOptions};
 use crate::error::FormatError;
 use crate::native::{
-    ScopedFrame, amiga, c64, cpc, cpcplus, hex, msx1, msx2, pc, sanitize, scoped_frames, spectrum,
+    ScopedFrame, amiga, c64, cpc, cpcplus, hex, msx1, msx2, pc, sam, sanitize, scoped_frames,
+    spectrum,
 };
 use crate::png_io::encode_png;
 use sprite_core::{Project, SpriteRef, Transparency};
@@ -169,6 +175,8 @@ static EXPORTERS: &[&dyn Exporter] = &[
     &C64Raw,
     &CpcLinear,
     &CpcAsm,
+    &SamLinear,
+    &SamAsm,
     &Msx1Patterns,
     &MSX1_ROM,
     &Msx2Sprites,
@@ -1182,6 +1190,147 @@ pub static MSX1_ROM: MsxRom = MsxRom(false);
 /// Cartouche MSX2.
 pub static MSX2_ROM: MsxRom = MsxRom(true);
 
+/// SAM Coupé MODE 4 : sprite linéaire (+ masque) et CLUT.
+pub struct SamLinear;
+
+impl Exporter for SamLinear {
+    fn id(&self) -> &'static str {
+        "sam-linear"
+    }
+    fn name(&self) -> &'static str {
+        "SAM Coupé MODE 4 : sprite linéaire 4 bits (+ masque) et CLUT"
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::EmulatorVerified
+    }
+    fn description(&self) -> &'static str {
+        "Par frame : lignes consécutives de largeur/2 octets, quartet fort = pixel de gauche (comme \
+         l'écran MODE 4, 128 octets par ligne). Sprite masqué : chaque octet précédé de son masque \
+         (quartet F = transparent ; écran = (écran AND masque) OR donnée). Fichier .clut : 16 octets, \
+         valeurs CLUT (b6 G1, b5 R1, b4 B1, b3 demi-teinte, b2 G0, b1 R0, b0 B0) à écrire sur les ports \
+         n×256 + &F8. Vérifié dans SimCoupe 1.2.15 (sprite-verify)."
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        machine == "sam-coupe" && mode == "sw-mode4"
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        let mut files = Vec::new();
+        let mut manifest = Vec::new();
+        let mut records = Vec::new();
+        for &sref in &ctx.sprites {
+            let sprite = ctx.project.sprite(sref)?;
+            let masked = sprite_is_masked(ctx, sref);
+            let frames = scoped_frames(ctx.project, &[sref]);
+            let len =
+                (sprite.size.width / 2 * sprite.size.height) as usize * if masked { 2 } else { 1 };
+            let mut bytes = Vec::new();
+            for f in &frames {
+                bytes.extend(sam::encode_frame(f.frame, masked, ctx.mode.transparency)?);
+            }
+            let name = format!("{}_{}.sam4", ctx.base, sanitize(&sprite.name));
+            manifest.push(format!(
+                "{name} : « {} » {}×{}, {}, {len} octets par frame",
+                sprite.name,
+                sprite.size.width,
+                sprite.size.height,
+                if masked {
+                    "masqué (masque, donnée)"
+                } else {
+                    "sans masque"
+                }
+            ));
+            records.push((name.clone(), offsets(frames.iter().map(|_| len))));
+            files.push(OutputFile { name, bytes });
+        }
+        if let Some(sprite) = ctx
+            .sprites
+            .first()
+            .and_then(|r| ctx.project.sprite(*r).ok())
+        {
+            let cc = ColorContext::for_sprite(ctx.mode, ctx.project, sprite);
+            files.push(OutputFile {
+                name: format!("{}.clut", ctx.base),
+                bytes: sam::encode_palette(&cc.codes),
+            });
+            manifest.push("CLUT (premier sprite) : .clut, 16 octets.".into());
+        }
+        Ok(ExportOutput {
+            files,
+            manifest,
+            records,
+        })
+    }
+}
+
+/// Routine Z80 SAM Coupé + données + programme d'exemple `.sbt`.
+pub struct SamAsm;
+
+impl Exporter for SamAsm {
+    fn id(&self) -> &'static str {
+        "sam-asm"
+    }
+    fn name(&self) -> &'static str {
+        "SAM Coupé : routine Z80 d'affichage masqué MODE 4 (sjasmplus) + exemple .sbt"
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::EmulatorVerified
+    }
+    fn description(&self) -> &'static str {
+        "sam_draw.asm : routines sam_draw_masked (IX = données sam-linear masquées d'une frame, B = hauteur, \
+         C = largeur en octets, HL = adresse dans l'écran mappé en &0000 ; ligne suivante +128) et \
+         sam_scr_addr (D = ligne, E = octet → HL = D×128 + E). Détruisent AF, BC, DE, HL, IX. exemple.asm : \
+         CLUT, écran MODE 4 en page 4, affichage de la première frame, fichier exemple.sbt (chargé en &8000 \
+         et lancé par SimCoupe/SAMDOS). Vérifié dans SimCoupe 1.2.15."
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        machine == "sam-coupe" && mode == "sw-mode4"
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        let f = scoped_frames(ctx.project, &ctx.sprites)
+            .into_iter()
+            .next()
+            .ok_or_else(|| FormatError::Unsupported("aucun sprite".into()))?;
+        let data = sam::encode_frame(f.frame, true, ctx.mode.transparency)?;
+        let cc = ColorContext::for_sprite(ctx.mode, ctx.project, f.sprite);
+        let (dn, pn) = (format!("{}.sam4", ctx.base), format!("{}.clut", ctx.base));
+        let size = f.frame.size();
+        let program = crate::asm::sam_example_sbt(
+            &dn,
+            &pn,
+            "exemple.sbt",
+            0x00,
+            (size.width / 2) as u8,
+            size.height as u8,
+            &[(40, 20)],
+        );
+        Ok(ExportOutput {
+            files: vec![
+                OutputFile {
+                    name: "sam_draw.asm".into(),
+                    bytes: crate::asm::SAM_DRAW_MASKED.as_bytes().to_vec(),
+                },
+                OutputFile {
+                    name: dn,
+                    bytes: data,
+                },
+                OutputFile {
+                    name: pn,
+                    bytes: sam::encode_palette(&cc.codes),
+                },
+                OutputFile {
+                    name: "exemple.asm".into(),
+                    bytes: program.into_bytes(),
+                },
+            ],
+            manifest: vec![format!(
+                "exemple.asm : « {} », frame {}, en ligne 40, octet 20.",
+                f.sprite.name, f.frame_index
+            )],
+            records: Vec::new(),
+        })
+    }
+}
+
 // ---------------------------------------------------------------------------
 // MSX2
 // ---------------------------------------------------------------------------
@@ -1360,7 +1509,7 @@ impl Exporter for AmigaSprites {
         "Amiga OCS : structures de sprites DMA (mots de contrôle + données)"
     }
     fn status(&self) -> ExportStatus {
-        ExportStatus::TestedByVectors
+        ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
         "Une structure par frame, mots de 16 bits gros-boutistes, à placer en mémoire Chip (alignée sur un \
@@ -1368,7 +1517,8 @@ impl Exporter for AmigaSprites {
          SPRxDATA (bit faible) et SPRxDATB (bit fort), bit 15 = gauche, puis deux mots nuls. Couleurs : \
          registres 17–19 (paire 0/1), 21–23, 25–27 ou 29–31 selon la paire, valeurs 12 bits listées \
          ci-dessous. Mode attaché : par frame, structure du sprite pair (bits 0–1) puis du sprite impair \
-         (bits 2–3, ATTACH = bit 7 de SPRxCTL), registres 17–31."
+         (bits 2–3, ATTACH = bit 7 de SPRxCTL), registres 17–31. Vérifié dans FS-UAE 3.0.3 (A500, Kickstart 1.3) : \
+         structure exportée telle quelle et mots de contrôle réécrits (H0, bits 8), simple et attaché."
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         machine == "amiga-ocs" && (mode == "hw-sprite" || mode == "hw-sprite-attached")
@@ -1542,6 +1692,7 @@ mod tests {
             ("cpc-plus", "hw-sprite-x2", "cpcplus-cpr", "exemple.cpr"),
             ("msx1", "hw-sprite", "msx1-rom", "exemple.rom"),
             ("msx2", "hw-sprite-m2", "msx2-rom", "exemple.rom"),
+            ("sam-coupe", "sw-mode4", "sam-asm", "exemple.sbt"),
         ] {
             let p = project(machine, mode);
             let files = run_export(&p, id, &ExportScope::Project).unwrap();

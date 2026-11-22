@@ -1,0 +1,161 @@
+//! Exécution d'une cartouche MSX dans **msxec** ou **openMSX** et lecture
+//! de l'écran 256×192 capturé.
+//!
+//! - msxec : fenêtre X11 capturée (zoom 100 %), écran agrandi ×2 à partir
+//!   de (64, 48) ;
+//! - openMSX : script Tcl (`after time … { screenshot -raw … ; exit }`),
+//!   capture **brute** 320×240 sans post-traitement, écran 256×192 à
+//!   partir de (32, 24) (bordures de 32 et 24 pixels, machines C-BIOS
+//!   NTSC). openMSX est lancé avec un `HOME` jetable et
+//!   `save_settings_on_exit off` : la configuration de l'utilisateur n'est
+//!   pas touchée.
+
+use crate::capture::run_and_capture;
+use crate::cpc::find_cpcec;
+use sprite_core::Rgba8;
+use sprite_formats::png_io::decode_png;
+use sprite_render::Image;
+use std::path::Path;
+use std::process::{Command, Stdio};
+
+/// Émulateur MSX.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MsxEmu {
+    /// msxec (`~/Logiciels/cpcec/msxec`).
+    Msxec,
+    /// openMSX (machines C-BIOS fournies avec openMSX).
+    OpenMsx,
+}
+
+impl MsxEmu {
+    /// Nom affiché.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Msxec => "msxec",
+            Self::OpenMsx => "openMSX",
+        }
+    }
+
+    /// Émulateurs disponibles.
+    pub fn available() -> Vec<Self> {
+        let mut v = Vec::new();
+        if find_cpcec("msxec").is_some() {
+            v.push(Self::Msxec);
+        }
+        if crate::has("openmsx") {
+            v.push(Self::OpenMsx);
+        }
+        v
+    }
+}
+
+/// Écran capturé.
+pub struct Shot {
+    img: Image,
+    origin: (u32, u32),
+    scale: u32,
+    /// Description de l'exécution (émulateur, machine).
+    pub label: String,
+}
+
+impl Shot {
+    /// Couleur du pixel MSX `(x, y)` (0 ≤ x < 256, 0 ≤ y < 192).
+    pub fn get(&self, x: u32, y: u32) -> Option<Rgba8> {
+        let s = self.scale;
+        self.img
+            .get(self.origin.0 + x * s + s / 2, self.origin.1 + y * s)
+    }
+}
+
+/// Exécute la cartouche `rom` (dans `dir`) et capture l'écran ; `msx2`
+/// choisit la machine (msxec `-m1`/`-m0`, C-BIOS MSX2/MSX1).
+///
+/// # Erreurs
+/// Émulateur introuvable, échec du lancement ou de la capture.
+pub fn capture(emu: MsxEmu, dir: &Path, rom: &str, msx2: bool) -> Result<Shot, String> {
+    let tag = format!(
+        "{}-{}",
+        emu.name().to_lowercase(),
+        if msx2 { "msx2" } else { "msx1" }
+    );
+    let cap = dir.join(format!("capture-{tag}.png"));
+    match emu {
+        MsxEmu::Msxec => {
+            let msxec = find_cpcec("msxec").ok_or("msxec introuvable")?;
+            let mut cmd = Command::new(&msxec);
+            cmd.args([if msx2 { "-m1" } else { "-m0" }, "-O", "-S", "-+"])
+                .arg(dir.join(rom));
+            if let Some(parent) = msxec.parent() {
+                cmd.current_dir(parent);
+            }
+            run_and_capture(&mut cmd, "msxec", if msx2 { 7 } else { 6 }, &cap)?;
+            let img = decode_png(&std::fs::read(&cap).map_err(|e| e.to_string())?)
+                .map_err(|e| e.to_string())?;
+            Ok(Shot {
+                img,
+                origin: (64, 48),
+                scale: 2,
+                label: format!(
+                    "msxec {} ({})",
+                    if msx2 { "-m1" } else { "-m0" },
+                    msxec.display()
+                ),
+            })
+        }
+        MsxEmu::OpenMsx => {
+            let home = dir.join(format!("home-{tag}"));
+            std::fs::create_dir_all(&home).map_err(|e| e.to_string())?;
+            let cap_abs = std::path::absolute(&cap).map_err(|e| e.to_string())?;
+            let script = dir.join(format!("{tag}.tcl"));
+            std::fs::write(
+                &script,
+                format!(
+                    "set save_settings_on_exit off\nafter time 6 {{ screenshot -raw {{{}}} ; exit }}\n",
+                    cap_abs.display()
+                ),
+            )
+            .map_err(|e| e.to_string())?;
+            let machine = if msx2 { "C-BIOS_MSX2" } else { "C-BIOS_MSX1" };
+            let status = Command::new("timeout")
+                .args(["40", "openmsx", "-machine", machine, "-cart"])
+                .arg(dir.join(rom))
+                .arg("-script")
+                .arg(&script)
+                .env("HOME", &home)
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status()
+                .map_err(|e| e.to_string())?;
+            if !status.success() {
+                return Err(format!("openMSX s'est terminé en erreur ({status})"));
+            }
+            let img = decode_png(
+                &std::fs::read(&cap).map_err(|e| format!("capture openMSX absente : {e}"))?,
+            )
+            .map_err(|e| e.to_string())?;
+            if (img.size.width, img.size.height) != (320, 240) {
+                return Err(format!(
+                    "capture openMSX de {}×{} au lieu de 320×240",
+                    img.size.width, img.size.height
+                ));
+            }
+            let version = Command::new("openmsx")
+                .arg("-v")
+                .output()
+                .map(|o| {
+                    String::from_utf8_lossy(&o.stdout)
+                        .lines()
+                        .next()
+                        .unwrap_or("")
+                        .to_owned()
+                })
+                .unwrap_or_default();
+            Ok(Shot {
+                img,
+                origin: (32, 24),
+                scale: 1,
+                label: format!("{version}, machine {machine}"),
+            })
+        }
+    }
+}

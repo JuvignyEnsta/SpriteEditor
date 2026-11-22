@@ -69,7 +69,7 @@ Format court : contexte, décision, conséquences. Les décisions sont réversib
 - **Contexte** : les limites matérielles (sprites par ligne, nombre total, color clash entre sprites) ne se vérifient qu'en contexte, et les sprites composites demandent un positionnement relatif.
 - **Décision** : `Project::scenes` contient des `Scene` (taille, liste ordonnée de `Placement` : sprite, animation, frame, position). L'ordre des placements donne la priorité : le placement 0 est devant, comme le sprite matériel 0. Les placements référencent les sprites par un **identifiant stable** `Sprite::id`, et non par un indice. Le format de projet passe en version 2 ; la migration v1 → v2 numérote les sprites et ajoute `scenes: []`.
 - **Validation** : `sprite_hardware::scene::validate_scene` vérifie le nombre total de sprites, les sprites par ligne de balayage (le matériel compte un sprite sur toute sa hauteur, pixels transparents compris), la taille commune, l'alignement et le color clash sur l'image assemblée (écrans à attributs). Les erreurs de scène sont signalées dans le rapport mais **ne bloquent pas** l'export natif des sprites (`Report::data_errors`).
-- **Composite** : une scène sert aussi à assembler un sprite composite ; elle compte ses canaux matériels. La combinaison OU du MSX2 (CC) et les sprites attachés de l'Amiga restent à faire.
+- **Composite** : une scène sert aussi à assembler un sprite composite ; elle compte ses canaux matériels. La combinaison OU du MSX2 (CC) est traitée par l'ADR-018 ; les sprites attachés de l'Amiga par l'ADR-019.
 
 ## ADR-015 — Contrainte « couleurs par ligne de sprite »
 
@@ -84,6 +84,28 @@ Format court : contexte, décision, conséquences. Les décisions sont réversib
 
 - **Décision** : un crate outil `sprite-verify`, hors des tests par défaut, car il exige une session graphique et des émulateurs. Pour le Spectrum : routine Z80 générée (`sprite_formats::asm`), assemblée par sjasmplus en `.sna`, exécutée dans Fuse et capturée par ImageMagick (`import`). Pour le C64 : `.prg` avec un chargeur 6502 assemblé à la main, exécuté dans VICE avec `-exitscreenshot` et la palette externe Pepto. La comparaison se fait pixel par pixel contre un modèle de l'écran indépendant de l'émulateur.
 - **Conséquences** : les statuts « validé par émulateur » sont attachés à une version d'émulateur et à une date (`verification.md`) ; l'outil doit être relancé après toute modification de ces encodeurs. Retro Virtual Machine n'étant pas automatisable en ligne de commande, il servira à des vérifications manuelles.
+
+## ADR-018 — Combinaison OU des sprites MSX2 (bit CC)
+
+- **Contexte** : sur V9938, un sprite dont la ligne a CC = 1 combine ses index de couleur par OU avec les sprites plus prioritaires qu'il recouvre (3 couleurs avec deux sprites). Le comportement sur une ligne sans sprite CC = 0 n'est pas documenté et diffère entre openMSX (sprite masqué) et msxec (sprite affiché).
+- **Décision** : `Placement::combine` (sérialisé seulement s'il est vrai, format v2 inchangé) et `HardwareLimits::or_combine` (vrai pour le MSX2 seul). `render_scene` applique la règle d'openMSX. Les diagnostics `scene.combine-unsupported` (machine sans OU) et `scene.combine-first` (placement en tête, sans sprite plus prioritaire) avertissent. L'export `msx2-sprites` liste dans le manifeste les plans à combiner ; le bit CC reste à poser dans la table de couleurs de la scène (il dépend du placement, pas du sprite).
+- **Vérification** : `sprite-verify msx2-or` (openMSX : écran identique au rendu de scène ; msxec : écart limité aux lignes non documentées, compté à part).
+
+## ADR-019 — Sprites attachés Amiga : mode distinct
+
+- **Décision** : un mode `amiga-ocs/hw-sprite-attached` (16 entrées, 0 transparent, 15 couleurs partagées, 4 sprites au plus) plutôt qu'une option du mode simple : la palette, la validation et le nombre de canaux diffèrent. L'encodeur produit pour chaque frame la structure du sprite pair (bits 0–1) puis celle du sprite impair (bits 2–3, bit ATTACH).
+- **Conséquences** : la conversion simple ↔ attaché passe par la conversion de mode existante (pertes affichées).
+
+## ADR-020 — SAM Coupé MODE 4 seul, en sprite logiciel masqué
+
+- **Contexte** : le SAM Coupé n'a pas de sprites matériels ; MODE 1/2 dépendent d'une correspondance attribut → CLUT non confirmée.
+- **Décision** : seul MODE 4 (256×192, 16 couleurs parmi 128) devient éditable, avec un masque binaire par pixel. Le format `sam-linear` reprend la disposition de l'écran (quartet fort = pixel de gauche) pour qu'une routine copie les octets sans décalage ; la granularité de position est de 2 pixels (documentée). La palette physique est construite à la compilation à partir de la formule de la CLUT et vérifiée contre les niveaux de SimCoupe.
+
+## ADR-021 — Programmes d'exemple et vérification multi-émulateurs
+
+- **Décision** : chaque exporteur « assembleur » fournit un programme d'exemple complet (instantané `.sna`, cartouche `.rom`/`.cpr`, fichier `.sbt`) généré par `sprite_formats::asm` ; le même générateur sert à `sprite-verify`, qui exécute donc exactement ce que l'utilisateur obtient. Quand deux émulateurs sont disponibles pour une machine (msxec et openMSX), les deux sont exécutés ; un désaccord est arbitré et documenté (`verification.md`), jamais masqué.
+- **Captures** : capture de fenêtre X11 quand l'émulateur n'a pas d'export d'écran scriptable (Fuse, cpcec, msxec, FS-UAE), capture native sinon (VICE `-exitscreenshot`, openMSX `screenshot -raw`, SimCoupe `SaveSSX`, ce dernier comparé octet par octet). Pour FS-UAE, dont la fenêtre est mise à l'échelle, deux pixels repères d'un bitplan donnent l'origine et l'échelle ; la position des sprites est donc vérifiée par rapport au décor.
+- **Amiga** : le programme est un bloc d'amorçage de disquette (1 024 octets) généré par `sprite-verify` (pas encore proposé comme export utilisateur) ; il prend le contrôle de la machine après `AllocMem` et ne rend pas la main.
 
 ## ADR-012 — Chaînes de l'interface
 

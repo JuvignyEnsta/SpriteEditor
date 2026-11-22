@@ -691,6 +691,114 @@ couleurs_fin:
     )
 }
 
+/// Source sjasmplus des routines SAM Coupé MODE 4 `sam_draw_masked` et
+/// `sam_scr_addr`.
+///
+/// - **CPU** : Z80. **Assembleur** : sjasmplus 1.21. **Machine** : SAM
+///   Coupé, écran MODE 4 (128 octets par ligne) dont la page est mappée en
+///   `&0000` par LMPR (port 250) pendant le dessin.
+/// - **`sam_scr_addr`** : `D` = ligne 0–191, `E` = colonne d'octet 0–127
+///   (2 pixels) → `HL = D × 128 + E` ; détruit `AF`.
+/// - **`sam_draw_masked`** : `IX` = données `sam-linear` masquées d'une
+///   frame, `B` = hauteur, `C` = largeur en octets, `HL` = adresse écran ;
+///   `écran = (écran AND masque) OR donnée`, ligne suivante `+128`. Détruit
+///   `AF`, `BC`, `DE`, `HL`, `IX`. Positionnement à 2 pixels près.
+pub const SAM_DRAW_MASKED: &str = r#"; ---------------------------------------------------------------------------
+; sam_draw_masked : sprite masqué MODE 4 (format sam-linear masqué).
+;   CPU Z80, sjasmplus, SAM Coupé (écran MODE 4 mappé en &0000 par LMPR).
+;   Entrée : IX = données (masque, donnée, ...), B = hauteur, C = largeur
+;            (octets), HL = adresse écran (voir sam_scr_addr).
+;   Détruit : AF, BC, DE, HL, IX.
+; ---------------------------------------------------------------------------
+sam_draw_masked:
+        ld de, 128
+.ligne:
+        push bc
+        push hl
+        ld b, c
+.octet:
+        ld a, (hl)
+        and (ix+0)              ; masque : quartet F = conserver l'écran
+        or (ix+1)               ; données : quartet fort = pixel de gauche
+        ld (hl), a
+        inc ix
+        inc ix
+        inc hl
+        djnz .octet
+        pop hl
+        add hl, de              ; ligne suivante
+        pop bc
+        djnz .ligne
+        ret
+
+; sam_scr_addr : HL = D * 128 + E (D = ligne 0-191, E = octet 0-127). Détruit AF.
+sam_scr_addr:
+        ld h, d
+        ld l, 0
+        srl h
+        rr l
+        ld a, l
+        or e
+        ld l, a
+        ret
+"#;
+
+/// Programme d'exemple SAM Coupé (fichier `.sbt` chargé en `&8000` et
+/// exécuté par SimCoupe / SAMDOS) : CLUT, écran MODE 4 en page 4 rempli de
+/// `fill`, sprite aux positions (ligne, octet), puis affichage (VMPR =
+/// `&64`) et arrêt (`DI : HALT`). `palette` = fichier de 16 octets CLUT.
+pub fn sam_example_sbt(
+    data: &str,
+    palette: &str,
+    sbt: &str,
+    fill: u8,
+    width_bytes: u8,
+    height: u8,
+    positions: &[(u8, u8)],
+) -> String {
+    let mut calls = String::new();
+    for &(y, xb) in positions {
+        calls.push_str(&format!(
+            "        ld d, {y}\n        ld e, {xb}\n        call sam_scr_addr\n        ld ix, sprite\n        ld b, {height}\n        ld c, {width_bytes}\n        call sam_draw_masked\n"
+        ));
+    }
+    format!(
+        r#"; Programme SAM Coupé d'exemple généré par l'éditeur de sprites rétro.
+; Assemblage : sjasmplus <ce fichier>.asm  -> {sbt}  (chargé en &8000)
+        OUTPUT "{sbt}"
+        ORG 0x8000
+start:
+        di
+        ld sp, 0xFFF0
+        ld hl, clut + 15        ; CLUT 15 à 0 (OTDR décrémente B avant l'OUT)
+        ld bc, 0x10F8
+        otdr
+        ld a, 0x20 | 4          ; page 4 (écran) en &0000, page 5 en &4000
+        out (250), a
+        ld hl, 0x0000           ; fond
+        ld de, 0x0001
+        ld bc, 24575
+        ld (hl), 0x{fill:02X}
+        ldir
+{calls}        ld a, 0x1F              ; mémoire normale
+        out (250), a
+        ld a, 0x60 | 4          ; MODE 4, écran en page 4
+        out (252), a
+        xor a                   ; bordure = CLUT 0
+        out (254), a
+        di
+        halt
+
+{routine}
+clut:
+        INCBIN "{palette}"
+sprite:
+        INCBIN "{data}"
+"#,
+        routine = SAM_DRAW_MASKED
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

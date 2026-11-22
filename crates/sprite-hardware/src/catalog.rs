@@ -4,7 +4,7 @@
 //! n'est spécifié n'ont que des [`PlannedMode`](crate::model::PlannedMode).
 
 use crate::model::{MachineProfile, ModeProfile};
-use crate::profiles::{amiga, c64, cpc, cpcplus, msx1, msx2, pc, planned, spectrum, ti99};
+use crate::profiles::{amiga, c64, cpc, cpcplus, msx1, msx2, pc, planned, sam, spectrum, ti99};
 use std::sync::OnceLock;
 
 const IMPLEMENTED: &[MachineProfile] = &[
@@ -51,6 +51,15 @@ const IMPLEMENTED: &[MachineProfile] = &[
         models: &["VDP TMS9918A/9928A/9929A"],
         modes: msx1::MODES,
         planned: planned::MSX1,
+        notes: "",
+    },
+    MachineProfile {
+        id: "sam-coupe",
+        name: "SAM Coupé",
+        family: "MGT",
+        models: &["SAM Coupé (ASIC, ROM 3.0)"],
+        modes: sam::MODES,
+        planned: planned::SAM,
         notes: "",
     },
     MachineProfile {

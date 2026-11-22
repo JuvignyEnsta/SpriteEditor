@@ -4,26 +4,27 @@
 
 ![Projet ZX Spectrum : blocs en color clash encadrés en rouge et listés dans les diagnostics](docs/user-manual/figures/captures/spectrum-clash.png)
 
-## État actuel (jalon 2)
+## État actuel (jalon 3)
 
 | Machine | Modes éditables | Contraintes vérifiées | Export natif | Statut de l'export |
 |---|---|---|---|---|
 | PC moderne | RGBA 32, RGB 24 + masque, RGB 565 + masque, indexé 256 | quantification, alpha | `pc-raw` (pixels bruts, masque, JASC-PAL) | validé par tests (vecteurs) |
 | ZX Spectrum | logiciel 256×192, attributs 8×8 | 2 couleurs par bloc 8×8, BRIGHT commun, palette fixe | `zx-linear`, `zx-asm` (routine Z80), `zx-scr` | **validé par émulateur** (Fuse 1.6.0) pour `zx-linear` et `zx-asm` |
 | Commodore 64 | sprites matériels haute résolution 24×21 et multicolores 12×21 | taille imposée, registres partagés et propres | `c64-raw` (blocs de 64 octets) | **validé par émulateur** (VICE 3.7.1) |
-| Amstrad CPC | logiciel modes 0, 1 et 2 | 16, 4 ou 2 encres parmi 27, alignement octet | `cpc-linear` (+ masque, palette BASIC) | validé par tests (vecteurs) |
-| Amstrad CPC Plus / GX4000 | sprites ASIC 16×16, agrandissement ×1/×2/×4 | 15 couleurs partagées parmi 4096, taille | `cpcplus-asic` (+ palette des sprites) | validé par tests (vecteurs) |
-| MSX1 (TMS9918A) | sprites matériels 8×8 et 16×16 | une couleur par sprite, taille commune, 4 par ligne (scène) | `msx1-patterns` | validé par tests (vecteurs) |
-| TI-99/4A | sprites matériels 8×8 et 16×16 (même VDP que le MSX1) | idem MSX1 | `msx1-patterns` | validé par tests (vecteurs) |
-| MSX2 (V9938) | sprites mode 2, 8×8 et 16×16 | une couleur par ligne de sprite, palette 16 parmi 512, 8 par ligne (scène) | `msx2-sprites` (motifs, couleurs, palette) | validé par tests (vecteurs) |
-| Amiga OCS/ECS | sprites matériels 16 pixels de large | 3 couleurs + transparent parmi 4096 | `amiga-sprite` (structure DMA) | validé par tests (vecteurs) |
-| 17 autres familles | — | — | — | **prévues** (catalogue, non éditables) |
+| Amstrad CPC | logiciel modes 0, 1 et 2 | 16, 4 ou 2 encres parmi 27, alignement octet | `cpc-linear` (+ masque, palette BASIC), `cpc-asm` (routine Z80 + instantané `.sna`) | **validé par émulateur** (cpcec, modes 0/1/2) |
+| Amstrad CPC Plus / GX4000 | sprites ASIC 16×16, agrandissement ×1/×2/×4 | 15 couleurs partagées parmi 4096, taille | `cpcplus-asic` (+ palette des sprites), `cpcplus-cpr` (cartouche d'exemple) | **validé par émulateur** (cpcec) |
+| MSX1 (TMS9918A) | sprites matériels 8×8 et 16×16 | une couleur par sprite, taille commune, 4 par ligne (scène) | `msx1-patterns`, `msx1-rom` (cartouche d'exemple) | **validé par émulateur** (msxec et openMSX 19.1) |
+| TI-99/4A | sprites matériels 8×8 et 16×16 (même VDP que le MSX1) | idem MSX1 | `msx1-patterns` | validé par tests (vecteurs) ; VDP vérifié via le MSX1, TI-99 non émulé |
+| MSX2 (V9938) | sprites mode 2, 8×8 et 16×16 | une couleur par ligne de sprite, palette 16 parmi 512, 8 par ligne et combinaison OU (bit CC) dans les scènes | `msx2-sprites` (motifs, couleurs, palette), `msx2-rom` | **validé par émulateur** (msxec et openMSX 19.1 ; OU arbitré par openMSX) |
+| Amiga OCS/ECS | sprites matériels 16 pixels de large, simples ou attachés | 3 ou 15 couleurs + transparent parmi 4096 | `amiga-sprite` (structure DMA, paire attachée) | **validé par émulateur** (FS-UAE 3.0.3, A500, Kickstart 1.3) |
+| SAM Coupé | logiciel MODE 4 (256×192) | 16 couleurs parmi 128, masque, largeur paire | `sam-linear` (+ masque, CLUT), `sam-asm` (routine Z80 + `.sbt`) | **validé par émulateur** (SimCoupe 1.2.15) |
+| 16 autres familles | — | — | — | **prévues** (catalogue, non éditables) |
 
 Toutes les machines éditables disposent aussi de l'export générique `png-atlas` (planche PNG, métadonnées TXT et JSON) et des **générateurs de code** `code-c`, `code-rust` et `code-python` : données natives plus fonction d'accès `frame(i)`, dont la compilation est vérifiée par les tests.
 
 Les niveaux de vérification :
 - « validé par tests (vecteurs) » : l'encodeur est confronté à des vecteurs de référence calculés à partir de la documentation et à un décodeur inverse ;
-- « validé par émulateur » : l'outil `sprite-verify` exécute l'export dans l'émulateur et compare l'écran pixel par pixel (0 écart obtenu).
+- « validé par émulateur » : l'outil `sprite-verify` exécute l'export dans l'émulateur et compare l'écran pixel par pixel, ou octet par octet pour SimCoupe (0 écart obtenu).
 
 **Aucun export n'a encore été vérifié sur une machine réelle.** Le détail, mode par mode, se trouve dans [`docs/hardware/support-matrix.md`](docs/hardware/support-matrix.md) (fichier généré) ; les sources, corrections du cahier et vérifications sont dans [`docs/hardware/verification.md`](docs/hardware/verification.md).
 
@@ -76,8 +77,18 @@ sprite-cli matrix --format markdown --output docs/hardware/support-matrix.md
 ### Vérification en émulateur
 
 ```bash
-cargo run -p sprite-verify -- all        # ou : spectrum, c64
+cargo run -p sprite-verify -- all
+# ou une cible : spectrum, c64, cpc, cpcplus, msx1, msx2, msx2-or, sam, amiga
 ```
+
+Prérequis : session graphique X11, ImageMagick (`import`), `xwininfo`,
+`xkill`, Python 3 (envoi de touches XTest), sjasmplus, et selon les cibles :
+`fuse-sdl` + `spectrum-roms`, VICE (`x64sc`), cpcec/msxec
+(`~/Logiciels/cpcec/` ou variables `CPCEC`, `MSXEC`), `openmsx`,
+`simcoupe`, FS-UAE (`fs-uae` ou `fsuae.fs-uae`) avec un Kickstart 1.3
+(`~/Emulations/Amiga/Bios/kick13.rom` ou variable `AMIGA_KICKSTART`) et vasm
+(`vasmm68k_mot`, variable `VASM`). Les émulateurs ouvrent brièvement une
+fenêtre ; la configuration de l'utilisateur n'est pas modifiée.
 
 Prérequis : session graphique, `sjasmplus`, `fuse-sdl` avec le paquet `spectrum-roms`, `x64sc` (VICE, avec les ROM du C64) et ImageMagick. Les émulateurs ouvrent une fenêtre pendant quelques secondes. Résultats et captures : `target/verify/`.
 

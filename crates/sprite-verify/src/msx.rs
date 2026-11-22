@@ -1,26 +1,22 @@
 //! Vérification MSX1 (TMS9918) : `msx1-patterns` dans l'émulateur
-//! **msxec** (modèle MSX de 1983, `-m0`).
+//! **msxec** (modèle MSX de 1983, `-m0`) et **openMSX** (C-BIOS MSX1).
 //!
 //! Une cartouche d'exemple (sjasmplus) programme le VDP en Graphic 1,
 //! sprites 16×16, copie les motifs exportés et place trois sprites de deux
 //! couleurs, dont deux qui se chevauchent (le sprite de plus petit numéro
-//! est devant). La fenêtre (zoom 100 %) contient l'écran 256×192 agrandi ×2
-//! à partir de (64, 48).
+//! est devant). Capture de l'écran : voir [`crate::msxemu`].
 
-use crate::capture::run_and_capture;
-use crate::cpc::find_cpcec;
+use crate::msxemu::{MsxEmu, capture};
 use crate::{Outcome, work_dir};
 use sprite_core::{HwColor, Ink, Project, Rgba8, Size, Sprite, SpriteRef, Transparency};
 use sprite_formats::asm::{MsxSprite, msx1_example_rom};
 use sprite_formats::export::{ExportScope, run_export};
 use sprite_formats::native::msx1::decode_pattern;
-use sprite_formats::png_io::decode_png;
 use sprite_hardware::find_mode;
 use sprite_hardware::model::default_palette;
 use sprite_hardware::profiles::msx1::PALETTE;
 use std::process::Command;
 
-const ORIGIN: (u32, u32) = (64, 48);
 const BACKDROP: u8 = 4;
 const COLOURS: [u32; 2] = [8, 3]; // rouge moyen, vert clair
 
@@ -67,8 +63,6 @@ fn classify(c: Rgba8, candidates: &[u32]) -> u32 {
 
 /// Exécute la vérification MSX1.
 pub fn run() -> Result<Outcome, String> {
-    let msxec = find_cpcec("msxec")
-        .ok_or("msxec introuvable (variable MSXEC ou ~/Logiciels/cpcec/msxec)")?;
     if !crate::has("sjasmplus") {
         return Err("outil manquant : sjasmplus".into());
     }
@@ -130,44 +124,43 @@ pub fn run() -> Result<Outcome, String> {
             drawing += 1;
         }
     }
-    let cap = dir.join("capture-msxec.png");
-    let mut cmd = Command::new(&msxec);
-    cmd.args(["-m0", "-O", "-S", "-+"])
-        .arg(dir.join("verif.rom"));
-    if let Some(parent) = msxec.parent() {
-        cmd.current_dir(parent);
-    }
-    run_and_capture(&mut cmd, "msxec", 6, &cap)?;
-    let img =
-        decode_png(&std::fs::read(&cap).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
     let candidates = [BACKDROP as u32, COLOURS[0], COLOURS[1]];
-    let mut mismatches = 0;
-    let mut first = None;
-    for y in 0..192u32 {
-        for x in 0..256u32 {
-            let want = screen[(y * 256 + x) as usize];
-            let got = img
-                .get(ORIGIN.0 + x * 2 + 1, ORIGIN.1 + y * 2)
-                .map(|c| classify(c, &candidates));
-            if got != Some(want) {
-                mismatches += 1;
-                first.get_or_insert((x, y, want, got));
-            }
-        }
-    }
     let mut details = vec![
-        format!("émulateur : {} (-m0, MSX 1983)", msxec.display()),
         format!("3 sprites 16×16 (x, y, motif, couleur) : {sprites:?} ; fond {BACKDROP}"),
         format!("contrôle dessin ↔ motif exporté : {drawing} écart(s)"),
-        format!("écran msxec ↔ attendu (256×192) : {mismatches} pixel(s) différent(s)"),
-        format!("fichiers : {}", dir.display()),
     ];
-    if let Some(f) = first {
-        details.push(format!("premier écart (x, y, attendu, capturé) : {f:?}"));
+    let mut ok = drawing == 0;
+    let emus = MsxEmu::available();
+    if emus.is_empty() {
+        return Err("aucun émulateur MSX (msxec ou openmsx)".into());
     }
+    for emu in emus {
+        let shot = capture(emu, &dir, "verif.rom", false)?;
+        let mut mismatches = 0;
+        let mut first = None;
+        for y in 0..192u32 {
+            for x in 0..256u32 {
+                let want = screen[(y * 256 + x) as usize];
+                let got = shot.get(x, y).map(|c| classify(c, &candidates));
+                if got != Some(want) {
+                    mismatches += 1;
+                    first.get_or_insert((x, y, want, got));
+                }
+            }
+        }
+        ok &= mismatches == 0;
+        details.push(format!("émulateur : {}", shot.label));
+        details.push(format!(
+            "  écran ↔ attendu (256×192) : {mismatches} pixel(s) différent(s)"
+        ));
+        if let Some(f) = first {
+            details.push(format!("  premier écart (x, y, attendu, capturé) : {f:?}"));
+        }
+    }
+    details.push(format!("fichiers : {}", dir.display()));
     Ok(Outcome {
         name: "msx1",
-        ok: mismatches == 0 && drawing == 0,
+        ok,
         details,
     })
 }
@@ -182,21 +175,18 @@ mod tests {
 }
 
 /// Vérification MSX2 (V9938, sprites mode 2) : `msx2-sprites` dans msxec
-/// (`-m1`), cartouche en Graphic 4 (SCREEN 5, 192 lignes).
+/// (`-m1`) et openMSX (C-BIOS MSX2), cartouche en Graphic 4 (SCREEN 5, 192 lignes).
 pub mod msx2 {
-    use crate::capture::run_and_capture;
-    use crate::cpc::find_cpcec;
+    use crate::msxemu::{MsxEmu, capture};
     use crate::{Outcome, work_dir};
     use sprite_core::{HwColor, Ink, Project, Rgba8, Size, Sprite, SpriteRef, Transparency};
     use sprite_formats::asm::msx2_example_rom;
     use sprite_formats::export::{ExportScope, run_export};
     use sprite_formats::native::msx2::decode;
-    use sprite_formats::png_io::decode_png;
     use sprite_hardware::model::{PhysicalPalette, default_palette};
     use sprite_hardware::{ColorContext, find_mode};
     use std::process::Command;
 
-    const ORIGIN: (u32, u32) = (64, 48);
     const BACKDROP: u8 = 4;
 
     /// Projet de test : deux sprites 16×16, une couleur différente par ligne.
@@ -235,7 +225,6 @@ pub mod msx2 {
 
     /// Exécute la vérification MSX2.
     pub fn run() -> Result<Outcome, String> {
-        let msxec = find_cpcec("msxec").ok_or("msxec introuvable")?;
         if !crate::has("sjasmplus") {
             return Err("outil manquant : sjasmplus".into());
         }
@@ -332,16 +321,6 @@ pub mod msx2 {
                 drawing += 1;
             }
         }
-        let cap = dir.join("capture-msxec-msx2.png");
-        let mut cmd = Command::new(&msxec);
-        cmd.args(["-m1", "-O", "-S", "-+"])
-            .arg(dir.join("verif.rom"));
-        if let Some(parent) = msxec.parent() {
-            cmd.current_dir(parent);
-        }
-        run_and_capture(&mut cmd, "msxec", 7, &cap)?;
-        let img = decode_png(&std::fs::read(&cap).map_err(|e| e.to_string())?)
-            .map_err(|e| e.to_string())?;
         let mut used: Vec<u32> = screen.clone();
         used.sort_unstable();
         used.dedup();
@@ -351,35 +330,40 @@ pub mod msx2 {
                 .min_by_key(|&k| rgb(k).distance2(c))
                 .unwrap_or(0)
         };
-        let mut mismatches = 0;
-        let mut first = None;
-        for y in 0..192u32 {
-            for x in 0..256u32 {
-                let want = screen[(y * 256 + x) as usize];
-                let got = img
-                    .get(ORIGIN.0 + x * 2 + 1, ORIGIN.1 + y * 2)
-                    .map(classify);
-                if got.map(rgb) != Some(rgb(want)) {
-                    mismatches += 1;
-                    first.get_or_insert((x, y, want, got));
-                }
-            }
-        }
         let mut details = vec![
-            format!("émulateur : {} (-m1, MSX2)", msxec.display()),
             format!(
                 "3 sprites mode 2 (x, y, motif) : {sprites:?} ; une couleur par ligne, palette personnalisée"
             ),
             format!("contrôle dessin ↔ données exportées : {drawing} écart(s)"),
-            format!("écran msxec ↔ attendu (256×192) : {mismatches} pixel(s) différent(s)"),
-            format!("fichiers : {}", dir.display()),
         ];
-        if let Some(f) = first {
-            details.push(format!("premier écart (x, y, attendu, capturé) : {f:?}"));
+        let mut ok = drawing == 0;
+        for emu in MsxEmu::available() {
+            let shot = capture(emu, &dir, "verif.rom", true)?;
+            let mut mismatches = 0;
+            let mut first = None;
+            for y in 0..192u32 {
+                for x in 0..256u32 {
+                    let want = screen[(y * 256 + x) as usize];
+                    let got = shot.get(x, y).map(classify);
+                    if got.map(rgb) != Some(rgb(want)) {
+                        mismatches += 1;
+                        first.get_or_insert((x, y, want, got));
+                    }
+                }
+            }
+            ok &= mismatches == 0;
+            details.push(format!("émulateur : {}", shot.label));
+            details.push(format!(
+                "  écran ↔ attendu (256×192) : {mismatches} pixel(s) différent(s)"
+            ));
+            if let Some(f) = first {
+                details.push(format!("  premier écart (x, y, attendu, capturé) : {f:?}"));
+            }
         }
+        details.push(format!("fichiers : {}", dir.display()));
         Ok(Outcome {
             name: "msx2",
-            ok: mismatches == 0 && drawing == 0,
+            ok,
             details,
         })
     }
@@ -389,7 +373,6 @@ pub mod msx2 {
     pub fn run_or() -> Result<Outcome, String> {
         use sprite_core::{Placement, Point, Scene};
         use sprite_render::{Background, render_scene};
-        let msxec = find_cpcec("msxec").ok_or("msxec introuvable")?;
         let dir = work_dir("msx2-or")?;
         let (_, mode) = find_mode("msx2", "hw-sprite-m2").ok_or("profil absent")?;
         let mut p = Project::new(
@@ -494,16 +477,6 @@ pub mod msx2 {
             Background::Solid(palette_rgb[BACKDROP as usize]),
         )
         .map_err(|e| e.to_string())?;
-        let cap = dir.join("capture-msxec-or.png");
-        let mut cmd = Command::new(&msxec);
-        cmd.args(["-m1", "-O", "-S", "-+"])
-            .arg(dir.join("verif.rom"));
-        if let Some(parent) = msxec.parent() {
-            cmd.current_dir(parent);
-        }
-        run_and_capture(&mut cmd, "msxec", 7, &cap)?;
-        let img = decode_png(&std::fs::read(&cap).map_err(|e| e.to_string())?)
-            .map_err(|e| e.to_string())?;
         let nearest = |c: Rgba8| {
             palette_rgb
                 .iter()
@@ -512,45 +485,60 @@ pub mod msx2 {
                 .unwrap_or(Rgba8::BLACK)
         };
         // Lignes où un sprite non combiné (CC = 0) est présent : la règle
-        // d'affichage du sprite combiné y est la même pour tous. Ailleurs,
-        // openMSX (modèle retenu) masque le sprite combiné, msxec l'affiche.
+        // d'affichage du sprite combiné y est la même pour les deux
+        // émulateurs. Ailleurs, openMSX (modèle retenu) masque le sprite
+        // combiné, msxec l'affiche : écarts comptés à part pour msxec,
+        // erreurs pour openMSX.
         let cc0_line = |y: u32| {
             placed
                 .iter()
                 .any(|&((_, py), _, combine)| !combine && y >= py as u32 && y < py as u32 + 16)
         };
-        let (mut mismatches, mut divergent) = (0, 0);
-        let mut first = None;
-        for y in 0..192u32 {
-            for x in 0..256u32 {
-                let want = expected.get(x, y).map(nearest);
-                let got = img.get(ORIGIN.0 + x * 2 + 1, ORIGIN.1 + y * 2).map(nearest);
-                if want != got {
-                    if cc0_line(y) {
-                        mismatches += 1;
-                        first.get_or_insert((x, y, want, got));
-                    } else {
-                        divergent += 1;
+        let mut details = vec![
+            "combinaison OU (bit CC) : sprite 1 combiné avec le sprite 0 (5 OU 10 = 15)".to_owned(),
+        ];
+        let mut ok = true;
+        for emu in MsxEmu::available() {
+            let shot = capture(emu, &dir, "verif.rom", true)?;
+            let (mut mismatches, mut divergent) = (0, 0);
+            let mut first = None;
+            for y in 0..192u32 {
+                for x in 0..256u32 {
+                    let want = expected.get(x, y).map(nearest);
+                    let got = shot.get(x, y).map(nearest);
+                    if want != got {
+                        if cc0_line(y) || emu == MsxEmu::OpenMsx {
+                            mismatches += 1;
+                            first.get_or_insert((x, y, want, got));
+                        } else {
+                            divergent += 1;
+                        }
                     }
                 }
             }
+            ok &= mismatches == 0;
+            details.push(format!("émulateur : {}", shot.label));
+            match emu {
+                MsxEmu::OpenMsx => details.push(format!(
+                    "  écran entier ↔ rendu de scène de l'éditeur : {mismatches} pixel(s) différent(s)"
+                )),
+                MsxEmu::Msxec => {
+                    details.push(format!(
+                        "  lignes avec un sprite CC = 0 (recouvrement compris) : {mismatches} pixel(s) différent(s)"
+                    ));
+                    details.push(format!(
+                        "  lignes sans sprite CC = 0 : {divergent} pixel(s) affichés par msxec mais masqués par le modèle (règle d'openMSX) : divergence d'émulateurs documentée"
+                    ));
+                }
+            }
+            if let Some(f) = first {
+                details.push(format!("  premier écart (x, y, attendu, capturé) : {f:?}"));
+            }
         }
-        let mut details = vec![
-            "combinaison OU (bit CC) : sprite 1 combiné avec le sprite 0 (5 OU 10 = 15)".to_owned(),
-            format!(
-                "lignes avec un sprite CC = 0 (recouvrement compris) : {mismatches} pixel(s) différent(s)"
-            ),
-            format!(
-                "lignes sans sprite CC = 0 : {divergent} pixel(s) affichés par msxec mais masqués par le modèle (règle d'openMSX, SpriteConverter.hh) : divergence d'émulateurs documentée"
-            ),
-            format!("fichiers : {}", dir.display()),
-        ];
-        if let Some(f) = first {
-            details.push(format!("premier écart (x, y, attendu, capturé) : {f:?}"));
-        }
+        details.push(format!("fichiers : {}", dir.display()));
         Ok(Outcome {
             name: "msx2-or",
-            ok: mismatches == 0,
+            ok,
             details,
         })
     }

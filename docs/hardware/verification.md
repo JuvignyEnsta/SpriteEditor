@@ -8,7 +8,8 @@
 >
 > Date de la passe de vérification : **2026-11-22**. Méthode : recherche
 > documentaire (manuels techniques, wikis de référence, datasheets),
-> confrontation des sources, puis tests de conformité dans le code. Les vérifications en émulateur (jalon 2) sont décrites en fin de
+> confrontation des sources, puis tests de conformité dans le code. Les
+> vérifications en émulateur (jalons 2 et 3) sont décrites en fin de
 > document ; aucune vérification sur matériel réel n'a encore été faite.
 
 Légende des niveaux de confiance : **haute** (plusieurs sources concordantes
@@ -171,7 +172,28 @@ Sources : V9938 Technical Data Book <http://map.grauw.nl/resources/video/v9938/v
 MSX2 Technical Handbook ch. 4 <https://raw.githubusercontent.com/Konamiman/MSX2-Technical-Handbook/master/md/Chapter4a.md>,
 code d'openMSX (`SpriteConverter.hh`).
 
-Non géré : combinaison OU des couleurs (CC), décalage EC.
+**Combinaison OU (bit CC, jalon 3)**. Un sprite dont la ligne a CC = 1 se
+combine par OU avec les sprites plus prioritaires (numéro inférieur) qu'il
+recouvre. Les documents ne disent pas ce qui se passe sur une ligne où le
+sprite CC = 1 ne recouvre **aucun** sprite CC = 0 plus prioritaire ; les
+émulateurs divergent :
+
+- openMSX (`SpriteConverter.hh`) : le sprite CC = 1 n'est **pas affiché**
+  sur une ligne sans sprite CC = 0 plus prioritaire présent ;
+- msxec 20241224 : il est affiché normalement.
+
+Décision : le modèle (`render_scene`, `HardwareLimits::or_combine`) suit
+**openMSX** (choix documenté et réversible : c'est l'émulateur dont le
+code décrit explicitement cette règle ; en pratique, un sprite CC = 1
+accompagne toujours son sprite de base et le cas litigieux ne se présente
+pas dans une scène bien construite ; l'éditeur n'avertit aujourd'hui que
+pour un placement combiné en tête de liste, `scene.combine-first`, et le
+rendu de scène montre les lignes masquées). La vérification `msx2-or` le confirme : écran openMSX
+identique au rendu de scène sur les 256×192 pixels ; msxec diffère
+seulement sur les lignes sans sprite CC = 0 (écart compté et documenté,
+pas une erreur). Confiance : moyenne-haute (non vérifié sur matériel).
+
+Non géré : décalage EC (32 pixels à gauche), bit IC (collisions).
 
 ### [cpc-asic] Amstrad CPC Plus / GX4000 — sprites de l'ASIC (jalon 2)
 
@@ -199,7 +221,8 @@ La palette des sprites est partagée par les 16 sprites (rôles « partagée »)
 | `SPRxCTL` | `VSTOP[7:0] << 8`, bit 7 ATTACH (sprites impairs), bit 2 `VSTART[8]`, bit 1 `VSTOP[8]`, bit 0 `HSTART[0]` ; `VSTOP` = ligne après la dernière | haute |
 | Données | par ligne `SPRxDATA` (bit faible de couleur) puis `SPRxDATB` (bit fort), bit 15 = gauche ; fin par deux mots nuls ; gros-boutiste, aligné sur un mot en mémoire Chip | haute |
 | Couleurs | 00 transparent ; 01/10/11 = registres 17–19 (sprites 0–1), 21–23, 25–27, 29–31 | haute |
-| Position par défaut | `VSTART = $2C`, `HSTART = $80` (fenêtre standard `DIWSTRT = $2C81`) | moyenne-haute |
+| Position par défaut | `VSTART = $2C`, `HSTART = $80` = premier pixel de la fenêtre standard `DIWSTRT = $2C81`, `DDFSTRT = $38` | haute (vérifiée dans FS-UAE par rapport au bitplan) |
+| Sprites attachés (jalon 3) | paire pair/impair à la même position, bit ATTACH dans `SPRxCTL` du sprite impair ; couleur = bits (impair DATB, impair DATA, pair DATB, pair DATA) → registres 16–31, 0 transparent ; même table 17–31 pour toutes les paires | haute |
 
 Sources : Hardware Reference Manual (nœuds 00B9, 00BA, 00BB, 00BC, 00C8)
 <https://amigadev.grimore.org/Hardware_Manual_guide/node00BA.html>, exemple
@@ -207,28 +230,64 @@ Sources : Hardware Reference Manual (nœuds 00B9, 00BA, 00BB, 00BC, 00C8)
 `struct spriteimage` du RKM inverse l'ordre des mots ; il est contredit par
 le HRM et par son propre exemple.
 
-Non géré : sprites attachés (15 couleurs), réutilisation verticale d'un canal.
+Non géré : réutilisation verticale d'un canal (plusieurs structures
+enchaînées), sprites ECS/AGA larges.
 
-## Vérifications en émulateur (jalon 2)
+### [sam-tech] SAM Coupé — MODE 4 logiciel (jalon 3)
 
-L'outil `sprite-verify` (`cargo run -p sprite-verify -- [spectrum|c64|all]`)
-exécute les exports dans de vrais émulateurs et compare l'écran pixel par
-pixel. Résultats du **2026-11-22** :
+| Point | Valeur retenue | Confiance |
+|---|---|---|
+| Écran | 256×192, 4 bits par pixel, **128 octets par ligne**, linéaire, quartet **fort = pixel de gauche** ; 24 576 octets | haute |
+| CLUT | 16 registres, port `n·256 + &F8` (OUT (C) avec B = n), valeur 7 bits : b6 G1, b5 R1, b4 B1, b3 demi-teinte, b2 G0, b1 R0, b0 B0 | haute |
+| Palette | 128 couleurs ; niveau par composante sur 3 bits `c = 4·c1 + 2·c0 + demi-teinte`, rendu SimCoupe `round(c·255/7)` | haute (structure), moyenne (niveaux analogiques exacts) |
+| Mémoire | `VMPR` (port 252) : bits 6–5 = mode − 1, bits 4–0 page écran ; `LMPR` (port 250) : bits 4–0 page en `&0000`, bit 5 RAM en page 0 | haute |
+| Sprites | aucun sprite matériel : affichage logiciel masqué `(écran AND masque) OR donnée` | haute |
+| Transparence | masque binaire par pixel (quartet `F` = transparent) | décision de format |
+
+Sources : SAM Coupé Technical Manual v3.0
+<https://sam.speccy.cz/systech/sam-coupe_tech-man_v3-0.txt>, code de
+SimCoupe 1.2.15, <https://www.worldofsam.org/>.
+
+Décision : seul MODE 4 est éditable ; MODE 1–3 restent « prévus »
+(correspondance attribut → CLUT en MODE 1/2 non confirmée). Le profil
+`sw-mode4` impose une largeur paire (deux pixels par octet) ; les
+positions de la routine `sam_draw_masked` sont des colonnes d'octets
+(granularité 2 pixels).
+
+## Vérifications en émulateur (jalons 2 et 3)
+
+L'outil `sprite-verify` (`cargo run -p sprite-verify -- <cible>`, cibles
+`spectrum`, `c64`, `cpc`, `cpcplus`, `msx1`, `msx2`, `msx2-or`, `sam`,
+`amiga` ou `all`) exécute les exports dans de vrais émulateurs et compare
+l'écran pixel par pixel (ou octet par octet) à un modèle indépendant de
+l'écran attendu. Chaque vérification contrôle aussi que les données
+exportées redonnent le dessin (« dessin ↔ données »). Fichiers, captures et
+rapport : `target/verify/<cible>/`. Résultats du **2026-11-22** :
 
 | Export | Émulateur | Méthode | Résultat |
 |---|---|---|---|
-| `zx-linear` + routine `zx_draw_masked` (`zx-asm`) | Fuse 1.6.0 (`fuse-sdl`, machine 48K, ROM libre OpenSE) | programme Z80 assemblé par sjasmplus 1.21 en `.sna`, fond rayé, sprite 24×16 masqué en (ligne 16, colonne 2) et (ligne 101, colonne 20) ; capture de la fenêtre X11 ; comparaison des 256×192 pixels avec un modèle indépendant de l'écran | **0 pixel différent** ; couleurs des pixels opaques identiques au dessin |
-| `c64-raw` (haute résolution et multicolore) | VICE 3.7.1 (`x64sc`, palette externe Pepto, filtre CRT désactivé) | `.prg` : `SYS 2061`, chargeur 6502 assemblé à la main, bloc en `$2000` ; `-autostartprgmode 1 -limitcycles -exitscreenshot` | **0 écart** dans les deux modes (24×21 et 12×21 à pixels doubles) |
+| `zx-linear` + routine `zx_draw_masked` (`zx-asm`) | Fuse 1.6.0 (`fuse-sdl`, machine 48K, ROM libre OpenSE) | programme Z80 assemblé par sjasmplus 1.21 en `.sna`, fond rayé, sprite 24×16 masqué en (ligne 16, colonne 2) et (ligne 101, colonne 20) ; capture de la fenêtre X11 ; comparaison des 256×192 pixels | **0 pixel différent** |
+| `c64-raw` (haute résolution et multicolore) | VICE 3.7.1 (`x64sc`, palette externe Pepto, filtre CRT désactivé) | `.prg` : `SYS 2061`, chargeur 6502 assemblé à la main, bloc en `$2000` ; `-autostartprgmode 1 -limitcycles -exitscreenshot` | **0 écart** dans les deux modes |
+| `cpc-linear` + `cpc_draw_masked` (`cpc-asm`) | cpcec 20241224 | `.sna` (sjasmplus `SAVECPCSNA`) : mode, encres, fond, sprite masqué en deux positions dont une qui franchit une rangée de caractères (`+&C050`) ; capture X11 | **0 pixel différent** en modes 0, 1 et 2 |
+| `cpcplus-asic` + exemple `cpcplus-cpr` | cpcec (`-m3`, CPC 6128 Plus) | cartouche `.cpr` (sjasmplus `SAVECPR`) : déverrouillage ASIC, données en `&4000`, palette `&6422`, positions, agrandissement | **0 pixel différent** à ×1, ×2, ×4 |
+| `msx1-patterns` + exemple `msx1-rom` | msxec 20241224 (`-m0`) **et** openMSX 19.1 (C-BIOS MSX1) | cartouche ROM : Graphic 1, sprites 16×16, trois sprites dont deux superposés (priorité) | **0 pixel différent** dans les deux émulateurs |
+| `msx2-sprites` + exemple `msx2-rom` | msxec (`-m1`) **et** openMSX 19.1 (C-BIOS MSX2) | Graphic 4, sprites mode 2, une couleur par ligne, palette personnalisée (R#16, port `#9A`) | **0 pixel différent** dans les deux émulateurs |
+| `msx2-sprites`, combinaison OU (scène, bit CC) | openMSX 19.1 et msxec | scène de trois sprites dont un combiné (5 OU 10 = 15) ; comparaison avec `render_scene` | openMSX : **0 pixel différent** sur tout l'écran ; msxec : 0 écart sur les lignes avec sprite CC = 0, 85 pixels divergents ailleurs (voir [v9938]) |
+| `sam-linear` + `sam_draw_masked` (`sam-asm`) | SimCoupe 1.2.15 | fichier `.sbt` (sjasmplus `OUTPUT`) chargé en `&8000` : CLUT, écran MODE 4 en page 4, sprite masqué 16×16 en trois positions (coin, milieu, bord droit) ; touche F7 (`SaveSSX`, XTest) : écran brut + CLUT | **0 octet différent** sur 24 576 + 16 octets |
+| `amiga-sprite` (simple et attaché) | FS-UAE 3.0.3 (A500, Kickstart 1.3, sans mémoire lente) | bloc d'amorçage ADF (vasm 68000) : `AllocMem` Chip, liste Copper, 1 bitplan avec deux repères (mesure de l'échelle), structures en (0, 0) **telles qu'exportées** et avec mots de contrôle réécrits en (37, 21) et (250, 200) (bits H0, HSTART[8], VSTOP[8]) ; capture X11 | **0 pixel différent** sur 320×256 dans les deux modes |
 
-Ces exports passent au statut « validé par émulateur ». Aucun n'est encore
-« validé sur matériel réel ».
+Ces exports ont le statut « validé par émulateur ». Aucun n'est encore
+« validé sur matériel réel ». Précautions d'automatisation : SimCoupe et
+openMSX sont lancés avec un `HOME` jetable et FS-UAE avec un `base_dir`
+jetable (la configuration de l'utilisateur n'est jamais modifiée) ;
+FS-UAE (paquet snap) ignore les signaux venant de l'extérieur de son
+confinement et est fermé par `xkill` sur sa fenêtre.
 
-Non vérifié en émulateur : CPC, CPC Plus, MSX1/TI-99, MSX2, Amiga, PC
-(validés par vecteurs). Retro Virtual Machine (installé) couvre CPC, CPC
-Plus, MSX1 et Spectrum mais ne s'automatise pas en ligne de commande (seule
-l'option `-b` de démarrage existe) : une vérification manuelle reste
-possible avec des instantanés générés (prochain jalon). MAME ne dispose pas
-des ROM nécessaires dans cet environnement.
+Non vérifié en émulateur : PC (formats génériques), TI-99/4A (même VDP que
+le MSX1, non émulé ici), générateurs de code C/Rust/Python (compilation
+vérifiée quand les outils sont présents). Retro Virtual Machine ne
+s'automatise pas en ligne de commande ; MAME ne dispose pas des ROM
+nécessaires dans cet environnement.
 
 ---
 
@@ -238,6 +297,9 @@ Les informations ci-dessous sont **consignées** pour préparer les phases
 suivantes ; aucun profil éditable n'en dérive encore.
 
 ### SAM Coupé — confiance haute (modes), moyenne (attributs)
+
+MODE 4 est implémenté depuis le jalon 3 (voir [sam-tech]) ; MODE 1 à 3
+restent prévus.
 
 - MODE 1 : 256×192, attributs 8×8 identiques au Spectrum (les 6912 premiers
   octets ont la disposition d'un `.SCR`).
@@ -428,7 +490,7 @@ suivantes ; aucun profil éditable n'en dérive encore.
 
 | # | Formulation du cahier | Correction | Statut dans le code |
 |---|---|---|---|
-| 1 | SAM : « 259×192 » | 256×192 | prévu (non éditable) |
+| 1 | SAM : « 259×192 » | 256×192 | appliqué (`sam.rs`, MODE 4) ; MODE 1–3 prévus |
 | 2 | C64 : « couleur 0 réservée pour la transparence » | motif de bits 0/00, pas la couleur noire | appliqué (`c64.rs`) |
 | 3 | C64 : multicolore « en regroupant les sprites par paire » | bit par sprite `$D01C` | appliqué (`c64.rs`) |
 | 4 | CPC : 160/320/640×256 | 200 lignes en standard | appliqué (`cpc.rs`) |

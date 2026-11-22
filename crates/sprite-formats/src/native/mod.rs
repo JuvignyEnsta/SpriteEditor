@@ -15,6 +15,7 @@ pub mod cpcplus;
 pub mod msx1;
 pub mod msx2;
 pub mod pc;
+pub mod sam;
 pub mod spectrum;
 
 use sprite_core::{Frame, Project, Sprite, SpriteRef};

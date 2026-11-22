@@ -11,5 +11,6 @@ pub mod msx1;
 pub mod msx2;
 pub mod pc;
 pub mod planned;
+pub mod sam;
 pub mod spectrum;
 pub mod ti99;

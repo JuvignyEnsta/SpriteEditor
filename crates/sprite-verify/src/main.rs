@@ -1,28 +1,35 @@
 //! `sprite-verify` — vérification des exports natifs dans de vrais
 //! émulateurs.
 //!
-//! - `spectrum` : export `zx-linear` + routine Z80 `zx_draw_masked`
-//!   assemblée par sjasmplus en instantané `.sna`, exécutée dans **Fuse**
-//!   (`fuse-sdl`) ; l'écran émulé est capturé (fenêtre X11, ImageMagick
-//!   `import`) et comparé pixel par pixel au rendu attendu ;
-//! - `c64` : export `c64-raw` dans un programme `.prg` (chargeur 6502
-//!   assemblé à la main, documenté), exécuté dans **VICE** (`x64sc`) qui
-//!   écrit une capture d'écran à la sortie (`-exitscreenshot`).
+//! Chaque cible génère le programme d'exemple de l'export (le même que celui
+//! fourni à l'utilisateur), l'exécute dans un émulateur, capture l'écran et
+//! le compare à un modèle de l'écran attendu, indépendant de l'émulateur :
 //!
-//! Prérequis : session graphique X11 (les émulateurs ouvrent une fenêtre
-//! quelques secondes), `sjasmplus`, `fuse-sdl` + `spectrum-roms`, `x64sc`
-//! (ROM du C64 installées), ImageMagick (`import`, `xwininfo`).
+//! - `spectrum` : `zx-linear` + `zx_draw_masked`, Fuse (`fuse-sdl`) ;
+//! - `c64` : `c64-raw`, VICE (`x64sc`, `-exitscreenshot`) ;
+//! - `cpc`, `cpcplus` : `cpc-linear`/`cpc-asm`, `cpcplus-asic`/`cpcplus-cpr`,
+//!   cpcec ;
+//! - `msx1`, `msx2`, `msx2-or` : exports MSX dans msxec **et** openMSX
+//!   (voir [`msxemu`]) ; `msx2-or` vérifie la combinaison OU (bit CC) ;
+//! - `sam` : `sam-linear`/`sam-asm`, SimCoupe (écran brut `SaveSSX`) ;
+//! - `amiga` : `amiga-sprite` simple et attaché, FS-UAE (bloc d'amorçage
+//!   ADF assemblé par vasm).
 //!
-//! Usage : `cargo run -p sprite-verify -- [spectrum|c64|all]`. Les fichiers
-//! (sources, binaires, captures, rapport) sont écrits dans
-//! `target/verify/<machine>/`. Code de sortie 0 si toutes les vérifications
+//! Prérequis : session graphique X11, ImageMagick (`import`), `xwininfo`,
+//! `xkill`, Python 3 (XTest), sjasmplus et les émulateurs des cibles
+//! demandées. Usage : `cargo run -p sprite-verify -- [cible|all]`. Les
+//! fichiers (sources, binaires, captures, rapport) sont écrits dans
+//! `target/verify/<cible>/`. Code de sortie 0 si toutes les vérifications
 //! demandées réussissent.
 
+mod amiga;
 mod c64;
 mod capture;
 mod cpc;
 mod cpcplus;
 mod msx;
+mod msxemu;
+mod sam;
 mod spectrum;
 
 use std::path::{Path, PathBuf};
@@ -103,6 +110,20 @@ fn main() -> ExitCode {
             details: vec![format!("erreur : {e}")],
         }));
     }
+    if what == "sam" || what == "all" {
+        results.push(sam::run().unwrap_or_else(|e| Outcome {
+            name: "sam",
+            ok: false,
+            details: vec![format!("erreur : {e}")],
+        }));
+    }
+    if what == "amiga" || what == "all" {
+        results.push(amiga::run().unwrap_or_else(|e| Outcome {
+            name: "amiga",
+            ok: false,
+            details: vec![format!("erreur : {e}")],
+        }));
+    }
     if what == "c64" || what == "all" {
         results.push(c64::run().unwrap_or_else(|e| Outcome {
             name: "c64",
@@ -111,7 +132,9 @@ fn main() -> ExitCode {
         }));
     }
     if results.is_empty() {
-        eprintln!("usage : sprite-verify [spectrum|c64|cpc|cpcplus|msx1|msx2|msx2-or|all]");
+        eprintln!(
+            "usage : sprite-verify [spectrum|c64|cpc|cpcplus|msx1|msx2|msx2-or|sam|amiga|all]"
+        );
         return ExitCode::from(2);
     }
     let mut ok = true;

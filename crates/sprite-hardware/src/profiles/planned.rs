@@ -61,32 +61,27 @@ pub const AMIGA_OCS: &[PlannedMode] = &[
     p("Logiciel (blitter)", "Tous les modes Amiga + masque.", ""),
 ];
 
+/// SAM Coupé : modes non encore spécifiés pour l'édition.
+pub const SAM: &[PlannedMode] = &[
+    p(
+        "MODE 3",
+        "512×192 en 4 couleurs.",
+        "2 bpp, bits 7–6 = pixel de gauche ; SimCoupe permute les entrées 1 et 2 de la CLUT.",
+    ),
+    p(
+        "MODE 2",
+        "256×192, blocs 8×1 encre/papier, palette de 16.",
+        "Attributs en +&2000, un octet par cellule 8×1.",
+    ),
+    p(
+        "MODE 1",
+        "259×192 avec même contrainte que Spectrum sur palette de 16 couleurs.",
+        "Correction : 256×192 ; disposition Spectrum, encre = CLUT(BRIGHT×8+INK).",
+    ),
+];
+
 /// Planned-only machines : (id, nom, famille, modes prévus).
 pub const MACHINES: &[(&str, &str, &str, &[PlannedMode])] = &[
-    (
-        "sam-coupe",
-        "SAM Coupé",
-        "MGT",
-        &[
-            p("MODE 4", "256×192 en 16 couleurs.", ""),
-            p("MODE 3", "512×192 en 4 couleurs.", ""),
-            p(
-                "MODE 2",
-                "256×192, blocs 8×1 encre/papier, palette de 16.",
-                "",
-            ),
-            p(
-                "MODE 1",
-                "259×192 avec même contrainte que Spectrum sur palette de 16 couleurs.",
-                "259 est très probablement une coquille pour 256.",
-            ),
-            p(
-                "Palette",
-                "128 couleurs : 2 bits par composante R, G, B + 1 bit half-bright.",
-                "",
-            ),
-        ],
-    ),
     (
         "spectrum-next",
         "ZX Spectrum Next",
