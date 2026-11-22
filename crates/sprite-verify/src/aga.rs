@@ -283,7 +283,11 @@ fn register(channel: usize, v: u32, attached: bool, bplcon4: u16) -> u16 {
     let r = if attached {
         osprm * 16 + v
     } else {
-        let bank = if channel.is_multiple_of(2) { esprm } else { osprm };
+        let bank = if channel.is_multiple_of(2) {
+            esprm
+        } else {
+            osprm
+        };
         bank * 16 + (channel as u32 / 2) * 4 + v
     };
     r as u16
