@@ -170,10 +170,15 @@ bibliothèques.
 
 \subsection{\crate{sprite-verify} : vérification en émulateur}
 
-Binaire outil (\fichier{crates/sprite-verify/src/\{main, spectrum, c64\}.rs})
-qui exécute des exports natifs dans les émulateurs Fuse et VICE et compare
-l'écran émulé, pixel par pixel, à un modèle indépendant
-(section~\ref{sec:sprite-verify}, ADR-017). Il n'est utilisé ni par
+Binaire outil (\fichier{crates/sprite-verify/src/} : \fichier{main.rs},
+\fichier{capture.rs} pour la capture X11 et l'envoi de touches, un module par
+cible : \fichier{spectrum}, \fichier{c64}, \fichier{cpc}, \fichier{cpcplus},
+\fichier{msx} et \fichier{msxemu}, \fichier{sam}, \fichier{amiga}) qui exécute
+des exports natifs dans les émulateurs Fuse, VICE, cpcec, msxec, openMSX,
+SimCoupe et FS-UAE et compare l'écran émulé, pixel par pixel ou octet par
+octet, à un modèle indépendant (section~\ref{sec:sprite-verify}, ADR-017 et
+ADR-021). Il utilise les générateurs de programmes de
+\code{sprite\_formats::asm}, donc exécute ce que reçoit l'utilisateur. Il n'est utilisé ni par
 l'application ni par la CLI ; il n'est jamais lancé par \code{cargo test}.
 
 \section{Règles d'architecture}
@@ -214,4 +219,9 @@ Toute évolution de la structure doit être motivée dans un ADR
 ADR-013 (mode \enquote{attributs}), ADR-014 (scènes et identifiants stables,
 format v2), ADR-015 (contrainte \enquote{couleurs par ligne de sprite}), ADR-016
 (générateurs de code adossés aux exports natifs) et ADR-017 (vérification en
-émulateur automatisée).
+émulateur automatisée). Ceux du jalon~3 sont ADR-018 (combinaison OU des
+sprites MSX2 : \code{Placement::combine}, \code{HardwareLimits::or\_combine},
+règle d'openMSX), ADR-019 (sprites attachés Amiga en mode distinct), ADR-020
+(SAM Coupé MODE~4 seul, en sprite logiciel masqué) et ADR-021 (programmes
+d'exemple pour chaque exporteur assembleur, vérification multi-émulateurs,
+désaccords arbitrés et documentés).

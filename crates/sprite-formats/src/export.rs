@@ -1131,7 +1131,7 @@ impl Exporter for MsxRom {
         "exemple.asm (sjasmplus → exemple.rom, cartouche 16 Ko en &4000, en-tête « AB ») : programme le VDP \
          directement (MSX1 : Graphic 1 ; MSX2 : Graphic 4 / SCREEN 5, palette V9938), copie motifs, \
          couleurs (MSX2) et attributs, et affiche chaque frame (4 par ligne en MSX1, 8 en MSX2, 32 au plus). \
-         Données identiques aux exports msx1-patterns / msx2-sprites. Vérifié dans msxec (MSX, MSX2)."
+         Données identiques aux exports msx1-patterns / msx2-sprites. Vérifié dans msxec (MSX, MSX2) et openMSX 19.1 (C-BIOS)."
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         if self.0 {
@@ -1371,7 +1371,8 @@ impl Exporter for Msx2Sprites {
          16 octets par sprite, un par ligne, bits 3–0 = code couleur (EC, CC, IC à 0), à placer dans la \
          table de couleurs des sprites (512 octets avant la table d'attributs). Fichier .pal : 16 entrées \
          × 2 octets (0RRR0BBB, 00000GGG) à envoyer sur le port #9A après R#16 = 0. Code 0 transparent \
-         (TP de R#8 à 0). Limite : 8 sprites par ligne."
+         (TP de R#8 à 0). Limite : 8 sprites par ligne. Scènes : le manifeste indique les plans combinés \
+         par OU, dont il faut mettre le bit 6 (CC) des 16 octets de couleur. Vérifié dans msxec et openMSX 19.1."
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         machine == "msx2" && mode == "hw-sprite-m2"

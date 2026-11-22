@@ -94,6 +94,24 @@ Points d'attention :
       \item \code{sprite\_formats::native} : modules \code{msx2},
         \code{cpcplus}, \code{amiga}.
     \end{itemize}
+    Ajouts du jalon~3, également atteints par leur module :
+    \begin{itemize}
+      \item \code{sprite\_hardware::profiles::sam} : \code{PALETTE},
+        \code{MODES} ;
+      \item \code{sprite\_formats::native::sam} : \code{encode\_frame},
+        \code{decode\_frame}, \code{encode\_palette} ;
+        \code{sprite\_formats::native::amiga} : \code{encode\_attached},
+        \code{decode\_attached} ;
+      \item \code{sprite\_formats::asm} : \code{CPC\_DRAW\_MASKED},
+        \code{CpcExample}, \code{cpc\_example\_program},
+        \code{cpcplus\_example\_cpr}, \code{MsxSprite},
+        \code{msx1\_example\_rom}, \code{msx2\_example\_rom},
+        \code{SAM\_DRAW\_MASKED}, \code{sam\_example\_sbt}
+        (section~\ref{sec:asm}) ;
+      \item \code{sprite\_formats::export} : \code{MsxRom},
+        \code{MSX1\_ROM}, \code{MSX2\_ROM}, \code{CpcAsm},
+        \code{CpcPlusCpr}, \code{SamLinear}, \code{SamAsm}.
+    \end{itemize}
     L'extrait du listing~\ref{lst:scene-api} (chapitre~\ref{chap:modele})
     montre la création, la validation et le rendu d'une scène.
 \end{itemize}
@@ -264,7 +282,12 @@ Les extraits marqués \enquote{vérifié par compilation hors dépôt} ont été
 dans un crate temporaire (hors du dépôt) dépendant des crates du workspace par
 chemin, puis compilés et exécutés avec \code{cargo test}. Lors de la mise à jour
 du jalon~2, \emph{tous} ces extraits ont été recompilés et réexécutés contre le
-code courant (le squelette d'exporteur a dû recevoir le champ \code{records}) :
+code courant (le squelette d'exporteur a dû recevoir le champ \code{records}) ;
+lors de celle du jalon~3 (22 novembre 2026), de nouveau tous, avec
+\code{rustc 1.93.0} : seul l'extrait de scène (listing~\ref{lst:scene-api}) a
+dû être complété, par le champ \code{Placement::combine}. Les octets complets
+des paires attachées Amiga cités au chapitre~\ref{chap:exports} ont été
+produits dans le même crate, dont voici le manifeste :
 
 \begin{lstlisting}[language={},caption={Manifeste du crate de vérification
   (hors dépôt).},label={lst:snippet-crate}]

@@ -346,7 +346,11 @@ d'une seule entrée d'historique.
     devant. Les placements dont le sprite ou la frame n'existent pas sont
     ignorés (la validation de scène les signale) ; une scène inexistante donne
     \code{CoreError::BadReference}. Test :
-    \code{scene\_priority\_first\_placement\_in\_front}.
+    \code{scene\_priority\_first\_placement\_in\_front}. Depuis le jalon~3,
+    si le mode a \code{HardwareLimits::or\_combine} et qu'au moins un placement
+    a \code{combine}, le rendu passe par \code{draw\_or\_combined}, qui
+    applique la combinaison OU des sprites MSX2 (règle d'openMSX,
+    section~\ref{sec:msx2-or}, test \code{msx2\_or\_combination}).
 \end{itemize}
 
 \paragraph{Table lumineuse.} \code{OnionSkin \{before, after, opacity, tint,
@@ -406,7 +410,10 @@ réinitialise cet état en conservant seulement \code{open}.
 
 \paragraph{Brouillon et historique.} Les widgets (nom, liste déroulante du
 sprite, valeurs \code{anim}, \code{frame}, $x$, $y$, boutons \emph{Devant},
-\emph{Derrière}, \emph{Retirer}, glisser dans l'aperçu) modifient une copie de
+\emph{Derrière}, \emph{Retirer}, case \emph{OU} --- liée à \code{Placement::combine} (jalon~3), affichée si
+le mode a \code{HardwareLimits::or\_combine} (MSX2) \emph{ou} si le placement
+est resté marqué (projet converti depuis le MSX2), afin que la marque puisse
+être retirée ---, glisser dans l'aperçu) modifient une copie de
 la scène, le brouillon. À la fin de chaque image, si aucune interaction n'est en
 cours --- ni pointeur utilisé (\code{is\_using\_pointer}), ni saisie clavier
 (\code{wants\_keyboard\_input}), ni glisser --- \code{commit\_scene} compare le

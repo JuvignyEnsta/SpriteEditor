@@ -84,6 +84,7 @@ champs JSON sont donc les noms des champs Rust.
   \code{Placement} & \code{sprite} & identifiant stable du sprite (\code{Sprite::id}) \\
    & \code{anim}, \code{frame} & index, défaut 0 \\
    & \code{at} \{\code{x}, \code{y}\} & entiers signés, coin supérieur gauche \\
+   & \code{combine} & booléen, combinaison OU (bit CC du MSX2, jalon~3) ; écrit \emph{seulement s'il vaut} \code{true}, absent = \code{false} ; format inchangé (v2) \\
   \bottomrule
 \end{longtable}
 
@@ -209,7 +210,7 @@ base64, est abrégée ; les tableaux courts sont remis sur une ligne) :
 }
 \end{lstlisting}
 
-Le champ \code{scenes} est omis lorsqu'il est vide. Une scène d'un placement,
+Le champ \code{scenes} est omis lorsqu'il est vide ; dans un placement, \code{combine} n'apparaît que s'il vaut \code{true} (\code{"combine": true}), si bien que les fichiers sans combinaison OU sont identiques à ceux du jalon~2 et que le numéro de version n'a pas changé. Une scène d'un placement,
 telle que l'écrit \code{to\_json} (sortie réelle obtenue dans le crate de
 vérification hors dépôt ; clés triées) :
 

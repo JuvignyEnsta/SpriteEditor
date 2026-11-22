@@ -1,6 +1,6 @@
 [package]
 name = "sprite-verify"
-description = "Vérification des exports dans des émulateurs (Fuse pour le Spectrum, VICE pour le C64)."
+description = "Vérification des exports dans des émulateurs (Fuse, VICE, cpcec, msxec, openMSX, SimCoupe, FS-UAE)."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

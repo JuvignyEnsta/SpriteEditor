@@ -21,23 +21,27 @@ doctests (exemples de la documentation rustdoc exécutés par
     Cible & Tests & Résultat \\
     \midrule
     \crate{sprite-core} (unitaires) & 57 & ok \\
-    \crate{sprite-hardware} (unitaires) & 45 & ok \\
-    \crate{sprite-render} (unitaires) & 5 & ok \\
-    \crate{sprite-formats} (unitaires) & 48 & ok \\
+    \crate{sprite-hardware} (unitaires) & 48 & ok \\
+    \crate{sprite-render} (unitaires) & 6 & ok \\
+    \crate{sprite-formats} (unitaires) & 54 & ok \\
     \crate{sprite-formats} (intégration \fichier{workflow.rs}) & 3 & ok \\
-    \crate{sprite-app} (binaire \code{sprite-editor}) & 3 & ok \\
+    \crate{sprite-app} (binaire \code{sprite-editor}) & 4 & ok \\
     \crate{sprite-cli} & 0 & --- \\
-    \crate{sprite-verify} (binaire, sans émulateur) & 4 & ok \\
+    \crate{sprite-verify} (binaire, sans émulateur) & 12 & ok \\
     doctests \crate{sprite-core} & 4 & ok \\
     doctests \crate{sprite-formats} & 1 & ok \\
+    doctests \crate{sprite-hardware}, \crate{sprite-render} & 0 & --- \\
     \midrule
-    Total & 170 & 0 échec \\
+    Total & 189 & 0 échec \\
     \bottomrule
   \end{tabular}
 \end{table}
 
 Ces chiffres sont ceux d'une exécution réelle dans l'environnement de
-rédaction (jalon~1 : 133 tests ; jalon~2, révision \code{752ddc0} : 170), avec \code{cc}, \code{c++},
+rédaction (jalon~1 : 133 tests ; jalon~2, révision \code{752ddc0} : 170 ;
+jalon~3, révision \code{c4d8e3b} complétée des modifications en cours
+(\code{Exporter::status\_for}) : 189, total obtenu en additionnant les lignes
+\code{test result} de \code{cargo test -{}-workspace}), avec \code{cc}, \code{c++},
 \code{rustc}, \code{python3} et \code{sjasmplus} installés, de sorte que les
 tests qui en dépendent ont réellement compilé ou assemblé le code produit
 (section~\ref{sec:outils-externes}). Ils doivent être remesurés et non recopiés
@@ -65,16 +69,16 @@ passent} sans les avoir exécutés}).
   Undo/redo $\ge$ 32, séquence mixte & \fichier{history.rs} : \code{undo\_redo\_at\_least\_32\_mixed\_steps}, \code{capacity\_drops\_oldest}, \code{new\_edit\_clears\_redo\_and\_dirty\_tracking}, \code{cannot\_remove\_last\_frame} \\
   Invariants, bornes, états vides & \fichier{raster.rs} : \code{empty\_and\_mismatched\_sizes\_are\_rejected}, \code{set\_get\_and\_bounds} ; \fichier{project.rs} : \code{check\_detects\_size\_mismatch}, \code{check\_detects\_bad\_palette\_ref} ; \fichier{geom.rs} \\
   Contraintes par bloc et palette & \fichier{validate.rs} (11) : \code{spectrum\_two\_colours\_per\_block\_ok}, \code{spectrum\_third\_colour\_is\_located\_in\_its\_block}, \code{spectrum\_bright\_mix\_detected\_but\_black\_is\_neutral}, \code{transparent\_pixels\_do\_not\_count}, \code{index\_out\_of\_range\_detected}, \code{c64\_size\_is\_fixed}, \code{direct\_mode\_rules}, \code{planned\_machine\_is\_rejected}, \code{msx1\_sprite\_size\_is\_global}\dots{} ; \fichier{clash.rs} (7, dont le test de propriété \code{always\_conformant\_and\_idempotent}) \\
-  Scènes (jalon~2) & \fichier{sprite-core/src/scene.rs} : \code{ids\_are\_stable\_and\_unique}, \code{scene\_serde\_roundtrip} ; \fichier{sprite-hardware/src/scene.rs} (4, tableau~\ref{tab:scene-tests}) ; \fichier{sprite-render} : \code{scene\_priority\_first\_placement\_in\_front} ; \fichier{export.rs} : \code{scene\_errors\_do\_not\_block\_sprite\_export} \\
-  Catalogue et profils & \fichier{catalog.rs} : \code{identifiers\_are\_unique}, \code{every\_inception\_family\_is\_listed}, \code{default\_palettes\_are\_consistent\_with\_modes}, \code{attribute\_blocks} ; \fichier{model.rs}, \fichier{context.rs}, \fichier{profiles/spectrum.rs} \\
+  Scènes (jalons~2 et~3) & \fichier{sprite-core/src/scene.rs} : \code{ids\_are\_stable\_and\_unique}, \code{scene\_serde\_roundtrip} ; \fichier{sprite-hardware/src/scene.rs} (5, dont \code{combine\_warnings}, tableau~\ref{tab:scene-tests}) ; \fichier{sprite-render} : \code{scene\_priority\_first\_placement\_in\_front}, \code{msx2\_or\_combination} (combinaison OU, figure~\ref{fig:msx2-or}) ; \fichier{export.rs} : \code{scene\_errors\_do\_not\_block\_sprite\_export} \\
+  Catalogue et profils & \fichier{catalog.rs} : \code{identifiers\_are\_unique}, \code{every\_inception\_family\_is\_listed}, \code{default\_palettes\_are\_consistent\_with\_modes}, \code{attribute\_blocks} ; \fichier{model.rs}, \fichier{context.rs}, \fichier{profiles/spectrum.rs} ; jalon~3 : \fichier{profiles/sam.rs} : \code{simcoupe\_levels} (palette calculée confrontée à SimCoupe) \\
   Réparation, quantification, conversion & \fichier{repair.rs} (4), \fichier{quantize.rs} (4, dont \code{transparent\_entry\_is\_reserved}), \fichier{import.rs} : \code{msx2\_rebuild\_keeps\_transparent\_entry}, \fichier{convert.rs} : \code{rgba\_to\_spectrum\_keeps\_transparency\_and\_validates}, \code{cpc\_to\_rgba\_roundtrip\_is\_lossless}, \code{repair\_option\_fixes\_clash}, \code{planned\_target\_is\_refused} \\
   Sérialisation, versions, erreurs & \fichier{raster.rs} : propriétés \code{roundtrip\_u32}, \code{roundtrip\_bool}, \code{corrupted\_json\_is\_rejected} ; \fichier{project\_file.rs} : \code{roundtrip\_preserves\_everything}, \code{version\_1\_file\_is\_migrated} (jalon~2), \code{future\_version\_is\_refused\_explicitly}, \code{foreign\_and\_corrupt\_files}, \code{atomic\_save\_and\_load} \\
-  Vecteurs binaires des encodeurs & \fichier{native/spectrum.rs}, \fichier{c64.rs}, \fichier{cpc.rs}, \fichier{msx1.rs}, \fichier{pc.rs} ; jalon~2 : \fichier{msx2.rs} (\code{reference\_vectors}, \code{two\_colours\_on\_a\_line\_refused\_but\_duplicate\_entries\_accepted}), \fichier{cpcplus.rs} (\code{reference\_vectors}), \fichier{amiga.rs} (\code{reference\_vector}, \code{ninth\_bits\_of\_positions}, \code{roundtrip\_random}) (chapitre~\ref{chap:exports}) \\
-  Pipeline d'export & \fichier{export.rs} : \code{every\_editable\_mode\_has\_png\_and\_a\_native\_exporter} (tous les exporteurs compatibles de chaque mode éditable, générateurs de code compris ; déterminisme), \code{native\_export\_refused\_when\_not\_compliant}, \code{incompatible\_exporter\_refused}, \code{c64\_export\_size}, \code{zx\_asm\_export\_assembles} \\
-  Code généré et assembleur (jalon~2) & \fichier{codegen.rs} : \code{c\_and\_cpp\_compile\_and\_return\_native\_bytes}, \code{rust\_compiles\_and\_python\_imports}, \code{identifiers\_are\_valid} ; \fichier{asm.rs} : \code{example\_assembles\_with\_sjasmplus} (outils externes, section~\ref{sec:outils-externes}) \\
-  Outil d'émulation (sans émulateur) & \fichier{sprite-verify} : \code{spectrum::tests::test\_project\_is\_compliant}, \code{classify\_fuse\_levels}, \code{c64::tests::prg\_layout}, \code{test\_project\_is\_compliant} \\
+  Vecteurs binaires des encodeurs & \fichier{native/spectrum.rs}, \fichier{c64.rs}, \fichier{cpc.rs}, \fichier{msx1.rs}, \fichier{pc.rs} ; jalon~2 : \fichier{msx2.rs} (\code{reference\_vectors}, \code{two\_colours\_on\_a\_line\_refused\_but\_duplicate\_entries\_accepted}), \fichier{cpcplus.rs} (\code{reference\_vectors}), \fichier{amiga.rs} (\code{reference\_vector}, \code{ninth\_bits\_of\_positions}, \code{roundtrip\_random}) ; jalon~3 : \fichier{amiga.rs} (\code{attached\_pair\_reference\_vector}), \fichier{sam.rs} (\code{reference\_vectors}) (chapitre~\ref{chap:exports}) \\
+  Pipeline d'export & \fichier{export.rs} : \code{every\_editable\_mode\_has\_png\_and\_a\_native\_exporter} (tous les exporteurs compatibles de chaque mode éditable, générateurs de code compris ; déterminisme), \code{native\_export\_refused\_when\_not\_compliant}, \code{incompatible\_exporter\_refused}, \code{c64\_export\_size}, \code{zx\_asm\_export\_assembles}, \code{example\_programs\_assemble} (jalon~3 : programmes d'exemple CPC, CPC Plus, MSX1, MSX2, SAM), \code{status\_depends\_on\_the\_verified\_machine} (\code{status\_for} : \code{msx1-patterns} validé par émulateur pour \code{msx1}, par vecteurs pour \code{ti99}) \\
+  Code généré et assembleur (jalon~2) & \fichier{codegen.rs} : \code{c\_and\_cpp\_compile\_and\_return\_native\_bytes}, \code{rust\_compiles\_and\_python\_imports}, \code{identifiers\_are\_valid} ; \fichier{asm.rs} : \code{example\_assembles\_with\_sjasmplus}, \code{cpc\_example\_assembles\_with\_sjasmplus}, \code{msx1\_rom\_assembles\_with\_sjasmplus} (outils externes, section~\ref{sec:outils-externes}) \\
+  Outil d'émulation (sans émulateur) & \fichier{sprite-verify} (12) : \code{test\_project\_is\_compliant} (ou \code{test\_projects\_are\_compliant}) pour \code{spectrum}, \code{c64}, \code{cpc}, \code{msx}, \code{msx::msx2}, \code{sam}, \code{amiga} ; \code{spectrum::tests::classify\_fuse\_levels}, \code{c64::tests::prg\_layout}, \code{cpc::tests::screen\_addresses}, \code{sam::tests::positions\_fit\_on\_screen}, \code{amiga::tests::checksum\_makes\_block\_valid} \\
   Génériques & \fichier{atlas.rs} : \code{layout\_is\_stable\_and\_coordinates\_are\_minimal\_corners} ; \fichier{png\_io.rs} (2) ; \fichier{import.rs} (4) ; \fichier{matrix.rs} : \code{matrix\_mentions\_all\_machines} \\
-  Modes strict, assisté, attributs & \fichier{sprite-app/src/document.rs} : \code{strict\_mode\_rejects\_clash\_and\_assisted\_accepts}, \code{clash\_mode\_keeps\_blocks\_conformant}, \code{stroke\_is\_a\_single\_history\_step} \\
+  Modes strict, assisté, attributs & \fichier{sprite-app/src/document.rs} : \code{strict\_mode\_rejects\_clash\_and\_assisted\_accepts}, \code{clash\_mode\_keeps\_blocks\_conformant}, \code{stroke\_is\_a\_single\_history\_step}, \code{new\_and\_duplicated\_sprites\_get\_fresh\_ids} \\
   Parcours complet & \fichier{tests/workflow.rs} : \code{spectrum\_full\_workflow}, \code{pc\_modern\_workflow\_with\_alpha}, \code{conversion\_non\_regression\_palette\_and\_transparency} \\
   \bottomrule
 \end{longtable}
@@ -108,9 +112,11 @@ et \code{ellipse\_points\_unique\_and\_in\_box} (\fichier{shapes.rs}),
 aléatoires avec masque aléatoire), \code{roundtrip} (\fichier{native/c64.rs}),
 \code{byte\_roundtrip} (\fichier{native/cpc.rs}, les 256 octets dans les trois
 modes) et \code{always\_conformant\_and\_idempotent} (\fichier{clash.rs}). Les
-encodeurs du jalon~2 n'ont pas de test \code{proptest} : \code{msx2} et
-\code{cpcplus} vérifient l'aller-retour sur leur vecteur, \code{amiga} sur 20
-frames déterministes (\code{roundtrip\_random}).
+encodeurs des jalons~2 et~3 n'ont pas de test \code{proptest} : \code{msx2},
+\code{cpcplus}, \code{sam} et la paire attachée Amiga vérifient l'aller-retour
+sur leur vecteur, \code{amiga} (mode simple) sur 20 frames déterministes
+(\code{roundtrip\_random}). Les vérifications en émulateur ajoutent, pour chaque
+cible, un contrôle \enquote{dessin ↔ données} par le décodeur inverse.
 
 \begin{lstlisting}[language=Rust,caption={Test de propriété du codage des
   rasters (\fichier{crates/sprite-core/src/raster.rs}).},label={lst:proptest}]
@@ -153,37 +159,125 @@ d'intégration.
 \section{Vérification en émulateur : \crate{sprite-verify}}
 \label{sec:sprite-verify}
 
-Le crate outil \crate{sprite-verify} (ADR-017) exécute des exports natifs dans de
-vrais émulateurs et compare l'écran émulé, pixel par pixel, à un modèle de
-l'écran attendu calculé \emph{sans} l'émulateur. Il ne fait pas partie des tests
-par défaut, car il ouvre des fenêtres et exige une session graphique.
+Le crate outil \crate{sprite-verify} (ADR-017, étendu par ADR-018 et ADR-021)
+exécute des exports natifs dans de vrais émulateurs et compare l'écran émulé,
+pixel par pixel (ou octet par octet), à un modèle de l'écran attendu calculé
+\emph{sans} l'émulateur. Il ne fait pas partie des tests par défaut, car il
+ouvre des fenêtres et exige une session graphique. Chaque cible exécute le
+\textbf{programme d'exemple de l'export}, produit par le même générateur de
+\fichier{asm.rs} que celui livré à l'utilisateur (sauf le C64, dont le chargeur
+6502 est écrit dans \fichier{c64.rs}, et l'Amiga, dont le bloc d'amorçage est
+généré par \fichier{amiga.rs} et n'est pas encore un export).
 
 \begin{lstlisting}[language=bash,caption={Lancement de la vérification en émulateur.},label={lst:verify-run}]
 cargo run -p sprite-verify -- spectrum   # Fuse
 cargo run -p sprite-verify -- c64        # VICE (multicolore puis haute résolution)
+cargo run -p sprite-verify -- cpc        # cpcec, modes 0, 1, 2
+cargo run -p sprite-verify -- cpcplus    # cpcec -m3, ×1, ×2, ×4
+cargo run -p sprite-verify -- msx1       # msxec et openMSX
+cargo run -p sprite-verify -- msx2       # msxec et openMSX
+cargo run -p sprite-verify -- msx2-or    # combinaison OU (bit CC)
+cargo run -p sprite-verify -- sam        # SimCoupe
+cargo run -p sprite-verify -- amiga      # FS-UAE, sprites simples et attachés
 cargo run -p sprite-verify               # « all » par défaut
-# résultats : target/verify/<machine>/ (sources, binaires, captures, rapport.txt)
+# résultats : target/verify/<cible>/ (sources, binaires, captures, rapport.txt)
 \end{lstlisting}
 
-Prérequis (commentaire de module de \fichier{main.rs}) : session X11,
-\code{sjasmplus}, \code{fuse-sdl} et le paquet \code{spectrum-roms}
-(\fichier{/usr/share/spectrum-roms/opense.rom}), \code{x64sc} avec les ROM du
-C64, ImageMagick (\code{import}) et \code{xwininfo}. Un outil ou la ROM
-manquants donnent une erreur explicite (\enquote{\texttt{outil manquant :
-\dots}}, \enquote{\texttt{ROM absente : \dots}}) et la vérification échoue.
-Code de sortie : 0 si toutes les vérifications demandées réussissent, 1 sinon,
-2 pour un argument inconnu.
+\code{main} exécute les cibles demandées dans l'ordre spectrum, cpc, cpcplus,
+msx1, msx2, msx2-or, sam, amiga, c64 ; chaque module expose
+\code{run() -> Result<Outcome, String>} (\code{Outcome \{name, ok, details\}}),
+une erreur devenant un \code{Outcome} en échec. Le rapport est affiché
+(\enquote{RÉUSSI} / \enquote{ÉCHEC}) et écrit dans \fichier{rapport.txt} ; le
+code de sortie vaut 0 si toutes les vérifications demandées réussissent, 1
+sinon, 2 pour un argument inconnu. \code{work\_dir(nom)} vide puis recrée
+\fichier{target/verify/<nom>/} ; \code{has(cmd)} teste la présence d'un
+exécutable (\code{command -v}).
+
+\paragraph{Prérequis} (commentaire de module de \fichier{main.rs},
+\fichier{README.md}) : session X11, ImageMagick (\code{import}),
+\code{xwininfo}, \code{xkill}, Python~3 (envoi de touches XTest),
+\code{sjasmplus}, et selon les cibles : \code{fuse-sdl} et le paquet
+\code{spectrum-roms} ; \code{x64sc} avec les ROM du C64 ; \code{cpcec} et
+\code{msxec} (variables \code{CPCEC}, \code{MSXEC}, sinon \code{PATH}, sinon
+\fichier{\textasciitilde/Logiciels/cpcec/}, fonction \code{find\_cpcec}) ;
+\code{openmsx} ; \code{simcoupe} ; FS-UAE (variable \code{FSUAE}, sinon
+\code{fs-uae} ou \code{fsuae.fs-uae}, paquet snap), un Kickstart~1.3 (variable
+\code{AMIGA\_KICKSTART}, sinon
+\fichier{\textasciitilde/Emulations/Amiga/Bios/kick13.rom}) et vasm
+\code{vasmm68k\_mot} (variable \code{VASM}, \code{PATH}, sinon
+\fichier{\textasciitilde/Logiciels/vbcc/bin/}). Un outil ou une ROM manquants
+donnent une erreur explicite (\enquote{\texttt{outil manquant : \dots}},
+\enquote{\texttt{FS-UAE introuvable \dots}}) et la cible échoue sans lancer
+d'émulateur.
+
+\begin{figure}[p]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/fig-verify-targets.tex}}
+  \caption[Cibles de \crate{sprite-verify}]{Cibles de \crate{sprite-verify}
+    (jalons~2 et~3) : programme exécuté, construction, émulateur, méthode de
+    capture et comparaison (\fichier{crates/sprite-verify/src/}).}
+  \label{fig:verify-targets}
+\end{figure}
+
+\subsection{Méthodes de capture (\fichier{capture.rs})}
+\label{sec:verify-capture}
+
+Deux familles de captures coexistent (figure~\ref{fig:verify-targets}) :
+
+\begin{description}[style=nextline]
+  \item[Capture de fenêtre X11] pour les émulateurs sans export d'écran
+    scriptable (Fuse, cpcec, msxec, FS-UAE). \code{find\_window(class)} cherche
+    dans \code{xwininfo -root -tree} la première fenêtre de classe
+    \code{("class" "class")} ; \code{capture\_window(class, out)} lit sa position
+    et sa taille (\code{xwininfo -id}) puis découpe l'écran racine
+    (\code{import -window root -crop LxH+X+Y}), la fenêtre SDL n'étant pas
+    lisible directement ; \code{run\_and\_capture(cmd, class, secs, out)} lance
+    l'émulateur (sorties muettes), attend \code{secs} secondes, capture puis
+    arrête le processus (\code{kill} et \code{wait}, erreur ignorée et
+    commentée s'il s'est déjà terminé). La géométrie de l'écran dans la fenêtre
+    est fixée par cible (cpcec et msxec en zoom 100~\% avec \code{-+} :
+    origine (64, 76) et un pixel mode~2 par pixel pour le CPC, origine (64, 48)
+    et facteur~2 pour msxec), ou mesurée (Fuse : facteur \code{largeur / 320} ;
+    FS-UAE : repères, section~\ref{sec:verify-amiga}).
+  \item[Capture native] quand l'émulateur écrit lui-même l'écran : VICE
+    \code{-exitscreenshot}, openMSX \code{screenshot -raw} (image brute
+    320×240 sans post-traitement), SimCoupe \code{SaveSSX} (mémoire écran
+    brute). Ces captures ne dépendent ni de la taille de la fenêtre ni d'un
+    filtre d'affichage.
+\end{description}
+
+\code{send\_keys(dir, keys)} écrit un petit script Python (\code{ctypes},
+\fichier{libX11.so.6} et \fichier{libXtst.so.6}) et l'exécute par
+\code{python3 -I} : chaque touche (keysym X11, par exemple \code{F7}) est
+envoyée par \code{XTestFakeKeyEvent} à la fenêtre qui a le focus. Il sert à
+déclencher la capture de SimCoupe. \code{close\_windows(class)} ferme jusqu'à
+huit fenêtres de la classe par \code{xkill -id} (déconnexion du client X11) :
+c'est le seul moyen fiable d'arrêter FS-UAE installé en snap, qui ignore les
+signaux venant de l'extérieur de son confinement.
+
+\begin{attention}[Ne jamais toucher à la configuration de l'utilisateur]
+Les émulateurs qui écrivent une configuration au démarrage ou à la sortie sont
+lancés dans un environnement jetable créé sous \fichier{target/verify/} :
+\code{HOME} jetable pour openMSX (plus \code{set save\_settings\_on\_exit off}
+dans le script Tcl) et pour SimCoupe (\code{-firstrun 0}), \code{-{}-base\_dir}
+jetable pour FS-UAE. Toute nouvelle cible doit faire de même. Les fenêtres
+apparaissent quelques secondes ; pendant la cible \code{sam}, la fenêtre de
+SimCoupe doit garder le focus pour recevoir F7 (sinon : \enquote{\texttt{capture
+SSX absente : la fenêtre de SimCoupe avait-elle le focus ?}}).
+\end{attention}
 
 \begin{figure}[p]
   \centering
   \resizebox{\linewidth}{!}{\input{figures/fig-emulator-pipeline.tex}}
-  \caption[Vérification en émulateur]{Séquence de \crate{sprite-verify} :
+  \caption[Vérification en émulateur : Spectrum et C64]{Séquence détaillée de
+    \crate{sprite-verify} pour les cibles du jalon~2 (Spectrum et C64) :
     export, assemblage, exécution dans l'émulateur, capture et comparaison avec
-    un modèle indépendant (\fichier{crates/sprite-verify/src/}).}
+    un modèle indépendant. Les cibles du jalon~3 suivent le même schéma
+    (figure~\ref{fig:verify-targets}).}
   \label{fig:emulator-pipeline}
 \end{figure}
 
-\subsection{Spectrum : \code{zx-linear} et \code{zx\_draw\_masked} dans Fuse}
+\subsection{Spectrum : \code{zx-linear} et \code{zx\_draw\_masked} dans Fuse (jalon~2)}
 
 \fichier{spectrum.rs} :
 \begin{enumerate}
@@ -224,7 +318,7 @@ Code de sortie : 0 si toutes les vérifications demandées réussissent, 1 sinon
     écrites à côté de la capture.
 \end{enumerate}
 
-\subsection{C64 : \code{c64-raw} dans VICE}
+\subsection{C64 : \code{c64-raw} dans VICE (jalon~2)}
 
 \fichier{c64.rs}, pour le mode multicolore puis le mode haute résolution :
 \begin{enumerate}
@@ -251,20 +345,182 @@ Code de sortie : 0 si toutes les vérifications demandées réussissent, 1 sinon
     par pixel logique en multicolore) ; la boîte doit en outre tenir dans 24×21.
 \end{enumerate}
 
+\subsection{CPC et CPC Plus dans cpcec (jalon~3)}
+\label{sec:verify-cpc}
+
+\fichier{cpc.rs}, pour chacun des modes 0, 1 et 2 : projet de test conforme,
+export \code{cpc-linear} masqué, programme \code{cpc\_example\_program} (fond
+\hex{0x5A}, positions (ligne, octet) \code{(10, 4)} et \code{(101, 37)} ; la
+seconde franchit une rangée de caractères et exerce le passage \code{+\&C050}),
+assemblage en \code{.sna}, \code{cpcec -O -S -+ verif.sna} lancé depuis son
+répertoire (ROM), capture après 5~s. Le modèle de l'écran est calculé à partir
+des adresses \code{screen\_addr(y, xb) = (y/8)·80 + (y mod 8)·\&800 + xb}
+(test \code{screen\_addresses}) et du décodeur d'octet \code{decode\_byte}, pas
+de la routine Z80 ; la comparaison porte sur l'écran entier (160, 320 ou 640 ×
+200 pixels, chaque ligne occupant deux lignes de la fenêtre).
+
+\fichier{cpcplus.rs}, pour \code{hw-sprite-x1}, \code{x2} et \code{x4} :
+palette du sprite remplacée par des couleurs franches distinctes du fond gris
+\hex{0x444}, cartouche \code{cpcplus\_example\_cpr} assemblée en \code{.cpr},
+\code{cpcec -m3 -O -S -+} (CPC 6128 Plus), capture après 6~s ; le sprite est
+repéré (boîte englobante des pixels qui ne sont ni le fond ni le noir de la
+bordure), recalé sur sa première colonne et sa première ligne opaques, puis
+ses 16×16 pixels sont comparés en tenant compte de l'agrandissement horizontal
+(1, 2 ou 4 pixels mode~2 par pixel de sprite).
+
+\subsection{MSX1, MSX2 et combinaison OU : msxec et openMSX (jalon~3)}
+\label{sec:verify-msx}
+
+\fichier{msx.rs} construit les projets de test (MSX1 : deux sprites 16×16 de
+couleurs propres différentes, dont deux placements qui se chevauchent pour
+vérifier la priorité ; MSX2 : deux sprites avec une couleur différente par
+ligne et deux entrées de palette personnalisées, pour vérifier l'écriture de la
+palette), exporte \code{msx1-patterns} ou \code{msx2-sprites}, assemble la
+cartouche (\code{msx1\_example\_rom}, \code{msx2\_example\_rom}) puis la fait
+exécuter par \textbf{chaque} émulateur disponible
+(\code{MsxEmu::available()}), via \fichier{msxemu.rs} :
+
+\begin{itemize}
+  \item \textbf{msxec} : \code{-m0} (MSX de 1983) ou \code{-m1} (MSX2),
+    \code{-O -S -+}, capture de la fenêtre après 6 ou 7~s ; écran agrandi ×2 à
+    partir de (64, 48) ;
+  \item \textbf{openMSX} : \code{timeout 40 openmsx -machine C-BIOS\_MSX1}
+    (ou \code{C-BIOS\_MSX2}) \code{-cart verif.rom -script <cible>.tcl}, avec
+    \code{HOME} jetable ; le script Tcl contient
+    \code{set save\_settings\_on\_exit off} et
+    \code{after time 6 \{ screenshot -raw <fichier> ; exit \}}. La capture doit
+    mesurer 320×240 (sinon erreur) ; l'écran 256×192 commence en (32, 24)
+    (bordures des machines C-BIOS NTSC). La version (\code{openmsx -v}) est
+    recopiée dans le rapport.
+\end{itemize}
+
+\code{Shot::get(x, y)} échantillonne le pixel MSX $(x, y)$ dans l'une ou l'autre
+capture ; chaque pixel est classé par la couleur la plus proche de la palette
+du profil et les 256×192 pixels sont comparés au modèle. Une cible réussit
+seulement si \emph{tous} les émulateurs disponibles donnent 0 écart.
+
+\paragraph{Arbitrage msxec / openMSX (\code{msx2-or}).} La scène de test place
+le sprite~0 (index~5) en (40, 30), le sprite~1 (index~10) \emph{combiné} en
+(48, 38) et de nouveau le sprite~1, non combiné, en (180, 120) ; le bit~6 est
+posé sur les 16 octets de couleur du plan combiné (\code{c | 0x40}) avant
+l'assemblage. Le modèle attendu est \code{render\_scene} (règle d'openMSX,
+section~\ref{sec:msx2-or}) : 5~OU~10~=~15 dans le recouvrement. Pour openMSX,
+tout écart sur l'écran entier est une erreur ; pour msxec, les écarts sur les
+lignes où un sprite CC~=~0 est présent sont des erreurs, et ceux des autres
+lignes sont comptés à part comme \enquote{divergence d'émulateurs documentée}
+(85 pixels lors de la vérification du 22 novembre 2026). Ce schéma ---
+désaccord \emph{mesuré}, arbitré par une règle écrite dans
+\fichier{verification.md}, jamais masqué --- est celui qu'impose ADR-021
+lorsqu'une machine dispose de deux émulateurs.
+
+\subsection{SAM Coupé dans SimCoupe (jalon~3)}
+\label{sec:verify-sam}
+
+\fichier{sam.rs} : sprite 16×16 masqué qui utilise les 16 entrées de la CLUT
+(un pixel sur sept effacé), export \code{sam-linear}, programme
+\code{sam\_example\_sbt} (fond \hex{0x3C}, positions (ligne, octet)
+\code{(0, 0)}, \code{(77, 45)} et \code{(170, 119)} : coin, milieu, bord droit ;
+test \code{positions\_fit\_on\_screen}) assemblé en \code{verif.sbt}. SimCoupe
+est lancé avec \code{HOME} jetable : \code{simcoupe -firstrun 0 -visiblearea 0
+-smooth 0 -outpath <rép> -fkeys F7=SaveSSX,F10=ExitApp verif.sbt}. Après 9~s,
+\code{send\_keys} envoie F7 : SimCoupe écrit un fichier \fichier{simcNNNN.ssx}
+contenant les 24\,576 octets de la mémoire écran MODE~4 suivis des 16 valeurs
+de la CLUT ; F10 ferme l'émulateur (arrêt forcé ensuite si nécessaire). Le
+modèle \code{expected\_screen} applique \code{(écran AND masque) OR donnée} à
+une image mémoire linéaire ; la comparaison porte sur \textbf{les octets}
+(24\,576 + 16) et non sur des pixels : aucune approximation de couleur
+n'intervient, et la CLUT exportée est vérifiée au passage. Le contrôle
+\enquote{dessin ↔ données} redécode l'écran attendu (quartet fort = pixel de
+gauche) et compare index et codes CLUT au dessin.
+
+\subsection{Amiga dans FS-UAE (jalon~3)}
+\label{sec:verify-amiga}
+
+\fichier{amiga.rs} vérifie \code{amiga-sprite} dans les deux modes. L'Amiga ne
+démarrant pas un exécutable sans système de fichiers, le programme est un
+\textbf{bloc d'amorçage} de disquette (1\,024 octets) généré et assemblé par
+l'outil (figure~\ref{fig:amiga-boot}) ; il n'est pas encore proposé comme
+export utilisateur.
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/fig-amiga-boot.tex}}
+  \caption[Vérification Amiga : bloc d'amorçage]{Vérification Amiga :
+    construction du bloc d'amorçage sur l'hôte et séquence exécutée par le
+    68000 (\fichier{crates/sprite-verify/src/amiga.rs}).}
+  \label{fig:amiga-boot}
+\end{figure}
+
+\begin{enumerate}
+  \item \textbf{Données.} Projet 16×16 utilisant toutes les couleurs (en mode
+    simple, l'entrée~2, noire par défaut, est remplacée par \hex{0x2A6}) ;
+    export \code{amiga-sprite} ; contrôle \enquote{dessin ↔ données} par
+    \code{decode\_sprite} ou \code{decode\_attached}. Fond \hex{0x124}
+    (\code{COLOR00}) et repères \hex{0x963} (\code{COLOR01}), absents des
+    palettes de test (vérifié).
+  \item \textbf{Placements.} La structure exportée \emph{telle quelle} (position
+    par défaut \code{HSTART} \hex{\$80}, \code{VSTART} \hex{\$2C} = coin de
+    l'écran), puis deux copies dont les mots de contrôle sont réécrits par
+    \code{control\_words} en (37, 21) (\code{HSTART} impair : bit H0) et en
+    (250, 200) (\code{HSTART} $\ge$ 256 et \code{VSTOP} $\ge$ 256 : bits~8) ; le
+    bit ATTACH est conservé. Mode simple : canaux 0, 2, 4 (une paire de
+    registres par canal) ; mode attaché : paires 0+1, 2+3, 4+5.
+  \item \textbf{Bloc d'amorçage} (\code{boot\_source}, syntaxe Motorola) :
+    \code{"DOS",0}, somme de contrôle, \code{880} ; \code{AllocMem} de 16~Kio
+    \code{MEMF\_CHIP | MEMF\_CLEAR} (les données DMA doivent être en mémoire
+    Chip) ; \code{INTENA}, \code{INTREQ}, \code{DMACON} = \hex{\$7FFF} ; copie
+    d'un \enquote{blob} (liste Copper : \code{BPLCON0} \hex{\$1200} --- 1 bitplan
+    ---, \code{BPLCON2} \hex{\$24} --- sprites devant ---, \code{DIWSTRT}
+    \hex{\$2C81}, \code{DIWSTOP} \hex{\$2CC1}, \code{DDFSTRT} \hex{\$38},
+    \code{DDFSTOP} \hex{\$D0}, pointeurs \code{BPL1PT} et \code{SPR0--7PT},
+    \code{COLOR00--31}, fin \hex{\$FFFF,\$FFFE} ; puis les structures) ;
+    relocation des pointeurs à partir d'une table (emplacement, cible) ; deux
+    bits repères allumés dans le bitplan ; \code{COP1LC}, \code{COPJMP1},
+    \code{DMACON} = \hex{\$83A0} ; boucle infinie. Les canaux inutilisés
+    pointent sur une structure nulle.
+  \item \textbf{Disquette.} \code{vasmm68k\_mot -quiet -Fbin} ; le code doit
+    tenir dans 1\,024 octets ; \code{bootblock\_checksum} calcule la somme
+    (addition 32~bits avec report de retenue, puis complément) et la place à
+    l'octet~4 (test \code{checksum\_makes\_block\_valid} : la somme du bloc
+    vaut alors \hex{0xFFFFFFFF}) ; l'image ADF est complétée à 901\,120 octets.
+  \item \textbf{Exécution.} \code{close\_windows("fs-uae")} (fenêtres
+    résiduelles), puis FS-UAE avec \code{-{}-base\_dir} jetable,
+    \code{-{}-amiga\_model=A500}, le Kickstart~1.3, \code{-{}-slow\_memory=0},
+    la disquette, lecteur rapide et muet, fenêtre 960×768, zoom
+    \code{640x512+border}, filtre \code{nearest} ; capture de la fenêtre après
+    20~s, puis \code{close\_windows} (\code{xkill}).
+  \item \textbf{Échelle et comparaison.} La fenêtre de FS-UAE est mise à
+    l'échelle et bordée : l'origine et l'échelle ($s_x$, $s_y$) sont
+    \emph{mesurées} à partir des deux repères placés en (0, 40) et (319, 255)
+    (boîte englobante des pixels proches de \hex{0x963}). Chaque pixel de
+    l'écran 320×256 est échantillonné en son centre et classé par la couleur
+    12~bits la plus proche parmi celles du modèle \code{expected\_screen}
+    (placements dessinés du moins au plus prioritaire, registres 16 + index en
+    mode attaché, paire de registres du canal en mode simple). La position des
+    sprites est donc vérifiée \emph{par rapport au décor}.
+\end{enumerate}
+
 \subsection{Résultats et enseignements}
 
 \begin{table}[htbp]
   \centering
   \caption{Résultats consignés dans \fichier{docs/hardware/verification.md}
-    (section \enquote{Vérifications en émulateur}, 22 novembre 2026).}
+    (section \enquote{Vérifications en émulateur (jalons 2 et 3)}, 22 novembre 2026).}
   \label{tab:emu-results}
   \small
-  \begin{tabularx}{\linewidth}{@{}lXl@{}}
+  \begin{tabularx}{\linewidth}{@{}p{3.4cm}Xp{3.0cm}@{}}
     \toprule
     Export & Émulateur et méthode & Résultat \\
     \midrule
     \code{zx-linear} + \code{zx\_draw\_masked} (\code{zx-asm}) & Fuse 1.6.0 \cite{fuse}, machine 48K, ROM libre OpenSE ; sjasmplus 1.21 ; capture X11 ; 256×192 pixels & 0 pixel différent \\
     \code{c64-raw} haute résolution et multicolore & VICE 3.7.1 \cite{vice} (\code{x64sc}), palette externe Pepto, filtre CRT désactivé & 0 écart dans les deux modes \\
+    \code{cpc-linear} + \code{cpc-asm} & cpcec 20241224 \cite{cpcec}, \code{.sna}, capture X11 & 0 pixel différent (modes 0, 1, 2) \\
+    \code{cpcplus-asic} + \code{cpcplus-cpr} & cpcec \code{-m3}, cartouche \code{.cpr} & 0 pixel différent (×1, ×2, ×4) \\
+    \code{msx1-patterns} + \code{msx1-rom} & msxec 20241224 \code{-m0} et openMSX 19.1 \cite{openmsx} (C-BIOS MSX1) & 0 pixel différent dans les deux \\
+    \code{msx2-sprites} + \code{msx2-rom} & msxec \code{-m1} et openMSX 19.1 (C-BIOS MSX2) & 0 pixel différent dans les deux \\
+    \code{msx2-sprites}, combinaison OU & openMSX 19.1 et msxec ; modèle \code{render\_scene} & openMSX : 0 ; msxec : 0 sur les lignes avec sprite CC~=~0, 85 pixels divergents ailleurs \\
+    \code{sam-linear} + \code{sam-asm} & SimCoupe 1.2.15 \cite{simcoupe}, \code{.sbt}, \code{SaveSSX} par F7 & 0 octet différent sur 24\,576 + 16 \\
+    \code{amiga-sprite} simple et attaché & FS-UAE 3.0.3 \cite{fsuae} (A500, Kickstart 1.3), bloc d'amorçage vasm \cite{vasm}, capture X11 & 0 pixel différent sur 320×256 (deux modes) \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -291,22 +547,65 @@ code, sont à connaître avant d'étendre l'outil :
     que le registre \code{E} n'était pas initialisé dans le programme d'exemple
     (section~\ref{sec:asm}) ; ni l'assemblage ni les tests unitaires ne le
     voyaient.
+  \item[Captures mises à l'échelle] la fenêtre de FS-UAE n'a pas une échelle
+    entière fixe : plutôt que de deviner la géométrie, l'outil la mesure sur des
+    repères du bitplan. openMSX, lui, fournit une capture brute de taille
+    connue (\code{-raw}), ce qui évite la question.
+  \item[Émulateurs confinés] FS-UAE en snap ignore \code{kill} envoyé depuis
+    l'extérieur : il est fermé par \code{xkill} sur sa fenêtre.
+  \item[Captures déclenchées au clavier] SimCoupe n'a pas d'option de capture
+    à heure fixe : la touche F7 est associée à \code{SaveSSX}
+    (\code{-fkeys}) et envoyée par XTest, ce qui suppose que la fenêtre ait le
+    focus.
+  \item[Désaccord d'émulateurs] msxec et openMSX diffèrent sur un cas non
+    documenté du bit CC ; le désaccord est mesuré et arbitré, pas masqué
+    (section~\ref{sec:msx2-or}).
 \end{description}
 
-\subsection{Ajouter une vérification}
+\subsection{Ajouter une cible d'émulateur}
+\label{sec:verify-add}
 
-Pour une nouvelle machine : écrire un module
-\fichier{crates/sprite-verify/src/<machine>.rs} exposant
-\code{run() -> Result<Outcome, String>} et le brancher dans \code{main}
-(argument et \enquote{all}) ; fournir un \code{test\_project} conforme
-(avec son test unitaire), un programme minimal qui affiche l'export, un
-lancement non interactif de l'émulateur avec capture, et un \textbf{modèle de
-l'écran attendu indépendant} du code testé (ni l'encodeur, ni la routine
-assembleur, ni le calcul d'adresse de l'écran) ; vérifier d'abord les outils
-et ROM (\code{has}) ; écrire les captures et images de différences dans
-\code{work\_dir(nom)}. Après 0 écart, passer le statut de l'exporteur à
-\code{EmulatorVerified}, compléter \fichier{verification.md} (émulateur,
-version, date, méthode) et le commentaire de module de \fichier{export.rs}.
+\begin{enumerate}[label=\textbf{Étape \arabic*.}, leftmargin=*, align=left]
+  \item \textbf{Module.} Créer \fichier{crates/sprite-verify/src/<machine>.rs}
+    avec un commentaire \code{//!} décrivant programme, émulateur, capture et
+    modèle ; exposer \code{pub fn run() -> Result<Outcome, String>} ; le
+    déclarer (\code{mod}) et le brancher dans \code{main} (nom de cible,
+    \enquote{all}, message d'usage).
+  \item \textbf{Outils d'abord.} Vérifier exécutables, ROM et variables
+    d'environnement (\code{has}, fonction \code{find\_<outil>} avec variable
+    d'environnement puis \code{PATH} puis emplacement conventionnel) et
+    retourner une erreur explicite avant de lancer quoi que ce soit.
+  \item \textbf{Projet de test.} \code{test\_project()} conforme, qui exerce
+    les particularités du format (toutes les couleurs, pixels transparents,
+    position qui franchit une frontière de mémoire écran, bits de poids fort
+    des coordonnées\dots), avec son test unitaire
+    \code{test\_project\_is\_compliant} et un test des positions.
+  \item \textbf{Programme.} Utiliser le générateur de programme d'exemple de
+    \fichier{sprite\_formats::asm} livré avec l'export (ADR-021) ; s'il n'existe
+    pas, l'écrire d'abord dans \fichier{asm.rs} et l'exposer par un exporteur,
+    ou documenter pourquoi le programme reste interne à l'outil (cas de
+    l'Amiga).
+  \item \textbf{Modèle indépendant.} Calculer l'écran attendu \emph{sans} le
+    code testé : ni l'encodeur (on part du dessin ou du décodeur inverse), ni
+    la routine assembleur, ni le calcul d'adresse qu'elle utilise. Ajouter le
+    contrôle \enquote{dessin ↔ données}.
+  \item \textbf{Exécution non interactive.} Préférer une capture native
+    (fichier écrit par l'émulateur) ; sinon \code{run\_and\_capture} ou
+    \code{capture\_window} avec une géométrie connue ou mesurée. Lancer
+    l'émulateur avec un \code{HOME} ou un répertoire de configuration
+    \textbf{jetable} sous \code{work\_dir} ; prévoir l'arrêt (\code{kill},
+    touche de sortie, ou \code{close\_windows} pour un paquet confiné).
+  \item \textbf{Comparaison et rapport.} Comparer tout l'écran (ou la mémoire)
+    quand c'est possible ; écrire captures, modèle et différences dans
+    \code{work\_dir(nom)} ; détailler dans \code{Outcome::details} émulateur,
+    version, positions et nombre d'écarts. Si plusieurs émulateurs existent,
+    les exécuter tous et arbitrer un désaccord par une règle documentée.
+  \item \textbf{Statut.} Après 0 écart : statut de l'exporteur à
+    \code{EmulatorVerified}, ligne dans \fichier{verification.md} (émulateur,
+    version, date, méthode, résultat), commentaire de module de
+    \fichier{export.rs}, tableau~\ref{tab:emu-results} de ce manuel et
+    \code{make matrix}.
+\end{enumerate}
 
 \section{Ce qui n'est pas vérifié}
 \label{sec:non-verifie}
@@ -314,32 +613,37 @@ version, date, méthode) et le commentaire de module de \fichier{export.rs}.
 \begin{attention}[Niveau de vérification atteint]
 \begin{itemize}
   \item \textbf{aucune validation sur matériel réel} ;
-  \item \textbf{émulateur} : seuls \code{zx-linear}, \code{zx-asm} (Fuse) et
-    \code{c64-raw} (VICE) sont vérifiés, sur \emph{un} projet de test chacun
-    (sprite Spectrum 24×16 masqué à deux positions ; sprite C64 haute résolution
-    et multicolore, une frame, sprite~0, sans agrandissement). \code{zx-scr},
-    \code{cpc-linear}, \code{cpcplus-asic}, \code{msx1-patterns} (MSX1 et
-    TI-99/4A), \code{msx2-sprites}, \code{amiga-sprite} et \code{pc-raw} reposent
-    sur la documentation, les vecteurs calculés à la main et les décodeurs
-    inverses. Retro Virtual Machine, installé, n'est pas automatisable en ligne
-    de commande ; MAME n'a pas les ROM nécessaires dans l'environnement ;
+  \item \textbf{émulateur} : chaque export \code{EmulatorVerified} l'est sur
+    \emph{un} projet de test par mode (une frame, quelques positions ; pas
+    d'agrandissement matériel C64/MSX, pas d'animation, une seule paire de
+    sprites attachés à la fois). \code{zx-scr}, \code{pc-raw}, le TI-99/4A
+    (qui partage \code{msx1-patterns} : seul le VDP commun a été vérifié, sur
+    un MSX émulé, d'où \code{status\_for("ti99", …) = TestedByVectors}) et les générateurs de code reposent sur la documentation, les
+    vecteurs calculés à la main et les décodeurs inverses. La combinaison OU
+    n'est vérifiée que sur une scène de trois sprites, et son cas non documenté
+    est arbitré par un émulateur (openMSX), pas par le matériel. Le programme
+    d'amorçage Amiga n'est pas un export : seules les structures de sprites le
+    sont. Retro Virtual Machine, installé, n'est pas automatisable en ligne de
+    commande ; MAME n'a pas les ROM nécessaires dans l'environnement ;
   \item le résultat de \crate{sprite-verify} n'est pas rejoué automatiquement :
     l'outil exige une session X11 et n'est pas lancé par \code{cargo test} ; le
-    statut \code{EmulatorVerified} vaut pour la version des encodeurs vérifiée
-    le 22 novembre 2026 ;
+    statut \code{EmulatorVerified} vaut pour la version des encodeurs et des
+    générateurs de programmes vérifiée le 22 novembre 2026 ; une capture de
+    fenêtre dépend du gestionnaire de fenêtres et du focus (SimCoupe), ce qui
+    rend l'outil sensible à l'environnement ;
   \item l'exporteur \code{pc-raw} n'a pas de décodeur inverse
     (vecteurs seulement) ; l'exporteur CPC n'a qu'un décodeur d'octet
     (\code{decode\_byte}), pas de décodeur de frame ;
-  \item routines d'affichage : seule la routine Z80 du Spectrum existe ; la
-    lecture des données exportées par un programme n'est pas testée pour les
-    autres machines. Les générateurs de code sont testés en \emph{compilation}
-    et en \emph{contenu} (octets identiques aux données natives), pas en usage
-    sur la machine cible ;
+  \item routines d'affichage : Z80 seulement (Spectrum, CPC, SAM), sans
+    découpage aux bords de l'écran ni positionnement plus fin que l'octet en
+    $x$ ; pas de routine 6502 ou 68000 livrée. Les générateurs de code sont
+    testés en \emph{compilation} et en \emph{contenu} (octets identiques aux
+    données natives), pas en usage sur la machine cible ;
   \item le partage des registres de couleur n'est contrôlé que globalement
     (avertissement \code{project.multiple-palettes} si les sprites d'un mode
     matériel utilisent plusieurs palettes) ; la validation de scène ne vérifie
-    ni la répartition en paires des sprites Amiga, ni la combinaison OU MSX2,
-    les sprites attachés, l'agrandissement matériel ou le multiplexage ;
+    ni la répartition en paires des sprites Amiga, ni l'affectation des canaux
+    des sprites attachés, l'agrandissement matériel ou le multiplexage ;
   \item les tests qui appellent un outil externe absent passent sans rien
     vérifier (section~\ref{sec:outils-externes}) ;
   \item l'interface graphique n'a pas de tests automatisés (hors
@@ -471,6 +775,11 @@ mesurée).
   \code{sprite-verify} : \enquote{fenêtre fuse-sdl introuvable} & pas de session X11 accessible, ou Fuse trop lent à démarrer (attente fixe de 4~s) \\
   \code{sprite-verify c64} : \enquote{capture absente} & ROM du C64 absentes, ou \code{-autostartprgmode} modifié (le mode disquette exige les ROM du 1541) \\
   \code{sprite-verify c64} : écarts de couleur sur tout le sprite & palette externe Pepto non chargée (\fichier{pepto-pal.vpl} absent de l'installation de VICE) ou filtre CRT actif \\
+  \code{sprite-verify cpc}/\code{msx1} : \enquote{cpcec introuvable} ou \enquote{msxec introuvable} & définir \code{CPCEC}/\code{MSXEC} ou installer dans \fichier{\textasciitilde/Logiciels/cpcec/} (les ROM sont cherchées dans le répertoire de l'exécutable) \\
+  \code{sprite-verify msx*} : \enquote{capture openMSX de L×H au lieu de 320×240} & option \code{-raw} ignorée ou version d'openMSX différente ; vérifier \code{openmsx -v} et les machines C-BIOS \\
+  \code{sprite-verify sam} : \enquote{capture SSX absente} & la fenêtre de SimCoupe n'avait pas le focus quand F7 a été envoyé (XTest) ; ne pas utiliser le clavier ni la souris pendant la cible \\
+  \code{sprite-verify amiga} : \enquote{repères introuvables} & FS-UAE n'a pas démarré sur la disquette (Kickstart absent ou mauvais modèle), ou zoom/filtre modifiés ; consulter \fichier{capture-fsuae-*.png} \\
+  fenêtre FS-UAE restée ouverte & \code{close\_windows("fs-uae")} a échoué : fermer par \code{xkill} ; le snap ignore \code{kill} \\
   export natif réussi alors que \code{validate} signale des erreurs & normal si toutes les erreurs portent sur des scènes (\code{Report::data\_errors}) \\
   scène : \code{scene.missing-sprite} & le sprite référencé a été supprimé : choisir un autre sprite pour le placement ou le retirer \\
   \code{latexmk} échoue (manuel) & lire \fichier{main.log} ; caractères Unicode hors liste \code{literate} des listings ; \code{biber} absent \\

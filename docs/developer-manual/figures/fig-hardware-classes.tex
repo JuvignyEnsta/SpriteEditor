@@ -67,7 +67,7 @@
 
   \node[umlclass, text width=5.0cm, below=0.4cm of constraint.south west, anchor=north west] (limits) {%
     \textbf{HardwareLimits}\nodepart{second}%
-    + max\_sprites : u32\\ + max\_per\_line : Option<u32>\\ + uniform\_size : bool\\ + notes : \&'static str\nodepart{third}{\tiny(validé par scene::validate\_scene ;}\\{\tiny uniform\_size aussi au niveau projet)}};
+    + max\_sprites : u32\\ + max\_per\_line : Option<u32>\\ + uniform\_size : bool\\ + or\_combine : bool\quad{\tiny// bit CC (MSX2)}\\ + notes : \&'static str\nodepart{third}{\tiny(validé par scene::validate\_scene ;}\\{\tiny uniform\_size aussi au niveau projet ;}\\{\tiny or\_combine lu par render\_scene)}};
 
   % ---------------- Colonne C ----------------
   \node[umlenum, text width=5.7cm, anchor=north west] (colormodel) at (12.6,0) {%

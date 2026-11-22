@@ -51,15 +51,13 @@ pub const MSX2: &[PlannedMode] = &[p(
     "",
 )];
 
-/// Amiga OCS/ECS : sprites attachés et logiciel.
-pub const AMIGA_OCS: &[PlannedMode] = &[
-    p(
-        "Sprites attachés (15 couleurs)",
-        "Paires attachées pour 15 couleurs.",
-        "",
-    ),
-    p("Logiciel (blitter)", "Tous les modes Amiga + masque.", ""),
-];
+/// Amiga OCS/ECS : modes logiciels (les sprites attachés sont éditables
+/// depuis le jalon 3 : `hw-sprite-attached`).
+pub const AMIGA_OCS: &[PlannedMode] = &[p(
+    "Logiciel (blitter)",
+    "Tous les modes Amiga + masque.",
+    "",
+)];
 
 /// SAM Coupé : modes non encore spécifiés pour l'édition.
 pub const SAM: &[PlannedMode] = &[

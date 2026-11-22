@@ -90,10 +90,16 @@ leur succès n'est donc probant que si l'outil est installé.
     \midrule
     \code{cc}, \code{c++} & système & \code{codegen::tests::c\_and\_cpp\_compile\_and\_return\_native\_bytes} \\
     \code{rustc}, \code{python3} & 1.93.0, système & \code{codegen::tests::rust\_compiles\_and\_python\_imports} \\
-    \code{sjasmplus} & 1.21.0 \cite{sjasmplus} & \code{asm::tests::example\_assembles\_with\_sjasmplus}, \code{export::tests::zx\_asm\_export\_assembles}, \crate{sprite-verify} \\
+    \code{sjasmplus} & 1.21.0 \cite{sjasmplus} & \code{asm::tests::*\_assembles\_with\_sjasmplus} (3), \code{export::tests::zx\_asm\_export\_assembles}, \code{export::tests::example\_programs\_assemble}, \crate{sprite-verify} \\
     \code{fuse-sdl} + ROM \fichier{opense.rom} & Fuse 1.6.0 \cite{fuse} & \crate{sprite-verify spectrum} (paquet \code{spectrum-roms}) \\
     \code{x64sc} & VICE 3.7.1 \cite{vice} & \crate{sprite-verify c64} (ROM du C64 installées) \\
-    \code{xwininfo}, \code{import} & X11, ImageMagick & capture de la fenêtre Fuse \\
+    \code{cpcec}, \code{msxec} & 20241224 \cite{cpcec} & \crate{sprite-verify cpc}, \code{cpcplus}, \code{msx1}, \code{msx2}, \code{msx2-or} \\
+    \code{openmsx} & 19.1, machines C-BIOS \cite{openmsx} & \crate{sprite-verify msx1}, \code{msx2}, \code{msx2-or} \\
+    \code{simcoupe} & 1.2.15 \cite{simcoupe} & \crate{sprite-verify sam} \\
+    \code{fsuae.fs-uae} (snap) + Kickstart 1.3 & FS-UAE 3.0.3 \cite{fsuae} & \crate{sprite-verify amiga} \\
+    \code{vasmm68k\_mot} & vasm \cite{vasm} & bloc d'amorçage de \crate{sprite-verify amiga} \\
+    \code{xwininfo}, \code{import}, \code{xkill} & X11, ImageMagick & capture et fermeture des fenêtres d'émulateur \\
+    \code{python3} (\code{ctypes}, libXtst) & système & envoi de touches XTest (\crate{sprite-verify sam}) \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -145,7 +151,8 @@ cargo build --workspace              # debug
 cargo build --workspace --release    # release (cible « make build »)
 cargo run --release -p sprite-app [fichier.rsprite] [--scenes]   # « sprite-editor »
 cargo run -p sprite-cli -- --help    # binaire « sprite-cli »
-cargo run -p sprite-verify -- [spectrum|c64|all]   # outil, session X11 requise
+cargo run -p sprite-verify -- [spectrum|c64|cpc|cpcplus|msx1|msx2|msx2-or|sam|amiga|all]
+                                     # outil, session X11 requise
 \end{lstlisting}
 
 Le binaire graphique s'appelle \code{sprite-editor}
@@ -155,7 +162,7 @@ optionnel (premier argument qui ne commence pas par \code{-{}-}) et l'option
 \code{-{}-scenes}, qui ouvre la fenêtre des scènes dès le démarrage
 (\fichier{crates/sprite-app/src/main.rs}). Le binaire \code{sprite-verify}
 (section~\ref{sec:sprite-verify}) lance de vrais émulateurs : il n'est
-\emph{pas} exécuté par \code{cargo test} (seuls ses quatre tests unitaires, qui
+\emph{pas} exécuté par \code{cargo test} (seuls ses douze tests unitaires, qui
 n'ouvrent aucun émulateur, le sont).
 
 \subsection{Commandes de qualité}

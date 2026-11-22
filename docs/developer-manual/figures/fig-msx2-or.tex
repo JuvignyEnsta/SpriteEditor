@@ -1,0 +1,57 @@
+% Combinaison OU des sprites MSX2 (bit CC) : règle de render_scene
+% (draw_or_combined, crates/sprite-render/src/lib.rs, règle d'openMSX)
+% comparée au comportement de msxec. Données du test msx2_or_combination :
+% placement 0 = sprite 8×8 d'index 1 en (0, 0), CC = 0 ; placement 1 =
+% sprite 8×8 d'index 2 en (4, 4), combine = true (CC = 1).
+\begin{tikzpicture}[x=0.36cm, y=-0.36cm,
+    c1/.style={fill=blue!30},
+    c2/.style={fill=green!45},
+    c3/.style={fill=violet!45},
+    hid/.style={draw=black!50, dashed},
+    lbl/.style={font=\scriptsize, align=center},
+    leg/.style={draw, minimum width=0.36cm, minimum height=0.36cm, inner sep=0pt}]
+  \foreach \ox/\title/\hidden in {0/{Modèle de l'éditeur = openMSX}/1, 16/{msxec 20241224}/0} {
+    \begin{scope}[shift={(\ox,0)}]
+      % Fond (12×12 pixels de la scène)
+      \fill[black!6] (0,0) rectangle (12,12);
+      % Sprite A (CC = 0, index 1) : 8×8 en (0, 0)
+      \fill[c1] (0,0) rectangle (8,8);
+      % Sprite B combiné : lignes 4–7, hors recouvrement (ligne avec sprite CC = 0)
+      \fill[c2] (8,4) rectangle (12,8);
+      % Recouvrement : 1 OU 2 = 3
+      \fill[c3] (4,4) rectangle (8,8);
+      % Lignes 8–11 : aucun sprite CC = 0 sur la ligne
+      \ifnum\hidden=1
+        \draw[hid] (4,8) rectangle (12,12);
+        \node[lbl, font=\tiny] at (8,10) {masqué};
+      \else
+        \fill[c2] (4,8) rectangle (12,12);
+      \fi
+      \foreach \g in {1,...,11} {
+        \draw[black!25, very thin] (\g,0) -- (\g,12);
+        \draw[black!25, very thin] (0,\g) -- (12,\g);
+      }
+      \draw (0,0) rectangle (12,12);
+      \draw[thick] (0,0) rectangle (8,8);
+      \draw[thick, densely dashed] (4,4) rectangle (12,12);
+      \node[lbl, font=\tiny] at (2,2) {1};
+      \node[lbl, font=\tiny] at (6,6) {1|2 = 3};
+      \node[lbl, font=\tiny] at (10,6) {2};
+      \node[lbl, anchor=south] at (6,-0.4) {\title};
+    \end{scope}
+  }
+  % Annotations des bandes de lignes (panneau de gauche)
+  \node[lbl, anchor=east, text width=3.1cm, align=right] at (-0.4,2) {lignes 0--3 :\\sprite A seul};
+  \node[lbl, anchor=east, text width=3.1cm, align=right] at (-0.4,6) {lignes 4--7 :\\A (CC = 0) présent};
+  \node[lbl, anchor=east, text width=3.1cm, align=right] at (-0.4,10) {lignes 8--11 :\\aucun sprite CC = 0};
+  % Légende
+  \node[leg, c1] at (0.2,13.6) {};
+  \node[font=\scriptsize, anchor=west] at (0.8,13.6) {index 1 (placement 0, CC = 0)};
+  \node[leg, c2] at (0.2,14.8) {};
+  \node[font=\scriptsize, anchor=west] at (0.8,14.8) {index 2 (placement 1, \texttt{combine = true}, CC = 1)};
+  \node[leg, c3] at (0.2,16.0) {};
+  \node[font=\scriptsize, anchor=west] at (0.8,16.0) {index 1 OU 2 = 3 (couleur lue dans le contexte du placement 0)};
+  \node[font=\scriptsize, anchor=north west, align=left, text width=10.5cm] at (-0.1,16.9)
+    {Test \texttt{msx2\_or\_combination} : pixel (5, 5) = couleur de l'index 3 ; (9, 5) = index 2 ;
+     (9, 10) = fond ; (1, 1) = index 1. Écart msxec/openMSX arbitré dans \texttt{verification.md} ([v9938]).};
+\end{tikzpicture}

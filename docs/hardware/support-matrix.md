@@ -39,7 +39,6 @@
 | SAM Coupé | MODE 1 | 259×192 avec même contrainte que Spectrum sur palette de 16 couleurs. | Correction : 256×192 ; disposition Spectrum, encre = CLUT(BRIGHT×8+INK). |
 | MSX2 | Logiciel (SCREEN 5–8) | MSX1 + 256×212 16c, 512×212 4c, 512×212 16c, 256×212 256c ; palette 512. | — |
 | Amstrad CPC Plus / GX4000 | Logiciel (modes CPC, palette 4096) | Idem CPC, palette 4096 couleurs. | — |
-| Amiga OCS/ECS | Sprites attachés (15 couleurs) | Paires attachées pour 15 couleurs. | — |
 | Amiga OCS/ECS | Logiciel (blitter) | Tous les modes Amiga + masque. | — |
 | ZX Spectrum Next | Sprites matériels | 16×16 en 16 ou 256 couleurs, 64 ou 128 sprites simultanés. | Correction : 128 sprites ; 64/128 = nombre de motifs 8/4 bits ; ≥ 100 sprites par ligne. |
 | ZX Spectrum Next | ULA amélioré | Basse/haute résolution avec contrainte 8×8 ou 8×1. | — |

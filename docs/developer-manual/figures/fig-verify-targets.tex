@@ -1,0 +1,54 @@
+% Cibles de sprite-verify (jalons 2 et 3) : programme exécuté, outil de
+% construction, émulateur, méthode de capture et comparaison.
+% Sources : crates/sprite-verify/src/{main,capture,spectrum,c64,cpc,cpcplus,
+% msx,msxemu,sam,amiga}.rs ; générateurs de crates/sprite-formats/src/asm.rs.
+\begin{tikzpicture}[
+    cell/.style={draw, rounded corners=1.5pt, font=\scriptsize, align=center, inner sep=2pt,
+      minimum height=0.95cm, text width=#1},
+    cell/.default=2.6cm,
+    tgt/.style={cell=1.9cm, fill=traithead, font=\scriptsize\ttfamily\bfseries},
+    gen/.style={cell=3.3cm, fill=classhead},
+    tool/.style={cell=1.9cm, fill=white},
+    emu/.style={cell=2.8cm, fill=enumhead},
+    x11/.style={cell=2.9cm, fill=appnode},
+    nat/.style={cell=2.9cm, fill=notebg},
+    mix/.style={cell=2.9cm, left color=appnode, right color=notebg},
+    cmp/.style={cell=2.9cm, fill=white},
+    hdr/.style={font=\footnotesize\bfseries, align=center},
+    arr/.style={-{Stealth[length=4pt]}}]
+  \def\colx{{0,3.29,6.58,9.62,13.16,16.75}}
+  % En-têtes
+  \foreach \t [count=\i from 0] in {Cible, Programme exécuté, Construction, Émulateur, Capture, Comparaison}
+    \node[hdr] at ({\colx[\i]},0.75) {\t};
+  % Lignes : cible / programme / outil / émulateur / style de capture / capture / comparaison
+  \foreach \vR/\vT/\vG/\vO/\vE/\vS/\vC/\vM [count=\k from 0] in {
+    spectrum/spectrum/{\texttt{zx\_example\_program}\\(\texttt{zx-linear} masqué)}/{sjasmplus\\\texttt{.sna}}/{Fuse 1.6.0\\48K, ROM OpenSE}/x11/{fenêtre X11\\\texttt{capture\_window}}/{256×192 pixels\\modèle linéaire},
+    c64/c64/{\texttt{.prg} : chargeur 6502\\assemblé à la main}/{Rust\\(\texttt{build\_prg})}/{VICE 3.7.1\\\texttt{x64sc}, Pepto}/nat/{\texttt{-exitscreenshot}}/{sprite 24×21\\recalé},
+    cpc/cpc/{\texttt{cpc\_example\_program}\\(\texttt{CpcExample})}/{sjasmplus\\\texttt{.sna}}/{cpcec 20241224\\modes 0, 1, 2}/x11/{fenêtre X11\\origine (64, 76)}/{écran entier\\pixel par pixel},
+    cpcplus/cpcplus/{\texttt{cpcplus\_example\_cpr}}/{sjasmplus\\\texttt{.cpr}}/{cpcec \texttt{-m3}\\×1, ×2, ×4}/x11/{fenêtre X11}/{sprite repéré\\pixel par pixel},
+    msx1/msx1/{\texttt{msx1\_example\_rom}}/{sjasmplus\\\texttt{.rom} 16 Ko}/{msxec \texttt{-m0}\\\emph{et} openMSX 19.1}/mix/{msxec : X11 ×2\\openMSX : \texttt{-raw}}/{256×192 pixels\\dans chaque émulateur},
+    msx2/msx2/{\texttt{msx2\_example\_rom}}/{sjasmplus\\\texttt{.rom}}/{msxec \texttt{-m1}\\\emph{et} openMSX 19.1}/mix/{msxec : X11 ×2\\openMSX : \texttt{-raw}}/{256×192 pixels\\dans chaque émulateur},
+    msx2or/msx2-or/{\texttt{msx2\_example\_rom}\\bit CC posé (\texttt{|0x40})}/{sjasmplus\\\texttt{.rom}}/{openMSX (arbitre)\\et msxec}/mix/{msxec : X11 ×2\\openMSX : \texttt{-raw}}/{\texttt{render\_scene}\\écart msxec compté},
+    sam/sam/{\texttt{sam\_example\_sbt}}/{sjasmplus\\\texttt{.sbt} en \&8000}/{SimCoupe 1.2.15\\HOME jetable}/nat/{F7 = \texttt{SaveSSX}\\(XTest, \texttt{send\_keys})}/{24\,576 + 16 octets\\octet par octet},
+    amiga/amiga/{bloc d'amorçage ADF\\(\texttt{boot\_source})}/{vasm 68000\\+ somme de contrôle}/{FS-UAE 3.0.3\\A500, Kick 1.3}/x11/{fenêtre X11 mise à\\l'échelle ; \texttt{xkill}}/{320×256 pixels\\échelle par repères}} {
+    \pgfmathsetmacro{\y}{-\k*1.2}
+    \node[tgt] (t\vR) at ({\colx[0]},\y) {\vT};
+    \node[gen] (g\vR) at ({\colx[1]},\y) {\vG};
+    \node[tool] (o\vR) at ({\colx[2]},\y) {\vO};
+    \node[emu] (e\vR) at ({\colx[3]},\y) {\vE};
+    \node[\vS] (c\vR) at ({\colx[4]},\y) {\vC};
+    \node[cmp] (m\vR) at ({\colx[5]},\y) {\vM};
+    \draw[arr] (t\vR) -- (g\vR);
+    \draw[arr] (g\vR) -- (o\vR);
+    \draw[arr] (o\vR) -- (e\vR);
+    \draw[arr] (e\vR) -- (c\vR);
+    \draw[arr] (c\vR) -- (m\vR);
+  }
+  % Légende
+  \node[x11, text width=2.2cm, minimum height=0.6cm] (lx) at (3.29,-11.2) {capture de fenêtre};
+  \node[font=\scriptsize, anchor=west, text width=5.2cm, align=left] at (4.6,-11.2)
+    {\texttt{xwininfo} + \texttt{import -window root -crop} (\texttt{capture.rs}) ; arrêt par \texttt{kill}, ou \texttt{xkill} pour FS-UAE (snap)};
+  \node[nat, text width=2.2cm, minimum height=0.6cm] (ln) at (11.6,-11.2) {capture native};
+  \node[font=\scriptsize, anchor=west, text width=4.6cm, align=left] at (12.9,-11.2)
+    {fichier écrit par l'émulateur, sans dépendre de la mise à l'échelle de la fenêtre};
+\end{tikzpicture}

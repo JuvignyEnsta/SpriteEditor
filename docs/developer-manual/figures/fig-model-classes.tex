@@ -106,10 +106,11 @@
     + sprite : u64\quad{\tiny// = Sprite::id}\\
     + anim : usize\\
     + frame : usize\\
-    + at : Point\quad{\tiny// coin sup. gauche}\nodepart{third}{\tiny(indice 0 = devant)}};
+    + at : Point\quad{\tiny// coin sup. gauche}\\
+    + combine : bool\quad{\tiny// OU (bit CC)}\nodepart{third}{\tiny(indice 0 = devant)}};
 
   \node[draw, fill=white, font=\scriptsize\ttfamily, align=left, anchor=north west]
-    (alias) at ($(scene.south west)+(0,-0.8)$) {type Px = u32\quad\ // index logique (indexé) ou 0xRRGGBBAA (direct)\\
+    (alias) at ($(scene.south west |- placement.south)+(0,-0.4)$) {type Px = u32\quad\ // index logique (indexé) ou 0xRRGGBBAA (direct)\\
              struct HwColor(pub u32)\quad\ // code matériel, interprété par PhysicalPalette};
 
   % Associations

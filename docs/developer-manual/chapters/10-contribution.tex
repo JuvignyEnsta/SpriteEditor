@@ -20,11 +20,15 @@
   \item Rapporter fidèlement ce qui a été exécuté et ce qui ne l'a pas été.
 \end{enumerate}
 
-L'historique Git compte trois commits à la date de cette mise à jour, un par
-étape : \enquote{Jalon 1 : éditeur de sprites rétro (noyau, profils, formats,
-GUI, CLI, manuels)}, \enquote{Spectrum : mode attributs (color clash) et damier
-8×8} et \enquote{Jalon 2 : scènes, nouveaux profils, générateurs de code,
-vérification en émulateur}. L'usage observé est donc un message en français,
+L'historique Git compte huit commits à la date de cette mise à jour, dont,
+pour le jalon~3 : \enquote{Jalon 3 : vérification CPC, CPC Plus, MSX1 et MSX2
+en émulateur}, \enquote{Jalon 3 : combinaison OU MSX2 et sprites attachés
+Amiga} et \enquote{Jalon 3 : SAM Coupé MODE 4, vérification SimCoupe, openMSX
+et FS-UAE} ; les précédents suivent le même modèle (\enquote{Jalon 1 : éditeur
+de sprites rétro (noyau, profils, formats, GUI, CLI, manuels)},
+\enquote{Spectrum : mode attributs (color clash) et damier 8×8},
+\enquote{Jalon 2 : scènes, nouveaux profils, générateurs de code, vérification
+en émulateur}\dots). L'usage observé est donc un message en français,
 préfixé par le jalon ou le domaine (\enquote{Spectrum :}), suivi d'un résumé des
 effets ; aucune convention de revue n'est établie.
 
@@ -141,24 +145,33 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
 \label{sec:limitations}
 
 \begin{itemize}
-  \item neuf machines éditables (PC moderne, ZX Spectrum, C64 sprites
+  \item dix machines éditables (PC moderne, ZX Spectrum, C64 sprites
     matériels, CPC modes 0/1/2, MSX1 et TI-99/4A sprites matériels, MSX2
-    sprites mode~2, CPC Plus sprites ASIC, Amiga OCS/ECS sprites matériels) ;
-    les 17 autres familles du cahier sont \enquote{prévues} et non éditables, de
-    même que les modes logiciels CPC Plus, MSX2 et Amiga ;
+    sprites mode~2, CPC Plus sprites ASIC, Amiga OCS/ECS sprites simples et
+    attachés, SAM Coupé MODE~4) ; les 16 autres familles du cahier sont
+    \enquote{prévues} et non éditables, de même que SAM MODE~1 à~3 et les modes
+    logiciels CPC Plus, MSX2 et Amiga ;
   \item scènes : pas de décor (donc pas de color clash avec un décor), pas de
     multiplexage, partage des registres de couleur contrôlé seulement par
     l'avertissement global \code{project.multiple-palettes} (pas de répartition
-    en paires Amiga), combinaison OU MSX2 (bit CC) et sprites attachés Amiga non
-    modélisés ; les contraintes de bloc d'un sprite seul restent évaluées pour
-    un sprite aligné sur la grille ;
+    en paires Amiga, pas d'affectation des canaux des sprites attachés) ; la
+    combinaison OU MSX2 suit la règle d'openMSX pour le cas non documenté
+    (section~\ref{sec:msx2-or}) et le bit CC n'est pas écrit dans \code{.col}
+    (indiqué dans le manifeste) ; bits EC et IC non gérés ; les contraintes de
+    bloc d'un sprite seul restent évaluées pour un sprite aligné sur la grille ;
   \item pas d'agrandissement matériel (×2 C64/MSX) dans le modèle (le CPC Plus
     le représente par trois modes) ; FLASH Spectrum non géré ;
   \item conversion sans rééchantillonnage du ratio de pixel ;
-  \item une seule routine assembleur (Z80 Spectrum, au caractère près en $x$,
-    au pixel près en $y$, masquée, sans découpage) ;
-  \item vérification en émulateur limitée à \code{zx-linear}, \code{zx-asm} et
-    \code{c64-raw} ; aucune vérification sur matériel réel ;
+  \item routines assembleur Z80 seulement (Spectrum : au caractère près en $x$ ;
+    CPC : à l'octet près ; SAM : à 2~pixels près), masquées, sans découpage ;
+    les autres machines ont des programmes d'exemple (cartouches MSX et CPC
+    Plus) mais pas de routine réutilisable ; le bloc d'amorçage Amiga n'est pas
+    un export ;
+  \item vérification en émulateur sur un projet de test par mode ; TI-99/4A non
+    émulé ; \code{zx-scr}, \code{pc-raw} et générateurs de code vérifiés par
+    vecteurs ou compilation seulement ; aucune vérification sur matériel réel ;
+    \crate{sprite-verify} dépend d'une session X11, du focus des fenêtres et
+    d'émulateurs installés hors de Cargo ;
   \item interface uniquement en français, chaînes écrites en dur dans le code
     (pas de mécanisme d'internationalisation) ;
   \item pas d'intégration continue (section~\ref{sec:ci}).
@@ -252,37 +265,58 @@ Restent ouverts (jalon~2) :
     \code{\#[ignore]} ou un message de synthèse rendrait la situation visible.
 \end{enumerate}
 
+Constatés pendant la rédaction du manuel du jalon~3 et \textbf{corrigés}
+aussitôt dans le code : le mode prévu \enquote{Sprites attachés} restait dans
+\code{planned::AMIGA\_OCS} (la matrice listait ce mode deux fois) ; les
+descriptions de \code{msx1-rom}, \code{msx2-rom} et \code{msx2-sprites} ne
+citaient ni openMSX ni le bit CC ; le \fichier{README.md} et la description
+du crate \crate{sprite-verify} décrivaient encore le jalon~2 ;
+\code{msx1-patterns} affichait \enquote{validé par émulateur} pour un projet
+TI-99/4A, alors que seul le MSX1 avait été émulé ; la méthode
+\code{Exporter::status\_for} donne désormais \code{TestedByVectors} pour
+\code{ti99} (test \code{status\_depends\_on\_the\_verified\_machine}).
+
 \section{Feuille de route}
 \label{sec:roadmap}
 
 Le prompt de lancement organise le travail en phases et jalons. Sont
 réalisés : le jalon~1 (préparation, MVP PC moderne + Spectrum, C64, CPC, MSX1
-avec exports vérifiés par vecteurs, mode attributs) et le \textbf{jalon~2} :
-CPC Plus/GX4000, MSX2, Amiga OCS/ECS et TI-99/4A ; scènes, identifiants stables
-et format v2 ; validation par ligne de balayage, du nombre de sprites et du
-clash composite ; générateurs C/C++, Rust et Python ; routine Z80 Spectrum ;
-vérification de \code{zx-linear}, \code{zx-asm} et \code{c64-raw} dans Fuse et
-VICE. Le \fichier{README.md} annonce pour le \textbf{jalon~3}, sans préjuger de
-l'ordre :
+avec exports vérifiés par vecteurs, mode attributs), le jalon~2 (CPC
+Plus/GX4000, MSX2, Amiga OCS/ECS et TI-99/4A ; scènes, identifiants stables et
+format v2 ; validation par ligne de balayage, du nombre de sprites et du clash
+composite ; générateurs C/C++, Rust et Python ; routine Z80 Spectrum ;
+vérification Fuse et VICE) et, du \textbf{jalon~3} annoncé par le
+\fichier{README.md} :
+
+\begin{itemize}
+  \item routines Z80 pour le CPC (\code{cpc-asm}) et le SAM (\code{sam-asm}),
+    cartouches d'exemple MSX1, MSX2 et CPC Plus ;
+  \item vérification en émulateur de tous les exports natifs sauf
+    \code{zx-scr} et \code{pc-raw} (cpcec, msxec, openMSX, SimCoupe, FS-UAE),
+    routines comprises ; Retro Virtual Machine, non automatisable, n'a pas été
+    utilisé ;
+  \item combinaison OU des sprites MSX2 et sprites attachés de l'Amiga ;
+  \item SAM Coupé, en MODE~4 seulement.
+\end{itemize}
+
+Restent du jalon~3 annoncé :
 
 \begin{description}[style=nextline]
-  \item[Vérification] instantanés de vérification pour Retro Virtual Machine
-    (CPC, CPC Plus, MSX), vérification manuelle puisque l'outil n'est pas
-    automatisable ; routines assembleur testées en émulateur.
-  \item[Génération de code] routines Z80 pour le CPC.
-  \item[Composition] combinaison OU des sprites MSX2 (bit CC) et sprites
-    attachés de l'Amiga (15 couleurs).
-  \item[Machines] SAM Coupé, ZX Spectrum Next, Thomson, Oric, Atari ST/STE,
-    Amiga AGA, PC MCGA/VGA, Archimedes ; encodeur YJK pour le MSX2+. Plusieurs
-    exigent de nouvelles contraintes (cellules 8×1, attributs série Oric, YJK
-    4×1, palettes par ligne).
+  \item[Machines] SAM MODE~1 à~3, ZX Spectrum Next, Thomson, Oric, Atari
+    ST/STE, Amiga AGA, PC MCGA/VGA, Archimedes ; encodeur YJK pour le MSX2+.
+    Plusieurs exigent de nouvelles contraintes (cellules 8×1, attributs série
+    Oric, YJK 4×1, palettes par ligne).
+  \item[Vérification] instantanés pour vérification manuelle dans Retro Virtual
+    Machine ; vérification du TI-99/4A dans un émulateur dédié.
   \item[Interface] traduction de l'interface (extraction des chaînes
     françaises).
 \end{description}
 
 Restent en outre, d'après ce manuel : la correction des écarts de la
-section~\ref{sec:ecarts} (en premier lieu les identifiants de sprite dans
-l'application), le contrôle des paires de sprites Amiga en scène, l'agrandissement matériel, le rééchantillonnage optionnel du
+section~\ref{sec:ecarts} (en premier lieu l'entrée prévue des sprites attachés),
+le contrôle des paires et des canaux de sprites Amiga en scène, l'écriture du
+bit CC dans un export de scène, un export du bloc d'amorçage Amiga ou d'une
+routine 68000, l'agrandissement matériel, le rééchantillonnage optionnel du
 ratio de pixel, l'intégration continue (section~\ref{sec:ci}), des tests de la
 CLI et de la fenêtre des scènes, la conversion des extraits de ce manuel en
 doctests et des benchmarks.

@@ -1,0 +1,54 @@
+% SAM Coupé MODE 4 : octet de CLUT, octet d'écran et format sam-linear masqué.
+% Sources : crates/sprite-hardware/src/profiles/sam.rs (palette, formule de
+% niveau) et crates/sprite-formats/src/native/sam.rs (encodeur, vecteur
+% reference_vectors : 00 A3 0F F0).
+\begin{tikzpicture}[
+    bit/.style={draw, minimum width=0.85cm, minimum height=0.55cm, font=\scriptsize\ttfamily, inner sep=0pt},
+    hdr/.style={font=\tiny\ttfamily, minimum width=0.85cm},
+    ttl/.style={font=\footnotesize\bfseries, anchor=east},
+    txt/.style={font=\scriptsize, anchor=west, align=left},
+    byte/.style={draw, minimum width=1.0cm, minimum height=0.55cm, font=\scriptsize\ttfamily, inner sep=0pt},
+    px/.style={draw, minimum width=0.55cm, minimum height=0.55cm, font=\scriptsize\ttfamily, inner sep=0pt}]
+  % Numéros de bits
+  \foreach \b [count=\i from 0] in {7,6,5,4,3,2,1,0}
+    \node[hdr] at (\i*0.85, 0.5) {b\b};
+
+  % Octet de CLUT
+  \node[ttl] at (-0.6,0) {CLUT (port n·256+\&F8)};
+  \foreach \t/\c [count=\i from 0] in {0/white,G1/traithead,R1/appnode,B1/classhead,H/enumhead,G0/traithead,R0/appnode,B0/classhead}
+    \node[bit, fill=\c] at (\i*0.85,0) {\t};
+  \node[txt] at (7.0,0) {H = demi-teinte commune aux trois composantes ;\\128 codes (0--127), \texttt{OUT (C),A} avec B = n (entrée 0--15)};
+
+  % Composante sur 3 bits
+  \node[ttl] at (-0.6,-0.95) {composante (R, G ou B)};
+  \foreach \t/\c [count=\i from 0] in {c1/appnode,c0/appnode,H/enumhead}
+    \node[bit, fill=\c] at (\i*0.85+4.25,-0.95) {\t};
+  \node[txt] at (7.0,-0.95) {$c = 4\,c_1 + 2\,c_0 + H$, niveau \texttt{(c·255+3)/7} :\\0, 36, 73, 109, 146, 182, 219, 255 (niveaux de SimCoupe)};
+
+  % Octet d'écran MODE 4
+  \node[ttl] at (-0.6,-1.9) {écran MODE 4};
+  \foreach \t [count=\i from 0] in {g.3,g.2,g.1,g.0,d.3,d.2,d.1,d.0}
+    \node[bit, fill=white] at (\i*0.85,-1.9) {\t};
+  \node[txt] at (7.0,-1.9) {quartet fort = pixel de gauche (g), quartet faible = pixel droit (d) ;\\adresse $y \times 128 + x/2$ dans la page écran (24\,576 octets)};
+
+  % Format sam-linear masqué : vecteur de référence
+  \node[ttl] at (-0.6,-3.2) {sam-linear masqué};
+  \node[byte, fill=enumhead] (m0) at (0.6,-3.2) {00};
+  \node[byte, fill=white] (d0) at (1.8,-3.2) {A3};
+  \node[byte, fill=enumhead] (m1) at (3.0,-3.2) {0F};
+  \node[byte, fill=white] (d1) at (4.2,-3.2) {F0};
+  \foreach \n/\t in {m0/masque, d0/donnée, m1/masque, d1/donnée}
+    \node[font=\tiny, above=0pt of \n] {\t};
+  % Pixels de la frame 4×1 (index A, 3, F, transparent)
+  \node[px, fill=classhead] (p0) at (1.525,-4.45) {A};
+  \node[px, fill=classhead] (p1) at (2.075,-4.45) {3};
+  \node[px, fill=classhead] (p2) at (3.925,-4.45) {F};
+  \node[px, dashed, fill=white] (p3) at (4.475,-4.45) {--};
+  \draw[-{Stealth[length=4pt]}] (p0.north) -- (p0.north |- d0.south);
+  \draw[-{Stealth[length=4pt]}] (p1.north) -- (p1.north |- d0.south);
+  \draw[-{Stealth[length=4pt]}] (p2.north) -- (p2.north |- d1.south);
+  \draw[-{Stealth[length=4pt]}] (p3.north) -- ($(m1.south east)+(-0.2,0)$);
+  \node[font=\tiny] at (1.8,-4.95) {pixels 0 et 1};
+  \node[font=\tiny] at (4.2,-4.95) {pixels 2 et 3 (3 transparent)};
+  \node[txt] at (7.0,-3.55) {chaque octet de données est \emph{précédé} de son masque ;\\quartet de masque \texttt{F} = pixel transparent (donnée 0), \texttt{0} = opaque ;\\affichage : écran = (écran AND masque) OR donnée ;\\sans masque : \texttt{A3 F0} (test \texttt{reference\_vectors})};
+\end{tikzpicture}

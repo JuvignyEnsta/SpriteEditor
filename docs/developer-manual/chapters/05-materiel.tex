@@ -100,14 +100,20 @@ CPC) ; elles n'ont aucun effet sur les exports.
     l'ignorent, si bien qu'elle ne produit ni damier de blocs ni clash de
     scène ;
   \item \code{HardwareLimits \{max\_sprites, max\_per\_line, uniform\_size,
-    notes\}} : \code{max\_sprites} (sprites matériels simultanés sans
+    or\_combine, notes\}} : \code{max\_sprites} (sprites matériels simultanés sans
     multiplexage) et \code{max\_per\_line} (\code{None} si aucune limite
     inférieure à \code{max\_sprites}) ne concernent qu'une \emph{scène} ; depuis
     le jalon~2 elles sont \textbf{validées} par \code{validate\_scene}
     (section~\ref{sec:scene-validation}). \code{uniform\_size} (taille commune
     imposée par un réglage global : TMS9918, V9938) est vérifiée au niveau du
     projet (\code{project.uniform-size}) et de chaque scène
-    (\code{scene.uniform-size}).
+    (\code{scene.uniform-size}). \code{or\_combine} (jalon~3, ADR-018) indique
+    que le circuit combine par OU les index de couleur de sprites superposés
+    (bit CC du V9938) ; il vaut \code{true} pour \code{msx2/hw-sprite-m2}
+    seulement et \code{false} dans tous les autres profils. Il est lu par
+    \code{validate\_scene} (diagnostics \code{scene.combine-*}), par
+    \code{render\_scene} et par la fenêtre des scènes
+    (section~\ref{sec:msx2-or}).
 \end{itemize}
 
 \code{ModeProfile::attribute\_block()} renvoie la taille du bloc de la première
@@ -140,7 +146,9 @@ construit la palette \enquote{Palette 1} à partir de
 \fichier{catalog.rs} déclare le tableau constant \code{IMPLEMENTED} (PC moderne,
 ZX Spectrum, Commodore 64, Amstrad CPC, MSX1 et, depuis le jalon~2, TI-99/4A
 \code{ti99}, MSX2 \code{msx2}, CPC Plus/GX4000 \code{cpc-plus}, Amiga OCS/ECS
-\code{amiga-ocs}) ; \code{machines()} y ajoute, une
+\code{amiga-ocs}, puis au jalon~3 SAM Coupé \code{sam-coupe}, placé après le
+MSX1 et dont les modes encore non éditables sont dans \code{planned::SAM}) ;
+\code{machines()} y ajoute, une
 seule fois (\code{OnceLock}), les familles \emph{prévues} de
 \code{profiles::planned::MACHINES}, transformées en \code{MachineProfile} sans
 mode (\code{modes: \&[]}) avec leurs \code{PlannedMode}. L'ordre du catalogue est
@@ -177,6 +185,11 @@ machine prévue est donc rejeté par le validateur avec
     \code{cpc-plus/…-x2} & idem & idem & idem & pixel 1:1 ; écran 320×200 \\
     \code{cpc-plus/…-x4} & idem & idem & idem & pixel 2:1 ; écran 160×200 \\
     \code{amiga-ocs/hw-sprite} & 4 \code{Roles} / 4096 & \code{Index(0)} & \code{Aligned} 16, 16×256 & 8 sprites ; écran 320×256 \\
+    \midrule
+    \multicolumn{5}{@{}l}{\emph{Jalon 3}} \\
+    \code{msx2/hw-sprite-m2} & \multicolumn{4}{l}{inchangé, mais \code{HardwareLimits::or\_combine = true} (bit CC, section~\ref{sec:msx2-or})} \\
+    \code{amiga-ocs/…-attached} & 16 \code{Roles} / 4096 & \code{Index(0)} & \code{Aligned} 16, 16×256 & \code{hw-sprite-attached} : 15 couleurs partagées (registres 17--31) ; 4 sprites attachés ; écran 320×256 \\
+    \code{sam-coupe/sw-mode4} & 16 \code{Free} / 128 & \code{Mask} & \code{Aligned} 2, 256×192 & logiciel ; grille 2×8 ; pas de contrainte locale \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -201,6 +214,71 @@ registre \code{\&6004 + 8n} (bits 3--2 : X, bits 1--0 : Y = ×1) :
 \code{MULTI\_ROLES = [Transparent, Shared, PerSprite, Shared]} (index = valeur de
 la paire de bits : \code{\$D025}, \code{\$D027+n}, \code{\$D026}) ; le MSX1 utilise
 \code{[Transparent, PerSprite]}.
+
+\subsection{Sprites attachés de l'Amiga (jalon~3)}
+\label{sec:amiga-attached-mode}
+
+Une paire de canaux (pair + impair) dont le sprite impair porte le bit ATTACH
+forme un sprite de 4~bits par pixel : 15 couleurs plus le transparent, lues
+dans les registres 16--31 (la même table pour toutes les paires). ADR-019 en
+fait un \textbf{mode distinct}, \code{amiga-ocs/hw-sprite-attached}, plutôt
+qu'une option du mode simple, parce que la palette (16 rôles
+\code{ATTACHED\_ROLES = [Transparent, Shared × 15]}), la validation (index
+jusqu'à 15) et le nombre de canaux (\code{HardwareLimits::max\_sprites = 4} :
+chaque sprite attaché consomme deux canaux) diffèrent. La palette par défaut
+\code{ATTACHED\_DEFAULT} commence par \hex{0x000}, \hex{0xFFF} et une rampe de
+gris. Le passage simple ↔ attaché utilise la conversion de mode existante
+(section~\ref{sec:conversion}), qui affiche les pertes. L'encodage de la paire
+est décrit à la section~\ref{sec:amiga-attached}. La validation de scène ne
+vérifie pas l'affectation des canaux (pair/impair) : elle compte seulement les
+placements, au plus quatre.
+
+\subsection{SAM Coupé MODE~4 (jalon~3)}
+\label{sec:sam-profile}
+
+Le SAM Coupé n'a pas de sprites matériels ; seul MODE~4 (256×192, 16 couleurs
+parmi 128, 4~bits par pixel) est éditable (ADR-020), en sprite \emph{logiciel}
+masqué : \code{Transparency::Mask}, \code{PaletteRule::Free} sur 16 entrées,
+largeur paire (\code{SizeRule::Aligned \{width\_multiple: 2, …\}}, deux pixels
+par octet), \code{limits: None}. MODE~1 à~3 restent dans \code{planned::SAM}
+(la correspondance attribut → CLUT de MODE~1/2 n'est pas confirmée). La
+référence est \code{[sam-tech]} \cite{sam-techman,simcoupe}.
+
+\paragraph{Palette calculée à la compilation.} Les 128 couleurs ne sont pas
+recopiées d'un tableau : \fichier{profiles/sam.rs} les construit par des
+fonctions \code{const fn} à partir de la structure du code CLUT (7~bits :
+b6~G1, b5~R1, b4~B1, b3~demi-teinte H, b2~G0, b1~R0, b0~B0,
+figure~\ref{fig:sam-layout}). Chaque composante prend 3~bits
+$c = 4\,c_1 + 2\,c_0 + H$ et le niveau d'affichage est celui de SimCoupe :
+
+\begin{lstlisting}[language=Rust,caption={[Construction de la palette SAM]Construction de la palette SAM
+  (\fichier{crates/sprite-hardware/src/profiles/sam.rs}, extrait, mise en page condensée).},label={lst:sam-palette}]
+const fn level(c3: u32) -> u8 {
+    ((c3 * 255 + 3) / 7) as u8
+}
+
+const fn sam_colour(code: u32) -> PaletteColor {
+    let bright = (code >> 3) & 1;
+    let r = ((code >> 5) & 1) << 2 | ((code >> 1) & 1) << 1 | bright;
+    let g = ((code >> 6) & 1) << 2 | ((code >> 2) & 1) << 1 | bright;
+    let b = ((code >> 4) & 1) << 2 | (code & 1) << 1 | bright;
+    PaletteColor { code, name: "couleur SAM", rgb: Rgba8::rgb(level(r), level(g), level(b)) }
+}
+
+/// Palette physique : 128 couleurs, code = valeur écrite dans la CLUT.
+pub static PALETTE: [PaletteColor; 128] = build();
+\end{lstlisting}
+
+\code{build()} remplit le tableau par une boucle \code{while} (seule boucle
+admise dans une \code{const fn}). La formule donne les niveaux 0, 36, 73, 109,
+146, 182, 219 et 255 ; le test \code{simcoupe\_levels} les confronte aux
+valeurs mesurées dans SimCoupe~1.2.15 : \code{PALETTE[8]} (demi-teinte seule)
+= (36, 36, 36), \code{PALETTE[80]} (G1 + B1, vrai cyan) = (0, 146, 146) et
+\code{PALETTE[18]} = (73, 0, 146), couleur que le manuel technique appelle à
+tort \enquote{cyan}. Comme pour les autres machines, ces RGB ne servent qu'à
+l'affichage : l'export écrit les codes CLUT. La CLUT par défaut
+(\code{DEFAULT}) est \code{0, 16, 32, 48, 64, 80, 96, 120, 8, 17, 34, 51, 68,
+85, 102, 127}.
 
 \section{Résolution des couleurs : \code{ColorContext}}
 \label{sec:colorcontext}
@@ -310,6 +388,8 @@ frame et par règle, avec le nombre de pixels et leur rectangle englobant.
   \code{scene.uniform-size} & erreur & deux placements de tailles différentes alors que la taille est un réglage global \\
   \code{scene.unaligned} & avertissement & placement non aligné sur les blocs d'attributs de l'écran \\
   \code{scene.attr-clash} & erreur & bloc de l'écran non conforme sur l'image assemblée \\
+  \code{scene.combine-unsupported} & avertissement & placement marqué \code{combine} alors que \code{limits.or\_combine} est faux (jalon~3) : ignoré ; suggestion \enquote{décocher la case « OU » du placement} \\
+  \code{scene.combine-first} & avertissement & placement~0 marqué \code{combine} : aucun sprite plus prioritaire avec lequel se combiner (jalon~3) \\
   \bottomrule
 \end{longtable}
 
@@ -395,6 +475,12 @@ placement précis) ; les régions sont en \textbf{coordonnées de la scène}.
     placement invalide produit \code{scene.missing-sprite} ou
     \code{scene.missing-frame} et n'est plus considéré. Un placement valide dont
     le rectangle ne coupe pas la scène est ignoré (hors écran).
+  \item \textbf{Combinaison OU} (jalon~3) : pour chaque placement dont
+    \code{combine} est vrai, \code{scene.combine-unsupported} si le mode n'a pas
+    \code{or\_combine}, sinon \code{scene.combine-first} s'il s'agit du
+    placement~0 (avertissements localisés sur le placement ; ils ne bloquent
+    rien). Un placement combiné reste un sprite matériel et compte dans les
+    limites ci-dessous.
   \item \textbf{Limites} (si \code{mode.limits} existe) :
     \begin{itemize}
       \item \code{scene.too-many-sprites} si le nombre de placements visibles
@@ -430,6 +516,7 @@ placement précis) ; les régions sont en \textbf{coordonnées de la scène}.
     \code{msx1\_four\_per\_line\_ok\_five\_refused} & 4 sprites 16×16 sur les mêmes lignes : aucune erreur ; 5 sprites en $y$ = 10, 12, 14, 10, 20 : \code{scene.per-line}, région \code{Rect::new(0, 20, 256, 6)} (lignes 20 à 25, seules lignes couvertes par les cinq), \code{location.scene = Some(0)} \\
     \code{c64\_total\_limit} & 9 placements C64 : \code{scene.too-many-sprites} ; pas de \code{scene.per-line} (limite par ligne \code{None}) \\
     \code{missing\_references\_are\_reported} & identifiant 42 inexistant puis frame 3 inexistante : codes \code{scene.missing-sprite}, \code{scene.missing-frame} dans cet ordre \\
+    \code{combine\_warnings} & MSX1 avec un placement combiné : \code{scene.combine-unsupported} ; MSX2 avec le placement~0 combiné : \code{scene.combine-first} ; MSX2 avec le placement~1 combiné : aucun code \code{scene.combine*} \\
     \code{spectrum\_composite\_clash\_and\_alignment} & deux sprites 16×16 rouge et vert côte à côte alignés : aucun diagnostic ; vert en $x = 12$ : \code{scene.unaligned} sans clash (2 couleurs) ; rouge en $x = -6$, vert en 12, jaune derrière en 8 : \code{scene.attr-clash} dans le bloc \code{Rect::new(8, 0, 8, 8)} \\
     \bottomrule
   \end{tabularx}
@@ -439,12 +526,84 @@ placement précis) ; les régions sont en \textbf{coordonnées de la scène}.
 Le partage des registres de couleur n'est contrôlé qu'au niveau du projet
 (\code{project.multiple-palettes}, un simple avertissement) ; la validation de
 scène ne vérifie pas la répartition en paires des sprites Amiga (trois
-registres par paire). Le multiplexage logiciel, la combinaison OU du MSX2, les sprites attachés Amiga,
+registres par paire en mode simple), ni l'affectation des canaux pair/impair
+d'un sprite attaché (seul leur nombre, au plus quatre, est contrôlé). Depuis le
+jalon~3, la combinaison OU du MSX2 est modélisée (section~\ref{sec:msx2-or}) et
+les sprites attachés forment un mode à part
+(section~\ref{sec:amiga-attached-mode}). Le multiplexage logiciel,
 l'agrandissement matériel et le décor ne sont pas modélisés. Les priorités
 réelles entre sprites et écran (par exemple bordure > sprites > écran sur le
 CPC Plus) ne sont pas rendues : \code{render\_scene} dessine seulement les
 sprites sur un fond.
 \end{remarque}
+
+\section{Combinaison OU des sprites MSX2 (bit CC, jalon~3)}
+\label{sec:msx2-or}
+
+Sur le V9938, une ligne de sprite dont l'octet de couleur a le bit~6 (CC) à~1
+combine ses index de couleur \emph{par OU} avec ceux des sprites plus
+prioritaires (numéro inférieur) qu'elle recouvre : deux sprites d'une couleur
+par ligne donnent ainsi trois couleurs, ce qui sert à construire des sprites
+composites multicolores. Les documents ne disent pas ce que devient un sprite
+CC~=~1 sur une ligne où \emph{aucun} sprite CC~=~0 plus prioritaire n'est
+présent, et les émulateurs divergent (\fichier{verification.md}, section
+\code{[v9938]}) : openMSX ne l'affiche pas, msxec l'affiche normalement.
+ADR-018 retient la règle d'openMSX, dont le code source la décrit
+explicitement ; le choix est documenté et réversible.
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{0.92\linewidth}{!}{\input{figures/fig-msx2-or.tex}}
+  \caption[Combinaison OU des sprites MSX2]{Combinaison OU (bit CC) telle que
+    la calcule \code{render\_scene} (règle d'openMSX), comparée à l'affichage
+    de msxec. Données du test \code{msx2\_or\_combination}
+    (\fichier{crates/sprite-render/src/lib.rs}).}
+  \label{fig:msx2-or}
+\end{figure}
+
+\paragraph{Modèle.} Le bit CC dépend du \emph{placement} et non du sprite : un
+même dessin peut servir de base dans une scène et de calque combiné dans une
+autre. Il est donc porté par \code{sprite\_core::Placement::combine}
+(\code{bool}, sérialisé \emph{seulement s'il est vrai} grâce à
+\code{\#[serde(default, skip\_serializing\_if = "std::ops::Not::not")]} : le
+format de projet reste en version~2 et un fichier sans combinaison est
+identique octet pour octet, tableau~\ref{tab:fields}). La capacité de la
+machine est \code{HardwareLimits::or\_combine}.
+
+\paragraph{Rendu.} \code{render\_scene} (\fichier{sprite-render/src/lib.rs})
+garde le chemin habituel (placements du dernier au premier) tant qu'aucun
+placement n'est combiné ou que le mode n'a pas \code{or\_combine}. Sinon, la
+fonction privée \code{draw\_or\_combined} parcourt les placements \emph{du plus
+prioritaire au moins prioritaire} et maintient, pour chaque pixel de la scène,
+un couple optionnel (index, contexte de couleur) et, pour chaque ligne, un
+indicateur \enquote{un sprite CC~=~0 est présent} :
+
+\begin{itemize}
+  \item pixel opaque d'un placement combiné sur un pixel déjà occupé : index
+    \code{v | own}, couleur résolue dans le contexte du placement \emph{déjà
+    présent} ;
+  \item pixel opaque d'un placement combiné sur un pixel libre : affiché
+    seulement si la ligne a déjà reçu un placement non combiné, sinon masqué ;
+  \item pixel opaque d'un placement non combiné : affiché seulement si le pixel
+    est libre (il est derrière) ; ses lignes sont ensuite marquées
+    \enquote{CC~=~0 présent}.
+\end{itemize}
+
+Les pixels résultants sont opaques (alpha forcé à 255). Le test
+\code{msx2\_or\_combination} vérifie les quatre cas de la
+figure~\ref{fig:msx2-or}. La vérification \code{sprite-verify msx2-or}
+(section~\ref{sec:verify-msx}) compare l'écran d'openMSX à
+\code{render\_scene} sur les 256×192 pixels (0 écart) et compte à part, pour
+msxec, les pixels des lignes sans sprite CC~=~0 (85 pixels divergents, attendus).
+
+\paragraph{Export.} Le bit CC n'est pas écrit dans le fichier \code{.col} de
+\code{msx2-sprites}, qui décrit des sprites et non une scène : le manifeste
+liste, pour chaque scène, les plans à combiner
+(\enquote{\texttt{scène « … », plan n : combiné par OU (CC), mettre le bit 6 de
+ses 16 octets de couleur}}). C'est exactement ce que fait
+\code{sprite-verify msx2-or} avant d'assembler la cartouche (\code{c | 0x40}
+sur les 16 octets du plan). Non géré : bit EC (décalage de 32~pixels) et bit IC
+(collisions).
 
 \section{Réparations du mode assisté}
 \label{sec:repair}
@@ -568,12 +727,11 @@ jamais appliqués silencieusement}. Les clés entre crochets (\code{[zx-ula]},
 \code{[c64-vic]}, \code{[cpc-ga]}, \code{[tms9918]}, \code{[pc-modern]}) sont
 celles du champ \code{references} des profils. Date de la passe de
 vérification : 22 novembre 2026 ; méthode : recherche documentaire puis tests de
-conformité. Depuis le jalon~2, la section \enquote{Vérifications en émulateur}
-du même fichier consigne les exports exécutés dans Fuse et VICE par
-\crate{sprite-verify} (section~\ref{sec:sprite-verify}) ;
-\textbf{aucune vérification sur matériel réel} n'a été faite. (L'en-tête de
-\fichier{verification.md} affirme encore qu'aucune vérification sur émulateur
-n'a été faite : voir section~\ref{sec:ecarts}.)
+conformité. La section \enquote{Vérifications en émulateur (jalons 2 et 3)} du
+même fichier consigne les exports exécutés par \crate{sprite-verify}
+(section~\ref{sec:sprite-verify}) dans Fuse, VICE, cpcec, msxec, openMSX,
+SimCoupe et FS-UAE ; \textbf{aucune vérification sur matériel réel} n'a été
+faite.
 
 \begin{table}[htbp]
   \centering
@@ -594,17 +752,25 @@ n'a été faite : voir section~\ref{sec:ecarts}.)
     \code{v9938} & V9938 Technical Data Book \cite{grauw-v9938}, MSX2 Technical Handbook \cite{msx2-th} (palette par défaut), code d'openMSX \cite{openmsx} (table de couleurs en 8×8, confiance moyenne) \\
     \code{cpc-asic} & Arnold V Specs Revised \cite{arnold-v} \\
     \code{amiga-hrm} & Amiga Hardware Reference Manual \cite{amiga-hrm}, AmigaOS Wiki \cite{amiga-hwsprites} \\
+    \midrule
+    \multicolumn{2}{@{}l}{\emph{Jalon 3}} \\
+    \code{v9938} (bit CC) & V9938 Technical Data Book \cite{grauw-v9938} ; cas non documenté arbitré par le code d'openMSX \cite{openmsx} (\code{SpriteConverter.hh}), confiance moyenne-haute \\
+    \code{amiga-hrm} (attachés) & HRM, nœuds des sprites attachés \cite{amiga-hrm} \\
+    \code{sam-tech} & SAM Coupé Technical Manual v3.0 \cite{sam-techman}, code de SimCoupe 1.2.15 \cite{simcoupe} (niveaux analogiques), World of SAM \cite{worldofsam} \\
     \bottomrule
   \end{tabularx}
 \end{table}
 
-Les familles encore prévues (SAM Coupé, Spectrum Next, Oric, Thomson,
-Enterprise, DAI, MSX2+/turbo R, Amiga AGA, Atari, Archimedes, PC VGA) et les
-modes logiciels prévus des machines du jalon~2 (\code{planned::CPC\_PLUS},
-\code{planned::MSX2}, \code{planned::AMIGA\_OCS} : modes logiciels, sprites
-attachés Amiga) ont leurs sources consignées dans le même fichier (par exemple
-\cite{specnext-sprites,sam-techman,grauw-yjk}) mais aucun profil éditable n'en
-dérive.
+Les familles encore prévues (Spectrum Next, Oric, Thomson, Enterprise, DAI,
+MSX2+/turbo R, Amiga AGA, Atari, Archimedes, PC VGA), les modes SAM MODE~1
+à~3 (\code{planned::SAM}) et les modes logiciels prévus des machines du
+jalon~2 (\code{planned::CPC\_PLUS}, \code{planned::MSX2},
+\code{planned::AMIGA\_OCS}) ont leurs sources consignées dans le même fichier
+(par exemple \cite{specnext-sprites,grauw-yjk}) mais aucun profil éditable
+n'en dérive. \code{planned::AMIGA\_OCS} contient encore une entrée
+\enquote{Sprites attachés (15 couleurs)}, alors que ce mode est implémenté
+depuis le jalon~3 : la matrice générée le montre donc à la fois comme mode
+éditable et comme mode prévu (écart, section~\ref{sec:ecarts}).
 
 \paragraph{Pièges documentaires relevés au jalon~2} (détaillés dans
 \fichier{verification.md}) : les documents TI numérotent les bits du poids fort
@@ -612,6 +778,14 @@ dérive.
 couleurs MSX2 en 8×8 est déduite du code d'openMSX ; un commentaire de
 \code{struct spriteimage} du RKM Amiga inverse l'ordre des mots de contrôle, ce
 que contredisent le HRM et son propre exemple.
+
+\paragraph{Pièges relevés au jalon~3.} Le manuel technique du SAM nomme
+\enquote{cyan} une couleur qui n'en est pas (code~18, test
+\code{simcoupe\_levels}) ; la note de \code{planned::SAM} signale que
+SimCoupe permute les entrées 1 et~2 de la CLUT en MODE~3 (raison
+supplémentaire de laisser ce mode prévu) ; le comportement du bit CC sans
+sprite de base n'est écrit nulle part et diffère entre émulateurs
+(section~\ref{sec:msx2-or}).
 
 La matrice \fichier{docs/hardware/support-matrix.md} et le tableau LaTeX du
 manuel utilisateur sont \textbf{générés} depuis le catalogue et le registre des
@@ -636,7 +810,12 @@ pas diverger du code.
     \emph{pourquoi} chaque règle est correcte, la palette physique
     (\code{PaletteColor} : code, nom français, RGB approché documenté) et le
     tableau \code{pub const MODES: \&[ModeProfile]}. Le déclarer dans
-    \fichier{profiles/mod.rs} (\code{pub mod <machine>;}).
+    \fichier{profiles/mod.rs} (\code{pub mod <machine>;}). Lorsque la palette
+    découle d'une formule documentée (bits du registre de couleur), la
+    construire par \code{const fn} plutôt que de recopier 128 ou 512 valeurs,
+    et confronter quelques entrées à un émulateur ou à la documentation par un
+    test (modèle : \code{sam::PALETTE}, test \code{simcoupe\_levels},
+    section~\ref{sec:sam-profile}).
   \item \textbf{Déclarer la machine au catalogue} : ajouter une entrée
     \code{MachineProfile} au tableau \code{IMPLEMENTED} de
     \fichier{catalog.rs} (id stable, nom, famille, modèles couverts,
@@ -645,7 +824,10 @@ pas diverger du code.
     spécifiés vers un tableau \code{planned::<MACHINE>} (comme \code{C64},
     \code{CPC}, \code{MSX1}) afin de garder les identifiants uniques (test
     \code{identifiers\_are\_unique}) et la présence de chaque famille du cahier
-    (test \code{every\_inception\_family\_is\_listed}).
+    (test \code{every\_inception\_family\_is\_listed}). Quand un mode prévu
+    devient éditable, \textbf{retirer} aussi son entrée du tableau
+    \code{planned::<MACHINE>} (oubli constaté pour les sprites attachés Amiga,
+    section~\ref{sec:ecarts}).
   \item \textbf{Exprimer les règles} avec les types existants :
     \code{ColorModel}, \code{PaletteRule}, \code{SlotRole}, \code{SizeRule},
     \code{Constraint}, \code{HardwareLimits}. Si une règle n'est pas
@@ -661,7 +843,12 @@ pas diverger du code.
     le sprite seul, comme \code{ColorsPerSpriteLine} (exemple : ajout de
     \code{ColorsPerSpriteLine} au jalon~2, ADR-015). Renseigner
     \code{HardwareLimits} (\code{max\_sprites}, \code{max\_per\_line},
-    \code{uniform\_size}) : la validation de scène l'exploite sans autre code.
+    \code{uniform\_size}, \code{or\_combine}) : la validation de scène
+    l'exploite sans autre code ; \code{or\_combine} vaut \code{false} sauf si
+    le circuit combine réellement les couleurs de sprites superposés. Si une
+    variante matérielle change la palette, la validation \emph{ou} le nombre de
+    canaux, en faire un mode distinct plutôt qu'une option (ADR-019 : sprites
+    attachés Amiga).
     Si la machine réutilise un circuit déjà décrit, réutiliser son tableau de
     modes (\code{ti99::MODES = msx1::MODES}) et étendre \code{supports} des
     exporteurs concernés (\code{msx1-patterns} accepte \code{ti99}).
@@ -673,8 +860,9 @@ pas diverger du code.
     mode \code{NativeExport} n'a pas d'exporteur natif ; il exécute aussi les
     générateurs de code, qui couvrent automatiquement le premier exporteur natif
     du mode (section~\ref{sec:codegen}). Le statut
-    \code{EmulatorVerified} exige une vérification par \crate{sprite-verify}
-    (section~\ref{sec:sprite-verify}).
+    \code{EmulatorVerified} exige une cible de \crate{sprite-verify}
+    exécutant le programme d'exemple de l'export (ADR-021,
+    section~\ref{sec:verify-add}) avec 0 écart.
   \item \textbf{Écrire les tests} dans le module \code{\#[cfg(test)]} du profil
     et dans \fichier{validate.rs} : pour \emph{chaque} règle importante, un test
     positif (données conformes, aucun diagnostic d'erreur) et un test négatif

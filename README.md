@@ -90,7 +90,7 @@ Prérequis : session graphique X11, ImageMagick (`import`), `xwininfo`,
 (`vasmm68k_mot`, variable `VASM`). Les émulateurs ouvrent brièvement une
 fenêtre ; la configuration de l'utilisateur n'est pas modifiée.
 
-Prérequis : session graphique, `sjasmplus`, `fuse-sdl` avec le paquet `spectrum-roms`, `x64sc` (VICE, avec les ROM du C64) et ImageMagick. Les émulateurs ouvrent une fenêtre pendant quelques secondes. Résultats et captures : `target/verify/`.
+Résultats, captures et rapports : `target/verify/<cible>/`.
 
 (`sprite-cli` correspond à `cargo run -p sprite-cli --`.)
 
@@ -129,17 +129,18 @@ Les icônes de la barre d'outils proviennent de `imgs/icons.png`.
 
 ## Limites connues
 
-- 9 familles sont éditables ; les 17 autres familles du cahier sont cataloguées avec le statut « prévue ».
-- Non gérés : combinaison OU des sprites MSX2 (bit CC), sprites attachés de l'Amiga (15 couleurs), modes logiciels CPC Plus, MSX2 et Amiga.
-- Routines assembleur : Spectrum seulement (Z80, affichage masqué au caractère près en X et au pixel près en Y).
-- Vérification en émulateur : Spectrum et C64 seulement ; les autres exports sont validés par vecteurs. Aucun export n'est validé sur matériel réel.
+- 10 familles sont éditables ; les 16 autres familles du cahier sont cataloguées avec le statut « prévue ». SAM Coupé : MODE 4 seulement.
+- Non gérés : décalage EC des sprites MSX2, pose automatique du bit CC dans l'export d'une scène (le manifeste indique les plans), réutilisation verticale des canaux Amiga, modes logiciels CPC Plus, MSX2 et Amiga.
+- Routines assembleur Z80 (Spectrum, CPC, SAM Coupé) et cartouches d'exemple (CPC Plus, MSX1, MSX2) ; pas encore de programme d'exemple 68000 pour l'Amiga côté utilisateur (celui de `sprite-verify` est interne).
+- Vérification en émulateur : tous les exports natifs rétro sauf `zx-scr` et le TI-99/4A (non émulé) ; aucun export n'est validé sur matériel réel. La règle OU du MSX2 suit openMSX (msxec diverge, voir `verification.md`).
 - Interface en français uniquement ; l'extraction des chaînes pour la traduction n'est pas encore faite.
 - Les boîtes de dialogue de fichiers passent par le portail XDG (`rfd`). Sans portail : passez le projet en argument de la ligne de commande pour l'ouvrir, et saisissez les chemins dans les champs texte des dialogues d'import et d'export. « Enregistrer sous » nécessite le portail.
 
 ## Feuille de route
 
 1. **Jalon 2 (fait)** : CPC Plus, MSX2, Amiga OCS, TI-99/4A ; scènes et validation par ligne de balayage ; générateurs Rust/C/Python ; routine Z80 Spectrum ; vérification Fuse et VICE.
-2. **Jalon 3** : instantanés de vérification pour Retro Virtual Machine (CPC, CPC Plus, MSX) et routines Z80 CPC ; OU MSX2 et sprites attachés Amiga ; SAM Coupé, Spectrum Next, Thomson, Oric, Atari ST/STE, Amiga AGA, MCGA/VGA, Archimedes ; encodeur YJK pour MSX2+ ; routines assembleur testées en émulateur ; traduction de l'interface.
+2. **Jalon 3 (fait)** : vérification en émulateur de CPC et CPC Plus (cpcec), MSX1/MSX2 (msxec et openMSX), SAM Coupé (SimCoupe) et Amiga (FS-UAE) ; routines Z80 CPC et SAM, cartouches d'exemple ; combinaison OU MSX2 ; sprites attachés Amiga ; SAM Coupé MODE 4.
+3. **Jalon 4** : Spectrum Next, Thomson, Oric, Atari ST/STE, Amiga AGA, MCGA/VGA, Archimedes ; SAM MODE 1–3 ; encodeur YJK pour MSX2+ ; exemple 68000 Amiga exporté ; modes logiciels ; traduction de l'interface.
 
 ## Licence
 

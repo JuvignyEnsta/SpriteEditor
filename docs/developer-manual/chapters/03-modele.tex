@@ -286,10 +286,14 @@ sérialisées (ADR-014) :
   \item[\code{Scene \{name, size, placements\}}] composition nommée de la taille
     de l'écran cible (l'application utilise \code{ModeProfile::screen}, à défaut
     320×200) ; \code{Scene::new(name, size)} crée une scène vide ;
-  \item[\code{Placement \{sprite, anim, frame, at\}}] une frame d'un sprite
+  \item[\code{Placement \{sprite, anim, frame, at, combine\}}] une frame d'un sprite
     placée en \code{at} (coin supérieur gauche du sprite, en pixels logiques de
     la scène, éventuellement négatif) ; \code{anim} et \code{frame} valent 0 par
-    défaut (\code{\#[serde(default)]}).
+    défaut (\code{\#[serde(default)]}). \code{combine} (jalon~3, ADR-018)
+    demande la combinaison OU des couleurs avec les placements plus
+    prioritaires (bit CC du MSX2) ; il vaut \code{false} par défaut, n'est
+    sérialisé que s'il est vrai et n'a d'effet que si le mode a
+    \code{HardwareLimits::or\_combine} (section~\ref{sec:msx2-or}).
 \end{description}
 
 \paragraph{Priorité.} L'ordre de \code{Scene::placements} est l'ordre de
@@ -371,7 +375,8 @@ pub fn scene_demo() -> Result<(), Box<dyn std::error::Error>> {
     let mut sc = Scene::new("niveau 1", mode.screen.unwrap_or(Size::new(256, 192)));
     for id in 1..=5u64 {
         sc.placements.push(Placement { sprite: id, anim: 0, frame: 0,
-                                       at: Point::new(id as i32 * 20, 10) });
+                                       at: Point::new(id as i32 * 20, 10),
+                                       combine: false });
     }
     p.scenes.push(sc); // placement 0 = devant
     let d = validate_scene(&p, 0);
@@ -387,8 +392,12 @@ pub fn scene_demo() -> Result<(), Box<dyn std::error::Error>> {
 \paragraph{Sprites composites.} Il n'existe pas de type \enquote{sprite
 composite} distinct : un composite (plusieurs sprites matériels superposés ou
 juxtaposés à positions relatives) est une scène, dont la validation compte les
-canaux matériels utilisés. La combinaison OU des couleurs du MSX2 (bit CC) et
-les sprites attachés de l'Amiga ne sont pas modélisés.
+canaux matériels utilisés. Depuis le jalon~3, la combinaison OU des couleurs
+du MSX2 (bit CC) est portée par \code{Placement::combine}
+(section~\ref{sec:msx2-or}) ; les sprites attachés de l'Amiga, qui forment un
+seul sprite de 15 couleurs à partir de deux canaux, sont un mode à part entière
+(\code{amiga-ocs/hw-sprite-attached}, section~\ref{sec:amiga-attached-mode})
+et non une composition de scène.
 
 Les règles matérielles de scène (nombre de sprites, sprites par ligne, taille
 commune, color clash de l'image assemblée) sont décrites à la

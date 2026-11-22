@@ -1,0 +1,54 @@
+% Vérification Amiga : construction du bloc d'amorçage côté hôte et
+% séquence exécutée par le 68000 (crates/sprite-verify/src/amiga.rs :
+% boot_source, bootblock_checksum, run_mode).
+\begin{tikzpicture}[node distance=0.42cm,
+    host/.style={flowstep=6.6cm, font=\scriptsize, align=left},
+    amiga/.style={draw, rounded corners=3pt, fill=traithead, align=left,
+      font=\scriptsize, minimum height=7mm, text width=6.6cm},
+    fail/.style={flowerr, text width=2.6cm},
+    hdr/.style={font=\footnotesize\bfseries, align=center}]
+  % ---------------- Hôte ----------------
+  \node[hdr] (hh) at (0,0) {Hôte : \texttt{sprite-verify amiga}};
+  \node[host, below=0.3cm of hh] (h1) {\texttt{run\_export(\dots, "amiga-sprite")} → \texttt{.spr} ;
+    contrôle dessin ↔ données : \texttt{decode\_sprite} / \texttt{decode\_attached}};
+  \node[host, below=of h1] (h2) {canaux 0, 2, 4 (simple) ou paires 0+1, 2+3, 4+5 (attaché) :
+    structure \emph{telle qu'exportée} en (0, 0), puis mots réécrits par
+    \texttt{control\_words} en (37, 21) et (250, 200), bit ATTACH conservé};
+  \node[host, below=of h2] (h3) {\texttt{boot\_source} : blob = liste Copper (\texttt{BPLCON0 \$1200},
+    \texttt{BPLCON2 \$24}, \texttt{DIWSTRT \$2C81}, \texttt{DIWSTOP \$2CC1}, \texttt{DDFSTRT \$38},
+    \texttt{DDFSTOP \$D0}, \texttt{BPL1PT} et \texttt{SPR0--7PT} à reloger, \texttt{COLOR00--31},
+    \texttt{\$FFFF,\$FFFE}) + structures ; tables \texttt{relocs} (emplacement, cible) et \texttt{marks}};
+  \node[host, below=of h3] (h4) {\texttt{vasmm68k\_mot -quiet -Fbin} → code $\le$ 1\,024 octets ;
+    \texttt{bootblock\_checksum} (somme 32 bits avec report, complément, octet 4) ;
+    image ADF de 901\,120 octets};
+  \node[host, below=of h4] (h5) {FS-UAE : \texttt{-{}-amiga\_model=A500}, Kickstart 1.3,
+    \texttt{-{}-slow\_memory=0}, \texttt{-{}-base\_dir} jetable, fenêtre 960×768 ; attente 20 s ;
+    \texttt{capture\_window("fs-uae")} puis \texttt{close\_windows} (\texttt{xkill})};
+  \node[host, below=of h5] (h6) {repères \texttt{COLOR01} en (0, 40) et (319, 255) → échelle
+    $s_x, s_y$ et origine ; échantillon au centre de chaque pixel, couleur 12 bits la plus proche ;
+    comparaison des 320×256 pixels avec \texttt{expected\_screen}};
+
+  % ---------------- Amiga ----------------
+  \node[hdr] (ah) at (9.0,0) {Amiga 500 : bloc d'amorçage (68000)};
+  \node[amiga, below=0.3cm of ah] (a1) {\texttt{dc.b "DOS",0} ; somme de contrôle ; \texttt{dc.l 880}\\
+    le Kickstart charge les 1\,024 octets et saute à \texttt{start}};
+  \node[amiga, below=of a1] (a2) {\texttt{AllocMem(16384, MEMF\_CHIP|MEMF\_CLEAR)}\\
+    (\texttt{jsr -198(a6)}, \texttt{a6} = ExecBase)};
+  \node[amiga, below=of a2] (a3) {\texttt{INTENA}, \texttt{INTREQ}, \texttt{DMACON} = \texttt{\$7FFF} :
+    tout coupé\\ (prise de contrôle, pas de retour au système)};
+  \node[amiga, below=of a3] (a4) {copie du blob en mémoire Chip (\texttt{dbf}) ;\\
+    relocation : base + cible → mots haut et bas de chaque pointeur};
+  \node[amiga, below=of a4] (a5) {repères : \texttt{or.b} de deux bits dans le bitplan};
+  \node[amiga, below=of a5] (a6) {\texttt{COP1LC} = base, \texttt{COPJMP1} ;\\
+    \texttt{DMACON} = \texttt{\$83A0} (DMAEN, BPLEN, COPEN, SPREN)};
+  \node[amiga, below=of a6] (a7) {boucle infinie : le Copper et le DMA des sprites\\
+    affichent l'image jusqu'à la capture};
+  \node[fail, right=0.4cm of a2] (af) {échec :\\ \texttt{COLOR00 = \$F00}\\ (écran rouge)};
+
+  % ---------------- Flèches ----------------
+  \foreach \a/\b in {h1/h2,h2/h3,h3/h4,h4/h5,h5/h6,a1/a2,a2/a3,a3/a4,a4/a5,a5/a6,a6/a7}
+    \draw[flowarrow] (\a) -- (\b);
+  \draw[flowarrow] (a2) -- node[above, font=\tiny]{d0 = 0} (af);
+  \draw[flowarrow, dashed] (h5.east) -- ++(0.35,0) |- node[pos=0.25, right, font=\tiny, align=left]{démarrage\\sur l'ADF} (a1.west);
+  \draw[flowarrow, dashed] (a7.west) -- ++(-0.35,0) |- node[pos=0.8, below, font=\tiny]{fenêtre X11} ($(h5.east)+(0,-0.25)$);
+\end{tikzpicture}

@@ -5,6 +5,8 @@
     + id(\&self) -> \&'static str\quad{\tiny// stable (CLI)}\\
     + name(\&self) -> \&'static str\\
     + status(\&self) -> ExportStatus\\
+    + status\_for(\&self, machine, mode) -> ExportStatus\\
+    \hspace*{2em}{\tiny// défaut : status() ; jalon 3}\\
     + description(\&self) -> \&'static str\\
     + supports(\&self, machine: \&str, mode: \&str) -> bool\\
     + is\_native(\&self) -> bool\quad{\tiny// défaut : status() != Generic}\\

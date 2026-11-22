@@ -24,12 +24,40 @@ inverse), \code{EmulatorVerified}, \code{HardwareVerified}. Les libellés
 français correspondent aux marquages exigés par \fichier{CLAUDE.md} §8
 (\enquote{générique}, \enquote{expérimental}, \enquote{validé par tests
 (vecteurs)}, \enquote{validé par émulateur}, \enquote{validé sur matériel}).
-Depuis le jalon~2, \code{zx-linear}, \code{zx-asm} (Fuse 1.6.0) et
-\code{c64-raw} (VICE 3.7.1, haute résolution et multicolore) sont au statut
-\code{EmulatorVerified}, après vérification par \crate{sprite-verify} le
-22 novembre 2026 (commentaire de module de \fichier{export.rs},
-section~\ref{sec:sprite-verify}) ; tous les autres exporteurs natifs sont au
-statut \code{TestedByVectors}. Aucun n'est \code{HardwareVerified}.
+Au jalon~3, tous les exporteurs natifs sont au statut \code{EmulatorVerified}
+sauf \code{pc-raw}, \code{zx-scr} et les trois générateurs de code
+(\code{TestedByVectors}) ; \code{png-atlas} reste \code{Generic}. Le
+commentaire de module de \fichier{export.rs} liste les émulateurs et versions
+(vérifications par \crate{sprite-verify} du 22 novembre 2026,
+section~\ref{sec:sprite-verify}) :
+
+\begin{itemize}
+  \item \code{zx-linear}, \code{zx-asm} : Fuse 1.6.0 (jalon~2) ;
+  \item \code{c64-raw} : VICE 3.7.1, haute résolution et multicolore (jalon~2) ;
+  \item \code{cpc-linear}, \code{cpc-asm} : cpcec 20241224, modes 0, 1 et 2 ;
+  \item \code{cpcplus-asic}, \code{cpcplus-cpr} : cpcec (CPC 6128 Plus),
+    agrandissements ×1, ×2, ×4 ;
+  \item \code{msx1-patterns}, \code{msx1-rom}, \code{msx2-sprites},
+    \code{msx2-rom} : msxec 20241224 \emph{et} openMSX 19.1 (C-BIOS), y compris
+    la combinaison OU ; le TI-99/4A, qui partage l'exporteur
+    \code{msx1-patterns}, n'a pas été émulé ;
+  \item \code{sam-linear}, \code{sam-asm} : SimCoupe 1.2.15, comparaison
+    octet par octet de l'écran MODE~4 et de la CLUT ;
+  \item \code{amiga-sprite} : FS-UAE 3.0.3 (A500, Kickstart 1.3), sprites
+    simples et attachés.
+\end{itemize}
+
+Aucun n'est \code{HardwareVerified}. Un même format peut être vérifié en
+émulateur sur une machine et pas sur une autre : depuis le jalon~3, le trait
+porte \code{status\_for(\&self, machine, mode) -> ExportStatus}, qui vaut
+\code{status()} par défaut. \code{Msx1Patterns} la surcharge :
+\code{TestedByVectors} pour \code{ti99} (le TI-99/4A n'a pas été émulé, seul le
+VDP commun l'a été sur un MSX), \code{EmulatorVerified} sinon (test
+\code{status\_depends\_on\_the\_verified\_machine}). C'est \code{status\_for}
+qu'affichent le manifeste (ligne \code{statut}), la matrice de support, l'en-tête
+des sources générés par \code{codegen}, la commande \code{sprite-cli exporters
+<projet>} et la boîte d'export ; \code{status()} reste la valeur de référence
+de l'exporteur (et \code{is\_native()} en dépend).
 
 \section{Pipeline \code{run\_export}}
 \label{sec:run-export}
@@ -62,7 +90,8 @@ sur la même ligne, \code{validate\_project(\&p).has\_errors()} vrai,
 
 \code{run\_export} ajoute toujours un fichier \code{<base>.manifest.txt}. Exemple
 réel produit par \code{sprite-cli export demo.rsprite --format c64-raw} pour un
-projet C64 haute résolution d'une frame :
+projet C64 haute résolution d'une frame (sortie régénérée au jalon~3 ; la ligne
+de format, coupée ici, est la \code{description()} de l'exporteur) :
 
 \begin{lstlisting}[language={},caption={Manifeste d'un export \code{c64-raw}.},label={lst:manifest}]
 # Manifeste d'export — éditeur de sprites rétro 0.1.0
@@ -72,12 +101,12 @@ modèles     : C64 (VIC-II 6567/6569), C64C (8562/8565)
 mode        : Sprite matériel haute résolution 24×21 (hw-hires)
 type        : sprite matériel
 exporteur   : C64 : blocs de sprites VIC-II (64 octets) (c64-raw)
-statut      : validé par tests (vecteurs)
+statut      : validé par émulateur
 
 ## Format
 Un bloc de 64 octets par frame (21 lignes × 3 octets + 1 octet 00), à placer
 à une adresse multiple de 64 de la banque VIC ; pointeur de sprite =
-adresse/64. [...]
+adresse/64. Haute résolution : 1 bit par pixel (bit 7 = gauche). [...]
 
 ## Contenu
   frame #0   sprite1/défaut/0                 décalage      0 (0x0000), 64 octets
@@ -99,7 +128,7 @@ et \code{exporters\_for(project)} y cherchent. L'ordre a une conséquence : le
 générateur de code d'un mode s'appuie sur le \emph{premier} exporteur natif
 compatible (section~\ref{sec:codegen}).
 
-\begin{longtable}{@{}p{2.6cm}p{4.4cm}p{8.4cm}@{}}
+\begin{longtable}{@{}p{2.6cm}p{4.5cm}p{8.0cm}@{}}
   \caption{Exporteurs enregistrés dans \code{EXPORTERS}, dans l'ordre du registre.}\label{tab:exporters}\\
   \toprule
   Identifiant & Modes & Fichiers produits (\code{base} = nom du projet ou du sprite, assaini) \\
@@ -109,20 +138,26 @@ compatible (section~\ref{sec:codegen}).
   Identifiant & Modes & Fichiers produits \\
   \midrule
   \endhead
-  \code{png-atlas} & tout mode éditable & \code{base.png}, \code{base.txt}, \code{base.json} ; statut \code{Generic} \\
-  \code{pc-raw} & \code{pc-modern/*} & \code{base.rgba} | \code{.rgb} | \code{.rgb565} | \code{.idx} ; \code{base.mask} si \code{Transparency::Mask} ; \code{base.pal} (JASC-PAL) en \code{indexed8} \\
+  \code{png-atlas} & tout mode éditable & \code{base.png}, \code{base.txt}, \code{base.json} ; \code{Generic} \\
+  \code{pc-raw} & \code{pc-modern/*} & \code{base.rgba} | \code{.rgb} | \code{.rgb565} | \code{.idx} ; \code{base.mask} si \code{Transparency::Mask} ; \code{base.pal} (JASC-PAL) en \code{indexed8} ; \code{TestedByVectors} \\
   \code{zx-linear} & \code{zx-spectrum/sw-attr8x8} & \code{base\_<sprite>.zxs} par sprite ; \code{EmulatorVerified} \\
-  \code{zx-scr} & \code{zx-spectrum/sw-attr8x8} & \code{base\_<sprite>\_<anim>\_<frame>.scr} par frame (6912 octets) \\
+  \code{zx-scr} & \code{zx-spectrum/sw-attr8x8} & \code{base\_<sprite>\_<anim>\_<frame>.scr} par frame (6912 octets) ; \code{TestedByVectors} \\
   \code{zx-asm} & \code{zx-spectrum/sw-attr8x8} & \code{zx\_draw.asm} (routine), \code{base\_<sprite>.zxs} \emph{toujours masqué} par sprite, \code{exemple.asm} ; \code{EmulatorVerified} (section~\ref{sec:asm}) \\
   \code{c64-raw} & \code{c64/hw-hires}, \code{hw-multicolor} & \code{base.spr} (64 octets par frame) ; \code{EmulatorVerified} \\
-  \code{cpc-linear} & \code{cpc/sw-mode0..2} & \code{base\_<sprite>.cpcs} par sprite, \code{base\_palette.bas}, \code{base\_palette.txt} \\
-  \code{msx1-patterns} & \code{msx1/hw-sprite}, \code{ti99/hw-sprite} & \code{base.pat} \\
-  \code{msx2-sprites} & \code{msx2/hw-sprite-m2} & \code{base.pat} (motifs), \code{base.col} (16 octets par frame), \code{base.pal} (2 octets par entrée de la palette du premier sprite, au plus 32) \\
-  \code{cpcplus-asic} & \code{cpc-plus/hw-sprite-x1}, \code{x2}, \code{x4} & \code{base.asp} (256 octets par frame), \code{base.pal} (30 octets : couleurs 1 à 15 du premier sprite) \\
-  \code{amiga-sprite} & \code{amiga-ocs/hw-sprite} & \code{base.spr} (une structure DMA par frame) \\
-  \code{code-c} & tout mode ayant un exporteur natif & un en-tête \code{.h} par fichier binaire de l'exporteur natif de base ; fichiers texte recopiés (section~\ref{sec:codegen}) \\
-  \code{code-rust} & idem & un module \code{.rs} par fichier binaire \\
-  \code{code-python} & idem & un module \code{.py} par fichier binaire \\
+  \code{cpc-linear} & \code{cpc/sw-mode0..2} & \code{base\_<sprite>.cpcs} par sprite, \code{base\_palette.bas}, \code{base\_palette.txt} ; \code{EmulatorVerified} \\
+  \code{cpc-asm} & \code{cpc/sw-mode0..2} & \code{cpc\_draw.asm}, \code{base\_<sprite>.cpcs} \emph{toujours masqué} par sprite, \code{exemple.asm} (→ \code{exemple.sna}) ; \code{EmulatorVerified} (jalon~3) \\
+  \code{sam-linear} & \code{sam-coupe/sw-mode4} & \code{base\_<sprite>.sam4} par sprite, \code{base.clut} (16 octets, premier sprite) ; \code{EmulatorVerified} (jalon~3, section~\ref{sec:sam-format}) \\
+  \code{sam-asm} & \code{sam-coupe/sw-mode4} & \code{sam\_draw.asm}, \code{base.sam4} (première frame, masquée), \code{base.clut}, \code{exemple.asm} (→ \code{exemple.sbt}) ; \code{EmulatorVerified} (jalon~3) \\
+  \code{msx1-patterns} & \code{msx1/hw-sprite}, \code{ti99/hw-sprite} & \code{base.pat} ; \code{EmulatorVerified} (MSX1), \code{TestedByVectors} pour \code{ti99} (\code{status\_for}) \\
+  \code{msx1-rom} & \code{msx1/hw-sprite} & \code{base.pat}, \code{exemple.asm} (→ \code{exemple.rom}, 16~Ko) ; \code{EmulatorVerified} (jalon~3) \\
+  \code{msx2-sprites} & \code{msx2/hw-sprite-m2} & \code{base.pat} (motifs), \code{base.col} (16 octets par frame), \code{base.pal} (2 octets par entrée de la palette du premier sprite, au plus 32) ; \code{EmulatorVerified} \\
+  \code{msx2-rom} & \code{msx2/hw-sprite-m2} & \code{base.pat}, \code{base.col}, \code{base.pal}, \code{exemple.asm} (→ \code{exemple.rom}) ; \code{EmulatorVerified} (jalon~3) \\
+  \code{cpcplus-asic} & \code{cpc-plus/hw-sprite-x1}, \code{x2}, \code{x4} & \code{base.asp} (256 octets par frame), \code{base.pal} (30 octets : couleurs 1 à 15 du premier sprite) ; \code{EmulatorVerified} \\
+  \code{cpcplus-cpr} & \code{cpc-plus/hw-sprite-x1}, \code{x2}, \code{x4} & \code{base.asp} (première frame), \code{base.pal}, \code{exemple.asm} (→ \code{exemple.cpr}) ; \code{EmulatorVerified} (jalon~3) \\
+  \code{amiga-sprite} & \code{amiga-ocs/hw-sprite}, \code{hw-sprite-attached} & \code{base.spr} (une structure DMA par frame, ou une paire pair + impair en mode attaché) ; \code{EmulatorVerified} \\
+  \code{code-c} & tout mode ayant un exporteur natif & un en-tête \code{.h} par fichier binaire de l'exporteur natif de base ; fichiers texte recopiés (section~\ref{sec:codegen}) ; \code{TestedByVectors} \\
+  \code{code-rust} & idem & un module \code{.rs} par fichier binaire ; \code{TestedByVectors} \\
+  \code{code-python} & idem & un module \code{.py} par fichier binaire ; \code{TestedByVectors} \\
   \bottomrule
 \end{longtable}
 
@@ -163,7 +198,7 @@ générateurs eux-mêmes renvoient un \code{records} vide.
 
 La figure~\ref{fig:byte-layouts} résume les dispositions de bits. Tous les
 exemples hexadécimaux qui suivent sont \textbf{copiés de tests unitaires qui
-passent} (\code{cargo test --workspace}, 22 novembre 2026, 170 tests) ; le nom
+passent} (\code{cargo test --workspace}, 22 novembre 2026, 189 tests) ; le nom
 du test est indiqué entre parenthèses.
 
 \begin{figure}[htbp]
@@ -171,7 +206,8 @@ du test est indiqué entre parenthèses.
   \resizebox{\linewidth}{!}{\input{figures/fig-byte-layouts.tex}}
   \caption[Dispositions de bits des encodeurs]{Dispositions de bits des
     encodeurs natifs du jalon~1 ; chaque ligne représente un octet, bit 7 à
-    gauche. Les formats du jalon~2 sont décrits dans le texte.}
+    gauche. Les formats des jalons~2 et~3 sont décrits dans le texte (SAM
+    Coupé : figure~\ref{fig:sam-layout}).}
   \label{fig:byte-layouts}
 \end{figure}
 
@@ -452,6 +488,17 @@ manifeste indique pour chaque frame le numéro de motif (décalage/8) et le
 décalage dans \code{.col}, puis le nombre réel d'entrées et d'octets de la
 palette écrite.
 
+\paragraph{Combinaison OU (jalon~3).} Les octets de \code{.col} sont écrits
+avec CC~=~0 : le bit~6 dépend du \emph{placement} dans une scène
+(\code{Placement::combine}, section~\ref{sec:msx2-or}), pas du sprite. Pour
+chaque placement combiné de chaque scène, le manifeste ajoute une ligne
+\enquote{\texttt{scène « nom », plan n : combiné par OU (CC), mettre le bit 6
+de ses 16 octets de couleur}}, où \texttt{n} est l'indice du placement, donc
+le numéro de plan de sprite si les placements sont affectés aux plans dans
+l'ordre. La table de couleurs d'une scène se construit alors en recopiant les
+16 octets du sprite de chaque plan et en posant \hex{0x40} sur ceux des plans
+combinés, comme le fait \code{sprite-verify msx2-or}.
+
 \begin{table}[htbp]
   \centering
   \caption{Vecteurs MSX2 (\code{reference\_vectors}, \fichier{native/msx2.rs}).}
@@ -564,6 +611,123 @@ Dans le second vecteur, \code{ctl} = \hex{0x0100 | 0b011} : \code{VSTOP[7:0]}
 = 1, bit~1 = \code{VSTOP[8]}, bit~0 = \code{HSTART[0]}. Le test
 \code{roundtrip\_random} vérifie l'aller-retour sur 20 frames 16×7 générées
 par une formule déterministe (ce n'est pas un test \code{proptest}).
+
+\subsubsection*{Sprites attachés (jalon~3)}
+\label{sec:amiga-attached}
+
+Pour le mode \code{amiga-ocs/hw-sprite-attached}
+(section~\ref{sec:amiga-attached-mode}), \code{encode\_attached(frame, hstart,
+vstart) -> Result<(Vec<u8>, Vec<u8>), FormatError>} découpe chaque index
+$v \in [0, 15]$ en deux : $v \mathbin{\&} 3$ va dans le sprite \emph{pair}
+(canal 0, 2, 4 ou 6), $v \gg 2$ dans le sprite \emph{impair} (canal suivant).
+Chaque moitié est encodée par \code{encode\_sprite} (même structure, même
+position), puis le bit ATTACH --- bit~7 de \code{SPRxCTL}, c'est-à-dire de
+l'octet d'indice~3 de la structure --- est posé dans le sprite impair. La
+couleur affichée est le registre $16 + v$, soit, de poids fort à poids faible :
+\code{DATB} impair, \code{DATA} impair, \code{DATB} pair, \code{DATA} pair.
+Index > 15 : \code{NotCompliant} ; largeur différente de 16 :
+\code{Unsupported}. L'exporteur \code{amiga-sprite} écrit, pour chaque frame,
+la structure paire puis la structure impaire ($2 \times (8 + 4h)$ octets), et le
+manifeste rappelle le canal de chacune et titre la liste des couleurs
+\enquote{\texttt{COLOR17–31, toutes les paires attachées}}.
+\code{decode\_attached(even, odd)} refuse une paire dont le sprite impair n'a
+pas le bit ATTACH (\code{Corrupt}), l'efface puis recombine
+\code{lo | hi << 2}.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Vecteur de la paire attachée (\code{attached\_pair\_reference\_vector}, \fichier{native/amiga.rs}).}
+  \label{tab:vec-amiga-attached}
+  \begin{tabularx}{\linewidth}{@{}Xl@{}}
+    \toprule
+    Entrée (16×1, \code{HSTART} \hex{\$80}, \code{VSTART} \hex{\$2C}) & Octets \\
+    \midrule
+    pixel 0 = \texttt{0b1101}, pixel 15 = \texttt{0b0110} : sprite pair & \hex{2C 40 2D 00 80 00 00 01 00 00 00 00} \\
+    même frame : sprite impair & \hex{2C 40 2D 80 80 01 80 00 00 00 00 00} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Le test compare les octets 4 à 7 (\code{DATA}/\code{DATB} de la ligne) des deux
+structures et l'octet~3 (\hex{80} pour l'impair, \hex{00} pour le pair),
+vérifie le décodage et le refus d'une paire sans ATTACH
+(\code{decode\_attached(\&even, \&even)}) ; les structures complètes ci-dessus
+ont été produites par \code{encode\_attached} dans le crate de vérification des
+extraits (section~\ref{sec:snippets}). Lecture : pixel~0 = \texttt{11\,01}
+donne \code{DATA} pair bit~15 (\hex{80 00}) et les deux mots impairs bit~15 ;
+pixel~15 = \texttt{01\,10} donne \code{DATB} pair bit~0 (\hex{00 01}) et
+\code{DATA} impair bit~0, d'où \code{DATA} impair = \hex{80 01} et \code{DATB}
+impair = \hex{80 00} ; \code{CTL} impair = \hex{2D 80} (\code{VSTOP} = \hex{\$2D},
+ATTACH).
+
+\subsection{SAM Coupé MODE~4 : sprite linéaire \code{.sam4} (jalon~3)}
+\label{sec:sam-format}
+
+Référence \code{[sam-tech]} \cite{sam-techman}. Module
+\fichier{native/sam.rs}, exporteur \code{sam-linear}. Le format reprend
+\emph{la disposition de l'écran MODE~4} (ADR-020) pour qu'une routine copie
+les octets sans décalage de bits :
+
+\begin{itemize}
+  \item \textbf{données} : pour chaque frame, lignes de haut en bas,
+    $w/2$ octets par ligne ; \textbf{quartet de poids fort = pixel de gauche}
+    (comme la mémoire écran, 128 octets par ligne, adresse $y \times 128 +
+    x/2$) ; largeur impaire : \code{Unsupported} ; index > 15 :
+    \code{NotCompliant} ;
+  \item \textbf{masque} (sprite \enquote{masqué} : au moins une frame avec
+    masque, \code{sprite\_is\_masked}) : chaque octet de données est
+    \emph{précédé} de son octet de masque ; quartet de masque \hex{F} pour un
+    pixel transparent (dont le quartet de données vaut 0), \hex{0} pour un
+    pixel opaque ; affichage \code{écran = (écran AND masque) OR donnée}.
+    Taille d'une frame : $w/2 \cdot h \cdot (2 \text{ si masqué, sinon } 1)$ ;
+  \item \textbf{CLUT} (\code{.clut}, \code{encode\_palette}) : 16 octets, code
+    CLUT (0--127, \code{c \& 0x7F}) des entrées 0 à 15 de la palette du
+    premier sprite, entrées absentes à 0. Chaque octet est à écrire sur le port
+    $n \cdot 256 + \hex{\&F8}$ (\code{OUT (C),A} avec \code{B} = $n$) ; bits :
+    b6~G1, b5~R1, b4~B1, b3~demi-teinte, b2~G0, b1~R0, b0~B0
+    (figure~\ref{fig:sam-layout}) ;
+  \item \textbf{positionnement} : la routine travaille par colonnes d'octets,
+    donc à 2~pixels près horizontalement (documenté ; aucun décalage d'un
+    quartet n'est fourni).
+\end{itemize}
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/fig-sam-layout.tex}}
+  \caption[Disposition des octets SAM Coupé MODE~4]{SAM Coupé MODE~4 : octet
+    de CLUT, niveau d'une composante, octet d'écran et format
+    \code{sam-linear} masqué avec son vecteur de référence
+    (\fichier{profiles/sam.rs}, \fichier{native/sam.rs}).}
+  \label{fig:sam-layout}
+\end{figure}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Vecteurs SAM Coupé (\code{reference\_vectors}, \fichier{native/sam.rs}).}
+  \label{tab:vec-sam}
+  \begin{tabularx}{\linewidth}{@{}Xl@{}}
+    \toprule
+    Entrée & Octets attendus \\
+    \midrule
+    frame 4×1 : index \hex{A}, \hex{3}, \hex{F}, pixel 3 effacé ; masqué & \hex{00 A3 0F F0} \\
+    même frame, sans masque & \hex{A3 F0} \\
+    \code{encode\_palette(\&[HwColor(80), HwColor(127)])}, trois premiers octets & \hex{50 7F 00} (décimal 80, 127, 0) \\
+    frame 3×1 & \code{Err} (largeur impaire) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Lecture : premier octet de masque \hex{00} (pixels 0 et 1 opaques), données
+\hex{A3} (pixel~0 = \hex{A} dans le quartet fort) ; second masque \hex{0F}
+(quartet faible = pixel~3 transparent), données \hex{F0} (pixel~2 = \hex{F},
+pixel~3 à 0). \code{decode\_frame(bytes, width, height, masked)} est le décodeur
+inverse : il renvoie \code{None} pour un pixel transparent et contrôle la
+longueur (\code{Corrupt}) ; le test vérifie
+\code{[Some(0xA), Some(3), Some(0xF), None]}. Dans la CLUT, 80 =
+\texttt{1010000} (G1, B1 : cyan) et 127 = blanc. Pour un projet neuf, la CLUT
+exportée est la palette par défaut du profil : \hex{00 10 20 30 40 50 60 78 08 11
+22 33 44 55 66 7F} (sortie réelle de \code{sprite-cli export --format
+sam-linear}).
 
 \subsection{PC moderne : données brutes}
 \label{sec:pc-format}
@@ -806,10 +970,53 @@ exécute \code{code-c}, \code{code-rust} et \code{code-python} pour tous les
 modes éditables (déterminisme compris), donc tout nouvel exporteur natif placé
 en tête des exporteurs de son mode est converti en code sans autre travail.
 
-\section{Routine assembleur Z80 pour le Spectrum (jalon~2)}
+\section{Routines assembleur et programmes d'exemple}
 \label{sec:asm}
 
-Module \fichier{crates/sprite-formats/src/asm.rs}, exporteur \code{zx-asm}.
+Le module \fichier{crates/sprite-formats/src/asm.rs} contient les routines
+d'affichage (constantes de source sjasmplus) et les générateurs de programmes
+d'exemple complets. Depuis le jalon~3 (ADR-021), chaque exporteur
+\enquote{assembleur} fournit un programme d'exemple qui s'assemble en un
+fichier exécutable par la machine ou l'émulateur (\code{.sna}, \code{.cpr},
+\code{.rom}, \code{.sbt}), et \crate{sprite-verify} exécute \emph{le même
+générateur} : ce que l'utilisateur reçoit est exactement ce qui a été vérifié.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Routines et générateurs de \fichier{asm.rs} (signatures exactes) et
+    exporteurs qui les utilisent.}
+  \label{tab:asm-generators}
+  \footnotesize
+  \begin{tabularx}{\linewidth}{@{}p{6.6cm}Xl@{}}
+    \toprule
+    Élément & Produit & Exporteur \\
+    \midrule
+    \code{ZX\_DRAW\_MASKED: \&str} & \code{zx\_draw\_masked}, \code{zx\_scr\_addr} & \code{zx-asm} \\
+    \code{zx\_example\_program(data, sna, width\_bytes, height, positions: \&[(u8, u8)]) -> String} & \code{.sna} 48K (\code{SAVESNA}) & \code{zx-asm} \\
+    \code{CPC\_DRAW\_MASKED: \&str} & \code{cpc\_draw\_masked}, \code{cpc\_scr\_addr} & \code{cpc-asm} \\
+    \code{cpc\_example\_program(e: \&CpcExample<'\_>) -> String} & \code{.sna} 6128 (\code{SAVECPCSNA}) & \code{cpc-asm} \\
+    \code{cpcplus\_example\_cpr(data, palette, cpr, background: u16, x: u16, y: u16, mag: u8) -> String} & cartouche \code{.cpr} (\code{SAVECPR}) & \code{cpcplus-cpr} \\
+    \code{msx1\_example\_rom(data, rom, size16: bool, backdrop: u8, sprites: \&[MsxSprite]) -> String} & cartouche \code{.rom} 16~Ko & \code{msx1-rom} \\
+    \code{msx2\_example\_rom(pat, col, pal, rom, backdrop: u8, sprites: \&[(u8, u8, u8)]) -> String} & cartouche \code{.rom} 16~Ko & \code{msx2-rom} \\
+    \code{SAM\_DRAW\_MASKED: \&str} & \code{sam\_draw\_masked}, \code{sam\_scr\_addr} & \code{sam-asm} \\
+    \code{sam\_example\_sbt(data, palette, sbt, fill: u8, width\_bytes: u8, height: u8, positions: \&[(u8, u8)]) -> String} & fichier \code{.sbt} chargé en \hex{\&8000} (\code{OUTPUT}) & \code{sam-asm} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Les paramètres non typés ci-dessus sont des \code{\&str} (noms de fichiers
+inclus par \code{INCBIN} ou produits). \code{CpcExample<'a>} regroupe
+\code{data}, \code{sna}, \code{mode} (0--2), \code{inks} (codes Gate Array
+\hex{\&40 + n} des encres), \code{fill}, \code{width\_bytes}, \code{height} et
+\code{positions} (ligne, colonne d'octet) ; \code{MsxSprite = (u8, u8, u8, u8)}
+est (x, y, numéro de motif, couleur 1--15). Tous les programmes coupent les
+interruptions et finissent par une boucle infinie (ou \code{DI : HALT} sur le
+SAM) : ce sont des démonstrations, pas des routines à appeler depuis un
+programme existant.
+
+\subsection{Spectrum : \code{zx\_draw\_masked} (jalon~2)}
+
+Exporteur \code{zx-asm}.
 La constante \code{ZX\_DRAW\_MASKED} contient le source sjasmplus
 \cite{sjasmplus} de deux sous-programmes, \code{zx\_draw\_masked} et
 \code{zx\_scr\_addr}, recopié tel quel dans \fichier{zx\_draw.asm}.
@@ -905,6 +1112,138 @@ colonne 0}). C'est l'argument principal en faveur des vérifications en
 faut.
 \end{remarque}
 
+\subsection{Amstrad CPC : \code{cpc\_draw\_masked} (jalon~3)}
+
+Exporteur \code{cpc-asm} : \fichier{cpc\_draw.asm} (constante
+\code{CPC\_DRAW\_MASKED}), un fichier \code{.cpcs} par sprite \emph{toujours
+masqué} (toutes les frames, \code{records} renseigné) et \fichier{exemple.asm}
+pour la première frame du premier sprite, en ligne~40, octet~10, fond à
+l'encre~0.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Contrat de \code{cpc\_draw\_masked} et \code{cpc\_scr\_addr}
+    (documentation de \code{CPC\_DRAW\_MASKED}).}
+  \label{tab:asm-cpc}
+  \small
+  \begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    Élément & Valeur \\
+    \midrule
+    CPU, assembleur, machine & Z80 ; sjasmplus 1.21 ; CPC 464/664/6128 (et Plus), écran standard en \hex{\&C000}, 80 octets par ligne \\
+    Données & export \code{cpc-linear} masqué d'une frame (masque puis donnée pour chaque octet, lignes consécutives), identique en modes 0, 1 et 2 \\
+    \code{cpc\_scr\_addr} & \code{D} = ligne 0--199, \code{E} = colonne d'octet 0--79 → \code{HL = \&C000 + (D/8)·80 + (D mod 8)·\&800 + E} ; détruit \code{AF}, \code{BC} \\
+    \code{cpc\_draw\_masked} & \code{IX} = données, \code{B} = hauteur, \code{C} = largeur en octets, \code{HL} = adresse du coin supérieur gauche ; \code{écran = (écran AND masque) OR donnée} \\
+    Ligne suivante & \code{H += 8} (\code{+\&800}) ; en cas de retenue (fin de rangée de caractères), \code{HL += \&C050} ($-$\&4000 + \&50 modulo \hex{\&10000}) \\
+    Registres détruits, pile & \code{AF}, \code{BC}, \code{DE}, \code{HL}, \code{IX} ; 6 octets au plus \\
+    Positionnement & à l'octet près en $x$ (2, 4 ou 8 pixels selon le mode), à la ligne près en $y$ ; aucun découpage \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\code{cpc\_example\_program} écrit \code{DEVICE AMSTRADCPC6128},
+\code{ORG 0x4000}, sélectionne le mode par le Gate Array (valeur
+\hex{\&8C} | mode sur le port \hex{\&7Fxx}, ROM désactivées), la bordure et les
+encres (sélection de l'encre $n$ puis son code Gate Array, sur le même port),
+remplit \hex{\&C000--\&FFFF} avec \code{fill}, appelle
+la routine pour chaque position puis \code{SAVECPCSNA}. La vérification place
+une position qui franchit une rangée de caractères, ce qui exerce le passage
+\code{+\&C050} (section~\ref{sec:verify-cpc}).
+
+\subsection{SAM Coupé : \code{sam\_draw\_masked} (jalon~3)}
+
+Exporteur \code{sam-asm} : \fichier{sam\_draw.asm} (constante
+\code{SAM\_DRAW\_MASKED}), \code{base.sam4} (première frame, toujours masquée),
+\code{base.clut} et \fichier{exemple.asm} (première frame en ligne~40, octet~20,
+fond~0). La routine suppose que la page de l'écran MODE~4 est visible en
+\hex{\&0000} (LMPR, port 250) pendant le dessin ; elle passe à la ligne suivante
+par \code{+128}, sans entrelacement :
+
+\begin{lstlisting}[language={},caption={[Boucle de \code{sam\_draw\_masked}]Boucle de \code{sam\_draw\_masked}
+  (\fichier{crates/sprite-formats/src/asm.rs}, constante \code{SAM\_DRAW\_MASKED}).},
+  label={lst:asm-sam}]
+sam_draw_masked:
+        ld de, 128
+.ligne:
+        push bc
+        push hl
+        ld b, c
+.octet:
+        ld a, (hl)
+        and (ix+0)              ; masque : quartet F = conserver l'écran
+        or (ix+1)               ; données : quartet fort = pixel de gauche
+        ld (hl), a
+        inc ix
+        inc ix
+        inc hl
+        djnz .octet
+        pop hl
+        add hl, de              ; ligne suivante
+        pop bc
+        djnz .ligne
+        ret
+\end{lstlisting}
+
+\code{sam\_scr\_addr} calcule \code{HL = D × 128 + E} (\code{D} = ligne 0--191,
+\code{E} = colonne d'octet 0--127, détruit \code{AF}) ; \code{sam\_draw\_masked}
+reçoit \code{IX} = données, \code{B} = hauteur, \code{C} = largeur en octets,
+\code{HL} = adresse et détruit \code{AF}, \code{BC}, \code{DE}, \code{HL},
+\code{IX} ; positionnement à 2~pixels près. \code{sam\_example\_sbt} produit un
+programme chargé en \hex{\&8000} : \code{DI}, pile en \hex{\&FFF0}, CLUT écrite
+de l'entrée~15 à l'entrée~0 par \code{OTDR} (\code{BC = \&10F8}, \code{HL} =
+\code{clut + 15} : \code{OTDR} décrémente \code{B} avant l'\code{OUT}, d'où
+les ports \hex{\&0FF8} à \hex{\&00F8}), page~4 en \hex{\&0000} (LMPR =
+\hex{\&24}), remplissage des 24\,576 octets, appels de la routine, retour en
+mémoire normale (LMPR = \hex{\&1F}), affichage (VMPR = \hex{\&64} : MODE~4,
+page~4), bordure~0, puis \code{DI : HALT}. SimCoupe charge et lance
+directement un fichier \code{.sbt} passé en argument.
+
+\subsection{Cartouches d'exemple MSX1, MSX2 et CPC Plus (jalon~3)}
+
+Ces trois exporteurs n'ont pas de routine réutilisable : leurs programmes
+programment directement le circuit vidéo puis copient les données exportées.
+
+\begin{description}[style=nextline]
+  \item[\code{msx1-rom} (\code{msx1\_example\_rom})] cartouche de 16~Ko en
+    \hex{\&4000} (en-tête \texttt{"AB"}, adresse d'initialisation) : registres
+    R0--R7 du TMS9918 (Graphic~1 ; R1 = \hex{\&C2} pour des sprites 16×16,
+    \hex{\&C0} en 8×8 ; R7 = couleur de fond \code{backdrop}), effacement des
+    16~Ko de VRAM, motifs en \hex{\&3800}, attributs en \hex{\&1B00} (Y écrit
+    = ligne $-$ 1, terminateur \hex{\&D0}). L'exporteur affiche au plus 32
+    frames, quatre par ligne, couleur = index~1 de chaque sprite.
+  \item[\code{msx2-rom} (\code{msx2\_example\_rom})] V9938 en Graphic~4
+    (SCREEN~5, 192 lignes : R0 = \hex{\&06}, R1 = \hex{\&42}, R5 = \hex{\&EF} et
+    R11 = 0 → attributs en \hex{\&7600}, table de couleurs en \hex{\&7400},
+    R6 = \hex{\&0F} → motifs en \hex{\&7800}, R8 = \hex{\&08}) ; effacement de la
+    page~0 ; palette par R16 = 0 puis 32 octets sur le port \hex{\&9A} ; copie
+    de \code{.pat}, \code{.col} et des attributs (Y $-$ 1, terminateur
+    \hex{\&D8}) ; les adresses au-delà de 16~Ko passent par R14. Huit frames par
+    ligne, 32 au plus.
+  \item[\code{cpcplus-cpr} (\code{cpcplus\_example\_cpr})] CRTC standard
+    50~Hz, mode~1, séquence de déverrouillage de l'ASIC (17 octets sur
+    \hex{\&BCxx}), RMR2 = \hex{\&B8} (registres de l'ASIC en
+    \hex{\&4000--\&7FFF}), écran à l'encre~0, copie des 256 octets du sprite~0
+    en \hex{\&4000} et des 30 octets de palette en \hex{\&6422}, encre~0 et
+    bordure (\code{background}, code \hex{0xRGB}), position X = 200 (pixels
+    mode~2) et Y = 80 en \hex{\&6000}/\hex{\&6002}, puis registre
+    d'agrandissement en \hex{\&6004}, écrit en dernier.
+\end{description}
+
+\paragraph{Assemblage vérifié par les tests.} \code{example\_programs\_assemble}
+(\fichier{export.rs}) exécute \code{run\_export} pour \code{cpc-asm}
+(\code{cpc/sw-mode0}), \code{cpcplus-cpr} (\code{hw-sprite-x2}),
+\code{msx1-rom}, \code{msx2-rom} et \code{sam-asm}, écrit les fichiers, lance
+\code{sjasmplus -{}-nologo exemple.asm} et vérifie que le fichier attendu
+(\code{exemple.sna}, \code{.cpr}, \code{.rom}, \code{.sbt}) existe. S'y
+ajoutent \code{zx\_asm\_export\_assembles}, et dans \fichier{asm.rs}
+\code{example\_assembles\_with\_sjasmplus} (instantané de 49\,179 octets),
+\code{cpc\_example\_assembles\_with\_sjasmplus} et
+\code{msx1\_rom\_assembles\_with\_sjasmplus} (ROM de 16\,384 octets). Ces tests
+passent sans rien vérifier si \code{sjasmplus} est absent
+(section~\ref{sec:outils-externes}) ; il était installé (1.21) lors de la
+mesure du chapitre~\ref{chap:tests}. L'exécution réelle relève de
+\crate{sprite-verify}.
+
 \section{Procédure : ajouter un exporteur}
 \label{sec:ajout-exporteur}
 
@@ -945,11 +1284,13 @@ faut.
     qu'il est reconnu par \code{is\_text} (extensions \code{.txt}, \code{.bas},
     \code{.json}, contenu \code{JASC-PAL}) ; sinon il sera converti en tableau
     d'octets.
-  \item \textbf{Choisir le statut} : \code{Experimental} tant que vecteurs et
+  \item \textbf{Choisir le statut} (et surcharger \code{status\_for} si le
+    niveau de vérification diffère selon la machine, comme \code{msx1-patterns}
+    pour le TI-99/4A) : \code{Experimental} tant que vecteurs et
     décodeur manquent ; \code{TestedByVectors} ensuite ;
     \code{EmulatorVerified} uniquement après exécution dans un émulateur par
     \crate{sprite-verify} (nouveau module \fichier{crates/sprite-verify/src/<machine>.rs},
-    section~\ref{sec:sprite-verify}) avec 0 écart, consignée dans
+    section~\ref{sec:verify-add}) avec 0 écart, consignée dans
     \fichier{docs/hardware/verification.md} (émulateur, version, date,
     méthode) et dans le commentaire de module de \fichier{export.rs} ;
     \code{HardwareVerified} uniquement après un essai sur machine réelle,
@@ -1017,7 +1358,11 @@ préciser CPU, assembleur exact, mode vidéo, registres altérés, convention
 d'appel, masque et granularité de positionnement (modèle : commentaire de
 module de \fichier{asm.rs} et tableau~\ref{tab:asm-contract}), de vérifier
 l'assemblage par un test lorsque l'assembleur est installé (comme
-\code{example\_assembles\_with\_sjasmplus}) et, avant tout statut
+\code{example\_assembles\_with\_sjasmplus} ; pour un programme d'exemple
+d'exporteur, ajouter une ligne au tableau de
+\code{example\_programs\_assemble}), de fournir un programme d'exemple complet
+produit par un générateur de \fichier{asm.rs} réutilisé tel quel par
+\crate{sprite-verify} (ADR-021) et, avant tout statut
 \code{EmulatorVerified}, de l'exécuter dans un émulateur avec un modèle de
 l'écran attendu indépendant du code assembleur.
 
