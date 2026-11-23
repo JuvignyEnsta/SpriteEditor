@@ -5,11 +5,15 @@
 //! ligne), groupes de 4 pixels à chrominance commune ; 19 268 couleurs
 //! (composantes 5 bits). Les sprites matériels du V9958 sont ceux du V9938
 //! (MSX2) ; SCREEN 10/11 (YJK + palette) restent prévus.
+//!
+//! Le **MSX turbo R** (Panasonic FS-A1ST, FS-A1GT) utilise le même V9958
+//! avec 128 Ko de VRAM : son profil réutilise [`MODES`] tel quel
+//! (référence `msx-turbo-r`).
 
 use crate::model::*;
 use sprite_core::{Size, Transparency};
 
-/// Modes du MSX2+.
+/// Modes du MSX2+ (et du MSX turbo R, même VDP).
 pub const MODES: &[ModeProfile] = &[ModeProfile {
     id: "sw-yjk",
     name: "Logiciel, SCREEN 12 (256×212, YJK, 19 268 couleurs)",

@@ -155,6 +155,12 @@ Format court : contexte, décision, conséquences. Les décisions sont réversib
 - **Décision** : les données d'un sprite logiciel Amiga suivent l'ordre du `BODY` d'un fichier ILBM avec masque (par ligne : plans puis masque), ce qui permet d'exporter de vrais fichiers IFF lisibles par les outils de l'époque et par Netpbm, et de vérifier l'export par un décodeur indépendant. La routine fournie est au 68000 (décalage par `lsr.l`, accès longs) plutôt qu'au blitter : plus simple à documenter et à vérifier, utilisable sur toutes les machines ; une routine blitter reste prévue. Le programme d'exemple n'emploie que l'adressage relatif au PC : le même source donne l'exécutable AmigaDOS (`-Fhunkexe`) et le binaire brut chargé par le bloc d'amorçage de vérification, donc c'est bien le programme exporté qui est vérifié.
 - **Vérification** : à l'échelle 1,45 de la fenêtre FS-UAE, l'échantillonnage des pixels haute résolution était ambigu (186 écarts) ; une fenêtre de 1280 × 1024 sans bordure (échelle 2 × 4) donne 0 écart.
 
+## ADR-031 — MSX turbo R : modes du MSX2+, statut d'export par machine
+
+- **Décision** : le turbo R a le même VDP V9958 et la même VRAM (128 Kio) que le MSX2+ ; la machine `msx-turbo-r` réutilise donc `msx2plus::MODES` et les exporteurs `msx2plus-yjk` et `msx2plus-rom`, plutôt que de dupliquer profil et encodeurs. Elle reste une machine distincte du catalogue, pour que l'utilisateur la trouve et que son statut de vérification soit propre.
+- **Statut** : `Exporter::status_for` donne au turbo R « validé par tests (vecteurs) » pour les données (octets identiques au MSX2+, vérifiés par test) et « expérimental » pour la cartouche Z80, tant qu'elle n'a pas été exécutée par un R800 émulé. Le statut « validé par émulateur » du MSX2+ ne se transmet donc pas au turbo R.
+- **Vérification** : `sprite-verify turbor` exécute la cartouche de vérification du MSX2+ sur la machine openMSX Panasonic FS-A1ST ou FS-A1GT. Ces machines exigent des ROM système commerciales : l'outil ne les télécharge pas. Il les cherche par SHA-1 dans `~/.openMSX/share/systemroms` (ou `$OPENMSX_SYSTEMROMS`) et les rend visibles dans le `HOME` jetable d'openMSX par un lien symbolique.
+
 ## ADR-012 — Chaînes de l'interface
 
 - **Décision provisoire** : les chaînes sont en français, directement dans le code de l'application et des diagnostics. L'extraction vers un catalogue de traduction (par exemple Fluent) est inscrite dans la feuille de route. Les identifiants de code et les codes de diagnostic (`spectrum.attr.colors`…) sont stables et en anglais.

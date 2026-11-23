@@ -1933,7 +1933,10 @@ impl Exporter for ArcAsm {
     }
 }
 
-/// MSX2+ SCREEN 12 : sprite YJK masqué par groupes.
+/// Identifiant du MSX turbo R, qui partage les formats du MSX2+ (V9958).
+const TURBO_R: &str = "msx-turbo-r";
+
+/// MSX2+ et MSX turbo R SCREEN 12 : sprite YJK masqué par groupes.
 pub struct Msx2PlusYjk;
 
 impl Exporter for Msx2PlusYjk {
@@ -1941,10 +1944,19 @@ impl Exporter for Msx2PlusYjk {
         "msx2plus-yjk"
     }
     fn name(&self) -> &'static str {
-        "MSX2+ SCREEN 12 : sprite YJK (groupes de 4 pixels) masqué"
+        "MSX2+ / turbo R SCREEN 12 : sprite YJK (groupes de 4 pixels) masqué"
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
+    }
+    fn status_for(&self, machine: &str, _mode: &str) -> ExportStatus {
+        // Même VDP V9958 et même VRAM : les octets sont identiques, mais
+        // seul le MSX2+ a été exécuté en émulateur.
+        if machine == TURBO_R {
+            ExportStatus::TestedByVectors
+        } else {
+            self.status()
+        }
     }
     fn description(&self) -> &'static str {
         "Par frame, ligne par ligne, groupe de 4 pixels par groupe : pour chaque pixel, masque ($FF pour un \
@@ -1952,7 +1964,7 @@ impl Exporter for Msx2PlusYjk {
          J haut). VRAM SCREEN 12 : 256 octets par ligne, adresse 256 × ligne + x ; R#25 = $08 (YJK)."
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
-        machine == "msx2plus" && mode == "sw-yjk"
+        (machine == "msx2plus" || machine == TURBO_R) && mode == "sw-yjk"
     }
     fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
         let mut files = Vec::new();
@@ -1985,7 +1997,7 @@ impl Exporter for Msx2PlusYjk {
     }
 }
 
-/// MSX2+ : routine Z80 + cartouche d'exemple.
+/// MSX2+ et MSX turbo R : routine Z80 + cartouche d'exemple.
 pub struct Msx2PlusRom;
 
 impl Exporter for Msx2PlusRom {
@@ -1993,10 +2005,19 @@ impl Exporter for Msx2PlusRom {
         "msx2plus-rom"
     }
     fn name(&self) -> &'static str {
-        "MSX2+ : routine Z80 YJK (sjasmplus) + cartouche d'exemple SCREEN 12"
+        "MSX2+ / turbo R : routine Z80 YJK (sjasmplus) + cartouche d'exemple SCREEN 12"
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
+    }
+    fn status_for(&self, machine: &str, _mode: &str) -> ExportStatus {
+        // Code Z80, exécuté par le R800 du turbo R (jeu d'instructions
+        // compatible) : non encore exécuté sur une machine turbo R.
+        if machine == TURBO_R {
+            ExportStatus::Experimental
+        } else {
+            self.status()
+        }
     }
     fn description(&self) -> &'static str {
         "yjk_draw.asm : routine yjk_draw (IX = données msx2plus-yjk d'une frame, B = hauteur, C = largeur en \
@@ -3263,7 +3284,7 @@ impl Exporter for AmigaSprites {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sprite_core::{Ink, Point};
+    use sprite_core::{Ink, Point, Rgba8};
     use sprite_hardware::model::default_palette;
 
     #[test]
@@ -3280,6 +3301,76 @@ mod tests {
         );
         let z = find_exporter("zx-linear").unwrap();
         assert_eq!(z.status_for("zx-spectrum", "sw-attr8x8"), z.status());
+    }
+
+    /// Le turbo R a le même V9958 que le MSX2+ : mêmes octets YJK, mais un
+    /// statut propre tant qu'il n'a pas été exécuté en émulateur.
+    #[test]
+    fn turbo_r_shares_msx2plus_yjk_bytes_with_its_own_status() {
+        let mut plus = project("msx2plus", "sw-yjk");
+        let f = plus
+            .frame_mut(SpriteRef::new(0, 0).anim(0).frame(0))
+            .unwrap();
+        for x in 0..4 {
+            let (r, g, b) = sprite_hardware::yjk::to_rgb5(8 + 4 * x, 5, -7);
+            let e = |v: u8| sprite_hardware::model::expand_level(v.into(), 5);
+            let c = Rgba8::rgb(e(r), e(g), e(b));
+            f.paint(Point::new(x, 0), Ink::Color(c.to_u32()), Transparency::Mask);
+        }
+        f.paint(Point::new(4, 1), Ink::Erase, Transparency::Mask);
+        let mut turbo = plus.clone();
+        turbo.machine = "msx-turbo-r".into();
+        for id in ["msx2plus-yjk", "msx2plus-rom"] {
+            let a = run_export(&plus, id, &ExportScope::Project);
+            let b = run_export(&turbo, id, &ExportScope::Project);
+            assert!(
+                a.is_err() && b.is_err(),
+                "{id} : groupe partiellement transparent accepté"
+            );
+        }
+        // Groupe entier transparent : conforme.
+        let ft = turbo
+            .frame_mut(SpriteRef::new(0, 0).anim(0).frame(0))
+            .unwrap();
+        for x in 5..8 {
+            ft.paint(Point::new(x, 1), Ink::Erase, Transparency::Mask);
+        }
+        let fp = plus
+            .frame_mut(SpriteRef::new(0, 0).anim(0).frame(0))
+            .unwrap();
+        for x in 5..8 {
+            fp.paint(Point::new(x, 1), Ink::Erase, Transparency::Mask);
+        }
+        for id in ["msx2plus-yjk", "msx2plus-rom"] {
+            let a = run_export(&plus, id, &ExportScope::Project).unwrap();
+            let b = run_export(&turbo, id, &ExportScope::Project).unwrap();
+            // Le manifeste nomme la machine : seules les données et le code
+            // doivent être identiques.
+            let bytes = |v: &[OutputFile]| {
+                v.iter()
+                    .filter(|f| !f.bytes.starts_with(b"# Manifeste"))
+                    .map(|f| (f.name.clone(), f.bytes.clone()))
+                    .collect::<Vec<_>>()
+            };
+            assert_eq!(bytes(&a).len() + 1, a.len(), "{id} : un seul manifeste");
+            assert_eq!(bytes(&a), bytes(&b), "{id}");
+        }
+        let yjk = find_exporter("msx2plus-yjk").unwrap();
+        let rom = find_exporter("msx2plus-rom").unwrap();
+        assert_eq!(
+            yjk.status_for("msx2plus", "sw-yjk"),
+            ExportStatus::EmulatorVerified
+        );
+        assert_eq!(
+            yjk.status_for("msx-turbo-r", "sw-yjk"),
+            ExportStatus::TestedByVectors
+        );
+        assert_eq!(
+            rom.status_for("msx-turbo-r", "sw-yjk"),
+            ExportStatus::Experimental
+        );
+        assert!(yjk.supports("msx-turbo-r", "sw-yjk"));
+        assert!(!yjk.supports("msx-turbo-r", "hw-sprite-m2"));
     }
 
     fn project(machine: &str, mode: &str) -> Project {
@@ -3399,6 +3490,7 @@ mod tests {
             ("sam-coupe", "sw-mode2", "sam-asm", "exemple.sbt"),
             ("sam-coupe", "sw-mode3", "sam-asm", "exemple.sbt"),
             ("msx2plus", "sw-yjk", "msx2plus-rom", "exemple.rom"),
+            ("msx-turbo-r", "sw-yjk", "msx2plus-rom", "exemple.rom"),
         ] {
             let p = project(machine, mode);
             let files = run_export(&p, id, &ExportScope::Project).unwrap();

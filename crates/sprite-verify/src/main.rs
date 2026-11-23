@@ -138,6 +138,13 @@ fn main() -> ExitCode {
             details: vec![e],
         }));
     }
+    if what == "turbor" || what == "all" {
+        results.push(msx2plus::run_turbo_r().unwrap_or_else(|e| Outcome {
+            name: "turbor",
+            ok: false,
+            details: vec![e],
+        }));
+    }
     if what == "msx2-or" || what == "all" {
         results.push(msx::msx2::run_or().unwrap_or_else(|e| Outcome {
             name: "msx2-or",
@@ -218,7 +225,7 @@ fn main() -> ExitCode {
     capture::shutdown();
     if results.is_empty() {
         eprintln!(
-            "usage : sprite-verify [spectrum|c64|cpc|cpcplus|msx1|msx2|msx2-or|msx2plus|sam|amiga|aga|amiga-sw|archimedes|atari|next|oric|thomson|vga|all]"
+            "usage : sprite-verify [spectrum|c64|cpc|cpcplus|msx1|msx2|msx2-or|msx2plus|turbor|sam|amiga|aga|amiga-sw|archimedes|atari|next|oric|thomson|vga|all]"
         );
         return ExitCode::from(2);
     }

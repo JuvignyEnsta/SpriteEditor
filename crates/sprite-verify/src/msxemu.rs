@@ -122,21 +122,48 @@ pub fn capture(emu: MsxEmu, dir: &Path, rom: &str, msx2: bool) -> Result<Shot, S
 /// # Erreurs
 /// Échec du lancement, capture absente ou de taille inattendue.
 pub fn openmsx_raw(dir: &Path, rom: &str, machine: &str, tag: &str) -> Result<Image, String> {
+    openmsx_raw_with(dir, rom, machine, tag, 6, None)
+}
+
+/// Comme [`openmsx_raw`], avec la capture au bout de `secs` secondes et,
+/// si `systemroms` est fourni, ce répertoire de ROM système rendu visible
+/// dans le `HOME` jetable (lien `~/.openMSX/share/systemroms`) : les
+/// machines commerciales (turbo R…) en ont besoin, pas C-BIOS.
+///
+/// # Erreurs
+/// Échec du lancement, capture absente ou de taille inattendue.
+pub fn openmsx_raw_with(
+    dir: &Path,
+    rom: &str,
+    machine: &str,
+    tag: &str,
+    secs: u32,
+    systemroms: Option<&Path>,
+) -> Result<Image, String> {
     let cap = dir.join(format!("capture-{tag}.png"));
     let home = dir.join(format!("home-{tag}"));
     std::fs::create_dir_all(&home).map_err(|e| e.to_string())?;
+    if let Some(roms) = systemroms {
+        let share = home.join(".openMSX/share");
+        std::fs::create_dir_all(&share).map_err(|e| e.to_string())?;
+        let link = share.join("systemroms");
+        if std::fs::symlink_metadata(&link).is_err() {
+            std::os::unix::fs::symlink(roms, &link).map_err(|e| e.to_string())?;
+        }
+    }
     let cap_abs = std::path::absolute(&cap).map_err(|e| e.to_string())?;
     let script = dir.join(format!("{tag}.tcl"));
     std::fs::write(
         &script,
         format!(
-            "set save_settings_on_exit off\nafter time 6 {{ screenshot -raw {{{}}} ; exit }}\n",
+            "set save_settings_on_exit off\nafter time {secs} {{ screenshot -raw {{{}}} ; exit }}\n",
             cap_abs.display()
         ),
     )
     .map_err(|e| e.to_string())?;
     let status = crate::capture::on_display("timeout")?
-        .args(["40", "openmsx", "-machine", machine, "-cart"])
+        .arg((secs + 34).to_string())
+        .args(["openmsx", "-machine", machine, "-cart"])
         .arg(dir.join(rom))
         .arg("-script")
         .arg(&script)

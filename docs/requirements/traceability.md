@@ -2,7 +2,7 @@
 
 Source : `conception/inception.md`. Statuts : **à étudier**, **spécifié**, **implémenté**, **testé** (tests automatisés exécutés), **validé matériellement** (émulateur ou machine réelle, précisé dans la ligne ; aucune exigence n'est encore validée sur machine réelle).
 
-Mise à jour : 2026-11-22 (jalon 5, en cours).
+Mise à jour : 2026-11-23 (jalon 5, en cours).
 
 ## Exigences générales (toutes machines)
 
@@ -34,7 +34,7 @@ Mise à jour : 2026-11-22 (jalon 5, en cours).
 | M14 | MSX1 software | catalogue (prévue) | — | spécifié | pas de mode « Spectrum » |
 | M15 | MSX2 hardware et software, palette 512 | `msx2/hw-sprite-m2` (contrainte une couleur par ligne, combinaison OU des scènes) | `native::msx2::tests::*`, `scene::tests::combine_warnings`, `sprite-render::tests::msx2_or_combination` | validé matériellement pour les sprites (msxec et openMSX 19.1, OU arbitré par openMSX) | EC non géré ; logiciel prévu |
 | M16 | MSX2+ | `msx2plus/sw-yjk` (contrainte `YjkGroups`, réparation `repair_yjk`), exporteurs `msx2plus-yjk`, `msx2plus-rom` | `yjk::tests::known_groups`, `validate::tests::yjk_groups`, `native::msx2plus::tests::reference_vector`, assemblage sjasmplus, `sprite-verify msx2plus` | validé par émulateur (openMSX 19.1, C-BIOS MSX2+) | pas de 16 millions ; 19 268 couleurs ; SCREEN 10/11 et sprites matériels prévus |
-| M17 | MSX turbo R | catalogue (prévue) | — | spécifié | pas de 512×512 256 c. |
+| M17 | MSX turbo R | `msx-turbo-r/sw-yjk` (modes du MSX2+, même V9958), exporteurs `msx2plus-yjk` et `msx2plus-rom` avec statut propre (`status_for`) | `turbo_r_shares_msx2plus_yjk_bytes_with_its_own_status`, assemblage sjasmplus, `sprite-verify turbor` (prêt, ROM système absentes) | `msx2plus-yjk` validé par tests (vecteurs) ; `msx2plus-rom` expérimental | pas de 512×512 256 c. ; SCREEN 10/11 et sprites matériels prévus |
 | M18 | Amiga OCS/ECS hardware et software | `amiga-ocs/hw-sprite`, `amiga-ocs/hw-sprite-attached` ; logiciel `sw-lores32`, `sw-lores16`, `sw-hires16` (exporteurs `amiga-planar`, `amiga-asm`) | `native::amiga::tests::*`, `native::amiga_planar::tests::reference_vectors`, `export::tests::amiga_example_assembles`, `sprite-verify amiga-sw` | validé par émulateur (FS-UAE 3.0.3, A500, Kickstart 1.3) pour les sprites et les bitplans | EHB, HAM6, routine blitter prévus |
 | M19 | Amiga AGA | `amiga-aga/hw-sprite-16/32/64`, `hw-sprite-attached-16/32/64` (palette 24 bits) ; logiciel `sw-lores256` (8 bitplans) | `native::amiga::tests::aga_reference_vectors`, `profiles::amiga::aga::tests::layouts` | validé matériellement pour les sprites (émulateur FS-UAE 3.0.3, A1200) | FMODE `10` exclu |
 | M20 | Atari ST / STE / Falcon | `atari-st/sw-low, sw-med`, `atari-ste/sw-low, sw-med`, `atari-falcon/sw-256, sw-tc` ; haute résolution, blitter, autres résolutions Falcon prévus | `profiles::atari::tests::palette_words`, `native::atari::tests::reference_vectors`, `export::tests::atari_example_assembles` | validé matériellement (émulateur Hatari 2.4.1 : ST TOS 1.02, STE TOS 2.06, Falcon TOS 4.04) | |

@@ -30,7 +30,8 @@ et les arbitrages sont tracés dans \fichier{docs/hardware/verification.md}
 \id{zx-scr}, ont été vérifiés dans un émulateur
 (tableau~\ref{tab:verif}, section~\ref{sec:verif-emulateur}) ; le TI-99/4A,
 qui partage l'export du MSX1, n'a pas été émulé lui-même, et le TO7
-d'origine (8 couleurs) n'a pas été exécuté. Aucun export n'a
+d'origine (8 couleurs) n'a pas été exécuté ; le MSX turbo~R, qui partage
+les exports du MSX2+, n'a pas encore été émulé (ROM système requises). Aucun export n'a
 été vérifié sur matériel réel. Tous les modes acceptent aussi l'export
 générique \id{png-atlas} et, s'ils ont un exporteur natif, les générateurs de
 code \id{code-c}, \id{code-rust} et \id{code-python}
@@ -169,6 +170,37 @@ Un mode, \id{hw-sprite-m2} : sprites matériels en \textbf{mode~2}
     (cartouche d'exemple), validés par émulateur (msxec et openMSX),
     générateurs de code.
   \item Prévu : modes logiciels SCREEN 5 à 8.
+\end{itemize}
+
+\subsection{MSX2+ (\id{msx2plus}) et MSX turbo~R (\id{msx-turbo-r}) --- VDP V9958}
+\label{sec:msx2plus}
+
+Les deux machines ont le même VDP V9958 avec 128~Kio de VRAM ; le turbo~R
+(Panasonic FS-A1ST, FS-A1GT) ne change que le processeur (R800) et les
+périphériques. Elles proposent donc le même mode, \id{sw-yjk} : sprites
+logiciels en \textbf{SCREEN~12} \cite{grauw-yjk}.
+\begin{itemize}
+  \item Écran 256×212, pixels carrés ; couleur directe à composantes de
+    5~bits, limitée aux 19\,268 couleurs exprimables en YJK.
+  \item Contrainte \textbf{groupes YJK 4×1} : par groupe de 4 pixels alignés
+    sur 4, une chrominance $(J, K)$ commune ; seule la luminance $Y$ change
+    d'un pixel à l'autre. Un groupe est entièrement opaque ou entièrement
+    transparent (masque par groupe). La largeur du sprite est un multiple
+    de~4, la position se fait par groupes de 4~pixels. La réparation
+    assistée uniformise le masque du groupe et choisit la chrominance la plus
+    proche.
+  \item Exports : \id{png-atlas}, \id{msx2plus-yjk} (masque et octets VRAM par
+    groupe) et \id{msx2plus-rom} (routine Z80 \texttt{yjk\_draw} et cartouche
+    d'exemple), générateurs de code. Sur MSX2+, ils sont \textbf{validés par
+    émulateur} (openMSX, C-BIOS MSX2+). Sur turbo~R, les données sont
+    identiques mais seulement \textbf{validées par tests}, et la cartouche est
+    \textbf{expérimentale} tant qu'elle n'a pas été exécutée sur un turbo~R
+    émulé : la fenêtre \ui{Exporter} affiche ce statut propre à la machine.
+  \item Correction du cahier d'inception : il n'existe pas de mode 512×512 en
+    256 couleurs sur turbo~R \cite{wiki-turbor} ; le V9958 plafonne à 512×212
+    en 16 couleurs et à 256×212 en 256 couleurs ou en YJK.
+  \item Prévu : SCREEN~10 et~11 (YJK et palette), sprites matériels (ceux du
+    MSX2).
 \end{itemize}
 
 \subsection{Amstrad CPC Plus / GX4000 (\id{cpc-plus}) --- 464 Plus, 6128 Plus, GX4000}

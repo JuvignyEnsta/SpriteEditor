@@ -1,5 +1,7 @@
 //! Vérification MSX2+ SCREEN 12 (YJK) : `msx2plus-yjk` dans **openMSX**
-//! (machine C-BIOS MSX2+).
+//! (machine C-BIOS MSX2+), et la même vérification pour le **MSX turbo R**
+//! (machine Panasonic FS-A1ST ou FS-A1GT, ROM système requises : voir
+//! [`turbo_r_machine`]).
 //!
 //! La cartouche d'exemple (`yjk_example_rom`) remplit l'écran d'un groupe
 //! de fond, écrit une **ligne d'étalonnage** (ligne 0 : Y = 0…31, J = K = 0,
@@ -11,7 +13,7 @@
 //! 5 bits du dessin de l'éditeur, du fond et de l'étalonnage) passé par
 //! cette table.
 
-use crate::msxemu::{openmsx_raw, openmsx_version};
+use crate::msxemu::{openmsx_raw_with, openmsx_version};
 use crate::{Outcome, work_dir};
 use sprite_core::{Ink, Point, Project, Rgba8, Size, SpriteRef, Transparency};
 use sprite_formats::asm::{YjkExample, yjk_example_rom};
@@ -19,6 +21,7 @@ use sprite_formats::export::{ExportScope, run_export};
 use sprite_hardware::find_mode;
 use sprite_hardware::model::{default_palette, expand_level};
 use sprite_hardware::yjk::{self, Group};
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 const ORIGIN: (u32, u32) = (36, 14);
@@ -34,13 +37,102 @@ fn fill_group() -> Group {
     }
 }
 
-/// Projet de test : 32×24, chrominance différente par groupe, groupes
-/// transparents.
-pub fn test_project() -> Result<Project, String> {
-    let (_, mode) = find_mode("msx2plus", "sw-yjk").ok_or("profil absent")?;
+/// Machine vérifiée : profil de l'éditeur et machine openMSX.
+struct Target {
+    /// Nom de la vérification (`sprite-verify <nom>`).
+    name: &'static str,
+    /// Identifiant de machine du catalogue.
+    machine: &'static str,
+    /// Machine openMSX.
+    openmsx: String,
+    /// Délai avant la capture (démarrage du BIOS), en secondes.
+    secs: u32,
+    /// ROM système à rendre visibles à openMSX.
+    systemroms: Option<PathBuf>,
+}
+
+/// ROM système des turbo R dans openMSX 19.1 (SHA-1 des fichiers
+/// `Panasonic_FS-A1ST.xml` et `Panasonic_FS-A1GT.xml`) : machine, puis
+/// microprogramme (deux révisions acceptées) et police kanji, tous requis.
+const TURBO_R_ROMS: [(&str, &[&str], &str); 2] = [
+    (
+        "Panasonic_FS-A1ST",
+        &[
+            "c212b11fda13f83dafed688c54d098e7e47ab225",
+            "4b84465c2faa802bfd5f772118c4d31f993f29d0",
+        ],
+        "5aff2d9b6efc723bc395b0f96f0adfa83cc54a49",
+    ),
+    (
+        "Panasonic_FS-A1GT",
+        &[
+            "e779c338eb91a7dea3ff75f3fde76b8af22c4a3a",
+            "5fa3aa79aeba2c0441f349e78e9a16d9d64422ea",
+        ],
+        "5aff2d9b6efc723bc395b0f96f0adfa83cc54a49",
+    ),
+];
+
+/// SHA-1 des fichiers d'un répertoire (via `sha1sum`).
+fn sha1_of_dir(dir: &Path) -> Vec<String> {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return Vec::new();
+    };
+    let files: Vec<PathBuf> = entries
+        .filter_map(|e| e.ok().map(|e| e.path()))
+        .filter(|p| p.is_file())
+        .collect();
+    if files.is_empty() {
+        return Vec::new();
+    }
+    Command::new("sha1sum")
+        .args(&files)
+        .output()
+        .map(|o| {
+            String::from_utf8_lossy(&o.stdout)
+                .lines()
+                .filter_map(|l| l.split_whitespace().next().map(str::to_owned))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// Choisit la machine openMSX turbo R dont les ROM système sont présentes
+/// dans `$OPENMSX_SYSTEMROMS` ou, à défaut, `~/.openMSX/share/systemroms`.
+///
+/// # Erreurs
+/// Aucune ROM turbo R reconnue (message indiquant les SHA-1 attendus).
+pub fn turbo_r_machine() -> Result<(String, PathBuf), String> {
+    let dir = std::env::var_os("OPENMSX_SYSTEMROMS")
+        .map(PathBuf::from)
+        .or_else(|| {
+            std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".openMSX/share/systemroms"))
+        })
+        .ok_or("répertoire des ROM système introuvable")?;
+    let present = sha1_of_dir(&dir);
+    let has = |h: &str| present.iter().any(|p| p == h);
+    TURBO_R_ROMS
+        .iter()
+        .find(|(_, firmware, kanji)| firmware.iter().any(|h| has(h)) && has(kanji))
+        .map(|(m, _, _)| ((*m).to_owned(), dir.clone()))
+        .ok_or_else(|| {
+            format!(
+                "ROM système turbo R absentes de {} : il faut le microprogramme et la police \
+                 kanji d'un Panasonic FS-A1ST ou FS-A1GT (SHA-1 dans \
+                 /usr/share/openmsx/machines/Panasonic_FS-A1*.xml) ; autre répertoire : \
+                 variable OPENMSX_SYSTEMROMS",
+                dir.display()
+            )
+        })
+}
+
+/// Projet de test pour `machine` (`msx2plus` ou `msx-turbo-r`, même
+/// mode) : 32×24, chrominance différente par groupe, groupes transparents.
+fn test_project_for(machine: &str) -> Result<Project, String> {
+    let (_, mode) = find_mode(machine, "sw-yjk").ok_or("profil absent")?;
     let mut p = Project::new(
-        "verif-msx2plus",
-        "msx2plus",
+        format!("verif-{machine}"),
+        machine,
         "sw-yjk",
         default_palette(mode),
         SIZE,
@@ -74,16 +166,43 @@ pub fn test_project() -> Result<Project, String> {
     Ok(p)
 }
 
-/// Exécute la vérification MSX2+.
+/// Exécute la vérification MSX2+ (C-BIOS, aucune ROM requise).
 pub fn run() -> Result<Outcome, String> {
+    run_on(Target {
+        name: "msx2plus",
+        machine: "msx2plus",
+        openmsx: "C-BIOS_MSX2+".into(),
+        secs: 6,
+        systemroms: None,
+    })
+}
+
+/// Exécute la vérification MSX turbo R : même cartouche, machine
+/// Panasonic (R800, V9958) ; le BIOS démarre en mode R800.
+///
+/// # Erreurs
+/// ROM système absentes (voir [`turbo_r_machine`]), outils manquants.
+pub fn run_turbo_r() -> Result<Outcome, String> {
+    let (openmsx, roms) = turbo_r_machine()?;
+    run_on(Target {
+        name: "turbor",
+        machine: "msx-turbo-r",
+        openmsx,
+        // Logo et initialisation du BIOS turbo R plus longs que C-BIOS.
+        secs: 15,
+        systemroms: Some(roms),
+    })
+}
+
+fn run_on(target: Target) -> Result<Outcome, String> {
     if !crate::has("sjasmplus") {
         return Err("outil manquant : sjasmplus".into());
     }
     if !crate::has("openmsx") {
         return Err("outil manquant : openmsx".into());
     }
-    let dir = work_dir("msx2plus")?;
-    let project = test_project()?;
+    let dir = work_dir(target.name)?;
+    let project = test_project_for(target.machine)?;
     let files =
         run_export(&project, "msx2plus-yjk", &ExportScope::Project).map_err(|e| e.to_string())?;
     let data = files
@@ -137,13 +256,24 @@ pub fn run() -> Result<Outcome, String> {
         }
     }
 
-    let img = openmsx_raw(&dir, "verif.rom", "C-BIOS_MSX2+", "openmsx-msx2plus")?;
+    let img = openmsx_raw_with(
+        &dir,
+        "verif.rom",
+        &target.openmsx,
+        &format!("openmsx-{}", target.name),
+        target.secs,
+        target.systemroms.as_deref(),
+    )?;
     let at = |x: u32, y: u32| img.get(ORIGIN.0 + x, ORIGIN.1 + y);
     let mut details = vec![
         format!(
             "sprite 32×24 YJK, positions (ligne, groupe) {POSITIONS:?}, fond J=3 K=−4, ligne 0 d'étalonnage"
         ),
-        format!("émulateur : {}, machine C-BIOS_MSX2+", openmsx_version()),
+        format!(
+            "émulateur : {}, machine {}",
+            openmsx_version(),
+            target.openmsx
+        ),
     ];
     // Table des niveaux : composante rouge de la ligne 0 (R = Y).
     let table: Vec<u8> = (0..32).map(|x| at(x, 0).map_or(0, |c| c.r)).collect();
@@ -176,7 +306,7 @@ pub fn run() -> Result<Outcome, String> {
     }
     details.push(format!("fichiers : {}", dir.display()));
     Ok(Outcome {
-        name: "msx2plus",
+        name: target.name,
         ok: monotonic && mismatches == 0,
         details,
     })
@@ -186,8 +316,10 @@ pub fn run() -> Result<Outcome, String> {
 mod tests {
     #[test]
     fn test_project_is_compliant() {
-        let p = super::test_project().unwrap();
-        let r = sprite_hardware::validate::validate_project(&p);
-        assert!(!r.has_errors(), "{:?}", r);
+        for machine in ["msx2plus", "msx-turbo-r"] {
+            let p = super::test_project_for(machine).unwrap();
+            let r = sprite_hardware::validate::validate_project(&p);
+            assert!(!r.has_errors(), "{machine} : {r:?}");
+        }
     }
 }

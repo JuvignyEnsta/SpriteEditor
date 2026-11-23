@@ -156,6 +156,18 @@ const IMPLEMENTED: &[MachineProfile] = &[
         notes: "Sprites logiciels en SCREEN 12 (YJK).",
     },
     MachineProfile {
+        id: "msx-turbo-r",
+        name: "MSX turbo R",
+        family: "MSX",
+        models: &["Panasonic FS-A1ST", "Panasonic FS-A1GT"],
+        // Même VDP V9958 (128 Ko de VRAM) que le MSX2+ : les modes
+        // graphiques sont identiques, seuls le processeur (R800) et les
+        // périphériques changent (référence `msx-turbo-r`).
+        modes: msx2plus::MODES,
+        planned: planned::MSX_TURBO_R,
+        notes: "Même VDP V9958 que le MSX2+ : sprites logiciels en SCREEN 12 (YJK). Le cahier annonçait 512×512 en 256 couleurs : ce mode n'existe pas.",
+    },
+    MachineProfile {
         id: "cpc-plus",
         name: "Amstrad CPC Plus / GX4000",
         family: "Amstrad",

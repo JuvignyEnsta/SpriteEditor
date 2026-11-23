@@ -156,6 +156,20 @@ pub const MSX2PLUS: &[PlannedMode] = &[
     ),
 ];
 
+/// MSX turbo R : modes prévus (mêmes que le MSX2+, V9958).
+pub const MSX_TURBO_R: &[PlannedMode] = &[
+    p(
+        "SCREEN 10 / 11",
+        "YJK + palette (bit A) : 12 499 couleurs + 16.",
+        "Comme le MSX2+ (même V9958).",
+    ),
+    p(
+        "Sprites matériels",
+        "Identiques au MSX2 (V9958 = V9938 pour les sprites).",
+        "À exposer avec une vérification sur machine turbo R.",
+    ),
+];
+
 /// Atari ST : mode haute résolution prévu.
 pub const ATARI_ST: &[PlannedMode] = &[p(
     "Logiciel, haute résolution",
@@ -197,16 +211,6 @@ pub const MACHINES: &[(&str, &str, &str, &[PlannedMode])] = &[
             "Logiciel",
             "352×260 ou 528×240, palette 16 couleurs ; 4 couleurs par ligne (une change par ligne) ou 16 couleurs avec 2 couleurs par bloc de 8 pixels.",
             "352×260 confirmé (résolution choisie par ligne) ; 528×240 non confirmé (528 = mode texte).",
-        )],
-    ),
-    (
-        "msx-turbo-r",
-        "MSX turbo R",
-        "MSX",
-        &[p(
-            "Logiciel",
-            "512×512 en 256 couleurs.",
-            "Correction : pas de 512×512 256 c. ; même V9958 que le MSX2+ (max 512×212 16 c.).",
         )],
     ),
 ];

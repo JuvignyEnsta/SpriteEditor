@@ -471,6 +471,38 @@ fiche technique (sans arrondi) diffère d'un niveau de bleu pour certains
 triplets ; l'éditeur suit openMSX et la mesure. SCREEN 10/11 (YJK + YAE)
 et les sprites matériels du V9958 restent prévus.
 
+### [msx-turbo-r] MSX turbo R — mêmes modes que le MSX2+ (jalon 5, 2026-11-23)
+
+| Point | Valeur retenue | Confiance |
+|---|---|---|
+| VDP | **V9958** avec **128 Kio** de VRAM, comme le MSX2+ | très haute : configurations openMSX 19.1 `Panasonic_FS-A1ST.xml` et `Panasonic_FS-A1GT.xml` (`<version>V9958</version>`, `<vram>128</vram>`, identiques à `C-BIOS_MSX2+.xml`) |
+| Processeur | R800 (jeu d'instructions Z80 plus multiplications) et Z80 de compatibilité ; le BIOS démarre en mode R800 | haute (documentation turbo R) ; sans effet sur le format des données |
+| Accès au VDP depuis le R800 | le contrôleur S1990 ralentit les accès aux ports `&98`–`&9B` pour respecter la cadence du V9958 | **hypothèse**, à confirmer par l'exécution de la cartouche `msx2plus-rom` (vérification `turbor`) |
+| Modes | ceux du MSX2+ : SCREEN 12 implémenté (`sw-yjk`, voir [msx2plus-yjk]) ; SCREEN 10/11 et sprites matériels prévus | très haute (même VDP) |
+
+Correction du cahier : aucun mode 512×512 en 256 couleurs ; le V9958
+plafonne à 512×212 (424 lignes entrelacées) en 16 couleurs et à 256×212 en
+256 couleurs (SCREEN 8) ou en YJK.
+
+Décision : la machine `msx-turbo-r` réutilise les modes du MSX2+
+(`msx2plus::MODES`) et ses exporteurs, avec un **statut propre à la
+machine** (`Exporter::status_for`, comme le TI-99/4A pour `msx1-patterns`) :
+
+- `msx2plus-yjk` : **validé par tests (vecteurs)**. Les octets sont
+  identiques à ceux du MSX2+ (test
+  `turbo_r_shares_msx2plus_yjk_bytes_with_its_own_status`), mais ils n'ont
+  pas été affichés par une machine turbo R émulée ;
+- `msx2plus-rom` : **expérimental**. La cartouche s'assemble (test
+  `example_programs_assemble`) mais n'a pas été exécutée par un R800.
+
+Vérification en émulateur prête mais **non exécutée** : `sprite-verify
+turbor` lance la cartouche de [msx2plus-yjk] sur la machine openMSX
+Panasonic FS-A1ST (ou FS-A1GT) et compare l'écran pixel par pixel. Elle
+exige les ROM système de l'une de ces machines (microprogramme et police
+kanji, SHA-1 dans les fichiers de configuration d'openMSX), absentes de
+l'environnement le 2026-11-23. Le répertoire lu est
+`~/.openMSX/share/systemroms`, ou `$OPENMSX_SYSTEMROMS` s'il est défini.
+
 ### [atari-falcon] Atari Falcon 030 — Videl (jalon 5)
 
 | Point | Valeur retenue | Confiance |
@@ -527,7 +559,7 @@ positions de la routine `sam_draw_masked` sont des colonnes d'octets
 ## Vérifications en émulateur (jalons 2 à 4)
 
 L'outil `sprite-verify` (`cargo run -p sprite-verify -- <cible>`, cibles
-`spectrum`, `c64`, `cpc`, `cpcplus`, `msx1`, `msx2`, `msx2-or`, `msx2plus`, `sam`,
+`spectrum`, `c64`, `cpc`, `cpcplus`, `msx1`, `msx2`, `msx2-or`, `msx2plus`, `turbor`, `sam`,
 `amiga`, `aga`, `amiga-sw`, `archimedes`, `atari`, `next`, `oric`, `thomson`, `vga` ou `all`) exécute les exports dans de vrais émulateurs et compare
 l'écran pixel par pixel (ou octet par octet) à un modèle indépendant de
 l'écran attendu. Chaque vérification contrôle aussi que les données
@@ -739,6 +771,8 @@ du TO8 restent prévus.
 
 - Même VDP V9958 que le MSX2+. **Correction** : aucun mode 512×512 en 256
   couleurs ; maximum 512×212 (424 entrelacé) en 4 ou 16 couleurs.
+- Implémenté au jalon 5 avec les modes du MSX2+ (voir [msx-turbo-r]) ;
+  vérification en émulateur en attente des ROM système.
 - Source : <https://en.wikipedia.org/wiki/MSX_turbo_R>.
 
 ### Amiga OCS/ECS/AGA — confiance haute
