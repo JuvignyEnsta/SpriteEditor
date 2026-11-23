@@ -195,6 +195,53 @@ pas une erreur). Confiance : moyenne-haute (non vérifié sur matériel).
 
 Non géré : décalage EC (32 pixels à gauche), bit IC (collisions).
 
+### [enterprise-nick] Enterprise 64/128 — mode PIXEL de Nick (jalon 5, 2026-11-23)
+
+| Point | Valeur retenue | Confiance |
+|---|---|---|
+| LPT | blocs de 16 octets : SC (256 − lignes), MB (b7 VINT, b6–b5 couleurs 2/4/16/256, b4 VRES, b3–b1 mode, b0 RELOAD), LM, RM (b0–b5 marges), LD1, LD2 (poids faible d'abord), COL0–COL7 ; adresse par les ports `&82` (A4–A11) et `&83` (A12–A15, b6 et b7 à 1 en marche ; écrire `H`, `H|&40`, `H|&C0` force le rechargement) | haute |
+| Écran retenu | 256 lignes PIXEL avec VRES, marges 11 et 51 (40 créneaux) : 640/320/160/80 pixels, **80 octets par ligne**, image en `&0000–&4FFF` (adresses Nick), LPT de 312 lignes en `&5000` avec la synchronisation verticale du guide | haute (vérifiée) |
+| Pixels | 2 c. : bit 7 = gauche ; 4 c. : pixel i = bit(3−i)·2 + bit(7−i) ; 16 c. : pixel 0 = b7 + 2·b3 + 4·b5 + 8·b1, pixel 1 = b6 + 2·b2 + 4·b4 + 8·b0 ; 256 c. : l'octet est la couleur | haute (vérifiée) |
+| Couleur | octet `G0 R0 B0 G1 R1 B1 G2 R2` (b7 → b0), **indice 2 = poids fort** : R = b0·4 + b3·2 + b6, V = b1·4 + b4·2 + b7, B = b2·2 + b5 | haute (vérifiée) |
+| Couleurs 8–15 (16 c.) | `8 × FIXBIAS + (n − 8)` en octets de couleur, FIXBIAS = port `&80` b0–b4 : bloc de 8 couleurs commun à l'écran | haute (vérifiée) |
+| Mémoire | Nick voit les segments `&FC–&FF` (adresse Nick N = segment `&FC + N / &4000`) sans la pagination de Dave ; le Z80 les voit par les ports `&B0–&B3` ; `&B4` = interruptions de Dave | haute |
+| Niveaux affichés | document : linéaires ; MAME (`nick.cpp`, réseau de résistances) : R/V 0, 33, 70, 102, 153, 185, 222, 255 ; B 0, 69, 186, 255. L'éditeur affiche les niveaux linéaires | moyenne (affichage) |
+
+Sources : *Nick Chip Programmers Guide* (D. Bouman), transcription
+<http://ep.homeserver.hu/Dokumentacio/Konyvek/EXOS_2.1_technikal_information/hardware/Nick.html>,
+`…/hardware/Dave.html`, spécification EXOS 2.1 (`…/exos/kernel/Ch10.html` :
+application de type 5) ; code de MAME 0.264 (`src/mame/enterprise/nick.cpp`,
+`ep64.cpp`, `src/devices/sound/dave.cpp`) ; traduction de la documentation
+Nick <https://gist.github.com/TomHarte/561f5bc2459fa546e550a705715c76cb>
+(moins fiable : erreurs de traduction).
+
+**Désaccords consignés.** Bits hauts de LM et RM (MSBALT, LSBALT, ALTIND0,
+ALTIND1) : le guide, MAME et le tableau de la traduction se contredisent ;
+les profils les mettent à 0. Le guide nomme les bits de couleur à l'envers
+dans une phrase mais donne les bons poids ; MAME suit les poids. MAME ignore
+VRES (le mode ATTRIBUTE s'y comporte toujours comme VRES = 0), ne traite que
+280 lignes et remplace le bloc RELOAD par le premier bloc : la LPT retenue
+est stable dans MAME aux lignes 24 à 279 et correcte pour le matériel (image
+décalée d'environ 12 lignes vers le haut sur un téléviseur, hypothèse non
+vérifiée sur matériel).
+
+Décision : profil `enterprise`, modes `sw-pixel2`, `sw-pixel4`, `sw-pixel16`
+(règle de palette `NickFixBias` : entrées 0–7 libres, 8–15 = bloc FIXBIAS,
+diagnostic `palette.fixbias`) et `sw-pixel256` (couleur directe 3-3-2, code
+de l'éditeur `RRRGGGBB` converti vers l'octet Nick) ; une palette par écran.
+Exporteurs `ep-linear` (masque et donnée par octet, `.pal` = COL0–COL7) et
+`ep-asm` (routine `ep_draw_masked`, application EXOS de type 5 chargée en
+`&0100`, qui coupe EXOS et installe sa LPT ; Enterprise 128) (ADR-034).
+
+Vérification : `sprite-verify enterprise` (MAME 0.264, pilote `ep128`, ROM
+`ep128.zip` de l'utilisateur, `-video none`) : injection Lua du programme
+d'exemple en `&0100` (segment `&F8` en page 0), capture native 800×280,
+image en (64, 24) ; chaque pixel est comparé **exactement** à la couleur MAME
+de l'octet attendu (modèle de la RAM vidéo, palette de la LPT, FIXBIAS 9 en
+16 couleurs) : **0 pixel différent** dans les quatre modes (2026-11-23).
+Un prototype préalable (motif 256 couleurs, octet = 3x + y) avait donné
+0 écart sur 80 × 256 pixels et confirmé l'ordre des bits et la table de MAME.
+
 ### [v9938-bitmap] MSX2 — modes bitmap SCREEN 5 à 8 (jalon 5, 2026-11-23)
 
 | Point | Valeur retenue | Confiance |
@@ -646,6 +693,8 @@ Ces exports ont le statut « validé par émulateur ». Aucun n'est encore
   qui la recouvrirait, et les touches simulées n'atteignent jamais son
   bureau (`SPRITE_VERIFY_DISPLAY` permet de choisir un autre affichage) ;
   batterie complète rejouée dans Xephyr le 2026-11-22 : 14 cibles réussies ;
+- cible `enterprise` (2026-11-23) : mode PIXEL 2, 4, 16 et 256 couleurs dans
+  MAME 0.264 (ep128), comparaison exacte des couleurs, **0 pixel différent** ;
 - cible `msx2-sw` (2026-11-23) : SCREEN 5 à 8 dans openMSX 19.1 (C-BIOS
   MSX2), **0 pixel différent** dans les quatre modes ;
 - cible `cpcplus` étendue le 2026-11-23 aux modes logiciels 0, 1, 2 (cpcec
@@ -752,18 +801,12 @@ autres modes du TO8 restent prévus.
   <https://en.wikipedia.org/wiki/Thomson_TO7>,
   <https://fr.wikipedia.org/wiki/Thomson_MO5>.
 
-### Enterprise 64/128 (Nick) — confiance moyenne-haute
+### Enterprise 64/128 (Nick) — confiance haute (mode PIXEL)
 
-- Bitmap : 640×256 2 c. (640×512 entrelacé), 320×256 4 c., 160×256 16 c.,
-  80×256 256 c. ; modes LPIXEL à demi-résolution horizontale.
-- Mode attributs : 320×256, bitmap 2 couleurs + un octet d'attribut par
-  octet de bitmap (fond = quartet haut, encre = quartet bas).
-- **Correction** : ce mode attribut est en cellules **8×1**, pas 8×8 « comme
-  le Spectrum ».
-- Palette : octet G2 R2 B1 G1 R1 B0 G0 R0 (256 couleurs) ; le mode peut
-  changer à chaque ligne de la table des paramètres.
-- Sources : <https://en.wikipedia.org/wiki/Enterprise_(computer)>,
-  documentation Nick traduite <https://gist.github.com/TomHarte/561f5bc2459fa546e550a705715c76cb>.
+> Mode PIXEL implémenté au jalon 5 (voir [enterprise-nick] plus haut) ; le
+> mode ATTRIBUTE (cellules 8×1, **correction** : pas 8×8 « comme le
+> Spectrum »), LPIXEL, l'entrelacé 640×512 et les palettes par bande de
+> lignes restent prévus.
 
 ### DAI Imagination Machine — confiance haute (manuel), faible (528×240)
 
@@ -909,7 +952,7 @@ Le mode 13h est implémenté depuis le jalon 5 (voir [pc-vga]).
 | 7 | MSX2+ : « 16 millions de couleurs ? » | 19 268 (YJK) / 12 499 + 16 | appliqué à SCREEN 12 (`msx2plus.rs`, `sw-yjk`) ; SCREEN 10/11 prévus |
 | 8 | turbo R : 512×512 256 couleurs | inexistant | appliqué (mode non proposé ; le turbo R reprend les modes du MSX2+) |
 | 9 | TO9 = TO8 + 320×200 4 c. | modes identiques TO8/TO9 | appliqué au TO8 (bitmap 4) ; TO9 : mode attributs (`TO9_MODES`), modes bitmap prévus |
-| 10 | Enterprise : 320×256 « comme Spectrum » | attributs 8×1 | consigné |
+| 10 | Enterprise : 320×256 « comme Spectrum » | attributs 8×1 | consigné (mode PIXEL implémenté ; mode ATTRIBUTE prévu) |
 | 11 | DAI : 528×240 | non confirmé (528 = mode texte) | consigné |
 | 12 | MCGA : « 256 parmi 16 millions » | parmi 262 144 | appliqué (`vga.rs`, `sw-mode13h`) |
 | 13 | Next : « 64 ou 128 sprites » | 128 sprites ; 64/128 = motifs | appliqué (`next.rs`) |

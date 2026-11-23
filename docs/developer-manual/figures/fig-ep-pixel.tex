@@ -1,0 +1,69 @@
+% Enterprise 64/128 (Nick), mode PIXEL : octet de la RAM vidéo dans chaque
+% profondeur, octet de couleur Nick, palette (COL0-COL7, FIXBIAS) et format
+% ep-linear (masque puis donnée par octet).
+% Sources : crates/sprite-formats/src/native/enterprise.rs (pixel_bits,
+% encode_frame ; test reference_vectors : 4 c. [0,1,2,3] -> 00 53 ;
+% 16 c. [5,10] -> 00 A5, [5, transparent] -> 55 A0 ; 2 c. -> 20 91 ;
+% 256 c. rouge vif + transparent -> 00 49 FF 00) et
+% crates/sprite-hardware/src/profiles/enterprise.rs (nick_color ; test
+% nick_color_bits : rouge vif 49, vert vif 92, bleu vif 24).
+\begin{tikzpicture}[
+    bit/.style={draw, minimum width=0.8cm, minimum height=0.55cm, font=\scriptsize\ttfamily, inner sep=0pt},
+    hdr/.style={font=\tiny\ttfamily, minimum width=0.8cm},
+    ttl/.style={font=\footnotesize\bfseries, anchor=east, align=right},
+    txt/.style={font=\scriptsize, anchor=west, align=left, text width=#1},
+    txt/.default=8.6cm,
+    byte/.style={draw, minimum width=0.9cm, minimum height=0.55cm, font=\scriptsize\ttfamily, inner sep=0pt}]
+  % Numéros de bits
+  \foreach \b [count=\i from 0] in {7,6,5,4,3,2,1,0}
+    \node[hdr] at (\i*0.8, 0.5) {b\b};
+
+  % 2 couleurs : huit pixels d'un bit
+  \node[ttl] at (-0.6,0) {2 couleurs\\{\tiny sw-pixel2}};
+  \foreach \t/\f [count=\i from 0] in {p0/classhead,p1/enumhead,p2/classhead,p3/enumhead,p4/classhead,p5/enumhead,p6/classhead,p7/enumhead}
+    \node[bit, fill=\f] at (\i*0.8,0) {\t};
+  \node[txt] at (6.75,0) {8 pixels, bit~7 = pixel de gauche ; index 0--1.
+    Pixels (1, 0, transp., 1, 0, 0, 0, 1) → donnée \texttt{91}, masque \texttt{20}};
+
+  % 4 couleurs : bits entrelacés
+  \node[ttl] at (-0.6,-1.25) {4 couleurs\\{\tiny sw-pixel4}};
+  \foreach \t/\f [count=\i from 0] in {p0.0/classhead,p1.0/enumhead,p2.0/traithead,p3.0/white,p0.1/classhead,p1.1/enumhead,p2.1/traithead,p3.1/white}
+    \node[bit, fill=\f] at (\i*0.8,-1.25) {\t};
+  \node[txt] at (6.75,-1.25) {4 pixels, pixel $i$ = $2\,b_{3-i} + b_{7-i}$ ; index 0--3.
+    Pixels (0, 1, 2, 3) → \texttt{53}};
+
+  % 16 couleurs : bits entrelacés
+  \node[ttl] at (-0.6,-2.6) {16 couleurs\\{\tiny sw-pixel16}};
+  \foreach \t/\f [count=\i from 0] in {p0.0/classhead,p1.0/enumhead,p0.2/classhead,p1.2/enumhead,p0.1/classhead,p1.1/enumhead,p0.3/classhead,p1.3/enumhead}
+    \node[bit, fill=\f] at (\i*0.8,-2.6) {\t};
+  \node[txt] at (6.75,-2.6) {2 pixels : p0 = $b_7 + 2 b_3 + 4 b_5 + 8 b_1$,
+    p1 = $b_6 + 2 b_2 + 4 b_4 + 8 b_0$. Pixels (5, 10) → \texttt{A5} ;
+    (5, transp.) → donnée \texttt{A0}, masque \texttt{55}};
+
+  % 256 couleurs : octet de couleur Nick
+  \node[ttl] at (-0.6,-3.95) {256 couleurs\\{\tiny sw-pixel256}};
+  \foreach \t/\f [count=\i from 0] in {G0/classhead,R0/enumhead,B0/traithead,G1/classhead,R1/enumhead,B1/traithead,G2/classhead,R2/enumhead}
+    \node[bit, fill=\f] at (\i*0.8,-3.95) {\t};
+  \node[txt] at (6.75,-3.95) {1 pixel = 1 octet de couleur Nick, indice 2 = poids fort :
+    $R = 4 b_0 + 2 b_3 + b_6$, $V = 4 b_1 + 2 b_4 + b_7$, $B = 2 b_2 + b_5$.
+    Rouge vif → \texttt{49}, vert vif → \texttt{92}, bleu vif → \texttt{24}};
+
+  % Palette
+  \node[ttl] at (-0.6,-5.25) {couleur\\d'un index};
+  \node[txt=15.4cm] at (-0.4,-5.25) {index 0--7 : octet COLn de l'entrée de LPT (fichier \texttt{.pal},
+    \texttt{lpt\_palette}) ; en 16~couleurs, index 8--15 : octet $8 \times \mathit{FIXBIAS} + (n - 8)$,
+    FIXBIAS = port \texttt{\&80} (bits 0--4), commun à tout l'écran. Code de l'éditeur
+    \texttt{r<{}<5 | g<{}<2 | b} converti par \texttt{nick\_color}};
+
+  % Format ep-linear : (masque, donnée) par octet
+  \node[ttl] at (-0.6,-6.45) {ep-linear\\{\tiny 256 c., 2×1}};
+  \node[byte, fill=white] at (0,-6.45) {00};
+  \node[byte, fill=enumhead] at (0.9,-6.45) {49};
+  \node[byte, fill=white] at (2.0,-6.45) {FF};
+  \node[byte, fill=white] at (2.9,-6.45) {00};
+  \node[txt=9.6cm] at (3.7,-6.45) {pixels (rouge vif, transparent) : pour chaque octet de la RAM vidéo,
+    masque puis donnée ; bits de masque à 1 = pixel transparent (donnée à 0)};
+  \node[txt=15.6cm] at (-3.4,-7.35) {Affichage : \texttt{écran = (écran AND masque) OR donnée}.
+    Adresse Nick : $y \times 80 + x / \mathit{pixels\_par\_octet}$ (256~lignes de 80~octets en
+    \texttt{\&0000} ; \texttt{pixels\_per\_byte}).};
+\end{tikzpicture}

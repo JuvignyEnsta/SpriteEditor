@@ -307,6 +307,29 @@ fn build_palette(
                 pal.name = name.to_owned();
                 pal
             }
+            PaletteRule::NickFixBias => {
+                // Entrées 0 à 7 libres (réduction des couleurs du dessin),
+                // entrées 8 à 15 : bloc FIXBIAS de la palette par défaut.
+                let mut pal = default_palette(mode);
+                let uniq = unique_colors(
+                    samples
+                        .iter()
+                        .map(|&c| physical.to_rgba(physical.nearest(c)).unwrap_or(c)),
+                );
+                if uniq.len() > 8 {
+                    losses.push(format!(
+                        "palette « {name} » : {} couleurs réduites à 8 (entrées 8 à 15 : bloc FIXBIAS par défaut)",
+                        uniq.len()
+                    ));
+                }
+                for (slot, c) in median_cut(&uniq, 8).into_iter().enumerate() {
+                    if let Some(e) = pal.entries.get_mut(slot) {
+                        *e = physical.nearest(c);
+                    }
+                }
+                pal.name = name.to_owned();
+                pal
+            }
             PaletteRule::Free => {
                 let uniq = unique_colors(
                     samples
@@ -454,6 +477,30 @@ mod tests {
         assert_eq!(f.pixels.get(Point::new(0, 0)), Some(0));
         assert!(c.losses.iter().any(|l| l.contains("taille")));
         assert!(c.losses.iter().any(|l| l.contains("réduites")));
+    }
+
+    #[test]
+    fn rgba_to_enterprise_16_keeps_a_fixbias_block() {
+        // Palette libre 0–7, entrées 8–15 = bloc FIXBIAS : le projet converti
+        // doit être conforme (pas de palette.fixbias).
+        let c = convert_project(
+            &rgba_project(),
+            "enterprise",
+            "sw-pixel16",
+            ConversionOptions::default(),
+        )
+        .unwrap();
+        assert!(
+            !c.report
+                .diagnostics
+                .iter()
+                .any(|d| d.code == "palette.fixbias"),
+            "{:?}",
+            c.report.diagnostics
+        );
+        let codes: Vec<u32> = c.project.palettes[0].entries.iter().map(|e| e.0).collect();
+        assert_eq!(codes.len(), 16);
+        assert!(crate::profiles::enterprise::fixbias(&codes).is_some());
     }
 
     #[test]

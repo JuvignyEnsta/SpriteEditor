@@ -1,7 +1,8 @@
 % Éléments publics ajoutés au jalon 5 dans le modèle et le moteur de profils
 % (crates/sprite-hardware/src/{model,validate,repair,yjk,catalog}.rs,
-% profiles/{vga,thomson,atari,sam,archimedes,msx2plus,amiga,cpcplus,msx2}.rs) et leurs
-% liens avec sprite-formats (native/msx2plus.rs, export.rs).
+% profiles/{vga,thomson,atari,sam,archimedes,msx2plus,amiga,cpcplus,msx2,enterprise}.rs)
+% et leurs liens avec sprite-formats (native/msx2plus.rs, native/enterprise.rs,
+% export.rs).
 % Les noms sont ceux du code ; « privé » signale une fonction non publique.
 \begin{tikzpicture}
   % --- Ligne 1 : modèle, validation, module yjk ----------------------------------
@@ -85,12 +86,13 @@
     "thomson-to9" → thomson::TO9\_MODES\\
     \hspace*{1em}{\tiny = TO8\_MODES.split\_at(1).0}\\
     "pc-vga", "archimedes", "atari-falcon"\\
+    "enterprise" → enterprise::MODES\\
     {\tiny + modes ajoutés à sam-coupe,}\\
     {\tiny \hspace*{1em}amiga-ocs, amiga-aga, cpc-plus, msx2}};
 
   % --- Fonctions des profils --------------------------------------------------------
   \node[draw, fill=white, font=\scriptsize\ttfamily, align=left, anchor=north west,
-        text width=17.4cm] (pfns) at (0,-13.1) {%
+        text width=17.4cm] (pfns) at (0,-13.4) {%
     {\tiny sprite\_hardware::profiles (éléments publics du jalon 5)}\\
     vga::MODES ; vga::dac\_bytes(u32) -> [u8; 3]\quad{\tiny// r<{}<12 | g<{}<6 | b → R, V, B (0–63)}\\
     atari::FALCON\_MODES ; atari::falcon\_vsetrgb(u32) -> u32\quad{\tiny// → \$00RRGGBB}\\
@@ -99,7 +101,37 @@
     amiga::planes(\&str) -> Option<u32> ; amiga::is\_hires(\&str) -> bool ; thomson::TO9\_MODES ; sam::MODES\quad{\tiny// MODE 1 à 4}\\
     cpcplus::MODES\quad{\tiny// + sw-mode0..2}\quad ; cpcplus::is\_software\_mode(\&str) -> bool\quad{\tiny// octets du CPC, encres de l'ASIC}\\
     msx2::MODES\quad{\tiny// + sw-screen5..8}\quad ; msx2::bitmap\_layout(\&str) -> Option<(u32, u32, u8)>\quad{\tiny// (pixels/octet, octets/ligne, R\#0)}\\
-    {\tiny constructeurs const fn privés : sam::attr\_mode, archimedes::mode16, amiga::sw\_mode, cpcplus::sw\_mode, msx2::bitmap\_mode}};
+    enterprise::MODES\quad{\tiny// sw-pixel2, 4, 16, 256}\quad ; enterprise::pixels\_per\_byte(\&str) -> Option<u32>\quad{\tiny// 8, 4, 2, 1}\\
+    enterprise::nick\_color(u32) -> u8 ; enterprise::code\_of\_nick(u8) -> u32\quad{\tiny// RRRGGGBB ↔ G0 R0 B0 G1 R1 B1 G2 R2}\\
+    enterprise::fixbias(\&[u32]) -> Option<u8>\quad{\tiny// entrées 8–15 = 8·FIXBIAS + n (octets Nick)}\quad ; planned::ENTERPRISE\\
+    {\tiny constructeurs const fn privés : sam::attr\_mode, archimedes::mode16, amiga::sw\_mode, cpcplus::sw\_mode, msx2::bitmap\_mode, enterprise::pixel\_mode}};
+
+  % --- Ligne 4 : règle de palette de l'Enterprise ---------------------------------
+  \node[umlenum, text width=5.8cm, anchor=north west] (prule) at (0,-18.5) {%
+    {\tiny«enum», Copy, Eq}\\\textbf{model::PaletteRule}\nodepart{second}%
+    Free\\
+    Fixed(\&'static [u32])\\
+    Roles(\&'static [SlotRole])\\
+    \textbf{NickFixBias}\quad{\tiny// jalon 5, Enterprise 16 c.}};
+  \node[draw, fill=white, font=\scriptsize\ttfamily, align=left, anchor=north west,
+        text width=5.3cm] (vpal) at (6.6,-18.5) {%
+    {\tiny sprite\_hardware}\\
+    validate::validate\_palette(\\
+    \hspace*{1em}\&ModeProfile, \&Palette, usize)\\
+    \hspace*{1em}-> Vec<Diagnostic>\\[2pt]
+    {\tiny NickFixBias, plus de 8 entrées, fixbias = None :}\\
+    {\tiny palette.fixbias (erreur, entrée 8)}\\
+    {\tiny convert::build\_palette (privé) : 0–7 réduites,}\\
+    {\tiny \hspace*{1em}8–15 = bloc FIXBIAS par défaut}};
+  \node[draw, fill=white, font=\scriptsize\ttfamily, align=left, anchor=north west,
+        text width=5.2cm] (epfmt) at (12.5,-18.5) {%
+    {\tiny sprite\_formats}\\
+    native::enterprise::encode\_frame,\\
+    \hspace*{1em}decode\_frame, lpt\_palette,\\
+    \hspace*{1em}nick\_byte\_of\_rgba, rgba\_of\_nick\_byte\\
+    export::EpLinear ("ep-linear"),\\
+    \hspace*{1em}EpAsm ("ep-asm")\\[2pt]
+    {\tiny FIXBIAS du .pal : enterprise::fixbias}};
 
   % --- Relations -------------------------------------------------------------------
   \draw[uses] (vfns.north) -- node[mult, right]{produit} (vfns.north |- prob.south);
@@ -111,4 +143,7 @@
   \draw[realize] (msxexp.north) -- (msxexp.north |- exp.south);
   \draw[uses] (msxexp.east |- modes.text) -- node[mult, above, yshift=7pt]{supports} (modes.west |- modes.text);
   \draw[aggreg] (modes.east |- cat.text) -- node[mult, above, yshift=7pt]{partagé} (cat.west |- cat.text);
+  \draw[uses] (vpal.west |- prule.text) -- node[mult, above]{lit} (prule.east |- prule.text);
+  \draw[uses] (vpal.north) -- node[mult, right]{fixbias} (vpal.north |- pfns.south);
+  \draw[uses] (epfmt.north) -- node[mult, left, align=right]{nick\_color,\\pixels\_per\_byte, fixbias} (epfmt.north |- pfns.south);
 \end{tikzpicture}

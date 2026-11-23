@@ -56,7 +56,7 @@ Chaque ligne de la liste correspond à une adaptation précise :
     16×16), largeur arrondie au multiple supérieur (Spectrum, CPC et
     modes logiciels du CPC Plus, Amiga,
     Atari, SAM Coupé, Thomson, Archimedes en modes 9 et 12, MSX2 en SCREEN~5
-    à~7, YJK du MSX2+ et du turbo~R), ou limite maximale. Le
+    à~7, YJK du MSX2+ et du turbo~R, Enterprise en 2, 4 et 16 couleurs), ou limite maximale. Le
     canevas est étendu ou rogné \textbf{depuis le coin supérieur gauche} ;
     \enquote{(rognage)} signale qu'une partie de l'image est perdue.
   \item[\enquote{N pixel(s) ont changé de couleur (couleur cible la plus proche)}]
@@ -84,7 +84,7 @@ plus de deux couleurs.
     (Spectrum, CPC, modes logiciels du CPC Plus, SAM Coupé, Atari ST, STE
     et Falcon, Thomson, PC à masque,
     PC VGA, Archimedes, MSX2 en SCREEN~5 à~8, YJK du MSX2+ et du turbo~R,
-    Amiga en bitplans), index
+    Amiga en bitplans, Enterprise), index
     transparent (C64, MSX1, TI-99/4A, sprites du MSX2, sprites du CPC Plus, sprites
     matériels de l'Amiga, Spectrum Next) ou alpha (RGBA). Un pixel transparent de la
     source reste transparent.
@@ -102,13 +102,19 @@ plus de deux couleurs.
   \item Vers une palette libre (CPC, modes logiciels du CPC Plus, PC
     indexé, PC VGA, MSX2 en sprites et en SCREEN~5 à~7, SAM Coupé,
     Atari ST, STE et Falcon en 256 couleurs, Amiga en bitplans, Archimedes en
-    modes 9 et 12, Spectrum Next, TO8, TO9), les couleurs sont d'abord
+    modes 9 et 12, Spectrum Next, TO8, TO9, Enterprise en 2 et 4 couleurs), les couleurs sont d'abord
     ramenées à la palette physique de la machine (par exemple 6~bits par
     composante pour le VGA et le Falcon, 12~bits pour l'Archimedes,
-    l'Amiga OCS/ECS et le CPC Plus), puis réduites au nombre d'encres du mode (4 seulement
+    l'Amiga OCS/ECS et le CPC Plus, 3-3-2 pour l'Enterprise), puis réduites au nombre d'encres du mode (4 seulement
     en MODE~3 du SAM Coupé). Si le mode a un index transparent, cette entrée est
     réservée et garde la couleur de la palette par défaut (entrée~0 des
     sprites du MSX2, entrée \texttt{\$E3} ou~3 du Spectrum Next).
+  \item Vers l'Enterprise en \textbf{16 couleurs} (règle FIXBIAS), les
+    couleurs du dessin sont ramenées au 3-3-2 puis réduites à \textbf{8}
+    dans les entrées 0 à 7 ; les entrées 8 à 15 reçoivent le bloc FIXBIAS~0
+    de la palette par défaut, et les entrées 0 à 7 non utilisées gardent
+    leur couleur par défaut. Le projet converti est donc toujours conforme
+    à la règle FIXBIAS (section~\ref{sec:conv-enterprise}).
   \item Vers une palette fixe (Spectrum, MO5, TO7, TO7/70, mode 13 de
     l'Archimedes), chaque couleur est remplacée par la plus proche des
     couleurs imposées (les 256 couleurs de la palette par défaut de RISC OS
@@ -116,7 +122,7 @@ plus de deux couleurs.
   \item Vers un mode direct, il n'y a plus de palette : chaque pixel reçoit sa
     couleur, arrondie à la profondeur du mode (5-6-5 pour le PC en RGB
     16~bits et le Falcon en couleur vraie, 5-5-5 pour le YJK, 3-3-2 pour
-    SCREEN~8 du MSX2).
+    SCREEN~8 du MSX2 et pour l'Enterprise en 256 couleurs).
 \end{itemize}
 
 \paragraph{Entre les modes du MSX2 (SCREEN~5 à~8).}
@@ -160,6 +166,85 @@ seul le ratio change. La conversion inverse de SCREEN~8 vers SCREEN~5
 signale à nouveau 64 pixels : leur bleu revient au niveau~5 sur~7, et la
 palette reconstruite est ici celle de départ ; ce retour exact n'est pas
 garanti en général (l'ordre des entrées est recalculé).
+
+\paragraph{Vers l'Enterprise et entre ses modes.}
+\label{sec:conv-enterprise}
+Les quatre modes PIXEL de l'Enterprise partagent les 256 couleurs 3-3-2,
+mais pas les mêmes règles :
+\begin{itemize}
+  \item vers les \textbf{16 couleurs} : 8 couleurs libres seulement (entrées
+    0 à 7) ; au-delà, elles sont fusionnées (\emph{median cut}) et le
+    message précise \enquote{(entrées 8 à 15 : bloc FIXBIAS par défaut)} ;
+    les pixels sont deux fois plus larges que hauts (2:1) ;
+  \item vers les \textbf{256 couleurs} : la palette disparaît, chaque pixel
+    garde sa couleur 3-3-2 (sans perte depuis un autre mode de
+    l'Enterprise, ou depuis SCREEN~8 du MSX2, qui a les mêmes niveaux) ;
+    les pixels sont quatre fois plus larges que hauts (4:1) ;
+  \item vers les \textbf{2 et 4 couleurs} : réduction à 2 ou 4 couleurs
+    (pixels 1:2 en 2 couleurs, carrés en 4 couleurs) ;
+  \item la largeur est arrondie au multiple de 8, 4 ou 2 pixels.
+\end{itemize}
+Exemple réel avec la balle de 16×16 de la section~\ref{sec:sauv-enterprise},
+importée en 4 couleurs (rouge sombre $(3,0,0)$, rouge vif $(7,0,0)$, jaune
+$(7,7,0)$, blanc $(7,7,3)$, contour transparent) :
+\begin{lstlisting}
+$ sprite-cli convert balle4.rsprite --machine enterprise --mode sw-pixel16 balle16.rsprite
+perte : ratio de pixel différent (1:1 → 2:1) : l'image paraîtra étirée, aucun rééchantillonnage n'est appliqué
+projet converti : balle16.rsprite
+$ sprite-cli convert balle4.rsprite --machine enterprise --mode sw-pixel256 balle256.rsprite
+perte : ratio de pixel différent (1:1 → 4:1) : l'image paraîtra étirée, aucun rééchantillonnage n'est appliqué
+projet converti : balle256.rsprite
+$ sprite-cli convert balle4.rsprite --machine enterprise --mode sw-pixel2 balle2.rsprite
+perte : palette « Palette 1 » : 4 couleurs réduites à 2
+perte : 172 pixel(s) ont changé de couleur (couleur cible la plus proche)
+perte : ratio de pixel différent (1:1 → 1:2) : l'image paraîtra étirée, aucun rééchantillonnage n'est appliqué
+projet converti : balle2.rsprite
+\end{lstlisting}
+Les trois projets convertis sont conformes (\enquote{0 erreur(s),
+0 avertissement(s)}). En 16 couleurs, les quatre couleurs occupent les
+entrées 0 à 3 ; les entrées 4 à 7 gardent celles de la palette par défaut
+(bleu, jaune, cyan, magenta) et les entrées 8 à 15 le bloc FIXBIAS~0 ;
+l'export indique \enquote{FIXBIAS (port \&80) = 0}. En 256 couleurs, les
+couleurs sont gardées telles quelles (le rouge sombre devient l'octet
+\texttt{\&48}, le rouge vif \texttt{\&49}). En 2 couleurs, les 172 pixels
+opaques changent de couleur : il ne reste que $(5,0,0)$ et $(7,7,1)$.
+
+Une image de 12 couleurs quelconques (projet PC RGBA de 16×12 pixels, une
+couleur par ligne) convertie en 16 couleurs donne :
+\begin{lstlisting}
+$ sprite-cli convert rampe.rsprite --machine enterprise --mode sw-pixel16 rampe16.rsprite
+perte : palette « Palette 1 » : 12 couleurs réduites à 8 (entrées 8 à 15 : bloc FIXBIAS par défaut)
+perte : 192 pixel(s) ont changé de couleur (couleur cible la plus proche)
+perte : ratio de pixel différent (1:1 → 2:1) : l'image paraîtra étirée, aucun rééchantillonnage n'est appliqué
+projet converti : rampe16.rsprite
+\end{lstlisting}
+Les 192 pixels changent tous de couleur, aucune des couleurs d'origine
+n'étant exactement une couleur 3-3-2 ; le dessin converti n'utilise ici
+que les entrées 0 à 7. La conversion ne cherche \textbf{pas} le bloc
+FIXBIAS le mieux adapté à l'image : elle garde le bloc par défaut. Si vos
+couleurs s'y prêtent (par exemple des couleurs de même base, plus ou moins
+vives), choisissez un autre bloc à la main (tableau~\ref{tab:fixbias}) et
+réaffectez les pixels.
+
+Convertir un projet Enterprise 16 couleurs vers \textbf{son propre mode}
+reconstruit sa palette de la même façon (couleurs utilisées regroupées
+dans les entrées 0 à 7, bloc FIXBIAS~0) : c'est un moyen de corriger une
+erreur \id{palette.fixbias}, mais aussi de perdre un bloc FIXBIAS choisi
+volontairement.
+
+L'import d'un PNG directement en 16 couleurs avec reconstruction de la
+palette (section~\ref{sec:import}) recalcule les entrées 0 à 7 depuis
+l'image et \textbf{conserve le bloc FIXBIAS} (entrées 8 à 15) de la palette
+courante : un bloc choisi volontairement n'est pas perdu. Avec la même
+balle, dont les couleurs tiennent dans les 8 premières entrées :
+\begin{lstlisting}
+$ sprite-cli import-png --machine enterprise --mode sw-pixel16 --rebuild-palette balle.png balle16i.rsprite
+0 erreur(s) de conformité après import
+projet créé : balle16i.rsprite
+\end{lstlisting}
+Au-delà de 8 couleurs, l'import les réduit à 8 et l'indique
+(\enquote{\texttt{couleurs réduites à 8 (entrées 8 à 15 : bloc FIXBIAS de la
+palette courante conservé)}}).
 
 \paragraph{Vers le YJK du MSX2+ et du turbo~R.} La conversion se contente
 d'arrondir chaque couleur à 5~bits par composante et de traduire la

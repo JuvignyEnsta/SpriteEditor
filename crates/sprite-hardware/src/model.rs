@@ -252,6 +252,10 @@ pub enum PaletteRule {
     Fixed(&'static [u32]),
     /// Une entrée par rôle, dans l'ordre (sprites matériels).
     Roles(&'static [SlotRole]),
+    /// Enterprise, PIXEL 16 couleurs : entrées 0 à 7 libres (couleurs de la
+    /// LPT) ; entrées 8 à 15 = bloc commun `8 × FIXBIAS + (n − 8)` en
+    /// octets de couleur Nick (voir `profiles::enterprise::fixbias`).
+    NickFixBias,
 }
 
 /// Modèle de couleur du mode.

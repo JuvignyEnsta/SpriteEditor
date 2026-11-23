@@ -193,26 +193,33 @@ pub const ATARI_STE: &[PlannedMode] = &[
     ),
 ];
 
-/// Planned-only machines : (id, nom, famille, modes prévus).
-pub const MACHINES: &[(&str, &str, &str, &[PlannedMode])] = &[
-    (
-        "enterprise",
-        "Enterprise 64/128",
-        "Enterprise / Elan",
-        &[p(
-            "Logiciel (Nick)",
-            "80×256 en 256 couleurs, 640×256 ou 640×512 en 2 couleurs, 16 couleurs en réduisant la résolution, 320×256 16 couleurs contrainte Spectrum.",
-            "Correction : le mode attributs 320×256 utilise des cellules 8×1, pas 8×8.",
-        )],
+/// Enterprise : modes de Nick encore prévus (le mode PIXEL est éditable).
+pub const ENTERPRISE: &[PlannedMode] = &[
+    p(
+        "ATTRIBUTE (cellules 8×1)",
+        "320×256 16 couleurs contrainte Spectrum.",
+        "Correction : le mode attributs 320×256 utilise des cellules 8×1, pas 8×8.",
     ),
-    (
-        "dai",
-        "DAI Imagination Machine",
-        "Indata",
-        &[p(
-            "Logiciel",
-            "352×260 ou 528×240, palette 16 couleurs ; 4 couleurs par ligne (une change par ligne) ou 16 couleurs avec 2 couleurs par bloc de 8 pixels.",
-            "352×260 confirmé (résolution choisie par ligne) ; 528×240 non confirmé (528 = mode texte).",
-        )],
+    p(
+        "LPIXEL, entrelacé 640×512",
+        "640×256 ou 640×512 en 2 couleurs ; 16 couleurs en réduisant la résolution horizontale.",
+        "LPIXEL : demi-résolution horizontale ; l'entrelacé n'est pas émulé par MAME.",
+    ),
+    p(
+        "Palettes par bande de lignes",
+        "",
+        "Chaque entrée de LPT porte ses 8 couleurs : palette changeable par bande, voire par ligne.",
     ),
 ];
+
+/// Planned-only machines : (id, nom, famille, modes prévus).
+pub const MACHINES: &[(&str, &str, &str, &[PlannedMode])] = &[(
+    "dai",
+    "DAI Imagination Machine",
+    "Indata",
+    &[p(
+        "Logiciel",
+        "352×260 ou 528×240, palette 16 couleurs ; 4 couleurs par ligne (une change par ligne) ou 16 couleurs avec 2 couleurs par bloc de 8 pixels.",
+        "352×260 confirmé (résolution choisie par ligne) ; 528×240 non confirmé (528 = mode texte).",
+    )],
+)];

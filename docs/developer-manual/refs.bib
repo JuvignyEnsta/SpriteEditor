@@ -494,3 +494,43 @@
   urldate = {2026-11-23},
   note    = {Référence citée par verification.md [pc-vga] ; règles confirmées par l'exécution dans DOSBox 0.74-3}
 }
+
+% --- Jalon 5 (rattrapage des manuels, 2026-11-23) ---
+
+@online{ep-dave,
+  title   = {Dave -- {EXOS} 2.1 technical information},
+  url     = {http://ep.homeserver.hu/Dokumentacio/Konyvek/EXOS_2.1_technikal_information/hardware/Dave.html},
+  urldate = {2026-11-23},
+  note    = {Pagination (ports \texttt{\&B0--\&B3}), interruptions (\texttt{\&B4}) ; référence \texttt{[enterprise-nick]}}
+}
+
+@online{ep-exos,
+  title   = {{EXOS} 2.1 -- spécification du noyau, chapitre 10 (modules, application de type 5)},
+  url     = {http://ep.homeserver.hu/Dokumentacio/Konyvek/EXOS_2.1_technikal_information/exos/kernel/Ch10.html},
+  urldate = {2026-11-23},
+  note    = {En-tête de 16 octets, chargement et lancement en \texttt{\&0100} ; référence \texttt{[enterprise-nick]}}
+}
+
+@online{ep-mame-nick,
+  author  = {{Projet MAME}},
+  title   = {{MAME} -- pilote Enterprise 64/128 (\texttt{nick.cpp}, \texttt{ep64.cpp}) et \texttt{dave.cpp}},
+  url     = {https://github.com/mamedev/mame/tree/master/src/mame/enterprise},
+  urldate = {2026-11-23},
+  note    = {Version 0.264 (pilote \texttt{ep128}) utilisée par \texttt{sprite-verify enterprise} ; table des couleurs (réseau de résistances), traitement de la LPT ; \texttt{src/devices/sound/dave.cpp} pour Dave}
+}
+
+@online{ep-nick-guide,
+  author  = {Bouman, D.},
+  title   = {Nick Chip Programmers Guide},
+  url     = {http://ep.homeserver.hu/Dokumentacio/Konyvek/EXOS_2.1_technikal_information/hardware/Nick.html},
+  urldate = {2026-11-23},
+  note    = {Transcription (EXOS 2.1 technical information) ; référence \texttt{[enterprise-nick]} : LPT, octet de mode, pixels, couleurs, FIXBIAS}
+}
+
+@online{ep-nick-translation,
+  author  = {Harte, Thomas},
+  title   = {Documentation de Nick (traduction)},
+  url     = {https://gist.github.com/TomHarte/561f5bc2459fa546e550a705715c76cb},
+  urldate = {2026-11-23},
+  note    = {Moins fiable : erreurs de traduction ; référence \texttt{[enterprise-nick]}}
+}

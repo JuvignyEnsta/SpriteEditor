@@ -240,6 +240,30 @@ Points d'attention :
       \item côté \crate{sprite-verify} (binaire, donc API interne) :
         \code{msxemu::openmsx\_raw\_double} et le module \code{msx2\_sw}.
     \end{itemize}
+    Ajouts de l'Enterprise 64/128 (jalon~5, ADR-034,
+    section~\ref{sec:api-enterprise}) :
+    \begin{itemize}
+      \item \code{sprite\_hardware::model::PaletteRule} : variante
+        \code{NickFixBias} (un \code{match} exhaustif écrit hors du crate
+        sur \code{PaletteRule} doit la traiter) ;
+      \item \code{sprite\_hardware::profiles::enterprise} (module nouveau) :
+        \code{MODES}, \code{pixels\_per\_byte}, \code{nick\_color},
+        \code{code\_of\_nick}, \code{fixbias} ;
+        \code{profiles::planned::ENTERPRISE} (nouveau) ;
+        \code{profiles::planned::MACHINES} ne contient plus que la DAI ;
+      \item \code{sprite\_formats::native::enterprise} (module nouveau) :
+        \code{encode\_frame}, \code{decode\_frame}, \code{lpt\_palette},
+        \code{nick\_byte\_of\_rgba}, \code{rgba\_of\_nick\_byte} ;
+      \item \code{sprite\_formats::asm} : \code{EP\_DRAW\_MASKED},
+        \code{EP\_COM\_FRAME\_MAX}, \code{EpExample},
+        \code{ep\_example\_com} ;
+      \item \code{sprite\_formats::export} : \code{EpLinear},
+        \code{EpAsm} ; le registre compte désormais 43~exporteurs
+        (sortie de \code{sprite-cli exporters} du 23~novembre 2026), dont
+        les trois générateurs de code ;
+      \item côté \crate{sprite-verify} : le module \code{enterprise}
+        (cible \code{enterprise}).
+    \end{itemize}
     L'extrait du listing~\ref{lst:scene-api} (chapitre~\ref{chap:modele})
     montre la création, la validation et le rendu d'une scène.
 \end{itemize}
@@ -427,6 +451,128 @@ lignes par ligne). Les deux fonctions partagent désormais la fonction
 privée \code{openmsx\_capture(\dots, doublesize: bool)}. Seule la cible
 \code{msx2-sw} l'utilise (section~\ref{sec:verif-msx2-sw}).
 
+\section{Enterprise 64/128, mode PIXEL de Nick (jalon~5)}
+\label{sec:api-enterprise}
+
+Un outil qui écrit lui-même des sprites pour le mode PIXEL de Nick dispose
+de trois briques (sections~\ref{sec:mat-enterprise},
+\ref{sec:exp-enterprise} et~\ref{sec:asm-enterprise}) :
+
+\begin{itemize}
+  \item \code{sprite\_hardware::profiles::enterprise} :
+    \code{pixels\_per\_byte(mode\_id: \&str) -> Option<u32>} (8, 4, 2 ou~1,
+    \code{None} hors des quatre modes), \code{nick\_color(code: u32) ->
+    u8} et \code{code\_of\_nick(byte: u8) -> u32} (code éditeur
+    \code{RRRGGGBB} et octet de couleur Nick), \code{fixbias(codes: \&[u32])
+    -> Option<u8>} (FIXBIAS d'une palette de 16~entrées dont les entrées 8
+    à~15 forment un bloc) et \code{MODES: \&[ModeProfile]} ; la règle de
+    palette est \code{model::PaletteRule::NickFixBias} ;
+  \item \code{sprite\_formats::native::enterprise} :
+    \code{encode\_frame(frame: \&Frame, pixels\_per\_byte: u32, t:
+    Transparency) -> Result<Vec<u8>, FormatError>},
+    \code{decode\_frame(bytes: \&[u8], width: u32, height: u32,
+    pixels\_per\_byte: u32) -> Result<Vec<Option<u32>{}>, FormatError>},
+    \code{lpt\_palette(codes: \&[HwColor]) -> [u8; 8]},
+    \code{nick\_byte\_of\_rgba(c: Rgba8) -> Result<u8, FormatError>} et
+    \code{rgba\_of\_nick\_byte(byte: u8) -> Rgba8} ;
+  \item \code{sprite\_formats::asm} : la constante \code{EP\_DRAW\_MASKED:
+    \&str} (source des deux routines), la structure \code{EpExample<'a>},
+    le générateur \code{ep\_example\_com(e: \&EpExample<'\_>) -> String} et
+    la limite \code{EP\_COM\_FRAME\_MAX: usize} (15\,500).
+\end{itemize}
+
+L'extrait suivant a été compilé et exécuté hors dépôt contre le code
+courant (crate temporaire dépendant de \crate{sprite-core},
+\crate{sprite-hardware} et \crate{sprite-formats} par chemin,
+\code{CARGO\_TARGET\_DIR} partagé ; \code{cargo clippy -{}- -D warnings}
+et \code{cargo fmt -{}-check} sans remarque) ; il reprend le vecteur
+16~couleurs de \code{reference\_vectors} et le bloc FIXBIAS~9 de
+\code{enterprise\_fixbias\_block}.
+
+\begin{lstlisting}[language=Rust,caption={[Sprite Enterprise en mode PIXEL]Données
+  \code{ep-linear}, adresse Nick, couleurs et bloc FIXBIAS d'un sprite
+  Enterprise en 16~couleurs (extrait vérifié par compilation et exécution
+  hors dépôt).},label={lst:ep-api}]
+use sprite_core::{Frame, HwColor, Ink, Point, Rgba8, Size, Transparency};
+use sprite_formats::asm::{EP_COM_FRAME_MAX, EpExample, ep_example_com};
+use sprite_formats::find_exporter;
+use sprite_formats::native::enterprise::{
+    decode_frame, encode_frame, lpt_palette, nick_byte_of_rgba, rgba_of_nick_byte,
+};
+use sprite_hardware::profiles::enterprise::{code_of_nick, fixbias, nick_color, pixels_per_byte};
+
+/// Données `ep-linear` d'une frame et adresse Nick de son coin supérieur
+/// gauche en (x, y) ; `None` hors des modes PIXEL ou pour une frame non
+/// encodable.
+pub fn ep_sprite(mode: &str, frame: &Frame, x: u32, y: u32) -> Option<(Vec<u8>, u32)> {
+    let ppb = pixels_per_byte(mode)?;
+    let bytes = encode_frame(frame, ppb, Transparency::Mask).ok()?;
+    Some((bytes, y * 80 + x / ppb))
+}
+
+fn main() {
+    let mut f = Frame::new(Size::new(2, 1), 0).expect("taille valide");
+    f.ensure_mask();
+    for (x, v) in [Some(5), None].into_iter().enumerate() {
+        let ink = v.map_or(Ink::Erase, Ink::Color);
+        f.paint(Point::new(x as i32, 0), ink, Transparency::Mask);
+    }
+    let (bytes, addr) = ep_sprite("sw-pixel16", &f, 40, 100).expect("PIXEL 16 couleurs");
+    assert_eq!(bytes, [0x55, 0xA0]);
+    assert_eq!(addr, 100 * 80 + 20);
+    assert_eq!(
+        decode_frame(&bytes, 2, 1, 2).expect("longueur cohérente"),
+        [Some(5), None]
+    );
+    assert_eq!(ep_sprite("sw-attr", &f, 0, 0), None);
+
+    // Couleurs : code éditeur RRRGGGBB et octet Nick G0 R0 B0 G1 R1 B1 G2 R2.
+    assert_eq!(nick_color(7 << 5), 0x49);
+    assert_eq!(code_of_nick(0x92), 7 << 2);
+    assert_eq!(nick_byte_of_rgba(Rgba8::rgb(0, 0, 255)).ok(), Some(0x24));
+    assert_eq!(rgba_of_nick_byte(0x49), Rgba8::rgb(255, 0, 0));
+
+    // Palette de 16 entrées : 0–7 libres, 8–15 = bloc FIXBIAS 9 (&48–&4F).
+    let mut codes: Vec<u32> = (0..8).map(|i| code_of_nick(i * 31)).collect();
+    codes.extend((0..8).map(|n| code_of_nick(9 << 3 | n)));
+    assert_eq!(fixbias(&codes), Some(9));
+    let hw: Vec<HwColor> = codes.iter().map(|&c| HwColor(c)).collect();
+    assert_eq!(lpt_palette(&hw)[1], 31);
+
+    let com = ep_example_com(&EpExample {
+        data: "sprite.eps",
+        palette: "sprite.pal",
+        com: "demo.com",
+        colour_mode: 2,
+        fixbias: 9,
+        fill: 0x00,
+        width_bytes: 1,
+        height: 1,
+        positions: &[(100, 20)],
+    });
+    assert!(com.contains("ASSERT $ <= 0x3F00"));
+    assert!(bytes.len() <= EP_COM_FRAME_MAX);
+    let asm = find_exporter("ep-asm").expect("exporteur enregistré");
+    assert!(asm.supports("enterprise", "sw-pixel256"));
+    assert!(!asm.supports("msx2", "sw-screen8"));
+}
+\end{lstlisting}
+
+Les assertions passent. Le source renvoyé par \code{ep\_example\_com}
+inclut \code{data} et \code{palette} par \code{INCBIN} : ces fichiers
+doivent se trouver dans le répertoire d'assemblage, et le source des
+routines y est déjà recopié (pas d'\code{INCLUDE}). En 16~couleurs, la
+valeur à passer dans \code{EpExample::fixbias} est celle que renvoie
+\code{fixbias} pour la palette du sprite ; c'est ce que font
+\code{ep-asm} et \crate{sprite-verify}. \code{status\_for("enterprise",
+"sw-pixel16")} vaut \code{EmulatorVerified} pour les deux exporteurs.
+
+Côté \crate{sprite-verify}, binaire et non bibliothèque, le module
+\code{enterprise} n'exporte que \code{run() -> Result<Outcome, String>} ;
+ses fonctions privées (\code{prepare\_roms}, \code{test\_project},
+\code{run\_mode}, \code{mame\_rgb}) sont décrites
+section~\ref{sec:verif-enterprise}.
+
 \section{Conversion par l'API}
 
 \begin{lstlisting}[language=Rust,caption={Conversion vers le Spectrum avec
@@ -582,7 +728,7 @@ d'erreur, préfixé \enquote{erreur :}).
   \code{new} & \code{--machine --mode [--size LxH] [--name] sortie} & \code{find\_mode}, \code{is\_editable}, \code{size\_rule.accepts} (taille refusée si non permise par le mode), \code{default\_palette}, \code{default\_fill}, \code{Project::new}, \code{save\_project} \\
   \code{info} & \code{projet} & \code{load\_project}, \code{Project::sprites}, \code{Project::scenes} (nom, taille, nombre de placements) \\
   \code{validate} & \code{projet} & \code{validate\_project}, \code{Location::describe} \\
-  \code{export} & \code{projet --format ID --out DIR [--sprite planche:index]} & \code{run\_export}, \code{write\_outputs} ; \code{ID} parmi les 41 exporteurs (liste : \code{sprite-cli exporters}), dont \code{zx-asm} et \code{code-c|code-rust|code-python} \\
+  \code{export} & \code{projet --format ID --out DIR [--sprite planche:index]} & \code{run\_export}, \code{write\_outputs} ; \code{ID} parmi les 43 exporteurs (liste : \code{sprite-cli exporters}), dont \code{zx-asm} et \code{code-c|code-rust|code-python} \\
   \code{convert} & \code{projet --machine --mode [--repair] sortie} & \code{convert\_project}, \code{save\_project} \\
   \code{import-png} & \code{png --machine --mode [--cell LxH] [--rebuild-palette] sortie} & \code{import\_png}, \code{validate\_project}, \code{save\_project} \\
   \code{matrix} & \code{[--format markdown|latex] [--output FICHIER]} & \code{matrix::markdown}, \code{matrix::latex} \\
@@ -637,7 +783,9 @@ citées au chapitre~\ref{chap:materiel} ; les extraits des jalons
 précédents n'ont pas été recompilés à cette occasion. L'extrait des modes
 bitmap du MSX2 (listing~\ref{lst:msx2-bitmap-api}) a été compilé et exécuté
 le même jour dans un crate de même structure (sans \crate{sprite-render} ni
-\code{serde\_json}), puis vérifié par \code{cargo clippy -{}- -D warnings}. Les octets complets
+\code{serde\_json}), puis vérifié par \code{cargo clippy -{}- -D warnings} ;
+de même pour l'extrait de l'Enterprise (listing~\ref{lst:ep-api}), vérifié
+en outre par \code{cargo fmt -{}-check}. Les octets complets
 des paires attachées Amiga cités au chapitre~\ref{chap:exports} ont été
 produits dans le même crate, dont voici le manifeste :
 

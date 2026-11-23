@@ -1,0 +1,85 @@
+% Octets du mode PIXEL de Nick (Enterprise 64/128) : codage des pixels en
+% 2, 4 et 16 couleurs, octet de couleur (256 couleurs, COL0-COL7, FIXBIAS)
+% et couples (masque, donnée) du format ep-linear
+% (crates/sprite-formats/src/native/enterprise.rs,
+%  crates/sprite-hardware/src/profiles/enterprise.rs, référence [enterprise-nick]).
+%
+% Valeurs RÉELLES : vecteurs du test native::enterprise::tests::reference_vectors :
+%   2 c.   : pixels 1, 0, transparent, 1, 0, 0, 0, 1 -> 20 91
+%   4 c.   : pixels 0, 1, 2, 3                       -> 00 53
+%   16 c.  : pixels 5, 10 -> 00 A5 ; pixels 5, transparent -> 55 A0
+%   256 c. : rouge vif, transparent                  -> 00 49  FF 00
+% et de profiles::enterprise::tests::nick_color_bits (rouge vif = &49).
+% Masque : bits à 1 = pixel transparent ; donnée d'un pixel transparent = 0.
+\begin{tikzpicture}[font=\footnotesize\sffamily,x=1cm,y=0.9cm]
+  \colorlet{pa}{orange!35}
+  \colorlet{pb}{cyan!30}
+  \colorlet{pc}{green!30}
+  \colorlet{pd}{magenta!25}
+  \colorlet{gg}{green!35}
+  \colorlet{rr}{red!30}
+  \colorlet{bb}{blue!25}
+  % #1 y, #2 titre, #3 liste libellé/couleur (8 bits, bit 7 en tête)
+  \newcommand{\octet}[3]{%
+    \node[anchor=west,font=\small\sffamily\bfseries] at (0,#1+1.35) {#2};
+    \foreach \lab/\col [count=\i from 0] in {#3} {
+      \pgfmathtruncatemacro{\bit}{7-\i}
+      \fill[\col] (\i,#1) rectangle ++(1,0.8);
+      \draw (\i,#1) rectangle ++(1,0.8);
+      \node at (\i+0.5,#1+0.4) {\lab};
+      \node[font=\scriptsize] at (\i+0.5,#1+1.0) {bit \bit};
+    }
+  }
+  % #1 y, #2 liste masque/donnée
+  \newcommand{\couples}[2]{%
+    \foreach \m/\d [count=\i from 0] in {#2} {
+      \node[draw,fill=blue!8,minimum width=0.62cm,minimum height=0.42cm,
+            inner sep=0pt,font=\scriptsize\ttfamily] at (1.4*\i+0.31,#1) {\m};
+      \node[draw,fill=orange!12,minimum width=0.62cm,minimum height=0.42cm,
+            inner sep=0pt,font=\scriptsize\ttfamily] at (1.4*\i+0.93,#1) {\d};
+    }
+  }
+  % --- 2 couleurs -------------------------------------------------------------
+  \octet{9.0}{2 couleurs (640×256) : 8 pixels par octet (index 0--1)}
+    {P0/pa,P1/pb,P2/pa,P3/pb,P4/pa,P5/pb,P6/pa,P7/pb}
+  \node[anchor=west,align=left] at (8.4,9.55) {P$k$ = pixel $k$ (pixel 0 à gauche,\\
+    bit 7).};
+  \node[anchor=west] at (8.4,8.75) {pixels \texttt{1}, \texttt{0}, transparent, \texttt{1}, \texttt{0}, \texttt{0}, \texttt{0}, \texttt{1} :};
+  \begin{scope}[shift={(8.4,8.15)}]\couples{0}{20/91}\end{scope}
+  % --- 4 couleurs -------------------------------------------------------------
+  \octet{6.2}{4 couleurs (320×256) : 4 pixels par octet (index 0--3)}
+    {P0.0/pa,P1.0/pb,P2.0/pc,P3.0/pd,P0.1/pa,P1.1/pb,P2.1/pc,P3.1/pd}
+  \node[anchor=west,align=left] at (8.4,6.75) {P$k$.$b$ = bit $b$ de l'index du pixel $k$\\
+    (comme le mode 1 du CPC).};
+  \node[anchor=west] at (8.4,5.95) {pixels \texttt{0}, \texttt{1}, \texttt{2}, \texttt{3} :};
+  \begin{scope}[shift={(8.4,5.35)}]\couples{0}{00/53}\end{scope}
+  % --- 16 couleurs ------------------------------------------------------------
+  \octet{3.4}{16 couleurs (160×256) : 2 pixels par octet (index 0--15)}
+    {G0/pa,D0/pb,G2/pa,D2/pb,G1/pa,D1/pb,G3/pa,D3/pb}
+  \node[anchor=west,align=left] at (8.4,3.95) {G = pixel de gauche, D = de droite ;\\
+    chiffre = bit de l'index (comme le mode 0 du CPC).};
+  \node[anchor=west] at (8.4,3.15) {pixels \texttt{5}, \texttt{10} puis \texttt{5}, transparent :};
+  \begin{scope}[shift={(8.4,2.55)}]\couples{0}{00/A5,55/A0}\end{scope}
+  % --- Octet de couleur -------------------------------------------------------
+  \octet{0.6}{Octet de couleur Nick (256 couleurs, COL0--COL7, bloc FIXBIAS)}
+    {G0/gg,R0/rr,B0/bb,G1/gg,R1/rr,B1/bb,G2/gg,R2/rr}
+  \draw[decorate,decoration={brace,amplitude=4pt,mirror}] (0.05,0.5) -- (4.95,0.5)
+    node[midway,below=4pt,font=\scriptsize\sffamily,align=center] {FIXBIAS (0--31) pour les entrées 8--15\\
+    = bits de poids faible de R, V, B};
+  \draw[decorate,decoration={brace,amplitude=4pt,mirror}] (5.05,0.5) -- (7.95,0.5)
+    node[midway,below=4pt,font=\scriptsize\sffamily,align=center] {$n$ = entrée $8+n$\\
+    = bits de poids fort};
+  \node[anchor=west,align=left] at (8.4,1.15) {R et V sur 3 bits (0--7), B sur 2 bits (0--3) ;\\
+    indice 2 = poids fort. Rouge vif $(7,0,0)$ : \texttt{\&49}.};
+  \node[anchor=west] at (8.4,0.35) {256 couleurs : rouge vif, transparent :};
+  \begin{scope}[shift={(8.4,-0.25)}]\couples{0}{00/49,FF/00}\end{scope}
+  % --- Légende ----------------------------------------------------------------
+  \node[draw,rounded corners,align=left,anchor=north west,text width=15.6cm]
+    at (0,-1.35) {Fichier \fichier{.eps} : pour chaque octet couvert par le
+      sprite, un octet de \textcolor{blue!60!black}{masque} (bits à 1 = pixel
+      transparent) puis un octet de \textcolor{orange!60!black}{donnée} codé
+      comme ci-dessus.\\
+      Affichage : \texttt{écran = (écran AND masque) OR donnée} ; adresse Nick
+      de l'octet : $y \times 80 + x / p$, avec $p$ = 8, 4, 2 ou 1 pixel(s) par
+      octet.};
+\end{tikzpicture}

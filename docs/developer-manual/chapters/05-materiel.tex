@@ -59,7 +59,9 @@ par une référence listée dans \fichier{docs/hardware/verification.md}
     \code{Free} (entrées libres choisies dans la palette physique),
     \code{Fixed(codes)} (palette imposée, ex. Spectrum) ou \code{Roles(roles)}
     (une entrée par rôle \code{SlotRole::\{Transparent, Shared, PerSprite\}},
-    ex. sprites matériels C64/MSX) ;
+    ex. sprites matériels C64/MSX) ou, depuis le jalon~5,
+    \code{NickFixBias} (Enterprise en 16~couleurs : entrées 0 à~7 libres,
+    entrées 8 à~15 liées en un bloc FIXBIAS, section~\ref{sec:mat-enterprise}) ;
   \item[\code{ColorModel::Direct \{r\_bits, g\_bits, b\_bits, alpha\}}] les
     pixels sont des \code{0xRRGGBBAA} dont chaque composante doit être
     représentable sur le nombre de bits indiqué.
@@ -75,20 +77,25 @@ proche). Les valeurs RGB des palettes fixes sont des approximations documentées
 (Pepto pour le VIC-II, 0xD7/0xFF pour le Spectrum, niveaux 0/0x80/0xFF pour le
 CPC) ; elles n'ont aucun effet sur les exports.
 
-Le jalon~5 n'a ajouté \emph{aucun} type de palette ni de modèle de couleur :
-les nouvelles machines se décrivent avec les variantes existantes.
+Le jalon~5 n'a ajouté ni type de palette physique ni modèle de couleur, et
+une seule règle de palette, \code{PaletteRule::NickFixBias} (Enterprise,
+ADR-034) : les autres machines se décrivent avec les variantes existantes.
 \code{PhysicalPalette::Rgb} sert avec 6~bits par composante (DAC du VGA et
 Videl du Falcon, code \code{r <{}< 12 | g <{}< 6 | b}, 262\,144 couleurs),
 4~bits (VIDC1 de l'Archimedes et modes en bitplans de l'Amiga OCS,
 \code{r <{}< 8 | g <{}< 4 | b}) et 8~bits (mode 256 couleurs de l'AGA,
-\code{0xRRGGBB}) ; \code{PhysicalPalette::Fixed} décrit les 256 couleurs
+\code{0xRRGGBB}) ; avec 3, 3 et 2~bits, elle donne les 256 couleurs de
+l'Enterprise (code \code{r <{}< 5 | g <{}< 2 | b}, \enquote{RRRGGGBB}) ;
+\code{PhysicalPalette::Fixed} décrit les 256 couleurs
 fixes du mode~13 de l'Archimedes, calculées à la compilation
 (\code{archimedes::MODE13\_PALETTE}, section~\ref{sec:mat-archimedes}).
 \code{ColorModel::Direct} quitte le seul PC moderne : couleur vraie RGB~565
 du Falcon (\code{atari-falcon/sw-tc}) et couleur 5-5-5 du SCREEN~12 du
 MSX2+, qui n'est \emph{pas} libre puisque la contrainte
 \code{Constraint::YjkGroups} limite les couleurs de chaque groupe de
-4~pixels (ADR-029, section~\ref{sec:mat-msx2plus}).
+4~pixels (ADR-029, section~\ref{sec:mat-msx2plus}) ; s'y ajoutent les
+couleurs 3-3-2 de SCREEN~8 du MSX2 (ADR-033) et du mode 256~couleurs de
+l'Enterprise (ADR-034), dont l'octet d'écran \emph{est} la couleur.
 
 \subsection{Taille, contraintes et limites}
 
@@ -198,20 +205,24 @@ l'Amiga OCS/ECS, puis Atari ST \code{atari-st} et STE \code{atari-ste} en fin
 de tableau ; modes du jalon~4 : tableau~\ref{tab:modes-j4}). Le jalon~5 y
 insère PC MCGA/VGA \code{pc-vga} juste après le PC moderne, Thomson TO9
 \code{thomson-to9} après le TO8, MSX2+ \code{msx2plus} et MSX turbo~R
-\code{msx-turbo-r} après le MSX2, Acorn Archimedes \code{archimedes} après
+\code{msx-turbo-r} après le MSX2, Enterprise 64/128 \code{enterprise}
+(famille \enquote{Enterprise / Elan}, modèles Enterprise~64 et~128,
+auparavant seulement prévue) puis Acorn Archimedes \code{archimedes} après
 l'Amiga AGA et Atari Falcon~030 \code{atari-falcon} en fin de tableau ; il
 ajoute aussi des modes aux machines \code{sam-coupe} (MODE~1 à~3),
 \code{amiga-ocs} et \code{amiga-aga} (modes logiciels en bitplans) et
 \code{cpc-plus} (modes logiciels 0, 1 et~2, placés après les trois modes
 de sprites ASIC) et \code{msx2} (modes bitmap SCREEN~5 à~8, placés après
 le mode de sprites matériels). Le
-tableau compte désormais \textbf{24~machines et 61~modes} (décompte de
-\code{sprite-cli profiles} du 23~novembre 2026), le mode
+tableau compte désormais \textbf{25~machines et 65~modes} (décompte de
+\code{sprite-cli profiles} du 23~novembre 2026, après l'ajout des quatre
+modes PIXEL de l'Enterprise), le mode
 \code{sw-yjk} étant compté pour le MSX2+ et pour le turbo~R
 (tableau~\ref{tab:modes-j5}) ;
 \code{machines()} y ajoute, une
 seule fois (\code{OnceLock}), les familles \emph{prévues} de
-\code{profiles::planned::MACHINES}, transformées en \code{MachineProfile} sans
+\code{profiles::planned::MACHINES} (depuis l'Enterprise, la seule DAI),
+transformées en \code{MachineProfile} sans
 mode (\code{modes: \&[]}) avec leurs \code{PlannedMode}. L'ordre du catalogue est
 celui de l'interface. \code{find\_machine(id)} et
 \code{find\_mode(machine, mode)} effectuent les recherches ; un projet visant une
@@ -292,7 +303,8 @@ machine prévue est donc rejeté par le validateur avec
   \caption[Modes implémentés au jalon~5]{Modes implémentés au jalon~5
     (\fichier{profiles/vga.rs}, \fichier{thomson.rs}, \fichier{atari.rs},
     \fichier{sam.rs}, \fichier{archimedes.rs}, \fichier{msx2plus.rs},
-    \fichier{amiga.rs}, \fichier{cpcplus.rs}, \fichier{msx2.rs} ;
+    \fichier{amiga.rs}, \fichier{cpcplus.rs}, \fichier{msx2.rs},
+    \fichier{enterprise.rs} ;
     \code{falcon} = \code{atari-falcon}, \code{arc} = \code{archimedes},
     \code{th-to9} = \code{thomson-to9}, \code{aga} = \code{amiga-aga}). Tous
     sont des sprites \emph{logiciels} (\code{SpriteKind::Software},
@@ -324,14 +336,20 @@ machine prévue est donc rejeté par le validateur avec
     \code{msx2/sw-screen6} & 4 \code{Free} / 512 & \code{Mask} & \code{Aligned} 4, 512×212 & Graphic~5 ; pixel 1:2 ; grille 4×8 ; 128 octets par ligne \\
     \code{msx2/sw-screen7} & 16 \code{Free} / 512 & \code{Mask} & \code{Aligned} 2, 512×212 & Graphic~6 ; pixel 1:2 ; grille 2×8 ; 256 octets par ligne \\
     \code{msx2/sw-screen8} & direct 3-3-2 & \code{Mask} & \code{Any} 256×212 & Graphic~7 ; octet \texttt{GGGRRRBB} ; grille 8×8 \\
+    \code{enterprise/sw-pixel2} & 2 \code{Free} / 256 & \code{Mask} & \code{Aligned} 8, 640×256 & Nick PIXEL ; pixel 1:2 ; grille 8×8 ; 80 octets par ligne \\
+    \code{enterprise/sw-pixel4} & 4 \code{Free} / 256 & \code{Mask} & \code{Aligned} 4, 320×256 & grille 4×8 ; idem \\
+    \code{enterprise/sw-pixel16} & 16 \code{NickFixBias} / 256 & \code{Mask} & \code{Aligned} 2, 160×256 & pixel 2:1 ; grille 2×8 ; entrées 8--15 = bloc FIXBIAS \\
+    \code{enterprise/sw-pixel256} & direct 3-3-2 & \code{Mask} & \code{Any} 80×256 & pixel 4:1 ; grille 8×8 ; octet de couleur Nick \\
     \bottomrule
   \end{tabularx}
 \end{table}
 
 Tous ces modes sont au niveau \code{NativeExport}. Les codes matériels des
 palettes \code{PhysicalPalette::Rgb} suivent la formule générale :
-\code{r <{}< 6 | g <{}< 3 | b} pour le V9938 (MSX2, 512 couleurs) et
-\code{r <{}< 8 | g <{}< 4 | b} pour l'ASIC du CPC Plus et l'Amiga (4096 couleurs).
+\code{r <{}< 6 | g <{}< 3 | b} pour le V9938 (MSX2, 512 couleurs),
+\code{r <{}< 8 | g <{}< 4 | b} pour l'ASIC du CPC Plus et l'Amiga (4096 couleurs)
+et \code{r <{}< 5 | g <{}< 2 | b} pour Nick (Enterprise, 256 couleurs, converti
+en octet de couleur Nick par l'encodeur).
 Le CPC Plus a un rôle \code{Transparent} suivi de 15 rôles \code{Shared} (les
 15 couleurs sont partagées par les 16 sprites) ; l'Amiga a
 \code{[Transparent, Shared, Shared, Shared]} (trois registres partagés par une
@@ -698,15 +716,19 @@ dans \fichier{verification.md} et appliquée dans le profil et l'encodeur.
 \subsection{Vue d'ensemble des ajouts du jalon~5}
 \label{sec:mat-j5}
 
-Le jalon~5 ajoute six machines au catalogue et des modes à cinq machines
+Le jalon~5 ajoute sept machines au catalogue (la septième, l'Enterprise
+64/128, était jusque-là une famille prévue) et des modes à cinq machines
 existantes (SAM Coupé, Amiga OCS/ECS et AGA, CPC Plus, MSX2), tous en sprites
 \emph{logiciels} masqués
-(tableau~\ref{tab:modes-j5}). Deux règles seulement n'étaient pas
-exprimables avec les types existants et ont reçu une variante de
+(tableau~\ref{tab:modes-j5}). Trois règles seulement n'étaient pas
+exprimables avec les types existants. Deux ont reçu une variante de
 \code{Constraint} : la moitié de CLUT des attributs du SAM Coupé
 (\code{BrightHalves}, ADR-027) et les groupes YJK du V9958
 (\code{YjkGroups}, ADR-029), ce dernier accompagné du module
-\code{sprite\_hardware::yjk}. Tout le reste (DAC 18~bits, couleur vraie,
+\code{sprite\_hardware::yjk}. La troisième, le bloc FIXBIAS des couleurs
+8 à~15 de l'Enterprise en 16~couleurs, porte sur la palette et non sur
+des blocs de pixels : elle a reçu une variante de \code{PaletteRule},
+\code{NickFixBias} (ADR-034, section~\ref{sec:mat-enterprise}). Tout le reste (DAC 18~bits, couleur vraie,
 palette fixe calculée, bitplans) se décrit avec les variantes existantes de
 \code{PhysicalPalette} et \code{ColorModel}. Deux machines \emph{réutilisent}
 les modes d'une autre : le TO9 (premier mode du TO8) et le MSX turbo~R (modes
@@ -715,7 +737,8 @@ CPC Plus, eux, ont leurs propres \code{ModeProfile} mais réutilisent la
 géométrie, le codage des octets et les exporteurs du CPC (ADR-032). Les
 modes bitmap du MSX2 (SCREEN~5 à~8, ADR-033) n'ajoutent aucune variante :
 SCREEN~5 à~7 sont indexés, SCREEN~8 se décrit en \code{ColorModel::Direct}
-3-3-2 comme la couleur vraie du Falcon. La
+3-3-2 comme la couleur vraie du Falcon ; le mode 256~couleurs de
+l'Enterprise est décrit de la même façon. La
 figure~\ref{fig:jalon5-classes} rassemble les éléments publics ajoutés et
 leurs liens avec \crate{sprite-formats}.
 
@@ -726,9 +749,9 @@ leurs liens avec \crate{sprite-formats}.
     ajoutés au jalon~5 dans le modèle et le moteur de profils
     (\fichier{model.rs}, \fichier{validate.rs}, \fichier{repair.rs},
     \fichier{yjk.rs}, \fichier{catalog.rs},
-    \fichier{profiles/\{vga,thomson,atari,sam,archimedes,msx2plus,amiga,cpcplus,msx2\}.rs})
+    \fichier{profiles/\{vga, thomson, atari, sam, archimedes, msx2plus, amiga, cpcplus, msx2, enterprise\}.rs})
     et leurs liens avec \crate{sprite-formats} (\fichier{native/msx2plus.rs},
-    \fichier{export.rs}).}
+    \fichier{native/enterprise.rs}, \fichier{export.rs}).}
   \label{fig:jalon5-classes}
 \end{figure}
 
@@ -1305,6 +1328,211 @@ MSX1 restent prévus}. Les modes bitmap du V9958 (MSX2+, turbo~R), qui
 existent aussi, ne sont pas ouverts sur ces machines. Vérification dans
 openMSX : section~\ref{sec:verif-msx2-sw}.
 
+\subsection{Enterprise 64/128 : mode PIXEL de Nick (jalon~5)}
+\label{sec:mat-enterprise}
+
+L'Enterprise (famille \enquote{Enterprise / Elan}, modèles Enterprise~64
+et~128) était une famille prévue jusqu'au jalon~5 ; le profil
+\code{enterprise} (\fichier{profiles/enterprise.rs}) ouvre son mode
+PIXEL en sprites \emph{logiciels} masqués (référence
+\code{[enterprise-nick]} \cite{ep-nick-guide,ep-dave,ep-mame-nick},
+ADR-034). La puce vidéo Nick n'a pas de mode écran fixe : elle affiche ce
+que décrit une \textbf{table de paramètres de lignes} (LPT), suite de
+blocs de 16~octets dont chacun décrit une bande de lignes (nombre de
+lignes, octet de mode, marges, adresses des données, huit couleurs
+COL0--COL7). Le profil retient \emph{un} écran, celui que construit le
+programme d'exemple (section~\ref{sec:asm-enterprise}) : 256~lignes en mode
+PIXEL avec VRES, marges gauche~11 et droite~51, soit 40~créneaux de
+2~octets, donc \textbf{80~octets par ligne} ; l'image occupe les adresses
+Nick \hex{\&0000--\&4FFF} et l'octet qui contient le pixel $(x, y)$ est à
+l'adresse Nick $y \times 80 + x / \mathit{pixels\_par\_octet}$. Les quatre
+profondeurs du mode PIXEL donnent quatre modes
+(tableau~\ref{tab:ep-modes}).
+
+\begin{table}[htbp]
+  \centering
+  \caption[Modes PIXEL de l'Enterprise]{Modes de l'Enterprise
+    (\fichier{profiles/enterprise.rs} ; \code{pixels\_per\_byte} donne la
+    deuxième colonne ; MB est l'octet de mode de l'entrée de LPT,
+    \code{couleurs <{}< 5 | \&12}, écrit par \code{ep\_example\_com} ;
+    taille = taille par défaut d'un sprite).}
+  \label{tab:ep-modes}
+  \footnotesize
+  \begin{tabularx}{\linewidth}{@{}llll>{\raggedright\arraybackslash}Xll@{}}
+    \toprule
+    Mode & Px/octet & Écran & Ratio & Couleurs & MB & Taille \\
+    \midrule
+    \code{sw-pixel2} & 8 & 640×256 & 1:2 & 2 parmi 256 (\code{Free}) : COL0, COL1 & \hex{\&12} & 32×16 \\
+    \code{sw-pixel4} & 4 & 320×256 & 1:1 & 4 parmi 256 (\code{Free}) : COL0--COL3 & \hex{\&32} & 16×16 \\
+    \code{sw-pixel16} & 2 & 160×256 & 2:1 & 16 parmi 256 (\code{NickFixBias}) & \hex{\&52} & 16×16 \\
+    \code{sw-pixel256} & 1 & 80×256 & 4:1 & directe 3-3-2 (\code{Direct}) & \hex{\&72} & 8×16 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Palette physique et code de l'éditeur.} La constante privée
+\code{RGB332} = \code{PhysicalPalette::Rgb \{r\_bits: 3, g\_bits: 3,
+b\_bits: 2\}} décrit les 256 couleurs de Nick ; le code matériel stocké
+dans le projet est donc \code{r <{}< 5 | g <{}< 2 | b} (\enquote{RRRGGGBB},
+\code{const fn} privée \code{rgb(r, g, b)}), comme toute palette
+\code{Rgb}. Ce n'est \emph{pas} l'octet que lit Nick : un octet de couleur
+Nick vaut, du bit~7 au bit~0, \texttt{G0 R0 B0 G1 R1 B1 G2 R2}, où
+l'indice~2 est le poids fort (rouge et vert sur 3~bits, bleu sur~2) ;
+autrement dit $R = 4 b_0 + 2 b_3 + b_6$, $V = 4 b_1 + 2 b_4 + b_7$, $B = 2
+b_2 + b_5$ (figure~\ref{fig:ep-pixel}). La permutation reste confinée au
+profil et à l'encodeur (ADR-034) : \code{nick\_color(code: u32) -> u8}
+donne l'octet Nick d'un code éditeur, \code{code\_of\_nick(byte: u8) ->
+u32} l'inverse. Le test \code{nick\_color\_bits} vérifie le rouge vif
+(\hex{\&49}), le vert vif (\hex{\&92}), le bleu vif (\hex{\&24}), le rouge
+de poids fort seul $(4, 0, 0)$ (\hex{\&01}) et l'aller-retour
+\code{nick\_color(code\_of\_nick(b)) = b} pour les 256~octets.
+
+\paragraph{Constructeur des modes indexés.} La \code{const fn} privée
+\code{pixel\_mode(id, name, pixels\_per\_byte, rule, notes)} produit les
+trois modes indexés : largeur $80 \times \mathit{pixels\_per\_byte}$,
+nombre d'entrées \code{1 <{}< (8 / pixels\_per\_byte)} (2, 4 ou 16),
+\code{SpriteKind::Software}, écran de largeur×256, ratio
+\code{PixelAspect::TALL} pour 8~pixels par octet, \code{SQUARE} pour~4,
+\code{WIDE} sinon, \code{ColorModel::Indexed \{physical: RGB332,
+max\_entries, rule\}}, \code{Transparency::Mask} (aucun index
+transparent), \code{SizeRule::Aligned \{width\_multiple:
+pixels\_per\_byte, max: écran\}}, grille \code{pixels\_per\_byte}×8, aucune
+contrainte, \code{limits: None}, taille par défaut 32×16 pour l'écran de
+640~pixels et 16×16 sinon, palette par défaut
+\code{DEFAULT\_16.split\_at(entrées).0}, niveau \code{NativeExport} et
+\code{references: ["enterprise-nick"]}. \code{sw-pixel2} et
+\code{sw-pixel4} ont la règle \code{PaletteRule::Free}, \code{sw-pixel16}
+la règle \code{PaletteRule::NickFixBias}. \code{sw-pixel256} est écrit à
+la main : \code{ColorModel::Direct \{r\_bits: 3, g\_bits: 3, b\_bits: 2,
+alpha: false\}}, \code{PixelAspect \{x: 4, y: 1\}}, \code{SizeRule::Any
+\{max: 80×256\}}, taille par défaut 8×16, grille 8×8,
+\code{default\_palette: \&[]}. Comme SCREEN~8 du MSX2 (ADR-033), le dessin
+garde des couleurs RGB, la validation du mode direct refuse
+(\code{frame.quantization}) une composante hors des niveaux 3-3-2, et
+l'encodeur refuse de même une couleur non représentable.
+
+\paragraph{Palette par défaut.} \code{DEFAULT\_16} contient noir, blanc,
+rouge, vert, bleu, jaune, cyan et magenta (niveaux extrêmes), puis le bloc
+FIXBIAS~0 : $(0, 0, 0)$, $(4, 0, 0)$, $(0, 4, 0)$, $(4, 4, 0)$, $(0, 0, 2)$,
+$(4, 0, 2)$, $(0, 4, 2)$, $(4, 4, 2)$, dont les octets Nick sont 0 à~7
+(combinaisons des seuls bits de poids fort). Les huit premières entrées
+donnent les octets COL0--COL7 \hex{00 FF 49 92 24 DB B6 6D} (fichier
+\code{.pal} d'un export réel, section~\ref{sec:exp-enterprise}). Ce n'est
+qu'un point de départ.
+
+\paragraph{Règle \code{PaletteRule::NickFixBias}.} En 16~couleurs, Nick
+prend les couleurs 0 à~7 dans l'entrée de LPT (COL0--COL7), mais les
+couleurs 8 à~15 valent $8 \times \mathit{FIXBIAS} + (n - 8)$ en octets de
+couleur, FIXBIAS étant le registre de 5~bits du port \hex{\&80} : un bloc
+de huit couleurs \textbf{commun à tout l'écran}, qui ne diffère que par
+les bits de poids fort de R, V et~B (bits~0 à~2 de l'octet Nick). Cette
+règle porte sur la palette, pas sur des pixels : d'où une variante de
+\code{PaletteRule} plutôt qu'une \code{Constraint} (ADR-034). Trois
+fonctions publiques du profil la servent :
+
+\begin{itemize}
+  \item \code{fixbias(codes: \&[u32]) -> Option<u8>} : FIXBIAS (0--31)
+    d'une palette dont les entrées 8 à~15 forment un bloc valide,
+    \code{None} sinon ; elle lit \code{codes[8..16]} (donc \code{None} pour
+    moins de 16~entrées), prend $\mathit{bias} =
+    \code{nick\_color(codes[8])} \gg 3$ et exige
+    \code{nick\_color(codes[8 + n]) == bias <{}< 3 | n} pour $n = 0..7$ ;
+  \item \code{nick\_color} et \code{code\_of\_nick}, ci-dessus ;
+  \item \code{pixels\_per\_byte(mode\_id: \&str) -> Option<u32>} : 8, 4, 2
+    ou~1 pour les quatre modes, \code{None} pour tout autre identifiant ;
+    c'est la seule source de cette valeur pour les exporteurs
+    (\code{supports}, encodage) et pour \crate{sprite-verify}.
+\end{itemize}
+
+\code{validate\_palette} applique la règle : si la palette a plus de
+8~entrées et que \code{fixbias} renvoie \code{None}, elle produit
+l'erreur \code{palette.fixbias} (tableau~\ref{tab:diag-codes}), localisée
+sur l'entrée~8 de la palette (\code{Location::palette\_entry = Some(8)}),
+avec le message \enquote{\texttt{les entrées 8 à 15 ne forment pas un bloc
+FIXBIAS : en 16 couleurs, Nick les prend dans 8 couleurs consécutives
+(8 × FIXBIAS à 8 × FIXBIAS + 7, octets de couleur), communes à tout
+l'écran}} et la suggestion \enquote{\texttt{choisir pour l'entrée 8 la
+couleur de base du bloc, puis ses 7 variantes (bits de poids fort de R, V,
+B), ou rétablir la palette par défaut}}. Une palette de 8~entrées au plus
+est acceptée ; une palette de 9 à 15~entrées est refusée, puisque
+\code{fixbias} exige les huit entrées du bloc. Le test
+\code{enterprise\_fixbias\_block} (\fichier{validate.rs}) vérifie le cas
+positif (palette par défaut, bloc~0), un second cas positif (bloc
+FIXBIAS~9, octets \hex{\&48} à \hex{\&4F}, entrées obtenues par
+\code{code\_of\_nick}) et le cas négatif (entrée~9 remplacée par le code
+\hex{0xFF}) ; \code{nick\_color\_bits} vérifie \code{fixbias(DEFAULT\_16)
+= Some(0)} et \code{None} quand l'entrée~9 devient blanche. Le test du
+catalogue \code{default\_palettes\_are\_consistent\_with\_modes} a reçu un
+bras \code{NickFixBias} qui exige un bloc valide dans la palette par
+défaut. Le libellé de la règle est \enquote{libres (0–7) + bloc FIXBIAS
+(8–15)} dans la matrice de support (\fichier{matrix.rs}) et \enquote{libre
+(0–7) + bloc FIXBIAS (8–15)} dans le panneau de palette de l'application
+(\fichier{panels.rs}) ; tout \code{match} exhaustif sur \code{PaletteRule}
+écrit hors du crate doit traiter la nouvelle variante.
+
+\paragraph{Conversion.} \code{convert::build\_palette} traite
+\code{NickFixBias} ainsi (section~\ref{sec:conversion}) : la palette part
+de la palette par défaut (16~entrées, bloc FIXBIAS~0 en 8--15), les
+couleurs du dessin source, projetées sur la palette physique, sont
+réduites à huit par \code{median\_cut} et placées dans les entrées 0 à~7
+(projection \code{nearest}) ; au-delà de huit couleurs, la perte
+\enquote{\texttt{palette « \dots{} » : $N$ couleurs réduites à 8 (entrées
+8 à 15 : bloc FIXBIAS par défaut)}} est signalée. Les pixels sont ensuite
+reportés sur l'entrée la plus proche parmi les seize, bloc compris
+(\code{ColorContext::quantize}). Le test
+\code{rgba\_to\_enterprise\_16\_keeps\_a\_fixbias\_block}
+(\fichier{convert.rs}) convertit le projet RGBA de test vers
+\code{enterprise/sw-pixel16} : aucun diagnostic \code{palette.fixbias},
+16~entrées et \code{fixbias} défini.
+
+\paragraph{Mémoire vue par Nick et par le Z80.} Nick lit directement les
+segments de RAM vidéo \hex{\&FC} à \hex{\&FF} (adresse Nick $N$ = segment
+$\hex{\&FC} + N / \hex{\&4000}$), sans la pagination de Dave ; le Z80 ne
+les voit que si un segment est placé dans l'une de ses quatre pages par
+les ports \hex{\&B0} à \hex{\&B3} \cite{ep-dave}. Le port \hex{\&B4}
+commande les interruptions de Dave. Ces règles ne servent qu'à la routine
+et au programme d'exemple (section~\ref{sec:asm-enterprise}) ; le format
+\code{ep-linear} est exprimé en adresses Nick.
+
+\paragraph{Affichage dans l'éditeur.} Les niveaux affichés viennent de
+\code{expand\_level} (linéaires, comme le dit le guide). MAME convertit
+les octets par un réseau de résistances (\code{nick.cpp}) : rouge et vert
+0, 33, 70, 102, 153, 185, 222, 255, bleu 0, 69, 186, 255. L'aperçu de
+l'éditeur est donc une approximation, l'octet exporté est exact
+(\fichier{verification.md}, ligne \enquote{Niveaux affichés}, confiance
+moyenne pour l'affichage seulement).
+
+\paragraph{Désaccords entre sources} (consignés dans
+\fichier{verification.md}, section \code{[enterprise-nick]}). Les bits
+hauts de LM et RM (MSBALT, LSBALT, ALTIND0, ALTIND1) sont décrits de
+façon contradictoire par le guide \cite{ep-nick-guide}, le code de MAME
+\cite{ep-mame-nick} et le tableau de la traduction
+\cite{ep-nick-translation} : les profils et la LPT d'exemple les mettent
+à~0. Le guide nomme une fois les bits de couleur à l'envers mais donne les
+bons poids, que MAME suit ; l'ancienne note de \fichier{verification.md}
+écrivait l'octet \texttt{G2 R2 B1 G1 R1 B0 G0 R0} (mêmes composantes aux
+mêmes positions, indices inversés). La convention retenue, indice~2 = poids
+fort, est celle des poids, confirmée par le prototype et la vérification
+(section~\ref{sec:verif-enterprise}). MAME ignore VRES (le mode ATTRIBUTE
+s'y comporte toujours comme avec VRES~= 0), ne traite que 280~lignes et
+remplace le bloc RELOAD par le premier bloc : la LPT retenue est stable
+dans MAME aux lignes 24 à~279 et correcte pour le matériel, l'image y étant
+décalée d'environ 12~lignes vers le haut sur un téléviseur (hypothèse non
+vérifiée sur matériel). Enfin, le cahier d'inception décrit le mode
+attributs 320×256 \enquote{comme le Spectrum} ; il utilise des cellules
+\textbf{8×1}, pas 8×8 (correction n\textsuperscript{o}~10, consignée, le
+mode n'étant pas implémenté).
+
+\paragraph{Modes prévus.} \code{planned::ENTERPRISE}, rattaché au profil
+(\code{MachineProfile::planned}), garde trois entrées : \enquote{ATTRIBUTE
+(cellules 8×1)} (320×256 en 16~couleurs, avec la correction
+n\textsuperscript{o}~10), \enquote{LPIXEL, entrelacé 640×512} (demi-résolution
+horizontale ; l'entrelacé n'est pas émulé par MAME) et \enquote{Palettes
+par bande de lignes} (chaque entrée de LPT porte ses huit couleurs).
+L'éditeur applique une seule palette par écran. L'entrée de
+\code{planned::MACHINES} qui décrivait l'Enterprise a été supprimée.
+Vérification dans MAME : section~\ref{sec:verif-enterprise}.
+
 \section{Résolution des couleurs : \code{ColorContext}}
 \label{sec:colorcontext}
 
@@ -1392,6 +1620,7 @@ frame et par règle, avec le nombre de pixels et leur rectangle englobant.
   \code{palette.not-physical} & erreur & code absent de la palette physique \\
   \code{palette.fixed} & erreur & palette imposée (\code{PaletteRule::Fixed}) modifiée \\
   \code{palette.roles} & erreur & nombre d'entrées différent du nombre de rôles \\
+  \code{palette.fixbias} & erreur & \code{PaletteRule::NickFixBias} (Enterprise, 16~couleurs) : plus de 8~entrées dont les entrées 8 à~15 ne forment pas un bloc $8 \times \mathit{FIXBIAS} + n$ en octets Nick ; localisé sur l'entrée~8 (jalon~5) \\
   \code{palette.transparent-index} & erreur & index transparent (\code{Transparency::Index}) absent de la palette \\
   \code{sprite.size} & erreur & \code{size\_rule.accepts(size)} faux \\
   \code{sprite.own-color-slot} & avertissement & couleur propre sur un index qui n'est pas \code{PerSprite}, ou mode sans registre individuel \\
@@ -1787,6 +2016,11 @@ Points à connaître :
     canevas est étendu ou rogné en haut à gauche ;
   \item si la cible n'a pas de transparence (\code{Transparency::None}), les
     pixels transparents deviennent la couleur~0 (perte signalée) ;
+  \item vers l'Enterprise en 16~couleurs (\code{PaletteRule::NickFixBias}),
+    seules les entrées 0 à~7 reçoivent les couleurs réduites du dessin ;
+    les entrées 8 à~15 gardent le bloc FIXBIAS~0 de la palette par défaut,
+    si bien que le projet converti n'a pas de \code{palette.fixbias}
+    (section~\ref{sec:mat-enterprise}) ;
   \item la réparation des blocs n'est appliquée que si
     \code{ConversionOptions::repair\_blocks} est vrai et que le mode cible a des
     contraintes ;
@@ -1812,13 +2046,14 @@ jamais appliqués silencieusement}. Les clés entre crochets (\code{[zx-ula]},
 \code{[atari-st]}, \code{[next-sprites]}, \code{[thomson-video]},
 \code{[amiga-aga]}, \code{[oric-hires]}, puis au jalon~5 \code{[pc-vga]},
 \code{[atari-falcon]}, \code{[archimedes-vidc]}, \code{[msx2plus-yjk]},
-\code{[msx-turbo-r]}, \code{[amiga-planar]}\dots) sont
+\code{[msx-turbo-r]}, \code{[amiga-planar]}, \code{[v9938-bitmap]},
+\code{[enterprise-nick]}\dots) sont
 celles du champ \code{references} des profils (exception : la machine
 \code{msx-turbo-r} réutilise les modes du MSX2+, dont le champ cite
 \code{msx2plus-yjk} ; la clé \code{[msx-turbo-r]} n'existe que dans
 \fichier{verification.md}). Date de la passe de
 vérification : 22 novembre 2026 (23 novembre pour le turbo~R, les modes
-logiciels du CPC Plus et les modes bitmap du MSX2) ; méthode :
+logiciels du CPC Plus, les modes bitmap du MSX2 et l'Enterprise) ; méthode :
 recherche documentaire puis tests de
 conformité. La section \enquote{Vérifications en émulateur (jalons 2 à 4)} du
 même fichier, qui couvre aussi le jalon~5 malgré son titre, consigne les
@@ -1873,15 +2108,18 @@ Falcon), CSpect, dcmoto, Oricutron et, au jalon~5, DOSBox et MAME ;
     \code{msx-turbo-r} & configurations d'openMSX~19.1 \cite{openmsx} (\fichier{Panasonic\_FS-A1ST.xml}, \fichier{Panasonic\_FS-A1GT.xml} : V9958, 128~Kio) ; accès au VDP depuis le R800 : \emph{hypothèse} non vérifiée \\
     \code{amiga-planar} & Amiga Hardware Reference Manual \cite{amiga-hrm} (Playfield, Copper), spécification AA \cite{aga-spec}, EA IFF~85 et ILBM \cite{amiga-ilbm} ; vérifié dans FS-UAE~3.0.3 \cite{fsuae}, IFF relu par \code{ilbmtoppm} (Netpbm) \cite{amiga-netpbm} \\
     \code{cpc-asic} (logiciel) & Arnold V Specs Revised \cite{arnold-v} (registres de couleur \hex{\&6400--\&643F}) et sources du CPC \cite{cpcwiki-display,cpcwiki-palette} pour l'écran ; vérifié dans cpcec \cite{cpcec} \code{-m3} avec des encres hors des 27~couleurs du CPC \\
+    \code{enterprise-nick} & Nick Chip Programmers Guide \cite{ep-nick-guide} (LPT, octet de mode, pixels, couleurs, FIXBIAS), documentation de Dave \cite{ep-dave} (pagination, interruptions), spécification d'EXOS~2.1 \cite{ep-exos} (application de type~5), code de MAME~0.264 \cite{ep-mame-nick} (\fichier{nick.cpp}, \fichier{ep64.cpp}, \fichier{dave.cpp}), traduction de la documentation de Nick \cite{ep-nick-translation} (moins fiable) ; désaccords consignés ; vérifié dans MAME~0.264 (\code{ep128}) par comparaison exacte des couleurs \\
     \code{v9938-bitmap} & V9938 Technical Data Book \cite{grauw-v9938} (registres de mode, accès à la VRAM par R\#14 et le port \hex{\&99}, palette), MSX2 Technical Handbook \cite{msx2-th} (chapitre~4) ; vérifié dans openMSX~19.1 \cite{openmsx} (C-BIOS MSX2, capture brute double) ; niveaux affichés par openMSX non linéaires, confiance moyenne pour l'aperçu seulement \\
   \bottomrule
 \end{longtable}
 }
 
-Les deux familles encore prévues (\code{planned::MACHINES} : Enterprise et
-DAI ; Oric et Amiga AGA en ont été retirés au jalon~4, les autres au
-jalon~5, le MSX turbo~R en dernier, avec les modes du MSX2+ et un statut
-d'export propre, ADR-031), les modes prévus de l'AGA
+La seule famille encore prévue (\code{planned::MACHINES} : DAI ; Oric et
+Amiga AGA en ont été retirés au jalon~4, les autres au jalon~5, le MSX
+turbo~R avec les modes du MSX2+ et un statut d'export propre, ADR-031,
+puis l'Enterprise avec son mode PIXEL, ADR-034), les modes prévus de
+l'Enterprise (\code{planned::ENTERPRISE} : ATTRIBUTE, LPIXEL et
+entrelacé, palettes par bande de lignes), les modes prévus de l'AGA
 (\code{planned::AMIGA\_AGA} : HAM8 et haute résolution 256 couleurs, sprites
 haute résolution), ceux du MSX2+ et du turbo~R (\code{planned::MSX2PLUS},
 \code{planned::MSX\_TURBO\_R} : SCREEN~10 et~11, sprites matériels), ceux
@@ -1952,7 +2190,11 @@ confirmées par l'exécution. À l'échelle 1,45 de la fenêtre FS-UAE,
 l'échantillonnage des pixels haute résolution Amiga était ambigu
 (186~écarts) ; une fenêtre de 1280×1024 sans bordure (échelle 2 × 4) donne
 0~écart (ADR-030). Les ROM système du turbo~R sont commerciales et absentes :
-sa vérification en émulateur n'a pas été exécutée (ADR-031).
+sa vérification en émulateur n'a pas été exécutée (ADR-031). Pour
+l'Enterprise, le guide de Nick, MAME et la traduction se contredisent sur
+les bits hauts des marges et le nom des bits de couleur, et MAME ignore VRES
+et ne traite que 280~lignes : la LPT d'exemple a été choisie stable dans
+MAME et correcte pour le matériel (section~\ref{sec:mat-enterprise}).
 
 La matrice \fichier{docs/hardware/support-matrix.md} et le tableau LaTeX du
 manuel utilisateur sont \textbf{générés} depuis le catalogue et le registre des
@@ -1996,7 +2238,7 @@ pas diverger du code.
     \code{modes: <machine>::MODES}). Si la famille figurait dans
     \code{planned::MACHINES}, l'en retirer et déplacer les modes encore non
     spécifiés vers un tableau \code{planned::<MACHINE>} (comme \code{C64},
-    \code{CPC}, \code{MSX1}) afin de garder les identifiants uniques (test
+    \code{CPC}, \code{MSX1} et, au jalon~5, \code{ENTERPRISE}) afin de garder les identifiants uniques (test
     \code{identifiers\_are\_unique}) et la présence de chaque famille du cahier
     (test \code{every\_inception\_family\_is\_listed}). Quand un mode prévu
     devient éditable, \textbf{retirer} aussi son entrée du tableau
@@ -2030,7 +2272,13 @@ pas diverger du code.
     contrainte, ce qui n'est pas le cas des deux contraintes du jalon~5
     (section~\ref{sec:scene-validation}). Quand les couleurs disponibles
     dépendent du voisinage, un mode à couleur directe contraint peut être
-    plus juste qu'un mode indexé (ADR-029). Renseigner
+    plus juste qu'un mode indexé (ADR-029). Une règle qui lie des
+    \emph{entrées de palette} plutôt que des pixels devient une variante de
+    \code{PaletteRule}, traitée dans \code{validate\_palette},
+    \code{convert::build\_palette}, \code{matrix.rs}, le panneau de
+    palette (\fichier{panels.rs}) et le test
+    \code{default\_palettes\_are\_consistent\_with\_modes} (exemple :
+    \code{NickFixBias} de l'Enterprise, ADR-034). Renseigner
     \code{HardwareLimits} (\code{max\_sprites}, \code{max\_per\_line},
     \code{uniform\_size}, \code{or\_combine}) : la validation de scène
     l'exploite sans autre code ; \code{or\_combine} vaut \code{false} sauf si

@@ -26,7 +26,7 @@ tableau~\ref{tab:support} :
   \item[spécifiée] règles décrites mais pas encore éditables ;
   \item[édition fonctionnelle] éditable, sans export natif testé ;
   \item[export natif testé] éditable et doté d'au moins un export natif
-    validé par vecteurs de référence. C'est le cas des 61 modes disponibles.
+    validé par vecteurs de référence. C'est le cas des 65 modes disponibles.
 \end{description}
 
 \section{Sprite matériel, sprite logiciel, mode générique}
@@ -46,7 +46,8 @@ tableau~\ref{tab:support} :
     deux couleurs par groupe de 8×1 pixels sur Thomson, chrominance commune
     par groupe de 4 pixels en YJK sur MSX2+ et turbo~R, octet par pixel en
     mode 13h du VGA et en mode 13 de l'Archimedes, octets de VRAM de 2, 4
-    ou 1~pixel(s) en SCREEN~5 à~8 du MSX2. La transparence
+    ou 1~pixel(s) en SCREEN~5 à~8 du MSX2, octets de 8, 4, 2 ou 1~pixel(s)
+    aux bits entrelacés en mode PIXEL de l'Enterprise. La transparence
     n'existe pas en matériel : elle est obtenue par un \textbf{masque}
     appliqué par la routine d'affichage.
   \item[Générique] mode sans limite matérielle (PC moderne) : conventions
@@ -61,7 +62,8 @@ Il ne faut pas confondre :
   \item la \textbf{palette physique} : toutes les couleurs que la machine sait
     produire (8 sur TO7, 16 sur Spectrum, C64, MSX1, TI-99/4A, MO5 et
     TO7/70, 27 sur CPC, 128 sur SAM Coupé, 256 fixes en mode 13 de
-    l'Archimedes et en SCREEN~8 du MSX2 (couleur directe 3-3-2),
+    l'Archimedes et en SCREEN~8 du MSX2 (couleur directe 3-3-2), 256 sur
+    l'Enterprise (3~bits de rouge et de vert, 2 de bleu, dans tous ses modes),
     512 sur MSX2 (sprites et SCREEN~5 à~7), Atari ST et Spectrum Next, 4096 sur CPC
     Plus (sprites et encres de l'écran), Amiga OCS/ECS, Atari STE, Archimedes en 16 couleurs, TO8 et TO9,
     19\,268 en YJK sur MSX2+ et turbo~R, 65\,536 en couleur vraie du Falcon,
@@ -78,16 +80,17 @@ Il ne faut pas confondre :
     ST, 256 sur Falcon ; 256 ou 16 entrées pour un sprite Next 8 ou 4 bits ;
     32 ou 16 couleurs en bitplans sur Amiga OCS/ECS, 256 sur AGA ; 256 sur
     PC VGA et en mode 13 de l'Archimedes, 16 en modes 9 et 12 ; 16 en
-    SCREEN~5 et~7 du MSX2, 4 en SCREEN~6).
+    SCREEN~5 et~7 du MSX2, 4 en SCREEN~6 ; 2, 4 ou 16 sur l'Enterprise).
 \end{itemize}
 
-Selon le mode, la palette logique obéit à l'une de trois règles, affichée dans
+Selon le mode, la palette logique obéit à l'une de quatre règles, affichée dans
 la section \ui{Couleurs} :
 \begin{description}
   \item[libre] (CPC, modes logiciels du CPC Plus, PC indexé 256 couleurs,
     PC VGA, MSX2 (sprites et SCREEN~5 à~7), SAM Coupé,
     Atari ST, STE et Falcon en 256 couleurs, Spectrum Next, TO8, TO9,
-    Archimedes en modes 9 et 12, Amiga en bitplans) : chaque entrée peut recevoir
+    Archimedes en modes 9 et 12, Amiga en bitplans, Enterprise en 2 et
+    4 couleurs) : chaque entrée peut recevoir
     n'importe quelle couleur physique ; on peut ajouter ou retirer des
     entrées dans la limite du mode ;
   \item[imposée par le matériel] (Spectrum, MO5, TO7/70, TO7, Archimedes
@@ -101,7 +104,12 @@ la section \ui{Couleurs} :
     paire de sprites Amiga, quinze couleurs COLOR17--31 d'un sprite Amiga
     attaché) ou couleur \emph{propre au sprite}
     (\texttt{\$D027+n} sur C64, couleur de l'attribut sur MSX1 et TI-99/4A).
-    Le rôle de chaque entrée est indiqué dans l'infobulle de sa pastille.
+    Le rôle de chaque entrée est indiqué dans l'infobulle de sa pastille ;
+  \item[libre (0--7) + bloc FIXBIAS (8--15)] (Enterprise en 16 couleurs
+    seulement) : les entrées 0 à 7 sont libres, les entrées 8 à 15 forment
+    un bloc de 8 couleurs apparentées, imposé par le registre FIXBIAS du
+    circuit vidéo Nick et commun à tout l'écran
+    (section~\ref{sec:fixbias}). La palette a toujours 16 entrées.
 \end{description}
 
 \paragraph{Encres de l'écran et couleurs des sprites (CPC Plus).} Sur le
@@ -124,11 +132,13 @@ peut être fixée pour un seul sprite sans toucher à la palette partagée
 (section~\ref{sec:edition-palette}).
 
 Dans les \textbf{modes directs} (PC RGBA, RGB 24 bits, RGB 5-6-5, couleur
-vraie du Falcon, YJK du MSX2+ et du turbo~R, SCREEN~8 du MSX2), il n'y a pas
+vraie du Falcon, YJK du MSX2+ et du turbo~R, SCREEN~8 du MSX2, 256 couleurs
+de l'Enterprise), il n'y a pas
 de palette : chaque pixel stocke sa couleur, arrondie à la profondeur du
 mode (5 bits rouge, 6 bits vert, 5 bits bleu en RGB 16 bits et sur Falcon ;
 5 bits par composante en YJK ; 3 bits de rouge, 3 de vert et 2 de bleu en
-SCREEN~8, section~\ref{sec:msx2-vram}). En YJK, la couleur directe est en plus
+SCREEN~8, section~\ref{sec:msx2-vram}, et en 256 couleurs sur Enterprise,
+section~\ref{sec:nick-octets}). En YJK, la couleur directe est en plus
 \textbf{contrainte par groupes} de 4 pixels (section~\ref{sec:yjk-concepts}).
 
 \section{Projet, planche, sprite, animation, frame}
@@ -167,8 +177,8 @@ l'éditeur applique le modèle imposé par le mode, sans jamais décider seul qu
   \item[Masque binaire] (tous les sprites logiciels : Spectrum, CPC et
     modes logiciels du CPC Plus, SAM
     Coupé, Atari ST, STE et Falcon, Thomson, Oric, PC VGA, Archimedes,
-    MSX2 en SCREEN~5 à~8, MSX2+ et turbo~R, Amiga en bitplans ; PC RGB
-    24 bits, RGB 16 bits et indexé) : chaque pixel est opaque ou transparent, indépendamment de sa
+    MSX2 en SCREEN~5 à~8, MSX2+ et turbo~R, Amiga en bitplans, Enterprise ;
+    PC RGB 24 bits, RGB 16 bits et indexé) : chaque pixel est opaque ou transparent, indépendamment de sa
     couleur. En YJK, le masque est en plus imposé par groupe entier de
     4 pixels. Le masque est \emph{optionnel} : une frame neuve n'en a pas et
     tous ses pixels sont opaques ; il est créé dès que l'on efface un pixel.
@@ -176,8 +186,8 @@ l'éditeur applique le modèle imposé par le mode, sans jamais décider seul qu
     change. À l'export, l'octet de masque suit la convention AND/OR décrite
     figure~\ref{fig:masque}.
   \item[Index transparent] (sprites matériels C64, MSX1, TI-99/4A, MSX2, CPC
-    Plus, Amiga, Spectrum Next ; les modes logiciels du CPC Plus et les
-    modes bitmap du MSX2 n'ont pas d'encre transparente) : une valeur de pixel précise est transparente : le motif de
+    Plus, Amiga, Spectrum Next ; les modes logiciels du CPC Plus, les
+    modes bitmap du MSX2 et l'Enterprise n'ont pas d'encre transparente) : une valeur de pixel précise est transparente : le motif de
     bits \texttt{0} (C64 haute résolution, MSX1, TI-99/4A), \texttt{00} (C64
     multicolore, Amiga) ou la valeur~0 (MSX2, CPC Plus, sprites attachés
     de l'Amiga, dont l'index sur 4 bits est réparti sur deux canaux). C'est l'index
@@ -202,7 +212,7 @@ l'éditeur applique le modèle imposé par le mode, sans jamais décider seul qu
     masque mémorise \enquote{opaque/transparent} ; ces exporteurs produisent
     un octet de masque où 1 signifie \emph{transparent} ; c'est aussi le cas
     de \id{vga-linear}, \id{archimedes-sprite}, \id{msx2-bitmap},
-    \id{msx2plus-yjk} et de
+    \id{ep-linear}, \id{msx2plus-yjk} et de
     \id{falcon-sprite} en couleur vraie. Attention : le mot de masque de
     \id{atari-planar} et de \id{falcon-sprite} en 256 couleurs, et la rangée
     de masque de \id{amiga-planar}, suivent la convention inverse
@@ -235,12 +245,15 @@ défaut.
 
 Certains modes ont des pixels non carrés : \textbf{2:1} (deux fois plus larges
 que hauts) pour le C64 multicolore, le mode~0 du CPC et du CPC Plus, les
-sprites CPC Plus agrandis ×4, ainsi que le bitmap 16 couleurs du TO8 (160×200),
+sprites CPC Plus agrandis ×4, ainsi que le bitmap 16 couleurs du TO8 (160×200)
+et le mode 16 couleurs de l'Enterprise (160×256),
 \textbf{1:2} (deux fois plus hauts que larges) pour le mode~2 du CPC et du
 CPC Plus, les
 sprites CPC Plus non agrandis (×1), SCREEN~6 et~7 du MSX2 (512×212), la moyenne résolution de l'Atari ST
 (640×200), le MODE~3 du SAM Coupé (512×192), le mode 12 de l'Archimedes
-(640×256) et la haute résolution de l'Amiga (640×256). Les pixels du mode
+(640×256), la haute résolution de l'Amiga (640×256) et le mode 2 couleurs
+de l'Enterprise (640×256). Le mode 256 couleurs de l'Enterprise (80×256) a
+des pixels \textbf{4:1}, quatre fois plus larges que hauts. Les pixels du mode
 13h du VGA (5:6 sur un écran 4:3) sont affichés carrés. L'option \menu{Affichage}{Respecter le ratio des pixels du mode}
 (cochée par défaut) les affiche avec leurs proportions réelles ; le sprite reste
 stocké en pixels logiques.
@@ -261,7 +274,9 @@ Coupé), 2×8 (octets des modes 9 et 12 de l'Archimedes), 16×8 (groupes de
 16 pixels des bitplans du Falcon et de l'Amiga), 4×1 (groupes YJK du
 MSX2+ et du turbo~R), pour les modes logiciels 0, 1 et 2 du CPC Plus,
 les grilles 2×8, 4×8 et 8×8 des modes du CPC et, pour le MSX2, 2×8
-(octets de SCREEN~5 et~7), 4×8 (octets de SCREEN~6) et 8×8 (SCREEN~8).
+(octets de SCREEN~5 et~7), 4×8 (octets de SCREEN~6) et 8×8 (SCREEN~8) ;
+pour l'Enterprise, 8×8, 4×8 et 2×8 (octets des modes 2, 4 et 16 couleurs)
+et 8×8 en 256 couleurs.
 
 \section{Organisations particulières de la mémoire vidéo}
 \label{sec:memoire-video}
@@ -611,3 +626,146 @@ non linéaire).
     tests du logiciel).}
   \label{fig:msx2-bitmap}
 \end{figure}
+
+\subsection{Table des lignes, octets entrelacés et octet de couleur (Enterprise, Nick)}
+\label{sec:nick-octets}
+
+Le circuit vidéo \textbf{Nick} de l'Enterprise 64/128 n'a pas de
+\enquote{mode d'écran} global : il suit une table rangée en mémoire vidéo,
+la \textbf{LPT} (\emph{line parameter table}), dont chaque entrée de
+16~octets décrit une bande de lignes : nombre de lignes, mode graphique
+(PIXEL, ATTRIBUTE, LPIXEL\ldots), nombre de couleurs, marges gauche et
+droite, adresse des données et \textbf{huit couleurs} COL0 à COL7
+\cite{ep-nick-guide}. L'éditeur et ses exports retiennent une configuration
+simple et fixe : une seule bande de \textbf{256 lignes en mode PIXEL},
+marges 11 et 51 (40 créneaux de 2~octets), soit \textbf{80 octets par
+ligne} quel que soit le nombre de couleurs, l'image commençant à l'adresse
+Nick \texttt{\&0000}. Le nombre de couleurs fixe le nombre de pixels par
+octet, donc la largeur de l'écran : 8~pixels en 2 couleurs (640 pixels par
+ligne), 4 en 4 couleurs (320), 2 en 16 couleurs (160) et 1 en
+256 couleurs (80). L'adresse Nick d'un octet est $y \times 80 + x/p$, où
+$p$ est le nombre de pixels par octet.
+
+Dans un octet, le pixel~0 est à gauche. En 2 couleurs, le bit~7 est le
+pixel de gauche. En 4 et 16 couleurs, les bits d'un même pixel sont
+\textbf{entrelacés} avec ceux de ses voisins (figure~\ref{fig:ep-nick}),
+exactement comme dans les modes~1 et~0 du CPC (figure~\ref{fig:cpc}) : les
+pixels d'index 0, 1, 2, 3 donnent l'octet \texttt{\&53} en 4 couleurs ; les
+pixels 5 et~10 donnent \texttt{\&A5} en 16 couleurs. D'où les règles de
+l'éditeur : la \textbf{largeur} d'un sprite est un multiple de 8, 4 ou
+2~pixels (libre en 256 couleurs), sa \textbf{position} horizontale se règle
+par octet entier et sa \textbf{transparence} est un masque logiciel
+appliqué par la routine d'affichage (aucun index n'est transparent).
+
+Les couleurs de Nick tiennent sur un \textbf{octet de couleur} de 8~bits :
+3~bits de rouge, 3 de vert et 2 de bleu (256 couleurs), dans l'ordre
+inhabituel \texttt{G0 R0 B0 G1 R1 B1 G2 R2} du bit~7 au bit~0, où
+l'indice~2 est le bit de poids fort \cite{ep-nick-guide,ep-mame-nick}. Le
+rouge vif $(7,0,0)$ est ainsi l'octet \texttt{\&49}, le vert vif
+\texttt{\&92}, le bleu vif \texttt{\&24}. Dans l'éditeur, une couleur est
+plutôt désignée par son \textbf{code} \texttt{RRRGGGBB}, plus lisible
+(infobulle des pastilles : \texttt{\$E0} pour le rouge vif) ; la
+conversion vers l'octet de Nick est faite à l'export. Selon le mode :
+\begin{itemize}
+  \item en \textbf{2, 4 et 16 couleurs}, un pixel est un \emph{index} ; les
+    index 0 à 7 désignent les couleurs COL0 à COL7 de l'entrée de LPT
+    (n'importe lesquelles des 256) ; en 16 couleurs, les index 8 à 15
+    suivent la règle FIXBIAS (section~\ref{sec:fixbias}) ;
+  \item en \textbf{256 couleurs}, l'octet de l'écran est l'octet de couleur
+    lui-même : pas de palette, l'éditeur traite ce mode en \textbf{couleur
+    directe 3-3-2}, comme SCREEN~8 du MSX2 (section~\ref{sec:msx2-vram}) ;
+    les octets ne sont pourtant pas interchangeables (le MSX2 range
+    \texttt{GGGRRRBB}).
+\end{itemize}
+L'éditeur affiche les niveaux de façon linéaire (niveau 4 sur 7 =
+146 sur 255). MAME, qui simule le réseau de résistances de la machine,
+affiche d'autres valeurs (rouge et vert : 0, 33, 70, 102, 153, 185, 222,
+255 ; bleu : 0, 69, 186, 255) : les teintes de l'éditeur sont une
+approximation, l'octet exporté est exact.
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/ep-nick}}
+  \caption[Octets du mode PIXEL de Nick (Enterprise)]{Codage d'un octet du
+    mode PIXEL de Nick en 2, 4 et 16 couleurs, octet de couleur (pixel en
+    256 couleurs, couleurs COL0--COL7 de la LPT, bloc FIXBIAS) et couples
+    (masque, donnée) du format \id{ep-linear} (valeurs réelles, tirées des
+    tests du logiciel).}
+  \label{fig:ep-nick}
+\end{figure}
+
+\subsection{Les couleurs 8 à 15 et le registre FIXBIAS (Enterprise, 16 couleurs)}
+\label{sec:fixbias}
+
+En mode PIXEL 16 couleurs, seules les huit premières couleurs viennent de
+la LPT. Pour un pixel d'index 8 à 15, Nick fabrique l'octet de couleur
+\[
+  \text{octet} = 8 \times \text{FIXBIAS} + (\text{index} - 8),
+\]
+où FIXBIAS (0 à 31) est un registre du circuit (port \texttt{\&80}),
+\textbf{commun à tout l'écran} \cite{ep-nick-guide}. Les couleurs 8 à 15
+sont donc huit octets de couleur consécutifs : ils ont les mêmes bits~7
+à~3 (choisis par FIXBIAS) et ne diffèrent que par les bits~2 à~0, qui sont
+les bits de \textbf{poids fort} du bleu, du vert et du rouge
+(figure~\ref{fig:ep-nick}). Concrètement, un bloc FIXBIAS est formé d'une
+\textbf{couleur de base} \emph{sombre} --- rouge et vert de niveau 0 à 3,
+bleu de niveau 0 ou 1 --- suivie de ses sept \textbf{variantes} obtenues en
+ajoutant 4 au rouge, 4 au vert et 2 au bleu, toujours dans le même ordre
+(tableau~\ref{tab:fixbias}). Il y a 32 blocs possibles ($4 \times 4 \times
+2$ couleurs de base), un par valeur de FIXBIAS.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption[Bloc FIXBIAS : entrées 8 à 15]{Entrées 8 à 15 d'une palette
+  Enterprise en 16 couleurs. Niveaux $(R,V,B)$ : rouge et vert de 0 à 7,
+  bleu de 0 à 3, suivis du code \texttt{RRRGGGBB} affiché dans
+  l'infobulle des pastilles. FIXBIAS~0 est le bloc de la palette par
+  défaut ; FIXBIAS~9 est celui de la vérification en émulateur.}
+\label{tab:fixbias}
+\begin{tabular}{@{}cllll@{}}
+  \toprule
+  Entrée & Couleur & Code ajouté & FIXBIAS 0 (défaut) & FIXBIAS 9 \\
+  \midrule
+  8  & base $(r,v,b)$       & ---                & $(0,0,0)$ \texttt{\$00} & $(3,0,0)$ \texttt{\$60} \\
+  9  & base + 4 en rouge    & \texttt{\$80}      & $(4,0,0)$ \texttt{\$80} & $(7,0,0)$ \texttt{\$E0} \\
+  10 & base + 4 en vert     & \texttt{\$10}      & $(0,4,0)$ \texttt{\$10} & $(3,4,0)$ \texttt{\$70} \\
+  11 & + rouge + vert       & \texttt{\$90}      & $(4,4,0)$ \texttt{\$90} & $(7,4,0)$ \texttt{\$F0} \\
+  12 & base + 2 en bleu     & \texttt{\$02}      & $(0,0,2)$ \texttt{\$02} & $(3,0,2)$ \texttt{\$62} \\
+  13 & + rouge + bleu       & \texttt{\$82}      & $(4,0,2)$ \texttt{\$82} & $(7,0,2)$ \texttt{\$E2} \\
+  14 & + vert + bleu        & \texttt{\$12}      & $(0,4,2)$ \texttt{\$12} & $(3,4,2)$ \texttt{\$72} \\
+  15 & + rouge + vert + bleu & \texttt{\$92}     & $(4,4,2)$ \texttt{\$92} & $(7,4,2)$ \texttt{\$F2} \\
+  \bottomrule
+\end{tabular}
+\end{table}
+
+Dans l'éditeur, les entrées 0 à 7 se choisissent librement ; pour les
+entrées 8 à 15 :
+\begin{enumerate}
+  \item choisissez, par \kbd{Maj}+clic sur l'entrée~8, la couleur de base
+    du bloc parmi les couleurs sombres (rouge et vert de 0 à 3, bleu 0
+    ou~1, codes \texttt{\$00} à \texttt{\$6D} dont les bits \texttt{\$80},
+    \texttt{\$10} et \texttt{\$02} sont nuls) ;
+  \item donnez aux entrées 9 à 15 les sept variantes, dans l'ordre du
+    tableau~\ref{tab:fixbias} : leur code est celui de la base augmenté de
+    la colonne \enquote{Code ajouté}.
+\end{enumerate}
+Tant que le bloc est incomplet ou dans le désordre, le validateur signale
+l'erreur \id{palette.fixbias} sur l'entrée~8 et l'export natif est refusé
+(section~\ref{sec:diagnostics}) ; aucune réparation automatique n'est
+proposée : rétablir la palette par défaut (bloc FIXBIAS~0) ou compléter le
+bloc corrige l'erreur. Exemple réel : la balle de la
+section~\ref{sec:sauv-enterprise} convertie en 16 couleurs, dont
+l'entrée~9 a été remplacée par le blanc \texttt{\$FF} :
+\begin{lstlisting}
+$ sprite-cli validate faux.rsprite
+[erreur] les entrées 8 à 15 ne forment pas un bloc FIXBIAS : en 16 couleurs, Nick les prend dans 8 couleurs consécutives (8 × FIXBIAS à 8 × FIXBIAS + 7, octets de couleur), communes à tout l'écran — choisir pour l'entrée 8 la couleur de base du bloc, puis ses 7 variantes (bits de poids fort de R, V, B), ou rétablir la palette par défaut [palette.fixbias] palette 1, entrée 8
+1 erreur(s), 0 avertissement(s)
+\end{lstlisting}
+Avec les entrées 8 à 15 du bloc FIXBIAS~9 (dernière colonne du
+tableau~\ref{tab:fixbias}), le même projet est conforme. À l'export, la
+valeur de FIXBIAS est calculée d'après le bloc et écrite dans le manifeste
+(\enquote{FIXBIAS (port \&80) = 9 pour les couleurs 8 à 15}) ; le
+programme d'exemple la charge dans le port \texttt{\&80}. La règle ne concerne que le mode
+16 couleurs : en 2 et 4 couleurs, toutes les entrées viennent de la LPT
+(COL0--COL1 ou COL0--COL3).

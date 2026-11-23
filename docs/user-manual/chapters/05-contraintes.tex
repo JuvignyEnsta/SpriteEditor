@@ -13,7 +13,9 @@ Le validateur contrôle, pour le mode du projet :
     sur la machine, palette imposée intacte (Spectrum), nombre exact
     d'entrées pour les modes à registres (C64, MSX1, TI-99/4A, sprites du
     CPC Plus, Amiga OCS/ECS et AGA), palette fixe intacte (Spectrum, MO5, TO7,
-    TO7/70, mode 13 de l'Archimedes), deux entrées au plus sur l'Oric ;
+    TO7/70, mode 13 de l'Archimedes), deux entrées au plus sur l'Oric,
+    bloc FIXBIAS des entrées 8 à 15 sur l'Enterprise en 16 couleurs
+    (section~\ref{sec:fixbias}) ;
   \item la \textbf{taille} de chaque sprite (24×21 ou 12×21 imposés sur C64,
     16×16 pour les sprites du CPC Plus et du Spectrum Next, 8×8 ou 16×16 sur MSX1, TI-99/4A et
     pour les sprites du MSX2, 16 pixels de large sur Amiga OCS/ECS, 16, 32 ou 64 selon le mode
@@ -24,12 +26,14 @@ Le validateur contrôle, pour le mode du projet :
     ST/STE, le Falcon en 256 couleurs et l'Amiga en bitplans, multiple de 8
     pour les Thomson, ou de 4 en bitmap 16 du TO8, paire en modes 9 et 12 de
     l'Archimedes, multiple de 2 en SCREEN~5 et~7 du MSX2 et de 4 en
-    SCREEN~6, multiple de 4 en YJK sur MSX2+ et turbo~R, maximum de
+    SCREEN~6, multiple de 4 en YJK sur MSX2+ et turbo~R, multiple de 8, 4
+    ou 2 en 2, 4 ou 16 couleurs sur l'Enterprise, maximum de
     l'écran) et la \textbf{taille commune} des
     sprites lorsque le matériel l'impose (MSX1, TI-99/4A, sprites du MSX2) ;
   \item les \textbf{pixels} : index présents dans la palette ; couleurs
     représentables dans la profondeur du mode (RGB 5-6-5 du PC et de la
-    couleur vraie du Falcon, 5-5-5 du YJK, 3-3-2 de SCREEN~8 du MSX2) ; absence d'alpha partiel dans
+    couleur vraie du Falcon, 5-5-5 du YJK, 3-3-2 de SCREEN~8 du MSX2 et
+    du mode 256 couleurs de l'Enterprise) ; absence d'alpha partiel dans
     les modes sans alpha ;
   \item les \textbf{couleurs propres} des sprites (registres individuels) ;
   \item les \textbf{contraintes locales} : sur le Spectrum, les blocs
@@ -357,6 +361,15 @@ références des placements (sprite logiciel, sans limite de nombre).
     RISC OS, non modifiables (diagnostic \id{palette.fixed}), largeur libre.
     Au plus la taille de l'écran ; transparence par masque binaire
     \cite{archimedes-vidc}.
+  \item[Enterprise 64/128] sprite logiciel dans le mode PIXEL de Nick,
+    sans contrainte locale de couleur ; 2, 4 ou 16 couleurs parmi 256, ou
+    256 couleurs directes 3-3-2 (diagnostic \id{frame.quantization} pour une
+    couleur hors des niveaux) ; largeur multiple de 8, 4 ou 2 pixels (un
+    octet), libre en 256 couleurs ; au plus l'écran (640, 320, 160 ou
+    80×256) ; transparence par masque binaire. En \textbf{16 couleurs}, les
+    entrées 8 à 15 de la palette doivent former un \textbf{bloc FIXBIAS}
+    (diagnostic \id{palette.fixbias}, section~\ref{sec:fixbias})
+    \cite{ep-nick-guide}.
   \item[PC MCGA/VGA (mode 13h)] sprite logiciel, sans contrainte locale de
     couleur ; 256 couleurs parmi 262\,144 (DAC de 6~bits par composante) ;
     taille libre jusqu'à 320×200 ; transparence par masque binaire
@@ -418,6 +431,7 @@ la fenêtre des scènes (\kbd{Ctrl+E}).
   \id{palette.fixed} & erreur & palette imposée (Spectrum, MO5, TO7, TO7/70, mode 13 de l'Archimedes) modifiée. \\
   \id{palette.roles} & erreur & nombre d'entrées différent du nombre de registres attendu (C64, MSX1, TI-99/4A, sprites du CPC Plus, sprites matériels de l'Amiga). \\
   \id{palette.transparent-index} & erreur & l'index transparent du mode n'existe pas dans la palette. \\
+  \id{palette.fixbias} & erreur & Enterprise en 16 couleurs : les entrées 8 à 15 ne forment pas un bloc FIXBIAS (8 octets de couleur consécutifs, communs à tout l'écran) ; signalé sur l'entrée~8 de la palette ; section~\ref{sec:fixbias}. \\
   \id{project.uniform-size} & erreur & sprites de tailles différentes alors que le matériel impose une taille commune (MSX1, TI-99/4A, sprites du MSX2). \\
   \id{palette.invisible-colour} & avert. & une entrée affichée (ou la couleur propre d'un sprite) utilise la couleur « transparent » du TMS9918 (MSX1, TI-99/4A) : le sprite serait invisible. \\
   \id{project.multiple-palettes} & avert. & plusieurs palettes logiques pour des sprites matériels, alors que le circuit n'a qu'un jeu de registres de couleur (l'export n'écrit que la palette du premier sprite). \\
@@ -426,7 +440,7 @@ la fenêtre des scènes (\kbd{Ctrl+E}).
   \id{sprite.own-color-code} & erreur & couleur propre inexistante sur la machine. \\
   \id{frame.mask-ignored} & avert. & la frame a un masque mais le mode n'en utilise pas. \\
   \id{frame.index-range} & erreur & pixels utilisant un index absent de la palette. \\
-  \id{frame.quantization} & erreur & couleurs non représentables dans la profondeur d'un mode à couleur directe (RGB 5-6-5 du PC et du Falcon en couleur vraie, 5-5-5 du YJK, 3-3-2 de SCREEN~8 du MSX2). \\
+  \id{frame.quantization} & erreur & couleurs non représentables dans la profondeur d'un mode à couleur directe (RGB 5-6-5 du PC et du Falcon en couleur vraie, 5-5-5 du YJK, 3-3-2 de SCREEN~8 du MSX2 et du mode 256 couleurs de l'Enterprise). \\
   \id{frame.alpha} & erreur & alpha partiel dans un mode sans canal alpha. \\
   \id{spectrum.attr.colors} & erreur & plus de deux couleurs dans un bloc d'attributs 8×8. \\
   \id{spectrum.attr.bright} & erreur & couleurs normales et brillantes mélangées dans un bloc. \\
@@ -528,6 +542,13 @@ Réparations disponibles :
     (opaque si au moins 2 pixels sur 4 le sont, transparent sinon), puis
     meilleure approximation à chrominance commune (section~\ref{sec:yjk}).
 \end{itemize}
+Les erreurs de palette (\id{palette.fixed}, \id{palette.roles},
+\id{palette.fixbias}\ldots) ne sont pas réparées par cette fenêtre, qui ne
+modifie que les pixels d'une frame : corrigez l'entrée fautive (\kbd{Maj}+clic
+sur sa pastille). Pour \id{palette.fixbias}, la conversion du projet vers son
+propre mode (\menu{Machine}{Convertir…}, même machine, même mode) rétablit le
+bloc FIXBIAS~0 de la palette par défaut et regroupe les couleurs du dessin
+dans les entrées 0 à 7 (section~\ref{sec:conv-enterprise}).
 La fenêtre \ui{Réparation assistée} résume chaque famille d'actions, par
 exemple \enquote{N bloc(s) réduits à leurs couleurs majoritaires (P
 pixel(s) recolorés)} ou, en YJK, \enquote{N groupe(s) YJK au masque

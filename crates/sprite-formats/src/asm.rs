@@ -47,6 +47,8 @@
 //!   [`thomson_example_rom`] (MO5, TO7, TO8, TO9) ;
 //! - 6502 (vasm `vasm6502_oldstyle`) : [`ORIC_DRAW_MASKED`] et
 //!   [`oric_example_tap`] (Oric) ;
+//! - Z80 (sjasmplus), Enterprise : [`EP_DRAW_MASKED`] et [`ep_example_com`]
+//!   (application EXOS de type 5, mode PIXEL de Nick) ;
 //! - 8086 (vasm `vasmx86_std`) : [`VGA_DRAW_MASKED`] et [`vga_example_com`]
 //!   (PC MCGA/VGA, mode 13h) ;
 //! - ARM2 (vasm `vasmarm_std -m2`) : [`ARC_DRAW_MASKED`] et [`arc_example`]
@@ -2563,6 +2565,196 @@ regs:   db 0x{r0:02X}, 0x80, 0x40, 0x81, 0x1F, 0x82, 0x00, 0x87, 0x2A, 0x88, 0x8
         r0 = e.r0,
         fill = e.fill,
         routine = MSX2_BMP_DRAW,
+        data = e.data,
+    )
+}
+
+/// Routines Z80 Enterprise (sjasmplus), mode PIXEL de Nick (format
+/// `ep-linear`) :
+///
+/// - **`ep_scr_addr`** : `D` = ligne (0–255), `E` = colonne d'octet
+///   (0–79) → `HL` = `&4000 + 80 × D + E`, adresse Z80 de l'octet quand les
+///   segments vidéo `&FC` et `&FD` sont en pages 1 et 2 (ports `&B1`,
+///   `&B2`) et que l'image commence à l'adresse Nick 0. Détruit `AF`.
+/// - **`ep_draw_masked`** : `IX` = données d'une frame (masque, donnée, …),
+///   `B` = hauteur, `C` = largeur en octets, `HL` = adresse du coin
+///   supérieur gauche, `DE` = octets par ligne (80) ; `écran = (écran AND
+///   masque) OR donnée`. Détruit `AF`, `BC`, `HL`, `IX` ; conserve `DE`.
+///   Pile : 4 octets.
+/// - **Positionnement** : à l'octet près horizontalement (8, 4, 2 ou
+///   1 pixel selon le mode), à la ligne près verticalement. Aucun découpage.
+pub const EP_DRAW_MASKED: &str = r#"; ---------------------------------------------------------------------------
+; ep_draw_masked : sprite masqué au format ep-linear, Enterprise (Nick, PIXEL).
+;   CPU Z80, assembleur sjasmplus.
+;   Entrée : IX = données (masque, donnée, ...)   B = hauteur (lignes)
+;            C  = largeur en octets                DE = octets par ligne (80)
+;            HL = adresse Z80 du coin supérieur gauche (voir ep_scr_addr)
+;   Écran : (écran AND masque) OR donnée.
+;   Détruit : AF, BC, HL, IX ; conserve DE.
+; ---------------------------------------------------------------------------
+ep_draw_masked:
+.ligne:
+        push bc
+        push hl
+        ld b, c
+.octet: ld a, (hl)
+        and (ix+0)              ; masque : 1 = conserver l'écran
+        or (ix+1)               ; donnée codée comme la RAM vidéo du mode
+        ld (hl), a
+        inc hl
+        inc ix
+        inc ix
+        djnz .octet
+        pop hl
+        add hl, de              ; ligne suivante
+        pop bc
+        djnz .ligne
+        ret
+
+; ep_scr_addr : D = ligne 0-255, E = colonne d'octet 0-79 -> HL = &4000 + 80D + E
+;   (segments &FC, &FD en pages 1 et 2). Détruit AF.
+ep_scr_addr:
+        push bc
+        ld h, 0
+        ld l, d
+        add hl, hl
+        add hl, hl
+        add hl, hl
+        add hl, hl              ; 16 D
+        ld b, h
+        ld c, l
+        add hl, hl
+        add hl, hl              ; 64 D
+        add hl, bc              ; 80 D
+        ld a, l
+        add a, e
+        ld l, a
+        jr nc, .sans_retenue
+        inc h
+.sans_retenue:
+        ld a, h
+        add a, 0x40
+        ld h, a
+        pop bc
+        ret
+"#;
+
+/// Taille maximale (octets, masque compris) de la frame qu'accepte
+/// [`ep_example_com`] : le programme, chargé en `&0100`, doit tenir dans la
+/// page 0 (jusqu'à `&3F00`, sous la pile) ; le code, la LPT et la palette
+/// occupent moins de 400 octets.
+pub const EP_COM_FRAME_MAX: usize = 15_500;
+
+/// Paramètres du programme d'exemple Enterprise.
+#[derive(Debug, Clone)]
+pub struct EpExample<'a> {
+    /// Fichier `ep-linear` masqué ; seule la première frame
+    /// (`width_bytes × height × 2` octets) est incluse et affichée.
+    pub data: &'a str,
+    /// Fichier `.pal` (8 octets COL0–COL7 de la LPT).
+    pub palette: &'a str,
+    /// Programme produit (application EXOS de type 5).
+    pub com: &'a str,
+    /// Bits de couleur de l'octet de mode : 0 = 2, 1 = 4, 2 = 16,
+    /// 3 = 256 couleurs.
+    pub colour_mode: u8,
+    /// Valeur de FIXBIAS (port `&80`, 0–31).
+    pub fixbias: u8,
+    /// Octet de remplissage du fond.
+    pub fill: u8,
+    /// Largeur du sprite en octets.
+    pub width_bytes: u8,
+    /// Hauteur en lignes.
+    pub height: u8,
+    /// Positions (ligne, colonne d'octet).
+    pub positions: &'a [(u8, u8)],
+}
+
+/// Programme d'exemple Enterprise : application EXOS de **type 5** (en-tête
+/// de 16 octets `00 05 longueur…`, code chargé et lancé en `&0100`, au plus
+/// la page 0), sjasmplus. Il coupe les interruptions (Z80 et Dave, port
+/// `&B4`), met les segments vidéo `&FC` et `&FD` en pages 1 et 2, remplit
+/// l'image (adresses Nick `&0000–&4FFF`, 80 octets × 256 lignes) de `fill`,
+/// copie sa LPT en `&5000` (synchronisation verticale du Nick Chip
+/// Programmers Guide, 256 lignes en mode PIXEL avec marges 11 et 51, 312
+/// lignes au total), écrit FIXBIAS (`&80`) et la bordure (`&81`, noire),
+/// recharge la LPT (ports `&82`, `&83`), affiche le sprite aux positions
+/// demandées puis s'arrête (`DI`, `HALT`) : Nick continue d'afficher. Il ne
+/// rend pas la main à EXOS. Prévu pour un Enterprise 128 (la page 0 ne doit
+/// pas être un segment vidéo).
+pub fn ep_example_com(e: &EpExample<'_>) -> String {
+    let frame_len = 2 * e.width_bytes as u32 * e.height as u32;
+    let mut calls = String::new();
+    for &(y, xb) in e.positions {
+        calls.push_str(&format!(
+            "        ld d, {y}\n        ld e, {xb}\n        call ep_scr_addr\n        ld de, 80\n        ld ix, sprite\n        ld b, {}\n        ld c, {}\n        call ep_draw_masked\n",
+            e.height, e.width_bytes
+        ));
+    }
+    let mb = (e.colour_mode & 3) << 5 | 0x12;
+    format!(
+        r#"; Programme Enterprise (Nick, mode PIXEL) d'exemple généré par l'éditeur de
+; sprites rétro. CPU Z80, assembleur sjasmplus.
+; Application EXOS de type 5 : chargée et lancée en &0100.
+; Assemblage : sjasmplus <ce fichier>.asm  -> {com}
+        OUTPUT "{com}"
+        ORG 0x00F0
+        db 0x00, 0x05           ; en-tête EXOS : type 5 (programme machine)
+        dw fin_programme - start
+        ds 12, 0
+start:  di
+        ld sp, 0x3FF0
+        xor a
+        out (0xB4), a           ; interruptions de Dave coupées
+        ld a, 0xFC              ; segments vidéo en pages 1 et 2 :
+        out (0xB1), a           ;   adresse Nick N -> &4000 + N
+        ld a, 0xFD
+        out (0xB2), a
+        ld hl, 0x4000           ; fond : 80 octets x 256 lignes
+        ld de, 0x4001
+        ld bc, 20479
+        ld (hl), 0x{fill:02X}
+        ldir
+        ld hl, lpt              ; LPT en &5000 (adresse Nick)
+        ld de, 0x9000
+        ld bc, lpt_fin - lpt
+        ldir
+        ld a, 0x{fixbias:02X}
+        out (0x80), a           ; FIXBIAS
+        xor a
+        out (0x81), a           ; bordure noire
+        out (0x82), a           ; LPL = (&5000 >> 4) & &FF
+        ld a, 0x05
+        out (0x83), a           ; LPH : rechargement forcé de la LPT
+        ld a, 0x45
+        out (0x83), a
+        ld a, 0xC5
+        out (0x83), a
+{calls}.fin:   di
+        halt
+        jr .fin
+lpt:    ; SC (256 - lignes), MB, LM, RM, LD1 (2), LD2 (2), COL0-COL7
+        db 0xFD, 0x80, 0x3F, 0x00, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+        db 0xFE, 0x00, 0x06, 0x3F, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+        db 0xFF, 0x00, 0x3F, 0x20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+        db 0xED, 0x02, 0x06, 0x3F, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+        db 0xFD, 0x02, 0x3F, 0x3F, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+        db 0x00, 0x{mb:02X}, 0x0B, 0x33, 0, 0, 0, 0 ; 256 lignes PIXEL, image en &0000
+        INCBIN "{palette}", 0, 8
+        db 0xED, 0x02, 0x3F, 0x3F, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+        db 0xF7, 0x03, 0x3F, 0x3F, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+lpt_fin:
+{routine}
+sprite:
+        INCBIN "{data}", 0, {frame_len}
+fin_programme:
+        ASSERT $ <= 0x3F00      ; tout tient dans la page 0, sous la pile
+"#,
+        com = e.com,
+        fill = e.fill,
+        fixbias = e.fixbias & 0x1F,
+        palette = e.palette,
+        routine = EP_DRAW_MASKED,
         data = e.data,
     )
 }

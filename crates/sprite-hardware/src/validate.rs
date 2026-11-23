@@ -384,6 +384,29 @@ pub fn validate_palette(mode: &ModeProfile, palette: &Palette, index: usize) -> 
                 ));
             }
         }
+        PaletteRule::NickFixBias => {
+            let codes: Vec<u32> = palette.entries.iter().map(|c| c.0).collect();
+            if codes.len() > 8 && crate::profiles::enterprise::fixbias(&codes).is_none() {
+                let message = if codes.len() < 16 {
+                    format!(
+                        "{} entrées : au-delà de 8, les entrées 8 à 15 doivent toutes exister et former un bloc FIXBIAS (8 couleurs consécutives, 8 × FIXBIAS à 8 × FIXBIAS + 7 en octets de couleur, communes à tout l'écran)",
+                        codes.len()
+                    )
+                } else {
+                    "les entrées 8 à 15 ne forment pas un bloc FIXBIAS : en 16 couleurs, Nick les prend dans 8 couleurs consécutives (8 × FIXBIAS à 8 × FIXBIAS + 7, octets de couleur), communes à tout l'écran".to_owned()
+                };
+                out.push(diag(
+                    Severity::Error,
+                    "palette.fixbias",
+                    message,
+                    Some("choisir pour l'entrée 8 la couleur de base du bloc, puis ses 7 variantes (bits de poids fort de R, V, B), ou rétablir la palette par défaut"),
+                    Location {
+                        palette_entry: Some(8),
+                        ..loc
+                    },
+                ));
+            }
+        }
         PaletteRule::Free => {}
     }
     if let Transparency::Index(t) = mode.transparency
@@ -958,6 +981,38 @@ mod tests {
         let fixed = crate::repair::repair_frame(mode, &ctx, p.frame(fr()).unwrap()).unwrap();
         *p.frame_mut(fr()).unwrap() = fixed.frame;
         assert!(!validate_project(&p).has_errors(), "{:?}", codes(&p));
+    }
+
+    #[test]
+    fn enterprise_fixbias_block() {
+        // PIXEL 16 couleurs : entrées 8 à 15 = bloc FIXBIAS (octets Nick
+        // 8·bias à 8·bias + 7).
+        let (_, mode) = find_mode("enterprise", "sw-pixel16").unwrap();
+        let mut p = Project::new(
+            "t",
+            "enterprise",
+            "sw-pixel16",
+            default_palette(mode),
+            Size::new(4, 1),
+            0,
+        )
+        .unwrap();
+        let has = |p: &Project| {
+            validate_project(p)
+                .diagnostics
+                .iter()
+                .any(|d| d.code == "palette.fixbias")
+        };
+        assert!(!has(&p), "palette par défaut : bloc FIXBIAS 0");
+        // Bloc FIXBIAS 9 (octets &48 à &4F) : conforme aussi.
+        for n in 0..8u8 {
+            p.palettes[0].entries[8 + n as usize] =
+                HwColor(crate::profiles::enterprise::code_of_nick(0x48 | n));
+        }
+        assert!(!has(&p));
+        // Entrée 9 hors du bloc : refusée.
+        p.palettes[0].entries[9] = HwColor(0xFF);
+        assert!(has(&p));
     }
 
     #[test]

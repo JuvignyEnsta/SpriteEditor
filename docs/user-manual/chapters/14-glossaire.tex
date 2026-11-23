@@ -14,6 +14,12 @@
   \item[Animation] suite ordonnée de frames d'un sprite, avec une cadence
     (FPS), un mode de répétition et un sens de lecture
     (chapitre~\ref{chap:animation}).
+  \item[Application de type 5] format de programme chargeable de l'EXOS
+    de l'Enterprise : un en-tête de 16 octets (\texttt{00 05}, longueur du
+    programme, 12 zéros) suivi du code, qu'EXOS copie en \texttt{\&0100} et
+    lance dès qu'il lit l'en-tête (par exemple par la commande
+    \texttt{LOAD} du BASIC). Format du \fichier{exemple.com} de
+    \id{ep-asm} (section~\ref{sec:sauv-enterprise}).
   \item[ASIC] circuit du CPC Plus et de la GX4000 qui gère notamment les 16
     sprites matériels et leur palette, ainsi que les 16 encres de l'écran,
     chacune parmi 4096 couleurs (registres distincts,
@@ -97,7 +103,9 @@
   \item[Couleur directe 3-3-2] codage d'une couleur sur un octet, 3~bits de
     rouge, 3 de vert et 2 de bleu (256 couleurs) ; en SCREEN~8 du MSX2,
     l'octet de VRAM est \texttt{GGGRRRBB} et il n'y a pas de palette
-    (section~\ref{sec:msx2-vram}).
+    (section~\ref{sec:msx2-vram}) ; en 256 couleurs sur l'Enterprise, mêmes
+    niveaux, mais octet de couleur Nick \texttt{G0 R0 B0 G1 R1 B1 G2 R2}
+    (section~\ref{sec:nick-octets}).
   \item[Couleur vraie] mode où chaque pixel porte directement sa couleur,
     sans palette : RGB 5-6-5 sur 16~bits pour le Falcon (\id{sw-tc}) et le PC
     (\id{rgb565}).
@@ -105,6 +113,10 @@
     256 couleurs de 6~bits par composante (262\,144 couleurs possibles) ;
     l'export \id{vga-linear} l'écrit dans un fichier \fichier{.pal} de
     768 octets.
+  \item[Dave] circuit de l'Enterprise qui gère le son, les interruptions
+    (port \texttt{\&B4}) et la pagination : les ports \texttt{\&B0} à
+    \texttt{\&B3} choisissent le segment de 16~Ko vu dans chacune des quatre
+    pages du Z80.
   \item[Décodeur inverse] programme de test qui relit un fichier exporté et
     reconstruit les pixels, pour vérifier que l'encodage est réversible.
   \item[Demi-teinte] bit~3 d'une valeur de CLUT du SAM Coupé, commun aux
@@ -129,10 +141,19 @@
     27 couleurs ; (4) sur CPC Plus en mode logiciel, la même entrée, dont la
     couleur (12~bits) est fixée par un registre de l'ASIC en
     \texttt{\&6400 + 2n} (section~\ref{sec:cpcplus-sw}).
+  \item[EXOS] système d'exploitation de l'Enterprise 64/128 (\emph{Enterprise
+    eXpandible Operating System}) ; il gère sa propre LPT et réécrit FIXBIAS
+    et la bordure à chaque interruption vidéo, c'est pourquoi le programme
+    d'exemple de \id{ep-asm} le coupe.
   \item[Export générique] export d'échange (PNG + TXT/JSON) qui n'est pas un
     format de la machine ; toujours possible.
   \item[Export natif] fichier binaire au format de la machine ; refusé si le
     projet n'est pas conforme.
+  \item[FIXBIAS] registre de Nick (port \texttt{\&80}, valeur 0 à 31) : en
+    mode PIXEL 16 couleurs, les couleurs 8 à 15 sont les octets de couleur
+    $8 \times \text{FIXBIAS}$ à $8 \times \text{FIXBIAS} + 7$, un bloc de
+    8 couleurs commun à tout l'écran (section~\ref{sec:fixbias}, diagnostic
+    \id{palette.fixbias}).
   \item[FMODE] registre de l'Amiga AGA (\texttt{\$DFF1FC}) dont les bits
     3--2 fixent la largeur de \emph{tous} les sprites : 16, 32 ou 64 pixels.
   \item[FRAME\_COUNT] dans le code produit par les générateurs de code,
@@ -185,6 +206,14 @@
   \item[LOCT] bit~9 de \texttt{BPLCON3} sur Amiga AGA : à~0, une écriture
     dans un registre de couleur fixe les 4 bits forts de chaque composante ;
     à~1, les 4 bits faibles.
+  \item[LPIXEL, ATTRIBUTE] autres modes graphiques de Nick, non éditables
+    (prévus) : LPIXEL à demi-résolution horizontale ; ATTRIBUTE, 2 couleurs
+    par cellule de 8×1 pixels données par un octet d'attribut.
+  \item[LPT] (\emph{line parameter table}) table de paramètres de lignes du
+    circuit Nick de l'Enterprise : chaque entrée de 16 octets décrit une
+    bande de lignes (nombre de lignes, mode, nombre de couleurs, marges,
+    adresse des données, couleurs COL0 à COL7). L'éditeur suppose une bande
+    de 256 lignes en mode PIXEL (section~\ref{sec:nick-octets}).
   \item[Manifeste] fichier texte produit par chaque export, qui décrit la
     machine, le mode, le format, le statut de vérification et le contenu.
   \item[Masque binaire] information opaque/transparent par pixel,
@@ -228,6 +257,14 @@
   \item[NextReg] registres de configuration du Spectrum Next (par exemple
     \texttt{\$15} pour l'affichage des sprites, \texttt{\$40}--\texttt{\$44}
     pour la palette, \texttt{\$4B} pour la transparence).
+  \item[Nick] circuit vidéo de l'Enterprise 64/128 ; il lit les segments
+    de RAM vidéo \texttt{\&FC} à \texttt{\&FF} selon sa LPT et produit
+    256 couleurs (3~bits de rouge et de vert, 2 de bleu)
+    (section~\ref{sec:nick-octets}).
+  \item[Octet de couleur (Nick)] codage d'une couleur de l'Enterprise sur un
+    octet, bits \texttt{G0 R0 B0 G1 R1 B1 G2 R2} du bit~7 au bit~0 (indice~2
+    = poids fort) ; rouge vif = \texttt{\&49}. L'éditeur affiche plutôt le
+    code \texttt{RRRGGGBB} (\texttt{\$E0}).
   \item[OFFSETS] dans le code produit par les générateurs de code, tableau du
     décalage de début de chaque frame dans \texttt{DATA}, suivi de la taille
     totale : la frame $i$ occupe les octets \texttt{OFFSETS[i]} à
@@ -246,6 +283,10 @@
     couleur des bits à 0 d'une cellule (index~0 d'un sprite \id{oric}).
   \item[Ping-pong] mode de répétition aller-retour, sans répéter les
     extrémités.
+  \item[PIXEL (mode)] mode graphique de Nick où chaque octet de la mémoire
+    vidéo contient 8, 4, 2 ou 1 pixel(s) en 2, 4, 16 ou 256 couleurs ; seul
+    mode éditable de l'Enterprise (\id{sw-pixel2} à \id{sw-pixel256},
+    section~\ref{sec:enterprise}).
   \item[Placement] dans une scène, une frame d'un sprite posée à une position
     (x, y) ; le numéro du placement est sa priorité.
   \item[Planche] groupe nommé de sprites d'un projet.
@@ -258,7 +299,7 @@
     comme en SCREEN~5 et~7 du MSX2 ; en 16 couleurs sur Archimedes, c'est
     le quartet faible.
   \item[Ratio de pixel] rapport largeur/hauteur d'un pixel du mode (2:1,
-    1:1, 1:2).
+    1:1, 1:2, et 4:1 en 256 couleurs sur l'Enterprise).
   \item[Registre partagé] registre de couleur commun à plusieurs sprites
     (\texttt{\$D025}, \texttt{\$D026} du C64 multicolore, couleurs 1 à 15
     des sprites du CPC Plus, trois couleurs d'une paire de sprites Amiga,
@@ -279,7 +320,8 @@
     (\id{vga-asm}), \id{falcon\_draw\_masked} et \id{falcon\_tc\_draw}
     (\id{falcon-asm}), \id{arc\_draw\_masked} (\id{archimedes-asm}),
     \id{yjk\_draw} (\id{msx2plus-rom}), \id{msx2\_bmp\_draw}
-    (\id{msx2-bitmap-asm}) et \id{amiga\_draw\_masked} (\id{amiga-asm})
+    (\id{msx2-bitmap-asm}), \id{ep\_draw\_masked} (\id{ep-asm}) et
+    \id{amiga\_draw\_masked} (\id{amiga-asm})
     (sections~\ref{sec:zx-asm} et~\ref{sec:exemples},
     chapitres~\ref{chap:tuto-sam} et~\ref{chap:tuto-atari}).\par}
   \item[\fichier{.sbt}] fichier binaire que SimCoupe charge en
@@ -298,8 +340,8 @@
     composites (chapitre~\ref{chap:scenes}).
   \item[sjasmplus] assembleur Z80 libre dont la syntaxe est utilisée par
     les exports \id{zx-asm}, \id{cpc-asm}, \id{sam-asm}, \id{msx1-rom},
-    \id{msx2-rom}, \id{msx2-bitmap-asm}, \id{msx2plus-rom}, \id{cpcplus-cpr}
-    et \id{next-nex}
+    \id{msx2-rom}, \id{msx2-bitmap-asm}, \id{msx2plus-rom}, \id{cpcplus-cpr},
+    \id{ep-asm} et \id{next-nex}
     (option \texttt{--zxnext}).
   \item[Sprite attaché] sur Amiga, paire de canaux de sprites (pair et
     impair) placés au même endroit, le sprite impair ayant le bit ATTACH :
@@ -312,7 +354,7 @@
     du programme (Spectrum, CPC, CPC Plus en modes 0, 1 et 2, SAM Coupé,
     Atari ST/STE et Falcon,
     Thomson, Oric, PC VGA, Archimedes, MSX2 en SCREEN~5 à~8, MSX2+ et
-    turbo~R, Amiga en bitplans).
+    turbo~R, Amiga en bitplans, Enterprise).
   \item[Sprite matériel] objet affiché directement par le circuit vidéo
     (VIC-II du C64, TMS9918 du MSX1 et du TI-99/4A, V9938 du MSX2, ASIC du
     CPC Plus, sprites DMA de l'Amiga OCS/ECS et AGA, sprites du Spectrum
@@ -320,10 +362,11 @@
   \item[sprite-verify] outil du dépôt, pour utilisateurs avancés, qui
     exécute les exports dans des émulateurs (cibles \id{spectrum}, \id{c64},
     \id{cpc}, \id{cpcplus}, \id{msx1}, \id{msx2}, \id{msx2-or},
-    \id{msx2plus}, \id{turbor}, \id{sam}, \id{amiga}, \id{aga},
-    \id{amiga-sw}, \id{archimedes}, \id{atari}, \id{next}, \id{oric},
-    \id{thomson}, \id{vga}, \id{all}) dans un serveur Xephyr isolé et
-    compare l'écran émulé au résultat attendu
+    \id{msx2-sw}, \id{msx2plus}, \id{turbor}, \id{sam}, \id{amiga},
+    \id{aga}, \id{amiga-sw}, \id{archimedes}, \id{atari},
+    \id{enterprise}, \id{next}, \id{oric}, \id{thomson}, \id{vga},
+    \id{all}) dans un serveur Xephyr isolé (MAME sans fenêtre pour
+    \id{enterprise}) et compare l'écran émulé au résultat attendu
     (section~\ref{sec:verif-emulateur}). Le Falcon est vérifié par la cible
     \id{atari} ; il n'y a pas de cible \id{falcon}.
   \item[Statut de vérification] niveau de confiance d'un export :

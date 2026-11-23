@@ -21,18 +21,18 @@ doctests (exemples de la documentation rustdoc exécutés par
     Cible & Tests & Résultat \\
     \midrule
     \crate{sprite-core} (unitaires) & 57 & ok \\
-    \crate{sprite-hardware} (unitaires) & 62 & ok \\
+    \crate{sprite-hardware} (unitaires) & 65 & ok \\
     \crate{sprite-render} (unitaires) & 6 & ok \\
-    \crate{sprite-formats} (unitaires) & 78 & ok \\
+    \crate{sprite-formats} (unitaires) & 81 & ok \\
     \crate{sprite-formats} (intégration \fichier{workflow.rs}) & 3 & ok \\
     \crate{sprite-app} (binaire \code{sprite-editor}) & 5 & ok \\
     \crate{sprite-cli} & 0 & --- \\
-    \crate{sprite-verify} (binaire, sans émulateur) & 27 & ok \\
+    \crate{sprite-verify} (binaire, sans émulateur) & 29 & ok \\
     doctests \crate{sprite-core} & 4 & ok \\
     doctests \crate{sprite-formats} & 1 & ok \\
     doctests \crate{sprite-hardware}, \crate{sprite-render} & 0 & --- \\
     \midrule
-    Total & 243 & 0 échec \\
+    Total & 251 & 0 échec \\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -67,7 +67,19 @@ ayant été ajoutés à des tests existants ; modes bitmap du MSX2 (SCREEN~5
 \code{export::tests::msx2\_bitmap\_roundtrip\_and\_palette}) et 1 de
 \crate{sprite-verify} (\code{msx2\_sw::tests::test\_projects\_are\_compliant})
 de plus, les quatre cas d'assemblage ayant été ajoutés à
-\code{example\_programs\_assemble} ; totaux obtenus en
+\code{example\_programs\_assemble} ; Enterprise 64/128 (mode PIXEL) :
+250, puis 251 avec \code{import::tests::enterprise\_16\_rebuild\_keeps\_the\_fixbias\_block}
+(\crate{sprite-formats}), soit 3 tests de \crate{sprite-hardware}
+(\code{profiles::enterprise::tests::nick\_color\_bits},
+\code{validate::tests::enterprise\_fixbias\_block},
+\code{convert::tests::rgba\_to\_enterprise\_16\_keeps\_a\_fixbias\_block}),
+2 de \crate{sprite-formats}
+(\code{native::enterprise::tests::reference\_vectors},
+\code{export::tests::enterprise\_roundtrip\_palette\_and\_fixbias}) et
+2 de \crate{sprite-verify} (\code{enterprise::tests::test\_projects\_are\_compliant},
+\code{enterprise::tests::mame\_colours}) de plus, les quatre cas
+d'assemblage ayant été ajoutés à \code{example\_programs\_assemble} ;
+totaux obtenus en
 additionnant les lignes \code{test result} de \code{cargo test
 -{}-workspace}, mesure refaite le 23 novembre 2026 avec \code{rustc 1.93.0}),
 avec \code{cc}, \code{c++}, \code{rustc}, \code{python3}, \code{sjasmplus},
@@ -100,15 +112,15 @@ passent} sans les avoir exécutés}).
   Onion skin sans modification & \fichier{sprite-render/src/lib.rs} : \code{onion\_skin\_never\_modifies\_project} \\
   Undo/redo $\ge$ 32, séquence mixte & \fichier{history.rs} : \code{undo\_redo\_at\_least\_32\_mixed\_steps}, \code{capacity\_drops\_oldest}, \code{new\_edit\_clears\_redo\_and\_dirty\_tracking}, \code{cannot\_remove\_last\_frame} \\
   Invariants, bornes, états vides & \fichier{raster.rs} : \code{empty\_and\_mismatched\_sizes\_are\_rejected}, \code{set\_get\_and\_bounds} ; \fichier{project.rs} : \code{check\_detects\_size\_mismatch}, \code{check\_detects\_bad\_palette\_ref} ; \fichier{geom.rs} \\
-  Contraintes par bloc et palette & \fichier{validate.rs} (14 ; jalon~5 : \code{sam\_bright\_halves}, codes \code{sam.attr.bright} et \code{sam.attr.colors} ; \code{yjk\_groups}, codes \code{yjk.group.mask} et \code{yjk.group.colors}) : \code{spectrum\_two\_colours\_per\_block\_ok}, \code{spectrum\_third\_colour\_is\_located\_in\_its\_block}, \code{spectrum\_bright\_mix\_detected\_but\_black\_is\_neutral}, \code{transparent\_pixels\_do\_not\_count}, \code{index\_out\_of\_range\_detected}, \code{c64\_size\_is\_fixed}, \code{direct\_mode\_rules}, \code{planned\_machine\_is\_rejected}, \code{msx1\_sprite\_size\_is\_global}\dots{} ; \fichier{clash.rs} (7, dont le test de propriété \code{always\_conformant\_and\_idempotent}) \\
+  Contraintes par bloc et palette & \fichier{validate.rs} (14 ; jalon~5 : \code{sam\_bright\_halves}, codes \code{sam.attr.bright} et \code{sam.attr.colors} ; \code{yjk\_groups}, codes \code{yjk.group.mask} et \code{yjk.group.colors} ; \code{enterprise\_fixbias\_block}, code \code{palette.fixbias}) : \code{spectrum\_two\_colours\_per\_block\_ok}, \code{spectrum\_third\_colour\_is\_located\_in\_its\_block}, \code{spectrum\_bright\_mix\_detected\_but\_black\_is\_neutral}, \code{transparent\_pixels\_do\_not\_count}, \code{index\_out\_of\_range\_detected}, \code{c64\_size\_is\_fixed}, \code{direct\_mode\_rules}, \code{planned\_machine\_is\_rejected}, \code{msx1\_sprite\_size\_is\_global}\dots{} ; \fichier{clash.rs} (7, dont le test de propriété \code{always\_conformant\_and\_idempotent}) \\
   Scènes (jalons~2 et~3) & \fichier{sprite-core/src/scene.rs} : \code{ids\_are\_stable\_and\_unique}, \code{scene\_serde\_roundtrip} ; \fichier{sprite-hardware/src/scene.rs} (5, dont \code{combine\_warnings}, tableau~\ref{tab:scene-tests}) ; \fichier{sprite-render} : \code{scene\_priority\_first\_placement\_in\_front}, \code{msx2\_or\_combination} (combinaison OU, figure~\ref{fig:msx2-or}) ; \fichier{export.rs} : \code{scene\_errors\_do\_not\_block\_sprite\_export} \\
-  Catalogue et profils & \fichier{catalog.rs} : \code{identifiers\_are\_unique}, \code{every\_inception\_family\_is\_listed}, \code{default\_palettes\_are\_consistent\_with\_modes}, \code{attribute\_blocks} ; \fichier{model.rs}, \fichier{context.rs}, \fichier{profiles/spectrum.rs} ; jalon~3 : \fichier{profiles/sam.rs} : \code{simcoupe\_levels} (palette calculée confrontée à SimCoupe) ; jalon~4 : \fichier{profiles/atari.rs} : \code{palette\_words} (mots ST et STE, niveaux impairs), \fichier{profiles/next.rs} : \code{identity\_palette}, \fichier{profiles/thomson.rs} : \code{palettes} (EF9369, \code{ef9369\_bytes}, palette de démarrage du TO8), \fichier{profiles/amiga.rs} : \code{aga::tests::layouts}, \fichier{profiles/oric.rs} : \code{cells} (\code{decode\_cell} : bit~5 à gauche, attributs, inversion) ; jalon~5 : \fichier{profiles/vga.rs} : \code{palette} (\code{dac\_bytes} de la palette par défaut), \fichier{profiles/archimedes.rs} : \code{mode13\_default\_palette} (palette fixe du mode~13, \code{mode13\_rgb4}, \code{vdu19\_rgb}), \fichier{yjk.rs} : \code{known\_groups} (formule, arrondi du bleu, \code{encode}/\code{decode}/\code{solve}/\code{best}) \\
-  Réparation, quantification, conversion & \fichier{repair.rs} (4), \fichier{quantize.rs} (4, dont \code{transparent\_entry\_is\_reserved}), \fichier{import.rs} : \code{msx2\_rebuild\_keeps\_transparent\_entry}, \fichier{convert.rs} : \code{rgba\_to\_spectrum\_keeps\_transparency\_and\_validates}, \code{cpc\_to\_rgba\_roundtrip\_is\_lossless}, \code{repair\_option\_fixes\_clash}, \code{planned\_target\_is\_refused} \\
+  Catalogue et profils & \fichier{catalog.rs} : \code{identifiers\_are\_unique}, \code{every\_inception\_family\_is\_listed}, \code{default\_palettes\_are\_consistent\_with\_modes}, \code{attribute\_blocks} ; \fichier{model.rs}, \fichier{context.rs}, \fichier{profiles/spectrum.rs} ; jalon~3 : \fichier{profiles/sam.rs} : \code{simcoupe\_levels} (palette calculée confrontée à SimCoupe) ; jalon~4 : \fichier{profiles/atari.rs} : \code{palette\_words} (mots ST et STE, niveaux impairs), \fichier{profiles/next.rs} : \code{identity\_palette}, \fichier{profiles/thomson.rs} : \code{palettes} (EF9369, \code{ef9369\_bytes}, palette de démarrage du TO8), \fichier{profiles/amiga.rs} : \code{aga::tests::layouts}, \fichier{profiles/oric.rs} : \code{cells} (\code{decode\_cell} : bit~5 à gauche, attributs, inversion) ; jalon~5 : \fichier{profiles/vga.rs} : \code{palette} (\code{dac\_bytes} de la palette par défaut), \fichier{profiles/archimedes.rs} : \code{mode13\_default\_palette} (palette fixe du mode~13, \code{mode13\_rgb4}, \code{vdu19\_rgb}), \fichier{yjk.rs} : \code{known\_groups} (formule, arrondi du bleu, \code{encode}/\code{decode}/\code{solve}/\code{best}), \fichier{profiles/enterprise.rs} : \code{nick\_color\_bits} (octet de couleur Nick, \code{code\_of\_nick}, \code{fixbias}) ; \fichier{catalog.rs} : bras \code{NickFixBias} de \code{default\_palettes\_are\_consistent\_with\_modes} \\
+  Réparation, quantification, conversion & \fichier{repair.rs} (4), \fichier{quantize.rs} (4, dont \code{transparent\_entry\_is\_reserved}), \fichier{import.rs} : \code{msx2\_rebuild\_keeps\_transparent\_entry}, \code{enterprise\_16\_rebuild\_keeps\_the\_fixbias\_block} (jalon~5), \fichier{convert.rs} : \code{rgba\_to\_spectrum\_keeps\_transparency\_and\_validates}, \code{cpc\_to\_rgba\_roundtrip\_is\_lossless}, \code{repair\_option\_fixes\_clash}, \code{planned\_target\_is\_refused}, \code{rgba\_to\_enterprise\_16\_keeps\_a\_fixbias\_block} (jalon~5) \\
   Sérialisation, versions, erreurs & \fichier{raster.rs} : propriétés \code{roundtrip\_u32}, \code{roundtrip\_bool}, \code{corrupted\_json\_is\_rejected} ; \fichier{project\_file.rs} : \code{roundtrip\_preserves\_everything}, \code{version\_1\_file\_is\_migrated} (jalon~2), \code{future\_version\_is\_refused\_explicitly}, \code{foreign\_and\_corrupt\_files}, \code{atomic\_save\_and\_load} \\
-  Vecteurs binaires des encodeurs & \fichier{native/spectrum.rs}, \fichier{c64.rs}, \fichier{cpc.rs}, \fichier{msx1.rs}, \fichier{pc.rs} ; jalon~2 : \fichier{msx2.rs} (\code{reference\_vectors}, \code{two\_colours\_on\_a\_line\_refused\_but\_duplicate\_entries\_accepted}), \fichier{cpcplus.rs} (\code{reference\_vectors}, complété au jalon~5 par le vecteur \code{encode\_inks} des encres de l'écran), \fichier{amiga.rs} (\code{reference\_vector}, \code{ninth\_bits\_of\_positions}, \code{roundtrip\_random}) ; jalon~3 : \fichier{amiga.rs} (\code{attached\_pair\_reference\_vector}), \fichier{sam.rs} (\code{reference\_vectors}) ; jalon~4 : \fichier{atari.rs} (\code{reference\_vectors}), \fichier{next.rs} (\code{reference\_vectors}), \fichier{thomson.rs} (\code{attribute\_vectors}, \code{bitmap\_vectors}), \fichier{amiga.rs} (\code{aga\_reference\_vectors}), \fichier{oric.rs} (\code{reference\_vector}) ; jalon~5 : \fichier{vga.rs}, \fichier{archimedes.rs}, \fichier{amiga\_planar.rs} (\code{reference\_vectors}), \fichier{msx2plus.rs} (\code{reference\_vector}), \fichier{sam.rs} (\code{mode1\_to\_3\_vectors}), \fichier{atari.rs} (couleur vraie et palette Falcon dans \code{reference\_vectors}), \fichier{msx2\_bitmap.rs} (\code{reference\_vectors}, décodeur inverse compris) (chapitre~\ref{chap:exports}) \\
-  Pipeline d'export & \fichier{export.rs} : \code{every\_editable\_mode\_has\_png\_and\_a\_native\_exporter} (tous les exporteurs compatibles de chaque mode éditable, générateurs de code compris ; déterminisme), \code{native\_export\_refused\_when\_not\_compliant}, \code{incompatible\_exporter\_refused}, \code{c64\_export\_size}, \code{zx\_asm\_export\_assembles}, \code{example\_programs\_assemble} (jalon~3 : programmes d'exemple CPC, CPC Plus, MSX1, MSX2, SAM), \code{status\_depends\_on\_the\_verified\_machine} (\code{status\_for} : \code{msx1-patterns} validé par émulateur pour \code{msx1}, par vecteurs pour \code{ti99}) ; jalon~4 : \code{atari\_example\_assembles}, \code{next\_example\_assembles}, \code{thomson\_examples\_assemble}, \code{oric\_example\_assembles} ; jalon~5 : \code{turbo\_r\_shares\_msx2plus\_yjk\_bytes\_with\_its\_own\_status}, \code{vga\_example\_assembles}, \code{archimedes\_examples\_assemble}, \code{amiga\_example\_assembles}, \code{cpc\_plus\_software\_modes\_share\_cpc\_bytes} (mêmes \code{.cpcs} que le CPC, \code{.pal} de l'ASIC, \code{supports}, \code{status\_for}), \code{msx2\_bitmap\_roundtrip\_and\_palette} (\code{.m2b} relu par \code{decode\_frame}, \code{.pal}, \code{supports}), extension de \code{example\_programs\_assemble} (SAM MODE~1 à~3, MSX2+, turbo~R, CPC Plus \code{sw-mode0..2}, MSX2 \code{sw-screen5..8}) et d'\code{atari\_example\_assembles} (Falcon) (section~\ref{sec:asm-tests}) \\
+  Vecteurs binaires des encodeurs & \fichier{native/spectrum.rs}, \fichier{c64.rs}, \fichier{cpc.rs}, \fichier{msx1.rs}, \fichier{pc.rs} ; jalon~2 : \fichier{msx2.rs} (\code{reference\_vectors}, \code{two\_colours\_on\_a\_line\_refused\_but\_duplicate\_entries\_accepted}), \fichier{cpcplus.rs} (\code{reference\_vectors}, complété au jalon~5 par le vecteur \code{encode\_inks} des encres de l'écran), \fichier{amiga.rs} (\code{reference\_vector}, \code{ninth\_bits\_of\_positions}, \code{roundtrip\_random}) ; jalon~3 : \fichier{amiga.rs} (\code{attached\_pair\_reference\_vector}), \fichier{sam.rs} (\code{reference\_vectors}) ; jalon~4 : \fichier{atari.rs} (\code{reference\_vectors}), \fichier{next.rs} (\code{reference\_vectors}), \fichier{thomson.rs} (\code{attribute\_vectors}, \code{bitmap\_vectors}), \fichier{amiga.rs} (\code{aga\_reference\_vectors}), \fichier{oric.rs} (\code{reference\_vector}) ; jalon~5 : \fichier{vga.rs}, \fichier{archimedes.rs}, \fichier{amiga\_planar.rs} (\code{reference\_vectors}), \fichier{msx2plus.rs} (\code{reference\_vector}), \fichier{sam.rs} (\code{mode1\_to\_3\_vectors}), \fichier{atari.rs} (couleur vraie et palette Falcon dans \code{reference\_vectors}), \fichier{msx2\_bitmap.rs} et \fichier{enterprise.rs} (\code{reference\_vectors}, décodeur inverse compris) (chapitre~\ref{chap:exports}) \\
+  Pipeline d'export & \fichier{export.rs} : \code{every\_editable\_mode\_has\_png\_and\_a\_native\_exporter} (tous les exporteurs compatibles de chaque mode éditable, générateurs de code compris ; déterminisme), \code{native\_export\_refused\_when\_not\_compliant}, \code{incompatible\_exporter\_refused}, \code{c64\_export\_size}, \code{zx\_asm\_export\_assembles}, \code{example\_programs\_assemble} (jalon~3 : programmes d'exemple CPC, CPC Plus, MSX1, MSX2, SAM), \code{status\_depends\_on\_the\_verified\_machine} (\code{status\_for} : \code{msx1-patterns} validé par émulateur pour \code{msx1}, par vecteurs pour \code{ti99}) ; jalon~4 : \code{atari\_example\_assembles}, \code{next\_example\_assembles}, \code{thomson\_examples\_assemble}, \code{oric\_example\_assembles} ; jalon~5 : \code{turbo\_r\_shares\_msx2plus\_yjk\_bytes\_with\_its\_own\_status}, \code{vga\_example\_assembles}, \code{archimedes\_examples\_assemble}, \code{amiga\_example\_assembles}, \code{cpc\_plus\_software\_modes\_share\_cpc\_bytes} (mêmes \code{.cpcs} que le CPC, \code{.pal} de l'ASIC, \code{supports}, \code{status\_for}), \code{msx2\_bitmap\_roundtrip\_and\_palette} (\code{.m2b} relu par \code{decode\_frame}, \code{.pal}, \code{supports}), \code{enterprise\_roundtrip\_palette\_and\_fixbias} (\code{.eps} relu par \code{decode\_frame}, \code{.pal} de LPT, FIXBIAS dans le manifeste, statut), extension de \code{example\_programs\_assemble} (SAM MODE~1 à~3, MSX2+, turbo~R, CPC Plus \code{sw-mode0..2}, MSX2 \code{sw-screen5..8}, Enterprise \code{sw-pixel2..256}) et d'\code{atari\_example\_assembles} (Falcon) (section~\ref{sec:asm-tests}) \\
   Code généré et assembleur (jalon~2) & \fichier{codegen.rs} : \code{c\_and\_cpp\_compile\_and\_return\_native\_bytes}, \code{rust\_compiles\_and\_python\_imports}, \code{identifiers\_are\_valid} ; \fichier{asm.rs} : \code{example\_assembles\_with\_sjasmplus}, \code{cpc\_example\_assembles\_with\_sjasmplus}, \code{msx1\_rom\_assembles\_with\_sjasmplus} (outils externes, section~\ref{sec:outils-externes}) ; jalon~5 : \code{falcon\_routine\_uses\_320\_byte\_lines} (sans outil externe) \\
-  Outil d'émulation (sans émulateur) & \fichier{sprite-verify} (27) : \code{test\_project\_is\_compliant} (ou \code{test\_projects\_are\_compliant}) pour \code{spectrum}, \code{c64}, \code{cpc}, \code{msx}, \code{msx::msx2}, \code{sam}, \code{amiga}, \code{aga}, \code{atari}, \code{next}, \code{oric}, \code{thomson} et, au jalon~5, \code{vga}, \code{archimedes} (trois modes), \code{msx2plus} (MSX2+ et turbo~R), \code{amiga\_sw} (quatre modes) ; \code{cpcplus::tests::sw\_test\_projects\_are\_compliant} (trois modes logiciels du CPC Plus), \code{msx2\_sw::tests::test\_projects\_are\_compliant} (SCREEN~5 à~8) ; \code{aga::tests::registers} (registre de couleur selon \code{BPLCON4}) ; \code{atari::tests::floppy\_layout} (disquette FAT12), \code{atari::tests::background\_pattern}, \code{thomson::tests::model\_decodes\_fill} (modèle des banques) ; \code{spectrum::tests::classify\_fuse\_levels}, \code{c64::tests::prg\_layout}, \code{cpc::tests::screen\_addresses}, \code{sam::tests::positions\_fit\_on\_screen}, \code{amiga::tests::checksum\_makes\_block\_valid} \\
+  Outil d'émulation (sans émulateur) & \fichier{sprite-verify} (29) : \code{test\_project\_is\_compliant} (ou \code{test\_projects\_are\_compliant}) pour \code{spectrum}, \code{c64}, \code{cpc}, \code{msx}, \code{msx::msx2}, \code{sam}, \code{amiga}, \code{aga}, \code{atari}, \code{next}, \code{oric}, \code{thomson} et, au jalon~5, \code{vga}, \code{archimedes} (trois modes), \code{msx2plus} (MSX2+ et turbo~R), \code{amiga\_sw} (quatre modes) ; \code{cpcplus::tests::sw\_test\_projects\_are\_compliant} (trois modes logiciels du CPC Plus), \code{msx2\_sw::tests::test\_projects\_are\_compliant} (SCREEN~5 à~8), \code{enterprise::tests::test\_projects\_are\_compliant} (quatre modes PIXEL), \code{enterprise::tests::mame\_colours} (table de couleurs de MAME) ; \code{aga::tests::registers} (registre de couleur selon \code{BPLCON4}) ; \code{atari::tests::floppy\_layout} (disquette FAT12), \code{atari::tests::background\_pattern}, \code{thomson::tests::model\_decodes\_fill} (modèle des banques) ; \code{spectrum::tests::classify\_fuse\_levels}, \code{c64::tests::prg\_layout}, \code{cpc::tests::screen\_addresses}, \code{sam::tests::positions\_fit\_on\_screen}, \code{amiga::tests::checksum\_makes\_block\_valid} \\
   Génériques & \fichier{atlas.rs} : \code{layout\_is\_stable\_and\_coordinates\_are\_minimal\_corners} ; \fichier{png\_io.rs} (2) ; \fichier{import.rs} (4) ; \fichier{matrix.rs} : \code{matrix\_mentions\_all\_machines} \\
   Modes strict, assisté, attributs & \fichier{sprite-app/src/document.rs} : \code{strict\_mode\_rejects\_clash\_and\_assisted\_accepts}, \code{clash\_mode\_keeps\_blocks\_conformant}, \code{stroke\_is\_a\_single\_history\_step}, \code{new\_and\_duplicated\_sprites\_get\_fresh\_ids} \\
   Interface (jalon~5) & \fichier{sprite-app/src/dialogs.rs} : \code{large\_physical\_palettes\_fit\_on\_screen} (sélecteur de couleur paginé des palettes de 512 et 4\,096 couleurs) \\
@@ -128,7 +140,9 @@ extensions de tests existants qui les accompagnent (modifications
 postérieures à la révision \code{8431983}, même confirmation), enfin les
 trois tests des modes bitmap du MSX2 et l'extension qui les accompagne
 (modifications postérieures à la révision \code{8ae2578}, confirmées par
-\code{cargo test -{}-workspace} le 23~novembre 2026) :
+\code{cargo test -{}-workspace} le 23~novembre 2026), puis les sept tests
+de l'Enterprise et l'extension qui les accompagne (modifications
+postérieures à la révision \code{4585ea3}, confirmées de même) :
 
 \begin{longtable}{@{}p{5.6cm}p{9.2cm}@{}}
   \caption{Tests ajoutés au jalon~5.}\label{tab:tests-j5}\\
@@ -161,6 +175,15 @@ trois tests des modes bitmap du MSX2 et l'extension qui les accompagne
   \code{msx2\_bitmap\_roundtrip\_and\_palette} (\fichier{export.rs}) & dans les quatre modes, un motif avec pixels effacés (couleurs 3-3-2 exactes en SCREEN~8) exporté par \code{msx2-bitmap} est relu pixel à pixel par \code{decode\_frame} ; le \code{.pal} vaut \code{encode\_palette} des codes du sprite, et n'existe pas en SCREEN~8 ; \code{msx2-bitmap} refuse \code{msx2/hw-sprite-m2} et \code{msx2plus/sw-screen5} \\
   quatre cas de \code{example\_programs\_assemble} (\fichier{export.rs}) & cas ajoutés à un test existant : \code{msx2-bitmap-asm} pour \code{msx2/sw-screen5} à \code{sw-screen8}, cartouche \code{exemple.rom} assemblée par sjasmplus (section~\ref{sec:asm-tests}) \\
   \code{test\_projects\_are\_compliant} (\fichier{msx2\_sw.rs} de \crate{sprite-verify}) & les projets de test des quatre modes bitmap (16×16 en SCREEN~5 et~8, 32×16 en SCREEN~6 et~7, palette de test, couleurs 3-3-2 exactes en SCREEN~8) n'ont aucune erreur de \code{validate\_project} \\
+  \code{nick\_color\_bits} (\fichier{profiles/enterprise.rs}) & octets de couleur Nick du rouge vif (\hex{\&49}), du vert vif (\hex{\&92}), du bleu vif (\hex{\&24}) et du rouge de poids fort seul (\hex{\&01}) ; \code{nick\_color(code\_of\_nick(b)) = b} pour les 256~octets ; \code{fixbias(DEFAULT\_16) = Some(0)}, \code{None} quand l'entrée~9 devient blanche \\
+  \code{enterprise\_fixbias\_block} (\fichier{validate.rs}) & positif et négatif de \code{palette.fixbias} en \code{sw-pixel16} : palette par défaut (bloc~0) et bloc FIXBIAS~9 (octets \hex{\&48} à \hex{\&4F}) acceptés ; entrée~9 remplacée par le code \hex{0xFF} refusée \\
+  \code{rgba\_to\_enterprise\_16\_keeps\_a\_fixbias\_block} (\fichier{convert.rs}) & la conversion du projet RGBA de test vers \code{enterprise/sw-pixel16} ne produit aucun \code{palette.fixbias} ; 16~entrées dont un bloc FIXBIAS valide \\
+  \code{enterprise\_16\_rebuild\_keeps\_the\_fixbias\_block} (\fichier{import.rs}) & import avec reconstruction de la palette en \code{sw-pixel16} : entrées 0 à~7 recalculées depuis l'image, bloc FIXBIAS~9 de la palette courante conservé (entrées 8 à~15 identiques) \\
+  \code{reference\_vectors} (\fichier{native/enterprise.rs}) & vecteurs du tableau~\ref{tab:vec-ep} : 4~couleurs \hex{00 53}, 16~couleurs \hex{00 A5} et \hex{55 A0}, 2~couleurs \hex{20 91}, 256~couleurs \hex{00 49 FF 00} ; aller-retour par \code{decode\_frame} (2, 4 et 16~couleurs) ; refus d'un index~4 en 4~couleurs et d'une couleur hors 3-3-2 \\
+  \code{enterprise\_roundtrip\_palette\_and\_fixbias} (\fichier{export.rs}) & dans les quatre modes, un motif avec pixels effacés exporté par \code{ep-linear} est relu pixel à pixel par \code{decode\_frame} ; le \code{.pal} vaut \code{lpt\_palette} des codes du sprite ; \enquote{\texttt{FIXBIAS (port \&80) = 0}} figure au manifeste en 16~couleurs seulement ; \code{ep-asm} : \code{EmulatorVerified} pour \code{sw-pixel16}, refus de \code{enterprise/sw-attr} \\
+  quatre cas de \code{example\_programs\_assemble} (\fichier{export.rs}) & cas ajoutés à un test existant : \code{ep-asm} pour \code{enterprise/sw-pixel2} à \code{sw-pixel256}, application \code{exemple.com} assemblée par sjasmplus (section~\ref{sec:asm-tests}) \\
+  \code{test\_projects\_are\_compliant} (\fichier{enterprise.rs} de \crate{sprite-verify}) & les projets de test des quatre modes PIXEL (32×16, 16×16, 16×16, 8×16 ; encres \code{INKS}, bloc FIXBIAS~9 en 16~couleurs, octets Nick variés en 256~couleurs) n'ont aucune erreur de \code{validate\_project} \\
+  \code{mame\_colours} (\fichier{enterprise.rs} de \crate{sprite-verify}) & \code{mame\_rgb} reproduit la table de couleurs de MAME : \hex{\&49} → (255, 0, 0), \hex{\&92} → (0, 255, 0), \hex{\&24} → (0, 0, 255), \hex{\&01} → (153, 0, 0) \\
   \bottomrule
 \end{longtable}
 
@@ -292,32 +315,34 @@ cargo run -p sprite-verify -- amiga      # FS-UAE (A500), sprites simples et att
 cargo run -p sprite-verify -- aga        # FS-UAE (A1200), 16/32/64 pixels, attaché 64
 cargo run -p sprite-verify -- amiga-sw   # FS-UAE (A500, A1200), bitplans + amiga-asm
 cargo run -p sprite-verify -- archimedes # MAME (aa310, RISC OS 3.10), modes 9, 12, 13
+cargo run -p sprite-verify -- enterprise # MAME (ep128), mode PIXEL 2/4/16/256 c., sans fenêtre
 cargo run -p sprite-verify -- atari      # Hatari, ST basse/moyenne, STE, Falcon
 cargo run -p sprite-verify -- next       # CSpect, 8 et 4 bits
 cargo run -p sprite-verify -- oric       # Oricutron (copie privée), cassette .tap
 cargo run -p sprite-verify -- thomson    # dcmoto (wine), pilotage à la souris, dont TO9
 cargo run -p sprite-verify -- vga        # DOSBox, mode 13h
-# toutes les cibles tournent dans un serveur Xephyr commun (capture::display)
+# les cibles à fenêtre tournent dans un serveur Xephyr commun (capture::display)
 cargo run -p sprite-verify               # « all » par défaut
 # résultats : target/verify/<cible>/ (sources, binaires, captures, rapport.txt)
 \end{lstlisting}
 
 \code{main} exécute les cibles demandées dans l'ordre de ses blocs
-\code{if} : spectrum, cpc, cpcplus, msx1, msx2, msx2-sw, amiga-sw, msx2plus,
-turbor, msx2-or, sam, amiga, aga, archimedes, atari, next, oric, thomson,
-vga, c64 (vingt cibles ; il n'y a pas de cible \code{falcon} ni \code{to9} : le
+\code{if} : spectrum, cpc, cpcplus, msx1, msx2, enterprise, msx2-sw,
+amiga-sw, msx2plus, turbor, msx2-or, sam, amiga, aga, archimedes, atari,
+next, oric, thomson, vga, c64 (vingt et une cibles ; il n'y a pas de cible \code{falcon} ni \code{to9} : le
 Falcon est vérifié par la cible \code{atari}, le TO9 par la cible
 \code{thomson}, et les MODE~1 à~3 du SAM par la cible \code{sam}), puis
 arrête le serveur Xephyr (\code{capture::shutdown}) ; chaque module expose
 une fonction \code{run() -> Result<Outcome, String>} (\code{msx2plus}
 expose aussi \code{run\_turbo\_r}) ; \code{Outcome \{name, ok, details\}},
 une erreur devenant un \code{Outcome} en échec (détail préfixé par
-\enquote{\texttt{erreur :}}, sauf pour \code{msx2-sw}, \code{amiga-sw},
-\code{msx2plus} et \code{turbor}, dont le message est repris tel quel). Le rapport est affiché
+\enquote{\texttt{erreur :}}, sauf pour \code{enterprise}, \code{msx2-sw},
+\code{amiga-sw}, \code{msx2plus} et \code{turbor}, dont le message est
+repris tel quel). Le rapport est affiché
 (\enquote{RÉUSSI} / \enquote{ÉCHEC}) et écrit dans \fichier{rapport.txt} ; le
 code de sortie vaut 0 si toutes les vérifications demandées réussissent, 1
-sinon, 2 pour un argument inconnu (le message d'usage liste les vingt
-cibles et \code{all}, \code{msx2-sw} compris). Conséquence : sans les ROM système d'un turbo~R,
+sinon, 2 pour un argument inconnu (le message d'usage liste les vingt et une
+cibles et \code{all}, \code{msx2-sw} et \code{enterprise} compris). Conséquence : sans les ROM système d'un turbo~R,
 \code{cargo run -p sprite-verify} (\code{all}) se termine toujours avec le
 code~1, la cible \code{turbor} échouant avant de lancer openMSX
 (section~\ref{sec:verif-msx2plus}). \code{work\_dir(nom)} vide puis recrée
@@ -325,7 +350,7 @@ code~1, la cible \code{turbor} échouant avant de lancer openMSX
 exécutable (\code{command -v}).
 
 \paragraph{Prérequis} (commentaire de module de \fichier{main.rs},
-\fichier{README.md}) : session X11, \code{Xephyr} (toutes les cibles),
+\fichier{README.md}) : session X11, \code{Xephyr} (toutes les cibles sauf \code{enterprise}),
 ImageMagick (\code{import}),
 \code{xwininfo}, \code{xkill}, Python~3 (envoi de touches XTest),
 \code{sjasmplus}, et selon les cibles : \code{fuse-sdl} et le paquet
@@ -380,7 +405,14 @@ dans \fichier{\$OPENMSX\_SYSTEMROMS} ou, à défaut,
 FS-UAE, les deux Kickstart (1.3 et 3.x), \code{vasmm68k\_mot},
 \code{xkill}, \code{xwininfo}, \code{import} et, facultativement,
 \code{ilbmtoppm} (Netpbm) ; la variable \code{AMIGA\_SW\_MODE} restreint
-cette cible à un seul mode. Un outil ou une ROM manquants
+cette cible à un seul mode ; pour \code{enterprise}, \code{mame},
+\code{sjasmplus}, \code{timeout} (coreutils) et la ROM \fichier{ep128.zip}
+fournie par l'utilisateur (variable \code{EP\_ROMPATH}, sinon
+\fichier{\textasciitilde/.mame/roms}, \fichier{\textasciitilde/mame/roms},
+\fichier{\textasciitilde/Téléchargements}, \fichier{\textasciitilde/Downloads}
+ou \fichier{/media/<utilisateur>/SHARE/bios/mame}, fonction
+\code{prepare\_roms}), mais ni session X11 ni Xephyr : MAME y tourne
+sans fenêtre (\code{-video none}). Un outil ou une ROM manquants
 donnent une erreur explicite (\enquote{\texttt{outil manquant : \dots}},
 \enquote{\texttt{FS-UAE introuvable \dots}}) et la cible échoue sans lancer
 d'émulateur.
@@ -393,7 +425,8 @@ d'émulateur.
     capture et comparaison (\fichier{crates/sprite-verify/src/}). La cible
     \code{turbor}, prête mais jamais exécutée, et les cas Falcon (cible
     \code{atari}), SAM MODE~1 à~3 (cible \code{sam}) et TO9 (cible
-    \code{thomson}) sont indiqués dans la ligne de leur cible.}
+    \code{thomson}) sont indiqués dans la ligne de leur cible ; la cible
+    \code{enterprise} est la seule sans fenêtre.}
   \label{fig:verify-targets}
 \end{figure}
 
@@ -1353,6 +1386,99 @@ modes, avec 16, 4, 16 et 15~valeurs distinctes à l'écran, et 0~écart au
 contrôle dessin ↔ données. Le test \code{test\_projects\_are\_compliant}
 vérifie seulement que les quatre projets de test sont conformes.
 
+\subsection{Enterprise 128 dans MAME : injection Lua, sans fenêtre (jalon~5)}
+\label{sec:verif-enterprise}
+
+\fichier{enterprise.rs} (cible \code{enterprise}, ADR-034) vérifie
+\code{ep-linear} et la routine \code{ep\_draw\_masked} d'\code{ep-asm} dans
+les quatre modes PIXEL, dans MAME~0.264 \cite{ep-mame-nick} (pilote
+\code{ep128}, ROM \fichier{ep128.zip} fournie par l'utilisateur), après
+avoir contrôlé la présence de \code{mame} et de \code{sjasmplus}
+(\enquote{\texttt{outil manquant : \dots}} sinon). \code{prepare\_roms}
+cherche \fichier{ep128.zip} dans \code{EP\_ROMPATH}, puis
+\fichier{\textasciitilde/.mame/roms}, \fichier{\textasciitilde/mame/roms},
+\fichier{\textasciitilde/Téléchargements}, \fichier{\textasciitilde/Downloads}
+et \fichier{/media/<utilisateur>/SHARE/bios/mame}, et la copie une fois dans le cache
+\fichier{target/verify-cache/enterprise/roms/} (\enquote{\texttt{ep128.zip
+introuvable (variable EP\_ROMPATH)}} sinon), conservé d'une exécution à
+l'autre comme pour les autres cibles ; jusqu'au 23~novembre 2026, elle était
+recopiée dans le répertoire de travail, vidé par \code{work\_dir}, donc à
+chaque fois.
+
+\paragraph{Prototype préalable.} Avant d'écrire la cible, un prototype a
+affiché en 256~couleurs un motif dont l'octet vaut $3x + y$ : 0~écart sur
+80 × 256~pixels, ce qui a confirmé l'ordre des bits de l'octet de couleur
+Nick et la table de couleurs de MAME (\fichier{verification.md}). C'est ce
+qui autorise une comparaison \emph{exacte}, sans classement des couleurs
+(contrairement à la cible \code{msx2-sw}).
+
+\paragraph{Projet et programme.} \code{test\_project(mode)} crée un sprite
+de 32×16 en 2~couleurs, 16×16 en 4 et 16~couleurs, 8×16 en 256~couleurs ;
+les entrées 0 à~7 de la palette reçoivent les octets Nick de \code{INKS}
+(\hex{00 FF 49 92 24 DB B6 6D} : noir, blanc, rouge, vert, bleu, jaune,
+cyan, magenta), les entrées 8 à~15 le bloc FIXBIAS~9 (octets \hex{\&48} à
+\hex{\&4F}, \code{BIAS}), convertis par \code{code\_of\_nick}. Le pixel
+$(x, y)$ reçoit la valeur $(x + 3y) \bmod n$ ou, en 256~couleurs, la
+couleur 3-3-2 exacte de l'octet Nick $37 (x + 3y) \bmod 256$, puis il est
+effacé si $(x + y) \bmod 5 = 0$. \code{run\_mode} exporte le projet par
+\code{ep-linear}, écrit la première frame du \code{.eps} et le \code{.pal},
+calcule FIXBIAS par \code{fixbias} (\enquote{\texttt{bloc FIXBIAS
+invalide}} sinon) et produit l'application par \code{ep\_example\_com} (le
+générateur livré à l'utilisateur) avec \code{fill} = \hex{\&5A}
+(\code{FILL}) et les positions (ligne, octet) \code{(20, 6)} et
+\code{(101, 37)} (\code{POSITIONS}) ; sjasmplus l'assemble en
+\fichier{verif-pixel2.com} \dots{} \fichier{verif-pixel256.com}
+(identifiant du mode sans \code{sw-}).
+
+\paragraph{Injection Lua.} Le pilote \code{ep128} n'a pas de
+\enquote{quickload} : comme pour l'Archimedes (ADR-028), le code de
+l'application est écrit en mémoire par le script Lua \code{RUN\_LUA}
+(\code{-autoboot\_script}, \code{-autoboot\_delay 0}). MAME est lancé sous
+\code{timeout -k 5 120} avec \code{-noreadconfig}, des répertoires
+\code{cfg}, \code{nvram}, \code{snap} et \code{home} jetables
+(\fichier{mame-pixel2/} \dots{} \fichier{mame-pixel256/}), \code{-video none -sound none -skip\_gameinfo
+-nothrottle -str 60} ; le chemin du \code{.com} et le délai de démarrage
+passent par les variables \code{EP\_BIN} et \code{EP\_BOOT} (6~s). Piloté
+par le temps \emph{émulé} (\code{manager.machine.time}, notificateur de
+frame), le script attend le démarrage d'EXOS (6~s), place le segment de
+RAM \hex{\&F8} en page~0 (\hex{\&F8} sur le port \hex{\&B0}), écrit le
+code de l'application (en-tête EXOS de 16~octets retiré) en \hex{\&0100},
+le relit octet par octet (arrêt sur \enquote{\texttt{ERREUR relecture}}),
+place \code{DI ; JP \&0100} (\hex{F3 C3 00 01}) en \hex{\&0038}, vecteur
+d'interruption du Z80, et met le PC du Z80 (\code{:u1}) à \hex{\&0100}.
+Deux secondes émulées plus tard, il appelle \code{video:snapshot()} puis
+quitte. Aucune fenêtre n'est nécessaire : \code{-video none} suffit pour
+la capture native.
+
+\paragraph{Modèle et comparaison.} Le modèle de la RAM vidéo (80 × 256
+octets) part du fond \hex{\&5A}, puis applique \code{(écran AND masque)
+OR donnée} aux deux positions en lisant directement les couples du
+\code{.eps}, sans la routine ni \code{ep\_scr\_addr}. L'octet de couleur
+attendu d'un pixel se déduit de son octet de RAM (\code{decode\_frame}
+d'un octet sans masque) : en 256~couleurs, la valeur elle-même ; un index
+de 0 à~7, l'octet COL du \code{.pal} (\code{lpt\_palette}) ; un index de 8
+à~15, $8 \times 9 + (n - 8)$. La capture
+(\fichier{snap/ep128/0000.png}) doit mesurer 800×280 (sinon erreur) ;
+avec les marges 11 et~51 de la LPT, l'image de 256~lignes y occupe $x =
+64..703$, $y = 24..279$, un pixel couvrant $p = 640 /
+\mathit{largeur}$ colonnes (1, 2, 4 ou~8). Le pixel $(x, y)$ est
+échantillonné en $(64 + x p + p/2, 24 + y)$ et comparé
+\textbf{exactement} à \code{mame\_rgb} de l'octet attendu, qui reproduit
+la conversion de MAME (\code{nick.cpp}, réseau de résistances) : rouge et
+vert 0, 33, 70, 102, 153, 185, 222, 255, bleu 0, 69, 186, 255, indexés par
+$4 b_0 + 2 b_3 + b_6$, $4 b_1 + 2 b_4 + b_7$ et $2 b_2 + b_5$. Le verdict
+exige 0~écart sur l'écran entier (640, 320, 160 ou 80 × 256).
+
+\paragraph{Résultat.} Exécution du 23~novembre 2026 dans MAME~0.264,
+consignée dans \fichier{verification.md} et dans
+\fichier{target/verify/enterprise/rapport.txt}, relu pour la rédaction
+(sans relancer l'émulateur) : \textbf{0~pixel différent} dans les quatre
+modes (\enquote{\texttt{écran MAME ↔ attendu (640×256) : 0 pixel(s)
+différent(s)}}, puis 320, 160 avec \enquote{\texttt{FIXBIAS 9}} et 80
+colonnes). Les tests \code{test\_projects\_are\_compliant} (projets de
+test conformes) et \code{mame\_colours} (quatre octets de la table) ne
+lancent pas MAME.
+
 \subsection{Résultats et enseignements}
 
 {\small
@@ -1393,6 +1519,7 @@ vérifie seulement que les quatre projets de test sont conformes.
     \code{amiga-planar} + \code{amiga\_draw\_masked} (\code{amiga-asm}) & FS-UAE 3.0.3 (A500 + Kickstart 1.3 ; A1200 + Kickstart 40.063) ; bloc d'amorçage chargeant le programme \code{-Fbin} ; \code{.iff} relu par \code{ilbmtoppm} & 0 pixel différent (OCS 32 et 16 couleurs, 640×256, AGA 256 couleurs) \\
     \code{cpc-linear} + \code{cpc-asm}, CPC Plus \code{sw-mode0..2} & cpcec 20241224 \code{-m3}, cartouche \code{cpcplus\_sw\_example\_cpr}, 16, 4 et 2 encres 12~bits hors des 27 couleurs du CPC ; écran entier & 0 pixel différent dans les trois modes ; fond à l'encre demandée \\
     \code{msx2-bitmap} + \code{msx2\_bmp\_draw} (\code{msx2-bitmap-asm}), SCREEN~5 à~8 & openMSX 19.1 (C-BIOS MSX2, \code{HOME} jetable) ; cartouche \code{msx2\_bmp\_example\_rom}, fond \hex{\&5A}, deux positions ; capture brute double 640×480 ; classement parmi les valeurs attendues ; écran entier & 0 pixel différent dans les quatre modes ; contrôle dessin ↔ données : 0 \\
+    \code{ep-linear} + \code{ep\_draw\_masked} (\code{ep-asm}), PIXEL 2, 4, 16 et 256~couleurs & MAME 0.264 \cite{ep-mame-nick} (\code{ep128}, ROM de l'utilisateur, \code{-video none}) ; application de type~5 injectée par script Lua en \hex{\&0100}, fond \hex{\&5A}, deux positions, FIXBIAS~9 ; capture native 800×280 ; comparaison exacte avec la table de MAME ; écran entier & 0 pixel différent dans les quatre modes \\
   \bottomrule
 \end{longtable}
 }
@@ -1405,11 +1532,13 @@ rédaction (une batterie de vérification tournait en parallèle ; seuls
 cible du jalon~5 (\code{vga}, \code{atari} pour le Falcon, \code{sam} pour
 les MODE~1 à~3, \code{archimedes}, \code{msx2plus}, \code{turbor},
 \code{thomson} pour le TO9, \code{amiga-sw}, \code{cpcplus} pour les modes
-logiciels, \code{msx2-sw}) n'a été relancée pour la mise à
+logiciels, \code{msx2-sw}, \code{enterprise}) n'a été relancée pour la mise à
 jour de ce manuel : leurs résultats sont ceux de \fichier{verification.md}
-et du commentaire de module de \fichier{export.rs} (pour \code{msx2-sw},
-aussi ceux du fichier \fichier{target/verify/msx2-sw/rapport.txt} de
-l'exécution du 23~novembre 2026, relu pour la rédaction). Les difficultés rencontrées, et leur solution dans le
+et du commentaire de module de \fichier{export.rs} (pour \code{msx2-sw}
+et \code{enterprise}, aussi ceux des fichiers
+\fichier{target/verify/msx2-sw/rapport.txt} et
+\fichier{target/verify/enterprise/rapport.txt} des exécutions du
+23~novembre 2026, relus pour la rédaction). Les difficultés rencontrées, et leur solution dans le
 code, sont à connaître avant d'étendre l'outil :
 
 \begin{description}[style=nextline]
@@ -1519,6 +1648,22 @@ Le jalon~5 ajoute les enseignements suivants :
     couleurs très distinctes et chaque pixel capturé est rangé vers la plus
     proche des valeurs attendues : ce sont les \emph{valeurs} (index ou
     octet) qui sont comparées, pas les niveaux affichés.
+  \item[Pas de chargement rapide (MAME, Enterprise)] le pilote \code{ep128}
+    n'a pas de \enquote{quickload} : la cible injecte par Lua le code de
+    l'application même que reçoit l'utilisateur, après avoir libéré la
+    page~0 (segment \hex{\&F8}) et neutralisé le vecteur
+    d'interruption \hex{\&0038} ; \code{-video none} suffit à
+    \code{video:snapshot()}, si bien que cette cible n'a besoin ni de X11
+    ni de Xephyr (ADR-034).
+  \item[Comparaison exacte plutôt que classement (Enterprise)] la table
+    de couleurs de MAME (réseau de résistances) est connue et un
+    prototype à 0~écart l'a confirmée : la comparaison porte sur les
+    composantes exactes, sans tolérance ni classement.
+  \item[Émulateur partiel (Enterprise)] MAME ignore VRES, ne traite que
+    280~lignes et remplace le bloc RELOAD de la LPT par le premier bloc :
+    la LPT du programme a été choisie stable dans MAME (lignes 24 à~279)
+    tout en restant correcte pour le matériel, et le désaccord est
+    consigné (section~\ref{sec:mat-enterprise}).
 \end{description}
 
 \subsection{Ajouter une cible d'émulateur}
@@ -1615,12 +1760,21 @@ Le jalon~5 ajoute les enseignements suivants :
     comparaison porte sur les valeurs de pixels classées, pas sur les niveaux
     RVB affichés) ; la permutation 1/2 du MODE~3 du SAM et la correspondance
     attribut → CLUT des MODE~1 et~2 sont établies dans SimCoupe, pas sur
-    matériel ; l'arrondi du bleu YJK suit openMSX. Retro Virtual Machine,
+    matériel ; l'arrondi du bleu YJK suit openMSX. Enterprise : mode PIXEL
+    seulement, écran de 256~lignes décrit par la LPT du programme, une
+    palette par écran, Enterprise~128 émulé seulement (pas d'Enterprise~64) ;
+    l'application est injectée par Lua au lieu d'être chargée par EXOS
+    depuis une cassette ou une disquette, si bien que l'en-tête de type~5
+    n'est pas éprouvé par le chargeur ; les lignes hors image et l'effet de
+    VRES ne sont pas vérifiés (MAME ignore VRES, ne traite que 280~lignes)
+    et la position verticale de l'image sur un téléviseur reste une
+    hypothèse. Retro Virtual Machine,
     installé, n'est pas automatisable en ligne de commande ; MAME n'est
-    utilisé que pour l'Archimedes, avec les ROM de l'\code{aa310} fournies par
-    l'utilisateur ;
+    utilisé que pour l'Archimedes et l'Enterprise, avec les ROM de
+    l'\code{aa310} et \fichier{ep128.zip} fournies par l'utilisateur ;
   \item le résultat de \crate{sprite-verify} n'est pas rejoué automatiquement :
-    l'outil exige une session X11 et n'est pas lancé par \code{cargo test} ; le
+    l'outil exige une session X11 (sauf la cible \code{enterprise}) et n'est
+    pas lancé par \code{cargo test} ; le
     statut \code{EmulatorVerified} vaut pour la version des encodeurs et des
     générateurs de programmes vérifiée le 22 novembre 2026 ; l'affichage
     Xephyr commun supprime les recouvrements de fenêtres et les pertes de

@@ -983,7 +983,7 @@ fn import_body(app: &mut EditorApp, ui: &mut egui::Ui, st: &mut ImportState) -> 
         matches!(
             m.color,
             ColorModel::Indexed {
-                rule: PaletteRule::Free | PaletteRule::Roles(_),
+                rule: PaletteRule::Free | PaletteRule::Roles(_) | PaletteRule::NickFixBias,
                 ..
             }
         )

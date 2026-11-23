@@ -5,8 +5,8 @@
 
 use crate::model::{MachineProfile, ModeProfile};
 use crate::profiles::{
-    amiga, archimedes, atari, c64, cpc, cpcplus, msx1, msx2, msx2plus, next, oric, pc, planned,
-    sam, spectrum, thomson, ti99, vga,
+    amiga, archimedes, atari, c64, cpc, cpcplus, enterprise, msx1, msx2, msx2plus, next, oric, pc,
+    planned, sam, spectrum, thomson, ti99, vga,
 };
 use std::sync::OnceLock;
 
@@ -195,6 +195,15 @@ const IMPLEMENTED: &[MachineProfile] = &[
         notes: "Sprites matériels larges (FMODE) et palette 24 bits.",
     },
     MachineProfile {
+        id: "enterprise",
+        name: "Enterprise 64/128",
+        family: "Enterprise / Elan",
+        models: &["Enterprise 64", "Enterprise 128"],
+        modes: enterprise::MODES,
+        planned: planned::ENTERPRISE,
+        notes: "Sprites logiciels dans le mode PIXEL de Nick (écran de 256 lignes, 80 octets par ligne).",
+    },
+    MachineProfile {
         id: "archimedes",
         name: "Acorn Archimedes",
         family: "Acorn",
@@ -357,6 +366,12 @@ mod tests {
                         PaletteRule::Fixed(f) => assert_eq!(f, mode.default_palette),
                         PaletteRule::Roles(r) => assert_eq!(r.len(), mode.default_palette.len()),
                         PaletteRule::Free => {}
+                        PaletteRule::NickFixBias => assert!(
+                            crate::profiles::enterprise::fixbias(mode.default_palette).is_some(),
+                            "{}/{} : palette par défaut hors bloc FIXBIAS",
+                            m.id,
+                            mode.id
+                        ),
                     }
                 }
                 if let SizeRule::Fixed(s) = mode.size_rule {

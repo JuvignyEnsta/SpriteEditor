@@ -238,6 +238,8 @@ compatible (section~\ref{sec:codegen}).
   \code{msx2-rom} & \code{msx2/hw-sprite-m2} & \code{base.pat}, \code{base.col}, \code{base.pal}, \code{exemple.asm} (→ \code{exemple.rom}) ; \code{EmulatorVerified} (jalon~3) \\
   \code{msx2-bitmap} & \code{msx2/sw-screen5..8} (jalon~5) & \code{base\_<sprite>.m2b} par sprite (toutes les frames, \emph{toujours masqué}) ; \code{base.pal} (2 octets par entrée, premier sprite) sauf en SCREEN~8 ; \code{EmulatorVerified} (section~\ref{sec:exp-msx2-sw}) \\
   \code{msx2-bitmap-}\allowbreak\code{asm} & idem & \code{msx2\_bmp.asm} (routines Z80), fichiers de \code{msx2-bitmap}, \code{exemple.asm} (→ \code{exemple.rom}, 16~Ko) si la première frame tient dans la cartouche ; \code{EmulatorVerified} (section~\ref{sec:asm-msx2-sw}) \\
+  \code{ep-linear} & \code{enterprise/sw-pixel2}, \code{sw-pixel4}, \code{sw-pixel16}, \code{sw-pixel256} (jalon~5) & \code{base\_<sprite>.eps} par sprite (toutes les frames, \emph{toujours masqué}) ; \code{base.pal} (8~octets COL0--COL7, premier sprite ; nuls en 256~couleurs) ; FIXBIAS dans le manifeste en 16~couleurs ; \code{EmulatorVerified} (section~\ref{sec:exp-enterprise}) \\
+  \code{ep-asm} & idem & \code{ep\_draw.asm} (routines Z80), fichiers d'\code{ep-linear}, \code{exemple.asm} (→ \code{exemple.com}, application EXOS de type~5) si la première frame tient dans la page~0 ; \code{EmulatorVerified} (section~\ref{sec:asm-enterprise}) \\
   \code{cpcplus-asic} & \code{cpc-plus/hw-sprite-x1}, \code{x2}, \code{x4} & \code{base.asp} (256 octets par frame), \code{base.pal} (30 octets : couleurs 1 à 15 du premier sprite) ; \code{EmulatorVerified} \\
   \code{cpcplus-cpr} & \code{cpc-plus/hw-sprite-x1}, \code{x2}, \code{x4} & \code{base.asp} (première frame), \code{base.pal}, \code{exemple.asm} (→ \code{exemple.cpr}) ; \code{EmulatorVerified} (jalon~3) \\
   \code{amiga-sprite} & \code{amiga-ocs/hw-sprite}, \code{hw-sprite-attached} & \code{base.spr} (une structure DMA par frame, ou une paire pair + impair en mode attaché) ; \code{EmulatorVerified} \\
@@ -1291,18 +1293,19 @@ sont \hex{BE 9F 41 60}.
 \subsection{Formats du jalon~5 : vue d'ensemble}
 \label{sec:exp-j5}
 
-Le jalon~5 ajoute douze exporteurs (\code{vga-linear}, \code{vga-asm},
+Le jalon~5 ajoute quatorze exporteurs (\code{vga-linear}, \code{vga-asm},
 \code{falcon-sprite}, \code{falcon-asm}, \code{archimedes-sprite},
 \code{archimedes-asm}, \code{msx2plus-yjk}, \code{msx2plus-rom},
 \code{amiga-planar}, \code{amiga-asm}, \code{msx2-bitmap},
-\code{msx2-bitmap-asm}) et étend six exporteurs existants
+\code{msx2-bitmap-asm}, \code{ep-linear}, \code{ep-asm}) et étend six exporteurs existants
 (\code{sam-linear} et \code{sam-asm} aux MODE~1 à~3, \code{thomson-linear}
 et \code{thomson-asm} au TO9, \code{cpc-linear} et \code{cpc-asm} aux modes
 logiciels du CPC Plus, section~\ref{sec:exp-cpcplus-sw}). Tous visent des \emph{sprites logiciels
 masqués} : aucune de ces machines n'affiche les sprites en matériel dans les
-modes retenus. Cinq modules d'encodage sont nouveaux
+modes retenus. Six modules d'encodage sont nouveaux
 (\fichier{native/vga.rs}, \fichier{archimedes.rs}, \fichier{msx2plus.rs},
-\fichier{amiga\_planar.rs}, \fichier{msx2\_bitmap.rs}) ; \fichier{native/atari.rs} gagne
+\fichier{amiga\_planar.rs}, \fichier{msx2\_bitmap.rs},
+\fichier{enterprise.rs}) ; \fichier{native/atari.rs} gagne
 \code{encode\_frame\_tc} et \code{encode\_palette\_falcon}, et
 \fichier{native/sam.rs} \code{encode\_mode1}, \code{encode\_mode2},
 \code{encode\_mode3} et la constante \code{MODE3\_PIXEL\_OF\_ENTRY},
@@ -1311,7 +1314,7 @@ programmes d'exemple ont chacun leur structure de paramètres dans
 \fichier{asm.rs} (\code{VgaExample}, \code{FalconExample},
 \code{ArcExample}, \code{YjkExample}, \code{AmigaExample},
 \code{SamModeExample}, \code{CpcPlusSwExample}, \code{Msx2BmpExample},
-section~\ref{sec:asm}) ;
+\code{EpExample}, section~\ref{sec:asm}) ;
 les types du profil et du
 validateur sont regroupés figure~\ref{fig:jalon5-classes}.
 
@@ -1343,6 +1346,7 @@ opaque d'index~0 et un pixel transparent ne diffèrent que par le masque.
     \code{thomson-linear} TO9 & 8 pixels & bit à 1 = transparent & comme le TO8 (table~\ref{tab:thomson-formats}) \\
     \code{cpc-linear} CPC Plus & 2, 4 ou 8 pixels (octet) & octet de masque avant chaque octet, bits à 1 = transparent & comme le CPC : (écran AND masque) OR donnée \\
     \code{msx2-bitmap} & 2, 4 ou 1 pixel(s) (octet VRAM) & octet de masque avant chaque octet, bits à 1 = transparent & (VRAM AND masque) OR donnée, ligne relue dans un tampon \\
+    \code{ep-linear} & 8, 4, 2 ou 1 pixel(s) (octet de RAM vidéo) & octet de masque avant chaque octet, bits à 1 = transparent & (écran AND masque) OR donnée, accès direct par la page du Z80 \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -2008,6 +2012,176 @@ octets × \dots{} lignes) ne tient pas dans une ROM de 16 Ko (au plus
 exportées. Statut : \code{EmulatorVerified} pour les deux exporteurs (cible
 \code{msx2-sw}, section~\ref{sec:verif-msx2-sw}).
 
+\subsection{Enterprise 64/128, mode PIXEL : \code{.eps} et palette de LPT (jalon~5)}
+\label{sec:exp-enterprise}
+
+Référence \code{[enterprise-nick]} \cite{ep-nick-guide,ep-mame-nick} ;
+ADR-034. Module \fichier{native/enterprise.rs}, exporteurs
+\code{ep-linear} et \code{ep-asm}, dont le \code{supports} est
+\code{machine == "enterprise" \&\&
+profiles::enterprise::pixels\_per\_byte(mode).is\_some()} : les quatre
+modes \code{sw-pixel2}, \code{sw-pixel4}, \code{sw-pixel16} et
+\code{sw-pixel256} (section~\ref{sec:mat-enterprise}), à l'exclusion de
+toute autre machine et de tout autre identifiant (le test
+\code{enterprise\_roundtrip\_palette\_and\_fixbias} vérifie le refus de
+\code{enterprise/sw-attr}). Comme pour \code{cpc-linear} et
+\code{msx2-bitmap}, le masque est donné par octet de la RAM vidéo : le
+Z80 ne modifie l'écran qu'octet par octet, et un octet contient 8, 4, 2
+ou 1~pixel(s) selon le mode (figure~\ref{fig:ep-pixel}).
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/fig-ep-pixel.tex}}
+  \caption[Octet de la RAM vidéo de l'Enterprise]{Enterprise, mode PIXEL
+    de Nick : octet de la RAM vidéo dans les quatre profondeurs (bit~7 à
+    gauche), octet de couleur Nick, origine de la couleur d'un index et
+    format \code{ep-linear}, avec les vecteurs de \code{reference\_vectors}
+    (\fichier{native/enterprise.rs}) et de \code{nick\_color\_bits}
+    (\fichier{profiles/enterprise.rs}).}
+  \label{fig:ep-pixel}
+\end{figure}
+
+\begin{itemize}
+  \item \textbf{frame} (\code{encode\_frame(frame: \&Frame,
+    pixels\_per\_byte: u32, t: Transparency) -> Result<Vec<u8>,
+    FormatError>}) : lignes de haut en bas ; pour chaque octet de la ligne,
+    codé comme la RAM vidéo du mode, un octet de \textbf{masque} puis un
+    octet de \textbf{donnée}. Bits de masque à~1 : pixel transparent
+    (l'écran est conservé, la donnée y vaut~0) ; à~0 : pixel opaque.
+    \code{pixels\_per\_byte} vaut 8, 4, 2 (index de palette) ou 1
+    (couleur directe) ; taille $2 \times (w / \mathit{pixels\_par\_octet})
+    \times h$ octets. En 256~couleurs, le masque d'un pixel vaut
+    \hex{\&FF} ou \hex{\&00} ;
+  \item \textbf{octet} (pixel~0 = gauche ; fonction privée
+    \code{pixel\_bits}) : 2~couleurs, pixel~$i$ = bit $7 - i$ ;
+    4~couleurs, pixel~$i$ = $2 \cdot \mathrm{bit}(3 - i) + \mathrm{bit}(7 -
+    i)$ ; 16~couleurs, pixel~0 = $b_7 + 2 b_3 + 4 b_5 + 8 b_1$, pixel~1 =
+    $b_6 + 2 b_2 + 4 b_4 + 8 b_0$ ; 256~couleurs, l'octet de couleur Nick du
+    pixel (\code{nick\_byte\_of\_rgba}). En 16~couleurs, un index de 8 à~15
+    est écrit tel quel : c'est FIXBIAS qui lui donne sa couleur ;
+  \item refus : \code{pixels\_per\_byte} autre que 1, 2, 4 ou~8, ou largeur
+    non multiple (\code{Unsupported}, \enquote{\texttt{largeur $w$ non
+    multiple de $n$}}) ; index trop grand (\enquote{\texttt{pixel ($x$,
+    $y$) : index $v$ ≥ $n$}}) ou couleur hors des niveaux 3-3-2
+    (\enquote{\texttt{pixel ($x$, $y$) : couleur non représentable en
+    3-3-2}}), tous deux \code{NotCompliant} ;
+  \item \code{nick\_byte\_of\_rgba(c: Rgba8) -> Result<u8, FormatError>}
+    réduit chaque composante (\code{reduce\_level} sur 3, 3 et 2~bits),
+    refuse la couleur si \code{expand\_level} ne redonne pas exactement la
+    composante, puis applique \code{profiles::enterprise::nick\_color} au
+    code \code{r <{}< 5 | g <{}< 2 | b} ; \code{rgba\_of\_nick\_byte(byte:
+    u8) -> Rgba8} en est l'inverse (\code{code\_of\_nick} puis
+    \code{expand\_level}) ;
+  \item le décodeur inverse \code{decode\_frame(bytes: \&[u8], width: u32,
+    height: u32, pixels\_per\_byte: u32) -> Result<Vec<Option<u32>{}>,
+    FormatError>} renvoie \code{None} pour un pixel dont tous les bits de
+    masque sont à~1 (octet de masque \hex{\&FF} en 256~couleurs), sinon
+    l'index ou l'octet de couleur Nick ; \code{Corrupt} pour une largeur
+    incompatible ou une longueur incohérente (\enquote{\texttt{$N$ octets au
+    lieu de $M$}}) ;
+  \item \textbf{palette} (\code{lpt\_palette(codes: \&[HwColor]) -> [u8;
+    8]}) : les huit octets COL0--COL7 de l'entrée de LPT, octets de couleur
+    Nick des entrées 0 à~7 (0 pour une entrée absente). En 16~couleurs, les
+    entrées 8 à~15 ne sont pas écrites : FIXBIAS (port \hex{\&80}) les
+    donne, et sa valeur figure dans le manifeste.
+\end{itemize}
+
+\paragraph{Disposition en mémoire.} Image de 256~lignes de 80~octets aux
+adresses Nick \hex{\&0000--\&4FFF} : l'octet qui contient le pixel $(x,
+y)$ est à l'adresse Nick $y \times 80 + x / \mathit{pixels\_par\_octet}$.
+Les lignes d'un sprite ne sont pas contiguës à l'écran : la routine ajoute
+80 à l'adresse après chaque ligne. Le positionnement horizontal se fait à
+l'octet près : 8, 4, 2 ou 1~pixel(s) selon le mode.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Vecteurs de l'Enterprise (\code{reference\_vectors},
+    \fichier{native/enterprise.rs} ; \code{nick\_color\_bits},
+    \fichier{profiles/enterprise.rs}).}
+  \label{tab:vec-ep}
+  \begin{tabularx}{\linewidth}{@{}Xl@{}}
+    \toprule
+    Entrée & Sortie attendue \\
+    \midrule
+    4~couleurs, 4×1 : index 0, 1, 2, 3 & \hex{00 53} \\
+    16~couleurs, 2×1 : index 5, 10 & \hex{00 A5} \\
+    16~couleurs, 2×1 : index 5, effacé & \hex{55 A0} ; relu à l'identique par \code{decode\_frame} \\
+    2~couleurs, 8×1 : 1, 0, effacé, 1, 0, 0, 0, 1 & \hex{20 91} ; relu à l'identique \\
+    4~couleurs, 4×1 : 3, effacé, 2, 1 & relu à l'identique (aller-retour) \\
+    256~couleurs, 2×1 : rouge vif, effacé & \hex{00 49 FF 00} \\
+    \code{rgba\_of\_nick\_byte(0x49)} ; \code{nick\_byte\_of\_rgba(100, 0, 0)} & (255, 0, 0) ; \code{Err} \\
+    4~couleurs, quatre pixels d'index~4 & \code{Err} \\
+    \code{nick\_color} de $(7, 0, 0)$, $(0, 7, 0)$, $(0, 0, 3)$, $(4, 0, 0)$ & \hex{49}, \hex{92}, \hex{24}, \hex{01} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Lecture : en 4~couleurs, le pixel~1 (valeur~1) pose le bit~6, le pixel~2
+(valeur~2) le bit~1, le pixel~3 (valeur~3) les bits~4 et~0, d'où
+\texttt{0101 0011} = \hex{53} ; en 16~couleurs, la valeur~5 =
+\texttt{0101} du pixel~0 pose $b_7$ (poids~1) et $b_5$ (poids~4), la
+valeur~10 = \texttt{1010} du pixel~1 pose $b_2$ (poids~2) et $b_0$
+(poids~8) : \texttt{1010 0101} = \hex{A5} ; le pixel~1 transparent pose
+ses quatre bits de masque 6, 4, 2 et~0 (\hex{55}). Le rouge vif $(7, 0,
+0)$ a ses trois bits de rouge aux positions 0, 3 et~6 : \texttt{0100 1001}
+= \hex{49}. Le test \code{enterprise\_roundtrip\_palette\_and\_fixbias}
+(\fichier{export.rs}) complète ces vecteurs dans les quatre modes : un
+motif ($(x + 3y) \bmod n$ en mode indexé, octets Nick $(29x + 7y) \bmod
+256$ convertis par \code{rgba\_of\_nick\_byte} en 256~couleurs), effacé là
+où $(x + 2y) \bmod 7 = 0$, est exporté par \code{ep-linear} ; la première
+frame du \code{.eps} est relue par \code{decode\_frame} et comparée pixel à
+pixel au dessin (octet attendu \code{nick\_byte\_of\_rgba} en
+256~couleurs) ; le \code{.pal} doit valoir \code{lpt\_palette} des
+\code{ColorContext::codes} ; le manifeste contient \enquote{\texttt{FIXBIAS
+(port \&80) = 0}} en 16~couleurs et seulement là ; enfin
+\code{status\_for("enterprise", "sw-pixel16")} de \code{ep-asm} vaut
+\code{EmulatorVerified}.
+
+\paragraph{Fichiers produits.} La fonction privée \code{ep\_data(ctx)},
+commune aux deux exporteurs, renvoie une structure privée \code{EpData}
+(sortie, premier sprite, nom du \code{.pal}, FIXBIAS, bits de couleur de
+l'octet de mode). Elle écrit pour chaque sprite
+\code{base\_<sprite>.eps} (toutes les frames à la suite, \code{records}
+renseigné), puis \code{base.pal} : \code{lpt\_palette} des
+\code{ColorContext::codes} du premier sprite, \emph{toujours} 8~octets,
+nuls en 256~couleurs (mode sans palette). FIXBIAS vaut, en 16~couleurs,
+\code{profiles::enterprise::fixbias} des codes du premier sprite (0 à
+défaut, cas d'une palette de 8~entrées au plus), et 0 dans les autres
+modes. Le manifeste commence par la géométrie de la RAM vidéo et l'octet
+de mode, donne une ligne par sprite, l'index des frames, puis la palette.
+Extrait réel (projet importé d'un PNG de 16×16 en \code{sw-pixel16},
+palette par défaut, \code{sprite-cli export -{}-format ep-asm}) :
+
+\begin{lstlisting}[language={},caption={[Contenu du manifeste \code{ep-asm}]Section
+  \enquote{Contenu} du manifeste d'un export \code{ep-asm} en 16~couleurs
+  (sortie réelle de \code{sprite-cli}).},label={lst:manifest-ep}]
+RAM vidéo (adresses Nick) : image de 256 lignes de 80 octets en &0000 ; adresse = y × 80 + x / 2 ; mode PIXEL, octet de mode &52.
+balle_balle.eps : 16×16 pixels, 8 octet(s) par ligne, masqué (masque, donnée), 256 octets par frame
+  frame #0   balle/défaut/0                   décalage      0 (0x0000), 256 octets
+Palette (premier sprite) : balle.pal, 8 octets de couleur Nick COL0–COL7 de l'entrée de LPT ; FIXBIAS (port &80) = 0 pour les couleurs 8 à 15.
+ep_draw.asm : routines ep_draw_masked et ep_scr_addr.
+exemple.asm → exemple.com (EXOS type 5) : première frame en ligne 100, octet 20 ; fond à l'octet 0.
+\end{lstlisting}
+
+\noindent En 2 et 4~couleurs, la ligne de palette s'arrête après
+\enquote{\texttt{de l'entrée de LPT}} ; en 256~couleurs, elle devient
+\enquote{\texttt{Essai.pal : 8 octets à 0 (en 256 couleurs, la LPT n'a pas
+de palette).}} Pour un projet neuf à la taille par défaut, les sorties
+réelles sont : \code{.eps} de 128~octets en 2~couleurs (32×16) et en
+4~couleurs (16×16), de 256~octets en 16~couleurs (16×16) et en
+256~couleurs (8×16) ; \code{.pal} de 8~octets dans les quatre modes,
+\hex{00 FF 00 00 00 00 00 00} en 2~couleurs, \hex{00 FF 49 92 00 00 00 00}
+en 4~couleurs, \hex{00 FF 49 92 24 DB B6 6D} en 16~couleurs et
+\hex{00}~×~8 en 256~couleurs. \code{ep-asm} ajoute en tête
+\fichier{ep\_draw.asm} (constante \code{EP\_DRAW\_MASKED}, 1\,627~octets),
+puis \fichier{exemple.asm} (section~\ref{sec:asm-enterprise}) si la
+première frame du premier sprite tient dans la page~0 ; sinon le manifeste
+le dit (\enquote{\texttt{Pas de programme d'exemple : la première frame
+(\dots{} octets) ne tient pas dans la page 0 avec le programme (au plus
+15500 octets, 255 lignes).}}) et les données restent exportées. Statut :
+\code{EmulatorVerified} pour les deux exporteurs (cible
+\code{enterprise}, section~\ref{sec:verif-enterprise}).
+
 \subsection{PC moderne : données brutes}
 \label{sec:pc-format}
 
@@ -2264,7 +2438,7 @@ cassette Oric \code{.tap}, et au jalon~5 \code{.COM} DOS, \code{.prg}
 Falcon, binaire RISC~OS pour \hex{\&8000}, cartouche MSX2+ \code{.rom},
 exécutable AmigaDOS, \code{.sbt} des MODE~1 à~3 du SAM, cartouche
 \code{.cpr} des modes logiciels du CPC Plus, cartouche MSX2 \code{.rom} des
-modes bitmap), et
+modes bitmap, application EXOS \code{.com} de l'Enterprise), et
 \crate{sprite-verify} exécute \emph{le même générateur} : ce que
 l'utilisateur reçoit est exactement ce qui a été vérifié.
 
@@ -2319,6 +2493,9 @@ l'utilisateur reçoit est exactement ce qui a été vérifié.
     \code{MSX2\_BMP\_DRAW: \&str} & \code{msx2\_bmp\_draw}, \code{msx2\_vram\_addr} (Z80, sjasmplus) & \code{msx2-bitmap-asm} \\
     \code{msx2\_bmp\_example\_rom(e: \&Msx2BmpExample<'\_>) -> String} & cartouche \code{.rom} 16~Ko des modes bitmap (\code{OUTPUT}) & \code{msx2-bitmap-asm} \\
     \code{MSX2\_BMP\_ROM\_FRAME\_MAX: usize} & 15\,900 (octets de frame, masque compris) & \code{msx2-bitmap-asm} \\
+    \code{EP\_DRAW\_MASKED: \&str} & \code{ep\_draw\_masked}, \code{ep\_scr\_addr} (Z80, sjasmplus) & \code{ep-asm} \\
+    \code{ep\_example\_com(e: \&EpExample<'\_>) -> String} & application EXOS de type~5 \code{.com} chargée en \hex{\&0100} (\code{OUTPUT}) & \code{ep-asm} \\
+    \code{EP\_COM\_FRAME\_MAX: usize} & 15\,500 (octets de frame, masque compris) & \code{ep-asm} \\
   \bottomrule
 \end{longtable}
 }
@@ -2353,7 +2530,13 @@ d'octet) ; \code{\#[derive(Debug, Clone)]}) ; \code{Msx2BmpExample}
 nombre d'entrées, \code{None} en SCREEN~8, \code{rom}, \code{r0: u8},
 \code{bytes\_per\_line: u16}, \code{fill: u8}, \code{width\_bytes: u8}
 (0 = 256), \code{height: u8}, \code{positions: \&[(u8, u8)]} en (ligne,
-colonne d'octet) ; \code{\#[derive(Debug, Clone)]}). Les champs \code{calibration}, \code{marks} et
+colonne d'octet) ; \code{\#[derive(Debug, Clone)]}) ; \code{EpExample}
+(\code{data} : fichier \code{.eps}, \code{palette} : fichier \code{.pal}
+de 8~octets, \code{com} : nom du programme produit, \code{colour\_mode:
+u8} (0 = 2, 1 = 4, 2 = 16, 3 = 256~couleurs), \code{fixbias: u8}
+(0--31), \code{fill: u8}, \code{width\_bytes: u8}, \code{height: u8},
+\code{positions: \&[(u8, u8)]} en (ligne, colonne d'octet) ;
+\code{\#[derive(Debug, Clone)]}). Les champs \code{calibration}, \code{marks} et
 \code{mark\_index} ne servent qu'à \crate{sprite-verify} ; les exporteurs
 les laissent à \code{false} ou vides.
 
@@ -2382,9 +2565,10 @@ rendent de même la main au système (mode texte et DOS ; mode d'origine et
 TOS ; liste Copper, DMA et interruptions d'AmigaDOS) ; ceux de
 \code{archimedes-asm}, \code{msx2plus-rom}, des MODE~1 à~3 de
 \code{sam-asm}, la cartouche des modes logiciels du CPC Plus
-(\code{cpc-asm}) et celle des modes bitmap du MSX2
-(\code{msx2-bitmap-asm}) bouclent ou s'arrêtent ; seuls les programmes SAM,
-MSX2+, Amiga et ces deux cartouches masquent les interruptions. Ce sont des démonstrations, pas des
+(\code{cpc-asm}), celle des modes bitmap du MSX2
+(\code{msx2-bitmap-asm}) et l'application EXOS de l'Enterprise
+(\code{ep-asm}) bouclent ou s'arrêtent ; seuls les programmes SAM,
+MSX2+, Amiga, Enterprise et ces deux cartouches masquent les interruptions. Ce sont des démonstrations, pas des
 routines à appeler depuis un programme existant.
 
 \subsection{Spectrum : \code{zx\_draw\_masked} (jalon~2)}
@@ -3354,6 +3538,127 @@ l'explique dans le manifeste. Pour un projet neuf, la ROM produite fait
 16\,384~octets dans les quatre modes (assemblage dans le répertoire de
 travail de la rédaction, \enquote{\texttt{Errors: 0, warnings: 0}}).
 
+\subsection{Enterprise : \code{ep\_draw\_masked} et application EXOS \code{ep\_example\_com} (jalon~5)}
+\label{sec:asm-enterprise}
+
+Exporteur \code{ep-asm} (ADR-034). La constante \code{EP\_DRAW\_MASKED}
+contient le source sjasmplus \cite{sjasmplus} de deux sous-programmes,
+recopié tel quel dans \fichier{ep\_draw.asm}. Contrairement au V9938, la
+RAM vidéo de l'Enterprise est de la RAM ordinaire que le Z80 adresse
+directement dès qu'un de ses segments est placé dans une page : la routine
+lit, masque et réécrit chaque octet en place, comme celle du CPC.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Contrat de \code{ep\_draw\_masked} et \code{ep\_scr\_addr}
+    (\code{EP\_DRAW\_MASKED}, \fichier{asm.rs}).}
+  \label{tab:asm-ep}
+  \small
+  \begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    Élément & Valeur \\
+    \midrule
+    CPU, assembleur & Z80 ; sjasmplus (syntaxe standard, étiquettes locales \code{.ligne}, \code{.octet}, \code{.sans\_retenue}) ; Enterprise (Nick, mode PIXEL) \\
+    \code{ep\_scr\_addr} & \code{D} = ligne (0--255), \code{E} = colonne d'octet (0--79) → \code{HL} = $\hex{\&4000} + 80 \times D + E$, calculé par décalages ($16 D + 64 D$) ; adresse Z80 de l'octet quand les segments vidéo \hex{\&FC} et \hex{\&FD} sont en pages~1 et~2 (ports \hex{\&B1}, \hex{\&B2}) et que l'image commence à l'adresse Nick~0 ; \code{BC} sauvegardé ; détruit \code{AF} \\
+    Entrées de \code{ep\_draw\_masked} & \code{IX} = données d'une frame \code{ep-linear} (masque, donnée, \dots) ; \code{B} = hauteur en lignes ; \code{C} = largeur en octets ; \code{HL} = adresse Z80 du coin supérieur gauche (\code{ep\_scr\_addr}) ; \code{DE} = octets par ligne (80) \\
+    Algorithme & pour chaque ligne : pour chaque octet, \code{A = ((HL) AND (IX+0)) OR (IX+1)}, écrit en \code{(HL)}, \code{HL} avancé de~1, \code{IX} de~2 ; puis \code{HL} de début de ligne $+$ \code{DE} \\
+    Registres & détruit \code{AF}, \code{BC}, \code{HL}, \code{IX} ; conserve \code{DE} ; pile : 4~octets \\
+    Prérequis & segments vidéo en pages~1 et~2 ; écran PIXEL de 80~octets par ligne déjà décrit par la LPT \\
+    Positionnement & à l'octet près en $x$ (8, 4, 2 ou 1~pixel(s) selon le mode), à la ligne près en $y$ ; aucun découpage aux bords de l'écran \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Application EXOS.} \code{ep\_example\_com(e: \&EpExample<'\_>)
+-> String} produit le source d'une application EXOS de \textbf{type~5}
+\cite{ep-exos}, format de programme machine que le système charge depuis
+une cassette ou une disquette et lance en \hex{\&0100}
+(tableau~\ref{tab:asm-ep-com}). L'exporteur l'appelle avec \code{com} =
+\fichier{exemple.com}, le \code{.eps} et le \code{.pal} d'\code{ep-linear},
+les bits de couleur de l'octet de mode (0 à~3), FIXBIAS, \code{fill} =
+\hex{\&00}, la largeur en octets et la hauteur du premier sprite, et une
+seule position, ligne~100, octet~20 ; \crate{sprite-verify} appelle le
+même générateur avec \code{fill} = \hex{\&5A}, FIXBIAS~9 en 16~couleurs et
+deux positions (section~\ref{sec:verif-enterprise}). Le programme coupe
+EXOS et installe sa propre LPT : c'est la seule façon de maîtriser FIXBIAS
+et la bordure, qu'EXOS réécrit à chaque interruption vidéo (ADR-034).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Contrat de l'application \code{ep\_example\_com}
+    (\fichier{asm.rs}).}
+  \label{tab:asm-ep-com}
+  \small
+  \begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    Élément & Valeur \\
+    \midrule
+    CPU, assembleur, machine & Z80 ; sjasmplus 1.21 (\code{OUTPUT "<com>"}, \code{ORG 0x00F0}) ; Enterprise~128 (la page~0 ne doit pas être un segment vidéo) \\
+    En-tête EXOS & 16~octets en \hex{\&00F0} : \hex{00 05} (type~5), longueur du code (\code{dw fin\_programme - start}, petit-boutiste), 12~octets nuls ; le code commence en \hex{\&0100} (\code{start}) \\
+    Initialisation & \code{di} ; \code{SP} = \hex{\&3FF0} ; \hex{\&00} sur le port \hex{\&B4} (interruptions de Dave coupées) ; segment \hex{\&FC} en page~1 (port \hex{\&B1}), \hex{\&FD} en page~2 (\hex{\&B2}) : l'adresse Nick $N$ est à l'adresse Z80 $\hex{\&4000} + N$ \\
+    Fond & \code{LDIR} de \code{fill} sur les 20\,480~octets \hex{\&4000--\&8FFF} (image Nick \hex{\&0000--\&4FFF}, 80~octets × 256~lignes) \\
+    LPT & copie des 128~octets de \code{lpt} en \hex{\&9000} (adresse Nick \hex{\&5000}) \\
+    Registres de Nick & \code{fixbias AND \&1F} sur le port \hex{\&80} (FIXBIAS) ; \hex{\&00} sur \hex{\&81} (bordure noire) ; \hex{\&00} sur \hex{\&82} (LPL, bits A4--A11 de \hex{\&5000}) ; \hex{\&05}, \hex{\&45}, \hex{\&C5} sur \hex{\&83} (LPH = bits A12--A15, puis bits~6 et~7 : rechargement forcé de la LPT) \\
+    Affichage & pour chaque position (ligne, octet) : \code{D}, \code{E}, \code{call ep\_scr\_addr}, \code{DE} = 80, \code{IX} = \code{sprite}, \code{B} = hauteur, \code{C} = largeur, \code{call ep\_draw\_masked} (21~octets par position) \\
+    Fin & boucle \code{.fin: di ; halt ; jr .fin} : Nick continue d'afficher ; le programme ne rend pas la main à EXOS \\
+    Données & \code{lpt} (8~blocs), les deux routines, puis \code{sprite: INCBIN "<data>", 0, 2 × largeur × hauteur} : seule la première frame est incluse ; \code{ASSERT \$ <= 0x3F00} (tout tient dans la page~0, sous la pile) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{LPT.} La table \code{lpt} contient huit blocs de 16~octets :
+SC ($256 -$ nombre de lignes), MB (octet de mode : bit~7 VINT, bits~6--5
+couleurs, bit~4 VRES, bits~3--1 mode, bit~0 RELOAD), LM et RM (marges,
+bits~0--5 ; bits hauts à~0, section~\ref{sec:mat-enterprise}), LD1 et LD2
+(adresses de données, poids faible d'abord), COL0--COL7 \cite{ep-nick-guide}.
+Ses 312~lignes se répartissent ainsi (valeurs exactes du générateur ;
+$c$ = \code{colour\_mode}) :
+
+\begin{table}[htbp]
+  \centering
+  \caption{Blocs de la LPT écrite par \code{ep\_example\_com} (adresse Nick
+    \hex{\&5000}).}
+  \label{tab:ep-lpt}
+  \small
+  \begin{tabularx}{\linewidth}{@{}rllllX@{}}
+    \toprule
+    Bloc & SC (lignes) & MB & LM & RM & Rôle \\
+    \midrule
+    1 & \hex{FD} (3) & \hex{80} & \hex{3F} & \hex{00} & synchronisation verticale du guide, VINT \\
+    2 & \hex{FE} (2) & \hex{00} & \hex{06} & \hex{3F} & idem \\
+    3 & \hex{FF} (1) & \hex{00} & \hex{3F} & \hex{20} & idem \\
+    4 & \hex{ED} (19) & \hex{02} & \hex{06} & \hex{3F} & lignes hors image (mode PIXEL) \\
+    5 & \hex{FD} (3) & \hex{02} & \hex{3F} & \hex{3F} & idem, sans fenêtre \\
+    6 & \hex{00} (256) & $c \ll 5 \mid \hex{12}$ & \hex{0B} (11) & \hex{33} (51) & image : PIXEL, VRES, LD1 = LD2 = \hex{0000}, COL0--COL7 = les 8~octets du \code{.pal} (\code{INCBIN}) \\
+    7 & \hex{ED} (19) & \hex{02} & \hex{3F} & \hex{3F} & lignes hors image, sans fenêtre \\
+    8 & \hex{F7} (9) & \hex{03} & \hex{3F} & \hex{3F} & idem, bit RELOAD : retour au premier bloc \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\noindent Total : $3 + 2 + 1 + 19 + 3 + 256 + 19 + 9 = 312$~lignes. Les
+octets autres que SC, MB, LM, RM et la palette du bloc~6 sont nuls. MAME
+ne traite que 280~lignes et remplace le bloc RELOAD par le premier bloc ;
+cette LPT y est stable aux lignes 24 à~279, où se trouve l'image
+(\fichier{verification.md}, désaccords consignés).
+
+\paragraph{Taille.} Assemblé avec \code{sjasmplus -{}-sym} pour un projet
+neuf en 16~couleurs (position unique de l'exporteur, sprite 16×16), le
+programme place \code{start} en \hex{0x0100}, \code{lpt} en
+\hex{0x0155}, \code{ep\_draw\_masked} en \hex{0x01D5},
+\code{ep\_scr\_addr} en \hex{0x01ED}, \code{sprite} en \hex{0x0206} et
+\code{fin\_programme} en \hex{0x0306} ; \fichier{exemple.com} mesure
+534~octets (en-tête \hex{00 05 06 02} puis 12~zéros, code
+\hex{F3 31 F0 3F AF D3 B4 \dots}), et 406~octets en 2 et 4~couleurs (frame
+de 128~octets). Le code, la LPT et les routines occupent donc 262~octets
+pour une position ; chaque position supplémentaire en ajoute~21. Trois
+garde-fous : le générateur n'inclut que la première frame ;
+\code{ASSERT \$ <= 0x3F00} fait échouer sjasmplus au lieu d'écraser la
+pile ; \code{ep-asm} ne produit pas \fichier{exemple.asm} quand la frame
+dépasse \code{asm::EP\_COM\_FRAME\_MAX} (15\,500~octets, masque compris)
+ou que sa largeur ou sa hauteur dépasse 255~octets ou 255~lignes (champs
+\code{u8} d'\code{EpExample}), et l'explique dans le manifeste.
+
 \subsection{Assemblage vérifié par les tests}
 \label{sec:asm-tests}
 
@@ -3398,7 +3703,10 @@ Au jalon~5, \code{example\_programs\_assemble} couvre en plus
 (\code{exemple.cpr}, cartouche de la section~\ref{sec:asm-cpcplus-sw})
 et \code{msx2-bitmap-asm} pour \code{msx2/sw-screen5}, \code{sw-screen6},
 \code{sw-screen7} et \code{sw-screen8} (\code{exemple.rom}, cartouche de la
-section~\ref{sec:asm-msx2-sw}), soit dix-sept cas en tout ; \code{atari\_example\_assembles}
+section~\ref{sec:asm-msx2-sw}) et \code{ep-asm} pour
+\code{enterprise/sw-pixel2}, \code{sw-pixel4}, \code{sw-pixel16} et
+\code{sw-pixel256} (\code{exemple.com}, application EXOS de la
+section~\ref{sec:asm-enterprise}), soit vingt et un cas en tout ; \code{atari\_example\_assembles}
 ajoute \code{falcon-asm} en \code{sw-256} et \code{sw-tc} (même en-tête
 GEMDOS \hex{60 1A}) ; trois tests sont nouveaux :
 

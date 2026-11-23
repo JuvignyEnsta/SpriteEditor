@@ -44,7 +44,7 @@ Toutes ces opérations sont annulables (\kbd{Ctrl+Z}).
 \section{Choisir les couleurs}
 \label{sec:couleurs}
 
-\subsection{Modes directs (PC RGBA, RGB 24 bits, RGB 16 bits, SCREEN~8 du MSX2\ldots)}
+\subsection{Modes directs (PC RGBA, RGB 24 bits, RGB 16 bits, SCREEN~8 du MSX2, Enterprise en 256 couleurs\ldots)}
 
 La section \ui{Couleurs} montre deux sélecteurs, \ui{Gauche} et \ui{Droite},
 qui ouvrent un nuancier ; le bouton \ui{transparent} à côté de chacun donne
@@ -57,13 +57,18 @@ le nuancier propose toutes les couleurs, mais la couleur retenue n'a que
 8~niveaux de rouge et de vert et \textbf{4~niveaux de bleu} (0, 85, 170,
 255) : deux bleus proches choisis au nuancier donnent souvent la même
 encre. La fenêtre \menu{Machine}{Informations sur le mode} affiche
-\enquote{directes 3-3-2}.
+\enquote{directes 3-3-2}. Il en va de même en \textbf{256 couleurs sur
+l'Enterprise} (\id{enterprise/sw-pixel256}, section~\ref{sec:enterprise}) :
+mêmes niveaux 3-3-2, seul l'ordre des bits de l'octet exporté diffère
+(section~\ref{sec:nick-octets}).
 
 \subsection{Modes indexés}
 
 La section \ui{Couleurs} affiche une ligne d'état, par exemple
 \enquote{Palette 1 : 16/16 entrées (imposée par le matériel) --- partagée par
-1 sprite(s)}, puis les pastilles :
+1 sprite(s)} ; en 16 couleurs sur l'Enterprise, la règle affichée est
+\enquote{libre (0--7) + bloc FIXBIAS (8--15)} (section~\ref{sec:fixbias}).
+Viennent ensuite les pastilles :
 \begin{itemize}
   \item la première pastille, en damier, est la gomme (\enquote{Transparent /
     gomme}) ; un clic gauche la place dans l'encre gauche ;
@@ -98,10 +103,13 @@ machine sous forme de grille (16 couleurs pour le C64, le MSX1 ou le TI-99/4A,
 27 pour le CPC ; 128 pour le SAM Coupé, dont l'infobulle donne la valeur de
 CLUT, \enquote{n° 34 couleur SAM} ; 512 pour le MSX2, l'Atari ST et le
 Spectrum Next, 4096 pour le CPC Plus, l'Amiga OCS/ECS, l'Atari STE,
-l'Archimedes en modes 9 et 12, le TO8 et le TO9 ;
+l'Archimedes en modes 9 et 12, le TO8 et le TO9 ; 256 pour l'Enterprise en
+2, 4 et 16 couleurs ;
 au-delà de 64 couleurs, en cases de 16 colonnes, dont
 l'infobulle donne le code \texttt{\$\ldots} pour le MSX2, le CPC Plus,
-l'Amiga, l'Atari, l'Archimedes et le Next, et \enquote{n° $c$ couleur
+l'Amiga, l'Atari, l'Archimedes, le Next et l'Enterprise (code
+\texttt{RRRGGGBB} sur deux chiffres, et non l'octet de couleur de Nick,
+section~\ref{sec:nick-octets}), et \enquote{n° $c$ couleur
 EF9369} pour le TO8 et le TO9, section~\ref{sec:memoire-video}) ;
 un clic choisit la nouvelle couleur, l'entrée courante est entourée de rouge.
 
@@ -123,7 +131,7 @@ chaque composante est arrondie au niveau 6~bits le plus proche). L'infobulle
 des pastilles donne alors le code \texttt{\$\ldots} de la couleur (par
 exemple $R \times 4096 + V \times 64 + B$ en VGA, chapitre~\ref{chap:tuto-jalon5}).
 Les modes en \textbf{couleur directe} (PC RGB, MSX2 en SCREEN~8, MSX2+ en
-SCREEN~12, Falcon en couleur vraie) n'ont pas de palette du tout : la section \ui{Couleurs}
+SCREEN~12, Falcon en couleur vraie, Enterprise en 256 couleurs) n'ont pas de palette du tout : la section \ui{Couleurs}
 propose deux sélecteurs, \ui{Gauche} et \ui{Droite}, et arrondit la
 couleur choisie à la profondeur du mode. Si l'écran est trop petit, le contenu
 des fenêtres de dialogue défile et les boutons restent accessibles.
@@ -143,11 +151,15 @@ des fenêtres de dialogue défile et les boutons restent accessibles.
 En palette \textbf{libre} (CPC, modes logiciels du CPC Plus, PC indexé, PC
 VGA, MSX2 en sprites et en SCREEN~5 à~7, SAM Coupé, Atari
 ST, STE et Falcon, Amiga en modes logiciels, Archimedes en modes 9 et 12,
-Spectrum Next, TO8, TO9), les boutons \ui{+ entrée} et
+Spectrum Next, TO8, TO9, Enterprise en 2 et 4 couleurs), les boutons \ui{+ entrée} et
 \ui{− dernière} ajoutent une entrée (blanche) ou retirent la dernière, dans
 la limite du mode. Retirer une entrée encore utilisée rend les pixels
 correspondants invalides : ils sont signalés par les diagnostics
-(\id{frame.index-range}).
+(\id{frame.index-range}). En 16 couleurs sur l'Enterprise, ces boutons
+n'apparaissent pas : la palette garde toujours ses 16 entrées, les entrées
+0 à 7 se modifient librement et les entrées 8 à 15 doivent former un bloc
+FIXBIAS (tableau~\ref{tab:fixbias}), faute de quoi le diagnostic
+\id{palette.fixbias} est signalé.
 
 \begin{attention}[Palette imposée du Spectrum et des Thomson autres que le TO8]
 La palette du Spectrum est fixe (\enquote{Palette imposée par le matériel : non

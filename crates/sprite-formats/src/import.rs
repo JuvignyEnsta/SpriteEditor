@@ -6,7 +6,8 @@
 //! - mode indexé : soit **projection sur la palette courante**
 //!   ([`PaletteStrategy::MapToCurrent`]), soit **reconstruction** d'une
 //!   palette (median cut puis couleur physique la plus proche,
-//!   [`PaletteStrategy::Rebuild`], seulement pour les palettes libres).
+//!   [`PaletteStrategy::Rebuild`], seulement pour les palettes libres, les
+//!   registres matériels et, en 16 couleurs Enterprise, les entrées 0 à 7).
 //!
 //! La transparence PNG (alpha < seuil) devient masque, index transparent ou
 //! alpha selon le mode. Le résultat peut **ne pas respecter** les contraintes
@@ -134,6 +135,42 @@ pub fn import_image(
             if codes.is_empty() {
                 codes.push(physical.nearest(Rgba8::BLACK));
             }
+            Palette::new(current.name.clone(), codes)
+        }
+        (
+            ColorModel::Indexed {
+                physical,
+                rule: PaletteRule::NickFixBias,
+                ..
+            },
+            PaletteStrategy::Rebuild,
+        ) => {
+            // Enterprise 16 couleurs : entrées 0 à 7 recalculées depuis
+            // l'image ; le bloc FIXBIAS (entrées 8 à 15) de la palette
+            // courante est conservé.
+            let uniq = unique_colors(
+                img.pixels
+                    .iter()
+                    .filter(|c| c.a >= opts.alpha_threshold)
+                    .copied(),
+            );
+            if uniq.len() > 8 {
+                notes.push(format!(
+                    "{} couleurs réduites à 8 (entrées 8 à 15 : bloc FIXBIAS de la palette courante conservé)",
+                    uniq.len()
+                ));
+            }
+            let rebuilt = free_palette(physical, 8, None, &uniq);
+            let codes: Vec<HwColor> = (0..current.entries.len().max(8))
+                .map(|i| {
+                    rebuilt
+                        .get(i)
+                        .filter(|_| i < 8)
+                        .or_else(|| current.entries.get(i))
+                        .copied()
+                        .unwrap_or_else(|| physical.nearest(Rgba8::BLACK))
+                })
+                .collect();
             Palette::new(current.name.clone(), codes)
         }
         (
@@ -280,6 +317,28 @@ mod tests {
             Rgba8::from_u32(r.frames[0].pixels.get(Point::new(0, 0)).unwrap()).a,
             0
         );
+    }
+
+    #[test]
+    fn enterprise_16_rebuild_keeps_the_fixbias_block() {
+        use sprite_hardware::profiles::enterprise::{code_of_nick, fixbias};
+        let (_, mode) = find_mode("enterprise", "sw-pixel16").unwrap();
+        let mut current = default_palette(mode);
+        for n in 0..8u8 {
+            current.entries[8 + n as usize] = HwColor(code_of_nick(9 << 3 | n));
+        }
+        let opts = ImportOptions {
+            palette: PaletteStrategy::Rebuild,
+            ..ImportOptions::default()
+        };
+        let r = import_image(&img(), mode, &current, None, &opts).unwrap();
+        let codes: Vec<u32> = r.palette.entries.iter().map(|c| c.0).collect();
+        assert_eq!(codes.len(), 16);
+        assert_eq!(fixbias(&codes), Some(9), "bloc FIXBIAS courant conservé");
+        assert_eq!(&r.palette.entries[8..], &current.entries[8..]);
+        // Les deux couleurs de l'image occupent les premières entrées.
+        let red = mode.color.physical().nearest(Rgba8::rgb(255, 0, 0));
+        assert!(r.palette.entries[..8].contains(&red));
     }
 
     #[test]

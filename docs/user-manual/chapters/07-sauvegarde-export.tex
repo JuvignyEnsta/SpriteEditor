@@ -92,7 +92,12 @@ fenêtre \ui{Importer un PNG} :
     intacte l'entrée transparente. La palette obtenue est ajoutée au projet
     (\enquote{Import N}) et attribuée au nouveau sprite. Sans cette option, ou
     pour une palette imposée (Spectrum), chaque pixel est projeté sur la
-    couleur la plus proche de la palette du sprite courant.
+    couleur la plus proche de la palette du sprite courant. Pour
+    l'Enterprise en 16 couleurs, l'option recalcule les entrées 0 à 7 et
+    conserve le bloc FIXBIAS (entrées 8 à 15) de la palette courante. Pour
+    une autre répartition, importez l'image en 4 couleurs ou dans un mode
+    RGBA, puis convertissez le projet
+    (section~\ref{sec:conv-enterprise}).
 \end{itemize}
 
 L'image est ajoutée comme \textbf{nouveau sprite} de la planche courante,
@@ -261,7 +266,7 @@ Les exporteurs qui ajoutent une routine ou un programme d'exemple sont décrits
 aux sections~\ref{sec:zx-asm} et~\ref{sec:exemples}. Les formats des
 machines ajoutées au jalon~5 (PC VGA, Atari Falcon, Acorn Archimedes,
 MSX2+ et turbo~R, modes logiciels de l'Amiga, SAM Coupé MODE~1 à~3, modes
-logiciels du CPC Plus, modes bitmap du MSX2, Thomson TO9) sont résumés dans le tableau et détaillés, routine comprise,
+logiciels du CPC Plus, modes bitmap du MSX2, Enterprise 64/128, Thomson TO9) sont résumés dans le tableau et détaillés, routine comprise,
 aux sections~\ref{sec:sauv-vga} à~\ref{sec:sauv-to9}.
 
 \begin{longtable}{@{}p{2.9cm}p{2.5cm}p{9.9cm}@{}}
@@ -338,6 +343,16 @@ aux sections~\ref{sec:sauv-vga} à~\ref{sec:sauv-to9}.
     palette du premier sprite, 2 octets par entrée (\texttt{0RRR0BBB},
     \texttt{00000GGG}) pour le port \texttt{\&9A} après R\#16 = 0
     (section~\ref{sec:sauv-msx2-sw}). \\
+  \id{ep-linear} & Enterprise 64/128, mode PIXEL 2, 4, 16 et 256 couleurs &
+    un fichier \fichier{<nom>\_<sprite>.eps} par sprite, toutes ses frames,
+    toujours masqué : par ligne, pour chaque octet couvert, un octet de
+    masque (1 = transparent) puis l'octet de données codé comme la mémoire
+    vidéo de Nick (8, 4, 2 pixels par octet aux bits entrelacés, ou octet
+    de couleur \texttt{G0 R0 B0 G1 R1 B1 G2 R2} en 256 couleurs ;
+    figure~\ref{fig:ep-nick}) ; \fichier{<nom>.pal} : 8 octets de couleur
+    COL0--COL7 pour l'entrée de LPT (palette du premier sprite ; 8 zéros en
+    256 couleurs) ; en 16 couleurs, valeur de FIXBIAS (port \texttt{\&80})
+    dans le manifeste (section~\ref{sec:sauv-enterprise}). \\
   \id{cpcplus-asic} & CPC Plus (3 modes de sprites) &
     \fichier{<nom>.asp} : 256 octets par frame, un pixel par octet (quartet
     bas), 16 octets par ligne, à copier en \texttt{\&4000 + \&100·n} ;
@@ -468,6 +483,7 @@ aux sections~\ref{sec:sauv-vga} à~\ref{sec:sauv-to9}.
     du Falcon (\id{falcon-asm}), des Thomson (\id{thomson-asm}), de l'Oric
     (\id{oric-asm}), du PC VGA (\id{vga-asm}), de l'Archimedes
     (\id{archimedes-asm}), du MSX2 en SCREEN~5 à~8 (\id{msx2-bitmap-asm}),
+    de l'Enterprise (\id{ep-asm}),
     du MSX2+ et du turbo~R (\id{msx2plus-rom}) et des
     modes logiciels de l'Amiga (\id{amiga-asm}). Pour les sprites matériels, les cartouches et
     programmes d'exemple (\id{msx1-rom}, \id{msx2-rom}, \id{cpcplus-cpr},
@@ -484,7 +500,7 @@ aux sections~\ref{sec:sauv-vga} à~\ref{sec:sauv-to9}.
   \item Les fichiers \fichier{.zxs}, \fichier{.cpcs}, \fichier{.sam1} à
     \fichier{.sam4}, \fichier{.stp}, \fichier{.fp8}, \fichier{.ftc},
     \fichier{.thm}, \fichier{.ohr}, \fichier{.vgs}, \fichier{.arc},
-    \fichier{.yjk}, \fichier{.m2b}, \fichier{.bob}, \fichier{.spr}, \fichier{.pat},
+    \fichier{.yjk}, \fichier{.m2b}, \fichier{.eps}, \fichier{.bob}, \fichier{.spr}, \fichier{.pat},
     \fichier{.col}, \fichier{.asp}, \fichier{.clut}, \fichier{.nxp},
     \fichier{.pal} sont des données brutes documentées par le manifeste ;
     ils ne sont pas enveloppés dans un format de cassette ou de disquette.
@@ -492,7 +508,8 @@ aux sections~\ref{sec:sauv-vga} à~\ref{sec:sauv-to9}.
     de fichier standard (IFF ILBM), lisible par les logiciels de dessin de
     l'Amiga. Les seuls fichiers directement exécutables sont ceux que
     l'assembleur produit à partir des programmes d'exemple (\fichier{.sna},
-    \fichier{.cpr}, \fichier{.rom}, \fichier{.sbt} et \fichier{.nex} avec
+    \fichier{.cpr}, \fichier{.rom}, \fichier{.sbt}, \fichier{.nex} et
+    l'application EXOS \fichier{.com} de l'Enterprise avec
     sjasmplus ; \fichier{.prg} Atari et exécutable AmigaDOS avec vasm 68000 ;
     cartouche \fichier{.rom} Thomson avec vasm 6809 ; cassette
     \fichier{.tap} Oric avec vasm 6502 ; programme DOS \fichier{.com} avec
@@ -603,7 +620,8 @@ L'assembleur dépend du processeur :
   Processeur & Exporteurs & Commande d'assemblage \\
   \midrule
   Z80 & \id{zx-asm}, \id{cpc-asm}, \id{sam-asm}, \id{cpcplus-cpr},
-    \id{msx1-rom}, \id{msx2-rom}, \id{msx2-bitmap-asm}, \id{msx2plus-rom} & \texttt{sjasmplus exemple.asm} \\
+    \id{msx1-rom}, \id{msx2-rom}, \id{msx2-bitmap-asm}, \id{msx2plus-rom},
+    \id{ep-asm} & \texttt{sjasmplus exemple.asm} \\
   Z80N (Next) & \id{next-nex} & \texttt{sjasmplus -{}-zxnext exemple.asm} \\
   68000 & \id{atari-asm}, \id{falcon-asm} & \texttt{vasmm68k\_mot -Ftos -o exemple.prg exemple.s} \\
   68000 (Amiga) & \id{amiga-asm} & \texttt{vasmm68k\_mot -Fhunkexe -nosym -o exemple exemple.s} \\
@@ -688,6 +706,18 @@ erreur avec les commandes du tableau.
     ligne~40, octet~8 ; ne rend pas la main. Pas de cartouche si la frame
     dépasse 15\,900 octets (section~\ref{sec:sauv-msx2-sw}). Vérifié dans
     openMSX 19.1 (C-BIOS MSX2), SCREEN~5 à~8. \\
+  \id{ep-asm} (Enterprise 64/128, mode PIXEL) &
+    \fichier{ep\_draw.asm}, \fichier{<nom>\_<sprite>.eps} par sprite
+    (toutes les frames), \fichier{<nom>.pal}, \fichier{exemple.asm} →
+    \fichier{exemple.com} (application EXOS de type 5, chargée en
+    \texttt{\&0100}) &
+    coupe les interruptions (Z80 et Dave), met la mémoire vidéo en pages 1
+    et~2, remplit l'image de l'octet~0, installe sa propre LPT (256 lignes
+    PIXEL, couleurs du premier sprite), FIXBIAS et bordure noire, affiche la
+    première frame en ligne~100, octet~20 ; ne rend pas la main à EXOS.
+    Enterprise~128 ; pas de programme si la frame dépasse 15\,500 octets
+    (section~\ref{sec:sauv-enterprise}). Vérifié dans MAME 0.264 (ep128),
+    4 modes. \\
   \id{atari-asm} (Atari ST, STE) & \fichier{st\_draw.s}, \fichier{<nom>.stp}
     (première frame du premier sprite), \fichier{<nom>.pal},
     \fichier{exemple.s} → \fichier{exemple.prg} (programme GEMDOS) &
@@ -772,7 +802,7 @@ correspondant (\id{cpc-linear} masqué, \id{sam-linear} masqué,
 \id{atari-planar}, \id{falcon-sprite}, \id{thomson-linear}, \id{oric-hires},
 \id{vga-linear}, \id{archimedes-sprite}, \id{msx2plus-yjk},
 \id{amiga-planar}, \id{next-sprites}, \id{cpcplus-asic},
-\id{msx1-patterns}, \id{msx2-sprites}, \id{msx2-bitmap}) ; le manifeste
+\id{msx1-patterns}, \id{msx2-sprites}, \id{msx2-bitmap}, \id{ep-linear}) ; le manifeste
 rappelle les registres à charger et la position choisie, par exemple pour
 \id{cpc-asm} :
 \begin{lstlisting}
@@ -1694,6 +1724,250 @@ VRAM avant l'affichage ou redessinez le fond. Elle n'écrit que dans la
 page~0 de la VRAM (adresses inférieures à \texttt{\&10000}).
 \end{astuce}
 
+\subsection{Enterprise 64/128, mode PIXEL (\id{ep-linear}, \id{ep-asm})}
+\label{sec:sauv-enterprise}
+
+Les quatre modes \id{sw-pixel2}, \id{sw-pixel4}, \id{sw-pixel16} et
+\id{sw-pixel256} de l'Enterprise (\id{enterprise},
+section~\ref{sec:enterprise}) ont deux exporteurs, tous deux
+\enquote{validés par émulateur} : MAME 0.264, pilote \texttt{ep128}, ROM
+fournies par l'utilisateur, 0 pixel différent dans les quatre modes
+(section~\ref{sec:verif-emulateur}) \cite{ep-mame-nick}. Ils supposent la
+configuration de l'écran décrite à la section~\ref{sec:nick-octets} : une
+bande de 256 lignes en mode PIXEL, 80 octets par ligne, image à l'adresse
+Nick \texttt{\&0000}.
+
+\paragraph{\ui{Enterprise : sprite logiciel masqué en mode PIXEL (Nick) et
+palette de LPT} (\id{ep-linear}).} Un fichier
+\fichier{<nom>\_<sprite>.eps} par sprite, toutes ses frames à la suite,
+\textbf{toujours masqué} (masque nul pour un sprite sans pixel
+transparent). Par frame, ligne par ligne de haut en bas, et pour chaque
+octet couvert par la ligne : un octet de \textbf{masque} (bits à~1 = pixel
+transparent, l'écran est conservé) puis l'\textbf{octet de données}, codé
+exactement comme la mémoire vidéo du mode ; la donnée d'un pixel
+transparent vaut~0 (figure~\ref{fig:ep-nick}) :
+\begin{center}
+\small
+\begin{tabular}{@{}lcp{6.6cm}cc@{}}
+  \toprule
+  Mode & Pixels/octet ($p$) & Codage de l'octet (pixel 0 à gauche) & Écran & Octet de mode \\
+  \midrule
+  \id{sw-pixel2} & 8 & pixel $i$ = bit $7-i$ & 640×256 & \texttt{\&12} \\
+  \id{sw-pixel4} & 4 & pixel $i$ = bit$(3-i) \times 2$ + bit$(7-i)$ & 320×256 & \texttt{\&32} \\
+  \id{sw-pixel16} & 2 & pixel 0 = b7 + 2·b3 + 4·b5 + 8·b1 ; pixel 1 = b6 + 2·b2 + 4·b4 + 8·b0 & 160×256 & \texttt{\&52} \\
+  \id{sw-pixel256} & 1 & octet de couleur \texttt{G0 R0 B0 G1 R1 B1 G2 R2} & 80×256 & \texttt{\&72} \\
+  \bottomrule
+\end{tabular}
+\end{center}
+Une frame occupe $2 \times (L/p) \times H$ octets pour un sprite de
+$L \times H$ pixels. L'affichage consiste à faire, pour chaque couple,
+\texttt{écran = (écran AND masque) OR donnée} à l'adresse Nick
+$80 \times y + x/p$. L'\enquote{octet de mode} est l'octet MB de l'entrée de
+LPT : nombre de couleurs (bits~6--5), VRES (bit~4) et mode PIXEL
+(bits~3--1), rappelé par le manifeste \cite{ep-nick-guide}.
+\fichier{<nom>.pal} contient toujours \textbf{8 octets} : les octets de
+couleur Nick COL0 à COL7 de l'entrée de LPT, c'est-à-dire les entrées 0
+à~7 de la palette du premier sprite exporté (0 pour une entrée absente, par
+exemple les entrées 2 à 7 en 2 couleurs). En 256 couleurs, la LPT n'a pas de
+palette : le fichier contient 8 zéros. En 16 couleurs, la valeur de
+\textbf{FIXBIAS} (port \texttt{\&80}) qui donne les entrées 8 à 15 est
+calculée d'après le bloc de la palette et écrite dans le manifeste
+(section~\ref{sec:fixbias}). Si le projet a plusieurs palettes, seule celle
+du premier sprite est exportée : la machine n'a qu'une palette par bande
+de LPT et un seul FIXBIAS.
+
+\paragraph{Exemple réel.} Une balle de 16×16 importée d'une image PNG à
+quatre couleurs (contour transparent), en 4 couleurs, avec reconstruction
+de la palette :
+\begin{lstlisting}
+$ sprite-cli import-png --machine enterprise --mode sw-pixel4 --rebuild-palette balle.png balle4.rsprite
+0 erreur(s) de conformité après import
+projet créé : balle4.rsprite
+$ sprite-cli export balle4.rsprite --format ep-linear --out export
+export/balle_balle.eps (128 octets)
+export/balle.pal (8 octets)
+export/balle.manifest.txt (1660 octets)
+$ xxd export/balle.pal
+00000000: 4849 dbff 0000 0000                      HI......
+$ xxd -s 8 -l 16 export/balle_balle.eps
+00000008: ff00 0000 0000 ff00 ee00 0034 00c2 7700  ...........4..w.
+\end{lstlisting}
+La palette a quatre entrées : rouge sombre $(3,0,0)$, rouge vif
+$(7,0,0)$, jaune $(7,7,0)$ et blanc $(7,7,3)$ en $(R, V, B)$, de codes
+\texttt{\$60}, \texttt{\$E0}, \texttt{\$FC} et \texttt{\$FF} dans
+l'éditeur ; leurs octets de couleur Nick sont \texttt{48}, \texttt{49},
+\texttt{DB} et \texttt{FF}, suivis de quatre zéros. Le fichier
+\fichier{.eps} compte 16 lignes de 4 couples (masque, donnée). La ligne~1
+(octets 8 à~15) vaut \texttt{FF 00}, \texttt{00 00}, \texttt{00 00},
+\texttt{FF 00} : octets 0 et~3 transparents, octets 1 et~2 opaques et
+d'index~0 (pixels 4 à~11 en rouge sombre). Sur la ligne~2, le premier
+couple \texttt{EE 00} ne laisse opaque que le pixel~3 (bits 0 et~4 du
+masque à~0), d'index~0 ; le deuxième, \texttt{00 34}, donne aux pixels 4
+à~7 les index 0, 2, 1, 1 (rouge sombre, jaune, rouge, rouge). Le manifeste
+rappelle la géométrie :
+\begin{lstlisting}
+RAM vidéo (adresses Nick) : image de 256 lignes de 80 octets en &0000 ; adresse = y × 80 + x / 4 ; mode PIXEL, octet de mode &32.
+balle_balle.eps : 16×16 pixels, 4 octet(s) par ligne, masqué (masque, donnée), 128 octets par frame
+  frame #0   balle/défaut/0                   décalage      0 (0x0000), 128 octets
+Palette (premier sprite) : balle.pal, 8 octets de couleur Nick COL0–COL7 de l'entrée de LPT.
+\end{lstlisting}
+Le même projet converti en 16 couleurs (section~\ref{sec:conv-enterprise})
+donne un fichier de 256 octets (8 octets par ligne) et la ligne
+\enquote{FIXBIAS (port \&80) = 0 pour les couleurs 8 à 15} ; converti en
+256 couleurs, un fichier de 512 octets (16 octets par ligne), un
+\fichier{.pal} de 8 zéros (\enquote{balle.pal : 8 octets à 0 (en 256
+couleurs, la LPT n'a pas de palette).}) et des octets de couleur pour
+données : le rouge sombre y devient l'octet \texttt{48}, le rouge vif
+\texttt{49}.
+
+\paragraph{\ui{Enterprise : routine Z80 d'affichage masqué (sjasmplus) +
+programme d'exemple EXOS (type 5)} (\id{ep-asm}).} Fichiers :
+\fichier{ep\_draw.asm} (routines), les fichiers \fichier{.eps} et
+\fichier{.pal} de \id{ep-linear} (identiques) et \fichier{exemple.asm}.
+Sortie réelle pour le projet précédent :
+\begin{lstlisting}
+$ sprite-cli export balle4.rsprite --format ep-asm --out asm
+asm/ep_draw.asm (1627 octets)
+asm/balle_balle.eps (128 octets)
+asm/balle.pal (8 octets)
+asm/exemple.asm (3978 octets)
+asm/balle.manifest.txt (1807 octets)
+$ cd asm && sjasmplus exemple.asm
+…
+include data: name=balle.pal (8 bytes) Offset=0  Len=8
+include data: name=balle_balle.eps (128 bytes) Offset=0  Len=128
+Pass 3 complete
+Errors: 0, warnings: 0, compiled: 119 lines, work time: 0.001 seconds
+\end{lstlisting}
+\begin{center}
+\begin{tabular}{@{}lp{11.5cm}@{}}
+  \toprule
+  Élément & Valeur \\
+  \midrule
+  Processeur, assembleur & Z80 (circuits Nick et Dave) ; sjasmplus (version
+    1.21 utilisée), \texttt{sjasmplus exemple.asm} → \fichier{exemple.com} \\
+  \id{ep\_draw\_masked} & \texttt{IX} = données \id{ep-linear} d'une
+    frame ; \texttt{B} = hauteur en lignes ; \texttt{C} = largeur en octets
+    ($L/p$) ; \texttt{HL} = adresse Z80 du coin supérieur gauche (voir
+    \id{ep\_scr\_addr}) ; \texttt{DE} = octets par ligne (80) \\
+  Effet & pour chaque octet : \texttt{(écran AND masque) OR donnée},
+    directement dans la RAM vidéo vue par le Z80 ; ligne suivante à
+    \texttt{HL + DE} \\
+  Détruits & \texttt{AF}, \texttt{BC}, \texttt{HL}, \texttt{IX} (qui pointe
+    après la frame) ; \texttt{DE} conservé ; 4 octets de pile (deux
+    \texttt{PUSH}) \\
+  \id{ep\_scr\_addr} & \texttt{D} = ligne (0--255), \texttt{E} = colonne
+    d'octet (0--79) → \texttt{HL} = \texttt{\&4000} + 80 \texttt{D} +
+    \texttt{E} ; détruit \texttt{AF} (\texttt{BC} est sauvegardé) \\
+  Prérequis & segments de RAM vidéo \texttt{\&FC} et \texttt{\&FD} en pages
+    1 et~2 (ports \texttt{\&B1} et \texttt{\&B2}) : l'adresse Nick $N$ est
+    alors vue en \texttt{\&4000} + $N$ ; écran décrit par une LPT de
+    256 lignes PIXEL dont l'image commence à l'adresse Nick
+    \texttt{\&0000} (celle de l'exemple) \\
+  Masque & octet de masque avant chaque octet de données, 1 = transparent \\
+  Position & à l'octet près horizontalement (8, 4, 2 ou 1~pixel selon le
+    mode), à la ligne près verticalement ; aucun découpage aux bords de
+    l'écran \\
+  \bottomrule
+\end{tabular}
+\end{center}
+Comme la RAM vidéo de Nick est aussi une RAM ordinaire du Z80, il suffit de
+paginer ses segments pour y écrire : la routine n'utilise aucun port, seul
+compte le paginage des segments au moment de l'appel.
+
+\fichier{exemple.asm} produit une \textbf{application EXOS de type~5}
+\cite{ep-exos} : un en-tête de 16 octets (\texttt{00 05}, longueur du
+programme sur deux octets, poids faible en tête, puis 12 zéros) suivi du
+code, qu'EXOS charge et lance à l'adresse \texttt{\&0100} (ici
+\fichier{exemple.com} de 406 octets, en-tête \texttt{00 05 86 01} :
+390 octets de programme). Dans l'ordre, le programme :
+\begin{enumerate}
+  \item masque les interruptions du Z80, place la pile en \texttt{\&3FF0}
+    et coupe les interruptions de Dave (port \texttt{\&B4} = 0) ;
+  \item met les segments vidéo \texttt{\&FC} et \texttt{\&FD} en pages 1
+    et~2 ;
+  \item remplit l'image (80 octets × 256 lignes, adresses Nick
+    \texttt{\&0000} à \texttt{\&4FFF}) de l'octet \texttt{\&00}, soit
+    l'index~0 (ou le noir en 256 couleurs) ;
+  \item copie sa propre \textbf{LPT} en \texttt{\&5000} (adresse Nick) :
+    312 lignes, avec la synchronisation verticale du \emph{Nick Chip
+    Programmers Guide} \cite{ep-nick-guide} et une bande de 256 lignes en
+    mode PIXEL (marges 11 et 51, octet de mode du tableau ci-dessus) dont
+    les couleurs COL0--COL7 sont les 8 octets de \fichier{<nom>.pal}
+    (inclus par \texttt{INCBIN}) ;
+  \item écrit FIXBIAS (port \texttt{\&80} : la valeur du manifeste en
+    16 couleurs, 0 sinon) et une bordure noire (port \texttt{\&81}), puis
+    l'adresse de la LPT (ports \texttt{\&82} et \texttt{\&83}, avec
+    rechargement forcé) ;
+  \item affiche la première frame du premier sprite en ligne~100,
+    octet~20, par \id{ep\_scr\_addr} et \id{ep\_draw\_masked} ;
+  \item s'arrête (\texttt{DI}, \texttt{HALT}) : Nick continue d'afficher
+    l'image. Le programme \textbf{ne rend pas la main} à EXOS ; pour sortir,
+    réinitialisez la machine.
+\end{enumerate}
+Le manifeste le résume :
+\begin{lstlisting}
+exemple.asm → exemple.com (EXOS type 5) : première frame en ligne 100, octet 20 ; fond à l'octet 0.
+\end{lstlisting}
+Couper EXOS est nécessaire : EXOS réécrit FIXBIAS et la bordure à chaque
+interruption vidéo et gère sa propre LPT. Tout le programme, données
+comprises, doit tenir dans la page~0, sous la pile : un \texttt{ASSERT}
+refuse l'assemblage au-delà de \texttt{\&3F00}, et l'exporteur n'écrit pas
+\fichier{exemple.asm} quand la première frame dépasse 15\,500 octets
+(masque compris) ou 255 lignes ; le manifeste l'explique, par exemple pour
+un sprite de 160×100 en 16 couleurs :
+\begin{lstlisting}
+Pas de programme d'exemple : la première frame (16000 octets) ne tient pas dans la page 0 avec le programme (au plus 15500 octets, 255 lignes).
+\end{lstlisting}
+La routine \fichier{ep\_draw.asm} et les données sont tout de même
+exportées. Les programmes des quatre modes de l'exemple réel (4 couleurs,
+et les conversions en 2, 16 et 256 couleurs) ont été assemblés pour ce
+manuel sans erreur (406, 342, 534 et 790 octets).
+
+\paragraph{Charger \fichier{exemple.com}.} D'après la spécification
+d'EXOS \cite{ep-exos}, une application de type~5 est chargée
+automatiquement par EXOS dès qu'il lit son en-tête, par exemple par la
+commande \texttt{LOAD} d'un programme comme le BASIC, depuis une cassette ou
+une disquette : EXOS réserve la mémoire nécessaire (erreur \texttt{.NORAM}
+si elle manque), copie le programme en \texttt{\&0100} et le lance. Ce
+chemin de chargement \textbf{n'a pas été exercé} par la vérification : le
+pilote \texttt{ep128} de MAME n'ayant pas de chargement rapide, l'outil
+\id{sprite-verify} écrit le code de cette même application (sans
+l'en-tête) en \texttt{\&0100}, dans le segment de RAM \texttt{\&F8} placé
+en page~0, et y fait sauter le Z80 (section~\ref{sec:verif-emulateur}).
+Le programme est prévu pour l'\textbf{Enterprise 128} : il exige que la
+page~0 ne soit pas un segment vidéo. Or l'Enterprise 64 n'a pour toute RAM
+que les quatre segments vidéo \texttt{\&FC} à \texttt{\&FF}
+\cite{ep-mame-nick} ; l'exemple n'y a pas été essayé. La routine et les
+données, elles, conviennent aux deux modèles.
+
+\begin{astuce}[Appeler la routine depuis votre programme]
+Une fois votre propre LPT installée (par exemple celle de
+\fichier{exemple.asm}) et les segments vidéo paginés, l'affichage d'une
+frame tient en quelques lignes ; le fragment suivant s'assemble sans
+erreur avec sjasmplus dans le répertoire d'export (le binaire produit ne
+contient que l'appel, pas l'installation de l'écran) :
+\begin{lstlisting}
+        OUTPUT "jeu.bin"
+        ORG 0x0100
+start:  ; ... LPT installée, segments &FC et &FD en pages 1 et 2 ...
+        ld d, 100               ; ligne 100
+        ld e, 20                ; octet 20 (x = 80 en 4 couleurs)
+        call ep_scr_addr        ; HL = &4000 + 80 × 100 + 20
+        ld de, 80               ; octets par ligne
+        ld ix, balle + 0 * 128  ; frame 0 (128 octets par frame)
+        ld b, 16                ; hauteur en lignes
+        ld c, 4                 ; largeur en octets (16 pixels / 4)
+        call ep_draw_masked
+fin:    jr fin
+
+        INCLUDE "ep_draw.asm"
+balle:  INCBIN "balle_balle.eps"
+\end{lstlisting}
+La routine ne restaure pas le décor : pour animer, sauvegardez la zone
+d'écran avant l'affichage ou redessinez le fond.
+\end{astuce}
+
 \subsection{Thomson TO9 (\id{thomson-linear}, \id{thomson-asm})}
 \label{sec:sauv-to9}
 
@@ -1885,6 +2159,7 @@ Du moins au plus sûr :
   \id{msx1-patterns}, \id{msx1-rom} & validé par émulateur & msxec 20241224 \emph{et} openMSX 19.1 (C-BIOS MSX1) ; le TI-99/4A, qui utilise le même export, n'a pas été émulé \\
   \id{msx2-sprites}, \id{msx2-rom} & validé par émulateur & msxec \emph{et} openMSX 19.1 (C-BIOS MSX2) ; combinaison OU arbitrée par openMSX (section~\ref{sec:scene-ou}) \\
   \id{msx2-bitmap}, \id{msx2-bitmap-asm} & validé par émulateur & openMSX 19.1 (C-BIOS MSX2, 23 novembre 2026), SCREEN~5 à~8, via la routine \id{msx2\_bmp\_draw} ; capture double (640×480) pour distinguer les 512 colonnes de SCREEN~6 et~7 ; msxec non utilisé \\
+  \id{ep-linear}, \id{ep-asm} & validé par émulateur & MAME 0.264 \cite{ep-mame-nick} (pilote \texttt{ep128}, ROM \fichier{ep128.zip} fournie par l'utilisateur, 23 novembre 2026), modes PIXEL 2, 4, 16 (FIXBIAS~9) et 256 couleurs, via la routine \id{ep\_draw\_masked} ; comparaison exacte des couleurs ; chargement de l'application par EXOS non exercé (code injecté en \texttt{\&0100}) ; Enterprise~64 non émulé \\
   \id{sam-linear}, \id{sam-asm} & validé par émulateur & SimCoupe 1.2.15 \cite{simcoupe}, comparaison octet par octet de la mémoire écran (MODE~1 à~4) et pixel par pixel de l'écran rendu (MODE~1 à~3) \\
   \id{amiga-sprite} & validé par émulateur & FS-UAE 3.0.3 \cite{fsuae} (A500, Kickstart 1.3), sprites simples et attachés \\
   \id{amiga-aga-sprite} & validé par émulateur & FS-UAE 3.0.3 (A1200, Kickstart 40.063 fournie par l'utilisateur) : 16, 32 et 64 pixels, attaché 64, \texttt{BPLCON4} \texttt{\$0011}, \texttt{\$0033}, \texttt{\$0022}, couleurs 24 bits (banques 0 et 1) ; comparaison RVB à $\pm 3$ \\
@@ -1913,7 +2188,10 @@ les ROM système d'un Panasonic FS-A1ST ou FS-A1GT, absentes de
 l'environnement de développement ; ses données restent \enquote{validées par
 tests (vecteurs)} et sa cartouche \enquote{expérimentale}. Retro Virtual
 Machine ne s'automatise pas en ligne de commande : il n'a pas été utilisé.
-MAME ne sert qu'à l'Archimedes, avec des ROM fournies par l'utilisateur.
+MAME sert à l'Archimedes et à l'Enterprise~128, avec des ROM fournies par
+l'utilisateur ; pour l'Enterprise, le programme d'exemple est écrit
+directement en mémoire, si bien que son chargement par EXOS n'a pas été
+vérifié, et l'Enterprise~64 n'a pas été émulé.
 \end{verif}
 
 \subsection{L'outil \id{sprite-verify} (utilisateurs avancés)}
@@ -1940,6 +2218,7 @@ cargo run -p sprite-verify -- aga        # amiga-aga-sprite 16/32/64 px dans FS-
 cargo run -p sprite-verify -- amiga-sw   # amiga-planar + amiga-asm (OCS et AGA) dans FS-UAE
 cargo run -p sprite-verify -- archimedes # archimedes-sprite + archimedes-asm dans MAME (modes 9, 12, 13)
 cargo run -p sprite-verify -- atari      # atari-planar + atari-asm (ST, STE), falcon-sprite + falcon-asm
+cargo run -p sprite-verify -- enterprise # ep-linear + ep_draw_masked dans MAME (ep128, PIXEL 2/4/16/256)
 cargo run -p sprite-verify -- next       # next-sprites + next-nex dans CSpect (8 et 4 bits)
 cargo run -p sprite-verify -- oric       # oric-hires + oric-asm dans Oricutron (Atmos)
 cargo run -p sprite-verify -- thomson    # thomson-linear + thomson-asm dans dcmoto (TO9 compris)
@@ -1952,7 +2231,8 @@ exécutée faute de ROM système ; sans elles, elle échoue avec un message qui
 indique les fichiers attendus, et \lstinline{sprite-verify all} se termine
 donc par un code de sortie 1 dans un environnement qui n'en dispose pas.
 
-\paragraph{Affichage isolé.} Tous les émulateurs sont lancés dans
+\paragraph{Affichage isolé.} Tous les émulateurs, sauf MAME pour
+l'Enterprise (lancé sans fenêtre, \texttt{-video none}), sont lancés dans
 \textbf{un même serveur X imbriqué Xephyr}, démarré par l'outil au premier
 besoin (écran de 1280×1024 sans gestionnaire de fenêtres) et arrêté à la
 fin. Les fenêtres des émulateurs n'apparaissent donc pas sur votre bureau :
@@ -1964,7 +2244,8 @@ travailler pendant la vérification. La variable d'environnement
 exemple \texttt{:0} pour observer les émulateurs, déconseillé pendant un
 travail sur le bureau).
 
-\paragraph{Prérequis.} Une \textbf{session graphique} X11 et le serveur
+\paragraph{Prérequis.} Une \textbf{session graphique} X11 (inutile pour
+la seule cible \id{enterprise}) et le serveur
 \texttt{Xephyr} (paquet \texttt{xserver-xephyr} sur Debian et Ubuntu),
 ImageMagick (\texttt{import}), \texttt{xwininfo}, \texttt{xkill}, Python~3
 (envoi de touches par XTest), \texttt{sjasmplus} \cite{sjasmplus} et, selon
@@ -2015,6 +2296,26 @@ les cibles :
     ou \fichier{\textasciitilde/Logiciels/vbcc/bin/}). MAME est lancé avec
     \texttt{-noreadconfig} et des répertoires jetables : rien n'est écrit
     dans \fichier{\textasciitilde/.mame} ;
+  \item Enterprise (\id{enterprise}) : \texttt{mame} (version 0.264
+    utilisée) et sjasmplus ; la ROM \fichier{ep128.zip} du pilote
+    \texttt{ep128}, fournie par l'utilisateur (MAME ne contient aucune ROM),
+    cherchée dans le répertoire désigné par la variable
+    \texttt{EP\_ROMPATH}, sinon dans \fichier{\textasciitilde/.mame/roms},
+    \fichier{\textasciitilde/mame/roms},
+    \fichier{\textasciitilde/Téléchargements},
+    \fichier{\textasciitilde/Downloads} et
+    \fichier{/media/<utilisateur>/SHARE/bios/mame}, puis recopiée une fois
+    dans le cache \fichier{target/verify-cache/enterprise/roms/}. MAME est lancé sans fenêtre
+    ni son (\texttt{-video none -sound none}), avec \texttt{-noreadconfig}
+    et des répertoires jetables, sous \texttt{timeout} (120~s par mode) ;
+    un script Lua (\texttt{-autoboot\_script}) attend 6~secondes émulées
+    (démarrage d'EXOS), met le segment de RAM \texttt{\&F8} en page~0,
+    y écrit le code de l'application en \texttt{\&0100} et le relit, puis
+    fait sauter le Z80 en \texttt{\&0100} ; 2~secondes plus tard, il
+    enregistre une capture de l'écran (800×280, image en (64,~24)) et
+    quitte. La commande
+    \lstinline{mame -verifyroms -rompath <dossier> ep128} contrôle la ROM
+    avant la vérification ;
   \item Atari : Hatari \cite{hatari} (\texttt{hatari} et sa console
     \texttt{hconsole}, cherchée dans
     \fichier{/usr/share/\allowbreak hatari/\allowbreak hconsole/}),
@@ -2094,6 +2395,11 @@ groupes transparents, en trois positions dont deux qui se chevauchent ;
 en SCREEN~5 à~8 du MSX2, une palette de test de 16 couleurs bien
 distinctes, un fond à motif (octet \texttt{\&5A}) que le masque doit
 préserver et deux positions (ligne~20, octet~6 et ligne~101, octet~37) ;
+sur l'Enterprise, dans chacun des quatre modes, un sprite masqué (32×16,
+16×16 ou 8×16 pixels) aux couleurs de test bien distinctes (noir, blanc,
+rouge, vert, bleu, jaune, cyan, magenta en COL0--COL7, bloc FIXBIAS~9 en
+16 couleurs, octets de couleur variés en 256 couleurs), un fond à motif
+(octet \texttt{\&5A}) et les deux mêmes positions ;
 CLUT personnalisée et trois positions en SAM Coupé MODE~1 à~3. Les fichiers de travail (sources,
 binaires, captures, image attendue, différences, \fichier{rapport.txt}) sont
 écrits dans \fichier{target/verify/<cible>/}. L'outil affiche
@@ -2118,7 +2424,14 @@ l'écran entier dans les modes 0, 1 et 2 (couleur du fond identique à
 l'encre de 12~bits demandée), les sprites matériels ×1, ×2, ×4 restant à
 0 écart ; la nouvelle cible \id{msx2-sw} a donné 0 pixel différent dans
 openMSX en SCREEN~5, 6, 7 et~8 (écran entier de 256 ou 512×212 pixels,
-contrôle dessin/données à 0 écart). openMSX convertissant les niveaux de
+contrôle dessin/données à 0 écart), et la nouvelle cible \id{enterprise}
+0 pixel différent dans MAME 0.264 (pilote \texttt{ep128}) sur l'image
+entière de 256 lignes (640, 320, 160 ou 80 pixels de large) dans les
+quatre modes PIXEL. MAME convertissant les octets de couleur par une table
+connue (rouge et vert : 0, 33, 70, 102, 153, 185, 222, 255 ; bleu : 0, 69,
+186, 255), la comparaison y est exacte, sans rattachement aux couleurs
+voisines ; un essai préalable sur les 256 couleurs avait confirmé l'ordre
+des bits et cette table. openMSX convertissant les niveaux de
 couleur de façon non linéaire (niveau 3 sur 7 affiché 118 sur 255), chaque
 pixel capturé est d'abord rattaché à la plus proche des couleurs présentes
 à l'écran attendu. Seule exception, attendue : sur

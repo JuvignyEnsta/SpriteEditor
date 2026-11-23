@@ -18,6 +18,7 @@ fn colors(m: &ModeProfile) -> String {
                 PaletteRule::Free => "libres",
                 PaletteRule::Fixed(_) => "fixes",
                 PaletteRule::Roles(_) => "par rôles",
+                PaletteRule::NickFixBias => "libres (0–7) + bloc FIXBIAS (8–15)",
             };
             format!("{max_entries} {kind} parmi {}", physical.len())
         }

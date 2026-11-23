@@ -46,7 +46,8 @@ modifications des sprites.
     pour l'Amiga (sprites simples ou attachés), 256×192 pour le SAM Coupé et
     le Spectrum Next (écran ULA), 320×200 ou 640×200 pour l'Atari ST/STE
     (basse ou moyenne résolution), 320×200 pour les Thomson, sauf 160×200
-    en bitmap 16 du TO8 ; 320×200 pour le PC moderne, qui n'a pas d'écran
+    en bitmap 16 du TO8 ; 640, 320, 160 ou 80×256 pour l'Enterprise en 2,
+    4, 16 ou 256 couleurs ; 320×200 pour le PC moderne, qui n'a pas d'écran
     défini).
     Elle n'est pas modifiable.
   \item[\ui{+ Placer le sprite courant}] ajoute la frame affichée dans la
@@ -191,7 +192,7 @@ une ligne), au CPC Plus (aucune limite documentée par la spécification de
 l'ASIC \cite{cpcplus-arnold}) ni à l'Amiga (les 8 canaux de sprites peuvent
 partager une ligne, simples ou attachés). Pour le CPC, les modes logiciels
 du CPC Plus, les modes bitmap du MSX2 (SCREEN~5 à~8), le SAM Coupé,
-l'Atari ST/STE, les modes bitmap du TO8 et le PC moderne, qui n'ont pas de
+l'Atari ST/STE, les modes bitmap du TO8, l'Enterprise et le PC moderne, qui n'ont pas de
 sprites matériels ni d'attributs, seules les références des placements sont
 vérifiées ; pour les Thomson en mode attributs s'y ajoutent l'alignement et
 le color clash 8×1 de l'image assemblée.

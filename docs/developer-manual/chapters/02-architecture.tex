@@ -46,7 +46,7 @@ L'arborescence réelle diffère légèrement de la proposition de
 vide ; le seul test d'intégration est
 \fichier{crates/sprite-formats/tests/workflow.rs}. Les décisions
 d'architecture sont consignées dans
-\fichier{docs/developer/architecture-decisions.md} (ADR-001 à ADR-033) et la
+\fichier{docs/developer/architecture-decisions.md} (ADR-001 à ADR-034) et la
 traçabilité des exigences dans \fichier{docs/requirements/traceability.md}.
 Le répertoire \fichier{examples/} contient trois projets d'exemple
 (\fichier{c64-multicolore.rsprite}, \fichier{msx1-scene.rsprite},
@@ -97,7 +97,7 @@ respecte (\fichier{crates/sprite-hardware/src/lib.rs}).
     \midrule
     \code{model} & types descriptifs : \code{SupportLevel}, \code{SpriteKind}, \code{PaletteColor}, \code{PhysicalPalette}, \code{SlotRole}, \code{PaletteRule}, \code{ColorModel}, \code{SizeRule}, \code{Constraint}, \code{HardwareLimits}, \code{PixelAspect}, \code{ModeProfile}, \code{PlannedMode}, \code{MachineProfile} ; fonctions \code{default\_fill}, \code{default\_palette}, \code{expand\_level}, \code{reduce\_level} \\
     \code{catalog} & tableau \code{IMPLEMENTED}, \code{machines()}, \code{find\_machine}, \code{find\_mode} \\
-    \code{profiles} & \code{pc}, \code{spectrum}, \code{c64}, \code{cpc}, \code{msx1}, \code{ti99}, \code{msx2}, \code{cpcplus} (avec \code{magnification\_register}), \code{amiga} (\code{aga}, \code{planes}, \code{is\_hires}), \code{sam}, \code{atari} (\code{hardware\_word}, \code{FALCON\_MODES}, \code{falcon\_vsetrgb}), \code{next} (\code{palette\_bytes}), \code{thomson} (\code{EF9369}, \code{ef9369\_bytes}, \code{rgb4}, \code{TO9\_MODES}), \code{oric} (\code{decode\_cell}) ; au jalon~5 \code{vga} (\code{dac\_bytes}), \code{archimedes} (\code{MODE13\_PALETTE}, \code{mode13\_rgb4}, \code{vdu19\_rgb}), \code{msx2plus} ; \code{planned} \\
+    \code{profiles} & \code{pc}, \code{spectrum}, \code{c64}, \code{cpc}, \code{msx1}, \code{ti99}, \code{msx2}, \code{cpcplus} (avec \code{magnification\_register}), \code{amiga} (\code{aga}, \code{planes}, \code{is\_hires}), \code{sam}, \code{atari} (\code{hardware\_word}, \code{FALCON\_MODES}, \code{falcon\_vsetrgb}), \code{next} (\code{palette\_bytes}), \code{thomson} (\code{EF9369}, \code{ef9369\_bytes}, \code{rgb4}, \code{TO9\_MODES}), \code{oric} (\code{decode\_cell}) ; au jalon~5 \code{vga} (\code{dac\_bytes}), \code{archimedes} (\code{MODE13\_PALETTE}, \code{mode13\_rgb4}, \code{vdu19\_rgb}), \code{msx2plus}, \code{enterprise} (\code{pixels\_per\_byte}, \code{nick\_color}, \code{code\_of\_nick}, \code{fixbias}) ; \code{planned} (dont \code{ENTERPRISE}) \\
     \code{context} & \code{ColorContext}, \code{snap\_direct}, \code{INVALID\_COLOR} \\
     \code{validate} & \code{Severity}, \code{Location}, \code{Diagnostic}, \code{Report}, \code{validate\_project}, \code{validate\_palette}, \code{validate\_sprite}, \code{validate\_frame}, \code{block\_issues}, \code{BlockIssue}, \code{BlockProblem} \\
     \code{yjk} & codage YJK du V9958 (jalon~5) : \code{Group}, \code{to\_rgb5}, \code{solve}, \code{best}, \code{encode}, \code{decode} (section~\ref{sec:mat-msx2plus}) \\
@@ -130,7 +130,7 @@ Trois niveaux strictement séparés (\fichier{crates/sprite-formats/src/lib.rs})
     manifeste), \code{native::\{spectrum, c64, cpc, msx1, pc, msx2, cpcplus,
     amiga, sam, atari, next, thomson, oric\}} et, au jalon~5,
     \code{native::\{vga, archimedes, msx2plus, amiga\_planar,
-    msx2\_bitmap\}} (le Falcon
+    msx2\_bitmap, enterprise\}} (le Falcon
     est traité par \code{native::atari}, les MODE~1 à~3 du SAM par
     \code{native::sam}), \code{codegen} (générateurs C/C++,
     Rust, Python adossés aux exports natifs) et \code{asm} (routines Z80,
@@ -182,12 +182,15 @@ cible : \fichier{spectrum}, \fichier{c64}, \fichier{cpc}, \fichier{cpcplus},
 jalon~4, \fichier{atari}, \fichier{next}, \fichier{thomson}, \fichier{aga},
 \fichier{oric} et, au jalon~5, \fichier{vga}, \fichier{archimedes},
 \fichier{msx2plus} (cibles \code{msx2plus} et \code{turbor}),
-\fichier{amiga\_sw} et \fichier{msx2\_sw} (cible \code{msx2-sw}, modes
-bitmap du MSX2 dans openMSX) ; le Falcon est une cible de \fichier{atari}) qui exécute
+\fichier{amiga\_sw}, \fichier{msx2\_sw} (cible \code{msx2-sw}, modes
+bitmap du MSX2 dans openMSX) et \fichier{enterprise} (cible
+\code{enterprise}, mode PIXEL de Nick dans MAME) ; le Falcon est une cible de \fichier{atari}) qui exécute
 des exports natifs dans treize émulateurs : Fuse,
 VICE, cpcec, msxec, openMSX, SimCoupe, FS-UAE (A500 et A1200), Hatari,
-CSpect, dcmoto (sous wine), Oricutron, DOSBox et MAME, tous lancés dans un serveur Xephyr
-commun (\code{capture::display}), et compare l'écran émulé, pixel par pixel
+CSpect, dcmoto (sous wine), Oricutron, DOSBox et MAME (Archimedes et
+Enterprise), tous lancés dans un serveur Xephyr
+commun (\code{capture::display}), sauf MAME pour la cible
+\code{enterprise}, qui tourne sans fenêtre (\code{-video none}), et compare l'écran émulé, pixel par pixel
 ou octet par octet, à un modèle indépendant (section~\ref{sec:sprite-verify},
 ADR-017 et ADR-021). Il utilise les générateurs de programmes de
 \code{sprite\_formats::asm}, donc exécute ce que reçoit l'utilisateur. Il n'est utilisé ni par
@@ -251,8 +254,11 @@ par Lua dans MAME, palette fixe du mode~13), ADR-029 (MSX2+ : couleur
 directe contrainte par groupes YJK, module \code{yjk}), ADR-030 (Amiga
 logiciel : ordre ILBM, routine 68000, programme relogeable), ADR-031 (MSX
 turbo~R : modes du MSX2+, statut d'export par machine), ADR-032 (CPC Plus
-logiciel : exporteurs du CPC, encres de l'ASIC, cartouche \code{.cpr}) et
+logiciel : exporteurs du CPC, encres de l'ASIC, cartouche \code{.cpr}),
 ADR-033 (MSX2 bitmap : SCREEN~8 en couleur directe 3-3-2, routine par
-tampon de ligne, capture double d'openMSX). Aucun crate ni
+tampon de ligne, capture double d'openMSX) et ADR-034 (Enterprise : règle
+de palette FIXBIAS \code{PaletteRule::NickFixBias}, 256~couleurs en
+couleur directe 3-3-2, application EXOS de type~5 qui installe sa LPT,
+injection Lua dans MAME sans fenêtre et comparaison exacte). Aucun crate ni
 dépendance n'a été ajouté au jalon~5 : les \fichier{Cargo.toml} sont
 inchangés, seuls des modules l'ont été.

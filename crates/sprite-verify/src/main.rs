@@ -18,6 +18,8 @@
 //! - `amiga` : `amiga-sprite` simple et attaché, FS-UAE (bloc d'amorçage
 //!   ADF assemblé par vasm) ;
 //! - `aga` : `amiga-aga-sprite` 16/32/64 pixels, FS-UAE (A1200) ;
+//! - `enterprise` : `ep-linear` + `ep_draw_masked`, MAME (ep128, injection
+//!   Lua, sans fenêtre) ;
 //! - `archimedes` : `archimedes-sprite`/`archimedes-asm`, MAME (aa310,
 //!   RISC OS 3.10, script Lua) ;
 //! - `atari` : `atari-planar`/`atari-asm`, Hatari (disquette `AUTO`,
@@ -27,9 +29,10 @@
 //! - `thomson` : `thomson-linear`/`thomson-asm`, dcmoto sous wine ;
 //! - `vga` : `vga-linear`/`vga-asm`, DOSBox (mode 13h).
 //!
-//! Tous les émulateurs tournent dans un serveur Xephyr dédié
+//! Tous les émulateurs à fenêtre tournent dans un serveur Xephyr dédié
 //! ([`capture::display`]) : rien n'apparaît ni n'est capturé sur le bureau
-//! de l'utilisateur. Prérequis : Xephyr, ImageMagick (`import`),
+//! de l'utilisateur ; la cible `enterprise` n'ouvre aucune fenêtre (MAME
+//! `-video none`, capture par `video:snapshot()`). Prérequis : Xephyr, ImageMagick (`import`),
 //! `xwininfo`, `xkill`, Python 3 (XTest), sjasmplus et les émulateurs des
 //! cibles demandées. Usage : `cargo run -p sprite-verify -- [cible|all]`. Les
 //! fichiers (sources, binaires, captures, rapport) sont écrits dans
@@ -45,6 +48,7 @@ mod c64;
 mod capture;
 mod cpc;
 mod cpcplus;
+mod enterprise;
 mod msx;
 mod msx2_sw;
 mod msx2plus;
@@ -125,6 +129,13 @@ fn main() -> ExitCode {
             name: "msx2",
             ok: false,
             details: vec![format!("erreur : {e}")],
+        }));
+    }
+    if what == "enterprise" || what == "all" {
+        results.push(enterprise::run().unwrap_or_else(|e| Outcome {
+            name: "enterprise",
+            ok: false,
+            details: vec![e],
         }));
     }
     if what == "msx2-sw" || what == "all" {
@@ -235,7 +246,7 @@ fn main() -> ExitCode {
     capture::shutdown();
     if results.is_empty() {
         eprintln!(
-            "usage : sprite-verify [spectrum|c64|cpc|cpcplus|msx1|msx2|msx2-or|msx2-sw|msx2plus|turbor|sam|amiga|aga|amiga-sw|archimedes|atari|next|oric|thomson|vga|all]"
+            "usage : sprite-verify [spectrum|c64|cpc|cpcplus|msx1|msx2|msx2-or|msx2-sw|msx2plus|turbor|sam|amiga|aga|amiga-sw|archimedes|enterprise|atari|next|oric|thomson|vga|all]"
         );
         return ExitCode::from(2);
     }

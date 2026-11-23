@@ -549,6 +549,7 @@ impl EditorApp {
                         PaletteRule::Free => "libre",
                         PaletteRule::Fixed(_) => "imposée par le matériel",
                         PaletteRule::Roles(_) => "registres matériels",
+                        PaletteRule::NickFixBias => "libre (0–7) + bloc FIXBIAS (8–15)",
                     },
                     shared_by
                 ));

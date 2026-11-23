@@ -153,6 +153,45 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     (section~\ref{sec:sauv-msx2-sw}). Appelez la routine interruptions
     masquées (\texttt{DI}) : une routine d'interruption qui accède aux ports
     du VDP pendant la programmation de l'adresse la fausserait.
+  \item[Enterprise en 16 couleurs : \id{palette.fixbias}]
+    Les entrées 8 à 15 de la palette ne forment pas un bloc FIXBIAS : en
+    16 couleurs, Nick prend ces couleurs dans un bloc de 8 couleurs
+    apparentées, commun à tout l'écran. Donnez à l'entrée~8 une couleur de
+    base sombre (rouge et vert de 0 à 3, bleu 0 ou~1) et aux entrées 9 à 15
+    ses variantes dans l'ordre du tableau~\ref{tab:fixbias}, ou rétablissez
+    le bloc par défaut en convertissant le projet vers son propre mode
+    (\menu{Machine}{Convertir…}) ; la réparation assistée ne traite pas les
+    palettes (section~\ref{sec:fixbias}).
+  \item[Enterprise : les couleurs de l'éditeur diffèrent de celles de
+    l'émulateur]
+    L'éditeur affiche les niveaux de façon linéaire ; la machine (et MAME)
+    suit un réseau de résistances (niveau 4 sur 7 du rouge : 146 dans
+    l'éditeur, 153 dans MAME). Les octets exportés sont exacts
+    (section~\ref{sec:nick-octets}).
+  \item[Enterprise en 256 couleurs : \fichier{.pal} ne contient que des zéros]
+    C'est voulu : en 256 couleurs, l'octet de l'écran est la couleur, la LPT
+    n'a pas de palette ; le fichier est gardé pour que
+    \fichier{exemple.asm} s'assemble de la même façon dans tous les modes.
+  \item[Enterprise : \id{ep-asm} n'a pas produit \fichier{exemple.asm}]
+    La première frame dépasse ce que le programme peut contenir dans la
+    page~0 (15\,500 octets, masque compris, ou 255 lignes) ; le manifeste
+    l'indique. La routine \fichier{ep\_draw.asm} et les données sont tout de
+    même exportées.
+  \item[Enterprise : \fichier{exemple.com} ne rend pas la main]
+    Le programme coupe EXOS et s'arrête après l'affichage : réinitialisez la
+    machine pour sortir. Il est prévu pour l'Enterprise~128 (il ne doit pas
+    occuper un segment vidéo) ; il n'a pas été essayé sur l'Enterprise~64,
+    dont toute la RAM est vidéo. Son chargement par EXOS (commande
+    \texttt{LOAD}) n'a pas été vérifié en émulateur
+    (section~\ref{sec:sauv-enterprise}).
+  \item[Enterprise : le sprite s'affiche au mauvais endroit ou déformé]
+    \texttt{HL} est une adresse \emph{Z80}, \texttt{\&4000} + $80 \times y +
+    x/p$, valable seulement si les segments vidéo \texttt{\&FC} et
+    \texttt{\&FD} sont en pages 1 et~2 et si la LPT décrit une image de
+    80 octets par ligne commençant à l'adresse Nick \texttt{\&0000} ;
+    \texttt{DE} doit valoir 80 et \texttt{C} est la largeur en
+    \emph{octets} (section~\ref{sec:sauv-enterprise}). Sous la LPT d'EXOS,
+    l'écran n'a pas cette disposition.
   \item[Projet CPC converti vers le CPC Plus : les octets ont changé]
     La conversion reconstruit la palette (couleurs utilisées seulement, dans
     un ordre qui peut différer) : les numéros d'encre changent
@@ -194,8 +233,9 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     ROM \fichier{basic11b.rom} et vasm6502\_oldstyle ; dosbox et
     vasmx86\_std pour la cible \texttt{vga} ; mame, vasmarm\_std et les ROM
     \fichier{aa310.zip} et \fichier{archimedes\_keyboard.zip} pour la cible
-    \texttt{archimedes}) ainsi que \texttt{Xephyr}, nécessaire à toutes les
-    cibles, et lancez la commande dans une session graphique
+    \texttt{archimedes} ; mame et la ROM \fichier{ep128.zip} pour la cible
+    \texttt{enterprise}) ainsi que \texttt{Xephyr}, nécessaire à toutes les
+    cibles sauf \texttt{enterprise}, et lancez la commande dans une session graphique
     (section~\ref{sec:verif-emulateur}). Les messages
     \enquote{image TOS introuvable}, \enquote{dcmoto introuvable},
     \enquote{Oricutron introuvable}, \enquote{\ldots{} introuvable (variable
@@ -203,7 +243,8 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     (\texttt{ATARI\_TOS}, \texttt{DCMOTO}, \texttt{ORICUTRON},
     \texttt{VASM}, \texttt{VASM6809}, \texttt{VASM6502}, \texttt{VASMX86},
     \texttt{VASMARM}, \texttt{FSUAE}, \texttt{AMIGA\_KICKSTART},
-    \texttt{AMIGA\_KICKSTART\_AGA}, \texttt{ARC\_ROMPATH}). La cible
+    \texttt{AMIGA\_KICKSTART\_AGA}, \texttt{ARC\_ROMPATH},
+    \texttt{EP\_ROMPATH}). La cible
     \texttt{msx2plus} n'exige aucune ROM : elle utilise la machine C-BIOS
     MSX2+ fournie avec openMSX ; de même, la cible \texttt{msx2-sw} utilise
     la machine C-BIOS MSX2 et ne demande qu'openMSX et sjasmplus. La cible \texttt{amiga-sw} relit aussi les
@@ -241,6 +282,22 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     \texttt{turbor} (et donc \texttt{all}) échoue, et les exports
     \id{msx2plus-yjk} et \id{msx2plus-rom} restent affichés, pour le turbo~R,
     \enquote{validé par tests (vecteurs)} et \enquote{expérimental}.
+  \item[\id{sprite-verify enterprise} : \enquote{ep128.zip introuvable (variable EP\_ROMPATH)}]
+    MAME ne fournit pas les ROM de l'Enterprise : placez \fichier{ep128.zip}
+    (jeu de ROM du pilote \texttt{ep128} de MAME) dans
+    \fichier{\textasciitilde/.mame/roms}, \fichier{\textasciitilde/mame/roms},
+    \fichier{\textasciitilde/Téléchargements}, \fichier{\textasciitilde/Downloads}
+    ou \fichier{/media/<utilisateur>/SHARE/bios/mame}, ou désignez son
+    répertoire par \texttt{EP\_ROMPATH}. Vérifiez-la avec
+    \lstinline{mame -verifyroms -rompath <dossier> ep128}.
+  \item[\id{sprite-verify enterprise} : \enquote{capture MAME absente}]
+    Ou capture d'une autre taille que 800×280 : MAME n'a pas exécuté le script Lua jusqu'au bout (ROM refusée, version
+    de MAME différente de la 0.264 utilisée, délai de 120~s dépassé) ou sa
+    vue native n'est pas celle attendue. Les fichiers de travail, dont le
+    script \fichier{run.lua}, sont dans
+    \fichier{target/verify/enterprise/mame-<mode>/} ; lancer
+    \lstinline{mame ep128} à la main avec la même ROM permet de contrôler
+    que la machine démarre.
   \item[\id{sprite-verify thomson} : le TO7 n'est pas vérifié]
     C'est attendu : la cartouche du TO7 d'origine ne démarre qu'après une
     touche du menu, que le clavier simulé ne transmet pas à wine dans
@@ -376,7 +433,7 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
   \item[La couleur choisie n'est pas exactement celle du nuancier]
     En mode direct, la couleur est arrondie à la profondeur du mode (5-6-5 en
     RGB 16 bits et en couleur vraie du Falcon, 5-5-5 en YJK, 3-3-2 en
-    SCREEN~8 du MSX2) ; en mode
+    SCREEN~8 du MSX2 et en 256 couleurs sur l'Enterprise) ; en mode
     indexé, seules les entrées de la palette sont utilisables.
   \item[Impossible de modifier la palette du Spectrum]
     Elle est imposée par le matériel : l'éditeur refuse de la modifier. Si
@@ -389,7 +446,7 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
   \item[Le noir de mon sprite logiciel est opaque]
     Cela concerne les modes à masque binaire (Spectrum, CPC, SAM Coupé,
     Atari, Thomson, VGA, Archimedes, MSX2 en SCREEN~5 à~8, MSX2+, Amiga en
-    bitplans\ldots).
+    bitplans, Enterprise\ldots).
     Dans les modes à masque, un pixel noir (ou de couleur~0) est une couleur
     opaque ; seule la gomme le rend transparent. Le damier signale les pixels
     transparents.
@@ -407,7 +464,8 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     C'est le ratio de pixel du mode (2:1 en C64 multicolore, mode~0 du CPC et du CPC Plus,
     sprites CPC Plus ×4 et bitmap~16 du TO8, 1:2 en mode~2 du CPC et du
     CPC Plus, sprites CPC Plus ×1, moyenne résolution de l'Atari, MODE~3 du SAM Coupé, mode 12 de
-    l'Archimedes, haute résolution de l'Amiga et SCREEN~6 et~7 du MSX2). Décochez \menu{Affichage}{Respecter le ratio des pixels du
+    l'Archimedes, haute résolution de l'Amiga et SCREEN~6 et~7 du MSX2 ;
+    2:1, 1:2 et 4:1 en 16, 2 et 256 couleurs sur l'Enterprise). Décochez \menu{Affichage}{Respecter le ratio des pixels du
     mode} pour voir des pixels carrés ; les données ne changent pas.
   \item[Les raccourcis ne répondent plus]
     Un champ de texte a le focus ou une fenêtre de dialogue est ouverte :
@@ -458,7 +516,7 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
 \label{sec:limitations}
 
 \begin{itemize}
-  \item \textbf{Vingt familles éditables} (24 profils, 61 modes) : PC
+  \item \textbf{Vingt et une familles éditables} (25 profils, 65 modes) : PC
     moderne, PC MCGA/VGA (mode 13h), ZX Spectrum, ZX Spectrum Next (sprites
     matériels), Commodore~64 (sprites matériels), Amstrad CPC (modes 0, 1,
     2), MSX1, TI-99/4A, MSX2 (sprites matériels et SCREEN~5 à~8), MSX2+ et
@@ -466,9 +524,10 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     (sprites de l'ASIC et modes logiciels 0, 1, 2), Amiga
     OCS/ECS et AGA (sprites matériels et modes en bitplans), SAM Coupé
     (MODE~1 à~4), Atari ST, STE et Falcon 030, Acorn Archimedes (modes 9, 12
-    et 13), Oric-1/Atmos (HIRES) et Thomson (MO5, TO7, TO7/70, TO8, TO9).
-    Les deux autres familles du cahier d'inception, Enterprise et DAI, ont
-    le statut \enquote{prévue} (non éditables, non exportables).
+    et 13), Oric-1/Atmos (HIRES), Thomson (MO5, TO7, TO7/70, TO8, TO9) et
+    Enterprise 64/128 (mode PIXEL). La dernière famille du cahier
+    d'inception, le DAI, a le statut \enquote{prévue} (non éditable, non
+    exportable).
   \item \textbf{Modes non éditables des machines prises en charge}
     (statut \enquote{prévu}) : VGA 12h et mode~X ; sprites logiciels du
     C64 ; overscan du CPC et du CPC Plus ; SCREEN~2 du MSX1 ; SCREEN~2
@@ -480,7 +539,8 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     l'Archimedes ; haute résolution de l'Atari ST et du STE, blitter du
     STE ; autres résolutions du Falcon ; ULA amélioré et Layer~2 du
     Spectrum Next ; 640×200 et pages superposées du TO8 ; bitmap~4 et~16 du
-    TO9.
+    TO9 ; ATTRIBUTE (cellules 8×1), LPIXEL, écran entrelacé 640×512 et
+    palettes par bande de lignes de l'Enterprise.
   \item \textbf{Spectrum Next} : sprites relatifs (composites, unifiés),
     rotation, miroirs et agrandissement d'affichage non gérés ; la scène
     couvre l'écran ULA 256×192, pas la surface de 320×256 pixels des
@@ -510,6 +570,20 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     mode) ; les teintes affichées par l'éditeur en SCREEN~8, notamment les
     4 niveaux de bleu, sont une approximation (l'octet exporté est exact) ;
     vérifié dans openMSX seulement (pas dans msxec, ni sur matériel).
+  \item \textbf{Enterprise} : une seule bande de LPT de 256 lignes en mode
+    PIXEL, 80 octets par ligne, et une seule palette (pas de changement de
+    palette, de mode ni de FIXBIAS selon les lignes) ; en 16 couleurs, le
+    bloc FIXBIAS se choisit à la main (la conversion garde le bloc par
+    défaut, sans chercher celui qui convient le mieux à l'image) et la
+    fenêtre \menu{Machine}{Informations sur le mode} ne mentionne pas la
+    règle (seule la section \ui{Couleurs} l'affiche) ; teintes de l'éditeur
+    linéaires, différentes du rendu de la machine ; position à l'octet près
+    (8, 4, 2 ou 1~pixel) ; l'exemple n'affiche que la première frame, ne
+    rend pas la main à EXOS et vise l'Enterprise~128 ; vérifié dans MAME
+    seulement (Enterprise~128, application injectée en mémoire : ni
+    chargement par EXOS, ni Enterprise~64, ni matériel réel). Les bits
+    MSBALT, LSBALT et ALTIND de la LPT sont laissés à~0 (sources
+    contradictoires).
   \item \textbf{Amiga} : pas de réutilisation verticale d'un canal, ni de
     sprites superhires (ECS) ou haute résolution (SPRES de l'AGA), ni de
     doublement de ligne (SSCAN2). L'éditeur ne sait pas quelle paire de
@@ -535,7 +609,8 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     l'Atari (y compris le Falcon en 256 couleurs), le TO8 et le TO9, le
     Spectrum Next (palette des sprites), l'Amiga AGA, les sprites attachés
     de l'Amiga (COLOR17--31), les modes en bitplans de l'Amiga, le VGA
-    (DAC) et l'Archimedes (\texttt{VDU 19}) n'ont qu'une palette matérielle,
+    (DAC), l'Archimedes (\texttt{VDU 19}) et l'Enterprise (COL0--COL7 et
+    FIXBIAS) n'ont qu'une palette matérielle,
     mais l'éditeur accepte plusieurs palettes logiques et l'export n'écrit
     que celle du premier sprite. L'avertissement
     \id{project.multiple-palettes} n'est émis que pour les modes à sprites
@@ -543,7 +618,7 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
   \item \textbf{Routines d'affichage} : fournies pour le Spectrum
     (\id{zx-asm}), le CPC et le CPC Plus en modes logiciels (\id{cpc-asm}),
     le SAM Coupé (\id{sam-asm}), le MSX2 en SCREEN~5 à~8
-    (\id{msx2-bitmap-asm}) et le
+    (\id{msx2-bitmap-asm}), l'Enterprise (\id{ep-asm}) et le
     MSX2+/turbo~R (\id{msx2plus-rom}) en Z80 pour sjasmplus, et, pour vasm,
     pour l'Atari ST/STE (\id{atari-asm}), le Falcon (\id{falcon-asm}) et
     l'Amiga en bitplans (\id{amiga-asm}) en 68000, pour les Thomson
@@ -556,8 +631,8 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     bibliothèques. Rien n'est fourni pour le C64, le TI-99/4A ni les
     sprites matériels de l'Amiga. \id{sam-asm}, \id{atari-asm},
     \id{falcon-asm}, \id{amiga-asm}, \id{vga-asm}, \id{archimedes-asm},
-    \id{msx2plus-rom}, \id{thomson-asm}, \id{oric-asm} et \id{cpcplus-cpr}
-    n'exportent que la première frame du premier sprite (exportez un autre
+    \id{msx2plus-rom}, \id{thomson-asm}, \id{oric-asm}, \id{cpcplus-cpr}
+    et le programme d'exemple d'\id{ep-asm} n'utilisent que la première frame du premier sprite (exportez un autre
     sprite seul avec \ui{Uniquement le sprite courant}).
   \item \textbf{Scènes} : vérification seulement ; elles ne sont pas
     exportées. Le multiplexage des sprites n'est pas simulé, l'aperçu affiche
@@ -565,8 +640,8 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     d'attributs avec le \emph{décor} Spectrum n'est pas vérifié. La taille
     d'une scène de sprites CPC Plus suit l'agrandissement (640, 320 ou
     160×200 pixels de sprite pour ×1, ×2, ×4) ; une scène en mode logiciel
-    du CPC Plus ou en mode bitmap du MSX2 a l'écran du mode et ne vérifie
-    que les références des placements.
+    du CPC Plus, en mode bitmap du MSX2 ou sur l'Enterprise a l'écran du
+    mode et ne vérifie que les références des placements.
   \item \textbf{Spectrum} : la validation d'un sprite le suppose aligné sur la
     grille 8×8 des attributs (le placement non aligné est signalé dans les
     scènes). FLASH n'est pas géré.
@@ -577,7 +652,9 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     \enquote{validé par tests}, et les exports du \textbf{turbo~R} :
     \id{msx2plus-yjk} y est \enquote{validé par tests (vecteurs)} et la
     cartouche \id{msx2plus-rom} \enquote{expérimentale}, faute d'exécution
-    sur un turbo~R émulé (ROM système nécessaires). \id{pc-raw},
+    sur un turbo~R émulé (ROM système nécessaires). Les exports de
+    l'Enterprise sont affichés \enquote{validés par émulateur} pour les deux
+    modèles, mais seul l'Enterprise~128 a été émulé. \id{pc-raw},
     \id{zx-scr} et les générateurs de code sont validés par vecteurs de
     référence. Aucun export n'a été vérifié sur matériel réel.
   \item \textbf{SAM Coupé} : la permutation des valeurs de pixel 1 et~2 du MODE~3 a été observée dans
