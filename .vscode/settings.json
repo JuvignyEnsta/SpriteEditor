@@ -1,0 +1,14 @@
+{
+    // Projet 100 % Rust : le serveur C/C++ (cpptools) n'a rien à analyser ici.
+    // Démarré par l'extension Makefile Tools à cause du Makefile des manuels,
+    // il a consommé 26 Go de RAM le 23/11/2026 et fait tuer VS Code par l'OOM killer.
+    "C_Cpp.intelliSenseEngine": "disabled",
+    "makefile.configureOnOpen": false,
+    // Les sorties de compilation n'ont pas besoin d'être surveillées ni indexées.
+    "files.watcherExclude": {
+        "**/target/**": true
+    },
+    "search.exclude": {
+        "**/target": true
+    }
+}
