@@ -211,9 +211,7 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
     vérifié en basse résolution seulement ; \textbf{MSX turbo~R non exécuté}
     (ROM système absentes : \code{msx2plus-yjk} validé par tests,
     \code{msx2plus-rom} expérimental), ce qui fait échouer la commande
-    \code{cargo run -p sprite-verify} sans argument ; Falcon vérifié
-    seulement si une TOS~4.x est disponible (son absence ne fait pas échouer
-    la cible \code{atari}) ;
+    \code{cargo run -p sprite-verify} sans argument ;
     \code{zx-scr}, \code{pc-raw} et générateurs de code vérifiés par
     vecteurs ou compilation seulement ; aucune vérification sur matériel réel ;
     \crate{sprite-verify} dépend d'une session X11,
@@ -370,22 +368,21 @@ le 23~novembre 2026 :
     \fichier{sprite-verify/src/archimedes.rs} (capture 4~s après
     \code{Go 8000}) ; noms de \code{thomson-linear} et \code{thomson-asm}
     (TO9) ; description de \code{sam-linear} (MODE~1 à~4) ;
+  \item \textbf{cible \code{atari}} : l'absence de TOS~4.x la fait
+    désormais échouer, comme l'absence de TOS STE (règle commune de
+    \crate{sprite-verify}) ; les trois recherches de TOS (ST, STE, Falcon)
+    parcourent les mêmes répertoires, et la TOS de l'STE est limitée aux
+    versions 1.06 à 2.xx (une TOS de TT ou de Falcon ne démarre pas un STE).
+    Vérification refaite le 23~novembre 2026 : ST, STE et Falcon (256
+    couleurs et couleur vraie), 0~pixel différent ;
   \item \textbf{documents} : \fichier{verification.md} (MAME, turbo~R,
     statuts des corrections du cahier) et \fichier{README.md} (état du
     jalon~5, routines, exceptions de la vérification en émulateur).
 \end{itemize}
 
-Reste \textbf{non corrigé} :
-
-\begin{enumerate}[resume]
-  \item \textbf{Cibles d'émulation} : l'absence de TOS~4.x ne fait pas
-    échouer la cible \code{atari} (le Falcon est simplement signalé
-    \enquote{non vérifié}), alors que la règle générale de
-    \crate{sprite-verify} est qu'un outil ou une ROM manquants font échouer
-    la cible ; à l'inverse, la cible \code{turbor}, incluse dans
-    \code{all}, fait échouer toute la batterie tant que les ROM système du
-    turbo~R manquent.
-\end{enumerate}
+Il ne reste pas d'écart ouvert de cette liste. La cible \code{turbor},
+incluse dans \code{all}, fait échouer toute la batterie tant que les ROM
+système du turbo~R manquent : c'est l'application voulue de la même règle.
 
 \section{Feuille de route}
 \label{sec:roadmap}
@@ -468,8 +465,7 @@ code :
 \end{description}
 
 Restent en outre, d'après ce manuel : la correction des écarts de la
-section~\ref{sec:ecarts} (échec de la cible \code{atari} sans TOS~4.x),
-le contrôle des
+section~\ref{sec:ecarts}, le contrôle des
 paires et des canaux de sprites Amiga en scène, l'écriture du bit CC dans un
 export de scène, l'agrandissement matériel (C64, MSX, Next) et les attributs
 de placement du Next (miroirs, rotation, sprites relatifs), le

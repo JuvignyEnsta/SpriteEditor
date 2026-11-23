@@ -165,16 +165,17 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     \fichier{\textasciitilde/Emulations/Oric/} (extraction par
     \texttt{unzip}, dans la copie privée de \fichier{target/verify-cache/oric/}).
   \item[\id{sprite-verify atari} : \enquote{STE non vérifié}]
-    Hatari exige une TOS $\geq$ 1.06 (ou EmuTOS) pour la machine STE.
+    Hatari exige une TOS 1.06 à 2.xx (ou EmuTOS) pour la machine STE.
     Placez une telle image dans \fichier{\textasciitilde/Emulations/Atari/}
-    ou désignez-la par \texttt{ATARI\_TOS\_STE} ; le ST est vérifié dans
-    tous les cas.
+    ou \fichier{/media/<utilisateur>/SHARE/bios/atarist/}, ou désignez-la par
+    \texttt{ATARI\_TOS\_STE}. Sans elle, la cible échoue (le ST est
+    vérifié quand même).
   \item[\id{sprite-verify atari} : \enquote{Falcon non vérifié : TOS 4.x introuvable}]
     Le Falcon est vérifié par la cible \texttt{atari} (il n'y a pas de cible
     \texttt{falcon}) et exige une image TOS 4.x : placez-la dans
-    \fichier{\textasciitilde/Emulations/Atari/} ou désignez-la par
-    \texttt{ATARI\_TOS\_FALCON}. Sans elle, la cible réussit pour le ST et
-    le STE mais le Falcon n'est pas vérifié : lisez le rapport.
+    \fichier{\textasciitilde/Emulations/Atari/} ou
+    \fichier{/media/<utilisateur>/SHARE/bios/atarist/}, ou désignez-la par
+    \texttt{ATARI\_TOS\_FALCON}. Sans elle, la cible échoue.
   \item[\id{sprite-verify turbor} : \enquote{ROM système turbo R absentes\ldots}]
     Contrairement au MSX2+, le turbo~R n'a pas de BIOS libre : openMSX a
     besoin du microprogramme et de la police kanji d'un Panasonic FS-A1ST ou

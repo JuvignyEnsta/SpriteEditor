@@ -1660,10 +1660,12 @@ les cibles :
     \fichier{/usr/share/\allowbreak hatari/\allowbreak hconsole/}),
     une image TOS fournie par l'utilisateur
     (\fichier{\textasciitilde/Emulations/Atari/tos.img} ou variable
-    \texttt{ATARI\_TOS}) et \texttt{vasmm68k\_mot}. Pour l'STE, Hatari exige
-    une TOS $\geq$ 1.06 (ou EmuTOS) : l'outil en cherche une dans le même
-    dossier, ou utilise la variable \texttt{ATARI\_TOS\_STE} ; à défaut,
-    seul le ST est vérifié. Le programme est placé dans le dossier
+    \texttt{ATARI\_TOS} ; \fichier{/media/<utilisateur>/SHARE/bios/atarist/}
+    est aussi consulté) et \texttt{vasmm68k\_mot}. Pour l'STE, Hatari exige
+    une TOS 1.06 à 2.xx (ou EmuTOS), et pour le Falcon une TOS 4.x :
+    l'outil les cherche dans les mêmes dossiers, ou utilise les variables
+    \texttt{ATARI\_TOS\_STE} et \texttt{ATARI\_TOS\_FALCON} ; à défaut, la
+    cible échoue en nommant la machine non vérifiée. Le programme est placé dans le dossier
     \fichier{AUTO} d'une disquette de 720~Ko fabriquée par l'outil, car la
     TOS 1.02 ne gère pas le disque dur émulé. Le \textbf{Falcon} exige une
     TOS 4.x (variable \texttt{ATARI\_TOS\_FALCON}, sinon une image TOS 4.x

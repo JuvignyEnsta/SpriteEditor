@@ -30,13 +30,50 @@ const FILL: [u32; 2] = [0x0F0F_33CC, 0x5555_00FF];
 /// Taille du sprite de test.
 const SIZE: Size = Size::new(32, 16);
 
-/// TOS : variable `ATARI_TOS`, sinon `~/Emulations/Atari/tos.img`.
+/// Répertoires où chercher les images TOS, dans l'ordre :
+/// `~/Emulations/Atari`, puis `/media/<utilisateur>/SHARE/bios/atarist`.
+fn tos_dirs() -> Vec<PathBuf> {
+    let Ok(home) = std::env::var("HOME") else {
+        return Vec::new();
+    };
+    let home = Path::new(&home);
+    let mut dirs = vec![home.join("Emulations/Atari")];
+    if let Some(user) = home.file_name() {
+        dirs.push(Path::new("/media").join(user).join("SHARE/bios/atarist"));
+    }
+    dirs
+}
+
+/// Première image TOS de [`tos_dirs`] dont la version (octets 2–3) est dans
+/// `versions`, par ordre de répertoire puis de nom.
+fn find_tos_in_dirs(versions: std::ops::Range<u16>) -> Option<PathBuf> {
+    tos_dirs().into_iter().find_map(|dir| {
+        let mut found: Vec<PathBuf> = std::fs::read_dir(dir)
+            .ok()?
+            .filter_map(Result::ok)
+            .map(|e| e.path())
+            .filter(|p| {
+                p.extension().is_some_and(|e| e.eq_ignore_ascii_case("img"))
+                    && std::fs::metadata(p)
+                        .is_ok_and(|m| matches!(m.len(), 196_608 | 262_144 | 524_288))
+                    && tos_version(p).is_some_and(|v| versions.contains(&v))
+            })
+            .collect();
+        found.sort();
+        found.into_iter().next()
+    })
+}
+
+/// TOS : variable `ATARI_TOS`, sinon `tos.img` du premier répertoire de
+/// [`tos_dirs`] qui en contient une.
 fn find_tos() -> Option<PathBuf> {
     if let Ok(p) = std::env::var("ATARI_TOS") {
         return Some(PathBuf::from(p));
     }
-    let p = Path::new(&std::env::var("HOME").ok()?).join("Emulations/Atari/tos.img");
-    p.exists().then_some(p)
+    tos_dirs()
+        .into_iter()
+        .map(|d| d.join("tos.img"))
+        .find(|p| p.exists())
 }
 
 /// Version d'une image TOS (octets 2–3, ex. `0x0206`).
@@ -47,22 +84,11 @@ fn tos_version(path: &Path) -> Option<u16> {
     Some(u16::from_be_bytes([head[2], head[3]]))
 }
 
-/// Première image TOS ≥ 1.06 (compatible STE) de `~/Emulations/Atari`.
+/// Première image TOS 1.06 à 2.xx (STE et Mega STE ; EmuTOS s'annonce
+/// aussi 2.06) de [`tos_dirs`]. Les TOS 3.x (TT) et 4.x (Falcon) ne
+/// démarrent pas un STE.
 fn find_ste_tos() -> Option<PathBuf> {
-    let dir = Path::new(&std::env::var("HOME").ok()?).join("Emulations/Atari");
-    let mut found: Vec<PathBuf> = std::fs::read_dir(dir)
-        .ok()?
-        .filter_map(Result::ok)
-        .map(|e| e.path())
-        .filter(|p| {
-            p.extension().is_some_and(|e| e.eq_ignore_ascii_case("img"))
-                && std::fs::metadata(p)
-                    .is_ok_and(|m| matches!(m.len(), 196_608 | 262_144 | 524_288))
-                && tos_version(p).is_some_and(|v| (0x0106..0x0500).contains(&v))
-        })
-        .collect();
-    found.sort();
-    found.into_iter().next()
+    find_tos_in_dirs(0x0106..0x0300)
 }
 
 /// vasm 68000 (même recherche que pour l'Amiga).
@@ -413,32 +439,13 @@ fn run_mode(
     Ok((mismatches == 0, details))
 }
 
-/// TOS du Falcon : variable `ATARI_TOS_FALCON`, sinon une image TOS 4.x de
-/// `~/Emulations/Atari` ou de `/media/*/SHARE/bios/atarist`.
+/// TOS du Falcon : variable `ATARI_TOS_FALCON`, sinon la première image
+/// TOS 4.x de [`tos_dirs`].
 fn find_falcon_tos() -> Option<PathBuf> {
     if let Ok(p) = std::env::var("ATARI_TOS_FALCON") {
         return Some(PathBuf::from(p));
     }
-    let home = std::env::var("HOME").ok()?;
-    let user = Path::new(&home).file_name()?.to_str()?.to_owned();
-    for dir in [
-        Path::new(&home).join("Emulations/Atari"),
-        Path::new("/media").join(&user).join("SHARE/bios/atarist"),
-    ] {
-        let Ok(rd) = std::fs::read_dir(&dir) else {
-            continue;
-        };
-        let mut found: Vec<PathBuf> = rd
-            .filter_map(Result::ok)
-            .map(|e| e.path())
-            .filter(|p| tos_version(p).is_some_and(|v| (0x0400..0x0500).contains(&v)))
-            .collect();
-        found.sort();
-        if let Some(p) = found.into_iter().next() {
-            return Some(p);
-        }
-    }
-    None
+    find_tos_in_dirs(0x0400..0x0500)
 }
 
 /// Vérification Falcon (320×240 VGA) : 256 couleurs ou couleur vraie.
@@ -742,8 +749,14 @@ pub fn run() -> Result<Outcome, String> {
                 details.extend(d);
             }
         }
-        None => details
-            .push("Falcon non vérifié : TOS 4.x introuvable (variable ATARI_TOS_FALCON)".into()),
+        None => {
+            // Comme pour le STE : une ROM manquante fait échouer la cible
+            // (règle commune de sprite-verify).
+            ok = false;
+            details.push(
+                "Falcon non vérifié : TOS 4.x introuvable (variable ATARI_TOS_FALCON)".into(),
+            );
+        }
     }
     details.push(format!("fichiers : {}", dir.display()));
     Ok(Outcome {

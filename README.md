@@ -101,10 +101,10 @@ Prérequis : session graphique X11, ImageMagick (`import`), `xwininfo`,
 `simcoupe`, FS-UAE (`fs-uae` ou `fsuae.fs-uae`) avec un Kickstart 1.3
 (`~/Emulations/Amiga/Bios/kick13.rom` ou variable `AMIGA_KICKSTART`) et vasm
 (`vasmm68k_mot`, variable `VASM`), Hatari avec une image TOS
-(`~/Emulations/Atari/tos.img` ou variable `ATARI_TOS` ; pour l'STE, une TOS
-≥ 1.06 trouvée dans le même dossier ou désignée par `ATARI_TOS_STE` ; pour le
-Falcon, une TOS 4.x de `~/Emulations/Atari` ou de `/media/<utilisateur>/SHARE/bios/atarist`,
-ou `ATARI_TOS_FALCON`), CSpect sous mono
+(`tos.img` de `~/Emulations/Atari` ou de `/media/<utilisateur>/SHARE/bios/atarist`,
+ou variable `ATARI_TOS` ; pour l'STE, une TOS 1.06 à 2.xx des mêmes dossiers ou
+`ATARI_TOS_STE` ; pour le Falcon, une TOS 4.x des mêmes dossiers ou
+`ATARI_TOS_FALCON` ; une TOS STE ou Falcon manquante fait échouer la cible), CSpect sous mono
 (`~/Logiciels/ZXNext/CSpect.exe` ou variable `CSPECT`), dcmoto
 (`~/Logiciels/Thomson/dcmoto-64/` ou variable `DCMOTO`) avec wine, Xephyr et
 vasm 6809 (`vasm6809_oldstyle`, variable `VASM6809`), Oricutron

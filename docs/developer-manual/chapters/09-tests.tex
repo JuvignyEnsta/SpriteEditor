@@ -314,9 +314,9 @@ ImageMagick (\code{import}),
 \fichier{\textasciitilde/Logiciels/vbcc/bin/}) ; au jalon~4 : Hatari et sa console
 \code{hconsole} (\fichier{/usr/share/hatari/hconsole/hconsole.py} ou
 \fichier{/usr/local/share/…}), une image TOS (variable \code{ATARI\_TOS},
-sinon \fichier{\textasciitilde/Emulations/Atari/tos.img}) et, pour l'STE, une
-TOS $\ge$ 1.06 (variable \code{ATARI\_TOS\_STE}, sinon recherche dans
-\fichier{\textasciitilde/Emulations/Atari/}) ; \code{mono} et CSpect (variable
+sinon \fichier{tos.img} dans \fichier{\textasciitilde/Emulations/Atari/} puis
+\fichier{/media/<utilisateur>/SHARE/bios/atarist/}) et, pour l'STE, une TOS 1.06 à 2.xx (variable
+\code{ATARI\_TOS\_STE}, sinon recherche dans les mêmes répertoires) ; \code{mono} et CSpect (variable
 \code{CSPECT}, sinon \fichier{\textasciitilde/Logiciels/ZXNext/CSpect.exe}) ;
 \code{Xephyr}, \code{wine}, \code{wineserver}, \code{wineboot}, dcmoto
 (variable \code{DCMOTO}, sinon le plus récent \fichier{.exe} de
@@ -824,10 +824,12 @@ exercés : ils suivent les sources.
     2×2 pixels, un pixel moyenne résolution 1×2.
   \item \textbf{TOS de l'STE.} Hatari refuse le mode STE avec une TOS
     $\le$ 1.04 et repasse en ST. \code{find\_ste\_tos} parcourt
-    \fichier{\textasciitilde/Emulations/Atari/} à la recherche d'une image
+    \fichier{\textasciitilde/Emulations/Atari/} puis
+    \fichier{/media/<utilisateur>/SHARE/bios/atarist/} (\code{tos\_dirs}) à la recherche d'une image
     \fichier{.img} de 192, 256 ou 512~Ko dont la version (octets 2--3,
-    \code{tos\_version}) est comprise entre \hex{0x0106} et \hex{0x0500}
-    (variable \code{ATARI\_TOS\_STE} prioritaire). Sans elle, la cible échoue
+    \code{tos\_version}) est comprise entre \hex{0x0106} et \hex{0x02FF}
+    (variable \code{ATARI\_TOS\_STE} prioritaire) ; les TOS 3.x (TT) et
+    4.x (Falcon) sont écartées. Sans elle, la cible échoue
     en l'indiquant (\enquote{STE non vérifié}). La vérification consignée a
     utilisé la TOS~2.06 fournie par l'utilisateur.
   \item \textbf{Modèle et comparaison.} L'écran attendu est calculé depuis le
@@ -1046,11 +1048,10 @@ Résultat : 0~pixel différent (DOSBox 0.74-3).
 Il n'y a pas de cible \code{falcon} : après les cas ST et STE, la cible
 \code{atari} cherche une TOS~4.x (\code{find\_falcon\_tos}) et, si elle la
 trouve, exécute \code{run\_falcon} pour \code{sw-256} puis \code{sw-tc}.
-\textbf{Sans TOS~4.x, la cible ne passe pas en échec} : le rapport porte
-seulement \enquote{\texttt{Falcon non vérifié : TOS 4.x introuvable
-(variable ATARI\_TOS\_FALCON)}} (contrairement à l'STE, dont l'absence de TOS
-rend la cible en échec) ; il faut donc lire le rapport pour savoir si le
-Falcon a été vérifié.
+Sans TOS~4.x, la cible échoue en l'indiquant (\enquote{\texttt{Falcon non
+vérifié : TOS 4.x introuvable (variable ATARI\_TOS\_FALCON)}}), comme pour
+l'STE (depuis le 23~novembre 2026 ; auparavant elle réussissait sans
+vérifier le Falcon).
 
 Le projet de test est un sprite de 32×16 : en 256~couleurs, les entrées~16
 à~79 de la palette sont remplacées par des couleurs 6~bits calculées et les
@@ -1484,8 +1485,7 @@ Le jalon~5 ajoute les enseignements suivants :
     et inversion des attributs non exercés par un export. Jalon~5 : le
     \textbf{MSX turbo~R n'est pas exécuté} (ROM système absentes ;
     \code{msx2plus-yjk} \code{TestedByVectors}, \code{msx2plus-rom}
-    \code{Experimental}) ; le Falcon n'est vérifié que si une TOS~4.x est
-    trouvée, sans quoi la cible \code{atari} réussit quand même ; seules les
+    \code{Experimental}) ; seules les
     géométries implémentées sont vérifiées (VGA mode~13h, Falcon 320×240,
     Archimedes modes 9, 12, 13, Amiga 320 ou 640 × 256 non entrelacé, TO9 en
     attributs) ; la permutation 1/2 du MODE~3 du SAM et la correspondance
@@ -1681,7 +1681,7 @@ mesurée).
   \code{sprite-verify vga} : \enquote{fenêtre DOSBox de L×H (320×200 attendu)} & configuration de rendu modifiée (\code{scaler}, \code{aspect}, \code{output}) ou autre version de DOSBox ; voir \fichier{target/verify/vga/dosbox.conf} \\
   \code{sprite-verify archimedes} : \enquote{aa310.zip introuvable (variable ARC\_ROMPATH)} ou \enquote{capture MAME absente} & fournir les ROM (\fichier{aa310.zip}, \fichier{archimedes\_keyboard.zip}) ; capture absente : RISC~OS pas encore au bureau à 25~s de temps émulé, ou relecture du binaire en échec ; supprimer \fichier{target/verify-cache/archimedes/} pour recopier les ROM \\
   \code{sprite-verify turbor} : \enquote{ROM système turbo R absentes de \dots} & normal sans les ROM d'un FS-A1ST ou FS-A1GT (microprogramme \emph{et} police kanji) : les placer dans \fichier{\textasciitilde/.openMSX/share/systemroms} ou désigner un répertoire par \code{OPENMSX\_SYSTEMROMS} ; cette cible fait échouer \code{all} \\
-  \code{sprite-verify atari} : \enquote{Falcon non vérifié : TOS 4.x introuvable} & la cible peut quand même réussir : définir \code{ATARI\_TOS\_FALCON} pour vérifier le Falcon \\
+  \code{sprite-verify atari} : \enquote{Falcon non vérifié : TOS 4.x introuvable} & la cible échoue : placer une TOS~4.x dans \fichier{\textasciitilde/Emulations/Atari/} ou \fichier{/media/<utilisateur>/SHARE/bios/atarist/}, ou définir \code{ATARI\_TOS\_FALCON} pour vérifier le Falcon \\
   \code{sprite-verify amiga-sw} : \enquote{ilbmtoppm absent : .iff non relu} & installer Netpbm pour le contrôle indépendant du fichier IFF (sans effet sur le résultat) ; \code{AMIGA\_SW\_MODE=sw-hires16} (par exemple) pour ne rejouer qu'un mode \\
   test d'assemblage (\code{*\_example\_assembles}, \code{*\_examples\_assemble}) réussi trop vite & vasm introuvable (variable \code{VASM}, \code{VASM6809}, \code{VASM6502}, \code{VASMX86} ou \code{VASMARM}, \code{PATH}, \fichier{\textasciitilde/Logiciels/vbcc/bin/}, section~\ref{sec:asm-tests}) : le test est sauté ; lancer \code{cargo test -{}- -{}-nocapture} pour voir le message \\
   export natif réussi alors que \code{validate} signale des erreurs & normal si toutes les erreurs portent sur des scènes (\code{Report::data\_errors}) \\

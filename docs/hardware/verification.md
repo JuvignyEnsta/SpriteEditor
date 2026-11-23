@@ -598,6 +598,12 @@ Ces exports ont le statut « validé par émulateur ». Aucun n'est encore
   qui la recouvrirait, et les touches simulées n'atteignent jamais son
   bureau (`SPRITE_VERIFY_DISPLAY` permet de choisir un autre affichage) ;
   batterie complète rejouée dans Xephyr le 2026-11-22 : 14 cibles réussies ;
+- cible `atari` rejouée le 2026-11-23 après l'harmonisation de la
+  recherche des TOS (`~/Emulations/Atari`, puis
+  `/media/<utilisateur>/SHARE/bios/atarist` ; TOS STE limitée à 1.06–2.xx) :
+  ST basse et moyenne résolution, STE (TOS 2.06), Falcon 256 couleurs et
+  couleur vraie (TOS 4.04) : **0 pixel différent** ; une TOS STE ou Falcon
+  manquante fait désormais échouer la cible ;
 - SimCoupe, openMSX et Hatari sont lancés avec un `HOME` jetable, FS-UAE
   avec un `base_dir` jetable, dcmoto avec un préfixe wine jetable (la
   configuration de l'utilisateur n'est jamais modifiée) ;
