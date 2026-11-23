@@ -33,7 +33,7 @@ Concrètement, l'éditeur :
   \item \textbf{exporte} vers une planche PNG accompagnée de métadonnées TXT et
     JSON (export générique), vers des formats binaires natifs documentés,
     vers des routines d'affichage Z80 (Spectrum, CPC et CPC Plus, SAM
-    Coupé, MSX2+),
+    Coupé, MSX2 en SCREEN~5 à~8, MSX2+),
     68000 (Atari ST, STE et Falcon, Amiga en bitplans), 6809 (Thomson),
     6502 (Oric), ARM2 (Archimedes) et x86 16~bits (PC VGA) accompagnées d'un
     programme d'exemple prêt à assembler, vers des cartouches ou programmes
@@ -51,7 +51,7 @@ Concrètement, l'éditeur :
 \begin{verif}[État de la version 0.1.0 (jalon 5 en cours)]
 \begin{itemize}[leftmargin=*]
   \item \textbf{Vingt familles de machines sont éditables}, réparties en
-    24 profils de machine et \textbf{57 modes}, tous au statut
+    24 profils de machine et \textbf{61 modes}, tous au statut
     \enquote{export natif testé} : PC moderne (4 modes), ZX Spectrum
     (1 mode), Commodore~64 (2 modes de sprites matériels), Amstrad CPC
     (modes 0, 1 et 2), MSX1 et TI-99/4A (sprites matériels), MSX2 (sprites
@@ -88,15 +88,20 @@ Concrètement, l'éditeur :
         écrans du CPC (160, 320 ou 640×200) avec 16, 4 ou 2 encres parmi les
         4096 couleurs de l'ASIC, exports et routine Z80 du CPC, encres de
         l'ASIC et cartouche d'exemple \fichier{.cpr}
-        (section~\ref{sec:cpcplus-sw}).
+        (section~\ref{sec:cpcplus-sw}) ;
+      \item \textbf{MSX2}, modes bitmap SCREEN~5 à~8 : 256×212 en
+        16 couleurs, 512×212 en 4 ou 16 couleurs (parmi 512) et 256×212 en
+        256 couleurs fixes (couleur directe 3-3-2), sprites logiciels
+        masqués, routine Z80 et cartouche d'exemple
+        (section~\ref{sec:msx2-sw}).
     \end{itemize}
   \item Les scènes MSX2 simulent la \textbf{combinaison OU} des couleurs de
     deux sprites superposés (bit CC du V9938, section~\ref{sec:scene-ou}).
   \item Deux familles citées par le cahier d'inception (Enterprise et DAI),
     ainsi que des modes supplémentaires de machines éditables (VGA 12h et
     mode~X, sprites logiciels du C64, overscan du CPC et du CPC Plus,
-    SCREEN~2 du MSX1,
-    SCREEN~5 à~8 du MSX2, SCREEN~10 et~11 et sprites matériels du MSX2+ et
+    SCREEN~2 du MSX1, SCREEN~2 à~4 du MSX2,
+    SCREEN~10 et~11 et sprites matériels du MSX2+ et
     du turbo~R, EHB, HAM et blitter de l'Amiga,
     sprites AGA haute résolution, autres modes de l'Archimedes, haute
     résolution et blitter de l'Atari, autres résolutions du Falcon, ULA
@@ -107,7 +112,8 @@ Concrètement, l'éditeur :
   \item \textbf{Les exports natifs des machines rétro sont validés par
     émulateur}, sauf l'écran \id{zx-scr}, le TO7 d'origine en 8 couleurs et
     le MSX turbo~R : Spectrum (Fuse), C64 (VICE), CPC et CPC Plus (cpcec),
-    MSX1 et MSX2 (msxec \emph{et} openMSX), MSX2+ (openMSX), SAM Coupé
+    MSX1 et MSX2 (msxec \emph{et} openMSX ; openMSX seul pour SCREEN~5
+    à~8), MSX2+ (openMSX), SAM Coupé
     (SimCoupe, MODE~1 à~4), Amiga OCS (FS-UAE, A500) et AGA (FS-UAE, A1200),
     sprites comme bitplans, Atari ST, STE et Falcon (Hatari 2.4.1), Acorn
     Archimedes (MAME 0.264), PC VGA (DOSBox 0.74-3), Spectrum Next (CSpect

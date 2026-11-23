@@ -148,10 +148,10 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
 \label{sec:limitations}
 
 \begin{itemize}
-  \item vingt-quatre machines éditables, 57 modes (\code{sprite-cli profiles},
+  \item vingt-quatre machines éditables, 61 modes (\code{sprite-cli profiles},
     23 novembre 2026) : PC moderne ; PC MCGA/VGA mode~13h ; ZX Spectrum ;
     C64 sprites matériels ; CPC modes 0/1/2 ; MSX1 et TI-99/4A sprites
-    matériels ; MSX2 sprites mode~2 ; MSX2+ et MSX turbo~R SCREEN~12 (YJK) ;
+    matériels ; MSX2 sprites mode~2 et modes bitmap SCREEN~5 à~8 (logiciels) ; MSX2+ et MSX turbo~R SCREEN~12 (YJK) ;
     CPC Plus sprites ASIC et modes logiciels 0/1/2 (encres de l'ASIC) ; Amiga OCS/ECS (sprites simples et attachés,
     bitplans 320×256 en 32 et 16~couleurs, 640×256 en 16~couleurs) ; Amiga
     AGA (sprites de 16/32/64~pixels, bitplans 320×256 en 256~couleurs) ; SAM
@@ -161,14 +161,14 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
     couleur vraie ; Acorn Archimedes modes 9, 12 et~13 ; Oric-1/Atmos HIRES.
     Deux familles du catalogue sont \enquote{prévues} et non éditables
     (Enterprise, DAI), de même que les modes de \code{planned::} : modes
-    logiciels du C64, du MSX1 (SCREEN~2) et du MSX2
-    (SCREEN~5 à~8), overscan du CPC et du CPC Plus, EHB, HAM6, écrans entrelacés et routine
+    logiciels du C64, du MSX1 (SCREEN~2) et modes à motifs hérités du MSX1
+    sur le MSX2 (SCREEN~2 à~4), overscan du CPC et du CPC Plus, EHB, HAM6, écrans entrelacés et routine
     au blitter de l'Amiga, HAM8 et 640×256 en 8~plans de l'AGA, sprites AGA
     haute résolution (SPRES, SSCAN2), ULA amélioré et Layer~2 du Next,
     640×200 et pages superposées du TO8, bitmap~4 et~16 du TO9, haute
     résolution de l'ST, autres résolutions du Falcon, mode~15 et modes
-    640×512 de l'Archimedes, mode~12h et mode~X du VGA, SCREEN~10/11 et
-    sprites matériels du MSX2+ et du turbo~R ;
+    640×512 de l'Archimedes, mode~12h et mode~X du VGA, SCREEN~10/11,
+    modes bitmap SCREEN~5 à~8 et sprites matériels du MSX2+ et du turbo~R ;
   \item scènes : pas de décor (donc pas de color clash avec un décor), pas de
     multiplexage, partage des registres de couleur contrôlé seulement par
     l'avertissement global \code{project.multiple-palettes} (pas de répartition
@@ -193,7 +193,9 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
     couleurs logiques, attributs à la charge du programme, ADR-026) ;
   \item conversion sans rééchantillonnage du ratio de pixel ;
   \item routines assembleur masquées, sans découpage : Z80 (Spectrum et SAM
-    MODE~1 : au caractère près en $x$ ; CPC et CPC Plus logiciel : à l'octet près ; SAM MODE~4 : à
+    MODE~1 : au caractère près en $x$ ; CPC et CPC Plus logiciel : à l'octet près ; MSX2
+    SCREEN~5 à~8 : à l'octet près (2, 4 ou 1~pixel), ligne relue dans un
+    tampon de RAM ; SAM MODE~4 : à
     2~pixels près, MODE~3 à 4~pixels, MODE~2 à 8~pixels ; MSX2+ : au groupe
     de 4~pixels, groupes partiellement transparents refusés), 68000 (Atari
     ST/STE et Falcon 256~couleurs : au pixel près, 16~pixels de marge à
@@ -206,7 +208,12 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
     mais pas de routine réutilisable ; la cartouche des modes logiciels du
     CPC Plus est une banque de 16~Ko : au-delà de 16\,000~octets de première
     frame, \code{cpc-asm} ne produit pas de cartouche (les données et le
-    \code{.pal} restent exportés, section~\ref{sec:asm-cpcplus-sw}) ; les blocs d'amorçage des sprites
+    \code{.pal} restent exportés, section~\ref{sec:asm-cpcplus-sw}) ; de même,
+    la cartouche des modes bitmap du MSX2 n'est produite que si la première
+    frame tient en 15\,900~octets et en 255~octets × 255~lignes, si bien
+    qu'un sprite de 256~octets de large (512~pixels en SCREEN~7, 256 en
+    SCREEN~8) n'a jamais de cartouche, bien que la routine accepte
+    \code{C} = 0 (section~\ref{sec:asm-msx2-sw}) ; les blocs d'amorçage des sprites
     matériels Amiga (OCS et AGA) ne sont pas des exports ; le programme
     Archimedes ne rend pas la main au bureau ;
   \item vérification en émulateur sur un projet de test par mode (quatre des
@@ -214,7 +221,9 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
     vérifié en basse résolution seulement ; \textbf{MSX turbo~R non exécuté}
     (ROM système absentes : \code{msx2plus-yjk} validé par tests,
     \code{msx2plus-rom} expérimental), ce qui fait échouer la commande
-    \code{cargo run -p sprite-verify} sans argument ;
+    \code{cargo run -p sprite-verify} sans argument ; modes bitmap du MSX2
+    vérifiés sur la seule machine C-BIOS d'openMSX, en page~0, par valeurs
+    de pixels classées (les niveaux RVB affichés ne sont pas comparés) ;
     \code{zx-scr}, \code{pc-raw} et générateurs de code vérifiés par
     vecteurs ou compilation seulement ; aucune vérification sur matériel réel ;
     \crate{sprite-verify} dépend d'une session X11,
@@ -438,6 +447,13 @@ un serveur Xephyr commun) et, du \textbf{jalon~5} (en cours d'après le
     \code{.cpr} d'exemple, vérifiés dans cpcec \code{-m3} avec 0~pixel
     différent (ADR-032, sections~\ref{sec:mat-cpcplus-sw}
     et~\ref{sec:exp-cpcplus-sw}) ;
+  \item MSX2, modes bitmap SCREEN~5 à~8 : SCREEN~5 à~7 indexés, SCREEN~8 en
+    couleur directe 3-3-2, format \code{msx2-bitmap} (masque et donnée par
+    octet de VRAM, palette \code{.pal}), routine Z80 \code{msx2\_bmp\_draw}
+    à tampon de ligne et cartouche d'exemple, vérifiés dans openMSX
+    (C-BIOS MSX2) avec 0~pixel différent dans les quatre modes (ADR-033,
+    sections~\ref{sec:mat-msx2-sw}, \ref{sec:exp-msx2-sw}
+    et~\ref{sec:verif-msx2-sw}) ;
   \item éditeur : sélecteur de couleur paginé pour les palettes de 512 et
     4\,096~couleurs (test \code{large\_physical\_palettes\_fit\_on\_screen}).
 \end{itemize}
@@ -447,11 +463,14 @@ code :
 
 \begin{description}[style=nextline]
   \item[Machines et modes] Enterprise 64/128 et DAI (familles encore
-    \enquote{prévues} ; le DAI attend notamment une ROM pour être émulé) ;
-    modes bitmap~4 et~16 du TO9 (codes de
-    \hex{\$E7DC} à établir) ; modes logiciels du MSX2
-    (SCREEN~5 à~8) ; overscan du CPC et du CPC Plus ; SCREEN~10 et~11 (YJK + palette) et sprites matériels du
-    MSX2+ et du turbo~R ; ainsi que les modes \code{planned::} qui
+    \enquote{prévues} ; les ROM nécessaires à leur émulation sont désormais
+    disponibles chez l'utilisateur, ce qui lève le principal obstacle à leur
+    vérification) ; modes bitmap~4 et~16 du TO9 (codes de
+    \hex{\$E7DC} à établir) ; overscan du CPC et du CPC Plus ; SCREEN~10
+    et~11 (YJK + palette), modes bitmap SCREEN~5 à~8 sur le V9958 (MSX2+ et
+    turbo~R, aujourd'hui ouverts sur le seul MSX2) et sprites matériels du
+    MSX2+ et du turbo~R ; modes à motifs SCREEN~2 à~4 du MSX2
+    (\code{planned::MSX2}) ; ainsi que les modes \code{planned::} qui
     restaient au jalon~4 et que le jalon~5 n'a pas traités : HAM6/HAM8, EHB,
     écrans entrelacés et routine au blitter de l'Amiga, sprites AGA haute
     résolution (SPRES, SSCAN2), modes non éditables du TO8, ULA amélioré et
@@ -479,9 +498,10 @@ paires et des canaux de sprites Amiga en scène, l'écriture du bit CC dans un
 export de scène, l'agrandissement matériel (C64, MSX, Next) et les attributs
 de placement du Next (miroirs, rotation, sprites relatifs), le
 rééchantillonnage optionnel du ratio de pixel, l'intégration continue
-(section~\ref{sec:ci}), des tests de la CLI et de la fenêtre des scènes, un
-test d'assemblage du programme TO9, la conversion des extraits de ce manuel en
-doctests et des benchmarks.
+(section~\ref{sec:ci}), des tests de la CLI et de la fenêtre des scènes, la
+conversion des extraits de ce manuel en doctests et des benchmarks. Le test
+d'assemblage du programme TO9, longtemps inscrit ici, existe désormais
+(\code{thomson\_examples\_assemble}, section~\ref{sec:asm-tests}).
 
 \begin{remarque}
 \fichier{CLAUDE.md} rappelle de \enquote{ne pas confondre progression de la

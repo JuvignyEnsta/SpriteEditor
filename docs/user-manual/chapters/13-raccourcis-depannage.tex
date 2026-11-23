@@ -90,12 +90,16 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     ou \ui{Retirer} le placement.
   \item[\id{sprite.line.colors} (MSX2)]
     Une ligne du sprite utilise plusieurs couleurs : sur MSX2, chaque ligne
-    d'un sprite n'a qu'une couleur. Réparez la frame, ou superposez deux
-    sprites dans une scène pour obtenir plus de couleurs.
+    d'un sprite matériel n'a qu'une couleur. Réparez la frame, ou superposez
+    deux sprites dans une scène pour obtenir plus de couleurs. Si le jeu
+    affiche ses sprites par logiciel, convertissez plutôt le projet vers un
+    mode bitmap SCREEN~5 à~8 (\menu{Machine}{Convertir…}), sans cette
+    contrainte (section~\ref{sec:msx2-sw}).
   \item[Après import sur MSX2, l'entrée~0 n'a pas changé]
-    C'est voulu : avec \ui{Calculer une nouvelle palette depuis l'image},
-    l'entrée~0, transparente pour les sprites, est réservée ; les couleurs de
-    l'image occupent les entrées 1 à 15.
+    C'est voulu pour les sprites matériels : avec \ui{Calculer une nouvelle
+    palette depuis l'image}, l'entrée~0, transparente pour les sprites, est
+    réservée ; les couleurs de l'image occupent les entrées 1 à 15. En
+    SCREEN~5 à~7, aucune entrée n'est réservée.
   \item[CPC Plus ou MSX2 : un seul sprite a les bonnes couleurs]
     L'export \id{cpcplus-asic} n'écrit que la palette du premier sprite (la
     machine n'a qu'un jeu de couleurs de sprites) : donnez la même palette à
@@ -121,6 +125,34 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     (\id{hw-sprite-x1/x2/x4}) → \id{cpcplus-asic}, \id{cpcplus-cpr} ; modes
     logiciels (\id{sw-mode0/1/2}) → \id{cpc-linear}, \id{cpc-asm}. Changez de
     mode par \menu{Machine}{Convertir…}.
+  \item[MSX2 : \id{msx2-bitmap} n'est pas proposé, ou \id{msx2-sprites} n'est
+    pas proposé]
+    Les exporteurs dépendent du mode : sprites matériels
+    (\id{hw-sprite-m2}) → \id{msx2-sprites}, \id{msx2-rom} ; modes bitmap
+    (\id{sw-screen5} à \id{sw-screen8}) → \id{msx2-bitmap},
+    \id{msx2-bitmap-asm}. Changez de mode par \menu{Machine}{Convertir…}.
+  \item[MSX2 en SCREEN~8 : pas de fichier \fichier{.pal}]
+    C'est voulu : SCREEN~8 n'a pas de palette, chaque octet est une couleur
+    \texttt{GGGRRRBB} (section~\ref{sec:msx2-sw}).
+  \item[MSX2 en SCREEN~8 : deux bleus différents donnent la même couleur]
+    Le bleu n'a que 4 niveaux en SCREEN~8 (0, 85, 170, 255) : la couleur
+    choisie au nuancier est ramenée au niveau le plus proche. Une conversion
+    depuis SCREEN~5 à~7 signale ces pixels comme \enquote{ayant changé de
+    couleur} (section~\ref{sec:conv-msx2-bitmap}).
+  \item[MSX2 en SCREEN~5 à~8 : \id{msx2-bitmap-asm} n'a pas produit
+    \fichier{exemple.asm}]
+    La première frame dépasse ce que la cartouche de 16~Ko peut contenir
+    (15\,900 octets, masque compris, ou 255 octets de large, ou 255 lignes) ;
+    le manifeste l'indique. La routine \fichier{msx2\_bmp.asm} et les données
+    sont tout de même exportées.
+  \item[MSX2 en SCREEN~5 à~8 : le sprite s'affiche au mauvais endroit ou
+    déformé]
+    \texttt{HL} est une adresse de VRAM ($o \times y + x/p$) et \texttt{DE}
+    le nombre d'octets par ligne du mode : 128 en SCREEN~5 et~6, 256 en
+    SCREEN~7 et~8 ; \texttt{C} est la largeur en \emph{octets}, pas en pixels
+    (section~\ref{sec:sauv-msx2-sw}). Appelez la routine interruptions
+    masquées (\texttt{DI}) : une routine d'interruption qui accède aux ports
+    du VDP pendant la programmation de l'adresse la fausserait.
   \item[Projet CPC converti vers le CPC Plus : les octets ont changé]
     La conversion reconstruit la palette (couleurs utilisées seulement, dans
     un ordre qui peut différer) : les numéros d'encre changent
@@ -173,7 +205,8 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     \texttt{VASMARM}, \texttt{FSUAE}, \texttt{AMIGA\_KICKSTART},
     \texttt{AMIGA\_KICKSTART\_AGA}, \texttt{ARC\_ROMPATH}). La cible
     \texttt{msx2plus} n'exige aucune ROM : elle utilise la machine C-BIOS
-    MSX2+ fournie avec openMSX. La cible \texttt{amiga-sw} relit aussi les
+    MSX2+ fournie avec openMSX ; de même, la cible \texttt{msx2-sw} utilise
+    la machine C-BIOS MSX2 et ne demande qu'openMSX et sjasmplus. La cible \texttt{amiga-sw} relit aussi les
     images \fichier{.iff} avec \texttt{ilbmtoppm} (Netpbm) quand il est
     installé.
   \item[\id{sprite-verify} : \enquote{Xephyr : \ldots} ou \enquote{Xephyr ne démarre pas}]
@@ -342,7 +375,8 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     librement puis réparer.
   \item[La couleur choisie n'est pas exactement celle du nuancier]
     En mode direct, la couleur est arrondie à la profondeur du mode (5-6-5 en
-    RGB 16 bits et en couleur vraie du Falcon, 5-5-5 en YJK) ; en mode
+    RGB 16 bits et en couleur vraie du Falcon, 5-5-5 en YJK, 3-3-2 en
+    SCREEN~8 du MSX2) ; en mode
     indexé, seules les entrées de la palette sont utilisables.
   \item[Impossible de modifier la palette du Spectrum]
     Elle est imposée par le matériel : l'éditeur refuse de la modifier. Si
@@ -354,7 +388,8 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     (clic droit, gomme) les pixels qui doivent laisser voir le décor.
   \item[Le noir de mon sprite logiciel est opaque]
     Cela concerne les modes à masque binaire (Spectrum, CPC, SAM Coupé,
-    Atari, Thomson, VGA, Archimedes, MSX2+, Amiga en bitplans\ldots).
+    Atari, Thomson, VGA, Archimedes, MSX2 en SCREEN~5 à~8, MSX2+, Amiga en
+    bitplans\ldots).
     Dans les modes à masque, un pixel noir (ou de couleur~0) est une couleur
     opaque ; seule la gomme le rend transparent. Le damier signale les pixels
     transparents.
@@ -372,7 +407,7 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     C'est le ratio de pixel du mode (2:1 en C64 multicolore, mode~0 du CPC et du CPC Plus,
     sprites CPC Plus ×4 et bitmap~16 du TO8, 1:2 en mode~2 du CPC et du
     CPC Plus, sprites CPC Plus ×1, moyenne résolution de l'Atari, MODE~3 du SAM Coupé, mode 12 de
-    l'Archimedes et haute résolution de l'Amiga). Décochez \menu{Affichage}{Respecter le ratio des pixels du
+    l'Archimedes, haute résolution de l'Amiga et SCREEN~6 et~7 du MSX2). Décochez \menu{Affichage}{Respecter le ratio des pixels du
     mode} pour voir des pixels carrés ; les données ne changent pas.
   \item[Les raccourcis ne répondent plus]
     Un champ de texte a le focus ou une fenêtre de dialogue est ouverte :
@@ -423,10 +458,11 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
 \label{sec:limitations}
 
 \begin{itemize}
-  \item \textbf{Vingt familles éditables} (24 profils, 57 modes) : PC
+  \item \textbf{Vingt familles éditables} (24 profils, 61 modes) : PC
     moderne, PC MCGA/VGA (mode 13h), ZX Spectrum, ZX Spectrum Next (sprites
     matériels), Commodore~64 (sprites matériels), Amstrad CPC (modes 0, 1,
-    2), MSX1, TI-99/4A, MSX2, MSX2+ et turbo~R (SCREEN~12), CPC Plus
+    2), MSX1, TI-99/4A, MSX2 (sprites matériels et SCREEN~5 à~8), MSX2+ et
+    turbo~R (SCREEN~12), CPC Plus
     (sprites de l'ASIC et modes logiciels 0, 1, 2), Amiga
     OCS/ECS et AGA (sprites matériels et modes en bitplans), SAM Coupé
     (MODE~1 à~4), Atari ST, STE et Falcon 030, Acorn Archimedes (modes 9, 12
@@ -435,8 +471,8 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     le statut \enquote{prévue} (non éditables, non exportables).
   \item \textbf{Modes non éditables des machines prises en charge}
     (statut \enquote{prévu}) : VGA 12h et mode~X ; sprites logiciels du
-    C64 ; overscan du CPC et du CPC Plus ; SCREEN~2 du MSX1 ; SCREEN 5 à 8
-    du MSX2 ; SCREEN~10 et~11 et sprites matériels du MSX2+ et du turbo~R ;
+    C64 ; overscan du CPC et du CPC Plus ; SCREEN~2 du MSX1 ; SCREEN~2
+    à~4 (modes à motifs) du MSX2 ; SCREEN~10 et~11 et sprites matériels du MSX2+ et du turbo~R ;
     EHB, HAM6, routine au blitter,
     écrans entrelacés, modes à 2 et 8 couleurs de l'Amiga OCS/ECS ; HAM8,
     haute résolution en 256 couleurs et sprites haute résolution de l'AGA ;
@@ -465,7 +501,15 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     sprite non combiné plus prioritaire, l'éditeur suit openMSX (sprite
     combiné masqué), comportement non documenté sur lequel msxec diverge et
     qui n'a pas été vérifié sur matériel. Le décalage EC et le bit IC ne sont
-    pas gérés.
+    pas gérés. En SCREEN~5 à~8 : page~0 de la VRAM seulement (pas de double
+    tampon par changement de page), position à l'octet près (2, 4 ou
+    1~pixel(s)), la routine n'utilise pas les commandes du VDP (LMMC,
+    HMMM\ldots) ; la cartouche
+    d'exemple n'affiche que la première frame ; SCREEN~8 et les sprites
+    matériels ne se combinent pas dans une scène (un projet a un seul
+    mode) ; les teintes affichées par l'éditeur en SCREEN~8, notamment les
+    4 niveaux de bleu, sont une approximation (l'octet exporté est exact) ;
+    vérifié dans openMSX seulement (pas dans msxec, ni sur matériel).
   \item \textbf{Amiga} : pas de réutilisation verticale d'un canal, ni de
     sprites superhires (ECS) ou haute résolution (SPRES de l'AGA), ni de
     doublement de ligne (SSCAN2). L'éditeur ne sait pas quelle paire de
@@ -487,7 +531,7 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     la bordure à la couleur de l'encre~0. La palette initiale (encres du
     firmware du CPC transposées en 12~bits) n'est qu'un point de départ.
   \item \textbf{Palette unique non vérifiée} : le CPC Plus (15 couleurs de
-    sprites ; 16 encres de l'écran en modes logiciels), le CPC (16 encres), le MSX2 (palette de 16 couleurs), le SAM Coupé (CLUT),
+    sprites ; 16 encres de l'écran en modes logiciels), le CPC (16 encres), le MSX2 (palette de 16 couleurs des sprites, et de SCREEN~5 à~7), le SAM Coupé (CLUT),
     l'Atari (y compris le Falcon en 256 couleurs), le TO8 et le TO9, le
     Spectrum Next (palette des sprites), l'Amiga AGA, les sprites attachés
     de l'Amiga (COLOR17--31), les modes en bitplans de l'Amiga, le VGA
@@ -498,7 +542,8 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     matériels.
   \item \textbf{Routines d'affichage} : fournies pour le Spectrum
     (\id{zx-asm}), le CPC et le CPC Plus en modes logiciels (\id{cpc-asm}),
-    le SAM Coupé (\id{sam-asm}) et le
+    le SAM Coupé (\id{sam-asm}), le MSX2 en SCREEN~5 à~8
+    (\id{msx2-bitmap-asm}) et le
     MSX2+/turbo~R (\id{msx2plus-rom}) en Z80 pour sjasmplus, et, pour vasm,
     pour l'Atari ST/STE (\id{atari-asm}), le Falcon (\id{falcon-asm}) et
     l'Amiga en bitplans (\id{amiga-asm}) en 68000, pour les Thomson
@@ -520,8 +565,8 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     d'attributs avec le \emph{décor} Spectrum n'est pas vérifié. La taille
     d'une scène de sprites CPC Plus suit l'agrandissement (640, 320 ou
     160×200 pixels de sprite pour ×1, ×2, ×4) ; une scène en mode logiciel
-    du CPC Plus a l'écran du mode et ne vérifie que les références des
-    placements.
+    du CPC Plus ou en mode bitmap du MSX2 a l'écran du mode et ne vérifie
+    que les références des placements.
   \item \textbf{Spectrum} : la validation d'un sprite le suppose aligné sur la
     grille 8×8 des attributs (le placement non aligné est signalé dans les
     scènes). FLASH n'est pas géré.

@@ -195,6 +195,40 @@ pas une erreur). Confiance : moyenne-haute (non vérifié sur matériel).
 
 Non géré : décalage EC (32 pixels à gauche), bit IC (collisions).
 
+### [v9938-bitmap] MSX2 — modes bitmap SCREEN 5 à 8 (jalon 5, 2026-11-23)
+
+| Point | Valeur retenue | Confiance |
+|---|---|---|
+| Modes | Graphic 4 (SCREEN 5) 256×212, 16 parmi 512 ; Graphic 5 (SCREEN 6) 512×212, 4 parmi 512 ; Graphic 6 (SCREEN 7) 512×212, 16 parmi 512 ; Graphic 7 (SCREEN 8) 256×212, 256 couleurs fixes | haute |
+| Registre R#0 (M5–M3) | `&06`, `&08`, `&0A`, `&0E` ; R#1 = `&40` (affichage actif) ; R#2 = `&1F` (page 0) ; R#9 = `&80` (212 lignes) | haute |
+| VRAM | page 0, lignes consécutives : 128 octets par ligne (SCREEN 5, 6), 256 (SCREEN 7, 8) ; l'adresse vue par le CPU est linéaire (l'entrelacement des banques de SCREEN 7 et 8 est interne au VDP) ; page 0 < `&D400`, donc A16 = 0 | haute |
+| Octet | SCREEN 5 et 7 : 2 pixels, quartet fort = gauche ; SCREEN 6 : 4 pixels, bits 7–6 = gauche ; SCREEN 8 : `GGGRRRBB` | haute |
+| Accès CPU | R#14 = A16–A14, puis A7–A0 et A13–A8 sur le port `&99` (bit 6 = écriture) ; données sur `&98` avec auto-incrément ; lecture possible (pré-lecture du VDP) | haute |
+| Couleur 0 | sans TP (R#8 bit 5), la couleur 0 laisse voir la couleur de bordure : la cartouche met TP = 1 pour que l'encre 0 soit une couleur ; SPD = 1 coupe les sprites matériels | haute |
+| Palette | comme [v9938] : R#16 = n°, puis `0RRR0BBB`, `00000GGG` sur `&9A` ; SCREEN 8 n'a pas de palette | haute |
+| Niveaux affichés | conversion non linéaire dans openMSX (niveau 3 sur 7 → 118 sur 255) ; niveaux du bleu 2 bits de SCREEN 8 non documentés ici : l'éditeur affiche une approximation (`expand_level`), l'octet écrit est exact | moyenne (affichage) |
+
+Sources : V9938 Technical Data Book <http://map.grauw.nl/resources/video/v9938/v9938.xhtml>
+(registres de mode, accès VRAM, palette), MSX2 Technical Handbook ch. 4.
+
+Précision du cahier : « palette 512 » vaut pour SCREEN 5 à 7 ; les 256
+couleurs de SCREEN 8 sont **fixes** (l'octet est la couleur), sans palette.
+
+Décision : modes `sw-screen5` à `sw-screen8` du profil `msx2` ; SCREEN 5 à 7
+indexés (palette libre de 16 ou 4 entrées parmi 512), SCREEN 8 en couleur
+directe 3-3-2 (ADR-033). Exporteurs `msx2-bitmap` (masque et donnée par octet
+VRAM, palette `.pal`) et `msx2-bitmap-asm` (routine `msx2_bmp_draw` qui lit
+la ligne de VRAM dans un tampon puis réécrit `(VRAM AND masque) OR donnée`,
+cartouche de 16 Ko). Les modes bitmap existent aussi sur le V9958 (MSX2+,
+turbo R), où ils restent à ouvrir.
+
+Vérification : `sprite-verify msx2-sw` (openMSX 19.1, C-BIOS MSX2, capture
+brute double 640×480, écran en (64, 28)) : palette de test de 16 couleurs bien
+distinctes, fond à motif (octet `&5A`), sprite masqué en (ligne, octet)
+(20, 6) et (101, 37) ; chaque pixel capturé est classé parmi les valeurs de
+l'écran attendu puis comparé au modèle de la VRAM : **0 pixel différent**
+dans les quatre modes (2026-11-23).
+
 ### [cpc-asic] Amstrad CPC Plus / GX4000 — sprites de l'ASIC (jalon 2)
 
 | Point | Valeur retenue | Confiance |
@@ -612,6 +646,8 @@ Ces exports ont le statut « validé par émulateur ». Aucun n'est encore
   qui la recouvrirait, et les touches simulées n'atteignent jamais son
   bureau (`SPRITE_VERIFY_DISPLAY` permet de choisir un autre affichage) ;
   batterie complète rejouée dans Xephyr le 2026-11-22 : 14 cibles réussies ;
+- cible `msx2-sw` (2026-11-23) : SCREEN 5 à 8 dans openMSX 19.1 (C-BIOS
+  MSX2), **0 pixel différent** dans les quatre modes ;
 - cible `cpcplus` étendue le 2026-11-23 aux modes logiciels 0, 1, 2 (cpcec
   `-m3`, cartouche `cpcplus_sw_example_cpr`, 16, 4 et 2 encres 12 bits hors
   des 27 couleurs du CPC) : **0 pixel différent** sur l'écran entier dans les
@@ -769,8 +805,9 @@ autres modes du TO8 restent prévus.
 
 ### MSX2 (V9938) — confiance haute
 
-> Sprites matériels implémentés au jalon 2 (voir les sections détaillées
-> plus haut) ; les autres modes restent prévus.
+> Sprites matériels implémentés au jalon 2 et modes bitmap SCREEN 5 à 8 au
+> jalon 5 (voir [v9938] et [v9938-bitmap] plus haut) ; les modes à motifs
+> hérités du MSX1 restent prévus.
 
 - Sprites mode 2 (SCREEN 4–8) : 32 sprites, **8 par ligne** ; table de
   couleurs de 16 octets par sprite (une couleur par ligne : bit 7 EC, bit 6

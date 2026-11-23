@@ -1,6 +1,6 @@
 % Éléments publics ajoutés au jalon 5 dans le modèle et le moteur de profils
 % (crates/sprite-hardware/src/{model,validate,repair,yjk,catalog}.rs,
-% profiles/{vga,thomson,atari,sam,archimedes,msx2plus,amiga,cpcplus}.rs) et leurs
+% profiles/{vga,thomson,atari,sam,archimedes,msx2plus,amiga,cpcplus,msx2}.rs) et leurs
 % liens avec sprite-formats (native/msx2plus.rs, export.rs).
 % Les noms sont ceux du code ; « privé » signale une fonction non publique.
 \begin{tikzpicture}
@@ -86,7 +86,7 @@
     \hspace*{1em}{\tiny = TO8\_MODES.split\_at(1).0}\\
     "pc-vga", "archimedes", "atari-falcon"\\
     {\tiny + modes ajoutés à sam-coupe,}\\
-    {\tiny \hspace*{1em}amiga-ocs, amiga-aga}};
+    {\tiny \hspace*{1em}amiga-ocs, amiga-aga, cpc-plus, msx2}};
 
   % --- Fonctions des profils --------------------------------------------------------
   \node[draw, fill=white, font=\scriptsize\ttfamily, align=left, anchor=north west,
@@ -98,7 +98,8 @@
     archimedes::mode13\_rgb4(u32) -> (u32, u32, u32)\quad{\tiny// const fn}\\
     amiga::planes(\&str) -> Option<u32> ; amiga::is\_hires(\&str) -> bool ; thomson::TO9\_MODES ; sam::MODES\quad{\tiny// MODE 1 à 4}\\
     cpcplus::MODES\quad{\tiny// + sw-mode0..2}\quad ; cpcplus::is\_software\_mode(\&str) -> bool\quad{\tiny// octets du CPC, encres de l'ASIC}\\
-    {\tiny constructeurs const fn privés : sam::attr\_mode, archimedes::mode16, amiga::sw\_mode, cpcplus::sw\_mode}};
+    msx2::MODES\quad{\tiny// + sw-screen5..8}\quad ; msx2::bitmap\_layout(\&str) -> Option<(u32, u32, u8)>\quad{\tiny// (pixels/octet, octets/ligne, R\#0)}\\
+    {\tiny constructeurs const fn privés : sam::attr\_mode, archimedes::mode16, amiga::sw\_mode, cpcplus::sw\_mode, msx2::bitmap\_mode}};
 
   % --- Relations -------------------------------------------------------------------
   \draw[uses] (vfns.north) -- node[mult, right]{produit} (vfns.north |- prob.south);

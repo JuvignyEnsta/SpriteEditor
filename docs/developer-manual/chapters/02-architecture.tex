@@ -46,7 +46,7 @@ L'arborescence réelle diffère légèrement de la proposition de
 vide ; le seul test d'intégration est
 \fichier{crates/sprite-formats/tests/workflow.rs}. Les décisions
 d'architecture sont consignées dans
-\fichier{docs/developer/architecture-decisions.md} (ADR-001 à ADR-032) et la
+\fichier{docs/developer/architecture-decisions.md} (ADR-001 à ADR-033) et la
 traçabilité des exigences dans \fichier{docs/requirements/traceability.md}.
 Le répertoire \fichier{examples/} contient trois projets d'exemple
 (\fichier{c64-multicolore.rsprite}, \fichier{msx1-scene.rsprite},
@@ -129,7 +129,8 @@ Trois niveaux strictement séparés (\fichier{crates/sprite-formats/src/lib.rs})
   \item \textbf{exports machine} : \code{export} (registre, validation,
     manifeste), \code{native::\{spectrum, c64, cpc, msx1, pc, msx2, cpcplus,
     amiga, sam, atari, next, thomson, oric\}} et, au jalon~5,
-    \code{native::\{vga, archimedes, msx2plus, amiga\_planar\}} (le Falcon
+    \code{native::\{vga, archimedes, msx2plus, amiga\_planar,
+    msx2\_bitmap\}} (le Falcon
     est traité par \code{native::atari}, les MODE~1 à~3 du SAM par
     \code{native::sam}), \code{codegen} (générateurs C/C++,
     Rust, Python adossés aux exports natifs) et \code{asm} (routines Z80,
@@ -180,8 +181,9 @@ cible : \fichier{spectrum}, \fichier{c64}, \fichier{cpc}, \fichier{cpcplus},
 \fichier{msx} et \fichier{msxemu}, \fichier{sam}, \fichier{amiga}, au
 jalon~4, \fichier{atari}, \fichier{next}, \fichier{thomson}, \fichier{aga},
 \fichier{oric} et, au jalon~5, \fichier{vga}, \fichier{archimedes},
-\fichier{msx2plus} (cibles \code{msx2plus} et \code{turbor}) et
-\fichier{amiga\_sw} ; le Falcon est une cible de \fichier{atari}) qui exécute
+\fichier{msx2plus} (cibles \code{msx2plus} et \code{turbor}),
+\fichier{amiga\_sw} et \fichier{msx2\_sw} (cible \code{msx2-sw}, modes
+bitmap du MSX2 dans openMSX) ; le Falcon est une cible de \fichier{atari}) qui exécute
 des exports natifs dans treize émulateurs : Fuse,
 VICE, cpcec, msxec, openMSX, SimCoupe, FS-UAE (A500 et A1200), Hatari,
 CSpect, dcmoto (sous wine), Oricutron, DOSBox et MAME, tous lancés dans un serveur Xephyr
@@ -248,7 +250,9 @@ réutilisation du format Spectrum), ADR-028 (Archimedes : programme injecté
 par Lua dans MAME, palette fixe du mode~13), ADR-029 (MSX2+ : couleur
 directe contrainte par groupes YJK, module \code{yjk}), ADR-030 (Amiga
 logiciel : ordre ILBM, routine 68000, programme relogeable), ADR-031 (MSX
-turbo~R : modes du MSX2+, statut d'export par machine) et ADR-032 (CPC Plus
-logiciel : exporteurs du CPC, encres de l'ASIC, cartouche \code{.cpr}). Aucun crate ni
+turbo~R : modes du MSX2+, statut d'export par machine), ADR-032 (CPC Plus
+logiciel : exporteurs du CPC, encres de l'ASIC, cartouche \code{.cpr}) et
+ADR-033 (MSX2 bitmap : SCREEN~8 en couleur directe 3-3-2, routine par
+tampon de ligne, capture double d'openMSX). Aucun crate ni
 dépendance n'a été ajouté au jalon~5 : les \fichier{Cargo.toml} sont
 inchangés, seuls des modules l'ont été.

@@ -60,8 +60,9 @@
     papier.
   \item[Cartouche d'exemple] fichier \fichier{.rom} (MSX) ou \fichier{.cpr}
     (CPC Plus, GX4000) produit par sjasmplus à partir de l'\fichier{exemple.asm}
-    des exports \id{msx1-rom}, \id{msx2-rom}, \id{msx2plus-rom},
-    \id{cpcplus-cpr} et \id{cpc-asm} (modes logiciels du CPC Plus), ou
+    des exports \id{msx1-rom}, \id{msx2-rom}, \id{msx2-bitmap-asm},
+    \id{msx2plus-rom}, \id{cpcplus-cpr} et \id{cpc-asm} (modes logiciels du
+    CPC Plus), ou
     cartouche Thomson MEMO5/MEMO7 (\fichier{exemple.rom}) produite par vasm
     à partir de l'\fichier{exemple.s} de \id{thomson-asm}
     (section~\ref{sec:exemples}).
@@ -93,6 +94,10 @@
   \item[Couleur propre] couleur d'un registre individuel (\texttt{\$D027+n}
     sur C64, attribut de couleur sur MSX1 et TI-99/4A) fixée pour un seul sprite, sans
     modifier la palette partagée.
+  \item[Couleur directe 3-3-2] codage d'une couleur sur un octet, 3~bits de
+    rouge, 3 de vert et 2 de bleu (256 couleurs) ; en SCREEN~8 du MSX2,
+    l'octet de VRAM est \texttt{GGGRRRBB} et il n'y a pas de palette
+    (section~\ref{sec:msx2-vram}).
   \item[Couleur vraie] mode où chaque pixel porte directement sa couleur,
     sans palette : RGB 5-6-5 sur 16~bits pour le Falcon (\id{sw-tc}) et le PC
     (\id{rgb565}).
@@ -139,6 +144,9 @@
     \id{code-python}) qui transforme les données d'un export natif en code
     source : \texttt{DATA}, \texttt{OFFSETS}, \texttt{FRAME\_COUNT} et
     fonction \texttt{frame(i)} (section~\ref{sec:codegen}).
+  \item[Graphic 4 à 7] noms des modes bitmap du V9938 dans sa
+    documentation, appelés SCREEN~5 à~8 en BASIC MSX ; voir \emph{SCREEN~5
+    à~8}.
   \item[Groupe YJK] sur MSX2+ et turbo~R en SCREEN~12, 4 pixels consécutifs
     d'une ligne, alignés sur 4, qui partagent leur chrominance ; un groupe
     est entièrement opaque ou entièrement transparent
@@ -246,8 +254,9 @@
     Au-delà d'une limite par ligne, ce sont les sprites de plus faible
     priorité qui ne sont pas affichés.
   \item[Quartet] moitié d'un octet (4 bits). En MODE~4 du SAM Coupé, le
-    quartet fort d'un octet est le pixel de gauche (figure~\ref{fig:sam-octets}) ;
-    en 16 couleurs sur Archimedes, c'est le quartet faible.
+    quartet fort d'un octet est le pixel de gauche (figure~\ref{fig:sam-octets}),
+    comme en SCREEN~5 et~7 du MSX2 ; en 16 couleurs sur Archimedes, c'est
+    le quartet faible.
   \item[Ratio de pixel] rapport largeur/hauteur d'un pixel du mode (2:1,
     1:1, 1:2).
   \item[Registre partagé] registre de couleur commun à plusieurs sprites
@@ -261,21 +270,26 @@
     ses registres ; la valeur \texttt{\&B8} les place en
     \texttt{\&4000}--\texttt{\&7FFF}. Utilisé par les cartouches d'exemple
     \id{cpcplus-cpr} et \id{cpc-asm}.
-  \item[Routine d'affichage] code machine qui recopie un sprite dans la
-    mémoire écran ; \id{zx-asm}, \id{cpc-asm}, \id{sam-asm},
-    \id{atari-asm} et \id{thomson-asm} fournissent \id{zx\_draw\_masked},
-    \id{cpc\_draw\_masked}, \id{sam\_draw\_masked} (et
-    \id{sam\_mode2\_draw} en MODE~2), \id{st\_draw\_masked}, ainsi que
-    \id{th\_draw\_attr}, \id{th\_draw\_bm4} et \id{th\_draw\_bm16} ;
-    \id{vga-asm}, \id{falcon-asm}, \id{archimedes-asm}, \id{msx2plus-rom}
-    et \id{amiga-asm} fournissent \id{vga\_draw\_masked},
-    \id{falcon\_draw\_masked} et \id{falcon\_tc\_draw}, \id{arc\_draw\_masked},
-    \id{yjk\_draw} et \id{amiga\_draw\_masked}
+  \item[Routine d'affichage] {\sloppy code machine qui recopie un sprite dans la
+    mémoire écran : \id{zx\_draw\_masked} (\id{zx-asm}),
+    \id{cpc\_draw\_masked} (\id{cpc-asm}), \id{sam\_draw\_masked} et
+    \id{sam\_mode2\_draw} (\id{sam-asm}), \id{st\_draw\_masked}
+    (\id{atari-asm}), \id{th\_draw\_attr}, \id{th\_draw\_bm4} et
+    \id{th\_draw\_bm16} (\id{thomson-asm}), \id{vga\_draw\_masked}
+    (\id{vga-asm}), \id{falcon\_draw\_masked} et \id{falcon\_tc\_draw}
+    (\id{falcon-asm}), \id{arc\_draw\_masked} (\id{archimedes-asm}),
+    \id{yjk\_draw} (\id{msx2plus-rom}), \id{msx2\_bmp\_draw}
+    (\id{msx2-bitmap-asm}) et \id{amiga\_draw\_masked} (\id{amiga-asm})
     (sections~\ref{sec:zx-asm} et~\ref{sec:exemples},
-    chapitres~\ref{chap:tuto-sam} et~\ref{chap:tuto-atari}).
+    chapitres~\ref{chap:tuto-sam} et~\ref{chap:tuto-atari}).\par}
   \item[\fichier{.sbt}] fichier binaire que SimCoupe charge en
     \texttt{\&8000} et exécute ; produit par sjasmplus à partir de
     l'\fichier{exemple.asm} de l'export \id{sam-asm}.
+  \item[SCREEN 5 à 8] modes bitmap du V9938 (Graphic~4 à~7) : SCREEN~5,
+    256×212 en 16 couleurs parmi 512 ; SCREEN~6, 512×212 en 4 couleurs ;
+    SCREEN~7, 512×212 en 16 couleurs ; SCREEN~8, 256×212 en 256 couleurs
+    fixes (3-3-2). Modes \id{msx2/sw-screen5} à \id{sw-screen8}
+    (section~\ref{sec:msx2-sw}).
   \item[SCREEN 12] mode du V9958 (MSX2+, turbo~R) : 256×212 pixels, un
     octet par pixel, couleurs codées en YJK (19\,268 couleurs) ; seul mode
     éditable de ces machines (section~\ref{sec:msx2plus}).
@@ -284,7 +298,8 @@
     composites (chapitre~\ref{chap:scenes}).
   \item[sjasmplus] assembleur Z80 libre dont la syntaxe est utilisée par
     les exports \id{zx-asm}, \id{cpc-asm}, \id{sam-asm}, \id{msx1-rom},
-    \id{msx2-rom}, \id{msx2plus-rom}, \id{cpcplus-cpr} et \id{next-nex}
+    \id{msx2-rom}, \id{msx2-bitmap-asm}, \id{msx2plus-rom}, \id{cpcplus-cpr}
+    et \id{next-nex}
     (option \texttt{--zxnext}).
   \item[Sprite attaché] sur Amiga, paire de canaux de sprites (pair et
     impair) placés au même endroit, le sprite impair ayant le bit ATTACH :
@@ -296,8 +311,8 @@
   \item[Sprite logiciel] dessin recopié dans la mémoire écran par une routine
     du programme (Spectrum, CPC, CPC Plus en modes 0, 1 et 2, SAM Coupé,
     Atari ST/STE et Falcon,
-    Thomson, Oric, PC VGA, Archimedes, MSX2+ et turbo~R, Amiga en
-    bitplans).
+    Thomson, Oric, PC VGA, Archimedes, MSX2 en SCREEN~5 à~8, MSX2+ et
+    turbo~R, Amiga en bitplans).
   \item[Sprite matériel] objet affiché directement par le circuit vidéo
     (VIC-II du C64, TMS9918 du MSX1 et du TI-99/4A, V9938 du MSX2, ASIC du
     CPC Plus, sprites DMA de l'Amiga OCS/ECS et AGA, sprites du Spectrum
@@ -318,12 +333,18 @@
     spécifiée, édition fonctionnelle, export natif testé.
   \item[Table lumineuse] (\emph{onion skin}) affichage en transparence des
     frames voisines (section~\ref{sec:onion}).
+  \item[Tampon de ligne] zone de RAM où la routine \id{msx2\_bmp\_draw}
+    recopie une ligne de VRAM avant de la réécrire masquée ; l'appelant la
+    définit (\id{msx2\_bmp\_buffer}, autant d'octets que la largeur du
+    sprite en octets).
   \item[TMS9918] processeur vidéo du MSX1 et du TI-99/4A : 32 sprites
     monochromes, 4 par ligne.
   \item[ULA] circuit du ZX Spectrum qui produit l'image.
   \item[V9938] processeur vidéo du MSX2 : en mode~2, 32 sprites, 8 par ligne,
     une couleur par ligne de sprite, palette de 16 couleurs parmi 512,
-    combinaison OU des sprites superposés (bit CC).
+    combinaison OU des sprites superposés (bit CC) ; modes bitmap Graphic~4
+    à~7 (SCREEN~5 à~8) dans sa VRAM (128~Kio nécessaires pour SCREEN~7
+    et~8).
   \item[V9958] processeur vidéo du MSX2+ et du turbo~R : celui du MSX2,
     complété notamment par les modes YJK (SCREEN~10 à~12).
   \item[vasm] assembleur multiprocesseur libre ; \texttt{vasmm68k\_mot}
@@ -346,6 +367,10 @@
   \item[Videl] circuit vidéo de l'Atari Falcon 030 : 256 registres de
     6~bits par composante, ou couleur vraie 16~bits
     (section~\ref{sec:falcon-tc}).
+  \item[VRAM] mémoire vidéo propre au processeur vidéo (TMS9918, V9938,
+    V9958) ; le processeur central n'y accède que par les ports du circuit,
+    un octet à la fois, après avoir fixé l'adresse
+    (section~\ref{sec:msx2-vram}).
   \item[XBIOS] fonctions du système TOS de l'Atari appelées par
     \texttt{trap \#14} (\texttt{Getrez}, \texttt{Setscreen},
     \texttt{Setpalette}, \texttt{Physbase}\ldots), utilisées par le

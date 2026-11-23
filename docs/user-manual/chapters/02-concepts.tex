@@ -26,7 +26,7 @@ tableau~\ref{tab:support} :
   \item[spécifiée] règles décrites mais pas encore éditables ;
   \item[édition fonctionnelle] éditable, sans export natif testé ;
   \item[export natif testé] éditable et doté d'au moins un export natif
-    validé par vecteurs de référence. C'est le cas des 57 modes disponibles.
+    validé par vecteurs de référence. C'est le cas des 61 modes disponibles.
 \end{description}
 
 \section{Sprite matériel, sprite logiciel, mode générique}
@@ -45,7 +45,8 @@ tableau~\ref{tab:support} :
     entrelacés sur Atari ST et Falcon, bitplans non entrelacés sur Amiga,
     deux couleurs par groupe de 8×1 pixels sur Thomson, chrominance commune
     par groupe de 4 pixels en YJK sur MSX2+ et turbo~R, octet par pixel en
-    mode 13h du VGA et en mode 13 de l'Archimedes. La transparence
+    mode 13h du VGA et en mode 13 de l'Archimedes, octets de VRAM de 2, 4
+    ou 1~pixel(s) en SCREEN~5 à~8 du MSX2. La transparence
     n'existe pas en matériel : elle est obtenue par un \textbf{masque}
     appliqué par la routine d'affichage.
   \item[Générique] mode sans limite matérielle (PC moderne) : conventions
@@ -60,7 +61,8 @@ Il ne faut pas confondre :
   \item la \textbf{palette physique} : toutes les couleurs que la machine sait
     produire (8 sur TO7, 16 sur Spectrum, C64, MSX1, TI-99/4A, MO5 et
     TO7/70, 27 sur CPC, 128 sur SAM Coupé, 256 fixes en mode 13 de
-    l'Archimedes, 512 sur MSX2, Atari ST et Spectrum Next, 4096 sur CPC
+    l'Archimedes et en SCREEN~8 du MSX2 (couleur directe 3-3-2),
+    512 sur MSX2 (sprites et SCREEN~5 à~7), Atari ST et Spectrum Next, 4096 sur CPC
     Plus (sprites et encres de l'écran), Amiga OCS/ECS, Atari STE, Archimedes en 16 couleurs, TO8 et TO9,
     19\,268 en YJK sur MSX2+ et turbo~R, 65\,536 en couleur vraie du Falcon,
     262\,144 sur PC VGA et Falcon en 256 couleurs, 16,7~millions sur Amiga
@@ -75,14 +77,15 @@ Il ne faut pas confondre :
     16 couleurs en basse résolution et 4 en moyenne résolution de l'Atari
     ST, 256 sur Falcon ; 256 ou 16 entrées pour un sprite Next 8 ou 4 bits ;
     32 ou 16 couleurs en bitplans sur Amiga OCS/ECS, 256 sur AGA ; 256 sur
-    PC VGA et en mode 13 de l'Archimedes, 16 en modes 9 et 12).
+    PC VGA et en mode 13 de l'Archimedes, 16 en modes 9 et 12 ; 16 en
+    SCREEN~5 et~7 du MSX2, 4 en SCREEN~6).
 \end{itemize}
 
 Selon le mode, la palette logique obéit à l'une de trois règles, affichée dans
 la section \ui{Couleurs} :
 \begin{description}
   \item[libre] (CPC, modes logiciels du CPC Plus, PC indexé 256 couleurs,
-    PC VGA, MSX2, SAM Coupé,
+    PC VGA, MSX2 (sprites et SCREEN~5 à~7), SAM Coupé,
     Atari ST, STE et Falcon en 256 couleurs, Spectrum Next, TO8, TO9,
     Archimedes en modes 9 et 12, Amiga en bitplans) : chaque entrée peut recevoir
     n'importe quelle couleur physique ; on peut ajouter ou retirer des
@@ -121,10 +124,11 @@ peut être fixée pour un seul sprite sans toucher à la palette partagée
 (section~\ref{sec:edition-palette}).
 
 Dans les \textbf{modes directs} (PC RGBA, RGB 24 bits, RGB 5-6-5, couleur
-vraie du Falcon, YJK du MSX2+ et du turbo~R), il n'y a pas de palette :
-chaque pixel stocke sa couleur, arrondie à la profondeur du mode (5 bits
-rouge, 6 bits vert, 5 bits bleu en RGB 16 bits et sur Falcon ; 5 bits par
-composante en YJK). En YJK, la couleur directe est en plus
+vraie du Falcon, YJK du MSX2+ et du turbo~R, SCREEN~8 du MSX2), il n'y a pas
+de palette : chaque pixel stocke sa couleur, arrondie à la profondeur du
+mode (5 bits rouge, 6 bits vert, 5 bits bleu en RGB 16 bits et sur Falcon ;
+5 bits par composante en YJK ; 3 bits de rouge, 3 de vert et 2 de bleu en
+SCREEN~8, section~\ref{sec:msx2-vram}). En YJK, la couleur directe est en plus
 \textbf{contrainte par groupes} de 4 pixels (section~\ref{sec:yjk-concepts}).
 
 \section{Projet, planche, sprite, animation, frame}
@@ -163,8 +167,8 @@ l'éditeur applique le modèle imposé par le mode, sans jamais décider seul qu
   \item[Masque binaire] (tous les sprites logiciels : Spectrum, CPC et
     modes logiciels du CPC Plus, SAM
     Coupé, Atari ST, STE et Falcon, Thomson, Oric, PC VGA, Archimedes,
-    MSX2+ et turbo~R, Amiga en bitplans ; PC RGB 24 bits, RGB 16 bits et
-    indexé) : chaque pixel est opaque ou transparent, indépendamment de sa
+    MSX2 en SCREEN~5 à~8, MSX2+ et turbo~R, Amiga en bitplans ; PC RGB
+    24 bits, RGB 16 bits et indexé) : chaque pixel est opaque ou transparent, indépendamment de sa
     couleur. En YJK, le masque est en plus imposé par groupe entier de
     4 pixels. Le masque est \emph{optionnel} : une frame neuve n'en a pas et
     tous ses pixels sont opaques ; il est créé dès que l'on efface un pixel.
@@ -172,8 +176,8 @@ l'éditeur applique le modèle imposé par le mode, sans jamais décider seul qu
     change. À l'export, l'octet de masque suit la convention AND/OR décrite
     figure~\ref{fig:masque}.
   \item[Index transparent] (sprites matériels C64, MSX1, TI-99/4A, MSX2, CPC
-    Plus, Amiga, Spectrum Next ; les modes logiciels du CPC Plus n'ont pas
-    d'encre transparente) : une valeur de pixel précise est transparente : le motif de
+    Plus, Amiga, Spectrum Next ; les modes logiciels du CPC Plus et les
+    modes bitmap du MSX2 n'ont pas d'encre transparente) : une valeur de pixel précise est transparente : le motif de
     bits \texttt{0} (C64 haute résolution, MSX1, TI-99/4A), \texttt{00} (C64
     multicolore, Amiga) ou la valeur~0 (MSX2, CPC Plus, sprites attachés
     de l'Amiga, dont l'index sur 4 bits est réparti sur deux canaux). C'est l'index
@@ -197,7 +201,8 @@ l'éditeur applique le modèle imposé par le mode, sans jamais décider seul qu
     \texttt{écran = (écran AND masque) OR graphique}. Dans l'éditeur, le
     masque mémorise \enquote{opaque/transparent} ; ces exporteurs produisent
     un octet de masque où 1 signifie \emph{transparent} ; c'est aussi le cas
-    de \id{vga-linear}, \id{archimedes-sprite}, \id{msx2plus-yjk} et de
+    de \id{vga-linear}, \id{archimedes-sprite}, \id{msx2-bitmap},
+    \id{msx2plus-yjk} et de
     \id{falcon-sprite} en couleur vraie. Attention : le mot de masque de
     \id{atari-planar} et de \id{falcon-sprite} en 256 couleurs, et la rangée
     de masque de \id{amiga-planar}, suivent la convention inverse
@@ -233,7 +238,7 @@ que hauts) pour le C64 multicolore, le mode~0 du CPC et du CPC Plus, les
 sprites CPC Plus agrandis ×4, ainsi que le bitmap 16 couleurs du TO8 (160×200),
 \textbf{1:2} (deux fois plus hauts que larges) pour le mode~2 du CPC et du
 CPC Plus, les
-sprites CPC Plus non agrandis (×1), la moyenne résolution de l'Atari ST
+sprites CPC Plus non agrandis (×1), SCREEN~6 et~7 du MSX2 (512×212), la moyenne résolution de l'Atari ST
 (640×200), le MODE~3 du SAM Coupé (512×192), le mode 12 de l'Archimedes
 (640×256) et la haute résolution de l'Amiga (640×256). Les pixels du mode
 13h du VGA (5:6 sur un écran 4:3) sont affichés carrés. L'option \menu{Affichage}{Respecter le ratio des pixels du mode}
@@ -254,8 +259,9 @@ l'Archimedes, blocs d'attributs du MODE~1 du SAM Coupé), 8×1 (cellules
 d'attributs du MODE~2 du SAM Coupé, TO9), 4×8 (octets du MODE~3 du SAM
 Coupé), 2×8 (octets des modes 9 et 12 de l'Archimedes), 16×8 (groupes de
 16 pixels des bitplans du Falcon et de l'Amiga), 4×1 (groupes YJK du
-MSX2+ et du turbo~R) et, pour les modes logiciels 0, 1 et 2 du CPC Plus,
-les grilles 2×8, 4×8 et 8×8 des modes du CPC.
+MSX2+ et du turbo~R), pour les modes logiciels 0, 1 et 2 du CPC Plus,
+les grilles 2×8, 4×8 et 8×8 des modes du CPC et, pour le MSX2, 2×8
+(octets de SCREEN~5 et~7), 4×8 (octets de SCREEN~6) et 8×8 (SCREEN~8).
 
 \section{Organisations particulières de la mémoire vidéo}
 \label{sec:memoire-video}
@@ -559,4 +565,49 @@ L'éditeur stocke les couleurs en 5-5-5 et vérifie chaque groupe
     \id{msx2plus-yjk}, chaque octet est précédé d'un octet de masque
     (\texttt{\$FF} si le groupe est transparent, \texttt{\$00} sinon).}
   \label{fig:yjk-groupes}
+\end{figure}
+
+\subsection{VRAM accessible octet par octet et couleur directe 3-3-2 (MSX2, SCREEN~5 à~8)}
+\label{sec:msx2-vram}
+
+Dans ses modes bitmap Graphic~4 à~7 (SCREEN~5 à~8 en BASIC), le VDP V9938
+du MSX2 range l'écran dans sa propre mémoire, la \textbf{VRAM}, ligne après
+ligne : 128 octets par ligne en SCREEN~5 et~6, 256 en SCREEN~7 et~8
+\cite{v9938}. Le processeur n'y a pas accès directement : il donne une
+adresse au VDP par ses ports, puis lit ou écrit \textbf{un octet à la fois}
+(l'adresse avance d'elle-même après chaque octet). Un octet contient
+2~pixels en SCREEN~5 et~7 (quartet fort = pixel de gauche), 4 en SCREEN~6
+(bits 7--6 = pixel de gauche) et un seul en SCREEN~8
+(figure~\ref{fig:msx2-bitmap}). D'où les règles de l'éditeur :
+\begin{itemize}
+  \item la \textbf{largeur} d'un sprite est un multiple du nombre de pixels
+    par octet (2, 4 ou 1) et sa \textbf{position} horizontale se règle par
+    octet entier (2, 4 ou 1~pixel(s)) ;
+  \item la \textbf{transparence} est un masque logiciel : la routine
+    d'affichage lit chaque octet de VRAM, garde les pixels transparents et
+    réécrit l'octet (aucun index n'est transparent dans ces modes).
+\end{itemize}
+
+En SCREEN~5, 6 et~7, l'octet contient des \textbf{index} dans la palette du
+VDP (16 ou 4 entrées, chacune parmi 512 couleurs). En \textbf{SCREEN~8},
+il n'y a \textbf{pas de palette} : l'octet est la couleur elle-même,
+\texttt{GGGRRRBB}, avec 3~bits de vert, 3 de rouge et seulement 2 de bleu.
+Les 256 couleurs de SCREEN~8 sont donc fixes et ne sont pas prises parmi
+les 512 de la palette. L'éditeur traite SCREEN~8 comme un \textbf{mode à
+couleur directe 3-3-2} : on peint avec un nuancier, et toute couleur est
+ramenée au niveau le plus proche (8~niveaux de rouge et de vert, 4 de
+bleu : un bleu de niveau 5 sur 7 en SCREEN~5 devient le niveau 2 sur 3,
+170 sur 255, en SCREEN~8). L'octet exporté est exact ; les teintes
+affichées par l'éditeur sont une approximation (conversion linéaire des
+niveaux, alors qu'openMSX, par exemple, convertit les niveaux de façon
+non linéaire).
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/msx2-bitmap}}
+  \caption[Octets de VRAM des modes bitmap du MSX2]{Codage d'un octet de
+    VRAM en SCREEN~5 et~7, en SCREEN~6 et en SCREEN~8, et couples
+    (masque, donnée) du format \id{msx2-bitmap} (valeurs réelles, tirées des
+    tests du logiciel).}
+  \label{fig:msx2-bitmap}
 \end{figure}

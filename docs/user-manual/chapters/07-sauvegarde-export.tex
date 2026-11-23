@@ -261,7 +261,7 @@ Les exporteurs qui ajoutent une routine ou un programme d'exemple sont décrits
 aux sections~\ref{sec:zx-asm} et~\ref{sec:exemples}. Les formats des
 machines ajoutées au jalon~5 (PC VGA, Atari Falcon, Acorn Archimedes,
 MSX2+ et turbo~R, modes logiciels de l'Amiga, SAM Coupé MODE~1 à~3, modes
-logiciels du CPC Plus, Thomson TO9) sont résumés dans le tableau et détaillés, routine comprise,
+logiciels du CPC Plus, modes bitmap du MSX2, Thomson TO9) sont résumés dans le tableau et détaillés, routine comprise,
 aux sections~\ref{sec:sauv-vga} à~\ref{sec:sauv-to9}.
 
 \begin{longtable}{@{}p{2.9cm}p{2.5cm}p{9.9cm}@{}}
@@ -328,6 +328,16 @@ aux sections~\ref{sec:sauv-vga} à~\ref{sec:sauv-to9}.
     \texttt{\#9A} après R\#16 = 0. Si une scène contient des placements
     combinés par OU, le manifeste liste les plans dont il faut mettre à 1 le
     bit~6 (CC) des octets de couleur (section~\ref{sec:scene-ou}). \\
+  \id{msx2-bitmap} & MSX2, SCREEN~5 à~8 &
+    un fichier \fichier{<nom>\_<sprite>.m2b} par sprite, toutes ses frames,
+    toujours masqué : par ligne, pour chaque octet de VRAM couvert, un octet
+    de masque (1 = transparent) puis l'octet de données codé comme la VRAM
+    (2 pixels par octet en SCREEN~5 et~7, quartet fort à gauche ; 4 en
+    SCREEN~6, bits 7--6 à gauche ; \texttt{GGGRRRBB} en SCREEN~8)
+    (figure~\ref{fig:msx2-bitmap}) ; \fichier{<nom>.pal} (sauf SCREEN~8) :
+    palette du premier sprite, 2 octets par entrée (\texttt{0RRR0BBB},
+    \texttt{00000GGG}) pour le port \texttt{\&9A} après R\#16 = 0
+    (section~\ref{sec:sauv-msx2-sw}). \\
   \id{cpcplus-asic} & CPC Plus (3 modes de sprites) &
     \fichier{<nom>.asp} : 256 octets par frame, un pixel par octet (quartet
     bas), 16 octets par ligne, à copier en \texttt{\&4000 + \&100·n} ;
@@ -457,7 +467,8 @@ aux sections~\ref{sec:sauv-vga} à~\ref{sec:sauv-to9}.
     Coupé (\id{sam-asm}, MODE~1 à~4), de l'Atari ST/STE (\id{atari-asm}) et
     du Falcon (\id{falcon-asm}), des Thomson (\id{thomson-asm}), de l'Oric
     (\id{oric-asm}), du PC VGA (\id{vga-asm}), de l'Archimedes
-    (\id{archimedes-asm}), du MSX2+ et du turbo~R (\id{msx2plus-rom}) et des
+    (\id{archimedes-asm}), du MSX2 en SCREEN~5 à~8 (\id{msx2-bitmap-asm}),
+    du MSX2+ et du turbo~R (\id{msx2plus-rom}) et des
     modes logiciels de l'Amiga (\id{amiga-asm}). Pour les sprites matériels, les cartouches et
     programmes d'exemple (\id{msx1-rom}, \id{msx2-rom}, \id{cpcplus-cpr},
     \id{next-nex}) montrent la programmation des registres, mais le jeu
@@ -473,7 +484,7 @@ aux sections~\ref{sec:sauv-vga} à~\ref{sec:sauv-to9}.
   \item Les fichiers \fichier{.zxs}, \fichier{.cpcs}, \fichier{.sam1} à
     \fichier{.sam4}, \fichier{.stp}, \fichier{.fp8}, \fichier{.ftc},
     \fichier{.thm}, \fichier{.ohr}, \fichier{.vgs}, \fichier{.arc},
-    \fichier{.yjk}, \fichier{.bob}, \fichier{.spr}, \fichier{.pat},
+    \fichier{.yjk}, \fichier{.m2b}, \fichier{.bob}, \fichier{.spr}, \fichier{.pat},
     \fichier{.col}, \fichier{.asp}, \fichier{.clut}, \fichier{.nxp},
     \fichier{.pal} sont des données brutes documentées par le manifeste ;
     ils ne sont pas enveloppés dans un format de cassette ou de disquette.
@@ -592,7 +603,7 @@ L'assembleur dépend du processeur :
   Processeur & Exporteurs & Commande d'assemblage \\
   \midrule
   Z80 & \id{zx-asm}, \id{cpc-asm}, \id{sam-asm}, \id{cpcplus-cpr},
-    \id{msx1-rom}, \id{msx2-rom}, \id{msx2plus-rom} & \texttt{sjasmplus exemple.asm} \\
+    \id{msx1-rom}, \id{msx2-rom}, \id{msx2-bitmap-asm}, \id{msx2plus-rom} & \texttt{sjasmplus exemple.asm} \\
   Z80N (Next) & \id{next-nex} & \texttt{sjasmplus -{}-zxnext exemple.asm} \\
   68000 & \id{atari-asm}, \id{falcon-asm} & \texttt{vasmm68k\_mot -Ftos -o exemple.prg exemple.s} \\
   68000 (Amiga) & \id{amiga-asm} & \texttt{vasmm68k\_mot -Fhunkexe -nosym -o exemple exemple.s} \\
@@ -668,6 +679,15 @@ erreur avec les commandes du tableau.
     Graphic~4 (SCREEN~5), palette du V9938, motifs, couleurs par ligne et
     attributs ; chaque frame (32 au plus, 8 par rangée). Vérifié dans msxec
     et openMSX 19.1 (C-BIOS). \\
+  \id{msx2-}\allowbreak\id{bitmap-asm} (MSX2, SCREEN~5 à~8) &
+    \fichier{msx2\_bmp.asm}, \fichier{<nom>\_<sprite>.m2b} par sprite
+    (toutes les frames), \fichier{<nom>.pal} (sauf SCREEN~8),
+    \fichier{exemple.asm} → \fichier{exemple.rom} (cartouche de 16~Ko) &
+    registres du VDP (mode, page~0, 212 lignes, couleur~0 opaque, sprites
+    matériels coupés), palette, fond rempli de l'octet~0, première frame en
+    ligne~40, octet~8 ; ne rend pas la main. Pas de cartouche si la frame
+    dépasse 15\,900 octets (section~\ref{sec:sauv-msx2-sw}). Vérifié dans
+    openMSX 19.1 (C-BIOS MSX2), SCREEN~5 à~8. \\
   \id{atari-asm} (Atari ST, STE) & \fichier{st\_draw.s}, \fichier{<nom>.stp}
     (première frame du premier sprite), \fichier{<nom>.pal},
     \fichier{exemple.s} → \fichier{exemple.prg} (programme GEMDOS) &
@@ -752,7 +772,7 @@ correspondant (\id{cpc-linear} masqué, \id{sam-linear} masqué,
 \id{atari-planar}, \id{falcon-sprite}, \id{thomson-linear}, \id{oric-hires},
 \id{vga-linear}, \id{archimedes-sprite}, \id{msx2plus-yjk},
 \id{amiga-planar}, \id{next-sprites}, \id{cpcplus-asic},
-\id{msx1-patterns}, \id{msx2-sprites}) ; le manifeste
+\id{msx1-patterns}, \id{msx2-sprites}, \id{msx2-bitmap}) ; le manifeste
 rappelle les registres à charger et la position choisie, par exemple pour
 \id{cpc-asm} :
 \begin{lstlisting}
@@ -886,9 +906,11 @@ une cartouche CPC Plus / GX4000 ; \fichier{exemple.rom} (16\,384 octets) une
 cartouche MSX. Les commandes utilisées par la vérification sont
 \lstinline{cpcec -m3 exemple.cpr} et, par exemple,
 \lstinline{openmsx -machine C-BIOS_MSX2 -cart exemple.rom} (avec en plus des
-options d'automatisation). Les cartouches MSX affichent les frames
-\emph{côte à côte}, pas la scène : pour la combinaison OU, reportez-vous au
-manifeste de \id{msx2-sprites} (section~\ref{sec:scene-ou}).
+options d'automatisation). Les cartouches de sprites matériels MSX
+affichent les frames \emph{côte à côte}, pas la scène : pour la combinaison
+OU, reportez-vous au manifeste de \id{msx2-sprites}
+(section~\ref{sec:scene-ou}). La cartouche de \id{msx2-bitmap-asm}
+n'affiche que la première frame (section~\ref{sec:sauv-msx2-sw}).
 
 % ---------------------------------------------------------------------------
 % Machines du jalon 5 : une section par machine (étiquettes sec:sauv-<machine>)
@@ -1481,6 +1503,197 @@ ni le code qui s'exécute pendant ce temps (l'exemple, en cartouche, n'y
 met rien).
 \end{astuce}
 
+\subsection{MSX2, modes bitmap SCREEN~5 à~8 (\id{msx2-bitmap}, \id{msx2-bitmap-asm})}
+\label{sec:sauv-msx2-sw}
+
+Les modes \id{sw-screen5} à \id{sw-screen8} du MSX2 (\id{msx2},
+section~\ref{sec:msx2-sw}) ont deux exporteurs, tous deux \enquote{validés
+par émulateur} (openMSX 19.1, machine C-BIOS MSX2, 0 pixel différent dans
+les quatre modes, section~\ref{sec:verif-emulateur}). Ils ne s'appliquent
+pas au mode de sprites matériels \id{hw-sprite-m2}, qui garde
+\id{msx2-sprites} et \id{msx2-rom}.
+
+\paragraph{\ui{MSX2 : sprite logiciel masqué en mode bitmap (SCREEN 5 à 8)
+et palette} (\id{msx2-bitmap}).} Un fichier
+\fichier{<nom>\_<sprite>.m2b} par sprite, toutes ses frames à la suite,
+\textbf{toujours masqué} (masque nul pour un sprite sans pixel
+transparent). Par frame, ligne par ligne de haut en bas, et pour chaque
+octet de VRAM couvert par la ligne : un octet de \textbf{masque} (bits à~1
+= pixel transparent, l'écran est conservé) puis l'\textbf{octet de
+données}, codé exactement comme la VRAM du mode ; la donnée d'un pixel
+transparent vaut~0 (figure~\ref{fig:msx2-bitmap}) :
+\begin{center}
+\begin{tabular}{@{}lcp{6.4cm}cc@{}}
+  \toprule
+  Mode & Pixels/octet ($p$) & Codage de l'octet & Octets/ligne ($o$) & R\#0 \\
+  \midrule
+  SCREEN~5 & 2 & quartet fort = pixel de gauche, index 0--15 & 128 & \texttt{\&06} \\
+  SCREEN~6 & 4 & bits 7--6 = pixel de gauche, index 0--3 & 128 & \texttt{\&08} \\
+  SCREEN~7 & 2 & quartet fort = pixel de gauche, index 0--15 & 256 & \texttt{\&0A} \\
+  SCREEN~8 & 1 & couleur \texttt{GGGRRRBB} & 256 & \texttt{\&0E} \\
+  \bottomrule
+\end{tabular}
+\end{center}
+Une frame occupe $2 \times (L/p) \times H$ octets pour un sprite de $L \times H$
+pixels. L'affichage consiste à faire, pour chaque couple,
+\texttt{VRAM = (VRAM AND masque) OR donnée} à l'adresse
+$o \times y + x/p$ de la page~0. En SCREEN~5 à~7, \fichier{<nom>.pal}
+contient la palette du premier sprite exporté, 2 octets par entrée
+(\texttt{0RRR0BBB} puis \texttt{00000GGG}), à envoyer sur le port
+\texttt{\&9A} après avoir écrit 0 dans R\#16 (même format que la palette de
+\id{msx2-sprites}). En SCREEN~8, il n'y a pas de fichier de palette.
+
+\paragraph{Exemple réel.} Une balle de 16×16 importée d'une image PNG à
+cinq couleurs (contour transparent), en SCREEN~5, avec reconstruction de la
+palette :
+\begin{lstlisting}
+$ sprite-cli import-png --machine msx2 --mode sw-screen5 --rebuild-palette balle.png balle5.rsprite
+0 erreur(s) de conformité après import
+projet créé : balle5.rsprite
+$ sprite-cli export balle5.rsprite --format msx2-bitmap --out export
+export/balle_balle.m2b (256 octets)
+export/balle.pal (10 octets)
+export/balle.manifest.txt (1515 octets)
+$ xxd export/balle.pal
+00000000: 0500 3000 7000 7500 7707                 ..0.p.u.w.
+\end{lstlisting}
+La palette a cinq entrées : $(0,0,5)$, $(3,0,0)$, $(7,0,0)$, $(7,0,5)$ et
+$(7,7,7)$ en $(R, G, B)$ ; l'entrée $(7,0,5)$ donne bien \texttt{75 00}. Le
+fichier \fichier{.m2b} compte 16 lignes de 8 couples (masque, donnée). La
+ligne~1 commence au 17\textsuperscript{e} octet ; ses quatre premiers
+couples valent \texttt{FF 00} (pixels transparents), le cinquième,
+\texttt{0F 10}, couvre les pixels 8 et~9 : le pixel~8 est opaque, d'index~1
+(quartet fort de \texttt{10}, rouge sombre), le pixel~9 est transparent
+(quartet faible du masque à \texttt{F}). Le manifeste rappelle la géométrie :
+\begin{lstlisting}
+VRAM page 0 : 128 octets par ligne, 2 pixel(s) par octet ; adresse = y × 128 + x / 2 ; R#0 = &06.
+balle_balle.m2b : 16×16 pixels, 8 octet(s) par ligne, masqué (masque, donnée), 256 octets par frame
+  frame #0   balle/défaut/0                   décalage      0 (0x0000), 256 octets
+Palette (premier sprite) : balle.pal, 5 entrée(s) de 2 octets (0RRR0BBB, 00000GGG) pour le port &9A après R#16 = 0.
+\end{lstlisting}
+Le même projet converti en SCREEN~8 (section~\ref{sec:conv-msx2-bitmap})
+donne un fichier de 512 octets (16 octets par ligne) et pas de
+\fichier{.pal} ; le rouge sombre $(3,0,0)$ y devient l'octet \texttt{0C}
+(\texttt{000~011~00}) et le rouge vif l'octet \texttt{1C}
+(\texttt{000~111~00}).
+
+\paragraph{\ui{MSX2 : routine Z80 d'affichage masqué en mode bitmap
+(sjasmplus) + cartouche d'exemple} (\id{msx2-bitmap-asm}).} Fichiers :
+\fichier{msx2\_bmp.asm} (routines), les fichiers \fichier{.m2b} et
+\fichier{.pal} de \id{msx2-bitmap} (identiques) et \fichier{exemple.asm}.
+Sortie réelle pour le projet précédent :
+\begin{lstlisting}
+$ sprite-cli export balle5.rsprite --format msx2-bitmap-asm --out asm
+asm/msx2_bmp.asm (2077 octets)
+asm/balle_balle.m2b (256 octets)
+asm/balle.pal (10 octets)
+asm/exemple.asm (3631 octets)
+asm/balle.manifest.txt (1749 octets)
+$ cd asm && sjasmplus exemple.asm
+…
+include data: name=balle.pal (10 bytes) Offset=0  Len=10
+include data: name=balle_balle.m2b (256 bytes) Offset=0  Len=256
+Pass 3 complete
+Errors: 0, warnings: 0, compiled: 124 lines, work time: 0.002 seconds
+\end{lstlisting}
+\begin{center}
+\begin{tabular}{@{}lp{11.5cm}@{}}
+  \toprule
+  Élément & Valeur \\
+  \midrule
+  Processeur, assembleur & Z80, VDP V9938 ; sjasmplus (version 1.21
+    utilisée), \texttt{sjasmplus exemple.asm} → \fichier{exemple.rom} \\
+  \id{msx2\_bmp\_draw} & \texttt{IX} = données \id{msx2-bitmap} d'une
+    frame ; \texttt{B} = hauteur en lignes ; \texttt{C} = largeur en octets
+    ($L/p$, 0 = 256) ; \texttt{HL} = adresse VRAM du coin supérieur gauche,
+    $o \times y + x/p$ ; \texttt{DE} = octets par ligne $o$ (128 en
+    SCREEN~5 et~6, 256 en SCREEN~7 et~8) \\
+  Effet & pour chaque ligne : lecture des \texttt{C} octets de VRAM dans le
+    tampon \id{msx2\_bmp\_buffer}, puis réécriture de
+    \texttt{(tampon AND masque) OR donnée} à la même adresse ; ligne
+    suivante à \texttt{HL + DE} \\
+  Détruits & \texttt{AF}, \texttt{BC}, \texttt{HL}, \texttt{IX} (qui pointe
+    après la frame) ; \texttt{DE} conservé ; 8 octets de pile au plus \\
+  \id{msx2\_vram\_addr} & \texttt{HL} = adresse VRAM (page~0), \texttt{A} =
+    \texttt{\&00} (lecture) ou \texttt{\&40} (écriture) ; écrit R\#14 puis
+    les deux octets d'adresse sur le port \texttt{\&99} ; détruit
+    \texttt{AF} \\
+  Tampon & \id{msx2\_bmp\_buffer} : \texttt{C} octets de RAM, à définir par
+    l'appelant (\texttt{EQU}) ; l'exemple le place en \texttt{\&E000} \\
+  Prérequis & appel \textbf{interruptions masquées} (\texttt{DI}) ; mode
+    bitmap déjà programmé, page~0 affichée \\
+  Masque & octet de masque avant chaque octet de données, 1 = transparent \\
+  Position & à l'octet près horizontalement (2~pixels en SCREEN~5 et~7, 4 en
+    SCREEN~6, 1 en SCREEN~8), à la ligne près verticalement ; aucun
+    découpage aux bords de l'écran \\
+  \bottomrule
+\end{tabular}
+\end{center}
+Lire la ligne avant de l'écrire permet de ne fixer que deux adresses par
+ligne : la VRAM du V9938 ne se modifie qu'octet par octet par le
+processeur, et un masque est indispensable dès que deux pixels d'un même
+octet n'ont pas le même sort (SCREEN~5 à~7).
+
+\fichier{exemple.asm} produit une cartouche de 16~Ko en \texttt{\&4000}
+(en-tête \enquote{AB}). Dans l'ordre : interruptions masquées ; registres
+du VDP R\#0 = mode (\texttt{\&06}, \texttt{\&08}, \texttt{\&0A} ou
+\texttt{\&0E}), R\#1 = \texttt{\&40} (affichage actif), R\#2 =
+\texttt{\&1F} (page~0), R\#7 = \texttt{\&00} (bordure), R\#8 =
+\texttt{\&2A} (couleur~0 opaque, sprites matériels coupés), R\#9 =
+\texttt{\&80} (212 lignes) ; palette du premier sprite (SCREEN~5 à~7) par
+R\#16 = 0 puis le port \texttt{\&9A} ; VRAM de l'écran remplie de l'octet
+\texttt{\&00} (entrée~0 de la palette, ou noir en SCREEN~8) ; première frame
+du premier sprite en ligne~40, octet~8 ; boucle sans fin (le programme ne
+rend pas la main). Le manifeste le résume :
+\begin{lstlisting}
+exemple.asm → exemple.rom : première frame en ligne 40, octet 8 ; fond à l'octet 0.
+\end{lstlisting}
+La cartouche ne contient que la première frame. Un \texttt{ASSERT} refuse
+l'assemblage si elle dépasse 16~Ko, et l'exporteur n'écrit pas
+\fichier{exemple.asm} quand la frame dépasse 15\,900 octets (ou 255 octets
+de large ou 255 lignes) ; le manifeste l'explique, par exemple pour un
+sprite de 128×64 en SCREEN~8 :
+\begin{lstlisting}
+Pas de cartouche d'exemple : la première frame (16384 octets, 128 octets × 64 lignes) ne tient pas dans une ROM de 16 Ko (au plus 15900 octets, 255 octets × 255 lignes).
+\end{lstlisting}
+Les cartouches des quatre modes de l'exemple réel ci-dessus (SCREEN~5, et
+les conversions en SCREEN~6, 7 et~8) ont été assemblées pour ce manuel sans
+erreur (16\,384 octets chacune). La vérification les lance par
+\lstinline{openmsx -machine C-BIOS_MSX2 -cart exemple.rom}, avec en plus des
+options d'automatisation.
+
+\begin{astuce}[Appeler la routine depuis votre programme]
+Définissez le tampon (autant d'octets de RAM que la largeur du sprite en
+octets), masquez les interruptions, programmez le mode comme dans
+\fichier{exemple.asm}, puis appelez la routine (programme vérifié avec
+sjasmplus) :
+\begin{lstlisting}
+        OUTPUT "jeu.rom"
+msx2_bmp_buffer EQU 0xE000      ; tampon de ligne : C octets de RAM
+        ORG 0x4000
+        db "AB"
+        dw start
+        dw 0, 0, 0, 0, 0, 0
+start:  di                      ; obligatoire : accès aux ports du VDP
+        ; ... registres du VDP (SCREEN 5) et palette, comme dans exemple.asm ...
+        ld hl, 100 * 128 + 20   ; ligne 100, octet 20 (x = 40 en SCREEN 5)
+        ld de, 128              ; octets par ligne en SCREEN 5
+        ld ix, balle + 0 * 256  ; frame 0 (256 octets par frame)
+        ld b, 16                ; hauteur en lignes
+        ld c, 8                 ; largeur en octets (16 pixels / 2)
+        call msx2_bmp_draw
+fin:    jr fin
+
+        INCLUDE "msx2_bmp.asm"
+balle:  INCBIN "balle_balle.m2b"
+        ASSERT $ <= 0x8000
+        ds 0x8000 - $, 0xFF
+\end{lstlisting}
+La routine ne restaure pas le décor : pour animer, sauvegardez la zone de
+VRAM avant l'affichage ou redessinez le fond. Elle n'écrit que dans la
+page~0 de la VRAM (adresses inférieures à \texttt{\&10000}).
+\end{astuce}
+
 \subsection{Thomson TO9 (\id{thomson-linear}, \id{thomson-asm})}
 \label{sec:sauv-to9}
 
@@ -1531,7 +1744,7 @@ exporteur natif} compatible avec le mode : \id{pc-raw} (PC), \id{zx-linear}
 \id{msx2plus-yjk} (MSX2+ et turbo~R), \id{amiga-planar} (modes logiciels
 de l'Amiga), \id{next-sprites}, \id{thomson-linear} (TO9 compris),
 \id{vga-linear}, \id{msx1-patterns} (MSX1 et TI-99/4A), \id{msx2-sprites},
-\id{cpcplus-asic} ou \id{amiga-sprite} (jamais un export
+\id{msx2-bitmap} (SCREEN~5 à~8), \id{cpcplus-asic} ou \id{amiga-sprite} (jamais un export
 \enquote{assembleur}). Chaque
 fichier binaire produit devient un fichier source nommé d'après lui, le point
 remplacé par un souligné : \fichier{perso\_perso.zxs} donne
@@ -1671,6 +1884,7 @@ Du moins au plus sûr :
   \id{cpcplus-asic}, \id{cpcplus-cpr} & validé par émulateur & cpcec (CPC 6128 Plus), agrandissements ×1, ×2, ×4 \\
   \id{msx1-patterns}, \id{msx1-rom} & validé par émulateur & msxec 20241224 \emph{et} openMSX 19.1 (C-BIOS MSX1) ; le TI-99/4A, qui utilise le même export, n'a pas été émulé \\
   \id{msx2-sprites}, \id{msx2-rom} & validé par émulateur & msxec \emph{et} openMSX 19.1 (C-BIOS MSX2) ; combinaison OU arbitrée par openMSX (section~\ref{sec:scene-ou}) \\
+  \id{msx2-bitmap}, \id{msx2-bitmap-asm} & validé par émulateur & openMSX 19.1 (C-BIOS MSX2, 23 novembre 2026), SCREEN~5 à~8, via la routine \id{msx2\_bmp\_draw} ; capture double (640×480) pour distinguer les 512 colonnes de SCREEN~6 et~7 ; msxec non utilisé \\
   \id{sam-linear}, \id{sam-asm} & validé par émulateur & SimCoupe 1.2.15 \cite{simcoupe}, comparaison octet par octet de la mémoire écran (MODE~1 à~4) et pixel par pixel de l'écran rendu (MODE~1 à~3) \\
   \id{amiga-sprite} & validé par émulateur & FS-UAE 3.0.3 \cite{fsuae} (A500, Kickstart 1.3), sprites simples et attachés \\
   \id{amiga-aga-sprite} & validé par émulateur & FS-UAE 3.0.3 (A1200, Kickstart 40.063 fournie par l'utilisateur) : 16, 32 et 64 pixels, attaché 64, \texttt{BPLCON4} \texttt{\$0011}, \texttt{\$0033}, \texttt{\$0022}, couleurs 24 bits (banques 0 et 1) ; comparaison RVB à $\pm 3$ \\
@@ -1717,6 +1931,7 @@ cargo run -p sprite-verify -- cpcplus    # cpcplus-asic + cpcplus-cpr, puis cpc-
 cargo run -p sprite-verify -- msx1       # msx1-patterns + msx1-rom dans msxec et openMSX
 cargo run -p sprite-verify -- msx2       # msx2-sprites + msx2-rom dans msxec et openMSX
 cargo run -p sprite-verify -- msx2-or    # combinaison OU (bit CC) d'une scène MSX2
+cargo run -p sprite-verify -- msx2-sw    # msx2-bitmap + msx2_bmp_draw, SCREEN 5 à 8 dans openMSX
 cargo run -p sprite-verify -- msx2plus   # msx2plus-yjk + msx2plus-rom dans openMSX (C-BIOS MSX2+)
 cargo run -p sprite-verify -- turbor     # la même cartouche sur MSX turbo R (ROM système requises)
 cargo run -p sprite-verify -- sam        # sam-linear + sam-asm dans SimCoupe (MODE 4, puis 1 à 3)
@@ -1758,10 +1973,13 @@ les cibles :
   \item Spectrum : \texttt{fuse-sdl} \cite{fuse} et le paquet
     \texttt{spectrum-roms} ;
   \item C64 : \texttt{x64sc} de VICE \cite{vice} avec les ROM du C64 ;
-  \item CPC, CPC Plus, MSX1, MSX2 : cpcec et msxec (dans
+  \item CPC, CPC Plus, MSX1, MSX2 (sprites matériels) : cpcec et msxec (dans
     \fichier{\textasciitilde/Logiciels/cpcec/}, ou désignés par les variables
     d'environnement \texttt{CPCEC} et \texttt{MSXEC}) et \texttt{openmsx}
     \cite{openmsx} ;
+  \item MSX2 en SCREEN~5 à~8 (\id{msx2-sw}) : \texttt{openmsx} et
+    sjasmplus seulement ; la machine C-BIOS MSX2 fournie avec openMSX
+    suffit ;
   \item MSX2+ : \texttt{openmsx} et sjasmplus ; la machine C-BIOS MSX2+
     fournie avec openMSX suffit (aucune ROM à ajouter) ;
   \item MSX turbo~R : \texttt{openmsx} et les \textbf{ROM système} d'un
@@ -1873,6 +2091,9 @@ positions qui se chevauchent et décalages de 0 à 15 bits pour les modes
 logiciels de l'Amiga ; sur MSX2+, une ligne d'étalonnage des niveaux de
 couleur et un sprite 32×24 à chrominance différente par groupe, avec des
 groupes transparents, en trois positions dont deux qui se chevauchent ;
+en SCREEN~5 à~8 du MSX2, une palette de test de 16 couleurs bien
+distinctes, un fond à motif (octet \texttt{\&5A}) que le masque doit
+préserver et deux positions (ligne~20, octet~6 et ligne~101, octet~37) ;
 CLUT personnalisée et trois positions en SAM Coupé MODE~1 à~3. Les fichiers de travail (sources,
 binaires, captures, image attendue, différences, \fichier{rapport.txt}) sont
 écrits dans \fichier{target/verify/<cible>/}. L'outil affiche
@@ -1895,7 +2116,12 @@ n'ont pas été exécutés. Le 23 novembre 2026, la cible \id{cpcplus},
 étendue aux modes logiciels du CPC Plus, a donné 0 pixel différent sur
 l'écran entier dans les modes 0, 1 et 2 (couleur du fond identique à
 l'encre de 12~bits demandée), les sprites matériels ×1, ×2, ×4 restant à
-0 écart. Seule exception, attendue : sur
+0 écart ; la nouvelle cible \id{msx2-sw} a donné 0 pixel différent dans
+openMSX en SCREEN~5, 6, 7 et~8 (écran entier de 256 ou 512×212 pixels,
+contrôle dessin/données à 0 écart). openMSX convertissant les niveaux de
+couleur de façon non linéaire (niveau 3 sur 7 affiché 118 sur 255), chaque
+pixel capturé est d'abord rattaché à la plus proche des couleurs présentes
+à l'écran attendu. Seule exception, attendue : sur
 la scène \id{msx2-or}, msxec diffère d'openMSX sur les lignes où le sprite
 combiné ne recouvre aucun sprite non combiné (85 pixels), comportement non
 documenté arbitré en faveur d'openMSX (section~\ref{sec:scene-ou}). Le détail

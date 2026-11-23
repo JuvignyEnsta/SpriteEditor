@@ -15,7 +15,9 @@
 //! (Fuse 1.6.0), `c64-raw` (VICE 3.7.1), `cpc-linear` et `cpc-asm` (cpcec
 //! 20241224, modes 0/1/2 du CPC et, au jalon 5, du CPC Plus avec les encres
 //! de l'ASIC), `cpcplus-asic` et `cpcplus-cpr` (cpcec, ×1/×2/×4),
-//! `msx1-patterns` et `msx1-rom` (msxec 20241224, MSX de 1983 ; le TI-99/4A,
+//! `msx2-bitmap` et `msx2-bitmap-asm` (openMSX 19.1, C-BIOS MSX2, SCREEN 5
+//! à 8, jalon 5), `msx1-patterns` et `msx1-rom` (msxec 20241224, MSX de
+//! 1983 ; le TI-99/4A,
 //! même VDP, n'a pas été émulé), `msx2-sprites` et `msx2-rom` (msxec, MSX2),
 //! tous les exports MSX également dans openMSX 19.1 (C-BIOS), y compris la
 //! combinaison OU (bit CC) ; `sam-linear` et `sam-asm` (SimCoupe 1.2.15,
@@ -34,7 +36,7 @@ use crate::atlas::{self, AtlasOptions};
 use crate::error::FormatError;
 use crate::native::{
     ScopedFrame, amiga, amiga_planar, archimedes, atari, c64, cpc, cpcplus, hex, msx1, msx2,
-    msx2plus, next, oric, pc, sam, sanitize, scoped_frames, spectrum, thomson, vga,
+    msx2_bitmap, msx2plus, next, oric, pc, sam, sanitize, scoped_frames, spectrum, thomson, vga,
 };
 use crate::png_io::encode_png;
 use sprite_core::{HwColor, Project, SpriteRef, Transparency};
@@ -212,6 +214,8 @@ static EXPORTERS: &[&dyn Exporter] = &[
     &MSX1_ROM,
     &Msx2Sprites,
     &MSX2_ROM,
+    &Msx2Bitmap,
+    &Msx2BitmapAsm,
     &CpcPlusAsic,
     &CpcPlusCpr,
     &AmigaSprites,
@@ -1247,6 +1251,182 @@ impl Exporter for CpcPlusCpr {
             )],
             records: Vec::new(),
         })
+    }
+}
+
+// ---------------------------------------------------------------------------
+// MSX2 : modes bitmap SCREEN 5 à 8
+// ---------------------------------------------------------------------------
+
+/// Données d'un export bitmap MSX2 : fichiers `.m2b` masqués (toutes les
+/// frames), palette `.pal` (sauf SCREEN 8), manifeste, index des frames et
+/// premier sprite (nom, largeur en octets, hauteur).
+struct Msx2BitmapData {
+    output: ExportOutput,
+    first: Option<(String, u32, u32)>,
+    palette: Option<(String, u8)>,
+}
+
+fn msx2_bitmap_data(ctx: &ExportContext<'_>) -> Result<Msx2BitmapData, FormatError> {
+    let (ppb, bpl, r0) = sprite_hardware::profiles::msx2::bitmap_layout(ctx.mode.id)
+        .ok_or_else(|| FormatError::Unsupported(ctx.mode.id.into()))?;
+    let mut out = ExportOutput::default();
+    out.manifest.push(format!(
+        "VRAM page 0 : {bpl} octets par ligne, {ppb} pixel(s) par octet ; adresse = y × {bpl} + x / {ppb} ; R#0 = &{r0:02X}."
+    ));
+    let mut first = None;
+    for &sref in &ctx.sprites {
+        let sprite = ctx.project.sprite(sref)?;
+        let frames = scoped_frames(ctx.project, &[sref]);
+        let wb = sprite.size.width / ppb;
+        let per_frame = (wb * sprite.size.height * 2) as usize;
+        let mut bytes = Vec::with_capacity(per_frame * frames.len());
+        for f in &frames {
+            bytes.extend(msx2_bitmap::encode_frame(
+                f.frame,
+                ppb,
+                ctx.mode.transparency,
+            )?);
+        }
+        let name = format!("{}_{}.m2b", ctx.base, sanitize(&sprite.name));
+        out.manifest.push(format!(
+            "{name} : {}×{} pixels, {wb} octet(s) par ligne, masqué (masque, donnée), {per_frame} octets par frame",
+            sprite.size.width, sprite.size.height
+        ));
+        out.manifest
+            .extend(frame_index_lines(&frames, |_| per_frame));
+        out.records
+            .push((name.clone(), offsets(frames.iter().map(|_| per_frame))));
+        if first.is_none() {
+            first = Some((name.clone(), wb, sprite.size.height));
+        }
+        out.files.push(OutputFile { name, bytes });
+    }
+    let mut palette = None;
+    if ctx.mode.color.is_indexed()
+        && let Some(sprite) = ctx
+            .sprites
+            .first()
+            .and_then(|r| ctx.project.sprite(*r).ok())
+    {
+        let cc = ColorContext::for_sprite(ctx.mode, ctx.project, sprite);
+        let name = format!("{}.pal", ctx.base);
+        let n = cc.codes.len().min(16) as u8;
+        out.files.push(OutputFile {
+            name: name.clone(),
+            bytes: msx2_bitmap::encode_palette(&cc.codes),
+        });
+        out.manifest.push(format!(
+            "Palette (premier sprite) : {name}, {n} entrée(s) de 2 octets (0RRR0BBB, 00000GGG) pour le port &9A après R#16 = 0."
+        ));
+        palette = Some((name, n));
+    }
+    Ok(Msx2BitmapData {
+        output: out,
+        first,
+        palette,
+    })
+}
+
+/// Sprites logiciels MSX2 en mode bitmap (SCREEN 5 à 8).
+pub struct Msx2Bitmap;
+
+impl Exporter for Msx2Bitmap {
+    fn id(&self) -> &'static str {
+        "msx2-bitmap"
+    }
+    fn name(&self) -> &'static str {
+        "MSX2 : sprite logiciel masqué en mode bitmap (SCREEN 5 à 8) et palette"
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::EmulatorVerified
+    }
+    fn description(&self) -> &'static str {
+        "Par frame : lignes consécutives ; pour chaque octet codé comme la VRAM du mode, un masque \
+         (1 = pixel transparent) puis la donnée ; VRAM = (VRAM AND masque) OR donnée. SCREEN 5 et 7 : \
+         2 pixels par octet, quartet fort = gauche ; SCREEN 6 : 4 pixels, bits 7–6 = gauche ; \
+         SCREEN 8 : 1 octet GGGRRRBB par pixel. Adresse VRAM (page 0) = y × octets par ligne + \
+         x / pixels par octet (128 octets par ligne en SCREEN 5 et 6, 256 en 7 et 8). Palette \
+         (SCREEN 5 à 7) : 2 octets par entrée (0RRR0BBB, 00000GGG) pour le port &9A après R#16 = 0. \
+         Vérifié dans openMSX 19.1, C-BIOS MSX2 (sprite-verify msx2-sw)."
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        machine == "msx2" && sprite_hardware::profiles::msx2::bitmap_layout(mode).is_some()
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        Ok(msx2_bitmap_data(ctx)?.output)
+    }
+}
+
+/// Routine Z80 et cartouche d'exemple des modes bitmap du MSX2.
+pub struct Msx2BitmapAsm;
+
+impl Exporter for Msx2BitmapAsm {
+    fn id(&self) -> &'static str {
+        "msx2-bitmap-asm"
+    }
+    fn name(&self) -> &'static str {
+        "MSX2 : routine Z80 d'affichage masqué en mode bitmap (sjasmplus) + cartouche d'exemple"
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::EmulatorVerified
+    }
+    fn description(&self) -> &'static str {
+        "msx2_bmp.asm : routines msx2_bmp_draw (IX = données msx2-bitmap d'une frame, B = hauteur, \
+         C = largeur en octets, HL = adresse VRAM du coin supérieur gauche, DE = octets par ligne ; \
+         chaque ligne est lue dans le tampon msx2_bmp_buffer puis réécrite (VRAM AND masque) OR donnée ; \
+         détruit AF, BC, HL, IX) et msx2_vram_addr (HL = adresse, A = &00 lecture / &40 écriture ; \
+         détruit AF). Interruptions masquées. Positionnement à l'octet près. Fichiers .m2b et .pal : \
+         ceux de msx2-bitmap. exemple.asm → exemple.rom (cartouche de 16 Ko en &4000, sjasmplus) : \
+         mode, palette, fond, première frame affichée. Vérifié dans openMSX 19.1, C-BIOS MSX2 \
+         (sprite-verify msx2-sw)."
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        machine == "msx2" && sprite_hardware::profiles::msx2::bitmap_layout(mode).is_some()
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        let (_, bpl, r0) = sprite_hardware::profiles::msx2::bitmap_layout(ctx.mode.id)
+            .ok_or_else(|| FormatError::Unsupported(ctx.mode.id.into()))?;
+        let data = msx2_bitmap_data(ctx)?;
+        let mut out = data.output;
+        out.files.insert(
+            0,
+            OutputFile {
+                name: "msx2_bmp.asm".into(),
+                bytes: crate::asm::MSX2_BMP_DRAW.as_bytes().to_vec(),
+            },
+        );
+        out.manifest
+            .push("msx2_bmp.asm : routines msx2_bmp_draw et msx2_vram_addr.".into());
+        if let Some((name, wb, h)) = data.first {
+            let frame_len = (2 * wb * h) as usize;
+            if frame_len > crate::asm::MSX2_BMP_ROM_FRAME_MAX || wb > 255 || h > 255 {
+                out.manifest.push(format!(
+                    "Pas de cartouche d'exemple : la première frame ({frame_len} octets, {wb} octets × {h} lignes) ne tient pas dans une ROM de 16 Ko (au plus {} octets, 255 octets × 255 lignes).",
+                    crate::asm::MSX2_BMP_ROM_FRAME_MAX
+                ));
+                return Ok(out);
+            }
+            let program = crate::asm::msx2_bmp_example_rom(&crate::asm::Msx2BmpExample {
+                data: &name,
+                palette: data.palette.as_ref().map(|(n, c)| (n.as_str(), *c)),
+                rom: "exemple.rom",
+                r0,
+                bytes_per_line: bpl as u16,
+                fill: 0x00,
+                width_bytes: wb as u8,
+                height: h as u8,
+                positions: &[(40, 8)],
+            });
+            out.files.push(OutputFile {
+                name: "exemple.asm".into(),
+                bytes: program.into_bytes(),
+            });
+            out.manifest.push(
+                "exemple.asm → exemple.rom : première frame en ligne 40, octet 8 ; fond à l'octet 0.".into(),
+            );
+        }
+        Ok(out)
     }
 }
 
@@ -3481,6 +3661,69 @@ mod tests {
         }
     }
 
+    /// Modes bitmap MSX2 : les données exportées se relisent par le décodeur
+    /// inverse ; palette pour le port &9A (sauf SCREEN 8).
+    #[test]
+    fn msx2_bitmap_roundtrip_and_palette() {
+        for (mode, ppb) in [
+            ("sw-screen5", 2u32),
+            ("sw-screen6", 4),
+            ("sw-screen7", 2),
+            ("sw-screen8", 1),
+        ] {
+            let mut p = project("msx2", mode);
+            let (_, m) = find_mode("msx2", mode).unwrap();
+            let size = p.sheets[0].sprites[0].size;
+            let f = p.frame_mut(SpriteRef::new(0, 0).anim(0).frame(0)).unwrap();
+            for q in size.rect().points() {
+                let v = if ppb == 1 {
+                    // Couleurs 3-3-2 exactes.
+                    let l3 = |v: i32| sprite_hardware::model::expand_level((v % 8) as u32, 3);
+                    Rgba8::rgb(
+                        l3(q.x),
+                        l3(q.y),
+                        sprite_hardware::model::expand_level((q.x % 4) as u32, 2),
+                    )
+                    .to_u32()
+                } else {
+                    ((q.x + 2 * q.y) as u32) % if ppb == 4 { 4 } else { 16 }
+                };
+                f.paint(q, Ink::Color(v), Transparency::Mask);
+                if (q.x * 3 + q.y) % 7 == 0 {
+                    f.paint(q, Ink::Erase, Transparency::Mask);
+                }
+            }
+            let files = run_export(&p, "msx2-bitmap", &ExportScope::Project).unwrap();
+            let data = files.iter().find(|f| f.name.ends_with(".m2b")).unwrap();
+            let frame = p.frame(SpriteRef::new(0, 0).anim(0).frame(0)).unwrap();
+            let per_frame = (size.width / ppb * size.height * 2) as usize;
+            let decoded =
+                msx2_bitmap::decode_frame(&data.bytes[..per_frame], size.width, size.height, ppb)
+                    .unwrap();
+            for (i, q) in size.rect().points().enumerate() {
+                let want = frame.is_opaque(q, m.transparency).then(|| {
+                    let v = frame.pixels.get(q).unwrap();
+                    if ppb == 1 {
+                        u32::from(msx2_bitmap::screen8_byte(Rgba8::from_u32(v)).unwrap())
+                    } else {
+                        v
+                    }
+                });
+                assert_eq!(decoded[i], want, "{mode} {q:?}");
+            }
+            let pal = files.iter().find(|f| f.name.ends_with(".pal"));
+            if ppb == 1 {
+                assert!(pal.is_none(), "SCREEN 8 sans palette");
+            } else {
+                let cc = ColorContext::for_sprite(m, &p, &p.sheets[0].sprites[0]);
+                assert_eq!(pal.unwrap().bytes, msx2_bitmap::encode_palette(&cc.codes));
+            }
+        }
+        let e = find_exporter("msx2-bitmap").unwrap();
+        assert!(!e.supports("msx2", "hw-sprite-m2"));
+        assert!(!e.supports("msx2plus", "sw-screen5"));
+    }
+
     /// Cartouche CPC Plus : une seule banque de 16 Ko. Une frame trop grande
     /// n'est pas tronquée en silence : pas de programme d'exemple, et le
     /// manifeste l'explique.
@@ -3704,6 +3947,10 @@ mod tests {
             ("cpc-plus", "sw-mode0", "cpc-asm", "exemple.cpr"),
             ("cpc-plus", "sw-mode1", "cpc-asm", "exemple.cpr"),
             ("cpc-plus", "sw-mode2", "cpc-asm", "exemple.cpr"),
+            ("msx2", "sw-screen5", "msx2-bitmap-asm", "exemple.rom"),
+            ("msx2", "sw-screen6", "msx2-bitmap-asm", "exemple.rom"),
+            ("msx2", "sw-screen7", "msx2-bitmap-asm", "exemple.rom"),
+            ("msx2", "sw-screen8", "msx2-bitmap-asm", "exemple.rom"),
             ("msx1", "hw-sprite", "msx1-rom", "exemple.rom"),
             ("msx2", "hw-sprite-m2", "msx2-rom", "exemple.rom"),
             ("sam-coupe", "sw-mode4", "sam-asm", "exemple.sbt"),

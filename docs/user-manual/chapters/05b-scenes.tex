@@ -38,7 +38,8 @@ modifications des sprites.
   \item[\ui{Zoom}] grossissement de l'aperçu, de 1 à 8 (2 par défaut).
   \item[\ui{Nom}] nom de la scène. La \ui{Taille} est affichée à côté : c'est
     l'écran du mode cible au moment de la création (256×192 pour le MSX1, le
-    TI-99/4A et le Spectrum, 256×212 pour le MSX2, 320×200 ou 160×200 pour le
+    TI-99/4A et le Spectrum, 256×212 pour le MSX2 (sprites matériels,
+    SCREEN~5 et~8), 512×212 en SCREEN~6 et~7, 320×200 ou 160×200 pour le
     C64, 160, 320 ou 640×200 pour le CPC, 640, 320 ou 160×200 pour les
     sprites du CPC Plus (selon l'agrandissement ×1, ×2, ×4), 160, 320 ou
     640×200 pour ses modes logiciels 0, 1 et 2, 320×256
@@ -75,12 +76,13 @@ La colonne de gauche liste les \textbf{placements}, un cadre par placement :
   \item \ui{Devant} et \ui{Derrière} : échangent le placement avec le précédent
     ou le suivant (priorité plus haute ou plus basse) ; \ui{Retirer} le
     supprime de la scène (le sprite lui-même n'est pas touché) ;
-  \item \ui{OU} (MSX2 seulement) : case à cocher qui combine le placement par
+  \item \ui{OU} (sprites matériels du MSX2 seulement) : case à cocher qui combine le placement par
     OU avec les sprites plus prioritaires qu'il recouvre (bit CC du V9938,
     section~\ref{sec:scene-ou}) ; son infobulle rappelle \enquote{Combiner
     par OU avec le sprite plus prioritaire (bit CC du V9938)}. Sur les autres
-    machines, la case n'apparaît que pour un placement resté marqué (projet
-    converti depuis le MSX2), afin de pouvoir retirer la marque.
+    machines et dans les modes bitmap du MSX2, la case n'apparaît que pour
+    un placement resté marqué (projet converti depuis les sprites du MSX2),
+    afin de pouvoir retirer la marque.
 \end{itemize}
 
 \begin{astuce}[Ordre = priorité]
@@ -188,7 +190,7 @@ Aucune limite par ligne n'est appliquée au C64 (ses 8 sprites peuvent partager
 une ligne), au CPC Plus (aucune limite documentée par la spécification de
 l'ASIC \cite{cpcplus-arnold}) ni à l'Amiga (les 8 canaux de sprites peuvent
 partager une ligne, simples ou attachés). Pour le CPC, les modes logiciels
-du CPC Plus, le SAM Coupé,
+du CPC Plus, les modes bitmap du MSX2 (SCREEN~5 à~8), le SAM Coupé,
 l'Atari ST/STE, les modes bitmap du TO8 et le PC moderne, qui n'ont pas de
 sprites matériels ni d'attributs, seules les références des placements sont
 vérifiées ; pour les Thomson en mode attributs s'y ajoutent l'alignement et

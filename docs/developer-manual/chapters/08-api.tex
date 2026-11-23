@@ -219,6 +219,27 @@ Points d'attention :
         39~exporteurs) : \code{CpcLinear} et \code{CpcAsm} acceptent
         désormais aussi \code{cpc-plus/sw-mode0..2}.
     \end{itemize}
+    Ajouts des modes bitmap du MSX2 (jalon~5, ADR-033,
+    section~\ref{sec:api-msx2-sw}) :
+    \begin{itemize}
+      \item \code{sprite\_hardware::profiles::msx2} :
+        \code{bitmap\_layout} ; \code{MODES} compte cinq modes
+        (\code{hw-sprite-m2}, \code{sw-screen5} à \code{sw-screen8}) ;
+        \code{profiles::planned::MSX2} ne contient plus que les modes à
+        motifs hérités du MSX1 ;
+      \item \code{sprite\_formats::native::msx2\_bitmap} (module nouveau) :
+        \code{encode\_frame}, \code{decode\_frame}, \code{encode\_palette},
+        \code{screen8\_byte}, \code{screen8\_color} ;
+      \item \code{sprite\_formats::asm} : \code{MSX2\_BMP\_DRAW},
+        \code{MSX2\_BMP\_ROM\_FRAME\_MAX}, \code{Msx2BmpExample},
+        \code{msx2\_bmp\_example\_rom} ;
+      \item \code{sprite\_formats::export} : \code{Msx2Bitmap},
+        \code{Msx2BitmapAsm} ; le registre compte désormais 41~exporteurs
+        (sortie de \code{sprite-cli exporters} du 23~novembre 2026), dont les
+        trois générateurs de code ;
+      \item côté \crate{sprite-verify} (binaire, donc API interne) :
+        \code{msxemu::openmsx\_raw\_double} et le module \code{msx2\_sw}.
+    \end{itemize}
     L'extrait du listing~\ref{lst:scene-api} (chapitre~\ref{chap:modele})
     montre la création, la validation et le rendu d'une scène.
 \end{itemize}
@@ -301,6 +322,110 @@ d'exemple sans passer par l'exporteur, remplir un \code{CpcPlusSwExample}
 appeler \code{cpcplus\_sw\_example\_cpr}, qui renvoie le source sjasmplus ;
 les fichiers qu'il inclut (\code{data}, \code{palette}) doivent se trouver
 dans le répertoire d'assemblage.
+
+\section{Modes bitmap du MSX2 (jalon~5)}
+\label{sec:api-msx2-sw}
+
+Un outil qui écrit lui-même des sprites pour SCREEN~5 à~8 dispose de trois
+briques (sections~\ref{sec:mat-msx2-sw}, \ref{sec:exp-msx2-sw}
+et~\ref{sec:asm-msx2-sw}) :
+
+\begin{itemize}
+  \item \code{sprite\_hardware::profiles::msx2::bitmap\_layout(mode\_id:
+    \&str) -> Option<(u32, u32, u8)>} : pixels par octet, octets par ligne
+    et valeur de R\#0, \code{None} hors des quatre modes bitmap ;
+  \item \code{sprite\_formats::native::msx2\_bitmap} :
+    \code{encode\_frame(frame: \&Frame, pixels\_per\_byte: u32, t:
+    Transparency) -> Result<Vec<u8>, FormatError>},
+    \code{decode\_frame(bytes: \&[u8], width: u32, height: u32,
+    pixels\_per\_byte: u32) -> Result<Vec<Option<u32>{}>, FormatError>},
+    \code{encode\_palette(codes: \&[HwColor]) -> Vec<u8>},
+    \code{screen8\_byte(c: Rgba8) -> Result<u8, FormatError>} et
+    \code{screen8\_color(byte: u8) -> Rgba8} ;
+  \item \code{sprite\_formats::asm} : la constante \code{MSX2\_BMP\_DRAW:
+    \&str} (source des deux routines), la structure
+    \code{Msx2BmpExample<'a>}, le générateur
+    \code{msx2\_bmp\_example\_rom(e: \&Msx2BmpExample<'\_>) -> String} et
+    la limite \code{MSX2\_BMP\_ROM\_FRAME\_MAX: usize} (15\,900).
+\end{itemize}
+
+L'extrait suivant a été compilé et exécuté hors dépôt contre le code
+courant (crate temporaire dépendant de \crate{sprite-core},
+\crate{sprite-hardware} et \crate{sprite-formats} par chemin,
+\code{CARGO\_TARGET\_DIR} partagé ; \code{cargo clippy -{}- -D warnings}
+sans remarque) ; il reprend le vecteur SCREEN~5 de
+\code{reference\_vectors}.
+
+\begin{lstlisting}[language=Rust,caption={[Sprite MSX2 en mode bitmap]Données
+  \code{msx2-bitmap} et adresse VRAM d'un sprite MSX2 en SCREEN~5 (extrait
+  vérifié par compilation et exécution hors dépôt).},label={lst:msx2-bitmap-api}]
+use sprite_core::{Frame, HwColor, Ink, Point, Rgba8, Size, Transparency};
+use sprite_formats::asm::{MSX2_BMP_ROM_FRAME_MAX, Msx2BmpExample, msx2_bmp_example_rom};
+use sprite_formats::find_exporter;
+use sprite_formats::native::msx2_bitmap::{decode_frame, encode_frame, encode_palette, screen8_byte};
+use sprite_hardware::profiles::msx2::bitmap_layout;
+
+/// Données `msx2-bitmap` d'une frame et adresse VRAM (page 0) de son coin
+/// supérieur gauche en (x, y) ; `None` hors des modes bitmap du MSX2 ou
+/// pour une frame non encodable.
+pub fn bitmap_sprite(mode: &str, frame: &Frame, x: u32, y: u32) -> Option<(Vec<u8>, u32)> {
+    let (pixels_per_byte, bytes_per_line, _r0) = bitmap_layout(mode)?;
+    let bytes = encode_frame(frame, pixels_per_byte, Transparency::Mask).ok()?;
+    Some((bytes, y * bytes_per_line + x / pixels_per_byte))
+}
+
+fn main() {
+    let mut f = Frame::new(Size::new(4, 1), 0).expect("taille valide");
+    f.ensure_mask();
+    for (x, v) in [Some(0xA), Some(3), None, Some(0xF)].into_iter().enumerate() {
+        let ink = v.map_or(Ink::Erase, Ink::Color);
+        f.paint(Point::new(x as i32, 0), ink, Transparency::Mask);
+    }
+    let (bytes, addr) = bitmap_sprite("sw-screen5", &f, 16, 40).expect("SCREEN 5");
+    assert_eq!(bytes, [0x00, 0xA3, 0xF0, 0x0F]);
+    assert_eq!(addr, 40 * 128 + 8);
+    let back = decode_frame(&bytes, 4, 1, 2).expect("longueur cohérente");
+    assert_eq!(back, [Some(0xA), Some(3), None, Some(0xF)]);
+    assert_eq!(bitmap_layout("sw-screen7"), Some((2, 256, 0x0A)));
+    assert_eq!(bitmap_sprite("hw-sprite-m2", &f, 0, 0), None);
+    assert_eq!(encode_palette(&[HwColor(7 << 6 | 2 << 3 | 5)]), [0x75, 0x02]);
+    assert_eq!(screen8_byte(Rgba8::rgb(0, 255, 0)).ok(), Some(0xE0));
+
+    let rom = msx2_bmp_example_rom(&Msx2BmpExample {
+        data: "sprite.m2b",
+        palette: Some(("sprite.pal", 16)),
+        rom: "demo.rom",
+        r0: 0x06,
+        bytes_per_line: 128,
+        fill: 0x00,
+        width_bytes: 2,
+        height: 1,
+        positions: &[(40, 8)],
+    });
+    assert!(rom.contains("ASSERT $ <= 0x8000"));
+    assert!(bytes.len() <= MSX2_BMP_ROM_FRAME_MAX);
+    let asm = find_exporter("msx2-bitmap-asm").expect("exporteur enregistré");
+    assert!(asm.supports("msx2", "sw-screen8"));
+    assert!(!asm.supports("msx2plus", "sw-screen5"));
+}
+\end{lstlisting}
+
+Les assertions passent. Le source renvoyé par \code{msx2\_bmp\_example\_rom}
+inclut \code{data} et \code{palette} par \code{INCBIN} : ces fichiers
+doivent se trouver dans le répertoire d'assemblage, et le source de la
+routine y est déjà recopié (pas d'\code{INCLUDE}).
+\code{status\_for("msx2", "sw-screen5")} vaut \code{EmulatorVerified} pour
+les deux exporteurs.
+
+Côté \crate{sprite-verify}, binaire et non bibliothèque, le module
+\code{msxemu} gagne \code{openmsx\_raw\_double(dir: \&Path, rom: \&str,
+machine: \&str, tag: \&str, secs: u32) -> Result<Image, String>} : comme
+\code{openmsx\_raw\_with} sans ROM système, mais la capture est faite par
+\code{screenshot -raw -doublesize} et doit mesurer 640×480 (une colonne par
+pixel des modes de 512~colonnes, deux par pixel des modes de 256, deux
+lignes par ligne). Les deux fonctions partagent désormais la fonction
+privée \code{openmsx\_capture(\dots, doublesize: bool)}. Seule la cible
+\code{msx2-sw} l'utilise (section~\ref{sec:verif-msx2-sw}).
 
 \section{Conversion par l'API}
 
@@ -457,7 +582,7 @@ d'erreur, préfixé \enquote{erreur :}).
   \code{new} & \code{--machine --mode [--size LxH] [--name] sortie} & \code{find\_mode}, \code{is\_editable}, \code{size\_rule.accepts} (taille refusée si non permise par le mode), \code{default\_palette}, \code{default\_fill}, \code{Project::new}, \code{save\_project} \\
   \code{info} & \code{projet} & \code{load\_project}, \code{Project::sprites}, \code{Project::scenes} (nom, taille, nombre de placements) \\
   \code{validate} & \code{projet} & \code{validate\_project}, \code{Location::describe} \\
-  \code{export} & \code{projet --format ID --out DIR [--sprite planche:index]} & \code{run\_export}, \code{write\_outputs} ; \code{ID} parmi les 39 exporteurs (liste : \code{sprite-cli exporters}), dont \code{zx-asm} et \code{code-c|code-rust|code-python} \\
+  \code{export} & \code{projet --format ID --out DIR [--sprite planche:index]} & \code{run\_export}, \code{write\_outputs} ; \code{ID} parmi les 41 exporteurs (liste : \code{sprite-cli exporters}), dont \code{zx-asm} et \code{code-c|code-rust|code-python} \\
   \code{convert} & \code{projet --machine --mode [--repair] sortie} & \code{convert\_project}, \code{save\_project} \\
   \code{import-png} & \code{png --machine --mode [--cell LxH] [--rebuild-palette] sortie} & \code{import\_png}, \code{validate\_project}, \code{save\_project} \\
   \code{matrix} & \code{[--format markdown|latex] [--output FICHIER]} & \code{matrix::markdown}, \code{matrix::latex} \\
@@ -509,7 +634,10 @@ exécutés dans un crate temporaire de même structure (sans
 \crate{sprite-render} ni \code{serde\_json}, inutiles ici), qui a aussi
 calculé les valeurs YJK, les statuts par machine et les palettes par défaut
 citées au chapitre~\ref{chap:materiel} ; les extraits des jalons
-précédents n'ont pas été recompilés à cette occasion. Les octets complets
+précédents n'ont pas été recompilés à cette occasion. L'extrait des modes
+bitmap du MSX2 (listing~\ref{lst:msx2-bitmap-api}) a été compilé et exécuté
+le même jour dans un crate de même structure (sans \crate{sprite-render} ni
+\code{serde\_json}), puis vérifié par \code{cargo clippy -{}- -D warnings}. Les octets complets
 des paires attachées Amiga cités au chapitre~\ref{chap:exports} ont été
 produits dans le même crate, dont voici le manifeste :
 

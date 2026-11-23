@@ -33,10 +33,12 @@
 //!
 //! - Z80 (sjasmplus) : [`CPC_DRAW_MASKED`] et [`cpc_example_program`] (CPC),
 //!   [`cpcplus_example_cpr`] (CPC Plus), [`msx1_example_rom`],
-//!   [`msx2_example_rom`], [`YJK_DRAW`] et [`yjk_example_rom`] (MSX2+ et
+//!   [`msx2_example_rom`], [`MSX2_BMP_DRAW`] et [`msx2_bmp_example_rom`]
+//!   (MSX2, SCREEN 5 à 8), [`YJK_DRAW`] et [`yjk_example_rom`] (MSX2+ et
 //!   turbo R, SCREEN 12), [`SAM_DRAW_MASKED`] et [`sam_example_sbt`] (SAM
 //!   MODE 4), [`SAM_MODE2_DRAW`] et [`sam_mode_example_sbt`] (SAM MODE 1 à
-//!   3), [`next_example_nex`] (Spectrum Next, `--zxnext`) ;
+//!   3), [`cpcplus_sw_example_cpr`] (CPC Plus, modes logiciels),
+//!   [`next_example_nex`] (Spectrum Next, `--zxnext`) ;
 //! - 68000 (vasm `vasmm68k_mot`) : [`ST_DRAW_MASKED`] et [`st_example_prg`]
 //!   (Atari ST/STE), [`falcon_planar_routine`], [`FALCON_TC_DRAW`] et
 //!   [`falcon_example_prg`] (Falcon 030, code 68000), [`AMIGA_DRAW_MASKED`]
@@ -2360,6 +2362,207 @@ regs:   db 0x0E, 0x80, 0x40, 0x81, 0x1F, 0x82, 0x08, 0x88, 0x80, 0x89, 0x08, 0x9
         f2 = e.fill[2],
         f3 = e.fill[3],
         routine = YJK_DRAW,
+        data = e.data,
+    )
+}
+
+/// Routines Z80 MSX2 (sjasmplus) pour les modes bitmap SCREEN 5 à 8 du
+/// V9938 (format `msx2-bitmap`) :
+///
+/// - **`msx2_vram_addr`** : `HL` = adresse VRAM (page 0, `< &10000`), `A` =
+///   `&00` (lecture) ou `&40` (écriture) ; écrit R#14 (`A16–A14`, A16 = 0 en page 0), puis les
+///   deux octets d'adresse sur le port `&99`. Détruit `AF`.
+/// - **`msx2_bmp_draw`** : `IX` = données d'une frame (masque, donnée, …),
+///   `B` = hauteur, `C` = largeur en octets (0 = 256), `HL` = adresse VRAM du
+///   coin supérieur gauche (`y × octets_par_ligne + x / pixels_par_octet`),
+///   `DE` = octets par ligne (128 en SCREEN 5 et 6, 256 en SCREEN 7 et 8).
+///   Pour chaque ligne : lecture de `C` octets de VRAM dans le tampon
+///   `msx2_bmp_buffer` (`C` octets de RAM que l'appelant définit par `EQU`),
+///   puis réécriture de `(tampon AND masque) OR donnée`. Détruit `AF`, `BC`,
+///   `HL`, `IX` ; conserve `DE`. Pile : 8 octets au plus.
+/// - **Prérequis** : interruptions masquées (accès aux ports du VDP), mode
+///   écran déjà programmé, page 0 affichée.
+/// - **Positionnement** : à l'octet près horizontalement (2 pixels en
+///   SCREEN 5 et 7, 4 en SCREEN 6, 1 en SCREEN 8), à la ligne près
+///   verticalement. Aucun découpage aux bords de l'écran.
+pub const MSX2_BMP_DRAW: &str = r#"; ---------------------------------------------------------------------------
+; msx2_bmp_draw : sprite masqué au format msx2-bitmap, MSX2 (V9938), SCREEN 5-8.
+;   CPU Z80, assembleur sjasmplus.
+;   Entrée : IX = données (masque, donnée, ...)   B = hauteur (lignes)
+;            C  = largeur en octets (0 = 256)      DE = octets par ligne
+;            HL = adresse VRAM du coin supérieur gauche (page 0)
+;   Tampon : msx2_bmp_buffer, C octets de RAM (EQU défini par l'appelant).
+;   VRAM : (VRAM AND masque) OR donnée.  Interruptions masquées.
+;   Détruit : AF, BC, HL, IX ; conserve DE.
+; ---------------------------------------------------------------------------
+msx2_bmp_draw:
+.ligne:
+        push bc
+        push hl
+        xor a                   ; adresse de lecture
+        call msx2_vram_addr
+        push de
+        ld de, msx2_bmp_buffer
+        ld b, c
+.lire:  in a, (0x98)            ; octet de VRAM (auto-incrément)
+        ld (de), a
+        inc de
+        djnz .lire
+        pop de
+        pop hl
+        push hl
+        ld a, 0x40              ; même adresse, en écriture
+        call msx2_vram_addr
+        push de
+        ld de, msx2_bmp_buffer
+        ld b, c
+.ecrire:
+        ld a, (de)
+        and (ix+0)              ; masque : 1 = conserver la VRAM
+        or (ix+1)               ; donnée codée comme la VRAM du mode
+        out (0x98), a
+        inc de
+        inc ix
+        inc ix
+        djnz .ecrire
+        pop de
+        pop hl
+        add hl, de              ; ligne suivante
+        pop bc
+        djnz .ligne
+        ret
+
+; msx2_vram_addr : HL = adresse VRAM (page 0), A = &00 lecture / &40 écriture.
+;   R#14 = A16-A14, puis A7-A0 et A13-A8 (+ bit d'écriture) sur le port &99.
+;   Détruit AF.
+msx2_vram_addr:
+        push bc
+        ld b, a
+        ld a, h                 ; R#14 = H >> 6
+        rlca
+        rlca
+        and 3
+        out (0x99), a
+        ld a, 0x8E
+        out (0x99), a
+        ld a, l
+        out (0x99), a
+        ld a, h
+        and 0x3F
+        or b
+        out (0x99), a
+        pop bc
+        ret
+"#;
+
+/// Taille maximale (octets, masque compris) de la frame qu'accepte
+/// [`msx2_bmp_example_rom`] : la cartouche est une ROM de 16 Ko en `&4000`
+/// ; le code, les registres et la palette occupent moins de 400 octets.
+pub const MSX2_BMP_ROM_FRAME_MAX: usize = 15_900;
+
+/// Paramètres de la cartouche d'exemple des modes bitmap du MSX2.
+#[derive(Debug, Clone)]
+pub struct Msx2BmpExample<'a> {
+    /// Fichier `msx2-bitmap` masqué ; seule la première frame
+    /// (`width_bytes × height × 2` octets) est incluse et affichée.
+    pub data: &'a str,
+    /// Fichier palette (`.pal`, 2 octets par entrée) et nombre d'entrées ;
+    /// `None` en SCREEN 8.
+    pub palette: Option<(&'a str, u8)>,
+    /// Cartouche produite (`.rom`).
+    pub rom: &'a str,
+    /// Valeur de R#0 (mode : `&06`, `&08`, `&0A`, `&0E`).
+    pub r0: u8,
+    /// Octets par ligne de VRAM (128 ou 256).
+    pub bytes_per_line: u16,
+    /// Octet de remplissage du fond.
+    pub fill: u8,
+    /// Largeur du sprite en octets (1–255 ; 0 = 256).
+    pub width_bytes: u8,
+    /// Hauteur en lignes.
+    pub height: u8,
+    /// Positions (ligne, colonne d'octet).
+    pub positions: &'a [(u8, u8)],
+}
+
+/// Cartouche d'exemple MSX2 pour les modes bitmap (`.rom` de 16 Ko en
+/// `&4000`, en-tête « AB », sjasmplus) : registres du VDP (R#0 = mode, R#1 =
+/// `&40` affichage actif sans interruption, R#2 = `&1F` page 0, R#7 = `&00`,
+/// R#8 = `&2A` : couleur 0 opaque (TP), sprites désactivés (SPD), VRAM 64 K
+/// et plus ; R#9 = `&80` : 212 lignes), palette par le port `&9A` (R#16 =
+/// 0), fond rempli de `fill`, puis [`MSX2_BMP_DRAW`] aux positions
+/// demandées, et boucle. Interruptions masquées ; tampon de ligne en
+/// `&E000` (RAM de la page 3). Un `ASSERT` refuse une cartouche de plus de
+/// 16 Ko.
+pub fn msx2_bmp_example_rom(e: &Msx2BmpExample<'_>) -> String {
+    let frame_len =
+        2 * (if e.width_bytes == 0 {
+            256
+        } else {
+            e.width_bytes as u32
+        }) * e.height as u32;
+    let mut calls = String::new();
+    for &(y, xb) in e.positions {
+        let addr = y as u32 * e.bytes_per_line as u32 + xb as u32;
+        calls.push_str(&format!(
+            "        ld hl, 0x{addr:04X}             ; ligne {y}, octet {xb}\n        ld de, {}\n        ld ix, sprite\n        ld b, {}\n        ld c, {}\n        call msx2_bmp_draw\n",
+            e.bytes_per_line, e.height, e.width_bytes
+        ));
+    }
+    let (palette_code, palette_data) = match e.palette {
+        Some((file, n)) => (
+            format!(
+                "        xor a                   ; R#16 = 0 : palette à partir de l'entrée 0\n        out (0x99), a\n        ld a, 0x90\n        out (0x99), a\n        ld hl, palette\n        ld b, {}\n.pal:   ld a, (hl)\n        out (0x9A), a\n        inc hl\n        djnz .pal\n",
+                2 * n as u16
+            ),
+            format!("palette:\n        INCBIN \"{file}\", 0, {}\n", 2 * n as u16),
+        ),
+        None => (String::new(), String::new()),
+    };
+    let fill_count = 212 * e.bytes_per_line as u32;
+    format!(
+        r#"; Cartouche MSX2 (mode bitmap) d'exemple générée par l'éditeur de sprites rétro.
+; CPU Z80, assembleur sjasmplus ; VDP V9938.
+; Assemblage : sjasmplus <ce fichier>.asm  -> {rom}
+        OUTPUT "{rom}"
+msx2_bmp_buffer EQU 0xE000      ; tampon d'une ligne (RAM de la page 3)
+        ORG 0x4000
+        db "AB"
+        dw start
+        dw 0, 0, 0, 0, 0, 0
+start:  di
+        ld hl, regs             ; registres du VDP (valeur, &80 + numéro)
+.reg:   ld a, (hl)
+        cp 0xFF
+        jr z, .regs_ok
+        out (0x99), a
+        inc hl
+        ld a, (hl)
+        out (0x99), a
+        inc hl
+        jr .reg
+.regs_ok:
+{palette_code}        ld hl, 0                ; fond : VRAM 0 en écriture
+        ld a, 0x40
+        call msx2_vram_addr
+        ld bc, {fill_count}
+.fond:  ld a, 0x{fill:02X}
+        out (0x98), a
+        dec bc
+        ld a, b
+        or c
+        jr nz, .fond
+{calls}fin:    jr fin
+regs:   db 0x{r0:02X}, 0x80, 0x40, 0x81, 0x1F, 0x82, 0x00, 0x87, 0x2A, 0x88, 0x80, 0x89, 0xFF
+{routine}{palette_data}sprite:
+        INCBIN "{data}", 0, {frame_len}
+        ASSERT $ <= 0x8000      ; cartouche de 16 Ko
+        ds 0x8000 - $, 0xFF
+"#,
+        rom = e.rom,
+        r0 = e.r0,
+        fill = e.fill,
+        routine = MSX2_BMP_DRAW,
         data = e.data,
     )
 }

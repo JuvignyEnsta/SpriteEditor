@@ -45,11 +45,12 @@ pub const CPC_PLUS: &[PlannedMode] = &[p(
     "Les modes 0, 1, 2 à 200 lignes sont éditables ; 256 lignes = écran étendu par reprogrammation du CRTC, non standard.",
 )];
 
-/// MSX2 : modes logiciels.
+/// MSX2 : les modes bitmap SCREEN 5 à 8 sont éditables depuis le jalon 5 ;
+/// reste le mode SCREEN 2 hérité du MSX1 (voir [`MSX1`]).
 pub const MSX2: &[PlannedMode] = &[p(
-    "Logiciel (SCREEN 5–8)",
+    "Logiciel SCREEN 2 à 4 (modes du MSX1)",
     "MSX1 + 256×212 16c, 512×212 4c, 512×212 16c, 256×212 256c ; palette 512.",
-    "",
+    "SCREEN 5–8 éditables ; les modes à motifs hérités du MSX1 restent prévus.",
 )];
 
 /// Amiga OCS/ECS : modes encore prévus (sprites simples et attachés et

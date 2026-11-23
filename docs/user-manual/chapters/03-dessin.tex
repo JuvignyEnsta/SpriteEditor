@@ -44,14 +44,20 @@ Toutes ces opérations sont annulables (\kbd{Ctrl+Z}).
 \section{Choisir les couleurs}
 \label{sec:couleurs}
 
-\subsection{Modes directs (PC RGBA, RGB 24 bits, RGB 16 bits)}
+\subsection{Modes directs (PC RGBA, RGB 24 bits, RGB 16 bits, SCREEN~8 du MSX2\ldots)}
 
 La section \ui{Couleurs} montre deux sélecteurs, \ui{Gauche} et \ui{Droite},
 qui ouvrent un nuancier ; le bouton \ui{transparent} à côté de chacun donne
 l'encre transparente. En RGBA, le nuancier propose aussi l'opacité. La couleur
 choisie est \textbf{arrondie à la profondeur du mode} (message \enquote{Les
 couleurs choisies sont arrondies à la profondeur du mode.}) : en RGB 16 bits,
-seules les valeurs représentables en 5-6-5 sont produites.
+seules les valeurs représentables en 5-6-5 sont produites. En
+\textbf{SCREEN~8 du MSX2} (couleur directe 3-3-2, section~\ref{sec:msx2-sw}),
+le nuancier propose toutes les couleurs, mais la couleur retenue n'a que
+8~niveaux de rouge et de vert et \textbf{4~niveaux de bleu} (0, 85, 170,
+255) : deux bleus proches choisis au nuancier donnent souvent la même
+encre. La fenêtre \menu{Machine}{Informations sur le mode} affiche
+\enquote{directes 3-3-2}.
 
 \subsection{Modes indexés}
 
@@ -116,8 +122,8 @@ de l'Atari Falcon en 256 couleurs (262\,144 couleurs, 6~bits par composante :
 chaque composante est arrondie au niveau 6~bits le plus proche). L'infobulle
 des pastilles donne alors le code \texttt{\$\ldots} de la couleur (par
 exemple $R \times 4096 + V \times 64 + B$ en VGA, chapitre~\ref{chap:tuto-jalon5}).
-Les modes en \textbf{couleur directe} (PC RGB, MSX2+ en SCREEN~12, Falcon en
-couleur vraie) n'ont pas de palette du tout : la section \ui{Couleurs}
+Les modes en \textbf{couleur directe} (PC RGB, MSX2 en SCREEN~8, MSX2+ en
+SCREEN~12, Falcon en couleur vraie) n'ont pas de palette du tout : la section \ui{Couleurs}
 propose deux sélecteurs, \ui{Gauche} et \ui{Droite}, et arrondit la
 couleur choisie à la profondeur du mode. Si l'écran est trop petit, le contenu
 des fenêtres de dialogue défile et les boutons restent accessibles.
@@ -135,7 +141,7 @@ des fenêtres de dialogue défile et les boutons restent accessibles.
 \end{itemize}
 
 En palette \textbf{libre} (CPC, modes logiciels du CPC Plus, PC indexé, PC
-VGA, MSX2, SAM Coupé, Atari
+VGA, MSX2 en sprites et en SCREEN~5 à~7, SAM Coupé, Atari
 ST, STE et Falcon, Amiga en modes logiciels, Archimedes en modes 9 et 12,
 Spectrum Next, TO8, TO9), les boutons \ui{+ entrée} et
 \ui{− dernière} ajoutent une entrée (blanche) ou retirent la dernière, dans

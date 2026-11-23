@@ -83,6 +83,10 @@ TI-99/4A [ti99] — export natif testé
     hw-sprite        Sprite matériel monochrome 8×8 / 16×16                  export natif testé
 MSX2 [msx2] — export natif testé
     hw-sprite-m2     Sprite matériel mode 2 (une couleur par ligne)          export natif testé
+    sw-screen5       Logiciel, SCREEN 5 (256×212, 16 couleurs parmi 512)     export natif testé
+    sw-screen6       Logiciel, SCREEN 6 (512×212, 4 couleurs parmi 512)      export natif testé
+    sw-screen7       Logiciel, SCREEN 7 (512×212, 16 couleurs parmi 512)     export natif testé
+    sw-screen8       Logiciel, SCREEN 8 (256×212, 256 couleurs fixes)        export natif testé
 MSX2+ [msx2plus] — export natif testé
     sw-yjk           Logiciel, SCREEN 12 (256×212, YJK, 19 268 couleurs)     export natif testé
 MSX turbo R [msx-turbo-r] — export natif testé
@@ -159,6 +163,8 @@ msx1-patterns  TMS9918 (MSX1, TI-99/4A) : motifs de sprites (table des générat
 msx1-rom       MSX1 : cartouche d'exemple (.rom, sjasmplus) affichant les sprites validé par émulateur
 msx2-sprites   MSX2 : sprites mode 2 (motifs, couleurs par ligne, palette V9938) validé par émulateur
 msx2-rom       MSX2 : cartouche d'exemple (.rom, sjasmplus) affichant les sprites en mode 2 validé par émulateur
+msx2-bitmap    MSX2 : sprite logiciel masqué en mode bitmap (SCREEN 5 à 8) et palette validé par émulateur
+msx2-bitmap-asm MSX2 : routine Z80 d'affichage masqué en mode bitmap (sjasmplus) + cartouche d'exemple validé par émulateur
 cpcplus-asic   CPC Plus : sprites ASIC (256 octets) et palette des sprites  validé par émulateur
 cpcplus-cpr    CPC Plus : cartouche d'exemple (.cpr, sjasmplus) affichant le sprite ASIC 0 validé par émulateur
 amiga-sprite   Amiga OCS : structures de sprites DMA (mots de contrôle + données) validé par émulateur
@@ -199,6 +205,23 @@ $ sprite-cli exporters balle.rsprite
 png-atlas      Planche PNG + métadonnées TXT/JSON                           générique
 cpc-linear     Amstrad CPC et CPC Plus : octets écran linéaires (+ masque) et palette validé par émulateur
 cpc-asm        Amstrad CPC et CPC Plus : routine Z80 d'affichage masqué (sjasmplus) + données + exemple validé par émulateur
+code-c         Code C/C++ : données natives + fonction d'accès (en-tête .h) validé par tests (vecteurs)
+code-rust      Code Rust : données natives + fonction d'accès (module .rs)  validé par tests (vecteurs)
+code-python    Code Python : données natives + fonction d'accès (module .py) validé par tests (vecteurs)
+\end{lstlisting}
+
+De même, le MSX2 a deux familles de modes : \id{msx2-sprites} et
+\id{msx2-rom} pour les sprites matériels (\id{hw-sprite-m2}),
+\id{msx2-bitmap} et \id{msx2-bitmap-asm} pour les modes bitmap SCREEN~5
+à~8 (section~\ref{sec:sauv-msx2-sw}). Sortie réelle pour un projet en
+SCREEN~5 :
+\begin{lstlisting}
+$ sprite-cli new --machine msx2 --mode sw-screen5 --name balle s5.rsprite
+projet créé : s5.rsprite
+$ sprite-cli exporters s5.rsprite
+png-atlas      Planche PNG + métadonnées TXT/JSON                           générique
+msx2-bitmap    MSX2 : sprite logiciel masqué en mode bitmap (SCREEN 5 à 8) et palette validé par émulateur
+msx2-bitmap-asm MSX2 : routine Z80 d'affichage masqué en mode bitmap (sjasmplus) + cartouche d'exemple validé par émulateur
 code-c         Code C/C++ : données natives + fonction d'accès (en-tête .h) validé par tests (vecteurs)
 code-rust      Code Rust : données natives + fonction d'accès (module .rs)  validé par tests (vecteurs)
 code-python    Code Python : données natives + fonction d'accès (module .py) validé par tests (vecteurs)

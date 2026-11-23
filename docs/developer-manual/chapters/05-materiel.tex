@@ -203,8 +203,9 @@ l'Amiga AGA et Atari Falcon~030 \code{atari-falcon} en fin de tableau ; il
 ajoute aussi des modes aux machines \code{sam-coupe} (MODE~1 à~3),
 \code{amiga-ocs} et \code{amiga-aga} (modes logiciels en bitplans) et
 \code{cpc-plus} (modes logiciels 0, 1 et~2, placés après les trois modes
-de sprites ASIC). Le
-tableau compte désormais \textbf{24~machines et 57~modes} (décompte de
+de sprites ASIC) et \code{msx2} (modes bitmap SCREEN~5 à~8, placés après
+le mode de sprites matériels). Le
+tableau compte désormais \textbf{24~machines et 61~modes} (décompte de
 \code{sprite-cli profiles} du 23~novembre 2026), le mode
 \code{sw-yjk} étant compté pour le MSX2+ et pour le turbo~R
 (tableau~\ref{tab:modes-j5}) ;
@@ -291,7 +292,7 @@ machine prévue est donc rejeté par le validateur avec
   \caption[Modes implémentés au jalon~5]{Modes implémentés au jalon~5
     (\fichier{profiles/vga.rs}, \fichier{thomson.rs}, \fichier{atari.rs},
     \fichier{sam.rs}, \fichier{archimedes.rs}, \fichier{msx2plus.rs},
-    \fichier{amiga.rs}, \fichier{cpcplus.rs} ;
+    \fichier{amiga.rs}, \fichier{cpcplus.rs}, \fichier{msx2.rs} ;
     \code{falcon} = \code{atari-falcon}, \code{arc} = \code{archimedes},
     \code{th-to9} = \code{thomson-to9}, \code{aga} = \code{amiga-aga}). Tous
     sont des sprites \emph{logiciels} (\code{SpriteKind::Software},
@@ -319,6 +320,10 @@ machine prévue est donc rejeté par le validateur avec
     \code{cpc-plus/sw-mode0} & 16 \code{Free} / 4096 & \code{Mask} & \code{Aligned} 2, 160×200 & pixel 2:1 ; grille 2×8 ; octets du CPC, encres de l'ASIC \\
     \code{cpc-plus/sw-mode1} & 4 \code{Free} / 4096 & \code{Mask} & \code{Aligned} 4, 320×200 & grille 4×8 ; idem \\
     \code{cpc-plus/sw-mode2} & 2 \code{Free} / 4096 & \code{Mask} & \code{Aligned} 8, 640×200 & pixel 1:2 ; grille 8×8 ; idem \\
+    \code{msx2/sw-screen5} & 16 \code{Free} / 512 & \code{Mask} & \code{Aligned} 2, 256×212 & Graphic~4 ; grille 2×8 ; 128 octets par ligne \\
+    \code{msx2/sw-screen6} & 4 \code{Free} / 512 & \code{Mask} & \code{Aligned} 4, 512×212 & Graphic~5 ; pixel 1:2 ; grille 4×8 ; 128 octets par ligne \\
+    \code{msx2/sw-screen7} & 16 \code{Free} / 512 & \code{Mask} & \code{Aligned} 2, 512×212 & Graphic~6 ; pixel 1:2 ; grille 2×8 ; 256 octets par ligne \\
+    \code{msx2/sw-screen8} & direct 3-3-2 & \code{Mask} & \code{Any} 256×212 & Graphic~7 ; octet \texttt{GGGRRRBB} ; grille 8×8 \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -693,8 +698,8 @@ dans \fichier{verification.md} et appliquée dans le profil et l'encodeur.
 \subsection{Vue d'ensemble des ajouts du jalon~5}
 \label{sec:mat-j5}
 
-Le jalon~5 ajoute six machines au catalogue et des modes à quatre machines
-existantes (SAM Coupé, Amiga OCS/ECS et AGA, CPC Plus), tous en sprites
+Le jalon~5 ajoute six machines au catalogue et des modes à cinq machines
+existantes (SAM Coupé, Amiga OCS/ECS et AGA, CPC Plus, MSX2), tous en sprites
 \emph{logiciels} masqués
 (tableau~\ref{tab:modes-j5}). Deux règles seulement n'étaient pas
 exprimables avec les types existants et ont reçu une variante de
@@ -707,7 +712,10 @@ palette fixe calculée, bitplans) se décrit avec les variantes existantes de
 les modes d'une autre : le TO9 (premier mode du TO8) et le MSX turbo~R (modes
 du MSX2+, avec un statut d'export propre, ADR-031) ; les modes logiciels du
 CPC Plus, eux, ont leurs propres \code{ModeProfile} mais réutilisent la
-géométrie, le codage des octets et les exporteurs du CPC (ADR-032). La
+géométrie, le codage des octets et les exporteurs du CPC (ADR-032). Les
+modes bitmap du MSX2 (SCREEN~5 à~8, ADR-033) n'ajoutent aucune variante :
+SCREEN~5 à~7 sont indexés, SCREEN~8 se décrit en \code{ColorModel::Direct}
+3-3-2 comme la couleur vraie du Falcon. La
 figure~\ref{fig:jalon5-classes} rassemble les éléments publics ajoutés et
 leurs liens avec \crate{sprite-formats}.
 
@@ -718,7 +726,7 @@ leurs liens avec \crate{sprite-formats}.
     ajoutés au jalon~5 dans le modèle et le moteur de profils
     (\fichier{model.rs}, \fichier{validate.rs}, \fichier{repair.rs},
     \fichier{yjk.rs}, \fichier{catalog.rs},
-    \fichier{profiles/\{vga,thomson,atari,sam,archimedes,msx2plus,amiga,cpcplus\}.rs})
+    \fichier{profiles/\{vga,thomson,atari,sam,archimedes,msx2plus,amiga,cpcplus,msx2\}.rs})
     et leurs liens avec \crate{sprite-formats} (\fichier{native/msx2plus.rs},
     \fichier{export.rs}).}
   \label{fig:jalon5-classes}
@@ -1207,6 +1215,95 @@ CPC Plus.
 que \enquote{Overscan (CRTC reprogrammé)}, comme \code{planned::CPC}
 (256~lignes par reprogrammation du CRTC, non standard). Vérification dans
 cpcec \code{-m3} : section~\ref{sec:verify-cpc}.
+
+\subsection{MSX2 : modes bitmap SCREEN~5 à~8 (jalon~5)}
+\label{sec:mat-msx2-sw}
+
+Le V9938 du MSX2 a quatre modes bitmap, appelés SCREEN~5 à~8 par le BASIC
+et Graphic~4 à~7 par la fiche technique (référence \code{[v9938-bitmap]}
+\cite{grauw-v9938,msx2-th}, ADR-033). L'écran y est une simple suite de
+lignes en VRAM : aucun attribut, aucun bloc, aucun sprite matériel n'est
+nécessaire. \fichier{profiles/msx2.rs} les ajoute à \code{msx2::MODES},
+après \code{hw-sprite-m2} (qui reste le premier mode), en sprites
+\emph{logiciels} masqués (tableau~\ref{tab:msx2-bitmap-modes}).
+
+\begin{table}[htbp]
+  \centering
+  \caption[Modes bitmap du MSX2]{Modes bitmap du MSX2
+    (\fichier{profiles/msx2.rs} ; \code{bitmap\_layout} donne les trois
+    dernières colonnes).}
+  \label{tab:msx2-bitmap-modes}
+  \footnotesize
+  \begin{tabularx}{\linewidth}{@{}lllXlll@{}}
+    \toprule
+    Mode & VDP & Écran & Couleurs & Pixels/octet & Octets/ligne & R\#0 \\
+    \midrule
+    \code{sw-screen5} & Graphic~4 & 256×212 & 16 parmi 512 (\code{Indexed}) & 2 & 128 & \hex{\&06} \\
+    \code{sw-screen6} & Graphic~5 & 512×212 & 4 parmi 512 (\code{Indexed}) & 4 & 128 & \hex{\&08} \\
+    \code{sw-screen7} & Graphic~6 & 512×212 & 16 parmi 512 (\code{Indexed}) & 2 & 256 & \hex{\&0A} \\
+    \code{sw-screen8} & Graphic~7 & 256×212 & 256 fixes (\code{Direct} 3-3-2) & 1 & 256 & \hex{\&0E} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{SCREEN~5, 6 et~7.} La constante privée \code{RGB333} =
+\code{PhysicalPalette::Rgb \{3, 3, 3\}} (codes \code{r <{}< 6 | g <{}< 3 |
+b}, comme les sprites du mode~2) et la \code{const fn} privée
+\code{bitmap\_mode(id, name, screen\_width, inks, pixels\_per\_byte, notes)}
+produisent les trois modes indexés : \code{SpriteKind::Software}, écran de
+\code{screen\_width}×212, \code{ColorModel::Indexed \{physical: RGB333,
+max\_entries: inks, rule: PaletteRule::Free\}}, \code{Transparency::Mask}
+(aucun index transparent : la couleur~0 est une couleur comme les autres),
+\code{SizeRule::Aligned \{width\_multiple: pixels\_per\_byte, max: écran\}},
+grille \code{pixels\_per\_byte}×8, aucune contrainte, \code{limits: None},
+niveau \code{NativeExport} et \code{references: ["v9938-bitmap",
+"v9938"]}. Le constructeur déduit deux choses de la largeur : une largeur
+de 512 donne \code{PixelAspect::TALL} (1:2, 512~colonnes sur la largeur de
+l'écran) et une taille par défaut de 32×16, une largeur de 256 un pixel
+carré et 16×16. La palette par défaut est \code{msx2::DEFAULT\_PALETTE},
+palette du V9938 au démarrage déjà utilisée par les sprites (SCREEN~6 n'en
+prend que les quatre premières entrées, \code{split\_at(4)}) ; comme pour
+le CPC Plus, ce n'est qu'un point de départ, toutes les entrées étant libres.
+
+\paragraph{SCREEN~8.} Graphic~7 n'a pas de palette : chaque octet de VRAM
+\emph{est} une couleur \texttt{GGGRRRBB} (vert et rouge sur 3~bits, bleu
+sur~2). Le mode \code{sw-screen8} est donc écrit à la main en
+\code{ColorModel::Direct \{r\_bits: 3, g\_bits: 3, b\_bits: 2, alpha:
+false\}}, avec \code{Transparency::Mask}, \code{SizeRule::Any \{max:
+256×212\}} (un pixel par octet, aucun alignement), taille par défaut
+16×16, grille 8×8 et \code{default\_palette: \&[]}. ADR-033 justifie ce
+choix comme ADR-029 pour le YJK : le dessin garde des couleurs RGB
+éditables, la validation habituelle du mode direct refuse
+(\code{frame.quantization}) une composante qui n'est pas un niveau exact
+3-3-2, et l'encodeur (\code{screen8\_byte}, section~\ref{sec:exp-msx2-sw})
+refuse de même une couleur non représentable. Les niveaux d'affichage
+viennent de \code{expand\_level} (niveau~3 sur~7 → 109) ; openMSX les
+convertit de façon non linéaire (niveau~3 → 118) : l'aperçu de l'éditeur
+est une approximation, l'octet écrit est exact (\fichier{verification.md},
+ligne \enquote{Niveaux affichés}, confiance moyenne pour l'affichage).
+
+\paragraph{\code{bitmap\_layout}.} La fonction publique
+\code{profiles::msx2::bitmap\_layout(mode\_id: \&str) -> Option<(u32, u32,
+u8)>} renvoie la géométrie VRAM d'un mode bitmap : pixels par octet, octets
+par ligne et valeur du registre R\#0, qui porte les bits M5--M3 du mode
+(tableau~\ref{tab:msx2-bitmap-modes}) ; \code{None} pour tout autre
+identifiant, \code{hw-sprite-m2} compris. C'est la seule source de ces
+valeurs : les deux exporteurs s'en servent pour \code{supports} et pour
+l'adresse VRAM, la cartouche pour R\#0, \crate{sprite-verify} pour son
+modèle de la VRAM. L'adresse d'un octet en page~0 vaut $y \times
+\mathit{octets\_par\_ligne} + x / \mathit{pixels\_par\_octet}$ ; la page~0
+la plus grande (212 × 256 octets) s'arrête avant \hex{\&D400}, si bien que
+le bit A16 reste nul. En SCREEN~7 et~8, l'entrelacement des deux banques de
+64~Kio est interne au VDP : l'adresse vue par le CPU reste linéaire
+(\fichier{verification.md}, ligne \enquote{VRAM}). Ces deux modes exigent
+les 128~Kio de VRAM (notes des profils).
+
+\code{planned::MSX2} ne contient plus les modes bitmap : sa seule entrée
+s'intitule désormais \enquote{Logiciel SCREEN 2 à 4 (modes du MSX1)}, avec
+la remarque \enquote{SCREEN 5–8 éditables ; les modes à motifs hérités du
+MSX1 restent prévus}. Les modes bitmap du V9958 (MSX2+, turbo~R), qui
+existent aussi, ne sont pas ouverts sur ces machines. Vérification dans
+openMSX : section~\ref{sec:verif-msx2-sw}.
 
 \section{Résolution des couleurs : \code{ColorContext}}
 \label{sec:colorcontext}
@@ -1720,8 +1817,8 @@ celles du champ \code{references} des profils (exception : la machine
 \code{msx-turbo-r} réutilise les modes du MSX2+, dont le champ cite
 \code{msx2plus-yjk} ; la clé \code{[msx-turbo-r]} n'existe que dans
 \fichier{verification.md}). Date de la passe de
-vérification : 22 novembre 2026 (23 novembre pour le turbo~R et les modes
-logiciels du CPC Plus) ; méthode :
+vérification : 22 novembre 2026 (23 novembre pour le turbo~R, les modes
+logiciels du CPC Plus et les modes bitmap du MSX2) ; méthode :
 recherche documentaire puis tests de
 conformité. La section \enquote{Vérifications en émulateur (jalons 2 à 4)} du
 même fichier, qui couvre aussi le jalon~5 malgré son titre, consigne les
@@ -1776,6 +1873,7 @@ Falcon), CSpect, dcmoto, Oricutron et, au jalon~5, DOSBox et MAME ;
     \code{msx-turbo-r} & configurations d'openMSX~19.1 \cite{openmsx} (\fichier{Panasonic\_FS-A1ST.xml}, \fichier{Panasonic\_FS-A1GT.xml} : V9958, 128~Kio) ; accès au VDP depuis le R800 : \emph{hypothèse} non vérifiée \\
     \code{amiga-planar} & Amiga Hardware Reference Manual \cite{amiga-hrm} (Playfield, Copper), spécification AA \cite{aga-spec}, EA IFF~85 et ILBM \cite{amiga-ilbm} ; vérifié dans FS-UAE~3.0.3 \cite{fsuae}, IFF relu par \code{ilbmtoppm} (Netpbm) \cite{amiga-netpbm} \\
     \code{cpc-asic} (logiciel) & Arnold V Specs Revised \cite{arnold-v} (registres de couleur \hex{\&6400--\&643F}) et sources du CPC \cite{cpcwiki-display,cpcwiki-palette} pour l'écran ; vérifié dans cpcec \cite{cpcec} \code{-m3} avec des encres hors des 27~couleurs du CPC \\
+    \code{v9938-bitmap} & V9938 Technical Data Book \cite{grauw-v9938} (registres de mode, accès à la VRAM par R\#14 et le port \hex{\&99}, palette), MSX2 Technical Handbook \cite{msx2-th} (chapitre~4) ; vérifié dans openMSX~19.1 \cite{openmsx} (C-BIOS MSX2, capture brute double) ; niveaux affichés par openMSX non linéaires, confiance moyenne pour l'aperçu seulement \\
   \bottomrule
 \end{longtable}
 }
@@ -1791,8 +1889,9 @@ des autres machines du jalon~5 (\code{planned::VGA} : mode~12h, mode~X ;
 \code{planned::TO9} : bitmap~4 et~16 ; \code{planned::ATARI\_FALCON} :
 autres résolutions ; \code{planned::ARCHIMEDES} : mode~15 et palette
 modifiée, modes 640×512), les
-modes encore prévus des machines du jalon~2 (\code{planned::MSX2} : modes
-logiciels SCREEN~5 à~8 ; \code{planned::CPC\_PLUS} ne contient plus, depuis
+modes encore prévus des machines du jalon~2 (\code{planned::MSX2} ne
+contient plus, depuis le jalon~5, que les modes à motifs SCREEN~2 à~4
+hérités du MSX1, SCREEN~5 à~8 étant éditables ; \code{planned::CPC\_PLUS} ne contient plus, depuis
 le jalon~5, que l'overscan, les modes logiciels 0, 1 et~2 étant éditables ;
 \code{planned::AMIGA\_OCS} ne contient plus, depuis
 le jalon~5, que EHB/HAM6 et la routine blitter, l'entrelacé et les modes à

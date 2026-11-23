@@ -1,0 +1,61 @@
+% MSX2 (V9938), modes bitmap SCREEN 5 à 8 : octet VRAM de chaque mode,
+% octets de palette et format msx2-bitmap (masque puis donnée par octet VRAM).
+% Sources : crates/sprite-formats/src/native/msx2_bitmap.rs (encode_frame,
+% encode_palette, screen8_byte ; test reference_vectors : SCREEN 5
+% 00 A3 F0 0F, SCREEN 6 30 4B, SCREEN 8 00 1C FF 00 00 03, palette (7, 2, 5)
+% -> 75 02) et crates/sprite-hardware/src/profiles/msx2.rs (bitmap_layout).
+\begin{tikzpicture}[
+    bit/.style={draw, minimum width=0.8cm, minimum height=0.55cm, font=\scriptsize\ttfamily, inner sep=0pt},
+    hdr/.style={font=\tiny\ttfamily, minimum width=0.8cm},
+    ttl/.style={font=\footnotesize\bfseries, anchor=east, align=right},
+    txt/.style={font=\scriptsize, anchor=west, align=left, text width=#1},
+    txt/.default=7.0cm,
+    byte/.style={draw, minimum width=0.9cm, minimum height=0.55cm, font=\scriptsize\ttfamily, inner sep=0pt}]
+  % Numéros de bits
+  \foreach \b [count=\i from 0] in {7,6,5,4,3,2,1,0}
+    \node[hdr] at (\i*0.8, 0.5) {b\b};
+
+  % SCREEN 5 et 7 : deux pixels de 4 bits
+  \node[ttl] at (-0.6,0) {SCREEN 5 et 7\\{\tiny Graphic 4 et 6}};
+  \foreach \t/\f [count=\i from 0] in {p0.3/classhead,p0.2/classhead,p0.1/classhead,p0.0/classhead,p1.3/enumhead,p1.2/enumhead,p1.1/enumhead,p1.0/enumhead}
+    \node[bit, fill=\f] at (\i*0.8,0) {\t};
+  \node[txt] at (6.75,0) {2 pixels, quartet fort = pixel de gauche ; index 0--15.
+    Pixels (\texttt{A}, \texttt{3}) → \texttt{A3}};
+
+  % SCREEN 6 : quatre pixels de 2 bits
+  \node[ttl] at (-0.6,-1.15) {SCREEN 6\\{\tiny Graphic 5}};
+  \foreach \t/\f [count=\i from 0] in {p0.1/classhead,p0.0/classhead,p1.1/enumhead,p1.0/enumhead,p2.1/classhead,p2.0/classhead,p3.1/enumhead,p3.0/enumhead}
+    \node[bit, fill=\f] at (\i*0.8,-1.15) {\t};
+  \node[txt] at (6.75,-1.15) {4 pixels, bits 7--6 = pixel de gauche ; index 0--3.
+    Pixels (1, transp., 2, 3) → donnée \texttt{4B}, masque \texttt{30}};
+
+  % SCREEN 8 : couleur directe GGGRRRBB
+  \node[ttl] at (-0.6,-2.3) {SCREEN 8\\{\tiny Graphic 7}};
+  \foreach \t/\f [count=\i from 0] in {G2/classhead,G1/classhead,G0/classhead,R2/enumhead,R1/enumhead,R0/enumhead,B1/traithead,B0/traithead}
+    \node[bit, fill=\f] at (\i*0.8,-2.3) {\t};
+  \node[txt] at (6.75,-2.3) {1 pixel, couleur fixe (pas de palette) : vert et rouge sur 3~bits,
+    bleu sur 2. Rouge vif → \texttt{1C}, vert vif → \texttt{E0}, bleu vif → \texttt{03}};
+
+  % Palette (SCREEN 5 à 7) : deux octets par entrée
+  \node[ttl] at (-0.6,-3.45) {palette, octet 1};
+  \foreach \t/\f [count=\i from 0] in {0/white,R2/enumhead,R1/enumhead,R0/enumhead,0/white,B2/traithead,B1/traithead,B0/traithead}
+    \node[bit, fill=\f] at (\i*0.8,-3.45) {\t};
+  \node[ttl] at (-0.6,-4.1) {palette, octet 2};
+  \foreach \t/\f [count=\i from 0] in {0/white,0/white,0/white,0/white,0/white,G2/classhead,G1/classhead,G0/classhead}
+    \node[bit, fill=\f] at (\i*0.8,-4.1) {\t};
+  \node[txt] at (6.75,-3.77) {SCREEN 5 à 7 seulement : R\#16 = 0, puis les deux octets de chaque
+    entrée sur le port \texttt{\&9A}. Code de l'éditeur \texttt{r<{}<6 | g<{}<3 | b} ;
+    $(r, g, b) = (7, 2, 5)$ → \texttt{75 02}};
+
+  % Format msx2-bitmap : (masque, donnée) par octet VRAM
+  \node[ttl] at (-0.6,-5.3) {msx2-bitmap\\{\tiny SCREEN 5, 4×1}};
+  \node[byte, fill=white] at (0,-5.3) {00};
+  \node[byte, fill=classhead] at (0.9,-5.3) {A3};
+  \node[byte, fill=enumhead] at (2.0,-5.3) {F0};
+  \node[byte, fill=classhead] at (2.9,-5.3) {0F};
+  \node[txt=9.6cm] at (3.7,-5.3) {pixels (\texttt{A}, \texttt{3}, transparent, \texttt{F}) : pour chaque
+    octet VRAM, masque puis donnée ; bits de masque à 1 = pixel transparent (donnée à 0)};
+  \node[txt=15.6cm] at (-3.4,-6.15) {Affichage : \texttt{VRAM = (VRAM AND masque) OR donnée}.
+    Adresse en page~0 : $y \times \mathit{octets\_par\_ligne} + x / \mathit{pixels\_par\_octet}$
+    (128~octets par ligne en SCREEN~5 et~6, 256 en SCREEN~7 et~8 ; \texttt{bitmap\_layout}).};
+\end{tikzpicture}

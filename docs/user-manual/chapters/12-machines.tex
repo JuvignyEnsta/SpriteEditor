@@ -187,9 +187,14 @@ générateurs de code. Les autres modes du TI-99/4A ne sont
 pas proposés.
 
 \subsection{MSX2 (\id{msx2}) --- VDP V9938}
+\label{sec:msx2}
 
-Un mode, \id{hw-sprite-m2} : sprites matériels en \textbf{mode~2}
+Cinq modes : \id{hw-sprite-m2}, sprites matériels en \textbf{mode~2}
+(jalon 2), et quatre modes \textbf{logiciels} dans les écrans bitmap
+SCREEN~5 à~8 (jalon 5, section~\ref{sec:msx2-sw})
 \cite{v9938,msx2-handbook}.
+
+\paragraph{Sprites matériels (\id{hw-sprite-m2}).}
 \begin{itemize}
   \item Taille 8×8 ou 16×16, commune à tous les sprites ; écran 256×212.
   \item Palette \textbf{libre} de 16 entrées parmi 512 couleurs (3 bits par
@@ -204,7 +209,86 @@ Un mode, \id{hw-sprite-m2} : sprites matériels en \textbf{mode~2}
   \item Exports : \id{png-atlas}, \id{msx2-sprites} et \id{msx2-rom}
     (cartouche d'exemple), validés par émulateur (msxec et openMSX),
     générateurs de code.
-  \item Prévu : modes logiciels SCREEN 5 à 8.
+\end{itemize}
+
+\subsubsection{Modes bitmap SCREEN~5 à~8 (jalon 5)}
+\label{sec:msx2-sw}
+
+Dans les modes bitmap du V9938 (Graphic~4 à~7, appelés SCREEN~5 à~8 en
+BASIC), l'écran est une image rangée en VRAM, ligne après ligne ; un
+sprite logiciel y est recopié par une routine du programme, octet par octet
+(section~\ref{sec:msx2-vram}, figure~\ref{fig:msx2-bitmap})
+\cite{v9938,msx2-handbook}. Le cahier d'inception (\enquote{256×212 en
+16 couleurs, 512×212 en 4 couleurs, 512×212 en 16 couleurs, 256×212 en
+256 couleurs}, palette de 512 couleurs) est conforme, avec une précision :
+les 256 couleurs de SCREEN~8 sont \textbf{fixes} et ne viennent pas de la
+palette de 512 couleurs.
+\begin{center}
+\begin{tabular}{@{}llllll@{}}
+  \toprule
+  Mode & Écran & Couleurs & Octet de VRAM & Ratio & Sprite par défaut \\
+  \midrule
+  \id{sw-screen5} & 256×212 & 16 parmi 512 & 2 pixels, 128 octets/ligne & 1:1 & 16×16 \\
+  \id{sw-screen6} & 512×212 & 4 parmi 512 & 4 pixels, 128 octets/ligne & 1:2 & 32×16 \\
+  \id{sw-screen7} & 512×212 & 16 parmi 512 & 2 pixels, 256 octets/ligne & 1:2 & 32×16 \\
+  \id{sw-screen8} & 256×212 & 256 fixes (3-3-2) & 1 pixel, 256 octets/ligne & 1:1 & 16×16 \\
+  \bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}
+  \item \textbf{Palette} (SCREEN~5, 6, 7) : palette physique de
+    \textbf{512} couleurs (3~bits par composante, code
+    $R \times 64 + G \times 8 + B$, comme pour les sprites), palette logique
+    \textbf{libre} de 16 entrées (SCREEN~5 et~7) ou 4 entrées (SCREEN~6),
+    modifiable dans la grille de 512 cases
+    (section~\ref{sec:edition-palette}). Palette initiale : la palette du
+    V9938 au démarrage (entrée~0 et~1 noires, puis $(1,6,1)$, $(3,7,3)$,
+    $(1,1,7)$\ldots{} jusqu'au blanc $(7,7,7)$), ses 4 premières entrées en
+    SCREEN~6 ; c'est un point de départ sans contrainte matérielle.
+  \item \textbf{SCREEN~8 en couleur directe 3-3-2} : pas de palette, chaque
+    octet de VRAM est une couleur \texttt{GGGRRRBB}. La section
+    \ui{Couleurs} propose deux sélecteurs (\ui{Gauche}, \ui{Droite}) et
+    ramène la couleur choisie aux niveaux 3-3-2 (8 niveaux de rouge et de
+    vert, 4 de bleu) ; une couleur importée ou convertie est arrondie de
+    même. Les fichiers exportés n'ont donc pas de fichier de palette.
+    Les teintes affichées à l'écran de l'éditeur sont une approximation
+    (conversion linéaire des niveaux) ; l'octet exporté, lui, est exact.
+  \item \textbf{Pixels 1:2 en SCREEN~6 et~7} : 512 colonnes occupent la
+    largeur d'un écran de 256 : un pixel est deux fois plus haut que large.
+    L'option \menu{Affichage}{Respecter le ratio des pixels du mode}
+    l'affiche ainsi. C'est pourquoi le sprite par défaut y mesure 32×16.
+  \item \textbf{VRAM} : SCREEN~7 et~8 occupent 256 octets par ligne et
+    demandent un MSX2 doté de 128~Kio de VRAM (note du profil) ; l'éditeur
+    et les exports n'utilisent que la page~0 de l'écran.
+  \item \textbf{Transparence} par masque logiciel optionnel : aucun index
+    n'est transparent (l'index~0 est une couleur comme les autres). La
+    routine fournie lit la ligne de VRAM et réécrit
+    \texttt{(VRAM AND masque) OR donnée}.
+  \item \textbf{Taille} : largeur multiple du nombre de pixels par octet
+    (2 en SCREEN~5 et~7, 4 en SCREEN~6, libre en SCREEN~8), au plus l'écran
+    du mode (256 ou 512×212) ; grille 2×8, 4×8 ou 8×8. Aucune contrainte
+    locale de couleur : chaque pixel prend n'importe quelle couleur du mode.
+  \item \textbf{Scènes} : ces modes n'utilisent pas les sprites
+    matériels ; seules les références des placements sont vérifiées, sur un
+    écran de 256 ou 512×212 pixels.
+  \item \textbf{Exports} : \id{png-atlas}, \id{msx2-bitmap} (octets de VRAM
+    avec masque, palette \fichier{.pal} sauf en SCREEN~8) et
+    \id{msx2-bitmap-asm} (routine Z80 \id{msx2\_bmp\_draw} et cartouche
+    d'exemple \fichier{exemple.rom}), générateurs de code
+    (section~\ref{sec:sauv-msx2-sw}). Les deux exporteurs sont
+    \textbf{validés par émulateur} : openMSX 19.1, machine C-BIOS MSX2,
+    0 pixel différent dans les quatre modes (23 novembre 2026).
+  \item \textbf{Différences avec SCREEN~12 du MSX2+} (\id{msx2plus/sw-yjk},
+    section~\ref{sec:msx2plus}) : SCREEN~8 et SCREEN~12 ont tous deux un
+    octet par pixel sur 256×212, sans palette, mais SCREEN~8 code une
+    couleur 3-3-2 par pixel (256 couleurs, aucune contrainte entre pixels
+    voisins), alors que SCREEN~12 code des groupes YJK de 4 pixels
+    (19\,268 couleurs, chrominance commune au groupe). Les octets ne sont
+    pas interchangeables. Les modes bitmap SCREEN~5 à~8 existent aussi sur
+    le V9958 du MSX2+ et du turbo~R, mais ils n'y sont pas encore proposés :
+    seul le MSX2 les offre dans l'éditeur.
+  \item \textbf{Prévu} : les modes à motifs hérités du MSX1 (SCREEN~2 à~4),
+    qui ne sont pas des écrans bitmap.
 \end{itemize}
 
 \subsection{MSX2+ (\id{msx2plus}) et MSX turbo~R (\id{msx-turbo-r}) --- VDP V9958}
@@ -845,8 +929,8 @@ l'Enterprise 64/128 et le DAI, n'ont encore aucun mode éditable : elles
 apparaissent dans les listes avec la mention \enquote{(prévue)}, sans règle
 d'édition ni export. Les autres familles sont éditables, mais certains de
 leurs modes restent prévus : modes autres que les sprites matériels pour
-le TI-99/4A, le MSX2 et le Spectrum Next ; overscan du CPC et du CPC
-Plus ; modes autres que
+le TI-99/4A et le Spectrum Next ; SCREEN~2 à~4 (modes à motifs du
+MSX1) pour le MSX2 ; overscan du CPC et du CPC Plus ; modes autres que
 SCREEN~12 pour le MSX2+ et le turbo~R ; EHB, HAM, blitter et sprites haute
 résolution pour l'Amiga ; haute résolution et blitter pour l'Atari ST/STE,
 autres résolutions pour le Falcon ; 640×200 et pages superposées pour le
@@ -872,7 +956,7 @@ cahier (tableau~\ref{tab:corrections}), sont consignées dans
   DAI & résolution choisie par ligne ; 528×240 non confirmé. & \cite{dai-pcrm} \\
   TI-99/4A & sprites matériels éditables (jalon 2) ; autres modes non proposés. & \cite{ti-vdp,wiki-tms9918} \\
   Amstrad CPC Plus / GX4000 & sprites ASIC éditables (jalon 2) ; modes logiciels 0, 1, 2 avec 4096 couleurs éditables (jalon 5, conformes au cahier) ; overscan prévu. & \cite{cpcplus-arnold} \\
-  MSX2 & sprites mode 2 éditables (jalon 2), combinaison OU (jalon 3) ; SCREEN 5 à 8 prévus. & \cite{v9938,msx2-handbook} \\
+  MSX2 & sprites mode 2 éditables (jalon 2), combinaison OU (jalon 3) ; SCREEN~5 à~8 éditables (jalon 5, conformes au cahier ; SCREEN~8 : 256 couleurs fixes 3-3-2, hors palette) ; SCREEN~2 à~4 prévus. & \cite{v9938,msx2-handbook} \\
   MSX2+ & SCREEN~12 éditable (jalon 5) ; YJK : 19\,268 couleurs, pas 16 millions ; SCREEN~10/11 et sprites matériels prévus. & \cite{grauw-yjk} \\
   MSX turbo R & modes du MSX2+ (jalon 5, même V9958) ; pas de 512×512 en 256 couleurs ; exports non encore émulés sur turbo~R. & \cite{wiki-turbor} \\
   Amiga OCS/ECS & sprites matériels éditables (jalon 2), sprites attachés (jalon 3), bitplans 320×256 et 640×256 (jalon 5) ; EHB, HAM6 et blitter prévus. & \cite{amigaos-sprites,amiga-hrm} \\

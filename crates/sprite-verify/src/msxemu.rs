@@ -140,6 +140,35 @@ pub fn openmsx_raw_with(
     secs: u32,
     systemroms: Option<&Path>,
 ) -> Result<Image, String> {
+    openmsx_capture(dir, rom, machine, tag, secs, systemroms, false)
+}
+
+/// Comme [`openmsx_raw_with`] sans ROM système, mais capture brute
+/// **double** (`screenshot -raw -doublesize`, 640×480) : une colonne de la
+/// capture par pixel des modes de 512 colonnes (SCREEN 6 et 7), deux par
+/// pixel des modes de 256 ; chaque ligne occupe deux lignes.
+///
+/// # Erreurs
+/// Échec du lancement, capture absente ou de taille inattendue.
+pub fn openmsx_raw_double(
+    dir: &Path,
+    rom: &str,
+    machine: &str,
+    tag: &str,
+    secs: u32,
+) -> Result<Image, String> {
+    openmsx_capture(dir, rom, machine, tag, secs, None, true)
+}
+
+fn openmsx_capture(
+    dir: &Path,
+    rom: &str,
+    machine: &str,
+    tag: &str,
+    secs: u32,
+    systemroms: Option<&Path>,
+    doublesize: bool,
+) -> Result<Image, String> {
     let cap = dir.join(format!("capture-{tag}.png"));
     let home = dir.join(format!("home-{tag}"));
     std::fs::create_dir_all(&home).map_err(|e| e.to_string())?;
@@ -156,7 +185,8 @@ pub fn openmsx_raw_with(
     std::fs::write(
         &script,
         format!(
-            "set save_settings_on_exit off\nafter time {secs} {{ screenshot -raw {{{}}} ; exit }}\n",
+            "set save_settings_on_exit off\nafter time {secs} {{ screenshot -raw{} {{{}}} ; exit }}\n",
+            if doublesize { " -doublesize" } else { "" },
             cap_abs.display()
         ),
     )
@@ -178,10 +208,11 @@ pub fn openmsx_raw_with(
     let img =
         decode_png(&std::fs::read(&cap).map_err(|e| format!("capture openMSX absente : {e}"))?)
             .map_err(|e| e.to_string())?;
-    if (img.size.width, img.size.height) != (320, 240) {
+    let want = if doublesize { (640, 480) } else { (320, 240) };
+    if (img.size.width, img.size.height) != want {
         return Err(format!(
-            "capture openMSX de {}×{} au lieu de 320×240",
-            img.size.width, img.size.height
+            "capture openMSX de {}×{} au lieu de {}×{}",
+            img.size.width, img.size.height, want.0, want.1
         ));
     }
     Ok(img)

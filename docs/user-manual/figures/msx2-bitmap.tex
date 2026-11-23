@@ -1,0 +1,68 @@
+% Octets VRAM des modes bitmap du MSX2 (V9938, SCREEN 5 à 8) et couples
+% (masque, donnée) du format msx2-bitmap
+% (crates/sprite-formats/src/native/msx2_bitmap.rs, référence [v9938-bitmap]).
+%
+% Valeurs RÉELLES : vecteurs du test native::msx2_bitmap::tests::reference_vectors :
+%   SCREEN 5/7 : pixels A, 3, transparent, F      -> 00 A3  F0 0F
+%   SCREEN 6   : pixels 1, transparent, 2, 3      -> 30 4B
+%   SCREEN 8   : rouge vif, transparent, bleu vif -> 00 1C  FF 00  00 03
+% Masque : bits à 1 = pixel transparent ; donnée d'un pixel transparent = 0.
+\begin{tikzpicture}[font=\footnotesize\sffamily,x=1cm,y=0.9cm]
+  \colorlet{pa}{orange!35}
+  \colorlet{pb}{cyan!30}
+  \colorlet{pc}{green!30}
+  \colorlet{pd}{magenta!25}
+  \colorlet{gg}{green!35}
+  \colorlet{rr}{red!30}
+  \colorlet{bb}{blue!25}
+  % #1 y, #2 titre, #3 liste libellé/couleur (8 bits, bit 7 en tête)
+  \newcommand{\octet}[3]{%
+    \node[anchor=west,font=\small\sffamily\bfseries] at (0,#1+1.35) {#2};
+    \foreach \lab/\col [count=\i from 0] in {#3} {
+      \pgfmathtruncatemacro{\bit}{7-\i}
+      \fill[\col] (\i,#1) rectangle ++(1,0.8);
+      \draw (\i,#1) rectangle ++(1,0.8);
+      \node at (\i+0.5,#1+0.4) {\lab};
+      \node[font=\scriptsize] at (\i+0.5,#1+1.0) {bit \bit};
+    }
+  }
+  % #1 y, #2 liste masque/donnée
+  \newcommand{\couples}[2]{%
+    \foreach \m/\d [count=\i from 0] in {#2} {
+      \node[draw,fill=blue!8,minimum width=0.62cm,minimum height=0.42cm,
+            inner sep=0pt,font=\scriptsize\ttfamily] at (1.4*\i+0.31,#1) {\m};
+      \node[draw,fill=orange!12,minimum width=0.62cm,minimum height=0.42cm,
+            inner sep=0pt,font=\scriptsize\ttfamily] at (1.4*\i+0.93,#1) {\d};
+    }
+  }
+  % --- SCREEN 5 et 7 ---------------------------------------------------------
+  \octet{6.2}{SCREEN 5 et 7 : 2 pixels par octet (index 0--15)}
+    {G3/pa,G2/pa,G1/pa,G0/pa,D3/pb,D2/pb,D1/pb,D0/pb}
+  \node[anchor=west,align=left] at (8.4,6.75) {G = pixel de gauche (quartet fort),\\
+    D = pixel de droite ; chiffre = bit de l'index.};
+  \node[anchor=west] at (8.4,5.95) {pixels \texttt{A}, \texttt{3}, transparent, \texttt{F} :};
+  \begin{scope}[shift={(8.4,5.35)}]\couples{0}{00/A3,F0/0F}\end{scope}
+  % --- SCREEN 6 ----------------------------------------------------------------
+  \octet{3.4}{SCREEN 6 : 4 pixels par octet (index 0--3)}
+    {P0.1/pa,P0.0/pa,P1.1/pb,P1.0/pb,P2.1/pc,P2.0/pc,P3.1/pd,P3.0/pd}
+  \node[anchor=west,align=left] at (8.4,3.95) {P$k$.$b$ = bit $b$ de l'index du pixel $k$\\
+    (pixel 0 à gauche, bits 7--6).};
+  \node[anchor=west] at (8.4,3.15) {pixels \texttt{1}, transparent, \texttt{2}, \texttt{3} :};
+  \begin{scope}[shift={(8.4,2.55)}]\couples{0}{30/4B}\end{scope}
+  % --- SCREEN 8 ----------------------------------------------------------------
+  \octet{0.6}{SCREEN 8 : 1 pixel par octet, couleur directe \texttt{GGGRRRBB}}
+    {G2/gg,G1/gg,G0/gg,R2/rr,R1/rr,R0/rr,B1/bb,B0/bb}
+  \node[anchor=west,align=left] at (8.4,1.15) {vert et rouge sur 3 bits (0--7),\\
+    bleu sur 2 bits (0--3) ; pas de palette.};
+  \node[anchor=west] at (8.4,0.35) {rouge vif, transparent, bleu vif :};
+  \begin{scope}[shift={(8.4,-0.25)}]\couples{0}{00/1C,FF/00,00/03}\end{scope}
+  % --- Légende -----------------------------------------------------------------
+  \node[draw,rounded corners,align=left,anchor=north west,text width=15.6cm]
+    at (0,-0.85) {Fichier \fichier{.m2b} : pour chaque octet de VRAM couvert
+      par le sprite, un octet de \textcolor{blue!60!black}{masque} (bits à 1 =
+      pixel transparent) puis un octet de \textcolor{orange!60!black}{donnée}
+      codé comme ci-dessus.\\
+      Affichage : \texttt{VRAM = (VRAM AND masque) OR donnée} ; adresse en page~0 :
+      $y \times o + x / p$, avec $o$ = 128 octets par ligne (SCREEN 5, 6) ou 256
+      (SCREEN 7, 8) et $p$ = pixels par octet.};
+\end{tikzpicture}

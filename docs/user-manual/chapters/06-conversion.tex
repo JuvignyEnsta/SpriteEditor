@@ -55,8 +55,8 @@ Chaque ligne de la liste correspond à une adaptation précise :
     petite taille permise contenant le sprite (MSX1, TI-99/4A, MSX2 : 8×8 ou
     16×16), largeur arrondie au multiple supérieur (Spectrum, CPC et
     modes logiciels du CPC Plus, Amiga,
-    Atari, SAM Coupé, Thomson, Archimedes en modes 9 et 12, YJK du MSX2+ et
-    du turbo~R), ou limite maximale. Le
+    Atari, SAM Coupé, Thomson, Archimedes en modes 9 et 12, MSX2 en SCREEN~5
+    à~7, YJK du MSX2+ et du turbo~R), ou limite maximale. Le
     canevas est étendu ou rogné \textbf{depuis le coin supérieur gauche} ;
     \enquote{(rognage)} signale qu'une partie de l'image est perdue.
   \item[\enquote{N pixel(s) ont changé de couleur (couleur cible la plus proche)}]
@@ -83,8 +83,9 @@ plus de deux couleurs.
   \item La transparence est traduite dans le modèle cible : masque binaire
     (Spectrum, CPC, modes logiciels du CPC Plus, SAM Coupé, Atari ST, STE
     et Falcon, Thomson, PC à masque,
-    PC VGA, Archimedes, YJK du MSX2+ et du turbo~R, Amiga en bitplans), index
-    transparent (C64, MSX1, TI-99/4A, MSX2, sprites du CPC Plus, sprites
+    PC VGA, Archimedes, MSX2 en SCREEN~5 à~8, YJK du MSX2+ et du turbo~R,
+    Amiga en bitplans), index
+    transparent (C64, MSX1, TI-99/4A, sprites du MSX2, sprites du CPC Plus, sprites
     matériels de l'Amiga, Spectrum Next) ou alpha (RGBA). Un pixel transparent de la
     source reste transparent.
   \item Depuis le mode RGBA, tout pixel d'alpha non nul est considéré comme
@@ -99,23 +100,66 @@ plus de deux couleurs.
     elles existent sur la cible, et supprimées si la cible n'a pas de registre
     individuel.
   \item Vers une palette libre (CPC, modes logiciels du CPC Plus, PC
-    indexé, PC VGA, MSX2, SAM Coupé,
+    indexé, PC VGA, MSX2 en sprites et en SCREEN~5 à~7, SAM Coupé,
     Atari ST, STE et Falcon en 256 couleurs, Amiga en bitplans, Archimedes en
     modes 9 et 12, Spectrum Next, TO8, TO9), les couleurs sont d'abord
     ramenées à la palette physique de la machine (par exemple 6~bits par
     composante pour le VGA et le Falcon, 12~bits pour l'Archimedes,
     l'Amiga OCS/ECS et le CPC Plus), puis réduites au nombre d'encres du mode (4 seulement
     en MODE~3 du SAM Coupé). Si le mode a un index transparent, cette entrée est
-    réservée et garde la couleur de la palette par défaut (entrée~0 du
-    MSX2, entrée \texttt{\$E3} ou~3 du Spectrum Next).
+    réservée et garde la couleur de la palette par défaut (entrée~0 des
+    sprites du MSX2, entrée \texttt{\$E3} ou~3 du Spectrum Next).
   \item Vers une palette fixe (Spectrum, MO5, TO7, TO7/70, mode 13 de
     l'Archimedes), chaque couleur est remplacée par la plus proche des
     couleurs imposées (les 256 couleurs de la palette par défaut de RISC OS
     pour l'Archimedes).
   \item Vers un mode direct, il n'y a plus de palette : chaque pixel reçoit sa
     couleur, arrondie à la profondeur du mode (5-6-5 pour le PC en RGB
-    16~bits et le Falcon en couleur vraie, 5-5-5 pour le YJK).
+    16~bits et le Falcon en couleur vraie, 5-5-5 pour le YJK, 3-3-2 pour
+    SCREEN~8 du MSX2).
 \end{itemize}
+
+\paragraph{Entre les modes du MSX2 (SCREEN~5 à~8).}
+\label{sec:conv-msx2-bitmap}
+Les quatre modes bitmap ont des règles différentes, et la conversion de
+l'un à l'autre n'est pas neutre :
+\begin{itemize}
+  \item vers \textbf{SCREEN~8} : la palette disparaît, chaque pixel reçoit
+    sa couleur ramenée aux niveaux 3-3-2 ; le bleu, sur 2~bits seulement,
+    est le plus touché ;
+  \item vers \textbf{SCREEN~6} : 4 couleurs au plus, les autres sont
+    fusionnées (\emph{median cut}), et la largeur est arrondie au multiple
+    de~4 ;
+  \item vers \textbf{SCREEN~6 ou~7} depuis SCREEN~5 ou~8 : les pixels
+    deviennent deux fois moins larges (ratio 1:2) ; aucun rééchantillonnage
+    n'est fait, le sprite paraît deux fois plus étroit sur la machine.
+\end{itemize}
+Exemple réel avec la balle de 16×16 de la section~\ref{sec:sauv-msx2-sw}
+(cinq couleurs : $(0,0,5)$, $(3,0,0)$, $(7,0,0)$, $(7,0,5)$, $(7,7,7)$) :
+\begin{lstlisting}
+$ sprite-cli convert balle5.rsprite --machine msx2 --mode sw-screen8 balle8.rsprite
+perte : 64 pixel(s) ont changé de couleur (couleur cible la plus proche)
+projet converti : balle8.rsprite
+$ sprite-cli convert balle5.rsprite --machine msx2 --mode sw-screen6 balle6.rsprite
+perte : palette « Palette 1 » : 5 couleurs réduites à 4
+perte : 60 pixel(s) ont changé de couleur (couleur cible la plus proche)
+perte : ratio de pixel différent (1:1 → 1:2) : l'image paraîtra étirée, aucun rééchantillonnage n'est appliqué
+projet converti : balle6.rsprite
+$ sprite-cli convert balle5.rsprite --machine msx2 --mode sw-screen7 balle7.rsprite
+perte : ratio de pixel différent (1:1 → 1:2) : l'image paraîtra étirée, aucun rééchantillonnage n'est appliqué
+projet converti : balle7.rsprite
+\end{lstlisting}
+Les trois projets convertis sont conformes (\enquote{0 erreur(s),
+0 avertissement(s)}). En SCREEN~8, les 64 pixels sont ceux des deux
+couleurs à bleu de niveau~5 sur~7 (182 sur 255) : le bleu devient le
+niveau~2 sur~3 (170 sur 255) ; le rouge, le rouge sombre et le blanc
+existent tels quels en 3-3-2. Le masque est conservé. En SCREEN~6, le bleu
+$(0,0,5)$ et le rouge sombre $(3,0,0)$ sont fusionnés en une seule entrée
+$(2,0,2)$ (60 pixels). En SCREEN~7, la palette et les index sont gardés :
+seul le ratio change. La conversion inverse de SCREEN~8 vers SCREEN~5
+signale à nouveau 64 pixels : leur bleu revient au niveau~5 sur~7, et la
+palette reconstruite est ici celle de départ ; ce retour exact n'est pas
+garanti en général (l'ordre des entrées est recalculé).
 
 \paragraph{Vers le YJK du MSX2+ et du turbo~R.} La conversion se contente
 d'arrondir chaque couleur à 5~bits par composante et de traduire la
