@@ -204,6 +204,21 @@ Points d'attention :
         par \code{Msx2PlusYjk} et \code{Msx2PlusRom} pour donner au turbo~R
         un statut propre (section~\ref{sec:api-status}).
     \end{itemize}
+    Ajouts des modes logiciels du CPC Plus (jalon~5, ADR-032,
+    section~\ref{sec:api-cpcplus-sw}) :
+    \begin{itemize}
+      \item \code{sprite\_hardware::profiles::cpcplus} :
+        \code{is\_software\_mode} ; \code{MODES} compte six modes
+        (\code{hw-sprite-x1/x2/x4}, \code{sw-mode0/1/2}) ;
+        \code{profiles::planned::CPC\_PLUS} ne contient plus que l'overscan ;
+      \item \code{sprite\_formats::native::cpcplus} : \code{color\_bytes},
+        \code{encode\_inks} ;
+      \item \code{sprite\_formats::asm} : \code{CpcPlusSwExample},
+        \code{cpcplus\_sw\_example\_cpr} ;
+      \item aucun exporteur nouveau (le registre compte toujours
+        39~exporteurs) : \code{CpcLinear} et \code{CpcAsm} acceptent
+        désormais aussi \code{cpc-plus/sw-mode0..2}.
+    \end{itemize}
     L'extrait du listing~\ref{lst:scene-api} (chapitre~\ref{chap:modele})
     montre la création, la validation et le rendu d'une scène.
 \end{itemize}
@@ -243,6 +258,49 @@ Exécuté sur le code courant, cet extrait donne
 "hw-sprite-m2")} (couple non accepté). Tous les autres couples
 machine/mode du jalon~5 donnent \code{EmulatorVerified} pour leurs deux
 exporteurs.
+
+\section{Encres de l'ASIC et modes logiciels du CPC Plus (jalon~5)}
+\label{sec:api-cpcplus-sw}
+
+Un outil qui écrit ses propres données pour le CPC Plus peut réutiliser les
+deux briques du format (section~\ref{sec:exp-cpcplus-sw}) : le test de mode
+et l'encodage des encres. L'extrait suivant a été compilé et exécuté hors
+dépôt contre le code courant (crate temporaire dépendant des trois crates
+par chemin, \code{CARGO\_TARGET\_DIR} partagé ; \code{cargo clippy -{}- -D
+warnings} sans remarque).
+
+\begin{lstlisting}[language=Rust,caption={[Encres de l'ASIC]Encres de
+  l'ASIC d'un mode logiciel du CPC Plus (extrait vérifié par compilation et
+  exécution hors dépôt).},label={lst:cpcplus-inks}]
+use sprite_core::HwColor;
+use sprite_formats::find_exporter;
+use sprite_formats::native::cpcplus::{color_bytes, encode_inks};
+use sprite_hardware::profiles::cpcplus::is_software_mode;
+
+/// Encres de l'ASIC (2 octets chacune, à copier en &6400) pour un mode
+/// logiciel du CPC Plus ; `None` pour un mode de sprites ASIC.
+pub fn asic_inks(mode: &str, codes: &[HwColor]) -> Option<Vec<u8>> {
+    is_software_mode(mode).then(|| encode_inks(codes))
+}
+
+fn main() {
+    assert_eq!(color_bytes(HwColor(0xF0A)), [0xFA, 0x00]);
+    let inks = asic_inks("sw-mode1", &[HwColor(0x007), HwColor(0xFF0)]);
+    assert_eq!(inks, Some(vec![0x07, 0x00, 0xF0, 0x0F]));
+    assert_eq!(asic_inks("hw-sprite-x1", &[HwColor(0x007)]), None);
+    let cpc_asm = find_exporter("cpc-asm").expect("exporteur enregistré");
+    assert!(cpc_asm.supports("cpc-plus", "sw-mode2"));
+    assert!(!cpc_asm.supports("cpc-plus", "hw-sprite-x2"));
+}
+\end{lstlisting}
+
+Les assertions passent ; \code{status\_for("cpc-plus", "sw-mode2")} de
+\code{cpc-asm} vaut \code{EmulatorVerified}. Pour produire la cartouche
+d'exemple sans passer par l'exporteur, remplir un \code{CpcPlusSwExample}
+(champs au tableau~\ref{tab:asm-cpcplus-sw} et section~\ref{sec:asm}) et
+appeler \code{cpcplus\_sw\_example\_cpr}, qui renvoie le source sjasmplus ;
+les fichiers qu'il inclut (\code{data}, \code{palette}) doivent se trouver
+dans le répertoire d'assemblage.
 
 \section{Conversion par l'API}
 

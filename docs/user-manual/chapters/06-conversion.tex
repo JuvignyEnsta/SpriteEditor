@@ -50,9 +50,11 @@ Chaque ligne de la liste correspond à une adaptation précise :
     palette imposée (Spectrum), la palette du mode est utilisée telle quelle
     et seul le changement de couleur des pixels est compté.
   \item[\enquote{sprite « S » : taille A×B → C×D (rognage)}] la taille a été
-    adaptée à la règle du mode cible : taille imposée (C64, CPC Plus), plus
+    adaptée à la règle du mode cible : taille imposée (C64, sprites du CPC
+    Plus), plus
     petite taille permise contenant le sprite (MSX1, TI-99/4A, MSX2 : 8×8 ou
-    16×16), largeur arrondie au multiple supérieur (Spectrum, CPC, Amiga,
+    16×16), largeur arrondie au multiple supérieur (Spectrum, CPC et
+    modes logiciels du CPC Plus, Amiga,
     Atari, SAM Coupé, Thomson, Archimedes en modes 9 et 12, YJK du MSX2+ et
     du turbo~R), ou limite maximale. Le
     canevas est étendu ou rogné \textbf{depuis le coin supérieur gauche} ;
@@ -79,27 +81,30 @@ plus de deux couleurs.
 
 \begin{itemize}
   \item La transparence est traduite dans le modèle cible : masque binaire
-    (Spectrum, CPC, SAM Coupé, Atari ST, STE et Falcon, Thomson, PC à masque,
+    (Spectrum, CPC, modes logiciels du CPC Plus, SAM Coupé, Atari ST, STE
+    et Falcon, Thomson, PC à masque,
     PC VGA, Archimedes, YJK du MSX2+ et du turbo~R, Amiga en bitplans), index
-    transparent (C64, MSX1, TI-99/4A, MSX2, CPC Plus, sprites matériels de
-    l'Amiga, Spectrum Next) ou alpha (RGBA). Un pixel transparent de la
+    transparent (C64, MSX1, TI-99/4A, MSX2, sprites du CPC Plus, sprites
+    matériels de l'Amiga, Spectrum Next) ou alpha (RGBA). Un pixel transparent de la
     source reste transparent.
   \item Depuis le mode RGBA, tout pixel d'alpha non nul est considéré comme
     opaque ; une demi-transparence devient donc un pixel plein dans un mode à
     masque ou à index transparent.
-  \item Vers une palette à registres (C64, MSX1, TI-99/4A, CPC Plus, sprites
+  \item Vers une palette à registres (C64, MSX1, TI-99/4A, sprites du CPC
+    Plus, sprites
     matériels de l'Amiga),
     l'index transparent garde
     son rôle et les couleurs les plus représentatives sont affectées aux
     entrées peignables. Les couleurs propres aux sprites sont conservées si
     elles existent sur la cible, et supprimées si la cible n'a pas de registre
     individuel.
-  \item Vers une palette libre (CPC, PC indexé, PC VGA, MSX2, SAM Coupé,
+  \item Vers une palette libre (CPC, modes logiciels du CPC Plus, PC
+    indexé, PC VGA, MSX2, SAM Coupé,
     Atari ST, STE et Falcon en 256 couleurs, Amiga en bitplans, Archimedes en
     modes 9 et 12, Spectrum Next, TO8, TO9), les couleurs sont d'abord
     ramenées à la palette physique de la machine (par exemple 6~bits par
-    composante pour le VGA et le Falcon, 12~bits pour l'Archimedes et
-    l'Amiga OCS/ECS), puis réduites au nombre d'encres du mode (4 seulement
+    composante pour le VGA et le Falcon, 12~bits pour l'Archimedes,
+    l'Amiga OCS/ECS et le CPC Plus), puis réduites au nombre d'encres du mode (4 seulement
     en MODE~3 du SAM Coupé). Si le mode a un index transparent, cette entrée est
     réservée et garde la couleur de la palette par défaut (entrée~0 du
     MSX2, entrée \texttt{\$E3} ou~3 du Spectrum Next).
@@ -132,6 +137,38 @@ garde alors, bloc par bloc, la moitié la plus utilisée, ce qui peut faire
 disparaître des couleurs. Vérifiez le résultat, et réorganisez au besoin la
 CLUT et le dessin pour que les couleurs qui se côtoient dans un bloc
 soient dans la même moitié.
+
+\paragraph{Du CPC au CPC Plus (modes logiciels).}
+\label{sec:conv-cpcplus}
+Les modes 0, 1 et 2 du CPC et du CPC Plus ont la même géométrie et le même
+codage des octets (section~\ref{sec:cpcplus-sw}) : la conversion garde la
+taille, le masque et le ratio. Elle \textbf{reconstruit} pourtant la
+palette, comme pour toute palette libre : elle ne garde que les couleurs
+réellement utilisées, ramenées au plus proche dans les 4096 couleurs, et
+peut changer leur ordre. Les numéros d'encre, donc les octets des fichiers
+\fichier{.cpcs}, ne sont alors plus ceux du projet CPC. En outre, la
+demi-intensité du CPC (affichée avec la valeur 128 sur 255 par l'éditeur)
+devient le niveau~8 sur 15 (136 sur 255), ce que la conversion compte comme
+un changement de couleur ; la palette initiale d'un projet CPC Plus neuf
+utilise le même niveau~8. Exemple réel : un sprite CPC de 16×16 en mode~0,
+importé d'une image à cinq couleurs dont le bleu de l'encre~0 du firmware
+(demi-intensité) :
+\begin{lstlisting}
+$ sprite-cli convert balle-cpc.rsprite --machine cpc-plus --mode sw-mode0 balle-plus.rsprite
+perte : 26 pixel(s) ont changé de couleur (couleur cible la plus proche)
+projet converti : balle-plus.rsprite
+$ sprite-cli validate balle-plus.rsprite
+0 erreur(s), 0 avertissement(s)
+\end{lstlisting}
+Les 26 pixels sont ceux du bleu, devenu \texttt{\$008}. La palette convertie
+n'a plus que 5 encres (\texttt{\$008}, \texttt{\$0FF}, \texttt{\$F00},
+\texttt{\$FF0}, \texttt{\$FFF}), alors que le projet CPC en avait 16 dont
+le jaune en encre~1 et le cyan en encre~2 : les fichiers \fichier{.cpcs}
+exportés des deux projets diffèrent. La conversion inverse (CPC Plus →
+CPC) signale de même les 26 pixels bleus. La conversion ne conserve donc
+pas la numérotation des encres du projet d'origine : si un programme
+existant en dépend, vérifiez la palette du projet converti (section
+\ui{Couleurs}) avant d'exporter.
 
 \section{Convertir avec réparation}
 \label{sec:conversion-reparation}

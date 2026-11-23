@@ -13,6 +13,7 @@
 | Commodore 64 | sprites matériels haute résolution 24×21 et multicolores 12×21 | taille imposée, registres partagés et propres | `c64-raw` (blocs de 64 octets) | **validé par émulateur** (VICE 3.7.1) |
 | Amstrad CPC | logiciel modes 0, 1 et 2 | 16, 4 ou 2 encres parmi 27, alignement octet | `cpc-linear` (+ masque, palette BASIC), `cpc-asm` (routine Z80 + instantané `.sna`) | **validé par émulateur** (cpcec, modes 0/1/2) |
 | Amstrad CPC Plus / GX4000 | sprites ASIC 16×16, agrandissement ×1/×2/×4 | 15 couleurs partagées parmi 4096, taille | `cpcplus-asic` (+ palette des sprites), `cpcplus-cpr` (cartouche d'exemple) | **validé par émulateur** (cpcec) |
+| Amstrad CPC Plus / GX4000 | logiciel 160/320/640×200 (modes 0/1/2 du CPC) | 16/4/2 encres parmi 4096 (ASIC) | `cpc-linear` (+ masque, encres ASIC `.pal`), `cpc-asm` (routine Z80 + cartouche `.cpr`) | **validé par émulateur** (cpcec `-m3`) |
 | MSX1 (TMS9918A) | sprites matériels 8×8 et 16×16 | une couleur par sprite, taille commune, 4 par ligne (scène) | `msx1-patterns`, `msx1-rom` (cartouche d'exemple) | **validé par émulateur** (msxec et openMSX 19.1) |
 | TI-99/4A | sprites matériels 8×8 et 16×16 (même VDP que le MSX1) | idem MSX1 | `msx1-patterns` | validé par tests (vecteurs) ; VDP vérifié via le MSX1, TI-99 non émulé |
 | MSX2 (V9938) | sprites mode 2, 8×8 et 16×16 | une couleur par ligne de sprite, palette 16 parmi 512, 8 par ligne et combinaison OU (bit CC) dans les scènes | `msx2-sprites` (motifs, couleurs, palette), `msx2-rom` | **validé par émulateur** (msxec et openMSX 19.1 ; OU arbitré par openMSX) |
@@ -159,7 +160,7 @@ Les icônes de la barre d'outils proviennent de `imgs/icons.png`.
 ## Limites connues
 
 - 24 profils de machines (20 familles) sont éditables (Amiga OCS et AGA : sprites matériels et bitplans) ; 2 familles du cahier (Enterprise, DAI) restent cataloguées avec le statut « prévue ». SAM Coupé : MODE 1 à 4 ; Oric : couleurs par attributs de ligne gérés par le programme ; Thomson TO9 : mode attributs seulement ; MSX2+ et turbo R : SCREEN 12 seulement.
-- Non gérés : décalage EC des sprites MSX2, pose automatique du bit CC dans l'export d'une scène (le manifeste indique les plans), réutilisation verticale des canaux Amiga, modes logiciels CPC Plus et MSX2, EHB/HAM et routine blitter Amiga.
+- Non gérés : décalage EC des sprites MSX2, pose automatique du bit CC dans l'export d'une scène (le manifeste indique les plans), réutilisation verticale des canaux Amiga, modes logiciels MSX2, EHB/HAM et routine blitter Amiga.
 - Routines assembleur Z80 (Spectrum, CPC, SAM Coupé, MSX2+), 68000 (Atari ST, Falcon, Amiga), 6809 (Thomson), 6502 (Oric), x86 (PC VGA) et ARM2 (Archimedes), cartouches ou programmes d'exemple (CPC Plus, MSX1, MSX2, MSX2+, Next, Thomson, Oric, Atari, Amiga, PC VGA, Archimedes, SAM Coupé).
 - Vérification en émulateur : tous les exports natifs rétro sauf `zx-scr`, le TI-99/4A (non émulé), le TO7 8 couleurs et le turbo R (ROM système absentes) ; aucun export n'est validé sur matériel réel. La règle OU du MSX2 suit openMSX (msxec diverge, voir `verification.md`).
 - Interface en français uniquement ; l'extraction des chaînes pour la traduction n'est pas encore faite.
@@ -170,7 +171,7 @@ Les icônes de la barre d'outils proviennent de `imgs/icons.png`.
 1. **Jalon 2 (fait)** : CPC Plus, MSX2, Amiga OCS, TI-99/4A ; scènes et validation par ligne de balayage ; générateurs Rust/C/Python ; routine Z80 Spectrum ; vérification Fuse et VICE.
 2. **Jalon 3 (fait)** : vérification en émulateur de CPC et CPC Plus (cpcec), MSX1/MSX2 (msxec et openMSX), SAM Coupé (SimCoupe) et Amiga (FS-UAE) ; routines Z80 CPC et SAM, cartouches d'exemple ; combinaison OU MSX2 ; sprites attachés Amiga ; SAM Coupé MODE 4.
 3. **Jalon 4 (fait)** : Atari ST/STE (Hatari), Spectrum Next (CSpect), Thomson MO5/TO7/TO7-70/TO8 (dcmoto), Amiga AGA (FS-UAE A1200), Oric-1/Atmos (Oricutron) ; routines 68000, 6809, 6502 ; tous les émulateurs dans un affichage Xephyr isolé.
-4. **Jalon 5 (en cours)** : MCGA/VGA (fait, DOSBox), TO9 en mode attributs (fait, dcmoto), Atari Falcon (fait, Hatari), Archimedes (fait, MAME), MSX2+ SCREEN 12 (fait, openMSX), turbo R (fait, modes du MSX2+ ; vérification openMSX en attente des ROM système), Enterprise, DAI ; SAM MODE 1–3 (fait, SimCoupe) ; modes bitmap du TO9 ; bitplans Amiga OCS/AGA et exemple 68000 exporté (fait, FS-UAE) ; modes logiciels CPC Plus et MSX2 ; traduction de l'interface.
+4. **Jalon 5 (en cours)** : MCGA/VGA (fait, DOSBox), TO9 en mode attributs (fait, dcmoto), Atari Falcon (fait, Hatari), Archimedes (fait, MAME), MSX2+ SCREEN 12 (fait, openMSX), turbo R (fait, modes du MSX2+ ; vérification openMSX en attente des ROM système), Enterprise, DAI ; SAM MODE 1–3 (fait, SimCoupe) ; modes bitmap du TO9 ; bitplans Amiga OCS/AGA et exemple 68000 exporté (fait, FS-UAE) ; modes logiciels CPC Plus (fait, cpcec) ; modes logiciels MSX2 ; traduction de l'interface.
 
 ## Licence
 

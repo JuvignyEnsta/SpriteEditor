@@ -587,6 +587,142 @@ palette:
     )
 }
 
+/// Taille maximale (octets, masque compris) de la première frame qu'accepte
+/// [`cpcplus_sw_example_cpr`] avec 16 encres et une position : 16 384 octets
+/// de la banque moins le code, les tables et les encres, arrondis vers le bas
+/// (le code mesuré occupe 202 octets avec une position ; marge pour d'autres
+/// positions).
+pub const CPCPLUS_SW_CPR_FRAME_MAX: usize = 16_000;
+
+/// Paramètres de la cartouche d'exemple des modes logiciels du CPC Plus.
+#[derive(Debug, Clone)]
+pub struct CpcPlusSwExample<'a> {
+    /// Fichier binaire `cpc-linear` masqué (seule la première frame, de
+    /// `width_bytes × height × 2` octets, est incluse et affichée).
+    pub data: &'a str,
+    /// Fichier `.pal` de `cpc-linear` (2 octets par encre, encre 0 d'abord).
+    pub palette: &'a str,
+    /// Nombre d'encres du fichier `.pal` (16, 4 ou 2).
+    pub inks: u8,
+    /// Cartouche produite.
+    pub cpr: &'a str,
+    /// Mode écran 0, 1 ou 2.
+    pub mode: u8,
+    /// Octet de remplissage du fond.
+    pub fill: u8,
+    /// Largeur du sprite en octets.
+    pub width_bytes: u8,
+    /// Hauteur en lignes.
+    pub height: u8,
+    /// Positions (ligne, colonne d'octet).
+    pub positions: &'a [(u8, u8)],
+}
+
+/// Cartouche CPC Plus / GX4000 d'exemple pour les modes logiciels (`.cpr`,
+/// sjasmplus `SAVECPR`) : CRTC standard 50 Hz, mode écran `mode` (Gate Array
+/// `&88 | mode` : ROM basse = cartouche, ROM haute coupée), déverrouillage
+/// de l'ASIC, registres connectés en `&4000` (RMR2 = `&B8`), encres copiées
+/// en `&6400` depuis le fichier `.pal` et encre 0 recopiée dans la bordure
+/// (`&6420` ; les registres de couleur ne sont pas relus), fond rempli de
+/// `fill`, puis [`CPC_DRAW_MASKED`] aux positions demandées (à l'octet près
+/// horizontalement, à la ligne près verticalement). CPU Z80, interruptions
+/// coupées. Seule la première frame est incluse ; la cartouche est une
+/// unique banque de 16 Ko (`SAVECPR …, 1`) et un `ASSERT` fait échouer
+/// l'assemblage si le programme et la frame la dépassent (environ
+/// 16 150 octets de frame au plus en mode 0 : voir
+/// [`CPCPLUS_SW_CPR_FRAME_MAX`]).
+pub fn cpcplus_sw_example_cpr(e: &CpcPlusSwExample<'_>) -> String {
+    let CpcPlusSwExample {
+        data,
+        palette,
+        inks,
+        cpr,
+        mode,
+        fill,
+        width_bytes,
+        height,
+        positions,
+    } = e.clone();
+    let mut calls = String::new();
+    for &(y, col) in positions {
+        calls.push_str(&format!(
+            "        ld d, {y}\n        ld e, {col}\n        call cpc_scr_addr\n        ld ix, sprite\n        ld b, {height}\n        ld c, {width_bytes}\n        call cpc_draw_masked\n"
+        ));
+    }
+    let ga_mode = 0x88 | (mode & 3);
+    let pal_len = 2 * inks as u16;
+    let frame_len = 2 * width_bytes as u32 * height as u32;
+    format!(
+        r#"; Cartouche CPC Plus d'exemple (mode logiciel) générée par l'éditeur de
+; sprites rétro. CPU Z80, assembleur sjasmplus ; encres de l'ASIC.
+; Assemblage : sjasmplus <ce fichier>.asm  -> {cpr}
+        DEVICE AMSTRADCPCPLUS
+        ORG 0x0000
+start:
+        di
+        im 1
+        ld sp, 0xBFF0
+        ld hl, crtc             ; registres 0 à 13 du CRTC
+        ld bc, 0xBC00
+        ld e, 0
+.crtc:  out (c), e              ; &BCxx : sélection du registre
+        inc b
+        ld a, (hl)
+        out (c), a              ; &BDxx : valeur
+        dec b
+        inc hl
+        inc e
+        ld a, e
+        cp 14
+        jr nz, .crtc
+        ld bc, 0x7F00
+        ld a, 0x{ga_mode:02X}              ; mode {mode}, ROM haute coupée, ROM basse (cartouche) active
+        out (c), a
+        ld hl, deverrouillage   ; séquence de déverrouillage de l'ASIC
+        ld b, 0xBC
+        ld e, 17
+.dev:   ld a, (hl)
+        out (c), a
+        inc hl
+        dec e
+        jr nz, .dev
+        ld bc, 0x7F00
+        ld a, 0xB8              ; RMR2 : registres de l'ASIC en &4000-&7FFF
+        out (c), a
+        ld hl, encres           ; encres 0 à {last} : RRRRBBBB, 0000GGGG
+        ld de, 0x6400
+        ld bc, {pal_len}
+        ldir
+        ld hl, encres           ; bordure = encre 0
+        ld de, 0x6420
+        ldi
+        ldi
+        ld hl, 0xC000           ; fond uniforme
+        ld de, 0xC001
+        ld bc, 0x3FFF
+        ld (hl), 0x{fill:02X}
+        ldir
+{calls}.boucle:
+        jr .boucle
+crtc:
+        db 63, 40, 46, 0x8E, 38, 0, 25, 30, 0, 7, 0, 0, 0x30, 0x00
+deverrouillage:
+        db 0xFF, 0x00, 0xFF, 0x77, 0xB3, 0x51, 0xA8, 0xD4, 0x62, 0x39, 0x9C, 0x46, 0x2B, 0x15, 0x8A, 0xCD, 0xEE
+
+{routine}
+encres:
+        INCBIN "{palette}", 0, {pal_len}
+sprite:
+        INCBIN "{data}", 0, {frame_len}
+        ASSERT $ <= 0x4000      ; la cartouche est une seule banque de 16 Ko
+
+        SAVECPR "{cpr}", 1
+"#,
+        last = inks.saturating_sub(1),
+        routine = CPC_DRAW_MASKED
+    )
+}
+
 /// Cartouche MSX2 d'exemple (V9938, sprites en mode 2) : programme le VDP
 /// en Graphic 4 (SCREEN 5, 192 lignes ; R0 = `&06`, R1 = `&42` pour des
 /// sprites 16×16, R5 = `&EF` et R11 = 0 → attributs en `&7600` et table de

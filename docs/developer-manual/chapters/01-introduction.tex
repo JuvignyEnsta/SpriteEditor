@@ -81,18 +81,20 @@ système. Les tests concernés \textbf{passent sans rien vérifier} lorsque l'ou
 est absent (ils écrivent un message sur la sortie d'erreur puis retournent) :
 leur succès n'est donc probant que si l'outil est installé.
 
-\begin{table}[htbp]
-  \centering
-  \caption{Exécutables externes utilisés (versions observées lors de la rédaction).}
-  \label{tab:outils-externes}
-  \small
-  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.7cm}>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}X@{}}
+{\small
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{3.7cm}>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}p{8.6cm}@{}}
+  \caption{Exécutables externes utilisés (versions observées lors de la rédaction).}\label{tab:outils-externes}\\
     \toprule
     Exécutable & Version observée & Utilisé par \\
     \midrule
+  \endfirsthead
+    \toprule
+    Exécutable & Version observée & Utilisé par \\
+    \midrule
+  \endhead
     \code{cc}, \code{c++} & système & \code{codegen::tests::c\_and\_cpp\_compile\_and\_return\_native\_bytes} \\
     \code{rustc}, \code{python3} & 1.93.0, système & \code{codegen::tests::rust\_compiles\_and\_python\_imports} \\
-    \code{sjasmplus} & 1.21.0 \cite{sjasmplus} & \code{asm::tests::*\_assembles\_with\_sjasmplus} (3), \code{export::tests::zx\_asm\_export\_assembles}, \code{export::tests::example\_programs\_assemble} (dont SAM MODE~1 à~4, MSX2+ et turbo~R), \code{export::tests::next\_example\_assembles}, \crate{sprite-verify} \\
+    \code{sjasmplus} & 1.21.0 \cite{sjasmplus} & \code{asm::tests::*\_assembles\_with\_sjasmplus} (3), \code{export::tests::zx\_asm\_export\_assembles}, \code{export::tests::example\_programs\_assemble} (dont SAM MODE~1 à~4, MSX2+, turbo~R et modes logiciels du CPC Plus), \code{export::tests::next\_example\_assembles}, \crate{sprite-verify} \\
     \code{fuse-sdl} + ROM \fichier{opense.rom} & Fuse 1.6.0 \cite{fuse} & \crate{sprite-verify spectrum} (paquet \code{spectrum-roms}) \\
     \code{x64sc} & VICE 3.7.1 \cite{vice} & \crate{sprite-verify c64} (ROM du C64 installées) \\
     \code{cpcec}, \code{msxec} & 20241224 \cite{cpcec} & \crate{sprite-verify cpc}, \code{cpcplus}, \code{msx1}, \code{msx2}, \code{msx2-or} \\
@@ -117,8 +119,8 @@ leur succès n'est donc probant que si l'outil est installé.
     \code{xwininfo}, \code{import}, \code{xkill} & X11, ImageMagick & capture et fermeture des fenêtres d'émulateur \\
     \code{python3} (\code{ctypes}, libXtst) & système & envoi de touches XTest (\crate{sprite-verify sam}, \code{next}), activation de fenêtre, pilote souris de dcmoto \\
     \bottomrule
-  \end{tabularx}
-\end{table}
+\end{longtable}
+}
 
 Les tests cherchent les assembleurs vasm par une variable d'environnement
 (\code{VASM} pour le 68000, \code{VASM6809}, \code{VASM6502},

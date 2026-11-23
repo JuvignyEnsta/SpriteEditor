@@ -137,8 +137,8 @@ ajustent le nombre d'encres dans la limite du mode.
 
 Dessinez librement avec les 16 encres : il n'y a pas de contrainte par bloc.
 Le clic droit efface et crée le masque (la transparence d'un sprite CPC est
-logicielle). L'export \ui{Amstrad CPC : octets écran linéaires (+ masque) et
-palette --- validé par émulateur} (vérifié dans cpcec, modes 0, 1 et 2)
+logicielle). L'export \ui{Amstrad CPC et CPC Plus : octets écran linéaires
+(+ masque) et palette --- validé par émulateur} (vérifié dans cpcec, modes 0, 1 et 2)
 produit :
 \begin{itemize}
   \item \fichier{<nom>\_<sprite>.cpcs} : par frame, les lignes consécutives de
@@ -181,8 +181,8 @@ mémoire écran du CPC la ligne suivante d'une rangée de caractères est
 
 \subsection{Afficher le sprite avec la routine Z80 fournie}
 
-L'export \ui{Amstrad CPC : routine Z80 d'affichage masqué (sjasmplus) +
-données + exemple --- validé par émulateur} (\id{cpc-asm}) ajoute la routine
+L'export \ui{Amstrad CPC et CPC Plus : routine Z80 d'affichage masqué
+(sjasmplus) + données + exemple --- validé par émulateur} (\id{cpc-asm}) ajoute la routine
 \id{cpc\_draw\_masked}, qui gère ce saut de ligne, et un programme
 d'exemple. Exemple réel pour un projet \fichier{balle-cpc.rsprite} (projet
 \enquote{balle}, un sprite \enquote{balle} de 16×16 en mode~0) :
@@ -190,8 +190,8 @@ d'exemple. Exemple réel pour un projet \fichier{balle-cpc.rsprite} (projet
 $ sprite-cli export balle-cpc.rsprite --format cpc-asm --out export
 export/cpc_draw.asm (1993 octets)
 export/balle_balle.cpcs (256 octets)
-export/exemple.asm (3009 octets)
-export/balle.manifest.txt (1265 octets)
+export/exemple.asm (4036 octets)
+export/balle.manifest.txt (1568 octets)
 $ cd export && sjasmplus exemple.asm      # produit exemple.sna (131 328 octets)
 \end{lstlisting}
 Le fichier \fichier{.cpcs} est toujours masqué ici (16 lignes × 8 octets × 2
@@ -199,4 +199,6 @@ Le fichier \fichier{.cpcs} est toujours masqué ici (16 lignes × 8 octets × 2
 remplit l'écran de l'encre~0 et affiche la première frame en ligne~40,
 octet~10 ; il s'ouvre dans un émulateur CPC qui lit les instantanés (vérifié
 avec cpcec). La convention d'appel est décrite
-section~\ref{sec:exemples}.
+section~\ref{sec:exemples}. Les mêmes exports servent aux modes logiciels du
+CPC Plus, avec des encres de 4096 couleurs et une cartouche d'exemple
+(section~\ref{sec:sauv-cpcplus}).

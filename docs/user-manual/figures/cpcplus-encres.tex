@@ -1,0 +1,63 @@
+% Registres de couleur de l'ASIC du CPC Plus (page des registres connectée
+% en &4000-&7FFF par RMR2 = &B8, ASIC déverrouillé).
+% Sources : crates/sprite-formats/src/native/cpcplus.rs (color_bytes,
+% encode_inks -> &6400, encode_palette -> &6422), asm.rs (bordure &6420),
+% référence [cpc-asic] de docs/hardware/verification.md (Arnold V Specs
+% Revised). Exemple d'octets : vecteur de test encode_inks
+% (0x007, 0xFF0, 0xF0A -> 07 00 F0 0F FA 00).
+\begin{tikzpicture}[font=\footnotesize\sffamily,x=1cm,y=1cm]
+  \colorlet{ink}{orange!30}
+  \colorlet{brd}{gray!30}
+  \colorlet{spr}{cyan!25}
+  % Bande des registres &6400-&643F (32 couleurs de 2 octets).
+  \fill[ink] (0,0) rectangle (8,0.8);
+  \fill[brd] (8,0) rectangle (8.5,0.8);
+  \fill[spr] (8.5,0) rectangle (16,0.8);
+  \draw (0,0) rectangle (16,0.8);
+  \foreach \i in {1,...,15} { \draw (\i*0.5,0) -- (\i*0.5,0.8); }
+  \draw[thick] (8,0) -- (8,0.8);
+  \draw[thick] (8.5,0) -- (8.5,0.8);
+  \foreach \i in {18,...,31} { \draw (\i*0.5,0) -- (\i*0.5,0.8); }
+  \node at (0.25,0.4) {0};
+  \node at (0.75,0.4) {1};
+  \node at (1.25,0.4) {2};
+  \node at (4,0.4) {\ldots};
+  \node at (7.75,0.4) {15};
+  \node at (8.25,0.4) {B};
+  \node at (8.75,0.4) {1};
+  \node at (12.25,0.4) {\ldots};
+  \node at (15.75,0.4) {15};
+  % Adresses.
+  \node[font=\scriptsize\ttfamily,anchor=north] at (0,-0.05) {\&6400};
+  \node[font=\scriptsize\ttfamily,anchor=north] at (8,-0.05) {\&6420};
+  \node[font=\scriptsize\ttfamily,anchor=north] at (9,-0.05) {\&6422};
+  \node[font=\scriptsize\ttfamily,anchor=north] at (16,-0.05) {\&6440};
+  % Légendes au-dessus.
+  \draw[decorate,decoration={brace,amplitude=4pt}] (0,0.9) -- (8,0.9)
+    node[midway,above=4pt,align=center] {encres 0 à 15 de l'écran\\
+    (modes logiciels : \id{cpc-linear}, \id{cpc-asm}, fichier \fichier{.pal})};
+  \draw[decorate,decoration={brace,amplitude=4pt}] (8.5,0.9) -- (16,0.9)
+    node[midway,above=4pt,align=center] {couleurs 1 à 15 des sprites\\
+    (sprites ASIC : \id{cpcplus-asic}, fichier \fichier{.pal})};
+  \draw[<-] (8.25,0.85) -- (8.25,2.2) node[above] {bordure};
+  % Détail d'un registre de couleur.
+  \begin{scope}[shift={(2,-2.6)}]
+    \node[anchor=east] at (-0.2,0.4) {une couleur \texttt{\$RGB} :};
+    \foreach \lab [count=\i from 0] in {R,R,R,R,B,B,B,B} {
+      \fill[orange!20] (\i*0.45,0) rectangle ++(0.45,0.8);
+      \draw (\i*0.45,0) rectangle ++(0.45,0.8);
+      \node at (\i*0.45+0.225,0.4) {\lab};
+    }
+    \foreach \lab [count=\i from 0] in {0,0,0,0,G,G,G,G} {
+      \fill[green!15] (4+\i*0.45,0) rectangle ++(0.45,0.8);
+      \draw (4+\i*0.45,0) rectangle ++(0.45,0.8);
+      \node at (4+\i*0.45+0.225,0.4) {\lab};
+    }
+    \node[font=\scriptsize,anchor=north] at (1.8,-0.05) {octet pair (adresse $2n$)};
+    \node[font=\scriptsize,anchor=north] at (5.8,-0.05) {octet impair ($2n+1$)};
+    \node[anchor=west,align=left,font=\scriptsize] at (8,0.4)
+      {exemple (vecteur de test) : encres \texttt{\$007}, \texttt{\$FF0},
+       \texttt{\$F0A}\\[1pt]
+       $\rightarrow$ \texttt{07 00  F0 0F  FA 00}};
+  \end{scope}
+\end{tikzpicture}

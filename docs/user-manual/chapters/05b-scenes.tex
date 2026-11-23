@@ -39,8 +39,9 @@ modifications des sprites.
   \item[\ui{Nom}] nom de la scène. La \ui{Taille} est affichée à côté : c'est
     l'écran du mode cible au moment de la création (256×192 pour le MSX1, le
     TI-99/4A et le Spectrum, 256×212 pour le MSX2, 320×200 ou 160×200 pour le
-    C64, 160, 320 ou 640×200 pour le CPC, 640, 320 ou 160×200 pour le CPC Plus
-    (selon l'agrandissement ×1, ×2, ×4), 320×256
+    C64, 160, 320 ou 640×200 pour le CPC, 640, 320 ou 160×200 pour les
+    sprites du CPC Plus (selon l'agrandissement ×1, ×2, ×4), 160, 320 ou
+    640×200 pour ses modes logiciels 0, 1 et 2, 320×256
     pour l'Amiga (sprites simples ou attachés), 256×192 pour le SAM Coupé et
     le Spectrum Next (écran ULA), 320×200 ou 640×200 pour l'Atari ST/STE
     (basse ou moyenne résolution), 320×200 pour les Thomson, sauf 160×200
@@ -186,7 +187,8 @@ entièrement hors de l'écran est ignoré par les règles de limites.
 Aucune limite par ligne n'est appliquée au C64 (ses 8 sprites peuvent partager
 une ligne), au CPC Plus (aucune limite documentée par la spécification de
 l'ASIC \cite{cpcplus-arnold}) ni à l'Amiga (les 8 canaux de sprites peuvent
-partager une ligne, simples ou attachés). Pour le CPC, le SAM Coupé,
+partager une ligne, simples ou attachés). Pour le CPC, les modes logiciels
+du CPC Plus, le SAM Coupé,
 l'Atari ST/STE, les modes bitmap du TO8 et le PC moderne, qui n'ont pas de
 sprites matériels ni d'attributs, seules les références des placements sont
 vérifiées ; pour les Thomson en mode attributs s'y ajoutent l'alignement et

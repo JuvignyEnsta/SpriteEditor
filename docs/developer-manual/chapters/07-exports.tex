@@ -37,7 +37,9 @@ section~\ref{sec:sprite-verify}) :
 \begin{itemize}
   \item \code{zx-linear}, \code{zx-asm} : Fuse 1.6.0 (jalon~2) ;
   \item \code{c64-raw} : VICE 3.7.1, haute résolution et multicolore (jalon~2) ;
-  \item \code{cpc-linear}, \code{cpc-asm} : cpcec 20241224, modes 0, 1 et 2 ;
+  \item \code{cpc-linear}, \code{cpc-asm} : cpcec 20241224, modes 0, 1 et 2
+    du CPC et, au jalon~5, du CPC Plus (cpcec \code{-m3}, encres de l'ASIC,
+    section~\ref{sec:exp-cpcplus-sw}) ;
   \item \code{cpcplus-asic}, \code{cpcplus-cpr} : cpcec (CPC 6128 Plus),
     agrandissements ×1, ×2, ×4 ;
   \item \code{msx1-patterns}, \code{msx1-rom}, \code{msx2-sprites},
@@ -99,6 +101,13 @@ absentes, section~\ref{sec:verif-msx2plus}), \code{msx2plus-yjk} vaut
 \code{msx2plus-rom} \code{Experimental} (code Z80 jamais exécuté par un
 R800) ; pour \code{msx2plus}, \code{status()} (test
 \code{turbo\_r\_shares\_msx2plus\_yjk\_bytes\_with\_its\_own\_status}).
+\code{CpcLinear} et \code{CpcAsm}, eux, ne la surchargent pas : depuis le
+jalon~5 (ADR-032) ils acceptent aussi \code{cpc-plus/sw-mode0..2}, et leur
+\code{status()} \code{EmulatorVerified} vaut pour le CPC Plus parce que
+ces modes y ont été réellement exécutés (cible \code{cpcplus},
+section~\ref{sec:verify-cpc}) ; le test
+\code{cpc\_plus\_software\_modes\_share\_cpc\_bytes} vérifie
+\code{status\_for("cpc-plus", "sw-mode0")} pour les deux exporteurs.
 \code{SamLinear} et \code{SamAsm} la surchargent aussi, par la fonction
 privée \code{sam\_mode\_status(mode)}, qui renvoie \code{EmulatorVerified}
 pour les quatre modes depuis la vérification des MODE~1 à~3 : la surcharge
@@ -195,8 +204,8 @@ compatible (section~\ref{sec:codegen}).
   \code{zx-scr} & \code{zx-spectrum/sw-attr8x8} & \code{base\_<sprite>\_<anim>\_<frame>.scr} par frame (6912 octets) ; \code{TestedByVectors} \\
   \code{zx-asm} & \code{zx-spectrum/sw-attr8x8} & \code{zx\_draw.asm} (routine), \code{base\_<sprite>.zxs} \emph{toujours masqué} par sprite, \code{exemple.asm} ; \code{EmulatorVerified} (section~\ref{sec:asm}) \\
   \code{c64-raw} & \code{c64/hw-hires}, \code{hw-multicolor} & \code{base.spr} (64 octets par frame) ; \code{EmulatorVerified} \\
-  \code{cpc-linear} & \code{cpc/sw-mode0..2} & \code{base\_<sprite>.cpcs} par sprite, \code{base\_palette.bas}, \code{base\_palette.txt} ; \code{EmulatorVerified} \\
-  \code{cpc-asm} & \code{cpc/sw-mode0..2} & \code{cpc\_draw.asm}, \code{base\_<sprite>.cpcs} \emph{toujours masqué} par sprite, \code{exemple.asm} (→ \code{exemple.sna}) ; \code{EmulatorVerified} (jalon~3) \\
+  \code{cpc-linear} & \code{cpc/sw-mode0..2} ; \code{cpc-plus/sw-mode0..2} (jalon~5) & \code{base\_<sprite>.cpcs} par sprite ; CPC : \code{base\_palette.bas}, \code{base\_palette.txt} ; CPC Plus : \code{base.pal} (encres de l'ASIC, 2 octets chacune), \code{base\_palette.txt} ; \code{EmulatorVerified} (section~\ref{sec:exp-cpcplus-sw} pour le CPC Plus) \\
+  \code{cpc-asm} & idem & \code{cpc\_draw.asm}, \code{base\_<sprite>.cpcs} \emph{toujours masqué} par sprite ; CPC : \code{exemple.asm} (→ \code{exemple.sna}) ; CPC Plus : \code{base.pal}, \code{exemple.asm} (→ cartouche \code{exemple.cpr}) ; \code{EmulatorVerified} (jalon~3 ; CPC Plus au jalon~5) \\
   \code{sam-linear} & \code{sam-coupe/sw-mode1..4} & \code{base\_<sprite>.sam$n$} par sprite ($n$ = numéro du mode), \code{base.clut} (16 octets, premier sprite) ; \code{EmulatorVerified} (MODE~4 au jalon~3, section~\ref{sec:sam-format} ; MODE~1 à~3 au jalon~5, section~\ref{sec:exp-sam-modes}) \\
   \code{sam-asm} & idem & \code{sam\_draw.asm} (routine du mode), \code{base.sam$n$} (première frame, masquée), \code{base.clut}, \code{exemple.asm} (→ \code{exemple.sbt}) ; \code{EmulatorVerified} (jalons~3 et~5) \\
   \code{atari-planar} & \code{atari-st/*}, \code{atari-ste/*} (\code{sw-low}, \code{sw-med}) & \code{base\_<sprite>.stp} par sprite, \code{base.pal} (16 mots, premier sprite) ; \code{EmulatorVerified} (jalon~4, section~\ref{sec:atari-format}) \\
@@ -498,7 +507,10 @@ vérifie \code{encode\_byte(decode\_byte(b)) == b} pour tout octet et tout mode.
 exporté, \code{base\_palette.bas} (Locomotive BASIC, lignes séparées par CR LF :
 \code{10 MODE n}, puis \code{20 INK 0,<firmware>}, \code{30 INK 1,\dots}) et
 \code{base\_palette.txt} (encre, numéro firmware, code Gate Array issu de
-\code{GATE\_ARRAY\_CODES}, par exemple firmware 0 → \code{\&54}).
+\code{GATE\_ARRAY\_CODES}, par exemple firmware 0 → \code{\&54}). Pour les
+modes logiciels du CPC Plus, la palette est écrite autrement
+(section~\ref{sec:exp-cpcplus-sw}) : \code{INK} ne connaît que les
+27~couleurs du Gate Array.
 
 \subsection{MSX1 : motifs TMS9918 \code{.pat}}
 \label{sec:msx-format}
@@ -629,6 +641,7 @@ exporteur \code{cpcplus-asic}.
     \midrule
     pixel (1, 0) = 15, pixel (0, 1) = 3 & \code{b[0..2]} = \hex{00 0F}, \code{b[16]} = \hex{03} \\
     palette \code{[0x000, 0x0F0, 0xF0A]} (entrée 0 ignorée) & \hex{00 0F FA 00} \\
+    jalon~5 : encres de l'écran \code{encode\_inks([0x007, 0xFF0, 0xF0A])} (entrée 0 incluse) & \hex{07 00 F0 0F FA 00} \\
     frame 8×16 & \code{Err} (\code{Unsupported}) \\
     \bottomrule
   \end{tabularx}
@@ -638,6 +651,81 @@ Lecture : le vert vif \hex{0x0F0} donne \hex{00 0F} (R = 0, B = 0 puis
 G = \hex{F}), ce qui correspond à l'exemple de la spécification Arnold~V
 (\hex{\&0F00} = vert, lu comme mot petit-boutiste) ; \hex{0xF0A} donne
 \hex{FA 00}.
+
+\subsection{Amstrad CPC Plus, modes logiciels : octets du CPC et encres de l'ASIC (jalon~5)}
+\label{sec:exp-cpcplus-sw}
+
+Références \code{[cpc-asic]} \cite{arnold-v} et \code{[cpc-ga]}
+\cite{cpcwiki-display} ; ADR-032. Les modes \code{cpc-plus/sw-mode0..2}
+(section~\ref{sec:mat-cpcplus-sw}) ont l'écran du CPC : ils n'ont \emph{pas}
+d'exporteur propre. La fonction privée \code{cpc\_screen\_mode(machine,
+mode)} de \fichier{export.rs} sert de \code{supports} à \code{cpc-linear}
+et à \code{cpc-asm} : vrai pour la machine \code{cpc}, et pour
+\code{cpc-plus} si \code{profiles::cpcplus::is\_software\_mode(mode)}, à
+condition que \code{CpcMode::from\_profile(mode)} reconnaisse le mode. Les
+modes de sprites ASIC restent refusés. Les noms des deux exporteurs
+deviennent \enquote{Amstrad CPC et CPC Plus : octets écran linéaires
+(+ masque) et palette} et \enquote{Amstrad CPC et CPC Plus : routine Z80
+d'affichage masqué (sjasmplus) + données + exemple}.
+
+\paragraph{Octets.} Les fichiers \code{.cpcs} sont produits par
+\code{native::cpc} exactement comme sur le CPC (tableau~\ref{tab:cpc-bits}) :
+pour les mêmes index, les octets sont identiques. Le test
+\code{cpc\_plus\_software\_modes\_share\_cpc\_bytes} le vérifie dans les
+trois modes sur un motif avec pixels effacés (données masquées), en
+exportant le même projet pour \code{cpc} puis pour \code{cpc-plus}.
+
+\paragraph{Encres.} Seule la palette change. Deux fonctions publiques de
+\fichier{native/cpcplus.rs} :
+
+\begin{itemize}
+  \item \code{color\_bytes(c: HwColor) -> [u8; 2]} : registre de couleur de
+    l'ASIC pour un code 12~bits \hex{0xRGB}, octet pair \texttt{RRRR BBBB},
+    octet impair \texttt{0000 GGGG} ; \code{encode\_palette} (palette des
+    sprites) s'appuie désormais sur elle ;
+  \item \code{encode\_inks(codes: \&[HwColor]) -> Vec<u8>} : encres 0 à
+    $n-1$ de l'écran (16 au plus), deux octets chacune, à copier en
+    \hex{\&6400} ; contrairement à \code{encode\_palette}, l'entrée~0 est
+    incluse, puisque l'écran n'a pas d'encre transparente.
+\end{itemize}
+
+Vecteur (\code{reference\_vectors}, tableau~\ref{tab:vec-cpcplus}) : encres
+\hex{0x007}, \hex{0xFF0}, \hex{0xF0A} → \hex{07 00 F0 0F FA 00}. Le test
+\code{cpc\_plus\_software\_modes\_share\_cpc\_bytes} vérifie en outre que le
+\code{.pal} exporté vaut \code{encode\_inks} de la palette, qu'il fait
+$2 \times$ (16, 4 ou 2) octets, que l'encre~1 \hex{0x11B} donne
+\hex{1B 01}, et qu'aucun fichier \code{.bas} n'est produit.
+
+\paragraph{Fichiers produits sur CPC Plus.} \code{cpc-linear} écrit les
+\code{base\_<sprite>.cpcs}, puis, pour le premier sprite, \code{base.pal}
+(\code{encode\_inks} des \code{ColorContext::codes}) et
+\code{base\_palette.txt}, liste lisible (lignes CR LF) en lieu et place du
+\code{\_palette.bas} du CPC. Extrait réel (projet neuf \code{sw-mode0},
+palette par défaut, exporté par \code{sprite-cli export -{}-format
+cpc-linear}) :
+
+\begin{lstlisting}[language={},caption={Début de \fichier{Essai\_palette.txt}
+  (CPC Plus, \code{sw-mode0}).},label={lst:cpcplus-palette-txt}]
+encre code-RGB octets(&6400+2n)
+    0    &008   &08 &00
+    1    &FF0   &F0 &0F
+    2    &0FF   &0F &0F
+\end{lstlisting}
+
+\noindent Le manifeste ajoute la ligne \enquote{\texttt{Palette (premier
+sprite) : base.pal, 16 encre(s) de 2 octets (RRRRBBBB, 0000GGGG) à copier
+en \&6400 (ASIC déverrouillé, RMR2 = \&B8) ; liste dans
+\_palette.txt.}} \code{cpc-asm} écrit \fichier{cpc\_draw.asm} et les
+\code{.cpcs} masqués comme sur le CPC, puis \code{base.pal} (au plus
+16~encres, premier sprite) et \fichier{exemple.asm}, cartouche
+\code{.cpr} produite par \code{cpcplus\_sw\_example\_cpr}
+(section~\ref{sec:asm-cpcplus-sw}) au lieu de l'instantané \code{.sna} :
+il faut déverrouiller l'ASIC, ce qu'un instantané v2 ne décrit pas
+(ADR-032). Le manifeste l'annonce par \enquote{\texttt{base.pal : 16
+encre(s) de l'ASIC (premier sprite). exemple.asm → exemple.cpr : première
+frame en ligne 40, octet 10 ; fond à l'encre 0.}} Statut :
+\code{EmulatorVerified} pour les deux machines (cible \code{cpcplus},
+section~\ref{sec:verify-cpc}).
 
 \subsection{Amiga OCS/ECS : structures de sprites DMA (jalon~2)}
 \label{sec:amiga-format}
@@ -1198,20 +1286,23 @@ sont \hex{BE 9F 41 60}.
 Le jalon~5 ajoute dix exporteurs (\code{vga-linear}, \code{vga-asm},
 \code{falcon-sprite}, \code{falcon-asm}, \code{archimedes-sprite},
 \code{archimedes-asm}, \code{msx2plus-yjk}, \code{msx2plus-rom},
-\code{amiga-planar}, \code{amiga-asm}) et étend quatre exporteurs existants
+\code{amiga-planar}, \code{amiga-asm}) et étend six exporteurs existants
 (\code{sam-linear} et \code{sam-asm} aux MODE~1 à~3, \code{thomson-linear}
-et \code{thomson-asm} au TO9). Tous visent des \emph{sprites logiciels
+et \code{thomson-asm} au TO9, \code{cpc-linear} et \code{cpc-asm} aux modes
+logiciels du CPC Plus, section~\ref{sec:exp-cpcplus-sw}). Tous visent des \emph{sprites logiciels
 masqués} : aucune de ces machines n'affiche les sprites en matériel dans les
 modes retenus. Quatre modules d'encodage sont nouveaux
 (\fichier{native/vga.rs}, \fichier{archimedes.rs}, \fichier{msx2plus.rs},
 \fichier{amiga\_planar.rs}) ; \fichier{native/atari.rs} gagne
 \code{encode\_frame\_tc} et \code{encode\_palette\_falcon}, et
 \fichier{native/sam.rs} \code{encode\_mode1}, \code{encode\_mode2},
-\code{encode\_mode3} et la constante \code{MODE3\_PIXEL\_OF\_ENTRY}. Les
+\code{encode\_mode3} et la constante \code{MODE3\_PIXEL\_OF\_ENTRY},
+\fichier{native/cpcplus.rs} \code{color\_bytes} et \code{encode\_inks}. Les
 programmes d'exemple ont chacun leur structure de paramètres dans
 \fichier{asm.rs} (\code{VgaExample}, \code{FalconExample},
 \code{ArcExample}, \code{YjkExample}, \code{AmigaExample},
-\code{SamModeExample}, section~\ref{sec:asm}) ; les types du profil et du
+\code{SamModeExample}, \code{CpcPlusSwExample}, section~\ref{sec:asm}) ;
+les types du profil et du
 validateur sont regroupés figure~\ref{fig:jalon5-classes}.
 
 Le sens du masque n'est pas le même partout : il suit l'opération
@@ -1240,6 +1331,7 @@ opaque d'index~0 et un pixel transparent ne diffèrent que par le masque.
     \code{msx2plus-yjk} & 4 pixels & \hex{\$FF} pour tout le groupe, sinon \hex{\$00} & groupe écrit ou sauté (VRAM non relue) \\
     \code{amiga-planar} & 16 pixels (mot) & rangée de masque, bit à 1 = \emph{opaque} & (écran AND NOT masque) OR plan, après décalage \\
     \code{thomson-linear} TO9 & 8 pixels & bit à 1 = transparent & comme le TO8 (table~\ref{tab:thomson-formats}) \\
+    \code{cpc-linear} CPC Plus & 2, 4 ou 8 pixels (octet) & octet de masque avant chaque octet, bits à 1 = transparent & comme le CPC : (écran AND masque) OR donnée \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -2022,16 +2114,18 @@ exécutable AmigaDOS, \code{.sbt} des MODE~1 à~3 du SAM), et
 \crate{sprite-verify} exécute \emph{le même générateur} : ce que
 l'utilisateur reçoit est exactement ce qui a été vérifié.
 
-\begin{table}[htbp]
-  \centering
+{\footnotesize
+\begin{longtable}{@{}p{6.5cm}p{5.6cm}p{3.1cm}@{}}
   \caption{Routines et générateurs de \fichier{asm.rs} (signatures exactes) et
-    exporteurs qui les utilisent.}
-  \label{tab:asm-generators}
-  \footnotesize
-  \begin{tabularx}{\linewidth}{@{}p{6.6cm}Xl@{}}
-    \toprule
-    Élément & Produit & Exporteur \\
-    \midrule
+    exporteurs qui les utilisent.}\label{tab:asm-generators}\\
+  \toprule
+  Élément & Produit & Exporteur \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Élément & Produit & Exporteur \\
+  \midrule
+  \endhead
     \code{ZX\_DRAW\_MASKED: \&str} & \code{zx\_draw\_masked}, \code{zx\_scr\_addr} & \code{zx-asm} \\
     \code{zx\_example\_program(data, sna, width\_bytes, height, positions: \&[(u8, u8)]) -> String} & \code{.sna} 48K (\code{SAVESNA}) & \code{zx-asm} \\
     \code{CPC\_DRAW\_MASKED: \&str} & \code{cpc\_draw\_masked}, \code{cpc\_scr\_addr} & \code{cpc-asm} \\
@@ -2067,9 +2161,10 @@ l'utilisateur reçoit est exactement ce qui a été vérifié.
     \code{amiga\_example(e: \&AmigaExample<'\_>) -> String} & exécutable AmigaDOS (\code{-Fhunkexe}) ou binaire relogeable (\code{-Fbin}) & \code{amiga-asm} \\
     \code{SAM\_MODE2\_DRAW: \&str} & \code{sam\_mode2\_draw} (Z80, sjasmplus) & \code{sam-asm} (MODE~2) \\
     \code{sam\_mode\_example\_sbt(e: \&SamModeExample<'\_>) -> String} & \code{.sbt} des MODE~1 à~3 & \code{sam-asm} \\
-    \bottomrule
-  \end{tabularx}
-\end{table}
+    \code{cpcplus\_sw\_example\_cpr(e: \&CpcPlusSwExample<'\_>) -> String} & cartouche \code{.cpr} des modes logiciels (\code{SAVECPR}) & \code{cpc-asm} (CPC Plus) \\
+  \bottomrule
+\end{longtable}
+}
 
 Les structures de paramètres du jalon~5 sont toutes des \code{struct} à
 champs publics, empruntant leurs noms de fichiers (\code{\&'a str}) :
@@ -2092,7 +2187,11 @@ méthodes \code{bytes\_per\_row()}, \code{plane\_size()},
 \code{copper\_size()}) ; \code{SamModeExample} (\code{mode}, \code{data},
 \code{palette}, \code{sbt}, \code{fill}, \code{fill\_attr},
 \code{width\_bytes}, \code{height}, \code{positions} en (ligne, colonne
-d'octet)). Les champs \code{calibration}, \code{marks} et
+d'octet)) ; \code{CpcPlusSwExample} (\code{data}, \code{palette} : fichier
+\code{.pal} de \code{cpc-linear}, \code{inks: u8} (16, 4 ou 2),
+\code{cpr}, \code{mode: u8} (0--2), \code{fill: u8}, \code{width\_bytes:
+u8}, \code{height: u8}, \code{positions: \&[(u8, u8)]} en (ligne, colonne
+d'octet) ; \code{\#[derive(Debug, Clone)]}). Les champs \code{calibration}, \code{marks} et
 \code{mark\_index} ne servent qu'à \crate{sprite-verify} ; les exporteurs
 les laissent à \code{false} ou vides.
 
@@ -2119,9 +2218,10 @@ programmes livrés par \code{vga-asm} et \code{falcon-asm}
 (\code{wait\_key: true}) et par \code{amiga-asm} (\code{wait\_mouse: true})
 rendent de même la main au système (mode texte et DOS ; mode d'origine et
 TOS ; liste Copper, DMA et interruptions d'AmigaDOS) ; ceux de
-\code{archimedes-asm}, \code{msx2plus-rom} et des MODE~1 à~3 de
-\code{sam-asm} bouclent ou s'arrêtent ; seuls les programmes SAM, MSX2+ et
-Amiga masquent les interruptions. Ce sont des démonstrations, pas des
+\code{archimedes-asm}, \code{msx2plus-rom}, des MODE~1 à~3 de
+\code{sam-asm} et la cartouche des modes logiciels du CPC Plus
+(\code{cpc-asm}) bouclent ou s'arrêtent ; seuls les programmes SAM, MSX2+,
+Amiga et cette cartouche CPC Plus masquent les interruptions. Ce sont des démonstrations, pas des
 routines à appeler depuis un programme existant.
 
 \subsection{Spectrum : \code{zx\_draw\_masked} (jalon~2)}
@@ -2228,7 +2328,9 @@ Exporteur \code{cpc-asm} : \fichier{cpc\_draw.asm} (constante
 \code{CPC\_DRAW\_MASKED}), un fichier \code{.cpcs} par sprite \emph{toujours
 masqué} (toutes les frames, \code{records} renseigné) et \fichier{exemple.asm}
 pour la première frame du premier sprite, en ligne~40, octet~10, fond à
-l'encre~0.
+l'encre~0. Sur CPC Plus (jalon~5), la même routine est livrée, mais
+\fichier{exemple.asm} est la cartouche de la
+section~\ref{sec:asm-cpcplus-sw}.
 
 \begin{table}[htbp]
   \centering
@@ -2952,6 +3054,58 @@ en mémoire normale (LMPR = \hex{\&1F}), VMPR = (mode $-$ 1) <{}< 5 | 4
 L'exporteur affiche la première frame en ligne~40, octet~4, avec
 \code{fill} = \hex{\&00} et \code{fill\_attr} = \hex{\&07}.
 
+\subsection{CPC Plus, modes logiciels : cartouche \code{cpcplus\_sw\_example\_cpr} (jalon~5)}
+\label{sec:asm-cpcplus-sw}
+
+Sur CPC Plus, \code{cpc-asm} livre la routine \code{cpc\_draw\_masked}
+inchangée (tableau~\ref{tab:asm-cpc}) et remplace l'instantané par une
+cartouche produite par \code{cpcplus\_sw\_example\_cpr(e:
+\&CpcPlusSwExample<'\_>) -> String}. L'exporteur l'appelle avec
+\code{cpr} = \fichier{exemple.cpr}, le mode du profil, \code{fill} =
+\hex{\&00} (fond à l'encre~0 dans les trois modes), la largeur en octets et
+la hauteur du premier sprite, et une seule position, ligne~40, octet~10 ;
+\crate{sprite-verify} appelle le même générateur avec un fond à motif et
+deux positions (section~\ref{sec:verify-cpc}).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Contrat de la cartouche \code{cpcplus\_sw\_example\_cpr}
+    (\fichier{asm.rs}).}
+  \label{tab:asm-cpcplus-sw}
+  \small
+  \begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    Élément & Valeur \\
+    \midrule
+    CPU, assembleur, machine & Z80 ; sjasmplus 1.21 (\code{DEVICE AMSTRADCPCPLUS}, \code{ORG 0x0000}, \code{SAVECPR "<cpr>", 1}) ; CPC 464 Plus, 6128 Plus, GX4000 (cartouche) \\
+    Entrées & \code{data} (fichier \code{.cpcs} masqué ; seule la première frame, de $2 \times \code{width\_bytes} \times \code{height}$ octets, est incluse par \code{INCBIN} et affichée), \code{palette} (fichier \code{.pal}, dont les $2 \times$ \code{inks} premiers octets sont inclus), \code{mode}, \code{fill}, \code{width\_bytes}, \code{height}, \code{positions} (ligne, colonne d'octet) \\
+    Initialisation & \code{di}, \code{im 1}, pile en \hex{\&BFF0} ; registres 0--13 du CRTC aux valeurs standard 50~Hz (63, 40, 46, \hex{\&8E}, 38, 0, 25, 30, 0, 7, 0, 0, \hex{\&30}, \hex{\&00}) par \hex{\&BCxx}/\hex{\&BDxx} ; Gate Array \hex{\&88} | \code{mode} sur \hex{\&7Fxx} (mode écran, ROM haute coupée, ROM basse = cartouche active) \\
+    ASIC & séquence de déverrouillage de 17~octets sur \hex{\&BCxx} (\hex{FF 00 FF 77 B3 51 A8 D4 62 39 9C 46 2B 15 8A CD EE}) ; RMR2 = \hex{\&B8} sur \hex{\&7Fxx} (registres de l'ASIC en \hex{\&4000--\&7FFF}) \\
+    Encres & \code{LDIR} des $2 \times$ \code{inks} octets du \code{.pal} en \hex{\&6400} ; bordure = encre~0, recopiée en \hex{\&6420} (deux \code{LDI}) \emph{depuis les données}, les registres de couleur n'étant pas relus \\
+    Affichage & \hex{\&C000--\&FFFF} rempli de \code{fill} ; pour chaque position, \code{D} = ligne, \code{E} = colonne, \code{call cpc\_scr\_addr}, puis \code{IX} = données, \code{B} = hauteur, \code{C} = largeur, \code{call cpc\_draw\_masked} ; boucle infinie \code{jr .boucle} (pas de retour au système) \\
+    Registres détruits & ceux des routines : \code{AF}, \code{BC}, \code{DE}, \code{HL}, \code{IX} ; interruptions coupées pendant tout le programme \\
+    Positionnement & à l'octet près en $x$ (2, 4 ou 8~pixels selon le mode), à la ligne près en $y$ ; aucun découpage \\
+    Taille & la cartouche est sauvée en une banque de 16~Ko, visible en \hex{\&0000--\&3FFF} (au-dessus, les registres de l'ASIC occupent \hex{\&4000--\&7FFF}) ; \code{ASSERT \$ <= 0x4000} après les données ; voir ci-dessous \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Taille.} Avec la position unique de l'exporteur, l'étiquette
+\code{sprite} tombe en $202 + 2 \times \mathit{encres}$ (relevé par
+\code{sjasmplus -{}-sym} : \hex{0xEA} en 16~encres, \hex{0xCE} en
+2~encres) ; la première frame doit donc tenir dans
+$16\,384 - 202 - 2 \times \mathit{encres}$ octets, soit 16\,150 en mode~0.
+Trois garde-fous l'assurent : le générateur n'inclut que la première frame ;
+il place \code{ASSERT \$ <= 0x4000} après les données, si bien que sjasmplus
+échoue (\enquote{\texttt{[ASSERT] Assertion failed}}) au lieu de tronquer
+la banque en silence ; \code{cpc-asm} ne produit pas de cartouche quand la
+frame dépasse \code{asm::CPCPLUS\_SW\_CPR\_FRAME\_MAX} (16\,000~octets, marge
+pour d'autres positions) et l'indique dans le manifeste (test
+\code{cpc\_plus\_example\_cartridge\_is\_omitted\_when\_too\_large}, sprite
+160×200 en mode~0, frame de 32\,000~octets). Avant cette correction (même
+jour), un sprite \code{sw-mode2} de 640×200 donnait une cartouche tronquée
+avec \enquote{\texttt{Errors: 0, warnings: 0}}.
+
 \subsection{Assemblage vérifié par les tests}
 \label{sec:asm-tests}
 
@@ -2990,8 +3144,11 @@ assemblé par la cible \code{aga}. L'exécution réelle relève de
 
 Au jalon~5, \code{example\_programs\_assemble} couvre en plus
 \code{sam-asm} en \code{sw-mode1}, \code{sw-mode2} et \code{sw-mode3}
-(\code{exemple.sbt}) et \code{msx2plus-rom} pour \code{msx2plus} et
-\code{msx-turbo-r} (\code{exemple.rom}) ; \code{atari\_example\_assembles}
+(\code{exemple.sbt}), \code{msx2plus-rom} pour \code{msx2plus} et
+\code{msx-turbo-r} (\code{exemple.rom}) et \code{cpc-asm} pour
+\code{cpc-plus/sw-mode0}, \code{sw-mode1} et \code{sw-mode2}
+(\code{exemple.cpr}, cartouche de la section~\ref{sec:asm-cpcplus-sw}),
+soit treize cas en tout ; \code{atari\_example\_assembles}
 ajoute \code{falcon-asm} en \code{sw-256} et \code{sw-tc} (même en-tête
 GEMDOS \hex{60 1A}) ; trois tests sont nouveaux :
 

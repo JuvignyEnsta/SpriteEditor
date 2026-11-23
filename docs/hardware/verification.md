@@ -213,6 +213,20 @@ Décision : trois modes `hw-sprite-x1/x2/x4` (agrandissement horizontal, Y ×1),
 données identiques, registre `&05`, `&09`, `&0D` indiqué dans le manifeste.
 La palette des sprites est partagée par les 16 sprites (rôles « partagée »).
 
+**Modes logiciels (jalon 5, 2026-11-23).** L'écran du CPC Plus garde les
+modes 0, 1, 2 du Gate Array (mêmes résolutions, même mémoire écran en `&C000`,
+même codage des octets, voir [cpc-ga]) ; l'ASIC remplace seulement les
+27 couleurs du CPC par 4096 couleurs : encre `n` en `&6400 + 2n`, bordure en
+`&6420`, même format de 2 octets que la palette des sprites (`RRRR BBBB`,
+`0000 GGGG`), ASIC déverrouillé et registres connectés en `&4000`
+(RMR2 = `&B8`). Le cahier (« idem CPC, palette 4096 couleurs ») est conforme.
+Décision : modes `sw-mode0/1/2` du profil `cpc-plus` (palette physique RGB
+4-4-4, palette logique libre de 16, 4 ou 2 encres) ; `cpc-linear` et `cpc-asm`
+réutilisent l'encodeur et la routine du CPC, avec un fichier `.pal` d'encres
+ASIC (pas de fichier BASIC : `INK` ne connaît que les 27 couleurs) et une
+cartouche `.cpr` au lieu de l'instantané `.sna` (ADR-032). Sources : Arnold V
+Specs Revised (registres de couleur `&6400–&643F`) ; vérification ci-dessous.
+
 ### [amiga-hrm] Amiga OCS/ECS — sprites matériels (jalon 2)
 
 | Point | Valeur retenue | Confiance |
@@ -598,6 +612,11 @@ Ces exports ont le statut « validé par émulateur ». Aucun n'est encore
   qui la recouvrirait, et les touches simulées n'atteignent jamais son
   bureau (`SPRITE_VERIFY_DISPLAY` permet de choisir un autre affichage) ;
   batterie complète rejouée dans Xephyr le 2026-11-22 : 14 cibles réussies ;
+- cible `cpcplus` étendue le 2026-11-23 aux modes logiciels 0, 1, 2 (cpcec
+  `-m3`, cartouche `cpcplus_sw_example_cpr`, 16, 4 et 2 encres 12 bits hors
+  des 27 couleurs du CPC) : **0 pixel différent** sur l'écran entier dans les
+  trois modes, couleur du fond identique à l'encre demandée ; les sprites
+  matériels ×1/×2/×4 restent à 0 écart ;
 - cible `atari` rejouée le 2026-11-23 après l'harmonisation de la
   recherche des TOS (`~/Emulations/Atari`, puis
   `/media/<utilisateur>/SHARE/bios/atarist` ; TOS STE limitée à 1.06–2.xx) :

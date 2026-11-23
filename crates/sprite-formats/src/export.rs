@@ -13,7 +13,8 @@
 //! Statut « validé par émulateur » (outil `sprite-verify`, comparaison pixel
 //! par pixel de l'écran émulé, 2026-11-22) : `zx-linear` et `zx-asm`
 //! (Fuse 1.6.0), `c64-raw` (VICE 3.7.1), `cpc-linear` et `cpc-asm` (cpcec
-//! 20241224, modes 0/1/2), `cpcplus-asic` et `cpcplus-cpr` (cpcec, ×1/×2/×4),
+//! 20241224, modes 0/1/2 du CPC et, au jalon 5, du CPC Plus avec les encres
+//! de l'ASIC), `cpcplus-asic` et `cpcplus-cpr` (cpcec, ×1/×2/×4),
 //! `msx1-patterns` et `msx1-rom` (msxec 20241224, MSX de 1983 ; le TI-99/4A,
 //! même VDP, n'a pas été émulé), `msx2-sprites` et `msx2-rom` (msxec, MSX2),
 //! tous les exports MSX également dans openMSX 19.1 (C-BIOS), y compris la
@@ -717,6 +718,31 @@ impl Exporter for C64Raw {
 // Amstrad CPC
 // ---------------------------------------------------------------------------
 
+/// Vrai pour un mode écran au codage d'octets du CPC : modes 0, 1, 2 du CPC
+/// et modes logiciels du CPC Plus (mêmes octets, encres de l'ASIC).
+fn cpc_screen_mode(machine: &str, mode: &str) -> bool {
+    let machine_ok = match machine {
+        "cpc" => true,
+        "cpc-plus" => sprite_hardware::profiles::cpcplus::is_software_mode(mode),
+        _ => false,
+    };
+    machine_ok && cpc::CpcMode::from_profile(mode).is_some()
+}
+
+/// Premier sprite d'un export `cpc-asm`, affiché par le programme d'exemple.
+struct CpcFirstSprite {
+    /// Fichier `.cpcs` du sprite.
+    data: String,
+    /// Largeur en octets.
+    width_bytes: u8,
+    /// Hauteur en lignes.
+    height: u8,
+    /// Codes Gate Array des encres (CPC).
+    gate_array_inks: Vec<u8>,
+    /// Codes matériels des encres (CPC Plus : couleurs 12 bits).
+    codes: Vec<HwColor>,
+}
+
 /// Sprite linéaire CPC.
 pub struct CpcLinear;
 
@@ -725,7 +751,7 @@ impl Exporter for CpcLinear {
         "cpc-linear"
     }
     fn name(&self) -> &'static str {
-        "Amstrad CPC : octets écran linéaires (+ masque) et palette"
+        "Amstrad CPC et CPC Plus : octets écran linéaires (+ masque) et palette"
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
@@ -735,10 +761,12 @@ impl Exporter for CpcLinear {
          pixel gauche b0→7 b1→3 b2→5 b3→1, pixel droit b0→6 b1→2 b2→4 b3→0 ; mode 1 : pixel k \
          b0→7−k b1→3−k ; mode 2 : bit 7 = gauche). Sprite masqué : chaque octet précédé de son masque \
          (1 = transparent, écran = (écran AND masque) OR données). La routine doit gérer le saut de \
-         ligne écran (+&800). Palette : fichier BASIC (MODE, INK) et liste firmware/Gate Array."
+         ligne écran (+&800). Palette du CPC : fichier BASIC (MODE, INK) et liste firmware/Gate Array. \
+         Palette du CPC Plus : fichier .pal, 2 octets par encre (RRRRBBBB, 0000GGGG) à copier en &6400 \
+         (ASIC déverrouillé, registres connectés par RMR2 = &B8), et liste texte."
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
-        machine == "cpc" && cpc::CpcMode::from_profile(mode).is_some()
+        cpc_screen_mode(machine, mode)
     }
     fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
         let mode = cpc::CpcMode::from_profile(ctx.mode.id)
@@ -785,6 +813,34 @@ impl Exporter for CpcLinear {
             .and_then(|r| ctx.project.sprite(*r).ok())
         {
             let cc = ColorContext::for_sprite(ctx.mode, ctx.project, sprite);
+            if ctx.machine.id == "cpc-plus" {
+                let mut list = String::from("encre code-RGB octets(&6400+2n)\r\n");
+                for (ink, &code) in cc.codes.iter().enumerate() {
+                    let [rb, g] = cpcplus::color_bytes(code);
+                    list.push_str(&format!(
+                        "{ink:>5}    &{:03X}   &{rb:02X} &{g:02X}\r\n",
+                        code.0
+                    ));
+                }
+                files.push(OutputFile {
+                    name: format!("{}.pal", ctx.base),
+                    bytes: cpcplus::encode_inks(&cc.codes),
+                });
+                files.push(OutputFile {
+                    name: format!("{}_palette.txt", ctx.base),
+                    bytes: list.into_bytes(),
+                });
+                manifest.push(format!(
+                    "Palette (premier sprite) : {}.pal, {} encre(s) de 2 octets (RRRRBBBB, 0000GGGG) à copier en &6400 (ASIC déverrouillé, RMR2 = &B8) ; liste dans _palette.txt.",
+                    ctx.base,
+                    cc.codes.len()
+                ));
+                return Ok(ExportOutput {
+                    files,
+                    manifest,
+                    records,
+                });
+            }
             let mode_num = match mode {
                 cpc::CpcMode::Mode0 => 0,
                 cpc::CpcMode::Mode1 => 1,
@@ -979,7 +1035,7 @@ impl Exporter for CpcAsm {
         "cpc-asm"
     }
     fn name(&self) -> &'static str {
-        "Amstrad CPC : routine Z80 d'affichage masqué (sjasmplus) + données + exemple"
+        "Amstrad CPC et CPC Plus : routine Z80 d'affichage masqué (sjasmplus) + données + exemple"
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
@@ -988,12 +1044,15 @@ impl Exporter for CpcAsm {
         "cpc_draw.asm : routines cpc_draw_masked (IX = données cpc-linear masquées d'une frame, \
          B = hauteur, C = largeur en octets, HL = adresse écran ; écran = (écran AND masque) OR donnée, \
          ligne suivante +&800 / +&C050) et cpc_scr_addr (D = ligne 0–199, E = colonne d'octet 0–79 → HL). \
-         Détruisent AF, BC, DE, HL, IX. Positionnement à l'octet près. Fichiers .cpcs : données masquées \
-         (toutes les frames). exemple.asm : mode, encres, affichage de la première frame, instantané \
-         exemple.sna (sjasmplus). Vérifié dans cpcec (sprite-verify)."
+         cpc_draw_masked détruit AF, BC, DE, HL, IX ; cpc_scr_addr détruit AF, BC. Positionnement à l'octet près. Fichiers .cpcs : données masquées \
+         (toutes les frames). CPC : exemple.asm fixe le mode et les encres, affiche la première frame \
+         et produit l'instantané exemple.sna (sjasmplus). CPC Plus : fichier .pal (encres de l'ASIC, \
+         2 octets RRRRBBBB, 0000GGGG par encre) et cartouche exemple.cpr (déverrouillage de l'ASIC, \
+         encres en &6400, mode, affichage de la première frame). Vérifié dans cpcec, CPC et CPC Plus \
+         (sprite-verify cpc, cpcplus)."
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
-        machine == "cpc" && cpc::CpcMode::from_profile(mode).is_some()
+        cpc_screen_mode(machine, mode)
     }
     fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
         let mode = cpc::CpcMode::from_profile(ctx.mode.id)
@@ -1005,7 +1064,7 @@ impl Exporter for CpcAsm {
         let mut manifest =
             vec!["cpc_draw.asm : routines cpc_draw_masked et cpc_scr_addr.".to_owned()];
         let mut records = Vec::new();
-        let mut first: Option<(String, u8, u8, Vec<u8>)> = None;
+        let mut first: Option<CpcFirstSprite> = None;
         for &sref in &ctx.sprites {
             let sprite = ctx.project.sprite(sref)?;
             let frames = scoped_frames(ctx.project, &[sref]);
@@ -1040,16 +1099,72 @@ impl Exporter for CpcAsm {
                             .unwrap_or(0x54)
                     })
                     .collect();
-                first = Some((name.clone(), wb as u8, sprite.size.height as u8, inks));
+                first = Some(CpcFirstSprite {
+                    data: name.clone(),
+                    width_bytes: wb as u8,
+                    height: sprite.size.height as u8,
+                    gate_array_inks: inks,
+                    codes: cc.codes,
+                });
             }
             files.push(OutputFile { name, bytes });
         }
-        if let Some((data, wb, h, inks)) = first {
+        if let Some(CpcFirstSprite {
+            data,
+            width_bytes: wb,
+            height: h,
+            gate_array_inks: inks,
+            codes,
+        }) = first
+        {
             let mode_num = match mode {
                 cpc::CpcMode::Mode0 => 0,
                 cpc::CpcMode::Mode1 => 1,
                 cpc::CpcMode::Mode2 => 2,
             };
+            if ctx.machine.id == "cpc-plus" {
+                let pal = format!("{}.pal", ctx.base);
+                let ink_count = codes.len().min(16) as u8;
+                files.push(OutputFile {
+                    name: pal.clone(),
+                    bytes: cpcplus::encode_inks(&codes),
+                });
+                let frame_len = 2 * wb as usize * h as usize;
+                if frame_len > crate::asm::CPCPLUS_SW_CPR_FRAME_MAX {
+                    manifest.push(format!(
+                        "{pal} : {ink_count} encre(s) de l'ASIC (premier sprite). Pas de cartouche d'exemple : la première frame ({frame_len} octets) ne tient pas, avec le programme, dans une banque de 16 Ko (au plus {} octets).",
+                        crate::asm::CPCPLUS_SW_CPR_FRAME_MAX
+                    ));
+                    return Ok(ExportOutput {
+                        files,
+                        manifest,
+                        records,
+                    });
+                }
+                let program = crate::asm::cpcplus_sw_example_cpr(&crate::asm::CpcPlusSwExample {
+                    data: &data,
+                    palette: &pal,
+                    inks: ink_count,
+                    cpr: "exemple.cpr",
+                    mode: mode_num,
+                    fill: 0x00,
+                    width_bytes: wb,
+                    height: h,
+                    positions: &[(40, 10)],
+                });
+                files.push(OutputFile {
+                    name: "exemple.asm".into(),
+                    bytes: program.into_bytes(),
+                });
+                manifest.push(format!(
+                    "{pal} : {ink_count} encre(s) de l'ASIC (premier sprite). exemple.asm → exemple.cpr : première frame en ligne 40, octet 10 ; fond à l'encre 0."
+                ));
+                return Ok(ExportOutput {
+                    files,
+                    manifest,
+                    records,
+                });
+            }
             let program = crate::asm::cpc_example_program(&crate::asm::CpcExample {
                 data: &data,
                 sna: "exemple.sna",
@@ -3308,6 +3423,104 @@ mod tests {
         assert_eq!(z.status_for("zx-spectrum", "sw-attr8x8"), z.status());
     }
 
+    /// Modes logiciels du CPC Plus : mêmes octets d'écran que le CPC pour les
+    /// mêmes index ; seules les encres (fichier .pal de l'ASIC) diffèrent.
+    #[test]
+    fn cpc_plus_software_modes_share_cpc_bytes() {
+        for (mode, pens) in [("sw-mode0", 16u32), ("sw-mode1", 4), ("sw-mode2", 2)] {
+            let mut cpc = project("cpc", mode);
+            let size = cpc.sheets[0].sprites[0].size;
+            let f = cpc
+                .frame_mut(SpriteRef::new(0, 0).anim(0).frame(0))
+                .unwrap();
+            for q in size.rect().points() {
+                let v = ((q.x + 3 * q.y) as u32) % pens;
+                f.paint(q, Ink::Color(v), Transparency::Mask);
+                if (q.x + q.y) % 7 == 0 {
+                    f.paint(q, Ink::Erase, Transparency::Mask);
+                }
+            }
+            let mut plus = cpc.clone();
+            plus.machine = "cpc-plus".into();
+            let codes: Vec<HwColor> = (0..pens).map(|i| HwColor(0x110 * i + 0x00B)).collect();
+            plus.palettes[0].entries = codes.clone();
+            let a = run_export(&cpc, "cpc-linear", &ExportScope::Project).unwrap();
+            let b = run_export(&plus, "cpc-linear", &ExportScope::Project).unwrap();
+            let data = |v: &[OutputFile]| {
+                v.iter()
+                    .filter(|f| f.name.ends_with(".cpcs"))
+                    .map(|f| f.bytes.clone())
+                    .collect::<Vec<_>>()
+            };
+            assert_eq!(data(&a), data(&b), "{mode}");
+            let pal = b.iter().find(|f| f.name.ends_with(".pal")).unwrap();
+            assert_eq!(pal.bytes, cpcplus::encode_inks(&codes), "{mode}");
+            assert_eq!(pal.bytes.len(), 2 * pens as usize);
+            // Encre 1 = 0x11B → RRRRBBBB = 0x1B, 0000GGGG = 0x01.
+            assert_eq!(&pal.bytes[2..4], &[0x1B, 0x01], "{mode}");
+            assert!(
+                !b.iter().any(|f| f.name.ends_with(".bas")),
+                "pas de BASIC INK"
+            );
+        }
+        let e = find_exporter("cpc-linear").unwrap();
+        assert!(!e.supports("cpc-plus", "hw-sprite-x1"));
+        assert!(e.supports("cpc-plus", "sw-mode1"));
+        assert!(
+            find_exporter("cpc-asm")
+                .unwrap()
+                .supports("cpc-plus", "sw-mode2")
+        );
+        // Exécutés dans cpcec -m3 (sprite-verify cpcplus) : même statut que le CPC.
+        for id in ["cpc-linear", "cpc-asm"] {
+            let e = find_exporter(id).unwrap();
+            assert_eq!(
+                e.status_for("cpc-plus", "sw-mode0"),
+                ExportStatus::EmulatorVerified
+            );
+        }
+    }
+
+    /// Cartouche CPC Plus : une seule banque de 16 Ko. Une frame trop grande
+    /// n'est pas tronquée en silence : pas de programme d'exemple, et le
+    /// manifeste l'explique.
+    #[test]
+    fn cpc_plus_example_cartridge_is_omitted_when_too_large() {
+        let (_, m) = find_mode("cpc-plus", "sw-mode0").unwrap();
+        let p = Project::new(
+            "Grand",
+            "cpc-plus",
+            "sw-mode0",
+            default_palette(m),
+            sprite_core::Size::new(160, 200),
+            0,
+        )
+        .unwrap();
+        let files = run_export(&p, "cpc-asm", &ExportScope::Project).unwrap();
+        assert!(!files.iter().any(|f| f.name == "exemple.asm"));
+        assert!(files.iter().any(|f| f.name.ends_with(".pal")));
+        let manifest = files
+            .iter()
+            .find(|f| f.bytes.starts_with(b"# Manifeste"))
+            .map(|f| String::from_utf8_lossy(&f.bytes).into_owned())
+            .unwrap();
+        assert!(
+            manifest.contains("Pas de cartouche d'exemple"),
+            "{manifest}"
+        );
+        // Taille par défaut : la cartouche est produite et n'inclut que la
+        // première frame.
+        let small = project("cpc-plus", "sw-mode0");
+        let files = run_export(&small, "cpc-asm", &ExportScope::Project).unwrap();
+        let asm = files.iter().find(|f| f.name == "exemple.asm").unwrap();
+        let text = String::from_utf8_lossy(&asm.bytes);
+        assert!(
+            text.contains(", 0, 256\n"),
+            "16×16 mode 0 : 8 × 16 × 2 octets"
+        );
+        assert!(text.contains("ASSERT $ <= 0x4000"));
+    }
+
     /// Le turbo R a le même V9958 que le MSX2+ : mêmes octets YJK, mais un
     /// statut propre tant qu'il n'a pas été exécuté en émulateur.
     #[test]
@@ -3488,6 +3701,9 @@ mod tests {
         for (machine, mode, id, out) in [
             ("cpc", "sw-mode0", "cpc-asm", "exemple.sna"),
             ("cpc-plus", "hw-sprite-x2", "cpcplus-cpr", "exemple.cpr"),
+            ("cpc-plus", "sw-mode0", "cpc-asm", "exemple.cpr"),
+            ("cpc-plus", "sw-mode1", "cpc-asm", "exemple.cpr"),
+            ("cpc-plus", "sw-mode2", "cpc-asm", "exemple.cpr"),
             ("msx1", "hw-sprite", "msx1-rom", "exemple.rom"),
             ("msx2", "hw-sprite-m2", "msx2-rom", "exemple.rom"),
             ("sam-coupe", "sw-mode4", "sam-asm", "exemple.sbt"),

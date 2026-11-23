@@ -26,7 +26,7 @@ tableau~\ref{tab:support} :
   \item[spécifiée] règles décrites mais pas encore éditables ;
   \item[édition fonctionnelle] éditable, sans export natif testé ;
   \item[export natif testé] éditable et doté d'au moins un export natif
-    validé par vecteurs de référence. C'est le cas des 54 modes disponibles.
+    validé par vecteurs de référence. C'est le cas des 57 modes disponibles.
 \end{description}
 
 \section{Sprite matériel, sprite logiciel, mode générique}
@@ -41,7 +41,7 @@ tableau~\ref{tab:support} :
   \item[Sprite logiciel] dessin recopié dans la mémoire écran par une routine
     du programme. Il subit les règles de l'écran : couleurs par bloc
     d'attributs sur Spectrum et en MODE~1 et~2 du SAM Coupé, nombre d'encres
-    du mode sur CPC, 16 couleurs de la CLUT sur SAM Coupé, bitplans
+    du mode sur CPC et CPC Plus, 16 couleurs de la CLUT sur SAM Coupé, bitplans
     entrelacés sur Atari ST et Falcon, bitplans non entrelacés sur Amiga,
     deux couleurs par groupe de 8×1 pixels sur Thomson, chrominance commune
     par groupe de 4 pixels en YJK sur MSX2+ et turbo~R, octet par pixel en
@@ -61,7 +61,7 @@ Il ne faut pas confondre :
     produire (8 sur TO7, 16 sur Spectrum, C64, MSX1, TI-99/4A, MO5 et
     TO7/70, 27 sur CPC, 128 sur SAM Coupé, 256 fixes en mode 13 de
     l'Archimedes, 512 sur MSX2, Atari ST et Spectrum Next, 4096 sur CPC
-    Plus, Amiga OCS/ECS, Atari STE, Archimedes en 16 couleurs, TO8 et TO9,
+    Plus (sprites et encres de l'écran), Amiga OCS/ECS, Atari STE, Archimedes en 16 couleurs, TO8 et TO9,
     19\,268 en YJK sur MSX2+ et turbo~R, 65\,536 en couleur vraie du Falcon,
     262\,144 sur PC VGA et Falcon en 256 couleurs, 16,7~millions sur Amiga
     AGA et en RGB 24 bits) ;
@@ -69,7 +69,8 @@ Il ne faut pas confondre :
     le projet ; chaque pixel d'un mode indexé stocke un \emph{index} dans
     cette liste, et chaque entrée désigne une couleur physique ;
   \item le nombre de \textbf{couleurs simultanées} : la taille maximale de la
-    palette logique (16 encres en mode~0 du CPC, 4 en mode~1, 2 en mode~2 ;
+    palette logique (16 encres en mode~0 du CPC et du CPC Plus, 4 en
+    mode~1, 2 en mode~2 ;
     16 registres de CLUT en MODE~1, 2 et~4 du SAM Coupé, 4 en MODE~3 ;
     16 couleurs en basse résolution et 4 en moyenne résolution de l'Atari
     ST, 256 sur Falcon ; 256 ou 16 entrées pour un sprite Next 8 ou 4 bits ;
@@ -80,7 +81,8 @@ Il ne faut pas confondre :
 Selon le mode, la palette logique obéit à l'une de trois règles, affichée dans
 la section \ui{Couleurs} :
 \begin{description}
-  \item[libre] (CPC, PC indexé 256 couleurs, PC VGA, MSX2, SAM Coupé,
+  \item[libre] (CPC, modes logiciels du CPC Plus, PC indexé 256 couleurs,
+    PC VGA, MSX2, SAM Coupé,
     Atari ST, STE et Falcon en 256 couleurs, Spectrum Next, TO8, TO9,
     Archimedes en modes 9 et 12, Amiga en bitplans) : chaque entrée peut recevoir
     n'importe quelle couleur physique ; on peut ajouter ou retirer des
@@ -88,7 +90,8 @@ la section \ui{Couleurs} :
   \item[imposée par le matériel] (Spectrum, MO5, TO7/70, TO7, Archimedes
     en mode 13) : les 16 entrées (8 sur TO7, 256 sur l'Archimedes) sont
     fixes et non modifiables ;
-  \item[registres matériels] (C64, MSX1, TI-99/4A, CPC Plus, Amiga) : chaque
+  \item[registres matériels] (C64, MSX1, TI-99/4A, sprites du CPC Plus,
+    Amiga) : chaque
     entrée correspond à un rôle précis : \emph{transparent}, couleur
     \emph{partagée} (registres \texttt{\$D025}/\texttt{\$D026} du C64
     multicolore, 15 couleurs des sprites du CPC Plus, trois couleurs d'une
@@ -97,6 +100,18 @@ la section \ui{Couleurs} :
     (\texttt{\$D027+n} sur C64, couleur de l'attribut sur MSX1 et TI-99/4A).
     Le rôle de chaque entrée est indiqué dans l'infobulle de sa pastille.
 \end{description}
+
+\paragraph{Encres de l'écran et couleurs des sprites (CPC Plus).} Sur le
+CPC Plus, l'ASIC possède deux jeux de registres de couleur distincts, chacun
+parmi 4096 couleurs : les \textbf{16 encres de l'écran} (plus la bordure),
+utilisées par les modes logiciels 0, 1 et 2, et les \textbf{15 couleurs des
+sprites matériels}, partagées par les 16 sprites
+(figure~\ref{fig:cpcplus-encres}). Changer une encre de l'écran ne change
+pas la couleur d'un sprite matériel, et inversement. Dans l'éditeur, les
+modes \id{sw-mode0/1/2} décrivent les encres de l'écran (palette libre de
+16, 4 ou 2 entrées) et les modes \id{hw-sprite-x1/x2/x4} la palette des
+sprites (registres, entrée~0 transparente) ; un projet n'a qu'un mode, il
+décrit donc l'un ou l'autre jeu (section~\ref{sec:cpcplus-sw}).
 
 Un projet peut contenir plusieurs palettes logiques : chaque sprite en utilise
 une (champ \ui{Palette} de la section \ui{Sprite}) et une palette peut être
@@ -145,7 +160,8 @@ l'éditeur applique le modèle imposé par le mode, sans jamais décider seul qu
 \enquote{la couleur~0 est transparente}.
 
 \begin{description}
-  \item[Masque binaire] (tous les sprites logiciels : Spectrum, CPC, SAM
+  \item[Masque binaire] (tous les sprites logiciels : Spectrum, CPC et
+    modes logiciels du CPC Plus, SAM
     Coupé, Atari ST, STE et Falcon, Thomson, Oric, PC VGA, Archimedes,
     MSX2+ et turbo~R, Amiga en bitplans ; PC RGB 24 bits, RGB 16 bits et
     indexé) : chaque pixel est opaque ou transparent, indépendamment de sa
@@ -156,7 +172,8 @@ l'éditeur applique le modèle imposé par le mode, sans jamais décider seul qu
     change. À l'export, l'octet de masque suit la convention AND/OR décrite
     figure~\ref{fig:masque}.
   \item[Index transparent] (sprites matériels C64, MSX1, TI-99/4A, MSX2, CPC
-    Plus, Amiga, Spectrum Next) : une valeur de pixel précise est transparente : le motif de
+    Plus, Amiga, Spectrum Next ; les modes logiciels du CPC Plus n'ont pas
+    d'encre transparente) : une valeur de pixel précise est transparente : le motif de
     bits \texttt{0} (C64 haute résolution, MSX1, TI-99/4A), \texttt{00} (C64
     multicolore, Amiga) ou la valeur~0 (MSX2, CPC Plus, sprites attachés
     de l'Amiga, dont l'index sur 4 bits est réparti sur deux canaux). C'est l'index
@@ -212,9 +229,10 @@ défaut.
 \section{Ratio des pixels et grille des blocs}
 
 Certains modes ont des pixels non carrés : \textbf{2:1} (deux fois plus larges
-que hauts) pour le C64 multicolore, le mode~0 du CPC et les sprites CPC Plus
-agrandis ×4, ainsi que le bitmap 16 couleurs du TO8 (160×200),
-\textbf{1:2} (deux fois plus hauts que larges) pour le mode~2 du CPC, les
+que hauts) pour le C64 multicolore, le mode~0 du CPC et du CPC Plus, les
+sprites CPC Plus agrandis ×4, ainsi que le bitmap 16 couleurs du TO8 (160×200),
+\textbf{1:2} (deux fois plus hauts que larges) pour le mode~2 du CPC et du
+CPC Plus, les
 sprites CPC Plus non agrandis (×1), la moyenne résolution de l'Atari ST
 (640×200), le MODE~3 du SAM Coupé (512×192), le mode 12 de l'Archimedes
 (640×256) et la haute résolution de l'Amiga (640×256). Les pixels du mode
@@ -235,8 +253,9 @@ Au jalon 5 s'ajoutent : 8×8 (VGA, couleur vraie du Falcon, mode 13 de
 l'Archimedes, blocs d'attributs du MODE~1 du SAM Coupé), 8×1 (cellules
 d'attributs du MODE~2 du SAM Coupé, TO9), 4×8 (octets du MODE~3 du SAM
 Coupé), 2×8 (octets des modes 9 et 12 de l'Archimedes), 16×8 (groupes de
-16 pixels des bitplans du Falcon et de l'Amiga) et 4×1 (groupes YJK du
-MSX2+ et du turbo~R).
+16 pixels des bitplans du Falcon et de l'Amiga), 4×1 (groupes YJK du
+MSX2+ et du turbo~R) et, pour les modes logiciels 0, 1 et 2 du CPC Plus,
+les grilles 2×8, 4×8 et 8×8 des modes du CPC.
 
 \section{Organisations particulières de la mémoire vidéo}
 \label{sec:memoire-video}

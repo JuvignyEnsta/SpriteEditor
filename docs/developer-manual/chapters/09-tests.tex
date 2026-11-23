@@ -23,16 +23,16 @@ doctests (exemples de la documentation rustdoc exécutés par
     \crate{sprite-core} (unitaires) & 57 & ok \\
     \crate{sprite-hardware} (unitaires) & 62 & ok \\
     \crate{sprite-render} (unitaires) & 6 & ok \\
-    \crate{sprite-formats} (unitaires) & 74 & ok \\
+    \crate{sprite-formats} (unitaires) & 76 & ok \\
     \crate{sprite-formats} (intégration \fichier{workflow.rs}) & 3 & ok \\
     \crate{sprite-app} (binaire \code{sprite-editor}) & 5 & ok \\
     \crate{sprite-cli} & 0 & --- \\
-    \crate{sprite-verify} (binaire, sans émulateur) & 25 & ok \\
+    \crate{sprite-verify} (binaire, sans émulateur) & 26 & ok \\
     doctests \crate{sprite-core} & 4 & ok \\
     doctests \crate{sprite-formats} & 1 & ok \\
     doctests \crate{sprite-hardware}, \crate{sprite-render} & 0 & --- \\
     \midrule
-    Total & 237 & 0 échec \\
+    Total & 240 & 0 échec \\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -55,7 +55,13 @@ section~\ref{sec:tests-j5} : 1 de \crate{sprite-app}, 5 de
 \crate{sprite-hardware}, 10 de \crate{sprite-formats} et 4 de
 \crate{sprite-verify} ; correction des défauts relevés pendant la mise à
 jour du manuel : 237, soit 4 tests de \crate{sprite-hardware} de plus
-(trois tests de scène et \code{thomson\_block\_colors\_two\_per\_8x1\_group}) ; totaux obtenus en
+(trois tests de scène et \code{thomson\_block\_colors\_two\_per\_8x1\_group}) ;
+modes logiciels du CPC Plus : 240, soit 2 tests de \crate{sprite-formats}
+(\code{cpc\_plus\_software\_modes\_share\_cpc\_bytes},
+\code{cpc\_plus\_example\_cartridge\_is\_omitted\_when\_too\_large}) et 1 de
+\crate{sprite-verify} (\code{cpcplus::tests::sw\_test\_projects\_are\_compliant})
+de plus, le vecteur \code{encode\_inks} et les trois cas d'assemblage
+ayant été ajoutés à des tests existants ; totaux obtenus en
 additionnant les lignes \code{test result} de \code{cargo test
 -{}-workspace}, mesure refaite le 23 novembre 2026 avec \code{rustc 1.93.0}),
 avec \code{cc}, \code{c++}, \code{rustc}, \code{python3}, \code{sjasmplus},
@@ -93,10 +99,10 @@ passent} sans les avoir exécutés}).
   Catalogue et profils & \fichier{catalog.rs} : \code{identifiers\_are\_unique}, \code{every\_inception\_family\_is\_listed}, \code{default\_palettes\_are\_consistent\_with\_modes}, \code{attribute\_blocks} ; \fichier{model.rs}, \fichier{context.rs}, \fichier{profiles/spectrum.rs} ; jalon~3 : \fichier{profiles/sam.rs} : \code{simcoupe\_levels} (palette calculée confrontée à SimCoupe) ; jalon~4 : \fichier{profiles/atari.rs} : \code{palette\_words} (mots ST et STE, niveaux impairs), \fichier{profiles/next.rs} : \code{identity\_palette}, \fichier{profiles/thomson.rs} : \code{palettes} (EF9369, \code{ef9369\_bytes}, palette de démarrage du TO8), \fichier{profiles/amiga.rs} : \code{aga::tests::layouts}, \fichier{profiles/oric.rs} : \code{cells} (\code{decode\_cell} : bit~5 à gauche, attributs, inversion) ; jalon~5 : \fichier{profiles/vga.rs} : \code{palette} (\code{dac\_bytes} de la palette par défaut), \fichier{profiles/archimedes.rs} : \code{mode13\_default\_palette} (palette fixe du mode~13, \code{mode13\_rgb4}, \code{vdu19\_rgb}), \fichier{yjk.rs} : \code{known\_groups} (formule, arrondi du bleu, \code{encode}/\code{decode}/\code{solve}/\code{best}) \\
   Réparation, quantification, conversion & \fichier{repair.rs} (4), \fichier{quantize.rs} (4, dont \code{transparent\_entry\_is\_reserved}), \fichier{import.rs} : \code{msx2\_rebuild\_keeps\_transparent\_entry}, \fichier{convert.rs} : \code{rgba\_to\_spectrum\_keeps\_transparency\_and\_validates}, \code{cpc\_to\_rgba\_roundtrip\_is\_lossless}, \code{repair\_option\_fixes\_clash}, \code{planned\_target\_is\_refused} \\
   Sérialisation, versions, erreurs & \fichier{raster.rs} : propriétés \code{roundtrip\_u32}, \code{roundtrip\_bool}, \code{corrupted\_json\_is\_rejected} ; \fichier{project\_file.rs} : \code{roundtrip\_preserves\_everything}, \code{version\_1\_file\_is\_migrated} (jalon~2), \code{future\_version\_is\_refused\_explicitly}, \code{foreign\_and\_corrupt\_files}, \code{atomic\_save\_and\_load} \\
-  Vecteurs binaires des encodeurs & \fichier{native/spectrum.rs}, \fichier{c64.rs}, \fichier{cpc.rs}, \fichier{msx1.rs}, \fichier{pc.rs} ; jalon~2 : \fichier{msx2.rs} (\code{reference\_vectors}, \code{two\_colours\_on\_a\_line\_refused\_but\_duplicate\_entries\_accepted}), \fichier{cpcplus.rs} (\code{reference\_vectors}), \fichier{amiga.rs} (\code{reference\_vector}, \code{ninth\_bits\_of\_positions}, \code{roundtrip\_random}) ; jalon~3 : \fichier{amiga.rs} (\code{attached\_pair\_reference\_vector}), \fichier{sam.rs} (\code{reference\_vectors}) ; jalon~4 : \fichier{atari.rs} (\code{reference\_vectors}), \fichier{next.rs} (\code{reference\_vectors}), \fichier{thomson.rs} (\code{attribute\_vectors}, \code{bitmap\_vectors}), \fichier{amiga.rs} (\code{aga\_reference\_vectors}), \fichier{oric.rs} (\code{reference\_vector}) ; jalon~5 : \fichier{vga.rs}, \fichier{archimedes.rs}, \fichier{amiga\_planar.rs} (\code{reference\_vectors}), \fichier{msx2plus.rs} (\code{reference\_vector}), \fichier{sam.rs} (\code{mode1\_to\_3\_vectors}), \fichier{atari.rs} (couleur vraie et palette Falcon dans \code{reference\_vectors}) (chapitre~\ref{chap:exports}) \\
-  Pipeline d'export & \fichier{export.rs} : \code{every\_editable\_mode\_has\_png\_and\_a\_native\_exporter} (tous les exporteurs compatibles de chaque mode éditable, générateurs de code compris ; déterminisme), \code{native\_export\_refused\_when\_not\_compliant}, \code{incompatible\_exporter\_refused}, \code{c64\_export\_size}, \code{zx\_asm\_export\_assembles}, \code{example\_programs\_assemble} (jalon~3 : programmes d'exemple CPC, CPC Plus, MSX1, MSX2, SAM), \code{status\_depends\_on\_the\_verified\_machine} (\code{status\_for} : \code{msx1-patterns} validé par émulateur pour \code{msx1}, par vecteurs pour \code{ti99}) ; jalon~4 : \code{atari\_example\_assembles}, \code{next\_example\_assembles}, \code{thomson\_examples\_assemble}, \code{oric\_example\_assembles} ; jalon~5 : \code{turbo\_r\_shares\_msx2plus\_yjk\_bytes\_with\_its\_own\_status}, \code{vga\_example\_assembles}, \code{archimedes\_examples\_assemble}, \code{amiga\_example\_assembles}, extension de \code{example\_programs\_assemble} (SAM MODE~1 à~3, MSX2+, turbo~R) et d'\code{atari\_example\_assembles} (Falcon) (section~\ref{sec:asm-tests}) \\
+  Vecteurs binaires des encodeurs & \fichier{native/spectrum.rs}, \fichier{c64.rs}, \fichier{cpc.rs}, \fichier{msx1.rs}, \fichier{pc.rs} ; jalon~2 : \fichier{msx2.rs} (\code{reference\_vectors}, \code{two\_colours\_on\_a\_line\_refused\_but\_duplicate\_entries\_accepted}), \fichier{cpcplus.rs} (\code{reference\_vectors}, complété au jalon~5 par le vecteur \code{encode\_inks} des encres de l'écran), \fichier{amiga.rs} (\code{reference\_vector}, \code{ninth\_bits\_of\_positions}, \code{roundtrip\_random}) ; jalon~3 : \fichier{amiga.rs} (\code{attached\_pair\_reference\_vector}), \fichier{sam.rs} (\code{reference\_vectors}) ; jalon~4 : \fichier{atari.rs} (\code{reference\_vectors}), \fichier{next.rs} (\code{reference\_vectors}), \fichier{thomson.rs} (\code{attribute\_vectors}, \code{bitmap\_vectors}), \fichier{amiga.rs} (\code{aga\_reference\_vectors}), \fichier{oric.rs} (\code{reference\_vector}) ; jalon~5 : \fichier{vga.rs}, \fichier{archimedes.rs}, \fichier{amiga\_planar.rs} (\code{reference\_vectors}), \fichier{msx2plus.rs} (\code{reference\_vector}), \fichier{sam.rs} (\code{mode1\_to\_3\_vectors}), \fichier{atari.rs} (couleur vraie et palette Falcon dans \code{reference\_vectors}) (chapitre~\ref{chap:exports}) \\
+  Pipeline d'export & \fichier{export.rs} : \code{every\_editable\_mode\_has\_png\_and\_a\_native\_exporter} (tous les exporteurs compatibles de chaque mode éditable, générateurs de code compris ; déterminisme), \code{native\_export\_refused\_when\_not\_compliant}, \code{incompatible\_exporter\_refused}, \code{c64\_export\_size}, \code{zx\_asm\_export\_assembles}, \code{example\_programs\_assemble} (jalon~3 : programmes d'exemple CPC, CPC Plus, MSX1, MSX2, SAM), \code{status\_depends\_on\_the\_verified\_machine} (\code{status\_for} : \code{msx1-patterns} validé par émulateur pour \code{msx1}, par vecteurs pour \code{ti99}) ; jalon~4 : \code{atari\_example\_assembles}, \code{next\_example\_assembles}, \code{thomson\_examples\_assemble}, \code{oric\_example\_assembles} ; jalon~5 : \code{turbo\_r\_shares\_msx2plus\_yjk\_bytes\_with\_its\_own\_status}, \code{vga\_example\_assembles}, \code{archimedes\_examples\_assemble}, \code{amiga\_example\_assembles}, \code{cpc\_plus\_software\_modes\_share\_cpc\_bytes} (mêmes \code{.cpcs} que le CPC, \code{.pal} de l'ASIC, \code{supports}, \code{status\_for}), extension de \code{example\_programs\_assemble} (SAM MODE~1 à~3, MSX2+, turbo~R, CPC Plus \code{sw-mode0..2}) et d'\code{atari\_example\_assembles} (Falcon) (section~\ref{sec:asm-tests}) \\
   Code généré et assembleur (jalon~2) & \fichier{codegen.rs} : \code{c\_and\_cpp\_compile\_and\_return\_native\_bytes}, \code{rust\_compiles\_and\_python\_imports}, \code{identifiers\_are\_valid} ; \fichier{asm.rs} : \code{example\_assembles\_with\_sjasmplus}, \code{cpc\_example\_assembles\_with\_sjasmplus}, \code{msx1\_rom\_assembles\_with\_sjasmplus} (outils externes, section~\ref{sec:outils-externes}) ; jalon~5 : \code{falcon\_routine\_uses\_320\_byte\_lines} (sans outil externe) \\
-  Outil d'émulation (sans émulateur) & \fichier{sprite-verify} (25) : \code{test\_project\_is\_compliant} (ou \code{test\_projects\_are\_compliant}) pour \code{spectrum}, \code{c64}, \code{cpc}, \code{msx}, \code{msx::msx2}, \code{sam}, \code{amiga}, \code{aga}, \code{atari}, \code{next}, \code{oric}, \code{thomson} et, au jalon~5, \code{vga}, \code{archimedes} (trois modes), \code{msx2plus} (MSX2+ et turbo~R), \code{amiga\_sw} (quatre modes) ; \code{aga::tests::registers} (registre de couleur selon \code{BPLCON4}) ; \code{atari::tests::floppy\_layout} (disquette FAT12), \code{atari::tests::background\_pattern}, \code{thomson::tests::model\_decodes\_fill} (modèle des banques) ; \code{spectrum::tests::classify\_fuse\_levels}, \code{c64::tests::prg\_layout}, \code{cpc::tests::screen\_addresses}, \code{sam::tests::positions\_fit\_on\_screen}, \code{amiga::tests::checksum\_makes\_block\_valid} \\
+  Outil d'émulation (sans émulateur) & \fichier{sprite-verify} (26) : \code{test\_project\_is\_compliant} (ou \code{test\_projects\_are\_compliant}) pour \code{spectrum}, \code{c64}, \code{cpc}, \code{msx}, \code{msx::msx2}, \code{sam}, \code{amiga}, \code{aga}, \code{atari}, \code{next}, \code{oric}, \code{thomson} et, au jalon~5, \code{vga}, \code{archimedes} (trois modes), \code{msx2plus} (MSX2+ et turbo~R), \code{amiga\_sw} (quatre modes) ; \code{cpcplus::tests::sw\_test\_projects\_are\_compliant} (trois modes logiciels du CPC Plus) ; \code{aga::tests::registers} (registre de couleur selon \code{BPLCON4}) ; \code{atari::tests::floppy\_layout} (disquette FAT12), \code{atari::tests::background\_pattern}, \code{thomson::tests::model\_decodes\_fill} (modèle des banques) ; \code{spectrum::tests::classify\_fuse\_levels}, \code{c64::tests::prg\_layout}, \code{cpc::tests::screen\_addresses}, \code{sam::tests::positions\_fit\_on\_screen}, \code{amiga::tests::checksum\_makes\_block\_valid} \\
   Génériques & \fichier{atlas.rs} : \code{layout\_is\_stable\_and\_coordinates\_are\_minimal\_corners} ; \fichier{png\_io.rs} (2) ; \fichier{import.rs} (4) ; \fichier{matrix.rs} : \code{matrix\_mentions\_all\_machines} \\
   Modes strict, assisté, attributs & \fichier{sprite-app/src/document.rs} : \code{strict\_mode\_rejects\_clash\_and\_assisted\_accepts}, \code{clash\_mode\_keeps\_blocks\_conformant}, \code{stroke\_is\_a\_single\_history\_step}, \code{new\_and\_duplicated\_sprites\_get\_fresh\_ids} \\
   Interface (jalon~5) & \fichier{sprite-app/src/dialogs.rs} : \code{large\_physical\_palettes\_fit\_on\_screen} (sélecteur de couleur paginé des palettes de 512 et 4\,096 couleurs) \\
@@ -111,7 +117,9 @@ Les vingt tests ajoutés depuis le jalon~4, puis les quatre tests des
 corrections du 23~novembre 2026 (liste obtenue en comparant les
 fonctions \code{\#[test]} des révisions \code{452b223} et \code{e516cc2},
 puis confirmée par la sortie de \code{cargo test -{}-workspace} du 23 novembre
-2026) :
+2026), enfin les deux tests des modes logiciels du CPC Plus et les deux
+extensions de tests existants qui les accompagnent (modifications
+postérieures à la révision \code{8431983}, même confirmation) :
 
 \begin{longtable}{@{}p{5.6cm}p{9.2cm}@{}}
   \caption{Tests ajoutés au jalon~5.}\label{tab:tests-j5}\\
@@ -135,6 +143,11 @@ puis confirmée par la sortie de \code{cargo test -{}-workspace} du 23 novembre
   \code{test\_project\_is\_compliant} (\fichier{sprite-verify/src/vga.rs}, \fichier{msx2plus.rs}), \code{test\_projects\_are\_compliant} (\fichier{archimedes.rs}, \fichier{amiga\_sw.rs}) & les projets de test des nouvelles cibles d'émulation sont conformes (aucune erreur de \code{validate\_project}) : VGA ; MSX2+ et turbo~R ; modes 9, 12, 13 ; quatre modes logiciels Amiga \\
   \code{sam\_scene\_checks\_clut\_halves\_across\_sprites}, \code{sam\_scene\_with\_many\_indices\_has\_no\_false\_clash}, \code{yjk\_scene\_checks\_groups\_of\_the\_composite} (\fichier{scene.rs}) & clash de scène des moitiés de CLUT du SAM et des groupes YJK (tableau~\ref{tab:scene-tests}) ; les trois échouent avec l'ancienne image assemblée (vérifié en la rétablissant temporairement) \\
   \code{thomson\_block\_colors\_two\_per\_8x1\_group} (\fichier{validate.rs}) & positif et négatif de \code{block.colors} (TO8, attributs 8×1) : deux index par groupe acceptés, le seul groupe à trois index refusé \\
+  \code{cpc\_plus\_software\_modes\_share\_cpc\_bytes} (\fichier{export.rs}) & dans les trois modes, un même motif (avec pixels effacés) exporté par \code{cpc-linear} pour \code{cpc} et pour \code{cpc-plus} donne des \code{.cpcs} identiques ; le \code{.pal} du CPC Plus vaut \code{encode\_inks} de la palette ($2 \times$ 16, 4 ou 2 octets ; encre \hex{0x11B} → \hex{1B 01}) ; aucun \code{.bas} ; \code{cpc-linear} refuse \code{hw-sprite-x1} et accepte \code{sw-mode1}, \code{cpc-asm} accepte \code{sw-mode2} ; \code{status\_for("cpc-plus", "sw-mode0")} = \code{EmulatorVerified} pour les deux exporteurs \\
+  \code{cpc\_plus\_example\_cartridge\_is\_omitted\_when\_too\_large} (\fichier{export.rs}) & sprite 160×200 en mode~0 (frame de 32\,000~octets) : \code{cpc-asm} ne produit pas d'\fichier{exemple.asm}, garde le \code{.pal} et l'explique dans le manifeste ; à la taille par défaut, la cartouche n'inclut que la première frame (\code{INCBIN \dots, 0, 256}) et contient \code{ASSERT \$ <= 0x4000} \\
+  \code{encode\_inks} dans \code{reference\_vectors} (\fichier{native/cpcplus.rs}) & assertion ajoutée à un test existant : encres \hex{0x007}, \hex{0xFF0}, \hex{0xF0A} → \hex{07 00 F0 0F FA 00} (tableau~\ref{tab:vec-cpcplus}) \\
+  trois cas de \code{example\_programs\_assemble} (\fichier{export.rs}) & cas ajoutés à un test existant : \code{cpc-asm} pour \code{cpc-plus/sw-mode0}, \code{sw-mode1}, \code{sw-mode2}, cartouche \code{exemple.cpr} assemblée par sjasmplus (section~\ref{sec:asm-tests}) \\
+  \code{sw\_test\_projects\_are\_compliant} (\fichier{cpcplus.rs} de \crate{sprite-verify}) & les projets de test des modes logiciels du CPC Plus (16×16, 16×16, 32×16, encres de test hors des 27~couleurs du CPC) n'ont aucune erreur de \code{validate\_project} \\
   \bottomrule
 \end{longtable}
 
@@ -255,7 +268,7 @@ positions, repères ou ligne d'étalonnage.
 cargo run -p sprite-verify -- spectrum   # Fuse
 cargo run -p sprite-verify -- c64        # VICE (multicolore puis haute résolution)
 cargo run -p sprite-verify -- cpc        # cpcec, modes 0, 1, 2
-cargo run -p sprite-verify -- cpcplus    # cpcec -m3, ×1, ×2, ×4
+cargo run -p sprite-verify -- cpcplus    # cpcec -m3, ×1, ×2, ×4, modes 0, 1, 2
 cargo run -p sprite-verify -- msx1       # msxec et openMSX
 cargo run -p sprite-verify -- msx2       # msxec et openMSX
 cargo run -p sprite-verify -- msx2-or    # combinaison OU (bit CC)
@@ -573,6 +586,30 @@ repéré (boîte englobante des pixels qui ne sont ni le fond ni le noir de la
 bordure), recalé sur sa première colonne et sa première ligne opaques, puis
 ses 16×16 pixels sont comparés en tenant compte de l'agrandissement horizontal
 (1, 2 ou 4 pixels mode~2 par pixel de sprite).
+
+Au jalon~5 (ADR-032), \fichier{cpcplus.rs} vérifie aussi les modes
+logiciels 0, 1 et~2 (\code{run\_sw\_mode}), sur le modèle de la cible
+\code{cpc}, dont il réutilise \code{POSITIONS}, \code{FILL},
+\code{ORIGIN} et \code{screen\_addr} (devenus \code{pub(crate)}). Le projet
+de test (\code{sw\_test\_project} : 16×16 en modes 0 et~1, 32×16 en
+mode~2, motif dont les pixels tels que $(x + y) \bmod 5 = 0$ sont effacés) reçoit les encres de test
+\code{SW\_INKS}, seize couleurs 12~bits choisies \emph{hors} des
+27~couleurs du CPC (niveaux autres que 0, 7 et~15) pour prouver que les
+encres de l'ASIC sont réellement appliquées. Export \code{cpc-linear}
+(première frame du \code{.cpcs} et \code{.pal}), cartouche
+\code{cpcplus\_sw\_example\_cpr} avec \code{fill} = \hex{0x5A} et les
+positions (ligne, octet) \code{(10, 4)} et \code{(101, 37)}, assemblage par
+sjasmplus, \code{cpcec -m3 -O -S -+}, capture après 6~s. Le modèle de la
+mémoire écran (fond \hex{0x5A}, puis \code{(écran AND masque) OR donnée}
+aux deux positions) est décodé par \code{decode\_byte} et comparé à
+l'écran entier de la capture (160, 320 ou 640 × 200), chaque pixel étant
+classé vers l'encre la plus proche ; un contrôle préalable compare aussi le
+dessin du projet aux données exportées à la première position. Le verdict
+exige 0~écart aux deux comparaisons ; l'écart entre la couleur capturée du
+fond et le code 12~bits demandé est seulement rapporté. Résultat
+consigné le 23~novembre 2026 dans \fichier{verification.md} : \textbf{0~pixel
+différent} dans les trois modes, couleur du fond identique à l'encre
+demandée, sprites matériels ×1, ×2, ×4 toujours à 0~écart.
 
 \subsection{MSX1, MSX2 et combinaison OU : msxec et openMSX (jalon~3)}
 \label{sec:verify-msx}
@@ -1287,6 +1324,7 @@ A1200 avec Kickstart 40.063).
     \code{msx2plus-yjk} + \code{yjk\_draw} (\code{msx2plus-rom}) & openMSX 19.1 (C-BIOS MSX2+, \code{HOME} jetable) ; ligne d'étalonnage des niveaux ; capture brute & 0 pixel différent (256×212) ; turbo~R \textbf{non exécuté} (ROM système absentes) \\
     \code{thomson-linear} + \code{thomson-asm}, TO9 attributs & dcmoto 2026.01.14 dans Xephyr (sixième cas de la cible \code{thomson}) & 0 pixel différent ; bitmap~4/16 du TO9 non exposés \\
     \code{amiga-planar} + \code{amiga\_draw\_masked} (\code{amiga-asm}) & FS-UAE 3.0.3 (A500 + Kickstart 1.3 ; A1200 + Kickstart 40.063) ; bloc d'amorçage chargeant le programme \code{-Fbin} ; \code{.iff} relu par \code{ilbmtoppm} & 0 pixel différent (OCS 32 et 16 couleurs, 640×256, AGA 256 couleurs) \\
+    \code{cpc-linear} + \code{cpc-asm}, CPC Plus \code{sw-mode0..2} & cpcec 20241224 \code{-m3}, cartouche \code{cpcplus\_sw\_example\_cpr}, 16, 4 et 2 encres 12~bits hors des 27 couleurs du CPC ; écran entier & 0 pixel différent dans les trois modes ; fond à l'encre demandée \\
   \bottomrule
 \end{longtable}
 }
@@ -1298,7 +1336,8 @@ rédaction (une batterie de vérification tournait en parallèle ; seuls
 \code{cargo test -{}-workspace}, la CLI et vasm l'ont été). De même, aucune
 cible du jalon~5 (\code{vga}, \code{atari} pour le Falcon, \code{sam} pour
 les MODE~1 à~3, \code{archimedes}, \code{msx2plus}, \code{turbor},
-\code{thomson} pour le TO9, \code{amiga-sw}) n'a été relancée pour la mise à
+\code{thomson} pour le TO9, \code{amiga-sw}, \code{cpcplus} pour les modes
+logiciels) n'a été relancée pour la mise à
 jour de ce manuel : leurs résultats sont ceux de \fichier{verification.md}
 et du commentaire de module de \fichier{export.rs}. Les difficultés rencontrées, et leur solution dans le
 code, sont à connaître avant d'étendre l'outil :

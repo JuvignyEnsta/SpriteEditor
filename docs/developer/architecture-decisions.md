@@ -161,6 +161,11 @@ Format court : contexte, décision, conséquences. Les décisions sont réversib
 - **Statut** : `Exporter::status_for` donne au turbo R « validé par tests (vecteurs) » pour les données (octets identiques au MSX2+, vérifiés par test) et « expérimental » pour la cartouche Z80, tant qu'elle n'a pas été exécutée par un R800 émulé. Le statut « validé par émulateur » du MSX2+ ne se transmet donc pas au turbo R.
 - **Vérification** : `sprite-verify turbor` exécute la cartouche de vérification du MSX2+ sur la machine openMSX Panasonic FS-A1ST ou FS-A1GT. Ces machines exigent des ROM système commerciales : l'outil ne les télécharge pas. Il les cherche par SHA-1 dans `~/.openMSX/share/systemroms` (ou `$OPENMSX_SYSTEMROMS`) et les rend visibles dans le `HOME` jetable d'openMSX par un lien symbolique.
 
+## ADR-032 — CPC Plus logiciel : exporteurs du CPC, encres de l'ASIC, cartouche
+
+- **Décision** : les modes logiciels du CPC Plus (`sw-mode0/1/2`) ont la géométrie et le codage des octets du CPC ; seule la palette change (4096 couleurs de l'ASIC au lieu des 27 du Gate Array). Ils réutilisent donc l'encodeur `native::cpc` et la routine `cpc_draw_masked` au travers des exporteurs `cpc-linear` et `cpc-asm`, comme le turbo R réutilise les exporteurs du MSX2+ (ADR-031). Seul le traitement des encres diffère : fichier `.pal` de registres ASIC (`native::cpcplus::encode_inks`) au lieu du fichier BASIC, et cartouche `.cpr` (`asm::cpcplus_sw_example_cpr`) au lieu de l'instantané `.sna`, car il faut déverrouiller l'ASIC, ce qu'un instantané v2 ne décrit pas.
+- **Vérification** : `sprite-verify cpcplus` exécute cette cartouche dans cpcec `-m3` avec des encres choisies hors des 27 couleurs du CPC, et compare l'écran entier au modèle de la mémoire écran : 0 pixel différent. Le statut « validé par émulateur » de `cpc-linear` et `cpc-asm` vaut donc aussi pour le CPC Plus.
+
 ## ADR-012 — Chaînes de l'interface
 
 - **Décision provisoire** : les chaînes sont en français, directement dans le code de l'application et des diagnostics. L'extraction vers un catalogue de traduction (par exemple Fluent) est inscrite dans la feuille de route. Les identifiants de code et les codes de diagnostic (`spectrum.attr.colors`…) sont stables et en anglais.

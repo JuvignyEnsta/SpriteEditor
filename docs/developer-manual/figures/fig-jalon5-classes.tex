@@ -1,6 +1,6 @@
 % Éléments publics ajoutés au jalon 5 dans le modèle et le moteur de profils
 % (crates/sprite-hardware/src/{model,validate,repair,yjk,catalog}.rs,
-% profiles/{vga,thomson,atari,sam,archimedes,msx2plus,amiga}.rs) et leurs
+% profiles/{vga,thomson,atari,sam,archimedes,msx2plus,amiga,cpcplus}.rs) et leurs
 % liens avec sprite-formats (native/msx2plus.rs, export.rs).
 % Les noms sont ceux du code ; « privé » signale une fonction non publique.
 \begin{tikzpicture}
@@ -97,7 +97,8 @@
     archimedes::MODES ; archimedes::MODE13\_PALETTE: [PaletteColor; 256] ; archimedes::vdu19\_rgb(u32) -> [u8; 3]\\
     archimedes::mode13\_rgb4(u32) -> (u32, u32, u32)\quad{\tiny// const fn}\\
     amiga::planes(\&str) -> Option<u32> ; amiga::is\_hires(\&str) -> bool ; thomson::TO9\_MODES ; sam::MODES\quad{\tiny// MODE 1 à 4}\\
-    {\tiny constructeurs const fn privés : sam::attr\_mode, archimedes::mode16, amiga::sw\_mode}};
+    cpcplus::MODES\quad{\tiny// + sw-mode0..2}\quad ; cpcplus::is\_software\_mode(\&str) -> bool\quad{\tiny// octets du CPC, encres de l'ASIC}\\
+    {\tiny constructeurs const fn privés : sam::attr\_mode, archimedes::mode16, amiga::sw\_mode, cpcplus::sw\_mode}};
 
   % --- Relations -------------------------------------------------------------------
   \draw[uses] (vfns.north) -- node[mult, right]{produit} (vfns.north |- prob.south);

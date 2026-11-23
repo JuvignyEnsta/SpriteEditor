@@ -22,11 +22,11 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 /// Positions de test (ligne, colonne d'octet).
-const POSITIONS: [(u8, u8); 2] = [(10, 4), (101, 37)];
+pub(crate) const POSITIONS: [(u8, u8); 2] = [(10, 4), (101, 37)];
 /// Octet de fond.
-const FILL: u8 = 0x5A;
+pub(crate) const FILL: u8 = 0x5A;
 /// Origine de l'écran dans la fenêtre de cpcec (zoom 100 %).
-const ORIGIN: (u32, u32) = (64, 76);
+pub(crate) const ORIGIN: (u32, u32) = (64, 76);
 
 /// Recherche cpcec : variable `CPCEC`, puis `PATH`, puis
 /// `~/Logiciels/cpcec/cpcec`.
@@ -47,7 +47,8 @@ pub fn find_cpcec(name: &str) -> Option<PathBuf> {
     p.exists().then_some(p)
 }
 
-fn screen_addr(y: u32, xb: u32) -> usize {
+/// Adresse (relative à `&C000`) de l'octet `xb` de la ligne `y`.
+pub(crate) fn screen_addr(y: u32, xb: u32) -> usize {
     (y / 8 * 80 + (y % 8) * 0x800 + xb) as usize
 }
 

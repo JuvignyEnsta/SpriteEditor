@@ -37,11 +37,12 @@ pub const MSX1: &[PlannedMode] = &[p(
     "Correction : pas de mode « contraintes Spectrum 8×8 » sur MSX1 ; SCREEN 2 = 2 couleurs par 8×1.",
 )];
 
-/// CPC Plus : modes logiciels.
+/// CPC Plus : les modes logiciels 0, 1, 2 sont éditables depuis le jalon 5 ;
+/// l'overscan reste prévu comme sur le CPC.
 pub const CPC_PLUS: &[PlannedMode] = &[p(
-    "Logiciel (modes CPC, palette 4096)",
+    "Overscan (CRTC reprogrammé)",
     "Idem CPC, palette 4096 couleurs.",
-    "",
+    "Les modes 0, 1, 2 à 200 lignes sont éditables ; 256 lignes = écran étendu par reprogrammation du CRTC, non standard.",
 )];
 
 /// MSX2 : modes logiciels.

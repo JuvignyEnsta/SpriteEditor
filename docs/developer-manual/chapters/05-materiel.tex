@@ -201,8 +201,11 @@ insère PC MCGA/VGA \code{pc-vga} juste après le PC moderne, Thomson TO9
 \code{msx-turbo-r} après le MSX2, Acorn Archimedes \code{archimedes} après
 l'Amiga AGA et Atari Falcon~030 \code{atari-falcon} en fin de tableau ; il
 ajoute aussi des modes aux machines \code{sam-coupe} (MODE~1 à~3),
-\code{amiga-ocs} et \code{amiga-aga} (modes logiciels en bitplans). Le
-tableau compte désormais \textbf{24~machines et 54~modes}, le mode
+\code{amiga-ocs} et \code{amiga-aga} (modes logiciels en bitplans) et
+\code{cpc-plus} (modes logiciels 0, 1 et~2, placés après les trois modes
+de sprites ASIC). Le
+tableau compte désormais \textbf{24~machines et 57~modes} (décompte de
+\code{sprite-cli profiles} du 23~novembre 2026), le mode
 \code{sw-yjk} étant compté pour le MSX2+ et pour le turbo~R
 (tableau~\ref{tab:modes-j5}) ;
 \code{machines()} y ajoute, une
@@ -288,7 +291,7 @@ machine prévue est donc rejeté par le validateur avec
   \caption[Modes implémentés au jalon~5]{Modes implémentés au jalon~5
     (\fichier{profiles/vga.rs}, \fichier{thomson.rs}, \fichier{atari.rs},
     \fichier{sam.rs}, \fichier{archimedes.rs}, \fichier{msx2plus.rs},
-    \fichier{amiga.rs} ;
+    \fichier{amiga.rs}, \fichier{cpcplus.rs} ;
     \code{falcon} = \code{atari-falcon}, \code{arc} = \code{archimedes},
     \code{th-to9} = \code{thomson-to9}, \code{aga} = \code{amiga-aga}). Tous
     sont des sprites \emph{logiciels} (\code{SpriteKind::Software},
@@ -313,6 +316,9 @@ machine prévue est donc rejeté par le validateur avec
     \code{amiga-ocs/sw-lores16} & 16 \code{Free} / 4096 & \code{Mask} & \code{Aligned} 16, 320×256 & 4 bitplans \\
     \code{amiga-ocs/sw-hires16} & 16 \code{Free} / 4096 & \code{Mask} & \code{Aligned} 16, 640×256 & 4 bitplans ; pixel 1:2 \\
     \code{aga/sw-lores256} & 256 \code{Free} / $2^{24}$ & \code{Mask} & \code{Aligned} 16, 320×256 & 8 bitplans \\
+    \code{cpc-plus/sw-mode0} & 16 \code{Free} / 4096 & \code{Mask} & \code{Aligned} 2, 160×200 & pixel 2:1 ; grille 2×8 ; octets du CPC, encres de l'ASIC \\
+    \code{cpc-plus/sw-mode1} & 4 \code{Free} / 4096 & \code{Mask} & \code{Aligned} 4, 320×200 & grille 4×8 ; idem \\
+    \code{cpc-plus/sw-mode2} & 2 \code{Free} / 4096 & \code{Mask} & \code{Aligned} 8, 640×200 & pixel 1:2 ; grille 8×8 ; idem \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -324,15 +330,16 @@ palettes \code{PhysicalPalette::Rgb} suivent la formule générale :
 Le CPC Plus a un rôle \code{Transparent} suivi de 15 rôles \code{Shared} (les
 15 couleurs sont partagées par les 16 sprites) ; l'Amiga a
 \code{[Transparent, Shared, Shared, Shared]} (trois registres partagés par une
-paire de sprites, 17--19 pour les sprites 0/1). Les trois modes CPC Plus ont
-des données identiques et ne diffèrent que par l'agrandissement horizontal,
+paire de sprites, 17--19 pour les sprites 0/1). Les trois modes de sprites
+ASIC du CPC Plus ont des données identiques et ne diffèrent que par l'agrandissement horizontal,
 donc par le ratio de pixel et par la largeur d'écran exprimée en pixels de
 sprite (640, 320 ou 160 pour 200 lignes : paramètre \code{screen\_width} de la
 fonction constante privée \code{mode()} de \fichier{profiles/cpcplus.rs}) ;
 \code{profiles::cpcplus::magnification\_register(mode)} renvoie la valeur du
 registre \code{\&6004 + 8n} (bits 3--2 : X, bits 1--0 : Y = ×1) :
 \hex{\&05}, \hex{\&09} et \hex{\&0D} pour \code{hw-sprite-x1/x2/x4},
-\code{None} pour un autre identifiant. Les rôles C64 sont
+\code{None} pour un autre identifiant (donc pour les modes logiciels du
+jalon~5, section~\ref{sec:mat-cpcplus-sw}). Les rôles C64 sont
 \code{HIRES\_ROLES = [Transparent, PerSprite]} et
 \code{MULTI\_ROLES = [Transparent, Shared, PerSprite, Shared]} (index = valeur de
 la paire de bits : \code{\$D025}, \code{\$D027+n}, \code{\$D026}) ; le MSX1 utilise
@@ -686,8 +693,9 @@ dans \fichier{verification.md} et appliquée dans le profil et l'encodeur.
 \subsection{Vue d'ensemble des ajouts du jalon~5}
 \label{sec:mat-j5}
 
-Le jalon~5 ajoute six machines au catalogue et des modes à trois machines
-existantes, tous en sprites \emph{logiciels} masqués
+Le jalon~5 ajoute six machines au catalogue et des modes à quatre machines
+existantes (SAM Coupé, Amiga OCS/ECS et AGA, CPC Plus), tous en sprites
+\emph{logiciels} masqués
 (tableau~\ref{tab:modes-j5}). Deux règles seulement n'étaient pas
 exprimables avec les types existants et ont reçu une variante de
 \code{Constraint} : la moitié de CLUT des attributs du SAM Coupé
@@ -697,7 +705,9 @@ exprimables avec les types existants et ont reçu une variante de
 palette fixe calculée, bitplans) se décrit avec les variantes existantes de
 \code{PhysicalPalette} et \code{ColorModel}. Deux machines \emph{réutilisent}
 les modes d'une autre : le TO9 (premier mode du TO8) et le MSX turbo~R (modes
-du MSX2+, avec un statut d'export propre, ADR-031). La
+du MSX2+, avec un statut d'export propre, ADR-031) ; les modes logiciels du
+CPC Plus, eux, ont leurs propres \code{ModeProfile} mais réutilisent la
+géométrie, le codage des octets et les exporteurs du CPC (ADR-032). La
 figure~\ref{fig:jalon5-classes} rassemble les éléments publics ajoutés et
 leurs liens avec \crate{sprite-formats}.
 
@@ -708,7 +718,7 @@ leurs liens avec \crate{sprite-formats}.
     ajoutés au jalon~5 dans le modèle et le moteur de profils
     (\fichier{model.rs}, \fichier{validate.rs}, \fichier{repair.rs},
     \fichier{yjk.rs}, \fichier{catalog.rs},
-    \fichier{profiles/\{vga,thomson,atari,sam,archimedes,msx2plus,amiga\}.rs})
+    \fichier{profiles/\{vga,thomson,atari,sam,archimedes,msx2plus,amiga,cpcplus\}.rs})
     et leurs liens avec \crate{sprite-formats} (\fichier{native/msx2plus.rs},
     \fichier{export.rs}).}
   \label{fig:jalon5-classes}
@@ -1136,6 +1146,67 @@ section~\ref{sec:exp-amiga-sw}). EHB, HAM6/HAM8, écrans entrelacés, modes à
 1--3~plans, routine blitter et 640~pixels en 256 couleurs restent dans
 \code{planned::AMIGA\_OCS} et \code{planned::AMIGA\_AGA} ; vérification dans
 FS-UAE (A500 et A1200) : section~\ref{sec:verif-amiga-sw}.
+
+\subsection{Amstrad CPC Plus : modes logiciels 0, 1 et~2 (jalon~5)}
+\label{sec:mat-cpcplus-sw}
+
+L'écran du CPC Plus garde les modes 0, 1 et~2 du Gate Array : mêmes
+résolutions, même mémoire écran en \hex{\&C000}, même codage des octets
+(référence \code{[cpc-ga]}, tableau~\ref{tab:cpc-bits}). L'ASIC remplace
+seulement les 27~couleurs du CPC par 4\,096 : l'encre~$n$ est le registre
+\hex{\&6400 + 2n}, la bordure \hex{\&6420}, au même format de deux octets
+que la palette des sprites (\texttt{RRRR BBBB}, \texttt{0000 GGGG}),
+accessible une fois l'ASIC déverrouillé et ses registres connectés en
+\hex{\&4000} (RMR2 = \hex{\&B8}) (référence \code{[cpc-asic]}
+\cite{arnold-v}, registres de couleur \hex{\&6400--\&643F}). Le cahier
+d'inception (\enquote{idem CPC, palette 4096 couleurs}) est donc conforme.
+
+La \code{const fn} privée \code{sw\_mode(id, name, screen\_width, aspect,
+inks, pixels\_per\_byte, default\_size, default\_palette, notes)} de
+\fichier{profiles/cpcplus.rs} produit les trois modes ajoutés à la fin de
+\code{cpcplus::MODES} (qui en compte désormais six) :
+
+\begin{itemize}
+  \item \code{sw-mode0} : \enquote{Logiciel, mode 0 (160×200, 16 encres
+    parmi 4096)}, \code{PixelAspect::WIDE} (2:1), 2~pixels par octet,
+    taille par défaut 16×16 ;
+  \item \code{sw-mode1} : \enquote{Logiciel, mode 1 (320×200, 4 encres
+    parmi 4096)}, pixel carré, 4~pixels par octet, 16×16 ;
+  \item \code{sw-mode2} : \enquote{Logiciel, mode 2 (640×200, 2 encres
+    parmi 4096)}, \code{PixelAspect::TALL} (1:2), 8~pixels par octet,
+    32×16.
+\end{itemize}
+
+Communs aux trois : \code{SpriteKind::Software}, écran de 200~lignes,
+\code{ColorModel::Indexed \{physical: RGB444, max\_entries: inks, rule:
+PaletteRule::Free\}} avec la constante privée \code{RGB444} =
+\code{PhysicalPalette::Rgb \{4, 4, 4\}} (code matériel \code{r <{}< 8 | g
+<{}< 4 | b}, comme pour les sprites), \code{Transparency::Mask} (pas
+d'index transparent : l'encre~0 est une couleur comme les autres),
+\code{SizeRule::Aligned \{width\_multiple: pixels\_per\_byte, max: écran\}},
+grille de \code{pixels\_per\_byte}×8, aucune contrainte, \code{limits:
+None}, niveau \code{NativeExport} et \code{references: ["cpc-asic",
+"cpc-ga"]}. La fonction publique \code{is\_software\_mode(mode\_id) ->
+bool} reconnaît \code{sw-mode0} à \code{sw-mode2} ; l'exporteur s'en sert
+pour accepter ces modes avec l'encodeur du CPC
+(section~\ref{sec:exp-cpcplus-sw}).
+
+La palette par défaut de \code{sw-mode0}, constante privée
+\code{SW\_DEFAULT\_16}, transpose en 12~bits les encres firmware par défaut
+du CPC (1, 24, 20, 6, 26, 0, 2, 8, 10, 12, 14, 16, 18, 22, 1, 16) avec les
+niveaux 0, 8 et~15 (ceux que donne la conversion d'un projet CPC,
+\code{reduce\_level(0x80, 4)} = 8) : \hex{0x008}, \hex{0xFF0}, \hex{0x0FF},
+\hex{0xF00}, \hex{0xFFF}, \hex{0x000}, \hex{0x00F}, \hex{0xF0F},
+\hex{0x088}, \hex{0x880}, \hex{0x88F}, \hex{0xF88}, \hex{0x0F0},
+\hex{0x8F8}, \hex{0x008}, \hex{0xF88}. Les modes 1 et~2 en prennent les quatre et les
+deux premières entrées. Ce n'est qu'un point de départ : toutes les encres
+sont libres, et aucune ne doit être lue comme \enquote{la} couleur du
+CPC Plus.
+
+\code{planned::CPC\_PLUS} ne contient plus le mode logiciel : il ne garde
+que \enquote{Overscan (CRTC reprogrammé)}, comme \code{planned::CPC}
+(256~lignes par reprogrammation du CRTC, non standard). Vérification dans
+cpcec \code{-m3} : section~\ref{sec:verify-cpc}.
 
 \section{Résolution des couleurs : \code{ColorContext}}
 \label{sec:colorcontext}
@@ -1649,7 +1720,8 @@ celles du champ \code{references} des profils (exception : la machine
 \code{msx-turbo-r} réutilise les modes du MSX2+, dont le champ cite
 \code{msx2plus-yjk} ; la clé \code{[msx-turbo-r]} n'existe que dans
 \fichier{verification.md}). Date de la passe de
-vérification : 22 novembre 2026 (23 novembre pour le turbo~R) ; méthode :
+vérification : 22 novembre 2026 (23 novembre pour le turbo~R et les modes
+logiciels du CPC Plus) ; méthode :
 recherche documentaire puis tests de
 conformité. La section \enquote{Vérifications en émulateur (jalons 2 à 4)} du
 même fichier, qui couvre aussi le jalon~5 malgré son titre, consigne les
@@ -1659,14 +1731,17 @@ cpcec, msxec, openMSX, SimCoupe, FS-UAE (A500 et A1200), Hatari (ST, STE et
 Falcon), CSpect, dcmoto, Oricutron et, au jalon~5, DOSBox et MAME ;
 \textbf{aucune vérification sur matériel réel} n'a été faite.
 
-\begin{table}[htbp]
-  \centering
-  \caption{Références des profils implémentés.}
-  \label{tab:refs}
-  \begin{tabularx}{\linewidth}{@{}lX@{}}
-    \toprule
-    Clé & Sources \\
-    \midrule
+{\small
+\begin{longtable}{@{}p{3.7cm}p{12.0cm}@{}}
+  \caption{Références des profils implémentés.}\label{tab:refs}\\
+  \toprule
+  Clé & Sources \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Clé & Sources \\
+  \midrule
+  \endhead
     \code{zx-ula} & World of Spectrum \cite{wos48k}, Wikipedia \cite{wiki-zx-graphic} \\
     \code{c64-vic} & C64-Wiki \cite{c64wiki-sprite,c64wiki-vic} \\
     \code{cpc-ga} & CPCWiki \cite{cpcwiki-display,cpcwiki-palette}, Wikipedia \cite{wiki-cpc} \\
@@ -1700,9 +1775,10 @@ Falcon), CSpect, dcmoto, Oricutron et, au jalon~5, DOSBox et MAME ;
     \code{msx2plus-yjk} & article YJK de Grauw \cite{grauw-yjk}, V9958 Technical Data Book (registre~25), code d'openMSX \cite{msx2plus-openmsx-yjk} (\fichier{BitmapConverter.cc}) et issue n\textsuperscript{o}~1394 \cite{msx2plus-openmsx-1394} (arrondi du bleu) ; vérifié dans openMSX~19.1 \cite{openmsx} \\
     \code{msx-turbo-r} & configurations d'openMSX~19.1 \cite{openmsx} (\fichier{Panasonic\_FS-A1ST.xml}, \fichier{Panasonic\_FS-A1GT.xml} : V9958, 128~Kio) ; accès au VDP depuis le R800 : \emph{hypothèse} non vérifiée \\
     \code{amiga-planar} & Amiga Hardware Reference Manual \cite{amiga-hrm} (Playfield, Copper), spécification AA \cite{aga-spec}, EA IFF~85 et ILBM \cite{amiga-ilbm} ; vérifié dans FS-UAE~3.0.3 \cite{fsuae}, IFF relu par \code{ilbmtoppm} (Netpbm) \cite{amiga-netpbm} \\
-    \bottomrule
-  \end{tabularx}
-\end{table}
+    \code{cpc-asic} (logiciel) & Arnold V Specs Revised \cite{arnold-v} (registres de couleur \hex{\&6400--\&643F}) et sources du CPC \cite{cpcwiki-display,cpcwiki-palette} pour l'écran ; vérifié dans cpcec \cite{cpcec} \code{-m3} avec des encres hors des 27~couleurs du CPC \\
+  \bottomrule
+\end{longtable}
+}
 
 Les deux familles encore prévues (\code{planned::MACHINES} : Enterprise et
 DAI ; Oric et Amiga AGA en ont été retirés au jalon~4, les autres au
@@ -1715,8 +1791,10 @@ des autres machines du jalon~5 (\code{planned::VGA} : mode~12h, mode~X ;
 \code{planned::TO9} : bitmap~4 et~16 ; \code{planned::ATARI\_FALCON} :
 autres résolutions ; \code{planned::ARCHIMEDES} : mode~15 et palette
 modifiée, modes 640×512), les
-modes logiciels prévus des machines du jalon~2 (\code{planned::CPC\_PLUS},
-\code{planned::MSX2} ; \code{planned::AMIGA\_OCS} ne contient plus, depuis
+modes encore prévus des machines du jalon~2 (\code{planned::MSX2} : modes
+logiciels SCREEN~5 à~8 ; \code{planned::CPC\_PLUS} ne contient plus, depuis
+le jalon~5, que l'overscan, les modes logiciels 0, 1 et~2 étant éditables ;
+\code{planned::AMIGA\_OCS} ne contient plus, depuis
 le jalon~5, que EHB/HAM6 et la routine blitter, l'entrelacé et les modes à
 1--3~plans) et les modes non éditables
 des machines du jalon~4 (\code{planned::NEXT} : ULA amélioré, Layer~2 ;

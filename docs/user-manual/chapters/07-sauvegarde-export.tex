@@ -260,8 +260,8 @@ affiché dépend donc parfois de la machine ou du mode du projet.
 Les exporteurs qui ajoutent une routine ou un programme d'exemple sont décrits
 aux sections~\ref{sec:zx-asm} et~\ref{sec:exemples}. Les formats des
 machines ajoutées au jalon~5 (PC VGA, Atari Falcon, Acorn Archimedes,
-MSX2+ et turbo~R, modes logiciels de l'Amiga, SAM Coupé MODE~1 à~3,
-Thomson TO9) sont résumés dans le tableau et détaillés, routine comprise,
+MSX2+ et turbo~R, modes logiciels de l'Amiga, SAM Coupé MODE~1 à~3, modes
+logiciels du CPC Plus, Thomson TO9) sont résumés dans le tableau et détaillés, routine comprise,
 aux sections~\ref{sec:sauv-vga} à~\ref{sec:sauv-to9}.
 
 \begin{longtable}{@{}p{2.9cm}p{2.5cm}p{9.9cm}@{}}
@@ -300,14 +300,18 @@ aux sections~\ref{sec:sauv-vga} à~\ref{sec:sauv-to9}.
     multicolore : paires de bits (figure~\ref{fig:c64mc}) et bit du sprite à 1
     dans \texttt{\$D01C}. Les couleurs à écrire dans les registres sont
     listées dans le manifeste. \\
-  \id{cpc-linear} & CPC (3 modes) &
+  \id{cpc-linear} & CPC (3 modes), CPC Plus (3 modes logiciels) &
     un fichier \fichier{<nom>\_<sprite>.cpcs} par sprite : lignes
     consécutives d'octets codés comme la mémoire écran du mode
     (figure~\ref{fig:cpc}) ; sprite masqué : chaque octet précédé de son
     masque (1 = transparent). La routine d'affichage doit gérer le passage
-    à la ligne écran suivante (\texttt{+\&800}). Palette du premier sprite :
-    \fichier{<nom>\_palette.bas} (Locomotive BASIC : \texttt{MODE}, \texttt{INK})
-    et \fichier{<nom>\_palette.txt} (numéros firmware et Gate Array). \\
+    à la ligne écran suivante (\texttt{+\&800}). Palette du premier sprite,
+    sur CPC : \fichier{<nom>\_palette.bas} (Locomotive BASIC : \texttt{MODE},
+    \texttt{INK}) et \fichier{<nom>\_palette.txt} (numéros firmware et Gate
+    Array) ; sur CPC Plus : \fichier{<nom>.pal} (encres de l'ASIC, 2 octets
+    \texttt{RRRRBBBB}, \texttt{0000GGGG} par encre, à copier en
+    \texttt{\&6400}) et \fichier{<nom>\_palette.txt} (codes et octets),
+    section~\ref{sec:sauv-cpcplus}. \\
   \id{msx1-patterns} & MSX1 &
     \fichier{<nom>.pat} : motifs concaténés de 8 octets (8×8) ou 32 octets
     (16×16 : blocs haut-gauche, bas-gauche, haut-droit, bas-droit) ; bit 7 =
@@ -324,7 +328,7 @@ aux sections~\ref{sec:sauv-vga} à~\ref{sec:sauv-to9}.
     \texttt{\#9A} après R\#16 = 0. Si une scène contient des placements
     combinés par OU, le manifeste liste les plans dont il faut mettre à 1 le
     bit~6 (CC) des octets de couleur (section~\ref{sec:scene-ou}). \\
-  \id{cpcplus-asic} & CPC Plus (3 modes) &
+  \id{cpcplus-asic} & CPC Plus (3 modes de sprites) &
     \fichier{<nom>.asp} : 256 octets par frame, un pixel par octet (quartet
     bas), 16 octets par ligne, à copier en \texttt{\&4000 + \&100·n} ;
     \fichier{<nom>.pal} : couleurs 1 à 15 du premier sprite, 2 octets chacune
@@ -448,7 +452,8 @@ aux sections~\ref{sec:sauv-vga} à~\ref{sec:sauv-to9}.
 \begin{attention}[Ce que les exports natifs ne font pas]
 \begin{itemize}[leftmargin=*]
   \item Une routine d'affichage n'est fournie que pour les sprites logiciels
-    du ZX Spectrum (\id{zx-asm}), de l'Amstrad CPC (\id{cpc-asm}), du SAM
+    du ZX Spectrum (\id{zx-asm}), de l'Amstrad CPC et du CPC Plus en modes
+    logiciels (\id{cpc-asm}), du SAM
     Coupé (\id{sam-asm}, MODE~1 à~4), de l'Atari ST/STE (\id{atari-asm}) et
     du Falcon (\id{falcon-asm}), des Thomson (\id{thomson-asm}), de l'Oric
     (\id{oric-asm}), du PC VGA (\id{vga-asm}), de l'Archimedes
@@ -629,6 +634,16 @@ erreur avec les commandes du tableau.
     choisit le mode, programme les encres de la palette du premier sprite,
     remplit l'écran de l'encre~0 et affiche la première frame en ligne~40,
     octet~10. Vérifié dans cpcec, modes 0, 1 et 2. \\
+  \id{cpc-asm} (CPC Plus, modes logiciels 0, 1, 2) & \fichier{cpc\_draw.asm},
+    \fichier{<nom>\_<sprite>.cpcs} par sprite (toujours masqué, toutes les
+    frames), \fichier{<nom>.pal} (encres de l'ASIC), \fichier{exemple.asm} →
+    \fichier{exemple.cpr} (cartouche) &
+    initialise le CRTC, choisit le mode, déverrouille l'ASIC, connecte ses
+    registres (RMR2 = \texttt{\&B8}), copie les encres du premier sprite en
+    \texttt{\&6400} et l'encre~0 dans la bordure, remplit l'écran de
+    l'encre~0 et affiche la première frame en ligne~40, octet~10
+    (section~\ref{sec:sauv-cpcplus}). Vérifié dans cpcec (mode Plus),
+    modes 0, 1 et 2. \\
   \id{sam-asm} (SAM Coupé) & \fichier{sam\_draw.asm}, \fichier{<nom>.sam4}
     (première frame), \fichier{<nom>.clut}, \fichier{exemple.asm} →
     \fichier{exemple.sbt} &
@@ -769,8 +784,11 @@ deux routines pour Z80 et écran standard en \texttt{\&C000} :
   \bottomrule
 \end{tabular}
 \end{center}
-L'instantané \fichier{exemple.sna} (131\,328 octets) s'ouvre dans un émulateur
-CPC qui lit les instantanés ; la vérification a été faite avec cpcec.
+Les deux routines sont les mêmes sur CPC Plus en modes logiciels (même
+mémoire écran). L'instantané \fichier{exemple.sna} (131\,328 octets) s'ouvre
+dans un émulateur CPC qui lit les instantanés ; la vérification a été faite
+avec cpcec. Sur CPC Plus, l'exemple est une cartouche \fichier{exemple.cpr}
+(section~\ref{sec:sauv-cpcplus}).
 
 \paragraph{Routine Atari (\id{atari-asm}).} \fichier{st\_draw.s} contient
 la routine \id{st\_draw\_masked} (68000, syntaxe Motorola de
@@ -862,7 +880,8 @@ traduit par \lstinline{sjasmplus --zxnext exemple.asm} en
 de l'entrée~0 (offset~0 pour un sprite 4 bits). Le programme ne rend pas la
 main.
 
-\paragraph{Lancer les cartouches.} \fichier{exemple.cpr} (16\,404 octets) est
+\paragraph{Lancer les cartouches.} \fichier{exemple.cpr} (16\,404 octets,
+produit par \id{cpcplus-cpr} ou par \id{cpc-asm} sur CPC Plus) est
 une cartouche CPC Plus / GX4000 ; \fichier{exemple.rom} (16\,384 octets) une
 cartouche MSX. Les commandes utilisées par la vérification sont
 \lstinline{cpcec -m3 exemple.cpr} et, par exemple,
@@ -1340,6 +1359,128 @@ mode et la page d'écran (VMPR, port 252), met la bordure à l'entrée~0 et
 s'arrête (\texttt{DI}, \texttt{HALT}). Le chargement dans SimCoupe est
 décrit au chapitre~\ref{chap:tuto-sam}.
 
+\subsection{CPC Plus, modes logiciels (\id{cpc-linear}, \id{cpc-asm})}
+\label{sec:sauv-cpcplus}
+
+Les modes \id{sw-mode0}, \id{sw-mode1} et \id{sw-mode2} du CPC Plus
+(\id{cpc-plus}, section~\ref{sec:cpcplus-sw}) utilisent les
+\textbf{exporteurs du CPC}, nommés \ui{Amstrad CPC et CPC Plus : \ldots}
+dans la fenêtre d'export. Les fichiers \fichier{.cpcs} sont
+\textbf{octet pour octet ceux du CPC} pour les mêmes index d'encre (même
+mémoire écran, figure~\ref{fig:cpc}) ; seule la palette change, parce que
+l'instruction \texttt{INK} du BASIC ne connaît que les 27 couleurs du CPC :
+\begin{itemize}
+  \item pas de fichier \fichier{<nom>\_palette.bas} : à sa place,
+    \fichier{<nom>.pal}, les encres du premier sprite exporté au format des
+    registres de l'ASIC (figure~\ref{fig:cpcplus-encres}) : pour l'encre $n$,
+    l'octet \texttt{RRRRBBBB} puis l'octet \texttt{0000GGGG}, à copier en
+    \texttt{\&6400 + 2n}. Le fichier contient autant d'encres que la palette
+    du sprite (16 au plus, 2 octets chacune) ;
+  \item \fichier{<nom>\_palette.txt} donne pour chaque encre son code
+    \texttt{\$RGB} et ses deux octets ;
+  \item \id{cpc-asm} produit une cartouche \fichier{exemple.cpr} au lieu de
+    l'instantané \fichier{exemple.sna} : il faut déverrouiller l'ASIC pour
+    écrire les encres, ce que l'instantané ne décrit pas.
+\end{itemize}
+Les deux exporteurs sont \enquote{validés par émulateur} sur CPC Plus :
+cartouche exécutée dans cpcec en mode Plus (\texttt{-m3}) avec des encres
+de 12~bits choisies hors des 27 couleurs du CPC, écran entier comparé au
+modèle de la mémoire écran, 0 pixel différent dans les trois modes
+(section~\ref{sec:verif-emulateur}).
+
+\paragraph{Exemple réel.} Pour un projet neuf en mode~0 (sprite de 16×16,
+palette initiale du mode) :
+\begin{lstlisting}
+$ sprite-cli new --machine cpc-plus --mode sw-mode0 --name balle balle.rsprite
+projet créé : balle.rsprite
+$ sprite-cli export balle.rsprite --format cpc-linear --out export
+export/balle_sprite1.cpcs (128 octets)
+export/balle.pal (32 octets)
+export/balle_palette.txt (433 octets)
+export/balle.manifest.txt (1511 octets)
+$ sprite-cli export balle.rsprite --format cpc-asm --out asm
+asm/cpc_draw.asm (1993 octets)
+asm/balle_sprite1.cpcs (256 octets)
+asm/balle.pal (32 octets)
+asm/exemple.asm (4008 octets)
+asm/balle.manifest.txt (1671 octets)
+\end{lstlisting}
+Le sprite neuf n'a pas de masque : \id{cpc-linear} l'écrit sans masque
+(8 octets par ligne), alors que \id{cpc-asm} écrit toujours le masque
+(256 octets). Début de \fichier{balle\_palette.txt} et de \fichier{balle.pal}
+(encres initiales \texttt{\$008}, \texttt{\$FF0}, \texttt{\$0FF},
+\texttt{\$F00}\ldots) :
+\begin{lstlisting}
+encre code-RGB octets(&6400+2n)
+    0    &008   &08 &00
+    1    &FF0   &F0 &0F
+    2    &0FF   &0F &0F
+    3    &F00   &F0 &00
+…
+$ xxd export/balle.pal
+00000000: 0800 f00f 0f0f f000 ff0f 0000 0f00 ff00  ................
+00000010: 0808 8008 8f08 f808 000f 880f 0800 f808  ................
+\end{lstlisting}
+Le manifeste de \id{cpc-linear} le rappelle :
+\begin{lstlisting}
+Palette (premier sprite) : balle.pal, 16 encre(s) de 2 octets (RRRRBBBB, 0000GGGG) à copier en &6400 (ASIC déverrouillé, RMR2 = &B8) ; liste dans _palette.txt.
+\end{lstlisting}
+
+\paragraph{Routine et cartouche d'exemple (\id{cpc-asm}).} La routine
+est celle du CPC, sans changement :
+\begin{center}
+\begin{tabular}{@{}lp{11.3cm}@{}}
+  \toprule
+  Élément & Valeur \\
+  \midrule
+  Processeur, assembleur & Z80 ; sjasmplus (version 1.21 utilisée),
+    \texttt{sjasmplus exemple.asm} → \fichier{exemple.cpr} (directives
+    \texttt{DEVICE AMSTRADCPCPLUS} et \texttt{SAVECPR}) \\
+  Routines & \id{cpc\_scr\_addr} (\texttt{D} = ligne 0--199, \texttt{E} =
+    colonne d'octet 0--79 → \texttt{HL} ; détruit \texttt{AF},
+    \texttt{BC}) et \id{cpc\_draw\_masked} (\texttt{IX} = données masquées
+    d'une frame, \texttt{B} = hauteur, \texttt{C} = largeur en octets,
+    \texttt{HL} = adresse écran ; détruit \texttt{AF}, \texttt{BC},
+    \texttt{DE}, \texttt{HL}, \texttt{IX}) \\
+  Masque & octet de masque avant chaque octet de données, 1 =
+    transparent ; \texttt{écran = (écran AND masque) OR donnée} \\
+  Mode vidéo & écran standard de 200 lignes en \texttt{\&C000}, mode 0, 1 ou
+    2 du projet ; encres de l'ASIC \\
+  Position & à l'octet près horizontalement (2, 4 ou 8 pixels selon le
+    mode), à la ligne près verticalement ; aucun découpage aux bords \\
+  \bottomrule
+\end{tabular}
+\end{center}
+\fichier{exemple.asm} contient une copie de la routine et, dans cet ordre :
+interruptions coupées (\texttt{DI}, \texttt{IM~1}, pile en
+\texttt{\&BFF0}) ; registres 0 à 13 du CRTC aux valeurs de l'écran standard ;
+Gate Array à \texttt{\&88} + mode (mode écran, ROM haute coupée, ROM basse =
+cartouche) ; séquence de déverrouillage de l'ASIC (17 octets envoyés au port
+\texttt{\&BC}) ; RMR2 = \texttt{\&B8}, qui connecte les registres de l'ASIC en
+\texttt{\&4000}--\texttt{\&7FFF} ; copie de \fichier{<nom>.pal} en
+\texttt{\&6400} ; bordure (\texttt{\&6420}) à la couleur de l'encre~0,
+recopiée depuis les données de \fichier{<nom>.pal} et non relue dans les
+registres ; écran rempli de l'octet \texttt{\&00} (encre~0) ; première
+frame du premier sprite en ligne~40, octet~10 ; boucle sans fin (le
+programme ne rend pas la main). Les encres au-delà de celles du fichier
+\fichier{.pal} ne sont pas écrites. Le manifeste résume :
+\begin{lstlisting}
+balle.pal : 16 encre(s) de l'ASIC (premier sprite). exemple.asm → exemple.cpr : première frame en ligne 40, octet 10 ; fond à l'encre 0.
+\end{lstlisting}
+Assemblage vérifié pour ce manuel dans le répertoire d'export
+(\enquote{Errors: 0, warnings: 0}, cartouche de 16\,404 octets) ; la
+cartouche se lance par \lstinline{cpcec -m3 exemple.cpr}.
+
+\begin{astuce}[Intégrer les encres dans votre programme]
+Reprenez dans \fichier{exemple.asm} la séquence de déverrouillage et
+l'écriture de RMR2, puis copiez \fichier{<nom>.pal} en \texttt{\&6400}.
+Tant que les registres de l'ASIC sont connectés, les adresses
+\texttt{\&4000}--\texttt{\&7FFF} désignent ces registres et non la
+mémoire : ne placez dans cette zone ni les données du sprite, ni la pile,
+ni le code qui s'exécute pendant ce temps (l'exemple, en cartouche, n'y
+met rien).
+\end{astuce}
+
 \subsection{Thomson TO9 (\id{thomson-linear}, \id{thomson-asm})}
 \label{sec:sauv-to9}
 
@@ -1526,7 +1667,7 @@ Du moins au plus sûr :
   \id{png-atlas} & générique & toutes machines \\
   \id{zx-linear}, \id{zx-asm} & validé par émulateur & Fuse 1.6.0 (48K, ROM libre OpenSE), via la routine \id{zx\_draw\_masked} \\
   \id{c64-raw} & validé par émulateur & VICE 3.7.1, haute résolution et multicolore \\
-  \id{cpc-linear}, \id{cpc-asm} & validé par émulateur & cpcec 20241224, modes 0, 1 et 2, via la routine \id{cpc\_draw\_masked} \\
+  \id{cpc-linear}, \id{cpc-asm} & validé par émulateur & cpcec 20241224, modes 0, 1 et 2, via la routine \id{cpc\_draw\_masked} ; sur CPC Plus (cpcec \texttt{-m3}, 23 novembre 2026), modes logiciels 0, 1 et 2 avec des encres de 12~bits hors des 27 couleurs du CPC, cartouche \fichier{exemple.cpr} \\
   \id{cpcplus-asic}, \id{cpcplus-cpr} & validé par émulateur & cpcec (CPC 6128 Plus), agrandissements ×1, ×2, ×4 \\
   \id{msx1-patterns}, \id{msx1-rom} & validé par émulateur & msxec 20241224 \emph{et} openMSX 19.1 (C-BIOS MSX1) ; le TI-99/4A, qui utilise le même export, n'a pas été émulé \\
   \id{msx2-sprites}, \id{msx2-rom} & validé par émulateur & msxec \emph{et} openMSX 19.1 (C-BIOS MSX2) ; combinaison OU arbitrée par openMSX (section~\ref{sec:scene-ou}) \\
@@ -1571,7 +1712,8 @@ encodeurs, ou à reproduire les résultats annoncés.
 cargo run -p sprite-verify -- spectrum   # zx-linear + zx_draw_masked dans Fuse
 cargo run -p sprite-verify -- c64        # c64-raw dans VICE
 cargo run -p sprite-verify -- cpc        # cpc-linear + cpc-asm dans cpcec (modes 0, 1, 2)
-cargo run -p sprite-verify -- cpcplus    # cpcplus-asic + cpcplus-cpr dans cpcec
+cargo run -p sprite-verify -- cpcplus    # cpcplus-asic + cpcplus-cpr, puis cpc-linear + cpc-asm
+                                         # en modes logiciels 0, 1, 2, dans cpcec (mode Plus)
 cargo run -p sprite-verify -- msx1       # msx1-patterns + msx1-rom dans msxec et openMSX
 cargo run -p sprite-verify -- msx2       # msx2-sprites + msx2-rom dans msxec et openMSX
 cargo run -p sprite-verify -- msx2-or    # combinaison OU (bit CC) d'une scène MSX2
@@ -1712,7 +1854,9 @@ celui fourni à l'utilisateur), l'assemble, l'exécute dans l'émulateur, captur
 l'écran et le compare à un modèle de l'écran attendu, calculé
 indépendamment de l'émulateur. Il contrôle aussi que les données exportées
 redonnent le dessin. Les positions de test couvrent les cas délicats : sprite
-au pixel près sur Spectrum, franchissement d'une rangée de caractères sur CPC,
+au pixel près sur Spectrum, franchissement d'une rangée de caractères sur CPC
+et, en modes logiciels, sur CPC Plus (avec des encres de l'ASIC choisies hors
+des 27 couleurs du CPC, pour prouver qu'elles sont appliquées),
 coin, milieu et bord droit de l'écran sur SAM Coupé, mots de contrôle réécrits
 (bits H0, HSTART[8], VSTOP[8]) sur Amiga ; sur l'A1200, les trois largeurs
 \texttt{FMODE}, un sprite attaché de 64 pixels, des banques
@@ -1747,7 +1891,11 @@ Pour les machines du jalon~5, également 0 pixel différent dans DOSBox
 (couleurs DAC à $\pm 4$), Hatari (Falcon, 256 couleurs et couleur vraie),
 MAME (Archimedes, modes 9, 12 et 13), openMSX (MSX2+ SCREEN~12, 256×212) et
 FS-UAE (modes logiciels OCS et AGA). Le TO7 en 8 couleurs et le MSX turbo~R
-n'ont pas été exécutés. Seule exception, attendue : sur
+n'ont pas été exécutés. Le 23 novembre 2026, la cible \id{cpcplus},
+étendue aux modes logiciels du CPC Plus, a donné 0 pixel différent sur
+l'écran entier dans les modes 0, 1 et 2 (couleur du fond identique à
+l'encre de 12~bits demandée), les sprites matériels ×1, ×2, ×4 restant à
+0 écart. Seule exception, attendue : sur
 la scène \id{msx2-or}, msxec diffère d'openMSX sur les lignes où le sprite
 combiné ne recouvre aucun sprite non combiné (85 pixels), comportement non
 documenté arbitré en faveur d'openMSX (section~\ref{sec:scene-ou}). Le détail

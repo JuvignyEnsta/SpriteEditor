@@ -15,7 +15,11 @@
     (FPS), un mode de répétition et un sens de lecture
     (chapitre~\ref{chap:animation}).
   \item[ASIC] circuit du CPC Plus et de la GX4000 qui gère notamment les 16
-    sprites matériels et leur palette de 4096 couleurs.
+    sprites matériels et leur palette, ainsi que les 16 encres de l'écran,
+    chacune parmi 4096 couleurs (registres distincts,
+    figure~\ref{fig:cpcplus-encres}). Ses registres ne sont accessibles
+    qu'après une séquence de déverrouillage et leur connexion en
+    \texttt{\&4000}--\texttt{\&7FFF} (\emph{RMR2}).
   \item[Atlas, planche PNG] image unique regroupant toutes les frames, une
     ligne par animation, accompagnée de métadonnées TXT et JSON
     (section~\ref{sec:atlas}).
@@ -56,8 +60,8 @@
     papier.
   \item[Cartouche d'exemple] fichier \fichier{.rom} (MSX) ou \fichier{.cpr}
     (CPC Plus, GX4000) produit par sjasmplus à partir de l'\fichier{exemple.asm}
-    des exports \id{msx1-rom}, \id{msx2-rom}, \id{msx2plus-rom} et
-    \id{cpcplus-cpr}, ou
+    des exports \id{msx1-rom}, \id{msx2-rom}, \id{msx2plus-rom},
+    \id{cpcplus-cpr} et \id{cpc-asm} (modes logiciels du CPC Plus), ou
     cartouche Thomson MEMO5/MEMO7 (\fichier{exemple.rom}) produite par vasm
     à partir de l'\fichier{exemple.s} de \id{thomson-asm}
     (section~\ref{sec:exemples}).
@@ -116,7 +120,10 @@
     (section~\ref{sec:verif-emulateur}).
   \item[Encre] (1) couleur associée à un bouton de la souris dans l'éditeur
     (encre gauche, encre droite) ; (2) sur Spectrum, couleur des bits à 1 d'un
-    bloc ; (3) sur CPC, entrée de la palette du Gate Array (INK).
+    bloc ; (3) sur CPC, entrée de la palette du Gate Array (INK), l'une des
+    27 couleurs ; (4) sur CPC Plus en mode logiciel, la même entrée, dont la
+    couleur (12~bits) est fixée par un registre de l'ASIC en
+    \texttt{\&6400 + 2n} (section~\ref{sec:cpcplus-sw}).
   \item[Export générique] export d'échange (PNG + TXT/JSON) qui n'est pas un
     format de la machine ; toujours possible.
   \item[Export natif] fichier binaire au format de la machine ; refusé si le
@@ -160,7 +167,8 @@
   \item[Instantané (\fichier{.sna})] image complète de la mémoire et des
     registres d'un Spectrum 48K ou d'un CPC, chargée directement par les
     émulateurs ; produite par sjasmplus à partir de l'\fichier{exemple.asm}
-    des exports \id{zx-asm} et \id{cpc-asm}.
+    des exports \id{zx-asm} et \id{cpc-asm} (sur CPC ; sur CPC Plus,
+    \id{cpc-asm} produit une cartouche \fichier{.cpr}).
   \item[Ligne de balayage] ligne horizontale de l'image, produite l'une après
     l'autre par le circuit vidéo. Certains circuits limitent le nombre de
     sprites affichés sur une même ligne (4 pour le TMS9918, 8 pour le V9938) ;
@@ -248,6 +256,11 @@
     COLOR17 à 31 des sprites attachés de l'Amiga).
   \item[Réparation] correction calculée par l'éditeur, montrée avant
     application et annulable (section~\ref{sec:reparation}).
+  \item[RMR2] sur CPC Plus, registre écrit comme ceux du Gate Array (port
+    \texttt{\&7Fxx}) qui, une fois l'ASIC déverrouillé, connecte la page de
+    ses registres ; la valeur \texttt{\&B8} les place en
+    \texttt{\&4000}--\texttt{\&7FFF}. Utilisé par les cartouches d'exemple
+    \id{cpcplus-cpr} et \id{cpc-asm}.
   \item[Routine d'affichage] code machine qui recopie un sprite dans la
     mémoire écran ; \id{zx-asm}, \id{cpc-asm}, \id{sam-asm},
     \id{atari-asm} et \id{thomson-asm} fournissent \id{zx\_draw\_masked},
@@ -281,7 +294,8 @@
   \item[Sprite composite] objet formé de plusieurs sprites matériels
     superposés ou juxtaposés (section~\ref{sec:composites}).
   \item[Sprite logiciel] dessin recopié dans la mémoire écran par une routine
-    du programme (Spectrum, CPC, SAM Coupé, Atari ST/STE et Falcon,
+    du programme (Spectrum, CPC, CPC Plus en modes 0, 1 et 2, SAM Coupé,
+    Atari ST/STE et Falcon,
     Thomson, Oric, PC VGA, Archimedes, MSX2+ et turbo~R, Amiga en
     bitplans).
   \item[Sprite matériel] objet affiché directement par le circuit vidéo

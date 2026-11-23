@@ -1,6 +1,8 @@
-//! Amstrad CPC Plus / GX4000 — sprites matériels de l'ASIC.
+//! Amstrad CPC Plus / GX4000 — sprites matériels de l'ASIC et modes
+//! logiciels 0, 1, 2 avec la palette de 4096 couleurs.
 //!
-//! Règles (référence `cpc-asic`, voir `docs/hardware/verification.md`) :
+//! Règles des sprites matériels (référence `cpc-asic`, voir
+//! `docs/hardware/verification.md`) :
 //!
 //! - 16 sprites de 16×16 pixels, 4 bits par pixel, valeur 0 transparente ;
 //! - 15 couleurs **partagées par tous les sprites** (registres de couleur des
@@ -10,6 +12,15 @@
 //!   correspondent à l'agrandissement horizontal ×1 (pixel 1:2), ×2 (1:1),
 //!   ×4 (2:1). Les données du sprite sont les mêmes ; seul le registre
 //!   d'agrandissement change.
+//!
+//! Modes logiciels (`sw-mode0`, `sw-mode1`, `sw-mode2`) : mêmes écrans,
+//! même mémoire vidéo et même codage des octets que les modes du CPC
+//! (`profiles::cpc`, encodeur `sprite-formats::native::cpc`) ; seules les
+//! encres changent : chacune des 16, 4 ou 2 encres prend l'une des 4096
+//! couleurs de l'ASIC (registres `&6400 + 2n`, octets `RRRRBBBB`, `0000GGGG`,
+//! accessibles après déverrouillage de l'ASIC et connexion de ses registres
+//! en `&4000` par RMR2). Le cahier d'inception (« idem CPC, palette 4096
+//! couleurs ») est conforme.
 //!
 //! Code matériel des couleurs : `r << 8 | g << 4 | b` (0–15 chacun).
 
@@ -85,7 +96,66 @@ const fn mode(
     }
 }
 
-/// Modes du CPC Plus (un par agrandissement horizontal, données identiques).
+/// Palette 12 bits.
+const RGB444: PhysicalPalette = PhysicalPalette::Rgb {
+    r_bits: 4,
+    g_bits: 4,
+    b_bits: 4,
+};
+
+/// Encres par défaut des modes logiciels : encres firmware par défaut du CPC
+/// (1, 24, 20, 6, 26, 0, 2, 8, 10, 12, 14, 16, 18, 22, 1, 16) transposées en
+/// 12 bits avec les niveaux 0, 8 et 15, ceux que donne la conversion d'un
+/// projet CPC (`reduce_level(0x80, 4)` = 8). Simple point de départ : toutes
+/// les encres sont libres.
+const SW_DEFAULT_16: &[u32] = &[
+    0x008, 0xFF0, 0x0FF, 0xF00, 0xFFF, 0x000, 0x00F, 0xF0F, 0x088, 0x880, 0x88F, 0xF88, 0x0F0,
+    0x8F8, 0x008, 0xF88,
+];
+
+/// Mode logiciel `n` (0, 1 ou 2) : géométrie et codage des octets du mode
+/// CPC correspondant (160, 320 ou 640 × 200 ; 2, 4 ou 8 pixels par octet).
+const fn sw_mode(
+    id: &'static str,
+    n: u8,
+    name: &'static str,
+    default_palette: &'static [u32],
+    notes: &'static str,
+) -> ModeProfile {
+    let (screen_width, aspect, inks, pixels_per_byte, default_size) = match n {
+        0 => (160, PixelAspect::WIDE, 16, 2, Size::new(16, 16)),
+        1 => (320, PixelAspect::SQUARE, 4, 4, Size::new(16, 16)),
+        _ => (640, PixelAspect::TALL, 2, 8, Size::new(32, 16)),
+    };
+    ModeProfile {
+        id,
+        name,
+        kind: SpriteKind::Software,
+        screen: Some(Size::new(screen_width, 200)),
+        pixel_aspect: aspect,
+        color: ColorModel::Indexed {
+            physical: RGB444,
+            max_entries: inks,
+            rule: PaletteRule::Free,
+        },
+        transparency: Transparency::Mask,
+        size_rule: SizeRule::Aligned {
+            width_multiple: pixels_per_byte,
+            max: Size::new(screen_width, 200),
+        },
+        default_size,
+        grid: Size::new(pixels_per_byte, 8),
+        constraints: &[],
+        limits: None,
+        default_palette,
+        support: SupportLevel::NativeExport,
+        notes,
+        references: &["cpc-asic", "cpc-ga"],
+    }
+}
+
+/// Modes du CPC Plus : un par agrandissement horizontal des sprites
+/// matériels (données identiques), puis les trois modes logiciels.
 pub const MODES: &[ModeProfile] = &[
     mode(
         "hw-sprite-x1",
@@ -108,7 +178,34 @@ pub const MODES: &[ModeProfile] = &[
         160,
         "Index 0 transparent, 15 couleurs partagées par les 16 sprites. Registre d'agrandissement : &0D.",
     ),
+    sw_mode(
+        "sw-mode0",
+        0,
+        "Logiciel, mode 0 (160×200, 16 encres parmi 4096)",
+        SW_DEFAULT_16,
+        "Octets du mode 0 du CPC (2 pixels par octet : largeur paire) ; encres de l'ASIC en &6400.",
+    ),
+    sw_mode(
+        "sw-mode1",
+        1,
+        "Logiciel, mode 1 (320×200, 4 encres parmi 4096)",
+        &[0x008, 0xFF0, 0x0FF, 0xF00],
+        "Octets du mode 1 du CPC (4 pixels par octet : largeur multiple de 4) ; encres de l'ASIC en &6400.",
+    ),
+    sw_mode(
+        "sw-mode2",
+        2,
+        "Logiciel, mode 2 (640×200, 2 encres parmi 4096)",
+        &[0x008, 0xFF0],
+        "Octets du mode 2 du CPC (8 pixels par octet : largeur multiple de 8) ; encres de l'ASIC en &6400.",
+    ),
 ];
+
+/// Vrai pour les modes logiciels (`sw-mode0` à `sw-mode2`), qui partagent
+/// le codage des octets du CPC.
+pub fn is_software_mode(mode_id: &str) -> bool {
+    matches!(mode_id, "sw-mode0" | "sw-mode1" | "sw-mode2")
+}
 
 /// Valeur du registre d'agrandissement (X ×1/×2/×4, Y ×1) pour un mode.
 pub fn magnification_register(mode_id: &str) -> Option<u8> {

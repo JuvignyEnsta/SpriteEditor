@@ -102,6 +102,29 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     tous les sprites. Il en va de même pour le \fichier{.pal} du MSX2. Le
     diagnostic \id{project.multiple-palettes} (avertissement) signale ce cas
     pour tous les modes à sprites matériels.
+  \item[CPC Plus en mode logiciel : pas de fichier \fichier{\_palette.bas}]
+    C'est voulu : l'instruction \texttt{INK} du BASIC ne connaît que les
+    27 couleurs du CPC. Les encres sont dans \fichier{<nom>.pal}, à copier en
+    \texttt{\&6400} après le déverrouillage de l'ASIC et RMR2 =
+    \texttt{\&B8} (section~\ref{sec:sauv-cpcplus}) ; de même, \id{cpc-asm}
+    produit une cartouche \fichier{exemple.cpr} et non un instantané
+    \fichier{.sna}.
+  \item[CPC Plus en mode logiciel : les couleurs à l'écran sont celles du CPC]
+    Les encres de l'ASIC n'ont pas été écrites : sans la séquence de
+    déverrouillage et la connexion des registres (RMR2), l'écriture en
+    \texttt{\&6400} n'atteint pas l'ASIC. Reprenez l'initialisation de
+    \fichier{exemple.asm}. Vérifiez aussi que l'émulateur est en mode Plus
+    (\lstinline{cpcec -m3}).
+  \item[CPC Plus : \id{cpcplus-asic} n'est pas proposé, ou \id{cpc-linear}
+    n'est pas proposé]
+    Les exporteurs dépendent du mode : sprites matériels
+    (\id{hw-sprite-x1/x2/x4}) → \id{cpcplus-asic}, \id{cpcplus-cpr} ; modes
+    logiciels (\id{sw-mode0/1/2}) → \id{cpc-linear}, \id{cpc-asm}. Changez de
+    mode par \menu{Machine}{Convertir…}.
+  \item[Projet CPC converti vers le CPC Plus : les octets ont changé]
+    La conversion reconstruit la palette (couleurs utilisées seulement, dans
+    un ordre qui peut différer) : les numéros d'encre changent
+    (section~\ref{sec:conv-cpcplus}).
   \item[\id{zx-asm} : le sprite est mal placé ou ses couleurs débordent]
     \texttt{E} est une colonne de caractère (0–31), pas une abscisse en
     pixels ; les attributs ne correspondent aux blocs du sprite que si
@@ -346,9 +369,9 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     découpe est plus grande que l'image ou nulle ; \enquote{bords de l'image
     ignorés} signale une image qui n'est pas un multiple de la cellule.
   \item[Le sprite paraît étiré]
-    C'est le ratio de pixel du mode (2:1 en C64 multicolore, CPC mode~0,
-    sprites CPC Plus ×4 et bitmap~16 du TO8, 1:2 en CPC mode~2, sprites CPC
-    Plus ×1, moyenne résolution de l'Atari, MODE~3 du SAM Coupé, mode 12 de
+    C'est le ratio de pixel du mode (2:1 en C64 multicolore, mode~0 du CPC et du CPC Plus,
+    sprites CPC Plus ×4 et bitmap~16 du TO8, 1:2 en mode~2 du CPC et du
+    CPC Plus, sprites CPC Plus ×1, moyenne résolution de l'Atari, MODE~3 du SAM Coupé, mode 12 de
     l'Archimedes et haute résolution de l'Amiga). Décochez \menu{Affichage}{Respecter le ratio des pixels du
     mode} pour voir des pixels carrés ; les données ne changent pas.
   \item[Les raccourcis ne répondent plus]
@@ -400,10 +423,11 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
 \label{sec:limitations}
 
 \begin{itemize}
-  \item \textbf{Vingt familles éditables} (24 profils, 54 modes) : PC
+  \item \textbf{Vingt familles éditables} (24 profils, 57 modes) : PC
     moderne, PC MCGA/VGA (mode 13h), ZX Spectrum, ZX Spectrum Next (sprites
     matériels), Commodore~64 (sprites matériels), Amstrad CPC (modes 0, 1,
-    2), MSX1, TI-99/4A, MSX2, MSX2+ et turbo~R (SCREEN~12), CPC Plus, Amiga
+    2), MSX1, TI-99/4A, MSX2, MSX2+ et turbo~R (SCREEN~12), CPC Plus
+    (sprites de l'ASIC et modes logiciels 0, 1, 2), Amiga
     OCS/ECS et AGA (sprites matériels et modes en bitplans), SAM Coupé
     (MODE~1 à~4), Atari ST, STE et Falcon 030, Acorn Archimedes (modes 9, 12
     et 13), Oric-1/Atmos (HIRES) et Thomson (MO5, TO7, TO7/70, TO8, TO9).
@@ -411,9 +435,9 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     le statut \enquote{prévue} (non éditables, non exportables).
   \item \textbf{Modes non éditables des machines prises en charge}
     (statut \enquote{prévu}) : VGA 12h et mode~X ; sprites logiciels du
-    C64 ; overscan du CPC ; SCREEN~2 du MSX1 ; SCREEN 5 à 8 du MSX2 ;
-    SCREEN~10 et~11 et sprites matériels du MSX2+ et du turbo~R ; modes CPC
-    à palette de 4096 couleurs du CPC Plus ; EHB, HAM6, routine au blitter,
+    C64 ; overscan du CPC et du CPC Plus ; SCREEN~2 du MSX1 ; SCREEN 5 à 8
+    du MSX2 ; SCREEN~10 et~11 et sprites matériels du MSX2+ et du turbo~R ;
+    EHB, HAM6, routine au blitter,
     écrans entrelacés, modes à 2 et 8 couleurs de l'Amiga OCS/ECS ; HAM8,
     haute résolution en 256 couleurs et sprites haute résolution de l'AGA ;
     mode 15, 256 couleurs à palette modifiée et modes 640×512 de
@@ -455,8 +479,15 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     dessin (deux couleurs logiques par sprite, couleurs réelles fixées par
     le programme) ; position à la cellule près (6 pixels) ; vérifié
     seulement avec la ROM de l'Atmos (pas sur un Oric-1 émulé).
+  \item \textbf{CPC Plus} : un projet décrit soit les sprites matériels,
+    soit un mode logiciel ; l'éditeur ne compose pas les sprites de l'ASIC
+    avec un écran logiciel dans une même scène. En mode logiciel, écran
+    standard de 200 lignes seulement (overscan prévu) ; la cartouche
+    d'exemple n'écrit que les encres de la palette du premier sprite et met
+    la bordure à la couleur de l'encre~0. La palette initiale (encres du
+    firmware du CPC transposées en 12~bits) n'est qu'un point de départ.
   \item \textbf{Palette unique non vérifiée} : le CPC Plus (15 couleurs de
-    sprites), le MSX2 (palette de 16 couleurs), le SAM Coupé (CLUT),
+    sprites ; 16 encres de l'écran en modes logiciels), le CPC (16 encres), le MSX2 (palette de 16 couleurs), le SAM Coupé (CLUT),
     l'Atari (y compris le Falcon en 256 couleurs), le TO8 et le TO9, le
     Spectrum Next (palette des sprites), l'Amiga AGA, les sprites attachés
     de l'Amiga (COLOR17--31), les modes en bitplans de l'Amiga, le VGA
@@ -466,7 +497,8 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     \id{project.multiple-palettes} n'est émis que pour les modes à sprites
     matériels.
   \item \textbf{Routines d'affichage} : fournies pour le Spectrum
-    (\id{zx-asm}), le CPC (\id{cpc-asm}), le SAM Coupé (\id{sam-asm}) et le
+    (\id{zx-asm}), le CPC et le CPC Plus en modes logiciels (\id{cpc-asm}),
+    le SAM Coupé (\id{sam-asm}) et le
     MSX2+/turbo~R (\id{msx2plus-rom}) en Z80 pour sjasmplus, et, pour vasm,
     pour l'Atari ST/STE (\id{atari-asm}), le Falcon (\id{falcon-asm}) et
     l'Amiga en bitplans (\id{amiga-asm}) en 68000, pour les Thomson
@@ -486,8 +518,10 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     exportées. Le multiplexage des sprites n'est pas simulé, l'aperçu affiche
     même les sprites qu'une limite par ligne masquerait, et le conflit
     d'attributs avec le \emph{décor} Spectrum n'est pas vérifié. La taille
-    d'une scène CPC Plus suit l'agrandissement (640, 320 ou 160×200 pixels de
-    sprite pour ×1, ×2, ×4).
+    d'une scène de sprites CPC Plus suit l'agrandissement (640, 320 ou
+    160×200 pixels de sprite pour ×1, ×2, ×4) ; une scène en mode logiciel
+    du CPC Plus a l'écran du mode et ne vérifie que les références des
+    placements.
   \item \textbf{Spectrum} : la validation d'un sprite le suppose aligné sur la
     grille 8×8 des attributs (le placement non aligné est signalé dans les
     scènes). FLASH n'est pas géré.
