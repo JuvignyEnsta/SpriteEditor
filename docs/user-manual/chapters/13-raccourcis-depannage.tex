@@ -134,16 +134,25 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     Installez l'outil cité (sjasmplus, ImageMagick, xwininfo, xkill,
     Python~3 et l'émulateur de la cible : fuse-sdl et spectrum-roms, x64sc et
     les ROM du C64, cpcec/msxec, openmsx, simcoupe, FS-UAE avec un Kickstart
-    1.3 (et 3.x pour l'A1200) et vasm ; hatari, hconsole et une image TOS ;
-    mono et CSpect ; wine, dcmoto et vasm6809\_oldstyle ; Oricutron, la ROM
-    \fichier{basic11b.rom} et vasm6502\_oldstyle) ainsi que \texttt{Xephyr},
-    nécessaire à toutes les cibles, et lancez la commande dans une session
-    graphique (section~\ref{sec:verif-emulateur}). Les messages
+    1.3 (et 3.x pour l'A1200) et vasmm68k\_mot ; hatari, hconsole et une image
+    TOS ; mono et CSpect ; wine, dcmoto et vasm6809\_oldstyle ; Oricutron, la
+    ROM \fichier{basic11b.rom} et vasm6502\_oldstyle ; dosbox et
+    vasmx86\_std pour la cible \texttt{vga} ; mame, vasmarm\_std et les ROM
+    \fichier{aa310.zip} et \fichier{archimedes\_keyboard.zip} pour la cible
+    \texttt{archimedes}) ainsi que \texttt{Xephyr}, nécessaire à toutes les
+    cibles, et lancez la commande dans une session graphique
+    (section~\ref{sec:verif-emulateur}). Les messages
     \enquote{image TOS introuvable}, \enquote{dcmoto introuvable},
-    \enquote{Oricutron introuvable} ou \enquote{vasm6809\_oldstyle
-    introuvable} indiquent la variable d'environnement à définir
+    \enquote{Oricutron introuvable}, \enquote{\ldots{} introuvable (variable
+    \ldots)} indiquent la variable d'environnement à définir
     (\texttt{ATARI\_TOS}, \texttt{DCMOTO}, \texttt{ORICUTRON},
-    \texttt{VASM6809}, \texttt{VASM6502}, \texttt{AMIGA\_KICKSTART\_AGA}).
+    \texttt{VASM}, \texttt{VASM6809}, \texttt{VASM6502}, \texttt{VASMX86},
+    \texttt{VASMARM}, \texttt{FSUAE}, \texttt{AMIGA\_KICKSTART},
+    \texttt{AMIGA\_KICKSTART\_AGA}, \texttt{ARC\_ROMPATH}). La cible
+    \texttt{msx2plus} n'exige aucune ROM : elle utilise la machine C-BIOS
+    MSX2+ fournie avec openMSX. La cible \texttt{amiga-sw} relit aussi les
+    images \fichier{.iff} avec \texttt{ilbmtoppm} (Netpbm) quand il est
+    installé.
   \item[\id{sprite-verify} : \enquote{Xephyr : \ldots} ou \enquote{Xephyr ne démarre pas}]
     Le serveur X imbriqué dans lequel tournent tous les émulateurs est
     absent ou ne démarre pas : installez \texttt{xserver-xephyr} (Debian,
@@ -160,6 +169,21 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     Placez une telle image dans \fichier{\textasciitilde/Emulations/Atari/}
     ou désignez-la par \texttt{ATARI\_TOS\_STE} ; le ST est vérifié dans
     tous les cas.
+  \item[\id{sprite-verify atari} : \enquote{Falcon non vérifié : TOS 4.x introuvable}]
+    Le Falcon est vérifié par la cible \texttt{atari} (il n'y a pas de cible
+    \texttt{falcon}) et exige une image TOS 4.x : placez-la dans
+    \fichier{\textasciitilde/Emulations/Atari/} ou désignez-la par
+    \texttt{ATARI\_TOS\_FALCON}. Sans elle, la cible réussit pour le ST et
+    le STE mais le Falcon n'est pas vérifié : lisez le rapport.
+  \item[\id{sprite-verify turbor} : \enquote{ROM système turbo R absentes\ldots}]
+    Contrairement au MSX2+, le turbo~R n'a pas de BIOS libre : openMSX a
+    besoin du microprogramme et de la police kanji d'un Panasonic FS-A1ST ou
+    FS-A1GT. Placez-les dans \fichier{\textasciitilde/.openMSX/share/systemroms/}
+    ou désignez leur répertoire par \texttt{OPENMSX\_SYSTEMROMS} ; le message
+    rappelle où trouver les sommes SHA-1 attendues. Sans ces ROM, la cible
+    \texttt{turbor} (et donc \texttt{all}) échoue, et les exports
+    \id{msx2plus-yjk} et \id{msx2plus-rom} restent affichés, pour le turbo~R,
+    \enquote{validé par tests (vecteurs)} et \enquote{expérimental}.
   \item[\id{sprite-verify thomson} : le TO7 n'est pas vérifié]
     C'est attendu : la cartouche du TO7 d'origine ne démarre qu'après une
     touche du menu, que le clavier simulé ne transmet pas à wine dans
@@ -183,12 +207,26 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     Un sprite attaché occupe deux des 8 canaux : une scène en accepte 4.
     Utilisez des sprites simples (3 couleurs) pour les objets secondaires.
   \item[SAM Coupé : \id{sprite.size}]
-    La largeur doit être paire (deux pixels par octet). Redimensionnez le
-    sprite (\menu{Image}{Redimensionner le sprite / la planche…}).
+    La largeur dépend du mode : multiple de 8 en MODE~1 et~2 (blocs
+    d'attributs), de 4 en MODE~3 (quatre pixels par octet), paire en MODE~4
+    (deux pixels par octet). Redimensionnez le sprite
+    (\menu{Image}{Redimensionner le sprite / la planche…}).
   \item[SAM Coupé : sprite décalé d'un pixel]
-    \id{sam\_draw\_masked} positionne par colonne d'octets (\texttt{E} =
-    0–127), donc par pas de 2 pixels : la colonne d'octet vaut l'abscisse en
-    pixels divisée par 2.
+    En MODE~4, \id{sam\_draw\_masked} positionne par colonne d'octets
+    (\texttt{E} = 0–127), donc par pas de 2 pixels : la colonne d'octet vaut
+    l'abscisse en pixels divisée par 2. Un octet couvre 4 pixels en MODE~3
+    et 8 pixels en MODE~1 et~2 : la position horizontale suit ces pas.
+  \item[SAM Coupé MODE~1 ou~2 : \id{sam.attr.bright}]
+    Les deux index d'un bloc ne sont pas dans la même moitié de la CLUT
+    (0--7 et 8--15). Choisissez des couleurs de la même moitié pour ce bloc,
+    dupliquez au besoin une couleur dans l'autre moitié, ou réparez la frame
+    (section~\ref{sec:sam-attributs}). Deux entrées de même couleur comptent
+    comme deux index.
+  \item[SAM Coupé MODE~3 : les couleurs 1 et~2 sont inversées dans mon programme]
+    Sur le SAM, les valeurs de pixel 1 et~2 affichent les entrées 2 et~1 de
+    la CLUT. L'éditeur travaille sur les entrées de la CLUT et l'export
+    écrit les valeurs permutées : si votre programme écrit lui-même des
+    pixels, appliquez la même permutation (section~\ref{sec:sam-modes}).
   \item[SAM Coupé : \fichier{exemple.sbt} montre un autre sprite]
     \id{sam-asm} n'exporte que la \emph{première frame du premier sprite} ;
     pour un autre sprite, exportez-le seul (\ui{Uniquement le sprite
@@ -205,6 +243,50 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     selon la machine du projet), pas les codes affichés par l'éditeur.
     Une palette STE écrite sur un ST perd le bit de poids faible de chaque
     composante ; exportez depuis un projet \id{atari-st} pour un ST.
+  \item[Falcon, Amiga en bitplans : \id{sprite.size}]
+    En 256 couleurs sur Falcon (\id{sw-256}) et dans les modes en bitplans
+    de l'Amiga, la largeur doit être un multiple de 16 ; la couleur vraie du
+    Falcon (\id{sw-tc}) accepte toute largeur. Les colonnes ajoutées par le
+    redimensionnement peuvent rester transparentes.
+  \item[Falcon 256 couleurs : le sprite abîme la ligne suivante]
+    \id{falcon\_draw\_masked} reprend l'algorithme de la routine de l'Atari
+    ST : si $x$ n'est pas multiple de 16, elle écrit un groupe de 16 pixels
+    de plus à droite. Gardez 16 pixels de marge au bord droit de l'écran.
+  \item[Archimedes : le sprite est inversé par paires de pixels]
+    En 16 couleurs, le pixel de gauche est le \emph{quartet faible} de
+    l'octet, à l'inverse du MODE~4 du SAM Coupé. Un programme qui écrit
+    lui-même les données doit suivre cette convention
+    (section~\ref{sec:vidc-concepts}).
+  \item[Archimedes mode 13 : impossible de modifier la palette]
+    C'est voulu : en 256 couleurs, le VIDC1 tire une partie de la couleur
+    directement des bits du pixel, et l'éditeur n'accepte que la palette par
+    défaut de RISC OS. Si \id{palette.fixed} apparaît, le fichier a été
+    modifié hors de l'éditeur : convertissez vers le même mode pour rétablir
+    la palette. Pour une palette libre, travaillez en mode 9 ou 12
+    (16 couleurs).
+  \item[VGA ou Falcon : la couleur de palette a légèrement changé]
+    Le DAC du VGA et les registres du Falcon en 256 couleurs n'ont que
+    6~bits par composante : la couleur choisie dans le nuancier est ramenée
+    au niveau le plus proche (64 niveaux par composante au lieu de 256).
+  \item[MSX2+ ou turbo~R : \id{sprite.size}]
+    En SCREEN~12, la largeur doit être un multiple de 4 (groupes YJK).
+    Élargissez le canevas ; les colonnes ajoutées peuvent rester
+    transparentes si elles forment des groupes entiers.
+  \item[MSX2+ ou turbo~R : \id{yjk.group.mask}]
+    Un groupe de 4 pixels est en partie transparent. Rendez-le entièrement
+    opaque ou entièrement transparent ; aidez-vous de la grille (\kbd{G},
+    pas de 4×1). La réparation rend le groupe opaque si au moins 2 de ses
+    pixels le sont (section~\ref{sec:yjk}).
+  \item[MSX2+ ou turbo~R : \id{yjk.group.colors}]
+    Les couleurs du groupe n'ont pas de chrominance commune, ou une couleur
+    n'existe pas en YJK. Gardez dans chaque groupe des nuances d'une même
+    teinte, ou réparez la frame. Dans cette version, le message ne liste
+    pas les couleurs : repérez le groupe par ses coordonnées.
+  \item[MSX2+ ou turbo~R : le trait est refusé en mode strict]
+    Un point isolé peint dans une zone transparente (ou effacé dans une zone
+    opaque) crée un groupe partiellement transparent. Peignez ou effacez des
+    groupes entiers, ou passez en mode assisté puis réparez
+    (section~\ref{sec:yjk}).
   \item[Spectrum Next : une couleur de mon sprite est invisible]
     L'entrée \texttt{\$E3} (227) d'un sprite 8 bits, ou l'entrée~3 d'un
     sprite 4 bits, est l'index transparent du matériel : un pixel de cet
@@ -236,8 +318,8 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     librement puis réparer.
   \item[La couleur choisie n'est pas exactement celle du nuancier]
     En mode direct, la couleur est arrondie à la profondeur du mode (5-6-5 en
-    RGB 16 bits) ; en mode indexé, seules les entrées de la palette sont
-    utilisables.
+    RGB 16 bits et en couleur vraie du Falcon, 5-5-5 en YJK) ; en mode
+    indexé, seules les entrées de la palette sont utilisables.
   \item[Impossible de modifier la palette du Spectrum]
     Elle est imposée par le matériel : l'éditeur refuse de la modifier. Si
     l'erreur \id{palette.fixed} apparaît, le fichier a été modifié hors de
@@ -246,7 +328,9 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
   \item[L'export \id{zx-linear}, \id{cpc-linear} ou \id{sam-linear} indique \enquote{sans masque}]
     Aucune frame du sprite n'a de masque : aucun pixel n'a été effacé. Effacez
     (clic droit, gomme) les pixels qui doivent laisser voir le décor.
-  \item[Le noir de mon sprite Spectrum, CPC, SAM Coupé, Atari ou Thomson est opaque]
+  \item[Le noir de mon sprite logiciel est opaque]
+    Cela concerne les modes à masque binaire (Spectrum, CPC, SAM Coupé,
+    Atari, Thomson, VGA, Archimedes, MSX2+, Amiga en bitplans\ldots).
     Dans les modes à masque, un pixel noir (ou de couleur~0) est une couleur
     opaque ; seule la gomme le rend transparent. Le damier signale les pixels
     transparents.
@@ -263,7 +347,8 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
   \item[Le sprite paraît étiré]
     C'est le ratio de pixel du mode (2:1 en C64 multicolore, CPC mode~0,
     sprites CPC Plus ×4 et bitmap~16 du TO8, 1:2 en CPC mode~2, sprites CPC
-    Plus ×1 et moyenne résolution de l'Atari). Décochez \menu{Affichage}{Respecter le ratio des pixels du
+    Plus ×1, moyenne résolution de l'Atari, MODE~3 du SAM Coupé, mode 12 de
+    l'Archimedes et haute résolution de l'Amiga). Décochez \menu{Affichage}{Respecter le ratio des pixels du
     mode} pour voir des pixels carrés ; les données ne changent pas.
   \item[Les raccourcis ne répondent plus]
     Un champ de texte a le focus ou une fenêtre de dialogue est ouverte :
@@ -314,21 +399,27 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
 \label{sec:limitations}
 
 \begin{itemize}
-  \item \textbf{Quinze familles éditables} : PC moderne, ZX Spectrum, ZX
-    Spectrum Next (sprites matériels), Commodore~64 (sprites matériels),
-    Amstrad CPC (modes 0, 1, 2), MSX1, TI-99/4A, MSX2, CPC Plus, Amiga
-    OCS/ECS (sprites matériels simples et attachés), Amiga AGA (sprites de
-    16, 32 et 64 pixels, simples et attachés), SAM Coupé (MODE~4), Atari
-    ST/STE (basse et moyenne résolution), Oric-1/Atmos (HIRES) et Thomson
-    (MO5, TO7, TO7/70, TO8). Les huit autres familles ont le statut
-    \enquote{prévue} (non éditables, non exportables).
-  \item \textbf{Modes non éditables des machines prises en charge} :
-    TI-99/4A (modes bitmap), MSX2 (SCREEN 5 à 8), CPC Plus (modes CPC à
-    palette de 4096 couleurs), Amiga (blitter ; bitplans, HAM8 et sprites
-    haute résolution de l'AGA), SAM Coupé (MODE~1 à 3),
-    Spectrum Next (ULA, Layer~2, tilemap), Atari (haute résolution,
-    blitter du STE) et TO8 (640×200, pages superposées) restent
-    \enquote{prévus} ; le TO9 aussi.
+  \item \textbf{Vingt familles éditables} (24 profils, 54 modes) : PC
+    moderne, PC MCGA/VGA (mode 13h), ZX Spectrum, ZX Spectrum Next (sprites
+    matériels), Commodore~64 (sprites matériels), Amstrad CPC (modes 0, 1,
+    2), MSX1, TI-99/4A, MSX2, MSX2+ et turbo~R (SCREEN~12), CPC Plus, Amiga
+    OCS/ECS et AGA (sprites matériels et modes en bitplans), SAM Coupé
+    (MODE~1 à~4), Atari ST, STE et Falcon 030, Acorn Archimedes (modes 9, 12
+    et 13), Oric-1/Atmos (HIRES) et Thomson (MO5, TO7, TO7/70, TO8, TO9).
+    Les deux autres familles du cahier d'inception, Enterprise et DAI, ont
+    le statut \enquote{prévue} (non éditables, non exportables).
+  \item \textbf{Modes non éditables des machines prises en charge}
+    (statut \enquote{prévu}) : VGA 12h et mode~X ; sprites logiciels du
+    C64 ; overscan du CPC ; SCREEN~2 du MSX1 ; SCREEN 5 à 8 du MSX2 ;
+    SCREEN~10 et~11 et sprites matériels du MSX2+ et du turbo~R ; modes CPC
+    à palette de 4096 couleurs du CPC Plus ; EHB, HAM6, routine au blitter,
+    écrans entrelacés, modes à 2 et 8 couleurs de l'Amiga OCS/ECS ; HAM8,
+    haute résolution en 256 couleurs et sprites haute résolution de l'AGA ;
+    mode 15, 256 couleurs à palette modifiée et modes 640×512 de
+    l'Archimedes ; haute résolution de l'Atari ST et du STE, blitter du
+    STE ; autres résolutions du Falcon ; ULA amélioré et Layer~2 du
+    Spectrum Next ; 640×200 et pages superposées du TO8 ; bitmap~4 et~16 du
+    TO9.
   \item \textbf{Spectrum Next} : sprites relatifs (composites, unifiés),
     rotation, miroirs et agrandissement d'affichage non gérés ; la scène
     couvre l'écran ULA 256×192, pas la surface de 320×256 pixels des
@@ -356,28 +447,40 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     canaux un sprite utilisera : c'est à l'auteur de partager les palettes
     en conséquence. Sur l'AGA, la largeur est celle du mode pour tous les
     sprites du projet, et l'export suppose \texttt{BPLCON4 = \$0011}.
-    Aucun programme d'exemple n'est exporté pour l'Amiga (OCS/ECS ni
-    AGA).
+    Aucun programme d'exemple n'est exporté pour les sprites matériels de
+    l'Amiga (OCS/ECS ni AGA) ; les modes en bitplans ont une routine 68000
+    (\id{amiga-asm}) qui n'utilise pas le blitter et ne gère ni EHB ni HAM.
   \item \textbf{Oric} : les attributs série ne sont pas modélisés dans le
     dessin (deux couleurs logiques par sprite, couleurs réelles fixées par
     le programme) ; position à la cellule près (6 pixels) ; vérifié
     seulement avec la ROM de l'Atmos (pas sur un Oric-1 émulé).
   \item \textbf{Palette unique non vérifiée} : le CPC Plus (15 couleurs de
     sprites), le MSX2 (palette de 16 couleurs), le SAM Coupé (CLUT),
-    l'Atari, le TO8, le Spectrum Next (palette des sprites), l'Amiga AGA
-    et les sprites attachés de l'Amiga (COLOR17--31) n'ont qu'une palette matérielle, mais l'éditeur accepte plusieurs palettes logiques et
-    l'export n'écrit que celle du premier sprite.
+    l'Atari (y compris le Falcon en 256 couleurs), le TO8 et le TO9, le
+    Spectrum Next (palette des sprites), l'Amiga AGA, les sprites attachés
+    de l'Amiga (COLOR17--31), les modes en bitplans de l'Amiga, le VGA
+    (DAC) et l'Archimedes (\texttt{VDU 19}) n'ont qu'une palette matérielle,
+    mais l'éditeur accepte plusieurs palettes logiques et l'export n'écrit
+    que celle du premier sprite. L'avertissement
+    \id{project.multiple-palettes} n'est émis que pour les modes à sprites
+    matériels.
   \item \textbf{Routines d'affichage} : fournies pour le Spectrum
-    (\id{zx-asm}), le CPC (\id{cpc-asm}) et le SAM Coupé (\id{sam-asm}) en
-    Z80 pour sjasmplus, pour l'Atari (\id{atari-asm}) en 68000, pour les
-    Thomson (\id{thomson-asm}) en 6809 et pour l'Oric (\id{oric-asm}) en
-    6502, pour vasm ; elles ne découpent pas
-    un sprite qui sort de l'écran et ne restaurent pas le décor. Les
-    cartouches et programmes \id{msx1-rom}, \id{msx2-rom},
+    (\id{zx-asm}), le CPC (\id{cpc-asm}), le SAM Coupé (\id{sam-asm}) et le
+    MSX2+/turbo~R (\id{msx2plus-rom}) en Z80 pour sjasmplus, et, pour vasm,
+    pour l'Atari ST/STE (\id{atari-asm}), le Falcon (\id{falcon-asm}) et
+    l'Amiga en bitplans (\id{amiga-asm}) en 68000, pour les Thomson
+    (\id{thomson-asm}) en 6809, pour l'Oric (\id{oric-asm}) en 6502, pour
+    le VGA (\id{vga-asm}) en x86 16~bits (syntaxe AT\&T) et pour
+    l'Archimedes (\id{archimedes-asm}) en ARM2. Elles supposent que le
+    sprite tient dans l'écran (pas de découpage aux bords) et ne restaurent
+    pas le décor. Les cartouches et programmes \id{msx1-rom}, \id{msx2-rom},
     \id{cpcplus-cpr} et \id{next-nex} sont des démonstrations, pas des
-    bibliothèques. Rien n'est fourni pour le C64, le TI-99/4A ni l'Amiga.
-    \id{sam-asm}, \id{atari-asm}, \id{thomson-asm}, \id{oric-asm} et
-    \id{cpcplus-cpr} n'exportent que la première frame du premier sprite.
+    bibliothèques. Rien n'est fourni pour le C64, le TI-99/4A ni les
+    sprites matériels de l'Amiga. \id{sam-asm}, \id{atari-asm},
+    \id{falcon-asm}, \id{amiga-asm}, \id{vga-asm}, \id{archimedes-asm},
+    \id{msx2plus-rom}, \id{thomson-asm}, \id{oric-asm} et \id{cpcplus-cpr}
+    n'exportent que la première frame du premier sprite (exportez un autre
+    sprite seul avec \ui{Uniquement le sprite courant}).
   \item \textbf{Scènes} : vérification seulement ; elles ne sont pas
     exportées. Le multiplexage des sprites n'est pas simulé, l'aperçu affiche
     même les sprites qu'une limite par ligne masquerait, et le conflit
@@ -389,11 +492,34 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     scènes). FLASH n'est pas géré.
   \item \textbf{Vérification des exports} : tous les exports natifs des
     machines rétro sont validés par émulateur, sauf \id{zx-scr},
-    \id{msx1-patterns} pour le TI-99/4A (non émulé) et \id{thomson-linear}
+    \id{msx1-patterns} pour le TI-99/4A (non émulé), \id{thomson-linear}
     et \id{thomson-asm} pour le TO7 d'origine (non exécuté), affichés
-    \enquote{validé par tests} ; \id{pc-raw}, \id{zx-scr} et les générateurs
-    de code sont validés par vecteurs de référence. Aucun export n'a été
-    vérifié sur matériel réel.
+    \enquote{validé par tests}, et les exports du \textbf{turbo~R} :
+    \id{msx2plus-yjk} y est \enquote{validé par tests (vecteurs)} et la
+    cartouche \id{msx2plus-rom} \enquote{expérimentale}, faute d'exécution
+    sur un turbo~R émulé (ROM système nécessaires). \id{pc-raw},
+    \id{zx-scr} et les générateurs de code sont validés par vecteurs de
+    référence. Aucun export n'a été vérifié sur matériel réel.
+  \item \textbf{SAM Coupé} : en MODE~1 et~2, les scènes détectent plus de
+    deux couleurs dans un bloc de l'image assemblée, mais pas le mélange des
+    deux moitiés de la CLUT entre deux sprites qui partagent un bloc. La
+    permutation des valeurs de pixel 1 et~2 du MODE~3 a été observée dans
+    SimCoupe, pas sur matériel ; les niveaux analogiques de la palette
+    suivent SimCoupe (confiance moyenne).
+  \item \textbf{MSX2+ et turbo~R} : seul le SCREEN~12 est éditable ; les
+    couleurs suivent les formules d'openMSX, qui diffèrent d'un niveau de
+    bleu de la fiche du V9958 pour certains triplets. Dans les scènes, seul
+    l'alignement sur les groupes de 4~pixels est vérifié
+    (\id{scene.unaligned}) : le conflit de chrominance entre deux sprites
+    qui partagent un groupe ne l'est pas. Le message de
+    \id{yjk.group.colors} ne liste pas les couleurs du groupe. L'accès au
+    VDP depuis le R800 du turbo~R n'a pas été vérifié.
+  \item \textbf{VGA, Falcon et Archimedes} : un seul mode ou une seule
+    résolution par machine (mode 13h ; 320×240 sur Falcon ; modes 9, 12 et
+    13 sur Archimedes). Les pixels du mode 13h sont affichés carrés (ils
+    sont un peu plus hauts que larges sur un écran 4:3). Le mode 13 de
+    l'Archimedes n'accepte que la palette par défaut, et le pointeur de
+    souris (seul sprite matériel du VIDC1) n'est pas proposé.
   \item \textbf{Interface en français uniquement} (y compris les messages de
     la ligne de commande, hormis l'aide générée par la bibliothèque de
     l'analyseur d'arguments).

@@ -97,7 +97,10 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
     masque binaire (\fichier{CLAUDE.md} §2.7) ;
   \item un export natif \emph{échoue proprement} si le sprite n'est pas
     conforme ; statut de vérification honnête
-    (\code{ExportStatus}, \code{SupportLevel}) ;
+    (\code{ExportStatus}, \code{SupportLevel}) ; quand une machine réutilise
+    les modes et les exporteurs d'une autre (TI-99/4A, MSX turbo~R), lui donner
+    son propre statut par \code{Exporter::status\_for} tant qu'elle n'a pas
+    été exécutée elle-même, au lieu de le déduire de l'identité du circuit ;
   \item exports déterministes ; aucune donnée tierce incluse.
 \end{itemize}
 
@@ -145,17 +148,27 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
 \label{sec:limitations}
 
 \begin{itemize}
-  \item dix-huit machines éditables (PC moderne, ZX Spectrum, C64 sprites
-    matériels, CPC modes 0/1/2, MSX1 et TI-99/4A sprites matériels, MSX2
-    sprites mode~2, CPC Plus sprites ASIC, Amiga OCS/ECS sprites simples et
-    attachés, SAM Coupé MODE~4 et, au jalon~4, ZX Spectrum Next sprites
-    matériels, Thomson MO5, TO7/TO7/70 et TO8, Atari ST et STE en basse et
-    moyenne résolution, Amiga AGA sprites de 16/32/64~pixels, Oric-1/Atmos
-    HIRES) ; huit familles du catalogue sont \enquote{prévues} et non
-    éditables, de même que SAM MODE~1 à~3, les modes logiciels CPC Plus,
-    MSX2 et Amiga (bitplans AGA, HAM8), les sprites AGA haute résolution
-    (SPRES, SSCAN2), ULA et Layer~2 du Next, les modes 640×200 et à pages du
-    TO8, la haute résolution et le blitter de l'Atari ;
+  \item vingt-quatre machines éditables, 54 modes (\code{sprite-cli profiles},
+    23 novembre 2026) : PC moderne ; PC MCGA/VGA mode~13h ; ZX Spectrum ;
+    C64 sprites matériels ; CPC modes 0/1/2 ; MSX1 et TI-99/4A sprites
+    matériels ; MSX2 sprites mode~2 ; MSX2+ et MSX turbo~R SCREEN~12 (YJK) ;
+    CPC Plus sprites ASIC ; Amiga OCS/ECS (sprites simples et attachés,
+    bitplans 320×256 en 32 et 16~couleurs, 640×256 en 16~couleurs) ; Amiga
+    AGA (sprites de 16/32/64~pixels, bitplans 320×256 en 256~couleurs) ; SAM
+    Coupé MODE~1 à~4 ; Spectrum Next sprites matériels ; Thomson MO5, TO7,
+    TO7/70, TO8 et TO9 (attributs seulement pour le TO9) ; Atari ST et STE en
+    basse et moyenne résolution ; Atari Falcon 320×240 en 256~couleurs et en
+    couleur vraie ; Acorn Archimedes modes 9, 12 et~13 ; Oric-1/Atmos HIRES.
+    Deux familles du catalogue sont \enquote{prévues} et non éditables
+    (Enterprise, DAI), de même que les modes de \code{planned::} : modes
+    logiciels du C64, du CPC Plus, du MSX1 (SCREEN~2) et du MSX2
+    (SCREEN~5 à~8), overscan du CPC, EHB, HAM6, écrans entrelacés et routine
+    au blitter de l'Amiga, HAM8 et 640×256 en 8~plans de l'AGA, sprites AGA
+    haute résolution (SPRES, SSCAN2), ULA amélioré et Layer~2 du Next,
+    640×200 et pages superposées du TO8, bitmap~4 et~16 du TO9, haute
+    résolution de l'ST, autres résolutions du Falcon, mode~15 et modes
+    640×512 de l'Archimedes, mode~12h et mode~X du VGA, SCREEN~10/11 et
+    sprites matériels du MSX2+ et du turbo~R ;
   \item scènes : pas de décor (donc pas de color clash avec un décor), pas de
     multiplexage, partage des registres de couleur contrôlé seulement par
     l'avertissement global \code{project.multiple-palettes} (pas de répartition
@@ -165,6 +178,24 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
     (section~\ref{sec:msx2-or}) et le bit CC n'est pas écrit dans \code{.col}
     (indiqué dans le manifeste) ; bits EC et IC non gérés ; les contraintes de
     bloc d'un sprite seul restent évaluées pour un sprite aligné sur la grille ;
+  \item deux défauts de la validation de scène, constatés au jalon~5 et non
+    corrigés : (1) \code{scene::composite\_clash} reconstruit l'image
+    assemblée en renumérotant les couleurs dans l'ordre où il rencontre leurs
+    codes ; pour la contrainte \code{BrightHalves}, la moitié de CLUT
+    (index~/~8) n'a alors plus de sens, si bien que la règle de moitié de
+    CLUT du SAM MODE~1 et~2 \textbf{n'est pas vérifiée en scène} (deux
+    sprites MODE~2 utilisant les index 2 et~10 dans la même cellule 8×1 ne
+    donnent pas de \code{scene.attr-clash}), et qu'au-delà de huit codes
+    distincts dans une scène de fausses alertes sont possibles ; (2) en
+    YJK (MSX2+, turbo~R), mode à couleur directe dont le contexte de couleurs
+    (\code{ctx.codes}) est vide, l'image assemblée reste vide et
+    \code{scene.attr-clash} ne se déclenche jamais (seul
+    \code{scene.unaligned} peut apparaître) : le partage de chrominance de
+    deux sprites qui se chevauchent dans un groupe n'est pas contrôlé ;
+  \item le message du diagnostic \code{yjk.group.colors} se termine par une
+    liste de couleurs \textbf{vide} (\enquote{\dots{} sans chrominance commune
+    : }) : la liste est construite à partir de la palette, inexistante en
+    couleur directe ;
   \item pas d'agrandissement matériel (×2 C64/MSX, ×2/×4/×8 Next) dans le
     modèle (le CPC Plus le représente par trois modes) ; ni miroirs, ni
     rotation, ni sprites relatifs du Next ; FLASH Spectrum non géré ;
@@ -173,21 +204,33 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
     documentée) ; Oric : attributs série non modélisés dans le dessin (deux
     couleurs logiques, attributs à la charge du programme, ADR-026) ;
   \item conversion sans rééchantillonnage du ratio de pixel ;
-  \item routines assembleur masquées, sans découpage : Z80 (Spectrum : au
-    caractère près en $x$ ; CPC : à l'octet près ; SAM : à 2~pixels près),
-    68000 (Atari ST/STE : au pixel près, 16~pixels de marge à droite), 6809
-    (Thomson : à 8 ou 4~pixels près) et 6502 (Oric : à la cellule de
-    6~pixels près) ; les machines à sprites matériels ont des programmes
-    d'exemple (cartouches MSX et CPC Plus, \code{.nex} du Next) mais pas de
-    routine réutilisable ; les blocs d'amorçage Amiga (OCS et AGA) ne sont
-    pas des exports ;
+  \item routines assembleur masquées, sans découpage : Z80 (Spectrum et SAM
+    MODE~1 : au caractère près en $x$ ; CPC : à l'octet près ; SAM MODE~4 : à
+    2~pixels près, MODE~3 à 4~pixels, MODE~2 à 8~pixels ; MSX2+ : au groupe
+    de 4~pixels, groupes partiellement transparents refusés), 68000 (Atari
+    ST/STE et Falcon 256~couleurs : au pixel près, 16~pixels de marge à
+    droite ; Falcon couleur vraie : au pixel ; Amiga logiciel : au pixel,
+    sans blitter, le mot qui suit le sprite étant relu et réécrit), 6809
+    (Thomson : à 8 ou 4~pixels près), 6502 (Oric : à la cellule de 6~pixels
+    près), x86 (VGA : au pixel près) et ARM2 (Archimedes : à l'octet près,
+    2~pixels en 16~couleurs) ; les machines à sprites matériels ont des
+    programmes d'exemple (cartouches MSX et CPC Plus, \code{.nex} du Next)
+    mais pas de routine réutilisable ; les blocs d'amorçage des sprites
+    matériels Amiga (OCS et AGA) ne sont pas des exports ; le programme
+    Archimedes ne rend pas la main au bureau ;
   \item vérification en émulateur sur un projet de test par mode (quatre des
     six modes AGA) ; TI-99/4A, TO7 d'origine et Oric-1 non émulés ; STE
-    vérifié en basse résolution seulement ;
+    vérifié en basse résolution seulement ; \textbf{MSX turbo~R non exécuté}
+    (ROM système absentes : \code{msx2plus-yjk} validé par tests,
+    \code{msx2plus-rom} expérimental), ce qui fait échouer la commande
+    \code{cargo run -p sprite-verify} sans argument ; Falcon vérifié
+    seulement si une TOS~4.x est disponible (son absence ne fait pas échouer
+    la cible \code{atari}) ;
     \code{zx-scr}, \code{pc-raw} et générateurs de code vérifiés par
     vecteurs ou compilation seulement ; aucune vérification sur matériel réel ;
     \crate{sprite-verify} dépend d'une session X11,
-    d'émulateurs et de ROM (TOS, Kickstart 1.3 et 3.x, ROM Atmos) installés
+    d'émulateurs et de ROM (TOS dont TOS~4.x pour le Falcon, Kickstart 1.3
+    et 3.x, ROM Atmos, ROM \code{aa310} pour MAME, ROM système du turbo~R) installés
     hors de Cargo, de Xephyr pour toutes les cibles, et pour dcmoto de wine et
     des positions de ses menus ;
   \item interface uniquement en français, chaînes écrites en dur dans le code
@@ -234,7 +277,8 @@ Restent ouverts (jalon~1) :
     pour les futurs modes au statut \code{Specified}.
   \item \textbf{Règle peu testée} : \code{Constraint::ColorsPerBlock} (code
     \code{block.colors}) n'était utilisée par aucun profil ; depuis le
-    jalon~4, les modes à attributs 8×1 des Thomson l'utilisent, mais
+    jalon~4, les modes à attributs 8×1 des Thomson l'utilisent (TO9 compris
+    au jalon~5), mais
     \fichier{validate.rs} n'a toujours pas de test positif et négatif de ce
     code (le refus d'un groupe à trois couleurs n'est testé qu'au niveau de
     l'encodeur, \code{attribute\_vectors}) ; à ajouter.
@@ -310,6 +354,60 @@ STE), liste des cibles de \fichier{verification.md}, et dans le
 routines Z80, 68000, 6809 et 6502) et la feuille de route (jalon~4 fait,
 jalon~5 à venir).
 
+Constatés pendant la rédaction du manuel du jalon~5 et \textbf{non
+corrigés} (la mise à jour du manuel n'a pas modifié le code ; chaque point
+est confirmé par la lecture du code cité) :
+
+\begin{enumerate}[resume]
+  \item \textbf{Clash de scène et moitiés de CLUT} :
+    \code{scene::composite\_clash} renumérote les couleurs, ce qui rend la
+    contrainte \code{BrightHalves} inopérante en scène (SAM MODE~1 et~2) ;
+    \textbf{clash de scène en YJK} : \code{ctx.codes} étant vide en couleur
+    directe, \code{scene.attr-clash} ne se déclenche jamais pour le MSX2+ et
+    le turbo~R (section~\ref{sec:limitations}).
+  \item \textbf{Message de \code{yjk.group.colors}} : liste de couleurs vide
+    en fin de message (noms construits à partir de la palette, absente en
+    couleur directe).
+  \item \textbf{Commentaires de module en retard} : \fichier{repair.rs} ne
+    cite ni la réparation des moitiés de CLUT ni celle des groupes YJK ;
+    \fichier{native/mod.rs} ne met pas à jour sa liste de décodeurs inverses
+    (\code{vga} et \code{amiga\_planar} en ont un ; \code{archimedes},
+    \code{msx2plus}, les MODE~1 à~3 de \code{sam} et la couleur vraie du
+    Falcon n'en ont pas) ; \fichier{asm.rs} ne liste ni les routines x86,
+    ARM, YJK, Amiga logiciel et Falcon, ni \code{SAM\_MODE2\_DRAW} ;
+    \fichier{sprite-verify/src/thomson.rs} (commentaire de module et ligne
+    d'usage du pilote souris) ne mentionne pas le TO9.
+  \item \textbf{Noms et descriptions d'exporteurs} : \code{thomson-linear}
+    et \code{thomson-asm} s'annoncent \enquote{Thomson MO5/TO7/TO8} et leur
+    description ne cite pas le TO9, pourtant pris en charge et vérifié ; la
+    description de \code{sam-linear} ne décrit que le format MODE~4 (son nom
+    annonce les MODE~1 à~4), alors qu'elle est recopiée dans le manifeste et
+    l'en-tête des sources générés.
+  \item \textbf{Recherche de vasm dans les tests} :
+    \code{vga\_example\_assembles} et \code{archimedes\_examples\_assemble}
+    ne cherchent \code{vasmx86\_std} et \code{vasmarm\_std} que par
+    \code{VASMX86}/\code{VASMARM} et dans
+    \fichier{\textasciitilde/Logiciels/vbcc/bin/}, pas dans le \code{PATH}
+    (contrairement à \code{vasm68k()} et aux fonctions \code{find\_vasm} de
+    \crate{sprite-verify}) ; ils réussissent alors sans rien vérifier
+    (section~\ref{sec:asm-tests}).
+  \item \textbf{Cibles d'émulation} : l'absence de TOS~4.x ne fait pas
+    échouer la cible \code{atari} (le Falcon est simplement signalé
+    \enquote{non vérifié}), alors que la règle générale de
+    \crate{sprite-verify} est qu'un outil ou une ROM manquants font échouer
+    la cible ; à l'inverse, la cible \code{turbor}, incluse dans
+    \code{all}, fait échouer toute la batterie tant que les ROM système du
+    turbo~R manquent.
+  \item \textbf{Documents} : \fichier{verification.md} affirme encore que
+    \enquote{MAME ne dispose pas des ROM nécessaires dans cet
+    environnement}, alors que l'Archimedes y est vérifié avec les ROM de
+    l'\code{aa310} ; le \fichier{README.md} titre \enquote{État actuel
+    (jalon~4)} un tableau qui contient les machines du jalon~5, et sa liste
+    des routines (\enquote{Limites connues}) omet le x86 (VGA), l'ARM
+    (Archimedes) et le Falcon, tandis que sa phrase sur la vérification en
+    émulateur ne cite pas le turbo~R parmi les exceptions.
+\end{enumerate}
+
 \section{Feuille de route}
 \label{sec:roadmap}
 
@@ -322,61 +420,86 @@ composite ; générateurs C/C++, Rust et Python ; routine Z80 Spectrum ;
 vérification Fuse et VICE), le jalon~3 (routines Z80 CPC et SAM, cartouches
 d'exemple MSX1, MSX2 et CPC Plus ; vérification de tous les exports natifs
 sauf \code{zx-scr} et \code{pc-raw} dans cpcec, msxec, openMSX, SimCoupe et
-FS-UAE ; combinaison OU MSX2 ; sprites attachés Amiga ; SAM Coupé MODE~4) et,
-du \textbf{jalon~4} :
+FS-UAE ; combinaison OU MSX2 ; sprites attachés Amiga ; SAM Coupé MODE~4),
+le jalon~4 (Atari ST et STE, routine 68000 et \code{.prg}, ADR-022 ;
+Spectrum Next, ADR-023 ; Thomson MO5, TO7, TO7/70 et TO8, routine 6809 et
+cartouches, ADR-024 ; Amiga AGA, sprites de 16 à 64~pixels, ADR-025 ;
+Oric-1/Atmos HIRES, routine 6502 et cassette, ADR-026 ; vérification dans
+Hatari, CSpect, dcmoto, FS-UAE A1200 et Oricutron, tous les émulateurs dans
+un serveur Xephyr commun) et, du \textbf{jalon~5} (en cours d'après le
+\fichier{README.md}) :
 
 \begin{itemize}
-  \item Atari ST et STE, basse et moyenne résolution : format
-    \code{atari-planar}, routine 68000 \code{st\_draw\_masked} au pixel près
-    et programme \code{.prg} (ADR-022) ;
-  \item ZX Spectrum Next, sprites matériels 8 et 4~bits : motifs, palette
-    9~bits et programme \code{.nex} (ADR-023) ;
-  \item Thomson MO5, TO7, TO7/70 et TO8 (attributs 8×1, bitmap~4,
-    bitmap~16) : format à deux banques, routine 6809 en deux passes,
-    cartouches MEMO5/MEMO7 (ADR-024) ;
-  \item Amiga AGA, sprites de 16, 32 et 64~pixels simples et attachés :
-    six modes (un par largeur \code{FMODE}), structures larges et palette
-    24~bits \code{amiga-aga-sprite} (ADR-025) ;
-  \item Oric-1/Atmos HIRES : sprite encre/papier masqué \code{oric-hires},
-    routine 6502 et cassette \code{.tap} produite par vasm \code{oric-asm}
-    (ADR-026) ;
-  \item vérification de ces exports dans Hatari, CSpect, dcmoto, FS-UAE
-    (A1200, bloc d'amorçage avec \code{DoIO}) et Oricutron (copie privée) ;
-    TO7 d'origine excepté ; tous les émulateurs tournent désormais dans un
-    serveur Xephyr commun (ADR-021).
+  \item PC MCGA/VGA mode~13h : \code{vga-linear}, routine x86 et
+    programme \code{.COM}, vérifiés dans DOSBox (section~\ref{sec:exp-vga}) ;
+  \item Thomson TO9 en mode attributs, vérifié dans dcmoto
+    (section~\ref{sec:exp-to9}) ;
+  \item Atari Falcon~030, 320×240 en 256~couleurs et en couleur vraie :
+    \code{falcon-sprite}, routines 68000 et \code{.prg}, vérifiés dans
+    Hatari (section~\ref{sec:exp-falcon}) ;
+  \item SAM Coupé MODE~1 à~3 : contrainte \code{BrightHalves}, réutilisation
+    du format et de la routine du Spectrum en MODE~1, vérifiés dans
+    SimCoupe (ADR-027, section~\ref{sec:exp-sam-modes}) ;
+  \item Acorn Archimedes, modes 9, 12 et~13 : \code{archimedes-sprite},
+    routine ARM2, programme injecté par script Lua dans MAME (ADR-028,
+    section~\ref{sec:exp-archimedes}) ;
+  \item MSX2+ SCREEN~12 : couleur directe contrainte par groupes YJK
+    (\code{YjkGroups}), \code{msx2plus-yjk}, routine Z80 et cartouche,
+    vérifiés dans openMSX (ADR-029, section~\ref{sec:exp-msx2plus}) ;
+  \item Amiga OCS/ECS et AGA en bitplans : données dans l'ordre ILBM,
+    fichiers IFF, routine 68000 et exécutable AmigaDOS relogeable, vérifiés
+    dans FS-UAE ; cela réalise l'\enquote{exemple 68000 Amiga exporté}
+    annoncé au jalon~4 pour les modes logiciels (ADR-030,
+    section~\ref{sec:exp-amiga-sw}) ;
+  \item MSX turbo~R : modes et exporteurs du MSX2+ avec un statut d'export
+    propre à la machine (\code{status\_for}, ADR-031) ; vérification prête
+    dans openMSX mais en attente des ROM système ;
+  \item éditeur : sélecteur de couleur paginé pour les palettes de 512 et
+    4\,096~couleurs (test \code{large\_physical\_palettes\_fit\_on\_screen}).
 \end{itemize}
 
-Restent pour le jalon~5 annoncé par le \fichier{README.md} :
+Restent pour le jalon~5, d'après le \fichier{README.md} et l'état réel du
+code :
 
 \begin{description}[style=nextline]
-  \item[Machines] PC MCGA/VGA, Archimedes ; SAM MODE~1 à~3 ; encodeur YJK
-    pour le MSX2+ ; modes logiciels (CPC Plus, MSX2, Amiga OCS/ECS et AGA,
-    HAM8), sprites AGA haute résolution (SPRES, SSCAN2), TO9 et modes non
-    éditables du TO8, ULA amélioré et Layer~2 du Next, haute résolution et
-    blitter de l'Atari. Plusieurs exigent de nouvelles contraintes (YJK 4×1,
-    palettes par ligne) ; un sprite Oric multicolore modélisant les
-    attributs série reste possible (ADR-026 l'a écarté pour l'instant).
-  \item[Exports] exemple 68000 Amiga exporté, OCS et AGA (les blocs
-    d'amorçage de \crate{sprite-verify} restent internes) ; copies
-    prédécalées pour l'Oric (position au pixel).
-  \item[Vérification] TO7 d'origine (envoi d'une touche à wine dans Xephyr,
-    ou autre émulateur), STE en moyenne résolution, TI-99/4A dans un émulateur
-    dédié, modes AGA attachés de 16 et 32~pixels, Oric-1 (ROM 1.0) ;
-    instantanés pour vérification manuelle dans Retro Virtual Machine.
+  \item[Machines et modes] Enterprise 64/128 et DAI (familles encore
+    \enquote{prévues}) ; modes bitmap~4 et~16 du TO9 (codes de
+    \hex{\$E7DC} à établir) ; modes logiciels du CPC Plus et du MSX2
+    (SCREEN~5 à~8) ; SCREEN~10 et~11 (YJK + palette) et sprites matériels du
+    MSX2+ et du turbo~R ; ainsi que les modes \code{planned::} qui
+    restaient au jalon~4 et que le jalon~5 n'a pas traités : HAM6/HAM8, EHB,
+    écrans entrelacés et routine au blitter de l'Amiga, sprites AGA haute
+    résolution (SPRES, SSCAN2), modes non éditables du TO8, ULA amélioré et
+    Layer~2 du Next, haute résolution de l'Atari, autres résolutions du
+    Falcon, mode~15 de l'Archimedes, mode~12h et mode~X du VGA. Un sprite
+    Oric multicolore modélisant les attributs série reste possible (ADR-026
+    l'a écarté pour l'instant).
+  \item[Exports] copies prédécalées pour l'Oric (position au pixel) ;
+    découpage aux bords de l'écran dans les routines.
+  \item[Vérification] \textbf{MSX turbo~R dans openMSX} (installer les ROM
+    système d'un FS-A1ST ou FS-A1GT, puis \code{cargo run -p sprite-verify
+    -{}- turbor}) avant tout passage de \code{msx2plus-yjk} et
+    \code{msx2plus-rom} au statut \code{EmulatorVerified} pour cette
+    machine ; TO7 d'origine (envoi d'une touche à wine dans Xephyr, ou autre
+    émulateur), STE en moyenne résolution, TI-99/4A dans un émulateur dédié,
+    modes AGA attachés de 16 et 32~pixels, Oric-1 (ROM 1.0) ; instantanés
+    pour vérification manuelle dans Retro Virtual Machine.
   \item[Interface] traduction de l'interface (extraction des chaînes
     françaises).
 \end{description}
 
 Restent en outre, d'après ce manuel : la correction des écarts de la
-section~\ref{sec:ecarts} (tests de \code{block.colors}, commentaires de
-module et descriptions de crates, documents en retard), le contrôle des paires
-et des canaux de sprites Amiga en scène, l'écriture du bit CC dans un export de
-scène, l'agrandissement matériel (C64, MSX, Next) et les attributs de
-placement du Next (miroirs, rotation, sprites relatifs), le découpage aux bords
-de l'écran dans les routines, le rééchantillonnage optionnel du ratio de pixel,
-l'intégration continue (section~\ref{sec:ci}), des tests de la CLI et de la
-fenêtre des scènes, la conversion des extraits de ce manuel en doctests et des
-benchmarks.
+section~\ref{sec:ecarts} (clash de scène avec \code{BrightHalves} et en
+YJK, message de \code{yjk.group.colors}, tests de \code{block.colors},
+recherche de vasm dans le \code{PATH} des tests x86 et ARM, commentaires de
+module, descriptions d'exporteurs et documents en retard), le contrôle des
+paires et des canaux de sprites Amiga en scène, l'écriture du bit CC dans un
+export de scène, l'agrandissement matériel (C64, MSX, Next) et les attributs
+de placement du Next (miroirs, rotation, sprites relatifs), le
+rééchantillonnage optionnel du ratio de pixel, l'intégration continue
+(section~\ref{sec:ci}), des tests de la CLI et de la fenêtre des scènes, un
+test d'assemblage du programme TO9, la conversion des extraits de ce manuel en
+doctests et des benchmarks.
 
 \begin{remarque}
 \fichier{CLAUDE.md} rappelle de \enquote{ne pas confondre progression de la

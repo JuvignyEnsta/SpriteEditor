@@ -24,9 +24,12 @@ inverse), \code{EmulatorVerified}, \code{HardwareVerified}. Les libellés
 français correspondent aux marquages exigés par \fichier{CLAUDE.md} §8
 (\enquote{générique}, \enquote{expérimental}, \enquote{validé par tests
 (vecteurs)}, \enquote{validé par émulateur}, \enquote{validé sur matériel}).
-Au jalon~4, tous les exporteurs natifs sont au statut \code{EmulatorVerified}
-sauf \code{pc-raw}, \code{zx-scr} et les trois générateurs de code
-(\code{TestedByVectors}) ; \code{png-atlas} reste \code{Generic}. Le
+Au jalon~5 comme au jalon~4, la méthode \code{status()} de tous les
+exporteurs natifs renvoie \code{EmulatorVerified} sauf \code{pc-raw},
+\code{zx-scr} et les trois générateurs de code (\code{TestedByVectors}) ;
+\code{png-atlas} reste \code{Generic}. Le statut qui compte pour un projet
+donné est celui de \code{status\_for(machine, mode)} (ci-dessous) : il peut
+être plus bas, comme pour le MSX turbo~R. Le
 commentaire de module de \fichier{export.rs} liste les émulateurs et versions
 (vérifications par \crate{sprite-verify} du 22 novembre 2026,
 section~\ref{sec:sprite-verify}) :
@@ -52,7 +55,27 @@ section~\ref{sec:sprite-verify}) :
     8 et 4~bits, offset de palette, bit X8, priorité ;
   \item \code{thomson-linear}, \code{thomson-asm} (jalon~4) : dcmoto
     2026.01.14 sous wine, MO5, TO7/70, TO8 en attributs, bitmap~4 et
-    bitmap~16 ; \emph{pas} le TO7 d'origine (8~couleurs).
+    bitmap~16 ; \emph{pas} le TO7 d'origine (8~couleurs) ; au jalon~5,
+    TO9 en attributs (section~\ref{sec:exp-to9}) ;
+  \item \code{amiga-aga-sprite} (jalon~4) : FS-UAE 3.0.3 (A1200) ;
+    \code{oric-hires}, \code{oric-asm} (jalon~4) : Oricutron (Atmos) ;
+  \item \code{vga-linear}, \code{vga-asm} (jalon~5) : DOSBox 0.74-3
+    \cite{vga-dosbox}, machine \code{svga\_s3} (section~\ref{sec:exp-vga}) ;
+  \item \code{falcon-sprite}, \code{falcon-asm} (jalon~5) : Hatari 2.4.1,
+    Falcon avec TOS~4.04, 256~couleurs et couleur vraie
+    (section~\ref{sec:exp-falcon}) ;
+  \item \code{sam-linear}, \code{sam-asm} en MODE~1, 2 et~3 (jalon~5) :
+    SimCoupe 1.2.15, mémoire écran et écran rendu
+    (section~\ref{sec:exp-sam-modes}) ;
+  \item \code{archimedes-sprite}, \code{archimedes-asm} (jalon~5) : MAME
+    0.264 \cite{archimedes-mame} (\code{aa310}, RISC~OS~3.10), modes 9, 12
+    et~13 (section~\ref{sec:exp-archimedes}) ;
+  \item \code{msx2plus-yjk}, \code{msx2plus-rom} (jalon~5) : openMSX 19.1
+    (C-BIOS MSX2+) pour le MSX2+ \emph{seulement}
+    (section~\ref{sec:exp-msx2plus}) ;
+  \item \code{amiga-planar}, \code{amiga-asm} (jalon~5) : FS-UAE 3.0.3,
+    A500 (Kickstart~1.3) pour les trois modes OCS et A1200 (Kickstart
+    40.063) pour le mode AGA (section~\ref{sec:exp-amiga-sw}).
 \end{itemize}
 
 Aucun n'est \code{HardwareVerified}. Un même format peut être vérifié en
@@ -66,7 +89,22 @@ VDP commun l'a été sur un MSX), \code{EmulatorVerified} sinon (test
 mode} : \code{TestedByVectors} pour \code{sw-attr8x1-to7}, dont la cartouche
 ne démarre dans dcmoto qu'après une touche du menu que l'outil ne peut pas
 envoyer (section~\ref{sec:verify-thomson}), \code{EmulatorVerified} pour les
-autres modes Thomson. C'est \code{status\_for}
+autres modes Thomson, y compris \code{thomson-to9/sw-attr8x1} (jalon~5 : la
+surcharge ne teste que le mode). Au jalon~5 (ADR-031),
+\code{Msx2PlusYjk} et \code{Msx2PlusRom} la surchargent \emph{selon la
+machine} : pour \code{msx-turbo-r}, qui partage le V9958 et le mode
+\code{sw-yjk} du MSX2+ mais n'a pas été exécuté en émulateur (ROM système
+absentes, section~\ref{sec:verif-msx2plus}), \code{msx2plus-yjk} vaut
+\code{TestedByVectors} (octets identiques à ceux du MSX2+) et
+\code{msx2plus-rom} \code{Experimental} (code Z80 jamais exécuté par un
+R800) ; pour \code{msx2plus}, \code{status()} (test
+\code{turbo\_r\_shares\_msx2plus\_yjk\_bytes\_with\_its\_own\_status}).
+\code{SamLinear} et \code{SamAsm} la surchargent aussi, par la fonction
+privée \code{sam\_mode\_status(mode)}, qui renvoie \code{EmulatorVerified}
+pour les quatre modes depuis la vérification des MODE~1 à~3 : la surcharge
+ne change donc rien aujourd'hui, mais garde la place d'un statut par mode.
+L'extrait~\ref{lst:export-status} du chapitre~\ref{chap:api} montre comment
+lire ce statut. C'est \code{status\_for}
 qu'affichent le manifeste (ligne \code{statut}), la matrice de support, l'en-tête
 des sources générés par \code{codegen}, la commande \code{sprite-cli exporters
 <projet>} et la boîte d'export ; \code{status()} reste la valeur de référence
@@ -159,16 +197,26 @@ compatible (section~\ref{sec:codegen}).
   \code{c64-raw} & \code{c64/hw-hires}, \code{hw-multicolor} & \code{base.spr} (64 octets par frame) ; \code{EmulatorVerified} \\
   \code{cpc-linear} & \code{cpc/sw-mode0..2} & \code{base\_<sprite>.cpcs} par sprite, \code{base\_palette.bas}, \code{base\_palette.txt} ; \code{EmulatorVerified} \\
   \code{cpc-asm} & \code{cpc/sw-mode0..2} & \code{cpc\_draw.asm}, \code{base\_<sprite>.cpcs} \emph{toujours masqué} par sprite, \code{exemple.asm} (→ \code{exemple.sna}) ; \code{EmulatorVerified} (jalon~3) \\
-  \code{sam-linear} & \code{sam-coupe/sw-mode4} & \code{base\_<sprite>.sam4} par sprite, \code{base.clut} (16 octets, premier sprite) ; \code{EmulatorVerified} (jalon~3, section~\ref{sec:sam-format}) \\
-  \code{sam-asm} & \code{sam-coupe/sw-mode4} & \code{sam\_draw.asm}, \code{base.sam4} (première frame, masquée), \code{base.clut}, \code{exemple.asm} (→ \code{exemple.sbt}) ; \code{EmulatorVerified} (jalon~3) \\
+  \code{sam-linear} & \code{sam-coupe/sw-mode1..4} & \code{base\_<sprite>.sam$n$} par sprite ($n$ = numéro du mode), \code{base.clut} (16 octets, premier sprite) ; \code{EmulatorVerified} (MODE~4 au jalon~3, section~\ref{sec:sam-format} ; MODE~1 à~3 au jalon~5, section~\ref{sec:exp-sam-modes}) \\
+  \code{sam-asm} & idem & \code{sam\_draw.asm} (routine du mode), \code{base.sam$n$} (première frame, masquée), \code{base.clut}, \code{exemple.asm} (→ \code{exemple.sbt}) ; \code{EmulatorVerified} (jalons~3 et~5) \\
   \code{atari-planar} & \code{atari-st/*}, \code{atari-ste/*} (\code{sw-low}, \code{sw-med}) & \code{base\_<sprite>.stp} par sprite, \code{base.pal} (16 mots, premier sprite) ; \code{EmulatorVerified} (jalon~4, section~\ref{sec:atari-format}) \\
   \code{atari-asm} & idem & \code{st\_draw.s} (routine), \code{base.stp} (première frame), \code{base.pal}, \code{exemple.s} (→ \code{exemple.prg}) ; \code{EmulatorVerified} (jalon~4) \\
+  \code{falcon-}\allowbreak\code{sprite} & \code{atari-falcon/sw-256}, \code{sw-tc} & \code{base\_<sprite>.fp8} (256~couleurs) ou \code{.ftc} (couleur vraie) par sprite ; \code{base.pal} (256 longs, premier sprite) en 256~couleurs ; \code{EmulatorVerified} (jalon~5, section~\ref{sec:exp-falcon}) \\
+  \code{falcon-asm} & idem & \code{falcon\_draw.s} (routine du mode), \code{base.fp8} ou \code{.ftc} (première frame), \code{exemple.s} (→ \code{exemple.prg}), \code{base.pal} (256~couleurs) ; \code{EmulatorVerified} (jalon~5) \\
+  \code{archimedes-}\allowbreak\code{sprite} & \code{archimedes/sw-mode9}, \code{sw-mode12}, \code{sw-mode13} & \code{base\_<sprite>.arc} par sprite ; \code{base.pal} (48 octets, premier sprite) en modes 9 et~12 ; \code{EmulatorVerified} (jalon~5, section~\ref{sec:exp-archimedes}) \\
+  \code{archimedes-}\allowbreak\code{asm} & idem & \code{arc\_draw.s} (routine ARM2), \code{base.arc} (première frame), \code{exemple.s} (→ binaire pour \hex{\&8000}, palette incluse dans le source) ; \code{EmulatorVerified} (jalon~5) \\
+  \code{msx2plus-yjk} & \code{msx2plus/sw-yjk}, \code{msx-turbo-r/sw-yjk} & \code{base\_<sprite>.yjk} par sprite (pas de palette : couleur directe) ; \code{EmulatorVerified} (MSX2+), \code{TestedByVectors} (turbo~R) (jalon~5, section~\ref{sec:exp-msx2plus}) \\
+  \code{msx2plus-rom} & idem & \code{yjk\_draw.asm} (routine Z80), \code{base.yjk} (première frame), \code{exemple.asm} (→ \code{exemple.rom}, 16~Ko) ; \code{EmulatorVerified} (MSX2+), \code{Experimental} (turbo~R) \\
+  \code{amiga-planar} & \code{amiga-ocs/sw-lores32}, \code{sw-lores16}, \code{sw-hires16}, \code{amiga-aga/sw-lores256} & \code{base\_<sprite>.bob} par sprite, \code{base\_<sprite>\_$k$.iff} (une image IFF ILBM par frame), \code{base.pal} (premier sprite) ; \code{EmulatorVerified} (jalon~5, section~\ref{sec:exp-amiga-sw}) \\
+  \code{amiga-asm} & idem & \code{amiga\_draw.s} (routine 68000), \code{base.bob} (première frame), \code{base.pal}, \code{exemple.s} (→ exécutable AmigaDOS \code{exemple}) ; \code{EmulatorVerified} (jalon~5) \\
   \code{next-sprites} & \code{spectrum-next/}\allowbreak\code{hw-sprite-8bit}, \code{hw-sprite-4bit} & \code{base.spr} (un motif par frame, 256 ou 128 octets ; 64 ou 128 au plus), \code{base.nxp} (2 octets par entrée, premier sprite) ; \code{EmulatorVerified} (jalon~4, section~\ref{sec:next-format}) \\
   \code{next-nex} & idem & fichiers de \code{next-sprites} + \code{exemple.asm} (→ \code{exemple.nex}) ; \code{EmulatorVerified} (jalon~4) \\
-  \code{thomson-}\allowbreak\code{linear} & \code{thomson-mo5/*}, \code{thomson-to7/*}, \code{thomson-to8/*} & \code{base\_<sprite>.thm} par sprite ; TO8 : \code{base.pal} (2 octets par registre, premier sprite) ; \code{EmulatorVerified}, \code{TestedByVectors} pour \code{sw-attr8x1-to7} (jalon~4, section~\ref{sec:thomson-format}) \\
-  \code{thomson-asm} & idem & \code{th\_draw.s}, \code{base.thm} (première frame), \code{exemple.s} (→ \code{exemple.rom}), \code{base.pal} (TO8) ; même statut (jalon~4) \\
+  \code{thomson-}\allowbreak\code{linear} & \code{thomson-mo5/*}, \code{thomson-to7/*}, \code{thomson-to8/*}, \code{thomson-to9/sw-attr8x1} (jalon~5) & \code{base\_<sprite>.thm} par sprite ; TO8 et TO9 : \code{base.pal} (2 octets par registre, premier sprite) ; \code{EmulatorVerified}, \code{TestedByVectors} pour \code{sw-attr8x1-to7} (jalon~4, section~\ref{sec:thomson-format} ; TO9 : section~\ref{sec:exp-to9}) \\
+  \code{thomson-asm} & idem & \code{th\_draw.s}, \code{base.thm} (première frame), \code{exemple.s} (→ \code{exemple.rom}), \code{base.pal} (TO8, TO9) ; même statut (jalon~4) \\
   \code{oric-hires} & \code{oric/sw-hires} & \code{base\_<sprite>.ohr} par sprite (masques puis données de chaque ligne) ; pas de palette ; \code{EmulatorVerified} (jalon~4, section~\ref{sec:oric-format}) \\
   \code{oric-asm} & idem & \code{oric\_draw.s} (routine 6502), \code{base.ohr} (première frame), \code{exemple.s} (→ \code{exemple.tap}) ; \code{EmulatorVerified} (jalon~4) \\
+  \code{vga-linear} & \code{pc-vga/sw-mode13h} & \code{base\_<sprite>.vgs} par sprite, \code{base.pal} (768 octets, premier sprite) ; \code{EmulatorVerified} (jalon~5, section~\ref{sec:exp-vga}) \\
+  \code{vga-asm} & idem & \code{vga\_draw.s} (routine x86), \code{base.vgs} (première frame), \code{base.pal}, \code{exemple.s} (→ \code{exemple.com}) ; \code{EmulatorVerified} (jalon~5) \\
   \code{msx1-patterns} & \code{msx1/hw-sprite}, \code{ti99/hw-sprite} & \code{base.pat} ; \code{EmulatorVerified} (MSX1), \code{TestedByVectors} pour \code{ti99} (\code{status\_for}) \\
   \code{msx1-rom} & \code{msx1/hw-sprite} & \code{base.pat}, \code{exemple.asm} (→ \code{exemple.rom}, 16~Ko) ; \code{EmulatorVerified} (jalon~3) \\
   \code{msx2-sprites} & \code{msx2/hw-sprite-m2} & \code{base.pat} (motifs), \code{base.col} (16 octets par frame), \code{base.pal} (2 octets par entrée de la palette du premier sprite, au plus 32) ; \code{EmulatorVerified} \\
@@ -220,17 +268,21 @@ générateurs eux-mêmes renvoient un \code{records} vide.
 
 La figure~\ref{fig:byte-layouts} résume les dispositions de bits. Tous les
 exemples hexadécimaux qui suivent sont \textbf{copiés de tests unitaires qui
-passent} (\code{cargo test --workspace}, 22 novembre 2026, 213 tests) ; le nom
-du test est indiqué entre parenthèses.
+passent} (\code{cargo test --workspace}, 22 novembre 2026, 213 tests ;
+mesure refaite pour le jalon~5 le 23 novembre 2026, 233 tests) ; le nom
+du test est indiqué entre parenthèses. Les rares valeurs qui ne viennent pas
+d'un test sont signalées comme sorties réelles d'une exécution (CLI ou
+programme temporaire hors dépôt, section~\ref{sec:snippets}).
 
 \begin{figure}[htbp]
   \centering
   \resizebox{\linewidth}{!}{\input{figures/fig-byte-layouts.tex}}
   \caption[Dispositions de bits des encodeurs]{Dispositions de bits des
     encodeurs natifs du jalon~1 ; chaque ligne représente un octet, bit 7 à
-    gauche. Les formats des jalons~2 à~4 sont décrits dans le texte (SAM
+    gauche. Les formats des jalons~2 à~5 sont décrits dans le texte (SAM
     Coupé : figure~\ref{fig:sam-layout} ; types du jalon~4 :
-    figure~\ref{fig:jalon4-classes}).}
+    figure~\ref{fig:jalon4-classes} ; jalon~5 : figures~\ref{fig:yjk-bytes}
+    et~\ref{fig:planar-orders}).}
   \label{fig:byte-layouts}
 \end{figure}
 
@@ -1140,6 +1192,577 @@ donnée \hex{\$40} | \texttt{100000} = \hex{60}. Les octets réels de la
 première ligne de la fusée du manuel utilisateur (\texttt{.....XX.....})
 sont \hex{BE 9F 41 60}.
 
+\subsection{Formats du jalon~5 : vue d'ensemble}
+\label{sec:exp-j5}
+
+Le jalon~5 ajoute dix exporteurs (\code{vga-linear}, \code{vga-asm},
+\code{falcon-sprite}, \code{falcon-asm}, \code{archimedes-sprite},
+\code{archimedes-asm}, \code{msx2plus-yjk}, \code{msx2plus-rom},
+\code{amiga-planar}, \code{amiga-asm}) et étend quatre exporteurs existants
+(\code{sam-linear} et \code{sam-asm} aux MODE~1 à~3, \code{thomson-linear}
+et \code{thomson-asm} au TO9). Tous visent des \emph{sprites logiciels
+masqués} : aucune de ces machines n'affiche les sprites en matériel dans les
+modes retenus. Quatre modules d'encodage sont nouveaux
+(\fichier{native/vga.rs}, \fichier{archimedes.rs}, \fichier{msx2plus.rs},
+\fichier{amiga\_planar.rs}) ; \fichier{native/atari.rs} gagne
+\code{encode\_frame\_tc} et \code{encode\_palette\_falcon}, et
+\fichier{native/sam.rs} \code{encode\_mode1}, \code{encode\_mode2},
+\code{encode\_mode3} et la constante \code{MODE3\_PIXEL\_OF\_ENTRY}. Les
+programmes d'exemple ont chacun leur structure de paramètres dans
+\fichier{asm.rs} (\code{VgaExample}, \code{FalconExample},
+\code{ArcExample}, \code{YjkExample}, \code{AmigaExample},
+\code{SamModeExample}, section~\ref{sec:asm}) ; les types du profil et du
+validateur sont regroupés figure~\ref{fig:jalon5-classes}.
+
+Le sens du masque n'est pas le même partout : il suit l'opération
+d'affichage la moins coûteuse sur chaque processeur. Le
+tableau~\ref{tab:j5-masks} le résume ; un masque n'est jamais remplacé par
+l'index~0 (\fichier{CLAUDE.md} §5) : dans chacun de ces formats, un pixel
+opaque d'index~0 et un pixel transparent ne diffèrent que par le masque.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Unités, masques et affichage des formats du jalon~5.}
+  \label{tab:j5-masks}
+  \footnotesize
+  \begin{tabularx}{\linewidth}{@{}p{3.2cm}p{2.4cm}p{3.6cm}X@{}}
+    \toprule
+    Format & Unité & Masque & Affichage \\
+    \midrule
+    \code{vga-linear} & 1 pixel & octet \hex{\$FF} = transparent, \hex{\$00} = opaque & (écran AND masque) OR couleur \\
+    \code{falcon-sprite} \code{sw-256} & 16 pixels & mot, bit à 1 = \emph{opaque} & (écran AND NOT masque) OR plan, après décalage \\
+    \code{falcon-sprite} \code{sw-tc} & 1 pixel & mot \hex{\$FFFF} = transparent & (écran AND masque) OR couleur \\
+    \code{sam-linear} MODE~1 & 8 pixels & bit à 1 = transparent & comme \code{zx-linear} (attributs 8×8 écrits) \\
+    \code{sam-linear} MODE~2 & 8 pixels & bit à 1 = transparent & bitmap ; attribut si masque $\neq$ \hex{\$FF} \\
+    \code{sam-linear} MODE~3 & 4 pixels & paire \texttt{11} = transparent & (écran AND masque) OR donnée \\
+    \code{archimedes-sprite} 4~bits & 2 pixels & quartet \hex{F} = transparent & (écran AND masque) OR donnée \\
+    \code{archimedes-sprite} 8~bits & 1 pixel & octet \hex{\$FF} = transparent & (écran AND masque) OR donnée \\
+    \code{msx2plus-yjk} & 4 pixels & \hex{\$FF} pour tout le groupe, sinon \hex{\$00} & groupe écrit ou sauté (VRAM non relue) \\
+    \code{amiga-planar} & 16 pixels (mot) & rangée de masque, bit à 1 = \emph{opaque} & (écran AND NOT masque) OR plan, après décalage \\
+    \code{thomson-linear} TO9 & 8 pixels & bit à 1 = transparent & comme le TO8 (table~\ref{tab:thomson-formats}) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{PC MCGA/VGA mode~13h : \code{.vgs} et palette DAC (jalon~5)}
+\label{sec:exp-vga}
+
+Référence \code{[pc-vga]} \cite{vga-freevga}. Module \fichier{native/vga.rs},
+exporteurs \code{vga-linear} et \code{vga-asm} (mode
+\code{pc-vga/sw-mode13h}, section~\ref{sec:mat-vga}). L'écran du mode~13h
+est linéaire (un octet par pixel, adresse \hex{A000:0000} + $320\,y + x$) ;
+le format suit cette disposition :
+
+\begin{itemize}
+  \item \textbf{frame} (\code{encode\_frame(frame, transparency)}) : lignes
+    de haut en bas, pixels de gauche à droite ; pour chaque pixel,
+    \textbf{deux octets} : masque (\hex{\$FF} transparent, \hex{\$00} opaque)
+    puis couleur (index 0--255, 0 si transparent). Taille : $2wh$ octets,
+    aucune contrainte de largeur ; index $> 255$ : \code{NotCompliant} ;
+  \item \textbf{affichage} : \code{écran = (écran AND masque) OR couleur} ;
+    l'ordre masque puis couleur permet à la routine de lire les deux octets
+    d'un seul \code{LODSW} (masque dans \code{AL}, couleur dans \code{AH},
+    le x86 étant petit-boutiste) ;
+  \item \textbf{palette} (\code{.pal}, \code{encode\_palette(codes)}) :
+    768~octets, trois par entrée (R, V, B sur 6~bits, 0--63, par
+    \code{profiles::vga::dac\_bytes} depuis le code \code{r <{}< 12 | g <{}< 6
+    | b}), entrées absentes à 0 ; à envoyer sur le port \hex{3C9h} après
+    l'index~0 sur \hex{3C8h} (index auto-incrémenté) ;
+  \item \textbf{décodeur} : \code{decode\_frame(bytes, width, height)} renvoie
+    \code{None} pour un pixel transparent ; longueur différente de $2wh$ :
+    \code{Corrupt}.
+\end{itemize}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Vecteurs PC VGA (\code{reference\_vectors}, \fichier{native/vga.rs}).}
+  \label{tab:vec-vga}
+  \begin{tabularx}{\linewidth}{@{}Xl@{}}
+    \toprule
+    Entrée & Octets attendus \\
+    \midrule
+    frame 3×1 : pixel~0 = 200, pixel~1 effacé, pixel~2 = 0 & \hex{00 C8 FF 00 00 00} \\
+    décodage de ces octets & \code{[Some(200), None, Some(0)]} \\
+    \code{encode\_palette(\&[HwColor(63 <{}< 12 | 1 <{}< 6 | 2)])} & 768 octets, \hex{3F 01 02 00 \dots} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Lecture : le pixel~2, d'index~0, reste opaque (masque \hex{00}, couleur
+\hex{00}) ; seul le masque \hex{FF} du pixel~1 le distingue d'un pixel
+transparent. La palette commence par les composantes 63, 1, 2 de l'entrée~0,
+puis l'entrée~1, absente, vaut 0. Pour un projet neuf de 16×2
+(\code{sprite-cli new -{}-machine pc-vga -{}-mode sw-mode13h -{}-size 16x2}
+puis \code{export -{}-format vga-linear}, sortie réelle), l'export produit
+\fichier{Demo\_sprite1.vgs} (64~octets), \fichier{Demo.pal} (768~octets) et
+le manifeste. Routine et programme \code{.COM} :
+section~\ref{sec:asm-vga}.
+
+\subsection{Thomson TO9 : mode attributs (jalon~5)}
+\label{sec:exp-to9}
+
+Le TO9 n'a pas d'encodeur propre. Dans \code{thomson\_setup} (fonction
+privée de \fichier{export.rs}), le couple \code{("thomson-to8" |
+"thomson-to9", "sw-attr8x1")} donne \code{Format::Attr(AttrLayout::To770)},
+la cible \code{ThomsonTarget::To} (cartouche MEMO7) et \hex{\$E7DC = \$00} :
+les octets sont exactement ceux du mode attributs du TO8
+(tableau~\ref{tab:thomson-formats}, vecteurs du
+tableau~\ref{tab:vec-thomson}, dont \code{AttrLayout::To770.byte(9, 2)} =
+\hex{8A}), et le fichier \code{.pal} contient deux octets EF9369 par
+registre. C'est l'exécution dans dcmoto qui justifie ce partage : le mode
+attributs du TO9 y inverse le bit~P comme celui du TO8, contrairement à ce
+qu'affirme MAME (section~\ref{sec:mat-to9}). Pour un projet TO9 neuf de 16×2
+(sortie réelle de \code{sprite-cli}), l'export \code{thomson-linear} produit
+un \fichier{.thm} de 16~octets (2~unités × 2~lignes × 4~octets), un
+\fichier{.pal} de 32~octets et la ligne de manifeste
+\enquote{\texttt{Palette TO8 (premier sprite) : .pal, 16 registres ; mode
+vidéo \$E7DC = \$00.}} ; le statut est \code{EmulatorVerified}
+(\code{status\_for} ne teste que le mode). Le programme d'exemple est celui
+du TO8 en attributs (section~\ref{sec:asm-thomson}) ; le test
+\code{thomson\_examples\_assemble} ne l'assemble pas pour le TO9 (six cas,
+MO5 à TO8) : seule la cible \code{thomson} de \crate{sprite-verify}
+l'assemble et l'exécute (section~\ref{sec:verif-to9}). Les modes bitmap du
+TO9 ne sont pas exportés (\code{planned::TO9}).
+
+\subsection{Atari Falcon~030 : \code{.fp8}, \code{.ftc} et palette \code{VsetRGB} (jalon~5)}
+\label{sec:exp-falcon}
+
+Référence \code{[atari-falcon]} \cite{falcon-xbios}. Module
+\fichier{native/atari.rs}, exporteurs \code{falcon-sprite} et
+\code{falcon-asm} (modes \code{atari-falcon/sw-256} et \code{sw-tc},
+320×240 VGA, section~\ref{sec:mat-falcon}).
+
+\begin{description}[style=nextline]
+  \item[256 couleurs (\code{.fp8})] \code{encode\_frame(frame, 8, t)} : le
+    format \code{atari-planar} (section~\ref{sec:atari-format}) avec
+    \textbf{8~bitplans} ; par groupe de 16~pixels d'une ligne, un mot de
+    masque (bit à~1 = pixel \emph{opaque}) puis 8~mots de plans (plan~0 =
+    bit de poids faible), mots gros-boutistes, bit~15 = pixel de gauche.
+    Taille : $w/16 \cdot h \cdot 9 \cdot 2$ octets ; largeur non multiple
+    de 16 : \code{Unsupported}. L'écran a 320~octets par ligne (20 groupes de
+    8~mots).
+  \item[Palette (\code{.pal})] \code{encode\_palette\_falcon(codes)} :
+    256~longs gros-boutistes \hex{\$00RRGGBB}, composantes 6~bits placées
+    dans les bits 7--2 (\code{falcon\_vsetrgb}), entrées absentes à 0 ; à
+    passer tel quel à XBIOS \code{VsetRGB(0, 256, tableau)} (fonction 93).
+  \item[Couleur vraie (\code{.ftc})] \code{encode\_frame\_tc(frame, t)} : par
+    pixel, un mot de masque (\hex{\$FFFF} transparent, \hex{\$0000} opaque)
+    puis la couleur en \textbf{RGB~565} (\texttt{RRRRRGGG GGGBBBBB}), mots
+    gros-boutistes ; 4~octets par pixel, aucune contrainte de largeur ;
+    l'écran a 640~octets par ligne. Une couleur dont les composantes 8~bits
+    ne sont pas exactement l'extension (\code{expand\_level}) de niveaux
+    5/6/5 est refusée (\code{NotCompliant}, \enquote{couleur non
+    représentable en RGB 565}). Pas de fichier de palette.
+  \item[Modes vidéo] le programme d'exemple passe en \code{VsetScreen}
+    \hex{\$113} (256~couleurs) ou \hex{\$114} (couleur vraie),
+    section~\ref{sec:asm-falcon}.
+  \item[Décodeur] \code{decode\_frame(bytes, w, h, 8)} décode un
+    \code{.fp8} ; il n'y a pas de décodeur du \code{.ftc} (vecteurs et
+    vérification en émulateur seulement).
+\end{description}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Vecteurs Atari Falcon (\code{reference\_vectors},
+    \fichier{native/atari.rs} ; dernière ligne : sortie réelle, voir le texte).}
+  \label{tab:vec-falcon}
+  \begin{tabularx}{\linewidth}{@{}Xl@{}}
+    \toprule
+    Entrée & Octets attendus \\
+    \midrule
+    couleur vraie, frame 2×1 : \code{rgb(255, 4, 8)} puis pixel effacé & \hex{00 00 F8 21 FF FF 00 00} \\
+    \code{encode\_palette\_falcon(\&[HwColor(63 <{}< 12 | 1 <{}< 6 | 2)])}, 4 premiers octets & \hex{00 FC 04 08} \\
+    8 plans, frame 16×1 : \hex{FF}, \hex{81}, \hex{10}, pixels 3--14 effacés, 15 = \hex{02} & \hex{E0 01 C0 00 80 01 80 00 80 00} \\
+     & \hex{A0 00 80 00 80 00 C0 00} (18 octets) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Lecture : 255, 4, 8 donnent les niveaux 31, 1, 1, soit \texttt{11111 000001
+00001} = \hex{\$F821} ; le code \code{63 <{}< 12 | 1 <{}< 6 | 2} donne
+\hex{\$00FC0408} (63 × 4 = 252). Le vecteur 8~plans n'est pas un test du
+dépôt : c'est la sortie réelle de \code{atari::encode\_frame(\&f, 8,
+Transparency::Mask)} exécuté par un programme temporaire hors dépôt
+(section~\ref{sec:snippets}), dont \code{decode\_frame} redonne
+\code{[Some(255), Some(129), Some(16), None]} et \code{Some(2)} pour le
+pixel~15 ; il illustre la disposition (masque \hex{E001}, plan~0
+\hex{C000} pour les bits~0 de \hex{FF} et \hex{81}, plan~1 \hex{8001} pour
+\hex{FF} et \hex{02}, plan~4 \hex{A000} pour \hex{FF} et \hex{10}, plan~7
+\hex{C000} pour \hex{FF} et \hex{81}). Le chemin de code est celui de
+\code{atari-planar}, garanti par le vecteur à 4~plans
+(tableau~\ref{tab:vec-atari}) et par l'exécution dans Hatari
+(section~\ref{sec:verif-falcon}). La figure~\ref{fig:planar-orders} compare
+cet entrelacement par groupe à l'ordre par ligne de l'Amiga.
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/fig-planar-orders.tex}}
+  \caption[Ordres des bitplans : Falcon et Amiga]{Ordres des données en
+    bitplans du jalon~5 : Falcon 256~couleurs (masque et 8~plans par groupe
+    de 16~pixels), Falcon couleur vraie (masque et RGB~565 par pixel), Amiga
+    logiciel (rangées complètes par ligne, masque en dernier, ordre du
+    \texttt{BODY} ILBM) et fichier IFF ILBM
+    (\fichier{native/atari.rs}, \fichier{native/amiga\_planar.rs}).}
+  \label{fig:planar-orders}
+\end{figure}
+
+\subsection{SAM Coupé MODE~1 à~3 : \code{.sam1}, \code{.sam2}, \code{.sam3} (jalon~5)}
+\label{sec:exp-sam-modes}
+
+Référence \code{[sam-tech]} \cite{sam-techman}. Module
+\fichier{native/sam.rs}, fonctions \code{encode\_mode1}, \code{encode\_mode2}
+et \code{encode\_mode3}, appelées par la fonction privée
+\code{sam\_encode\_mode} de \fichier{export.rs} (qui renvoie aussi la largeur
+en octets d'écran : $w/8$, $w/8$ ou $w/4$) ; exporteurs \code{sam-linear}
+(\code{export\_sam\_mode}) et \code{sam-asm} (ADR-027,
+section~\ref{sec:mat-sam-modes}). Contrairement au MODE~4, les frames des
+MODE~1 à~3 sont \textbf{toujours masquées} ; la CLUT (\code{.clut}, 16~octets)
+est la même qu'en MODE~4, et \code{records} donne la taille réelle de chaque
+frame.
+
+\begin{description}[style=nextline]
+  \item[MODE~1 (\code{.sam1})] même format que \code{zx-linear} masqué
+    (section~\ref{sec:zx-linear}) : pour chaque ligne et chaque colonne
+    d'octets, masque (bit à~1 = transparent) puis graphique (1 = encre),
+    bit~7 = pixel de gauche ; puis un attribut \texttt{F B P P P I I I} par
+    bloc 8×8, rangée par rangée. Index de CLUT : encre = INK + 8 × BRIGHT,
+    papier = PAPER + 8 × BRIGHT. Deux index dans un bloc : le papier est le
+    plus fréquent (égalité : le plus petit), l'encre l'autre ; un seul
+    index : il devient l'encre, le papier étant l'entrée~0 de la même
+    moitié ; bloc vide : \hex{\$07}. Plus de deux index, ou deux moitiés de
+    CLUT (index / 8 différents) : \code{NotCompliant} (\enquote{bloc $(x,
+    y)$ : $n$ couleur(s) ou moitiés de CLUT mélangées}). Taille : $2 \cdot
+    (w/8) \cdot h + (w/8) \cdot \lceil h/8 \rceil$ octets.
+  \item[MODE~2 (\code{.sam2})] pour chaque ligne et chaque octet, quatre
+    octets : masque, forme, attribut, conserver. Bitmap : \code{écran =
+    (écran AND masque) OR forme} ; attribut (à \hex{+\$2000}), seulement si
+    masque $\neq$ \hex{\$FF} : \code{attribut = (attribut AND conserver) OR
+    attribut\_sprite}. Deux index : le plus petit est le papier, le plus grand
+    l'encre, \code{conserver} = 0 ; un seul index : encre et BRIGHT,
+    \code{conserver} = \hex{\$38} (le papier de l'écran est gardé) ; aucun :
+    attribut 0, \code{conserver} = \hex{\$FF}. Même refus des moitiés
+    mélangées (\enquote{cellule $(x, y)$ \dots}). Taille : $4 \cdot (w/8)
+    \cdot h$.
+  \item[MODE~3 (\code{.sam3})] 512×192, 2~bits par pixel : pour chaque ligne
+    et chaque octet (4~pixels, bits 7--6 = pixel de gauche), masque (paire
+    \texttt{11} = transparent) puis données. L'index du sprite est l'entrée
+    de CLUT ; la valeur écrite est \code{MODE3\_PIXEL\_OF\_ENTRY[index]} =
+    \code{[0, 2, 1, 3]}, car dans SimCoupe les valeurs de pixel 1 et~2
+    affichent les entrées 2 et~1 (table qui est sa propre inverse ; non
+    confirmé sur matériel, \fichier{verification.md}). Index > 3 :
+    \code{NotCompliant} ; largeur non multiple de 4 : \code{Unsupported}.
+    Taille : $2 \cdot (w/4) \cdot h$.
+\end{description}
+
+Largeur non multiple de 8 en MODE~1 et~2 : \code{Unsupported}. Ces trois
+encodeurs n'ont \textbf{pas de décodeur} (\code{decode\_frame} ne traite que
+le MODE~4) : la vérification en émulateur recalcule la mémoire écran depuis
+les octets exportés (section~\ref{sec:verif-sam-modes}).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Vecteurs SAM Coupé MODE~1 à~3 (\code{mode1\_to\_3\_vectors},
+    \fichier{native/sam.rs} ; T = transparent).}
+  \label{tab:vec-sam-modes}
+  \begin{tabularx}{\linewidth}{@{}Xl@{}}
+    \toprule
+    Entrée (une ligne) & Octets attendus \\
+    \midrule
+    MODE~2 : 13, 10, T, 13, T, 10, 10, 13 & \hex{28 91 55 00} \\
+    MODE~2 : 3, puis 7 pixels T & \hex{7F 80 03 38} \\
+    MODE~2 : 3, 11, puis 6 pixels T & \code{Err} (moitiés mélangées) \\
+    MODE~1 : 13, 10, T, 13, T, 10, 10, 13 (frame 8×1) & \hex{28 91 55} \\
+    MODE~3 : entrées 3, 0, T, 1 & \hex{0C C2} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Lecture : pixels 2 et~4 transparents → masque \texttt{0010 1000} =
+\hex{28} ; en MODE~2, l'encre est le plus grand index (13), aux pixels 0, 3
+et~7 → \texttt{1001 0001} = \hex{91} ; attribut : BRIGHT = 1 (13 et 10 sont
+dans la moitié haute), PAPER = 10 \& 7 = 2, INK = 13 \& 7 = 5 →
+\hex{\$40} | 2 <{}< 3 | 5 = \hex{55} ; \code{conserver} = 0. En MODE~1, 13
+et~10 apparaissent trois fois chacun : à égalité, le papier est le plus petit
+(10), d'où les mêmes octets, suivis de l'attribut du bloc. En MODE~3, les
+entrées 3, 0, 1 s'écrivent 3, 0, 2 : données \texttt{11 00 00 10} =
+\hex{C2}, masque \texttt{00 00 11 00} = \hex{0C}. Pour un projet neuf de
+16×2 (sortie réelle de \code{sprite-cli}), les frames font 10~octets en
+MODE~1 ($2 \cdot 2 \cdot 2 + 2 \cdot 1$), 16 en MODE~2 et 16 en MODE~3.
+Routines et programmes : section~\ref{sec:asm-sam-modes}.
+
+\subsection{Acorn Archimedes : \code{.arc} et palette VDU~19 (jalon~5)}
+\label{sec:exp-archimedes}
+
+Référence \code{[archimedes-vidc]} \cite{archimedes-vidc,archimedes-prm}.
+Module \fichier{native/archimedes.rs}, exporteurs \code{archimedes-sprite} et
+\code{archimedes-asm} (ADR-028, section~\ref{sec:mat-archimedes}). La
+fonction privée \code{arc\_mode(mode)} de \fichier{export.rs} donne, pour
+chaque mode, le numéro de mode RISC~OS, la profondeur et le nombre d'octets
+par ligne :
+
+\begin{lstlisting}[language=Rust,caption={[Modes Archimedes de l'export]Paramètres des
+  modes Archimedes (\fichier{crates/sprite-formats/src/export.rs}).},label={lst:arc-mode}]
+/// Mode RISC OS, profondeur et octets par ligne d'un mode Archimedes.
+fn arc_mode(mode: &str) -> Option<(u8, bool, u32)> {
+    match mode {
+        "sw-mode9" => Some((9, false, 160)),
+        "sw-mode12" => Some((12, false, 320)),
+        "sw-mode13" => Some((13, true, 320)),
+        _ => None,
+    }
+}
+\end{lstlisting}
+
+\begin{itemize}
+  \item \textbf{frame} (\code{encode\_frame(frame, eight\_bit, t)}) : lignes
+    de haut en bas ; pour chaque octet d'écran, \textbf{masque puis donnée} ;
+  \item \textbf{4~bits par pixel} (modes 9 et~12) : deux pixels par octet,
+    \textbf{quartet faible = pixel de gauche} (fiche du VIDC, §~6.3.2 ;
+    l'inverse du SAM Coupé et du Next) ; quartet de masque \hex{F} = pixel
+    transparent ; largeur impaire : \code{Unsupported} ; taille $w \cdot h$
+    octets ;
+  \item \textbf{8~bits par pixel} (mode~13) : un octet par pixel, masque
+    \hex{\$FF} ou \hex{\$00} ; taille $2wh$ ;
+  \item index au-delà de 15 (ou 255) : \code{NotCompliant} ;
+  \item \textbf{affichage} : \code{écran = (écran AND masque) OR donnée},
+    octet par octet, à \code{ScreenStart} + $y \times$ \code{LineLength} +
+    octet (\code{OS\_ReadVduVariables}, variables 148 et~6) ;
+  \item \textbf{palette} (\code{.pal}, modes 9 et~12 seulement,
+    \code{encode\_palette(codes)}) : 16 × (R, V, B) sur 8~bits pour
+    \code{VDU 19,l,16,r,g,b} (\code{profiles::archimedes::vdu19\_rgb} : chaque
+    quartet du code de l'éditeur \hex{0xRGB} multiplié par 17 ; le VIDC1 ne
+    garde que les 4~bits forts) ; le mode~13 utilise la palette fixe par
+    défaut de RISC~OS et n'a pas de fichier ;
+  \item il n'y a \textbf{pas de décodeur} : vecteurs et modèle de la
+    vérification en émulateur (section~\ref{sec:verif-archimedes}).
+\end{itemize}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Vecteurs Archimedes (\code{reference\_vectors}, \fichier{native/archimedes.rs}).}
+  \label{tab:vec-archimedes}
+  \begin{tabularx}{\linewidth}{@{}Xl@{}}
+    \toprule
+    Entrée & Octets attendus \\
+    \midrule
+    frame 4×1 : \hex{A}, \hex{3}, pixel effacé, \hex{F} ; 4~bits & \hex{00 3A 0F F0} \\
+    même frame, 8~bits (6 premiers octets) & \hex{00 0A 00 03 FF 00} \\
+    \code{encode\_palette(\&[HwColor(0xF08)])}, 3 premiers octets & \hex{FF 00 88} (255, 0, 136) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Lecture : premier octet de données \hex{3A} (pixel~0 = \hex{A} dans le
+quartet \emph{faible}, pixel~1 = \hex{3} dans le fort) ; second octet :
+masque \hex{0F} (pixel~2, à gauche, transparent), donnée \hex{F0} (pixel~3 =
+\hex{F}). Pour un projet neuf de 16×2 (sortie réelle de \code{sprite-cli}),
+\fichier{.arc} fait 32~octets en mode~9 et 64 en mode~13 ; le \fichier{.pal}
+du mode~9 fait 48~octets. Routine et programme : section~\ref{sec:asm-archimedes}.
+
+\subsection{MSX2+ et MSX turbo~R SCREEN~12 : \code{.yjk} (jalon~5)}
+\label{sec:exp-msx2plus}
+
+Référence \code{[msx2plus-yjk]} \cite{grauw-yjk,msx2plus-openmsx-yjk}.
+Module \fichier{native/msx2plus.rs}, qui s'appuie sur
+\code{sprite\_hardware::yjk} (\code{solve}, \code{encode}) ; exporteurs
+\code{msx2plus-yjk} et \code{msx2plus-rom} (ADR-029, ADR-031), qui acceptent
+\code{msx2plus/sw-yjk} et \code{msx-turbo-r/sw-yjk} (constante privée
+\code{TURBO\_R}). Le mode est en couleur directe 5-5-5 contrainte par groupes
+(section~\ref{sec:mat-msx2plus}) :
+
+\begin{itemize}
+  \item \textbf{frame} (\code{encode\_frame(frame, t)}) : ligne par ligne,
+    groupe de 4~pixels (alignés sur~4) par groupe ; pour chaque pixel,
+    \textbf{masque puis octet VRAM}. Groupe sans pixel opaque : \hex{FF 00}
+    quatre fois ; groupe entièrement opaque : masque \hex{00} et octets de
+    \code{yjk::encode(yjk::solve(couleurs))}, les couleurs étant les
+    composantes 8~bits ramenées à 5~bits (\code{c >{}> 3}) ;
+  \item \textbf{octet VRAM} : Y du pixel dans les bits 7--3 ; bits 2--0 :
+    bits bas de K (octet~0), bits hauts de K (octet~1), bits bas de J
+    (octet~2), bits hauts de J (octet~3), J et K signés sur 6~bits
+    (figure~\ref{fig:yjk-bytes}) ;
+  \item refus : largeur non multiple de 4 (\code{Unsupported}), groupe
+    partiellement transparent (\enquote{groupe $(x, y)$ partiellement
+    transparent}) ou sans chrominance commune (\enquote{groupe $(x, y)$ :
+    couleurs sans chrominance YJK commune}), tous deux \code{NotCompliant} ;
+    le validateur signale les mêmes cas en amont (\code{yjk.group.mask},
+    \code{yjk.group.colors}) et le mode assisté sait les réparer ;
+  \item taille : $2wh$ octets ; VRAM de SCREEN~12 : 256~octets par ligne,
+    adresse $256 \times \mathit{ligne} + x$, registre R\#25 = \hex{\$08} ;
+  \item pas de fichier de palette (couleur directe) ; pas de décodeur de
+    frame : \code{yjk::decode} décode les quatre octets d'un groupe, ce
+    qu'utilise la vérification en émulateur.
+\end{itemize}
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/fig-yjk-bytes.tex}}
+  \caption[Octets YJK et format \code{msx2plus-yjk}]{MSX2+ SCREEN~12 : les
+    quatre octets VRAM d'un groupe YJK et le format \code{msx2plus-yjk}
+    (masque puis octet VRAM par pixel), avec le vecteur
+    \code{reference\_vector} (\fichier{sprite-hardware/src/yjk.rs},
+    \fichier{native/msx2plus.rs}).}
+  \label{fig:yjk-bytes}
+\end{figure}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Vecteurs YJK (\code{reference\_vector}, \fichier{native/msx2plus.rs} ;
+    \code{known\_groups}, \fichier{sprite-hardware/src/yjk.rs}).}
+  \label{tab:vec-yjk}
+  \begin{tabularx}{\linewidth}{@{}Xl@{}}
+    \toprule
+    Entrée & Sortie attendue \\
+    \midrule
+    frame 8×1 : groupe~0 de $Y = 31, 20, 10, 0$, $J = -7$, $K = 5$ ; groupe~1 effacé & \hex{00 FD 00 A0 00 51 00 07} \\
+     & \hex{FF 00 FF 00 FF 00 FF 00} \\
+    même frame, pixel~5 peint en rouge (groupe~1 partiel) & \code{Err} \\
+    \code{yjk::encode} du groupe ($J = -7$, $K = 5$, $Y = 31, 20, 10, 0$) & \hex{FD A0 51 07} \\
+    \code{yjk::decode(\dots)[0]} ; \code{to\_rgb5(2, 0, 0)} & (24, 31, 31) ; (2, 2, 3) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Lecture : $K = 5$ = \texttt{000101} et $J = -7$ = \texttt{111001} ; octet~0 =
+\texttt{11111 101} = \hex{FD} (Y = 31, K bas), octet~1 = \texttt{10100 000} =
+\hex{A0}, octet~2 = \texttt{01010 001} = \hex{51} (J bas), octet~3 =
+\texttt{00000 111} = \hex{07} (J haut). $(2, 2, 3)$ est l'arrondi du bleu
+mesuré dans openMSX ($(5 \cdot 2 + 2) / 4 = 3$) : la formule de la fiche,
+sans le \enquote{+ 2}, donnerait 2.
+
+Les octets ne dépendent pas de la machine : le test
+\code{turbo\_r\_shares\_msx2plus\_yjk\_bytes\_with\_its\_own\_status} exporte
+le même projet pour \code{msx2plus} et \code{msx-turbo-r}, vérifie que les
+deux refusent un groupe partiellement transparent, puis que tous les fichiers
+autres que le manifeste sont identiques, et contrôle les statuts. Le
+manifeste, lui, nomme la machine et son statut ; sortie réelle pour un projet
+turbo~R neuf de 8×2 (ligne de format coupée ici) :
+
+\begin{lstlisting}[language={},caption={[Manifeste \code{msx2plus-yjk} pour le turbo~R]Manifeste
+  d'un export \code{msx2plus-yjk} pour le MSX turbo~R (sortie réelle de
+  \code{sprite-cli export -{}-format msx2plus-yjk}).},label={lst:manifest-turbor}]
+# Manifeste d'export — éditeur de sprites rétro 0.1.0
+projet      : Demo
+machine     : MSX turbo R (msx-turbo-r)
+modèles     : Panasonic FS-A1ST, Panasonic FS-A1GT
+mode        : Logiciel, SCREEN 12 (256×212, YJK, 19 268 couleurs) (sw-yjk)
+type        : sprite logiciel
+exporteur   : MSX2+ / turbo R SCREEN 12 : sprite YJK (groupes de 4 pixels) masqué (msx2plus-yjk)
+statut      : validé par tests (vecteurs)
+
+## Format
+Par frame, ligne par ligne, groupe de 4 pixels par groupe : pour chaque pixel,
+masque ($FF pour un groupe transparent, $00 sinon) puis octet VRAM [...]
+
+## Contenu
+Demo_sprite1.yjk : « sprite1 » 8×2, 2 groupe(s) par ligne, 32 octets par frame
+\end{lstlisting}
+
+\noindent La commande \code{sprite-cli exporters} sur ce projet affiche de
+même \enquote{validé par tests (vecteurs)} pour \code{msx2plus-yjk} et
+\enquote{expérimental} pour \code{msx2plus-rom}. Routine et cartouche :
+section~\ref{sec:asm-msx2plus}.
+
+\subsection{Amiga, modes logiciels : \code{.bob}, IFF ILBM et palette (jalon~5)}
+\label{sec:exp-amiga-sw}
+
+Référence \code{[amiga-planar]} \cite{amiga-hrm,amiga-ilbm}. Module
+\fichier{native/amiga\_planar.rs}, exporteurs \code{amiga-planar} et
+\code{amiga-asm} (ADR-030, section~\ref{sec:mat-amiga-sw}). La fonction privée
+\code{amiga\_sw(machine, mode)} de \fichier{export.rs} choisit le nombre de
+plans et la résolution, et refuse les combinaisons incohérentes :
+
+\begin{lstlisting}[language=Rust,caption={[Modes logiciels Amiga de l'export]Choix des
+  plans d'un mode logiciel Amiga (\fichier{crates/sprite-formats/src/export.rs}).},label={lst:amiga-sw}]
+fn amiga_sw(machine: &str, mode: &str) -> Option<AmigaSw> {
+    use sprite_hardware::profiles::amiga::{is_hires, planes};
+    let aga = machine == "amiga-aga";
+    if !(aga || machine == "amiga-ocs") {
+        return None;
+    }
+    let planes = planes(mode)?;
+    (aga == (planes == 8)).then_some(AmigaSw {
+        planes,
+        hires: is_hires(mode),
+        aga,
+    })
+}
+\end{lstlisting}
+
+\noindent \code{planes(mode)} vaut 5 (\code{sw-lores32}), 4
+(\code{sw-lores16}, \code{sw-hires16}) ou 8 (\code{sw-lores256}) et
+\code{None} pour les modes de sprites matériels ; la condition
+\code{aga == (planes == 8)} réserve le mode 8~plans à l'AGA et les modes
+OCS à la machine OCS.
+
+\begin{itemize}
+  \item \textbf{frame} (\code{.bob}, \code{encode\_frame(frame, planes, t)})
+    : mots de 16~bits \textbf{gros-boutistes}, bit~15 = pixel de gauche du
+    mot ; pour chaque ligne, de haut en bas, \code{planes} rangées de $w/16$
+    mots (plan~0 = bit de poids faible de l'index), puis \textbf{une rangée
+    de masque} (bit à~1 = pixel \emph{opaque}) ; un pixel transparent a des
+    bits de plans nuls. C'est exactement l'ordre du chunk \code{BODY} d'un
+    fichier ILBM non compressé avec \code{masking = 1} (\code{mskHasMask}).
+    Taille (\code{frame\_len}) : $w/16 \cdot 2 \cdot (\mathit{plans} + 1)
+    \cdot h$ ; largeur non multiple de 16 ou plans hors de 1--8 :
+    \code{Unsupported} ; index $> 2^{\mathit{plans}} - 1$ :
+    \code{NotCompliant}. Contrairement à l'Atari (masque puis plans
+    \emph{par groupe} de 16~pixels), les plans sont groupés \emph{par ligne}
+    et le masque vient en dernier (figure~\ref{fig:planar-orders}) ;
+  \item \textbf{image IFF} (\code{base\_<sprite>\_$k$.iff}, une par frame,
+    \code{ilbm(frame, planes, t, rgb, hires)}) : \code{FORM} … \code{ILBM},
+    chunk \code{BMHD} de 20~octets ($w$, $h$, $x = y = 0$, nPlanes,
+    masking = 1, compression = 0, pad, transparentColor = 0, aspect 1:1 ou
+    1:2 en haute résolution, page 320 ou 640 × 256), \code{CMAP} ($2^p$
+    entrées RVB 8~bits), \code{CAMG} (\hex{\$8000} en haute résolution, 0
+    sinon) et \code{BODY} = octets du \code{.bob} ; un chunk de longueur
+    impaire est complété d'un octet nul ;
+  \item \textbf{palette} (\code{.pal}, premier sprite) : OCS/ECS,
+    \code{encode\_palette\_ocs(codes, 2\textasciicircum plans)} : un mot
+    \hex{\$0RGB} par registre \code{COLORxx} ; AGA,
+    \code{encode\_palette\_aga\_split(codes)} : 256~mots des \emph{quartets
+    forts} (à écrire avec \code{BPLCON3.LOCT} = 0) puis 256~mots des
+    \emph{quartets faibles} (\code{LOCT} = 1), registres \code{COLOR00…31}
+    des 8~banques dans l'ordre ;
+  \item \textbf{décodeur} : \code{decode\_frame(bytes, w, h, planes)}
+    (\code{None} = transparent, \code{Corrupt} si la longueur est
+    incohérente) ; la vérification en émulateur relit en outre le
+    \code{.iff} par \code{ilbmtoppm} (Netpbm \cite{amiga-netpbm}), décodeur
+    indépendant.
+\end{itemize}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Vecteurs Amiga logiciel (\code{reference\_vectors},
+    \fichier{native/amiga\_planar.rs}).}
+  \label{tab:vec-amiga-planar}
+  \begin{tabularx}{\linewidth}{@{}Xl@{}}
+    \toprule
+    Entrée & Octets attendus \\
+    \midrule
+    frame 16×2, 3 plans : ligne~0 = 5, 2, pixels 2--14 effacés, 15 = 7 ; ligne~1 effacée & \hex{80 01 40 01 80 01 C0 01} \\
+     & \hex{00 00 00 00 00 00 00 00} \\
+    même frame, 2 plans & \code{Err} (index 5 > 3) \\
+    \code{encode\_palette\_ocs(\&[0xF00, 0x123], 3)} & \hex{0F 00 01 23 00 00} \\
+    \code{encode\_palette\_aga\_split(\&[0x12\_34\_56])} : octets 0--1 ; 512--513 & \hex{01 35} ; \hex{02 46} \\
+    \code{ilbm(\dots, 3 plans)} & \texttt{FORM}, puis \texttt{ILBMBMHD} (octets 8--15), nPlanes = 3, masking = 1, fin = \code{.bob} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Lecture : plan~0 = bits~0 de 5, 2, 7 → pixels 0 et~15 → \hex{8001} ;
+plan~1 = bits~1 → pixels 1 et~15 → \hex{4001} ; plan~2 = bits~2 → pixels 0
+et~15 → \hex{8001} ; masque : pixels 0, 1, 15 → \hex{C001}. AGA :
+\hex{12\,34\,56} donne les quartets forts 1, 3, 5 (\hex{0135}) et faibles
+2, 4, 6 (\hex{0246}). Le test vérifie aussi que la taille du \code{FORM}
+vaut la longueur du fichier moins 8. Pour un projet neuf de 16×2 (sorties
+réelles de \code{sprite-cli}) : \code{amiga-ocs/sw-lores16} donne un
+\fichier{.bob} de 20~octets, un \fichier{.iff} de 136~octets (12 d'en-tête
+\code{FORM}, chunks de 28, 56, 12 et 28~octets) et un \fichier{.pal} de
+32~octets ; \code{amiga-aga/sw-lores256}, un \fichier{.bob} de 36~octets, un
+\fichier{.iff} de 872~octets (\code{CMAP} de 768) et un \fichier{.pal} de
+1\,024~octets. Routine et exécutable : section~\ref{sec:asm-amiga-sw}.
+
 \subsection{PC moderne : données brutes}
 \label{sec:pc-format}
 
@@ -1385,13 +2008,16 @@ en tête des exporteurs de son mode est converti en code sans autre travail.
 \label{sec:asm}
 
 Le module \fichier{crates/sprite-formats/src/asm.rs} contient les routines
-d'affichage (constantes de source sjasmplus pour le Z80, vasm pour le 68000 ;
-fonction génératrice pour le 6809) et les générateurs de programmes d'exemple
+d'affichage (constantes de source sjasmplus pour le Z80, vasm pour le 68000,
+le 6502, le x86 et l'ARM ; fonctions génératrices pour le 6809 et pour la
+variante Falcon de la routine ST) et les générateurs de programmes d'exemple
 complets. Depuis le jalon~3 (ADR-021), chaque exporteur \enquote{assembleur}
 fournit un programme d'exemple qui s'assemble en un fichier exécutable par la
 machine ou l'émulateur (\code{.sna}, \code{.cpr}, \code{.rom}, \code{.sbt},
-et au jalon~4 \code{.prg}, \code{.nex}, cartouche Thomson \code{.rom},
-cassette Oric \code{.tap}), et
+au jalon~4 \code{.prg}, \code{.nex}, cartouche Thomson \code{.rom},
+cassette Oric \code{.tap}, et au jalon~5 \code{.COM} DOS, \code{.prg}
+Falcon, binaire RISC~OS pour \hex{\&8000}, cartouche MSX2+ \code{.rom},
+exécutable AmigaDOS, \code{.sbt} des MODE~1 à~3 du SAM), et
 \crate{sprite-verify} exécute \emph{le même générateur} : ce que
 l'utilisateur reçoit est exactement ce qui a été vérifié.
 
@@ -1425,9 +2051,49 @@ l'utilisateur reçoit est exactement ce qui a été vérifié.
     \code{memo7\_checksum(header: \&[u8; 26]) -> u8} & octet de contrôle \hex{\$001A} & \code{thomson-asm} \\
     \code{ORIC\_DRAW\_MASKED: \&str} & \code{oric\_draw\_masked} (6502, vasm) & \code{oric-asm} \\
     \code{oric\_example\_tap(e: \&OricExample<'\_>) -> String} & cassette \code{.tap} complète (\code{-Fbin}, \code{rorg}) & \code{oric-asm} \\
+    \midrule
+    \multicolumn{3}{@{}l}{\emph{Jalon 5}} \\
+    \code{VGA\_DRAW\_MASKED: \&str} & \code{vga\_draw\_masked} (8086, vasm, AT\&T) & \code{vga-asm} \\
+    \code{vga\_example\_com(e: \&VgaExample<'\_>) -> String} & \code{.COM} DOS (\code{-Fbin}, \code{.org 0x100}) & \code{vga-asm} \\
+    \code{falcon\_planar\_routine() -> String} & \code{falcon\_draw\_masked} (68000, 8~plans) & \code{falcon-asm} \\
+    \code{FALCON\_TC\_DRAW: \&str} & \code{falcon\_tc\_draw} (68000, RGB~565) & \code{falcon-asm} \\
+    \code{falcon\_example\_prg(e: \&FalconExample<'\_>) -> String} & \code{.prg} GEMDOS (\code{-Ftos}) & \code{falcon-asm} \\
+    \code{ARC\_DRAW\_MASKED: \&str} & \code{arc\_draw\_masked} (ARM2, vasm \code{-m2}) & \code{archimedes-asm} \\
+    \code{arc\_example(e: \&ArcExample<'\_>) -> String} & binaire pour \hex{\&8000} (\code{-Fbin}) & \code{archimedes-asm} \\
+    \code{YJK\_DRAW: \&str} & \code{yjk\_draw} (Z80, sjasmplus) & \code{msx2plus-rom} \\
+    \code{yjk\_example\_rom(e: \&YjkExample<'\_>) -> String} & cartouche \code{.rom} 16~Ko & \code{msx2plus-rom} \\
+    \code{AMIGA\_DRAW\_MASKED: \&str} & \code{amiga\_draw\_masked} (68000, vasm) & \code{amiga-asm} \\
+    \code{amiga\_example(e: \&AmigaExample<'\_>) -> String} & exécutable AmigaDOS (\code{-Fhunkexe}) ou binaire relogeable (\code{-Fbin}) & \code{amiga-asm} \\
+    \code{SAM\_MODE2\_DRAW: \&str} & \code{sam\_mode2\_draw} (Z80, sjasmplus) & \code{sam-asm} (MODE~2) \\
+    \code{sam\_mode\_example\_sbt(e: \&SamModeExample<'\_>) -> String} & \code{.sbt} des MODE~1 à~3 & \code{sam-asm} \\
     \bottomrule
   \end{tabularx}
 \end{table}
+
+Les structures de paramètres du jalon~5 sont toutes des \code{struct} à
+champs publics, empruntant leurs noms de fichiers (\code{\&'a str}) :
+\code{VgaExample} (\code{data}, \code{palette}, \code{width}, \code{height}
+en pixels, \code{fill: u16} répété sur l'écran, \code{positions: \&[(u16,
+u16)]} en $(x, y)$, \code{wait\_key}) ; \code{FalconExample} (\code{data},
+\code{palette: Option<\&str>} absente en couleur vraie,
+\code{true\_colour}, \code{width} en groupes de 16 ou en pixels,
+\code{height}, \code{fill: u32}, \code{positions}, \code{wait\_key}) ;
+\code{ArcExample} (\code{mode}, \code{data}, \code{palette:
+Option<\&[u8]>} recopiée dans le source, \code{width\_bytes},
+\code{height}, \code{line\_length}, \code{fill: u32}, \code{positions:
+\&[(u32, u32)]} en (ligne, octet)) ; \code{YjkExample} (\code{data},
+\code{rom}, \code{groups}, \code{height}, \code{fill: [u8; 4]},
+\code{calibration}, \code{positions: \&[(u8, u8)]} en (ligne, colonne de
+groupe)) ; \code{AmigaExample} (\code{data}, \code{palette}, \code{planes},
+\code{words}, \code{height}, \code{hires}, \code{aga}, \code{fill},
+\code{marks}, \code{mark\_index}, \code{positions}, \code{wait\_mouse}, et les
+méthodes \code{bytes\_per\_row()}, \code{plane\_size()},
+\code{copper\_size()}) ; \code{SamModeExample} (\code{mode}, \code{data},
+\code{palette}, \code{sbt}, \code{fill}, \code{fill\_attr},
+\code{width\_bytes}, \code{height}, \code{positions} en (ligne, colonne
+d'octet)). Les champs \code{calibration}, \code{marks} et
+\code{mark\_index} ne servent qu'à \crate{sprite-verify} ; les exporteurs
+les laissent à \code{false} ou vides.
 
 Les paramètres non typés ci-dessus sont des \code{\&str} (noms de fichiers
 inclus par \code{INCBIN} ou produits). \code{CpcExample<'a>} regroupe
@@ -1443,12 +2109,19 @@ inclus), \code{cells} (largeur en cellules), \code{height}, \code{fill}
 en début de ligne : la cellule $k$ de la ligne $y$ reçoit
 $\mathit{base}_k + (y \times \mathit{pas}_k \bmod 8)$, base~0 pour une encre,
 16 pour un papier), \code{positions: \&[(u8, u8)]} (ligne, cellule) et
-\code{name} (nom de l'en-tête de cassette). Tous
-les programmes coupent les interruptions et finissent par une boucle infinie
-(ou \code{DI : HALT} sur le SAM), sauf le programme Atari livré à
-l'utilisateur (\code{wait\_key: true}), qui attend une touche puis restaure
-la palette et la résolution et rend la main à TOS : ce sont des
-démonstrations, pas des routines à appeler depuis un programme existant.
+\code{name} (nom de l'en-tête de cassette). Les
+programmes des jalons~2 à~4 coupent les interruptions et finissent par une
+boucle infinie (ou \code{DI : HALT} sur le SAM), sauf le programme Atari livré
+à l'utilisateur (\code{wait\_key: true}), qui attend une touche puis restaure
+la palette et la résolution et rend la main à TOS. Au jalon~5, les
+programmes livrés par \code{vga-asm} et \code{falcon-asm}
+(\code{wait\_key: true}) et par \code{amiga-asm} (\code{wait\_mouse: true})
+rendent de même la main au système (mode texte et DOS ; mode d'origine et
+TOS ; liste Copper, DMA et interruptions d'AmigaDOS) ; ceux de
+\code{archimedes-asm}, \code{msx2plus-rom} et des MODE~1 à~3 de
+\code{sam-asm} bouclent ou s'arrêtent ; seuls les programmes SAM, MSX2+ et
+Amiga masquent les interruptions. Ce sont des démonstrations, pas des
+routines à appeler depuis un programme existant.
 
 \subsection{Spectrum : \code{zx\_draw\_masked} (jalon~2)}
 
@@ -1941,6 +2614,343 @@ programment directement le circuit vidéo puis copient les données exportées.
     d'agrandissement en \hex{\&6004}, écrit en dernier.
 \end{description}
 
+\subsection{PC VGA : \code{vga\_draw\_masked} et programme \code{.COM} (jalon~5)}
+\label{sec:asm-vga}
+
+Exporteur \code{vga-asm} : \fichier{vga\_draw.s} (constante
+\code{VGA\_DRAW\_MASKED}), \code{base.vgs} (première frame du premier
+sprite), \code{base.pal} et \fichier{exemple.s}. C'est la première routine
+x86 du dépôt ; vasm est le seul assembleur x86 disponible dans
+l'environnement de développement (\fichier{verification.md}), d'où la
+syntaxe AT\&T.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Contrat de \code{vga\_draw\_masked} (commentaire d'en-tête de \code{VGA\_DRAW\_MASKED}).}
+  \label{tab:asm-vga}
+  \small
+  \begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    Élément & Valeur \\
+    \midrule
+    CPU, assembleur & Intel 8086, mode réel 16~bits ; vasm \code{vasmx86\_std}, syntaxe AT\&T de GNU as (testé avec vasm 1.9a, module x86 0.7a) \\
+    Machine, mode & PC MCGA/VGA sous DOS, mode 13h (écran linéaire en \hex{A000h}, 320~octets par ligne) \\
+    Entrée & \code{DS:SI} = données \code{vga-linear} d'une frame, \code{ES:DI} = \hex{A000h}:($320\,y + x$), \code{CX} = largeur en pixels, \code{DX} = hauteur ; drapeau de direction à~0 (\code{CLD} supposé) \\
+    Effet & pixel par pixel : \code{écran = (écran AND masque) OR couleur} \\
+    Registres & détruit \code{AX}, \code{CX}, \code{DX}, \code{SI}, \code{DI}, \code{BP} ; un mot de pile (\code{DI} de début de ligne) \\
+    Granularité & au pixel près dans les deux directions ; aucun découpage \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{lstlisting}[language={},caption={[Boucle de \code{vga\_draw\_masked}]Boucle de
+  \code{vga\_draw\_masked} (\fichier{crates/sprite-formats/src/asm.rs}, constante
+  \code{VGA\_DRAW\_MASKED}).},label={lst:asm-vga}]
+vga_draw_masked:
+        movw %cx,%bp            # largeur
+vdm_row:
+        movw %bp,%cx
+        pushw %di
+vdm_px: lodsw                   # AL = masque, AH = couleur
+        andb %al,%es:(%di)
+        orb %ah,%es:(%di)
+        incw %di
+        loop vdm_px
+        popw %di
+        addw $320,%di           # ligne suivante
+        decw %dx
+        jnz vdm_row
+        ret
+\end{lstlisting}
+
+\code{vga\_example\_com} produit un programme \code{.COM} (\code{.code16},
+\code{.org 0x100}) : \code{cld}, mode 13h (\code{INT 10h}, \code{AX =
+0013h}), index~0 sur le port \hex{3C8h} puis les 768~octets de la palette
+sur \hex{3C9h} (\code{lodsb}/\code{outb}), \code{ES} = \hex{A000h},
+remplissage des 32\,000~mots de l'écran par \code{fill} (\code{rep stosw}),
+un appel de la routine par position (\code{DI} = $320\,y + x$ calculé à la
+génération), puis, si \code{wait\_key}, attente d'une touche (\code{INT
+16h}, \code{AH = 0}), retour au mode texte (\code{INT 10h}, \code{AX =
+0003h}) et \code{INT 20h} ; sinon boucle infinie (variante de
+\crate{sprite-verify}). Palette et données sont incluses par
+\code{.incbin}. L'exporteur affiche la première frame en (100, 60) sur un
+fond de couleur~0 ; assemblage : \code{vasmx86\_std -Fbin -o exemple.com
+exemple.s}.
+
+\subsection{Atari Falcon : \code{falcon\_draw\_masked} et \code{falcon\_tc\_draw} (jalon~5)}
+\label{sec:asm-falcon}
+
+Exporteur \code{falcon-asm} : \fichier{falcon\_draw.s} (routine du mode),
+\code{base.fp8} ou \code{base.ftc} (première frame), \fichier{exemple.s} et,
+en 256~couleurs, \code{base.pal}.
+
+\begin{description}[style=nextline]
+  \item[256 couleurs : \code{falcon\_draw\_masked}] produite par
+    \code{falcon\_planar\_routine()}, qui \emph{dérive} le source de
+    \code{ST\_DRAW\_MASKED} par substitutions de texte : nom
+    \code{falcon\_draw\_masked}, commentaire d'en-tête (320×240, 8~bitplans,
+    320~octets par ligne), \code{d4} = 8, \code{mulu \#320,d1} et \code{lea
+    320(a1),a1} au lieu de 160, $x$ de 0 à~319. Le contrat est donc celui de
+    \code{st\_draw\_masked} (tableau~\ref{tab:asm-st}) : \code{a0} = données,
+    \code{a1} = base de l'écran, \code{d0} = $x$ au pixel près, \code{d1} =
+    $y$, \code{d2} = largeur en groupes de 16, \code{d3} = hauteur, \code{d4}
+    = 8 ; tous les registres préservés ; décalage de $x \bmod 16$ à
+    l'exécution, 16~pixels de marge à droite. Une substitution qui ne
+    s'appliquerait plus (texte de la routine ST modifié) laisserait des
+    lignes de 160~octets : le test \code{falcon\_routine\_uses\_320\_byte\_lines}
+    (\fichier{asm.rs}) vérifie que \code{mulu \#320,d1} et \code{lea
+    320(a1),a1} sont présents, qu'il ne reste ni \code{\#160} ni
+    \code{160(a1)}, et que l'étiquette \code{falcon\_draw\_masked:} existe.
+  \item[Couleur vraie : \code{falcon\_tc\_draw}] constante
+    \code{FALCON\_TC\_DRAW} : \code{a0} = données \code{.ftc}, \code{a1} =
+    base de l'écran, \code{d0} = $x$, \code{d1} = $y$, \code{d2} = largeur
+    en pixels, \code{d3} = hauteur ; registres préservés (\code{movem.l
+    d0-d7/a0-a2}) ; \code{a1 += 640·y + 2·x}, puis pour chaque pixel
+    \code{move.w (a2),d6 ; and.w (a0)+,d6 ; or.w (a0)+,d6 ; move.w
+    d6,(a2)+} et ligne suivante à $+640$. Au pixel près, sans décalage ni
+    marge ; aucun découpage.
+\end{description}
+
+\code{falcon\_example\_prg} produit un programme GEMDOS (sections
+\code{text}, \code{data}, \code{bss}) : lecture du mode courant par XBIOS
+\code{VsetMode(-1)} (88), passage en 320×240 VGA par
+\code{VsetScreen(-1, -1, 3, mode)} (5) avec le mode \hex{\$113} ou
+\hex{\$114}, palette par \code{VsetRGB(0, 256, palette)} (93) en
+256~couleurs, base de l'écran par \code{Physbase} (2), remplissage de
+l'écran (76\,800 ou 153\,600~octets) par le long \code{fill}, un appel de la
+routine par position, puis, si \code{wait\_key}, \code{Cnecin} (GEMDOS~1),
+retour au mode d'origine (\code{VsetScreen} avec le mode sauvegardé) et
+\code{Pterm0} ; sinon boucle infinie. L'exporteur affiche la première frame
+en (37, 20) sur un fond nul ; assemblage : \code{vasmm68k\_mot -Ftos -o
+exemple.prg exemple.s}.
+
+\subsection{Acorn Archimedes : \code{arc\_draw\_masked} (jalon~5)}
+\label{sec:asm-archimedes}
+
+Exporteur \code{archimedes-asm} : \fichier{arc\_draw.s} (constante
+\code{ARC\_DRAW\_MASKED}), \code{base.arc} (première frame) et
+\fichier{exemple.s} ; en modes 9 et~12, la palette est recopiée en octets
+dans le source (\code{.byte}), il n'y a donc pas de fichier \code{.pal}.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Contrat de \code{arc\_draw\_masked} (commentaire d'en-tête de \code{ARC\_DRAW\_MASKED}).}
+  \label{tab:asm-arc}
+  \small
+  \begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    Élément & Valeur \\
+    \midrule
+    CPU, assembleur & ARM2 (ARMv2) ; vasm \code{vasmarm\_std -m2} (testé avec vasm 1.9a, module ARM 0.5) \\
+    Machine, mode & Acorn Archimedes sous RISC~OS, mémoire écran linéaire ; modes 9, 12, 13 \\
+    Entrée & \code{r0} = données \code{archimedes-sprite} d'une frame, \code{r1} = adresse écran du coin supérieur gauche (\code{ScreenStart} + $y \times$ \code{LineLength} + octet), \code{r2} = largeur en octets, \code{r3} = hauteur, \code{r4} = \code{LineLength} \\
+    Effet & octet par octet : \code{écran = (écran AND masque) OR donnée} (\code{ldrb}, \code{and}, \code{orr}, \code{strb}) \\
+    Registres & tous préservés (\code{stmfd sp!, \{r0-r9, lr\}} et \code{ldmfd sp!, \{r0-r9, pc\}}) \\
+    Granularité & un octet : 2~pixels en modes 9 et~12, 1~pixel en mode~13 ; une ligne verticalement ; aucun découpage \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{lstlisting}[language={},caption={[Boucle de \code{arc\_draw\_masked}]Boucle de
+  \code{arc\_draw\_masked} (\fichier{crates/sprite-formats/src/asm.rs}, constante
+  \code{ARC\_DRAW\_MASKED}).},label={lst:asm-arc}]
+arc_dm_ligne:
+        mov     r5, r1
+        mov     r6, r2
+arc_dm_octet:
+        ldrb    r7, [r0], #1            ; masque
+        ldrb    r8, [r0], #1            ; donnée
+        ldrb    r9, [r5]
+        and     r9, r9, r7
+        orr     r9, r9, r8
+        strb    r9, [r5], #1
+        subs    r6, r6, #1
+        bne     arc_dm_octet
+        add     r1, r1, r4              ; ligne suivante
+        subs    r3, r3, #1
+        bne     arc_dm_ligne
+\end{lstlisting}
+
+\code{arc\_example} produit un binaire assemblé pour \hex{\&8000}
+(\code{.org 0x8000}), à lancer comme fichier \emph{Absolute} (type
+\hex{\&FF8}) ou par \code{*Load exemple 8000} puis \code{*Go 8000} : pile
+propre (1~Kio réservé en fin de programme), \code{VDU 22,mode}, curseur
+invisible (\code{VDU 23,1,0;0;0;0;}), pointeur invisible (\code{OS\_Byte
+106,0}), palette par \code{VDU 19,l,16,r,g,b} pour $l$ = 0 à~15 (modes 9
+et~12), lecture de \code{ScreenStart} (148) et \code{LineLength} (6) par
+\code{OS\_ReadVduVariables}, remplissage de \code{LineLength} × 256~octets
+par le mot \code{fill}, un appel de la routine par position, puis boucle
+infinie (le programme ne rend pas la main au bureau). Les décalages des
+positions ($y \times$ \code{line\_length} + octet) sont calculés à la
+génération ; la routine reçoit en revanche le \code{LineLength} lu à
+l'exécution. L'exporteur affiche la première frame en ligne~40, octet~16 ;
+assemblage : \code{vasmarm\_std -m2 -Fbin -o exemple exemple.s}.
+
+\subsection{MSX2+ : \code{yjk\_draw} et cartouche SCREEN~12 (jalon~5)}
+\label{sec:asm-msx2plus}
+
+Exporteur \code{msx2plus-rom} : \fichier{yjk\_draw.asm} (constante
+\code{YJK\_DRAW}), \code{base.yjk} (première frame) et \fichier{exemple.asm}.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Contrat de \code{yjk\_draw} (commentaire d'en-tête de \code{YJK\_DRAW}).}
+  \label{tab:asm-yjk}
+  \small
+  \begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    Élément & Valeur \\
+    \midrule
+    CPU, assembleur & Zilog Z80 (code exécuté tel quel par le R800 du turbo~R, non vérifié) ; sjasmplus 1.21 \\
+    Machine, mode & MSX2+ (V9958), SCREEN~12 (VRAM de 256~octets par ligne) \\
+    Entrée & \code{IX} = données \code{msx2plus-yjk} d'une frame, \code{B} = hauteur, \code{C} = largeur en groupes de 4~pixels, \code{D} = ligne (0--211), \code{E} = colonne de groupe (0--63) \\
+    Effet & groupe transparent (masque du premier pixel = \hex{\&FF}) : sauté, l'écran est conservé ; groupe opaque : adresse VRAM $D \times 256 + 4E$ (R\#14 = $D \gg 6$, puis octet bas et \code{(D AND \&3F) OR \&40} sur le port \hex{\&99}), puis les 4~octets VRAM (\code{ix+1}, \code{+3}, \code{+5}, \code{+7}) sur le port \hex{\&98} \\
+    Registres & détruit \code{AF}, \code{BC}, \code{DE}, \code{IX} ; interruptions à masquer par l'appelant (accès aux ports du VDP) \\
+    Granularité & un groupe (4~pixels) horizontalement, une ligne verticalement ; aucun découpage \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+La routine n'écrit que des groupes entiers et ne relit jamais la VRAM :
+c'est pourquoi le format refuse les groupes partiellement transparents (un
+pixel du fond ne peut pas être conservé dans un groupe écrit, la
+chrominance étant commune). \code{yjk\_example\_rom} produit une cartouche
+de 16~Ko en \hex{\&4000} (en-tête \texttt{"AB"}, remplissage à \hex{\&FF}
+jusqu'à \hex{\&8000}) : \code{di}, registres du VDP R\#0 = \hex{\&0E} (G7),
+R\#1 = \hex{\&40}, R\#2 = \hex{\&1F}, R\#8 = \hex{\&08}, R\#9 = \hex{\&80}
+(212~lignes), R\#25 = \hex{\&08} (YJK) et R\#7 = 0, remplissage des
+212~lignes × 64~groupes par les quatre octets \code{fill}, ligne~0
+d'étalonnage facultative (\code{calibration} : $Y$ = 0 à~31, $J = K = 0$,
+utilisée par \crate{sprite-verify}), un appel de \code{yjk\_draw} par
+position, boucle infinie. L'exporteur affiche la première frame en
+ligne~60, groupe~16, sur un fond nul ; assemblage : \code{sjasmplus
+exemple.asm} (\code{OUTPUT "exemple.rom"}). Sur turbo~R, le BIOS démarre en
+mode R800 et le programme ne change pas de processeur ; le ralentissement des
+accès aux ports du VDP par le S1990 est une \emph{hypothèse} de
+\fichier{verification.md}, d'où le statut \code{Experimental} de
+\code{msx2plus-rom} pour \code{msx-turbo-r} tant que la cartouche n'a pas
+été exécutée (section~\ref{sec:verif-msx2plus}).
+
+\subsection{Amiga : \code{amiga\_draw\_masked} et exécutable AmigaDOS (jalon~5)}
+\label{sec:asm-amiga-sw}
+
+Exporteur \code{amiga-asm} : \fichier{amiga\_draw.s} (constante
+\code{AMIGA\_DRAW\_MASKED}), \code{base.bob} (première frame),
+\code{base.pal} et \fichier{exemple.s}. C'est le premier programme d'exemple
+Amiga livré à l'utilisateur (les blocs d'amorçage des sprites matériels
+restent internes à \crate{sprite-verify}).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Contrat de \code{amiga\_draw\_masked} (commentaire d'en-tête de \code{AMIGA\_DRAW\_MASKED}).}
+  \label{tab:asm-amiga}
+  \small
+  \begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    Élément & Valeur \\
+    \midrule
+    CPU, assembleur & Motorola 68000 ; vasm \code{vasmm68k\_mot}, syntaxe Motorola (testé avec vasm 1.9a, module 68k 2.5a) \\
+    Machine, mode & Amiga OCS/ECS/AGA, bitplans non entrelacés (un bloc mémoire par plan) \\
+    Entrée & \code{a0} = données \code{amiga-planar} d'une frame, \code{a1} = adresse du plan~0 de l'écran, \code{d0.w} = $x$ (pixels), \code{d1.w} = $y$, \code{d2.w} = largeur en mots, \code{d3.w} = hauteur, \code{d4.w} = nombre de plans, \code{d5.w} = octets par ligne d'un plan, \code{d6.l} = distance entre deux plans de l'écran \\
+    Effet & pour chaque mot : \code{écran = (écran AND NOT masque) OR plan}, après décalage de $x \bmod 16$ bits sur 32~bits \\
+    Registres & tous préservés (\code{movem.l d0-d7/a0-a6}) \\
+    Hypothèses & accès longs : le mot qui suit le sprite est relu et réécrit inchangé, le sprite doit donc tenir dans l'écran ; code relogeable ; sans blitter (qui reste libre pour d'autres tâches) \\
+    Granularité & au pixel près ; aucun découpage \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{lstlisting}[language={},caption={[Boucle interne de \code{amiga\_draw\_masked}]Boucle
+  interne de \code{amiga\_draw\_masked} (\fichier{crates/sprite-formats/src/asm.rs},
+  constante \code{AMIGA\_DRAW\_MASKED}).},label={lst:asm-amiga}]
+.mot:   moveq   #0,d7
+        move.w  (a5)+,d7
+        swap    d7
+        lsr.l   d0,d7
+        not.l   d7
+        and.l   d7,(a6)         ; efface sous le masque
+        moveq   #0,d7
+        move.w  (a2)+,d7
+        swap    d7
+        lsr.l   d0,d7
+        or.l    d7,(a6)         ; pose le plan
+        addq.l  #2,a6
+        subq.w  #1,(sp)
+        bne.s   .mot
+\end{lstlisting}
+
+Contrairement à \code{st\_draw\_masked}, qui traite un groupe (masque et
+tous ses plans) à la fois, la routine parcourt pour chaque ligne les plans
+l'un après l'autre (\code{a2} = rangée du plan courant, \code{a5} = rangée
+du masque, relue pour chaque plan, \code{a6} = destination dans le plan
+courant de l'écran), ce qui suit l'ordre ILBM des données
+(figure~\ref{fig:planar-orders}).
+
+\code{amiga\_example} produit un programme en code \textbf{relogeable}
+(adressage relatif au PC) : \code{vasmm68k\_mot -Fhunkexe -nosym -o exemple
+exemple.s} donne un exécutable AmigaDOS à lancer depuis le Shell, et le même
+source assemblé avec \code{-Fbin} est chargé à n'importe quelle adresse par
+le bloc d'amorçage de la vérification. Le programme ouvre la
+\code{graphics.library}, alloue en mémoire Chip (\code{MEMF\_CHIP |
+MEMF\_CLEAR}) la liste Copper et l'écran, appelle \code{Forbid}, sauvegarde
+\code{DMACONR} et \code{INTENAR} puis coupe DMA et interruptions, et
+construit la liste Copper : \code{DIWSTRT} = \hex{\$2C81}, \code{DIWSTOP} =
+\hex{\$2CC1}, \code{DDFSTRT}/\code{DDFSTOP} = \hex{\$38}/\hex{\$D0} (basse
+résolution) ou \hex{\$3C}/\hex{\$D4} (haute), \code{BPLCON0} (bit~15 en
+haute résolution, bit~9 COLOR, nombre de plans dans les bits 14--12 ou bit~4
+BPU3 pour 8~plans), \code{BPLCON1} = 0, \code{BPLCON2} = \hex{\$24},
+modulos nuls, et sur AGA \code{FMODE} = 0 et \code{BPLCON4} = \hex{\$11} ;
+pointeurs \code{BPLxPT} ; palette (OCS : registres \code{COLOR00…} ; AGA :
+pour \code{LOCT} = 0 puis 1, les 8~banques \code{BPLCON3} suivies de leurs
+32~registres, puis \code{BPLCON3} = \hex{\$0C00}) ; fin \hex{\$FFFFFFFE}. Il
+remplit l'écran de l'index \code{fill}, dessine le sprite à chaque position,
+lance la liste (\code{COP1LC}, \code{COPJMP1}, \code{DMACON} =
+\hex{\$8380}) puis, si \code{wait\_mouse}, attend le bouton gauche
+(\code{btst \#6,\$bfe001}), rétablit la liste Copper du système
+(\code{gb\_copinit}), le DMA et les interruptions d'origine, appelle
+\code{Permit}, libère la mémoire et ferme la bibliothèque ; sinon il boucle.
+L'exporteur affiche la première frame en (37, 20) sur un fond d'index~0.
+
+\subsection{SAM Coupé MODE~1 à~3 : routines et programmes \code{.sbt} (jalon~5)}
+\label{sec:asm-sam-modes}
+
+Pour un mode autre que le MODE~4, \code{sam-asm} écrit dans
+\fichier{sam\_draw.asm} la routine adaptée à la disposition de l'écran :
+
+\begin{description}[style=nextline]
+  \item[MODE~1] \code{ZX\_DRAW\_MASKED} (\code{zx\_draw\_masked} et
+    \code{zx\_scr\_addr}, tableau~\ref{tab:asm-contract}) : l'écran MODE~1 a
+    la disposition de celui du Spectrum, et le programme le projette en
+    \hex{\&4000} ; colonne au caractère près (8~pixels), attributs alignés
+    sur les blocs seulement si la ligne est multiple de~8 ;
+  \item[MODE~2] \code{SAM\_MODE2\_DRAW} (\code{sam\_mode2\_draw}) : Z80,
+    sjasmplus ; écran MODE~2 projeté en \hex{\&0000} ; \code{IX} = données
+    (quatre octets par octet d'écran), \code{B} = hauteur, \code{C} = largeur
+    en octets, \code{HL} = adresse du bitmap ($32 \times \mathit{ligne} +
+    \mathit{colonne}$) ; bitmap \code{(écran AND masque) OR forme} ;
+    attribut à \hex{+\&2000} (\code{set 5,h}), si le masque n'est pas
+    \hex{\&FF}, \code{(attribut AND conserver) OR attribut\_sprite} ; ligne
+    suivante à $+32$ ; détruit \code{AF}, \code{BC}, \code{DE}, \code{HL},
+    \code{IX} ; à l'octet (8~pixels) et à la ligne près, sans décalage
+    d'attributs puisqu'ils sont par cellule 8×1 ;
+  \item[MODE~3] \code{SAM\_DRAW\_MASKED} (section précédente sur le MODE~4) :
+    même écran de 128~octets par ligne ; un octet couvre 4~pixels de 512.
+\end{description}
+
+\code{sam\_mode\_example\_sbt} produit un fichier \code{.sbt} chargé en
+\hex{\&8000} : \code{di}, pile en \hex{\&FFF0}, CLUT écrite de l'entrée~15
+à~0 par \code{OTDR} (comme en MODE~4), LMPR = \hex{\&23} en MODE~1 (page~3
+en \hex{\&0000}, écran de la page~4 en \hex{\&4000}) ou \hex{\&24} en
+MODE~2 et~3 (écran en \hex{\&0000}), remplissage du bitmap par \code{fill}
+et des attributs par \code{fill\_attr} (MODE~1 : 6\,144 + 768~octets ;
+MODE~2 : 6\,144 + 6\,144 ; MODE~3 : 24\,576 sans attributs), appels de la
+routine (MODE~1 : \code{D} = ligne, \code{E} = colonne ; MODE~2 :
+\code{HL} calculé à la génération ; MODE~3 : \code{sam\_scr\_addr}), retour
+en mémoire normale (LMPR = \hex{\&1F}), VMPR = (mode $-$ 1) <{}< 5 | 4
+(\hex{\&04}, \hex{\&24} ou \hex{\&44}), bordure~0, \code{DI : HALT}.
+L'exporteur affiche la première frame en ligne~40, octet~4, avec
+\code{fill} = \hex{\&00} et \code{fill\_attr} = \hex{\&07}.
+
 \subsection{Assemblage vérifié par les tests}
 \label{sec:asm-tests}
 
@@ -1975,6 +2985,46 @@ sjasmplus 1.21). L'export \code{amiga-aga-sprite} n'a pas de programme
 d'exemple : son bloc d'amorçage, interne à \crate{sprite-verify}, est
 assemblé par la cible \code{aga}. L'exécution réelle relève de
 \crate{sprite-verify}.
+
+Au jalon~5, \code{example\_programs\_assemble} couvre en plus
+\code{sam-asm} en \code{sw-mode1}, \code{sw-mode2} et \code{sw-mode3}
+(\code{exemple.sbt}) et \code{msx2plus-rom} pour \code{msx2plus} et
+\code{msx-turbo-r} (\code{exemple.rom}) ; \code{atari\_example\_assembles}
+ajoute \code{falcon-asm} en \code{sw-256} et \code{sw-tc} (même en-tête
+GEMDOS \hex{60 1A}) ; trois tests sont nouveaux :
+
+\begin{itemize}
+  \item \code{vga\_example\_assembles} : \code{vga-asm}, \code{vasmx86\_std
+    -quiet -Fbin -o exemple.com} ; vérifie les quatre premiers octets
+    \hex{FC B8 13 00} (\code{CLD} puis \code{MOV AX, 0013h}) et une taille
+    inférieure à \hex{0xFF00} (un \code{.COM} tient dans un segment) ;
+  \item \code{archimedes\_examples\_assemble} : \code{archimedes-asm} pour
+    les trois modes, \code{vasmarm\_std -quiet -m2 -Fbin -o exemple} ;
+    vérifie une taille comprise entre 64 et \hex{0x8000}~octets ;
+  \item \code{amiga\_example\_assembles} : \code{amiga-asm} pour
+    \code{amiga-ocs/sw-lores32}, \code{sw-hires16} et
+    \code{amiga-aga/sw-lores256}, avec \code{-Fhunkexe} \emph{et}
+    \code{-Fbin} (\code{-quiet -nosym}) ; en \code{-Fhunkexe}, vérifie
+    l'en-tête \code{HUNK\_HEADER} \hex{00 00 03 F3} et l'absence de bloc
+    \code{HUNK\_RELOC32} (\hex{00 00 03 EC}), preuve que le code est
+    relogeable.
+\end{itemize}
+
+\noindent \code{atari\_example\_assembles} et \code{amiga\_example\_assembles}
+cherchent vasm par la fonction de test \code{vasm68k()} (variable
+\code{VASM}, puis \code{vasmm68k\_mot} dans le \code{PATH}, puis
+\fichier{\textasciitilde/Logiciels/vbcc/bin/}). En revanche,
+\code{vga\_example\_assembles} et \code{archimedes\_examples\_assemble} ne
+consultent que la variable \code{VASMX86} (resp. \code{VASMARM}) et
+\fichier{\textasciitilde/Logiciels/vbcc/bin/} : un \code{vasmx86\_std} ou un
+\code{vasmarm\_std} installé seulement dans le \code{PATH} n'est pas trouvé,
+et le test réussit alors sans rien vérifier (message
+\enquote{\texttt{vasmx86\_std absent : assemblage non vérifié}} sur la
+sortie d'erreur). Lors de la mesure du 23 novembre 2026, les deux
+assembleurs étaient dans \fichier{\textasciitilde/Logiciels/vbcc/bin/}
+(vasm 1.9a, modules x86 0.7a et ARM 0.5) et ont donc réellement assemblé
+les programmes. Le programme TO9 de \code{thomson-asm} n'est assemblé par
+aucun test (section~\ref{sec:exp-to9}).
 
 \section{Procédure : ajouter un exporteur}
 \label{sec:ajout-exporteur}
@@ -2095,7 +3145,9 @@ d'exporteur, ajouter une ligne au tableau de
 \code{example\_programs\_assemble}, ou, pour un autre assembleur, un test
 dédié comme \code{atari\_example\_assembles} ou
 \code{thomson\_examples\_assemble}, qui contrôle aussi l'en-tête du
-binaire produit), de fournir un programme d'exemple complet
+binaire produit, et qui cherche l'assembleur dans une variable
+d'environnement, \emph{puis le \code{PATH}}, puis l'emplacement
+conventionnel, comme \code{vasm68k()}), de fournir un programme d'exemple complet
 produit par un générateur de \fichier{asm.rs} réutilisé tel quel par
 \crate{sprite-verify} (ADR-021) et, avant tout statut
 \code{EmulatorVerified}, de l'exécuter dans un émulateur avec un modèle de

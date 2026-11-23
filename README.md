@@ -4,7 +4,7 @@
 
 ![Projet ZX Spectrum : blocs en color clash encadrés en rouge et listés dans les diagnostics](docs/user-manual/figures/captures/spectrum-clash.png)
 
-## État actuel (jalon 4)
+## État actuel (jalon 5 en cours)
 
 | Machine | Modes éditables | Contraintes vérifiées | Export natif | Statut de l'export |
 |---|---|---|---|---|
@@ -160,8 +160,8 @@ Les icônes de la barre d'outils proviennent de `imgs/icons.png`.
 
 - 24 profils de machines (20 familles) sont éditables (Amiga OCS et AGA : sprites matériels et bitplans) ; 2 familles du cahier (Enterprise, DAI) restent cataloguées avec le statut « prévue ». SAM Coupé : MODE 1 à 4 ; Oric : couleurs par attributs de ligne gérés par le programme ; Thomson TO9 : mode attributs seulement ; MSX2+ et turbo R : SCREEN 12 seulement.
 - Non gérés : décalage EC des sprites MSX2, pose automatique du bit CC dans l'export d'une scène (le manifeste indique les plans), réutilisation verticale des canaux Amiga, modes logiciels CPC Plus et MSX2, EHB/HAM et routine blitter Amiga.
-- Routines assembleur Z80 (Spectrum, CPC, SAM Coupé, MSX2+), 68000 (Atari ST, Amiga), 6809 (Thomson) et 6502 (Oric), cartouches ou programmes d'exemple (CPC Plus, MSX1, MSX2, MSX2+, Next, Thomson, Oric, Atari, Amiga).
-- Vérification en émulateur : tous les exports natifs rétro sauf `zx-scr`, le TI-99/4A (non émulé) et le TO7 8 couleurs ; aucun export n'est validé sur matériel réel. La règle OU du MSX2 suit openMSX (msxec diverge, voir `verification.md`).
+- Routines assembleur Z80 (Spectrum, CPC, SAM Coupé, MSX2+), 68000 (Atari ST, Falcon, Amiga), 6809 (Thomson), 6502 (Oric), x86 (PC VGA) et ARM2 (Archimedes), cartouches ou programmes d'exemple (CPC Plus, MSX1, MSX2, MSX2+, Next, Thomson, Oric, Atari, Amiga, PC VGA, Archimedes, SAM Coupé).
+- Vérification en émulateur : tous les exports natifs rétro sauf `zx-scr`, le TI-99/4A (non émulé), le TO7 8 couleurs et le turbo R (ROM système absentes) ; aucun export n'est validé sur matériel réel. La règle OU du MSX2 suit openMSX (msxec diverge, voir `verification.md`).
 - Interface en français uniquement ; l'extraction des chaînes pour la traduction n'est pas encore faite.
 - Les boîtes de dialogue de fichiers passent par le portail XDG (`rfd`). Sans portail : passez le projet en argument de la ligne de commande pour l'ouvrir, et saisissez les chemins dans les champs texte des dialogues d'import et d'export. « Enregistrer sous » nécessite le portail.
 

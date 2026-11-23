@@ -46,7 +46,7 @@ L'arborescence réelle diffère légèrement de la proposition de
 vide ; le seul test d'intégration est
 \fichier{crates/sprite-formats/tests/workflow.rs}. Les décisions
 d'architecture sont consignées dans
-\fichier{docs/developer/architecture-decisions.md} (ADR-001 à ADR-017) et la
+\fichier{docs/developer/architecture-decisions.md} (ADR-001 à ADR-031) et la
 traçabilité des exigences dans \fichier{docs/requirements/traceability.md}.
 Le répertoire \fichier{examples/} contient trois projets d'exemple
 (\fichier{c64-multicolore.rsprite}, \fichier{msx1-scene.rsprite},
@@ -97,13 +97,14 @@ respecte (\fichier{crates/sprite-hardware/src/lib.rs}).
     \midrule
     \code{model} & types descriptifs : \code{SupportLevel}, \code{SpriteKind}, \code{PaletteColor}, \code{PhysicalPalette}, \code{SlotRole}, \code{PaletteRule}, \code{ColorModel}, \code{SizeRule}, \code{Constraint}, \code{HardwareLimits}, \code{PixelAspect}, \code{ModeProfile}, \code{PlannedMode}, \code{MachineProfile} ; fonctions \code{default\_fill}, \code{default\_palette}, \code{expand\_level}, \code{reduce\_level} \\
     \code{catalog} & tableau \code{IMPLEMENTED}, \code{machines()}, \code{find\_machine}, \code{find\_mode} \\
-    \code{profiles} & \code{pc}, \code{spectrum}, \code{c64}, \code{cpc}, \code{msx1}, \code{ti99}, \code{msx2}, \code{cpcplus} (avec \code{magnification\_register}), \code{amiga}, \code{sam}, \code{atari} (\code{hardware\_word}), \code{next} (\code{palette\_bytes}), \code{thomson} (\code{EF9369}, \code{ef9369\_bytes}, \code{rgb4}), \code{planned} \\
+    \code{profiles} & \code{pc}, \code{spectrum}, \code{c64}, \code{cpc}, \code{msx1}, \code{ti99}, \code{msx2}, \code{cpcplus} (avec \code{magnification\_register}), \code{amiga} (\code{aga}, \code{planes}, \code{is\_hires}), \code{sam}, \code{atari} (\code{hardware\_word}, \code{FALCON\_MODES}, \code{falcon\_vsetrgb}), \code{next} (\code{palette\_bytes}), \code{thomson} (\code{EF9369}, \code{ef9369\_bytes}, \code{rgb4}, \code{TO9\_MODES}), \code{oric} (\code{decode\_cell}) ; au jalon~5 \code{vga} (\code{dac\_bytes}), \code{archimedes} (\code{MODE13\_PALETTE}, \code{mode13\_rgb4}, \code{vdu19\_rgb}), \code{msx2plus} ; \code{planned} \\
     \code{context} & \code{ColorContext}, \code{snap\_direct}, \code{INVALID\_COLOR} \\
     \code{validate} & \code{Severity}, \code{Location}, \code{Diagnostic}, \code{Report}, \code{validate\_project}, \code{validate\_palette}, \code{validate\_sprite}, \code{validate\_frame}, \code{block\_issues}, \code{BlockIssue}, \code{BlockProblem} \\
+    \code{yjk} & codage YJK du V9958 (jalon~5) : \code{Group}, \code{to\_rgb5}, \code{solve}, \code{best}, \code{encode}, \code{decode} (section~\ref{sec:mat-msx2plus}) \\
     \code{scene} & \code{validate\_scene} : limites matérielles en contexte (jalon~2) \\
     \code{repair} & \code{RepairOutcome}, \code{repair\_frame} \\
     \code{clash} & \code{resolve\_attribute\_clash}, \code{supports\_clash} (mode attributs) \\
-    \code{quantize} & \code{unique\_colors}, \code{median\_cut} \\
+    \code{quantize} & \code{unique\_colors}, \code{median\_cut}, \code{free\_palette} \\
     \code{convert} & \code{ConversionOptions}, \code{Conversion}, \code{ConvertError}, \code{fit\_size}, \code{convert\_project} \\
     \bottomrule
   \end{tabularx}
@@ -127,9 +128,12 @@ Trois niveaux strictement séparés (\fichier{crates/sprite-formats/src/lib.rs})
     \code{import} ;
   \item \textbf{exports machine} : \code{export} (registre, validation,
     manifeste), \code{native::\{spectrum, c64, cpc, msx1, pc, msx2, cpcplus,
-    amiga, sam, atari, next, thomson\}}, \code{codegen} (générateurs C/C++,
+    amiga, sam, atari, next, thomson, oric\}} et, au jalon~5,
+    \code{native::\{vga, archimedes, msx2plus, amiga\_planar\}} (le Falcon
+    est traité par \code{native::atari}, les MODE~1 à~3 du SAM par
+    \code{native::sam}), \code{codegen} (générateurs C/C++,
     Rust, Python adossés aux exports natifs) et \code{asm} (routines Z80,
-    68000 et 6809, programmes d'exemple).
+    68000, 6809, 6502, x86 16~bits et ARM2, programmes d'exemple).
 \end{enumerate}
 S'y ajoutent \code{matrix} (génération de la matrice de support en Markdown et
 LaTeX) et \code{error} (\code{FormatError}).
@@ -173,11 +177,14 @@ bibliothèques.
 Binaire outil (\fichier{crates/sprite-verify/src/} : \fichier{main.rs},
 \fichier{capture.rs} pour la capture X11 et l'envoi de touches, un module par
 cible : \fichier{spectrum}, \fichier{c64}, \fichier{cpc}, \fichier{cpcplus},
-\fichier{msx} et \fichier{msxemu}, \fichier{sam}, \fichier{amiga} et, au
+\fichier{msx} et \fichier{msxemu}, \fichier{sam}, \fichier{amiga}, au
 jalon~4, \fichier{atari}, \fichier{next}, \fichier{thomson}, \fichier{aga},
-\fichier{oric}) qui exécute des exports natifs dans les émulateurs Fuse,
+\fichier{oric} et, au jalon~5, \fichier{vga}, \fichier{archimedes},
+\fichier{msx2plus} (cibles \code{msx2plus} et \code{turbor}) et
+\fichier{amiga\_sw} ; le Falcon est une cible de \fichier{atari}) qui exécute
+des exports natifs dans treize émulateurs : Fuse,
 VICE, cpcec, msxec, openMSX, SimCoupe, FS-UAE (A500 et A1200), Hatari,
-CSpect, dcmoto (sous wine) et Oricutron, tous lancés dans un serveur Xephyr
+CSpect, dcmoto (sous wine), Oricutron, DOSBox et MAME, tous lancés dans un serveur Xephyr
 commun (\code{capture::display}), et compare l'écran émulé, pixel par pixel
 ou octet par octet, à un modèle indépendant (section~\ref{sec:sprite-verify},
 ADR-017 et ADR-021). Il utilise les générateurs de programmes de
@@ -235,4 +242,12 @@ activation de la fenêtre de CSpect), ADR-024 (Thomson : deux banques, octet
 (Amiga AGA : un mode par largeur \code{FMODE}, vérification avec chargement
 disque) et ADR-026 (Oric : sprite encre/papier, attributs laissés au
 programme, copie privée d'Oricutron) ; ADR-021 a été complété par
-l'\emph{affichage isolé} de toutes les cibles dans un Xephyr commun.
+l'\emph{affichage isolé} de toutes les cibles dans un Xephyr commun. Ceux du
+jalon~5 sont ADR-027 (SAM MODE~1 à~3 : contrainte \code{BrightHalves},
+réutilisation du format Spectrum), ADR-028 (Archimedes : programme injecté
+par Lua dans MAME, palette fixe du mode~13), ADR-029 (MSX2+ : couleur
+directe contrainte par groupes YJK, module \code{yjk}), ADR-030 (Amiga
+logiciel : ordre ILBM, routine 68000, programme relogeable) et ADR-031 (MSX
+turbo~R : modes du MSX2+, statut d'export par machine). Aucun crate ni
+dépendance n'a été ajouté au jalon~5 : les \fichier{Cargo.toml} sont
+inchangés, seuls des modules l'ont été.

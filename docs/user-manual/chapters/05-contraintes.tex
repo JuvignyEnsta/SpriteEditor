@@ -13,31 +13,38 @@ Le validateur contrôle, pour le mode du projet :
     sur la machine, palette imposée intacte (Spectrum), nombre exact
     d'entrées pour les modes à registres (C64, MSX1, TI-99/4A, CPC Plus,
     Amiga OCS/ECS et AGA), palette fixe intacte (Spectrum, MO5, TO7,
-    TO7/70), deux entrées au plus sur l'Oric ;
+    TO7/70, mode 13 de l'Archimedes), deux entrées au plus sur l'Oric ;
   \item la \textbf{taille} de chaque sprite (24×21 ou 12×21 imposés sur C64,
     16×16 sur CPC Plus et Spectrum Next, 8×8 ou 16×16 sur MSX1, TI-99/4A et
     MSX2, 16 pixels de large sur Amiga OCS/ECS, 16, 32 ou 64 selon le mode
     sur Amiga AGA, multiple de 6 sur Oric, largeur multiple de 8, 4 ou 2 pour le
-    Spectrum et les modes du CPC, largeur paire pour le SAM Coupé, multiple
-    de 16 pour l'Atari ST/STE, multiple de 8 pour les Thomson, ou de 4 en
-    bitmap 16 du TO8, maximum de l'écran) et la \textbf{taille commune} des
+    Spectrum et les modes du CPC, multiple de 8 en MODE~1 et~2 du SAM
+    Coupé, de 4 en MODE~3, paire en MODE~4, multiple de 16 pour l'Atari
+    ST/STE, le Falcon en 256 couleurs et l'Amiga en bitplans, multiple de 8
+    pour les Thomson, ou de 4 en bitmap 16 du TO8, paire en modes 9 et 12 de
+    l'Archimedes, multiple de 4 en YJK sur MSX2+ et turbo~R, maximum de
+    l'écran) et la \textbf{taille commune} des
     sprites lorsque le matériel l'impose (MSX1, TI-99/4A, MSX2) ;
   \item les \textbf{pixels} : index présents dans la palette ; couleurs
-    représentables dans la profondeur du mode (RGB 5-6-5) ; absence d'alpha
-    partiel dans les modes sans alpha ;
+    représentables dans la profondeur du mode (RGB 5-6-5 du PC et de la
+    couleur vraie du Falcon, 5-5-5 du YJK) ; absence d'alpha partiel dans
+    les modes sans alpha ;
   \item les \textbf{couleurs propres} des sprites (registres individuels) ;
   \item les \textbf{contraintes locales} : sur le Spectrum, les blocs
     d'attributs 8×8 (section~\ref{sec:clash}) ; sur le MSX2, une couleur par
     ligne de sprite ; sur les Thomson en mode attributs, deux couleurs par
-    groupe de 8×1 pixels (section~\ref{sec:thomson-8x1}).
+    groupe de 8×1 pixels (section~\ref{sec:thomson-8x1}) ; sur le SAM Coupé
+    en MODE~1 et~2, deux index de la même moitié de la CLUT par bloc 8×8 ou
+    8×1 (section~\ref{sec:sam-attributs}) ; sur le MSX2+ et le turbo~R, les
+    groupes YJK de 4 pixels (section~\ref{sec:yjk}).
 \end{itemize}
 
 Les limites qui dépendent de l'\emph{affichage simultané} de plusieurs
 sprites (nombre de sprites matériels, sprites par ligne de balayage, color
-clash entre sprites Spectrum ou Thomson voisins, sprite placé hors de la
-grille des blocs) sont vérifiées dans les \textbf{scènes}
-(chapitre~\ref{chap:scenes}). Le conflit d'attributs entre un sprite
-Spectrum ou Thomson et le \emph{décor} n'est pas vérifié.
+clash entre sprites Spectrum, Thomson ou SAM Coupé voisins, sprite placé
+hors de la grille des blocs ou des groupes YJK) sont vérifiées dans les
+\textbf{scènes} (chapitre~\ref{chap:scenes}). Le conflit d'attributs entre
+un sprite et le \emph{décor} n'est pas vérifié.
 
 \section{Le color clash du ZX Spectrum}
 \label{sec:clash}
@@ -88,7 +95,8 @@ La première règle produit le diagnostic \id{spectrum.attr.colors}, la seconde
 \section{La contrainte 8×1 des Thomson}
 \label{sec:thomson-8x1}
 
-En mode attributs (MO5, TO7, TO7/70 et mode \id{sw-attr8x1} du TO8), chaque
+En mode attributs (MO5, TO7, TO7/70 et mode \id{sw-attr8x1} du TO8 et du
+TO9), chaque
 groupe horizontal de \textbf{8×1 pixels} n'a qu'un octet couleur : une
 couleur de \emph{forme} et une couleur de \emph{fond}
 (section~\ref{sec:memoire-video}, figure~\ref{fig:thomson-octets})
@@ -99,7 +107,7 @@ largeur est un multiple de 8) :
   \item seuls les \textbf{pixels opaques} comptent ; un groupe entièrement
     transparent ne pose aucune contrainte ;
   \item au plus \textbf{deux couleurs} distinctes, parmi 16 (MO5, TO7/70,
-    TO8) ou 8 (TO7). Sinon : diagnostic \id{block.colors}, message
+    TO8, TO9) ou 8 (TO7). Sinon : diagnostic \id{block.colors}, message
     \enquote{3 couleurs dans un bloc de 8×1 (maximum 2) : \ldots}, groupe
     encadré en rouge ; la réparation assistée garde les deux couleurs
     majoritaires du groupe.
@@ -131,6 +139,112 @@ couleurs de fond communes.
 
 Les modes bitmap du TO8 (\id{sw-bitmap4}, \id{sw-bitmap16}) n'ont pas de
 contrainte locale : 4 ou 16 couleurs librement réparties.
+
+\section{Les attributs du SAM Coupé (MODE 1 et 2)}
+\label{sec:sam-attributs}
+
+En MODE~1 (\id{sam-coupe/sw-mode1}, blocs de 8×8 pixels comme le Spectrum)
+et en MODE~2 (\id{sam-coupe/sw-mode2}, cellules de 8×1 pixels), chaque bloc
+n'a qu'un octet d'attribut : une encre, un papier et un bit BRIGHT. Sur le
+SAM, l'encre et le papier sont des \textbf{index de la CLUT} :
+INK~+~8~×~BRIGHT et PAPER~+~8~×~BRIGHT. Les deux couleurs d'un bloc viennent
+donc de la même moitié de la CLUT, entrées 0--7 ou entrées 8--15
+(section~\ref{sec:sam-demi-clut}, figure~\ref{fig:sam-demi-clut})
+\cite{sam-techman}. L'éditeur applique, pour chaque bloc de chaque frame
+(blocs comptés depuis le coin supérieur gauche du sprite, dont la largeur
+est un multiple de 8) :
+\begin{enumerate}
+  \item seuls les \textbf{pixels opaques} comptent ; un bloc entièrement
+    transparent ne pose aucune contrainte ;
+  \item au plus \textbf{deux index} distincts. Ce sont les index qui
+    comptent, pas les couleurs affichées : deux entrées de la CLUT réglées
+    sur la même couleur comptent pour deux. Sinon : diagnostic
+    \id{sam.attr.colors}, message \enquote{3 couleurs dans un bloc de 8×8
+    (maximum 2) : \ldots} (ou \enquote{8×1} en MODE~2) ;
+  \item les deux index sont dans la \textbf{même moitié} (0--7 ou 8--15).
+    Sinon : diagnostic \id{sam.attr.bright}, message \enquote{couleurs de
+    luminosités (BRIGHT) différentes dans un bloc d'attributs de 8×8 :
+    \ldots}, avec la suggestion \enquote{utiliser deux couleurs de la même
+    moitié de la CLUT (index 0--7 ou 8--15)}.
+\end{enumerate}
+Contrairement au Spectrum, il n'y a pas de couleur neutre : les entrées~0
+et~8 sont deux registres indépendants, et le noir de l'entrée~0 ne peut pas
+accompagner une couleur de la moitié haute. Si vous voulez du noir dans les
+deux moitiés, réglez une entrée de chaque moitié sur le noir (par exemple 0
+et~8) et utilisez celle qui convient dans chaque bloc.
+
+En mode assisté, la réparation (section~\ref{sec:reparation}) garde la
+\textbf{moitié la plus utilisée} du bloc (en nombre de pixels ; à égalité, la
+moitié basse), puis les \textbf{deux index les plus fréquents} de cette
+moitié ; les autres pixels opaques prennent la plus proche de ces couleurs.
+Le \ui{Mode attributs (color clash)} de l'édition n'est pas proposé pour le
+SAM : travaillez en mode strict ou en mode assisté. Le MODE~3 et le MODE~4
+n'ont pas d'attributs et pas de contrainte locale.
+
+\section{Les groupes YJK du MSX2+ et du turbo~R}
+\label{sec:yjk}
+
+En SCREEN~12 (mode \id{sw-yjk} des profils \id{msx2plus} et
+\id{msx-turbo-r}), la couleur n'est pas stockée pixel par pixel : chaque
+groupe de \textbf{4 pixels horizontaux} partage une chrominance $(J, K)$ et
+seule la luminance $Y$ varie d'un pixel à l'autre
+(section~\ref{sec:yjk-concepts}, figure~\ref{fig:yjk-groupes})
+\cite{grauw-yjk}. Les groupes sont comptés depuis le bord gauche du sprite,
+dont la largeur est un multiple de~4, et ligne par ligne. L'éditeur applique,
+pour chaque groupe de chaque frame :
+\begin{enumerate}
+  \item un groupe est \textbf{entièrement opaque ou entièrement
+    transparent}. La routine d'affichage recopie les 4 octets d'un groupe
+    d'un seul bloc : un masque partiel mélangerait la chrominance du sprite
+    et celle du décor. Sinon : diagnostic \id{yjk.group.mask}, message
+    \enquote{groupe YJK de 4 pixels (x, y) partiellement transparent},
+    suggestion \enquote{rendre le groupe entièrement opaque ou entièrement
+    transparent} ;
+  \item les couleurs d'un groupe opaque, prises sur 5~bits par composante,
+    doivent être \textbf{exprimables en YJK avec une chrominance commune}.
+    Sinon : diagnostic \id{yjk.group.colors}, message \enquote{couleurs du
+    groupe YJK (x, y) sans chrominance commune}, suggestion
+    \enquote{quantifier le groupe en YJK (réparation assistée)}. Dans cette
+    version, la liste de couleurs qui suit les deux-points du message reste
+    vide : repérez le groupe par ses coordonnées (x, y) ou par le cadre rouge
+    du canevas.
+\end{enumerate}
+Un groupe partiellement transparent ne reçoit que le premier diagnostic :
+une fois son masque corrigé, le second peut apparaître. Un groupe
+entièrement transparent ne pose aucune contrainte.
+
+Quelles couleurs vont ensemble ? Un groupe d'une seule couleur est accepté
+si cette couleur fait partie des 19\,268 couleurs 5-5-5 exprimables en YJK ;
+une couleur hors de cet ensemble (environ 41~\% des 32\,768 couleurs 5-5-5)
+est refusée même seule. Plusieurs couleurs dans un groupe doivent avoir la
+même chrominance $(J, K)$ et ne différer que par leur luminance $Y$ :
+des nuances plus ou moins claires d'une même teinte. Deux teintes franchement
+différentes, comme le rouge vif et le cyan vif, ne peuvent pas cohabiter dans
+un groupe. Le nuancier de la section \ui{Couleurs} arrondit la couleur
+choisie à 5~bits par composante mais ne garantit pas qu'elle soit
+exprimable en YJK : le diagnostic le dira.
+
+En mode assisté, la réparation (section~\ref{sec:reparation}) traite chaque
+groupe signalé : elle \textbf{uniformise d'abord le masque} (groupe rendu
+opaque si au moins 2 de ses 4 pixels le sont, les pixels ajoutés prenant la
+couleur du pixel opaque le plus proche sur la ligne ; groupe entièrement
+effacé sinon), puis remplace les couleurs d'un groupe sans chrominance
+commune par la \textbf{meilleure approximation YJK} : une chrominance
+commune et une luminance par pixel choisies pour minimiser l'écart avec les
+couleurs d'origine. Le \ui{Mode attributs (color clash)} n'est pas proposé
+pour ce mode.
+
+\begin{astuce}[Dessiner en mode strict avec les groupes YJK]
+Chaque trait est validé à la fin du geste (section~\ref{sec:strict-assiste}).
+En mode strict, un point isolé peint dans une zone transparente, ou effacé
+dans une zone opaque, crée un groupe partiellement transparent : le trait
+est refusé. Affichez la grille (\kbd{G}, pas de 4×1) et posez ou effacez
+des zones qui couvrent des groupes entiers, par exemple avec le rectangle
+plein ou le remplissage d'une zone alignée sur la grille ; vous
+pourrez ensuite repeindre des pixels à l'intérieur des groupes opaques avec
+des nuances de la même teinte. Pour une ébauche libre, le mode assisté suivi de la réparation est
+souvent plus confortable.
+\end{astuce}
 
 \section{Les attributs série de l'Oric}
 \label{sec:oric-attributs}
@@ -208,10 +322,36 @@ références des placements (sprite logiciel, sans limite de nombre).
     parmi 512 (ST) ou 4096 (STE) ; largeur multiple de 16 (groupes de
     bitplans), au plus la taille de l'écran ; transparence par masque
     binaire \cite{atari-st-internals}.
-  \item[SAM Coupé (MODE 4)] sprite logiciel ; 16 couleurs (registres de la
-    CLUT) parmi 128, sans contrainte par bloc ; largeur paire (deux pixels
-    par octet), au plus 256×192 ; transparence par masque binaire
-    \cite{sam-techman}.
+  \item[Atari Falcon 030] sprite logiciel, sans contrainte locale de
+    couleur. En \id{sw-256}, 256 couleurs (registres de 6~bits par
+    composante, 262\,144 couleurs) et largeur multiple de 16 (8 bitplans
+    entrelacés) ; en \id{sw-tc}, couleur vraie : chaque composante doit être
+    représentable sur 5, 6 et 5 bits (diagnostic \id{frame.quantization}),
+    largeur libre. Au plus 320×240 ; transparence par masque binaire
+    \cite{falcon-xbios}.
+  \item[Amiga en bitplans] sprite logiciel (modes \id{sw-lores32},
+    \id{sw-lores16}, \id{sw-hires16} de l'OCS/ECS, \id{sw-lores256} de
+    l'AGA), sans contrainte locale de couleur ; 32, 16 ou 256 couleurs, de
+    12~bits (OCS/ECS) ou 24~bits (AGA) ; largeur multiple de 16 (mots des
+    bitplans), au plus la taille de l'écran ; transparence par masque binaire
+    \cite{amiga-hrm,amiga-ilbm}. Contrairement aux sprites matériels, il n'y
+    a ni index transparent, ni nombre exact d'entrées imposé.
+  \item[SAM Coupé (MODE 3 et 4)] sprite logiciel, sans contrainte par bloc ;
+    4 (MODE~3) ou 16 (MODE~4) couleurs, registres de la CLUT, parmi 128 ;
+    largeur multiple de 4 en MODE~3 (quatre pixels par octet) ou paire en
+    MODE~4 (deux pixels par octet), au plus la taille de l'écran (512×192 ou
+    256×192) ; transparence par masque binaire \cite{sam-techman}. Les
+    MODE~1 et~2 ont des attributs (section~\ref{sec:sam-attributs}).
+  \item[Acorn Archimedes] sprite logiciel, sans contrainte locale de couleur.
+    En modes 9 et 12, 16 couleurs parmi 4096, largeur paire (deux pixels par
+    octet) ; en mode 13, les 256 couleurs fixes de la palette par défaut de
+    RISC OS, non modifiables (diagnostic \id{palette.fixed}), largeur libre.
+    Au plus la taille de l'écran ; transparence par masque binaire
+    \cite{archimedes-vidc}.
+  \item[PC MCGA/VGA (mode 13h)] sprite logiciel, sans contrainte locale de
+    couleur ; 256 couleurs parmi 262\,144 (DAC de 6~bits par composante) ;
+    taille libre jusqu'à 320×200 ; transparence par masque binaire
+    \cite{vga-freevga}.
   \item[Amstrad CPC] le nombre d'encres dépend du mode (16, 4 ou 2), choisies
     parmi 27 couleurs ; la largeur doit correspondre à un nombre entier
     d'octets écran (multiple de 2, 4 ou 8 pixels) \cite{cpcwiki-display}.
@@ -264,8 +404,8 @@ la fenêtre des scènes (\kbd{Ctrl+E}).
   \id{project.mode-not-editable} & erreur & le mode existe mais n'est pas éditable (statut \enquote{prévue}). \\
   \id{palette.too-many} & erreur & plus d'entrées que de couleurs simultanées permises. \\
   \id{palette.not-physical} & erreur & code de couleur inexistant sur la machine. \\
-  \id{palette.fixed} & erreur & palette imposée (Spectrum, MO5, TO7, TO7/70) modifiée. \\
-  \id{palette.roles} & erreur & nombre d'entrées différent du nombre de registres attendu (C64, MSX1, TI-99/4A, CPC Plus, Amiga). \\
+  \id{palette.fixed} & erreur & palette imposée (Spectrum, MO5, TO7, TO7/70, mode 13 de l'Archimedes) modifiée. \\
+  \id{palette.roles} & erreur & nombre d'entrées différent du nombre de registres attendu (C64, MSX1, TI-99/4A, CPC Plus, sprites matériels de l'Amiga). \\
   \id{palette.transparent-index} & erreur & l'index transparent du mode n'existe pas dans la palette. \\
   \id{project.uniform-size} & erreur & sprites de tailles différentes alors que le matériel impose une taille commune (MSX1, TI-99/4A, MSX2). \\
   \id{palette.invisible-colour} & avert. & une entrée affichée (ou la couleur propre d'un sprite) utilise la couleur « transparent » du TMS9918 (MSX1, TI-99/4A) : le sprite serait invisible. \\
@@ -275,12 +415,16 @@ la fenêtre des scènes (\kbd{Ctrl+E}).
   \id{sprite.own-color-code} & erreur & couleur propre inexistante sur la machine. \\
   \id{frame.mask-ignored} & avert. & la frame a un masque mais le mode n'en utilise pas. \\
   \id{frame.index-range} & erreur & pixels utilisant un index absent de la palette. \\
-  \id{frame.quantization} & erreur & couleurs non représentables dans la profondeur du mode. \\
+  \id{frame.quantization} & erreur & couleurs non représentables dans la profondeur d'un mode à couleur directe (RGB 5-6-5 du PC et du Falcon en couleur vraie, 5-5-5 du YJK). \\
   \id{frame.alpha} & erreur & alpha partiel dans un mode sans canal alpha. \\
   \id{spectrum.attr.colors} & erreur & plus de deux couleurs dans un bloc d'attributs 8×8. \\
   \id{spectrum.attr.bright} & erreur & couleurs normales et brillantes mélangées dans un bloc. \\
   \id{block.colors} & erreur & plus de deux couleurs dans un groupe de 8×1 pixels (Thomson en mode attributs) ; message \enquote{N couleurs dans un bloc de 8×1 (maximum 2)}. \\
   \id{sprite.line.colors} & erreur & plus d'une couleur sur une ligne de sprite (MSX2) ; message \enquote{N couleurs dans un bloc de L×1 (maximum 1)}. \\
+  \id{sam.attr.colors} & erreur & plus de deux index dans un bloc d'attributs (SAM Coupé, 8×8 en MODE~1, 8×1 en MODE~2) ; section~\ref{sec:sam-attributs}. \\
+  \id{sam.attr.bright} & erreur & les deux index d'un bloc d'attributs du SAM Coupé ne sont pas dans la même moitié de la CLUT (0--7 ou 8--15). \\
+  \id{yjk.group.mask} & erreur & groupe YJK de 4 pixels partiellement transparent (MSX2+, turbo~R) ; section~\ref{sec:yjk}. \\
+  \id{yjk.group.colors} & erreur & couleurs d'un groupe YJK sans chrominance commune, ou couleur absente des 19\,268 couleurs YJK. \\
   \id{scene.*} & --- & diagnostics des scènes (tableau~\ref{tab:diag-scenes}). \\
   \bottomrule
 \end{longtable}
@@ -295,8 +439,8 @@ Le mode d'édition se choisit dans le menu \ui{Édition} (\ui{Mode strict
 (refuse les opérations non conformes)} / \ui{Mode assisté (avertit et propose
 une réparation)} / \ui{Mode attributs (la couleur peinte devient l'encre du
 bloc 8×8)}) ou dans la liste déroulante de la barre supérieure. Le mode
-attributs n'est proposé que pour le ZX Spectrum (pas pour les attributs
-8×1 des Thomson) ; il est
+attributs n'est proposé que pour le ZX Spectrum (ni pour les attributs
+8×1 des Thomson, ni pour ceux du SAM Coupé, ni pour les groupes YJK) ; il est
 sélectionné automatiquement à l'ouverture ou à la création d'un projet
 Spectrum, et le mode assisté l'est pour les autres machines.
 
@@ -364,8 +508,19 @@ Réparations disponibles :
     ou sur une ligne de sprite (MSX2) → conservation des couleurs majoritaires du bloc ou de la ligne,
     les autres étant remplacées par la plus proche des couleurs conservées ;
   \item mélange BRIGHT (Spectrum) → luminosité majoritaire du bloc (pondérée
-    par le nombre de pixels), le noir restant neutre.
+    par le nombre de pixels), le noir restant neutre ;
+  \item attributs du SAM Coupé (MODE~1 et~2) → moitié de la CLUT la plus
+    utilisée du bloc, puis ses deux index les plus fréquents, les autres
+    pixels prenant la plus proche de ces deux couleurs
+    (section~\ref{sec:sam-attributs}) ;
+  \item groupes YJK (MSX2+, turbo~R) → masque uniformisé dans chaque groupe
+    (opaque si au moins 2 pixels sur 4 le sont, transparent sinon), puis
+    meilleure approximation à chrominance commune (section~\ref{sec:yjk}).
 \end{itemize}
+La fenêtre \ui{Réparation assistée} résume chaque famille d'actions, par
+exemple \enquote{N bloc(s) réduits à leurs couleurs majoritaires (P
+pixel(s) recolorés)} ou, en YJK, \enquote{N groupe(s) YJK au masque
+uniformisé, M groupe(s) quantifiés en YJK}.
 
 La réparation ne porte que sur la frame courante ; répétez-la sur chaque frame
 signalée. Pour réparer toutes les frames d'un coup, vous pouvez convertir le

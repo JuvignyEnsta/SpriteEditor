@@ -33,22 +33,25 @@ crates/
                         tools/{mod,shapes,brush,fill,spray,transform,filter,clipboard}.rs
   sprite-hardware/src/  lib.rs model.rs catalog.rs context.rs validate.rs
                         scene.rs clash.rs repair.rs quantize.rs convert.rs
-                        profiles/{mod,pc,spectrum,c64,cpc,msx1,ti99,msx2,
-                                  cpcplus,amiga,sam,atari,next,thomson,
-                                  oric,planned}.rs
+                        yjk.rs
+                        profiles/{mod,pc,vga,spectrum,c64,cpc,msx1,ti99,
+                                  msx2,msx2plus,cpcplus,amiga,sam,atari,
+                                  next,thomson,oric,archimedes,planned}.rs
   sprite-render/src/    lib.rs
   sprite-formats/src/   lib.rs error.rs project_file.rs png_io.rs atlas.rs
                         import.rs export.rs matrix.rs codegen.rs asm.rs
-                        native/{mod,spectrum,c64,cpc,msx1,pc,msx2,
-                                cpcplus,amiga,sam,atari,next,thomson,oric}.rs
+                        native/{mod,spectrum,c64,cpc,msx1,pc,vga,msx2,
+                                msx2plus,cpcplus,amiga,amiga_planar,sam,
+                                atari,next,thomson,oric,archimedes}.rs
   sprite-formats/tests/ workflow.rs
   sprite-cli/src/       main.rs
   sprite-app/src/       main.rs app.rs document.rs canvas.rs panels.rs
                         dialogs.rs tools.rs icons.rs scene_view.rs
   sprite-app/assets/    icons.png
   sprite-verify/src/    main.rs capture.rs spectrum.rs c64.rs cpc.rs
-                        cpcplus.rs msx.rs msxemu.rs sam.rs amiga.rs
-                        aga.rs atari.rs next.rs oric.rs thomson.rs
+                        cpcplus.rs msx.rs msxemu.rs msx2plus.rs sam.rs
+                        amiga.rs aga.rs amiga_sw.rs atari.rs next.rs
+                        oric.rs thomson.rs vga.rs archimedes.rs
 docs/
   developer/            architecture-decisions.md
   requirements/         traceability.md
@@ -71,12 +74,14 @@ docs/
     MO5, \hex{\$E7C3} sur TO).
   \item[Bitplan] plan de bits : l'index de couleur d'un pixel est réparti
     sur plusieurs plans, un bit par plan (Atari ST : quatre plans entrelacés
-    par mots de 16~bits ; Amiga).
+    par mots de 16~bits ; Falcon : huit plans entrelacés ; Amiga : plans
+    séparés, un plan après l'autre).
   \item[Disquette \code{AUTO}] image de disquette dont le dossier
     \code{AUTO} contient un programme que TOS exécute au démarrage ; moyen de
     lancer le programme d'exemple Atari dans Hatari.
   \item[Bloc] zone rectangulaire soumise à une contrainte de couleurs (8×8 pour
-    le Spectrum).
+    le Spectrum et le SAM MODE~1, 8×1 pour les Thomson et le SAM MODE~2,
+    groupe 4×1 pour le YJK).
   \item[Bloc d'amorçage] secteurs 0--1 (1\,024~octets) d'une disquette
     Amiga, chargés et exécutés par le Kickstart ; la cible \code{aga} y lit
     la suite de la disquette par \code{DoIO} (\code{CMD\_READ}).
@@ -86,10 +91,16 @@ docs/
     4~bits forts ou faibles d'une écriture de couleur 24~bits.
   \item[Color clash] artefact dû au partage des couleurs d'un bloc ; détecté
     par \code{spectrum.attr.colors} / \code{block.colors}.
+  \item[CLUT] table de correspondance des couleurs (\emph{colour look-up
+    table}) : registres de palette programmables ; sur le SAM Coupé,
+    16~registres de 7~bits parmi 128 couleurs.
   \item[Code matériel] valeur \code{HwColor} interprétée par la palette
     physique d'une machine.
   \item[Composite (sprite)] objet formé de plusieurs sprites matériels placés
     à positions relatives ; représenté par une scène.
+  \item[DAC] convertisseur numérique-analogique de la palette VGA :
+    256~registres de 3 × 6~bits (262\,144 couleurs), programmés par les ports
+    \hex{3C8h} et \hex{3C9h} (\code{vga::dac\_bytes}).
   \item[Delta creux] \code{FrameDelta::Sparse} : liste des seuls pixels
     modifiés.
   \item[Diagnostic] résultat localisé du validateur (\code{Diagnostic}).
@@ -101,6 +112,10 @@ docs/
   \item[Générateur de code] exporteur \code{code-c}, \code{code-rust} ou
     \code{code-python} qui convertit les fichiers d'un exporteur natif en
     source (\code{CodeExporter}).
+  \item[IFF ILBM] format d'image de l'Amiga (Electronic Arts, 1985--1986) :
+    en-tête \code{BMHD}, palette \code{CMAP}, données \code{BODY} ligne par
+    ligne, plans puis masque ; l'export \code{amiga-planar} reprend cet
+    ordre et produit un fichier \code{.iff} par frame.
   \item[Identifiant stable] \code{Sprite::id}, qui ne change pas quand on
     ajoute ou supprime d'autres sprites ; référencé par les placements.
   \item[Masque] \code{Raster<bool>} de transparence ; \code{true} = opaque dans
@@ -112,6 +127,9 @@ docs/
     Spectrum Next (256 ou 128~octets), référencé par les attributs de
     sprite.
   \item[Mode] profil vidéo/type de sprite d'une machine (\code{ModeProfile}).
+  \item[Moitié de CLUT] sur le SAM Coupé en MODE~1 et~2, le bit BRIGHT de
+    l'attribut choisit les entrées 0--7 ou 8--15 pour l'encre \emph{et} le
+    papier (contrainte \code{BrightHalves}, codes \code{sam.attr.*}).
   \item[Palette logique] entrées utilisables simultanément (\code{Palette}).
   \item[Palette physique] couleurs que le matériel sait produire
     (\code{PhysicalPalette}).
@@ -127,6 +145,10 @@ docs/
   \item[Sprite matériel / logiciel] sprite géré par le circuit vidéo
     (\code{SpriteKind::Hardware}) ou dessiné par programme dans la mémoire écran
     (\code{SpriteKind::Software}).
+  \item[Statut par machine] statut d'un exporteur pour un couple
+    machine/mode (\code{Exporter::status\_for}) ; un exporteur partagé peut
+    être \enquote{validé par émulateur} pour une machine et non pour une
+    autre (MSX2+ et turbo~R).
   \item[Table lumineuse] affichage des frames voisines en transparence
     (\code{OnionSkin}).
   \item[Vecteur de référence] entrée minimale et sortie binaire attendue,
@@ -134,8 +156,16 @@ docs/
   \item[Vérification en émulateur] exécution d'un export dans un émulateur et
     comparaison de l'écran à un modèle indépendant (\crate{sprite-verify},
     statut \code{EmulatorVerified}).
+  \item[VIDC] circuit vidéo de l'Acorn Archimedes (VIDC1) : 16~registres de
+    12~bits ; en 256 couleurs, 4~bits du pixel passent par un registre et
+    4~bits fournissent directement les bits forts des composantes.
+  \item[Videl] circuit vidéo de l'Atari Falcon~030 : 256~registres de
+    6~bits par composante ou couleur vraie RGB~565.
   \item[Xephyr] serveur X imbriqué, affiché dans une fenêtre ; d'abord
     utilisé pour piloter dcmoto à la souris, il héberge depuis la fin du
     jalon~4 \emph{tous} les émulateurs de \crate{sprite-verify}
     (\code{capture::display}, \code{SPRITE\_VERIFY\_DISPLAY}).
+  \item[YJK] codage de couleur du V9958 (MSX2+, SCREEN~12) : par groupe de
+    4~pixels, une luminance Y par pixel et une chrominance (J, K) commune ;
+    19\,268 couleurs distinctes (module \code{sprite\_hardware::yjk}).
 \end{description}

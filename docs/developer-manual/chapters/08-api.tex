@@ -153,9 +153,96 @@ Points d'attention :
       \item \code{sprite\_formats::export} : \code{AmigaAgaSprites},
         \code{OricHires}, \code{OricAsm}.
     \end{itemize}
+    Ajouts du jalon~5 (figure~\ref{fig:jalon5-classes},
+    chapitre~\ref{chap:materiel}) :
+    \begin{itemize}
+      \item \code{sprite\_hardware::yjk} (module nouveau) : \code{Group},
+        \code{to\_rgb5}, \code{solve}, \code{best}, \code{encode},
+        \code{decode} (listing~\ref{lst:yjk-group}) ;
+      \item \code{sprite\_hardware::model::Constraint} : variantes
+        \code{BrightHalves \{block\}} et \code{YjkGroups} ;
+        \code{validate::BlockProblem} : \code{YjkPartialMask},
+        \code{YjkColors} (un \code{match} exhaustif écrit hors du crate sur
+        ces deux énumérations doit traiter les nouvelles variantes) ;
+      \item \code{sprite\_hardware::profiles::vga} : \code{MODES},
+        \code{dac\_bytes} ; \code{profiles::archimedes} : \code{MODES},
+        \code{MODE13\_PALETTE}, \code{mode13\_rgb4}, \code{vdu19\_rgb} ;
+        \code{profiles::msx2plus} : \code{MODES} ;
+        \code{profiles::atari} : \code{FALCON\_MODES},
+        \code{falcon\_vsetrgb} ; \code{profiles::thomson} :
+        \code{TO9\_MODES} ; \code{profiles::amiga} : \code{planes},
+        \code{is\_hires} ; \code{profiles::sam::MODES} compte quatre modes ;
+        \code{profiles::planned} : \code{VGA}, \code{TO9},
+        \code{ATARI\_FALCON}, \code{ARCHIMEDES}, \code{MSX2PLUS},
+        \code{MSX\_TURBO\_R} (\code{SAM} a été supprimé) ;
+      \item \code{sprite\_formats::native} : modules \code{vga}
+        (\code{encode\_frame}, \code{decode\_frame}, \code{encode\_palette}),
+        \code{archimedes} (\code{encode\_frame}, \code{encode\_palette}),
+        \code{msx2plus} (\code{encode\_frame}) et \code{amiga\_planar}
+        (\code{frame\_len}, \code{encode\_frame}, \code{decode\_frame},
+        \code{encode\_palette\_ocs}, \code{encode\_palette\_aga\_split},
+        \code{ilbm}) ; \code{native::atari} : \code{encode\_frame\_tc},
+        \code{encode\_palette\_falcon} ; \code{native::sam} :
+        \code{encode\_mode1}, \code{encode\_mode2}, \code{encode\_mode3},
+        \code{MODE3\_PIXEL\_OF\_ENTRY} ;
+      \item \code{sprite\_formats::asm} : \code{SAM\_MODE2\_DRAW},
+        \code{SamModeExample}, \code{sam\_mode\_example\_sbt},
+        \code{falcon\_planar\_routine}, \code{FALCON\_TC\_DRAW},
+        \code{FalconExample}, \code{falcon\_example\_prg},
+        \code{VGA\_DRAW\_MASKED}, \code{VgaExample}, \code{vga\_example\_com},
+        \code{ARC\_DRAW\_MASKED}, \code{ArcExample}, \code{arc\_example},
+        \code{YJK\_DRAW}, \code{YjkExample}, \code{yjk\_example\_rom},
+        \code{AMIGA\_DRAW\_MASKED}, \code{AmigaExample},
+        \code{amiga\_example} ;
+      \item \code{sprite\_formats::export} : \code{VgaLinear},
+        \code{VgaAsm}, \code{ArcSprites}, \code{ArcAsm},
+        \code{Msx2PlusYjk}, \code{Msx2PlusRom}, \code{FalconSprites},
+        \code{FalconAsm}, \code{AmigaPlanar}, \code{AmigaAsm} ; le registre
+        compte désormais 39~exporteurs (dont les trois générateurs de code).
+        La méthode \code{Exporter::status\_for(machine, mode)}, dont
+        l'implémentation par défaut renvoie \code{status()}, est surchargée
+        par \code{Msx2PlusYjk} et \code{Msx2PlusRom} pour donner au turbo~R
+        un statut propre (section~\ref{sec:api-status}).
+    \end{itemize}
     L'extrait du listing~\ref{lst:scene-api} (chapitre~\ref{chap:modele})
     montre la création, la validation et le rendu d'une scène.
 \end{itemize}
+
+\section{Statut d'un exporteur pour une machine (jalon~5)}
+\label{sec:api-status}
+
+Depuis que plusieurs machines partagent des exporteurs (TI-99/4A et MSX1,
+TO7 et TO7/70, MSX2+ et turbo~R), le statut à afficher n'est plus celui de
+l'exporteur seul : une interface ou un script doit appeler
+\code{status\_for(machine, mode)}, et seulement pour un couple que
+l'exporteur accepte (\code{supports}). C'est ce que font la CLI
+(\code{sprite-cli exporters projet}), la matrice de support
+(\fichier{matrix.rs}), le manifeste d'export, les générateurs de code et le
+dialogue d'export de l'application.
+
+\begin{lstlisting}[language=Rust,caption={[Statut par machine]Statut d'un
+  exporteur pour une machine et un mode (extrait vérifié par compilation et
+  exécution hors dépôt).},label={lst:export-status}]
+use sprite_formats::{ExportStatus, find_exporter};
+
+/// Statut d'un exporteur pour une machine et un mode donnés.
+pub fn status(id: &str, machine: &str, mode: &str) -> Option<ExportStatus> {
+    let exporter = find_exporter(id)?;
+    exporter
+        .supports(machine, mode)
+        .then(|| exporter.status_for(machine, mode))
+}
+\end{lstlisting}
+
+Exécuté sur le code courant, cet extrait donne
+\code{Some(EmulatorVerified)} pour \code{("msx2plus-yjk", "msx2plus",
+"sw-yjk")} et pour \code{msx2plus-rom} sur la même machine,
+\code{Some(TestedByVectors)} pour \code{msx2plus-yjk} et
+\code{Some(Experimental)} pour \code{msx2plus-rom} sur
+\code{msx-turbo-r}, et \code{None} pour \code{("msx2plus-rom", "msx2",
+"hw-sprite-m2")} (couple non accepté). Tous les autres couples
+machine/mode du jalon~5 donnent \code{EmulatorVerified} pour leurs deux
+exporteurs.
 
 \section{Conversion par l'API}
 
@@ -232,6 +319,29 @@ utilisateur (\code{NotCompliant}, \code{Unsupported}), corruption de fichier
   \item affiche le dialogue courant (\code{dialogs::show}).
 \end{enumerate}
 
+\code{EditorApp::new(cc, path)} délègue depuis le jalon~5 à
+\code{EditorApp::with\_context(egui\_ctx, path)}, qui ne demande qu'un
+\code{egui::Context} : les tests d'interface construisent ainsi
+l'application sans fenêtre. Le test
+\code{large\_physical\_palettes\_fit\_on\_screen}
+(\fichier{crates/sprite-app/src/dialogs.rs}) s'en sert pour ouvrir le
+dialogue de choix de couleur sur chaque mode à grande palette physique
+(plus d'une page, au plus 4096 couleurs) et vérifier qu'il tient dans un
+écran de 1024×600 :
+
+\begin{lstlisting}[language=Rust,caption={[Application sans fenêtre]Construction
+  de l'application dans un test (\fichier{crates/sprite-app/src/dialogs.rs},
+  extrait).},label={lst:with-context}]
+let ctx = egui::Context::default();
+let mut app = EditorApp::with_context(&ctx, None);
+app.set_document(Document::new(project, None));
+app.dialog = Some(Dialog::PaletteEntry {
+    index: 1,
+    per_sprite: false,
+    page: None,
+});
+\end{lstlisting}
+
 Au démarrage, \code{default\_project()} crée un projet PC moderne
 \code{rgba32} 32×32 (taille et remplissage du mode), sauf si un chemin de
 projet est passé en argument ; l'option \code{-{}-scenes} positionne
@@ -289,7 +399,7 @@ d'erreur, préfixé \enquote{erreur :}).
   \code{new} & \code{--machine --mode [--size LxH] [--name] sortie} & \code{find\_mode}, \code{is\_editable}, \code{size\_rule.accepts} (taille refusée si non permise par le mode), \code{default\_palette}, \code{default\_fill}, \code{Project::new}, \code{save\_project} \\
   \code{info} & \code{projet} & \code{load\_project}, \code{Project::sprites}, \code{Project::scenes} (nom, taille, nombre de placements) \\
   \code{validate} & \code{projet} & \code{validate\_project}, \code{Location::describe} \\
-  \code{export} & \code{projet --format ID --out DIR [--sprite planche:index]} & \code{run\_export}, \code{write\_outputs} ; \code{ID} parmi les 14 exporteurs, dont \code{zx-asm} et \code{code-c|code-rust|code-python} \\
+  \code{export} & \code{projet --format ID --out DIR [--sprite planche:index]} & \code{run\_export}, \code{write\_outputs} ; \code{ID} parmi les 39 exporteurs (liste : \code{sprite-cli exporters}), dont \code{zx-asm} et \code{code-c|code-rust|code-python} \\
   \code{convert} & \code{projet --machine --mode [--repair] sortie} & \code{convert\_project}, \code{save\_project} \\
   \code{import-png} & \code{png --machine --mode [--cell LxH] [--rebuild-palette] sortie} & \code{import\_png}, \code{validate\_project}, \code{save\_project} \\
   \code{matrix} & \code{[--format markdown|latex] [--output FICHIER]} & \code{matrix::markdown}, \code{matrix::latex} \\
@@ -333,7 +443,15 @@ et \ref{lst:exporter}) ont été extraits automatiquement des sources LaTeX,
 recompilés et exécutés sans modification ; le même crate a calculé les
 valeurs citées au chapitre~\ref{chap:exports} pour \code{next\_attributes}
 et \code{memo7\_checksum}, et revérifié celles de \code{hardware\_word},
-\code{palette\_bytes}, \code{ef9369\_bytes} et \code{AttrLayout::byte}. Les octets complets
+\code{palette\_bytes}, \code{ef9369\_bytes} et \code{AttrLayout::byte}. Lors
+de la mise à jour du jalon~5 (23 novembre 2026, \code{rustc 1.93.0}), les
+trois extraits nouveaux (listings~\ref{lst:sam-halves},
+\ref{lst:yjk-group} et~\ref{lst:export-status}) ont été compilés et
+exécutés dans un crate temporaire de même structure (sans
+\crate{sprite-render} ni \code{serde\_json}, inutiles ici), qui a aussi
+calculé les valeurs YJK, les statuts par machine et les palettes par défaut
+citées au chapitre~\ref{chap:materiel} ; les extraits des jalons
+précédents n'ont pas été recompilés à cette occasion. Les octets complets
 des paires attachées Amiga cités au chapitre~\ref{chap:exports} ont été
 produits dans le même crate, dont voici le manifeste :
 

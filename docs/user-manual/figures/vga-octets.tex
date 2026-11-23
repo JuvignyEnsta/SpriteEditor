@@ -1,0 +1,51 @@
+% Format vga-linear (PC MCGA / VGA, mode 13h) : deux octets par pixel,
+% masque puis couleur, et rôle de la palette DAC (chapitre 10f, section
+% sec:sauv-vga ; crates/sprite-formats/src/native/vga.rs, référence [pc-vga]).
+%
+% Valeurs RÉELLES : les 10 premiers pixels de la ligne 5 de la boule 24×24
+% du tutoriel (fichier boule_boule.vgs produit par
+% « sprite-cli export boule.rsprite --format vga-linear », octets 240 à 259 :
+% FF 00 FF 00 FF 00 00 00 00 0D 00 0D 00 0D 00 0D 00 0D 00 0C) et les
+% entrées 0, 12 et 13 du fichier boule.pal (00 00 00, 3A 22 09, 3E 25 0A).
+% Couleurs affichées : niveaux 6 bits multipliés par 255/63 (approximation).
+\begin{tikzpicture}[font=\footnotesize\sffamily,x=1cm,y=1cm]
+  \definecolor{vgaA}{RGB}{251,150,40}% entrée 13 = (62, 37, 10)
+  \definecolor{vgaB}{RGB}{235,138,36}% entrée 12 = (58, 34, 9)
+  % --- Pixels 0 à 9 de la ligne 5 -------------------------------------------
+  \node[anchor=east] at (-0.15,3.3) {pixels (ligne 5)};
+  \foreach \i/\k in {0/t,1/t,2/t,3/n,4/a,5/a,6/a,7/a,8/a,9/b} {
+    \if\k t
+      \fill[gray!20] (1.0*\i,3) rectangle +(0.6,0.6);
+      \fill[white] (1.0*\i,3) rectangle +(0.3,0.3);
+      \fill[white] (1.0*\i+0.3,3.3) rectangle +(0.3,0.3);
+    \fi
+    \if\k n \fill[black] (1.0*\i,3) rectangle +(0.6,0.6); \fi
+    \if\k a \fill[vgaA] (1.0*\i,3) rectangle +(0.6,0.6); \fi
+    \if\k b \fill[vgaB] (1.0*\i,3) rectangle +(0.6,0.6); \fi
+    \draw (1.0*\i,3) rectangle +(0.6,0.6);
+    \node at (1.0*\i+0.3,3.85) {\i};
+  }
+  % --- Octets du fichier .vgs -------------------------------------------------
+  \node[anchor=east] at (-0.15,1.95) {octets (masque, couleur)};
+  \foreach \i/\m/\c in {0/FF/00,1/FF/00,2/FF/00,3/00/00,4/00/0D,
+                        5/00/0D,6/00/0D,7/00/0D,8/00/0D,9/00/0C} {
+    \node[draw,fill=blue!8,minimum width=0.6cm,minimum height=0.45cm,
+          inner sep=0pt,font=\scriptsize\ttfamily] at (1.0*\i+0.3,2.2) {\m};
+    \node[draw,fill=orange!12,minimum width=0.6cm,minimum height=0.45cm,
+          inner sep=0pt,font=\scriptsize\ttfamily] at (1.0*\i+0.3,1.7) {\c};
+    \draw[-{Latex[length=1.5mm]},gray] (1.0*\i+0.3,2.95) -- (1.0*\i+0.3,2.45);
+  }
+  \node[anchor=west,blue!60!black,font=\scriptsize] at (10,2.2) {masque : \texttt{FF} transparent, \texttt{00} opaque};
+  \node[anchor=west,orange!60!black,font=\scriptsize] at (10,1.7) {couleur : index 0--255};
+  % --- Écran et palette ---------------------------------------------------------
+  \node[draw,rounded corners,align=left,anchor=north west,text width=6.9cm]
+    at (-3.4,1.1) {écran linéaire en \texttt{A000:0000}, 320 octets par ligne :\\
+      octet du pixel $(x, y)$ = \texttt{A000:}$(320\,y + x)$\\[2pt]
+      \texttt{écran = (écran AND masque) OR couleur}\\
+      (un \texttt{LODSW} lit masque dans \texttt{AL}, couleur dans \texttt{AH})};
+  \node[draw,rounded corners,align=left,anchor=north west,text width=7.6cm]
+    at (4.3,1.1) {palette \fichier{boule.pal} : 256 × (R, V, B), 0--63 (6 bits),\\
+      envoyée sur le port \texttt{3C9h} après l'index 0 sur \texttt{3C8h} :\\[2pt]
+      entrée 0 : \texttt{00 00 00} (noir, contour)\\
+      entrée 12 : \texttt{3A 22 09} \quad entrée 13 : \texttt{3E 25 0A}};
+\end{tikzpicture}

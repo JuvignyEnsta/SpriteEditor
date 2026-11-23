@@ -9,7 +9,7 @@
 > Date de la passe de vérification : **2026-11-22**. Méthode : recherche
 > documentaire (manuels techniques, wikis de référence, datasheets),
 > confrontation des sources, puis tests de conformité dans le code. Les
-> vérifications en émulateur (jalons 2 à 4) sont décrites en fin de
+> vérifications en émulateur (jalons 2 à 5) sont décrites en fin de
 > document ; aucune vérification sur matériel réel n'a encore été faite.
 
 Légende des niveaux de confiance : **haute** (plusieurs sources concordantes
@@ -556,7 +556,7 @@ commun aux deux luminosités), `sw-mode2` (`BrightHalves` 8×1) et `sw-mode3`
 positions de la routine `sam_draw_masked` sont des colonnes d'octets
 (granularité 2 pixels).
 
-## Vérifications en émulateur (jalons 2 à 4)
+## Vérifications en émulateur (jalons 2 à 5)
 
 L'outil `sprite-verify` (`cargo run -p sprite-verify -- <cible>`, cibles
 `spectrum`, `c64`, `cpc`, `cpcplus`, `msx1`, `msx2`, `msx2-or`, `msx2plus`, `turbor`, `sam`,
@@ -607,8 +607,10 @@ Ces exports ont le statut « validé par émulateur ». Aucun n'est encore
 Non vérifié en émulateur : PC (formats génériques), TI-99/4A (même VDP que
 le MSX1, non émulé ici), générateurs de code C/Rust/Python (compilation
 vérifiée quand les outils sont présents). Retro Virtual Machine ne
-s'automatise pas en ligne de commande ; MAME ne dispose pas des ROM
-nécessaires dans cet environnement.
+s'automatise pas en ligne de commande. MAME n'est utilisé que pour
+l'Archimedes (pilote `aa310`, RISC OS 3.10), seule machine dont les ROM
+sont disponibles dans cet environnement. Le turbo R n'est pas vérifié :
+la cible `turbor` est prête mais les ROM système FS-A1ST/FS-A1GT manquent.
 
 ---
 
@@ -672,8 +674,9 @@ points ci-dessous (valeurs 32–63, inversion) y sont résolus.
 ### Thomson TO7, TO7/70, MO5, TO8, TO9, TO9+ — confiance haute (modes), moyenne (8×1 sur MO5)
 
 MO5, TO7, TO7/70 et TO8 (attributs, bitmap 4, bitmap 16) sont implémentés
-depuis le jalon 4 (voir [thomson-video]) ; le TO9/TO9+ et les autres modes
-du TO8 restent prévus.
+depuis le jalon 4 (voir [thomson-video]) ; le TO9/TO9+ reprend le mode
+attributs du TO8 depuis le jalon 5 (`TO9_MODES`) ; ses modes bitmap et les
+autres modes du TO8 restent prévus.
 
 - TO7 : 320×200, 8 couleurs, 2 couleurs par 8×1.
 - TO7/70, MO5 : 320×200, 16 couleurs, contrainte de proximité 8×1.
@@ -839,14 +842,14 @@ Le mode 13h est implémenté depuis le jalon 5 (voir [pc-vga]).
 | 2 | C64 : « couleur 0 réservée pour la transparence » | motif de bits 0/00, pas la couleur noire | appliqué (`c64.rs`) |
 | 3 | C64 : multicolore « en regroupant les sprites par paire » | bit par sprite `$D01C` | appliqué (`c64.rs`) |
 | 4 | CPC : 160/320/640×256 | 200 lignes en standard | appliqué (`cpc.rs`) |
-| 5 | CPC+ : « sprite mode 2/1/0 » | agrandissement ×1/×2/×4 | consigné |
+| 5 | CPC+ : « sprite mode 2/1/0 » | agrandissement ×1/×2/×4 | appliqué (`cpcplus.rs`, modes `hw-sprite-x1/x2/x4`) |
 | 6 | MSX1 : mode « contraintes Spectrum » | inexistant (8×1 en SCREEN 2) | consigné |
-| 7 | MSX2+ : « 16 millions de couleurs ? » | 19 268 (YJK) / 12 499 + 16 | consigné |
-| 8 | turbo R : 512×512 256 couleurs | inexistant | consigné |
-| 9 | TO9 = TO8 + 320×200 4 c. | modes identiques TO8/TO9 | appliqué au TO8 (bitmap 4) ; TO9 prévu |
+| 7 | MSX2+ : « 16 millions de couleurs ? » | 19 268 (YJK) / 12 499 + 16 | appliqué à SCREEN 12 (`msx2plus.rs`, `sw-yjk`) ; SCREEN 10/11 prévus |
+| 8 | turbo R : 512×512 256 couleurs | inexistant | appliqué (mode non proposé ; le turbo R reprend les modes du MSX2+) |
+| 9 | TO9 = TO8 + 320×200 4 c. | modes identiques TO8/TO9 | appliqué au TO8 (bitmap 4) ; TO9 : mode attributs (`TO9_MODES`), modes bitmap prévus |
 | 10 | Enterprise : 320×256 « comme Spectrum » | attributs 8×1 | consigné |
 | 11 | DAI : 528×240 | non confirmé (528 = mode texte) | consigné |
-| 12 | MCGA : « 256 parmi 16 millions » | parmi 262 144 | consigné |
+| 12 | MCGA : « 256 parmi 16 millions » | parmi 262 144 | appliqué (`vga.rs`, `sw-mode13h`) |
 | 13 | Next : « 64 ou 128 sprites » | 128 sprites ; 64/128 = motifs | appliqué (`next.rs`) |
 | 14 | Amiga ECS : sprites « dépendent résolution écran » | résolution des sprites propre (SPRES de BPLCON3, AGA) | consigné ; l'éditeur suppose des pixels de 140 ns |
 

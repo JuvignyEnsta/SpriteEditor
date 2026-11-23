@@ -1,0 +1,59 @@
+% Attributs du SAM Coupé en MODE 1 (blocs 8x8) et MODE 2 (cellules 8x1)
+% (crates/sprite-hardware/src/profiles/sam.rs, contrainte BrightHalves,
+% référence [sam-tech], correspondance vérifiée dans SimCoupe) :
+%   - octet d'attribut : F B P2 P1 P0 I2 I1 I0 ;
+%   - encre = CLUT(INK + 8 x BRIGHT), papier = CLUT(PAPER + 8 x BRIGHT) :
+%     les deux couleurs d'un bloc sont dans la MÊME moitié de la CLUT ;
+%   - index 0-7 = moitié BRIGHT = 0, index 8-15 = moitié BRIGHT = 1.
+% Couleurs : CLUT par défaut du profil (codes 0, 16, 32, 48, 64, 80, 96, 120,
+% 8, 17, 34, 51, 68, 85, 102, 127), rendues avec la formule de SimCoupe.
+\begin{tikzpicture}[font=\footnotesize\sffamily,x=0.8cm,y=0.8cm]
+  % --- CLUT (16 registres en deux moitiés) --------------------------------------
+  \foreach \r/\g/\b [count=\i from 0] in
+      {0/0/0, 0/0/146, 146/0/0, 146/0/146, 0/146/0, 0/146/146, 146/146/0, 182/182/182,
+       36/36/36, 0/0/219, 219/0/0, 219/0/219, 0/219/0, 0/219/219, 219/219/0, 255/255/255} {
+    \pgfmathtruncatemacro{\col}{mod(\i,8)}
+    \pgfmathtruncatemacro{\row}{\i/8}
+    \xglobal\definecolor{c\i}{RGB}{\r,\g,\b}% global : réutilisée hors de la boucle
+    \fill[c\i] (\col,4-1.4*\row) rectangle ++(1,0.8);
+    \draw (\col,4-1.4*\row) rectangle ++(1,0.8);
+    \pgfmathtruncatemacro{\light}{ifthenelse(\r+\g+\b>300,1,0)}% pas de « ? : » (actifs avec babel-french)
+    \ifnum\light=1 \node at (\col+0.5,4.4-1.4*\row) {\i};
+    \else \node[text=white] at (\col+0.5,4.4-1.4*\row) {\i}; \fi
+  }
+  \node[anchor=east,align=right] at (-0.2,4.4) {moitié BRIGHT = 0\\(index 0--7)};
+  \node[anchor=east,align=right] at (-0.2,3.0) {moitié BRIGHT = 1\\(index 8--15)};
+  \node[anchor=south] at (4,4.95) {CLUT : 16 registres, chacun parmi 128 couleurs};
+  % --- Octet d'attribut ------------------------------------------------------------
+  \foreach \lab [count=\i from 0] in {F,B,P2,P1,P0,I2,I1,I0} {
+    \ifnum\i=0 \def\fc{gray!15}\else\ifnum\i=1 \def\fc{yellow!40}\else\ifnum\i<5 \def\fc{blue!12}\else\def\fc{orange!25}\fi\fi\fi
+    \fill[\fc] (\i,0.4) rectangle ++(1,0.8);
+    \draw (\i,0.4) rectangle ++(1,0.8);
+    \node[font=\ttfamily] at (\i+0.5,0.8) {\lab};
+  }
+  \node[anchor=east,align=right] at (-0.2,0.8) {octet d'attribut\\(bloc 8×8 ou 8×1)};
+  \node[font=\scriptsize\sffamily,anchor=west] at (0,0.0) {B = moitié de la CLUT (BRIGHT)};
+  \node[font=\scriptsize\sffamily,anchor=west] at (0,-0.45) {papier = CLUT(PAPER + 8 × B)};
+  \node[font=\scriptsize\sffamily,anchor=west] at (0,-0.9) {encre = CLUT(INK + 8 × B)};
+  % --- Deux blocs d'exemple ------------------------------------------------------------
+  \begin{scope}[shift={(9.6,2.2)}]
+    \node[anchor=south] at (1.6,2.85) {conforme};
+    \fill[c2] (0,0) rectangle (3.2,2.6);
+    \fill[c5] (0.8,0.6) rectangle (2.4,2.0);
+    \draw (0,0) rectangle (3.2,2.6);
+    \node[align=center,font=\scriptsize\sffamily] at (1.6,-0.45) {index 2 et 5\\(même moitié)};
+  \end{scope}
+  \begin{scope}[shift={(13.6,2.2)}]
+    \node[anchor=south] at (1.6,2.85) {\id{sam.attr.bright}};
+    \fill[c2] (0,0) rectangle (3.2,2.6);
+    \fill[c10] (0.8,0.6) rectangle (2.4,2.0);
+    \draw[red!70!black,very thick] (0,0) rectangle (3.2,2.6);
+    \node[align=center,font=\scriptsize\sffamily] at (1.6,-0.45) {index 2 et 10\\(deux moitiés)};
+  \end{scope}
+  \node[anchor=north west,align=left,text width=7.2cm,font=\scriptsize\sffamily] at (9.6,0.9) {%
+    Un seul bit B par bloc : l'encre et le papier viennent de la même
+    moitié de la CLUT. Ce sont les \emph{index} qui comptent : les entrées
+    0 et 8 sont deux registres distincts (pas de \enquote{noir neutre} comme
+    sur le Spectrum), et deux index de même couleur comptent pour deux.
+    Plus de deux index dans un bloc : \id{sam.attr.colors}.};
+\end{tikzpicture}

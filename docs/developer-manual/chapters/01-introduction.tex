@@ -5,8 +5,10 @@
 
 L'éditeur de sprites rétro est une application de bureau écrite en Rust pour
 dessiner, animer et exporter des sprites destinés à des machines anciennes
-(ZX Spectrum, Commodore~64, Amstrad CPC et CPC Plus, MSX1, TI-99/4A, MSX2,
-Amiga OCS/ECS) ou modernes (PC), en respectant
+(ZX Spectrum et Spectrum Next, Commodore~64, Amstrad CPC et CPC Plus, MSX1,
+TI-99/4A, MSX2, MSX2+ et turbo~R, Amiga OCS/ECS et AGA, SAM Coupé, Oric,
+Thomson MO5, TO7, TO8 et TO9, Atari ST, STE et Falcon~030, Acorn
+Archimedes, PC MCGA/VGA) ou modernes (PC), en respectant
 les \emph{vraies} limites graphiques de chaque cible. Les principes directeurs,
 fixés par \fichier{CLAUDE.md} (section~1), conditionnent toute l'architecture :
 
@@ -84,25 +86,30 @@ leur succès n'est donc probant que si l'outil est installé.
   \caption{Exécutables externes utilisés (versions observées lors de la rédaction).}
   \label{tab:outils-externes}
   \small
-  \begin{tabularx}{\linewidth}{@{}llX@{}}
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.7cm}>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}X@{}}
     \toprule
     Exécutable & Version observée & Utilisé par \\
     \midrule
     \code{cc}, \code{c++} & système & \code{codegen::tests::c\_and\_cpp\_compile\_and\_return\_native\_bytes} \\
     \code{rustc}, \code{python3} & 1.93.0, système & \code{codegen::tests::rust\_compiles\_and\_python\_imports} \\
-    \code{sjasmplus} & 1.21.0 \cite{sjasmplus} & \code{asm::tests::*\_assembles\_with\_sjasmplus} (3), \code{export::tests::zx\_asm\_export\_assembles}, \code{export::tests::example\_programs\_assemble}, \code{export::tests::next\_example\_assembles}, \crate{sprite-verify} \\
+    \code{sjasmplus} & 1.21.0 \cite{sjasmplus} & \code{asm::tests::*\_assembles\_with\_sjasmplus} (3), \code{export::tests::zx\_asm\_export\_assembles}, \code{export::tests::example\_programs\_assemble} (dont SAM MODE~1 à~4, MSX2+ et turbo~R), \code{export::tests::next\_example\_assembles}, \crate{sprite-verify} \\
     \code{fuse-sdl} + ROM \fichier{opense.rom} & Fuse 1.6.0 \cite{fuse} & \crate{sprite-verify spectrum} (paquet \code{spectrum-roms}) \\
     \code{x64sc} & VICE 3.7.1 \cite{vice} & \crate{sprite-verify c64} (ROM du C64 installées) \\
     \code{cpcec}, \code{msxec} & 20241224 \cite{cpcec} & \crate{sprite-verify cpc}, \code{cpcplus}, \code{msx1}, \code{msx2}, \code{msx2-or} \\
     \code{openmsx} & 19.1, machines C-BIOS \cite{openmsx} & \crate{sprite-verify msx1}, \code{msx2}, \code{msx2-or}, \code{msx2plus} \\
-    idem + ROM système FS-A1ST ou FS-A1GT & 19.1 (non fournies) & \crate{sprite-verify turbor} (non exécutée : ROM absentes) \\
-    \code{simcoupe} & 1.2.15 \cite{simcoupe} & \crate{sprite-verify sam} \\
-    \code{fsuae.fs-uae} (snap) + Kickstart 1.3 & FS-UAE 3.0.3 \cite{fsuae} & \crate{sprite-verify amiga} \\
-    idem + Kickstart 3.x (40.063, A1200) & FS-UAE 3.0.3 & \crate{sprite-verify aga} \\
-    \code{vasmm68k\_mot} & vasm 1.9a \cite{vasm} & \code{export::tests::atari\_example\_assembles} ; blocs d'amorçage de \crate{sprite-verify amiga} et \code{aga}, \crate{sprite-verify atari} \\
+    idem + ROM système FS-A1ST ou FS-A1GT, \code{sha1sum} & 19.1 (non fournies), coreutils & \crate{sprite-verify turbor} (non exécutée : ROM absentes ; \code{sha1sum} les identifie dans \fichier{\textasciitilde/.openMSX/share/systemroms} ou \code{\$OPENMSX\_SYSTEMROMS}) \\
+    \code{simcoupe} & 1.2.15 \cite{simcoupe} & \crate{sprite-verify sam} (MODE~1 à~4) \\
+    \code{fsuae.fs-uae} (snap) + Kickstart 1.3 & FS-UAE 3.0.3 \cite{fsuae} & \crate{sprite-verify amiga}, \code{amiga-sw} (modes OCS) \\
+    idem + Kickstart 3.x (40.063, A1200) & FS-UAE 3.0.3 & \crate{sprite-verify aga}, \code{amiga-sw} (mode AGA) \\
+    \code{ilbmtoppm} & Netpbm 11.5.2 \cite{amiga-netpbm} & \crate{sprite-verify amiga-sw} : décodeur indépendant des fichiers IFF ILBM exportés \\
+    \code{vasmm68k\_mot} & vasm 1.9a, module 68k 2.5a \cite{vasm} & \code{export::tests::atari\_example\_assembles} (ST, STE, Falcon), \code{export::tests::amiga\_example\_assembles} ; blocs d'amorçage de \crate{sprite-verify amiga}, \code{aga} et \code{amiga-sw}, \crate{sprite-verify atari} \\
+    \code{vasmx86\_std} & vasm 1.9a, module x86 0.7a & \code{export::tests::vga\_example\_assembles} ; \crate{sprite-verify vga} \\
+    \code{vasmarm\_std} & vasm 1.9a, module ARM 0.5 & \code{export::tests::archimedes\_examples\_assemble} (modes 9, 12, 13) ; \crate{sprite-verify archimedes} \\
     \code{vasm6809\_oldstyle} & vasm 1.9a & \code{export::tests::thomson\_examples\_assemble} ; \crate{sprite-verify thomson} \\
     \code{vasm6502\_oldstyle} & vasm 1.9a (module 6502 0.10) & \code{export::tests::oric\_example\_assembles} ; \crate{sprite-verify oric} \\
-    \code{hatari} + \code{hconsole} + TOS & Hatari 2.4.1 \cite{hatari}, TOS 1.02 et 2.06 & \crate{sprite-verify atari} \\
+    \code{hatari} + \code{hconsole} + TOS & Hatari 2.4.1 \cite{hatari}, TOS 1.02, 2.06 et 4.04 (Falcon) & \crate{sprite-verify atari} (ST, STE, Falcon) \\
+    \code{dosbox} & DOSBox 0.74-3 \cite{vga-dosbox} & \crate{sprite-verify vga} (machine \code{svga\_s3}, configuration et \code{HOME} jetables) \\
+    \code{mame} + ROM de l'\code{aa310} & MAME 0.264 \cite{archimedes-mame}, RISC~OS 3.10 & \crate{sprite-verify archimedes} (script Lua, \code{-noreadconfig}, ROM fournies par l'utilisateur) \\
     \code{mono} + CSpect & CSpect 4.5.1 \cite{cspect} & \crate{sprite-verify next} \\
     \code{wine} + dcmoto & dcmoto 2026.01.14 \cite{dcmoto} & \crate{sprite-verify thomson} \\
     Oricutron + \fichier{basic11b.rom}, \code{unzip} & Oricutron 1.2 (git \code{002279f}) \cite{oricutron} & \crate{sprite-verify oric} (ROM extraite du jar de JOric) \\
@@ -112,6 +119,16 @@ leur succès n'est donc probant que si l'outil est installé.
     \bottomrule
   \end{tabularx}
 \end{table}
+
+Les assembleurs vasm du jalon~5 sont cherchés par une variable
+d'environnement puis dans \fichier{\textasciitilde/Logiciels/vbcc/bin} :
+\code{VASM} (68000, qui essaie aussi le \code{PATH}), \code{VASMX86} et
+\code{VASMARM}. Les tests \code{vga\_example\_assembles} et
+\code{archimedes\_examples\_assemble} ne consultent \emph{pas} le
+\code{PATH} (contrairement aux cibles \code{vga} et \code{archimedes} de
+\crate{sprite-verify}) : sans variable ni installation dans ce répertoire,
+ils passent sans rien vérifier. Aucun assembleur x86 autre que
+\code{vasmx86\_std} (syntaxe AT\&T) n'est utilisé.
 
 \subsection{Dépendances externes}
 
@@ -171,7 +188,7 @@ optionnel (premier argument qui ne commence pas par \code{-{}-}) et l'option
 \code{-{}-scenes}, qui ouvre la fenêtre des scènes dès le démarrage
 (\fichier{crates/sprite-app/src/main.rs}). Le binaire \code{sprite-verify}
 (section~\ref{sec:sprite-verify}) lance de vrais émulateurs : il n'est
-\emph{pas} exécuté par \code{cargo test} (seuls ses douze tests unitaires, qui
+\emph{pas} exécuté par \code{cargo test} (seuls ses 25~tests unitaires, qui
 n'ouvrent aucun émulateur, le sont).
 
 \subsection{Commandes de qualité}

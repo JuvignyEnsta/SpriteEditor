@@ -52,8 +52,9 @@ Chaque ligne de la liste correspond à une adaptation précise :
   \item[\enquote{sprite « S » : taille A×B → C×D (rognage)}] la taille a été
     adaptée à la règle du mode cible : taille imposée (C64, CPC Plus), plus
     petite taille permise contenant le sprite (MSX1, TI-99/4A, MSX2 : 8×8 ou
-    16×16), largeur arrondie au multiple supérieur (Spectrum, CPC, Amiga), ou
-    limite maximale. Le
+    16×16), largeur arrondie au multiple supérieur (Spectrum, CPC, Amiga,
+    Atari, SAM Coupé, Thomson, Archimedes en modes 9 et 12, YJK du MSX2+ et
+    du turbo~R), ou limite maximale. Le
     canevas est étendu ou rogné \textbf{depuis le coin supérieur gauche} ;
     \enquote{(rognage)} signale qu'une partie de l'image est perdue.
   \item[\enquote{N pixel(s) ont changé de couleur (couleur cible la plus proche)}]
@@ -78,30 +79,59 @@ plus de deux couleurs.
 
 \begin{itemize}
   \item La transparence est traduite dans le modèle cible : masque binaire
-    (Spectrum, CPC, SAM Coupé, Atari, Thomson, PC à masque), index
-    transparent (C64, MSX1, TI-99/4A, MSX2, CPC Plus, Amiga, Spectrum Next)
-    ou alpha (RGBA). Un pixel transparent de la
+    (Spectrum, CPC, SAM Coupé, Atari ST, STE et Falcon, Thomson, PC à masque,
+    PC VGA, Archimedes, YJK du MSX2+ et du turbo~R, Amiga en bitplans), index
+    transparent (C64, MSX1, TI-99/4A, MSX2, CPC Plus, sprites matériels de
+    l'Amiga, Spectrum Next) ou alpha (RGBA). Un pixel transparent de la
     source reste transparent.
   \item Depuis le mode RGBA, tout pixel d'alpha non nul est considéré comme
     opaque ; une demi-transparence devient donc un pixel plein dans un mode à
     masque ou à index transparent.
-  \item Vers une palette à registres (C64, MSX1, TI-99/4A, CPC Plus, Amiga),
+  \item Vers une palette à registres (C64, MSX1, TI-99/4A, CPC Plus, sprites
+    matériels de l'Amiga),
     l'index transparent garde
     son rôle et les couleurs les plus représentatives sont affectées aux
     entrées peignables. Les couleurs propres aux sprites sont conservées si
     elles existent sur la cible, et supprimées si la cible n'a pas de registre
     individuel.
-  \item Vers une palette libre (CPC, PC indexé, MSX2, SAM Coupé, Atari,
-    Spectrum Next, TO8), les couleurs sont d'abord
-    ramenées à la palette physique de la machine, puis réduites au nombre
-    d'encres du mode. Si le mode a un index transparent, cette entrée est
+  \item Vers une palette libre (CPC, PC indexé, PC VGA, MSX2, SAM Coupé,
+    Atari ST, STE et Falcon en 256 couleurs, Amiga en bitplans, Archimedes en
+    modes 9 et 12, Spectrum Next, TO8, TO9), les couleurs sont d'abord
+    ramenées à la palette physique de la machine (par exemple 6~bits par
+    composante pour le VGA et le Falcon, 12~bits pour l'Archimedes et
+    l'Amiga OCS/ECS), puis réduites au nombre d'encres du mode (4 seulement
+    en MODE~3 du SAM Coupé). Si le mode a un index transparent, cette entrée est
     réservée et garde la couleur de la palette par défaut (entrée~0 du
     MSX2, entrée \texttt{\$E3} ou~3 du Spectrum Next).
-  \item Vers une palette fixe (Spectrum, MO5, TO7, TO7/70), chaque couleur
-    est remplacée par la plus proche des couleurs imposées.
+  \item Vers une palette fixe (Spectrum, MO5, TO7, TO7/70, mode 13 de
+    l'Archimedes), chaque couleur est remplacée par la plus proche des
+    couleurs imposées (les 256 couleurs de la palette par défaut de RISC OS
+    pour l'Archimedes).
   \item Vers un mode direct, il n'y a plus de palette : chaque pixel reçoit sa
-    couleur, arrondie à la profondeur du mode.
+    couleur, arrondie à la profondeur du mode (5-6-5 pour le PC en RGB
+    16~bits et le Falcon en couleur vraie, 5-5-5 pour le YJK).
 \end{itemize}
+
+\paragraph{Vers le YJK du MSX2+ et du turbo~R.} La conversion se contente
+d'arrondir chaque couleur à 5~bits par composante et de traduire la
+transparence en masque : elle \textbf{ne résout pas} les groupes de
+4~pixels. Un groupe à cheval sur le bord du personnage devient
+partiellement transparent (\id{yjk.group.mask}) et un groupe qui juxtapose
+deux teintes reçoit \id{yjk.group.colors} (section~\ref{sec:yjk}). Cochez
+l'option de réparation pour obtenir un projet conforme d'emblée, ou
+corrigez les groupes à la main (exemple à la fin de ce chapitre).
+
+\paragraph{Vers les attributs du SAM Coupé (MODE~1 et~2).} La palette
+convertie est construite sans tenir compte des deux moitiés de la CLUT :
+elle a une entrée par couleur retenue (16 au plus), dans l'ordre que donne
+la réduction des couleurs. Avec 8 couleurs ou moins, toutes les entrées
+sont dans la moitié basse et le problème ne se pose pas ; au-delà, un bloc
+qui utilise une entrée de 0 à 7 et une entrée de 8 à 15 reçoit
+\id{sam.attr.bright} (section~\ref{sec:sam-attributs}) ; la réparation
+garde alors, bloc par bloc, la moitié la plus utilisée, ce qui peut faire
+disparaître des couleurs. Vérifiez le résultat, et réorganisez au besoin la
+CLUT et le dessin pour que les couleurs qui se côtoient dans un bloc
+soient dans la même moitié.
 
 \section{Convertir avec réparation}
 \label{sec:conversion-reparation}
@@ -110,8 +140,10 @@ L'option \ui{Réparer automatiquement les contraintes de bloc (color clash)}
 applique, après conversion, la réparation assistée des blocs
 (section~\ref{sec:reparation}) à toutes les frames. Elle n'a d'effet que vers
 un mode doté de contraintes locales, c'est-à-dire, dans cette version, le
-Spectrum (attributs 8×8), le MSX2 (une couleur par ligne de sprite) et les
-Thomson en mode attributs (deux couleurs par groupe de 8×1).
+Spectrum (attributs 8×8), le MSX2 (une couleur par ligne de sprite), les
+Thomson en mode attributs (deux couleurs par groupe de 8×1), le SAM Coupé en
+MODE~1 et~2 (deux index de la même moitié de la CLUT par bloc) et le YJK du
+MSX2+ et du turbo~R (groupes de 4~pixels).
 Convertir un projet vers son propre mode avec cette option répare donc toutes
 ses frames d'un coup. Les scènes sont conservées telles quelles par la
 conversion ; elles sont revalidées avec les limites du mode cible. Un
@@ -150,3 +182,31 @@ la bonne échelle, ou le réduire avant conversion
 conserve la taille (12 est un multiple de 4) et les couleurs les plus proches
 parmi les 27 du CPC ; seuls le changement de couleur de certains pixels et la
 différence de ratio (2:1 → 1:1) sont signalés.
+
+\paragraph{Vers le YJK, avec et sans réparation.} {\sloppy Le projet d'exemple
+\fichier{examples/spectrum-perso.rsprite} (sprite \enquote{perso} 32×32,
+conforme au Spectrum) converti vers le SCREEN~12 du MSX2+ conserve sa taille
+(32 est un multiple de 4) mais laisse des groupes YJK non conformes
+(lignes de diagnostic abrégées) :\par}
+\begin{lstlisting}
+$ sprite-cli convert examples/spectrum-perso.rsprite --machine msx2plus --mode sw-yjk perso-yjk.rsprite
+perte : 236 pixel(s) ont changé de couleur (couleur cible la plus proche)
+[erreur] groupe YJK de 4 pixels (12, 2) partiellement transparent — rendre le groupe entièrement opaque ou entièrement transparent sprite « perso », animation « défaut », frame 1, zone (12, 2)–(15, 2)
+[...]
+[erreur] couleurs du groupe YJK (12, 3) sans chrominance commune :  — quantifier le groupe en YJK (réparation assistée) sprite « perso », animation « défaut », frame 1, zone (12, 3)–(15, 3)
+[...]
+projet converti : perso-yjk.rsprite
+$ sprite-cli validate perso-yjk.rsprite
+[...]
+84 erreur(s), 0 avertissement(s)
+\end{lstlisting}
+Lecture : les 236 pixels recolorés viennent de l'arrondi à 5~bits par
+composante ; les 84 erreurs se répartissent en 54 groupes partiellement
+transparents (le contour du personnage ne tombe pas sur les groupes de
+4~pixels) et 30 groupes sans chrominance commune. La même commande avec
+\lstinline{--repair}, ou la conversion de \fichier{perso-yjk.rsprite} vers
+son propre mode avec \lstinline{--repair}, donne un projet sans erreur
+(\enquote{0 erreur(s), 0 avertissement(s)}). Le même projet converti vers le
+MODE~1 du SAM Coupé, le mode 13 de l'Archimedes, le mode 13h du VGA ou la
+couleur vraie du Falcon ne laisse aucune erreur (vérifié par
+\lstinline{sprite-cli validate}).

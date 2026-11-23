@@ -2,6 +2,9 @@
 \label{chap:glossaire}
 
 \begin{description}[style=nextline,leftmargin=1.2cm]
+  \item[Absolute (fichier)] type de fichier de RISC OS (\texttt{\&FF8}) :
+    un binaire chargé et exécuté en \texttt{\&8000}. Le programme d'exemple
+    de \id{archimedes-asm} est prévu pour ce type.
   \item[Agrandissement] réglage matériel qui affiche chaque pixel d'un sprite
     sur plusieurs pixels de l'écran. Sur CPC Plus, il est choisi par sprite et
     par axe (×1, ×2, ×4) ; l'éditeur en fait trois modes
@@ -17,7 +20,10 @@
     ligne par animation, accompagnée de métadonnées TXT et JSON
     (section~\ref{sec:atlas}).
   \item[Attribut] sur ZX Spectrum, octet qui fixe l'encre, le papier, BRIGHT
-    et FLASH d'un bloc de 8×8 pixels (figure~\ref{fig:attributs}).
+    et FLASH d'un bloc de 8×8 pixels (figure~\ref{fig:attributs}). Le SAM
+    Coupé a le même octet en MODE~1 (blocs 8×8) et en MODE~2 (cellules
+    8×1), mais l'encre et le papier y désignent des entrées de la CLUT
+    (figure~\ref{fig:sam-demi-clut}).
   \item[Attribut série] sur Oric, octet de l'écran dont les bits~6 et~5
     sont à~0 : il change l'encre (valeurs 0--7) ou le papier (16--23) pour la
     suite de la ligne et occupe une cellule de 6 pixels, affichée en papier
@@ -36,16 +42,22 @@
     (section~\ref{sec:scene-ou}).
   \item[Bitplan] plan de bits : mémoire où chaque pixel n'occupe qu'un bit ;
     l'index de couleur d'un pixel réunit ses bits de plusieurs plans. Sur
-    Atari ST, les plans sont \emph{entrelacés} par mots de 16 bits
-    (figure~\ref{fig:atari-bitplans}).
+    Atari ST et sur le Falcon en 256 couleurs, les plans sont
+    \emph{entrelacés} par mots de 16 bits (figure~\ref{fig:atari-bitplans}) ;
+    sur Amiga, chaque plan occupe sa propre zone de mémoire
+    (section~\ref{sec:amiga-ilbm}).
   \item[Bloc] rectangle de pixels soumis à une contrainte commune (8×8 pour
-    les attributs Spectrum, 8×1 pour les Thomson). La grille bleue du canevas montre le pas de bloc du
-    mode.
+    les attributs Spectrum et le MODE~1 du SAM Coupé, 8×1 pour les Thomson
+    et le MODE~2 du SAM, 4×1 pour les groupes YJK). La grille bleue du
+    canevas montre le pas de bloc du mode.
   \item[BRIGHT] bit d'attribut Spectrum qui rend plus lumineuses l'encre
-    \emph{et} le papier d'un bloc.
+    \emph{et} le papier d'un bloc. Sur le SAM Coupé, le même bit choisit la
+    moitié de la CLUT (entrées 0--7 ou 8--15) où sont prises l'encre et le
+    papier.
   \item[Cartouche d'exemple] fichier \fichier{.rom} (MSX) ou \fichier{.cpr}
     (CPC Plus, GX4000) produit par sjasmplus à partir de l'\fichier{exemple.asm}
-    des exports \id{msx1-rom}, \id{msx2-rom} et \id{cpcplus-cpr}, ou
+    des exports \id{msx1-rom}, \id{msx2-rom}, \id{msx2plus-rom} et
+    \id{cpcplus-cpr}, ou
     cartouche Thomson MEMO5/MEMO7 (\fichier{exemple.rom}) produite par vasm
     à partir de l'\fichier{exemple.s} de \id{thomson-asm}
     (section~\ref{sec:exemples}).
@@ -55,11 +67,16 @@
     est assemblé directement dans ce format par \texttt{vasm6502\_oldstyle}.
   \item[Cellule] sur Oric, octet de l'écran HIRES et les 6 pixels
     horizontaux qu'il couvre ; deux couleurs au plus par cellule.
+  \item[Chrominance, luminance] composantes d'une couleur codée à la manière
+    de la télévision : la luminance $Y$ porte la clarté, la chrominance (ici
+    $J$ et $K$) la teinte. En YJK, chaque pixel a sa luminance, et la
+    chrominance est commune à un groupe de 4 pixels.
   \item[CLUT] (\emph{Colour Look-Up Table}) table de 16 registres de couleur
-    du SAM Coupé ; chaque pixel du MODE~4 désigne un registre, chaque registre
-    contient une valeur de 7 bits choisie parmi 128 couleurs. L'export
-    \id{sam-linear} l'écrit dans un fichier \fichier{.clut}
-    (chapitre~\ref{chap:tuto-sam}).
+    du SAM Coupé ; chaque registre contient une valeur de 7 bits choisie
+    parmi 128 couleurs. Un pixel du MODE~4 désigne un registre, un pixel du
+    MODE~3 un des registres 0 à 3 ; en MODE~1 et~2, l'attribut d'un bloc
+    désigne deux registres de la même moitié. L'export \id{sam-linear}
+    l'écrit dans un fichier \fichier{.clut} (chapitre~\ref{chap:tuto-sam}).
   \item[Color clash] débordement de couleurs lorsqu'un bloc d'attributs
     devrait afficher plus de couleurs que le matériel ne le permet
     (section~\ref{sec:clash}).
@@ -72,6 +89,13 @@
   \item[Couleur propre] couleur d'un registre individuel (\texttt{\$D027+n}
     sur C64, attribut de couleur sur MSX1 et TI-99/4A) fixée pour un seul sprite, sans
     modifier la palette partagée.
+  \item[Couleur vraie] mode où chaque pixel porte directement sa couleur,
+    sans palette : RGB 5-6-5 sur 16~bits pour le Falcon (\id{sw-tc}) et le PC
+    (\id{rgb565}).
+  \item[DAC] (\emph{Digital-to-Analog Converter}) sur le VGA, table de
+    256 couleurs de 6~bits par composante (262\,144 couleurs possibles) ;
+    l'export \id{vga-linear} l'écrit dans un fichier \fichier{.pal} de
+    768 octets.
   \item[Décodeur inverse] programme de test qui relit un fichier exporté et
     reconstruit les pixels, pour vérifier que l'encodage est réversible.
   \item[Demi-teinte] bit~3 d'une valeur de CLUT du SAM Coupé, commun aux
@@ -84,8 +108,10 @@
     linéaires).
   \item[Émulateur] logiciel qui reproduit le fonctionnement d'une machine
     (Fuse pour le Spectrum, VICE pour le C64, cpcec pour le CPC et le CPC
-    Plus, msxec et openMSX pour le MSX, SimCoupe pour le SAM Coupé, FS-UAE
-    pour l'Amiga). Un export \enquote{validé par émulateur} y a été exécuté
+    Plus, msxec et openMSX pour le MSX, openMSX pour le MSX2+, SimCoupe pour
+    le SAM Coupé, FS-UAE pour l'Amiga, Hatari pour l'Atari et le Falcon,
+    CSpect pour le Spectrum Next, dcmoto pour les Thomson, Oricutron pour
+    l'Oric, DOSBox pour le VGA, MAME pour l'Archimedes). Un export \enquote{validé par émulateur} y a été exécuté
     et l'écran obtenu comparé pixel par pixel, ou octet par octet
     (section~\ref{sec:verif-emulateur}).
   \item[Encre] (1) couleur associée à un bouton de la souris dans l'éditeur
@@ -106,6 +132,10 @@
     \id{code-python}) qui transforme les données d'un export natif en code
     source : \texttt{DATA}, \texttt{OFFSETS}, \texttt{FRAME\_COUNT} et
     fonction \texttt{frame(i)} (section~\ref{sec:codegen}).
+  \item[Groupe YJK] sur MSX2+ et turbo~R en SCREEN~12, 4 pixels consécutifs
+    d'une ligne, alignés sur 4, qui partagent leur chrominance ; un groupe
+    est entièrement opaque ou entièrement transparent
+    (section~\ref{sec:yjk}, figure~\ref{fig:yjk-groupes}).
   \item[Groupe 8×1] sur les Thomson en mode attributs, ensemble de 8 pixels
     consécutifs d'une ligne qui partagent un octet couleur, donc deux
     couleurs au plus (section~\ref{sec:thomson-8x1}).
@@ -115,9 +145,15 @@
     dans l'interface ; les placements des scènes l'utilisent pour désigner
     leur sprite, si bien que réordonner ou supprimer d'autres sprites ne les
     modifie pas.
+  \item[IFF ILBM] format d'image standard de l'Amiga (\emph{Interleaved
+    Bitmap}) : chunks \texttt{BMHD}, \texttt{CMAP}, \texttt{CAMG} et
+    \texttt{BODY}, ce dernier rangeant chaque ligne plan par plan, puis le
+    masque éventuel. L'export \id{amiga-planar} produit un fichier
+    \fichier{.iff} par frame (section~\ref{sec:amiga-ilbm}).
   \item[Index transparent] valeur de pixel qui signifie \enquote{transparent}
     (index 0 des sprites matériels C64, MSX1, TI-99/4A, MSX2, CPC Plus et
-    Amiga).
+    Amiga). Les modes logiciels (y compris les bitplans de l'Amiga) utilisent
+    un masque binaire.
   \item[Index transparent du Next] valeur de pixel transparente des sprites
     du ZX Spectrum Next, fixée par le registre \texttt{\$4B} : \texttt{\$E3}
     en 8 bits, 3 en 4 bits.
@@ -139,22 +175,32 @@
     indépendante de la couleur ; appliquée à l'affichage par
     \texttt{(écran AND masque) OR graphique} (figure~\ref{fig:masque}).
   \item[Masque (mot de)] dans le format \id{atari-planar}, mot de 16 bits
-    placé devant les plans de chaque groupe de 16 pixels ; un bit à~1 y
-    signifie \emph{opaque}, à l'inverse des octets de masque des autres
-    exports.
+    placé devant les plans de chaque groupe de 16 pixels (repris par
+    \id{falcon-sprite} en 256 couleurs) ; un bit à~1 y signifie
+    \emph{opaque}, comme dans la rangée de masque de \id{amiga-planar}, à
+    l'inverse des octets de masque de la plupart des autres exports.
   \item[MEMO5, MEMO7] cartouches des Thomson MO5 (en \texttt{\$B000}) et TO
     (en \texttt{\$0000}) ; format du programme d'exemple de \id{thomson-asm}.
   \item[Median cut] méthode de réduction du nombre de couleurs utilisée par
     l'import PNG et la conversion.
-  \item[MODE 4] mode graphique du SAM Coupé : 256×192 pixels, 4 bits par
-    pixel (deux pixels par octet, quartet fort à gauche), 16 couleurs de la
-    CLUT parmi 128 ; seul mode du SAM Coupé éditable dans cette version.
+  \item[MODE 1 à 4] modes graphiques du SAM Coupé, tous éditables : MODE~1
+    (disposition et attributs 8×8 du Spectrum), MODE~2 (bitmap linéaire,
+    attributs 8×1), MODE~3 (512×192, 2 bits par pixel, 4 couleurs) et
+    MODE~4 (256×192, 4 bits par pixel, deux pixels par octet, quartet fort à
+    gauche, 16 couleurs de la CLUT parmi 128) (section~\ref{sec:sam-modes}).
+  \item[Mode 13h] mode graphique du BIOS du PC (MCGA, VGA) : 320×200 pixels,
+    un octet par pixel en \texttt{A000:0000}, 256 couleurs du DAC
+    (section~\ref{sec:vga}).
   \item[Mode] manière précise de produire un sprite sur une machine
     (résolution, couleurs, transparence, taille, contraintes).
   \item[Mode assisté] mode d'édition qui accepte une opération non conforme,
     avertit et propose une réparation.
   \item[Mode strict] mode d'édition qui refuse toute opération ajoutant une
     erreur de conformité.
+  \item[Moitié de CLUT] sur le SAM Coupé en MODE~1 et~2, entrées 0--7
+    (BRIGHT = 0) ou 8--15 (BRIGHT = 1) de la CLUT ; les deux couleurs d'un
+    bloc d'attributs viennent toujours de la même moitié
+    (section~\ref{sec:sam-attributs}).
   \item[Motif] (\emph{pattern}) sur Spectrum Next, image 16×16 stockée dans
     la mémoire de motifs de 16~Ko (64 motifs 8 bits ou 128 motifs 4 bits) ;
     un sprite affiche un motif désigné par ses attributs.
@@ -192,7 +238,8 @@
     Au-delà d'une limite par ligne, ce sont les sprites de plus faible
     priorité qui ne sont pas affichés.
   \item[Quartet] moitié d'un octet (4 bits). En MODE~4 du SAM Coupé, le
-    quartet fort d'un octet est le pixel de gauche (figure~\ref{fig:sam-octets}).
+    quartet fort d'un octet est le pixel de gauche (figure~\ref{fig:sam-octets}) ;
+    en 16 couleurs sur Archimedes, c'est le quartet faible.
   \item[Ratio de pixel] rapport largeur/hauteur d'un pixel du mode (2:1,
     1:1, 1:2).
   \item[Registre partagé] registre de couleur commun à plusieurs sprites
@@ -204,20 +251,28 @@
   \item[Routine d'affichage] code machine qui recopie un sprite dans la
     mémoire écran ; \id{zx-asm}, \id{cpc-asm}, \id{sam-asm},
     \id{atari-asm} et \id{thomson-asm} fournissent \id{zx\_draw\_masked},
-    \id{cpc\_draw\_masked}, \id{sam\_draw\_masked}, \id{st\_draw\_masked}
-    et \id{th\_draw\_attr}/\id{th\_draw\_bm4}/\id{th\_draw\_bm16}
+    \id{cpc\_draw\_masked}, \id{sam\_draw\_masked} (et
+    \id{sam\_mode2\_draw} en MODE~2), \id{st\_draw\_masked}, ainsi que
+    \id{th\_draw\_attr}, \id{th\_draw\_bm4} et \id{th\_draw\_bm16} ;
+    \id{vga-asm}, \id{falcon-asm}, \id{archimedes-asm}, \id{msx2plus-rom}
+    et \id{amiga-asm} fournissent \id{vga\_draw\_masked},
+    \id{falcon\_draw\_masked} et \id{falcon\_tc\_draw}, \id{arc\_draw\_masked},
+    \id{yjk\_draw} et \id{amiga\_draw\_masked}
     (sections~\ref{sec:zx-asm} et~\ref{sec:exemples},
     chapitres~\ref{chap:tuto-sam} et~\ref{chap:tuto-atari}).
   \item[\fichier{.sbt}] fichier binaire que SimCoupe charge en
     \texttt{\&8000} et exécute ; produit par sjasmplus à partir de
     l'\fichier{exemple.asm} de l'export \id{sam-asm}.
+  \item[SCREEN 12] mode du V9958 (MSX2+, turbo~R) : 256×212 pixels, un
+    octet par pixel, couleurs codées en YJK (19\,268 couleurs) ; seul mode
+    éditable de ces machines (section~\ref{sec:msx2plus}).
   \item[Scène] composition de sprites placés sur l'écran de la machine cible,
     servant à vérifier les limites en contexte et à construire des sprites
     composites (chapitre~\ref{chap:scenes}).
   \item[sjasmplus] assembleur Z80 libre dont la syntaxe est utilisée par
     les exports \id{zx-asm}, \id{cpc-asm}, \id{sam-asm}, \id{msx1-rom},
-    \id{msx2-rom}, \id{cpcplus-cpr} et \id{next-nex} (option
-    \texttt{--zxnext}).
+    \id{msx2-rom}, \id{msx2plus-rom}, \id{cpcplus-cpr} et \id{next-nex}
+    (option \texttt{--zxnext}).
   \item[Sprite attaché] sur Amiga, paire de canaux de sprites (pair et
     impair) placés au même endroit, le sprite impair ayant le bit ATTACH :
     leurs bits forment un index de 4 bits, soit 15 couleurs (COLOR17 à 31)
@@ -226,17 +281,22 @@
   \item[Sprite composite] objet formé de plusieurs sprites matériels
     superposés ou juxtaposés (section~\ref{sec:composites}).
   \item[Sprite logiciel] dessin recopié dans la mémoire écran par une routine
-    du programme (Spectrum, CPC, SAM Coupé, Atari ST/STE, Thomson).
+    du programme (Spectrum, CPC, SAM Coupé, Atari ST/STE et Falcon,
+    Thomson, Oric, PC VGA, Archimedes, MSX2+ et turbo~R, Amiga en
+    bitplans).
   \item[Sprite matériel] objet affiché directement par le circuit vidéo
     (VIC-II du C64, TMS9918 du MSX1 et du TI-99/4A, V9938 du MSX2, ASIC du
     CPC Plus, sprites DMA de l'Amiga OCS/ECS et AGA, sprites du Spectrum
     Next).
   \item[sprite-verify] outil du dépôt, pour utilisateurs avancés, qui
     exécute les exports dans des émulateurs (cibles \id{spectrum}, \id{c64},
-    \id{cpc}, \id{cpcplus}, \id{msx1}, \id{msx2}, \id{msx2-or}, \id{sam},
-    \id{amiga}, \id{aga}, \id{atari}, \id{next}, \id{oric}, \id{thomson},
-    \id{all}) dans un serveur Xephyr isolé et compare l'écran émulé au
-    résultat attendu (section~\ref{sec:verif-emulateur}).
+    \id{cpc}, \id{cpcplus}, \id{msx1}, \id{msx2}, \id{msx2-or},
+    \id{msx2plus}, \id{turbor}, \id{sam}, \id{amiga}, \id{aga},
+    \id{amiga-sw}, \id{archimedes}, \id{atari}, \id{next}, \id{oric},
+    \id{thomson}, \id{vga}, \id{all}) dans un serveur Xephyr isolé et
+    compare l'écran émulé au résultat attendu
+    (section~\ref{sec:verif-emulateur}). Le Falcon est vérifié par la cible
+    \id{atari} ; il n'y a pas de cible \id{falcon}.
   \item[Statut de vérification] niveau de confiance d'un export :
     générique, expérimental, validé par tests (vecteurs), validé par
     émulateur, validé sur matériel.
@@ -250,17 +310,38 @@
   \item[V9938] processeur vidéo du MSX2 : en mode~2, 32 sprites, 8 par ligne,
     une couleur par ligne de sprite, palette de 16 couleurs parmi 512,
     combinaison OU des sprites superposés (bit CC).
+  \item[V9958] processeur vidéo du MSX2+ et du turbo~R : celui du MSX2,
+    complété notamment par les modes YJK (SCREEN~10 à~12).
   \item[vasm] assembleur multiprocesseur libre ; \texttt{vasmm68k\_mot}
-    (68000, syntaxe Motorola) assemble l'exemple de \id{atari-asm},
-    \texttt{vasm6809\_oldstyle} (6809) celui de \id{thomson-asm} et
-    \texttt{vasm6502\_oldstyle} (6502) celui de \id{oric-asm}.
+    (68000, syntaxe Motorola) assemble les exemples de \id{atari-asm},
+    \id{falcon-asm} et \id{amiga-asm}, \texttt{vasm6809\_oldstyle} (6809)
+    celui de \id{thomson-asm}, \texttt{vasm6502\_oldstyle} (6502) celui de
+    \id{oric-asm}, \texttt{vasmx86\_std} (x86, syntaxe AT\&T) celui de
+    \id{vga-asm} et \texttt{vasmarm\_std} (ARM2) celui de
+    \id{archimedes-asm}.
+  \item[VDU 19] commande de RISC OS qui fixe la couleur d'une entrée de la
+    palette (\texttt{VDU 19,l,16,r,g,b}) ; le fichier \fichier{.pal} de
+    \id{archimedes-sprite} en contient les valeurs.
   \item[Vecteur de référence] données binaires attendues, calculées à la main
     d'après la documentation, auxquelles un encodeur est comparé bit à bit.
   \item[VIC-II] processeur vidéo du Commodore~64.
+  \item[VIDC] (\emph{Video Controller}) circuit vidéo de l'Acorn
+    Archimedes ; le VIDC1 a 16 registres de couleur de 12~bits ; en
+    256 couleurs, une partie de la couleur vient directement des bits du
+    pixel (section~\ref{sec:vidc-concepts}).
+  \item[Videl] circuit vidéo de l'Atari Falcon 030 : 256 registres de
+    6~bits par composante, ou couleur vraie 16~bits
+    (section~\ref{sec:falcon-tc}).
   \item[XBIOS] fonctions du système TOS de l'Atari appelées par
     \texttt{trap \#14} (\texttt{Getrez}, \texttt{Setscreen},
     \texttt{Setpalette}, \texttt{Physbase}\ldots), utilisées par le
-    programme d'exemple de \id{atari-asm}.
+    programme d'exemple de \id{atari-asm} ; sur Falcon, \texttt{VsetMode},
+    \texttt{VsetScreen} et \texttt{VsetRGB} règlent le mode du Videl et sa
+    palette (\id{falcon-asm}).
   \item[Xephyr] serveur X imbriqué, affiché dans une fenêtre ;
     \id{sprite-verify} y lance tous les émulateurs pour les isoler du bureau.
+  \item[YJK] codage des couleurs du V9958 en SCREEN~10 à~12 : une
+    luminance $Y$ de 5~bits par pixel et une chrominance $(J, K)$ commune à
+    un groupe de 4 pixels ; $R = Y + J$, $V = Y + K$,
+    $B = (5Y - 2J - K + 2)/4$ (section~\ref{sec:yjk-concepts}).
 \end{description}

@@ -404,3 +404,93 @@
   url     = {https://www.defence-force.org/computing/oric/coding/part_7/index.htm},
   urldate = {2026-11-22}
 }
+
+% --- Jalon 5 (rattrapage des manuels, 2026-11-23) ---
+
+@online{amiga-ilbm,
+  author  = {{Electronic Arts}},
+  title   = {ILBM IFF Interleaved Bitmap},
+  year    = {1986},
+  url     = {https://wiki.amigaos.net/wiki/ILBM_IFF_Interleaved_Bitmap},
+  urldate = {2026-11-23},
+  note    = {Spécification « EA IFF 85 » et ILBM, reproduite sur le wiki AmigaOS}
+}
+
+@online{amiga-netpbm,
+  author  = {{Projet Netpbm}},
+  title   = {Netpbm -- ilbmtoppm},
+  url     = {https://netpbm.sourceforge.net/doc/ilbmtoppm.html},
+  urldate = {2026-11-23},
+  note    = {Netpbm 11.5.2 ; décodeur indépendant des fichiers IFF ILBM exportés (\texttt{sprite-verify amiga-sw})}
+}
+
+@online{archimedes-mame,
+  author  = {{Projet MAME}},
+  title   = {MAME},
+  url     = {https://www.mamedev.org/},
+  urldate = {2026-11-23},
+  note    = {Version 0.264 utilisée par \texttt{sprite-verify archimedes} (machine aa310, RISC OS 3.10)}
+}
+
+@online{archimedes-mame-vidc,
+  author  = {{Projet MAME}},
+  title   = {acorn\_vidc.cpp -- émulation du VIDC1 (Acorn Archimedes)},
+  url     = {https://github.com/mamedev/mame/blob/master/src/devices/machine/acorn_vidc.cpp},
+  urldate = {2026-11-23}
+}
+
+@manual{archimedes-prm,
+  author       = {{Acorn Computers}},
+  title        = {RISC OS Programmer's Reference Manual},
+  organization = {Acorn Computers Ltd},
+  note         = {Chapitre VDU (OS\_ReadVduVariables, VDU 19) ; référence citée par verification.md [archimedes-vidc]}
+}
+
+@manual{archimedes-vidc,
+  author       = {{Acorn Computers}},
+  title        = {VIDC -- Video Controller Data Sheet},
+  organization = {Acorn Computers Ltd},
+  year         = {1986},
+  url          = {https://archive.computerhistory.org/resources/text/Acorn/Acorn_VIDCdatasheet.pdf},
+  urldate      = {2026-11-23}
+}
+
+@online{falcon-xbios,
+  author  = {{Projet FreeMiNT}},
+  title   = {TOS.HYP -- XBIOS : fonctions vidéo du Falcon (VsetMode, VsetScreen, VsetRGB)},
+  url     = {https://freemint.github.io/tos.hyp/en/xbios_video.html},
+  urldate = {2026-11-23},
+  note    = {Référence citée par verification.md [atari-falcon] ; formats vérifiés dans Hatari 2.4.1}
+}
+
+@online{msx2plus-openmsx-1394,
+  author  = {{Projet openMSX}},
+  title   = {Issue n\textsuperscript{o} 1394 -- arrondi de la conversion YJK},
+  url     = {https://github.com/openMSX/openMSX/issues/1394},
+  urldate = {2026-11-23},
+  note    = {Confirmation de l'arrondi sur turbo R, citée par verification.md [msx2plus-yjk]}
+}
+
+@online{msx2plus-openmsx-yjk,
+  author  = {{Projet openMSX}},
+  title   = {BitmapConverter.cc -- conversion YJK vers RGB (yjk2rgb)},
+  url     = {https://github.com/openMSX/openMSX/blob/master/src/video/BitmapConverter.cc},
+  urldate = {2026-11-23},
+  note    = {Formule du bleu avec arrondi « + 2 » retenue par [msx2plus-yjk]}
+}
+
+@online{vga-dosbox,
+  author  = {{DOSBox Team}},
+  title   = {DOSBox},
+  url     = {https://www.dosbox.com/},
+  urldate = {2026-11-23},
+  note    = {Version 0.74-3 utilisée par \texttt{sprite-verify vga} (machine svga\_s3)}
+}
+
+@online{vga-freevga,
+  author  = {{Projet FreeVGA}},
+  title   = {FreeVGA -- VGA Color Registers (DAC)},
+  url     = {http://www.osdever.net/FreeVGA/vga/colorreg.htm},
+  urldate = {2026-11-23},
+  note    = {Référence citée par verification.md [pc-vga] ; règles confirmées par l'exécution dans DOSBox 0.74-3}
+}

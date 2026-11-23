@@ -1,0 +1,50 @@
+% MSX2+ SCREEN 12 (YJK) : octets VRAM d'un groupe de 4 pixels et format
+% msx2plus-yjk (masque + octet VRAM par pixel).
+% Sources : crates/sprite-hardware/src/yjk.rs (encode, decode, to_rgb5 ;
+% test known_groups) et crates/sprite-formats/src/native/msx2plus.rs
+% (encode_frame ; test reference_vector : 00 FD 00 A0 00 51 00 07, puis
+% FF 00 répété quatre fois pour un groupe transparent).
+\begin{tikzpicture}[
+    bit/.style={draw, minimum width=0.8cm, minimum height=0.55cm, font=\scriptsize\ttfamily, inner sep=0pt},
+    hdr/.style={font=\tiny\ttfamily, minimum width=0.8cm},
+    ttl/.style={font=\footnotesize\bfseries, anchor=east},
+    txt/.style={font=\scriptsize, anchor=west, align=left, text width=#1},
+    txt/.default=5.2cm,
+    byte/.style={draw, minimum width=0.9cm, minimum height=0.55cm, font=\scriptsize\ttfamily, inner sep=0pt}]
+  % Numéros de bits
+  \foreach \b [count=\i from 0] in {7,6,5,4,3,2,1,0}
+    \node[hdr] at (\i*0.8, 0.5) {b\b};
+
+  % Les quatre octets VRAM du groupe
+  \foreach \n/\c/\a/\b/\d/\v [count=\r from 0] in {
+      0/K/2/1/0/FD, 1/K/5/4/3/A0, 2/J/2/1/0/51, 3/J/5/4/3/07} {
+    \pgfmathsetmacro{\y}{-\r*0.75}
+    \node[ttl] at (-0.6,\y) {octet \n{} (pixel \n)};
+    \foreach \t [count=\i from 0] in {4,3,2,1,0}
+      \node[bit, fill=classhead] at (\i*0.8,\y) {Y\textsubscript{\n}.\t};
+    \node[bit, fill=enumhead] at (5*0.8,\y) {\c.\a};
+    \node[bit, fill=enumhead] at (6*0.8,\y) {\c.\b};
+    \node[bit, fill=enumhead] at (7*0.8,\y) {\c.\d};
+    \node[txt=2cm] at (6.75,\y) {vecteur : \texttt{\v}};
+  }
+  \node[txt=5.6cm] at (8.9,-1.1) {Y\textsubscript{n} : luminance du pixel $n$ (0--31). J, K :
+    chrominance commune du groupe, 6~bits signés ($-32$\dots31), en bits bas (octets 0 et~2) et
+    hauts (octets 1 et~3). $R = Y + J$, $V = Y + K$, $B = (5Y - 2J - K + 2) / 4$ (tronqué),
+    bornés à 0--31 (\texttt{yjk::to\_rgb5}).};
+  \node[txt=12cm] at (-3.6,-3.05) {Vecteur \texttt{reference\_vector} : $Y = 31, 20, 10, 0$ ; $J = -7$ (\texttt{111001}) ; $K = 5$ (\texttt{000101})};
+
+  % Format msx2plus-yjk : masque puis octet VRAM, groupe opaque puis transparent
+  \node[ttl] at (-0.6,-3.85) {msx2plus-yjk};
+  \foreach \m/\d [count=\i from 0] in {00/FD, 00/A0, 00/51, 00/07} {
+    \node[byte, fill=white] (m\i) at (\i*1.9,-3.85) {\m};
+    \node[byte, fill=classhead] (d\i) at (\i*1.9+0.9,-3.85) {\d};
+  }
+  \foreach \i in {0,...,3} {
+    \node[byte, fill=enumhead] (t\i) at (\i*1.9,-4.95) {FF};
+    \node[byte, fill=white, dashed] (u\i) at (\i*1.9+0.9,-4.95) {00};
+  }
+  \node[txt=7.4cm] at (7.4,-3.85) {groupe 0 (pixels 0--3) opaque : par pixel, masque \texttt{00} (blanc) puis octet VRAM (bleu), écrit};
+  \node[txt=7.4cm] at (7.4,-4.95) {groupe 1 (pixels 4--7) transparent : masque \texttt{FF}, octets non écrits (l'écran est conservé)};
+  \node[txt=15.5cm] at (-3.6,-5.8) {Un groupe partiellement transparent ou sans chrominance commune est refusé
+    (\texttt{NotCompliant}) ; adresse VRAM d'un groupe : $256 \times \mathit{ligne} + 4 \times \mathit{colonne}$.};
+\end{tikzpicture}

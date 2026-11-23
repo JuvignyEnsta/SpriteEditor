@@ -75,6 +75,21 @@ proche). Les valeurs RGB des palettes fixes sont des approximations documentées
 (Pepto pour le VIC-II, 0xD7/0xFF pour le Spectrum, niveaux 0/0x80/0xFF pour le
 CPC) ; elles n'ont aucun effet sur les exports.
 
+Le jalon~5 n'a ajouté \emph{aucun} type de palette ni de modèle de couleur :
+les nouvelles machines se décrivent avec les variantes existantes.
+\code{PhysicalPalette::Rgb} sert avec 6~bits par composante (DAC du VGA et
+Videl du Falcon, code \code{r <{}< 12 | g <{}< 6 | b}, 262\,144 couleurs),
+4~bits (VIDC1 de l'Archimedes et modes en bitplans de l'Amiga OCS,
+\code{r <{}< 8 | g <{}< 4 | b}) et 8~bits (mode 256 couleurs de l'AGA,
+\code{0xRRGGBB}) ; \code{PhysicalPalette::Fixed} décrit les 256 couleurs
+fixes du mode~13 de l'Archimedes, calculées à la compilation
+(\code{archimedes::MODE13\_PALETTE}, section~\ref{sec:mat-archimedes}).
+\code{ColorModel::Direct} quitte le seul PC moderne : couleur vraie RGB~565
+du Falcon (\code{atari-falcon/sw-tc}) et couleur 5-5-5 du SCREEN~12 du
+MSX2+, qui n'est \emph{pas} libre puisque la contrainte
+\code{Constraint::YjkGroups} limite les couleurs de chaque groupe de
+4~pixels (ADR-029, section~\ref{sec:mat-msx2plus}).
+
 \subsection{Taille, contraintes et limites}
 
 \begin{itemize}
@@ -91,8 +106,28 @@ CPC) ; elles n'ont aucun effet sur les exports.
     compatible avec les deux valeurs de BRIGHT. Depuis le jalon~4,
     \code{ColorsPerBlock \{block: 8×1, max: 2\}} est utilisée par les modes à
     attributs des Thomson (constante \code{ATTR8X1} de
-    \fichier{profiles/thomson.rs}, section~\ref{sec:thomson-profile}) ; elle
-    servira aussi aux autres modes 8×1 (MSX SCREEN~2, SAM MODE~2\dots) ;
+    \fichier{profiles/thomson.rs}, section~\ref{sec:thomson-profile}), dont
+    le TO9 au jalon~5 ; elle servira aussi à d'autres modes 8×1 (MSX
+    SCREEN~2, prévu). Le SAM MODE~2, bien qu'à cellules 8×1, n'en relève
+    pas : il impose en plus la moitié de palette (\code{BrightHalves}
+    ci-dessous) ;
+  \item \code{Constraint::BrightHalves \{block\}} (jalon~5, ADR-027) :
+    attributs du SAM Coupé, blocs 8×8 en MODE~1 et 8×1 en MODE~2. Au plus
+    \textbf{deux index} par bloc, tous dans la \textbf{même moitié} de la
+    palette logique (0--7 ou 8--15), parce que l'octet d'attribut
+    \texttt{F B P2 P1 P0 I2 I1 I0} n'a qu'un bit BRIGHT, qui choisit la
+    moitié de la CLUT pour l'encre \emph{et} le papier. La règle porte sur les
+    \emph{index}, pas sur les codes : contrairement au Spectrum, les entrées
+    0 et~8 sont deux registres programmables distincts et aucune couleur
+    n'est neutre. Codes de diagnostic \code{sam.attr.colors} et
+    \code{sam.attr.bright} ;
+  \item \code{Constraint::YjkGroups} (jalon~5, ADR-029) : SCREEN~12 du
+    V9958. Chaque groupe de 4×1~pixels, aligné sur l'origine du sprite,
+    est soit entièrement transparent, soit entièrement opaque
+    (\code{yjk.group.mask} : un masque partiel mélangerait la chrominance du
+    sprite et celle de l'écran), et ses quatre couleurs 5-5-5 doivent
+    partager une chrominance $(J, K)$, ce que vérifie \code{yjk::solve}
+    (\code{yjk.group.colors}) ;
   \item \code{Constraint::ColorsPerSpriteLine \{max\}} (jalon~2, ADR-015) : au
     plus \code{max} couleurs matérielles distinctes parmi les pixels opaques de
     \emph{chaque ligne du sprite} (MSX2 mode~2 : \code{max = 1}). C'est une
@@ -122,8 +157,13 @@ CPC) ; elles n'ont aucun effet sur les exports.
 
 \code{ModeProfile::attribute\_block()} renvoie la taille du bloc de la première
 contrainte de blocs de l'écran (\code{SpectrumAttributes} : 8×8 ;
-\code{ColorsPerBlock} : \code{block}) et \code{screen\_constraint()} la
-première contrainte qui n'est pas \code{ColorsPerSpriteLine}. Le test
+\code{ColorsPerBlock} et \code{BrightHalves} : \code{block} ;
+\code{YjkGroups} : 4×1) et \code{screen\_constraint()} la
+première contrainte qui n'est pas \code{ColorsPerSpriteLine}. Les deux
+contraintes du jalon~5 sont donc traitées comme des contraintes \emph{de
+l'écran} : grille et damier de l'éditeur, avertissement
+\code{scene.unaligned} et clash composite des scènes (voir toutefois la
+remarque de la section~\ref{sec:scene-validation}). Le test
 \code{attribute\_blocks} (\fichier{catalog.rs}) vérifie 8×8 pour le Spectrum et
 \code{None} pour \code{pc-modern/rgba32}.
 
@@ -150,14 +190,21 @@ construit la palette \enquote{Palette 1} à partir de
 \fichier{catalog.rs} déclare le tableau constant \code{IMPLEMENTED} (PC moderne,
 ZX Spectrum, Commodore 64, Amstrad CPC, MSX1 et, depuis le jalon~2, TI-99/4A
 \code{ti99}, MSX2 \code{msx2}, CPC Plus/GX4000 \code{cpc-plus}, Amiga OCS/ECS
-\code{amiga-ocs}, puis au jalon~3 SAM Coupé \code{sam-coupe}, dont les modes
-encore non éditables sont dans \code{planned::SAM}, et au jalon~4 ZX Spectrum
+\code{amiga-ocs}, puis au jalon~3 SAM Coupé \code{sam-coupe}, et au jalon~4 ZX Spectrum
 Next \code{spectrum-next}, Oric-1/Atmos \code{oric}, Thomson TO7 et TO7/70
 \code{thomson-to7}, MO5 \code{thomson-mo5} et TO8 \code{thomson-to8}, placés
 après le MSX1 et avant le SAM, Amiga AGA \code{amiga-aga} juste après
 l'Amiga OCS/ECS, puis Atari ST \code{atari-st} et STE \code{atari-ste} en fin
-de tableau ; dix-huit machines et 38~modes en tout ; modes du jalon~4 :
-tableau~\ref{tab:modes-j4}) ;
+de tableau ; modes du jalon~4 : tableau~\ref{tab:modes-j4}). Le jalon~5 y
+insère PC MCGA/VGA \code{pc-vga} juste après le PC moderne, Thomson TO9
+\code{thomson-to9} après le TO8, MSX2+ \code{msx2plus} et MSX turbo~R
+\code{msx-turbo-r} après le MSX2, Acorn Archimedes \code{archimedes} après
+l'Amiga AGA et Atari Falcon~030 \code{atari-falcon} en fin de tableau ; il
+ajoute aussi des modes aux machines \code{sam-coupe} (MODE~1 à~3),
+\code{amiga-ocs} et \code{amiga-aga} (modes logiciels en bitplans). Le
+tableau compte désormais \textbf{24~machines et 54~modes}, le mode
+\code{sw-yjk} étant compté pour le MSX2+ et pour le turbo~R
+(tableau~\ref{tab:modes-j5}) ;
 \code{machines()} y ajoute, une
 seule fois (\code{OnceLock}), les familles \emph{prévues} de
 \code{profiles::planned::MACHINES}, transformées en \code{MachineProfile} sans
@@ -235,6 +282,41 @@ machine prévue est donc rejeté par le validateur avec
   \end{tabularx}
 \end{table}
 
+\begin{table}[htbp]
+  \centering
+  \footnotesize
+  \caption[Modes implémentés au jalon~5]{Modes implémentés au jalon~5
+    (\fichier{profiles/vga.rs}, \fichier{thomson.rs}, \fichier{atari.rs},
+    \fichier{sam.rs}, \fichier{archimedes.rs}, \fichier{msx2plus.rs},
+    \fichier{amiga.rs} ;
+    \code{falcon} = \code{atari-falcon}, \code{arc} = \code{archimedes},
+    \code{th-to9} = \code{thomson-to9}, \code{aga} = \code{amiga-aga}). Tous
+    sont des sprites \emph{logiciels} (\code{SpriteKind::Software},
+    \code{limits: None}).}
+  \label{tab:modes-j5}
+  \begin{tabularx}{\linewidth}{@{}llllX@{}}
+    \toprule
+    Machine / mode & Couleur & Transp. & Taille & Contraintes, remarques \\
+    \midrule
+    \code{pc-vga/sw-mode13h} & 256 \code{Free} / $2^{18}$ & \code{Mask} & \code{Any} 320×200 & grille 8×8 ; pixel réel 5:6 approché carré \\
+    \code{th-to9/sw-attr8x1} & 16 \code{Free} / 4096 & \code{Mask} & \code{Aligned} 8, 320×200 & premier mode du TO8 réutilisé ; 2 couleurs par bloc 8×1 \\
+    \code{falcon/sw-256} & 256 \code{Free} / $2^{18}$ & \code{Mask} & \code{Aligned} 16, 320×240 & 8 bitplans entrelacés ; grille 16×8 \\
+    \code{falcon/sw-tc} & direct 5-6-5 & \code{Mask} & \code{Any} 320×240 & mot RGB~565 par pixel ; grille 8×8 \\
+    \code{sam-coupe/sw-mode1} & 16 \code{Free} / 128 & \code{Mask} & \code{Aligned} 8, 256×192 & \code{BrightHalves} 8×8 ; grille 8×8 \\
+    \code{sam-coupe/sw-mode2} & 16 \code{Free} / 128 & \code{Mask} & \code{Aligned} 8, 256×192 & \code{BrightHalves} 8×1 ; grille 8×1 \\
+    \code{sam-coupe/sw-mode3} & 4 \code{Free} / 128 & \code{Mask} & \code{Aligned} 4, 512×192 & pixel 1:2 ; grille 4×8 \\
+    \code{arc/sw-mode9} & 16 \code{Free} / 4096 & \code{Mask} & \code{Aligned} 2, 320×256 & grille 2×8 \\
+    \code{arc/sw-mode12} & 16 \code{Free} / 4096 & \code{Mask} & \code{Aligned} 2, 640×256 & pixel 1:2 ; grille 2×8 \\
+    \code{arc/sw-mode13} & 256 \code{Fixed} & \code{Mask} & \code{Any} 320×256 & palette par défaut de RISC~OS ; grille 8×8 \\
+    \code{msx2plus/sw-yjk} & direct 5-5-5 & \code{Mask} & \code{Aligned} 4, 256×212 & \code{YjkGroups} ; grille 4×1 ; aussi \code{msx-turbo-r/sw-yjk} \\
+    \code{amiga-ocs/sw-lores32} & 32 \code{Free} / 4096 & \code{Mask} & \code{Aligned} 16, 320×256 & 5 bitplans ; grille 16×8 \\
+    \code{amiga-ocs/sw-lores16} & 16 \code{Free} / 4096 & \code{Mask} & \code{Aligned} 16, 320×256 & 4 bitplans \\
+    \code{amiga-ocs/sw-hires16} & 16 \code{Free} / 4096 & \code{Mask} & \code{Aligned} 16, 640×256 & 4 bitplans ; pixel 1:2 \\
+    \code{aga/sw-lores256} & 256 \code{Free} / $2^{24}$ & \code{Mask} & \code{Aligned} 16, 320×256 & 8 bitplans \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
 Tous ces modes sont au niveau \code{NativeExport}. Les codes matériels des
 palettes \code{PhysicalPalette::Rgb} suivent la formule générale :
 \code{r <{}< 6 | g <{}< 3 | b} pour le V9938 (MSX2, 512 couleurs) et
@@ -277,12 +359,14 @@ placements, au plus quatre.
 \subsection{SAM Coupé MODE~4 (jalon~3)}
 \label{sec:sam-profile}
 
-Le SAM Coupé n'a pas de sprites matériels ; seul MODE~4 (256×192, 16 couleurs
-parmi 128, 4~bits par pixel) est éditable (ADR-020), en sprite \emph{logiciel}
+Le SAM Coupé n'a pas de sprites matériels ; au jalon~3, seul MODE~4 (256×192, 16 couleurs
+parmi 128, 4~bits par pixel) était éditable (ADR-020), en sprite \emph{logiciel}
 masqué : \code{Transparency::Mask}, \code{PaletteRule::Free} sur 16 entrées,
 largeur paire (\code{SizeRule::Aligned \{width\_multiple: 2, …\}}, deux pixels
-par octet), \code{limits: None}. MODE~1 à~3 restent dans \code{planned::SAM}
-(la correspondance attribut → CLUT de MODE~1/2 n'est pas confirmée). La
+par octet), \code{limits: None}. Au jalon~3, MODE~1 à~3 restaient dans
+\code{planned::SAM}, faute de confirmation de la correspondance attribut →
+CLUT ; ils sont devenus éditables au jalon~5 et le tableau
+\code{planned::SAM} a disparu (section~\ref{sec:mat-sam-modes}). La
 référence est \code{[sam-tech]} \cite{sam-techman,simcoupe}.
 
 \paragraph{Palette calculée à la compilation.} Les 128 couleurs ne sont pas
@@ -499,8 +583,8 @@ entre dcmoto et MAME ; le modèle suit dcmoto, émulateur de vérification
 (ces valeurs n'affectent pas les exports). (2) En bitmap~16, MAME adresse le
 registre \code{index \^{} 8}, dcmoto et theodore le registre \code{index} ; le
 modèle suit dcmoto, ce que la vérification confirme. (3) Selon MAME, le TO9
-n'inverse pas le bit~P en mode \hex{\$00} : le TO9 reste prévu
-(\code{planned::MACHINES}). La correction du cahier (\enquote{TO9 = TO8 +
+n'inverse pas le bit~P en mode \hex{\$00} : le TO9 est resté prévu jusqu'au
+jalon~5, où dcmoto a montré le contraire (section~\ref{sec:mat-to9}). La correction du cahier (\enquote{TO9 = TO8 +
 320×200 4~couleurs} : les deux ont les mêmes modes) est appliquée au TO8
 (mode bitmap~4). Les modes 640×200 et à pages superposées restent dans
 \code{planned::TO8}.
@@ -598,6 +682,460 @@ gauche) ; l'attribut~1 donne six pixels de papier et change l'encre ;
 pixel de gauche au bit~0 ; la ROM (\code{\$20 >{}> (x mod 6)}), Oricutron
 et la vérification montrent que c'est le bit~5. La correction est consignée
 dans \fichier{verification.md} et appliquée dans le profil et l'encodeur.
+
+\subsection{Vue d'ensemble des ajouts du jalon~5}
+\label{sec:mat-j5}
+
+Le jalon~5 ajoute six machines au catalogue et des modes à trois machines
+existantes, tous en sprites \emph{logiciels} masqués
+(tableau~\ref{tab:modes-j5}). Deux règles seulement n'étaient pas
+exprimables avec les types existants et ont reçu une variante de
+\code{Constraint} : la moitié de CLUT des attributs du SAM Coupé
+(\code{BrightHalves}, ADR-027) et les groupes YJK du V9958
+(\code{YjkGroups}, ADR-029), ce dernier accompagné du module
+\code{sprite\_hardware::yjk}. Tout le reste (DAC 18~bits, couleur vraie,
+palette fixe calculée, bitplans) se décrit avec les variantes existantes de
+\code{PhysicalPalette} et \code{ColorModel}. Deux machines \emph{réutilisent}
+les modes d'une autre : le TO9 (premier mode du TO8) et le MSX turbo~R (modes
+du MSX2+, avec un statut d'export propre, ADR-031). La
+figure~\ref{fig:jalon5-classes} rassemble les éléments publics ajoutés et
+leurs liens avec \crate{sprite-formats}.
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/fig-jalon5-classes.tex}}
+  \caption[Éléments publics du jalon~5 (modèle et profils)]{Éléments publics
+    ajoutés au jalon~5 dans le modèle et le moteur de profils
+    (\fichier{model.rs}, \fichier{validate.rs}, \fichier{repair.rs},
+    \fichier{yjk.rs}, \fichier{catalog.rs},
+    \fichier{profiles/\{vga,thomson,atari,sam,archimedes,msx2plus,amiga\}.rs})
+    et leurs liens avec \crate{sprite-formats} (\fichier{native/msx2plus.rs},
+    \fichier{export.rs}).}
+  \label{fig:jalon5-classes}
+\end{figure}
+
+\subsection{PC MCGA / VGA : mode 13h (jalon~5)}
+\label{sec:mat-vga}
+
+\fichier{profiles/vga.rs} (référence \code{[pc-vga]} \cite{vga-freevga},
+règles confirmées par l'exécution dans DOSBox \cite{vga-dosbox}) décrit un
+seul mode, \code{pc-vga/sw-mode13h} : 320×200, \code{SpriteKind::Software},
+un octet par pixel en mémoire linéaire (\hex{A000:0000}, adresse
+$320\,y + x$), d'où \code{SizeRule::Any \{max: 320×200\}} (aucune contrainte
+d'alignement), \code{Transparency::Mask}, \code{PaletteRule::Free} sur
+256~entrées, palette physique \code{PhysicalPalette::Rgb \{6, 6, 6\}} (DAC de
+256 registres de 3 × 6~bits, 262\,144 couleurs), grille 8×8, aucune
+contrainte, \code{limits: None}. Le pixel réel est 5:6 sur un écran 4:3 ;
+le profil garde \code{PixelAspect::SQUARE} et le dit dans sa note
+(approximation documentée dans \fichier{verification.md}).
+
+La palette par défaut (\code{DEFAULT}, construite par la \code{const fn}
+privée \code{build()}) reprend les 16 couleurs EGA du BIOS (niveaux 0, 21, 42
+et 63, entrée~6 \enquote{marron} = (42, 21, 0)) puis une rampe de gris
+$g = (i - 16) \times 63 / 239$ pour les entrées 16 à 255. Le code
+\code{r <{}< 12 | g <{}< 6 | b} n'est pas la suite d'octets envoyée au port
+\hex{3C9h} : \code{dac\_bytes(code) -> [u8; 3]} la fournit (R, V, B, 0--63).
+Test \code{palette} : \code{dac\_bytes(DEFAULT[15])} = \code{[63, 63, 63]},
+\code{dac\_bytes(DEFAULT[6])} = \code{[42, 21, 0]},
+\code{dac\_bytes(DEFAULT[255])} = \code{[63, 63, 63]}. La correction du
+cahier (\enquote{256 parmi 16 millions} : parmi 262\,144) est appliquée. Le
+mode~12h (640×480, 16 couleurs, 4 plans) et le mode~X restent dans
+\code{planned::VGA}. Exports \code{vga-linear} et \code{vga-asm} :
+section~\ref{sec:exp-vga} ; vérification dans DOSBox~0.74-3 :
+section~\ref{sec:verif-vga}.
+
+\subsection{Thomson TO9 : mode attributs (jalon~5)}
+\label{sec:mat-to9}
+
+Le TO9 (modèles TO9 et TO9+) ne reçoit pas de profil propre : son tableau
+de modes est une \emph{tranche} de celui du TO8, évaluée à la compilation,
+
+\begin{lstlisting}[language=Rust,caption={[Modes du TO9]Modes du TO9
+  (\fichier{crates/sprite-hardware/src/profiles/thomson.rs}).},label={lst:to9-modes}]
+pub const TO9_MODES: &[ModeProfile] = TO8_MODES.split_at(1).0;
+\end{lstlisting}
+
+\noindent soit le seul mode \code{sw-attr8x1} (\hex{\$E7DC = \$00}, 320×200,
+16 couleurs parmi les 4096 de l'EF9369, \code{ColorsPerBlock \{block: 8×1,
+max: 2\}}, code \code{block.colors}), identique à celui du TO8
+(section~\ref{sec:thomson-profile}). Ce choix tranche le désaccord~(3) du
+jalon~4 : selon MAME, le TO9 n'inverserait pas le bit~P de l'octet couleur
+en mode \hex{\$00} ; dans dcmoto, émulateur de vérification, le mode
+attributs du TO9 se comporte comme celui du TO8 (bit~P inversé), ce que
+l'exécution de l'export a confirmé (0~pixel différent). En revanche, avec
+les valeurs \hex{\$21} et \hex{\$7B} du TO8, dcmoto n'affiche pas les modes
+bitmap~4 et~16 sur TO9 (couleurs différentes sur tout l'écran) : ces deux
+modes restent dans \code{planned::TO9} (\enquote{codes à établir}), ce que
+rappelle la note de la machine. Les exporteurs \code{thomson-linear} et
+\code{thomson-asm} acceptent le couple \code{thomson-to9/sw-attr8x1} (même
+disposition \code{AttrLayout::To770} et même réglage de \hex{\$E7DC} que le
+TO8, section~\ref{sec:exp-to9}).
+
+\subsection{Atari Falcon~030 : Videl (jalon~5)}
+\label{sec:mat-falcon}
+
+\code{atari::FALCON\_MODES} (machine \code{atari-falcon}, référence
+\code{[atari-falcon]} \cite{falcon-xbios,hatari}) décrit deux modes
+320×240 sur moniteur VGA (lignes doublées), sélectionnés par XBIOS
+\code{VsetScreen(-1, -1, 3, mode)} :
+
+\begin{itemize}
+  \item \code{sw-256} (mode \hex{\$113}) : 256 couleurs parmi 262\,144,
+    \code{PhysicalPalette::Rgb \{6, 6, 6\}}, \code{PaletteRule::Free} ;
+    \textbf{8 bitplans entrelacés} par groupes de 16~pixels (8~mots, plan~0
+    = bit de poids faible), comme sur l'ST, 320~octets par ligne ; d'où
+    \code{SizeRule::Aligned \{width\_multiple: 16\}} et une grille 16×8 ;
+  \item \code{sw-tc} (mode \hex{\$114}) : couleur vraie,
+    \code{ColorModel::Direct \{r\_bits: 5, g\_bits: 6, b\_bits: 5, alpha:
+    false\}}, un mot gros-boutiste \texttt{RRRRRGGG GGGBBBBB} par pixel,
+    640~octets par ligne, \code{SizeRule::Any}, grille 8×8 ;
+  \item partout : \code{Transparency::Mask}, aucune contrainte,
+    \code{limits: None}, pixels carrés.
+\end{itemize}
+
+La palette par défaut du mode 256 couleurs (\code{FALCON\_DEFAULT}, par la
+\code{const fn} privée \code{build\_falcon()}) reprend les 16 couleurs de
+TOS (\code{ST\_LOW\_DEFAULT\_RGB}, valeur ST $v$ sur 3~bits portée au niveau
+$9v$ sur 6~bits, 7 → 63) puis la même rampe de gris que le VGA.
+\code{falcon\_vsetrgb(code) -> u32} convertit un code
+\code{r <{}< 12 | g <{}< 6 | b} en long \hex{\$00RRGGBB} pour
+\code{VsetRGB} (composantes décalées de 2~bits) ; le test
+\code{reference\_vectors} de \fichier{native/atari.rs} vérifie que
+\code{encode\_palette\_falcon} écrit \hex{00 FC 04 08} pour le code
+\code{63 <{}< 12 | 1 <{}< 6 | 2}. Les formats ont été établis par un essai
+(mots \hex{\$F800}, \hex{\$07E0}, \hex{\$001F}) puis vérifiés dans
+Hatari~2.4.1 avec la TOS~4.04 de l'utilisateur ; Hatari affiche les
+composantes décalées (31 → 248, 63 → 252), ce dont le modèle de
+vérification tient compte (section~\ref{sec:verif-falcon}). Les autres
+résolutions (640×480, RGB/TV, overscan, 2/4/16 couleurs) restent dans
+\code{planned::ATARI\_FALCON}. Exports \code{falcon-sprite} et
+\code{falcon-asm} : section~\ref{sec:exp-falcon}.
+
+\subsection{SAM Coupé MODE~1 à~3 (jalon~5)}
+\label{sec:mat-sam-modes}
+
+\code{sam::MODES} compte désormais quatre modes (MODE~1 à~4) ; la référence
+reste \code{[sam-tech]} \cite{sam-techman,simcoupe}. Le point qui bloquait
+MODE~1 et~2 au jalon~3, la correspondance attribut → CLUT, a été
+\textbf{résolu} dans SimCoupe~1.2.15 avec une CLUT personnalisée : l'octet
+d'attribut \texttt{F B P2 P1 P0 I2 I1 I0} donne encre = CLUT(INK + 8 ×
+BRIGHT) et papier = CLUT(PAPER + 8 × BRIGHT). Les deux couleurs d'un bloc
+sont donc deux \emph{index} de la même moitié de la palette logique, d'où la
+contrainte \code{BrightHalves} (ADR-027).
+
+\begin{itemize}
+  \item \textbf{MODE~1} (\code{sw-mode1}) et \textbf{MODE~2}
+    (\code{sw-mode2}) sont produits par la \code{const fn} privée
+    \code{attr\_mode(id, name, block)} : 256×192, pixels carrés,
+    \code{PhysicalPalette::Fixed(\&PALETTE)} (les 128 couleurs de la
+    section~\ref{sec:sam-profile}), 16 entrées \code{Free},
+    \code{Transparency::Mask}, \code{SizeRule::Aligned
+    \{width\_multiple: 8\}} (position par octets), grille = bloc,
+    contrainte \code{ATTR\_8X8} = \code{[BrightHalves \{block: 8×8\}]} en
+    MODE~1 et \code{ATTR\_8X1} (8×1) en MODE~2, CLUT par défaut
+    \code{DEFAULT}. Index 0--7 : encre ou papier avec BRIGHT = 0 ;
+    8--15 : BRIGHT = 1. MODE~1 a la disposition de l'écran du Spectrum
+    (6144~octets de bitmap puis 768~attributs, \code{VMPR = \$00 | page}) ;
+    MODE~2 un bitmap linéaire de 32~octets par ligne et un attribut par
+    cellule 8×1 à \hex{+\$2000} (\code{VMPR = \$20 | page}) ;
+  \item \textbf{MODE~3} (\code{sw-mode3}) : 512×192,
+    \code{PixelAspect::TALL}, 4 entrées \code{Free} parmi les 128 couleurs,
+    2~bits par pixel (bits 7--6 = pixel de gauche, 128~octets par ligne,
+    \code{VMPR = \$40 | page}), \code{SizeRule::Aligned
+    \{width\_multiple: 4\}}, grille 4×8, CLUT par défaut
+    \code{[0, 34, 68, 127]}, aucune contrainte.
+\end{itemize}
+
+\paragraph{Permutation du MODE~3.} Dans SimCoupe, les valeurs de pixel 1
+et~2 affichent les entrées 2 et~1 de la CLUT (son \code{SaveSSX} enregistre
+d'ailleurs la CLUT dans l'ordre 0, 2, 1, 3). Le modèle garde la sémantique
+naturelle --- l'index du sprite \emph{est} l'entrée de la CLUT --- et c'est
+l'encodeur qui écrit \code{[0, 2, 1, 3][index]}
+(\code{native::sam::MODE3\_PIXEL\_OF\_ENTRY},
+section~\ref{sec:exp-sam-modes}). La permutation, vérifiée par le rendu
+\code{SavePNG} de SimCoupe, n'est pas confirmée sur matériel (\enquote{Points
+non résolus} de \fichier{verification.md}).
+
+\paragraph{Validation et réparation.} \code{block\_issues} traite
+\code{BrightHalves} sur les \emph{index} présents dans le bloc
+(section~\ref{sec:block-constraints}) ; le test \code{sam\_bright\_halves}
+(\fichier{validate.rs}) vérifie qu'une cellule 8×1 aux index 2 et~5 est
+conforme, qu'une cellule aux index 3 et~11 donne \code{sam.attr.bright}
+(et pas \code{sam.attr.colors}), puis qu'un troisième index (6) dans la
+première cellule donne \code{sam.attr.colors}. L'extrait suivant reproduit
+le cas \enquote{3 et~11} et calcule la réparation assistée :
+
+\begin{lstlisting}[language=Rust,caption={[Validation et réparation SAM MODE~2]Validation
+  et réparation d'une cellule SAM MODE~2 (extrait vérifié par compilation et
+  exécution hors dépôt).},label={lst:sam-halves}]
+use sprite_core::{Ink, Point, Project, Size, SpriteRef};
+use sprite_hardware::model::{default_fill, default_palette};
+use sprite_hardware::repair::repair_frame;
+use sprite_hardware::validate::validate_project;
+use sprite_hardware::{ColorContext, find_mode};
+
+/// Cellule 8×1 de SAM MODE 2 mêlant les deux moitiés de la CLUT, puis
+/// réparation assistée (aperçu : rien n'est appliqué au projet).
+pub fn sam_halves() -> Result<Vec<String>, Box<dyn std::error::Error>> {
+    let (_, mode) = find_mode("sam-coupe", "sw-mode2").ok_or("mode inconnu")?;
+    let mut p = Project::new(
+        "sam",
+        "sam-coupe",
+        "sw-mode2",
+        default_palette(mode),
+        Size::new(8, 1),
+        default_fill(mode),
+    )?;
+    let at = SpriteRef::new(0, 0).anim(0).frame(0);
+    let frame = p.frame_mut(at)?;
+    for x in 0..8 {
+        let index = if x < 4 { 3 } else { 11 }; // moitiés 0–7 et 8–15
+        frame.paint(Point::new(x, 0), Ink::Color(index), mode.transparency);
+    }
+    let report = validate_project(&p);
+    assert_eq!(report.diagnostics[0].code, "sam.attr.bright");
+    let ctx = ColorContext::for_sprite(mode, &p, &p.sheets[0].sprites[0]);
+    let fix = repair_frame(mode, &ctx, p.frame(at)?).ok_or("rien à réparer")?;
+    Ok(fix.actions)
+}
+\end{lstlisting}
+
+Exécuté, il renvoie
+\enquote{\texttt{1 bloc(s) réduits à leurs couleurs majoritaires (4
+pixel(s) recolorés)}} : à égalité de poids (4~pixels par moitié), la
+moitié~0 est conservée et les pixels d'index~11 sont recolorés vers
+l'index~3 (section~\ref{sec:repair}).
+
+\paragraph{Limites.} Le mode d'édition \enquote{attributs} (résolution du
+color clash au fil du dessin, section~\ref{sec:clash}) n'est offert qu'aux
+modes ayant \code{SpectrumAttributes} (\code{supports\_clash}) : il ne
+s'applique ni au SAM MODE~1/2 ni aux Thomson ; seuls le validateur et la
+réparation assistée y traitent les attributs. MODE~1 réutilise le format et
+la routine \code{zx\_draw\_masked} du Spectrum en projetant la page écran en
+\hex{\&4000}, MODE~2 le principe \enquote{masque, forme, attribut,
+conserver} du Thomson, MODE~3 la routine du MODE~4 (ADR-027,
+section~\ref{sec:exp-sam-modes}) ; vérification dans SimCoupe :
+section~\ref{sec:verif-sam-modes}.
+
+\subsection{Acorn Archimedes : VIDC1 sous RISC~OS (jalon~5)}
+\label{sec:mat-archimedes}
+
+\fichier{profiles/archimedes.rs} (machine \code{archimedes}, modèles A305,
+A310, A410 et A3000 ; référence \code{[archimedes-vidc]}
+\cite{archimedes-vidc,archimedes-prm,archimedes-mame-vidc}, vérifiée dans
+MAME \cite{archimedes-mame} \code{aa310} avec RISC~OS~3.10) décrit trois
+modes de l'écran linéaire, dont l'adresse est lue à l'exécution par
+\code{OS\_ReadVduVariables} (variable~148, \code{ScreenStart}) :
+
+\begin{itemize}
+  \item \code{sw-mode9} (320×256, pixels carrés) et \code{sw-mode12}
+    (640×256, \code{PixelAspect::TALL}) sont produits par la \code{const fn}
+    privée \code{mode16(id, name, screen, aspect)} : 16 entrées
+    \code{Free} parmi 4096 (\code{PhysicalPalette::Rgb \{4, 4, 4\}},
+    registres de 12~bits R = D0--3, V = D4--7, B = D8--11), 4~bits par
+    pixel avec le \textbf{pixel de gauche dans le quartet faible} (fiche du
+    VIDC, §~6.3.2), d'où \code{SizeRule::Aligned \{width\_multiple: 2\}},
+    grille 2×8 ; palette par défaut \code{DEFAULT16}, couleurs du bureau de
+    RISC~OS (\hex{FFF DDD BBB 999 777 555 333 000 049 EE0 0C0 D00 EEB 085
+    FB0 0BF}) ;
+  \item \code{sw-mode13} (320×256, un octet par pixel,
+    \code{SizeRule::Any}, grille 8×8) : 256 couleurs \textbf{fixes},
+    \code{PhysicalPalette::Fixed(\&MODE13\_PALETTE)} et
+    \code{PaletteRule::Fixed(\&IDENTITY256)} ;
+  \item partout : \code{Transparency::Mask}, aucune contrainte,
+    \code{limits: None}.
+\end{itemize}
+
+\paragraph{Palette fixe du mode~13.} En 256 couleurs, le VIDC1 n'a toujours
+que 16 registres : les bits 0--3 du pixel choisissent un registre qui
+fournit R0--2, V0--1 et B0--2, et les bits 4, 5, 6, 7 fournissent directement
+R3, V2, V3 et B3. Avec la palette par défaut de RISC~OS (registre $i$ : R =
+\code{(i \& 3) | (i \& 4)}, V = \code{i \& 3}, B = \code{(i \& 3) | ((i \&
+8) >{}> 1)}), chaque octet a donc une couleur déterminée, calculée à la
+compilation par la \code{const fn} publique \code{mode13\_rgb4(p) -> (u32,
+u32, u32)} (composantes sur 4~bits, affichées $v \times 17$) et la
+\code{const fn} privée \code{build13()}, qui remplit
+\code{MODE13\_PALETTE}. Reprogrammer les registres \enquote{teinte}
+changerait les bits faibles de \emph{toutes} les couleurs : l'éditeur ne le
+propose pas (ADR-028) et les 256 valeurs ont été comparées une à une dans
+MAME. Pour les modes 16 couleurs, \code{vdu19\_rgb(code) -> [u8; 3]} donne
+les composantes 8~bits à passer à \code{VDU 19,l,16,r,g,b} (le VIDC ne garde
+que les 4~bits forts). Test \code{mode13\_default\_palette} :
+\code{MODE13\_PALETTE[0]} noir, \code{MODE13\_PALETTE[255]} blanc,
+\code{mode13\_rgb4(0x10)} = \code{(8, 0, 0)} (bit~4 = R3),
+\code{mode13\_rgb4(0x80)} = \code{(0, 0, 8)} (bit~7 = B3),
+\code{vdu19\_rgb(0xF08)} = \code{[255, 0, 136]}.
+
+Le mode~15 (640×256, 256 couleurs) est refusé par l'A310 émulé
+(\enquote{Bad screen mode}, mémoire écran de 80~Kio) : il reste dans
+\code{planned::ARCHIMEDES} avec les modes 640×512 (moniteur multisync,
+modes 18 à~21) et le format natif Sprite de RISC~OS. Les ratios suivent
+XEig/YEig : carré nominal en modes 9 et~13, 1:2 en mode~12. Exports
+\code{archimedes-sprite} et \code{archimedes-asm} :
+section~\ref{sec:exp-archimedes} ; vérification par script Lua dans MAME :
+section~\ref{sec:verif-archimedes}.
+
+\subsection{MSX2+ SCREEN~12 et MSX turbo~R (jalon~5)}
+\label{sec:mat-msx2plus}
+
+\paragraph{Mode.} \fichier{profiles/msx2plus.rs} (référence
+\code{[msx2plus-yjk]} \cite{grauw-yjk,msx2plus-openmsx-yjk,msx2plus-openmsx-1394})
+décrit un seul mode, \code{sw-yjk} : 256×212, pixels carrés, un octet par
+pixel en VRAM (256~octets par ligne), \code{ColorModel::Direct \{r\_bits: 5,
+g\_bits: 5, b\_bits: 5, alpha: false\}}, \code{Transparency::Mask},
+\code{SizeRule::Aligned \{width\_multiple: 4\}} (position par groupes de
+4~pixels), grille 4×1, \code{constraints: \&[Constraint::YjkGroups]},
+\code{default\_palette: \&[]}. ADR-029 explique pourquoi ce mode est
+\emph{direct} plutôt qu'indexé : les couleurs disponibles dépendent de la
+chrominance de chaque groupe et ne forment pas une palette globale ; le
+dessin garde donc des couleurs RGB éditables, et la contrainte de groupe dit
+lesquelles sont affichables ensemble. Avant la contrainte, la validation
+habituelle du mode direct exige des composantes représentables sur 5~bits
+(\code{frame.quantization}).
+
+\paragraph{Module \code{sprite\_hardware::yjk}.} Par groupe de 4~pixels
+alignés sur~4, chaque octet porte la luminance Y du pixel (bits 7--3) et
+3~bits de chrominance commune : octet~0 = bits 2--0 de K, octet~1 = bits 5--3
+de K, octet~2 = bits 2--0 de J, octet~3 = bits 5--3 de J (J et K signés sur
+6~bits, $-32 \ldots 31$). La couleur vaut R = Y + J, V = Y + K et
+\textbf{B = (5Y − 2J − K + 2) / 4} (division tronquée), chaque composante
+étant bornée à 0--31 : c'est l'arrondi d'openMSX (\code{yjk2rgb}), différent
+de la formule de la fiche du V9958 (sans \enquote{+ 2}), et celui que
+mesure la ligne d'étalonnage de la vérification. Le module expose :
+
+\begin{itemize}
+  \item \code{to\_rgb5(y, j, k) -> (u8, u8, u8)} : la formule ci-dessus ;
+  \item \code{Group \{j, k, y: Vec<u8>\}} : chrominance commune et
+    luminance de chaque pixel ;
+  \item \code{solve(colors) -> Option<Group>} : résolution \emph{exacte}
+    de 1 à 4 couleurs 5~bits ; elle essaie d'abord les 32 candidats
+    $J = R - Y$, $K = V - Y$ tirés du premier pixel, puis, pour les
+    composantes bornées à 0 ou~31, parcourt les $64 \times 64$
+    chrominances ;
+  \item \code{best(colors) -> (Group, u32)} : meilleure approximation
+    (somme des carrés des écarts en niveaux 5~bits, recherche exhaustive,
+    arrêt dès une erreur nulle) ;
+  \item \code{encode(\&Group) -> [u8; 4]} et \code{decode([u8; 4]) ->
+    [(u8, u8, u8); 4]} : octets VRAM d'un groupe complet.
+\end{itemize}
+
+Ces fonctions sont partagées par le validateur, la réparation et l'encodeur
+\code{native::msx2plus::encode\_frame} (section~\ref{sec:exp-msx2plus}).
+Test \code{known\_groups} (\fichier{yjk.rs}) : \code{to\_rgb5(31, -7, 5)} =
+\code{(24, 31, 31)} ; \code{to\_rgb5(16, 31, -32)} = \code{(31, 0, 13)} ;
+\code{to\_rgb5(2, 0, 0)} = \code{(2, 2, 3)} (la formule sans \enquote{+ 2}
+donnerait un bleu de~2) ; le groupe \code{\{j: -7, k: 5, y: [31, 20, 10,
+0]\}} s'encode en \code{[31 <{}< 3 | 5, 20 <{}< 3, 10 <{}< 3 | 1, 7]}, soit
+\hex{FD A0 51 07}, que \code{solve} retrouve après \code{decode} ;
+\code{solve} échoue sur rouge vif et cyan vif. L'extrait suivant enchaîne les
+trois fonctions :
+
+\begin{lstlisting}[language=Rust,caption={[Codage d'un groupe YJK]Codage d'un
+  groupe SCREEN~12 (extrait vérifié par compilation et exécution hors
+  dépôt).},label={lst:yjk-group}]
+use sprite_hardware::yjk::{best, encode, solve};
+
+/// Octets VRAM d'un groupe SCREEN 12 (couleurs 5 bits) et erreur commise
+/// (0 si le groupe est exactement représentable).
+pub fn yjk_group(colors: &[(u8, u8, u8)]) -> ([u8; 4], u32) {
+    match solve(colors) {
+        Some(g) => (encode(&g), 0),
+        None => {
+            let (g, err) = best(colors);
+            (encode(&g), err)
+        }
+    }
+}
+\end{lstlisting}
+
+Exécuté sur \code{decode([0xFD, 0xA0, 0x51, 0x07])} (couleurs
+(24, 31, 31), (13, 25, 27), (3, 15, 15), (0, 5, 2)), il rend les mêmes
+octets avec une erreur nulle ; sur deux rouges vifs suivis de deux cyans
+vifs, il rend \hex{2D 2F F8 FB} avec une erreur de 1974, octets qui se
+décodent en deux fois (29, 2, 0) puis deux fois (31, 28, 28). Le même crate
+a énuméré les $32 \times 64 \times 64$ triplets (Y, J, K) : 19\,268 couleurs
+distinctes, avec ou sans le \enquote{+ 2} (nombre consigné dans
+\fichier{verification.md} ; correction du cahier, qui évoquait 16~millions
+de couleurs).
+
+\paragraph{Validation et réparation.} \code{block\_issues} découpe la frame
+en groupes 4×1 alignés sur l'origine du sprite : un groupe partiellement
+opaque donne \code{yjk.group.mask} (un masque partiel mélangerait la
+chrominance du sprite et celle de l'écran, la routine écrivant les 4~octets
+ou sautant le groupe sans relire la VRAM) ; un groupe entièrement opaque
+dont les couleurs (5~bits forts de chaque composante) n'ont pas de solution
+exacte donne \code{yjk.group.colors}. La réparation (\code{repair\_yjk},
+privée, appelée par \code{repair\_frame} après l'arrondi 5-5-5) uniformise
+d'abord le masque --- groupe rendu opaque si au moins 2~pixels sur 4 le sont,
+les pixels ajoutés prenant la couleur du pixel opaque le plus proche, sinon
+groupe effacé --- puis remplace les couleurs d'un groupe insoluble par
+celles de \code{best}. Test \code{yjk\_groups} (\fichier{validate.rs}) :
+un groupe YJK valide et un groupe rouge/cyan donnent exactement un
+\code{yjk.group.colors} ; un pixel effacé dans le premier groupe ajoute
+\code{yjk.group.mask} ; après réparation, le projet n'a plus d'erreur.
+
+\paragraph{MSX turbo~R (ADR-031).} Le turbo~R (Panasonic FS-A1ST,
+FS-A1GT) a le même V9958 avec 128~Kio de VRAM (configurations d'openMSX
+19.1). Son entrée \code{msx-turbo-r} du catalogue \emph{réutilise}
+\code{msx2plus::MODES} (le mode \code{sw-yjk} est donc compté deux fois
+dans le total des modes) et a sa propre liste de modes prévus,
+\code{planned::MSX\_TURBO\_R} (SCREEN~10/11, sprites matériels, comme
+\code{planned::MSX2PLUS}). La machine reste distincte pour que l'utilisateur
+la trouve et que son statut de vérification soit propre : les exporteurs
+\code{msx2plus-yjk} et \code{msx2plus-rom} surchargent
+\code{Exporter::status\_for} et renvoient, pour \code{msx-turbo-r},
+\code{TestedByVectors} (octets identiques au MSX2+, test
+\code{turbo\_r\_shares\_msx2plus\_yjk\_bytes\_with\_its\_own\_status}) et
+\code{Experimental} (cartouche assemblée par
+\code{example\_programs\_assemble} mais jamais exécutée par un R800
+émulé), contre \code{EmulatorVerified} pour \code{msx2plus}. La cible
+\code{sprite-verify turbor} est prête mais n'a pas été exécutée : les ROM
+système des FS-A1ST/GT sont absentes de l'environnement
+(section~\ref{sec:verif-msx2plus}). Le cahier annonçait un mode 512×512 en
+256 couleurs : il n'existe pas (le V9958 plafonne à 512×212 en 16 couleurs et
+à 256×212 en 256 couleurs ou en YJK) ; la correction est rappelée dans la
+note de la machine.
+
+\subsection{Amiga : modes logiciels en bitplans (jalon~5)}
+\label{sec:mat-amiga-sw}
+
+La \code{const fn} privée \code{amiga::sw\_mode(id, name, physical,
+colours, hires, default\_palette)} produit quatre modes logiciels (référence
+\code{[amiga-planar]} \cite{amiga-hrm,aga-spec,amiga-ilbm}), ajoutés aux
+machines existantes : \code{amiga-ocs/sw-lores32} (5~bitplans, 32 couleurs),
+\code{sw-lores16} et \code{sw-hires16} (4~bitplans, 16 couleurs) avec la
+palette \code{PhysicalPalette::Rgb \{4, 4, 4\}}, et
+\code{amiga-aga/sw-lores256} (8~bitplans, 256 couleurs,
+\code{Rgb \{8, 8, 8\}}, code \hex{0xRRGGBB}). Communs aux quatre : écran PAL
+de 256~lignes, 320 pixels (pixels carrés) ou 640 en haute résolution
+(\code{PixelAspect::TALL}, ratio approché), \code{PaletteRule::Free},
+\code{Transparency::Mask}, \code{SizeRule::Aligned \{width\_multiple: 16\}}
+(mots des bitplans), grille 16×8, aucune contrainte, \code{limits: None}.
+La position reste libre au pixel près : la routine 68000 décale les données
+à l'exécution. L'OCS est limité à 6~plans en basse résolution et 4 en haute,
+d'où l'absence d'un 32 couleurs 640~pixels ; l'AGA obtient 8~plans par le
+bit BPU3 de \code{BPLCON0}.
+
+Deux fonctions publiques servent aux exporteurs : \code{planes(mode) ->
+Option<u32>} (5 pour \code{sw-lores32}, 4 pour \code{sw-lores16} et
+\code{sw-hires16}, 8 pour \code{sw-lores256}, \code{None} pour les modes de
+sprites) et \code{is\_hires(mode) -> bool} (préfixe \code{sw-hires}). Les
+palettes par défaut sont \code{LORES32\_DEFAULT} (16 couleurs proches de
+celles du Workbench et des jeux, puis des gris), \code{LORES16\_DEFAULT} =
+\code{LORES32\_DEFAULT.split\_at(16).0} et, pour l'AGA,
+\code{LORES256\_DEFAULT}, calculée par \code{const fn} : 16 couleurs vives,
+un cube 6×6×6 (niveaux multiples de 51) pour les entrées 16 à~231, puis
+24 gris $10\,(i - 232) + 8$. Valeurs relues à l'exécution dans le crate de
+vérification des extraits : entrée~17 = \hex{000033}, 231 = \hex{FFFFFF},
+232 = \hex{080808}, 255 = \hex{EEEEEE}.
+
+Les données exportées suivent l'ordre du \code{BODY} d'un fichier ILBM avec
+masque (par ligne : plans puis masque), ce qui permet un vrai fichier IFF
+par frame relu par un décodeur indépendant (ADR-030,
+section~\ref{sec:exp-amiga-sw}). EHB, HAM6/HAM8, écrans entrelacés, modes à
+1--3~plans, routine blitter et 640~pixels en 256 couleurs restent dans
+\code{planned::AMIGA\_OCS} et \code{planned::AMIGA\_AGA} ; vérification dans
+FS-UAE (A500 et A1200) : section~\ref{sec:verif-amiga-sw}.
 
 \section{Résolution des couleurs : \code{ColorContext}}
 \label{sec:colorcontext}
@@ -698,6 +1236,10 @@ frame et par règle, avec le nombre de pixels et leur rectangle englobant.
   \code{spectrum.attr.bright} & erreur & couleurs normales et brillantes (hors noir) mélangées dans un bloc \\
   \code{block.colors} & erreur & plus de \code{max} couleurs dans un bloc (\code{ColorsPerBlock}) \\
   \code{sprite.line.colors} & erreur & plus de \code{max} couleurs sur une ligne du sprite (\code{ColorsPerSpriteLine}, MSX2) \\
+  \code{sam.attr.colors} & erreur & plus de 2 index opaques distincts dans un bloc \code{BrightHalves} (SAM MODE~1 : 8×8, MODE~2 : 8×1 ; jalon~5) \\
+  \code{sam.attr.bright} & erreur & 2 index de moitiés différentes de la palette (0--7 et 8--15) dans un même bloc \code{BrightHalves} (jalon~5) \\
+  \code{yjk.group.mask} & erreur & groupe YJK de 4×1~pixels partiellement transparent (\code{YjkGroups}, MSX2+ ; jalon~5) \\
+  \code{yjk.group.colors} & erreur & couleurs d'un groupe YJK opaque sans chrominance commune (\code{yjk::solve} renvoie \code{None} ; jalon~5) \\
   \midrule
   \multicolumn{3}{@{}l}{\emph{Codes de scène} (\fichier{scene.rs}, \code{location.scene} renseigné)} \\
   \code{scene.missing-sprite} & erreur & aucun sprite ne porte l'identifiant du placement \\
@@ -713,6 +1255,7 @@ frame et par règle, avec le nombre de pixels et leur rectangle englobant.
 \end{longtable}
 
 \subsection{Contraintes de bloc}
+\label{sec:block-constraints}
 
 \code{block\_issues(constraint, ctx, frame, transparency)} parcourt la frame
 par blocs alignés sur l'\textbf{origine du sprite} (8×8 pour
@@ -722,6 +1265,28 @@ les traduit en codes matériels distincts --- le noir brillant Spectrum (code 8)
 est fusionné avec le noir (code 0) --- et compare au maximum. Pour le Spectrum,
 la luminosité est ensuite contrôlée sur les seules couleurs non noires
 (\code{code \& 7 != 0}).
+
+Les deux contraintes du jalon~5 suivent le même parcours mais une autre
+règle de comptage :
+
+\begin{itemize}
+  \item \code{BrightHalves \{block\}} raisonne sur les \emph{index} (la liste
+    \code{usage}), pas sur les codes, puisque la moitié de CLUT est
+    \code{index / 8} : plus de deux index distincts donnent
+    \code{sam.attr.colors} (règle prudente : deux index de même couleur
+    comptent pour deux), sinon deux index de moitiés différentes donnent
+    \code{sam.attr.bright} ; le message suggère alors \enquote{utiliser deux
+    couleurs de la même moitié de la CLUT (index 0–7 ou 8–15)} ;
+  \item \code{YjkGroups} fixe le bloc à 4×1 et compte les pixels
+    \emph{opaques} : ni zéro ni quatre → \code{yjk.group.mask}
+    (\code{BlockProblem::YjkPartialMask}) ; quatre → les couleurs, réduites
+    à leurs 5~bits forts, sont confiées à \code{yjk::solve}, dont l'échec
+    donne \code{yjk.group.colors} (\code{BlockProblem::YjkColors}).
+\end{itemize}
+
+Comme pour les autres contraintes, une largeur de sprite non multiple du bloc
+produit des blocs rognés au bord droit ; les profils du SAM et du MSX2+
+l'excluent par leur \code{SizeRule::Aligned} (multiples de 8 et de~4).
 
 \begin{attention}[Hypothèse de placement]
 Les contraintes par bloc de \code{validate\_frame} sont évaluées avec le sprite
@@ -854,6 +1419,21 @@ l'agrandissement matériel et le décor ne sont pas modélisés. Les priorités
 réelles entre sprites et écran (par exemple bordure > sprites > écran sur le
 CPC Plus) ne sont pas rendues : \code{render\_scene} dessine seulement les
 sprites sur un fond.
+
+Deux limites concernent les contraintes du jalon~5, que
+\code{screen\_constraint()} retient pourtant comme contraintes de l'écran.
+(1) \code{composite\_clash} construit l'image de la scène avec une palette
+\enquote{scène} dont l'index d'une couleur est son rang d'apparition parmi
+les codes rencontrés ; pour \code{BrightHalves}, la moitié calculée sur ces
+index (\code{index / 8}) n'a plus de sens : deux sprites SAM MODE~2
+utilisant les index~2 et~10 dans la même cellule 8×1 ne produisent pas de
+\code{scene.attr-clash} (constaté dans le crate de vérification des
+extraits), et une scène de plus de huit codes pourrait produire de fausses
+alertes. (2) Le mode YJK est en couleur directe : \code{ctx.codes} est vide,
+l'image assemblée reste vide et seul \code{scene.unaligned} (placement non
+multiple de 4×1) peut être émis. Ce sont des limites connues du code
+actuel, à corriger dans \fichier{scene.rs} ; la validation de chaque sprite,
+elle, applique entièrement les deux contraintes.
 \end{remarque}
 
 \section{Combinaison OU des sprites MSX2 (bit CC, jalon~3)}
@@ -941,8 +1521,22 @@ silencieusement. Réparations disponibles :
     \emph{majoritaires} du bloc (index regroupés par code matériel, noir
     brillant fusionné) et remplacement des autres par la plus proche conservée ;
   \item mélange BRIGHT (Spectrum) → la luminosité majoritaire (pondérée par le
-    nombre de pixels non noirs) est conservée.
+    nombre de pixels non noirs) est conservée ;
+  \item \code{BrightHalves} (SAM, jalon~5) → \code{choose\_kept} garde la
+    moitié de palette qui a le plus de pixels (à égalité, la moitié~0), puis
+    ses deux index les plus fréquents (à égalité, le plus petit) ; les autres
+    pixels prennent la couleur conservée la plus proche
+    (listing~\ref{lst:sam-halves}) ;
+  \item \code{YjkGroups} (MSX2+, jalon~5) → \code{repair\_yjk} uniformise le
+    masque de chaque groupe fautif (opaque si au moins 2~pixels sur 4 le
+    sont, sinon effacé) puis remplace les couleurs d'un groupe insoluble par
+    la meilleure approximation \code{yjk::best} ; action
+    \enquote{\texttt{n groupe(s) YJK au masque uniformisé, m groupe(s)
+    quantifiés en YJK}}.
 \end{itemize}
+
+Le commentaire de module \code{//!} de \fichier{repair.rs} ne cite pas
+encore ces deux réparations du jalon~5 ; la liste ci-dessus suit le code.
 
 \section{Résolution du color clash (\fichier{clash.rs})}
 \label{sec:clash}
@@ -1045,14 +1639,22 @@ et les désaccords avec le cahier d'inception, qui sont \emph{documentés et
 jamais appliqués silencieusement}. Les clés entre crochets (\code{[zx-ula]},
 \code{[c64-vic]}, \code{[cpc-ga]}, \code{[tms9918]}, \code{[pc-modern]},
 \code{[atari-st]}, \code{[next-sprites]}, \code{[thomson-video]},
-\code{[amiga-aga]}, \code{[oric-hires]}\dots) sont
-celles du champ \code{references} des profils. Date de la passe de
-vérification : 22 novembre 2026 ; méthode : recherche documentaire puis tests de
+\code{[amiga-aga]}, \code{[oric-hires]}, puis au jalon~5 \code{[pc-vga]},
+\code{[atari-falcon]}, \code{[archimedes-vidc]}, \code{[msx2plus-yjk]},
+\code{[msx-turbo-r]}, \code{[amiga-planar]}\dots) sont
+celles du champ \code{references} des profils (exception : la machine
+\code{msx-turbo-r} réutilise les modes du MSX2+, dont le champ cite
+\code{msx2plus-yjk} ; la clé \code{[msx-turbo-r]} n'existe que dans
+\fichier{verification.md}). Date de la passe de
+vérification : 22 novembre 2026 (23 novembre pour le turbo~R) ; méthode :
+recherche documentaire puis tests de
 conformité. La section \enquote{Vérifications en émulateur (jalons 2 à 4)} du
-même fichier consigne les exports exécutés par \crate{sprite-verify}
-(section~\ref{sec:sprite-verify}) dans Fuse, VICE, cpcec, msxec, openMSX,
-SimCoupe, FS-UAE (A500 et A1200), Hatari, CSpect, dcmoto et Oricutron ; \textbf{aucune vérification sur
-matériel réel} n'a été faite.
+même fichier, qui couvre aussi le jalon~5 malgré son titre, consigne les
+exports exécutés par \crate{sprite-verify}
+(section~\ref{sec:sprite-verify}) dans treize émulateurs : Fuse, VICE,
+cpcec, msxec, openMSX, SimCoupe, FS-UAE (A500 et A1200), Hatari (ST, STE et
+Falcon), CSpect, dcmoto, Oricutron et, au jalon~5, DOSBox et MAME ;
+\textbf{aucune vérification sur matériel réel} n'a été faite.
 
 \begin{table}[htbp]
   \centering
@@ -1085,6 +1687,16 @@ matériel réel} n'a été faite.
     \code{thomson-video} & code de MAME \cite{mame-thomson} et de theodore \cite{theodore}, désassemblage des moniteurs TO7, TO7/70, MO5 et TO8, essais dans dcmoto 2026.01.14 \cite{dcmoto} \\
     \code{amiga-aga} & Specification for the Advanced Amiga (AA) Chip Set \cite{aga-spec}, code de WinUAE \cite{winuae} (\fichier{custom.cpp}, \fichier{drawing.cpp}), moteurs Tornado et ACE ; documents de démoscène consultés et contredits ; vérifié dans FS-UAE (A1200) \\
     \code{oric-hires} & manuel de l'Atmos \cite{oric-atmos-manual} (corrigé), Defence-Force \cite{oric-defence}, ROM Atmos 1.1b désassemblée (\hex{\$EC33}, \hex{\$F920}, \hex{\$F024}, \hex{\$E8DB}), code d'Oricutron \cite{oricutron} (\fichier{ula.c}, \fichier{tape.c}), en-tête cassette de cc65 (\fichier{tapehdr.s}) \\
+    \midrule
+    \multicolumn{2}{@{}l}{\emph{Jalon 5}} \\
+    \code{pc-vga} & documentation BIOS \code{INT 10h} et registres VGA (Ralf Brown's Interrupt List, FreeVGA \cite{vga-freevga}), non relues pendant la passe ; règles \emph{confirmées par l'exécution} dans DOSBox~0.74-3 \cite{vga-dosbox} \\
+    \code{thomson-video} (TO9) & mêmes sources qu'au jalon~4 ; désaccord MAME/dcmoto sur le bit~P du TO9 arbitré par l'exécution dans dcmoto \cite{dcmoto} \\
+    \code{atari-falcon} & documentation XBIOS du Falcon (\code{VsetMode}, \code{VsetScreen}, \code{VsetRGB}) \cite{falcon-xbios}, non relue pendant la passe ; formats établis par un essai puis vérifiés dans Hatari~2.4.1 \cite{hatari} avec la TOS~4.04 \\
+    \code{sam-tech} (MODE~1 à~3) & manuel technique \cite{sam-techman} ; correspondance attribut → CLUT et permutation 1/2 du MODE~3 établies dans SimCoupe~1.2.15 \cite{simcoupe} avec une CLUT personnalisée \\
+    \code{archimedes-vidc} & fiche technique du VIDC \cite{archimedes-vidc} (§~6.3.2 et 6.3.5), PRM de RISC~OS, chapitre VDU \cite{archimedes-prm}, code de MAME \cite{archimedes-mame-vidc} (\fichier{acorn\_vidc.cpp}) ; vérifié dans MAME~0.264 \cite{archimedes-mame} (\code{aa310}, RISC~OS~3.10) \\
+    \code{msx2plus-yjk} & article YJK de Grauw \cite{grauw-yjk}, V9958 Technical Data Book (registre~25), code d'openMSX \cite{msx2plus-openmsx-yjk} (\fichier{BitmapConverter.cc}) et issue n\textsuperscript{o}~1394 \cite{msx2plus-openmsx-1394} (arrondi du bleu) ; vérifié dans openMSX~19.1 \cite{openmsx} \\
+    \code{msx-turbo-r} & configurations d'openMSX~19.1 \cite{openmsx} (\fichier{Panasonic\_FS-A1ST.xml}, \fichier{Panasonic\_FS-A1GT.xml} : V9958, 128~Kio) ; accès au VDP depuis le R800 : \emph{hypothèse} non vérifiée \\
+    \code{amiga-planar} & Amiga Hardware Reference Manual \cite{amiga-hrm} (Playfield, Copper), spécification AA \cite{aga-spec}, EA IFF~85 et ILBM \cite{amiga-ilbm} ; vérifié dans FS-UAE~3.0.3 \cite{fsuae}, IFF relu par \code{ilbmtoppm} (Netpbm) \cite{amiga-netpbm} \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -1095,9 +1707,15 @@ jalon~5, le MSX turbo~R en dernier, avec les modes du MSX2+ et un statut
 d'export propre, ADR-031), les modes prévus de l'AGA
 (\code{planned::AMIGA\_AGA} : HAM8 et haute résolution 256 couleurs, sprites
 haute résolution), ceux du MSX2+ et du turbo~R (\code{planned::MSX2PLUS},
-\code{planned::MSX\_TURBO\_R} : SCREEN~10 et~11, sprites matériels), les
+\code{planned::MSX\_TURBO\_R} : SCREEN~10 et~11, sprites matériels), ceux
+des autres machines du jalon~5 (\code{planned::VGA} : mode~12h, mode~X ;
+\code{planned::TO9} : bitmap~4 et~16 ; \code{planned::ATARI\_FALCON} :
+autres résolutions ; \code{planned::ARCHIMEDES} : mode~15 et palette
+modifiée, modes 640×512), les
 modes logiciels prévus des machines du jalon~2 (\code{planned::CPC\_PLUS},
-\code{planned::MSX2}, \code{planned::AMIGA\_OCS}) et les modes non éditables
+\code{planned::MSX2} ; \code{planned::AMIGA\_OCS} ne contient plus, depuis
+le jalon~5, que EHB/HAM6 et la routine blitter, l'entrelacé et les modes à
+1--3~plans) et les modes non éditables
 des machines du jalon~4 (\code{planned::NEXT} : ULA amélioré, Layer~2 ;
 \code{planned::TO8} : 640×200, pages superposées ; \code{planned::ATARI\_ST}
 et \code{ATARI\_STE} : haute résolution, blitter) ont leurs sources
@@ -1115,9 +1733,10 @@ que contredisent le HRM et son propre exemple.
 
 \paragraph{Pièges relevés au jalon~3.} Le manuel technique du SAM nomme
 \enquote{cyan} une couleur qui n'en est pas (code~18, test
-\code{simcoupe\_levels}) ; la note de \code{planned::SAM} signale que
+\code{simcoupe\_levels}) ; la note de \code{planned::SAM} (supprimé au
+jalon~5) signalait que
 SimCoupe permute les entrées 1 et~2 de la CLUT en MODE~3 (raison
-supplémentaire de laisser ce mode prévu) ; le comportement du bit CC sans
+supplémentaire, alors, de laisser ce mode prévu) ; le comportement du bit CC sans
 sprite de base n'est écrit nulle part et diffère entre émulateurs
 (section~\ref{sec:msx2-or}).
 
@@ -1134,6 +1753,26 @@ spécification AA (section~\ref{sec:aga-profile}) ; le manuel de l'Atmos
 inverse l'ordre des pixels d'une cellule (section~\ref{sec:oric-profile}) ;
 Oricutron lit ROM et configuration à côté de son exécutable, d'où la copie
 privée de \crate{sprite-verify} (section~\ref{sec:verify-oric}).
+
+\paragraph{Pièges relevés au jalon~5.} La fiche du V9958 donne une formule
+du bleu YJK sans arrondi, qui diffère d'un niveau de celle d'openMSX pour
+certains triplets ; la conversion 5 → 8~bits d'openMSX n'est pas linéaire,
+d'où la ligne d'étalonnage de la cartouche de vérification, qui a révélé le
+\enquote{+ 2} (ADR-029, section~\ref{sec:mat-msx2plus}). Le
+\code{SaveSSX} de SimCoupe n'enregistre que la mémoire écran et ne prouve
+pas les couleurs : c'est le rendu \code{SavePNG} qui a établi la
+permutation 1/2 du MODE~3 (ADR-027, section~\ref{sec:mat-sam-modes}). MAME
+et dcmoto divergent sur le bit~P du TO9, et les valeurs \hex{\$21}/\hex{\$7B}
+du TO8 n'ont pas sur TO9 l'effet attendu (section~\ref{sec:mat-to9}). L'A310
+émulé refuse le mode~15 faute de mémoire écran, et l'écran d'avertissement
+de l'\code{aa310} bloque le script Lua sans \code{-str 120} (ADR-028). Hatari
+affiche les composantes du Falcon décalées (31 → 248) ; la documentation
+XBIOS du Falcon et celle du VGA n'ont pas été relues, leurs règles étant
+confirmées par l'exécution. À l'échelle 1,45 de la fenêtre FS-UAE,
+l'échantillonnage des pixels haute résolution Amiga était ambigu
+(186~écarts) ; une fenêtre de 1280×1024 sans bordure (échelle 2 × 4) donne
+0~écart (ADR-030). Les ROM système du turbo~R sont commerciales et absentes :
+sa vérification en émulateur n'a pas été exécutée (ADR-031).
 
 La matrice \fichier{docs/hardware/support-matrix.md} et le tableau LaTeX du
 manuel utilisateur sont \textbf{générés} depuis le catalogue et le registre des
@@ -1182,13 +1821,17 @@ pas diverger du code.
     (test \code{every\_inception\_family\_is\_listed}). Quand un mode prévu
     devient éditable, \textbf{retirer} aussi son entrée du tableau
     \code{planned::<MACHINE>} (oubli constaté pour les sprites attachés Amiga,
-    section~\ref{sec:ecarts}).
+    section~\ref{sec:ecarts}) ; inversement, un modèle dont seuls certains
+    modes sont vérifiés reçoit son propre tableau de modes prévus
+    (\code{planned::TO9} au jalon~5, section~\ref{sec:mat-to9}).
   \item \textbf{Exprimer les règles} avec les types existants :
     \code{ColorModel}, \code{PaletteRule}, \code{SlotRole}, \code{SizeRule},
     \code{Constraint}, \code{HardwareLimits}. Si une règle n'est pas
     exprimable (par exemple attributs série Oric, contraintes par ligne), ajouter
     une variante à \code{Constraint} \emph{et} son traitement exhaustif dans
-    \code{block\_issues} (\fichier{validate.rs}), \code{choose\_kept}
+    \code{block\_issues} (\fichier{validate.rs}, avec au besoin une variante
+    de \code{BlockProblem} et son message dans \code{BlockIssue::to\_diagnostic}),
+    \code{choose\_kept}
     (\fichier{repair.rs}), \code{ModeProfile::attribute\_block} (\fichier{model.rs}),
     \code{matrix.rs} et le dialogue d'informations de \fichier{dialogs.rs} ---
     les \code{match} exhaustifs signalent à la compilation chaque endroit à
@@ -1196,7 +1839,18 @@ pas diverger du code.
     \code{matches!} et n'est \emph{pas} signalé : décider explicitement si la
     nouvelle contrainte porte sur les blocs de l'écran (clash de scène) ou sur
     le sprite seul, comme \code{ColorsPerSpriteLine} (exemple : ajout de
-    \code{ColorsPerSpriteLine} au jalon~2, ADR-015). Renseigner
+    \code{ColorsPerSpriteLine} au jalon~2, ADR-015 ; \code{BrightHalves} et
+    \code{YjkGroups} au jalon~5, ADR-027 et ADR-029). Si la réparation ne se
+    ramène pas à \enquote{garder des couleurs majoritaires}, lui donner une
+    branche propre dans \code{repair\_frame} (comme \code{repair\_yjk}) ; si
+    elle repose sur un calcul propre au circuit (codage YJK), le placer dans
+    un module de \crate{sprite-hardware} partagé par le validateur, la
+    réparation et l'encodeur plutôt que de le dupliquer. Vérifier aussi que
+    \code{composite\_clash} (\fichier{scene.rs}) interprète correctement la
+    contrainte, ce qui n'est pas le cas des deux contraintes du jalon~5
+    (section~\ref{sec:scene-validation}). Quand les couleurs disponibles
+    dépendent du voisinage, un mode à couleur directe contraint peut être
+    plus juste qu'un mode indexé (ADR-029). Renseigner
     \code{HardwareLimits} (\code{max\_sprites}, \code{max\_per\_line},
     \code{uniform\_size}, \code{or\_combine}) : la validation de scène
     l'exploite sans autre code ; \code{or\_combine} vaut \code{false} sauf si
@@ -1205,8 +1859,11 @@ pas diverger du code.
     canaux, en faire un mode distinct plutôt qu'une option (ADR-019 : sprites
     attachés Amiga).
     Si la machine réutilise un circuit déjà décrit, réutiliser son tableau de
-    modes (\code{ti99::MODES = msx1::MODES}) et étendre \code{supports} des
-    exporteurs concernés (\code{msx1-patterns} accepte \code{ti99}).
+    modes (\code{ti99::MODES = msx1::MODES} ; au jalon~5, \code{modes:
+    msx2plus::MODES} pour le turbo~R, ou une tranche évaluée à la
+    compilation comme \code{TO8\_MODES.split\_at(1).0} pour le TO9) et
+    étendre \code{supports} des exporteurs concernés (\code{msx1-patterns}
+    accepte \code{ti99}, \code{msx2plus-yjk} accepte \code{msx-turbo-r}).
   \item \textbf{Choisir honnêtement le niveau} \code{support} :
     \code{Editable} tant qu'aucun export natif n'est vérifié par vecteurs ;
     \code{NativeExport} seulement avec un exporteur au moins
@@ -1219,7 +1876,12 @@ pas diverger du code.
     exécutant le programme d'exemple de l'export (ADR-021,
     section~\ref{sec:verify-add}) avec 0 écart. Un mode qui n'a pas pu être
     exécuté garde un statut inférieur par \code{status\_for} (TO7 8~couleurs :
-    \code{TestedByVectors}, section~\ref{sec:asm-thomson}).
+    \code{TestedByVectors}, section~\ref{sec:asm-thomson}) ; de même, une
+    machine qui réutilise les exporteurs d'une autre n'hérite pas de son
+    statut \enquote{validé par émulateur} : \code{status\_for} le donne par
+    machine (turbo~R : \code{TestedByVectors} pour les données,
+    \code{Experimental} pour la cartouche, ADR-031,
+    section~\ref{sec:mat-msx2plus}).
   \item \textbf{Écrire les tests} dans le module \code{\#[cfg(test)]} du profil
     et dans \fichier{validate.rs} : pour \emph{chaque} règle importante, un test
     positif (données conformes, aucun diagnostic d'erreur) et un test négatif
@@ -1234,7 +1896,7 @@ pas diverger du code.
     \fichier{docs/hardware/support-matrix.md} et
     \fichier{docs/user-manual/generated/support-table.tex}. Ne jamais éditer ces
     fichiers à la main.
-  \item \textbf{Mettre à jour les manuels} : tableaux~\ref{tab:modes} et~\ref{tab:modes-j4},
+  \item \textbf{Mettre à jour les manuels} : tableaux~\ref{tab:modes}, \ref{tab:modes-j4} et~\ref{tab:modes-j5},
     section~\ref{sec:verification} de ce manuel, chapitres \enquote{contraintes
     matérielles} et tutoriels du manuel utilisateur ; puis lancer les quatre
     commandes de qualité et \code{make manuals}.

@@ -1,0 +1,510 @@
+\chapter{Tutoriel 8 : une gemme YJK sur MSX2+ et une boule en mode 13h sur PC VGA}
+\label{chap:tuto-jalon5}
+
+Ce tutoriel reprend deux machines ajoutées au jalon~5, choisies pour leurs
+contraintes opposées. Le \textbf{MSX2+} en SCREEN~12 affiche 19\,268
+couleurs, mais impose une chrominance commune à chaque groupe de 4 pixels
+(section~\ref{sec:yjk-concepts}) : dessiner librement y produit presque
+toujours des erreurs, que la réparation assistée corrige. Le \textbf{PC
+MCGA/VGA} en mode 13h n'a, à l'inverse, aucune contrainte locale : tout se
+joue dans la palette de 256 couleurs parmi 262\,144, que l'on peut calculer
+depuis une image. Pour chacun, on dessine un sprite, on l'exporte avec sa
+routine d'affichage et on assemble le programme d'exemple.
+
+\begin{verif}[Niveau de vérification]
+Sur MSX2+, \id{msx2plus-yjk} et \id{msx2plus-rom} sont \enquote{validés par
+émulateur} : \id{sprite-verify msx2plus} exécute la cartouche d'exemple dans
+openMSX 19.1 \cite{openmsx} (machine C-BIOS MSX2+) et compare l'écran,
+pixel par pixel, à l'écran attendu : 0 pixel différent sur 256×212. Sur
+\textbf{MSX turbo~R}, les mêmes exports n'ont pas été exécutés (ROM système
+absentes) : données \enquote{validées par tests (vecteurs)}, cartouche
+\enquote{expérimentale} (section~\ref{sec:sauv-msx2plus}). Sur PC,
+\id{vga-linear} et \id{vga-asm} sont \enquote{validés par émulateur} dans
+DOSBox 0.74-3 \cite{vga-dosbox} : 0 pixel différent. Aucun de ces exports
+n'a été vérifié sur une machine réelle. Pour ce manuel, les commandes
+\lstinline{sprite-cli}, la réparation et l'assemblage reproduits ci-dessous
+ont été réellement exécutés ; le lancement dans openMSX et dans DOSBox décrit
+à la fin de chaque partie \textbf{n'a pas été exécuté} pendant la rédaction
+(il correspond à ce que fait \id{sprite-verify}).
+\end{verif}
+
+% ===========================================================================
+\section{MSX2+ : créer le projet}
+% ===========================================================================
+
+\menu{Fichier}{Nouveau…}, machine \ui{MSX2+}, mode \ui{Logiciel, SCREEN 12
+(256×212, YJK, 19 268 couleurs)} (\id{msx2plus/sw-yjk}). Sous le mode, la
+fenêtre rappelle la règle : \enquote{Groupes de 4 pixels à chrominance (J, K)
+commune : couleurs exprimables en YJK, masque par groupe entier. Position par
+groupes de 4 pixels.} ; à côté de la taille : \enquote{largeur multiple de 4,
+max 256×212}. Gardez la taille proposée, \textbf{16×16}, nommez le projet
+\enquote{gemme} et cliquez sur \ui{Créer}. Pour un MSX turbo~R, choisissez la
+machine \ui{MSX turbo R} : le mode et les règles sont identiques, seul le
+statut des exports change.
+
+La grille bleue du canevas a un pas de \textbf{4×1} : chaque case est un
+groupe YJK. Un pixel du SCREEN~12 n'est pas un index de palette : la VRAM
+contient, pour chaque pixel, sa \textbf{luminance} $Y$ (5~bits), et les 3~bits
+restants des 4 octets du groupe forment une \textbf{chrominance} $(J, K)$
+commune aux 4 pixels (figure~\ref{fig:yjk-groupes}). Deux pixels d'un même
+groupe peuvent donc différer en clarté, pas en teinte : rouge vif et jaune
+vif, par exemple, ne cohabitent pas dans un groupe.
+
+\section{MSX2+ : choisir les couleurs et dessiner}
+
+La section \ui{Couleurs} n'affiche pas de palette mais deux sélecteurs de
+couleur, \ui{Gauche} et \ui{Droite}, chacun suivi d'un bouton
+\ui{transparent}, et la remarque \enquote{Les couleurs choisies sont
+arrondies à la profondeur du mode.} : chaque composante est ramenée à
+5~bits (32 niveaux). Le mode est en couleur directe : il n'y a ni entrée de
+palette ni registre à programmer.
+
+Le sprite neuf est entièrement opaque (noir). Dessinez une gemme : outil
+\ui{Remplissage} (\kbd{F}) et clic \textbf{droit} avec l'encre droite
+\ui{transparent} pour rendre tout le fond transparent, puis, au pinceau
+(\kbd{B}), reproduisez le motif ci-dessous, où chaque caractère est un pixel
+(ligne~0 en haut) : \texttt{W} blanc (255, 255, 255), \texttt{R} rouge
+(255, 0, 0), \texttt{Y} jaune (255, 255, 0), \texttt{G} vert (0, 200, 0),
+\texttt{B} bleu (0, 0, 255), \texttt{.} transparent. Le vert est arrondi au
+niveau 24 sur 31.
+\begin{lstlisting}
+................     ....WGGGBBBW....
+....WWWWWWWW....     .....WGGBBW.....
+...WRRRYYYYYW...     ......WGBW......
+..WRRRRYYYYYYW..     .......WW.......
+.WRRRRRYYYYYYYW.     ................
+WWWWWWWWWWWWWWWW     ................
+.WGGGGGGBBBBBBW.     ................
+..WGGGGGBBBBBW..
+...WGGGGBBBBW...
+\end{lstlisting}
+(lignes 0 à 8 à gauche, 9 à 15 à droite). On obtient le même projet sans
+dessiner, à partir d'une image PNG de 16×16 pixels contenant ce motif sur
+fond transparent ; sortie réelle :
+\begin{lstlisting}
+$ sprite-cli import-png --machine msx2plus --mode sw-yjk gemme.png gemme.rsprite
+note : 21 pixel(s) ramenés à la couleur autorisée la plus proche
+22 erreur(s) de conformité après import
+projet créé : gemme.rsprite
+\end{lstlisting}
+(les 21 pixels sont les pixels verts, ramenés au niveau 24.)
+
+\section{MSX2+ : lire les diagnostics}
+
+L'éditeur est par défaut en \ui{Mode assisté} : chaque trait qui crée une
+erreur est accepté, mais la barre d'état affiche \enquote{⚠ Non conforme
+(mode assisté) : \ldots. Voir Diagnostics > Réparer.}, et l'indicateur de
+la barre d'outils passe à \enquote{✖ N erreur(s) de conformité}. En
+\ui{Mode strict}, la plupart des traits seraient refusés : le mode
+assisté est le bon choix pour dessiner en YJK. Les groupes fautifs sont
+encadrés de rouge sur le canevas (case \ui{Encadrer les blocs non
+conformes} de la section \ui{Affichage}, cochée par défaut).
+
+La section \ui{Diagnostics} --- ou \lstinline{sprite-cli validate} --- donne
+les \textbf{22 erreurs} de la gemme, de deux sortes (extrait réel) :
+\begin{lstlisting}
+$ sprite-cli validate gemme.rsprite
+[erreur] groupe YJK de 4 pixels (0, 2) partiellement transparent — rendre le groupe entièrement opaque ou entièrement transparent [yjk.group.mask] sprite « gemme », animation « défaut », frame 1, zone (0, 2)–(3, 2)
+[erreur] couleurs du groupe YJK (4, 2) sans chrominance commune :  — quantifier le groupe en YJK (réparation assistée) [yjk.group.colors] sprite « gemme », animation « défaut », frame 1, zone (4, 2)–(7, 2)
+…
+22 erreur(s), 0 avertissement(s)
+\end{lstlisting}
+\begin{itemize}
+  \item \id{yjk.group.mask} (18 erreurs) : le contour en diagonale coupe des
+    groupes ; un groupe doit être \textbf{entièrement opaque ou entièrement
+    transparent}, car la routine d'affichage saute les groupes transparents
+    et recopie les autres en entier. Le groupe (0, 2), par exemple, contient
+    trois pixels transparents et un pixel blanc ;
+  \item \id{yjk.group.colors} (4 erreurs) : le groupe (4, 2) mêle trois
+    rouges et un jaune (\texttt{RRRY}), qu'aucune chrominance commune ne
+    permet d'obtenir. Dans cette version, la liste des couleurs annoncée
+    après les deux-points reste vide en couleur directe ; la zone indiquée
+    suffit à trouver le groupe.
+\end{itemize}
+Tant qu'il reste une erreur, les exports natifs sont refusés :
+\begin{lstlisting}
+$ sprite-cli export gemme.rsprite --format msx2plus-yjk --out refus
+erreur : export refusé : 22 erreur(s) de conformité, la première : groupe YJK de 4 pixels (0, 2) partiellement transparent (sprite « gemme », animation « défaut », frame 1, zone (0, 2)–(3, 2))
+\end{lstlisting}
+
+\section{MSX2+ : réparer}
+
+Dans la section \ui{Diagnostics}, cliquez sur \ui{Réparer la frame…}. La
+fenêtre \ui{Réparation assistée} présente le résultat avant de l'appliquer
+(texte réel pour la gemme) :
+\begin{quote}
+  \sffamily 78 pixel(s) modifié(s) :\\
+  • 18 groupe(s) YJK au masque uniformisé, 12 groupe(s) quantifiés en YJK\\
+  {\color{gray}La réparation est enregistrée comme une étape annulable (Ctrl+Z).}\\
+  {[}\ui{Appliquer}{]} \quad {[}\ui{Annuler}{]}
+\end{quote}
+\ui{Appliquer} remplace la frame (barre d'état : \enquote{Frame réparée.}) ;
+\kbd{Ctrl+Z} revient au dessin d'origine. La réparation procède groupe par
+groupe :
+\begin{enumerate}
+  \item \textbf{masque} : un groupe partiellement transparent devient opaque
+    s'il compte au moins 2 pixels opaques (chaque pixel transparent prend la
+    couleur du pixel opaque le plus proche dans le groupe), sinon il devient
+    entièrement transparent ;
+  \item \textbf{couleurs} : si les 4 couleurs ne partagent pas de
+    chrominance, l'éditeur choisit la chrominance $(J, K)$ et les 4
+    luminances qui minimisent l'écart avec les couleurs dessinées.
+\end{enumerate}
+Après l'étape 1, d'autres groupes mêlent deux teintes (le blanc du contour
+et le rouge, par exemple) : c'est pourquoi 12 groupes sont quantifiés alors
+que 4 seulement étaient signalés au départ.
+
+\begin{figure}[htbp]
+  \centering
+  \input{figures/tuto-yjk-gemme}
+  \caption[La gemme avant et après la réparation YJK]{La gemme avant et
+    après la réparation assistée, d'après les planches PNG réellement
+    exportées. Traits épais : limites des groupes de 4 pixels ; damier :
+    transparent. Le groupe (4, 2), encadré, passe de \texttt{RRRY} à trois
+    rouges et un orange de même chrominance ; les pixels du contour isolés
+    dans un groupe disparaissent, les autres pâlissent.}
+  \label{fig:tuto-yjk-gemme}
+\end{figure}
+
+La figure~\ref{fig:tuto-yjk-gemme} montre le prix de la réparation : le
+contour blanc, qui coupait les groupes en diagonale, est rogné ou mélangé à
+la couleur voisine. La leçon vaut pour tout dessin SCREEN~12 :
+\textbf{alignez les silhouettes et les changements de teinte sur les
+groupes de 4 pixels}, et réservez les détails fins aux variations de
+luminance à l'intérieur d'un groupe. Après une réparation, retouchez à la
+main les groupes qui vous déplaisent ; le validateur dit immédiatement si la
+retouche reste conforme.
+
+La même réparation s'obtient en ligne de commande, en convertissant le projet
+vers son propre mode avec \lstinline{--repair} :
+\begin{lstlisting}
+$ sprite-cli convert gemme.rsprite --machine msx2plus --mode sw-yjk --repair gemme-repare.rsprite
+projet converti : gemme-repare.rsprite
+$ sprite-cli validate gemme-repare.rsprite
+0 erreur(s), 0 avertissement(s)
+\end{lstlisting}
+Enregistrez le projet (\kbd{Ctrl+S}).
+
+\section{MSX2+ : exporter les données (\id{msx2plus-yjk})}
+
+\ui{Exporter…}, puis \ui{MSX2+ / turbo R SCREEN 12 : sprite YJK (groupes de
+4 pixels) masqué --- validé par émulateur}. Sortie réelle de la commande
+équivalente :
+\begin{lstlisting}
+$ sprite-cli export gemme-repare.rsprite --format msx2plus-yjk --out yjk
+yjk/gemme_gemme.yjk (512 octets)
+yjk/gemme.manifest.txt (881 octets)
+\end{lstlisting}
+\fichier{gemme\_gemme.yjk} contient, pour chaque pixel, un octet de masque
+puis l'octet de VRAM : $16 \times 16 \times 2 = 512$ octets par frame
+(section~\ref{sec:sauv-msx2plus}). Les octets réels du groupe (4, 2), aux
+décalages 72 à 79, sont \texttt{00 04 00 00 00 07 00 9B} : masque \texttt{00}
+(groupe opaque) et octets de VRAM \texttt{04}, \texttt{00}, \texttt{07},
+\texttt{9B}. Décodage :
+\begin{itemize}
+  \item bits 7--3 = luminances $Y$ = 0, 0, 0 et 19 ;
+  \item bits 2--0 = K bas (4), K haut (0), J bas (7), J haut (3) :
+    $K = 0 \times 8 + 4 = 4$ et $J = 3 \times 8 + 7 = 31$ ;
+  \item $Y = 0$ : $R = Y + J = 31$, $V = Y + K = 4$,
+    $B = (5Y - 2J - K + 2)/4 < 0$, borné à 0 : le rouge (31, 4, 0) ;
+  \item $Y = 19$ : $R = 50$, borné à 31, $V = 23$, $B = (95 - 62 - 4 + 2)/4
+    = 7$ : l'orange (31, 23, 7) qui remplace le jaune.
+\end{itemize}
+Le manifeste rappelle le format et l'état de vérification :
+\begin{lstlisting}
+machine     : MSX2+ (msx2plus)
+modèles     : MSX2+ (V9958)
+mode        : Logiciel, SCREEN 12 (256×212, YJK, 19 268 couleurs) (sw-yjk)
+type        : sprite logiciel
+exporteur   : MSX2+ / turbo R SCREEN 12 : sprite YJK (groupes de 4 pixels) masqué (msx2plus-yjk)
+statut      : validé par émulateur
+…
+## Contenu
+gemme_gemme.yjk : « gemme » 16×16, 4 groupe(s) par ligne, 512 octets par frame
+\end{lstlisting}
+
+\section{MSX2+ : routine et cartouche d'exemple (\id{msx2plus-rom})}
+
+Choisissez \ui{MSX2+ / turbo R : routine Z80 YJK (sjasmplus) + cartouche
+d'exemple SCREEN 12 --- validé par émulateur} (\enquote{expérimental} pour
+un projet turbo~R). Sortie réelle :
+\begin{lstlisting}
+$ sprite-cli export gemme-repare.rsprite --format msx2plus-rom --out export
+export/yjk_draw.asm (1567 octets)
+export/gemme.yjk (512 octets)
+export/exemple.asm (2839 octets)
+export/gemme.manifest.txt (899 octets)
+\end{lstlisting}
+\fichier{gemme.yjk} ne contient que la \textbf{première frame du premier
+sprite} ; \fichier{yjk\_draw.asm} est la routine \id{yjk\_draw} (Z80,
+sjasmplus) dont la convention d'appel est détaillée à la
+section~\ref{sec:sauv-msx2plus} : \texttt{IX} = données, \texttt{B} =
+hauteur, \texttt{C} = largeur en groupes, \texttt{D} = ligne, \texttt{E} =
+colonne de groupe ; \texttt{AF}, \texttt{BC}, \texttt{DE}, \texttt{IX}
+détruits ; interruptions masquées. Assemblage dans le répertoire d'export,
+sortie réelle :
+\begin{lstlisting}
+$ sjasmplus exemple.asm
+SjASMPlus Z80 Cross-Assembler v1.21.0 (https://github.com/z00m128/sjasmplus)
+Pass 1 complete (0 errors)
+Pass 2 complete (0 errors)
+include data: name=gemme.yjk (512 bytes) Offset=0  Len=512
+Pass 3 complete
+Errors: 0, warnings: 0, compiled: 106 lines, work time: 0.002 seconds
+\end{lstlisting}
+\fichier{exemple.rom} (16\,384 octets) est une cartouche MSX en
+\texttt{\&4000} : elle passe en SCREEN~12 en programmant directement le VDP,
+remplit l'écran de noir, affiche la gemme en ligne~60, groupe~16 (soit
+$x = 64$), puis boucle sans rendre la main.
+
+\paragraph{Lancer dans openMSX (non exécuté pour ce manuel).} La machine
+C-BIOS MSX2+, fournie avec openMSX, suffit :
+\begin{lstlisting}[language=bash]
+openmsx -machine C-BIOS_MSX2+ -cart exemple.rom
+\end{lstlisting}
+C'est la machine qu'utilise \id{sprite-verify}, avec son propre programme de
+test généré par le même code (ligne d'étalonnage, sprite 32×24 en trois
+positions) ; d'après le programme, la gemme réparée devrait apparaître sur
+fond noir. Pour un turbo~R, il faut une machine openMSX Panasonic FS-A1ST ou
+FS-A1GT et ses ROM système, non fournies.
+
+\paragraph{Utiliser la routine dans votre programme.} Le programme
+ci-dessous a été vérifié par assemblage (\lstinline{sjasmplus jeu.asm}, sans
+erreur ; il n'a pas été exécuté). Il passe lui-même en SCREEN~12 avec les
+valeurs de registres de l'exemple, sans effacer l'écran, et affiche la frame~0
+en ligne~100, colonne de groupe~20 :
+\begin{lstlisting}
+        OUTPUT "jeu.rom"
+        ORG 0x4000
+        db "AB"                 ; en-tête de cartouche MSX
+        dw start
+        dw 0, 0, 0, 0, 0, 0
+start:  di                      ; yjk_draw exige les interruptions masquées
+        ld hl, regs             ; SCREEN 12 : registres du VDP
+.reg:   ld a, (hl)
+        cp 0xFF
+        jr z, .dessin
+        out (0x99), a           ; valeur
+        inc hl
+        ld a, (hl)
+        out (0x99), a           ; &80 + numéro du registre
+        inc hl
+        jr .reg
+.dessin:
+        ld ix, gemme + 0 * 512  ; frame 0 (512 octets par frame)
+        ld b, 16                ; hauteur en lignes
+        ld c, 4                 ; largeur en groupes de 4 pixels (16 / 4)
+        ld d, 100               ; ligne 0-211
+        ld e, 20                ; colonne de groupe 0-63 (x = 4 × 20 = 80)
+        call yjk_draw
+fin:    jr fin
+regs:   db 0x0E, 0x80, 0x40, 0x81, 0x1F, 0x82, 0x08, 0x88, 0x80, 0x89, 0x08, 0x99, 0x00, 0x87, 0xFF
+
+        INCLUDE "yjk_draw.asm"
+gemme:  INCBIN "gemme_gemme.yjk"
+        DS 0x8000 - $, 0xFF     ; cartouche de 16 Ko
+\end{lstlisting}
+\fichier{gemme\_gemme.yjk} est le fichier de \id{msx2plus-yjk}, qui contient
+toutes les frames : la frame $i$ commence à l'octet $i \times 512$. La
+routine ne lit jamais la VRAM : un groupe transparent laisse l'écran
+intact, un groupe opaque le remplace entièrement. Pour effacer le sprite,
+redessinez le fond.
+
+% ===========================================================================
+\section{PC VGA : créer le projet}
+% ===========================================================================
+
+\menu{Fichier}{Nouveau…}, machine \ui{PC MCGA / VGA}, mode \ui{Logiciel,
+mode 13h (320×200, 256 couleurs parmi 262 144)} (\id{pc-vga/sw-mode13h}).
+La règle de taille est \enquote{libre, max 320×200} : saisissez
+\textbf{24×24}, nommez le projet \enquote{boule} et cliquez sur \ui{Créer}.
+Le mode 13h range un octet par pixel dans une mémoire linéaire
+(section~\ref{sec:vga}) : il n'y a ni bitplan, ni groupe, ni contrainte de
+couleur locale, et la position du sprite est libre au pixel près. La grille
+du canevas a un pas de 8×8, à titre de repère seulement.
+
+\section{PC VGA : la palette DAC}
+
+La palette est \textbf{libre} : jusqu'à 256 entrées, chacune choisie parmi
+les 262\,144 couleurs du DAC, qui n'a que \textbf{6~bits par composante}
+(0 à 63). La palette initiale de l'éditeur compte 256 entrées : les 16
+couleurs EGA du BIOS (entrées 0 à 15, entrée~0 = noir) puis une rampe de
+gris. Le code \texttt{\$\ldots} affiché
+par l'éditeur vaut $R \times 4096 + V \times 64 + B$, chaque composante
+allant de 0 à 63.
+
+Pour modifier une entrée, \kbd{Maj}+clic sur sa pastille : avec plus de 4096
+couleurs physiques, la fenêtre \ui{Couleur de palette} ne présente ni grille
+ni pages, mais un seul sélecteur de couleur ; la couleur choisie est ramenée
+au niveau 6~bits le plus proche (section~\ref{sec:edition-palette}). On peut
+ainsi construire à la main un dégradé de 13 oranges dans les entrées
+16 à 28, par exemple. Plus simple : calculer la palette depuis une image.
+Dessinez dans votre logiciel habituel une boule de 24×24 pixels sur fond
+transparent, éclairée en haut à gauche, avec un contour noir et un dégradé
+d'orange, puis importez-la :
+\begin{itemize}
+  \item dans l'éditeur, \menu{Fichier}{Importer un PNG…} en cochant
+    \ui{Calculer une nouvelle palette depuis l'image} : l'image devient un
+    \textbf{nouveau sprite} de la planche, avec une nouvelle palette
+    \enquote{Import N}. Supprimez ensuite le sprite vide créé avec le projet
+    (bouton \ui{Supprimer} de la section \ui{Projet}), ou cochez plus tard
+    \ui{Uniquement le sprite courant} à l'export : les exports écrivent la
+    palette du \emph{premier} sprite exporté ;
+  \item ou en ligne de commande, qui crée directement le projet (sortie
+    réelle) :
+\end{itemize}
+\begin{lstlisting}
+$ sprite-cli import-png --machine pc-vga --mode sw-mode13h --rebuild-palette boule.png boule.rsprite
+note : 332 pixel(s) ramenés à la couleur autorisée la plus proche
+0 erreur(s) de conformité après import
+projet créé : boule.rsprite
+\end{lstlisting}
+La palette calculée compte \textbf{14 entrées} : le noir du contour
+(entrée~0) puis 13 oranges, du plus sombre (12, 7, 2) au plus clair
+(62, 37, 10). Les 332 pixels signalés sont ceux dont la couleur 8~bits de
+l'image a été arrondie à 6~bits. Le validateur ne contrôle que la taille et
+la palette : \lstinline{sprite-cli validate boule.rsprite} répond
+\enquote{0 erreur(s), 0 avertissement(s)}.
+
+\begin{attention}[La couleur 0 n'est pas transparente]
+En mode 13h, aucun index ne signifie \enquote{transparent} : l'entrée~0
+(noir) est une couleur opaque, utilisée ici par le contour. La transparence
+est un \textbf{masque} par pixel, indépendant de la couleur, que l'export
+écrit à côté de chaque index.
+\end{attention}
+
+\section{PC VGA : exporter les données (\id{vga-linear})}
+
+\ui{Exporter…}, puis \ui{PC VGA mode 13h : sprite masqué (masque + couleur
+par pixel), palette DAC --- validé par émulateur}. Sortie réelle :
+\begin{lstlisting}
+$ sprite-cli export boule.rsprite --format vga-linear --out lin
+lin/boule_boule.vgs (1152 octets)
+lin/boule.pal (768 octets)
+lin/boule.manifest.txt (997 octets)
+\end{lstlisting}
+\begin{itemize}
+  \item \fichier{boule\_boule.vgs} : deux octets par pixel, masque puis
+    couleur, soit $24 \times 24 \times 2 = 1\,152$ octets par frame. La
+    figure~\ref{fig:vga-octets} (section~\ref{sec:sauv-vga}) détaille le début
+    de la ligne~5 : trois pixels transparents (\texttt{FF 00}), le contour
+    noir (\texttt{00 00}), puis l'orange le plus clair, index 13
+    (\texttt{00 0D}) ;
+  \item \fichier{boule.pal} : 768 octets, trois par entrée (R, V, B de 0 à
+    63) ; les 14 entrées du projet, puis des zéros. Premiers octets réels :
+    \texttt{00 00 00 0C 07 02 11 0A 02 15 0C 03\ldots} ;
+  \item le manifeste (\enquote{boule\_boule.vgs : « boule » 24×24, 1152
+    octets par frame} ; \enquote{Palette (premier sprite) : .pal, 768 octets
+    (DAC 6 bits).}).
+\end{itemize}
+
+\section{PC VGA : routine x86 et programme .COM (\id{vga-asm})}
+
+Choisissez \ui{PC VGA : routine x86 d'affichage masqué (vasm, AT\&T) +
+exemple .COM --- validé par émulateur}. Sortie réelle :
+\begin{lstlisting}
+$ sprite-cli export boule.rsprite --format vga-asm --out export
+export/vga_draw.s (988 octets)
+export/boule.vgs (1152 octets)
+export/boule.pal (768 octets)
+export/exemple.s (1969 octets)
+export/boule.manifest.txt (1020 octets)
+\end{lstlisting}
+\fichier{vga\_draw.s} contient la routine \id{vga\_draw\_masked} pour
+processeur \textbf{8086 en mode réel}, en \textbf{syntaxe AT\&T} de
+l'assembleur \texttt{vasmx86\_std} \cite{vasm} (les opérandes s'écrivent
+source puis destination, les registres sont préfixés par \texttt{\%}) :
+\texttt{DS:SI} = données d'une frame, \texttt{ES:DI} =
+\texttt{A000h:}$(320\,y + x)$, \texttt{CX} = largeur en pixels,
+\texttt{DX} = hauteur ; \texttt{AX}, \texttt{CX}, \texttt{DX}, \texttt{SI},
+\texttt{DI}, \texttt{BP} détruits ; drapeau de direction à zéro
+(section~\ref{sec:sauv-vga}). Assemblage, sortie réelle :
+\begin{lstlisting}
+$ vasmx86_std -Fbin -o exemple.com exemple.s
+vasm 1.9a (c) in 2002-2022 Volker Barthelmann
+vasm x86 cpu backend 0.7a (c) 2005-2006,2011,2015-2019 Frank Wille
+vasm std syntax module 5.3b (c) 2002-2021 Volker Barthelmann
+vasm binary output module 2.1 (c) 2002-2021 Volker Barthelmann and Frank Wille
+
+seg100(acrwx1):	        2008 bytes
+\end{lstlisting}
+\fichier{exemple.com} (2\,008 octets : code, routine, palette et frame)
+passe en mode 13h, envoie la palette au DAC, remplit l'écran de la
+couleur~0 (le noir de notre palette), affiche la boule en (100, 60), attend
+une touche, revient au mode texte et rend la main à DOS.
+
+\paragraph{Lancer dans DOSBox (non exécuté pour ce manuel).} DOSBox accepte
+un programme en argument et monte son répertoire comme lecteur
+{\NoAutoSpacing\texttt{C:}} :
+\begin{lstlisting}[language=bash]
+dosbox exemple.com
+\end{lstlisting}
+\id{sprite-verify} procède autrement (configuration jetable dont la section
+\texttt{[autoexec]} monte le répertoire et lance le programme) et a constaté
+l'exactitude de l'affichage avec son propre programme de test, généré par le
+même code (fond à motif, 64 couleurs personnalisées, trois positions dont
+une contre le bord droit).
+
+\paragraph{Utiliser la routine dans votre programme.} Programme vérifié par
+assemblage (\lstinline{vasmx86_std -Fbin -o jeu.com jeu.s}, 1\,998 octets ;
+il n'a pas été exécuté). Il affiche la frame~0 en (150, 90) sans effacer
+l'écran, après avoir installé la palette :
+\begin{lstlisting}
+        .code16
+        .org 0x100
+start:  cld
+        movw $0x0013,%ax        # mode 13h (BIOS)
+        int $0x10
+        movw $0x3c8,%dx         # palette DAC à partir de l'index 0
+        xorb %al,%al
+        outb %al,%dx
+        incw %dx
+        movw $palette,%si
+        movw $768,%cx
+pal:    lodsb                   # R, V, B (0-63)
+        outb %al,%dx
+        loop pal
+        movw $0xa000,%ax        # ES = segment de l'écran
+        movw %ax,%es
+        movw $boule+0*1152,%si  # frame 0 (1152 octets par frame)
+        movw $320*90+150,%di    # y = 90, x = 150 (au pixel près)
+        movw $24,%cx            # largeur en pixels
+        movw $24,%dx            # hauteur en lignes
+        call vga_draw_masked
+        movb $0,%ah             # attendre une touche (BIOS)
+        int $0x16
+        movw $0x0003,%ax        # retour au mode texte
+        int $0x10
+        int $0x20               # fin du programme .COM
+
+        .include "vga_draw.s"
+palette:
+        .incbin "boule.pal"
+boule:  .incbin "boule_boule.vgs"
+\end{lstlisting}
+\fichier{boule\_boule.vgs} vient de \id{vga-linear} et contient toutes les
+frames : la frame $i$ commence à l'octet $i \times 1\,152$. Un programme
+\fichier{.COM} tient dans un seul segment de 64~Ko, données comprises ; au-delà,
+chargez les frames depuis un fichier.
+
+\section{Ce qui reste à la charge du programme}
+
+\begin{itemize}
+  \item Aucune des deux routines ne découpe le sprite aux bords de l'écran
+    ni ne restaure le décor ; il n'y a ni double tampon ni synchronisation
+    avec le balayage.
+  \item MSX2+ : la position horizontale va de 4 en 4 pixels ; un
+    déplacement plus fin demande des frames décalées dessinées dans
+    l'éditeur (et elles-mêmes conformes aux groupes). La routine programme
+    le VDP par ses ports : appelez-la interruptions masquées.
+  \item PC VGA : la palette DAC est unique ; l'export n'écrit que celle du
+    premier sprite. Donnez la même palette à tous les sprites affichés
+    ensemble, ou réservez-leur des plages d'entrées distinctes.
+  \item \id{msx2plus-rom} et \id{vga-asm} n'exportent que la première frame
+    du premier sprite ; pour les autres, utilisez \id{msx2plus-yjk} et
+    \id{vga-linear}, ou exportez un sprite seul (\ui{Uniquement le sprite
+    courant}).
+  \item Restent \enquote{prévus} : SCREEN~10/11 et les sprites matériels du
+    V9958 ; VGA 12h et mode~X (\fichier{docs/hardware/verification.md}
+    \cite{verification}).
+\end{itemize}

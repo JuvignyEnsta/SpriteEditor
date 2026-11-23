@@ -6,8 +6,10 @@
 L'\emph{Éditeur de sprites rétro} est une application de bureau écrite en
 Rust qui permet de dessiner, d'animer et d'exporter des sprites destinés à des
 machines anciennes (ZX Spectrum, ZX Spectrum Next, Commodore~64, Amstrad
-CPC et CPC Plus, MSX1, MSX2, TI-99/4A, SAM Coupé, Amiga, Atari ST et STE,
-Thomson MO5, TO7, TO7/70 et TO8) ou à un PC moderne. Sa particularité est de \textbf{respecter les vraies limites
+CPC et CPC Plus, MSX1, MSX2, MSX2+ et turbo~R, TI-99/4A, SAM Coupé, Amiga
+OCS/ECS et AGA, Atari ST, STE et Falcon 030, Acorn Archimedes, Oric-1 et
+Atmos, Thomson MO5, TO7, TO7/70, TO8 et TO9, PC MCGA/VGA) ou à un PC
+moderne. Sa particularité est de \textbf{respecter les vraies limites
 graphiques} de la machine choisie, pendant l'édition comme à l'export :
 nombre de couleurs, palettes imposées ou registres partagés, couleurs par bloc
 d'attributs, taille des sprites matériels, forme de la transparence (masque,
@@ -30,10 +32,12 @@ Concrètement, l'éditeur :
     pertes avant de les appliquer (chapitre~\ref{chap:conversion}) ;
   \item \textbf{exporte} vers une planche PNG accompagnée de métadonnées TXT et
     JSON (export générique), vers des formats binaires natifs documentés,
-    vers des routines d'affichage Z80 (Spectrum, CPC, SAM Coupé), 68000
-    (Atari ST/STE) et 6809 (Thomson) accompagnées d'un programme d'exemple
-    prêt à assembler, vers des cartouches ou programmes d'exemple (MSX1,
-    MSX2, CPC Plus, Thomson, programme \fichier{.nex} du Spectrum Next) et
+    vers des routines d'affichage Z80 (Spectrum, CPC, SAM Coupé, MSX2+),
+    68000 (Atari ST, STE et Falcon, Amiga en bitplans), 6809 (Thomson),
+    6502 (Oric), ARM2 (Archimedes) et x86 16~bits (PC VGA) accompagnées d'un
+    programme d'exemple prêt à assembler, vers des cartouches ou programmes
+    d'exemple (MSX1, MSX2, MSX2+, CPC Plus, Thomson, programme \fichier{.nex}
+    du Spectrum Next) et
     vers du code source C/C++, Rust ou Python (chapitre~\ref{chap:export}) ;
     un export natif est refusé tant que les sprites ne sont pas conformes ;
   \item fournit un outil en ligne de commande, \id{sprite-cli}, qui réutilise
@@ -43,41 +47,42 @@ Concrètement, l'éditeur :
 
 \subsection{Ce qui est disponible dans cette version}
 
-\begin{verif}[État de la version 0.1.0 (jalon 4 en cours)]
+\begin{verif}[État de la version 0.1.0 (jalon 5 en cours)]
 \begin{itemize}[leftmargin=*]
-  \item \textbf{Quinze familles de machines sont éditables}, réparties en
-    18 profils de machine et \textbf{38 modes}, tous au statut
+  \item \textbf{Vingt familles de machines sont éditables}, réparties en
+    24 profils de machine et \textbf{54 modes}, tous au statut
     \enquote{export natif testé} : PC moderne (4 modes), ZX Spectrum
     (1 mode), Commodore~64 (2 modes de sprites matériels), Amstrad CPC
     (modes 0, 1 et 2), MSX1 et TI-99/4A (sprites matériels), MSX2 (sprites
     en mode 2), Amstrad CPC Plus / GX4000 (sprites de l'ASIC,
     3 agrandissements), Amiga OCS/ECS (sprites matériels simples et
-    attachés), SAM Coupé (MODE~4, sprites logiciels) et, \textbf{nouveau au
-    jalon 4} :
+    attachés), SAM Coupé (MODE~4), Atari ST et STE (basse et moyenne
+    résolution, jalon 4), ZX Spectrum Next (sprites 8 et 4 bits, jalon 4),
+    Thomson MO5, TO7, TO7/70 et TO8 (jalon 4), Amiga AGA (sprites de 16, 32
+    ou 64 pixels, jalon 4), Oric-1 et Atmos (HIRES, jalon 4) et,
+    \textbf{nouveau au jalon 5} :
     \begin{itemize}
-      \item \textbf{Atari ST et STE} : sprites logiciels en basse
-        (320×200, 16 couleurs) et moyenne (640×200, 4 couleurs) résolution,
-        palette de 512 (ST) ou 4096 (STE) couleurs, bitplans entrelacés et
-        masque, routine 68000 au pixel près (tutoriel au
-        chapitre~\ref{chap:tuto-atari}) ;
-      \item \textbf{ZX Spectrum Next} : sprites matériels 16×16 en 8 bits
-        (256 couleurs parmi 512, index transparent \texttt{\$E3}) et en
-        4 bits (16 couleurs parmi 512, index transparent 3), 128 sprites,
-        au moins 100 par ligne ;
-      \item \textbf{Thomson} MO5, TO7, TO7/70 et TO8 : sprites logiciels
-        masqués en mode attributs (2 couleurs par groupe de 8×1 pixels) et,
-        sur TO8, en bitmap 4 couleurs (320×200) et bitmap 16 couleurs
-        (160×200), palette EF9369 de 4096 couleurs sur TO8, routine 6809 et
-        cartouche d'exemple ;
-      \item \textbf{Amiga AGA} (A1200, A4000, CD32) : sprites matériels de
-        16, 32 ou 64 pixels de large, simples (3 couleurs + transparent) ou
-        attachés (15 couleurs + transparent), couleurs de 24 bits (16,7
-        millions), six modes car la largeur est commune à tous les sprites
-        (registre \texttt{FMODE}) ;
-      \item \textbf{Oric-1 et Atmos} : sprites logiciels masqués en mode
-        HIRES (240×200), deux couleurs logiques (papier, encre) par cellule
-        de 6 pixels, routine 6502 et cassette \fichier{.tap} d'exemple
-        (tutoriel au chapitre~\ref{chap:tuto-oric}).
+      \item \textbf{PC MCGA / VGA} : sprites logiciels en mode 13h
+        (320×200, 256 couleurs parmi 262\,144), routine x86 et programme
+        \fichier{.COM} d'exemple (section~\ref{sec:vga}) ;
+      \item \textbf{Thomson TO9} : mode attributs (2 couleurs par groupe de
+        8×1 pixels, palette EF9369), comme le TO8 (section~\ref{sec:to9}) ;
+      \item \textbf{Atari Falcon 030} : 320×240 en 256 couleurs parmi
+        262\,144 (8 bitplans) et en couleur vraie 16 bits (RGB 565)
+        (section~\ref{sec:falcon}) ;
+      \item \textbf{SAM Coupé} MODE~1 à~3 : attributs 8×8 et 8×1 dont les
+        deux couleurs viennent de la même moitié de la CLUT, et 512×192 en
+        4 couleurs (section~\ref{sec:sam-modes}) ;
+      \item \textbf{Acorn Archimedes} (VIDC1) : modes 9 et 12 (16 couleurs
+        parmi 4096) et 13 (256 couleurs fixes), routine ARM2
+        (section~\ref{sec:archimedes}) ;
+      \item \textbf{MSX2+} et \textbf{MSX turbo~R} : SCREEN~12 en YJK
+        (19\,268 couleurs, chrominance commune par groupe de 4 pixels),
+        routine Z80 et cartouche d'exemple (section~\ref{sec:msx2plus}) ;
+      \item \textbf{Amiga en bitplans} : 320×256 en 32 ou 16 couleurs,
+        640×256 en 16 couleurs (OCS/ECS) et 320×256 en 256 couleurs (AGA),
+        images IFF ILBM et routine 68000 au pixel près
+        (section~\ref{sec:amiga-sw}).
     \end{itemize}
   \item Les scènes MSX2 simulent la \textbf{combinaison OU} des couleurs de
     deux sprites superposés (bit CC du V9938, section~\ref{sec:scene-ou}).
@@ -93,17 +98,23 @@ Concrètement, l'éditeur :
     apparaissent dans les listes, grisés,
     mais ne sont ni éditables ni exportables.
   \item \textbf{Les exports natifs des machines rétro sont validés par
-    émulateur}, sauf l'écran \id{zx-scr} et le TO7 d'origine en
-    8 couleurs : Spectrum (Fuse), C64 (VICE), CPC et CPC Plus (cpcec), MSX1
-    et MSX2 (msxec \emph{et} openMSX), SAM Coupé (SimCoupe), Amiga OCS
-    (FS-UAE, A500) et AGA (FS-UAE, A1200), Atari ST et STE (Hatari 2.4.1),
-    Spectrum Next (CSpect 4.5.1), Oric Atmos (Oricutron 1.2), Thomson MO5,
-    TO7/70 et TO8 (dcmoto 2026.01.14). L'écran émulé est comparé pixel par
-    pixel (octet par octet pour SimCoupe) à l'écran attendu ; tous les
-    émulateurs tournent dans un écran X imbriqué (Xephyr), isolé du bureau. Le TI-99/4A partage l'export \id{msx1-patterns} du MSX1 mais
-    n'a pas été émulé lui-même ; ses sprites, comme ceux du TO7 en
-    8 couleurs, sont donc seulement \textbf{validés par tests (vecteurs)},
-    comme \id{pc-raw}, \id{zx-scr} et les générateurs de code.
+    émulateur}, sauf l'écran \id{zx-scr}, le TO7 d'origine en 8 couleurs et
+    le MSX turbo~R : Spectrum (Fuse), C64 (VICE), CPC et CPC Plus (cpcec),
+    MSX1 et MSX2 (msxec \emph{et} openMSX), MSX2+ (openMSX), SAM Coupé
+    (SimCoupe, MODE~1 à~4), Amiga OCS (FS-UAE, A500) et AGA (FS-UAE, A1200),
+    sprites comme bitplans, Atari ST, STE et Falcon (Hatari 2.4.1), Acorn
+    Archimedes (MAME 0.264), PC VGA (DOSBox 0.74-3), Spectrum Next (CSpect
+    4.5.1), Oric Atmos (Oricutron 1.2), Thomson MO5, TO7/70, TO8 et TO9
+    (dcmoto 2026.01.14). L'écran émulé est comparé pixel par pixel (et
+    octet par octet pour SimCoupe) à l'écran attendu ; tous les émulateurs
+    tournent dans un écran X imbriqué (Xephyr), isolé du bureau. Le
+    TI-99/4A partage l'export \id{msx1-patterns} du MSX1 mais n'a pas été
+    émulé lui-même ; ses sprites, comme ceux du TO7 en 8 couleurs, sont donc
+    seulement \textbf{validés par tests (vecteurs)}, comme \id{pc-raw},
+    \id{zx-scr} et les générateurs de code. Le turbo~R partage les exports
+    du MSX2+ : \id{msx2plus-yjk} y est \textbf{validé par tests (vecteurs)}
+    et la cartouche \id{msx2plus-rom} \textbf{expérimentale}, faute des ROM
+    système nécessaires à l'émulateur.
     \textbf{Aucun export n'a encore été vérifié sur matériel réel}
     (section~\ref{sec:verif-emulateur}).
 \end{itemize}

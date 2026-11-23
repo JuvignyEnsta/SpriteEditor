@@ -143,7 +143,9 @@ l'image à la bonne taille avant l'import.
     la machine ; possible même si le projet n'est pas conforme (le manifeste
     porte alors un avertissement).
   \item[expérimental] implémenté mais non vérifié par vecteurs de référence
-    (aucun exporteur de cette version n'a ce statut).
+    ni exécuté sur la machine visée. Un seul cas dans cette version : la
+    cartouche \id{msx2plus-rom} pour le \textbf{MSX turbo~R}, qui s'assemble
+    mais n'a jamais été exécutée par un R800 (section~\ref{sec:sauv-msx2plus}).
   \item[validé par tests (vecteurs)] encodeur comparé bit à bit à des vecteurs
     de référence calculés d'après la documentation matérielle, et relu par un
     décodeur inverse. C'est le niveau de \id{pc-raw}, \id{zx-scr} et des
@@ -151,8 +153,10 @@ l'image à la bonne taille avant l'import.
   \item[validé par émulateur] export exécuté dans un émulateur identifié et
     écran comparé pixel par pixel (ou octet par octet) au résultat attendu :
     c'est le niveau de tous les exports natifs des machines rétro sauf
-    \id{zx-scr}, \id{msx1-patterns} pour le TI-99/4A et les exports
-    Thomson du TO7 en 8 couleurs (tableau~\ref{tab:verif},
+    \id{zx-scr}, \id{msx1-patterns} pour le TI-99/4A, les exports
+    Thomson du TO7 en 8 couleurs et les deux exports du MSX turbo~R
+    (\id{msx2plus-yjk} : validé par tests ; \id{msx2plus-rom} :
+    expérimental) (tableau~\ref{tab:verif},
     section~\ref{sec:verif-emulateur}).
   \item[validé sur matériel] vérifié sur la machine réelle --- aucun export ne
     l'est encore.
@@ -168,9 +172,10 @@ Les exports sont \textbf{déterministes} : deux exports du même projet
 produisent des fichiers identiques (aucune date, aucune valeur aléatoire). Ils
 contiennent des données et leur description ; seuls les exports
 \enquote{assembleur} (\id{zx-asm}, \id{cpc-asm}, \id{sam-asm},
-\id{cpcplus-cpr}, \id{msx1-rom}, \id{msx2-rom}, \id{next-nex} : Z80 ;
-\id{atari-asm} : 68000 ; \id{thomson-asm} : 6809 ; \id{oric-asm} :
-6502 ; routines et
+\id{cpcplus-cpr}, \id{msx1-rom}, \id{msx2-rom}, \id{msx2plus-rom},
+\id{next-nex} : Z80 ; \id{atari-asm}, \id{falcon-asm}, \id{amiga-asm} :
+68000 ; \id{thomson-asm} : 6809 ; \id{oric-asm} : 6502 ; \id{vga-asm} :
+8086 ; \id{archimedes-asm} : ARM2 ; routines et
 programmes d'exemple, sections~\ref{sec:zx-asm} et~\ref{sec:exemples})
 et les générateurs de code (section~\ref{sec:codegen}) produisent du code
 source.
@@ -248,12 +253,16 @@ sprite1	défaut	0	0	0	32	32	0	0	8	boucle	avant	-	-
 
 Le tableau~\ref{tab:exporteurs} décrit les exporteurs de données. Statut :
 \enquote{validé par tests (vecteurs)} pour \id{pc-raw} et \id{zx-scr},
-ainsi que pour \id{msx1-patterns} sur TI-99/4A et \id{thomson-linear} sur
-TO7 en 8 couleurs ; \enquote{validé par émulateur} pour tous les autres
-(tableau~\ref{tab:verif}). Le statut affiché dépend donc parfois du mode
-du projet.
+ainsi que pour \id{msx1-patterns} sur TI-99/4A, \id{thomson-linear} sur
+TO7 en 8 couleurs et \id{msx2plus-yjk} sur MSX turbo~R ; \enquote{validé
+par émulateur} pour tous les autres (tableau~\ref{tab:verif}). Le statut
+affiché dépend donc parfois de la machine ou du mode du projet.
 Les exporteurs qui ajoutent une routine ou un programme d'exemple sont décrits
-aux sections~\ref{sec:zx-asm} et~\ref{sec:exemples}.
+aux sections~\ref{sec:zx-asm} et~\ref{sec:exemples}. Les formats des
+machines ajoutées au jalon~5 (PC VGA, Atari Falcon, Acorn Archimedes,
+MSX2+ et turbo~R, modes logiciels de l'Amiga, SAM Coupé MODE~1 à~3,
+Thomson TO9) sont résumés dans le tableau et détaillés, routine comprise,
+aux sections~\ref{sec:sauv-vga} à~\ref{sec:sauv-to9}.
 
 \begin{longtable}{@{}p{2.9cm}p{2.5cm}p{9.9cm}@{}}
   \caption{Exporteurs natifs}\label{tab:exporteurs}\\
@@ -347,14 +356,45 @@ aux sections~\ref{sec:zx-asm} et~\ref{sec:exemples}.
     deux mots par entrée (4 bits forts de R, V, B écrits avec
     \texttt{BPLCON3.LOCT = 0}, puis 4 bits faibles avec \texttt{LOCT = 1}) ;
     entrée $i$ → registre $16 + i$ avec \texttt{BPLCON4 = \$0011}. \\
-  \id{sam-linear} & SAM Coupé MODE~4 &
-    un fichier \fichier{<nom>\_<sprite>.sam4} par sprite : par frame, lignes
+  \id{sam-linear} & SAM Coupé MODE~1 à~4 &
+    MODE~4 : un fichier \fichier{<nom>\_<sprite>.sam4} par sprite : par frame, lignes
     consécutives de largeur/2 octets, quartet fort = pixel de gauche (comme
     l'écran MODE~4) ; sprite masqué : chaque octet précédé de son masque
     (quartet \texttt{F} = transparent) (figure~\ref{fig:sam-octets}).
+    MODE~1, 2, 3 : fichier \fichier{<nom>\_<sprite>.sam1}, \fichier{.sam2}
+    ou \fichier{.sam3}, toujours masqué (section~\ref{sec:sauv-sam-modes}).
     CLUT du premier sprite : \fichier{<nom>.clut}, 16 octets (b6 G1, b5 R1,
     b4 B1, b3 demi-teinte, b2 G0, b1 R0, b0 B0) pour les ports
     $n \times 256 + \texttt{\&F8}$. \\
+  \id{vga-linear} & PC MCGA/VGA, mode 13h &
+    un fichier \fichier{<nom>\_<sprite>.vgs} par sprite : par frame, lignes
+    de haut en bas, \textbf{deux octets par pixel} : masque (\texttt{\$FF}
+    transparent, \texttt{\$00} opaque) puis index de couleur ; palette DAC
+    du premier sprite : \fichier{<nom>.pal}, 768 octets (R, V, B sur 6 bits)
+    (section~\ref{sec:sauv-vga}, figure~\ref{fig:vga-octets}). \\
+  \id{falcon-sprite} & Atari Falcon 030 (2 modes) &
+    256 couleurs : fichier \fichier{<nom>\_<sprite>.fp8}, comme
+    \id{atari-planar} avec 8 bitplans, palette \fichier{<nom>.pal} de 256
+    longs pour XBIOS \texttt{VsetRGB} ; couleur vraie : fichier
+    \fichier{.ftc}, par pixel un mot de masque puis un mot RGB~565, sans
+    palette (section~\ref{sec:sauv-falcon}). \\
+  \id{archimedes-}\allowbreak\id{sprite} & Acorn Archimedes, modes 9, 12, 13 &
+    un fichier \fichier{<nom>\_<sprite>.arc} par sprite : pour chaque octet
+    d'écran, masque puis donnée ; modes 9 et 12 : 2 pixels par octet,
+    \textbf{quartet faible = pixel de gauche} ; mode 13 : un octet par
+    pixel. Modes 9 et 12 : palette \fichier{<nom>.pal} (16 × R, V, B pour
+    \texttt{VDU 19}) (section~\ref{sec:sauv-archimedes}). \\
+  \id{msx2plus-yjk} & MSX2+, MSX turbo~R (SCREEN~12) &
+    un fichier \fichier{<nom>\_<sprite>.yjk} par sprite : par groupe de 4
+    pixels, pour chaque pixel un octet de masque (\texttt{\$FF} si le groupe
+    est transparent) puis l'octet de VRAM YJK ; pas de palette
+    (section~\ref{sec:sauv-msx2plus}). \\
+  \id{amiga-planar} & Amiga OCS/ECS (3 modes logiciels), AGA (256 couleurs) &
+    un fichier \fichier{<nom>\_<sprite>.bob} par sprite (par ligne, une
+    rangée par bitplan puis une rangée de masque, mots gros-boutistes, ordre
+    du \texttt{BODY} ILBM), une image IFF ILBM \fichier{<nom>\_<sprite>\_N.iff}
+    par frame et la palette \fichier{<nom>.pal} du premier sprite
+    (section~\ref{sec:sauv-amiga-sw}). \\
   \id{atari-planar} & Atari ST et STE, basse et moyenne résolution &
     un fichier \fichier{<nom>\_<sprite>.stp} par sprite. Par frame : lignes
     de haut en bas ; pour chaque groupe de 16 pixels, un \textbf{mot de
@@ -378,7 +418,7 @@ aux sections~\ref{sec:zx-asm} et~\ref{sec:exemples}.
     NextReg \texttt{\$44}, après \texttt{\$43 = \%00100000} et
     \texttt{\$40} = première entrée (offset × 16 pour un sprite 4 bits).
     Le manifeste associe chaque motif à sa frame. \\
-  \id{thomson-linear} & MO5, TO7, TO7/70, TO8 (3 modes) &
+  \id{thomson-linear} & MO5, TO7, TO7/70, TO8 (3 modes), TO9 (attributs) &
     un fichier \fichier{<nom>\_<sprite>.thm} par sprite, ligne par ligne,
     bit~7 = pixel de gauche. Attributs 8×1 : par octet d'écran, 4 octets
     \texttt{masque} (1 = transparent), \texttt{forme}, \texttt{couleur},
@@ -388,7 +428,7 @@ aux sections~\ref{sec:zx-asm} et~\ref{sec:exemples}.
     Bitmap~4 (TO8 \texttt{\$E7DC = \$21}) : 3 octets \texttt{masque, forme,
     couleur} par octet d'écran. Bitmap~16 (TO8 \texttt{\$7B}) : par groupe
     de 4 pixels, \texttt{masque forme, forme, masque couleur, couleur}.
-    TO8 : palette \fichier{<nom>.pal}, 2 octets par registre
+    TO8 et TO9 : palette \fichier{<nom>.pal}, 2 octets par registre
     (\texttt{(V << 4) | R}, puis \texttt{B}) à écrire dans
     \texttt{\$E7DA} après \texttt{\$E7DB = 0} ; le manifeste rappelle la
     valeur de \texttt{\$E7DC}. \\
@@ -409,27 +449,38 @@ aux sections~\ref{sec:zx-asm} et~\ref{sec:exemples}.
 \begin{itemize}[leftmargin=*]
   \item Une routine d'affichage n'est fournie que pour les sprites logiciels
     du ZX Spectrum (\id{zx-asm}), de l'Amstrad CPC (\id{cpc-asm}), du SAM
-    Coupé (\id{sam-asm}), de l'Atari ST/STE (\id{atari-asm}), des Thomson
-    (\id{thomson-asm}) et de l'Oric (\id{oric-asm}). Pour les sprites matériels, les cartouches et
+    Coupé (\id{sam-asm}, MODE~1 à~4), de l'Atari ST/STE (\id{atari-asm}) et
+    du Falcon (\id{falcon-asm}), des Thomson (\id{thomson-asm}), de l'Oric
+    (\id{oric-asm}), du PC VGA (\id{vga-asm}), de l'Archimedes
+    (\id{archimedes-asm}), du MSX2+ et du turbo~R (\id{msx2plus-rom}) et des
+    modes logiciels de l'Amiga (\id{amiga-asm}). Pour les sprites matériels, les cartouches et
     programmes d'exemple (\id{msx1-rom}, \id{msx2-rom}, \id{cpcplus-cpr},
     \id{next-nex}) montrent la programmation des registres, mais le jeu
     doit l'intégrer lui-même. Rien n'est fourni pour le C64, le TI-99/4A ni
-    l'Amiga OCS/ECS et AGA (les programmes de vérification Amiga ne sont
-    pas proposés comme exports). Sur l'Oric, les attributs de couleur de la
-    ligne restent à la charge du programme.
+    les sprites matériels de l'Amiga OCS/ECS et AGA (les programmes de
+    vérification de ces sprites ne sont pas proposés comme exports). Sur
+    l'Oric, les attributs de couleur de la ligne restent à la charge du
+    programme.
   \item Aucun export n'a été vérifié sur la machine réelle ; le TI-99/4A
-    n'a pas été émulé, et le TO7 d'origine (8 couleurs) n'a pas été exécuté
-    dans dcmoto.
-  \item Les fichiers \fichier{.zxs}, \fichier{.cpcs}, \fichier{.sam4},
-    \fichier{.stp}, \fichier{.thm}, \fichier{.ohr}, \fichier{.spr}, \fichier{.pat},
+    n'a pas été émulé, le TO7 d'origine (8 couleurs) n'a pas été exécuté
+    dans dcmoto, et aucun export n'a été exécuté sur un MSX turbo~R émulé
+    (ROM système absentes).
+  \item Les fichiers \fichier{.zxs}, \fichier{.cpcs}, \fichier{.sam1} à
+    \fichier{.sam4}, \fichier{.stp}, \fichier{.fp8}, \fichier{.ftc},
+    \fichier{.thm}, \fichier{.ohr}, \fichier{.vgs}, \fichier{.arc},
+    \fichier{.yjk}, \fichier{.bob}, \fichier{.spr}, \fichier{.pat},
     \fichier{.col}, \fichier{.asp}, \fichier{.clut}, \fichier{.nxp},
     \fichier{.pal} sont des données brutes documentées par le manifeste ;
     ils ne sont pas enveloppés dans un format de cassette ou de disquette.
-    Les seuls fichiers directement exécutables sont ceux que l'assembleur
-    produit à partir des programmes d'exemple (\fichier{.sna}, \fichier{.cpr},
-    \fichier{.rom}, \fichier{.sbt} et \fichier{.nex} avec sjasmplus ;
-    \fichier{.prg} avec vasm 68000 ; cartouche \fichier{.rom} Thomson avec
-    vasm 6809 ; cassette \fichier{.tap} Oric avec vasm 6502).
+    Seules les images \fichier{.iff} de \id{amiga-planar} suivent un format
+    de fichier standard (IFF ILBM), lisible par les logiciels de dessin de
+    l'Amiga. Les seuls fichiers directement exécutables sont ceux que
+    l'assembleur produit à partir des programmes d'exemple (\fichier{.sna},
+    \fichier{.cpr}, \fichier{.rom}, \fichier{.sbt} et \fichier{.nex} avec
+    sjasmplus ; \fichier{.prg} Atari et exécutable AmigaDOS avec vasm 68000 ;
+    cartouche \fichier{.rom} Thomson avec vasm 6809 ; cassette
+    \fichier{.tap} Oric avec vasm 6502 ; programme DOS \fichier{.com} avec
+    vasm x86 ; binaire Archimedes pour \texttt{\&8000} avec vasm ARM).
   \item Les scènes ne sont pas exportées (seule la liste des plans combinés
     par OU figure dans le manifeste MSX2).
 \end{itemize}
@@ -525,31 +576,40 @@ avant l'affichage ou redessinez le fond.
 \subsection{Routines et programmes d'exemple des autres machines}
 \label{sec:exemples}
 
-Chaque machine rétro vérifiée en émulateur, sauf le C64 et l'Amiga (OCS/ECS et AGA),
-dispose d'un export \enquote{assembleur} : il produit les données de
-l'export natif et un programme d'exemple complet, que l'on assemble dans le
-répertoire d'export. L'assembleur dépend du processeur :
+Chaque machine rétro vérifiée en émulateur, sauf le C64 et les sprites
+matériels de l'Amiga (OCS/ECS et AGA), dispose d'un export
+\enquote{assembleur} : il produit les données de l'export natif et un
+programme d'exemple complet, que l'on assemble dans le répertoire d'export.
+L'assembleur dépend du processeur :
 \begin{center}
-\begin{tabular}{@{}lp{5.6cm}p{7.2cm}@{}}
+\begin{tabular}{@{}lp{5.2cm}p{7.6cm}@{}}
   \toprule
   Processeur & Exporteurs & Commande d'assemblage \\
   \midrule
   Z80 & \id{zx-asm}, \id{cpc-asm}, \id{sam-asm}, \id{cpcplus-cpr},
-    \id{msx1-rom}, \id{msx2-rom} & \texttt{sjasmplus exemple.asm} \\
+    \id{msx1-rom}, \id{msx2-rom}, \id{msx2plus-rom} & \texttt{sjasmplus exemple.asm} \\
   Z80N (Next) & \id{next-nex} & \texttt{sjasmplus -{}-zxnext exemple.asm} \\
-  68000 & \id{atari-asm} & \texttt{vasmm68k\_mot -Ftos -o exemple.prg exemple.s} \\
+  68000 & \id{atari-asm}, \id{falcon-asm} & \texttt{vasmm68k\_mot -Ftos -o exemple.prg exemple.s} \\
+  68000 (Amiga) & \id{amiga-asm} & \texttt{vasmm68k\_mot -Fhunkexe -nosym -o exemple exemple.s} \\
   6809 & \id{thomson-asm} & \texttt{vasm6809\_oldstyle -Fbin -o exemple.rom exemple.s} \\
   6502 & \id{oric-asm} & \texttt{vasm6502\_oldstyle -Fbin -o exemple.tap exemple.s} \\
+  8086 (mode réel) & \id{vga-asm} & \texttt{vasmx86\_std -Fbin -o exemple.com exemple.s} \\
+  ARM2 & \id{archimedes-asm} & \texttt{vasmarm\_std -m2 -Fbin -o exemple exemple.s} \\
   \bottomrule
 \end{tabular}
 \end{center}
 sjasmplus \cite{sjasmplus} a été utilisé dans sa version 1.21, vasm
 \cite{vasm} dans sa version 1.9a (module 68000 \enquote{motorola}, modules
-6809 et 6502 \enquote{oldstyle}). Ce programme est généré par le même code que celui
+6809 et 6502 \enquote{oldstyle}, modules x86 et ARM \enquote{std} ; la
+syntaxe du module x86 est celle d'AT\&T). Ce programme est généré par le même code que celui
 qu'exécute l'outil \id{sprite-verify} : ce que l'utilisateur obtient est
 exactement ce qui a été vérifié dans l'émulateur. Tous ces exporteurs ont
 le statut \enquote{validé par émulateur}, sauf \id{thomson-asm} pour le
-TO7 d'origine (8 couleurs), \enquote{validé par tests (vecteurs)}.
+TO7 d'origine (8 couleurs), \enquote{validé par tests (vecteurs)}, et
+\id{msx2plus-rom} pour le MSX turbo~R, \enquote{expérimental}. Pour ce
+manuel, tous les programmes d'exemple des machines du jalon~5 ont été
+réellement produits par \lstinline{sprite-cli export} et assemblés sans
+erreur avec les commandes du tableau.
 
 \begin{longtable}{@{}p{2.3cm}p{4.6cm}p{8.4cm}@{}}
   \caption{Exporteurs avec routine ou programme d'exemple}\label{tab:exemples}\\
@@ -610,15 +670,55 @@ TO7 d'origine (8 couleurs), \enquote{validé par tests (vecteurs)}.
     \texttt{\$5B}), attributs à 5 octets (port \texttt{\$57}), NextReg
     \texttt{\$15 = 1} ; jusqu'à 12 frames côte à côte (6 par rangée).
     Vérifié dans CSpect 4.5.1. \\
-  \id{thomson-asm} (MO5, TO7, TO7/70, TO8) & \fichier{th\_draw.s},
-    \fichier{<nom>.thm} (première frame), \fichier{<nom>.pal} (TO8),
+  \id{thomson-asm} (MO5, TO7, TO7/70, TO8, TO9) & \fichier{th\_draw.s},
+    \fichier{<nom>.thm} (première frame), \fichier{<nom>.pal} (TO8, TO9),
     \fichier{exemple.s} → \fichier{exemple.rom} (cartouche de 16~Ko) &
     cartouche MEMO5 (MO5, en \texttt{\$B000}) ou MEMO7 (TO, en
-    \texttt{\$0000}, démarrage automatique \texttt{\$A5A5} sur TO7/70 et TO8,
-    octet de contrôle calculé) ; TO8 : palette et mode vidéo
+    \texttt{\$0000}, démarrage automatique \texttt{\$A5A5} sur TO7/70, TO8
+    et TO9, octet de contrôle calculé) ; TO8 et TO9 : palette et mode vidéo
     (\texttt{\$E7DC}) ; fond de couleur~0 dans les deux banques, première
     frame en ligne~40, colonne~4 (unités). Vérifié dans dcmoto 2026.01.14,
-    sauf TO7 en 8 couleurs. \\
+    sauf TO7 en 8 couleurs (section~\ref{sec:sauv-to9} pour le TO9). \\
+  \id{sam-asm}, MODE~1 à~3 & \fichier{sam\_draw.asm}, \fichier{<nom>.sam1}
+    à \fichier{.sam3} (première frame), \fichier{<nom>.clut},
+    \fichier{exemple.asm} → \fichier{exemple.sbt} &
+    CLUT, écran du mode en page~4, fond, première frame en ligne~40,
+    octet~4 (section~\ref{sec:sauv-sam-modes}). Vérifié dans SimCoupe
+    1.2.15. \\
+  \id{vga-asm} (PC VGA) & \fichier{vga\_draw.s}, \fichier{<nom>.vgs}
+    (première frame), \fichier{<nom>.pal}, \fichier{exemple.s} →
+    \fichier{exemple.com} (programme DOS) &
+    mode 13h, palette DAC, fond de couleur~0, première frame en (100, 60),
+    attente d'une touche, retour au mode texte (section~\ref{sec:sauv-vga},
+    chapitre~\ref{chap:tuto-jalon5}). Vérifié dans DOSBox 0.74-3. \\
+  \id{falcon-asm} (Atari Falcon) & \fichier{falcon\_draw.s},
+    \fichier{<nom>.fp8} ou \fichier{.ftc} (première frame),
+    \fichier{<nom>.pal} (256 couleurs), \fichier{exemple.s} →
+    \fichier{exemple.prg} &
+    \texttt{VsetMode}, \texttt{VsetScreen} 320×240, palette, fond, première
+    frame en (37, 20), touche, retour au mode d'origine
+    (section~\ref{sec:sauv-falcon}). Vérifié dans Hatari 2.4.1 (TOS 4.04). \\
+  \id{archimedes-}\allowbreak\id{asm} (Archimedes) & \fichier{arc\_draw.s},
+    \fichier{<nom>.arc} (première frame), \fichier{exemple.s} →
+    \fichier{exemple} (binaire pour \texttt{\&8000}) &
+    \texttt{VDU 22}, palette \texttt{VDU 19} (modes 9 et 12), lecture de
+    l'adresse de l'écran, fond, première frame en ligne~40, octet~16 ; ne
+    rend pas la main (section~\ref{sec:sauv-archimedes}). Vérifié dans MAME
+    0.264 (aa310, RISC OS 3.10). \\
+  \id{msx2plus-}\allowbreak\id{rom} (MSX2+, turbo~R) & \fichier{yjk\_draw.asm},
+    \fichier{<nom>.yjk} (première frame), \fichier{exemple.asm} →
+    \fichier{exemple.rom} (cartouche de 16~Ko) &
+    SCREEN~12 par les registres du VDP, fond, première frame en ligne~60,
+    groupe~16 ; ne rend pas la main (section~\ref{sec:sauv-msx2plus},
+    chapitre~\ref{chap:tuto-jalon5}). Vérifié dans openMSX 19.1 (C-BIOS
+    MSX2+) ; expérimental sur turbo~R. \\
+  \id{amiga-asm} (Amiga, modes logiciels) & \fichier{amiga\_draw.s},
+    \fichier{<nom>.bob} (première frame), \fichier{<nom>.pal},
+    \fichier{exemple.s} → \fichier{exemple} (exécutable AmigaDOS) &
+    écran PAL de 256 lignes en mémoire Chip, liste Copper et palette,
+    première frame en (37, 20), bouton gauche de la souris pour revenir au
+    système (section~\ref{sec:sauv-amiga-sw}). Vérifié dans FS-UAE 3.0.3
+    (A500 et A1200). \\
   \id{oric-asm} (Oric-1, Atmos) & \fichier{oric\_draw.s},
     \fichier{<nom>.ohr} (première frame), \fichier{exemple.s} →
     \fichier{exemple.tap} (cassette) &
@@ -634,8 +734,10 @@ TO7 d'origine (8 couleurs), \enquote{validé par tests (vecteurs)}.
 
 Les données sont \textbf{identiques} à celles de l'export natif
 correspondant (\id{cpc-linear} masqué, \id{sam-linear} masqué,
-\id{atari-planar}, \id{thomson-linear}, \id{oric-hires}, \id{next-sprites},
-\id{cpcplus-asic}, \id{msx1-patterns}, \id{msx2-sprites}) ; le manifeste
+\id{atari-planar}, \id{falcon-sprite}, \id{thomson-linear}, \id{oric-hires},
+\id{vga-linear}, \id{archimedes-sprite}, \id{msx2plus-yjk},
+\id{amiga-planar}, \id{next-sprites}, \id{cpcplus-asic},
+\id{msx1-patterns}, \id{msx2-sprites}) ; le manifeste
 rappelle les registres à charger et la position choisie, par exemple pour
 \id{cpc-asm} :
 \begin{lstlisting}
@@ -769,6 +871,506 @@ options d'automatisation). Les cartouches MSX affichent les frames
 \emph{côte à côte}, pas la scène : pour la combinaison OU, reportez-vous au
 manifeste de \id{msx2-sprites} (section~\ref{sec:scene-ou}).
 
+% ---------------------------------------------------------------------------
+% Machines du jalon 5 : une section par machine (étiquettes sec:sauv-<machine>)
+% ---------------------------------------------------------------------------
+
+\subsection{PC MCGA / VGA, mode 13h (\id{vga-linear}, \id{vga-asm})}
+\label{sec:sauv-vga}
+
+Les deux exporteurs du mode \id{pc-vga/sw-mode13h} (section~\ref{sec:vga})
+sont \enquote{validés par émulateur} : \id{sprite-verify vga} exécute le
+programme d'exemple dans DOSBox 0.74-3 \cite{vga-dosbox} (machine
+\texttt{svga\_s3}) et compare l'écran, pixel par pixel, à l'écran attendu
+(section~\ref{sec:verif-emulateur}). Le tutoriel du
+chapitre~\ref{chap:tuto-jalon5} les met en œuvre sur un exemple complet.
+
+\paragraph{\ui{PC VGA mode 13h : sprite masqué (masque + couleur par pixel),
+palette DAC} (\id{vga-linear}).}
+\begin{itemize}
+  \item \fichier{<nom>\_<sprite>.vgs}, un fichier par sprite, toutes ses
+    frames à la suite. Par frame : lignes de haut en bas, pixels de gauche à
+    droite, \textbf{deux octets par pixel} : le masque (\texttt{\$FF} =
+    transparent, \texttt{\$00} = opaque) puis l'index de couleur (0 si le
+    pixel est transparent) ; soit $2 \times L \times H$ octets par frame
+    (figure~\ref{fig:vga-octets}). L'affichage est
+    \texttt{écran = (écran AND masque) OR couleur}, octet par octet, dans
+    l'écran linéaire en \texttt{A000:0000} (adresse $320\,y + x$) ;
+  \item \fichier{<nom>.pal} : la palette du premier sprite, \textbf{768
+    octets}, trois par entrée (R, V, B de 0 à 63, 6~bits), entrées absentes
+    de la palette du projet à zéro ; à envoyer sur le port \texttt{3C9h}
+    après avoir écrit l'index~0 sur le port \texttt{3C8h} (l'index
+    s'incrémente seul) ;
+  \item le manifeste.
+\end{itemize}
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/vga-octets}}
+  \caption[Format \id{vga-linear} et palette DAC]{Format \id{vga-linear} :
+    les dix premiers pixels de la ligne~5 de la boule du
+    chapitre~\ref{chap:tuto-jalon5} et les octets réels correspondants du
+    fichier \fichier{.vgs} ; les index renvoient à la palette DAC de
+    \fichier{boule.pal}.}
+  \label{fig:vga-octets}
+\end{figure}
+
+\paragraph{\ui{PC VGA : routine x86 d'affichage masqué (vasm, AT\&T) +
+exemple .COM} (\id{vga-asm}).} L'export produit \fichier{vga\_draw.s} (la
+routine \id{vga\_draw\_masked}), \fichier{<nom>.vgs} (la \textbf{première
+frame du premier sprite}, au format \id{vga-linear}), \fichier{<nom>.pal} et
+\fichier{exemple.s}. La routine est écrite pour \textbf{8086 en mode réel}
+(DOS), en \textbf{syntaxe AT\&T} de l'assembleur \texttt{vasmx86\_std}
+\cite{vasm} --- le seul assembleur x86 disponible lors de la vérification ;
+la syntaxe Intel de NASM ou de MASM n'est pas fournie.
+\begin{center}
+\begin{tabular}{@{}lp{11.5cm}@{}}
+  \toprule
+  Registre & Rôle \\
+  \midrule
+  \texttt{DS:SI} & adresse des données \id{vga-linear} d'une frame \\
+  \texttt{ES:DI} & adresse écran du coin supérieur gauche :
+    \texttt{ES = A000h}, \texttt{DI} = $320\,y + x$ \\
+  \texttt{CX} & largeur en pixels \\
+  \texttt{DX} & hauteur en lignes \\
+  \midrule
+  Effet & pour chaque pixel, \texttt{écran = (écran AND masque) OR couleur}
+    (\texttt{LODSW} : masque dans \texttt{AL}, couleur dans \texttt{AH}) ;
+    ligne suivante à \texttt{DI + 320} \\
+  Détruits & \texttt{AX}, \texttt{CX}, \texttt{DX}, \texttt{SI}, \texttt{DI},
+    \texttt{BP} ; 2 octets de pile en plus de l'adresse de retour ;
+    drapeau de direction à zéro supposé
+    (\texttt{CLD}) \\
+  Position & \textbf{au pixel près} horizontalement et verticalement ;
+    aucun découpage aux bords \\
+  \bottomrule
+\end{tabular}
+\end{center}
+\fichier{exemple.s} est un programme DOS \fichier{.COM} (origine
+\texttt{100h}) : mode 13h par \texttt{INT 10h} (\texttt{AX = 0013h}),
+palette DAC complète, écran rempli de la couleur~0, première frame en
+\textbf{(100, 60)}, attente d'une touche (\texttt{INT 16h}), retour au mode
+texte (\texttt{AX = 0003h}) et fin par \texttt{INT 20h}. Il contient sa
+propre copie de la routine et inclut données et palette par
+\texttt{.incbin}. Assemblage dans le répertoire d'export :
+\lstinline{vasmx86_std -Fbin -o exemple.com exemple.s}. Le programme se
+lance sous DOS ou dans DOSBox ; \id{sprite-verify} le lance par la section
+\texttt{[autoexec]} d'une configuration jetable.
+
+\subsection{Atari Falcon 030 (\id{falcon-sprite}, \id{falcon-asm})}
+\label{sec:sauv-falcon}
+
+Les modes \id{atari-falcon/sw-256} (256 couleurs parmi 262\,144, 8 bitplans)
+et \id{sw-tc} (couleur vraie RGB~565) sont décrits à la
+section~\ref{sec:falcon} \cite{falcon-xbios}. Leurs deux exporteurs sont
+\enquote{validés par émulateur} : Hatari 2.4.1 \cite{hatari}, machine
+Falcon avec moniteur VGA et TOS~4.04 fournie par l'utilisateur, 0 pixel
+différent dans les deux modes.
+
+\paragraph{\ui{Atari Falcon : sprite masqué 256 couleurs (8 bitplans) ou
+couleur vraie (RGB 565)} (\id{falcon-sprite}).} Un fichier par sprite,
+toutes ses frames à la suite :
+\begin{itemize}
+  \item \textbf{256 couleurs} : \fichier{<nom>\_<sprite>.fp8}, organisé
+    comme \id{atari-planar} (figure~\ref{fig:atari-bitplans}) mais avec
+    \textbf{8 bitplans} : pour chaque groupe de 16 pixels d'une ligne, un mot
+    de masque (bit à 1 = pixel \emph{opaque}) puis 8 mots de plans (plan~0 =
+    bit de poids faible de l'index), mots gros-boutistes, bit~15 = pixel de
+    gauche ; soit $L/16 \times H \times 9 \times 2$ octets par frame (288
+    pour 16×16). L'écran compte 320 octets par ligne ; la largeur du sprite
+    est un multiple de 16. Palette du premier sprite : \fichier{<nom>.pal},
+    256 longs gros-boutistes \texttt{\$00RRGGBB} (1\,024 octets), chaque
+    composante de 6~bits placée dans les bits 7--2, prêts pour XBIOS
+    \texttt{VsetRGB} ;
+  \item \textbf{couleur vraie} : \fichier{<nom>\_<sprite>.ftc} : pour chaque
+    pixel, un mot de masque (\texttt{\$FFFF} = transparent, \texttt{\$0000}
+    = opaque) puis la couleur en RGB~565 (\texttt{RRRRRGGG GGGBBBBB}), mots
+    gros-boutistes ; $4 \times L \times H$ octets par frame ; écran de 640
+    octets par ligne ; aucune palette.
+\end{itemize}
+Le mode vidéo à passer à XBIOS \texttt{VsetScreen} est \texttt{\$113}
+(256 couleurs, 320×240 VGA) ou \texttt{\$114} (couleur vraie) : il est
+rappelé dans le manifeste.
+
+\paragraph{\ui{Atari Falcon : routine 68000 d'affichage masqué (vasm) +
+exemple .prg} (\id{falcon-asm}).} Fichiers : \fichier{falcon\_draw.s},
+\fichier{<nom>.fp8} ou \fichier{<nom>.ftc} (première frame du premier
+sprite), \fichier{<nom>.pal} (256 couleurs seulement) et \fichier{exemple.s}.
+La routine, en syntaxe Motorola de \texttt{vasmm68k\_mot}, dépend du mode :
+\begin{center}
+\begin{tabular}{@{}lp{5.7cm}p{5.7cm}@{}}
+  \toprule
+  & \id{falcon\_draw\_masked} (256 couleurs) & \id{falcon\_tc\_draw} (couleur vraie) \\
+  \midrule
+  \texttt{a0} & données d'une frame & données d'une frame \\
+  \texttt{a1} & base de l'écran (\texttt{Physbase}) & base de l'écran \\
+  \texttt{d0}, \texttt{d1} & $x$ (0--319) au pixel près, $y$ & $x$ au pixel près, $y$ \\
+  \texttt{d2} & largeur en groupes de 16 pixels & largeur en pixels \\
+  \texttt{d3} & hauteur en lignes & hauteur en lignes \\
+  \texttt{d4} & nombre de plans : 8 & --- \\
+  \midrule
+  Effet & décalage de $x \bmod 16$ bits, puis
+    \texttt{écran = (écran AND NOT masque) OR plan} &
+    \texttt{écran = (écran AND masque) OR couleur} \\
+  Registres & tous préservés & tous préservés \\
+  Prérequis & 16 pixels de marge à droite si $x$ n'est pas multiple de 16 ;
+    aucun découpage & aucun découpage \\
+  \bottomrule
+\end{tabular}
+\end{center}
+Le code est du 68000 (le 68030 du Falcon l'exécute). \fichier{exemple.s},
+assemblé par \lstinline{vasmm68k_mot -Ftos -o exemple.prg exemple.s}, est un
+programme GEMDOS : il lit le mode courant (\texttt{VsetMode(-1)}), passe en
+320×240 (\texttt{VsetScreen(-1, -1, 3, \$113)} ou \texttt{\$114}), installe la
+palette (\texttt{VsetRGB}, 256 couleurs seulement), remplit l'écran de la
+couleur~0 (noir en couleur vraie), affiche la frame en \textbf{(37, 20)},
+attend une touche (\texttt{Cnecin}), restaure le mode d'origine et rend la
+main (\texttt{Pterm0}). La palette d'origine n'est pas restaurée. Comme
+pour l'Atari ST (chapitre~\ref{chap:tuto-atari}), \id{sprite-verify} place
+le programme dans le dossier \fichier{AUTO} d'une disquette.
+
+\subsection{Acorn Archimedes (\id{archimedes-sprite}, \id{archimedes-asm})}
+\label{sec:sauv-archimedes}
+
+Les modes 9, 12 et 13 du VIDC1 (section~\ref{sec:archimedes},
+\cite{archimedes-vidc,archimedes-mame-vidc}) ont deux exporteurs
+\enquote{validés par émulateur} dans MAME 0.264 \cite{archimedes-mame}
+(machine \texttt{aa310}, RISC OS 3.10, ROM fournies par l'utilisateur) :
+0 pixel différent dans les trois modes.
+
+\paragraph{\ui{Acorn Archimedes : sprite masqué (modes 9, 12, 13) et palette
+VDU 19} (\id{archimedes-sprite}).}
+\begin{itemize}
+  \item \fichier{<nom>\_<sprite>.arc}, un fichier par sprite, toutes ses
+    frames à la suite. Par frame, lignes de haut en bas ; pour chaque octet
+    de l'écran, \textbf{le masque puis la donnée}. Modes 9 et 12 (16
+    couleurs) : deux pixels par octet, \textbf{quartet de poids faible =
+    pixel de gauche} (ordre du VIDC, inverse de celui du SAM Coupé ou du
+    CPC), quartet de masque \texttt{F} = pixel transparent ; largeur paire,
+    $L \times H$ octets par frame. Mode 13 (256 couleurs) : un octet par
+    pixel, masque \texttt{\$FF} ou \texttt{\$00} ; $2 \times L \times H$
+    octets par frame ;
+  \item modes 9 et 12 : \fichier{<nom>.pal}, 16 × (R, V, B) sur 8~bits
+    (48 octets), à envoyer par \texttt{VDU 19,l,16,r,g,b} ($l$ = 0 à 15 ; le
+    VIDC ne garde que les 4~bits forts). Le mode 13 n'a pas de fichier de
+    palette : il utilise la palette fixe par défaut de RISC OS.
+\end{itemize}
+L'affichage est \texttt{écran = (écran AND masque) OR donnée}, octet par
+octet, à l'adresse \texttt{ScreenStart} $+\ y \times$ \texttt{LineLength}
+$+$ octet, où \texttt{ScreenStart} et \texttt{LineLength} sont les variables
+148 et 6 de \texttt{OS\_ReadVduVariables} (160 octets par ligne en mode~9,
+320 en modes 12 et 13).
+
+\paragraph{\ui{Acorn Archimedes : routine ARM2 d'affichage masqué (vasm) +
+programme d'exemple} (\id{archimedes-asm}).} Fichiers :
+\fichier{arc\_draw.s} (routine \id{arc\_draw\_masked}), \fichier{<nom>.arc}
+(première frame du premier sprite) et \fichier{exemple.s}, qui contient la
+palette des modes 9 et 12 (il n'y a donc pas de fichier \fichier{.pal}).
+\begin{center}
+\begin{tabular}{@{}lp{11.5cm}@{}}
+  \toprule
+  Registre & Rôle \\
+  \midrule
+  \texttt{r0} & adresse des données \id{archimedes-sprite} d'une frame \\
+  \texttt{r1} & adresse écran du coin supérieur gauche :
+    \texttt{ScreenStart} $+\ y \times$ \texttt{LineLength} $+$ octet \\
+  \texttt{r2} & largeur en octets ($L/2$ en modes 9 et 12, $L$ en mode 13) \\
+  \texttt{r3} & hauteur en lignes \\
+  \texttt{r4} & \texttt{LineLength} (octets par ligne de l'écran) \\
+  \midrule
+  Effet & \texttt{écran = (écran AND masque) OR donnée}, octet par octet \\
+  Registres & tous préservés (\texttt{stmfd}/\texttt{ldmfd}, 44 octets de
+    pile) \\
+  Position & à l'octet près horizontalement (2 pixels en modes 9 et 12,
+    1 pixel en mode 13), à la ligne près verticalement ; aucun découpage \\
+  \bottomrule
+\end{tabular}
+\end{center}
+Le processeur visé est l'ARM2 (ARMv2) ; l'assembleur est
+\texttt{vasmarm\_std} avec l'option \texttt{-m2} :
+\lstinline{vasmarm_std -m2 -Fbin -o exemple exemple.s} produit un binaire à
+charger en \texttt{\&8000} (1\,632 octets pour un sprite 16×16 en mode~9).
+Sous RISC OS, donnez-lui le type \texttt{Absolute} (\texttt{\&FF8}) ou tapez
+\texttt{*Load exemple 8000} puis \texttt{*Go 8000}. Le programme installe sa
+propre pile, choisit le mode (\texttt{VDU 22}), masque le curseur et le
+pointeur, programme la palette (modes 9 et 12), lit \texttt{ScreenStart} et
+\texttt{LineLength}, remplit l'écran de la couleur~0 et affiche la frame en
+ligne~40, octet~16 ; il \textbf{ne rend pas la main}. \id{sprite-verify}
+l'écrit directement en mémoire par un script Lua de MAME avant de taper
+\texttt{Go 8000}.
+
+\subsection{MSX2+ et MSX turbo~R, SCREEN~12 (\id{msx2plus-yjk}, \id{msx2plus-rom})}
+\label{sec:sauv-msx2plus}
+
+Le mode \id{sw-yjk} (section~\ref{sec:msx2plus}, contrainte des groupes
+YJK à la section~\ref{sec:yjk}) est commun au MSX2+ (\id{msx2plus}) et au
+MSX turbo~R (\id{msx-turbo-r}), qui ont le même V9958 : les octets exportés
+sont identiques. Le statut dépend pourtant de la machine du projet, et la
+fenêtre \ui{Exporter} comme le manifeste affichent celui de la machine :
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+  \toprule
+  Exporteur & MSX2+ & MSX turbo~R \\
+  \midrule
+  \id{msx2plus-yjk} & validé par émulateur & validé par tests (vecteurs) \\
+  \id{msx2plus-rom} & validé par émulateur & expérimental \\
+  \bottomrule
+\end{tabular}
+\end{center}
+Sur MSX2+, la cartouche d'exemple a été exécutée dans openMSX 19.1
+\cite{openmsx} (machine C-BIOS MSX2+) : 0 pixel différent sur 256×212. Sur
+turbo~R, la même vérification (\id{sprite-verify turbor}) est prête mais n'a
+pas pu être exécutée, faute des ROM système d'un Panasonic FS-A1ST ou
+FS-A1GT ; la cartouche s'assemble, mais rien ne garantit encore que les accès
+au VDP depuis le R800 se comportent comme prévu. Extrait réel du manifeste
+d'un projet turbo~R :
+\begin{lstlisting}
+machine     : MSX turbo R (msx-turbo-r)
+modèles     : Panasonic FS-A1ST, Panasonic FS-A1GT
+mode        : Logiciel, SCREEN 12 (256×212, YJK, 19 268 couleurs) (sw-yjk)
+type        : sprite logiciel
+exporteur   : MSX2+ / turbo R : routine Z80 YJK (sjasmplus) + cartouche d'exemple SCREEN 12 (msx2plus-rom)
+statut      : expérimental
+\end{lstlisting}
+
+\paragraph{\ui{MSX2+ / turbo R SCREEN 12 : sprite YJK (groupes de 4 pixels)
+masqué} (\id{msx2plus-yjk}).} Un fichier \fichier{<nom>\_<sprite>.yjk} par
+sprite, toutes ses frames à la suite. Par frame, ligne par ligne, groupe de
+4 pixels par groupe, et pour chaque pixel : un octet de \textbf{masque}
+(\texttt{\$FF} pour les 4 pixels d'un groupe transparent, \texttt{\$00}
+sinon) puis l'\textbf{octet de VRAM} : $Y$ du pixel dans les bits 7--3 ; bits
+2--0 : chrominance commune du groupe répartie sur ses 4 octets (K bas, K
+haut, J bas, J haut) (figure~\ref{fig:yjk-groupes}) ; soit
+$2 \times L \times H$ octets par frame. En SCREEN~12, la VRAM compte 256
+octets par ligne (adresse $256 \times$ ligne $+\ x$) et le registre R\#25
+vaut \texttt{\$08}. Il n'y a pas de palette : la couleur est directe.
+
+\paragraph{\ui{MSX2+ / turbo R : routine Z80 YJK (sjasmplus) + cartouche
+d'exemple SCREEN 12} (\id{msx2plus-rom}).} Fichiers : \fichier{yjk\_draw.asm}
+(routine \id{yjk\_draw}), \fichier{<nom>.yjk} (première frame du premier
+sprite) et \fichier{exemple.asm}.
+\begin{center}
+\begin{tabular}{@{}lp{11.5cm}@{}}
+  \toprule
+  Registre & Rôle \\
+  \midrule
+  \texttt{IX} & adresse des données \id{msx2plus-yjk} d'une frame \\
+  \texttt{B} & hauteur en lignes \\
+  \texttt{C} & largeur en groupes de 4 pixels ($L/4$) \\
+  \texttt{D} & ligne 0--211 \\
+  \texttt{E} & colonne de groupe 0--63 ($x = 4E$) \\
+  \midrule
+  Effet & groupe transparent : sauté, l'écran est conservé (la VRAM n'est
+    jamais lue) ; groupe opaque : adresse VRAM $256D + 4E$ fixée (R\#14 puis
+    port \texttt{\&99}), puis 4 octets écrits sur le port \texttt{\&98} \\
+  Détruits & \texttt{AF}, \texttt{BC}, \texttt{DE}, \texttt{IX} \\
+  Prérequis & appel \textbf{interruptions masquées} (\texttt{DI}) : la
+    routine programme le VDP par ses ports ; SCREEN~12 déjà actif \\
+  Position & par \textbf{groupe de 4 pixels} horizontalement, à la ligne
+    près verticalement ; aucun découpage \\
+  \bottomrule
+\end{tabular}
+\end{center}
+\fichier{exemple.asm}, assemblé par \lstinline{sjasmplus exemple.asm}, donne
+\fichier{exemple.rom}, une cartouche de 16~Ko en \texttt{\&4000} (en-tête
+\enquote{AB}) : elle masque les interruptions, passe en SCREEN~12 en écrivant
+directement les registres du VDP (R\#0 = \texttt{\&0E}, R\#1 =
+\texttt{\&40}, R\#2 = \texttt{\&1F}, R\#8 = \texttt{\&08}, R\#9 =
+\texttt{\&80}, R\#25 = \texttt{\&08}, R\#7 = \texttt{\&00}), remplit les
+212 lignes de l'écran, affiche la frame en ligne~60, groupe~16 ($x = 64$),
+et \textbf{ne rend pas la main}. Commande utilisée par la vérification, avec
+en plus des options d'automatisation :
+\lstinline{openmsx -machine C-BIOS_MSX2+ -cart exemple.rom}. Le tutoriel du
+chapitre~\ref{chap:tuto-jalon5} déroule ce parcours sur un exemple.
+
+\subsection{Amiga, modes logiciels en bitplans (\id{amiga-planar}, \id{amiga-asm})}
+\label{sec:sauv-amiga-sw}
+
+Les modes logiciels de l'Amiga (section~\ref{sec:amiga-sw}) ---
+\id{amiga-ocs/sw-lores32} (5 bitplans), \id{sw-lores16} et \id{sw-hires16}
+(4 bitplans), \id{amiga-aga/sw-lores256} (8 bitplans) --- ont deux exporteurs
+\enquote{validés par émulateur} dans FS-UAE 3.0.3 \cite{fsuae} (A500 avec
+Kickstart~1.3 pour l'OCS, A1200 avec Kickstart 40.063 pour l'AGA) : 0 pixel
+différent dans les quatre modes. Les images IFF exportées ont en outre été
+relues par le décodeur indépendant \texttt{ilbmtoppm} de Netpbm
+\cite{amiga-netpbm}.
+
+\paragraph{\ui{Amiga : bitplans + masque (ordre ILBM), images IFF ILBM,
+palette} (\id{amiga-planar}).}
+\begin{itemize}
+  \item \fichier{<nom>\_<sprite>.bob}, un fichier par sprite, toutes ses
+    frames à la suite. Par frame et pour chaque ligne : une rangée de $L/16$
+    mots par bitplan (plan~0 = bit de poids faible de l'index), puis
+    \textbf{une rangée de masque} (bit à 1 = pixel \emph{opaque}) ; mots de
+    16~bits gros-boutistes, bit~15 = pixel de gauche ; un pixel transparent a
+    des bits de plans nuls. Soit $L/16 \times H \times (\text{plans} + 1)
+    \times 2$ octets par frame (192 pour 16×16 en 5 plans, 288 en 8 plans).
+    C'est exactement l'ordre du chunk \texttt{BODY} d'une image ILBM non
+    compressée avec masque (section~\ref{sec:amiga-ilbm}, \cite{amiga-ilbm}) ;
+  \item \fichier{<nom>\_<sprite>\_N.iff} : une \textbf{image IFF ILBM par
+    frame} $N$ (à partir de 0), qui reprend ces octets dans son
+    \texttt{BODY} (\texttt{BMHD} avec \texttt{masking = 1}, sans
+    compression, \texttt{CMAP} en RVB 8~bits, \texttt{CAMG} haute résolution
+    le cas échéant) : un logiciel de dessin de l'Amiga ou un convertisseur
+    peut l'ouvrir directement ;
+  \item \fichier{<nom>.pal}, palette du premier sprite : OCS/ECS,
+    $2^{\text{plans}}$ mots \texttt{COLOR}$xx$ au format \texttt{\$0RGB}
+    (64 octets en 32 couleurs) ; AGA, 512 mots : les 256 quartets forts
+    (\texttt{BPLCON3.LOCT = 0}) puis les 256 quartets faibles
+    (\texttt{LOCT = 1}), soit 8 banques de 32 registres (1\,024 octets).
+\end{itemize}
+
+\paragraph{\ui{Amiga : routine 68000 d'affichage masqué (vasm) + exécutable
+d'exemple} (\id{amiga-asm}).} Fichiers : \fichier{amiga\_draw.s} (routine
+\id{amiga\_draw\_masked}), \fichier{<nom>.bob} (première frame du premier
+sprite), \fichier{<nom>.pal} et \fichier{exemple.s}.
+\begin{center}
+\begin{tabular}{@{}lp{11.5cm}@{}}
+  \toprule
+  Registre & Rôle \\
+  \midrule
+  \texttt{a0} & adresse des données \id{amiga-planar} d'une frame \\
+  \texttt{a1} & adresse du plan~0 de l'écran \\
+  \texttt{d0.w}, \texttt{d1.w} & $x$ \textbf{au pixel près}, $y$ \\
+  \texttt{d2.w} & largeur en mots ($L/16$) \\
+  \texttt{d3.w} & hauteur en lignes \\
+  \texttt{d4.w} & nombre de plans \\
+  \texttt{d5.w} & octets par ligne d'un plan de l'écran (40 en basse
+    résolution, 80 en haute) \\
+  \texttt{d6.l} & distance en octets entre deux plans de l'écran \\
+  \midrule
+  Effet & décalage de $x \bmod 16$ bits, puis pour chaque mot
+    \texttt{écran = (écran AND NOT masque) OR plan} ; accès longs : le mot
+    qui suit le sprite est relu et réécrit inchangé \\
+  Registres & tous préservés \\
+  Prérequis & le sprite doit tenir dans l'écran ; aucun découpage ; le
+    blitter n'est pas utilisé (il reste libre pour d'autres tâches) ; code
+    relogeable \\
+  \bottomrule
+\end{tabular}
+\end{center}
+\fichier{exemple.s} s'assemble en exécutable AmigaDOS par
+\lstinline{vasmm68k_mot -Fhunkexe -nosym -o exemple exemple.s} et se lance
+depuis le Shell (données et palette sont incluses par \texttt{incbin}). Le
+programme ouvre la \texttt{graphics.library}, réserve l'écran en mémoire
+Chip (\texttt{AllocMem}), coupe le multitâche (\texttt{Forbid}), les
+interruptions et le DMA après les avoir sauvegardés, construit une liste
+Copper (écran PAL de 256 lignes, plans non entrelacés, palette), remplit
+l'écran de la couleur~0, affiche la frame en \textbf{(37, 20)}, puis attend
+le \textbf{bouton gauche de la souris} et rend la main au système (liste
+Copper du système, DMA et interruptions d'origine, \texttt{Permit},
+\texttt{FreeMem}). \id{sprite-verify} assemble le même source avec
+\texttt{-Fbin} et le fait charger par un bloc d'amorçage de disquette.
+
+\subsection{SAM Coupé, MODE~1 à~3 (\id{sam-linear}, \id{sam-asm})}
+\label{sec:sauv-sam-modes}
+
+Le MODE~4 est décrit plus haut (tableau~\ref{tab:exporteurs},
+chapitre~\ref{chap:tuto-sam}). Pour les MODE~1, 2 et~3
+(section~\ref{sec:sam-modes}, attributs à la
+section~\ref{sec:sam-attributs}), les mêmes exporteurs produisent d'autres
+formats, toujours \textbf{masqués}, et une CLUT \fichier{<nom>.clut} de 16
+octets identique à celle du MODE~4. Ils sont \enquote{validés par
+émulateur} dans SimCoupe 1.2.15 \cite{simcoupe} : 0 octet différent dans la
+mémoire écran et 0 pixel différent dans l'écran rendu, dans les trois modes.
+\begin{description}
+  \item[MODE 1 (\fichier{.sam1})] disposition de l'écran du Spectrum :
+    même format que \id{zx-linear} masqué (pour chaque octet de chaque
+    ligne, masque --- 1 = transparent --- puis graphique, bit~7 = pixel de
+    gauche ; puis un attribut \texttt{FBPPPIII} par bloc 8×8). L'encre
+    désigne l'entrée INK $+ 8 \times$ BRIGHT de la CLUT et le papier
+    l'entrée PAPER $+ 8 \times$ BRIGHT : les deux couleurs d'un bloc sont
+    dans la même moitié de la CLUT (section~\ref{sec:sam-demi-clut}). Bloc
+    de deux couleurs : papier = la plus fréquente (à égalité, le plus petit
+    index), encre = l'autre ; bloc d'une couleur : encre = cette couleur,
+    papier = entrée~0 de la même moitié ; bloc transparent : \texttt{\$07}.
+    16×16 pixels : 68 octets par frame ;
+  \item[MODE 2 (\fichier{.sam2})] bitmap linéaire de 32 octets par ligne et
+    un attribut par cellule 8×1 (à \texttt{+\$2000}) : pour chaque octet,
+    quatre octets \texttt{masque}, \texttt{forme}, \texttt{attribut},
+    \texttt{conserver} ; bitmap : \texttt{(écran AND masque) OR forme} ;
+    attribut, si \texttt{masque} $\neq$ \texttt{\$FF} :
+    \texttt{(attribut AND conserver) OR attribut du sprite}. Cellule de deux
+    couleurs : le plus petit index est le papier, le plus grand l'encre ;
+    d'une couleur : encre et BRIGHT, papier de l'écran conservé
+    (\texttt{conserver = \$38}). 16×16 : 128 octets par frame ;
+  \item[MODE 3 (\fichier{.sam3})] 512×192, 2~bits par pixel, bits 7--6 =
+    pixel de gauche, 128 octets par ligne : pour chaque octet (4 pixels), le
+    masque (\texttt{11} = pixel transparent) puis les données. La valeur
+    écrite pour l'entrée $i$ de la CLUT est \texttt{[0, 2, 1, 3]}$[i]$ :
+    dans SimCoupe, les valeurs 1 et 2 affichent les entrées 2 et 1
+    (permutation vérifiée dans l'émulateur, non confirmée sur matériel).
+    16×16 : 128 octets par frame.
+\end{description}
+
+\paragraph{Routine et programme d'exemple (\id{sam-asm}).} Le fichier
+\fichier{sam\_draw.asm} contient la routine adaptée au mode, en syntaxe
+sjasmplus :
+\begin{center}
+\begin{tabular}{@{}lp{3.4cm}p{8.6cm}@{}}
+  \toprule
+  Mode & Routine & Entrée, position \\
+  \midrule
+  MODE 1 & \id{zx\_draw\_masked}, \id{zx\_scr\_addr} &
+    la routine du Spectrum (section~\ref{sec:zx-asm}) : \texttt{IX},
+    \texttt{B} = hauteur, \texttt{C} = largeur en octets, \texttt{D} =
+    ligne 0--191, \texttt{E} = colonne 0--31 ; l'écran MODE~1 doit être
+    projeté en \texttt{\&4000} (l'exemple écrit \texttt{\&23} dans LMPR,
+    port 250) ; colonne de 8 pixels, ligne au pixel près (attributs
+    décalés si $D$ n'est pas multiple de 8) \\
+  MODE 2 & \id{sam\_mode2\_draw} &
+    \texttt{IX}, \texttt{B}, \texttt{C} = largeur en octets, \texttt{HL} =
+    adresse du bitmap ($32 \times$ ligne $+$ colonne), écran projeté en
+    \texttt{\&0000} ; colonne de 8 pixels, ligne au pixel près \\
+  MODE 3 & \id{sam\_draw\_masked}, \id{sam\_scr\_addr} &
+    celles du MODE~4 : \texttt{HL} = $128 \times$ ligne $+$ octet
+    (\id{sam\_scr\_addr} : \texttt{D} = ligne, \texttt{E} = octet) ; octet
+    de 4 pixels \\
+  \midrule
+  Détruits & \multicolumn{2}{l}{\texttt{AF}, \texttt{BC}, \texttt{DE},
+    \texttt{HL}, \texttt{IX} ; aucun découpage aux bords} \\
+  \bottomrule
+\end{tabular}
+\end{center}
+\fichier{exemple.asm} (\lstinline{sjasmplus exemple.asm} → \fichier{exemple.sbt},
+chargé en \texttt{\&8000}) installe la CLUT, projette l'écran (page~4),
+remplit le bitmap de \texttt{\$00} et les attributs de \texttt{\$07} (MODE~1
+et~2), affiche la première frame en ligne~40, octet~4, puis sélectionne le
+mode et la page d'écran (VMPR, port 252), met la bordure à l'entrée~0 et
+s'arrête (\texttt{DI}, \texttt{HALT}). Le chargement dans SimCoupe est
+décrit au chapitre~\ref{chap:tuto-sam}.
+
+\subsection{Thomson TO9 (\id{thomson-linear}, \id{thomson-asm})}
+\label{sec:sauv-to9}
+
+Le TO9 et le TO9+ (\id{thomson-to9}, section~\ref{sec:to9}) n'ont qu'un mode
+éditable, \id{sw-attr8x1} (320×200, 2 couleurs par groupe de 8×1, 16
+couleurs parmi 4096). Ses exports sont \textbf{exactement ceux du TO8 en mode
+attributs} : même disposition des octets couleur (TO7/70 et TO8), même
+palette EF9369 dans \fichier{<nom>.pal} (2 octets par registre, à écrire en
+\texttt{\$E7DA} après \texttt{\$E7DB = 0}), même mode vidéo
+\texttt{\$E7DC = \$00}, même cartouche MEMO7 en \texttt{\$0000} pour
+\id{thomson-asm} (section~\ref{sec:exemples}). Les deux exporteurs sont
+\enquote{validés par émulateur} pour le TO9 : dcmoto 2026.01.14
+\cite{dcmoto}, 0 pixel différent. Le nom affiché des exporteurs reste
+\enquote{Thomson MO5/TO7/TO8\ldots}, mais le manifeste nomme bien la
+machine ; extrait réel :
+\begin{lstlisting}
+machine     : Thomson TO9 (thomson-to9)
+modèles     : TO9, TO9+
+mode        : Logiciel, 320×200, 2 couleurs par groupe de 8×1 (16 couleurs parmi 4096) (sw-attr8x1)
+type        : sprite logiciel
+exporteur   : Thomson MO5/TO7/TO8 : sprite masqué (forme + couleur), palette TO8 (thomson-linear)
+statut      : validé par émulateur
+…
+## Contenu
+Demo_to9_sprite1.thm : « sprite1 » 16×16, 2 unité(s) de 8 pixels par ligne, 4 octets par unité, 128 octets par frame
+Palette TO8 (premier sprite) : .pal, 16 registres ; mode vidéo $E7DC = $00.
+\end{lstlisting}
+Les modes bitmap~4 et bitmap~16 ne sont pas proposés pour le TO9 : avec les
+codes \texttt{\$21} et \texttt{\$7B} du TO8, dcmoto affiche un autre mode, et
+ces deux modes restent \enquote{prévus} pour cette machine.
+
 \subsection{Générateurs de code (\id{code-c}, \id{code-rust}, \id{code-python})}
 \label{sec:codegen}
 
@@ -785,16 +1387,21 @@ avec \texttt{cc -std=c99 -Wall -Wextra -Werror}, \texttt{c++ -std=c++17},
 \paragraph{Fonctionnement.} Le générateur exécute le \textbf{premier
 exporteur natif} compatible avec le mode : \id{pc-raw} (PC), \id{zx-linear}
 (Spectrum), \id{c64-raw}, \id{cpc-linear}, \id{sam-linear},
-\id{atari-planar}, \id{next-sprites}, \id{thomson-linear},
-\id{msx1-patterns} (MSX1 et TI-99/4A), \id{msx2-sprites}, \id{cpcplus-asic}
-ou \id{amiga-sprite} (jamais un export \enquote{assembleur}). Chaque
+\id{atari-planar}, \id{falcon-sprite}, \id{archimedes-sprite},
+\id{msx2plus-yjk} (MSX2+ et turbo~R), \id{amiga-planar} (modes logiciels
+de l'Amiga), \id{next-sprites}, \id{thomson-linear} (TO9 compris),
+\id{vga-linear}, \id{msx1-patterns} (MSX1 et TI-99/4A), \id{msx2-sprites},
+\id{cpcplus-asic} ou \id{amiga-sprite} (jamais un export
+\enquote{assembleur}). Chaque
 fichier binaire produit devient un fichier source nommé d'après lui, le point
 remplacé par un souligné : \fichier{perso\_perso.zxs} donne
 \fichier{perso\_perso\_zxs.h}, \fichier{.rs} ou \fichier{.py}. Les fichiers
 texte (\fichier{.txt}, \fichier{.bas}, \fichier{.json}, palette JASC-PAL) sont
 recopiés tels quels ; les palettes binaires (MSX2, CPC Plus) deviennent du
 code comme les autres (de même que la CLUT du SAM Coupé et les palettes
-de l'Atari, du Next et du TO8). Les octets sont \textbf{exactement} ceux de
+de l'Atari, du Falcon, de l'Archimedes, de l'Amiga, du PC VGA, du Next, du
+TO8 et du TO9 ; avec \id{amiga-planar}, chaque image \fichier{.iff}
+devient elle aussi un fichier source). Les octets sont \textbf{exactement} ceux de
 l'exporteur natif : leur format est rappelé dans le commentaire d'en-tête
 (générateur, machine et mode, exporteur natif et son statut, description du
 format, fichier d'origine) et dans le manifeste.
@@ -826,7 +1433,9 @@ natif, un fichier contient les frames de tous les sprites exportés
 (\id{c64-raw}, \id{msx1-patterns}, \id{msx2-sprites}, \id{cpcplus-asic},
 \id{amiga-sprite}, \id{next-sprites}, \id{pc-raw}) ou celles d'un seul
 sprite (\id{zx-linear}, \id{cpc-linear}, \id{sam-linear},
-\id{atari-planar}, \id{thomson-linear} : un fichier par sprite).
+\id{atari-planar}, \id{falcon-sprite}, \id{archimedes-sprite},
+\id{msx2plus-yjk}, \id{amiga-planar}, \id{vga-linear},
+\id{thomson-linear} : un fichier par sprite).
 
 \paragraph{Exemples d'utilisation.} Avec le projet
 \fichier{examples/spectrum-perso.rsprite} (sprite \enquote{perso} 32×32,
@@ -894,14 +1503,16 @@ d'export, ligne \texttt{statut} du manifeste, \lstinline{sprite-cli exporters}).
 Du moins au plus sûr :
 \begin{enumerate}
   \item \textbf{générique} : format d'échange, sans prétention de conformité ;
-  \item \textbf{expérimental} : implémenté, non vérifié (aucun exporteur) ;
+  \item \textbf{expérimental} : implémenté, non vérifié (seul cas :
+    \id{msx2plus-rom} pour le MSX turbo~R) ;
   \item \textbf{validé par tests (vecteurs)} : octets comparés à des valeurs
     calculées à la main d'après la documentation technique, et relus par un
     décodeur inverse. Ce niveau garantit la fidélité à la documentation,
     pas l'absence d'erreur d'interprétation de celle-ci ;
   \item \textbf{validé par émulateur} : les données sont exécutées dans un
-    émulateur reconnu et l'écran obtenu est comparé pixel par pixel (ou octet
-    par octet, pour SimCoupe) à l'écran attendu ;
+    émulateur reconnu et l'écran obtenu est comparé pixel par pixel (et
+    aussi octet par octet, pour la mémoire écran de SimCoupe) à l'écran
+    attendu ;
   \item \textbf{validé sur matériel} : vérifié sur la machine réelle.
 \end{enumerate}
 
@@ -920,27 +1531,35 @@ Du moins au plus sûr :
   \id{cpcplus-asic}, \id{cpcplus-cpr} & validé par émulateur & cpcec (CPC 6128 Plus), agrandissements ×1, ×2, ×4 \\
   \id{msx1-patterns}, \id{msx1-rom} & validé par émulateur & msxec 20241224 \emph{et} openMSX 19.1 (C-BIOS MSX1) ; le TI-99/4A, qui utilise le même export, n'a pas été émulé \\
   \id{msx2-sprites}, \id{msx2-rom} & validé par émulateur & msxec \emph{et} openMSX 19.1 (C-BIOS MSX2) ; combinaison OU arbitrée par openMSX (section~\ref{sec:scene-ou}) \\
-  \id{sam-linear}, \id{sam-asm} & validé par émulateur & SimCoupe 1.2.15 \cite{simcoupe}, comparaison octet par octet de la mémoire écran \\
+  \id{sam-linear}, \id{sam-asm} & validé par émulateur & SimCoupe 1.2.15 \cite{simcoupe}, comparaison octet par octet de la mémoire écran (MODE~1 à~4) et pixel par pixel de l'écran rendu (MODE~1 à~3) \\
   \id{amiga-sprite} & validé par émulateur & FS-UAE 3.0.3 \cite{fsuae} (A500, Kickstart 1.3), sprites simples et attachés \\
   \id{amiga-aga-sprite} & validé par émulateur & FS-UAE 3.0.3 (A1200, Kickstart 40.063 fournie par l'utilisateur) : 16, 32 et 64 pixels, attaché 64, \texttt{BPLCON4} \texttt{\$0011}, \texttt{\$0033}, \texttt{\$0022}, couleurs 24 bits (banques 0 et 1) ; comparaison RVB à $\pm 3$ \\
   \id{oric-hires}, \id{oric-asm} & validé par émulateur & Oricutron 1.2 \cite{oricutron} (Atmos, ROM 1.1b), cassette produite par vasm, attributs d'encre et de papier en début de ligne, sprite masqué en trois positions \\
   \id{atari-planar}, \id{atari-asm} & validé par émulateur & Hatari 2.4.1 \cite{hatari} : ST avec TOS 1.02 (basse et moyenne résolution) et STE avec TOS 2.06 (palette 4096 couleurs à niveaux impairs), via la routine \id{st\_draw\_masked} \\
   \id{next-sprites}, \id{next-nex} & validé par émulateur & CSpect 4.5.1 \cite{cspect} sous mono, sprites 8 et 4 bits, offset de palette, bit X8, priorité \\
-  \id{thomson-linear}, \id{thomson-asm} & validé par émulateur (sauf TO7) & dcmoto 2026.01.14 \cite{dcmoto} sous wine : MO5, TO7/70, TO8 en attributs, bitmap~4 et bitmap~16 ; le TO7 d'origine (8 couleurs) reste \enquote{validé par tests (vecteurs)} \\
+  \id{thomson-linear}, \id{thomson-asm} & validé par émulateur (sauf TO7) & dcmoto 2026.01.14 \cite{dcmoto} sous wine : MO5, TO7/70, TO8 en attributs, bitmap~4 et bitmap~16, TO9 en attributs ; le TO7 d'origine (8 couleurs) reste \enquote{validé par tests (vecteurs)} \\
+  \id{falcon-sprite}, \id{falcon-asm} & validé par émulateur & Hatari 2.4.1 (machine Falcon, moniteur VGA, TOS 4.04 fournie par l'utilisateur), 256 couleurs et couleur vraie, palette personnalisée, sprite masqué en trois positions \\
+  \id{vga-linear}, \id{vga-asm} & validé par émulateur & DOSBox 0.74-3 \cite{vga-dosbox} (\texttt{svga\_s3}), palette DAC personnalisée, sprite masqué en trois positions ; couleurs comparées à $\pm 4$ \\
+  \id{archimedes-}\allowbreak\id{sprite}, \id{archimedes-}\allowbreak\id{asm} & validé par émulateur & MAME 0.264 \cite{archimedes-mame} (\texttt{aa310}, RISC OS 3.10, ROM fournies par l'utilisateur), modes 9, 12 et 13 \\
+  \id{amiga-planar}, \id{amiga-asm} & validé par émulateur & FS-UAE 3.0.3 : OCS 320×256 en 32 et 16 couleurs, 640×256 en 16 couleurs (A500), AGA 320×256 en 256 couleurs (A1200) ; images \fichier{.iff} relues par \texttt{ilbmtoppm} \\
+  \id{msx2plus-yjk}, \id{msx2plus-rom} & validé par émulateur (MSX2+) & openMSX 19.1 (C-BIOS MSX2+) ; sur MSX turbo~R : \id{msx2plus-yjk} \enquote{validé par tests (vecteurs)}, \id{msx2plus-rom} \enquote{expérimental} (cible \id{turbor} non exécutée, ROM système absentes) \\
   \id{pc-raw}, \id{zx-scr} & validé par tests (vecteurs) & pas exécutés dans un émulateur \\
   \id{code-c}, \id{code-rust}, \id{code-python} & validé par tests (vecteurs) & compilation vérifiée ; le niveau de l'exporteur natif utilisé est rappelé dans l'en-tête \\
   \bottomrule
 \end{longtable}
 
-\begin{verif}[État au 22 novembre 2026]
+\begin{verif}[État au 23 novembre 2026]
 Aucun export n'est \enquote{validé sur matériel}. Le TI-99/4A n'a pas été
 émulé : son processeur vidéo est vérifié à travers le MSX1, mais la machine
 elle-même reste au niveau \enquote{validé par tests (vecteurs)}. Il en va de
 même pour le TO7 d'origine en 8 couleurs : sa cartouche ne démarre qu'après
-une touche du menu, que l'automatisation de dcmoto ne sait pas envoyer. Retro
-Virtual Machine ne s'automatise pas en ligne de commande et MAME ne dispose
-pas des ROM nécessaires dans l'environnement de développement : ils n'ont
-pas été utilisés.
+une touche du menu, que l'automatisation de dcmoto ne sait pas envoyer. Le
+MSX turbo~R n'a pas été émulé non plus : la vérification \id{turbor} exige
+les ROM système d'un Panasonic FS-A1ST ou FS-A1GT, absentes de
+l'environnement de développement ; ses données restent \enquote{validées par
+tests (vecteurs)} et sa cartouche \enquote{expérimentale}. Retro Virtual
+Machine ne s'automatise pas en ligne de commande : il n'a pas été utilisé.
+MAME ne sert qu'à l'Archimedes, avec des ROM fournies par l'utilisateur.
 \end{verif}
 
 \subsection{L'outil \id{sprite-verify} (utilisateurs avancés)}
@@ -957,15 +1576,25 @@ cargo run -p sprite-verify -- cpcplus    # cpcplus-asic + cpcplus-cpr dans cpcec
 cargo run -p sprite-verify -- msx1       # msx1-patterns + msx1-rom dans msxec et openMSX
 cargo run -p sprite-verify -- msx2       # msx2-sprites + msx2-rom dans msxec et openMSX
 cargo run -p sprite-verify -- msx2-or    # combinaison OU (bit CC) d'une scène MSX2
-cargo run -p sprite-verify -- sam        # sam-linear + sam-asm dans SimCoupe
+cargo run -p sprite-verify -- msx2plus   # msx2plus-yjk + msx2plus-rom dans openMSX (C-BIOS MSX2+)
+cargo run -p sprite-verify -- turbor     # la même cartouche sur MSX turbo R (ROM système requises)
+cargo run -p sprite-verify -- sam        # sam-linear + sam-asm dans SimCoupe (MODE 4, puis 1 à 3)
 cargo run -p sprite-verify -- amiga      # amiga-sprite simple et attaché dans FS-UAE (A500)
 cargo run -p sprite-verify -- aga        # amiga-aga-sprite 16/32/64 px dans FS-UAE (A1200)
-cargo run -p sprite-verify -- atari      # atari-planar + atari-asm dans Hatari (ST, puis STE)
+cargo run -p sprite-verify -- amiga-sw   # amiga-planar + amiga-asm (OCS et AGA) dans FS-UAE
+cargo run -p sprite-verify -- archimedes # archimedes-sprite + archimedes-asm dans MAME (modes 9, 12, 13)
+cargo run -p sprite-verify -- atari      # atari-planar + atari-asm (ST, STE), falcon-sprite + falcon-asm
 cargo run -p sprite-verify -- next       # next-sprites + next-nex dans CSpect (8 et 4 bits)
 cargo run -p sprite-verify -- oric       # oric-hires + oric-asm dans Oricutron (Atmos)
-cargo run -p sprite-verify -- thomson    # thomson-linear + thomson-asm dans dcmoto
+cargo run -p sprite-verify -- thomson    # thomson-linear + thomson-asm dans dcmoto (TO9 compris)
+cargo run -p sprite-verify -- vga        # vga-linear + vga-asm dans DOSBox (mode 13h)
 cargo run -p sprite-verify -- all        # toutes les cibles (par défaut)
 \end{lstlisting}
+Il n'y a pas de cible \id{falcon} : le Falcon est vérifié par la cible
+\id{atari}, après le ST et le STE. La cible \id{turbor} n'a jamais été
+exécutée faute de ROM système ; sans elles, elle échoue avec un message qui
+indique les fichiers attendus, et \lstinline{sprite-verify all} se termine
+donc par un code de sortie 1 dans un environnement qui n'en dispose pas.
 
 \paragraph{Affichage isolé.} Tous les émulateurs sont lancés dans
 \textbf{un même serveur X imbriqué Xephyr}, démarré par l'outil au premier
@@ -992,6 +1621,14 @@ les cibles :
     \fichier{\textasciitilde/Logiciels/cpcec/}, ou désignés par les variables
     d'environnement \texttt{CPCEC} et \texttt{MSXEC}) et \texttt{openmsx}
     \cite{openmsx} ;
+  \item MSX2+ : \texttt{openmsx} et sjasmplus ; la machine C-BIOS MSX2+
+    fournie avec openMSX suffit (aucune ROM à ajouter) ;
+  \item MSX turbo~R : \texttt{openmsx} et les \textbf{ROM système} d'un
+    Panasonic FS-A1ST ou FS-A1GT (microprogramme et police kanji, reconnus
+    par leur empreinte SHA-1, listée dans
+    \fichier{/usr/share/\allowbreak openmsx/\allowbreak machines/\allowbreak Panasonic\_FS-A1*.xml}), dans
+    \fichier{\textasciitilde/.openMSX/share/systemroms} ou dans le
+    répertoire désigné par la variable \texttt{OPENMSX\_SYSTEMROMS} ;
   \item SAM Coupé : \texttt{simcoupe} \cite{simcoupe} ;
   \item Amiga : FS-UAE \cite{fsuae} (\texttt{fs-uae} ou
     \texttt{fsuae.fs-uae}) avec une ROM Kickstart~1.3
@@ -1002,6 +1639,23 @@ les cibles :
     3.x pour A1200 (variable \texttt{AMIGA\_KICKSTART\_AGA}, sinon une ROM
     de 512~Kio de version 40.x dans
     \fichier{\textasciitilde/Emulations/Amiga/Bios/}) ;
+  \item Amiga, modes logiciels (\id{amiga-sw}) : FS-UAE (variable
+    \texttt{FSUAE} possible), vasm et les deux ROM Kickstart ci-dessus
+    (1.3 pour l'OCS, 3.x pour l'AGA) ; \texttt{ilbmtoppm} de Netpbm
+    \cite{amiga-netpbm}, s'il est installé, relit les fichiers
+    \fichier{.iff}. La variable \texttt{AMIGA\_SW\_MODE} (par exemple
+    \texttt{sw-lores32}) limite la vérification à un seul mode ;
+  \item Archimedes : \texttt{mame} \cite{archimedes-mame}, les ROM
+    \fichier{aa310.zip} et \fichier{archimedes\_keyboard.zip} fournies par
+    l'utilisateur (variable \texttt{ARC\_ROMPATH}, sinon
+    \fichier{\textasciitilde/.mame/roms}, \fichier{\textasciitilde/mame/roms},
+    \fichier{\textasciitilde/Téléchargements} ou
+    \fichier{\textasciitilde/Downloads}), recopiées dans
+    \fichier{target/verify-cache/archimedes/}, et vasm ARM
+    (\texttt{vasmarm\_std}, variable \texttt{VASMARM}, sinon \texttt{PATH}
+    ou \fichier{\textasciitilde/Logiciels/vbcc/bin/}). MAME est lancé avec
+    \texttt{-noreadconfig} et des répertoires jetables : rien n'est écrit
+    dans \fichier{\textasciitilde/.mame} ;
   \item Atari : Hatari \cite{hatari} (\texttt{hatari} et sa console
     \texttt{hconsole}, cherchée dans
     \fichier{/usr/share/\allowbreak hatari/\allowbreak hconsole/}),
@@ -1012,7 +1666,10 @@ les cibles :
     dossier, ou utilise la variable \texttt{ATARI\_TOS\_STE} ; à défaut,
     seul le ST est vérifié. Le programme est placé dans le dossier
     \fichier{AUTO} d'une disquette de 720~Ko fabriquée par l'outil, car la
-    TOS 1.02 ne gère pas le disque dur émulé ;
+    TOS 1.02 ne gère pas le disque dur émulé. Le \textbf{Falcon} exige une
+    TOS 4.x (variable \texttt{ATARI\_TOS\_FALCON}, sinon une image TOS 4.x
+    du même dossier) ; à défaut, la cible l'indique (\enquote{Falcon non
+    vérifié}) sans échouer ;
   \item Spectrum Next : CSpect \cite{cspect} lancé par \texttt{mono}
     (\fichier{\textasciitilde/Logiciels/ZXNext/CSpect.exe} ou variable
     \texttt{CSPECT}) et sjasmplus ;
@@ -1033,7 +1690,11 @@ les cibles :
     Oricutron cherchant ROM et configuration à côté de son exécutable,
     l'outil en utilise une \textbf{copie privée} dans
     \fichier{target/verify-cache/oric/} : votre installation n'est pas
-    modifiée.
+    modifiée ;
+  \item PC VGA : \texttt{dosbox} \cite{vga-dosbox} et vasm x86
+    (\texttt{vasmx86\_std}, variable \texttt{VASMX86}, sinon \texttt{PATH}
+    ou \fichier{\textasciitilde/Logiciels/vbcc/bin/}). DOSBox est lancé
+    avec une configuration et un dossier personnel jetables.
 \end{itemize}
 Un outil manquant arrête la vérification concernée avec un message
 \enquote{outil manquant : \ldots}. La configuration de l'utilisateur n'est
@@ -1060,7 +1721,14 @@ coin, milieu et bord droit de l'écran sur SAM Coupé, mots de contrôle réécr
 pixels sur Atari (décalage à l'exécution), sprite à $x = 272$ (bit X8) et
 recouvrement sur Next, trois positions dans chacun des modes Thomson,
 attributs d'encre et de papier variables d'une ligne à l'autre et trois
-positions sur Oric. Les fichiers de travail (sources,
+positions sur Oric ; pour les machines du jalon~5 : trois positions dont
+une au bord de l'écran en VGA (25×20 pixels, 64 couleurs personnalisées), sur
+Falcon (32×16) et sur Archimedes (24×16, dans chacun des trois modes) ;
+positions qui se chevauchent et décalages de 0 à 15 bits pour les modes
+logiciels de l'Amiga ; sur MSX2+, une ligne d'étalonnage des niveaux de
+couleur et un sprite 32×24 à chrominance différente par groupe, avec des
+groupes transparents, en trois positions dont deux qui se chevauchent ;
+CLUT personnalisée et trois positions en SAM Coupé MODE~1 à~3. Les fichiers de travail (sources,
 binaires, captures, image attendue, différences, \fichier{rapport.txt}) sont
 écrits dans \fichier{target/verify/<cible>/}. L'outil affiche
 \enquote{RÉUSSI} ou \enquote{ÉCHEC} pour chaque cible, suivi du détail ; son
@@ -1072,8 +1740,13 @@ VICE, cpcec, msxec, openMSX, FS-UAE (A500, et A1200 en 16, 32, 64 pixels et
 attaché 64 avec une comparaison RVB à $\pm 3$), Hatari (ST en basse et
 moyenne résolution, STE avec une comparaison RVB à $\pm 4$), CSpect (écran
 ULA 256×192, 8 et 4 bits), Oricutron (écran HIRES 240×200) et dcmoto (MO5,
-TO7/70, TO8 en attributs, bitmap~4 et bitmap~16) ; 0 octet différent dans SimCoupe (24\,576 octets d'écran et
-16 octets de CLUT). Le TO7 en 8 couleurs n'a pas été exécuté. Seule exception, attendue : sur
+TO7/70, TO8 en attributs, bitmap~4 et bitmap~16, TO9 en attributs) ; 0 octet différent dans SimCoupe (24\,576 octets d'écran et
+16 octets de CLUT en MODE~4 ; mémoire écran et écran rendu en MODE~1 à~3).
+Pour les machines du jalon~5, également 0 pixel différent dans DOSBox
+(couleurs DAC à $\pm 4$), Hatari (Falcon, 256 couleurs et couleur vraie),
+MAME (Archimedes, modes 9, 12 et 13), openMSX (MSX2+ SCREEN~12, 256×212) et
+FS-UAE (modes logiciels OCS et AGA). Le TO7 en 8 couleurs et le MSX turbo~R
+n'ont pas été exécutés. Seule exception, attendue : sur
 la scène \id{msx2-or}, msxec diffère d'openMSX sur les lignes où le sprite
 combiné ne recouvre aucun sprite non combiné (85 pixels), comportement non
 documenté arbitré en faveur d'openMSX (section~\ref{sec:scene-ou}). Le détail

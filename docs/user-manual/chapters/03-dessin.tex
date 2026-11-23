@@ -91,11 +91,12 @@ l'index et sa couleur actuelle, puis présente la palette physique de la
 machine sous forme de grille (16 couleurs pour le C64, le MSX1 ou le TI-99/4A,
 27 pour le CPC ; 128 pour le SAM Coupé, dont l'infobulle donne la valeur de
 CLUT, \enquote{n° 34 couleur SAM} ; 512 pour le MSX2, l'Atari ST et le
-Spectrum Next, 4096 pour le CPC Plus, l'Amiga, l'Atari STE et le TO8 ;
+Spectrum Next, 4096 pour le CPC Plus, l'Amiga OCS/ECS, l'Atari STE,
+l'Archimedes en modes 9 et 12, le TO8 et le TO9 ;
 au-delà de 64 couleurs, en cases de 16 colonnes, dont
 l'infobulle donne le code \texttt{\$\ldots} pour le MSX2, le CPC Plus,
-l'Amiga, l'Atari et le Next, et \enquote{n° $c$ couleur EF9369} pour le
-TO8, section~\ref{sec:memoire-video}) ;
+l'Amiga, l'Atari, l'Archimedes et le Next, et \enquote{n° $c$ couleur
+EF9369} pour le TO8 et le TO9, section~\ref{sec:memoire-video}) ;
 un clic choisit la nouvelle couleur, l'entrée courante est entourée de rouge.
 
 Au-delà de 256 couleurs (512 ou 4096), la grille est \textbf{paginée} par
@@ -104,8 +105,21 @@ blocs de 256 (16×16) pour que la fenêtre tienne à l'écran : la ligne
 \enquote{3 / 16 (codes \$200 à \$2FF)}, et la fenêtre s'ouvre sur la page de
 la couleur actuelle. Le bouton \ui{Couleur la plus proche de} ouvre un
 nuancier libre : la couleur physique la plus proche de celle choisie est
-appliquée et sa page affichée. Pour le PC indexé (16,7~millions de couleurs),
-seul ce nuancier remplace la grille. Si l'écran est trop petit, le contenu
+appliquée et sa page affichée.
+
+Au-delà de 4096 couleurs physiques, la fenêtre n'affiche \textbf{ni grille
+ni pages} : sous la ligne \enquote{Index N : \ldots}, un unique bouton de
+couleur ouvre le nuancier, et la couleur choisie est remplacée par la couleur
+physique la plus proche. C'est le cas du PC indexé et de l'Amiga AGA
+(16,7~millions de couleurs, 8~bits par composante), du PC VGA en mode 13h et
+de l'Atari Falcon en 256 couleurs (262\,144 couleurs, 6~bits par composante :
+chaque composante est arrondie au niveau 6~bits le plus proche). L'infobulle
+des pastilles donne alors le code \texttt{\$\ldots} de la couleur (par
+exemple $R \times 4096 + V \times 64 + B$ en VGA, chapitre~\ref{chap:tuto-jalon5}).
+Les modes en \textbf{couleur directe} (PC RGB, MSX2+ en SCREEN~12, Falcon en
+couleur vraie) n'ont pas de palette du tout : la section \ui{Couleurs}
+propose deux sélecteurs, \ui{Gauche} et \ui{Droite}, et arrondit la
+couleur choisie à la profondeur du mode. Si l'écran est trop petit, le contenu
 des fenêtres de dialogue défile et les boutons restent accessibles.
 
 \begin{itemize}
@@ -120,8 +134,9 @@ des fenêtres de dialogue défile et les boutons restent accessibles.
     \ui{Sprite} indique \enquote{N couleur(s) propre(s) au sprite}.
 \end{itemize}
 
-En palette \textbf{libre} (CPC, PC indexé, MSX2, SAM Coupé, Atari,
-Spectrum Next, TO8), les boutons \ui{+ entrée} et
+En palette \textbf{libre} (CPC, PC indexé, PC VGA, MSX2, SAM Coupé, Atari
+ST, STE et Falcon, Amiga en modes logiciels, Archimedes en modes 9 et 12,
+Spectrum Next, TO8, TO9), les boutons \ui{+ entrée} et
 \ui{− dernière} ajoutent une entrée (blanche) ou retirent la dernière, dans
 la limite du mode. Retirer une entrée encore utilisée rend les pixels
 correspondants invalides : ils sont signalés par les diagnostics

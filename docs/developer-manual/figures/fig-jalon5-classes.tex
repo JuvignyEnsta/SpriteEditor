@@ -1,0 +1,112 @@
+% Éléments publics ajoutés au jalon 5 dans le modèle et le moteur de profils
+% (crates/sprite-hardware/src/{model,validate,repair,yjk,catalog}.rs,
+% profiles/{vga,thomson,atari,sam,archimedes,msx2plus,amiga}.rs) et leurs
+% liens avec sprite-formats (native/msx2plus.rs, export.rs).
+% Les noms sont ceux du code ; « privé » signale une fonction non publique.
+\begin{tikzpicture}
+  % --- Ligne 1 : modèle, validation, module yjk ----------------------------------
+  \node[umlenum, text width=5.8cm, anchor=north west] (cons) at (0,0) {%
+    {\tiny«enum», Copy, Eq}\\\textbf{model::Constraint}\nodepart{second}%
+    ColorsPerBlock \{ block, max \}\\
+    SpectrumAttributes\\
+    \textbf{BrightHalves \{ block : Size \}}\quad{\tiny// jalon 5, SAM}\\
+    \textbf{YjkGroups}\quad{\tiny// jalon 5, MSX2+}\\
+    ColorsPerSpriteLine \{ max \}\\[2pt]
+    {\tiny ModeProfile::attribute\_block() :}\\
+    {\tiny BrightHalves → block, YjkGroups → 4×1}\\
+    {\tiny screen\_constraint() les retient toutes deux}};
+  \node[umlenum, text width=5.3cm, anchor=north west] (prob) at (6.6,0) {%
+    {\tiny«enum», Copy, Eq}\\\textbf{validate::BlockProblem}\nodepart{second}%
+    TooManyColors \{ max \}\\
+    BrightMix\quad{\tiny// Spectrum ou SAM}\\
+    \textbf{YjkPartialMask}\quad{\tiny// yjk.group.mask}\\
+    \textbf{YjkColors}\quad{\tiny// yjk.group.colors}\\[2pt]
+    {\tiny porté par BlockIssue \{ code, rect,}\\
+    {\tiny \hspace*{1em}problem, usage \}}};
+  \umlclass[text width=5.2cm, anchor=north west, at={(12.5,0)}]{grp}{yjk::Group}{%
+    + j : i32\quad{\tiny// −32…31, commun au groupe}\\
+    + k : i32\quad{\tiny// −32…31, commun au groupe}\\
+    + y : Vec<u8>\quad{\tiny// 0…31, un par pixel}}{%
+    to\_rgb5(y, j, k) -> (u8, u8, u8)\\
+    solve(\&[(u8, u8, u8)]) -> Option<Group>\\
+    best(\&[(u8, u8, u8)]) -> (Group, u32)\\
+    encode(\&Group) -> [u8; 4]\\
+    decode([u8; 4]) -> [(u8, u8, u8); 4]}
+
+  % --- Ligne 2 : trait Exporter, validation/réparation, encodeur ------------------
+  \umltrait[text width=5.8cm, anchor=north west, at={(0,-4.9)}]{exp}{export::Exporter}{%
+    status() -> ExportStatus\\
+    status\_for(machine, mode) -> ExportStatus\\
+    \hspace*{1em}{\tiny// implémentation par défaut : status()}\\
+    supports(machine, mode) -> bool}
+  \node[draw, fill=white, font=\scriptsize\ttfamily, align=left, anchor=north west,
+        text width=5.3cm] (vfns) at (6.6,-4.9) {%
+    {\tiny sprite\_hardware}\\
+    validate::block\_issues(Constraint,\\
+    \hspace*{1em}\&ColorContext, \&Frame,\\
+    \hspace*{1em}Transparency) -> Vec<BlockIssue>\\
+    repair::repair\_frame(\&ModeProfile,\\
+    \hspace*{1em}\&ColorContext, \&Frame)\\
+    \hspace*{1em}-> Option<RepairOutcome>\\[2pt]
+    {\tiny privé : repair\_yjk (masque uniformisé, best),}\\
+    {\tiny choose\_kept (BrightHalves : moitié majoritaire)}};
+  \node[draw, fill=white, font=\scriptsize\ttfamily, align=left, anchor=north west,
+        text width=5.2cm] (nfns) at (12.5,-4.9) {%
+    {\tiny sprite\_formats}\\
+    native::msx2plus::encode\_frame(\\
+    \hspace*{1em}\&Frame, Transparency)\\
+    \hspace*{1em}-> Result<Vec<u8>, FormatError>\\[2pt]
+    {\tiny groupe sans chrominance commune :}\\
+    {\tiny FormatError::NotCompliant}};
+
+  % --- Ligne 3 : exporteurs, modes partagés, catalogue ----------------------------
+  \node[draw, fill=traithead, rounded corners=1pt, font=\scriptsize\ttfamily, align=left,
+        anchor=north west, text width=5.8cm] (msxexp) at (0,-9.6) {%
+    {\tiny«Exporter» (status\_for surchargé)}\\
+    Msx2PlusYjk ("msx2plus-yjk")\\
+    \hspace*{1em}{\tiny msx2plus : EmulatorVerified}\\
+    \hspace*{1em}{\tiny msx-turbo-r : TestedByVectors}\\
+    Msx2PlusRom ("msx2plus-rom")\\
+    \hspace*{1em}{\tiny msx2plus : EmulatorVerified}\\
+    \hspace*{1em}{\tiny msx-turbo-r : Experimental}\\[2pt]
+    {\tiny appellent native::msx2plus::encode\_frame}};
+  \node[draw, fill=enumhead, rounded corners=1pt, font=\scriptsize\ttfamily, align=left,
+        anchor=north west, text width=5.3cm] (modes) at (6.6,-9.6) {%
+    {\tiny pub const MODES: \&[ModeProfile]}\\
+    msx2plus::MODES = [sw-yjk]\\[2pt]
+    {\tiny Direct \{ 5, 5, 5, alpha: false \},}\\
+    {\tiny Transparency::Mask,}\\
+    {\tiny constraints: [YjkGroups]}};
+  \node[draw, fill=classhead, rounded corners=1pt, font=\scriptsize\ttfamily, align=left,
+        anchor=north west, text width=5.2cm] (cat) at (12.5,-9.6) {%
+    {\tiny catalog::IMPLEMENTED (MachineProfile)}\\
+    "msx2plus" → msx2plus::MODES\\
+    "msx-turbo-r" → msx2plus::MODES\\
+    "thomson-to9" → thomson::TO9\_MODES\\
+    \hspace*{1em}{\tiny = TO8\_MODES.split\_at(1).0}\\
+    "pc-vga", "archimedes", "atari-falcon"\\
+    {\tiny + modes ajoutés à sam-coupe,}\\
+    {\tiny \hspace*{1em}amiga-ocs, amiga-aga}};
+
+  % --- Fonctions des profils --------------------------------------------------------
+  \node[draw, fill=white, font=\scriptsize\ttfamily, align=left, anchor=north west,
+        text width=17.4cm] (pfns) at (0,-13.1) {%
+    {\tiny sprite\_hardware::profiles (éléments publics du jalon 5)}\\
+    vga::MODES ; vga::dac\_bytes(u32) -> [u8; 3]\quad{\tiny// r<{}<12 | g<{}<6 | b → R, V, B (0–63)}\\
+    atari::FALCON\_MODES ; atari::falcon\_vsetrgb(u32) -> u32\quad{\tiny// → \$00RRGGBB}\\
+    archimedes::MODES ; archimedes::MODE13\_PALETTE: [PaletteColor; 256] ; archimedes::vdu19\_rgb(u32) -> [u8; 3]\\
+    archimedes::mode13\_rgb4(u32) -> (u32, u32, u32)\quad{\tiny// const fn}\\
+    amiga::planes(\&str) -> Option<u32> ; amiga::is\_hires(\&str) -> bool ; thomson::TO9\_MODES ; sam::MODES\quad{\tiny// MODE 1 à 4}\\
+    {\tiny constructeurs const fn privés : sam::attr\_mode, archimedes::mode16, amiga::sw\_mode}};
+
+  % --- Relations -------------------------------------------------------------------
+  \draw[uses] (vfns.north) -- node[mult, right]{produit} (vfns.north |- prob.south);
+  \draw[uses] ([xshift=0.35cm]vfns.north west) |- node[mult, pos=0.75, above]{lit}
+    ([yshift=-0.55cm]cons.south) -- (cons.south);
+  \draw[uses] ([xshift=-0.35cm]vfns.north east) |- node[mult, pos=0.75, above]{solve, best, to\_rgb5}
+    ([xshift=-1.6cm, yshift=-0.55cm]grp.south) -- ([xshift=-1.6cm]grp.south);
+  \draw[uses] (nfns.north) -- node[mult, right]{solve, encode} (nfns.north |- grp.south);
+  \draw[realize] (msxexp.north) -- (msxexp.north |- exp.south);
+  \draw[uses] (msxexp.east |- modes.text) -- node[mult, above, yshift=7pt]{supports} (modes.west |- modes.text);
+  \draw[aggreg] (modes.east |- cat.text) -- node[mult, above, yshift=7pt]{partagé} (cat.west |- cat.text);
+\end{tikzpicture}

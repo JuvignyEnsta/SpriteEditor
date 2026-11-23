@@ -1,0 +1,107 @@
+% Tutoriel MSX2+ SCREEN 12 : la gemme de 16×16 pixels avant et après la
+% réparation assistée des groupes YJK (chapitre 10f).
+%
+% Données RÉELLES : couleurs de chaque pixel lues dans les planches PNG que
+% produit l'exporteur png-atlas pour gemme.rsprite (après
+% « sprite-cli import-png --machine msx2plus --mode sw-yjk gemme.png ») et
+% pour gemme-repare.rsprite (après « sprite-cli convert ... --repair »).
+% Les niveaux 5 bits du mode sont affichés étendus sur 8 bits, comme dans
+% l'éditeur. Traits épais : limites des groupes de 4 pixels (x multiple de
+% 4). Damier gris : pixel transparent (les pixels blancs sont le contour).
+%
+% \gemrow{grille}{ligne}{pixels} : une ligne de 16 pixels ; « . » =
+% transparent, une lettre = couleur gm<lettre> définie ci-dessous.
+\begin{tikzpicture}[font=\footnotesize\sffamily,x=1cm,y=1cm]
+  \def\gemcell{0.25}%
+  \def\gemrow#1#2#3{%
+    \foreach \c [count=\x from 0] in {#3} {%
+      \pgfmathsetmacro{\gx}{#1*5.5+\x*\gemcell}%
+      \pgfmathsetmacro{\gy}{(15-#2)*\gemcell}%
+      \if.\c
+        \ifodd\numexpr\x+#2\relax
+          \fill[gray!40] (\gx,\gy) rectangle +(\gemcell,\gemcell);
+        \else
+          \fill[gray!22] (\gx,\gy) rectangle +(\gemcell,\gemcell);
+        \fi
+      \else
+        \fill[gm\c] (\gx,\gy) rectangle +(\gemcell,\gemcell);
+      \fi
+    }%
+  }%
+  % Couleurs (RVB 8 bits lues dans les PNG exportés par png-atlas).
+  \definecolor{gma}{RGB}{255,255,255}%
+  \definecolor{gmb}{RGB}{255,0,0}%
+  \definecolor{gmc}{RGB}{255,255,0}%
+  \definecolor{gmd}{RGB}{0,197,0}%
+  \definecolor{gme}{RGB}{0,0,255}%
+  \definecolor{gmf}{RGB}{255,33,0}%
+  \definecolor{gmg}{RGB}{255,189,58}%
+  \definecolor{gmh}{RGB}{255,247,230}%
+  \definecolor{gmi}{RGB}{222,25,0}%
+  \definecolor{gmj}{RGB}{222,247,41}%
+  \definecolor{gmk}{RGB}{255,255,230}%
+  \definecolor{gml}{RGB}{255,230,230}%
+  \definecolor{gmm}{RGB}{239,16,0}%
+  \definecolor{gmn}{RGB}{239,255,16}%
+  \definecolor{gmo}{RGB}{255,255,214}%
+  \definecolor{gmp}{RGB}{33,49,189}%
+  \definecolor{gmq}{RGB}{181,197,255}%
+  \definecolor{gmr}{RGB}{58,66,156}%
+  \definecolor{gms}{RGB}{214,222,255}%
+  \definecolor{gmt}{RGB}{16,16,222}%
+  \definecolor{gmu}{RGB}{156,156,255}%
+  % Grille 1 : après import ; ligne 0 en haut, « . » = transparent.
+  \gemrow{0}{0}{.,.,.,.,.,.,.,.,.,.,.,.,.,.,.,.}%
+  \gemrow{0}{1}{.,.,.,.,a,a,a,a,a,a,a,a,.,.,.,.}%
+  \gemrow{0}{2}{.,.,.,a,b,b,b,c,c,c,c,c,a,.,.,.}%
+  \gemrow{0}{3}{.,.,a,b,b,b,b,c,c,c,c,c,c,a,.,.}%
+  \gemrow{0}{4}{.,a,b,b,b,b,b,c,c,c,c,c,c,c,a,.}%
+  \gemrow{0}{5}{a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a}%
+  \gemrow{0}{6}{.,a,d,d,d,d,d,d,e,e,e,e,e,e,a,.}%
+  \gemrow{0}{7}{.,.,a,d,d,d,d,d,e,e,e,e,e,a,.,.}%
+  \gemrow{0}{8}{.,.,.,a,d,d,d,d,e,e,e,e,a,.,.,.}%
+  \gemrow{0}{9}{.,.,.,.,a,d,d,d,e,e,e,a,.,.,.,.}%
+  \gemrow{0}{10}{.,.,.,.,.,a,d,d,e,e,a,.,.,.,.,.}%
+  \gemrow{0}{11}{.,.,.,.,.,.,a,d,e,a,.,.,.,.,.,.}%
+  \gemrow{0}{12}{.,.,.,.,.,.,.,a,a,.,.,.,.,.,.,.}%
+  \gemrow{0}{13}{.,.,.,.,.,.,.,.,.,.,.,.,.,.,.,.}%
+  \gemrow{0}{14}{.,.,.,.,.,.,.,.,.,.,.,.,.,.,.,.}%
+  \gemrow{0}{15}{.,.,.,.,.,.,.,.,.,.,.,.,.,.,.,.}%
+  % Grille 2 : après réparation ; ligne 0 en haut, « . » = transparent.
+  \gemrow{1}{0}{.,.,.,.,.,.,.,.,.,.,.,.,.,.,.,.}%
+  \gemrow{1}{1}{.,.,.,.,a,a,a,a,a,a,a,a,.,.,.,.}%
+  \gemrow{1}{2}{.,.,.,.,f,f,f,g,c,c,c,c,.,.,.,.}%
+  \gemrow{1}{3}{h,h,h,i,f,f,f,g,c,c,c,c,j,k,k,k}%
+  \gemrow{1}{4}{l,l,m,m,f,f,f,g,c,c,c,c,n,n,o,o}%
+  \gemrow{1}{5}{a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a}%
+  \gemrow{1}{6}{a,a,d,d,d,d,d,d,e,e,e,e,p,p,q,q}%
+  \gemrow{1}{7}{a,a,a,d,d,d,d,d,e,e,e,e,r,s,s,s}%
+  \gemrow{1}{8}{.,.,.,.,d,d,d,d,e,e,e,e,.,.,.,.}%
+  \gemrow{1}{9}{.,.,.,.,a,d,d,d,t,t,t,u,.,.,.,.}%
+  \gemrow{1}{10}{.,.,.,.,a,a,d,d,p,p,q,q,.,.,.,.}%
+  \gemrow{1}{11}{.,.,.,.,a,a,a,d,r,s,s,s,.,.,.,.}%
+  \gemrow{1}{12}{.,.,.,.,.,.,.,.,.,.,.,.,.,.,.,.}%
+  \gemrow{1}{13}{.,.,.,.,.,.,.,.,.,.,.,.,.,.,.,.}%
+  \gemrow{1}{14}{.,.,.,.,.,.,.,.,.,.,.,.,.,.,.,.}%
+  \gemrow{1}{15}{.,.,.,.,.,.,.,.,.,.,.,.,.,.,.,.}%
+  % --- Grilles, limites des groupes et légendes ------------------------------
+  \foreach \ox in {0,5.5} {
+    \draw[gray!50,line width=0.2pt] (\ox,0) grid[step=\gemcell] +(4,4);
+    \foreach \gx in {0,1,2,3,4} {
+      \draw[black,line width=0.8pt] (\ox+\gx,0) -- +(0,4);
+    }
+    \draw[black,line width=0.8pt] (\ox,0) rectangle +(4,4);
+  }
+  % Groupe (4, 2) : rouge et jaune mélangés, sans chrominance commune.
+  \draw[red!70!black,line width=1.4pt] (1,3.25) rectangle +(1,0.25);
+  \draw[red!70!black,line width=1.4pt] (6.5,3.25) rectangle +(1,0.25);
+  \draw[decorate,decoration={brace,amplitude=4pt}]
+    (1,4.08) -- node[above=4pt,align=center] {groupe (4, 2)} (2,4.08);
+  \node[align=center,anchor=north] at (2,-0.15)
+    {après l'import du PNG\\22 erreurs (\texttt{yjk.group.mask},\\
+     \texttt{yjk.group.colors})};
+  \node[align=center,anchor=north] at (7.5,-0.15)
+    {après la réparation assistée\\0 erreur ; 78 pixels modifiés};
+  \draw[-{Latex[length=2.5mm]},thick] (4.3,2) -- node[above,align=center]
+    {\ui{Réparer}\\\ui{la frame…}} (5.2,2);
+\end{tikzpicture}

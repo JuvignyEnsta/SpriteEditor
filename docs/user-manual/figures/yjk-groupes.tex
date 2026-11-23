@@ -1,0 +1,68 @@
+% Groupe YJK de 4 pixels du V9958 (MSX2+, MSX turbo R, SCREEN 12)
+% (crates/sprite-hardware/src/yjk.rs, référence [msx2plus-yjk]).
+%   - un octet VRAM par pixel : Y du pixel dans les bits 7-3 ;
+%   - bits 2-0 : chrominance commune répartie sur les 4 octets du groupe
+%     (octet 0 = K bas, octet 1 = K haut, octet 2 = J bas, octet 3 = J haut),
+%     J et K signés sur 6 bits ;
+%   - R = Y + J, V = Y + K, B = (5Y - 2J - K + 2) / 4 (division tronquée),
+%     bornés à 0..31.
+% Valeurs réelles : groupe du test `yjk::tests::known_groups`
+% (Y = 31, 20, 10, 0 ; J = -7 ; K = +5 ; octets FD A0 51 07), couleurs
+% obtenues par `yjk::decode` : (24,31,31), (13,25,27), (3,15,15), (0,5,2).
+% Contre-exemples : rouge vif + cyan vif (même test : aucune chrominance
+% commune) ; groupe partiellement transparent.
+\begin{tikzpicture}[font=\footnotesize\sffamily,x=1cm,y=1cm]
+  \definecolor{p0}{RGB}{197,255,255}% (24,31,31) en 8 bits
+  \definecolor{p1}{RGB}{107,206,222}% (13,25,27)
+  \definecolor{p2}{RGB}{25,123,123}%  (3,15,15)
+  \definecolor{p3}{RGB}{0,41,16}%     (0,5,2)
+  % --- Les quatre pixels du groupe -------------------------------------------
+  \node[anchor=east,align=right] at (-0.2,5.4) {groupe de 4 pixels\\(x multiple de 4)};
+  \foreach \c/\y/\rgb [count=\i from 0] in
+      {p0/31/{(24, 31, 31)},p1/20/{(13, 25, 27)},p2/10/{(3, 15, 15)},p3/0/{(0, 5, 2)}} {
+    \fill[\c] (2*\i,5) rectangle ++(2,0.8);
+    \draw (2*\i,5) rectangle ++(2,0.8);
+    \node[font=\scriptsize\sffamily] at (2*\i+1,6.05) {pixel \i};
+    \node[font=\scriptsize\sffamily,align=center] at (2*\i+1,4.55) {Y = \y\\ \rgb};
+  }
+  \node[anchor=east,align=right,font=\scriptsize\sffamily] at (-0.2,4.55) {Y\\(R, V, B)};
+  \draw[decorate,decoration={brace,amplitude=5pt,mirror}] (0.05,3.95) -- (7.95,3.95)
+    node[midway,below=6pt] {chrominance commune au groupe : J = $-7$, K = $+5$};
+  % --- Octets VRAM -------------------------------------------------------------
+  \node[anchor=east,align=right] at (-0.2,2.0) {octets VRAM\\(un par pixel)};
+  \foreach \hex/\ybits/\cbits/\lab [count=\i from 0] in
+      {FD/11111/101/K bas,A0/10100/000/K haut,51/01010/001/J bas,07/00000/111/J haut} {
+    \fill[orange!25] (2*\i,1.6) rectangle ++(1.25,0.8);
+    \fill[blue!15] (2*\i+1.25,1.6) rectangle ++(0.75,0.8);
+    \draw (2*\i,1.6) rectangle ++(2,0.8);
+    \draw[gray] (2*\i+1.25,1.6) -- ++(0,0.8);
+    \node[font=\ttfamily\scriptsize] at (2*\i+0.625,2.0) {\ybits};
+    \node[font=\ttfamily\scriptsize] at (2*\i+1.625,2.0) {\cbits};
+    \node[font=\ttfamily] at (2*\i+1,2.75) {\$\hex};
+    \node[font=\scriptsize\sffamily] at (2*\i+0.625,1.3) {Y};
+    \node[font=\scriptsize\sffamily] at (2*\i+1.625,1.3) {\lab};
+  }
+  \node[font=\tiny\sffamily,text=gray] at (0.625,3.05) {bits 7--3};
+  \node[font=\tiny\sffamily,text=gray] at (1.625,3.05) {bits 2--0};
+  % --- Formule et contre-exemples ----------------------------------------------
+  \node[anchor=north west,align=left,text width=6.0cm] at (8.5,6.2) {%
+    \textbf{Couleur d'un pixel} (composantes de 0 à 31) :\\
+    R = Y + J,\quad V = Y + K,\\
+    B = (5Y $-$ 2J $-$ K + 2) / 4 (division tronquée).\\[4pt]
+    Seule la luminance Y change d'un pixel à l'autre ; J et K (de $-32$ à
+    $31$) sont communs aux quatre pixels.\\[4pt]
+    \textbf{Refusé} :\\
+    -- rouge vif et cyan vif dans le même groupe : aucune chrominance
+    commune (\id{yjk.group.colors}) ;\\
+    -- groupe dont une partie seulement est transparente
+    (\id{yjk.group.mask}).};
+  % Petit groupe partiellement transparent.
+  \foreach \i in {0,1,2,3} {
+    \ifnum\i<2 \fill[p1] (8.6+0.6*\i,0.6) rectangle ++(0.6,0.5);
+    \else \fill[pattern=checkerboard,pattern color=gray!40] (8.6+0.6*\i,0.6) rectangle ++(0.6,0.5); \fi
+    \draw (8.6+0.6*\i,0.6) rectangle ++(0.6,0.5);
+  }
+  \draw[red!70!black,very thick] (8.55,0.55) rectangle (11.05,1.15);
+  \node[anchor=west,font=\scriptsize\sffamily,text width=3.4cm] at (11.2,0.85)
+    {\id{yjk.group.mask} : 2 pixels opaques sur 4};
+\end{tikzpicture}
