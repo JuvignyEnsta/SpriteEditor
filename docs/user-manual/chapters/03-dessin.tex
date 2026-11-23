@@ -99,8 +99,9 @@ bouton \ui{Échanger} les intervertit.
 
 La fenêtre \ui{Couleur de palette} (\kbd{Maj}+clic sur une pastille) indique
 l'index et sa couleur actuelle, puis présente la palette physique de la
-machine sous forme de grille (16 couleurs pour le C64, le MSX1 ou le TI-99/4A,
-27 pour le CPC ; 128 pour le SAM Coupé, dont l'infobulle donne la valeur de
+machine sous forme de grille (16 couleurs pour le C64, le MSX1, le TI-99/4A
+ou le DAI en 4 couleurs, dont l'infobulle donne le numéro et le nom de la
+couleur, \enquote{n° 5 vert émeraude} ; 27 pour le CPC ; 128 pour le SAM Coupé, dont l'infobulle donne la valeur de
 CLUT, \enquote{n° 34 couleur SAM} ; 512 pour le MSX2, l'Atari ST et le
 Spectrum Next, 4096 pour le CPC Plus, l'Amiga OCS/ECS, l'Atari STE,
 l'Archimedes en modes 9 et 12, le TO8 et le TO9 ; 256 pour l'Enterprise en
@@ -151,7 +152,8 @@ des fenêtres de dialogue défile et les boutons restent accessibles.
 En palette \textbf{libre} (CPC, modes logiciels du CPC Plus, PC indexé, PC
 VGA, MSX2 en sprites et en SCREEN~5 à~7, SAM Coupé, Atari
 ST, STE et Falcon, Amiga en modes logiciels, Archimedes en modes 9 et 12,
-Spectrum Next, TO8, TO9, Enterprise en 2 et 4 couleurs), les boutons \ui{+ entrée} et
+Spectrum Next, TO8, TO9, Enterprise en 2 et 4 couleurs, DAI en 4 couleurs),
+les boutons \ui{+ entrée} et
 \ui{− dernière} ajoutent une entrée (blanche) ou retirent la dernière, dans
 la limite du mode. Retirer une entrée encore utilisée rend les pixels
 correspondants invalides : ils sont signalés par les diagnostics
@@ -161,10 +163,12 @@ n'apparaissent pas : la palette garde toujours ses 16 entrées, les entrées
 FIXBIAS (tableau~\ref{tab:fixbias}), faute de quoi le diagnostic
 \id{palette.fixbias} est signalé.
 
-\begin{attention}[Palette imposée du Spectrum et des Thomson autres que le TO8]
+\begin{attention}[Palettes imposées du Spectrum et des Thomson autres que le TO8 ; DAI en 16 couleurs]
 La palette du Spectrum est fixe (\enquote{Palette imposée par le matériel : non
 modifiable.}), comme celles du MO5, du TO7/70 et du TO7 (mais pas celle du
-TO8). Un \kbd{Maj}+clic sur une de ses entrées n'ouvre pas la fenêtre
+TO8) et celle du DAI en 16 couleurs (les 16 couleurs de la machine, dans
+l'ordre de leurs numéros ; en 4 couleurs, les 4 registres du DAI sont au
+contraire libres). Un \kbd{Maj}+clic sur une de ses entrées n'ouvre pas la fenêtre
 \ui{Couleur de palette} : la barre d'état rappelle que l'entrée n'est pas
 modifiable. Un fichier projet modifié à la main est signalé par le diagnostic
 \id{palette.fixed} (\enquote{la palette de ce mode est imposée par le matériel

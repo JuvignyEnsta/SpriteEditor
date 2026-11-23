@@ -15,7 +15,10 @@
 //!   (égalité : moitié 0–7), puis ses deux index les plus fréquents ;
 //! - groupe YJK du MSX2+ (`YjkGroups`) → masque uniformisé (opaque si au
 //!   moins 2 pixels sur 4 le sont, sinon effacé), puis quantification sur la
-//!   chrominance commune d'erreur minimale (`yjk::best`).
+//!   chrominance commune d'erreur minimale (`yjk::best`) ;
+//! - bloc à masque partiel (`UniformBlockMask`, champs 8×1 du DAI) → bloc
+//!   rendu opaque si au moins la moitié de ses pixels le sont (couleur du
+//!   pixel opaque le plus proche), sinon effacé.
 
 use crate::context::{ColorContext, snap_direct};
 use crate::model::{ColorModel, Constraint, ModeProfile};
@@ -109,6 +112,10 @@ pub fn repair_frame(
             actions.push(repair_yjk(&mut out, &issues, mode));
             continue;
         }
+        if let Constraint::UniformBlockMask { .. } = c {
+            actions.push(repair_uniform_mask(&mut out, &issues, mode));
+            continue;
+        }
         let blocks = issues.len();
         let mut recolored = 0;
         for issue in issues {
@@ -138,6 +145,47 @@ pub fn repair_frame(
         changed,
         actions,
     })
+}
+
+/// Masque uniforme par bloc : un bloc dont au moins la moitié des pixels
+/// sont opaques devient entièrement opaque (chaque pixel transparent prend
+/// la couleur du pixel opaque le plus proche sur la même ligne, puis le plus
+/// proche du bloc) ; sinon il est entièrement effacé.
+fn repair_uniform_mask(
+    out: &mut Frame,
+    issues: &[crate::validate::BlockIssue],
+    mode: &ModeProfile,
+) -> String {
+    let t = mode.transparency;
+    let (mut filled, mut erased) = (0, 0);
+    for issue in issues {
+        let points: Vec<sprite_core::Point> = issue.rect.points().collect();
+        let opaque: Vec<sprite_core::Point> = points
+            .iter()
+            .copied()
+            .filter(|&p| out.is_opaque(p, t))
+            .collect();
+        if opaque.len() * 2 >= points.len() {
+            for &p in &points {
+                if !out.is_opaque(p, t) {
+                    let src = opaque
+                        .iter()
+                        .min_by_key(|q| ((q.y - p.y).abs(), (q.x - p.x).abs()))
+                        .copied()
+                        .unwrap_or(p);
+                    let v = out.pixels.get(src).unwrap_or(0);
+                    out.paint(p, Ink::Color(v), t);
+                }
+            }
+            filled += 1;
+        } else {
+            for &p in &points {
+                out.paint(p, Ink::Erase, t);
+            }
+            erased += 1;
+        }
+    }
+    format!("masque uniformisé : {filled} bloc(s) rendus opaques, {erased} effacé(s)")
 }
 
 /// Répare des groupes YJK : masque rendu uniforme dans chaque groupe (opaque
@@ -251,6 +299,8 @@ fn choose_kept(c: Constraint, ctx: &ColorContext, usage: &[(Px, usize)]) -> Vec<
         }
         Constraint::SpectrumAttributes | Constraint::BrightHalves { .. } => 2,
         Constraint::YjkGroups => 4,
+        // Traitée à part (repair_uniform_mask) : aucune couleur à retirer.
+        Constraint::UniformBlockMask { .. } => usize::MAX,
     };
     let mut candidates: Vec<(HwColor, usize, Px)> = by_code
         .into_iter()

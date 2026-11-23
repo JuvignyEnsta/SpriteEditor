@@ -192,6 +192,53 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     \texttt{DE} doit valoir 80 et \texttt{C} est la largeur en
     \emph{octets} (section~\ref{sec:sauv-enterprise}). Sous la LPT d'EXOS,
     l'écran n'a pas cette disposition.
+  \item[DAI en 16 couleurs : \id{block.colors}]
+    Un champ de 8×1 points contient plus de deux couleurs opaques : le
+    générateur graphique n'a qu'une couleur d'avant-plan et une de fond par
+    champ. Activez la grille (\kbd{G}, pas de 8×4 : les traits verticaux
+    marquent les champs) et redessinez, utilisez la réparation assistée
+    (deux couleurs majoritaires gardées), ou passez en 4 couleurs
+    (section~\ref{sec:dai-contraintes}).
+  \item[DAI en 16 couleurs : \id{block.mask}]
+    Un champ de 8×1 points est en partie transparent : en 16 couleurs, un
+    champ est entièrement opaque ou entièrement transparent, car la routine
+    réécrit son motif et ses deux couleurs. Faites coïncider les bords du
+    sprite avec les champs, effacez ou remplissez des champs entiers, ou
+    laissez la réparation assistée rendre opaques les champs couverts au
+    moins à moitié et effacer les autres (vérifiez ensuite la silhouette :
+    sur un petit sprite rond, elle devient anguleuse). Les modes 4 couleurs
+    n'ont pas cette contrainte (section~\ref{sec:dai-contraintes}).
+  \item[DAI : la palette 16 couleurs ne se modifie pas]
+    C'est voulu : en 16 couleurs, la palette est celle de la machine. En
+    4 couleurs, les 4 registres se choisissent librement parmi les 16
+    couleurs (\kbd{Maj}+clic sur une pastille).
+  \item[DAI : \id{dai-asm} n'a pas produit \fichier{exemple.asm}]
+    La première frame dépasse 11\,500 octets (3 octets par champ) ou
+    255 lignes : le programme doit tenir avec elle sous \texttt{\&4000}. Le
+    manifeste l'indique, en citant la taille même quand c'est la hauteur
+    qui pose problème. La routine \fichier{dai\_draw.asm} et les données
+    sont tout de même exportées (section~\ref{sec:sauv-dai}).
+  \item[DAI : \enquote{Unrecognized instruction} ou \enquote{Illegal instruction} à l'assemblage]
+    Avec \texttt{sjasmplus -{}-i8080}, une instruction propre au Z80
+    (\texttt{DJNZ}, \texttt{JR}, registres \texttt{IX}/\texttt{IY}\ldots)
+    est refusée : le DAI a un Intel 8080. Remplacez-la par son équivalent
+    8080 (\texttt{DEC B} puis \texttt{JP NZ}, par exemple). Les fichiers
+    exportés n'utilisent que des instructions du 8080 ; sans l'option,
+    sjasmplus en tire le même binaire, mais ne signalerait plus une
+    instruction Z80 ajoutée par erreur.
+  \item[DAI : comment charger \fichier{exemple.bin} sur la machine ?]
+    L'éditeur ne le fournit pas : c'est un binaire brut à placer et lancer
+    en \texttt{\&1000}, sans format de cassette. Ce chargement n'a pas été
+    vérifié ; seule l'exécution dans MAME, par écriture directe en mémoire,
+    l'a été (section~\ref{sec:sauv-dai}). Le programme ne rend pas la main
+    au BASIC : réinitialisez la machine pour sortir.
+  \item[DAI : le sprite s'affiche au mauvais endroit]
+    \texttt{HL} est l'adresse de l'octet \emph{haut} du premier champ, et
+    les adresses \emph{décroissent} : champ suivant à $-2$, ligne suivante à
+    $-$\texttt{DAI\_OCTETS\_LIGNE}. \texttt{DAI\_HAUT} doit être l'adresse
+    de l'octet de mode de la première ligne d'image de \emph{votre} liste
+    d'affichage, et \texttt{C} la largeur en \emph{champs}, pas en points
+    (section~\ref{sec:sauv-dai}).
   \item[Projet CPC converti vers le CPC Plus : les octets ont changé]
     La conversion reconstruit la palette (couleurs utilisées seulement, dans
     un ordre qui peut différer) : les numéros d'encre changent
@@ -290,6 +337,23 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     ou \fichier{/media/<utilisateur>/SHARE/bios/mame}, ou désignez son
     répertoire par \texttt{EP\_ROMPATH}. Vérifiez-la avec
     \lstinline{mame -verifyroms -rompath <dossier> ep128}.
+  \item[\id{sprite-verify dai} : \enquote{dai.zip introuvable (variable DAI\_ROMPATH)}]
+    MAME ne fournit pas les ROM du DAI : placez \fichier{dai.zip} (jeu de
+    ROM du pilote \texttt{dai} de MAME) dans
+    \fichier{\textasciitilde/.mame/roms}, \fichier{\textasciitilde/mame/roms},
+    \fichier{\textasciitilde/Téléchargements}, \fichier{\textasciitilde/Downloads}
+    ou \fichier{/media/<utilisateur>/SHARE/bios/mame}, ou désignez son
+    répertoire par \texttt{DAI\_ROMPATH}. Vérifiez-la avec
+    \lstinline{mame -verifyroms -rompath <dossier> dai}. L'outil en garde
+    une copie dans
+    \fichier{target/\allowbreak verify-cache/\allowbreak dai/\allowbreak roms/} :
+    supprimez-la si vous changez de ROM.
+  \item[\id{sprite-verify dai} : \enquote{capture MAME absente}]
+    Ou capture d'une autre taille que 1056×302 : MAME n'a pas exécuté le script Lua jusqu'au bout (ROM refusée, version
+    de MAME différente de la 0.264 utilisée, délai de 120~s dépassé) ;
+    \enquote{outil manquant : mame} ou \enquote{outil manquant : sjasmplus}
+    signale un programme absent du \texttt{PATH}. Les fichiers de travail
+    sont dans \fichier{target/verify/dai/}.
   \item[\id{sprite-verify enterprise} : \enquote{capture MAME absente}]
     Ou capture d'une autre taille que 800×280 : MAME n'a pas exécuté le script Lua jusqu'au bout (ROM refusée, version
     de MAME différente de la 0.264 utilisée, délai de 120~s dépassé) ou sa
@@ -446,7 +510,7 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
   \item[Le noir de mon sprite logiciel est opaque]
     Cela concerne les modes à masque binaire (Spectrum, CPC, SAM Coupé,
     Atari, Thomson, VGA, Archimedes, MSX2 en SCREEN~5 à~8, MSX2+, Amiga en
-    bitplans, Enterprise\ldots).
+    bitplans, Enterprise, DAI\ldots).
     Dans les modes à masque, un pixel noir (ou de couleur~0) est une couleur
     opaque ; seule la gomme le rend transparent. Le damier signale les pixels
     transparents.
@@ -516,7 +580,7 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
 \label{sec:limitations}
 
 \begin{itemize}
-  \item \textbf{Vingt et une familles éditables} (25 profils, 65 modes) : PC
+  \item \textbf{Les vingt-deux familles du cahier sont éditables} (26 profils, 71 modes) : PC
     moderne, PC MCGA/VGA (mode 13h), ZX Spectrum, ZX Spectrum Next (sprites
     matériels), Commodore~64 (sprites matériels), Amstrad CPC (modes 0, 1,
     2), MSX1, TI-99/4A, MSX2 (sprites matériels et SCREEN~5 à~8), MSX2+ et
@@ -525,9 +589,8 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     OCS/ECS et AGA (sprites matériels et modes en bitplans), SAM Coupé
     (MODE~1 à~4), Atari ST, STE et Falcon 030, Acorn Archimedes (modes 9, 12
     et 13), Oric-1/Atmos (HIRES), Thomson (MO5, TO7, TO7/70, TO8, TO9) et
-    Enterprise 64/128 (mode PIXEL). La dernière famille du cahier
-    d'inception, le DAI, a le statut \enquote{prévue} (non éditable, non
-    exportable).
+    Enterprise 64/128 (mode PIXEL) et DAI (modes graphiques 352, 176 et
+    88 points). Aucune famille n'a plus le statut \enquote{prévue}.
   \item \textbf{Modes non éditables des machines prises en charge}
     (statut \enquote{prévu}) : VGA 12h et mode~X ; sprites logiciels du
     C64 ; overscan du CPC et du CPC Plus ; SCREEN~2 du MSX1 ; SCREEN~2
@@ -540,7 +603,8 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     STE ; autres résolutions du Falcon ; ULA amélioré et Layer~2 du
     Spectrum Next ; 640×200 et pages superposées du TO8 ; bitmap~4 et~16 du
     TO9 ; ATTRIBUTE (cellules 8×1), LPIXEL, écran entrelacé 640×512 et
-    palettes par bande de lignes de l'Enterprise.
+    palettes par bande de lignes de l'Enterprise ; 528 points, modes
+    caractères et changement de registre de couleur par ligne du DAI.
   \item \textbf{Spectrum Next} : sprites relatifs (composites, unifiés),
     rotation, miroirs et agrandissement d'affichage non gérés ; la scène
     couvre l'écran ULA 256×192, pas la surface de 320×256 pixels des
@@ -584,6 +648,18 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     chargement par EXOS, ni Enterprise~64, ni matériel réel). Les bits
     MSBALT, LSBALT et ALTIND de la LPT sont laissés à~0 (sources
     contradictoires).
+  \item \textbf{DAI} : un écran homogène (même résolution et même nombre
+    de couleurs sur toutes les lignes, 260, 130 ou 65 lignes), liste
+    d'affichage en \texttt{\&BFFF} (DAI de 48~Ko) ; en 4 couleurs, 4 registres
+    pour tout l'écran (pas de changement de registre en cours d'écran) ; en
+    16 couleurs, masque par champ entier de 8 points, si bien qu'un contour
+    arrondi transparent est impossible à moins de 8 points près ; position
+    au champ près (8~points) ; couleurs d'affichage reprises de MAME
+    (approximation du signal vidéo) ; l'exemple n'affiche que la première
+    frame, ne rend pas la main au BASIC, et son chargement sur la machine
+    réelle (binaire brut pour \texttt{\&1000}) n'est ni fourni ni vérifié ;
+    vérifié dans MAME seulement (code écrit directement en mémoire), qui
+    n'émule pas l'extension du fond des 16 couleurs (évitée par l'export).
   \item \textbf{Amiga} : pas de réutilisation verticale d'un canal, ni de
     sprites superhires (ECS) ou haute résolution (SPRES de l'AGA), ni de
     doublement de ligne (SSCAN2). L'éditeur ne sait pas quelle paire de
@@ -609,8 +685,8 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     l'Atari (y compris le Falcon en 256 couleurs), le TO8 et le TO9, le
     Spectrum Next (palette des sprites), l'Amiga AGA, les sprites attachés
     de l'Amiga (COLOR17--31), les modes en bitplans de l'Amiga, le VGA
-    (DAC), l'Archimedes (\texttt{VDU 19}) et l'Enterprise (COL0--COL7 et
-    FIXBIAS) n'ont qu'une palette matérielle,
+    (DAC), l'Archimedes (\texttt{VDU 19}), l'Enterprise (COL0--COL7 et
+    FIXBIAS) et le DAI en 4 couleurs (4 registres) n'ont qu'une palette matérielle,
     mais l'éditeur accepte plusieurs palettes logiques et l'export n'écrit
     que celle du premier sprite. L'avertissement
     \id{project.multiple-palettes} n'est émis que pour les modes à sprites
@@ -619,7 +695,8 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     (\id{zx-asm}), le CPC et le CPC Plus en modes logiciels (\id{cpc-asm}),
     le SAM Coupé (\id{sam-asm}), le MSX2 en SCREEN~5 à~8
     (\id{msx2-bitmap-asm}), l'Enterprise (\id{ep-asm}) et le
-    MSX2+/turbo~R (\id{msx2plus-rom}) en Z80 pour sjasmplus, et, pour vasm,
+    MSX2+/turbo~R (\id{msx2plus-rom}) en Z80 pour sjasmplus, le DAI
+    (\id{dai-asm}) en Intel 8080 pour sjasmplus \texttt{-{}-i8080}, et, pour vasm,
     pour l'Atari ST/STE (\id{atari-asm}), le Falcon (\id{falcon-asm}) et
     l'Amiga en bitplans (\id{amiga-asm}) en 68000, pour les Thomson
     (\id{thomson-asm}) en 6809, pour l'Oric (\id{oric-asm}) en 6502, pour
@@ -632,7 +709,7 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     sprites matériels de l'Amiga. \id{sam-asm}, \id{atari-asm},
     \id{falcon-asm}, \id{amiga-asm}, \id{vga-asm}, \id{archimedes-asm},
     \id{msx2plus-rom}, \id{thomson-asm}, \id{oric-asm}, \id{cpcplus-cpr}
-    et le programme d'exemple d'\id{ep-asm} n'utilisent que la première frame du premier sprite (exportez un autre
+    et les programmes d'exemple d'\id{ep-asm} et de \id{dai-asm} n'utilisent que la première frame du premier sprite (exportez un autre
     sprite seul avec \ui{Uniquement le sprite courant}).
   \item \textbf{Scènes} : vérification seulement ; elles ne sont pas
     exportées. Le multiplexage des sprites n'est pas simulé, l'aperçu affiche
@@ -640,8 +717,10 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     d'attributs avec le \emph{décor} Spectrum n'est pas vérifié. La taille
     d'une scène de sprites CPC Plus suit l'agrandissement (640, 320 ou
     160×200 pixels de sprite pour ×1, ×2, ×4) ; une scène en mode logiciel
-    du CPC Plus, en mode bitmap du MSX2 ou sur l'Enterprise a l'écran du
-    mode et ne vérifie que les références des placements.
+    du CPC Plus, en mode bitmap du MSX2, sur l'Enterprise ou en 4 couleurs
+    sur le DAI a l'écran du mode et ne vérifie que les références des
+    placements (en 16 couleurs sur le DAI, s'y ajoutent l'alignement et les
+    deux couleurs par champ, mais pas le masque par champ).
   \item \textbf{Spectrum} : la validation d'un sprite le suppose aligné sur la
     grille 8×8 des attributs (le placement non aligné est signalé dans les
     scènes). FLASH n'est pas géré.
@@ -654,7 +733,8 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     cartouche \id{msx2plus-rom} \enquote{expérimentale}, faute d'exécution
     sur un turbo~R émulé (ROM système nécessaires). Les exports de
     l'Enterprise sont affichés \enquote{validés par émulateur} pour les deux
-    modèles, mais seul l'Enterprise~128 a été émulé. \id{pc-raw},
+    modèles, mais seul l'Enterprise~128 a été émulé ; ceux du DAI sont
+    validés dans MAME, programme écrit directement en mémoire. \id{pc-raw},
     \id{zx-scr} et les générateurs de code sont validés par vecteurs de
     référence. Aucun export n'a été vérifié sur matériel réel.
   \item \textbf{SAM Coupé} : la permutation des valeurs de pixel 1 et~2 du MODE~3 a été observée dans

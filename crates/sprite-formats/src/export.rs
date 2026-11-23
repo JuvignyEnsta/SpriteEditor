@@ -15,7 +15,9 @@
 //! (Fuse 1.6.0), `c64-raw` (VICE 3.7.1), `cpc-linear` et `cpc-asm` (cpcec
 //! 20241224, modes 0/1/2 du CPC et, au jalon 5, du CPC Plus avec les encres
 //! de l'ASIC), `cpcplus-asic` et `cpcplus-cpr` (cpcec, ×1/×2/×4),
-//! `ep-linear` et `ep-asm` (MAME 0.264, ep128, mode PIXEL de Nick, jalon 5),
+//! `dai-linear` et `dai-asm` (MAME 0.264, dai, modes graphiques 88/176/352
+//! points en 4 et 16 couleurs, jalon 5), `ep-linear` et `ep-asm` (MAME 0.264,
+//! ep128, mode PIXEL de Nick, jalon 5),
 //! `msx2-bitmap` et `msx2-bitmap-asm` (openMSX 19.1, C-BIOS MSX2, SCREEN 5
 //! à 8, jalon 5), `msx1-patterns` et `msx1-rom` (msxec 20241224, MSX de
 //! 1983 ; le TI-99/4A,
@@ -36,9 +38,9 @@
 use crate::atlas::{self, AtlasOptions};
 use crate::error::FormatError;
 use crate::native::{
-    ScopedFrame, amiga, amiga_planar, archimedes, atari, c64, cpc, cpcplus, enterprise, hex, msx1,
-    msx2, msx2_bitmap, msx2plus, next, oric, pc, sam, sanitize, scoped_frames, spectrum, thomson,
-    vga,
+    ScopedFrame, amiga, amiga_planar, archimedes, atari, c64, cpc, cpcplus, dai, enterprise, hex,
+    msx1, msx2, msx2_bitmap, msx2plus, next, oric, pc, sam, sanitize, scoped_frames, spectrum,
+    thomson, vga,
 };
 use crate::png_io::encode_png;
 use sprite_core::{HwColor, Project, SpriteRef, Transparency};
@@ -220,6 +222,8 @@ static EXPORTERS: &[&dyn Exporter] = &[
     &Msx2BitmapAsm,
     &EpLinear,
     &EpAsm,
+    &DaiLinear,
+    &DaiAsm,
     &CpcPlusAsic,
     &CpcPlusCpr,
     &AmigaSprites,
@@ -1255,6 +1259,199 @@ impl Exporter for CpcPlusCpr {
             )],
             records: Vec::new(),
         })
+    }
+}
+
+// ---------------------------------------------------------------------------
+// DAI Personal Computer : modes graphiques du générateur graphique
+// ---------------------------------------------------------------------------
+
+/// Données d'un export DAI : fichiers `.dai`, registres (4 couleurs),
+/// premier sprite (nom, largeur en champs, hauteur).
+struct DaiData {
+    output: ExportOutput,
+    first: Option<(String, u32, u32)>,
+    registers: [u8; 4],
+}
+
+fn dai_data(ctx: &ExportContext<'_>) -> Result<DaiData, FormatError> {
+    let layout = sprite_hardware::profiles::dai::layout(ctx.mode.id)
+        .ok_or_else(|| FormatError::Unsupported(ctx.mode.id.into()))?;
+    let mut out = ExportOutput::default();
+    out.manifest.push(format!(
+        "Liste d'affichage : lignes de {} octets (octet de mode &{:02X}, contrôle de couleur, {} champs de 2 octets), lues à adresses décroissantes ; octet haut du champ i d'une ligne dont l'octet de mode est en L : L − 2 − 2i, octet bas : L − 3 − 2i.",
+        layout.bytes_per_line(),
+        layout.mode_byte(),
+        layout.fields
+    ));
+    let mut first = None;
+    for &sref in &ctx.sprites {
+        let sprite = ctx.project.sprite(sref)?;
+        let frames = scoped_frames(ctx.project, &[sref]);
+        let fields = sprite.size.width / 8;
+        let per_frame = (fields * sprite.size.height * 3) as usize;
+        let mut bytes = Vec::with_capacity(per_frame * frames.len());
+        for f in &frames {
+            bytes.extend(dai::encode_frame(
+                f.frame,
+                layout.sixteen,
+                ctx.mode.transparency,
+            )?);
+        }
+        let name = format!("{}_{}.dai", ctx.base, sanitize(&sprite.name));
+        out.manifest.push(format!(
+            "{name} : {}×{} points, {fields} champ(s) par ligne, 3 octets par champ (masque, haut, bas), {per_frame} octets par frame",
+            sprite.size.width, sprite.size.height
+        ));
+        out.manifest
+            .extend(frame_index_lines(&frames, |_| per_frame));
+        out.records
+            .push((name.clone(), offsets(frames.iter().map(|_| per_frame))));
+        if first.is_none() {
+            first = Some((name.clone(), fields, sprite.size.height));
+        }
+        out.files.push(OutputFile { name, bytes });
+    }
+    let mut registers = [0, 5, 10, 15];
+    if !layout.sixteen
+        && let Some(sprite) = ctx
+            .sprites
+            .first()
+            .and_then(|r| ctx.project.sprite(*r).ok())
+    {
+        let cc = ColorContext::for_sprite(ctx.mode, ctx.project, sprite);
+        let regs = dai::encode_registers(&cc.codes);
+        for (r, v) in registers.iter_mut().zip(&regs) {
+            *r = *v;
+        }
+        let name = format!("{}.pal", ctx.base);
+        out.manifest.push(format!(
+            "Registres de couleur (premier sprite) : {name}, numéros de couleur {:?} des registres 0 à 3 (octets de contrôle &C0 | n << 4 | couleur).",
+            registers
+        ));
+        out.files.push(OutputFile {
+            name,
+            bytes: registers.to_vec(),
+        });
+    }
+    Ok(DaiData {
+        output: out,
+        first,
+        registers,
+    })
+}
+
+/// Sprites logiciels DAI (modes graphiques 4 et 16 couleurs).
+pub struct DaiLinear;
+
+impl Exporter for DaiLinear {
+    fn id(&self) -> &'static str {
+        "dai-linear"
+    }
+    fn name(&self) -> &'static str {
+        "DAI : sprite logiciel masqué par champs de 8 points (générateur graphique)"
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::EmulatorVerified
+    }
+    fn description(&self) -> &'static str {
+        "Par frame : lignes de haut en bas ; par champ de 8 points, 3 octets : masque (bit 7−k à 1 = point k \
+         transparent), octet haut, octet bas ; écran : haut = (haut AND masque) OR donnée, bas de même. \
+         4 couleurs : point k = bit 7−k, octet haut = bit 1 de l'index de registre, octet bas = bit 0. \
+         16 couleurs : octet haut = motif (1 = avant-plan), octet bas = avant-plan (bits 7–4) et fond \
+         (bits 3–0) ; avant-plan = couleur du premier point du champ ; champ entièrement opaque ou \
+         transparent. Dans la liste d'affichage (adresses décroissantes), octet haut du champ i en \
+         L − 2 − 2i, octet bas en L − 3 − 2i, L = adresse de l'octet de mode de la ligne. Fichier .pal \
+         (4 couleurs) : numéros de couleur des registres 0 à 3. Vérifié dans MAME 0.264 (dai, sprite-verify dai)."
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        machine == "dai" && sprite_hardware::profiles::dai::layout(mode).is_some()
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        Ok(dai_data(ctx)?.output)
+    }
+}
+
+/// Routine 8080 et programme d'exemple DAI.
+pub struct DaiAsm;
+
+impl Exporter for DaiAsm {
+    fn id(&self) -> &'static str {
+        "dai-asm"
+    }
+    fn name(&self) -> &'static str {
+        "DAI : routine 8080 d'affichage masqué (sjasmplus --i8080) + programme d'exemple"
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::EmulatorVerified
+    }
+    fn description(&self) -> &'static str {
+        "dai_draw.asm (propre au mode : constantes DAI_OCTETS_LIGNE et DAI_HAUT) : routines \
+         dai_draw_masked (DE = données dai-linear d'une frame, HL = octet haut du premier champ, B = hauteur, \
+         C = largeur en champs ; détruit AF, BC, DE, HL) et dai_scr_addr (DE = ligne, C = champ → HL ; \
+         détruit AF). CPU Intel 8080. Positionnement au champ près (8 points). exemple.asm → exemple.bin \
+         (binaire brut chargé et lancé en &1000) : liste d'affichage depuis &BFFF (registres, image, \
+         bourrage), première frame affichée ; ne rend pas la main au BASIC. Vérifié dans MAME 0.264 \
+         (dai, sprite-verify dai)."
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        machine == "dai" && sprite_hardware::profiles::dai::layout(mode).is_some()
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        let layout = sprite_hardware::profiles::dai::layout(ctx.mode.id)
+            .ok_or_else(|| FormatError::Unsupported(ctx.mode.id.into()))?;
+        let data = dai_data(ctx)?;
+        let mut out = data.output;
+        let top = crate::asm::dai_image_top(layout.fields);
+        out.files.insert(
+            0,
+            OutputFile {
+                name: "dai_draw.asm".into(),
+                bytes: crate::asm::dai_draw_routine(layout.bytes_per_line(), top).into_bytes(),
+            },
+        );
+        out.manifest.push(format!(
+            "dai_draw.asm : routines dai_draw_masked et dai_scr_addr (DAI_OCTETS_LIGNE = {}, DAI_HAUT = &{top:04X}).",
+            layout.bytes_per_line()
+        ));
+        if let Some((name, fields, h)) = data.first {
+            let frame_len = (3 * fields * h) as usize;
+            if h > 255 {
+                out.manifest.push(format!(
+                    "Pas de programme d'exemple : la routine compte les lignes sur 8 bits (au plus 255) et le sprite en a {h}."
+                ));
+                return Ok(out);
+            }
+            if frame_len > crate::asm::DAI_BIN_FRAME_MAX {
+                out.manifest.push(format!(
+                    "Pas de programme d'exemple : la première frame ({frame_len} octets) ne tient pas dans la banque A avec le programme (au plus {} octets).",
+                    crate::asm::DAI_BIN_FRAME_MAX
+                ));
+                return Ok(out);
+            }
+            let program = crate::asm::dai_example_bin(&crate::asm::DaiExample {
+                data: &name,
+                bin: "exemple.bin",
+                line_fields: layout.fields,
+                lines: layout.lines,
+                mode_byte: layout.mode_byte(),
+                registers: data.registers,
+                fill: (0x00, 0x00),
+                fields: fields as u8,
+                height: h as u8,
+                positions: &[(layout.lines as u16 / 3, (layout.fields / 3) as u8)],
+            });
+            out.files.push(OutputFile {
+                name: "exemple.asm".into(),
+                bytes: program.into_bytes(),
+            });
+            out.manifest.push(format!(
+                "exemple.asm → exemple.bin (sjasmplus --i8080, code pour &1000) : première frame en ligne {}, champ {} ; fond au champ nul.",
+                layout.lines / 3,
+                layout.fields / 3
+            ));
+        }
+        Ok(out)
     }
 }
 
@@ -3857,6 +4054,104 @@ mod tests {
                 e.status_for("cpc-plus", "sw-mode0"),
                 ExportStatus::EmulatorVerified
             );
+        }
+    }
+
+    /// DAI : données relues par le décodeur inverse ; registres en 4 couleurs.
+    #[test]
+    fn dai_roundtrip_and_registers() {
+        for mode in [
+            "sw-352-16",
+            "sw-352-4",
+            "sw-176-16",
+            "sw-176-4",
+            "sw-88-16",
+            "sw-88-4",
+        ] {
+            let sixteen = mode.ends_with("-16");
+            let mut p = project("dai", mode);
+            let (_, m) = find_mode("dai", mode).unwrap();
+            let size = p.sheets[0].sprites[0].size;
+            let f = p.frame_mut(SpriteRef::new(0, 0).anim(0).frame(0)).unwrap();
+            for q in size.rect().points() {
+                // 16 couleurs : 2 couleurs par champ (qui dépendent du champ
+                // et de la ligne), un champ sur trois transparent.
+                let field = q.x / 8;
+                let v = if sixteen {
+                    let (a, b) = ((field + q.y) as u32 % 16, (field * 3 + 1) as u32 % 16);
+                    if (q.x + q.y) % 3 == 0 { a } else { b }
+                } else {
+                    ((q.x + 2 * q.y) as u32) % 4
+                };
+                f.paint(q, Ink::Color(v), Transparency::Mask);
+                let hole = if sixteen {
+                    (field + q.y) % 3 == 0
+                } else {
+                    (q.x + q.y) % 5 == 0
+                };
+                if hole {
+                    f.paint(q, Ink::Erase, Transparency::Mask);
+                }
+            }
+            let files = run_export(&p, "dai-linear", &ExportScope::Project)
+                .unwrap_or_else(|e| panic!("{mode} : {e}"));
+            let data = files.iter().find(|f| f.name.ends_with(".dai")).unwrap();
+            let per_frame = (size.width / 8 * size.height * 3) as usize;
+            let decoded =
+                dai::decode_frame(&data.bytes[..per_frame], size.width, size.height, sixteen)
+                    .unwrap();
+            let frame = p.frame(SpriteRef::new(0, 0).anim(0).frame(0)).unwrap();
+            for (i, q) in size.rect().points().enumerate() {
+                let want = frame
+                    .is_opaque(q, m.transparency)
+                    .then(|| frame.pixels.get(q).unwrap());
+                assert_eq!(decoded[i], want, "{mode} {q:?}");
+            }
+            let pal = files.iter().find(|f| f.name.ends_with(".pal"));
+            assert_eq!(pal.is_some(), !sixteen, "{mode}");
+            if let Some(pal) = pal {
+                assert_eq!(pal.bytes, vec![0, 5, 10, 15], "COLORG par défaut");
+            }
+        }
+    }
+
+    /// Programmes d'exemple DAI : 8080 strict (sjasmplus --i8080).
+    #[test]
+    fn dai_examples_assemble_as_8080() {
+        if std::process::Command::new("sjasmplus")
+            .arg("--version")
+            .output()
+            .is_err()
+        {
+            eprintln!("sjasmplus absent : assemblage non vérifié");
+            return;
+        }
+        for mode in [
+            "sw-352-16",
+            "sw-352-4",
+            "sw-176-16",
+            "sw-176-4",
+            "sw-88-16",
+            "sw-88-4",
+        ] {
+            let p = project("dai", mode);
+            let files = run_export(&p, "dai-asm", &ExportScope::Project).unwrap();
+            let dir = std::env::temp_dir().join(format!("ex-dai-{mode}-{}", std::process::id()));
+            write_outputs(&dir, &files).unwrap();
+            let r = std::process::Command::new("sjasmplus")
+                .args(["--i8080", "--nologo", "exemple.asm"])
+                .current_dir(&dir)
+                .output()
+                .unwrap();
+            assert!(
+                r.status.success(),
+                "{mode}: {}",
+                String::from_utf8_lossy(&r.stdout)
+            );
+            let bin = std::fs::read(dir.join("exemple.bin")).unwrap();
+            assert_eq!(bin[0], 0xF3, "{mode} : DI en tête");
+            assert!(0x1000 + bin.len() <= 0x4000, "{mode} : banque A");
+            std::fs::remove_dir_all(&dir).unwrap();
         }
     }
 

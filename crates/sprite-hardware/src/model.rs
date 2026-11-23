@@ -417,6 +417,14 @@ pub enum Constraint {
     /// être entièrement opaque ou entièrement transparent (un masque partiel
     /// mélangerait la chrominance du sprite et celle de l'écran).
     YjkGroups,
+    /// Chaque bloc `block` est **entièrement opaque ou entièrement
+    /// transparent** (ex. champs 8×1 du DAI en 16 couleurs : la routine
+    /// écrit le champ entier, avant-plan et fond, ou le saute ; un masque
+    /// partiel mélangerait les couleurs du champ et celles du décor).
+    UniformBlockMask {
+        /// Taille du bloc.
+        block: Size,
+    },
     /// Au plus `max` couleurs opaques par **ligne du sprite** (ex. sprites
     /// MSX2 en mode 2 : une couleur par ligne, table de couleurs des
     /// sprites). Contrainte propre au sprite, pas aux blocs de l'écran : deux
@@ -512,6 +520,7 @@ impl ModeProfile {
                 Some(*block)
             }
             Constraint::YjkGroups => Some(Size::new(4, 1)),
+            Constraint::UniformBlockMask { block } => Some(*block),
             Constraint::ColorsPerSpriteLine { .. } => None,
         })
     }

@@ -1,0 +1,226 @@
+//! DAI Personal Computer (Indata) — sprites logiciels dans les modes
+//! graphiques du générateur graphique programmable.
+//!
+//! Règles (référence `dai-pgg`, voir `docs/hardware/verification.md`) :
+//!
+//! - l'écran est une **liste d'affichage** en RAM, lue à adresses
+//!   décroissantes depuis `&BFFF` (configuration 48 Ko) : chaque ligne
+//!   commence par un octet de mode (bits 7–6 : 00 graphique 4 couleurs, 10
+//!   graphique 16 couleurs ; bits 5–4 : 00 = 88, 01 = 176, 10 = 352 points ;
+//!   bits 3–0 : répétition, la ligne dure 2 × (r + 1) balayages) et un octet
+//!   de contrôle de couleur, puis un champ de 2 octets par groupe de
+//!   8 points ;
+//! - les profils retiennent 260, 130 ou 65 lignes de 352, 176 ou 88 points
+//!   (r = 0, 1, 3 : pixels carrés, 520 balayages) ;
+//! - **16 couleurs** : par champ de 8 points, un octet de motif (bit 7 =
+//!   gauche, 1 = avant-plan) et un octet de couleurs (bits 7–4 avant-plan,
+//!   bits 3–0 fond) : au plus **2 couleurs par champ 8×1** ;
+//! - **4 couleurs** : 2 bits par point (octet haut = bit 1, octet bas =
+//!   bit 0), index d'un des 4 registres de couleur ; les registres sont
+//!   chargés par les octets de contrôle de couleur (un registre par ligne) :
+//!   une palette de 4 parmi 16 pour l'écran ;
+//! - palette fixe de 16 couleurs ; les valeurs RVB d'affichage sont celles
+//!   de MAME (`dai_v.cpp`), approximation d'un signal vidéo analogique.
+//!
+//! Non géré : modes caractères, 528 points (pixels 2:3, bords rognés), lignes
+//! « couleur unitaire », changement de registre en cours d'écran, règle
+//! d'extension du fond en 16 couleurs (évitée par l'encodeur : l'avant-plan
+//! est toujours la couleur du premier point du champ).
+
+use crate::model::*;
+use sprite_core::{Rgba8, Size, Transparency};
+
+const fn c(code: u32, name: &'static str, r: u8, g: u8, b: u8) -> PaletteColor {
+    PaletteColor {
+        code,
+        name,
+        rgb: Rgba8::rgb(r, g, b),
+    }
+}
+
+/// Palette physique : les 16 couleurs du DAI (noms du PCRM ch. 3, valeurs RVB
+/// de MAME `dai_v.cpp`, `s_palette`).
+pub const PALETTE: &[PaletteColor] = &[
+    c(0, "noir", 0x00, 0x00, 0x00),
+    c(1, "bleu foncé", 0x00, 0x00, 0x8B),
+    c(2, "rouge pourpre", 0xB1, 0x00, 0x95),
+    c(3, "rouge", 0xFF, 0x00, 0x00),
+    c(4, "brun pourpre", 0x75, 0x2E, 0x50),
+    c(5, "vert émeraude", 0x00, 0xB2, 0x38),
+    c(6, "brun kaki", 0x98, 0x62, 0x00),
+    c(7, "brun moutarde", 0xAE, 0x7A, 0x00),
+    c(8, "gris", 0x89, 0x89, 0x89),
+    c(9, "bleu moyen", 0xA1, 0x6F, 0xFF),
+    c(10, "orange", 0xFF, 0xA5, 0x00),
+    c(11, "rose", 0xFF, 0x99, 0xFF),
+    c(12, "bleu clair", 0x9E, 0xF4, 0xFF),
+    c(13, "vert clair", 0xB3, 0xFF, 0xBB),
+    c(14, "jaune clair", 0xFF, 0xFF, 0x28),
+    c(15, "blanc", 0xFF, 0xFF, 0xFF),
+];
+
+const IDENTITY16: [u32; 16] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
+
+/// Contraintes du mode 16 couleurs : 2 couleurs par champ 8×1, champ
+/// entièrement opaque ou transparent.
+const FIELDS: &[Constraint] = &[
+    Constraint::ColorsPerBlock {
+        block: Size::new(8, 1),
+        max: 2,
+    },
+    Constraint::UniformBlockMask {
+        block: Size::new(8, 1),
+    },
+];
+
+/// Mode graphique : `width` = 352, 176 ou 88 points, 16 ou 4 couleurs.
+const fn mode(id: &'static str, name: &'static str, width: u32, sixteen: bool) -> ModeProfile {
+    let height = width * 260 / 352;
+    ModeProfile {
+        id,
+        name,
+        kind: SpriteKind::Software,
+        screen: Some(Size::new(width, height)),
+        pixel_aspect: PixelAspect::SQUARE,
+        color: ColorModel::Indexed {
+            physical: PhysicalPalette::Fixed(PALETTE),
+            max_entries: if sixteen { 16 } else { 4 },
+            rule: if sixteen {
+                PaletteRule::Fixed(&IDENTITY16)
+            } else {
+                PaletteRule::Free
+            },
+        },
+        transparency: Transparency::Mask,
+        size_rule: SizeRule::Aligned {
+            width_multiple: 8,
+            max: Size::new(width, height),
+        },
+        default_size: Size::new(16, 16),
+        grid: Size::new(8, 4),
+        constraints: if sixteen { FIELDS } else { &[] },
+        limits: None,
+        default_palette: if sixteen {
+            &IDENTITY16
+        } else {
+            // Couleurs de COLORG par défaut du BASIC (PCRM ch. 6).
+            &[0, 5, 10, 15]
+        },
+        support: SupportLevel::NativeExport,
+        notes: if sixteen {
+            "Champs de 8×1 points : 2 couleurs (avant-plan, fond) parmi 16, masque par champ entier."
+        } else {
+            "2 bits par point : 4 registres de couleur parmi 16 pour l'écran ; masque au point près."
+        },
+        references: &["dai-pgg"],
+    }
+}
+
+/// Modes du DAI.
+pub const MODES: &[ModeProfile] = &[
+    mode(
+        "sw-352-16",
+        "Logiciel, 352×260 en 16 couleurs (2 par champ 8×1)",
+        352,
+        true,
+    ),
+    mode(
+        "sw-352-4",
+        "Logiciel, 352×260 en 4 couleurs parmi 16",
+        352,
+        false,
+    ),
+    mode(
+        "sw-176-16",
+        "Logiciel, 176×130 en 16 couleurs (2 par champ 8×1)",
+        176,
+        true,
+    ),
+    mode(
+        "sw-176-4",
+        "Logiciel, 176×130 en 4 couleurs parmi 16",
+        176,
+        false,
+    ),
+    mode(
+        "sw-88-16",
+        "Logiciel, 88×65 en 16 couleurs (2 par champ 8×1)",
+        88,
+        true,
+    ),
+    mode(
+        "sw-88-4",
+        "Logiciel, 88×65 en 4 couleurs parmi 16",
+        88,
+        false,
+    ),
+];
+
+/// Géométrie d'un mode dans la liste d'affichage.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DaiLayout {
+    /// Champs de 8 points par ligne (44, 22, 11).
+    pub fields: u32,
+    /// Lignes de la liste d'affichage (260, 130, 65).
+    pub lines: u32,
+    /// Répétition r (0, 1, 3) : la ligne dure 2 × (r + 1) balayages.
+    pub repeat: u8,
+    /// Mode 16 couleurs (sinon 4 couleurs).
+    pub sixteen: bool,
+}
+
+impl DaiLayout {
+    /// Octets d'une ligne : octet de mode, octet de couleur, 2 par champ.
+    pub fn bytes_per_line(self) -> u32 {
+        2 + 2 * self.fields
+    }
+
+    /// Octet de mode d'une ligne de l'image (bits 7–6 mode graphique, 5–4
+    /// résolution, 3–0 répétition).
+    pub fn mode_byte(self) -> u8 {
+        let res = match self.fields {
+            11 => 0,
+            22 => 1,
+            _ => 2,
+        };
+        (if self.sixteen { 0x80 } else { 0 }) | res << 4 | self.repeat
+    }
+}
+
+/// Géométrie d'un mode, `None` hors des modes du DAI.
+pub fn layout(mode_id: &str) -> Option<DaiLayout> {
+    let (fields, lines, repeat) = match mode_id {
+        "sw-352-16" | "sw-352-4" => (44, 260, 0),
+        "sw-176-16" | "sw-176-4" => (22, 130, 1),
+        "sw-88-16" | "sw-88-4" => (11, 65, 3),
+        _ => return None,
+    };
+    Some(DaiLayout {
+        fields,
+        lines,
+        repeat,
+        sixteen: mode_id.ends_with("-16"),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn layouts() {
+        // Octets par ligne du PCRM / DAInamic : 24, 46, 90.
+        let l = layout("sw-352-16").unwrap();
+        assert_eq!((l.bytes_per_line(), l.mode_byte()), (90, 0xA0));
+        let l = layout("sw-176-4").unwrap();
+        assert_eq!((l.bytes_per_line(), l.mode_byte()), (46, 0x11));
+        let l = layout("sw-88-16").unwrap();
+        assert_eq!((l.bytes_per_line(), l.mode_byte()), (24, 0x83));
+        // 520 balayages d'image dans chaque résolution.
+        for m in MODES {
+            let l = layout(m.id).unwrap();
+            assert_eq!(l.lines * 2 * (u32::from(l.repeat) + 1), 520, "{}", m.id);
+            assert_eq!(m.screen.unwrap().height, l.lines);
+        }
+    }
+}

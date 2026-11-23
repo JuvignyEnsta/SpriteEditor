@@ -112,6 +112,13 @@ Amiga AGA [amiga-aga] — export natif testé
     hw-sprite-attached-32 Sprites attachés 32 pixels (FMODE $4), 15 couleurs + transparent export natif testé
     hw-sprite-attached-64 Sprites attachés 64 pixels (FMODE $C), 15 couleurs + transparent export natif testé
     sw-lores256      Logiciel, basse résolution (320×256, 8 bitplans, 256 couleurs parmi 16,7 millions) export natif testé
+DAI Imagination Machine [dai] — export natif testé
+    sw-352-16        Logiciel, 352×260 en 16 couleurs (2 par champ 8×1)      export natif testé
+    sw-352-4         Logiciel, 352×260 en 4 couleurs parmi 16                export natif testé
+    sw-176-16        Logiciel, 176×130 en 16 couleurs (2 par champ 8×1)      export natif testé
+    sw-176-4         Logiciel, 176×130 en 4 couleurs parmi 16                export natif testé
+    sw-88-16         Logiciel, 88×65 en 16 couleurs (2 par champ 8×1)        export natif testé
+    sw-88-4          Logiciel, 88×65 en 4 couleurs parmi 16                  export natif testé
 Enterprise 64/128 [enterprise] — export natif testé
     sw-pixel2        Logiciel, PIXEL 2 couleurs (640×256)                    export natif testé
     sw-pixel4        Logiciel, PIXEL 4 couleurs (320×256)                    export natif testé
@@ -172,6 +179,8 @@ msx2-bitmap    MSX2 : sprite logiciel masqué en mode bitmap (SCREEN 5 à 8) et 
 msx2-bitmap-asm MSX2 : routine Z80 d'affichage masqué en mode bitmap (sjasmplus) + cartouche d'exemple validé par émulateur
 ep-linear      Enterprise : sprite logiciel masqué en mode PIXEL (Nick) et palette de LPT validé par émulateur
 ep-asm         Enterprise : routine Z80 d'affichage masqué (sjasmplus) + programme d'exemple EXOS (type 5) validé par émulateur
+dai-linear     DAI : sprite logiciel masqué par champs de 8 points (générateur graphique) validé par émulateur
+dai-asm        DAI : routine 8080 d'affichage masqué (sjasmplus --i8080) + programme d'exemple validé par émulateur
 cpcplus-asic   CPC Plus : sprites ASIC (256 octets) et palette des sprites  validé par émulateur
 cpcplus-cpr    CPC Plus : cartouche d'exemple (.cpr, sjasmplus) affichant le sprite ASIC 0 validé par émulateur
 amiga-sprite   Amiga OCS : structures de sprites DMA (mots de contrôle + données) validé par émulateur
@@ -247,6 +256,31 @@ ep-asm         Enterprise : routine Z80 d'affichage masqué (sjasmplus) + progra
 code-c         Code C/C++ : données natives + fonction d'accès (en-tête .h) validé par tests (vecteurs)
 code-rust      Code Rust : données natives + fonction d'accès (module .rs)  validé par tests (vecteurs)
 code-python    Code Python : données natives + fonction d'accès (module .py) validé par tests (vecteurs)
+\end{lstlisting}
+
+Le DAI a de même ses deux exporteurs, \id{dai-linear} et \id{dai-asm},
+communs à ses six modes graphiques (section~\ref{sec:sauv-dai}). Sortie
+réelle pour un projet en 352 points et 16 couleurs :
+\begin{lstlisting}
+$ sprite-cli new --machine dai --mode sw-352-16 --name balle d16.rsprite
+projet créé : d16.rsprite
+$ sprite-cli exporters d16.rsprite
+png-atlas      Planche PNG + métadonnées TXT/JSON                           générique
+dai-linear     DAI : sprite logiciel masqué par champs de 8 points (générateur graphique) validé par émulateur
+dai-asm        DAI : routine 8080 d'affichage masqué (sjasmplus --i8080) + programme d'exemple validé par émulateur
+code-c         Code C/C++ : données natives + fonction d'accès (en-tête .h) validé par tests (vecteurs)
+code-rust      Code Rust : données natives + fonction d'accès (module .rs)  validé par tests (vecteurs)
+code-python    Code Python : données natives + fonction d'accès (module .py) validé par tests (vecteurs)
+\end{lstlisting}
+\lstinline{sprite-cli profiles --all} ajoute sous le DAI ses deux modes
+encore prévus :
+\begin{lstlisting}
+DAI Imagination Machine [dai] — export natif testé
+    sw-352-16        Logiciel, 352×260 en 16 couleurs (2 par champ 8×1)      export natif testé
+    …
+    sw-88-4          Logiciel, 88×65 en 4 couleurs parmi 16                  export natif testé
+    (prévu)          528 points, modes caractères
+    (prévu)          4 couleurs avec changement de registre par ligne
 \end{lstlisting}
 
 \section{Créer et inspecter un projet}
@@ -387,7 +421,8 @@ converti, puis enregistre le résultat (même si des erreurs subsistent).
 \lstinline{--repair} correspond à la case \ui{Réparer automatiquement les
 contraintes de bloc} ; il applique la même réparation que le bouton
 \ui{Réparer la frame…} à toutes les frames, y compris pour les groupes YJK
-du MSX2+ (chapitre~\ref{chap:tuto-jalon5}). Convertir un projet vers \emph{son propre} mode avec
+du MSX2+ (chapitre~\ref{chap:tuto-jalon5}) et les champs de 8 points du DAI
+en 16 couleurs (section~\ref{sec:conv-dai}). Convertir un projet vers \emph{son propre} mode avec
 \lstinline{--repair} répare toutes ses frames :
 \begin{lstlisting}
 $ sprite-cli convert perso-zx.rsprite --machine zx-spectrum --mode sw-attr8x8 --repair perso-repare.rsprite

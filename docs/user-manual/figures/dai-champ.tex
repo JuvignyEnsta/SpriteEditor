@@ -1,0 +1,140 @@
+% DAI Personal Computer : une ligne de la liste d'affichage du générateur
+% graphique programmable et le codage d'un champ de 8 points en 16 et en
+% 4 couleurs, avec les 3 octets (masque, haut, bas) du format dai-linear
+% (crates/sprite-hardware/src/profiles/dai.rs,
+%  crates/sprite-formats/src/native/dai.rs, référence [dai-pgg]).
+%
+% Valeurs RÉELLES : vecteurs du test native::dai::tests::reference_vectors :
+%   16 c. : couleurs 3, 3, 9, 3, 9, 9, 9, 3      -> 00 D1 39
+%   4 c.  : index 0, 1, 2, 3, transparent, 3, 2, 1 -> 08 36 55
+% Octets par ligne et octet de mode : profiles::dai::tests::layouts
+% (sw-352-16 : 90 octets, &A0 ; sw-176-4 : 46, &11 ; sw-88-16 : 24, &83).
+% Couleurs d'affichage : palette du profil (valeurs RVB de MAME) ;
+% registres 0-3 = palette initiale du mode 4 couleurs (0, 5, 10, 15).
+\begin{tikzpicture}[font=\footnotesize\sffamily,x=1cm,y=1cm]
+  \definecolor{dai0}{RGB}{0,0,0}
+  \definecolor{dai3}{RGB}{255,0,0}
+  \definecolor{dai5}{RGB}{0,178,56}
+  \definecolor{dai9}{RGB}{161,111,255}
+  \definecolor{dai10}{RGB}{255,165,0}
+  \definecolor{dai15}{RGB}{255,255,255}
+  \colorlet{transp}{gray!12}
+  % Case d'octet de la liste d'affichage : #1 x, #2 texte, #3 adresse, #4 couleur.
+  \newcommand{\caseliste}[4]{%
+    \node[draw,fill=#4,minimum width=1.9cm,minimum height=0.8cm,align=center,
+          inner sep=1pt,font=\scriptsize\sffamily] at (#1,10) {#2};
+    \node[font=\scriptsize\ttfamily] at (#1,9.38) {#3};
+  }
+  % Point d'un champ : #1 x, #2 y, #3 couleur, #4 texte, #5 couleur du texte.
+  \newcommand{\point}[5]{%
+    \fill[#3] (#1,#2) rectangle ++(0.9,0.8);
+    \draw[gray] (#1,#2) rectangle ++(0.9,0.8);
+    \node[text=#5,font=\scriptsize\sffamily] at (#1+0.45,#2+0.4) {#4};
+  }
+  \newcommand{\pointtransp}[2]{%
+    \fill[transp] (#1,#2) rectangle ++(0.9,0.8);
+    \fill[gray!40] (#1,#2) rectangle ++(0.45,0.4);
+    \fill[gray!40] (#1+0.45,#2+0.4) rectangle ++(0.45,0.4);
+    \draw[gray] (#1,#2) rectangle ++(0.9,0.8);
+  }
+  % Rangée de 8 bits : #1 y, #2 libellé, #3 bits, #4 valeur, #5 couleur.
+  \newcommand{\rangee}[5]{%
+    \node[anchor=east] at (-0.15,#1+0.25) {#2};
+    \foreach \b [count=\i from 0] in {#3} {
+      \ifnum\b=1 \fill[#5] (0.9*\i,#1) rectangle ++(0.9,0.5); \fi
+      \draw[gray] (0.9*\i,#1) rectangle ++(0.9,0.5);
+      \node[font=\scriptsize\ttfamily] at (0.9*\i+0.45,#1+0.25) {\b};
+    }
+    \node[anchor=west,font=\ttfamily] at (7.35,#1+0.25) {#4};
+  }
+  % Triplet dai-linear : #1 x, #2 y, #3 masque, #4 haut, #5 bas.
+  \newcommand{\triplet}[5]{%
+    \node[draw,fill=blue!10,minimum width=0.8cm,minimum height=0.5cm,
+          font=\scriptsize\ttfamily] at (#1,#2) {#3};
+    \node[draw,fill=orange!15,minimum width=0.8cm,minimum height=0.5cm,
+          font=\scriptsize\ttfamily] at (#1+0.8,#2) {#4};
+    \node[draw,fill=green!15,minimum width=0.8cm,minimum height=0.5cm,
+          font=\scriptsize\ttfamily] at (#1+1.6,#2) {#5};
+  }
+
+  % --- Une ligne de la liste d'affichage ---------------------------------------
+  \node[anchor=west,font=\small\sffamily\bfseries] at (-1.6,11.0)
+    {Une ligne de la liste d'affichage (lue à adresses décroissantes depuis \texttt{\&BFFF})};
+  \caseliste{-0.5}{octet\\de mode}{L}{gray!20}
+  \caseliste{1.5}{contrôle\\de couleur}{L$-$1}{gray!20}
+  \caseliste{3.5}{champ 0\\octet haut}{L$-$2}{orange!15}
+  \caseliste{5.5}{champ 0\\octet bas}{L$-$3}{green!15}
+  \caseliste{7.5}{champ 1\\octet haut}{L$-$4}{orange!15}
+  \caseliste{9.5}{champ 1\\octet bas}{L$-$5}{green!15}
+  \node at (11.1,10) {\ldots};
+  \caseliste{12.7}{champ $F{-}1$\\octet bas}{L$-$1$-$2$F$}{green!15}
+  \draw[-{Latex},thick] (-1.45,8.95) -- (13.65,8.95)
+    node[pos=0.5,below,font=\scriptsize\sffamily]
+    {ligne suivante en L $-$ (2 + 2$F$) ; $F$ = 44, 22 ou 11 champs de 8 points : 90, 46 ou 24 octets par ligne};
+  \node[anchor=north west,align=left,font=\scriptsize\sffamily,text width=16.0cm,inner sep=0pt] at (-1.6,8.5)
+    {Octet de mode : bits 7--6 = type (\texttt{10} graphique 16 couleurs, \texttt{00} graphique 4 couleurs),
+     bits 5--4 = résolution (\texttt{00} 88, \texttt{01} 176, \texttt{10} 352 points),
+     bits 3--0 = $r$ (ligne de 2($r$+1) balayages).
+     Écrans retenus : \texttt{\&A0}/\texttt{\&20} (352 points, 260 lignes),
+     \texttt{\&91}/\texttt{\&11} (176 points, 130 lignes), \texttt{\&83}/\texttt{\&03}
+     (88 points, 65 lignes) en 16/4 couleurs.
+     Contrôle de couleur : charge \emph{un} des 4 registres.};
+
+  % --- 16 couleurs ----------------------------------------------------------------
+  \node[anchor=west,font=\small\sffamily\bfseries] at (-1.6,6.75)
+    {16 couleurs : un champ de 8 points, au plus 2 couleurs};
+  \foreach \c [count=\i from 0] in {3,3,9,3,9,9,9,3} {
+    \ifnum\c=3 \point{0.9*\i}{5.6}{dai3}{3}{white}\else\point{0.9*\i}{5.6}{dai9}{9}{black}\fi
+  }
+  \node[anchor=east,align=right] at (-0.15,6.0) {couleurs\\(n°)};
+  \rangee{4.7}{octet haut (motif)}{1,1,0,1,0,0,0,1}{\&D1}{orange!30}
+  \node[anchor=east] at (-0.15,4.05) {octet bas};
+  \node[draw,fill=dai3,text=white,minimum width=3.6cm,text width=3.4cm,align=center,
+        minimum height=0.5cm,inner sep=1pt,anchor=west,font=\scriptsize\sffamily]
+        at (0,4.05) {7--4 : avant-plan = 3};
+  \node[draw,fill=dai9,minimum width=3.6cm,text width=3.4cm,align=center,
+        minimum height=0.5cm,inner sep=1pt,anchor=west,font=\scriptsize\sffamily]
+        at (3.6,4.05) {3--0 : fond = 9};
+  \node[anchor=west,font=\ttfamily] at (7.35,4.05) {\&39};
+  \node[anchor=west,align=left,font=\scriptsize\sffamily] at (8.6,5.55)
+    {Motif : bit 7 = point de gauche ; 1 = avant-plan.\\
+     L'export met toujours en avant-plan la couleur\\
+     du \textbf{premier} point du champ (ici le rouge).\\
+     Champ entièrement opaque ou entièrement\\
+     transparent (\texttt{FF 00 00}) : masque par champ.};
+  \node[anchor=west] at (8.6,4.45) {\id{dai-linear} :};
+  \triplet{11.0}{4.45}{00}{D1}{39}
+
+  % --- 4 couleurs ------------------------------------------------------------------
+  \node[anchor=west,font=\small\sffamily\bfseries] at (-1.6,3.05)
+    {4 couleurs : 2 bits par point, index d'un registre de couleur};
+  \point{0}{1.8}{dai0}{0}{white}
+  \point{0.9}{1.8}{dai5}{1}{black}
+  \point{1.8}{1.8}{dai10}{2}{black}
+  \point{2.7}{1.8}{dai15}{3}{black}
+  \pointtransp{3.6}{1.8}
+  \point{4.5}{1.8}{dai15}{3}{black}
+  \point{5.4}{1.8}{dai10}{2}{black}
+  \point{6.3}{1.8}{dai5}{1}{black}
+  \node[anchor=east,align=right] at (-0.15,2.2) {index\\(registre)};
+  \rangee{0.9}{octet haut (bit 1)}{0,0,1,1,0,1,1,0}{\&36}{orange!30}
+  \rangee{0.25}{octet bas (bit 0)}{0,1,0,1,0,1,0,1}{\&55}{green!30}
+  \rangee{-0.4}{masque}{0,0,0,0,1,0,0,0}{\&08}{blue!20}
+  \node[anchor=west,align=left,font=\scriptsize\sffamily] at (8.6,1.95)
+    {Registres de la palette initiale :\\
+     0 = noir, 1 = vert émeraude, 2 = orange, 3 = blanc\\
+     (couleurs 0, 5, 10, 15, celles de COLORG du BASIC).\\
+     Masque au point près ; un point transparent\\
+     a des bits de donnée nuls.};
+  \node[anchor=west] at (8.6,0.55) {\id{dai-linear} :};
+  \triplet{11.0}{0.55}{08}{36}{55}
+
+  % --- Légende ---------------------------------------------------------------------
+  \node[draw,rounded corners,align=left,anchor=north west,text width=15.2cm]
+    at (-1.6,-0.95) {Fichier \fichier{.dai} : pour chaque champ couvert par le sprite,
+      3 octets : \textcolor{blue!60!black}{masque} (bit $7-k$ à 1 = point $k$
+      transparent), \textcolor{orange!60!black}{octet haut},
+      \textcolor{green!45!black}{octet bas}.\\
+      Affichage : \texttt{haut = (haut AND masque) OR donnée haute}, puis de même
+      pour l'octet bas (adresse $-$1) ; champ suivant à $-$2.};
+\end{tikzpicture}

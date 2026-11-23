@@ -37,14 +37,14 @@ crates/
                         profiles/{mod,pc,vga,spectrum,c64,cpc,msx1,ti99,
                                   msx2,msx2plus,cpcplus,amiga,sam,atari,
                                   next,thomson,oric,archimedes,enterprise,
-                                  planned}.rs
+                                  dai,planned}.rs
   sprite-render/src/    lib.rs
   sprite-formats/src/   lib.rs error.rs project_file.rs png_io.rs atlas.rs
                         import.rs export.rs matrix.rs codegen.rs asm.rs
                         native/{mod,spectrum,c64,cpc,msx1,pc,vga,msx2,
                                 msx2_bitmap,msx2plus,cpcplus,amiga,
                                 amiga_planar,sam,atari,next,thomson,oric,
-                                archimedes,enterprise}.rs
+                                archimedes,enterprise,dai}.rs
   sprite-formats/tests/ workflow.rs
   sprite-cli/src/       main.rs
   sprite-app/src/       main.rs app.rs document.rs canvas.rs panels.rs
@@ -54,6 +54,7 @@ crates/
                         cpcplus.rs msx.rs msxemu.rs msx2_sw.rs msx2plus.rs sam.rs
                         amiga.rs aga.rs amiga_sw.rs atari.rs next.rs
                         oric.rs thomson.rs vga.rs archimedes.rs enterprise.rs
+                        dai.rs
 docs/
   developer/            architecture-decisions.md
   requirements/         traceability.md
@@ -91,6 +92,11 @@ docs/
     couleurs des sprites pairs/impairs (ESPRM, OSPRM), largeur des sprites
     (bits 3--2 : 16, 32, 64~pixels), bit de \code{BPLCON3} choisissant les
     4~bits forts ou faibles d'une écriture de couleur 24~bits.
+  \item[Champ (DAI)] groupe de 8~points d'une ligne de la liste d'affichage
+    du DAI, codé sur 2~octets (haut, bas) ; en 16~couleurs, motif et paire
+    avant-plan/fond, d'où au plus deux couleurs et un masque entier par champ
+    (\code{ColorsPerBlock} et \code{UniformBlockMask} 8×1, code
+    \code{block.mask}).
   \item[Color clash] artefact dû au partage des couleurs d'un bloc ; détecté
     par \code{spectrum.attr.colors} / \code{block.colors}.
   \item[CLUT] table de correspondance des couleurs (\emph{colour look-up
@@ -113,6 +119,10 @@ docs/
     et lancée en \hex{\&0100} (\code{ep\_example\_com}).
   \item[Exporteur natif] exporteur de statut autre que \code{Generic}, refusé
     sur un projet non conforme.
+  \item[Extension du fond (DAI)] règle documentée du mode 16~couleurs : le
+    fond du champ précédent se prolonge jusqu'au premier point d'avant-plan
+    du champ ; non émulée par MAME, rendue sans effet par l'encodeur
+    (avant-plan = couleur du premier point).
   \item[FIXBIAS] registre de 5~bits de Nick (port \hex{\&80}) : en
     16~couleurs, les couleurs 8 à~15 valent $8 \times \mathit{FIXBIAS} +
     (n - 8)$ en octets de couleur, bloc commun à tout l'écran
@@ -127,6 +137,11 @@ docs/
     ordre et produit un fichier \code{.iff} par frame.
   \item[Identifiant stable] \code{Sprite::id}, qui ne change pas quand on
     ajoute ou supprime d'autres sprites ; référencé par les placements.
+  \item[Liste d'affichage (DAI)] description de l'écran en RAM, lue par le
+    générateur graphique à adresses décroissantes depuis \hex{\&BFFF} :
+    par ligne, octet de mode, octet de contrôle de couleur (un registre
+    chargé au plus) et un champ de 2~octets par groupe de 8~points ;
+    construite par le programme d'exemple (\code{dai\_example\_bin}).
   \item[LPT] table de paramètres de lignes de Nick : blocs de 16~octets
     (nombre de lignes, octet de mode, marges, adresses, COL0--COL7) qui
     décrivent l'écran bande par bande ; adresse donnée par les ports
@@ -180,8 +195,9 @@ docs/
   \item[Xephyr] serveur X imbriqué, affiché dans une fenêtre ; d'abord
     utilisé pour piloter dcmoto à la souris, il héberge depuis la fin du
     jalon~4 tous les émulateurs à fenêtre de \crate{sprite-verify}
-    (\code{capture::display}, \code{SPRITE\_VERIFY\_DISPLAY}) ; la cible
-    \code{enterprise} (MAME, \code{-video none}) n'en a pas besoin.
+    (\code{capture::display}, \code{SPRITE\_VERIFY\_DISPLAY}) ; les cibles
+    \code{dai} et \code{enterprise} (MAME, \code{-video none}) n'en ont pas
+    besoin.
   \item[YJK] codage de couleur du V9958 (MSX2+, SCREEN~12) : par groupe de
     4~pixels, une luminance Y par pixel et une chrominance (J, K) commune ;
     19\,268 couleurs distinctes (module \code{sprite\_hardware::yjk}).

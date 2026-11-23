@@ -1,8 +1,8 @@
 % Éléments publics ajoutés au jalon 5 dans le modèle et le moteur de profils
 % (crates/sprite-hardware/src/{model,validate,repair,yjk,catalog}.rs,
-% profiles/{vga,thomson,atari,sam,archimedes,msx2plus,amiga,cpcplus,msx2,enterprise}.rs)
+% profiles/{vga,thomson,atari,sam,archimedes,msx2plus,amiga,cpcplus,msx2,enterprise,dai}.rs)
 % et leurs liens avec sprite-formats (native/msx2plus.rs, native/enterprise.rs,
-% export.rs).
+% native/dai.rs, asm.rs, export.rs).
 % Les noms sont ceux du code ; « privé » signale une fonction non publique.
 \begin{tikzpicture}
   % --- Ligne 1 : modèle, validation, module yjk ----------------------------------
@@ -12,16 +12,18 @@
     SpectrumAttributes\\
     \textbf{BrightHalves \{ block : Size \}}\quad{\tiny// jalon 5, SAM}\\
     \textbf{YjkGroups}\quad{\tiny// jalon 5, MSX2+}\\
+    \textbf{UniformBlockMask \{ block \}}\quad{\tiny// jalon 5, DAI}\\
     ColorsPerSpriteLine \{ max \}\\[2pt]
-    {\tiny ModeProfile::attribute\_block() :}\\
-    {\tiny BrightHalves → block, YjkGroups → 4×1}\\
-    {\tiny screen\_constraint() les retient toutes deux}};
+    {\tiny attribute\_block() : BrightHalves, UniformBlockMask → block,}\\
+    {\tiny \hspace*{1em}YjkGroups → 4×1 ; screen\_constraint() : la 1\textsuperscript{re}}\\
+    {\tiny \hspace*{1em}hors ColorsPerSpriteLine (DAI 16 c. : ColorsPerBlock)}};
   \node[umlenum, text width=5.3cm, anchor=north west] (prob) at (6.6,0) {%
     {\tiny«enum», Copy, Eq}\\\textbf{validate::BlockProblem}\nodepart{second}%
     TooManyColors \{ max \}\\
     BrightMix\quad{\tiny// Spectrum ou SAM}\\
     \textbf{YjkPartialMask}\quad{\tiny// yjk.group.mask}\\
-    \textbf{YjkColors}\quad{\tiny// yjk.group.colors}\\[2pt]
+    \textbf{YjkColors}\quad{\tiny// yjk.group.colors}\\
+    \textbf{PartialMask}\quad{\tiny// block.mask (UniformBlockMask)}\\[2pt]
     {\tiny porté par BlockIssue \{ code, rect,}\\
     {\tiny \hspace*{1em}problem, usage \}}};
   \umlclass[text width=5.2cm, anchor=north west, at={(12.5,0)}]{grp}{yjk::Group}{%
@@ -35,13 +37,13 @@
     decode([u8; 4]) -> [(u8, u8, u8); 4]}
 
   % --- Ligne 2 : trait Exporter, validation/réparation, encodeur ------------------
-  \umltrait[text width=5.8cm, anchor=north west, at={(0,-4.9)}]{exp}{export::Exporter}{%
+  \umltrait[text width=5.8cm, anchor=north west, at={(0,-5.5)}]{exp}{export::Exporter}{%
     status() -> ExportStatus\\
     status\_for(machine, mode) -> ExportStatus\\
     \hspace*{1em}{\tiny// implémentation par défaut : status()}\\
     supports(machine, mode) -> bool}
   \node[draw, fill=white, font=\scriptsize\ttfamily, align=left, anchor=north west,
-        text width=5.3cm] (vfns) at (6.6,-4.9) {%
+        text width=5.3cm] (vfns) at (6.6,-5.5) {%
     {\tiny sprite\_hardware}\\
     validate::block\_issues(Constraint,\\
     \hspace*{1em}\&ColorContext, \&Frame,\\
@@ -50,9 +52,10 @@
     \hspace*{1em}\&ColorContext, \&Frame)\\
     \hspace*{1em}-> Option<RepairOutcome>\\[2pt]
     {\tiny privé : repair\_yjk (masque uniformisé, best),}\\
-    {\tiny choose\_kept (BrightHalves : moitié majoritaire)}};
+    {\tiny choose\_kept (BrightHalves : moitié majoritaire),}\\
+    {\tiny repair\_uniform\_mask (bloc opaque si ≥ moitié, sinon effacé)}};
   \node[draw, fill=white, font=\scriptsize\ttfamily, align=left, anchor=north west,
-        text width=5.2cm] (nfns) at (12.5,-4.9) {%
+        text width=5.2cm] (nfns) at (12.5,-5.5) {%
     {\tiny sprite\_formats}\\
     native::msx2plus::encode\_frame(\\
     \hspace*{1em}\&Frame, Transparency)\\
@@ -62,7 +65,7 @@
 
   % --- Ligne 3 : exporteurs, modes partagés, catalogue ----------------------------
   \node[draw, fill=traithead, rounded corners=1pt, font=\scriptsize\ttfamily, align=left,
-        anchor=north west, text width=5.8cm] (msxexp) at (0,-9.6) {%
+        anchor=north west, text width=5.8cm] (msxexp) at (0,-10.2) {%
     {\tiny«Exporter» (status\_for surchargé)}\\
     Msx2PlusYjk ("msx2plus-yjk")\\
     \hspace*{1em}{\tiny msx2plus : EmulatorVerified}\\
@@ -72,14 +75,14 @@
     \hspace*{1em}{\tiny msx-turbo-r : Experimental}\\[2pt]
     {\tiny appellent native::msx2plus::encode\_frame}};
   \node[draw, fill=enumhead, rounded corners=1pt, font=\scriptsize\ttfamily, align=left,
-        anchor=north west, text width=5.3cm] (modes) at (6.6,-9.6) {%
+        anchor=north west, text width=5.3cm] (modes) at (6.6,-10.2) {%
     {\tiny pub const MODES: \&[ModeProfile]}\\
     msx2plus::MODES = [sw-yjk]\\[2pt]
     {\tiny Direct \{ 5, 5, 5, alpha: false \},}\\
     {\tiny Transparency::Mask,}\\
     {\tiny constraints: [YjkGroups]}};
   \node[draw, fill=classhead, rounded corners=1pt, font=\scriptsize\ttfamily, align=left,
-        anchor=north west, text width=5.2cm] (cat) at (12.5,-9.6) {%
+        anchor=north west, text width=5.2cm] (cat) at (12.5,-10.2) {%
     {\tiny catalog::IMPLEMENTED (MachineProfile)}\\
     "msx2plus" → msx2plus::MODES\\
     "msx-turbo-r" → msx2plus::MODES\\
@@ -87,12 +90,13 @@
     \hspace*{1em}{\tiny = TO8\_MODES.split\_at(1).0}\\
     "pc-vga", "archimedes", "atari-falcon"\\
     "enterprise" → enterprise::MODES\\
+    "dai" → dai::MODES\\
     {\tiny + modes ajoutés à sam-coupe,}\\
     {\tiny \hspace*{1em}amiga-ocs, amiga-aga, cpc-plus, msx2}};
 
   % --- Fonctions des profils --------------------------------------------------------
   \node[draw, fill=white, font=\scriptsize\ttfamily, align=left, anchor=north west,
-        text width=17.4cm] (pfns) at (0,-13.4) {%
+        text width=17.4cm] (pfns) at (0,-14.5) {%
     {\tiny sprite\_hardware::profiles (éléments publics du jalon 5)}\\
     vga::MODES ; vga::dac\_bytes(u32) -> [u8; 3]\quad{\tiny// r<{}<12 | g<{}<6 | b → R, V, B (0–63)}\\
     atari::FALCON\_MODES ; atari::falcon\_vsetrgb(u32) -> u32\quad{\tiny// → \$00RRGGBB}\\
@@ -104,17 +108,19 @@
     enterprise::MODES\quad{\tiny// sw-pixel2, 4, 16, 256}\quad ; enterprise::pixels\_per\_byte(\&str) -> Option<u32>\quad{\tiny// 8, 4, 2, 1}\\
     enterprise::nick\_color(u32) -> u8 ; enterprise::code\_of\_nick(u8) -> u32\quad{\tiny// RRRGGGBB ↔ G0 R0 B0 G1 R1 B1 G2 R2}\\
     enterprise::fixbias(\&[u32]) -> Option<u8>\quad{\tiny// entrées 8–15 = 8·FIXBIAS + n (octets Nick)}\quad ; planned::ENTERPRISE\\
-    {\tiny constructeurs const fn privés : sam::attr\_mode, archimedes::mode16, amiga::sw\_mode, cpcplus::sw\_mode, msx2::bitmap\_mode, enterprise::pixel\_mode}};
+    dai::MODES\quad{\tiny// sw-352-16, sw-352-4, sw-176-16, sw-176-4, sw-88-16, sw-88-4}\quad ; dai::PALETTE: \&[PaletteColor]\quad{\tiny// 16 couleurs fixes}\\
+    dai::layout(\&str) -> Option<DaiLayout>\quad ; planned::DAI\quad ; planned::MACHINES = \&[]\quad{\tiny// plus aucune famille seulement prévue}\\
+    {\tiny constructeurs const fn privés : sam::attr\_mode, archimedes::mode16, amiga::sw\_mode, cpcplus::sw\_mode, msx2::bitmap\_mode, enterprise::pixel\_mode, dai::mode}};
 
   % --- Ligne 4 : règle de palette de l'Enterprise ---------------------------------
-  \node[umlenum, text width=5.8cm, anchor=north west] (prule) at (0,-18.5) {%
+  \node[umlenum, text width=5.8cm, anchor=north west] (prule) at (0,-20.5) {%
     {\tiny«enum», Copy, Eq}\\\textbf{model::PaletteRule}\nodepart{second}%
     Free\\
     Fixed(\&'static [u32])\\
     Roles(\&'static [SlotRole])\\
     \textbf{NickFixBias}\quad{\tiny// jalon 5, Enterprise 16 c.}};
   \node[draw, fill=white, font=\scriptsize\ttfamily, align=left, anchor=north west,
-        text width=5.3cm] (vpal) at (6.6,-18.5) {%
+        text width=5.3cm] (vpal) at (6.6,-20.5) {%
     {\tiny sprite\_hardware}\\
     validate::validate\_palette(\\
     \hspace*{1em}\&ModeProfile, \&Palette, usize)\\
@@ -124,7 +130,7 @@
     {\tiny convert::build\_palette (privé) : 0–7 réduites,}\\
     {\tiny \hspace*{1em}8–15 = bloc FIXBIAS par défaut}};
   \node[draw, fill=white, font=\scriptsize\ttfamily, align=left, anchor=north west,
-        text width=5.2cm] (epfmt) at (12.5,-18.5) {%
+        text width=5.2cm] (epfmt) at (12.5,-20.5) {%
     {\tiny sprite\_formats}\\
     native::enterprise::encode\_frame,\\
     \hspace*{1em}decode\_frame, lpt\_palette,\\
@@ -132,6 +138,35 @@
     export::EpLinear ("ep-linear"),\\
     \hspace*{1em}EpAsm ("ep-asm")\\[2pt]
     {\tiny FIXBIAS du .pal : enterprise::fixbias}};
+
+  % --- Ligne 5 : DAI (géométrie de la liste d'affichage, encodeur, routine) -------
+  \umlclass[text width=5.8cm, anchor=north west, at={(0,-24.7)}]{dlay}{profiles::dai::DaiLayout}{%
+    + fields : u32\quad{\tiny// champs de 8 points : 44, 22, 11}\\
+    + lines : u32\quad{\tiny// 260, 130, 65}\\
+    + repeat : u8\quad{\tiny// r = 0, 1, 3 : 2(r+1) balayages}\\
+    + sixteen : bool}{%
+    bytes\_per\_line() -> u32\quad{\tiny// 2 + 2·fields : 90, 46, 24}\\
+    mode\_byte() -> u8\quad{\tiny// \&A0/\&20, \&91/\&11, \&83/\&03}}
+  \node[draw, fill=white, font=\scriptsize\ttfamily, align=left, anchor=north west,
+        text width=5.3cm] (dfmt) at (6.6,-24.7) {%
+    {\tiny sprite\_formats}\\
+    native::dai::encode\_frame(\&Frame,\\
+    \hspace*{1em}sixteen: bool, Transparency)\\
+    \hspace*{1em}-> Result<Vec<u8>, FormatError>\\
+    native::dai::decode\_frame, field\_value,\\
+    \hspace*{1em}encode\_registers\\
+    export::DaiLinear ("dai-linear"),\\
+    \hspace*{1em}DaiAsm ("dai-asm")\\[2pt]
+    {\tiny 3 octets par champ : masque, haut, bas}};
+  \node[draw, fill=white, font=\scriptsize\ttfamily, align=left, anchor=north west,
+        text width=5.2cm] (dasm) at (12.5,-24.7) {%
+    {\tiny sprite\_formats::asm (Intel 8080)}\\
+    dai\_draw\_routine(bytes\_per\_line: u32,\\
+    \hspace*{1em}top: u32) -> String\\
+    dai\_image\_top(line\_fields: u32) -> u32\\
+    DaiExample<'a> ; dai\_example\_bin(\\
+    \hspace*{1em}\&DaiExample<'\_>) -> String\\
+    DAI\_BIN\_FRAME\_MAX: usize = 11\,500};
 
   % --- Relations -------------------------------------------------------------------
   \draw[uses] (vfns.north) -- node[mult, right]{produit} (vfns.north |- prob.south);
@@ -146,4 +181,6 @@
   \draw[uses] (vpal.west |- prule.text) -- node[mult, above]{lit} (prule.east |- prule.text);
   \draw[uses] (vpal.north) -- node[mult, right]{fixbias} (vpal.north |- pfns.south);
   \draw[uses] (epfmt.north) -- node[mult, left, align=right]{nick\_color,\\pixels\_per\_byte, fixbias} (epfmt.north |- pfns.south);
+  \draw[uses] (dfmt.west |- dlay.text) -- (dlay.east |- dlay.text);
+  \draw[uses] (dasm.west |- dfmt.text) -- (dfmt.east |- dfmt.text);
 \end{tikzpicture}

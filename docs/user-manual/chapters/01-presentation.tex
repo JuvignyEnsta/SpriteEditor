@@ -33,12 +33,14 @@ Concrètement, l'éditeur :
   \item \textbf{exporte} vers une planche PNG accompagnée de métadonnées TXT et
     JSON (export générique), vers des formats binaires natifs documentés,
     vers des routines d'affichage Z80 (Spectrum, CPC et CPC Plus, SAM
-    Coupé, MSX2 en SCREEN~5 à~8, MSX2+, Enterprise 64/128),
+    Coupé, MSX2 en SCREEN~5 à~8, MSX2+, Enterprise 64/128), Intel 8080
+    (DAI),
     68000 (Atari ST, STE et Falcon, Amiga en bitplans), 6809 (Thomson),
     6502 (Oric), ARM2 (Archimedes) et x86 16~bits (PC VGA) accompagnées d'un
     programme d'exemple prêt à assembler, vers des cartouches ou programmes
     d'exemple (MSX1, MSX2, MSX2+, CPC Plus, Thomson, programme \fichier{.nex}
-    du Spectrum Next, application EXOS de l'Enterprise) et
+    du Spectrum Next, application EXOS de l'Enterprise, binaire brut du
+    DAI) et
     vers du code source C/C++, Rust ou Python (chapitre~\ref{chap:export}) ;
     un export natif est refusé tant que les sprites ne sont pas conformes ;
   \item fournit un outil en ligne de commande, \id{sprite-cli}, qui réutilise
@@ -50,8 +52,9 @@ Concrètement, l'éditeur :
 
 \begin{verif}[État de la version 0.1.0 (jalon 5 en cours)]
 \begin{itemize}[leftmargin=*]
-  \item \textbf{Vingt et une familles de machines sont éditables}, réparties en
-    25 profils de machine et \textbf{65 modes}, tous au statut
+  \item \textbf{Les vingt-deux familles de machines du cahier d'inception
+    sont éditables}, réparties en
+    26 profils de machine et \textbf{71 modes}, tous au statut
     \enquote{export natif testé} : PC moderne (4 modes), ZX Spectrum
     (1 mode), Commodore~64 (2 modes de sprites matériels), Amstrad CPC
     (modes 0, 1 et 2), MSX1 et TI-99/4A (sprites matériels), MSX2 (sprites
@@ -99,12 +102,17 @@ Concrètement, l'éditeur :
         16 couleurs (dont 8 imposées par le registre FIXBIAS) et 80×256 en
         256 couleurs directes, parmi 256 ; sprites logiciels masqués,
         routine Z80 et application EXOS d'exemple
-        (section~\ref{sec:enterprise}).
+        (section~\ref{sec:enterprise}) ;
+      \item \textbf{DAI Personal Computer} (générateur graphique
+        programmable), modes graphiques : 352×260, 176×130 et 88×65 points
+        carrés, en 16 couleurs (2 par champ de 8×1 points) ou en 4 couleurs
+        parmi 16 ; sprites logiciels masqués, routine Intel 8080 et
+        programme d'exemple (section~\ref{sec:dai}). C'était la dernière
+        famille du cahier seulement \enquote{prévue}.
     \end{itemize}
   \item Les scènes MSX2 simulent la \textbf{combinaison OU} des couleurs de
     deux sprites superposés (bit CC du V9938, section~\ref{sec:scene-ou}).
-  \item Une famille citée par le cahier d'inception (le DAI),
-    ainsi que des modes supplémentaires de machines éditables (VGA 12h et
+  \item Des modes supplémentaires de machines éditables (VGA 12h et
     mode~X, sprites logiciels du C64, overscan du CPC et du CPC Plus,
     SCREEN~2 du MSX1, SCREEN~2 à~4 du MSX2,
     SCREEN~10 et~11 et sprites matériels du MSX2+ et
@@ -113,7 +121,9 @@ Concrètement, l'éditeur :
     résolution et blitter de l'Atari, autres résolutions du Falcon, ULA
     amélioré et Layer~2 du Next, 640×200 et pages superposées du TO8, modes
     bitmap du TO9, modes ATTRIBUTE et LPIXEL, écran entrelacé et palettes
-    par bande de lignes de l'Enterprise), sont seulement \textbf{\enquote{prévus}} : ils
+    par bande de lignes de l'Enterprise, 528 points, modes caractères et
+    changement de registre de couleur par ligne du DAI), sont seulement
+    \textbf{\enquote{prévus}} : ils
     apparaissent dans les listes, grisés,
     mais ne sont ni éditables ni exportables.
   \item \textbf{Les exports natifs des machines rétro sont validés par
@@ -123,12 +133,12 @@ Concrètement, l'éditeur :
     à~8), MSX2+ (openMSX), SAM Coupé
     (SimCoupe, MODE~1 à~4), Amiga OCS (FS-UAE, A500) et AGA (FS-UAE, A1200),
     sprites comme bitplans, Atari ST, STE et Falcon (Hatari 2.4.1), Acorn
-    Archimedes (MAME 0.264), Enterprise 128 (MAME 0.264), PC VGA (DOSBox 0.74-3), Spectrum Next (CSpect
+    Archimedes (MAME 0.264), Enterprise 128 (MAME 0.264), DAI (MAME 0.264), PC VGA (DOSBox 0.74-3), Spectrum Next (CSpect
     4.5.1), Oric Atmos (Oricutron 1.2), Thomson MO5, TO7/70, TO8 et TO9
     (dcmoto 2026.01.14). L'écran émulé est comparé pixel par pixel (et
     octet par octet pour SimCoupe) à l'écran attendu ; les émulateurs
     tournent dans un écran X imbriqué (Xephyr), isolé du bureau, sauf MAME
-    pour l'Enterprise, lancé sans fenêtre. Le
+    pour l'Enterprise et le DAI, lancé sans fenêtre. Le
     TI-99/4A partage l'export \id{msx1-patterns} du MSX1 mais n'a pas été
     émulé lui-même ; ses sprites, comme ceux du TO7 en 8 couleurs, sont donc
     seulement \textbf{validés par tests (vecteurs)}, comme \id{pc-raw},
@@ -205,9 +215,11 @@ Pour commencer un vrai projet, utilisez \menu{Fichier}{Nouveau…}
 (\kbd{Ctrl+N}). La fenêtre \ui{Nouveau projet} demande :
 \begin{itemize}
   \item un \ui{Nom} de projet ;
-  \item la \textbf{machine}, puis le \textbf{mode} : les machines seulement
-    prévues sont affichées avec la mention \enquote{(prévue)} et ne peuvent pas
-    être choisies ; chaque mode est suivi de son statut ;
+  \item la \textbf{machine}, puis le \textbf{mode} : une machine seulement
+    prévue serait affichée avec la mention \enquote{(prévue)} et ne pourrait
+    pas être choisie (depuis l'arrivée du DAI, toutes les machines de la
+    liste ont au moins un mode éditable) ; chaque mode est suivi de son
+    statut ;
   \item la \ui{Taille du premier sprite} ; la règle du mode est rappelée à côté
     (par exemple \enquote{largeur multiple de 8, max 256×192} pour le Spectrum
     ou \enquote{24×21 imposé} pour un sprite C64 haute résolution). Le bouton

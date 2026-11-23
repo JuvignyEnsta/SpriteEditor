@@ -18,6 +18,8 @@
 //! - `amiga` : `amiga-sprite` simple et attaché, FS-UAE (bloc d'amorçage
 //!   ADF assemblé par vasm) ;
 //! - `aga` : `amiga-aga-sprite` 16/32/64 pixels, FS-UAE (A1200) ;
+//! - `dai` : `dai-linear` + `dai_draw_masked` (8080), MAME (dai, injection Lua,
+//!   sans fenêtre) ;
 //! - `enterprise` : `ep-linear` + `ep_draw_masked`, MAME (ep128, injection
 //!   Lua, sans fenêtre) ;
 //! - `archimedes` : `archimedes-sprite`/`archimedes-asm`, MAME (aa310,
@@ -31,7 +33,7 @@
 //!
 //! Tous les émulateurs à fenêtre tournent dans un serveur Xephyr dédié
 //! ([`capture::display`]) : rien n'apparaît ni n'est capturé sur le bureau
-//! de l'utilisateur ; la cible `enterprise` n'ouvre aucune fenêtre (MAME
+//! de l'utilisateur ; les cibles `dai` et `enterprise` n'ouvrent aucune fenêtre (MAME
 //! `-video none`, capture par `video:snapshot()`). Prérequis : Xephyr, ImageMagick (`import`),
 //! `xwininfo`, `xkill`, Python 3 (XTest), sjasmplus et les émulateurs des
 //! cibles demandées. Usage : `cargo run -p sprite-verify -- [cible|all]`. Les
@@ -48,6 +50,7 @@ mod c64;
 mod capture;
 mod cpc;
 mod cpcplus;
+mod dai;
 mod enterprise;
 mod msx;
 mod msx2_sw;
@@ -129,6 +132,13 @@ fn main() -> ExitCode {
             name: "msx2",
             ok: false,
             details: vec![format!("erreur : {e}")],
+        }));
+    }
+    if what == "dai" || what == "all" {
+        results.push(dai::run().unwrap_or_else(|e| Outcome {
+            name: "dai",
+            ok: false,
+            details: vec![e],
         }));
     }
     if what == "enterprise" || what == "all" {
@@ -246,7 +256,7 @@ fn main() -> ExitCode {
     capture::shutdown();
     if results.is_empty() {
         eprintln!(
-            "usage : sprite-verify [spectrum|c64|cpc|cpcplus|msx1|msx2|msx2-or|msx2-sw|msx2plus|turbor|sam|amiga|aga|amiga-sw|archimedes|enterprise|atari|next|oric|thomson|vga|all]"
+            "usage : sprite-verify [spectrum|c64|cpc|cpcplus|msx1|msx2|msx2-or|msx2-sw|msx2plus|turbor|sam|amiga|aga|amiga-sw|archimedes|dai|enterprise|atari|next|oric|thomson|vga|all]"
         );
         return ExitCode::from(2);
     }

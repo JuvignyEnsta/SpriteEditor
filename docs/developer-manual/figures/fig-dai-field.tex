@@ -1,0 +1,69 @@
+% DAI Personal Computer, générateur graphique programmable : une ligne de la
+% liste d'affichage (adresses décroissantes), champ de 8 points en 16 et en
+% 4 couleurs, format dai-linear (masque, haut, bas par champ).
+% Sources : crates/sprite-hardware/src/profiles/dai.rs (DaiLayout,
+% mode_byte, bytes_per_line ; test layouts) et
+% crates/sprite-formats/src/native/dai.rs (encode_frame, field_value ;
+% test reference_vectors : 16 c. [3,3,9,3,9,9,9,3] -> 00 D1 39 ;
+% champ de couleur 7 -> 00 FF 77 ; transparent -> FF 00 00 ;
+% 4 c. [0,1,2,3,transparent,3,2,1] -> 08 36 55).
+\begin{tikzpicture}[
+    bit/.style={draw, minimum width=0.8cm, minimum height=0.55cm, font=\scriptsize\ttfamily, inner sep=0pt},
+    hdr/.style={font=\tiny\ttfamily, minimum width=0.8cm},
+    ttl/.style={font=\footnotesize\bfseries, anchor=east, align=right},
+    txt/.style={font=\scriptsize, anchor=west, align=left, text width=#1},
+    txt/.default=8.6cm,
+    cell/.style={draw, minimum width=1.75cm, minimum height=0.8cm, font=\tiny, align=center, inner sep=1pt},
+    byte/.style={draw, minimum width=0.9cm, minimum height=0.55cm, font=\scriptsize\ttfamily, inner sep=0pt}]
+  % --- Une ligne de la liste d'affichage ---------------------------------------
+  \node[ttl] at (-0.6,1.9) {ligne de la\\liste d'affichage};
+  \foreach \t/\a/\f [count=\i from 0] in {mode/L/classhead,contrôle/L−1/classhead,haut~0/L−2/enumhead,bas~0/L−3/traithead,haut~1/L−4/enumhead,bas~1/L−5/traithead,\dots/{}/white,bas~F−1/L−1−2F/traithead}
+    \node[cell, fill=\f] at (\i*1.8+0.5,1.9) {\t\\\texttt{\a}};
+  \draw[->, thick] (-0.35,1.25) -- node[below, font=\tiny] {adresses décroissantes depuis \texttt{\&BFFF} ; ligne suivante en $L - (2 + 2F)$} (13.4,1.25);
+  \node[txt=15.6cm, anchor=north west] at (-3.4,0.8) {Octet de mode (adresse impaire $L$) : bits 7--6 type (00 graphique 4~c., 10 graphique 16~c.),
+    bits 5--4 résolution (00 = 88, 01 = 176, 10 = 352 points), bits 3--0 répétition $r$, soit $2(r + 1)$ balayages.
+    Contrôle : \texttt{\&C0 | n<{}<4 | couleur} charge le registre $n$ ; \texttt{\&40} ne change rien.
+    $F$ = 44, 22 ou 11 champs : 90, 46 ou 24 octets par ligne (\texttt{DaiLayout::bytes\_per\_line}).};
+
+  % Numéros de bits
+  \foreach \b [count=\i from 0] in {7,6,5,4,3,2,1,0}
+    \node[hdr] at (\i*0.8, -0.45) {b\b};
+
+  % --- 16 couleurs : motif + couleurs ----------------------------------------------
+  \node[ttl] at (-0.6,-0.9) {16 couleurs\\{\tiny octet haut}};
+  \foreach \t/\f [count=\i from 0] in {1/classhead,1/classhead,0/white,1/classhead,0/white,0/white,0/white,1/classhead}
+    \node[bit, fill=\f] at (\i*0.8,-0.9) {\t};
+  \node[txt] at (6.75,-0.9) {motif : bit $7 - k$ = point $k$, 1 = avant-plan, 0 = fond.
+    Points (3, 3, 9, 3, 9, 9, 9, 3) → \texttt{1101 0001} = \texttt{D1}};
+  \node[ttl] at (-0.6,-1.75) {{\tiny octet bas}};
+  \foreach \t/\f [count=\i from 0] in {0/classhead,0/classhead,1/classhead,1/classhead,1/white,0/white,0/white,1/white}
+    \node[bit, fill=\f] at (\i*0.8,-1.75) {\t};
+  \node[txt] at (6.75,-1.75) {bits 7--4 avant-plan (3), bits 3--0 fond (9) → \texttt{39}.
+    Avant-plan = couleur du \emph{premier} point du champ : la règle d'extension du fond reste sans effet};
+
+  % --- 4 couleurs : bit 1 et bit 0 ---------------------------------------------------
+  \node[ttl] at (-0.6,-2.85) {4 couleurs\\{\tiny octet haut}};
+  \foreach \t/\f [count=\i from 0] in {0/white,0/white,1/enumhead,1/enumhead,0/white,1/enumhead,1/enumhead,0/white}
+    \node[bit, fill=\f] at (\i*0.8,-2.85) {\t};
+  \node[txt] at (6.75,-2.85) {bit~1 de l'index de registre de chaque point (bit $7 - k$ = point $k$).
+    Points (0, 1, 2, 3, transp., 3, 2, 1) → \texttt{36}};
+  \node[ttl] at (-0.6,-3.7) {{\tiny octet bas}};
+  \foreach \t/\f [count=\i from 0] in {0/white,1/traithead,0/white,1/traithead,0/white,1/traithead,0/white,1/traithead}
+    \node[bit, fill=\f] at (\i*0.8,-3.7) {\t};
+  \node[txt] at (6.75,-3.7) {bit~0 de l'index → \texttt{55} ; index = 2 × bit haut + bit bas,
+    couleur = registre 0--3 (fichier \texttt{.pal})};
+
+  % --- Format dai-linear -------------------------------------------------------------
+  \node[ttl] at (-0.6,-4.85) {dai-linear\\{\tiny 3 octets par champ}};
+  \node[byte, fill=white] at (0,-4.85) {08};
+  \node[byte, fill=enumhead] at (0.9,-4.85) {36};
+  \node[byte, fill=traithead] at (1.8,-4.85) {55};
+  \node[byte, fill=white] at (3.0,-4.85) {00};
+  \node[byte, fill=classhead] at (3.9,-4.85) {D1};
+  \node[byte, fill=classhead] at (4.8,-4.85) {39};
+  \node[txt=9.0cm] at (5.5,-4.85) {masque (bit $7 - k$ à 1 = point $k$ transparent), haut, bas.
+    4~c. : masque au point près (\texttt{08} : point~4) ; 16~c. : champ entier, \texttt{00} (opaque)
+    ou \texttt{FF 00 00} (transparent) ; champ d'une couleur~7 : \texttt{00 FF 77}};
+  \node[txt=15.6cm] at (-3.4,-5.85) {Affichage : \texttt{haut = (haut AND masque) OR donnée\_haute}, puis de même pour l'octet bas.
+    Dans la liste : octet haut du champ $i$ en $L - 2 - 2i$, octet bas en $L - 3 - 2i$.};
+\end{tikzpicture}

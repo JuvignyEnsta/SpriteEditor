@@ -97,7 +97,14 @@ fenêtre \ui{Importer un PNG} :
     conserve le bloc FIXBIAS (entrées 8 à 15) de la palette courante. Pour
     une autre répartition, importez l'image en 4 couleurs ou dans un mode
     RGBA, puis convertissez le projet
-    (section~\ref{sec:conv-enterprise}).
+    (section~\ref{sec:conv-enterprise}). Pour le DAI en 4 couleurs, l'option
+    choisit les 4 registres parmi les 16 couleurs de la machine ; en
+    16 couleurs (palette imposée), la ligne de commande répond
+    \enquote{note : palette imposée par le mode : projection sur la palette
+    courante}. Dans les deux cas, l'import ne regroupe pas les couleurs par
+    champ de 8 points et ne touche pas au masque : la balle de la
+    section~\ref{sec:conv-dai} importée directement en \id{sw-352-16} a les
+    mêmes 33 erreurs que convertie depuis le PC, et 0 en \id{sw-176-4}.
 \end{itemize}
 
 L'image est ajoutée comme \textbf{nouveau sprite} de la planche courante,
@@ -178,7 +185,8 @@ produisent des fichiers identiques (aucune date, aucune valeur aléatoire). Ils
 contiennent des données et leur description ; seuls les exports
 \enquote{assembleur} (\id{zx-asm}, \id{cpc-asm}, \id{sam-asm},
 \id{cpcplus-cpr}, \id{msx1-rom}, \id{msx2-rom}, \id{msx2plus-rom},
-\id{next-nex} : Z80 ; \id{atari-asm}, \id{falcon-asm}, \id{amiga-asm} :
+\id{msx2-bitmap-asm}, \id{ep-asm}, \id{next-nex} : Z80 ;
+\id{dai-asm} : 8080 ; \id{atari-asm}, \id{falcon-asm}, \id{amiga-asm} :
 68000 ; \id{thomson-asm} : 6809 ; \id{oric-asm} : 6502 ; \id{vga-asm} :
 8086 ; \id{archimedes-asm} : ARM2 ; routines et
 programmes d'exemple, sections~\ref{sec:zx-asm} et~\ref{sec:exemples})
@@ -266,7 +274,8 @@ Les exporteurs qui ajoutent une routine ou un programme d'exemple sont décrits
 aux sections~\ref{sec:zx-asm} et~\ref{sec:exemples}. Les formats des
 machines ajoutées au jalon~5 (PC VGA, Atari Falcon, Acorn Archimedes,
 MSX2+ et turbo~R, modes logiciels de l'Amiga, SAM Coupé MODE~1 à~3, modes
-logiciels du CPC Plus, modes bitmap du MSX2, Enterprise 64/128, Thomson TO9) sont résumés dans le tableau et détaillés, routine comprise,
+logiciels du CPC Plus, modes bitmap du MSX2, Enterprise 64/128, DAI,
+Thomson TO9) sont résumés dans le tableau et détaillés, routine comprise,
 aux sections~\ref{sec:sauv-vga} à~\ref{sec:sauv-to9}.
 
 \begin{longtable}{@{}p{2.9cm}p{2.5cm}p{9.9cm}@{}}
@@ -353,6 +362,15 @@ aux sections~\ref{sec:sauv-vga} à~\ref{sec:sauv-to9}.
     COL0--COL7 pour l'entrée de LPT (palette du premier sprite ; 8 zéros en
     256 couleurs) ; en 16 couleurs, valeur de FIXBIAS (port \texttt{\&80})
     dans le manifeste (section~\ref{sec:sauv-enterprise}). \\
+  \id{dai-linear} & DAI, modes graphiques 352, 176 et 88 points, 16 et 4 couleurs &
+    un fichier \fichier{<nom>\_<sprite>.dai} par sprite, toutes ses frames,
+    toujours masqué : par ligne, pour chaque champ de 8 points, 3 octets
+    (masque, 1 = transparent ; octet haut ; octet bas) codés comme la liste
+    d'affichage (16 couleurs : motif puis avant-plan/fond ; 4 couleurs :
+    bit~1 puis bit~0 de l'index de registre ; figure~\ref{fig:dai-champ}) ;
+    en 4 couleurs, \fichier{<nom>.pal} : numéros de couleur des 4 registres
+    (palette du premier sprite) ; adresses dans la liste d'affichage
+    rappelées par le manifeste (section~\ref{sec:sauv-dai}). \\
   \id{cpcplus-asic} & CPC Plus (3 modes de sprites) &
     \fichier{<nom>.asp} : 256 octets par frame, un pixel par octet (quartet
     bas), 16 octets par ligne, à copier en \texttt{\&4000 + \&100·n} ;
@@ -458,7 +476,7 @@ aux sections~\ref{sec:sauv-vga} à~\ref{sec:sauv-to9}.
     couleur} par octet d'écran. Bitmap~16 (TO8 \texttt{\$7B}) : par groupe
     de 4 pixels, \texttt{masque forme, forme, masque couleur, couleur}.
     TO8 et TO9 : palette \fichier{<nom>.pal}, 2 octets par registre
-    (\texttt{(V << 4) | R}, puis \texttt{B}) à écrire dans
+    (\texttt{(V <{}< 4) | R}, puis \texttt{B}) à écrire dans
     \texttt{\$E7DA} après \texttt{\$E7DB = 0} ; le manifeste rappelle la
     valeur de \texttt{\$E7DC}. \\
   \id{oric-hires} & Oric-1, Atmos (HIRES) &
@@ -483,7 +501,7 @@ aux sections~\ref{sec:sauv-vga} à~\ref{sec:sauv-to9}.
     du Falcon (\id{falcon-asm}), des Thomson (\id{thomson-asm}), de l'Oric
     (\id{oric-asm}), du PC VGA (\id{vga-asm}), de l'Archimedes
     (\id{archimedes-asm}), du MSX2 en SCREEN~5 à~8 (\id{msx2-bitmap-asm}),
-    de l'Enterprise (\id{ep-asm}),
+    de l'Enterprise (\id{ep-asm}), du DAI (\id{dai-asm}),
     du MSX2+ et du turbo~R (\id{msx2plus-rom}) et des
     modes logiciels de l'Amiga (\id{amiga-asm}). Pour les sprites matériels, les cartouches et
     programmes d'exemple (\id{msx1-rom}, \id{msx2-rom}, \id{cpcplus-cpr},
@@ -500,7 +518,7 @@ aux sections~\ref{sec:sauv-vga} à~\ref{sec:sauv-to9}.
   \item Les fichiers \fichier{.zxs}, \fichier{.cpcs}, \fichier{.sam1} à
     \fichier{.sam4}, \fichier{.stp}, \fichier{.fp8}, \fichier{.ftc},
     \fichier{.thm}, \fichier{.ohr}, \fichier{.vgs}, \fichier{.arc},
-    \fichier{.yjk}, \fichier{.m2b}, \fichier{.eps}, \fichier{.bob}, \fichier{.spr}, \fichier{.pat},
+    \fichier{.yjk}, \fichier{.m2b}, \fichier{.eps}, \fichier{.dai}, \fichier{.bob}, \fichier{.spr}, \fichier{.pat},
     \fichier{.col}, \fichier{.asp}, \fichier{.clut}, \fichier{.nxp},
     \fichier{.pal} sont des données brutes documentées par le manifeste ;
     ils ne sont pas enveloppés dans un format de cassette ou de disquette.
@@ -513,7 +531,10 @@ aux sections~\ref{sec:sauv-vga} à~\ref{sec:sauv-to9}.
     sjasmplus ; \fichier{.prg} Atari et exécutable AmigaDOS avec vasm 68000 ;
     cartouche \fichier{.rom} Thomson avec vasm 6809 ; cassette
     \fichier{.tap} Oric avec vasm 6502 ; programme DOS \fichier{.com} avec
-    vasm x86 ; binaire Archimedes pour \texttt{\&8000} avec vasm ARM).
+    vasm x86 ; binaire Archimedes pour \texttt{\&8000} avec vasm ARM ;
+    binaire brut du DAI pour \texttt{\&1000} avec sjasmplus en mode 8080,
+    dont le chargement sur la machine réelle n'est pas fourni,
+    section~\ref{sec:sauv-dai}).
   \item Les scènes ne sont pas exportées (seule la liste des plans combinés
     par OU figure dans le manifeste MSX2).
 \end{itemize}
@@ -623,6 +644,7 @@ L'assembleur dépend du processeur :
     \id{msx1-rom}, \id{msx2-rom}, \id{msx2-bitmap-asm}, \id{msx2plus-rom},
     \id{ep-asm} & \texttt{sjasmplus exemple.asm} \\
   Z80N (Next) & \id{next-nex} & \texttt{sjasmplus -{}-zxnext exemple.asm} \\
+  Intel 8080 (DAI) & \id{dai-asm} & \texttt{sjasmplus -{}-i8080 exemple.asm} \\
   68000 & \id{atari-asm}, \id{falcon-asm} & \texttt{vasmm68k\_mot -Ftos -o exemple.prg exemple.s} \\
   68000 (Amiga) & \id{amiga-asm} & \texttt{vasmm68k\_mot -Fhunkexe -nosym -o exemple exemple.s} \\
   6809 & \id{thomson-asm} & \texttt{vasm6809\_oldstyle -Fbin -o exemple.rom exemple.s} \\
@@ -718,6 +740,18 @@ erreur avec les commandes du tableau.
     Enterprise~128 ; pas de programme si la frame dépasse 15\,500 octets
     (section~\ref{sec:sauv-enterprise}). Vérifié dans MAME 0.264 (ep128),
     4 modes. \\
+  \id{dai-asm} (DAI, modes graphiques) &
+    \fichier{dai\_draw.asm} (propre au mode), \fichier{<nom>\_<sprite>.dai}
+    par sprite (toutes les frames), \fichier{<nom>.pal} (4 couleurs),
+    \fichier{exemple.asm} → \fichier{exemple.bin} (binaire brut chargé et
+    lancé en \texttt{\&1000}) &
+    masque les interruptions, construit sa liste d'affichage depuis
+    \texttt{\&BFFF} (4 lignes de chargement des registres, image aux champs
+    nuls, 3 lignes de bourrage), affiche la première frame au tiers de
+    l'écran ; ne rend pas la main au BASIC. Pas de programme si la frame
+    dépasse 11\,500 octets ou 255 lignes ; chargement sur la machine réelle
+    non fourni (section~\ref{sec:sauv-dai}). Vérifié dans MAME 0.264 (dai),
+    6 modes. \\
   \id{atari-asm} (Atari ST, STE) & \fichier{st\_draw.s}, \fichier{<nom>.stp}
     (première frame du premier sprite), \fichier{<nom>.pal},
     \fichier{exemple.s} → \fichier{exemple.prg} (programme GEMDOS) &
@@ -802,7 +836,8 @@ correspondant (\id{cpc-linear} masqué, \id{sam-linear} masqué,
 \id{atari-planar}, \id{falcon-sprite}, \id{thomson-linear}, \id{oric-hires},
 \id{vga-linear}, \id{archimedes-sprite}, \id{msx2plus-yjk},
 \id{amiga-planar}, \id{next-sprites}, \id{cpcplus-asic},
-\id{msx1-patterns}, \id{msx2-sprites}, \id{msx2-bitmap}, \id{ep-linear}) ; le manifeste
+\id{msx1-patterns}, \id{msx2-sprites}, \id{msx2-bitmap}, \id{ep-linear},
+\id{dai-linear}) ; le manifeste
 rappelle les registres à charger et la position choisie, par exemple pour
 \id{cpc-asm} :
 \begin{lstlisting}
@@ -1968,6 +2003,246 @@ La routine ne restaure pas le décor : pour animer, sauvegardez la zone
 d'écran avant l'affichage ou redessinez le fond.
 \end{astuce}
 
+\subsection{DAI Personal Computer, modes graphiques (\id{dai-linear}, \id{dai-asm})}
+\label{sec:sauv-dai}
+
+Les six modes \id{sw-352-16}, \id{sw-352-4}, \id{sw-176-16}, \id{sw-176-4},
+\id{sw-88-16} et \id{sw-88-4} du DAI (\id{dai}, section~\ref{sec:dai}) ont
+deux exporteurs, tous deux \enquote{validés par émulateur} : MAME 0.264,
+pilote \texttt{dai}, ROM fournie par l'utilisateur, 0 pixel différent dans
+les six modes (section~\ref{sec:verif-emulateur}) \cite{dai-mame}. Ils
+supposent l'écran décrit à la section~\ref{sec:dai-liste} : une liste
+d'affichage lue à adresses décroissantes depuis \texttt{\&BFFF}
+(DAI de 48~Ko), dont toutes les lignes d'image ont la même résolution.
+
+\paragraph{\ui{DAI : sprite logiciel masqué par champs de 8 points
+(générateur graphique)} (\id{dai-linear}).} Un fichier
+\fichier{<nom>\_<sprite>.dai} par sprite, toutes ses frames à la suite,
+\textbf{toujours masqué}. Par frame, ligne par ligne de haut en bas, et pour
+chaque champ de 8 points de la ligne (de gauche à droite), \textbf{3
+octets} : le \textbf{masque} (bit $7-k$ à~1 = point $k$ transparent,
+l'écran est conservé), puis l'\textbf{octet haut} et l'\textbf{octet bas}
+du champ, codés comme dans la liste d'affichage
+(figure~\ref{fig:dai-champ}) :
+\begin{itemize}
+  \item en \textbf{4 couleurs}, le point $k$ est le bit $7-k$ de chaque
+    octet, l'octet haut portant le bit~1 de l'index de registre et l'octet
+    bas le bit~0 ;
+  \item en \textbf{16 couleurs}, l'octet haut est le motif (1 =
+    avant-plan) et l'octet bas porte l'avant-plan (bits 7--4) et le fond
+    (bits 3--0), l'avant-plan étant toujours la couleur du premier point du
+    champ ; un champ est soit entièrement opaque (masque \texttt{00}), soit
+    entièrement transparent (\texttt{FF 00 00}).
+\end{itemize}
+Les données d'un point transparent sont nulles. Une frame occupe $3 \times (L/8) \times H$ octets pour un sprite de
+$L \times H$ points. L'affichage consiste à faire, pour chaque champ,
+\texttt{haut = (haut AND masque) OR donnée haute}, puis de même pour
+l'octet bas. Dans la liste d'affichage, pour une ligne dont l'octet de mode
+est à l'adresse $L$, l'octet haut du champ $i$ est en $L - 2 - 2i$ et
+l'octet bas en $L - 3 - 2i$ ; la ligne suivante commence en
+$L - (2 + 2F)$, avec $F$ = 44, 22 ou 11 champs :
+\begin{center}
+\small
+\begin{tabular}{@{}lccccc@{}}
+  \toprule
+  Modes & Écran & Champs & Octets par ligne & Répétition $r$ & Octet de mode (16 / 4 c.) \\
+  \midrule
+  \id{sw-352-16}, \id{sw-352-4} & 352×260 & 44 & 90 & 0 & \texttt{\&A0} / \texttt{\&20} \\
+  \id{sw-176-16}, \id{sw-176-4} & 176×130 & 22 & 46 & 1 & \texttt{\&91} / \texttt{\&11} \\
+  \id{sw-88-16}, \id{sw-88-4}   & 88×65   & 11 & 24 & 3 & \texttt{\&83} / \texttt{\&03} \\
+  \bottomrule
+\end{tabular}
+\end{center}
+En 4 couleurs, \fichier{<nom>.pal} contient \textbf{4 octets} : les
+numéros de couleur (0 à 15) des registres 0 à 3, d'après la palette du
+premier sprite exporté (une entrée absente garde la couleur par défaut
+du registre : 0, 5, 10 ou 15). On les charge par des octets de contrôle
+de couleur \texttt{\&C0 | n <{}< 4 | couleur} (registre $n$), un par ligne de
+la liste d'affichage. En 16 couleurs, il n'y a pas de fichier
+\fichier{.pal} : les couleurs sont dans les champs. Si le projet a
+plusieurs palettes, seule celle du premier sprite est exportée : l'écran
+n'a qu'un jeu de 4 registres, et aucun diagnostic ne signale des sprites
+aux palettes différentes.
+
+\paragraph{Exemple réel.} La balle de la section~\ref{sec:conv-dai},
+convertie en 4 couleurs (\id{sw-176-4}), puis en 16 couleurs avec
+réparation (\id{sw-352-16}) :
+\begin{lstlisting}
+$ sprite-cli export balle4.rsprite --format dai-linear --out ex4
+ex4/balle_balle.dai (96 octets)
+ex4/balle.pal (4 octets)
+ex4/balle.manifest.txt (1918 octets)
+$ xxd ex4/balle.pal
+00000000: 0403 0e0f                                ....
+$ sprite-cli export balle16r.rsprite --format dai-asm --out ex16
+ex16/dai_draw.asm (1929 octets)
+ex16/balle_balle.dai (96 octets)
+ex16/exemple.asm (4037 octets)
+ex16/balle.manifest.txt (1812 octets)
+$ xxd -l 16 ex16/balle_balle.dai
+00000000: ff00 00ff 0000 00ff 4400 ff44 00f8 4300  ........D..D..C.
+\end{lstlisting}
+Un sprite de 16×16 points a 2 champs par ligne : 6 octets par ligne,
+96 octets par frame. Le fichier \fichier{.pal} donne aux registres 0 à 3
+les couleurs 4, 3, 14 et 15 (brun pourpre, rouge, jaune clair, blanc). En
+16 couleurs, la ligne~0 de la balle réparée vaut \texttt{FF 00 00},
+\texttt{FF 00 00} (deux champs transparents), la ligne~1
+\texttt{00 FF 44}, \texttt{00 FF 44} (deux champs opaques d'une seule
+couleur, 4 = brun pourpre : motif plein, avant-plan et fond identiques),
+et le premier champ de la ligne~2, \texttt{00 F8 43}, donne cinq points
+d'avant-plan brun pourpre suivis de trois points de fond rouge. Le
+manifeste rappelle la géométrie :
+\begin{lstlisting}
+Liste d'affichage : lignes de 90 octets (octet de mode &A0, contrôle de couleur, 44 champs de 2 octets), lues à adresses décroissantes ; octet haut du champ i d'une ligne dont l'octet de mode est en L : L − 2 − 2i, octet bas : L − 3 − 2i.
+balle_balle.dai : 16×16 points, 2 champ(s) par ligne, 3 octets par champ (masque, haut, bas), 96 octets par frame
+  frame #0   balle/défaut/0                   décalage      0 (0x0000), 96 octets
+\end{lstlisting}
+et, en 4 couleurs, les registres : \enquote{Registres de couleur (premier
+sprite) : balle.pal, numéros de couleur [4, 3, 14, 15] des registres 0 à 3
+(octets de contrôle \&C0 | n <{}< 4 | couleur).}
+
+\paragraph{\ui{DAI : routine 8080 d'affichage masqué (sjasmplus -{}-i8080) +
+programme d'exemple} (\id{dai-asm}).} Fichiers : \fichier{dai\_draw.asm}
+(routines, propres au mode), les fichiers \fichier{.dai} (et, en
+4 couleurs, \fichier{.pal}) de \id{dai-linear}, identiques, et
+\fichier{exemple.asm}. Le DAI a un processeur \textbf{Intel 8080}, et non
+un Z80 : la routine n'utilise que les instructions du 8080 (pas de
+registre \texttt{IX}, pas de \texttt{DJNZ}, pas de sauts relatifs).
+Elle est écrite en syntaxe Z80 pour \textbf{sjasmplus} avec l'option
+\texttt{-{}-i8080}, qui refuse toute instruction propre au Z80 :
+\begin{lstlisting}
+$ cd ex16 && sjasmplus --i8080 exemple.asm
+…
+include data: name=balle_balle.dai (96 bytes) Offset=0  Len=96
+Pass 3 complete
+Errors: 0, warnings: 0, compiled: 144 lines, work time: 0.001 seconds
+\end{lstlisting}
+\begin{center}
+\begin{tabular}{@{}lp{11.5cm}@{}}
+  \toprule
+  Élément & Valeur \\
+  \midrule
+  Processeur, assembleur & Intel 8080 ; sjasmplus (version 1.21 utilisée)
+    avec \texttt{-{}-i8080}, \texttt{sjasmplus -{}-i8080 exemple.asm} →
+    \fichier{exemple.bin} \\
+  Constantes & \texttt{DAI\_OCTETS\_LIGNE} = octets d'une ligne de la liste
+    d'affichage (90, 46 ou 24) ; \texttt{DAI\_HAUT} = adresse de l'octet de
+    mode de la première ligne de l'image (celle du programme d'exemple :
+    \texttt{\&BE97}, \texttt{\&BF47} ou \texttt{\&BF9F}, sous les 4 lignes qui
+    chargent les registres) \\
+  \id{dai\_draw\_masked} & \texttt{DE} = données \id{dai-linear} d'une
+    frame ; \texttt{HL} = adresse de l'octet haut du premier champ (coin
+    supérieur gauche, voir \id{dai\_scr\_addr}) ; \texttt{B} = hauteur en
+    lignes ; \texttt{C} = largeur en champs ($L/8$) \\
+  Effet & pour chaque champ : \texttt{haut = (haut AND masque) OR donnée},
+    puis l'octet bas (adresse $-1$) de même ; champ suivant à $-2$, ligne
+    suivante à $-$\texttt{DAI\_OCTETS\_LIGNE} \\
+  Détruits & \texttt{AF}, \texttt{BC}, \texttt{DE} (qui pointe après la
+    frame), \texttt{HL} ; 6 octets de pile \\
+  \id{dai\_scr\_addr} & \texttt{DE} = ligne de l'image (0 à 259),
+    \texttt{C} = champ (0 à 43) → \texttt{HL} = \texttt{DAI\_HAUT} $- 2 - 2C
+    -$ \texttt{DE} × \texttt{DAI\_OCTETS\_LIGNE} ; détruit \texttt{AF}
+    (\texttt{BC} et \texttt{DE} sont sauvegardés) \\
+  Prérequis & une liste d'affichage dont les lignes d'image ont la
+    géométrie du mode et dont la première ligne d'image a son octet de mode
+    en \texttt{DAI\_HAUT} (celle de l'exemple) ; changez la constante si votre
+    liste est ailleurs \\
+  Masque & octet de masque avant les deux octets de chaque champ,
+    1 = transparent \\
+  Position & au \textbf{champ} près horizontalement (8~points), à la
+    ligne près verticalement ; aucun découpage aux bords de l'écran \\
+  \bottomrule
+\end{tabular}
+\end{center}
+Comme la liste d'affichage est une RAM ordinaire du 8080, la routine
+n'utilise aucun port : elle écrit directement dans les champs.
+
+\fichier{exemple.asm} produit un \textbf{binaire brut} à charger et lancer
+en \texttt{\&1000} (ici \fichier{exemple.bin} de 284 octets, commençant par
+\texttt{F3}, l'instruction \texttt{DI}). Dans l'ordre, le programme :
+\begin{enumerate}
+  \item masque les interruptions et place la pile en \texttt{\&F900} ;
+  \item construit sa \textbf{liste d'affichage} à adresses décroissantes
+    depuis \texttt{\&BFFF} : 4 lignes qui chargent chacune un registre de
+    couleur (octet de contrôle \texttt{\&C0 | n <{}< 4 | couleur} : les
+    couleurs de \fichier{.pal} en 4 couleurs, 0, 5, 10, 15 en 16 couleurs),
+    puis les lignes de l'image (260, 130 ou 65, octet de mode du tableau
+    ci-dessus, contrôle \texttt{\&40} = aucun changement de registre),
+    dont tous les champs sont nuls (fond : couleur~0 en 16 couleurs,
+    registre~0 en 4 couleurs), puis 3 lignes de bourrage de 32 balayages
+    chacune, pour que l'image dure au moins 604 balayages ;
+  \item affiche la première frame du premier sprite au tiers de l'écran
+    (ligne~86 et champ~14 en 352 points, ligne~43 et champ~7 en 176,
+    ligne~21 et champ~3 en 88), par \id{dai\_scr\_addr} et
+    \id{dai\_draw\_masked} ;
+  \item boucle indéfiniment : le générateur graphique continue d'afficher
+    la liste. Le programme \textbf{ne rend pas la main} au BASIC ; pour
+    sortir, réinitialisez la machine.
+\end{enumerate}
+Le manifeste le résume :
+\begin{lstlisting}
+dai_draw.asm : routines dai_draw_masked et dai_scr_addr (DAI_OCTETS_LIGNE = 90, DAI_HAUT = &BE97).
+exemple.asm → exemple.bin (sjasmplus --i8080, code pour &1000) : première frame en ligne 86, champ 14 ; fond au champ nul.
+\end{lstlisting}
+Le programme et ses données restent dans la \textbf{banque~A}
+(\texttt{\&0000} à \texttt{\&3FFF}), que le générateur graphique ne lit
+jamais : un \texttt{ASSERT} refuse l'assemblage au-delà de
+\texttt{\&4000}, et l'exporteur n'écrit pas \fichier{exemple.asm} quand la
+première frame dépasse 11\,500 octets (masque compris) ou 255 lignes ; le
+manifeste l'explique, par exemple pour un sprite de 256×120 points en
+16 couleurs :
+\begin{lstlisting}
+Pas de programme d'exemple : la première frame (11520 octets) ne tient pas dans la banque A avec le programme (au plus 11500 octets).
+\end{lstlisting}
+Pour un sprite de plus de 255 lignes, même petit (780 octets pour un
+sprite de 8×260), c'est la hauteur, que la routine compte sur un octet, qui
+empêche le programme ; le manifeste le dit (extrait réel) :
+\begin{lstlisting}
+Pas de programme d'exemple : la routine compte les lignes sur 8 bits (au plus 255) et le sprite en a 260.
+\end{lstlisting}
+\noindent La routine \fichier{dai\_draw.asm} et les données sont tout de
+même exportées. Les programmes des six modes ont été assemblés sans
+erreur (test \id{dai\_examples\_assemble\_as\_8080} du dépôt, et, pour ce
+manuel, ceux des deux projets de la balle : 284 octets chacun).
+
+\begin{attention}[Charger \fichier{exemple.bin} sur un vrai DAI]
+\fichier{exemple.bin} est un \textbf{binaire brut} : aucun format de
+cassette ou de disquette du DAI n'est produit, et l'éditeur ne fournit
+aucun moyen de le charger en \texttt{\&1000} sur la machine réelle (par la
+cassette, le moniteur ou un câble). Ce chargement \textbf{n'a pas été
+vérifié} : l'outil \id{sprite-verify} écrit le code directement dans la
+mémoire de MAME, en \texttt{\&1000}, et y fait sauter le 8080
+(section~\ref{sec:verif-emulateur}). Le programme suppose un DAI de
+48~Ko (liste d'affichage en \texttt{\&BFFF}). Aucun export n'a été essayé
+sur un DAI réel.
+\end{attention}
+
+\begin{astuce}[Appeler la routine depuis votre programme]
+Une fois votre liste d'affichage construite (par exemple celle de
+\fichier{exemple.asm}, qui laisse \texttt{DAI\_HAUT} valable), l'affichage
+d'une frame tient en quelques lignes ; le fragment suivant s'assemble sans
+erreur avec \texttt{sjasmplus -{}-i8080} dans le répertoire d'export (le
+binaire produit ne contient que l'appel, pas la construction de l'écran) :
+\begin{lstlisting}
+        OUTPUT "jeu.bin"
+        ORG 0x1000
+start:  ; ... liste d'affichage construite, interruptions masquées ...
+        ld de, 86               ; ligne 86 de l'image
+        ld c, 14                ; champ 14 (x = 112)
+        call dai_scr_addr       ; HL = octet haut du champ
+        ld de, balle + 0 * 96   ; frame 0 (96 octets par frame)
+        ld b, 16                ; hauteur en lignes
+        ld c, 2                 ; largeur en champs (16 points / 8)
+        call dai_draw_masked
+fin:    jp fin
+
+        INCLUDE "dai_draw.asm"
+balle:  INCBIN "balle_balle.dai"
+\end{lstlisting}
+La routine ne restaure pas le décor : pour animer, sauvegardez les champs
+avant l'affichage ou redessinez le fond.
+\end{astuce}
+
 \subsection{Thomson TO9 (\id{thomson-linear}, \id{thomson-asm})}
 \label{sec:sauv-to9}
 
@@ -2160,6 +2435,7 @@ Du moins au plus sûr :
   \id{msx2-sprites}, \id{msx2-rom} & validé par émulateur & msxec \emph{et} openMSX 19.1 (C-BIOS MSX2) ; combinaison OU arbitrée par openMSX (section~\ref{sec:scene-ou}) \\
   \id{msx2-bitmap}, \id{msx2-bitmap-asm} & validé par émulateur & openMSX 19.1 (C-BIOS MSX2, 23 novembre 2026), SCREEN~5 à~8, via la routine \id{msx2\_bmp\_draw} ; capture double (640×480) pour distinguer les 512 colonnes de SCREEN~6 et~7 ; msxec non utilisé \\
   \id{ep-linear}, \id{ep-asm} & validé par émulateur & MAME 0.264 \cite{ep-mame-nick} (pilote \texttt{ep128}, ROM \fichier{ep128.zip} fournie par l'utilisateur, 23 novembre 2026), modes PIXEL 2, 4, 16 (FIXBIAS~9) et 256 couleurs, via la routine \id{ep\_draw\_masked} ; comparaison exacte des couleurs ; chargement de l'application par EXOS non exercé (code injecté en \texttt{\&0100}) ; Enterprise~64 non émulé \\
+  \id{dai-linear}, \id{dai-asm} & validé par émulateur & MAME 0.264 \cite{dai-mame} (pilote \texttt{dai}, ROM \fichier{dai.zip} fournie par l'utilisateur, 23 novembre 2026), modes graphiques 352, 176 et 88 points en 16 et 4 couleurs (registres de test 1, 3, 12, 14), via la routine \id{dai\_draw\_masked} ; comparaison exacte des couleurs ; programme écrit directement en mémoire (\texttt{\&1000}), chargement sur la machine non exercé \\
   \id{sam-linear}, \id{sam-asm} & validé par émulateur & SimCoupe 1.2.15 \cite{simcoupe}, comparaison octet par octet de la mémoire écran (MODE~1 à~4) et pixel par pixel de l'écran rendu (MODE~1 à~3) \\
   \id{amiga-sprite} & validé par émulateur & FS-UAE 3.0.3 \cite{fsuae} (A500, Kickstart 1.3), sprites simples et attachés \\
   \id{amiga-aga-sprite} & validé par émulateur & FS-UAE 3.0.3 (A1200, Kickstart 40.063 fournie par l'utilisateur) : 16, 32 et 64 pixels, attaché 64, \texttt{BPLCON4} \texttt{\$0011}, \texttt{\$0033}, \texttt{\$0022}, couleurs 24 bits (banques 0 et 1) ; comparaison RVB à $\pm 3$ \\
@@ -2191,7 +2467,11 @@ Machine ne s'automatise pas en ligne de commande : il n'a pas été utilisé.
 MAME sert à l'Archimedes et à l'Enterprise~128, avec des ROM fournies par
 l'utilisateur ; pour l'Enterprise, le programme d'exemple est écrit
 directement en mémoire, si bien que son chargement par EXOS n'a pas été
-vérifié, et l'Enterprise~64 n'a pas été émulé.
+vérifié, et l'Enterprise~64 n'a pas été émulé. MAME sert aussi au DAI
+(ROM fournie par l'utilisateur) : son programme d'exemple, un binaire
+brut, est lui aussi écrit directement en mémoire ; l'éditeur ne fournit
+aucun moyen de le charger sur un vrai DAI, et ce chargement n'est pas
+vérifié.
 \end{verif}
 
 \subsection{L'outil \id{sprite-verify} (utilisateurs avancés)}
@@ -2218,6 +2498,7 @@ cargo run -p sprite-verify -- aga        # amiga-aga-sprite 16/32/64 px dans FS-
 cargo run -p sprite-verify -- amiga-sw   # amiga-planar + amiga-asm (OCS et AGA) dans FS-UAE
 cargo run -p sprite-verify -- archimedes # archimedes-sprite + archimedes-asm dans MAME (modes 9, 12, 13)
 cargo run -p sprite-verify -- atari      # atari-planar + atari-asm (ST, STE), falcon-sprite + falcon-asm
+cargo run -p sprite-verify -- dai        # dai-linear + dai_draw_masked (8080) dans MAME (6 modes)
 cargo run -p sprite-verify -- enterprise # ep-linear + ep_draw_masked dans MAME (ep128, PIXEL 2/4/16/256)
 cargo run -p sprite-verify -- next       # next-sprites + next-nex dans CSpect (8 et 4 bits)
 cargo run -p sprite-verify -- oric       # oric-hires + oric-asm dans Oricutron (Atmos)
@@ -2232,7 +2513,7 @@ indique les fichiers attendus, et \lstinline{sprite-verify all} se termine
 donc par un code de sortie 1 dans un environnement qui n'en dispose pas.
 
 \paragraph{Affichage isolé.} Tous les émulateurs, sauf MAME pour
-l'Enterprise (lancé sans fenêtre, \texttt{-video none}), sont lancés dans
+l'Enterprise et le DAI (lancé sans fenêtre, \texttt{-video none}), sont lancés dans
 \textbf{un même serveur X imbriqué Xephyr}, démarré par l'outil au premier
 besoin (écran de 1280×1024 sans gestionnaire de fenêtres) et arrêté à la
 fin. Les fenêtres des émulateurs n'apparaissent donc pas sur votre bureau :
@@ -2245,7 +2526,7 @@ exemple \texttt{:0} pour observer les émulateurs, déconseillé pendant un
 travail sur le bureau).
 
 \paragraph{Prérequis.} Une \textbf{session graphique} X11 (inutile pour
-la seule cible \id{enterprise}) et le serveur
+les seules cibles \id{enterprise} et \id{dai}) et le serveur
 \texttt{Xephyr} (paquet \texttt{xserver-xephyr} sur Debian et Ubuntu),
 ImageMagick (\texttt{import}), \texttt{xwininfo}, \texttt{xkill}, Python~3
 (envoi de touches par XTest), \texttt{sjasmplus} \cite{sjasmplus} et, selon
@@ -2316,6 +2597,26 @@ les cibles :
     quitte. La commande
     \lstinline{mame -verifyroms -rompath <dossier> ep128} contrôle la ROM
     avant la vérification ;
+  \item DAI (\id{dai}) : \texttt{mame} (version 0.264 utilisée) et
+    sjasmplus (option \texttt{-{}-i8080}) ; la ROM \fichier{dai.zip} du
+    pilote \texttt{dai}, fournie par l'utilisateur, cherchée dans le
+    répertoire désigné par la variable \texttt{DAI\_ROMPATH}, sinon dans
+    \fichier{\textasciitilde/.mame/roms}, \fichier{\textasciitilde/mame/roms},
+    \fichier{\textasciitilde/Téléchargements},
+    \fichier{\textasciitilde/Downloads} et
+    \fichier{/media/<utilisateur>/SHARE/bios/mame}, puis recopiée une fois
+    dans le cache \fichier{target/verify-cache/dai/roms/} ; à défaut, la
+    cible échoue avec le message \enquote{dai.zip introuvable (variable
+    DAI\_ROMPATH)}. MAME est lancé sans fenêtre ni son (\texttt{-video none
+    -sound none}), avec \texttt{-noreadconfig} et des répertoires jetables,
+    sous \texttt{timeout} (120~s par mode) ; un script Lua attend
+    3~secondes émulées, écrit le programme d'exemple en \texttt{\&1000}, le
+    relit, puis met le compteur ordinal du 8080 à \texttt{\&1000} ;
+    2~secondes plus tard, il enregistre une capture de l'écran (1056×302,
+    image à partir de la ligne~4, un point couvrant 3, 6 ou 12 colonnes et
+    une ligne d'image 1, 2 ou 4 lignes de la capture) et quitte. La
+    commande \lstinline{mame -verifyroms -rompath <dossier> dai} contrôle
+    la ROM avant la vérification ;
   \item Atari : Hatari \cite{hatari} (\texttt{hatari} et sa console
     \texttt{hconsole}, cherchée dans
     \fichier{/usr/share/\allowbreak hatari/\allowbreak hconsole/}),
@@ -2400,6 +2701,12 @@ sur l'Enterprise, dans chacun des quatre modes, un sprite masqué (32×16,
 rouge, vert, bleu, jaune, cyan, magenta en COL0--COL7, bloc FIXBIAS~9 en
 16 couleurs, octets de couleur variés en 256 couleurs), un fond à motif
 (octet \texttt{\&5A}) et les deux mêmes positions ;
+sur le DAI, dans chacun des six modes, un sprite masqué de 16×16 points
+(en 16 couleurs, deux couleurs par champ variant d'un champ et d'une
+ligne à l'autre, avec des champs transparents ; en 4 couleurs, des points
+transparents isolés et les registres de test 1, 3, 12 et 14, autres que
+ceux du BASIC), un fond à motif (champs \texttt{A5 C4} en 16 couleurs,
+\texttt{5A 33} en 4 couleurs) et deux positions ;
 CLUT personnalisée et trois positions en SAM Coupé MODE~1 à~3. Les fichiers de travail (sources,
 binaires, captures, image attendue, différences, \fichier{rapport.txt}) sont
 écrits dans \fichier{target/verify/<cible>/}. L'outil affiche
@@ -2427,7 +2734,11 @@ openMSX en SCREEN~5, 6, 7 et~8 (écran entier de 256 ou 512×212 pixels,
 contrôle dessin/données à 0 écart), et la nouvelle cible \id{enterprise}
 0 pixel différent dans MAME 0.264 (pilote \texttt{ep128}) sur l'image
 entière de 256 lignes (640, 320, 160 ou 80 pixels de large) dans les
-quatre modes PIXEL. MAME convertissant les octets de couleur par une table
+quatre modes PIXEL ; la cible \id{dai}, ajoutée le même jour, a donné
+0 pixel différent dans MAME 0.264 (pilote \texttt{dai}) sur l'image entière
+(352×260, 176×130 ou 88×65 points) dans les six modes graphiques, avec une
+comparaison exacte à la palette de MAME (un prototype préalable, en
+352 points et 16 couleurs, avait donné 0 écart). MAME convertissant les octets de couleur par une table
 connue (rouge et vert : 0, 33, 70, 102, 153, 185, 222, 255 ; bleu : 0, 69,
 186, 255), la comparaison y est exacte, sans rattachement aux couleurs
 voisines ; un essai préalable sur les 256 couleurs avait confirmé l'ordre

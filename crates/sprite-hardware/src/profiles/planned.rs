@@ -212,14 +212,20 @@ pub const ENTERPRISE: &[PlannedMode] = &[
     ),
 ];
 
+/// DAI : modes encore prévus (les modes graphiques 88, 176 et 352 points
+/// sont éditables).
+pub const DAI: &[PlannedMode] = &[
+    p(
+        "528 points, modes caractères",
+        "528×240, palette 16 couleurs.",
+        "528 = largeur du mode texte (66 caractères) ; pixels 2:3, bords rognés par le matériel.",
+    ),
+    p(
+        "4 couleurs avec changement de registre par ligne",
+        "4 couleurs par ligne (une change par ligne).",
+        "Un seul des 4 registres peut changer au début de chaque ligne : palette variable par ligne.",
+    ),
+];
+
 /// Planned-only machines : (id, nom, famille, modes prévus).
-pub const MACHINES: &[(&str, &str, &str, &[PlannedMode])] = &[(
-    "dai",
-    "DAI Imagination Machine",
-    "Indata",
-    &[p(
-        "Logiciel",
-        "352×260 ou 528×240, palette 16 couleurs ; 4 couleurs par ligne (une change par ligne) ou 16 couleurs avec 2 couleurs par bloc de 8 pixels.",
-        "352×260 confirmé (résolution choisie par ligne) ; 528×240 non confirmé (528 = mode texte).",
-    )],
-)];
+pub const MACHINES: &[(&str, &str, &str, &[PlannedMode])] = &[];

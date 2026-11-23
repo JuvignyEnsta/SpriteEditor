@@ -148,7 +148,7 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
 \label{sec:limitations}
 
 \begin{itemize}
-  \item vingt-cinq machines éditables, 65 modes (\code{sprite-cli profiles},
+  \item vingt-six machines (vingt-deux familles) éditables, 71 modes (\code{sprite-cli profiles},
     23 novembre 2026) : PC moderne ; PC MCGA/VGA mode~13h ; ZX Spectrum ;
     C64 sprites matériels ; CPC modes 0/1/2 ; MSX1 et TI-99/4A sprites
     matériels ; MSX2 sprites mode~2 et modes bitmap SCREEN~5 à~8 (logiciels) ; MSX2+ et MSX turbo~R SCREEN~12 (YJK) ;
@@ -160,9 +160,13 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
     basse et moyenne résolution ; Atari Falcon 320×240 en 256~couleurs et en
     couleur vraie ; Acorn Archimedes modes 9, 12 et~13 ; Oric-1/Atmos HIRES ;
     Enterprise 64/128 en mode PIXEL de Nick (640, 320, 160 ou 80 × 256 en
-    2, 4, 16 ou 256~couleurs, une palette par écran).
-    Une famille du catalogue reste \enquote{prévue} et non éditable
-    (DAI), de même que les modes de \code{planned::} : modes
+    2, 4, 16 ou 256~couleurs, une palette par écran) ; DAI Personal
+    Computer en modes graphiques (352×260, 176×130 ou 88×65 en 16~couleurs,
+    deux par champ 8×1, ou en 4~registres parmi 16, un mode et une palette
+    par écran).
+    Plus aucune famille du catalogue n'est seulement \enquote{prévue}
+    (\code{planned::MACHINES} est vide) ; restent non éditables les modes de
+    \code{planned::} : modes
     logiciels du C64, du MSX1 (SCREEN~2) et modes à motifs hérités du MSX1
     sur le MSX2 (SCREEN~2 à~4), overscan du CPC et du CPC Plus, EHB, HAM6, écrans entrelacés et routine
     au blitter de l'Amiga, HAM8 et 640×256 en 8~plans de l'AGA, sprites AGA
@@ -172,7 +176,8 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
     640×512 de l'Archimedes, mode~12h et mode~X du VGA, SCREEN~10/11,
     modes bitmap SCREEN~5 à~8 et sprites matériels du MSX2+ et du turbo~R,
     mode ATTRIBUTE (cellules 8×1), LPIXEL, entrelacé 640×512 et palettes
-    par bande de lignes de l'Enterprise ;
+    par bande de lignes de l'Enterprise, 528~points, modes caractères et
+    changement de registre par ligne du DAI ;
   \item scènes : pas de décor (donc pas de color clash avec un décor), pas de
     multiplexage, partage des registres de couleur contrôlé seulement par
     l'avertissement global \code{project.multiple-palettes} (pas de répartition
@@ -188,6 +193,13 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
     chrominance se mélangerait à celle du fond, que l'éditeur ne connaît
     pas ; un sprite non aligné sur 4 pixels produit donc cette erreur en plus
     de l'avertissement \code{scene.unaligned} ;
+  \item DAI en 16~couleurs : la validation de scène ne contrôle que la
+    contrainte de couleurs (\code{ColorsPerBlock}, deux couleurs par champ
+    de l'image assemblée) et l'alignement sur 8~points ;
+    \code{UniformBlockMask} n'est vérifiée que sprite par sprite, si bien
+    qu'une superposition qui laisse un champ partiellement couvert n'est
+    pas signalée (section~\ref{sec:mat-dai}) ; la règle d'extension du fond
+    n'est ni modélisée ni vérifiée (l'encodeur l'évite) ;
   \item pas d'agrandissement matériel (×2 C64/MSX, ×2/×4/×8 Next) dans le
     modèle (le CPC Plus le représente par trois modes) ; ni miroirs, ni
     rotation, ni sprites relatifs du Next ; FLASH Spectrum non géré ;
@@ -206,8 +218,9 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
     droite ; Falcon couleur vraie : au pixel ; Amiga logiciel : au pixel,
     sans blitter, le mot qui suit le sprite étant relu et réécrit), 6809
     (Thomson : à 8 ou 4~pixels près), 6502 (Oric : à la cellule de 6~pixels
-    près), x86 (VGA : au pixel près) et ARM2 (Archimedes : à l'octet près,
-    2~pixels en 16~couleurs) ; les machines à sprites matériels ont des
+    près), x86 (VGA : au pixel près), ARM2 (Archimedes : à l'octet près,
+    2~pixels en 16~couleurs) et Intel 8080 (DAI : au champ de 8~points près,
+    routine générée pour la liste d'affichage du programme d'exemple) ; les machines à sprites matériels ont des
     programmes d'exemple (cartouches MSX et CPC Plus, \code{.nex} du Next)
     mais pas de routine réutilisable ; la cartouche des modes logiciels du
     CPC Plus est une banque de 16~Ko : au-delà de 16\,000~octets de première
@@ -219,7 +232,9 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
     SCREEN~8) n'a jamais de cartouche, bien que la routine accepte
     \code{C} = 0 (section~\ref{sec:asm-msx2-sw}) ; les blocs d'amorçage des sprites
     matériels Amiga (OCS et AGA) ne sont pas des exports ; le programme
-    Archimedes ne rend pas la main au bureau ;
+    Archimedes ne rend pas la main au bureau, ni celui du DAI au BASIC ; le
+    programme du DAI n'est produit que si la première frame tient en
+    11\,500~octets et 255~lignes (section~\ref{sec:asm-dai}) ;
   \item vérification en émulateur sur un projet de test par mode (quatre des
     six modes AGA) ; TI-99/4A, TO7 d'origine et Oric-1 non émulés ; STE
     vérifié en basse résolution seulement ; \textbf{MSX turbo~R non exécuté}
@@ -274,8 +289,9 @@ Restent ouverts (jalon~1) :
 \begin{enumerate}
   \item \textbf{Code de diagnostic inatteignable} :
     \code{project.mode-not-editable} ne peut pas être produit aujourd'hui (aucun
-    mode \code{Specified} dans une machine implémentée ; les familles prévues
-    n'ont pas de mode et donnent \code{project.unknown-mode}). Il est conservé
+    mode \code{Specified} dans une machine implémentée ; les modes prévus
+    n'ont pas de \code{ModeProfile} et donnent \code{project.unknown-mode},
+    et il n'existe plus de famille prévue depuis le DAI). Il est conservé
     pour les futurs modes au statut \code{Specified}.
   \item \textbf{Règle peu testée} : \code{Constraint::ColorsPerBlock} (code
     \code{block.colors}) n'était utilisée par aucun profil ; depuis le
@@ -417,6 +433,16 @@ par défaut, sans chercher le meilleur ; le statut d'export ne distingue pas
 l'Enterprise 64 de l'Enterprise 128, alors que seul le 128 a été émulé et
 que le programme d'exemple l'exige.
 
+Constatés pendant la rédaction de la partie DAI de ce manuel, puis
+\textbf{corrigés} le 23~novembre 2026 : dans \fichier{repair.rs}, le
+commentaire \code{///} de \code{repair\_yjk} avait été séparé de sa fonction
+par l'insertion de \code{repair\_uniform\_mask}, et le commentaire de module
+\code{//!} ne citait pas la nouvelle réparation ; quand la première frame
+dépasse 255~lignes, \code{dai-asm} écrit désormais
+\enquote{\texttt{Pas de programme d'exemple : la routine compte les lignes
+sur 8 bits (au plus 255) et le sprite en a 260.}} au lieu du message sur la
+limite de 11\,500~octets.
+
 \section{Feuille de route}
 \label{sec:roadmap}
 
@@ -484,6 +510,17 @@ un serveur Xephyr commun) et, du \textbf{jalon~5} (en cours d'après le
     (\code{ep128}, injection Lua, sans fenêtre) avec 0~pixel différent dans
     les quatre modes (ADR-034, sections~\ref{sec:mat-enterprise},
     \ref{sec:exp-enterprise} et~\ref{sec:verif-enterprise}) ;
+  \item DAI Personal Computer, dernière famille du cahier à ouvrir : modes
+    graphiques de 352, 176 et 88~points en 16 et 4~couleurs, nouvelle
+    contrainte générique \code{Constraint::UniformBlockMask} (champs 8×1 à
+    masque entier, diagnostic \code{block.mask}, réparation
+    \code{repair\_uniform\_mask}), format \code{dai-linear} (masque, haut,
+    bas par champ ; avant-plan = premier point), routine Intel 8080
+    \code{dai\_draw\_masked} et binaire qui construit sa liste d'affichage,
+    vérifiés dans MAME (\code{dai}, injection Lua, sans fenêtre) avec
+    0~pixel différent dans les six modes (ADR-035,
+    sections~\ref{sec:mat-dai}, \ref{sec:exp-dai} et~\ref{sec:verif-dai}) ;
+    \code{planned::MACHINES} est désormais vide ;
   \item éditeur : sélecteur de couleur paginé pour les palettes de 512 et
     4\,096~couleurs (test \code{large\_physical\_palettes\_fit\_on\_screen}).
 \end{itemize}
@@ -492,9 +529,12 @@ Restent pour le jalon~5, d'après le \fichier{README.md} et l'état réel du
 code :
 
 \begin{description}[style=nextline]
-  \item[Machines et modes] DAI, prochaine famille à ouvrir (seule famille
-    encore \enquote{prévue} ; ses ROM sont disponibles chez l'utilisateur,
-    comme l'étaient celles de l'Enterprise) ; sur l'Enterprise, le mode
+  \item[Machines et modes] plus aucune famille n'est à ouvrir : toutes les
+    familles du cahier ont des modes éditables et vérifiés. Restent les
+    modes listés dans les tableaux \code{planned::*} : sur le DAI,
+    528~points et modes caractères (correction n\textsuperscript{o}~11 :
+    528×240 non confirmé) et changement de registre de couleur en cours
+    d'écran (\code{planned::DAI}) ; sur l'Enterprise, le mode
     ATTRIBUTE (cellules 8×1, correction n\textsuperscript{o}~10 du cahier,
     attention : MAME ignore VRES dans ce mode), LPIXEL, l'entrelacé
     640×512 (non émulé par MAME) et les palettes par bande de lignes
@@ -514,7 +554,11 @@ code :
   \item[Exports] copies prédécalées pour l'Oric (position au pixel) ;
     découpage aux bords de l'écran dans les routines ; programme Enterprise
     qui rende la main à EXOS (l'exemple actuel coupe le système et
-    s'arrête).
+    s'arrête) ; de même, programme DAI qui rende la main au BASIC, et
+    routine DAI utilisable avec une autre liste d'affichage que celle de
+    l'exemple (aujourd'hui \code{DAI\_HAUT} et \code{DAI\_OCTETS\_LIGNE}
+    sont fixés à la génération) ; contrôle de \code{UniformBlockMask} dans
+    la validation de scène.
   \item[Vérification] \textbf{MSX turbo~R dans openMSX} (installer les ROM
     système d'un FS-A1ST ou FS-A1GT, puis \code{cargo run -p sprite-verify
     -{}- turbor}) avant tout passage de \code{msx2plus-yjk} et
@@ -523,7 +567,9 @@ code :
     émulateur), STE en moyenne résolution, TI-99/4A dans un émulateur dédié,
     modes AGA attachés de 16 et 32~pixels, Oric-1 (ROM 1.0), Enterprise~64
     et chargement réel de l'application de type~5 par EXOS (cassette ou
-    disquette émulée) ; instantanés
+    disquette émulée), chargement du binaire DAI depuis une cassette émulée
+    au lieu de l'injection Lua, règle d'extension du fond du DAI (non émulée
+    par MAME) ; instantanés
     pour vérification manuelle dans Retro Virtual Machine.
   \item[Interface] traduction de l'interface (extraction des chaînes
     françaises).

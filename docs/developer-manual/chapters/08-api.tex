@@ -264,6 +264,33 @@ Points d'attention :
       \item côté \crate{sprite-verify} : le module \code{enterprise}
         (cible \code{enterprise}).
     \end{itemize}
+    Ajouts du DAI Personal Computer (jalon~5, ADR-035,
+    section~\ref{sec:api-dai}) :
+    \begin{itemize}
+      \item \code{sprite\_hardware::model::Constraint} : variante
+        \code{UniformBlockMask \{block: Size\}} ;
+        \code{validate::BlockProblem} : variante \code{PartialMask}
+        (code \code{block.mask}) ; un \code{match} exhaustif écrit hors du
+        crate sur l'une de ces énumérations doit les traiter ;
+      \item \code{sprite\_hardware::profiles::dai} (module nouveau) :
+        \code{PALETTE}, \code{MODES}, \code{DaiLayout} (champs
+        \code{fields}, \code{lines}, \code{repeat}, \code{sixteen} ;
+        méthodes \code{bytes\_per\_line}, \code{mode\_byte}),
+        \code{layout} ; \code{profiles::planned::DAI} (nouveau) ;
+        \code{profiles::planned::MACHINES} est désormais \textbf{vide} ;
+      \item \code{sprite\_formats::native::dai} (module nouveau) :
+        \code{encode\_frame}, \code{field\_value}, \code{decode\_frame},
+        \code{encode\_registers} ;
+      \item \code{sprite\_formats::asm} : \code{dai\_draw\_routine},
+        \code{dai\_image\_top}, \code{DaiExample}, \code{dai\_example\_bin},
+        \code{DAI\_BIN\_FRAME\_MAX} ;
+      \item \code{sprite\_formats::export} : \code{DaiLinear},
+        \code{DaiAsm} ; le registre compte désormais 45~exporteurs
+        (sortie de \code{sprite-cli exporters} du 23~novembre 2026), dont
+        les trois générateurs de code ;
+      \item côté \crate{sprite-verify} : le module \code{dai} (cible
+        \code{dai}).
+    \end{itemize}
     L'extrait du listing~\ref{lst:scene-api} (chapitre~\ref{chap:modele})
     montre la création, la validation et le rendu d'une scène.
 \end{itemize}
@@ -573,6 +600,156 @@ ses fonctions privées (\code{prepare\_roms}, \code{test\_project},
 \code{run\_mode}, \code{mame\_rgb}) sont décrites
 section~\ref{sec:verif-enterprise}.
 
+\section{DAI Personal Computer, modes graphiques (jalon~5)}
+\label{sec:api-dai}
+
+Un outil qui écrit lui-même des sprites pour le générateur graphique du DAI
+dispose de trois briques (sections~\ref{sec:mat-dai}, \ref{sec:exp-dai}
+et~\ref{sec:asm-dai}) :
+
+\begin{itemize}
+  \item \code{sprite\_hardware::profiles::dai} :
+    \code{layout(mode\_id: \&str) -> Option<DaiLayout>} (\code{None} hors
+    des six modes), la structure \code{DaiLayout} (\code{fields: u32},
+    \code{lines: u32}, \code{repeat: u8}, \code{sixteen: bool} ;
+    \code{bytes\_per\_line(self) -> u32}, \code{mode\_byte(self) -> u8}),
+    \code{PALETTE: \&[PaletteColor]} (16~couleurs fixes) et
+    \code{MODES: \&[ModeProfile]} ; la contrainte de masque est
+    \code{model::Constraint::UniformBlockMask \{block\}}, diagnostiquée par
+    \code{validate::block\_issues} (\code{BlockProblem::PartialMask}, code
+    \code{block.mask}) ;
+  \item \code{sprite\_formats::native::dai} :
+    \code{encode\_frame(frame: \&Frame, sixteen: bool, t: Transparency) ->
+    Result<Vec<u8>, FormatError>},
+    \code{field\_value(high: u8, low: u8, k: u32, sixteen: bool) -> u32},
+    \code{decode\_frame(bytes: \&[u8], width: u32, height: u32, sixteen:
+    bool) -> Result<Vec<Option<u32>{}>, FormatError>} et
+    \code{encode\_registers(codes: \&[HwColor]) -> Vec<u8>} ;
+  \item \code{sprite\_formats::asm} : \code{dai\_draw\_routine(bytes\_per\_line:
+    u32, top: u32) -> String} (source 8080 des deux routines),
+    \code{dai\_image\_top(line\_fields: u32) -> u32}, la structure
+    \code{DaiExample<'a>}, le générateur \code{dai\_example\_bin(e:
+    \&DaiExample<'\_>) -> String} et la limite \code{DAI\_BIN\_FRAME\_MAX:
+    usize} (11\,500).
+\end{itemize}
+
+L'extrait suivant a été compilé et exécuté hors dépôt contre le code
+courant (crate temporaire dépendant de \crate{sprite-core},
+\crate{sprite-hardware} et \crate{sprite-formats} par chemin,
+\code{CARGO\_TARGET\_DIR} partagé, 23~novembre 2026 ; \code{cargo clippy
+-{}- -D warnings} et \code{cargo fmt -{}-check} sans remarque) ; il reprend
+les vecteurs de \code{reference\_vectors} et calcule l'adresse d'un champ
+dans la liste d'affichage du programme d'exemple.
+
+\begin{lstlisting}[language=Rust,caption={[Sprite DAI en 16 et 4~couleurs]Données
+  \code{dai-linear}, adresse d'un champ dans la liste d'affichage,
+  contraintes et générateurs du DAI (extrait vérifié par compilation et
+  exécution hors dépôt).},label={lst:dai-api}]
+use sprite_core::{Frame, HwColor, Ink, Point, Size, Transparency};
+use sprite_formats::asm::{
+    DAI_BIN_FRAME_MAX, DaiExample, dai_draw_routine, dai_example_bin, dai_image_top,
+};
+use sprite_formats::find_exporter;
+use sprite_formats::native::dai::{decode_frame, encode_frame, encode_registers, field_value};
+use sprite_hardware::model::Constraint;
+use sprite_hardware::profiles::dai::{MODES, PALETTE, layout};
+
+/// Données `dai-linear` d'une frame et adresses (octet haut, octet bas) du
+/// champ de son coin supérieur gauche, en (ligne, champ), dans la liste
+/// d'affichage du programme d'exemple ; `None` hors des modes du DAI ou pour
+/// une frame non encodable.
+pub fn dai_sprite(mode: &str, frame: &Frame, line: u32, field: u32) -> Option<(Vec<u8>, u32, u32)> {
+    let l = layout(mode)?;
+    let bytes = encode_frame(frame, l.sixteen, Transparency::Mask).ok()?;
+    let top = dai_image_top(l.fields) - line * l.bytes_per_line();
+    Some((bytes, top - 2 - 2 * field, top - 3 - 2 * field))
+}
+
+/// Frame d'une ligne : `None` = point transparent.
+fn row(values: &[Option<u32>]) -> Frame {
+    let mut f = Frame::new(Size::new(values.len() as u32, 1), 0).expect("taille valide");
+    f.ensure_mask();
+    for (x, v) in values.iter().enumerate() {
+        let ink = v.map_or(Ink::Erase, Ink::Color);
+        f.paint(Point::new(x as i32, 0), ink, Transparency::Mask);
+    }
+    f
+}
+
+fn main() {
+    // 16 couleurs : 2 couleurs par champ, avant-plan = premier point.
+    let f = row(&[3, 3, 9, 3, 9, 9, 9, 3].map(Some));
+    let (bytes, high, low) = dai_sprite("sw-352-16", &f, 86, 14).expect("mode du DAI");
+    assert_eq!(bytes, [0x00, 0xD1, 0x39]);
+    assert_eq!(high, 0xBE97 - 86 * 90 - 2 - 2 * 14);
+    assert_eq!(low, high - 1);
+    assert_eq!(field_value(0xD1, 0x39, 2, true), 9);
+    assert_eq!(
+        decode_frame(&bytes, 8, 1, true).expect("longueur cohérente")[0],
+        Some(3)
+    );
+    assert_eq!(dai_sprite("sw-pixel16", &f, 0, 0), None);
+
+    // Masque : par champ entier en 16 couleurs, au point près en 4 couleurs.
+    let mut partial = row(&[Some(1); 8]);
+    partial.paint(Point::new(3, 0), Ink::Erase, Transparency::Mask);
+    assert!(encode_frame(&partial, true, Transparency::Mask).is_err());
+    let mut four = row(&[0, 1, 2, 3, 0, 3, 2, 1].map(Some));
+    four.paint(Point::new(4, 0), Ink::Erase, Transparency::Mask);
+    let (bytes4, _, _) = dai_sprite("sw-88-4", &four, 0, 0).expect("4 couleurs");
+    assert_eq!(bytes4, [0x08, 0x36, 0x55]);
+
+    // Profils : contraintes du mode 16 couleurs, palette fixe, registres.
+    let m16 = MODES
+        .iter()
+        .find(|m| m.id == "sw-176-16")
+        .expect("mode présent");
+    assert!(m16.constraints.contains(&Constraint::UniformBlockMask {
+        block: Size::new(8, 1)
+    }));
+    assert_eq!(PALETTE[5].name, "vert émeraude");
+    let l = layout("sw-176-16").expect("géométrie");
+    assert_eq!((l.bytes_per_line(), l.mode_byte()), (46, 0x91));
+    let regs = encode_registers(&[HwColor(1), HwColor(3), HwColor(12), HwColor(14)]);
+    assert_eq!(regs, [1, 3, 12, 14]);
+
+    // Routine 8080 et programme d'exemple (sources sjasmplus --i8080).
+    let routine = dai_draw_routine(90, dai_image_top(44));
+    assert!(routine.contains("dai_draw_masked:") && routine.contains("0xBE97"));
+    let bin = dai_example_bin(&DaiExample {
+        data: "sprite.dai",
+        bin: "demo.bin",
+        line_fields: 44,
+        lines: 260,
+        mode_byte: 0xA0,
+        registers: [0, 5, 10, 15],
+        fill: (0x00, 0x00),
+        fields: 1,
+        height: 1,
+        positions: &[(86, 14)],
+    });
+    assert!(bin.contains("ORG 0x1000") && bin.contains("ASSERT $ <= 0x4000"));
+    assert!(bytes.len() <= DAI_BIN_FRAME_MAX);
+    let asm = find_exporter("dai-asm").expect("exporteur enregistré");
+    assert!(asm.supports("dai", "sw-88-4"));
+    assert!(!asm.supports("enterprise", "sw-pixel4"));
+}
+\end{lstlisting}
+
+Les assertions passent. Le source renvoyé par \code{dai\_example\_bin}
+inclut \code{data} par \code{INCBIN} et contient déjà les routines (pas
+d'\code{INCLUDE}) : seul le fichier \code{.dai} doit se trouver dans le
+répertoire d'assemblage. L'adresse calculée par \code{dai\_sprite} est celle
+de la liste d'affichage du programme d'exemple (image sous quatre lignes de
+registres) ; une autre liste d'affichage demande un autre \code{top} pour
+\code{dai\_draw\_routine}. \code{status\_for("dai", m)} vaut
+\code{EmulatorVerified} pour les deux exporteurs et les six modes.
+
+Côté \crate{sprite-verify}, binaire et non bibliothèque, le module
+\code{dai} n'exporte que \code{run() -> Result<Outcome, String>} ; ses
+fonctions privées (\code{prepare\_roms}, \code{test\_project},
+\code{run\_mode}) sont décrites section~\ref{sec:verif-dai}.
+
 \section{Conversion par l'API}
 
 \begin{lstlisting}[language=Rust,caption={Conversion vers le Spectrum avec
@@ -728,7 +905,7 @@ d'erreur, préfixé \enquote{erreur :}).
   \code{new} & \code{--machine --mode [--size LxH] [--name] sortie} & \code{find\_mode}, \code{is\_editable}, \code{size\_rule.accepts} (taille refusée si non permise par le mode), \code{default\_palette}, \code{default\_fill}, \code{Project::new}, \code{save\_project} \\
   \code{info} & \code{projet} & \code{load\_project}, \code{Project::sprites}, \code{Project::scenes} (nom, taille, nombre de placements) \\
   \code{validate} & \code{projet} & \code{validate\_project}, \code{Location::describe} \\
-  \code{export} & \code{projet --format ID --out DIR [--sprite planche:index]} & \code{run\_export}, \code{write\_outputs} ; \code{ID} parmi les 43 exporteurs (liste : \code{sprite-cli exporters}), dont \code{zx-asm} et \code{code-c|code-rust|code-python} \\
+  \code{export} & \code{projet --format ID --out DIR [--sprite planche:index]} & \code{run\_export}, \code{write\_outputs} ; \code{ID} parmi les 45 exporteurs (liste : \code{sprite-cli exporters}), dont \code{zx-asm} et \code{code-c|code-rust|code-python} \\
   \code{convert} & \code{projet --machine --mode [--repair] sortie} & \code{convert\_project}, \code{save\_project} \\
   \code{import-png} & \code{png --machine --mode [--cell LxH] [--rebuild-palette] sortie} & \code{import\_png}, \code{validate\_project}, \code{save\_project} \\
   \code{matrix} & \code{[--format markdown|latex] [--output FICHIER]} & \code{matrix::markdown}, \code{matrix::latex} \\
@@ -784,8 +961,9 @@ précédents n'ont pas été recompilés à cette occasion. L'extrait des modes
 bitmap du MSX2 (listing~\ref{lst:msx2-bitmap-api}) a été compilé et exécuté
 le même jour dans un crate de même structure (sans \crate{sprite-render} ni
 \code{serde\_json}), puis vérifié par \code{cargo clippy -{}- -D warnings} ;
-de même pour l'extrait de l'Enterprise (listing~\ref{lst:ep-api}), vérifié
-en outre par \code{cargo fmt -{}-check}. Les octets complets
+de même pour les extraits de l'Enterprise (listing~\ref{lst:ep-api}) et
+du DAI (listing~\ref{lst:dai-api}), vérifiés en outre par \code{cargo fmt
+-{}-check}. Les octets complets
 des paires attachées Amiga cités au chapitre~\ref{chap:exports} ont été
 produits dans le même crate, dont voici le manifeste :
 

@@ -88,7 +88,10 @@ Videl du Falcon, code \code{r <{}< 12 | g <{}< 6 | b}, 262\,144 couleurs),
 l'Enterprise (code \code{r <{}< 5 | g <{}< 2 | b}, \enquote{RRRGGGBB}) ;
 \code{PhysicalPalette::Fixed} décrit les 256 couleurs
 fixes du mode~13 de l'Archimedes, calculées à la compilation
-(\code{archimedes::MODE13\_PALETTE}, section~\ref{sec:mat-archimedes}).
+(\code{archimedes::MODE13\_PALETTE}, section~\ref{sec:mat-archimedes}),
+et les 16~couleurs du DAI (\code{dai::PALETTE}, section~\ref{sec:mat-dai}),
+utilisées avec la règle \code{Fixed} en 16~couleurs et \code{Free} en
+4~couleurs.
 \code{ColorModel::Direct} quitte le seul PC moderne : couleur vraie RGB~565
 du Falcon (\code{atari-falcon/sw-tc}) et couleur 5-5-5 du SCREEN~12 du
 MSX2+, qui n'est \emph{pas} libre puisque la contrainte
@@ -114,8 +117,9 @@ l'Enterprise (ADR-034), dont l'octet d'écran \emph{est} la couleur.
     \code{ColorsPerBlock \{block: 8×1, max: 2\}} est utilisée par les modes à
     attributs des Thomson (constante \code{ATTR8X1} de
     \fichier{profiles/thomson.rs}, section~\ref{sec:thomson-profile}), dont
-    le TO9 au jalon~5 ; elle servira aussi à d'autres modes 8×1 (MSX
-    SCREEN~2, prévu). Le SAM MODE~2, bien qu'à cellules 8×1, n'en relève
+    le TO9 au jalon~5, et par les trois modes 16~couleurs du DAI
+    (constante \code{FIELDS}, section~\ref{sec:mat-dai}) ; elle servira
+    aussi à d'autres modes 8×1 (MSX SCREEN~2, prévu). Le SAM MODE~2, bien qu'à cellules 8×1, n'en relève
     pas : il impose en plus la moitié de palette (\code{BrightHalves}
     ci-dessous) ;
   \item \code{Constraint::BrightHalves \{block\}} (jalon~5, ADR-027) :
@@ -135,6 +139,17 @@ l'Enterprise (ADR-034), dont l'octet d'écran \emph{est} la couleur.
     sprite et celle de l'écran), et ses quatre couleurs 5-5-5 doivent
     partager une chrominance $(J, K)$, ce que vérifie \code{yjk::solve}
     (\code{yjk.group.colors}) ;
+  \item \code{Constraint::UniformBlockMask \{block\}} (jalon~5, ADR-035) :
+    contrainte générique sur le \emph{masque} seul. Chaque bloc
+    \code{block}, aligné sur l'origine du sprite, est entièrement opaque ou
+    entièrement transparent (\code{block.mask}) ; les couleurs ne sont pas
+    examinées. Elle sert aux champs 8×1 du DAI en 16~couleurs, où elle
+    accompagne \code{ColorsPerBlock \{block: 8×1, max: 2\}} : la routine
+    écrit le champ entier (motif, avant-plan et fond) ou le saute, et un
+    masque partiel mélangerait les deux couleurs du champ et celles du décor
+    (section~\ref{sec:mat-dai}). C'est la règle de masque de
+    \code{YjkGroups} séparée de sa règle de couleurs, avec un bloc
+    paramétrable ;
   \item \code{Constraint::ColorsPerSpriteLine \{max\}} (jalon~2, ADR-015) : au
     plus \code{max} couleurs matérielles distinctes parmi les pixels opaques de
     \emph{chaque ligne du sprite} (MSX2 mode~2 : \code{max = 1}). C'est une
@@ -164,13 +179,18 @@ l'Enterprise (ADR-034), dont l'octet d'écran \emph{est} la couleur.
 
 \code{ModeProfile::attribute\_block()} renvoie la taille du bloc de la première
 contrainte de blocs de l'écran (\code{SpectrumAttributes} : 8×8 ;
-\code{ColorsPerBlock} et \code{BrightHalves} : \code{block} ;
-\code{YjkGroups} : 4×1) et \code{screen\_constraint()} la
-première contrainte qui n'est pas \code{ColorsPerSpriteLine}. Les deux
+\code{ColorsPerBlock}, \code{BrightHalves} et \code{UniformBlockMask} :
+\code{block} ; \code{YjkGroups} : 4×1) et \code{screen\_constraint()} la
+première contrainte qui n'est pas \code{ColorsPerSpriteLine}. Les
 contraintes du jalon~5 sont donc traitées comme des contraintes \emph{de
 l'écran} : grille et damier de l'éditeur, avertissement
 \code{scene.unaligned} et clash composite des scènes (voir toutefois la
-remarque de la section~\ref{sec:scene-validation}). Le test
+remarque de la section~\ref{sec:scene-validation}). Un mode qui déclare
+plusieurs contraintes n'en expose qu'une à la scène : pour le DAI en
+16~couleurs, \code{FIELDS} place \code{ColorsPerBlock} avant
+\code{UniformBlockMask}, si bien que \code{screen\_constraint()} renvoie
+la contrainte de couleurs et que le masque par champ n'est contrôlé que
+sprite par sprite (\code{validate\_frame}). Le test
 \code{attribute\_blocks} (\fichier{catalog.rs}) vérifie 8×8 pour le Spectrum et
 \code{None} pour \code{pc-modern/rgba32}.
 
@@ -205,7 +225,9 @@ l'Amiga OCS/ECS, puis Atari ST \code{atari-st} et STE \code{atari-ste} en fin
 de tableau ; modes du jalon~4 : tableau~\ref{tab:modes-j4}). Le jalon~5 y
 insère PC MCGA/VGA \code{pc-vga} juste après le PC moderne, Thomson TO9
 \code{thomson-to9} après le TO8, MSX2+ \code{msx2plus} et MSX turbo~R
-\code{msx-turbo-r} après le MSX2, Enterprise 64/128 \code{enterprise}
+\code{msx-turbo-r} après le MSX2, DAI Imagination Machine \code{dai}
+(famille \enquote{Indata}, modèle \enquote{DAI Personal Computer 48K},
+auparavant seulement prévue), Enterprise 64/128 \code{enterprise}
 (famille \enquote{Enterprise / Elan}, modèles Enterprise~64 et~128,
 auparavant seulement prévue) puis Acorn Archimedes \code{archimedes} après
 l'Amiga AGA et Atari Falcon~030 \code{atari-falcon} en fin de tableau ; il
@@ -214,20 +236,24 @@ ajoute aussi des modes aux machines \code{sam-coupe} (MODE~1 à~3),
 \code{cpc-plus} (modes logiciels 0, 1 et~2, placés après les trois modes
 de sprites ASIC) et \code{msx2} (modes bitmap SCREEN~5 à~8, placés après
 le mode de sprites matériels). Le
-tableau compte désormais \textbf{25~machines et 65~modes} (décompte de
-\code{sprite-cli profiles} du 23~novembre 2026, après l'ajout des quatre
-modes PIXEL de l'Enterprise), le mode
+tableau compte désormais \textbf{26~machines (22~familles) et
+71~modes} (décompte de \code{sprite-cli profiles} du 23~novembre 2026,
+après l'ajout des six modes graphiques du DAI), le mode
 \code{sw-yjk} étant compté pour le MSX2+ et pour le turbo~R
 (tableau~\ref{tab:modes-j5}) ;
 \code{machines()} y ajoute, une
 seule fois (\code{OnceLock}), les familles \emph{prévues} de
-\code{profiles::planned::MACHINES} (depuis l'Enterprise, la seule DAI),
+\code{profiles::planned::MACHINES},
 transformées en \code{MachineProfile} sans
-mode (\code{modes: \&[]}) avec leurs \code{PlannedMode}. L'ordre du catalogue est
+mode (\code{modes: \&[]}) avec leurs \code{PlannedMode}. Depuis
+l'ouverture du DAI, ce tableau est \textbf{vide} : toutes les familles du
+cahier d'inception sont éditables, et le mécanisme ne sert plus qu'à une
+famille future qu'on voudrait cataloguer avant de la spécifier. L'ordre du catalogue est
 celui de l'interface. \code{find\_machine(id)} et
 \code{find\_mode(machine, mode)} effectuent les recherches ; un projet visant une
-machine prévue est donc rejeté par le validateur avec
-\code{project.unknown-mode} (test \code{planned\_machine\_is\_rejected}).
+machine prévue ou un mode prévu (sans \code{ModeProfile}) est donc rejeté
+par le validateur avec \code{project.unknown-mode} (test
+\code{planned\_machine\_is\_rejected}).
 
 \begin{table}[htbp]
   \centering
@@ -304,7 +330,7 @@ machine prévue est donc rejeté par le validateur avec
     (\fichier{profiles/vga.rs}, \fichier{thomson.rs}, \fichier{atari.rs},
     \fichier{sam.rs}, \fichier{archimedes.rs}, \fichier{msx2plus.rs},
     \fichier{amiga.rs}, \fichier{cpcplus.rs}, \fichier{msx2.rs},
-    \fichier{enterprise.rs} ;
+    \fichier{enterprise.rs}, \fichier{dai.rs} ;
     \code{falcon} = \code{atari-falcon}, \code{arc} = \code{archimedes},
     \code{th-to9} = \code{thomson-to9}, \code{aga} = \code{amiga-aga}). Tous
     sont des sprites \emph{logiciels} (\code{SpriteKind::Software},
@@ -340,6 +366,7 @@ machine prévue est donc rejeté par le validateur avec
     \code{enterprise/sw-pixel4} & 4 \code{Free} / 256 & \code{Mask} & \code{Aligned} 4, 320×256 & grille 4×8 ; idem \\
     \code{enterprise/sw-pixel16} & 16 \code{NickFixBias} / 256 & \code{Mask} & \code{Aligned} 2, 160×256 & pixel 2:1 ; grille 2×8 ; entrées 8--15 = bloc FIXBIAS \\
     \code{enterprise/sw-pixel256} & direct 3-3-2 & \code{Mask} & \code{Any} 80×256 & pixel 4:1 ; grille 8×8 ; octet de couleur Nick \\
+    \code{dai/*} (six modes) & 16 \code{Fixed} ou 4 \code{Free} / 16 & \code{Mask} & \code{Aligned} 8 & tableau~\ref{tab:dai-modes} \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -716,16 +743,19 @@ dans \fichier{verification.md} et appliquée dans le profil et l'encodeur.
 \subsection{Vue d'ensemble des ajouts du jalon~5}
 \label{sec:mat-j5}
 
-Le jalon~5 ajoute sept machines au catalogue (la septième, l'Enterprise
-64/128, était jusque-là une famille prévue) et des modes à cinq machines
+Le jalon~5 ajoute huit machines au catalogue (les deux dernières,
+l'Enterprise 64/128 puis le DAI, étaient jusque-là des familles prévues ;
+il n'en reste plus aucune) et des modes à cinq machines
 existantes (SAM Coupé, Amiga OCS/ECS et AGA, CPC Plus, MSX2), tous en sprites
 \emph{logiciels} masqués
-(tableau~\ref{tab:modes-j5}). Trois règles seulement n'étaient pas
-exprimables avec les types existants. Deux ont reçu une variante de
+(tableau~\ref{tab:modes-j5}). Quatre règles seulement n'étaient pas
+exprimables avec les types existants. Trois ont reçu une variante de
 \code{Constraint} : la moitié de CLUT des attributs du SAM Coupé
-(\code{BrightHalves}, ADR-027) et les groupes YJK du V9958
+(\code{BrightHalves}, ADR-027), les groupes YJK du V9958
 (\code{YjkGroups}, ADR-029), ce dernier accompagné du module
-\code{sprite\_hardware::yjk}. La troisième, le bloc FIXBIAS des couleurs
+\code{sprite\_hardware::yjk}, et le masque par champ entier du DAI en
+16~couleurs (\code{UniformBlockMask \{block\}}, générique, ADR-035,
+section~\ref{sec:mat-dai}). La quatrième, le bloc FIXBIAS des couleurs
 8 à~15 de l'Enterprise en 16~couleurs, porte sur la palette et non sur
 des blocs de pixels : elle a reçu une variante de \code{PaletteRule},
 \code{NickFixBias} (ADR-034, section~\ref{sec:mat-enterprise}). Tout le reste (DAC 18~bits, couleur vraie,
@@ -742,16 +772,16 @@ l'Enterprise est décrit de la même façon. La
 figure~\ref{fig:jalon5-classes} rassemble les éléments publics ajoutés et
 leurs liens avec \crate{sprite-formats}.
 
-\begin{figure}[htbp]
+\begin{figure}[p]
   \centering
-  \resizebox{\linewidth}{!}{\input{figures/fig-jalon5-classes.tex}}
+  \resizebox{!}{0.86\textheight}{\input{figures/fig-jalon5-classes.tex}}
   \caption[Éléments publics du jalon~5 (modèle et profils)]{Éléments publics
     ajoutés au jalon~5 dans le modèle et le moteur de profils
     (\fichier{model.rs}, \fichier{validate.rs}, \fichier{repair.rs},
     \fichier{yjk.rs}, \fichier{catalog.rs},
-    \fichier{profiles/\{vga, thomson, atari, sam, archimedes, msx2plus, amiga, cpcplus, msx2, enterprise\}.rs})
+    \fichier{profiles/\{vga, thomson, atari, sam, archimedes, msx2plus, amiga, cpcplus, msx2, enterprise, dai\}.rs})
     et leurs liens avec \crate{sprite-formats} (\fichier{native/msx2plus.rs},
-    \fichier{native/enterprise.rs}, \fichier{export.rs}).}
+    \fichier{native/enterprise.rs}, \fichier{native/dai.rs}, \fichier{export.rs}).}
   \label{fig:jalon5-classes}
 \end{figure}
 
@@ -1533,6 +1563,202 @@ L'éditeur applique une seule palette par écran. L'entrée de
 \code{planned::MACHINES} qui décrivait l'Enterprise a été supprimée.
 Vérification dans MAME : section~\ref{sec:verif-enterprise}.
 
+\subsection{DAI Personal Computer : modes graphiques du générateur graphique (jalon~5)}
+\label{sec:mat-dai}
+
+La DAI Imagination Machine (famille \enquote{Indata}, modèle \enquote{DAI
+Personal Computer 48K}) était la dernière famille seulement prévue du
+catalogue ; le profil \code{dai} (\fichier{profiles/dai.rs}) ouvre ses
+modes graphiques de 88, 176 et 352~points en 4 et 16~couleurs, en sprites
+\emph{logiciels} masqués (référence \code{[dai-pgg]}
+\cite{dai-pcrm,dai-pgg-info,dai-mame}, ADR-035). Comme Nick sur
+l'Enterprise, le générateur graphique programmable n'a pas de mode
+d'écran fixe : il affiche ce que décrit une \textbf{liste d'affichage} en
+RAM, lue à adresses \emph{décroissantes} depuis \hex{\&BFFF} (configuration
+48~Ko ; la banque~A, \hex{\&0000--\&3FFF}, n'est jamais lue). Chaque ligne
+de la liste commence, à une adresse impaire $L$, par :
+
+\begin{itemize}
+  \item un \textbf{octet de mode} : bits 7--6, type de ligne (00 graphique
+    4~couleurs, 01 caractères 4~couleurs, 10 graphique 16~couleurs, 11
+    caractères 16~couleurs) ; bits 5--4, résolution (00 = 88, 01 = 176,
+    10 = 352, 11 = 528~points) ; bits 3--0, répétition $r$ : la ligne dure
+    $2 (r + 1)$~balayages ;
+  \item en $L - 1$, un \textbf{octet de contrôle de couleur} : bit~7,
+    appliquer ; bit~6, ligne normale (à~0 : ligne \enquote{couleur
+    unitaire}) ; bits 5--4, numéro de registre ; bits 3--0, couleur. Une
+    ligne charge donc \emph{au plus un} des quatre registres de couleur ;
+  \item puis un \textbf{champ} de 2~octets par groupe de 8~points, de gauche
+    à droite : l'octet \enquote{haut} du champ~$i$ en $L - 2 - 2i$ (adresse
+    impaire), l'octet \enquote{bas} en $L - 3 - 2i$. La ligne suivante
+    commence en $L - (2 + 2F)$, $F$ étant le nombre de champs.
+\end{itemize}
+
+Les profils retiennent, pour chaque résolution, la répétition qui donne
+des pixels carrés et 520~balayages d'image (tableau~\ref{tab:dai-modes}) :
+260~lignes de 352~points ($r = 0$), 130 de 176 ($r = 1$) ou 65 de 88
+($r = 3$). La figure~\ref{fig:dai-field} (chapitre~\ref{chap:exports})
+montre la place des octets d'un champ et le format exporté.
+
+\begin{table}[htbp]
+  \centering
+  \caption[Modes graphiques du DAI]{Modes du DAI (\fichier{profiles/dai.rs} ;
+    \code{DaiLayout} donne les colonnes Champs à Octet de mode ; taille par
+    défaut d'un sprite : 16×16, grille 8×4, pixels carrés dans les six
+    modes).}
+  \label{tab:dai-modes}
+  \footnotesize
+  \begin{tabularx}{\linewidth}{@{}llllllX@{}}
+    \toprule
+    Mode & Écran & Champs & $r$ & Octets/ligne & Octet de mode & Couleurs, contraintes \\
+    \midrule
+    \code{sw-352-16} & 352×260 & 44 & 0 & 90 & \hex{\&A0} & 16 (\code{Fixed}) ; \code{ColorsPerBlock} 8×1 (2) + \code{UniformBlockMask} 8×1 \\
+    \code{sw-352-4} & 352×260 & 44 & 0 & 90 & \hex{\&20} & 4 parmi 16 (\code{Free}) ; aucune \\
+    \code{sw-176-16} & 176×130 & 22 & 1 & 46 & \hex{\&91} & comme \code{sw-352-16} \\
+    \code{sw-176-4} & 176×130 & 22 & 1 & 46 & \hex{\&11} & comme \code{sw-352-4} \\
+    \code{sw-88-16} & 88×65 & 11 & 3 & 24 & \hex{\&83} & comme \code{sw-352-16} \\
+    \code{sw-88-4} & 88×65 & 11 & 3 & 24 & \hex{\&03} & comme \code{sw-352-4} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Constructeur des modes.} La \code{const fn} privée
+\code{mode(id, name, width, sixteen)} produit les six profils : hauteur
+$\mathit{width} \times 260 / 352$ (260, 130 ou~65, divisions exactes),
+\code{SpriteKind::Software}, écran \code{width}×hauteur,
+\code{PixelAspect::SQUARE}, \code{ColorModel::Indexed \{physical:
+PhysicalPalette::Fixed(PALETTE), max\_entries, rule\}} avec 16~entrées et
+\code{PaletteRule::Fixed(\&IDENTITY16)} (codes 0 à~15, l'index \emph{est}
+le numéro de couleur) en 16~couleurs, 4~entrées et
+\code{PaletteRule::Free} en 4~couleurs, \code{Transparency::Mask} (aucun
+index transparent), \code{SizeRule::Aligned \{width\_multiple: 8, max:
+écran\}} (un sprite occupe des champs entiers), taille par défaut 16×16,
+grille 8×4, contraintes \code{FIELDS} en 16~couleurs et aucune en
+4~couleurs, \code{limits: None}, palette par défaut \code{IDENTITY16} ou
+\code{[0, 5, 10, 15]}, niveau \code{NativeExport} et \code{references:
+["dai-pgg"]}. La palette par défaut du mode 4~couleurs reprend les
+couleurs par défaut de \code{COLORG} dans le BASIC (PCRM, chapitre~6) :
+noir, vert émeraude, orange et blanc.
+
+\paragraph{Palette physique.} \code{PALETTE} (publique) contient les
+16~couleurs du DAI, codes 0 à~15, avec les noms français du PCRM
+(chapitre~3) : noir, bleu foncé, rouge pourpre, rouge, brun pourpre, vert
+émeraude, brun kaki, brun moutarde, gris, bleu moyen, orange, rose, bleu
+clair, vert clair, jaune clair, blanc. Les valeurs RVB d'affichage sont
+celles de MAME (\fichier{dai\_v.cpp}, tableau \code{s\_palette}),
+approximation d'un signal vidéo analogique : elles servent à l'aperçu et à
+la comparaison exacte de la vérification
+(section~\ref{sec:verif-dai}), jamais à l'export, qui n'écrit que des
+numéros de couleur.
+
+\paragraph{16~couleurs : champs de 8×1~points.} L'octet haut d'un champ
+est un \emph{motif} (bit~7 = point de gauche, bit à~1 = avant-plan),
+l'octet bas porte deux numéros de couleur, avant-plan (bits 7--4) et fond
+(bits 3--0) : au plus \textbf{deux couleurs par champ 8×1}, d'où
+\code{Constraint::ColorsPerBlock \{block: 8×1, max: 2\}}, la règle des
+Thomson. Le tableau privé \code{FIELDS} lui ajoute
+\code{Constraint::UniformBlockMask \{block: 8×1\}} (ci-dessous) : la
+routine applique le masque bit à bit aux \emph{deux} octets du champ, or
+l'octet bas n'est pas un octet de points mais une paire de couleurs ; un
+masque partiel y fabriquerait des couleurs arbitraires et mélangerait
+celles du sprite et celles du décor. Un champ est donc entièrement opaque
+ou entièrement transparent (ADR-035). Les documents décrivent en outre une
+\textbf{règle d'extension du fond} : le fond du champ précédent se
+prolonge jusqu'au premier point d'avant-plan du champ. MAME ne l'émule pas
+et elle n'a pas été observée (confiance moyenne) ; l'encodeur la rend sans
+effet en prenant toujours pour avant-plan la couleur du \emph{premier}
+point du champ (bit~7 du motif toujours à~1 dans un champ opaque) : aucun
+point de fond ne précède alors un point d'avant-plan, et l'image est la
+même sur la machine et dans l'émulateur (section~\ref{sec:exp-dai}).
+
+\paragraph{4~couleurs : registres.} Chaque point a 2~bits, le bit~1 dans
+l'octet haut et le bit~0 dans l'octet bas (même position, bit $7 - k$
+pour le point~$k$), qui désignent l'un des quatre \textbf{registres de
+couleur}. Les registres ne sont chargés que par les octets de contrôle de
+couleur, un registre par ligne : l'éditeur retient une palette de 4~couleurs
+parmi 16 pour tout l'écran (\code{PaletteRule::Free}, 4~entrées), sans
+contrainte locale, avec un masque au point près.
+
+\paragraph{Géométrie publique : \code{DaiLayout} et \code{layout}.}
+\code{layout(mode\_id: \&str) -> Option<DaiLayout>} renvoie la géométrie
+d'un mode dans la liste d'affichage, \code{None} pour tout autre
+identifiant ; c'est la seule source de ces valeurs pour les exporteurs
+(\code{supports}, manifeste, programme d'exemple) et pour
+\crate{sprite-verify}. \code{DaiLayout} (\code{Debug, Clone, Copy,
+PartialEq, Eq}) a quatre champs publics : \code{fields: u32} (champs de
+8~points par ligne : 44, 22, 11), \code{lines: u32} (260, 130, 65),
+\code{repeat: u8} (0, 1, 3) et \code{sixteen: bool} (identifiant terminé
+par \code{-16}). \code{bytes\_per\_line()} vaut $2 + 2 \times
+\mathit{fields}$ (90, 46, 24) ; \code{mode\_byte()} vaut
+\code{(sixteen ? \&80 : 0) | res <{}< 4 | repeat}, \code{res} valant 0, 1
+ou~2 pour 11, 22 ou 44~champs. Le test \code{layouts} vérifie
+$(90, \hex{\&A0})$ pour \code{sw-352-16}, $(46, \hex{\&11})$ pour
+\code{sw-176-4}, $(24, \hex{\&83})$ pour \code{sw-88-16} (octets par
+ligne cités par le PCRM et DAInamic), puis, pour les six modes,
+$\mathit{lines} \times 2 (r + 1) = 520$ et la hauteur d'écran du profil
+égale à \code{lines}.
+
+\paragraph{Contrainte générique \code{UniformBlockMask}.} La variante
+\code{Constraint::UniformBlockMask \{block: Size\}} (\fichier{model.rs})
+exige que chaque bloc \code{block}, aligné sur l'origine du sprite et rogné
+au bord, soit entièrement opaque ou entièrement transparent ; elle ne
+regarde pas les couleurs. \code{ModeProfile::attribute\_block()} renvoie
+son \code{block}. Dans \code{block\_issues}, elle compte les points opaques
+du bloc ; ni zéro ni tous → \code{BlockIssue \{code: "block.mask",
+problem: BlockProblem::PartialMask\}} (nouvelle variante), message
+\enquote{\texttt{bloc de 8×1 ($x$, $y$) partiellement transparent}} et
+suggestion \enquote{\texttt{rendre le bloc entièrement opaque ou
+entièrement transparent (réparation assistée)}}
+(tableau~\ref{tab:diag-codes}). Comme \code{validate\_frame} examine
+chaque contrainte du mode séparément, un même champ peut porter
+\code{block.colors} et \code{block.mask}. La réparation assistée
+\code{repair\_uniform\_mask} (section~\ref{sec:repair}) rend opaque un bloc
+dont au moins la moitié des points sont opaques et efface les autres.
+Libellés : \enquote{masque par bloc 8×1} dans la matrice de support
+(\fichier{matrix.rs}) et \enquote{masque par bloc 8×1 (entièrement opaque
+ou transparent)} dans la fenêtre d'informations du mode
+(\fichier{dialogs.rs}) ; \code{choose\_kept} (\fichier{repair.rs}) lui
+associe \code{usize::MAX}, puisqu'elle ne retire aucune couleur. Tout
+\code{match} exhaustif sur \code{Constraint} écrit hors du crate doit
+traiter la nouvelle variante. Le test
+\code{dai\_fields\_two\_colours\_and\_uniform\_mask} (\fichier{validate.rs},
+tableau~\ref{tab:tests-j5}) en donne les cas positifs et négatifs.
+
+\paragraph{Ce qui n'est pas contrôlé.} Pour la scène, \code{FIELDS} place
+\code{ColorsPerBlock} avant \code{UniformBlockMask} :
+\code{screen\_constraint()} renvoie la contrainte de couleurs, si bien que
+la validation de scène contrôle les deux couleurs par champ de l'image
+assemblée (\code{scene.attr-clash}) et l'alignement des placements sur
+8~points (\code{scene.unaligned}), mais \emph{pas} le masque par champ
+d'une superposition (section~\ref{sec:scene-validation}). Le mode
+\enquote{attributs} du dessin (\code{clash::supports\_clash}) reste propre
+au Spectrum. En 4~couleurs, rien ne lie la palette de deux sprites : une
+scène dont les sprites utilisent des registres différents n'est signalée
+que par l'avertissement global \code{project.multiple-palettes}, réservé
+aux modes à sprites matériels, donc muet ici.
+
+\paragraph{Désaccords entre sources} (consignés dans
+\fichier{verification.md}, section \code{[dai-pgg]}). Lignes
+\enquote{couleur unitaire} en 88 et 176~points : MAME consomme 6~octets,
+les documents 2 ou~4 ; les profils ne les utilisent pas. MAME n'émule ni
+l'extension du fond en 16~couleurs ni le décalage de l'octet de couleur des
+modes caractères, et garde les registres de couleur d'une image à
+l'autre ; le programme d'exemple recharge les quatre registres à chaque
+image (section~\ref{sec:asm-dai}), ce qui rend cette différence sans
+effet. Le cahier d'inception annonçait aussi un écran de 528×240 :
+\enquote{528×240} n'apparaît que dans une infobox Wikipédia, 528 étant la
+largeur du mode texte (66~caractères) ; non confirmé (correction
+n\textsuperscript{o}~11, consignée).
+
+\paragraph{Modes prévus.} \code{planned::DAI}, rattaché au profil
+(\code{MachineProfile::planned}), garde deux entrées : \enquote{528 points,
+modes caractères} (528×240 en 16~couleurs ; pixels 2:3, bords rognés par
+le matériel) et \enquote{4 couleurs avec changement de registre par ligne}
+(un registre peut changer au début de chaque ligne : palette variable par
+ligne). L'entrée de \code{planned::MACHINES} qui décrivait le DAI a été
+supprimée ; le tableau est désormais vide. Vérification dans MAME :
+section~\ref{sec:verif-dai}.
+
 \section{Résolution des couleurs : \code{ColorContext}}
 \label{sec:colorcontext}
 
@@ -1612,7 +1838,7 @@ frame et par règle, avec le nombre de pixels et leur rectangle englobant.
   \midrule
   \endhead
   \code{project.structure} & erreur & \code{Project::check} échoue \\
-  \code{project.unknown-mode} & erreur & machine/mode absents du catalogue (y compris familles prévues) \\
+  \code{project.unknown-mode} & erreur & machine/mode absents du catalogue (y compris modes prévus, sans \code{ModeProfile}) \\
   \code{project.uniform-size} & erreur & tailles différentes alors que le matériel impose une taille commune (MSX1) \\
   \code{project.multiple-palettes} & avertissement & mode à sprites matériels dont les sprites utilisent plus d'une palette logique \\
   \code{project.mode-not-editable} & erreur & mode trouvé mais \code{support} < \code{Editable} \\
@@ -1637,6 +1863,7 @@ frame et par règle, avec le nombre de pixels et leur rectangle englobant.
   \code{sam.attr.bright} & erreur & 2 index de moitiés différentes de la palette (0--7 et 8--15) dans un même bloc \code{BrightHalves} (jalon~5) \\
   \code{yjk.group.mask} & erreur & groupe YJK de 4×1~pixels partiellement transparent (\code{YjkGroups}, MSX2+ ; jalon~5) \\
   \code{yjk.group.colors} & erreur & couleurs d'un groupe YJK opaque sans chrominance commune (\code{yjk::solve} renvoie \code{None} ; jalon~5) \\
+  \code{block.mask} & erreur & bloc partiellement transparent (\code{UniformBlockMask}, \code{BlockProblem::PartialMask} ; champs 8×1 du DAI en 16~couleurs ; jalon~5) \\
   \midrule
   \multicolumn{3}{@{}l}{\emph{Codes de scène} (\fichier{scene.rs}, \code{location.scene} renseigné)} \\
   \code{scene.missing-sprite} & erreur & aucun sprite ne porte l'identifiant du placement \\
@@ -1663,7 +1890,7 @@ est fusionné avec le noir (code 0) --- et compare au maximum. Pour le Spectrum,
 la luminosité est ensuite contrôlée sur les seules couleurs non noires
 (\code{code \& 7 != 0}).
 
-Les deux contraintes du jalon~5 suivent le même parcours mais une autre
+Les trois contraintes du jalon~5 suivent le même parcours mais une autre
 règle de comptage :
 
 \begin{itemize}
@@ -1678,12 +1905,18 @@ règle de comptage :
     \emph{opaques} : ni zéro ni quatre → \code{yjk.group.mask}
     (\code{BlockProblem::YjkPartialMask}) ; quatre → les couleurs, réduites
     à leurs 5~bits forts, sont confiées à \code{yjk::solve}, dont l'échec
-    donne \code{yjk.group.colors} (\code{BlockProblem::YjkColors}).
+    donne \code{yjk.group.colors} (\code{BlockProblem::YjkColors}) ;
+  \item \code{UniformBlockMask \{block\}} compte seulement les pixels
+    opaques du bloc : ni zéro ni tous → \code{block.mask}
+    (\code{BlockProblem::PartialMask}) ; les couleurs relèvent d'une autre
+    contrainte du même mode (\code{ColorsPerBlock} pour le DAI,
+    section~\ref{sec:mat-dai}).
 \end{itemize}
 
 Comme pour les autres contraintes, une largeur de sprite non multiple du bloc
-produit des blocs rognés au bord droit ; les profils du SAM et du MSX2+
-l'excluent par leur \code{SizeRule::Aligned} (multiples de 8 et de~4).
+produit des blocs rognés au bord droit ; les profils du SAM, du MSX2+ et
+du DAI l'excluent par leur \code{SizeRule::Aligned} (multiples de 8, de~4
+et de~8).
 
 \begin{attention}[Hypothèse de placement]
 Les contraintes par bloc de \code{validate\_frame} sont évaluées avec le sprite
@@ -1827,8 +2060,11 @@ réelles entre sprites et écran (par exemple bordure > sprites > écran sur le
 CPC Plus) ne sont pas rendues : \code{render\_scene} dessine seulement les
 sprites sur un fond.
 
-Les deux contraintes du jalon~5 sont vérifiées en scène depuis le
-23~novembre 2026. Auparavant, l'image assemblée numérotait les codes par
+\code{BrightHalves} et \code{YjkGroups} sont vérifiées en scène depuis le
+23~novembre 2026 ; \code{UniformBlockMask} ne l'est pas, faute d'être la
+contrainte d'écran du mode (section~\ref{sec:mat-dai}) : sur une scène DAI
+en 16~couleurs, seules les deux couleurs par champ de l'image assemblée et
+l'alignement sur 8~points sont contrôlés. Auparavant, l'image assemblée numérotait les codes par
 ordre de rencontre : la règle des moitiés de CLUT du SAM MODE~1 et~2 n'était
 pas vérifiée (index~2 et~10 dans une même cellule acceptés, fausses alertes
 au-delà de huit codes), et l'image d'une scène YJK restait vide faute de
@@ -1932,11 +2168,30 @@ silencieusement. Réparations disponibles :
     sont, sinon effacé) puis remplace les couleurs d'un groupe insoluble par
     la meilleure approximation \code{yjk::best} ; action
     \enquote{\texttt{n groupe(s) YJK au masque uniformisé, m groupe(s)
-    quantifiés en YJK}}.
+    quantifiés en YJK}} ;
+  \item \code{UniformBlockMask} (DAI 16~couleurs, jalon~5) →
+    \code{repair\_uniform\_mask} : un bloc fautif dont au moins la moitié
+    des pixels sont opaques devient entièrement opaque, chaque pixel
+    transparent prenant la couleur du pixel opaque le plus proche du bloc
+    (plus petit écart vertical, puis horizontal ; en 8×1, le plus proche
+    sur la ligne) ; sinon le bloc est
+    entièrement effacé ; action \enquote{\texttt{masque uniformisé : n
+    bloc(s) rendus opaques, m effacé(s)}}. \code{repair\_frame} traite les
+    contraintes dans l'ordre du profil : pour le DAI, \code{ColorsPerBlock}
+    réduit d'abord chaque champ à deux couleurs, puis le remplissage ne
+    recopie que des couleurs déjà présentes dans le champ, si bien que le
+    résultat reste conforme aux deux contraintes (test
+    \code{dai\_fields\_two\_colours\_and\_uniform\_mask} : un champ de
+    7~points opaques sur~8 est rendu opaque).
 \end{itemize}
 
-Le commentaire de module \code{//!} de \fichier{repair.rs} ne cite pas
-encore ces deux réparations du jalon~5 ; la liste ci-dessus suit le code.
+Le commentaire de module \code{//!} de \fichier{repair.rs} cite les
+réparations du SAM et du MSX2+, mais pas encore celle du DAI ; dans le
+même fichier, le commentaire \code{///} de \code{repair\_uniform\_mask}
+a été inséré sous celui de \code{repair\_yjk}, si bien que rustdoc
+attache les deux paragraphes à \code{repair\_uniform\_mask} et que
+\code{repair\_yjk} (privée) n'a plus de commentaire. La liste ci-dessus
+suit le code.
 
 \section{Résolution du color clash (\fichier{clash.rs})}
 \label{sec:clash}
@@ -2047,13 +2302,13 @@ jamais appliqués silencieusement}. Les clés entre crochets (\code{[zx-ula]},
 \code{[amiga-aga]}, \code{[oric-hires]}, puis au jalon~5 \code{[pc-vga]},
 \code{[atari-falcon]}, \code{[archimedes-vidc]}, \code{[msx2plus-yjk]},
 \code{[msx-turbo-r]}, \code{[amiga-planar]}, \code{[v9938-bitmap]},
-\code{[enterprise-nick]}\dots) sont
+\code{[enterprise-nick]}, \code{[dai-pgg]}\dots) sont
 celles du champ \code{references} des profils (exception : la machine
 \code{msx-turbo-r} réutilise les modes du MSX2+, dont le champ cite
 \code{msx2plus-yjk} ; la clé \code{[msx-turbo-r]} n'existe que dans
 \fichier{verification.md}). Date de la passe de
 vérification : 22 novembre 2026 (23 novembre pour le turbo~R, les modes
-logiciels du CPC Plus, les modes bitmap du MSX2 et l'Enterprise) ; méthode :
+logiciels du CPC Plus, les modes bitmap du MSX2, l'Enterprise et le DAI) ; méthode :
 recherche documentaire puis tests de
 conformité. La section \enquote{Vérifications en émulateur (jalons 2 à 4)} du
 même fichier, qui couvre aussi le jalon~5 malgré son titre, consigne les
@@ -2108,16 +2363,20 @@ Falcon), CSpect, dcmoto, Oricutron et, au jalon~5, DOSBox et MAME ;
     \code{msx-turbo-r} & configurations d'openMSX~19.1 \cite{openmsx} (\fichier{Panasonic\_FS-A1ST.xml}, \fichier{Panasonic\_FS-A1GT.xml} : V9958, 128~Kio) ; accès au VDP depuis le R800 : \emph{hypothèse} non vérifiée \\
     \code{amiga-planar} & Amiga Hardware Reference Manual \cite{amiga-hrm} (Playfield, Copper), spécification AA \cite{aga-spec}, EA IFF~85 et ILBM \cite{amiga-ilbm} ; vérifié dans FS-UAE~3.0.3 \cite{fsuae}, IFF relu par \code{ilbmtoppm} (Netpbm) \cite{amiga-netpbm} \\
     \code{cpc-asic} (logiciel) & Arnold V Specs Revised \cite{arnold-v} (registres de couleur \hex{\&6400--\&643F}) et sources du CPC \cite{cpcwiki-display,cpcwiki-palette} pour l'écran ; vérifié dans cpcec \cite{cpcec} \code{-m3} avec des encres hors des 27~couleurs du CPC \\
+    \code{dai-pgg} & DAI Personal Computer Reference Manual \cite{dai-pcrm} (chapitres 1--3 : liste d'affichage, octets de mode et de contrôle de couleur, modes 4 et 16~couleurs, noms des couleurs ; chapitre~6 : \code{COLORG}), page \enquote{Some info on the DAI Programmable Graphics Generator} \cite{dai-pgg-info}, code de MAME~0.264 \cite{dai-mame} (\fichier{dai\_v.cpp}, \fichier{dai.cpp}, \fichier{dai\_m.cpp} ; palette d'affichage) ; désaccords consignés ; vérifié dans MAME~0.264 (\code{dai}) par comparaison exacte des couleurs \\
     \code{enterprise-nick} & Nick Chip Programmers Guide \cite{ep-nick-guide} (LPT, octet de mode, pixels, couleurs, FIXBIAS), documentation de Dave \cite{ep-dave} (pagination, interruptions), spécification d'EXOS~2.1 \cite{ep-exos} (application de type~5), code de MAME~0.264 \cite{ep-mame-nick} (\fichier{nick.cpp}, \fichier{ep64.cpp}, \fichier{dave.cpp}), traduction de la documentation de Nick \cite{ep-nick-translation} (moins fiable) ; désaccords consignés ; vérifié dans MAME~0.264 (\code{ep128}) par comparaison exacte des couleurs \\
     \code{v9938-bitmap} & V9938 Technical Data Book \cite{grauw-v9938} (registres de mode, accès à la VRAM par R\#14 et le port \hex{\&99}, palette), MSX2 Technical Handbook \cite{msx2-th} (chapitre~4) ; vérifié dans openMSX~19.1 \cite{openmsx} (C-BIOS MSX2, capture brute double) ; niveaux affichés par openMSX non linéaires, confiance moyenne pour l'aperçu seulement \\
   \bottomrule
 \end{longtable}
 }
 
-La seule famille encore prévue (\code{planned::MACHINES} : DAI ; Oric et
-Amiga AGA en ont été retirés au jalon~4, les autres au jalon~5, le MSX
-turbo~R avec les modes du MSX2+ et un statut d'export propre, ADR-031,
-puis l'Enterprise avec son mode PIXEL, ADR-034), les modes prévus de
+Il ne reste plus de famille seulement prévue : \code{planned::MACHINES} est
+vide depuis le 23~novembre 2026 (Oric et Amiga AGA en ont été retirés au
+jalon~4, les autres au jalon~5, le MSX turbo~R avec les modes du MSX2+ et
+un statut d'export propre, ADR-031, puis l'Enterprise avec son mode PIXEL,
+ADR-034, et enfin le DAI avec ses modes graphiques, ADR-035). Les modes
+prévus du DAI (\code{planned::DAI} : 528~points et modes caractères,
+changement de registre par ligne), ceux de
 l'Enterprise (\code{planned::ENTERPRISE} : ATTRIBUTE, LPIXEL et
 entrelacé, palettes par bande de lignes), les modes prévus de l'AGA
 (\code{planned::AMIGA\_AGA} : HAM8 et haute résolution 256 couleurs, sprites
@@ -2194,7 +2453,12 @@ sa vérification en émulateur n'a pas été exécutée (ADR-031). Pour
 l'Enterprise, le guide de Nick, MAME et la traduction se contredisent sur
 les bits hauts des marges et le nom des bits de couleur, et MAME ignore VRES
 et ne traite que 280~lignes : la LPT d'exemple a été choisie stable dans
-MAME et correcte pour le matériel (section~\ref{sec:mat-enterprise}).
+MAME et correcte pour le matériel (section~\ref{sec:mat-enterprise}). Pour
+le DAI, MAME et les documents divergent sur la longueur des lignes
+\enquote{couleur unitaire} en 88 et 176~points, et MAME n'émule pas la
+règle d'extension du fond en 16~couleurs : les profils évitent les
+premières et l'encodeur rend la seconde sans effet
+(section~\ref{sec:mat-dai}).
 
 La matrice \fichier{docs/hardware/support-matrix.md} et le tableau LaTeX du
 manuel utilisateur sont \textbf{générés} depuis le catalogue et le registre des
@@ -2238,7 +2502,8 @@ pas diverger du code.
     \code{modes: <machine>::MODES}). Si la famille figurait dans
     \code{planned::MACHINES}, l'en retirer et déplacer les modes encore non
     spécifiés vers un tableau \code{planned::<MACHINE>} (comme \code{C64},
-    \code{CPC}, \code{MSX1} et, au jalon~5, \code{ENTERPRISE}) afin de garder les identifiants uniques (test
+    \code{CPC}, \code{MSX1} et, au jalon~5, \code{ENTERPRISE} puis
+    \code{DAI}, après quoi \code{planned::MACHINES} est resté vide) afin de garder les identifiants uniques (test
     \code{identifiers\_are\_unique}) et la présence de chaque famille du cahier
     (test \code{every\_inception\_family\_is\_listed}). Quand un mode prévu
     devient éditable, \textbf{retirer} aussi son entrée du tableau
@@ -2261,16 +2526,24 @@ pas diverger du code.
     \code{matches!} et n'est \emph{pas} signalé : décider explicitement si la
     nouvelle contrainte porte sur les blocs de l'écran (clash de scène) ou sur
     le sprite seul, comme \code{ColorsPerSpriteLine} (exemple : ajout de
-    \code{ColorsPerSpriteLine} au jalon~2, ADR-015 ; \code{BrightHalves} et
-    \code{YjkGroups} au jalon~5, ADR-027 et ADR-029). Si la réparation ne se
+    \code{ColorsPerSpriteLine} au jalon~2, ADR-015 ; \code{BrightHalves},
+    \code{YjkGroups} et \code{UniformBlockMask} au jalon~5, ADR-027,
+    ADR-029 et ADR-035). Une règle générique et paramétrée
+    (\code{UniformBlockMask \{block\}}) est préférable à une règle propre à
+    une machine quand elle peut resservir. Si la réparation ne se
     ramène pas à \enquote{garder des couleurs majoritaires}, lui donner une
-    branche propre dans \code{repair\_frame} (comme \code{repair\_yjk}) ; si
+    branche propre dans \code{repair\_frame} (comme \code{repair\_yjk} et
+    \code{repair\_uniform\_mask}), en tenant compte de l'ordre des
+    contraintes du profil ; si
     elle repose sur un calcul propre au circuit (codage YJK), le placer dans
     un module de \crate{sprite-hardware} partagé par le validateur, la
     réparation et l'encodeur plutôt que de le dupliquer. Vérifier aussi que
     \code{composite\_clash} (\fichier{scene.rs}) interprète correctement la
-    contrainte, ce qui n'est pas le cas des deux contraintes du jalon~5
-    (section~\ref{sec:scene-validation}). Quand les couleurs disponibles
+    contrainte, ce qui n'était pas le cas de \code{BrightHalves} et
+    \code{YjkGroups} avant \code{CompositeKind}
+    (section~\ref{sec:scene-validation}) ; seule la première contrainte
+    d'écran du mode est vue par la scène, si bien qu'une seconde contrainte
+    (\code{UniformBlockMask} du DAI) n'y est pas contrôlée. Quand les couleurs disponibles
     dépendent du voisinage, un mode à couleur directe contraint peut être
     plus juste qu'un mode indexé (ADR-029). Une règle qui lie des
     \emph{entrées de palette} plutôt que des pixels devient une variante de

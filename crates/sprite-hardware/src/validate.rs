@@ -634,6 +634,8 @@ pub enum BlockProblem {
     BrightMix,
     /// Groupe YJK partiellement transparent.
     YjkPartialMask,
+    /// Bloc partiellement transparent (contrainte `UniformBlockMask`).
+    PartialMask,
     /// Couleurs d'un groupe YJK sans chrominance commune.
     YjkColors,
 }
@@ -701,6 +703,13 @@ impl BlockIssue {
                 } else {
                     "utiliser une seule luminosité par bloc 8×8 (le noir est neutre)"
                 },
+            ),
+            BlockProblem::PartialMask => (
+                format!(
+                    "bloc de {}×{} ({}, {}) partiellement transparent",
+                    self.rect.width, self.rect.height, self.rect.x, self.rect.y
+                ),
+                "rendre le bloc entièrement opaque ou entièrement transparent (réparation assistée)",
             ),
             BlockProblem::YjkPartialMask => (
                 format!(
@@ -780,6 +789,7 @@ pub fn block_issues(
     let block = match constraint {
         Constraint::ColorsPerBlock { block, .. } | Constraint::BrightHalves { block } => block,
         Constraint::YjkGroups => Size::new(4, 1),
+        Constraint::UniformBlockMask { block } => block,
         Constraint::SpectrumAttributes => Size::new(8, 8),
         Constraint::ColorsPerSpriteLine { .. } => Size::new(frame.size().width, 1),
     };
@@ -817,6 +827,20 @@ pub fn block_issues(
                             code: "sprite.line.colors",
                             rect,
                             problem: BlockProblem::TooManyColors { max },
+                            usage,
+                        });
+                    }
+                }
+                Constraint::UniformBlockMask { .. } => {
+                    let opaque = rect
+                        .points()
+                        .filter(|&p| frame.is_opaque(p, transparency))
+                        .count();
+                    if opaque != 0 && opaque != rect.points().count() {
+                        out.push(BlockIssue {
+                            code: "block.mask",
+                            rect,
+                            problem: BlockProblem::PartialMask,
                             usage,
                         });
                     }
@@ -981,6 +1005,60 @@ mod tests {
         let fixed = crate::repair::repair_frame(mode, &ctx, p.frame(fr()).unwrap()).unwrap();
         *p.frame_mut(fr()).unwrap() = fixed.frame;
         assert!(!validate_project(&p).has_errors(), "{:?}", codes(&p));
+    }
+
+    #[test]
+    fn dai_fields_two_colours_and_uniform_mask() {
+        // DAI 16 couleurs : champs 8×1 à 2 couleurs, entièrement opaques ou
+        // transparents (ColorsPerBlock + UniformBlockMask).
+        let (_, mode) = find_mode("dai", "sw-352-16").unwrap();
+        let mut p = Project::new(
+            "t",
+            "dai",
+            "sw-352-16",
+            default_palette(mode),
+            Size::new(16, 1),
+            0,
+        )
+        .unwrap();
+        for x in 0..16 {
+            paint(&mut p, x, 0, if x % 3 == 0 { 3 } else { 9 });
+        }
+        let codes = |p: &Project| {
+            validate_project(p)
+                .diagnostics
+                .into_iter()
+                .map(|d| (d.code, d.location.region))
+                .collect::<Vec<_>>()
+        };
+        assert!(codes(&p).is_empty(), "{:?}", codes(&p));
+        // Champ 1 partiellement transparent : block.mask sur ce seul champ.
+        p.frame_mut(fr())
+            .unwrap()
+            .paint(Point::new(12, 0), Ink::Erase, Transparency::Mask);
+        assert_eq!(codes(&p), vec![("block.mask", Some(Rect::new(8, 0, 8, 1)))]);
+        // Troisième couleur dans le champ 0 : block.colors.
+        paint(&mut p, 1, 0, 14);
+        assert!(codes(&p).contains(&("block.colors", Some(Rect::new(0, 0, 8, 1)))));
+        // La réparation assistée rend le sprite conforme (champ 1 : 7 points
+        // opaques sur 8 → rendu opaque).
+        let ctx = crate::ColorContext::for_sprite(mode, &p, &p.sheets[0].sprites[0]);
+        let fixed = crate::repair::repair_frame(mode, &ctx, p.frame(fr()).unwrap()).unwrap();
+        assert!(
+            fixed
+                .actions
+                .iter()
+                .any(|a| a.contains("masque uniformisé")),
+            "{:?}",
+            fixed.actions
+        );
+        *p.frame_mut(fr()).unwrap() = fixed.frame;
+        assert!(codes(&p).is_empty(), "{:?}", codes(&p));
+        assert!(
+            p.frame(fr())
+                .unwrap()
+                .is_opaque(Point::new(12, 0), Transparency::Mask)
+        );
     }
 
     #[test]

@@ -1335,6 +1335,10 @@ fn mode_info(app: &EditorApp, ui: &mut egui::Ui) {
                     Constraint::YjkGroups => {
                         "groupes YJK de 4×1 (chrominance commune, masque par groupe)".into()
                     }
+                    Constraint::UniformBlockMask { block } => format!(
+                        "masque par bloc {}×{} (entièrement opaque ou transparent)",
+                        block.width, block.height
+                    ),
                     Constraint::BrightHalves { block } => format!(
                         "attributs {}×{} (2 couleurs de la même moitié de la CLUT)",
                         block.width, block.height

@@ -47,6 +47,8 @@
 //!   [`thomson_example_rom`] (MO5, TO7, TO8, TO9) ;
 //! - 6502 (vasm `vasm6502_oldstyle`) : [`ORIC_DRAW_MASKED`] et
 //!   [`oric_example_tap`] (Oric) ;
+//! - Intel 8080 (sjasmplus `--i8080`), DAI : [`dai_draw_routine`] et
+//!   [`dai_example_bin`] (liste d'affichage du générateur graphique) ;
 //! - Z80 (sjasmplus), Enterprise : [`EP_DRAW_MASKED`] et [`ep_example_com`]
 //!   (application EXOS de type 5, mode PIXEL de Nick) ;
 //! - 8086 (vasm `vasmx86_std`) : [`VGA_DRAW_MASKED`] et [`vga_example_com`]
@@ -2755,6 +2757,238 @@ fin_programme:
         fixbias = e.fixbias & 0x1F,
         palette = e.palette,
         routine = EP_DRAW_MASKED,
+        data = e.data,
+    )
+}
+
+/// Routines **Intel 8080** DAI (sjasmplus `--i8080` : syntaxe Z80, jeu
+/// d'instructions du 8080 seulement), format `dai-linear`. Le fichier
+/// définit deux constantes propres au mode : `DAI_OCTETS_LIGNE` (octets
+/// d'une ligne de la liste d'affichage : 90, 46 ou 24) et `DAI_HAUT`
+/// (adresse de l'octet de mode de la première ligne de l'image).
+///
+/// - **`dai_scr_addr`** : `DE` = ligne de l'image (0–259), `C` = champ (0–43)
+///   → `HL` = adresse de l'octet haut du champ (`DAI_HAUT − 2 − 2C −
+///   DE × DAI_OCTETS_LIGNE`). Détruit `AF`.
+/// - **`dai_draw_masked`** : `DE` = données d'une frame (masque, haut, bas
+///   par champ), `HL` = adresse de l'octet haut du premier champ (coin
+///   supérieur gauche), `B` = hauteur, `C` = largeur en champs ; pour chaque
+///   champ, `haut = (haut AND masque) OR donnée` puis de même pour l'octet bas
+///   (adresse − 1) ; champ suivant à −2, ligne suivante à
+///   `−DAI_OCTETS_LIGNE`. Détruit `AF`, `BC`, `DE`, `HL`. Pile : 6 octets.
+/// - **Positionnement** : au champ près horizontalement (8 points), à la
+///   ligne près verticalement. Aucun découpage.
+pub fn dai_draw_routine(bytes_per_line: u32, top: u32) -> String {
+    format!(
+        r#"; ---------------------------------------------------------------------------
+; dai_draw_masked : sprite masqué au format dai-linear, DAI (générateur graphique).
+;   CPU Intel 8080, assembleur sjasmplus --i8080 (syntaxe Z80, instructions 8080).
+;   Entrée : DE = données (masque, haut, bas par champ)   B = hauteur (lignes)
+;            HL = octet haut du premier champ (dai_scr_addr) C = largeur en champs
+;   Champ : haut = (haut AND masque) OR donnée ; bas (adresse - 1) de même.
+;   Détruit : AF, BC, DE, HL.
+; ---------------------------------------------------------------------------
+DAI_OCTETS_LIGNE EQU {bytes_per_line}
+DAI_HAUT        EQU 0x{top:04X}
+dai_draw_masked:
+.ligne: push bc
+        push hl
+.champ: ld a, (de)              ; masque : 1 = conserver l'écran
+        ld b, a
+        inc de
+        ld a, (hl)              ; octet haut
+        and b
+        ex de, hl
+        or (hl)
+        inc hl
+        ex de, hl
+        ld (hl), a
+        dec hl
+        ld a, (hl)              ; octet bas
+        and b
+        ex de, hl
+        or (hl)
+        inc hl
+        ex de, hl
+        ld (hl), a
+        dec hl                  ; champ suivant
+        dec c
+        jp nz, .champ
+        pop hl
+        push de                 ; ligne suivante : HL - DAI_OCTETS_LIGNE
+        ld de, -DAI_OCTETS_LIGNE
+        add hl, de
+        pop de
+        pop bc
+        dec b
+        jp nz, .ligne
+        ret
+
+; dai_scr_addr : DE = ligne de l'image, C = champ -> HL = octet haut du champ.
+;   Détruit AF.
+dai_scr_addr:
+        push bc
+        push de
+        ld hl, DAI_HAUT - 2
+        ld a, c                 ; HL -= 2C
+        add a, a
+        ld c, a
+        ld a, l
+        sub c
+        ld l, a
+        ld a, h
+        sbc a, 0
+        ld h, a
+        ld bc, -DAI_OCTETS_LIGNE
+.boucle:
+        ld a, d
+        or e
+        jp z, .fin
+        add hl, bc
+        dec de
+        jp .boucle
+.fin:   pop de
+        pop bc
+        ret
+"#
+    )
+}
+
+/// Taille maximale (octets) de la frame qu'accepte [`dai_example_bin`] : le
+/// programme, chargé en `&1000`, doit rester dans la banque A (sous `&4000`),
+/// que le générateur graphique ne lit jamais.
+pub const DAI_BIN_FRAME_MAX: usize = 11_500;
+
+/// Paramètres du programme d'exemple DAI.
+#[derive(Debug, Clone)]
+pub struct DaiExample<'a> {
+    /// Fichier `dai-linear` ; seule la première frame
+    /// (`fields × height × 3` octets) est incluse et affichée.
+    pub data: &'a str,
+    /// Binaire produit (code pour `&1000`).
+    pub bin: &'a str,
+    /// Champs par ligne de la liste d'affichage (44, 22, 11).
+    pub line_fields: u32,
+    /// Lignes de l'image (260, 130, 65).
+    pub lines: u32,
+    /// Octet de mode des lignes de l'image.
+    pub mode_byte: u8,
+    /// Numéros de couleur des 4 registres (mode 4 couleurs).
+    pub registers: [u8; 4],
+    /// Champ de fond (octet haut, octet bas).
+    pub fill: (u8, u8),
+    /// Largeur du sprite en champs, hauteur en lignes.
+    pub fields: u8,
+    /// Hauteur.
+    pub height: u8,
+    /// Positions (ligne, champ).
+    pub positions: &'a [(u16, u8)],
+}
+
+/// Adresse de l'octet de mode de la première ligne de l'image construite par
+/// [`dai_example_bin`] (sous 4 lignes de chargement des registres).
+pub fn dai_image_top(line_fields: u32) -> u32 {
+    0xBFFF - 4 * (2 + 2 * line_fields)
+}
+
+/// Programme d'exemple DAI : binaire brut à charger et lancer en `&1000`
+/// (sjasmplus `--i8080`). Il masque les interruptions, place la pile en
+/// `&F900`, construit sa **liste d'affichage** à adresses décroissantes
+/// depuis `&BFFF` : 4 lignes qui chargent chacune un registre de couleur
+/// (octet de contrôle `&C0 | n << 4 | couleur`), `lines` lignes d'image
+/// (octet de mode `mode_byte`, contrôle `&40`, champs remplis de `fill`),
+/// puis 3 lignes de bourrage (répétition 15) pour atteindre au moins 604
+/// balayages ; puis affiche le sprite ([`dai_draw_routine`]) aux positions
+/// demandées et boucle. Il ne rend pas la main au BASIC.
+pub fn dai_example_bin(e: &DaiExample<'_>) -> String {
+    let bpl = 2 + 2 * e.line_fields;
+    let top = dai_image_top(e.line_fields);
+    let res = e.mode_byte & 0x30;
+    let frame_len = 3 * e.fields as u32 * e.height as u32;
+    let mut regs = String::new();
+    for (n, &c) in e.registers.iter().enumerate() {
+        regs.push_str(&format!(
+            "        ld a, 0x{:02X}              ; ligne : registre {n} = couleur {c}\n        call ligne_vide\n",
+            0xC0 | (n as u8) << 4 | (c & 0x0F)
+        ));
+    }
+    let mut calls = String::new();
+    for &(y, f) in e.positions {
+        calls.push_str(&format!(
+            "        ld de, {y}\n        ld c, {f}\n        call dai_scr_addr\n        ld de, sprite\n        ld b, {}\n        ld c, {}\n        call dai_draw_masked\n",
+            e.height, e.fields
+        ));
+    }
+    format!(
+        r#"; Programme DAI (générateur graphique) d'exemple généré par l'éditeur de
+; sprites rétro. CPU Intel 8080, assembleur sjasmplus --i8080.
+; Binaire brut à charger et lancer en &1000.
+; Assemblage : sjasmplus --i8080 <ce fichier>.asm  -> {bin}
+        OUTPUT "{bin}"
+        ORG 0x1000
+start:  di
+        ld sp, 0xF900
+        ld hl, 0xBFFF           ; liste d'affichage : adresses décroissantes
+        ld a, 0x{reg_mode:02X}
+        ld (mode_vide), a
+{regs}        ld de, {lines}            ; lignes de l'image
+.image: ld (hl), 0x{mode:02X}            ; octet de mode
+        dec hl
+        ld (hl), 0x40           ; contrôle de couleur : aucun changement
+        dec hl
+        ld b, {line_fields}
+.fond:  ld (hl), 0x{fh:02X}            ; champ de fond : octet haut, octet bas
+        dec hl
+        ld (hl), 0x{fl:02X}
+        dec hl
+        dec b
+        jp nz, .fond
+        dec de
+        ld a, d
+        or e
+        jp nz, .image
+        ld a, 0x{pad_mode:02X}              ; bourrage : 3 lignes de 32 balayages
+        ld (mode_vide), a
+        ld a, 0x40
+        call ligne_vide
+        ld a, 0x40
+        call ligne_vide
+        ld a, 0x40
+        call ligne_vide
+{calls}fin:    jp fin
+
+; ligne_vide : octet de mode (mode_vide), A = octet de contrôle, champs nuls.
+ligne_vide:
+        ld b, a
+        ld a, (mode_vide)
+        ld (hl), a
+        dec hl
+        ld (hl), b
+        dec hl
+        ld b, {line_bytes}
+.zero:  ld (hl), 0
+        dec hl
+        dec b
+        jp nz, .zero
+        ret
+mode_vide:
+        db 0
+
+{routine}
+sprite:
+        INCBIN "{data}", 0, {frame_len}
+        ASSERT $ <= 0x4000      ; banque A : jamais lue par le générateur graphique
+"#,
+        bin = e.bin,
+        reg_mode = res,
+        lines = e.lines,
+        mode = e.mode_byte,
+        line_fields = e.line_fields,
+        fh = e.fill.0,
+        fl = e.fill.1,
+        pad_mode = res | 0x0F,
+        line_bytes = 2 * e.line_fields,
+        routine = dai_draw_routine(bpl, top),
         data = e.data,
     )
 }

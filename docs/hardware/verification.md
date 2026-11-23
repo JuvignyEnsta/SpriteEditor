@@ -195,6 +195,46 @@ pas une erreur). Confiance : moyenne-haute (non vérifié sur matériel).
 
 Non géré : décalage EC (32 pixels à gauche), bit IC (collisions).
 
+### [dai-pgg] DAI Personal Computer — générateur graphique programmable (jalon 5, 2026-11-23)
+
+| Point | Valeur retenue | Confiance |
+|---|---|---|
+| Liste d'affichage | en RAM, lue à adresses **décroissantes** depuis `&BFFF` (configuration 48 Ko ; la banque A `&0000–&3FFF` n'est jamais lue) ; par ligne : octet de mode (adresse impaire), octet de contrôle de couleur, puis un champ de 2 octets (octet haut à l'adresse impaire) par groupe de 8 points ; ligne suivante à `L − (2 + 2F)` | haute (vérifiée) |
+| Octet de mode | bits 7–6 : 00 graphique 4 c., 01 caractères 4 c., 10 graphique 16 c., 11 caractères 16 c. ; bits 5–4 : 88, 176, 352, 528 points ; bits 3–0 : r, la ligne dure 2 (r + 1) balayages | haute (vérifiée) |
+| Contrôle de couleur | bit 7 : appliquer ; bit 6 : 1 = ligne normale (0 = couleur unitaire) ; bits 5–4 : registre ; bits 3–0 : couleur ; **un registre par ligne** | haute (vérifiée pour les 4 registres) |
+| 4 couleurs | point k = bit 7−k ; index = (bit de l'octet haut) × 2 + (bit de l'octet bas) → registre 0–3 | haute (vérifiée) |
+| 16 couleurs | octet haut = motif (1 = avant-plan), octet bas = avant-plan (7–4) et fond (3–0) : **2 couleurs par champ 8×1** ; règle d'extension du fond (le fond précédent se prolonge jusqu'au premier point d'avant-plan) non émulée par MAME, évitée par l'encodeur (avant-plan = couleur du premier point) | haute (format), moyenne (extension, non observée) |
+| Écran retenu | 260 lignes de 352 points (r = 0), 130 de 176 (r = 1) ou 65 de 88 (r = 3) : 520 balayages, pixels carrés (« circles come out round ») ; 4 lignes de chargement des registres, 3 lignes de bourrage (r = 15) pour atteindre 604 balayages | haute (vérifiée) |
+| Palette | 16 couleurs fixes (noms du PCRM) ; valeurs RVB de MAME (`dai_v.cpp`), approximation d'un encodeur PAL/SECAM | moyenne (affichage) |
+
+Sources : DAI Personal Computer Reference Manual ch. 1–3 et 6
+<https://electrickery.nl/comp/dai/PCRM/PCRM_c03.html> (et `PCRM_c02.html`,
+`doc/PCRM6.pdf`), « Some info on the DAI Programmable Graphics Generator »
+<https://electrickery.nl/comp/dai/progGraphGen.html> ; code de MAME 0.264
+(`src/mame/dai/dai_v.cpp`, `dai.cpp`, `dai_m.cpp`).
+
+**Désaccords consignés.** Lignes « couleur unitaire » en 88 et 176 points :
+MAME consomme 6 octets, les documents 2 ou 4 ; les profils ne les utilisent
+pas. MAME n'émule pas l'extension du fond en 16 couleurs ni le décalage de
+l'octet de couleur des modes caractères, et garde les registres de couleur
+d'une image à l'autre.
+
+Décision : profil `dai`, modes `sw-352-16`, `sw-352-4`, `sw-176-16`,
+`sw-176-4`, `sw-88-16`, `sw-88-4` ; 16 couleurs : palette fixe, contraintes
+`ColorsPerBlock` 8×1 (2 couleurs) et `UniformBlockMask` 8×1 (champ entier
+opaque ou transparent, diagnostic `block.mask`) ; 4 couleurs : 4 registres
+parmi 16 pour l'écran, masque au point près. Exporteurs `dai-linear` (3 octets
+par champ : masque, haut, bas) et `dai-asm` (routine Intel 8080,
+`sjasmplus --i8080`, binaire brut pour `&1000`) (ADR-035).
+
+Vérification : `sprite-verify dai` (MAME 0.264, pilote `dai`, ROM `dai.zip`
+de l'utilisateur, `-video none`) : injection Lua en `&1000` (banque A), PC à
+`&1000`, capture native 1056×302, image à partir de la ligne 4 ; comparaison
+**exacte** avec la palette de MAME, registres de test 1, 3, 12, 14 en
+4 couleurs : **0 pixel différent** dans les six modes (2026-11-23). Un
+prototype préalable (352 points, 16 couleurs, motif connu) avait donné
+0 écart sur 352 × 260 points.
+
 ### [enterprise-nick] Enterprise 64/128 — mode PIXEL de Nick (jalon 5, 2026-11-23)
 
 | Point | Valeur retenue | Confiance |
@@ -693,6 +733,8 @@ Ces exports ont le statut « validé par émulateur ». Aucun n'est encore
   qui la recouvrirait, et les touches simulées n'atteignent jamais son
   bureau (`SPRITE_VERIFY_DISPLAY` permet de choisir un autre affichage) ;
   batterie complète rejouée dans Xephyr le 2026-11-22 : 14 cibles réussies ;
+- cible `dai` (2026-11-23) : six modes graphiques dans MAME 0.264 (dai),
+  comparaison exacte, **0 pixel différent** ;
 - cible `enterprise` (2026-11-23) : mode PIXEL 2, 4, 16 et 256 couleurs dans
   MAME 0.264 (ep128), comparaison exacte des couleurs, **0 pixel différent** ;
 - cible `msx2-sw` (2026-11-23) : SCREEN 5 à 8 dans openMSX 19.1 (C-BIOS
@@ -808,17 +850,13 @@ autres modes du TO8 restent prévus.
 > Spectrum »), LPIXEL, l'entrelacé 640×512 et les palettes par bande de
 > lignes restent prévus.
 
-### DAI Imagination Machine — confiance haute (manuel), faible (528×240)
+### DAI Imagination Machine — confiance haute (modes graphiques)
 
-- Résolution horizontale choisie **par ligne** : 88, 176 ou 352 points
-  graphiques (528 en mode texte 66 caractères). Zone graphique maximale
-  352×260. 16 couleurs.
-- Mode 4 couleurs : 2 bits par point → 4 registres rechargeables à chaque
-  ligne. Mode 16 couleurs : 2 couleurs par champ de 8 points.
-- **Correction** : « 528×240 » n'apparaît que dans une infobox Wikipédia ;
-  528 est la largeur du mode texte. Non confirmé.
-- Sources : DAI Personal Computer Reference Manual ch. 3
-  <https://electrickery.nl/comp/dai/PCRM/PCRM_c03.html>.
+> Modes graphiques 88, 176 et 352 points en 4 et 16 couleurs implémentés au
+> jalon 5 (voir [dai-pgg] plus haut). **Correction** maintenue : « 528×240 »
+> n'apparaît que dans une infobox Wikipédia ; 528 est la largeur du mode
+> texte (66 caractères). Restent prévus : 528 points et modes caractères,
+> changement de registre de couleur en cours d'écran.
 
 ### TI-99/4A — confiance haute
 
@@ -953,7 +991,7 @@ Le mode 13h est implémenté depuis le jalon 5 (voir [pc-vga]).
 | 8 | turbo R : 512×512 256 couleurs | inexistant | appliqué (mode non proposé ; le turbo R reprend les modes du MSX2+) |
 | 9 | TO9 = TO8 + 320×200 4 c. | modes identiques TO8/TO9 | appliqué au TO8 (bitmap 4) ; TO9 : mode attributs (`TO9_MODES`), modes bitmap prévus |
 | 10 | Enterprise : 320×256 « comme Spectrum » | attributs 8×1 | consigné (mode PIXEL implémenté ; mode ATTRIBUTE prévu) |
-| 11 | DAI : 528×240 | non confirmé (528 = mode texte) | consigné |
+| 11 | DAI : 528×240 | non confirmé (528 = mode texte) | consigné (modes 88, 176, 352 points implémentés ; 528 prévu) |
 | 12 | MCGA : « 256 parmi 16 millions » | parmi 262 144 | appliqué (`vga.rs`, `sw-mode13h`) |
 | 13 | Next : « 64 ou 128 sprites » | 128 sprites ; 64/128 = motifs | appliqué (`next.rs`) |
 | 14 | Amiga ECS : sprites « dépendent résolution écran » | résolution des sprites propre (SPRES de BPLCON3, AGA) | consigné ; l'éditeur suppose des pixels de 140 ns |

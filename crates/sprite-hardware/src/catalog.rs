@@ -5,8 +5,8 @@
 
 use crate::model::{MachineProfile, ModeProfile};
 use crate::profiles::{
-    amiga, archimedes, atari, c64, cpc, cpcplus, enterprise, msx1, msx2, msx2plus, next, oric, pc,
-    planned, sam, spectrum, thomson, ti99, vga,
+    amiga, archimedes, atari, c64, cpc, cpcplus, dai, enterprise, msx1, msx2, msx2plus, next, oric,
+    pc, planned, sam, spectrum, thomson, ti99, vga,
 };
 use std::sync::OnceLock;
 
@@ -193,6 +193,15 @@ const IMPLEMENTED: &[MachineProfile] = &[
         modes: amiga::aga::MODES,
         planned: planned::AMIGA_AGA,
         notes: "Sprites matériels larges (FMODE) et palette 24 bits.",
+    },
+    MachineProfile {
+        id: "dai",
+        name: "DAI Imagination Machine",
+        family: "Indata",
+        models: &["DAI Personal Computer 48K"],
+        modes: dai::MODES,
+        planned: planned::DAI,
+        notes: "Sprites logiciels dans les modes graphiques du générateur graphique programmable (liste d'affichage en RAM).",
     },
     MachineProfile {
         id: "enterprise",

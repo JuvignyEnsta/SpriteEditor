@@ -16,7 +16,8 @@ exports), est \fichier{docs/hardware/support-matrix.md}.
 \captionsetup{type=table}
 \caption[Machines et modes (généré)]{Machines et modes : statut de
   prise en charge (généré par \texttt{sprite-cli matrix --format latex}).
-  \enquote{prévue} = mentionnée par le cahier d'inception, non éditable.}
+  Toutes les machines ont au moins un mode éditable ; les modes encore
+  prévus n'y figurent pas (\texttt{sprite-cli profiles --all}).}
 \label{tab:support}
 \nopagebreak
 \input{generated/support-table.tex}
@@ -32,7 +33,9 @@ et les arbitrages sont tracés dans \fichier{docs/hardware/verification.md}
 qui partage l'export du MSX1, n'a pas été émulé lui-même, et le TO7
 d'origine (8 couleurs) n'a pas été exécuté ; le MSX turbo~R, qui partage
 les exports du MSX2+, n'a pas encore été émulé (ROM système requises) ;
-l'Enterprise a été émulé dans sa version 128 seulement. Aucun export n'a
+l'Enterprise a été émulé dans sa version 128 seulement ; les programmes
+d'exemple de l'Enterprise et du DAI ont été écrits directement dans la
+mémoire de l'émulateur, sans passer par leur chargement normal. Aucun export n'a
 été vérifié sur matériel réel. Tous les modes acceptent aussi l'export
 générique \id{png-atlas} et, s'ils ont un exporteur natif, les générateurs de
 code \id{code-c}, \id{code-rust} et \id{code-python}
@@ -1036,14 +1039,146 @@ et, en 16 couleurs, les couleurs 8 à 15 ne sont pas libres (règle FIXBIAS).
     L'éditeur n'utilise qu'une bande de 256 lignes et une palette.
 \end{itemize}
 
-\section{Familles prévues}
+\subsection{DAI Imagination Machine (\id{dai}) --- DAI Personal Computer 48K (Indata)}
+\label{sec:dai}
+
+Sprites \textbf{logiciels} masqués dans les modes graphiques du
+\textbf{générateur graphique programmable} du DAI Personal Computer
+(jalon 5) \cite{dai-pcrm,dai-pgg-info,dai-mame}. L'écran n'est pas une zone de
+mémoire fixe mais une \textbf{liste d'affichage} en RAM : une suite de lignes
+lues de haut en bas, à adresses décroissantes depuis \texttt{\&BFFF}, dont
+chacune choisit sa résolution, son nombre de couleurs et sa hauteur, et peut
+charger un registre de couleur (section~\ref{sec:dai-liste},
+figure~\ref{fig:dai-champ}). Le profil retient trois écrans homogènes, à
+points carrés, chacun en 16 ou en 4 couleurs, soit six modes. C'était la
+dernière famille du cahier d'inception seulement \enquote{prévue} ; le
+cahier (\enquote{352×260 ou 528×240, palette 16 couleurs ; 4 couleurs par
+ligne ou 16 couleurs avec 2 couleurs par bloc de 8 pixels}) est conforme
+pour 352×260 et pour les deux règles de couleur, mais \enquote{528×240}
+n'est pas confirmé : 528 est la largeur du mode texte (66 caractères)
+(correction n°~11, tableau~\ref{tab:corrections}).
+\begin{center}
+\small
+\begin{tabular}{@{}llllll@{}}
+  \toprule
+  Mode & Écran & Couleurs & Contraintes & Masque & Défaut \\
+  \midrule
+  \id{sw-352-16} & 352×260 & 16 fixes & 2 couleurs par champ 8×1 & par champ 8×1 & 16×16 \\
+  \id{sw-352-4}  & 352×260 & 4 parmi 16 & aucune & au point près & 16×16 \\
+  \id{sw-176-16} & 176×130 & 16 fixes & 2 couleurs par champ 8×1 & par champ 8×1 & 16×16 \\
+  \id{sw-176-4}  & 176×130 & 4 parmi 16 & aucune & au point près & 16×16 \\
+  \id{sw-88-16}  & 88×65   & 16 fixes & 2 couleurs par champ 8×1 & par champ 8×1 & 16×16 \\
+  \id{sw-88-4}   & 88×65   & 4 parmi 16 & aucune & au point près & 16×16 \\
+  \bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}
+  \item \textbf{Écran} : 260 lignes de 352 points, 130 de 176 ou 65 de 88 ;
+    une ligne d'image dure 2, 4 ou 8 balayages, si bien que l'image
+    occupe toujours 520 balayages et que les points sont \textbf{carrés}
+    dans les trois résolutions (pixels 1:1). Une ligne de la liste
+    d'affichage occupe 90, 46 ou 24 octets (octet de mode, octet de
+    contrôle de couleur, 2 octets par champ de 8 points).
+  \item \textbf{Palette physique fixe de 16 couleurs}
+    (tableau~\ref{tab:dai-palette}) :
+    noms du manuel de référence du DAI \cite{dai-pcrm}, valeurs RVB
+    d'affichage reprises de MAME \cite{dai-mame}. Ces valeurs sont une
+    approximation du signal vidéo analogique de la machine (PAL ou SECAM) ;
+    elles n'ont aucun effet sur l'export, qui n'écrit que les numéros de
+    couleur. L'infobulle des pastilles donne le numéro et le nom
+    (\enquote{n° 5 vert émeraude}).
+  \item \textbf{16 couleurs} : palette logique \textbf{imposée}, les
+    16 couleurs dans l'ordre de leurs numéros (non modifiable). Chaque champ
+    de 8×1 points n'a qu'un octet de couleurs (avant-plan, fond) : au plus
+    \textbf{2 couleurs par champ} (diagnostic \id{block.colors}) et un champ
+    \textbf{entièrement opaque ou entièrement transparent} (diagnostic
+    \id{block.mask}) ; la réparation assistée garde les deux couleurs
+    majoritaires puis rend opaque un champ couvert au moins à moitié et
+    efface les autres (section~\ref{sec:dai-contraintes}).
+  \item \textbf{4 couleurs} : chaque point est l'index (0 à 3) d'un des
+    4 \textbf{registres de couleur}, chargés par la liste d'affichage ;
+    palette logique \textbf{libre} de 4 entrées au plus, parmi les 16
+    couleurs (boutons \ui{+ entrée} et \ui{− dernière}), commune à tout
+    l'écran. Palette initiale : 0, 5, 10, 15 (noir, vert émeraude, orange,
+    blanc), les couleurs par défaut de l'instruction \texttt{COLORG} du
+    BASIC \cite{dai-pcrm6}. Aucune contrainte locale ; masque au point près.
+  \item \textbf{Mémoire} : la liste d'affichage commence en
+    \texttt{\&BFFF} (DAI de 48~Ko) ; la banque~A (\texttt{\&0000} à
+    \texttt{\&3FFF}) n'est jamais lue par le générateur graphique, c'est
+    là que le programme d'exemple se loge. L'octet haut du champ $i$ d'une
+    ligne dont l'octet de mode est en $L$ est en $L - 2 - 2i$, l'octet bas
+    en $L - 3 - 2i$.
+  \item \textbf{Transparence} par masque logiciel : aucune couleur n'est
+    transparente ; la couleur~0 (noir) est une couleur comme les autres.
+  \item \textbf{Taille} : largeur multiple de 8~points (un champ), au plus
+    l'écran du mode ; 16×16 par défaut ; grille de 8×4. Position
+    horizontale au champ près.
+  \item \textbf{Scènes} : pas de sprites matériels. En 16 couleurs, une
+    scène vérifie l'alignement des placements sur les champs (abscisse
+    multiple de 8, \id{scene.unaligned}) et les deux couleurs par champ de
+    l'image assemblée (\id{scene.attr-clash}) ; en 4 couleurs, seules les
+    références des placements sont vérifiées.
+  \item \textbf{Exports} : \id{png-atlas}, \id{dai-linear} (3 octets par
+    champ : masque, octet haut, octet bas ; registres \fichier{.pal} en
+    4 couleurs) et \id{dai-asm} (routine Intel 8080 \id{dai\_draw\_masked}
+    pour \texttt{sjasmplus -{}-i8080} et programme d'exemple, binaire brut
+    pour \texttt{\&1000}), générateurs de code
+    (section~\ref{sec:sauv-dai}). Les deux exporteurs sont \textbf{validés
+    par émulateur} : MAME 0.264, pilote \texttt{dai}, 0 pixel différent
+    dans les six modes (23 novembre 2026). Le chargement du binaire
+    d'exemple sur la machine réelle n'est ni fourni ni vérifié : la
+    vérification l'écrit directement en mémoire.
+  \item \textbf{Désaccords entre sources} (consignés dans
+    \fichier{verification.md}) : pour les lignes \enquote{couleur unitaire}
+    en 88 et 176 points, MAME lit 6 octets là où les documents en
+    annoncent 2 ou 4 (les profils n'utilisent pas ces lignes) ; MAME
+    n'émule pas l'\enquote{extension du fond} des 16 couleurs (le fond d'un
+    champ se prolonge jusqu'au premier point d'avant-plan du champ suivant),
+    que l'export évite en mettant toujours en avant-plan la couleur du
+    premier point du champ ; MAME garde les registres de couleur d'une image
+    à l'autre.
+  \item \textbf{Non géré, prévu} (listé par
+    \lstinline{sprite-cli profiles --all}) : le mode \textbf{528 points}
+    (pixels de rapport 2:3, bords rognés par le matériel) et les
+    \textbf{modes caractères} ; le \textbf{changement de registre de couleur
+    en cours d'écran} (un registre par ligne, ce qui donnerait 4 couleurs
+    par ligne mais une palette variable d'une ligne à l'autre). Ne sont pas
+    gérés non plus les écrans mêlant plusieurs résolutions et les lignes
+    \enquote{couleur unitaire}.
+\end{itemize}
+
+\begin{table}[htbp]
+\centering
+\small
+\caption[Palette du DAI]{Les 16 couleurs du DAI : numéro, nom (manuel de
+  référence du DAI) et valeur RVB d'affichage (MAME, approximation ; sans
+  effet sur l'export).}
+\label{tab:dai-palette}
+\newcommand{\pastille}[1]{\fcolorbox{gray}[HTML]{#1}{\rule{0pt}{0.55em}\rule{0.55em}{0pt}}}
+\begin{tabular}{@{}rlll@{\qquad}rlll@{}}
+  \toprule
+  n° & & Nom & RVB & n° & & Nom & RVB \\
+  \midrule
+  0 & \pastille{000000} & noir          & \texttt{000000} & 8  & \pastille{898989} & gris        & \texttt{898989} \\
+  1 & \pastille{00008B} & bleu foncé    & \texttt{00008B} & 9  & \pastille{A16FFF} & bleu moyen  & \texttt{A16FFF} \\
+  2 & \pastille{B10095} & rouge pourpre & \texttt{B10095} & 10 & \pastille{FFA500} & orange      & \texttt{FFA500} \\
+  3 & \pastille{FF0000} & rouge         & \texttt{FF0000} & 11 & \pastille{FF99FF} & rose        & \texttt{FF99FF} \\
+  4 & \pastille{752E50} & brun pourpre  & \texttt{752E50} & 12 & \pastille{9EF4FF} & bleu clair  & \texttt{9EF4FF} \\
+  5 & \pastille{00B238} & vert émeraude & \texttt{00B238} & 13 & \pastille{B3FFBB} & vert clair  & \texttt{B3FFBB} \\
+  6 & \pastille{986200} & brun kaki     & \texttt{986200} & 14 & \pastille{FFFF28} & jaune clair & \texttt{FFFF28} \\
+  7 & \pastille{AE7A00} & brun moutarde & \texttt{AE7A00} & 15 & \pastille{FFFFFF} & blanc       & \texttt{FFFFFF} \\
+  \bottomrule
+\end{tabular}
+\end{table}
+
+\section{Familles du cahier d'inception et modes prévus}
 
 Le tableau~\ref{tab:prevues} reprend toutes les familles citées par le
-cahier d'inception \cite{inception} et l'état de chacune. Une seule
-famille, le DAI, n'a encore aucun mode éditable : elle apparaît dans les
-listes avec la mention \enquote{(prévue)}, sans règle d'édition ni export
-(l'Enterprise 64/128, prévue jusqu'au jalon~5, est désormais éditable en
-mode PIXEL, section~\ref{sec:enterprise}). Les autres familles sont éditables, mais certains de
+cahier d'inception \cite{inception} et l'état de chacune. Depuis le
+jalon~5, \textbf{aucune famille n'est plus seulement prévue} : l'Enterprise
+64/128 (mode PIXEL, section~\ref{sec:enterprise}) puis le DAI (modes
+graphiques, section~\ref{sec:dai}), les deux dernières, sont devenus
+éditables. Toutes les familles sont donc éditables, mais certains de
 leurs modes restent prévus : modes autres que les sprites matériels pour
 le TI-99/4A et le Spectrum Next ; SCREEN~2 à~4 (modes à motifs du
 MSX1) pour le MSX2 ; overscan du CPC et du CPC Plus ; modes autres que
@@ -1053,7 +1188,8 @@ autres résolutions pour le Falcon ; 640×200 et pages superposées pour le
 TO8, bitmap~4 et~16 pour le TO9 ; VGA 12h et mode~X pour le PC VGA ; mode
 15, palette 256 couleurs modifiée et modes 640×512 pour l'Archimedes ;
 mode ATTRIBUTE, LPIXEL, écran entrelacé et palettes par bande de lignes
-pour l'Enterprise. Les
+pour l'Enterprise ; 528 points, modes caractères et changement de registre
+de couleur par ligne pour le DAI. Les
 informations recueillies pour les préparer, et les corrections apportées au
 cahier (tableau~\ref{tab:corrections}), sont consignées dans
 \fichier{docs/hardware/verification.md}.
@@ -1071,7 +1207,7 @@ cahier (tableau~\ref{tab:corrections}), sont consignées dans
   Oric-1 / Atmos & HIRES éditable (jalon 4) : 2 couleurs logiques par cellule 6×1, attributs série laissés au programme ; bit~5 = pixel de gauche (correction du manuel de l'Atmos). & \cite{oric-defence,oric-atmos-manual} \\
   Thomson TO7, MO5, TO8, TO9 & MO5, TO7, TO7/70 et 3 modes du TO8 éditables (jalon 4), mode attributs du TO9/TO9+ (jalon 5) ; bitmap~4 et~16 du TO9 et autres modes du TO8 prévus ; TO8 et TO9 ont les mêmes 8 modes. & \cite{wiki-to7,wiki-mo5,wiki-to8,wiki-to9} \\
   Enterprise 64/128 & mode PIXEL éditable en 2, 4, 16 et 256 couleurs (jalon 5, conforme au cahier ; en 16 couleurs, couleurs 8 à 15 imposées par FIXBIAS) ; mode attributs en cellules 8×1 (et non 8×8), LPIXEL, entrelacé et palettes par bande prévus. & \cite{wiki-enterprise,ep-nick-guide,nick-gist} \\
-  DAI & résolution choisie par ligne ; 528×240 non confirmé. & \cite{dai-pcrm} \\
+  DAI & modes graphiques 352×260, 176×130 et 88×65 éditables en 16 couleurs (2 par champ 8×1, masque par champ) et en 4 couleurs parmi 16 (jalon 5, conformes au cahier) ; 528×240 non confirmé (528 = largeur du mode texte) ; 528 points, modes caractères et changement de registre par ligne prévus. & \cite{dai-pcrm,dai-pgg-info,dai-mame} \\
   TI-99/4A & sprites matériels éditables (jalon 2) ; autres modes non proposés. & \cite{ti-vdp,wiki-tms9918} \\
   Amstrad CPC Plus / GX4000 & sprites ASIC éditables (jalon 2) ; modes logiciels 0, 1, 2 avec 4096 couleurs éditables (jalon 5, conformes au cahier) ; overscan prévu. & \cite{cpcplus-arnold} \\
   MSX2 & sprites mode 2 éditables (jalon 2), combinaison OU (jalon 3) ; SCREEN~5 à~8 éditables (jalon 5, conformes au cahier ; SCREEN~8 : 256 couleurs fixes 3-3-2, hors palette) ; SCREEN~2 à~4 prévus. & \cite{v9938,msx2-handbook} \\
@@ -1111,7 +1247,7 @@ corrigées en silence : le tableau~\ref{tab:corrections} les résume, et
   8 & MSX turbo~R : 512×512 en 256 couleurs & mode inexistant & appliquée (non proposé ; modes du MSX2+) \\
   9 & TO9 = TO8 + 320×200 en 4 couleurs & TO8 et TO9 ont les mêmes modes & appliquée au TO8 (bitmap~4) ; TO9 : mode attributs, modes bitmap prévus \\
   10 & Enterprise : 320×256 \enquote{comme le Spectrum} & attributs en cellules 8×1 & consignée (mode PIXEL implémenté ; mode ATTRIBUTE prévu) \\
-  11 & DAI : 528×240 & non confirmé (528 = largeur du mode texte) & consignée (famille prévue) \\
+  11 & DAI : 528×240 & non confirmé (528 = largeur du mode texte) & consignée (modes 88, 176 et 352 points implémentés ; 528 prévu) \\
   12 & MCGA : 256 couleurs parmi 16 millions & parmi 262\,144 (DAC 6 bits par composante) & appliquée (\id{pc-vga/sw-mode13h}) \\
   13 & Next : \enquote{64 ou 128 sprites} & 128 sprites ; 64 ou 128 = nombre de motifs & appliquée \\
   14 & Amiga ECS : résolution des sprites liée à celle de l'écran & résolution propre aux sprites (SPRES de \texttt{BPLCON3} sur AGA) & consignée ; l'éditeur suppose des pixels de 140~ns \\

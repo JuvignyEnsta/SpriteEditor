@@ -47,7 +47,8 @@ modifications des sprites.
     le Spectrum Next (écran ULA), 320×200 ou 640×200 pour l'Atari ST/STE
     (basse ou moyenne résolution), 320×200 pour les Thomson, sauf 160×200
     en bitmap 16 du TO8 ; 640, 320, 160 ou 80×256 pour l'Enterprise en 2,
-    4, 16 ou 256 couleurs ; 320×200 pour le PC moderne, qui n'a pas d'écran
+    4, 16 ou 256 couleurs ; 352×260, 176×130 ou 88×65 pour le DAI ;
+    320×200 pour le PC moderne, qui n'a pas d'écran
     défini).
     Elle n'est pas modifiable.
   \item[\ui{+ Placer le sprite courant}] ajoute la frame affichée dans la
@@ -168,10 +169,11 @@ entièrement hors de l'écran est ignoré par les règles de limites.
     MSX2) ; le Spectrum Next impose de toute façon 16×16. \\
   \id{scene.unaligned} & avert. & sprite placé hors de la grille des
     attributs (8×8 sur Spectrum ; abscisse non multiple de 8 sur les
-    Thomson en mode attributs) : ses couleurs débordent sur les blocs
+    Thomson en mode attributs et sur le DAI en 16 couleurs) : ses couleurs débordent sur les blocs
     voisins. \\
   \id{scene.attr-clash} & erreur & sur l'image assemblée d'un écran à
-    attributs, un bloc 8×8 (Spectrum) ou un groupe 8×1 (Thomson) de la
+    attributs, un bloc 8×8 (Spectrum) ou un groupe 8×1 (Thomson, champ du
+    DAI en 16 couleurs) de la
     scène dépasse deux couleurs, ou mélange couleurs normales et brillantes
     (Spectrum) ; une cellule SAM MODE~1/2 dépasse deux index ou mélange les
     deux moitiés de la CLUT ; un groupe YJK de 4 pixels (MSX2+, turbo~R)
@@ -192,10 +194,14 @@ une ligne), au CPC Plus (aucune limite documentée par la spécification de
 l'ASIC \cite{cpcplus-arnold}) ni à l'Amiga (les 8 canaux de sprites peuvent
 partager une ligne, simples ou attachés). Pour le CPC, les modes logiciels
 du CPC Plus, les modes bitmap du MSX2 (SCREEN~5 à~8), le SAM Coupé,
-l'Atari ST/STE, les modes bitmap du TO8, l'Enterprise et le PC moderne, qui n'ont pas de
+l'Atari ST/STE, les modes bitmap du TO8, l'Enterprise, les modes
+4 couleurs du DAI et le PC moderne, qui n'ont pas de
 sprites matériels ni d'attributs, seules les références des placements sont
-vérifiées ; pour les Thomson en mode attributs s'y ajoutent l'alignement et
-le color clash 8×1 de l'image assemblée.
+vérifiées ; pour les Thomson en mode attributs et les modes 16 couleurs du
+DAI s'y ajoutent l'alignement (abscisse multiple de 8) et le color clash
+8×1 de l'image assemblée (deux couleurs au plus par champ). Le masque par
+champ entier du DAI n'est vérifié que sur chaque sprite, pas sur l'image
+assemblée.
 
 \paragraph{Spectrum Next.} La limite d'au moins 100 sprites par ligne
 correspond au budget de cycles du circuit à 28~MHz pour des sprites non
@@ -254,6 +260,9 @@ groupes de 8×1 pixels (deux couleurs au plus, section~\ref{sec:thomson-8x1}),
 et l'avertissement \id{scene.unaligned} vise une abscisse non multiple
 de~8. Les pixels transparents d'un groupe touché, qui prendront les
 couleurs du sprite sur la machine, ne sont pas représentés dans l'aperçu.
+Le DAI en 16 couleurs suit la même règle pour ses champs de 8×1 points
+(section~\ref{sec:dai-contraintes}) ; le masque par champ entier, lui,
+n'est vérifié que sprite par sprite.
 
 Le SAM Coupé en MODE~1 et~2 suit le même principe avec ses propres règles
 (section~\ref{sec:sam-attributs}) : deux index au plus par cellule, de la

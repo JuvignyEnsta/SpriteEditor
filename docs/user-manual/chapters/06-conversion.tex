@@ -13,8 +13,8 @@ n'est modifié qu'au moment où vous appliquez, et l'opération reste annulable.
 \ui{Convertir vers une autre machine} :
 \begin{enumerate}
   \item la ligne \ui{Source} rappelle la machine et le mode actuels ;
-  \item choisissez la machine et le mode cibles (les familles prévues sont
-    grisées) ;
+  \item choisissez la machine et le mode cibles (une famille seulement
+    prévue serait grisée ; depuis l'arrivée du DAI, il n'y en a plus) ;
   \item cochez éventuellement \ui{Réparer automatiquement les contraintes de
     bloc (color clash)} ;
   \item cliquez sur \ui{Prévisualiser les pertes} : la fenêtre liste les
@@ -56,7 +56,8 @@ Chaque ligne de la liste correspond à une adaptation précise :
     16×16), largeur arrondie au multiple supérieur (Spectrum, CPC et
     modes logiciels du CPC Plus, Amiga,
     Atari, SAM Coupé, Thomson, Archimedes en modes 9 et 12, MSX2 en SCREEN~5
-    à~7, YJK du MSX2+ et du turbo~R, Enterprise en 2, 4 et 16 couleurs), ou limite maximale. Le
+    à~7, YJK du MSX2+ et du turbo~R, Enterprise en 2, 4 et 16 couleurs,
+    DAI), ou limite maximale. Le
     canevas est étendu ou rogné \textbf{depuis le coin supérieur gauche} ;
     \enquote{(rognage)} signale qu'une partie de l'image est perdue.
   \item[\enquote{N pixel(s) ont changé de couleur (couleur cible la plus proche)}]
@@ -84,7 +85,7 @@ plus de deux couleurs.
     (Spectrum, CPC, modes logiciels du CPC Plus, SAM Coupé, Atari ST, STE
     et Falcon, Thomson, PC à masque,
     PC VGA, Archimedes, MSX2 en SCREEN~5 à~8, YJK du MSX2+ et du turbo~R,
-    Amiga en bitplans, Enterprise), index
+    Amiga en bitplans, Enterprise, DAI), index
     transparent (C64, MSX1, TI-99/4A, sprites du MSX2, sprites du CPC Plus, sprites
     matériels de l'Amiga, Spectrum Next) ou alpha (RGBA). Un pixel transparent de la
     source reste transparent.
@@ -102,11 +103,13 @@ plus de deux couleurs.
   \item Vers une palette libre (CPC, modes logiciels du CPC Plus, PC
     indexé, PC VGA, MSX2 en sprites et en SCREEN~5 à~7, SAM Coupé,
     Atari ST, STE et Falcon en 256 couleurs, Amiga en bitplans, Archimedes en
-    modes 9 et 12, Spectrum Next, TO8, TO9, Enterprise en 2 et 4 couleurs), les couleurs sont d'abord
+    modes 9 et 12, Spectrum Next, TO8, TO9, Enterprise en 2 et 4 couleurs,
+    DAI en 4 couleurs), les couleurs sont d'abord
     ramenées à la palette physique de la machine (par exemple 6~bits par
     composante pour le VGA et le Falcon, 12~bits pour l'Archimedes,
-    l'Amiga OCS/ECS et le CPC Plus, 3-3-2 pour l'Enterprise), puis réduites au nombre d'encres du mode (4 seulement
-    en MODE~3 du SAM Coupé). Si le mode a un index transparent, cette entrée est
+    l'Amiga OCS/ECS et le CPC Plus, 3-3-2 pour l'Enterprise, les 16 couleurs
+    fixes pour le DAI), puis réduites au nombre d'encres du mode (4 seulement
+    en MODE~3 du SAM Coupé et en 4 couleurs sur le DAI). Si le mode a un index transparent, cette entrée est
     réservée et garde la couleur de la palette par défaut (entrée~0 des
     sprites du MSX2, entrée \texttt{\$E3} ou~3 du Spectrum Next).
   \item Vers l'Enterprise en \textbf{16 couleurs} (règle FIXBIAS), les
@@ -116,7 +119,7 @@ plus de deux couleurs.
     leur couleur par défaut. Le projet converti est donc toujours conforme
     à la règle FIXBIAS (section~\ref{sec:conv-enterprise}).
   \item Vers une palette fixe (Spectrum, MO5, TO7, TO7/70, mode 13 de
-    l'Archimedes), chaque couleur est remplacée par la plus proche des
+    l'Archimedes, DAI en 16 couleurs), chaque couleur est remplacée par la plus proche des
     couleurs imposées (les 256 couleurs de la palette par défaut de RISC OS
     pour l'Archimedes).
   \item Vers un mode direct, il n'y a plus de palette : chaque pixel reçoit sa
@@ -246,6 +249,91 @@ Au-delà de 8 couleurs, l'import les réduit à 8 et l'indique
 (\enquote{\texttt{couleurs réduites à 8 (entrées 8 à 15 : bloc FIXBIAS de la
 palette courante conservé)}}).
 
+\paragraph{Vers le DAI.}
+\label{sec:conv-dai}
+Les six modes du DAI partagent la palette fixe de 16 couleurs
+(section~\ref{sec:dai}), mais pas les mêmes règles :
+\begin{itemize}
+  \item vers les \textbf{16 couleurs} (\id{sw-352-16}, \id{sw-176-16},
+    \id{sw-88-16}) : chaque couleur est remplacée par la plus proche des
+    16 ; la conversion ne regroupe \textbf{pas} les couleurs par champ de
+    8×1 points et ne touche pas au masque. Un champ à plus de deux couleurs
+    reçoit \id{block.colors}, un champ partiellement couvert par le sprite
+    reçoit \id{block.mask} (section~\ref{sec:dai-contraintes}) ;
+  \item vers les \textbf{4 couleurs} (\id{sw-352-4}, \id{sw-176-4},
+    \id{sw-88-4}) : les couleurs sont ramenées aux 16 du DAI puis réduites
+    à 4 (\emph{median cut}) dans les 4 registres ; aucune contrainte de
+    champ, le masque est gardé point par point ;
+  \item dans les deux cas, la largeur est arrondie au multiple de 8 et les
+    points sont carrés : depuis un mode à pixels carrés, aucun ratio n'est
+    signalé.
+\end{itemize}
+Exemple réel avec une balle de 16×16 dessinée sur PC (RGBA), en quatre
+couleurs qui existent telles quelles sur le DAI (contour brun pourpre,
+rouge, reflet jaune clair et blanc), aux coins transparents (lignes de
+diagnostic abrégées) :
+\begin{lstlisting}
+$ sprite-cli convert balle-pc.rsprite --machine dai --mode sw-352-16 balle16.rsprite
+[erreur] 3 couleurs dans un bloc de 8×1 (maximum 2) : n° 3 rouge, n° 4 brun pourpre, n° 14 jaune clair — réduire le bloc à ses couleurs majoritaires (réparation assistée) sprite « balle », animation « défaut », frame 1, zone (0, 3)–(7, 3)
+[...]
+[erreur] bloc de 8×1 (0, 0) partiellement transparent — rendre le bloc entièrement opaque ou entièrement transparent (réparation assistée) sprite « balle », animation « défaut », frame 1, zone (0, 0)–(7, 0)
+[...]
+projet converti : balle16.rsprite
+$ sprite-cli convert balle-pc.rsprite --machine dai --mode sw-352-16 --repair balle16r.rsprite
+projet converti : balle16r.rsprite
+$ sprite-cli validate balle16r.rsprite
+0 erreur(s), 0 avertissement(s)
+$ sprite-cli convert balle-pc.rsprite --machine dai --mode sw-176-4 balle4.rsprite
+projet converti : balle4.rsprite
+$ sprite-cli validate balle4.rsprite
+0 erreur(s), 0 avertissement(s)
+\end{lstlisting}
+Lecture :
+\begin{itemize}
+  \item aucune ligne \texttt{perte :} n'apparaît, car les quatre couleurs
+    existent sur le DAI et la largeur est déjà un multiple de 8 ; c'est
+    pourtant la conversion vers les 16 couleurs qui laisse le plus
+    d'erreurs : \textbf{33}, dont 5 \id{block.colors} (les cinq lignes du
+    reflet, où le champ de gauche mêle le contour, le rouge, le jaune et
+    parfois le blanc) et 28 \id{block.mask} (le bord arrondi de la balle
+    coupe 28 champs) ;
+  \item avec \lstinline{--repair} (case \ui{Réparer automatiquement les
+    contraintes de bloc}), le projet est conforme, mais il faut regarder le
+    résultat : les 5 champs du reflet sont réduits à deux couleurs
+    (9 points recolorés : le reflet devient une bande jaune et blanche) ;
+    puis, des 28 champs partiellement couverts, les 24 qui avaient au moins
+    4 points opaques sur 8 deviennent entièrement opaques (48 points
+    ajoutés, de la couleur du contour) et les 4 champs des lignes 0 et 15,
+    qui n'en avaient que 2, sont effacés (4 points retirés). La balle
+    devient un \textbf{rectangle} de 16×14 points aux coins brun pourpre :
+    sur un si petit sprite, des champs de 8 points ne laissent pas
+    dessiner un contour arrondi transparent ;
+  \item vers les \textbf{4 couleurs}, la balle est conforme d'emblée et
+    garde sa forme : les quatre couleurs deviennent les registres 0 à 3
+    (brun pourpre, rouge, jaune clair, blanc, numéros 4, 3, 14, 15 ; le
+    fichier \fichier{.pal} exporté contient \texttt{04 03 0E 0F}). En
+    contrepartie, ces quatre couleurs sont celles de \textbf{tout
+    l'écran}, décor compris.
+\end{itemize}
+Le personnage du projet d'exemple \fichier{examples/spectrum-perso.rsprite}
+(32×32, conforme au Spectrum) donne de même :
+\begin{lstlisting}
+$ sprite-cli convert examples/spectrum-perso.rsprite --machine dai --mode sw-352-16 perso-dai16.rsprite
+perte : 334 pixel(s) ont changé de couleur (couleur cible la plus proche)
+[erreur] bloc de 8×1 (8, 2) partiellement transparent — rendre le bloc entièrement opaque ou entièrement transparent (réparation assistée) sprite « perso », animation « défaut », frame 1, zone (8, 2)–(15, 2)
+[...]
+projet converti : perso-dai16.rsprite
+\end{lstlisting}
+Le personnage utilise le noir, le jaune et le bleu brillant du Spectrum :
+le noir existe tel quel sur le DAI, mais le jaune (\texttt{D7D700}, 236
+pixels) devient le jaune clair et le bleu brillant (\texttt{0000FF}, 98
+pixels) le bleu foncé, d'où les 334 pixels. Comme le Spectrum n'admet
+déjà que deux couleurs par bloc de 8×8, aucun champ n'a plus de deux
+couleurs : les 54 erreurs sont toutes des \id{block.mask}, sur le contour
+du personnage. La même conversion avec \lstinline{--repair} donne un projet
+sans erreur ; vers \id{sw-176-4}, la palette convertie n'a que trois
+entrées (noir, bleu foncé, jaune clair) et le projet est conforme d'emblée.
+
 \paragraph{Vers le YJK du MSX2+ et du turbo~R.} La conversion se contente
 d'arrondir chaque couleur à 5~bits par composante et de traduire la
 transparence en masque : elle \textbf{ne résout pas} les groupes de
@@ -308,8 +396,10 @@ applique, après conversion, la réparation assistée des blocs
 un mode doté de contraintes locales, c'est-à-dire, dans cette version, le
 Spectrum (attributs 8×8), le MSX2 (une couleur par ligne de sprite), les
 Thomson en mode attributs (deux couleurs par groupe de 8×1), le SAM Coupé en
-MODE~1 et~2 (deux index de la même moitié de la CLUT par bloc) et le YJK du
-MSX2+ et du turbo~R (groupes de 4~pixels).
+MODE~1 et~2 (deux index de la même moitié de la CLUT par bloc), le YJK du
+MSX2+ et du turbo~R (groupes de 4~pixels) et le DAI en 16 couleurs (deux
+couleurs et masque entier par champ de 8×1 points,
+section~\ref{sec:conv-dai}).
 Convertir un projet vers son propre mode avec cette option répare donc toutes
 ses frames d'un coup. Les scènes sont conservées telles quelles par la
 conversion ; elles sont revalidées avec les limites du mode cible. Un
