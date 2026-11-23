@@ -628,6 +628,7 @@ impl EditorApp {
                     self.dialog = Some(Dialog::PaletteEntry {
                         index: i,
                         per_sprite: matches!(rule, PaletteRule::Roles(r) if r.get(i) == Some(&SlotRole::PerSprite)),
+                        page: None,
                     });
                 }
                 if rule == PaletteRule::Free {

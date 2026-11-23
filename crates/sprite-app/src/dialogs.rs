@@ -11,7 +11,9 @@ use sprite_core::{CoreError, Edit, Frame, FrameRef, HwColor, Project, Rgba8, Siz
 use sprite_formats::export::{ExportScope, exporters_for, run_export, write_outputs};
 use sprite_formats::import::{ImportOptions, PaletteStrategy, import_png};
 use sprite_hardware::convert::{Conversion, ConversionOptions, convert_project};
-use sprite_hardware::model::{ColorModel, Constraint, PaletteRule, default_fill, default_palette};
+use sprite_hardware::model::{
+    ColorModel, Constraint, PaletteRule, PhysicalPalette, default_fill, default_palette,
+};
 use sprite_hardware::repair::{RepairOutcome, repair_frame};
 use sprite_hardware::validate::validate_project;
 use sprite_hardware::{Severity, machines};
@@ -111,6 +113,9 @@ pub enum Dialog {
         index: usize,
         /// Registre propre au sprite.
         per_sprite: bool,
+        /// Page affichée pour les grandes palettes physiques (par pages de
+        /// 256 couleurs) ; `None` = page de la couleur courante.
+        page: Option<usize>,
     },
     /// Informations sur le mode.
     ModeInfo,
@@ -480,6 +485,10 @@ pub fn show(app: &mut EditorApp, ctx: &egui::Context) {
         .collapsible(false)
         .resizable(true)
         .default_width(480.0)
+        // Une fenêtre plus haute que l'écran rendrait ses boutons
+        // inaccessibles : on borne sa hauteur et on fait défiler le contenu.
+        .max_height((ctx.content_rect().height() - 80.0).max(200.0))
+        .vscroll(true)
         .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
         .show(ctx, |ui| {
             close = dialog_body(app, ui, &mut dialog);
@@ -676,9 +685,11 @@ fn dialog_body(app: &mut EditorApp, ui: &mut egui::Ui, dialog: &mut Dialog) -> b
             });
             close
         }
-        Dialog::PaletteEntry { index, per_sprite } => {
-            palette_entry_body(app, ui, *index, *per_sprite)
-        }
+        Dialog::PaletteEntry {
+            index,
+            per_sprite,
+            page,
+        } => palette_entry_body(app, ui, *index, *per_sprite, page),
         Dialog::ModeInfo => {
             mode_info(app, ui);
             ui.button("Fermer").clicked()
@@ -1075,6 +1086,7 @@ fn palette_entry_body(
     ui: &mut egui::Ui,
     index: usize,
     per_sprite: bool,
+    page: &mut Option<usize>,
 ) -> bool {
     let Some(mode) = app.doc.mode() else {
         return true;
@@ -1105,32 +1117,7 @@ fn palette_entry_body(
     let mut chosen: Option<HwColor> = None;
     match physical.enumerate(4096) {
         Some(list) => {
-            let cols = if list.len() > 64 { 64 } else { 9 };
-            let cell = if list.len() > 64 { 10.0 } else { 28.0 };
-            egui::Grid::new("physique")
-                .spacing([1.0, 1.0])
-                .show(ui, |ui| {
-                    for (i, (code, rgb)) in list.iter().enumerate() {
-                        let (rect, resp) =
-                            ui.allocate_exact_size(Vec2::splat(cell), Sense::click());
-                        ui.painter()
-                            .rect_filled(rect, 0.0, Color32::from_rgb(rgb.r, rgb.g, rgb.b));
-                        if *code == current {
-                            ui.painter().rect_stroke(
-                                rect,
-                                0.0,
-                                Stroke::new(2.0, Color32::from_rgb(230, 60, 40)),
-                                StrokeKind::Inside,
-                            );
-                        }
-                        if resp.on_hover_text(physical.describe(*code)).clicked() {
-                            chosen = Some(*code);
-                        }
-                        if (i + 1) % cols == 0 {
-                            ui.end_row();
-                        }
-                    }
-                });
+            chosen = physical_color_grid(ui, &physical, &list, current, page);
         }
         None => {
             let rgb = physical.to_rgba(current).unwrap_or(Rgba8::BLACK);
@@ -1185,6 +1172,99 @@ fn palette_entry_body(
         }
     });
     close
+}
+
+/// Nombre de couleurs physiques affichées par page dans le sélecteur.
+const PALETTE_PAGE: usize = 256;
+
+/// Grille de choix d'une couleur physique ; retourne la couleur cliquée.
+///
+/// Au-delà de [`PALETTE_PAGE`] couleurs (Amiga OCS, EF9369 des Thomson :
+/// 4096 couleurs), la liste est découpée en pages de 16×16 pour que la
+/// fenêtre garde une taille raisonnable et que ses boutons restent
+/// accessibles. Un sélecteur RGB libre permet aussi de viser directement
+/// la couleur physique la plus proche.
+fn physical_color_grid(
+    ui: &mut egui::Ui,
+    physical: &PhysicalPalette,
+    list: &[(HwColor, Rgba8)],
+    current: HwColor,
+    page: &mut Option<usize>,
+) -> Option<HwColor> {
+    let mut chosen = None;
+    let position = |code: HwColor| list.iter().position(|(c, _)| *c == code);
+    let shown = if list.len() > PALETTE_PAGE {
+        let pages = list.len().div_ceil(PALETTE_PAGE);
+        let p = page.get_or_insert_with(|| position(current).unwrap_or(0) / PALETTE_PAGE);
+        *p = (*p).min(pages - 1);
+        let start = *p * PALETTE_PAGE;
+        let end = (start + PALETTE_PAGE).min(list.len());
+        let digits = format!("{:X}", physical.len().saturating_sub(1)).len();
+        ui.horizontal(|ui| {
+            ui.label("Page :");
+            if ui.add_enabled(*p > 0, egui::Button::new("◀")).clicked() {
+                *p -= 1;
+            }
+            ui.add(egui::Slider::new(p, 0..=pages - 1).show_value(false));
+            if ui
+                .add_enabled(*p + 1 < pages, egui::Button::new("▶"))
+                .clicked()
+            {
+                *p += 1;
+            }
+            ui.label(format!(
+                "{} / {pages} (codes ${:0digits$X} à ${:0digits$X})",
+                *p + 1,
+                list[start].0.0,
+                list[end - 1].0.0,
+            ));
+        });
+        ui.horizontal(|ui| {
+            ui.label("Couleur la plus proche de :");
+            let rgb = physical.to_rgba(current).unwrap_or(Rgba8::BLACK);
+            let mut c = [rgb.r, rgb.g, rgb.b];
+            if ui.color_edit_button_srgb(&mut c).changed() {
+                let code = physical.nearest(Rgba8::rgb(c[0], c[1], c[2]));
+                if let Some(i) = position(code) {
+                    *page = Some(i / PALETTE_PAGE);
+                }
+                chosen = Some(code);
+            }
+        });
+        let p = page.unwrap_or(0);
+        &list[p * PALETTE_PAGE..((p + 1) * PALETTE_PAGE).min(list.len())]
+    } else {
+        list
+    };
+    let (cols, cell) = if list.len() > 64 {
+        (16, 18.0)
+    } else {
+        (9, 28.0)
+    };
+    egui::Grid::new("physique")
+        .spacing([1.0, 1.0])
+        .show(ui, |ui| {
+            for (i, (code, rgb)) in shown.iter().enumerate() {
+                let (rect, resp) = ui.allocate_exact_size(Vec2::splat(cell), Sense::click());
+                ui.painter()
+                    .rect_filled(rect, 0.0, Color32::from_rgb(rgb.r, rgb.g, rgb.b));
+                if *code == current {
+                    ui.painter().rect_stroke(
+                        rect,
+                        0.0,
+                        Stroke::new(2.0, Color32::from_rgb(230, 60, 40)),
+                        StrokeKind::Inside,
+                    );
+                }
+                if resp.on_hover_text(physical.describe(*code)).clicked() {
+                    chosen = Some(*code);
+                }
+                if (i + 1) % cols == 0 {
+                    ui.end_row();
+                }
+            }
+        });
+    chosen
 }
 
 fn mode_info(app: &EditorApp, ui: &mut egui::Ui) {
@@ -1291,5 +1371,82 @@ fn mode_info(app: &EditorApp, ui: &mut egui::Ui) {
         for p in m.planned {
             ui.label(format!("• {} — {}", p.name, p.remark));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sprite_hardware::model::{default_fill, default_palette};
+
+    /// Affiche le dialogue courant sur un écran de `w`×`h` points et
+    /// retourne le rectangle occupé par sa fenêtre.
+    fn dialog_rect(app: &mut EditorApp, ctx: &egui::Context, w: f32, h: f32) -> egui::Rect {
+        let input = || egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, Vec2::new(w, h))),
+            ..Default::default()
+        };
+        // Plusieurs passes : egui mesure le contenu avant de fixer la taille.
+        for _ in 0..4 {
+            let _ = ctx.run(input(), |ctx| show(app, ctx));
+        }
+        ctx.memory(|m| m.area_rect(egui::Id::new("Couleur de palette")))
+            .expect("fenêtre de couleur affichée")
+    }
+
+    /// Régression : avec 4096 couleurs physiques (Amiga OCS, EF9369 des
+    /// Thomson), la grille débordait de l'écran et masquait « Fermer ».
+    #[test]
+    fn large_physical_palettes_fit_on_screen() {
+        let mut tested = 0;
+        for machine in machines() {
+            for mode in machine.modes {
+                let ColorModel::Indexed { physical, .. } = mode.color else {
+                    continue;
+                };
+                if physical.len() <= PALETTE_PAGE as u64 || physical.len() > 4096 {
+                    continue;
+                }
+                let project = Project::new(
+                    "t",
+                    machine.id,
+                    mode.id,
+                    default_palette(mode),
+                    mode.default_size,
+                    default_fill(mode),
+                )
+                .unwrap();
+                let ctx = egui::Context::default();
+                let mut app = EditorApp::with_context(&ctx, None);
+                app.set_document(Document::new(project, None));
+                app.dialog = Some(Dialog::PaletteEntry {
+                    index: 1,
+                    per_sprite: false,
+                    page: None,
+                });
+                let (w, h) = (1024.0, 600.0);
+                let rect = dialog_rect(&mut app, &ctx, w, h);
+                assert!(
+                    rect.min.y >= 0.0 && rect.max.y <= h && rect.max.x <= w,
+                    "{}/{} : fenêtre {rect:?} hors de l'écran {w}×{h}",
+                    machine.id,
+                    mode.id
+                );
+                // Grille paginée : 16 lignes de 18 points, plus l'en-tête,
+                // doivent tenir sans défilement sur cet écran.
+                assert!(
+                    rect.height() < h - 80.0,
+                    "{}/{} : {rect:?}",
+                    machine.id,
+                    mode.id
+                );
+                assert!(matches!(
+                    app.dialog,
+                    Some(Dialog::PaletteEntry { page: Some(_), .. })
+                ));
+                tested += 1;
+            }
+        }
+        assert!(tested >= 2, "au moins Amiga OCS et Thomson EF9369");
     }
 }

@@ -156,7 +156,13 @@ pub enum PendingAction {
 impl EditorApp {
     /// Construit l'application (ouvre `path` si fourni).
     pub fn new(cc: &eframe::CreationContext<'_>, path: Option<PathBuf>) -> Self {
-        let icons = Icons::load(&cc.egui_ctx);
+        Self::with_context(&cc.egui_ctx, path)
+    }
+
+    /// Construit l'application à partir d'un simple contexte egui (sans
+    /// fenêtre eframe) : utilisé par `new` et par les tests d'interface.
+    pub fn with_context(egui_ctx: &egui::Context, path: Option<PathBuf>) -> Self {
+        let icons = Icons::load(egui_ctx);
         let mut app = Self {
             doc: Document::new(default_project(), None),
             icons,

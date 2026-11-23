@@ -92,12 +92,21 @@ machine sous forme de grille (16 couleurs pour le C64, le MSX1 ou le TI-99/4A,
 27 pour le CPC ; 128 pour le SAM Coupé, dont l'infobulle donne la valeur de
 CLUT, \enquote{n° 34 couleur SAM} ; 512 pour le MSX2, l'Atari ST et le
 Spectrum Next, 4096 pour le CPC Plus, l'Amiga, l'Atari STE et le TO8 ;
-au-delà de 64 couleurs, en petites cases de 64 colonnes, dont
+au-delà de 64 couleurs, en cases de 16 colonnes, dont
 l'infobulle donne le code \texttt{\$\ldots} pour le MSX2, le CPC Plus,
 l'Amiga, l'Atari et le Next, et \enquote{n° $c$ couleur EF9369} pour le
 TO8, section~\ref{sec:memoire-video}) ;
 un clic choisit la nouvelle couleur, l'entrée courante est entourée de rouge.
-Pour le PC indexé (16,7~millions de couleurs), un nuancier remplace la grille.
+
+Au-delà de 256 couleurs (512 ou 4096), la grille est \textbf{paginée} par
+blocs de 256 (16×16) pour que la fenêtre tienne à l'écran : la ligne
+\ui{Page} (boutons fléchés et curseur) indique la page, par exemple
+\enquote{3 / 16 (codes \$200 à \$2FF)}, et la fenêtre s'ouvre sur la page de
+la couleur actuelle. Le bouton \ui{Couleur la plus proche de} ouvre un
+nuancier libre : la couleur physique la plus proche de celle choisie est
+appliquée et sa page affichée. Pour le PC indexé (16,7~millions de couleurs),
+seul ce nuancier remplace la grille. Si l'écran est trop petit, le contenu
+des fenêtres de dialogue défile et les boutons restent accessibles.
 
 \begin{itemize}
   \item Pour une \textbf{entrée partagée} ou une palette libre, la fenêtre
