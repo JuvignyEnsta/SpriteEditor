@@ -10,7 +10,12 @@
 //! - alpha partiel dans un mode sans alpha → masque binaire (seuil 50 %) ;
 //! - trop de couleurs par bloc → conservation des couleurs majoritaires du
 //!   bloc et remplacement des autres par la plus proche conservée ;
-//! - mélange BRIGHT (Spectrum) → luminosité majoritaire du bloc.
+//! - mélange BRIGHT (Spectrum) → luminosité majoritaire du bloc ;
+//! - cellule SAM MODE 1/2 (`BrightHalves`) → moitié de CLUT la plus utilisée
+//!   (égalité : moitié 0–7), puis ses deux index les plus fréquents ;
+//! - groupe YJK du MSX2+ (`YjkGroups`) → masque uniformisé (opaque si au
+//!   moins 2 pixels sur 4 le sont, sinon effacé), puis quantification sur la
+//!   chrominance commune d'erreur minimale (`yjk::best`).
 
 use crate::context::{ColorContext, snap_direct};
 use crate::model::{ColorModel, Constraint, ModeProfile};

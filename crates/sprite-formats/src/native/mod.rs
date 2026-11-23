@@ -5,9 +5,14 @@
 //! encodeur est confronté à des vecteurs de référence calculés à la main à
 //! partir de la documentation ; les encodages non triviaux ont en plus un
 //! décodeur inverse testé en aller-retour (Spectrum, C64, MSX1, MSX2, CPC Plus,
-//! Amiga OCS et AGA, Atari ST, Next, SAM, octet CPC ; Thomson et Oric sont
-//! vérifiés par un modèle de l'écran dans `sprite-verify`).
-//! L'export PC (copie directe des composantes) n'a que des vecteurs.
+//! Amiga OCS et AGA en sprites et en bitplans, Atari ST, Next, SAM MODE 4,
+//! PC VGA, octet CPC ; Thomson et Oric sont vérifiés par un modèle de l'écran
+//! dans `sprite-verify`). Les octets YJK du MSX2+ se relisent avec
+//! `sprite_hardware::yjk::decode` (test `known_groups`).
+//! L'export PC (copie directe des composantes), l'Archimedes, le Falcon
+//! (8 plans et couleur vraie) et les MODE 1 à 3 du SAM n'ont que des vecteurs
+//! dans ce crate ; leurs exports sont vérifiés en émulateur par
+//! `sprite-verify`.
 
 pub mod amiga;
 pub mod amiga_planar;

@@ -178,24 +178,12 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
     (section~\ref{sec:msx2-or}) et le bit CC n'est pas écrit dans \code{.col}
     (indiqué dans le manifeste) ; bits EC et IC non gérés ; les contraintes de
     bloc d'un sprite seul restent évaluées pour un sprite aligné sur la grille ;
-  \item deux défauts de la validation de scène, constatés au jalon~5 et non
-    corrigés : (1) \code{scene::composite\_clash} reconstruit l'image
-    assemblée en renumérotant les couleurs dans l'ordre où il rencontre leurs
-    codes ; pour la contrainte \code{BrightHalves}, la moitié de CLUT
-    (index~/~8) n'a alors plus de sens, si bien que la règle de moitié de
-    CLUT du SAM MODE~1 et~2 \textbf{n'est pas vérifiée en scène} (deux
-    sprites MODE~2 utilisant les index 2 et~10 dans la même cellule 8×1 ne
-    donnent pas de \code{scene.attr-clash}), et qu'au-delà de huit codes
-    distincts dans une scène de fausses alertes sont possibles ; (2) en
-    YJK (MSX2+, turbo~R), mode à couleur directe dont le contexte de couleurs
-    (\code{ctx.codes}) est vide, l'image assemblée reste vide et
-    \code{scene.attr-clash} ne se déclenche jamais (seul
-    \code{scene.unaligned} peut apparaître) : le partage de chrominance de
-    deux sprites qui se chevauchent dans un groupe n'est pas contrôlé ;
-  \item le message du diagnostic \code{yjk.group.colors} se termine par une
-    liste de couleurs \textbf{vide} (\enquote{\dots{} sans chrominance commune
-    : }) : la liste est construite à partir de la palette, inexistante en
-    couleur directe ;
+  \item en YJK (MSX2+, turbo~R), la validation de scène compare les groupes
+    de 4 pixels de l'image assemblée : un groupe \emph{partiellement}
+    couvert par les sprites est une erreur (\code{scene.attr-clash}), car sa
+    chrominance se mélangerait à celle du fond, que l'éditeur ne connaît
+    pas ; un sprite non aligné sur 4 pixels produit donc cette erreur en plus
+    de l'avertissement \code{scene.unaligned} ;
   \item pas d'agrandissement matériel (×2 C64/MSX, ×2/×4/×8 Next) dans le
     modèle (le CPC Plus le représente par trois modes) ; ni miroirs, ni
     rotation, ni sprites relatifs du Next ; FLASH Spectrum non géré ;
@@ -278,10 +266,10 @@ Restent ouverts (jalon~1) :
   \item \textbf{Règle peu testée} : \code{Constraint::ColorsPerBlock} (code
     \code{block.colors}) n'était utilisée par aucun profil ; depuis le
     jalon~4, les modes à attributs 8×1 des Thomson l'utilisent (TO9 compris
-    au jalon~5), mais
-    \fichier{validate.rs} n'a toujours pas de test positif et négatif de ce
-    code (le refus d'un groupe à trois couleurs n'est testé qu'au niveau de
-    l'encodeur, \code{attribute\_vectors}) ; à ajouter.
+    au jalon~5). Corrigé le 23~novembre 2026 : le test
+    \code{thomson\_block\_colors\_two\_per\_8x1\_group} de
+    \fichier{validate.rs} vérifie un groupe conforme (deux index) et le
+    refus du seul groupe 8×1 qui en porte trois.
   \item \textbf{\code{unreachable!} dans \fichier{app.rs}} : construction du
     projet par défaut (taille 32×32 toujours valide) ; à remplacer par une
     construction infaillible.
@@ -354,43 +342,42 @@ STE), liste des cibles de \fichier{verification.md}, et dans le
 routines Z80, 68000, 6809 et 6502) et la feuille de route (jalon~4 fait,
 jalon~5 à venir).
 
-Constatés pendant la rédaction du manuel du jalon~5 et \textbf{non
-corrigés} (la mise à jour du manuel n'a pas modifié le code ; chaque point
-est confirmé par la lecture du code cité) :
+Constatés pendant la rédaction du manuel du jalon~5, puis \textbf{corrigés}
+le 23~novembre 2026 :
+\begin{itemize}
+  \item \textbf{clash de scène} : \code{scene::composite\_clash} renumérotait
+    les codes de couleur dans l'ordre de rencontre, si bien que la règle des
+    moitiés de CLUT du SAM MODE~1 et~2 n'était pas vérifiée en scène (index 2
+    et~10 dans une même cellule acceptés, fausses alertes au-delà de huit
+    codes) et qu'en YJK, faute de codes indexés, l'image assemblée restait
+    vide. L'image assemblée garde désormais la grandeur que la contrainte
+    examine (\code{CompositeKind} : code matériel, index de CLUT ou couleur
+    directe) ; tests \code{sam\_scene\_checks\_clut\_halves\_across\_sprites},
+    \code{sam\_scene\_with\_many\_indices\_has\_no\_false\_clash} et
+    \code{yjk\_scene\_checks\_groups\_of\_the\_composite}, qui échouent
+    avec l'ancien code ;
+  \item \textbf{messages} : \code{yjk.group.colors} nomme les couleurs du
+    groupe (codes RGB 5-5-5) au lieu d'une liste vide ;
+    \code{sam.attr.colors} compte et nomme des \emph{index} (la règle porte
+    sur les index de CLUT, deux index pouvant avoir la même couleur) ;
+  \item \textbf{tests d'assemblage} : une seule fonction \code{find\_vasm}
+    (variable d'environnement, \code{PATH}, puis
+    \fichier{\textasciitilde/Logiciels/vbcc/bin/}) sert à tous les tests ;
+    \code{thomson\_examples\_assemble} assemble aussi la cartouche du TO9 ;
+  \item \textbf{commentaires et libellés} : commentaires de module de
+    \fichier{repair.rs}, \fichier{native/mod.rs}, \fichier{asm.rs},
+    \fichier{sprite-verify/src/thomson.rs} et
+    \fichier{sprite-verify/src/archimedes.rs} (capture 4~s après
+    \code{Go 8000}) ; noms de \code{thomson-linear} et \code{thomson-asm}
+    (TO9) ; description de \code{sam-linear} (MODE~1 à~4) ;
+  \item \textbf{documents} : \fichier{verification.md} (MAME, turbo~R,
+    statuts des corrections du cahier) et \fichier{README.md} (état du
+    jalon~5, routines, exceptions de la vérification en émulateur).
+\end{itemize}
+
+Reste \textbf{non corrigé} :
 
 \begin{enumerate}[resume]
-  \item \textbf{Clash de scène et moitiés de CLUT} :
-    \code{scene::composite\_clash} renumérote les couleurs, ce qui rend la
-    contrainte \code{BrightHalves} inopérante en scène (SAM MODE~1 et~2) ;
-    \textbf{clash de scène en YJK} : \code{ctx.codes} étant vide en couleur
-    directe, \code{scene.attr-clash} ne se déclenche jamais pour le MSX2+ et
-    le turbo~R (section~\ref{sec:limitations}).
-  \item \textbf{Message de \code{yjk.group.colors}} : liste de couleurs vide
-    en fin de message (noms construits à partir de la palette, absente en
-    couleur directe).
-  \item \textbf{Commentaires de module en retard} : \fichier{repair.rs} ne
-    cite ni la réparation des moitiés de CLUT ni celle des groupes YJK ;
-    \fichier{native/mod.rs} ne met pas à jour sa liste de décodeurs inverses
-    (\code{vga} et \code{amiga\_planar} en ont un ; \code{archimedes},
-    \code{msx2plus}, les MODE~1 à~3 de \code{sam} et la couleur vraie du
-    Falcon n'en ont pas) ; \fichier{asm.rs} ne liste ni les routines x86,
-    ARM, YJK, Amiga logiciel et Falcon, ni \code{SAM\_MODE2\_DRAW} ;
-    \fichier{sprite-verify/src/thomson.rs} (commentaire de module et ligne
-    d'usage du pilote souris) ne mentionne pas le TO9.
-  \item \textbf{Noms et descriptions d'exporteurs} : \code{thomson-linear}
-    et \code{thomson-asm} s'annoncent \enquote{Thomson MO5/TO7/TO8} et leur
-    description ne cite pas le TO9, pourtant pris en charge et vérifié ; la
-    description de \code{sam-linear} ne décrit que le format MODE~4 (son nom
-    annonce les MODE~1 à~4), alors qu'elle est recopiée dans le manifeste et
-    l'en-tête des sources générés.
-  \item \textbf{Recherche de vasm dans les tests} :
-    \code{vga\_example\_assembles} et \code{archimedes\_examples\_assemble}
-    ne cherchent \code{vasmx86\_std} et \code{vasmarm\_std} que par
-    \code{VASMX86}/\code{VASMARM} et dans
-    \fichier{\textasciitilde/Logiciels/vbcc/bin/}, pas dans le \code{PATH}
-    (contrairement à \code{vasm68k()} et aux fonctions \code{find\_vasm} de
-    \crate{sprite-verify}) ; ils réussissent alors sans rien vérifier
-    (section~\ref{sec:asm-tests}).
   \item \textbf{Cibles d'émulation} : l'absence de TOS~4.x ne fait pas
     échouer la cible \code{atari} (le Falcon est simplement signalé
     \enquote{non vérifié}), alors que la règle générale de
@@ -398,14 +385,6 @@ est confirmé par la lecture du code cité) :
     la cible ; à l'inverse, la cible \code{turbor}, incluse dans
     \code{all}, fait échouer toute la batterie tant que les ROM système du
     turbo~R manquent.
-  \item \textbf{Documents} : \fichier{verification.md} affirme encore que
-    \enquote{MAME ne dispose pas des ROM nécessaires dans cet
-    environnement}, alors que l'Archimedes y est vérifié avec les ROM de
-    l'\code{aa310} ; le \fichier{README.md} titre \enquote{État actuel
-    (jalon~4)} un tableau qui contient les machines du jalon~5, et sa liste
-    des routines (\enquote{Limites connues}) omet le x86 (VGA), l'ARM
-    (Archimedes) et le Falcon, tandis que sa phrase sur la vérification en
-    émulateur ne cite pas le turbo~R parmi les exceptions.
 \end{enumerate}
 
 \section{Feuille de route}
@@ -489,10 +468,8 @@ code :
 \end{description}
 
 Restent en outre, d'après ce manuel : la correction des écarts de la
-section~\ref{sec:ecarts} (clash de scène avec \code{BrightHalves} et en
-YJK, message de \code{yjk.group.colors}, tests de \code{block.colors},
-recherche de vasm dans le \code{PATH} des tests x86 et ARM, commentaires de
-module, descriptions d'exporteurs et documents en retard), le contrôle des
+section~\ref{sec:ecarts} (échec de la cible \code{atari} sans TOS~4.x),
+le contrôle des
 paires et des canaux de sprites Amiga en scène, l'écriture du bit CC dans un
 export de scène, l'agrandissement matériel (C64, MSX, Next) et les attributs
 de placement du Next (miroirs, rotation, sprites relatifs), le

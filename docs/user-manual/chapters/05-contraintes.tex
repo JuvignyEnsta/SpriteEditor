@@ -159,8 +159,9 @@ est un multiple de 8) :
   \item au plus \textbf{deux index} distincts. Ce sont les index qui
     comptent, pas les couleurs affichées : deux entrées de la CLUT réglées
     sur la même couleur comptent pour deux. Sinon : diagnostic
-    \id{sam.attr.colors}, message \enquote{3 couleurs dans un bloc de 8×8
-    (maximum 2) : \ldots} (ou \enquote{8×1} en MODE~2) ;
+    \id{sam.attr.colors}, message \enquote{3 index distincts dans une
+    cellule de 8×8 (maximum 2) : index 2 (\ldots), \ldots} (ou
+    \enquote{8×1} en MODE~2), qui nomme chaque index et sa couleur ;
   \item les deux index sont dans la \textbf{même moitié} (0--7 ou 8--15).
     Sinon : diagnostic \id{sam.attr.bright}, message \enquote{couleurs de
     luminosités (BRIGHT) différentes dans un bloc d'attributs de 8×8 :
@@ -204,10 +205,9 @@ pour chaque groupe de chaque frame :
     doivent être \textbf{exprimables en YJK avec une chrominance commune}.
     Sinon : diagnostic \id{yjk.group.colors}, message \enquote{couleurs du
     groupe YJK (x, y) sans chrominance commune}, suggestion
-    \enquote{quantifier le groupe en YJK (réparation assistée)}. Dans cette
-    version, la liste de couleurs qui suit les deux-points du message reste
-    vide : repérez le groupe par ses coordonnées (x, y) ou par le cadre rouge
-    du canevas.
+    \enquote{quantifier le groupe en YJK (réparation assistée)}. Les
+    couleurs du groupe suivent les deux-points, par leur code RGB 5-5-5
+    (\texttt{\$7C00} = rouge vif).
 \end{enumerate}
 Un groupe partiellement transparent ne reçoit que le premier diagnostic :
 une fois son masque corrigé, le second peut apparaître. Un groupe

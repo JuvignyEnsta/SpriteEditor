@@ -1319,9 +1319,10 @@ un \fichier{.thm} de 16~octets (2~unités × 2~lignes × 4~octets), un
 vidéo \$E7DC = \$00.}} ; le statut est \code{EmulatorVerified}
 (\code{status\_for} ne teste que le mode). Le programme d'exemple est celui
 du TO8 en attributs (section~\ref{sec:asm-thomson}) ; le test
-\code{thomson\_examples\_assemble} ne l'assemble pas pour le TO9 (six cas,
-MO5 à TO8) : seule la cible \code{thomson} de \crate{sprite-verify}
-l'assemble et l'exécute (section~\ref{sec:verif-to9}). Les modes bitmap du
+\code{thomson\_examples\_assemble} l'assemble aussi pour le TO9 (septième
+cas, ROM de 16\,384 octets et octet de contrôle vérifiés), et la cible
+\code{thomson} de \crate{sprite-verify} l'exécute
+(section~\ref{sec:verif-to9}). Les modes bitmap du
 TO9 ne sont pas exportés (\code{planned::TO9}).
 
 \subsection{Atari Falcon~030 : \code{.fp8}, \code{.ftc} et palette \code{VsetRGB} (jalon~5)}
@@ -2973,11 +2974,12 @@ pour \code{atari-st/sw-low} et \code{atari-ste/sw-med}, \code{vasmm68k\_mot
 variable \code{VASM}, le \code{PATH} puis \fichier{\textasciitilde/Logiciels/vbcc/bin/}),
 \code{next\_example\_assembles} (\code{next-nex} en 8 et 4~bits,
 \code{sjasmplus -{}-zxnext}, en-tête \texttt{"Next"}) et
-\code{thomson\_examples\_assemble} (\code{thomson-asm} pour les six modes,
-\code{vasm6809\_oldstyle} cherché dans \code{VASM6809} puis
+\code{thomson\_examples\_assemble} (\code{thomson-asm} pour les six modes
+du jalon~4 et, depuis le jalon~5, le TO9 ; \code{vasm6809\_oldstyle} cherché
+dans \code{VASM6809}, le \code{PATH} puis
 \fichier{\textasciitilde/Logiciels/vbcc/bin/}) et \code{oric\_example\_assembles}
-(\code{oric-asm}, \code{vasm6502\_oldstyle -quiet -Fbin} cherché dans
-\code{VASM6502} puis \fichier{\textasciitilde/Logiciels/vbcc/bin/} ; vérifie les
+(\code{oric-asm}, \code{vasm6502\_oldstyle -quiet -Fbin} cherché de même
+avec \code{VASM6502} ; vérifie les
 neuf premiers octets de l'en-tête, la dernière adresse incluse
 \hex{\$0500} + longueur du code $-$ 1 et l'adresse de départ \hex{05 00}).
 Les quatre assembleurs étaient installés lors de la mesure (vasm 1.9a,
@@ -3010,21 +3012,19 @@ GEMDOS \hex{60 1A}) ; trois tests sont nouveaux :
     relogeable.
 \end{itemize}
 
-\noindent \code{atari\_example\_assembles} et \code{amiga\_example\_assembles}
-cherchent vasm par la fonction de test \code{vasm68k()} (variable
-\code{VASM}, puis \code{vasmm68k\_mot} dans le \code{PATH}, puis
-\fichier{\textasciitilde/Logiciels/vbcc/bin/}). En revanche,
-\code{vga\_example\_assembles} et \code{archimedes\_examples\_assemble} ne
-consultent que la variable \code{VASMX86} (resp. \code{VASMARM}) et
-\fichier{\textasciitilde/Logiciels/vbcc/bin/} : un \code{vasmx86\_std} ou un
-\code{vasmarm\_std} installé seulement dans le \code{PATH} n'est pas trouvé,
-et le test réussit alors sans rien vérifier (message
+\noindent Tous ces tests cherchent leur assembleur par la fonction de test
+\code{find\_vasm(variable, binaire)} : la variable d'environnement
+(\code{VASM}, \code{VASM6809}, \code{VASM6502}, \code{VASMX86},
+\code{VASMARM}), puis le binaire dans le \code{PATH}, puis
+\fichier{\textasciitilde/Logiciels/vbcc/bin/}. Sans assembleur, le test
+réussit sans rien vérifier (message
 \enquote{\texttt{vasmx86\_std absent : assemblage non vérifié}} sur la
-sortie d'erreur). Lors de la mesure du 23 novembre 2026, les deux
-assembleurs étaient dans \fichier{\textasciitilde/Logiciels/vbcc/bin/}
-(vasm 1.9a, modules x86 0.7a et ARM 0.5) et ont donc réellement assemblé
-les programmes. Le programme TO9 de \code{thomson-asm} n'est assemblé par
-aucun test (section~\ref{sec:exp-to9}).
+sortie d'erreur). Jusqu'au 23~novembre 2026, \code{vga\_example\_assembles}
+et \code{archimedes\_examples\_assemble} ignoraient le \code{PATH} et le
+programme TO9 n'était assemblé par aucun test ; lors de la mesure de ce
+jour, vasm 1.9a (modules x86 0.7a, ARM 0.5, 6809 et 68k) était installé et
+a réellement assemblé tous les programmes, TO9 compris (appels de
+\code{vasm6809\_oldstyle} relevés par \code{strace}).
 
 \section{Procédure : ajouter un exporteur}
 \label{sec:ajout-exporteur}
@@ -3145,9 +3145,9 @@ d'exporteur, ajouter une ligne au tableau de
 \code{example\_programs\_assemble}, ou, pour un autre assembleur, un test
 dédié comme \code{atari\_example\_assembles} ou
 \code{thomson\_examples\_assemble}, qui contrôle aussi l'en-tête du
-binaire produit, et qui cherche l'assembleur dans une variable
-d'environnement, \emph{puis le \code{PATH}}, puis l'emplacement
-conventionnel, comme \code{vasm68k()}), de fournir un programme d'exemple complet
+binaire produit, et qui cherche l'assembleur par \code{find\_vasm}
+(variable d'environnement, \code{PATH}, puis l'emplacement conventionnel)),
+de fournir un programme d'exemple complet
 produit par un générateur de \fichier{asm.rs} réutilisé tel quel par
 \crate{sprite-verify} (ADR-021) et, avant tout statut
 \code{EmulatorVerified}, de l'exécuter dans un émulateur avec un modèle de

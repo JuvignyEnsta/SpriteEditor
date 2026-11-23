@@ -120,14 +120,12 @@ leur succès n'est donc probant que si l'outil est installé.
   \end{tabularx}
 \end{table}
 
-Les assembleurs vasm du jalon~5 sont cherchés par une variable
-d'environnement puis dans \fichier{\textasciitilde/Logiciels/vbcc/bin} :
-\code{VASM} (68000, qui essaie aussi le \code{PATH}), \code{VASMX86} et
-\code{VASMARM}. Les tests \code{vga\_example\_assembles} et
-\code{archimedes\_examples\_assemble} ne consultent \emph{pas} le
-\code{PATH} (contrairement aux cibles \code{vga} et \code{archimedes} de
-\crate{sprite-verify}) : sans variable ni installation dans ce répertoire,
-ils passent sans rien vérifier. Aucun assembleur x86 autre que
+Les tests cherchent les assembleurs vasm par une variable d'environnement
+(\code{VASM} pour le 68000, \code{VASM6809}, \code{VASM6502},
+\code{VASMX86}, \code{VASMARM}), puis dans le \code{PATH}, puis dans
+\fichier{\textasciitilde/Logiciels/vbcc/bin} (fonction de test
+\code{find\_vasm}) : sans aucun des trois, ils passent sans rien
+vérifier. Aucun assembleur x86 autre que
 \code{vasmx86\_std} (syntaxe AT\&T) n'est utilisé.
 
 \subsection{Dépendances externes}

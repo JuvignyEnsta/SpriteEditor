@@ -146,8 +146,8 @@ amiga-planar   Amiga : bitplans + masque (ordre ILBM), images IFF ILBM, palette 
 amiga-asm      Amiga : routine 68000 d'affichage masqué (vasm) + exécutable d'exemple validé par émulateur
 next-sprites   ZX Spectrum Next : motifs de sprites (8 ou 4 bits) et palette 9 bits validé par émulateur
 next-nex       ZX Spectrum Next : programme d'exemple .nex (sjasmplus) affichant les sprites validé par émulateur
-thomson-linear Thomson MO5/TO7/TO8 : sprite masqué (forme + couleur), palette TO8 validé par émulateur
-thomson-asm    Thomson MO5/TO7/TO8 : routine 6809 d'affichage masqué (vasm) + cartouche d'exemple validé par émulateur
+thomson-linear Thomson MO5/TO7/TO8/TO9 : sprite masqué (forme + couleur), palette TO8 validé par émulateur
+thomson-asm    Thomson MO5/TO7/TO8/TO9 : routine 6809 d'affichage masqué (vasm) + cartouche d'exemple validé par émulateur
 oric-hires     Oric-1/Atmos : sprite HIRES masqué (cellules de 6 pixels)    validé par émulateur
 oric-asm       Oric-1/Atmos : routine 6502 d'affichage masqué (vasm) + cassette .tap d'exemple validé par émulateur
 vga-linear     PC VGA mode 13h : sprite masqué (masque + couleur par pixel), palette DAC validé par émulateur
@@ -181,9 +181,8 @@ msx2plus-rom   MSX2+ / turbo R : routine Z80 YJK (sjasmplus) + cartouche d'exemp
 …
 \end{lstlisting}
 Pour un projet MSX2+, les deux mêmes exporteurs sont \enquote{validés par
-émulateur}. Le nom affiché de \id{thomson-linear} et \id{thomson-asm}
-(\enquote{Thomson MO5/TO7/TO8}) ne cite pas le TO9, qu'ils prennent
-pourtant en charge (section~\ref{sec:sauv-to9}).
+émulateur}. \id{thomson-linear} et \id{thomson-asm} servent aussi au TO9
+(section~\ref{sec:sauv-to9}).
 
 \section{Créer et inspecter un projet}
 

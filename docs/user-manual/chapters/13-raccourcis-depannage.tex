@@ -500,19 +500,12 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     sur un turbo~R émulé (ROM système nécessaires). \id{pc-raw},
     \id{zx-scr} et les générateurs de code sont validés par vecteurs de
     référence. Aucun export n'a été vérifié sur matériel réel.
-  \item \textbf{SAM Coupé} : en MODE~1 et~2, les scènes détectent plus de
-    deux couleurs dans un bloc de l'image assemblée, mais pas le mélange des
-    deux moitiés de la CLUT entre deux sprites qui partagent un bloc. La
-    permutation des valeurs de pixel 1 et~2 du MODE~3 a été observée dans
+  \item \textbf{SAM Coupé} : la permutation des valeurs de pixel 1 et~2 du MODE~3 a été observée dans
     SimCoupe, pas sur matériel ; les niveaux analogiques de la palette
     suivent SimCoupe (confiance moyenne).
   \item \textbf{MSX2+ et turbo~R} : seul le SCREEN~12 est éditable ; les
     couleurs suivent les formules d'openMSX, qui diffèrent d'un niveau de
-    bleu de la fiche du V9958 pour certains triplets. Dans les scènes, seul
-    l'alignement sur les groupes de 4~pixels est vérifié
-    (\id{scene.unaligned}) : le conflit de chrominance entre deux sprites
-    qui partagent un groupe ne l'est pas. Le message de
-    \id{yjk.group.colors} ne liste pas les couleurs du groupe. L'accès au
+    bleu de la fiche du V9958 pour certains triplets. L'accès au
     VDP depuis le R800 du turbo~R n'a pas été vérifié.
   \item \textbf{VGA, Falcon et Archimedes} : un seul mode ou une seule
     résolution par machine (mode 13h ; 320×240 sur Falcon ; modes 9, 12 et

@@ -76,6 +76,6 @@ Mise à jour : 2026-11-23 (jalon 5, en cours).
 | F28 | Import PNG (complément du prompt) | `import.rs` | `import::tests::*` | testé |
 | F29 | Mode strict / assisté, réparation annulable (prompt) | `document.rs`, `repair.rs` | `repair::tests::*`, `document::tests::*` | testé |
 | F30 | CLI (prompt) | `sprite-cli` | essais manuels de chaque commande (jalon 1) | implémenté |
-| F31 | Vérification des limites en contexte de scène (prompt) | `sprite_hardware::scene` | `scene::tests::msx1_four_per_line_ok_five_refused`, `c64_total_limit`, `spectrum_composite_clash_and_alignment` | testé |
+| F31 | Vérification des limites en contexte de scène (prompt) | `sprite_hardware::scene` | `scene::tests::msx1_four_per_line_ok_five_refused`, `c64_total_limit`, `spectrum_composite_clash_and_alignment`, `sam_scene_checks_clut_halves_across_sprites`, `sam_scene_with_many_indices_has_no_false_clash`, `yjk_scene_checks_groups_of_the_composite` | testé |
 | F32 | Vérification en émulateur (prompt) | `sprite-verify` (Fuse, VICE) | exécution manuelle de l'outil (session graphique) | validé matériellement (émulateurs) pour Spectrum et C64 |
 | F33 | Format de projet versionné avec migrations (prompt) | `project_file::migrate` (v1 → v2) | `project_file::tests::version_1_file_is_migrated` | testé |

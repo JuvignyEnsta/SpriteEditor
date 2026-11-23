@@ -169,7 +169,9 @@ entièrement hors de l'écran est ignoré par les règles de limites.
   \id{scene.attr-clash} & erreur & sur l'image assemblée d'un écran à
     attributs, un bloc 8×8 (Spectrum) ou un groupe 8×1 (Thomson) de la
     scène dépasse deux couleurs, ou mélange couleurs normales et brillantes
-    (Spectrum). \\
+    (Spectrum) ; une cellule SAM MODE~1/2 dépasse deux index ou mélange les
+    deux moitiés de la CLUT ; un groupe YJK de 4 pixels (MSX2+, turbo~R)
+    n'a pas de chrominance commune ou n'est couvert qu'en partie. \\
   \id{scene.combine-first} & avert. & placement combiné par OU (case
     \ui{OU}) en première position : aucun sprite n'est plus prioritaire que
     lui, il n'a rien avec quoi se combiner (MSX2). \\
@@ -247,6 +249,15 @@ groupes de 8×1 pixels (deux couleurs au plus, section~\ref{sec:thomson-8x1}),
 et l'avertissement \id{scene.unaligned} vise une abscisse non multiple
 de~8. Les pixels transparents d'un groupe touché, qui prendront les
 couleurs du sprite sur la machine, ne sont pas représentés dans l'aperçu.
+
+Le SAM Coupé en MODE~1 et~2 suit le même principe avec ses propres règles
+(section~\ref{sec:sam-attributs}) : deux index au plus par cellule, de la
+même moitié de la CLUT, même quand ils viennent de deux sprites différents.
+En SCREEN~12 du MSX2+ et du turbo~R, chaque groupe de 4 pixels de la scène
+doit garder une chrominance commune (section~\ref{sec:yjk}) ; un groupe
+\textbf{partiellement} couvert par les sprites est aussi refusé, car sa
+chrominance se mélangerait à celle du fond. Placez donc les sprites YJK sur
+des abscisses multiples de~4.
 
 \subsection{Combinaison OU des sprites MSX2 (bit CC)}
 \label{sec:scene-ou}

@@ -21,7 +21,7 @@ doctests (exemples de la documentation rustdoc exécutés par
     Cible & Tests & Résultat \\
     \midrule
     \crate{sprite-core} (unitaires) & 57 & ok \\
-    \crate{sprite-hardware} (unitaires) & 58 & ok \\
+    \crate{sprite-hardware} (unitaires) & 62 & ok \\
     \crate{sprite-render} (unitaires) & 6 & ok \\
     \crate{sprite-formats} (unitaires) & 74 & ok \\
     \crate{sprite-formats} (intégration \fichier{workflow.rs}) & 3 & ok \\
@@ -32,7 +32,7 @@ doctests (exemples de la documentation rustdoc exécutés par
     doctests \crate{sprite-formats} & 1 & ok \\
     doctests \crate{sprite-hardware}, \crate{sprite-render} & 0 & --- \\
     \midrule
-    Total & 233 & 0 échec \\
+    Total & 237 & 0 échec \\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -53,7 +53,9 @@ TO9, Falcon, SAM MODE~1 à~3, Archimedes, MSX2+ et turbo~R, Amiga logiciel,
 sélecteur de couleur paginé) : 233, soit 20 tests de plus, énumérés
 section~\ref{sec:tests-j5} : 1 de \crate{sprite-app}, 5 de
 \crate{sprite-hardware}, 10 de \crate{sprite-formats} et 4 de
-\crate{sprite-verify} ; totaux obtenus en
+\crate{sprite-verify} ; correction des défauts relevés pendant la mise à
+jour du manuel : 237, soit 4 tests de \crate{sprite-hardware} de plus
+(trois tests de scène et \code{thomson\_block\_colors\_two\_per\_8x1\_group}) ; totaux obtenus en
 additionnant les lignes \code{test result} de \code{cargo test
 -{}-workspace}, mesure refaite le 23 novembre 2026 avec \code{rustc 1.93.0}),
 avec \code{cc}, \code{c++}, \code{rustc}, \code{python3}, \code{sjasmplus},
@@ -105,7 +107,8 @@ passent} sans les avoir exécutés}).
 \section{Tests ajoutés au jalon~5}
 \label{sec:tests-j5}
 
-Les vingt tests ajoutés depuis le jalon~4 (liste obtenue en comparant les
+Les vingt tests ajoutés depuis le jalon~4, puis les quatre tests des
+corrections du 23~novembre 2026 (liste obtenue en comparant les
 fonctions \code{\#[test]} des révisions \code{452b223} et \code{e516cc2},
 puis confirmée par la sortie de \code{cargo test -{}-workspace} du 23 novembre
 2026) :
@@ -130,6 +133,8 @@ puis confirmée par la sortie de \code{cargo test -{}-workspace} du 23 novembre
   \code{vga\_example\_assembles}, \code{archimedes\_examples\_assemble}, \code{amiga\_example\_assembles} (\fichier{export.rs}) & assemblage des programmes d'exemple et contrôle de l'en-tête du binaire (section~\ref{sec:asm-tests}) \\
   \code{falcon\_routine\_uses\_320\_byte\_lines} (\fichier{asm.rs}) & les substitutions de \code{falcon\_planar\_routine} ont bien remplacé les lignes de 160~octets de la routine ST (section~\ref{sec:asm-falcon}) \\
   \code{test\_project\_is\_compliant} (\fichier{sprite-verify/src/vga.rs}, \fichier{msx2plus.rs}), \code{test\_projects\_are\_compliant} (\fichier{archimedes.rs}, \fichier{amiga\_sw.rs}) & les projets de test des nouvelles cibles d'émulation sont conformes (aucune erreur de \code{validate\_project}) : VGA ; MSX2+ et turbo~R ; modes 9, 12, 13 ; quatre modes logiciels Amiga \\
+  \code{sam\_scene\_checks\_clut\_halves\_across\_sprites}, \code{sam\_scene\_with\_many\_indices\_has\_no\_false\_clash}, \code{yjk\_scene\_checks\_groups\_of\_the\_composite} (\fichier{scene.rs}) & clash de scène des moitiés de CLUT du SAM et des groupes YJK (tableau~\ref{tab:scene-tests}) ; les trois échouent avec l'ancienne image assemblée (vérifié en la rétablissant temporairement) \\
+  \code{thomson\_block\_colors\_two\_per\_8x1\_group} (\fichier{validate.rs}) & positif et négatif de \code{block.colors} (TO8, attributs 8×1) : deux index par groupe acceptés, le seul groupe à trois index refusé \\
   \bottomrule
 \end{longtable}
 
@@ -1137,8 +1142,7 @@ script Lua \code{RUN\_LUA} (\code{-autoboot\_script}). Piloté par le temps
 commande) à 25~s, écrit le binaire à \hex{\&8000} deux secondes plus tard,
 le relit octet par octet (arrêt sur \enquote{\texttt{ERREUR relecture}}),
 tape \code{Go 8000}, puis, à 31~s (quatre secondes après la commande),
-appelle \code{video:snapshot()} et quitte (le commentaire de module dit
-\enquote{6~s plus tard} : ce délai se compte depuis F12). Les ROM \fichier{aa310.zip} et
+appelle \code{video:snapshot()} et quitte. Les ROM \fichier{aa310.zip} et
 \fichier{archimedes\_keyboard.zip}, fournies par l'utilisateur, sont copiées
 dans \fichier{target/verify-cache/archimedes/roms/}.
 
@@ -1514,8 +1518,7 @@ Le jalon~5 ajoute les enseignements suivants :
     (Thomson, à 8 ou 4~pixels près), 6502 (Oric, à la cellule de 6~pixels
     près), x86 (VGA, au pixel près) et ARM2 (Archimedes, à l'octet près),
     toutes sans découpage aux bords de l'écran ; pas de programme d'exemple
-    livré pour les sprites matériels Amiga (OCS ou AGA) ; la cartouche du TO9
-    n'est assemblée par aucun test (seulement par \crate{sprite-verify}). Les générateurs de code sont
+    livré pour les sprites matériels Amiga (OCS ou AGA). Les générateurs de code sont
     testés en \emph{compilation} et en \emph{contenu} (octets identiques aux
     données natives), pas en usage sur la machine cible ;
   \item le partage des registres de couleur n'est contrôlé que globalement
@@ -1680,7 +1683,7 @@ mesurée).
   \code{sprite-verify turbor} : \enquote{ROM système turbo R absentes de \dots} & normal sans les ROM d'un FS-A1ST ou FS-A1GT (microprogramme \emph{et} police kanji) : les placer dans \fichier{\textasciitilde/.openMSX/share/systemroms} ou désigner un répertoire par \code{OPENMSX\_SYSTEMROMS} ; cette cible fait échouer \code{all} \\
   \code{sprite-verify atari} : \enquote{Falcon non vérifié : TOS 4.x introuvable} & la cible peut quand même réussir : définir \code{ATARI\_TOS\_FALCON} pour vérifier le Falcon \\
   \code{sprite-verify amiga-sw} : \enquote{ilbmtoppm absent : .iff non relu} & installer Netpbm pour le contrôle indépendant du fichier IFF (sans effet sur le résultat) ; \code{AMIGA\_SW\_MODE=sw-hires16} (par exemple) pour ne rejouer qu'un mode \\
-  test \code{vga\_example\_assembles} ou \code{archimedes\_examples\_assemble} réussi trop vite & vasm absent de \code{VASMX86}/\code{VASMARM} et de \fichier{\textasciitilde/Logiciels/vbcc/bin/} : ces deux tests ne consultent pas le \code{PATH} (section~\ref{sec:asm-tests}) ; lancer \code{cargo test -{}- -{}-nocapture} pour voir le message \\
+  test d'assemblage (\code{*\_example\_assembles}, \code{*\_examples\_assemble}) réussi trop vite & vasm introuvable (variable \code{VASM}, \code{VASM6809}, \code{VASM6502}, \code{VASMX86} ou \code{VASMARM}, \code{PATH}, \fichier{\textasciitilde/Logiciels/vbcc/bin/}, section~\ref{sec:asm-tests}) : le test est sauté ; lancer \code{cargo test -{}- -{}-nocapture} pour voir le message \\
   export natif réussi alors que \code{validate} signale des erreurs & normal si toutes les erreurs portent sur des scènes (\code{Report::data\_errors}) \\
   scène : \code{scene.missing-sprite} & le sprite référencé a été supprimé : choisir un autre sprite pour le placement ou le retirer \\
   \code{latexmk} échoue (manuel) & lire \fichier{main.log} ; caractères Unicode hors liste \code{literate} des listings ; \code{biber} absent \\

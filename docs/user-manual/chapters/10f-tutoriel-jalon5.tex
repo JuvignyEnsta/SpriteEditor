@@ -105,7 +105,7 @@ les \textbf{22 erreurs} de la gemme, de deux sortes (extrait réel) :
 \begin{lstlisting}
 $ sprite-cli validate gemme.rsprite
 [erreur] groupe YJK de 4 pixels (0, 2) partiellement transparent — rendre le groupe entièrement opaque ou entièrement transparent [yjk.group.mask] sprite « gemme », animation « défaut », frame 1, zone (0, 2)–(3, 2)
-[erreur] couleurs du groupe YJK (4, 2) sans chrominance commune :  — quantifier le groupe en YJK (réparation assistée) [yjk.group.colors] sprite « gemme », animation « défaut », frame 1, zone (4, 2)–(7, 2)
+[erreur] couleurs du groupe YJK (4, 2) sans chrominance commune : $7C00, $7FE0 — quantifier le groupe en YJK (réparation assistée) [yjk.group.colors] sprite « gemme », animation « défaut », frame 1, zone (4, 2)–(7, 2)
 …
 22 erreur(s), 0 avertissement(s)
 \end{lstlisting}
@@ -117,9 +117,8 @@ $ sprite-cli validate gemme.rsprite
     trois pixels transparents et un pixel blanc ;
   \item \id{yjk.group.colors} (4 erreurs) : le groupe (4, 2) mêle trois
     rouges et un jaune (\texttt{RRRY}), qu'aucune chrominance commune ne
-    permet d'obtenir. Dans cette version, la liste des couleurs annoncée
-    après les deux-points reste vide en couleur directe ; la zone indiquée
-    suffit à trouver le groupe.
+    permet d'obtenir. Le message les nomme par leur code RGB 5-5-5 :
+    \texttt{\$7C00} pour le rouge, \texttt{\$7FE0} pour le jaune.
 \end{itemize}
 Tant qu'il reste une erreur, les exports natifs sont refusés :
 \begin{lstlisting}

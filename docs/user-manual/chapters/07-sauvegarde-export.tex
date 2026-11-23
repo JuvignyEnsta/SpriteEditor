@@ -1352,15 +1352,14 @@ palette EF9369 dans \fichier{<nom>.pal} (2 octets par registre, à écrire en
 \texttt{\$E7DC = \$00}, même cartouche MEMO7 en \texttt{\$0000} pour
 \id{thomson-asm} (section~\ref{sec:exemples}). Les deux exporteurs sont
 \enquote{validés par émulateur} pour le TO9 : dcmoto 2026.01.14
-\cite{dcmoto}, 0 pixel différent. Le nom affiché des exporteurs reste
-\enquote{Thomson MO5/TO7/TO8\ldots}, mais le manifeste nomme bien la
-machine ; extrait réel :
+\cite{dcmoto}, 0 pixel différent. Le manifeste nomme la machine ;
+extrait réel :
 \begin{lstlisting}
 machine     : Thomson TO9 (thomson-to9)
 modèles     : TO9, TO9+
 mode        : Logiciel, 320×200, 2 couleurs par groupe de 8×1 (16 couleurs parmi 4096) (sw-attr8x1)
 type        : sprite logiciel
-exporteur   : Thomson MO5/TO7/TO8 : sprite masqué (forme + couleur), palette TO8 (thomson-linear)
+exporteur   : Thomson MO5/TO7/TO8/TO9 : sprite masqué (forme + couleur), palette TO8 (thomson-linear)
 statut      : validé par émulateur
 …
 ## Contenu

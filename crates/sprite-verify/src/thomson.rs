@@ -1,6 +1,6 @@
 //! Vérification Thomson : `thomson-linear` + routine 6809 dans l'émulateur
-//! **dcmoto** (Windows, sous wine), sur MO5, TO7/70 et TO8 (attributs 8×1,
-//! bitmap 4, bitmap 16).
+//! **dcmoto** (Windows, sous wine), sur MO5, TO7/70, TO8 (attributs 8×1,
+//! bitmap 4, bitmap 16) et TO9 (attributs 8×1).
 //!
 //! dcmoto n'a pas d'option en ligne de commande : il est piloté par ses
 //! menus, **à la souris seulement**, dans un serveur X imbriqué **Xephyr**
@@ -40,7 +40,7 @@ use std::time::Duration;
 const DRIVER_PY: &str = r#""""Pilotage de dcmoto (wine) à la souris seule, sur l'affichage $DISPLAY
 (serveur Xephyr isolé : aucun événement n'atteint le bureau de l'utilisateur).
 
-Usage : dcm_mouse.py wait | machine <mo5|to770|to8> | cart | coldboot | menu-close
+Usage : dcm_mouse.py wait | machine <mo5|to770|to8|to9> | cart | coldboot | menu-close
 """
 import ctypes, re, subprocess, sys, time
 

@@ -8,7 +8,7 @@
 //! Un script Lua (`-autoboot_script`), piloté par le temps émulé : après le
 //! démarrage du bureau (25 s), F12 ouvre la ligne de commande ; le binaire
 //! (programme d'exemple assemblé par vasm pour `&8000`) est écrit en mémoire
-//! puis relu ; `Go 8000` est tapé ; 6 s plus tard, `video:snapshot()` et
+//! puis relu ; `Go 8000` est tapé ; 4 s plus tard, `video:snapshot()` et
 //! sortie. La capture native (sans correction d'aspect) contient l'écran
 //! centré horizontalement, 16 lignes sous le haut (mode 9/13 : 416×289,
 //! mode 12 : 832×289).

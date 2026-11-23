@@ -33,14 +33,22 @@
 //!
 //! - Z80 (sjasmplus) : [`CPC_DRAW_MASKED`] et [`cpc_example_program`] (CPC),
 //!   [`cpcplus_example_cpr`] (CPC Plus), [`msx1_example_rom`],
-//!   [`msx2_example_rom`], [`SAM_DRAW_MASKED`] et [`sam_example_sbt`] (SAM),
-//!   [`next_example_nex`] (Spectrum Next, `--zxnext`) ;
+//!   [`msx2_example_rom`], [`YJK_DRAW`] et [`yjk_example_rom`] (MSX2+ et
+//!   turbo R, SCREEN 12), [`SAM_DRAW_MASKED`] et [`sam_example_sbt`] (SAM
+//!   MODE 4), [`SAM_MODE2_DRAW`] et [`sam_mode_example_sbt`] (SAM MODE 1 à
+//!   3), [`next_example_nex`] (Spectrum Next, `--zxnext`) ;
 //! - 68000 (vasm `vasmm68k_mot`) : [`ST_DRAW_MASKED`] et [`st_example_prg`]
-//!   (Atari ST/STE) ;
+//!   (Atari ST/STE), [`falcon_planar_routine`], [`FALCON_TC_DRAW`] et
+//!   [`falcon_example_prg`] (Falcon 030, code 68000), [`AMIGA_DRAW_MASKED`]
+//!   et [`amiga_example`] (Amiga OCS/AGA, bitplans) ;
 //! - 6809 (vasm `vasm6809_oldstyle`) : [`thomson_draw_routine`] et
-//!   [`thomson_example_rom`] (MO5, TO7, TO8) ;
+//!   [`thomson_example_rom`] (MO5, TO7, TO8, TO9) ;
 //! - 6502 (vasm `vasm6502_oldstyle`) : [`ORIC_DRAW_MASKED`] et
-//!   [`oric_example_tap`] (Oric).
+//!   [`oric_example_tap`] (Oric) ;
+//! - 8086 (vasm `vasmx86_std`) : [`VGA_DRAW_MASKED`] et [`vga_example_com`]
+//!   (PC MCGA/VGA, mode 13h) ;
+//! - ARM2 (vasm `vasmarm_std -m2`) : [`ARC_DRAW_MASKED`] et [`arc_example`]
+//!   (Archimedes, RISC OS).
 //!
 //! Tous sont assemblés par les tests de `export.rs` quand l'assembleur est
 //! présent, et exécutés dans un émulateur par `sprite-verify`.

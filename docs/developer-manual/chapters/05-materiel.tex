@@ -1382,11 +1382,18 @@ placement précis) ; les régions sont en \textbf{coordonnées de la scène}.
     existe) : \code{scene.unaligned} (avertissement) pour chaque placement dont
     $x$ ou $y$ n'est pas multiple de la taille du bloc ; puis
     \code{composite\_clash} assemble l'image de la scène --- placements du
-    dernier au premier, seuls les pixels opaques, chaque couleur convertie en
-    code matériel par le \code{ColorContext} de son sprite --- dans une frame
-    masquée dont la palette est la liste des codes rencontrés, et lui applique
-    \code{block\_issues(mode.screen\_constraint(), \dots)} :
-    \code{scene.attr-clash} par bloc de l'écran non conforme.
+    dernier au premier, seuls les pixels opaques --- dans une frame masquée,
+    et lui applique \code{block\_issues(mode.screen\_constraint(), \dots)} :
+    \code{scene.attr-clash} par bloc de l'écran non conforme. Chaque pixel y
+    garde la grandeur que la contrainte examine (\code{CompositeKind}) : le
+    rang de son code matériel parmi les codes de la scène (converti par le
+    \code{ColorContext} de son sprite) pour les règles qui comptent des
+    couleurs, son \emph{index de CLUT} d'origine pour \code{BrightHalves}
+    (la moitié \code{index / 8} désigne la même entrée de la CLUT pour tous
+    les sprites), sa couleur RGBA pour \code{YjkGroups} (mode direct, sans
+    codes indexés). Le message dépend du problème : couleurs en trop, moitiés
+    de CLUT mélangées, groupe YJK sans chrominance commune ou groupe YJK
+    partiellement couvert (sa chrominance se mélangerait à celle du fond).
 \end{enumerate}
 
 \begin{table}[htbp]
@@ -1402,6 +1409,9 @@ placement précis) ; les régions sont en \textbf{coordonnées de la scène}.
     \code{missing\_references\_are\_reported} & identifiant 42 inexistant puis frame 3 inexistante : codes \code{scene.missing-sprite}, \code{scene.missing-frame} dans cet ordre \\
     \code{combine\_warnings} & MSX1 avec un placement combiné : \code{scene.combine-unsupported} ; MSX2 avec le placement~0 combiné : \code{scene.combine-first} ; MSX2 avec le placement~1 combiné : aucun code \code{scene.combine*} \\
     \code{spectrum\_composite\_clash\_and\_alignment} & deux sprites 16×16 rouge et vert côte à côte alignés : aucun diagnostic ; vert en $x = 12$ : \code{scene.unaligned} sans clash (2 couleurs) ; rouge en $x = -6$, vert en 12, jaune derrière en 8 : \code{scene.attr-clash} dans le bloc \code{Rect::new(8, 0, 8, 8)} \\
+    \code{sam\_scene\_checks\_clut\_halves\_across\_sprites} & SAM MODE~2 : index~2 (4 colonnes) puis index~5 à côté dans la même cellule : aucun clash ; index~10 à la place du~5 : \code{scene.attr-clash} \enquote{moitiés de la CLUT} dans \code{Rect::new(0, 0, 8, 1)} \\
+    \code{sam\_scene\_with\_many\_indices\_has\_no\_false\_clash} & neuf sprites (index 0 à~8) dont les index~1 et~0 partagent une cellule : aucun clash (l'ancienne renumérotation leur donnait les rangs 8 et~7) ; index~9 à la place du~0 : un clash \\
+    \code{yjk\_scene\_checks\_groups\_of\_the\_composite} & MSX2+ : deux sprites superposés rouge/rouge : aucun clash ; rouge, rouge, cyan, cyan dans un groupe : clash \enquote{chrominance commune} dans \code{Rect::new(0, 0, 4, 1)} ; sprite opaque en $x = 2$ : \code{scene.unaligned} et clash \enquote{partiellement couvert} \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -1420,20 +1430,13 @@ réelles entre sprites et écran (par exemple bordure > sprites > écran sur le
 CPC Plus) ne sont pas rendues : \code{render\_scene} dessine seulement les
 sprites sur un fond.
 
-Deux limites concernent les contraintes du jalon~5, que
-\code{screen\_constraint()} retient pourtant comme contraintes de l'écran.
-(1) \code{composite\_clash} construit l'image de la scène avec une palette
-\enquote{scène} dont l'index d'une couleur est son rang d'apparition parmi
-les codes rencontrés ; pour \code{BrightHalves}, la moitié calculée sur ces
-index (\code{index / 8}) n'a plus de sens : deux sprites SAM MODE~2
-utilisant les index~2 et~10 dans la même cellule 8×1 ne produisent pas de
-\code{scene.attr-clash} (constaté dans le crate de vérification des
-extraits), et une scène de plus de huit codes pourrait produire de fausses
-alertes. (2) Le mode YJK est en couleur directe : \code{ctx.codes} est vide,
-l'image assemblée reste vide et seul \code{scene.unaligned} (placement non
-multiple de 4×1) peut être émis. Ce sont des limites connues du code
-actuel, à corriger dans \fichier{scene.rs} ; la validation de chaque sprite,
-elle, applique entièrement les deux contraintes.
+Les deux contraintes du jalon~5 sont vérifiées en scène depuis le
+23~novembre 2026. Auparavant, l'image assemblée numérotait les codes par
+ordre de rencontre : la règle des moitiés de CLUT du SAM MODE~1 et~2 n'était
+pas vérifiée (index~2 et~10 dans une même cellule acceptés, fausses alertes
+au-delà de huit codes), et l'image d'une scène YJK restait vide faute de
+codes indexés. \code{CompositeKind} corrige les deux cas
+(tableau~\ref{tab:scene-tests}).
 \end{remarque}
 
 \section{Combinaison OU des sprites MSX2 (bit CC, jalon~3)}

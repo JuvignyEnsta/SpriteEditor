@@ -637,6 +637,25 @@ impl BlockIssue {
             .map(|c| phys.describe(c))
             .collect();
         let (message, suggestion) = match self.problem {
+            // SAM : la règle compte des index de CLUT (deux index peuvent
+            // porter la même couleur), on les nomme donc un par un.
+            BlockProblem::TooManyColors { max } if self.code == "sam.attr.colors" => (
+                format!(
+                    "{} index distincts dans une cellule de {}×{} (maximum {max}) : {}",
+                    self.usage.len(),
+                    self.rect.width,
+                    self.rect.height,
+                    self.usage
+                        .iter()
+                        .map(|&(i, _)| match ctx.codes.get(i as usize) {
+                            Some(&c) => format!("index {i} ({})", phys.describe(c)),
+                            None => format!("index {i}"),
+                        })
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                ),
+                "garder deux index de la moitié la plus utilisée (réparation assistée)",
+            ),
             BlockProblem::TooManyColors { max } => (
                 format!(
                     "{} couleurs dans un bloc de {}×{} (maximum {max}) : {}",
@@ -691,10 +710,22 @@ impl BlockIssue {
 }
 
 /// Codes matériels distincts utilisés par `usage` (index invalides ignorés).
+///
+/// En mode indexé, `usage` contient des index logiques, traduits par
+/// `ctx.codes`. En mode direct, il contient des couleurs RGBA (`ctx.codes`
+/// est vide) : le code est celui de la couleur dans la palette RGB du mode.
 fn distinct_codes(ctx: &ColorContext, usage: &[(Px, usize)]) -> Vec<HwColor> {
+    let physical = ctx.mode.color.physical();
+    let indexed = ctx.mode.color.is_indexed();
     let mut codes: Vec<HwColor> = usage
         .iter()
-        .filter_map(|&(i, _)| ctx.codes.get(i as usize).copied())
+        .filter_map(|&(v, _)| {
+            if indexed {
+                ctx.codes.get(v as usize).copied()
+            } else {
+                Some(physical.nearest(sprite_core::Rgba8::from_u32(v)))
+            }
+        })
         .map(|c| spectrum_normalize(ctx, c))
         .collect();
     codes.sort();
@@ -909,6 +940,14 @@ mod tests {
         let c = codes(&p);
         assert!(c.contains(&"yjk.group.colors"), "{c:?}");
         assert_eq!(c.iter().filter(|&&x| x == "yjk.group.colors").count(), 1);
+        // Le message nomme les couleurs (codes RGB 5-5-5), même en mode direct.
+        let msg = validate_project(&p)
+            .diagnostics
+            .into_iter()
+            .find(|d| d.code == "yjk.group.colors")
+            .map(|d| d.message)
+            .unwrap();
+        assert!(msg.ends_with(": $03FF, $7C00"), "{msg}");
         // Masque partiel dans le groupe 0.
         p.frame_mut(fr())
             .unwrap()
@@ -919,6 +958,38 @@ mod tests {
         let fixed = crate::repair::repair_frame(mode, &ctx, p.frame(fr()).unwrap()).unwrap();
         *p.frame_mut(fr()).unwrap() = fixed.frame;
         assert!(!validate_project(&p).has_errors(), "{:?}", codes(&p));
+    }
+
+    #[test]
+    fn thomson_block_colors_two_per_8x1_group() {
+        // TO8, attributs : 2 couleurs par groupe de 8×1 (ColorsPerBlock).
+        let (_, mode) = find_mode("thomson-to8", "sw-attr8x1").unwrap();
+        let mut p = Project::new(
+            "t",
+            "thomson-to8",
+            "sw-attr8x1",
+            default_palette(mode),
+            Size::new(8, 2),
+            0,
+        )
+        .unwrap();
+        // Ligne 0 : index 1 et 2 ; ligne 1 : index 3 seul. Conforme.
+        for x in 0..8 {
+            paint(&mut p, x, 0, if x < 4 { 1 } else { 2 });
+            paint(&mut p, x, 1, 3);
+        }
+        let codes = |p: &Project| {
+            validate_project(p)
+                .diagnostics
+                .into_iter()
+                .filter(|d| d.code == "block.colors")
+                .map(|d| d.location.region)
+                .collect::<Vec<_>>()
+        };
+        assert!(codes(&p).is_empty(), "{:?}", codes(&p));
+        // Un 3ᵉ index sur la ligne 0 : seul ce groupe 8×1 est refusé.
+        paint(&mut p, 7, 0, 3);
+        assert_eq!(codes(&p), vec![Some(Rect::new(0, 0, 8, 1))]);
     }
 
     #[test]
@@ -948,7 +1019,19 @@ mod tests {
         // Trois index dans une cellule 8×1 : trop de couleurs.
         paint(&mut p, 7, 0, 6);
         let r = validate_project(&p);
-        assert!(r.diagnostics.iter().any(|d| d.code == "sam.attr.colors"));
+        let d = r
+            .diagnostics
+            .iter()
+            .find(|d| d.code == "sam.attr.colors")
+            .unwrap();
+        // Le message compte des index (la règle), pas des couleurs.
+        assert!(
+            d.message
+                .starts_with("3 index distincts dans une cellule de 8×1"),
+            "{}",
+            d.message
+        );
+        assert!(d.message.contains("index 6 ("), "{}", d.message);
     }
 
     fn fr() -> sprite_core::FrameRef {

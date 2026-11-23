@@ -13,13 +13,20 @@
 //! - écrans à attributs : le color clash est vérifié sur l'**image assemblée**
 //!   (pixels opaques de tous les sprites, le premier placement devant), avec
 //!   les blocs de l'écran ; un placement non aligné sur la grille des blocs
-//!   est signalé.
+//!   est signalé. L'image assemblée garde ce que la contrainte examine
+//!   (`CompositeKind`) : le code matériel pour les règles qui comptent des
+//!   couleurs, l'index de CLUT pour les moitiés du SAM, la couleur directe
+//!   pour les groupes YJK du MSX2+ (un groupe partiellement couvert y est une
+//!   erreur, car sa chrominance se mélangerait à celle du fond).
 //!
 //! Les régions des diagnostics sont en coordonnées de la scène.
 
 use crate::catalog::find_mode;
 use crate::context::ColorContext;
-use crate::validate::{Diagnostic, Location, Severity, block_issues, diag};
+use crate::model::Constraint;
+use crate::validate::{
+    BlockIssue, BlockProblem, Diagnostic, Location, Severity, block_issues, diag,
+};
 use sprite_core::{Frame, HwColor, Palette, Point, Project, Rect, Size, Transparency};
 
 /// Placement résolu : sprite, frame et rectangle occupé dans la scène.
@@ -238,8 +245,8 @@ fn composite_clash(
     let Some(constraint) = mode.screen_constraint() else {
         return Vec::new();
     };
-    // Image assemblée en codes matériels ; palette de scène = identité des
-    // codes rencontrés.
+    let kind = CompositeKind::for_mode(mode, constraint);
+    // Codes matériels rencontrés (CompositeKind::Codes) : palette de scène.
     let mut codes: Vec<HwColor> = Vec::new();
     let Ok(mut composite) = Frame::new(size, 0) else {
         return Vec::new();
@@ -257,40 +264,112 @@ fn composite_clash(
             let Some(v) = p.frame.pixels.get(q) else {
                 continue;
             };
-            let Some(code) = ctx.codes.get(v as usize).copied() else {
-                continue;
+            let value = match kind {
+                CompositeKind::ClutIndex | CompositeKind::DirectColor => v,
+                CompositeKind::Codes => {
+                    let Some(code) = ctx.codes.get(v as usize).copied() else {
+                        continue;
+                    };
+                    let idx = codes.iter().position(|c| *c == code).unwrap_or_else(|| {
+                        codes.push(code);
+                        codes.len() - 1
+                    });
+                    idx as u32
+                }
             };
-            let idx = codes.iter().position(|c| *c == code).unwrap_or_else(|| {
-                codes.push(code);
-                codes.len() - 1
-            });
             composite.paint(
                 Point::new(p.rect.x + q.x, p.rect.y + q.y),
-                sprite_core::Ink::Color(idx as u32),
+                sprite_core::Ink::Color(value),
                 Transparency::Mask,
             );
         }
     }
-    let palette = Palette::new("scène", codes);
-    let scene_ctx = ColorContext::new(mode, &palette, None);
+    let scene_ctx = match kind {
+        CompositeKind::Codes => ColorContext::new(mode, &Palette::new("scène", codes), None),
+        // Les index de CLUT renvoient à la palette (unique sur la machine) :
+        // celle du premier sprite placé sert à nommer les couleurs.
+        CompositeKind::ClutIndex => placed.first().map_or_else(
+            || ColorContext::new(mode, &Palette::new("scène", Vec::new()), None),
+            |p| ColorContext::for_sprite(mode, project, p.sprite),
+        ),
+        CompositeKind::DirectColor => {
+            ColorContext::new(mode, &Palette::new("scène", Vec::new()), None)
+        }
+    };
     block_issues(constraint, &scene_ctx, &composite, Transparency::Mask)
         .into_iter()
-        .map(|issue| {
-            diag(
-                Severity::Error,
-                "scene.attr-clash",
-                format!(
-                    "color clash dans le bloc ({}, {}) de la scène : les sprites qui s'y superposent ou s'y touchent dépassent les couleurs permises",
-                    issue.rect.x, issue.rect.y
-                ),
-                Some("déplacer un sprite, harmoniser leurs couleurs ou aligner les sprites sur les blocs"),
-                Location {
-                    region: Some(issue.rect),
-                    ..base
-                },
-            )
-        })
+        .map(|issue| scene_clash_diagnostic(&issue, base))
         .collect()
+}
+
+/// Ce que l'image assemblée d'une scène conserve de chaque pixel opaque :
+/// la grandeur que la contrainte de l'écran examine.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum CompositeKind {
+    /// Rang du code matériel parmi les codes de la scène : les contraintes
+    /// qui comptent des **couleurs** (Spectrum, blocs 8×1…) ne dépendent que
+    /// de l'égalité des codes, quel que soit le sprite d'origine.
+    Codes,
+    /// Index de CLUT d'origine : la règle des moitiés du SAM (index / 8)
+    /// porte sur l'index, qui désigne la même entrée de la CLUT matérielle
+    /// pour tous les sprites. Renuméroter ferait perdre la moitié.
+    ClutIndex,
+    /// Couleur directe RGBA d'origine (YJK) : un mode direct n'a pas de
+    /// codes indexés, la contrainte lit la couleur de chaque pixel.
+    DirectColor,
+}
+
+impl CompositeKind {
+    fn for_mode(mode: &crate::model::ModeProfile, constraint: Constraint) -> Self {
+        if !mode.color.is_indexed() {
+            Self::DirectColor
+        } else if matches!(constraint, Constraint::BrightHalves { .. }) {
+            Self::ClutIndex
+        } else {
+            Self::Codes
+        }
+    }
+}
+
+/// Diagnostic de scène pour une violation de bloc de l'image assemblée.
+fn scene_clash_diagnostic(issue: &BlockIssue, base: Location) -> Diagnostic {
+    let (x, y) = (issue.rect.x, issue.rect.y);
+    let (message, suggestion) = match issue.problem {
+        BlockProblem::YjkPartialMask => (
+            format!(
+                "groupe YJK ({x}, {y}) de la scène partiellement couvert : la chrominance des sprites s'y mélangerait à celle du fond"
+            ),
+            "aligner les sprites sur des multiples de 4 pixels, avec des groupes entièrement opaques ou transparents",
+        ),
+        BlockProblem::YjkColors => (
+            format!(
+                "groupe YJK ({x}, {y}) de la scène : les sprites qui s'y superposent ou s'y touchent n'ont pas de chrominance commune"
+            ),
+            "déplacer un sprite ou harmoniser leurs couleurs",
+        ),
+        BlockProblem::BrightMix if issue.code.starts_with("sam.") => (
+            format!(
+                "bloc ({x}, {y}) de la scène : les sprites qui s'y superposent ou s'y touchent mélangent les deux moitiés de la CLUT (index 0–7 et 8–15)"
+            ),
+            "déplacer un sprite ou n'utiliser dans ce bloc que des index de la même moitié",
+        ),
+        _ => (
+            format!(
+                "color clash dans le bloc ({x}, {y}) de la scène : les sprites qui s'y superposent ou s'y touchent dépassent les couleurs permises"
+            ),
+            "déplacer un sprite, harmoniser leurs couleurs ou aligner les sprites sur les blocs",
+        ),
+    };
+    diag(
+        Severity::Error,
+        "scene.attr-clash",
+        message,
+        Some(suggestion),
+        Location {
+            region: Some(issue.rect),
+            ..base
+        },
+    )
 }
 
 #[cfg(test)]
@@ -446,5 +525,112 @@ mod tests {
         let d = validate_scene(&p, 0);
         let clash = d.iter().find(|d| d.code == "scene.attr-clash").unwrap();
         assert_eq!(clash.location.region, Some(Rect::new(8, 0, 8, 8)));
+    }
+
+    /// Peint la frame 0 du sprite `i` : `f(x, y)` donne la valeur du pixel,
+    /// ou `None` pour un pixel transparent (masque).
+    fn fill(p: &mut Project, i: usize, f: impl Fn(i32, i32) -> Option<u32>) {
+        let frame = &mut p.sheets[0].sprites[i].animations[0].frames[0];
+        for q in frame.size().rect().points() {
+            let ink = f(q.x, q.y).map_or(Ink::Erase, Ink::Color);
+            frame.paint(q, ink, Transparency::Mask);
+        }
+    }
+
+    fn clashes(p: &Project) -> Vec<Diagnostic> {
+        validate_scene(p, 0)
+            .into_iter()
+            .filter(|d| d.code == "scene.attr-clash")
+            .collect()
+    }
+
+    #[test]
+    fn sam_scene_checks_clut_halves_across_sprites() {
+        // MODE 2 : cellules 8×1, deux index de la même moitié de la CLUT.
+        let mut p = project("sam-coupe", "sw-mode2", 2);
+        // Sprite 1 : index 2 sur ses 4 premières colonnes, transparent ailleurs.
+        fill(&mut p, 0, |x, _| (x < 4).then_some(2));
+        // Sprite 2 : index 5 (même moitié que 2) partout.
+        fill(&mut p, 1, |_, _| Some(5));
+        // Sprite 2 juste à droite des 4 colonnes du sprite 1, dans la même
+        // cellule : 2 et 5 cohabitent, c'est permis.
+        place(&mut p, &[(1, 0, 0), (2, 4, 0)]);
+        assert!(clashes(&p).is_empty(), "{:?}", validate_scene(&p, 0));
+        // Index 10 (autre moitié) : 2 et 10 dans la même cellule. Avant la
+        // correction, la renumérotation des codes masquait ce conflit.
+        fill(&mut p, 1, |_, _| Some(10));
+        let c = clashes(&p);
+        assert_eq!(
+            c.first().and_then(|d| d.location.region),
+            Some(Rect::new(0, 0, 8, 1))
+        );
+        assert!(
+            c[0].message.contains("moitiés de la CLUT"),
+            "{}",
+            c[0].message
+        );
+    }
+
+    #[test]
+    fn sam_scene_with_many_indices_has_no_false_clash() {
+        // L'ancienne image assemblée numérotait les codes par ordre de
+        // rencontre (placements du dernier au premier). Sept sprites d'index
+        // 2 à 8, chacun seul dans sa cellule, prenaient les rangs 0 à 6 ; la
+        // cellule (0, 0) qui réunit les index 1 et 0 (même moitié) recevait
+        // les rangs 8 et 7, de moitiés différentes : fausse alerte.
+        let mut p = project("sam-coupe", "sw-mode2", 9);
+        fill(&mut p, 0, |x, y| (x < 4 && y == 0).then_some(1));
+        fill(&mut p, 1, |x, y| (x < 4 && y == 0).then_some(0));
+        for i in 2..9 {
+            fill(&mut p, i, |x, y| (x < 8 && y == 0).then_some(i as u32));
+        }
+        let mut ids = vec![(1, 0, 0), (2, 4, 0)];
+        ids.extend((2..9i32).map(|i| (i as u64 + 1, 16 * i, 0)));
+        place(&mut p, &ids);
+        assert!(clashes(&p).is_empty(), "{:?}", clashes(&p));
+        // Témoin : l'index 9 (autre moitié) à la place du 0 est bien refusé.
+        fill(&mut p, 1, |x, y| (x < 4 && y == 0).then_some(9));
+        assert_eq!(clashes(&p).len(), 1);
+    }
+
+    #[test]
+    fn yjk_scene_checks_groups_of_the_composite() {
+        use crate::model::expand_level;
+        let rgb5 = |r: u32, g: u32, b: u32| {
+            sprite_core::Rgba8::rgb(expand_level(r, 5), expand_level(g, 5), expand_level(b, 5))
+                .to_u32()
+        };
+        let (red, cyan) = (rgb5(31, 0, 0), rgb5(0, 31, 31));
+        let mut p = project("msx2plus", "sw-yjk", 2);
+        // Sprite 1 : rouge sur les 2 premières colonnes seulement.
+        fill(&mut p, 0, |x, _| (x < 2).then_some(red));
+        // Sprite 2 : rouge partout.
+        fill(&mut p, 1, |_, _| Some(red));
+        // Même position : le groupe (0, y) est rouge, rouge, rouge, rouge.
+        place(&mut p, &[(1, 0, 0), (2, 0, 0)]);
+        assert!(clashes(&p).is_empty(), "{:?}", clashes(&p));
+        // Sprite 2 cyan : rouge, rouge, cyan, cyan n'ont pas de chrominance
+        // commune. Avant la correction, l'image assemblée restait vide.
+        fill(&mut p, 1, |_, _| Some(cyan));
+        let c = clashes(&p);
+        assert!(!c.is_empty());
+        assert_eq!(c[0].location.region, Some(Rect::new(0, 0, 4, 1)));
+        assert!(
+            c[0].message.contains("chrominance commune"),
+            "{}",
+            c[0].message
+        );
+        // Sprite opaque non aligné sur 4 pixels : ses groupes sont à cheval
+        // et partiellement couverts.
+        fill(&mut p, 1, |_, _| Some(red));
+        place(&mut p, &[(2, 2, 0)]);
+        let d = validate_scene(&p, 0);
+        assert!(d.iter().any(|d| d.code == "scene.unaligned"));
+        let c = clashes(&p);
+        assert!(
+            c.iter()
+                .any(|d| d.message.contains("partiellement couvert")),
+            "{c:?}"
+        );
     }
 }

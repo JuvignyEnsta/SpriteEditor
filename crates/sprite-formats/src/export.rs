@@ -1610,7 +1610,7 @@ impl Exporter for ThomsonLinear {
         "thomson-linear"
     }
     fn name(&self) -> &'static str {
-        "Thomson MO5/TO7/TO8 : sprite masqué (forme + couleur), palette TO8"
+        "Thomson MO5/TO7/TO8/TO9 : sprite masqué (forme + couleur), palette TO8"
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
@@ -1700,7 +1700,7 @@ impl Exporter for ThomsonAsm {
         "thomson-asm"
     }
     fn name(&self) -> &'static str {
-        "Thomson MO5/TO7/TO8 : routine 6809 d'affichage masqué (vasm) + cartouche d'exemple"
+        "Thomson MO5/TO7/TO8/TO9 : routine 6809 d'affichage masqué (vasm) + cartouche d'exemple"
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
@@ -2753,7 +2753,7 @@ impl Exporter for AtariAsm {
     }
 }
 
-/// SAM Coupé MODE 4 : sprite linéaire (+ masque) et CLUT.
+/// SAM Coupé MODE 1 à 4 : sprite masqué (+ attributs en MODE 1/2) et CLUT.
 pub struct SamLinear;
 
 impl Exporter for SamLinear {
@@ -2767,11 +2767,16 @@ impl Exporter for SamLinear {
         ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
-        "Par frame : lignes consécutives de largeur/2 octets, quartet fort = pixel de gauche (comme \
-         l'écran MODE 4, 128 octets par ligne). Sprite masqué : chaque octet précédé de son masque \
-         (quartet F = transparent ; écran = (écran AND masque) OR donnée). Fichier .clut : 16 octets, \
-         valeurs CLUT (b6 G1, b5 R1, b4 B1, b3 demi-teinte, b2 G0, b1 R0, b0 B0) à écrire sur les ports \
-         n×256 + &F8. Vérifié dans SimCoupe 1.2.15 (sprite-verify)."
+        "MODE 4 : par frame, lignes consécutives de largeur/2 octets, quartet fort = pixel de gauche \
+         (comme l'écran MODE 4, 128 octets par ligne) ; sprite masqué : chaque octet précédé de son \
+         masque (quartet F = transparent ; écran = (écran AND masque) OR donnée). MODE 1 : format \
+         zx-linear masqué (masque puis graphique par octet, bit 7 = pixel de gauche, puis un attribut \
+         par bloc 8×8, index CLUT = INK/PAPER + 8 × BRIGHT). MODE 2 : par octet, masque, forme, \
+         attribut et octet à conserver (attributs 8×1 à +$2000). MODE 3 : 2 bits par pixel, masque \
+         (11 = transparent) puis données par octet ; valeurs 1 et 2 permutées (entrées 2 et 1 de la \
+         CLUT). Fichier .clut : 16 octets, valeurs CLUT (b6 G1, b5 R1, b4 B1, b3 demi-teinte, b2 G0, \
+         b1 R0, b0 B0) à écrire sur les ports n×256 + &F8. Vérifié dans SimCoupe 1.2.15 \
+         (sprite-verify)."
     }
     fn status_for(&self, _machine: &str, mode: &str) -> ExportStatus {
         sam_mode_status(mode)
@@ -3544,14 +3549,7 @@ mod tests {
 
     #[test]
     fn thomson_examples_assemble() {
-        let vasm = std::env::var("VASM6809")
-            .map(std::path::PathBuf::from)
-            .ok()
-            .or_else(|| {
-                let p = std::path::Path::new(&std::env::var("HOME").ok()?)
-                    .join("Logiciels/vbcc/bin/vasm6809_oldstyle");
-                p.exists().then_some(p)
-            });
+        let vasm = find_vasm("VASM6809", "vasm6809_oldstyle");
         let Some(vasm) = vasm else {
             eprintln!("vasm6809_oldstyle absent : assemblage non vérifié");
             return;
@@ -3563,6 +3561,7 @@ mod tests {
             ("thomson-to8", "sw-attr8x1", Some(16384)),
             ("thomson-to8", "sw-bitmap4", Some(16384)),
             ("thomson-to8", "sw-bitmap16", Some(16384)),
+            ("thomson-to9", "sw-attr8x1", Some(16384)),
         ] {
             let p = project(machine, mode);
             let files = run_export(&p, "thomson-asm", &ExportScope::Project).unwrap();
@@ -3603,14 +3602,7 @@ mod tests {
 
     #[test]
     fn oric_example_assembles() {
-        let vasm = std::env::var("VASM6502")
-            .map(std::path::PathBuf::from)
-            .ok()
-            .or_else(|| {
-                let p = std::path::Path::new(&std::env::var("HOME").ok()?)
-                    .join("Logiciels/vbcc/bin/vasm6502_oldstyle");
-                p.exists().then_some(p)
-            });
+        let vasm = find_vasm("VASM6502", "vasm6502_oldstyle");
         let Some(vasm) = vasm else {
             eprintln!("vasm6502_oldstyle absent : assemblage non vérifié");
             return;
@@ -3637,14 +3629,7 @@ mod tests {
 
     #[test]
     fn vga_example_assembles() {
-        let vasm = std::env::var("VASMX86")
-            .map(std::path::PathBuf::from)
-            .ok()
-            .or_else(|| {
-                let p = std::path::Path::new(&std::env::var("HOME").ok()?)
-                    .join("Logiciels/vbcc/bin/vasmx86_std");
-                p.exists().then_some(p)
-            });
+        let vasm = find_vasm("VASMX86", "vasmx86_std");
         let Some(vasm) = vasm else {
             eprintln!("vasmx86_std absent : assemblage non vérifié");
             return;
@@ -3668,14 +3653,7 @@ mod tests {
 
     #[test]
     fn archimedes_examples_assemble() {
-        let vasm = std::env::var("VASMARM")
-            .map(std::path::PathBuf::from)
-            .ok()
-            .or_else(|| {
-                let p = std::path::Path::new(&std::env::var("HOME").ok()?)
-                    .join("Logiciels/vbcc/bin/vasmarm_std");
-                p.exists().then_some(p)
-            });
+        let vasm = find_vasm("VASMARM", "vasmarm_std");
         let Some(vasm) = vasm else {
             eprintln!("vasmarm_std absent : assemblage non vérifié");
             return;
@@ -3701,21 +3679,30 @@ mod tests {
         }
     }
 
-    /// vasm 68000 : variable `VASM`, `PATH`, puis `~/Logiciels/vbcc/bin`.
-    fn vasm68k() -> Option<std::path::PathBuf> {
-        if let Ok(p) = std::env::var("VASM") {
+    /// Assembleur vasm `binary` : variable d'environnement `var`, puis
+    /// `PATH`, puis `~/Logiciels/vbcc/bin` (installation locale de vbcc).
+    /// `None` si aucun n'est trouvé : le test d'assemblage est alors sauté
+    /// avec un message, faute d'outil.
+    fn find_vasm(var: &str, binary: &str) -> Option<std::path::PathBuf> {
+        if let Ok(p) = std::env::var(var) {
             return Some(p.into());
         }
-        if std::process::Command::new("vasmm68k_mot")
+        if std::process::Command::new(binary)
             .arg("-v")
             .output()
             .is_ok()
         {
-            return Some("vasmm68k_mot".into());
+            return Some(binary.into());
         }
         let p = std::path::Path::new(&std::env::var("HOME").ok()?)
-            .join("Logiciels/vbcc/bin/vasmm68k_mot");
+            .join("Logiciels/vbcc/bin")
+            .join(binary);
         p.exists().then_some(p)
+    }
+
+    /// vasm 68000 (`VASM`, `PATH`, puis `~/Logiciels/vbcc/bin`).
+    fn vasm68k() -> Option<std::path::PathBuf> {
+        find_vasm("VASM", "vasmm68k_mot")
     }
 
     #[test]
