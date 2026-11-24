@@ -51,6 +51,7 @@
     + attribute\_block() -> Option<Size>\\
     + screen\_constraint()\\
     \hspace*{2em}-> Option<Constraint>\\
+    + ham() -> Option<HamMode>\\
     {\tiny fonctions libres du module :}\\
     default\_fill(\&ModeProfile) -> Px\\
     default\_palette(\&ModeProfile)\\
@@ -63,7 +64,10 @@
 
   \node[umlenum, text width=5.0cm, below=0.4cm of size.south west, anchor=north west] (constraint) {%
     {\tiny«enum»}\\\textbf{Constraint}\nodepart{second}%
-    ColorsPerBlock \{ block: Size, max: u8 \}\\ SpectrumAttributes\\ ColorsPerSpriteLine \{ max: u8 \}};
+    ColorsPerBlock \{ block: Size, max: u8 \}\\ SpectrumAttributes\\ ColorsPerSpriteLine \{ max: u8 \}\\
+    {\tiny jalon 5 :} BrightHalves \{ block \}, YjkGroups,\\
+    UniformBlockMask \{ block \},\\
+    HoldAndModify(HamMode)\quad{\tiny// ham.rs}};
 
   \node[umlclass, text width=5.0cm, below=0.4cm of constraint.south west, anchor=north west] (limits) {%
     \textbf{HardwareLimits}\nodepart{second}%
@@ -92,7 +96,7 @@
 
   \node[umlenum, text width=2.9cm, below=0.6cm of physical.south east, anchor=north east] (rule) {%
     {\tiny«enum»}\\\textbf{PaletteRule}\nodepart{second}%
-    Free\\ Fixed(\&'static [u32])\\ Roles(\&'static [SlotRole])\\ NickFixBias};
+    Free\\ Fixed(\&'static [u32])\\ Roles(\&'static [SlotRole])\\ NickFixBias\\ HalfBrite};
 
   \node[umlenum, text width=2.9cm, below=0.4cm of rule.south west, anchor=north west] (slot) {%
     {\tiny«enum»}\\\textbf{SlotRole}\nodepart{second}Transparent\\ Shared\\ PerSprite};
@@ -103,7 +107,8 @@
     + mode : \&'static ModeProfile\\
     + colors : Vec<Rgba8>\quad{\tiny// couleur de chaque index logique}\\
     + codes : Vec<HwColor>\quad{\tiny// own\_colors appliquées}\\
-    + paintable : Vec<Px>\quad{\tiny// index hors rôle Transparent}\nodepart{third}%
+    + paintable : Vec<Px>\quad{\tiny// index hors rôle Transparent}\\
+    + base : Vec<HwColor>\quad{\tiny// registres de base HAM (direct)}\nodepart{third}%
     + for\_sprite(mode, \&Project, \&Sprite) -> Self\\
     + new(mode, \&Palette, Option<\&Sprite>) -> Self\\
     + is\_direct() / rgba(Px) -> Rgba8\\

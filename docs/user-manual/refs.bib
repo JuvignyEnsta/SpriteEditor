@@ -322,7 +322,7 @@
 @manual{amiga-hrm,
   author  = {{Commodore-Amiga}},
   title   = {Amiga Hardware Reference Manual},
-  note    = {Chapitre « Sprites » (nœuds 00B9 à 00BC et 00C8 de la version en ligne)},
+  note    = {Chapitres « Sprites » (nœuds 00B9 à 00BC et 00C8 de la version en ligne), « Playfield » (\emph{Hold-and-modify}, \emph{Extra-half-brite}) et « Blitter »},
   url     = {https://amigadev.grimore.org/Hardware_Manual_guide/node00BA.html},
   urldate = {2026-11-22}
 }
@@ -457,10 +457,10 @@
 
 @online{winuae,
   author  = {Toni Wilen},
-  title   = {WinUAE -- code source (custom.cpp, drawing.cpp)},
+  title   = {WinUAE -- code source (custom.cpp, drawing.cpp, blitter.cpp)},
   url     = {https://github.com/tonioni/WinUAE},
-  urldate = {2026-11-22},
-  note    = {Référence d'émulation pour les sprites AGA (FMODE, ligne de contrôle)}
+  urldate = {2026-11-24},
+  note    = {Référence d'émulation pour les sprites AGA (FMODE, ligne de contrôle), l'Extra Half-Brite et le HAM6 (\texttt{decode\_ham\_pixel}) et le blitter ; FS-UAE utilise le même cœur}
 }
 
 % --- Jalon 5 (rattrapage des manuels, 2026-11-23) ---

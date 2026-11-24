@@ -79,6 +79,11 @@ docs/
     sur plusieurs plans, un bit par plan (Atari ST : quatre plans entrelacés
     par mots de 16~bits ; Falcon : huit plans entrelacés ; Amiga : plans
     séparés, un plan après l'autre).
+  \item[Blitter (Amiga)] unité de copie d'Agnus qui combine jusqu'à trois
+    sources (A, B, C) en une destination (D) par une fonction logique
+    (\emph{minterme}), avec décalage et masques de premier et dernier mot ;
+    \code{amiga\_blit\_masked} s'en sert en \emph{cookie-cut} (minterme
+    \hex{\$CA} : $D = AB + \bar{A}C$).
   \item[Disquette \code{AUTO}] image de disquette dont le dossier
     \code{AUTO} contient un programme que TOS exécute au démarrage ; moyen de
     lancer le programme d'exemple Atari dans Hatari.
@@ -97,6 +102,8 @@ docs/
     avant-plan/fond, d'où au plus deux couleurs et un masque entier par champ
     (\code{ColorsPerBlock} et \code{UniformBlockMask} 8×1, code
     \code{block.mask}).
+  \item[Cookie-cut] dessin masqué au blitter : là où le masque (A) vaut~1,
+    le plan du sprite (B) ; ailleurs, le décor (C).
   \item[Color clash] artefact dû au partage des couleurs d'un bloc ; détecté
     par \code{spectrum.attr.colors} / \code{block.colors}.
   \item[CLUT] table de correspondance des couleurs (\emph{colour look-up
@@ -117,6 +124,10 @@ docs/
   \item[EXOS] système d'exploitation de l'Enterprise ; une application de
     \emph{type~5} (en-tête de 16~octets \hex{00 05} + longueur) est chargée
     et lancée en \hex{\&0100} (\code{ep\_example\_com}).
+  \item[EHB (Extra Half-Brite)] mode Amiga à 6~bitplans sans HAM : index
+    0--31 = registres \code{COLOR00…31}, index $32 + n$ = registre~$n$ à
+    demi-intensité, \code{(code >{}> 1) \& \$777}, sans registre propre
+    (\code{PaletteRule::HalfBrite}, code \code{palette.half-brite}).
   \item[Exporteur natif] exporteur de statut autre que \code{Generic}, refusé
     sur un projet non conforme.
   \item[Extension du fond (DAI)] règle documentée du mode 16~couleurs : le
@@ -131,6 +142,12 @@ docs/
   \item[Générateur de code] exporteur \code{code-c}, \code{code-rust} ou
     \code{code-python} qui convertit les fichiers d'un exporteur natif en
     source (\code{CodeExporter}).
+  \item[HAM (Hold-And-Modify)] mode Amiga où chaque pixel est soit un
+    registre de base, soit la couleur du pixel de gauche dont une
+    composante (R, V ou B) est remplacée ; HAM6 (OCS/ECS) : valeur de
+    6~bits \texttt{cc nnnn}, 16~registres, 4\,096~couleurs
+    (\code{Constraint::HoldAndModify}, module \code{ham}, code
+    \code{ham.unreachable}).
   \item[IFF ILBM] format d'image de l'Amiga (Electronic Arts, 1985--1986) :
     en-tête \code{BMHD}, palette \code{CMAP}, données \code{BODY} ligne par
     ligne, plans puis masque ; l'export \code{amiga-planar} reprend cet

@@ -212,6 +212,56 @@ pub fn import_image(
             }
             pal
         }
+        (
+            ColorModel::Indexed {
+                physical,
+                rule: PaletteRule::HalfBrite,
+                ..
+            },
+            PaletteStrategy::Rebuild,
+        ) => {
+            // Amiga EHB : 32 registres recalculés, puis leurs demi-teintes.
+            let uniq = unique_colors(
+                img.pixels
+                    .iter()
+                    .filter(|c| c.a >= opts.alpha_threshold)
+                    .copied(),
+            );
+            if uniq.len() > 32 {
+                notes.push(format!(
+                    "{} couleurs réduites à 32 registres (+ 32 demi-teintes)",
+                    uniq.len()
+                ));
+            }
+            Palette::new(
+                current.name.clone(),
+                sprite_hardware::quantize::half_brite_palette(physical, &uniq),
+            )
+        }
+        (ColorModel::Direct { .. }, PaletteStrategy::Rebuild) if mode.ham().is_some() => {
+            // HAM : registres de base recalculés (median cut) ; les pixels
+            // inaccessibles sont signalés par le validateur et se corrigent
+            // par la réparation assistée.
+            let physical = mode.color.physical();
+            let n = mode.ham().map_or(16, |h| h.base_entries());
+            let uniq = unique_colors(
+                img.pixels
+                    .iter()
+                    .filter(|c| c.a >= opts.alpha_threshold)
+                    .map(|&c| physical.to_rgba(physical.nearest(c)).unwrap_or(c)),
+            );
+            if uniq.len() > n {
+                notes.push(format!(
+                    "{n} registres de base choisis parmi {} couleurs ; les autres s'obtiennent en Hold-And-Modify",
+                    uniq.len()
+                ));
+            }
+            let mut codes = free_palette(physical, n, None, &uniq);
+            if codes.is_empty() {
+                codes.push(physical.nearest(Rgba8::BLACK));
+            }
+            Palette::new(current.name.clone(), codes)
+        }
         (_, PaletteStrategy::Rebuild) => {
             notes.push("palette imposée par le mode : projection sur la palette courante".into());
             current.clone()
@@ -253,6 +303,15 @@ pub fn import_image(
                     }
                     f.paint(p, Ink::Color(v), mode.transparency);
                 }
+            }
+            if mode.ham().is_some()
+                && let Some(r) = sprite_hardware::repair::repair_frame(mode, &ctx, &f)
+            {
+                // Hold-And-Modify : l'image n'est presque jamais accessible
+                // telle quelle ; l'approximation (annulable comme tout
+                // import) est signalée dans les notes.
+                notes.extend(r.actions);
+                f = r.frame;
             }
             frames.push(f);
         }

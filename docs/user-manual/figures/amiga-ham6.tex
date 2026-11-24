@@ -1,0 +1,130 @@
+% Une ligne de sprite logiciel en HAM6 (Amiga OCS/ECS, mode amiga-ocs/sw-ham6)
+% (crates/sprite-hardware/src/ham.rs, référence [amiga-ham-ehb] de
+% docs/hardware/verification.md).
+%   - valeur de 6 bits d'un pixel : cc nnnn, cc = bits 5-4 ;
+%   - 00 : registre COLOR00..15 d'index nnnn ; 01 : bleu <- nnnn ;
+%     10 : rouge <- nnnn ; 11 : vert <- nnnn (les deux autres composantes
+%     sont celles du pixel de gauche) ;
+%   - sprite logiciel : premier pixel opaque de la ligne, et celui qui suit
+%     un pixel transparent = registre de base (le décor à gauche est inconnu).
+% Valeurs RÉELLES : vecteur du test ham::tests::encode_decode_roundtrip
+% (registres de base $000, $F00, $0F0) :
+%   $F00 $F0A $F5A $F5A (transp.) $0F0 $8F0
+%   -> Base(1) Blue(A) Green(5) Blue(A) - Base(2) Red(8)
+%   -> $01 $1A $35 $1A - $02 $28 (HamOp::value).
+% Contre-exemple : test ham::tests::rejects_unreachable_pixels :
+%   $123 $F00 $A5A (transp.) $F01 -> pixels 0, 2 et 4 inaccessibles.
+% Couleurs d'affichage : quartet v -> 17 v sur 8 bits (ham::rgba_of).
+\begin{tikzpicture}[font=\footnotesize\sffamily,x=1cm,y=1cm]
+  \definecolor{h000}{RGB}{0,0,0}
+  \definecolor{hF00}{RGB}{255,0,0}
+  \definecolor{h0F0}{RGB}{0,255,0}
+  \definecolor{hF0A}{RGB}{255,0,170}
+  \definecolor{hF5A}{RGB}{255,85,170}
+  \definecolor{h8F0}{RGB}{136,255,0}
+  \definecolor{h123}{RGB}{17,34,51}
+  \definecolor{hA5A}{RGB}{170,85,170}
+  \definecolor{hF01}{RGB}{255,0,17}
+  \colorlet{cc}{orange!75!black}
+  \def\w{1.6}
+  % Pixel opaque : #1 colonne, #2 y, #3 couleur, #4 code, #5 couleur du texte.
+  \newcommand{\pix}[5]{%
+    \fill[#3] (\w*#1,#2) rectangle ++(\w,0.8);
+    \draw (\w*#1,#2) rectangle ++(\w,0.8);
+    \node[text=#5,font=\footnotesize\ttfamily] at (\w*#1+0.5*\w,#2+0.4) {\$#4};
+  }
+  % Pixel transparent (damier) : #1 colonne, #2 y.
+  \newcommand{\transp}[2]{%
+    \foreach \i in {0,...,3} \foreach \j in {0,1} {
+      \pgfmathtruncatemacro{\k}{mod(\i+\j,2)}
+      \ifnum\k=0 \fill[gray!35] (\w*#1+0.4*\i,#2+0.4*\j) rectangle ++(0.4,0.4);
+      \else \fill[gray!8] (\w*#1+0.4*\i,#2+0.4*\j) rectangle ++(0.4,0.4); \fi
+    }
+    \draw (\w*#1,#2) rectangle ++(\w,0.8);
+  }
+  % Colonne d'informations : #1 colonne, #2 opération, #3 cc, #4 nnnn, #5 hex.
+  \newcommand{\info}[5]{%
+    \node[anchor=north,align=center,text width=1.5cm,inner sep=1pt,
+          font=\scriptsize\sffamily] at (\w*#1+0.5*\w,3.55) {#2};
+    \node[font=\footnotesize\ttfamily] at (\w*#1+0.5*\w,2.25)
+      {\textcolor{cc}{#3}\,#4};
+    \node[font=\footnotesize\ttfamily] at (\w*#1+0.5*\w,1.8) {#5};
+  }
+  % Flèche « hérite du pixel de gauche » vers la colonne #1.
+  \newcommand{\herite}[1]{%
+    \draw[-{Latex},gray!70!black] (\w*#1-0.45*\w,4.8) to[bend left=50] (\w*#1+0.45*\w,4.8);
+  }
+
+  % --- Registres de base ---------------------------------------------------------
+  \node[anchor=west,font=\small\sffamily\bfseries] at (-3.4,6.25)
+    {Registres de base (palette du sprite, au plus 16) :};
+  \foreach \c/\code/\n [count=\i from 0] in {h000/000/00,hF00/F00/01,h0F0/0F0/02} {
+    \fill[\c] (5.4+3.2*\i,6.05) rectangle ++(0.4,0.4);
+    \draw (5.4+3.2*\i,6.05) rectangle ++(0.4,0.4);
+    \node[anchor=west,font=\footnotesize\ttfamily] at (5.85+3.2*\i,6.25) {COLOR\n{} = \$\code};
+  }
+
+  % --- Ligne conforme ------------------------------------------------------------
+  \foreach \x in {0,...,6}
+    \node[font=\scriptsize\sffamily,text=gray!40!black] at (\w*\x+0.5*\w,3.8) {x = \x};
+  \node[anchor=east,align=right] at (-0.2,4.4) {couleur voulue\\(projet)};
+  \pix{0}{4}{hF00}{F00}{white}
+  \pix{1}{4}{hF0A}{F0A}{white}
+  \pix{2}{4}{hF5A}{F5A}{black}
+  \pix{3}{4}{hF5A}{F5A}{black}
+  \transp{4}{4}
+  \pix{5}{4}{h0F0}{0F0}{black}
+  \pix{6}{4}{h8F0}{8F0}{black}
+  \herite{1}\herite{2}\herite{3}\herite{6}
+  \node[font=\scriptsize\sffamily,gray!40!black] at (\w*2,5.45)
+    {hérite des deux autres composantes du pixel de gauche};
+
+  \node[anchor=east,align=right] at (-0.2,3.2) {opération HAM\\(à l'export)};
+  \node[anchor=east,align=right] at (-0.2,2.25) {valeur 6 bits\\(\textcolor{cc}{cc}\,nnnn)};
+  \node[anchor=east] at (-0.2,1.8) {hexadécimal};
+  \info{0}{registre 1\\(début de ligne)}{00}{0001}{\$01}
+  \info{1}{bleu $\leftarrow$ A}{01}{1010}{\$1A}
+  \info{2}{vert $\leftarrow$ 5}{11}{0101}{\$35}
+  \info{3}{bleu $\leftarrow$ A\\(couleur répétée)}{01}{1010}{\$1A}
+  \info{4}{transparent\\(masque à 0)}{}{\textsf{---}}{\textsf{---}}
+  \info{5}{registre 2\\(après un\\transparent)}{00}{0010}{\$02}
+  \info{6}{rouge $\leftarrow$ 8}{10}{1000}{\$28}
+
+  % --- Légende cc ----------------------------------------------------------------
+  \node[draw,rounded corners,anchor=north west,align=left,text width=5.2cm,
+        font=\scriptsize\sffamily] at (11.6,5.2) {%
+    \textbf{Bits \textcolor{cc}{cc}} (bits 5--4 de la valeur, plans 5 et 4
+    de l'export numérotés depuis~0) :\\[2pt]
+    \texttt{\textcolor{cc}{00}} registre \texttt{COLOR00}--\texttt{15}
+    d'index \texttt{nnnn}\\
+    \texttt{\textcolor{cc}{01}} bleu remplacé par \texttt{nnnn}\\
+    \texttt{\textcolor{cc}{10}} rouge remplacé par \texttt{nnnn}\\
+    \texttt{\textcolor{cc}{11}} vert remplacé par \texttt{nnnn}\\[2pt]
+    Rouge, vert, bleu : 4~bits chacun (\texttt{\$RVB}). Le décor à gauche
+    du sprite est inconnu : le premier pixel opaque d'une ligne et celui
+    qui suit un pixel transparent sont des couleurs de base.};
+
+  % --- Contre-exemple --------------------------------------------------------------
+  \node[anchor=west,font=\small\sffamily\bfseries] at (-3.4,1.05)
+    {Refusé (\texttt{ham.unreachable}) :};
+  \node[anchor=east,align=right] at (-0.2,0.0) {couleur voulue};
+  \pix{0}{-0.4}{h123}{123}{white}
+  \pix{1}{-0.4}{hF00}{F00}{white}
+  \pix{2}{-0.4}{hA5A}{A5A}{white}
+  \transp{3}{-0.4}
+  \pix{4}{-0.4}{hF01}{F01}{white}
+  \foreach \x in {0,2,4}
+    \draw[red!70!black,very thick] (\w*\x-0.05,-0.45) rectangle ++(\w+0.1,0.9);
+  \foreach \x/\t in {0/{pas une couleur de base en début de ligne},
+                     1/{registre 1},
+                     2/{R, V et B changent à la fois},
+                     3/{transparent},
+                     4/{pas une couleur de base après un transparent}}
+    \node[anchor=north,align=center,text width=1.5cm,inner sep=1pt,
+          font=\scriptsize\sffamily] at (\w*\x+0.5*\w,-0.6) {\t};
+  \node[anchor=north west,align=left,text width=8.2cm,font=\scriptsize\sffamily]
+    at (8.4,-0.45) {Message : \enquote{ligne $y$ : 3 pixel(s) Hold-And-Modify
+    inaccessibles à partir de x = 0 (\ldots)}. La réparation assistée
+    remplace chaque pixel fautif par la couleur accessible la plus proche,
+    de gauche à droite.};
+\end{tikzpicture}

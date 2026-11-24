@@ -53,20 +53,14 @@ pub const MSX2: &[PlannedMode] = &[p(
     "SCREEN 5–8 éditables ; les modes à motifs hérités du MSX1 restent prévus.",
 )];
 
-/// Amiga OCS/ECS : modes encore prévus (sprites simples et attachés et
-/// bitplans 320×256 / 640×256 éditables).
-pub const AMIGA_OCS: &[PlannedMode] = &[
-    p(
-        "EHB et HAM6",
-        "Extra Half-Brite (64 couleurs : 32 + demi-teintes), Hold-And-Modify (4096 couleurs).",
-        "Contraintes de voisinage HAM à modéliser.",
-    ),
-    p(
-        "Routine blitter, entrelacé, 2 et 8 couleurs",
-        "Cookie-cut au blitter ; écrans entrelacés ; modes à 1–3 bitplans et superhires ECS.",
-        "La routine actuelle est au 68000.",
-    ),
-];
+/// Amiga OCS/ECS : modes encore prévus (sprites simples et attachés,
+/// bitplans 320×256 / 640×256, EHB et HAM6 éditables ; routines au 68000 et
+/// au blitter).
+pub const AMIGA_OCS: &[PlannedMode] = &[p(
+    "Entrelacé, 2 et 8 couleurs, superhires",
+    "Écrans entrelacés ; modes à 1–3 bitplans et superhires ECS.",
+    "EHB, HAM6 et la routine blitter (cookie-cut) sont éditables et vérifiés.",
+)];
 
 /// ZX Spectrum Next : modes d'écran prévus (les sprites sont éditables).
 pub const NEXT: &[PlannedMode] = &[

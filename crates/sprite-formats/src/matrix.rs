@@ -19,6 +19,7 @@ fn colors(m: &ModeProfile) -> String {
                 PaletteRule::Fixed(_) => "fixes",
                 PaletteRule::Roles(_) => "par rôles",
                 PaletteRule::NickFixBias => "libres (0–7) + bloc FIXBIAS (8–15)",
+                PaletteRule::HalfBrite => "dont 32 libres + 32 demi-teintes (EHB)",
             };
             format!("{max_entries} {kind} parmi {}", physical.len())
         }
@@ -65,6 +66,11 @@ fn constraints(m: &ModeProfile) -> String {
                 )
             }
             Constraint::ColorsPerSpriteLine { max } => format!("{max} coul./ligne de sprite"),
+            Constraint::HoldAndModify(ham) => format!(
+                "{} : {} registres de base, une composante changée par pixel",
+                ham.label(),
+                ham.base_entries()
+            ),
         })
         .collect::<Vec<_>>()
         .join(", ")

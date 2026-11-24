@@ -480,11 +480,71 @@ Bitmap » (Electronic Arts, 1985–1986)
 Décision : modes `amiga-ocs/sw-lores32` (5 plans), `sw-lores16` et
 `sw-hires16` (4 plans), `amiga-aga/sw-lores256` (8 plans). Les données
 reprennent l'ordre du `BODY` ILBM avec masque, et l'export fournit aussi
-un vrai fichier IFF par frame. La routine fournie est au 68000 (sans
-blitter) ; EHB, HAM6/HAM8, écrans entrelacés, modes à 1–3 plans et
-routine blitter restent prévus. Le programme d'exemple est relogeable :
+un vrai fichier IFF par frame. Deux routines sont fournies, au 68000 et au
+blitter (voir [amiga-ham-ehb], 2026-11-24) ; EHB et HAM6 sont décrits dans
+cette même section ; HAM8, écrans entrelacés et modes à 1–3 plans restent
+prévus. Le programme d'exemple est relogeable :
 le même source donne l'exécutable AmigaDOS (`-Fhunkexe`, sans bloc de
 relogement) et le binaire chargé par le bloc d'amorçage de la vérification.
+
+### [amiga-ham-ehb] Amiga OCS/ECS — Extra Half-Brite, HAM6 et routine blitter (jalon 5, 2026-11-24)
+
+| Point | Valeur retenue | Confiance |
+|---|---|---|
+| EHB : activation | 6 bitplans en basse résolution, sans HAM (`BPLCON0 = $6200`) ; ECS : bit `KILLEHB` (`BPLCON2` bit 9) laissé à 0 | très haute (HRM ; WinUAE `drawing.cpp` : `bplehb = denise_planes == 6 && !bplham && !bpldualpf && (!ecs_denise || !(bplcon2 & 0x200))` ; vérifiée) |
+| EHB : couleurs | index 0–31 = `COLOR00…31` ; index `32 + n` = `(COLORn >> 1) & $777` (chaque composante 4 bits divisée par deux, sans registre propre) | très haute (WinUAE : `p_xcolors[(color_regs_ecs[pix - 32] >> 1) & 0x777]` ; vérifiée) |
+| EHB : `.pal` | 32 mots `COLOR00…31` (écrire 64 registres déborderait de `COLOR31`, `$DFF1BE`) | très haute |
+| EHB : IFF | `CAMG` `$0080` ; `CMAP` de **64** entrées : 32 registres puis leurs demi-teintes exactes. Avec 32 entrées, `ilbmtoppm` divise par deux les valeurs 8 bits ($F → 127 au lieu de $7 → 119, 322 écarts mesurés) ; avec 64, il utilise celles du fichier | haute (spécification ILBM : 32 entrées usuelles, 64 tolérées ; comportement d'`ilbmtoppm` mesuré) |
+| HAM6 : activation | 6 bitplans en basse résolution, `BPLCON0` bit 11 `HOMOD` (`$6A00`) | très haute (HRM ; vérifiée) |
+| HAM6 : pixel | valeur `cc nnnn` (`cc` = plans 6 et 5) : `00` registre `COLOR00…15` d'index `nnnn` ; `01` bleu ← `nnnn` ; `10` rouge ← `nnnn` ; `11` vert ← `nnnn`, les deux autres composantes étant celles du pixel de gauche | très haute (WinUAE `decode_ham_pixel` : `0x10` bleu, `0x20` rouge, `0x30` vert ; vérifiée) |
+| HAM6 : début de ligne | couleur « de gauche » = `COLOR00` au début de la fenêtre d'affichage | haute (WinUAE : `last_bpl_pix = 0; setlasthamcolor()` à l'ouverture de la fenêtre horizontale) |
+| HAM6 : IFF | `CAMG` `$0800`, `CMAP` des 16 registres de base | très haute (relu par `ilbmtoppm`, voir ci-dessous) |
+| Blitter : registres | `BLTCON0 $040` (ASH bits 15–12, `USEA…D` bits 11–8, minterme bits 7–0), `BLTCON1 $042` (BSH bits 15–12), `BLTAFWM $044`, `BLTALWM $046`, `BLTCPT $048`, `BLTBPT $04C`, `BLTAPT $050`, `BLTDPT $054`, `BLTSIZE $058` (hauteur bits 15–6, 0 = 1024 ; largeur en mots bits 5–0, 0 = 64), `BLTCMOD $060`, `BLTBMOD $062`, `BLTAMOD $064`, `BLTDMOD $066` ; `DMACONR` bit 14 `BBUSY` | très haute (HRM ; WinUAE `custom.cpp`, décodage de `BLTSIZE` ; vérifiée) |
+| Blitter : cookie-cut | un blit par plan, A = masque, B = plan du sprite, C = D = écran, minterme `$CA` (`D = AB + ¬AC`), `ASH = BSH = x mod 16`, largeur + 1 mot, `BLTAFWM = $FFFF`, `BLTALWM = 0` ; modulo A/B = `plans × rangée − 2`, modulo C/D = `ligne écran − rangée − 2` | très haute (vérifiée, décalages 5, 10 et 13, recouvrement) |
+| Blitter : masques et décalage | les masques de premier et dernier mot s'appliquent à A **avant** le décalage ; les bits entrant à gauche d'un mot viennent du mot précédent du même canal (dernier mot, masqué à 0, de la rangée précédente) ; l'ancienne donnée A/B est remise à zéro au départ d'un blit | haute (WinUAE `blitter.cpp` : `bltadat &= blit_masktable[i]` avant le décalage ; `bltaold = 0; bltbold = 0` au démarrage) |
+
+Sources : *Amiga Hardware Reference Manual* (chapitres Playfield —
+« Hold-and-modify mode », « Extra-half-brite mode » — et Blitter), consulté
+précédemment pour [amiga-planar] (le miroir
+<https://amigadev.grimore.org/Hardware_Manual_guide/> refuse désormais les
+accès automatisés, HTTP 403) ; code de WinUAE
+<https://github.com/tonioni/WinUAE> (`drawing.cpp` : `decode_ham_pixel`,
+`setlasthamcolor`, EHB ; `blitter.cpp` : `blitter_dofast`, démarrage ;
+`custom.cpp` : `BLTSIZE`), lu le 2026-11-24 ; FS-UAE 3.0.3 utilise le même
+cœur d'émulation.
+
+Décisions :
+
+- `amiga-ocs/sw-ehb` : mode indexé de 64 entrées, règle de palette
+  `HalfBrite` (entrées 32–63 imposées) ; l'éditeur recalcule la
+  demi-teinte quand on modifie une entrée 0–31 ; le validateur refuse une
+  demi-teinte modifiée à la main (`palette.half-brite`).
+- `amiga-ocs/sw-ham6` : **couleur directe 12 bits** sous la contrainte
+  `HoldAndModify` ; la palette du sprite porte les 16 registres de base.
+  Le premier pixel opaque de chaque ligne, et celui qui suit un pixel
+  transparent, doit être une couleur de base : le pixel de gauche
+  appartient au décor, que la routine ne connaît pas ; la couleur de chaque
+  pixel du sprite est alors exacte quel que soit le décor. Le codage
+  choisit un registre de base quand la couleur en est un, sinon la seule
+  composante qui change (bleu si aucune). Réparation et conversion :
+  approximation gloutonne, ligne par ligne (couleur accessible la plus
+  proche).
+- **Limite matérielle documentée** : un pixel du décor de type
+  « modifier » situé juste à droite d'un segment opaque du sprite hérite des
+  deux autres composantes du dernier pixel du sprite et change de couleur.
+  Un décor dessiné en couleurs de base n'est pas affecté (c'est le cas du
+  programme d'exemple et de la vérification). Cette frange n'est pas
+  vérifiable par l'éditeur, qui ne connaît pas le décor.
+- Routine `amiga_blit_masked` : même interface que `amiga_draw_masked`,
+  données en mémoire Chip (le programme d'exemple les y recopie), DMA du
+  blitter actif et blitter réservé à l'appelant ; elle attend la fin du
+  dernier blit. Largeur 1 à 63 mots, hauteur 1 à 1024 lignes. Le programme
+  d'exemple exporté utilise désormais le blitter ; la routine 68000 reste
+  exportée.
+- Hypothèse non distinguable dans FS-UAE : la remise à zéro de l'ancienne
+  donnée A au départ d'un blit (modélisée par WinUAE). Elle n'a de toute
+  façon pas d'effet ici : après chaque blit de la routine, cette donnée
+  est le dernier mot du masque, forcé à 0 par `BLTALWM`.
 
 ### [oric-hires] Oric-1 / Atmos — sprites logiciels HIRES (jalon 4)
 
@@ -722,6 +782,7 @@ rapport : `target/verify/<cible>/`. Résultats du **2026-11-22** :
 | `vga-linear` + routine x86 (`vga-asm`) | DOSBox 0.74-3 (machine `svga_s3`, configuration et `HOME` jetables, rendu `surface`, `scaler=none`) | programme `.COM` (vasm `vasmx86_std`) lancé par `[autoexec]` : mode 13h, palette DAC personnalisée, fond, sprite 25×20 masqué en (0, 0), (131, 77), (295, 180) ; fenêtre de 320×200 capturée dans Xephyr | **0 pixel différent** (couleurs DAC ± 4) |
 | `thomson-linear` + routine 6809 (`thomson-asm`) | dcmoto 2026.01.14 sous wine (préfixe jetable), dans un serveur **Xephyr** dédié | cartouche MEMO5/MEMO7 (vasm `vasm6809_oldstyle`) : fond des deux banques, palette et mode TO8, sprite masqué en trois positions ; dcmoto piloté **à la souris seulement** (menus Paramètres, Supports amovibles, Démarrage à froid) ; capture de l'écran Xephyr | **0 pixel différent** sur MO5, TO7/70, TO8 attributs, bitmap 4 et bitmap 16, TO9 attributs (jalon 5) ; **TO7 8 couleurs non vérifié** (démarrage par touche du menu) ; TO9 bitmap 4/16 : échec, modes non exposés |
 | `amiga-planar` + `amiga_draw_masked` (`amiga-asm`), modes OCS 320×256 32 et 16 couleurs, 640×256 16 couleurs, AGA 320×256 256 couleurs | FS-UAE 3.0.3 (A500 + Kickstart 1.3 ; A1200 + Kickstart 40.063) | bloc d'amorçage qui lit le programme d'exemple (assemblé avec `-Fbin`) sur la disquette et l'appelle ; fond, deux repères, sprite 48×20 en trois positions (deux qui se chevauchent, décalages variés) ; haute résolution capturée à l'échelle 2 × 4 ; `.iff` relu par `ilbmtoppm` | **0 pixel différent** dans les quatre modes |
+| `amiga-planar` + `amiga_draw_masked` **et** `amiga_blit_masked` (`amiga-asm`), modes OCS EHB et HAM6 en plus des quatre précédents (2026-11-24) | FS-UAE 3.0.3 (A500 + Kickstart 1.3 ; A1200 + Kickstart 40.063) | même programme, dessin au 68000 ou au blitter (données recopiées en mémoire Chip) ; EHB : 64 couleurs de test toutes distinctes, sprite sur les index 0–61 ; HAM6 : sprite en couleur directe (registres de base après chaque pixel transparent, puis rouge, vert, bleu modifiés), fond et repères en registres de base ; comparaison RVB ± 4 ; `.bob` décodé (opérations HAM6 comprises) ; `.iff` relu par `ilbmtoppm` (HAM : comparaison des quartets forts, car `ilbmtoppm` ne remplace que les 4 bits forts de la composante 8 bits) | **0 pixel différent** dans les six modes avec les deux routines (voir le rapport `target/verify/amiga-sw/`) |
 | `amiga-sprite` (simple et attaché) | FS-UAE 3.0.3 (A500, Kickstart 1.3, sans mémoire lente) | bloc d'amorçage ADF (vasm 68000) : `AllocMem` Chip, liste Copper, 1 bitplan avec deux repères (mesure de l'échelle), structures en (0, 0) **telles qu'exportées** et avec mots de contrôle réécrits en (37, 21) et (250, 200) (bits H0, HSTART[8], VSTOP[8]) ; capture X11 | **0 pixel différent** sur 320×256 dans les deux modes |
 
 Ces exports ont le statut « validé par émulateur ». Aucun n'est encore
@@ -924,7 +985,9 @@ autres modes du TO8 restent prévus.
 ### Amiga OCS/ECS/AGA — confiance haute
 
 Les sprites AGA (16/32/64 pixels, palette 24 bits) sont implémentés depuis
-le jalon 4 (voir [amiga-aga]) ; bitplans AGA, HAM8 et SPRES restent prévus.
+le jalon 4 (voir [amiga-aga]), les bitplans OCS et AGA au jalon 5 (voir
+[amiga-planar]), EHB, HAM6 et la routine blitter le 2026-11-24 (voir
+[amiga-ham-ehb]) ; HAM8, écrans entrelacés et SPRES restent prévus.
 
 > Sprites matériels implémentés au jalon 2 (voir les sections détaillées
 > plus haut) ; les autres modes restent prévus.

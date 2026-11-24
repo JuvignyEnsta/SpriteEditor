@@ -305,6 +305,9 @@ pub fn validate_palette(mode: &ModeProfile, palette: &Palette, index: usize) -> 
         rule,
     } = mode.color
     else {
+        if let Some(ham) = mode.ham() {
+            out.extend(validate_ham_base(mode, ham, palette, loc));
+        }
         return out;
     };
     if palette.len() > max_entries {
@@ -407,6 +410,33 @@ pub fn validate_palette(mode: &ModeProfile, palette: &Palette, index: usize) -> 
                 ));
             }
         }
+        PaletteRule::HalfBrite => {
+            let bad = palette.entries.iter().enumerate().skip(32).find(|&(e, c)| {
+                palette
+                    .entries
+                    .get(e - 32)
+                    .is_none_or(|b| c.0 != crate::profiles::amiga::half_brite(b.0))
+            });
+            if let Some((e, &c)) = bad {
+                let base = palette.entries[e - 32];
+                out.push(diag(
+                    Severity::Error,
+                    "palette.half-brite",
+                    format!(
+                        "l'entrée {e} ({}) n'est pas la demi-teinte de l'entrée {} ({} → {}) : en Extra Half-Brite, Denise calcule les index 32–63 en divisant par deux chaque composante des registres 0–31, sans registre propre",
+                        physical.describe(c),
+                        e - 32,
+                        physical.describe(base),
+                        physical.describe(HwColor(crate::profiles::amiga::half_brite(base.0)))
+                    ),
+                    Some("modifier l'entrée de base (0–31) : l'éditeur recalcule sa demi-teinte ; ou rétablir la palette par défaut"),
+                    Location {
+                        palette_entry: Some(e),
+                        ..loc
+                    },
+                ));
+            }
+        }
         PaletteRule::Free => {}
     }
     if let Transparency::Index(t) = mode.transparency
@@ -419,6 +449,62 @@ pub fn validate_palette(mode: &ModeProfile, palette: &Palette, index: usize) -> 
             None,
             loc,
         ));
+    }
+    out
+}
+
+/// Registres de base d'un mode Hold-And-Modify : au plus
+/// [`HamMode::base_entries`](crate::ham::HamMode::base_entries) entrées, toutes
+/// représentables en 12 bits ; une palette vide ne laisse aucune couleur
+/// accessible en début de ligne.
+fn validate_ham_base(
+    mode: &ModeProfile,
+    ham: crate::ham::HamMode,
+    palette: &Palette,
+    loc: Location,
+) -> Vec<Diagnostic> {
+    let mut out = Vec::new();
+    let physical = mode.color.physical();
+    if palette.len() > ham.base_entries() {
+        out.push(diag(
+            Severity::Error,
+            "palette.ham-base",
+            format!(
+                "{} registres de base pour {} en {} (COLOR00–{:02})",
+                palette.len(),
+                ham.base_entries(),
+                ham.label(),
+                ham.base_entries() - 1
+            ),
+            Some("supprimer des entrées de la palette"),
+            loc,
+        ));
+    }
+    if palette.is_empty() {
+        out.push(diag(
+            Severity::Error,
+            "palette.ham-base",
+            format!(
+                "aucun registre de base : en {}, le premier pixel opaque de chaque segment doit être une couleur de base",
+                ham.label()
+            ),
+            Some("rétablir la palette par défaut du mode"),
+            loc,
+        ));
+    }
+    for (e, &c) in palette.entries.iter().enumerate() {
+        if !physical.contains(c) {
+            out.push(diag(
+                Severity::Error,
+                "palette.not-physical",
+                format!("le code couleur {} n'existe pas sur cette machine", c.0),
+                Some("choisir une couleur de la palette physique"),
+                Location {
+                    palette_entry: Some(e),
+                    ..loc
+                },
+            ));
+        }
     }
     out
 }
@@ -638,6 +724,12 @@ pub enum BlockProblem {
     PartialMask,
     /// Couleurs d'un groupe YJK sans chrominance commune.
     YjkColors,
+    /// Pixels Hold-And-Modify inaccessibles sur une ligne (ni couleur de
+    /// base, ni une seule composante changée par rapport au pixel de gauche).
+    HamUnreachable {
+        /// Nombre de pixels fautifs sur la ligne.
+        pixels: u32,
+    },
 }
 
 /// Violation d'une contrainte de bloc.
@@ -727,6 +819,13 @@ impl BlockIssue {
                 ),
                 "quantifier le groupe en YJK (réparation assistée)",
             ),
+            BlockProblem::HamUnreachable { pixels } => (
+                format!(
+                    "ligne {} : {pixels} pixel(s) Hold-And-Modify inaccessibles à partir de x = {} (ni couleur de base, ni une seule composante R, V ou B changée par rapport au pixel de gauche ; après un pixel transparent ou en début de ligne, seule une couleur de base est permise)",
+                    self.rect.y, self.rect.x
+                ),
+                "choisir une couleur de base ou ne changer qu'une composante à la fois ; réparation assistée : approximation HAM gloutonne",
+            ),
         };
         diag(
             Severity::Error,
@@ -791,7 +890,9 @@ pub fn block_issues(
         Constraint::YjkGroups => Size::new(4, 1),
         Constraint::UniformBlockMask { block } => block,
         Constraint::SpectrumAttributes => Size::new(8, 8),
-        Constraint::ColorsPerSpriteLine { .. } => Size::new(frame.size().width, 1),
+        Constraint::ColorsPerSpriteLine { .. } | Constraint::HoldAndModify(_) => {
+            Size::new(frame.size().width, 1)
+        }
     };
     let size = frame.size();
     let mut out = Vec::new();
@@ -809,6 +910,10 @@ pub fn block_issues(
                 }
             }
             let usage: Vec<(Px, usize)> = usage.into_iter().collect();
+            if let Constraint::HoldAndModify(ham) = constraint {
+                out.extend(ham_row_issue(ham, ctx, frame, transparency, rect, usage));
+                continue;
+            }
             let codes = distinct_codes(ctx, &usage);
             match constraint {
                 Constraint::ColorsPerBlock { max, .. } => {
@@ -876,6 +981,8 @@ pub fn block_issues(
                         }
                     }
                 }
+                // Traitée avant le match (ham_row_issue).
+                Constraint::HoldAndModify(_) => {}
                 Constraint::BrightHalves { .. } => {
                     // Index distincts (la moitié de la CLUT dépend de l'index).
                     let halves: Vec<Px> = usage.iter().map(|&(i, _)| i / 8).collect();
@@ -923,6 +1030,45 @@ pub fn block_issues(
         }
     }
     out
+}
+
+/// Ligne `rect` d'une frame Hold-And-Modify : pixels inaccessibles
+/// (voir [`crate::ham::encode_row`]), regroupés en un seul problème couvrant
+/// le premier et le dernier pixel fautif.
+fn ham_row_issue(
+    ham: crate::ham::HamMode,
+    ctx: &ColorContext,
+    frame: &Frame,
+    transparency: Transparency,
+    rect: Rect,
+    usage: Vec<(Px, usize)>,
+) -> Option<BlockIssue> {
+    let base: Vec<u16> = ctx
+        .base
+        .iter()
+        .take(ham.base_entries())
+        .map(|c| c.0 as u16)
+        .collect();
+    let row: Vec<Option<u16>> = rect
+        .points()
+        .map(|p| {
+            frame
+                .is_opaque(p, transparency)
+                .then(|| frame.pixels.get(p))
+                .flatten()
+                .map(|v| crate::ham::code_of(sprite_core::Rgba8::from_u32(v)))
+        })
+        .collect();
+    let bad = crate::ham::encode_row(&row, &base).err()?;
+    let (first, last) = (*bad.first()?, *bad.last()?);
+    Some(BlockIssue {
+        code: "ham.unreachable",
+        rect: Rect::new(rect.x + first as i32, rect.y, (last - first + 1) as u32, 1),
+        problem: BlockProblem::HamUnreachable {
+            pixels: bad.len() as u32,
+        },
+        usage,
+    })
 }
 
 #[cfg(test)]
@@ -1423,6 +1569,93 @@ mod tests {
         assert_eq!(
             loc.describe(Some(&p)),
             "sprite « sprite1 », animation « défaut », frame 3, zone (8, 0)–(15, 7)"
+        );
+    }
+
+    fn amiga_project(mode_id: &str) -> Project {
+        let (_, mode) = find_mode("amiga-ocs", mode_id).unwrap();
+        Project::new(
+            "t",
+            "amiga-ocs",
+            mode_id,
+            default_palette(mode),
+            Size::new(16, 2),
+            crate::model::default_fill(mode),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn half_brite_palette_rule() {
+        let mut p = amiga_project("sw-ehb");
+        assert_eq!(p.palettes[0].len(), 64);
+        assert!(!validate_project(&p).has_errors());
+        // Pixel d'index 63 (demi-teinte) : permis.
+        p.frame_mut(SpriteRef::new(0, 0).anim(0).frame(0))
+            .unwrap()
+            .paint(Point::new(0, 0), Ink::Color(63), Transparency::Mask);
+        assert!(!validate_project(&p).has_errors());
+        // Demi-teinte modifiée à la main : refusée, entrée localisée.
+        p.palettes[0].entries[40] = HwColor(0xFFF);
+        let r = validate_project(&p);
+        let d = r
+            .diagnostics
+            .iter()
+            .find(|d| d.code == "palette.half-brite")
+            .expect("palette.half-brite");
+        assert_eq!(d.location.palette_entry, Some(40));
+        assert_eq!(crate::profiles::amiga::half_brite(0xFFF), 0x777);
+        assert_eq!(crate::profiles::amiga::half_brite(0xE45), 0x722);
+    }
+
+    #[test]
+    fn ham6_rule_positive_and_negative() {
+        use crate::ham::rgba_of;
+        let mut p = amiga_project("sw-ham6");
+        assert!(
+            !validate_project(&p).has_errors(),
+            "sprite noir = registre 0"
+        );
+        let fr = SpriteRef::new(0, 0).anim(0).frame(0);
+        let ink = |c: u16| Ink::Color(rgba_of(c).to_u32());
+        {
+            let f = p.frame_mut(fr).unwrap();
+            // Ligne 0 : noir, bleu → $00F, rouge → $80F, vert → $8AF.
+            f.paint(Point::new(1, 0), ink(0x00F), Transparency::Mask);
+            f.paint(Point::new(2, 0), ink(0x80F), Transparency::Mask);
+            f.paint(Point::new(3, 0), ink(0x8AF), Transparency::Mask);
+        }
+        assert!(!validate_project(&p).has_errors());
+        {
+            let f = p.frame_mut(fr).unwrap();
+            // Deux composantes à la fois, puis « modifier » après un trou.
+            f.paint(Point::new(4, 0), ink(0x1BF), Transparency::Mask);
+            f.paint(Point::new(6, 1), Ink::Erase, Transparency::Mask);
+            f.paint(Point::new(7, 1), ink(0x00A), Transparency::Mask);
+        }
+        let r = validate_project(&p);
+        let ham: Vec<_> = r
+            .diagnostics
+            .iter()
+            .filter(|d| d.code == "ham.unreachable")
+            .collect();
+        assert_eq!(ham.len(), 2, "{ham:?}");
+        assert_eq!(ham[0].location.region, Some(Rect::new(4, 0, 1, 1)));
+        assert_eq!(ham[1].location.region, Some(Rect::new(7, 1, 1, 1)));
+        // Réparation assistée : plus aucune erreur HAM.
+        let (_, mode) = find_mode("amiga-ocs", "sw-ham6").unwrap();
+        let ctx = ColorContext::for_sprite(mode, &p, &p.sheets[0].sprites[0]);
+        let out = crate::repair::repair_frame(mode, &ctx, p.frame(fr).unwrap()).unwrap();
+        assert!(out.actions.iter().any(|a| a.contains("HAM6")));
+        *p.frame_mut(fr).unwrap() = out.frame;
+        assert!(!validate_project(&p).has_errors());
+        // Plus de 16 registres de base : refusé.
+        p.palettes[0].entries.push(HwColor(0x123));
+        assert!(
+            validate_project(&p)
+                .diagnostics
+                .iter()
+                .any(|d| d.code == "palette.ham-base")
         );
     }
 }

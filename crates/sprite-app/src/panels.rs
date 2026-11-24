@@ -12,6 +12,7 @@ use sprite_core::tools::fill::Connectivity;
 use sprite_core::{
     Animation, Edit, Frame, HwColor, Ink, LoopMode, PlayDirection, Rgba8, Sheet, Sprite, SpriteRef,
 };
+use sprite_hardware::ham::HamMode;
 use sprite_hardware::model::{ColorModel, PaletteRule, SlotRole, default_fill};
 use sprite_hardware::{Severity, find_mode};
 use sprite_render::{Image, render_frame};
@@ -527,6 +528,9 @@ impl EditorApp {
                     RichText::new("Les couleurs choisies sont arrondies à la profondeur du mode.")
                         .weak(),
                 );
+                if let Some(ham) = mode.ham() {
+                    self.ham_base_ui(ui, ham, &ctx.base);
+                }
             }
             ColorModel::Indexed {
                 physical,
@@ -550,6 +554,7 @@ impl EditorApp {
                         PaletteRule::Fixed(_) => "imposée par le matériel",
                         PaletteRule::Roles(_) => "registres matériels",
                         PaletteRule::NickFixBias => "libre (0–7) + bloc FIXBIAS (8–15)",
+                        PaletteRule::HalfBrite => "libre (0–31) + demi-teintes (32–63)",
                     },
                     shared_by
                 ));
@@ -603,11 +608,17 @@ impl EditorApp {
                         let resp = resp.on_hover_text(tip);
                         let shift = ui.input(|inp| inp.modifiers.shift);
                         let fixed = matches!(rule, PaletteRule::Fixed(_));
+                        let derived = rule == PaletteRule::HalfBrite && i >= 32;
                         if resp.clicked() {
                             if shift && fixed {
                                 self.notify(
                                     "Palette imposée par le matériel : entrée non modifiable.",
                                 );
+                            } else if shift && derived {
+                                self.notify(format!(
+                                    "Demi-teinte calculée par Denise : modifier l'entrée {}.",
+                                    i - 32
+                                ));
                             } else if shift {
                                 edit_entry = Some(i)
                             } else if role != Some(SlotRole::Transparent) {
@@ -679,6 +690,100 @@ impl EditorApp {
                 }
             }
         }
+    }
+
+    /// Registres de base d'un mode Hold-And-Modify : clic = encre, Maj+clic
+    /// = éditer le registre, boutons pour en ajouter ou retirer.
+    fn ham_base_ui(&mut self, ui: &mut egui::Ui, ham: HamMode, base: &[HwColor]) {
+        let pal_idx = self.doc.sprite().map_or(0, |s| s.palette);
+        ui.separator();
+        ui.label(format!(
+            "Registres de base {} : {}/{} (palette {})",
+            ham.label(),
+            base.len(),
+            ham.base_entries(),
+            pal_idx + 1
+        ));
+        ui.label(
+            RichText::new(
+                "Une couleur de base est permise partout ; ailleurs, une seule composante peut changer par rapport au pixel de gauche. Maj+clic : éditer le registre.",
+            )
+            .weak(),
+        );
+        let mut edit_entry = None;
+        ui.horizontal_wrapped(|ui| {
+            for (i, code) in base.iter().enumerate() {
+                let c = sprite_hardware::ham::rgba_of(code.0 as u16);
+                let (rect, resp) = ui.allocate_exact_size(Vec2::splat(26.0), Sense::click());
+                ui.painter()
+                    .rect_filled(rect, 0.0, Color32::from_rgb(c.r, c.g, c.b));
+                let selected = self.primary == Ink::Color(c.to_u32());
+                ui.painter().rect_stroke(
+                    rect,
+                    0.0,
+                    Stroke::new(
+                        if selected { 3.0 } else { 1.0 },
+                        if selected {
+                            Color32::from_rgb(230, 60, 40)
+                        } else {
+                            Color32::BLACK
+                        },
+                    ),
+                    StrokeKind::Inside,
+                );
+                let resp = resp.on_hover_text(format!("COLOR{i:02} — ${:03X}", code.0));
+                if resp.clicked() {
+                    if ui.input(|inp| inp.modifiers.shift) {
+                        edit_entry = Some(i);
+                    } else {
+                        self.primary = Ink::Color(c.to_u32());
+                    }
+                }
+                if resp.secondary_clicked() {
+                    self.secondary = Ink::Color(c.to_u32());
+                }
+            }
+        });
+        if let Some(index) = edit_entry {
+            self.dialog = Some(Dialog::PaletteEntry {
+                index,
+                per_sprite: false,
+                page: None,
+            });
+        }
+        ui.horizontal(|ui| {
+            let mut change: Option<bool> = None;
+            if ui
+                .add_enabled(base.len() < ham.base_entries(), egui::Button::new("+ registre"))
+                .clicked()
+            {
+                change = Some(true);
+            }
+            if ui
+                .add_enabled(base.len() > 1, egui::Button::new("− dernier"))
+                .on_hover_text("Les pixels qui utilisaient ce registre peuvent devenir inaccessibles (signalés)")
+                .clicked()
+            {
+                change = Some(false);
+            }
+            if let Some(add) = change
+                && let Some(before) = self.doc.project.palettes.get(pal_idx).cloned()
+            {
+                let mut after = before.clone();
+                if add {
+                    after.entries.push(HwColor(0xFFF));
+                } else {
+                    after.entries.pop();
+                }
+                if let Err(e) = self.doc.execute(Edit::Palette {
+                    palette: pal_idx,
+                    before,
+                    after,
+                }) {
+                    self.notify(e);
+                }
+            }
+        });
     }
 
     fn tool_settings_ui(&mut self, ui: &mut egui::Ui) {

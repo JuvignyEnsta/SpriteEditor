@@ -18,9 +18,13 @@
 //!   chrominance commune d'erreur minimale (`yjk::best`) ;
 //! - bloc à masque partiel (`UniformBlockMask`, champs 8×1 du DAI) → bloc
 //!   rendu opaque si au moins la moitié de ses pixels le sont (couleur du
-//!   pixel opaque le plus proche), sinon effacé.
+//!   pixel opaque le plus proche), sinon effacé ;
+//! - pixels Hold-And-Modify inaccessibles (`HoldAndModify`) → approximation
+//!   gloutonne de chaque ligne fautive (`ham::approximate_row`) : couleur
+//!   accessible la plus proche (registre de base ou une composante changée).
 
 use crate::context::{ColorContext, snap_direct};
+use crate::ham::{HamMode, approximate_row, code_of, rgba_of};
 use crate::model::{ColorModel, Constraint, ModeProfile};
 use crate::profiles::spectrum;
 use crate::validate::block_issues;
@@ -112,6 +116,10 @@ pub fn repair_frame(
             actions.push(repair_yjk(&mut out, &issues, mode));
             continue;
         }
+        if let Constraint::HoldAndModify(ham) = c {
+            actions.push(repair_ham(&mut out, &issues, ctx, mode, ham));
+            continue;
+        }
         if let Constraint::UniformBlockMask { .. } = c {
             actions.push(repair_uniform_mask(&mut out, &issues, mode));
             continue;
@@ -145,6 +153,56 @@ pub fn repair_frame(
         changed,
         actions,
     })
+}
+
+/// Approxime en Hold-And-Modify les lignes signalées : chaque ligne fautive
+/// est recalculée entièrement (le choix d'un pixel conditionne les suivants).
+fn repair_ham(
+    frame: &mut Frame,
+    issues: &[crate::validate::BlockIssue],
+    ctx: &ColorContext,
+    mode: &ModeProfile,
+    ham: HamMode,
+) -> String {
+    let base: Vec<u16> = ctx
+        .base
+        .iter()
+        .take(ham.base_entries())
+        .map(|c| c.0 as u16)
+        .collect();
+    let width = frame.size().width as i32;
+    let mut changed = 0;
+    for issue in issues {
+        let y = issue.rect.y;
+        let points: Vec<sprite_core::Point> =
+            (0..width).map(|x| sprite_core::Point::new(x, y)).collect();
+        let row: Vec<Option<u16>> = points
+            .iter()
+            .map(|&p| {
+                frame
+                    .is_opaque(p, mode.transparency)
+                    .then(|| frame.pixels.get(p))
+                    .flatten()
+                    .map(|v| code_of(Rgba8::from_u32(v)))
+            })
+            .collect();
+        for (&p, (old, new)) in points
+            .iter()
+            .zip(row.iter().zip(approximate_row(&row, &base)))
+        {
+            if let (Some(o), Some(n)) = (old, new)
+                && *o != n
+            {
+                frame.pixels.set(p, rgba_of(n).to_u32());
+                changed += 1;
+            }
+        }
+    }
+    format!(
+        "{} ligne(s) approximée(s) en {} ({changed} pixel(s) recolorés vers la couleur accessible la plus proche)",
+        issues.len(),
+        ham.label()
+    )
 }
 
 /// Masque uniforme par bloc : un bloc dont au moins la moitié des pixels
@@ -299,8 +357,9 @@ fn choose_kept(c: Constraint, ctx: &ColorContext, usage: &[(Px, usize)]) -> Vec<
         }
         Constraint::SpectrumAttributes | Constraint::BrightHalves { .. } => 2,
         Constraint::YjkGroups => 4,
-        // Traitée à part (repair_uniform_mask) : aucune couleur à retirer.
-        Constraint::UniformBlockMask { .. } => usize::MAX,
+        // Traitées à part (repair_uniform_mask, repair_ham) : aucune
+        // couleur à retirer.
+        Constraint::UniformBlockMask { .. } | Constraint::HoldAndModify(_) => usize::MAX,
     };
     let mut candidates: Vec<(HwColor, usize, Px)> = by_code
         .into_iter()

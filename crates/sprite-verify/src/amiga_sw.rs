@@ -12,8 +12,19 @@
 //! l'échelle et l'origine sont déduites des repères, puis chaque pixel de
 //! l'écran (320 ou 640 × 256) est comparé au modèle.
 //!
-//! Contrôles complémentaires : décodage inverse du `.bob` et lecture du
-//! fichier `.iff` par `ilbmtoppm` (Netpbm), décodeur indépendant.
+//! Chaque mode est vérifié avec les deux routines : `amiga_draw_masked`
+//! (68000) et `amiga_blit_masked` (blitter, données recopiées en mémoire
+//! Chip). Les modes à 6 bitplans couvrent l'**Extra Half-Brite** (palette de
+//! test dont les 64 couleurs, demi-teintes comprises, sont distinctes ;
+//! sprite utilisant les 62 premiers index) et le **HAM6** (sprite en
+//! couleur directe : couleurs de base après chaque pixel transparent, puis
+//! modifications du rouge, du vert et du bleu). L'écran capturé est comparé
+//! en RVB (± 4 par composante) au modèle : couleur des registres, de leurs
+//! demi-teintes (`(code >> 1) & $777`) ou couleur HAM attendue.
+//!
+//! Contrôles complémentaires : décodage inverse du `.bob` (et des
+//! opérations HAM6) et lecture du fichier `.iff` par `ilbmtoppm` (Netpbm),
+//! décodeur indépendant qui gère `CAMG` EHB et HAM.
 
 use crate::amiga::{bootblock_checksum, find_fsuae, find_kickstart, find_vasm};
 use crate::capture::{capture_window, close_windows};
@@ -21,11 +32,12 @@ use crate::{Outcome, work_dir};
 use sprite_core::{HwColor, Ink, Point, Project, Rgba8, Size, SpriteRef, Transparency};
 use sprite_formats::asm::{AmigaExample, amiga_example};
 use sprite_formats::export::{ExportScope, run_export};
-use sprite_formats::native::amiga_planar::decode_frame;
+use sprite_formats::native::amiga_planar::{decode_frame, decode_ham6};
 use sprite_formats::png_io::decode_png;
 use sprite_hardware::find_mode;
-use sprite_hardware::model::{ColorModel, default_palette};
-use sprite_hardware::profiles::amiga::{is_hires, planes};
+use sprite_hardware::ham::{code_of, rgba_of};
+use sprite_hardware::model::default_palette;
+use sprite_hardware::profiles::amiga::{half_brite, is_hires, palette_registers, planes};
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::thread::sleep;
@@ -36,25 +48,31 @@ const SIZE: Size = Size::new(48, 20);
 struct Case {
     machine: &'static str,
     mode: &'static str,
+    /// Routine au blitter (sinon 68000).
+    blitter: bool,
 }
 
-const CASES: [Case; 4] = [
+const fn case(machine: &'static str, mode: &'static str, blitter: bool) -> Case {
     Case {
-        machine: "amiga-ocs",
-        mode: "sw-lores32",
-    },
-    Case {
-        machine: "amiga-ocs",
-        mode: "sw-lores16",
-    },
-    Case {
-        machine: "amiga-ocs",
-        mode: "sw-hires16",
-    },
-    Case {
-        machine: "amiga-aga",
-        mode: "sw-lores256",
-    },
+        machine,
+        mode,
+        blitter,
+    }
+}
+
+const CASES: [Case; 12] = [
+    case("amiga-ocs", "sw-lores32", false),
+    case("amiga-ocs", "sw-lores16", false),
+    case("amiga-ocs", "sw-hires16", false),
+    case("amiga-aga", "sw-lores256", false),
+    case("amiga-ocs", "sw-ehb", false),
+    case("amiga-ocs", "sw-ham6", false),
+    case("amiga-ocs", "sw-lores32", true),
+    case("amiga-ocs", "sw-lores16", true),
+    case("amiga-ocs", "sw-hires16", true),
+    case("amiga-aga", "sw-lores256", true),
+    case("amiga-ocs", "sw-ehb", true),
+    case("amiga-ocs", "sw-ham6", true),
 ];
 
 /// Palette de test : couleurs toutes distinctes.
@@ -75,22 +93,88 @@ fn test_palette(aga: bool, n: usize) -> Vec<HwColor> {
     out
 }
 
-/// Projet de test : 48×20, index 0 … n−3 (n−2 = fond, n−1 = repères).
+/// Palette EHB de test : 32 registres puis leurs demi-teintes, les 64
+/// couleurs étant toutes distinctes (le repère, index 63, est unique).
+fn ehb_palette() -> Vec<HwColor> {
+    let mut base: Vec<u32> = Vec::new();
+    let mut k = 0u32;
+    while base.len() < 32 {
+        let c = (k * 0x3A7 + 0x125) & 0xFFF;
+        let all: Vec<u32> = base.iter().flat_map(|&b| [b, half_brite(b)]).collect();
+        if c != half_brite(c) && !all.contains(&c) && !all.contains(&half_brite(c)) {
+            base.push(c);
+        }
+        k += 1;
+    }
+    let halves: Vec<u32> = base.iter().map(|&c| half_brite(c)).collect();
+    base.into_iter().chain(halves).map(HwColor).collect()
+}
+
+/// Index du fond et des repères d'un mode (registres de base en HAM6).
+fn fill_and_mark(mode: &str) -> Result<(usize, usize), String> {
+    if mode == "sw-ham6" {
+        return Ok((14, 15));
+    }
+    let n = 1usize << planes(mode).ok_or("mode logiciel attendu")?;
+    Ok((n - 2, n - 1))
+}
+
+/// Projet de test : 48×20. Modes indexés : index 0 … n−3 (n−2 = fond,
+/// n−1 = repères). HAM6 : registres de base 0–13 après chaque pixel
+/// transparent et une fois sur quatre, sinon une composante modifiée
+/// (rouge, vert, bleu tour à tour) ; registre 14 = fond, 15 = repères
+/// (jamais produit par le sprite).
 pub fn test_project(machine: &str, mode_id: &str) -> Result<Project, String> {
     let (_, mode) = find_mode(machine, mode_id).ok_or("profil absent")?;
-    let n = 1usize << planes(mode_id).ok_or("mode logiciel attendu")?;
     let mut pal = default_palette(mode);
-    pal.entries = test_palette(machine == "amiga-aga", n);
-    let mut p = Project::new("verif-amiga-sw", machine, mode_id, pal, SIZE, 0)
+    let ham = mode.ham().is_some();
+    pal.entries = if ham {
+        test_palette(false, 16)
+    } else if mode_id == "sw-ehb" {
+        ehb_palette()
+    } else {
+        test_palette(
+            machine == "amiga-aga",
+            1usize << planes(mode_id).ok_or("mode logiciel attendu")?,
+        )
+    };
+    let codes: Vec<u16> = pal.entries.iter().map(|c| c.0 as u16).collect();
+    let fill_value = sprite_hardware::model::default_fill(mode);
+    let mut p = Project::new("verif-amiga-sw", machine, mode_id, pal, SIZE, fill_value)
         .map_err(|e| e.to_string())?;
     let f = p
         .frame_mut(SpriteRef::new(0, 0).anim(0).frame(0))
         .map_err(|e| e.to_string())?;
-    for pt in SIZE.rect().points() {
-        let v = ((pt.x * 7 + pt.y * 3) as usize % (n - 2)) as u32;
-        f.paint(pt, Ink::Color(v), Transparency::Mask);
-        if (pt.x * 2 + pt.y) % 5 == 0 {
-            f.paint(pt, Ink::Erase, Transparency::Mask);
+    let (fill, _) = fill_and_mark(mode_id)?;
+    for y in 0..SIZE.height as i32 {
+        let mut prev: Option<u16> = None;
+        for x in 0..SIZE.width as i32 {
+            let pt = Point::new(x, y);
+            if (x * 2 + y) % 5 == 0 {
+                f.paint(pt, Ink::Erase, Transparency::Mask);
+                prev = None;
+                continue;
+            }
+            if !ham {
+                let v = ((x * 7 + y * 3) as usize % fill) as u32;
+                f.paint(pt, Ink::Color(v), Transparency::Mask);
+                continue;
+            }
+            let base = codes[(x * 7 + y * 3) as usize % 14];
+            let code = match prev {
+                Some(c) if (x + y) % 4 != 0 => {
+                    let v = ((x * 5 + y * 3) & 15) as u16;
+                    let m = match (x + y) % 3 {
+                        0 => c & 0x0FF | v << 8,
+                        1 => c & 0xF0F | v << 4,
+                        _ => c & 0xFF0 | v,
+                    };
+                    if m == codes[15] { base } else { m }
+                }
+                _ => base,
+            };
+            prev = Some(code);
+            f.paint(pt, Ink::Color(rgba_of(code).to_u32()), Transparency::Mask);
         }
     }
     Ok(p)
@@ -178,21 +262,32 @@ fn run_case(
     } else {
         find_kickstart().ok_or("Kickstart 1.3 introuvable (AMIGA_KICKSTART)")?
     };
-    let tag = case.mode;
+    let routine = if case.blitter { "blitter" } else { "68000" };
+    let tag = if case.blitter {
+        format!("{}-blit", case.mode)
+    } else {
+        case.mode.to_owned()
+    };
+    let tag = tag.as_str();
     let np = planes(case.mode).ok_or("mode")?;
     let hires = is_hires(case.mode);
-    let n = 1usize << np;
-    let (fill, mark) = (n - 2, n - 1);
+    let (fill, mark) = fill_and_mark(case.mode)?;
     let width: u32 = if hires { 640 } else { 320 };
     let project = test_project(case.machine, case.mode)?;
     let (_, mode) = find_mode(case.machine, case.mode).ok_or("profil absent")?;
-    let ColorModel::Indexed { physical, .. } = mode.color else {
-        return Err("mode indexé attendu".into());
-    };
+    let ham = mode.ham().is_some();
+    let physical = mode.color.physical();
+    // Couleur affichée de chaque entrée de palette (registres, demi-teintes
+    // EHB, registres de base HAM).
     let rgb: Vec<Rgba8> = project.palettes[0]
         .entries
         .iter()
         .map(|c| physical.to_rgba(*c).unwrap_or(Rgba8::BLACK))
+        .collect();
+    let base: Vec<u16> = project.palettes[0]
+        .entries
+        .iter()
+        .map(|c| c.0 as u16)
         .collect();
     let files =
         run_export(&project, "amiga-planar", &ExportScope::Project).map_err(|e| e.to_string())?;
@@ -207,19 +302,37 @@ fn run_case(
     let frame = project
         .frame(SpriteRef::new(0, 0).anim(0).frame(0))
         .map_err(|e| e.to_string())?;
-    let drawing: Vec<Option<u32>> = SIZE
+    // Couleur attendue de chaque pixel du sprite (`None` = transparent).
+    let drawing: Vec<Option<Rgba8>> = SIZE
         .rect()
         .points()
         .map(|p| {
-            frame
-                .is_opaque(p, Transparency::Mask)
-                .then(|| frame.pixels.get(p).unwrap_or(0))
+            frame.is_opaque(p, Transparency::Mask).then(|| {
+                let v = frame.pixels.get(p).unwrap_or(0);
+                if ham {
+                    rgba_of(code_of(Rgba8::from_u32(v)))
+                } else {
+                    rgb.get(v as usize).copied().unwrap_or(Rgba8::BLACK)
+                }
+            })
         })
         .collect();
-    let decoded = decode_frame(&bob, SIZE.width, SIZE.height, np).map_err(|e| e.to_string())?;
+    let values = decode_frame(&bob, SIZE.width, SIZE.height, np).map_err(|e| e.to_string())?;
+    let decoded: Vec<Option<Rgba8>> = if ham {
+        decode_ham6(&values, SIZE.width, &base)
+            .map_err(|e| e.to_string())?
+            .into_iter()
+            .map(|c| c.map(rgba_of))
+            .collect()
+    } else {
+        values
+            .iter()
+            .map(|v| v.map(|i| rgb.get(i as usize).copied().unwrap_or(Rgba8::BLACK)))
+            .collect()
+    };
     let data_diff = decoded.iter().zip(&drawing).filter(|(a, b)| a != b).count();
 
-    // Décodeur indépendant : ilbmtoppm.
+    // Décodeur indépendant : ilbmtoppm (gère CAMG EHB et HAM).
     let iff_check = if crate::has("ilbmtoppm") {
         std::fs::write(dir.join(format!("{tag}.iff")), &iff).map_err(|e| e.to_string())?;
         let out = Command::new("ilbmtoppm")
@@ -233,9 +346,20 @@ fn run_case(
                     .iter()
                     .enumerate()
                     .filter(|(i, d)| {
-                        d.is_some_and(|v| {
-                            let c = rgb[v as usize];
-                            px.get(i * 3..i * 3 + 3) != Some(&[c.r, c.g, c.b][..])
+                        d.is_some_and(|c| {
+                            px.get(i * 3..i * 3 + 3).is_none_or(|g| {
+                                let got = Rgba8::rgb(g[0], g[1], g[2]);
+                                if ham {
+                                    // ilbmtoppm ne remplace que les 4 bits forts
+                                    // de la composante 8 bits (il garde les 4
+                                    // bits faibles du pixel précédent) : on
+                                    // compare la valeur 12 bits du matériel.
+                                    (got.r >> 4, got.g >> 4, got.b >> 4)
+                                        != (c.r >> 4, c.g >> 4, c.b >> 4)
+                                } else {
+                                    !close(got, c)
+                                }
+                            })
                         })
                     })
                     .count();
@@ -257,6 +381,9 @@ fn run_case(
         data: &format!("{tag}.bob"),
         palette: &format!("{tag}.pal"),
         planes: np as u8,
+        registers: palette_registers(case.mode).ok_or("mode")? as u16,
+        ham,
+        blitter: case.blitter,
         words: (SIZE.width / 16) as u16,
         height: SIZE.height as u16,
         hires,
@@ -376,17 +503,17 @@ fn run_case(
     let ox = f64::from(minx) - f64::from(m0.0) * sx;
     let oy = f64::from(miny) - f64::from(m0.1) * sy;
 
-    // Écran attendu (index).
-    let mut screen = vec![fill as u32; (width * 256) as usize];
+    // Écran attendu (couleurs).
+    let mut screen = vec![rgb[fill]; (width * 256) as usize];
     for &(x, y) in &marks {
-        screen[(u32::from(y) * width + u32::from(x)) as usize] = mark as u32;
+        screen[(u32::from(y) * width + u32::from(x)) as usize] = rgb[mark];
     }
     for &(x0, y0) in &positions {
         for (i, d) in drawing.iter().enumerate() {
-            if let Some(v) = d {
+            if let Some(c) = d {
                 let p = Point::new(i as i32 % SIZE.width as i32, i as i32 / SIZE.width as i32);
                 let (x, y) = (u32::from(x0) + p.x as u32, u32::from(y0) + p.y as u32);
-                screen[(y * width + x) as usize] = *v;
+                screen[(y * width + x) as usize] = *c;
             }
         }
     }
@@ -395,24 +522,32 @@ fn run_case(
         for x in 0..width {
             let px = (ox + (f64::from(x) + 0.5) * sx) as u32;
             let py = (oy + (f64::from(y) + 0.5) * sy) as u32;
-            let got = img
-                .get(px, py)
-                .map(|c| (0..n).min_by_key(|&i| rgb[i].distance2(c)).unwrap_or(0));
-            let w = screen[(y * width + x) as usize] as usize;
-            if got.map(|g| rgb[g]) != Some(rgb[w]) {
+            let got = img.get(px, py);
+            let want = screen[(y * width + x) as usize];
+            if !got.is_some_and(|g| close(g, want)) {
                 mismatches += 1;
-                first.get_or_insert((x, y, w, got));
+                first.get_or_insert((x, y, want, got));
             }
         }
     }
     let mut details = vec![
         format!(
-            "{} / {} : {np} bitplans, sprite 48×20 en {positions:?}, fond index {fill}, repères index {mark}",
+            "{} / {} (routine {routine}) : {np} bitplans, sprite 48×20 en {positions:?}, fond index {fill}, repères index {mark}",
             case.machine, case.mode
         ),
-        format!("  contrôle dessin ↔ décodage du .bob : {data_diff} écart(s)"),
+        format!(
+            "  contrôle dessin ↔ décodage du .bob{} : {data_diff} écart(s)",
+            if ham { " (opérations HAM6)" } else { "" }
+        ),
         match iff_check {
-            Some(d) => format!("  contrôle dessin ↔ .iff lu par ilbmtoppm : {d} écart(s)"),
+            Some(d) => format!(
+                "  contrôle dessin ↔ .iff lu par ilbmtoppm{} : {d} écart(s)",
+                if ham {
+                    " (quartets forts, 12 bits)"
+                } else {
+                    ""
+                }
+            ),
             None => "  ilbmtoppm absent : .iff non relu".into(),
         },
         format!(
@@ -430,6 +565,11 @@ fn run_case(
     Ok((ok, details))
 }
 
+/// Couleurs égales à ± 4 par composante (arrondis de l'émulateur).
+fn close(a: Rgba8, b: Rgba8) -> bool {
+    a.r.abs_diff(b.r) <= 4 && a.g.abs_diff(b.g) <= 4 && a.b.abs_diff(b.b) <= 4
+}
+
 /// Exécute la vérification des modes logiciels Amiga.
 pub fn run() -> Result<Outcome, String> {
     let fsuae =
@@ -442,11 +582,18 @@ pub fn run() -> Result<Outcome, String> {
     }
     let dir = work_dir("amiga-sw")?;
     let only = std::env::var("AMIGA_SW_MODE").ok();
+    // AMIGA_SW_ROUTINE = blitter ou 68000 : une seule des deux routines.
+    let routine = std::env::var("AMIGA_SW_ROUTINE").ok();
     let mut ok = true;
     let mut details = Vec::new();
     for case in CASES
         .iter()
         .filter(|c| only.as_deref().is_none_or(|m| m == c.mode))
+        .filter(|c| {
+            routine
+                .as_deref()
+                .is_none_or(|r| (r == "blitter") == c.blitter)
+        })
     {
         match run_case(&dir, &fsuae, &vasm, case) {
             Ok((good, d)) => {
@@ -455,7 +602,12 @@ pub fn run() -> Result<Outcome, String> {
             }
             Err(e) => {
                 ok = false;
-                details.push(format!("{} / {} : erreur : {e}", case.machine, case.mode));
+                details.push(format!(
+                    "{} / {} (routine {}) : erreur : {e}",
+                    case.machine,
+                    case.mode,
+                    if case.blitter { "blitter" } else { "68000" }
+                ));
             }
         }
     }

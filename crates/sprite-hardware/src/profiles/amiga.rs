@@ -15,8 +15,19 @@
 //! Non géré pour l'instant : réutilisation verticale d'un canal, mode
 //! superhires ECS.
 //!
+//! Modes logiciels (bitplans, référence `amiga-planar`) : 320×256 en 16 ou
+//! 32 couleurs, 640×256 en 16 couleurs, et les deux modes à 6 bitplans de
+//! la basse résolution (référence `amiga-ham-ehb`) :
+//!
+//! - **Extra Half-Brite** (`sw-ehb`) : index 0–31 = registres
+//!   `COLOR00…31`, index `32 + n` = registre `n` à demi-intensité
+//!   ([`half_brite`]) ;
+//! - **HAM6** (`sw-ham6`) : couleur directe 12 bits sous la contrainte
+//!   Hold-And-Modify ([`crate::ham`]), 16 registres de base.
+//!
 //! Code matériel des couleurs : `r << 8 | g << 4 | b` (registres COLORxx).
 
+use crate::ham::HamMode;
 use crate::model::*;
 use sprite_core::{Size, Transparency};
 
@@ -147,7 +158,62 @@ pub const MODES: &[ModeProfile] = &[
         true,
         LORES16_DEFAULT,
     ),
+    ModeProfile {
+        id: "sw-ehb",
+        name: "Logiciel, Extra Half-Brite (320×256, 6 bitplans, 32 couleurs + 32 demi-teintes)",
+        color: ColorModel::Indexed {
+            physical: RGB12,
+            max_entries: 64,
+            rule: PaletteRule::HalfBrite,
+        },
+        default_palette: &EHB_DEFAULT,
+        notes: "6 bitplans sans HAM : index 0–31 = registres COLOR00…31 (libres), index 32–63 = demi-teinte \
+                du registre n − 32 ((code >> 1) & $777), calculée par Denise. Disposition des données comme \
+                les autres modes logiciels (plans puis masque par ligne, ordre du BODY ILBM). ECS : bit \
+                KILLEHB (BPLCON2, bit 9) laissé à 0. Ratio de pixel approché.",
+        references: &["amiga-planar", "amiga-ham-ehb"],
+        ..sw_mode("sw-ehb", "", RGB12, 64, false, &EHB_DEFAULT)
+    },
+    ModeProfile {
+        id: "sw-ham6",
+        name: "Logiciel, Hold-And-Modify HAM6 (320×256, 6 bitplans, 4096 couleurs)",
+        color: ColorModel::Direct {
+            r_bits: 4,
+            g_bits: 4,
+            b_bits: 4,
+            alpha: false,
+        },
+        constraints: &[Constraint::HoldAndModify(HamMode::Ham6)],
+        notes: "Couleur directe 12 bits : chaque pixel est un des 16 registres de base (palette du sprite) ou \
+                la couleur du pixel de gauche avec une seule composante (R, V ou B) changée. Le premier pixel \
+                opaque de chaque ligne et celui qui suit un pixel transparent doivent être des couleurs de \
+                base (le décor à gauche est inconnu). Un pixel « modifier » du décor juste à droite du sprite \
+                change de couleur : dessiner le décor en couleurs de base. Ratio de pixel approché.",
+        references: &["amiga-planar", "amiga-ham-ehb"],
+        ..sw_mode("sw-ham6", "", RGB12, 16, false, LORES16_DEFAULT)
+    },
 ];
+
+/// Couleur de demi-teinte Extra Half-Brite d'un code 12 bits : chaque
+/// composante est divisée par deux (décalage à droite), comme le fait
+/// Denise pour les index 32–63 (WinUAE : `(color_regs_ecs[pix - 32] >> 1)
+/// & 0x777`).
+pub const fn half_brite(code: u32) -> u32 {
+    (code >> 1) & 0x777
+}
+
+/// Palette EHB par défaut : les 32 couleurs de [`LORES32_DEFAULT`] puis
+/// leurs demi-teintes.
+const EHB_DEFAULT: [u32; 64] = {
+    let mut out = [0u32; 64];
+    let mut i = 0;
+    while i < 32 {
+        out[i] = LORES32_DEFAULT[i];
+        out[i + 32] = half_brite(LORES32_DEFAULT[i]);
+        i += 1;
+    }
+    out
+};
 
 const RGB12: PhysicalPalette = PhysicalPalette::Rgb {
     r_bits: 4,
@@ -219,8 +285,21 @@ pub fn planes(mode: &str) -> Option<u32> {
     match mode {
         "sw-lores32" => Some(5),
         "sw-lores16" | "sw-hires16" => Some(4),
+        "sw-ehb" | "sw-ham6" => Some(6),
         "sw-lores256" => Some(8),
         _ => None,
+    }
+}
+
+/// Nombre de registres de couleur `COLORxx` à charger pour un mode logiciel
+/// Amiga : 2^plans, sauf en EHB (32 registres, les demi-teintes n'en ont
+/// pas) et en HAM6 (16 registres de base). Écrire 64 registres déborderait
+/// de `COLOR31` (`$DFF1BE`) sur les registres suivants.
+pub fn palette_registers(mode: &str) -> Option<usize> {
+    match mode {
+        "sw-ehb" => Some(32),
+        "sw-ham6" => Some(16),
+        _ => planes(mode).map(|p| 1usize << p),
     }
 }
 

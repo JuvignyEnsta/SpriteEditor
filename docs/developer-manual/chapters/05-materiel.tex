@@ -61,10 +61,17 @@ par une référence listée dans \fichier{docs/hardware/verification.md}
     (une entrée par rôle \code{SlotRole::\{Transparent, Shared, PerSprite\}},
     ex. sprites matériels C64/MSX) ou, depuis le jalon~5,
     \code{NickFixBias} (Enterprise en 16~couleurs : entrées 0 à~7 libres,
-    entrées 8 à~15 liées en un bloc FIXBIAS, section~\ref{sec:mat-enterprise}) ;
+    entrées 8 à~15 liées en un bloc FIXBIAS, section~\ref{sec:mat-enterprise})
+    et \code{HalfBrite} (Amiga Extra Half-Brite : entrées 0 à~31 libres,
+    entrée $32 + n$ imposée, demi-teinte de l'entrée~$n$,
+    section~\ref{sec:mat-amiga-ehb}) ;
   \item[\code{ColorModel::Direct \{r\_bits, g\_bits, b\_bits, alpha\}}] les
     pixels sont des \code{0xRRGGBBAA} dont chaque composante doit être
-    représentable sur le nombre de bits indiqué.
+    représentable sur le nombre de bits indiqué. Une contrainte peut
+    restreindre les couleurs accessibles (\code{YjkGroups},
+    \code{HoldAndModify}) ; la palette logique du sprite ne sert alors
+    qu'aux registres de base du HAM (\code{ColorContext::base},
+    section~\ref{sec:mat-amiga-ham}).
 \end{description}
 
 \code{PhysicalPalette} est soit \code{Fixed(\&[PaletteColor])} (liste finie :
@@ -78,8 +85,9 @@ proche). Les valeurs RGB des palettes fixes sont des approximations documentées
 CPC) ; elles n'ont aucun effet sur les exports.
 
 Le jalon~5 n'a ajouté ni type de palette physique ni modèle de couleur, et
-une seule règle de palette, \code{PaletteRule::NickFixBias} (Enterprise,
-ADR-034) : les autres machines se décrivent avec les variantes existantes.
+deux règles de palette, \code{PaletteRule::NickFixBias} (Enterprise,
+ADR-034) et \code{PaletteRule::HalfBrite} (Amiga EHB, ADR-036) : les
+autres machines se décrivent avec les variantes existantes.
 \code{PhysicalPalette::Rgb} sert avec 6~bits par composante (DAC du VGA et
 Videl du Falcon, code \code{r <{}< 12 | g <{}< 6 | b}, 262\,144 couleurs),
 4~bits (VIDC1 de l'Archimedes et modes en bitplans de l'Amiga OCS,
@@ -98,7 +106,10 @@ MSX2+, qui n'est \emph{pas} libre puisque la contrainte
 \code{Constraint::YjkGroups} limite les couleurs de chaque groupe de
 4~pixels (ADR-029, section~\ref{sec:mat-msx2plus}) ; s'y ajoutent les
 couleurs 3-3-2 de SCREEN~8 du MSX2 (ADR-033) et du mode 256~couleurs de
-l'Enterprise (ADR-034), dont l'octet d'écran \emph{est} la couleur.
+l'Enterprise (ADR-034), dont l'octet d'écran \emph{est} la couleur, et la
+couleur 4-4-4 du HAM6 de l'Amiga, contrainte par
+\code{Constraint::HoldAndModify} (ADR-036,
+section~\ref{sec:mat-amiga-ham}).
 
 \subsection{Taille, contraintes et limites}
 
@@ -150,6 +161,16 @@ l'Enterprise (ADR-034), dont l'octet d'écran \emph{est} la couleur.
     (section~\ref{sec:mat-dai}). C'est la règle de masque de
     \code{YjkGroups} séparée de sa règle de couleurs, avec un bloc
     paramétrable ;
+  \item \code{Constraint::HoldAndModify(HamMode)} (jalon~5, ADR-036) :
+    Hold-And-Modify de l'Amiga, dans un mode en couleur directe
+    (\code{amiga-ocs/sw-ham6}, \code{HamMode::Ham6}). La couleur de chaque
+    pixel opaque est soit un \textbf{registre de base} (palette du sprite,
+    \code{ColorContext::base}), soit celle de son voisin de gauche dont
+    \textbf{une seule composante} est remplacée ; le premier pixel opaque
+    de chaque ligne et le premier qui suit un pixel transparent doivent
+    être des couleurs de base (code \code{ham.unreachable},
+    section~\ref{sec:mat-amiga-ham}). Comme \code{ColorsPerSpriteLine},
+    c'est une règle \emph{du sprite}, évaluée ligne par ligne ;
   \item \code{Constraint::ColorsPerSpriteLine \{max\}} (jalon~2, ADR-015) : au
     plus \code{max} couleurs matérielles distinctes parmi les pixels opaques de
     \emph{chaque ligne du sprite} (MSX2 mode~2 : \code{max = 1}). C'est une
@@ -181,7 +202,11 @@ l'Enterprise (ADR-034), dont l'octet d'écran \emph{est} la couleur.
 contrainte de blocs de l'écran (\code{SpectrumAttributes} : 8×8 ;
 \code{ColorsPerBlock}, \code{BrightHalves} et \code{UniformBlockMask} :
 \code{block} ; \code{YjkGroups} : 4×1) et \code{screen\_constraint()} la
-première contrainte qui n'est pas \code{ColorsPerSpriteLine}. Les
+première contrainte qui n'est ni \code{ColorsPerSpriteLine} ni
+\code{HoldAndModify} : la règle HAM porte sur le voisin de gauche de chaque
+pixel, à l'intérieur du sprite, et ne produit ni grille de blocs ni clash
+de scène ; \code{ModeProfile::ham() -> Option<HamMode>} renvoie la
+variante HAM du mode, s'il en a une. Les autres
 contraintes du jalon~5 sont donc traitées comme des contraintes \emph{de
 l'écran} : grille et damier de l'éditeur, avertissement
 \code{scene.unaligned} et clash composite des scènes (voir toutefois la
@@ -336,6 +361,7 @@ par le validateur avec \code{project.unknown-mode} (test
     sont des sprites \emph{logiciels} (\code{SpriteKind::Software},
     \code{limits: None}).}
   \label{tab:modes-j5}
+  \renewcommand{\arraystretch}{0.97}
   \begin{tabularx}{\linewidth}{@{}llllX@{}}
     \toprule
     Machine / mode & Couleur & Transp. & Taille & Contraintes, remarques \\
@@ -354,6 +380,8 @@ par le validateur avec \code{project.unknown-mode} (test
     \code{amiga-ocs/sw-lores32} & 32 \code{Free} / 4096 & \code{Mask} & \code{Aligned} 16, 320×256 & 5 bitplans ; grille 16×8 \\
     \code{amiga-ocs/sw-lores16} & 16 \code{Free} / 4096 & \code{Mask} & \code{Aligned} 16, 320×256 & 4 bitplans \\
     \code{amiga-ocs/sw-hires16} & 16 \code{Free} / 4096 & \code{Mask} & \code{Aligned} 16, 640×256 & 4 bitplans ; pixel 1:2 \\
+    \code{amiga-ocs/sw-ehb} & 64 \code{HalfBrite} / 4096 & \code{Mask} & \code{Aligned} 16, 320×256 & 6 bitplans ; 32--63 = demi-teintes \\
+    \code{amiga-ocs/sw-ham6} & direct 4-4-4 & \code{Mask} & \code{Aligned} 16, 320×256 & 6 bitplans ; \code{HoldAndModify}, 16 registres \\
     \code{aga/sw-lores256} & 256 \code{Free} / $2^{24}$ & \code{Mask} & \code{Aligned} 16, 320×256 & 8 bitplans \\
     \code{cpc-plus/sw-mode0} & 16 \code{Free} / 4096 & \code{Mask} & \code{Aligned} 2, 160×200 & pixel 2:1 ; grille 2×8 ; octets du CPC, encres de l'ASIC \\
     \code{cpc-plus/sw-mode1} & 4 \code{Free} / 4096 & \code{Mask} & \code{Aligned} 4, 320×200 & grille 4×8 ; idem \\
@@ -691,8 +719,10 @@ attachées ; registre = banque × 16 + paire × 4 + index (simple) ou
 banque × 16 + index (attaché), soit 17--31 avec la valeur par défaut
 \hex{\$0011}, que supposent la note du mode et le manifeste. La résolution
 des sprites (SPRES de \code{BPLCON3}) est supposée à \texttt{00}
-(140~ns, pixel basse résolution) ; SSCAN2, SPRES $\neq$ \texttt{00}, les
-bitplans AGA et HAM8 restent dans \code{planned::AMIGA\_AGA}.
+(140~ns, pixel basse résolution) ; SSCAN2, SPRES $\neq$ \texttt{00}, HAM8
+et la haute résolution en 8~bitplans restent dans
+\code{planned::AMIGA\_AGA} (les bitplans AGA en basse résolution sont
+éditables depuis le jalon~5, section~\ref{sec:mat-amiga-sw}).
 
 \paragraph{Désaccords de sources.} Les documents de démoscène (\enquote{AGA
 by Randy of Comax}, Howtocode AGA) ont été consultés mais contredits sur
@@ -748,17 +778,21 @@ l'Enterprise 64/128 puis le DAI, étaient jusque-là des familles prévues ;
 il n'en reste plus aucune) et des modes à cinq machines
 existantes (SAM Coupé, Amiga OCS/ECS et AGA, CPC Plus, MSX2), tous en sprites
 \emph{logiciels} masqués
-(tableau~\ref{tab:modes-j5}). Quatre règles seulement n'étaient pas
-exprimables avec les types existants. Trois ont reçu une variante de
+(tableau~\ref{tab:modes-j5}). Six règles seulement n'étaient pas
+exprimables avec les types existants. Quatre ont reçu une variante de
 \code{Constraint} : la moitié de CLUT des attributs du SAM Coupé
 (\code{BrightHalves}, ADR-027), les groupes YJK du V9958
 (\code{YjkGroups}, ADR-029), ce dernier accompagné du module
-\code{sprite\_hardware::yjk}, et le masque par champ entier du DAI en
+\code{sprite\_hardware::yjk}, le masque par champ entier du DAI en
 16~couleurs (\code{UniformBlockMask \{block\}}, générique, ADR-035,
-section~\ref{sec:mat-dai}). La quatrième, le bloc FIXBIAS des couleurs
-8 à~15 de l'Enterprise en 16~couleurs, porte sur la palette et non sur
-des blocs de pixels : elle a reçu une variante de \code{PaletteRule},
-\code{NickFixBias} (ADR-034, section~\ref{sec:mat-enterprise}). Tout le reste (DAC 18~bits, couleur vraie,
+section~\ref{sec:mat-dai}) et le Hold-And-Modify de l'Amiga
+(\code{HoldAndModify(HamMode)}, ADR-036, accompagné du module
+\code{sprite\_hardware::ham}, section~\ref{sec:mat-amiga-ham}). Deux
+portent sur la palette et non sur des pixels et ont reçu une variante de
+\code{PaletteRule} : le bloc FIXBIAS des couleurs 8 à~15 de l'Enterprise
+en 16~couleurs (\code{NickFixBias}, ADR-034,
+section~\ref{sec:mat-enterprise}) et les demi-teintes de l'Extra
+Half-Brite (\code{HalfBrite}, ADR-036, section~\ref{sec:mat-amiga-ehb}). Tout le reste (DAC 18~bits, couleur vraie,
 palette fixe calculée, bitplans) se décrit avec les variantes existantes de
 \code{PhysicalPalette} et \code{ColorModel}. Deux machines \emph{réutilisent}
 les modes d'une autre : le TO9 (premier mode du TO8) et le MSX turbo~R (modes
@@ -778,10 +812,11 @@ leurs liens avec \crate{sprite-formats}.
   \caption[Éléments publics du jalon~5 (modèle et profils)]{Éléments publics
     ajoutés au jalon~5 dans le modèle et le moteur de profils
     (\fichier{model.rs}, \fichier{validate.rs}, \fichier{repair.rs},
-    \fichier{yjk.rs}, \fichier{catalog.rs},
+    \fichier{yjk.rs}, \fichier{ham.rs}, \fichier{catalog.rs},
     \fichier{profiles/\{vga, thomson, atari, sam, archimedes, msx2plus, amiga, cpcplus, msx2, enterprise, dai\}.rs})
     et leurs liens avec \crate{sprite-formats} (\fichier{native/msx2plus.rs},
-    \fichier{native/enterprise.rs}, \fichier{native/dai.rs}, \fichier{export.rs}).}
+    \fichier{native/enterprise.rs}, \fichier{native/dai.rs},
+    \fichier{native/amiga\_planar.rs}, \fichier{export.rs}).}
   \label{fig:jalon5-classes}
 \end{figure}
 
@@ -1187,10 +1222,26 @@ La position reste libre au pixel près : la routine 68000 décale les données
 d'où l'absence d'un 32 couleurs 640~pixels ; l'AGA obtient 8~plans par le
 bit BPU3 de \code{BPLCON0}.
 
-Deux fonctions publiques servent aux exporteurs : \code{planes(mode) ->
+Le 24~novembre 2026, deux modes à 6~bitplans de la basse résolution OCS/ECS
+s'y sont ajoutés (référence \code{[amiga-ham-ehb]}
+\cite{amiga-hrm,winuae}, ADR-036) : \code{amiga-ocs/sw-ehb}
+(Extra Half-Brite, section~\ref{sec:mat-amiga-ehb}) et
+\code{amiga-ocs/sw-ham6} (Hold-And-Modify, section~\ref{sec:mat-amiga-ham}).
+Ils sont construits par \code{..sw\_mode(\dots)} (même écran 320×256,
+masque, largeur multiple de 16, grille 16×8) dont ils remplacent le modèle
+de couleur, les contraintes, les notes et les références
+(\code{["amiga-planar", "amiga-ham-ehb"]}).
+
+Quatre fonctions publiques servent aux exporteurs : \code{planes(mode) ->
 Option<u32>} (5 pour \code{sw-lores32}, 4 pour \code{sw-lores16} et
-\code{sw-hires16}, 8 pour \code{sw-lores256}, \code{None} pour les modes de
-sprites) et \code{is\_hires(mode) -> bool} (préfixe \code{sw-hires}). Les
+\code{sw-hires16}, 6 pour \code{sw-ehb} et \code{sw-ham6}, 8 pour
+\code{sw-lores256}, \code{None} pour les modes de sprites),
+\code{is\_hires(mode) -> bool} (préfixe \code{sw-hires}),
+\code{palette\_registers(mode) -> Option<usize>} (nombre de registres
+\code{COLORxx} à charger : $2^{\mathit{plans}}$, sauf 32 en EHB et 16 en
+HAM6, car écrire 64~registres déborderait de \code{COLOR31},
+\hex{\$DFF1BE}, sur les registres suivants) et la \code{const fn}
+\code{half\_brite(code: u32) -> u32} (\code{(code >{}> 1) \& 0x777}). Les
 palettes par défaut sont \code{LORES32\_DEFAULT} (16 couleurs proches de
 celles du Workbench et des jeux, puis des gris), \code{LORES16\_DEFAULT} =
 \code{LORES32\_DEFAULT.split\_at(16).0} et, pour l'AGA,
@@ -1203,10 +1254,240 @@ vérification des extraits : entrée~17 = \hex{000033}, 231 = \hex{FFFFFF},
 Les données exportées suivent l'ordre du \code{BODY} d'un fichier ILBM avec
 masque (par ligne : plans puis masque), ce qui permet un vrai fichier IFF
 par frame relu par un décodeur indépendant (ADR-030,
-section~\ref{sec:exp-amiga-sw}). EHB, HAM6/HAM8, écrans entrelacés, modes à
-1--3~plans, routine blitter et 640~pixels en 256 couleurs restent dans
-\code{planned::AMIGA\_OCS} et \code{planned::AMIGA\_AGA} ; vérification dans
-FS-UAE (A500 et A1200) : section~\ref{sec:verif-amiga-sw}.
+section~\ref{sec:exp-amiga-sw}). Écrans entrelacés, modes à 1--3~plans et
+superhires de l'ECS restent dans \code{planned::AMIGA\_OCS} (entrée unique
+\enquote{Entrelacé, 2 et 8 couleurs, superhires}), HAM8 et 640~pixels en
+256 couleurs dans \code{planned::AMIGA\_AGA} ; vérification dans FS-UAE
+(A500 et A1200), avec la routine 68000 et la routine au blitter :
+section~\ref{sec:verif-amiga-sw}.
+
+\subsubsection{Extra Half-Brite : règle \code{PaletteRule::HalfBrite}}
+\label{sec:mat-amiga-ehb}
+
+\paragraph{Matériel.} Avec 6~bitplans en basse résolution, sans HAM
+(\code{BPLCON0} = \hex{\$6200}) et, sur ECS, le bit \code{KILLEHB} de
+\code{BPLCON2} (bit~9) laissé à~0, Denise affiche les index 0 à~31 avec les
+registres \code{COLOR00…31} et l'index $32 + n$ avec le registre~$n$ à
+demi-intensité : \code{(COLORn >{}> 1) \& \$777}, chaque composante de
+4~bits étant divisée par deux (décalage à droite). Ces 32 couleurs n'ont
+\textbf{pas de registre propre} (HRM \cite{amiga-hrm} ; WinUAE
+\cite{winuae}, \fichier{drawing.cpp} :
+\code{p\_xcolors[(color\_regs\_ecs[pix - 32] >{}> 1) \& 0x777]} ; vérifié dans
+FS-UAE).
+
+\paragraph{Modèle.} \code{sw-ehb} est un mode \emph{indexé} :
+\code{ColorModel::Indexed \{physical: RGB12, max\_entries: 64, rule:
+PaletteRule::HalfBrite\}}, palette par défaut \code{EHB\_DEFAULT}, calculée
+par \code{const fn} (les 32 couleurs de \code{LORES32\_DEFAULT} puis leurs
+demi-teintes). Les entrées 32 à~63 sont des entrées de palette
+\textbf{imposées} : l'entrée $32 + n$ doit valoir \code{half\_brite} de
+l'entrée~$n$. Les pixels restent des index ordinaires, si bien que tous les
+outils indexés (remplissage, filtres, quantification, réparation)
+fonctionnent sans changement (ADR-036). C'est la même démarche que
+\code{NickFixBias} (section~\ref{sec:mat-enterprise}) : une règle qui porte
+sur la \emph{palette} et non sur des pixels, vérifiée par
+\code{validate\_palette} et jamais par \code{block\_issues} ; mais là où
+FIXBIAS lie huit entrées à un registre commun, chaque demi-teinte EHB se
+déduit d'une seule entrée de base.
+
+\paragraph{Validation.} \code{validate\_palette} cherche la première entrée
+$e \ge 32$ dont l'entrée $e - 32$ n'existe pas ou dont le code diffère de
+\code{half\_brite(entries[e - 32])} ; elle produit alors l'erreur
+\code{palette.half-brite} (tableau~\ref{tab:diag-codes}), localisée sur
+l'entrée~$e$ (\code{Location::palette\_entry = Some(e)}), avec le message
+\enquote{\texttt{l'entrée e (\dots) n'est pas la demi-teinte de l'entrée
+e − 32 (\dots{} → \dots) : en Extra Half-Brite, Denise calcule les index
+32–63 en divisant par deux chaque composante des registres 0–31, sans
+registre propre}} et la suggestion \enquote{\texttt{modifier l'entrée de
+base (0–31) : l'éditeur recalcule sa demi-teinte ; ou rétablir la palette
+par défaut}}. Une palette de 32~entrées au plus n'a rien à vérifier. Le test
+\code{half\_brite\_palette\_rule} (\fichier{validate.rs}) vérifie la palette
+par défaut (64~entrées, aucune erreur), un pixel d'index~63 (permis),
+l'entrée~40 remplacée par \hex{\$FFF} (\code{palette.half-brite} localisé
+sur l'entrée~40) et les valeurs \code{half\_brite(0xFFF) = 0x777},
+\code{half\_brite(0xE45) = 0x722} ; le test du catalogue
+\code{default\_palettes\_are\_consistent\_with\_modes} a reçu un bras
+\code{HalfBrite} (64~entrées, demi-teintes exactes).
+
+\paragraph{Interface, conversion, import.} Le panneau de palette
+(\fichier{panels.rs}) affiche la règle \enquote{libre (0–31) +
+demi-teintes (32–63)} et refuse Maj+clic sur une entrée $\ge 32$
+(\enquote{\texttt{Demi-teinte calculée par Denise : modifier l'entrée
+n.}}) ; le dialogue d'édition d'une entrée $i < 32$
+(\code{palette\_entry\_body}, \fichier{dialogs.rs}) annonce que l'entrée
+$i + 32$ suit et applique les deux changements en \textbf{une seule}
+\code{Edit::Palette}, donc une seule étape d'annulation.
+\code{quantize::half\_brite\_palette(physical, colors)} choisit les
+32~registres comme une palette libre (\code{free\_palette}), complète par
+du noir puis ajoute les 32~demi-teintes ; la conversion
+(\code{build\_palette}, perte \enquote{\texttt{N couleurs réduites à
+32 registres (+ 32 demi-teintes)}}) et l'import avec
+\code{PaletteStrategy::Rebuild} s'en servent (les couleurs sombres ne sont
+pas recherchées parmi les demi-teintes : choix simple et déterministe).
+Test \code{gradient\_to\_ehb\_has\_half\_brite\_palette}
+(\fichier{convert.rs}) : un dégradé de 32×16~couleurs converti vers
+\code{sw-ehb} donne 64~entrées cohérentes et aucune erreur. Libellé de la
+matrice de support : \enquote{dont 32 libres + 32 demi-teintes (EHB)}.
+
+\subsubsection{Hold-And-Modify : couleur directe contrainte (HAM6)}
+\label{sec:mat-amiga-ham}
+
+\paragraph{Matériel.} Avec 6~bitplans en basse résolution et le bit~11
+\code{HOMOD} de \code{BPLCON0} (\hex{\$6A00}), la valeur de 6~bits d'un
+pixel se lit \texttt{cc nnnn}, \texttt{cc} étant les bits des plans~6
+et~5 (bits 5 et~4 de la valeur) : \texttt{00} = registre
+\code{COLOR00…15} d'index \texttt{nnnn} ; \texttt{01}, \texttt{10},
+\texttt{11} = couleur du pixel de gauche dont le \textbf{bleu}, le
+\textbf{rouge} ou le \textbf{vert} est remplacé par \texttt{nnnn}. Au début
+de la fenêtre d'affichage, la couleur \enquote{de gauche} est
+\code{COLOR00} (HRM \cite{amiga-hrm} ; WinUAE \cite{winuae},
+\code{decode\_ham\_pixel} : \hex{0x10} bleu, \hex{0x20} rouge, \hex{0x30}
+vert ; \code{setlasthamcolor}).
+
+\paragraph{Modèle (ADR-036).} Un pixel HAM n'est pas un index : c'est une
+couleur 12~bits dont l'\emph{accessibilité} dépend du voisin de gauche. Le
+mode \code{sw-ham6} est donc en \textbf{couleur directe}
+(\code{ColorModel::Direct \{r\_bits: 4, g\_bits: 4, b\_bits: 4, alpha:
+false\}}) avec la contrainte
+\code{constraints: \&[Constraint::HoldAndModify(HamMode::Ham6)]} ; les
+16~registres de base sont la palette logique du sprite
+(\code{default\_palette: LORES16\_DEFAULT}), exposée par
+\code{ColorContext::base} (section~\ref{sec:colorcontext}). Le projet
+conserve la couleur \emph{voulue} de chaque pixel ; le codage en opérations
+HAM n'a lieu qu'à l'export. \textbf{Alternative écartée} : stocker les
+opérations de 6~bits dans les pixels. Chaque retouche serait devenue
+dépendante de toute la ligne à droite (modifier un pixel change la couleur
+des suivants) et les outils de dessin ordinaires auraient été inutilisables.
+\code{HamMode} (une seule variante, \code{Ham6}) prépare HAM8 (AGA) sans le
+promettre.
+
+\paragraph{Règle du segment.} Le pixel situé à gauche d'un sprite logiciel
+appartient au décor, que la routine d'affichage ne connaît pas. L'éditeur
+exige donc que le premier pixel opaque de chaque ligne, et le premier qui
+suit un pixel transparent, soit une \textbf{couleur de base} ; les pixels
+suivants du segment sont soit une couleur de base, soit la couleur du pixel
+précédent avec \textbf{au plus une composante} différente. La couleur de
+chaque pixel du sprite est alors exacte quel que soit le décor.
+
+\paragraph{Module \code{sprite\_hardware::ham}.} Les couleurs y sont des
+\textbf{codes 12~bits} \hex{\$RGB} (\code{u16}) :
+\code{HamMode::\{base\_entries() = 16, planes() = 6, label() = "HAM6"\}} ;
+\code{HamOp::\{Base(u8), Blue(u8), Red(u8), Green(u8)\}} avec
+\code{value() -> u8} (\texttt{cc nnnn} : \code{Base(n)} = $n$,
+\code{Blue(v)} = \hex{0x10 | v}, \code{Red(v)} = \hex{0x20 | v},
+\code{Green(v)} = \hex{0x30 | v}), \code{from\_value(u8)} (inverse) et
+\code{apply(prev: Option<u16>, base: \&[u16]) -> Option<u16>} (\code{None}
+pour une modification sans couleur de gauche connue) ;
+\code{code\_of(Rgba8) -> u16} (composantes arrondies à 4~bits par
+\code{reduce\_level}) et \code{rgba\_of(u16) -> Rgba8}
+(\code{expand\_level}) ; \code{op\_for}, \code{encode\_row},
+\code{decode\_row} et \code{approximate\_row}, ci-dessous. Le codage est
+\textbf{déterministe} : registre de base d'abord (premier index égal), sinon
+la seule composante qui change, le bleu si aucune ne change.
+
+\begin{lstlisting}[language=Rust,caption={[Codage HAM d'un pixel]Choix de
+  l'opération HAM d'un pixel (\fichier{crates/sprite-hardware/src/ham.rs},
+  fonction \code{op\_for}).},label={lst:ham-op-for}]
+pub fn op_for(prev: Option<u16>, target: u16, base: &[u16]) -> Option<HamOp> {
+    if let Some(i) = base.iter().position(|&b| b == target) {
+        return Some(HamOp::Base(i as u8));
+    }
+    let p = prev?;
+    let diff = p ^ target;
+    let (r, g, b) = (target >> 8 & 15, target >> 4 & 15, target & 15);
+    match (diff & 0xF00 != 0, diff & 0x0F0 != 0, diff & 0x00F != 0) {
+        (false, false, _) => Some(HamOp::Blue(b as u8)),
+        (true, false, false) => Some(HamOp::Red(r as u8)),
+        (false, true, false) => Some(HamOp::Green(g as u8)),
+        _ => None,
+    }
+}
+\end{lstlisting}
+
+\code{encode\_row(row: \&[Option<u16>], base: \&[u16]) ->
+Result<Vec<Option<HamOp>{}>, Vec<usize>{}>} applique \code{op\_for} le long
+d'une ligne (\code{None} = pixel transparent, après lequel la couleur de
+gauche redevient inconnue) et renvoie en erreur les abscisses des pixels
+inaccessibles ; après un pixel fautif, la suite est jugée par rapport à la
+couleur \emph{voulue}, d'où une seule erreur par pixel fautif.
+\code{decode\_row(ops, base) -> Result<Vec<Option<u16>{}>, usize>} en est
+l'inverse (erreur : abscisse d'une modification sans voisin connu ou d'un
+registre absent). La figure~\ref{fig:ham6-encoding}
+(section~\ref{sec:exp-amiga-sw}) suit un exemple jusqu'aux octets exportés.
+
+\paragraph{Validation.} \code{block\_issues} traite
+\code{HoldAndModify} avec des \enquote{blocs} de la largeur de la frame et
+d'une ligne (comme \code{ColorsPerSpriteLine}) ; la fonction privée
+\code{ham\_row\_issue} construit la ligne des codes des pixels opaques,
+l'envoie à \code{encode\_row} et, en cas d'échec, produit \emph{un}
+\code{BlockIssue} par ligne : code \code{ham.unreachable},
+\code{BlockProblem::HamUnreachable \{pixels\}}, rectangle allant du premier
+au dernier pixel fautif, message \enquote{\texttt{ligne y : n pixel(s)
+Hold-And-Modify inaccessibles à partir de x = \dots{} (ni couleur de base,
+ni une seule composante R, V ou B changée par rapport au pixel de gauche ;
+après un pixel transparent ou en début de ligne, seule une couleur de base
+est permise)}}. Les registres de base sont contrôlés par la fonction privée
+\code{validate\_ham\_base}, appelée par \code{validate\_palette} pour un mode
+direct HAM : plus de 16~entrées ou palette vide → \code{palette.ham-base} ;
+code hors de la palette 12~bits → \code{palette.not-physical}. La
+quantification 4-4-4 reste vérifiée par \code{frame.quantization}. Test
+\code{ham6\_rule\_positive\_and\_negative} (\fichier{validate.rs}) : sprite
+noir (registre~0) conforme ; ligne~0 noir, \hex{\$00F}, \hex{\$80F},
+\hex{\$8AF} (bleu, rouge, vert modifiés) conforme ; \hex{\$1BF} en (4, 0)
+(deux composantes) et \hex{\$00A} en (7, 1) après un pixel effacé donnent
+deux \code{ham.unreachable} localisés sur \code{Rect::new(4, 0, 1, 1)} et
+\code{Rect::new(7, 1, 1, 1)} ; \code{repair\_frame} (action contenant
+\enquote{\texttt{HAM6}}) supprime toute erreur ; un dix-septième registre
+donne \code{palette.ham-base}.
+
+\paragraph{Approximation gloutonne.} \code{approximate\_row(row, base) ->
+Vec<Option<u16>{}>} donne à chaque pixel opaque, parmi les couleurs
+accessibles (les registres de base et, si le pixel précédent est connu, les
+trois couleurs obtenues en remplaçant une de ses composantes par celle de la
+cible), la plus proche de la couleur voulue au sens de
+\code{Rgba8::distance2} (pondération \enquote{redmean} du reste de
+l'éditeur). Le résultat est toujours accepté par \code{encode\_row} et un
+pixel déjà accessible ne change pas (il figure parmi les candidats à
+distance nulle) ; sans registre ni voisin connu, le pixel garde sa couleur
+et le validateur le signale. L'algorithme est \emph{glouton} : il ne
+cherche pas le meilleur choix pour toute la ligne (un choix conditionne les
+suivants). Il sert à trois endroits : \code{repair\_ham}
+(\fichier{repair.rs}, mode assisté), qui recalcule entièrement chaque ligne
+signalée, action \enquote{\texttt{n ligne(s) approximée(s) en HAM6 (m
+pixel(s) recolorés vers la couleur accessible la plus proche)}} ;
+\code{approximate\_ham} (\fichier{convert.rs}), appliquée à toutes les lignes
+d'une frame convertie vers un mode HAM, après l'arrondi 12~bits (les
+registres de base sont choisis par \code{free\_palette} parmi les couleurs
+du dessin) ; l'import PNG, qui applique \code{repair\_frame} à chaque frame
+importée en mode HAM et reporte ses actions dans les notes. Tests :
+\code{approximation\_is\_encodable\_and\_keeps\_valid\_rows}
+(\fichier{ham.rs}) et \code{gradient\_to\_ham6\_is\_compliant}
+(\fichier{convert.rs} : un dégradé de 32×16 converti en HAM6 donne
+16~registres, aucune erreur, la transparence conservée et plus de
+64~couleurs distinctes).
+
+\begin{attention}[Limite matérielle : la frange du décor]
+Un pixel du \textbf{décor} situé juste à droite d'un segment opaque du
+sprite, s'il est lui-même de type \enquote{modifier}, hérite des deux autres
+composantes du dernier pixel du sprite et change de couleur. Un décor
+dessiné en couleurs de base n'est pas affecté (c'est le cas du programme
+d'exemple et de la vérification). L'éditeur, qui ne connaît pas le décor,
+ne peut pas vérifier cette frange : elle est documentée dans la note du
+mode et dans \fichier{verification.md} (\code{[amiga-ham-ehb]}).
+\end{attention}
+
+\paragraph{Interface.} Le panneau de couleur d'un mode direct appelle, en
+HAM, \code{ham\_base\_ui} (\fichier{panels.rs}) : registres de base
+(infobulle \enquote{\texttt{COLORnn — \$RGB}}), clic = encre principale,
+clic droit = encre secondaire, Maj+clic = édition du registre
+(\code{Dialog::PaletteEntry}, qui lit \code{ColorContext::base}), boutons
+\enquote{+ registre} (ajoute \hex{\$FFF}, jusqu'à 16) et \enquote{− dernier}
+(au moins un registre ; les pixels qui l'utilisaient peuvent devenir
+inaccessibles, ce qui est signalé), chaque changement étant une
+\code{Edit::Palette} annulable. Tests du module : \code{op\_values\_match\_winuae\_decoding},
+\code{encode\_decode\_roundtrip}, \code{rejects\_unreachable\_pixels} et
+\code{approximation\_is\_encodable\_and\_keeps\_valid\_rows}
+(section~\ref{sec:tests-j5}).
 
 \subsection{Amstrad CPC Plus : modes logiciels 0, 1 et~2 (jalon~5)}
 \label{sec:mat-cpcplus-sw}
@@ -1773,6 +2054,11 @@ section~\ref{sec:verif-dai}.
     \code{INVALID\_COLOR} (magenta vif \code{\#FF00FF}) pour un code inconnu ;
   \item \code{paintable} : index utilisables pour peindre, c'est-à-dire tous
     sauf ceux de rôle \code{SlotRole::Transparent} ;
+  \item \code{base} (24~novembre 2026, ADR-036) : en mode direct, les
+    entrées de la palette du sprite, que seuls les modes Hold-And-Modify
+    utilisent (registres de base \code{COLOR00…15}, lus par le validateur,
+    la réparation, la conversion, les exporteurs et l'interface) ; vide en
+    mode indexé, où les codes sont dans \code{codes} ;
   \item \code{rgba(px)} : en mode direct, \code{Rgba8::from\_u32(px)} ; en mode
     indexé, \code{colors[px]} ou \code{INVALID\_COLOR} hors palette ;
   \item \code{quantize(c)} : valeur de pixel autorisée la plus proche ;
@@ -1847,6 +2133,8 @@ frame et par règle, avec le nombre de pixels et leur rectangle englobant.
   \code{palette.fixed} & erreur & palette imposée (\code{PaletteRule::Fixed}) modifiée \\
   \code{palette.roles} & erreur & nombre d'entrées différent du nombre de rôles \\
   \code{palette.fixbias} & erreur & \code{PaletteRule::NickFixBias} (Enterprise, 16~couleurs) : plus de 8~entrées dont les entrées 8 à~15 ne forment pas un bloc $8 \times \mathit{FIXBIAS} + n$ en octets Nick ; localisé sur l'entrée~8 (jalon~5) \\
+  \code{palette.half-brite} & erreur & \code{PaletteRule::HalfBrite} (Amiga EHB) : entrée $e \ge 32$ différente de \code{half\_brite} de l'entrée $e - 32$ ; localisé sur l'entrée~$e$ (jalon~5) \\
+  \code{palette.ham-base} & erreur & mode Hold-And-Modify : plus de 16~registres de base, ou aucun (jalon~5) \\
   \code{palette.transparent-index} & erreur & index transparent (\code{Transparency::Index}) absent de la palette \\
   \code{sprite.size} & erreur & \code{size\_rule.accepts(size)} faux \\
   \code{sprite.own-color-slot} & avertissement & couleur propre sur un index qui n'est pas \code{PerSprite}, ou mode sans registre individuel \\
@@ -1864,6 +2152,7 @@ frame et par règle, avec le nombre de pixels et leur rectangle englobant.
   \code{yjk.group.mask} & erreur & groupe YJK de 4×1~pixels partiellement transparent (\code{YjkGroups}, MSX2+ ; jalon~5) \\
   \code{yjk.group.colors} & erreur & couleurs d'un groupe YJK opaque sans chrominance commune (\code{yjk::solve} renvoie \code{None} ; jalon~5) \\
   \code{block.mask} & erreur & bloc partiellement transparent (\code{UniformBlockMask}, \code{BlockProblem::PartialMask} ; champs 8×1 du DAI en 16~couleurs ; jalon~5) \\
+  \code{ham.unreachable} & erreur & pixels d'une ligne inaccessibles en Hold-And-Modify : ni couleur de base, ni une seule composante changée par rapport au pixel de gauche, ou \enquote{modifier} en début de segment (\code{BlockProblem::HamUnreachable}, Amiga HAM6 ; un diagnostic par ligne ; jalon~5) \\
   \midrule
   \multicolumn{3}{@{}l}{\emph{Codes de scène} (\fichier{scene.rs}, \code{location.scene} renseigné)} \\
   \code{scene.missing-sprite} & erreur & aucun sprite ne porte l'identifiant du placement \\
@@ -1890,7 +2179,7 @@ est fusionné avec le noir (code 0) --- et compare au maximum. Pour le Spectrum,
 la luminosité est ensuite contrôlée sur les seules couleurs non noires
 (\code{code \& 7 != 0}).
 
-Les trois contraintes du jalon~5 suivent le même parcours mais une autre
+Les quatre contraintes du jalon~5 suivent le même parcours mais une autre
 règle de comptage :
 
 \begin{itemize}
@@ -1910,7 +2199,13 @@ règle de comptage :
     opaques du bloc : ni zéro ni tous → \code{block.mask}
     (\code{BlockProblem::PartialMask}) ; les couleurs relèvent d'une autre
     contrainte du même mode (\code{ColorsPerBlock} pour le DAI,
-    section~\ref{sec:mat-dai}).
+    section~\ref{sec:mat-dai}) ;
+  \item \code{HoldAndModify(ham)} prend des blocs d'une ligne de la largeur
+    de la frame et ne compte rien : \code{ham\_row\_issue} code la ligne par
+    \code{ham::encode\_row} avec les registres de \code{ColorContext::base}
+    (au plus \code{ham.base\_entries()}) et regroupe les pixels refusés en
+    un seul \code{ham.unreachable} (\code{BlockProblem::HamUnreachable
+    \{pixels\}}, section~\ref{sec:mat-amiga-ham}).
 \end{itemize}
 
 Comme pour les autres contraintes, une largeur de sprite non multiple du bloc
@@ -2182,16 +2477,21 @@ silencieusement. Réparations disponibles :
     recopie que des couleurs déjà présentes dans le champ, si bien que le
     résultat reste conforme aux deux contraintes (test
     \code{dai\_fields\_two\_colours\_and\_uniform\_mask} : un champ de
-    7~points opaques sur~8 est rendu opaque).
+    7~points opaques sur~8 est rendu opaque) ;
+  \item \code{HoldAndModify} (Amiga HAM6, jalon~5) → \code{repair\_ham} :
+    chaque ligne signalée est recalculée \emph{entièrement} par
+    \code{ham::approximate\_row} (le choix d'un pixel conditionne les
+    suivants), les pixels opaques prenant la couleur accessible la plus
+    proche ; action \enquote{\texttt{n ligne(s) approximée(s) en HAM6
+    (m pixel(s) recolorés vers la couleur accessible la plus proche)}}.
+    \code{choose\_kept} ne retire aucune couleur pour cette contrainte
+    (\code{usize::MAX}), comme pour \code{UniformBlockMask}.
 \end{itemize}
 
-Le commentaire de module \code{//!} de \fichier{repair.rs} cite les
-réparations du SAM et du MSX2+, mais pas encore celle du DAI ; dans le
-même fichier, le commentaire \code{///} de \code{repair\_uniform\_mask}
-a été inséré sous celui de \code{repair\_yjk}, si bien que rustdoc
-attache les deux paragraphes à \code{repair\_uniform\_mask} et que
-\code{repair\_yjk} (privée) n'a plus de commentaire. La liste ci-dessus
-suit le code.
+Le commentaire de module \code{//!} de \fichier{repair.rs} énumère
+désormais toutes ces réparations, DAI et HAM compris, et
+\code{repair\_yjk} et \code{repair\_uniform\_mask} ont chacune leur
+commentaire \code{///}.
 
 \section{Résolution du color clash (\fichier{clash.rs})}
 \label{sec:clash}
@@ -2238,7 +2538,12 @@ dérivé de \code{Transparency::Index}, par exemple l'entrée~0 du MSX2), cette
 entrée est retirée du budget (\code{max\_entries - 1}) puis réinsérée à sa
 place : aucune couleur de l'image ne peut y tomber, ce qui faisait auparavant
 disparaître des pixels. Elle est appelée par \code{convert::build\_palette}
-(règle \code{Free}) et par l'import PNG (\code{Rebuild} sur palette libre).
+(règle \code{Free}, registres de base d'un mode HAM) et par l'import PNG
+(\code{Rebuild} sur palette libre ou en HAM).
+\code{quantize::half\_brite\_palette(physical, colors) -> Vec<HwColor>}
+(Amiga EHB) appelle \code{free\_palette} pour 32~registres, complète par
+du noir jusqu'à 32 puis ajoute les 32~demi-teintes
+(section~\ref{sec:mat-amiga-ehb}).
 Tests : \code{transparent\_entry\_is\_reserved} (\fichier{quantize.rs}) et
 \code{msx2\_rebuild\_keeps\_transparent\_entry} (\fichier{import.rs} : trois
 couleurs importées vers le MSX2 donnent quatre entrées et restent opaques).
@@ -2276,6 +2581,20 @@ Points à connaître :
     les entrées 8 à~15 gardent le bloc FIXBIAS~0 de la palette par défaut,
     si bien que le projet converti n'a pas de \code{palette.fixbias}
     (section~\ref{sec:mat-enterprise}) ;
+  \item vers l'Amiga EHB (\code{PaletteRule::HalfBrite}), les 32~registres
+    sont choisis comme une palette libre et les entrées 32 à~63 reçoivent
+    leurs demi-teintes (\code{half\_brite\_palette}) ; au-delà de
+    32~couleurs, la perte \enquote{\texttt{palette « \dots{} » : N couleurs
+    réduites à 32 registres (+ 32 demi-teintes)}} est signalée ;
+  \item vers l'Amiga HAM6 (couleur directe, \code{HoldAndModify}), la
+    palette reçoit au plus 16~registres de base choisis par
+    \code{free\_palette} parmi les couleurs du dessin (palette par défaut si
+    le dessin n'a aucun pixel opaque), puis \code{approximate\_ham} rend
+    chaque ligne accessible par l'approximation gloutonne
+    (section~\ref{sec:mat-amiga-ham}), \emph{même} sans
+    \code{repair\_blocks} ; les pixels qu'elle recolore s'ajoutent à la
+    perte \enquote{\texttt{N pixel(s) ont changé de couleur (couleur cible
+    la plus proche)}} ;
   \item la réparation des blocs n'est appliquée que si
     \code{ConversionOptions::repair\_blocks} est vrai et que le mode cible a des
     contraintes ;
@@ -2302,13 +2621,14 @@ jamais appliqués silencieusement}. Les clés entre crochets (\code{[zx-ula]},
 \code{[amiga-aga]}, \code{[oric-hires]}, puis au jalon~5 \code{[pc-vga]},
 \code{[atari-falcon]}, \code{[archimedes-vidc]}, \code{[msx2plus-yjk]},
 \code{[msx-turbo-r]}, \code{[amiga-planar]}, \code{[v9938-bitmap]},
-\code{[enterprise-nick]}, \code{[dai-pgg]}\dots) sont
+\code{[enterprise-nick]}, \code{[dai-pgg]}, \code{[amiga-ham-ehb]}\dots) sont
 celles du champ \code{references} des profils (exception : la machine
 \code{msx-turbo-r} réutilise les modes du MSX2+, dont le champ cite
 \code{msx2plus-yjk} ; la clé \code{[msx-turbo-r]} n'existe que dans
 \fichier{verification.md}). Date de la passe de
 vérification : 22 novembre 2026 (23 novembre pour le turbo~R, les modes
-logiciels du CPC Plus, les modes bitmap du MSX2, l'Enterprise et le DAI) ; méthode :
+logiciels du CPC Plus, les modes bitmap du MSX2, l'Enterprise et le DAI ;
+24 novembre pour EHB, HAM6 et la routine au blitter de l'Amiga) ; méthode :
 recherche documentaire puis tests de
 conformité. La section \enquote{Vérifications en émulateur (jalons 2 à 4)} du
 même fichier, qui couvre aussi le jalon~5 malgré son titre, consigne les
@@ -2362,6 +2682,7 @@ Falcon), CSpect, dcmoto, Oricutron et, au jalon~5, DOSBox et MAME ;
     \code{msx2plus-yjk} & article YJK de Grauw \cite{grauw-yjk}, V9958 Technical Data Book (registre~25), code d'openMSX \cite{msx2plus-openmsx-yjk} (\fichier{BitmapConverter.cc}) et issue n\textsuperscript{o}~1394 \cite{msx2plus-openmsx-1394} (arrondi du bleu) ; vérifié dans openMSX~19.1 \cite{openmsx} \\
     \code{msx-turbo-r} & configurations d'openMSX~19.1 \cite{openmsx} (\fichier{Panasonic\_FS-A1ST.xml}, \fichier{Panasonic\_FS-A1GT.xml} : V9958, 128~Kio) ; accès au VDP depuis le R800 : \emph{hypothèse} non vérifiée \\
     \code{amiga-planar} & Amiga Hardware Reference Manual \cite{amiga-hrm} (Playfield, Copper), spécification AA \cite{aga-spec}, EA IFF~85 et ILBM \cite{amiga-ilbm} ; vérifié dans FS-UAE~3.0.3 \cite{fsuae}, IFF relu par \code{ilbmtoppm} (Netpbm) \cite{amiga-netpbm} \\
+    \code{amiga-ham-ehb} & HRM \cite{amiga-hrm} (Playfield : \enquote{Hold-and-modify mode}, \enquote{Extra-half-brite mode} ; Blitter), consulté pour \code{[amiga-planar]} (le miroir en ligne refuse désormais les accès automatisés) ; code de WinUAE \cite{winuae} lu le 24~novembre 2026 (\fichier{drawing.cpp} : \code{decode\_ham\_pixel}, \code{setlasthamcolor}, EHB ; \fichier{blitter.cpp} : masques avant décalage, remise à zéro de l'ancienne donnée au départ d'un blit ; \fichier{custom.cpp} : \code{BLTSIZE}) ; spécification ILBM \cite{amiga-ilbm} (\code{CAMG}, \code{CMAP}) ; vérifié dans FS-UAE~3.0.3 \cite{fsuae} avec les deux routines, IFF relu par \code{ilbmtoppm} \\
     \code{cpc-asic} (logiciel) & Arnold V Specs Revised \cite{arnold-v} (registres de couleur \hex{\&6400--\&643F}) et sources du CPC \cite{cpcwiki-display,cpcwiki-palette} pour l'écran ; vérifié dans cpcec \cite{cpcec} \code{-m3} avec des encres hors des 27~couleurs du CPC \\
     \code{dai-pgg} & DAI Personal Computer Reference Manual \cite{dai-pcrm} (chapitres 1--3 : liste d'affichage, octets de mode et de contrôle de couleur, modes 4 et 16~couleurs, noms des couleurs ; chapitre~6 : \code{COLORG}), page \enquote{Some info on the DAI Programmable Graphics Generator} \cite{dai-pgg-info}, code de MAME~0.264 \cite{dai-mame} (\fichier{dai\_v.cpp}, \fichier{dai.cpp}, \fichier{dai\_m.cpp} ; palette d'affichage) ; désaccords consignés ; vérifié dans MAME~0.264 (\code{dai}) par comparaison exacte des couleurs \\
     \code{enterprise-nick} & Nick Chip Programmers Guide \cite{ep-nick-guide} (LPT, octet de mode, pixels, couleurs, FIXBIAS), documentation de Dave \cite{ep-dave} (pagination, interruptions), spécification d'EXOS~2.1 \cite{ep-exos} (application de type~5), code de MAME~0.264 \cite{ep-mame-nick} (\fichier{nick.cpp}, \fichier{ep64.cpp}, \fichier{dave.cpp}), traduction de la documentation de Nick \cite{ep-nick-translation} (moins fiable) ; désaccords consignés ; vérifié dans MAME~0.264 (\code{ep128}) par comparaison exacte des couleurs \\
@@ -2391,8 +2712,9 @@ contient plus, depuis le jalon~5, que les modes à motifs SCREEN~2 à~4
 hérités du MSX1, SCREEN~5 à~8 étant éditables ; \code{planned::CPC\_PLUS} ne contient plus, depuis
 le jalon~5, que l'overscan, les modes logiciels 0, 1 et~2 étant éditables ;
 \code{planned::AMIGA\_OCS} ne contient plus, depuis
-le jalon~5, que EHB/HAM6 et la routine blitter, l'entrelacé et les modes à
-1--3~plans) et les modes non éditables
+le 24~novembre 2026, que l'entrelacé, les modes à 1--3~plans et le
+superhires, EHB, HAM6 et la routine au blitter étant éditables et
+vérifiés) et les modes non éditables
 des machines du jalon~4 (\code{planned::NEXT} : ULA amélioré, Layer~2 ;
 \code{planned::TO8} : 640×200, pages superposées ; \code{planned::ATARI\_ST}
 et \code{ATARI\_STE} : haute résolution, blitter) ont leurs sources
@@ -2458,7 +2780,15 @@ le DAI, MAME et les documents divergent sur la longueur des lignes
 \enquote{couleur unitaire} en 88 et 176~points, et MAME n'émule pas la
 règle d'extension du fond en 16~couleurs : les profils évitent les
 premières et l'encodeur rend la seconde sans effet
-(section~\ref{sec:mat-dai}).
+(section~\ref{sec:mat-dai}). Pour l'Amiga EHB, une \code{CMAP} de
+32~entrées (usage courant) fait calculer à \code{ilbmtoppm} des
+demi-teintes sur les valeurs \emph{8~bits} (\hex{\$F} → 127 au lieu de
+\hex{\$7} → 119, 322~écarts mesurés) : l'export écrit donc les 64~entrées
+exactes ; en HAM, \code{ilbmtoppm} ne remplace que les 4~bits forts de la
+composante 8~bits, d'où une comparaison sur les quartets forts. Le miroir du
+HRM consulté pour \code{[amiga-planar]} refuse désormais les accès
+automatisés (HTTP~403) : les règles HAM, EHB et blitter s'appuient sur le
+code de WinUAE et sur l'exécution dans FS-UAE.
 
 La matrice \fichier{docs/hardware/support-matrix.md} et le tableau LaTeX du
 manuel utilisateur sont \textbf{générés} depuis le catalogue et le registre des

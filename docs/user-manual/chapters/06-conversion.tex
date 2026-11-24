@@ -102,7 +102,8 @@ plus de deux couleurs.
     individuel.
   \item Vers une palette libre (CPC, modes logiciels du CPC Plus, PC
     indexé, PC VGA, MSX2 en sprites et en SCREEN~5 à~7, SAM Coupé,
-    Atari ST, STE et Falcon en 256 couleurs, Amiga en bitplans, Archimedes en
+    Atari ST, STE et Falcon en 256 couleurs, Amiga en bitplans hors EHB et
+    HAM6, Archimedes en
     modes 9 et 12, Spectrum Next, TO8, TO9, Enterprise en 2 et 4 couleurs,
     DAI en 4 couleurs), les couleurs sont d'abord
     ramenées à la palette physique de la machine (par exemple 6~bits par
@@ -387,6 +388,38 @@ pas la numérotation des encres du projet d'origine : si un programme
 existant en dépend, vérifiez la palette du projet converti (section
 \ui{Couleurs}) avant d'exporter.
 
+\paragraph{Vers l'Amiga en Extra Half-Brite ou en HAM6.}
+Vers \id{amiga-ocs/sw-ehb}, les couleurs du dessin sont ramenées à
+12~bits et réduites à \textbf{32 registres} (entrées 0 à 31), comme pour
+une palette libre ; les entrées 32 à 63 reçoivent leurs demi-teintes. La
+conversion ne cherche pas à obtenir les couleurs sombres par les
+demi-teintes : elle ne les utilise que si elles se trouvent être les plus
+proches. Perte signalée : \enquote{palette \enquote{\ldots} : $N$
+couleurs réduites à 32 registres (+ 32 demi-teintes)}.
+
+Vers \id{amiga-ocs/sw-ham6}, les \textbf{16 registres de base} sont choisis
+parmi les couleurs du dessin (\emph{median cut}), puis chaque ligne est
+approximée de gauche à droite (couleur accessible la plus proche,
+section~\ref{sec:ham-ehb}) : le projet converti est conforme sans
+réparation supplémentaire, et un dégradé garde bien plus de 16 couleurs.
+Les pixels modifiés par l'approximation sont comptés dans la perte
+\enquote{$N$ pixel(s) ont changé de couleur}. Inversement, convertir un
+projet HAM6 vers un mode indexé réduit ses couleurs au nombre d'entrées de
+la cible. Exemple réel, avec le dégradé de 32×16 pixels (459 couleurs de
+12~bits) de la section~\ref{sec:ham-ehb} importé en PC RGBA :
+\begin{lstlisting}
+$ sprite-cli convert deg-pc.rsprite --machine amiga-ocs --mode sw-ham6 deg-ham.rsprite
+perte : 511 pixel(s) ont changé de couleur (couleur cible la plus proche)
+projet converti : deg-ham.rsprite
+$ sprite-cli convert deg-pc.rsprite --machine amiga-ocs --mode sw-ehb deg-ehb.rsprite
+perte : palette « Palette 1 » : 459 couleurs réduites à 32 registres (+ 32 demi-teintes)
+perte : 512 pixel(s) ont changé de couleur (couleur cible la plus proche)
+projet converti : deg-ehb.rsprite
+\end{lstlisting}
+Presque tous les pixels changent dans les deux cas, d'abord par l'arrondi
+de 8 à 4~bits par composante ; le décompte ne distingue pas cet arrondi
+de l'approximation HAM ou de la réduction à 32 registres.
+
 \section{Convertir avec réparation}
 \label{sec:conversion-reparation}
 
@@ -399,7 +432,8 @@ Thomson en mode attributs (deux couleurs par groupe de 8×1), le SAM Coupé en
 MODE~1 et~2 (deux index de la même moitié de la CLUT par bloc), le YJK du
 MSX2+ et du turbo~R (groupes de 4~pixels) et le DAI en 16 couleurs (deux
 couleurs et masque entier par champ de 8×1 points,
-section~\ref{sec:conv-dai}).
+section~\ref{sec:conv-dai}). Vers le HAM6 de l'Amiga, l'approximation
+Hold-And-Modify est appliquée dans tous les cas, avec ou sans cette option.
 Convertir un projet vers son propre mode avec cette option répare donc toutes
 ses frames d'un coup. Les scènes sont conservées telles quelles par la
 conversion ; elles sont revalidées avec les limites du mode cible. Un

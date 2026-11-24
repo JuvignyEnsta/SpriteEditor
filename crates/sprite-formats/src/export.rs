@@ -3161,42 +3161,80 @@ struct AmigaSw {
     planes: u32,
     hires: bool,
     aga: bool,
+    /// Bits `CAMG` et taille de `CMAP` (EHB, HAM6…).
+    view: amiga_planar::ViewMode,
+    /// Registres `COLORxx` chargés (32 en EHB, 16 en HAM6).
+    registers: usize,
 }
 
 fn amiga_sw(machine: &str, mode: &str) -> Option<AmigaSw> {
-    use sprite_hardware::profiles::amiga::{is_hires, planes};
+    use amiga_planar::ViewMode;
+    use sprite_hardware::profiles::amiga::{is_hires, palette_registers, planes};
     let aga = machine == "amiga-aga";
     if !(aga || machine == "amiga-ocs") {
         return None;
     }
     let planes = planes(mode)?;
+    let hires = is_hires(mode);
+    let view = match mode {
+        "sw-ehb" => ViewMode::ExtraHalfBrite,
+        "sw-ham6" => ViewMode::Ham6,
+        _ if hires => ViewMode::Hires,
+        _ => ViewMode::Lores,
+    };
     (aga == (planes == 8)).then_some(AmigaSw {
         planes,
-        hires: is_hires(mode),
+        hires,
         aga,
+        view,
+        registers: palette_registers(mode)?,
     })
+}
+
+/// Codes des registres d'un sprite : palette logique (modes indexés) ou
+/// registres de base (HAM, couleur directe).
+fn amiga_codes(ctx: &ExportContext<'_>, cc: &ColorContext) -> Vec<HwColor> {
+    if ctx.mode.ham().is_some() {
+        cc.base.clone()
+    } else {
+        cc.codes.clone()
+    }
 }
 
 /// Palette d'un mode logiciel Amiga : fichier `.pal` et couleurs `$RRGGBB`.
 fn amiga_palette(ctx: &ExportContext<'_>, sw: &AmigaSw, codes: &[HwColor]) -> (Vec<u8>, Vec<u32>) {
     let raw: Vec<u32> = codes.iter().map(|c| c.0).collect();
-    let rgb = match ctx.mode.color {
-        sprite_hardware::model::ColorModel::Indexed { physical, .. } => codes
-            .iter()
-            .map(|c| {
-                physical.to_rgba(*c).map_or(0, |v| {
-                    u32::from(v.r) << 16 | u32::from(v.g) << 8 | u32::from(v.b)
-                })
+    let physical = ctx.mode.color.physical();
+    let rgb = codes
+        .iter()
+        .map(|c| {
+            physical.to_rgba(*c).map_or(0, |v| {
+                u32::from(v.r) << 16 | u32::from(v.g) << 8 | u32::from(v.b)
             })
-            .collect(),
-        _ => Vec::new(),
-    };
+        })
+        .collect();
     let pal = if sw.aga {
         amiga_planar::encode_palette_aga_split(&raw)
     } else {
-        amiga_planar::encode_palette_ocs(&raw, 1 << sw.planes)
+        amiga_planar::encode_palette_ocs(&raw, sw.registers)
     };
     (pal, rgb)
+}
+
+/// Données `amiga-planar` d'une frame (index, ou opérations HAM6).
+fn amiga_frame_bytes(
+    ctx: &ExportContext<'_>,
+    sw: &AmigaSw,
+    cc: &ColorContext,
+    frame: &sprite_core::Frame,
+) -> Result<Vec<u8>, FormatError> {
+    if sw.view == amiga_planar::ViewMode::Ham6 {
+        let n = ctx.mode.ham().map_or(16, |h| h.base_entries());
+        let base: Vec<u16> = cc.base.iter().take(n).map(|c| c.0 as u16).collect();
+        amiga_planar::encode_frame_ham6(frame, &base, ctx.mode.transparency)
+    } else {
+        amiga_planar::encode_frame(frame, sw.planes, ctx.mode.transparency)
+    }
 }
 
 /// Amiga, modes logiciels : bitplans + masque (ordre ILBM), IFF, palette.
@@ -3215,11 +3253,14 @@ impl Exporter for AmigaPlanar {
     fn description(&self) -> &'static str {
         "Fichier .bob : par frame, ligne par ligne, une rangée par bitplan (plan 0 = bit de poids faible) \
          puis une rangée de masque (bit à 1 = opaque) ; mots de 16 bits gros-boutistes, bit 15 = pixel de \
-         gauche (ordre du BODY ILBM avec masque). Fichiers .iff : une image IFF ILBM par frame (BMHD \
-         mskHasMask, sans compression, CMAP, CAMG). Fichier .pal : OCS/ECS, 2^plans mots COLORxx ($0RGB) ; \
-         AGA, 256 mots des quartets forts (BPLCON3.LOCT = 0) puis 256 des quartets faibles (LOCT = 1). \
-         Vérifié dans FS-UAE 3.0.3 (OCS 320×256 en 32/16 couleurs, 640×256 en 16 couleurs, AGA 256 \
-         couleurs) ; .iff relu par ilbmtoppm (Netpbm)."
+         gauche (ordre du BODY ILBM avec masque) ; en HAM6, la valeur de 6 bits d'un pixel est son \
+         opération Hold-And-Modify (cc nnnn : 00 registre, 01 bleu, 10 rouge, 11 vert). Fichiers .iff : \
+         une image IFF ILBM par frame (BMHD mskHasMask, sans compression, CMAP, CAMG ; EHB : CAMG $0080, \
+         CMAP de 64 entrées demi-teintes comprises ; HAM6 : CAMG $0800, CMAP des 16 registres de base). \
+         Fichier .pal : OCS/ECS, mots COLORxx ($0RGB), 2^plans registres, 32 en EHB (les demi-teintes \
+         n'ont pas de registre), 16 en HAM6 ; AGA, 256 mots des quartets forts (BPLCON3.LOCT = 0) puis \
+         256 des quartets faibles (LOCT = 1). Vérifié dans FS-UAE 3.0.3 (OCS 320×256 en 32/16 couleurs, \
+         EHB et HAM6, 640×256 en 16 couleurs, AGA 256 couleurs) ; .iff relu par ilbmtoppm (Netpbm)."
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         amiga_sw(machine, mode).is_some()
@@ -3233,27 +3274,18 @@ impl Exporter for AmigaPlanar {
         for &sref in &ctx.sprites {
             let sprite = ctx.project.sprite(sref)?;
             let cc = ColorContext::for_sprite(ctx.mode, ctx.project, sprite);
-            let (_, rgb) = amiga_palette(ctx, &sw, &cc.codes);
+            let (_, rgb) = amiga_palette(ctx, &sw, &amiga_codes(ctx, &cc));
             let frames = scoped_frames(ctx.project, &[sref]);
             let len = amiga_planar::frame_len(sprite.size.width, sprite.size.height, sw.planes);
             let mut bytes = Vec::new();
             let stem = format!("{}_{}", ctx.base, sanitize(&sprite.name));
             for (k, f) in frames.iter().enumerate() {
-                bytes.extend(amiga_planar::encode_frame(
-                    f.frame,
-                    sw.planes,
-                    ctx.mode.transparency,
-                )?);
+                let body = amiga_frame_bytes(ctx, &sw, &cc, f.frame)?;
                 files.push(OutputFile {
                     name: format!("{stem}_{k}.iff"),
-                    bytes: amiga_planar::ilbm(
-                        f.frame,
-                        sw.planes,
-                        ctx.mode.transparency,
-                        &rgb,
-                        sw.hires,
-                    )?,
+                    bytes: amiga_planar::ilbm(f.frame.size(), sw.planes, &body, &rgb, sw.view),
                 });
+                bytes.extend(body);
             }
             let name = format!("{stem}.bob");
             manifest.push(format!(
@@ -3271,14 +3303,23 @@ impl Exporter for AmigaPlanar {
             let cc = ColorContext::for_sprite(ctx.mode, ctx.project, sprite);
             files.push(OutputFile {
                 name: format!("{}.pal", ctx.base),
-                bytes: amiga_palette(ctx, &sw, &cc.codes).0,
+                bytes: amiga_palette(ctx, &sw, &amiga_codes(ctx, &cc)).0,
             });
             manifest.push(format!(
                 "Palette (premier sprite) : .pal, {}.",
                 if sw.aga {
-                    "512 mots (quartets forts puis faibles, 8 banques de 32 registres)"
+                    "512 mots (quartets forts puis faibles, 8 banques de 32 registres)".to_owned()
                 } else {
-                    "mots COLOR00… ($0RGB)"
+                    format!(
+                        "{} mots COLOR00… ($0RGB){}",
+                        sw.registers,
+                        match sw.view {
+                            amiga_planar::ViewMode::ExtraHalfBrite =>
+                                " ; index 32–63 = demi-teintes calculées par Denise",
+                            amiga_planar::ViewMode::Ham6 => " ; registres de base HAM6",
+                            _ => "",
+                        }
+                    )
                 }
             ));
         }
@@ -3298,19 +3339,24 @@ impl Exporter for AmigaAsm {
         "amiga-asm"
     }
     fn name(&self) -> &'static str {
-        "Amiga : routine 68000 d'affichage masqué (vasm) + exécutable d'exemple"
+        "Amiga : routines d'affichage masqué au blitter et au 68000 (vasm) + exécutable d'exemple"
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
-        "amiga_draw.s : routine amiga_draw_masked (68000, syntaxe Motorola, vasm vasmm68k_mot) : a0 = \
-         données amiga-planar d'une frame, a1 = plan 0 de l'écran, d0 = x au pixel près, d1 = y, d2 = \
-         largeur en mots, d3 = hauteur, d4 = plans, d5 = octets par ligne d'un plan, d6.l = distance entre \
-         plans ; registres préservés ; sans blitter. exemple.s : vasmm68k_mot -Fhunkexe -nosym -o exemple \
-         exemple.s (exécutable AmigaDOS, code relogeable) : écran PAL 256 lignes en mémoire Chip, liste \
-         Copper et palette, première frame, attente du bouton gauche de la souris puis retour au système. \
-         Vérifié dans FS-UAE 3.0.3 (A500 + Kickstart 1.3 ; A1200 + Kickstart 3.1, 40.063, pour l'AGA)."
+        "amiga_blit.s : routine amiga_blit_masked (blitter, « cookie-cut » D = AB + ¬AC, un blit par \
+         plan) ; amiga_draw.s : routine amiga_draw_masked (68000 seul) ; même interface (syntaxe \
+         Motorola, vasm vasmm68k_mot) : a0 = données amiga-planar d'une frame (en mémoire Chip pour le \
+         blitter), a1 = plan 0 de l'écran, d0 = x au pixel près, d1 = y, d2 = largeur en mots, d3 = \
+         hauteur, d4 = plans, d5 = octets par ligne d'un plan, d6.l = distance entre plans ; registres \
+         préservés. Le blitter doit être réservé à l'appelant, DMA BLTEN actif. exemple.s : \
+         vasmm68k_mot -Fhunkexe -nosym -o exemple exemple.s (exécutable AmigaDOS, code relogeable) : \
+         écran PAL 256 lignes en mémoire Chip (EHB : 6 plans ; HAM6 : BPLCON0 HOMOD), liste Copper et \
+         palette (32 registres en EHB, 16 en HAM6), copie des données en mémoire Chip, première frame \
+         dessinée au blitter, attente du bouton gauche de la souris puis retour au système. Vérifié \
+         dans FS-UAE 3.0.3 (A500 + Kickstart 1.3 ; A1200 + Kickstart 3.1, 40.063, pour l'AGA), avec \
+         les deux routines."
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         AmigaPlanar.supports(machine, mode)
@@ -3322,15 +3368,18 @@ impl Exporter for AmigaAsm {
             .into_iter()
             .next()
             .ok_or_else(|| FormatError::Unsupported("aucun sprite".into()))?;
-        let data = amiga_planar::encode_frame(f.frame, sw.planes, ctx.mode.transparency)?;
         let cc = ColorContext::for_sprite(ctx.mode, ctx.project, f.sprite);
-        let (pal, _) = amiga_palette(ctx, &sw, &cc.codes);
+        let data = amiga_frame_bytes(ctx, &sw, &cc, f.frame)?;
+        let (pal, _) = amiga_palette(ctx, &sw, &amiga_codes(ctx, &cc));
         let (dn, pn) = (format!("{}.bob", ctx.base), format!("{}.pal", ctx.base));
         let size = f.frame.size();
         let program = crate::asm::amiga_example(&crate::asm::AmigaExample {
             data: &dn,
             palette: &pn,
             planes: sw.planes as u8,
+            registers: sw.registers as u16,
+            ham: sw.view == amiga_planar::ViewMode::Ham6,
+            blitter: true,
             words: (size.width / 16) as u16,
             height: size.height as u16,
             hires: sw.hires,
@@ -3343,6 +3392,10 @@ impl Exporter for AmigaAsm {
         });
         Ok(ExportOutput {
             files: vec![
+                OutputFile {
+                    name: "amiga_blit.s".into(),
+                    bytes: crate::asm::AMIGA_BLIT_MASKED.as_bytes().to_vec(),
+                },
                 OutputFile {
                     name: "amiga_draw.s".into(),
                     bytes: crate::asm::AMIGA_DRAW_MASKED.as_bytes().to_vec(),
@@ -3361,7 +3414,7 @@ impl Exporter for AmigaAsm {
                 },
             ],
             manifest: vec![format!(
-                "exemple.s : « {} », frame {}, en (37, 20) sur fond de couleur 0 ; bouton gauche de la souris pour quitter.",
+                "exemple.s : « {} », frame {}, dessinée au blitter en (37, 20) sur fond de couleur 0 ; bouton gauche de la souris pour quitter.",
                 f.sprite.name, f.frame_index
             )],
             records: Vec::new(),
@@ -4774,9 +4827,33 @@ mod tests {
             ("amiga-ocs", "sw-lores32"),
             ("amiga-ocs", "sw-hires16"),
             ("amiga-aga", "sw-lores256"),
+            ("amiga-ocs", "sw-ehb"),
+            ("amiga-ocs", "sw-ham6"),
         ] {
             let p = project(machine, mode);
             let files = run_export(&p, "amiga-asm", &ExportScope::Project).unwrap();
+            let names: Vec<&str> = files.iter().map(|f| f.name.as_str()).collect();
+            assert!(names.contains(&"amiga_blit.s") && names.contains(&"amiga_draw.s"));
+            let src = String::from_utf8(
+                files
+                    .iter()
+                    .find(|f| f.name == "exemple.s")
+                    .unwrap()
+                    .bytes
+                    .clone(),
+            )
+            .unwrap();
+            assert!(src.contains("bsr     amiga_blit_masked") && src.contains("$8240"));
+            // Registres de palette : 32 en EHB, 16 en HAM6 (jamais 64).
+            let pal = files.iter().find(|f| f.name.ends_with(".pal")).unwrap();
+            match mode {
+                "sw-ehb" => assert_eq!(pal.bytes.len(), 64),
+                "sw-ham6" => {
+                    assert_eq!(pal.bytes.len(), 32);
+                    assert!(src.contains("dc.w $100,$6A00"), "BPLCON0 HAM6");
+                }
+                _ => {}
+            }
             let dir = std::env::temp_dir().join(format!("ex-amiga-{mode}-{}", std::process::id()));
             write_outputs(&dir, &files).unwrap();
             for format in ["-Fhunkexe", "-Fbin"] {
@@ -4802,6 +4879,22 @@ mod tests {
             }
             std::fs::remove_dir_all(&dir).unwrap();
         }
+    }
+
+    #[test]
+    fn ham6_export_refuses_unreachable_pixels() {
+        use sprite_hardware::ham::rgba_of;
+        let mut p = project("amiga-ocs", "sw-ham6");
+        assert!(run_export(&p, "amiga-planar", &ExportScope::Project).is_ok());
+        let f = p.frame_mut(SpriteRef::new(0, 0).anim(0).frame(0)).unwrap();
+        // Noir (registre 0) puis $5A5 : deux composantes changent.
+        f.paint(
+            sprite_core::Point::new(1, 0),
+            sprite_core::Ink::Color(rgba_of(0x5A5).to_u32()),
+            Transparency::Mask,
+        );
+        assert!(validate_project(&p).has_errors());
+        assert!(run_export(&p, "amiga-planar", &ExportScope::Project).is_err());
     }
 
     #[test]

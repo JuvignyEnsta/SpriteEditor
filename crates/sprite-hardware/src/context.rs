@@ -25,6 +25,11 @@ pub struct ColorContext {
     pub codes: Vec<HwColor>,
     /// Index logiques utilisables pour peindre (hors entrées transparentes).
     pub paintable: Vec<Px>,
+    /// Entrées de la palette du sprite en mode **direct** ; seul le mode
+    /// Hold-And-Modify s'en sert, comme registres de base (`COLOR00…15` en
+    /// HAM6). Vide en mode indexé (les codes sont alors dans
+    /// [`Self::codes`]).
+    pub base: Vec<HwColor>,
 }
 
 impl ColorContext {
@@ -44,6 +49,7 @@ impl ColorContext {
                 colors: Vec::new(),
                 codes: Vec::new(),
                 paintable: Vec::new(),
+                base: palette.entries.clone(),
             },
             ColorModel::Indexed { physical, rule, .. } => {
                 let codes: Vec<HwColor> = palette
@@ -73,6 +79,7 @@ impl ColorContext {
                     colors,
                     codes,
                     paintable,
+                    base: Vec::new(),
                 }
             }
         }

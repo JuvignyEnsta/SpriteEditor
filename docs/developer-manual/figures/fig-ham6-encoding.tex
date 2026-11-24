@@ -1,0 +1,88 @@
+% Codage HAM6 d'une ligne de sprite, de la couleur du projet aux octets du
+% .bob : sprite_hardware::ham (code_of, op_for, encode_row, HamOp::value) puis
+% sprite_formats::native::amiga_planar (ham6_values, encode_values).
+% Données : test ham6_reference_vector (native/amiga_planar.rs), registres de
+% base [$000, $F00, $0F0], ligne 16×1 ; pixels 5 à 15 transparents.
+% Octets attendus : 88 00 50 00 08 00 40 00 48 00 08 00 D8 00.
+\begin{tikzpicture}[
+    px/.style={draw, minimum width=1.3cm, minimum height=0.6cm, inner sep=1pt,
+      font=\scriptsize\ttfamily},
+    op/.style={draw, rounded corners=2pt, fill=enumhead, minimum width=1.3cm,
+      minimum height=0.6cm, inner sep=1pt, font=\scriptsize\ttfamily},
+    val/.style={draw, rounded corners=2pt, fill=traithead, minimum width=1.3cm,
+      minimum height=0.8cm, inner sep=1pt, font=\scriptsize\ttfamily, align=center},
+    b0/.style={draw, minimum width=1.3cm, minimum height=0.42cm, inner sep=0pt,
+      font=\scriptsize\ttfamily, fill=white},
+    b1/.style={b0, fill=classhead},
+    rest/.style={draw, minimum width=1.6cm, minimum height=0.42cm, inner sep=0pt,
+      font=\scriptsize\ttfamily, fill=white, text=gray},
+    lbl/.style={font=\scriptsize, align=right, anchor=east},
+    note/.style={font=\tiny, align=left, text width=1.25cm, anchor=west, inner sep=1pt},
+    arr/.style={-{Stealth[length=4pt]}, thick, gray}]
+  \definecolor{hamF00}{RGB}{255,0,0}
+  \definecolor{hamF0A}{RGB}{255,0,170}
+  \definecolor{ham0F0}{RGB}{0,255,0}
+  \definecolor{ham050}{RGB}{0,85,0}
+  \def\X#1{(0.8+1.6*#1)}
+  % --- Ligne 1 : couleurs du projet (codes 12 bits) ---------------------------
+  \node[lbl] at (-0.2,0) {couleur voulue du projet\\(\texttt{Rgba8} → \texttt{ham::code\_of})};
+  \node[px, fill=hamF00, text=white] (c0) at ({\X0},0) {\$F00};
+  \node[px, fill=hamF0A, text=white] (c1) at ({\X1},0) {\$F0A};
+  \node[px, fill=white, dashed] (c2) at ({\X2},0) {\tiny transparent};
+  \node[px, fill=ham0F0] (c3) at ({\X3},0) {\$0F0};
+  \node[px, fill=ham050, text=white] (c4) at ({\X4},0) {\$050};
+  \node[px, fill=white, dashed, minimum width=1.6cm, align=center, font=\tiny] (c5) at (8.9,0) {pixels 5–15 :\\transparents};
+  \node[draw, rounded corners=2pt, fill=notebg, font=\scriptsize, align=left, anchor=west]
+    at (10.0,0) {registres de base\\\texttt{base = [\$000, \$F00, \$0F0]}};
+  % --- Ligne 2 : opérations HAM ---------------------------------------------------
+  \node[note] at ({\X0-0.3},-0.85) {égal au registre 1};
+  \node[note] at ({\X1-0.3},-0.85) {seul le bleu change};
+  \node[note] at ({\X2-0.3},-0.85) {prev ← inconnu};
+  \node[note] at ({\X3-0.3},-0.85) {début de segment : registre exigé};
+  \node[note] at ({\X4-0.3},-0.85) {seul le vert change};
+  \node[lbl] at (-0.2,-1.7) {\texttt{ham::encode\_row}\\(\texttt{op\_for(prev, cible, base)})};
+  \node[op] (o0) at ({\X0},-1.7) {Base(1)};
+  \node[op] (o1) at ({\X1},-1.7) {Blue(0xA)};
+  \node[op, fill=white] (o2) at ({\X2},-1.7) {None};
+  \node[op] (o3) at ({\X3},-1.7) {Base(2)};
+  \node[op] (o4) at ({\X4},-1.7) {Green(5)};
+  % --- Ligne 3 : valeurs de 6 bits ------------------------------------------------
+  \node[lbl] at (-0.2,-3.0) {\texttt{HamOp::value()}\\valeur \texttt{cc nnnn}};
+  \node[val] (v0) at ({\X0},-3.0) {01\\00 0001};
+  \node[val] (v1) at ({\X1},-3.0) {1A\\01 1010};
+  \node[val, fill=white] (v2) at ({\X2},-3.0) {—\\(\texttt{None})};
+  \node[val] (v3) at ({\X3},-3.0) {02\\00 0010};
+  \node[val] (v4) at ({\X4},-3.0) {35\\11 0101};
+  \node[font=\tiny, align=left, anchor=west] at (8.1,-3.0)
+    {\texttt{cc} = 00 registre ; 01 bleu ;\\10 rouge ; 11 vert (plans 6 et 5)};
+  \foreach \i in {0,...,4} {
+    \draw[arr] ([xshift=-0.45cm]c\i.south) -- ([xshift=-0.45cm]o\i.north);
+    \draw[arr] (o\i.south) -- (v\i.north);
+  }
+  % --- Grille : bitplans et masque (encode_values) ------------------------------
+  \node[lbl] at (-0.2,-4.05) {\texttt{amiga\_planar::encode\_values}\\mots gros-boutistes, bit 15 = pixel 0};
+  \foreach \row/\name/\bits/\word [count=\r from 0] in {
+      0/{plan 0 (bit 0)}/{1,0,0,0,1}/\$8800,
+      1/{plan 1 (bit 1)}/{0,1,0,1,0}/\$5000,
+      2/{plan 2 (bit 2)}/{0,0,0,0,1}/\$0800,
+      3/{plan 3 (bit 3)}/{0,1,0,0,0}/\$4000,
+      4/{plan 4 (bit 4)}/{0,1,0,0,1}/\$4800,
+      5/{plan 5 (bit 5)}/{0,0,0,0,1}/\$0800,
+      6/{masque (1 = opaque)}/{1,1,0,1,1}/\$D800} {
+    \pgfmathsetmacro{\y}{-4.75-0.5*\r}
+    \node[lbl] at (-0.2,\y) {\name};
+    \foreach \b [count=\i from 0] in \bits
+      \node[b\b] at ({\X\i},\y) {\b};
+    \node[rest] at (8.9,\y) {0 … 0};
+    \node[font=\scriptsize\ttfamily, anchor=west] at (10.0,\y) {\word};
+  }
+  \draw[decorate, decoration={brace, amplitude=4pt}]
+    (11.0,-4.55) -- (11.0,-7.95)
+    node[midway, right=5pt, font=\scriptsize, align=left]{une rangée par plan,\\puis le masque\\(ordre du \texttt{BODY}\\ILBM)};
+  % --- Octets du .bob -------------------------------------------------------------
+  \node[lbl] at (-0.2,-8.6) {\texttt{.bob}, ligne 0 (14 octets)};
+  \node[draw, rounded corners=2pt, fill=codebg, font=\scriptsize\ttfamily, anchor=west]
+    at (0.15,-8.6) {88 00\enspace 50 00\enspace 08 00\enspace 40 00\enspace 48 00\enspace 08 00\enspace D8 00};
+  \node[font=\scriptsize, anchor=west, align=left] at (7.0,-8.6)
+    {\texttt{decode\_frame} puis \texttt{decode\_ham6} :\\retour aux codes \$F00, \$F0A, —, \$0F0, \$050};
+\end{tikzpicture}

@@ -42,7 +42,8 @@
 //! - 68000 (vasm `vasmm68k_mot`) : [`ST_DRAW_MASKED`] et [`st_example_prg`]
 //!   (Atari ST/STE), [`falcon_planar_routine`], [`FALCON_TC_DRAW`] et
 //!   [`falcon_example_prg`] (Falcon 030, code 68000), [`AMIGA_DRAW_MASKED`]
-//!   et [`amiga_example`] (Amiga OCS/AGA, bitplans) ;
+//!   (68000), [`AMIGA_BLIT_MASKED`] (blitter) et [`amiga_example`] (Amiga
+//!   OCS/AGA, bitplans, EHB, HAM6) ;
 //! - 6809 (vasm `vasm6809_oldstyle`) : [`thomson_draw_routine`] et
 //!   [`thomson_example_rom`] (MO5, TO7, TO8, TO9) ;
 //! - 6502 (vasm `vasm6502_oldstyle`) : [`ORIC_DRAW_MASKED`] et
@@ -3055,14 +3056,104 @@ amiga_draw_masked:
         rts
 "#;
 
+/// Routine 68000 Amiga (vasm `vasmm68k_mot`) : même sprite logiciel masqué
+/// que [`AMIGA_DRAW_MASKED`], dessiné par le **blitter** (« cookie-cut »).
+///
+/// Un blit par bitplan : A = masque, B = plan du sprite, C = décor, D =
+/// écran, minterme `$CA` (`D = AB + ¬AC`), décalage `x mod 16` sur A et B
+/// (`ASH`, `BSH`), largeur d'un mot de plus que le sprite avec
+/// `BLTALWM = 0` : le dernier mot de chaque rangée ne prend que le décor,
+/// et les bits que le décalage fait entrer dans le premier mot d'une rangée
+/// viennent de ce mot masqué de la rangée précédente (nuls) ; au premier
+/// mot du blit, l'ancienne donnée est remise à zéro par le blitter
+/// (WinUAE, `blitter.cpp`, démarrage d'un blit : `bltaold = bltbold = 0`).
+/// Modulo de A et B : `plans × rangée − 2` (la rangée suivante du même plan
+/// est après les autres plans et le masque) ; modulo de C et D : `octets
+/// par ligne de l'écran − rangée − 2`.
+pub const AMIGA_BLIT_MASKED: &str = r#"; ---------------------------------------------------------------------------
+; amiga_blit_masked : sprite logiciel masqué (format amiga-planar) dessiné par
+;   le blitter, Amiga OCS/ECS/AGA, CPU 68000, vasm vasmm68k_mot.
+; Entrée : identique à amiga_draw_masked : a0 = données d'une frame (par
+;   ligne : plans puis masque) EN MÉMOIRE CHIP, a1 = plan 0 de l'écran
+;   (Chip), d0.w = x (pixels), d1.w = y, d2.w = largeur en mots (1 à 63),
+;   d3.w = hauteur (1 à 1024), d4.w = plans, d5.w = octets par ligne d'un
+;   plan de l'écran, d6.l = distance entre deux plans de l'écran.
+; Prérequis : DMA du blitter actif (DMACON : DMAEN | BLTEN) et blitter
+;   réservé à l'appelant (système coupé ou OwnBlitter). Tous les registres
+;   sont préservés ; la routine attend la fin du dernier blit.
+; Un blit par plan, minterme $CA : D = A.B + /A.C (A = masque, B = plan,
+;   C = D = écran), décalage x mod 16 sur A et B, largeur + 1 mot avec
+;   BLTALWM = 0 (le mot qui suit le sprite est réécrit inchangé ; A lit
+;   2 octets après la fin des données ; le sprite doit tenir dans l'écran).
+; ---------------------------------------------------------------------------
+amiga_blit_masked:
+        movem.l d0-d7/a0-a2/a5,-(sp)
+        lea     $dff000,a5
+        mulu    d5,d1
+        adda.l  d1,a1           ; ligne y
+        move.w  d0,d7
+        lsr.w   #4,d7
+        add.w   d7,d7
+        adda.w  d7,a1           ; mot contenant x
+        and.w   #15,d0
+        ror.w   #4,d0           ; décalage dans les bits 15-12 (ASH, BSH)
+        move.w  d2,d7
+        add.w   d7,d7           ; d7 = octets d'une rangée du sprite
+        move.w  d7,d1
+        mulu    d4,d1           ; d1 = plans x rangée
+        lea     0(a0,d1.l),a2   ; a2 = rangée de masque de la ligne 0
+        subq.w  #2,d1           ; modulo de A et B
+        sub.w   d7,d5
+        subq.w  #2,d5           ; modulo de C et D
+        addq.w  #1,d2
+        and.w   #$3f,d2         ; largeur du blit (64 mots codés 0)
+        lsl.w   #6,d3
+        or.w    d2,d3           ; d3 = BLTSIZE (hauteur 1024 codée 0)
+        move.w  d0,d2
+        or.w    #$0fca,d2       ; BLTCON0 : A, B, C, D, minterme $CA
+        swap    d2
+        move.w  d0,d2           ; BLTCON1 : BSH
+        subq.w  #1,d4
+.plan:  tst.b   2(a5)           ; lecture préalable (Agnus de l'A1000)
+.att:   btst    #6,2(a5)        ; DMACONR, bit 14 BBUSY
+        bne.s   .att
+        move.l  d2,$40(a5)      ; BLTCON0, BLTCON1
+        move.l  #$ffff0000,$44(a5) ; BLTAFWM = $FFFF, BLTALWM = 0
+        move.l  a1,$48(a5)      ; BLTCPT : décor
+        move.l  a0,$4c(a5)      ; BLTBPT : plan du sprite
+        move.l  a2,$50(a5)      ; BLTAPT : masque
+        move.l  a1,$54(a5)      ; BLTDPT : écran
+        move.w  d5,$60(a5)      ; BLTCMOD
+        move.w  d1,$62(a5)      ; BLTBMOD
+        move.w  d1,$64(a5)      ; BLTAMOD
+        move.w  d5,$66(a5)      ; BLTDMOD
+        move.w  d3,$58(a5)      ; BLTSIZE : départ du blit
+        adda.w  d7,a0           ; plan suivant du sprite
+        adda.l  d6,a1           ; plan suivant de l'écran
+        dbf     d4,.plan
+        tst.b   2(a5)
+.fin:   btst    #6,2(a5)
+        bne.s   .fin
+        movem.l (sp)+,d0-d7/a0-a2/a5
+        rts
+"#;
+
 /// Paramètres du programme d'exemple Amiga.
 pub struct AmigaExample<'a> {
     /// Fichier de données (une frame `amiga-planar`).
     pub data: &'a str,
     /// Fichier de palette (`.pal` de l'exporteur).
     pub palette: &'a str,
-    /// Nombre de bitplans (4, 5 ou 8).
+    /// Nombre de bitplans (4, 5, 6 ou 8).
     pub planes: u8,
+    /// Registres `COLORxx` chargés depuis le fichier de palette (OCS/ECS :
+    /// 2^plans, 32 en EHB, 16 en HAM6 ; ignoré en AGA).
+    pub registers: u16,
+    /// Hold-And-Modify (`BPLCON0` bit 11, `HOMOD`).
+    pub ham: bool,
+    /// Dessin par le blitter ([`AMIGA_BLIT_MASKED`], données recopiées en
+    /// mémoire Chip) plutôt que par le 68000 ([`AMIGA_DRAW_MASKED`]).
+    pub blitter: bool,
     /// Largeur du sprite en mots, hauteur.
     pub words: u16,
     /// Hauteur du sprite.
@@ -3100,7 +3191,7 @@ impl AmigaExample<'_> {
         let palette = if self.aga {
             2 * 8 * 33 + 1
         } else {
-            1u32 << self.planes
+            u32::from(self.registers)
         };
         ((regs + 2 * u32::from(self.planes) + palette + 1) * 4 + 7) & !7
     }
@@ -3118,9 +3209,14 @@ impl AmigaExample<'_> {
 pub fn amiga_example(e: &AmigaExample<'_>) -> String {
     let planes = u32::from(e.planes);
     let (bpr, psize, cop) = (e.bytes_per_row(), e.plane_size(), e.copper_size());
-    let chip = cop + planes * psize + 8;
+    // Mémoire Chip : liste Copper, plans de l'écran, copie des données du
+    // sprite pour le blitter (+ 8 octets : le canal A lit 2 octets au-delà).
+    let data_len = u32::from(e.words) * 2 * (planes + 1) * u32::from(e.height);
+    let copy_at = cop + planes * psize;
+    let chip = copy_at + if e.blitter { data_len + 8 } else { 8 };
     let bplcon0 = (if e.hires { 0x8000u32 } else { 0 })
         | 0x0200
+        | if e.ham { 0x0800 } else { 0 }
         | if planes == 8 { 0x0010 } else { planes << 12 };
     let (ddfstrt, ddfstop) = if e.hires { (0x3C, 0xD4) } else { (0x38, 0xD0) };
     let mut regs = vec![
@@ -3176,7 +3272,7 @@ pub fn amiga_example(e: &AmigaExample<'_>) -> String {
         addq.w  #2,d2
         dbf     d3,.coul
 "#,
-            1u32 << planes
+            e.registers
         )
     };
     let marks_code = if e.marks.is_empty() {
@@ -3223,10 +3319,30 @@ pub fn amiga_example(e: &AmigaExample<'_>) -> String {
             .collect();
         format!("marks:  dc.w {}\n", items.join(","))
     };
-    let mut calls = String::new();
+    let mut calls = if e.blitter {
+        format!(
+            r#"        lea     sprite(pc),a0  ; données recopiées en mémoire Chip (blitter)
+        move.l  4(a4),a1
+        add.l   #{copy_at},a1
+        move.l  a1,16(a4)
+        move.w  #{}-1,d0
+.copie: move.w  (a0)+,(a1)+
+        dbf     d0,.copie
+        move.w  #$8240,$96(a5)  ; DMAEN | BLTEN
+"#,
+            data_len / 2
+        )
+    } else {
+        String::new()
+    };
+    let (source, routine_name) = if e.blitter {
+        ("move.l  16(a4),a0", "amiga_blit_masked")
+    } else {
+        ("lea     sprite(pc),a0", "amiga_draw_masked")
+    };
     for &(x, y) in e.positions {
         calls.push_str(&format!(
-            "        lea     sprite(pc),a0\n        move.l  12(a4),a1\n        move.w  #{x},d0\n        move.w  #{y},d1\n        move.w  #{},d2\n        move.w  #{},d3\n        move.w  #{planes},d4\n        move.w  #{bpr},d5\n        move.l  #{psize},d6\n        bsr     amiga_draw_masked\n",
+            "        {source}\n        move.l  12(a4),a1\n        move.w  #{x},d0\n        move.w  #{y},d1\n        move.w  #{},d2\n        move.w  #{},d3\n        move.w  #{planes},d4\n        move.w  #{bpr},d5\n        move.l  #{psize},d6\n        bsr     {routine_name}\n",
             e.words, e.height
         ));
     }
@@ -3256,7 +3372,8 @@ pub fn amiga_example(e: &AmigaExample<'_>) -> String {
         r#"; Programme Amiga d'exemple généré par l'éditeur de sprites rétro.
 ; Assemblage : vasmm68k_mot -Fhunkexe -nosym -o exemple exemple.s
 ; (exécutable AmigaDOS à lancer depuis le Shell ; code relogeable, aussi
-; utilisable avec -Fbin). {mode}, {planes} bitplans, écran PAL 256 lignes.
+; utilisable avec -Fbin). {mode}, {planes} bitplans, écran PAL 256 lignes,
+; dessin par {routine_name}.
 CHIP    equ     {chip}
 COPSIZE equ     {cop}
         section code,code
@@ -3314,7 +3431,7 @@ start:  movem.l d1-d7/a0-a6,-(sp)
         dbf     d3,.fp
 {marks_code}{calls}        move.l  4(a4),$80(a5)   ; COP1LC
         move.w  d0,$88(a5)      ; COPJMP1
-        move.w  #$8380,$96(a5)  ; DMAEN | BPLEN | COPEN
+        move.w  #$8380,$96(a5)  ; DMAEN | BPLEN | COPEN (+ BLTEN s'il est actif)
 {wait}.ferme: move.l  0(a4),a1
         jsr     -414(a6)        ; CloseLibrary
 .fin:   movem.l (sp)+,d1-d7/a0-a6
@@ -3326,6 +3443,7 @@ start:  movem.l d1-d7/a0-a6,-(sp)
 vars:   dc.l    0,0             ; GfxBase, mémoire Chip
         dc.w    0,0             ; DMACON, INTENA d'origine
         dc.l    0               ; plan 0 de l'écran
+        dc.l    0               ; données du sprite en mémoire Chip (blitter)
 regs:
 {regs_src}        dc.l    0
 gfxname:
@@ -3341,11 +3459,19 @@ sprite:
             "AGA basse résolution"
         } else if e.hires {
             "OCS haute résolution"
+        } else if e.ham {
+            "OCS basse résolution HAM6"
+        } else if planes == 6 {
+            "OCS basse résolution Extra Half-Brite"
         } else {
             "OCS basse résolution"
         },
         fill = e.fill,
-        routine = AMIGA_DRAW_MASKED,
+        routine = if e.blitter {
+            AMIGA_BLIT_MASKED
+        } else {
+            AMIGA_DRAW_MASKED
+        },
         pal = e.palette,
         data = e.data,
     )

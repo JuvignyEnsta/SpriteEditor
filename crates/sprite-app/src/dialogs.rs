@@ -983,10 +983,13 @@ fn import_body(app: &mut EditorApp, ui: &mut egui::Ui, st: &mut ImportState) -> 
         matches!(
             m.color,
             ColorModel::Indexed {
-                rule: PaletteRule::Free | PaletteRule::Roles(_) | PaletteRule::NickFixBias,
+                rule: PaletteRule::Free
+                    | PaletteRule::Roles(_)
+                    | PaletteRule::NickFixBias
+                    | PaletteRule::HalfBrite,
                 ..
             }
-        )
+        ) || m.ham().is_some()
     });
     ui.add_enabled(
         free,
@@ -1091,9 +1094,18 @@ fn palette_entry_body(
     let Some(mode) = app.doc.mode() else {
         return true;
     };
-    let ColorModel::Indexed { physical, .. } = mode.color else {
+    // Modes indexés, et registres de base d'un mode direct Hold-And-Modify.
+    if !mode.color.is_indexed() && mode.ham().is_none() {
         return true;
-    };
+    }
+    let physical = mode.color.physical();
+    let half_brite = matches!(
+        mode.color,
+        ColorModel::Indexed {
+            rule: PaletteRule::HalfBrite,
+            ..
+        }
+    );
     let pal_idx = app.doc.sprite().map_or(0, |s| s.palette);
     let shared = app
         .doc
@@ -1104,9 +1116,15 @@ fn palette_entry_body(
     let current = app
         .doc
         .color_context()
-        .and_then(|c| c.codes.get(index).copied())
+        .and_then(|c| c.codes.get(index).or(c.base.get(index)).copied())
         .unwrap_or(HwColor(0));
     ui.label(format!("Index {index} : {}", physical.describe(current)));
+    if half_brite && index < 32 {
+        ui.label(format!(
+            "Extra Half-Brite : l'entrée {} (demi-teinte) suit automatiquement.",
+            index + 32
+        ));
+    }
     if per_sprite {
         ui.label("Registre propre au sprite : la couleur ne concerne que le sprite courant.");
     } else {
@@ -1133,6 +1151,24 @@ fn palette_entry_body(
             if let Some(mut s) = app.doc.sprite().cloned() {
                 s.own_colors.insert(index as u32, code);
                 if let Err(e) = app.doc.replace_sprite(r, s) {
+                    app.notify(e);
+                }
+            }
+        } else if half_brite && index < 32 {
+            // Une seule édition annulable pour le registre et sa demi-teinte.
+            if let Some(before) = app.doc.project.palettes.get(pal_idx).cloned() {
+                let mut after = before.clone();
+                if let Some(e) = after.entries.get_mut(index) {
+                    *e = code;
+                }
+                if let Some(e) = after.entries.get_mut(index + 32) {
+                    *e = HwColor(sprite_hardware::profiles::amiga::half_brite(code.0));
+                }
+                if let Err(e) = app.doc.execute(Edit::Palette {
+                    palette: pal_idx,
+                    before,
+                    after,
+                }) {
                     app.notify(e);
                 }
             }
@@ -1346,6 +1382,11 @@ fn mode_info(app: &EditorApp, ui: &mut egui::Ui) {
                     Constraint::ColorsPerSpriteLine { max } => {
                         format!("{max} couleur(s) par ligne de sprite")
                     }
+                    Constraint::HoldAndModify(ham) => format!(
+                        "{} : {} registres de base ; sinon une seule composante changée par rapport au pixel de gauche",
+                        ham.label(),
+                        ham.base_entries()
+                    ),
                 })
                 .collect::<Vec<_>>()
                 .join(", "),

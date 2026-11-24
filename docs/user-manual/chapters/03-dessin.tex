@@ -62,6 +62,20 @@ l'Enterprise} (\id{enterprise/sw-pixel256}, section~\ref{sec:enterprise}) :
 mêmes niveaux 3-3-2, seul l'ordre des bits de l'octet exporté diffère
 (section~\ref{sec:nick-octets}).
 
+En \textbf{HAM6 sur l'Amiga} (\id{amiga-ocs/sw-ham6},
+section~\ref{sec:amiga-ehb-ham}), la couleur choisie est arrondie à
+12~bits, et la section \ui{Couleurs} affiche en plus le panneau
+\ui{Registres de base HAM6 : $N$/16 (palette $p$)}, avec le rappel
+\enquote{Une couleur de base est permise partout ; ailleurs, une seule
+composante peut changer par rapport au pixel de gauche. Maj+clic : éditer le
+registre.} Un clic sur un registre le prend comme encre gauche, un clic
+droit comme encre droite, \kbd{Maj}+clic ouvre la fenêtre \ui{Couleur de
+palette} (infobulle : \enquote{COLOR03 --- \$4C4}) ; \ui{+ registre}
+ajoute un registre blanc (16 au plus) et \ui{− dernier} retire le dernier
+(au moins un registre reste), ce qui peut rendre des pixels inaccessibles.
+Ces opérations s'annulent par \kbd{Ctrl+Z}. Les règles de dessin sont
+détaillées à la section~\ref{sec:ham-ehb}.
+
 \subsection{Modes indexés}
 
 La section \ui{Couleurs} affiche une ligne d'état, par exemple
@@ -134,7 +148,9 @@ exemple $R \times 4096 + V \times 64 + B$ en VGA, chapitre~\ref{chap:tuto-jalon5
 Les modes en \textbf{couleur directe} (PC RGB, MSX2 en SCREEN~8, MSX2+ en
 SCREEN~12, Falcon en couleur vraie, Enterprise en 256 couleurs) n'ont pas de palette du tout : la section \ui{Couleurs}
 propose deux sélecteurs, \ui{Gauche} et \ui{Droite}, et arrondit la
-couleur choisie à la profondeur du mode. Si l'écran est trop petit, le contenu
+couleur choisie à la profondeur du mode. Le HAM6 de l'Amiga, lui aussi en
+couleur directe, n'a pour palette que ses registres de base
+(section~\ref{sec:couleurs}). Si l'écran est trop petit, le contenu
 des fenêtres de dialogue défile et les boutons restent accessibles.
 
 \begin{itemize}
@@ -151,7 +167,8 @@ des fenêtres de dialogue défile et les boutons restent accessibles.
 
 En palette \textbf{libre} (CPC, modes logiciels du CPC Plus, PC indexé, PC
 VGA, MSX2 en sprites et en SCREEN~5 à~7, SAM Coupé, Atari
-ST, STE et Falcon, Amiga en modes logiciels, Archimedes en modes 9 et 12,
+ST, STE et Falcon, Amiga en modes logiciels sauf Extra Half-Brite,
+Archimedes en modes 9 et 12,
 Spectrum Next, TO8, TO9, Enterprise en 2 et 4 couleurs, DAI en 4 couleurs),
 les boutons \ui{+ entrée} et
 \ui{− dernière} ajoutent une entrée (blanche) ou retirent la dernière, dans
@@ -162,6 +179,16 @@ n'apparaissent pas : la palette garde toujours ses 16 entrées, les entrées
 0 à 7 se modifient librement et les entrées 8 à 15 doivent former un bloc
 FIXBIAS (tableau~\ref{tab:fixbias}), faute de quoi le diagnostic
 \id{palette.fixbias} est signalé.
+
+En \textbf{Extra Half-Brite} sur l'Amiga (\id{amiga-ocs/sw-ehb},
+section~\ref{sec:amiga-ehb-ham}), la ligne d'état indique \enquote{Palette
+1 : 64/64 entrées (libre (0--31) + demi-teintes (32--63))} et ces boutons
+n'apparaissent pas non plus. Modifier une entrée $n$ de 0 à 31 (la fenêtre
+précise \enquote{Extra Half-Brite : l'entrée $n + 32$ (demi-teinte) suit
+automatiquement.}) met aussi à jour sa demi-teinte, en une seule opération
+annulable. Les entrées 32 à 63 se peignent comme les autres, mais un
+\kbd{Maj}+clic sur l'une d'elles affiche seulement \enquote{Demi-teinte
+calculée par Denise : modifier l'entrée $n$.}
 
 \begin{attention}[Palettes imposées du Spectrum et des Thomson autres que le TO8 ; DAI en 16 couleurs]
 La palette du Spectrum est fixe (\enquote{Palette imposée par le matériel : non

@@ -436,7 +436,7 @@ aux sections~\ref{sec:sauv-vga} à~\ref{sec:sauv-to9}.
     pixels, pour chaque pixel un octet de masque (\texttt{\$FF} si le groupe
     est transparent) puis l'octet de VRAM YJK ; pas de palette
     (section~\ref{sec:sauv-msx2plus}). \\
-  \id{amiga-planar} & Amiga OCS/ECS (3 modes logiciels), AGA (256 couleurs) &
+  \id{amiga-planar} & Amiga OCS/ECS (5 modes logiciels, dont EHB et HAM6), AGA (256 couleurs) &
     un fichier \fichier{<nom>\_<sprite>.bob} par sprite (par ligne, une
     rangée par bitplan puis une rangée de masque, mots gros-boutistes, ordre
     du \texttt{BODY} ILBM), une image IFF ILBM \fichier{<nom>\_<sprite>\_N.iff}
@@ -811,13 +811,15 @@ erreur avec les commandes du tableau.
     groupe~16 ; ne rend pas la main (section~\ref{sec:sauv-msx2plus},
     chapitre~\ref{chap:tuto-jalon5}). Vérifié dans openMSX 19.1 (C-BIOS
     MSX2+) ; expérimental sur turbo~R. \\
-  \id{amiga-asm} (Amiga, modes logiciels) & \fichier{amiga\_draw.s},
-    \fichier{<nom>.bob} (première frame), \fichier{<nom>.pal},
-    \fichier{exemple.s} → \fichier{exemple} (exécutable AmigaDOS) &
+  \id{amiga-asm} (Amiga, modes logiciels) & \fichier{amiga\_blit.s},
+    \fichier{amiga\_draw.s}, \fichier{<nom>.bob} (première frame),
+    \fichier{<nom>.pal}, \fichier{exemple.s} → \fichier{exemple}
+    (exécutable AmigaDOS) &
     écran PAL de 256 lignes en mémoire Chip, liste Copper et palette,
-    première frame en (37, 20), bouton gauche de la souris pour revenir au
+    données recopiées en mémoire Chip, première frame dessinée \textbf{au
+    blitter} en (37, 20), bouton gauche de la souris pour revenir au
     système (section~\ref{sec:sauv-amiga-sw}). Vérifié dans FS-UAE 3.0.3
-    (A500 et A1200). \\
+    (A500 et A1200), avec les deux routines. \\
   \id{oric-asm} (Oric-1, Atmos) & \fichier{oric\_draw.s},
     \fichier{<nom>.ohr} (première frame), \fichier{exemple.s} →
     \fichier{exemple.tap} (cassette) &
@@ -1294,79 +1296,133 @@ chapitre~\ref{chap:tuto-jalon5} déroule ce parcours sur un exemple.
 
 Les modes logiciels de l'Amiga (section~\ref{sec:amiga-sw}) ---
 \id{amiga-ocs/sw-lores32} (5 bitplans), \id{sw-lores16} et \id{sw-hires16}
-(4 bitplans), \id{amiga-aga/sw-lores256} (8 bitplans) --- ont deux exporteurs
+(4 bitplans), \id{sw-ehb} et \id{sw-ham6} (6 bitplans),
+\id{amiga-aga/sw-lores256} (8 bitplans) --- ont deux exporteurs
 \enquote{validés par émulateur} dans FS-UAE 3.0.3 \cite{fsuae} (A500 avec
 Kickstart~1.3 pour l'OCS, A1200 avec Kickstart 40.063 pour l'AGA) : 0 pixel
-différent dans les quatre modes. Les images IFF exportées ont en outre été
-relues par le décodeur indépendant \texttt{ilbmtoppm} de Netpbm
-\cite{amiga-netpbm}.
+différent dans les six modes, avec chacune des deux routines d'affichage
+(12 cas). Les images IFF exportées ont en outre été relues par le décodeur
+indépendant \texttt{ilbmtoppm} de Netpbm \cite{amiga-netpbm}. Comme tout
+export natif, ils sont refusés tant que le projet n'est pas conforme, en
+particulier en HAM6 (\id{ham.unreachable}) et en EHB
+(\id{palette.half-brite}), section~\ref{sec:ham-ehb}.
 
 \paragraph{\ui{Amiga : bitplans + masque (ordre ILBM), images IFF ILBM,
 palette} (\id{amiga-planar}).}
 \begin{itemize}
   \item \fichier{<nom>\_<sprite>.bob}, un fichier par sprite, toutes ses
     frames à la suite. Par frame et pour chaque ligne : une rangée de $L/16$
-    mots par bitplan (plan~0 = bit de poids faible de l'index), puis
-    \textbf{une rangée de masque} (bit à 1 = pixel \emph{opaque}) ; mots de
-    16~bits gros-boutistes, bit~15 = pixel de gauche ; un pixel transparent a
-    des bits de plans nuls. Soit $L/16 \times H \times (\text{plans} + 1)
-    \times 2$ octets par frame (192 pour 16×16 en 5 plans, 288 en 8 plans).
-    C'est exactement l'ordre du chunk \texttt{BODY} d'une image ILBM non
-    compressée avec masque (section~\ref{sec:amiga-ilbm}, \cite{amiga-ilbm}) ;
+    mots par bitplan (plan~0 = bit de poids faible de la valeur du pixel),
+    puis \textbf{une rangée de masque} (bit à 1 = pixel \emph{opaque}) ;
+    mots de 16~bits gros-boutistes, bit~15 = pixel de gauche ; un pixel
+    transparent a des bits de plans nuls. Soit $L/16 \times H \times
+    (\text{plans} + 1) \times 2$ octets par frame (192 pour 16×16 en 5
+    plans, 224 en 6 plans, 288 en 8 plans). C'est exactement l'ordre du
+    chunk \texttt{BODY} d'une image ILBM non compressée avec masque
+    (section~\ref{sec:amiga-ilbm}, \cite{amiga-ilbm}). La valeur d'un pixel
+    est son index, de 0 à 63 en EHB ; en \textbf{HAM6}, c'est l'opération
+    HAM \texttt{cc nnnn} calculée à l'export depuis la couleur voulue
+    (registre de base si la couleur en est un, sinon la seule composante
+    qui change, le bleu si la couleur se répète ; figure~\ref{fig:amiga-ham6}) ;
   \item \fichier{<nom>\_<sprite>\_N.iff} : une \textbf{image IFF ILBM par
     frame} $N$ (à partir de 0), qui reprend ces octets dans son
     \texttt{BODY} (\texttt{BMHD} avec \texttt{masking = 1}, sans
-    compression, \texttt{CMAP} en RVB 8~bits, \texttt{CAMG} haute résolution
-    le cas échéant) : un logiciel de dessin de l'Amiga ou un convertisseur
-    peut l'ouvrir directement ;
-  \item \fichier{<nom>.pal}, palette du premier sprite : OCS/ECS,
-    $2^{\text{plans}}$ mots \texttt{COLOR}$xx$ au format \texttt{\$0RGB}
-    (64 octets en 32 couleurs) ; AGA, 512 mots : les 256 quartets forts
-    (\texttt{BPLCON3.LOCT = 0}) puis les 256 quartets faibles
-    (\texttt{LOCT = 1}), soit 8 banques de 32 registres (1\,024 octets).
+    compression, \texttt{CMAP} en RVB 8~bits, \texttt{CAMG}) : un logiciel
+    de dessin de l'Amiga ou un convertisseur peut l'ouvrir directement.
+    \texttt{CAMG} vaut \texttt{\$8000} en haute résolution,
+    \texttt{\$0080} en EHB (avec une \texttt{CMAP} de \textbf{64} entrées :
+    les 32 registres puis leurs demi-teintes exactes, car certains
+    décodeurs, dont \texttt{ilbmtoppm}, calculent sinon des demi-teintes
+    légèrement différentes sur 8~bits), \texttt{\$0800} en HAM6 (\texttt{CMAP}
+    des 16 registres de base), 0 sinon ;
+  \item \fichier{<nom>.pal}, palette du premier sprite : OCS/ECS, mots
+    \texttt{COLOR}$xx$ au format \texttt{\$0RGB}, à écrire à partir de
+    \texttt{COLOR00} : $2^{\text{plans}}$ mots dans les modes indexés
+    ordinaires (64 octets en 32 couleurs), \textbf{32 mots} en EHB (les
+    demi-teintes n'ont pas de registre ; écrire 64 mots déborderait de
+    \texttt{COLOR31}), \textbf{16 mots} en HAM6 (registres de base) ; AGA,
+    512 mots : les 256 quartets forts (\texttt{BPLCON3.LOCT = 0}) puis les
+    256 quartets faibles (\texttt{LOCT = 1}), soit 8 banques de 32 registres
+    (1\,024 octets).
 \end{itemize}
 
-\paragraph{\ui{Amiga : routine 68000 d'affichage masqué (vasm) + exécutable
-d'exemple} (\id{amiga-asm}).} Fichiers : \fichier{amiga\_draw.s} (routine
-\id{amiga\_draw\_masked}), \fichier{<nom>.bob} (première frame du premier
-sprite), \fichier{<nom>.pal} et \fichier{exemple.s}.
+\paragraph{\ui{Amiga : routines d'affichage masqué au blitter et au 68000
+(vasm) + exécutable d'exemple} (\id{amiga-asm}).} Fichiers :
+\fichier{amiga\_blit.s} (routine \id{amiga\_blit\_masked}, au blitter),
+\fichier{amiga\_draw.s} (routine \id{amiga\_draw\_masked}, au 68000 seul),
+\fichier{<nom>.bob} (première frame du premier sprite), \fichier{<nom>.pal}
+et \fichier{exemple.s}. Les deux routines (CPU 68000, syntaxe Motorola,
+assembleur vasm \texttt{vasmm68k\_mot}) ont la \textbf{même interface} et
+lisent les mêmes données \id{amiga-planar} : elles sont interchangeables,
+dans tous les modes (OCS/ECS et AGA, EHB et HAM6 compris).
 \begin{center}
 \begin{tabular}{@{}lp{11.5cm}@{}}
   \toprule
   Registre & Rôle \\
   \midrule
-  \texttt{a0} & adresse des données \id{amiga-planar} d'une frame \\
+  \texttt{a0} & adresse des données \id{amiga-planar} d'une frame (en
+    mémoire Chip pour le blitter) \\
   \texttt{a1} & adresse du plan~0 de l'écran \\
   \texttt{d0.w}, \texttt{d1.w} & $x$ \textbf{au pixel près}, $y$ \\
-  \texttt{d2.w} & largeur en mots ($L/16$) \\
-  \texttt{d3.w} & hauteur en lignes \\
+  \texttt{d2.w} & largeur en mots ($L/16$ ; de 1 à 63 pour le blitter) \\
+  \texttt{d3.w} & hauteur en lignes (de 1 à 1024 pour le blitter) \\
   \texttt{d4.w} & nombre de plans \\
   \texttt{d5.w} & octets par ligne d'un plan de l'écran (40 en basse
     résolution, 80 en haute) \\
   \texttt{d6.l} & distance en octets entre deux plans de l'écran \\
   \midrule
-  Effet & décalage de $x \bmod 16$ bits, puis pour chaque mot
+  Effet (68000) & décalage de $x \bmod 16$ bits, puis pour chaque mot
     \texttt{écran = (écran AND NOT masque) OR plan} ; accès longs : le mot
     qui suit le sprite est relu et réécrit inchangé \\
+  Effet (blitter) & un blit \enquote{cookie-cut} par plan : A = masque,
+    B = plan du sprite, C = D = écran, minterme \texttt{\$CA}
+    ($D = AB + \neg A C$), décalage $x \bmod 16$ sur A et B ; largeur du
+    sprite plus un mot, avec \texttt{BLTALWM = 0} : le mot qui suit le
+    sprite est réécrit inchangé ; la routine attend la fin du dernier blit \\
   Registres & tous préservés \\
-  Prérequis & le sprite doit tenir dans l'écran ; aucun découpage ; le
-    blitter n'est pas utilisé (il reste libre pour d'autres tâches) ; code
-    relogeable \\
+  Prérequis & le sprite doit tenir dans l'écran ; aucun découpage ; code
+    relogeable. \id{amiga\_draw\_masked} n'utilise pas le blitter (il reste
+    libre pour d'autres tâches). \id{amiga\_blit\_masked} exige données et
+    écran en \textbf{mémoire Chip} (le canal A lit 2 octets après la fin
+    des données), le DMA du blitter actif (\texttt{DMACON} :
+    \texttt{DMAEN} et \texttt{BLTEN}) et un blitter réservé à l'appelant
+    (système coupé ou \texttt{OwnBlitter}) \\
   \bottomrule
 \end{tabular}
 \end{center}
 \fichier{exemple.s} s'assemble en exécutable AmigaDOS par
 \lstinline{vasmm68k_mot -Fhunkexe -nosym -o exemple exemple.s} et se lance
-depuis le Shell (données et palette sont incluses par \texttt{incbin}). Le
-programme ouvre la \texttt{graphics.library}, réserve l'écran en mémoire
-Chip (\texttt{AllocMem}), coupe le multitâche (\texttt{Forbid}), les
+depuis le Shell (il contient la routine au blitter ; données et palette
+sont incluses par \texttt{incbin}). Le programme ouvre la
+\texttt{graphics.library}, réserve l'écran en mémoire Chip
+(\texttt{AllocMem}), coupe le multitâche (\texttt{Forbid}), les
 interruptions et le DMA après les avoir sauvegardés, construit une liste
-Copper (écran PAL de 256 lignes, plans non entrelacés, palette), remplit
-l'écran de la couleur~0, affiche la frame en \textbf{(37, 20)}, puis attend
-le \textbf{bouton gauche de la souris} et rend la main au système (liste
-Copper du système, DMA et interruptions d'origine, \texttt{Permit},
-\texttt{FreeMem}). \id{sprite-verify} assemble le même source avec
-\texttt{-Fbin} et le fait charger par un bloc d'amorçage de disquette.
+Copper (écran PAL de 256 lignes, plans non entrelacés ; 6 plans en EHB,
+\texttt{BPLCON0} avec le bit \texttt{HOMOD} en HAM6 ; palette : 32 registres
+en EHB, 16 en HAM6), remplit l'écran de la couleur~0, recopie les données
+du sprite en mémoire Chip, active le DMA du blitter, \textbf{dessine la
+frame au blitter} en \textbf{(37, 20)}, puis attend le \textbf{bouton
+gauche de la souris} et rend la main au système (liste Copper du système,
+DMA et interruptions d'origine, \texttt{Permit}, \texttt{FreeMem}). Pour
+dessiner au 68000, remplacez l'appel de \id{amiga\_blit\_masked} par celui
+de \id{amiga\_draw\_masked} (fichier \fichier{amiga\_draw.s}), avec les
+mêmes registres. \id{sprite-verify} assemble le même source avec
+\texttt{-Fbin} et le fait charger par un bloc d'amorçage de disquette ; il
+vérifie aussi la variante au 68000.
+
+\begin{verif}
+\id{sprite-verify amiga-sw} (section~\ref{sec:verif-emulateur}) exécute les
+six modes logiciels avec chacune des deux routines dans FS-UAE 3.0.3 : fond
+et repères, sprite en trois positions (dont deux qui se chevauchent, avec
+des décalages variés), capture de l'écran et comparaison pixel par pixel avec l'image attendue
+(tolérance de $\pm 4$ par composante RVB) ; en EHB, 64 couleurs toutes distinctes ; en HAM6, un sprite qui
+utilise des registres de base après chaque pixel transparent puis modifie
+le rouge, le vert et le bleu, sur un fond et des repères en registres de
+base. Résultat du 24~novembre~2026 : \textbf{0 pixel différent} dans les
+12 cas ; fichiers \fichier{.bob} décodés (opérations HAM6 comprises) et
+\fichier{.iff} relus par \texttt{ilbmtoppm}. Ce n'est pas une vérification
+sur matériel réel.
+\end{verif}
 
 \subsection{SAM Coupé, MODE~1 à~3 (\id{sam-linear}, \id{sam-asm})}
 \label{sec:sauv-sam-modes}
@@ -2446,7 +2502,7 @@ Du moins au plus sûr :
   \id{falcon-sprite}, \id{falcon-asm} & validé par émulateur & Hatari 2.4.1 (machine Falcon, moniteur VGA, TOS 4.04 fournie par l'utilisateur), 256 couleurs et couleur vraie, palette personnalisée, sprite masqué en trois positions \\
   \id{vga-linear}, \id{vga-asm} & validé par émulateur & DOSBox 0.74-3 \cite{vga-dosbox} (\texttt{svga\_s3}), palette DAC personnalisée, sprite masqué en trois positions ; couleurs comparées à $\pm 4$ \\
   \id{archimedes-}\allowbreak\id{sprite}, \id{archimedes-}\allowbreak\id{asm} & validé par émulateur & MAME 0.264 \cite{archimedes-mame} (\texttt{aa310}, RISC OS 3.10, ROM fournies par l'utilisateur), modes 9, 12 et 13 \\
-  \id{amiga-planar}, \id{amiga-asm} & validé par émulateur & FS-UAE 3.0.3 : OCS 320×256 en 32 et 16 couleurs, 640×256 en 16 couleurs (A500), AGA 320×256 en 256 couleurs (A1200) ; images \fichier{.iff} relues par \texttt{ilbmtoppm} \\
+  \id{amiga-planar}, \id{amiga-asm} & validé par émulateur & FS-UAE 3.0.3 : OCS 320×256 en 32 et 16 couleurs, 640×256 en 16 couleurs, Extra Half-Brite et HAM6 (A500), AGA 320×256 en 256 couleurs (A1200), chacun avec la routine au blitter et la routine 68000 ; images \fichier{.iff} relues par \texttt{ilbmtoppm} \\
   \id{msx2plus-yjk}, \id{msx2plus-rom} & validé par émulateur (MSX2+) & openMSX 19.1 (C-BIOS MSX2+) ; sur MSX turbo~R : \id{msx2plus-yjk} \enquote{validé par tests (vecteurs)}, \id{msx2plus-rom} \enquote{expérimental} (cible \id{turbor} non exécutée, ROM système absentes) \\
   \id{pc-raw}, \id{zx-scr} & validé par tests (vecteurs) & pas exécutés dans un émulateur \\
   \id{code-c}, \id{code-rust}, \id{code-python} & validé par tests (vecteurs) & compilation vérifiée ; le niveau de l'exporteur natif utilisé est rappelé dans l'en-tête \\
@@ -2495,7 +2551,7 @@ cargo run -p sprite-verify -- turbor     # la même cartouche sur MSX turbo R (R
 cargo run -p sprite-verify -- sam        # sam-linear + sam-asm dans SimCoupe (MODE 4, puis 1 à 3)
 cargo run -p sprite-verify -- amiga      # amiga-sprite simple et attaché dans FS-UAE (A500)
 cargo run -p sprite-verify -- aga        # amiga-aga-sprite 16/32/64 px dans FS-UAE (A1200)
-cargo run -p sprite-verify -- amiga-sw   # amiga-planar + amiga-asm (OCS et AGA) dans FS-UAE
+cargo run -p sprite-verify -- amiga-sw   # amiga-planar + amiga-asm (6 modes x 2 routines) dans FS-UAE
 cargo run -p sprite-verify -- archimedes # archimedes-sprite + archimedes-asm dans MAME (modes 9, 12, 13)
 cargo run -p sprite-verify -- atari      # atari-planar + atari-asm (ST, STE), falcon-sprite + falcon-asm
 cargo run -p sprite-verify -- dai        # dai-linear + dai_draw_masked (8080) dans MAME (6 modes)
@@ -2565,7 +2621,9 @@ les cibles :
     (1.3 pour l'OCS, 3.x pour l'AGA) ; \texttt{ilbmtoppm} de Netpbm
     \cite{amiga-netpbm}, s'il est installé, relit les fichiers
     \fichier{.iff}. La variable \texttt{AMIGA\_SW\_MODE} (par exemple
-    \texttt{sw-lores32}) limite la vérification à un seul mode ;
+    \texttt{sw-lores32}) limite la vérification à un seul mode, et
+    \texttt{AMIGA\_SW\_ROUTINE} (\texttt{blitter} ou \texttt{68000}) à une
+    seule des deux routines ;
   \item Archimedes : \texttt{mame} \cite{archimedes-mame}, les ROM
     \fichier{aa310.zip} et \fichier{archimedes\_keyboard.zip} fournies par
     l'utilisateur (variable \texttt{ARC\_ROMPATH}, sinon

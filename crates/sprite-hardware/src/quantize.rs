@@ -36,6 +36,22 @@ pub fn free_palette(
     codes
 }
 
+/// Palette Extra Half-Brite de l'Amiga (64 entrées) : 32 registres choisis
+/// comme une palette libre ([`free_palette`] sur la palette 12 bits), complétés
+/// par du noir s'il y a moins de 32 couleurs, puis leurs 32 demi-teintes
+/// ([`crate::profiles::amiga::half_brite`]). Les couleurs sombres ne sont pas
+/// recherchées parmi les demi-teintes (choix simple et déterministe).
+pub fn half_brite_palette(physical: PhysicalPalette, colors: &[(Rgba8, usize)]) -> Vec<HwColor> {
+    let mut codes = free_palette(physical, 32, None, colors);
+    codes.resize(32, HwColor(0));
+    let halves: Vec<HwColor> = codes
+        .iter()
+        .map(|c| HwColor(crate::profiles::amiga::half_brite(c.0)))
+        .collect();
+    codes.extend(halves);
+    codes
+}
+
 /// Compte les couleurs distinctes (alpha ignoré), triées par valeur RGB.
 pub fn unique_colors(colors: impl IntoIterator<Item = Rgba8>) -> Vec<(Rgba8, usize)> {
     let mut map: BTreeMap<u32, usize> = BTreeMap::new();

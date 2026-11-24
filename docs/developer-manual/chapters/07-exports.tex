@@ -76,8 +76,10 @@ section~\ref{sec:sprite-verify}) :
     (C-BIOS MSX2+) pour le MSX2+ \emph{seulement}
     (section~\ref{sec:exp-msx2plus}) ;
   \item \code{amiga-planar}, \code{amiga-asm} (jalon~5) : FS-UAE 3.0.3,
-    A500 (Kickstart~1.3) pour les trois modes OCS et A1200 (Kickstart
-    40.063) pour le mode AGA (section~\ref{sec:exp-amiga-sw}) ;
+    A500 (Kickstart~1.3) pour les cinq modes OCS, dont l'Extra Half-Brite et
+    le HAM6 (24~novembre 2026), et A1200 (Kickstart 40.063) pour le mode
+    AGA, chacun avec la routine 68000 et la routine au blitter
+    (sections~\ref{sec:exp-amiga-sw} et~\ref{sec:asm-amiga-sw}) ;
   \item \code{msx2-bitmap}, \code{msx2-bitmap-asm} (jalon~5) : openMSX 19.1
     (C-BIOS MSX2), SCREEN~5 à~8 (section~\ref{sec:exp-msx2-sw}) ;
   \item \code{ep-linear}, \code{ep-asm} (jalon~5) : MAME 0.264
@@ -230,8 +232,8 @@ compatible (section~\ref{sec:codegen}).
   \code{archimedes-}\allowbreak\code{asm} & idem & \code{arc\_draw.s} (routine ARM2), \code{base.arc} (première frame), \code{exemple.s} (→ binaire pour \hex{\&8000}, palette incluse dans le source) ; \code{EmulatorVerified} (jalon~5) \\
   \code{msx2plus-yjk} & \code{msx2plus/sw-yjk}, \code{msx-turbo-r/sw-yjk} & \code{base\_<sprite>.yjk} par sprite (pas de palette : couleur directe) ; \code{EmulatorVerified} (MSX2+), \code{TestedByVectors} (turbo~R) (jalon~5, section~\ref{sec:exp-msx2plus}) \\
   \code{msx2plus-rom} & idem & \code{yjk\_draw.asm} (routine Z80), \code{base.yjk} (première frame), \code{exemple.asm} (→ \code{exemple.rom}, 16~Ko) ; \code{EmulatorVerified} (MSX2+), \code{Experimental} (turbo~R) \\
-  \code{amiga-planar} & \code{amiga-ocs/sw-lores32}, \code{sw-lores16}, \code{sw-hires16}, \code{amiga-aga/sw-lores256} & \code{base\_<sprite>.bob} par sprite, \code{base\_<sprite>\_$k$.iff} (une image IFF ILBM par frame), \code{base.pal} (premier sprite) ; \code{EmulatorVerified} (jalon~5, section~\ref{sec:exp-amiga-sw}) \\
-  \code{amiga-asm} & idem & \code{amiga\_draw.s} (routine 68000), \code{base.bob} (première frame), \code{base.pal}, \code{exemple.s} (→ exécutable AmigaDOS \code{exemple}) ; \code{EmulatorVerified} (jalon~5) \\
+  \code{amiga-planar} & \code{amiga-ocs/sw-lores32}, \code{sw-lores16}, \code{sw-hires16}, \code{sw-ehb}, \code{sw-ham6}, \code{amiga-aga/sw-lores256} & \code{base\_<sprite>.bob} par sprite (index, ou opérations HAM6), \code{base\_<sprite>\_$k$.iff} (une image IFF ILBM par frame, \code{CAMG} EHB ou HAM), \code{base.pal} (premier sprite ; 32~registres en EHB, 16 en HAM6) ; \code{EmulatorVerified} (jalon~5, section~\ref{sec:exp-amiga-sw}) \\
+  \code{amiga-asm} & idem & \code{amiga\_blit.s} (routine au blitter), \code{amiga\_draw.s} (routine 68000), \code{base.bob} (première frame), \code{base.pal}, \code{exemple.s} (→ exécutable AmigaDOS \code{exemple}, dessin au blitter) ; \code{EmulatorVerified} (jalon~5) \\
   \code{next-sprites} & \code{spectrum-next/}\allowbreak\code{hw-sprite-8bit}, \code{hw-sprite-4bit} & \code{base.spr} (un motif par frame, 256 ou 128 octets ; 64 ou 128 au plus), \code{base.nxp} (2 octets par entrée, premier sprite) ; \code{EmulatorVerified} (jalon~4, section~\ref{sec:next-format}) \\
   \code{next-nex} & idem & fichiers de \code{next-sprites} + \code{exemple.asm} (→ \code{exemple.nex}) ; \code{EmulatorVerified} (jalon~4) \\
   \code{thomson-}\allowbreak\code{linear} & \code{thomson-mo5/*}, \code{thomson-to7/*}, \code{thomson-to8/*}, \code{thomson-to9/sw-attr8x1} (jalon~5) & \code{base\_<sprite>.thm} par sprite ; TO8 et TO9 : \code{base.pal} (2 octets par registre, premier sprite) ; \code{EmulatorVerified}, \code{TestedByVectors} pour \code{sw-attr8x1-to7} (jalon~4, section~\ref{sec:thomson-format} ; TO9 : section~\ref{sec:exp-to9}) \\
@@ -1787,77 +1789,174 @@ section~\ref{sec:asm-msx2plus}.
 \subsection{Amiga, modes logiciels : \code{.bob}, IFF ILBM et palette (jalon~5)}
 \label{sec:exp-amiga-sw}
 
-Référence \code{[amiga-planar]} \cite{amiga-hrm,amiga-ilbm}. Module
+Référence \code{[amiga-planar]} \cite{amiga-hrm,amiga-ilbm} et, pour
+l'Extra Half-Brite et le HAM6, \code{[amiga-ham-ehb]} \cite{winuae}. Module
 \fichier{native/amiga\_planar.rs}, exporteurs \code{amiga-planar} et
-\code{amiga-asm} (ADR-030, section~\ref{sec:mat-amiga-sw}). La fonction privée
-\code{amiga\_sw(machine, mode)} de \fichier{export.rs} choisit le nombre de
-plans et la résolution, et refuse les combinaisons incohérentes :
+\code{amiga-asm} (ADR-030, ADR-036, section~\ref{sec:mat-amiga-sw}). La
+fonction privée \code{amiga\_sw(machine, mode)} de \fichier{export.rs}
+choisit le nombre de plans, la résolution, l'affichage (\code{ViewMode}) et
+le nombre de registres de couleur, et refuse les combinaisons incohérentes :
 
 \begin{lstlisting}[language=Rust,caption={[Modes logiciels Amiga de l'export]Choix des
   plans d'un mode logiciel Amiga (\fichier{crates/sprite-formats/src/export.rs}).},label={lst:amiga-sw}]
 fn amiga_sw(machine: &str, mode: &str) -> Option<AmigaSw> {
-    use sprite_hardware::profiles::amiga::{is_hires, planes};
+    use amiga_planar::ViewMode;
+    use sprite_hardware::profiles::amiga::{is_hires, palette_registers, planes};
     let aga = machine == "amiga-aga";
     if !(aga || machine == "amiga-ocs") {
         return None;
     }
     let planes = planes(mode)?;
+    let hires = is_hires(mode);
+    let view = match mode {
+        "sw-ehb" => ViewMode::ExtraHalfBrite,
+        "sw-ham6" => ViewMode::Ham6,
+        _ if hires => ViewMode::Hires,
+        _ => ViewMode::Lores,
+    };
     (aga == (planes == 8)).then_some(AmigaSw {
         planes,
-        hires: is_hires(mode),
+        hires,
         aga,
+        view,
+        registers: palette_registers(mode)?,
     })
 }
 \end{lstlisting}
 
 \noindent \code{planes(mode)} vaut 5 (\code{sw-lores32}), 4
-(\code{sw-lores16}, \code{sw-hires16}) ou 8 (\code{sw-lores256}) et
-\code{None} pour les modes de sprites matériels ; la condition
-\code{aga == (planes == 8)} réserve le mode 8~plans à l'AGA et les modes
-OCS à la machine OCS.
+(\code{sw-lores16}, \code{sw-hires16}), 6 (\code{sw-ehb}, \code{sw-ham6})
+ou 8 (\code{sw-lores256}) et \code{None} pour les modes de sprites
+matériels ; la condition \code{aga == (planes == 8)} réserve le mode
+8~plans à l'AGA et les modes OCS à la machine OCS ;
+\code{palette\_registers(mode)} donne $2^{\mathit{plans}}$, 32 en EHB et 16
+en HAM6. L'énumération publique \code{ViewMode} décrit l'affichage associé
+aux données :
+
+\begin{center}
+  \small
+  \begin{tabular}{@{}llll@{}}
+    \toprule
+    \code{ViewMode} & Mode & \code{camg()} & \code{cmap\_entries(planes)} \\
+    \midrule
+    \code{Lores} & basse résolution, valeur = index & \hex{\$0000} & $2^{\mathit{plans}}$ \\
+    \code{Hires} & haute résolution & \hex{\$8000} & $2^{\mathit{plans}}$ \\
+    \code{ExtraHalfBrite} & \code{sw-ehb}, valeur = index 0--63 & \hex{\$0080} & 64 \\
+    \code{Ham6} & \code{sw-ham6}, valeur = opération \texttt{cc nnnn} & \hex{\$0800} & 16 \\
+    \bottomrule
+  \end{tabular}
+\end{center}
+
+\noindent Deux fonctions privées choisissent les données selon le mode :
+\code{amiga\_codes(ctx, cc)} renvoie les registres d'un sprite
+(\code{cc.codes} en mode indexé, \code{cc.base} en HAM) et
+\code{amiga\_frame\_bytes(ctx, sw, cc, frame)} appelle
+\code{encode\_frame\_ham6} en HAM6 (16~premiers registres de base) et
+\code{encode\_frame} sinon.
 
 \begin{itemize}
-  \item \textbf{frame} (\code{.bob}, \code{encode\_frame(frame, planes, t)})
-    : mots de 16~bits \textbf{gros-boutistes}, bit~15 = pixel de gauche du
-    mot ; pour chaque ligne, de haut en bas, \code{planes} rangées de $w/16$
-    mots (plan~0 = bit de poids faible de l'index), puis \textbf{une rangée
-    de masque} (bit à~1 = pixel \emph{opaque}) ; un pixel transparent a des
-    bits de plans nuls. C'est exactement l'ordre du chunk \code{BODY} d'un
+  \item \textbf{frame} (\code{.bob}) : \code{encode\_values(size: Size,
+    planes: u32, values: \&[Option<u32>]) -> Result<Vec<u8>, FormatError>}
+    écrit des valeurs déjà calculées (\code{None} = transparent, ligne par
+    ligne) ; \code{encode\_frame(frame, planes, t)} lui passe les index
+    d'une frame indexée, \code{encode\_frame\_ham6(frame, base, t)} les
+    opérations HAM6 (ci-dessous). Mots de 16~bits \textbf{gros-boutistes},
+    bit~15 = pixel de gauche du mot ; pour chaque ligne, de haut en bas,
+    \code{planes} rangées de $w/16$ mots (plan~0 = bit de poids faible de
+    la valeur), puis \textbf{une rangée de masque} (bit à~1 = pixel
+    \emph{opaque}) ; un pixel transparent a des bits de plans nuls. C'est exactement l'ordre du chunk \code{BODY} d'un
     fichier ILBM non compressé avec \code{masking = 1} (\code{mskHasMask}).
     Taille (\code{frame\_len}) : $w/16 \cdot 2 \cdot (\mathit{plans} + 1)
     \cdot h$ ; largeur non multiple de 16 ou plans hors de 1--8 :
-    \code{Unsupported} ; index $> 2^{\mathit{plans}} - 1$ :
+    \code{Unsupported}, de même qu'un nombre de valeurs différent de
+    $w \times h$ ; valeur $> 2^{\mathit{plans}} - 1$ :
     \code{NotCompliant}. Contrairement à l'Atari (masque puis plans
     \emph{par groupe} de 16~pixels), les plans sont groupés \emph{par ligne}
     et le masque vient en dernier (figure~\ref{fig:planar-orders}) ;
   \item \textbf{image IFF} (\code{base\_<sprite>\_$k$.iff}, une par frame,
-    \code{ilbm(frame, planes, t, rgb, hires)}) : \code{FORM} … \code{ILBM},
-    chunk \code{BMHD} de 20~octets ($w$, $h$, $x = y = 0$, nPlanes,
-    masking = 1, compression = 0, pad, transparentColor = 0, aspect 1:1 ou
-    1:2 en haute résolution, page 320 ou 640 × 256), \code{CMAP} ($2^p$
-    entrées RVB 8~bits), \code{CAMG} (\hex{\$8000} en haute résolution, 0
-    sinon) et \code{BODY} = octets du \code{.bob} ; un chunk de longueur
-    impaire est complété d'un octet nul ;
+    \code{ilbm(size: Size, planes: u32, body: \&[u8], rgb: \&[u32], view:
+    ViewMode) -> Vec<u8>}, qui ne peut plus échouer : le \code{BODY} est
+    calculé avant, par \code{encode\_frame} ou \code{encode\_frame\_ham6}) :
+    \code{FORM} … \code{ILBM}, chunk \code{BMHD} de 20~octets ($w$, $h$,
+    $x = y = 0$, nPlanes, masking = 1, compression = 0, pad,
+    transparentColor = 0, aspect 1:1 ou 1:2 en haute résolution, page 320
+    ou 640 × 256), \code{CMAP} (\code{view.cmap\_entries(planes)} entrées
+    RVB 8~bits), \code{CAMG} (\code{view.camg()}) et \code{BODY} = octets du
+    \code{.bob} ; un chunk de longueur impaire est complété d'un octet nul.
+    En EHB, la \code{CMAP} contient les 32~registres \emph{et} leurs
+    32~demi-teintes exactes (\code{(code >{}> 1) \& \$777} étendu sur
+    8~bits) : avec 32~entrées seulement, un lecteur comme \code{ilbmtoppm}
+    divise par deux les valeurs \emph{8~bits} (\hex{\$F} → 127 au lieu de
+    \hex{\$7} → 119), alors que les lecteurs qui n'utilisent que 32~entrées
+    recalculent leurs demi-teintes et ne sont pas gênés ; en HAM6, elle
+    contient les 16~registres de base ;
   \item \textbf{palette} (\code{.pal}, premier sprite) : OCS/ECS,
-    \code{encode\_palette\_ocs(codes, 2\textasciicircum plans)} : un mot
-    \hex{\$0RGB} par registre \code{COLORxx} ; AGA,
+    \code{encode\_palette\_ocs(codes, registers)} : un mot \hex{\$0RGB} par
+    registre \code{COLORxx}, \code{registers} =
+    \code{palette\_registers(mode)} (32 en EHB : les demi-teintes n'ont pas
+    de registre, et écrire 64~mots déborderait de \code{COLOR31} ; 16 en
+    HAM6 : les registres de base ; le manifeste le précise) ; AGA,
     \code{encode\_palette\_aga\_split(codes)} : 256~mots des \emph{quartets
     forts} (à écrire avec \code{BPLCON3.LOCT} = 0) puis 256~mots des
     \emph{quartets faibles} (\code{LOCT} = 1), registres \code{COLOR00…31}
     des 8~banques dans l'ordre ;
   \item \textbf{décodeur} : \code{decode\_frame(bytes, w, h, planes)}
     (\code{None} = transparent, \code{Corrupt} si la longueur est
-    incohérente) ; la vérification en émulateur relit en outre le
-    \code{.iff} par \code{ilbmtoppm} (Netpbm \cite{amiga-netpbm}), décodeur
-    indépendant.
+    incohérente) donne les valeurs ; en HAM6,
+    \code{decode\_ham6(values, width, base) -> Result<Vec<Option<u16>{}>,
+    FormatError>} les transforme en codes 12~bits, ligne par ligne
+    (\code{Corrupt} pour une modification sans couleur de gauche connue) ;
+    la vérification en émulateur relit en outre le \code{.iff} par
+    \code{ilbmtoppm} (Netpbm \cite{amiga-netpbm}), décodeur indépendant qui
+    gère les \code{CAMG} EHB et HAM.
 \end{itemize}
+
+\paragraph{Codage HAM6.} \code{ham6\_values(frame, base, t) ->
+Result<Vec<Option<u32>{}>, FormatError>} lit chaque ligne de la frame
+(couleur directe), convertit les pixels opaques en codes 12~bits
+(\code{ham::code\_of}) et les confie à \code{ham::encode\_row}
+(section~\ref{sec:mat-amiga-ham}) ; la valeur d'un pixel est
+\code{HamOp::value()}, \texttt{cc nnnn}. Un pixel inaccessible donne
+\code{FormatError::NotCompliant} (nombre de pixels fautifs, premier pixel
+\enquote{\texttt{pixel (x, y) : couleur inaccessible en Hold-And-Modify}}) :
+l'encodeur revérifie la règle même si le validateur a été contourné (test
+\code{ham6\_export\_refuses\_unreachable\_pixels}, \fichier{export.rs} :
+noir puis \hex{\$5A5}, deux composantes changées, refusé par la validation
+\emph{et} par \code{amiga-planar}). La figure~\ref{fig:ham6-encoding} suit
+le vecteur de \code{ham6\_reference\_vector} de la couleur du projet
+jusqu'aux octets.
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/fig-ham6-encoding.tex}}
+  \caption[Codage HAM6 d'une ligne]{Codage HAM6 d'une ligne de sprite, des
+    couleurs du projet aux octets du \code{.bob} (vecteur de
+    \code{ham6\_reference\_vector}, \fichier{native/amiga\_planar.rs} ;
+    registres de base \hex{\$000}, \hex{\$F00}, \hex{\$0F0} ; pixels 5 à~15
+    transparents).}
+  \label{fig:ham6-encoding}
+\end{figure}
+
+Lecture du vecteur HAM6, plan par plan : les valeurs non nulles sont \hex{01}
+(pixel~0, \code{Base(1)} = \hex{\$F00}), \hex{1A} = \texttt{01 1010}
+(pixel~1, bleu ← \hex{A} : \hex{\$F0A}), \hex{02} (pixel~3,
+\code{Base(2)} = \hex{\$0F0}) et \hex{35} = \texttt{11 0101} (pixel~4,
+vert ← 5 : \hex{\$050}) ; le pixel~2 est transparent, si bien que le
+pixel~3 doit être une couleur de base. Plan~0 (bit~0) : pixels 0 et~4 →
+\hex{8800} ; plan~1 : pixels 1 et~3 → \hex{5000} ; plan~2 : pixel~4 →
+\hex{0800} ; plan~3 : pixel~1 → \hex{4000} ; plan~4 : pixels 1 et~4 →
+\hex{4800} ; plan~5 : pixel~4 → \hex{0800} ; masque : pixels 0, 1, 3 et~4
+→ \hex{D800}. \code{decode\_ham6} rend les couleurs d'origine ; un
+\hex{\$123} posé en (6, 0), après un pixel transparent, fait échouer
+\code{encode\_frame\_ham6} (\code{NotCompliant \{count: 1, ..\}}) et
+\code{decode\_ham6(\&[None, Some(0x21)], 2, \&base)} échoue.
 
 \begin{table}[htbp]
   \centering
   \caption{Vecteurs Amiga logiciel (\code{reference\_vectors},
     \fichier{native/amiga\_planar.rs}).}
   \label{tab:vec-amiga-planar}
-  \begin{tabularx}{\linewidth}{@{}Xl@{}}
+  \begin{tabularx}{\linewidth}{@{}X>{\raggedright\arraybackslash}p{6.6cm}@{}}
     \toprule
     Entrée & Octets attendus \\
     \midrule
@@ -1866,12 +1965,18 @@ OCS à la machine OCS.
     même frame, 2 plans & \code{Err} (index 5 > 3) \\
     \code{encode\_palette\_ocs(\&[0xF00, 0x123], 3)} & \hex{0F 00 01 23 00 00} \\
     \code{encode\_palette\_aga\_split(\&[0x12\_34\_56])} : octets 0--1 ; 512--513 & \hex{01 35} ; \hex{02 46} \\
-    \code{ilbm(\dots, 3 plans)} & \texttt{FORM}, puis \texttt{ILBMBMHD} (octets 8--15), nPlanes = 3, masking = 1, fin = \code{.bob} \\
+    \code{ilbm(\dots, 3, \dots, ViewMode::Lores)} & \texttt{FORM}, puis \texttt{ILBMBMHD} (octets 8--15), \texttt{CMAP} de 24~octets (8 × RVB), nPlanes = 3, masking = 1, fin = \code{.bob} \\
+    \midrule
+    \multicolumn{2}{@{}l}{\emph{\code{ham6\_reference\_vector} (24~novembre 2026)}} \\
+    ligne 16×1, registres \hex{\$000 \$F00 \$0F0} : \hex{\$F00}, \hex{\$F0A}, —, \hex{\$0F0}, \hex{\$050}, puis transparent & valeurs \hex{01 1A} — \hex{02 35} ; octets \hex{88 00 50 00 08 00 40 00 48 00 08 00 D8 00} \\
+    \multicolumn{2}{@{}l}{\emph{\code{ilbm\_view\_modes} (6~plans, index~40)}} \\
+    \code{ExtraHalfBrite} ; \code{Ham6} ; \code{Hires} & \code{CAMG} \hex{\$0080}, 64 entrées ; \hex{\$0800}, 16 ; \hex{\$8000}, 64 \\
     \bottomrule
   \end{tabularx}
 \end{table}
 
-Lecture : plan~0 = bits~0 de 5, 2, 7 → pixels 0 et~15 → \hex{8001} ;
+Lecture du premier vecteur du tableau~\ref{tab:vec-amiga-planar} :
+plan~0 = bits~0 de 5, 2, 7 → pixels 0 et~15 → \hex{8001} ;
 plan~1 = bits~1 → pixels 1 et~15 → \hex{4001} ; plan~2 = bits~2 → pixels 0
 et~15 → \hex{8001} ; masque : pixels 0, 1, 15 → \hex{C001}. AGA :
 \hex{12\,34\,56} donne les quartets forts 1, 3, 5 (\hex{0135}) et faibles
@@ -1882,7 +1987,10 @@ réelles de \code{sprite-cli}) : \code{amiga-ocs/sw-lores16} donne un
 \code{FORM}, chunks de 28, 56, 12 et 28~octets) et un \fichier{.pal} de
 32~octets ; \code{amiga-aga/sw-lores256}, un \fichier{.bob} de 36~octets, un
 \fichier{.iff} de 872~octets (\code{CMAP} de 768) et un \fichier{.pal} de
-1\,024~octets. Routine et exécutable : section~\ref{sec:asm-amiga-sw}.
+1\,024~octets. En EHB, le \fichier{.pal} a 64~octets (32~registres) ; en
+HAM6, 32~octets (16~registres de base), contrôlés par
+\code{amiga\_example\_assembles}. Routines et exécutable :
+section~\ref{sec:asm-amiga-sw}.
 
 \subsection{MSX2, modes bitmap SCREEN~5 à~8 : \code{.m2b} et palette (jalon~5)}
 \label{sec:exp-msx2-sw}
@@ -2675,6 +2783,7 @@ l'utilisateur reçoit est exactement ce qui a été vérifié.
     \code{YJK\_DRAW: \&str} & \code{yjk\_draw} (Z80, sjasmplus) & \code{msx2plus-rom} \\
     \code{yjk\_example\_rom(e: \&YjkExample<'\_>) -> String} & cartouche \code{.rom} 16~Ko & \code{msx2plus-rom} \\
     \code{AMIGA\_DRAW\_MASKED: \&str} & \code{amiga\_draw\_masked} (68000, vasm) & \code{amiga-asm} \\
+    \code{AMIGA\_BLIT\_MASKED: \&str} & \code{amiga\_blit\_masked} (68000 + blitter, vasm ; 24~novembre 2026) & \code{amiga-asm} \\
     \code{amiga\_example(e: \&AmigaExample<'\_>) -> String} & exécutable AmigaDOS (\code{-Fhunkexe}) ou binaire relogeable (\code{-Fbin}) & \code{amiga-asm} \\
     \code{SAM\_MODE2\_DRAW: \&str} & \code{sam\_mode2\_draw} (Z80, sjasmplus) & \code{sam-asm} (MODE~2) \\
     \code{sam\_mode\_example\_sbt(e: \&SamModeExample<'\_>) -> String} & \code{.sbt} des MODE~1 à~3 & \code{sam-asm} \\
@@ -3482,14 +3591,19 @@ accès aux ports du VDP par le S1990 est une \emph{hypothèse} de
 \code{msx2plus-rom} pour \code{msx-turbo-r} tant que la cartouche n'a pas
 été exécutée (section~\ref{sec:verif-msx2plus}).
 
-\subsection{Amiga : \code{amiga\_draw\_masked} et exécutable AmigaDOS (jalon~5)}
+\subsection{Amiga : \code{amiga\_draw\_masked}, \code{amiga\_blit\_masked} et exécutable AmigaDOS (jalon~5)}
 \label{sec:asm-amiga-sw}
 
-Exporteur \code{amiga-asm} : \fichier{amiga\_draw.s} (constante
-\code{AMIGA\_DRAW\_MASKED}), \code{base.bob} (première frame),
-\code{base.pal} et \fichier{exemple.s}. C'est le premier programme d'exemple
-Amiga livré à l'utilisateur (les blocs d'amorçage des sprites matériels
-restent internes à \crate{sprite-verify}).
+Exporteur \code{amiga-asm} : \fichier{amiga\_blit.s} (constante
+\code{AMIGA\_BLIT\_MASKED}, depuis le 24~novembre 2026),
+\fichier{amiga\_draw.s} (constante \code{AMIGA\_DRAW\_MASKED}),
+\code{base.bob} (première frame), \code{base.pal} et \fichier{exemple.s}.
+C'est le premier programme d'exemple Amiga livré à l'utilisateur (les blocs
+d'amorçage des sprites matériels restent internes à \crate{sprite-verify}).
+Les deux routines ont la même interface et lisent le même format de données
+(ADR-036) : elles sont interchangeables, la seconde laissant le 68000 libre
+pendant les transferts mais exigeant des données en mémoire Chip et le
+blitter.
 
 \begin{table}[htbp]
   \centering
@@ -3537,30 +3651,196 @@ du masque, relue pour chaque plan, \code{a6} = destination dans le plan
 courant de l'écran), ce qui suit l'ordre ILBM des données
 (figure~\ref{fig:planar-orders}).
 
+\subsubsection{Routine au blitter \code{amiga\_blit\_masked}}
+\label{sec:asm-amiga-blit}
+
+La routine dessine le même sprite masqué par un \emph{cookie-cut} au
+blitter (référence \code{[amiga-ham-ehb]}, HRM, chapitre Blitter
+\cite{amiga-hrm} ; WinUAE \cite{winuae}, \fichier{blitter.cpp} et
+\fichier{custom.cpp}) : un blit par bitplan, A = masque, B = plan du sprite,
+C = décor, D = écran (C et D pointent la même adresse).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Contrat de \code{amiga\_blit\_masked} (commentaire d'en-tête de \code{AMIGA\_BLIT\_MASKED}).}
+  \label{tab:asm-amiga-blit}
+  \small
+  \begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    Élément & Valeur \\
+    \midrule
+    CPU, assembleur & Motorola 68000 et blitter d'Agnus ; vasm \code{vasmm68k\_mot}, syntaxe Motorola \\
+    Machine, mode & Amiga OCS/ECS/AGA, bitplans non entrelacés ; tous les modes logiciels (index ou opérations HAM6 : la routine copie des bits) \\
+    Entrée & identique à \code{amiga\_draw\_masked} : \code{a0} = données d'une frame \textbf{en mémoire Chip}, \code{a1} = plan~0 de l'écran (Chip), \code{d0.w} = $x$ (pixels), \code{d1.w} = $y$, \code{d2.w} = largeur en mots (1 à~63), \code{d3.w} = hauteur (1 à~1\,024), \code{d4.w} = plans, \code{d5.w} = octets par ligne d'un plan de l'écran, \code{d6.l} = distance entre deux plans de l'écran \\
+    Prérequis & DMA du blitter actif (\code{DMACON} : \code{DMAEN | BLTEN}) et blitter réservé à l'appelant (système coupé ou \code{OwnBlitter}) \\
+    Effet & par plan, $D = AB + \bar{A}C$ (minterme \hex{\$CA}) après décalage de $x \bmod 16$ sur A et B \\
+    Registres & tous préservés (\code{movem.l d0-d7/a0-a2/a5}) ; la routine attend que le blitter soit libre avant chaque blit et attend la fin du dernier \\
+    Hypothèses & le mot qui suit le sprite est réécrit inchangé ; A lit 2~octets après la fin des données ; le sprite doit tenir dans l'écran \\
+    Granularité & au pixel près ; aucun découpage \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/fig-amiga-blit.tex}}
+  \caption[Cookie-cut au blitter]{Cookie-cut de \code{amiga\_blit\_masked} :
+    un blit par plan, canaux A (masque), B (plan du sprite) et C (décor)
+    combinés en D par le minterme \hex{\$CA} ; largeur d'un mot de plus que
+    le sprite, \code{BLTALWM} = 0.}
+  \label{fig:amiga-blit}
+\end{figure}
+
+\paragraph{Registres du blit.} Pour chaque plan, la routine écrit, une fois
+le blitter libre (bit~14 \code{BBUSY} de \code{DMACONR}, testé après une
+lecture préalable pour l'Agnus de l'A1000) :
+
+\begin{itemize}
+  \item \code{BLTCON0} (\hex{\$040}) = $s \ll 12$ | \hex{\$0FCA} :
+    décalage \code{ASH} = $s = x \bmod 16$ (bits 15--12), canaux
+    \code{USEA…USED} actifs (bits 11--8), minterme \hex{\$CA} (bits 7--0),
+    c'est-à-dire $D = AB + \bar{A}C$ : là où le masque vaut~1, le plan du
+    sprite ; ailleurs, le décor ; \code{BLTCON1} (\hex{\$042}) = $s \ll 12$
+    (\code{BSH}), écrits ensemble par un \code{move.l} ;
+  \item \code{BLTAFWM} = \hex{\$FFFF}, \code{BLTALWM} = 0 (un seul
+    \code{move.l} en \hex{\$044}) ;
+  \item pointeurs \code{BLTCPT} = \code{BLTDPT} = adresse du mot de l'écran
+    contenant $x$ sur la ligne $y$ ($a_1 + y \cdot \mathit{d5} + 2\lfloor
+    x / 16 \rfloor$), \code{BLTBPT} = rangée du plan courant de la ligne~0,
+    \code{BLTAPT} = rangée de masque de la ligne~0 ($a_0 + \mathit{plans}
+    \times \textit{rangée}$, une rangée valant $2 \times$ largeur en mots) ;
+  \item modulos : A et B = $\mathit{plans} \times \textit{rangée} - 2$ (la
+    rangée suivante du même plan vient après les autres plans et le
+    masque, et le blit lit un mot de plus que la rangée) ; C et D =
+    $\mathit{d5} - \textit{rangée} - 2$ ;
+  \item \code{BLTSIZE} (\hex{\$058}), écrit en dernier, lance le blit :
+    hauteur dans les bits 15--6 (1\,024 codé~0), largeur en mots
+    \emph{+ 1} dans les bits 5--0 (64 codé~0, d'où la largeur maximale de
+    63~mots).
+\end{itemize}
+
+\paragraph{Le mot supplémentaire.} Le décalage de $s$ bits fait déborder
+chaque rangée sur un mot de plus ; le blit a donc la largeur du sprite plus
+un mot. Avec \code{BLTALWM} = 0, ce dernier mot de A est forcé à zéro : seul
+le décor y est recopié, sauf dans les $s$ bits de gauche, qui reçoivent par
+le décalage la fin du vrai dernier mot de masque et de plan. Les masques de
+premier et dernier mot s'appliquent à A \emph{avant} le décalage
+(WinUAE : \code{bltadat \&= blit\_masktable[i]} avant le décalage), et les
+bits qui entrent à gauche d'un mot viennent du mot précédent du même canal :
+au premier mot d'une rangée, c'est le dernier mot, masqué à~0, de la rangée
+précédente, si bien qu'aucun bit parasite n'apparaît à gauche du sprite. Au
+premier mot du blit, l'ancienne donnée est remise à zéro par le blitter au
+démarrage (WinUAE, \fichier{blitter.cpp} : \code{bltaold = 0; bltbold = 0}).
+Ce dernier point n'est pas distinguable dans FS-UAE et n'a de toute façon
+pas d'effet ici : après chaque blit de la routine, cette donnée est le
+dernier mot du masque, forcé à~0 par \code{BLTALWM}
+(\fichier{verification.md}, \code{[amiga-ham-ehb]}). Le canal B lit lui
+aussi un mot de plus (le premier mot de la rangée suivante), sans effet
+puisque A y vaut~0.
+
+\begin{lstlisting}[language={},caption={[Routine \code{amiga\_blit\_masked}]Routine
+  \code{amiga\_blit\_masked} (\fichier{crates/sprite-formats/src/asm.rs},
+  constante \code{AMIGA\_BLIT\_MASKED}, sans son commentaire d'en-tête).},label={lst:asm-amiga-blit}]
+amiga_blit_masked:
+        movem.l d0-d7/a0-a2/a5,-(sp)
+        lea     $dff000,a5
+        mulu    d5,d1
+        adda.l  d1,a1           ; ligne y
+        move.w  d0,d7
+        lsr.w   #4,d7
+        add.w   d7,d7
+        adda.w  d7,a1           ; mot contenant x
+        and.w   #15,d0
+        ror.w   #4,d0           ; décalage dans les bits 15-12 (ASH, BSH)
+        move.w  d2,d7
+        add.w   d7,d7           ; d7 = octets d'une rangée du sprite
+        move.w  d7,d1
+        mulu    d4,d1           ; d1 = plans x rangée
+        lea     0(a0,d1.l),a2   ; a2 = rangée de masque de la ligne 0
+        subq.w  #2,d1           ; modulo de A et B
+        sub.w   d7,d5
+        subq.w  #2,d5           ; modulo de C et D
+        addq.w  #1,d2
+        and.w   #$3f,d2         ; largeur du blit (64 mots codés 0)
+        lsl.w   #6,d3
+        or.w    d2,d3           ; d3 = BLTSIZE (hauteur 1024 codée 0)
+        move.w  d0,d2
+        or.w    #$0fca,d2       ; BLTCON0 : A, B, C, D, minterme $CA
+        swap    d2
+        move.w  d0,d2           ; BLTCON1 : BSH
+        subq.w  #1,d4
+.plan:  tst.b   2(a5)           ; lecture préalable (Agnus de l'A1000)
+.att:   btst    #6,2(a5)        ; DMACONR, bit 14 BBUSY
+        bne.s   .att
+        move.l  d2,$40(a5)      ; BLTCON0, BLTCON1
+        move.l  #$ffff0000,$44(a5) ; BLTAFWM = $FFFF, BLTALWM = 0
+        move.l  a1,$48(a5)      ; BLTCPT : décor
+        move.l  a0,$4c(a5)      ; BLTBPT : plan du sprite
+        move.l  a2,$50(a5)      ; BLTAPT : masque
+        move.l  a1,$54(a5)      ; BLTDPT : écran
+        move.w  d5,$60(a5)      ; BLTCMOD
+        move.w  d1,$62(a5)      ; BLTBMOD
+        move.w  d1,$64(a5)      ; BLTAMOD
+        move.w  d5,$66(a5)      ; BLTDMOD
+        move.w  d3,$58(a5)      ; BLTSIZE : départ du blit
+        adda.w  d7,a0           ; plan suivant du sprite
+        adda.l  d6,a1           ; plan suivant de l'écran
+        dbf     d4,.plan
+        tst.b   2(a5)
+.fin:   btst    #6,2(a5)
+        bne.s   .fin
+        movem.l (sp)+,d0-d7/a0-a2/a5
+        rts
+\end{lstlisting}
+
+Le test \code{amiga\_example\_assembles} (section~\ref{sec:asm-tests})
+assemble ce code au sein du programme d'exemple pour les six modes ;
+\crate{sprite-verify amiga-sw} l'exécute dans FS-UAE avec trois positions,
+dont des abscisses non alignées (décalages 5, 13 et~10 en basse
+résolution) et deux sprites qui
+se chevauchent (section~\ref{sec:verif-amiga-sw}).
+
 \code{amiga\_example} produit un programme en code \textbf{relogeable}
 (adressage relatif au PC) : \code{vasmm68k\_mot -Fhunkexe -nosym -o exemple
 exemple.s} donne un exécutable AmigaDOS à lancer depuis le Shell, et le même
 source assemblé avec \code{-Fbin} est chargé à n'importe quelle adresse par
 le bloc d'amorçage de la vérification. Le programme ouvre la
 \code{graphics.library}, alloue en mémoire Chip (\code{MEMF\_CHIP |
-MEMF\_CLEAR}) la liste Copper et l'écran, appelle \code{Forbid}, sauvegarde
+MEMF\_CLEAR}) la liste Copper, l'écran et, si \code{blitter}, une copie des
+données du sprite (plus 8~octets, le canal A lisant 2~octets au-delà),
+appelle \code{Forbid}, sauvegarde
 \code{DMACONR} et \code{INTENAR} puis coupe DMA et interruptions, et
 construit la liste Copper : \code{DIWSTRT} = \hex{\$2C81}, \code{DIWSTOP} =
 \hex{\$2CC1}, \code{DDFSTRT}/\code{DDFSTOP} = \hex{\$38}/\hex{\$D0} (basse
 résolution) ou \hex{\$3C}/\hex{\$D4} (haute), \code{BPLCON0} (bit~15 en
-haute résolution, bit~9 COLOR, nombre de plans dans les bits 14--12 ou bit~4
-BPU3 pour 8~plans), \code{BPLCON1} = 0, \code{BPLCON2} = \hex{\$24},
+haute résolution, bit~11 \code{HOMOD} si \code{ham}, bit~9 COLOR, nombre de
+plans dans les bits 14--12 ou bit~4 BPU3 pour 8~plans : \hex{\$6200} en
+EHB, \hex{\$6A00} en HAM6), \code{BPLCON1} = 0, \code{BPLCON2} = \hex{\$24}
+(bit~9 \code{KILLEHB} à~0),
 modulos nuls, et sur AGA \code{FMODE} = 0 et \code{BPLCON4} = \hex{\$11} ;
-pointeurs \code{BPLxPT} ; palette (OCS : registres \code{COLOR00…} ; AGA :
+pointeurs \code{BPLxPT} ; palette (OCS : \code{registers} registres
+\code{COLOR00…}, soit 32 en EHB et 16 en HAM6 ; AGA :
 pour \code{LOCT} = 0 puis 1, les 8~banques \code{BPLCON3} suivies de leurs
 32~registres, puis \code{BPLCON3} = \hex{\$0C00}) ; fin \hex{\$FFFFFFFE}. Il
-remplit l'écran de l'index \code{fill}, dessine le sprite à chaque position,
-lance la liste (\code{COP1LC}, \code{COPJMP1}, \code{DMACON} =
-\hex{\$8380}) puis, si \code{wait\_mouse}, attend le bouton gauche
+remplit l'écran de l'index \code{fill} ; si \code{blitter}, il recopie les
+données du sprite en mémoire Chip (adresse conservée dans \code{vars}) et
+active le DMA du blitter (\code{DMACON} = \hex{\$8240}, \code{DMAEN |
+BLTEN}) ; il dessine le sprite à chaque position par
+\code{amiga\_blit\_masked} ou \code{amiga\_draw\_masked}, lance la liste
+(\code{COP1LC}, \code{COPJMP1}, \code{DMACON} = \hex{\$8380}) puis, si
+\code{wait\_mouse}, attend le bouton gauche
 (\code{btst \#6,\$bfe001}), rétablit la liste Copper du système
 (\code{gb\_copinit}), le DMA et les interruptions d'origine, appelle
 \code{Permit}, libère la mémoire et ferme la bibliothèque ; sinon il boucle.
-L'exporteur affiche la première frame en (37, 20) sur un fond d'index~0.
+L'exporteur affiche la première frame en (37, 20) sur un fond d'index~0
+avec \code{blitter: true} ; \crate{sprite-verify} produit aussi la variante
+\code{blitter: false}. Champs ajoutés à \code{AmigaExample} le
+24~novembre 2026 : \code{registers: u16} (registres \code{COLORxx} chargés
+depuis le \code{.pal}, ignoré en AGA), \code{ham: bool} (\code{HOMOD}) et
+\code{blitter: bool} ; \code{planes} vaut 4, 5, 6 ou~8. La taille de la
+liste Copper compte \code{registers} mots de palette au lieu de
+$2^{\mathit{plans}}$, faute de quoi 64~registres EHB auraient débordé de
+\code{COLOR31}.
 
 \subsection{SAM Coupé MODE~1 à~3 : routines et programmes \code{.sbt} (jalon~5)}
 \label{sec:asm-sam-modes}
@@ -4044,12 +4324,17 @@ GEMDOS \hex{60 1A}) ; trois tests sont nouveaux :
     les trois modes, \code{vasmarm\_std -quiet -m2 -Fbin -o exemple} ;
     vérifie une taille comprise entre 64 et \hex{0x8000}~octets ;
   \item \code{amiga\_example\_assembles} : \code{amiga-asm} pour
-    \code{amiga-ocs/sw-lores32}, \code{sw-hires16} et
-    \code{amiga-aga/sw-lores256}, avec \code{-Fhunkexe} \emph{et}
-    \code{-Fbin} (\code{-quiet -nosym}) ; en \code{-Fhunkexe}, vérifie
-    l'en-tête \code{HUNK\_HEADER} \hex{00 00 03 F3} et l'absence de bloc
-    \code{HUNK\_RELOC32} (\hex{00 00 03 EC}), preuve que le code est
-    relogeable.
+    \code{amiga-ocs/sw-lores32}, \code{sw-hires16},
+    \code{amiga-aga/sw-lores256} et, depuis le 24~novembre 2026,
+    \code{amiga-ocs/sw-ehb} et \code{sw-ham6}, avec \code{-Fhunkexe}
+    \emph{et} \code{-Fbin} (\code{-quiet -nosym}) ; vérifie la présence
+    d'\fichier{amiga\_blit.s} et d'\fichier{amiga\_draw.s}, l'appel
+    \code{bsr amiga\_blit\_masked} et la valeur \hex{\$8240} dans
+    \fichier{exemple.s}, un \code{.pal} de 64~octets en EHB et de 32 en HAM6
+    (jamais 64~registres), \code{dc.w \$100,\$6A00} (\code{BPLCON0} HAM6)
+    et, en \code{-Fhunkexe}, l'en-tête \code{HUNK\_HEADER}
+    \hex{00 00 03 F3} et l'absence de bloc \code{HUNK\_RELOC32}
+    (\hex{00 00 03 EC}), preuve que le code est relogeable.
 \end{itemize}
 
 \noindent Tous ces tests cherchent leur assembleur par la fonction de test

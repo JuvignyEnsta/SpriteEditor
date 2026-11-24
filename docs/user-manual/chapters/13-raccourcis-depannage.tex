@@ -271,6 +271,37 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     l'ordre d'écriture du fichier \fichier{.pal} : premier mot avec
     \texttt{BPLCON3.LOCT = 0} (bits forts, recopiés aussi dans les bits
     faibles), second mot avec \texttt{LOCT = 1} (bits faibles).
+  \item[Amiga en HAM6 : \id{ham.unreachable}]
+    Des pixels de la ligne citée ne sont ni une couleur de base, ni la
+    couleur du pixel de gauche avec une seule composante changée, ou bien
+    commencent un segment opaque (début de ligne, ou après un pixel
+    transparent) sans être une couleur de base. Ajoutez la couleur aux registres
+    de base (16 au plus), changez une composante à la fois, ou utilisez
+    \ui{Réparer la frame…} : chaque pixel fautif prend la couleur accessible
+    la plus proche (section~\ref{sec:ham-ehb}).
+  \item[Amiga en HAM6 : lignes fautives après un changement de registre]
+    Les pixels gardent leur couleur quand un registre change ; ceux qui
+    l'utilisaient comme couleur de base deviennent inaccessibles. Annulez
+    (\kbd{Ctrl+Z}) ou réparez la frame.
+  \item[Amiga en HAM6 : le décor change de couleur à droite du sprite]
+    Limite du matériel : un pixel du décor de type \enquote{modifier} reprend
+    deux composantes du pixel de gauche, qui est désormais le dernier pixel
+    du sprite. Dessinez le décor en couleurs de base au voisinage des
+    sprites (section~\ref{sec:amiga-ehb-ham}).
+  \item[Amiga en EHB : entrées 32 à 63 non modifiables]
+    Ce sont les demi-teintes calculées par Denise : modifiez l'entrée
+    $n - 32$, l'éditeur recalcule la demi-teinte. Le diagnostic
+    \id{palette.half-brite} signale une demi-teinte incohérente, par
+    exemple dans un fichier modifié à la main (section~\ref{sec:ham-ehb}).
+  \item[Amiga, modes en bitplans : \id{amiga\_blit\_masked} ne dessine rien
+    ou dessine des déchets]
+    Le blitter ne lit que la mémoire Chip : copiez-y les données
+    \fichier{.bob} (le programme d'exemple le fait), en prévoyant 2 octets
+    lisibles après la fin des données. Le DMA du blitter doit être actif
+    (\texttt{DMACON} : \texttt{DMAEN} et \texttt{BLTEN}) et le blitter
+    réservé (système coupé ou \texttt{OwnBlitter}). Largeur : 1 à 63 mots,
+    hauteur : 1 à 1024 lignes. À défaut, utilisez \id{amiga\_draw\_masked}
+    (même interface, 68000 seul).
   \item[\id{sprite-verify} échoue avec \enquote{outil manquant}]
     Installez l'outil cité (sjasmplus, ImageMagick, xwininfo, xkill,
     Python~3 et l'émulateur de la cible : fuse-sdl et spectrum-roms, x64sc et
@@ -595,8 +626,8 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     (statut \enquote{prévu}) : VGA 12h et mode~X ; sprites logiciels du
     C64 ; overscan du CPC et du CPC Plus ; SCREEN~2 du MSX1 ; SCREEN~2
     à~4 (modes à motifs) du MSX2 ; SCREEN~10 et~11 et sprites matériels du MSX2+ et du turbo~R ;
-    EHB, HAM6, routine au blitter,
-    écrans entrelacés, modes à 2 et 8 couleurs de l'Amiga OCS/ECS ; HAM8,
+    écrans entrelacés, modes à 2, 4 et 8 couleurs (1 à 3 bitplans) et
+    superhires de l'Amiga OCS/ECS ; HAM8,
     haute résolution en 256 couleurs et sprites haute résolution de l'AGA ;
     mode 15, 256 couleurs à palette modifiée et modes 640×512 de
     l'Archimedes ; haute résolution de l'Atari ST et du STE, blitter du
@@ -667,8 +698,16 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     en conséquence. Sur l'AGA, la largeur est celle du mode pour tous les
     sprites du projet, et l'export suppose \texttt{BPLCON4 = \$0011}.
     Aucun programme d'exemple n'est exporté pour les sprites matériels de
-    l'Amiga (OCS/ECS ni AGA) ; les modes en bitplans ont une routine 68000
-    (\id{amiga-asm}) qui n'utilise pas le blitter et ne gère ni EHB ni HAM.
+    l'Amiga (OCS/ECS ni AGA). Modes en bitplans : écran non entrelacé de
+    256 lignes, sans découpage aux bords ; la routine au blitter exige des
+    données en mémoire Chip et un blitter réservé, et le programme d'exemple
+    n'affiche que la première frame. En HAM6, la couleur d'un pixel
+    \enquote{modifier} du décor juste à droite du sprite change (limite du
+    matériel, non vérifiable par l'éditeur) ; la réparation et la
+    conversion vers HAM6 sont une approximation gloutonne, ligne par ligne,
+    et non une optimisation globale ; la conversion vers l'EHB n'exploite
+    pas les demi-teintes. Vérifié dans FS-UAE seulement (pas sur matériel
+    réel).
   \item \textbf{Oric} : les attributs série ne sont pas modélisés dans le
     dessin (deux couleurs logiques par sprite, couleurs réelles fixées par
     le programme) ; position à la cellule près (6 pixels) ; vérifié
@@ -698,7 +737,7 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     MSX2+/turbo~R (\id{msx2plus-rom}) en Z80 pour sjasmplus, le DAI
     (\id{dai-asm}) en Intel 8080 pour sjasmplus \texttt{-{}-i8080}, et, pour vasm,
     pour l'Atari ST/STE (\id{atari-asm}), le Falcon (\id{falcon-asm}) et
-    l'Amiga en bitplans (\id{amiga-asm}) en 68000, pour les Thomson
+    l'Amiga en bitplans (\id{amiga-asm}, au 68000 et au blitter) en 68000, pour les Thomson
     (\id{thomson-asm}) en 6809, pour l'Oric (\id{oric-asm}) en 6502, pour
     le VGA (\id{vga-asm}) en x86 16~bits (syntaxe AT\&T) et pour
     l'Archimedes (\id{archimedes-asm}) en ARM2. Elles supposent que le

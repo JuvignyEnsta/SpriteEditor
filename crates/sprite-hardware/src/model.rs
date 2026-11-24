@@ -256,6 +256,11 @@ pub enum PaletteRule {
     /// LPT) ; entrées 8 à 15 = bloc commun `8 × FIXBIAS + (n − 8)` en
     /// octets de couleur Nick (voir `profiles::enterprise::fixbias`).
     NickFixBias,
+    /// Amiga Extra Half-Brite (6 bitplans sans HAM) : entrées 0 à 31 libres
+    /// (registres `COLOR00…31`) ; entrée `32 + n` = **demi-teinte** de
+    /// l'entrée `n`, calculée par Denise (`(code >> 1) & $777`, voir
+    /// `profiles::amiga::half_brite`) : elle n'a pas de registre propre.
+    HalfBrite,
 }
 
 /// Modèle de couleur du mode.
@@ -434,6 +439,13 @@ pub enum Constraint {
         /// Couleurs maximales par ligne.
         max: u8,
     },
+    /// Hold-And-Modify de l'Amiga (voir [`crate::ham`]) : la couleur d'un
+    /// pixel est soit un **registre de base** (palette du sprite), soit
+    /// celle de son voisin de gauche dont **une seule composante** est
+    /// remplacée. Le premier pixel opaque de chaque ligne et le premier
+    /// après un pixel transparent doivent être des couleurs de base : leur
+    /// voisin de gauche est le décor, inconnu.
+    HoldAndModify(crate::ham::HamMode),
 }
 
 /// Limites de sprites matériels (contexte de scène).
@@ -521,16 +533,29 @@ impl ModeProfile {
             }
             Constraint::YjkGroups => Some(Size::new(4, 1)),
             Constraint::UniformBlockMask { block } => Some(*block),
-            Constraint::ColorsPerSpriteLine { .. } => None,
+            Constraint::ColorsPerSpriteLine { .. } | Constraint::HoldAndModify(_) => None,
+        })
+    }
+
+    /// Variante Hold-And-Modify du mode, s'il en a une.
+    pub fn ham(&self) -> Option<crate::ham::HamMode> {
+        self.constraints.iter().find_map(|c| match c {
+            Constraint::HoldAndModify(m) => Some(*m),
+            _ => None,
         })
     }
 
     /// Contrainte de blocs de l'écran (attributs), s'il y en a une.
+    ///
+    /// Hold-And-Modify n'en est pas une : sa règle porte sur le voisin de
+    /// gauche de chaque pixel, à l'intérieur du sprite.
     pub fn screen_constraint(&self) -> Option<Constraint> {
-        self.constraints
-            .iter()
-            .copied()
-            .find(|c| !matches!(c, Constraint::ColorsPerSpriteLine { .. }))
+        self.constraints.iter().copied().find(|c| {
+            !matches!(
+                c,
+                Constraint::ColorsPerSpriteLine { .. } | Constraint::HoldAndModify(_)
+            )
+        })
     }
 }
 

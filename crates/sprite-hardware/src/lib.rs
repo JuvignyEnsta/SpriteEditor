@@ -25,6 +25,7 @@ pub mod catalog;
 pub mod clash;
 pub mod context;
 pub mod convert;
+pub mod ham;
 pub mod model;
 pub mod profiles;
 pub mod quantize;

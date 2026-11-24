@@ -381,7 +381,17 @@ mod tests {
                             m.id,
                             mode.id
                         ),
+                        PaletteRule::HalfBrite => {
+                            let d = mode.default_palette;
+                            assert_eq!(d.len(), 64, "{}/{}", m.id, mode.id);
+                            for i in 0..32 {
+                                assert_eq!(d[i + 32], crate::profiles::amiga::half_brite(d[i]));
+                            }
+                        }
                     }
+                } else if let Some(ham) = mode.ham() {
+                    assert!(mode.default_palette.len() <= ham.base_entries());
+                    assert!(!mode.default_palette.is_empty());
                 }
                 if let SizeRule::Fixed(s) = mode.size_rule {
                     assert_eq!(s, mode.default_size);

@@ -291,6 +291,44 @@ Points d'attention :
       \item côté \crate{sprite-verify} : le module \code{dai} (cible
         \code{dai}).
     \end{itemize}
+    Ajouts de l'Amiga EHB, HAM6 et de la routine au blitter (24~novembre
+    2026, ADR-036, sections~\ref{sec:mat-amiga-ehb},
+    \ref{sec:mat-amiga-ham}, \ref{sec:exp-amiga-sw}
+    et~\ref{sec:asm-amiga-blit}) :
+    \begin{itemize}
+      \item \code{sprite\_hardware::model::PaletteRule} : variante
+        \code{HalfBrite} ; \code{Constraint} (même module) : variante
+        \code{HoldAndModify(HamMode)} ; \code{validate::BlockProblem} :
+        variante \code{HamUnreachable \{pixels: u32\}} (un \code{match}
+        exhaustif écrit hors du crate sur l'une de ces énumérations doit
+        les traiter) ; méthode \code{ModeProfile::ham() ->
+        Option<HamMode>} ; champ public \code{ColorContext::base:
+        Vec<HwColor>} (un littéral \code{ColorContext \{ .. \}} écrit hors
+        du crate doit le renseigner) ;
+      \item \code{sprite\_hardware::ham} (module nouveau) : \code{HamMode}
+        (\code{base\_entries}, \code{planes}, \code{label}), \code{HamOp}
+        (\code{value}, \code{from\_value}, \code{apply}), \code{code\_of},
+        \code{rgba\_of}, \code{op\_for}, \code{encode\_row},
+        \code{decode\_row}, \code{approximate\_row} ;
+      \item \code{sprite\_hardware::profiles::amiga} :
+        \code{palette\_registers}, \code{half\_brite} ; \code{MODES}
+        compte deux modes de plus (\code{sw-ehb}, \code{sw-ham6}) ;
+        \code{planned::AMIGA\_OCS} n'a plus qu'une entrée ;
+        \code{quantize::half\_brite\_palette} ;
+      \item \code{sprite\_formats::native::amiga\_planar} : \code{ViewMode}
+        (\code{camg}, \code{cmap\_entries}), \code{encode\_values},
+        \code{ham6\_values}, \code{encode\_frame\_ham6}, \code{decode\_ham6} ;
+        \textbf{changement de signature} : \code{ilbm(size: Size, planes:
+        u32, body: \&[u8], rgb: \&[u32], view: ViewMode) -> Vec<u8>}
+        (auparavant \code{ilbm(frame, planes, t, rgb, hires) -> Result<…>}) ;
+      \item \code{sprite\_formats::asm} : \code{AMIGA\_BLIT\_MASKED} ;
+        champs \code{registers: u16}, \code{ham: bool} et \code{blitter:
+        bool} ajoutés à \code{AmigaExample} (un littéral de cette structure
+        écrit hors du crate doit les renseigner) ;
+      \item aucun exporteur nouveau : \code{AmigaPlanar} et \code{AmigaAsm}
+        acceptent les deux modes ; \code{amiga-asm} écrit en plus
+        \fichier{amiga\_blit.s}.
+    \end{itemize}
     L'extrait du listing~\ref{lst:scene-api} (chapitre~\ref{chap:modele})
     montre la création, la validation et le rendu d'une scène.
 \end{itemize}

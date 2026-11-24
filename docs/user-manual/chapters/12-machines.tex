@@ -457,7 +457,8 @@ mémoire écran en \texttt{\&C000}, même codage des pixels dans les octets
 \subsection{Amiga OCS/ECS (\id{amiga-ocs}) --- A500, A1000, A2000, A600}
 
 Deux modes de sprites matériels DMA \cite{amiga-hrm,amigaos-sprites}, plus
-trois modes logiciels en bitplans décrits à la section~\ref{sec:amiga-sw}.
+cinq modes logiciels en bitplans (dont l'Extra Half-Brite et le HAM6)
+décrits à la section~\ref{sec:amiga-sw}.
 Sprites matériels : largeur
 16 pixels, hauteur de 1 à 256 lignes (16×16 par défaut) ; pixels affichés
 carrés (basse résolution, ratio approché) ; grille 16×8 ; écran des scènes
@@ -476,8 +477,9 @@ carrés (basse résolution, ratio approché) ; grille 16×8 ; écran des scènes
   \item Exports : \id{png-atlas}, \id{amiga-sprite} (simple et attaché),
     validé par émulateur (FS-UAE 3.0.3, A500, Kickstart 1.3), générateurs de
     code.
-  \item Prévu : EHB et HAM6, routine au blitter (voir aussi
-    section~\ref{sec:amiga-sw}).
+  \item Les modes en bitplans, y compris l'Extra Half-Brite et le HAM6,
+    et les routines au 68000 et au blitter sont décrits à la
+    section~\ref{sec:amiga-sw}.
 \end{itemize}
 
 \subsection{Amiga AGA (\id{amiga-aga}) --- A1200, A4000, CD32}
@@ -543,6 +545,8 @@ comme pour les sprites matériels.
   \id{amiga-ocs} & \id{sw-lores32} & 320×256 (1:1) & 5 & 32 parmi 4096 \\
   \id{amiga-ocs} & \id{sw-lores16} & 320×256 (1:1) & 4 & 16 parmi 4096 \\
   \id{amiga-ocs} & \id{sw-hires16} & 640×256 (1:2) & 4 & 16 parmi 4096 \\
+  \id{amiga-ocs} & \id{sw-ehb} & 320×256 (1:1) & 6 & 32 parmi 4096 + 32 demi-teintes \\
+  \id{amiga-ocs} & \id{sw-ham6} & 320×256 (1:1) & 6 & 4096 (HAM, 16 de base) \\
   \id{amiga-aga} & \id{sw-lores256} & 320×256 (1:1) & 8 & 256 parmi 16,7 millions \\
   \bottomrule
 \end{tabular}
@@ -556,8 +560,23 @@ comme pour les sprites matériels.
     OCS/ECS, couleurs de 24~bits sur AGA. Palettes initiales : 16 couleurs
     proches de celles du Workbench et des jeux puis une rampe de gris
     (OCS), ou 16 couleurs vives, un cube 6×6×6 et des gris (AGA).
+  \item \textbf{Extra Half-Brite} (\id{sw-ehb}) : 64 index ; les entrées
+    0 à 31 sont les registres \texttt{COLOR00} à \texttt{COLOR31}, libres,
+    les entrées 32 à 63 leurs demi-teintes (\texttt{(code >> 1) \& \$777}),
+    calculées par Denise et recalculées par l'éditeur (diagnostic
+    \id{palette.half-brite}). Palette initiale : les 32 couleurs de
+    \id{sw-lores32} puis leurs demi-teintes.
+  \item \textbf{HAM6} (\id{sw-ham6}) : couleur directe 12~bits ; chaque
+    pixel est l'un des 16 registres de base (la palette du sprite, au départ
+    les 16 premières couleurs de \id{sw-lores32}) ou la couleur du pixel de
+    gauche avec une seule composante changée ; couleur de base obligatoire
+    en début de ligne et après un pixel transparent (diagnostic
+    \id{ham.unreachable}, section~\ref{sec:ham-ehb},
+    figure~\ref{fig:amiga-ham6}). Un pixel \enquote{modifier} du décor
+    juste à droite du sprite change de couleur : dessinez le décor en
+    couleurs de base.
   \item Transparence par masque logiciel ; aucune contrainte locale de
-    couleur ; largeur multiple de 16 (mots des bitplans), au plus la taille
+    couleur hors HAM6 ; largeur multiple de 16 (mots des bitplans), au plus la taille
     de l'écran ; 16×16 par défaut ; grille 16×8 ; position libre au pixel
     près (la routine décale les données à l'exécution). Ratio des pixels
     approché, comme pour les sprites.
@@ -566,16 +585,17 @@ comme pour les sprites matériels.
   \item Exports : \id{png-atlas}, \id{amiga-planar} (fichier \fichier{.bob} :
     plans puis masque ligne par ligne, dans l'ordre du \texttt{BODY} d'un
     IFF ILBM ; une image \fichier{.iff} par frame ; palette \fichier{.pal})
-    et \id{amiga-asm} (routine 68000 \id{amiga\_draw\_masked}, sans blitter,
-    et exécutable AmigaDOS d'exemple), validés par émulateur (FS-UAE 3.0.3 :
-    A500 avec Kickstart 1.3 pour l'OCS, A1200 avec Kickstart 3.1 pour
-    l'AGA ; images \fichier{.iff} relues par \texttt{ilbmtoppm}), générateurs
-    de code (section~\ref{sec:sauv-amiga-sw}). La rangée de masque de
+    et \id{amiga-asm} (routines \id{amiga\_blit\_masked}, au blitter, et
+    \id{amiga\_draw\_masked}, au 68000 seul, et exécutable AmigaDOS
+    d'exemple), validés par émulateur dans les six modes avec les deux
+    routines (FS-UAE 3.0.3 : A500 avec Kickstart 1.3 pour l'OCS, A1200 avec
+    Kickstart 3.1 pour l'AGA ; images \fichier{.iff} relues par
+    \texttt{ilbmtoppm}), générateurs de code
+    (section~\ref{sec:sauv-amiga-sw}). La rangée de masque de
     \id{amiga-planar} suit la convention \enquote{bit à~1 = opaque}, comme
     le mot de masque de l'Atari.
-  \item Prévu : EHB, HAM6 et HAM8, écrans entrelacés, modes à 1 à 3
-    bitplans, superhires de l'ECS, 640×256 en 256 couleurs sur AGA, routine
-    au blitter.
+  \item Prévu : HAM8 (AGA), écrans entrelacés, modes à 1 à 3 bitplans,
+    superhires de l'ECS, 640×256 en 256 couleurs sur AGA.
 \end{itemize}
 
 \subsection{SAM Coupé (\id{sam-coupe}) --- SAM Coupé (ASIC, ROM 3.0)}
@@ -1182,8 +1202,8 @@ graphiques, section~\ref{sec:dai}), les deux dernières, sont devenus
 leurs modes restent prévus : modes autres que les sprites matériels pour
 le TI-99/4A et le Spectrum Next ; SCREEN~2 à~4 (modes à motifs du
 MSX1) pour le MSX2 ; overscan du CPC et du CPC Plus ; modes autres que
-SCREEN~12 pour le MSX2+ et le turbo~R ; EHB, HAM, blitter et sprites haute
-résolution pour l'Amiga ; haute résolution et blitter pour l'Atari ST/STE,
+SCREEN~12 pour le MSX2+ et le turbo~R ; HAM8, écrans entrelacés et sprites
+haute résolution pour l'Amiga ; haute résolution et blitter pour l'Atari ST/STE,
 autres résolutions pour le Falcon ; 640×200 et pages superposées pour le
 TO8, bitmap~4 et~16 pour le TO9 ; VGA 12h et mode~X pour le PC VGA ; mode
 15, palette 256 couleurs modifiée et modes 640×512 pour l'Archimedes ;
@@ -1213,7 +1233,7 @@ cahier (tableau~\ref{tab:corrections}), sont consignées dans
   MSX2 & sprites mode 2 éditables (jalon 2), combinaison OU (jalon 3) ; SCREEN~5 à~8 éditables (jalon 5, conformes au cahier ; SCREEN~8 : 256 couleurs fixes 3-3-2, hors palette) ; SCREEN~2 à~4 prévus. & \cite{v9938,msx2-handbook} \\
   MSX2+ & SCREEN~12 éditable (jalon 5) ; YJK : 19\,268 couleurs, pas 16 millions ; SCREEN~10/11 et sprites matériels prévus. & \cite{grauw-yjk} \\
   MSX turbo R & modes du MSX2+ (jalon 5, même V9958) ; pas de 512×512 en 256 couleurs ; exports non encore émulés sur turbo~R. & \cite{wiki-turbor} \\
-  Amiga OCS/ECS & sprites matériels éditables (jalon 2), sprites attachés (jalon 3), bitplans 320×256 et 640×256 (jalon 5) ; EHB, HAM6 et blitter prévus. & \cite{amigaos-sprites,amiga-hrm} \\
+  Amiga OCS/ECS & sprites matériels éditables (jalon 2), sprites attachés (jalon 3), bitplans 320×256 et 640×256, Extra Half-Brite, HAM6 et routine au blitter (jalon 5) ; écrans entrelacés et superhires prévus. & \cite{amigaos-sprites,amiga-hrm,winuae} \\
   Amiga AGA & sprites de 16/32/64 pixels éditables (jalon 4), palette 24 bits ; 8 bitplans en 320×256 (jalon 5) ; HAM8, 640×256 en 256 couleurs et sprites haute résolution prévus. & \cite{aga-spec,amigaos-sprites} \\
   Atari ST, STE, Falcon & ST et STE éditables en basse et moyenne résolution (jalon 4) ; Falcon en 320×240, 256 couleurs parmi 262\,144 et couleur vraie (jalon 5) ; haute résolution, blitter et autres résolutions du Falcon prévus. & \cite{atari-st-internals,tos-xbios,falcon-xbios} \\
   Acorn Archimedes & modes 9, 12 et 13 éditables (jalon 5) ; 16 registres de 12 bits, 256 couleurs à palette par défaut ; mode 15 et format Sprite de RISC OS prévus. & \cite{archimedes-vidc,archimedes-mame-vidc} \\

@@ -97,14 +97,15 @@ respecte (\fichier{crates/sprite-hardware/src/lib.rs}).
     \midrule
     \code{model} & types descriptifs : \code{SupportLevel}, \code{SpriteKind}, \code{PaletteColor}, \code{PhysicalPalette}, \code{SlotRole}, \code{PaletteRule}, \code{ColorModel}, \code{SizeRule}, \code{Constraint}, \code{HardwareLimits}, \code{PixelAspect}, \code{ModeProfile}, \code{PlannedMode}, \code{MachineProfile} ; fonctions \code{default\_fill}, \code{default\_palette}, \code{expand\_level}, \code{reduce\_level} \\
     \code{catalog} & tableau \code{IMPLEMENTED}, \code{machines()}, \code{find\_machine}, \code{find\_mode} \\
-    \code{profiles} & \code{pc}, \code{spectrum}, \code{c64}, \code{cpc}, \code{msx1}, \code{ti99}, \code{msx2}, \code{cpcplus} (avec \code{magnification\_register}), \code{amiga} (\code{aga}, \code{planes}, \code{is\_hires}), \code{sam}, \code{atari} (\code{hardware\_word}, \code{FALCON\_MODES}, \code{falcon\_vsetrgb}), \code{next} (\code{palette\_bytes}), \code{thomson} (\code{EF9369}, \code{ef9369\_bytes}, \code{rgb4}, \code{TO9\_MODES}), \code{oric} (\code{decode\_cell}) ; au jalon~5 \code{vga} (\code{dac\_bytes}), \code{archimedes} (\code{MODE13\_PALETTE}, \code{mode13\_rgb4}, \code{vdu19\_rgb}), \code{msx2plus}, \code{enterprise} (\code{pixels\_per\_byte}, \code{nick\_color}, \code{code\_of\_nick}, \code{fixbias}), \code{dai} (\code{PALETTE}, \code{DaiLayout}, \code{layout}) ; \code{planned} (dont \code{ENTERPRISE} et \code{DAI} ; \code{planned::MACHINES} vide) \\
+    \code{profiles} & \code{pc}, \code{spectrum}, \code{c64}, \code{cpc}, \code{msx1}, \code{ti99}, \code{msx2}, \code{cpcplus} (avec \code{magnification\_register}), \code{amiga} (\code{aga}, \code{planes}, \code{is\_hires}, \code{palette\_registers}, \code{half\_brite}), \code{sam}, \code{atari} (\code{hardware\_word}, \code{FALCON\_MODES}, \code{falcon\_vsetrgb}), \code{next} (\code{palette\_bytes}), \code{thomson} (\code{EF9369}, \code{ef9369\_bytes}, \code{rgb4}, \code{TO9\_MODES}), \code{oric} (\code{decode\_cell}) ; au jalon~5 \code{vga} (\code{dac\_bytes}), \code{archimedes} (\code{MODE13\_PALETTE}, \code{mode13\_rgb4}, \code{vdu19\_rgb}), \code{msx2plus}, \code{enterprise} (\code{pixels\_per\_byte}, \code{nick\_color}, \code{code\_of\_nick}, \code{fixbias}), \code{dai} (\code{PALETTE}, \code{DaiLayout}, \code{layout}) ; \code{planned} (dont \code{ENTERPRISE} et \code{DAI} ; \code{planned::MACHINES} vide) \\
     \code{context} & \code{ColorContext}, \code{snap\_direct}, \code{INVALID\_COLOR} \\
     \code{validate} & \code{Severity}, \code{Location}, \code{Diagnostic}, \code{Report}, \code{validate\_project}, \code{validate\_palette}, \code{validate\_sprite}, \code{validate\_frame}, \code{block\_issues}, \code{BlockIssue}, \code{BlockProblem} \\
     \code{yjk} & codage YJK du V9958 (jalon~5) : \code{Group}, \code{to\_rgb5}, \code{solve}, \code{best}, \code{encode}, \code{decode} (section~\ref{sec:mat-msx2plus}) \\
+    \code{ham} & Hold-And-Modify de l'Amiga (jalon~5, ADR-036) : \code{HamMode}, \code{HamOp}, \code{code\_of}, \code{rgba\_of}, \code{op\_for}, \code{encode\_row}, \code{decode\_row}, \code{approximate\_row} (section~\ref{sec:mat-amiga-ham}) \\
     \code{scene} & \code{validate\_scene} : limites matérielles en contexte (jalon~2) \\
     \code{repair} & \code{RepairOutcome}, \code{repair\_frame} \\
     \code{clash} & \code{resolve\_attribute\_clash}, \code{supports\_clash} (mode attributs) \\
-    \code{quantize} & \code{unique\_colors}, \code{median\_cut}, \code{free\_palette} \\
+    \code{quantize} & \code{unique\_colors}, \code{median\_cut}, \code{free\_palette}, \code{half\_brite\_palette} \\
     \code{convert} & \code{ConversionOptions}, \code{Conversion}, \code{ConvertError}, \code{fit\_size}, \code{convert\_project} \\
     \bottomrule
   \end{tabularx}
@@ -266,6 +267,10 @@ injection Lua dans MAME sans fenêtre et comparaison exacte) et ADR-035
 masque entier, encodeur \enquote{avant-plan = premier point} qui neutralise
 la règle d'extension du fond, routine Intel 8080 assemblée par
 \code{sjasmplus -{}-i8080}, liste d'affichage construite par le programme,
-injection Lua dans MAME et comparaison exacte). Aucun crate ni
+injection Lua dans MAME et comparaison exacte), puis ADR-036 (Amiga EHB
+et HAM6 : règle de palette \code{PaletteRule::HalfBrite}, HAM6 en couleur
+directe contrainte par \code{Constraint::HoldAndModify} plutôt qu'en
+opérations stockées dans les pixels, module \code{ham}, routine au blitter
+interchangeable avec la routine 68000). Aucun crate ni
 dépendance n'a été ajouté au jalon~5 : les \fichier{Cargo.toml} sont
 inchangés, seuls des modules l'ont été.

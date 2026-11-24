@@ -69,6 +69,12 @@
     \emph{entrelacés} par mots de 16 bits (figure~\ref{fig:atari-bitplans}) ;
     sur Amiga, chaque plan occupe sa propre zone de mémoire
     (section~\ref{sec:amiga-ilbm}).
+  \item[Blitter] coprocesseur de l'Amiga (dans Agnus) qui copie et combine
+    des zones de mémoire Chip par DMA, mot par mot, en décalant les données
+    et en appliquant une fonction logique (\emph{minterme}) de trois sources
+    A, B, C vers une destination D. La routine \id{amiga\_blit\_masked}
+    s'en sert pour dessiner un sprite logiciel (voir \emph{cookie-cut}).
+    Le blitter du STE n'est pas utilisé.
   \item[Bloc] rectangle de pixels soumis à une contrainte commune (8×8 pour
     les attributs Spectrum et le MODE~1 du SAM Coupé, 8×1 pour les Thomson
     et le MODE~2 du SAM, 4×1 pour les groupes YJK, 8×1 pour les champs du
@@ -122,6 +128,11 @@
     couleur avec l'une des 16 couleurs (\texttt{\&C0 | n <{}< 4 | couleur}
     pour le registre $n$ ; \texttt{\&40} = aucun changement)
     (section~\ref{sec:sauv-dai}).
+  \item[Cookie-cut] opération du blitter de l'Amiga qui découpe un objet
+    dans le décor grâce à son masque : $D = AB + \neg A C$ (minterme
+    \texttt{\$CA}), où A est le masque, B l'image du sprite et C le décor.
+    Là où le masque vaut~1, le sprite remplace le décor ; ailleurs, le décor
+    est conservé (section~\ref{sec:sauv-amiga-sw}).
   \item[Couleur propre] couleur d'un registre individuel (\texttt{\$D027+n}
     sur C64, attribut de couleur sur MSX1 et TI-99/4A) fixée pour un seul sprite, sans
     modifier la palette partagée.
@@ -149,8 +160,10 @@
     pages du Z80.
   \item[Décodeur inverse] programme de test qui relit un fichier exporté et
     reconstruit les pixels, pour vérifier que l'encodage est réversible.
-  \item[Demi-teinte] bit~3 d'une valeur de CLUT du SAM Coupé, commun aux
+  \item[Demi-teinte] (1) bit~3 d'une valeur de CLUT du SAM Coupé, commun aux
     trois composantes : il ajoute un demi-niveau au rouge, au vert et au bleu.
+    (2) En Extra Half-Brite sur Amiga, couleur des index 32 à 63 : celle du
+    registre $n - 32$ dont chaque composante est divisée par deux.
   \item[Diagnostic] problème détecté par le validateur, avec une sévérité
     (erreur, avertissement, information), une localisation, une suggestion et
     un code stable (tableau~\ref{tab:diagnostics}).
@@ -184,6 +197,11 @@
     format de la machine ; toujours possible.
   \item[Export natif] fichier binaire au format de la machine ; refusé si le
     projet n'est pas conforme.
+  \item[Extra Half-Brite (EHB)] mode de l'Amiga OCS/ECS à 6 bitplans en
+    basse résolution : 32 registres libres (index 0 à 31) et leurs 32
+    demi-teintes, calculées par Denise (index 32 à 63) ; mode
+    \id{amiga-ocs/sw-ehb} (sections~\ref{sec:amiga-ehb-ham}
+    et~\ref{sec:ham-ehb}).
   \item[FIXBIAS] registre de Nick (port \texttt{\&80}, valeur 0 à 31) : en
     mode PIXEL 16 couleurs, les couleurs 8 à 15 sont les octets de couleur
     $8 \times \text{FIXBIAS}$ à $8 \times \text{FIXBIAS} + 7$, un bloc de
@@ -216,6 +234,12 @@
     \emph{champ (DAI)}.
   \item[HIRES] mode graphique de l'Oric : 240×200 pixels, 40 cellules de
     6 pixels par ligne, couleurs par attributs série.
+  \item[Hold-And-Modify (HAM)] mode de l'Amiga où chaque pixel est soit un
+    registre de base, soit la couleur du pixel de gauche dont une seule
+    composante (rouge, vert ou bleu) est remplacée. HAM6 (OCS/ECS,
+    6 bitplans, 16 registres de base, 4096 couleurs) est le mode
+    \id{amiga-ocs/sw-ham6} ; HAM8 (AGA) est prévu
+    (section~\ref{sec:amiga-ehb-ham}, figure~\ref{fig:amiga-ham6}).
   \item[Identifiant stable] numéro unique d'un sprite dans le projet, invisible
     dans l'interface ; les placements des scènes l'utilisent pour désigner
     leur sprite, si bien que réordonner ou supprimer d'autres sprites ne les
@@ -278,6 +302,9 @@
     (en \texttt{\$0000}) ; format du programme d'exemple de \id{thomson-asm}.
   \item[Median cut] méthode de réduction du nombre de couleurs utilisée par
     l'import PNG et la conversion.
+  \item[Mémoire Chip] mémoire de l'Amiga accessible aux circuits vidéo
+    (bitplans, sprites, liste Copper) et au blitter ; les données lues par
+    \id{amiga\_blit\_masked} doivent s'y trouver.
   \item[MODE 1 à 4] modes graphiques du SAM Coupé, tous éditables : MODE~1
     (disposition et attributs 8×8 du Spectrum), MODE~2 (bitmap linéaire,
     attributs 8×1), MODE~3 (512×192, 2 bits par pixel, 4 couleurs) et
@@ -360,6 +387,10 @@
     couleur (parmi 16) aux index 0 à 3 des modes 4 couleurs du DAI ; chargés
     par les octets de contrôle de couleur, un par ligne, et communs à tout
     l'écran dans l'éditeur (section~\ref{sec:dai-liste}).
+  \item[Registre de base (HAM)] l'un des 16 registres \texttt{COLOR00} à
+    \texttt{COLOR15} d'un mode HAM6 ; seule couleur permise en début de
+    ligne d'un sprite et après un pixel transparent. Dans l'éditeur, ce
+    sont les entrées de la palette du sprite.
   \item[Registre partagé] registre de couleur commun à plusieurs sprites
     (\texttt{\$D025}, \texttt{\$D026} du C64 multicolore, couleurs 1 à 15
     des sprites du CPC Plus, trois couleurs d'une paire de sprites Amiga,
@@ -381,8 +412,9 @@
     (\id{falcon-asm}), \id{arc\_draw\_masked} (\id{archimedes-asm}),
     \id{yjk\_draw} (\id{msx2plus-rom}), \id{msx2\_bmp\_draw}
     (\id{msx2-bitmap-asm}), \id{ep\_draw\_masked} (\id{ep-asm}),
-    \id{dai\_draw\_masked} (\id{dai-asm}, Intel 8080) et
-    \id{amiga\_draw\_masked} (\id{amiga-asm})
+    \id{dai\_draw\_masked} (\id{dai-asm}, Intel 8080),
+    \id{amiga\_draw\_masked} et \id{amiga\_blit\_masked} (au blitter)
+    (\id{amiga-asm})
     (sections~\ref{sec:zx-asm} et~\ref{sec:exemples},
     chapitres~\ref{chap:tuto-sam} et~\ref{chap:tuto-atari}).\par}
   \item[\fichier{.sbt}] fichier binaire que SimCoupe charge en

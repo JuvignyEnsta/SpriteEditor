@@ -277,7 +277,26 @@ fn build_palette(
     losses: &mut Vec<String>,
 ) -> Palette {
     match mode.color {
-        ColorModel::Direct { .. } => Palette::new(name, Vec::new()),
+        ColorModel::Direct { .. } => match mode.ham() {
+            // Registres de base HAM : réduction des couleurs du dessin ; les
+            // autres couleurs s'obtiendront par modification d'une
+            // composante (approximation dans convert_frame).
+            Some(ham) => {
+                let physical = mode.color.physical();
+                let uniq = unique_colors(
+                    samples
+                        .iter()
+                        .map(|&c| physical.to_rgba(physical.nearest(c)).unwrap_or(c)),
+                );
+                let codes =
+                    crate::quantize::free_palette(physical, ham.base_entries(), None, &uniq);
+                if codes.is_empty() {
+                    return default_palette(mode);
+                }
+                Palette::new(name, codes)
+            }
+            None => Palette::new(name, Vec::new()),
+        },
         ColorModel::Indexed {
             physical,
             max_entries,
@@ -329,6 +348,25 @@ fn build_palette(
                 }
                 pal.name = name.to_owned();
                 pal
+            }
+            PaletteRule::HalfBrite => {
+                // 32 registres libres, puis leurs demi-teintes (calculées
+                // par Denise). La conversion ne cherche pas à obtenir des
+                // couleurs sombres par les demi-teintes : elle choisit les
+                // 32 registres comme une palette libre.
+                let uniq = unique_colors(
+                    samples
+                        .iter()
+                        .map(|&c| physical.to_rgba(physical.nearest(c)).unwrap_or(c)),
+                );
+                if uniq.len() > 32 {
+                    losses.push(format!(
+                        "palette « {name} » : {} couleurs réduites à 32 registres (+ 32 demi-teintes)",
+                        uniq.len()
+                    ));
+                }
+                let codes = crate::quantize::half_brite_palette(physical, &uniq);
+                Palette::new(name, codes)
             }
             PaletteRule::Free => {
                 let uniq = unique_colors(
@@ -407,7 +445,62 @@ fn convert_frame(
             }
         }
     }
+    if let Some(ham) = mode.ham() {
+        changed += approximate_ham(&mut f, r, mode, ctx, ham);
+    }
     Ok((f, lost, changed))
+}
+
+/// Approximation Hold-And-Modify de toutes les lignes d'une frame convertie
+/// (voir [`crate::ham::approximate_row`]) ; retourne le nombre de pixels
+/// opaques qui s'écartent **en plus** de la couleur d'origine.
+fn approximate_ham(
+    f: &mut Frame,
+    r: &Rendered,
+    mode: &ModeProfile,
+    ctx: &ColorContext,
+    ham: crate::ham::HamMode,
+) -> usize {
+    use crate::ham::{approximate_row, code_of, rgba_of};
+    let base: Vec<u16> = ctx
+        .base
+        .iter()
+        .take(ham.base_entries())
+        .map(|c| c.0 as u16)
+        .collect();
+    let size = f.size();
+    let mut extra = 0;
+    for y in 0..size.height as i32 {
+        let points: Vec<sprite_core::Point> = (0..size.width as i32)
+            .map(|x| sprite_core::Point::new(x, y))
+            .collect();
+        let row: Vec<Option<u16>> = points
+            .iter()
+            .map(|&p| {
+                f.is_opaque(p, mode.transparency)
+                    .then(|| f.pixels.get(p))
+                    .flatten()
+                    .map(|v| code_of(Rgba8::from_u32(v)))
+            })
+            .collect();
+        for (&p, (old, new)) in points
+            .iter()
+            .zip(row.iter().zip(approximate_row(&row, &base)))
+        {
+            if let (Some(o), Some(n)) = (old, new)
+                && *o != n
+            {
+                let snapped = rgba_of(*o);
+                let source = r.rgba.get(p).unwrap_or(Rgba8::BLACK);
+                // Pixel déjà compté s'il avait changé à l'arrondi 12 bits.
+                if snapped.to_rgb24() == source.to_rgb24() {
+                    extra += 1;
+                }
+                f.pixels.set(p, rgba_of(n).to_u32());
+            }
+        }
+    }
+    extra
 }
 
 #[cfg(test)]
@@ -443,6 +536,60 @@ mod tests {
         }
         f.pixels.set(Point::new(0, 0), Rgba8::TRANSPARENT.to_u32());
         p
+    }
+
+    /// Dégradé de 32×16 couleurs (bien plus que 16 registres).
+    fn gradient_project() -> Project {
+        let mut p = rgba_project();
+        p.sheets[0].sprites[0].size = Size::new(32, 16);
+        let mut f = Frame::new(Size::new(32, 16), 0).unwrap();
+        for pt in Size::new(32, 16).rect().points() {
+            let c = Rgba8::rgb((pt.x * 8) as u8, (pt.y * 16) as u8, (255 - pt.x * 4) as u8);
+            f.pixels.set(pt, c.to_u32());
+        }
+        f.pixels.set(Point::new(5, 3), Rgba8::TRANSPARENT.to_u32());
+        *p.frame_mut(fr()).unwrap() = f;
+        p
+    }
+
+    #[test]
+    fn gradient_to_ham6_is_compliant() {
+        let c = convert_project(
+            &gradient_project(),
+            "amiga-ocs",
+            "sw-ham6",
+            ConversionOptions::default(),
+        )
+        .unwrap();
+        assert!(!c.report.has_errors(), "{:?}", c.report.diagnostics);
+        assert_eq!(c.project.palettes[0].len(), 16);
+        let f = c.project.frame(fr()).unwrap();
+        assert!(!f.is_opaque(Point::new(5, 3), Transparency::Mask));
+        // HAM conserve bien plus de 16 couleurs distinctes.
+        let mut colours: Vec<u32> = f.pixels.data().to_vec();
+        colours.sort_unstable();
+        colours.dedup();
+        assert!(colours.len() > 64, "{} couleurs", colours.len());
+    }
+
+    #[test]
+    fn gradient_to_ehb_has_half_brite_palette() {
+        let c = convert_project(
+            &gradient_project(),
+            "amiga-ocs",
+            "sw-ehb",
+            ConversionOptions::default(),
+        )
+        .unwrap();
+        assert!(!c.report.has_errors(), "{:?}", c.report.diagnostics);
+        let pal = &c.project.palettes[0];
+        assert_eq!(pal.len(), 64);
+        for i in 0..32 {
+            assert_eq!(
+                pal.entries[i + 32].0,
+                crate::profiles::amiga::half_brite(pal.entries[i].0)
+            );
+        }
     }
 
     #[test]

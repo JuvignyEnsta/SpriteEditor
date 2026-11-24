@@ -148,12 +148,15 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
 \label{sec:limitations}
 
 \begin{itemize}
-  \item vingt-six machines (vingt-deux familles) éditables, 71 modes (\code{sprite-cli profiles},
-    23 novembre 2026) : PC moderne ; PC MCGA/VGA mode~13h ; ZX Spectrum ;
+  \item vingt-six machines (vingt-deux familles) éditables, 73 modes (compte de
+    \code{sprite-cli profiles} du 24 novembre 2026, dont \code{sw-ehb} et
+    \code{sw-ham6} de l'Amiga OCS) : PC moderne ; PC MCGA/VGA mode~13h ; ZX Spectrum ;
     C64 sprites matériels ; CPC modes 0/1/2 ; MSX1 et TI-99/4A sprites
     matériels ; MSX2 sprites mode~2 et modes bitmap SCREEN~5 à~8 (logiciels) ; MSX2+ et MSX turbo~R SCREEN~12 (YJK) ;
     CPC Plus sprites ASIC et modes logiciels 0/1/2 (encres de l'ASIC) ; Amiga OCS/ECS (sprites simples et attachés,
-    bitplans 320×256 en 32 et 16~couleurs, 640×256 en 16~couleurs) ; Amiga
+    bitplans 320×256 en 32 et 16~couleurs, 640×256 en 16~couleurs, Extra
+    Half-Brite 320×256 en 32~couleurs + 32~demi-teintes, HAM6 320×256 en
+    4\,096~couleurs sous la contrainte Hold-And-Modify) ; Amiga
     AGA (sprites de 16/32/64~pixels, bitplans 320×256 en 256~couleurs) ; SAM
     Coupé MODE~1 à~4 ; Spectrum Next sprites matériels ; Thomson MO5, TO7,
     TO7/70, TO8 et TO9 (attributs seulement pour le TO9) ; Atari ST et STE en
@@ -168,8 +171,9 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
     (\code{planned::MACHINES} est vide) ; restent non éditables les modes de
     \code{planned::} : modes
     logiciels du C64, du MSX1 (SCREEN~2) et modes à motifs hérités du MSX1
-    sur le MSX2 (SCREEN~2 à~4), overscan du CPC et du CPC Plus, EHB, HAM6, écrans entrelacés et routine
-    au blitter de l'Amiga, HAM8 et 640×256 en 8~plans de l'AGA, sprites AGA
+    sur le MSX2 (SCREEN~2 à~4), overscan du CPC et du CPC Plus, écrans
+    entrelacés, modes à 1--3~plans et superhires de l'Amiga OCS/ECS, HAM8 et
+    640×256 en 8~plans de l'AGA, sprites AGA
     haute résolution (SPRES, SSCAN2), ULA amélioré et Layer~2 du Next,
     640×200 et pages superposées du TO8, bitmap~4 et~16 du TO9, haute
     résolution de l'ST, autres résolutions du Falcon, mode~15 et modes
@@ -216,7 +220,9 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
     de 4~pixels, groupes partiellement transparents refusés), 68000 (Atari
     ST/STE et Falcon 256~couleurs : au pixel près, 16~pixels de marge à
     droite ; Falcon couleur vraie : au pixel ; Amiga logiciel : au pixel,
-    sans blitter, le mot qui suit le sprite étant relu et réécrit), 6809
+    au 68000 ou au blitter, le mot qui suit le sprite étant réécrit
+    inchangé ; au blitter, données en mémoire Chip, largeur de 63~mots et
+    hauteur de 1\,024~lignes au plus), 6809
     (Thomson : à 8 ou 4~pixels près), 6502 (Oric : à la cellule de 6~pixels
     près), x86 (VGA : au pixel près), ARM2 (Archimedes : à l'octet près,
     2~pixels en 16~couleurs) et Intel 8080 (DAI : au champ de 8~points près,
@@ -521,6 +527,21 @@ un serveur Xephyr commun) et, du \textbf{jalon~5} (en cours d'après le
     0~pixel différent dans les six modes (ADR-035,
     sections~\ref{sec:mat-dai}, \ref{sec:exp-dai} et~\ref{sec:verif-dai}) ;
     \code{planned::MACHINES} est désormais vide ;
+  \item Amiga OCS/ECS, Extra Half-Brite et HAM6 (24~novembre 2026) :
+    nouvelle règle de palette \code{PaletteRule::HalfBrite} (demi-teintes
+    imposées, diagnostic \code{palette.half-brite}), HAM6 en couleur directe
+    12~bits sous la nouvelle contrainte \code{Constraint::HoldAndModify}
+    (module \code{ham}, diagnostics \code{ham.unreachable} et
+    \code{palette.ham-base}, approximation gloutonne en réparation,
+    conversion et import), \code{CAMG} et \code{CMAP} adaptés dans l'IFF,
+    \code{.pal} de 32 ou 16~registres, et routine au blitter
+    \code{amiga\_blit\_masked} (cookie-cut, minterme \hex{\$CA}),
+    désormais utilisée par le programme d'exemple ; vérifiés dans FS-UAE
+    avec 0~pixel différent dans les six modes logiciels avec les deux
+    routines (ADR-036, sections~\ref{sec:mat-amiga-ehb},
+    \ref{sec:mat-amiga-ham}, \ref{sec:exp-amiga-sw}, \ref{sec:asm-amiga-blit}
+    et~\ref{sec:verif-amiga-sw}). Limite documentée : la frange HAM d'un
+    décor dessiné en couleurs \enquote{modifier} juste à droite du sprite ;
   \item éditeur : sélecteur de couleur paginé pour les palettes de 512 et
     4\,096~couleurs (test \code{large\_physical\_palettes\_fit\_on\_screen}).
 \end{itemize}
@@ -544,8 +565,10 @@ code :
     turbo~R, aujourd'hui ouverts sur le seul MSX2) et sprites matériels du
     MSX2+ et du turbo~R ; modes à motifs SCREEN~2 à~4 du MSX2
     (\code{planned::MSX2}) ; ainsi que les modes \code{planned::} qui
-    restaient au jalon~4 et que le jalon~5 n'a pas traités : HAM6/HAM8, EHB,
-    écrans entrelacés et routine au blitter de l'Amiga, sprites AGA haute
+    restaient au jalon~4 et que le jalon~5 n'a pas traités : HAM8 (AGA ;
+    \code{HamMode} le prévoit sans le promettre), écrans entrelacés, modes à
+    1--3~plans et superhires de l'Amiga OCS/ECS (EHB, HAM6 et la routine au
+    blitter sont faits depuis le 24~novembre 2026), sprites AGA haute
     résolution (SPRES, SSCAN2), modes non éditables du TO8, ULA amélioré et
     Layer~2 du Next, haute résolution de l'Atari, autres résolutions du
     Falcon, mode~15 de l'Archimedes, mode~12h et mode~X du VGA. Un sprite

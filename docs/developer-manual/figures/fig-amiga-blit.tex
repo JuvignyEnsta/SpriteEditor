@@ -1,0 +1,74 @@
+% Cookie-cut de amiga_blit_masked (crates/sprite-formats/src/asm.rs, constante
+% AMIGA_BLIT_MASKED) : un blit par plan, A = masque, B = plan du sprite,
+% C = D = écran, minterme $CA, décalage x mod 16 sur A et B, largeur + 1 mot
+% avec BLTALWM = 0. Exemple : sprite de 3 mots de large.
+\begin{tikzpicture}[
+    mem/.style={draw, minimum width=1.5cm, minimum height=0.5cm, inner sep=1pt,
+      font=\scriptsize, fill=white},
+    w/.style={draw, minimum width=0.9cm, minimum height=0.5cm, inner sep=0pt,
+      font=\scriptsize\ttfamily, fill=classhead},
+    wz/.style={w, fill=gray!25},
+    wc/.style={w, fill=traithead},
+    lbl/.style={font=\scriptsize, align=right, anchor=east},
+    note/.style={font=\scriptsize, align=left, anchor=west},
+    arr/.style={-{Stealth[length=5pt]}, thick},
+    darr/.style={-{Stealth[length=5pt]}, dashed}]
+  % --- Données d'une frame (mémoire Chip) -----------------------------------------
+  \node[lbl] at (-0.2,0) {données \texttt{amiga-planar}\\(mémoire Chip), ligne 0};
+  \node[mem] (m0) at (0.75,0) {plan 0};
+  \node[mem] (m1) at (2.35,0) {plan 1};
+  \node[mem] (m2) at (3.95,0) {\dots};
+  \node[mem] (m3) at (5.55,0) {plan $p-1$};
+  \node[mem, fill=enumhead] (m4) at (7.15,0) {masque};
+  \node[mem, dashed] (m5) at ({0.75+1.6*5},0) {ligne 1 …};
+  \draw[decorate, decoration={brace, amplitude=3pt}]
+    ($(m0.north west)+(0,0.05)$) -- ($(m0.north east)+(0,0.05)$)
+    node[midway, above=3pt, font=\tiny]{rangée = 2 × largeur en mots};
+  % --- Canaux A, B, C ---------------------------------------------------------------
+  \node[lbl] at (-0.2,-1.9) {A : masque (\texttt{BLTAPT})\\\texttt{ASH} = $s = x \bmod 16$};
+  \node[lbl] at (-0.2,-3.0) {B : plan $k$ (\texttt{BLTBPT})\\\texttt{BSH} = $s$};
+  \node[lbl] at (-0.2,-4.1) {C : écran (\texttt{BLTCPT})};
+  \foreach \c [count=\i from 0] in {m0,m1,m2} {
+    \node[w, fill=enumhead] (a\i) at ({0.45+0.9*\i},-1.9) {\c};
+    \node[w] (b\i) at ({0.45+0.9*\i},-3.0) {p\i};
+    \node[wc] (c\i) at ({0.45+0.9*\i},-4.1) {e\i};
+  }
+  \node[wz] (a3) at ({0.45+0.9*3},-1.9) {0};
+  \node[w, fill=white, text=gray] (b3) at ({0.45+0.9*3},-3.0) {?};
+  \node[wc] (c3) at ({0.45+0.9*3},-4.1) {e3};
+  \node[note, font=\tiny] at (3.65,-1.9) {dernier mot forcé à 0 (\texttt{BLTALWM},\\avant décalage) ;\\modulo A = plans × rangée − 2};
+  \node[note, font=\tiny] at (3.65,-3.0) {mot suivant lu, sans effet (A = 0) ;\\modulo B = plans × rangée − 2 ;\\plan suivant : $a_0$ + rangée};
+  \node[note, font=\tiny] at (3.65,-4.1) {mot qui suit le sprite : réécrit\\inchangé (décor seul)};
+  \draw[darr] (m4.south) to[out=-100, in=60] (a2.north east);
+  \draw[decorate, decoration={brace, amplitude=3pt, mirror}]
+    ($(c0.south west)+(0,-0.05)$) -- ($(c3.south east)+(0,-0.05)$)
+    node[midway, below=3pt, font=\tiny, align=center]{largeur du blit = largeur + 1 mot\\modulo C = D = octets par ligne − rangée − 2};
+  % --- Fonction logique --------------------------------------------------------------
+  \node[draw, rounded corners=3pt, fill=notebg, font=\footnotesize, align=center,
+        minimum width=3.0cm, minimum height=1.2cm] (f) at (10.8,-3.0)
+    {$D = AB + \bar{A}C$\\{\scriptsize minterme \texttt{\$CA}}};
+  \draw[arr] (8.6,-1.9) -- (f.north west);
+  \draw[arr] (8.6,-3.0) -- (f.west);
+  \draw[arr] (8.6,-4.1) -- (f.south west);
+  \node[draw, rounded corners=2pt, fill=classhead, font=\scriptsize, align=center]
+    (d) at (14.4,-3.0) {D : écran\\(\texttt{BLTDPT} = \texttt{BLTCPT})};
+  \draw[arr] (f.east) -- (d.west);
+  % Table de vérité du minterme
+  \node[font=\tiny\ttfamily, anchor=north] at (14.4,-3.75) {%
+    \begin{tabular}{@{}r*{8}{c}@{}}
+      A & 1 & 1 & 1 & 1 & 0 & 0 & 0 & 0 \\
+      B & 1 & 1 & 0 & 0 & 1 & 1 & 0 & 0 \\
+      C & 1 & 0 & 1 & 0 & 1 & 0 & 1 & 0 \\
+      \hline
+      D & 1 & 1 & 0 & 0 & 1 & 0 & 1 & 0 \\
+    \end{tabular}};
+  % --- Registres -----------------------------------------------------------------------
+  \node[draw, rounded corners=2pt, fill=white, font=\scriptsize, align=left,
+        anchor=north west, text width=18.8cm] at (-3.6,-5.5) {%
+    \textbf{Un blit par plan} (attente de \texttt{BBUSY}, bit 14 de \texttt{DMACONR}, avant chaque blit et à la fin) :
+    \texttt{BLTCON0} = $s \ll 12$ | \texttt{\$0FCA} (\texttt{USEA…USED}, minterme) ;
+    \texttt{BLTCON1} = $s \ll 12$ (\texttt{BSH}) ; \texttt{BLTAFWM} = \texttt{\$FFFF}, \texttt{BLTALWM} = 0 ;
+    \texttt{BLTSIZE} = hauteur $\ll 6$ | (largeur + 1), écrit en dernier (départ du blit ; 1\,024 lignes et 64 mots codés 0).
+    Les bits qui entrent à gauche du premier mot d'une rangée viennent du dernier mot de la rangée précédente,
+    masqué à 0 ; au départ d'un blit, l'ancienne donnée A/B est remise à zéro (WinUAE).};
+\end{tikzpicture}

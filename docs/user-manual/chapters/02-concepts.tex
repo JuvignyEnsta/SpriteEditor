@@ -511,7 +511,9 @@ haute), et les plans sont rangés l'un après l'autre en mémoire Chip,
 contrairement aux plans entrelacés par mots de l'Atari \cite{amiga-hrm}.
 Le bit~15 de chaque mot est le pixel de gauche et le plan~0 donne le bit de
 poids faible de l'index : 5 plans donnent 32 couleurs, 4 plans 16, et
-8 plans les 256 couleurs de l'AGA. La largeur d'un sprite est donc un
+8 plans les 256 couleurs de l'AGA ; les 6 plans de l'OCS/ECS en basse
+résolution ne servent qu'aux modes particuliers Extra Half-Brite et
+Hold-And-Modify (section~\ref{sec:amiga-ehb-ham}). La largeur d'un sprite est donc un
 multiple de 16 pixels (un mot par plan), mais sa position reste libre :
 la routine décale les mots.
 
@@ -521,7 +523,83 @@ puis, si l'image a un masque (\texttt{mskHasMask}), une rangée de masque
 où un bit à~1 signale un pixel opaque \cite{amiga-ilbm}. L'export
 \id{amiga-planar} reprend cet ordre dans son fichier \fichier{.bob} et
 produit aussi un vrai fichier \fichier{.iff} par frame, lisible par les
-logiciels de dessin de l'Amiga.
+logiciels de dessin de l'Amiga. Le chunk \texttt{CMAP} y donne la palette
+(RVB sur 8~bits) et le chunk \texttt{CAMG} le mode d'affichage :
+\texttt{\$8000} pour la haute résolution, \texttt{\$0080} pour l'Extra
+Half-Brite, \texttt{\$0800} pour le HAM.
+
+\subsection{Extra Half-Brite et Hold-And-Modify (Amiga OCS/ECS)}
+\label{sec:amiga-ehb-ham}
+
+Avec \textbf{6 bitplans en basse résolution}, le circuit Denise de
+l'OCS/ECS n'a toujours que 32 registres de couleur (\texttt{COLOR00} à
+\texttt{COLOR31}, 12~bits chacun). Il exploite le sixième bit de deux
+façons \cite{amiga-hrm,winuae} :
+\begin{description}
+  \item[Extra Half-Brite (EHB, mode \id{amiga-ocs/sw-ehb})] la valeur du
+    pixel reste un \textbf{index de 0 à 63}. Les index 0 à 31 affichent les
+    registres \texttt{COLOR00} à \texttt{COLOR31}, que l'on choisit
+    librement ; l'index $32 + n$ affiche la \textbf{demi-teinte} du
+    registre~$n$ : chaque composante de 4~bits est divisée par deux
+    (\texttt{(code >> 1) \& \$777}, par exemple \texttt{\$F84} →
+    \texttt{\$742}). Ces 32 demi-teintes n'ont pas de registre : Denise les
+    calcule. La palette du sprite a donc 64 entrées dont \textbf{32
+    imposées} par les 32 premières. Sur l'ECS, le bit \texttt{KILLEHB} de
+    \texttt{BPLCON2} doit rester à~0, ce que fait le programme d'exemple.
+  \item[Hold-And-Modify (HAM6, mode \id{amiga-ocs/sw-ham6})] la valeur du
+    pixel n'est plus un index. Ses 2 bits de poids fort (\texttt{cc}) disent
+    comment obtenir la couleur, ses 4 bits de poids faible (\texttt{nnnn})
+    donnent une valeur : \texttt{00} prend le registre de base
+    \texttt{COLOR}$nnnn$ (16 registres de base), \texttt{01}, \texttt{10} et
+    \texttt{11} \textbf{reprennent la couleur du pixel de gauche} et n'en
+    remplacent que le bleu, le rouge ou le vert par $nnnn$
+    (figure~\ref{fig:amiga-ham6}). Les 4096 couleurs de l'OCS peuvent ainsi
+    apparaître à l'écran, mais d'un pixel au suivant une seule composante
+    change, à moins de revenir à une couleur de base.
+\end{description}
+
+L'éditeur modélise ces deux modes différemment :
+\begin{itemize}
+  \item en EHB, les pixels restent des index et tous les outils indexés
+    s'appliquent ; modifier une entrée de 0 à 31 recalcule sa demi-teinte
+    (section~\ref{sec:edition-palette}), et le validateur refuse une
+    demi-teinte incohérente (diagnostic \id{palette.half-brite},
+    section~\ref{sec:ham-ehb}) ;
+  \item en HAM6, le mode est en \textbf{couleur directe 12~bits} : chaque
+    pixel porte la couleur \emph{voulue} (\texttt{\$RVB}) et la palette du
+    sprite contient seulement les 16 registres de base. Le codage en
+    opérations HAM (registre, ou composante modifiée) n'a lieu qu'à
+    l'\textbf{export}. Le validateur vérifie que chaque couleur est
+    accessible depuis le pixel de gauche (diagnostic \id{ham.unreachable},
+    section~\ref{sec:ham-ehb}). Retoucher un pixel ne change donc jamais la
+    couleur des pixels situés à sa droite dans le projet.
+\end{itemize}
+
+Un sprite logiciel est dessiné \emph{par-dessus un décor} que la routine
+d'affichage ne connaît pas. En HAM6, le pixel situé à gauche du sprite
+appartient à ce décor : l'éditeur exige donc que le \textbf{premier pixel
+opaque de chaque ligne}, et celui qui \textbf{suit un pixel transparent},
+soient des couleurs de base. La couleur de chaque pixel du sprite est alors
+exacte quel que soit le décor. L'inverse n'est pas vrai : un pixel du décor
+juste à droite du sprite, s'il est lui-même un pixel \enquote{modifier},
+hérite des deux autres composantes du dernier pixel du sprite et change de
+couleur. C'est une limite du matériel, que l'éditeur ne peut pas vérifier
+puisqu'il ne connaît pas le décor : \textbf{dessinez le décor en couleurs
+de base} au contact des sprites (c'est le cas du programme d'exemple).
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/amiga-ham6}}
+  \caption[Une ligne de sprite en HAM6]{Une ligne de sprite en HAM6
+    (valeurs réelles, tirées des tests du logiciel, registres de base
+    \texttt{\$000}, \texttt{\$F00}, \texttt{\$0F0}). En haut, les couleurs
+    voulues, conservées telles quelles dans le projet, et le codage choisi
+    à l'export : registre de base quand la couleur en est un, sinon la seule
+    composante qui change (le bleu, \enquote{remplacé par lui-même}, quand
+    la couleur se répète). En bas, une ligne refusée : trois pixels
+    inaccessibles.}
+  \label{fig:amiga-ham6}
+\end{figure}
 
 \subsection{Attributs et moitiés de CLUT (SAM Coupé MODE 1 et 2)}
 \label{sec:sam-demi-clut}
