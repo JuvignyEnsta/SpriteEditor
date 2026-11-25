@@ -43,6 +43,14 @@
     sont à~0 : il change l'encre (valeurs 0--7) ou le papier (16--23) pour la
     suite de la ligne et occupe une cellule de 6 pixels, affichée en papier
     (figure~\ref{fig:oric-hires}).
+  \item[ATTRIBUTE (mode)] mode graphique de Nick (\id{enterprise/sw-attr}) :
+    320×256 points en 16 couleurs, chaque cellule de 8×1 points ayant un
+    octet de motif (bit à~1 = avant-plan) et un octet d'attribut (bits 7--4
+    = fond, 3--0 = avant-plan), donc au plus 2 couleurs ; motifs en
+    \texttt{\&0000}, attributs en \texttt{\&2800}, une entrée de LPT par
+    ligne ; masque par cellule entière, position à 8 points près
+    (sections~\ref{sec:nick-attr} et~\ref{sec:ep-attr-contraintes},
+    figure~\ref{fig:ep-attr}).
   \item[Avant-plan, fond (DAI)] les deux couleurs d'un champ de 8 points
     en 16 couleurs : l'octet haut du champ dit, point par point, laquelle
     s'applique (1 = avant-plan) ; l'octet bas donne les deux numéros de
@@ -97,7 +105,9 @@
     automatique, adresses, nom) suivi du code ; l'exemple de \id{oric-asm}
     est assemblé directement dans ce format par \texttt{vasm6502\_oldstyle}.
   \item[Cellule] sur Oric, octet de l'écran HIRES et les 6 pixels
-    horizontaux qu'il couvre ; deux couleurs au plus par cellule.
+    horizontaux qu'il couvre ; deux couleurs au plus par cellule. En mode
+    ATTRIBUTE de l'Enterprise, groupe de 8×1 points décrit par un octet de
+    motif et un octet d'attribut (voir \emph{ATTRIBUTE}).
   \item[Champ (DAI)] groupe de 8 points consécutifs d'une ligne de la
     liste d'affichage du DAI, codé sur deux octets (octet haut, octet bas) :
     en 16 couleurs, un motif et deux couleurs (avant-plan, fond), d'où au
@@ -139,12 +149,18 @@
   \item[Couleur directe 3-3-2] codage d'une couleur sur un octet, 3~bits de
     rouge, 3 de vert et 2 de bleu (256 couleurs) ; en SCREEN~8 du MSX2,
     l'octet de VRAM est \texttt{GGGRRRBB} et il n'y a pas de palette
-    (section~\ref{sec:msx2-vram}) ; en 256 couleurs sur l'Enterprise, mêmes
+    (section~\ref{sec:msx2-vram}) ; en 256 couleurs sur l'Enterprise (PIXEL
+    et LPIXEL), mêmes
     niveaux, mais octet de couleur Nick \texttt{G0 R0 B0 G1 R1 B1 G2 R2}
     (section~\ref{sec:nick-octets}).
   \item[Couleur vraie] mode où chaque pixel porte directement sa couleur,
     sans palette : RGB 5-6-5 sur 16~bits pour le Falcon (\id{sw-tc}) et le PC
     (\id{rgb565}).
+  \item[Créneau (Nick)] unité de largeur d'une ligne de la LPT de
+    l'Enterprise ; l'écran retenu en compte 40 (marges 11 et 51). Nick y
+    lit 2 octets en PIXEL (80 octets par ligne), 1 en LPIXEL (40 octets) et,
+    en ATTRIBUTE, un octet d'attribut et un octet de motif à deux adresses
+    distinctes (section~\ref{sec:nick-attr}).
   \item[DAC] (\emph{Digital-to-Analog Converter}) sur le VGA, table de
     256 couleurs de 6~bits par composante (262\,144 couleurs possibles) ;
     l'export \id{vga-linear} l'écrit dans un fichier \fichier{.pal} de
@@ -203,7 +219,7 @@
     \id{amiga-ocs/sw-ehb} (sections~\ref{sec:amiga-ehb-ham}
     et~\ref{sec:ham-ehb}).
   \item[FIXBIAS] registre de Nick (port \texttt{\&80}, valeur 0 à 31) : en
-    mode PIXEL 16 couleurs, les couleurs 8 à 15 sont les octets de couleur
+    PIXEL et en LPIXEL 16 couleurs et en ATTRIBUTE, les couleurs 8 à 15 sont les octets de couleur
     $8 \times \text{FIXBIAS}$ à $8 \times \text{FIXBIAS} + 7$, un bloc de
     8 couleurs commun à tout l'écran (section~\ref{sec:fixbias}, diagnostic
     \id{palette.fixbias}).
@@ -278,14 +294,18 @@
   \item[LOCT] bit~9 de \texttt{BPLCON3} sur Amiga AGA : à~0, une écriture
     dans un registre de couleur fixe les 4 bits forts de chaque composante ;
     à~1, les 4 bits faibles.
-  \item[LPIXEL, ATTRIBUTE] autres modes graphiques de Nick, non éditables
-    (prévus) : LPIXEL à demi-résolution horizontale ; ATTRIBUTE, 2 couleurs
-    par cellule de 8×1 pixels données par un octet d'attribut.
+  \item[LPIXEL (mode)] mode graphique de Nick (\id{sw-lpixel2} à
+    \id{sw-lpixel256}) : un octet par créneau, chaque pixel deux fois plus
+    large qu'en PIXEL ; octets codés comme en PIXEL, 40 par ligne : 320,
+    160, 80 ou 40×256 pixels en 2, 4, 16 ou 256 couleurs
+    (section~\ref{sec:nick-attr}).
   \item[LPT] (\emph{line parameter table}) table de paramètres de lignes du
     circuit Nick de l'Enterprise : chaque entrée de 16 octets décrit une
     bande de lignes (nombre de lignes, mode, nombre de couleurs, marges,
     adresse des données, couleurs COL0 à COL7). L'éditeur suppose une bande
-    de 256 lignes en mode PIXEL (section~\ref{sec:nick-octets}).
+    de 256 lignes en mode PIXEL ou LPIXEL, ou 256 entrées d'une ligne en
+    mode ATTRIBUTE (sections~\ref{sec:nick-octets}
+    et~\ref{sec:nick-attr}).
   \item[Manifeste] fichier texte produit par chaque export, qui décrit la
     machine, le mode, le format, le statut de vérification et le contenu.
   \item[Masque binaire] information opaque/transparent par pixel,
@@ -369,9 +389,10 @@
   \item[Ping-pong] mode de répétition aller-retour, sans répéter les
     extrémités.
   \item[PIXEL (mode)] mode graphique de Nick où chaque octet de la mémoire
-    vidéo contient 8, 4, 2 ou 1 pixel(s) en 2, 4, 16 ou 256 couleurs ; seul
-    mode éditable de l'Enterprise (\id{sw-pixel2} à \id{sw-pixel256},
-    section~\ref{sec:enterprise}).
+    vidéo contient 8, 4, 2 ou 1 pixel(s) en 2, 4, 16 ou 256 couleurs,
+    80 octets par ligne (\id{sw-pixel2} à \id{sw-pixel256},
+    section~\ref{sec:enterprise}) ; voir aussi \emph{LPIXEL} et
+    \emph{ATTRIBUTE}.
   \item[Placement] dans une scène, une frame d'un sprite posée à une position
     (x, y) ; le numéro du placement est sa priorité.
   \item[Planche] groupe nommé de sprites d'un projet.
@@ -384,7 +405,8 @@
     comme en SCREEN~5 et~7 du MSX2 ; en 16 couleurs sur Archimedes, c'est
     le quartet faible.
   \item[Ratio de pixel] rapport largeur/hauteur d'un pixel du mode (2:1,
-    1:1, 1:2, et 4:1 en 256 couleurs sur l'Enterprise).
+    1:1, 1:2, 4:1 en PIXEL 256 couleurs et en LPIXEL 16 couleurs sur
+    l'Enterprise, 8:1 en LPIXEL 256 couleurs).
   \item[Registre de couleur (DAI)] l'un des 4 registres qui donnent leur
     couleur (parmi 16) aux index 0 à 3 des modes 4 couleurs du DAI ; chargés
     par les octets de contrôle de couleur, un par ligne, et communs à tout

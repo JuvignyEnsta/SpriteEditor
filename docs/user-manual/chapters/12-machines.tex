@@ -962,18 +962,24 @@ attributs, identique au mode de même nom du TO8 (jalon 5)
 \subsection{Enterprise 64/128 (\id{enterprise}) --- Enterprise 64, Enterprise 128 (Nick, Dave)}
 \label{sec:enterprise}
 
-Sprites \textbf{logiciels} masqués dans le mode \textbf{PIXEL} du circuit
-vidéo Nick (jalon 5) \cite{ep-nick-guide,ep-dave,ep-mame-nick}. Nick suit
-une table de paramètres de lignes (LPT) ; le profil retient un écran d'une
-seule bande de 256 lignes en mode PIXEL, de 80 octets par ligne, dont le
-nombre de couleurs fixe la largeur (section~\ref{sec:nick-octets},
-figure~\ref{fig:ep-nick}). Le cahier d'inception (\enquote{80×256 en
-256 couleurs, 640×256 ou 640×512 en 2 couleurs ou 16 couleurs en abaissant
-la résolution horizontale, ou 320×256 en 16 couleurs avec contrainte comme
-Spectrum}) est conforme pour les résolutions PIXEL, avec deux
-précisions : le mode à contrainte (ATTRIBUTE) a des cellules de
-\textbf{8×1}, pas 8×8 (correction n°~10, tableau~\ref{tab:corrections}),
-et, en 16 couleurs, les couleurs 8 à 15 ne sont pas libres (règle FIXBIAS).
+Sprites \textbf{logiciels} masqués dans les modes \textbf{PIXEL} (jalon 5),
+\textbf{LPIXEL} et \textbf{ATTRIBUTE} (25 novembre 2026) du circuit vidéo
+Nick \cite{ep-nick-guide,ep-dave,ep-mame-nick}. Nick suit une table de
+paramètres de lignes (LPT) ; le profil retient un écran de 256 lignes d'un
+seul mode, de 40 créneaux par ligne : une bande de 80 octets par ligne en
+PIXEL, de 40 octets par ligne en LPIXEL (pixels deux fois plus larges,
+mêmes octets), et en ATTRIBUTE une entrée de LPT par ligne, avec un octet
+de motif et un octet d'attribut par cellule de 8 points
+(sections~\ref{sec:nick-octets} et~\ref{sec:nick-attr},
+figures~\ref{fig:ep-nick} et~\ref{fig:ep-attr}). Le cahier d'inception
+(\enquote{80×256 en 256 couleurs, 640×256 ou 640×512 en 2 couleurs ou
+16 couleurs en abaissant la résolution horizontale, ou 320×256 en
+16 couleurs avec contrainte comme Spectrum}) est conforme pour les
+résolutions PIXEL et LPIXEL et pour le mode ATTRIBUTE 320×256 en
+16 couleurs, avec deux précisions : le mode ATTRIBUTE a des cellules de
+\textbf{8×1}, pas 8×8 (correction n°~10, tableau~\ref{tab:corrections},
+confirmée en émulateur), et, en 16 couleurs, les couleurs 8 à 15 ne sont
+pas libres (règle FIXBIAS).
 \begin{center}
 \small
 \begin{tabular}{@{}lllllll@{}}
@@ -984,6 +990,13 @@ et, en 16 couleurs, les couleurs 8 à 15 ne sont pas libres (règle FIXBIAS).
   \id{sw-pixel4} & 320×256 & 4 parmi 256 & 4 pixels & 1:1 & 4×8 & 16×16 \\
   \id{sw-pixel16} & 160×256 & 16 parmi 256 (8 libres + bloc FIXBIAS) & 2 pixels & 2:1 & 2×8 & 16×16 \\
   \id{sw-pixel256} & 80×256 & 256 directes (3-3-2) & 1 pixel & 4:1 & 8×8 & 8×16 \\
+  \midrule
+  \id{sw-lpixel2} & 320×256 & 2 parmi 256 & 8 pixels & 1:1 & 8×8 & 16×16 \\
+  \id{sw-lpixel4} & 160×256 & 4 parmi 256 & 4 pixels & 2:1 & 4×8 & 16×16 \\
+  \id{sw-lpixel16} & 80×256 & 16 parmi 256 (8 libres + bloc FIXBIAS) & 2 pixels & 4:1 & 2×8 & 8×16 \\
+  \id{sw-lpixel256} & 40×256 & 256 directes (3-3-2) & 1 pixel & 8:1 & 8×8 & 4×16 \\
+  \midrule
+  \id{sw-attr} & 320×256 & 16 (comme \id{sw-pixel16}), 2 par cellule 8×1 & cellule & 1:1 & 8×1 & 16×16 \\
   \bottomrule
 \end{tabular}
 \end{center}
@@ -995,9 +1008,11 @@ et, en 16 couleurs, les couleurs 8 à 15 ne sont pas libres (règle FIXBIAS).
     \texttt{G0 R0 B0 G1 R1 B1 G2 R2} (\texttt{\&49} pour le même rouge).
     La fenêtre \ui{Couleur de palette} présente les 256 couleurs en une
     grille de 16 colonnes.
-  \item \textbf{2 et 4 couleurs} : palette \textbf{libre} de 2 ou 4 entrées,
-    les couleurs COL0--COL1 ou COL0--COL3 de l'entrée de LPT.
-  \item \textbf{16 couleurs} : règle \enquote{libre (0--7) + bloc FIXBIAS
+  \item \textbf{2 et 4 couleurs} (PIXEL et LPIXEL) : palette \textbf{libre}
+    de 2 ou 4 entrées, les couleurs COL0--COL1 ou COL0--COL3 de l'entrée de
+    LPT.
+  \item \textbf{16 couleurs} (\id{sw-pixel16}, \id{sw-lpixel16} et
+    \id{sw-attr}) : règle \enquote{libre (0--7) + bloc FIXBIAS
     (8--15)}. Les entrées 0 à 7 (COL0--COL7) sont libres ; les entrées 8
     à 15 doivent former l'un des 32 blocs FIXBIAS : une couleur de base
     sombre (rouge et vert de 0 à 3, bleu 0 ou~1) et ses sept variantes
@@ -1017,44 +1032,70 @@ et, en 16 couleurs, les couleurs 8 à 15 ne sont pas libres (règle FIXBIAS).
     FIXBIAS~0 (le noir et ses variantes à mi-intensité) ; ses 2 ou 4
     premières entrées en 2 ou 4 couleurs. C'est un point de départ sans
     contrainte matérielle.
-  \item \textbf{256 couleurs en couleur directe 3-3-2} : pas de palette,
+  \item \textbf{256 couleurs en couleur directe 3-3-2} (\id{sw-pixel256},
+    \id{sw-lpixel256}) : pas de palette,
     l'octet de l'écran est l'octet de couleur. La section \ui{Couleurs}
     propose deux sélecteurs (\ui{Gauche}, \ui{Droite}) et ramène la couleur
     choisie aux niveaux 3-3-2 (8 niveaux de rouge et de vert, 4 de bleu) ;
     une couleur importée ou convertie est arrondie de même, et une couleur
     hors des niveaux produit l'erreur \id{frame.quantization}. Mêmes
     couleurs que SCREEN~8 du MSX2, mais octets différents.
+  \item \textbf{ATTRIBUTE} (\id{sw-attr}) : 320×256 points carrés, chaque
+    cellule de \textbf{8×1 points} n'a qu'un octet d'attribut (fond,
+    avant-plan) : au plus \textbf{2 couleurs par cellule} parmi les 16
+    (diagnostic \id{block.colors}) et une cellule \textbf{entièrement opaque
+    ou entièrement transparente} (diagnostic \id{block.mask}), car le sprite
+    réécrit l'attribut des cellules qu'il couvre. La réparation assistée
+    garde les deux couleurs majoritaires puis rend opaque une cellule
+    couverte au moins à moitié et efface les autres
+    (section~\ref{sec:ep-attr-contraintes}). La fenêtre
+    \menu{Machine}{Informations sur le mode} affiche \enquote{2 couleurs par
+    bloc 8×1, masque par bloc 8×1 (entièrement opaque ou transparent)}.
   \item \textbf{Teintes affichées} : l'éditeur convertit les niveaux de façon
     linéaire ; MAME, qui simule le réseau de résistances de la machine,
     affiche d'autres valeurs (rouge et vert 0, 33, 70, 102, 153, 185, 222,
     255 ; bleu 0, 69, 186, 255). L'octet exporté est exact, les teintes de
     l'éditeur sont une approximation.
-  \item \textbf{Pixels non carrés} : 1:2 en 2 couleurs, 2:1 en 16 couleurs,
-    \textbf{4:1} en 256 couleurs (80 pixels sur la largeur de l'écran).
-    L'option \menu{Affichage}{Respecter le ratio des pixels du mode} les
-    affiche ainsi.
+  \item \textbf{Pixels non carrés} : 1:2 en PIXEL 2 couleurs, 2:1 en PIXEL
+    16 couleurs et en LPIXEL 4 couleurs, \textbf{4:1} en PIXEL 256 couleurs
+    et en LPIXEL 16 couleurs (80 pixels sur la largeur de l'écran),
+    \textbf{8:1} en LPIXEL 256 couleurs (40 pixels). L'option
+    \menu{Affichage}{Respecter le ratio des pixels du mode} les affiche
+    ainsi.
   \item \textbf{Mémoire} : Nick lit sa mémoire dans les segments de RAM
-    vidéo \texttt{\&FC} à \texttt{\&FF} ; l'image occupe les adresses Nick
-    \texttt{\&0000} à \texttt{\&4FFF} (256 lignes de 80 octets), adresse
-    d'un octet $80 \times y + x/p$. Le Z80 y accède en paginant ces
-    segments par les ports de Dave \texttt{\&B0} à \texttt{\&B3}.
+    vidéo \texttt{\&FC} à \texttt{\&FF} ; en PIXEL, l'image occupe les
+    adresses Nick \texttt{\&0000} à \texttt{\&4FFF} (256 lignes de
+    80 octets), adresse d'un octet $80 \times y + x/p$ ; en LPIXEL,
+    \texttt{\&0000} à \texttt{\&27FF} (256 lignes de 40 octets), adresse
+    $40 \times y + x/p$ ; en ATTRIBUTE, motifs en \texttt{\&0000} à
+    \texttt{\&27FF} et attributs en \texttt{\&2800} à \texttt{\&4FFF},
+    adresse $40 \times y + x/8$ (plus \texttt{\&2800} pour l'attribut).
+    Le Z80 y accède en paginant ces segments par les ports de Dave
+    \texttt{\&B0} à \texttt{\&B3}.
   \item \textbf{Transparence} par masque logiciel optionnel : aucun index
-    n'est transparent ; l'index~0 est une couleur comme les autres.
+    n'est transparent ; l'index~0 est une couleur comme les autres. En
+    ATTRIBUTE, le masque est imposé par cellule entière.
   \item \textbf{Taille} : largeur multiple de 8, 4 ou 2 pixels (un octet),
-    libre en 256 couleurs ; au plus l'écran du mode. Aucune contrainte
-    locale de couleur ; position horizontale à l'octet près.
-  \item \textbf{Scènes} : pas de sprites matériels ; seules les références
-    des placements sont vérifiées, sur l'écran du mode.
+    libre en 256 couleurs, multiple de 8 en ATTRIBUTE ; au plus l'écran du
+    mode. Aucune contrainte locale de couleur en PIXEL et en LPIXEL ;
+    position horizontale à l'octet près (à la cellule près en ATTRIBUTE).
+  \item \textbf{Scènes} : pas de sprites matériels ; en PIXEL et en LPIXEL,
+    seules les références des placements sont vérifiées, sur l'écran du
+    mode. En ATTRIBUTE, comme pour le DAI en 16 couleurs, une scène vérifie
+    aussi l'alignement des placements sur les cellules (abscisse multiple
+    de 8, \id{scene.unaligned}) et les deux couleurs par cellule de l'image
+    assemblée (\id{scene.attr-clash}).
   \item \textbf{Exports} : \id{png-atlas}, \id{ep-linear} (octets de la
-    mémoire vidéo avec masque, palette de LPT \fichier{.pal}, FIXBIAS dans
-    le manifeste) et \id{ep-asm} (routine Z80 \id{ep\_draw\_masked} et
-    application EXOS d'exemple \fichier{exemple.com}, pour
-    l'Enterprise~128), générateurs de code
-    (section~\ref{sec:sauv-enterprise}). Les deux exporteurs sont
+    mémoire vidéo avec masque en PIXEL et LPIXEL, triplets masque, attribut,
+    motif par cellule en ATTRIBUTE, palette de LPT \fichier{.pal}, FIXBIAS
+    dans le manifeste) et \id{ep-asm} (routines Z80
+    \id{ep\_draw\_masked} et \id{ep\_draw\_attr} et application EXOS
+    d'exemple \fichier{exemple.com}, pour l'Enterprise~128), générateurs de
+    code (section~\ref{sec:sauv-enterprise}). Les deux exporteurs sont
     \textbf{validés par émulateur} : MAME 0.264, pilote \texttt{ep128},
-    0 pixel différent dans les quatre modes (23 novembre 2026). Le
-    chargement de l'application par EXOS et l'Enterprise~64 n'ont pas été
-    vérifiés en émulateur.
+    0 pixel différent dans les quatre modes PIXEL (23 novembre 2026), puis
+    dans les neuf modes (25 novembre 2026). Le chargement de l'application
+    par EXOS et l'Enterprise~64 n'ont pas été vérifiés en émulateur.
   \item \textbf{Désaccords entre sources} (consignés dans
     \fichier{verification.md}) : les bits de poids fort des marges de la
     LPT (MSBALT, LSBALT, ALTIND), décrits différemment par le guide de
@@ -1062,15 +1103,20 @@ et, en 16 couleurs, les couleurs 8 à 15 ne sont pas libres (règle FIXBIAS).
     ne traite que 280 lignes : la LPT retenue est stable dans MAME et
     conforme au guide pour la machine réelle, où l'image serait décalée
     d'environ 12 lignes vers le haut (hypothèse non vérifiée sur matériel).
+    En ATTRIBUTE, MAME recharge l'adresse des attributs à chaque ligne d'une
+    même entrée de LPT : avec des entrées de plusieurs lignes, les cellules
+    y auraient plusieurs lignes de haut ; l'éditeur utilise une entrée par
+    ligne, ce qui donne des cellules 8×1 quel que soit le comportement du
+    matériel, non vérifié.
   \item \textbf{Non géré, prévu} (listé par
-    \lstinline{sprite-cli profiles --all}) : mode \textbf{ATTRIBUTE}
-    (320×256, un octet d'attribut encre/papier par cellule de \textbf{8×1}
-    pixels, le mode \enquote{comme le Spectrum} du cahier) ; modes
-    \textbf{LPIXEL} (demi-résolution horizontale) et écran
-    \textbf{entrelacé} 640×512 (que MAME n'émule pas) ; \textbf{palettes par
-    bande de lignes} (chaque entrée de LPT porte ses propres COL0--COL7, ce
-    qui permettrait une palette différente par bande, voire par ligne).
-    L'éditeur n'utilise qu'une bande de 256 lignes et une palette.
+    \lstinline{sprite-cli profiles --all}) : écran \textbf{entrelacé}
+    640×512 (que MAME n'émule pas) ; \textbf{palettes par bande de lignes}
+    (chaque entrée de LPT porte ses propres COL0--COL7, ce qui permettrait
+    une palette différente par bande, voire par ligne ; en ATTRIBUTE, le
+    programme d'exemple recopie la même palette dans ses 256 entrées). Ne
+    sont pas gérés non plus les modes caractères ni les écrans mêlant
+    plusieurs modes. L'éditeur n'utilise qu'un mode et une palette pour
+    tout l'écran.
 \end{itemize}
 
 \subsection{DAI Imagination Machine (\id{dai}) --- DAI Personal Computer 48K (Indata)}
@@ -1210,7 +1256,7 @@ n'est pas confirmé : 528 est la largeur du mode texte (66 caractères)
 Le tableau~\ref{tab:prevues} reprend toutes les familles citées par le
 cahier d'inception \cite{inception} et l'état de chacune. Depuis le
 jalon~5, \textbf{aucune famille n'est plus seulement prévue} : l'Enterprise
-64/128 (mode PIXEL, section~\ref{sec:enterprise}) puis le DAI (modes
+64/128 (mode PIXEL, puis LPIXEL et ATTRIBUTE, section~\ref{sec:enterprise}) puis le DAI (modes
 graphiques, section~\ref{sec:dai}), les deux dernières, sont devenus
 éditables. Toutes les familles sont donc éditables, mais certains de
 leurs modes restent prévus : modes autres que les sprites matériels pour
@@ -1221,7 +1267,7 @@ SCREEN~12 pour le MSX2+ et le turbo~R ; écrans entrelacés, 640×256 en
 autres résolutions pour le Falcon ; 640×200 et pages superposées pour le
 TO8, bitmap~4 et~16 pour le TO9 ; VGA 12h et mode~X pour le PC VGA ; mode
 15, palette 256 couleurs modifiée et modes 640×512 pour l'Archimedes ;
-mode ATTRIBUTE, LPIXEL, écran entrelacé et palettes par bande de lignes
+écran entrelacé et palettes par bande de lignes
 pour l'Enterprise ; 528 points, modes caractères et changement de registre
 de couleur par ligne pour le DAI. Les
 informations recueillies pour les préparer, et les corrections apportées au
@@ -1240,7 +1286,7 @@ cahier (tableau~\ref{tab:corrections}), sont consignées dans
   ZX Spectrum Next & sprites matériels 8 et 4 bits éditables (jalon 4) ; Layer~2, ULA amélioré et tilemap prévus. & \cite{specnext-sprites,specnext-layer2,specnext-palettes,specnext-video} \\
   Oric-1 / Atmos & HIRES éditable (jalon 4) : 2 couleurs logiques par cellule 6×1, attributs série laissés au programme ; bit~5 = pixel de gauche (correction du manuel de l'Atmos). & \cite{oric-defence,oric-atmos-manual} \\
   Thomson TO7, MO5, TO8, TO9 & MO5, TO7, TO7/70 et 3 modes du TO8 éditables (jalon 4), mode attributs du TO9/TO9+ (jalon 5) ; bitmap~4 et~16 du TO9 et autres modes du TO8 prévus ; TO8 et TO9 ont les mêmes 8 modes. & \cite{wiki-to7,wiki-mo5,wiki-to8,wiki-to9} \\
-  Enterprise 64/128 & mode PIXEL éditable en 2, 4, 16 et 256 couleurs (jalon 5, conforme au cahier ; en 16 couleurs, couleurs 8 à 15 imposées par FIXBIAS) ; mode attributs en cellules 8×1 (et non 8×8), LPIXEL, entrelacé et palettes par bande prévus. & \cite{wiki-enterprise,ep-nick-guide,nick-gist} \\
+  Enterprise 64/128 & modes PIXEL et LPIXEL éditables en 2, 4, 16 et 256 couleurs (jalon 5, conforme au cahier ; en 16 couleurs, couleurs 8 à 15 imposées par FIXBIAS) ; mode ATTRIBUTE éditable, en cellules 8×1 (et non 8×8, correction confirmée dans MAME) ; entrelacé et palettes par bande prévus. & \cite{wiki-enterprise,ep-nick-guide,nick-gist} \\
   DAI & modes graphiques 352×260, 176×130 et 88×65 éditables en 16 couleurs (2 par champ 8×1, masque par champ) et en 4 couleurs parmi 16 (jalon 5, conformes au cahier) ; 528×240 non confirmé (528 = largeur du mode texte) ; 528 points, modes caractères et changement de registre par ligne prévus. & \cite{dai-pcrm,dai-pgg-info,dai-mame} \\
   TI-99/4A & sprites matériels éditables (jalon 2) ; autres modes non proposés. & \cite{ti-vdp,wiki-tms9918} \\
   Amstrad CPC Plus / GX4000 & sprites ASIC éditables (jalon 2) ; modes logiciels 0, 1, 2 avec 4096 couleurs éditables (jalon 5, conformes au cahier) ; overscan prévu. & \cite{cpcplus-arnold} \\
@@ -1280,7 +1326,7 @@ corrigées en silence : le tableau~\ref{tab:corrections} les résume, et
   7 & MSX2+ : \enquote{16 millions de couleurs ?} & 19\,268 en YJK (SCREEN~12), 12\,499 + 16 en SCREEN~10/11 & appliquée à SCREEN~12 (\id{sw-yjk}) \\
   8 & MSX turbo~R : 512×512 en 256 couleurs & mode inexistant & appliquée (non proposé ; modes du MSX2+) \\
   9 & TO9 = TO8 + 320×200 en 4 couleurs & TO8 et TO9 ont les mêmes modes & appliquée au TO8 (bitmap~4) ; TO9 : mode attributs, modes bitmap prévus \\
-  10 & Enterprise : 320×256 \enquote{comme le Spectrum} & attributs en cellules 8×1 & consignée (mode PIXEL implémenté ; mode ATTRIBUTE prévu) \\
+  10 & Enterprise : 320×256 \enquote{comme le Spectrum} & attributs en cellules 8×1 (une entrée de LPT par ligne) & appliquée (\id{enterprise/sw-attr}, vérifié dans MAME le 25 novembre 2026) \\
   11 & DAI : 528×240 & non confirmé (528 = largeur du mode texte) & consignée (modes 88, 176 et 352 points implémentés ; 528 prévu) \\
   12 & MCGA : 256 couleurs parmi 16 millions & parmi 262\,144 (DAC 6 bits par composante) & appliquée (\id{pc-vga/sw-mode13h}) \\
   13 & Next : \enquote{64 ou 128 sprites} & 128 sprites ; 64 ou 128 = nombre de motifs & appliquée \\

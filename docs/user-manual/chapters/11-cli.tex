@@ -127,6 +127,11 @@ Enterprise 64/128 [enterprise] — export natif testé
     sw-pixel4        Logiciel, PIXEL 4 couleurs (320×256)                    export natif testé
     sw-pixel16       Logiciel, PIXEL 16 couleurs (160×256)                   export natif testé
     sw-pixel256      Logiciel, PIXEL 256 couleurs (80×256)                   export natif testé
+    sw-lpixel2       Logiciel, LPIXEL 2 couleurs (320×256)                   export natif testé
+    sw-lpixel4       Logiciel, LPIXEL 4 couleurs (160×256)                   export natif testé
+    sw-lpixel16      Logiciel, LPIXEL 16 couleurs (80×256)                   export natif testé
+    sw-lpixel256     Logiciel, LPIXEL 256 couleurs (40×256)                  export natif testé
+    sw-attr          Logiciel, ATTRIBUTE (320×256, 16 couleurs, 2 par cellule 8×1) export natif testé
 Acorn Archimedes [archimedes] — export natif testé
     sw-mode9         Logiciel, mode 9 (320×256, 16 couleurs parmi 4096)      export natif testé
     sw-mode12        Logiciel, mode 12 (640×256, 16 couleurs parmi 4096)     export natif testé
@@ -180,8 +185,8 @@ msx2-sprites   MSX2 : sprites mode 2 (motifs, couleurs par ligne, palette V9938)
 msx2-rom       MSX2 : cartouche d'exemple (.rom, sjasmplus) affichant les sprites en mode 2 validé par émulateur
 msx2-bitmap    MSX2 : sprite logiciel masqué en mode bitmap (SCREEN 5 à 8) et palette validé par émulateur
 msx2-bitmap-asm MSX2 : routine Z80 d'affichage masqué en mode bitmap (sjasmplus) + cartouche d'exemple validé par émulateur
-ep-linear      Enterprise : sprite logiciel masqué en mode PIXEL (Nick) et palette de LPT validé par émulateur
-ep-asm         Enterprise : routine Z80 d'affichage masqué (sjasmplus) + programme d'exemple EXOS (type 5) validé par émulateur
+ep-linear      Enterprise : sprite logiciel masqué en modes PIXEL, LPIXEL et ATTRIBUTE (Nick), palette de LPT validé par émulateur
+ep-asm         Enterprise : routines Z80 d'affichage masqué (sjasmplus) + programme d'exemple EXOS (type 5) validé par émulateur
 dai-linear     DAI : sprite logiciel masqué par champs de 8 points (générateur graphique) validé par émulateur
 dai-asm        DAI : routine 8080 d'affichage masqué (sjasmplus --i8080) + programme d'exemple validé par émulateur
 cpcplus-asic   CPC Plus : sprites ASIC (256 octets) et palette des sprites  validé par émulateur
@@ -247,15 +252,16 @@ code-python    Code Python : données natives + fonction d'accès (module .py) v
 \end{lstlisting}
 
 L'Enterprise a ses deux exporteurs propres, \id{ep-linear} et \id{ep-asm},
-communs à ses quatre modes PIXEL (section~\ref{sec:sauv-enterprise}).
-Sortie réelle pour un projet en 4 couleurs :
+communs à ses neuf modes PIXEL, LPIXEL et ATTRIBUTE
+(section~\ref{sec:sauv-enterprise}). Sortie réelle pour un projet en mode
+ATTRIBUTE (la même liste est donnée pour les huit autres modes) :
 \begin{lstlisting}
-$ sprite-cli new --machine enterprise --mode sw-pixel4 --name balle e4.rsprite
-projet créé : e4.rsprite
-$ sprite-cli exporters e4.rsprite
+$ sprite-cli new --machine enterprise --mode sw-attr --name balle ea.rsprite
+projet créé : ea.rsprite
+$ sprite-cli exporters ea.rsprite
 png-atlas      Planche PNG + métadonnées TXT/JSON                           générique
-ep-linear      Enterprise : sprite logiciel masqué en mode PIXEL (Nick) et palette de LPT validé par émulateur
-ep-asm         Enterprise : routine Z80 d'affichage masqué (sjasmplus) + programme d'exemple EXOS (type 5) validé par émulateur
+ep-linear      Enterprise : sprite logiciel masqué en modes PIXEL, LPIXEL et ATTRIBUTE (Nick), palette de LPT validé par émulateur
+ep-asm         Enterprise : routines Z80 d'affichage masqué (sjasmplus) + programme d'exemple EXOS (type 5) validé par émulateur
 code-c         Code C/C++ : données natives + fonction d'accès (en-tête .h) validé par tests (vecteurs)
 code-rust      Code Rust : données natives + fonction d'accès (module .rs)  validé par tests (vecteurs)
 code-python    Code Python : données natives + fonction d'accès (module .py) validé par tests (vecteurs)

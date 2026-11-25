@@ -1,0 +1,87 @@
+% Enterprise 64/128 (Nick), mode ATTRIBUTE : LPT de 256 entrées d'une ligne
+% construite par le programme d'exemple, mémoire vue par Nick et format
+% ep-linear d'une cellule (masque, attribut, motif).
+% Sources : crates/sprite-formats/src/asm.rs (ep_example_com : boucle
+% .lpt_attr, SC = &FF, MB = mode_byte() = &14, LM = &0B, RM = &33,
+% LD1 = &2800 + 40 y, LD2 = 40 y, COL0-COL7 = palette ; lpt_bas recopié en
+% &9000 + 5 * 16 + 256 * 16 ; EP_DRAW_ATTR, EP_ATTR_OFS EQU 0x2800),
+% crates/sprite-hardware/src/profiles/enterprise.rs (NickLayout::mode_byte,
+% test layouts : sw-attr -> &14) et crates/sprite-formats/src/native/enterprise.rs
+% (encode_frame_attr ; test attribute_reference_vectors :
+% [3,3,9,3,9,9,3,3] -> 00 39 2C, cellule transparente -> FF 00 00).
+\begin{tikzpicture}[
+    lpt/.style={draw, minimum width=4.6cm, minimum height=0.6cm, font=\scriptsize, inner sep=1pt, align=center},
+    fld/.style={draw, minimum width=5.4cm, minimum height=0.65cm, font=\scriptsize, inner sep=1pt, align=center},
+    mem/.style={draw, minimum width=3.2cm, font=\scriptsize, inner sep=1pt, align=center},
+    adr/.style={font=\tiny\ttfamily, inner sep=1pt},
+    ttl/.style={font=\footnotesize\bfseries, align=center},
+    byte/.style={draw, minimum width=0.9cm, minimum height=0.55cm, font=\scriptsize\ttfamily, inner sep=0pt},
+    pt/.style={draw, minimum width=0.55cm, minimum height=0.55cm, font=\scriptsize\ttfamily, inner sep=0pt},
+    txt/.style={font=\scriptsize, anchor=west, align=left, text width=#1},
+    link/.style={-{Stealth[length=5pt]}, thick}]
+
+  % --- Colonne A : la LPT en &5000 ------------------------------------------------
+  \node[ttl] at (2.3,0.75) {LPT (adresses Nick)};
+  \node[lpt, fill=white]     (b15) at (2.3, 0.0) {blocs 1--5 : synchronisation,\\[-1pt]lignes hors image};
+  \node[lpt, fill=classhead] (e0)  at (2.3,-0.6) {entrée 0 : ligne 0};
+  \node[lpt, fill=classhead] (e1)  at (2.3,-1.2) {entrée 1 : ligne 1};
+  \node[lpt, fill=white]     (d1)  at (2.3,-1.8) {\dots};
+  \node[lpt, fill=enumhead]  (ey)  at (2.3,-2.4) {\textbf{entrée $y$ : ligne $y$}};
+  \node[lpt, fill=white]     (d2)  at (2.3,-3.0) {\dots};
+  \node[lpt, fill=classhead] (e255) at (2.3,-3.6) {entrée 255 : ligne 255};
+  \node[lpt, fill=white]     (b78) at (2.3,-4.2) {blocs 7--8 : hors image, RELOAD\\[-1pt]{\tiny (recopiés depuis \texttt{lpt\_bas})}};
+  \foreach \n/\a in {b15/\&5000, e0/\&5050, e1/\&5060, ey/{\&5050\,+\,16$y$}, e255/\&6040, b78/\&6050}
+    \node[adr, anchor=east] at ([xshift=-1pt]\n.west) {\a};
+  \draw[decorate, decoration={brace, amplitude=4pt, mirror}]
+    ([xshift=-1.25cm]e0.north west) -- node[left=5pt, font=\tiny, align=right] {256 entrées\\d'une ligne,\\construites\\au démarrage\\(\texttt{.lpt\_attr})} ([xshift=-1.25cm]e255.south west);
+
+  % --- Colonne B : détail d'une entrée --------------------------------------------
+  \node[ttl] at (8.1,0.45) {entrée $y$ (16 octets)};
+  \node[fld, fill=white]     (sc)  at (8.1,-0.30) {SC = \texttt{\&FF} : 1 ligne};
+  \node[fld, fill=white]     (mb)  at (8.1,-0.95) {MB = \texttt{\&14} : ATTRIBUTE (mode 2), VRES};
+  \node[fld, fill=white]     (lr)  at (8.1,-1.60) {LM = \texttt{\&0B}, RM = \texttt{\&33} : 40 créneaux};
+  \node[fld, fill=enumhead]  (ld1) at (8.1,-2.25) {LD1 = \texttt{\&2800} + 40$y$ : attributs};
+  \node[fld, fill=traithead] (ld2) at (8.1,-2.90) {LD2 = 40$y$ : motifs};
+  \node[fld, fill=white]     (col) at (8.1,-3.55) {COL0--COL7 : les 8 octets du \texttt{.pal}};
+  \foreach \n/\o in {sc/+0, mb/+1, lr/+2, ld1/+4, ld2/+6, col/+8}
+    \node[adr, anchor=east] at ([xshift=-1pt]\n.west) {\o};
+  \draw[dashed, gray] (ey.north east) -- ([xshift=-0.45cm]sc.north west);
+  \draw[dashed, gray] (ey.south east) -- ([xshift=-0.45cm]col.south west);
+
+  % --- Colonne C : mémoire vue par Nick (adresses croissantes vers le haut) ------
+  \node[ttl] at (14.0,0.75) {mémoire de Nick};
+  \node[mem, fill=classhead, minimum height=1.2cm] (mlpt) at (14.0,-0.30) {LPT\\{\tiny 263 entrées de 16 octets}};
+  \node[mem, fill=enumhead,  minimum height=1.8cm] (matt) at (14.0,-1.80) {};
+  \node[mem, fill=traithead, minimum height=1.8cm] (mmot) at (14.0,-3.60) {};
+  \node[font=\scriptsize, align=center] at (14.0,-1.45) {attributs\\{\tiny 256 lignes de 40 octets}};
+  \node[font=\scriptsize, align=center] at (14.0,-3.95) {motifs\\{\tiny 256 lignes de 40 octets}};
+  \node[draw, fill=white, minimum width=3.2cm, minimum height=0.22cm, inner sep=0pt, font=\tiny] (latt) at (14.0,-2.25) {ligne $y$};
+  \node[draw, fill=white, minimum width=3.2cm, minimum height=0.22cm, inner sep=0pt, font=\tiny] (lmot) at (14.0,-3.15) {ligne $y$};
+  \node[adr, anchor=east] at (12.4, 0.20) {\&606F};
+  \node[adr, anchor=east] at (12.4,-0.90) {\&5000};
+  \node[adr, anchor=east] at (12.4,-2.70) {\&2800};
+  \node[adr, anchor=east] at (12.4,-4.50) {\&0000};
+  \node[adr, anchor=west] at (15.6, 0.20) {Z80 \&A06F};
+  \node[adr, anchor=west] at (15.6,-0.90) {Z80 \&9000};
+  \node[adr, anchor=west] at (15.6,-2.70) {Z80 \&6800};
+  \node[adr, anchor=west] at (15.6,-4.50) {Z80 \&4000};
+  \node[font=\tiny, align=left, anchor=north west] at (12.4,-4.62) {segments \&FC et \&FD\\en pages Z80 1 et 2};
+  \draw[link] (ld1.east) -- (latt.west);
+  \draw[link] (ld2.east) -- (lmot.west);
+
+  % --- Bas : une cellule au format ep-linear --------------------------------------
+  \node[font=\footnotesize\bfseries, anchor=east, align=right] at (-0.2,-5.85) {ep-linear\\{\tiny 1 cellule = 3 octets}};
+  \node[byte, fill=white]     at (0.3,-5.85) {00};
+  \node[byte, fill=enumhead]  at (1.2,-5.85) {39};
+  \node[byte, fill=traithead] at (2.1,-5.85) {2C};
+  \draw[link] (2.75,-5.85) -- (3.45,-5.85);
+  \foreach \v/\f [count=\i from 0] in {3/white,3/white,9/enumhead,3/white,9/enumhead,9/enumhead,3/white,3/white}
+    \node[pt, fill=\f] at (3.85+\i*0.6,-5.85) {\v};
+  \node[txt=8.6cm] at (8.6,-5.85) {masque \texttt{00} (opaque ; \texttt{FF 00 00} = cellule transparente),
+    attribut \texttt{39} = fond 3 (bits 7--4), avant-plan 9 (bits 3--0), motif \texttt{2C} =
+    \texttt{0010 1100} (bit 7 = point de gauche, 1 = avant-plan) ; fond = couleur du premier point};
+  \node[txt=17.6cm] at (-2.3,-6.85) {\texttt{ep\_draw\_attr} : motif en \texttt{HL} (\texttt{ep\_scr\_addr40} :
+    $\texttt{\&4000} + 40y + x/8$), attribut en \texttt{HL + EP\_ATTR\_OFS} (\texttt{\&2800}) ;
+    \texttt{écran = (écran AND masque) OR donnée} pour chacun des deux octets. Couleurs 0--7 = COL0--COL7
+    de l'entrée, 8--15 = bloc FIXBIAS (port \texttt{\&80}).};
+\end{tikzpicture}

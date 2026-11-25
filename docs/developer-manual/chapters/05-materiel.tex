@@ -158,7 +158,8 @@ section~\ref{sec:mat-amiga-ham}).
     accompagne \code{ColorsPerBlock \{block: 8×1, max: 2\}} : la routine
     écrit le champ entier (motif, avant-plan et fond) ou le saute, et un
     masque partiel mélangerait les deux couleurs du champ et celles du décor
-    (section~\ref{sec:mat-dai}). C'est la règle de masque de
+    (section~\ref{sec:mat-dai}) ; même usage pour les cellules 8×1 du mode
+    ATTRIBUTE de l'Enterprise (section~\ref{sec:mat-enterprise}). C'est la règle de masque de
     \code{YjkGroups} séparée de sa règle de couleurs, avec un bloc
     paramétrable ;
   \item \code{Constraint::HoldAndModify(HamMode)} (jalon~5, ADR-036 et
@@ -264,9 +265,12 @@ ajoute aussi des modes aux machines \code{sam-coupe} (MODE~1 à~3),
 de sprites ASIC) et \code{msx2} (modes bitmap SCREEN~5 à~8, placés après
 le mode de sprites matériels). Le
 tableau compte désormais \textbf{26~machines (22~familles) et
-74~modes} (71 au décompte de \code{sprite-cli profiles} du 23~novembre
+79~modes} (71 au décompte de \code{sprite-cli profiles} du 23~novembre
 2026, après l'ajout des six modes graphiques du DAI ; puis \code{sw-ehb} et
-\code{sw-ham6} de l'Amiga OCS/ECS le 24 et \code{sw-ham8} de l'AGA le 25), le mode
+\code{sw-ham6} de l'Amiga OCS/ECS le 24, \code{sw-ham8} de l'AGA et les
+cinq modes LPIXEL et ATTRIBUTE de l'Enterprise le 25 ; 79 au décompte de
+\code{sprite-cli profiles} du 25~novembre, autant que de lignes dans
+\fichier{support-matrix.md}), le mode
 \code{sw-yjk} étant compté pour le MSX2+ et pour le turbo~R
 (tableau~\ref{tab:modes-j5}) ;
 \code{machines()} y ajoute, une
@@ -402,6 +406,16 @@ par le validateur avec \code{project.unknown-mode} (test
     \bottomrule
   \end{tabularx}
 \end{table}
+
+Les cinq modes LPIXEL et ATTRIBUTE de l'Enterprise, ajoutés le
+25~novembre 2026, ne figurent pas dans ce tableau, qui occupe déjà une
+page : ils sont décrits au tableau~\ref{tab:ep-modes}. En bref,
+\code{sw-lpixel2} à \code{sw-lpixel256} reprennent les règles de couleur
+des modes PIXEL de même profondeur (\code{Free}, \code{NickFixBias} ou
+direct 3-3-2) sur 320, 160, 80 ou 40×256 et 40~octets par ligne ;
+\code{sw-attr} a 16~entrées \code{NickFixBias} parmi 256,
+\code{Mask}, \code{Aligned} 8 et 320×256, une grille 8×1 et les
+contraintes \code{ColorsPerBlock} 8×1 (2) et \code{UniformBlockMask} 8×1.
 
 Tous ces modes sont au niveau \code{NativeExport}. Les codes matériels des
 palettes \code{PhysicalPalette::Rgb} suivent la formule générale :
@@ -808,7 +822,11 @@ géométrie, le codage des octets et les exporteurs du CPC (ADR-032). Les
 modes bitmap du MSX2 (SCREEN~5 à~8, ADR-033) n'ajoutent aucune variante :
 SCREEN~5 à~7 sont indexés, SCREEN~8 se décrit en \code{ColorModel::Direct}
 3-3-2 comme la couleur vraie du Falcon ; le mode 256~couleurs de
-l'Enterprise est décrit de la même façon. La
+l'Enterprise est décrit de la même façon. Les modes LPIXEL et ATTRIBUTE
+de l'Enterprise (25~novembre 2026, ADR-039) n'en ajoutent pas non plus :
+LPIXEL reprend les modes PIXEL sur 40~octets par ligne, et ATTRIBUTE
+réutilise \code{ColorsPerBlock} et la contrainte générique
+\code{UniformBlockMask} du DAI. La
 figure~\ref{fig:jalon5-classes} rassemble les éléments publics ajoutés et
 leurs liens avec \crate{sprite-formats}.
 
@@ -1770,48 +1788,63 @@ MSX1 restent prévus}. Les modes bitmap du V9958 (MSX2+, turbo~R), qui
 existent aussi, ne sont pas ouverts sur ces machines. Vérification dans
 openMSX : section~\ref{sec:verif-msx2-sw}.
 
-\subsection{Enterprise 64/128 : mode PIXEL de Nick (jalon~5)}
+\subsection{Enterprise 64/128 : modes PIXEL, LPIXEL et ATTRIBUTE de Nick (jalon~5)}
 \label{sec:mat-enterprise}
 
 L'Enterprise (famille \enquote{Enterprise / Elan}, modèles Enterprise~64
 et~128) était une famille prévue jusqu'au jalon~5 ; le profil
 \code{enterprise} (\fichier{profiles/enterprise.rs}) ouvre son mode
-PIXEL en sprites \emph{logiciels} masqués (référence
-\code{[enterprise-nick]} \cite{ep-nick-guide,ep-dave,ep-mame-nick},
-ADR-034). La puce vidéo Nick n'a pas de mode écran fixe : elle affiche ce
+PIXEL (23~novembre 2026, ADR-034), puis ses modes LPIXEL et ATTRIBUTE
+(25~novembre, ADR-039), en sprites \emph{logiciels} masqués (référence
+\code{[enterprise-nick]} \cite{ep-nick-guide,ep-dave,ep-mame-nick}). La
+puce vidéo Nick n'a pas de mode écran fixe : elle affiche ce
 que décrit une \textbf{table de paramètres de lignes} (LPT), suite de
 blocs de 16~octets dont chacun décrit une bande de lignes (nombre de
 lignes, octet de mode, marges, adresses des données, huit couleurs
 COL0--COL7). Le profil retient \emph{un} écran, celui que construit le
-programme d'exemple (section~\ref{sec:asm-enterprise}) : 256~lignes en mode
-PIXEL avec VRES, marges gauche~11 et droite~51, soit 40~créneaux de
-2~octets, donc \textbf{80~octets par ligne} ; l'image occupe les adresses
-Nick \hex{\&0000--\&4FFF} et l'octet qui contient le pixel $(x, y)$ est à
-l'adresse Nick $y \times 80 + x / \mathit{pixels\_par\_octet}$. Les quatre
-profondeurs du mode PIXEL donnent quatre modes
+programme d'exemple (section~\ref{sec:asm-enterprise}) : 256~lignes avec
+VRES, marges gauche~11 et droite~51, soit \textbf{40~créneaux} par ligne.
+En PIXEL (mode d'affichage~1), un créneau affiche 2~octets, donc
+\textbf{80~octets par ligne} : l'image occupe les adresses Nick
+\hex{\&0000--\&4FFF} et l'octet qui contient le pixel $(x, y)$ est à
+l'adresse Nick $y \times 80 + x / \mathit{pixels\_par\_octet}$. En LPIXEL
+(mode~7), un créneau n'affiche qu'un octet, codé exactement comme en PIXEL,
+dont chaque pixel est deux fois plus large : \textbf{40~octets par ligne},
+320, 160, 80 ou 40~pixels (MAME \code{do\_lpixel},
+\code{write\_pixels\_lpixel} ; LD2 inutilisé). En ATTRIBUTE (mode~2), un
+créneau lit un octet d'attribut par LD1 et un octet de motif par LD2 :
+320~points, deux couleurs par cellule de 8~points (paragraphe
+\enquote{Mode ATTRIBUTE} ci-dessous). Les quatre profondeurs de PIXEL et
+de LPIXEL et le mode ATTRIBUTE donnent neuf modes
 (tableau~\ref{tab:ep-modes}).
 
 \begin{table}[htbp]
   \centering
-  \caption[Modes PIXEL de l'Enterprise]{Modes de l'Enterprise
-    (\fichier{profiles/enterprise.rs} ; \code{pixels\_per\_byte} donne la
-    deuxième colonne ; MB est l'octet de mode de l'entrée de LPT,
-    \code{couleurs <{}< 5 | \&12}, écrit par \code{ep\_example\_com} ;
-    taille = taille par défaut d'un sprite).}
+  \caption[Modes de l'Enterprise]{Modes de l'Enterprise
+    (\fichier{profiles/enterprise.rs} ; \code{layout(mode\_id)} donne
+    l'affichage, les pixels par octet et les octets par ligne ; MB est
+    l'octet de mode de l'entrée de LPT, \code{NickLayout::mode\_byte()},
+    écrit par \code{ep\_example\_com} ; taille = taille par défaut d'un
+    sprite ; en ATTRIBUTE, un octet de motif porte 8~points, mais
+    \code{pixels\_per\_byte} renvoie \code{None}).}
   \label{tab:ep-modes}
   \footnotesize
-  \begin{tabularx}{\linewidth}{@{}llll>{\raggedright\arraybackslash}Xll@{}}
+  \begin{tabularx}{\linewidth}{@{}llllll>{\raggedright\arraybackslash}Xll@{}}
     \toprule
-    Mode & Px/octet & Écran & Ratio & Couleurs & MB & Taille \\
+    Mode & Affich. & Px/oct. & Oct./l. & Écran & Ratio & Couleurs & MB & Taille \\
     \midrule
-    \code{sw-pixel2} & 8 & 640×256 & 1:2 & 2 parmi 256 (\code{Free}) : COL0, COL1 & \hex{\&12} & 32×16 \\
-    \code{sw-pixel4} & 4 & 320×256 & 1:1 & 4 parmi 256 (\code{Free}) : COL0--COL3 & \hex{\&32} & 16×16 \\
-    \code{sw-pixel16} & 2 & 160×256 & 2:1 & 16 parmi 256 (\code{NickFixBias}) & \hex{\&52} & 16×16 \\
-    \code{sw-pixel256} & 1 & 80×256 & 4:1 & directe 3-3-2 (\code{Direct}) & \hex{\&72} & 8×16 \\
+    \code{sw-pixel2} & PIXEL & 8 & 80 & 640×256 & 1:2 & 2 parmi 256 (\code{Free}) : COL0, COL1 & \hex{\&12} & 32×16 \\
+    \code{sw-pixel4} & PIXEL & 4 & 80 & 320×256 & 1:1 & 4 parmi 256 (\code{Free}) : COL0--COL3 & \hex{\&32} & 16×16 \\
+    \code{sw-pixel16} & PIXEL & 2 & 80 & 160×256 & 2:1 & 16 parmi 256 (\code{NickFixBias}) & \hex{\&52} & 16×16 \\
+    \code{sw-pixel256} & PIXEL & 1 & 80 & 80×256 & 4:1 & directe 3-3-2 (\code{Direct}) & \hex{\&72} & 8×16 \\
+    \code{sw-lpixel2} & LPIXEL & 8 & 40 & 320×256 & 1:1 & 2 parmi 256 (\code{Free}) & \hex{\&1E} & 16×16 \\
+    \code{sw-lpixel4} & LPIXEL & 4 & 40 & 160×256 & 2:1 & 4 parmi 256 (\code{Free}) & \hex{\&3E} & 16×16 \\
+    \code{sw-lpixel16} & LPIXEL & 2 & 40 & 80×256 & 4:1 & 16 parmi 256 (\code{NickFixBias}) & \hex{\&5E} & 8×16 \\
+    \code{sw-lpixel256} & LPIXEL & 1 & 40 & 40×256 & 8:1 & directe 3-3-2 (\code{Direct}) & \hex{\&7E} & 4×16 \\
+    \code{sw-attr} & ATTRIB. & (8) & 40 & 320×256 & 1:1 & 16 (\code{NickFixBias}), 2 par cellule 8×1 & \hex{\&14} & 16×16 \\
     \bottomrule
   \end{tabularx}
 \end{table}
-
 \paragraph{Palette physique et code de l'éditeur.} La constante privée
 \code{RGB332} = \code{PhysicalPalette::Rgb \{r\_bits: 3, g\_bits: 3,
 b\_bits: 2\}} décrit les 256 couleurs de Nick ; le code matériel stocké
@@ -1829,29 +1862,156 @@ u32} l'inverse. Le test \code{nick\_color\_bits} vérifie le rouge vif
 de poids fort seul $(4, 0, 0)$ (\hex{\&01}) et l'aller-retour
 \code{nick\_color(code\_of\_nick(b)) = b} pour les 256~octets.
 
-\paragraph{Constructeur des modes indexés.} La \code{const fn} privée
-\code{pixel\_mode(id, name, pixels\_per\_byte, rule, notes)} produit les
-trois modes indexés : largeur $80 \times \mathit{pixels\_per\_byte}$,
-nombre d'entrées \code{1 <{}< (8 / pixels\_per\_byte)} (2, 4 ou 16),
-\code{SpriteKind::Software}, écran de largeur×256, ratio
-\code{PixelAspect::TALL} pour 8~pixels par octet, \code{SQUARE} pour~4,
-\code{WIDE} sinon, \code{ColorModel::Indexed \{physical: RGB332,
-max\_entries, rule\}}, \code{Transparency::Mask} (aucun index
-transparent), \code{SizeRule::Aligned \{width\_multiple:
-pixels\_per\_byte, max: écran\}}, grille \code{pixels\_per\_byte}×8, aucune
-contrainte, \code{limits: None}, taille par défaut 32×16 pour l'écran de
-640~pixels et 16×16 sinon, palette par défaut
+\paragraph{Constructeurs des modes.} La \code{const fn} privée
+\code{pixel\_mode(id, name, pixels\_per\_byte, bytes\_per\_line, rule,
+notes)} produit les six modes indexés de PIXEL et de LPIXEL : largeur
+$\mathit{bytes\_per\_line} \times \mathit{pixels\_per\_byte}$ (80~octets
+en PIXEL, 40 en LPIXEL), nombre d'entrées \code{1 <{}< (8 /
+pixels\_per\_byte)} (2, 4 ou 16), \code{SpriteKind::Software}, écran de
+largeur×256, ratio \code{aspect\_for(largeur)},
+\code{ColorModel::Indexed \{physical: RGB332, max\_entries, rule\}},
+\code{Transparency::Mask} (aucun index transparent),
+\code{SizeRule::Aligned \{width\_multiple: pixels\_per\_byte, max:
+écran\}}, grille \code{pixels\_per\_byte}×8, aucune contrainte,
+\code{limits: None}, taille par défaut 32×16 pour l'écran de 640~pixels,
+16×16 à partir de 160 et 8×16 en dessous, palette par défaut
 \code{DEFAULT\_16.split\_at(entrées).0}, niveau \code{NativeExport} et
-\code{references: ["enterprise-nick"]}. \code{sw-pixel2} et
-\code{sw-pixel4} ont la règle \code{PaletteRule::Free}, \code{sw-pixel16}
-la règle \code{PaletteRule::NickFixBias}. \code{sw-pixel256} est écrit à
-la main : \code{ColorModel::Direct \{r\_bits: 3, g\_bits: 3, b\_bits: 2,
-alpha: false\}}, \code{PixelAspect \{x: 4, y: 1\}}, \code{SizeRule::Any
-\{max: 80×256\}}, taille par défaut 8×16, grille 8×8,
+\code{references: ["enterprise-nick"]}. La \code{const fn} privée
+\code{aspect\_for(width)} déduit le rapport des pixels de la seule
+largeur de l'écran : \code{PixelAspect::TALL} pour 640,
+\code{SQUARE} pour 320, \code{WIDE} pour 160, \code{\{x: 4, y: 1\}} pour
+80 et \code{\{x: 8, y: 1\}} sinon (40) ; un pixel LPIXEL de 2~couleurs
+est donc carré, comme un pixel PIXEL de 4~couleurs. Les modes de 2 et
+4~couleurs ont la règle \code{PaletteRule::Free}, ceux de 16~couleurs la
+règle \code{PaletteRule::NickFixBias}. La \code{const fn} privée
+\code{direct\_mode(id, name, width, notes)} produit \code{sw-pixel256}
+(80) et \code{sw-lpixel256} (40) : \code{ColorModel::Direct \{r\_bits: 3,
+g\_bits: 3, b\_bits: 2, alpha: false\}}, ratio \code{aspect\_for(width)},
+\code{SizeRule::Any \{max: width×256\}}, taille par défaut
+$(\mathit{width} / 10)$×16 (8×16 et 4×16), grille 8×8,
 \code{default\_palette: \&[]}. Comme SCREEN~8 du MSX2 (ADR-033), le dessin
 garde des couleurs RGB, la validation du mode direct refuse
 (\code{frame.quantization}) une composante hors des niveaux 3-3-2, et
-l'encodeur refuse de même une couleur non représentable.
+l'encodeur refuse de même une couleur non représentable. \code{sw-attr}
+est écrit à la main : \code{ColorModel::Indexed \{physical: RGB332,
+max\_entries: 16, rule: PaletteRule::NickFixBias\}},
+\code{PixelAspect::SQUARE}, \code{Transparency::Mask},
+\code{SizeRule::Aligned \{width\_multiple: 8, max: 320×256\}}, taille par
+défaut 16×16, grille 8×1, contraintes \code{[ColorsPerBlock \{block: 8×1,
+max: 2\}, UniformBlockMask \{block: 8×1\}]}, palette \code{DEFAULT\_16}.
+
+\paragraph{Géométrie : \code{NickDisplay} et \code{NickLayout}
+(ADR-039).} Le nombre de pixels par octet ne suffit plus à décrire un mode
+(PIXEL et LPIXEL ont les mêmes, ATTRIBUTE n'en a pas au sens de PIXEL) :
+le profil expose une énumération et une structure publiques, toutes deux
+\code{\#[derive(Debug, Clone, Copy, PartialEq, Eq)]} :
+
+\begin{lstlisting}[language=Rust,caption={[Géométrie d'un mode de
+  l'Enterprise]\code{NickDisplay} et \code{NickLayout} (extrait copié de
+  \fichier{crates/sprite-hardware/src/profiles/enterprise.rs}).},label={lst:ep-layout}]
+/// Mode d'affichage de Nick (bits 3–1 de l'octet de mode MB d'une entrée de
+/// LPT).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NickDisplay {
+    /// PIXEL (1) : deux octets par créneau.
+    Pixel,
+    /// ATTRIBUTE (2) : un attribut (LD1) et un motif (LD2) par créneau.
+    Attribute,
+    /// LPIXEL (7) : un octet par créneau, pixels doublés.
+    LPixel,
+}
+
+/// Géométrie d'un mode logiciel de l'Enterprise (écran de 256 lignes, marges
+/// de LPT 11 et 51 : 40 créneaux par ligne).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NickLayout {
+    /// Mode d'affichage.
+    pub display: NickDisplay,
+    /// Pixels par octet de motif (8, 4, 2, 1).
+    pub pixels_per_byte: u32,
+    /// Octets de motif par ligne (80 en PIXEL, 40 en LPIXEL et ATTRIBUTE).
+    pub bytes_per_line: u32,
+    /// Bits de couleur de MB (0 = 2, 1 = 4, 2 = 16, 3 = 256 couleurs ; 0 en
+    /// ATTRIBUTE, où MAME ne les lit pas).
+    pub colour_mode: u8,
+}
+
+impl NickLayout {
+    /// Octet de mode MB d'une entrée de LPT de l'image : bits de couleur
+    /// (6–5), VRES (bit 4), mode d'affichage (3–1).
+    pub fn mode_byte(self) -> u8 {
+        self.colour_mode << 5 | 0x10 | self.display.code() << 1
+    }
+
+    /// Largeur de l'écran en pixels.
+    pub fn width(self) -> u32 {
+        self.bytes_per_line * self.pixels_per_byte
+    }
+}
+\end{lstlisting}
+
+\noindent \code{NickDisplay::code(self) -> u8} vaut 1, 2 ou~7. VINT
+(bit~7) et RELOAD (bit~0) de MB restent à~0 dans l'entrée de l'image.
+\code{layout(mode\_id: \&str) -> Option<NickLayout>} associe les neuf
+identifiants à leur affichage et à leurs pixels par octet (8, 4, 2, 1 ; 8
+pour \code{sw-attr}), puis fixe \code{colour\_mode} (0 en ATTRIBUTE et pour
+8~pixels par octet, 1 pour~4, 2 pour~2, 3 pour~1) et
+\code{bytes\_per\_line} (80 en PIXEL, 40 sinon) ; \code{None} hors de ces
+neuf modes. C'est la seule source de la géométrie pour les exporteurs
+(\code{supports}, choix de l'encodeur, manifeste), pour le générateur du
+programme d'exemple (champ \code{EpExample::layout}) et pour
+\crate{sprite-verify}. \code{pixels\_per\_byte(mode\_id: \&str) ->
+Option<u32>} reste publique mais se déduit désormais de \code{layout} : 8,
+4, 2 ou~1 pour les huit modes PIXEL et LPIXEL (même codage des octets),
+\code{None} pour \code{sw-attr}, dont l'octet de motif ne se code pas
+comme un octet PIXEL, et pour tout autre identifiant. Le test
+\code{layouts} vérifie MB = \hex{\&52}, largeur 160 et 80~octets pour
+\code{sw-pixel16} (valeur du programme vérifié au jalon~5), \hex{\&1E},
+320 et 40~octets pour \code{sw-lpixel2}, la largeur 40 de
+\code{sw-lpixel256}, \hex{\&14} et 320 pour \code{sw-attr},
+\code{pixels\_per\_byte("sw-attr") == None} et, pour chaque mode de
+\code{MODES}, un écran du profil égal à \code{width()}×256.
+
+\paragraph{Mode ATTRIBUTE : cellules 8×1.} Par créneau, Nick lit en LD1
+un octet d'\textbf{attribut} (bits~7--4 = couleur de fond, bits~3--0 =
+couleur d'avant-plan, couleurs 0 à~15 : COL0--COL7 de l'entrée de LPT pour
+0 à~7, bloc FIXBIAS pour 8 à~15) et en LD2 un octet de \textbf{motif}
+(8~points, bit~7 = point de gauche, 1 = avant-plan) ; MAME ne lit pas les
+bits de couleur de MB dans ce mode, qui sont mis à~0 (\code{do\_attr},
+\code{get\_color\_index} ; \fichier{verification.md}, ligne
+\enquote{ATTRIBUTE (mode 2)}). D'où 320~points et deux couleurs par
+cellule de 8~points de large. La \emph{hauteur} des cellules dépend de la
+LPT : MAME recharge LD1 au début de chaque ligne d'une même entrée
+(\enquote{reload LD1}) tandis que LD2 avance, si bien qu'une entrée de
+$N$~lignes partagerait ses attributs entre ses $N$~lignes (cellules
+8×$N$) ; l'effet de VRES sur ce point n'est pas établi pour le matériel
+(MAME ignore VRES). Le programme d'exemple construit donc \textbf{une
+entrée de LPT par ligne} (256~entrées, LD1 = $\hex{\&2800} + 40y$, LD2 =
+$40y$, figure~\ref{fig:ep-attr-lpt}) : LD1 et LD2 sont rechargés à chaque
+ligne et les cellules sont de \textbf{8×1} quel que soit ce comportement
+(ADR-039 ; ligne \enquote{ATTRIBUTE : lignes} de
+\fichier{verification.md}, vérifiée dans MAME, non vérifiée sur matériel).
+La correction n\textsuperscript{o}~10 du cahier d'inception (cellules 8×1
+et non 8×8 \enquote{comme le Spectrum}) est ainsi confirmée et implémentée.
+
+Le sprite s'affiche en réécrivant des cellules \emph{entières}, attribut
+compris (routine \code{ep\_draw\_attr}, section~\ref{sec:asm-enterprise}) :
+comme pour les champs du DAI (ADR-035), le profil impose
+\code{ColorsPerBlock \{block: 8×1, max: 2\}} (diagnostic
+\code{block.colors}) et \code{UniformBlockMask \{block: 8×1\}}
+(\code{block.mask}), puisqu'une cellule partiellement transparente
+mélangerait l'attribut du sprite et le motif du décor, et le
+positionnement horizontal se fait à la cellule près (8~points). Le
+validateur compte les couleurs d'un bloc par code matériel
+(\code{distinct\_codes}) : deux index de même code n'en font qu'une,
+et l'encodeur suit la même règle (section~\ref{sec:exp-enterprise}). La
+palette suit la règle \code{NickFixBias} des modes 16~couleurs
+(paragraphe suivant), FIXBIAS donnant aussi les couleurs 8 à~15 en
+ATTRIBUTE. La réparation assistée applique les contraintes dans l'ordre
+du profil (\code{ColorsPerBlock}, puis \code{repair\_uniform\_mask}), comme
+pour le DAI ; en scène, seule la première, \code{ColorsPerBlock}, est la
+contrainte d'écran, et le masque par cellule d'une superposition n'est pas
+contrôlé (même limite que le DAI, section~\ref{sec:mat-dai}).
 
 \paragraph{Palette par défaut.} \code{DEFAULT\_16} contient noir, blanc,
 rouge, vert, bleu, jaune, cyan et magenta (niveaux extrêmes), puis le bloc
@@ -1862,7 +2022,8 @@ donnent les octets COL0--COL7 \hex{00 FF 49 92 24 DB B6 6D} (fichier
 \code{.pal} d'un export réel, section~\ref{sec:exp-enterprise}). Ce n'est
 qu'un point de départ.
 
-\paragraph{Règle \code{PaletteRule::NickFixBias}.} En 16~couleurs, Nick
+\paragraph{Règle \code{PaletteRule::NickFixBias}.} En 16~couleurs
+(\code{sw-pixel16}, \code{sw-lpixel16}) comme en ATTRIBUTE, Nick
 prend les couleurs 0 à~7 dans l'entrée de LPT (COL0--COL7), mais les
 couleurs 8 à~15 valent $8 \times \mathit{FIXBIAS} + (n - 8)$ en octets de
 couleur, FIXBIAS étant le registre de 5~bits du port \hex{\&80} : un bloc
@@ -1880,10 +2041,10 @@ fonctions publiques du profil la servent :
     \code{nick\_color(codes[8])} \gg 3$ et exige
     \code{nick\_color(codes[8 + n]) == bias <{}< 3 | n} pour $n = 0..7$ ;
   \item \code{nick\_color} et \code{code\_of\_nick}, ci-dessus ;
-  \item \code{pixels\_per\_byte(mode\_id: \&str) -> Option<u32>} : 8, 4, 2
-    ou~1 pour les quatre modes, \code{None} pour tout autre identifiant ;
-    c'est la seule source de cette valeur pour les exporteurs
-    (\code{supports}, encodage) et pour \crate{sprite-verify}.
+  \item \code{layout} et \code{pixels\_per\_byte}, décrits plus haut
+    (géométrie de chaque mode ; jusqu'au 25~novembre 2026,
+    \code{pixels\_per\_byte} était la seule source de géométrie et ne
+    connaissait que les quatre modes PIXEL).
 \end{itemize}
 
 \code{validate\_palette} applique la règle : si la palette a plus de
@@ -1956,21 +2117,24 @@ bons poids, que MAME suit ; l'ancienne note de \fichier{verification.md}
 mêmes positions, indices inversés). La convention retenue, indice~2 = poids
 fort, est celle des poids, confirmée par le prototype et la vérification
 (section~\ref{sec:verif-enterprise}). MAME ignore VRES (le mode ATTRIBUTE
-s'y comporte toujours comme avec VRES~= 0), ne traite que 280~lignes et
+s'y comporte toujours comme avec VRES~= 0 et recharge LD1 à chaque ligne
+d'une entrée, d'où une entrée de LPT par ligne dans ce mode), ne traite
+que 280~lignes et
 remplace le bloc RELOAD par le premier bloc : la LPT retenue est stable
 dans MAME aux lignes 24 à~279 et correcte pour le matériel, l'image y étant
 décalée d'environ 12~lignes vers le haut sur un téléviseur (hypothèse non
 vérifiée sur matériel). Enfin, le cahier d'inception décrit le mode
 attributs 320×256 \enquote{comme le Spectrum} ; il utilise des cellules
-\textbf{8×1}, pas 8×8 (correction n\textsuperscript{o}~10, consignée, le
-mode n'étant pas implémenté).
+\textbf{8×1}, pas 8×8 (correction n\textsuperscript{o}~10, consignée,
+puis confirmée dans MAME et implémentée le 25~novembre 2026 : mode
+\code{sw-attr}, ADR-039).
 
 \paragraph{Modes prévus.} \code{planned::ENTERPRISE}, rattaché au profil
-(\code{MachineProfile::planned}), garde trois entrées : \enquote{ATTRIBUTE
-(cellules 8×1)} (320×256 en 16~couleurs, avec la correction
-n\textsuperscript{o}~10), \enquote{LPIXEL, entrelacé 640×512} (demi-résolution
-horizontale ; l'entrelacé n'est pas émulé par MAME) et \enquote{Palettes
-par bande de lignes} (chaque entrée de LPT porte ses huit couleurs).
+(\code{MachineProfile::planned}), ne garde plus que deux entrées depuis
+que LPIXEL et ATTRIBUTE sont éditables (25~novembre 2026) :
+\enquote{Entrelacé 640×512} (640×512 en 2~couleurs ; non émulé par MAME)
+et \enquote{Palettes par bande de lignes} (chaque entrée de LPT porte ses
+huit couleurs).
 L'éditeur applique une seule palette par écran. L'entrée de
 \code{planned::MACHINES} qui décrivait l'Enterprise a été supprimée.
 Vérification dans MAME : section~\ref{sec:verif-enterprise}.
@@ -2272,7 +2436,7 @@ couvertes par aucune erreur de \code{before}. C'est la règle du mode strict
   \code{palette.not-physical} & erreur & code absent de la palette physique \\
   \code{palette.fixed} & erreur & palette imposée (\code{PaletteRule::Fixed}) modifiée \\
   \code{palette.roles} & erreur & nombre d'entrées différent du nombre de rôles \\
-  \code{palette.fixbias} & erreur & \code{PaletteRule::NickFixBias} (Enterprise, 16~couleurs) : plus de 8~entrées dont les entrées 8 à~15 ne forment pas un bloc $8 \times \mathit{FIXBIAS} + n$ en octets Nick ; localisé sur l'entrée~8 (jalon~5) \\
+  \code{palette.fixbias} & erreur & \code{PaletteRule::NickFixBias} (Enterprise, 16~couleurs en PIXEL et LPIXEL, ATTRIBUTE) : plus de 8~entrées dont les entrées 8 à~15 ne forment pas un bloc $8 \times \mathit{FIXBIAS} + n$ en octets Nick ; localisé sur l'entrée~8 (jalon~5) \\
   \code{palette.half-brite} & erreur & \code{PaletteRule::HalfBrite} (Amiga EHB) : entrée $e \ge 32$ différente de \code{half\_brite} de l'entrée $e - 32$ ; localisé sur l'entrée~$e$ (jalon~5) \\
   \code{palette.ham-base} & erreur & mode Hold-And-Modify : plus de registres de base que \code{HamMode::base\_entries()} (16 en HAM6, 64 en HAM8), ou aucun (jalon~5) \\
   \code{palette.transparent-index} & erreur & index transparent (\code{Transparency::Index}) absent de la palette \\
@@ -2291,7 +2455,7 @@ couvertes par aucune erreur de \code{before}. C'est la règle du mode strict
   \code{sam.attr.bright} & erreur & 2 index de moitiés différentes de la palette (0--7 et 8--15) dans un même bloc \code{BrightHalves} (jalon~5) \\
   \code{yjk.group.mask} & erreur & groupe YJK de 4×1~pixels partiellement transparent (\code{YjkGroups}, MSX2+ ; jalon~5) \\
   \code{yjk.group.colors} & erreur & couleurs d'un groupe YJK opaque sans chrominance commune (\code{yjk::solve} renvoie \code{None} ; jalon~5) \\
-  \code{block.mask} & erreur & bloc partiellement transparent (\code{UniformBlockMask}, \code{BlockProblem::PartialMask} ; champs 8×1 du DAI en 16~couleurs ; jalon~5) \\
+  \code{block.mask} & erreur & bloc partiellement transparent (\code{UniformBlockMask}, \code{BlockProblem::PartialMask} ; champs 8×1 du DAI en 16~couleurs, cellules 8×1 de l'Enterprise en ATTRIBUTE ; jalon~5) \\
   \code{ham.unreachable} & erreur & pixels d'une ligne inaccessibles en Hold-And-Modify : ni couleur de base, ni une seule composante changée par rapport au pixel de gauche, ou \enquote{modifier} en début de segment ; en HAM8, aussi une composante dont les 2~bits faibles diffèrent (\code{BlockProblem::HamUnreachable}, Amiga HAM6 et HAM8 ; un diagnostic par ligne ; jalon~5) \\
   \midrule
   \multicolumn{3}{@{}l}{\emph{Codes de scène} (\fichier{scene.rs}, \code{location.scene} renseigné)} \\
@@ -2338,7 +2502,7 @@ règle de comptage :
   \item \code{UniformBlockMask \{block\}} compte seulement les pixels
     opaques du bloc : ni zéro ni tous → \code{block.mask}
     (\code{BlockProblem::PartialMask}) ; les couleurs relèvent d'une autre
-    contrainte du même mode (\code{ColorsPerBlock} pour le DAI,
+    contrainte du même mode (\code{ColorsPerBlock} pour le DAI et le mode ATTRIBUTE de l'Enterprise,
     section~\ref{sec:mat-dai}) ;
   \item \code{HoldAndModify(ham)} prend des blocs d'une ligne de la largeur
     de la frame et ne compte rien : \code{ham\_row\_issue} code la ligne par
@@ -2604,7 +2768,7 @@ silencieusement. Réparations disponibles :
     la meilleure approximation \code{yjk::best} ; action
     \enquote{\texttt{n groupe(s) YJK au masque uniformisé, m groupe(s)
     quantifiés en YJK}} ;
-  \item \code{UniformBlockMask} (DAI 16~couleurs, jalon~5) →
+  \item \code{UniformBlockMask} (DAI 16~couleurs, Enterprise ATTRIBUTE, jalon~5) →
     \code{repair\_uniform\_mask} : un bloc fautif dont au moins la moitié
     des pixels sont opaques devient entièrement opaque, chaque pixel
     transparent prenant la couleur du pixel opaque le plus proche du bloc
@@ -2768,7 +2932,9 @@ celles du champ \code{references} des profils (exception : la machine
 \fichier{verification.md}). Date de la passe de
 vérification : 22 novembre 2026 (23 novembre pour le turbo~R, les modes
 logiciels du CPC Plus, les modes bitmap du MSX2, l'Enterprise et le DAI ;
-24 novembre pour EHB, HAM6 et la routine au blitter de l'Amiga) ; méthode :
+24 novembre pour EHB, HAM6 et la routine au blitter de l'Amiga ;
+25 novembre pour le HAM8 et les modes LPIXEL et ATTRIBUTE de
+l'Enterprise) ; méthode :
 recherche documentaire puis tests de
 conformité. La section \enquote{Vérifications en émulateur (jalons 2 à 4)} du
 même fichier, qui couvre aussi le jalon~5 malgré son titre, consigne les
@@ -2825,7 +2991,7 @@ Falcon), CSpect, dcmoto, Oricutron et, au jalon~5, DOSBox et MAME ;
     \code{amiga-ham-ehb} & HRM \cite{amiga-hrm} (Playfield : \enquote{Hold-and-modify mode}, \enquote{Extra-half-brite mode} ; Blitter), consulté pour \code{[amiga-planar]} (le miroir en ligne refuse désormais les accès automatisés) ; code de WinUAE \cite{winuae} lu le 24~novembre 2026 (\fichier{drawing.cpp} : \code{decode\_ham\_pixel}, \code{setlasthamcolor}, EHB ; le 25~novembre, \code{decode\_ham\_pixel\_aga} pour le HAM8 ; \fichier{blitter.cpp} : masques avant décalage, remise à zéro de l'ancienne donnée au départ d'un blit ; \fichier{custom.cpp} : \code{BLTSIZE}) ; spécification ILBM \cite{amiga-ilbm} (\code{CAMG}, \code{CMAP}) ; vérifié dans FS-UAE~3.0.3 \cite{fsuae} avec les deux routines, IFF relu par \code{ilbmtoppm} sauf en HAM8 (désaccord sur la place du code de contrôle, source \code{ham\_to\_ppm} de Netpbm lu le 25~novembre 2026) \\
     \code{cpc-asic} (logiciel) & Arnold V Specs Revised \cite{arnold-v} (registres de couleur \hex{\&6400--\&643F}) et sources du CPC \cite{cpcwiki-display,cpcwiki-palette} pour l'écran ; vérifié dans cpcec \cite{cpcec} \code{-m3} avec des encres hors des 27~couleurs du CPC \\
     \code{dai-pgg} & DAI Personal Computer Reference Manual \cite{dai-pcrm} (chapitres 1--3 : liste d'affichage, octets de mode et de contrôle de couleur, modes 4 et 16~couleurs, noms des couleurs ; chapitre~6 : \code{COLORG}), page \enquote{Some info on the DAI Programmable Graphics Generator} \cite{dai-pgg-info}, code de MAME~0.264 \cite{dai-mame} (\fichier{dai\_v.cpp}, \fichier{dai.cpp}, \fichier{dai\_m.cpp} ; palette d'affichage) ; désaccords consignés ; vérifié dans MAME~0.264 (\code{dai}) par comparaison exacte des couleurs \\
-    \code{enterprise-nick} & Nick Chip Programmers Guide \cite{ep-nick-guide} (LPT, octet de mode, pixels, couleurs, FIXBIAS), documentation de Dave \cite{ep-dave} (pagination, interruptions), spécification d'EXOS~2.1 \cite{ep-exos} (application de type~5), code de MAME~0.264 \cite{ep-mame-nick} (\fichier{nick.cpp}, \fichier{ep64.cpp}, \fichier{dave.cpp}), traduction de la documentation de Nick \cite{ep-nick-translation} (moins fiable) ; désaccords consignés ; vérifié dans MAME~0.264 (\code{ep128}) par comparaison exacte des couleurs \\
+    \code{enterprise-nick} & Nick Chip Programmers Guide \cite{ep-nick-guide} (LPT, octet de mode, pixels, couleurs, FIXBIAS), documentation de Dave \cite{ep-dave} (pagination, interruptions), spécification d'EXOS~2.1 \cite{ep-exos} (application de type~5), code de MAME~0.264 \cite{ep-mame-nick} (\fichier{nick.cpp} : \code{do\_lpixel}, \code{do\_attr}, rechargement de LD1 ; \fichier{ep64.cpp}, \fichier{dave.cpp}), traduction de la documentation de Nick \cite{ep-nick-translation} (moins fiable) ; désaccords consignés ; vérifié dans MAME~0.264 (\code{ep128}) par comparaison exacte des couleurs \\
     \code{v9938-bitmap} & V9938 Technical Data Book \cite{grauw-v9938} (registres de mode, accès à la VRAM par R\#14 et le port \hex{\&99}, palette), MSX2 Technical Handbook \cite{msx2-th} (chapitre~4) ; vérifié dans openMSX~19.1 \cite{openmsx} (C-BIOS MSX2, capture brute double) ; niveaux affichés par openMSX non linéaires, confiance moyenne pour l'aperçu seulement \\
   \bottomrule
 \end{longtable}
@@ -2838,8 +3004,9 @@ un statut d'export propre, ADR-031, puis l'Enterprise avec son mode PIXEL,
 ADR-034, et enfin le DAI avec ses modes graphiques, ADR-035). Les modes
 prévus du DAI (\code{planned::DAI} : 528~points et modes caractères,
 changement de registre par ligne), ceux de
-l'Enterprise (\code{planned::ENTERPRISE} : ATTRIBUTE, LPIXEL et
-entrelacé, palettes par bande de lignes), les modes prévus de l'AGA
+l'Enterprise (\code{planned::ENTERPRISE} : entrelacé 640×512,
+palettes par bande de lignes ; LPIXEL et ATTRIBUTE sont éditables depuis
+le 25~novembre 2026), les modes prévus de l'AGA
 (\code{planned::AMIGA\_AGA} : haute résolution 256 couleurs, sprites
 haute résolution ; HAM8 est éditable depuis le 25~novembre 2026), ceux du MSX2+ et du turbo~R (\code{planned::MSX2PLUS},
 \code{planned::MSX\_TURBO\_R} : SCREEN~10 et~11, sprites matériels), ceux
@@ -2914,7 +3081,8 @@ l'échantillonnage des pixels haute résolution Amiga était ambigu
 sa vérification en émulateur n'a pas été exécutée (ADR-031). Pour
 l'Enterprise, le guide de Nick, MAME et la traduction se contredisent sur
 les bits hauts des marges et le nom des bits de couleur, et MAME ignore VRES
-et ne traite que 280~lignes : la LPT d'exemple a été choisie stable dans
+et ne traite que 280~lignes ; en ATTRIBUTE, il recharge LD1 à chaque ligne
+d'une entrée, d'où une entrée de LPT par ligne (ADR-039) : la LPT d'exemple a été choisie stable dans
 MAME et correcte pour le matériel (section~\ref{sec:mat-enterprise}). Pour
 le DAI, MAME et les documents divergent sur la longueur des lignes
 \enquote{couleur unitaire} en 88 et 176~points, et MAME n'émule pas la
@@ -3000,7 +3168,8 @@ pas diverger du code.
     \code{YjkGroups} et \code{UniformBlockMask} au jalon~5, ADR-027,
     ADR-029 et ADR-035). Une règle générique et paramétrée
     (\code{UniformBlockMask \{block\}}) est préférable à une règle propre à
-    une machine quand elle peut resservir. Si la réparation ne se
+    une machine quand elle peut resservir : introduite pour le DAI, elle a
+    servi telle quelle au mode ATTRIBUTE de l'Enterprise (ADR-039). Si la réparation ne se
     ramène pas à \enquote{garder des couleurs majoritaires}, lui donner une
     branche propre dans \code{repair\_frame} (comme \code{repair\_yjk} et
     \code{repair\_uniform\_mask}), en tenant compte de l'ordre des

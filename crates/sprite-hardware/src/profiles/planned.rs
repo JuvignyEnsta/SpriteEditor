@@ -187,17 +187,12 @@ pub const ATARI_STE: &[PlannedMode] = &[
     ),
 ];
 
-/// Enterprise : modes de Nick encore prévus (le mode PIXEL est éditable).
+/// Enterprise : modes de Nick encore prévus (PIXEL, LPIXEL et ATTRIBUTE sont éditables).
 pub const ENTERPRISE: &[PlannedMode] = &[
     p(
-        "ATTRIBUTE (cellules 8×1)",
-        "320×256 16 couleurs contrainte Spectrum.",
-        "Correction : le mode attributs 320×256 utilise des cellules 8×1, pas 8×8.",
-    ),
-    p(
-        "LPIXEL, entrelacé 640×512",
-        "640×256 ou 640×512 en 2 couleurs ; 16 couleurs en réduisant la résolution horizontale.",
-        "LPIXEL : demi-résolution horizontale ; l'entrelacé n'est pas émulé par MAME.",
+        "Entrelacé 640×512",
+        "640×512 en 2 couleurs.",
+        "L'entrelacé n'est pas émulé par MAME. ATTRIBUTE (cellules 8×1, correction du cahier) et LPIXEL sont éditables.",
     ),
     p(
         "Palettes par bande de lignes",

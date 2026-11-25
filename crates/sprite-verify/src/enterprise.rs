@@ -1,6 +1,7 @@
 //! Vérification Enterprise 128 : `ep-linear` + routine Z80 `ep_draw_masked`
 //! dans **MAME** (pilote `ep128`, ROM `ep128.zip` fournie par l'utilisateur),
-//! modes PIXEL 2, 4, 16 et 256 couleurs de Nick.
+//! modes PIXEL et LPIXEL 2, 4, 16 et 256 couleurs de Nick, et mode
+//! ATTRIBUTE (`ep_draw_attr`, une entrée de LPT par ligne).
 //!
 //! Le programme d'exemple ([`ep_example_com`], application EXOS de type 5)
 //! est assemblé par sjasmplus ; un script Lua (`-autoboot_script`), piloté
@@ -11,7 +12,7 @@
 //! `video:snapshot()` et sortie. Aucune fenêtre n'est nécessaire
 //! (`-video none`). La vue native fait 800×280 : avec les marges 11 et 51
 //! de la LPT, l'image de 256 lignes occupe x = 64–703, y = 24–279 ; un pixel
-//! couvre 1, 2, 4 ou 8 colonnes selon le mode.
+//! couvre 1, 2, 4, 8 ou 16 colonnes selon le mode.
 //!
 //! MAME convertit les octets de couleur par un réseau de résistances
 //! (`nick.cpp`, `initialize_palette`) : niveaux de rouge et de vert 0, 33,
@@ -23,10 +24,10 @@ use crate::{Outcome, work_dir};
 use sprite_core::{HwColor, Ink, Project, Rgba8, Size, SpriteRef, Transparency};
 use sprite_formats::asm::{EpExample, ep_example_com};
 use sprite_formats::export::{ExportScope, run_export};
-use sprite_formats::native::enterprise::{decode_frame, lpt_palette};
+use sprite_formats::native::enterprise::{decode_frame, decode_frame_attr, lpt_palette};
 use sprite_formats::png_io::decode_png;
 use sprite_hardware::model::{default_palette, expand_level};
-use sprite_hardware::profiles::enterprise::{code_of_nick, fixbias, pixels_per_byte};
+use sprite_hardware::profiles::enterprise::{NickDisplay, code_of_nick, fixbias, layout};
 use sprite_hardware::{ColorContext, find_mode};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -59,8 +60,15 @@ sub = emu.add_machine_frame_notifier(function()
 end)
 "#;
 
-/// Positions de test (ligne, colonne d'octet).
-const POSITIONS: [(u8, u8); 2] = [(20, 6), (101, 37)];
+/// Positions de test (ligne, colonne d'octet ou de cellule) : le sprite
+/// (au plus 8 octets de large) reste dans la ligne de 80 ou 40 octets.
+fn positions(bytes_per_line: u32) -> [(u8, u8); 2] {
+    if bytes_per_line == 80 {
+        [(20, 6), (101, 37)]
+    } else {
+        [(20, 6), (101, 31)]
+    }
+}
 /// Octet de fond.
 const FILL: u8 = 0x5A;
 /// Origine de l'image dans la capture native.
@@ -116,11 +124,29 @@ fn prepare_roms(cache: &Path) -> Result<PathBuf, String> {
     Ok(roms)
 }
 
-/// Projet de test d'un mode (motif, pixels transparents).
+/// Modes vérifiés.
+const MODES: [&str; 9] = [
+    "sw-pixel2",
+    "sw-pixel4",
+    "sw-pixel16",
+    "sw-pixel256",
+    "sw-lpixel2",
+    "sw-lpixel4",
+    "sw-lpixel16",
+    "sw-lpixel256",
+    "sw-attr",
+];
+
+/// Projet de test d'un mode (motif, pixels transparents ; en ATTRIBUTE,
+/// deux couleurs par cellule et cellules entièrement transparentes).
 fn test_project(mode_id: &str) -> Result<Project, String> {
     let (_, mode) = find_mode("enterprise", mode_id).ok_or("profil absent")?;
-    let ppb = pixels_per_byte(mode_id).ok_or("mode inconnu")?;
-    let size = if ppb == 8 {
+    let l = layout(mode_id).ok_or("mode inconnu")?;
+    let attr = l.display == NickDisplay::Attribute;
+    let ppb = l.pixels_per_byte;
+    let size = if attr {
+        Size::new(24, 16)
+    } else if ppb == 8 {
         Size::new(32, 16)
     } else if ppb == 1 {
         Size::new(8, 16)
@@ -143,6 +169,20 @@ fn test_project(mode_id: &str) -> Result<Project, String> {
         .frame_mut(SpriteRef::new(0, 0).anim(0).frame(0))
         .map_err(|e| e.to_string())?;
     for pt in size.rect().points() {
+        if attr {
+            // Cellule (x / 8, y) : fond et avant-plan variés parmi les 16.
+            let cell = (pt.x / 8 * 5 + pt.y * 3) as u32;
+            let v = if (pt.x * 3 + pt.y) % 4 == 0 {
+                (cell + 7) % 16
+            } else {
+                cell % 16
+            };
+            f.paint(pt, Ink::Color(v), Transparency::Mask);
+            if (pt.x / 8 + pt.y) % 4 == 0 {
+                f.paint(pt, Ink::Erase, Transparency::Mask);
+            }
+            continue;
+        }
         let k = (pt.x + pt.y * 3) as u32;
         let v = if ppb == 1 {
             // Couleurs directes 3-3-2 exactes : octets Nick variés.
@@ -166,7 +206,10 @@ fn test_project(mode_id: &str) -> Result<Project, String> {
 
 fn run_mode(dir: &Path, roms: &Path, mode_id: &str) -> Result<(bool, Vec<String>), String> {
     let (_, mode) = find_mode("enterprise", mode_id).ok_or("profil absent")?;
-    let ppb = pixels_per_byte(mode_id).ok_or("mode inconnu")?;
+    let l = layout(mode_id).ok_or("mode inconnu")?;
+    let (ppb, bpl) = (l.pixels_per_byte, l.bytes_per_line);
+    let attr = l.display == NickDisplay::Attribute;
+    let pos = positions(bpl);
     let project = test_project(mode_id)?;
     let size = project.sheets[0].sprites[0].size;
     let files =
@@ -182,7 +225,7 @@ fn run_mode(dir: &Path, roms: &Path, mode_id: &str) -> Result<(bool, Vec<String>
         .ok_or("pas de .pal")?
         .bytes;
     let wb = size.width / ppb;
-    let frame_len = (wb * size.height * 2) as usize;
+    let frame_len = (wb * size.height * if attr { 3 } else { 2 }) as usize;
     let frame_data = data.get(..frame_len).ok_or("données incomplètes")?;
     let tag = mode_id.trim_start_matches("sw-");
     let (data_name, pal_name) = (format!("{tag}.eps"), format!("{tag}.pal"));
@@ -190,13 +233,8 @@ fn run_mode(dir: &Path, roms: &Path, mode_id: &str) -> Result<(bool, Vec<String>
     std::fs::write(dir.join(&pal_name), pal_file).map_err(|e| e.to_string())?;
     let ctx = ColorContext::for_sprite(mode, &project, &project.sheets[0].sprites[0]);
     let raw: Vec<u32> = ctx.codes.iter().map(|c| c.0).collect();
-    let colour_mode = match ppb {
-        8 => 0,
-        4 => 1,
-        2 => 2,
-        _ => 3,
-    };
-    let bias = if colour_mode == 2 {
+    let colour_mode = l.colour_mode;
+    let bias = if colour_mode == 2 || attr {
         fixbias(&raw).ok_or("bloc FIXBIAS invalide")?
     } else {
         0
@@ -206,12 +244,12 @@ fn run_mode(dir: &Path, roms: &Path, mode_id: &str) -> Result<(bool, Vec<String>
         data: &data_name,
         palette: &pal_name,
         com: &com,
-        colour_mode,
+        layout: l,
         fixbias: bias,
         fill: FILL,
         width_bytes: wb as u8,
         height: size.height as u8,
-        positions: &POSITIONS,
+        positions: &pos,
     });
     let asm_name = format!("verif-{tag}.asm");
     std::fs::write(dir.join(&asm_name), asm).map_err(|e| e.to_string())?;
@@ -227,27 +265,46 @@ fn run_mode(dir: &Path, roms: &Path, mode_id: &str) -> Result<(bool, Vec<String>
         ));
     }
 
-    // Modèle de la RAM vidéo après le programme, puis octet de couleur
-    // attendu de chaque pixel.
-    let mut mem = vec![FILL; 80 * 256];
-    for &(y0, xb0) in &POSITIONS {
+    // Modèle de la RAM vidéo après le programme (motifs, puis attributs en
+    // &2800 pour ATTRIBUTE), puis octet de couleur attendu de chaque pixel.
+    let plane = (bpl * 256) as usize;
+    let mut mem = vec![FILL; 2 * plane];
+    let per = if attr { 3 } else { 2 };
+    for &(y0, xb0) in &pos {
+        if xb0 as u32 + wb > bpl {
+            return Err(format!(
+                "{mode_id} : sprite hors de la ligne en colonne {xb0}"
+            ));
+        }
         let mut i = 0;
         for row in 0..size.height {
             for c in 0..wb {
-                let (m, d) = (frame_data[i], frame_data[i + 1]);
-                i += 2;
-                let a = ((y0 as u32 + row) * 80 + xb0 as u32 + c) as usize;
-                mem[a] = (mem[a] & m) | d;
+                let cell = &frame_data[i..i + per];
+                i += per;
+                let a = ((y0 as u32 + row) * bpl + xb0 as u32 + c) as usize;
+                let m = cell[0];
+                if attr {
+                    mem[a] = (mem[a] & m) | cell[2];
+                    mem[a + plane] = (mem[a + plane] & m) | cell[1];
+                } else {
+                    mem[a] = (mem[a] & m) | cell[1];
+                }
             }
         }
     }
     let palette = lpt_palette(&ctx.codes);
     let colour_at = |x: u32, y: u32| -> Result<u8, String> {
-        let byte = mem[(y * 80 + x / ppb) as usize];
-        let pens = decode_frame(&[0, byte], ppb, 1, ppb).map_err(|e| e.to_string())?;
-        let pen = pens[(x % ppb) as usize].unwrap_or(0);
-        Ok(match colour_mode {
-            3 => pen as u8,
+        let a = (y * bpl + x / ppb) as usize;
+        let pen = if attr {
+            let cell =
+                decode_frame_attr(&[0, mem[a + plane], mem[a]], 8, 1).map_err(|e| e.to_string())?;
+            cell[(x % 8) as usize].unwrap_or(0)
+        } else {
+            let pens = decode_frame(&[0, mem[a]], ppb, 1, ppb).map_err(|e| e.to_string())?;
+            pens[(x % ppb) as usize].unwrap_or(0)
+        };
+        Ok(match (attr, colour_mode) {
+            (false, 3) => pen as u8,
             _ if pen < 8 => palette[pen as usize],
             _ => bias << 3 | (pen as u8 & 7),
         })
@@ -310,7 +367,7 @@ fn run_mode(dir: &Path, roms: &Path, mode_id: &str) -> Result<(bool, Vec<String>
             img.size.width, img.size.height
         ));
     }
-    let screen_w = 80 * ppb;
+    let screen_w = l.width();
     let pw = 640 / screen_w;
     let mut mismatches = 0;
     let mut first = None;
@@ -327,10 +384,11 @@ fn run_mode(dir: &Path, roms: &Path, mode_id: &str) -> Result<(bool, Vec<String>
     }
     let mut details = vec![
         format!(
-            "{mode_id} : sprite {}×{} masqué, positions (ligne, octet) {POSITIONS:?}{}",
+            "{mode_id} : sprite {}×{} masqué, positions (ligne, {}) {pos:?}{}",
             size.width,
             size.height,
-            if colour_mode == 2 {
+            if attr { "cellule" } else { "octet" },
+            if colour_mode == 2 || attr {
                 format!(", FIXBIAS {bias}")
             } else {
                 String::new()
@@ -346,7 +404,8 @@ fn run_mode(dir: &Path, roms: &Path, mode_id: &str) -> Result<(bool, Vec<String>
     Ok((mismatches == 0, details))
 }
 
-/// Exécute la vérification Enterprise (modes PIXEL 2, 4, 16, 256 couleurs).
+/// Exécute la vérification Enterprise (PIXEL et LPIXEL 2, 4, 16, 256
+/// couleurs, ATTRIBUTE ; variable `EP_MODE` pour un seul mode).
 pub fn run() -> Result<Outcome, String> {
     if !crate::has("mame") {
         return Err("outil manquant : mame".into());
@@ -364,7 +423,11 @@ pub fn run() -> Result<Outcome, String> {
         .unwrap_or_default();
     let mut ok = true;
     let mut details = vec![format!("émulateur : MAME {version}, pilote ep128")];
-    for mode_id in ["sw-pixel2", "sw-pixel4", "sw-pixel16", "sw-pixel256"] {
+    let only = std::env::var("EP_MODE").ok();
+    for mode_id in MODES
+        .into_iter()
+        .filter(|m| only.as_deref().is_none_or(|o| o == *m))
+    {
         let (good, d) = run_mode(&dir, &roms, mode_id)?;
         ok &= good;
         details.extend(d);
@@ -383,7 +446,7 @@ mod tests {
 
     #[test]
     fn test_projects_are_compliant() {
-        for m in ["sw-pixel2", "sw-pixel4", "sw-pixel16", "sw-pixel256"] {
+        for m in MODES {
             let p = test_project(m).unwrap();
             let r = sprite_hardware::validate::validate_project(&p);
             assert!(!r.has_errors(), "{m} : {r:?}");

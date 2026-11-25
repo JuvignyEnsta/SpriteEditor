@@ -148,10 +148,10 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
 \label{sec:limitations}
 
 \begin{itemize}
-  \item vingt-six machines (vingt-deux familles) éditables, 74 modes (73 au
-    compte de \code{sprite-cli profiles} du 24 novembre 2026, dont
-    \code{sw-ehb} et \code{sw-ham6} de l'Amiga OCS, plus \code{sw-ham8} de
-    l'AGA le 25) : PC moderne ; PC MCGA/VGA mode~13h ; ZX Spectrum ;
+  \item vingt-six machines (vingt-deux familles) éditables, 79 modes (au
+    compte de \code{sprite-cli profiles} du 25 novembre 2026, dont
+    \code{sw-ehb} et \code{sw-ham6} de l'Amiga OCS, \code{sw-ham8} de
+    l'AGA et les cinq modes LPIXEL et ATTRIBUTE de l'Enterprise) : PC moderne ; PC MCGA/VGA mode~13h ; ZX Spectrum ;
     C64 sprites matériels ; CPC modes 0/1/2 ; MSX1 et TI-99/4A sprites
     matériels ; MSX2 sprites mode~2 et modes bitmap SCREEN~5 à~8 (logiciels) ; MSX2+ et MSX turbo~R SCREEN~12 (YJK) ;
     CPC Plus sprites ASIC et modes logiciels 0/1/2 (encres de l'ASIC) ; Amiga OCS/ECS (sprites simples et attachés,
@@ -165,8 +165,10 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
     TO7/70, TO8 et TO9 (attributs seulement pour le TO9) ; Atari ST et STE en
     basse et moyenne résolution ; Atari Falcon 320×240 en 256~couleurs et en
     couleur vraie ; Acorn Archimedes modes 9, 12 et~13 ; Oric-1/Atmos HIRES ;
-    Enterprise 64/128 en mode PIXEL de Nick (640, 320, 160 ou 80 × 256 en
-    2, 4, 16 ou 256~couleurs, une palette par écran) ; DAI Personal
+    Enterprise 64/128 en modes PIXEL de Nick (640, 320, 160 ou 80 × 256 en
+    2, 4, 16 ou 256~couleurs), LPIXEL (320, 160, 80 ou 40 × 256, mêmes
+    profondeurs) et ATTRIBUTE (320×256, 2~couleurs parmi 16 par cellule
+    8×1), une palette par écran ; DAI Personal
     Computer en modes graphiques (352×260, 176×130 ou 88×65 en 16~couleurs,
     deux par champ 8×1, ou en 4~registres parmi 16, un mode et une palette
     par écran).
@@ -182,8 +184,7 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
     résolution de l'ST, autres résolutions du Falcon, mode~15 et modes
     640×512 de l'Archimedes, mode~12h et mode~X du VGA, SCREEN~10/11,
     modes bitmap SCREEN~5 à~8 et sprites matériels du MSX2+ et du turbo~R,
-    mode ATTRIBUTE (cellules 8×1), LPIXEL, entrelacé 640×512 et palettes
-    par bande de lignes de l'Enterprise, 528~points, modes caractères et
+    entrelacé 640×512 et palettes par bande de lignes de l'Enterprise, 528~points, modes caractères et
     changement de registre par ligne du DAI ;
   \item scènes : pas de décor (donc pas de color clash avec un décor), pas de
     multiplexage, partage des registres de couleur contrôlé seulement par
@@ -443,7 +444,21 @@ Restent ouverts, comme limitations : pas de réparation assistée de
 par défaut) ; la conversion vers 16~couleurs garde toujours le bloc FIXBIAS
 par défaut, sans chercher le meilleur ; le statut d'export ne distingue pas
 l'Enterprise 64 de l'Enterprise 128, alors que seul le 128 a été émulé et
-que le programme d'exemple l'exige.
+que le programme d'exemple l'exige ; en ATTRIBUTE, les cellules 8×1
+reposent sur une entrée de LPT par ligne (4\,208~octets de LPT au lieu de
+128), le comportement de VRES et du rechargement de LD1 sur plusieurs
+lignes d'une entrée n'étant pas vérifié sur matériel ; une cellule doit
+être entièrement opaque ou transparente, et le sprite se place à
+8~points près.
+
+Constatés pendant la rédaction de la partie LPIXEL et ATTRIBUTE de ce
+manuel et \textbf{corrigés} le 25~novembre 2026 (commentaires seulement,
+sans effet sur les octets produits ni sur les tests) : commentaire
+\code{///} de \code{profiles::enterprise::MODES}, en-tête du source
+d'\code{ep\_draw\_masked} (PIXEL et LPIXEL, \code{DE} = 80 ou 40),
+commentaire du remplissage et de l'étiquette \code{lpt\_bas} dans
+\fichier{exemple.asm}, colonne \enquote{cellule} du rapport de
+\crate{sprite-verify} en ATTRIBUTE.
 
 Constatés pendant la rédaction de la partie DAI de ce manuel, puis
 \textbf{corrigés} le 23~novembre 2026 : dans \fichier{repair.rs}, le
@@ -522,6 +537,22 @@ un serveur Xephyr commun) et, du \textbf{jalon~5} (en cours d'après le
     (\code{ep128}, injection Lua, sans fenêtre) avec 0~pixel différent dans
     les quatre modes (ADR-034, sections~\ref{sec:mat-enterprise},
     \ref{sec:exp-enterprise} et~\ref{sec:verif-enterprise}) ;
+  \item Enterprise 64/128, modes LPIXEL et ATTRIBUTE (25~novembre 2026) :
+    géométrie décrite par \code{NickLayout} et \code{NickDisplay}
+    (\code{layout}, \code{mode\_byte}) ; LPIXEL en 2, 4, 16 et
+    256~couleurs sur 40~octets par ligne avec le format et l'encodeur de
+    PIXEL et la nouvelle routine d'adresse \code{ep\_scr\_addr40} ;
+    ATTRIBUTE 320×256 en cellules 8×1 (correction n\textsuperscript{o}~10
+    du cahier confirmée), contraintes \code{ColorsPerBlock} et
+    \code{UniformBlockMask} réutilisées du DAI, format \code{ep-linear}
+    par cellule (masque, attribut, motif ; \code{encode\_frame\_attr}),
+    routine \code{ep\_draw\_attr} et programme d'exemple qui construit
+    256~entrées de LPT d'une ligne ; vérifiés dans MAME avec 0~pixel
+    différent dans les neuf modes (ADR-039,
+    sections~\ref{sec:mat-enterprise}, \ref{sec:exp-enterprise},
+    \ref{sec:asm-enterprise} et~\ref{sec:verif-enterprise}). Rupture
+    d'API : \code{EpExample::colour\_mode} devient \code{layout}
+    (section~\ref{sec:api-enterprise}) ;
   \item DAI Personal Computer, dernière famille du cahier à ouvrir : modes
     graphiques de 352, 176 et 88~points en 16 et 4~couleurs, nouvelle
     contrainte générique \code{Constraint::UniformBlockMask} (champs 8×1 à
@@ -583,11 +614,10 @@ code :
     modes listés dans les tableaux \code{planned::*} : sur le DAI,
     528~points et modes caractères (correction n\textsuperscript{o}~11 :
     528×240 non confirmé) et changement de registre de couleur en cours
-    d'écran (\code{planned::DAI}) ; sur l'Enterprise, le mode
-    ATTRIBUTE (cellules 8×1, correction n\textsuperscript{o}~10 du cahier,
-    attention : MAME ignore VRES dans ce mode), LPIXEL, l'entrelacé
+    d'écran (\code{planned::DAI}) ; sur l'Enterprise, l'entrelacé
     640×512 (non émulé par MAME) et les palettes par bande de lignes
-    (\code{planned::ENTERPRISE}) ; modes bitmap~4 et~16 du TO9 (codes de
+    (\code{planned::ENTERPRISE} ; LPIXEL et ATTRIBUTE sont faits depuis le
+    25~novembre 2026) ; modes bitmap~4 et~16 du TO9 (codes de
     \hex{\$E7DC} à établir) ; overscan du CPC et du CPC Plus ; SCREEN~10
     et~11 (YJK + palette), modes bitmap SCREEN~5 à~8 sur le V9958 (MSX2+ et
     turbo~R, aujourd'hui ouverts sur le seul MSX2) et sprites matériels du
@@ -617,7 +647,9 @@ code :
     \code{msx2plus-rom} au statut \code{EmulatorVerified} pour cette
     machine ; TO7 d'origine (envoi d'une touche à wine dans Xephyr, ou autre
     émulateur), STE en moyenne résolution, TI-99/4A dans un émulateur dédié,
-    modes AGA attachés de 16 et 32~pixels, Oric-1 (ROM 1.0), Enterprise~64
+    modes AGA attachés de 16 et 32~pixels, Oric-1 (ROM 1.0), Enterprise~64,
+    cellules ATTRIBUTE de plusieurs lignes par entrée de LPT sur un
+    Enterprise réel (VRES)
     et chargement réel de l'application de type~5 par EXOS (cassette ou
     disquette émulée), chargement du binaire DAI depuis une cassette émulée
     au lieu de l'injection Lua, règle d'extension du fond du DAI (non émulée

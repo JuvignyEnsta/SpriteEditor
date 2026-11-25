@@ -1,4 +1,5 @@
-//! Enterprise 64/128 (Nick), mode PIXEL : sprites logiciels masqués.
+//! Enterprise 64/128 (Nick), modes PIXEL, LPIXEL et ATTRIBUTE : sprites
+//! logiciels masqués.
 //!
 //! Référence : `[enterprise-nick]` dans `docs/hardware/verification.md`
 //! (Nick Chip Programmers Guide, code de MAME `nick.cpp`).
@@ -15,6 +16,16 @@
 //!     `b6 + 2·b2 + 4·b4 + 8·b0` ;
 //!   - 256 couleurs : l'octet est l'octet de couleur Nick
 //!     ([`sprite_hardware::profiles::enterprise::nick_color`]).
+//! - **LPIXEL** : mêmes octets que PIXEL ([`encode_frame`]) ; seule la
+//!   ligne de l'écran change (40 octets au lieu de 80).
+//! - **ATTRIBUTE** ([`encode_frame_attr`]) : par cellule de 8 points × 1
+//!   ligne, trois octets **masque, attribut, motif**. Masque `&00` (cellule
+//!   opaque) ou `&FF` (transparente : attribut et motif à 0) ; attribut =
+//!   `fond << 4 | avant-plan` (couleurs 0–15) ; motif : bit 7 = point de
+//!   gauche, 1 = avant-plan (MAME `do_attr` : `bg = buf1 >> 4`,
+//!   `fg = buf1 & 15`, bit à 1 → `fg`). Le **fond est toujours la couleur du
+//!   premier point** (encodage déterministe) ; une cellule d'une seule
+//!   couleur a fond = avant-plan et motif 0.
 //! - **Palette** : les 8 octets COL0–COL7 de l'entrée de LPT (octets de
 //!   couleur Nick des entrées 0 à 7) ; en 16 couleurs, FIXBIAS (port `&80`)
 //!   donne les entrées 8 à 15.
@@ -185,6 +196,107 @@ pub fn decode_frame(
     Ok(out)
 }
 
+/// Encode une frame ATTRIBUTE : par cellule 8×1, lignes de haut en bas,
+/// (masque, attribut, motif). `codes` : codes des entrées de palette ; deux
+/// index de même code comptent pour une seule couleur (le premier est
+/// employé), comme dans le validateur.
+///
+/// # Erreurs
+/// Largeur non multiple de 8, cellule partiellement transparente, plus de
+/// 2 couleurs dans une cellule, index ≥ 16.
+pub fn encode_frame_attr(
+    frame: &Frame,
+    codes: &[HwColor],
+    t: Transparency,
+) -> Result<Vec<u8>, FormatError> {
+    let size = frame.size();
+    if !size.width.is_multiple_of(8) {
+        return Err(FormatError::Unsupported(format!(
+            "largeur {} non multiple de 8",
+            size.width
+        )));
+    }
+    // Index canonique : premier index de même code.
+    let canon = |v: u32| -> u32 {
+        codes
+            .get(v as usize)
+            .and_then(|c| codes.iter().position(|o| o == c))
+            .map_or(v, |i| i as u32)
+    };
+    let bad = |x: i32, y: i32, why: &str| FormatError::NotCompliant {
+        count: 1,
+        first: format!("cellule ({x}, {y}) : {why}"),
+    };
+    let mut out = Vec::with_capacity((size.width / 8 * size.height * 3) as usize);
+    for y in 0..size.height as i32 {
+        for cx in (0..size.width as i32).step_by(8) {
+            let px: Vec<Option<u32>> = (0..8)
+                .map(|i| {
+                    let p = Point::new(cx + i, y);
+                    frame
+                        .is_opaque(p, t)
+                        .then(|| canon(frame.pixels.get(p).unwrap_or(0)))
+                })
+                .collect();
+            if px.iter().all(Option::is_none) {
+                out.extend([0xFF, 0, 0]);
+                continue;
+            }
+            let Some(px) = px.into_iter().collect::<Option<Vec<u32>>>() else {
+                return Err(bad(cx, y, "partiellement transparente"));
+            };
+            if let Some(v) = px.iter().find(|&&v| v >= 16) {
+                return Err(bad(cx, y, &format!("index {v} ≥ 16")));
+            }
+            let paper = px[0];
+            let ink = px.iter().copied().find(|&v| v != paper).unwrap_or(paper);
+            if px.iter().any(|&v| v != paper && v != ink) {
+                return Err(bad(cx, y, "plus de 2 couleurs"));
+            }
+            let pattern = px
+                .iter()
+                .enumerate()
+                .filter(|&(_, &v)| v != paper)
+                .fold(0u8, |acc, (i, _)| acc | 0x80 >> i);
+            out.extend([0x00, (paper << 4 | ink) as u8, pattern]);
+        }
+    }
+    Ok(out)
+}
+
+/// Décodeur inverse d'[`encode_frame_attr`] : `None` = transparent, sinon
+/// couleur 0–15.
+///
+/// # Erreurs
+/// Longueur incohérente avec la taille.
+pub fn decode_frame_attr(
+    bytes: &[u8],
+    width: u32,
+    height: u32,
+) -> Result<Vec<Option<u32>>, FormatError> {
+    let expected = (width / 8 * height * 3) as usize;
+    if !width.is_multiple_of(8) || bytes.len() != expected {
+        return Err(FormatError::Corrupt(format!(
+            "{} octets au lieu de {expected} ({width}×{height}, cellules de 8 points)",
+            bytes.len()
+        )));
+    }
+    let mut out = Vec::with_capacity((width * height) as usize);
+    for cell in bytes.chunks_exact(3) {
+        let (mask, attr, pattern) = (cell[0], cell[1], cell[2]);
+        for i in 0..8 {
+            out.push((mask != 0xFF).then(|| {
+                u32::from(if pattern & (0x80 >> i) != 0 {
+                    attr & 15
+                } else {
+                    attr >> 4
+                })
+            }));
+        }
+    }
+    Ok(out)
+}
+
 /// Les 8 octets COL0–COL7 d'une entrée de LPT : octets de couleur Nick des
 /// entrées 0 à 7 (0 pour les entrées absentes).
 pub fn lpt_palette(codes: &[HwColor]) -> [u8; 8] {
@@ -249,5 +361,32 @@ mod tests {
         assert!(nick_byte_of_rgba(Rgba8::rgb(100, 0, 0)).is_err());
         // Index hors du mode.
         assert!(encode_frame(&frame(4, &[Some(4); 4]), 4, Transparency::Mask).is_err());
+    }
+
+    #[test]
+    fn attribute_reference_vectors() {
+        let codes: Vec<HwColor> = (0..16).map(|i| HwColor(i * 7)).collect();
+        let t = Transparency::Mask;
+        // Fond = 3 (premier point), avant-plan = 9 aux points 2, 4, 5 :
+        // attribut &39, motif 0010 1100 = &2C ; cellule transparente :
+        // FF 00 00 ; cellule unie 6 : attribut &66, motif 0.
+        let mut v: Vec<Option<u32>> = [3, 3, 9, 3, 9, 9, 3, 3].map(Some).to_vec();
+        v.extend([None; 8]);
+        v.extend([Some(6); 8]);
+        let b = encode_frame_attr(&frame(24, &v), &codes, t).unwrap();
+        assert_eq!(b, vec![0x00, 0x39, 0x2C, 0xFF, 0, 0, 0x00, 0x66, 0x00]);
+        assert_eq!(decode_frame_attr(&b, 24, 1).unwrap(), v);
+        // Deux index de même code : une seule couleur (le premier).
+        let mut same = codes.clone();
+        same[12] = same[1];
+        let w = [1, 12, 1, 5, 5, 12, 1, 1].map(Some);
+        let b = encode_frame_attr(&frame(8, &w), &same, t).unwrap();
+        assert_eq!(b, vec![0x00, 0x15, 0x18]);
+        // Refus : cellule partiellement transparente, 3 couleurs.
+        let mut part = [Some(1); 8];
+        part[3] = None;
+        assert!(encode_frame_attr(&frame(8, &part), &codes, t).is_err());
+        let three = [1, 2, 3, 1, 1, 1, 1, 1].map(Some);
+        assert!(encode_frame_attr(&frame(8, &three), &codes, t).is_err());
     }
 }

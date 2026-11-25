@@ -62,7 +62,8 @@ le nuancier propose toutes les couleurs, mais la couleur retenue n'a que
 255) : deux bleus proches choisis au nuancier donnent souvent la même
 encre. La fenêtre \menu{Machine}{Informations sur le mode} affiche
 \enquote{directes 3-3-2}. Il en va de même en \textbf{256 couleurs sur
-l'Enterprise} (\id{enterprise/sw-pixel256}, section~\ref{sec:enterprise}) :
+l'Enterprise} (\id{enterprise/sw-pixel256} et \id{sw-lpixel256},
+section~\ref{sec:enterprise}) :
 mêmes niveaux 3-3-2, seul l'ordre des bits de l'octet exporté diffère
 (section~\ref{sec:nick-octets}).
 
@@ -88,7 +89,8 @@ détaillées à la section~\ref{sec:ham-ehb}.
 
 La section \ui{Couleurs} affiche une ligne d'état, par exemple
 \enquote{Palette 1 : 16/16 entrées (imposée par le matériel) --- partagée par
-1 sprite(s)} ; en 16 couleurs sur l'Enterprise, la règle affichée est
+1 sprite(s)} ; en 16 couleurs sur l'Enterprise (\id{sw-pixel16},
+\id{sw-lpixel16} et \id{sw-attr}), la règle affichée est
 \enquote{libre (0--7) + bloc FIXBIAS (8--15)} (section~\ref{sec:fixbias}).
 Viennent ensuite les pastilles :
 \begin{itemize}
@@ -127,7 +129,7 @@ couleur, \enquote{n° 5 vert émeraude} ; 27 pour le CPC ; 128 pour le SAM Coup�
 CLUT, \enquote{n° 34 couleur SAM} ; 512 pour le MSX2, l'Atari ST et le
 Spectrum Next, 4096 pour le CPC Plus, l'Amiga OCS/ECS, l'Atari STE,
 l'Archimedes en modes 9 et 12, le TO8 et le TO9 ; 256 pour l'Enterprise en
-2, 4 et 16 couleurs ;
+2, 4 et 16 couleurs (PIXEL, LPIXEL et ATTRIBUTE) ;
 au-delà de 64 couleurs, en cases de 16 colonnes, dont
 l'infobulle donne le code \texttt{\$\ldots} pour le MSX2, le CPC Plus,
 l'Amiga, l'Atari, l'Archimedes, le Next et l'Enterprise (code
@@ -182,7 +184,8 @@ les boutons \ui{+ entrée} et
 \ui{− dernière} ajoutent une entrée (blanche) ou retirent la dernière, dans
 la limite du mode. Retirer une entrée encore utilisée rend les pixels
 correspondants invalides : ils sont signalés par les diagnostics
-(\id{frame.index-range}). En 16 couleurs sur l'Enterprise, ces boutons
+(\id{frame.index-range}). En 16 couleurs sur l'Enterprise (PIXEL, LPIXEL
+et ATTRIBUTE), ces boutons
 n'apparaissent pas : la palette garde toujours ses 16 entrées, les entrées
 0 à 7 se modifient librement et les entrées 8 à 15 doivent former un bloc
 FIXBIAS (tableau~\ref{tab:fixbias}), faute de quoi le diagnostic

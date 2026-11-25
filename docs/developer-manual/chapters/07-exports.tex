@@ -83,7 +83,8 @@ section~\ref{sec:sprite-verify}) :
   \item \code{msx2-bitmap}, \code{msx2-bitmap-asm} (jalon~5) : openMSX 19.1
     (C-BIOS MSX2), SCREEN~5 à~8 (section~\ref{sec:exp-msx2-sw}) ;
   \item \code{ep-linear}, \code{ep-asm} (jalon~5) : MAME 0.264
-    (\code{ep128}), mode PIXEL de Nick (section~\ref{sec:exp-enterprise}) ;
+    (\code{ep128}), modes PIXEL, LPIXEL et ATTRIBUTE de Nick
+    (section~\ref{sec:exp-enterprise}) ;
   \item \code{dai-linear}, \code{dai-asm} (jalon~5) : MAME 0.264
     \cite{dai-mame} (\code{dai}), modes graphiques de 88, 176 et
     352~points en 4 et 16~couleurs (section~\ref{sec:exp-dai}).
@@ -248,8 +249,8 @@ compatible (section~\ref{sec:codegen}).
   \code{msx2-rom} & \code{msx2/hw-sprite-m2} & \code{base.pat}, \code{base.col}, \code{base.pal}, \code{exemple.asm} (→ \code{exemple.rom}) ; \code{EmulatorVerified} (jalon~3) \\
   \code{msx2-bitmap} & \code{msx2/sw-screen5..8} (jalon~5) & \code{base\_<sprite>.m2b} par sprite (toutes les frames, \emph{toujours masqué}) ; \code{base.pal} (2 octets par entrée, premier sprite) sauf en SCREEN~8 ; \code{EmulatorVerified} (section~\ref{sec:exp-msx2-sw}) \\
   \code{msx2-bitmap-}\allowbreak\code{asm} & idem & \code{msx2\_bmp.asm} (routines Z80), fichiers de \code{msx2-bitmap}, \code{exemple.asm} (→ \code{exemple.rom}, 16~Ko) si la première frame tient dans la cartouche ; \code{EmulatorVerified} (section~\ref{sec:asm-msx2-sw}) \\
-  \code{ep-linear} & \code{enterprise/sw-pixel2}, \code{sw-pixel4}, \code{sw-pixel16}, \code{sw-pixel256} (jalon~5) & \code{base\_<sprite>.eps} par sprite (toutes les frames, \emph{toujours masqué}) ; \code{base.pal} (8~octets COL0--COL7, premier sprite ; nuls en 256~couleurs) ; FIXBIAS dans le manifeste en 16~couleurs ; \code{EmulatorVerified} (section~\ref{sec:exp-enterprise}) \\
-  \code{ep-asm} & idem & \code{ep\_draw.asm} (routines Z80), fichiers d'\code{ep-linear}, \code{exemple.asm} (→ \code{exemple.com}, application EXOS de type~5) si la première frame tient dans la page~0 ; \code{EmulatorVerified} (section~\ref{sec:asm-enterprise}) \\
+  \code{ep-linear} & \code{enterprise/sw-pixel2} à \code{sw-pixel256}, \code{sw-lpixel2} à \code{sw-lpixel256}, \code{sw-attr} (jalon~5) & \code{base\_<sprite>.eps} par sprite (toutes les frames, \emph{toujours masqué} : masque et donnée par octet, ou masque, attribut et motif par cellule en ATTRIBUTE) ; \code{base.pal} (8~octets COL0--COL7, premier sprite ; nuls en 256~couleurs) ; FIXBIAS dans le manifeste en 16~couleurs et en ATTRIBUTE ; \code{EmulatorVerified} (section~\ref{sec:exp-enterprise}) \\
+  \code{ep-asm} & idem & \code{ep\_draw.asm} (routines Z80, plus \code{ep\_draw\_attr} en ATTRIBUTE), fichiers d'\code{ep-linear}, \code{exemple.asm} (→ \code{exemple.com}, application EXOS de type~5) si la première frame tient dans la page~0 ; \code{EmulatorVerified} (section~\ref{sec:asm-enterprise}) \\
   \code{dai-linear} & \code{dai/sw-352-16}, \code{sw-352-4}, \code{sw-176-16}, \code{sw-176-4}, \code{sw-88-16}, \code{sw-88-4} (jalon~5) & \code{base\_<sprite>.dai} par sprite (toutes les frames, 3~octets par champ : masque, haut, bas) ; en 4~couleurs seulement, \code{base.pal} (4~octets : numéros de couleur des registres 0 à~3, premier sprite) ; \code{EmulatorVerified} (section~\ref{sec:exp-dai}) \\
   \code{dai-asm} & idem & \code{dai\_draw.asm} (routines Intel 8080, propres au mode), fichiers de \code{dai-linear}, \code{exemple.asm} (→ \code{exemple.bin}, binaire brut pour \hex{\&1000}) si la première frame tient dans la banque~A ; \code{EmulatorVerified} (section~\ref{sec:asm-dai}) \\
   \code{cpcplus-asic} & \code{cpc-plus/hw-sprite-x1}, \code{x2}, \code{x4} & \code{base.asp} (256 octets par frame), \code{base.pal} (30 octets : couleurs 1 à 15 du premier sprite) ; \code{EmulatorVerified} \\
@@ -2199,28 +2200,28 @@ octets × \dots{} lignes) ne tient pas dans une ROM de 16 Ko (au plus
 exportées. Statut : \code{EmulatorVerified} pour les deux exporteurs (cible
 \code{msx2-sw}, section~\ref{sec:verif-msx2-sw}).
 
-\subsection{Enterprise 64/128, mode PIXEL : \code{.eps} et palette de LPT (jalon~5)}
+\subsection{Enterprise 64/128, modes PIXEL, LPIXEL et ATTRIBUTE : \code{.eps} et palette de LPT (jalon~5)}
 \label{sec:exp-enterprise}
 
 Référence \code{[enterprise-nick]} \cite{ep-nick-guide,ep-mame-nick} ;
-ADR-034. Module \fichier{native/enterprise.rs}, exporteurs
-\code{ep-linear} et \code{ep-asm}, dont le \code{supports} est
-\code{machine == "enterprise" \&\&
-profiles::enterprise::pixels\_per\_byte(mode).is\_some()} : les quatre
-modes \code{sw-pixel2}, \code{sw-pixel4}, \code{sw-pixel16} et
-\code{sw-pixel256} (section~\ref{sec:mat-enterprise}), à l'exclusion de
-toute autre machine et de tout autre identifiant (le test
-\code{enterprise\_roundtrip\_palette\_and\_fixbias} vérifie le refus de
-\code{enterprise/sw-attr}). Comme pour \code{cpc-linear} et
+ADR-034 et ADR-039. Module \fichier{native/enterprise.rs}, exporteurs
+\code{ep-linear} et \code{ep-asm}, dont le \code{supports} est, depuis
+le 25~novembre 2026, \code{machine == "enterprise" \&\&
+profiles::enterprise::layout(mode).is\_some()} : les neuf modes PIXEL,
+LPIXEL et ATTRIBUTE (section~\ref{sec:mat-enterprise}), à l'exclusion de
+toute autre machine et de tout autre identifiant (auparavant
+\code{pixels\_per\_byte(mode).is\_some()}, qui refusait
+\code{sw-attr}). En PIXEL et LPIXEL, comme pour \code{cpc-linear} et
 \code{msx2-bitmap}, le masque est donné par octet de la RAM vidéo : le
 Z80 ne modifie l'écran qu'octet par octet, et un octet contient 8, 4, 2
-ou 1~pixel(s) selon le mode (figure~\ref{fig:ep-pixel}).
+ou 1~pixel(s) selon le mode (figure~\ref{fig:ep-pixel}) ; en ATTRIBUTE,
+il est donné par cellule (paragraphe \enquote{ATTRIBUTE} ci-dessous).
 
 \begin{figure}[htbp]
   \centering
   \resizebox{\linewidth}{!}{\input{figures/fig-ep-pixel.tex}}
-  \caption[Octet de la RAM vidéo de l'Enterprise]{Enterprise, mode PIXEL
-    de Nick : octet de la RAM vidéo dans les quatre profondeurs (bit~7 à
+  \caption[Octet de la RAM vidéo de l'Enterprise]{Enterprise, modes PIXEL
+    et LPIXEL de Nick (mêmes octets) : octet de la RAM vidéo dans les quatre profondeurs (bit~7 à
     gauche), octet de couleur Nick, origine de la couleur d'un index et
     format \code{ep-linear}, avec les vecteurs de \code{reference\_vectors}
     (\fichier{native/enterprise.rs}) et de \code{nick\_color\_bits}
@@ -2273,12 +2274,101 @@ ou 1~pixel(s) selon le mode (figure~\ref{fig:ep-pixel}).
     donne, et sa valeur figure dans le manifeste.
 \end{itemize}
 
-\paragraph{Disposition en mémoire.} Image de 256~lignes de 80~octets aux
-adresses Nick \hex{\&0000--\&4FFF} : l'octet qui contient le pixel $(x,
-y)$ est à l'adresse Nick $y \times 80 + x / \mathit{pixels\_par\_octet}$.
-Les lignes d'un sprite ne sont pas contiguës à l'écran : la routine ajoute
-80 à l'adresse après chaque ligne. Le positionnement horizontal se fait à
-l'octet près : 8, 4, 2 ou 1~pixel(s) selon le mode.
+\paragraph{LPIXEL.} Les quatre modes LPIXEL emploient \emph{le même
+encodeur} : \code{encode\_frame} reçoit \code{pixels\_per\_byte} (8, 4, 2
+ou~1), et un octet LPIXEL se code exactement comme un octet PIXEL de même
+profondeur (\fichier{verification.md}, ligne \enquote{LPIXEL}). Seule la
+géométrie de l'écran change : 40~octets par ligne au lieu de~80
+(\code{NickLayout::bytes\_per\_line}).
+
+\paragraph{ATTRIBUTE : cellules (masque, attribut, motif).} En mode
+ATTRIBUTE, l'unité est la cellule de 8~points × 1~ligne
+(figure~\ref{fig:ep-attr-lpt}) :
+
+\begin{itemize}
+  \item \code{encode\_frame\_attr(frame: \&Frame, codes: \&[HwColor], t:
+    Transparency) -> Result<Vec<u8>, FormatError>} : lignes de haut en bas,
+    cellules de gauche à droite, \textbf{trois octets} par cellule :
+    masque, attribut, motif ; taille $3 \times (w / 8) \times h$ octets ;
+  \item cellule entièrement transparente : \hex{FF 00 00} (l'écran est
+    conservé, motif et attribut à~0) ; cellule opaque : masque \hex{00},
+    attribut \code{fond <{}< 4 | avant-plan} (couleurs 0 à~15), motif bit~7
+    = point de gauche, bit à~1 = avant-plan (MAME \code{do\_attr} :
+    \code{bg = buf1 >{}> 4}, \code{fg = buf1 \& 15}) ;
+  \item le \textbf{fond est toujours la couleur du premier point} de la
+    cellule et l'avant-plan la première couleur différente : l'encodage est
+    déterministe, et une cellule d'une seule couleur a fond = avant-plan et
+    motif~0 ;
+  \item \code{codes} sont les codes matériels des entrées de palette
+    (\code{ColorContext::codes}) : deux index de même code comptent pour
+    une seule couleur, celle du premier index (\enquote{index canonique}),
+    comme dans le validateur, qui compte les couleurs d'un bloc par code ;
+  \item refus : largeur non multiple de~8 (\code{Unsupported},
+    \enquote{\texttt{largeur $w$ non multiple de 8}}) ; cellule
+    partiellement transparente, plus de deux couleurs ou index $\ge 16$
+    (\code{NotCompliant}, \enquote{\texttt{cellule ($x$, $y$) :
+    partiellement transparente}}, \enquote{\texttt{\dots{} : plus de 2
+    couleurs}}, \enquote{\texttt{\dots{} : index $v$ ≥ 16}}) ;
+  \item le décodeur inverse \code{decode\_frame\_attr(bytes: \&[u8], width:
+    u32, height: u32) -> Result<Vec<Option<u32>{}>, FormatError>} renvoie
+    \code{None} pour les points d'une cellule de masque \hex{FF}, sinon la
+    couleur 0--15 désignée par le bit de motif ; \code{Corrupt}
+    (\enquote{\texttt{$N$ octets au lieu de $M$ ($w$×$h$, cellules de 8
+    points)}}) pour une largeur non multiple de~8 ou une longueur
+    incohérente.
+\end{itemize}
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/fig-ep-attr-lpt.tex}}
+  \caption[LPT et mémoire de l'Enterprise en ATTRIBUTE]{Enterprise, mode
+    ATTRIBUTE : 256~entrées de LPT d'une ligne construites par le programme
+    d'exemple (\code{ep\_example\_com}, boucle \code{.lpt\_attr}), détail
+    d'une entrée, mémoire vue par Nick (motifs en \hex{\&0000}, attributs en
+    \hex{\&2800}, LPT en \hex{\&5000}) et format \code{ep-linear} d'une
+    cellule, avec le vecteur de \code{attribute\_reference\_vectors}
+    (\fichier{native/enterprise.rs}).}
+  \label{fig:ep-attr-lpt}
+\end{figure}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Vecteurs du mode ATTRIBUTE (\code{attribute\_reference\_vectors},
+    \fichier{native/enterprise.rs} ; codes de test $7i$ pour l'index~$i$).}
+  \label{tab:vec-ep-attr}
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{6.4cm}@{}}
+    \toprule
+    Entrée (24×1 ou 8×1) & Sortie attendue \\
+    \midrule
+    points 3, 3, 9, 3, 9, 9, 3, 3 ; 8~points effacés ; 8~points de couleur~6 & \hex{00 39 2C FF 00 00 00 66 00} ; relu à l'identique par \code{decode\_frame\_attr} \\
+    points 1, 12, 1, 5, 5, 12, 1, 1, l'index~12 ayant le code de l'index~1 & \hex{00 15 18} (12 fusionné avec~1) \\
+    cellule dont le point~3 est effacé & \code{Err} (partiellement transparente) \\
+    points 1, 2, 3, 1, 1, 1, 1, 1 & \code{Err} (plus de 2 couleurs) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\noindent Lecture : fond~3 (premier point), avant-plan~9 aux points 2, 4
+et~5, d'où l'attribut \hex{39} et le motif \texttt{0010 1100} = \hex{2C} ;
+la cellule unie de couleur~6 donne \hex{66} et un motif nul ; dans le
+second cas, l'index~12 devient l'index~1, la cellule n'a que deux
+couleurs (1 et~5) et les points 3 et~4 forment le motif \texttt{0001 1000}
+= \hex{18}.
+
+\paragraph{Disposition en mémoire.} En PIXEL, image de 256~lignes de
+80~octets aux adresses Nick \hex{\&0000--\&4FFF} : l'octet qui contient
+le pixel $(x, y)$ est à l'adresse Nick $y \times 80 + x /
+\mathit{pixels\_par\_octet}$. En LPIXEL, 256~lignes de 40~octets en
+\hex{\&0000--\&27FF}, adresse $y \times 40 + x /
+\mathit{pixels\_par\_octet}$. En ATTRIBUTE, motifs de 256~lignes de
+40~octets en \hex{\&0000--\&27FF} (adresse $y \times 40 + x / 8$) et
+attributs dans le même ordre en \hex{\&2800--\&4FFF} : l'attribut d'une
+cellule est à $\hex{\&2800}$ de son motif (constante \code{EP\_ATTR\_OFS}
+de \code{ep\_draw\_attr} ; figure~\ref{fig:ep-attr-lpt}). Les lignes d'un
+sprite ne sont pas contiguës à l'écran : la routine ajoute 80 ou~40 à
+l'adresse après chaque ligne. Le positionnement horizontal se fait à
+l'octet près (8, 4, 2 ou 1~pixel(s) selon le mode), à la cellule de
+8~points en ATTRIBUTE.
 
 \begin{table}[htbp]
   \centering
@@ -2322,16 +2412,32 @@ pixel au dessin (octet attendu \code{nick\_byte\_of\_rgba} en
 \code{ColorContext::codes} ; le manifeste contient \enquote{\texttt{FIXBIAS
 (port \&80) = 0}} en 16~couleurs et seulement là ; enfin
 \code{status\_for("enterprise", "sw-pixel16")} de \code{ep-asm} vaut
-\code{EmulatorVerified}.
+\code{EmulatorVerified}. Depuis le 25~novembre 2026, ce test parcourt
+aussi les quatre modes LPIXEL (huit modes) et vérifie que \code{ep-asm}
+\emph{accepte} \code{enterprise/sw-attr}. Le test
+\code{enterprise\_attribute\_roundtrip} (\fichier{export.rs}) dessine
+dans un projet \code{sw-attr} deux couleurs par cellule (couleur
+$c \bmod 16$ ou $(c + 5) \bmod 16$ avec $c = x / 8 + y$) et efface une
+cellule sur trois ; le projet doit être conforme, la première frame du
+\code{.eps} produit par \code{ep-linear} est relue par
+\code{decode\_frame\_attr} et comparée point à point \emph{par code de
+couleur} (les index 0 et~8, noirs dans la palette par défaut, sont
+interchangeables) ; enfin, un point effacé dans une cellule opaque fait
+échouer l'export.
 
 \paragraph{Fichiers produits.} La fonction privée \code{ep\_data(ctx)},
 commune aux deux exporteurs, renvoie une structure privée \code{EpData}
-(sortie, premier sprite, nom du \code{.pal}, FIXBIAS, bits de couleur de
-l'octet de mode). Elle écrit pour chaque sprite
+(sortie, premier sprite, nom du \code{.pal}, FIXBIAS et, depuis le
+25~novembre 2026, \code{layout: NickLayout} à la place des seuls bits de
+couleur de l'octet de mode). Elle choisit l'encodeur d'après
+\code{layout.display} : \code{encode\_frame\_attr} avec les
+\code{ColorContext::codes} de chaque sprite en ATTRIBUTE,
+\code{encode\_frame} sinon ; la largeur du premier sprite est comptée en
+octets, ou en cellules en ATTRIBUTE. Elle écrit pour chaque sprite
 \code{base\_<sprite>.eps} (toutes les frames à la suite, \code{records}
 renseigné), puis \code{base.pal} : \code{lpt\_palette} des
 \code{ColorContext::codes} du premier sprite, \emph{toujours} 8~octets,
-nuls en 256~couleurs (mode sans palette). FIXBIAS vaut, en 16~couleurs,
+nuls en 256~couleurs (mode sans palette). FIXBIAS vaut, en 16~couleurs et en ATTRIBUTE,
 \code{profiles::enterprise::fixbias} des codes du premier sprite (0 à
 défaut, cas d'une palette de 8~entrées au plus), et 0 dans les autres
 modes. Le manifeste commence par la géométrie de la RAM vidéo et l'octet
@@ -2346,8 +2452,29 @@ RAM vidéo (adresses Nick) : image de 256 lignes de 80 octets en &0000 ; adresse
 balle_balle.eps : 16×16 pixels, 8 octet(s) par ligne, masqué (masque, donnée), 256 octets par frame
   frame #0   balle/défaut/0                   décalage      0 (0x0000), 256 octets
 Palette (premier sprite) : balle.pal, 8 octets de couleur Nick COL0–COL7 de l'entrée de LPT ; FIXBIAS (port &80) = 0 pour les couleurs 8 à 15.
-ep_draw.asm : routines ep_draw_masked et ep_scr_addr.
+ep_draw.asm : routines ep_draw_masked, ep_scr_addr et ep_scr_addr40.
 exemple.asm → exemple.com (EXOS type 5) : première frame en ligne 100, octet 20 ; fond à l'octet 0.
+\end{lstlisting}
+
+\noindent (L'avant-dernière ligne est celle du code courant, relevée le
+25~novembre 2026 sur un projet neuf en \code{sw-pixel16} : la routine
+\code{ep\_scr\_addr40} s'y est ajoutée.) En LPIXEL, la première ligne
+devient, pour \code{sw-lpixel2}, \enquote{\texttt{\dots{} image de 256
+lignes de 40 octets en \&0000 ; adresse = y × 40 + x / 8 ; mode LPIXEL,
+octet de mode \&1E.}} En ATTRIBUTE, le manifeste réel d'un projet neuf
+(\code{sprite-cli new -{}-machine enterprise -{}-mode sw-attr}, puis
+\code{export -{}-format ep-asm}) contient :
+
+\begin{lstlisting}[language={},caption={[Manifeste \code{ep-asm} en
+  ATTRIBUTE]Section \enquote{Contenu} du manifeste d'un export
+  \code{ep-asm} en ATTRIBUTE (sortie réelle de \code{sprite-cli}, 25~novembre
+  2026).},label={lst:manifest-ep-attr}]
+RAM vidéo (adresses Nick) : motifs en &0000 (256 lignes de 40 octets, adresse = y × 40 + x / 8), attributs en &2800 dans le même ordre ; mode ATTRIBUTE, octet de mode &14, une entrée de LPT par ligne (LD1 = &2800 + 40 y, LD2 = 40 y).
+Essai_sprite1.eps : 16×16 points, 2 cellule(s) de 8 points par ligne, (masque, attribut, motif) par cellule, 96 octets par frame
+  frame #0   sprite1/défaut/0                 décalage      0 (0x0000), 96 octets
+Palette (premier sprite) : Essai.pal, 8 octets de couleur Nick COL0–COL7 de l'entrée de LPT ; FIXBIAS (port &80) = 0 pour les couleurs 8 à 15.
+ep_draw.asm : routines ep_draw_attr, ep_scr_addr40 (et ep_draw_masked, ep_scr_addr).
+exemple.asm → exemple.com (EXOS type 5) : première frame en ligne 100, cellule 20 ; fond à l'octet 0.
 \end{lstlisting}
 
 \noindent En 2 et 4~couleurs, la ligne de palette s'arrête après
@@ -2359,8 +2486,16 @@ réelles sont : \code{.eps} de 128~octets en 2~couleurs (32×16) et en
 256~couleurs (8×16) ; \code{.pal} de 8~octets dans les quatre modes,
 \hex{00 FF 00 00 00 00 00 00} en 2~couleurs, \hex{00 FF 49 92 00 00 00 00}
 en 4~couleurs, \hex{00 FF 49 92 24 DB B6 6D} en 16~couleurs et
-\hex{00}~×~8 en 256~couleurs. \code{ep-asm} ajoute en tête
-\fichier{ep\_draw.asm} (constante \code{EP\_DRAW\_MASKED}, 1\,627~octets),
+\hex{00}~×~8 en 256~couleurs. Au 25~novembre 2026, un projet neuf donne
+en LPIXEL des \code{.eps} de 64~octets en 2~couleurs (16×16) et de
+128~octets en 4, 16 et 256~couleurs (16×16, 8×16, 4×16), et en ATTRIBUTE
+un \code{.eps} de 96~octets (16×16, deux cellules par ligne) ; les
+\code{.pal} sont ceux des modes PIXEL de même profondeur, et celui
+d'ATTRIBUTE vaut \hex{00 FF 49 92 24 DB B6 6D}. \code{ep-asm} ajoute en tête
+\fichier{ep\_draw.asm} (constante \code{EP\_DRAW\_MASKED}, 2\,235~octets
+depuis l'ajout d'\code{ep\_scr\_addr40}, 1\,627 auparavant ; en
+ATTRIBUTE, \code{EP\_DRAW\_MASKED} suivi d'une ligne vide et de
+\code{EP\_DRAW\_ATTR}, 3\,576~octets),
 puis \fichier{exemple.asm} (section~\ref{sec:asm-enterprise}) si la
 première frame du premier sprite tient dans la page~0 ; sinon le manifeste
 le dit (\enquote{\texttt{Pas de programme d'exemple : la première frame
@@ -2857,7 +2992,8 @@ l'utilisateur reçoit est exactement ce qui a été vérifié.
     \code{MSX2\_BMP\_DRAW: \&str} & \code{msx2\_bmp\_draw}, \code{msx2\_vram\_addr} (Z80, sjasmplus) & \code{msx2-bitmap-asm} \\
     \code{msx2\_bmp\_example\_rom(e: \&Msx2BmpExample<'\_>) -> String} & cartouche \code{.rom} 16~Ko des modes bitmap (\code{OUTPUT}) & \code{msx2-bitmap-asm} \\
     \code{MSX2\_BMP\_ROM\_FRAME\_MAX: usize} & 15\,900 (octets de frame, masque compris) & \code{msx2-bitmap-asm} \\
-    \code{EP\_DRAW\_MASKED: \&str} & \code{ep\_draw\_masked}, \code{ep\_scr\_addr} (Z80, sjasmplus) & \code{ep-asm} \\
+    \code{EP\_DRAW\_MASKED: \&str} & \code{ep\_draw\_masked}, \code{ep\_scr\_addr}, \code{ep\_scr\_addr40} (Z80, sjasmplus) & \code{ep-asm} \\
+    \code{EP\_DRAW\_ATTR: \&str} & \code{ep\_draw\_attr} et \code{EP\_ATTR\_OFS EQU 0x2800} (Z80, sjasmplus ; à assembler avec \code{EP\_DRAW\_MASKED}) & \code{ep-asm} (ATTRIBUTE) \\
     \code{ep\_example\_com(e: \&EpExample<'\_>) -> String} & application EXOS de type~5 \code{.com} chargée en \hex{\&0100} (\code{OUTPUT}) & \code{ep-asm} \\
     \code{EP\_COM\_FRAME\_MAX: usize} & 15\,500 (octets de frame, masque compris) & \code{ep-asm} \\
     \code{dai\_draw\_routine(bytes\_per\_line: u32, top: u32) -> String} & \code{dai\_draw\_masked}, \code{dai\_scr\_addr} (Intel 8080, sjasmplus \code{-{}-i8080}), constantes \code{DAI\_OCTETS\_LIGNE} et \code{DAI\_HAUT} du mode & \code{dai-asm} \\
@@ -2900,11 +3036,16 @@ nombre d'entrées, \code{None} en SCREEN~8, \code{rom}, \code{r0: u8},
 (0 = 256), \code{height: u8}, \code{positions: \&[(u8, u8)]} en (ligne,
 colonne d'octet) ; \code{\#[derive(Debug, Clone)]}) ; \code{EpExample}
 (\code{data} : fichier \code{.eps}, \code{palette} : fichier \code{.pal}
-de 8~octets, \code{com} : nom du programme produit, \code{colour\_mode:
-u8} (0 = 2, 1 = 4, 2 = 16, 3 = 256~couleurs), \code{fixbias: u8}
-(0--31), \code{fill: u8}, \code{width\_bytes: u8}, \code{height: u8},
-\code{positions: \&[(u8, u8)]} en (ligne, colonne d'octet) ;
-\code{\#[derive(Debug, Clone)]}) ; \code{DaiExample} (\code{data} :
+de 8~octets, \code{com} : nom du programme produit, \code{layout:
+NickLayout} (mode d'affichage, octets par ligne, bits de couleur de
+l'octet de mode ; ce champ remplace depuis le 25~novembre 2026 l'ancien
+\code{colour\_mode: u8}, section~\ref{sec:api-enterprise}),
+\code{fixbias: u8} (0--31), \code{fill: u8} (remplissage de toute
+l'image, motifs et attributs), \code{width\_bytes: u8} (en cellules en
+ATTRIBUTE), \code{height: u8}, \code{positions: \&[(u8, u8)]} en (ligne,
+colonne d'octet ou de cellule) ; \code{\#[derive(Debug, Clone)]} ;
+méthode \code{frame\_len(\&self) -> u32}, octets d'une frame : 2 par
+octet en PIXEL et LPIXEL, 3 par cellule en ATTRIBUTE) ; \code{DaiExample} (\code{data} :
 fichier \code{.dai}, \code{bin} : nom du binaire produit,
 \code{line\_fields: u32} (44, 22, 11), \code{lines: u32} (260, 130, 65),
 \code{mode\_byte: u8}, \code{registers: [u8; 4]} (numéros de couleur des
@@ -4094,36 +4235,152 @@ l'explique dans le manifeste. Pour un projet neuf, la ROM produite fait
 16\,384~octets dans les quatre modes (assemblage dans le répertoire de
 travail de la rédaction, \enquote{\texttt{Errors: 0, warnings: 0}}).
 
-\subsection{Enterprise : \code{ep\_draw\_masked} et application EXOS \code{ep\_example\_com} (jalon~5)}
+\subsection{Enterprise : \code{ep\_draw\_masked}, \code{ep\_draw\_attr} et application EXOS \code{ep\_example\_com} (jalon~5)}
 \label{sec:asm-enterprise}
 
-Exporteur \code{ep-asm} (ADR-034). La constante \code{EP\_DRAW\_MASKED}
-contient le source sjasmplus \cite{sjasmplus} de deux sous-programmes,
-recopié tel quel dans \fichier{ep\_draw.asm}. Contrairement au V9938, la
-RAM vidéo de l'Enterprise est de la RAM ordinaire que le Z80 adresse
-directement dès qu'un de ses segments est placé dans une page : la routine
-lit, masque et réécrit chaque octet en place, comme celle du CPC.
+Exporteur \code{ep-asm} (ADR-034, ADR-039). La constante
+\code{EP\_DRAW\_MASKED} contient le source sjasmplus \cite{sjasmplus} de
+trois sous-programmes (\code{ep\_draw\_masked}, \code{ep\_scr\_addr} et,
+depuis le 25~novembre 2026, \code{ep\_scr\_addr40}), recopié tel quel dans
+\fichier{ep\_draw.asm} ; en ATTRIBUTE, \fichier{ep\_draw.asm} contient en
+plus, après une ligne vide, la constante \code{EP\_DRAW\_ATTR}
+(\code{ep\_draw\_attr}). Contrairement au V9938, la RAM vidéo de
+l'Enterprise est de la RAM ordinaire que le Z80 adresse directement dès
+qu'un de ses segments est placé dans une page : les routines lisent,
+masquent et réécrivent chaque octet en place, comme celle du CPC.
 
 \begin{table}[htbp]
   \centering
-  \caption{Contrat de \code{ep\_draw\_masked} et \code{ep\_scr\_addr}
-    (\code{EP\_DRAW\_MASKED}, \fichier{asm.rs}).}
+  \caption{Contrat de \code{ep\_draw\_masked}, \code{ep\_scr\_addr} et
+    \code{ep\_scr\_addr40} (\code{EP\_DRAW\_MASKED}, \fichier{asm.rs}).}
   \label{tab:asm-ep}
   \small
   \begin{tabularx}{\linewidth}{@{}lX@{}}
     \toprule
     Élément & Valeur \\
     \midrule
-    CPU, assembleur & Z80 ; sjasmplus (syntaxe standard, étiquettes locales \code{.ligne}, \code{.octet}, \code{.sans\_retenue}) ; Enterprise (Nick, mode PIXEL) \\
+    CPU, assembleur & Z80 ; sjasmplus (syntaxe standard, étiquettes locales \code{.ligne}, \code{.octet}, \code{.sans\_retenue}) ; Enterprise (Nick, modes PIXEL et LPIXEL) \\
     \code{ep\_scr\_addr} & \code{D} = ligne (0--255), \code{E} = colonne d'octet (0--79) → \code{HL} = $\hex{\&4000} + 80 \times D + E$, calculé par décalages ($16 D + 64 D$) ; adresse Z80 de l'octet quand les segments vidéo \hex{\&FC} et \hex{\&FD} sont en pages~1 et~2 (ports \hex{\&B1}, \hex{\&B2}) et que l'image commence à l'adresse Nick~0 ; \code{BC} sauvegardé ; détruit \code{AF} \\
-    Entrées de \code{ep\_draw\_masked} & \code{IX} = données d'une frame \code{ep-linear} (masque, donnée, \dots) ; \code{B} = hauteur en lignes ; \code{C} = largeur en octets ; \code{HL} = adresse Z80 du coin supérieur gauche (\code{ep\_scr\_addr}) ; \code{DE} = octets par ligne (80) \\
+    \code{ep\_scr\_addr40} & de même pour une ligne de 40~octets (LPIXEL, motifs d'ATTRIBUTE) : \code{E} = 0--39, \code{HL} = $\hex{\&4000} + 40 \times D + E$ ($8 D + 32 D$) ; \code{BC} sauvegardé ; détruit \code{AF} \\
+    Entrées de \code{ep\_draw\_masked} & \code{IX} = données d'une frame \code{ep-linear} (masque, donnée, \dots) ; \code{B} = hauteur en lignes ; \code{C} = largeur en octets ; \code{HL} = adresse Z80 du coin supérieur gauche (\code{ep\_scr\_addr} ou \code{ep\_scr\_addr40}) ; \code{DE} = octets par ligne (80 en PIXEL, 40 en LPIXEL) \\
     Algorithme & pour chaque ligne : pour chaque octet, \code{A = ((HL) AND (IX+0)) OR (IX+1)}, écrit en \code{(HL)}, \code{HL} avancé de~1, \code{IX} de~2 ; puis \code{HL} de début de ligne $+$ \code{DE} \\
     Registres & détruit \code{AF}, \code{BC}, \code{HL}, \code{IX} ; conserve \code{DE} ; pile : 4~octets \\
-    Prérequis & segments vidéo en pages~1 et~2 ; écran PIXEL de 80~octets par ligne déjà décrit par la LPT \\
+    Prérequis & segments vidéo en pages~1 et~2 ; écran PIXEL de 80~octets ou LPIXEL de 40~octets par ligne déjà décrit par la LPT \\
     Positionnement & à l'octet près en $x$ (8, 4, 2 ou 1~pixel(s) selon le mode), à la ligne près en $y$ ; aucun découpage aux bords de l'écran \\
     \bottomrule
   \end{tabularx}
 \end{table}
+
+La routine \code{ep\_draw\_masked} était déjà paramétrée par \code{DE}
+(octets par ligne) : LPIXEL n'a demandé que la variante d'adresse
+\code{ep\_scr\_addr40} (ADR-039), dont voici le source exact. Elle suit
+\code{ep\_scr\_addr} dans \code{EP\_DRAW\_MASKED} ; son étiquette locale
+\code{.sans\_retenue} est distincte de celle d'\code{ep\_scr\_addr},
+puisque sjasmplus rattache une étiquette locale à la dernière étiquette
+globale.
+
+\begin{lstlisting}[language={},caption={[\code{ep\_scr\_addr40}]Sous-programme
+  \code{ep\_scr\_addr40} (extrait copié de la constante
+  \code{EP\_DRAW\_MASKED}, \fichier{crates/sprite-formats/src/asm.rs}).},label={lst:ep-scr-addr40}]
+; ep_scr_addr40 : D = ligne 0-255, E = colonne d'octet 0-39 -> HL = &4000 + 40D + E
+;   (lignes de 40 octets : LPIXEL, motifs d'ATTRIBUTE). Détruit AF.
+ep_scr_addr40:
+        push bc
+        ld h, 0
+        ld l, d
+        add hl, hl
+        add hl, hl
+        add hl, hl              ; 8 D
+        ld b, h
+        ld c, l
+        add hl, hl
+        add hl, hl              ; 32 D
+        add hl, bc              ; 40 D
+        ld a, l
+        add a, e
+        ld l, a
+        jr nc, .sans_retenue
+        inc h
+.sans_retenue:
+        ld a, h
+        add a, 0x40
+        ld h, a
+        pop bc
+        ret
+\end{lstlisting}
+
+\paragraph{Routine ATTRIBUTE.} \code{EP\_DRAW\_ATTR} affiche une frame au
+format \code{ep-linear} ATTRIBUTE (masque, attribut, motif par cellule,
+section~\ref{sec:exp-enterprise}). Elle traite les deux octets de chaque
+cellule avec le même masque : \hex{\&00} remplace motif et attribut,
+\hex{\&FF} (données nulles) laisse l'écran intact. L'attribut d'une cellule
+se trouve à \code{EP\_ATTR\_OFS} = \hex{\&2800} de son motif : 256~lignes de
+40~octets de motifs, puis les attributs dans le même ordre
+(figure~\ref{fig:ep-attr-lpt}) ; cette disposition est fixée par la
+constante et par la LPT du programme d'exemple (ADR-039).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Contrat de \code{ep\_draw\_attr} (\code{EP\_DRAW\_ATTR},
+    \fichier{asm.rs}).}
+  \label{tab:asm-ep-attr}
+  \small
+  \begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    Élément & Valeur \\
+    \midrule
+    CPU, assembleur & Z80 ; sjasmplus (étiquettes locales \code{.ligne}, \code{.cellule}) ; Enterprise (Nick, mode ATTRIBUTE) ; à assembler avec \code{EP\_DRAW\_MASKED}, qui fournit \code{ep\_scr\_addr40} \\
+    Entrées & \code{IX} = données d'une frame (3~octets par cellule) ; \code{B} = hauteur en lignes ; \code{C} = largeur en cellules ; \code{HL} = adresse Z80 du \emph{motif} de la cellule en haut à gauche (\code{ep\_scr\_addr40}) \\
+    Algorithme & pour chaque cellule : \code{(HL) = ((HL) AND (IX+0)) OR (IX+2)} (motif), puis $\code{HL} \mathrel{+}= \hex{\&2800}$ et \code{(HL) = ((HL) AND (IX+0)) OR (IX+1)} (attribut), puis $\code{HL} \mathrel{+}= -\hex{\&2800} + 1$ et \code{IX} $\mathrel{+}= 3$ ; en fin de ligne, \code{HL} de début de ligne $+ 40$ \\
+    Registres & détruit \code{AF}, \code{BC}, \code{DE}, \code{HL}, \code{IX} ; pile : 4~octets \\
+    Prérequis & segments vidéo en pages~1 et~2 ; motifs en Nick \hex{\&0000}, attributs en \hex{\&2800}, une entrée de LPT par ligne \\
+    Positionnement & à la cellule près en $x$ (8~points), à la ligne près en $y$ ; aucun découpage \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{lstlisting}[language={},caption={[\code{ep\_draw\_attr}]Routine
+  \code{ep\_draw\_attr} (constante \code{EP\_DRAW\_ATTR}, copiée de
+  \fichier{crates/sprite-formats/src/asm.rs}).},label={lst:ep-draw-attr}]
+; ---------------------------------------------------------------------------
+; ep_draw_attr : sprite au format ep-linear ATTRIBUTE (masque, attribut, motif
+;   par cellule de 8 points), Enterprise (Nick, mode ATTRIBUTE).
+;   CPU Z80, assembleur sjasmplus. Nécessite ep_scr_addr40 (ep_draw_masked).
+;   Entrée : IX = données   B = hauteur (lignes)   C = largeur en cellules
+;            HL = adresse Z80 du motif du coin supérieur gauche
+;   Motifs : 40 octets par ligne ; attributs à HL + EP_ATTR_OFS.
+;   Détruit : AF, BC, DE, HL, IX.
+; ---------------------------------------------------------------------------
+EP_ATTR_OFS EQU 0x2800
+ep_draw_attr:
+.ligne:
+        push bc
+        push hl
+        ld b, c
+.cellule:
+        ld a, (hl)
+        and (ix+0)              ; masque : &FF = cellule transparente
+        or (ix+2)               ; motif
+        ld (hl), a
+        ld de, EP_ATTR_OFS
+        add hl, de
+        ld a, (hl)
+        and (ix+0)
+        or (ix+1)               ; attribut : fond (7-4), avant-plan (3-0)
+        ld (hl), a
+        ld de, -EP_ATTR_OFS + 1
+        add hl, de              ; motif de la cellule suivante
+        inc ix
+        inc ix
+        inc ix
+        djnz .cellule
+        pop hl
+        ld de, 40
+        add hl, de              ; ligne suivante
+        pop bc
+        djnz .ligne
+        ret
+\end{lstlisting}
 
 \paragraph{Application EXOS.} \code{ep\_example\_com(e: \&EpExample<'\_>)
 -> String} produit le source d'une application EXOS de \textbf{type~5}
@@ -4131,13 +4388,20 @@ lit, masque et réécrit chaque octet en place, comme celle du CPC.
 une cassette ou une disquette et lance en \hex{\&0100}
 (tableau~\ref{tab:asm-ep-com}). L'exporteur l'appelle avec \code{com} =
 \fichier{exemple.com}, le \code{.eps} et le \code{.pal} d'\code{ep-linear},
-les bits de couleur de l'octet de mode (0 à~3), FIXBIAS, \code{fill} =
-\hex{\&00}, la largeur en octets et la hauteur du premier sprite, et une
-seule position, ligne~100, octet~20 ; \crate{sprite-verify} appelle le
-même générateur avec \code{fill} = \hex{\&5A}, FIXBIAS~9 en 16~couleurs et
+la géométrie \code{layout} du mode (\code{NickLayout}), FIXBIAS,
+\code{fill} = \hex{\&00}, la largeur en octets (en cellules en ATTRIBUTE)
+et la hauteur du premier sprite, et une seule position, ligne~100,
+octet ou cellule~20 ; \crate{sprite-verify} appelle le même générateur
+avec \code{fill} = \hex{\&5A}, FIXBIAS~9 en 16~couleurs et en ATTRIBUTE et
 deux positions (section~\ref{sec:verif-enterprise}). Le programme coupe
 EXOS et installe sa propre LPT : c'est la seule façon de maîtriser FIXBIAS
-et la bordure, qu'EXOS réécrit à chaque interruption vidéo (ADR-034).
+et la bordure, qu'EXOS réécrit à chaque interruption vidéo (ADR-034). Le
+générateur choisit d'après \code{layout} la routine d'adresse et la
+routine d'affichage : \code{ep\_scr\_addr} et \code{ep\_draw\_masked} en
+PIXEL, \code{ep\_scr\_addr40} et \code{ep\_draw\_masked} (\code{DE} = 40)
+en LPIXEL, \code{ep\_scr\_addr40} et \code{ep\_draw\_attr} (sans
+\code{ld de}) en ATTRIBUTE ; l'en-tête du source nomme le mode
+(\enquote{\texttt{Programme Enterprise (Nick, mode ATTRIBUTE) \dots}}).
 
 \begin{table}[htbp]
   \centering
@@ -4152,23 +4416,23 @@ et la bordure, qu'EXOS réécrit à chaque interruption vidéo (ADR-034).
     CPU, assembleur, machine & Z80 ; sjasmplus 1.21 (\code{OUTPUT "<com>"}, \code{ORG 0x00F0}) ; Enterprise~128 (la page~0 ne doit pas être un segment vidéo) \\
     En-tête EXOS & 16~octets en \hex{\&00F0} : \hex{00 05} (type~5), longueur du code (\code{dw fin\_programme - start}, petit-boutiste), 12~octets nuls ; le code commence en \hex{\&0100} (\code{start}) \\
     Initialisation & \code{di} ; \code{SP} = \hex{\&3FF0} ; \hex{\&00} sur le port \hex{\&B4} (interruptions de Dave coupées) ; segment \hex{\&FC} en page~1 (port \hex{\&B1}), \hex{\&FD} en page~2 (\hex{\&B2}) : l'adresse Nick $N$ est à l'adresse Z80 $\hex{\&4000} + N$ \\
-    Fond & \code{LDIR} de \code{fill} sur les 20\,480~octets \hex{\&4000--\&8FFF} (image Nick \hex{\&0000--\&4FFF}, 80~octets × 256~lignes) \\
-    LPT & copie des 128~octets de \code{lpt} en \hex{\&9000} (adresse Nick \hex{\&5000}) \\
+    Fond & \code{LDIR} de \code{fill} sur les 20\,480~octets \hex{\&4000--\&8FFF} (adresses Nick \hex{\&0000--\&4FFF} : image PIXEL, image LPIXEL suivie de 10\,240~octets inutilisés, ou motifs et attributs d'ATTRIBUTE, tous deux remplis du même octet) \\
+    LPT & copie de \code{lpt} (\code{lpt\_fin - lpt} : 128~octets, 8~blocs, en PIXEL et LPIXEL ; 112 en ATTRIBUTE) en \hex{\&9000} (adresse Nick \hex{\&5000}) ; en ATTRIBUTE, construction des 256~entrées de l'image en \hex{\&9050} (boucle \code{.lpt\_attr}, listing~\ref{lst:ep-lpt-attr}) puis recopie des deux blocs du bas (\code{lpt\_bas}) en \hex{\&A050} \\
     Registres de Nick & \code{fixbias AND \&1F} sur le port \hex{\&80} (FIXBIAS) ; \hex{\&00} sur \hex{\&81} (bordure noire) ; \hex{\&00} sur \hex{\&82} (LPL, bits A4--A11 de \hex{\&5000}) ; \hex{\&05}, \hex{\&45}, \hex{\&C5} sur \hex{\&83} (LPH = bits A12--A15, puis bits~6 et~7 : rechargement forcé de la LPT) \\
-    Affichage & pour chaque position (ligne, octet) : \code{D}, \code{E}, \code{call ep\_scr\_addr}, \code{DE} = 80, \code{IX} = \code{sprite}, \code{B} = hauteur, \code{C} = largeur, \code{call ep\_draw\_masked} (21~octets par position) \\
+    Affichage & pour chaque position (ligne, octet ou cellule) : \code{D}, \code{E}, \code{call} de la routine d'adresse, \code{DE} = 80 ou~40 (sauf en ATTRIBUTE), \code{IX} = \code{sprite}, \code{B} = hauteur, \code{C} = largeur, \code{call} de la routine d'affichage (21~octets par position, 18 en ATTRIBUTE) \\
     Fin & boucle \code{.fin: di ; halt ; jr .fin} : Nick continue d'afficher ; le programme ne rend pas la main à EXOS \\
-    Données & \code{lpt} (8~blocs), les deux routines, puis \code{sprite: INCBIN "<data>", 0, 2 × largeur × hauteur} : seule la première frame est incluse ; \code{ASSERT \$ <= 0x3F00} (tout tient dans la page~0, sous la pile) \\
+    Données & \code{lpt}, en ATTRIBUTE \code{palette: INCBIN "<palette>", 0, 8} (COL0--COL7 recopiés dans chaque entrée), les routines, puis \code{sprite: INCBIN "<data>", 0, frame\_len()} : seule la première frame est incluse ; \code{ASSERT \$ <= 0x3F00} (tout tient dans la page~0, sous la pile) \\
     \bottomrule
   \end{tabularx}
 \end{table}
 
-\paragraph{LPT.} La table \code{lpt} contient huit blocs de 16~octets :
+\paragraph{LPT.} La table \code{lpt} est faite de blocs de 16~octets :
 SC ($256 -$ nombre de lignes), MB (octet de mode : bit~7 VINT, bits~6--5
 couleurs, bit~4 VRES, bits~3--1 mode, bit~0 RELOAD), LM et RM (marges,
 bits~0--5 ; bits hauts à~0, section~\ref{sec:mat-enterprise}), LD1 et LD2
 (adresses de données, poids faible d'abord), COL0--COL7 \cite{ep-nick-guide}.
 Ses 312~lignes se répartissent ainsi (valeurs exactes du générateur ;
-$c$ = \code{colour\_mode}) :
+MB de l'image = \code{e.layout.mode\_byte()}) :
 
 \begin{table}[htbp]
   \centering
@@ -4185,35 +4449,120 @@ $c$ = \code{colour\_mode}) :
     3 & \hex{FF} (1) & \hex{00} & \hex{3F} & \hex{20} & idem \\
     4 & \hex{ED} (19) & \hex{02} & \hex{06} & \hex{3F} & lignes hors image (mode PIXEL) \\
     5 & \hex{FD} (3) & \hex{02} & \hex{3F} & \hex{3F} & idem, sans fenêtre \\
-    6 & \hex{00} (256) & $c \ll 5 \mid \hex{12}$ & \hex{0B} (11) & \hex{33} (51) & image : PIXEL, VRES, LD1 = LD2 = \hex{0000}, COL0--COL7 = les 8~octets du \code{.pal} (\code{INCBIN}) \\
-    7 & \hex{ED} (19) & \hex{02} & \hex{3F} & \hex{3F} & lignes hors image, sans fenêtre \\
-    8 & \hex{F7} (9) & \hex{03} & \hex{3F} & \hex{3F} & idem, bit RELOAD : retour au premier bloc \\
+    6 & \hex{00} (256) & \hex{12}, \hex{32}, \hex{52}, \hex{72} ; \hex{1E}, \hex{3E}, \hex{5E}, \hex{7E} & \hex{0B} (11) & \hex{33} (51) & PIXEL ou LPIXEL : image, VRES, LD1 = LD2 = \hex{0000}, COL0--COL7 = les 8~octets du \code{.pal} (\code{INCBIN}) \\
+    6 à 261 & \hex{FF} (1) chacun & \hex{14} & \hex{0B} & \hex{33} & ATTRIBUTE : 256~entrées d'une ligne construites au démarrage, entrée $y$ : LD1 = $\hex{\&2800} + 40y$ (attributs), LD2 = $40y$ (motifs), COL0--COL7 = \code{palette} \\
+    suivant & \hex{ED} (19) & \hex{02} & \hex{3F} & \hex{3F} & lignes hors image, sans fenêtre \\
+    dernier & \hex{F7} (9) & \hex{03} & \hex{3F} & \hex{3F} & idem, bit RELOAD : retour au premier bloc \\
     \bottomrule
   \end{tabularx}
 \end{table}
 
-\noindent Total : $3 + 2 + 1 + 19 + 3 + 256 + 19 + 9 = 312$~lignes. Les
-octets autres que SC, MB, LM, RM et la palette du bloc~6 sont nuls. MAME
-ne traite que 280~lignes et remplace le bloc RELOAD par le premier bloc ;
-cette LPT y est stable aux lignes 24 à~279, où se trouve l'image
-(\fichier{verification.md}, désaccords consignés).
+\noindent Total : $3 + 2 + 1 + 19 + 3 + 256 + 19 + 9 = 312$~lignes, en
+8~blocs (128~octets, Nick \hex{\&5000--\&507F}) en PIXEL et LPIXEL, en
+263~blocs (4\,208~octets, \hex{\&5000--\&606F}) en ATTRIBUTE. Les octets
+autres que SC, MB, LM, RM, LD1, LD2 et la palette des blocs de l'image sont
+nuls. MAME ne traite que 280~lignes et remplace le bloc RELOAD par le
+premier bloc ; cette LPT y est stable aux lignes 24 à~279, où se trouve
+l'image (\fichier{verification.md}, désaccords consignés). En ATTRIBUTE,
+une entrée par ligne rend les cellules 8×1 indépendantes du rechargement
+de LD1 par MAME et de l'effet de VRES sur le matériel
+(section~\ref{sec:mat-enterprise}). Le programme écrit d'abord tout
+\code{lpt} en \hex{\&9000}, si bien que les deux blocs du bas y passent
+provisoirement en position~6 et~7 avant d'être écrasés par la boucle puis
+recopiés après les 256~entrées. Boucle de construction, telle qu'elle
+apparaît dans l'\fichier{exemple.asm} produit (le générateur y substitue
+\code{0x14} à \code{0x\{mb:02X\}}) :
 
-\paragraph{Taille.} Assemblé avec \code{sjasmplus -{}-sym} pour un projet
-neuf en 16~couleurs (position unique de l'exporteur, sprite 16×16), le
-programme place \code{start} en \hex{0x0100}, \code{lpt} en
-\hex{0x0155}, \code{ep\_draw\_masked} en \hex{0x01D5},
-\code{ep\_scr\_addr} en \hex{0x01ED}, \code{sprite} en \hex{0x0206} et
-\code{fin\_programme} en \hex{0x0306} ; \fichier{exemple.com} mesure
-534~octets (en-tête \hex{00 05 06 02} puis 12~zéros, code
-\hex{F3 31 F0 3F AF D3 B4 \dots}), et 406~octets en 2 et 4~couleurs (frame
-de 128~octets). Le code, la LPT et les routines occupent donc 262~octets
-pour une position ; chaque position supplémentaire en ajoute~21. Trois
-garde-fous : le générateur n'inclut que la première frame ;
-\code{ASSERT \$ <= 0x3F00} fait échouer sjasmplus au lieu d'écraser la
-pile ; \code{ep-asm} ne produit pas \fichier{exemple.asm} quand la frame
-dépasse \code{asm::EP\_COM\_FRAME\_MAX} (15\,500~octets, masque compris)
-ou que sa largeur ou sa hauteur dépasse 255~octets ou 255~lignes (champs
-\code{u8} d'\code{EpExample}), et l'explique dans le manifeste.
+\begin{lstlisting}[language={},caption={[Construction de la LPT
+  ATTRIBUTE]Construction des 256~entrées de LPT d'une ligne
+  (\fichier{exemple.asm} produit par \code{ep\_example\_com} en
+  \code{sw-attr}, \fichier{crates/sprite-formats/src/asm.rs}).},label={lst:ep-lpt-attr}]
+        ld ix, 0x9000 + 5 * 16  ; entrées de l'image (après les 5 du haut)
+        ld hl, 0x2800           ; LD1 : attributs (adresse Nick)
+        ld de, 0x0000           ; LD2 : motifs
+        ld b, 0                 ; 256 lignes
+.lpt_attr:
+        ld (ix+0), 0xFF         ; SC : 1 ligne
+        ld (ix+1), 0x14           ; MB : ATTRIBUTE
+        ld (ix+2), 0x0B         ; LM
+        ld (ix+3), 0x33         ; RM
+        ld (ix+4), l
+        ld (ix+5), h
+        ld (ix+6), e
+        ld (ix+7), d
+        push bc
+        push de
+        push hl
+        push ix
+        pop hl
+        ld de, 8
+        add hl, de
+        ex de, hl               ; DE = COL0 de l'entrée
+        ld hl, palette
+        ld bc, 8
+        ldir
+        pop hl
+        ld bc, 40
+        add hl, bc              ; attributs de la ligne suivante
+        pop de
+        ex de, hl
+        add hl, bc              ; motifs de la ligne suivante
+        ex de, hl
+        ld bc, 16
+        add ix, bc
+        pop bc
+        djnz .lpt_attr
+        ld hl, lpt_bas          ; entrées du bas, après celles de l'image
+        ld de, 0x9000 + 5 * 16 + 256 * 16
+        ld bc, lpt_fin - lpt_bas
+        ldir
+\end{lstlisting}
+
+\paragraph{Taille.} Assemblés avec \code{sjasmplus -{}-sym} le
+25~novembre 2026 pour des projets neufs (position unique de l'exporteur),
+les programmes placent les symboles ainsi :
+
+\begin{table}[htbp]
+  \centering
+  \caption{Adresses des symboles de \fichier{exemple.asm} (sjasmplus 1.21,
+    \code{-{}-sym}, projets neufs, 25~novembre 2026).}
+  \label{tab:ep-com-sym}
+  \small
+  \begin{tabular}{@{}lll@{}}
+    \toprule
+    Symbole & PIXEL 16~c. (16×16) & ATTRIBUTE (16×16) \\
+    \midrule
+    \code{start} & \hex{0x0100} & \hex{0x0100} \\
+    \code{lpt} & \hex{0x0155} & \hex{0x01A9} \\
+    \code{lpt\_bas} & --- & \hex{0x01F9} \\
+    \code{lpt\_fin} (\code{palette} en ATTRIBUTE) & \hex{0x01D5} & \hex{0x0219} \\
+    \code{ep\_draw\_masked} & \hex{0x01D5} & \hex{0x0221} \\
+    \code{ep\_scr\_addr} & \hex{0x01ED} & \hex{0x0239} \\
+    \code{ep\_scr\_addr40} & \hex{0x0206} & \hex{0x0252} \\
+    \code{ep\_draw\_attr} & --- & \hex{0x026A} \\
+    \code{sprite} & \hex{0x021E} & \hex{0x0296} \\
+    \code{fin\_programme} & \hex{0x031E} & \hex{0x02F6} \\
+    \fichier{exemple.com} & 558~octets (\hex{00 05 1E 02 \dots}) & 518~octets (\hex{00 05 F6 01 \dots}) \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\noindent Le code \hex{F3 31 F0 3F AF D3 B4 \dots} suit les 16~octets
+d'en-tête. En PIXEL et LPIXEL, le code, la LPT et les routines occupent
+286~octets pour une position (262 avant l'ajout des 24~octets
+d'\code{ep\_scr\_addr40}) ; \fichier{exemple.com} mesure 430~octets pour
+une frame de 128~octets (PIXEL 2 et 4~couleurs, LPIXEL 4, 16 et
+256~couleurs) et 366~octets pour la frame de 64~octets de LPIXEL
+2~couleurs. En ATTRIBUTE, la boucle de construction, la palette et
+\code{ep\_draw\_attr} (44~octets) portent cette part à 406~octets. Chaque
+position supplémentaire ajoute 21~octets (18 en ATTRIBUTE). Trois
+garde-fous : le générateur n'inclut que la première frame
+(\code{EpExample::frame\_len()}) ; \code{ASSERT \$ <= 0x3F00} fait
+échouer sjasmplus au lieu d'écraser la pile ; \code{ep-asm} ne produit pas
+\fichier{exemple.asm} quand la frame dépasse \code{asm::EP\_COM\_FRAME\_MAX}
+(15\,500~octets, masque compris) ou que sa largeur ou sa hauteur dépasse
+255~octets (ou cellules) ou 255~lignes (champs \code{u8} d'\code{EpExample}),
+et l'explique dans le manifeste.
 
 \subsection{DAI : \code{dai\_draw\_masked} (Intel 8080) et programme \code{dai\_example\_bin} (jalon~5)}
 \label{sec:asm-dai}
@@ -4385,8 +4734,10 @@ et \code{msx2-bitmap-asm} pour \code{msx2/sw-screen5}, \code{sw-screen6},
 \code{sw-screen7} et \code{sw-screen8} (\code{exemple.rom}, cartouche de la
 section~\ref{sec:asm-msx2-sw}) et \code{ep-asm} pour
 \code{enterprise/sw-pixel2}, \code{sw-pixel4}, \code{sw-pixel16} et
-\code{sw-pixel256} (\code{exemple.com}, application EXOS de la
-section~\ref{sec:asm-enterprise}), soit vingt et un cas en tout ; \code{atari\_example\_assembles}
+\code{sw-pixel256}, puis (25~novembre 2026) \code{sw-lpixel2},
+\code{sw-lpixel256} et \code{sw-attr} (\code{exemple.com}, application
+EXOS de la section~\ref{sec:asm-enterprise}), soit vingt-quatre cas en
+tout ; \code{atari\_example\_assembles}
 ajoute \code{falcon-asm} en \code{sw-256} et \code{sw-tc} (même en-tête
 GEMDOS \hex{60 1A}) ; trois tests sont nouveaux :
 

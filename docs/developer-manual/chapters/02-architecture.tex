@@ -97,7 +97,7 @@ respecte (\fichier{crates/sprite-hardware/src/lib.rs}).
     \midrule
     \code{model} & types descriptifs : \code{SupportLevel}, \code{SpriteKind}, \code{PaletteColor}, \code{PhysicalPalette}, \code{SlotRole}, \code{PaletteRule}, \code{ColorModel}, \code{SizeRule}, \code{Constraint}, \code{HardwareLimits}, \code{PixelAspect}, \code{ModeProfile}, \code{PlannedMode}, \code{MachineProfile} ; fonctions \code{default\_fill}, \code{default\_palette}, \code{expand\_level}, \code{reduce\_level} \\
     \code{catalog} & tableau \code{IMPLEMENTED}, \code{machines()}, \code{find\_machine}, \code{find\_mode} \\
-    \code{profiles} & \code{pc}, \code{spectrum}, \code{c64}, \code{cpc}, \code{msx1}, \code{ti99}, \code{msx2}, \code{cpcplus} (avec \code{magnification\_register}), \code{amiga} (\code{aga}, \code{planes}, \code{is\_hires}, \code{palette\_registers}, \code{half\_brite}), \code{sam}, \code{atari} (\code{hardware\_word}, \code{FALCON\_MODES}, \code{falcon\_vsetrgb}), \code{next} (\code{palette\_bytes}), \code{thomson} (\code{EF9369}, \code{ef9369\_bytes}, \code{rgb4}, \code{TO9\_MODES}), \code{oric} (\code{decode\_cell}) ; au jalon~5 \code{vga} (\code{dac\_bytes}), \code{archimedes} (\code{MODE13\_PALETTE}, \code{mode13\_rgb4}, \code{vdu19\_rgb}), \code{msx2plus}, \code{enterprise} (\code{pixels\_per\_byte}, \code{nick\_color}, \code{code\_of\_nick}, \code{fixbias}), \code{dai} (\code{PALETTE}, \code{DaiLayout}, \code{layout}) ; \code{planned} (dont \code{ENTERPRISE} et \code{DAI} ; \code{planned::MACHINES} vide) \\
+    \code{profiles} & \code{pc}, \code{spectrum}, \code{c64}, \code{cpc}, \code{msx1}, \code{ti99}, \code{msx2}, \code{cpcplus} (avec \code{magnification\_register}), \code{amiga} (\code{aga}, \code{planes}, \code{is\_hires}, \code{palette\_registers}, \code{half\_brite}), \code{sam}, \code{atari} (\code{hardware\_word}, \code{FALCON\_MODES}, \code{falcon\_vsetrgb}), \code{next} (\code{palette\_bytes}), \code{thomson} (\code{EF9369}, \code{ef9369\_bytes}, \code{rgb4}, \code{TO9\_MODES}), \code{oric} (\code{decode\_cell}) ; au jalon~5 \code{vga} (\code{dac\_bytes}), \code{archimedes} (\code{MODE13\_PALETTE}, \code{mode13\_rgb4}, \code{vdu19\_rgb}), \code{msx2plus}, \code{enterprise} (\code{NickDisplay}, \code{NickLayout}, \code{layout}, \code{pixels\_per\_byte}, \code{nick\_color}, \code{code\_of\_nick}, \code{fixbias}), \code{dai} (\code{PALETTE}, \code{DaiLayout}, \code{layout}) ; \code{planned} (dont \code{ENTERPRISE} et \code{DAI} ; \code{planned::MACHINES} vide) \\
     \code{context} & \code{ColorContext}, \code{snap\_direct}, \code{INVALID\_COLOR} \\
     \code{validate} & \code{Severity}, \code{Location}, \code{Diagnostic} (avec \code{covered\_by}, ADR-038), \code{Report}, \code{validate\_project}, \code{validate\_palette}, \code{validate\_sprite}, \code{validate\_frame}, \code{new\_errors} (règle du mode strict), \code{block\_issues}, \code{BlockIssue}, \code{BlockProblem} \\
     \code{yjk} & codage YJK du V9958 (jalon~5) : \code{Group}, \code{to\_rgb5}, \code{solve}, \code{best}, \code{encode}, \code{decode} (section~\ref{sec:mat-msx2plus}) \\
@@ -186,7 +186,7 @@ jalon~4, \fichier{atari}, \fichier{next}, \fichier{thomson}, \fichier{aga},
 \fichier{msx2plus} (cibles \code{msx2plus} et \code{turbor}),
 \fichier{amiga\_sw}, \fichier{msx2\_sw} (cible \code{msx2-sw}, modes
 bitmap du MSX2 dans openMSX), \fichier{enterprise} (cible
-\code{enterprise}, mode PIXEL de Nick dans MAME) et \fichier{dai} (cible
+\code{enterprise}, modes PIXEL, LPIXEL et ATTRIBUTE de Nick dans MAME) et \fichier{dai} (cible
 \code{dai}, modes graphiques du DAI dans MAME) ; le Falcon est une cible de \fichier{atari}) qui exécute
 des exports natifs dans treize émulateurs : Fuse,
 VICE, cpcec, msxec, openMSX, SimCoupe, FS-UAE (A500 et A1200), Hatari,
@@ -279,6 +279,11 @@ de contrôle confinée à \code{HamOp::value}/\code{from\_value}, désaccord
 documenté avec \code{ilbmtoppm}) et ADR-038 (mode strict : une erreur n'est
 \enquote{nouvelle} que si aucune erreur d'avant ne la \emph{couvre}, même
 code, même localisation, zone incluse ; voir
-section~\ref{sec:strict}). Aucun crate ni
+section~\ref{sec:strict}), enfin ADR-039 (Enterprise LPIXEL et ATTRIBUTE :
+géométrie \code{NickLayout} au lieu du seul nombre de pixels par octet,
+LPIXEL avec le format et la routine de PIXEL sur 40~octets par ligne,
+ATTRIBUTE en cellules 8×1 grâce à une entrée de LPT par ligne, contraintes
+\code{ColorsPerBlock} et \code{UniformBlockMask} du DAI, motifs en
+\hex{\&0000} et attributs en \hex{\&2800}). Aucun crate ni
 dépendance n'a été ajouté au jalon~5 : les \fichier{Cargo.toml} sont
 inchangés, seuls des modules l'ont été.

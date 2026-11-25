@@ -1460,48 +1460,69 @@ impl Exporter for DaiAsm {
 // ---------------------------------------------------------------------------
 
 /// Données d'un export Enterprise : fichiers `.eps` masqués, palette `.pal`
-/// (COL0–COL7), FIXBIAS, premier sprite (nom, largeur en octets, hauteur).
+/// (COL0–COL7), FIXBIAS, premier sprite (nom, largeur en octets ou en
+/// cellules, hauteur).
 struct EpData {
     output: ExportOutput,
     first: Option<(String, u32, u32)>,
     palette: String,
     fixbias: u8,
-    colour_mode: u8,
+    layout: sprite_hardware::profiles::enterprise::NickLayout,
 }
 
 fn ep_data(ctx: &ExportContext<'_>) -> Result<EpData, FormatError> {
-    let ppb = sprite_hardware::profiles::enterprise::pixels_per_byte(ctx.mode.id)
+    use sprite_hardware::profiles::enterprise::NickDisplay;
+    let layout = sprite_hardware::profiles::enterprise::layout(ctx.mode.id)
         .ok_or_else(|| FormatError::Unsupported(ctx.mode.id.into()))?;
-    let colour_mode = match ppb {
-        8 => 0,
-        4 => 1,
-        2 => 2,
-        _ => 3,
-    };
+    let (ppb, bpl) = (layout.pixels_per_byte, layout.bytes_per_line);
+    let attr = layout.display == NickDisplay::Attribute;
+    let colour_mode = layout.colour_mode;
+    let codes = ctx
+        .sprites
+        .first()
+        .and_then(|r| ctx.project.sprite(*r).ok())
+        .map(|sprite| ColorContext::for_sprite(ctx.mode, ctx.project, sprite).codes)
+        .unwrap_or_default();
     let mut out = ExportOutput::default();
-    out.manifest.push(format!(
-        "RAM vidéo (adresses Nick) : image de 256 lignes de 80 octets en &0000 ; adresse = y × 80 + x / {ppb} ; mode PIXEL, octet de mode &{:02X}.",
-        colour_mode << 5 | 0x12
-    ));
+    out.manifest.push(if attr {
+        format!(
+            "RAM vidéo (adresses Nick) : motifs en &0000 (256 lignes de 40 octets, adresse = y × 40 + x / 8), attributs en &2800 dans le même ordre ; mode ATTRIBUTE, octet de mode &{:02X}, une entrée de LPT par ligne (LD1 = &2800 + 40 y, LD2 = 40 y).",
+            layout.mode_byte()
+        )
+    } else {
+        format!(
+            "RAM vidéo (adresses Nick) : image de 256 lignes de {bpl} octets en &0000 ; adresse = y × {bpl} + x / {ppb} ; mode {}, octet de mode &{:02X}.",
+            if layout.display == NickDisplay::LPixel { "LPIXEL" } else { "PIXEL" },
+            layout.mode_byte()
+        )
+    });
     let mut first = None;
     for &sref in &ctx.sprites {
         let sprite = ctx.project.sprite(sref)?;
         let frames = scoped_frames(ctx.project, &[sref]);
+        let sprite_codes = ColorContext::for_sprite(ctx.mode, ctx.project, sprite).codes;
         let wb = sprite.size.width / ppb;
-        let per_frame = (wb * sprite.size.height * 2) as usize;
+        let per_frame = (wb * sprite.size.height * if attr { 3 } else { 2 }) as usize;
         let mut bytes = Vec::with_capacity(per_frame * frames.len());
         for f in &frames {
-            bytes.extend(enterprise::encode_frame(
-                f.frame,
-                ppb,
-                ctx.mode.transparency,
-            )?);
+            bytes.extend(if attr {
+                enterprise::encode_frame_attr(f.frame, &sprite_codes, ctx.mode.transparency)?
+            } else {
+                enterprise::encode_frame(f.frame, ppb, ctx.mode.transparency)?
+            });
         }
         let name = format!("{}_{}.eps", ctx.base, sanitize(&sprite.name));
-        out.manifest.push(format!(
-            "{name} : {}×{} pixels, {wb} octet(s) par ligne, masqué (masque, donnée), {per_frame} octets par frame",
-            sprite.size.width, sprite.size.height
-        ));
+        out.manifest.push(if attr {
+            format!(
+                "{name} : {}×{} points, {wb} cellule(s) de 8 points par ligne, (masque, attribut, motif) par cellule, {per_frame} octets par frame",
+                sprite.size.width, sprite.size.height
+            )
+        } else {
+            format!(
+                "{name} : {}×{} pixels, {wb} octet(s) par ligne, masqué (masque, donnée), {per_frame} octets par frame",
+                sprite.size.width, sprite.size.height
+            )
+        });
         out.manifest
             .extend(frame_index_lines(&frames, |_| per_frame));
         out.records
@@ -1511,14 +1532,8 @@ fn ep_data(ctx: &ExportContext<'_>) -> Result<EpData, FormatError> {
         }
         out.files.push(OutputFile { name, bytes });
     }
-    let codes = ctx
-        .sprites
-        .first()
-        .and_then(|r| ctx.project.sprite(*r).ok())
-        .map(|sprite| ColorContext::for_sprite(ctx.mode, ctx.project, sprite).codes)
-        .unwrap_or_default();
     let raw: Vec<u32> = codes.iter().map(|c| c.0).collect();
-    let fixbias = if colour_mode == 2 {
+    let fixbias = if colour_mode == 2 || attr {
         sprite_hardware::profiles::enterprise::fixbias(&raw).unwrap_or(0)
     } else {
         0
@@ -1533,7 +1548,7 @@ fn ep_data(ctx: &ExportContext<'_>) -> Result<EpData, FormatError> {
     } else {
         format!(
             "Palette (premier sprite) : {palette}, 8 octets de couleur Nick COL0–COL7 de l'entrée de LPT{}.",
-            if colour_mode == 2 {
+            if colour_mode == 2 || attr {
                 format!(" ; FIXBIAS (port &80) = {fixbias} pour les couleurs 8 à 15")
             } else {
                 String::new()
@@ -1545,7 +1560,7 @@ fn ep_data(ctx: &ExportContext<'_>) -> Result<EpData, FormatError> {
         first,
         palette,
         fixbias,
-        colour_mode,
+        layout,
     })
 }
 
@@ -1557,7 +1572,7 @@ impl Exporter for EpLinear {
         "ep-linear"
     }
     fn name(&self) -> &'static str {
-        "Enterprise : sprite logiciel masqué en mode PIXEL (Nick) et palette de LPT"
+        "Enterprise : sprite logiciel masqué en modes PIXEL, LPIXEL et ATTRIBUTE (Nick), palette de LPT"
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
@@ -1567,13 +1582,16 @@ impl Exporter for EpLinear {
          (1 = pixel transparent) puis la donnée ; écran = (écran AND masque) OR donnée. 2 couleurs : bit 7 = \
          pixel de gauche ; 4 couleurs : pixel i = bit(3−i)×2 + bit(7−i) ; 16 couleurs : pixel 0 = \
          b7 + 2·b3 + 4·b5 + 8·b1, pixel 1 = b6 + 2·b2 + 4·b4 + 8·b0 ; 256 couleurs : octet de couleur Nick \
-         (G0 R0 B0 G1 R1 B1 G2 R2, indice 2 = poids fort). Image de 256 lignes de 80 octets ; adresse Nick = \
-         y × 80 + x / pixels par octet. Fichier .pal : 8 octets COL0–COL7 pour l'entrée de LPT ; en 16 couleurs, \
-         FIXBIAS (port &80) indiqué dans le manifeste. Vérifié dans MAME 0.264 (ep128, sprite-verify enterprise)."
+         (G0 R0 B0 G1 R1 B1 G2 R2, indice 2 = poids fort). Image de 256 lignes de 80 octets (PIXEL) ou 40 \
+         (LPIXEL, mêmes octets, pixels doublés) ; adresse Nick = y × octets par ligne + x / pixels par octet. \
+         ATTRIBUTE : par cellule de 8 points × 1 ligne, masque (&00 opaque, &FF transparente), attribut (fond \
+         << 4 | avant-plan, couleurs 0–15 ; fond = couleur du premier point) et motif (bit 7 = gauche, 1 = \
+         avant-plan) ; motifs en &0000 et attributs en &2800 (40 octets par ligne). Fichier .pal : 8 octets \
+         COL0–COL7 pour l'entrée de LPT ; en 16 couleurs et en ATTRIBUTE, FIXBIAS (port &80) indiqué dans le \
+         manifeste. Vérifié dans MAME 0.264 (ep128, sprite-verify enterprise)."
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
-        machine == "enterprise"
-            && sprite_hardware::profiles::enterprise::pixels_per_byte(mode).is_some()
+        machine == "enterprise" && sprite_hardware::profiles::enterprise::layout(mode).is_some()
     }
     fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
         Ok(ep_data(ctx)?.output)
@@ -1588,7 +1606,7 @@ impl Exporter for EpAsm {
         "ep-asm"
     }
     fn name(&self) -> &'static str {
-        "Enterprise : routine Z80 d'affichage masqué (sjasmplus) + programme d'exemple EXOS (type 5)"
+        "Enterprise : routines Z80 d'affichage masqué (sjasmplus) + programme d'exemple EXOS (type 5)"
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
@@ -1597,29 +1615,46 @@ impl Exporter for EpAsm {
         "ep_draw.asm : routines ep_draw_masked (IX = données ep-linear d'une frame, B = hauteur, C = largeur en \
          octets, HL = adresse Z80, DE = 80 ; écran = (écran AND masque) OR donnée ; détruit AF, BC, HL, IX) et \
          ep_scr_addr (D = ligne, E = colonne d'octet → HL = &4000 + 80 D + E, segments vidéo &FC, &FD en pages \
-         1 et 2 ; détruit AF). Positionnement à l'octet près. Fichiers .eps et .pal : ceux d'ep-linear. \
-         exemple.asm → exemple.com (application EXOS de type 5, lancée en &0100, Enterprise 128) : \
-         interruptions coupées, LPT de 256 lignes en &5000, FIXBIAS, fond, première frame affichée ; ne rend \
+         1 et 2 ; détruit AF), ep_scr_addr40 (lignes de 40 octets : LPIXEL, DE = 40) et, en ATTRIBUTE, \
+         ep_draw_attr (IX = données, B = hauteur, C = largeur en cellules, HL = adresse du motif ; attribut à \
+         HL + &2800 ; détruit AF, BC, DE, HL, IX). Positionnement à l'octet près (à la cellule de 8 points en \
+         ATTRIBUTE). Fichiers .eps et .pal : ceux d'ep-linear. exemple.asm → exemple.com (application EXOS de \
+         type 5, lancée en &0100, Enterprise 128) : interruptions coupées, LPT en &5000 (une entrée de 256 \
+         lignes, ou 256 entrées d'une ligne en ATTRIBUTE), FIXBIAS, fond, première frame affichée ; ne rend \
          pas la main à EXOS. Vérifié dans MAME 0.264 (ep128, sprite-verify enterprise)."
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
-        machine == "enterprise"
-            && sprite_hardware::profiles::enterprise::pixels_per_byte(mode).is_some()
+        machine == "enterprise" && sprite_hardware::profiles::enterprise::layout(mode).is_some()
     }
     fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
         let data = ep_data(ctx)?;
+        let attr =
+            data.layout.display == sprite_hardware::profiles::enterprise::NickDisplay::Attribute;
         let mut out = data.output;
         out.files.insert(
             0,
             OutputFile {
                 name: "ep_draw.asm".into(),
-                bytes: crate::asm::EP_DRAW_MASKED.as_bytes().to_vec(),
+                bytes: if attr {
+                    format!(
+                        "{}\n{}",
+                        crate::asm::EP_DRAW_MASKED,
+                        crate::asm::EP_DRAW_ATTR
+                    )
+                    .into_bytes()
+                } else {
+                    crate::asm::EP_DRAW_MASKED.as_bytes().to_vec()
+                },
             },
         );
-        out.manifest
-            .push("ep_draw.asm : routines ep_draw_masked et ep_scr_addr.".into());
+        out.manifest.push(if attr {
+            "ep_draw.asm : routines ep_draw_attr, ep_scr_addr40 (et ep_draw_masked, ep_scr_addr)."
+                .into()
+        } else {
+            "ep_draw.asm : routines ep_draw_masked, ep_scr_addr et ep_scr_addr40.".into()
+        });
         if let Some((name, wb, h)) = data.first {
-            let frame_len = (2 * wb * h) as usize;
+            let frame_len = ((if attr { 3 } else { 2 }) * wb * h) as usize;
             if frame_len > crate::asm::EP_COM_FRAME_MAX || wb > 255 || h > 255 {
                 out.manifest.push(format!(
                     "Pas de programme d'exemple : la première frame ({frame_len} octets) ne tient pas dans la page 0 avec le programme (au plus {} octets, 255 lignes).",
@@ -1631,7 +1666,7 @@ impl Exporter for EpAsm {
                 data: &name,
                 palette: &data.palette,
                 com: "exemple.com",
-                colour_mode: data.colour_mode,
+                layout: data.layout,
                 fixbias: data.fixbias,
                 fill: 0x00,
                 width_bytes: wb as u8,
@@ -1643,7 +1678,10 @@ impl Exporter for EpAsm {
                 bytes: program.into_bytes(),
             });
             out.manifest.push(
-                "exemple.asm → exemple.com (EXOS type 5) : première frame en ligne 100, octet 20 ; fond à l'octet 0.".into(),
+                format!(
+                    "exemple.asm → exemple.com (EXOS type 5) : première frame en ligne 100, {} 20 ; fond à l'octet 0.",
+                    if attr { "cellule" } else { "octet" }
+                ),
             );
         }
         Ok(out)
@@ -4230,6 +4268,10 @@ mod tests {
             ("sw-pixel4", 4),
             ("sw-pixel16", 2),
             ("sw-pixel256", 1),
+            ("sw-lpixel2", 8),
+            ("sw-lpixel4", 4),
+            ("sw-lpixel16", 2),
+            ("sw-lpixel256", 1),
         ] {
             let mut p = project("enterprise", mode);
             let (_, m) = find_mode("enterprise", mode).unwrap();
@@ -4284,7 +4326,53 @@ mod tests {
             e.status_for("enterprise", "sw-pixel16"),
             ExportStatus::EmulatorVerified
         );
-        assert!(!e.supports("enterprise", "sw-attr"));
+        assert!(e.supports("enterprise", "sw-attr"));
+    }
+
+    /// Mode ATTRIBUTE : cellules (masque, attribut, motif) relues par le
+    /// décodeur inverse ; cellule partiellement transparente refusée.
+    #[test]
+    fn enterprise_attribute_roundtrip() {
+        let mut p = project("enterprise", "sw-attr");
+        let size = p.sheets[0].sprites[0].size;
+        let f = p.frame_mut(SpriteRef::new(0, 0).anim(0).frame(0)).unwrap();
+        for q in size.rect().points() {
+            let cell = (q.x / 8 + q.y) as u32;
+            // Deux couleurs par cellule ; une cellule sur trois transparente.
+            let v = if q.x % 3 == 0 {
+                cell % 16
+            } else {
+                (cell + 5) % 16
+            };
+            f.paint(q, Ink::Color(v), Transparency::Mask);
+            if (q.x / 8 + q.y) % 3 == 0 {
+                f.paint(q, Ink::Erase, Transparency::Mask);
+            }
+        }
+        assert!(!validate_project(&p).has_errors());
+        let files = run_export(&p, "ep-linear", &ExportScope::Project).unwrap();
+        let data = files.iter().find(|f| f.name.ends_with(".eps")).unwrap();
+        let per_frame = (size.width / 8 * size.height * 3) as usize;
+        let decoded =
+            enterprise::decode_frame_attr(&data.bytes[..per_frame], size.width, size.height)
+                .unwrap();
+        let frame = p.frame(SpriteRef::new(0, 0).anim(0).frame(0)).unwrap();
+        // Comparaison des couleurs : deux index de même code (0 et 8, noirs
+        // dans la palette par défaut) sont interchangeables.
+        let code = |v: u32| p.palettes[0].entries[v as usize];
+        for (i, q) in size.rect().points().enumerate() {
+            let want = frame
+                .is_opaque(q, Transparency::Mask)
+                .then(|| code(frame.pixels.get(q).unwrap()));
+            assert_eq!(decoded[i].map(code), want, "{q:?}");
+        }
+        let f = p.frame_mut(SpriteRef::new(0, 0).anim(0).frame(0)).unwrap();
+        f.paint(
+            sprite_core::Point::new(1, 1),
+            Ink::Erase,
+            Transparency::Mask,
+        );
+        assert!(run_export(&p, "ep-linear", &ExportScope::Project).is_err());
     }
 
     /// Modes bitmap MSX2 : les données exportées se relisent par le décodeur
@@ -4581,6 +4669,9 @@ mod tests {
             ("enterprise", "sw-pixel4", "ep-asm", "exemple.com"),
             ("enterprise", "sw-pixel16", "ep-asm", "exemple.com"),
             ("enterprise", "sw-pixel256", "ep-asm", "exemple.com"),
+            ("enterprise", "sw-lpixel2", "ep-asm", "exemple.com"),
+            ("enterprise", "sw-lpixel256", "ep-asm", "exemple.com"),
+            ("enterprise", "sw-attr", "ep-asm", "exemple.com"),
             ("msx1", "hw-sprite", "msx1-rom", "exemple.rom"),
             ("msx2", "hw-sprite-m2", "msx2-rom", "exemple.rom"),
             ("sam-coupe", "sw-mode4", "sam-asm", "exemple.sbt"),

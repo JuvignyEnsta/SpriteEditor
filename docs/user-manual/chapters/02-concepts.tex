@@ -28,7 +28,7 @@ tableau~\ref{tab:support} :
   \item[spécifiée] règles décrites mais pas encore éditables ;
   \item[édition fonctionnelle] éditable, sans export natif testé ;
   \item[export natif testé] éditable et doté d'au moins un export natif
-    validé par vecteurs de référence. C'est le cas des 71 modes disponibles.
+    validé par vecteurs de référence. C'est le cas des 79 modes disponibles.
 \end{description}
 
 \section{Sprite matériel, sprite logiciel, mode générique}
@@ -49,7 +49,9 @@ tableau~\ref{tab:support} :
     par groupe de 4 pixels en YJK sur MSX2+ et turbo~R, octet par pixel en
     mode 13h du VGA et en mode 13 de l'Archimedes, octets de VRAM de 2, 4
     ou 1~pixel(s) en SCREEN~5 à~8 du MSX2, octets de 8, 4, 2 ou 1~pixel(s)
-    aux bits entrelacés en mode PIXEL de l'Enterprise, champs de 8 points
+    aux bits entrelacés en modes PIXEL et LPIXEL de l'Enterprise, cellules
+    de 8×1 points à deux couleurs (octet de motif et octet d'attribut) en
+    mode ATTRIBUTE de l'Enterprise, champs de 8 points
     à deux couleurs ou à 2~bits par point de la liste d'affichage du DAI. La transparence
     n'existe pas en matériel : elle est obtenue par un \textbf{masque}
     appliqué par la routine d'affichage.
@@ -83,7 +85,8 @@ Il ne faut pas confondre :
     ST, 256 sur Falcon ; 256 ou 16 entrées pour un sprite Next 8 ou 4 bits ;
     32 ou 16 couleurs en bitplans sur Amiga OCS/ECS, 256 sur AGA ; 256 sur
     PC VGA et en mode 13 de l'Archimedes, 16 en modes 9 et 12 ; 16 en
-    SCREEN~5 et~7 du MSX2, 4 en SCREEN~6 ; 2, 4 ou 16 sur l'Enterprise ;
+    SCREEN~5 et~7 du MSX2, 4 en SCREEN~6 ; 2, 4 ou 16 sur l'Enterprise,
+    avec au plus 2 couleurs par cellule de 8×1 points en mode ATTRIBUTE ;
     16 ou 4 sur le DAI, avec au plus 2 couleurs par champ de 8 points en
     16 couleurs).
 \end{itemize}
@@ -112,7 +115,7 @@ la section \ui{Couleurs} :
     (\texttt{\$D027+n} sur C64, couleur de l'attribut sur MSX1 et TI-99/4A).
     Le rôle de chaque entrée est indiqué dans l'infobulle de sa pastille ;
   \item[libre (0--7) + bloc FIXBIAS (8--15)] (Enterprise en 16 couleurs
-    seulement) : les entrées 0 à 7 sont libres, les entrées 8 à 15 forment
+    seulement : \id{sw-pixel16}, \id{sw-lpixel16} et \id{sw-attr}) : les entrées 0 à 7 sont libres, les entrées 8 à 15 forment
     un bloc de 8 couleurs apparentées, imposé par le registre FIXBIAS du
     circuit vidéo Nick et commun à tout l'écran
     (section~\ref{sec:fixbias}). La palette a toujours 16 entrées.
@@ -139,7 +142,7 @@ peut être fixée pour un seul sprite sans toucher à la palette partagée
 
 Dans les \textbf{modes directs} (PC RGBA, RGB 24 bits, RGB 5-6-5, couleur
 vraie du Falcon, YJK du MSX2+ et du turbo~R, SCREEN~8 du MSX2, 256 couleurs
-de l'Enterprise), il n'y a pas
+de l'Enterprise en PIXEL et en LPIXEL), il n'y a pas
 de palette : chaque pixel stocke sa couleur, arrondie à la profondeur du
 mode (5 bits rouge, 6 bits vert, 5 bits bleu en RGB 16 bits et sur Falcon ;
 5 bits par composante en YJK ; 3 bits de rouge, 3 de vert et 2 de bleu en
@@ -186,8 +189,9 @@ l'éditeur applique le modèle imposé par le mode, sans jamais décider seul qu
     MSX2 en SCREEN~5 à~8, MSX2+ et turbo~R, Amiga en bitplans, Enterprise,
     DAI ; PC RGB 24 bits, RGB 16 bits et indexé) : chaque pixel est opaque ou transparent, indépendamment de sa
     couleur. En YJK, le masque est en plus imposé par groupe entier de
-    4 pixels, et en 16 couleurs du DAI par champ entier de 8×1 points
-    (section~\ref{sec:dai-liste}). Le masque est \emph{optionnel} : une frame neuve n'en a pas et
+    4 pixels, en 16 couleurs du DAI par champ entier de 8×1 points
+    (section~\ref{sec:dai-liste}) et en mode ATTRIBUTE de l'Enterprise par
+    cellule entière de 8×1 points (section~\ref{sec:nick-attr}). Le masque est \emph{optionnel} : une frame neuve n'en a pas et
     tous ses pixels sont opaques ; il est créé dès que l'on efface un pixel.
     Effacer ne détruit pas la couleur sous-jacente : seul le bit du masque
     change. À l'export, l'octet de masque suit la convention AND/OR décrite
@@ -253,14 +257,18 @@ défaut.
 Certains modes ont des pixels non carrés : \textbf{2:1} (deux fois plus larges
 que hauts) pour le C64 multicolore, le mode~0 du CPC et du CPC Plus, les
 sprites CPC Plus agrandis ×4, ainsi que le bitmap 16 couleurs du TO8 (160×200)
-et le mode 16 couleurs de l'Enterprise (160×256),
+le mode PIXEL 16 couleurs (160×256) et le mode LPIXEL 4 couleurs (160×256)
+de l'Enterprise,
 \textbf{1:2} (deux fois plus hauts que larges) pour le mode~2 du CPC et du
 CPC Plus, les
 sprites CPC Plus non agrandis (×1), SCREEN~6 et~7 du MSX2 (512×212), la moyenne résolution de l'Atari ST
 (640×200), le MODE~3 du SAM Coupé (512×192), le mode 12 de l'Archimedes
 (640×256), la haute résolution de l'Amiga (640×256) et le mode 2 couleurs
-de l'Enterprise (640×256). Le mode 256 couleurs de l'Enterprise (80×256) a
-des pixels \textbf{4:1}, quatre fois plus larges que hauts. Les pixels du mode
+de l'Enterprise (640×256). Les modes PIXEL 256 couleurs et LPIXEL
+16 couleurs de l'Enterprise (80×256) ont des pixels \textbf{4:1}, quatre
+fois plus larges que hauts, et le mode LPIXEL 256 couleurs (40×256) des
+pixels \textbf{8:1} ; les modes LPIXEL 2 couleurs et ATTRIBUTE de
+l'Enterprise (320×256) ont des pixels carrés. Les pixels du mode
 13h du VGA (5:6 sur un écran 4:3) sont affichés carrés. Ceux du DAI sont
 carrés dans ses trois résolutions (352, 176 ou 88 points) : une ligne
 d'image y dure 2, 4 ou 8 balayages. L'option \menu{Affichage}{Respecter le ratio des pixels du mode}
@@ -284,8 +292,8 @@ Coupé), 2×8 (octets des modes 9 et 12 de l'Archimedes), 16×8 (groupes de
 MSX2+ et du turbo~R), pour les modes logiciels 0, 1 et 2 du CPC Plus,
 les grilles 2×8, 4×8 et 8×8 des modes du CPC et, pour le MSX2, 2×8
 (octets de SCREEN~5 et~7), 4×8 (octets de SCREEN~6) et 8×8 (SCREEN~8) ;
-pour l'Enterprise, 8×8, 4×8 et 2×8 (octets des modes 2, 4 et 16 couleurs)
-et 8×8 en 256 couleurs ; pour le DAI, 8×4 dans tous les modes (largeur
+pour l'Enterprise, 8×8, 4×8 et 2×8 (octets des modes PIXEL et LPIXEL 2, 4
+et 16 couleurs), 8×8 en 256 couleurs et 8×1 en mode ATTRIBUTE (cellules) ; pour le DAI, 8×4 dans tous les modes (largeur
 d'un champ de 8 points).
 
 \section{Organisations particulières de la mémoire vidéo}
@@ -794,10 +802,12 @@ la \textbf{LPT} (\emph{line parameter table}), dont chaque entrée de
 (PIXEL, ATTRIBUTE, LPIXEL\ldots), nombre de couleurs, marges gauche et
 droite, adresse des données et \textbf{huit couleurs} COL0 à COL7
 \cite{ep-nick-guide}. L'éditeur et ses exports retiennent une configuration
-simple et fixe : une seule bande de \textbf{256 lignes en mode PIXEL},
-marges 11 et 51 (40 créneaux de 2~octets), soit \textbf{80 octets par
-ligne} quel que soit le nombre de couleurs, l'image commençant à l'adresse
-Nick \texttt{\&0000}. Le nombre de couleurs fixe le nombre de pixels par
+simple et fixe : un écran de \textbf{256 lignes} d'un seul mode, marges 11
+et 51 (40 \textbf{créneaux} par ligne), l'image commençant à l'adresse
+Nick \texttt{\&0000}. En mode PIXEL, décrit ici, une seule bande de
+256 lignes lit 2~octets par créneau, soit \textbf{80 octets par ligne}
+quel que soit le nombre de couleurs ; les modes LPIXEL et ATTRIBUTE font
+l'objet de la section~\ref{sec:nick-attr}. Le nombre de couleurs fixe le nombre de pixels par
 octet, donc la largeur de l'écran : 8~pixels en 2 couleurs (640 pixels par
 ligne), 4 en 4 couleurs (320), 2 en 16 couleurs (160) et 1 en
 256 couleurs (80). L'adresse Nick d'un octet est $y \times 80 + x/p$, où
@@ -854,8 +864,9 @@ approximation, l'octet exporté est exact.
 \subsection{Les couleurs 8 à 15 et le registre FIXBIAS (Enterprise, 16 couleurs)}
 \label{sec:fixbias}
 
-En mode PIXEL 16 couleurs, seules les huit premières couleurs viennent de
-la LPT. Pour un pixel d'index 8 à 15, Nick fabrique l'octet de couleur
+En mode PIXEL 16 couleurs, comme en LPIXEL 16 couleurs et en mode
+ATTRIBUTE (section~\ref{sec:nick-attr}), seules les huit premières couleurs
+viennent de la LPT. Pour un pixel d'index 8 à 15, Nick fabrique l'octet de couleur
 \[
   \text{octet} = 8 \times \text{FIXBIAS} + (\text{index} - 8),
 \]
@@ -926,6 +937,102 @@ valeur de FIXBIAS est calculée d'après le bloc et écrite dans le manifeste
 programme d'exemple la charge dans le port \texttt{\&80}. La règle ne concerne que le mode
 16 couleurs : en 2 et 4 couleurs, toutes les entrées viennent de la LPT
 (COL0--COL1 ou COL0--COL3).
+
+\subsection{Modes LPIXEL et ATTRIBUTE (Enterprise, Nick)}
+\label{sec:nick-attr}
+
+Le même écran de 256 lignes et de 40 créneaux peut être décrit, dans la
+LPT, par deux autres modes graphiques de Nick, que l'éditeur propose
+depuis le 25 novembre 2026 \cite{ep-nick-guide,ep-mame-nick}.
+
+\paragraph{LPIXEL : des pixels deux fois plus larges.} En mode LPIXEL
+(\enquote{low pixel}), Nick ne lit qu'\textbf{un octet par créneau} et
+affiche chaque pixel deux fois plus large qu'en PIXEL. Les octets sont
+\textbf{codés exactement comme en PIXEL} (mêmes bits entrelacés,
+figure~\ref{fig:ep-nick}, même octet de couleur en 256 couleurs, même règle
+FIXBIAS en 16 couleurs) ; seule la ligne change : \textbf{40 octets par
+ligne} au lieu de 80, d'où des écrans de moitié moins larges :
+\begin{center}
+\small
+\begin{tabular}{@{}lllll@{}}
+  \toprule
+  Couleurs & PIXEL (80 octets par ligne) & Ratio & LPIXEL (40 octets par ligne) & Ratio \\
+  \midrule
+  2   & \id{sw-pixel2}, 640×256   & 1:2 & \id{sw-lpixel2}, 320×256   & 1:1 \\
+  4   & \id{sw-pixel4}, 320×256   & 1:1 & \id{sw-lpixel4}, 160×256   & 2:1 \\
+  16  & \id{sw-pixel16}, 160×256  & 2:1 & \id{sw-lpixel16}, 80×256   & 4:1 \\
+  256 & \id{sw-pixel256}, 80×256  & 4:1 & \id{sw-lpixel256}, 40×256  & 8:1 \\
+  \bottomrule
+\end{tabular}
+\end{center}
+L'adresse Nick d'un octet devient $y \times 40 + x/p$. Un sprite LPIXEL
+occupe ainsi deux fois moins de mémoire, pour le même nombre de couleurs,
+qu'un sprite PIXEL de même largeur à l'écran ; ses données
+\id{ep-linear} sont octet pour octet celles du même sprite en PIXEL
+(section~\ref{sec:sauv-enterprise}).
+
+\paragraph{ATTRIBUTE : deux couleurs par cellule de 8×1 points.} En mode
+ATTRIBUTE, Nick lit pour chaque créneau \textbf{deux} octets à deux
+adresses différentes (figure~\ref{fig:ep-attr}) :
+\begin{itemize}
+  \item un octet d'\textbf{attribut}, à l'adresse LD1 de l'entrée de LPT :
+    bits 7--4 = couleur de \textbf{fond}, bits 3--0 = couleur
+    d'\textbf{avant-plan}, deux couleurs parmi 16 (0 à 7 : COL0--COL7 de la
+    LPT ; 8 à 15 : bloc FIXBIAS, section~\ref{sec:fixbias}) ;
+  \item un octet de \textbf{motif}, à l'adresse LD2 : 8 points (bit~7 =
+    point de gauche), 1 = avant-plan, 0 = fond ; chaque point a la largeur
+    d'un pixel du mode PIXEL 4 couleurs.
+\end{itemize}
+L'écran fait donc \textbf{320×256} points carrés en 16 couleurs, avec au
+plus \textbf{deux couleurs par cellule} de 8 points. C'est le mode
+\enquote{320×256 en 16 couleurs avec contrainte comme Spectrum} du cahier
+d'inception, mais les cellules ont \textbf{8×1} points et non 8×8
+(correction n°~10, tableau~\ref{tab:corrections}) : à condition que chaque
+entrée de LPT ne couvre qu'\textbf{une ligne}. En effet, au début de chaque
+ligne d'une même entrée, MAME recharge l'adresse des attributs (LD1) tout
+en faisant avancer celle des motifs (LD2) : avec une entrée de plusieurs
+lignes, les attributs seraient communs à toutes ses lignes (cellules
+8×$N$), et le comportement du bit VRES sur la machine réelle n'est pas
+établi. L'éditeur et le programme d'exemple utilisent donc
+\textbf{256 entrées d'une ligne}, ce qui garantit des cellules 8×1 dans
+tous les cas. La mémoire retenue range les motifs en \texttt{\&0000} et les
+attributs en \texttt{\&2800}, 40 octets par ligne chacun (adresse du motif
+de la cellule $(x, y)$ : $40y + x/8$ ; de son attribut : \texttt{\&2800}
+$+ 40y + x/8$).
+
+\paragraph{Pourquoi des cellules entièrement opaques ou transparentes.}
+Comme sur le DAI (section~\ref{sec:dai-liste}), une routine de sprite
+logiciel ne peut pas changer la couleur d'un seul point d'une cellule :
+elle réécrit le motif \emph{et} l'attribut de la cellule. Si le sprite ne
+couvrait qu'une partie d'une cellule, les points du décor qui y restent
+prendraient les couleurs du sprite. L'éditeur impose donc, pour chaque
+cellule de 8×1 points du sprite, \textbf{au plus deux couleurs}
+(diagnostic \id{block.colors}) et un masque \textbf{entier} : la cellule
+est entièrement opaque ou entièrement transparente (diagnostic
+\id{block.mask}, section~\ref{sec:ep-attr-contraintes}). D'où les règles
+du mode : \textbf{largeur} multiple de 8~points, \textbf{position}
+horizontale à la cellule près (8~points) et verticale à la ligne près,
+\textbf{transparence} par masque logiciel appliqué par la routine
+d'affichage.
+
+L'export fixe librement l'ordre des deux couleurs : le \textbf{fond est
+toujours la couleur du premier point} de la cellule, l'avant-plan l'autre
+couleur (ou la même si la cellule n'a qu'une couleur, motif nul). Les
+couleurs 3, 3, 9, 3, 9, 9, 3, 3 donnent ainsi l'attribut \texttt{\&39} et
+le motif \texttt{\&2C} (figure~\ref{fig:ep-attr}). Deux entrées de palette
+de même couleur comptent pour une seule couleur ; l'export emploie la
+première.
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/enterprise-attr}}
+  \caption[Cellule du mode ATTRIBUTE de Nick (Enterprise)]{Une cellule de
+    8×1 points du mode ATTRIBUTE de Nick : couleurs des points, octet de
+    motif (LD2), octet d'attribut (LD1), rendu à l'écran et triplet
+    (masque, attribut, motif) du format \id{ep-linear} (valeurs réelles,
+    tirées des tests du logiciel).}
+  \label{fig:ep-attr}
+\end{figure}
 
 \subsection{Liste d'affichage, champs de 8 points et registres de couleur (DAI)}
 \label{sec:dai-liste}

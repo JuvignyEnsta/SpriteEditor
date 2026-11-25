@@ -153,7 +153,7 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     (section~\ref{sec:sauv-msx2-sw}). Appelez la routine interruptions
     masquées (\texttt{DI}) : une routine d'interruption qui accède aux ports
     du VDP pendant la programmation de l'adresse la fausserait.
-  \item[Enterprise en 16 couleurs : \id{palette.fixbias}]
+  \item[Enterprise en 16 couleurs ou en ATTRIBUTE : \id{palette.fixbias}]
     Les entrées 8 à 15 de la palette ne forment pas un bloc FIXBIAS : en
     16 couleurs, Nick prend ces couleurs dans un bloc de 8 couleurs
     apparentées, commun à tout l'écran. Donnez à l'entrée~8 une couleur de
@@ -190,8 +190,34 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     \texttt{\&FD} sont en pages 1 et~2 et si la LPT décrit une image de
     80 octets par ligne commençant à l'adresse Nick \texttt{\&0000} ;
     \texttt{DE} doit valoir 80 et \texttt{C} est la largeur en
-    \emph{octets} (section~\ref{sec:sauv-enterprise}). Sous la LPT d'EXOS,
-    l'écran n'a pas cette disposition.
+    \emph{octets} (section~\ref{sec:sauv-enterprise}). En \textbf{LPIXEL},
+    les lignes ont 40 octets : utilisez \id{ep\_scr\_addr40} et
+    \texttt{DE} = 40 ; un sprite LPIXEL affiché avec les valeurs du mode
+    PIXEL (ou l'inverse) apparaît à une autre hauteur, ses lignes espacées
+    ou mélangées. Sous
+    la LPT d'EXOS, l'écran n'a pas cette disposition.
+  \item[Enterprise en ATTRIBUTE : couleurs fausses ou cellules de plusieurs
+    lignes]
+    Le format \id{ep-linear} ATTRIBUTE suppose des motifs en
+    \texttt{\&0000}, des attributs en \texttt{\&2800} (constante
+    \texttt{EP\_ATTR\_OFS} de \id{ep\_draw\_attr}) et \textbf{une entrée
+    de LPT par ligne} (LD1 = \texttt{\&2800} $+ 40y$, LD2 = $40y$), comme
+    dans \fichier{exemple.asm}. Avec une seule entrée de 256 lignes, MAME
+    réutilise les attributs de la première ligne pour toute l'entrée ; sur
+    la machine réelle, le comportement dépend du bit VRES et n'a pas été
+    vérifié. \texttt{HL} est l'adresse du \emph{motif}
+    (\id{ep\_scr\_addr40}) et \texttt{C} la largeur en \emph{cellules}
+    de 8 points (section~\ref{sec:sauv-enterprise}).
+  \item[Enterprise en ATTRIBUTE : \id{block.mask} ou \id{block.colors}]
+    Une cellule de 8×1 points est partiellement transparente, ou contient
+    plus de deux couleurs : le sprite réécrit l'attribut de toute cellule
+    qu'il touche. Activez la grille (\kbd{G}, pas de 8×1), rendez chaque
+    cellule entièrement opaque ou entièrement transparente, ou utilisez la
+    réparation assistée (deux couleurs majoritaires, masque uniformisé ;
+    section~\ref{sec:ep-attr-contraintes}). L'export est refusé tant qu'il
+    en reste (\enquote{export refusé : N erreur(s) de conformité, la
+    première : \ldots}). Un contour arrondi transparent n'est possible
+    qu'à 8 points près ; sinon, préférez un mode PIXEL ou LPIXEL.
   \item[DAI en 16 couleurs : \id{block.colors}]
     Un champ de 8×1 points contient plus de deux couleurs opaques : le
     générateur graphique n'a qu'une couleur d'avant-plan et une de fond par
@@ -550,7 +576,8 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
   \item[La couleur choisie n'est pas exactement celle du nuancier]
     En mode direct, la couleur est arrondie à la profondeur du mode (5-6-5 en
     RGB 16 bits et en couleur vraie du Falcon, 5-5-5 en YJK, 3-3-2 en
-    SCREEN~8 du MSX2 et en 256 couleurs sur l'Enterprise) ; en mode
+    SCREEN~8 du MSX2 et en 256 couleurs sur l'Enterprise, PIXEL ou
+    LPIXEL) ; en mode
     indexé, seules les entrées de la palette sont utilisables.
   \item[Impossible de modifier la palette du Spectrum]
     Elle est imposée par le matériel : l'éditeur refuse de la modifier. Si
@@ -582,7 +609,8 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     sprites CPC Plus ×4 et bitmap~16 du TO8, 1:2 en mode~2 du CPC et du
     CPC Plus, sprites CPC Plus ×1, moyenne résolution de l'Atari, MODE~3 du SAM Coupé, mode 12 de
     l'Archimedes, haute résolution de l'Amiga et SCREEN~6 et~7 du MSX2 ;
-    2:1, 1:2 et 4:1 en 16, 2 et 256 couleurs sur l'Enterprise). Décochez \menu{Affichage}{Respecter le ratio des pixels du
+    2:1, 1:2 et 4:1 en PIXEL 16, 2 et 256 couleurs sur l'Enterprise, 2:1,
+    4:1 et 8:1 en LPIXEL 4, 16 et 256 couleurs). Décochez \menu{Affichage}{Respecter le ratio des pixels du
     mode} pour voir des pixels carrés ; les données ne changent pas.
   \item[Les raccourcis ne répondent plus]
     Un champ de texte a le focus ou une fenêtre de dialogue est ouverte :
@@ -633,7 +661,7 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
 \label{sec:limitations}
 
 \begin{itemize}
-  \item \textbf{Les vingt-deux familles du cahier sont éditables} (26 profils, 71 modes) : PC
+  \item \textbf{Les vingt-deux familles du cahier sont éditables} (26 profils, 79 modes) : PC
     moderne, PC MCGA/VGA (mode 13h), ZX Spectrum, ZX Spectrum Next (sprites
     matériels), Commodore~64 (sprites matériels), Amstrad CPC (modes 0, 1,
     2), MSX1, TI-99/4A, MSX2 (sprites matériels et SCREEN~5 à~8), MSX2+ et
@@ -642,7 +670,7 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     OCS/ECS et AGA (sprites matériels et modes en bitplans), SAM Coupé
     (MODE~1 à~4), Atari ST, STE et Falcon 030, Acorn Archimedes (modes 9, 12
     et 13), Oric-1/Atmos (HIRES), Thomson (MO5, TO7, TO7/70, TO8, TO9) et
-    Enterprise 64/128 (mode PIXEL) et DAI (modes graphiques 352, 176 et
+    Enterprise 64/128 (modes PIXEL, LPIXEL et ATTRIBUTE) et DAI (modes graphiques 352, 176 et
     88 points). Aucune famille n'a plus le statut \enquote{prévue}.
   \item \textbf{Modes non éditables des machines prises en charge}
     (statut \enquote{prévu}) : VGA 12h et mode~X ; sprites logiciels du
@@ -655,7 +683,7 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     l'Archimedes ; haute résolution de l'Atari ST et du STE, blitter du
     STE ; autres résolutions du Falcon ; ULA amélioré et Layer~2 du
     Spectrum Next ; 640×200 et pages superposées du TO8 ; bitmap~4 et~16 du
-    TO9 ; ATTRIBUTE (cellules 8×1), LPIXEL, écran entrelacé 640×512 et
+    TO9 ; écran entrelacé 640×512 et
     palettes par bande de lignes de l'Enterprise ; 528 points, modes
     caractères et changement de registre de couleur par ligne du DAI.
   \item \textbf{Spectrum Next} : sprites relatifs (composites, unifiés),
@@ -687,15 +715,19 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     mode) ; les teintes affichées par l'éditeur en SCREEN~8, notamment les
     4 niveaux de bleu, sont une approximation (l'octet exporté est exact) ;
     vérifié dans openMSX seulement (pas dans msxec, ni sur matériel).
-  \item \textbf{Enterprise} : une seule bande de LPT de 256 lignes en mode
-    PIXEL, 80 octets par ligne, et une seule palette (pas de changement de
-    palette, de mode ni de FIXBIAS selon les lignes) ; en 16 couleurs, le
+  \item \textbf{Enterprise} : un seul mode et une seule palette pour tout
+    l'écran de 256 lignes (une bande de 80 octets par ligne en PIXEL, de
+    40 en LPIXEL, ou 256 entrées d'une ligne en ATTRIBUTE ; pas de
+    changement de palette, de mode ni de FIXBIAS selon les lignes) ; en
+    ATTRIBUTE, masque par cellule entière de 8 points, cellules 8×1
+    obtenues par une entrée de LPT par ligne (comportement d'une entrée de
+    plusieurs lignes non vérifié sur la machine réelle) ; en 16 couleurs, le
     bloc FIXBIAS se choisit à la main (la conversion garde le bloc par
     défaut, sans chercher celui qui convient le mieux à l'image) et la
     fenêtre \menu{Machine}{Informations sur le mode} ne mentionne pas la
     règle (seule la section \ui{Couleurs} l'affiche) ; teintes de l'éditeur
     linéaires, différentes du rendu de la machine ; position à l'octet près
-    (8, 4, 2 ou 1~pixel) ; l'exemple n'affiche que la première frame, ne
+    (8, 4, 2 ou 1~pixel ; 8 points en ATTRIBUTE) ; l'exemple n'affiche que la première frame, ne
     rend pas la main à EXOS et vise l'Enterprise~128 ; vérifié dans MAME
     seulement (Enterprise~128, application injectée en mémoire : ni
     chargement par EXOS, ni Enterprise~64, ni matériel réel). Les bits
@@ -780,10 +812,12 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     d'attributs avec le \emph{décor} Spectrum n'est pas vérifié. La taille
     d'une scène de sprites CPC Plus suit l'agrandissement (640, 320 ou
     160×200 pixels de sprite pour ×1, ×2, ×4) ; une scène en mode logiciel
-    du CPC Plus, en mode bitmap du MSX2, sur l'Enterprise ou en 4 couleurs
-    sur le DAI a l'écran du mode et ne vérifie que les références des
-    placements (en 16 couleurs sur le DAI, s'y ajoutent l'alignement et les
-    deux couleurs par champ, mais pas le masque par champ).
+    du CPC Plus, en mode bitmap du MSX2, sur l'Enterprise en PIXEL ou en
+    LPIXEL ou en 4 couleurs sur le DAI a l'écran du mode et ne vérifie que
+    les références des placements (en 16 couleurs sur le DAI et en
+    ATTRIBUTE sur l'Enterprise, s'y ajoutent l'alignement et les deux
+    couleurs par champ ou par cellule, mais pas le masque par champ ou par
+    cellule).
   \item \textbf{Spectrum} : la validation d'un sprite le suppose aligné sur la
     grille 8×8 des attributs (le placement non aligné est signalé dans les
     scènes). FLASH n'est pas géré.

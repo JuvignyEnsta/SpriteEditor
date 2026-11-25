@@ -56,8 +56,8 @@ Chaque ligne de la liste correspond à une adaptation précise :
     16×16), largeur arrondie au multiple supérieur (Spectrum, CPC et
     modes logiciels du CPC Plus, Amiga,
     Atari, SAM Coupé, Thomson, Archimedes en modes 9 et 12, MSX2 en SCREEN~5
-    à~7, YJK du MSX2+ et du turbo~R, Enterprise en 2, 4 et 16 couleurs,
-    DAI), ou limite maximale. Le
+    à~7, YJK du MSX2+ et du turbo~R, Enterprise en 2, 4 et 16 couleurs et
+    en mode ATTRIBUTE, DAI), ou limite maximale. Le
     canevas est étendu ou rogné \textbf{depuis le coin supérieur gauche} ;
     \enquote{(rognage)} signale qu'une partie de l'image est perdue.
   \item[\enquote{N pixel(s) ont changé de couleur (couleur cible la plus proche)}]
@@ -113,7 +113,8 @@ plus de deux couleurs.
     en MODE~3 du SAM Coupé et en 4 couleurs sur le DAI). Si le mode a un index transparent, cette entrée est
     réservée et garde la couleur de la palette par défaut (entrée~0 des
     sprites du MSX2, entrée \texttt{\$E3} ou~3 du Spectrum Next).
-  \item Vers l'Enterprise en \textbf{16 couleurs} (règle FIXBIAS), les
+  \item Vers l'Enterprise en \textbf{16 couleurs} (règle FIXBIAS :
+    \id{sw-pixel16}, \id{sw-lpixel16}, \id{sw-attr}), les
     couleurs du dessin sont ramenées au 3-3-2 puis réduites à \textbf{8}
     dans les entrées 0 à 7 ; les entrées 8 à 15 reçoivent le bloc FIXBIAS~0
     de la palette par défaut, et les entrées 0 à 7 non utilisées gardent
@@ -126,7 +127,8 @@ plus de deux couleurs.
   \item Vers un mode direct, il n'y a plus de palette : chaque pixel reçoit sa
     couleur, arrondie à la profondeur du mode (5-6-5 pour le PC en RGB
     16~bits et le Falcon en couleur vraie, 5-5-5 pour le YJK, 3-3-2 pour
-    SCREEN~8 du MSX2 et pour l'Enterprise en 256 couleurs).
+    SCREEN~8 du MSX2 et pour l'Enterprise en 256 couleurs, PIXEL ou
+    LPIXEL).
 \end{itemize}
 
 \paragraph{Entre les modes du MSX2 (SCREEN~5 à~8).}
@@ -173,8 +175,8 @@ garanti en général (l'ordre des entrées est recalculé).
 
 \paragraph{Vers l'Enterprise et entre ses modes.}
 \label{sec:conv-enterprise}
-Les quatre modes PIXEL de l'Enterprise partagent les 256 couleurs 3-3-2,
-mais pas les mêmes règles :
+Les neuf modes de l'Enterprise (PIXEL, LPIXEL et ATTRIBUTE) partagent les
+256 couleurs 3-3-2, mais pas les mêmes règles :
 \begin{itemize}
   \item vers les \textbf{16 couleurs} : 8 couleurs libres seulement (entrées
     0 à 7) ; au-delà, elles sont fusionnées (\emph{median cut}) et le
@@ -186,7 +188,24 @@ mais pas les mêmes règles :
     les pixels sont quatre fois plus larges que hauts (4:1) ;
   \item vers les \textbf{2 et 4 couleurs} : réduction à 2 ou 4 couleurs
     (pixels 1:2 en 2 couleurs, carrés en 4 couleurs) ;
-  \item la largeur est arrondie au multiple de 8, 4 ou 2 pixels.
+  \item la largeur est arrondie au multiple de 8, 4 ou 2 pixels (8 en
+    ATTRIBUTE) ;
+  \item entre un mode \textbf{PIXEL} et le mode \textbf{LPIXEL} du même
+    nombre de couleurs, les règles de couleur sont les mêmes : seul le
+    ratio des pixels change (deux fois plus larges en LPIXEL), aucun
+    rééchantillonnage n'est fait et le dessin garde ses pixels, donc paraît
+    deux fois plus large à l'écran ;
+  \item vers le mode \textbf{ATTRIBUTE} : la palette suit la règle des
+    16 couleurs (8 couleurs libres et bloc FIXBIAS), les pixels deviennent
+    carrés (320×256), mais la conversion ne regroupe \textbf{pas} les
+    couleurs par cellule de 8×1 points et ne touche pas au masque : une
+    cellule à plus de deux couleurs reçoit \id{block.colors}, une cellule
+    partiellement couverte reçoit \id{block.mask}
+    (section~\ref{sec:ep-attr-contraintes}). L'option \texttt{-{}-repair}
+    (\ui{Réparer automatiquement les contraintes de bloc (color clash)}
+    dans la fenêtre de conversion,
+    section~\ref{sec:conversion-reparation}) applique la réparation
+    assistée à toutes les frames.
 \end{itemize}
 Exemple réel avec la balle de 16×16 de la section~\ref{sec:sauv-enterprise},
 importée en 4 couleurs (rouge sombre $(3,0,0)$, rouge vif $(7,0,0)$, jaune
@@ -249,6 +268,35 @@ projet créé : balle16i.rsprite
 Au-delà de 8 couleurs, l'import les réduit à 8 et l'indique
 (\enquote{\texttt{couleurs réduites à 8 (entrées 8 à 15 : bloc FIXBIAS de la
 palette courante conservé)}}).
+
+Exemple réel avec une balle ronde de 16×16, importée en 4 couleurs
+(\id{sw-pixel4}, rouge sombre, rouge vif, jaune et blanc, bords
+transparents), convertie en LPIXEL 4 couleurs puis en ATTRIBUTE :
+\begin{lstlisting}
+$ sprite-cli convert balle4.rsprite --machine enterprise --mode sw-lpixel4 balleL4.rsprite
+perte : ratio de pixel différent (1:1 → 2:1) : l'image paraîtra étirée, aucun rééchantillonnage n'est appliqué
+projet converti : balleL4.rsprite
+$ sprite-cli convert balle4.rsprite --machine enterprise --mode sw-attr balleA.rsprite
+[erreur] 3 couleurs dans un bloc de 8×1 (maximum 2) : $60, $E0, $FC — réduire le bloc à ses couleurs majoritaires (réparation assistée) sprite « balle », animation « défaut », frame 1, zone (0, 2)–(7, 2)
+[...]
+[erreur] bloc de 8×1 (8, 15) partiellement transparent — rendre le bloc entièrement opaque ou entièrement transparent (réparation assistée) sprite « balle », animation « défaut », frame 1, zone (8, 15)–(15, 15)
+projet converti : balleA.rsprite
+$ sprite-cli convert balle4.rsprite --machine enterprise --mode sw-attr --repair balleR.rsprite
+projet converti : balleR.rsprite
+$ sprite-cli validate balleR.rsprite
+0 erreur(s), 0 avertissement(s)
+\end{lstlisting}
+Le projet LPIXEL est conforme et ses données \id{ep-linear} sont
+identiques, octet pour octet, à celles du projet d'origine
+(section~\ref{sec:sauv-enterprise}). Sans réparation, le projet ATTRIBUTE
+est créé mais garde ses 37 erreurs (9 \id{block.colors}, 28
+\id{block.mask}) et ne peut pas être exporté
+(section~\ref{sec:ep-attr-contraintes}) ; aucune ligne \enquote{perte}
+n'apparaît, car ses 4 couleurs tiennent dans les entrées 0 à 3 et ses
+pixels restent carrés. Avec \texttt{-{}-repair}, il est conforme : les
+lignes 0 et 15, qui n'avaient que 2 points opaques par cellule, sont
+effacées ; les autres cellules sont complétées et réduites à deux
+couleurs.
 
 \paragraph{Vers le DAI.}
 \label{sec:conv-dai}
@@ -450,9 +498,10 @@ un mode doté de contraintes locales, c'est-à-dire, dans cette version, le
 Spectrum (attributs 8×8), le MSX2 (une couleur par ligne de sprite), les
 Thomson en mode attributs (deux couleurs par groupe de 8×1), le SAM Coupé en
 MODE~1 et~2 (deux index de la même moitié de la CLUT par bloc), le YJK du
-MSX2+ et du turbo~R (groupes de 4~pixels) et le DAI en 16 couleurs (deux
+MSX2+ et du turbo~R (groupes de 4~pixels), le DAI en 16 couleurs (deux
 couleurs et masque entier par champ de 8×1 points,
-section~\ref{sec:conv-dai}). Vers le HAM6 ou le HAM8 de l'Amiga, l'approximation
+section~\ref{sec:conv-dai}) et le mode ATTRIBUTE de l'Enterprise (mêmes
+règles par cellule de 8×1 points, section~\ref{sec:conv-enterprise}). Vers le HAM6 ou le HAM8 de l'Amiga, l'approximation
 Hold-And-Modify est appliquée dans tous les cas, avec ou sans cette option.
 Convertir un projet vers son propre mode avec cette option répare donc toutes
 ses frames d'un coup. Les scènes sont conservées telles quelles par la

@@ -1,4 +1,4 @@
-% Enterprise 64/128 (Nick), mode PIXEL : octet de la RAM vidéo dans chaque
+% Enterprise 64/128 (Nick), modes PIXEL et LPIXEL (mêmes octets) : octet de la RAM vidéo dans chaque
 % profondeur, octet de couleur Nick, palette (COL0-COL7, FIXBIAS) et format
 % ep-linear (masque puis donnée par octet).
 % Sources : crates/sprite-formats/src/native/enterprise.rs (pixel_bits,
@@ -64,6 +64,6 @@
   \node[txt=9.6cm] at (3.7,-6.45) {pixels (rouge vif, transparent) : pour chaque octet de la RAM vidéo,
     masque puis donnée ; bits de masque à 1 = pixel transparent (donnée à 0)};
   \node[txt=15.6cm] at (-3.4,-7.35) {Affichage : \texttt{écran = (écran AND masque) OR donnée}.
-    Adresse Nick : $y \times 80 + x / \mathit{pixels\_par\_octet}$ (256~lignes de 80~octets en
-    \texttt{\&0000} ; \texttt{pixels\_per\_byte}).};
+    Adresse Nick : $y \times \mathit{octets\_par\_ligne} + x / \mathit{pixels\_par\_octet}$ (256~lignes de
+    80~octets en PIXEL, 40 en LPIXEL, mêmes octets, en \texttt{\&0000} ; \texttt{NickLayout}).};
 \end{tikzpicture}

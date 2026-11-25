@@ -235,7 +235,7 @@ de l'utilisateur, `-video none`) : injection Lua en `&1000` (banque A), PC à
 prototype préalable (352 points, 16 couleurs, motif connu) avait donné
 0 écart sur 352 × 260 points.
 
-### [enterprise-nick] Enterprise 64/128 — mode PIXEL de Nick (jalon 5, 2026-11-23)
+### [enterprise-nick] Enterprise 64/128 — modes PIXEL, LPIXEL et ATTRIBUTE de Nick (jalon 5, 2026-11-23 et 2026-11-25)
 
 | Point | Valeur retenue | Confiance |
 |---|---|---|
@@ -245,6 +245,9 @@ prototype préalable (352 points, 16 couleurs, motif connu) avait donné
 | Couleur | octet `G0 R0 B0 G1 R1 B1 G2 R2` (b7 → b0), **indice 2 = poids fort** : R = b0·4 + b3·2 + b6, V = b1·4 + b4·2 + b7, B = b2·2 + b5 | haute (vérifiée) |
 | Couleurs 8–15 (16 c.) | `8 × FIXBIAS + (n − 8)` en octets de couleur, FIXBIAS = port `&80` b0–b4 : bloc de 8 couleurs commun à l'écran | haute (vérifiée) |
 | Mémoire | Nick voit les segments `&FC–&FF` (adresse Nick N = segment `&FC + N / &4000`) sans la pagination de Dave ; le Z80 les voit par les ports `&B0–&B3` ; `&B4` = interruptions de Dave | haute |
+| LPIXEL (mode 7) | un octet par créneau, chaque pixel deux fois plus large qu'en PIXEL, **même codage des octets** : 320/160/80/40 pixels, **40 octets par ligne** ; LD2 inutilisé | haute (MAME `do_lpixel`, `write_pixels_lpixel` ; vérifiée, 2026-11-25) |
+| ATTRIBUTE (mode 2) | par créneau, un octet d'attribut lu en LD1 (bits 7–4 = couleur de fond, 3–0 = couleur d'avant-plan, couleurs 0–15 : COL0–7 de la LPT, 8–15 = bloc FIXBIAS) et un octet de motif lu en LD2 (8 points doublés, bit 7 = gauche, 1 = avant-plan) : 320 points, **2 couleurs par cellule de 8 points** ; bits de couleur de MB non lus par MAME (mis à 0) | haute (MAME `do_attr`, `get_color_index` ; vérifiée, 2026-11-25) |
+| ATTRIBUTE : lignes | MAME recharge LD1 au début de chaque ligne d'une même entrée de LPT (`NICK_ATTR_MODE` : « reload LD1 ») et fait avancer LD2 : les attributs seraient communs à toutes les lignes de l'entrée (cellules 8 × N). Avec **une entrée de LPT par ligne**, LD1 et LD2 sont chargés à chaque ligne : cellules **8×1** quel que soit le comportement de VRES sur le matériel | haute (vérifiée dans MAME) ; matériel : non vérifié |
 | Niveaux affichés | document : linéaires ; MAME (`nick.cpp`, réseau de résistances) : R/V 0, 33, 70, 102, 153, 185, 222, 255 ; B 0, 69, 186, 255. L'éditeur affiche les niveaux linéaires | moyenne (affichage) |
 
 Sources : *Nick Chip Programmers Guide* (D. Bouman), transcription
@@ -281,6 +284,22 @@ de l'octet attendu (modèle de la RAM vidéo, palette de la LPT, FIXBIAS 9 en
 16 couleurs) : **0 pixel différent** dans les quatre modes (2026-11-23).
 Un prototype préalable (motif 256 couleurs, octet = 3x + y) avait donné
 0 écart sur 80 × 256 pixels et confirmé l'ordre des bits et la table de MAME.
+
+Ajouts du 2026-11-25 : modes `sw-lpixel2`, `sw-lpixel4`, `sw-lpixel16`
+(règle `NickFixBias`), `sw-lpixel256` (40 octets par ligne, même format
+`ep-linear`, routine `ep_draw_masked` avec `DE = 40` et adresse par
+`ep_scr_addr40`) et `sw-attr` (320×256, 16 couleurs, contraintes
+`ColorsPerBlock` 8×1 à 2 couleurs et `UniformBlockMask` 8×1 : le sprite
+réécrit l'attribut de chaque cellule qu'il couvre, une cellule doit donc
+être entièrement opaque ou transparente ; position à la cellule près).
+Format `ep-linear` ATTRIBUTE : 3 octets par cellule (masque `&00`/`&FF`,
+attribut, motif), fond = couleur du premier point ; motifs en `&0000`,
+attributs en `&2800` (40 octets par ligne), routine `ep_draw_attr` ;
+programme d'exemple avec 256 entrées de LPT d'une ligne (LD1 = `&2800 + 40
+y`, LD2 = `40 y`) construites au démarrage (ADR-039). Vérification : même
+cible, 9 modes, positions dans la ligne (colonne 31 pour les lignes de
+40 octets), modèle des motifs et des attributs : **0 pixel différent**
+dans les neuf modes (2026-11-25).
 
 ### [v9938-bitmap] MSX2 — modes bitmap SCREEN 5 à 8 (jalon 5, 2026-11-23)
 
@@ -816,8 +835,9 @@ Ces exports ont le statut « validé par émulateur ». Aucun n'est encore
   batterie complète rejouée dans Xephyr le 2026-11-22 : 14 cibles réussies ;
 - cible `dai` (2026-11-23) : six modes graphiques dans MAME 0.264 (dai),
   comparaison exacte, **0 pixel différent** ;
-- cible `enterprise` (2026-11-23) : mode PIXEL 2, 4, 16 et 256 couleurs dans
-  MAME 0.264 (ep128), comparaison exacte des couleurs, **0 pixel différent** ;
+- cible `enterprise` (2026-11-23, étendue le 2026-11-25) : modes PIXEL et
+  LPIXEL 2, 4, 16 et 256 couleurs et ATTRIBUTE dans MAME 0.264 (ep128),
+  comparaison exacte des couleurs, **0 pixel différent** dans les neuf modes ;
 - cible `msx2-sw` (2026-11-23) : SCREEN 5 à 8 dans openMSX 19.1 (C-BIOS
   MSX2), **0 pixel différent** dans les quatre modes ;
 - cible `cpcplus` étendue le 2026-11-23 aux modes logiciels 0, 1, 2 (cpcec
@@ -924,11 +944,12 @@ autres modes du TO8 restent prévus.
   <https://en.wikipedia.org/wiki/Thomson_TO7>,
   <https://fr.wikipedia.org/wiki/Thomson_MO5>.
 
-### Enterprise 64/128 (Nick) — confiance haute (mode PIXEL)
+### Enterprise 64/128 (Nick) — confiance haute (PIXEL, LPIXEL, ATTRIBUTE)
 
-> Mode PIXEL implémenté au jalon 5 (voir [enterprise-nick] plus haut) ; le
-> mode ATTRIBUTE (cellules 8×1, **correction** : pas 8×8 « comme le
-> Spectrum »), LPIXEL, l'entrelacé 640×512 et les palettes par bande de
+> Mode PIXEL implémenté au jalon 5, LPIXEL et ATTRIBUTE le 2026-11-25 (voir
+> [enterprise-nick] plus haut). **Correction** confirmée : le mode
+> ATTRIBUTE a des cellules 8×1 (une entrée de LPT par ligne), pas 8×8
+> « comme le Spectrum ». L'entrelacé 640×512 et les palettes par bande de
 > lignes restent prévus.
 
 ### DAI Imagination Machine — confiance haute (modes graphiques)
@@ -1074,7 +1095,7 @@ Le mode 13h est implémenté depuis le jalon 5 (voir [pc-vga]).
 | 7 | MSX2+ : « 16 millions de couleurs ? » | 19 268 (YJK) / 12 499 + 16 | appliqué à SCREEN 12 (`msx2plus.rs`, `sw-yjk`) ; SCREEN 10/11 prévus |
 | 8 | turbo R : 512×512 256 couleurs | inexistant | appliqué (mode non proposé ; le turbo R reprend les modes du MSX2+) |
 | 9 | TO9 = TO8 + 320×200 4 c. | modes identiques TO8/TO9 | appliqué au TO8 (bitmap 4) ; TO9 : mode attributs (`TO9_MODES`), modes bitmap prévus |
-| 10 | Enterprise : 320×256 « comme Spectrum » | attributs 8×1 | consigné (mode PIXEL implémenté ; mode ATTRIBUTE prévu) |
+| 10 | Enterprise : 320×256 « comme Spectrum » | attributs 8×1 | appliqué (mode `sw-attr`, cellules 8×1 avec une entrée de LPT par ligne, vérifié dans MAME le 2026-11-25) |
 | 11 | DAI : 528×240 | non confirmé (528 = mode texte) | consigné (modes 88, 176, 352 points implémentés ; 528 prévu) |
 | 12 | MCGA : « 256 parmi 16 millions » | parmi 262 144 | appliqué (`vga.rs`, `sw-mode13h`) |
 | 13 | Next : « 64 ou 128 sprites » | 128 sprites ; 64/128 = motifs | appliqué (`next.rs`) |

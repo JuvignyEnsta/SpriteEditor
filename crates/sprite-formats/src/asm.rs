@@ -2572,13 +2572,15 @@ regs:   db 0x{r0:02X}, 0x80, 0x40, 0x81, 0x1F, 0x82, 0x00, 0x87, 0x2A, 0x88, 0x8
     )
 }
 
-/// Routines Z80 Enterprise (sjasmplus), mode PIXEL de Nick (format
-/// `ep-linear`) :
+/// Routines Z80 Enterprise (sjasmplus), modes PIXEL et LPIXEL de Nick
+/// (format `ep-linear`) :
 ///
 /// - **`ep_scr_addr`** : `D` = ligne (0–255), `E` = colonne d'octet
 ///   (0–79) → `HL` = `&4000 + 80 × D + E`, adresse Z80 de l'octet quand les
 ///   segments vidéo `&FC` et `&FD` sont en pages 1 et 2 (ports `&B1`,
 ///   `&B2`) et que l'image commence à l'adresse Nick 0. Détruit `AF`.
+/// - **`ep_scr_addr40`** : de même pour une ligne de 40 octets (LPIXEL,
+///   motifs d'ATTRIBUTE) : `HL = &4000 + 40 × D + E`. Détruit `AF`.
 /// - **`ep_draw_masked`** : `IX` = données d'une frame (masque, donnée, …),
 ///   `B` = hauteur, `C` = largeur en octets, `HL` = adresse du coin
 ///   supérieur gauche, `DE` = octets par ligne (80) ; `écran = (écran AND
@@ -2586,11 +2588,12 @@ regs:   db 0x{r0:02X}, 0x80, 0x40, 0x81, 0x1F, 0x82, 0x00, 0x87, 0x2A, 0x88, 0x8
 ///   Pile : 4 octets.
 /// - **Positionnement** : à l'octet près horizontalement (8, 4, 2 ou
 ///   1 pixel selon le mode), à la ligne près verticalement. Aucun découpage.
+///   En LPIXEL, `DE` = 40.
 pub const EP_DRAW_MASKED: &str = r#"; ---------------------------------------------------------------------------
-; ep_draw_masked : sprite masqué au format ep-linear, Enterprise (Nick, PIXEL).
+; ep_draw_masked : sprite masqué au format ep-linear, Enterprise (Nick, PIXEL et LPIXEL).
 ;   CPU Z80, assembleur sjasmplus.
 ;   Entrée : IX = données (masque, donnée, ...)   B = hauteur (lignes)
-;            C  = largeur en octets                DE = octets par ligne (80)
+;            C  = largeur en octets                DE = octets par ligne (80 PIXEL, 40 LPIXEL)
 ;            HL = adresse Z80 du coin supérieur gauche (voir ep_scr_addr)
 ;   Écran : (écran AND masque) OR donnée.
 ;   Détruit : AF, BC, HL, IX ; conserve DE.
@@ -2640,6 +2643,86 @@ ep_scr_addr:
         ld h, a
         pop bc
         ret
+
+; ep_scr_addr40 : D = ligne 0-255, E = colonne d'octet 0-39 -> HL = &4000 + 40D + E
+;   (lignes de 40 octets : LPIXEL, motifs d'ATTRIBUTE). Détruit AF.
+ep_scr_addr40:
+        push bc
+        ld h, 0
+        ld l, d
+        add hl, hl
+        add hl, hl
+        add hl, hl              ; 8 D
+        ld b, h
+        ld c, l
+        add hl, hl
+        add hl, hl              ; 32 D
+        add hl, bc              ; 40 D
+        ld a, l
+        add a, e
+        ld l, a
+        jr nc, .sans_retenue
+        inc h
+.sans_retenue:
+        ld a, h
+        add a, 0x40
+        ld h, a
+        pop bc
+        ret
+"#;
+
+/// Routine Z80 Enterprise (sjasmplus), mode **ATTRIBUTE** de Nick (format
+/// `ep-linear` en cellules : masque, attribut, motif ; voir
+/// `native::enterprise::encode_frame_attr`). À assembler avec
+/// [`EP_DRAW_MASKED`] (qui fournit `ep_scr_addr40`).
+///
+/// - **`ep_draw_attr`** : `IX` = données d'une frame, `B` = hauteur, `C` =
+///   largeur en cellules, `HL` = adresse Z80 du **motif** de la cellule en
+///   haut à gauche (`ep_scr_addr40`) ; l'attribut correspondant est à
+///   `HL + EP_ATTR_OFS` (`&2800` : 256 lignes de 40 octets de motifs, puis
+///   les attributs dans le même ordre). Pour chaque cellule : `motif =
+///   (motif AND masque) OR motif_donnée`, de même pour l'attribut ; une
+///   cellule transparente (masque `&FF`, données nulles) laisse l'écran
+///   intact. Détruit `AF`, `BC`, `DE`, `HL`, `IX`. Pile : 4 octets.
+/// - **Positionnement** : à la cellule près (8 points), à la ligne près.
+pub const EP_DRAW_ATTR: &str = r#"; ---------------------------------------------------------------------------
+; ep_draw_attr : sprite au format ep-linear ATTRIBUTE (masque, attribut, motif
+;   par cellule de 8 points), Enterprise (Nick, mode ATTRIBUTE).
+;   CPU Z80, assembleur sjasmplus. Nécessite ep_scr_addr40 (ep_draw_masked).
+;   Entrée : IX = données   B = hauteur (lignes)   C = largeur en cellules
+;            HL = adresse Z80 du motif du coin supérieur gauche
+;   Motifs : 40 octets par ligne ; attributs à HL + EP_ATTR_OFS.
+;   Détruit : AF, BC, DE, HL, IX.
+; ---------------------------------------------------------------------------
+EP_ATTR_OFS EQU 0x2800
+ep_draw_attr:
+.ligne:
+        push bc
+        push hl
+        ld b, c
+.cellule:
+        ld a, (hl)
+        and (ix+0)              ; masque : &FF = cellule transparente
+        or (ix+2)               ; motif
+        ld (hl), a
+        ld de, EP_ATTR_OFS
+        add hl, de
+        ld a, (hl)
+        and (ix+0)
+        or (ix+1)               ; attribut : fond (7-4), avant-plan (3-0)
+        ld (hl), a
+        ld de, -EP_ATTR_OFS + 1
+        add hl, de              ; motif de la cellule suivante
+        inc ix
+        inc ix
+        inc ix
+        djnz .cellule
+        pop hl
+        ld de, 40
+        add hl, de              ; ligne suivante
+        pop bc
+        djnz .ligne
+        ret
 "#;
 
 /// Taille maximale (octets, masque compris) de la frame qu'accepte
@@ -2658,19 +2741,33 @@ pub struct EpExample<'a> {
     pub palette: &'a str,
     /// Programme produit (application EXOS de type 5).
     pub com: &'a str,
-    /// Bits de couleur de l'octet de mode : 0 = 2, 1 = 4, 2 = 16,
-    /// 3 = 256 couleurs.
-    pub colour_mode: u8,
+    /// Géométrie du mode (mode d'affichage, octets par ligne, bits de
+    /// couleur de l'octet de mode).
+    pub layout: sprite_hardware::profiles::enterprise::NickLayout,
     /// Valeur de FIXBIAS (port `&80`, 0–31).
     pub fixbias: u8,
-    /// Octet de remplissage du fond.
+    /// Octet de remplissage de toute l'image (motifs et attributs).
     pub fill: u8,
-    /// Largeur du sprite en octets.
+    /// Largeur du sprite en octets (en cellules en ATTRIBUTE).
     pub width_bytes: u8,
     /// Hauteur en lignes.
     pub height: u8,
-    /// Positions (ligne, colonne d'octet).
+    /// Positions (ligne, colonne d'octet ou de cellule).
     pub positions: &'a [(u8, u8)],
+}
+
+impl EpExample<'_> {
+    /// Octets d'une frame dans le fichier de données (2 par octet en PIXEL
+    /// et LPIXEL, 3 par cellule en ATTRIBUTE).
+    pub fn frame_len(&self) -> u32 {
+        use sprite_hardware::profiles::enterprise::NickDisplay;
+        let per = if self.layout.display == NickDisplay::Attribute {
+            3
+        } else {
+            2
+        };
+        per * u32::from(self.width_bytes) * u32::from(self.height)
+    }
 }
 
 /// Programme d'exemple Enterprise : application EXOS de **type 5** (en-tête
@@ -2686,17 +2783,94 @@ pub struct EpExample<'a> {
 /// rend pas la main à EXOS. Prévu pour un Enterprise 128 (la page 0 ne doit
 /// pas être un segment vidéo).
 pub fn ep_example_com(e: &EpExample<'_>) -> String {
-    let frame_len = 2 * e.width_bytes as u32 * e.height as u32;
+    use sprite_hardware::profiles::enterprise::NickDisplay;
+    let frame_len = e.frame_len();
+    let attr = e.layout.display == NickDisplay::Attribute;
+    let bpl = e.layout.bytes_per_line;
+    let (addr, draw) = match (e.layout.display, bpl) {
+        (NickDisplay::Attribute, _) => ("ep_scr_addr40", "ep_draw_attr"),
+        (_, 40) => ("ep_scr_addr40", "ep_draw_masked"),
+        _ => ("ep_scr_addr", "ep_draw_masked"),
+    };
     let mut calls = String::new();
     for &(y, xb) in e.positions {
         calls.push_str(&format!(
-            "        ld d, {y}\n        ld e, {xb}\n        call ep_scr_addr\n        ld de, 80\n        ld ix, sprite\n        ld b, {}\n        ld c, {}\n        call ep_draw_masked\n",
+            "        ld d, {y}\n        ld e, {xb}\n        call {addr}\n{}        ld ix, sprite\n        ld b, {}\n        ld c, {}\n        call {draw}\n",
+            if attr { String::new() } else { format!("        ld de, {bpl}\n") },
             e.height, e.width_bytes
         ));
     }
-    let mb = (e.colour_mode & 3) << 5 | 0x12;
+    let mb = e.layout.mode_byte();
+    // Entrée(s) de LPT de l'image : une seule de 256 lignes (PIXEL, LPIXEL),
+    // ou 256 entrées d'une ligne construites par le programme (ATTRIBUTE :
+    // LD1 = attributs en &2800 + 40 y, LD2 = motifs en 40 y).
+    let (image_lpt, build_lpt) = if attr {
+        (
+            "        ; (256 entrées de l'image construites au démarrage, entre les blocs)\nlpt_bas:                ; blocs du bas, recopiés après les entrées de l'image\n".to_string(),
+            format!(
+                r#"        ld ix, 0x9000 + 5 * 16  ; entrées de l'image (après les 5 du haut)
+        ld hl, 0x2800           ; LD1 : attributs (adresse Nick)
+        ld de, 0x0000           ; LD2 : motifs
+        ld b, 0                 ; 256 lignes
+.lpt_attr:
+        ld (ix+0), 0xFF         ; SC : 1 ligne
+        ld (ix+1), 0x{mb:02X}           ; MB : ATTRIBUTE
+        ld (ix+2), 0x0B         ; LM
+        ld (ix+3), 0x33         ; RM
+        ld (ix+4), l
+        ld (ix+5), h
+        ld (ix+6), e
+        ld (ix+7), d
+        push bc
+        push de
+        push hl
+        push ix
+        pop hl
+        ld de, 8
+        add hl, de
+        ex de, hl               ; DE = COL0 de l'entrée
+        ld hl, palette
+        ld bc, 8
+        ldir
+        pop hl
+        ld bc, 40
+        add hl, bc              ; attributs de la ligne suivante
+        pop de
+        ex de, hl
+        add hl, bc              ; motifs de la ligne suivante
+        ex de, hl
+        ld bc, 16
+        add ix, bc
+        pop bc
+        djnz .lpt_attr
+        ld hl, lpt_bas          ; entrées du bas, après celles de l'image
+        ld de, 0x9000 + 5 * 16 + 256 * 16
+        ld bc, lpt_fin - lpt_bas
+        ldir
+"#
+            ),
+        )
+    } else {
+        (
+            format!(
+                "        db 0x00, 0x{mb:02X}, 0x0B, 0x33, 0, 0, 0, 0 ; 256 lignes, image en &0000\n        INCBIN \"{}\", 0, 8\n",
+                e.palette
+            ),
+            String::new(),
+        )
+    };
+    let routines = if attr {
+        format!("{EP_DRAW_MASKED}\n{EP_DRAW_ATTR}")
+    } else {
+        EP_DRAW_MASKED.to_string()
+    };
+    let palette_data = if attr {
+        format!("palette:\n        INCBIN \"{}\", 0, 8\n", e.palette)
+    } else {
+        String::new()
+    };
     format!(
-        r#"; Programme Enterprise (Nick, mode PIXEL) d'exemple généré par l'éditeur de
+        r#"; Programme Enterprise (Nick, mode {display}) d'exemple généré par l'éditeur de
 ; sprites rétro. CPU Z80, assembleur sjasmplus.
 ; Application EXOS de type 5 : chargée et lancée en &0100.
 ; Assemblage : sjasmplus <ce fichier>.asm  -> {com}
@@ -2713,7 +2887,7 @@ start:  di
         out (0xB1), a           ;   adresse Nick N -> &4000 + N
         ld a, 0xFD
         out (0xB2), a
-        ld hl, 0x4000           ; fond : 80 octets x 256 lignes
+        ld hl, 0x4000           ; fond : adresses Nick &0000-&4FFF (image, attributs)
         ld de, 0x4001
         ld bc, 20479
         ld (hl), 0x{fill:02X}
@@ -2722,7 +2896,7 @@ start:  di
         ld de, 0x9000
         ld bc, lpt_fin - lpt
         ldir
-        ld a, 0x{fixbias:02X}
+{build_lpt}        ld a, 0x{fixbias:02X}
         out (0x80), a           ; FIXBIAS
         xor a
         out (0x81), a           ; bordure noire
@@ -2742,12 +2916,10 @@ lpt:    ; SC (256 - lignes), MB, LM, RM, LD1 (2), LD2 (2), COL0-COL7
         db 0xFF, 0x00, 0x3F, 0x20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
         db 0xED, 0x02, 0x06, 0x3F, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
         db 0xFD, 0x02, 0x3F, 0x3F, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
-        db 0x00, 0x{mb:02X}, 0x0B, 0x33, 0, 0, 0, 0 ; 256 lignes PIXEL, image en &0000
-        INCBIN "{palette}", 0, 8
-        db 0xED, 0x02, 0x3F, 0x3F, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+{image_lpt}        db 0xED, 0x02, 0x3F, 0x3F, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
         db 0xF7, 0x03, 0x3F, 0x3F, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
 lpt_fin:
-{routine}
+{palette_data}{routine}
 sprite:
         INCBIN "{data}", 0, {frame_len}
 fin_programme:
@@ -2756,9 +2928,13 @@ fin_programme:
         com = e.com,
         fill = e.fill,
         fixbias = e.fixbias & 0x1F,
-        palette = e.palette,
-        routine = EP_DRAW_MASKED,
+        routine = routines,
         data = e.data,
+        display = match e.layout.display {
+            NickDisplay::Pixel => "PIXEL",
+            NickDisplay::LPixel => "LPIXEL",
+            NickDisplay::Attribute => "ATTRIBUTE",
+        },
     )
 }
 
