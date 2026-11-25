@@ -77,8 +77,8 @@ section~\ref{sec:sprite-verify}) :
     (section~\ref{sec:exp-msx2plus}) ;
   \item \code{amiga-planar}, \code{amiga-asm} (jalon~5) : FS-UAE 3.0.3,
     A500 (Kickstart~1.3) pour les cinq modes OCS, dont l'Extra Half-Brite et
-    le HAM6 (24~novembre 2026), et A1200 (Kickstart 40.063) pour le mode
-    AGA, chacun avec la routine 68000 et la routine au blitter
+    le HAM6 (24~novembre 2026), et A1200 (Kickstart 40.063, soit 3.1) pour
+    les deux modes AGA, dont le HAM8 (25~novembre 2026), chacun avec la routine 68000 et la routine au blitter
     (sections~\ref{sec:exp-amiga-sw} et~\ref{sec:asm-amiga-sw}) ;
   \item \code{msx2-bitmap}, \code{msx2-bitmap-asm} (jalon~5) : openMSX 19.1
     (C-BIOS MSX2), SCREEN~5 à~8 (section~\ref{sec:exp-msx2-sw}) ;
@@ -232,7 +232,7 @@ compatible (section~\ref{sec:codegen}).
   \code{archimedes-}\allowbreak\code{asm} & idem & \code{arc\_draw.s} (routine ARM2), \code{base.arc} (première frame), \code{exemple.s} (→ binaire pour \hex{\&8000}, palette incluse dans le source) ; \code{EmulatorVerified} (jalon~5) \\
   \code{msx2plus-yjk} & \code{msx2plus/sw-yjk}, \code{msx-turbo-r/sw-yjk} & \code{base\_<sprite>.yjk} par sprite (pas de palette : couleur directe) ; \code{EmulatorVerified} (MSX2+), \code{TestedByVectors} (turbo~R) (jalon~5, section~\ref{sec:exp-msx2plus}) \\
   \code{msx2plus-rom} & idem & \code{yjk\_draw.asm} (routine Z80), \code{base.yjk} (première frame), \code{exemple.asm} (→ \code{exemple.rom}, 16~Ko) ; \code{EmulatorVerified} (MSX2+), \code{Experimental} (turbo~R) \\
-  \code{amiga-planar} & \code{amiga-ocs/sw-lores32}, \code{sw-lores16}, \code{sw-hires16}, \code{sw-ehb}, \code{sw-ham6}, \code{amiga-aga/sw-lores256} & \code{base\_<sprite>.bob} par sprite (index, ou opérations HAM6), \code{base\_<sprite>\_$k$.iff} (une image IFF ILBM par frame, \code{CAMG} EHB ou HAM), \code{base.pal} (premier sprite ; 32~registres en EHB, 16 en HAM6) ; \code{EmulatorVerified} (jalon~5, section~\ref{sec:exp-amiga-sw}) \\
+  \code{amiga-planar} & \code{amiga-ocs/sw-lores32}, \code{sw-lores16}, \code{sw-hires16}, \code{sw-ehb}, \code{sw-ham6}, \code{amiga-aga/sw-lores256}, \code{sw-ham8} & \code{base\_<sprite>.bob} par sprite (index, ou opérations HAM6/HAM8), \code{base\_<sprite>\_$k$.iff} (une image IFF ILBM par frame, \code{CAMG} EHB ou HAM), \code{base.pal} (premier sprite ; 32~registres en EHB, 16 en HAM6, 256 en AGA dont les 64~registres de base du HAM8) ; \code{EmulatorVerified} (jalon~5, section~\ref{sec:exp-amiga-sw}) \\
   \code{amiga-asm} & idem & \code{amiga\_blit.s} (routine au blitter), \code{amiga\_draw.s} (routine 68000), \code{base.bob} (première frame), \code{base.pal}, \code{exemple.s} (→ exécutable AmigaDOS \code{exemple}, dessin au blitter) ; \code{EmulatorVerified} (jalon~5) \\
   \code{next-sprites} & \code{spectrum-next/}\allowbreak\code{hw-sprite-8bit}, \code{hw-sprite-4bit} & \code{base.spr} (un motif par frame, 256 ou 128 octets ; 64 ou 128 au plus), \code{base.nxp} (2 octets par entrée, premier sprite) ; \code{EmulatorVerified} (jalon~4, section~\ref{sec:next-format}) \\
   \code{next-nex} & idem & fichiers de \code{next-sprites} + \code{exemple.asm} (→ \code{exemple.nex}) ; \code{EmulatorVerified} (jalon~4) \\
@@ -1790,9 +1790,9 @@ section~\ref{sec:asm-msx2plus}.
 \label{sec:exp-amiga-sw}
 
 Référence \code{[amiga-planar]} \cite{amiga-hrm,amiga-ilbm} et, pour
-l'Extra Half-Brite et le HAM6, \code{[amiga-ham-ehb]} \cite{winuae}. Module
+l'Extra Half-Brite, le HAM6 et le HAM8, \code{[amiga-ham-ehb]} \cite{winuae}. Module
 \fichier{native/amiga\_planar.rs}, exporteurs \code{amiga-planar} et
-\code{amiga-asm} (ADR-030, ADR-036, section~\ref{sec:mat-amiga-sw}). La
+\code{amiga-asm} (ADR-030, ADR-036, ADR-037, section~\ref{sec:mat-amiga-sw}). La
 fonction privée \code{amiga\_sw(machine, mode)} de \fichier{export.rs}
 choisit le nombre de plans, la résolution, l'affichage (\code{ViewMode}) et
 le nombre de registres de couleur, et refuse les combinaisons incohérentes :
@@ -1801,6 +1801,7 @@ le nombre de registres de couleur, et refuse les combinaisons incohérentes :
   plans d'un mode logiciel Amiga (\fichier{crates/sprite-formats/src/export.rs}).},label={lst:amiga-sw}]
 fn amiga_sw(machine: &str, mode: &str) -> Option<AmigaSw> {
     use amiga_planar::ViewMode;
+    use sprite_hardware::ham::HamMode;
     use sprite_hardware::profiles::amiga::{is_hires, palette_registers, planes};
     let aga = machine == "amiga-aga";
     if !(aga || machine == "amiga-ocs") {
@@ -1810,7 +1811,8 @@ fn amiga_sw(machine: &str, mode: &str) -> Option<AmigaSw> {
     let hires = is_hires(mode);
     let view = match mode {
         "sw-ehb" => ViewMode::ExtraHalfBrite,
-        "sw-ham6" => ViewMode::Ham6,
+        "sw-ham6" => ViewMode::Ham(HamMode::Ham6),
+        "sw-ham8" => ViewMode::Ham(HamMode::Ham8),
         _ if hires => ViewMode::Hires,
         _ => ViewMode::Lores,
     };
@@ -1826,12 +1828,15 @@ fn amiga_sw(machine: &str, mode: &str) -> Option<AmigaSw> {
 
 \noindent \code{planes(mode)} vaut 5 (\code{sw-lores32}), 4
 (\code{sw-lores16}, \code{sw-hires16}), 6 (\code{sw-ehb}, \code{sw-ham6})
-ou 8 (\code{sw-lores256}) et \code{None} pour les modes de sprites
-matériels ; la condition \code{aga == (planes == 8)} réserve le mode
-8~plans à l'AGA et les modes OCS à la machine OCS ;
-\code{palette\_registers(mode)} donne $2^{\mathit{plans}}$, 32 en EHB et 16
-en HAM6. L'énumération publique \code{ViewMode} décrit l'affichage associé
-aux données :
+ou 8 (\code{sw-lores256}, \code{sw-ham8}) et \code{None} pour les modes de
+sprites matériels ; la condition \code{aga == (planes == 8)} réserve les
+modes 8~plans à l'AGA et les modes OCS à la machine OCS ;
+\code{palette\_registers(mode)} donne $2^{\mathit{plans}}$, 32 en EHB, 16
+en HAM6 et 64 en HAM8 (le champ \code{registers} n'est utilisé que sur
+OCS/ECS : en AGA, le \fichier{.pal} contient toujours les 256~registres).
+L'énumération publique \code{ViewMode} décrit l'affichage associé aux
+données ; depuis ADR-037, la variante \code{Ham6} est remplacée par
+\code{Ham(HamMode)} :
 
 \begin{center}
   \small
@@ -1842,7 +1847,8 @@ aux données :
     \code{Lores} & basse résolution, valeur = index & \hex{\$0000} & $2^{\mathit{plans}}$ \\
     \code{Hires} & haute résolution & \hex{\$8000} & $2^{\mathit{plans}}$ \\
     \code{ExtraHalfBrite} & \code{sw-ehb}, valeur = index 0--63 & \hex{\$0080} & 64 \\
-    \code{Ham6} & \code{sw-ham6}, valeur = opération \texttt{cc nnnn} & \hex{\$0800} & 16 \\
+    \code{Ham(Ham6)} & \code{sw-ham6}, valeur = opération \texttt{cc nnnn} & \hex{\$0800} & 16 \\
+    \code{Ham(Ham8)} & \code{sw-ham8}, valeur = opération \texttt{nnnnnn cc} & \hex{\$0800} & 64 \\
     \bottomrule
   \end{tabular}
 \end{center}
@@ -1850,8 +1856,9 @@ aux données :
 \noindent Deux fonctions privées choisissent les données selon le mode :
 \code{amiga\_codes(ctx, cc)} renvoie les registres d'un sprite
 (\code{cc.codes} en mode indexé, \code{cc.base} en HAM) et
-\code{amiga\_frame\_bytes(ctx, sw, cc, frame)} appelle
-\code{encode\_frame\_ham6} en HAM6 (16~premiers registres de base) et
+\code{amiga\_frame\_bytes(ctx, sw, cc, frame)} appelle, si \code{sw.view}
+vaut \code{ViewMode::Ham(ham)}, \code{encode\_frame\_ham(ham, frame,
+\&base\_codes(ham, \&cc.base), t)} (16 ou 64~premiers registres de base) et
 \code{encode\_frame} sinon.
 
 \begin{itemize}
@@ -1859,8 +1866,9 @@ aux données :
     planes: u32, values: \&[Option<u32>]) -> Result<Vec<u8>, FormatError>}
     écrit des valeurs déjà calculées (\code{None} = transparent, ligne par
     ligne) ; \code{encode\_frame(frame, planes, t)} lui passe les index
-    d'une frame indexée, \code{encode\_frame\_ham6(frame, base, t)} les
-    opérations HAM6 (ci-dessous). Mots de 16~bits \textbf{gros-boutistes},
+    d'une frame indexée, \code{encode\_frame\_ham(mode, frame, base, t)}
+    les opérations HAM6 ou HAM8 sur \code{mode.planes()} plans
+    (ci-dessous). Mots de 16~bits \textbf{gros-boutistes},
     bit~15 = pixel de gauche du mot ; pour chaque ligne, de haut en bas,
     \code{planes} rangées de $w/16$ mots (plan~0 = bit de poids faible de
     la valeur), puis \textbf{une rangée de masque} (bit à~1 = pixel
@@ -1876,7 +1884,7 @@ aux données :
   \item \textbf{image IFF} (\code{base\_<sprite>\_$k$.iff}, une par frame,
     \code{ilbm(size: Size, planes: u32, body: \&[u8], rgb: \&[u32], view:
     ViewMode) -> Vec<u8>}, qui ne peut plus échouer : le \code{BODY} est
-    calculé avant, par \code{encode\_frame} ou \code{encode\_frame\_ham6}) :
+    calculé avant, par \code{encode\_frame} ou \code{encode\_frame\_ham}) :
     \code{FORM} … \code{ILBM}, chunk \code{BMHD} de 20~octets ($w$, $h$,
     $x = y = 0$, nPlanes, masking = 1, compression = 0, pad,
     transparentColor = 0, aspect 1:1 ou 1:2 en haute résolution, page 320
@@ -1888,8 +1896,9 @@ aux données :
     8~bits) : avec 32~entrées seulement, un lecteur comme \code{ilbmtoppm}
     divise par deux les valeurs \emph{8~bits} (\hex{\$F} → 127 au lieu de
     \hex{\$7} → 119), alors que les lecteurs qui n'utilisent que 32~entrées
-    recalculent leurs demi-teintes et ne sont pas gênés ; en HAM6, elle
-    contient les 16~registres de base ;
+    recalculent leurs demi-teintes et ne sont pas gênés ; en HAM, elle
+    contient les registres de base (16 en HAM6, 64 en HAM8, avec
+    nPlanes = 8) ;
   \item \textbf{palette} (\code{.pal}, premier sprite) : OCS/ECS,
     \code{encode\_palette\_ocs(codes, registers)} : un mot \hex{\$0RGB} par
     registre \code{COLORxx}, \code{registers} =
@@ -1899,26 +1908,33 @@ aux données :
     \code{encode\_palette\_aga\_split(codes)} : 256~mots des \emph{quartets
     forts} (à écrire avec \code{BPLCON3.LOCT} = 0) puis 256~mots des
     \emph{quartets faibles} (\code{LOCT} = 1), registres \code{COLOR00…31}
-    des 8~banques dans l'ordre ;
+    des 8~banques dans l'ordre. En HAM8, le fichier garde ses
+    256~registres, dont les 64~premiers sont les registres de base (le
+    programme d'exemple charge la palette AGA par banques entières, comme
+    pour \code{sw-lores256}, ADR-037) ; le manifeste ajoute
+    \enquote{\texttt{registres 0–63 = registres de base HAM8}} ;
   \item \textbf{décodeur} : \code{decode\_frame(bytes, w, h, planes)}
     (\code{None} = transparent, \code{Corrupt} si la longueur est
-    incohérente) donne les valeurs ; en HAM6,
-    \code{decode\_ham6(values, width, base) -> Result<Vec<Option<u16>{}>,
-    FormatError>} les transforme en codes 12~bits, ligne par ligne
-    (\code{Corrupt} pour une modification sans couleur de gauche connue) ;
-    la vérification en émulateur relit en outre le \code{.iff} par
-    \code{ilbmtoppm} (Netpbm \cite{amiga-netpbm}), décodeur indépendant qui
-    gère les \code{CAMG} EHB et HAM.
+    incohérente) donne les valeurs ; en HAM,
+    \code{decode\_ham(mode, values, width, base) ->
+    Result<Vec<Option<u32>{}>, FormatError>} les transforme en codes
+    (12 ou 24~bits), ligne par ligne (\code{Corrupt} pour une modification
+    sans couleur de gauche connue ; message préfixé par
+    \code{mode.label()}) ; la vérification en émulateur relit en outre le
+    \code{.iff} par \code{ilbmtoppm} (Netpbm \cite{amiga-netpbm}), décodeur
+    indépendant qui gère les \code{CAMG} EHB et HAM6, mais \emph{pas} en
+    HAM8 (désaccord ci-dessous).
 \end{itemize}
 
-\paragraph{Codage HAM6.} \code{ham6\_values(frame, base, t) ->
-Result<Vec<Option<u32>{}>, FormatError>} lit chaque ligne de la frame
-(couleur directe), convertit les pixels opaques en codes 12~bits
-(\code{ham::code\_of}) et les confie à \code{ham::encode\_row}
+\paragraph{Codage HAM6 et HAM8.} \code{ham\_values(mode, frame, base: \&[u32],
+t) -> Result<Vec<Option<u32>{}>, FormatError>} lit chaque ligne de la frame
+(couleur directe) par \code{ham::frame\_row} (codes 12 ou 24~bits) et la
+confie à \code{ham::encode\_row(mode, \dots)}
 (section~\ref{sec:mat-amiga-ham}) ; la valeur d'un pixel est
-\code{HamOp::value()}, \texttt{cc nnnn}. Un pixel inaccessible donne
-\code{FormatError::NotCompliant} (nombre de pixels fautifs, premier pixel
-\enquote{\texttt{pixel (x, y) : couleur inaccessible en Hold-And-Modify}}) :
+\code{HamOp::value(mode)}, \texttt{cc nnnn} en HAM6, \texttt{nnnnnn cc} en
+HAM8. Un pixel inaccessible donne \code{FormatError::NotCompliant} (nombre
+de pixels fautifs, premier pixel \enquote{\texttt{pixel (x, y) : couleur
+inaccessible en HAM6}}, ou \texttt{HAM8}) :
 l'encodeur revérifie la règle même si le validateur a été contourné (test
 \code{ham6\_export\_refuses\_unreachable\_pixels}, \fichier{export.rs} :
 noir puis \hex{\$5A5}, deux composantes changées, refusé par la validation
@@ -1946,10 +1962,57 @@ pixel~3 doit être une couleur de base. Plan~0 (bit~0) : pixels 0 et~4 →
 \hex{8800} ; plan~1 : pixels 1 et~3 → \hex{5000} ; plan~2 : pixel~4 →
 \hex{0800} ; plan~3 : pixel~1 → \hex{4000} ; plan~4 : pixels 1 et~4 →
 \hex{4800} ; plan~5 : pixel~4 → \hex{0800} ; masque : pixels 0, 1, 3 et~4
-→ \hex{D800}. \code{decode\_ham6} rend les couleurs d'origine ; un
-\hex{\$123} posé en (6, 0), après un pixel transparent, fait échouer
-\code{encode\_frame\_ham6} (\code{NotCompliant \{count: 1, ..\}}) et
-\code{decode\_ham6(\&[None, Some(0x21)], 2, \&base)} échoue.
+→ \hex{D800}. \code{decode\_ham(HamMode::Ham6, \dots)} rend les couleurs
+d'origine ; un \hex{\$123} posé en (6, 0), après un pixel transparent, fait
+échouer \code{encode\_frame\_ham} (\code{NotCompliant \{count: 1, ..\}}) et
+\code{decode\_ham(HamMode::Ham6, \&[None, Some(0x21)], 2, \&base)} échoue.
+
+\paragraph{Vecteur HAM8.} Le test \code{ham8\_reference\_vector} encode une
+ligne de 16~pixels avec les registres de base \hex{\$000000} et
+\hex{\$8142C3} : pixel~0 = \hex{\$8142C3} (\code{Base(1)}), pixel~1 =
+\hex{\$814257} (bleu \hex{C3} → \hex{57} : bits forts \hex{15}, bits
+faibles \texttt{11} conservés, \code{Blue(0x15)}), pixel~2 =
+\hex{\$FD4257} (rouge \hex{81} → \hex{FD} : bits forts \hex{3F}, bits
+faibles \texttt{01} conservés, \code{Red(0x3F)}), pixels 3 à~15
+transparents. Valeurs \texttt{nnnnnn cc} : \texttt{000001 00} = \hex{04},
+\texttt{010101 01} = \hex{55}, \texttt{111111 10} = \hex{FE}. Les pixels
+0, 1 et~2 sont les bits 15, 14 et~13 de chaque mot ; le contrôle est dans
+les plans~0 et~1, l'index ou la donnée dans les plans 2 à~7 :
+\begin{center}
+  \small
+  \begin{tabular}{@{}lcccl@{}}
+    \toprule
+    Rangée & pixel~0 (\hex{04}) & pixel~1 (\hex{55}) & pixel~2 (\hex{FE}) & Mot \\
+    \midrule
+    plan~0 (bit~0, \texttt{cc} faible) & 0 & 1 & 0 & \hex{4000} \\
+    plan~1 (bit~1, \texttt{cc} fort) & 0 & 0 & 1 & \hex{2000} \\
+    plan~2 (bit~2) & 1 & 1 & 1 & \hex{E000} \\
+    plan~3 (bit~3) & 0 & 0 & 1 & \hex{2000} \\
+    plan~4 (bit~4) & 0 & 1 & 1 & \hex{6000} \\
+    plan~5 (bit~5) & 0 & 0 & 1 & \hex{2000} \\
+    plan~6 (bit~6) & 0 & 1 & 1 & \hex{6000} \\
+    plan~7 (bit~7) & 0 & 0 & 1 & \hex{2000} \\
+    masque & 1 & 1 & 1 & \hex{E000} \\
+    \bottomrule
+  \end{tabular}
+\end{center}
+d'où les 18~octets \hex{40 00 20 00 E0 00 20 00 60 00 20 00 60 00 20 00
+E0 00} (8~plans + masque, un mot chacun). \code{decode\_ham(HamMode::Ham8,
+\dots)} rend les trois couleurs ; un pixel \hex{\$FD4157} ajouté en (3, 0)
+(vert \hex{42} → \hex{41}, bits faibles \texttt{10} → \texttt{01}, donc
+inaccessible bien qu'une seule composante change) fait échouer
+\code{encode\_frame\_ham} avec \code{NotCompliant \{count: 1, ..\}}.
+
+\paragraph{Désaccord avec \code{ilbmtoppm} en HAM8.} \code{ilbmtoppm}
+(Netpbm 11.5.2, fonction \code{ham\_to\_ppm}) calcule \code{hambits =
+nPlanes − 2} et lit le contrôle dans \code{(valeur >{}> hambits) \& 3},
+c'est-à-dire dans les plans 7 et~8 (bits \emph{forts}), alors que Denise le
+lit dans les plans 1 et~2 (bits faibles, WinUAE
+\code{decode\_ham\_pixel\_aga}). L'exécution dans FS-UAE confirme la
+convention du matériel (0~pixel différent). Les \fichier{.iff} HAM8 de
+l'éditeur suivent le matériel ; la cible \code{amiga-sw} ne les soumet
+donc pas à \code{ilbmtoppm} et l'indique dans son rapport (ADR-037,
+\fichier{verification.md} \code{[amiga-ham-ehb]}).
 
 \begin{table}[htbp]
   \centering
@@ -1969,8 +2032,10 @@ pixel~3 doit être une couleur de base. Plan~0 (bit~0) : pixels 0 et~4 →
     \midrule
     \multicolumn{2}{@{}l}{\emph{\code{ham6\_reference\_vector} (24~novembre 2026)}} \\
     ligne 16×1, registres \hex{\$000 \$F00 \$0F0} : \hex{\$F00}, \hex{\$F0A}, —, \hex{\$0F0}, \hex{\$050}, puis transparent & valeurs \hex{01 1A} — \hex{02 35} ; octets \hex{88 00 50 00 08 00 40 00 48 00 08 00 D8 00} \\
+    \multicolumn{2}{@{}l}{\emph{\code{ham8\_reference\_vector} (25~novembre 2026)}} \\
+    ligne 16×1, registres \hex{\$000000 \$8142C3} : \hex{\$8142C3}, \hex{\$814257}, \hex{\$FD4257}, puis transparent & valeurs \hex{04 55 FE} ; octets \hex{40 00 20 00 E0 00 20 00 60 00 20 00 60 00 20 00 E0 00} \\
     \multicolumn{2}{@{}l}{\emph{\code{ilbm\_view\_modes} (6~plans, index~40)}} \\
-    \code{ExtraHalfBrite} ; \code{Ham6} ; \code{Hires} & \code{CAMG} \hex{\$0080}, 64 entrées ; \hex{\$0800}, 16 ; \hex{\$8000}, 64 \\
+    \code{ExtraHalfBrite} ; \code{Ham(Ham6)} ; \code{Ham(Ham8)} ; \code{Hires} & \code{CAMG} \hex{\$0080}, 64 entrées ; \hex{\$0800}, 16 ; \hex{\$0800}, 64 ; \hex{\$8000}, 64 \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -1989,7 +2054,8 @@ réelles de \code{sprite-cli}) : \code{amiga-ocs/sw-lores16} donne un
 \fichier{.iff} de 872~octets (\code{CMAP} de 768) et un \fichier{.pal} de
 1\,024~octets. En EHB, le \fichier{.pal} a 64~octets (32~registres) ; en
 HAM6, 32~octets (16~registres de base), contrôlés par
-\code{amiga\_example\_assembles}. Routines et exécutable :
+\code{amiga\_example\_assembles} ; en HAM8, 1\,024~octets comme tout
+\fichier{.pal} AGA. Routines et exécutable :
 section~\ref{sec:asm-amiga-sw}.
 
 \subsection{MSX2, modes bitmap SCREEN~5 à~8 : \code{.m2b} et palette (jalon~5)}
@@ -3670,7 +3736,7 @@ C = décor, D = écran (C et D pointent la même adresse).
     Élément & Valeur \\
     \midrule
     CPU, assembleur & Motorola 68000 et blitter d'Agnus ; vasm \code{vasmm68k\_mot}, syntaxe Motorola \\
-    Machine, mode & Amiga OCS/ECS/AGA, bitplans non entrelacés ; tous les modes logiciels (index ou opérations HAM6 : la routine copie des bits) \\
+    Machine, mode & Amiga OCS/ECS/AGA, bitplans non entrelacés ; tous les modes logiciels (index ou opérations HAM6/HAM8 : la routine copie des bits) \\
     Entrée & identique à \code{amiga\_draw\_masked} : \code{a0} = données d'une frame \textbf{en mémoire Chip}, \code{a1} = plan~0 de l'écran (Chip), \code{d0.w} = $x$ (pixels), \code{d1.w} = $y$, \code{d2.w} = largeur en mots (1 à~63), \code{d3.w} = hauteur (1 à~1\,024), \code{d4.w} = plans, \code{d5.w} = octets par ligne d'un plan de l'écran, \code{d6.l} = distance entre deux plans de l'écran \\
     Prérequis & DMA du blitter actif (\code{DMACON} : \code{DMAEN | BLTEN}) et blitter réservé à l'appelant (système coupé ou \code{OwnBlitter}) \\
     Effet & par plan, $D = AB + \bar{A}C$ (minterme \hex{\$CA}) après décalage de $x \bmod 16$ sur A et B \\
@@ -3794,8 +3860,10 @@ amiga_blit_masked:
 \end{lstlisting}
 
 Le test \code{amiga\_example\_assembles} (section~\ref{sec:asm-tests})
-assemble ce code au sein du programme d'exemple pour les six modes ;
-\crate{sprite-verify amiga-sw} l'exécute dans FS-UAE avec trois positions,
+assemble ce code au sein du programme d'exemple pour cinq modes (pas
+\code{sw-hires16} ni \code{sw-ham8}, ce dernier n'étant assemblé que par
+\crate{sprite-verify}) ; \crate{sprite-verify amiga-sw} l'exécute dans
+FS-UAE avec trois positions,
 dont des abscisses non alignées (décalages 5, 13 et~10 en basse
 résolution) et deux sprites qui
 se chevauchent (section~\ref{sec:verif-amiga-sw}).
@@ -3815,14 +3883,19 @@ construit la liste Copper : \code{DIWSTRT} = \hex{\$2C81}, \code{DIWSTOP} =
 résolution) ou \hex{\$3C}/\hex{\$D4} (haute), \code{BPLCON0} (bit~15 en
 haute résolution, bit~11 \code{HOMOD} si \code{ham}, bit~9 COLOR, nombre de
 plans dans les bits 14--12 ou bit~4 BPU3 pour 8~plans : \hex{\$6200} en
-EHB, \hex{\$6A00} en HAM6), \code{BPLCON1} = 0, \code{BPLCON2} = \hex{\$24}
+EHB, \hex{\$6A00} en HAM6, \hex{\$0A10} en HAM8), \code{BPLCON1} = 0, \code{BPLCON2} = \hex{\$24}
 (bit~9 \code{KILLEHB} à~0),
 modulos nuls, et sur AGA \code{FMODE} = 0 et \code{BPLCON4} = \hex{\$11} ;
 pointeurs \code{BPLxPT} ; palette (OCS : \code{registers} registres
 \code{COLOR00…}, soit 32 en EHB et 16 en HAM6 ; AGA :
 pour \code{LOCT} = 0 puis 1, les 8~banques \code{BPLCON3} suivies de leurs
 32~registres, puis \code{BPLCON3} = \hex{\$0C00}) ; fin \hex{\$FFFFFFFE}. Il
-remplit l'écran de l'index \code{fill} ; si \code{blitter}, il recopie les
+remplit l'écran de la \emph{valeur} de pixel \code{fill} (en HAM, celle
+d'un registre de base : \code{n} en HAM6, \code{n << 2} en HAM8, d'où
+\code{HamOp::Base(n).value(ham)} dans \crate{sprite-verify} ; l'exporteur
+passe 0, le registre~0 dans tous les modes) ; l'en-tête du programme
+nomme le mode (\enquote{\texttt{AGA basse résolution HAM8}} si
+\code{aga} et \code{ham}) ; si \code{blitter}, il recopie les
 données du sprite en mémoire Chip (adresse conservée dans \code{vars}) et
 active le DMA du blitter (\code{DMACON} = \hex{\$8240}, \code{DMAEN |
 BLTEN}) ; il dessine le sprite à chaque position par
@@ -3836,7 +3909,9 @@ L'exporteur affiche la première frame en (37, 20) sur un fond d'index~0
 avec \code{blitter: true} ; \crate{sprite-verify} produit aussi la variante
 \code{blitter: false}. Champs ajoutés à \code{AmigaExample} le
 24~novembre 2026 : \code{registers: u16} (registres \code{COLORxx} chargés
-depuis le \code{.pal}, ignoré en AGA), \code{ham: bool} (\code{HOMOD}) et
+depuis le \code{.pal}, ignoré en AGA), \code{ham: bool} (\code{HOMOD} :
+HAM6 avec 6~plans, HAM8 avec 8 sur AGA, depuis le 25~novembre 2026 ;
+\code{fill} et \code{mark\_index} sont alors des valeurs de pixel) et
 \code{blitter: bool} ; \code{planes} vaut 4, 5, 6 ou~8. La taille de la
 liste Copper compte \code{registers} mots de palette au lieu de
 $2^{\mathit{plans}}$, faute de quoi 64~registres EHB auraient débordé de

@@ -414,6 +414,16 @@ impl EditorApp {
             self.canvas.scroll_to = Some(self.canvas.scroll - response.drag_delta());
         }
         if self.player.playing {
+            // Pendant la lecture, les outils sont inactifs : un clic sur le
+            // canevas met la lecture en pause (et le dit) au lieu d'être
+            // ignoré sans explication (la touche Espace lance la lecture).
+            let clicked = [PointerButton::Primary, PointerButton::Secondary]
+                .into_iter()
+                .any(|b| pointer.button_pressed(b) && response.hovered());
+            if clicked {
+                self.toggle_play();
+                self.notify("Lecture mise en pause pour dessiner (Espace : lecture / pause).");
+            }
             return;
         }
         let Some(p) = self.canvas.hover else {

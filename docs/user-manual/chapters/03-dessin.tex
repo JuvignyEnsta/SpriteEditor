@@ -51,7 +51,11 @@ qui ouvrent un nuancier ; le bouton \ui{transparent} à côté de chacun donne
 l'encre transparente. En RGBA, le nuancier propose aussi l'opacité. La couleur
 choisie est \textbf{arrondie à la profondeur du mode} (message \enquote{Les
 couleurs choisies sont arrondies à la profondeur du mode.}) : en RGB 16 bits,
-seules les valeurs représentables en 5-6-5 sont produites. En
+seules les valeurs représentables en 5-6-5 sont produites. Les champs
+\ui{R}, \ui{G}, \ui{B} du nuancier se saisissent aussi au clavier (cliquer
+dans le champ, taper la valeur) : la valeur tapée reste affichée pendant
+la saisie, et seule l'encre utilisée pour dessiner est arrondie. Après
+\ui{transparent}, le nuancier repart du noir opaque. En
 \textbf{SCREEN~8 du MSX2} (couleur directe 3-3-2, section~\ref{sec:msx2-sw}),
 le nuancier propose toutes les couleurs, mais la couleur retenue n'a que
 8~niveaux de rouge et de vert et \textbf{4~niveaux de bleu} (0, 85, 170,
@@ -62,17 +66,21 @@ l'Enterprise} (\id{enterprise/sw-pixel256}, section~\ref{sec:enterprise}) :
 mêmes niveaux 3-3-2, seul l'ordre des bits de l'octet exporté diffère
 (section~\ref{sec:nick-octets}).
 
-En \textbf{HAM6 sur l'Amiga} (\id{amiga-ocs/sw-ham6},
-section~\ref{sec:amiga-ehb-ham}), la couleur choisie est arrondie à
-12~bits, et la section \ui{Couleurs} affiche en plus le panneau
-\ui{Registres de base HAM6 : $N$/16 (palette $p$)}, avec le rappel
+En \textbf{HAM6 et HAM8 sur l'Amiga} (\id{amiga-ocs/sw-ham6} et
+\id{amiga-aga/sw-ham8}, section~\ref{sec:amiga-ehb-ham}), la couleur
+choisie est arrondie à 12~bits en HAM6 (elle est gardée sur 24~bits en
+HAM8), et la section \ui{Couleurs} affiche en plus le panneau
+\ui{Registres de base HAM6 : $N$/16 (palette $p$)}, ou \ui{Registres de
+base HAM8 : $N$/64 (palette $p$)}, avec le rappel
 \enquote{Une couleur de base est permise partout ; ailleurs, une seule
 composante peut changer par rapport au pixel de gauche. Maj+clic : éditer le
 registre.} Un clic sur un registre le prend comme encre gauche, un clic
 droit comme encre droite, \kbd{Maj}+clic ouvre la fenêtre \ui{Couleur de
-palette} (infobulle : \enquote{COLOR03 --- \$4C4}) ; \ui{+ registre}
-ajoute un registre blanc (16 au plus) et \ui{− dernier} retire le dernier
-(au moins un registre reste), ce qui peut rendre des pixels inaccessibles.
+palette} (infobulle : \enquote{COLOR03 --- \$4C4} en HAM6, code de
+24~bits comme \enquote{\$8142C3} en HAM8) ; \ui{+ registre} ajoute un
+registre blanc en fin de liste (16 registres au plus en HAM6,
+64 en HAM8) et \ui{− dernier} retire le dernier (au moins un registre
+reste), ce qui peut rendre des pixels inaccessibles.
 Ces opérations s'annulent par \kbd{Ctrl+Z}. Les règles de dessin sont
 détaillées à la section~\ref{sec:ham-ehb}.
 
@@ -148,8 +156,8 @@ exemple $R \times 4096 + V \times 64 + B$ en VGA, chapitre~\ref{chap:tuto-jalon5
 Les modes en \textbf{couleur directe} (PC RGB, MSX2 en SCREEN~8, MSX2+ en
 SCREEN~12, Falcon en couleur vraie, Enterprise en 256 couleurs) n'ont pas de palette du tout : la section \ui{Couleurs}
 propose deux sélecteurs, \ui{Gauche} et \ui{Droite}, et arrondit la
-couleur choisie à la profondeur du mode. Le HAM6 de l'Amiga, lui aussi en
-couleur directe, n'a pour palette que ses registres de base
+couleur choisie à la profondeur du mode. Le HAM6 et le HAM8 de l'Amiga,
+eux aussi en couleur directe, n'ont pour palette que leurs registres de base
 (section~\ref{sec:couleurs}). Si l'écran est trop petit, le contenu
 des fenêtres de dialogue défile et les boutons restent accessibles.
 
@@ -256,7 +264,10 @@ l'outil} du panneau de droite.
 
 \paragraph{Contrôle des contraintes.} Chaque trait est validé à la fin du geste.
 En \textbf{mode strict}, un trait qui ferait apparaître une nouvelle erreur de
-conformité est annulé et la barre d'état explique pourquoi ; en \textbf{mode
+conformité est annulé et la barre d'état explique pourquoi. Une erreur est
+\enquote{nouvelle} si sa zone (bloc, ligne, pixel) n'est pas déjà couverte
+par une erreur de même nature : retoucher une zone déjà signalée, par
+exemple pour la corriger pixel par pixel, reste donc permis ; en \textbf{mode
 assisté}, il est conservé avec un avertissement
 (section~\ref{sec:strict-assiste}).
 

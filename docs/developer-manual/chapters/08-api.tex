@@ -309,7 +309,9 @@ Points d'attention :
         (\code{base\_entries}, \code{planes}, \code{label}), \code{HamOp}
         (\code{value}, \code{from\_value}, \code{apply}), \code{code\_of},
         \code{rgba\_of}, \code{op\_for}, \code{encode\_row},
-        \code{decode\_row}, \code{approximate\_row} ;
+        \code{decode\_row}, \code{approximate\_row} (signatures sans mode,
+        codes \code{u16}, \textbf{remplacées dès le 25~novembre} :
+        section~\ref{sec:api-ruptures-ham}) ;
       \item \code{sprite\_hardware::profiles::amiga} :
         \code{palette\_registers}, \code{half\_brite} ; \code{MODES}
         compte deux modes de plus (\code{sw-ehb}, \code{sw-ham6}) ;
@@ -317,7 +319,10 @@ Points d'attention :
         \code{quantize::half\_brite\_palette} ;
       \item \code{sprite\_formats::native::amiga\_planar} : \code{ViewMode}
         (\code{camg}, \code{cmap\_entries}), \code{encode\_values},
-        \code{ham6\_values}, \code{encode\_frame\_ham6}, \code{decode\_ham6} ;
+        \code{ham6\_values}, \code{encode\_frame\_ham6}, \code{decode\_ham6}
+        (devenus \code{ham\_values}, \code{encode\_frame\_ham},
+        \code{decode\_ham} et \code{ViewMode::Ham(HamMode)} le 25~novembre,
+        section~\ref{sec:api-ruptures-ham}) ;
         \textbf{changement de signature} : \code{ilbm(size: Size, planes:
         u32, body: \&[u8], rgb: \&[u32], view: ViewMode) -> Vec<u8>}
         (auparavant \code{ilbm(frame, planes, t, rgb, hires) -> Result<…>}) ;
@@ -329,6 +334,17 @@ Points d'attention :
         acceptent les deux modes ; \code{amiga-asm} écrit en plus
         \fichier{amiga\_blit.s}.
     \end{itemize}
+    Ajouts du HAM8 et du mode strict (25~novembre 2026, ADR-037 et
+    ADR-038, section~\ref{sec:api-ruptures-ham}) : variante
+    \code{HamMode::Ham8}, méthodes \code{component\_bits} et
+    \code{data\_bits}, fonctions \code{base\_codes}, \code{frame\_row} et
+    \code{approximate\_frame\_row} ; mode \code{sw-ham8} dans
+    \code{profiles::amiga::aga::MODES} ; \code{Diagnostic::covered\_by} et
+    \code{validate::new\_errors} ; \textbf{changements de signature} de
+    tout le module \code{ham} et de l'encodeur HAM de
+    \code{amiga\_planar} (tableau~\ref{tab:api-ham-breaks}) ; aucun
+    exporteur nouveau, \code{AmigaPlanar} et \code{AmigaAsm} acceptant
+    \code{amiga-aga/sw-ham8}.
     L'extrait du listing~\ref{lst:scene-api} (chapitre~\ref{chap:modele})
     montre la création, la validation et le rendu d'une scène.
 \end{itemize}
@@ -788,6 +804,157 @@ Côté \crate{sprite-verify}, binaire et non bibliothèque, le module
 fonctions privées (\code{prepare\_roms}, \code{test\_project},
 \code{run\_mode}) sont décrites section~\ref{sec:verif-dai}.
 
+\section{Hold-And-Modify généralisé et mode strict : ruptures d'API (jalon~5)}
+\label{sec:api-ruptures-ham}
+
+L'ajout du HAM8 de l'AGA (25~novembre 2026, ADR-037) a paramétré le module
+\code{sprite\_hardware::ham} par \code{HamMode} et fait passer les codes
+couleur de \code{u16} (12~bits) à \code{u32} (jusqu'à 24~bits). C'est une
+\textbf{rupture d'API} : les signatures publiées la veille (24~novembre,
+HAM6 seul) n'existent plus et tout appelant extérieur doit être adapté
+(tableau~\ref{tab:api-ham-breaks}). Aucun alias de compatibilité n'a été
+conservé : le module n'avait qu'un jour et ses seuls appelants sont dans
+le dépôt (validation, réparation, conversion, encodeur, application,
+\crate{sprite-verify}).
+
+\begin{table}[htbp]
+  \centering
+  \footnotesize
+  \caption[Ruptures d'API du Hold-And-Modify]{Signatures remplacées le
+    25~novembre 2026 (\fichier{ham.rs}, \fichier{native/amiga\_planar.rs}).}
+  \label{tab:api-ham-breaks}
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    Avant (24~novembre, HAM6) & Depuis le 25~novembre (HAM6 et HAM8) \\
+    \midrule
+    \multicolumn{2}{@{}l}{\emph{\code{sprite\_hardware::ham}}} \\
+    \code{HamMode::Ham6} seul ; \code{base\_entries}, \code{planes}, \code{label} & \code{HamMode::\{Ham6, Ham8\}} ; en plus \code{component\_bits()}, \code{data\_bits()} \\
+    \code{HamOp::value(self) -> u8} & \code{HamOp::value(self, mode: HamMode) -> u8} \\
+    \code{HamOp::from\_value(v: u8)} & \code{HamOp::from\_value(v: u8, mode: HamMode)} \\
+    \code{HamOp::apply(self, prev: Option<u16>, base: \&[u16]) -> Option<u16>} & \code{HamOp::apply(self, mode, prev: Option<u32>, base: \&[u32]) -> Option<u32>} \\
+    \code{code\_of(c: Rgba8) -> u16} ; \code{rgba\_of(code: u16) -> Rgba8} & \code{code\_of(mode, c: Rgba8) -> u32} ; \code{rgba\_of(mode, code: u32) -> Rgba8} \\
+    \code{op\_for(prev, target, base)} sur \code{u16} & \code{op\_for(mode, prev: Option<u32>, target: u32, base: \&[u32]) -> Option<HamOp>} \\
+    \code{encode\_row(row, base)}, \code{decode\_row(ops, base)}, \code{approximate\_row(row, base)} sur \code{u16} & mêmes noms, \code{mode} en premier argument, codes \code{u32} \\
+    --- & \code{base\_codes(mode, entries: \&[HwColor]) -> Vec<u32>} ; \code{frame\_row(mode, frame: \&Frame, y: i32, t: Transparency) -> Vec<Option<u32>{}>} ; \code{approximate\_frame\_row(mode, frame: \&mut Frame, y: i32, t: Transparency, base: \&[u32]) -> Vec<(Point, u32, u32)>} \\
+    \midrule
+    \multicolumn{2}{@{}l}{\emph{\code{sprite\_formats::native::amiga\_planar}}} \\
+    \code{ViewMode::Ham6} & \code{ViewMode::Ham(HamMode)} (\code{cmap\_entries} = \code{base\_entries()}) \\
+    \code{ham6\_values(frame, base: \&[u16], t)} & \code{ham\_values(mode, frame, base: \&[u32], t) -> Result<Vec<Option<u32>{}>, FormatError>} \\
+    \code{encode\_frame\_ham6(frame, base: \&[u16], t)} & \code{encode\_frame\_ham(mode, frame, base: \&[u32], t) -> Result<Vec<u8>, FormatError>} \\
+    \code{decode\_ham6(values, width, base: \&[u16]) -> Result<Vec<Option<u16>{}>, \_>} & \code{decode\_ham(mode, values, width, base: \&[u32]) -> Result<Vec<Option<u32>{}>, FormatError>} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Migration d'un appelant HAM6 : ajouter \code{HamMode::Ham6} en premier
+argument (ou en argument de \code{value}/\code{from\_value}/\code{apply}),
+remplacer les \code{u16} par des \code{u32} (les valeurs \hex{\$RGB} sont
+inchangées), remplacer \code{ViewMode::Ham6} par
+\code{ViewMode::Ham(HamMode::Ham6)} et, plutôt que de reconstruire à la
+main la ligne des codes d'une frame et les registres de base, appeler
+\code{frame\_row} et \code{base\_codes}. Un \code{match} exhaustif sur
+\code{HamMode} ou \code{ViewMode} écrit hors du crate doit traiter la
+nouvelle variante. Pour obtenir le \code{HamMode} d'un mode, utiliser
+\code{ModeProfile::ham()} plutôt que de comparer des identifiants.
+
+L'extrait suivant est le corps du test \code{ham8\_reference\_vector}
+(fichier \fichier{native/amiga\_planar.rs} de \crate{sprite-formats}, exécuté par
+\code{cargo test -{}-workspace} le 25~novembre 2026) ; hors du module, les
+fonctions s'importent de \code{sprite\_formats::\allowbreak native::\allowbreak amiga\_planar}
+(\code{decode\_frame}, \code{decode\_ham}, \code{encode\_frame\_ham},
+\code{ham\_values}) et \code{HamMode} de \code{sprite\_hardware::ham}. Les octets sont détaillés
+section~\ref{sec:exp-amiga-sw}.
+
+\begin{lstlisting}[language=Rust,caption={[Codage HAM8 par l'API]Codage et
+  décodage HAM8 d'une ligne (test \code{ham8\_reference\_vector},
+  \fichier{native/amiga\_planar.rs}).},label={lst:ham8-api}]
+use sprite_hardware::ham::rgba_of;
+// Base 1 = $8142C3 ; bleu → $15 ($814257, bits faibles 11 gardés) ;
+// rouge → $3F ($FD4257, bits faibles 01 gardés).
+let base = [0x00_00_00u32, 0x81_42_C3];
+let mut f = Frame::new(Size::new(16, 1), 0).unwrap();
+for x in 0..16 {
+    f.paint(Point::new(x, 0), Ink::Erase, Transparency::Mask);
+}
+let px = |c: u32| Ink::Color(rgba_of(HamMode::Ham8, c).to_u32());
+f.paint(Point::new(0, 0), px(0x81_42_C3), Transparency::Mask);
+f.paint(Point::new(1, 0), px(0x81_42_57), Transparency::Mask);
+f.paint(Point::new(2, 0), px(0xFD_42_57), Transparency::Mask);
+let v = ham_values(HamMode::Ham8, &f, &base, Transparency::Mask).unwrap();
+// nnnnnn cc : 000001 00, 010101 01, 111111 10.
+assert_eq!(&v[..4], &[Some(0x04), Some(0x55), Some(0xFE), None]);
+let b = encode_frame_ham(HamMode::Ham8, &f, &base, Transparency::Mask).unwrap();
+assert_eq!(
+    b,
+    vec![
+        0x40, 0x00, 0x20, 0x00, 0xE0, 0x00, 0x20, 0x00, 0x60, 0x00, 0x20, 0x00, 0x60, 0x00,
+        0x20, 0x00, 0xE0, 0x00
+    ]
+);
+let back = decode_ham(
+    HamMode::Ham8,
+    &decode_frame(&b, 16, 1, 8).unwrap(),
+    16,
+    &base,
+)
+.unwrap();
+assert_eq!(
+    &back[..3],
+    &[Some(0x81_42_C3), Some(0x81_42_57), Some(0xFD_42_57)]
+);
+// Vert $42 → $41 : bits faibles 10 → 01, inaccessible.
+f.paint(Point::new(3, 0), px(0xFD_41_57), Transparency::Mask);
+assert!(matches!(
+    encode_frame_ham(HamMode::Ham8, &f, &base, Transparency::Mask),
+    Err(FormatError::NotCompliant { count: 1, .. })
+));
+\end{lstlisting}
+
+\paragraph{Mode strict (ADR-038).} Deux éléments publics nouveaux de
+\code{sprite\_hardware::validate} exposent la règle du mode strict, pour
+qu'un autre client (CLI, outil de script) applique la même que
+l'application :
+\begin{itemize}
+  \item \code{Diagnostic::covered\_by(\&self, other: \&Diagnostic) ->
+    bool} : même \code{code}, même \code{Location} une fois
+    \code{region} ôtée, et zone de \code{self} incluse dans celle de
+    \code{other} (diagnostics égaux s'ils n'ont pas de zone) ;
+  \item \code{new\_errors<'a>(before: \&[Diagnostic], after: \&'a
+    [Diagnostic]) -> Vec<\&'a Diagnostic>} : erreurs de \code{after}
+    couvertes par aucune erreur de \code{before} (les avertissements sont
+    ignorés des deux côtés).
+\end{itemize}
+\code{Document::new\_errors} (\fichier{sprite-app/src/document.rs},
+privée) se réduit à deux appels de \code{validate\_frame} suivis de
+\code{validate::new\_errors(\&b, \&a).first()}. Ce n'est pas une rupture :
+aucune signature existante n'a changé, mais le comportement de
+\code{end\_stroke} et \code{replace\_frame} en mode strict est plus
+permissif qu'avec l'ancienne comparaison par égalité
+(section~\ref{sec:strict}). Extrait du test
+\code{new\_errors\_ignore\_changes\_inside\_a\_reported\_zone}
+(\fichier{validate.rs}) :
+
+\begin{lstlisting}[language=Rust,caption={[Erreurs nouvelles du mode
+  strict]Couverture de zone (extrait du test
+  \code{new\_errors\_ignore\_changes\_inside\_a\_reported\_zone},
+  \fichier{crates/sprite-hardware/src/validate.rs}).},label={lst:new-errors}]
+let before = vec![d("ham.unreachable", Rect::new(4, 2, 7, 1), "3 pixels")];
+// Erreur réduite (moins de pixels, zone incluse) : pas nouvelle.
+let fewer = vec![d("ham.unreachable", Rect::new(5, 2, 3, 1), "1 pixel")];
+assert!(new_errors(&before, &fewer).is_empty());
+// Zone élargie, autre ligne, autre code : nouvelles.
+for after in [
+    d("ham.unreachable", Rect::new(4, 2, 9, 1), "4 pixels"),
+    d("ham.unreachable", Rect::new(4, 3, 7, 1), "3 pixels"),
+    d("block.colors", Rect::new(4, 2, 7, 1), "3 pixels"),
+] {
+    assert_eq!(new_errors(&before, std::slice::from_ref(&after)).len(), 1);
+}
+\end{lstlisting}
+
+\noindent où \code{d(code, rect, msg)} construit un \code{Diagnostic} de
+sévérité \code{Error} localisé sur \code{rect}.
+
 \section{Conversion par l'API}
 
 \begin{lstlisting}[language=Rust,caption={Conversion vers le Spectrum avec
@@ -902,7 +1069,7 @@ projet est passé en argument ; l'option \code{-{}-scenes} positionne
     Fonction & Appels \\
     \midrule
     Ouvrir / enregistrer & \code{load\_project}, \code{save\_project} puis \code{history.mark\_saved()} \\
-    Dessin & \code{Document::begin\_stroke} / \code{stroke\_frame} / \code{end\_stroke}, \code{paint\_points}, \code{shapes::*}, \code{Brush::stamp}, \code{flood\_region}, \code{Spray::emit}, \code{Clip} \\
+    Dessin & \code{Document::begin\_stroke} / \code{stroke\_frame} / \code{end\_stroke} (mode strict : \code{validate\_frame} avant et après, puis \code{validate::new\_errors}), \code{paint\_points}, \code{shapes::*}, \code{Brush::stamp}, \code{flood\_region}, \code{Spray::emit}, \code{Clip} \\
     Image (menu) & \code{transform::*}, \code{apply\_filter} + \code{ColorContext::quantize}, \code{Document::replace\_frame}, \code{commit\_sprite} \\
     Réparer & \code{repair\_frame} puis \code{replace\_frame(\dots, EditMode::Assisted)} \\
     Diagnostics & \code{Document::report()} (\code{validate\_project} mis en cache par révision) ; clic : sélection de la frame et mise en évidence de \code{location.region} \\

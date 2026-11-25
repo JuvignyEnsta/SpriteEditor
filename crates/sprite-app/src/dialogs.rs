@@ -1132,19 +1132,10 @@ fn palette_entry_body(
             "Palette partagée par {shared} sprite(s) : tous seront affectés."
         ));
     }
-    let mut chosen: Option<HwColor> = None;
-    match physical.enumerate(4096) {
-        Some(list) => {
-            chosen = physical_color_grid(ui, &physical, &list, current, page);
-        }
-        None => {
-            let rgb = physical.to_rgba(current).unwrap_or(Rgba8::BLACK);
-            let mut c = [rgb.r, rgb.g, rgb.b];
-            if ui.color_edit_button_srgb(&mut c).changed() {
-                chosen = Some(physical.nearest(Rgba8::rgb(c[0], c[1], c[2])));
-            }
-        }
-    }
+    let chosen = match physical.enumerate(4096) {
+        Some(list) => physical_color_grid(ui, &physical, &list, current, page),
+        None => nearest_color_picker(ui, &physical, current),
+    };
     if let Some(code) = chosen {
         if per_sprite {
             let r = app.doc.cursor.sprite;
@@ -1257,10 +1248,7 @@ fn physical_color_grid(
         });
         ui.horizontal(|ui| {
             ui.label("Couleur la plus proche de :");
-            let rgb = physical.to_rgba(current).unwrap_or(Rgba8::BLACK);
-            let mut c = [rgb.r, rgb.g, rgb.b];
-            if ui.color_edit_button_srgb(&mut c).changed() {
-                let code = physical.nearest(Rgba8::rgb(c[0], c[1], c[2]));
+            if let Some(code) = nearest_color_picker(ui, physical, current) {
                 if let Some(i) = position(code) {
                     *page = Some(i / PALETTE_PAGE);
                 }
@@ -1417,6 +1405,33 @@ fn mode_info(app: &EditorApp, ui: &mut egui::Ui) {
             ui.label(format!("• {} — {}", p.name, p.remark));
         }
     }
+}
+
+/// Sélecteur RVB d'egui qui retourne la couleur physique la plus proche de
+/// la couleur choisie. La valeur **saisie** (avant arrondi) est gardée dans
+/// la mémoire temporaire d'egui tant que le code courant est celui qu'elle a
+/// produit : sinon le code arrondi, réinjecté à chaque image, remplacerait
+/// les chiffres tapés au clavier dans les champs R, V, B.
+fn nearest_color_picker(
+    ui: &mut egui::Ui,
+    physical: &PhysicalPalette,
+    current: HwColor,
+) -> Option<HwColor> {
+    let id = ui.id().with("couleur-saisie");
+    let typed: Option<(HwColor, [u8; 3])> = ui.data(|d| d.get_temp(id));
+    let mut c = match typed {
+        Some((code, t)) if code == current => t,
+        _ => {
+            let rgb = physical.to_rgba(current).unwrap_or(Rgba8::BLACK);
+            [rgb.r, rgb.g, rgb.b]
+        }
+    };
+    if !ui.color_edit_button_srgb(&mut c).changed() {
+        return None;
+    }
+    let code = physical.nearest(Rgba8::rgb(c[0], c[1], c[2]));
+    ui.data_mut(|d| d.insert_temp(id, (code, c)));
+    Some(code)
 }
 
 #[cfg(test)]

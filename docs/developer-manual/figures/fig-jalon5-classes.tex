@@ -13,7 +13,7 @@
     \textbf{BrightHalves \{ block : Size \}}\quad{\tiny// jalon 5, SAM}\\
     \textbf{YjkGroups}\quad{\tiny// jalon 5, MSX2+}\\
     \textbf{UniformBlockMask \{ block \}}\quad{\tiny// jalon 5, DAI}\\
-    \textbf{HoldAndModify(HamMode)}\quad{\tiny// jalon 5, Amiga HAM6}\\
+    \textbf{HoldAndModify(HamMode)}\quad{\tiny// jalon 5, Amiga HAM6, HAM8}\\
     ColorsPerSpriteLine \{ max \}\\[2pt]
     {\tiny attribute\_block() : BrightHalves, UniformBlockMask → block,}\\
     {\tiny \hspace*{1em}YjkGroups → 4×1 ; screen\_constraint() : la 1\textsuperscript{re}}\\
@@ -57,7 +57,7 @@
     {\tiny privé : repair\_yjk (masque uniformisé, best),}\\
     {\tiny choose\_kept (BrightHalves : moitié majoritaire),}\\
     {\tiny repair\_uniform\_mask (bloc opaque si ≥ moitié, sinon effacé),}\\
-    {\tiny repair\_ham (ham::approximate\_row, ligne entière)}};
+    {\tiny repair\_ham (ham::approximate\_frame\_row, ligne entière)}};
   \node[draw, fill=white, font=\scriptsize\ttfamily, align=left, anchor=north west,
         text width=5.2cm] (nfns) at (12.5,-6.0) {%
     {\tiny sprite\_formats}\\
@@ -67,8 +67,8 @@
     {\tiny groupe sans chrominance commune :}\\
     {\tiny FormatError::NotCompliant}\\[2pt]
     native::amiga\_planar::\\
-    \hspace*{1em}encode\_frame\_ham6(\&Frame,\\
-    \hspace*{1em}base: \&[u16], Transparency)\\
+    \hspace*{1em}encode\_frame\_ham(HamMode, \&Frame,\\
+    \hspace*{1em}base: \&[u32], Transparency)\\
     {\tiny via ham::encode\_row ; pixel inaccessible :}\\
     {\tiny FormatError::NotCompliant}};
 
@@ -112,8 +112,8 @@
     archimedes::MODES ; archimedes::MODE13\_PALETTE: [PaletteColor; 256] ; archimedes::vdu19\_rgb(u32) -> [u8; 3]\\
     archimedes::mode13\_rgb4(u32) -> (u32, u32, u32)\quad{\tiny// const fn}\\
     amiga::planes(\&str) -> Option<u32> ; amiga::is\_hires(\&str) -> bool ; thomson::TO9\_MODES ; sam::MODES\quad{\tiny// MODE 1 à 4}\\
-    amiga::palette\_registers(\&str) -> Option<usize>\quad{\tiny// 2\textsuperscript{plans}, EHB 32, HAM6 16}\\
-    amiga::half\_brite(u32) -> u32\quad{\tiny// const fn, (c >{}> 1) \& \$777 ; MODES + sw-ehb, sw-ham6}\\
+    amiga::palette\_registers(\&str) -> Option<usize>\quad{\tiny// 2\textsuperscript{plans}, EHB 32, HAM6 16, HAM8 64}\\
+    amiga::half\_brite(u32) -> u32\quad{\tiny// const fn, (c >{}> 1) \& \$777 ; MODES + sw-ehb, sw-ham6 ; aga::MODES + sw-ham8}\\
     cpcplus::MODES\quad{\tiny// + sw-mode0..2}\quad ; cpcplus::is\_software\_mode(\&str) -> bool\quad{\tiny// octets du CPC, encres de l'ASIC}\\
     msx2::MODES\quad{\tiny// + sw-screen5..8}\quad ; msx2::bitmap\_layout(\&str) -> Option<(u32, u32, u8)>\quad{\tiny// (pixels/octet, octets/ligne, R\#0)}\\
     enterprise::MODES\quad{\tiny// sw-pixel2, 4, 16, 256}\quad ; enterprise::pixels\_per\_byte(\&str) -> Option<u32>\quad{\tiny// 8, 4, 2, 1}\\

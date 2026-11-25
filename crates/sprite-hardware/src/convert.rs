@@ -461,42 +461,15 @@ fn approximate_ham(
     ctx: &ColorContext,
     ham: crate::ham::HamMode,
 ) -> usize {
-    use crate::ham::{approximate_row, code_of, rgba_of};
-    let base: Vec<u16> = ctx
-        .base
-        .iter()
-        .take(ham.base_entries())
-        .map(|c| c.0 as u16)
-        .collect();
-    let size = f.size();
+    use crate::ham::{approximate_frame_row, base_codes, rgba_of};
+    let base = base_codes(ham, &ctx.base);
     let mut extra = 0;
-    for y in 0..size.height as i32 {
-        let points: Vec<sprite_core::Point> = (0..size.width as i32)
-            .map(|x| sprite_core::Point::new(x, y))
-            .collect();
-        let row: Vec<Option<u16>> = points
-            .iter()
-            .map(|&p| {
-                f.is_opaque(p, mode.transparency)
-                    .then(|| f.pixels.get(p))
-                    .flatten()
-                    .map(|v| code_of(Rgba8::from_u32(v)))
-            })
-            .collect();
-        for (&p, (old, new)) in points
-            .iter()
-            .zip(row.iter().zip(approximate_row(&row, &base)))
-        {
-            if let (Some(o), Some(n)) = (old, new)
-                && *o != n
-            {
-                let snapped = rgba_of(*o);
-                let source = r.rgba.get(p).unwrap_or(Rgba8::BLACK);
-                // Pixel déjà compté s'il avait changé à l'arrondi 12 bits.
-                if snapped.to_rgb24() == source.to_rgb24() {
-                    extra += 1;
-                }
-                f.pixels.set(p, rgba_of(n).to_u32());
+    for y in 0..f.size().height as i32 {
+        for (p, old, _) in approximate_frame_row(ham, f, y, mode.transparency, &base) {
+            // Pixel déjà compté s'il avait changé à l'arrondi des composantes.
+            let source = r.rgba.get(p).unwrap_or(Rgba8::BLACK);
+            if rgba_of(ham, old).to_rgb24() == source.to_rgb24() {
+                extra += 1;
             }
         }
     }
@@ -570,6 +543,25 @@ mod tests {
         colours.sort_unstable();
         colours.dedup();
         assert!(colours.len() > 64, "{} couleurs", colours.len());
+    }
+
+    #[test]
+    fn gradient_to_ham8_is_compliant() {
+        let c = convert_project(
+            &gradient_project(),
+            "amiga-aga",
+            "sw-ham8",
+            ConversionOptions::default(),
+        )
+        .unwrap();
+        assert!(!c.report.has_errors(), "{:?}", c.report.diagnostics);
+        assert!(c.project.palettes[0].len() <= 64);
+        let f = c.project.frame(fr()).unwrap();
+        assert!(!f.is_opaque(Point::new(5, 3), Transparency::Mask));
+        let mut colours: Vec<u32> = f.pixels.data().to_vec();
+        colours.sort_unstable();
+        colours.dedup();
+        assert!(colours.len() > 256, "{} couleurs", colours.len());
     }
 
     #[test]

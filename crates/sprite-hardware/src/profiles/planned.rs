@@ -93,9 +93,9 @@ pub const TO8: &[PlannedMode] = &[
 /// Amiga AGA : modes encore prévus (les sprites sont éditables).
 pub const AMIGA_AGA: &[PlannedMode] = &[
     p(
-        "Logiciel : HAM8, haute résolution 256 couleurs",
-        "HAM8 (262 144 couleurs à l'écran), 640×256 en 8 bitplans (FMODE requis).",
-        "",
+        "Logiciel : haute résolution 256 couleurs",
+        "640×256 en 8 bitplans (FMODE requis).",
+        "HAM8 (sw-ham8) est éditable et vérifié.",
     ),
     p(
         "Sprites haute résolution",

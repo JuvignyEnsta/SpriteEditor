@@ -186,8 +186,22 @@ barre supérieure. \code{EditorApp::adapt\_to\_mode} sélectionne \code{Clash}
 \begin{description}[style=nextline]
   \item[Traits et formes (\code{end\_stroke})] \code{new\_errors(before,
     after)} valide la frame avant et après le trait avec
-    \code{validate\_frame} et retourne le premier diagnostic de sévérité
-    \code{Error} présent après mais absent avant. En mode strict, la frame est
+    \code{validate\_frame} et retourne le premier diagnostic de
+    \code{sprite\_hardware::validate::new\_errors(before, after)} : erreur
+    présente après et \emph{couverte} par aucune erreur d'avant
+    (\code{Diagnostic::covered\_by} : même code, même localisation hors
+    zone, zone incluse). L'égalité stricte des diagnostics ne suffit pas : un
+    diagnostic de ligne (Hold-And-Modify, couleurs par ligne) ou de bloc
+    porte un nombre de pixels ou de couleurs dans son message, qui change
+    dès qu'on corrige une partie de la zone ; avec l'égalité, une correction
+    partielle était refusée en mode strict (test
+    \code{document::tests::strict\_mode\_accepts\_partial\_fix\_of\_a\_ham\_row}).
+    Deux diagnostics sans zone ne se couvrent que s'ils sont égaux ; les
+    avertissements sont ignorés. Compromis assumé (ADR-038) : une retouche
+    qui \emph{aggrave} une zone déjà en erreur sans en sortir est acceptée,
+    la zone restant signalée et réparable (test
+    \code{validate::tests::new\_errors\_ignore\_changes\_inside\_a\_reported\_zone}).
+    En mode strict, la frame est
     restaurée et le résultat est \code{StrokeOutcome::Rejected(message)} ; en
     mode assisté (ou sans nouvelle erreur), le delta est enregistré et le
     résultat est \code{Committed(Some(avertissement))} ou
@@ -506,7 +520,10 @@ Dans l'application (\code{EditorApp::update}), pendant la lecture, le mode et le
 sens du lecteur sont recopiés depuis l'animation courante à chaque image, puis
 \code{tick} reçoit \code{stable\_dt} et \code{Animation::frame\_duration}.
 \code{toggle\_play} abandonne un trait en cours avant de lancer la lecture ; à
-la pause, le curseur prend la frame du lecteur.
+la pause, le curseur prend la frame du lecteur. Les outils sont inactifs
+pendant la lecture : un clic (bouton gauche ou droit) sur le canevas appelle
+\code{toggle\_play} pour mettre en pause et affiche un message
+(\fichier{canvas.rs}), plutôt que d'ignorer le clic sans explication.
 
 \section{Masques dans l'édition}
 

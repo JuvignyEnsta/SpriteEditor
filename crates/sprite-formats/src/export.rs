@@ -3161,14 +3161,16 @@ struct AmigaSw {
     planes: u32,
     hires: bool,
     aga: bool,
-    /// Bits `CAMG` et taille de `CMAP` (EHB, HAM6…).
+    /// Bits `CAMG` et taille de `CMAP` (EHB, HAM6, HAM8…).
     view: amiga_planar::ViewMode,
-    /// Registres `COLORxx` chargés (32 en EHB, 16 en HAM6).
+    /// Registres `COLORxx` chargés sur OCS/ECS (32 en EHB, 16 en HAM6) ;
+    /// en AGA, le fichier `.pal` contient toujours les 256 registres.
     registers: usize,
 }
 
 fn amiga_sw(machine: &str, mode: &str) -> Option<AmigaSw> {
     use amiga_planar::ViewMode;
+    use sprite_hardware::ham::HamMode;
     use sprite_hardware::profiles::amiga::{is_hires, palette_registers, planes};
     let aga = machine == "amiga-aga";
     if !(aga || machine == "amiga-ocs") {
@@ -3178,7 +3180,8 @@ fn amiga_sw(machine: &str, mode: &str) -> Option<AmigaSw> {
     let hires = is_hires(mode);
     let view = match mode {
         "sw-ehb" => ViewMode::ExtraHalfBrite,
-        "sw-ham6" => ViewMode::Ham6,
+        "sw-ham6" => ViewMode::Ham(HamMode::Ham6),
+        "sw-ham8" => ViewMode::Ham(HamMode::Ham8),
         _ if hires => ViewMode::Hires,
         _ => ViewMode::Lores,
     };
@@ -3221,17 +3224,16 @@ fn amiga_palette(ctx: &ExportContext<'_>, sw: &AmigaSw, codes: &[HwColor]) -> (V
     (pal, rgb)
 }
 
-/// Données `amiga-planar` d'une frame (index, ou opérations HAM6).
+/// Données `amiga-planar` d'une frame (index, ou opérations HAM6/HAM8).
 fn amiga_frame_bytes(
     ctx: &ExportContext<'_>,
     sw: &AmigaSw,
     cc: &ColorContext,
     frame: &sprite_core::Frame,
 ) -> Result<Vec<u8>, FormatError> {
-    if sw.view == amiga_planar::ViewMode::Ham6 {
-        let n = ctx.mode.ham().map_or(16, |h| h.base_entries());
-        let base: Vec<u16> = cc.base.iter().take(n).map(|c| c.0 as u16).collect();
-        amiga_planar::encode_frame_ham6(frame, &base, ctx.mode.transparency)
+    if let amiga_planar::ViewMode::Ham(ham) = sw.view {
+        let base = sprite_hardware::ham::base_codes(ham, &cc.base);
+        amiga_planar::encode_frame_ham(ham, frame, &base, ctx.mode.transparency)
     } else {
         amiga_planar::encode_frame(frame, sw.planes, ctx.mode.transparency)
     }
@@ -3253,14 +3255,17 @@ impl Exporter for AmigaPlanar {
     fn description(&self) -> &'static str {
         "Fichier .bob : par frame, ligne par ligne, une rangée par bitplan (plan 0 = bit de poids faible) \
          puis une rangée de masque (bit à 1 = opaque) ; mots de 16 bits gros-boutistes, bit 15 = pixel de \
-         gauche (ordre du BODY ILBM avec masque) ; en HAM6, la valeur de 6 bits d'un pixel est son \
-         opération Hold-And-Modify (cc nnnn : 00 registre, 01 bleu, 10 rouge, 11 vert). Fichiers .iff : \
-         une image IFF ILBM par frame (BMHD mskHasMask, sans compression, CMAP, CAMG ; EHB : CAMG $0080, \
-         CMAP de 64 entrées demi-teintes comprises ; HAM6 : CAMG $0800, CMAP des 16 registres de base). \
-         Fichier .pal : OCS/ECS, mots COLORxx ($0RGB), 2^plans registres, 32 en EHB (les demi-teintes \
-         n'ont pas de registre), 16 en HAM6 ; AGA, 256 mots des quartets forts (BPLCON3.LOCT = 0) puis \
-         256 des quartets faibles (LOCT = 1). Vérifié dans FS-UAE 3.0.3 (OCS 320×256 en 32/16 couleurs, \
-         EHB et HAM6, 640×256 en 16 couleurs, AGA 256 couleurs) ; .iff relu par ilbmtoppm (Netpbm)."
+         gauche (ordre du BODY ILBM avec masque) ; en HAM, la valeur d'un pixel est son opération \
+         Hold-And-Modify : HAM6 cc nnnn, HAM8 nnnnnn cc (cc : 00 registre, 01 bleu, 10 rouge, 11 vert ; \
+         en HAM8, nnnnnn remplace les 6 bits forts de la composante). Fichiers .iff : une image IFF ILBM \
+         par frame (BMHD mskHasMask, sans compression, CMAP, CAMG ; EHB : CAMG $0080, CMAP de 64 entrées \
+         demi-teintes comprises ; HAM6/HAM8 : CAMG $0800, CMAP des 16/64 registres de base). Fichier \
+         .pal : OCS/ECS, mots COLORxx ($0RGB), 2^plans registres, 32 en EHB (les demi-teintes n'ont pas \
+         de registre), 16 en HAM6 ; AGA, 256 mots des quartets forts (BPLCON3.LOCT = 0) puis 256 des \
+         quartets faibles (LOCT = 1), registres 0–63 = registres de base en HAM8. Vérifié dans FS-UAE \
+         3.0.3 (OCS 320×256 en 32/16 couleurs, EHB et HAM6, 640×256 en 16 couleurs, AGA 256 couleurs et \
+         HAM8) ; .iff relu par ilbmtoppm (Netpbm), sauf en HAM8 : ilbmtoppm y lit le contrôle dans les \
+         bits forts, contrairement au matériel."
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         amiga_sw(machine, mode).is_some()
@@ -3308,7 +3313,14 @@ impl Exporter for AmigaPlanar {
             manifest.push(format!(
                 "Palette (premier sprite) : .pal, {}.",
                 if sw.aga {
-                    "512 mots (quartets forts puis faibles, 8 banques de 32 registres)".to_owned()
+                    format!(
+                        "512 mots (quartets forts puis faibles, 8 banques de 32 registres){}",
+                        if matches!(sw.view, amiga_planar::ViewMode::Ham(_)) {
+                            " ; registres 0–63 = registres de base HAM8"
+                        } else {
+                            ""
+                        }
+                    )
                 } else {
                     format!(
                         "{} mots COLOR00… ($0RGB){}",
@@ -3316,7 +3328,7 @@ impl Exporter for AmigaPlanar {
                         match sw.view {
                             amiga_planar::ViewMode::ExtraHalfBrite =>
                                 " ; index 32–63 = demi-teintes calculées par Denise",
-                            amiga_planar::ViewMode::Ham6 => " ; registres de base HAM6",
+                            amiga_planar::ViewMode::Ham(_) => " ; registres de base HAM6",
                             _ => "",
                         }
                     )
@@ -3352,8 +3364,9 @@ impl Exporter for AmigaAsm {
          hauteur, d4 = plans, d5 = octets par ligne d'un plan, d6.l = distance entre plans ; registres \
          préservés. Le blitter doit être réservé à l'appelant, DMA BLTEN actif. exemple.s : \
          vasmm68k_mot -Fhunkexe -nosym -o exemple exemple.s (exécutable AmigaDOS, code relogeable) : \
-         écran PAL 256 lignes en mémoire Chip (EHB : 6 plans ; HAM6 : BPLCON0 HOMOD), liste Copper et \
-         palette (32 registres en EHB, 16 en HAM6), copie des données en mémoire Chip, première frame \
+         écran PAL 256 lignes en mémoire Chip (EHB : 6 plans ; HAM6 et HAM8 : BPLCON0 HOMOD, $6A00 et \
+         $0A10), liste Copper et palette (32 registres en EHB, 16 en HAM6, 256 sur AGA), copie des \
+         données en mémoire Chip, première frame \
          dessinée au blitter, attente du bouton gauche de la souris puis retour au système. Vérifié \
          dans FS-UAE 3.0.3 (A500 + Kickstart 1.3 ; A1200 + Kickstart 3.1, 40.063, pour l'AGA), avec \
          les deux routines."
@@ -3378,7 +3391,7 @@ impl Exporter for AmigaAsm {
             palette: &pn,
             planes: sw.planes as u8,
             registers: sw.registers as u16,
-            ham: sw.view == amiga_planar::ViewMode::Ham6,
+            ham: matches!(sw.view, amiga_planar::ViewMode::Ham(_)),
             blitter: true,
             words: (size.width / 16) as u16,
             height: size.height as u16,
@@ -4829,6 +4842,7 @@ mod tests {
             ("amiga-aga", "sw-lores256"),
             ("amiga-ocs", "sw-ehb"),
             ("amiga-ocs", "sw-ham6"),
+            ("amiga-aga", "sw-ham8"),
         ] {
             let p = project(machine, mode);
             let files = run_export(&p, "amiga-asm", &ExportScope::Project).unwrap();
@@ -4851,6 +4865,11 @@ mod tests {
                 "sw-ham6" => {
                     assert_eq!(pal.bytes.len(), 32);
                     assert!(src.contains("dc.w $100,$6A00"), "BPLCON0 HAM6");
+                }
+                "sw-ham8" => {
+                    // .pal AGA : 256 quartets forts puis 256 faibles.
+                    assert_eq!(pal.bytes.len(), 1024);
+                    assert!(src.contains("dc.w $100,$0A10"), "BPLCON0 HAM8");
                 }
                 _ => {}
             }
@@ -4883,14 +4902,14 @@ mod tests {
 
     #[test]
     fn ham6_export_refuses_unreachable_pixels() {
-        use sprite_hardware::ham::rgba_of;
+        use sprite_hardware::ham::{HamMode, rgba_of};
         let mut p = project("amiga-ocs", "sw-ham6");
         assert!(run_export(&p, "amiga-planar", &ExportScope::Project).is_ok());
         let f = p.frame_mut(SpriteRef::new(0, 0).anim(0).frame(0)).unwrap();
         // Noir (registre 0) puis $5A5 : deux composantes changent.
         f.paint(
             sprite_core::Point::new(1, 0),
-            sprite_core::Ink::Color(rgba_of(0x5A5).to_u32()),
+            sprite_core::Ink::Color(rgba_of(HamMode::Ham6, 0x5A5).to_u32()),
             Transparency::Mask,
         );
         assert!(validate_project(&p).has_errors());

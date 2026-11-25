@@ -11,8 +11,8 @@ use sprite_core::{
     AnimRef, Edit, Frame, FrameDelta, FrameRef, History, Project, Sprite, SpriteRef,
 };
 use sprite_hardware::clash::{resolve_attribute_clash, supports_clash};
-use sprite_hardware::validate::{Location, Report, validate_frame, validate_project};
-use sprite_hardware::{ColorContext, ModeProfile, Severity, find_mode};
+use sprite_hardware::validate::{Location, Report, new_errors, validate_frame, validate_project};
+use sprite_hardware::{ColorContext, ModeProfile, find_mode};
 use std::path::PathBuf;
 
 /// Mode d'édition vis-à-vis des contraintes matérielles.
@@ -366,16 +366,10 @@ impl Document {
     fn new_errors(&self, before: &Frame, after: &Frame) -> Option<String> {
         let mode = self.mode()?;
         let ctx = self.color_context()?;
-        let errors = |f: &Frame| {
-            validate_frame(mode, &ctx, f, Location::default())
-                .into_iter()
-                .filter(|d| d.severity == Severity::Error)
-                .collect::<Vec<_>>()
-        };
-        let b = errors(before);
-        let a = errors(after);
-        a.into_iter()
-            .find(|d| !b.contains(d))
+        let b = validate_frame(mode, &ctx, before, Location::default());
+        let a = validate_frame(mode, &ctx, after, Location::default());
+        new_errors(&b, &a)
+            .first()
             .map(|d| format!("{} ({})", d.message, d.location.describe(None)))
     }
 
@@ -451,6 +445,68 @@ mod tests {
         ));
         assert!(d.report().has_errors());
         d.undo();
+        assert!(!d.report().has_errors());
+    }
+
+    #[test]
+    fn strict_mode_accepts_partial_fix_of_a_ham_row() {
+        use sprite_hardware::ham::{HamMode, rgba_of};
+        let (_, mode) = find_mode("amiga-ocs", "sw-ham6").unwrap();
+        let p = Project::new(
+            "t",
+            "amiga-ocs",
+            "sw-ham6",
+            default_palette(mode),
+            sprite_core::Size::new(16, 1),
+            sprite_hardware::model::default_fill(mode),
+        )
+        .unwrap();
+        assert!(
+            !p.palettes[0]
+                .entries
+                .iter()
+                .any(|c| [0x00F, 0x80F, 0x8AF].contains(&c.0))
+        );
+        let mut d = Document::new(p, None);
+        let ink = |c: u32| Ink::Color(rgba_of(HamMode::Ham6, c).to_u32());
+        let stroke = |d: &mut Document, x: i32, i: Ink| {
+            d.begin_stroke();
+            d.stroke_frame()
+                .unwrap()
+                .paint(Point::new(x, 0), i, Transparency::Mask);
+        };
+        // Noir (registre 0), bleu, rouge, vert modifiés : conforme.
+        for (x, c) in [(1, 0x00F), (2, 0x80F), (3, 0x8AF)] {
+            stroke(&mut d, x, ink(c));
+            assert_eq!(
+                d.end_stroke(EditMode::Strict),
+                StrokeOutcome::Committed(None)
+            );
+        }
+        // Effacer le pixel 0 rend le pixel 1 inaccessible : refusé en strict.
+        stroke(&mut d, 0, Ink::Erase);
+        assert!(matches!(
+            d.end_stroke(EditMode::Strict),
+            StrokeOutcome::Rejected(_)
+        ));
+        // En assisté : deux pixels fautifs (1 et 3).
+        stroke(&mut d, 0, Ink::Erase);
+        d.end_stroke(EditMode::Assisted);
+        stroke(&mut d, 2, Ink::Erase);
+        d.end_stroke(EditMode::Assisted);
+        assert!(d.report().has_errors());
+        // Correction partielle en strict (pixel 1 → registre 0) : acceptée,
+        // bien que le diagnostic de la ligne change (1 pixel au lieu de 2).
+        stroke(&mut d, 1, ink(0x000));
+        assert!(matches!(
+            d.end_stroke(EditMode::Strict),
+            StrokeOutcome::Committed(_)
+        ));
+        stroke(&mut d, 3, ink(0x000));
+        assert_eq!(
+            d.end_stroke(EditMode::Strict),
+            StrokeOutcome::Committed(None)
+        );
         assert!(!d.report().has_errors());
     }
 

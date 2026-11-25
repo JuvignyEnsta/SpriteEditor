@@ -238,8 +238,10 @@
     registre de base, soit la couleur du pixel de gauche dont une seule
     composante (rouge, vert ou bleu) est remplacée. HAM6 (OCS/ECS,
     6 bitplans, 16 registres de base, 4096 couleurs) est le mode
-    \id{amiga-ocs/sw-ham6} ; HAM8 (AGA) est prévu
-    (section~\ref{sec:amiga-ehb-ham}, figure~\ref{fig:amiga-ham6}).
+    \id{amiga-ocs/sw-ham6} ; HAM8 (AGA, 8 bitplans, 64 registres de base de
+    24~bits, seuls les 6 bits forts de la composante sont remplacés) est le
+    mode \id{amiga-aga/sw-ham8} (section~\ref{sec:amiga-ehb-ham},
+    figure~\ref{fig:amiga-ham6}, tableau~\ref{tab:amiga-ham8}).
   \item[Identifiant stable] numéro unique d'un sprite dans le projet, invisible
     dans l'interface ; les placements des scènes l'utilisent pour désigner
     leur sprite, si bien que réordonner ou supprimer d'autres sprites ne les
@@ -388,7 +390,8 @@
     par les octets de contrôle de couleur, un par ligne, et communs à tout
     l'écran dans l'éditeur (section~\ref{sec:dai-liste}).
   \item[Registre de base (HAM)] l'un des 16 registres \texttt{COLOR00} à
-    \texttt{COLOR15} d'un mode HAM6 ; seule couleur permise en début de
+    \texttt{COLOR15} d'un mode HAM6, ou des 64 registres \texttt{COLOR00}
+    à \texttt{COLOR63} d'un mode HAM8 ; seule couleur permise en début de
     ligne d'un sprite et après un pixel transparent. Dans l'éditeur, ce
     sont les entrées de la palette du sprite.
   \item[Registre partagé] registre de couleur commun à plusieurs sprites

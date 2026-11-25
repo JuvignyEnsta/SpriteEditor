@@ -11,17 +11,18 @@
 //! chunk `BODY` d'un fichier ILBM non compressé avec `masking = 1`
 //! (`mskHasMask`) : le fichier `.iff` exporté reprend ces octets tels quels.
 //!
-//! Modes à 6 bitplans de l'OCS/ECS (référence `[amiga-ham-ehb]`) :
-//! **Extra Half-Brite**, où la valeur est l'index (0–63) comme ailleurs, et
-//! **HAM6**, où la valeur de 6 bits est l'opération Hold-And-Modify calculée
-//! par [`ham6_values`] (`sprite_hardware::ham`). Le `CAMG` de l'ILBM porte
-//! alors le bit EHB (`$0080`) ou HAM (`$0800`), et la `CMAP` contient les 32
-//! registres suivis de leurs demi-teintes (EHB, 64 entrées) ou les 16
-//! registres de base (HAM).
+//! Modes Extra Half-Brite et Hold-And-Modify (référence `[amiga-ham-ehb]`) :
+//! en **EHB** (6 plans), la valeur est l'index (0–63) comme ailleurs ; en
+//! **HAM6** (6 plans, OCS/ECS) et **HAM8** (8 plans, AGA), la valeur est
+//! l'opération Hold-And-Modify calculée par [`ham_values`]
+//! (`sprite_hardware::ham` : `cc nnnn` en HAM6, `nnnnnn cc` en HAM8). Le
+//! `CAMG` de l'ILBM porte alors le bit EHB (`$0080`) ou HAM (`$0800`), et la
+//! `CMAP` contient les 32 registres suivis de leurs demi-teintes (EHB,
+//! 64 entrées) ou les registres de base (16 en HAM6, 64 en HAM8).
 
 use crate::error::FormatError;
-use sprite_core::{Frame, Point, Size, Transparency};
-use sprite_hardware::ham::{self, HamOp};
+use sprite_core::{Frame, Size, Transparency};
+use sprite_hardware::ham::{self, HamMode, HamOp};
 
 /// Taille en octets d'une frame.
 pub fn frame_len(width: u32, height: u32, planes: u32) -> usize {
@@ -43,8 +44,9 @@ pub enum ViewMode {
     /// de `$7` → 119) ; les lecteurs qui n'utilisent que 32 entrées
     /// recalculent leurs demi-teintes et ne sont pas gênés.
     ExtraHalfBrite,
-    /// Hold-And-Modify à 6 plans (`CAMG` `$0800`, 16 registres de base).
-    Ham6,
+    /// Hold-And-Modify (`CAMG` `$0800`) : HAM6 (16 registres de base) ou
+    /// HAM8 (64).
+    Ham(HamMode),
 }
 
 impl ViewMode {
@@ -54,14 +56,14 @@ impl ViewMode {
             ViewMode::Lores => 0,
             ViewMode::Hires => 0x8000,
             ViewMode::ExtraHalfBrite => 0x0080,
-            ViewMode::Ham6 => 0x0800,
+            ViewMode::Ham(_) => 0x0800,
         }
     }
 
     /// Nombre d'entrées de la `CMAP` pour `planes` bitplans.
     pub fn cmap_entries(self, planes: u32) -> usize {
         match self {
-            ViewMode::Ham6 => 16,
+            ViewMode::Ham(ham) => ham.base_entries(),
             ViewMode::Lores | ViewMode::Hires | ViewMode::ExtraHalfBrite => 1 << planes,
         }
     }
@@ -146,38 +148,32 @@ pub fn encode_frame(frame: &Frame, planes: u32, t: Transparency) -> Result<Vec<u
     encode_values(frame.size(), planes, &index_values(frame, t))
 }
 
-/// Valeurs HAM6 (opérations `cc nnnn`, `None` = transparent) d'une frame en
-/// couleur directe, avec les registres de base `base` (codes 12 bits).
+/// Valeurs Hold-And-Modify (opérations `cc nnnn` en HAM6, `nnnnnn cc` en
+/// HAM8 ; `None` = transparent) d'une frame en couleur directe, avec les
+/// codes des registres de base `base`.
 ///
 /// # Erreurs
 /// [`FormatError::NotCompliant`] si un pixel est inaccessible en
 /// Hold-And-Modify (voir `sprite_hardware::ham::encode_row`).
-pub fn ham6_values(
+pub fn ham_values(
+    mode: HamMode,
     frame: &Frame,
-    base: &[u16],
+    base: &[u32],
     t: Transparency,
 ) -> Result<Vec<Option<u32>>, FormatError> {
     let size = frame.size();
     let mut out = Vec::with_capacity((size.width * size.height) as usize);
     let (mut count, mut first) = (0, None);
     for y in 0..size.height as i32 {
-        let row: Vec<Option<u16>> = (0..size.width as i32)
-            .map(|x| {
-                let p = Point::new(x, y);
-                frame
-                    .is_opaque(p, t)
-                    .then(|| frame.pixels.get(p))
-                    .flatten()
-                    .map(|v| ham::code_of(sprite_core::Rgba8::from_u32(v)))
-            })
-            .collect();
-        match ham::encode_row(&row, base) {
-            Ok(ops) => out.extend(ops.iter().map(|op| op.map(|o| u32::from(o.value())))),
+        let row = ham::frame_row(mode, frame, y, t);
+        match ham::encode_row(mode, &row, base) {
+            Ok(ops) => out.extend(ops.iter().map(|op| op.map(|o| u32::from(o.value(mode))))),
             Err(bad) => {
                 count += bad.len();
                 first.get_or_insert(format!(
-                    "pixel ({}, {y}) : couleur inaccessible en Hold-And-Modify",
-                    bad[0]
+                    "pixel ({}, {y}) : couleur inaccessible en {}",
+                    bad[0],
+                    mode.label()
                 ));
             }
         }
@@ -188,38 +184,45 @@ pub fn ham6_values(
     }
 }
 
-/// Encode une frame HAM6 (6 bitplans + masque).
+/// Encode une frame Hold-And-Modify ([`HamMode::planes`] bitplans + masque).
 ///
 /// # Erreurs
-/// Celles de [`ham6_values`].
-pub fn encode_frame_ham6(
+/// Celles de [`ham_values`].
+pub fn encode_frame_ham(
+    mode: HamMode,
     frame: &Frame,
-    base: &[u16],
+    base: &[u32],
     t: Transparency,
 ) -> Result<Vec<u8>, FormatError> {
-    encode_values(frame.size(), 6, &ham6_values(frame, base, t)?)
+    encode_values(
+        frame.size(),
+        mode.planes(),
+        &ham_values(mode, frame, base, t)?,
+    )
 }
 
-/// Décode des valeurs HAM6 en codes 12 bits, ligne par ligne (`None` =
-/// transparent) ; inverse de [`ham6_values`].
+/// Décode des valeurs Hold-And-Modify en codes couleur, ligne par ligne
+/// (`None` = transparent) ; inverse de [`ham_values`].
 ///
 /// # Erreurs
 /// Pixel « modifier » sans voisin de gauche connu (début de ligne ou après
 /// un pixel transparent), registre absent.
-pub fn decode_ham6(
+pub fn decode_ham(
+    mode: HamMode,
     values: &[Option<u32>],
     width: u32,
-    base: &[u16],
-) -> Result<Vec<Option<u16>>, FormatError> {
+    base: &[u32],
+) -> Result<Vec<Option<u32>>, FormatError> {
     let mut out = Vec::with_capacity(values.len());
     for (y, line) in values.chunks(width as usize).enumerate() {
         let ops: Vec<Option<HamOp>> = line
             .iter()
-            .map(|v| v.map(|v| HamOp::from_value(v as u8)))
+            .map(|v| v.map(|v| HamOp::from_value(v as u8, mode)))
             .collect();
-        out.extend(ham::decode_row(&ops, base).map_err(|x| {
+        out.extend(ham::decode_row(mode, &ops, base).map_err(|x| {
             FormatError::Corrupt(format!(
-                "HAM6 : pixel ({x}, {y}) sans couleur de gauche connue"
+                "{} : pixel ({x}, {y}) sans couleur de gauche connue",
+                mode.label()
             ))
         })?);
     }
@@ -285,7 +288,7 @@ pub fn encode_palette_aga_split(codes: &[u32]) -> Vec<u8> {
 /// Fichier IFF ILBM d'une frame : `BMHD` (masque `mskHasMask`, sans
 /// compression), `CMAP` (entrées RVB 8 bits, nombre selon `view`), `CAMG`
 /// (`view`) et `BODY` = `body` (sortie d'[`encode_frame`] ou de
-/// [`encode_frame_ham6`] pour une frame de taille `size`).
+/// [`encode_frame_ham`] pour une frame de taille `size`).
 ///
 /// `rgb` : couleurs `$RRGGBB` des registres.
 pub fn ilbm(size: Size, planes: u32, body: &[u8], rgb: &[u32], view: ViewMode) -> Vec<u8> {
@@ -329,7 +332,7 @@ pub fn ilbm(size: Size, planes: u32, body: &[u8], rgb: &[u32], view: ViewMode) -
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sprite_core::{Ink, Size};
+    use sprite_core::{Ink, Point, Size};
 
     #[test]
     fn reference_vectors() {
@@ -383,9 +386,9 @@ mod tests {
         use sprite_hardware::ham::rgba_of;
         // Ligne 0 : base 1 ($F00), bleu → $A ($F0A), transparent, base 2,
         // vert → 5 ($050 → $0F0 devient $050). Ligne 1 : inaccessible.
-        let base = [0x000u16, 0xF00, 0x0F0];
+        let base = [0x000u32, 0xF00, 0x0F0];
         let mut f = Frame::new(Size::new(16, 1), 0).unwrap();
-        let px = |c: u16| Ink::Color(rgba_of(c).to_u32());
+        let px = |c: u32| Ink::Color(rgba_of(HamMode::Ham6, c).to_u32());
         for x in 0..16 {
             f.paint(Point::new(x, 0), Ink::Erase, Transparency::Mask);
         }
@@ -393,12 +396,12 @@ mod tests {
         f.paint(Point::new(1, 0), px(0xF0A), Transparency::Mask);
         f.paint(Point::new(3, 0), px(0x0F0), Transparency::Mask);
         f.paint(Point::new(4, 0), px(0x050), Transparency::Mask);
-        let v = ham6_values(&f, &base, Transparency::Mask).unwrap();
+        let v = ham_values(HamMode::Ham6, &f, &base, Transparency::Mask).unwrap();
         assert_eq!(
             &v[..5],
             &[Some(0x01), Some(0x1A), None, Some(0x02), Some(0x35)]
         );
-        let b = encode_frame_ham6(&f, &base, Transparency::Mask).unwrap();
+        let b = encode_frame_ham(HamMode::Ham6, &f, &base, Transparency::Mask).unwrap();
         // Valeurs 01, 1A (011010), —, 02, 35 (110101) aux pixels 0, 1, 3, 4.
         // Plan 0 : pixels 0, 4 → 8800 ; plan 1 : 1, 3 → 5000 ; plan 2 : 4 →
         // 0800 ; plan 3 : 1 → 4000 ; plan 4 : 1, 4 → 4800 ; plan 5 : 4 →
@@ -409,7 +412,13 @@ mod tests {
                 0x88, 0x00, 0x50, 0x00, 0x08, 0x00, 0x40, 0x00, 0x48, 0x00, 0x08, 0x00, 0xD8, 0x00
             ]
         );
-        let back = decode_ham6(&decode_frame(&b, 16, 1, 6).unwrap(), 16, &base).unwrap();
+        let back = decode_ham(
+            HamMode::Ham6,
+            &decode_frame(&b, 16, 1, 6).unwrap(),
+            16,
+            &base,
+        )
+        .unwrap();
         assert_eq!(
             &back[..5],
             &[Some(0xF00), Some(0xF0A), None, Some(0x0F0), Some(0x050)]
@@ -417,10 +426,58 @@ mod tests {
         // Un pixel « modifier » après un transparent est refusé.
         f.paint(Point::new(6, 0), px(0x123), Transparency::Mask);
         assert!(matches!(
-            encode_frame_ham6(&f, &base, Transparency::Mask),
+            encode_frame_ham(HamMode::Ham6, &f, &base, Transparency::Mask),
             Err(FormatError::NotCompliant { count: 1, .. })
         ));
-        assert!(decode_ham6(&[None, Some(0x21)], 2, &base).is_err());
+        assert!(decode_ham(HamMode::Ham6, &[None, Some(0x21)], 2, &base).is_err());
+    }
+
+    #[test]
+    fn ham8_reference_vector() {
+        use sprite_hardware::ham::rgba_of;
+        // Base 1 = $8142C3 ; bleu → $15 ($814257, bits faibles 11 gardés) ;
+        // rouge → $3F ($FD4257, bits faibles 01 gardés).
+        let base = [0x00_00_00u32, 0x81_42_C3];
+        let mut f = Frame::new(Size::new(16, 1), 0).unwrap();
+        for x in 0..16 {
+            f.paint(Point::new(x, 0), Ink::Erase, Transparency::Mask);
+        }
+        let px = |c: u32| Ink::Color(rgba_of(HamMode::Ham8, c).to_u32());
+        f.paint(Point::new(0, 0), px(0x81_42_C3), Transparency::Mask);
+        f.paint(Point::new(1, 0), px(0x81_42_57), Transparency::Mask);
+        f.paint(Point::new(2, 0), px(0xFD_42_57), Transparency::Mask);
+        let v = ham_values(HamMode::Ham8, &f, &base, Transparency::Mask).unwrap();
+        // nnnnnn cc : 000001 00, 010101 01, 111111 10.
+        assert_eq!(&v[..4], &[Some(0x04), Some(0x55), Some(0xFE), None]);
+        let b = encode_frame_ham(HamMode::Ham8, &f, &base, Transparency::Mask).unwrap();
+        // Pixels 0, 1, 2 = bits 15, 14, 13. Plan 0 (bit 0) : pixel 1 → 4000 ;
+        // plan 1 : pixel 2 → 2000 ; plan 2 : 0, 1, 2 → E000 ; plan 3 : 2 →
+        // 2000 ; plan 4 : 1, 2 → 6000 ; plan 5 : 2 → 2000 ; plan 6 : 1, 2 →
+        // 6000 ; plan 7 : 2 → 2000 ; masque : E000.
+        assert_eq!(
+            b,
+            vec![
+                0x40, 0x00, 0x20, 0x00, 0xE0, 0x00, 0x20, 0x00, 0x60, 0x00, 0x20, 0x00, 0x60, 0x00,
+                0x20, 0x00, 0xE0, 0x00
+            ]
+        );
+        let back = decode_ham(
+            HamMode::Ham8,
+            &decode_frame(&b, 16, 1, 8).unwrap(),
+            16,
+            &base,
+        )
+        .unwrap();
+        assert_eq!(
+            &back[..3],
+            &[Some(0x81_42_C3), Some(0x81_42_57), Some(0xFD_42_57)]
+        );
+        // Vert $42 → $41 : bits faibles 10 → 01, inaccessible.
+        f.paint(Point::new(3, 0), px(0xFD_41_57), Transparency::Mask);
+        assert!(matches!(
+            encode_frame_ham(HamMode::Ham8, &f, &base, Transparency::Mask),
+            Err(FormatError::NotCompliant { count: 1, .. })
+        ));
     }
 
     #[test]
@@ -430,7 +487,8 @@ mod tests {
         let rgb: Vec<u32> = (0..64).collect();
         for (view, camg, cmap) in [
             (ViewMode::ExtraHalfBrite, 0x0080u32, 64u32),
-            (ViewMode::Ham6, 0x0800, 16),
+            (ViewMode::Ham(HamMode::Ham6), 0x0800, 16),
+            (ViewMode::Ham(HamMode::Ham8), 0x0800, 64),
             (ViewMode::Hires, 0x8000, 64),
         ] {
             let iff = ilbm(f.size(), 6, &body, &rgb, view);

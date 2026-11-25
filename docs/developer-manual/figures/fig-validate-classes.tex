@@ -16,6 +16,8 @@
     + message : String\quad{\tiny// français}\\
     + suggestion : Option<String>\\
     + location : Location\nodepart{third}%
+    + covered\_by(\&Diagnostic) -> bool\\
+    \hspace*{1.5em}{\tiny// même code et lieu, zone incluse (ADR-038)}\\
     impl Display : "[erreur] message — suggestion"};
 
   \node[umlclass, text width=4.6cm, anchor=north west] (loc) at (12.4,0) {%
@@ -48,6 +50,7 @@
     validate\_palette(\&ModeProfile, \&Palette, index) -> Vec<Diagnostic>\\
     validate\_sprite(\&'static ModeProfile, \&Project, SpriteRef) -> Vec<Diagnostic>\\
     validate\_frame(\&ModeProfile, \&ColorContext, \&Frame, Location) -> Vec<Diagnostic>\\
+    new\_errors(before: \&[Diagnostic], after: \&[Diagnostic]) -> Vec<\&Diagnostic>\quad{\tiny// mode strict}\\
     block\_issues(Constraint, \&ColorContext, \&Frame, Transparency) -> Vec<BlockIssue>\\
     scene::validate\_scene(\&Project, index) -> Vec<Diagnostic>};
 

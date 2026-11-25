@@ -145,8 +145,10 @@ docs/
   \item[HAM (Hold-And-Modify)] mode Amiga où chaque pixel est soit un
     registre de base, soit la couleur du pixel de gauche dont une
     composante (R, V ou B) est remplacée ; HAM6 (OCS/ECS) : valeur de
-    6~bits \texttt{cc nnnn}, 16~registres, 4\,096~couleurs
-    (\code{Constraint::HoldAndModify}, module \code{ham}, code
+    6~bits \texttt{cc nnnn}, 16~registres, 4\,096~couleurs ; HAM8 (AGA) :
+    valeur de 8~bits \texttt{nnnnnn cc}, 64~registres de 24~bits, seuls les
+    6~bits forts de la composante sont remplacés, 262\,144~couleurs
+    (\code{Constraint::HoldAndModify(HamMode)}, module \code{ham}, code
     \code{ham.unreachable}).
   \item[IFF ILBM] format d'image de l'Amiga (Electronic Arts, 1985--1986) :
     en-tête \code{BMHD}, palette \code{CMAP}, données \code{BODY} ligne par

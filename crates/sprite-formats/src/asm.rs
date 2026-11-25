@@ -3149,7 +3149,9 @@ pub struct AmigaExample<'a> {
     /// Registres `COLORxx` chargés depuis le fichier de palette (OCS/ECS :
     /// 2^plans, 32 en EHB, 16 en HAM6 ; ignoré en AGA).
     pub registers: u16,
-    /// Hold-And-Modify (`BPLCON0` bit 11, `HOMOD`).
+    /// Hold-And-Modify (`BPLCON0` bit 11, `HOMOD`) : HAM6 avec 6 plans, HAM8
+    /// avec 8 (AGA). Le fond et les repères sont alors des **valeurs** de
+    /// pixel : registre `n` = `n` en HAM6, `n << 2` en HAM8.
     pub ham: bool,
     /// Dessin par le blitter ([`AMIGA_BLIT_MASKED`], données recopiées en
     /// mémoire Chip) plutôt que par le 68000 ([`AMIGA_DRAW_MASKED`]).
@@ -3455,7 +3457,9 @@ gfxname:
 sprite:
         incbin  "{data}"
 "#,
-        mode = if e.aga {
+        mode = if e.aga && e.ham {
+            "AGA basse résolution HAM8"
+        } else if e.aga {
             "AGA basse résolution"
         } else if e.hires {
             "OCS haute résolution"

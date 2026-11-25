@@ -286,19 +286,21 @@ pub fn planes(mode: &str) -> Option<u32> {
         "sw-lores32" => Some(5),
         "sw-lores16" | "sw-hires16" => Some(4),
         "sw-ehb" | "sw-ham6" => Some(6),
-        "sw-lores256" => Some(8),
+        "sw-lores256" | "sw-ham8" => Some(8),
         _ => None,
     }
 }
 
 /// Nombre de registres de couleur `COLORxx` à charger pour un mode logiciel
 /// Amiga : 2^plans, sauf en EHB (32 registres, les demi-teintes n'en ont
-/// pas) et en HAM6 (16 registres de base). Écrire 64 registres déborderait
+/// pas), en HAM6 (16 registres de base) et en HAM8 (64 registres de base ;
+/// le fichier `.pal` AGA contient néanmoins les 256 registres). Écrire 64 registres déborderait
 /// de `COLOR31` (`$DFF1BE`) sur les registres suivants.
 pub fn palette_registers(mode: &str) -> Option<usize> {
     match mode {
         "sw-ehb" => Some(32),
         "sw-ham6" => Some(16),
+        "sw-ham8" => Some(64),
         _ => planes(mode).map(|p| 1usize << p),
     }
 }
@@ -316,6 +318,7 @@ pub fn is_hires(mode: &str) -> bool {
 /// code de WinUAE, voir `docs/hardware/verification.md`).
 pub mod aga {
     use super::{ATTACHED_ROLES, ROLES, sw_mode};
+    use crate::ham::HamMode;
     use crate::model::*;
     use sprite_core::{Size, Transparency};
 
@@ -421,7 +424,39 @@ pub mod aga {
             false,
             &LORES256_DEFAULT,
         ),
+        ModeProfile {
+            id: "sw-ham8",
+            name: "Logiciel, Hold-And-Modify HAM8 (320×256, 8 bitplans, 262 144 couleurs)",
+            color: ColorModel::Direct {
+                r_bits: 8,
+                g_bits: 8,
+                b_bits: 8,
+                alpha: false,
+            },
+            constraints: &[Constraint::HoldAndModify(HamMode::Ham8)],
+            notes: "Couleur directe 24 bits : chaque pixel est un des 64 registres de base (palette du sprite, \
+                    24 bits) ou la couleur du pixel de gauche dont les 6 bits forts d'une seule composante \
+                    (R, V ou B) sont modifiés, ses 2 bits faibles étant conservés. Le premier pixel opaque de \
+                    chaque ligne et celui qui suit un pixel transparent doivent être des couleurs de base (le \
+                    décor à gauche est inconnu). Un pixel « modifier » du décor juste à droite du sprite change \
+                    de couleur : dessiner le décor en couleurs de base. BPLCON0 = $0A10 (HOMOD, BPU3), \
+                    FMODE = 0. Ratio de pixel approché.",
+            references: &["amiga-planar", "amiga-ham-ehb"],
+            ..sw_mode("sw-ham8", "", RGB24, 64, false, &HAM8_DEFAULT)
+        },
     ];
+
+    /// Registres de base HAM8 par défaut : les 64 premières couleurs de
+    /// [`LORES256_DEFAULT`] (16 couleurs vives puis le début du cube).
+    const HAM8_DEFAULT: [u32; 64] = {
+        let mut out = [0u32; 64];
+        let mut i = 0;
+        while i < 64 {
+            out[i] = LORES256_DEFAULT[i];
+            i += 1;
+        }
+        out
+    };
 
     /// Palette AGA par défaut : 16 couleurs vives, puis cube 6×6×6, puis gris.
     const LORES256_DEFAULT: [u32; 256] = build_default();

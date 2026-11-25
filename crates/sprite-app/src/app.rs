@@ -118,6 +118,12 @@ pub struct EditorApp {
     pub primary: Ink,
     /// Encre du bouton droit.
     pub secondary: Ink,
+    /// Couleur en cours d'édition dans le sélecteur des modes en couleur
+    /// directe (gauche, droite) : encre produite et valeur **saisie**, non
+    /// arrondie. Tant que l'encre n'a pas changé ailleurs, le sélecteur
+    /// repart de la valeur saisie ; sinon l'arrondi à la profondeur du mode,
+    /// réinjecté à chaque image, rendrait la saisie au clavier inutilisable.
+    pub picker_edit: [Option<(Ink, egui::Color32)>; 2],
     /// Mode strict/assisté.
     pub edit_mode: EditMode,
     /// Affichage.
@@ -170,6 +176,7 @@ impl EditorApp {
             settings: ToolSettings::default(),
             primary: Ink::Color(0),
             secondary: Ink::Erase,
+            picker_edit: [None, None],
             edit_mode: EditMode::Assisted,
             view: ViewState::default(),
             canvas: CanvasState::default(),

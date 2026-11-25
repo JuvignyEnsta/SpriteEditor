@@ -46,7 +46,7 @@ L'arborescence réelle diffère légèrement de la proposition de
 vide ; le seul test d'intégration est
 \fichier{crates/sprite-formats/tests/workflow.rs}. Les décisions
 d'architecture sont consignées dans
-\fichier{docs/developer/architecture-decisions.md} (ADR-001 à ADR-035) et la
+\fichier{docs/developer/architecture-decisions.md} (ADR-001 à ADR-038) et la
 traçabilité des exigences dans \fichier{docs/requirements/traceability.md}.
 Le répertoire \fichier{examples/} contient trois projets d'exemple
 (\fichier{c64-multicolore.rsprite}, \fichier{msx1-scene.rsprite},
@@ -99,9 +99,9 @@ respecte (\fichier{crates/sprite-hardware/src/lib.rs}).
     \code{catalog} & tableau \code{IMPLEMENTED}, \code{machines()}, \code{find\_machine}, \code{find\_mode} \\
     \code{profiles} & \code{pc}, \code{spectrum}, \code{c64}, \code{cpc}, \code{msx1}, \code{ti99}, \code{msx2}, \code{cpcplus} (avec \code{magnification\_register}), \code{amiga} (\code{aga}, \code{planes}, \code{is\_hires}, \code{palette\_registers}, \code{half\_brite}), \code{sam}, \code{atari} (\code{hardware\_word}, \code{FALCON\_MODES}, \code{falcon\_vsetrgb}), \code{next} (\code{palette\_bytes}), \code{thomson} (\code{EF9369}, \code{ef9369\_bytes}, \code{rgb4}, \code{TO9\_MODES}), \code{oric} (\code{decode\_cell}) ; au jalon~5 \code{vga} (\code{dac\_bytes}), \code{archimedes} (\code{MODE13\_PALETTE}, \code{mode13\_rgb4}, \code{vdu19\_rgb}), \code{msx2plus}, \code{enterprise} (\code{pixels\_per\_byte}, \code{nick\_color}, \code{code\_of\_nick}, \code{fixbias}), \code{dai} (\code{PALETTE}, \code{DaiLayout}, \code{layout}) ; \code{planned} (dont \code{ENTERPRISE} et \code{DAI} ; \code{planned::MACHINES} vide) \\
     \code{context} & \code{ColorContext}, \code{snap\_direct}, \code{INVALID\_COLOR} \\
-    \code{validate} & \code{Severity}, \code{Location}, \code{Diagnostic}, \code{Report}, \code{validate\_project}, \code{validate\_palette}, \code{validate\_sprite}, \code{validate\_frame}, \code{block\_issues}, \code{BlockIssue}, \code{BlockProblem} \\
+    \code{validate} & \code{Severity}, \code{Location}, \code{Diagnostic} (avec \code{covered\_by}, ADR-038), \code{Report}, \code{validate\_project}, \code{validate\_palette}, \code{validate\_sprite}, \code{validate\_frame}, \code{new\_errors} (règle du mode strict), \code{block\_issues}, \code{BlockIssue}, \code{BlockProblem} \\
     \code{yjk} & codage YJK du V9958 (jalon~5) : \code{Group}, \code{to\_rgb5}, \code{solve}, \code{best}, \code{encode}, \code{decode} (section~\ref{sec:mat-msx2plus}) \\
-    \code{ham} & Hold-And-Modify de l'Amiga (jalon~5, ADR-036) : \code{HamMode}, \code{HamOp}, \code{code\_of}, \code{rgba\_of}, \code{op\_for}, \code{encode\_row}, \code{decode\_row}, \code{approximate\_row} (section~\ref{sec:mat-amiga-ham}) \\
+    \code{ham} & Hold-And-Modify de l'Amiga, HAM6 et HAM8 (jalon~5, ADR-036 et ADR-037) : \code{HamMode} (\code{Ham6}, \code{Ham8}), \code{HamOp}, \code{code\_of}, \code{rgba\_of}, \code{base\_codes}, \code{frame\_row}, \code{op\_for}, \code{encode\_row}, \code{decode\_row}, \code{approximate\_row}, \code{approximate\_frame\_row} ; toutes paramétrées par \code{HamMode}, codes couleur \code{u32} (section~\ref{sec:mat-amiga-ham}) \\
     \code{scene} & \code{validate\_scene} : limites matérielles en contexte (jalon~2) \\
     \code{repair} & \code{RepairOutcome}, \code{repair\_frame} \\
     \code{clash} & \code{resolve\_attribute\_clash}, \code{supports\_clash} (mode attributs) \\
@@ -271,6 +271,14 @@ injection Lua dans MAME et comparaison exacte), puis ADR-036 (Amiga EHB
 et HAM6 : règle de palette \code{PaletteRule::HalfBrite}, HAM6 en couleur
 directe contrainte par \code{Constraint::HoldAndModify} plutôt qu'en
 opérations stockées dans les pixels, module \code{ham}, routine au blitter
-interchangeable avec la routine 68000). Aucun crate ni
+interchangeable avec la routine 68000), ADR-037 (Amiga HAM8 : même modèle
+en couleur directe 8-8-8 avec \code{HoldAndModify(HamMode::Ham8)} et
+64~registres de base ; module \code{ham} paramétré par \code{HamMode} au
+lieu d'être dupliqué, règle des 2~bits faibles conservés, position du code
+de contrôle confinée à \code{HamOp::value}/\code{from\_value}, désaccord
+documenté avec \code{ilbmtoppm}) et ADR-038 (mode strict : une erreur n'est
+\enquote{nouvelle} que si aucune erreur d'avant ne la \emph{couvre}, même
+code, même localisation, zone incluse ; voir
+section~\ref{sec:strict}). Aucun crate ni
 dépendance n'a été ajouté au jalon~5 : les \fichier{Cargo.toml} sont
 inchangés, seuls des modules l'ont été.

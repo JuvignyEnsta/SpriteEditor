@@ -24,7 +24,7 @@
 //!   accessible la plus proche (registre de base ou une composante changée).
 
 use crate::context::{ColorContext, snap_direct};
-use crate::ham::{HamMode, approximate_row, code_of, rgba_of};
+use crate::ham::{HamMode, approximate_frame_row, base_codes};
 use crate::model::{ColorModel, Constraint, ModeProfile};
 use crate::profiles::spectrum;
 use crate::validate::block_issues;
@@ -164,40 +164,13 @@ fn repair_ham(
     mode: &ModeProfile,
     ham: HamMode,
 ) -> String {
-    let base: Vec<u16> = ctx
-        .base
+    let base = base_codes(ham, &ctx.base);
+    let changed: usize = issues
         .iter()
-        .take(ham.base_entries())
-        .map(|c| c.0 as u16)
-        .collect();
-    let width = frame.size().width as i32;
-    let mut changed = 0;
-    for issue in issues {
-        let y = issue.rect.y;
-        let points: Vec<sprite_core::Point> =
-            (0..width).map(|x| sprite_core::Point::new(x, y)).collect();
-        let row: Vec<Option<u16>> = points
-            .iter()
-            .map(|&p| {
-                frame
-                    .is_opaque(p, mode.transparency)
-                    .then(|| frame.pixels.get(p))
-                    .flatten()
-                    .map(|v| code_of(Rgba8::from_u32(v)))
-            })
-            .collect();
-        for (&p, (old, new)) in points
-            .iter()
-            .zip(row.iter().zip(approximate_row(&row, &base)))
-        {
-            if let (Some(o), Some(n)) = (old, new)
-                && *o != n
-            {
-                frame.pixels.set(p, rgba_of(n).to_u32());
-                changed += 1;
-            }
-        }
-    }
+        .map(|issue| {
+            approximate_frame_row(ham, frame, issue.rect.y, mode.transparency, &base).len()
+        })
+        .sum();
     format!(
         "{} ligne(s) approximée(s) en {} ({changed} pixel(s) recolorés vers la couleur accessible la plus proche)",
         issues.len(),

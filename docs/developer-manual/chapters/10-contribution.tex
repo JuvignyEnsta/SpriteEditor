@@ -148,16 +148,19 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
 \label{sec:limitations}
 
 \begin{itemize}
-  \item vingt-six machines (vingt-deux familles) éditables, 73 modes (compte de
-    \code{sprite-cli profiles} du 24 novembre 2026, dont \code{sw-ehb} et
-    \code{sw-ham6} de l'Amiga OCS) : PC moderne ; PC MCGA/VGA mode~13h ; ZX Spectrum ;
+  \item vingt-six machines (vingt-deux familles) éditables, 74 modes (73 au
+    compte de \code{sprite-cli profiles} du 24 novembre 2026, dont
+    \code{sw-ehb} et \code{sw-ham6} de l'Amiga OCS, plus \code{sw-ham8} de
+    l'AGA le 25) : PC moderne ; PC MCGA/VGA mode~13h ; ZX Spectrum ;
     C64 sprites matériels ; CPC modes 0/1/2 ; MSX1 et TI-99/4A sprites
     matériels ; MSX2 sprites mode~2 et modes bitmap SCREEN~5 à~8 (logiciels) ; MSX2+ et MSX turbo~R SCREEN~12 (YJK) ;
     CPC Plus sprites ASIC et modes logiciels 0/1/2 (encres de l'ASIC) ; Amiga OCS/ECS (sprites simples et attachés,
     bitplans 320×256 en 32 et 16~couleurs, 640×256 en 16~couleurs, Extra
     Half-Brite 320×256 en 32~couleurs + 32~demi-teintes, HAM6 320×256 en
     4\,096~couleurs sous la contrainte Hold-And-Modify) ; Amiga
-    AGA (sprites de 16/32/64~pixels, bitplans 320×256 en 256~couleurs) ; SAM
+    AGA (sprites de 16/32/64~pixels, bitplans 320×256 en 256~couleurs, HAM8
+    320×256 en couleur directe 24~bits sous la contrainte Hold-And-Modify,
+    64~registres de base) ; SAM
     Coupé MODE~1 à~4 ; Spectrum Next sprites matériels ; Thomson MO5, TO7,
     TO7/70, TO8 et TO9 (attributs seulement pour le TO9) ; Atari ST et STE en
     basse et moyenne résolution ; Atari Falcon 320×240 en 256~couleurs et en
@@ -172,8 +175,8 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
     \code{planned::} : modes
     logiciels du C64, du MSX1 (SCREEN~2) et modes à motifs hérités du MSX1
     sur le MSX2 (SCREEN~2 à~4), overscan du CPC et du CPC Plus, écrans
-    entrelacés, modes à 1--3~plans et superhires de l'Amiga OCS/ECS, HAM8 et
-    640×256 en 8~plans de l'AGA, sprites AGA
+    entrelacés, modes à 1--3~plans et superhires de l'Amiga OCS/ECS,
+    640×256 en 256~couleurs (8~plans) de l'AGA, sprites AGA
     haute résolution (SPRES, SSCAN2), ULA amélioré et Layer~2 du Next,
     640×200 et pages superposées du TO8, bitmap~4 et~16 du TO9, haute
     résolution de l'ST, autres résolutions du Falcon, mode~15 et modes
@@ -242,7 +245,10 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
     programme du DAI n'est produit que si la première frame tient en
     11\,500~octets et 255~lignes (section~\ref{sec:asm-dai}) ;
   \item vérification en émulateur sur un projet de test par mode (quatre des
-    six modes AGA) ; TI-99/4A, TO7 d'origine et Oric-1 non émulés ; STE
+    six modes de sprites AGA ; les deux modes logiciels AGA,
+    \code{sw-lores256} et \code{sw-ham8}, sont vérifiés) ; le \code{.iff}
+    HAM8 n'est relu par aucun décodeur indépendant (\code{ilbmtoppm} suit
+    une autre convention de bits, ADR-037) ; TI-99/4A, TO7 d'origine et Oric-1 non émulés ; STE
     vérifié en basse résolution seulement ; \textbf{MSX turbo~R non exécuté}
     (ROM système absentes : \code{msx2plus-yjk} validé par tests,
     \code{msx2plus-rom} expérimental), ce qui fait échouer la commande
@@ -542,8 +548,30 @@ un serveur Xephyr commun) et, du \textbf{jalon~5} (en cours d'après le
     \ref{sec:mat-amiga-ham}, \ref{sec:exp-amiga-sw}, \ref{sec:asm-amiga-blit}
     et~\ref{sec:verif-amiga-sw}). Limite documentée : la frange HAM d'un
     décor dessiné en couleurs \enquote{modifier} juste à droite du sprite ;
+  \item Amiga AGA, HAM8 (25~novembre 2026) : mode \code{amiga-aga/sw-ham8}
+    en couleur directe 8-8-8 sous \code{HoldAndModify(HamMode::Ham8)},
+    64~registres de base ; module \code{ham} paramétré par \code{HamMode}
+    plutôt que dupliqué (codes \code{u32}, règle des 2~bits faibles
+    conservés, position du contrôle confinée à \code{HamOp::value}),
+    extraction de ligne factorisée (\code{frame\_row}, \code{base\_codes},
+    \code{approximate\_frame\_row}) ; \code{ViewMode::Ham(HamMode)},
+    \code{.pal} AGA de 256~registres, \code{BPLCON0} = \hex{\$0A10} ;
+    vérifié dans FS-UAE (A1200) avec 0~pixel différent et les deux routines
+    ; désaccord avec \code{ilbmtoppm} documenté (ADR-037,
+    sections~\ref{sec:mat-amiga-ham}, \ref{sec:exp-amiga-sw},
+    \ref{sec:api-ruptures-ham} et~\ref{sec:verif-amiga-sw}). Rupture de
+    l'API du module \code{ham} et de l'encodeur HAM
+    (tableau~\ref{tab:api-ham-breaks}) ;
+  \item mode strict par couverture de zone (ADR-038) :
+    \code{Diagnostic::covered\_by} et \code{validate::new\_errors} ; une
+    correction partielle d'une ligne HAM ou d'un bloc déjà fautif n'est plus
+    refusée (section~\ref{sec:strict}) ;
   \item éditeur : sélecteur de couleur paginé pour les palettes de 512 et
-    4\,096~couleurs (test \code{large\_physical\_palettes\_fit\_on\_screen}).
+    4\,096~couleurs (test \code{large\_physical\_palettes\_fit\_on\_screen}) ;
+    sélecteurs RVB qui conservent la valeur saisie au clavier malgré
+    l'arrondi à la profondeur du mode (\code{picker\_start},
+    \code{nearest\_color\_picker}) ; clic sur le canevas pendant la lecture
+    = pause avec message.
 \end{itemize}
 
 Restent pour le jalon~5, d'après le \fichier{README.md} et l'état réel du
@@ -565,10 +593,11 @@ code :
     turbo~R, aujourd'hui ouverts sur le seul MSX2) et sprites matériels du
     MSX2+ et du turbo~R ; modes à motifs SCREEN~2 à~4 du MSX2
     (\code{planned::MSX2}) ; ainsi que les modes \code{planned::} qui
-    restaient au jalon~4 et que le jalon~5 n'a pas traités : HAM8 (AGA ;
-    \code{HamMode} le prévoit sans le promettre), écrans entrelacés, modes à
-    1--3~plans et superhires de l'Amiga OCS/ECS (EHB, HAM6 et la routine au
-    blitter sont faits depuis le 24~novembre 2026), sprites AGA haute
+    restaient au jalon~4 et que le jalon~5 n'a pas traités : 640×256 en
+    256~couleurs de l'AGA (8~plans en haute résolution, \code{FMODE}
+    requis ; HAM8 est fait depuis le 25~novembre 2026), écrans entrelacés,
+    modes à 1--3~plans et superhires de l'Amiga OCS/ECS (EHB, HAM6 et la
+    routine au blitter sont faits depuis le 24~novembre 2026), sprites AGA haute
     résolution (SPRES, SSCAN2), modes non éditables du TO8, ULA amélioré et
     Layer~2 du Next, haute résolution de l'Atari, autres résolutions du
     Falcon, mode~15 de l'Archimedes, mode~12h et mode~X du VGA. Un sprite
@@ -592,7 +621,8 @@ code :
     et chargement réel de l'application de type~5 par EXOS (cassette ou
     disquette émulée), chargement du binaire DAI depuis une cassette émulée
     au lieu de l'injection Lua, règle d'extension du fond du DAI (non émulée
-    par MAME) ; instantanés
+    par MAME) ; décodeur indépendant des \fichier{.iff} HAM8 (ou
+    \code{ilbmtoppm} corrigé) ; instantanés
     pour vérification manuelle dans Retro Virtual Machine.
   \item[Interface] traduction de l'interface (extraction des chaînes
     françaises).

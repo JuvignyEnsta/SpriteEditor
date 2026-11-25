@@ -132,6 +132,46 @@ pub struct Diagnostic {
     pub location: Location,
 }
 
+impl Diagnostic {
+    /// Vrai si ce diagnostic est **couvert** par `other` : même code, même
+    /// localisation hors zone, et zone de `self` incluse dans celle de
+    /// `other` (ou diagnostics identiques s'ils n'ont pas de zone).
+    ///
+    /// C'est la règle du mode strict : une modification n'est refusée que si
+    /// elle fait apparaître une erreur couverte par aucune erreur existante.
+    /// Un diagnostic de ligne ou de bloc dont le message change (nombre de
+    /// pixels ou de couleurs) sans sortir de la zone déjà signalée n'est pas
+    /// une erreur nouvelle : on peut ainsi corriger progressivement une
+    /// ligne Hold-And-Modify ou un bloc d'attributs déjà fautifs.
+    pub fn covered_by(&self, other: &Diagnostic) -> bool {
+        let (a, b) = (&self.location, &other.location);
+        let same_place = Location { region: None, ..*a } == Location { region: None, ..*b };
+        self.code == other.code
+            && same_place
+            && match (a.region, b.region) {
+                (Some(r), Some(o)) => {
+                    r.x >= o.x && r.y >= o.y && r.right() <= o.right() && r.bottom() <= o.bottom()
+                }
+                (None, None) => self == other,
+                _ => false,
+            }
+    }
+}
+
+/// Erreurs de `after` qui ne sont couvertes par aucune erreur de `before`
+/// (voir [`Diagnostic::covered_by`]) : ce qu'une modification a ajouté.
+pub fn new_errors<'a>(before: &[Diagnostic], after: &'a [Diagnostic]) -> Vec<&'a Diagnostic> {
+    after
+        .iter()
+        .filter(|d| d.severity == Severity::Error)
+        .filter(|d| {
+            !before
+                .iter()
+                .any(|o| o.severity == Severity::Error && d.covered_by(o))
+        })
+        .collect()
+}
+
 impl fmt::Display for Diagnostic {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "[{}] {}", self.severity.label(), self.message)?;
@@ -821,7 +861,7 @@ impl BlockIssue {
             ),
             BlockProblem::HamUnreachable { pixels } => (
                 format!(
-                    "ligne {} : {pixels} pixel(s) Hold-And-Modify inaccessibles à partir de x = {} (ni couleur de base, ni une seule composante R, V ou B changée par rapport au pixel de gauche ; après un pixel transparent ou en début de ligne, seule une couleur de base est permise)",
+                    "ligne {} : {pixels} pixel(s) Hold-And-Modify inaccessibles à partir de x = {} (ni couleur de base, ni une seule composante R, V ou B changée par rapport au pixel de gauche — en HAM8, seuls ses 6 bits forts changent, les 2 bits faibles restent ceux du pixel de gauche ; après un pixel transparent ou en début de ligne, seule une couleur de base est permise)",
                     self.rect.y, self.rect.x
                 ),
                 "choisir une couleur de base ou ne changer qu'une composante à la fois ; réparation assistée : approximation HAM gloutonne",
@@ -1043,23 +1083,9 @@ fn ham_row_issue(
     rect: Rect,
     usage: Vec<(Px, usize)>,
 ) -> Option<BlockIssue> {
-    let base: Vec<u16> = ctx
-        .base
-        .iter()
-        .take(ham.base_entries())
-        .map(|c| c.0 as u16)
-        .collect();
-    let row: Vec<Option<u16>> = rect
-        .points()
-        .map(|p| {
-            frame
-                .is_opaque(p, transparency)
-                .then(|| frame.pixels.get(p))
-                .flatten()
-                .map(|v| crate::ham::code_of(sprite_core::Rgba8::from_u32(v)))
-        })
-        .collect();
-    let bad = crate::ham::encode_row(&row, &base).err()?;
+    let base = crate::ham::base_codes(ham, &ctx.base);
+    let row = crate::ham::frame_row(ham, frame, rect.y, transparency);
+    let bad = crate::ham::encode_row(ham, &row, &base).err()?;
     let (first, last) = (*bad.first()?, *bad.last()?);
     Some(BlockIssue {
         code: "ham.unreachable",
@@ -1586,6 +1612,90 @@ mod tests {
     }
 
     #[test]
+    fn ham8_rule_positive_and_negative() {
+        use crate::ham::{HamMode, rgba_of};
+        let (_, mode) = find_mode("amiga-aga", "sw-ham8").unwrap();
+        let mut p = Project::new(
+            "t",
+            "amiga-aga",
+            "sw-ham8",
+            default_palette(mode),
+            Size::new(16, 1),
+            crate::model::default_fill(mode),
+        )
+        .unwrap();
+        assert_eq!(p.palettes[0].len(), 64);
+        assert!(
+            !validate_project(&p).has_errors(),
+            "sprite noir = registre 0"
+        );
+        let fr = SpriteRef::new(0, 0).anim(0).frame(0);
+        let ink = |c: u32| Ink::Color(rgba_of(HamMode::Ham8, c).to_u32());
+        {
+            let f = p.frame_mut(fr).unwrap();
+            // Depuis le noir : bleu $FC, rouge $80, vert $40 (bits faibles 00).
+            f.paint(Point::new(1, 0), ink(0x00_00_FC), Transparency::Mask);
+            f.paint(Point::new(2, 0), ink(0x80_00_FC), Transparency::Mask);
+            f.paint(Point::new(3, 0), ink(0x80_40_FC), Transparency::Mask);
+        }
+        assert!(!validate_project(&p).has_errors());
+        // Une seule composante change, mais ses bits faibles (00 → 01) aussi.
+        p.frame_mut(fr)
+            .unwrap()
+            .paint(Point::new(4, 0), ink(0x80_41_FC), Transparency::Mask);
+        let r = validate_project(&p);
+        let d = r
+            .diagnostics
+            .iter()
+            .find(|d| d.code == "ham.unreachable")
+            .expect("ham.unreachable");
+        assert_eq!(d.location.region, Some(Rect::new(4, 0, 1, 1)));
+        assert!(d.message.contains("HAM8"));
+        let ctx = ColorContext::for_sprite(mode, &p, &p.sheets[0].sprites[0]);
+        let out = crate::repair::repair_frame(mode, &ctx, p.frame(fr).unwrap()).unwrap();
+        *p.frame_mut(fr).unwrap() = out.frame;
+        assert!(!validate_project(&p).has_errors());
+        // 65 registres de base : refusé.
+        p.palettes[0].entries.push(HwColor(0x123456));
+        assert!(
+            validate_project(&p)
+                .diagnostics
+                .iter()
+                .any(|d| d.code == "palette.ham-base")
+        );
+    }
+
+    #[test]
+    fn new_errors_ignore_changes_inside_a_reported_zone() {
+        let d = |code: &'static str, r: Rect, msg: &str| Diagnostic {
+            severity: Severity::Error,
+            code,
+            message: msg.into(),
+            suggestion: None,
+            location: Location {
+                region: Some(r),
+                ..Location::default()
+            },
+        };
+        let before = vec![d("ham.unreachable", Rect::new(4, 2, 7, 1), "3 pixels")];
+        // Erreur réduite (moins de pixels, zone incluse) : pas nouvelle.
+        let fewer = vec![d("ham.unreachable", Rect::new(5, 2, 3, 1), "1 pixel")];
+        assert!(new_errors(&before, &fewer).is_empty());
+        // Zone élargie, autre ligne, autre code : nouvelles.
+        for after in [
+            d("ham.unreachable", Rect::new(4, 2, 9, 1), "4 pixels"),
+            d("ham.unreachable", Rect::new(4, 3, 7, 1), "3 pixels"),
+            d("block.colors", Rect::new(4, 2, 7, 1), "3 pixels"),
+        ] {
+            assert_eq!(new_errors(&before, std::slice::from_ref(&after)).len(), 1);
+        }
+        // Les avertissements ne comptent pas.
+        let mut w = d("x", Rect::new(0, 0, 1, 1), "");
+        w.severity = Severity::Warning;
+        assert!(new_errors(&[], &[w]).is_empty());
+    }
+
+    #[test]
     fn half_brite_palette_rule() {
         let mut p = amiga_project("sw-ehb");
         assert_eq!(p.palettes[0].len(), 64);
@@ -1610,14 +1720,14 @@ mod tests {
 
     #[test]
     fn ham6_rule_positive_and_negative() {
-        use crate::ham::rgba_of;
+        use crate::ham::{HamMode, rgba_of};
         let mut p = amiga_project("sw-ham6");
         assert!(
             !validate_project(&p).has_errors(),
             "sprite noir = registre 0"
         );
         let fr = SpriteRef::new(0, 0).anim(0).frame(0);
-        let ink = |c: u16| Ink::Color(rgba_of(c).to_u32());
+        let ink = |c: u32| Ink::Color(rgba_of(HamMode::Ham6, c).to_u32());
         {
             let f = p.frame_mut(fr).unwrap();
             // Ligne 0 : noir, bleu → $00F, rouge → $80F, vert → $8AF.

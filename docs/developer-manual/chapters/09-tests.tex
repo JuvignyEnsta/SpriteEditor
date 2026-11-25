@@ -14,25 +14,25 @@ doctests (exemples de la documentation rustdoc exécutés par
 \begin{table}[htbp]
   \centering
   \caption{Résultat de \code{cargo test --workspace} lors de la rédaction
-    (23 novembre 2026, \code{rustc 1.93.0}, jalon~5).}
+    (25 novembre 2026, \code{rustc 1.93.0}, jalon~5).}
   \label{tab:test-counts}
   \begin{tabular}{@{}lrr@{}}
     \toprule
     Cible & Tests & Résultat \\
     \midrule
     \crate{sprite-core} (unitaires) & 57 & ok \\
-    \crate{sprite-hardware} (unitaires) & 67 & ok \\
+    \crate{sprite-hardware} (unitaires) & 80 & ok \\
     \crate{sprite-render} (unitaires) & 6 & ok \\
-    \crate{sprite-formats} (unitaires) & 84 & ok \\
+    \crate{sprite-formats} (unitaires) & 88 & ok \\
     \crate{sprite-formats} (intégration \fichier{workflow.rs}) & 3 & ok \\
-    \crate{sprite-app} (binaire \code{sprite-editor}) & 5 & ok \\
+    \crate{sprite-app} (binaire \code{sprite-editor}) & 7 & ok \\
     \crate{sprite-cli} & 0 & --- \\
     \crate{sprite-verify} (binaire, sans émulateur) & 30 & ok \\
     doctests \crate{sprite-core} & 4 & ok \\
     doctests \crate{sprite-formats} & 1 & ok \\
     doctests \crate{sprite-hardware}, \crate{sprite-render} & 0 & --- \\
     \midrule
-    Total & 257 & 0 échec \\
+    Total & 276 & 0 échec \\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -99,9 +99,28 @@ de plus ; Amiga EHB, HAM6 et routine au blitter (24~novembre 2026) :
 \code{export::tests::ham6\_export\_refuses\_unreachable\_pixels}), des cas
 ayant été ajoutés à \code{amiga\_example\_assembles},
 \code{reference\_vectors}, \code{default\_palettes\_are\_consistent\_with\_modes}
-et au \code{test\_projects\_are\_compliant} d'\code{amiga\_sw} ; totaux obtenus en
-additionnant les lignes \code{test result} de \code{cargo test
--{}-workspace}, mesure refaite le 24 novembre 2026 avec \code{rustc 1.93.0}),
+et au \code{test\_projects\_are\_compliant} d'\code{amiga\_sw} ; Amiga HAM8
+et mode strict par couverture de zone (25~novembre 2026) : 276, soit
+5 tests de \crate{sprite-hardware}
+(\code{ham::tests::ham8\_op\_values\_match\_winuae\_decoding},
+\code{ham::tests::ham8\_encode\_keeps\_low\_bits\_rule},
+\code{validate::tests::ham8\_rule\_positive\_and\_negative},
+\code{convert::tests::gradient\_to\_ham8\_is\_compliant},
+\code{validate::tests::new\_errors\_ignore\_changes\_inside\_a\_reported\_zone}),
+1 de \crate{sprite-formats}
+(\code{native::amiga\_planar::tests::ham8\_reference\_vector}) et 2 de
+\crate{sprite-app} (\code{document::tests::strict\_mode\_accepts\_partial\_fix\_of\_a\_ham\_row},
+\code{panels::tests::picker\_keeps\_typed\_value\_until\_ink\_changes\_elsewhere})
+de plus, le test HAM6 \code{op\_values\_match\_winuae\_decoding} ayant été
+renommé \code{ham6\_op\_values\_match\_winuae\_decoding}, un cas
+\code{sw-ham8} ajouté à \code{amiga\_example\_assembles} (assemblé par
+vasm), un cas
+\code{Ham(Ham8)} ajouté à \code{ilbm\_view\_modes} et les deux cas
+\code{sw-ham8} au \code{test\_projects\_are\_compliant} d'\code{amiga\_sw} ;
+totaux obtenus en additionnant les lignes \code{test result} de
+\code{cargo test -{}-workspace}, mesure refaite le 25 novembre 2026 avec
+\code{rustc 1.93.0} ; le nombre d'attributs \code{\#[test]} par crate
+concorde avec le tableau~\ref{tab:test-counts}),
 avec \code{cc}, \code{c++}, \code{rustc}, \code{python3}, \code{sjasmplus},
 \code{vasmm68k\_mot}, \code{vasm6809\_oldstyle}, \code{vasm6502\_oldstyle},
 \code{vasmx86\_std} et \code{vasmarm\_std} installés (les vasm dans
@@ -134,15 +153,15 @@ passent} sans les avoir exécutés}).
   Invariants, bornes, états vides & \fichier{raster.rs} : \code{empty\_and\_mismatched\_sizes\_are\_rejected}, \code{set\_get\_and\_bounds} ; \fichier{project.rs} : \code{check\_detects\_size\_mismatch}, \code{check\_detects\_bad\_palette\_ref} ; \fichier{geom.rs} \\
   Contraintes par bloc et palette & \fichier{validate.rs} (14 ; jalon~5 : \code{sam\_bright\_halves}, codes \code{sam.attr.bright} et \code{sam.attr.colors} ; \code{yjk\_groups}, codes \code{yjk.group.mask} et \code{yjk.group.colors} ; \code{enterprise\_fixbias\_block}, code \code{palette.fixbias} ; \code{dai\_fields\_two\_colours\_and\_uniform\_mask}, codes \code{block.mask} et \code{block.colors}, réparation \code{repair\_uniform\_mask}) : \code{spectrum\_two\_colours\_per\_block\_ok}, \code{spectrum\_third\_colour\_is\_located\_in\_its\_block}, \code{spectrum\_bright\_mix\_detected\_but\_black\_is\_neutral}, \code{transparent\_pixels\_do\_not\_count}, \code{index\_out\_of\_range\_detected}, \code{c64\_size\_is\_fixed}, \code{direct\_mode\_rules}, \code{planned\_machine\_is\_rejected}, \code{msx1\_sprite\_size\_is\_global}\dots{} ; \fichier{clash.rs} (7, dont le test de propriété \code{always\_conformant\_and\_idempotent}) \\
   Scènes (jalons~2 et~3) & \fichier{sprite-core/src/scene.rs} : \code{ids\_are\_stable\_and\_unique}, \code{scene\_serde\_roundtrip} ; \fichier{sprite-hardware/src/scene.rs} (5, dont \code{combine\_warnings}, tableau~\ref{tab:scene-tests}) ; \fichier{sprite-render} : \code{scene\_priority\_first\_placement\_in\_front}, \code{msx2\_or\_combination} (combinaison OU, figure~\ref{fig:msx2-or}) ; \fichier{export.rs} : \code{scene\_errors\_do\_not\_block\_sprite\_export} \\
-  Catalogue et profils & \fichier{catalog.rs} : \code{identifiers\_are\_unique}, \code{every\_inception\_family\_is\_listed}, \code{default\_palettes\_are\_consistent\_with\_modes}, \code{attribute\_blocks} ; \fichier{model.rs}, \fichier{context.rs}, \fichier{profiles/spectrum.rs} ; jalon~3 : \fichier{profiles/sam.rs} : \code{simcoupe\_levels} (palette calculée confrontée à SimCoupe) ; jalon~4 : \fichier{profiles/atari.rs} : \code{palette\_words} (mots ST et STE, niveaux impairs), \fichier{profiles/next.rs} : \code{identity\_palette}, \fichier{profiles/thomson.rs} : \code{palettes} (EF9369, \code{ef9369\_bytes}, palette de démarrage du TO8), \fichier{profiles/amiga.rs} : \code{aga::tests::layouts}, \fichier{profiles/oric.rs} : \code{cells} (\code{decode\_cell} : bit~5 à gauche, attributs, inversion) ; jalon~5 : \fichier{profiles/vga.rs} : \code{palette} (\code{dac\_bytes} de la palette par défaut), \fichier{profiles/archimedes.rs} : \code{mode13\_default\_palette} (palette fixe du mode~13, \code{mode13\_rgb4}, \code{vdu19\_rgb}), \fichier{yjk.rs} : \code{known\_groups} (formule, arrondi du bleu, \code{encode}/\code{decode}/\code{solve}/\code{best}), \fichier{profiles/enterprise.rs} : \code{nick\_color\_bits} (octet de couleur Nick, \code{code\_of\_nick}, \code{fixbias}), \fichier{profiles/dai.rs} : \code{layouts} (octets par ligne, octet de mode, 520~balayages), \fichier{ham.rs} : \code{op\_values\_match\_winuae\_decoding}, \code{encode\_decode\_roundtrip}, \code{rejects\_unreachable\_pixels}, \code{approximation\_is\_encodable\_and\_keeps\_valid\_rows} ; \fichier{catalog.rs} : bras \code{NickFixBias} et \code{HalfBrite} et cas HAM de \code{default\_palettes\_are\_consistent\_with\_modes} \\
+  Catalogue et profils & \fichier{catalog.rs} : \code{identifiers\_are\_unique}, \code{every\_inception\_family\_is\_listed}, \code{default\_palettes\_are\_consistent\_with\_modes}, \code{attribute\_blocks} ; \fichier{model.rs}, \fichier{context.rs}, \fichier{profiles/spectrum.rs} ; jalon~3 : \fichier{profiles/sam.rs} : \code{simcoupe\_levels} (palette calculée confrontée à SimCoupe) ; jalon~4 : \fichier{profiles/atari.rs} : \code{palette\_words} (mots ST et STE, niveaux impairs), \fichier{profiles/next.rs} : \code{identity\_palette}, \fichier{profiles/thomson.rs} : \code{palettes} (EF9369, \code{ef9369\_bytes}, palette de démarrage du TO8), \fichier{profiles/amiga.rs} : \code{aga::tests::layouts}, \fichier{profiles/oric.rs} : \code{cells} (\code{decode\_cell} : bit~5 à gauche, attributs, inversion) ; jalon~5 : \fichier{profiles/vga.rs} : \code{palette} (\code{dac\_bytes} de la palette par défaut), \fichier{profiles/archimedes.rs} : \code{mode13\_default\_palette} (palette fixe du mode~13, \code{mode13\_rgb4}, \code{vdu19\_rgb}), \fichier{yjk.rs} : \code{known\_groups} (formule, arrondi du bleu, \code{encode}/\code{decode}/\code{solve}/\code{best}), \fichier{profiles/enterprise.rs} : \code{nick\_color\_bits} (octet de couleur Nick, \code{code\_of\_nick}, \code{fixbias}), \fichier{profiles/dai.rs} : \code{layouts} (octets par ligne, octet de mode, 520~balayages), \fichier{ham.rs} : \code{ham6\_op\_values\_match\_winuae\_decoding}, \code{ham8\_op\_values\_match\_winuae\_decoding}, \code{encode\_decode\_roundtrip}, \code{ham8\_encode\_keeps\_low\_bits\_rule}, \code{rejects\_unreachable\_pixels}, \code{approximation\_is\_encodable\_and\_keeps\_valid\_rows} ; \fichier{catalog.rs} : bras \code{NickFixBias} et \code{HalfBrite} et cas HAM de \code{default\_palettes\_are\_consistent\_with\_modes} \\
   Réparation, quantification, conversion & \fichier{repair.rs} (4), \fichier{quantize.rs} (4, dont \code{transparent\_entry\_is\_reserved}), \fichier{import.rs} : \code{msx2\_rebuild\_keeps\_transparent\_entry}, \code{enterprise\_16\_rebuild\_keeps\_the\_fixbias\_block} (jalon~5), \fichier{convert.rs} : \code{rgba\_to\_spectrum\_keeps\_transparency\_and\_validates}, \code{cpc\_to\_rgba\_roundtrip\_is\_lossless}, \code{repair\_option\_fixes\_clash}, \code{planned\_target\_is\_refused}, \code{rgba\_to\_enterprise\_16\_keeps\_a\_fixbias\_block} (jalon~5) \\
   Sérialisation, versions, erreurs & \fichier{raster.rs} : propriétés \code{roundtrip\_u32}, \code{roundtrip\_bool}, \code{corrupted\_json\_is\_rejected} ; \fichier{project\_file.rs} : \code{roundtrip\_preserves\_everything}, \code{version\_1\_file\_is\_migrated} (jalon~2), \code{future\_version\_is\_refused\_explicitly}, \code{foreign\_and\_corrupt\_files}, \code{atomic\_save\_and\_load} \\
-  Vecteurs binaires des encodeurs & \fichier{native/spectrum.rs}, \fichier{c64.rs}, \fichier{cpc.rs}, \fichier{msx1.rs}, \fichier{pc.rs} ; jalon~2 : \fichier{msx2.rs} (\code{reference\_vectors}, \code{two\_colours\_on\_a\_line\_refused\_but\_duplicate\_entries\_accepted}), \fichier{cpcplus.rs} (\code{reference\_vectors}, complété au jalon~5 par le vecteur \code{encode\_inks} des encres de l'écran), \fichier{amiga.rs} (\code{reference\_vector}, \code{ninth\_bits\_of\_positions}, \code{roundtrip\_random}) ; jalon~3 : \fichier{amiga.rs} (\code{attached\_pair\_reference\_vector}), \fichier{sam.rs} (\code{reference\_vectors}) ; jalon~4 : \fichier{atari.rs} (\code{reference\_vectors}), \fichier{next.rs} (\code{reference\_vectors}), \fichier{thomson.rs} (\code{attribute\_vectors}, \code{bitmap\_vectors}), \fichier{amiga.rs} (\code{aga\_reference\_vectors}), \fichier{oric.rs} (\code{reference\_vector}) ; jalon~5 : \fichier{vga.rs}, \fichier{archimedes.rs}, \fichier{amiga\_planar.rs} (\code{reference\_vectors}, \code{ham6\_reference\_vector}, \code{ilbm\_view\_modes}), \fichier{msx2plus.rs} (\code{reference\_vector}), \fichier{sam.rs} (\code{mode1\_to\_3\_vectors}), \fichier{atari.rs} (couleur vraie et palette Falcon dans \code{reference\_vectors}), \fichier{msx2\_bitmap.rs}, \fichier{enterprise.rs} et \fichier{dai.rs} (\code{reference\_vectors}, décodeur inverse compris) (chapitre~\ref{chap:exports}) \\
+  Vecteurs binaires des encodeurs & \fichier{native/spectrum.rs}, \fichier{c64.rs}, \fichier{cpc.rs}, \fichier{msx1.rs}, \fichier{pc.rs} ; jalon~2 : \fichier{msx2.rs} (\code{reference\_vectors}, \code{two\_colours\_on\_a\_line\_refused\_but\_duplicate\_entries\_accepted}), \fichier{cpcplus.rs} (\code{reference\_vectors}, complété au jalon~5 par le vecteur \code{encode\_inks} des encres de l'écran), \fichier{amiga.rs} (\code{reference\_vector}, \code{ninth\_bits\_of\_positions}, \code{roundtrip\_random}) ; jalon~3 : \fichier{amiga.rs} (\code{attached\_pair\_reference\_vector}), \fichier{sam.rs} (\code{reference\_vectors}) ; jalon~4 : \fichier{atari.rs} (\code{reference\_vectors}), \fichier{next.rs} (\code{reference\_vectors}), \fichier{thomson.rs} (\code{attribute\_vectors}, \code{bitmap\_vectors}), \fichier{amiga.rs} (\code{aga\_reference\_vectors}), \fichier{oric.rs} (\code{reference\_vector}) ; jalon~5 : \fichier{vga.rs}, \fichier{archimedes.rs}, \fichier{amiga\_planar.rs} (\code{reference\_vectors}, \code{ham6\_reference\_vector}, \code{ham8\_reference\_vector}, \code{ilbm\_view\_modes}), \fichier{msx2plus.rs} (\code{reference\_vector}), \fichier{sam.rs} (\code{mode1\_to\_3\_vectors}), \fichier{atari.rs} (couleur vraie et palette Falcon dans \code{reference\_vectors}), \fichier{msx2\_bitmap.rs}, \fichier{enterprise.rs} et \fichier{dai.rs} (\code{reference\_vectors}, décodeur inverse compris) (chapitre~\ref{chap:exports}) \\
   Pipeline d'export & \fichier{export.rs} : \code{every\_editable\_mode\_has\_png\_and\_a\_native\_exporter} (tous les exporteurs compatibles de chaque mode éditable, générateurs de code compris ; déterminisme), \code{native\_export\_refused\_when\_not\_compliant}, \code{incompatible\_exporter\_refused}, \code{c64\_export\_size}, \code{zx\_asm\_export\_assembles}, \code{example\_programs\_assemble} (jalon~3 : programmes d'exemple CPC, CPC Plus, MSX1, MSX2, SAM), \code{status\_depends\_on\_the\_verified\_machine} (\code{status\_for} : \code{msx1-patterns} validé par émulateur pour \code{msx1}, par vecteurs pour \code{ti99}) ; jalon~4 : \code{atari\_example\_assembles}, \code{next\_example\_assembles}, \code{thomson\_examples\_assemble}, \code{oric\_example\_assembles} ; jalon~5 : \code{turbo\_r\_shares\_msx2plus\_yjk\_bytes\_with\_its\_own\_status}, \code{vga\_example\_assembles}, \code{archimedes\_examples\_assemble}, \code{amiga\_example\_assembles}, \code{cpc\_plus\_software\_modes\_share\_cpc\_bytes} (mêmes \code{.cpcs} que le CPC, \code{.pal} de l'ASIC, \code{supports}, \code{status\_for}), \code{msx2\_bitmap\_roundtrip\_and\_palette} (\code{.m2b} relu par \code{decode\_frame}, \code{.pal}, \code{supports}), \code{enterprise\_roundtrip\_palette\_and\_fixbias} (\code{.eps} relu par \code{decode\_frame}, \code{.pal} de LPT, FIXBIAS dans le manifeste, statut), \code{dai\_roundtrip\_and\_registers} (\code{.dai} relu par \code{decode\_frame}, \code{.pal} en 4~couleurs seulement), \code{dai\_examples\_assemble\_as\_8080} (\code{sjasmplus -{}-i8080}, six modes), \code{ham6\_export\_refuses\_unreachable\_pixels} (HAM6 : pixel inaccessible refusé par la validation et par l'encodeur), extension de \code{example\_programs\_assemble} (SAM MODE~1 à~3, MSX2+, turbo~R, CPC Plus \code{sw-mode0..2}, MSX2 \code{sw-screen5..8}, Enterprise \code{sw-pixel2..256}) et d'\code{atari\_example\_assembles} (Falcon) (section~\ref{sec:asm-tests}) \\
   Code généré et assembleur (jalon~2) & \fichier{codegen.rs} : \code{c\_and\_cpp\_compile\_and\_return\_native\_bytes}, \code{rust\_compiles\_and\_python\_imports}, \code{identifiers\_are\_valid} ; \fichier{asm.rs} : \code{example\_assembles\_with\_sjasmplus}, \code{cpc\_example\_assembles\_with\_sjasmplus}, \code{msx1\_rom\_assembles\_with\_sjasmplus} (outils externes, section~\ref{sec:outils-externes}) ; jalon~5 : \code{falcon\_routine\_uses\_320\_byte\_lines} (sans outil externe) \\
-  Outil d'émulation (sans émulateur) & \fichier{sprite-verify} (30) : \code{test\_project\_is\_compliant} (ou \code{test\_projects\_are\_compliant}) pour \code{spectrum}, \code{c64}, \code{cpc}, \code{msx}, \code{msx::msx2}, \code{sam}, \code{amiga}, \code{aga}, \code{atari}, \code{next}, \code{oric}, \code{thomson} et, au jalon~5, \code{vga}, \code{archimedes} (trois modes), \code{msx2plus} (MSX2+ et turbo~R), \code{amiga\_sw} (douze cas : six modes × deux routines) ; \code{cpcplus::tests::sw\_test\_projects\_are\_compliant} (trois modes logiciels du CPC Plus), \code{msx2\_sw::tests::test\_projects\_are\_compliant} (SCREEN~5 à~8), \code{enterprise::tests::test\_projects\_are\_compliant} (quatre modes PIXEL), \code{enterprise::tests::mame\_colours} (table de couleurs de MAME), \code{dai::tests::test\_projects\_are\_compliant} (six modes graphiques) ; \code{aga::tests::registers} (registre de couleur selon \code{BPLCON4}) ; \code{atari::tests::floppy\_layout} (disquette FAT12), \code{atari::tests::background\_pattern}, \code{thomson::tests::model\_decodes\_fill} (modèle des banques) ; \code{spectrum::tests::classify\_fuse\_levels}, \code{c64::tests::prg\_layout}, \code{cpc::tests::screen\_addresses}, \code{sam::tests::positions\_fit\_on\_screen}, \code{amiga::tests::checksum\_makes\_block\_valid} \\
+  Outil d'émulation (sans émulateur) & \fichier{sprite-verify} (30) : \code{test\_project\_is\_compliant} (ou \code{test\_projects\_are\_compliant}) pour \code{spectrum}, \code{c64}, \code{cpc}, \code{msx}, \code{msx::msx2}, \code{sam}, \code{amiga}, \code{aga}, \code{atari}, \code{next}, \code{oric}, \code{thomson} et, au jalon~5, \code{vga}, \code{archimedes} (trois modes), \code{msx2plus} (MSX2+ et turbo~R), \code{amiga\_sw} (quatorze cas : sept modes × deux routines) ; \code{cpcplus::tests::sw\_test\_projects\_are\_compliant} (trois modes logiciels du CPC Plus), \code{msx2\_sw::tests::test\_projects\_are\_compliant} (SCREEN~5 à~8), \code{enterprise::tests::test\_projects\_are\_compliant} (quatre modes PIXEL), \code{enterprise::tests::mame\_colours} (table de couleurs de MAME), \code{dai::tests::test\_projects\_are\_compliant} (six modes graphiques) ; \code{aga::tests::registers} (registre de couleur selon \code{BPLCON4}) ; \code{atari::tests::floppy\_layout} (disquette FAT12), \code{atari::tests::background\_pattern}, \code{thomson::tests::model\_decodes\_fill} (modèle des banques) ; \code{spectrum::tests::classify\_fuse\_levels}, \code{c64::tests::prg\_layout}, \code{cpc::tests::screen\_addresses}, \code{sam::tests::positions\_fit\_on\_screen}, \code{amiga::tests::checksum\_makes\_block\_valid} \\
   Génériques & \fichier{atlas.rs} : \code{layout\_is\_stable\_and\_coordinates\_are\_minimal\_corners} ; \fichier{png\_io.rs} (2) ; \fichier{import.rs} (4) ; \fichier{matrix.rs} : \code{matrix\_mentions\_all\_machines} \\
-  Modes strict, assisté, attributs & \fichier{sprite-app/src/document.rs} : \code{strict\_mode\_rejects\_clash\_and\_assisted\_accepts}, \code{clash\_mode\_keeps\_blocks\_conformant}, \code{stroke\_is\_a\_single\_history\_step}, \code{new\_and\_duplicated\_sprites\_get\_fresh\_ids} \\
+  Modes strict, assisté, attributs & \fichier{sprite-app/src/document.rs} : \code{strict\_mode\_rejects\_clash\_and\_assisted\_accepts}, \code{strict\_mode\_accepts\_partial\_fix\_of\_a\_ham\_row} (jalon~5, ADR-038), \code{clash\_mode\_keeps\_blocks\_conformant}, \code{stroke\_is\_a\_single\_history\_step}, \code{new\_and\_duplicated\_sprites\_get\_fresh\_ids} ; \fichier{sprite-hardware/src/validate.rs} : \code{new\_errors\_ignore\_changes\_inside\_a\_reported\_zone} \\
   Interface (jalon~5) & \fichier{sprite-app/src/dialogs.rs} : \code{large\_physical\_palettes\_fit\_on\_screen} (sélecteur de couleur paginé des palettes de 512 et 4\,096 couleurs) \\
   Parcours complet & \fichier{tests/workflow.rs} : \code{spectrum\_full\_workflow}, \code{pc\_modern\_workflow\_with\_alpha}, \code{conversion\_non\_regression\_palette\_and\_transparency} \\
   \bottomrule
@@ -168,7 +187,11 @@ non commitées lors de la rédaction, confirmées par \code{cargo test
 -{}-workspace} le 23~novembre 2026), et les onze tests de l'Amiga EHB, HAM6
 et de la routine au blitter (modifications postérieures à la révision
 \code{270d5fa}, non commitées lors de la rédaction ; noms relevés dans le
-source et dans \fichier{traceability.md}, ligne M18) :
+source et dans \fichier{traceability.md}, ligne M18), enfin les six tests
+du HAM8 de l'AGA, du mode strict et du sélecteur de couleur
+(modifications postérieures à la révision \code{783bf88}, non commitées
+lors de la rédaction, confirmées par \code{cargo test -{}-workspace} le
+25~novembre 2026 ; ligne M19 de \fichier{traceability.md}) :
 
 \begin{longtable}{@{}p{5.6cm}p{9.2cm}@{}}
   \caption{Tests ajoutés au jalon~5.}\label{tab:tests-j5}\\
@@ -189,7 +212,7 @@ source et dans \fichier{traceability.md}, ligne M18) :
   \code{turbo\_r\_shares\_msx2plus\_yjk\_bytes\_with\_its\_own\_status} (\fichier{export.rs}) & mêmes refus et mêmes octets (hors manifeste) pour \code{msx2plus} et \code{msx-turbo-r} avec \code{msx2plus-yjk} et \code{msx2plus-rom} ; statuts \code{EmulatorVerified}, \code{TestedByVectors} et \code{Experimental} ; \code{supports} limité à \code{sw-yjk} \\
   \code{vga\_example\_assembles}, \code{archimedes\_examples\_assemble}, \code{amiga\_example\_assembles} (\fichier{export.rs}) & assemblage des programmes d'exemple et contrôle de l'en-tête du binaire (section~\ref{sec:asm-tests}) \\
   \code{falcon\_routine\_uses\_320\_byte\_lines} (\fichier{asm.rs}) & les substitutions de \code{falcon\_planar\_routine} ont bien remplacé les lignes de 160~octets de la routine ST (section~\ref{sec:asm-falcon}) \\
-  \code{test\_project\_is\_compliant} (\fichier{sprite-verify/src/vga.rs}, \fichier{msx2plus.rs}), \code{test\_projects\_are\_compliant} (\fichier{archimedes.rs}, \fichier{amiga\_sw.rs}) & les projets de test des nouvelles cibles d'émulation sont conformes (aucune erreur de \code{validate\_project}) : VGA ; MSX2+ et turbo~R ; modes 9, 12, 13 ; modes logiciels Amiga (quatre, puis les douze cas de \code{CASES} depuis le 24~novembre 2026 : EHB et HAM6 compris) \\
+  \code{test\_project\_is\_compliant} (\fichier{sprite-verify/src/vga.rs}, \fichier{msx2plus.rs}), \code{test\_projects\_are\_compliant} (\fichier{archimedes.rs}, \fichier{amiga\_sw.rs}) & les projets de test des nouvelles cibles d'émulation sont conformes (aucune erreur de \code{validate\_project}) : VGA ; MSX2+ et turbo~R ; modes 9, 12, 13 ; modes logiciels Amiga (quatre, puis les douze cas de \code{CASES} depuis le 24~novembre 2026 : EHB et HAM6 compris, quatorze depuis le 25 avec HAM8) \\
   \code{sam\_scene\_checks\_clut\_halves\_across\_sprites}, \code{sam\_scene\_with\_many\_indices\_has\_no\_false\_clash}, \code{yjk\_scene\_checks\_groups\_of\_the\_composite} (\fichier{scene.rs}) & clash de scène des moitiés de CLUT du SAM et des groupes YJK (tableau~\ref{tab:scene-tests}) ; les trois échouent avec l'ancienne image assemblée (vérifié en la rétablissant temporairement) \\
   \code{thomson\_block\_colors\_two\_per\_8x1\_group} (\fichier{validate.rs}) & positif et négatif de \code{block.colors} (TO8, attributs 8×1) : deux index par groupe acceptés, le seul groupe à trois index refusé \\
   \code{cpc\_plus\_software\_modes\_share\_cpc\_bytes} (\fichier{export.rs}) & dans les trois modes, un même motif (avec pixels effacés) exporté par \code{cpc-linear} pour \code{cpc} et pour \code{cpc-plus} donne des \code{.cpcs} identiques ; le \code{.pal} du CPC Plus vaut \code{encode\_inks} de la palette ($2 \times$ 16, 4 ou 2 octets ; encre \hex{0x11B} → \hex{1B 01}) ; aucun \code{.bas} ; \code{cpc-linear} refuse \code{hw-sprite-x1} et accepte \code{sw-mode1}, \code{cpc-asm} accepte \code{sw-mode2} ; \code{status\_for("cpc-plus", "sw-mode0")} = \code{EmulatorVerified} pour les deux exporteurs \\
@@ -216,15 +239,24 @@ source et dans \fichier{traceability.md}, ligne M18) :
   \code{dai\_roundtrip\_and\_registers} (\fichier{export.rs}) & dans les six modes, un motif (deux couleurs par champ et champs effacés en 16~couleurs, points effacés en 4~couleurs) exporté par \code{dai-linear} est relu point à point par \code{decode\_frame} ; le \code{.pal} n'existe qu'en 4~couleurs et vaut \hex{00 05 0A 0F} \\
   \code{dai\_examples\_assemble\_as\_8080} (\fichier{export.rs}) & \code{dai-asm} pour les six modes : \code{sjasmplus -{}-i8080} assemble \code{exemple.asm} sans erreur ; \code{exemple.bin} commence par \hex{F3} (\code{DI}) et tient sous \hex{\&4000} (section~\ref{sec:asm-tests}) \\
   \code{test\_projects\_are\_compliant} (\fichier{dai.rs} de \crate{sprite-verify}) & les projets de test des six modes (16×16 ; deux couleurs par champ et champs effacés en 16~couleurs ; registres 1, 3, 12, 14 et points effacés en 4~couleurs) n'ont aucune erreur de \code{validate\_project} \\
-  \code{op\_values\_match\_winuae\_decoding} (\fichier{ham.rs}) & valeurs \hex{0x15}, \hex{0x25}, \hex{0x35} et \hex{0x09} de \code{Blue(5)}, \code{Red(5)}, \code{Green(5)}, \code{Base(9)} (décodage de WinUAE) ; \code{from\_value(v).value() = v} pour les 64~valeurs ; \code{apply} sur \hex{\$123} (rouge, vert, bleu ← \hex{A}) et \code{None} sans couleur de gauche \\
+  \code{ham6\_op\_values\_match\_winuae\_decoding} (\fichier{ham.rs} ; nommé \code{op\_values\_match\_winuae\_decoding} jusqu'au 24~novembre) & valeurs \hex{0x15}, \hex{0x25}, \hex{0x35} et \hex{0x09} de \code{Blue(5)}, \code{Red(5)}, \code{Green(5)}, \code{Base(9)} (décodage de WinUAE) ; \code{from\_value(v).value() = v} pour les 64~valeurs ; \code{apply} sur \hex{\$123} (rouge, vert, bleu ← \hex{A}) et \code{None} sans couleur de gauche \\
   \code{encode\_decode\_roundtrip} (\fichier{ham.rs}) & ligne \hex{\$F00 \$F0A \$F5A \$F5A} — \hex{\$0F0 \$8F0} : opérations \code{Base(1)}, \code{Blue(0xA)}, \code{Green(5)}, \code{Blue(0xA)} (couleur répétée), \code{None}, \code{Base(2)}, \code{Red(8)} ; \code{decode\_row} rend la ligne \\
   \code{rejects\_unreachable\_pixels} (\fichier{ham.rs}) & \hex{\$123} en début de ligne, \hex{\$A5A} après \hex{\$F00} (trois composantes) et \hex{\$F01} après un pixel transparent : \code{Err(vec![0, 2, 4])} ; \code{decode\_row} refuse \code{Red(1)} après un transparent \\
   \code{approximation\_is\_encodable\_and\_keeps\_valid\_rows} (\fichier{ham.rs}) & une ligne déjà accessible est inchangée ; une ligne inaccessible approximée est acceptée par \code{encode\_row} et garde ses pixels transparents ; \code{code\_of(rgba\_of(0xA5C)) = 0xA5C} \\
   \code{half\_brite\_palette\_rule}, \code{ham6\_rule\_positive\_and\_negative} (\fichier{validate.rs}) & positif et négatif de \code{palette.half-brite} (entrée~40 modifiée, localisée) et de \code{ham.unreachable} (deux lignes fautives localisées, réparation assistée, puis \code{palette.ham-base} avec 17~registres) ; section~\ref{sec:mat-amiga-sw} \\
   \code{gradient\_to\_ham6\_is\_compliant}, \code{gradient\_to\_ehb\_has\_half\_brite\_palette} (\fichier{convert.rs}) & dégradé de 32×16 couleurs (un pixel transparent) converti vers \code{sw-ham6} (16~registres, aucune erreur, transparence conservée, plus de 64~couleurs) et vers \code{sw-ehb} (64~entrées, demi-teintes exactes, aucune erreur) \\
-  \code{ham6\_reference\_vector}, \code{ilbm\_view\_modes} (\fichier{native/amiga\_planar.rs}) & vecteur HAM6 \hex{88 00 50 00 08 00 40 00 48 00 08 00 D8 00} (figure~\ref{fig:ham6-encoding}), \code{decode\_ham6} en aller-retour, refus d'une modification après un transparent ; \code{CAMG} et taille de \code{CMAP} des vues EHB, HAM6 et haute résolution (tableau~\ref{tab:vec-amiga-planar}) \\
+  \code{ham6\_reference\_vector}, \code{ilbm\_view\_modes} (\fichier{native/amiga\_planar.rs}) & vecteur HAM6 \hex{88 00 50 00 08 00 40 00 48 00 08 00 D8 00} (figure~\ref{fig:ham6-encoding}), \code{decode\_ham6} (aujourd'hui \code{decode\_ham(Ham6, \dots)}) en aller-retour, refus d'une modification après un transparent ; \code{CAMG} et taille de \code{CMAP} des vues EHB, HAM6, HAM8 (depuis le 25~novembre) et haute résolution (tableau~\ref{tab:vec-amiga-planar}) \\
   \code{ham6\_export\_refuses\_unreachable\_pixels} (\fichier{export.rs}) & projet HAM6 neuf exporté par \code{amiga-planar} ; \hex{\$5A5} après le noir : erreur de validation \emph{et} refus de l'export \\
   extension d'\code{amiga\_example\_assembles} (\fichier{export.rs}) & modes \code{sw-ehb} et \code{sw-ham6} ajoutés ; \fichier{amiga\_blit.s}, appel au blitter, \hex{\$8240}, taille du \code{.pal}, \code{BPLCON0} \hex{\$6A00} (section~\ref{sec:asm-tests}) \\
+  \midrule
+  \multicolumn{2}{@{}l}{\emph{25~novembre 2026 : HAM8, mode strict, sélecteur de couleur}} \\
+  \code{ham8\_op\_values\_match\_winuae\_decoding} (\fichier{ham.rs}) & valeurs \texttt{nnnnnn cc} de WinUAE (\code{decode\_ham\_pixel\_aga}) : \code{Base(63)} = \hex{0xFC}, \code{Blue(0x15)} = \hex{0x55}, \code{Red(0x15)} = \hex{0x56}, \code{Green(0x15)} = \hex{0x57} ; \code{from\_value(v).value() = v} pour les 256~valeurs ; \code{apply} sur \hex{\$8142C3} : bleu \hex{0x15} → \hex{\$814257} (bits faibles \texttt{11} gardés), rouge \hex{0x3F} → \hex{\$FD42C3}, vert 0 → \hex{\$8102C3} ; valeur \hex{0xFC} = registre~63 \\
+  \code{ham8\_encode\_keeps\_low\_bits\_rule} (\fichier{ham.rs}) & ligne \hex{\$8142C3 \$814257 \$814157} refusée au pixel~2 (vert \hex{42} → \hex{41} : bits faibles changés) ; ligne \hex{\$8142C3 \$814257 \$FD4257} codée \code{Base(1)}, \code{Blue(0x15)}, \code{Red(0x3F)} et décodée à l'identique ; approximation encodable ; \code{code\_of(Ham8, rgba\_of(Ham8, 0x123456)) = 0x123456} \\
+  \code{ham8\_reference\_vector} (\fichier{native/amiga\_planar.rs}) & vecteur HAM8 \hex{40 00 20 00 E0 00 20 00 60 00 20 00 60 00 20 00 E0 00} (valeurs \hex{04 55 FE}, section~\ref{sec:exp-amiga-sw}), \code{decode\_ham(Ham8, \dots)} en aller-retour, refus de \hex{\$FD4157} (bits faibles) par \code{encode\_frame\_ham} \\
+  \code{new\_errors\_ignore\_changes\_inside\_a\_reported\_zone} (\fichier{validate.rs}) & erreur \code{ham.unreachable} réduite à une zone incluse : pas nouvelle ; zone élargie, autre ligne ou autre code : nouvelle ; avertissement ignoré (listing~\ref{lst:new-errors}) \\
+  \code{strict\_mode\_accepts\_partial\_fix\_of\_a\_ham\_row} (\fichier{sprite-app/src/document.rs}) & HAM6, ligne de 16~pixels : trois traits conformes acceptés en strict ; effacer le pixel~0 (pixel~1 devenu inaccessible) refusé en strict ; en assisté, deux pixels fautifs ; correction d'un seul en strict \emph{acceptée} bien que le diagnostic change (1~pixel au lieu de 2), puis du second : plus aucune erreur \\
+  \code{picker\_keeps\_typed\_value\_until\_ink\_changes\_elsewhere} (\fichier{sprite-app/src/panels.rs}) & \code{picker\_start} rend la valeur tapée (128) tant que l'encre est celle qu'elle a produite (136 après arrondi 4~bits), repart de l'encre si elle a changé ailleurs, et donne du noir opaque pour l'encre transparente \\
+  cas \code{sw-ham8} d'\code{ilbm\_view\_modes} et du \code{test\_projects\_are\_compliant} d'\code{amiga\_sw} & \code{Ham(Ham8)} : \code{CAMG} \hex{\$0800}, \code{CMAP} de 64~entrées ; projets de test HAM8 (64~registres de base distincts) conformes \\
   \bottomrule
 \end{longtable}
 
@@ -354,7 +386,7 @@ cargo run -p sprite-verify -- turbor     # openMSX (FS-A1ST/A1GT), ROM système 
 cargo run -p sprite-verify -- sam        # SimCoupe, MODE 4 puis MODE 1, 2, 3
 cargo run -p sprite-verify -- amiga      # FS-UAE (A500), sprites simples et attachés
 cargo run -p sprite-verify -- aga        # FS-UAE (A1200), 16/32/64 pixels, attaché 64
-cargo run -p sprite-verify -- amiga-sw   # FS-UAE (A500, A1200), 6 modes × 2 routines
+cargo run -p sprite-verify -- amiga-sw   # FS-UAE (A500, A1200), 7 modes × 2 routines
 cargo run -p sprite-verify -- archimedes # MAME (aa310, RISC OS 3.10), modes 9, 12, 13
 cargo run -p sprite-verify -- dai        # MAME (dai), 88/176/352 points en 4 et 16 c., sans fenêtre
 cargo run -p sprite-verify -- enterprise # MAME (ep128), mode PIXEL 2/4/16/256 c., sans fenêtre
@@ -1337,11 +1369,12 @@ test sont conformes.
 \label{sec:verif-amiga-sw}
 
 \fichier{amiga\_sw.rs} vérifie \code{amiga-planar} et le programme
-d'\code{amiga-asm} pour douze cas (\code{CASES}, construits par la
-\code{const fn case(machine, mode, blitter)}) : six modes,
+d'\code{amiga-asm} pour quatorze cas (\code{CASES: [Case; 14]}, construits par la
+\code{const fn case(machine, mode, blitter)}) : sept modes,
 \code{amiga-ocs/sw-lores32}, \code{sw-lores16}, \code{sw-hires16},
-\code{sw-ehb}, \code{sw-ham6} (A500, Kickstart~1.3) et
-\code{amiga-aga/sw-lores256} (A1200, Kickstart~3.x), chacun avec la routine
+\code{sw-ehb}, \code{sw-ham6} (A500, Kickstart~1.3),
+\code{amiga-aga/sw-lores256} et, depuis le 25~novembre 2026,
+\code{amiga-aga/sw-ham8} (A1200, Kickstart~3.1), chacun avec la routine
 68000 (\code{amiga\_draw\_masked}) et la routine au blitter
 (\code{amiga\_blit\_masked}, données recopiées en mémoire Chip par le
 programme) ; la variable \code{AMIGA\_SW\_MODE} retient un seul mode,
@@ -1349,7 +1382,13 @@ programme) ; la variable \code{AMIGA\_SW\_MODE} retient un seul mode,
 valeur désignant la routine 68000). Le projet de test est un sprite de
 48×20 ; pixels transparents là où $(2x + y) \bmod 5 = 0$. La fonction
 \code{fill\_and\_mark(mode)} donne les index du fond et des repères :
-$2^p - 2$ et $2^p - 1$ en mode indexé, registres de base 14 et~15 en HAM6.
+$2^p - 2$ et $2^p - 1$ en mode indexé, les deux derniers registres de base
+en HAM (14 et~15 en HAM6, 62 et~63 en HAM8) ; \code{ham\_of(mode) ->
+Option<HamMode>} reconnaît les deux modes HAM et \code{register\_value(mode,
+index)} donne la \emph{valeur de pixel} d'un registre de base passée au
+programme d'exemple (\code{fill}, \code{mark\_index}) : l'index, ou
+\code{HamOp::Base(index).value(ham)}, soit \code{index << 2} en HAM8
+(\hex{\$F8} et \hex{\$FC} pour 62 et~63).
 
 \begin{itemize}
   \item \textbf{modes indexés} : palette de $2^p$ couleurs toutes distinctes
@@ -1357,25 +1396,37 @@ $2^p - 2$ et $2^p - 1$ en mode indexé, registres de base 14 et~15 en HAM6.
   \item \textbf{EHB} : \code{ehb\_palette()} choisit 32~registres dont les
     64~couleurs, demi-teintes comprises, sont toutes distinctes (le repère,
     index~63, est donc unique) ; le sprite utilise les index 0 à~61 ;
-  \item \textbf{HAM6} : 16~registres de base distincts ; sur chaque ligne,
-    un registre de base (0 à~13) après chaque pixel transparent et une fois
-    sur quatre, sinon la couleur précédente dont le rouge, le vert ou le
-    bleu (tour à tour) est modifié ; une modification qui produirait la
-    couleur des repères (registre~15) est remplacée par un registre de
-    base. Le fond et les repères sont des registres de base, si bien que
-    la frange du décor (section~\ref{sec:mat-amiga-ham}) ne s'applique pas.
+  \item \textbf{HAM6 et HAM8} : $n$ = 16 ou 64~registres de base
+    distincts (\code{test\_palette}, 24~bits sur AGA) ; sur chaque ligne,
+    un registre de base (0 à~$n - 3$) après chaque pixel transparent et une
+    fois sur quatre, sinon la couleur précédente à laquelle on applique
+    \code{HamOp::Red}, \code{Green} ou \code{Blue} (tour à tour, donnée
+    variable sur \code{data\_bits()} bits) par \code{HamOp::apply} : en
+    HAM8, la couleur obtenue respecte donc d'office la règle des bits
+    faibles ; une modification qui produirait la couleur des repères
+    (registre~$n - 1$) est remplacée par un registre de base. Le fond et
+    les repères sont des registres de base, si bien que la frange du décor
+    (section~\ref{sec:mat-amiga-ham}) ne s'applique pas.
 \end{itemize}
 
 \paragraph{Contrôles sans émulateur.} Le \code{.bob} exporté est décodé
-(\code{decode\_frame}, puis \code{decode\_ham6} en HAM6) et la couleur de
-chaque pixel comparée à celle du dessin ; si \code{ilbmtoppm} (Netpbm
-\cite{amiga-netpbm}) est installé, le \code{.iff} est converti en PPM par ce
-décodeur \emph{indépendant}, qui gère les \code{CAMG} EHB et HAM, et chaque
-pixel opaque est comparé à la couleur attendue (RVB~± 4 ; en HAM, sur les
-quartets forts seulement, car \code{ilbmtoppm} ne remplace que les 4~bits
-forts de la composante 8~bits et garde les 4~bits faibles du pixel
-précédent) ; sinon le rapport indique \enquote{\texttt{ilbmtoppm absent :
-.iff non relu}}, sans échec.
+(\code{decode\_frame}, puis \code{decode\_ham(ham, \dots)} en HAM) et la
+couleur de chaque pixel comparée à celle du dessin ; si \code{ilbmtoppm}
+(Netpbm \cite{amiga-netpbm}) est installé, le \code{.iff} est converti en
+PPM par ce décodeur \emph{indépendant}, qui gère les \code{CAMG} EHB et
+HAM6, et chaque pixel opaque est comparé à la couleur attendue (RVB~± 4 ;
+en HAM6, sur les quartets forts seulement, car \code{ilbmtoppm} ne
+remplace que les 4~bits forts de la composante 8~bits et garde les 4~bits
+faibles du pixel précédent) ; sinon le rapport indique
+\enquote{\texttt{ilbmtoppm absent : .iff non relu}}, sans échec. En HAM8,
+le \code{.iff} n'est \emph{pas} soumis à \code{ilbmtoppm}, qui lit le code
+de contrôle dans les 2~bits forts de la valeur (\code{hambits = nPlanes −
+2}) alors que Denise le lit dans les plans 1 et~2 (ADR-037,
+section~\ref{sec:exp-amiga-sw}) ; le rapport l'indique
+(\enquote{\texttt{.iff non relu par ilbmtoppm : convention HAM8
+différente (contrôle dans les bits forts)}}). Le contrôle indépendant du
+HAM8 repose donc sur l'écran de l'émulateur et sur le décodage du
+\code{.bob}.
 
 \paragraph{Chargement.} Le programme d'exemple (\code{amiga\_example} avec
 \code{wait\_mouse: false}, fond, deux repères en (0, 40) et (largeur $-$ 1,
@@ -1406,7 +1457,10 @@ blitter)}} ou \enquote{\texttt{(routine 68000)}}). Résultat : 0~pixel
 différent dans les quatre modes initiaux (FS-UAE 3.0.3, A500 et A1200 avec
 Kickstart 40.063), puis, le 24~novembre 2026, 0~pixel différent dans les
 douze cas (six modes, deux routines ; rapport
-\fichier{target/verify/amiga-sw/}).
+\fichier{target/verify/amiga-sw/}), enfin, le 25~novembre 2026, 0~pixel
+différent pour \code{sw-ham8} avec les deux routines (A1200,
+Kickstart~3.1, \code{BPLCON0} = \hex{\$0A10} ; ligne émulateur de
+\code{[amiga-ham-ehb]} dans \fichier{verification.md}).
 
 \subsection{MSX2, modes bitmap SCREEN~5 à~8, dans openMSX (jalon~5)}
 \label{sec:verif-msx2-sw}
@@ -1677,6 +1731,7 @@ différent(s)}}, puis 176×130 et 88×65, avec \enquote{\texttt{registres [1,
     \code{thomson-linear} + \code{thomson-asm}, TO9 attributs & dcmoto 2026.01.14 dans Xephyr (sixième cas de la cible \code{thomson}) & 0 pixel différent ; bitmap~4/16 du TO9 non exposés \\
     \code{amiga-planar} + \code{amiga\_draw\_masked} (\code{amiga-asm}) & FS-UAE 3.0.3 (A500 + Kickstart 1.3 ; A1200 + Kickstart 40.063) ; bloc d'amorçage chargeant le programme \code{-Fbin} ; \code{.iff} relu par \code{ilbmtoppm} & 0 pixel différent (OCS 32 et 16 couleurs, 640×256, AGA 256 couleurs) \\
     \code{amiga-planar} + \code{amiga\_draw\_masked} \emph{et} \code{amiga\_blit\_masked}, modes OCS EHB et HAM6 en plus des quatre précédents (24~novembre 2026) & même installation ; dessin au 68000 ou au blitter (données recopiées en mémoire Chip) ; EHB : 64~couleurs de test distinctes ; HAM6 : registres de base après chaque pixel transparent, fond et repères en registres de base ; comparaison RVB ± 4 ; \code{.bob} décodé (opérations HAM6 comprises) ; \code{.iff} relu par \code{ilbmtoppm} (HAM : quartets forts) & 0 pixel différent dans les six modes avec les deux routines (douze cas) \\
+    \code{amiga-planar} + les deux routines, mode AGA HAM8 (25~novembre 2026) & FS-UAE 3.0.3, A1200 + Kickstart~3.1 ; \code{BPLCON0} = \hex{\$0A10} ; 64~registres de base distincts, 6~bits forts du rouge, du vert, du bleu modifiés, fond et repères = registres 62 et~63 (valeurs \hex{\$F8}, \hex{\$FC}) ; \code{.bob} décodé (opérations HAM8) ; \code{.iff} non relu (désaccord avec \code{ilbmtoppm}) & 0 pixel différent avec les deux routines \\
     \code{cpc-linear} + \code{cpc-asm}, CPC Plus \code{sw-mode0..2} & cpcec 20241224 \code{-m3}, cartouche \code{cpcplus\_sw\_example\_cpr}, 16, 4 et 2 encres 12~bits hors des 27 couleurs du CPC ; écran entier & 0 pixel différent dans les trois modes ; fond à l'encre demandée \\
     \code{msx2-bitmap} + \code{msx2\_bmp\_draw} (\code{msx2-bitmap-asm}), SCREEN~5 à~8 & openMSX 19.1 (C-BIOS MSX2, \code{HOME} jetable) ; cartouche \code{msx2\_bmp\_example\_rom}, fond \hex{\&5A}, deux positions ; capture brute double 640×480 ; classement parmi les valeurs attendues ; écran entier & 0 pixel différent dans les quatre modes ; contrôle dessin ↔ données : 0 \\
     \code{ep-linear} + \code{ep\_draw\_masked} (\code{ep-asm}), PIXEL 2, 4, 16 et 256~couleurs & MAME 0.264 \cite{ep-mame-nick} (\code{ep128}, ROM de l'utilisateur, \code{-video none}) ; application de type~5 injectée par script Lua en \hex{\&0100}, fond \hex{\&5A}, deux positions, FIXBIAS~9 ; capture native 800×280 ; comparaison exacte avec la table de MAME ; écran entier & 0 pixel différent dans les quatre modes \\
@@ -2116,7 +2171,7 @@ mesurée).
   \code{Corrupt} au chargement & JSON modifié à la main (taille de raster, base64, encodage) ou invariant violé ; le message serde indique le champ \\
   pixels magenta dans le canevas & index hors palette ou code inconnu (\code{INVALID\_COLOR}) ; diagnostic \code{frame.index-range} ou \code{palette.not-physical} \\
   le canevas ne se rafraîchit pas après une modification & la modification n'est pas passée par \code{Document} (pas d'incrément de \code{revision}) \\
-  trait refusé sans raison apparente & mode strict : le message de \code{StrokeOutcome::Rejected} donne la première nouvelle erreur ; basculer en mode assisté pour inspecter \\
+  trait refusé sans raison apparente & mode strict : le message de \code{StrokeOutcome::Rejected} donne la première nouvelle erreur, c'est-à-dire non couverte par une erreur d'avant le trait (même code, zone incluse : \code{validate::new\_errors}, ADR-038) ; un trait qui déborde d'une zone déjà signalée ou touche une autre ligne est donc refusé ; basculer en mode assisté pour inspecter \\
   \code{sprite-verify spectrum} : capture montrant un dialogue de Fuse & ROM 48K introuvable : vérifier \fichier{/usr/share/spectrum-roms/opense.rom} (paquet \code{spectrum-roms}) \\
   \code{sprite-verify} : \enquote{fenêtre fuse-sdl introuvable} & pas de session X11 accessible, ou Fuse trop lent à démarrer (attente fixe de 4~s) \\
   \code{sprite-verify c64} : \enquote{capture absente} & ROM du C64 absentes, ou \code{-autostartprgmode} modifié (le mode disquette exige les ROM du 1541) \\
@@ -2141,6 +2196,7 @@ mesurée).
   \code{sprite-verify turbor} : \enquote{ROM système turbo R absentes de \dots} & normal sans les ROM d'un FS-A1ST ou FS-A1GT (microprogramme \emph{et} police kanji) : les placer dans \fichier{\textasciitilde/.openMSX/share/systemroms} ou désigner un répertoire par \code{OPENMSX\_SYSTEMROMS} ; cette cible fait échouer \code{all} \\
   \code{sprite-verify atari} : \enquote{Falcon non vérifié : TOS 4.x introuvable} & la cible échoue : placer une TOS~4.x dans \fichier{\textasciitilde/Emulations/Atari/} ou \fichier{/media/<utilisateur>/SHARE/bios/atarist/}, ou définir \code{ATARI\_TOS\_FALCON} pour vérifier le Falcon \\
   \code{sprite-verify amiga-sw} : \enquote{ilbmtoppm absent : .iff non relu} & installer Netpbm pour le contrôle indépendant du fichier IFF (sans effet sur le résultat) ; \code{AMIGA\_SW\_MODE=sw-hires16} (par exemple) pour ne rejouer qu'un mode, \code{AMIGA\_SW\_ROUTINE=blitter} ou \code{68000} pour une seule routine \\
+  \code{sprite-verify amiga-sw} : \enquote{.iff non relu par ilbmtoppm : convention HAM8 différente} & normal en \code{sw-ham8} : \code{ilbmtoppm} lit le contrôle HAM8 dans les bits forts, contrairement au matériel (ADR-037) ; le cas est jugé sur l'écran de FS-UAE et le décodage du \code{.bob} \\
   test d'assemblage (\code{*\_example\_assembles}, \code{*\_examples\_assemble}) réussi trop vite & vasm introuvable (variable \code{VASM}, \code{VASM6809}, \code{VASM6502}, \code{VASMX86} ou \code{VASMARM}, \code{PATH}, \fichier{\textasciitilde/Logiciels/vbcc/bin/}, section~\ref{sec:asm-tests}) : le test est sauté ; lancer \code{cargo test -{}- -{}-nocapture} pour voir le message \\
   export natif réussi alors que \code{validate} signale des erreurs & normal si toutes les erreurs portent sur des scènes (\code{Report::data\_errors}) \\
   scène : \code{scene.missing-sprite} & le sprite référencé a été supprimé : choisir un autre sprite pour le placement ou le retirer \\

@@ -513,7 +513,8 @@ Le bit~15 de chaque mot est le pixel de gauche et le plan~0 donne le bit de
 poids faible de l'index : 5 plans donnent 32 couleurs, 4 plans 16, et
 8 plans les 256 couleurs de l'AGA ; les 6 plans de l'OCS/ECS en basse
 résolution ne servent qu'aux modes particuliers Extra Half-Brite et
-Hold-And-Modify (section~\ref{sec:amiga-ehb-ham}). La largeur d'un sprite est donc un
+Hold-And-Modify HAM6, et les 8 plans de l'AGA servent aussi au
+Hold-And-Modify HAM8 (section~\ref{sec:amiga-ehb-ham}). La largeur d'un sprite est donc un
 multiple de 16 pixels (un mot par plan), mais sa position reste libre :
 la routine décale les mots.
 
@@ -526,9 +527,10 @@ produit aussi un vrai fichier \fichier{.iff} par frame, lisible par les
 logiciels de dessin de l'Amiga. Le chunk \texttt{CMAP} y donne la palette
 (RVB sur 8~bits) et le chunk \texttt{CAMG} le mode d'affichage :
 \texttt{\$8000} pour la haute résolution, \texttt{\$0080} pour l'Extra
-Half-Brite, \texttt{\$0800} pour le HAM.
+Half-Brite, \texttt{\$0800} pour le HAM (HAM6 comme HAM8, que distingue
+le nombre de plans).
 
-\subsection{Extra Half-Brite et Hold-And-Modify (Amiga OCS/ECS)}
+\subsection{Extra Half-Brite et Hold-And-Modify (Amiga OCS/ECS et AGA)}
 \label{sec:amiga-ehb-ham}
 
 Avec \textbf{6 bitplans en basse résolution}, le circuit Denise de
@@ -558,6 +560,28 @@ façons \cite{amiga-hrm,winuae} :
     change, à moins de revenir à une couleur de base.
 \end{description}
 
+L'AGA reprend le même principe avec \textbf{8 bitplans} en basse
+résolution (\texttt{BPLCON0 = \$0A10}) et ses registres de 24~bits
+\cite{aga-spec,winuae} :
+\begin{description}
+  \item[Hold-And-Modify (HAM8, mode \id{amiga-aga/sw-ham8})] le code de
+    contrôle \texttt{cc} est cette fois dans les \textbf{2 bits de poids
+    faible} de la valeur (plans~0 et~1, \texttt{BPL1} et \texttt{BPL2} dans
+    la numérotation du matériel) et la donnée dans les 6 bits de
+    poids fort : la valeur se lit \texttt{nnnnnn cc}. \texttt{00} prend
+    l'un des \textbf{64 registres de base} \texttt{COLOR00} à
+    \texttt{COLOR63} (24~bits chacun) ; \texttt{01}, \texttt{10} et
+    \texttt{11} reprennent la couleur du pixel de gauche et remplacent les
+    \textbf{6 bits de poids fort} de son bleu, de son rouge ou de son vert
+    (composantes de 8~bits) par $nnnnnn$. Les \textbf{2 bits de poids
+    faible} de cette composante sont \textbf{conservés} : ce sont ceux du
+    pixel de gauche. Les modifications parcourent ainsi
+    $2^{18} = 262\,144$ combinaisons de bits forts, tandis que les bits
+    faibles ne viennent que des registres de base
+    (tableau~\ref{tab:amiga-ham8}). Attention à l'ordre : en HAM6 le
+    contrôle est dans les bits forts, en HAM8 dans les bits faibles.
+\end{description}
+
 L'éditeur modélise ces deux modes différemment :
 \begin{itemize}
   \item en EHB, les pixels restent des index et tous les outils indexés
@@ -565,9 +589,11 @@ L'éditeur modélise ces deux modes différemment :
     (section~\ref{sec:edition-palette}), et le validateur refuse une
     demi-teinte incohérente (diagnostic \id{palette.half-brite},
     section~\ref{sec:ham-ehb}) ;
-  \item en HAM6, le mode est en \textbf{couleur directe 12~bits} : chaque
-    pixel porte la couleur \emph{voulue} (\texttt{\$RVB}) et la palette du
-    sprite contient seulement les 16 registres de base. Le codage en
+  \item en HAM6 et en HAM8, le mode est en \textbf{couleur directe}, de
+    12~bits en HAM6 et de 24~bits en HAM8 : chaque pixel porte la couleur
+    \emph{voulue} (\texttt{\$RVB} ou \texttt{\$RRVVBB}) et la palette du
+    sprite contient seulement les registres de base (16 en HAM6, 64 en
+    HAM8). Le codage en
     opérations HAM (registre, ou composante modifiée) n'a lieu qu'à
     l'\textbf{export}. Le validateur vérifie que chaque couleur est
     accessible depuis le pixel de gauche (diagnostic \id{ham.unreachable},
@@ -576,7 +602,7 @@ L'éditeur modélise ces deux modes différemment :
 \end{itemize}
 
 Un sprite logiciel est dessiné \emph{par-dessus un décor} que la routine
-d'affichage ne connaît pas. En HAM6, le pixel situé à gauche du sprite
+d'affichage ne connaît pas. En HAM6 comme en HAM8, le pixel situé à gauche du sprite
 appartient à ce décor : l'éditeur exige donc que le \textbf{premier pixel
 opaque de chaque ligne}, et celui qui \textbf{suit un pixel transparent},
 soient des couleurs de base. La couleur de chaque pixel du sprite est alors
@@ -586,6 +612,49 @@ hérite des deux autres composantes du dernier pixel du sprite et change de
 couleur. C'est une limite du matériel, que l'éditeur ne peut pas vérifier
 puisqu'il ne connaît pas le décor : \textbf{dessinez le décor en couleurs
 de base} au contact des sprites (c'est le cas du programme d'exemple).
+
+En HAM8, une condition s'ajoute : puisqu'une modification ne remplace que
+les 6 bits forts d'une composante, la couleur voulue doit avoir,
+\textbf{sur la composante qui change, les mêmes 2 bits faibles} que le
+pixel de gauche ; sinon il faut repasser par un registre de base. Le
+tableau~\ref{tab:amiga-ham8} en donne un exemple chiffré : le vert ne
+peut pas passer de \texttt{\$42} à \texttt{\$41} par une modification,
+car ses bits faibles passeraient de \texttt{10} à \texttt{01} ; depuis ce
+pixel, les seuls verts accessibles sans registre de base sont
+\texttt{\$02}, \texttt{\$06}, \ldots, \texttt{\$FE}.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption[Une ligne de sprite en HAM8]{Une ligne de sprite en HAM8
+    (valeurs réelles, tirées du test \id{ham8\_reference\_vector} du
+    logiciel ; registres de base \texttt{\$000000} et \texttt{\$8142C3}).
+    La valeur du pixel est calculée à l'export depuis la couleur voulue ;
+    les 2 bits faibles de la composante modifiée sont ceux du pixel de
+    gauche.}
+  \label{tab:amiga-ham8}
+  \begin{tabularx}{\linewidth}{@{}cllX@{}}
+    \toprule
+    $x$ & Couleur voulue & Valeur \texttt{nnnnnn cc} & Explication \\
+    \midrule
+    0 & \texttt{\$8142C3} & \texttt{000001 00} = \texttt{\$04} &
+      registre de base~1 (début de segment : couleur de base obligatoire) \\
+    1 & \texttt{\$814257} & \texttt{010101 01} = \texttt{\$55} &
+      bleu modifié : \texttt{\$C3} = \texttt{110000\,11} devient
+      \texttt{010101\,11} = \texttt{\$57} (bits faibles \texttt{11}
+      conservés) \\
+    2 & \texttt{\$FD4257} & \texttt{111111 10} = \texttt{\$FE} &
+      rouge modifié : \texttt{\$81} = \texttt{100000\,01} devient
+      \texttt{111111\,01} = \texttt{\$FD} (bits faibles \texttt{01}
+      conservés) \\
+    3 & \texttt{\$FD4157} & --- &
+      \textbf{inaccessible} (\id{ham.unreachable}) : le vert \texttt{\$42}
+      = \texttt{010000\,10} ne peut devenir \texttt{\$41} =
+      \texttt{010000\,01} ; ce n'est pas non plus un registre de base.
+      La couleur accessible la plus proche est \texttt{\$FD4257}. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
 
 \begin{figure}[htbp]
   \centering

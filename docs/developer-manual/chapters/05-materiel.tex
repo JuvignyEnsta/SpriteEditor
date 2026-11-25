@@ -107,8 +107,8 @@ MSX2+, qui n'est \emph{pas} libre puisque la contrainte
 4~pixels (ADR-029, section~\ref{sec:mat-msx2plus}) ; s'y ajoutent les
 couleurs 3-3-2 de SCREEN~8 du MSX2 (ADR-033) et du mode 256~couleurs de
 l'Enterprise (ADR-034), dont l'octet d'écran \emph{est} la couleur, et la
-couleur 4-4-4 du HAM6 de l'Amiga, contrainte par
-\code{Constraint::HoldAndModify} (ADR-036,
+couleur 4-4-4 du HAM6 de l'Amiga et 8-8-8 du HAM8 de l'AGA, contraintes
+par \code{Constraint::HoldAndModify} (ADR-036 et ADR-037,
 section~\ref{sec:mat-amiga-ham}).
 
 \subsection{Taille, contraintes et limites}
@@ -161,12 +161,14 @@ section~\ref{sec:mat-amiga-ham}).
     (section~\ref{sec:mat-dai}). C'est la règle de masque de
     \code{YjkGroups} séparée de sa règle de couleurs, avec un bloc
     paramétrable ;
-  \item \code{Constraint::HoldAndModify(HamMode)} (jalon~5, ADR-036) :
-    Hold-And-Modify de l'Amiga, dans un mode en couleur directe
-    (\code{amiga-ocs/sw-ham6}, \code{HamMode::Ham6}). La couleur de chaque
+  \item \code{Constraint::HoldAndModify(HamMode)} (jalon~5, ADR-036 et
+    ADR-037) : Hold-And-Modify de l'Amiga, dans un mode en couleur directe
+    (\code{amiga-ocs/sw-ham6}, \code{HamMode::Ham6} ;
+    \code{amiga-aga/sw-ham8}, \code{HamMode::Ham8}). La couleur de chaque
     pixel opaque est soit un \textbf{registre de base} (palette du sprite,
     \code{ColorContext::base}), soit celle de son voisin de gauche dont
-    \textbf{une seule composante} est remplacée ; le premier pixel opaque
+    \textbf{une seule composante} est modifiée (en HAM8, seuls ses 6~bits
+    forts, les 2~bits faibles restant ceux du voisin) ; le premier pixel opaque
     de chaque ligne et le premier qui suit un pixel transparent doivent
     être des couleurs de base (code \code{ham.unreachable},
     section~\ref{sec:mat-amiga-ham}). Comme \code{ColorsPerSpriteLine},
@@ -262,8 +264,9 @@ ajoute aussi des modes aux machines \code{sam-coupe} (MODE~1 à~3),
 de sprites ASIC) et \code{msx2} (modes bitmap SCREEN~5 à~8, placés après
 le mode de sprites matériels). Le
 tableau compte désormais \textbf{26~machines (22~familles) et
-71~modes} (décompte de \code{sprite-cli profiles} du 23~novembre 2026,
-après l'ajout des six modes graphiques du DAI), le mode
+74~modes} (71 au décompte de \code{sprite-cli profiles} du 23~novembre
+2026, après l'ajout des six modes graphiques du DAI ; puis \code{sw-ehb} et
+\code{sw-ham6} de l'Amiga OCS/ECS le 24 et \code{sw-ham8} de l'AGA le 25), le mode
 \code{sw-yjk} étant compté pour le MSX2+ et pour le turbo~R
 (tableau~\ref{tab:modes-j5}) ;
 \code{machines()} y ajoute, une
@@ -361,7 +364,7 @@ par le validateur avec \code{project.unknown-mode} (test
     sont des sprites \emph{logiciels} (\code{SpriteKind::Software},
     \code{limits: None}).}
   \label{tab:modes-j5}
-  \renewcommand{\arraystretch}{0.97}
+  \renewcommand{\arraystretch}{0.9}
   \begin{tabularx}{\linewidth}{@{}llllX@{}}
     \toprule
     Machine / mode & Couleur & Transp. & Taille & Contraintes, remarques \\
@@ -383,6 +386,7 @@ par le validateur avec \code{project.unknown-mode} (test
     \code{amiga-ocs/sw-ehb} & 64 \code{HalfBrite} / 4096 & \code{Mask} & \code{Aligned} 16, 320×256 & 6 bitplans ; 32--63 = demi-teintes \\
     \code{amiga-ocs/sw-ham6} & direct 4-4-4 & \code{Mask} & \code{Aligned} 16, 320×256 & 6 bitplans ; \code{HoldAndModify}, 16 registres \\
     \code{aga/sw-lores256} & 256 \code{Free} / $2^{24}$ & \code{Mask} & \code{Aligned} 16, 320×256 & 8 bitplans \\
+    \code{aga/sw-ham8} & direct 8-8-8 & \code{Mask} & \code{Aligned} 16, 320×256 & 8 bitplans ; \code{HoldAndModify(Ham8)}, 64 registres \\
     \code{cpc-plus/sw-mode0} & 16 \code{Free} / 4096 & \code{Mask} & \code{Aligned} 2, 160×200 & pixel 2:1 ; grille 2×8 ; octets du CPC, encres de l'ASIC \\
     \code{cpc-plus/sw-mode1} & 4 \code{Free} / 4096 & \code{Mask} & \code{Aligned} 4, 320×200 & grille 4×8 ; idem \\
     \code{cpc-plus/sw-mode2} & 2 \code{Free} / 4096 & \code{Mask} & \code{Aligned} 8, 640×200 & pixel 1:2 ; grille 8×8 ; idem \\
@@ -719,10 +723,11 @@ attachées ; registre = banque × 16 + paire × 4 + index (simple) ou
 banque × 16 + index (attaché), soit 17--31 avec la valeur par défaut
 \hex{\$0011}, que supposent la note du mode et le manifeste. La résolution
 des sprites (SPRES de \code{BPLCON3}) est supposée à \texttt{00}
-(140~ns, pixel basse résolution) ; SSCAN2, SPRES $\neq$ \texttt{00}, HAM8
-et la haute résolution en 8~bitplans restent dans
-\code{planned::AMIGA\_AGA} (les bitplans AGA en basse résolution sont
-éditables depuis le jalon~5, section~\ref{sec:mat-amiga-sw}).
+(140~ns, pixel basse résolution) ; SSCAN2, SPRES $\neq$ \texttt{00}
+et la haute résolution en 8~bitplans (640×256 en 256~couleurs) restent dans
+\code{planned::AMIGA\_AGA} (les bitplans AGA en basse résolution, puis le
+HAM8, sont éditables depuis le jalon~5, sections~\ref{sec:mat-amiga-sw}
+et~\ref{sec:mat-amiga-ham}).
 
 \paragraph{Désaccords de sources.} Les documents de démoscène (\enquote{AGA
 by Randy of Comax}, Howtocode AGA) ont été consultés mais contredits sur
@@ -787,7 +792,8 @@ exprimables avec les types existants. Quatre ont reçu une variante de
 16~couleurs (\code{UniformBlockMask \{block\}}, générique, ADR-035,
 section~\ref{sec:mat-dai}) et le Hold-And-Modify de l'Amiga
 (\code{HoldAndModify(HamMode)}, ADR-036, accompagné du module
-\code{sprite\_hardware::ham}, section~\ref{sec:mat-amiga-ham}). Deux
+\code{sprite\_hardware::ham}, généralisé au HAM8 par ADR-037,
+section~\ref{sec:mat-amiga-ham}). Deux
 portent sur la palette et non sur des pixels et ont reçu une variante de
 \code{PaletteRule} : le bloc FIXBIAS des couleurs 8 à~15 de l'Enterprise
 en 16~couleurs (\code{NickFixBias}, ADR-034,
@@ -1230,17 +1236,25 @@ s'y sont ajoutés (référence \code{[amiga-ham-ehb]}
 Ils sont construits par \code{..sw\_mode(\dots)} (même écran 320×256,
 masque, largeur multiple de 16, grille 16×8) dont ils remplacent le modèle
 de couleur, les contraintes, les notes et les références
-(\code{["amiga-planar", "amiga-ham-ehb"]}).
+(\code{["amiga-planar", "amiga-ham-ehb"]}). Le 25~novembre, le mode
+\code{amiga-aga/sw-ham8} (HAM8, ADR-037, même section) a été ajouté de la
+même façon à \code{aga::MODES} : \code{..sw\_mode("sw-ham8", "", RGB24, 64,
+false, \&HAM8\_DEFAULT)}, couleur directe 8-8-8,
+\code{constraints: \&[Constraint::HoldAndModify(HamMode::Ham8)]} ; sa palette
+par défaut \code{HAM8\_DEFAULT} reprend les 64~premières entrées de
+\code{LORES256\_DEFAULT} (16 couleurs vives puis le début du cube).
 
 Quatre fonctions publiques servent aux exporteurs : \code{planes(mode) ->
 Option<u32>} (5 pour \code{sw-lores32}, 4 pour \code{sw-lores16} et
 \code{sw-hires16}, 6 pour \code{sw-ehb} et \code{sw-ham6}, 8 pour
-\code{sw-lores256}, \code{None} pour les modes de sprites),
+\code{sw-lores256} et \code{sw-ham8}, \code{None} pour les modes de sprites),
 \code{is\_hires(mode) -> bool} (préfixe \code{sw-hires}),
 \code{palette\_registers(mode) -> Option<usize>} (nombre de registres
 \code{COLORxx} à charger : $2^{\mathit{plans}}$, sauf 32 en EHB et 16 en
 HAM6, car écrire 64~registres déborderait de \code{COLOR31},
-\hex{\$DFF1BE}, sur les registres suivants) et la \code{const fn}
+\hex{\$DFF1BE}, sur les registres suivants ; 64 en HAM8, valeur
+informative puisque le fichier \fichier{.pal} AGA contient toujours les
+256~registres, chargés par banques) et la \code{const fn}
 \code{half\_brite(code: u32) -> u32} (\code{(code >{}> 1) \& 0x777}). Les
 palettes par défaut sont \code{LORES32\_DEFAULT} (16 couleurs proches de
 celles du Workbench et des jeux, puis des gris), \code{LORES16\_DEFAULT} =
@@ -1256,8 +1270,10 @@ masque (par ligne : plans puis masque), ce qui permet un vrai fichier IFF
 par frame relu par un décodeur indépendant (ADR-030,
 section~\ref{sec:exp-amiga-sw}). Écrans entrelacés, modes à 1--3~plans et
 superhires de l'ECS restent dans \code{planned::AMIGA\_OCS} (entrée unique
-\enquote{Entrelacé, 2 et 8 couleurs, superhires}), HAM8 et 640~pixels en
-256 couleurs dans \code{planned::AMIGA\_AGA} ; vérification dans FS-UAE
+\enquote{Entrelacé, 2 et 8 couleurs, superhires}), 640~pixels en
+256 couleurs dans \code{planned::AMIGA\_AGA} (entrée \enquote{Logiciel :
+haute résolution 256 couleurs}, dont la note rappelle que HAM8 est
+éditable et vérifié) ; vérification dans FS-UAE
 (A500 et A1200), avec la routine 68000 et la routine au blitter :
 section~\ref{sec:verif-amiga-sw}.
 
@@ -1329,163 +1345,278 @@ Test \code{gradient\_to\_ehb\_has\_half\_brite\_palette}
 \code{sw-ehb} donne 64~entrées cohérentes et aucune erreur. Libellé de la
 matrice de support : \enquote{dont 32 libres + 32 demi-teintes (EHB)}.
 
-\subsubsection{Hold-And-Modify : couleur directe contrainte (HAM6)}
+\subsubsection{Hold-And-Modify : couleur directe contrainte (HAM6 et HAM8)}
 \label{sec:mat-amiga-ham}
 
-\paragraph{Matériel.} Avec 6~bitplans en basse résolution et le bit~11
-\code{HOMOD} de \code{BPLCON0} (\hex{\$6A00}), la valeur de 6~bits d'un
-pixel se lit \texttt{cc nnnn}, \texttt{cc} étant les bits des plans~6
-et~5 (bits 5 et~4 de la valeur) : \texttt{00} = registre
-\code{COLOR00…15} d'index \texttt{nnnn} ; \texttt{01}, \texttt{10},
-\texttt{11} = couleur du pixel de gauche dont le \textbf{bleu}, le
-\textbf{rouge} ou le \textbf{vert} est remplacé par \texttt{nnnn}. Au début
-de la fenêtre d'affichage, la couleur \enquote{de gauche} est
+\paragraph{Matériel.} Le bit~11 \code{HOMOD} de \code{BPLCON0} active le
+Hold-And-Modify. Chaque pixel est soit un \textbf{registre de base}, soit la
+couleur du pixel de gauche dont \textbf{une} composante est modifiée. Au
+début de la fenêtre d'affichage, la couleur \enquote{de gauche} est
 \code{COLOR00} (HRM \cite{amiga-hrm} ; WinUAE \cite{winuae},
-\code{decode\_ham\_pixel} : \hex{0x10} bleu, \hex{0x20} rouge, \hex{0x30}
-vert ; \code{setlasthamcolor}).
+\code{setlasthamcolor}). Les deux variantes diffèrent par la place du code
+de contrôle \texttt{cc} et par l'effet d'une modification
+(tableau~\ref{tab:ham-modes}) :
+\begin{itemize}
+  \item \textbf{HAM6} (OCS/ECS, 6~bitplans en basse résolution,
+    \code{BPLCON0} = \hex{\$6A00}) : la valeur de 6~bits se lit
+    \texttt{cc nnnn}, \texttt{cc} étant les bits des plans~6 et~5 (bits 5
+    et~4 de la valeur) ; \texttt{00} = registre \code{COLOR00…15} d'index
+    \texttt{nnnn} ; \texttt{01}, \texttt{10}, \texttt{11} = le \textbf{bleu},
+    le \textbf{rouge} ou le \textbf{vert} du pixel de gauche est
+    \emph{remplacé} par \texttt{nnnn} (WinUAE \code{decode\_ham\_pixel} :
+    \hex{0x10} bleu, \hex{0x20} rouge, \hex{0x30} vert) ;
+  \item \textbf{HAM8} (AGA, 8~bitplans en basse résolution,
+    \code{BPLCON0} = \hex{\$0A10} : \code{HOMOD}, \code{COLOR},
+    \code{BPU3} ; \code{FMODE} = 0, \code{BPLCON4} = \hex{\$0011}) : la
+    valeur de 8~bits se lit \texttt{nnnnnn cc}, \texttt{cc} étant les bits
+    des plans~2 et~1 (bits 1 et~0) ; \texttt{00} = registre de base
+    \code{COLOR00…63} (24~bits) d'index \texttt{nnnnnn} ; \texttt{01},
+    \texttt{10}, \texttt{11} = bleu, rouge, vert modifiés, mais seuls les
+    \textbf{6~bits forts} de la composante de 8~bits sont remplacés par
+    \texttt{nnnnnn}, ses \textbf{2~bits faibles restant ceux du pixel de
+    gauche} (WinUAE \code{decode\_ham\_pixel\_aga} : \code{switch (pv \&
+    0x3)}, \code{pc = pv >{}> 2}, \code{ham\_lastcolor \&= 0xFFFF03;
+    ham\_lastcolor |= (pw \& 0xFC)} pour le bleu). Le HAM8 affiche ainsi
+    jusqu'à 262\,144 couleurs, pas $2^{24}$.
+\end{itemize}
 
-\paragraph{Modèle (ADR-036).} Un pixel HAM n'est pas un index : c'est une
-couleur 12~bits dont l'\emph{accessibilité} dépend du voisin de gauche. Le
-mode \code{sw-ham6} est donc en \textbf{couleur directe}
-(\code{ColorModel::Direct \{r\_bits: 4, g\_bits: 4, b\_bits: 4, alpha:
-false\}}) avec la contrainte
-\code{constraints: \&[Constraint::HoldAndModify(HamMode::Ham6)]} ; les
-16~registres de base sont la palette logique du sprite
-(\code{default\_palette: LORES16\_DEFAULT}), exposée par
-\code{ColorContext::base} (section~\ref{sec:colorcontext}). Le projet
-conserve la couleur \emph{voulue} de chaque pixel ; le codage en opérations
-HAM n'a lieu qu'à l'export. \textbf{Alternative écartée} : stocker les
-opérations de 6~bits dans les pixels. Chaque retouche serait devenue
-dépendante de toute la ligne à droite (modifier un pixel change la couleur
-des suivants) et les outils de dessin ordinaires auraient été inutilisables.
-\code{HamMode} (une seule variante, \code{Ham6}) prépare HAM8 (AGA) sans le
-promettre.
+\begin{table}[htbp]
+  \centering
+  \footnotesize
+  \caption[Variantes Hold-And-Modify]{Variantes Hold-And-Modify
+    (\code{HamMode}, \fichier{ham.rs}) et modes qui les utilisent.}
+  \label{tab:ham-modes}
+  \begin{tabularx}{\linewidth}{@{}lllX@{}}
+    \toprule
+    & \code{HamMode::Ham6} & \code{HamMode::Ham8} & Rôle \\
+    \midrule
+    Mode & \code{amiga-ocs/sw-ham6} & \code{amiga-aga/sw-ham8} & \\
+    \code{ColorModel::Direct} & 4-4-4 & 8-8-8 & couleur voulue de chaque pixel \\
+    \code{base\_entries()} & 16 & 64 & registres de base (palette du sprite) \\
+    \code{planes()} & 6 & 8 & bitplans exportés (hors masque) \\
+    \code{component\_bits()} & 4 & 8 & bits par composante des codes \\
+    \code{data\_bits()} & 4 & 6 & index de base ou bits forts remplacés \\
+    bits faibles conservés & 0 & 2 & \code{component\_bits - data\_bits} \\
+    valeur d'un pixel & \texttt{cc nnnn} & \texttt{nnnnnn cc} & \code{HamOp::value(mode)} \\
+    codes couleur & \hex{\$RGB} (12~bits) & \hex{\$RRGGBB} (24~bits) & \code{u32}, codes \code{HwColor} \\
+    \code{label()} & \code{"HAM6"} & \code{"HAM8"} & messages, manifeste \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Modèle (ADR-036, ADR-037).} Un pixel HAM n'est pas un index :
+c'est une couleur dont l'\emph{accessibilité} dépend du voisin de gauche. Les
+modes HAM sont donc en \textbf{couleur directe} (\code{ColorModel::Direct
+\{r\_bits: 4, g\_bits: 4, b\_bits: 4, alpha: false\}} pour \code{sw-ham6},
+\code{\{8, 8, 8\}} pour \code{sw-ham8}) avec la contrainte
+\code{constraints: \&[Constraint::HoldAndModify(HamMode::Ham6)]} (ou
+\code{Ham8}) ; les registres de base sont la palette logique du sprite
+(\code{default\_palette: LORES16\_DEFAULT} en HAM6, \code{HAM8\_DEFAULT}
+en HAM8), exposée par \code{ColorContext::base}
+(section~\ref{sec:colorcontext}). Le projet conserve la couleur
+\emph{voulue} de chaque pixel ; le codage en opérations HAM n'a lieu qu'à
+l'export. \textbf{Alternative écartée} : stocker les opérations dans les
+pixels. Chaque retouche serait devenue dépendante de toute la ligne à droite
+(modifier un pixel change la couleur des suivants) et les outils de dessin
+ordinaires auraient été inutilisables. Pour le HAM8, ADR-037 a
+\textbf{paramétré} le module par \code{HamMode} au lieu de dupliquer ses
+fonctions : bits par composante et bits de donnée suffisent à décrire la
+règle, et la position du code de contrôle dans la valeur d'un pixel est
+confinée à \code{HamOp::value}/\code{from\_value}.
 
 \paragraph{Règle du segment.} Le pixel situé à gauche d'un sprite logiciel
 appartient au décor, que la routine d'affichage ne connaît pas. L'éditeur
 exige donc que le premier pixel opaque de chaque ligne, et le premier qui
 suit un pixel transparent, soit une \textbf{couleur de base} ; les pixels
 suivants du segment sont soit une couleur de base, soit la couleur du pixel
-précédent avec \textbf{au plus une composante} différente. La couleur de
-chaque pixel du sprite est alors exacte quel que soit le décor.
+précédent avec \textbf{au plus une composante} différente. En HAM8 s'ajoute
+la \textbf{règle des bits faibles} : sur la composante qui change, la
+couleur voulue doit avoir les mêmes 2~bits faibles que le pixel précédent
+(\hex{\$C3} → \hex{\$57} est accessible, \texttt{11} conservés ;
+\hex{\$42} → \hex{\$41} ne l'est pas, \texttt{10} devient \texttt{01}). La
+couleur de chaque pixel du sprite est alors exacte quel que soit le décor.
 
 \paragraph{Module \code{sprite\_hardware::ham}.} Les couleurs y sont des
-\textbf{codes 12~bits} \hex{\$RGB} (\code{u16}) :
-\code{HamMode::\{base\_entries() = 16, planes() = 6, label() = "HAM6"\}} ;
-\code{HamOp::\{Base(u8), Blue(u8), Red(u8), Green(u8)\}} avec
-\code{value() -> u8} (\texttt{cc nnnn} : \code{Base(n)} = $n$,
-\code{Blue(v)} = \hex{0x10 | v}, \code{Red(v)} = \hex{0x20 | v},
-\code{Green(v)} = \hex{0x30 | v}), \code{from\_value(u8)} (inverse) et
-\code{apply(prev: Option<u16>, base: \&[u16]) -> Option<u16>} (\code{None}
-pour une modification sans couleur de gauche connue) ;
-\code{code\_of(Rgba8) -> u16} (composantes arrondies à 4~bits par
-\code{reduce\_level}) et \code{rgba\_of(u16) -> Rgba8}
-(\code{expand\_level}) ; \code{op\_for}, \code{encode\_row},
-\code{decode\_row} et \code{approximate\_row}, ci-dessous. Le codage est
-\textbf{déterministe} : registre de base d'abord (premier index égal), sinon
-la seule composante qui change, le bleu si aucune ne change.
+\textbf{codes} \code{u32} $r \ll 2b \mid g \ll b \mid b$, $b$ =
+\code{HamMode::component\_bits()} : \hex{\$RGB} en HAM6, \hex{\$RRGGBB} en
+HAM8, c'est-à-dire les codes \code{HwColor} des palettes physiques. Depuis
+ADR-037, \textbf{toutes} les fonctions prennent le \code{HamMode} en premier
+argument (les signatures sans mode, sur des codes \code{u16}, ont disparu ;
+voir section~\ref{sec:api-ruptures-ham}) :
+\begin{itemize}
+  \item \code{HamMode::\{Ham6, Ham8\}} avec \code{base\_entries()},
+    \code{planes()}, \code{component\_bits()}, \code{data\_bits()},
+    \code{label()} (tableau~\ref{tab:ham-modes}) ;
+  \item \code{HamOp::\{Base(u8), Blue(u8), Red(u8), Green(u8)\}} (donnée :
+    index de base ou bits forts de la composante) avec \code{value(self,
+    mode) -> u8} (HAM6 : \code{Blue(v)} = \hex{0x10 | v}, \code{Red(v)} =
+    \hex{0x20 | v}, \code{Green(v)} = \hex{0x30 | v} ; HAM8 : \code{Blue(v)}
+    = \code{v << 2 | 1}, \code{Red} \code{| 2}, \code{Green} \code{| 3},
+    \code{Base(n)} = \code{n << 2} ; donnée tronquée à \code{data\_bits}),
+    \code{from\_value(v: u8, mode)} (inverse) et \code{apply(self, mode,
+    prev: Option<u32>, base: \&[u32]) -> Option<u32>} (\code{None} pour une
+    modification sans couleur de gauche connue) ;
+  \item \code{code\_of(mode, Rgba8) -> u32} (composantes arrondies à
+    \code{component\_bits} par \code{reduce\_level}) et \code{rgba\_of(mode,
+    u32) -> Rgba8} (\code{expand\_level}) ;
+  \item \code{base\_codes(mode, \&[HwColor]) -> Vec<u32>} (au plus
+    \code{base\_entries} registres) et \code{frame\_row(mode, \&Frame, y,
+    Transparency) -> Vec<Option<u32>{}>} (ligne d'une frame en codes,
+    \code{None} = transparent) : ces deux fonctions remplacent les quatre
+    copies de la même extraction qui existaient dans la validation, la
+    réparation, la conversion et l'encodeur ;
+  \item \code{op\_for}, \code{encode\_row}, \code{decode\_row},
+    \code{approximate\_row} et \code{approximate\_frame\_row}, ci-dessous.
+\end{itemize}
+Le codage est \textbf{déterministe} : registre de base d'abord (premier
+index égal), sinon la seule composante qui change, le bleu si aucune ne
+change ; l'opération n'est retenue que si son application redonne
+exactement la couleur voulue, ce qui exprime la règle des bits faibles sans
+cas particulier.
 
 \begin{lstlisting}[language=Rust,caption={[Codage HAM d'un pixel]Choix de
   l'opération HAM d'un pixel (\fichier{crates/sprite-hardware/src/ham.rs},
   fonction \code{op\_for}).},label={lst:ham-op-for}]
-pub fn op_for(prev: Option<u16>, target: u16, base: &[u16]) -> Option<HamOp> {
+pub fn op_for(mode: HamMode, prev: Option<u32>, target: u32, base: &[u32]) -> Option<HamOp> {
     if let Some(i) = base.iter().position(|&b| b == target) {
         return Some(HamOp::Base(i as u8));
     }
     let p = prev?;
-    let diff = p ^ target;
-    let (r, g, b) = (target >> 8 & 15, target >> 4 & 15, target & 15);
-    match (diff & 0xF00 != 0, diff & 0x0F0 != 0, diff & 0x00F != 0) {
-        (false, false, _) => Some(HamOp::Blue(b as u8)),
-        (true, false, false) => Some(HamOp::Red(r as u8)),
-        (false, true, false) => Some(HamOp::Green(g as u8)),
-        _ => None,
-    }
+    let changed: Vec<u32> = (0..3)
+        .filter(|&c| mode.component(p, c) != mode.component(target, c))
+        .collect();
+    let c = match changed[..] {
+        [] => 0,
+        [c] => c,
+        _ => return None,
+    };
+    let data = (mode.component(target, c) >> mode.kept_bits()) as u8;
+    let op = match c {
+        0 => HamOp::Blue(data),
+        1 => HamOp::Green(data),
+        _ => HamOp::Red(data),
+    };
+    (op.apply(mode, prev, base) == Some(target)).then_some(op)
 }
 \end{lstlisting}
 
-\code{encode\_row(row: \&[Option<u16>], base: \&[u16]) ->
-Result<Vec<Option<HamOp>{}>, Vec<usize>{}>} applique \code{op\_for} le long
-d'une ligne (\code{None} = pixel transparent, après lequel la couleur de
+Les méthodes privées \code{component}, \code{kept\_bits} et \code{modify} de
+\code{HamMode} isolent l'arithmétique des composantes : \code{modify(prev,
+c, data)} remplace les bits forts de la composante~$c$ (0 = bleu, 1 = vert,
+2 = rouge) et conserve les \code{kept\_bits} bits faibles (aucun en HAM6,
+deux en HAM8).
+
+La fonction \code{encode\_row}, de signature
+\code{(mode, row: \&[Option<u32>], base: \&[u32])} \code{->}
+\code{Result<Vec<Option<HamOp>{}>, Vec<usize>{}>}, applique \code{op\_for}
+le long d'une ligne (\code{None} = pixel transparent, après lequel la couleur de
 gauche redevient inconnue) et renvoie en erreur les abscisses des pixels
 inaccessibles ; après un pixel fautif, la suite est jugée par rapport à la
 couleur \emph{voulue}, d'où une seule erreur par pixel fautif.
-\code{decode\_row(ops, base) -> Result<Vec<Option<u16>{}>, usize>} en est
-l'inverse (erreur : abscisse d'une modification sans voisin connu ou d'un
-registre absent). La figure~\ref{fig:ham6-encoding}
-(section~\ref{sec:exp-amiga-sw}) suit un exemple jusqu'aux octets exportés.
+\code{decode\_row(mode, ops, base) -> Result<Vec<Option<u32>{}>, usize>} en
+est l'inverse (erreur : abscisse d'une modification sans voisin connu ou
+d'un registre absent). La figure~\ref{fig:ham6-encoding}
+(section~\ref{sec:exp-amiga-sw}) suit un exemple HAM6 jusqu'aux octets
+exportés ; le vecteur HAM8 y est détaillé plan par plan.
 
 \paragraph{Validation.} \code{block\_issues} traite
 \code{HoldAndModify} avec des \enquote{blocs} de la largeur de la frame et
 d'une ligne (comme \code{ColorsPerSpriteLine}) ; la fonction privée
-\code{ham\_row\_issue} construit la ligne des codes des pixels opaques,
-l'envoie à \code{encode\_row} et, en cas d'échec, produit \emph{un}
-\code{BlockIssue} par ligne : code \code{ham.unreachable},
+\code{ham\_row\_issue} se réduit désormais à \code{base\_codes},
+\code{frame\_row} et \code{encode\_row} et, en cas d'échec, produit
+\emph{un} \code{BlockIssue} par ligne : code \code{ham.unreachable},
 \code{BlockProblem::HamUnreachable \{pixels\}}, rectangle allant du premier
 au dernier pixel fautif, message \enquote{\texttt{ligne y : n pixel(s)
 Hold-And-Modify inaccessibles à partir de x = \dots{} (ni couleur de base,
-ni une seule composante R, V ou B changée par rapport au pixel de gauche ;
-après un pixel transparent ou en début de ligne, seule une couleur de base
-est permise)}}. Les registres de base sont contrôlés par la fonction privée
-\code{validate\_ham\_base}, appelée par \code{validate\_palette} pour un mode
-direct HAM : plus de 16~entrées ou palette vide → \code{palette.ham-base} ;
-code hors de la palette 12~bits → \code{palette.not-physical}. La
-quantification 4-4-4 reste vérifiée par \code{frame.quantization}. Test
-\code{ham6\_rule\_positive\_and\_negative} (\fichier{validate.rs}) : sprite
-noir (registre~0) conforme ; ligne~0 noir, \hex{\$00F}, \hex{\$80F},
-\hex{\$8AF} (bleu, rouge, vert modifiés) conforme ; \hex{\$1BF} en (4, 0)
-(deux composantes) et \hex{\$00A} en (7, 1) après un pixel effacé donnent
-deux \code{ham.unreachable} localisés sur \code{Rect::new(4, 0, 1, 1)} et
-\code{Rect::new(7, 1, 1, 1)} ; \code{repair\_frame} (action contenant
-\enquote{\texttt{HAM6}}) supprime toute erreur ; un dix-septième registre
-donne \code{palette.ham-base}.
+ni une seule composante R, V ou B changée par rapport au pixel de gauche
+--- en HAM8, seuls ses 6 bits forts changent, les 2 bits faibles restent
+ceux du pixel de gauche ; après un pixel transparent ou en début de ligne,
+seule une couleur de base est permise)}} (tests
+\code{ham6\_rule\_positive\_and\_negative} et
+\code{ham8\_rule\_positive\_and\_negative}). Parce que ce message et ce rectangle
+changent quand on corrige une partie de la ligne, le mode strict compare
+les erreurs par \emph{couverture de zone} et non par égalité (ADR-038,
+section~\ref{sec:strict}). Les registres de base sont contrôlés par la
+fonction privée \code{validate\_ham\_base}, appelée par
+\code{validate\_palette} pour un mode direct HAM : plus de
+\code{base\_entries()} entrées (16 ou 64) ou palette vide →
+\code{palette.ham-base} ; code hors de la palette physique (12 ou 24~bits)
+→ \code{palette.not-physical}. La quantification reste vérifiée par
+\code{frame.quantization}. Test \code{ham6\_rule\_positive\_and\_negative}
+(\fichier{validate.rs}) : sprite noir (registre~0) conforme ; ligne~0 noir,
+\hex{\$00F}, \hex{\$80F}, \hex{\$8AF} (bleu, rouge, vert modifiés) conforme
+; \hex{\$1BF} en (4, 0) (deux composantes) et \hex{\$00A} en (7, 1) après un
+pixel effacé donnent deux \code{ham.unreachable} localisés sur
+\code{Rect::new(4, 0, 1, 1)} et \code{Rect::new(7, 1, 1, 1)} ;
+\code{repair\_frame} (action contenant \enquote{\texttt{HAM6}}) supprime
+toute erreur ; un dix-septième registre donne \code{palette.ham-base}. La
+règle HAM8 est testée au niveau du module (\code{ham8\_encode\_keeps\_low\_bits\_rule})
+et de l'encodeur (\code{ham8\_reference\_vector}) ; \fichier{validate.rs}
+n'a pas de test HAM8 propre.
 
-\paragraph{Approximation gloutonne.} \code{approximate\_row(row, base) ->
-Vec<Option<u16>{}>} donne à chaque pixel opaque, parmi les couleurs
-accessibles (les registres de base et, si le pixel précédent est connu, les
-trois couleurs obtenues en remplaçant une de ses composantes par celle de la
-cible), la plus proche de la couleur voulue au sens de
-\code{Rgba8::distance2} (pondération \enquote{redmean} du reste de
-l'éditeur). Le résultat est toujours accepté par \code{encode\_row} et un
-pixel déjà accessible ne change pas (il figure parmi les candidats à
-distance nulle) ; sans registre ni voisin connu, le pixel garde sa couleur
-et le validateur le signale. L'algorithme est \emph{glouton} : il ne
-cherche pas le meilleur choix pour toute la ligne (un choix conditionne les
-suivants). Il sert à trois endroits : \code{repair\_ham}
-(\fichier{repair.rs}, mode assisté), qui recalcule entièrement chaque ligne
-signalée, action \enquote{\texttt{n ligne(s) approximée(s) en HAM6 (m
-pixel(s) recolorés vers la couleur accessible la plus proche)}} ;
-\code{approximate\_ham} (\fichier{convert.rs}), appliquée à toutes les lignes
-d'une frame convertie vers un mode HAM, après l'arrondi 12~bits (les
-registres de base sont choisis par \code{free\_palette} parmi les couleurs
-du dessin) ; l'import PNG, qui applique \code{repair\_frame} à chaque frame
-importée en mode HAM et reporte ses actions dans les notes. Tests :
-\code{approximation\_is\_encodable\_and\_keeps\_valid\_rows}
-(\fichier{ham.rs}) et \code{gradient\_to\_ham6\_is\_compliant}
-(\fichier{convert.rs} : un dégradé de 32×16 converti en HAM6 donne
-16~registres, aucune erreur, la transparence conservée et plus de
-64~couleurs distinctes).
+\paragraph{Approximation gloutonne.} \code{approximate\_row(mode, row,
+base) -> Vec<Option<u32>{}>} donne à chaque pixel opaque, parmi les
+couleurs accessibles (les registres de base et, si le pixel précédent est
+connu, les trois couleurs obtenues en modifiant une de ses composantes vers
+celle de la cible, \code{modify} conservant les bits faibles en HAM8), la
+plus proche de la couleur voulue au sens de \code{Rgba8::distance2}
+(pondération \enquote{redmean} du reste de l'éditeur). Le résultat est
+toujours accepté par \code{encode\_row} et un pixel déjà accessible ne
+change pas ; sans registre ni voisin connu, le pixel garde sa couleur et le
+validateur le signale. L'algorithme est \emph{glouton} : il ne cherche pas
+le meilleur choix pour toute la ligne (un choix conditionne les suivants).
+\code{approximate\_frame\_row(mode, \&mut Frame, y, Transparency, base) ->
+Vec<(Point, u32, u32)>} l'applique à la ligne~$y$ d'une frame et renvoie
+les pixels recolorés (position, ancien code, nouveau code). Elle sert à
+trois endroits : \code{repair\_ham} (\fichier{repair.rs}, mode assisté), qui
+recalcule entièrement chaque ligne signalée, action \enquote{\texttt{n
+ligne(s) approximée(s) en HAM6 (m pixel(s) recolorés vers la couleur
+accessible la plus proche)}} (\code{HAM8} selon le mode) ;
+\code{approximate\_ham} (\fichier{convert.rs}), appliquée à toutes les
+lignes d'une frame convertie vers un mode HAM, après l'arrondi des
+composantes (les registres de base sont choisis par \code{free\_palette}
+parmi les couleurs du dessin ; un pixel n'est compté comme perte
+supplémentaire que s'il n'avait pas déjà changé à l'arrondi) ; l'import
+PNG, qui applique \code{repair\_frame} à chaque frame importée en mode HAM
+et reporte ses actions dans les notes. Tests :
+\code{approximation\_is\_encodable\_and\_keeps\_valid\_rows},
+\code{ham8\_encode\_keeps\_low\_bits\_rule} (\fichier{ham.rs}) et
+\code{gradient\_to\_ham6\_is\_compliant} (\fichier{convert.rs} : un
+dégradé de 32×16 converti en HAM6 donne 16~registres, aucune erreur, la
+transparence conservée et plus de 64~couleurs distinctes).
 
 \begin{attention}[Limite matérielle : la frange du décor]
 Un pixel du \textbf{décor} situé juste à droite d'un segment opaque du
-sprite, s'il est lui-même de type \enquote{modifier}, hérite des deux autres
-composantes du dernier pixel du sprite et change de couleur. Un décor
-dessiné en couleurs de base n'est pas affecté (c'est le cas du programme
-d'exemple et de la vérification). L'éditeur, qui ne connaît pas le décor,
-ne peut pas vérifier cette frange : elle est documentée dans la note du
-mode et dans \fichier{verification.md} (\code{[amiga-ham-ehb]}).
+sprite, s'il est lui-même de type \enquote{modifier}, hérite des autres
+composantes du dernier pixel du sprite (en HAM8, aussi des bits faibles de
+la composante modifiée) et change de couleur. Un décor dessiné en couleurs
+de base n'est pas affecté (c'est le cas du programme d'exemple et de la
+vérification). L'éditeur, qui ne connaît pas le décor, ne peut pas vérifier
+cette frange : elle est documentée dans la note des modes et dans
+\fichier{verification.md} (\code{[amiga-ham-ehb]}).
 \end{attention}
 
 \paragraph{Interface.} Le panneau de couleur d'un mode direct appelle, en
-HAM, \code{ham\_base\_ui} (\fichier{panels.rs}) : registres de base
-(infobulle \enquote{\texttt{COLORnn — \$RGB}}), clic = encre principale,
-clic droit = encre secondaire, Maj+clic = édition du registre
-(\code{Dialog::PaletteEntry}, qui lit \code{ColorContext::base}), boutons
-\enquote{+ registre} (ajoute \hex{\$FFF}, jusqu'à 16) et \enquote{− dernier}
-(au moins un registre ; les pixels qui l'utilisaient peuvent devenir
+HAM, \code{ham\_base\_ui(ui, ham, base)} (\fichier{panels.rs}) : registres
+de base affichés par \code{rgba\_of(ham, code)} (infobulle
+\enquote{\texttt{COLORnn — \$code}}, sur 3 chiffres en HAM6 et 6 en HAM8), clic = encre principale, clic droit = encre
+secondaire, Maj+clic = édition du registre (\code{Dialog::PaletteEntry},
+qui lit \code{ColorContext::base}), boutons \enquote{+ registre} (ajoute le
+blanc, \code{code\_of(ham, Rgba8::WHITE)} : \hex{\$FFF} en HAM6,
+\hex{\$FFFFFF} en HAM8, jusqu'à \code{base\_entries()} registres) et \enquote{− dernier} (au
+moins un registre ; les pixels qui l'utilisaient peuvent devenir
 inaccessibles, ce qui est signalé), chaque changement étant une
-\code{Edit::Palette} annulable. Tests du module : \code{op\_values\_match\_winuae\_decoding},
-\code{encode\_decode\_roundtrip}, \code{rejects\_unreachable\_pixels} et
+\code{Edit::Palette} annulable. Le sélecteur RVB de l'encre
+(\code{picker\_start}, champ \code{EditorApp::picker\_edit}) et celui
+des registres (\code{nearest\_color\_picker}, \fichier{dialogs.rs})
+gardent la valeur \emph{saisie} tant que l'encre ou le registre est celui
+qu'elle a produit : sans cela, l'arrondi à la profondeur du mode, réinjecté
+à chaque image, remplaçait les chiffres tapés au clavier (test
+\code{picker\_keeps\_typed\_value\_until\_ink\_changes\_elsewhere}). Tests du
+module : \code{ham6\_op\_values\_match\_winuae\_decoding},
+\code{ham8\_op\_values\_match\_winuae\_decoding},
+\code{encode\_decode\_roundtrip}, \code{ham8\_encode\_keeps\_low\_bits\_rule},
+\code{rejects\_unreachable\_pixels} et
 \code{approximation\_is\_encodable\_and\_keeps\_valid\_rows}
 (section~\ref{sec:tests-j5}).
 
@@ -2111,6 +2242,15 @@ Les diagnostics sont produits dans un ordre stable. Chaque
 documentation), un message français, une suggestion de réparation éventuelle et
 une \code{Location}. Les pixels fautifs sont regroupés : un seul diagnostic par
 frame et par règle, avec le nombre de pixels et leur rectangle englobant.
+Comme ce nombre et ce rectangle changent dès qu'on corrige une partie de la
+zone, deux validations successives se comparent par \emph{couverture} et
+non par égalité : \code{Diagnostic::covered\_by(\&other)} est vrai si les
+deux diagnostics ont le même code, la même localisation une fois la zone
+(\code{region}) ôtée, et si la zone du premier est incluse dans celle du
+second (deux diagnostics sans zone doivent être égaux) ;
+\code{new\_errors(before, after)} renvoie les erreurs de \code{after}
+couvertes par aucune erreur de \code{before}. C'est la règle du mode strict
+(ADR-038, section~\ref{sec:strict}).
 
 \begin{longtable}{@{}lp{2.4cm}p{7.2cm}@{}}
   \caption{Codes de diagnostic stables (\fichier{validate.rs}).}
@@ -2134,7 +2274,7 @@ frame et par règle, avec le nombre de pixels et leur rectangle englobant.
   \code{palette.roles} & erreur & nombre d'entrées différent du nombre de rôles \\
   \code{palette.fixbias} & erreur & \code{PaletteRule::NickFixBias} (Enterprise, 16~couleurs) : plus de 8~entrées dont les entrées 8 à~15 ne forment pas un bloc $8 \times \mathit{FIXBIAS} + n$ en octets Nick ; localisé sur l'entrée~8 (jalon~5) \\
   \code{palette.half-brite} & erreur & \code{PaletteRule::HalfBrite} (Amiga EHB) : entrée $e \ge 32$ différente de \code{half\_brite} de l'entrée $e - 32$ ; localisé sur l'entrée~$e$ (jalon~5) \\
-  \code{palette.ham-base} & erreur & mode Hold-And-Modify : plus de 16~registres de base, ou aucun (jalon~5) \\
+  \code{palette.ham-base} & erreur & mode Hold-And-Modify : plus de registres de base que \code{HamMode::base\_entries()} (16 en HAM6, 64 en HAM8), ou aucun (jalon~5) \\
   \code{palette.transparent-index} & erreur & index transparent (\code{Transparency::Index}) absent de la palette \\
   \code{sprite.size} & erreur & \code{size\_rule.accepts(size)} faux \\
   \code{sprite.own-color-slot} & avertissement & couleur propre sur un index qui n'est pas \code{PerSprite}, ou mode sans registre individuel \\
@@ -2152,7 +2292,7 @@ frame et par règle, avec le nombre de pixels et leur rectangle englobant.
   \code{yjk.group.mask} & erreur & groupe YJK de 4×1~pixels partiellement transparent (\code{YjkGroups}, MSX2+ ; jalon~5) \\
   \code{yjk.group.colors} & erreur & couleurs d'un groupe YJK opaque sans chrominance commune (\code{yjk::solve} renvoie \code{None} ; jalon~5) \\
   \code{block.mask} & erreur & bloc partiellement transparent (\code{UniformBlockMask}, \code{BlockProblem::PartialMask} ; champs 8×1 du DAI en 16~couleurs ; jalon~5) \\
-  \code{ham.unreachable} & erreur & pixels d'une ligne inaccessibles en Hold-And-Modify : ni couleur de base, ni une seule composante changée par rapport au pixel de gauche, ou \enquote{modifier} en début de segment (\code{BlockProblem::HamUnreachable}, Amiga HAM6 ; un diagnostic par ligne ; jalon~5) \\
+  \code{ham.unreachable} & erreur & pixels d'une ligne inaccessibles en Hold-And-Modify : ni couleur de base, ni une seule composante changée par rapport au pixel de gauche, ou \enquote{modifier} en début de segment ; en HAM8, aussi une composante dont les 2~bits faibles diffèrent (\code{BlockProblem::HamUnreachable}, Amiga HAM6 et HAM8 ; un diagnostic par ligne ; jalon~5) \\
   \midrule
   \multicolumn{3}{@{}l}{\emph{Codes de scène} (\fichier{scene.rs}, \code{location.scene} renseigné)} \\
   \code{scene.missing-sprite} & erreur & aucun sprite ne porte l'identifiant du placement \\
@@ -2682,7 +2822,7 @@ Falcon), CSpect, dcmoto, Oricutron et, au jalon~5, DOSBox et MAME ;
     \code{msx2plus-yjk} & article YJK de Grauw \cite{grauw-yjk}, V9958 Technical Data Book (registre~25), code d'openMSX \cite{msx2plus-openmsx-yjk} (\fichier{BitmapConverter.cc}) et issue n\textsuperscript{o}~1394 \cite{msx2plus-openmsx-1394} (arrondi du bleu) ; vérifié dans openMSX~19.1 \cite{openmsx} \\
     \code{msx-turbo-r} & configurations d'openMSX~19.1 \cite{openmsx} (\fichier{Panasonic\_FS-A1ST.xml}, \fichier{Panasonic\_FS-A1GT.xml} : V9958, 128~Kio) ; accès au VDP depuis le R800 : \emph{hypothèse} non vérifiée \\
     \code{amiga-planar} & Amiga Hardware Reference Manual \cite{amiga-hrm} (Playfield, Copper), spécification AA \cite{aga-spec}, EA IFF~85 et ILBM \cite{amiga-ilbm} ; vérifié dans FS-UAE~3.0.3 \cite{fsuae}, IFF relu par \code{ilbmtoppm} (Netpbm) \cite{amiga-netpbm} \\
-    \code{amiga-ham-ehb} & HRM \cite{amiga-hrm} (Playfield : \enquote{Hold-and-modify mode}, \enquote{Extra-half-brite mode} ; Blitter), consulté pour \code{[amiga-planar]} (le miroir en ligne refuse désormais les accès automatisés) ; code de WinUAE \cite{winuae} lu le 24~novembre 2026 (\fichier{drawing.cpp} : \code{decode\_ham\_pixel}, \code{setlasthamcolor}, EHB ; \fichier{blitter.cpp} : masques avant décalage, remise à zéro de l'ancienne donnée au départ d'un blit ; \fichier{custom.cpp} : \code{BLTSIZE}) ; spécification ILBM \cite{amiga-ilbm} (\code{CAMG}, \code{CMAP}) ; vérifié dans FS-UAE~3.0.3 \cite{fsuae} avec les deux routines, IFF relu par \code{ilbmtoppm} \\
+    \code{amiga-ham-ehb} & HRM \cite{amiga-hrm} (Playfield : \enquote{Hold-and-modify mode}, \enquote{Extra-half-brite mode} ; Blitter), consulté pour \code{[amiga-planar]} (le miroir en ligne refuse désormais les accès automatisés) ; code de WinUAE \cite{winuae} lu le 24~novembre 2026 (\fichier{drawing.cpp} : \code{decode\_ham\_pixel}, \code{setlasthamcolor}, EHB ; le 25~novembre, \code{decode\_ham\_pixel\_aga} pour le HAM8 ; \fichier{blitter.cpp} : masques avant décalage, remise à zéro de l'ancienne donnée au départ d'un blit ; \fichier{custom.cpp} : \code{BLTSIZE}) ; spécification ILBM \cite{amiga-ilbm} (\code{CAMG}, \code{CMAP}) ; vérifié dans FS-UAE~3.0.3 \cite{fsuae} avec les deux routines, IFF relu par \code{ilbmtoppm} sauf en HAM8 (désaccord sur la place du code de contrôle, source \code{ham\_to\_ppm} de Netpbm lu le 25~novembre 2026) \\
     \code{cpc-asic} (logiciel) & Arnold V Specs Revised \cite{arnold-v} (registres de couleur \hex{\&6400--\&643F}) et sources du CPC \cite{cpcwiki-display,cpcwiki-palette} pour l'écran ; vérifié dans cpcec \cite{cpcec} \code{-m3} avec des encres hors des 27~couleurs du CPC \\
     \code{dai-pgg} & DAI Personal Computer Reference Manual \cite{dai-pcrm} (chapitres 1--3 : liste d'affichage, octets de mode et de contrôle de couleur, modes 4 et 16~couleurs, noms des couleurs ; chapitre~6 : \code{COLORG}), page \enquote{Some info on the DAI Programmable Graphics Generator} \cite{dai-pgg-info}, code de MAME~0.264 \cite{dai-mame} (\fichier{dai\_v.cpp}, \fichier{dai.cpp}, \fichier{dai\_m.cpp} ; palette d'affichage) ; désaccords consignés ; vérifié dans MAME~0.264 (\code{dai}) par comparaison exacte des couleurs \\
     \code{enterprise-nick} & Nick Chip Programmers Guide \cite{ep-nick-guide} (LPT, octet de mode, pixels, couleurs, FIXBIAS), documentation de Dave \cite{ep-dave} (pagination, interruptions), spécification d'EXOS~2.1 \cite{ep-exos} (application de type~5), code de MAME~0.264 \cite{ep-mame-nick} (\fichier{nick.cpp}, \fichier{ep64.cpp}, \fichier{dave.cpp}), traduction de la documentation de Nick \cite{ep-nick-translation} (moins fiable) ; désaccords consignés ; vérifié dans MAME~0.264 (\code{ep128}) par comparaison exacte des couleurs \\
@@ -2700,8 +2840,8 @@ prévus du DAI (\code{planned::DAI} : 528~points et modes caractères,
 changement de registre par ligne), ceux de
 l'Enterprise (\code{planned::ENTERPRISE} : ATTRIBUTE, LPIXEL et
 entrelacé, palettes par bande de lignes), les modes prévus de l'AGA
-(\code{planned::AMIGA\_AGA} : HAM8 et haute résolution 256 couleurs, sprites
-haute résolution), ceux du MSX2+ et du turbo~R (\code{planned::MSX2PLUS},
+(\code{planned::AMIGA\_AGA} : haute résolution 256 couleurs, sprites
+haute résolution ; HAM8 est éditable depuis le 25~novembre 2026), ceux du MSX2+ et du turbo~R (\code{planned::MSX2PLUS},
 \code{planned::MSX\_TURBO\_R} : SCREEN~10 et~11, sprites matériels), ceux
 des autres machines du jalon~5 (\code{planned::VGA} : mode~12h, mode~X ;
 \code{planned::TO9} : bitmap~4 et~16 ; \code{planned::ATARI\_FALCON} :

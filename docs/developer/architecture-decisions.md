@@ -189,6 +189,17 @@ Format court : contexte, décision, conséquences. Les décisions sont réversib
 - **Décision (blitter)** : `amiga_blit_masked` garde l'interface et le format de données d'`amiga_draw_masked` (un blit « cookie-cut » par plan sur les données au format ILBM avec masque), pour que les deux routines soient interchangeables ; le programme d'exemple exporté utilise le blitter et recopie les données en mémoire Chip.
 - **Vérification** : `sprite-verify amiga-sw` exécute chaque mode logiciel avec les deux routines (12 cas) ; voir `docs/hardware/verification.md`.
 
+## ADR-037 — Amiga HAM8 : généralisation du module `ham`
+
+- **Décision** : HAM8 (AGA) réutilise le modèle de l'ADR-036 (couleur directe, ici 8-8-8, et contrainte `HoldAndModify(HamMode::Ham8)`, 64 registres de base). Le module `ham` est paramétré par `HamMode` (bits par composante, bits de donnée) au lieu de dupliquer les fonctions : codes couleur sur 32 bits (`$RGB` en HAM6, `$RRGGBB` en HAM8), règle « une composante modifiée » généralisée — en HAM8 seuls les 6 bits forts sont remplacés, les 2 bits faibles de la composante restent ceux du pixel de gauche, ce qui ajoute une condition d'accessibilité. La position du code de contrôle dans la valeur de pixel (bits 5–4 en HAM6, bits 1–0 en HAM8) est confinée à `HamOp::value`/`from_value`. Les fonctions `frame_row`, `base_codes` et `approximate_frame_row` remplacent quatre copies de la même extraction de ligne (validation, réparation, conversion, encodeur).
+- **Décision** : le fichier `.pal` AGA garde ses 256 registres (les 64 premiers sont les registres de base) : le programme d'exemple charge la palette AGA par banques entières, comme pour `sw-lores256`.
+- **Désaccord documenté** : `ilbmtoppm` (Netpbm) lit le contrôle HAM8 dans les 2 bits **forts** de la valeur, alors que Denise le lit dans les plans 1 et 2 (WinUAE, vérifié dans FS-UAE) ; la cible `amiga-sw` ne relit donc pas le `.iff` HAM8 par ilbmtoppm et le dit dans son rapport.
+
+## ADR-038 — Mode strict : erreurs « nouvelles » par couverture de zone
+
+- **Contexte** : le mode strict refusait un trait dès qu'un diagnostic d'erreur de la frame après le trait n'était pas **égal** à un diagnostic d'avant. Or les diagnostics de ligne ou de bloc portent un compte (pixels Hold-And-Modify inaccessibles, couleurs d'un bloc) dans leur message et leur zone : corriger une partie d'une ligne HAM fautive changeait le diagnostic et le trait était refusé, rendant l'édition impossible.
+- **Décision** : `validate::new_errors(before, after)` ne retient que les erreurs non **couvertes** (`Diagnostic::covered_by` : même code, même localisation hors zone, zone incluse dans une zone déjà signalée). Une retouche à l'intérieur d'une zone déjà en erreur est acceptée, y compris si elle l'aggrave sans en sortir : compromis assumé, la zone restant signalée et réparable.
+
 ## ADR-012 — Chaînes de l'interface
 
 - **Décision provisoire** : les chaînes sont en français, directement dans le code de l'application et des diagnostics. L'extraction vers un catalogue de traduction (par exemple Fluent) est inscrite dans la feuille de route. Les identifiants de code et les codes de diagnostic (`spectrum.attr.colors`…) sont stables et en anglais.

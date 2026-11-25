@@ -494,13 +494,8 @@ impl EditorApp {
                         } else {
                             self.primary
                         };
-                        let mut c = match ink {
-                            Ink::Color(v) => {
-                                let c = Rgba8::from_u32(v);
-                                Color32::from_rgba_unmultiplied(c.r, c.g, c.b, c.a)
-                            }
-                            Ink::Erase => Color32::TRANSPARENT,
-                        };
+                        let slot = usize::from(secondary);
+                        let mut c = picker_start(ink, self.picker_edit[slot]);
                         let a = if alpha {
                             egui::color_picker::Alpha::BlendOrAdditive
                         } else {
@@ -508,12 +503,18 @@ impl EditorApp {
                         };
                         if egui::color_picker::color_edit_button_srgba(ui, &mut c, a).changed() {
                             let [r, g, b, al] = c.to_srgba_unmultiplied();
-                            let q = ctx.quantize(Rgba8::new(r, g, b, if alpha { al } else { 255 }));
+                            let q = Ink::Color(ctx.quantize(Rgba8::new(
+                                r,
+                                g,
+                                b,
+                                if alpha { al } else { 255 },
+                            )));
                             if secondary {
-                                self.secondary = Ink::Color(q)
+                                self.secondary = q
                             } else {
-                                self.primary = Ink::Color(q)
+                                self.primary = q
                             }
+                            self.picker_edit[slot] = Some((q, c));
                         }
                         if ui.small_button("transparent").clicked() {
                             if secondary {
@@ -713,7 +714,7 @@ impl EditorApp {
         let mut edit_entry = None;
         ui.horizontal_wrapped(|ui| {
             for (i, code) in base.iter().enumerate() {
-                let c = sprite_hardware::ham::rgba_of(code.0 as u16);
+                let c = sprite_hardware::ham::rgba_of(ham, code.0);
                 let (rect, resp) = ui.allocate_exact_size(Vec2::splat(26.0), Sense::click());
                 ui.painter()
                     .rect_filled(rect, 0.0, Color32::from_rgb(c.r, c.g, c.b));
@@ -731,7 +732,8 @@ impl EditorApp {
                     ),
                     StrokeKind::Inside,
                 );
-                let resp = resp.on_hover_text(format!("COLOR{i:02} — ${:03X}", code.0));
+                let digits = (ham.component_bits() * 3 / 4) as usize; // 3 en HAM6, 6 en HAM8
+                let resp = resp.on_hover_text(format!("COLOR{i:02} — ${:0digits$X}", code.0));
                 if resp.clicked() {
                     if ui.input(|inp| inp.modifiers.shift) {
                         edit_entry = Some(i);
@@ -771,7 +773,8 @@ impl EditorApp {
             {
                 let mut after = before.clone();
                 if add {
-                    after.entries.push(HwColor(0xFFF));
+                    // Blanc : $FFF en HAM6, $FFFFFF en HAM8.
+                    after.entries.push(HwColor(sprite_hardware::ham::code_of(ham, Rgba8::WHITE)));
                 } else {
                     after.entries.pop();
                 }
@@ -1414,5 +1417,42 @@ impl EditorApp {
         {
             self.doc.cursor.frame = index;
         }
+    }
+}
+
+/// Couleur de départ du sélecteur d'une encre en couleur directe : la valeur
+/// saisie si l'encre est toujours celle qu'elle a produite (`edit`), sinon
+/// la couleur de l'encre ; noir opaque pour l'encre transparente (une
+/// couleur `Color32` transparente est prémultipliée et ferait perdre toute
+/// composante saisie ensuite).
+fn picker_start(ink: Ink, edit: Option<(Ink, Color32)>) -> Color32 {
+    match (ink, edit) {
+        (_, Some((produced, typed))) if produced == ink => typed,
+        (Ink::Color(v), _) => {
+            let c = Rgba8::from_u32(v);
+            Color32::from_rgba_unmultiplied(c.r, c.g, c.b, c.a)
+        }
+        (Ink::Erase, _) => Color32::BLACK,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn picker_keeps_typed_value_until_ink_changes_elsewhere() {
+        // Valeur tapée 128 arrondie à 136 (4 bits) : le sélecteur garde 128.
+        let typed = Color32::from_rgb(128, 0, 0);
+        let produced = Ink::Color(Rgba8::rgb(136, 0, 0).to_u32());
+        assert_eq!(picker_start(produced, Some((produced, typed))), typed);
+        // Encre changée ailleurs (palette, pipette) : on repart de l'encre.
+        let other = Ink::Color(Rgba8::rgb(0, 255, 0).to_u32());
+        assert_eq!(
+            picker_start(other, Some((produced, typed))),
+            Color32::from_rgb(0, 255, 0)
+        );
+        // Encre transparente : noir opaque (pas de couleur prémultipliée).
+        assert_eq!(picker_start(Ink::Erase, None), Color32::BLACK);
     }
 }

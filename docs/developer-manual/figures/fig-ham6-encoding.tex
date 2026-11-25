@@ -1,6 +1,7 @@
 % Codage HAM6 d'une ligne de sprite, de la couleur du projet aux octets du
-% .bob : sprite_hardware::ham (code_of, op_for, encode_row, HamOp::value) puis
-% sprite_formats::native::amiga_planar (ham6_values, encode_values).
+% .bob : sprite_hardware::ham (frame_row, op_for, encode_row, HamOp::value,
+% toutes appelées avec HamMode::Ham6) puis
+% sprite_formats::native::amiga_planar (ham_values, encode_values).
 % Données : test ham6_reference_vector (native/amiga_planar.rs), registres de
 % base [$000, $F00, $0F0], ligne 16×1 ; pixels 5 à 15 transparents.
 % Octets attendus : 88 00 50 00 08 00 40 00 48 00 08 00 D8 00.
@@ -25,7 +26,7 @@
   \definecolor{ham050}{RGB}{0,85,0}
   \def\X#1{(0.8+1.6*#1)}
   % --- Ligne 1 : couleurs du projet (codes 12 bits) ---------------------------
-  \node[lbl] at (-0.2,0) {couleur voulue du projet\\(\texttt{Rgba8} → \texttt{ham::code\_of})};
+  \node[lbl] at (-0.2,0) {couleur voulue du projet\\(\texttt{Rgba8} → \texttt{ham::code\_of(Ham6, \dots)})};
   \node[px, fill=hamF00, text=white] (c0) at ({\X0},0) {\$F00};
   \node[px, fill=hamF0A, text=white] (c1) at ({\X1},0) {\$F0A};
   \node[px, fill=white, dashed] (c2) at ({\X2},0) {\tiny transparent};
@@ -40,14 +41,14 @@
   \node[note] at ({\X2-0.3},-0.85) {prev ← inconnu};
   \node[note] at ({\X3-0.3},-0.85) {début de segment : registre exigé};
   \node[note] at ({\X4-0.3},-0.85) {seul le vert change};
-  \node[lbl] at (-0.2,-1.7) {\texttt{ham::encode\_row}\\(\texttt{op\_for(prev, cible, base)})};
+  \node[lbl] at (-0.2,-1.7) {\texttt{ham::encode\_row(Ham6, \dots)}\\(\texttt{op\_for(Ham6, prev, cible, base)})};
   \node[op] (o0) at ({\X0},-1.7) {Base(1)};
   \node[op] (o1) at ({\X1},-1.7) {Blue(0xA)};
   \node[op, fill=white] (o2) at ({\X2},-1.7) {None};
   \node[op] (o3) at ({\X3},-1.7) {Base(2)};
   \node[op] (o4) at ({\X4},-1.7) {Green(5)};
   % --- Ligne 3 : valeurs de 6 bits ------------------------------------------------
-  \node[lbl] at (-0.2,-3.0) {\texttt{HamOp::value()}\\valeur \texttt{cc nnnn}};
+  \node[lbl] at (-0.2,-3.0) {\texttt{HamOp::value(Ham6)}\\valeur \texttt{cc nnnn}};
   \node[val] (v0) at ({\X0},-3.0) {01\\00 0001};
   \node[val] (v1) at ({\X1},-3.0) {1A\\01 1010};
   \node[val, fill=white] (v2) at ({\X2},-3.0) {—\\(\texttt{None})};
@@ -84,5 +85,5 @@
   \node[draw, rounded corners=2pt, fill=codebg, font=\scriptsize\ttfamily, anchor=west]
     at (0.15,-8.6) {88 00\enspace 50 00\enspace 08 00\enspace 40 00\enspace 48 00\enspace 08 00\enspace D8 00};
   \node[font=\scriptsize, anchor=west, align=left] at (7.0,-8.6)
-    {\texttt{decode\_frame} puis \texttt{decode\_ham6} :\\retour aux codes \$F00, \$F0A, —, \$0F0, \$050};
+    {\texttt{decode\_frame} puis \texttt{decode\_ham(Ham6, \dots)} :\\retour aux codes \$F00, \$F0A, —, \$0F0, \$050};
 \end{tikzpicture}
