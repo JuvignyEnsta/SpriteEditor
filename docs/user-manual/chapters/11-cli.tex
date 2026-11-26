@@ -152,6 +152,9 @@ Atari Falcon 030 [atari-falcon] — export natif testé
     sw-tc            Logiciel, 320×240, couleur vraie 16 bits (RGB 565)      export natif testé
 Apple //e [apple2e] — export natif testé
     sw-hgr           Logiciel, haute résolution (140×192 points logiques, 6 couleurs) export natif testé
+    sw-lgr           Logiciel, basse résolution (40×48, 16 couleurs)         export natif testé
+    sw-dlgr          Logiciel, double basse résolution (80×48, 16 couleurs)  export natif testé
+    sw-dhgr          Logiciel, double haute résolution (140×192, 16 couleurs) export natif testé
 Apple IIGS [apple2gs] — export natif testé
     sw-shr320        Logiciel, super haute résolution 320×200 (16 couleurs parmi 4096) export natif testé
 \end{lstlisting}
@@ -201,6 +204,8 @@ dai-asm        DAI : routine 8080 d'affichage masqué (sjasmplus --i8080) + prog
 ql-linear      Sinclair QL : sprite logiciel masqué en MODE 4 ou MODE 8     validé par émulateur
 ql-asm         Sinclair QL : routine 68008 d'affichage masqué (vasm) + programme d'exemple validé par émulateur
 a2-hgr         Apple //e : sprite logiciel masqué en haute résolution (6 couleurs) validé par émulateur
+a2-lores       Apple //e : sprite logiciel masqué en basse ou double basse résolution (16 couleurs) validé par émulateur
+a2-dhgr        Apple //e : sprite logiciel masqué en double haute résolution (16 couleurs) validé par émulateur
 a2-asm         Apple //e : routine 6502 d'affichage masqué (vasm) + programme d'exemple validé par émulateur
 gs-shr         Apple IIGS : sprite logiciel masqué en super haute résolution 320×200, palette validé par émulateur
 gs-asm         Apple IIGS : routine 65816 d'affichage masqué (ca65) + programme d'exemple validé par émulateur
@@ -332,14 +337,25 @@ Sinclair QL [sinclair-ql] — export natif testé
     (prévu)          Second écran et clignotement
 \end{lstlisting}
 
-L'Apple~//e et l'Apple IIGS ont chacun leurs deux exporteurs
-(sections~\ref{sec:sauv-a2} et~\ref{sec:sauv-iigs}). Sortie réelle :
+Chaque mode de l'Apple~//e a deux exporteurs natifs, dont \id{a2-asm}
+commun aux quatre modes, et l'Apple IIGS a les siens
+(sections~\ref{sec:sauv-a2}, \ref{sec:sauv-a2-lores},
+\ref{sec:sauv-a2-dhgr} et~\ref{sec:sauv-iigs}). Sortie réelle :
 \begin{lstlisting}
 $ sprite-cli new --machine apple2e --mode sw-hgr --name balle a2.rsprite
 projet créé : a2.rsprite
 $ sprite-cli exporters a2.rsprite
 png-atlas      Planche PNG + métadonnées TXT/JSON                           générique
 a2-hgr         Apple //e : sprite logiciel masqué en haute résolution (6 couleurs) validé par émulateur
+a2-asm         Apple //e : routine 6502 d'affichage masqué (vasm) + programme d'exemple validé par émulateur
+code-c         Code C/C++ : données natives + fonction d'accès (en-tête .h) validé par tests (vecteurs)
+code-rust      Code Rust : données natives + fonction d'accès (module .rs)  validé par tests (vecteurs)
+code-python    Code Python : données natives + fonction d'accès (module .py) validé par tests (vecteurs)
+$ sprite-cli new --machine apple2e --mode sw-dhgr --name balle a2d.rsprite
+projet créé : a2d.rsprite
+$ sprite-cli exporters a2d.rsprite
+png-atlas      Planche PNG + métadonnées TXT/JSON                           générique
+a2-dhgr        Apple //e : sprite logiciel masqué en double haute résolution (16 couleurs) validé par émulateur
 a2-asm         Apple //e : routine 6502 d'affichage masqué (vasm) + programme d'exemple validé par émulateur
 code-c         Code C/C++ : données natives + fonction d'accès (en-tête .h) validé par tests (vecteurs)
 code-rust      Code Rust : données natives + fonction d'accès (module .rs)  validé par tests (vecteurs)
@@ -354,15 +370,15 @@ code-c         Code C/C++ : données natives + fonction d'accès (en-tête .h) v
 code-rust      Code Rust : données natives + fonction d'accès (module .rs)  validé par tests (vecteurs)
 code-python    Code Python : données natives + fonction d'accès (module .py) validé par tests (vecteurs)
 \end{lstlisting}
-Les projets créés ont la taille par défaut du mode : 14×16 points
-logiques pour l'Apple~//e (largeur multiple de 7), 16×16 pour le IIGS.
-\lstinline{sprite-cli profiles --all} ajoute sous les deux machines ce qui
-reste prévu :
+En basse et en double basse résolution (\id{sw-lgr}, \id{sw-dlgr}), la
+liste donne \id{a2-lores} à la place d'\id{a2-dhgr}. Les projets créés
+ont la taille par défaut du mode : 14×16 points logiques pour la haute et
+la double haute résolution de l'Apple~//e (largeur multiple de 7), 6×8
+blocs en basse résolution, 8×8 en double basse, 16×16 pour le IIGS.
+\lstinline{sprite-cli profiles --all} n'ajoute rien sous l'Apple~//e,
+dont les quatre modes sont éditables, et ajoute sous le IIGS ce qui reste
+prévu :
 \begin{lstlisting}
-Apple //e [apple2e] — export natif testé
-    sw-hgr           Logiciel, haute résolution (140×192 points logiques, 6 couleurs) export natif testé
-    (prévu)          Basse résolution et double basse résolution
-    (prévu)          Double haute résolution
 Apple IIGS [apple2gs] — export natif testé
     sw-shr320        Logiciel, super haute résolution 320×200 (16 couleurs parmi 4096) export natif testé
     (prévu)          Super haute résolution 640×200

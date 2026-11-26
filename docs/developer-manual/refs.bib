@@ -596,12 +596,18 @@
   year         = {1985},
   note         = {Génération des couleurs NTSC de la haute résolution (retard d'un demi-point par le bit~7) ; cité par \texttt{verification.md} ([apple2-hgr])}
 }
+@manual{a2e-tn3,
+  author       = {{Apple Computer}},
+  title        = {Apple {IIe} Technical Note \#3 : Double High-Resolution Graphics},
+  year         = {1984},
+  note         = {Double haute résolution : page~1 des mémoires auxiliaire et principale, octet auxiliaire puis principal par colonne, 80STORE, PAGE2, HIRES, AN3 ; cité par \texttt{verification.md} ([apple2-dhgr])}
+}
 @online{a2-mame,
   author  = {{Projet MAME}},
   title   = {{MAME} -- pilotes Apple {II} (\texttt{apple2e.cpp}, \texttt{apple2gs.cpp}, \texttt{apple2video.cpp})},
   url     = {https://github.com/mamedev/mame/tree/master/src/mame/apple},
   urldate = {2026-11-26},
-  note    = {Version 0.264 utilisée par \texttt{sprite-verify apple2} (pilote \texttt{apple2e}) et \texttt{sprite-verify apple2gs} (pilotes \texttt{apple2gs}, ROM~03, et \texttt{apple2gsr1}, ROM~01) ; code lu le 26~novembre 2026 : \texttt{screen\_update\_GS} (super haute résolution), \texttt{auxram0000\_w} (rangement de la mémoire selon NEWVIDEO), \texttt{hgr\_update}, \texttt{double\_7\_bits}, \texttt{render\_line\_artifact\_color}, \texttt{artifact\_color\_lut} et \texttt{apple2\_palette} (haute résolution)}
+  note    = {Version 0.264 utilisée par \texttt{sprite-verify apple2} (pilote \texttt{apple2e}) et \texttt{sprite-verify apple2gs} (pilotes \texttt{apple2gs}, ROM~03, et \texttt{apple2gsr1}, ROM~01) ; code lu le 26~novembre 2026 : \texttt{screen\_update\_GS} (super haute résolution), \texttt{auxram0000\_w} (rangement de la mémoire selon NEWVIDEO), \texttt{hgr\_update}, \texttt{double\_7\_bits}, \texttt{render\_line\_artifact\_color}, \texttt{artifact\_color\_lut} et \texttt{apple2\_palette} (haute résolution), \texttt{lores\_update}, \texttt{dlores\_update} (basse et double basse résolution) et \texttt{dhgr\_update} (double haute résolution)}
 }
 @online{cc65,
   author  = {{Projet cc65}},

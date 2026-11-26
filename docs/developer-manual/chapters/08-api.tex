@@ -419,6 +419,34 @@ Points d'attention :
       \item côté \crate{sprite-verify} : les modules \code{apple2} et
         \code{apple2gs} (cibles du même nom).
     \end{itemize}
+    Ajouts de la basse, double basse et double haute résolution de
+    l'Apple //e (26~novembre 2026 au soir, ADR-044,
+    section~\ref{sec:api-apple}) :
+    \begin{itemize}
+      \item \code{sprite\_hardware::profiles::apple2} : \code{LORES\_PALETTE},
+        \code{text\_row\_address}, \code{dhgr\_pattern},
+        \code{dhgr\_row\_bytes}, \code{ntsc\_render\_dhgr\_row},
+        \code{NtscPreview} (énumération nouvelle, variantes \code{Hgr} et
+        \code{Dhgr}) et \code{ntsc\_preview} ; \code{MODES} passe de un à
+        quatre éléments ; \code{profiles::planned::APPLE2} est
+        \textbf{supprimée} (rupture pour un code qui la lisait) ;
+      \item \code{sprite\_formats::native::apple2} : \code{encode\_lores},
+        \code{decode\_lores}, \code{rotr4}, \code{encode\_dhgr},
+        \code{decode\_dhgr} ;
+      \item \code{sprite\_formats::asm} : \code{a2\_lores\_routine},
+        \code{A2LoresExample} (méthode \code{frame\_len}),
+        \code{a2\_lores\_example}, \code{a2\_dhgr\_routine},
+        \code{A2DhgrExample} (méthode \code{frame\_len}),
+        \code{a2\_dhgr\_example} ;
+      \item \code{sprite\_formats::export} : \code{A2Lores},
+        \code{A2Dhgr} ; le registre compte désormais 53~exporteurs
+        (sortie de \code{sprite-cli exporters} du 26~novembre 2026 au
+        soir), dont les trois générateurs de code ;
+      \item côté \crate{sprite-render} et \crate{sprite-app}, aucun
+        élément public nouveau : l'aperçu NTSC passe par
+        \code{ntsc\_preview} au lieu de la contrainte
+        \code{AppleHgrGroups}.
+    \end{itemize}
     L'extrait du listing~\ref{lst:scene-api} (chapitre~\ref{chap:modele})
     montre la création, la validation et le rendu d'une scène.
 \end{itemize}
@@ -1145,9 +1173,11 @@ fonctions privées (\code{find\_sqlux}, \code{fill}, \code{test\_project},
 \label{sec:api-apple}
 
 L'Apple IIGS et l'Apple //e, ajoutés le 26~novembre 2026 à la demande de
-l'utilisateur (ADR-042 et ADR-043), exposent chacun trois briques
+l'utilisateur (ADR-042 et ADR-043, puis ADR-044 pour les trois modes à
+16~couleurs du //e), exposent chacun trois briques
 (sections~\ref{sec:mat-iigs}, \ref{sec:exp-iigs}, \ref{sec:asm-iigs},
-puis \ref{sec:mat-a2}, \ref{sec:exp-a2} et~\ref{sec:asm-a2}) :
+puis \ref{sec:mat-a2}, \ref{sec:exp-a2} à~\ref{sec:exp-a2-dhgr} et
+\ref{sec:asm-a2} à~\ref{sec:asm-a2-dhgr}) :
 
 \begin{itemize}
   \item \code{sprite\_hardware::profiles::apple2gs} : \code{MODES:
@@ -1160,8 +1190,17 @@ puis \ref{sec:mat-a2}, \ref{sec:exp-a2} et~\ref{sec:asm-a2}) :
     (groupe = bit~7, point impair ; \code{None} pour le noir et le blanc),
     \code{hgr\_byte\_of(x: u32, odd: bool) -> u32} (octet du point allumé,
     relatif au début de la ligne du sprite) et \code{hgr\_line\_address(y:
-    u32) -> u32} (adresse de la ligne~$y$ de la page~1) ;
-    \code{profiles::planned::APPLE2} ; dans \code{model},
+    u32) -> u32} (adresse de la ligne~$y$ de la page~1) ; pour l'aperçu
+    NTSC, \code{NTSC\_PALETTE}, \code{ntsc\_render\_row(bytes: \&[u8]) ->
+    Vec<u8>} et \code{hgr\_row\_bytes(colours: \&[Option<u32>]) ->
+    Vec<u8>} ; depuis ADR-044, \code{LORES\_PALETTE: \&[PaletteColor]}
+    (16~couleurs), \code{text\_row\_address(r: u32) -> u32} (rangée de
+    texte~$r$ de la page texte~1), \code{dhgr\_pattern(c: u32) -> u32},
+    \code{dhgr\_row\_bytes(colours: \&[Option<u32>]) -> (Vec<u8>,
+    Vec<u8>)}, \code{ntsc\_render\_dhgr\_row(aux: \&[u8], main:
+    \&[u8]) -> Vec<u8>}, \code{NtscPreview} et \code{ntsc\_preview(mode\_id:
+    \&str) -> Option<NtscPreview>} ; \code{MODES} = \code{sw-hgr},
+    \code{sw-lgr}, \code{sw-dlgr}, \code{sw-dhgr} ; dans \code{model},
     \code{Constraint::AppleHgrGroups} ; dans \code{validate},
     \code{BlockProblem::HgrGroups \{byte: u32\}} ;
   \item \code{sprite\_formats::native::apple2gs} : \code{encode\_frame(frame:
@@ -1173,13 +1212,24 @@ puis \ref{sec:mat-a2}, \ref{sec:exp-a2} et~\ref{sec:asm-a2}) :
     \&Frame, codes: \&[HwColor], t: Transparency) -> Result<Vec<u8>,
     FormatError>} et \code{decode\_frame(bytes: \&[u8], width: u32, height:
     u32) -> Result<Vec<Option<u32>{}>, FormatError>} (codes de couleur) ;
+    \code{encode\_lores(frame: \&Frame, double: bool, t: Transparency) ->
+    Result<Vec<u8>, FormatError>}, \code{decode\_lores(bytes: \&[u8],
+    width: u32, height: u32, double: bool) -> Result<Vec<Option<u32>{}>,
+    FormatError>}, \code{rotr4(c: u8) -> u8}, \code{encode\_dhgr(frame:
+    \&Frame, t: Transparency) -> Result<Vec<u8>, FormatError>} et
+    \code{decode\_dhgr(bytes: \&[u8], width: u32, height: u32) ->
+    Result<Vec<Option<u32>{}>, FormatError>} (numéros de couleur) ;
   \item \code{sprite\_formats::asm} : \code{GS\_DRAW\_MASKED: \&str},
     \code{GS\_LD65\_CFG: \&str}, \code{GS\_BIN\_FRAME\_MAX: usize},
     \code{GsExample<'a>}, \code{gs\_example(e: \&GsExample<'\_>) -> String} ;
     \code{a2\_draw\_routine() -> String}, \code{A2\_BIN\_FRAME\_MAX: usize},
     \code{A2Example<'a>}, \code{a2\_example(e: \&A2Example<'\_>) -> String} ;
+    \code{a2\_lores\_routine() -> String}, \code{A2LoresExample<'a>},
+    \code{a2\_lores\_example(e: \&A2LoresExample<'\_>) -> String},
+    \code{a2\_dhgr\_routine() -> String}, \code{A2DhgrExample<'a>},
+    \code{a2\_dhgr\_example(e: \&A2DhgrExample<'\_>) -> String} ;
     \code{sprite\_formats::export} : \code{GsShr}, \code{GsAsm},
-    \code{A2Hgr}, \code{A2Asm}.
+    \code{A2Hgr}, \code{A2Lores}, \code{A2Dhgr}, \code{A2Asm}.
 \end{itemize}
 
 L'extrait suivant a été compilé et exécuté sans \code{cargo}, le
@@ -1335,6 +1385,140 @@ renvoie le bleu du point~3 au violet, couleur la plus proche du groupe
 majoritaire. \code{status\_for("apple2gs", "sw-shr320")} et
 \code{status\_for("apple2e", "sw-hgr")} valent \code{EmulatorVerified}
 pour les quatre exporteurs.
+
+Les trois modes à 16~couleurs de l'Apple //e (ADR-044) ont leur propre
+extrait, compilé et exécuté le 26~novembre 2026 au soir de la même façon
+(\code{rustc} 1.93.0, édition 2024, contre les bibliothèques de
+\fichier{target/debug/deps} produites par le \code{cargo test
+-{}-workspace} du même jour, plus récentes que toutes les sources
+modifiées), toutes les assertions passant ; \code{clippy-driver -D
+warnings} et \code{rustfmt -{}-check} (édition 2024) sans remarque. Il
+reprend les vecteurs de \code{lores\_reference\_vectors} et de
+\code{dhgr\_reference\_vectors}, le motif des couleurs, le rendu NTSC d'un
+aplat et les programmes d'exemple.
+
+\begin{lstlisting}[language=Rust,caption={[Apple //e : basse et double
+  résolutions]Basse, double basse et double haute résolution de l'Apple
+  //e : profils, aperçu NTSC, données \code{a2-lores} et \code{a2-dhgr},
+  routines et programmes d'exemple (extrait vérifié par compilation et
+  exécution hors dépôt).},label={lst:apple-lores-api}]
+use sprite_core::{Frame, Ink, Point, Size, Transparency};
+use sprite_formats::asm::{
+    A2DhgrExample, A2LoresExample, a2_dhgr_example, a2_dhgr_routine, a2_lores_example,
+    a2_lores_routine,
+};
+use sprite_formats::find_exporter;
+use sprite_formats::native::apple2::{decode_dhgr, decode_lores, encode_dhgr, encode_lores, rotr4};
+use sprite_hardware::find_mode;
+use sprite_hardware::profiles::apple2::{
+    LORES_PALETTE, NtscPreview, dhgr_pattern, dhgr_row_bytes, ntsc_preview, ntsc_render_dhgr_row,
+    text_row_address,
+};
+
+/// Frame `w`×`h` remplie ligne par ligne : `None` = transparent.
+fn frame(w: u32, h: u32, values: &[Option<u32>]) -> Frame {
+    let mut f = Frame::new(Size::new(w, h), 0).expect("taille valide");
+    f.ensure_mask();
+    for (i, v) in values.iter().enumerate() {
+        let p = Point::new((i as u32 % w) as i32, (i as u32 / w) as i32);
+        f.paint(p, v.map_or(Ink::Erase, Ink::Color), Transparency::Mask);
+    }
+    f
+}
+
+fn main() {
+    let t = Transparency::Mask;
+    // Profils : quatre modes, palette de 16 couleurs, aperçu NTSC.
+    let (_, lgr) = find_mode("apple2e", "sw-lgr").expect("LGR");
+    let (_, dhgr) = find_mode("apple2e", "sw-dhgr").expect("DHGR");
+    assert_eq!(lgr.screen, Some(Size::new(40, 48)));
+    assert_eq!(dhgr.screen, Some(Size::new(140, 192)));
+    assert!(lgr.constraints.is_empty() && dhgr.constraints.is_empty());
+    assert_eq!(
+        (LORES_PALETTE.len(), LORES_PALETTE[1].name),
+        (16, "rouge foncé")
+    );
+    assert_eq!(ntsc_preview("sw-hgr"), Some(NtscPreview::Hgr));
+    assert_eq!(ntsc_preview("sw-dhgr"), Some(NtscPreview::Dhgr));
+    assert_eq!(ntsc_preview("sw-dlgr"), None);
+    assert_eq!(
+        (
+            text_row_address(1),
+            text_row_address(8),
+            text_row_address(23)
+        ),
+        (0x480, 0x428, 0x7D0)
+    );
+
+    // Basse et double basse résolution : vecteurs de référence.
+    let v = [Some(1), Some(15), Some(9), None];
+    let f = frame(2, 2, &v);
+    let lo = encode_lores(&f, false, t).expect("LGR");
+    assert_eq!(lo, [0x00, 0xF0, 0x91, 0x0F]);
+    let dlo = encode_lores(&f, true, t).expect("DLGR");
+    assert_eq!(dlo, [0x00, 0xC8, 0xF0, 0x0F]);
+    assert_eq!(decode_lores(&dlo, 2, 2, true).expect("longueur"), v);
+    assert_eq!((rotr4(1), rotr4(9)), (8, 0xC));
+    assert!(encode_lores(&frame(3, 2, &[]), true, t).is_err()); // largeur impaire
+
+    // Double haute résolution : motifs, octets, rendu NTSC.
+    assert_eq!((dhgr_pattern(1), dhgr_pattern(6)), (8, 3));
+    let v = [Some(1), Some(15), None, Some(0), Some(2), Some(6), None];
+    let bytes = encode_dhgr(&frame(7, 1, &v), t).expect("conforme");
+    assert_eq!(bytes, [0x80, 0x80, 0x78, 0x44, 0x9E, 0xF8, 0x01, 0x01]);
+    assert_eq!(decode_dhgr(&bytes, 7, 1).expect("longueur"), v);
+    let (aux, main) = dhgr_row_bytes(&[Some(13); 140]);
+    let cols = ntsc_render_dhgr_row(&aux, &main);
+    assert_eq!(cols.len(), 560);
+    assert!(cols[40..520].iter().all(|&i| i == 13)); // aplat jaune
+
+    // Routines et programmes d'exemple.
+    assert!(a2_lores_routine().contains("sta $C055"));
+    assert!(a2_dhgr_routine().contains("a2d_hi:"));
+    let e = A2LoresExample {
+        data: "sprite.a2l",
+        double: true,
+        fill: (0x00, 0x00),
+        width_bytes: 1,
+        rows: 1,
+        positions: &[(10, 10)],
+    };
+    assert_eq!(e.frame_len(), 4);
+    assert!(a2_lores_example(&e).contains("incbin \"sprite.a2l\",0,4"));
+    let e = A2DhgrExample {
+        data: "sprite.a2d",
+        fill: (0x00, 0x00),
+        columns: 2,
+        height: 1,
+        positions: &[(80, 10)],
+    };
+    assert_eq!(e.frame_len(), 8);
+    assert!(a2_dhgr_example(&e).contains("lda $C057"));
+    for (id, mode) in [
+        ("a2-lores", "sw-dlgr"),
+        ("a2-dhgr", "sw-dhgr"),
+        ("a2-asm", "sw-lgr"),
+    ] {
+        let x = find_exporter(id).expect("exporteur enregistré");
+        assert!(x.supports("apple2e", mode), "{id}");
+    }
+    assert!(
+        !find_exporter("a2-lores")
+            .expect("a2-lores")
+            .supports("apple2e", "sw-hgr")
+    );
+}
+\end{lstlisting}
+
+\noindent L'aplat de la couleur~13 (jaune) rendu par
+\code{ntsc\_render\_dhgr\_row} a la couleur~13 sur les colonnes 40
+à~519 : c'est, pour une couleur, ce que le test
+\code{dhgr\_patterns\_give\_their\_colour} vérifie pour les seize. Les
+deux plans DLGR du vecteur 2×2 (\hex{00 C8} puis \hex{F0 0F}) montrent la
+rotation du bloc auxiliaire : $\mathrm{rotr4}(1) = 8$ en haut,
+$\mathrm{rotr4}(9) = \hex{C}$ en bas, et \code{decode\_lores} rend les
+couleurs affichées. \code{a2-lores} n'accepte pas \code{sw-hgr} :
+\code{a2-asm} est le seul exporteur commun aux quatre modes.
 
 Côté \crate{sprite-verify}, binaire et non bibliothèque, les modules
 \code{apple2} et \code{apple2gs} exportent chacun \code{run() ->
@@ -1712,7 +1896,9 @@ du DAI (listing~\ref{lst:dai-api}), vérifiés en outre par \code{cargo fmt
 compilé et exécuté le 26~novembre 2026 par \code{rustc}, puis contrôlé
 par \code{clippy-driver} et \code{rustfmt}, sans \code{cargo}
 (section~\ref{sec:api-ql}) ; de même pour l'extrait de l'Apple IIGS et de l'Apple //e
-(listing~\ref{lst:apple-api}), le même jour (section~\ref{sec:api-apple}) ; l'extrait de l'Enterprise a été réécrit le 25~novembre 2026
+(listing~\ref{lst:apple-api}), le même jour (section~\ref{sec:api-apple}),
+et pour celui des modes à 16~couleurs de l'Apple //e
+(listing~\ref{lst:apple-lores-api}), le soir même ; l'extrait de l'Enterprise a été réécrit le 25~novembre 2026
 pour la nouvelle API (\code{EpExample::layout}) et revérifié par
 \code{rustc}, \code{clippy-driver} et \code{rustfmt}, sans \code{cargo}
 (section~\ref{sec:api-enterprise}). Les octets complets

@@ -5,7 +5,8 @@
 % amiga_sw,vga,enterprise,dai,ql,apple2gs,apple2}.rs ; générateurs de crates/sprite-formats/src/asm.rs.
 % Vingt-cinq cibles dans main.rs (ql, apple2gs et apple2 : Sinclair QL,
 % Apple IIGS et Apple //e, ajoutés hors cahier le 26 novembre 2026, trois
-% dernières lignes) ; le Falcon (cible atari), les MODE 1 à 3 du
+% dernières lignes ; la cible apple2 couvre sw-hgr, sw-lgr, sw-dlgr et
+% sw-dhgr depuis ADR-044) ; le Falcon (cible atari), les MODE 1 à 3 du
 % SAM (cible sam) et le TO9 (cible thomson) n'ont pas de cible propre ; la
 % cible turbor est prête mais n'a jamais été exécutée.
 \begin{tikzpicture}[
@@ -54,7 +55,7 @@
     vga/vga/{\texttt{vga\_example\_com}\\(+ \texttt{vga\_draw\_masked})}/{vasm x86\\\texttt{.COM}}/{DOSBox 0.74-3\\\texttt{svga\_s3}}/x11/{fenêtre X11\\320×200 (1:1)}/{320×200 pixels\\RVB (± 4)},
     ql/ql/{\texttt{ql\_example}\\(+ \texttt{ql\_draw\_masked})}/{vasm \texttt{-m68008}\\\texttt{-Fbin}, MDV1}/{sQLux v1.1.2, Minerva\\\texttt{-{}-boot\_cmd}}/x11/{fenêtre X11\\512×256 (1:1)}/{512/256 × 256\\couleurs exactes},
     apple2gs/apple2gs/{\texttt{gs\_example}\\(+ \texttt{gs\_draw\_masked})}/{ca65 + ld65\\binaire, \$00:2000}/{MAME 0.264, apple2gs\\et apple2gsr1}/nat/{Lua : \texttt{PB}, \texttt{PC} ;\\\texttt{snapshot} 704×231}/{320×200, deux ROM\\couleurs exactes},
-    apple2/apple2/{\texttt{a2\_example}\\(+ \texttt{a2\_draw\_masked})}/{vasm 6502\\binaire, \$6000}/{MAME 0.264, apple2e\\slots 4 et 6 vides}/nat/{Lua : \texttt{snapshot}\\560×192}/{560×192 colonnes\\rendu NTSC de MAME}} {
+    apple2/apple2/{\texttt{a2\_example}\\\texttt{a2\_lores\_example}\\\texttt{a2\_dhgr\_example}}/{vasm 6502\\binaire, \$6000}/{MAME 0.264, apple2e\\slots 4 et 6 vides}/nat/{Lua : \texttt{snapshot}\\560×192, 4 modes}/{HGR, DHGR : rendu\\NTSC de MAME ;\\LGR, DLGR : blocs}} {
     \pgfmathsetmacro{\y}{-\k*1.2}
     \node[tgt] (t\vR) at ({\colx[0]},\y) {\vT};
     \node[gen] (g\vR) at ({\colx[1]},\y) {\vG};

@@ -350,9 +350,11 @@ d'une seule entrée d'historique.
     compose le fond (\code{Background::Transparent}, \code{Solid} ou
     \code{Checker}, damier gris par défaut \code{Background::CHECKER} de
     cases de 4 pixels), les images fantômes de la table lumineuse puis la frame
-    courante ; avec \code{options.ntsc} et un mode à contrainte
-    \code{AppleHgrGroups}, l'image est rendue en aperçu NTSC, 4 fois plus
-    large (section~\ref{sec:mat-a2}) ;
+    courante ; avec \code{options.ntsc} et un mode pour lequel
+    \code{profiles::apple2::ntsc\_preview(mode.id)} renvoie une variante
+    (\code{NtscPreview::Hgr} pour \code{apple2e/sw-hgr},
+    \code{NtscPreview::Dhgr} pour \code{sw-dhgr}), l'image est rendue en
+    aperçu NTSC, 4 fois plus large (section~\ref{sec:mat-a2}) ;
   \item \code{Image::scaled(sx, sy)} agrandit au plus proche voisin (utilisable
     pour appliquer un ratio de pixel) ;
   \item \code{render\_scene(project, mode, scene, background)} (jalon~2) part de

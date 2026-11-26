@@ -56,6 +56,9 @@ tableau~\ref{tab:support} :
     mots de 16~bits de 8 ou 4~points du Sinclair QL, dont les bits verts
     et rouges sont rangés dans deux octets différents, octets de 7~points
     de l'Apple~//e dont la couleur naît du signal vidéo et du bit~7,
+    blocs de 16 couleurs de sa basse résolution, deux par octet, points
+    logiques de 4~points de sa double haute résolution, partagés entre
+    mémoire auxiliaire et principale,
     octets de 2~points de la super haute résolution de l'Apple IIGS. La transparence
     n'existe pas en matériel : elle est obtenue par un \textbf{masque}
     appliqué par la routine d'affichage.
@@ -70,7 +73,8 @@ Il ne faut pas confondre :
 \begin{itemize}
   \item la \textbf{palette physique} : toutes les couleurs que la machine sait
     produire (6 en haute résolution de l'Apple~//e, 8 sur TO7 et sur Sinclair QL, 16 sur Spectrum, C64, MSX1, TI-99/4A, MO5,
-    TO7/70 et DAI, 27 sur CPC, 128 sur SAM Coupé, 256 fixes en mode 13 de
+    TO7/70, DAI et en basse, double basse et double haute résolution de
+    l'Apple~//e, 27 sur CPC, 128 sur SAM Coupé, 256 fixes en mode 13 de
     l'Archimedes et en SCREEN~8 du MSX2 (couleur directe 3-3-2), 256 sur
     l'Enterprise (3~bits de rouge et de vert, 2 de bleu, dans tous ses modes),
     512 sur MSX2 (sprites et SCREEN~5 à~7), Atari ST et Spectrum Next, 4096 sur CPC
@@ -95,8 +99,8 @@ Il ne faut pas confondre :
     16 ou 4 sur le DAI, avec au plus 2 couleurs par champ de 8 points en
     16 couleurs ; 4 en MODE~4 et 8 en MODE~8 du Sinclair QL ; 6 en
     haute résolution de l'Apple~//e, avec un seul groupe de couleurs par
-    octet de 7~points de l'écran ; 16 en super haute résolution de l'Apple
-    IIGS).
+    octet de 7~points de l'écran, 16 dans ses trois autres modes ; 16 en
+    super haute résolution de l'Apple IIGS).
 \end{itemize}
 
 Selon le mode, la palette logique obéit à l'une de quatre règles, affichée dans
@@ -113,8 +117,8 @@ la section \ui{Couleurs} :
   \item[imposée par le matériel] (Spectrum, MO5, TO7/70, TO7, Archimedes
     en mode 13, DAI en 16 couleurs, Sinclair QL en MODE~4 et MODE~8,
     Apple~//e) : les
-    16 entrées (8 sur TO7 et en MODE~8 du QL, 4 en MODE~4 du QL, 6 sur
-    l'Apple~//e, 256 sur
+    16 entrées (8 sur TO7 et en MODE~8 du QL, 4 en MODE~4 du QL, 6 en
+    haute résolution de l'Apple~//e, 256 sur
     l'Archimedes) sont fixes et non modifiables ;
   \item[registres matériels] (C64, MSX1, TI-99/4A, sprites du CPC Plus,
     Amiga) : chaque
@@ -278,7 +282,10 @@ sprites CPC Plus non agrandis (×1), SCREEN~6 et~7 du MSX2 (512×212), la moyenn
 de l'Enterprise (640×256) et le MODE~4 du Sinclair QL (512×256 ; ceux du
 MODE~8, 256×256, sont carrés). Les 140 points logiques de la haute
 résolution de l'Apple~//e sont \textbf{2:1} (chacun couvre deux points de
-l'écran) ; ceux de la super haute résolution 320×200 de l'Apple IIGS sont
+l'écran), comme ceux de sa double haute résolution (quatre points d'un
+écran de 560) ; ses blocs de basse résolution sont \textbf{8:5} et ceux de
+la double basse résolution \textbf{4:5} (ratios approchés) ; ceux de la
+super haute résolution 320×200 de l'Apple IIGS sont
 affichés carrés (ratio approché). Les modes PIXEL 256 couleurs et LPIXEL
 16 couleurs de l'Enterprise (80×256) ont des pixels \textbf{4:1}, quatre
 fois plus larges que hauts, et le mode LPIXEL 256 couleurs (40×256) des
@@ -312,7 +319,10 @@ pour l'Enterprise, 8×8, 4×8 et 2×8 (octets des modes PIXEL et LPIXEL 2, 4
 et 16 couleurs), 8×8 en 256 couleurs et 8×1 en mode ATTRIBUTE (cellules) ; pour le DAI, 8×4 dans tous les modes (largeur
 d'un champ de 8 points) ; pour le Sinclair QL, 8×8 en MODE~4 et 4×8 en
 MODE~8 (largeur d'un mot de 16~bits) ; pour l'Apple~//e, 7×8 (deux octets
-de la haute résolution) et, pour l'Apple IIGS, 2×8 (un octet de 2~points).
+de la haute résolution, deux colonnes de la double haute résolution),
+1×2 en basse résolution et 2×2 en double basse résolution (un octet de
+deux blocs superposés, une colonne) et, pour l'Apple IIGS, 2×8 (un octet
+de 2~points).
 
 \section{Organisations particulières de la mémoire vidéo}
 \label{sec:memoire-video}
@@ -1296,6 +1306,98 @@ s'affichent dans la couleur montrée par l'éditeur. Dessinez donc en
     données) du format \id{a2-hgr} sont des valeurs réelles, tirées des
     tests du logiciel.}
   \label{fig:a2-hgr}
+\end{figure}
+
+\subsection{Basse, double basse et double haute résolution de l'Apple~//e}
+\label{sec:a2-lores}
+
+L'Apple~//e a trois autres modes graphiques, tous en \textbf{16 couleurs
+fixes} (tableau~\ref{tab:apple2e-palette16}) et sans contrainte locale de
+couleur \cite{a2e-techref,sather-iie,apple2-mame}.
+
+\paragraph{Basse résolution (\id{apple2e/sw-lgr}).} Elle réutilise la
+\textbf{page texte~1} (\texttt{\$0400}--\texttt{\$07FF}) : 24 rangées de
+40 octets, dans un ordre entrelacé (la rangée $r$ commence en
+$\texttt{\$0400} + (r \bmod 8) \times \texttt{\$80} + \lfloor r/8 \rfloor
+\times 40$). Au lieu d'un caractère, chaque octet affiche \textbf{deux
+blocs superposés} : le quartet de poids faible est le bloc du haut, le
+quartet de poids fort celui du bas, chacun étant le numéro (0 à 15) de sa
+couleur. L'écran fait donc \textbf{40×48 blocs}, chacun large de 7 points
+de l'écran et haut de 4 lignes (rapport 8:5, approché dans l'éditeur).
+Chaque bloc a ses propres bits : il n'y a aucune règle de couleur, mais un
+sprite se place à la \textbf{rangée} près verticalement (2 blocs), puisque
+l'octet porte toujours une paire de blocs.
+
+\paragraph{Double basse résolution (\id{apple2e/sw-dlgr}).} Avec la carte
+\textbf{80 colonnes étendue} (64~Ko de mémoire \emph{auxiliaire}) et
+l'affichage 80 colonnes, chaque colonne de la page texte affiche
+\textbf{deux} octets : celui de la mémoire auxiliaire (à gauche) puis
+celui de la mémoire principale, d'où \textbf{80×48 blocs} deux fois plus
+étroits (rapport 4:5). Le quartet stocké dans la mémoire auxiliaire est la
+couleur \textbf{tournée d'un bit vers la droite} (le bloc rouge foncé,
+couleur~1, s'écrit~8), ce que le circuit vidéo défait à l'affichage ;
+l'éditeur fait cette rotation à l'export, vous dessinez toujours avec les
+numéros de couleur. Un sprite a une largeur \textbf{paire} et se place à la
+colonne près (2 blocs) (figure~\ref{fig:a2-lores}).
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/a2-lores}}
+  \caption[Blocs et octets de la basse et de la double basse résolution de
+    l'Apple~//e]{Le même sprite de 2×2 blocs en basse résolution (un octet
+    = deux blocs superposés) et en double basse résolution (octet de la
+    mémoire auxiliaire, couleur tournée, puis octet de la mémoire
+    principale), avec les octets des fichiers \id{a2-lores} : valeurs
+    réelles, tirées des tests du logiciel.}
+  \label{fig:a2-lores}
+\end{figure}
+
+\paragraph{Double haute résolution (\id{apple2e/sw-dhgr}).} Avec la même
+carte, la haute résolution double aussi : chaque colonne d'octets affiche
+7 points de la mémoire auxiliaire puis 7 points de la mémoire principale
+(page~1 en \texttt{\$2000}--\texttt{\$3FFF} des deux mémoires, mêmes
+adresses de ligne qu'en haute résolution), soit \textbf{560 points} par
+ligne ; le bit~7 de chaque octet est ignoré. Comme en haute résolution,
+la couleur naît du signal NTSC : \textbf{4 points consécutifs} alignés
+forment un \textbf{point logique} dont le motif d'allumage donne l'une des
+16 couleurs. L'éditeur décrit donc l'écran en \textbf{140×192 points
+logiques} de 16 couleurs (figure~\ref{fig:a2-dhgr}) :
+\begin{itemize}
+  \item le motif de la couleur $c$ est $c$ tourné d'un bit vers la droite
+    (colonne \enquote{DHGR} du tableau~\ref{tab:apple2e-palette16}) ;
+    le bit~$k$ du motif allume le point $4x + k$ du point logique $x$ ;
+  \item le point de l'écran $d$ tombe dans la colonne $\lfloor d/14
+    \rfloor$, dans l'octet auxiliaire (bits 0 à~6) si $d \bmod 14 < 7$,
+    sinon dans l'octet principal, bit~0 à gauche ;
+  \item 7 points logiques font 28 points de l'écran, soit \textbf{2
+    colonnes} (4 octets) : la largeur d'un sprite est un multiple de
+    7 points logiques et il se place à une colonne \textbf{paire}, faute de
+    quoi les motifs ne tomberaient plus sur la même phase du signal et les
+    couleurs changeraient ;
+  \item il n'y a pas de groupe de couleurs : chaque point logique a ses
+    propres bits.
+\end{itemize}
+Les \textbf{franges} existent comme en haute résolution : une transition
+entre deux couleurs se teinte sur un ou deux points. L'éditeur dessine en
+couleurs idéales et la case \ui{Aperçu NTSC} du panneau \ui{Affichage}
+montre les franges (même calcul que la vérification dans MAME, 4 bandes par
+point logique, une par point de l'écran). Sur le sprite de test de la
+vérification (bandes de 2 points logiques, presque tout en transitions),
+159 des 576 points opaques s'affichent dans la couleur de l'éditeur ; un
+aplat de chaque couleur a exactement sa couleur. Dessinez donc, ici aussi,
+en aplats. La basse et la double basse résolution n'ont \textbf{pas}
+d'aperçu NTSC : MAME les affiche en blocs nets.
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/a2-dhgr}}
+  \caption[Points logiques et octets de la double haute résolution de
+    l'Apple~//e]{Double haute résolution de l'Apple~//e : 7 points logiques
+    de 4 points de l'écran couvrent 2 colonnes, chacune faite d'un octet de
+    la mémoire auxiliaire puis d'un octet de la mémoire principale. Les
+    8 octets du format \id{a2-dhgr} sont des valeurs réelles, tirées des
+    tests du logiciel.}
+  \label{fig:a2-dhgr}
 \end{figure}
 
 \subsection{Super haute résolution de l'Apple IIGS : octets de 2 points, SCB et palettes}

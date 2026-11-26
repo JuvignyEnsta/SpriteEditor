@@ -213,7 +213,10 @@ noir, rouge, vert et blanc en MODE~4, les 8 couleurs de la machine en
 MODE~8 ; l'infobulle donne l'index et le code, \enquote{index 2 --- n° 4
 vert} en MODE~4) et celle de la haute résolution de l'Apple~//e (les
 6 couleurs noir, violet, vert, bleu, orange et blanc, dans cet ordre ;
-\enquote{index 3 --- n° 3 bleu}). Un \kbd{Maj}+clic sur une de ses entrées n'ouvre pas la fenêtre
+\enquote{index 3 --- n° 3 bleu}), comme celle de ses trois autres modes
+(les 16 couleurs de la basse, de la double basse et de la double haute
+résolution, dans l'ordre de leurs numéros, du noir~0 au blanc~15,
+tableau~\ref{tab:apple2e-palette16}). Un \kbd{Maj}+clic sur une de ses entrées n'ouvre pas la fenêtre
 \ui{Couleur de palette} : la barre d'état rappelle que l'entrée n'est pas
 modifiable. Un fichier projet modifié à la main est signalé par le diagnostic
 \id{palette.fixed} (\enquote{la palette de ce mode est imposée par le matériel
@@ -312,14 +315,18 @@ assisté}, il est conservé avec un avertissement
     couleur même sur un sprite entièrement opaque. Activé automatiquement
     pour un projet Spectrum ; il n'apparaît ni dans le projet ni dans les
     exports.
-  \item \textbf{Aperçu NTSC} (section \ui{Affichage}, haute résolution de
-    l'Apple~//e seulement) : la case \ui{Aperçu NTSC (franges du moniteur
+  \item \textbf{Aperçu NTSC} (section \ui{Affichage}, haute et double
+    haute résolution de l'Apple~//e seulement, \id{sw-hgr} et
+    \id{sw-dhgr}) : la case \ui{Aperçu NTSC (franges du moniteur
     couleur)} affiche le sprite tel qu'un moniteur couleur le montrerait,
     avec les franges de couleur aux transitions, calculées par l'algorithme
     de MAME (chaque point logique devient 4 bandes ; les points
     transparents montrent le fond et comptent comme noirs dans le signal).
-    On continue à dessiner normalement, en 6 couleurs ; le projet et les
-    exports ne changent pas (section~\ref{sec:a2-hgr}).
+    On continue à dessiner normalement, dans les couleurs du mode (6 ou
+    16) ; le projet et les exports ne changent pas
+    (sections~\ref{sec:a2-hgr} et~\ref{sec:a2-lores}). La case n'apparaît
+    pas en basse et double basse résolution, que MAME affiche en blocs
+    nets.
 \end{itemize}
 
 \section{Sélection, presse-papiers et déplacement}

@@ -683,8 +683,9 @@ les couleurs idéales : les franges NTSC aux transitions ne sont pas
 représentées, sauf dans l'**aperçu NTSC** de la vue (case du panneau
 Affichage, 2026-11-26), qui rend le sprite par le même algorithme que la
 vérification. Les scènes ne vérifient ni
-l'alignement à 7 points ni les groupes de l'image composée. Restent prévus : basse résolution,
-double basse et double haute résolution.
+l'alignement à 7 points ni les groupes de l'image composée. Basse,
+double basse et double haute résolution : sections [apple2-lores] et
+[apple2-dhgr].
 
 Vérification : `sprite-verify apple2` (MAME 0.264, pilote `apple2e`,
 romset `apple2e.zip` de l'utilisateur, slots 4 et 6 vides pour se passer
@@ -696,6 +697,65 @@ différente** (2026-11-26). Mesure complémentaire : sur le sprite de test
 576 points opaques s'affichent dans la couleur montrée par l'éditeur ; le
 test `profiles::apple2::tests::ntsc_rendering_of_solid_runs` établit que l'intérieur des
 aplats a exactement les couleurs de l'éditeur.
+
+### [apple2-lores] Apple //e — basse et double basse résolution (2026-11-26)
+
+| Point | Valeur retenue | Confiance |
+|---|---|---|
+| Mémoire | page texte 1 `$0400–$07FF`, rangée `r` (0–23) en `$0400 + (r mod 8) × $80 + (r / 8) × 40`, 40 octets | très haute (vérifiée) |
+| Octet | 2 blocs superposés : quartet bas = bloc du haut, quartet haut = bloc du bas ; 40×48 blocs, 16 couleurs (palette de MAME, la même que la double haute résolution) | très haute (vérifiée) |
+| Double basse | 80×48 blocs ; par colonne, octet de la mémoire **auxiliaire** (bloc de gauche) puis principal ; le quartet auxiliaire est la couleur **tournée d'un bit vers la droite** (MAME affiche `rotl4(n, 1)`), le principal est la couleur | très haute (MAME `lores_update` ; vérifiée) |
+| Accès à la mémoire auxiliaire | `80STORE` (`$C001`) puis `PAGE2` (`$C055`) : lectures et écritures de la page texte vont dans la mémoire auxiliaire, le reste (données du sprite) reste principal ; `PAGE1` (`$C054`) pour revenir | très haute (vérifiée) |
+| Commutateurs | LGR : `$C000`, `$C00C`, `$C05F` ; DLGR : `$C00D` 80 colonnes, `$C05E` AN3 coupé ; puis `$C050`, `$C052`, `$C054`, `$C056` | très haute (vérifiée) |
+| Affichage MAME | blocs nets (« Lores artifacts » coupé par défaut) ; un moniteur réel montre des franges, non modélisées | haute (MAME) ; dépend du moniteur |
+
+Sources : *Apple IIe Technical Reference Manual* (Apple, 1985) ;
+*Understanding the Apple IIe* (J. Sather, 1985) ; code de MAME 0.264
+(`apple2video.cpp` : `lores_update`, `dlores_update`), lu le 2026-11-26.
+
+Décision : modes `apple2e/sw-lgr` (40×48 blocs, rapport 8:5) et
+`sw-dlgr` (80×48, rapport 4:5, largeur paire), palette fixe de 16
+couleurs, sans contrainte de couleur ; exporteurs `a2-lores` (par rangée de
+texte : masques puis données, plan auxiliaire d'abord en double ; quartet
+de masque `$F` = bloc conservé, hauteur impaire complétée par des blocs
+transparents) et `a2-asm` (routine `a2_lores_draw`, ADR-044).
+
+Vérification : `sprite-verify apple2` (MAME 0.264, `apple2e`) : sprites 6×6
+(LGR) et 8×6 (DLGR) des 16 couleurs avec blocs transparents, trois
+positions, fond `$5A`/`$3C` ; capture 560×192 comparée aux blocs attendus :
+**0 point différent** dans les deux modes (2026-11-26). Tests :
+`native::apple2::tests::lores_reference_vectors`,
+`export::tests::a2_lores_roundtrip_and_example_assembles`.
+
+### [apple2-dhgr] Apple //e — double haute résolution (2026-11-26)
+
+| Point | Valeur retenue | Confiance |
+|---|---|---|
+| Mémoire | page 1 `$2000–$3FFF` des mémoires auxiliaire et principale, lignes entrelacées comme en haute résolution ; par colonne, octet auxiliaire (points 0–6) puis principal (points 7–13), bit 0 = gauche, bit 7 ignoré | très haute (MAME `dhgr_update` ; vérifiée) |
+| Couleurs | 560 points ; 4 points consécutifs alignés forment un point logique de 16 couleurs ; motif du point logique `x` = couleur tournée d'un bit vers la droite (`rotr4`), bit `k` = point `4x + k` (phase 80 colonnes de MAME) | haute (algorithme de MAME, test `dhgr_patterns_give_their_colour`) ; franges aux transitions |
+| Affichage MAME | même algorithme « pixel-run » que la haute résolution, sur le mot de 14 bits auxiliaire + principal, phase décalée d'un point | haute (vérifiée) |
+| Accès | `80STORE` + `HIRES` + `PAGE2` : la page haute résolution bascule vers la mémoire auxiliaire ; `$C00D` 80 colonnes, `$C05E` AN3 coupé, `$C057` haute résolution | très haute (vérifiée) |
+
+Sources : *Apple IIe Technical Reference Manual* (Apple, 1985) ; note
+technique *Apple IIe #3, Double High-Resolution Graphics* (Apple, 1984) ;
+code de MAME 0.264 (`apple2video.cpp`), lu le 2026-11-26.
+
+Décision : mode `apple2e/sw-dhgr` (140×192 points logiques, palette fixe
+des 16 couleurs, largeur et position multiples de 7 points logiques, soit
+2 colonnes, colonne paire) ; exporteurs `a2-dhgr` (par ligne : masques et
+données auxiliaires, puis principaux ; bit 7 toujours conservé) et `a2-asm`
+(routine `a2_dhgr_draw`, ADR-044). L'éditeur dessine en couleurs idéales ;
+l'**aperçu NTSC** de la vue montre les franges (`ntsc_render_dhgr_row`).
+
+Vérification : `sprite-verify apple2` (MAME 0.264, `apple2e`) : sprite
+14×16 des 16 couleurs avec points transparents, trois positions, fond
+`$D5`/`$2A` ; capture 560×192 comparée au modèle rendu par l'algorithme de
+MAME : **0 colonne différente** (2026-11-26). Mesure complémentaire : 159
+des 576 points opaques s'affichent dans la couleur de l'éditeur (sprite à
+bandes de 2 points, presque tout en transitions). Tests :
+`native::apple2::tests::dhgr_reference_vectors`,
+`profiles::apple2::tests::dhgr_patterns_give_their_colour`,
+`export::tests::a2_dhgr_roundtrip_and_example_assembles`.
 
 ### [oric-hires] Oric-1 / Atmos — sprites logiciels HIRES (jalon 4)
 
@@ -934,6 +994,8 @@ rapport : `target/verify/<cible>/`. Résultats du **2026-11-22** :
 | `ql-linear` + routine 68008 (`ql-asm`), MODE 4 et MODE 8 (2026-11-26) | sQLux (ROM Minerva 1.98) | programme relogeable en `MDV1`, lancé par la commande de démarrage du BASIC (`RESPR`, `LBYTES`, `CALL`) ; superviseur, interruptions masquées, fond, sprite masqué en trois positions ; fenêtre 512×256 capturée dans Xephyr | **0 point différent** dans les deux modes |
 | `gs-shr` + routine 65816 (`gs-asm`), super haute résolution 320×200 (2026-11-26) | MAME 0.264 (`apple2gs` ROM 03, `apple2gsr1` ROM 01) | binaire brut injecté par Lua en `$00:2000` (PB = 0) ; NEWVIDEO avant l'image, SCB à 0, palette 0 de test, sprite en trois positions ; capture 704×231 | **0 point différent** avec les deux ROM |
 | `a2-hgr` + routine 6502 (`a2-asm`), haute résolution (2026-11-26) | MAME 0.264 (`apple2e`, slots 4 et 6 vides) | binaire injecté par Lua en `$6000` ; fond à bit 7 levé, sprite des 6 couleurs en trois positions ; capture 560×192 comparée au modèle rendu par l'algorithme de MAME | **0 colonne différente** |
+| `a2-lores` + routine 6502 (`a2-asm`), basse et double basse résolution (2026-11-26) | MAME 0.264 (`apple2e`, slots 4 et 6 vides) | binaire injecté par Lua en `$6000` ; pages texte principale et auxiliaire remplies, sprite des 16 couleurs en trois positions ; capture 560×192 comparée aux blocs attendus | **0 point différent** (LGR et DLGR) |
+| `a2-dhgr` + routine 6502 (`a2-asm`), double haute résolution (2026-11-26) | MAME 0.264 (`apple2e`, slots 4 et 6 vides) | binaire injecté par Lua en `$6000` ; pages haute résolution des deux mémoires remplies, sprite des 16 couleurs en trois positions ; capture 560×192 comparée au modèle rendu par l'algorithme de MAME | **0 colonne différente** |
 | `thomson-linear` + routine 6809 (`thomson-asm`) | dcmoto 2026.01.14 sous wine (préfixe jetable), dans un serveur **Xephyr** dédié | cartouche MEMO5/MEMO7 (vasm `vasm6809_oldstyle`) : fond des deux banques, palette et mode TO8, sprite masqué en trois positions ; dcmoto piloté **à la souris seulement** (menus Paramètres, Supports amovibles, Démarrage à froid) ; capture de l'écran Xephyr | **0 pixel différent** sur MO5, TO7/70, TO8 attributs, bitmap 4 et bitmap 16, TO9 attributs (jalon 5) ; **TO7 8 couleurs non vérifié** (démarrage par touche du menu) ; TO9 bitmap 4/16 : échec, modes non exposés |
 | `amiga-planar` + `amiga_draw_masked` (`amiga-asm`), modes OCS 320×256 32 et 16 couleurs, 640×256 16 couleurs, AGA 320×256 256 couleurs | FS-UAE 3.0.3 (A500 + Kickstart 1.3 ; A1200 + Kickstart 40.063) | bloc d'amorçage qui lit le programme d'exemple (assemblé avec `-Fbin`) sur la disquette et l'appelle ; fond, deux repères, sprite 48×20 en trois positions (deux qui se chevauchent, décalages variés) ; haute résolution capturée à l'échelle 2 × 4 ; `.iff` relu par `ilbmtoppm` | **0 pixel différent** dans les quatre modes |
 | `amiga-planar` + `amiga_draw_masked` **et** `amiga_blit_masked` (`amiga-asm`), modes OCS EHB et HAM6 en plus des quatre précédents (2026-11-24) | FS-UAE 3.0.3 (A500 + Kickstart 1.3 ; A1200 + Kickstart 40.063) | même programme, dessin au 68000 ou au blitter (données recopiées en mémoire Chip) ; EHB : 64 couleurs de test toutes distinctes, sprite sur les index 0–61 ; HAM6 : sprite en couleur directe (registres de base après chaque pixel transparent, puis rouge, vert, bleu modifiés), fond et repères en registres de base ; comparaison RVB ± 4 ; `.bob` décodé (opérations HAM6 comprises) ; `.iff` relu par `ilbmtoppm` (HAM : comparaison des quartets forts, car `ilbmtoppm` ne remplace que les 4 bits forts de la composante 8 bits) | **0 pixel différent** dans les six modes avec les deux routines (voir le rapport `target/verify/amiga-sw/`) |

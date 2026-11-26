@@ -99,7 +99,14 @@ section~\ref{sec:sprite-verify}) :
   \item \code{a2-hgr}, \code{a2-asm} (26~novembre 2026, Apple //e ajouté
     hors cahier) : MAME 0.264, pilote \code{apple2e}, haute résolution,
     capture comparée au rendu de la mémoire attendue par l'algorithme de
-    MAME (sections~\ref{sec:exp-a2} et~\ref{sec:asm-a2}).
+    MAME (sections~\ref{sec:exp-a2} et~\ref{sec:asm-a2}) ;
+  \item \code{a2-lores}, \code{a2-dhgr} et \code{a2-asm} dans les modes
+    \code{sw-lgr}, \code{sw-dlgr} et \code{sw-dhgr} (26~novembre 2026,
+    ADR-044) : même installation, capture comparée aux blocs attendus
+    (basse et double basse résolution) ou au rendu par l'algorithme de MAME
+    des mémoires auxiliaire et principale attendues (double haute
+    résolution) (sections~\ref{sec:exp-a2-lores}, \ref{sec:exp-a2-dhgr},
+    \ref{sec:asm-a2-lores} et~\ref{sec:asm-a2-dhgr}).
 \end{itemize}
 
 Aucun n'est \code{HardwareVerified}. Un même format peut être vérifié en
@@ -143,8 +150,11 @@ machine \code{dai} et les huit identifiants connus de
 \code{ql} ; \code{GsShr} et \code{GsAsm} (ADR-042), la machine
 \code{apple2gs} et le seul mode reconnu par
 \code{profiles::apple2gs::pixels\_per\_byte}, exécuté par la cible
-\code{apple2gs} ; \code{A2Hgr} et \code{A2Asm} (ADR-043),
-\code{apple2e/sw-hgr} seulement, exécuté par la cible \code{apple2}.
+\code{apple2gs} ; \code{A2Hgr} (ADR-043), \code{apple2e/sw-hgr}
+seulement, \code{A2Lores} (\code{sw-lgr}, \code{sw-dlgr}) et
+\code{A2Dhgr} (\code{sw-dhgr}, ADR-044), et \code{A2Asm}, qui accepte
+les quatre modes de \code{apple2e}, tous exécutés par la cible
+\code{apple2}.
 \code{SamLinear} et \code{SamAsm} la surchargent aussi, par la fonction
 privée \code{sam\_mode\_status(mode)}, qui renvoie \code{EmulatorVerified}
 pour les quatre modes depuis la vérification des MODE~1 à~3 : la surcharge
@@ -276,7 +286,9 @@ compatible (section~\ref{sec:codegen}).
   \code{ql-linear} & \code{sinclair-ql/sw-mode4}, \code{sw-mode8} (hors cahier) & \code{base\_<sprite>.qls} par sprite (toutes les frames ; par mot de 16~bits, un mot de masque puis un mot de données, gros-boutistes) ; pas de \code{.pal} (palettes fixes) ; \code{EmulatorVerified} (section~\ref{sec:exp-ql}) \\
   \code{ql-asm} & idem & \code{ql\_draw.s} (routines 68008), fichiers de \code{ql-linear}, \code{exemple.s} (→ \code{exemple\_bin}, code relogeable chargé par le BASIC) ; \code{EmulatorVerified} (section~\ref{sec:asm-ql}) \\
   \code{a2-hgr} & \code{apple2e/sw-hgr} (hors cahier) & \code{base\_<sprite>.a2h} par sprite (toutes les frames ; par ligne, $n$~octets de masque puis $n$~octets de données, $n = 2w/7$) ; pas de \code{.pal} (6~couleurs fixes) ; \code{EmulatorVerified} (section~\ref{sec:exp-a2}) \\
-  \code{a2-asm} & idem & \code{a2\_draw.s} (routine 6502 et table des 192~lignes), fichiers d'\code{a2-hgr}, \code{exemple.s} (→ \code{exemple.bin}, binaire brut pour \hex{\$6000}) ; \code{EmulatorVerified} (section~\ref{sec:asm-a2}) \\
+  \code{a2-lores} & \code{apple2e/sw-lgr}, \code{sw-dlgr} (hors cahier) & \code{base\_<sprite>.a2l} par sprite (toutes les frames ; par rangée de texte, $n$~masques puis $n$~données, en DLGR plan auxiliaire puis principal) ; pas de \code{.pal} ; \code{EmulatorVerified} (section~\ref{sec:exp-a2-lores}) \\
+  \code{a2-dhgr} & \code{apple2e/sw-dhgr} (hors cahier) & \code{base\_<sprite>.a2d} par sprite (toutes les frames ; par ligne, masques et données auxiliaires puis principaux, $n = 2w/7$ colonnes) ; pas de \code{.pal} ; \code{EmulatorVerified} (section~\ref{sec:exp-a2-dhgr}) \\
+  \code{a2-asm} & \code{apple2e/sw-hgr}, \code{sw-lgr}, \code{sw-dlgr}, \code{sw-dhgr} & selon le mode : \code{a2\_draw.s} (routine 6502 et table des 192~lignes) et fichiers d'\code{a2-hgr}, \code{a2\_lores.s} (table des 24~rangées) et fichiers d'\code{a2-lores}, ou \code{a2\_dhgr.s} (table des 192~lignes) et fichiers d'\code{a2-dhgr} ; \code{exemple.s} (→ \code{exemple.bin}, binaire brut pour \hex{\$6000}) ; \code{EmulatorVerified} (sections~\ref{sec:asm-a2}, \ref{sec:asm-a2-lores} et~\ref{sec:asm-a2-dhgr}) \\
   \code{gs-shr} & \code{apple2gs/sw-shr320} (hors cahier) & \code{base\_<sprite>.gss} par sprite (toutes les frames ; par octet, masque puis données), \code{base.pal} (32~octets, palette~0 du premier sprite) ; \code{EmulatorVerified} (section~\ref{sec:exp-iigs}) \\
   \code{gs-asm} & idem & \code{gs\_draw.s} (routines 65816, ca65), fichiers de \code{gs-shr}, \code{exemple.s} et \code{exemple.cfg} (→ \code{exemple.bin}, binaire brut pour \hex{\$00:2000}) ; \code{EmulatorVerified} (section~\ref{sec:asm-iigs}) \\
   \code{cpcplus-asic} & \code{cpc-plus/hw-sprite-x1}, \code{x2}, \code{x4} & \code{base.asp} (256 octets par frame), \code{base.pal} (30 octets : couleurs 1 à 15 du premier sprite) ; \code{EmulatorVerified} \\
@@ -1365,7 +1377,10 @@ et~\ref{sec:asm-ql}), puis, le même jour, pour l'Apple IIGS
 structure \code{GsExample}, ADR-042, sections~\ref{sec:exp-iigs}
 et~\ref{sec:asm-iigs}) et l'Apple //e (\code{a2-hgr}, \code{a2-asm},
 module \fichier{native/apple2.rs}, structure \code{A2Example}, ADR-043,
-sections~\ref{sec:exp-a2} et~\ref{sec:asm-a2}).
+sections~\ref{sec:exp-a2} et~\ref{sec:asm-a2}), complété le soir même par
+\code{a2-lores} et \code{a2-dhgr} (structures \code{A2LoresExample} et
+\code{A2DhgrExample}, ADR-044, sections~\ref{sec:exp-a2-lores}
+à~\ref{sec:asm-a2-dhgr}).
 
 Le sens du masque n'est pas le même partout : il suit l'opération
 d'affichage la moins coûteuse sur chaque processeur. Le
@@ -1401,6 +1416,8 @@ opaque d'index~0 et un pixel transparent ne diffèrent que par le masque.
     \code{ql-linear} (hors cahier) & 8 (MODE~4) ou 4 (MODE~8) points (mot) & mot de masque avant chaque mot, bits à 1 = transparent (paire entière en MODE~8) & (écran AND masque) OR données, mot par mot \\
     \code{gs-shr} (hors cahier) & 2 points (octet) & octet de masque avant chaque octet, quartet \hex{F} = point transparent & (écran AND masque) OR données, adresse longue en banque \hex{\$E1} \\
     \code{a2-hgr} (hors cahier) & 7 points de l'écran (octet) & par ligne, les $n$ masques puis les $n$ données ; bit à 1 = écran conservé ; bit~7 du masque à~1 si l'octet ne porte que du noir ou du blanc & (écran AND masque) OR données, octet par octet \\
+    \code{a2-lores} (hors cahier) & 2~blocs superposés (octet) & par rangée de texte, $n$ masques puis $n$ données (DLGR : plan auxiliaire, puis principal) ; quartet \hex{F} = bloc transparent & (écran AND masque) OR données ; plan auxiliaire par \code{80STORE} + \code{PAGE2} \\
+    \code{a2-dhgr} (hors cahier) & 7 points de l'écran (octet auxiliaire ou principal) & par ligne, masques et données auxiliaires, puis principaux ; bit à 1 = écran conservé, bit~7 toujours à~1 & (écran AND masque) OR données ; plan auxiliaire par \code{80STORE} + \code{HIRES} + \code{PAGE2} \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -2989,9 +3006,14 @@ en fin \fichier{exemple.s} (3\,567~octets) et \fichier{exemple.cfg}
 \label{sec:exp-a2}
 
 Référence \code{[apple2-hgr]} \cite{a2e-techref,a2e-sather,a2-mame} ;
-ADR-043. Module \fichier{native/apple2.rs}, exporteurs \code{a2-hgr} et
-\code{a2-asm}, dont le \code{supports} est \code{machine == "apple2e" \&\&
-mode == "sw-hgr"}. L'encodeur traduit les points \emph{logiques} de
+ADR-043. Module \fichier{native/apple2.rs}, exporteurs \code{a2-hgr}, dont
+le \code{supports} est \code{machine == "apple2e" \&\& mode == "sw-hgr"},
+et \code{a2-asm}, qui accepte en outre les trois modes à 16~couleurs
+(\code{A2Hgr.supports(\dots) || A2Lores.supports(\dots) ||
+A2Dhgr.supports(\dots)}) et choisit sa sortie d'après \code{ctx.mode.id} :
+\code{"sw-dhgr"} → fonction privée \code{a2\_dhgr\_asm},
+\code{"sw-lgr" | "sw-dlgr"} → \code{a2\_lores\_asm}, sinon la haute
+résolution décrite ici. L'encodeur traduit les points \emph{logiques} de
 l'éditeur (section~\ref{sec:mat-a2}) en points de l'écran, puis en
 octets :
 
@@ -3105,6 +3127,209 @@ bit~7 du masque à~1. \code{a2-asm} ajoute en tête \fichier{a2\_draw.s}
 \code{a2\_draw\_routine()}) et en fin \fichier{exemple.s}
 (4\,589~octets). Statut : \code{EmulatorVerified} pour les deux
 exporteurs (cible \code{apple2}, section~\ref{sec:verif-a2}).
+
+\subsection{Apple //e : format \code{a2-lores}, basse et double basse résolution (hors cahier)}
+\label{sec:exp-a2-lores}
+
+Référence \code{[apple2-lores]} \cite{a2e-techref,a2-mame} ; ADR-044.
+Exporteur \code{A2Lores} (\code{"a2-lores"}, \code{supports} :
+\code{machine == "apple2e" \&\& matches!(mode, "sw-lgr" | "sw-dlgr")},
+statut \code{EmulatorVerified}). L'écran est la page texte~1, une rangée
+de texte portant deux lignes de blocs (section~\ref{sec:mat-a2}) ; le
+format suit donc les \emph{rangées} :
+
+\begin{itemize}
+  \item \textbf{frame} (\code{encode\_lores(frame: \&Frame, double: bool,
+    t: Transparency) -> Result<Vec<u8>, FormatError>}, \code{double} =
+    DLGR) : pour chaque rangée de texte $r$ ($\lceil h / 2 \rceil$
+    rangées ; une dernière rangée incomplète est complétée par des blocs
+    transparents), en LGR les $n = w$ octets de \textbf{masque} puis les
+    $n$ octets de \textbf{données} ; en DLGR, le plan de la mémoire
+    \textbf{auxiliaire} (blocs pairs $x = 0, 2, 4\dots$ : $n = w/2$
+    masques puis $n$ données) puis celui de la mémoire principale (blocs
+    impairs, de même) ; taille $2w \times \lceil h / 2 \rceil$ octets par
+    frame dans les deux modes ;
+  \item \textbf{octet} : quartet faible = bloc de la ligne $2r$ (haut),
+    quartet fort = bloc de la ligne $2r + 1$ (bas) ; masque : quartet
+    \hex{F} = bloc transparent (écran conservé), \hex{0} = bloc opaque ;
+    données : numéro de couleur, et dans le plan auxiliaire la couleur
+    \textbf{tournée d'un bit vers la droite}, \code{rotr4(c: u8) -> u8} =
+    \code{(c >{}> 1 | c <{}< 3) \& 0x0F}, puisque MAME affiche le quartet
+    auxiliaire~$n$ dans la couleur $\mathrm{rotl4}(n, 1)$. Le fichier
+    contient ainsi exactement les octets de l'écran ;
+  \item refus : largeur impaire en DLGR (\code{Unsupported},
+    \enquote{\texttt{largeur $w$ impaire}}) ; index $\ge 16$
+    (\code{NotCompliant}, \enquote{\texttt{bloc ($x$, $y$) : index $v$ ≥
+    16}}) ; le validateur arrête ces cas avant l'encodeur (\code{Aligned}
+    2, \code{palette.fixed}) ;
+  \item le décodeur inverse \code{decode\_lores(bytes: \&[u8], width: u32,
+    height: u32, double: bool) -> Result<Vec<Option<u32>{}>, FormatError>}
+    renvoie par bloc \code{None} (quartet de masque \hex{F}) ou la couleur
+    \emph{affichée} (rotation auxiliaire défaite) ; \code{Corrupt}
+    (\enquote{\texttt{$l$ octets au lieu de $m$}}) pour une longueur
+    incohérente ou une largeur impaire en DLGR.
+\end{itemize}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Vecteurs de la basse résolution (\code{lores\_reference\_vectors},
+    \fichier{native/apple2.rs}) ; numéros de \code{LORES\_PALETTE}.}
+  \label{tab:vec-a2-lores}
+  \begin{tabularx}{\linewidth}{@{}Xl@{}}
+    \toprule
+    Entrée & Sortie attendue \\
+    \midrule
+    2×2 en LGR : haut 1, 15 ; bas 9, transparent & \hex{00 F0 91 0F} ; relu à l'identique \\
+    même frame en DLGR & \hex{00 C8 F0 0F} ; relu à l'identique \\
+    1×1 opaque de couleur~6 en LGR (hauteur impaire) & \hex{F0 06} \\
+    \code{rotr4(1)} & 8 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Lecture bit à bit.} En LGR, une seule rangée de texte et deux
+colonnes : les deux masques, puis les deux données. Colonne~0 : blocs 1
+(haut) et 9 (bas), tous deux opaques, masque \hex{00}, données
+\texttt{1001 0001} = \hex{91}. Colonne~1 : bloc 15 en haut, bloc
+transparent en bas, masque \texttt{1111 0000} = \hex{F0}, données
+\hex{0F}. En DLGR, la colonne d'octet unique porte un bloc auxiliaire (le
+bloc~0 de chaque ligne, à gauche) et un bloc principal : plan
+auxiliaire, masque \hex{00}, données $\mathrm{rotr4}(1) = 8$ en haut et
+$\mathrm{rotr4}(9) = \hex{C}$ en bas, soit \hex{C8} ; plan principal,
+masque \hex{F0}, données \hex{0F}. Pour la frame 1×1, la ligne~1 manque :
+son quartet de masque est \hex{F} (bloc conservé), d'où \hex{F0}, et la
+donnée vaut \hex{06}.
+
+\paragraph{Fichiers produits.} La fonction privée
+\code{a2\_lores\_data(ctx)} (\code{Unsupported} hors de \code{sw-lgr} et
+\code{sw-dlgr}) renvoie la sortie, le premier sprite (nom, largeur en
+octets $w$ ou $w/2$, hauteur en rangées) et le booléen \code{double} ;
+elle écrit pour chaque sprite \code{base\_<sprite>.a2l} (toutes les
+frames, \code{records} renseigné), sans fichier de palette. Extrait réel
+(projet neuf \code{essai} en DLGR, \code{sprite-cli export -{}-format
+a2-asm}, 26~novembre 2026) :
+
+\begin{lstlisting}[language={},caption={[Contenu du manifeste \code{a2-asm}
+  en double basse résolution]Section \enquote{Contenu} du manifeste d'un
+  export \code{a2-asm} en \code{sw-dlgr} (sortie réelle de
+  \code{sprite-cli}).},label={lst:manifest-a2-lores}]
+Écran : page texte 1 ($0400–$07FF), rangée r en $0400 + (r mod 8) × $80 + (r / 8) × 40 ; un octet = 2 blocs (quartet faible en haut) ; DLGR : par colonne, octet de la mémoire auxiliaire (gauche, couleur tournée d'un bit vers la droite) puis principale.
+essai_sprite1.a2l : 8×8 blocs, 4 octet(s) par rangée, 4 rangée(s) de texte, 64 octets par frame
+  frame #0   sprite1/défaut/0                 décalage      0 (0x0000), 64 octets
+a2_lores.s : routine a2_lores_draw et table des rangées de texte.
+exemple.s → exemple.bin (binaire brut pour $6000) : première frame en rangée 10, colonne 10 ; fond noir.
+\end{lstlisting}
+
+\noindent Le projet neuf (8×8 en DLGR, 6×8 en LGR, opaque, couleur~0)
+donne un \code{.a2l} entièrement nul (64 et 48~octets) : blocs opaques
+(masque \hex{0}) et noirs ($\mathrm{rotr4}(0) = 0$). Le test
+\code{a2\_lores\_roundtrip\_and\_example\_assembles} (\fichier{export.rs})
+peint, dans les deux modes, la couleur $(3x + y) \bmod 16$ effacée là où
+$(x + y) \bmod 4 = 0$, exporte par \code{a2-asm}, relit la première frame
+du \code{.a2l} par \code{decode\_lores} et la compare bloc à bloc au
+dessin, puis assemble \fichier{exemple.s} (section~\ref{sec:asm-a2-lores}).
+Statut : \code{EmulatorVerified} (cible \code{apple2},
+section~\ref{sec:verif-a2}).
+
+\subsection{Apple //e : format \code{a2-dhgr}, double haute résolution (hors cahier)}
+\label{sec:exp-a2-dhgr}
+
+Référence \code{[apple2-dhgr]} \cite{a2e-techref,a2e-tn3,a2-mame} ;
+ADR-044. Exporteur \code{A2Dhgr} (\code{"a2-dhgr"}, \code{supports} :
+\code{machine == "apple2e" \&\& mode == "sw-dhgr"}, statut
+\code{EmulatorVerified}). La figure~\ref{fig:a2-dhgr}
+(section~\ref{sec:mat-a2}) suit le vecteur de référence de bout en bout.
+
+\begin{itemize}
+  \item \textbf{points} : le point logique $x$ couvre les points de
+    l'écran $4x$ à $4x + 3$ ; le point $4x + k$ est allumé si le bit~$k$
+    de \code{dhgr\_pattern(c)} (= $\mathrm{rotr4}(c)$) l'est. Le point $d$
+    est dans la colonne $\lfloor d / 14 \rfloor$ : si $k = d \bmod 14 <
+    7$, bit~$k$ de l'octet \textbf{auxiliaire} de la colonne, sinon
+    bit~$k - 7$ de l'octet principal ; bit~0 = gauche ;
+  \item \textbf{frame} (\code{encode\_dhgr(frame: \&Frame, t:
+    Transparency) -> Result<Vec<u8>, FormatError>}) : pour chaque ligne,
+    $n = 2w/7$ masques et $n$ données \textbf{auxiliaires}, puis $n$
+    masques et $n$ données \textbf{principaux} ; taille $4n \times h$
+    octets par frame. Masque : bit à~1 = point de l'écran conservé (les
+    4~points d'un point logique transparent) ; le \textbf{bit~7}, ignoré
+    par la double haute résolution, est toujours conservé (masques
+    initialisés à \hex{80}). L'encodeur lit directement les index, la
+    palette fixe \code{LORES\_CODES} étant l'identité ;
+  \item refus : largeur non multiple de~7 (\code{Unsupported},
+    \enquote{\texttt{largeur $w$ non multiple de 7}}) ; index $\ge 16$
+    (\code{NotCompliant}, \enquote{\texttt{point ($x$, $y$) : index $v$ ≥
+    16}}) ;
+  \item le décodeur inverse \code{decode\_dhgr(bytes: \&[u8], width: u32,
+    height: u32) -> Result<Vec<Option<u32>{}>, FormatError>} renvoie
+    \code{None} si les 4~points d'un point logique sont masqués, sinon la
+    couleur dont le motif égale les 4~bits lus ; \code{Corrupt} pour une
+    longueur incohérente (\enquote{\texttt{$l$ octets au lieu de $m$}})
+    ou un motif sans couleur (impossible, $\mathrm{rotr4}$ étant une
+    bijection, mais vérifié).
+\end{itemize}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Vecteurs de la double haute résolution
+    (\code{dhgr\_reference\_vectors}, \fichier{native/apple2.rs}) ;
+    numéros de \code{LORES\_PALETTE}.}
+  \label{tab:vec-a2-dhgr}
+  \begin{tabularx}{\linewidth}{@{}Xl@{}}
+    \toprule
+    Entrée & Sortie attendue \\
+    \midrule
+    7×1 : 1, 15, transparent, 0, 2, 6, transparent & \hex{80 80 78 44 9E F8 01 01} ; relu à l'identique \\
+    6×1 (largeur non multiple de~7) & \code{Err} \\
+    \code{dhgr\_pattern(1)} (\fichier{profiles/apple2.rs}) & 8 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Lecture bit à bit.} 7~points logiques = 28~points = 2~colonnes,
+$n = 2$. Motifs : 1 → 8 (point~3), 15 → points 4 à~7, 0 → aucun, 2 → 1
+(point $4 \times 4 = 16$), 6 → 3 (points 20 et~21). Colonne~0 :
+l'octet auxiliaire (points 0--6) a les bits 3 à~6 allumés, \hex{78} ;
+l'octet principal (points 7--13) a le point~7, bit~0, \hex{01}, et les
+points 8 à~11 du point logique transparent~2 masqués, bits 1 à~4,
+\hex{1E} + bit~7 = \hex{9E}. Colonne~1 : auxiliaire (points 14--20),
+points 16 et~20, bits 2 et~6, \hex{44} ; principal (points 21--27),
+point~21, bit~0, \hex{01}, et points 24 à~27 du point logique
+transparent~6 masqués, bits 3 à~6, \hex{78} + bit~7 = \hex{F8}. Les
+masques auxiliaires, sans point transparent, valent \hex{80}. Dans le
+fichier : \hex{80 80} (masques auxiliaires), \hex{78 44} (données
+auxiliaires), \hex{9E F8} (masques principaux), \hex{01 01} (données
+principales).
+
+\paragraph{Fichiers produits.} La fonction privée
+\code{a2\_dhgr\_data(ctx)} (\code{Unsupported} hors de \code{sw-dhgr})
+renvoie la sortie et le premier sprite (nom, largeur en colonnes $2w/7$,
+hauteur) ; elle écrit pour chaque sprite \code{base\_<sprite>.a2d}
+(toutes les frames, \code{records} renseigné), sans palette. Extrait réel
+(projet neuf \code{essai}, \code{sprite-cli export -{}-format a2-asm},
+26~novembre 2026) :
+
+\begin{lstlisting}[language={},caption={[Contenu du manifeste \code{a2-asm}
+  en double haute résolution]Section \enquote{Contenu} du manifeste d'un
+  export \code{a2-asm} en \code{sw-dhgr} (sortie réelle de
+  \code{sprite-cli}).},label={lst:manifest-a2-dhgr}]
+Écran : double haute résolution page 1 ($2000–$3FFF des mémoires auxiliaire et principale), lignes entrelacées comme en haute résolution ; par colonne, octet auxiliaire (points 0–6) puis principal (points 7–13) ; point logique = 4 points (motif = couleur tournée d'un bit vers la droite) ; 7 points logiques = 2 colonnes, colonne paire.
+essai_sprite1.a2d : 14×16 points logiques, 4 colonne(s), par ligne 4 masques et données auxiliaires puis principaux, 256 octets par frame
+  frame #0   sprite1/défaut/0                 décalage      0 (0x0000), 256 octets
+a2_dhgr.s : routine a2_dhgr_draw et table des lignes.
+exemple.s → exemple.bin (binaire brut pour $6000) : première frame en ligne 80, colonne 10 ; fond noir.
+\end{lstlisting}
+
+\noindent Pour ce projet neuf (14×16 opaque, couleur~0), chaque ligne du
+\code{.a2d} vaut \hex{80 80 80 80 00 00 00 00 80 80 80 80 00 00 00 00} :
+points opaques et noirs, bit~7 des masques conservé. Le test
+\code{a2\_dhgr\_roundtrip\_and\_example\_assembles} (\fichier{export.rs})
+peint la couleur $(3x + y) \bmod 16$ effacée là où $(x + y) \bmod 5 =
+0$, exporte par \code{a2-asm}, vérifie la présence de
+\fichier{a2\_dhgr.s}, relit la première frame du \code{.a2d} par
+\code{decode\_dhgr} et la compare point à point au dessin, puis assemble
+\fichier{exemple.s} (section~\ref{sec:asm-a2-dhgr}). Statut :
+\code{EmulatorVerified} (cible \code{apple2}, section~\ref{sec:verif-a2}).
 
 \subsection{PC moderne : données brutes}
 \label{sec:pc-format}
@@ -3355,8 +3580,8 @@ d'affichage (constantes de source sjasmplus pour le Z80, vasm pour le 68000,
 le 68008 du Sinclair QL, le 6502, le x86 et l'ARM, cc65 (\code{ca65}) pour
 le 65816 de l'Apple IIGS ; fonctions génératrices pour le 6809, pour la
 variante Falcon de la routine ST, pour l'Intel 8080 du DAI, sjasmplus
-\code{-{}-i8080}, et pour le 6502 de l'Apple //e, dont la routine
-embarque la table des lignes) et les générateurs de programmes d'exemple
+\code{-{}-i8080}, et pour le 6502 de l'Apple //e, dont les routines
+embarquent la table des lignes ou des rangées de texte) et les générateurs de programmes d'exemple
 complets. Depuis le jalon~3 (ADR-021), chaque exporteur \enquote{assembleur}
 fournit un programme d'exemple qui s'assemble en un fichier exécutable par la
 machine ou l'émulateur (\code{.sna}, \code{.cpr}, \code{.rom}, \code{.sbt},
@@ -3446,10 +3671,14 @@ l'utilisateur reçoit est exactement ce qui a été vérifié.
     \code{gs\_example(e: \&GsExample<'\_>) -> String} & binaire brut pour \hex{\$00:2000} (\code{ca65} puis \code{ld65 -C exemple.cfg}) & \code{gs-asm} \\
     \code{GS\_BIN\_FRAME\_MAX: usize} & 36\,000 (octets de frame, masque compris ; programme et données dans \hex{\$00:2000}--\hex{\$00:AFFF}) & \code{gs-asm} \\
     \midrule
-    \multicolumn{3}{@{}l}{\emph{Hors cahier : Apple //e (26~novembre 2026, ADR-043)}} \\
+    \multicolumn{3}{@{}l}{\emph{Hors cahier : Apple //e (26~novembre 2026, ADR-043 et ADR-044)}} \\
     \code{a2\_draw\_routine() -> String} & \code{a2\_draw\_masked} et la table des 192~adresses de ligne \code{a2\_lo}/\code{a2\_hi} (6502, \code{vasm6502\_oldstyle}) & \code{a2-asm} \\
     \code{a2\_example(e: \&A2Example<'\_>) -> String} & binaire brut pour \hex{\$6000} (\code{-Fbin} ; \code{6000G} ou \code{CALL 24576}) & \code{a2-asm} \\
     \code{A2\_BIN\_FRAME\_MAX: usize} & 23\,000 (octets de frame ; programme et données dans \hex{\$6000}--\hex{\$BEFF}) & \code{a2-asm} \\
+    \code{a2\_lores\_routine() -> String} & \code{a2\_lores\_draw} et la table des 24~adresses de rangée \code{a2\_txt\_lo}/\code{a2\_txt\_hi} (ADR-044) & \code{a2-asm} (LGR, DLGR) \\
+    \code{a2\_lores\_example(e: \&A2LoresExample<'\_>) -> String} & binaire brut pour \hex{\$6000} & \code{a2-asm} (LGR, DLGR) \\
+    \code{a2\_dhgr\_routine() -> String} & \code{a2\_dhgr\_draw} et la table des 192~adresses de ligne \code{a2d\_lo}/\code{a2d\_hi} (ADR-044) & \code{a2-asm} (DHGR) \\
+    \code{a2\_dhgr\_example(e: \&A2DhgrExample<'\_>) -> String} & binaire brut pour \hex{\$6000} (plafond \code{A2\_BIN\_FRAME\_MAX}) & \code{a2-asm} (DHGR) \\
   \bottomrule
 \end{longtable}
 }
@@ -3515,8 +3744,15 @@ méthode \code{frame\_len} ; section~\ref{sec:asm-iigs}) et
 colonnes paires et impaires), \code{width\_bytes: u8}, \code{height:
 u8}, \code{positions: \&[(u8, u8)]} en (ligne, colonne d'octet
 \emph{paire}) ; méthode \code{frame\_len} ;
-section~\ref{sec:asm-a2}), toutes deux \code{\#[derive(Debug,
-Clone)]}. Les champs \code{calibration}, \code{marks} et
+section~\ref{sec:asm-a2}), complétée par \code{A2LoresExample}
+(\code{data}, \code{double: bool}, \code{fill: (u8, u8)} (fonds principal
+et auxiliaire), \code{width\_bytes: u8}, \code{rows: u8},
+\code{positions: \&[(u8, u8)]} en (rangée, colonne d'octet) ;
+section~\ref{sec:asm-a2-lores}) et \code{A2DhgrExample} (\code{data},
+\code{fill: (u8, u8)}, \code{columns: u8}, \code{height: u8},
+\code{positions: \&[(u8, u8)]} en (ligne, colonne paire) ;
+section~\ref{sec:asm-a2-dhgr}), chacune avec sa méthode
+\code{frame\_len}, toutes \code{\#[derive(Debug, Clone)]}. Les champs \code{calibration}, \code{marks} et
 \code{mark\_index} ne servent qu'à \crate{sprite-verify} ; les exporteurs
 les laissent à \code{false} ou vides.
 
@@ -5561,7 +5797,9 @@ commence par \hex{78 18 FB} (\code{SEI}, \code{CLC}, \code{XCE}).
 \subsection{Apple //e : \code{a2\_draw\_masked} (6502) et programme pour \hex{\$6000} (hors cahier)}
 \label{sec:asm-a2}
 
-Exporteur \code{a2-asm} (ADR-043). La routine est en 6502 pur (valable
+Exporteur \code{a2-asm} en \code{sw-hgr} (ADR-043 ; pour les trois autres
+modes, sections~\ref{sec:asm-a2-lores} et~\ref{sec:asm-a2-dhgr}). La
+routine est en 6502 pur (valable
 sur le //e et sur le //e amélioré à 65C02), pour \code{vasm6502\_oldstyle}
 comme celle de l'Oric. Les adresses des lignes de la haute résolution
 sont entrelacées (section~\ref{sec:mat-a2}) : plutôt que de les calculer,
@@ -5768,6 +6006,250 @@ par \hex{78 A9 00 85 FA A9 20 85 FB}, soit \code{sei}, \code{lda \#\$00},
 vérifie que le binaire commence par \hex{78} (\code{SEI}) et que $\hex{0x6000}
 + \mathit{taille} \le \hex{0xBF00}$.
 
+\subsection{Apple //e : \code{a2\_lores\_draw}, basse et double basse résolution (hors cahier)}
+\label{sec:asm-a2-lores}
+
+Exporteur \code{a2-asm} en \code{sw-lgr} et \code{sw-dlgr} (ADR-044),
+fonction privée \code{a2\_lores\_asm} de \fichier{export.rs}. La routine
+est engendrée par \code{a2\_lores\_routine() -> String}, qui place après le
+code la table des 24~adresses de rangée (\code{a2\_txt\_lo},
+\code{a2\_txt\_hi}) calculée par \code{profiles::apple2::text\_row\_address} ;
+\code{a2-asm} l'écrit dans \fichier{a2\_lores.s} (listing~\ref{lst:a2-lores},
+sortie exacte, identique en LGR et en DLGR).
+
+\paragraph{La mémoire auxiliaire par \code{80STORE} + \code{PAGE2}.} En
+DLGR, la moitié des octets de l'écran est dans la mémoire auxiliaire, à
+la même adresse que dans la mémoire principale. Les commutateurs
+\code{RAMRD}/\code{RAMWRT} feraient basculer \emph{toutes} les lectures ou
+écritures de \hex{\$0200}--\hex{\$BFFF}, données du sprite comprises.
+\code{80STORE} (\hex{\$C001}) change le sens de \code{PAGE2} : avec
+\code{80STORE} actif, \code{PAGE2} (\hex{\$C055}) ne change plus la page
+affichée mais fait aller les lectures \emph{et} les écritures de la page
+texte (\hex{\$0400}--\hex{\$07FF}) vers la mémoire auxiliaire, tout le
+reste restant en mémoire principale. La boucle \code{lda (\$FA),y} /
+\code{and (\$F0),y} / \code{ora (\$F8),y} / \code{sta (\$FA),y} lit et
+écrit donc l'écran auxiliaire tout en lisant le masque et les données dans
+la mémoire principale ; \code{PAGE1} (\hex{\$C054}) ramène l'écran à la
+mémoire principale pour le second plan. La routine laisse \code{80STORE}
+actif (ADR-044).
+
+\begin{lstlisting}[language={},caption={[Routine \code{a2\_lores\_draw} et
+  table des rangées]Sortie de \code{a2\_lores\_routine()}
+  (\fichier{asm.rs}), contenu de \fichier{a2\_lores.s}.},label={lst:a2-lores}]
+; ---------------------------------------------------------------------------
+; a2_lores_draw : sprite basse résolution masqué (format a2-lores), Apple //e.
+;   CPU 6502, vasm6502_oldstyle. Page texte 1 ($0400), LGR ou DLGR.
+;   Entrée (page zéro) : $F0/$F1 = données d'une frame, $F2 = rangée 0-23,
+;   $F3 = colonne d'octet, $F4 = largeur en octets, $F5 = hauteur en
+;   rangées, $F6 = 0 (LGR) ou 1 (DLGR : plan auxiliaire puis principal).
+;   Écran : (écran AND masque) OR données. Détruit A, X, Y, $F0-$FB.
+; ---------------------------------------------------------------------------
+a2_lores_draw:
+        lda $F5
+        sta $F7                 ; compteur de rangées
+a2l_rangee:
+        ldx $F2                 ; adresse de la rangée + colonne -> $FA/$FB
+        clc
+        lda a2_txt_lo,x
+        adc $F3
+        sta $FA
+        lda a2_txt_hi,x
+        adc #0
+        sta $FB
+        lda $F6
+        beq a2l_principal
+        sta $C001               ; 80STORE : PAGE2 choisit la page texte
+        sta $C055               ; PAGE2 : page texte en mémoire auxiliaire
+        jsr a2l_plan
+        sta $C054               ; PAGE1 : page texte en mémoire principale
+a2l_principal:
+        jsr a2l_plan
+        inc $F2
+        dec $F7
+        bne a2l_rangee
+        rts
+
+; a2l_plan : masques en ($F0), données en ($F0) + largeur ; écran en ($FA) ;
+;   avance $F0/$F1 de 2 x largeur.
+a2l_plan:
+        clc
+        lda $F0
+        adc $F4
+        sta $F8
+        lda $F1
+        adc #0
+        sta $F9
+        ldy #0
+a2l_octet:
+        lda ($FA),y
+        and ($F0),y             ; masque
+        ora ($F8),y             ; données
+        sta ($FA),y
+        iny
+        cpy $F4
+        bne a2l_octet
+        clc
+        lda $F8
+        adc $F4
+        sta $F0
+        lda $F9
+        adc #0
+        sta $F1
+        rts
+
+; Adresses des 24 rangées de la page texte 1 (octets bas, puis hauts).
+a2_txt_lo:
+        byte $00,$80,$00,$80,$00,$80,$00,$80,$28,$A8,$28,$A8
+        byte $28,$A8,$28,$A8,$50,$D0,$50,$D0,$50,$D0,$50,$D0
+a2_txt_hi:
+        byte $04,$04,$05,$05,$06,$06,$07,$07,$04,$04,$05,$05
+        byte $06,$06,$07,$07,$04,$04,$05,$05,$06,$06,$07,$07
+\end{lstlisting}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Contrat de \code{a2\_lores\_draw} (\code{a2\_lores\_routine()},
+    \fichier{asm.rs}).}
+  \label{tab:asm-a2-lores}
+  \small
+  \begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    Élément & Valeur \\
+    \midrule
+    CPU, assembleur & MOS 6502 ; vasm 1.9a, \code{vasm6502\_oldstyle} ; Apple //e, page texte~1 (\hex{\$0400}) ; DLGR : carte 80~colonnes étendue \\
+    Entrées (page zéro) & \hex{\$F0}/\hex{\$F1} = données d'une frame \code{a2-lores} ; \hex{\$F2} = rangée de texte (0--23) ; \hex{\$F3} = colonne d'octet (0--39) ; \hex{\$F4} = largeur en octets ($w$ en LGR, $w/2$ en DLGR) ; \hex{\$F5} = hauteur en rangées ; \hex{\$F6} = 0 (LGR) ou 1 (DLGR) \\
+    Algorithme & par rangée : \hex{\$FA}/\hex{\$FB} = \code{a2\_txt\_lo}/\code{a2\_txt\_hi} de la rangée + colonne ; si \hex{\$F6} $\ne 0$, \code{sta \$C001}, \code{sta \$C055}, plan auxiliaire (\code{a2l\_plan}), \code{sta \$C054} ; puis plan principal ; \code{a2l\_plan} : \hex{\$F8}/\hex{\$F9} = \hex{\$F0}/\hex{\$F1} + largeur, \code{(\$FA),y} = (\code{(\$FA),y} AND \code{(\$F0),y}) OR \code{(\$F8),y} pour \code{Y} de 0 à la largeur, puis \hex{\$F0}/\hex{\$F1} = \hex{\$F8}/\hex{\$F9} + largeur ; compteur \hex{\$F7} \\
+    Registres & détruit \code{A}, \code{X}, \code{Y} et \hex{\$F0}--\hex{\$FB} ; laisse \code{80STORE} actif en DLGR ; pile : 4~octets (deux niveaux d'appel) \\
+    Positionnement & à l'octet près en $x$ (1~bloc en LGR, 2 en DLGR), à la rangée près en $y$ (2~blocs) ; aucun découpage : rangée + hauteur $\le 24$, colonne + largeur $\le 40$ \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Programme d'exemple.} \code{a2\_lores\_example(e:
+\&A2LoresExample<'\_>) -> String} produit un binaire brut pour \hex{\$6000}
+(\code{vasm6502\_oldstyle -Fbin}, \code{6000G} ou \code{CALL 24576}).
+\code{A2LoresExample<'a>} (\code{\#[derive(Debug, Clone)]}) a pour champs
+publics \code{data} (fichier \code{.a2l}, première frame seulement),
+\code{double: bool}, \code{fill: (u8, u8)} (octet de fond, deux blocs,
+des mémoires principale et auxiliaire), \code{width\_bytes: u8},
+\code{rows: u8} (hauteur en rangées) et \code{positions: \&'a [(u8, u8)]}
+en (rangée, colonne d'octet) ; \code{frame\_len(\&self) -> u32} donne $2
+\times \mathit{width\_bytes} \times \mathit{rows}$, doublé en DLGR. Le
+programme masque les interruptions (\code{sei}), remplit la page texte~1
+de \code{fill.0} (sous-programme \code{remplit}), puis, en DLGR, sa copie
+auxiliaire de \code{fill.1} (\code{sta \$C001}, \code{sta \$C055},
+\code{remplit}, \code{sta \$C054}) ; il règle ensuite les commutateurs
+(LGR : \code{sta \$C000}, \code{\$C00C}, \code{\$C05F} ; DLGR : \code{sta
+\$C00D}, \code{\$C05E}), lit \code{\$C050}, \code{\$C052}, \code{\$C054}
+et \code{\$C056} (graphique, plein écran, page~1, basse résolution),
+appelle \code{a2\_lores\_draw} pour chaque position et boucle
+(\code{fin: jmp fin}) ; suivent la routine et \code{sprite: incbin
+"<data>",0,<frame\_len>}. \code{a2-asm} l'appelle avec un fond noir
+(\hex{\$00}, \hex{\$00}) et une seule position, rangée $\min(10, 24 -
+\mathit{rows})$ et colonne $\min(10, 40 - \mathit{width\_bytes})$ ; la
+première frame ne dépasse jamais 1\,920~octets (40×48), si bien qu'aucun
+plafond n'est nécessaire. Pour les projets neufs, \fichier{exemple.bin}
+mesure 268~octets en LGR (220 de code et de table, 48 de données) et
+295 en DLGR (231 + 64) et commence par \hex{78 A9 00 20} (\code{sei},
+\code{lda \#\$00}, \code{jsr remplit}) (mesure du 26~novembre 2026).
+
+\subsection{Apple //e : \code{a2\_dhgr\_draw}, double haute résolution (hors cahier)}
+\label{sec:asm-a2-dhgr}
+
+Exporteur \code{a2-asm} en \code{sw-dhgr} (ADR-044), fonction privée
+\code{a2\_dhgr\_asm}. \code{a2\_dhgr\_routine() -> String} engendre la
+routine et la table des 192~adresses de ligne (\code{a2d\_lo},
+\code{a2d\_hi}, mêmes valeurs que \code{a2\_lo}/\code{a2\_hi} du
+listing~\ref{lst:a2-draw}, calculées par \code{hgr\_line\_address}) ;
+\code{a2-asm} l'écrit dans \fichier{a2\_dhgr.s}. Le principe est celui de
+\code{a2\_lores\_draw}, appliqué à chaque \emph{ligne} : avec
+\code{80STORE} et \code{HIRES} actifs, \code{PAGE2} fait aller les accès
+à la page haute résolution (\hex{\$2000}--\hex{\$3FFF}) vers la mémoire
+auxiliaire. La routine suppose \code{HIRES} déjà actif (le programme
+d'exemple lit \hex{\$C057}). Le listing~\ref{lst:a2-dhgr} en reproduit le
+début ; suivent \code{a2d\_plan}, identique à \code{a2l\_plan} du
+listing~\ref{lst:a2-lores} aux étiquettes près, et les tables.
+
+\begin{lstlisting}[language={},caption={[Routine \code{a2\_dhgr\_draw}]Début
+  de la sortie de \code{a2\_dhgr\_routine()} (\fichier{asm.rs}), contenu de
+  \fichier{a2\_dhgr.s} (les 29~premières lignes).},label={lst:a2-dhgr}]
+; ---------------------------------------------------------------------------
+; a2_dhgr_draw : sprite double haute résolution masqué (format a2-dhgr),
+;   Apple //e avec carte 80 colonnes étendue. CPU 6502, vasm6502_oldstyle.
+;   Entrée (page zéro) : $F0/$F1 = données d'une frame, $F2 = ligne 0-191,
+;   $F3 = colonne paire, $F4 = largeur en colonnes, $F5 = hauteur.
+;   Par ligne : plan auxiliaire (80STORE + PAGE2) puis principal.
+;   Écran : (écran AND masque) OR données. Détruit A, X, Y, $F0-$FB.
+; ---------------------------------------------------------------------------
+a2_dhgr_draw:
+        lda $F5
+        sta $F7                 ; compteur de lignes
+a2d_ligne:
+        ldx $F2                 ; adresse de la ligne + colonne -> $FA/$FB
+        clc
+        lda a2d_lo,x
+        adc $F3
+        sta $FA
+        lda a2d_hi,x
+        adc #0
+        sta $FB
+        sta $C001               ; 80STORE : PAGE2 choisit la page haute résolution
+        sta $C055               ; PAGE2 : mémoire auxiliaire
+        jsr a2d_plan
+        sta $C054               ; PAGE1 : mémoire principale
+        jsr a2d_plan
+        inc $F2
+        dec $F7
+        bne a2d_ligne
+        rts
+\end{lstlisting}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Contrat de \code{a2\_dhgr\_draw} (\code{a2\_dhgr\_routine()},
+    \fichier{asm.rs}).}
+  \label{tab:asm-a2-dhgr}
+  \small
+  \begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    Élément & Valeur \\
+    \midrule
+    CPU, assembleur & MOS 6502 ; vasm 1.9a, \code{vasm6502\_oldstyle} ; Apple //e avec carte 80~colonnes étendue, double haute résolution page~1 (\hex{\$2000} des deux mémoires) \\
+    Entrées (page zéro) & \hex{\$F0}/\hex{\$F1} = données d'une frame \code{a2-dhgr} ; \hex{\$F2} = ligne (0--191) ; \hex{\$F3} = colonne (0--39, \emph{paire} pour garder les couleurs) ; \hex{\$F4} = largeur en colonnes ($2w/7$) ; \hex{\$F5} = hauteur \\
+    Algorithme & par ligne : \hex{\$FA}/\hex{\$FB} = \code{a2d\_lo}/\code{a2d\_hi} de la ligne + colonne ; \code{sta \$C001}, \code{sta \$C055}, plan auxiliaire (\code{a2d\_plan}), \code{sta \$C054}, plan principal ; chaque plan lit $n$ masques puis $n$ données et applique (écran AND masque) OR données ; compteur \hex{\$F7} \\
+    Registres & détruit \code{A}, \code{X}, \code{Y} et \hex{\$F0}--\hex{\$FB} ; suppose \code{HIRES} actif ; laisse \code{80STORE} actif ; pile : 4~octets \\
+    Positionnement & à 2~colonnes près en $x$ (7~points logiques, 28~points de l'écran), à la ligne près en $y$ ; aucun découpage : ligne + hauteur $\le 192$, colonne + largeur $\le 40$ \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Programme d'exemple.} \code{a2\_dhgr\_example(e:
+\&A2DhgrExample<'\_>) -> String} produit un binaire brut pour \hex{\$6000}.
+\code{A2DhgrExample<'a>} (\code{\#[derive(Debug, Clone)]}) a pour champs
+publics \code{data} (fichier \code{.a2d}, première frame), \code{fill:
+(u8, u8)} (octets de fond des mémoires principale et auxiliaire),
+\code{columns: u8}, \code{height: u8} et \code{positions: \&'a [(u8,
+u8)]} en (ligne, colonne paire) ; \code{frame\_len(\&self) -> u32} donne
+$4 \times \mathit{columns} \times \mathit{height}$. Le programme exécute
+\code{sei}, \code{sta \$C001} (80STORE), \code{lda \$C057} (HIRES : ainsi
+\code{PAGE2} vise la page haute résolution), \code{sta \$C055}, remplit
+\hex{\$2000}--\hex{\$3FFF} auxiliaire de \code{fill.1}, \code{sta \$C054},
+remplit la page principale de \code{fill.0}, puis \code{sta \$C00D}
+(80~colonnes), \code{sta \$C05E} (AN3 coupé : double haute résolution),
+\code{lda \$C050} et \code{lda \$C052} ; il appelle \code{a2\_dhgr\_draw}
+pour chaque position et boucle. \code{a2-asm} l'appelle avec un fond noir
+et une seule position, ligne $\min(80, 192 - h)$ et colonne $\min(10, 40
+- \mathit{colonnes})$ arrondie au pair inférieur (\code{\& !1}) ; au-delà
+de \code{A2\_BIN\_FRAME\_MAX} (23\,000~octets de première frame), il
+renonce au programme et le dit dans le manifeste (\enquote{\texttt{Pas de
+programme d'exemple : la première frame (\dots{} octets) dépasse 23000
+octets.}}) : c'est le cas des très grands sprites, un écran entier
+(140×192) faisant $4 \times 40 \times 192 = 30\,720$~octets (un sprite de
+140×143 en fait 22\,880 et tient encore). Pour le projet neuf, \fichier{exemple.bin} mesure
+812~octets (556 de code et de tables, 256 de données) et commence par
+\hex{78 8D 01 C0 AD 57 C0} (\code{sei}, \code{sta \$C001}, \code{lda
+\$C057}) (mesure du 26~novembre 2026).
+
 \subsection{Assemblage vérifié par les tests}
 \label{sec:asm-tests}
 
@@ -5887,7 +6369,15 @@ l'assemblage (\enquote{\texttt{ca65 absent : assemblage non vérifié}}).
 puis vérifie que le binaire commence par \hex{78} (\code{SEI}) et que
 $\hex{0x6000} + \mathit{taille} \le \hex{0xBF00}$ ; sans vasm, seule la
 relecture du \code{.a2h} est faite (\enquote{\texttt{vasm6502\_oldstyle
-absent : assemblage non vérifié}}). Lors de la mesure du 26~novembre
+absent : assemblage non vérifié}}). Les tests
+\code{a2\_lores\_roundtrip\_and\_example\_assembles} (\code{sw-lgr} puis
+\code{sw-dlgr}) et \code{a2\_dhgr\_roundtrip\_and\_example\_assembles}
+(\code{sw-dhgr}) font de même pour les trois modes à 16~couleurs : export
+par \code{a2-asm}, relecture de la première frame par
+\code{decode\_lores} ou \code{decode\_dhgr}, puis \code{vasm6502\_oldstyle
+-quiet -Fbin -o exemple.bin exemple.s}, code de sortie nul exigé (sortie
+d'erreur dans le message d'échec) ; sans vasm, seule la relecture est
+faite. Lors de la mesure du 26~novembre
 2026, cc65 (\code{ca65 V2.18}, paquet Ubuntu 2.19-1) et vasm~1.9a
 étaient installés.
 

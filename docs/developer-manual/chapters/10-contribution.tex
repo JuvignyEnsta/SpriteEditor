@@ -150,12 +150,12 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
 \begin{itemize}
   \item vingt-neuf machines éditables (les vingt-deux familles du cahier,
     plus le Sinclair QL, l'Apple //e et l'Apple IIGS ajoutés hors cahier),
-    85 modes (au
-    compte de \fichier{support-matrix.md} du 26 novembre 2026, dont
+    88 modes (au
+    compte de \fichier{support-matrix.md} du 26 novembre 2026 au soir, dont
     \code{sw-ehb} et \code{sw-ham6} de l'Amiga OCS, \code{sw-ham8} de
     l'AGA, les cinq modes LPIXEL et ATTRIBUTE de l'Enterprise, les deux
-    modes 528~points du DAI, les deux modes du QL et les deux modes
-    Apple) : PC moderne ; PC MCGA/VGA mode~13h ; ZX Spectrum ;
+    modes 528~points du DAI, les deux modes du QL, le mode de l'Apple IIGS
+    et les quatre modes de l'Apple //e) : PC moderne ; PC MCGA/VGA mode~13h ; ZX Spectrum ;
     C64 sprites matériels ; CPC modes 0/1/2 ; MSX1 et TI-99/4A sprites
     matériels ; MSX2 sprites mode~2 et modes bitmap SCREEN~5 à~8 (logiciels) ; MSX2+ et MSX turbo~R SCREEN~12 (YJK) ;
     CPC Plus sprites ASIC et modes logiciels 0/1/2 (encres de l'ASIC) ; Amiga OCS/ECS (sprites simples et attachés,
@@ -183,7 +183,12 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
     haute résolution (140×192~points logiques de 2~points de l'écran,
     6~couleurs, un seul groupe violet/vert ou bleu/orange par octet,
     largeurs et positions par 7~points logiques ; l'éditeur montre les
-    couleurs idéales, sans les franges NTSC des transitions, ADR-043) ;
+    couleurs idéales, sans les franges NTSC des transitions, ADR-043),
+    en basse résolution (40×48~blocs) et double basse résolution
+    (80×48~blocs) en 16~couleurs, et en double haute résolution
+    (140×192~points logiques de 4~points de l'écran, 16~couleurs,
+    largeurs et positions par 7~points logiques, colonne paire ; carte
+    80~colonnes étendue pour les trois modes doubles, ADR-044) ;
     Apple IIGS, hors cahier, en super haute résolution 320×200
     (16~couleurs parmi 4\,096, une seule palette pour l'écran, SCB à~0,
     ADR-042).
@@ -201,8 +206,7 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
     modes bitmap SCREEN~5 à~8 et sprites matériels du MSX2+ et du turbo~R,
     entrelacé 640×512 et palettes par bande de lignes de l'Enterprise, modes caractères et
     changement de registre par ligne du DAI, second écran (\hex{\$28000})
-    et clignotement du MODE~8 du QL, basse, double basse et double haute
-    résolution de l'Apple //e, 640×200, palettes par ligne et mode
+    et clignotement du MODE~8 du QL, 640×200, palettes par ligne et mode
     remplissage de l'Apple IIGS ;
   \item scènes : pas de décor (donc pas de color clash avec un décor), pas de
     multiplexage, partage des registres de couleur contrôlé seulement par
@@ -236,6 +240,14 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
     mêler violet/vert et bleu/orange sans diagnostic ; seul chaque sprite
     est contrôlé (ADR-043, \fichier{verification.md}) ; de même, un octet coloré du sprite impose son bit~7 aux
     points transparents du décor qu'il couvre (section~\ref{sec:mat-a2}) ;
+    les trois modes à 16~couleurs (ADR-044) n'ayant pas de contrainte
+    d'écran, la validation de scène n'y contrôle pas non plus
+    l'alignement des placements (7~points logiques et colonne paire en
+    double haute résolution, 2~blocs en double basse résolution) ; la
+    basse et la double basse résolution sont montrées en blocs nets, comme
+    dans MAME, sans les franges d'un moniteur réel, et la double haute
+    résolution en couleurs idéales (franges dans l'aperçu NTSC
+    seulement) ;
   \item pas d'agrandissement matériel (×2 C64/MSX, ×2/×4/×8 Next) dans le
     modèle (le CPC Plus le représente par trois modes) ; ni miroirs, ni
     rotation, ni sprites relatifs du Next ; FLASH Spectrum non géré ;
@@ -261,7 +273,11 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
     routine générée pour la liste d'affichage du programme d'exemple),
     68008 (Sinclair QL : au mot près, 8~points en MODE~4 et 4 en MODE~8),
     65816 (Apple IIGS : à l'octet près, 2~points) et 6502 de l'Apple //e
-    (à 2~octets près, 7~points logiques, colonne d'octet paire) ; les machines à sprites matériels ont des
+    (haute résolution : à 2~octets près, 7~points logiques, colonne
+    d'octet paire ; basse et double basse résolution : à l'octet près, 1
+    ou 2~blocs, et à la rangée de texte près, 2~blocs ; double haute
+    résolution : à 2~colonnes près, colonne paire ; routines des modes
+    doubles laissant \code{80STORE} actif) ; les machines à sprites matériels ont des
     programmes d'exemple (cartouches MSX et CPC Plus, \code{.nex} du Next)
     mais pas de routine réutilisable ; la cartouche des modes logiciels du
     CPC Plus est une banque de 16~Ko : au-delà de 16\,000~octets de première
@@ -301,7 +317,9 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
     \enquote{Pixel-run}), pas à un moniteur réel, et seuls 179 des
     576~points du sprite de test (cas le plus défavorable) ont à l'écran la
     couleur montrée par l'éditeur (l'aperçu NTSC de la vue montre les
-    franges) ;
+    franges) ; en double haute résolution, 159 des 576 ; la basse
+    résolution est comparée aux blocs nets de MAME (\enquote{Lores
+    artifacts} coupé) ;
     \code{zx-scr}, \code{pc-raw} et générateurs de code vérifiés par
     vecteurs ou compilation seulement ; aucune vérification sur matériel réel ;
     \crate{sprite-verify} dépend d'une session X11,
@@ -661,6 +679,20 @@ un serveur Xephyr commun) et, du \textbf{jalon~5} (en cours d'après le
     différente ; 12~tests de plus pour les deux machines, 295 au total
     (ADR-043, sections~\ref{sec:mat-a2}, \ref{sec:exp-a2},
     \ref{sec:asm-a2}, \ref{sec:api-apple} et~\ref{sec:verif-a2}) ;
+  \item Apple //e, basse, double basse et double haute résolution (même
+    soir, hors cahier) : modes \code{sw-lgr} (40×48~blocs),
+    \code{sw-dlgr} (80×48, bloc auxiliaire stocké tourné d'un bit vers la
+    droite) et \code{sw-dhgr} (140×192~points logiques de 4~points, motif
+    $\mathrm{rotr4}(c)$), palette \code{LORES\_PALETTE}, sans variante
+    nouvelle du modèle ; aperçu NTSC généralisé (\code{NtscPreview},
+    \code{ntsc\_preview}) ; formats \code{a2-lores} et \code{a2-dhgr},
+    routines 6502 \code{a2\_lores\_draw} et \code{a2\_dhgr\_draw} qui
+    atteignent la mémoire auxiliaire par \code{80STORE} + \code{PAGE2} ;
+    vérifiés dans MAME avec 0~point (LGR, DLGR) et 0~colonne (DHGR)
+    différents ; 5~tests de plus, 301 au total (ADR-044,
+    sections~\ref{sec:mat-a2}, \ref{sec:exp-a2-lores},
+    \ref{sec:exp-a2-dhgr}, \ref{sec:asm-a2-lores}, \ref{sec:asm-a2-dhgr},
+    \ref{sec:api-apple} et~\ref{sec:verif-a2}) ;
   \item Amiga OCS/ECS, Extra Half-Brite et HAM6 (24~novembre 2026) :
     nouvelle règle de palette \code{PaletteRule::HalfBrite} (demi-teintes
     imposées, diagnostic \code{palette.half-brite}), HAM6 en couleur directe
@@ -733,11 +765,10 @@ code :
     (\code{planned::QL}) : le second écran (\hex{\$28000}, bit~7 de
     \code{MC\_STAT}, qui recouvre les variables système de QDOS) et le
     clignotement du MODE~8, qui change l'affichage de la suite de la
-    ligne et demanderait une contrainte propre. Sur l'Apple //e, ajouté
-    hors cahier (\code{planned::APPLE2}) : basse résolution et double
-    basse résolution (LGR, DLGR : 40 ou 80 × 48 en 16~couleurs) et double
-    haute résolution (DHGR : 140×192 en 16~couleurs, mémoire auxiliaire,
-    couleurs NTSC dépendant des voisins). Sur l'Apple IIGS
+    ligne et demanderait une contrainte propre. L'Apple //e, ajouté
+    hors cahier, n'a plus de mode prévu depuis l'ouverture de la basse,
+    de la double basse et de la double haute résolution (ADR-044). Sur
+    l'Apple IIGS
     (\code{planned::APPLE2GS}) : le mode 640×200, une fois tranché le
     désaccord entre MAME et la documentation d'Apple sur la répartition
     des sous-palettes, et les palettes par ligne (SCB) avec le mode

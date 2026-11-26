@@ -80,6 +80,12 @@ docs/
     résolution : non affiché, il retarde les 7~points de l'octet d'un
     demi-point et fait passer leurs couleurs de violet/vert à bleu/orange ;
     commun aux 7~points, d'où la contrainte \code{AppleHgrGroups}.
+  \item[\code{80STORE} + \code{PAGE2} (Apple //e)] avec le commutateur
+    \code{80STORE} (\hex{\$C001}) actif, \code{PAGE2} (\hex{\$C055}) dirige
+    les lectures et écritures de la page texte (et, avec \code{HIRES}, de
+    la page haute résolution) vers la mémoire auxiliaire, le reste de la
+    mémoire restant principal ; \code{PAGE1} (\hex{\$C054}) revient
+    (routines \code{a2\_lores\_draw} et \code{a2\_dhgr\_draw}, ADR-044).
   \item[Bitplan] plan de bits : l'index de couleur d'un pixel est réparti
     sur plusieurs plans, un bit par plan (Atari ST : quatre plans entrelacés
     par mots de 16~bits ; Falcon : huit plans entrelacés ; Amiga : plans
@@ -95,6 +101,10 @@ docs/
   \item[Bloc] zone rectangulaire soumise à une contrainte de couleurs (8×8 pour
     le Spectrum et le SAM MODE~1, 8×1 pour les Thomson et le SAM MODE~2,
     groupe 4×1 pour le YJK).
+  \item[Bloc (Apple //e)] en basse résolution, rectangle de 7~points
+    de l'écran sur 4~lignes (3,5~points en double basse résolution),
+    codé par un quartet de 16~couleurs ; un octet de la page texte porte
+    deux blocs superposés.
   \item[Bloc d'amorçage] secteurs 0--1 (1\,024~octets) d'une disquette
     Amiga, chargés et exécutés par le Kickstart ; la cible \code{aga} y lit
     la suite de la disquette par \code{DoIO} (\code{CMD\_READ}).
@@ -149,9 +159,10 @@ docs/
     (\code{PaletteRule::NickFixBias}, code \code{palette.fixbias}).
   \item[Frame] image d'une animation (\code{Frame}).
   \item[Frange (NTSC)] couleur parasite qu'un moniteur couleur montre à la
-    transition entre deux couleurs de la haute résolution de l'Apple //e,
-    la couleur d'un point dépendant de ses voisins ; non montrée par
-    l'éditeur (ADR-043).
+    transition entre deux couleurs de la haute ou de la double haute
+    résolution de l'Apple //e, la couleur d'un point dépendant de ses
+    voisins ; non montrée par le dessin, mais par l'aperçu NTSC de la vue
+    (ADR-043, ADR-044).
   \item[Générateur de code] exporteur \code{code-c}, \code{code-rust} ou
     \code{code-python} qui convertit les fichiers d'un exporteur natif en
     source (\code{CodeExporter}).
@@ -183,6 +194,10 @@ docs/
     décrivent l'écran bande par bande ; adresse donnée par les ports
     \hex{\&82} et \hex{\&83} ; en ATTRIBUTE, le programme d'exemple en
     construit une entrée par ligne (figure~\ref{fig:ep-attr-lpt}).
+  \item[Mémoire auxiliaire (Apple //e)] second banc de 64~Kio de la
+    carte 80~colonnes étendue ; la double basse et la double haute
+    résolution y lisent une colonne sur deux (le bloc ou les points de
+    gauche de chaque colonne).
   \item[Masque] \code{Raster<bool>} de transparence ; \code{true} = opaque dans
     le modèle.
   \item[\code{MC\_STAT} (QL)] registre du ZX8301 en \hex{\$18063},
@@ -212,7 +227,9 @@ docs/
     (\code{PhysicalPalette}).
   \item[Point logique (Apple //e)] unité de l'éditeur en haute
     résolution : 2~points de l'écran (colonnes $2x$ et $2x + 1$), 140 par
-    ligne ; 7~points logiques = 2~octets.
+    ligne ; 7~points logiques = 2~octets. En double haute résolution :
+    4~points de l'écran ($4x$ à $4x + 3$, motif $\mathrm{rotr4}(c)$), 140
+    par ligne ; 7~points logiques = 2~colonnes = 4~octets.
   \item[Pixel logique] unité de coordonnées du mode, éventuellement non carrée
     à l'affichage (\code{PixelAspect}).
   \item[Placement] frame d'un sprite positionnée dans une scène

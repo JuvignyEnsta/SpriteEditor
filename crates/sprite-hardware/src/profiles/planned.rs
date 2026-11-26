@@ -128,20 +128,6 @@ pub const ATARI_FALCON: &[PlannedMode] = &[p(
     "Mêmes formats de pixels ; seuls 320×240 en 256 couleurs et en couleur vraie sont éditables.",
 )];
 
-/// Apple //e : modes encore prévus (haute résolution éditable).
-pub const APPLE2: &[PlannedMode] = &[
-    p(
-        "Basse résolution et double basse résolution",
-        "40×48 ou 80×48, 16 couleurs, blocs de 2 lignes de texte.",
-        "",
-    ),
-    p(
-        "Double haute résolution",
-        "140×192 en 16 couleurs (mémoire auxiliaire, carte 80 colonnes étendue).",
-        "Couleurs NTSC dépendant des voisins, comme la haute résolution.",
-    ),
-];
-
 /// Apple IIGS : modes encore prévus (super haute résolution 320 éditable).
 pub const APPLE2GS: &[PlannedMode] = &[
     p(

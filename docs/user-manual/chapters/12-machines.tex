@@ -1365,14 +1365,20 @@ exigences que les autres (référence technique, tests, vérification en
 \subsection{Apple~//e (\id{apple2e}) --- Apple~//e, Apple~//e améliorée}
 \label{sec:apple2e}
 
-Sprites \textbf{logiciels} masqués dans la \textbf{haute résolution} (HGR)
-de l'Apple~//e, page~1 en \texttt{\$2000}--\texttt{\$3FFF}
+Sprites \textbf{logiciels} masqués dans quatre modes graphiques de
+l'Apple~//e : la \textbf{haute résolution} (HGR, page~1 en
+\texttt{\$2000}--\texttt{\$3FFF}), la \textbf{basse résolution} (LGR) et la
+\textbf{double basse résolution} (DLGR, page texte~1 en
+\texttt{\$0400}--\texttt{\$07FF}), et la \textbf{double haute résolution}
+(DHGR, page~1 des mémoires auxiliaire et principale)
 \cite{a2e-techref,sather-iie,apple2-mame}. Comme le Sinclair QL, cette
 machine \textbf{n'est pas citée par le cahier d'inception} : elle a été
 ajoutée le 26 novembre 2026 à la demande de l'utilisateur, avec les mêmes
-exigences que les autres. Les couleurs naissent du signal NTSC : l'éditeur
-décrit l'écran en 140 points logiques de deux points de l'écran
-(section~\ref{sec:a2-hgr}, figure~\ref{fig:a2-hgr}).
+exigences que les autres. Les couleurs des deux hautes résolutions naissent
+du signal NTSC : l'éditeur décrit l'écran en 140 points logiques de deux
+(HGR) ou de quatre (DHGR) points de l'écran (sections~\ref{sec:a2-hgr}
+et~\ref{sec:a2-lores}, figures~\ref{fig:a2-hgr}, \ref{fig:a2-lores}
+et~\ref{fig:a2-dhgr}).
 \begin{center}
 \small
 \begin{tabular}{@{}llllll@{}}
@@ -1380,9 +1386,13 @@ décrit l'écran en 140 points logiques de deux points de l'écran
   Mode & Écran & Pixels & Couleurs & Taille & Défaut \\
   \midrule
   \id{sw-hgr} & 140×192 points logiques & 2:1 & 6 fixes & largeur multiple de 7 & 14×16 \\
+  \id{sw-lgr} & 40×48 blocs & 8:5 & 16 fixes & libre & 6×8 \\
+  \id{sw-dlgr} & 80×48 blocs & 4:5 & 16 fixes & largeur paire & 8×8 \\
+  \id{sw-dhgr} & 140×192 points logiques & 2:1 & 16 fixes & largeur multiple de 7 & 14×16 \\
   \bottomrule
 \end{tabular}
 \end{center}
+\paragraph{Haute résolution (\id{sw-hgr}).}
 \begin{itemize}
   \item \textbf{Palette imposée de 6 couleurs}
     (tableau~\ref{tab:apple2e-palette}), dans l'ordre noir, violet, vert,
@@ -1408,24 +1418,83 @@ décrit l'écran en 140 points logiques de deux points de l'écran
     comme dans MAME. L'intérieur des aplats a les couleurs de l'éditeur ;
     un point isolé ou une alternance de couleurs s'affiche autrement
     (section~\ref{sec:a2-hgr}). Ratio approché.
-  \item \textbf{Scènes} : pas de sprites matériels ; seules les références
-    des placements sont vérifiées (ni l'alignement sur 7 points ni les
-    groupes de couleurs de l'image assemblée).
   \item \textbf{Exports} : \id{png-atlas}, \id{a2-hgr} (par ligne : les
     masques puis les données des octets) et \id{a2-asm} (routine 6502
     \id{a2\_draw\_masked} avec la table des 192 adresses de ligne, pour
     \texttt{vasm6502\_oldstyle}, et programme d'exemple, binaire brut pour
     \texttt{\$6000}, lancé par \texttt{6000G} ou \texttt{CALL 24576}),
-    générateurs de code (section~\ref{sec:sauv-a2}). Les deux exporteurs
-    sont \textbf{validés par émulateur} : MAME 0.264, pilote
-    \texttt{apple2e}, 0 colonne différente entre la capture et le rendu,
-    par une copie de l'algorithme de MAME, de la mémoire attendue
-    (26 novembre 2026). Le programme d'exemple a été écrit directement en
-    mémoire ; aucun essai sur une machine réelle.
-  \item \textbf{Non géré, prévu} (listé par
-    \lstinline{sprite-cli profiles --all}) : basse résolution et double
-    basse résolution (40×48 ou 80×48, 16 couleurs), double haute résolution
-    (140×192 en 16 couleurs, mémoire auxiliaire).
+    générateurs de code (section~\ref{sec:sauv-a2}).
+\end{itemize}
+\paragraph{Basse et double basse résolution (\id{sw-lgr}, \id{sw-dlgr}).}
+\begin{itemize}
+  \item \textbf{Blocs} : chaque octet de la page texte~1 affiche
+    \textbf{deux blocs superposés}, le quartet de poids faible en haut ;
+    une rangée de texte (40 octets) fait donc deux lignes de blocs, et
+    l'écran 48 lignes de 24 rangées (section~\ref{sec:a2-lores},
+    figure~\ref{fig:a2-lores}). En double basse résolution (carte
+    \textbf{80 colonnes étendue} nécessaire), chaque colonne affiche un
+    bloc de la \textbf{mémoire auxiliaire} (à gauche) puis un bloc de la
+    mémoire principale, d'où 80 blocs par ligne.
+  \item \textbf{Palette imposée de 16 couleurs}
+    (tableau~\ref{tab:apple2e-palette16}), l'index étant le numéro de
+    couleur d'Apple (diagnostic \id{palette.fixed} si elle est modifiée).
+    \textbf{Aucune contrainte locale} : chaque bloc a son propre quartet.
+  \item \textbf{Taille} : au plus 40×48 (LGR) ou 80×48 (DLGR) blocs ;
+    6×8 ou 8×8 par défaut ; grille de 1×2 ou 2×2 ; largeur paire en
+    double basse résolution. Position horizontale à l'octet près (1 bloc
+    en LGR, 2 en DLGR), verticale à la rangée près (2 blocs) ; une
+    hauteur impaire est complétée à l'export par des blocs transparents.
+  \item \textbf{Transparence} par masque binaire au bloc près.
+  \item \textbf{Affichage} : MAME montre des blocs de couleur nets ; un
+    moniteur réel peut montrer des franges aux bords des blocs, que
+    l'éditeur ne modélise pas (pas d'aperçu NTSC dans ces modes). Ratios
+    approchés.
+  \item \textbf{Exports} : \id{png-atlas}, \id{a2-lores} (par rangée de
+    texte : masques puis données, plan auxiliaire d'abord en double basse
+    résolution) et \id{a2-asm} (routine \id{a2\_lores\_draw} et programme
+    d'exemple), générateurs de code (section~\ref{sec:sauv-a2-lores}).
+\end{itemize}
+\paragraph{Double haute résolution (\id{sw-dhgr}).}
+\begin{itemize}
+  \item \textbf{Points logiques} : l'écran a 560 points par ligne ;
+    4 points consécutifs alignés forment un \textbf{point logique} de
+    16 couleurs, soit 140×192 (section~\ref{sec:a2-lores},
+    figure~\ref{fig:a2-dhgr}). Chaque colonne d'octets montre 7 points de
+    la mémoire \textbf{auxiliaire} puis 7 de la mémoire principale :
+    \textbf{carte 80 colonnes étendue} nécessaire.
+  \item \textbf{Palette imposée de 16 couleurs}, la même que la basse
+    résolution (tableau~\ref{tab:apple2e-palette16}) ; aucune contrainte
+    de groupe : chaque point logique a ses propres bits.
+  \item \textbf{Taille} : largeur multiple de \textbf{7 points logiques}
+    (28 points de l'écran, 2 colonnes, soit 4 octets), au plus 140×192 ;
+    14×16 par défaut ; grille de 7×8. Position horizontale à
+    \textbf{deux colonnes près} (colonne paire), verticale à la ligne
+    près : une autre colonne de départ décalerait la phase des couleurs.
+  \item \textbf{Transparence} par masque binaire au point logique près ;
+    le bit~7 de l'écran est toujours conservé.
+  \item \textbf{Franges NTSC} : comme en haute résolution, la couleur d'un
+    point dépend de ses voisins ; l'éditeur dessine en couleurs idéales et
+    la case \ui{Aperçu NTSC} montre les franges (section~\ref{sec:a2-lores}).
+  \item \textbf{Exports} : \id{png-atlas}, \id{a2-dhgr} (par ligne :
+    masques et données de la mémoire auxiliaire, puis de la mémoire
+    principale) et \id{a2-asm} (routine \id{a2\_dhgr\_draw} et programme
+    d'exemple), générateurs de code (section~\ref{sec:sauv-a2-dhgr}).
+\end{itemize}
+\paragraph{Commun aux quatre modes.}
+\begin{itemize}
+  \item \textbf{Scènes} : pas de sprites matériels ; seules les références
+    des placements sont vérifiées (ni l'alignement ni les groupes de
+    couleurs de l'image assemblée).
+  \item \textbf{Vérification} : les exporteurs \id{a2-hgr},
+    \id{a2-lores}, \id{a2-dhgr} et \id{a2-asm} sont \textbf{validés par
+    émulateur} : MAME 0.264, pilote \texttt{apple2e} (26 novembre 2026).
+    Haute et double haute résolution : 0 colonne différente entre la
+    capture et le rendu de la mémoire attendue par une copie de
+    l'algorithme de MAME ; basse et double basse résolution : 0 point
+    différent entre la capture et les blocs attendus. Les programmes
+    d'exemple ont été écrits directement en mémoire ; aucun essai sur une
+    machine réelle.
+  \item Aucun mode de l'Apple~//e ne reste \enquote{prévu}.
 \end{itemize}
 
 \begin{table}[htbp]
@@ -1447,6 +1516,34 @@ décrit l'écran en 140 points logiques de deux points de l'écran
   3 & \pastille{1990FF} & bleu   & \texttt{1990FF} & \texttt{10} & 1 \\
   4 & \pastille{E66F00} & orange & \texttt{E66F00} & \texttt{01} & 1 \\
   5 & \pastille{FFFFFF} & blanc  & \texttt{FFFFFF} & \texttt{11} & conservé \\
+  \bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\small
+\caption[Palette de la basse et de la double haute résolution de l'Apple~//e]{Les
+  16 couleurs de la basse, de la double basse et de la double haute
+  résolution de l'Apple~//e : numéro (= index et quartet stocké en basse
+  résolution), nom, valeur RVB d'affichage (palette de MAME) et motif des
+  4 points de l'écran d'un point logique de double haute résolution, point
+  de gauche en tête. Les deux gris (5 et 10) ont la même valeur dans MAME.}
+\label{tab:apple2e-palette16}
+\newcommand{\pastille}[1]{\fcolorbox{gray}[HTML]{#1}{\rule{0pt}{0.55em}\rule{0.55em}{0pt}}}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}rlllc@{\hspace{12pt}}rlllc@{}}
+  \toprule
+  N° & & Nom & RVB & DHGR & N° & & Nom & RVB & DHGR \\
+  \midrule
+  0 & \pastille{000000} & noir & \texttt{000000} & \texttt{0000} & 8 & \pastille{406300} & brun & \texttt{406300} & \texttt{0010} \\
+  1 & \pastille{A70B40} & rouge foncé & \texttt{A70B40} & \texttt{0001} & 9 & \pastille{E66F00} & orange & \texttt{E66F00} & \texttt{0011} \\
+  2 & \pastille{401CF7} & bleu foncé & \texttt{401CF7} & \texttt{1000} & 10 & \pastille{808080} & gris clair & \texttt{808080} & \texttt{1010} \\
+  3 & \pastille{E628FF} & violet & \texttt{E628FF} & \texttt{1001} & 11 & \pastille{FF8BBF} & rose & \texttt{FF8BBF} & \texttt{1011} \\
+  4 & \pastille{007440} & vert foncé & \texttt{007440} & \texttt{0100} & 12 & \pastille{19D700} & vert clair & \texttt{19D700} & \texttt{0110} \\
+  5 & \pastille{808080} & gris foncé & \texttt{808080} & \texttt{0101} & 13 & \pastille{BFE308} & jaune & \texttt{BFE308} & \texttt{0111} \\
+  6 & \pastille{1990FF} & bleu moyen & \texttt{1990FF} & \texttt{1100} & 14 & \pastille{58F4BF} & aigue-marine & \texttt{58F4BF} & \texttt{1110} \\
+  7 & \pastille{BF9CFF} & bleu clair & \texttt{BF9CFF} & \texttt{1101} & 15 & \pastille{FFFFFF} & blanc & \texttt{FFFFFF} & \texttt{1111} \\
   \bottomrule
 \end{tabular}
 \end{table}
@@ -1555,10 +1652,9 @@ l'Apple~//e (section~\ref{sec:apple2e}) et l'Apple IIGS
 (section~\ref{sec:apple2gs}), éditables depuis le 26 novembre 2026, ne
 figurent pas dans le tableau~\ref{tab:prevues} : ils ne sont pas cités par
 le cahier et ont été ajoutés à la demande de l'utilisateur ; restent
-prévus le second écran et le clignotement du QL, la basse résolution, la
-double basse et la double haute résolution de l'Apple~//e, la super haute
+prévus le second écran et le clignotement du QL, la super haute
 résolution 640×200, les palettes par ligne et le mode remplissage du
-IIGS. Les
+IIGS (les quatre modes graphiques de l'Apple~//e sont éditables). Les
 informations recueillies pour les préparer, et les corrections apportées au
 cahier (tableau~\ref{tab:corrections}), sont consignées dans
 \fichier{docs/hardware/verification.md}.

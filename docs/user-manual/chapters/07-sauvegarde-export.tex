@@ -397,6 +397,23 @@ sections~\ref{sec:sauv-vga} à~\ref{sec:sauv-to9}.
     masque à~1) dans un octet noir et blanc (figure~\ref{fig:a2-hgr}).
     Aucune palette : les couleurs sont fixes. Adresse des lignes rappelée
     par le manifeste (section~\ref{sec:sauv-a2}). \\
+  \id{a2-lores} & Apple~//e, basse et double basse résolution &
+    un fichier \fichier{<nom>\_<sprite>.a2l} par sprite, toutes ses frames,
+    toujours masqué : par \textbf{rangée de texte} (2 lignes de blocs), les
+    $n$ octets de \textbf{masque} (quartet \texttt{\$F} = bloc conservé de
+    l'écran) puis les $n$ octets de \textbf{données} ; quartet faible =
+    bloc du haut ; en double basse résolution, plan de la mémoire
+    auxiliaire (blocs pairs, couleur tournée d'un bit vers la droite) puis
+    plan principal (figure~\ref{fig:a2-lores}). Aucune palette
+    (section~\ref{sec:sauv-a2-lores}). \\
+  \id{a2-dhgr} & Apple~//e, double haute résolution &
+    un fichier \fichier{<nom>\_<sprite>.a2d} par sprite, toutes ses frames,
+    toujours masqué : par ligne, $n$ masques et $n$ données de la mémoire
+    \textbf{auxiliaire}, puis $n$ masques et $n$ données de la mémoire
+    principale ($n = 2L/7$ colonnes) ; point logique $x$ = points de
+    l'écran $4x$ à $4x+3$, motif = couleur tournée d'un bit vers la droite ;
+    bit~7 toujours conservé (figure~\ref{fig:a2-dhgr}). Aucune palette
+    (section~\ref{sec:sauv-a2-dhgr}). \\
   \id{gs-shr} & Apple IIGS, super haute résolution 320 &
     un fichier \fichier{<nom>\_<sprite>.gss} par sprite, toutes ses
     frames, toujours masqué : par ligne, pour chaque octet (2 points,
@@ -815,7 +832,8 @@ commandes du tableau.
     rend pas la main au BASIC (section~\ref{sec:sauv-ql},
     chapitre~\ref{chap:tuto-ql}). Vérifié dans sQLux 1.1.2 (ROM Minerva
     1.98), MODE~4 et MODE~8. \\
-  \id{a2-asm} (Apple~//e, haute résolution) &
+  \id{a2-asm} (Apple~//e, haute résolution ; même exporteur pour les autres
+    modes, voir ci-dessous) &
     \fichier{a2\_draw.s} (routine et table des lignes),
     \fichier{<nom>\_<sprite>.a2h} par sprite (toutes les frames),
     \fichier{exemple.s} → \fichier{exemple.bin} (binaire brut chargé et
@@ -827,6 +845,29 @@ commandes du tableau.
     programme si la frame dépasse 23\,000 octets ; chargement sur la
     machine réelle non fourni (section~\ref{sec:sauv-a2}). Vérifié dans
     MAME 0.264 (\texttt{apple2e}). \\
+  \id{a2-asm} (Apple~//e, basse et double basse résolution) &
+    \fichier{a2\_lores.s} (routine \id{a2\_lores\_draw} et table des
+    24 rangées de texte), \fichier{<nom>\_<sprite>.a2l} par sprite,
+    \fichier{exemple.s} → \fichier{exemple.bin} (binaire brut pour
+    \texttt{\$6000}) &
+    masque les interruptions, remplit de noir la page texte~1 (et sa copie
+    en mémoire auxiliaire en double basse résolution), passe en graphique
+    basse résolution plein écran (80 colonnes et double résolution en
+    DLGR), affiche la première frame du premier sprite en rangée~10,
+    colonne~10 ; boucle sans fin (section~\ref{sec:sauv-a2-lores}).
+    Vérifié dans MAME 0.264 (\texttt{apple2e}). \\
+  \id{a2-asm} (Apple~//e, double haute résolution) &
+    \fichier{a2\_dhgr.s} (routine \id{a2\_dhgr\_draw} et table des
+    192 lignes), \fichier{<nom>\_<sprite>.a2d} par sprite,
+    \fichier{exemple.s} → \fichier{exemple.bin} (binaire brut pour
+    \texttt{\$6000}) &
+    masque les interruptions, remplit de noir la page~1 des deux mémoires,
+    passe en double haute résolution plein écran (80 colonnes, AN3 coupé),
+    affiche la première frame du premier sprite en ligne~80, colonne~10 ;
+    boucle sans fin. Carte 80 colonnes étendue nécessaire ; pas de
+    programme si la frame dépasse 23\,000 octets
+    (section~\ref{sec:sauv-a2-dhgr}). Vérifié dans MAME 0.264
+    (\texttt{apple2e}). \\
   \id{gs-asm} (Apple IIGS, super haute résolution 320) &
     \fichier{gs\_draw.s}, \fichier{<nom>\_<sprite>.gss} par sprite (toutes
     les frames), \fichier{<nom>.pal}, \fichier{exemple.s} et
@@ -927,7 +968,8 @@ correspondant (\id{cpc-linear} masqué, \id{sam-linear} masqué,
 \id{vga-linear}, \id{archimedes-sprite}, \id{msx2plus-yjk},
 \id{amiga-planar}, \id{next-sprites}, \id{cpcplus-asic},
 \id{msx1-patterns}, \id{msx2-sprites}, \id{msx2-bitmap}, \id{ep-linear},
-\id{dai-linear}, \id{ql-linear}, \id{a2-hgr}, \id{gs-shr}) ; le manifeste
+\id{dai-linear}, \id{ql-linear}, \id{a2-hgr}, \id{a2-lores},
+\id{a2-dhgr}, \id{gs-shr}) ; le manifeste
 rappelle les registres à charger et la position choisie, par exemple pour
 \id{cpc-asm} :
 \begin{lstlisting}
@@ -2832,7 +2874,9 @@ sauvegardez les mots recouverts avant l'affichage ou redessinez le fond.
 \label{sec:sauv-a2}
 
 Le mode \id{sw-hgr} de l'Apple~//e (\id{apple2e},
-section~\ref{sec:apple2e}) a deux exporteurs, tous deux \enquote{validés
+section~\ref{sec:apple2e}) a deux exporteurs (\id{a2-asm} sert aussi aux
+autres modes, sections~\ref{sec:sauv-a2-lores}
+et~\ref{sec:sauv-a2-dhgr}), tous deux \enquote{validés
 par émulateur} : MAME 0.264 \cite{apple2-mame}, pilote \texttt{apple2e},
 0 colonne différente (26 novembre 2026,
 section~\ref{sec:verif-emulateur}). Ils supposent l'écran décrit à la
@@ -3015,6 +3059,237 @@ La routine utilise la page zéro \texttt{\$F0}--\texttt{\$FB} : sous le
 BASIC Applesoft ou un DOS, vérifiez que ces adresses sont libres. Elle ne
 restaure pas le décor : pour animer, sauvegardez les octets recouverts
 avant l'affichage ou redessinez le fond.
+\end{astuce}
+
+\subsection{Apple~//e, basse et double basse résolution (\id{a2-lores}, \id{a2-asm})}
+\label{sec:sauv-a2-lores}
+
+Les modes \id{sw-lgr} et \id{sw-dlgr} de l'Apple~//e
+(section~\ref{sec:apple2e}) ont deux exporteurs, tous deux
+\enquote{validés par émulateur} : MAME 0.264 \cite{apple2-mame}, pilote
+\texttt{apple2e}, sprites de 6×6 (LGR) et 8×6 (DLGR) blocs des
+16 couleurs avec blocs transparents, trois positions, \textbf{0 point
+différent} dans les deux modes (26 novembre 2026,
+section~\ref{sec:verif-emulateur}). Ils supposent l'écran décrit à la
+section~\ref{sec:a2-lores} : page texte~1 en
+\texttt{\$0400}--\texttt{\$07FF}, 24 rangées entrelacées de 40 octets,
+deux blocs par octet \cite{a2e-techref}.
+
+\paragraph{\ui{Apple //e : sprite logiciel masqué en basse ou double basse
+résolution (16 couleurs)} (\id{a2-lores}).} Un fichier
+\fichier{<nom>\_<sprite>.a2l} par sprite, toutes ses frames à la suite,
+\textbf{toujours masqué}. Par frame, \textbf{rangée de texte} par rangée
+de haut en bas (une rangée = 2 lignes de blocs ; une hauteur impaire est
+complétée par une ligne de blocs transparents), le fichier contient
+(figure~\ref{fig:a2-lores}) :
+\begin{itemize}
+  \item en \textbf{LGR}, pour un sprite de $L$ blocs de large, les $n = L$
+    octets de \textbf{masque}, puis les $n$ octets de \textbf{données} ;
+  \item en \textbf{DLGR} ($L$ pair, $n = L/2$ colonnes), les $n$ masques et
+    les $n$ données du plan de la \textbf{mémoire auxiliaire} (blocs 0, 2,
+    4\ldots, couleur stockée tournée d'un bit vers la droite), puis les $n$
+    masques et les $n$ données du plan principal (blocs 1, 3, 5\ldots) ;
+  \item dans chaque octet, le quartet de poids faible est le bloc du haut,
+    celui de poids fort le bloc du bas ; un quartet de masque vaut
+    \texttt{\$F} pour un bloc transparent (écran conservé) et \texttt{\$0}
+    pour un bloc opaque, dont le quartet de données est la couleur.
+\end{itemize}
+Une frame occupe $2 \times L \times \lceil H/2 \rceil$ octets dans les deux
+modes. L'affichage consiste à faire \texttt{écran = (écran AND masque) OR
+données} pour chaque octet. Pas de fichier de palette : les couleurs sont
+fixes.
+
+\paragraph{Exemple réel.} Une balle de 8×8 pixels dessinée sur PC
+(orange \texttt{E06000}, reflet blanc, coins transparents), convertie en
+basse résolution, puis exportée par \id{a2-asm} :
+\begin{lstlisting}
+$ sprite-cli convert balle-pc.rsprite --machine apple2e --mode sw-lgr balle-lgr.rsprite
+perte : 49 pixel(s) ont changé de couleur (couleur cible la plus proche)
+perte : ratio de pixel différent (1:1 → 8:5) : l'image paraîtra déformée, aucun rééchantillonnage n'est appliqué
+projet converti : balle-lgr.rsprite
+$ sprite-cli export balle-lgr.rsprite --format a2-asm --out lgr
+lgr/a2_lores.s (2178 octets)
+lgr/balle_balle.a2l (64 octets)
+lgr/exemple.s (3468 octets)
+lgr/balle.manifest.txt (2067 octets)
+$ xxd -l 16 lgr/balle_balle.a2l
+00000000: ff0f 0000 0000 0fff 0090 f9f9 9999 9000  ................
+\end{lstlisting}
+L'orange devient la couleur~9 (orange), le blanc la couleur~15. La
+rangée~0 couvre les lignes \texttt{..OOOO..} et \texttt{.OWWOOO.}
+(O = orange, W = blanc) : la colonne~2 a l'orange en haut et le blanc en
+bas, d'où les données \texttt{\$F9} et le masque \texttt{\$00} ; la
+colonne~1 n'a qu'un bloc orange en bas, d'où \texttt{\$90} et le masque
+\texttt{\$0F} (bloc du haut conservé). Exportée en double basse
+résolution, la même balle donne, pour la rangée~0, le plan auxiliaire
+\texttt{ff 00 00 0f} / \texttt{00 fc cc c0} (orange stocké \texttt{C})
+puis le plan principal \texttt{0f 00 00 ff} / \texttt{90 f9 99 00}, soit
+4 colonnes et toujours 64 octets par frame. Extrait réel du manifeste :
+\begin{lstlisting}
+Écran : page texte 1 ($0400–$07FF), rangée r en $0400 + (r mod 8) × $80 + (r / 8) × 40 ; un octet = 2 blocs (quartet faible en haut).
+balle_balle.a2l : 8×8 blocs, 8 octet(s) par rangée, 4 rangée(s) de texte, 64 octets par frame
+  frame #0   balle/défaut/0                   décalage      0 (0x0000), 64 octets
+a2_lores.s : routine a2_lores_draw et table des rangées de texte.
+exemple.s → exemple.bin (binaire brut pour $6000) : première frame en rangée 10, colonne 10 ; fond noir.
+\end{lstlisting}
+
+\paragraph{\id{a2-asm} en basse résolution.} Fichiers :
+\fichier{a2\_lores.s} (routine et table des 24 adresses de rangée), les
+fichiers \fichier{.a2l} de \id{a2-lores}, identiques, et
+\fichier{exemple.s}, pour \texttt{vasm6502\_oldstyle} :
+\begin{center}
+\begin{tabular}{@{}lp{11.5cm}@{}}
+  \toprule
+  Élément & Valeur \\
+  \midrule
+  \id{a2\_lores\_draw} & paramètres en \textbf{page zéro} :
+    \texttt{\$F0}/\texttt{\$F1} = adresse des données d'une frame
+    (\id{a2-lores}), \texttt{\$F2} = rangée de texte (0 à 23),
+    \texttt{\$F3} = colonne (0 à 39), \texttt{\$F4} = largeur en octets
+    ($L$ en LGR, $L/2$ en DLGR), \texttt{\$F5} = hauteur en rangées
+    ($\lceil H/2 \rceil$), \texttt{\$F6} = 0 (LGR) ou 1 (DLGR) \\
+  Effet & pour chaque rangée et chaque octet : \texttt{écran = (écran AND
+    masque) OR données} ; en DLGR, d'abord le plan auxiliaire, atteint par
+    \textbf{80STORE + PAGE2} (\texttt{\$C001}, \texttt{\$C055} : seule la
+    page texte bascule vers la mémoire auxiliaire, les données du sprite
+    restent lues en mémoire principale), puis PAGE1 (\texttt{\$C054}) et
+    le plan principal ; laisse 80STORE actif en DLGR \\
+  Registres & \texttt{A}, \texttt{X}, \texttt{Y} et la page zéro
+    \texttt{\$F0}--\texttt{\$FB} détruits \\
+  Position & à l'octet près horizontalement (1 bloc en LGR, 2 en DLGR), à
+    la rangée près verticalement (2 blocs) ; aucun découpage aux bords \\
+  \bottomrule
+\end{tabular}
+\end{center}
+\fichier{exemple.s} produit, avec
+\texttt{vasm6502\_oldstyle -Fbin -o exemple.bin exemple.s}, un binaire
+brut pour \texttt{\$6000} (\texttt{6000G} ou \texttt{CALL 24576}) qui
+masque les interruptions, remplit la page texte~1 d'octets noirs (et, en
+DLGR, sa copie en mémoire auxiliaire par 80STORE + PAGE2), choisit
+l'affichage (LGR : coupe 80STORE, 80 colonnes et double résolution ;
+DLGR : 80 colonnes \texttt{\$C00D} et double résolution \texttt{\$C05E}),
+passe en graphique plein écran, page~1, basse résolution, affiche la
+première frame du premier sprite en rangée~10, colonne~10 (ramenées dans
+l'écran) et boucle sans fin. Assemblage réel de la balle :
+\fichier{exemple.bin} de 284 octets en LGR et de 295 octets en DLGR, tous
+deux commençant par \texttt{78} (\texttt{SEI}). Le programme est assemblé
+par le test \id{a2\_lores\_roundtrip\_and\_example\_assembles} du dépôt
+quand vasm est installé. Comme en haute résolution, l'éditeur ne produit
+ni disquette ni fichier DOS : le transfert vers une machine réelle n'a pas
+été vérifié.
+
+\subsection{Apple~//e, double haute résolution (\id{a2-dhgr}, \id{a2-asm})}
+\label{sec:sauv-a2-dhgr}
+
+Le mode \id{sw-dhgr} de l'Apple~//e (section~\ref{sec:apple2e}) a deux
+exporteurs, tous deux \enquote{validés par émulateur} : MAME 0.264
+\cite{apple2-mame}, pilote \texttt{apple2e}, sprite de 14×16 points
+logiques des 16 couleurs avec points transparents, trois positions,
+\textbf{0 colonne différente} entre la capture et le rendu, par une copie
+de l'algorithme de MAME, de la mémoire attendue (26 novembre 2026,
+section~\ref{sec:verif-emulateur}). Ils supposent l'écran décrit à la
+section~\ref{sec:a2-lores} et une \textbf{carte 80 colonnes étendue} :
+page~1 en \texttt{\$2000}--\texttt{\$3FFF} des mémoires auxiliaire et
+principale, lignes entrelacées comme en haute résolution
+\cite{a2e-techref}.
+
+\paragraph{\ui{Apple //e : sprite logiciel masqué en double haute
+résolution (16 couleurs)} (\id{a2-dhgr}).} Un fichier
+\fichier{<nom>\_<sprite>.a2d} par sprite, toutes ses frames à la suite,
+\textbf{toujours masqué}. Pour un sprite de $L$ points logiques ($L$
+multiple de 7), une ligne couvre $n = 2L/7$ colonnes ; par frame, ligne
+par ligne de haut en bas, le fichier contient les $n$ masques et les $n$
+données de la \textbf{mémoire auxiliaire}, puis les $n$ masques et les $n$
+données de la \textbf{mémoire principale} (figure~\ref{fig:a2-dhgr}) :
+\begin{itemize}
+  \item le point logique $x$ couvre les points de l'écran $4x$ à $4x+3$ ;
+    le point $4x+k$ est allumé si le bit~$k$ du motif de la couleur (la
+    couleur tournée d'un bit vers la droite) l'est ;
+  \item le point $d$ est dans la colonne $\lfloor d/14 \rfloor$ : bit
+    $d \bmod 14$ de l'octet auxiliaire si $d \bmod 14 < 7$, sinon bit
+    $d \bmod 14 - 7$ de l'octet principal (bit~0 à gauche) ;
+  \item \textbf{masque} : bit à~1 = point de l'écran conservé ; le bit~7
+    du masque vaut toujours~1 (le bit~7 de l'écran est gardé).
+\end{itemize}
+Une frame occupe $4 \times n \times H$ octets. L'affichage consiste à
+faire \texttt{écran = (écran AND masque) OR données} pour chaque octet, à
+une colonne \textbf{paire}.
+
+\paragraph{Exemple réel.} La même balle convertie en double haute
+résolution : sa largeur passe de 8 à \textbf{14} points logiques (multiple
+de 7 ; les points ajoutés sont transparents), soit 4 colonnes.
+\begin{lstlisting}
+$ sprite-cli convert balle-pc.rsprite --machine apple2e --mode sw-dhgr balle-dhgr.rsprite
+perte : sprite « balle » : taille 8×8 → 14×8
+perte : 49 pixel(s) ont changé de couleur (couleur cible la plus proche)
+perte : ratio de pixel différent (1:1 → 2:1) : l'image paraîtra déformée, aucun rééchantillonnage n'est appliqué
+projet converti : balle-dhgr.rsprite
+$ sprite-cli export balle-dhgr.rsprite --format a2-asm --out dhgr
+dhgr/a2_dhgr.s (3674 octets)
+dhgr/balle_balle.a2d (128 octets)
+dhgr/exemple.s (5075 octets)
+dhgr/balle.manifest.txt (2312 octets)
+$ xxd -l 16 dhgr/balle_balle.a2d
+00000000: ff80 ffff 0033 0000 81f8 ffff 1806 0000  .....3..........
+\end{lstlisting}
+La ligne~0 (\texttt{..OOOO..} suivie de 6 points transparents) donne les
+masques auxiliaires \texttt{FF 80 FF FF}, les données auxiliaires
+\texttt{00 33 00 00}, les masques principaux \texttt{81 F8 FF FF} et les
+données principales \texttt{18 06 00 00}. Le motif de l'orange (9) est
+\texttt{\$C} : chaque point orange $x$ allume les points $4x+2$ et
+$4x+3$ ; le point logique~2 allume ainsi les points 10 et 11 (bits 3 et~4
+de l'octet principal de la colonne~0 : \texttt{\$18}), les points 3 et~4
+les points 14, 15, 18 et~19 (bits 0, 1, 4 et~5 de l'octet auxiliaire de
+la colonne~1 : \texttt{\$33}).
+
+\paragraph{\id{a2-asm} en double haute résolution.} Fichiers :
+\fichier{a2\_dhgr.s} (routine et table des 192 adresses de ligne), les
+fichiers \fichier{.a2d} de \id{a2-dhgr}, identiques, et
+\fichier{exemple.s}, pour \texttt{vasm6502\_oldstyle} :
+\begin{center}
+\begin{tabular}{@{}lp{11.5cm}@{}}
+  \toprule
+  Élément & Valeur \\
+  \midrule
+  \id{a2\_dhgr\_draw} & paramètres en \textbf{page zéro} :
+    \texttt{\$F0}/\texttt{\$F1} = adresse des données d'une frame
+    (\id{a2-dhgr}), \texttt{\$F2} = ligne (0 à 191), \texttt{\$F3} =
+    colonne (0 à 39, \textbf{paire}), \texttt{\$F4} = largeur en colonnes
+    ($2L/7$), \texttt{\$F5} = hauteur en lignes \\
+  Effet & pour chaque ligne, adresse prise dans la table
+    \id{a2d\_lo}/\id{a2d\_hi} ; plan auxiliaire, atteint par
+    \textbf{80STORE + HIRES + PAGE2} (\texttt{\$C001}, \texttt{\$C055} :
+    seule la page haute résolution bascule), puis PAGE1
+    (\texttt{\$C054}) et plan principal ; pour chaque octet :
+    \texttt{écran = (écran AND masque) OR données}. Suppose HIRES actif ;
+    laisse 80STORE actif \\
+  Registres & \texttt{A}, \texttt{X}, \texttt{Y} et la page zéro
+    \texttt{\$F0}--\texttt{\$FB} détruits \\
+  Position & à \textbf{deux colonnes} près horizontalement (7 points
+    logiques), à la ligne près verticalement ; aucun découpage aux bords \\
+  \bottomrule
+\end{tabular}
+\end{center}
+\fichier{exemple.s} produit, avec
+\texttt{vasm6502\_oldstyle -Fbin -o exemple.bin exemple.s}, un binaire
+brut pour \texttt{\$6000} (\texttt{6000G} ou \texttt{CALL 24576}) qui
+masque les interruptions, active 80STORE et HIRES, remplit de noir la
+page~1 de la mémoire auxiliaire (par PAGE2) puis de la mémoire
+principale, passe en double haute résolution plein écran (80 colonnes
+\texttt{\$C00D}, AN3 coupé \texttt{\$C05E}, graphique, plein écran),
+affiche la première frame du premier sprite en ligne~80, colonne~10
+(ramenées dans l'écran) et boucle sans fin ; si la première frame dépasse
+23\,000 octets, aucun programme n'est produit. Assemblage réel de la
+balle : \fichier{exemple.bin} de 684 octets, commençant par \texttt{78}
+(\texttt{SEI}). Le programme est assemblé par le test
+\id{a2\_dhgr\_roundtrip\_and\_example\_assembles} du dépôt quand vasm est
+installé ; le transfert vers une machine réelle n'a pas été vérifié.
+
+\begin{astuce}[Franges en double haute résolution]
+Comme en haute résolution, un moniteur couleur teinte les transitions
+entre deux couleurs. Cochez \ui{Aperçu NTSC} dans le panneau
+\ui{Affichage} pour les voir avant d'exporter, et préférez les aplats de
+plusieurs points logiques (section~\ref{sec:a2-lores}).
 \end{astuce}
 
 \subsection{Apple IIGS, super haute résolution 320×200 (\id{gs-shr}, \id{gs-asm})}
@@ -3402,6 +3677,7 @@ Du moins au plus sûr :
   \id{dai-linear}, \id{dai-asm} & validé par émulateur & MAME 0.264 \cite{dai-mame} (pilote \texttt{dai}, ROM \fichier{dai.zip} fournie par l'utilisateur, 23 et 26 novembre 2026), modes graphiques 528, 352, 176 et 88 points en 16 et 4 couleurs (registres de test 1, 3, 12, 14), via la routine \id{dai\_draw\_masked} ; comparaison exacte des couleurs ; programme écrit directement en mémoire (\texttt{\&1000}), chargement sur la machine non exercé \\
   \id{ql-linear}, \id{ql-asm} & validé par émulateur & sQLux 1.1.2 \cite{sqlux} (ROM Minerva 1.98 fournie avec l'émulateur, 26 novembre 2026), MODE~4 et MODE~8, via la routine \id{ql\_draw\_masked} ; programme d'exemple chargé par le BASIC (\texttt{RESPR}, \texttt{LBYTES}, \texttt{CALL}) depuis un répertoire présenté comme Microdrive~1 ; comparaison exacte des couleurs ; non essayé sur un QL réel ni avec une autre ROM \\
   \id{a2-hgr}, \id{a2-asm} & validé par émulateur & MAME 0.264 \cite{apple2-mame} (pilote \texttt{apple2e}, ROM \fichier{apple2e.zip} fournie par l'utilisateur, slots 4 et 6 vides, 26 novembre 2026), via la routine \id{a2\_draw\_masked} ; la capture est comparée exactement au rendu de la mémoire attendue par une copie de l'algorithme de MAME (couleurs NTSC, franges comprises), et non aux couleurs de l'éditeur ; programme écrit directement en mémoire (\texttt{\$6000}), chargement sur la machine non exercé \\
+  \id{a2-lores}, \id{a2-dhgr}, \id{a2-asm} (basse, double basse et double haute résolution) & validé par émulateur & MAME 0.264 (pilote \texttt{apple2e}, mêmes conditions, 26 novembre 2026), via les routines \id{a2\_lores\_draw} (LGR, DLGR) et \id{a2\_dhgr\_draw} (DHGR), trois positions par mode ; basse et double basse résolution : 0 point différent avec les blocs attendus (MAME affiche des blocs nets) ; double haute résolution : 0 colonne différente avec le rendu de la mémoire attendue par l'algorithme de MAME ; programmes écrits directement en mémoire, chargement sur la machine non exercé \\
   \id{gs-shr}, \id{gs-asm} & validé par émulateur & MAME 0.264 (pilotes \texttt{apple2gs}, ROM~03, et \texttt{apple2gsr1}, ROM~01 ; \fichier{apple2gs.zip} et \fichier{apple2gs.chr} fournis par l'utilisateur, 26 novembre 2026), via la routine \id{gs\_draw\_masked} ; comparaison exacte des couleurs (composantes de 4~bits $\times\,17$) ; programme écrit directement en mémoire (\texttt{\$00:2000}), chargement sur la machine non exercé \\
   \id{sam-linear}, \id{sam-asm} & validé par émulateur & SimCoupe 1.2.15 \cite{simcoupe}, comparaison octet par octet de la mémoire écran (MODE~1 à~4) et pixel par pixel de l'écran rendu (MODE~1 à~3) \\
   \id{amiga-sprite} & validé par émulateur & FS-UAE 3.0.3 \cite{fsuae} (A500, Kickstart 1.3), sprites simples et attachés \\
@@ -3451,7 +3727,11 @@ les octets écrits sont les bons et que MAME les affiche comme prévu, franges
 NTSC comprises ; elle établit aussi que ces franges existent : sur le
 sprite de test, le plus défavorable, 179 des 576 points opaques
 seulement s'affichent dans la couleur montrée par l'éditeur, l'intérieur
-des aplats étant exact (section~\ref{sec:a2-hgr}).
+des aplats étant exact (section~\ref{sec:a2-hgr}). Il en va de même en
+double haute résolution (159 points sur 576, sprite à bandes de 2 points
+logiques, section~\ref{sec:a2-lores}) ; la basse et la double basse
+résolution, affichées par MAME en blocs nets, sont comparées directement
+aux blocs attendus.
 \end{verif}
 
 \subsection{L'outil \id{sprite-verify} (utilisateurs avancés)}
@@ -3476,7 +3756,7 @@ cargo run -p sprite-verify -- sam        # sam-linear + sam-asm dans SimCoupe (M
 cargo run -p sprite-verify -- amiga      # amiga-sprite simple et attaché dans FS-UAE (A500)
 cargo run -p sprite-verify -- aga        # amiga-aga-sprite 16/32/64 px dans FS-UAE (A1200)
 cargo run -p sprite-verify -- amiga-sw   # amiga-planar + amiga-asm (7 modes x 2 routines) dans FS-UAE
-cargo run -p sprite-verify -- apple2     # a2-hgr + a2_draw_masked (6502) dans MAME (apple2e, HGR)
+cargo run -p sprite-verify -- apple2     # a2-hgr, a2-lores, a2-dhgr + routines 6502 dans MAME (apple2e, HGR, LGR, DLGR, DHGR)
 cargo run -p sprite-verify -- apple2gs   # gs-shr + gs_draw_masked (65816) dans MAME (ROM 03 et ROM 01)
 cargo run -p sprite-verify -- archimedes # archimedes-sprite + archimedes-asm dans MAME (modes 9, 12, 13)
 cargo run -p sprite-verify -- atari      # atari-planar + atari-asm (ST, STE), falcon-sprite + falcon-asm
@@ -3625,7 +3905,11 @@ les cibles :
     \texttt{timeout} (120~s) ; un script Lua attend 2~secondes émulées,
     écrit le programme d'exemple en \texttt{\$6000}, le relit et y place le
     compteur ordinal ; 1~seconde plus tard, il enregistre une capture
-    (560×192, un point de l'écran sur 2 colonnes) et quitte ;
+    (560×192, un point de l'écran sur 2 colonnes) et quitte. La cible
+    enchaîne ainsi les quatre modes : haute résolution, basse et double
+    basse résolution (sprites de 6×6 et 8×6 blocs), double haute
+    résolution (sprite de 14×16 points logiques), trois positions
+    chacun ;
   \item Apple IIGS (\id{apple2gs}) : \texttt{mame} (version 0.264
     utilisée) et \textbf{cc65} (\texttt{ca65} et \texttt{ld65} dans le
     \texttt{PATH} ; paquet \texttt{cc65} sur Debian et Ubuntu) ; le jeu de
@@ -3831,7 +4115,11 @@ ignorent les franges : la mesure complémentaire (179 points sur 576 dans
 la couleur de l'éditeur, sur un sprite où chaque point change de couleur)
 est donnée à titre d'information, et un test unitaire établit
 séparément que l'intérieur des aplats a exactement les couleurs de
-l'éditeur. MAME convertissant les octets de couleur par une table
+l'éditeur. La même cible a ensuite donné 0 point différent en basse et en
+double basse résolution (capture comparée aux blocs attendus) et
+0 colonne différente en double haute résolution (rendu par l'algorithme
+de MAME, phase 80 colonnes ; 159 points sur 576 dans la couleur de
+l'éditeur). MAME convertissant les octets de couleur par une table
 connue (rouge et vert : 0, 33, 70, 102, 153, 185, 222, 255 ; bleu : 0, 69,
 186, 255), la comparaison y est exacte, sans rattachement aux couleurs
 voisines ; un essai préalable sur les 256 couleurs avait confirmé l'ordre

@@ -263,8 +263,8 @@ const IMPLEMENTED: &[MachineProfile] = &[
         family: "Apple",
         models: &["Apple //e", "Apple //e améliorée"],
         modes: apple2::MODES,
-        planned: planned::APPLE2,
-        notes: "Sprites logiciels en haute résolution (6 couleurs NTSC).",
+        planned: &[],
+        notes: "Sprites logiciels en haute résolution (6 couleurs NTSC), basse et double basse résolution (16 couleurs), double haute résolution (16 couleurs, carte 80 colonnes étendue).",
     },
     MachineProfile {
         id: "apple2gs",

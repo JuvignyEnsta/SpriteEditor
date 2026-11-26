@@ -1,0 +1,115 @@
+% Apple //e, basse résolution (LGR) et double basse résolution (DLGR) :
+% un octet de la page texte = deux blocs superposés (quartet faible = bloc
+% du haut) ; en DLGR, par colonne, octet de la mémoire auxiliaire (bloc de
+% gauche, couleur tournée d'un bit vers la droite) puis octet de la mémoire
+% principale ; octets du format a2-lores
+% (crates/sprite-hardware/src/profiles/apple2.rs,
+%  crates/sprite-formats/src/native/apple2.rs, référence [apple2-lores]).
+%
+% Valeurs RÉELLES : vecteur du test native::apple2::tests::lores_reference_vectors :
+%   blocs 2×2 : haut 1, 15 ; bas 9, transparent
+%   -> LGR  : 00 F0 91 0F (masques, puis données) ;
+%   -> DLGR : 00 C8 F0 0F (auxiliaire : masque, données ; puis principal).
+% Couleurs d'affichage : palette du profil (valeurs RVB de MAME).
+\begin{tikzpicture}[font=\footnotesize\sffamily,x=1cm,y=1cm]
+  \definecolor{a2rougef}{RGB}{167,11,64}
+  \definecolor{a2orange}{RGB}{230,111,0}
+  \colorlet{transp}{gray!12}
+  % Bloc : #1 x gauche, #2 y bas, #3 largeur, #4 couleur (t = transparent),
+  % #5 texte, #6 couleur du texte. Hauteur 1,5 cm.
+  \def\aiitransp{t}%
+  \newcommand{\aiiblock}[6]{%
+    \def\aiiarg{#4}%
+    \ifx\aiiarg\aiitransp
+      \fill[transp] (#1,#2) rectangle ++(#3,1.5);
+      \fill[gray!40] (#1,#2) rectangle ++(#3/2,0.75);
+      \fill[gray!40] (#1+#3/2,#2+0.75) rectangle ++(#3/2,0.75);
+    \else
+      \fill[#4] (#1,#2) rectangle ++(#3,1.5);
+    \fi
+    \draw[gray] (#1,#2) rectangle ++(#3,1.5);
+    \node[text=#6,font=\small\sffamily] at (#1+#3/2,#2+0.75) {#5};
+  }
+  % Octet de l'écran : #1 x centre ; #2, #3 couleur et texte du quartet
+  % fort (bloc du bas) ; #4, #5 couleur et texte du quartet faible (haut) ;
+  % #6, #7 couleurs des deux textes.
+  \newcommand{\aiibyte}[7]{%
+    \fill[#2] (#1-1.1,4.2) rectangle ++(1.1,0.7);
+    \fill[#4] (#1,4.2) rectangle ++(1.1,0.7);
+    \draw[gray] (#1-1.1,4.2) rectangle ++(2.2,0.7);
+    \draw[gray] (#1,4.2) -- ++(0,0.7);
+    \node[font=\small\ttfamily,text=#6] at (#1-0.55,4.55) {#3};
+    \node[font=\small\ttfamily,text=#7] at (#1+0.55,4.55) {#5};
+    \node[font=\tiny\sffamily,text=gray!70!black] at (#1-0.55,4.05) {bas};
+    \node[font=\tiny\sffamily,text=gray!70!black] at (#1+0.55,4.05) {haut};
+  }
+  % Ligne du fichier : #1 x du premier octet, #2 liste valeur/couleur.
+  \newcommand{\aiifile}[2]{%
+    \foreach \aiiv/\aiic [count=\i from 0] in {#2} {
+      \node[draw,fill=\aiic,minimum width=0.85cm,minimum height=0.5cm,
+            font=\scriptsize\ttfamily] at (#1+0.9*\i,2.75) {\aiiv};
+    }
+  }
+
+  % --- Titres -------------------------------------------------------------------------
+  \node[font=\small\sffamily\bfseries] at (2.4,9.55)
+    {Basse résolution (LGR) : 40×48 blocs};
+  \node[font=\small\sffamily\bfseries] at (9.6,9.55)
+    {Double basse résolution (DLGR) : 80×48 blocs};
+  \draw[gray!50,dashed] (5.7,2.2) -- (5.7,9.8);
+
+  % --- Blocs (éditeur) ----------------------------------------------------------------
+  \node[anchor=east,align=right] at (-0.2,7.5) {blocs\\(éditeur)};
+  % LGR : blocs de 2,4 × 1,5 (rapport 8:5).
+  \aiiblock{0}{7.5}{2.4}{a2rougef}{1}{white}
+  \aiiblock{2.4}{7.5}{2.4}{white}{15}{black}
+  \aiiblock{0}{6.0}{2.4}{a2orange}{9}{black}
+  \aiiblock{2.4}{6.0}{2.4}{t}{}{black}
+  \node[font=\tiny\sffamily,text=gray!70!black] at (1.2,5.8) {colonne 0};
+  \node[font=\tiny\sffamily,text=gray!70!black] at (3.6,5.8) {colonne 1};
+  % DLGR : blocs de 1,2 × 1,5 (rapport 4:5).
+  \aiiblock{8.4}{7.5}{1.2}{a2rougef}{1}{white}
+  \aiiblock{9.6}{7.5}{1.2}{white}{15}{black}
+  \aiiblock{8.4}{6.0}{1.2}{a2orange}{9}{black}
+  \aiiblock{9.6}{6.0}{1.2}{t}{}{black}
+  \node[font=\tiny\sffamily,text=gray!70!black,anchor=east] at (9.55,5.8) {auxiliaire};
+  \node[font=\tiny\sffamily,text=gray!70!black,anchor=west] at (9.65,5.8) {principale};
+  \draw[very thick,red!70!black] (9.6,5.95) -- (9.6,9.05);
+
+  % --- Octets de l'écran --------------------------------------------------------------
+  \node[anchor=east,align=right] at (-0.2,4.55) {octets\\de l'écran};
+  \draw[-{Stealth},gray] (1.2,5.65) -- (1.2,4.95);
+  \draw[-{Stealth},gray] (3.6,5.65) -- (3.6,4.95);
+  \aiibyte{1.2}{a2orange}{9}{a2rougef}{1}{black}{white}
+  \aiibyte{3.6}{transp}{0}{white}{F}{black}{black}
+  \node[font=\scriptsize\sffamily,align=center] at (1.2,3.45) {données \texttt{\$91}\\masque \texttt{\$00}};
+  \node[font=\scriptsize\sffamily,align=center] at (3.6,3.45) {données \texttt{\$0F}\\masque \texttt{\$F0}};
+  % DLGR : l'octet auxiliaire porte les couleurs tournées (1 -> 8, 9 -> C).
+  \draw[-{Stealth},gray] (9.0,5.65) -- (7.8,4.95);
+  \draw[-{Stealth},gray] (10.2,5.65) -- (11.4,4.95);
+  \aiibyte{7.8}{a2orange}{C}{a2rougef}{8}{black}{white}
+  \aiibyte{11.4}{transp}{0}{white}{F}{black}{black}
+  \node[font=\scriptsize\sffamily,align=center] at (7.8,3.45)
+    {données \texttt{\$C8}, masque \texttt{\$00}\\(1 $\to$ 8, 9 $\to$ C : tournés)};
+  \node[font=\scriptsize\sffamily,align=center] at (11.4,3.45)
+    {données \texttt{\$0F}, masque \texttt{\$F0}\\(couleurs telles quelles)};
+
+  % --- Fichier --------------------------------------------------------------------------
+  \node[anchor=east,align=right] at (-0.2,2.75) {\id{a2-lores}\\(une rangée)};
+  \aiifile{1.05}{00/blue!10,F0/blue!10,91/orange!15,0F/orange!15}
+  \node[font=\scriptsize\sffamily] at (2.4,2.3) {masques, puis données};
+  \aiifile{8.25}{00/blue!10,C8/orange!15,F0/blue!10,0F/orange!15}
+  \node[font=\scriptsize\sffamily] at (9.6,2.3) {auxiliaire (masque, données), puis principal};
+
+  % --- Règles -----------------------------------------------------------------------------
+  \node[anchor=north west,align=left,font=\scriptsize\sffamily,text width=15.6cm,inner sep=0pt]
+    at (-3.0,1.75)
+    {Page texte 1 (\texttt{\$0400}), rangée $r$ (0 à 23) en
+     $\texttt{\$0400} + (r \bmod 8) \times \texttt{\$80} + \lfloor r/8 \rfloor \times 40$ ; une rangée
+     = 2 lignes de blocs. Quartet faible (bits 3--0) = bloc du haut, quartet fort (bits 7--4) = bloc du bas, valeur = numéro de
+     couleur (1 rouge foncé, 9 orange, 15 blanc). Masque : quartet \texttt{\$F} = bloc transparent (écran
+     conservé), \texttt{\$0} = bloc opaque ; à l'affichage, \texttt{écran = (écran AND masque) OR données}.
+     En DLGR, la colonne $c$ montre le bloc $2c$ (mémoire auxiliaire, couleur tournée d'un bit vers la
+     droite) puis le bloc $2c+1$ (mémoire principale) ; le fichier donne, par rangée, les $n$ masques et
+     les $n$ données du plan auxiliaire, puis ceux du plan principal.};
+\end{tikzpicture}

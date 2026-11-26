@@ -995,18 +995,18 @@ impl EditorApp {
             &mut self.view.show_clash,
             "Encadrer les blocs non conformes",
         );
-        let hgr = self.doc.mode().is_some_and(|m| {
-            m.constraints
-                .contains(&sprite_hardware::model::Constraint::AppleHgrGroups)
-        });
-        if hgr {
+        let ntsc = self
+            .doc
+            .mode()
+            .is_some_and(|m| sprite_hardware::profiles::apple2::ntsc_preview(m.id).is_some());
+        if ntsc {
             ui.checkbox(
                 &mut self.view.ntsc_preview,
                 "Aperçu NTSC (franges du moniteur couleur)",
             )
             .on_hover_text(
                 "Couleurs calculées comme par un moniteur couleur (algorithme de MAME) : franges aux \
-                 transitions de couleur. Le dessin reste en 6 couleurs ; points transparents comptés noirs.",
+                 transitions de couleur. Le dessin reste dans les couleurs du mode ; points transparents comptés noirs.",
             );
         }
         ui.separator();

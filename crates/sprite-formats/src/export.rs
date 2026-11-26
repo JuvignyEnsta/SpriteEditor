@@ -227,6 +227,8 @@ static EXPORTERS: &[&dyn Exporter] = &[
     &QlLinear,
     &QlAsm,
     &A2Hgr,
+    &A2Lores,
+    &A2Dhgr,
     &A2Asm,
     &GsShr,
     &GsAsm,
@@ -1559,12 +1561,24 @@ impl Exporter for A2Asm {
          vasm6502_oldstyle. Positionnement à 2 octets près (7 points logiques). exemple.s : vasm6502_oldstyle \
          -Fbin -o exemple.bin exemple.s (binaire brut pour $6000, 6000G ou CALL 24576) : fond, haute résolution \
          page 1 plein écran (80STORE, 80 colonnes et double haute résolution coupés), première frame, boucle. \
+         Basse résolution (LGR, DLGR) : a2_lores.s, routine a2_lores_draw ($F0/$F1 = données, $F2 = rangée de \
+         texte, $F3 = colonne, $F4 = largeur en octets, $F5 = hauteur en rangées, $F6 = 0 LGR ou 1 DLGR ; plan \
+         auxiliaire par 80STORE + PAGE2) et exemple.s du même principe. Double haute résolution : a2_dhgr.s, \
+         routine a2_dhgr_draw ($F2 = ligne, $F3 = colonne paire, $F4 = largeur en colonnes, $F5 = hauteur ; plan \
+         auxiliaire par 80STORE + HIRES + PAGE2) et exemple.s (80 colonnes, AN3 coupé). \
          Vérifié dans MAME 0.264 (apple2e)."
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         A2Hgr.supports(machine, mode)
+            || A2Lores.supports(machine, mode)
+            || A2Dhgr.supports(machine, mode)
     }
     fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        match ctx.mode.id {
+            "sw-dhgr" => return a2_dhgr_asm(ctx),
+            "sw-lgr" | "sw-dlgr" => return a2_lores_asm(ctx),
+            _ => {}
+        }
         let data = a2_data(ctx)?;
         let mut out = data.output;
         out.files.insert(
@@ -1603,6 +1617,233 @@ impl Exporter for A2Asm {
             ));
         }
         Ok(out)
+    }
+}
+
+/// Premier sprite d'un export : nom du fichier, largeur en octets,
+/// hauteur (en lignes ou en rangées selon le format).
+type FirstSprite = Option<(String, u32, u32)>;
+
+/// Données d'un export basse résolution Apple //e : fichiers `.a2l`,
+/// premier sprite (nom, largeur en octets, hauteur en rangées), double
+/// basse résolution.
+fn a2_lores_data(
+    ctx: &ExportContext<'_>,
+) -> Result<(ExportOutput, FirstSprite, bool), FormatError> {
+    let double = match ctx.mode.id {
+        "sw-lgr" => false,
+        "sw-dlgr" => true,
+        _ => return Err(FormatError::Unsupported(ctx.mode.id.into())),
+    };
+    let mut out = ExportOutput::default();
+    out.manifest.push(format!(
+        "Écran : page texte 1 ($0400–$07FF), rangée r en $0400 + (r mod 8) × $80 + (r / 8) × 40 ; un octet = 2 blocs (quartet faible en haut){}.",
+        if double {
+            " ; DLGR : par colonne, octet de la mémoire auxiliaire (gauche, couleur tournée d'un bit vers la droite) puis principale"
+        } else {
+            ""
+        }
+    ));
+    let mut first = None;
+    for &sref in &ctx.sprites {
+        let sprite = ctx.project.sprite(sref)?;
+        let frames = scoped_frames(ctx.project, &[sref]);
+        let wb = if double {
+            sprite.size.width / 2
+        } else {
+            sprite.size.width
+        };
+        let rows = sprite.size.height.div_ceil(2);
+        let per_frame = (2 * wb * rows * if double { 2 } else { 1 }) as usize;
+        let mut bytes = Vec::with_capacity(per_frame * frames.len());
+        for f in &frames {
+            bytes.extend(apple2::encode_lores(
+                f.frame,
+                double,
+                ctx.mode.transparency,
+            )?);
+        }
+        let name = format!("{}_{}.a2l", ctx.base, sanitize(&sprite.name));
+        out.manifest.push(format!(
+            "{name} : {}×{} blocs, {wb} octet(s) par rangée, {rows} rangée(s) de texte, {per_frame} octets par frame",
+            sprite.size.width, sprite.size.height
+        ));
+        out.manifest
+            .extend(frame_index_lines(&frames, |_| per_frame));
+        out.records
+            .push((name.clone(), offsets(frames.iter().map(|_| per_frame))));
+        if first.is_none() {
+            first = Some((name.clone(), wb, rows));
+        }
+        out.files.push(OutputFile { name, bytes });
+    }
+    Ok((out, first, double))
+}
+
+/// Export `a2-asm` des modes basse résolution : données, routine et
+/// programme d'exemple.
+fn a2_lores_asm(ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+    let (mut out, first, double) = a2_lores_data(ctx)?;
+    out.files.insert(
+        0,
+        OutputFile {
+            name: "a2_lores.s".into(),
+            bytes: crate::asm::a2_lores_routine().into_bytes(),
+        },
+    );
+    out.manifest
+        .push("a2_lores.s : routine a2_lores_draw et table des rangées de texte.".into());
+    if let Some((name, wb, rows)) = first {
+        let example = crate::asm::A2LoresExample {
+            data: &name,
+            double,
+            fill: (0x00, 0x00),
+            width_bytes: wb as u8,
+            rows: rows as u8,
+            positions: &[(10.min(24 - rows) as u8, 10.min(40 - wb) as u8)],
+        };
+        let (r, c) = example.positions[0];
+        out.files.push(OutputFile {
+            name: "exemple.s".into(),
+            bytes: crate::asm::a2_lores_example(&example).into_bytes(),
+        });
+        out.manifest.push(format!(
+            "exemple.s → exemple.bin (binaire brut pour $6000) : première frame en rangée {r}, colonne {c} ; fond noir."
+        ));
+    }
+    Ok(out)
+}
+
+/// Données d'un export double haute résolution Apple //e : fichiers
+/// `.a2d`, premier sprite (nom, largeur en colonnes, hauteur).
+fn a2_dhgr_data(ctx: &ExportContext<'_>) -> Result<(ExportOutput, FirstSprite), FormatError> {
+    if ctx.mode.id != "sw-dhgr" {
+        return Err(FormatError::Unsupported(ctx.mode.id.into()));
+    }
+    let mut out = ExportOutput::default();
+    out.manifest.push(
+        "Écran : double haute résolution page 1 ($2000–$3FFF des mémoires auxiliaire et principale), lignes entrelacées comme en haute résolution ; par colonne, octet auxiliaire (points 0–6) puis principal (points 7–13) ; point logique = 4 points (motif = couleur tournée d'un bit vers la droite) ; 7 points logiques = 2 colonnes, colonne paire.".into(),
+    );
+    let mut first = None;
+    for &sref in &ctx.sprites {
+        let sprite = ctx.project.sprite(sref)?;
+        let frames = scoped_frames(ctx.project, &[sref]);
+        let cols = 2 * sprite.size.width / 7;
+        let per_frame = (4 * cols * sprite.size.height) as usize;
+        let mut bytes = Vec::with_capacity(per_frame * frames.len());
+        for f in &frames {
+            bytes.extend(apple2::encode_dhgr(f.frame, ctx.mode.transparency)?);
+        }
+        let name = format!("{}_{}.a2d", ctx.base, sanitize(&sprite.name));
+        out.manifest.push(format!(
+            "{name} : {}×{} points logiques, {cols} colonne(s), par ligne {cols} masques et données auxiliaires puis principaux, {per_frame} octets par frame",
+            sprite.size.width, sprite.size.height
+        ));
+        out.manifest
+            .extend(frame_index_lines(&frames, |_| per_frame));
+        out.records
+            .push((name.clone(), offsets(frames.iter().map(|_| per_frame))));
+        if first.is_none() {
+            first = Some((name.clone(), cols, sprite.size.height));
+        }
+        out.files.push(OutputFile { name, bytes });
+    }
+    Ok((out, first))
+}
+
+/// Export `a2-asm` de la double haute résolution : données, routine et
+/// programme d'exemple.
+fn a2_dhgr_asm(ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+    let (mut out, first) = a2_dhgr_data(ctx)?;
+    out.files.insert(
+        0,
+        OutputFile {
+            name: "a2_dhgr.s".into(),
+            bytes: crate::asm::a2_dhgr_routine().into_bytes(),
+        },
+    );
+    out.manifest
+        .push("a2_dhgr.s : routine a2_dhgr_draw et table des lignes.".into());
+    if let Some((name, cols, h)) = first {
+        let frame_len = (4 * cols * h) as usize;
+        if frame_len > crate::asm::A2_BIN_FRAME_MAX {
+            out.manifest.push(format!(
+                "Pas de programme d'exemple : la première frame ({frame_len} octets) dépasse {} octets.",
+                crate::asm::A2_BIN_FRAME_MAX
+            ));
+            return Ok(out);
+        }
+        let (y, col) = (80.min(192 - h), 10.min((40 - cols) & !1));
+        let example = crate::asm::A2DhgrExample {
+            data: &name,
+            fill: (0x00, 0x00),
+            columns: cols as u8,
+            height: h as u8,
+            positions: &[(y as u8, col as u8)],
+        };
+        out.files.push(OutputFile {
+            name: "exemple.s".into(),
+            bytes: crate::asm::a2_dhgr_example(&example).into_bytes(),
+        });
+        out.manifest.push(format!(
+            "exemple.s → exemple.bin (binaire brut pour $6000) : première frame en ligne {y}, colonne {col} ; fond noir."
+        ));
+    }
+    Ok(out)
+}
+
+/// Sprites logiciels de l'Apple //e en double haute résolution.
+pub struct A2Dhgr;
+
+impl Exporter for A2Dhgr {
+    fn id(&self) -> &'static str {
+        "a2-dhgr"
+    }
+    fn name(&self) -> &'static str {
+        "Apple //e : sprite logiciel masqué en double haute résolution (16 couleurs)"
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::EmulatorVerified
+    }
+    fn description(&self) -> &'static str {
+        "Par frame et par ligne : n masques (bit à 1 = écran conservé, bit 7 toujours conservé) et n données de \
+         la mémoire auxiliaire, puis n masques et n données de la mémoire principale (n = 2 × largeur / 7 \
+         colonnes). Point logique x = points de l'écran 4x à 4x + 3, bit k du motif (couleur tournée d'un bit \
+         vers la droite) = point 4x + k ; point d dans la colonne d / 14, octet auxiliaire (points 0–6) puis \
+         principal (7–13). Page 1 en $2000 des deux mémoires, lignes entrelacées."
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        machine == "apple2e" && mode == "sw-dhgr"
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        Ok(a2_dhgr_data(ctx)?.0)
+    }
+}
+
+/// Sprites logiciels de l'Apple //e en basse et double basse résolution.
+pub struct A2Lores;
+
+impl Exporter for A2Lores {
+    fn id(&self) -> &'static str {
+        "a2-lores"
+    }
+    fn name(&self) -> &'static str {
+        "Apple //e : sprite logiciel masqué en basse ou double basse résolution (16 couleurs)"
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::EmulatorVerified
+    }
+    fn description(&self) -> &'static str {
+        "Par frame et par rangée de texte (2 lignes de blocs) : LGR, les n octets de masque (quartet $F = bloc \
+         transparent) puis les n octets de données ; DLGR, n masques et n données de la mémoire auxiliaire (blocs \
+         pairs, couleur tournée d'un bit vers la droite) puis n masques et n données de la mémoire principale. \
+         Quartet faible = bloc du haut. Page texte 1 en $0400, rangées entrelacées. Vérifié dans MAME 0.264 (apple2e, sprite-verify apple2)."
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        machine == "apple2e" && matches!(mode, "sw-lgr" | "sw-dlgr")
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        Ok(a2_lores_data(ctx)?.0)
     }
 }
 
@@ -5444,6 +5685,102 @@ mod tests {
         let bin = std::fs::read(dir.join("exemple.bin")).unwrap();
         assert_eq!(bin[0], 0x78, "SEI en tête");
         assert!(0x6000 + bin.len() <= 0xBF00);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Apple //e, basse et double basse résolution : données relues par le
+    /// décodeur inverse ; programme d'exemple assemblé par vasm (6502).
+    #[test]
+    fn a2_lores_roundtrip_and_example_assembles() {
+        for (mode, double) in [("sw-lgr", false), ("sw-dlgr", true)] {
+            let mut p = project("apple2e", mode);
+            let size = p.sheets[0].sprites[0].size;
+            let f = p.frame_mut(SpriteRef::new(0, 0).anim(0).frame(0)).unwrap();
+            for q in size.rect().points() {
+                f.paint(
+                    q,
+                    Ink::Color((q.x * 3 + q.y) as u32 % 16),
+                    Transparency::Mask,
+                );
+                if (q.x + q.y) % 4 == 0 {
+                    f.paint(q, Ink::Erase, Transparency::Mask);
+                }
+            }
+            let files = run_export(&p, "a2-asm", &ExportScope::Project).unwrap();
+            let data = files.iter().find(|f| f.name.ends_with(".a2l")).unwrap();
+            let per_frame = (2 * size.width * size.height.div_ceil(2)) as usize;
+            let decoded =
+                apple2::decode_lores(&data.bytes[..per_frame], size.width, size.height, double)
+                    .unwrap();
+            let frame = p.frame(SpriteRef::new(0, 0).anim(0).frame(0)).unwrap();
+            for (i, q) in size.rect().points().enumerate() {
+                let want = frame
+                    .is_opaque(q, Transparency::Mask)
+                    .then(|| frame.pixels.get(q).unwrap());
+                assert_eq!(decoded[i], want, "{mode} {q:?}");
+            }
+            let Some(vasm) = find_vasm("VASM6502", "vasm6502_oldstyle") else {
+                eprintln!("vasm6502_oldstyle absent : assemblage non vérifié");
+                continue;
+            };
+            let dir = std::env::temp_dir().join(format!("ex-a2l-{mode}-{}", std::process::id()));
+            write_outputs(&dir, &files).unwrap();
+            let r = std::process::Command::new(&vasm)
+                .args(["-quiet", "-Fbin", "-o", "exemple.bin", "exemple.s"])
+                .current_dir(&dir)
+                .output()
+                .unwrap();
+            assert!(
+                r.status.success(),
+                "{mode} : {}",
+                String::from_utf8_lossy(&r.stderr)
+            );
+            std::fs::remove_dir_all(&dir).unwrap();
+        }
+    }
+
+    /// Apple //e double haute résolution : données relues par le décodeur
+    /// inverse ; programme d'exemple assemblé par vasm.
+    #[test]
+    fn a2_dhgr_roundtrip_and_example_assembles() {
+        let mut p = project("apple2e", "sw-dhgr");
+        let size = p.sheets[0].sprites[0].size;
+        let f = p.frame_mut(SpriteRef::new(0, 0).anim(0).frame(0)).unwrap();
+        for q in size.rect().points() {
+            f.paint(
+                q,
+                Ink::Color((q.x * 3 + q.y) as u32 % 16),
+                Transparency::Mask,
+            );
+            if (q.x + q.y) % 5 == 0 {
+                f.paint(q, Ink::Erase, Transparency::Mask);
+            }
+        }
+        let files = run_export(&p, "a2-asm", &ExportScope::Project).unwrap();
+        assert!(files.iter().any(|f| f.name == "a2_dhgr.s"));
+        let data = files.iter().find(|f| f.name.ends_with(".a2d")).unwrap();
+        let per_frame = (4 * (2 * size.width / 7) * size.height) as usize;
+        let decoded =
+            apple2::decode_dhgr(&data.bytes[..per_frame], size.width, size.height).unwrap();
+        let frame = p.frame(SpriteRef::new(0, 0).anim(0).frame(0)).unwrap();
+        for (i, q) in size.rect().points().enumerate() {
+            let want = frame
+                .is_opaque(q, Transparency::Mask)
+                .then(|| frame.pixels.get(q).unwrap());
+            assert_eq!(decoded[i], want, "{q:?}");
+        }
+        let Some(vasm) = find_vasm("VASM6502", "vasm6502_oldstyle") else {
+            eprintln!("vasm6502_oldstyle absent : assemblage non vérifié");
+            return;
+        };
+        let dir = std::env::temp_dir().join(format!("ex-a2d-{}", std::process::id()));
+        write_outputs(&dir, &files).unwrap();
+        let r = std::process::Command::new(&vasm)
+            .args(["-quiet", "-Fbin", "-o", "exemple.bin", "exemple.s"])
+            .current_dir(&dir)
+            .output()
+            .unwrap();
+        assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr));
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

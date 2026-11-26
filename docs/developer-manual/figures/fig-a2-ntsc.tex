@@ -5,7 +5,9 @@
 % (src/mame/apple/apple2video.cpp : hgr_update, double_7_bits,
 % render_line_artifact_color, artifact_color_lut[0], apple2_palette).
 % Les commandes, constantes et résultats sont ceux du code et de
-% target/verify/apple2/rapport.txt (26 novembre 2026).
+% target/verify/apple2/rapport.txt (26 novembre 2026). Note du bas : basse,
+% double basse et double haute résolution (run_lores, run_dhgr,
+% mame_capture, ntsc_render_dhgr_row ; ADR-044).
 \begin{tikzpicture}[
     step/.style={draw, rounded corners=3pt, fill=classhead, align=left,
       font=\scriptsize, text width=#1, inner sep=3pt},
@@ -121,4 +123,17 @@
   \draw[arr] (rot) -- (pal);
   \draw[arr] (cap.south) -- (cap.south |- cmp.north);
   \draw[arr] (pal.south) -- (pal.south |- cmp.north);
+
+  % Autres modes (ADR-044) : mêmes étapes, programme et modèle propres.
+  \node[note=10.6cm, anchor=north west] (autres) at ([yshift=-4mm]cmp.south west) {%
+    \textbf{Mêmes étapes pour les trois autres modes} (\texttt{run\_lores},
+    \texttt{run\_dhgr}, lancement par \texttt{mame\_capture}) :
+    \texttt{sw-lgr} et \texttt{sw-dlgr} (\texttt{a2-lores},
+    \texttt{a2\_lores\_example}, pages texte des deux mémoires) comparés
+    \emph{aux blocs attendus}, sans chaîne NTSC, MAME affichant des blocs
+    nets ; \texttt{sw-dhgr} (\texttt{a2-dhgr}, \texttt{a2\_dhgr\_example})
+    rendu par \texttt{ntsc\_render\_dhgr\_row} : pas de
+    \texttt{double\_7\_bits}, mot de 14~bits auxiliaire + principal, phase
+    décalée d'une colonne (80~colonnes). Résultat : \textbf{0~point} (LGR,
+    DLGR) et \textbf{0~colonne} (DHGR) différents.};
 \end{tikzpicture}

@@ -285,20 +285,22 @@ l'utilisateur et hors cahier d'inception, le Sinclair QL
 section~\ref{sec:mat-ql}) est inséré après le Spectrum Next et avant
 l'Oric. Le même jour, toujours à la demande de l'utilisateur, l'Apple //e
 \code{apple2e} (famille \enquote{Apple}, modèles \enquote{Apple //e} et
-\enquote{Apple //e améliorée}, mode \code{sw-hgr},
+\enquote{Apple //e améliorée}, mode \code{sw-hgr}, rejoint le soir même
+par \code{sw-lgr}, \code{sw-dlgr} et \code{sw-dhgr},
 section~\ref{sec:mat-a2}) puis l'Apple IIGS \code{apple2gs} (même
 famille, modèles \enquote{Apple IIGS (ROM 01)} et \enquote{Apple IIGS (ROM
 03)}, mode \code{sw-shr320}, section~\ref{sec:mat-iigs}) sont ajoutés en
 fin de tableau, après le Falcon. Le
 tableau compte désormais \textbf{29~machines (les 22~familles du cahier,
 plus le Sinclair QL, l'Apple //e et l'Apple IIGS) et
-85~modes} (71 au décompte de \code{sprite-cli profiles} du 23~novembre
+88~modes} (71 au décompte de \code{sprite-cli profiles} du 23~novembre
 2026, après l'ajout des six modes graphiques du DAI ; puis \code{sw-ehb} et
 \code{sw-ham6} de l'Amiga OCS/ECS le 24, \code{sw-ham8} de l'AGA et les
 cinq modes LPIXEL et ATTRIBUTE de l'Enterprise le 25, puis les deux modes
-528~points du DAI, les deux modes du QL et les deux modes Apple le 26 ;
-85 lignes dans
-\fichier{support-matrix.md}, régénérée le 26~novembre), le mode
+528~points du DAI, les deux modes du QL, les deux premiers modes Apple
+et enfin la basse, la double basse et la double haute résolution de
+l'Apple //e le 26 ; 88 modes au décompte de \code{sprite-cli profiles} et
+88 lignes dans \fichier{support-matrix.md} le 26~novembre au soir), le mode
 \code{sw-yjk} étant compté pour le MSX2+ et pour le turbo~R
 (tableau~\ref{tab:modes-j5}) ;
 \code{machines()} y ajoute, une
@@ -449,8 +451,12 @@ machine : Sinclair QL (tableau~\ref{tab:ql-modes}), Apple IIGS
 (\code{apple2gs/sw-shr320} : 16 \code{Free} parmi 4\,096, \code{Mask},
 \code{Aligned} 2, 320×200, section~\ref{sec:mat-iigs}) et Apple //e
 (\code{apple2e/sw-hgr} : 6 \code{Fixed}, \code{Mask}, \code{Aligned} 7,
-140×192 points logiques, pixel 2:1, \code{AppleHgrGroups},
-section~\ref{sec:mat-a2}).
+140×192 points logiques, pixel 2:1, \code{AppleHgrGroups} ;
+\code{sw-lgr} et \code{sw-dlgr} : 16 \code{Fixed}, \code{Mask},
+\code{Aligned} 1 ou~2, 40 ou 80×48 blocs, sans contrainte ;
+\code{sw-dhgr} : 16 \code{Fixed}, \code{Mask}, \code{Aligned} 7,
+140×192 points logiques de 4~points de l'écran, sans contrainte ;
+section~\ref{sec:mat-a2}, tableau~\ref{tab:a2-lores-modes}).
 
 Tous ces modes sont au niveau \code{NativeExport}. Les codes matériels des
 palettes \code{PhysicalPalette::Rgb} suivent la formule générale :
@@ -871,7 +877,11 @@ de 16~couleurs parmi 4\,096, comme le mode~0 du CPC Plus. L'Apple //e
 de \code{Constraint}, \code{AppleHgrGroups} (ADR-043) : aucune contrainte existante
 ne dit qu'une couleur dépend de la \emph{parité} de la colonne et d'un bit
 partagé par 7~points de l'écran qui ne coïncident pas avec les points
-logiques de l'éditeur. La
+logiques de l'éditeur. Ses trois autres modes (ADR-044) n'ajoutent rien :
+en basse et double basse résolution, chaque bloc est un quartet
+indépendant, et en double haute résolution chaque point logique a son
+propre motif de 4~points, si bien qu'aucune couleur n'y dépend d'une
+voisine dans le modèle de l'éditeur. La
 figure~\ref{fig:jalon5-classes} rassemble les éléments publics ajoutés et
 leurs liens avec \crate{sprite-formats} ; sa quatrième colonne regroupe
 ceux du QL puis, en dessous, ceux de l'Apple //e et de l'Apple IIGS.
@@ -2624,17 +2634,26 @@ façon : à vérifier.}) et \enquote{Palettes par ligne, mode remplissage}
 répétée (fill mode).}). Vérification dans MAME :
 section~\ref{sec:verif-iigs}.
 
-\subsection{Apple //e : haute résolution en points logiques (ajout hors cahier)}
+\subsection{Apple //e : haute, basse et double résolutions (ajout hors cahier)}
 \label{sec:mat-a2}
 
 L'Apple //e a été ajouté le même jour, à la demande de l'utilisateur
 (exigence M26, ADR-043). Le profil \code{apple2e}
 (\fichier{profiles/apple2.rs}, famille \enquote{Apple}, modèles
-\enquote{Apple //e} et \enquote{Apple //e améliorée}) ouvre la haute
-résolution (HGR) en sprites \emph{logiciels} masqués (référence
+\enquote{Apple //e} et \enquote{Apple //e améliorée}) a d'abord ouvert la
+haute résolution (HGR) en sprites \emph{logiciels} masqués (référence
 \code{[apple2-hgr]} \cite{a2e-techref,a2e-sather,a2-mame}). C'est la
 machine la plus éloignée du modèle de l'éditeur : la couleur n'y est pas
-stockée, elle naît du signal NTSC.
+stockée, elle naît du signal NTSC. Le soir même (exigence M26b, ADR-044),
+la basse résolution \code{sw-lgr}, la double basse résolution
+\code{sw-dlgr} (référence \code{[apple2-lores]}) et la double haute
+résolution \code{sw-dhgr} (référence \code{[apple2-dhgr]}
+\cite{a2e-techref,a2e-tn3,a2-mame}) l'ont rejointe : \code{MODES} compte
+désormais quatre éléments, dans cet ordre, et le profil n'a plus de mode
+prévu (\code{planned: \&[]}, la constante \code{planned::APPLE2} ayant
+été supprimée). La haute résolution est décrite d'abord ; les trois autres
+modes le sont à partir du paragraphe \enquote{Basse et double basse
+résolution}.
 
 \begin{itemize}
   \item \textbf{mémoire} : page~1 en \hex{\$2000}--\hex{\$3FFF},
@@ -2777,33 +2796,196 @@ l'intérieur d'un aplat, la couleur est exactement celle de l'éditeur
 section~\ref{sec:verif-a2}).
 
 \paragraph{Aperçu NTSC (26 novembre 2026).} L'algorithme de MAME vit dans
-\code{sprite\_hardware::profiles::apple2} : \code{ntsc\_render\_row(bytes)}
-(doublement des 7 bits, décalage du bit~7, fenêtre de 7 bits,
-\code{NTSC\_LUT} = \code{artifact\_color\_lut[0]}, rotation de 4 bits ;
-$14 n$ colonnes pour $n$ octets, index de \code{NTSC\_PALETTE}) et
-\code{hgr\_row\_bytes(colours)} (octets d'une ligne de points logiques,
-transparent = noir, bit~7 d'après le groupe). La cible \code{apple2} de
-\crate{sprite-verify} et le rendu de la vue partagent ce code. Dans
-\crate{sprite-render}, \code{ViewOptions::ntsc} active, pour un mode à
-contrainte \code{AppleHgrGroups}, la fonction privée
-\code{apple\_hgr\_ntsc} : l'image composée (fond, table lumineuse, frame)
-est élargie à 4 colonnes par point logique, et les colonnes des points
-opaques prennent la couleur NTSC de leur ligne (les points transparents
+\code{sprite\_hardware::profiles::apple2} : \code{ntsc\_render\_row(bytes:
+\&[u8]) -> Vec<u8>} (doublement des 7 bits, décalage du bit~7, puis la
+fonction privée \code{render\_words(words: \&[u32], is\_80\_column:
+bool)} : fenêtre de 7 bits, \code{NTSC\_LUT} = \code{artifact\_color\_lut[0]},
+rotation de 4 bits ; $14 n$ colonnes pour $n$ octets, index de
+\code{NTSC\_PALETTE}) et \code{hgr\_row\_bytes(colours)} (octets d'une
+ligne de points logiques, transparent = noir, bit~7 d'après le groupe).
+La double haute résolution réutilise \code{render\_words}
+(paragraphe~\enquote{Double haute résolution} ci-dessous). La cible
+\code{apple2} de \crate{sprite-verify} et le rendu de la vue partagent ce
+code. Le choix du rendu passe par l'énumération publique
+\code{NtscPreview} (\code{\#[derive(Debug, Clone, Copy, PartialEq, Eq)]},
+variantes \code{Hgr} et \code{Dhgr}) et la fonction
+\code{ntsc\_preview(mode\_id: \&str) -> Option<NtscPreview>}, qui renvoie
+\code{Some(Hgr)} pour \code{sw-hgr}, \code{Some(Dhgr)} pour
+\code{sw-dhgr} et \code{None} pour tout autre identifiant (la basse
+résolution, affichée en blocs nets par MAME, n'a pas d'aperçu). Dans
+\crate{sprite-render}, \code{ViewOptions::ntsc} active, si
+\code{ntsc\_preview(mode.id)} renvoie une variante, la fonction privée
+\code{apple\_ntsc(base, frame, ctx, t, kind)} : l'image composée (fond,
+table lumineuse, frame) est élargie à 4 colonnes par point logique, et les
+colonnes des points opaques prennent la couleur NTSC de leur ligne,
+calculée par \code{ntsc\_render\_row(\&hgr\_row\_bytes(\dots))} pour
+\code{Hgr} ou par \code{ntsc\_render\_dhgr\_row} sur les deux plans de
+\code{dhgr\_row\_bytes(\dots)} pour \code{Dhgr} (les points transparents
 gardent le fond ; ils comptent comme noirs dans le signal, comme un sprite
 sur fond noir). L'application expose la case \enquote{Aperçu NTSC (franges
 du moniteur couleur)} (\code{ViewState::ntsc\_preview}) dans le panneau
-Affichage, pour ces seuls modes ; la texture du canevas étant étirée sur sa
-surface, l'interaction (coordonnées des points logiques) ne change pas.
-L'aperçu n'affecte ni le projet ni les exports (test
-\code{sprite-render} \code{tests::ntsc\_preview\_for\_apple\_hgr}).
+Affichage, pour les modes où \code{ntsc\_preview(m.id).is\_some()} (avant
+ADR-044, le test portait sur la contrainte \code{AppleHgrGroups}) ; la
+texture du canevas étant étirée sur sa surface, l'interaction
+(coordonnées des points logiques) ne change pas. L'aperçu n'affecte ni le
+projet ni les exports (test \code{sprite-render}
+\code{tests::ntsc\_preview\_for\_apple\_hgr}).
 
-\paragraph{Modes prévus.} \code{planned::APPLE2} garde deux entrées :
-\enquote{Basse résolution et double basse résolution} (\enquote{40×48 ou
-80×48, 16 couleurs, blocs de 2 lignes de texte.}) et \enquote{Double
-haute résolution} (\enquote{140×192 en 16 couleurs (mémoire auxiliaire,
-carte 80 colonnes étendue).}, note \enquote{Couleurs NTSC dépendant des
-voisins, comme la haute résolution.}). Vérification dans MAME :
-section~\ref{sec:verif-a2}.
+\paragraph{Basse et double basse résolution (ADR-044).} La basse
+résolution (LGR) affiche la \textbf{page texte~1}
+(\hex{\$0400}--\hex{\$07FF}) sous forme de blocs de couleur
+\cite{a2e-techref,a2-mame} :
+
+\begin{itemize}
+  \item \textbf{mémoire} : 24~rangées de 40~octets, entrelacées comme les
+    lignes de la haute résolution, mais par groupes de 8~rangées : adresse
+    de la rangée~$r$ = $\hex{\$0400} + (r \bmod 8) \times \hex{\$80} +
+    \lfloor r / 8 \rfloor \times 40$ (\code{text\_row\_address(r: u32) ->
+    u32}, publique) ; la rangée~1 est en \hex{\$0480}, la rangée~8 en
+    \hex{\$0428}, la rangée~23 en \hex{\$07D0} (test \code{hgr\_geometry}) ;
+  \item \textbf{octet} : deux \textbf{blocs} superposés de 16~couleurs, le
+    quartet faible pour le bloc du haut, le quartet fort pour celui du
+    bas ; un bloc mesure 7~points de l'écran sur 4~lignes, d'où
+    40×48~blocs, un rapport de 8:5 (\code{PixelAspect \{ x: 8, y: 5 \}},
+    approché) et la grille 1×2 de l'éditeur (une rangée de texte = 2~blocs) ;
+  \item \textbf{double basse résolution} (DLGR, carte 80~colonnes étendue) :
+    80×48 blocs de 3,5~points ; par colonne, le bloc de \emph{gauche} est
+    dans la mémoire \textbf{auxiliaire}, celui de droite dans la mémoire
+    principale, à la même adresse. MAME affiche le quartet auxiliaire~$n$
+    dans la couleur $\mathrm{rotl4}(n, 1)$ (\code{dlores\_update}) :
+    l'encodeur stocke donc la couleur~$c$ \textbf{tournée d'un bit vers la
+    droite} (\code{rotr4}, section~\ref{sec:exp-a2-lores}), et le fichier
+    contient directement les octets de l'écran ;
+  \item \textbf{couleurs} : palette fixe \code{LORES\_PALETTE: \&[PaletteColor]}
+    (numéros d'Apple 0--15, valeurs RVB de MAME, identiques à
+    \code{NTSC\_PALETTE}, test \code{hgr\_geometry}) ; MAME affiche des
+    blocs \textbf{nets}, sans frange (option \enquote{Lores artifacts}
+    coupée par défaut) ; un moniteur réel en montre, ce que l'éditeur ne
+    modélise pas (limite acceptée, ADR-044) ;
+  \item \textbf{accès à la mémoire auxiliaire} : \code{80STORE}
+    (\hex{\$C001}) puis \code{PAGE2} (\hex{\$C055}) font aller les lectures
+    \emph{et} les écritures de la page texte vers la mémoire auxiliaire,
+    le reste (données du sprite) restant en mémoire principale ;
+    \code{PAGE1} (\hex{\$C054}) revient à la mémoire principale
+    (section~\ref{sec:asm-a2-lores}) ;
+  \item \textbf{commutateurs} : LGR, \hex{\$C000}, \hex{\$C00C},
+    \hex{\$C05F} (80STORE, 80~colonnes et AN3 coupés) ; DLGR, \hex{\$C00D}
+    (80~colonnes) et \hex{\$C05E} (AN3 : double résolution) ; puis
+    \hex{\$C050}, \hex{\$C052}, \hex{\$C054}, \hex{\$C056} (graphique,
+    plein écran, page~1, basse résolution).
+\end{itemize}
+
+\noindent Les deux modes sont construits par la fonction constante privée
+\code{lores\_mode(id, name, double: bool) -> ModeProfile}, qui ne diffère
+que par la largeur (40 ou~80), le rapport (8:5 ou 4:5), le multiple de
+largeur (1 ou~2), la taille par défaut (6×8 ou 8×8), la grille (1×2 ou
+2×2) et la note. Aucune contrainte : chaque bloc est un quartet
+indépendant. En DLGR, la largeur est paire (\code{Aligned 2}) pour que
+le sprite commence par un bloc auxiliaire ; la position est à l'octet près
+(1~bloc en LGR, 2 en DLGR) et à la rangée près (2~blocs) en vertical.
+
+\paragraph{Double haute résolution (ADR-044).} La double haute résolution
+(DHGR, carte 80~colonnes étendue) affiche la page~1 de la haute
+résolution (\hex{\$2000}--\hex{\$3FFF}) des mémoires auxiliaire \emph{et}
+principale, avec les mêmes adresses de ligne entrelacées
+(\code{hgr\_line\_address}) \cite{a2e-techref,a2e-tn3,a2-mame} :
+
+\begin{itemize}
+  \item \textbf{mémoire} : 560~points par ligne ; par colonne (0--39),
+    l'octet \textbf{auxiliaire} donne les points 0--6, puis l'octet
+    principal les points 7--13 de la colonne ; bit~0 = gauche, \textbf{bit~7
+    ignoré} (MAME, \code{dhgr\_update}) ;
+  \item \textbf{couleurs} : 4~points consécutifs alignés sur un multiple
+    de~4 forment un point de 16~couleurs ; l'éditeur en fait un
+    \textbf{point logique} (140 par ligne, pixel 2:1 approché,
+    \code{PixelAspect::WIDE}) ; le point logique~$x$ couvre les points
+    $4x$ à $4x + 3$, et le point $4x + k$ est allumé si le bit~$k$ du
+    \textbf{motif} de sa couleur l'est ;
+  \item \textbf{motif} : \code{dhgr\_pattern(c: u32) -> u32} =
+    \code{(c >{}> 1 | c <{}< 3) \& 0x0F}, la couleur tournée d'un bit vers
+    la droite ($\mathrm{rotr4}$) : la couleur~1 (rouge foncé) donne le
+    motif~8 (point~3), la couleur~6 le motif~3 (points 0 et~1). La rotation
+    vient de la phase \enquote{80~colonnes} de MAME (mot de 14~bits
+    auxiliaire + principal, rotation décalée d'une colonne) ; elle est
+    \emph{établie} par le test \code{dhgr\_patterns\_give\_their\_colour}
+    (un aplat de chaque couleur, converti par \code{dhgr\_row\_bytes} puis
+    rendu par \code{ntsc\_render\_dhgr\_row}, a la couleur voulue sur les
+    colonnes 40 à~519 des 560), puis par la capture de MAME ;
+  \item \textbf{accès} : \code{80STORE} + \code{HIRES} + \code{PAGE2} font
+    basculer la page haute résolution vers la mémoire auxiliaire ;
+    \hex{\$C00D} (80~colonnes), \hex{\$C05E} (AN3 coupé : double
+    résolution), \hex{\$C057} (haute résolution).
+\end{itemize}
+
+\noindent Trois fonctions publiques s'y ajoutent à \code{dhgr\_pattern} :
+\code{dhgr\_row\_bytes(colours: \&[Option<u32>]) -> (Vec<u8>, Vec<u8>)}
+donne les octets (auxiliaires, principaux) d'une ligne de points logiques
+(\code{None} = transparent, rendu noir ; largeur complétée au multiple de
+7~points), et \code{ntsc\_render\_dhgr\_row(aux: \&[u8], main: \&[u8]) ->
+Vec<u8>} en fait le rendu NTSC de MAME (\code{dhgr\_update} puis
+\code{render\_line} en 80~colonnes) : chaque colonne devient le mot de
+14~bits \code{(a \& 0x7f) | (m \& 0x7f) <{}< 7}, rendu par
+\code{render\_words(\&words, true)}, soit $14 \times \mathit{colonnes}$
+colonnes (un point de l'écran par colonne de rendu), index de
+\code{NTSC\_PALETTE}. Comme en haute résolution, l'éditeur dessine en
+couleurs \emph{idéales} et les transitions montrent des franges, visibles
+dans l'aperçu NTSC.
+
+\paragraph{Pourquoi 7~points logiques et une colonne paire.} 7~points
+logiques = 28~points de l'écran = 2~colonnes, soit 4~octets (deux
+auxiliaires, deux principaux) : c'est le plus petit pas qui retombe à la
+fois sur une frontière d'octet et sur une frontière de point logique. Une
+seule colonne (14~points, $14 \bmod 4 = 2$) décalerait la phase des
+motifs de deux points et changerait toutes les couleurs ; une colonne
+paire commence au point $28k$, multiple de~4. D'où \code{SizeRule::Aligned
+\{ width\_multiple: 7, max: 140×192 \}}, taille par défaut 14×16, grille
+7×8, et colonne paire dans la routine. La figure~\ref{fig:a2-dhgr} suit
+le vecteur de référence de l'encodeur d'un point logique jusqu'aux octets.
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/fig-a2-dhgr.tex}}
+  \caption[Double haute résolution de l'Apple //e]{Double haute résolution
+    de l'Apple //e : du point logique aux octets des mémoires auxiliaire et
+    principale (\code{dhgr\_pattern}, \code{encode\_dhgr}), sur le vecteur
+    de référence \code{dhgr\_reference\_vectors} (ligne 7×1 : 1, 15,
+    transparent, 0, 2, 6, transparent) ; octets attendus \hex{80 80 78 44
+    9E F8 01 01}.}
+  \label{fig:a2-dhgr}
+\end{figure}
+
+\begin{table}[htbp]
+  \centering
+  \footnotesize
+  \caption[Modes 16~couleurs de l'Apple //e]{Basse, double basse et double
+    haute résolution de l'Apple //e (\code{profiles::apple2::MODES},
+    éléments 2 à~4) et palette \code{LORES\_PALETTE}.}
+  \label{tab:a2-lores-modes}
+  \begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    Champ & Valeur \\
+    \midrule
+    \code{id}, \code{name} & \code{sw-lgr}, \enquote{Logiciel, basse résolution (40×48, 16 couleurs)} ; \code{sw-dlgr}, \enquote{Logiciel, double basse résolution (80×48, 16 couleurs)} ; \code{sw-dhgr}, \enquote{Logiciel, double haute résolution (140×192, 16 couleurs)} \\
+    \code{kind}, \code{screen} & \code{Software} ; 40×48, 80×48 (blocs), 140×192 (points logiques) \\
+    \code{pixel\_aspect} & \code{\{ x: 8, y: 5 \}} ; \code{\{ x: 4, y: 5 \}} ; \code{WIDE} (tous approchés) \\
+    \code{color} & \code{Indexed \{ physical: Fixed(LORES\_PALETTE), max\_entries: 16, rule: Fixed(\&LORES\_CODES) \}}, \code{LORES\_CODES} = \code{[0, \dots, 15]} (constante privée, aussi \code{default\_palette}) \\
+    \code{transparency}, \code{size\_rule} & \code{Mask} ; \code{Aligned} de multiple 1 (max 40×48), 2 (max 80×48), 7 (max 140×192) \\
+    \code{default\_size}, \code{grid} & 6×8 et 1×2 ; 8×8 et 2×2 ; 14×16 et 7×8 \\
+    \code{constraints}, \code{limits} & \code{\&[]} ; \code{None} \\
+    \code{support}, \code{references} & \code{NativeExport} ; \code{["apple2-lores"]} (LGR, DLGR), \code{["apple2-dhgr"]} (DHGR) \\
+    \midrule
+    \code{LORES\_PALETTE} (code, nom, RVB) & 0 noir \hex{000000} ; 1 rouge foncé \hex{A70B40} ; 2 bleu foncé \hex{401CF7} ; 3 violet \hex{E628FF} ; 4 vert foncé \hex{007440} ; 5 gris foncé \hex{808080} ; 6 bleu moyen \hex{1990FF} ; 7 bleu clair \hex{BF9CFF} ; 8 brun \hex{406300} ; 9 orange \hex{E66F00} ; 10 gris clair \hex{808080} ; 11 rose \hex{FF8BBF} ; 12 vert clair \hex{19D700} ; 13 jaune \hex{BFE308} ; 14 aigue-marine \hex{58F4BF} ; 15 blanc \hex{FFFFFF} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\noindent Les deux gris (5 et~10) ont la même valeur RVB dans MAME : ce
+sont deux entrées distinctes de la palette fixe, que l'encodeur écrit
+chacune avec son numéro. Plus aucun mode de l'Apple //e n'est prévu : la
+constante \code{planned::APPLE2} et ses deux entrées (\enquote{Basse
+résolution et double basse résolution}, \enquote{Double haute
+résolution}) ont été retirées, et le champ \code{planned} du profil vaut
+\code{\&[]}. Vérification dans MAME : section~\ref{sec:verif-a2}.
 
 \section{Résolution des couleurs : \code{ColorContext}}
 \label{sec:colorcontext}
@@ -3401,7 +3583,12 @@ Points à connaître :
     sont ramenés à un seul groupe (\code{repair\_hgr}, par
     \code{repair\_frame}) que si \code{repair\_blocks} est vrai ; sinon le
     projet converti garde des \code{a2.hgr.groups}, que le validateur
-    signale ;
+    signale ; vers ses trois modes à 16~couleurs (\code{sw-lgr},
+    \code{sw-dlgr}, \code{sw-dhgr}, palette fixe \code{LORES\_PALETTE}), la
+    largeur est arrondie au multiple supérieur (1, 2 ou~7) et les
+    dimensions ramenées au plus à l'écran (40×48, 80×48 ou 140×192) par
+    \code{fit\_size}, chaque couleur prend la plus proche des 16, et aucune
+    réparation de blocs n'intervient (pas de contrainte) ;
   \item la réparation des blocs n'est appliquée que si
     \code{ConversionOptions::repair\_blocks} est vrai et que le mode cible a des
     contraintes ;
@@ -3429,8 +3616,8 @@ jamais appliqués silencieusement}. Les clés entre crochets (\code{[zx-ula]},
 \code{[atari-falcon]}, \code{[archimedes-vidc]}, \code{[msx2plus-yjk]},
 \code{[msx-turbo-r]}, \code{[amiga-planar]}, \code{[v9938-bitmap]},
 \code{[enterprise-nick]}, \code{[dai-pgg]}, \code{[amiga-ham-ehb]}\dots{} et,
-hors cahier, \code{[ql-screen]}, \code{[iigs-shr]} et
-\code{[apple2-hgr]}) sont
+hors cahier, \code{[ql-screen]}, \code{[iigs-shr]},
+\code{[apple2-hgr]}, \code{[apple2-lores]} et \code{[apple2-dhgr]}) sont
 celles du champ \code{references} des profils (exception : la machine
 \code{msx-turbo-r} réutilise les modes du MSX2+, dont le champ cite
 \code{msx2plus-yjk} ; la clé \code{[msx-turbo-r]} n'existe que dans
@@ -3504,6 +3691,8 @@ Falcon), CSpect, dcmoto, Oricutron et, au jalon~5, DOSBox, MAME et sQLux ;
     \code{ql-screen} & QL Technical Guide \cite{ql-techguide} (écran, \code{MC\_STAT}), code de sQLux \cite{ql-sqlux} (\fichier{src/SDL2screen.c} : \code{emulatorUpdatePixelBufferQL}, \code{QLcolors} ; \fichier{QL\_hardware.c} : \code{SetDisplay}) ; vérifié dans sQLux (ROM Minerva~1.98) par comparaison exacte des couleurs \\
     \code{iigs-shr} & Apple IIGS Hardware Reference \cite{iigs-hwref} (image, SCB, palettes, NEWVIDEO), code de MAME~0.264 \cite{a2-mame} (\fichier{apple2video.cpp} : \code{screen\_update\_GS} ; \fichier{apple2gs.cpp} : \code{auxram0000\_w}) ; vérifié dans MAME (\code{apple2gs}, ROM~03, et \code{apple2gsr1}, ROM~01) par comparaison exacte ; mode 640 en désaccord MAME/Apple, non exposé \\
     \code{apple2-hgr} & Apple IIe Technical Reference Manual \cite{a2e-techref}, \emph{Understanding the Apple IIe} \cite{a2e-sather}, code de MAME~0.264 \cite{a2-mame} (\fichier{apple2video.cpp} : \code{hgr\_update}, \code{artifact\_color\_lut}, \code{apple2\_palette}) ; vérifié dans MAME (\code{apple2e}) par comparaison exacte au rendu de l'algorithme de MAME ; modèle en points logiques : choix de l'éditeur (ADR-043) \\
+    \code{apple2-lores} & Apple IIe Technical Reference Manual \cite{a2e-techref}, \emph{Understanding the Apple IIe} \cite{a2e-sather}, code de MAME~0.264 \cite{a2-mame} (\fichier{apple2video.cpp} : \code{lores\_update}, \code{dlores\_update}), lu le 26~novembre 2026 ; vérifié dans MAME (\code{apple2e}) par comparaison exacte aux blocs attendus, LGR et DLGR ; rotation du quartet auxiliaire d'après MAME (ADR-044) \\
+    \code{apple2-dhgr} & Apple IIe Technical Reference Manual \cite{a2e-techref}, note technique \emph{Apple IIe \#3, Double High-Resolution Graphics} \cite{a2e-tn3}, code de MAME~0.264 \cite{a2-mame} (\fichier{apple2video.cpp} : \code{dhgr\_update}, rendu en 80~colonnes) ; vérifié dans MAME (\code{apple2e}) par comparaison exacte au rendu de l'algorithme de MAME ; motif $\mathrm{rotr4}(c)$ déduit de cet algorithme (ADR-044) \\
   \bottomrule
 \end{longtable}
 }
@@ -3515,10 +3704,10 @@ un statut d'export propre, ADR-031, puis l'Enterprise avec son mode PIXEL,
 ADR-034, et enfin le DAI avec ses modes graphiques, ADR-035, complétés
 par le 528~points, ADR-040). Les modes prévus des machines ajoutées hors
 cahier --- Sinclair QL (\code{planned::QL} : second écran et
-clignotement), Apple //e (\code{planned::APPLE2} : basse et double basse
-résolution, double haute résolution) et Apple IIGS
+clignotement) et Apple IIGS
 (\code{planned::APPLE2GS} : 640×200, palettes par ligne et mode
-remplissage) ---, les modes
+remplissage) ; l'Apple //e n'en a plus depuis l'ouverture de ses trois
+modes à 16~couleurs, ADR-044 ---, les modes
 prévus du DAI (\code{planned::DAI} : modes caractères,
 changement de registre par ligne), ceux de
 l'Enterprise (\code{planned::ENTERPRISE} : entrelacé 640×512,

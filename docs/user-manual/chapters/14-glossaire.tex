@@ -34,7 +34,9 @@
     (chapitre~\ref{chap:animation}).
   \item[Apple~//e] ordinateur d'Apple (1983), processeur 6502, ajouté à
     la demande de l'utilisateur ; l'éditeur en gère la haute résolution
-    (\id{apple2e/sw-hgr}, section~\ref{sec:apple2e}).
+    (\id{apple2e/sw-hgr}), la basse et la double basse résolution
+    (\id{sw-lgr}, \id{sw-dlgr}) et la double haute résolution
+    (\id{sw-dhgr}) (section~\ref{sec:apple2e}).
   \item[Apple IIGS] ordinateur d'Apple (1986), processeur 65816, ajouté à
     la demande de l'utilisateur ; l'éditeur en gère la super haute
     résolution 320×200 (\id{apple2gs/sw-shr320}, section~\ref{sec:apple2gs}).
@@ -112,11 +114,18 @@
     les attributs Spectrum et le MODE~1 du SAM Coupé, 8×1 pour les Thomson
     et le MODE~2 du SAM, 4×1 pour les groupes YJK, 8×1 pour les champs du
     DAI en 16 couleurs). La grille bleue du
-    canevas montre le pas de bloc du mode.
+    canevas montre le pas de bloc du mode. En basse et double basse
+    résolution de l'Apple~//e, un bloc est le point de l'image lui-même
+    (un quartet de 16 couleurs ; deux blocs superposés par octet,
+    section~\ref{sec:a2-lores}).
   \item[BRIGHT] bit d'attribut Spectrum qui rend plus lumineuses l'encre
     \emph{et} le papier d'un bloc. Sur le SAM Coupé, le même bit choisit la
     moitié de la CLUT (entrées 0--7 ou 8--15) où sont prises l'encre et le
     papier.
+  \item[Carte 80 colonnes étendue] carte de l'Apple~//e qui ajoute
+    64~Ko de mémoire auxiliaire et l'affichage 80 colonnes ; nécessaire à la
+    double basse et à la double haute résolution
+    (section~\ref{sec:a2-lores}).
   \item[Cartouche d'exemple] fichier \fichier{.rom} (MSX) ou \fichier{.cpr}
     (CPC Plus, GX4000) produit par sjasmplus à partir de l'\fichier{exemple.asm}
     des exports \id{msx1-rom}, \id{msx2-rom}, \id{msx2-bitmap-asm},
@@ -210,9 +219,18 @@
     trois composantes : il ajoute un demi-niveau au rouge, au vert et au bleu.
     (2) En Extra Half-Brite sur Amiga, couleur des index 32 à 63 : celle du
     registre $n - 32$ dont chaque composante est divisée par deux.
+  \item[DHGR] double haute résolution de l'Apple~//e : 560 points de
+    l'écran par ligne (140 points logiques de 4 points, 16 couleurs), une
+    colonne d'octets montrant 7 points de la mémoire auxiliaire puis 7 de
+    la mémoire principale (section~\ref{sec:a2-lores},
+    figure~\ref{fig:a2-dhgr}).
   \item[Diagnostic] problème détecté par le validateur, avec une sévérité
     (erreur, avertissement, information), une localisation, une suggestion et
     un code stable (tableau~\ref{tab:diagnostics}).
+  \item[DLGR] double basse résolution de l'Apple~//e : 80×48 blocs de
+    16 couleurs ; chaque colonne de la page texte montre un octet de la
+    mémoire auxiliaire puis un octet de la mémoire principale
+    (section~\ref{sec:a2-lores}, figure~\ref{fig:a2-lores}).
   \item[EF9369] circuit de palette du Thomson TO8 : 16 registres, chacun
     choisi parmi 4096 couleurs (4 bits par composante, niveaux non
     linéaires).
@@ -259,8 +277,10 @@
   \item[Frange (de couleur)] sur l'Apple~//e, teinte parasite qu'affiche
     un moniteur couleur aux transitions entre couleurs (ou autour d'un
     point isolé), parce que la couleur d'un point naît du signal NTSC et
-    dépend de ses voisins. L'éditeur ne les montre pas ; l'intérieur des
-    aplats en est exempt (section~\ref{sec:a2-hgr}).
+    dépend de ses voisins (haute et double haute résolution). L'éditeur
+    dessine en couleurs idéales ; la case \ui{Aperçu NTSC} du panneau
+    \ui{Affichage} les montre ; l'intérieur des aplats en est exempt
+    (sections~\ref{sec:a2-hgr} et~\ref{sec:a2-lores}).
   \item[FRAME\_COUNT] dans le code produit par les générateurs de code,
     nombre de frames contenues dans le tableau \texttt{DATA}
     (\texttt{<STEM>\_FRAME\_COUNT} en C).
@@ -323,6 +343,10 @@
     émulateurs ; produite par sjasmplus à partir de l'\fichier{exemple.asm}
     des exports \id{zx-asm} et \id{cpc-asm} (sur CPC ; sur CPC Plus,
     \id{cpc-asm} produit une cartouche \fichier{.cpr}).
+  \item[LGR] basse résolution de l'Apple~//e : 40×48 blocs de 16 couleurs
+    dans la page texte~1 (\texttt{\$0400}), chaque octet portant deux blocs
+    superposés, quartet faible en haut (section~\ref{sec:a2-lores},
+    figure~\ref{fig:a2-lores}).
   \item[Ligne de balayage] ligne horizontale de l'image, produite l'une après
     l'autre par le circuit vidéo. Certains circuits limitent le nombre de
     sprites affichés sur une même ligne (4 pour le TMS9918, 8 pour le V9938) ;
@@ -380,6 +404,12 @@
     (en \texttt{\$0000}) ; format du programme d'exemple de \id{thomson-asm}.
   \item[Median cut] méthode de réduction du nombre de couleurs utilisée par
     l'import PNG et la conversion.
+  \item[Mémoire auxiliaire] seconde banque de 64~Ko de l'Apple~//e,
+    fournie par la carte 80 colonnes étendue ; elle porte les blocs pairs
+    de la double basse résolution et la moitié gauche de chaque colonne de
+    la double haute résolution. Les routines \id{a2\_lores\_draw} et
+    \id{a2\_dhgr\_draw} l'atteignent par les commutateurs 80STORE et PAGE2
+    (sections~\ref{sec:sauv-a2-lores} et~\ref{sec:sauv-a2-dhgr}).
   \item[Mémoire Chip] mémoire de l'Amiga accessible aux circuits vidéo
     (bitplans, sprites, liste Copper) et au blitter ; les données lues par
     \id{amiga\_blit\_masked} doivent s'y trouver.
@@ -442,7 +472,9 @@
   \item[NTSC] norme de télévision couleur américaine. Sur l'Apple~//e, la
     couleur est produite par le signal NTSC lui-même : un point allumé
     paraît violet, vert, bleu ou orange selon sa colonne et le bit~7, et
-    les transitions montrent des franges (section~\ref{sec:a2-hgr}).
+    les transitions montrent des franges (section~\ref{sec:a2-hgr}) ; en
+    double haute résolution, le motif de 4 points donne l'une des
+    16 couleurs (section~\ref{sec:a2-lores}).
   \item[Octet de mode (DAI)] premier octet de chaque ligne de la liste
     d'affichage du DAI : type (graphique ou caractères, 4 ou 16 couleurs,
     bits 7--6), résolution (bits 5--4) et répétition $r$ (bits 3--0, ligne
@@ -482,7 +514,10 @@
   \item[Point logique (Apple~//e)] unité de l'éditeur en haute
     résolution : deux points de l'écran voisins, pair et impair, dont l'état
     (éteint, allumé) donne l'une des 6 couleurs ; 140 par ligne, 7 pour
-    2 octets (section~\ref{sec:a2-hgr}, figure~\ref{fig:a2-hgr}).
+    2 octets (section~\ref{sec:a2-hgr}, figure~\ref{fig:a2-hgr}). En
+    double haute résolution, quatre points de l'écran alignés dont le motif
+    donne l'une des 16 couleurs ; 140 par ligne, 7 pour 2 colonnes
+    (section~\ref{sec:a2-lores}, figure~\ref{fig:a2-dhgr}).
   \item[Priorité] ordre d'affichage des sprites qui se recouvrent : le
     placement~1 est devant, comme le sprite matériel~0 des VDP et du VIC-II.
     Au-delà d'une limite par ligne, ce sont les sprites de plus faible
@@ -540,7 +575,8 @@
     (\id{msx2-bitmap-asm}), \id{ep\_draw\_masked} (\id{ep-asm}),
     \id{dai\_draw\_masked} (\id{dai-asm}, Intel 8080),
     \id{ql\_draw\_masked} (\id{ql-asm}, 68008),
-    \id{a2\_draw\_masked} (\id{a2-asm}, 6502),
+    \id{a2\_draw\_masked}, \id{a2\_lores\_draw} et \id{a2\_dhgr\_draw}
+    (\id{a2-asm}, 6502),
     \id{gs\_draw\_masked} (\id{gs-asm}, 65816),
     \id{amiga\_draw\_masked} et \id{amiga\_blit\_masked} (au blitter)
     (\id{amiga-asm})

@@ -530,6 +530,33 @@ Lecture :
     Les points du IIGS sont affichés carrés : aucune ligne de ratio.
 \end{itemize}
 
+Vers les trois autres modes de l'Apple~//e, la palette est aussi
+\textbf{imposée}, mais à 16 couleurs (tableau~\ref{tab:apple2e-palette16})
+et sans contrainte locale : le projet converti est conforme d'emblée. La
+largeur est arrondie au nombre \textbf{pair} en double basse résolution
+(\id{sw-dlgr}) et au multiple de \textbf{7 points logiques} en double
+haute résolution (\id{sw-dhgr}), les points ajoutés étant transparents ;
+la ligne de ratio signale des blocs de 8:5 (\id{sw-lgr}), de 4:5
+(\id{sw-dlgr}) ou des points de 2:1 (\id{sw-dhgr}). Exemple réel avec une
+balle de 8×8 pixels dessinée sur PC (orange \texttt{E06000}, reflet blanc,
+coins transparents) :
+\begin{lstlisting}
+$ sprite-cli convert balle-pc.rsprite --machine apple2e --mode sw-lgr balle-lgr.rsprite
+perte : 49 pixel(s) ont changé de couleur (couleur cible la plus proche)
+perte : ratio de pixel différent (1:1 → 8:5) : l'image paraîtra déformée, aucun rééchantillonnage n'est appliqué
+projet converti : balle-lgr.rsprite
+$ sprite-cli convert balle-pc.rsprite --machine apple2e --mode sw-dhgr balle-dhgr.rsprite
+perte : sprite « balle » : taille 8×8 → 14×8
+perte : 49 pixel(s) ont changé de couleur (couleur cible la plus proche)
+perte : ratio de pixel différent (1:1 → 2:1) : l'image paraîtra déformée, aucun rééchantillonnage n'est appliqué
+projet converti : balle-dhgr.rsprite
+\end{lstlisting}
+Les 49 points orange deviennent l'orange de l'Apple (couleur~9,
+\texttt{E66F00}) et les 3 points blancs restent blancs ; en double haute
+résolution, la balle reçoit 6 colonnes de points transparents à droite.
+Les deux projets valident sans erreur ; leurs exports sont décrits aux
+sections~\ref{sec:sauv-a2-lores} et~\ref{sec:sauv-a2-dhgr}.
+
 \paragraph{Vers le YJK du MSX2+ et du turbo~R.} La conversion se contente
 d'arrondir chaque couleur à 5~bits par composante et de traduire la
 transparence en masque : elle \textbf{ne résout pas} les groupes de

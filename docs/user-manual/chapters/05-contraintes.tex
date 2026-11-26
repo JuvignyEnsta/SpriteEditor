@@ -55,9 +55,11 @@ Le validateur contrôle, pour le mode du projet :
     mode ATTRIBUTE, les mêmes règles pour ses cellules de 8×1 points
     (section~\ref{sec:ep-attr-contraintes}) ; sur l'Amiga en HAM6
     et en HAM8, l'accessibilité de chaque couleur depuis le pixel de gauche, ligne par
-    ligne (section~\ref{sec:ham-ehb}) ; sur l'Apple~//e, un seul groupe de
-    couleurs (violet/vert ou bleu/orange) par octet de 7 points de l'écran
-    (section~\ref{sec:a2-groupes}).
+    ligne (section~\ref{sec:ham-ehb}) ; sur l'Apple~//e en haute
+    résolution, un seul groupe de couleurs (violet/vert ou bleu/orange) par
+    octet de 7 points de l'écran (section~\ref{sec:a2-groupes} ; la basse,
+    la double basse et la double haute résolution n'ont pas de contrainte
+    locale).
 \end{itemize}
 
 Les limites qui dépendent de l'\emph{affichage simultané} de plusieurs
@@ -462,6 +464,20 @@ alternance de couleurs se teinte des franges du signal NTSC ; cochez
 \ui{Aperçu NTSC} dans le panneau \ui{Affichage} pour les voir
 (section~\ref{sec:a2-hgr}).
 \end{astuce}
+
+\paragraph{Les autres modes de l'Apple~//e.} La basse résolution
+(\id{sw-lgr}), la double basse résolution (\id{sw-dlgr}) et la double
+haute résolution (\id{sw-dhgr}) n'ont \textbf{aucune contrainte locale} de
+couleur : chaque bloc, ou chaque point logique de 4 points de l'écran, a
+ses propres bits (section~\ref{sec:a2-lores}). Seules restent les règles de
+taille, contrôlées par le diagnostic \id{sprite.size} : largeur paire en
+double basse résolution (un octet auxiliaire et un octet principal par
+colonne), largeur multiple de 7 points logiques en double haute résolution
+(2 colonnes). Le placement, à la rangée près en basse résolution et à une
+colonne paire en double haute résolution, relève du programme qui appelle
+la routine (sections~\ref{sec:sauv-a2-lores} et~\ref{sec:sauv-a2-dhgr}).
+En double haute résolution, les franges NTSC existent comme en haute
+résolution : dessinez en aplats et contrôlez-les avec l'\ui{Aperçu NTSC}.
 
 \section{Hold-And-Modify et Extra Half-Brite (Amiga OCS/ECS et AGA)}
 \label{sec:ham-ehb}
@@ -951,7 +967,8 @@ Réparations disponibles :
     approximation gloutonne de chaque ligne fautive, de gauche à droite :
     couleur accessible la plus proche (registre de base ou une composante
     changée) (section~\ref{sec:ham-ehb}) ;
-  \item deux groupes de couleurs dans un octet (Apple~//e) → groupe le plus
+  \item deux groupes de couleurs dans un octet (Apple~//e en haute
+    résolution) → groupe le plus
     représenté dans l'octet gardé (violet/vert en cas d'égalité), points de
     l'autre groupe remplacés par la plus proche des couleurs noir, blanc et
     des deux couleurs du groupe gardé (section~\ref{sec:a2-groupes}).

@@ -9,7 +9,10 @@
 % Colonne 4, en dessous : Apple //e et Apple IIGS (26 novembre 2026, ajouts
 % hors cahier, ADR-042 et ADR-043) : profiles/apple2.rs, profiles/apple2gs.rs,
 % native/apple2.rs, native/apple2gs.rs, asm.rs, export.rs ; variantes
-% Constraint::AppleHgrGroups et BlockProblem::HgrGroups, repair_hgr (privé).
+% Constraint::AppleHgrGroups et BlockProblem::HgrGroups, repair_hgr (privé) ;
+% le soir même, basse, double basse et double haute résolution du //e
+% (ADR-044) : LORES_PALETTE, text_row_address, dhgr_pattern, ntsc_preview,
+% encode_lores/dhgr, A2Lores, A2Dhgr, routines a2_lores/a2_dhgr.
 % Les noms sont ceux du code ; « privé » signale une fonction non publique.
 \begin{tikzpicture}
   % --- Ligne 1 : modèle, validation, module yjk ----------------------------------
@@ -67,7 +70,7 @@
     {\tiny choose\_kept (BrightHalves : moitié majoritaire),}\\
     {\tiny repair\_uniform\_mask (bloc opaque si ≥ moitié, sinon effacé),}\\
     {\tiny repair\_ham (ham::approximate\_frame\_row, ligne entière),}\\
-    {\tiny repair\_hgr (groupe majoritaire de chaque octet signalé)}};
+    {\tiny repair\_hgr (groupe majoritaire par octet)}};
   \node[draw, fill=white, font=\scriptsize\ttfamily, align=left, anchor=north west,
         text width=5.2cm] (nfns) at (12.5,-6.0) {%
     {\tiny sprite\_formats}\\
@@ -256,19 +259,22 @@
     ql\_example(\&QlExample<'\_>) -> String};
 
   % --- Colonne 4, suite : Apple //e et Apple IIGS (hors cahier, ADR-042, ADR-043) --
-  \node[font=\scriptsize\bfseries, anchor=south west] at (18.5,-14.75) {Apple //e et IIGS (hors cahier, ADR-042, 043)};
+  \node[font=\scriptsize\bfseries, anchor=north west] (a2hdr) at ([yshift=-4mm]qlasm.south west) {Apple //e et IIGS (hors cahier, ADR-042 à 044)};
   \node[draw, fill=enumhead, rounded corners=1pt, font=\scriptsize\ttfamily, align=left,
-        anchor=north west, text width=5.6cm] (a2prof) at (18.5,-14.8) {%
+        anchor=north west, text width=5.6cm] (a2prof) at ([yshift=-0.5mm]a2hdr.south west) {%
     {\tiny sprite\_hardware::profiles::apple2}\\
-    PALETTE: \&[PaletteColor]\quad{\tiny// 6 c. (MAME)}\\
-    MODES = [sw-hgr]\quad{\tiny// 140×192 points logiques}\\
-    \hspace*{1em}{\tiny Fixed([0, …, 5]) ; Mask ; Aligned 7 ;}\\
-    \hspace*{1em}{\tiny constraints: [AppleHgrGroups]}\\
+    PALETTE\quad{\tiny// 6 c.}\quad LORES\_PALETTE\quad{\tiny// 16 c.}\\
+    MODES = [sw-hgr, sw-lgr, sw-dlgr,\\
+    \hspace*{1em}sw-dhgr]\quad{\tiny// ADR-043, ADR-044}\\
+    \hspace*{1em}{\tiny HGR : Fixed([0..5]), Aligned 7, [AppleHgrGroups]}\\
+    \hspace*{1em}{\tiny LGR, DLGR, DHGR : Fixed(16), Aligned 1/2/7, \&[]}\\
     hgr\_group(u32) -> Option<(bool, bool)>\\
     hgr\_byte\_of(x, odd) -> u32\\
     hgr\_line\_address(y) -> u32\quad{\tiny// entrelacée}\\
-    planned::APPLE2\quad{\tiny// LGR, DLGR, DHGR}\\[2pt]
-    {\tiny catalog::IMPLEMENTED : "apple2e" → apple2::MODES}};
+    text\_row\_address(r) -> u32\quad{\tiny// page texte}\\
+    dhgr\_pattern(c) -> u32\quad{\tiny// rotr4(c)}\\
+    ntsc\_preview(\&str) -> Option<NtscPreview>\\[2pt]
+    {\tiny catalog::IMPLEMENTED : "apple2e" → apple2::MODES, planned: \&[]}};
   \node[draw, fill=white, font=\scriptsize\ttfamily, align=left, anchor=north west,
         text width=5.6cm] (a2fmt) at ([yshift=-7mm]a2prof.south west) {%
     {\tiny sprite\_formats}\\
@@ -277,9 +283,14 @@
     \hspace*{1em}-> Result<Vec<u8>, FormatError>\\
     native::apple2::decode\_frame(\&[u8],\\
     \hspace*{1em}width, height) -> Result<…>\\
+    {\tiny encode\_lores(\&Frame, double, t), decode\_lores, rotr4 ;}\\
+    {\tiny encode\_dhgr(\&Frame, t), decode\_dhgr}\\
     export::A2Hgr ("a2-hgr"), A2Asm ("a2-asm")\\
+    {\tiny export::A2Lores ("a2-lores"), A2Dhgr ("a2-dhgr")}\\
     {\tiny asm (6502) : a2\_draw\_routine() -> String,}\\
-    {\tiny A2Example<'a>, a2\_example, A2\_BIN\_FRAME\_MAX}};
+    {\tiny A2Example<'a>, a2\_example, A2\_BIN\_FRAME\_MAX ;}\\
+    {\tiny a2\_lores\_routine, A2LoresExample, a2\_lores\_example ;}\\
+    {\tiny a2\_dhgr\_routine, A2DhgrExample, a2\_dhgr\_example}};
   \node[draw, fill=enumhead, rounded corners=1pt, font=\scriptsize\ttfamily, align=left,
         anchor=north west, text width=5.6cm] (gsprof) at ([yshift=-5mm]a2fmt.south west) {%
     {\tiny sprite\_hardware::profiles::apple2gs}\\
@@ -318,6 +329,6 @@
   \draw[uses] (epasm.west |- nlay.text) -- (nlay.east |- nlay.text);
   \draw[uses] (qlfmt.north) -- node[mult, right]{pixels\_per\_word (ql\_data)} (qlfmt.north |- qlprof.south);
   \draw[uses] (qlfmt.south) -- node[mult, right]{QlAsm : ql\_example} (qlfmt.south |- qlasm.north);
-  \draw[uses] (a2fmt.north) -- node[mult, right]{hgr\_group, hgr\_line\_address} (a2fmt.north |- a2prof.south);
+  \draw[uses] (a2fmt.north) -- node[mult, right]{hgr\_group, dhgr\_pattern, *\_address} (a2fmt.north |- a2prof.south);
   \draw[uses] (gsfmt.north) -- node[mult, right]{pixels\_per\_byte (gs\_data)} (gsfmt.north |- gsprof.south);
 \end{tikzpicture}

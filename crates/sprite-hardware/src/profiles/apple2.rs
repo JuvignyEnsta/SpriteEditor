@@ -1,4 +1,17 @@
-//! Apple //e — sprites logiciels en haute résolution (HGR, 6 couleurs).
+//! Apple //e — sprites logiciels en haute résolution (HGR, 6 couleurs), en
+//! basse résolution (LGR, 40×48) et en double basse résolution (DLGR,
+//! 80×48).
+//!
+//! **Basse résolution** (référence `apple2-lores`) : page texte 1
+//! (`$0400–$07FF`), 24 rangées de 40 octets (adresse de la rangée `r` =
+//! `$0400 + (r mod 8) × $80 + (r / 8) × 40`) ; chaque octet affiche deux
+//! **blocs** superposés de 16 couleurs, quartet faible = bloc du haut ;
+//! LGR : un bloc par octet (40 × 48) ; DLGR (carte 80 colonnes étendue) :
+//! par colonne, un bloc de la mémoire **auxiliaire** (à gauche, couleur
+//! stockée tournée d'un bit vers la droite) puis un bloc de la mémoire
+//! principale (80 × 48). Sur un moniteur couleur, MAME (« Lores artifacts »
+//! désactivé par défaut) affiche des blocs de couleur nets : pas de frange.
+//!
 //!
 //! Règles (référence `apple2-hgr`, voir `docs/hardware/verification.md`) :
 //!
@@ -81,35 +94,145 @@ pub fn hgr_line_address(y: u32) -> u32 {
     0x2000 + (y % 8) * 0x400 + (y / 8 % 8) * 0x80 + (y / 64) * 40
 }
 
+/// Palette de la basse résolution : les 16 couleurs (numéros d'Apple ;
+/// valeurs RVB de MAME, identiques à [`NTSC_PALETTE`]).
+pub const LORES_PALETTE: &[PaletteColor] = &[
+    c(0, "noir", 0x00, 0x00, 0x00),
+    c(1, "rouge foncé", 0xa7, 0x0b, 0x40),
+    c(2, "bleu foncé", 0x40, 0x1c, 0xf7),
+    c(3, "violet", 0xe6, 0x28, 0xff),
+    c(4, "vert foncé", 0x00, 0x74, 0x40),
+    c(5, "gris foncé", 0x80, 0x80, 0x80),
+    c(6, "bleu moyen", 0x19, 0x90, 0xff),
+    c(7, "bleu clair", 0xbf, 0x9c, 0xff),
+    c(8, "brun", 0x40, 0x63, 0x00),
+    c(9, "orange", 0xe6, 0x6f, 0x00),
+    c(10, "gris clair", 0x80, 0x80, 0x80),
+    c(11, "rose", 0xff, 0x8b, 0xbf),
+    c(12, "vert clair", 0x19, 0xd7, 0x00),
+    c(13, "jaune", 0xbf, 0xe3, 0x08),
+    c(14, "aigue-marine", 0x58, 0xf4, 0xbf),
+    c(15, "blanc", 0xff, 0xff, 0xff),
+];
+
+/// Codes des 16 couleurs de la basse résolution (index = numéro d'Apple).
+const LORES_CODES: [u32; 16] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
+
+/// Adresse de la rangée de texte `r` (0–23) de la page 1.
+pub fn text_row_address(r: u32) -> u32 {
+    0x400 + (r % 8) * 0x80 + (r / 8) * 40
+}
+
+/// Mode basse résolution : `double` = DLGR (80 blocs par ligne).
+const fn lores_mode(id: &'static str, name: &'static str, double: bool) -> ModeProfile {
+    let width = if double { 80 } else { 40 };
+    ModeProfile {
+        id,
+        name,
+        kind: SpriteKind::Software,
+        screen: Some(Size::new(width, 48)),
+        pixel_aspect: if double {
+            PixelAspect { x: 4, y: 5 }
+        } else {
+            PixelAspect { x: 8, y: 5 }
+        },
+        color: ColorModel::Indexed {
+            physical: PhysicalPalette::Fixed(LORES_PALETTE),
+            max_entries: 16,
+            rule: PaletteRule::Fixed(&LORES_CODES),
+        },
+        transparency: Transparency::Mask,
+        size_rule: SizeRule::Aligned {
+            width_multiple: if double { 2 } else { 1 },
+            max: Size::new(width, 48),
+        },
+        default_size: Size::new(if double { 8 } else { 6 }, 8),
+        grid: Size::new(if double { 2 } else { 1 }, 2),
+        constraints: &[],
+        limits: None,
+        default_palette: &LORES_CODES,
+        support: SupportLevel::NativeExport,
+        notes: if double {
+            "Double basse résolution (carte 80 colonnes étendue) : par colonne, bloc de la mémoire auxiliaire \
+             (gauche, couleur tournée d'un bit) puis bloc de la mémoire principale ; 16 couleurs, blocs nets ; \
+             largeur paire, position à 2 blocs près horizontalement et verticalement. Ratio approché."
+        } else {
+            "Un octet de la page texte = deux blocs superposés (quartet faible en haut) ; 16 couleurs, blocs \
+             nets ; position verticale à 2 blocs près. Ratio approché."
+        },
+        references: &["apple2-lores"],
+    }
+}
+
 /// Modes de l'Apple //e.
-pub const MODES: &[ModeProfile] = &[ModeProfile {
-    id: "sw-hgr",
-    name: "Logiciel, haute résolution (140×192 points logiques, 6 couleurs)",
-    kind: SpriteKind::Software,
-    screen: Some(Size::new(140, 192)),
-    pixel_aspect: PixelAspect::WIDE,
-    color: ColorModel::Indexed {
-        physical: PhysicalPalette::Fixed(PALETTE),
-        max_entries: 6,
-        rule: PaletteRule::Fixed(&HGR_CODES),
-    },
-    transparency: Transparency::Mask,
-    size_rule: SizeRule::Aligned {
-        width_multiple: 7,
-        max: Size::new(140, 192),
-    },
-    default_size: Size::new(14, 16),
-    grid: Size::new(7, 8),
-    constraints: &[Constraint::AppleHgrGroups],
-    limits: None,
-    default_palette: &HGR_CODES,
-    support: SupportLevel::NativeExport,
-    notes: "Point logique = 2 points de l'écran ; noir, blanc, violet/vert (bit 7 = 0) ou bleu/orange \
+pub const MODES: &[ModeProfile] = &[
+    ModeProfile {
+        id: "sw-hgr",
+        name: "Logiciel, haute résolution (140×192 points logiques, 6 couleurs)",
+        kind: SpriteKind::Software,
+        screen: Some(Size::new(140, 192)),
+        pixel_aspect: PixelAspect::WIDE,
+        color: ColorModel::Indexed {
+            physical: PhysicalPalette::Fixed(PALETTE),
+            max_entries: 6,
+            rule: PaletteRule::Fixed(&HGR_CODES),
+        },
+        transparency: Transparency::Mask,
+        size_rule: SizeRule::Aligned {
+            width_multiple: 7,
+            max: Size::new(140, 192),
+        },
+        default_size: Size::new(14, 16),
+        grid: Size::new(7, 8),
+        constraints: &[Constraint::AppleHgrGroups],
+        limits: None,
+        default_palette: &HGR_CODES,
+        support: SupportLevel::NativeExport,
+        notes: "Point logique = 2 points de l'écran ; noir, blanc, violet/vert (bit 7 = 0) ou bleu/orange \
             (bit 7 = 1) ; un seul groupe de couleurs par octet de 7 points ; largeur et position par \
             multiples de 7 points logiques (2 octets). Franges de couleur du NTSC non montrées. Ratio \
             approché.",
-    references: &["apple2-hgr"],
-}];
+        references: &["apple2-hgr"],
+    },
+    lores_mode(
+        "sw-lgr",
+        "Logiciel, basse résolution (40×48, 16 couleurs)",
+        false,
+    ),
+    lores_mode(
+        "sw-dlgr",
+        "Logiciel, double basse résolution (80×48, 16 couleurs)",
+        true,
+    ),
+    ModeProfile {
+        id: "sw-dhgr",
+        name: "Logiciel, double haute résolution (140×192, 16 couleurs)",
+        kind: SpriteKind::Software,
+        screen: Some(Size::new(140, 192)),
+        pixel_aspect: PixelAspect::WIDE,
+        color: ColorModel::Indexed {
+            physical: PhysicalPalette::Fixed(LORES_PALETTE),
+            max_entries: 16,
+            rule: PaletteRule::Fixed(&LORES_CODES),
+        },
+        transparency: Transparency::Mask,
+        size_rule: SizeRule::Aligned {
+            width_multiple: 7,
+            max: Size::new(140, 192),
+        },
+        default_size: Size::new(14, 16),
+        grid: Size::new(7, 8),
+        constraints: &[],
+        limits: None,
+        default_palette: &LORES_CODES,
+        support: SupportLevel::NativeExport,
+        notes: "Double haute résolution (carte 80 colonnes étendue) : point logique = 4 points de l'écran \
+                (motif = couleur tournée d'un bit vers la droite), par colonne un octet de la mémoire \
+                auxiliaire puis un de la mémoire principale ; 16 couleurs ; largeur et position par multiples \
+                de 7 points logiques (4 octets). Franges NTSC visibles dans l'aperçu NTSC. Ratio approché.",
+        references: &["apple2-dhgr"],
+    },
+];
 
 /// Palette NTSC de MAME 0.264 (`apple2_palette`, « Apple II Video Display
 /// Theory ») : index 0–15 produits par [`ntsc_render_row`].
@@ -178,6 +301,14 @@ pub fn ntsc_render_row(bytes: &[u8]) -> Vec<u8> {
         words[col] = word;
         last = word >> 13;
     }
+    render_words(&words, false)
+}
+
+/// Cœur commun de MAME (`render_line_artifact_color`, fenêtre de 3 bits de
+/// contexte) : 14 colonnes par mot ; la phase de rotation est décalée d'une
+/// colonne en 80 colonnes (`is_80_column`).
+fn render_words(words: &[u32], is_80_column: bool) -> Vec<u8> {
+    let n = words.len();
     let mut out = vec![0u8; 14 * n];
     let mut w = words.first().map_or(0, |&x| x << 3);
     for col in 0..n {
@@ -186,11 +317,77 @@ pub fn ntsc_render_row(bytes: &[u8]) -> Vec<u8> {
         }
         for b in 0..14 {
             let x = col * 14 + b;
-            out[x] = rotl4b(u32::from(NTSC_LUT[(w & 0x7f) as usize]), x as u32) as u8;
+            let phase = x as u32 + u32::from(is_80_column);
+            out[x] = rotl4b(u32::from(NTSC_LUT[(w & 0x7f) as usize]), phase) as u8;
             w >>= 1;
         }
     }
     out
+}
+
+/// Rendu NTSC d'une suite de colonnes en **double haute résolution** : par
+/// colonne, l'octet de la mémoire auxiliaire (points 0–6, à gauche) puis
+/// celui de la mémoire principale (points 7–13), bit 7 ignoré ; `14 ×
+/// colonnes` colonnes de rendu (un point de l'écran par colonne), index de
+/// [`NTSC_PALETTE`]. Copie de MAME 0.264 (`dhgr_update` puis
+/// `render_line` en 80 colonnes).
+pub fn ntsc_render_dhgr_row(aux: &[u8], main: &[u8]) -> Vec<u8> {
+    let words: Vec<u32> = aux
+        .iter()
+        .zip(main)
+        .map(|(&a, &m)| u32::from(a & 0x7f) | u32::from(m & 0x7f) << 7)
+        .collect();
+    render_words(&words, true)
+}
+
+/// Motif de 4 points de la couleur `c` (0–15) en double haute résolution :
+/// le point `4x + k` du point logique `x` est allumé si le bit `k` du motif
+/// l'est. Le motif est la couleur tournée d'un bit vers la droite (établi
+/// par l'algorithme de MAME : un aplat de ce motif s'affiche dans la couleur
+/// `c`, test `dhgr_patterns_give_their_colour`).
+pub fn dhgr_pattern(c: u32) -> u32 {
+    (c >> 1 | c << 3) & 0x0F
+}
+
+/// Octets (auxiliaires, principaux) d'une ligne de points logiques de
+/// double haute résolution (`None` = transparent, rendu noir), pour
+/// l'aperçu NTSC ; la largeur est complétée au multiple de 7 points.
+pub fn dhgr_row_bytes(colours: &[Option<u32>]) -> (Vec<u8>, Vec<u8>) {
+    let width = colours.len().div_ceil(7) * 7;
+    let cols = 4 * width / 14;
+    let (mut aux, mut main) = (vec![0u8; cols], vec![0u8; cols]);
+    for d in 0..4 * width {
+        let Some(c) = colours.get(d / 4).copied().flatten() else {
+            continue;
+        };
+        if dhgr_pattern(c) >> (d % 4) & 1 == 1 {
+            let (col, k) = (d / 14, d % 14);
+            if k < 7 {
+                aux[col] |= 1 << k;
+            } else {
+                main[col] |= 1 << (k - 7);
+            }
+        }
+    }
+    (aux, main)
+}
+
+/// Rendu des aperçus NTSC proposés par l'éditeur.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NtscPreview {
+    /// Haute résolution (6 couleurs, 2 points de l'écran par point logique).
+    Hgr,
+    /// Double haute résolution (16 couleurs, 4 points par point logique).
+    Dhgr,
+}
+
+/// Aperçu NTSC d'un mode, `None` si le mode n'en a pas.
+pub fn ntsc_preview(mode_id: &str) -> Option<NtscPreview> {
+    match mode_id {
+        "sw-hgr" => Some(NtscPreview::Hgr),
+        "sw-dhgr" => Some(NtscPreview::Dhgr),
+        _ => None,
+    }
 }
 
 /// Octets haute résolution d'une ligne de points logiques (`None` =
@@ -243,6 +440,29 @@ mod tests {
         assert_eq!(hgr_byte_of(3, true), 1);
         assert_eq!(hgr_group(4), Some((true, true)));
         assert_eq!(hgr_group(5), None);
+        // Rangées de texte : 1 = $0480, 8 = $0428, 23 = $07D0.
+        assert_eq!(text_row_address(1), 0x480);
+        assert_eq!(text_row_address(8), 0x428);
+        assert_eq!(text_row_address(23), 0x7D0);
+        assert_eq!(LORES_PALETTE[12].rgb, NTSC_PALETTE[12]);
+    }
+
+    #[test]
+    fn dhgr_patterns_give_their_colour() {
+        // Aplat de chaque couleur sur toute la ligne : la couleur rendue par
+        // l'algorithme de MAME (hors des bords) est celle du point logique.
+        for c in 0..16u32 {
+            let (aux, main) = dhgr_row_bytes(&[Some(c); 140]);
+            let cols = ntsc_render_dhgr_row(&aux, &main);
+            assert_eq!(cols.len(), 560);
+            assert!(
+                cols[40..520].iter().all(|&i| u32::from(i) == c),
+                "couleur {c}"
+            );
+        }
+        assert_eq!(dhgr_pattern(1), 8);
+        assert_eq!(ntsc_preview("sw-dhgr"), Some(NtscPreview::Dhgr));
+        assert_eq!(ntsc_preview("sw-lgr"), None);
     }
 
     #[test]

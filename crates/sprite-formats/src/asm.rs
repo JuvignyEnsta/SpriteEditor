@@ -40,7 +40,9 @@
 //!   3), [`cpcplus_sw_example_cpr`] (CPC Plus, modes logiciels),
 //!   [`next_example_nex`] (Spectrum Next, `--zxnext`) ;
 //! - 6502 (vasm `vasm6502_oldstyle`), Apple //e : [`a2_draw_routine`] et
-//!   [`a2_example`] ;
+//!   [`a2_example`] (haute résolution), [`a2_lores_routine`] et
+//!   [`a2_lores_example`] (basse et double basse résolution),
+//!   [`a2_dhgr_routine`] et [`a2_dhgr_example`] (double haute résolution) ;
 //! - 65816 (cc65 : `ca65` + `ld65`), Apple IIGS : [`GS_DRAW_MASKED`] et
 //!   [`gs_example`] ;
 //! - 68008 (vasm `vasmm68k_mot -m68008`), Sinclair QL : [`QL_DRAW_MASKED`] et
@@ -4168,6 +4170,376 @@ sprite:
         f0 = e.fill.0,
         f1 = e.fill.1,
         routine = a2_draw_routine(),
+        data = e.data,
+        frame_len = e.frame_len(),
+    )
+}
+
+/// Routine 6502 de l'Apple //e pour la basse et la double basse résolution
+/// (vasm `vasm6502_oldstyle`), format `a2-lores`, page texte 1. Le texte
+/// comprend la table des 24 adresses de rangée (`a2_txt_lo`, `a2_txt_hi`).
+///
+/// - **`a2_lores_draw`** : page zéro `$F0/$F1` = données d'une frame, `$F2` =
+///   rangée de texte (0–23), `$F3` = colonne d'octet (0–39), `$F4` = largeur
+///   en octets (colonnes), `$F5` = hauteur en rangées, `$F6` = 0 (LGR) ou 1
+///   (DLGR). Par rangée : `écran = (écran AND masque) OR données` ; en DLGR,
+///   d'abord le plan de la mémoire auxiliaire, atteint par **`80STORE` +
+///   `PAGE2`** (`$C001`, `$C055` : seule la page texte bascule, en lecture et
+///   en écriture, les données restant lues en mémoire principale), puis
+///   `PAGE1` (`$C054`) et le plan principal. Laisse `80STORE` actif en DLGR.
+///   Détruit `A`, `X`, `Y`, `$F0`–`$FB`.
+/// - **Positionnement** : à l'octet près (1 bloc en LGR, 2 en DLGR), à la
+///   rangée près (2 blocs). Aucun découpage.
+pub fn a2_lores_routine() -> String {
+    let table = |hi: bool| -> String {
+        let v: Vec<String> = (0..24u32)
+            .map(|r| {
+                let a = sprite_hardware::profiles::apple2::text_row_address(r);
+                format!("${:02X}", if hi { a >> 8 } else { a & 0xFF })
+            })
+            .collect();
+        v.chunks(12)
+            .map(|c| format!("        byte {}\n", c.join(",")))
+            .collect()
+    };
+    format!(
+        r#"; ---------------------------------------------------------------------------
+; a2_lores_draw : sprite basse résolution masqué (format a2-lores), Apple //e.
+;   CPU 6502, vasm6502_oldstyle. Page texte 1 ($0400), LGR ou DLGR.
+;   Entrée (page zéro) : $F0/$F1 = données d'une frame, $F2 = rangée 0-23,
+;   $F3 = colonne d'octet, $F4 = largeur en octets, $F5 = hauteur en
+;   rangées, $F6 = 0 (LGR) ou 1 (DLGR : plan auxiliaire puis principal).
+;   Écran : (écran AND masque) OR données. Détruit A, X, Y, $F0-$FB.
+; ---------------------------------------------------------------------------
+a2_lores_draw:
+        lda $F5
+        sta $F7                 ; compteur de rangées
+a2l_rangee:
+        ldx $F2                 ; adresse de la rangée + colonne -> $FA/$FB
+        clc
+        lda a2_txt_lo,x
+        adc $F3
+        sta $FA
+        lda a2_txt_hi,x
+        adc #0
+        sta $FB
+        lda $F6
+        beq a2l_principal
+        sta $C001               ; 80STORE : PAGE2 choisit la page texte
+        sta $C055               ; PAGE2 : page texte en mémoire auxiliaire
+        jsr a2l_plan
+        sta $C054               ; PAGE1 : page texte en mémoire principale
+a2l_principal:
+        jsr a2l_plan
+        inc $F2
+        dec $F7
+        bne a2l_rangee
+        rts
+
+; a2l_plan : masques en ($F0), données en ($F0) + largeur ; écran en ($FA) ;
+;   avance $F0/$F1 de 2 x largeur.
+a2l_plan:
+        clc
+        lda $F0
+        adc $F4
+        sta $F8
+        lda $F1
+        adc #0
+        sta $F9
+        ldy #0
+a2l_octet:
+        lda ($FA),y
+        and ($F0),y             ; masque
+        ora ($F8),y             ; données
+        sta ($FA),y
+        iny
+        cpy $F4
+        bne a2l_octet
+        clc
+        lda $F8
+        adc $F4
+        sta $F0
+        lda $F9
+        adc #0
+        sta $F1
+        rts
+
+; Adresses des 24 rangées de la page texte 1 (octets bas, puis hauts).
+a2_txt_lo:
+{lo}a2_txt_hi:
+{hi}"#,
+        lo = table(false),
+        hi = table(true),
+    )
+}
+
+/// Paramètres du programme d'exemple basse résolution de l'Apple //e.
+#[derive(Debug, Clone)]
+pub struct A2LoresExample<'a> {
+    /// Fichier `a2-lores` ; seule la première frame est incluse.
+    pub data: &'a str,
+    /// Double basse résolution (sinon LGR).
+    pub double: bool,
+    /// Octet de fond (deux blocs) des mémoires principale et auxiliaire.
+    pub fill: (u8, u8),
+    /// Largeur en octets (colonnes).
+    pub width_bytes: u8,
+    /// Hauteur en rangées de texte.
+    pub rows: u8,
+    /// Positions (rangée, colonne d'octet).
+    pub positions: &'a [(u8, u8)],
+}
+
+impl A2LoresExample<'_> {
+    /// Octets de la première frame dans le fichier de données.
+    pub fn frame_len(&self) -> u32 {
+        2 * u32::from(self.width_bytes) * u32::from(self.rows) * if self.double { 2 } else { 1 }
+    }
+}
+
+/// Programme d'exemple basse résolution de l'Apple //e : binaire brut pour
+/// `$6000` (vasm `vasm6502_oldstyle -Fbin`, `6000G` ou `CALL 24576`). Il
+/// masque les interruptions, remplit la page texte 1 (et sa copie en
+/// mémoire auxiliaire en DLGR, par `80STORE` + `PAGE2`), passe en graphique
+/// plein écran basse résolution page 1 (DLGR : 80 colonnes et double
+/// résolution, `$C00D`, `$C05E`), affiche le sprite aux positions demandées
+/// et boucle sans fin.
+pub fn a2_lores_example(e: &A2LoresExample<'_>) -> String {
+    let mut calls = String::new();
+    for &(r, col) in e.positions {
+        calls.push_str(&format!(
+            "        lda #<sprite\n        sta $F0\n        lda #>sprite\n        sta $F1\n        lda #{r}\n        sta $F2\n        lda #{col}\n        sta $F3\n        lda #{}\n        sta $F4\n        lda #{}\n        sta $F5\n        lda #{}\n        sta $F6\n        jsr a2_lores_draw\n",
+            e.width_bytes,
+            e.rows,
+            u8::from(e.double)
+        ));
+    }
+    let fill_aux = if e.double {
+        format!(
+            "        sta $C001               ; 80STORE\n        sta $C055               ; PAGE2 : page texte auxiliaire\n        lda #${:02X}\n        jsr remplit\n        sta $C054               ; PAGE1\n",
+            e.fill.1
+        )
+    } else {
+        String::new()
+    };
+    let mode = if e.double {
+        "        sta $C00D               ; 80 colonnes\n        sta $C05E               ; AN3 : double résolution\n"
+    } else {
+        "        sta $C000               ; 80STORE coupé\n        sta $C00C               ; 80 colonnes coupé\n        sta $C05F               ; AN3 : double résolution coupée\n"
+    };
+    format!(
+        r#"; Programme Apple //e d'exemple (basse résolution) généré par l'éditeur de
+; sprites rétro. CPU 6502, vasm : vasm6502_oldstyle -Fbin -o exemple.bin exemple.s
+; Binaire brut à charger et lancer en $6000 (6000G, ou CALL 24576).
+        org $6000
+start:  sei
+        lda #${f0:02X}                ; fond de la page texte principale
+        jsr remplit
+{fill_aux}{mode}        lda $C050               ; graphique
+        lda $C052               ; plein écran
+        lda $C054               ; page 1
+        lda $C056               ; basse résolution
+{calls}fin:    jmp fin
+
+; remplit : A = octet de fond -> $0400-$07FF (page texte visible).
+remplit:
+        ldx #$04
+        stx $FB
+        ldy #0
+        sty $FA
+rmp:    sta ($FA),y
+        iny
+        bne rmp
+        inc $FB
+        ldx $FB
+        cpx #$08
+        bne rmp
+        rts
+
+{routine}
+sprite:
+        incbin "{data}",0,{frame_len}
+"#,
+        f0 = e.fill.0,
+        routine = a2_lores_routine(),
+        data = e.data,
+        frame_len = e.frame_len(),
+    )
+}
+
+/// Routine 6502 de l'Apple //e pour la double haute résolution (vasm
+/// `vasm6502_oldstyle`), format `a2-dhgr`, page 1. Le texte comprend la table
+/// des 192 adresses de ligne (`a2d_lo`, `a2d_hi`).
+///
+/// - **`a2_dhgr_draw`** : page zéro `$F0/$F1` = données d'une frame, `$F2` =
+///   ligne (0–191), `$F3` = colonne (0–39, **paire** pour garder les
+///   couleurs), `$F4` = largeur en colonnes, `$F5` = hauteur ; par ligne,
+///   plan de la mémoire auxiliaire (atteint par `80STORE` + `HIRES` +
+///   `PAGE2`, `$C001`, `$C055` : seule la page haute résolution bascule)
+///   puis `PAGE1` (`$C054`) et plan principal ; `écran = (écran AND masque)
+///   OR données`. Suppose `HIRES` actif ; laisse `80STORE` actif. Détruit
+///   `A`, `X`, `Y`, `$F0`–`$FB`.
+/// - **Positionnement** : à 2 colonnes près (7 points logiques), à la ligne
+///   près. Aucun découpage.
+pub fn a2_dhgr_routine() -> String {
+    let table = |hi: bool| -> String {
+        let v: Vec<String> = (0..192u32)
+            .map(|y| {
+                let a = sprite_hardware::profiles::apple2::hgr_line_address(y);
+                format!("${:02X}", if hi { a >> 8 } else { a & 0xFF })
+            })
+            .collect();
+        v.chunks(16)
+            .map(|c| format!("        byte {}\n", c.join(",")))
+            .collect()
+    };
+    format!(
+        r#"; ---------------------------------------------------------------------------
+; a2_dhgr_draw : sprite double haute résolution masqué (format a2-dhgr),
+;   Apple //e avec carte 80 colonnes étendue. CPU 6502, vasm6502_oldstyle.
+;   Entrée (page zéro) : $F0/$F1 = données d'une frame, $F2 = ligne 0-191,
+;   $F3 = colonne paire, $F4 = largeur en colonnes, $F5 = hauteur.
+;   Par ligne : plan auxiliaire (80STORE + PAGE2) puis principal.
+;   Écran : (écran AND masque) OR données. Détruit A, X, Y, $F0-$FB.
+; ---------------------------------------------------------------------------
+a2_dhgr_draw:
+        lda $F5
+        sta $F7                 ; compteur de lignes
+a2d_ligne:
+        ldx $F2                 ; adresse de la ligne + colonne -> $FA/$FB
+        clc
+        lda a2d_lo,x
+        adc $F3
+        sta $FA
+        lda a2d_hi,x
+        adc #0
+        sta $FB
+        sta $C001               ; 80STORE : PAGE2 choisit la page haute résolution
+        sta $C055               ; PAGE2 : mémoire auxiliaire
+        jsr a2d_plan
+        sta $C054               ; PAGE1 : mémoire principale
+        jsr a2d_plan
+        inc $F2
+        dec $F7
+        bne a2d_ligne
+        rts
+
+; a2d_plan : masques en ($F0), données en ($F0) + largeur ; écran en ($FA) ;
+;   avance $F0/$F1 de 2 x largeur.
+a2d_plan:
+        clc
+        lda $F0
+        adc $F4
+        sta $F8
+        lda $F1
+        adc #0
+        sta $F9
+        ldy #0
+a2d_octet:
+        lda ($FA),y
+        and ($F0),y             ; masque
+        ora ($F8),y             ; données
+        sta ($FA),y
+        iny
+        cpy $F4
+        bne a2d_octet
+        clc
+        lda $F8
+        adc $F4
+        sta $F0
+        lda $F9
+        adc #0
+        sta $F1
+        rts
+
+; Adresses des 192 lignes de la page 1 (octets bas, puis hauts).
+a2d_lo:
+{lo}a2d_hi:
+{hi}"#,
+        lo = table(false),
+        hi = table(true),
+    )
+}
+
+/// Paramètres du programme d'exemple double haute résolution de l'Apple //e.
+#[derive(Debug, Clone)]
+pub struct A2DhgrExample<'a> {
+    /// Fichier `a2-dhgr` ; seule la première frame est incluse.
+    pub data: &'a str,
+    /// Octets de fond des mémoires principale et auxiliaire.
+    pub fill: (u8, u8),
+    /// Largeur en colonnes.
+    pub columns: u8,
+    /// Hauteur en lignes.
+    pub height: u8,
+    /// Positions (ligne, colonne paire).
+    pub positions: &'a [(u8, u8)],
+}
+
+impl A2DhgrExample<'_> {
+    /// Octets de la première frame dans le fichier de données.
+    pub fn frame_len(&self) -> u32 {
+        4 * u32::from(self.columns) * u32::from(self.height)
+    }
+}
+
+/// Programme d'exemple double haute résolution de l'Apple //e : binaire brut
+/// pour `$6000` (vasm `vasm6502_oldstyle -Fbin`). Il masque les
+/// interruptions, active `80STORE` et `HIRES`, remplit la page 1 des
+/// mémoires auxiliaire (par `PAGE2`) et principale, passe en double haute
+/// résolution plein écran (80 colonnes `$C00D`, `AN3` coupé `$C05E`,
+/// graphique, page 1), affiche le sprite aux positions demandées et boucle.
+pub fn a2_dhgr_example(e: &A2DhgrExample<'_>) -> String {
+    let mut calls = String::new();
+    for &(y, col) in e.positions {
+        calls.push_str(&format!(
+            "        lda #<sprite\n        sta $F0\n        lda #>sprite\n        sta $F1\n        lda #{y}\n        sta $F2\n        lda #{col}\n        sta $F3\n        lda #{}\n        sta $F4\n        lda #{}\n        sta $F5\n        jsr a2_dhgr_draw\n",
+            e.columns, e.height
+        ));
+    }
+    format!(
+        r#"; Programme Apple //e d'exemple (double haute résolution) généré par
+; l'éditeur de sprites rétro. CPU 6502, carte 80 colonnes étendue.
+; vasm : vasm6502_oldstyle -Fbin -o exemple.bin exemple.s
+; Binaire brut à charger et lancer en $6000 (6000G, ou CALL 24576).
+        org $6000
+start:  sei
+        sta $C001               ; 80STORE
+        lda $C057               ; HIRES (80STORE + PAGE2 vise la page HGR)
+        sta $C055               ; PAGE2 : page 1 de la mémoire auxiliaire
+        lda #${fa:02X}
+        jsr remplit
+        sta $C054               ; PAGE1 : mémoire principale
+        lda #${fm:02X}
+        jsr remplit
+        sta $C00D               ; 80 colonnes
+        sta $C05E               ; AN3 coupé : double haute résolution
+        lda $C050               ; graphique
+        lda $C052               ; plein écran
+{calls}fin:    jmp fin
+
+; remplit : A = octet de fond -> $2000-$3FFF (mémoire choisie par PAGE2).
+remplit:
+        ldx #$20
+        stx $FB
+        ldy #0
+        sty $FA
+rmp:    sta ($FA),y
+        iny
+        bne rmp
+        inc $FB
+        ldx $FB
+        cpx #$40
+        bne rmp
+        rts
+
+{routine}
+sprite:
+        incbin "{data}",0,{frame_len}
+"#,
+        fa = e.fill.1,
+        fm = e.fill.0,
+        routine = a2_dhgr_routine(),
         data = e.data,
         frame_len = e.frame_len(),
     )

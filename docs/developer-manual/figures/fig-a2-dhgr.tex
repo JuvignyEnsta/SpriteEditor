@@ -1,0 +1,108 @@
+% Double haute résolution de l'Apple //e : d'un point logique aux octets des
+% mémoires auxiliaire et principale (format a2-dhgr).
+% Code : sprite_hardware::profiles::apple2::dhgr_pattern (motif = couleur
+% tournée d'un bit vers la droite, bit k = point 4x + k) ;
+% sprite_formats::native::apple2::encode_dhgr (point d dans la colonne d / 14,
+% octet auxiliaire pour d mod 14 < 7, principal sinon ; par ligne : masques
+% et données auxiliaires, puis masques et données principaux ; bit 7 des
+% masques à 1).
+% Données : test dhgr_reference_vectors (native/apple2.rs), ligne 7×1
+% [1, 15, transparent, 0, 2, 6, transparent] ;
+% octets attendus : 80 80 78 44 9E F8 01 01.
+% Couleurs : LORES_PALETTE (1 rouge foncé, 15 blanc, 0 noir, 2 bleu foncé,
+% 6 bleu moyen).
+\begin{tikzpicture}[
+    lp/.style={draw, minimum width=2cm, minimum height=0.62cm, inner sep=1pt,
+      font=\scriptsize, align=center},
+    dot/.style={draw, minimum width=0.5cm, minimum height=0.45cm, inner sep=0pt},
+    on/.style={dot, fill=black},
+    off/.style={dot, fill=white},
+    tr/.style={dot, fill=gray!25, dashed},
+    byte/.style={draw, rounded corners=2pt, minimum width=3.5cm,
+      minimum height=0.95cm, inner sep=1pt, font=\scriptsize, align=center},
+    fb/.style={draw, minimum width=1.75cm, minimum height=0.55cm, inner sep=0pt,
+      font=\scriptsize\ttfamily},
+    lbl/.style={font=\scriptsize, align=right, anchor=east, text width=2.6cm},
+    brace/.style={decorate, decoration={brace, amplitude=4pt, mirror}, thick, gray},
+    arr/.style={-{Stealth[length=4pt]}, thick, gray}]
+  \definecolor{lr1}{HTML}{A70B40}
+  \definecolor{lr2}{HTML}{401CF7}
+  \definecolor{lr6}{HTML}{1990FF}
+  % --- Ligne 1 : points logiques ---------------------------------------------
+  \node[lbl] at (-0.2,0) {point logique $x$\\couleur $c$ (0--15)};
+  \node[lp, fill=lr1, text=white, anchor=west] at (0,0) {$x=0$, $c=1$};
+  \node[lp, fill=white, anchor=west] at (2,0) {$x=1$, $c=15$};
+  \node[lp, fill=gray!25, dashed, anchor=west] at (4,0) {$x=2$\\transparent};
+  \node[lp, fill=black, text=white, anchor=west] at (6,0) {$x=3$, $c=0$};
+  \node[lp, fill=lr2, text=white, anchor=west] at (8,0) {$x=4$, $c=2$};
+  \node[lp, fill=lr6, anchor=west] at (10,0) {$x=5$, $c=6$};
+  \node[lp, fill=gray!25, dashed, anchor=west] at (12,0) {$x=6$\\transparent};
+  % --- Ligne 2 : motifs ---------------------------------------------------------
+  \node[lbl] at (-0.2,-0.85) {motif \texttt{dhgr\_pattern(c)}\\$= \mathrm{rotr4}(c)$};
+  \foreach \x/\m in {0/8, 1/15, 2/{---}, 3/0, 4/1, 5/3, 6/{---}}
+    \node[font=\scriptsize\ttfamily] at ({2*\x+1},-0.85) {\m};
+  % --- Ligne 3 : 28 points de l'écran -----------------------------------------
+  \node[lbl] at (-0.2,-1.75) {points de l'écran\\$4x \dots 4x+3$ (bit $k$)};
+  \foreach \d in {0,...,27} {
+    \node[font=\tiny, text=gray] at ({0.5*\d+0.25},-1.32) {\d};
+  }
+  \foreach \d in {3,4,5,6,7,16,20,21}
+    \node[on, anchor=west] at ({0.5*\d},-1.75) {};
+  \foreach \d in {0,1,2,12,13,14,15,17,18,19,22,23}
+    \node[off, anchor=west] at ({0.5*\d},-1.75) {};
+  \foreach \d in {8,9,10,11,24,25,26,27}
+    \node[tr, anchor=west] at ({0.5*\d},-1.75) {};
+  \foreach \x in {1,...,6}
+    \draw[very thick] ({2*\x},-1.45) -- ({2*\x},-2.05);
+  % numéros de bit dans l'octet : point d → bit d mod 7
+  \foreach \d in {0,...,27} {
+    \pgfmathtruncatemacro{\b}{mod(\d,7)}
+    \node[font=\tiny, text=gray] at ({0.5*\d+0.25},-2.2) {b\b};
+  }
+  % --- Ligne 4 : octets des deux mémoires -------------------------------------
+  \draw[brace] (0.02,-2.38) -- (3.48,-2.38);
+  \draw[brace] (3.52,-2.38) -- (6.98,-2.38);
+  \draw[brace] (7.02,-2.38) -- (10.48,-2.38);
+  \draw[brace] (10.52,-2.38) -- (13.98,-2.38);
+  \node[lbl] at (-0.2,-3.25) {colonne $\lfloor d/14 \rfloor$ ;\\$d \bmod 14 < 7$ : auxiliaire};
+  \node[byte, fill=classhead] (a0) at (1.75,-3.25)
+    {colonne 0, \textbf{auxiliaire}\\points 0--6\\données \texttt{\$78}, masque \texttt{\$80}};
+  \node[byte, fill=traithead] (m0) at (5.25,-3.25)
+    {colonne 0, \textbf{principale}\\points 7--13\\données \texttt{\$01}, masque \texttt{\$9E}};
+  \node[byte, fill=classhead] (a1) at (8.75,-3.25)
+    {colonne 1, \textbf{auxiliaire}\\points 14--20\\données \texttt{\$44}, masque \texttt{\$80}};
+  \node[byte, fill=traithead] (m1) at (12.25,-3.25)
+    {colonne 1, \textbf{principale}\\points 21--27\\données \texttt{\$01}, masque \texttt{\$F8}};
+  % --- Ligne 5 : ordre dans le fichier -----------------------------------------
+  \node[lbl] at (-0.2,-5.0) {ligne du fichier\\\texttt{a2-dhgr} ($n = 2$)};
+  \foreach \i/\v/\f in {0/80/classhead, 1/80/classhead, 2/78/classhead, 3/44/classhead,
+                        4/9E/traithead, 5/F8/traithead, 6/01/traithead, 7/01/traithead}
+    \node[fb, fill=\f, anchor=west] (f\i) at ({1.75*\i},-5.0) {\v};
+  \draw[brace] (0.02,-5.35) -- (3.48,-5.35)
+    node[midway, below=4pt, font=\scriptsize] {masques auxiliaires};
+  \draw[brace] (3.52,-5.35) -- (6.98,-5.35)
+    node[midway, below=4pt, font=\scriptsize] {données auxiliaires};
+  \draw[brace] (7.02,-5.35) -- (10.48,-5.35)
+    node[midway, below=4pt, font=\scriptsize] {masques principaux};
+  \draw[brace] (10.52,-5.35) -- (13.98,-5.35)
+    node[midway, below=4pt, font=\scriptsize] {données principales};
+  \draw[arr] (a0.south) -- (f0.north);
+  \draw[arr] (a0.south) -- (f2.north);
+  \draw[arr] (a1.south) -- (f1.north);
+  \draw[arr] (a1.south) -- (f3.north);
+  \draw[arr] (m0.south) -- (f4.north);
+  \draw[arr] (m0.south) -- (f6.north);
+  \draw[arr] (m1.south) -- (f5.north);
+  \draw[arr] (m1.south) -- (f7.north);
+  % --- Note ----------------------------------------------------------------------
+  \node[draw, rounded corners=2pt, fill=notebg, font=\scriptsize, align=left,
+        anchor=north west, text width=13.8cm] at (0,-6.25)
+    {Masque : bit à 1 = point de l'écran conservé ; le bit~7, ignoré par la
+     double haute résolution, est toujours conservé (\texttt{\$80}). Affichage
+     par \texttt{a2\_dhgr\_draw} : \texttt{écran = (écran AND masque) OR
+     données}, plan auxiliaire (\texttt{80STORE} + \texttt{HIRES} +
+     \texttt{PAGE2}) puis principal. 7~points logiques = 28~points = 2~colonnes
+     (4~octets) ; la colonne de départ est paire : une seule colonne
+     (14~points, $14 \bmod 4 = 2$) décalerait la phase des motifs et
+     changerait les couleurs.};
+\end{tikzpicture}

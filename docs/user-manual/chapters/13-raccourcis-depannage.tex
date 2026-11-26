@@ -319,19 +319,42 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     blanc, ou choisissez deux couleurs du même groupe
     (section~\ref{sec:a2-groupes}).
   \item[Apple~//e : les couleurs sont frangées dans l'émulateur]
-    C'est le signal NTSC : la couleur d'un point dépend de ses voisins, et
+    C'est le signal NTSC, en haute comme en double haute résolution : la
+    couleur d'un point dépend de ses voisins, et
     les transitions (couleur contre couleur, couleur contre blanc, point
     isolé) montrent d'autres teintes. L'éditeur dessine en couleurs
     idéales ; cochez \ui{Aperçu NTSC} (panneau \ui{Affichage}) pour voir
     les franges ; l'intérieur des aplats, lui, est exact. Dessinez en aplats d'au moins deux points logiques et séparez
-    les couleurs par du noir (section~\ref{sec:a2-hgr}).
+    les couleurs par du noir (sections~\ref{sec:a2-hgr}
+    et~\ref{sec:a2-lores}).
+  \item[Apple~//e : la case \ui{Aperçu NTSC} n'apparaît pas]
+    Elle n'est proposée qu'en haute et en double haute résolution. La
+    basse et la double basse résolution s'affichent dans MAME en blocs
+    nets, sans franges : l'éditeur les montre déjà telles quelles.
+  \item[Apple~//e : en double haute résolution, mes couleurs sont toutes fausses]
+    Le sprite est placé à une \textbf{colonne impaire} : la phase du signal
+    est décalée et chaque couleur en devient une autre. Donnez à
+    \texttt{\$F3} une valeur paire (position multiple de 7 points
+    logiques), et vérifiez que la carte 80 colonnes étendue est présente et
+    l'affichage 80 colonnes actif (\texttt{\$C00D}, \texttt{\$C05E}) :
+    c'est ce que fait le programme d'exemple
+    (section~\ref{sec:sauv-a2-dhgr}).
+  \item[Apple~//e : en double basse résolution, une colonne sur deux manque]
+    Les blocs pairs sont dans la mémoire \textbf{auxiliaire} : sans carte
+    80 colonnes étendue, ou sans affichage 80 colonnes et double résolution
+    (\texttt{\$C00D}, \texttt{\$C05E}), ils ne s'affichent pas. La routine
+    \id{a2\_lores\_draw} doit aussi recevoir \texttt{\$F6} = 1
+    (section~\ref{sec:sauv-a2-lores}).
   \item[Apple~//e : \id{sprite.size} sur la largeur]
-    La largeur doit être un multiple de 7 points logiques (2 octets) ;
-    l'export la refuse sinon. Agrandissez le sprite au multiple supérieur
+    La largeur doit être un multiple de 7 points logiques (2 octets en
+    haute résolution, 2 colonnes en double haute résolution), ou paire en
+    double basse résolution ; l'export la refuse sinon. Agrandissez le
+    sprite au multiple supérieur
     (\menu{Image}{Redimensionner le sprite / la planche…}).
   \item[Apple~//e : la palette ne se modifie pas]
-    C'est voulu : la haute résolution n'a que 6 couleurs, produites par le
-    signal vidéo (section~\ref{sec:apple2e}).
+    C'est voulu : la haute résolution n'a que 6 couleurs, la basse, la
+    double basse et la double haute résolution 16, toutes produites par le
+    circuit vidéo (section~\ref{sec:apple2e}).
   \item[Apple~//e ou IIGS : comment charger \fichier{exemple.bin} sur la machine ?]
     L'éditeur ne le fournit pas : c'est un binaire brut à placer en
     \texttt{\$6000} (Apple~//e) ou en \texttt{\$00:2000} (IIGS), sans image
@@ -807,8 +830,8 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     (MODE~1 à~4), Atari ST, STE et Falcon 030, Acorn Archimedes (modes 9, 12
     et 13), Oric-1/Atmos (HIRES), Thomson (MO5, TO7, TO7/70, TO8, TO9) et
     Enterprise 64/128 (modes PIXEL, LPIXEL et ATTRIBUTE) et DAI (modes graphiques 528, 352, 176 et
-    88 points) ; Sinclair QL (MODE~4 et MODE~8) ; Apple~//e (haute
-    résolution) ; Apple IIGS (super haute résolution 320×200). Aucune famille n'a plus le statut \enquote{prévue}.
+    88 points) ; Sinclair QL (MODE~4 et MODE~8) ; Apple~//e (haute, basse, double basse
+    et double haute résolution) ; Apple IIGS (super haute résolution 320×200). Aucune famille n'a plus le statut \enquote{prévue}.
   \item \textbf{Modes non éditables des machines prises en charge}
     (statut \enquote{prévu}) : VGA 12h et mode~X ; sprites logiciels du
     C64 ; overscan du CPC et du CPC Plus ; SCREEN~2 du MSX1 ; SCREEN~2
@@ -823,8 +846,7 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     TO9 ; écran entrelacé 640×512 et
     palettes par bande de lignes de l'Enterprise ; modes
     caractères et changement de registre de couleur par ligne du DAI ;
-    second écran et clignotement du Sinclair QL ; basse résolution,
-    double basse et double haute résolution de l'Apple~//e ; super haute
+    second écran et clignotement du Sinclair QL ; super haute
     résolution 640×200, palettes par ligne et mode remplissage de l'Apple
     IIGS.
   \item \textbf{Spectrum Next} : sprites relatifs (composites, unifiés),
@@ -899,15 +921,20 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     Microdrive ou disquette n'est produit ; vérifié dans sQLux avec la ROM
     Minerva 1.98 seulement (pas avec une ROM de Sinclair, ni sur matériel
     réel).
-  \item \textbf{Apple~//e} : haute résolution page~1 seulement ;
-    l'éditeur dessine en couleurs idéales ; les \textbf{franges} du
+  \item \textbf{Apple~//e} : page~1 seulement (page texte~1 en basse
+    résolution) ; la double basse et la double haute résolution exigent une
+    carte 80 colonnes étendue ; l'éditeur dessine en couleurs idéales ; en
+    haute et double haute résolution, les \textbf{franges} du
     signal NTSC aux transitions ne sont visibles que dans l'aperçu NTSC de
     la vue : sur un sprite où
     chaque point change de couleur, une minorité des points s'affichent
     dans la couleur de l'éditeur, seul l'intérieur des aplats étant exact ;
+    les franges qu'un moniteur réel peut montrer en basse résolution ne
+    sont pas modélisées (MAME affiche des blocs nets) ;
     couleurs d'affichage reprises de MAME (un moniteur réel diffère) ;
-    position à deux octets près (7 points logiques), non vérifiée par la
-    routine, sans découpage aux bords ; les scènes ne vérifient ni
+    position à deux octets ou deux colonnes près (7 points logiques) en
+    haute et double haute résolution, à la rangée près (2 blocs) en basse
+    résolution, non vérifiée par les routines, sans découpage aux bords ; les scènes ne vérifient ni
     l'alignement ni les groupes de couleurs ; l'exemple n'affiche que la
     première frame, ne rend pas la main, et son chargement sur la machine
     réelle (binaire brut pour \texttt{\$6000}) n'est ni fourni ni vérifié ;

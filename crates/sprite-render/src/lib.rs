@@ -171,11 +171,11 @@ pub struct ViewOptions {
     pub background: Background,
     /// Table lumineuse (désactivée si `None`).
     pub onion: Option<OnionSkin>,
-    /// Aperçu NTSC des modes haute résolution Apple II (contrainte
-    /// `AppleHgrGroups`) : la frame est rendue avec les couleurs et les
-    /// franges d'un moniteur couleur (algorithme de MAME,
-    /// [`sprite_hardware::profiles::apple2::ntsc_render_row`]), en
-    /// **4 colonnes par point logique** ; ignoré dans les autres modes.
+    /// Aperçu NTSC des modes haute et double haute résolution Apple II
+    /// ([`sprite_hardware::profiles::apple2::ntsc_preview`]) : la frame est
+    /// rendue avec les couleurs et les franges d'un moniteur couleur
+    /// (algorithme de MAME), en **4 colonnes par point logique** ; ignoré
+    /// dans les autres modes.
     pub ntsc: bool,
 }
 
@@ -276,23 +276,31 @@ pub fn render_view(
     }
     img.draw(&render_frame(current, &ctx, mode.transparency), 0, 0, 1.0);
     if options.ntsc
-        && mode
-            .constraints
-            .contains(&sprite_hardware::model::Constraint::AppleHgrGroups)
+        && let Some(kind) = sprite_hardware::profiles::apple2::ntsc_preview(mode.id)
     {
-        return Ok(apple_hgr_ntsc(&img, current, &ctx, mode.transparency));
+        return Ok(apple_ntsc(&img, current, &ctx, mode.transparency, kind));
     }
     Ok(img)
 }
 
-/// Aperçu NTSC d'une frame haute résolution Apple II : image 4 fois plus
-/// large que `base` (fond, table lumineuse et frame déjà composés), dont les
-/// colonnes des points opaques prennent la couleur calculée par l'algorithme
-/// de MAME pour la ligne du sprite (points transparents comptés noirs dans
-/// le signal ; leurs colonnes gardent le fond). Le sprite est supposé placé à
-/// une colonne d'octet paire, comme l'impose le mode.
-fn apple_hgr_ntsc(base: &Image, frame: &Frame, ctx: &ColorContext, t: Transparency) -> Image {
-    use sprite_hardware::profiles::apple2::{NTSC_PALETTE, hgr_row_bytes, ntsc_render_row};
+/// Aperçu NTSC d'une frame haute ou double haute résolution Apple II :
+/// image 4 fois plus large que `base` (fond, table lumineuse et frame déjà
+/// composés), dont les colonnes des points opaques prennent la couleur
+/// calculée par l'algorithme de MAME pour la ligne du sprite (points
+/// transparents comptés noirs dans le signal ; leurs colonnes gardent le
+/// fond). Le sprite est supposé placé comme l'impose le mode (multiple de
+/// 7 points logiques).
+fn apple_ntsc(
+    base: &Image,
+    frame: &Frame,
+    ctx: &ColorContext,
+    t: Transparency,
+    kind: sprite_hardware::profiles::apple2::NtscPreview,
+) -> Image {
+    use sprite_hardware::profiles::apple2::{
+        NTSC_PALETTE, NtscPreview, dhgr_row_bytes, hgr_row_bytes, ntsc_render_dhgr_row,
+        ntsc_render_row,
+    };
     let size = base.size;
     let mut out = Image::new(Size::new(4 * size.width, size.height), Rgba8::TRANSPARENT);
     for y in 0..size.height {
@@ -306,7 +314,13 @@ fn apple_hgr_ntsc(base: &Image, frame: &Frame, ctx: &ColorContext, t: Transparen
                     .map(|v| ctx.codes.get(v as usize).map_or(0, |c| c.0))
             })
             .collect();
-        let cols = ntsc_render_row(&hgr_row_bytes(&colours));
+        let cols = match kind {
+            NtscPreview::Hgr => ntsc_render_row(&hgr_row_bytes(&colours)),
+            NtscPreview::Dhgr => {
+                let (aux, main) = dhgr_row_bytes(&colours);
+                ntsc_render_dhgr_row(&aux, &main)
+            }
+        };
         for x in 0..size.width {
             for k in 0..4 {
                 let c = match colours[x as usize] {
