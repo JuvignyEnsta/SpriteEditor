@@ -238,6 +238,13 @@ Format court : contexte, décision, conséquences. Les décisions sont réversib
 - **Décision** : les routines 6502 atteignent la mémoire auxiliaire par **`80STORE` + `PAGE2`** (avec `HIRES` pour la page haute résolution) et non par `RAMRD`/`RAMWRT` : seule la page de l'écran bascule, si bien que la routine lit et écrit l'écran auxiliaire (`AND` masque, `OR` données) tout en lisant le sprite dans la mémoire principale. Elles laissent `80STORE` actif.
 - **Limite acceptée** : MAME affiche la basse résolution en blocs nets (« Lores artifacts » coupé par défaut) ; un moniteur réel montre des franges en basse résolution, que l'éditeur ne modélise pas.
 
+## ADR-045 — MSX2+ et turbo R : sprites matériels du MSX2 partagés
+
+- **Contexte** : le V9958 a les sprites du V9938 sans changement ; le MSX2+ et le turbo R n'offraient que SCREEN 12.
+- **Décision** : le mode `hw-sprite-m2` devient une constante publique `msx2::HW_SPRITE_M2`, reprise dans `msx2plus::MODES` (que le turbo R partage) : même identifiant de mode, mêmes règles, même palette par défaut. Les exporteurs `msx2-sprites` et `msx2-rom` acceptent les trois machines (`is_msx2_family`) et produisent les mêmes octets ; pas de statut propre par machine, puisque la cartouche a été exécutée sur les trois.
+- **Vérification** : les cibles `msx2plus` et `turbor` enchaînent SCREEN 12 et les cartouches de `msx2` et `msx2-or`, généralisées par machine (`run_machine`, `run_or_machine`, captures openMSX sur C-BIOS MSX2+ et sur FS-A1GT).
+- **Non fait** : les modes bitmap du MSX2 (SCREEN 5–8) ne sont pas encore exposés sur MSX2+ et turbo R.
+
 ## ADR-012 — Chaînes de l'interface
 
 - **Décision provisoire** : les chaînes sont en français, directement dans le code de l'application et des diagnostics. L'extraction vers un catalogue de traduction (par exemple Fluent) est inscrite dans la feuille de route. Les identifiants de code et les codes de diagnostic (`spectrum.attr.colors`…) sont stables et en anglais.

@@ -169,16 +169,41 @@ fn test_project_for(machine: &str) -> Result<Project, String> {
     Ok(p)
 }
 
-/// Exécute la vérification MSX2+ (C-BIOS, aucune ROM requise).
+/// Exécute la vérification MSX2+ (C-BIOS, aucune ROM requise) : SCREEN 12,
+/// puis sprites matériels du MSX2 (voir [`with_hw_sprites`]).
 pub fn run() -> Result<Outcome, String> {
-    run_on(Target {
+    let yjk = run_on(Target {
         name: "msx2plus",
         machine: "msx2plus",
         openmsx: "C-BIOS_MSX2+".into(),
         secs: 6,
         systemroms: None,
         cpu: "z80",
-    })
+    })?;
+    with_hw_sprites(yjk, "msx2plus", "msx2plus")
+}
+
+/// Ajoute à `outcome` les vérifications des sprites matériels en mode 2
+/// (cartouches de `sprite-verify msx2` et `msx2-or`) exécutées sur
+/// `machine` ; fichiers dans `target/verify/<prefix>-hw` et `<prefix>-hw-or`.
+fn with_hw_sprites(mut outcome: Outcome, machine: &str, prefix: &str) -> Result<Outcome, String> {
+    let names: (&'static str, &'static str) = match prefix {
+        "msx2plus" => ("msx2plus-hw", "msx2plus-hw-or"),
+        _ => ("turbor-hw", "turbor-hw-or"),
+    };
+    let sprites = crate::msx::msx2::run_machine(machine, names.0)?;
+    let or = crate::msx::msx2::run_or_machine(machine, names.1)?;
+    for (title, o) in [
+        ("sprites matériels (mode 2) :", sprites),
+        ("sprites matériels, combinaison OU (CC) :", or),
+    ] {
+        outcome.ok &= o.ok;
+        outcome.details.push(title.into());
+        outcome
+            .details
+            .extend(o.details.into_iter().map(|d| format!("  {d}")));
+    }
+    Ok(outcome)
 }
 
 /// Exécute la vérification MSX turbo R : même cartouche, machine
@@ -206,11 +231,15 @@ pub fn run_turbo_r() -> Result<Outcome, String> {
         details.push(format!("processeur {} :", cpu.to_uppercase()));
         details.extend(o.details.into_iter().map(|d| format!("  {d}")));
     }
-    Ok(Outcome {
-        name: "turbor",
-        ok,
-        details,
-    })
+    with_hw_sprites(
+        Outcome {
+            name: "turbor",
+            ok,
+            details,
+        },
+        "msx-turbo-r",
+        "turbor",
+    )
 }
 
 fn run_on(target: Target) -> Result<Outcome, String> {

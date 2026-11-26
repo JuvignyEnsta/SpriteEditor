@@ -131,6 +131,13 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     (\id{hw-sprite-m2}) → \id{msx2-sprites}, \id{msx2-rom} ; modes bitmap
     (\id{sw-screen5} à \id{sw-screen8}) → \id{msx2-bitmap},
     \id{msx2-bitmap-asm}. Changez de mode par \menu{Machine}{Convertir…}.
+  \item[MSX2+ ou turbo~R : un exporteur attendu n'est pas proposé]
+    Les exporteurs dépendent aussi du mode. En SCREEN~12 (\id{sw-yjk}),
+    ce sont \id{msx2plus-yjk} et \id{msx2plus-rom} ; en sprites matériels
+    (\id{hw-sprite-m2}), ce sont ceux du MSX2, \id{msx2-sprites} et
+    \id{msx2-rom}, dont le libellé commence par \enquote{MSX2 :}.
+    \id{msx2-bitmap} n'est pas proposé sur ces machines : SCREEN~5 à~8 n'y
+    sont pas encore offerts.
   \item[MSX2 en SCREEN~8 : pas de fichier \fichier{.pal}]
     C'est voulu : SCREEN~8 n'a pas de palette, chaque octet est une couleur
     \texttt{GGGRRRBB} (section~\ref{sec:msx2-sw}).
@@ -518,8 +525,9 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     rappelle où trouver les sommes SHA-1 attendues. Exemple :
     \lstinline{OPENMSX_SYSTEMROMS=~/Emulations/MSX cargo run -p sprite-verify -- turbor}.
     Sans ces ROM, la cible \texttt{turbor} (et donc \texttt{all}) échoue ;
-    le statut affiché des exports \id{msx2plus-yjk} et \id{msx2plus-rom}
-    (\enquote{validé par émulateur}, établi le 26 novembre 2026 sur un
+    le statut affiché des exports \id{msx2plus-yjk}, \id{msx2plus-rom},
+    \id{msx2-sprites} et \id{msx2-rom} (\enquote{validé par émulateur},
+    établi le 26 novembre 2026 sur un
     FS-A1GT émulé) ne change pas, mais vous ne pouvez pas refaire la
     vérification vous-même. Si la cible signale un processeur actif
     inattendu (\enquote{attendu r800}), la cartouche n'est pas passée en
@@ -825,11 +833,11 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
 \begin{itemize}
   \item \textbf{Les vingt-deux familles du cahier sont éditables}, ainsi
     que le Sinclair QL, l'Apple~//e et l'Apple IIGS, ajoutés hors cahier
-    (29 profils, 85 modes) : PC
+    (29 profils, 90 modes) : PC
     moderne, PC MCGA/VGA (mode 13h), ZX Spectrum, ZX Spectrum Next (sprites
     matériels), Commodore~64 (sprites matériels), Amstrad CPC (modes 0, 1,
     2), MSX1, TI-99/4A, MSX2 (sprites matériels et SCREEN~5 à~8), MSX2+ et
-    turbo~R (SCREEN~12), CPC Plus
+    turbo~R (SCREEN~12 et sprites matériels du MSX2), CPC Plus
     (sprites de l'ASIC et modes logiciels 0, 1, 2), Amiga
     OCS/ECS et AGA (sprites matériels et modes en bitplans), SAM Coupé
     (MODE~1 à~4), Atari ST, STE et Falcon 030, Acorn Archimedes (modes 9, 12
@@ -840,7 +848,7 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
   \item \textbf{Modes non éditables des machines prises en charge}
     (statut \enquote{prévu}) : VGA 12h et mode~X ; sprites logiciels du
     C64 ; overscan du CPC et du CPC Plus ; SCREEN~2 du MSX1 ; SCREEN~2
-    à~4 (modes à motifs) du MSX2 ; SCREEN~10 et~11 et sprites matériels du MSX2+ et du turbo~R ;
+    à~4 (modes à motifs) du MSX2 ; SCREEN~10 et~11 du MSX2+ et du turbo~R, ainsi que les modes bitmap SCREEN~5 à~8 sur ces deux machines ;
     écrans entrelacés, modes à 2, 4 et 8 couleurs (1 à 3 bitplans) et
     superhires de l'Amiga OCS/ECS ;
     haute résolution en 256 couleurs et sprites haute résolution de l'AGA ;
@@ -1054,7 +1062,8 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
   \item \textbf{SAM Coupé} : la permutation des valeurs de pixel 1 et~2 du MODE~3 a été observée dans
     SimCoupe, pas sur matériel ; les niveaux analogiques de la palette
     suivent SimCoupe (confiance moyenne).
-  \item \textbf{MSX2+ et turbo~R} : seul le SCREEN~12 est éditable ; les
+  \item \textbf{MSX2+ et turbo~R} : seuls SCREEN~12 et les sprites
+    matériels en mode~2 (ceux du MSX2) sont éditables ; les
     couleurs suivent les formules d'openMSX, qui diffèrent d'un niveau de
     bleu de la fiche du V9958 pour certains triplets. L'accès au
     VDP depuis le R800 du turbo~R (ralenti par le S1990) n'a été vérifié

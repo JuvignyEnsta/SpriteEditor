@@ -39,7 +39,7 @@ modifications des sprites.
   \item[\ui{Nom}] nom de la scène. La \ui{Taille} est affichée à côté : c'est
     l'écran du mode cible au moment de la création (256×192 pour le MSX1, le
     TI-99/4A et le Spectrum, 256×212 pour le MSX2 (sprites matériels,
-    SCREEN~5 et~8), 512×212 en SCREEN~6 et~7, 320×200 ou 160×200 pour le
+    SCREEN~5 et~8), le MSX2+ et le turbo~R, 512×212 en SCREEN~6 et~7, 320×200 ou 160×200 pour le
     C64, 160, 320 ou 640×200 pour le CPC, 640, 320 ou 160×200 pour les
     sprites du CPC Plus (selon l'agrandissement ×1, ×2, ×4), 160, 320 ou
     640×200 pour ses modes logiciels 0, 1 et 2, 320×256
@@ -83,11 +83,11 @@ La colonne de gauche liste les \textbf{placements}, un cadre par placement :
   \item \ui{Devant} et \ui{Derrière} : échangent le placement avec le précédent
     ou le suivant (priorité plus haute ou plus basse) ; \ui{Retirer} le
     supprime de la scène (le sprite lui-même n'est pas touché) ;
-  \item \ui{OU} (sprites matériels du MSX2 seulement) : case à cocher qui combine le placement par
+  \item \ui{OU} (sprites matériels en mode~2 seulement : MSX2, MSX2+, turbo~R) : case à cocher qui combine le placement par
     OU avec les sprites plus prioritaires qu'il recouvre (bit CC du V9938,
     section~\ref{sec:scene-ou}) ; son infobulle rappelle \enquote{Combiner
     par OU avec le sprite plus prioritaire (bit CC du V9938)}. Sur les autres
-    machines et dans les modes bitmap du MSX2, la case n'apparaît que pour
+    machines et dans les autres modes de ces trois machines, la case n'apparaît que pour
     un placement resté marqué (projet converti depuis les sprites du MSX2),
     afin de pouvoir retirer la marque.
 \end{itemize}
@@ -294,7 +294,9 @@ recouvre : là où ils se superposent, le VDP affiche la couleur dont l'index
 est le \textbf{OU binaire} des deux index. Deux sprites d'une seule couleur
 par ligne donnent ainsi trois couleurs : par exemple, avec les index 5
 (\texttt{0101}) et 10 (\texttt{1010}), la zone commune prend l'index 15
-(\texttt{1111}) (figure~\ref{fig:msx2-ou}).
+(\texttt{1111}) (figure~\ref{fig:msx2-ou}). Le V9958 du MSX2+ et du
+turbo~R a les mêmes sprites : la règle et la case \ui{OU} valent aussi pour
+leur mode \id{hw-sprite-m2} (vérifié dans openMSX sur les deux machines).
 
 Dans l'éditeur, cochez la case \ui{OU} du placement à combiner. L'aperçu
 applique alors la règle :

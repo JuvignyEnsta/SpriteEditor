@@ -53,6 +53,7 @@ manuel est donc le \enquote{bit~0} des documents TI ; de même, le
 \end{attention}
 
 \section{MSX2 : une couleur par ligne de sprite}
+\label{sec:tuto-msx2-sprites}
 
 Cette section traite des sprites matériels. Les sprites logiciels des modes
 bitmap SCREEN~5 à~8 (jalon~5), sans contrainte de couleur par ligne, sont
@@ -66,6 +67,17 @@ Machine \ui{MSX2}, mode \ui{Sprite matériel mode 2 (une couleur par ligne)}
 (\id{msx2/hw-sprite-m2}), taille 8×8 ou 16×16 (16×16 par défaut). Comme sur
 MSX1, la taille est un réglage global du VDP V9938 : tous les sprites du
 projet doivent avoir la même \cite{v9938,msx2-handbook}.
+
+\begin{astuce}[MSX2+ et MSX turbo~R]
+Le V9958 du MSX2+ et du turbo~R a les mêmes sprites que le V9938. Depuis le
+26 novembre 2026, ces deux machines proposent le même mode
+\ui{Sprite matériel mode 2 (une couleur par ligne)}
+(\id{msx2plus/hw-sprite-m2}, \id{msx-turbo-r/hw-sprite-m2}), avec les
+mêmes règles, la même palette initiale, les mêmes scènes (OU compris) et
+les mêmes exports : toute cette section s'applique telle quelle en
+choisissant la machine \ui{MSX2+} ou \ui{MSX turbo R}
+(section~\ref{sec:msx2plus}).
+\end{astuce}
 
 \subsection{La palette de 16 couleurs parmi 512}
 
@@ -145,6 +157,11 @@ sprites en mode 2} (\id{msx2-rom}) écrit les mêmes fichiers et un
 \fichier{exemple.asm} qui produit une cartouche \fichier{exemple.rom}
 affichant toutes les frames côte à côte (section~\ref{sec:exemples}). Les deux
 exports sont \enquote{validés par émulateur} (msxec et openMSX 19.1).
+Sur MSX2+ et turbo~R, ils produisent exactement les mêmes octets ; la
+cartouche, qui programme le VDP directement, a été exécutée dans
+openMSX 19.1 sur la machine C-BIOS MSX2+ et sur un Panasonic FS-A1GT
+(en mode Z80, celui dans lequel le BIOS du turbo~R lance une cartouche) :
+0 pixel différent, combinaison OU comprise.
 
 \section{Amstrad CPC Plus : sprites de l'ASIC}
 

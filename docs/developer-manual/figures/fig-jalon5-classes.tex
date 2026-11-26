@@ -13,6 +13,8 @@
 % le soir même, basse, double basse et double haute résolution du //e
 % (ADR-044) : LORES_PALETTE, text_row_address, dhgr_pattern, ntsc_preview,
 % encode_lores/dhgr, A2Lores, A2Dhgr, routines a2_lores/a2_dhgr.
+% Ligne 3 et fonctions des profils : msx2::HW_SPRITE_M2 repris dans
+% msx2plus::MODES (MSX2+ et turbo R, 26 novembre 2026, ADR-045).
 % Les noms sont ceux du code ; « privé » signale une fonction non publique.
 \begin{tikzpicture}
   % --- Ligne 1 : modèle, validation, module yjk ----------------------------------
@@ -99,10 +101,11 @@
   \node[draw, fill=enumhead, rounded corners=1pt, font=\scriptsize\ttfamily, align=left,
         anchor=north west, text width=5.3cm] (modes) at (6.6,-11.3) {%
     {\tiny pub const MODES: \&[ModeProfile]}\\
-    msx2plus::MODES = [sw-yjk]\\[2pt]
-    {\tiny Direct \{ 5, 5, 5, alpha: false \},}\\
-    {\tiny Transparency::Mask,}\\
-    {\tiny constraints: [YjkGroups]}};
+    msx2plus::MODES = [SW\_YJK,\\
+    \hspace*{1em}msx2::HW\_SPRITE\_M2]\\[2pt]
+    {\tiny sw-yjk : Direct \{ 5, 5, 5, alpha: false \},}\\
+    {\tiny Transparency::Mask, constraints: [YjkGroups]}\\
+    {\tiny hw-sprite-m2 : mode du MSX2 repris (ADR-045)}};
   \node[draw, fill=classhead, rounded corners=1pt, font=\scriptsize\ttfamily, align=left,
         anchor=north west, text width=5.2cm] (cat) at (12.5,-11.3) {%
     {\tiny catalog::IMPLEMENTED (MachineProfile)}\\
@@ -113,8 +116,9 @@
     "pc-vga", "archimedes", "atari-falcon"\\
     "enterprise" → enterprise::MODES\\
     "dai" → dai::MODES\\
-    {\tiny + modes ajoutés à sam-coupe,}\\
-    {\tiny \hspace*{1em}amiga-ocs, amiga-aga, cpc-plus, msx2}};
+    {\tiny + modes ajoutés à sam-coupe, amiga-ocs,}\\
+    {\tiny \hspace*{1em}amiga-aga, cpc-plus, msx2,}\\
+    {\tiny \hspace*{1em}msx2plus, msx-turbo-r}};
 
   % --- Fonctions des profils --------------------------------------------------------
   \node[draw, fill=white, font=\scriptsize\ttfamily, align=left, anchor=north west,
@@ -129,6 +133,7 @@
     amiga::half\_brite(u32) -> u32\quad{\tiny// const fn, (c >{}> 1) \& \$777 ; MODES + sw-ehb, sw-ham6 ; aga::MODES + sw-ham8}\\
     cpcplus::MODES\quad{\tiny// + sw-mode0..2}\quad ; cpcplus::is\_software\_mode(\&str) -> bool\quad{\tiny// octets du CPC, encres de l'ASIC}\\
     msx2::MODES\quad{\tiny// + sw-screen5..8}\quad ; msx2::bitmap\_layout(\&str) -> Option<(u32, u32, u8)>\quad{\tiny// (pixels/octet, octets/ligne, R\#0)}\\
+    msx2::HW\_SPRITE\_M2: ModeProfile\quad{\tiny// hw-sprite-m2, en tête de msx2::MODES, repris par msx2plus::MODES (ADR-045)}\\
     enterprise::MODES\quad{\tiny// sw-pixel2..256, sw-lpixel2..256, sw-attr}\quad ; enterprise::layout(\&str) -> Option<NickLayout>\\
     enterprise::pixels\_per\_byte(\&str) -> Option<u32>\quad{\tiny// 8, 4, 2, 1 en PIXEL et LPIXEL ; None en ATTRIBUTE}\\
     enterprise::nick\_color(u32) -> u8 ; enterprise::code\_of\_nick(u8) -> u32\quad{\tiny// RRRGGGBB ↔ G0 R0 B0 G1 R1 B1 G2 R2}\\

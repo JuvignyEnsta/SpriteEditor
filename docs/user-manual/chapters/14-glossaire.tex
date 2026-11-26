@@ -236,7 +236,7 @@
     linéaires).
   \item[Émulateur] logiciel qui reproduit le fonctionnement d'une machine
     (Fuse pour le Spectrum, VICE pour le C64, cpcec pour le CPC et le CPC
-    Plus, msxec et openMSX pour le MSX, openMSX pour le MSX2+, SimCoupe pour
+    Plus, msxec et openMSX pour le MSX, openMSX pour le MSX2+ et le turbo~R, SimCoupe pour
     le SAM Coupé, FS-UAE pour l'Amiga, Hatari pour l'Atari et le Falcon,
     CSpect pour le Spectrum Next, dcmoto pour les Thomson, Oricutron pour
     l'Oric, DOSBox pour le VGA, sQLux pour le Sinclair QL, MAME pour
@@ -597,7 +597,8 @@
     (section~\ref{sec:msx2-sw}).
   \item[SCREEN 12] mode du V9958 (MSX2+, turbo~R) : 256×212 pixels, un
     octet par pixel, couleurs codées en YJK (19\,268 couleurs) ; seul mode
-    éditable de ces machines (section~\ref{sec:msx2plus}).
+    bitmap éditable de ces machines, qui offrent aussi les sprites
+    matériels du MSX2 (section~\ref{sec:msx2plus}).
   \item[Scène] composition de sprites placés sur l'écran de la machine cible,
     servant à vérifier les limites en contexte et à construire des sprites
     composites (chapitre~\ref{chap:scenes}).
@@ -660,7 +661,8 @@
     à~7 (SCREEN~5 à~8) dans sa VRAM (128~Kio nécessaires pour SCREEN~7
     et~8).
   \item[V9958] processeur vidéo du MSX2+ et du turbo~R : celui du MSX2,
-    complété notamment par les modes YJK (SCREEN~10 à~12).
+    sprites compris, complété notamment par les modes YJK (SCREEN~10
+    à~12).
   \item[vasm] assembleur multiprocesseur libre ; \texttt{vasmm68k\_mot}
     (68000, syntaxe Motorola) assemble les exemples de \id{atari-asm},
     \id{falcon-asm} et \id{amiga-asm} et, avec \texttt{-m68008}, celui de

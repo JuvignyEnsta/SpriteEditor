@@ -2590,11 +2590,12 @@ impl Exporter for MsxRom {
         "exemple.asm (sjasmplus → exemple.rom, cartouche 16 Ko en &4000, en-tête « AB ») : programme le VDP \
          directement (MSX1 : Graphic 1 ; MSX2 : Graphic 4 / SCREEN 5, palette V9938), copie motifs, \
          couleurs (MSX2) et attributs, et affiche chaque frame (4 par ligne en MSX1, 8 en MSX2, 32 au plus). \
-         Données identiques aux exports msx1-patterns / msx2-sprites. Vérifié dans msxec (MSX, MSX2) et openMSX 19.1 (C-BIOS)."
+         Données identiques aux exports msx1-patterns / msx2-sprites. Cartouche MSX2 aussi valable sur MSX2+ et \
+         turbo R (lancée en Z80). Vérifié dans msxec (MSX, MSX2) et openMSX 19.1 (C-BIOS, Panasonic FS-A1GT)."
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         if self.0 {
-            machine == "msx2" && mode == "hw-sprite-m2"
+            is_msx2_family(machine) && mode == "hw-sprite-m2"
         } else {
             machine == "msx1" && mode == "hw-sprite"
         }
@@ -3369,6 +3370,12 @@ impl Exporter for ArcAsm {
 
 /// Identifiant du MSX turbo R, qui partage les formats du MSX2+ (V9958).
 const TURBO_R: &str = "msx-turbo-r";
+
+/// Machines dont le VDP (V9938 ou V9958) a les sprites matériels en mode 2
+/// du MSX2 : MSX2, MSX2+ et MSX turbo R.
+fn is_msx2_family(machine: &str) -> bool {
+    matches!(machine, "msx2" | "msx2plus" | TURBO_R)
+}
 
 /// MSX2+ et MSX turbo R SCREEN 12 : sprite YJK masqué par groupes.
 pub struct Msx2PlusYjk;
@@ -4543,10 +4550,11 @@ impl Exporter for Msx2Sprites {
          table de couleurs des sprites (512 octets avant la table d'attributs). Fichier .pal : 16 entrées \
          × 2 octets (0RRR0BBB, 00000GGG) à envoyer sur le port #9A après R#16 = 0. Code 0 transparent \
          (TP de R#8 à 0). Limite : 8 sprites par ligne. Scènes : le manifeste indique les plans combinés \
-         par OU, dont il faut mettre le bit 6 (CC) des 16 octets de couleur. Vérifié dans msxec et openMSX 19.1."
+         par OU, dont il faut mettre le bit 6 (CC) des 16 octets de couleur. MSX2, MSX2+ et turbo R (mêmes sprites \
+         sur V9938 et V9958). Vérifié dans msxec et openMSX 19.1 (C-BIOS MSX2, C-BIOS MSX2+, Panasonic FS-A1GT)."
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
-        machine == "msx2" && mode == "hw-sprite-m2"
+        is_msx2_family(machine) && mode == "hw-sprite-m2"
     }
     fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
         let frames = scoped_frames(ctx.project, &ctx.sprites);
@@ -5180,6 +5188,45 @@ mod tests {
 
     /// Le turbo R a le même V9958 que le MSX2+ : mêmes octets YJK, mais un
     /// statut propre tant qu'il n'a pas été exécuté en émulateur.
+    /// Sprites matériels en mode 2 : MSX2+ et turbo R reprennent le mode et
+    /// les exporteurs du MSX2 ; seul le manifeste (qui nomme la machine)
+    /// diffère.
+    #[test]
+    fn msx2_hw_sprites_are_shared_by_msx2plus_and_turbo_r() {
+        let mut base = project("msx2", "hw-sprite-m2");
+        let f = base
+            .frame_mut(SpriteRef::new(0, 0).anim(0).frame(0))
+            .unwrap();
+        for q in sprite_core::Size::new(16, 16).rect().points() {
+            if (q.x + q.y) % 3 != 0 {
+                f.paint(q, Ink::Color(1 + q.y as u32 % 15), Transparency::Index(0));
+            }
+        }
+        let bytes = |v: &[OutputFile]| {
+            v.iter()
+                .filter(|f| !f.bytes.starts_with(b"# Manifeste"))
+                .map(|f| (f.name.clone(), f.bytes.clone()))
+                .collect::<Vec<_>>()
+        };
+        for id in ["msx2-sprites", "msx2-rom"] {
+            let want = bytes(&run_export(&base, id, &ExportScope::Project).unwrap());
+            for machine in ["msx2plus", "msx-turbo-r"] {
+                assert!(find_mode(machine, "hw-sprite-m2").is_some(), "{machine}");
+                let mut p = base.clone();
+                p.machine = machine.into();
+                assert!(find_exporter(id).unwrap().supports(machine, "hw-sprite-m2"));
+                assert_eq!(
+                    find_exporter(id)
+                        .unwrap()
+                        .status_for(machine, "hw-sprite-m2"),
+                    ExportStatus::EmulatorVerified
+                );
+                let got = run_export(&p, id, &ExportScope::Project).unwrap();
+                assert_eq!(bytes(&got), want, "{id} {machine}");
+            }
+        }
+    }
+
     #[test]
     fn turbo_r_shares_msx2plus_yjk_bytes_with_its_own_status() {
         let mut plus = project("msx2plus", "sw-yjk");

@@ -335,7 +335,7 @@ sections~\ref{sec:sauv-vga} à~\ref{sec:sauv-to9}.
     générateurs de sprites en VRAM ; le numéro de motif d'un sprite 16×16 est
     multiple de 4. La couleur de chaque motif est listée dans le manifeste.
     Sert au MSX1 \emph{et} au TI-99/4A (même VDP). \\
-  \id{msx2-sprites} & MSX2 &
+  \id{msx2-sprites} & MSX2, MSX2+, MSX turbo~R (sprites matériels) &
     \fichier{<nom>.pat} : motifs au format TMS9918 ; \fichier{<nom>.col} :
     16 octets par frame, un par ligne (bits 3–0 = index de couleur, EC, CC, IC
     à 0), pour la table de couleurs des sprites (512 octets avant la table
@@ -343,7 +343,8 @@ sections~\ref{sec:sauv-vga} à~\ref{sec:sauv-to9}.
     par entrée (\texttt{0RRR0BBB}, \texttt{00000GGG}) pour le port
     \texttt{\#9A} après R\#16 = 0. Si une scène contient des placements
     combinés par OU, le manifeste liste les plans dont il faut mettre à 1 le
-    bit~6 (CC) des octets de couleur (section~\ref{sec:scene-ou}). \\
+    bit~6 (CC) des octets de couleur (section~\ref{sec:scene-ou}).
+    Octets identiques sur les trois machines. \\
   \id{msx2-bitmap} & MSX2, SCREEN~5 à~8 &
     un fichier \fichier{<nom>\_<sprite>.m2b} par sprite, toutes ses frames,
     toujours masqué : par ligne, pour chaque octet de VRAM couvert, un octet
@@ -781,11 +782,13 @@ commandes du tableau.
     programme directement le VDP en Graphic~1, copie motifs et attributs et
     affiche chaque frame (32 au plus, 4 par rangée). Vérifié dans msxec et
     openMSX 19.1 (C-BIOS). \\
-  \id{msx2-rom} (MSX2) & \fichier{<nom>.pat}, \fichier{.col},
+  \id{msx2-rom} (MSX2, MSX2+, turbo~R) & \fichier{<nom>.pat}, \fichier{.col},
     \fichier{.pal}, \fichier{exemple.asm} → \fichier{exemple.rom} &
     Graphic~4 (SCREEN~5), palette du V9938, motifs, couleurs par ligne et
-    attributs ; chaque frame (32 au plus, 8 par rangée). Vérifié dans msxec
-    et openMSX 19.1 (C-BIOS). \\
+    attributs ; chaque frame (32 au plus, 8 par rangée). Même cartouche
+    pour les trois machines ; sur turbo~R, elle reste en mode Z80. Vérifié
+    dans msxec et openMSX 19.1 (C-BIOS MSX2 et MSX2+, Panasonic
+    FS-A1GT). \\
   \id{msx2-}\allowbreak\id{bitmap-asm} (MSX2, SCREEN~5 à~8) &
     \fichier{msx2\_bmp.asm}, \fichier{<nom>\_<sprite>.m2b} par sprite
     (toutes les frames), \fichier{<nom>.pal} (sauf SCREEN~8),
@@ -1339,6 +1342,21 @@ l'écrit directement en mémoire par un script Lua de MAME avant de taper
 
 \subsection{MSX2+ et MSX turbo~R, SCREEN~12 (\id{msx2plus-yjk}, \id{msx2plus-rom})}
 \label{sec:sauv-msx2plus}
+
+Cette section ne concerne que SCREEN~12. Les sprites matériels du MSX2+ et
+du turbo~R (\id{hw-sprite-m2}) s'exportent avec \id{msx2-sprites} et
+\id{msx2-rom}, exactement comme ceux du MSX2 (tableau~\ref{tab:exporteurs},
+section~\ref{sec:exemples} et section~\ref{sec:tuto-msx2-sprites}) ; seul
+le manifeste change, avec la machine du projet. Extrait réel pour un
+projet turbo~R :
+\begin{lstlisting}
+machine     : MSX turbo R (msx-turbo-r)
+modèles     : Panasonic FS-A1ST, Panasonic FS-A1GT
+mode        : Sprite matériel mode 2 (une couleur par ligne) (hw-sprite-m2)
+type        : sprite matériel
+exporteur   : MSX2 : cartouche d'exemple (.rom, sjasmplus) affichant les sprites en mode 2 (msx2-rom)
+statut      : validé par émulateur
+\end{lstlisting}
 
 Le mode \id{sw-yjk} (section~\ref{sec:msx2plus}, contrainte des groupes
 YJK à la section~\ref{sec:yjk}) est commun au MSX2+ (\id{msx2plus}) et au
@@ -3679,7 +3697,7 @@ Du moins au plus sûr :
   \id{cpc-linear}, \id{cpc-asm} & validé par émulateur & cpcec 20241224, modes 0, 1 et 2, via la routine \id{cpc\_draw\_masked} ; sur CPC Plus (cpcec \texttt{-m3}, 23 novembre 2026), modes logiciels 0, 1 et 2 avec des encres de 12~bits hors des 27 couleurs du CPC, cartouche \fichier{exemple.cpr} \\
   \id{cpcplus-asic}, \id{cpcplus-cpr} & validé par émulateur & cpcec (CPC 6128 Plus), agrandissements ×1, ×2, ×4 \\
   \id{msx1-patterns}, \id{msx1-rom} & validé par émulateur & msxec 20241224 \emph{et} openMSX 19.1 (C-BIOS MSX1) ; le TI-99/4A, qui utilise le même export, n'a pas été émulé \\
-  \id{msx2-sprites}, \id{msx2-rom} & validé par émulateur & msxec \emph{et} openMSX 19.1 (C-BIOS MSX2) ; combinaison OU arbitrée par openMSX (section~\ref{sec:scene-ou}) \\
+  \id{msx2-sprites}, \id{msx2-rom} & validé par émulateur & msxec \emph{et} openMSX 19.1 (C-BIOS MSX2) ; combinaison OU arbitrée par openMSX (section~\ref{sec:scene-ou}) ; sur MSX2+ (C-BIOS MSX2+) et turbo~R (FS-A1GT, en Z80), openMSX 19.1 seul, sprites et combinaison OU, 26 novembre 2026 \\
   \id{msx2-bitmap}, \id{msx2-bitmap-asm} & validé par émulateur & openMSX 19.1 (C-BIOS MSX2, 23 novembre 2026), SCREEN~5 à~8, via la routine \id{msx2\_bmp\_draw} ; capture double (640×480) pour distinguer les 512 colonnes de SCREEN~6 et~7 ; msxec non utilisé \\
   \id{ep-linear}, \id{ep-asm} & validé par émulateur & MAME 0.264 \cite{ep-mame-nick} (pilote \texttt{ep128}, ROM \fichier{ep128.zip} fournie par l'utilisateur, 23 et 25 novembre 2026), modes PIXEL et LPIXEL 2, 4, 16 (FIXBIAS~9) et 256 couleurs, via la routine \id{ep\_draw\_masked}, et mode ATTRIBUTE (FIXBIAS~9, 256 entrées de LPT d'une ligne), via la routine \id{ep\_draw\_attr} ; comparaison exacte des couleurs ; chargement de l'application par EXOS non exercé (code injecté en \texttt{\&0100}) ; Enterprise~64 non émulé \\
   \id{dai-linear}, \id{dai-asm} & validé par émulateur & MAME 0.264 \cite{dai-mame} (pilote \texttt{dai}, ROM \fichier{dai.zip} fournie par l'utilisateur, 23 et 26 novembre 2026), modes graphiques 528, 352, 176 et 88 points en 16 et 4 couleurs (registres de test 1, 3, 12, 14), via la routine \id{dai\_draw\_masked} ; comparaison exacte des couleurs ; programme écrit directement en mémoire (\texttt{\&1000}), chargement sur la machine non exercé \\
@@ -3756,8 +3774,10 @@ cargo run -p sprite-verify -- msx1       # msx1-patterns + msx1-rom dans msxec e
 cargo run -p sprite-verify -- msx2       # msx2-sprites + msx2-rom dans msxec et openMSX
 cargo run -p sprite-verify -- msx2-or    # combinaison OU (bit CC) d'une scène MSX2
 cargo run -p sprite-verify -- msx2-sw    # msx2-bitmap + msx2_bmp_draw, SCREEN 5 à 8 dans openMSX
-cargo run -p sprite-verify -- msx2plus   # msx2plus-yjk + msx2plus-rom dans openMSX (C-BIOS MSX2+)
-cargo run -p sprite-verify -- turbor     # la même cartouche sur MSX turbo R, en Z80 puis en R800 (ROM requises)
+cargo run -p sprite-verify -- msx2plus   # msx2plus-yjk + msx2plus-rom, puis sprites (msx2, msx2-or)
+                                         # dans openMSX (C-BIOS MSX2+)
+cargo run -p sprite-verify -- turbor     # les mêmes cartouches sur MSX turbo R : SCREEN 12 en Z80
+                                         # puis en R800, sprites en Z80 (ROM requises)
 cargo run -p sprite-verify -- sam        # sam-linear + sam-asm dans SimCoupe (MODE 4, puis 1 à 3)
 cargo run -p sprite-verify -- amiga      # amiga-sprite simple et attaché dans FS-UAE (A500)
 cargo run -p sprite-verify -- aga        # amiga-aga-sprite 16/32/64 px dans FS-UAE (A1200)
@@ -3782,7 +3802,9 @@ exemple :
 \begin{lstlisting}[language=bash]
 OPENMSX_SYSTEMROMS=~/Emulations/MSX cargo run -p sprite-verify -- turbor
 \end{lstlisting}
-Elle exécute la cartouche deux fois (Z80, puis R800) et échoue aussi si le
+Elle exécute la cartouche SCREEN~12 deux fois (Z80, puis R800), puis les
+cartouches de sprites matériels des cibles \id{msx2} et \id{msx2-or}
+(en Z80), comme la cible \id{msx2plus} sur C-BIOS MSX2+ ; elle échoue aussi si le
 processeur actif relevé par openMSX au moment de la capture n'est pas celui
 attendu. Sans les ROM, elle échoue avec un message qui indique les fichiers
 attendus, et \lstinline{sprite-verify all} se termine donc par un code de

@@ -21,7 +21,7 @@ Le validateur contrôle, pour le mode du projet :
     l'Amiga (section~\ref{sec:ham-ehb}) ;
   \item la \textbf{taille} de chaque sprite (24×21 ou 12×21 imposés sur C64,
     16×16 pour les sprites du CPC Plus et du Spectrum Next, 8×8 ou 16×16 sur MSX1, TI-99/4A et
-    pour les sprites du MSX2, 16 pixels de large sur Amiga OCS/ECS, 16, 32 ou 64 selon le mode
+    pour les sprites du MSX2, du MSX2+ et du turbo~R, 16 pixels de large sur Amiga OCS/ECS, 16, 32 ou 64 selon le mode
     sur Amiga AGA, multiple de 6 sur Oric, largeur multiple de 8, 4 ou 2 pour le
     Spectrum et les modes du CPC et du CPC Plus, multiple de 8 en MODE~1
     et~2 du SAM
@@ -36,7 +36,8 @@ Le validateur contrôle, pour le mode du projet :
     multiple de 7 points logiques sur l'Apple~//e, paire sur l'Apple IIGS,
     maximum de
     l'écran) et la \textbf{taille commune} des
-    sprites lorsque le matériel l'impose (MSX1, TI-99/4A, sprites du MSX2) ;
+    sprites lorsque le matériel l'impose (MSX1, TI-99/4A, sprites du MSX2,
+    du MSX2+ et du turbo~R) ;
   \item les \textbf{pixels} : index présents dans la palette ; couleurs
     représentables dans la profondeur du mode (RGB 5-6-5 du PC et de la
     couleur vraie du Falcon, 5-5-5 du YJK, 3-3-2 de SCREEN~8 du MSX2 et
@@ -44,12 +45,12 @@ Le validateur contrôle, pour le mode du projet :
     les modes sans alpha ;
   \item les \textbf{couleurs propres} des sprites (registres individuels) ;
   \item les \textbf{contraintes locales} : sur le Spectrum, les blocs
-    d'attributs 8×8 (section~\ref{sec:clash}) ; sur le MSX2 en sprites
-    matériels, une couleur par ligne de sprite ; sur les Thomson en mode attributs, deux couleurs par
+    d'attributs 8×8 (section~\ref{sec:clash}) ; sur le MSX2, le MSX2+ et
+    le turbo~R en sprites matériels, une couleur par ligne de sprite ; sur les Thomson en mode attributs, deux couleurs par
     groupe de 8×1 pixels (section~\ref{sec:thomson-8x1}) ; sur le SAM Coupé
     en MODE~1 et~2, deux index de la même moitié de la CLUT par bloc 8×8 ou
-    8×1 (section~\ref{sec:sam-attributs}) ; sur le MSX2+ et le turbo~R, les
-    groupes YJK de 4 pixels (section~\ref{sec:yjk}) ; sur le DAI en
+    8×1 (section~\ref{sec:sam-attributs}) ; sur le MSX2+ et le turbo~R en
+    SCREEN~12, les groupes YJK de 4 pixels (section~\ref{sec:yjk}) ; sur le DAI en
     16 couleurs, deux couleurs par champ de 8×1 points et un masque par
     champ entier (section~\ref{sec:dai-contraintes}) ; sur l'Enterprise en
     mode ATTRIBUTE, les mêmes règles pour ses cellules de 8×1 points
@@ -677,7 +678,8 @@ références des placements (sprite logiciel, sans limite de nombre).
     couleur plus la transparence \cite{msx-redbook,ti-vdp}. La taille est un
     réglage global du VDP : tous les sprites du projet doivent avoir la même
     taille (diagnostic \id{project.uniform-size} sinon).
-  \item[MSX2] sprites matériels : même règle de taille ; 16 couleurs parmi
+  \item[MSX2, MSX2+, turbo~R] sprites matériels (mode \id{hw-sprite-m2},
+    commun aux trois machines) : même règle de taille ; 16 couleurs parmi
     512 et \textbf{une seule couleur par ligne} de sprite : les pixels opaques
     d'une ligne doivent tous avoir la même couleur matérielle (diagnostic
     \id{sprite.line.colors}) \cite{v9938}. Modes bitmap SCREEN~5 à~8 :
@@ -844,7 +846,7 @@ la fenêtre des scènes (\kbd{Ctrl+E}).
   \id{palette.fixbias} & erreur & Enterprise en 16 couleurs (PIXEL, LPIXEL, ATTRIBUTE) : les entrées 8 à 15 ne forment pas un bloc FIXBIAS (8 octets de couleur consécutifs, communs à tout l'écran) ; signalé sur l'entrée~8 de la palette ; section~\ref{sec:fixbias}. \\
   \id{palette.half-brite} & erreur & Amiga en Extra Half-Brite : une entrée de 32 à 63 n'est pas la demi-teinte de l'entrée $n - 32$ ; signalé sur la première entrée fautive ; section~\ref{sec:ham-ehb}. \\
   \id{palette.ham-base} & erreur & Amiga en HAM6 ou HAM8 : plus de 16 (HAM6) ou de 64 (HAM8) registres de base, ou aucun ; section~\ref{sec:ham-ehb}. \\
-  \id{project.uniform-size} & erreur & sprites de tailles différentes alors que le matériel impose une taille commune (MSX1, TI-99/4A, sprites du MSX2). \\
+  \id{project.uniform-size} & erreur & sprites de tailles différentes alors que le matériel impose une taille commune (MSX1, TI-99/4A, sprites du MSX2, du MSX2+ et du turbo~R). \\
   \id{palette.invisible-colour} & avert. & une entrée affichée (ou la couleur propre d'un sprite) utilise la couleur « transparent » du TMS9918 (MSX1, TI-99/4A) : le sprite serait invisible. \\
   \id{project.multiple-palettes} & avert. & plusieurs palettes logiques pour des sprites matériels, alors que le circuit n'a qu'un jeu de registres de couleur (l'export n'écrit que la palette du premier sprite). \\
   \id{sprite.size} & erreur & taille de sprite non permise par le mode. \\
@@ -858,7 +860,7 @@ la fenêtre des scènes (\kbd{Ctrl+E}).
   \id{spectrum.attr.bright} & erreur & couleurs normales et brillantes mélangées dans un bloc. \\
   \id{block.colors} & erreur & plus de deux couleurs dans un groupe de 8×1 pixels (Thomson en mode attributs, champ du DAI en 16 couleurs, cellule du mode ATTRIBUTE de l'Enterprise) ; message \enquote{N couleurs dans un bloc de 8×1 (maximum 2)}. \\
   \id{block.mask} & erreur & bloc partiellement transparent alors que le mode impose un masque par bloc entier (champ de 8×1 points du DAI en 16 couleurs, cellule du mode ATTRIBUTE de l'Enterprise) ; message \enquote{bloc de 8×1 (x, y) partiellement transparent} ; sections~\ref{sec:dai-contraintes} et~\ref{sec:ep-attr-contraintes}. \\
-  \id{sprite.line.colors} & erreur & plus d'une couleur sur une ligne de sprite (sprites du MSX2) ; message \enquote{N couleurs dans un bloc de L×1 (maximum 1)}. \\
+  \id{sprite.line.colors} & erreur & plus d'une couleur sur une ligne de sprite (sprites du MSX2, du MSX2+ et du turbo~R) ; message \enquote{N couleurs dans un bloc de L×1 (maximum 1)}. \\
   \id{sam.attr.colors} & erreur & plus de deux index dans un bloc d'attributs (SAM Coupé, 8×8 en MODE~1, 8×1 en MODE~2) ; section~\ref{sec:sam-attributs}. \\
   \id{sam.attr.bright} & erreur & les deux index d'un bloc d'attributs du SAM Coupé ne sont pas dans la même moitié de la CLUT (0--7 ou 8--15). \\
   \id{yjk.group.mask} & erreur & groupe YJK de 4 pixels partiellement transparent (MSX2+, turbo~R) ; section~\ref{sec:yjk}. \\
@@ -947,7 +949,7 @@ Réparations disponibles :
     transparent si alpha < 50~\%, opaque sinon) ;
   \item trop de couleurs dans un bloc (Spectrum), un groupe 8×1 (Thomson,
     champ du DAI en 16 couleurs, cellule du mode ATTRIBUTE de l'Enterprise)
-    ou sur une ligne de sprite (sprites du MSX2) → conservation des couleurs majoritaires du bloc ou de la ligne,
+    ou sur une ligne de sprite (sprites du MSX2, du MSX2+ et du turbo~R) → conservation des couleurs majoritaires du bloc ou de la ligne,
     les autres étant remplacées par la plus proche des couleurs conservées ;
   \item mélange BRIGHT (Spectrum) → luminosité majoritaire du bloc (pondérée
     par le nombre de pixels), le noir restant neutre ;

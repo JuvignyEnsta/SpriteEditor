@@ -46,7 +46,7 @@ L'arborescence réelle diffère légèrement de la proposition de
 vide ; le seul test d'intégration est
 \fichier{crates/sprite-formats/tests/workflow.rs}. Les décisions
 d'architecture sont consignées dans
-\fichier{docs/developer/architecture-decisions.md} (ADR-001 à ADR-044) et la
+\fichier{docs/developer/architecture-decisions.md} (ADR-001 à ADR-045) et la
 traçabilité des exigences dans \fichier{docs/requirements/traceability.md}.
 Le répertoire \fichier{examples/} contient trois projets d'exemple
 (\fichier{c64-multicolore.rsprite}, \fichier{msx1-scene.rsprite},
@@ -184,7 +184,8 @@ cible : \fichier{spectrum}, \fichier{c64}, \fichier{cpc}, \fichier{cpcplus},
 \fichier{msx} et \fichier{msxemu}, \fichier{sam}, \fichier{amiga}, au
 jalon~4, \fichier{atari}, \fichier{next}, \fichier{thomson}, \fichier{aga},
 \fichier{oric} et, au jalon~5, \fichier{vga}, \fichier{archimedes},
-\fichier{msx2plus} (cibles \code{msx2plus} et \code{turbor}),
+\fichier{msx2plus} (cibles \code{msx2plus} et \code{turbor}, qui
+reprennent aussi les vérifications de sprites de \fichier{msx}),
 \fichier{amiga\_sw}, \fichier{msx2\_sw} (cible \code{msx2-sw}, modes
 bitmap du MSX2 dans openMSX), \fichier{enterprise} (cible
 \code{enterprise}, modes PIXEL, LPIXEL et ATTRIBUTE de Nick dans MAME) et \fichier{dai} (cible
@@ -315,6 +316,11 @@ contrainte, couleur auxiliaire de la DLGR stockée tournée d'un bit vers la
 droite ; double haute résolution en 140~points logiques de 4~points de
 l'écran, motif $\mathrm{rotr4}(c)$, largeurs et positions par 7~points
 logiques et colonne paire ; mémoire auxiliaire atteinte par
-\code{80STORE} + \code{PAGE2}). Aucun crate ni
+\code{80STORE} + \code{PAGE2}) et ADR-045 (MSX2+ et turbo~R : mode
+\code{hw-sprite-m2} du MSX2 devenu la constante publique
+\code{msx2::HW\_SPRITE\_M2}, reprise dans \code{msx2plus::MODES} ;
+exporteurs \code{msx2-sprites} et \code{msx2-rom} partagés sans statut
+propre par machine, la cartouche ayant été exécutée sur les trois
+machines). Aucun crate ni
 dépendance n'a été ajouté au jalon~5 : les \fichier{Cargo.toml} sont
 inchangés, seuls des modules l'ont été.

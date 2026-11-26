@@ -160,32 +160,18 @@ pub const ARCHIMEDES: &[PlannedMode] = &[
 ];
 
 /// MSX2+ : modes encore prévus.
-pub const MSX2PLUS: &[PlannedMode] = &[
-    p(
-        "SCREEN 10 / 11",
-        "YJK + palette (bit A) : 12 499 couleurs + 16.",
-        "Correction du cahier : pas de 16 millions de couleurs.",
-    ),
-    p(
-        "Sprites matériels",
-        "Identiques au MSX2 (V9958 = V9938 pour les sprites).",
-        "À exposer avec une vérification sur machine MSX2+.",
-    ),
-];
+pub const MSX2PLUS: &[PlannedMode] = &[p(
+    "SCREEN 10 / 11",
+    "YJK + palette (bit A) : 12 499 couleurs + 16.",
+    "Correction du cahier : pas de 16 millions de couleurs.",
+)];
 
 /// MSX turbo R : modes prévus (mêmes que le MSX2+, V9958).
-pub const MSX_TURBO_R: &[PlannedMode] = &[
-    p(
-        "SCREEN 10 / 11",
-        "YJK + palette (bit A) : 12 499 couleurs + 16.",
-        "Comme le MSX2+ (même V9958).",
-    ),
-    p(
-        "Sprites matériels",
-        "Identiques au MSX2 (V9958 = V9938 pour les sprites).",
-        "À exposer avec une vérification sur machine turbo R (FS-A1GT disponible dans openMSX).",
-    ),
-];
+pub const MSX_TURBO_R: &[PlannedMode] = &[p(
+    "SCREEN 10 / 11",
+    "YJK + palette (bit A) : 12 499 couleurs + 16.",
+    "Comme le MSX2+ (même V9958).",
+)];
 
 /// Atari ST : mode haute résolution prévu.
 pub const ATARI_ST: &[PlannedMode] = &[p(

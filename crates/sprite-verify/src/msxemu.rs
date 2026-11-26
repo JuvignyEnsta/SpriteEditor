@@ -54,6 +54,8 @@ pub struct Shot {
     img: Image,
     origin: (u32, u32),
     scale: u32,
+    /// Émulateur qui a produit la capture.
+    pub emu: MsxEmu,
     /// Description de l'exécution (émulateur, machine).
     pub label: String,
 }
@@ -95,6 +97,7 @@ pub fn capture(emu: MsxEmu, dir: &Path, rom: &str, msx2: bool) -> Result<Shot, S
                 img,
                 origin: (64, 48),
                 scale: 2,
+                emu,
                 label: format!(
                     "msxec {} ({})",
                     if msx2 { "-m1" } else { "-m0" },
@@ -104,30 +107,40 @@ pub fn capture(emu: MsxEmu, dir: &Path, rom: &str, msx2: bool) -> Result<Shot, S
         }
         MsxEmu::OpenMsx => {
             let machine = if msx2 { "C-BIOS_MSX2" } else { "C-BIOS_MSX1" };
-            let img = openmsx_raw(dir, rom, machine, &tag)?;
-            let version = openmsx_version();
-            Ok(Shot {
-                img,
-                origin: (32, 24),
-                scale: 1,
-                label: format!("{version}, machine {machine}"),
-            })
+            capture_openmsx(dir, rom, machine, &tag, 6, None)
         }
     }
 }
 
-/// Exécute `rom` dans openMSX (machine `machine`, `HOME` jetable,
-/// configuration non sauvegardée) et renvoie la capture **brute** 320×240.
+/// Exécute la cartouche `rom` dans openMSX sur la machine `machine`
+/// (capture au bout de `secs` secondes, ROM système éventuelles comme pour
+/// [`openmsx_raw_with`]) et renvoie l'écran 256×192 (machines NTSC,
+/// écran en (32, 24) de la capture brute).
 ///
 /// # Erreurs
-/// Échec du lancement, capture absente ou de taille inattendue.
-pub fn openmsx_raw(dir: &Path, rom: &str, machine: &str, tag: &str) -> Result<Image, String> {
-    openmsx_raw_with(dir, rom, machine, tag, 6, None)
+/// Échec du lancement ou de la capture.
+pub fn capture_openmsx(
+    dir: &Path,
+    rom: &str,
+    machine: &str,
+    tag: &str,
+    secs: u32,
+    systemroms: Option<&Path>,
+) -> Result<Shot, String> {
+    let img = openmsx_raw_with(dir, rom, machine, tag, secs, systemroms)?;
+    Ok(Shot {
+        img,
+        origin: (32, 24),
+        scale: 1,
+        emu: MsxEmu::OpenMsx,
+        label: format!("{}, machine {machine}", openmsx_version()),
+    })
 }
 
-/// Comme [`openmsx_raw`], avec la capture au bout de `secs` secondes et,
-/// si `systemroms` est fourni, ce répertoire de ROM système rendu visible
-/// dans le `HOME` jetable (lien `~/.openMSX/share/systemroms`) : les
+/// Exécute `rom` dans openMSX (machine `machine`, `HOME` jetable,
+/// configuration non sauvegardée) et renvoie la capture **brute** 320×240,
+/// prise au bout de `secs` secondes. Si `systemroms` est fourni, ce
+/// répertoire de ROM système est rendu visible dans le `HOME` jetable (lien `~/.openMSX/share/systemroms`) : les
 /// machines commerciales (turbo R…) en ont besoin, pas C-BIOS.
 ///
 /// # Erreurs

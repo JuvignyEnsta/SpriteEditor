@@ -467,6 +467,39 @@ Points d'attention :
         Tcl d'openMSX écrit \fichier{info-<tag>.txt} pour toutes les cibles
         openMSX.
     \end{itemize}
+    Sprites matériels du MSX2 sur MSX2+ et turbo~R (26~novembre 2026,
+    ADR-045, sections~\ref{sec:mat-msx2plus}, \ref{sec:msx2-format}
+    et~\ref{sec:verif-msx2plus}) :
+    \begin{itemize}
+      \item \code{sprite\_hardware::profiles::msx2} : constante publique
+        \code{HW\_SPRITE\_M2: ModeProfile} (le mode \code{hw-sprite-m2},
+        jusque-là littéral dans \code{MODES}, qui la cite en tête) ;
+        \code{profiles::msx2plus::MODES} compte deux modes
+        (\code{sw-yjk}, constante privée \code{SW\_YJK}, puis
+        \code{HW\_SPRITE\_M2}), partagés par \code{msx-turbo-r} ;
+        \code{planned::MSX2PLUS} et \code{planned::MSX\_TURBO\_R} perdent
+        leur entrée \enquote{Sprites matériels} (un seul élément chacun) ;
+      \item \code{sprite\_formats::export} : \code{Msx2Sprites} et
+        \code{MsxRom} (variante MSX2) acceptent \code{msx2plus} et
+        \code{msx-turbo-r} (fonction privée \code{is\_msx2\_family}) ;
+        aucun exporteur nouveau (53), aucune surcharge de
+        \code{status\_for} ;
+      \item côté \crate{sprite-verify} (binaire, donc API interne) :
+        \code{msxemu::Shot} gagne le champ public \code{emu: MsxEmu} et le
+        module, la fonction \code{capture\_openmsx(dir, rom, machine, tag,
+        secs, systemroms) -> Result<Shot, String>} (capture 256×192 d'une
+        machine openMSX quelconque, ROM système facultatives) ;
+        \code{msx::msx2} gagne \code{run\_machine(machine, name)},
+        \code{run\_or\_machine(machine, name)} et
+        \code{test\_project\_for(machine)} ; \textbf{ruptures internes} :
+        \code{msxemu::openmsx\_raw} est supprimée (appeler
+        \code{openmsx\_raw\_with(dir, rom, machine, tag, 6, None)}) et
+        \code{msx::msx2::test\_project()} est remplacée par
+        \code{test\_project\_for("msx2")} ; \code{Shot}, dont les autres
+        champs sont privés, n'est toujours construit que par
+        \code{msxemu} (\code{capture} délègue à \code{capture\_openmsx}
+        pour openMSX).
+    \end{itemize}
     L'extrait du listing~\ref{lst:scene-api} (chapitre~\ref{chap:modele})
     montre la création, la validation et le rendu d'une scène.
 \end{itemize}
@@ -504,7 +537,10 @@ depuis le 26~novembre 2026, sur \code{msx-turbo-r} (auparavant
 \code{Some(TestedByVectors)} et \code{Some(Experimental)} ; même
 statut dans la sortie de \code{sprite-cli exporters} pour un projet
 turbo~R), et \code{None} pour \code{("msx2plus-rom", "msx2",
-"hw-sprite-m2")} (couple non accepté). Tous les couples machine/mode du
+"hw-sprite-m2")} (couple non accepté) ; \code{("msx2-sprites",
+"msx-turbo-r", "hw-sprite-m2")} donne \code{Some(EmulatorVerified)} depuis
+l'ouverture du mode sur le turbo~R (ADR-045 ; assertion équivalente dans
+le test \code{msx2\_hw\_sprites\_are\_shared\_by\_msx2plus\_and\_turbo\_r}). Tous les couples machine/mode du
 jalon~5 donnent \code{EmulatorVerified} pour leurs deux exporteurs.
 
 \section{Encres de l'ASIC et modes logiciels du CPC Plus (jalon~5)}

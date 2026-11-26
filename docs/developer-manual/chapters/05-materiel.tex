@@ -205,7 +205,8 @@ section~\ref{sec:mat-amiga-ham}).
     projet (\code{project.uniform-size}) et de chaque scène
     (\code{scene.uniform-size}). \code{or\_combine} (jalon~3, ADR-018) indique
     que le circuit combine par OU les index de couleur de sprites superposés
-    (bit CC du V9938) ; il vaut \code{true} pour \code{msx2/hw-sprite-m2}
+    (bit CC du V9938) ; il vaut \code{true} pour \code{hw-sprite-m2} (MSX2,
+    et depuis le 26~novembre 2026 MSX2+ et turbo~R, même constante)
     seulement et \code{false} dans tous les autres profils. Il est lu par
     \code{validate\_scene} (diagnostics \code{scene.combine-*}), par
     \code{render\_scene} et par la fenêtre des scènes
@@ -277,8 +278,10 @@ l'Amiga AGA et Atari Falcon~030 \code{atari-falcon} en fin de tableau ; il
 ajoute aussi des modes aux machines \code{sam-coupe} (MODE~1 à~3),
 \code{amiga-ocs} et \code{amiga-aga} (modes logiciels en bitplans) et
 \code{cpc-plus} (modes logiciels 0, 1 et~2, placés après les trois modes
-de sprites ASIC) et \code{msx2} (modes bitmap SCREEN~5 à~8, placés après
-le mode de sprites matériels). Le 26~novembre 2026, à la demande de
+de sprites ASIC), \code{msx2} (modes bitmap SCREEN~5 à~8, placés après
+le mode de sprites matériels) et, le 26~novembre 2026, \code{msx2plus} et
+\code{msx-turbo-r} (mode \code{hw-sprite-m2} du MSX2, placé après
+\code{sw-yjk}, ADR-045). Le 26~novembre 2026, à la demande de
 l'utilisateur et hors cahier d'inception, le Sinclair QL
 \code{sinclair-ql} (famille \enquote{Sinclair}, modèle \enquote{QL
 (ZX8301)}, modes \code{sw-mode4} et \code{sw-mode8},
@@ -293,16 +296,19 @@ famille, modèles \enquote{Apple IIGS (ROM 01)} et \enquote{Apple IIGS (ROM
 fin de tableau, après le Falcon. Le
 tableau compte désormais \textbf{29~machines (les 22~familles du cahier,
 plus le Sinclair QL, l'Apple //e et l'Apple IIGS) et
-88~modes} (71 au décompte de \code{sprite-cli profiles} du 23~novembre
+90~modes} (71 au décompte de \code{sprite-cli profiles} du 23~novembre
 2026, après l'ajout des six modes graphiques du DAI ; puis \code{sw-ehb} et
 \code{sw-ham6} de l'Amiga OCS/ECS le 24, \code{sw-ham8} de l'AGA et les
 cinq modes LPIXEL et ATTRIBUTE de l'Enterprise le 25, puis les deux modes
 528~points du DAI, les deux modes du QL, les deux premiers modes Apple
 et enfin la basse, la double basse et la double haute résolution de
-l'Apple //e le 26 ; 88 modes au décompte de \code{sprite-cli profiles} et
-88 lignes dans \fichier{support-matrix.md} le 26~novembre au soir), le mode
-\code{sw-yjk} étant compté pour le MSX2+ et pour le turbo~R
-(tableau~\ref{tab:modes-j5}) ;
+l'Apple //e le 26 ; 88 modes le 26~novembre au soir, puis 90 avec les
+sprites matériels du MSX2+ et du turbo~R : 90 modes au décompte de
+\code{sprite-cli profiles} et 90 lignes dans \fichier{support-matrix.md}),
+les modes \code{sw-yjk} et \code{hw-sprite-m2} étant comptés pour chaque
+machine qui les partage (tableau~\ref{tab:modes-j5} ; le mode
+\code{hw-sprite-m2} repris par le MSX2+ et le turbo~R est celui du MSX2,
+tableau~\ref{tab:modes}) ;
 \code{machines()} y ajoute, une
 seule fois (\code{OnceLock}), les familles \emph{prévues} de
 \code{profiles::planned::MACHINES},
@@ -857,7 +863,10 @@ Half-Brite (\code{HalfBrite}, ADR-036, section~\ref{sec:mat-amiga-ehb}). Tout le
 palette fixe calculée, bitplans) se décrit avec les variantes existantes de
 \code{PhysicalPalette} et \code{ColorModel}. Deux machines \emph{réutilisent}
 les modes d'une autre : le TO9 (premier mode du TO8) et le MSX turbo~R (modes
-du MSX2+, avec un statut d'export propre, ADR-031) ; les modes logiciels du
+du MSX2+, avec un statut d'export propre jusqu'à son exécution en
+émulateur, ADR-031) ; le MSX2+ et le turbo~R reprennent en outre le mode
+de sprites matériels du MSX2 (constante \code{msx2::HW\_SPRITE\_M2},
+ADR-045) ; les modes logiciels du
 CPC Plus, eux, ont leurs propres \code{ModeProfile} mais réutilisent la
 géométrie, le codage des octets et les exporteurs du CPC (ADR-032). Les
 modes bitmap du MSX2 (SCREEN~5 à~8, ADR-033) n'ajoutent aucune variante :
@@ -1171,7 +1180,9 @@ section~\ref{sec:verif-archimedes}.
 
 \paragraph{Mode.} \fichier{profiles/msx2plus.rs} (référence
 \code{[msx2plus-yjk]} \cite{grauw-yjk,msx2plus-openmsx-yjk,msx2plus-openmsx-1394})
-décrit un seul mode, \code{sw-yjk} : 256×212, pixels carrés, un octet par
+décrit deux modes : \code{sw-yjk} (constante privée \code{SW\_YJK}), propre
+au V9958, puis les sprites matériels du MSX2, repris tels quels
+(paragraphe \enquote{Sprites matériels} ci-dessous). Le mode \code{sw-yjk} : 256×212, pixels carrés, un octet par
 pixel en VRAM (256~octets par ligne), \code{ColorModel::Direct \{r\_bits: 5,
 g\_bits: 5, b\_bits: 5, alpha: false\}}, \code{Transparency::Mask},
 \code{SizeRule::Aligned \{width\_multiple: 4\}} (position par groupes de
@@ -1268,10 +1279,10 @@ un groupe YJK valide et un groupe rouge/cyan donnent exactement un
 \paragraph{MSX turbo~R (ADR-031).} Le turbo~R (Panasonic FS-A1ST,
 FS-A1GT) a le même V9958 avec 128~Kio de VRAM (configurations d'openMSX
 19.1). Son entrée \code{msx-turbo-r} du catalogue \emph{réutilise}
-\code{msx2plus::MODES} (le mode \code{sw-yjk} est donc compté deux fois
-dans le total des modes) et a sa propre liste de modes prévus,
-\code{planned::MSX\_TURBO\_R} (SCREEN~10/11, sprites matériels, comme
-\code{planned::MSX2PLUS}). La machine reste distincte pour que l'utilisateur
+\code{msx2plus::MODES} (les modes \code{sw-yjk} et \code{hw-sprite-m2}
+sont donc comptés pour chaque machine dans le total des modes) et a sa
+propre liste de modes prévus, \code{planned::MSX\_TURBO\_R} (SCREEN~10/11
+seulement depuis le 26~novembre 2026, comme \code{planned::MSX2PLUS}). La machine reste distincte pour que l'utilisateur
 la trouve et que son statut de vérification soit propre. Jusqu'au
 25~novembre 2026, les exporteurs \code{msx2plus-yjk} et \code{msx2plus-rom}
 surchargeaient \code{Exporter::status\_for} pour renvoyer, sur
@@ -1289,6 +1300,54 @@ cartouche d'exemple passe donc elle-même en mode R800 ROM
 256 couleurs : il n'existe pas (le V9958 plafonne à 512×212 en 16 couleurs et
 à 256×212 en 256 couleurs ou en YJK) ; la correction est rappelée dans la
 note de la machine.
+
+\paragraph{Sprites matériels (ADR-045, 26~novembre 2026).} Le V9958 a les
+sprites du V9938 sans changement (sa fiche technique n'ajoute que les
+registres R\#25 à R\#27, le YJK et le défilement horizontal) : mode~2,
+32~sprites, 8 par ligne, une couleur par ligne, table de couleurs de
+512~octets avant la table d'attributs, palette de 16~entrées parmi 512
+(référence \code{[msx2plus-sprites]} de \fichier{verification.md}). Le
+mode du MSX2 est donc devenu une constante publique de
+\fichier{profiles/msx2.rs}, reprise sans copie :
+
+\begin{lstlisting}[language=Rust,caption={[Mode \code{hw-sprite-m2} partagé]Mode
+  \code{hw-sprite-m2} partagé par les trois machines
+  (\fichier{profiles/msx2.rs}, \fichier{profiles/msx2plus.rs}, extraits).},label={lst:hw-sprite-m2-shared}]
+// profiles/msx2.rs
+pub const HW_SPRITE_M2: ModeProfile = ModeProfile {
+    id: "hw-sprite-m2",
+    name: "Sprite matériel mode 2 (une couleur par ligne)",
+    kind: SpriteKind::Hardware,
+    screen: Some(Size::new(256, 212)),
+    // ... champs inchangés (couleur, taille, limites, palette, notes)
+    references: &["v9938"],
+};
+
+/// Modes du MSX2 : sprites matériels, puis modes bitmap logiciels.
+pub const MODES: &[ModeProfile] = &[
+    HW_SPRITE_M2,
+    // ... quatre appels à bitmap_mode : sw-screen5 à sw-screen8
+];
+
+// profiles/msx2plus.rs (aussi utilisé par msx-turbo-r)
+pub const MODES: &[ModeProfile] = &[SW_YJK, super::msx2::HW_SPRITE_M2];
+\end{lstlisting}
+
+Champs inchangés : ceux du tableau~\ref{tab:modes}. Même identifiant,
+mêmes règles (\code{ColorsPerSpriteLine \{max: 1\}},
+\code{HardwareLimits} avec \code{or\_combine = true}), même palette par
+défaut : un projet MSX2 se convertit vers le MSX2+ ou le turbo~R sans
+perte. Les entrées \enquote{Sprites matériels} ont quitté
+\code{planned::MSX2PLUS} et \code{planned::MSX\_TURBO\_R}. Les
+exporteurs \code{msx2-sprites} et \code{msx2-rom} acceptent les trois
+machines (fonction privée \code{is\_msx2\_family} de \fichier{export.rs},
+section~\ref{sec:msx2-format}) et produisent les mêmes octets, hors
+manifeste ; aucun statut propre par machine, puisque la cartouche a été
+exécutée sur un MSX2+ (C-BIOS) et sur un turbo~R (FS-A1GT, en Z80, mode
+dans lequel le BIOS lance une cartouche) avec 0~pixel différent, y compris
+la combinaison OU (section~\ref{sec:verif-msx2plus}). Les modes bitmap
+SCREEN~5 à~8, qui existent aussi sur le V9958, ne sont pas encore exposés
+sur ces deux machines.
 
 \subsection{Amiga : modes logiciels en bitplans (jalon~5)}
 \label{sec:mat-amiga-sw}
@@ -3390,6 +3449,10 @@ figure~\ref{fig:msx2-or}. La vérification \code{sprite-verify msx2-or}
 (section~\ref{sec:verify-msx}) compare l'écran d'openMSX à
 \code{render\_scene} sur les 256×192 pixels (0 écart) et compte à part, pour
 msxec, les pixels des lignes sans sprite CC~=~0 (85 pixels divergents, attendus).
+Depuis le 26~novembre 2026, la même scène est rejouée sur le MSX2+ (C-BIOS)
+et sur le turbo~R (FS-A1GT) par les cibles \code{msx2plus} et
+\code{turbor} (\code{run\_or\_machine}) : 0~écart sur les deux machines,
+la règle d'openMSX valant donc aussi pour le V9958 émulé.
 
 \paragraph{Export.} Le bit CC n'est pas écrit dans le fichier \code{.col} de
 \code{msx2-sprites}, qui décrit des sprites et non une scène : le manifeste
@@ -3617,20 +3680,22 @@ jamais appliqués silencieusement}. Les clés entre crochets (\code{[zx-ula]},
 \code{[atari-st]}, \code{[next-sprites]}, \code{[thomson-video]},
 \code{[amiga-aga]}, \code{[oric-hires]}, puis au jalon~5 \code{[pc-vga]},
 \code{[atari-falcon]}, \code{[archimedes-vidc]}, \code{[msx2plus-yjk]},
-\code{[msx-turbo-r]}, \code{[amiga-planar]}, \code{[v9938-bitmap]},
+\code{[msx-turbo-r]}, \code{[msx2plus-sprites]}, \code{[amiga-planar]}, \code{[v9938-bitmap]},
 \code{[enterprise-nick]}, \code{[dai-pgg]}, \code{[amiga-ham-ehb]}\dots{} et,
 hors cahier, \code{[ql-screen]}, \code{[iigs-shr]},
 \code{[apple2-hgr]}, \code{[apple2-lores]} et \code{[apple2-dhgr]}) sont
 celles du champ \code{references} des profils (exception : la machine
-\code{msx-turbo-r} réutilise les modes du MSX2+, dont le champ cite
-\code{msx2plus-yjk} ; la clé \code{[msx-turbo-r]} n'existe que dans
-\fichier{verification.md}). Date de la passe de
+\code{msx-turbo-r} réutilise les modes du MSX2+, dont les champs citent
+\code{msx2plus-yjk} et, pour les sprites matériels repris du MSX2,
+\code{v9938} ; les clés \code{[msx-turbo-r]} et \code{[msx2plus-sprites]}
+n'existent que dans \fichier{verification.md}). Date de la passe de
 vérification : 22 novembre 2026 (23 novembre pour le turbo~R, les modes
 logiciels du CPC Plus, les modes bitmap du MSX2, l'Enterprise et le DAI ;
 24 novembre pour EHB, HAM6 et la routine au blitter de l'Amiga ;
 25 novembre pour le HAM8 et les modes LPIXEL et ATTRIBUTE de
 l'Enterprise ; 26 novembre pour le Sinclair QL, l'Apple //e,
-l'Apple IIGS et l'exécution du turbo~R) ; méthode :
+l'Apple IIGS, l'exécution du turbo~R et les sprites matériels du MSX2+ et
+du turbo~R) ; méthode :
 recherche documentaire puis tests de
 conformité. La section \enquote{Vérifications en émulateur (jalons 2 à 4)} du
 même fichier, qui couvre aussi le jalon~5 malgré son titre, consigne les
@@ -3683,6 +3748,7 @@ Falcon), CSpect, dcmoto, Oricutron et, au jalon~5, DOSBox, MAME et sQLux ;
     \code{archimedes-vidc} & fiche technique du VIDC \cite{archimedes-vidc} (§~6.3.2 et 6.3.5), PRM de RISC~OS, chapitre VDU \cite{archimedes-prm}, code de MAME \cite{archimedes-mame-vidc} (\fichier{acorn\_vidc.cpp}) ; vérifié dans MAME~0.264 \cite{archimedes-mame} (\code{aa310}, RISC~OS~3.10) \\
     \code{msx2plus-yjk} & article YJK de Grauw \cite{grauw-yjk}, V9958 Technical Data Book (registre~25), code d'openMSX \cite{msx2plus-openmsx-yjk} (\fichier{BitmapConverter.cc}) et issue n\textsuperscript{o}~1394 \cite{msx2plus-openmsx-1394} (arrondi du bleu) ; vérifié dans openMSX~19.1 \cite{openmsx} \\
     \code{msx-turbo-r} & configurations d'openMSX~19.1 \cite{openmsx} (\fichier{Panasonic\_FS-A1ST.xml}, \fichier{Panasonic\_FS-A1GT.xml} : V9958, 128~Kio) ; cartouche exécutée sur FS-A1GT émulé en Z80 et en R800 (26~novembre 2026) : lancement d'une cartouche en mode Z80 relevé dans openMSX, accès au VDP depuis le R800 ralentis par le S1990 (vérifié en émulation seulement, \code{too\_fast\_vram\_access} = \code{real}) \\
+    \code{msx2plus-sprites} & V9958 Technical Data Book (sprites du V9938 inchangés ; seuls R\#25 à R\#27, le YJK et le défilement horizontal sont ajoutés), sources de \code{[v9938]} ; cartouches de \code{sprite-verify msx2} et \code{msx2-or} exécutées dans openMSX~19.1 \cite{openmsx} sur C-BIOS MSX2+ et sur FS-A1GT (26~novembre 2026), 0~pixel différent \\
     \code{amiga-planar} & Amiga Hardware Reference Manual \cite{amiga-hrm} (Playfield, Copper), spécification AA \cite{aga-spec}, EA IFF~85 et ILBM \cite{amiga-ilbm} ; vérifié dans FS-UAE~3.0.3 \cite{fsuae}, IFF relu par \code{ilbmtoppm} (Netpbm) \cite{amiga-netpbm} \\
     \code{amiga-ham-ehb} & HRM \cite{amiga-hrm} (Playfield : \enquote{Hold-and-modify mode}, \enquote{Extra-half-brite mode} ; Blitter), consulté pour \code{[amiga-planar]} (le miroir en ligne refuse désormais les accès automatisés) ; code de WinUAE \cite{winuae} lu le 24~novembre 2026 (\fichier{drawing.cpp} : \code{decode\_ham\_pixel}, \code{setlasthamcolor}, EHB ; le 25~novembre, \code{decode\_ham\_pixel\_aga} pour le HAM8 ; \fichier{blitter.cpp} : masques avant décalage, remise à zéro de l'ancienne donnée au départ d'un blit ; \fichier{custom.cpp} : \code{BLTSIZE}) ; spécification ILBM \cite{amiga-ilbm} (\code{CAMG}, \code{CMAP}) ; vérifié dans FS-UAE~3.0.3 \cite{fsuae} avec les deux routines, IFF relu par \code{ilbmtoppm} sauf en HAM8 (désaccord sur la place du code de contrôle, source \code{ham\_to\_ppm} de Netpbm lu le 25~novembre 2026) \\
     \code{cpc-asic} (logiciel) & Arnold V Specs Revised \cite{arnold-v} (registres de couleur \hex{\&6400--\&643F}) et sources du CPC \cite{cpcwiki-display,cpcwiki-palette} pour l'écran ; vérifié dans cpcec \cite{cpcec} \code{-m3} avec des encres hors des 27~couleurs du CPC \\
@@ -3718,7 +3784,8 @@ palettes par bande de lignes ; LPIXEL et ATTRIBUTE sont éditables depuis
 le 25~novembre 2026), les modes prévus de l'AGA
 (\code{planned::AMIGA\_AGA} : haute résolution 256 couleurs, sprites
 haute résolution ; HAM8 est éditable depuis le 25~novembre 2026), ceux du MSX2+ et du turbo~R (\code{planned::MSX2PLUS},
-\code{planned::MSX\_TURBO\_R} : SCREEN~10 et~11, sprites matériels), ceux
+\code{planned::MSX\_TURBO\_R} : SCREEN~10 et~11 ; les sprites matériels
+sont éditables depuis le 26~novembre 2026, ADR-045), ceux
 des autres machines du jalon~5 (\code{planned::VGA} : mode~12h, mode~X ;
 \code{planned::TO9} : bitmap~4 et~16 ; \code{planned::ATARI\_FALCON} :
 autres résolutions ; \code{planned::ARCHIMEDES} : mode~15 et palette
@@ -3913,9 +3980,13 @@ pas diverger du code.
     Si la machine réutilise un circuit déjà décrit, réutiliser son tableau de
     modes (\code{ti99::MODES = msx1::MODES} ; au jalon~5, \code{modes:
     msx2plus::MODES} pour le turbo~R, ou une tranche évaluée à la
-    compilation comme \code{TO8\_MODES.split\_at(1).0} pour le TO9) et
-    étendre \code{supports} des exporteurs concernés (\code{msx1-patterns}
-    accepte \code{ti99}, \code{msx2plus-yjk} accepte \code{msx-turbo-r}).
+    compilation comme \code{TO8\_MODES.split\_at(1).0} pour le TO9) ; si
+    elle n'en partage qu'un mode, rendre ce mode public et le citer dans son
+    tableau (\code{msx2::HW\_SPRITE\_M2} dans \code{msx2plus::MODES},
+    ADR-045). Étendre ensuite \code{supports} des exporteurs concernés
+    (\code{msx1-patterns} accepte \code{ti99}, \code{msx2plus-yjk} accepte
+    \code{msx-turbo-r}, \code{msx2-sprites} et \code{msx2-rom} acceptent
+    les trois machines de \code{is\_msx2\_family}).
   \item \textbf{Choisir honnêtement le niveau} \code{support} :
     \code{Editable} tant qu'aucun export natif n'est vérifié par vecteurs ;
     \code{NativeExport} seulement avec un exporteur au moins

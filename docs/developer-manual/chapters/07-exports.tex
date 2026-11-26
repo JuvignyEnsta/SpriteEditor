@@ -46,7 +46,10 @@ section~\ref{sec:sprite-verify}) :
   \item \code{msx1-patterns}, \code{msx1-rom}, \code{msx2-sprites},
     \code{msx2-rom} : msxec 20241224 \emph{et} openMSX 19.1 (C-BIOS), y compris
     la combinaison OU ; le TI-99/4A, qui partage l'exporteur
-    \code{msx1-patterns}, n'a pas été émulé ;
+    \code{msx1-patterns}, n'a pas été émulé ; depuis le 26~novembre 2026,
+    \code{msx2-sprites} et \code{msx2-rom} sont aussi exécutés sur MSX2+
+    (openMSX, C-BIOS MSX2+) et sur turbo~R (openMSX, Panasonic FS-A1GT),
+    sprites et combinaison OU (ADR-045) ;
   \item \code{sam-linear}, \code{sam-asm} : SimCoupe 1.2.15, comparaison
     octet par octet de l'écran MODE~4 et de la CLUT ;
   \item \code{amiga-sprite} : FS-UAE 3.0.3 (A500, Kickstart 1.3), sprites
@@ -142,7 +145,14 @@ section~\ref{sec:verify-cpc}) ; le test
 \code{Msx2Bitmap} et \code{Msx2BitmapAsm} (jalon~5, ADR-033) ne la
 surchargent pas non plus : ils n'acceptent que la machine \code{msx2}, où
 les quatre modes ont été exécutés (cible \code{msx2-sw}), et non le MSX2+
-ni le turbo~R, dont les modes bitmap ne sont pas ouverts. De même,
+ni le turbo~R, dont les modes bitmap ne sont pas ouverts. À l'inverse,
+\code{Msx2Sprites} et \code{MsxRom} (variante MSX2) acceptent depuis le
+26~novembre 2026 les trois machines de la fonction privée
+\code{is\_msx2\_family} (\code{msx2}, \code{msx2plus},
+\code{msx-turbo-r}, mode \code{hw-sprite-m2}, ADR-045) sans surcharger
+\code{status\_for} : les cartouches de sprites et de combinaison OU ont
+été exécutées sur les trois avant l'ouverture du mode (test
+\code{msx2\_hw\_sprites\_are\_shared\_by\_msx2plus\_and\_turbo\_r}). De même,
 \code{DaiLinear} et \code{DaiAsm} (jalon~5, ADR-035) n'acceptent que la
 machine \code{dai} et les huit identifiants connus de
 \code{profiles::dai::layout}, tous exécutés par la cible \code{dai} ;
@@ -277,8 +287,8 @@ compatible (section~\ref{sec:codegen}).
   \code{vga-asm} & idem & \code{vga\_draw.s} (routine x86), \code{base.vgs} (première frame), \code{base.pal}, \code{exemple.s} (→ \code{exemple.com}) ; \code{EmulatorVerified} (jalon~5) \\
   \code{msx1-patterns} & \code{msx1/hw-sprite}, \code{ti99/hw-sprite} & \code{base.pat} ; \code{EmulatorVerified} (MSX1), \code{TestedByVectors} pour \code{ti99} (\code{status\_for}) \\
   \code{msx1-rom} & \code{msx1/hw-sprite} & \code{base.pat}, \code{exemple.asm} (→ \code{exemple.rom}, 16~Ko) ; \code{EmulatorVerified} (jalon~3) \\
-  \code{msx2-sprites} & \code{msx2/hw-sprite-m2} & \code{base.pat} (motifs), \code{base.col} (16 octets par frame), \code{base.pal} (2 octets par entrée de la palette du premier sprite, au plus 32) ; \code{EmulatorVerified} \\
-  \code{msx2-rom} & \code{msx2/hw-sprite-m2} & \code{base.pat}, \code{base.col}, \code{base.pal}, \code{exemple.asm} (→ \code{exemple.rom}) ; \code{EmulatorVerified} (jalon~3) \\
+  \code{msx2-sprites} & \code{msx2/hw-sprite-m2} ; même mode sur \code{msx2plus} et \code{msx-turbo-r} (ADR-045) & \code{base.pat} (motifs), \code{base.col} (16 octets par frame), \code{base.pal} (2 octets par entrée de la palette du premier sprite, au plus 32) ; mêmes octets sur les trois machines ; \code{EmulatorVerified} (MSX2, MSX2+ et turbo~R) \\
+  \code{msx2-rom} & idem & \code{base.pat}, \code{base.col}, \code{base.pal}, \code{exemple.asm} (→ \code{exemple.rom}) ; \code{EmulatorVerified} (jalon~3 ; MSX2+ et turbo~R le 26~novembre 2026) \\
   \code{msx2-bitmap} & \code{msx2/sw-screen5..8} (jalon~5) & \code{base\_<sprite>.m2b} par sprite (toutes les frames, \emph{toujours masqué}) ; \code{base.pal} (2 octets par entrée, premier sprite) sauf en SCREEN~8 ; \code{EmulatorVerified} (section~\ref{sec:exp-msx2-sw}) \\
   \code{msx2-bitmap-}\allowbreak\code{asm} & idem & \code{msx2\_bmp.asm} (routines Z80), fichiers de \code{msx2-bitmap}, \code{exemple.asm} (→ \code{exemple.rom}, 16~Ko) si la première frame tient dans la cartouche ; \code{EmulatorVerified} (section~\ref{sec:asm-msx2-sw}) \\
   \code{ep-linear} & \code{enterprise/sw-pixel2} à \code{sw-pixel256}, \code{sw-lpixel2} à \code{sw-lpixel256}, \code{sw-attr} (jalon~5) & \code{base\_<sprite>.eps} par sprite (toutes les frames, \emph{toujours masqué} : masque et donnée par octet, ou masque, attribut et motif par cellule en ATTRIBUTE) ; \code{base.pal} (8~octets COL0--COL7, premier sprite ; nuls en 256~couleurs) ; FIXBIAS dans le manifeste en 16~couleurs et en ATTRIBUTE ; \code{EmulatorVerified} (section~\ref{sec:exp-enterprise}) \\
@@ -667,6 +677,40 @@ combinés, comme le fait \code{sprite-verify msx2-or}.
 Lecture : (1, 6, 1) donne \texttt{0\,001\,0\,001} = \hex{0x11} puis
 \texttt{00000\,110} = \hex{0x06}. Le test vérifie aussi que
 \code{decode(\&pat, \&col)} redonne les index de la frame.
+
+\paragraph{MSX2+ et turbo~R (26~novembre 2026, ADR-045).} Le V9958 ayant
+les sprites du V9938, \code{msx2plus} et \code{msx-turbo-r} offrent le même
+mode \code{hw-sprite-m2} (section~\ref{sec:mat-msx2plus}). Les deux
+exporteurs l'acceptent par une fonction privée de \fichier{export.rs} :
+
+\begin{lstlisting}[language=Rust,caption={[\code{is\_msx2\_family}]Machines
+  acceptées par \code{msx2-sprites} et \code{msx2-rom}
+  (\fichier{crates/sprite-formats/src/export.rs}, extraits).},label={lst:is-msx2-family}]
+/// Identifiant du MSX turbo R, qui partage les formats du MSX2+ (V9958).
+const TURBO_R: &str = "msx-turbo-r";
+
+/// Machines dont le VDP (V9938 ou V9958) a les sprites matériels en mode 2
+/// du MSX2 : MSX2, MSX2+ et MSX turbo R.
+fn is_msx2_family(machine: &str) -> bool {
+    matches!(machine, "msx2" | "msx2plus" | TURBO_R)
+}
+
+// impl Exporter for Msx2Sprites
+fn supports(&self, machine: &str, mode: &str) -> bool {
+    is_msx2_family(machine) && mode == "hw-sprite-m2"
+}
+\end{lstlisting}
+
+\code{MsxRom} fait de même dans sa branche MSX2 (\code{self.0}). Les
+octets ne dépendent pas de la machine : le test
+\code{msx2\_hw\_sprites\_are\_shared\_by\_msx2plus\_and\_turbo\_r} exporte
+un même projet 16×16 (une couleur par ligne) pour les trois machines et
+vérifie, pour les deux exporteurs, que \code{find\_mode} trouve le mode,
+que \code{supports} l'accepte, que \code{status\_for} vaut
+\code{EmulatorVerified} et que tous les fichiers sont identiques à ceux du
+MSX2, hors manifeste (qui nomme la machine). La cartouche d'exemple
+programme le VDP directement et fonctionne telle quelle sur MSX2+ et sur
+turbo~R, où le BIOS la lance en Z80 (section~\ref{sec:verif-msx2plus}).
 
 \subsection{Amstrad CPC Plus : sprites de l'ASIC (jalon~2)}
 \label{sec:cpcplus-format}
@@ -1748,7 +1792,9 @@ Module \fichier{native/msx2plus.rs}, qui s'appuie sur
 \code{sprite\_hardware::yjk} (\code{solve}, \code{encode}) ; exporteurs
 \code{msx2plus-yjk} et \code{msx2plus-rom} (ADR-029, ADR-031), qui acceptent
 \code{msx2plus/sw-yjk} et \code{msx-turbo-r/sw-yjk} (constante privée
-\code{TURBO\_R}). Le mode est en couleur directe 5-5-5 contrainte par groupes
+\code{TURBO\_R}) ; les sprites matériels de ces deux machines passent,
+eux, par les exporteurs du MSX2 (section~\ref{sec:msx2-format}). Le mode
+est en couleur directe 5-5-5 contrainte par groupes
 (section~\ref{sec:mat-msx2plus}) :
 
 \begin{itemize}
@@ -4280,7 +4326,8 @@ programment directement le circuit vidéo puis copient les données exportées.
     page~0 ; palette par R16 = 0 puis 32 octets sur le port \hex{\&9A} ; copie
     de \code{.pat}, \code{.col} et des attributs (Y $-$ 1, terminateur
     \hex{\&D8}) ; les adresses au-delà de 16~Ko passent par R14. Huit frames par
-    ligne, 32 au plus.
+    ligne, 32 au plus. La même cartouche sert au MSX2+ et au turbo~R (en
+    Z80, sans passage en R800), vérifiée sur les deux dans openMSX (ADR-045).
   \item[\code{cpcplus-cpr} (\code{cpcplus\_example\_cpr})] CRTC standard
     50~Hz, mode~1, séquence de déverrouillage de l'ASIC (17 octets sur
     \hex{\&BCxx}), RMR2 = \hex{\&B8} (registres de l'ASIC en

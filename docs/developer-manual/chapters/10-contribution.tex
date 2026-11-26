@@ -150,14 +150,17 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
 \begin{itemize}
   \item vingt-neuf machines éditables (les vingt-deux familles du cahier,
     plus le Sinclair QL, l'Apple //e et l'Apple IIGS ajoutés hors cahier),
-    88 modes (au
-    compte de \fichier{support-matrix.md} du 26 novembre 2026 au soir, dont
+    90 modes (au
+    compte de \fichier{support-matrix.md} du 26 novembre 2026, après
+    l'ouverture des sprites matériels sur MSX2+ et turbo~R, dont
     \code{sw-ehb} et \code{sw-ham6} de l'Amiga OCS, \code{sw-ham8} de
     l'AGA, les cinq modes LPIXEL et ATTRIBUTE de l'Enterprise, les deux
-    modes 528~points du DAI, les deux modes du QL, le mode de l'Apple IIGS
-    et les quatre modes de l'Apple //e) : PC moderne ; PC MCGA/VGA mode~13h ; ZX Spectrum ;
+    modes 528~points du DAI, les deux modes du QL, le mode de l'Apple IIGS,
+    les quatre modes de l'Apple //e et le mode \code{hw-sprite-m2} du
+    MSX2+ et du turbo~R) : PC moderne ; PC MCGA/VGA mode~13h ; ZX Spectrum ;
     C64 sprites matériels ; CPC modes 0/1/2 ; MSX1 et TI-99/4A sprites
-    matériels ; MSX2 sprites mode~2 et modes bitmap SCREEN~5 à~8 (logiciels) ; MSX2+ et MSX turbo~R SCREEN~12 (YJK) ;
+    matériels ; MSX2 sprites mode~2 et modes bitmap SCREEN~5 à~8 (logiciels) ; MSX2+ et MSX turbo~R SCREEN~12 (YJK) et
+    sprites matériels mode~2 du MSX2 (ADR-045) ;
     CPC Plus sprites ASIC et modes logiciels 0/1/2 (encres de l'ASIC) ; Amiga OCS/ECS (sprites simples et attachés,
     bitplans 320×256 en 32 et 16~couleurs, 640×256 en 16~couleurs, Extra
     Half-Brite 320×256 en 32~couleurs + 32~demi-teintes, HAM6 320×256 en
@@ -203,7 +206,7 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
     640×200 et pages superposées du TO8, bitmap~4 et~16 du TO9, haute
     résolution de l'ST, autres résolutions du Falcon, mode~15 et modes
     640×512 de l'Archimedes, mode~12h et mode~X du VGA, SCREEN~10/11,
-    modes bitmap SCREEN~5 à~8 et sprites matériels du MSX2+ et du turbo~R,
+    modes bitmap SCREEN~5 à~8 du MSX2+ et du turbo~R,
     entrelacé 640×512 et palettes par bande de lignes de l'Enterprise, modes caractères et
     changement de registre par ligne du DAI, second écran (\hex{\$28000})
     et clignotement du MODE~8 du QL, 640×200, palettes par ligne et mode
@@ -699,6 +702,17 @@ un serveur Xephyr commun) et, du \textbf{jalon~5} (en cours d'après le
     sections~\ref{sec:mat-a2}, \ref{sec:exp-a2-lores},
     \ref{sec:exp-a2-dhgr}, \ref{sec:asm-a2-lores}, \ref{sec:asm-a2-dhgr},
     \ref{sec:api-apple} et~\ref{sec:verif-a2}) ;
+  \item MSX2+ et MSX turbo~R, sprites matériels (26~novembre 2026) : le
+    mode \code{hw-sprite-m2} du MSX2 devient la constante publique
+    \code{msx2::HW\_SPRITE\_M2}, reprise dans \code{msx2plus::MODES}
+    (donc aussi par le turbo~R) ; \code{msx2-sprites} et \code{msx2-rom}
+    acceptent les trois machines (\code{is\_msx2\_family}) avec les mêmes
+    octets ; vérifiés dans openMSX sur C-BIOS MSX2+ et sur FS-A1GT, sprites
+    et combinaison OU, avec 0~pixel différent ; 1~test de plus, 302 au
+    total (ADR-045, sections~\ref{sec:mat-msx2plus}, \ref{sec:msx2-format},
+    \ref{sec:verify-msx} et~\ref{sec:verif-msx2plus}). Rupture de l'API
+    interne de \crate{sprite-verify} (\code{openmsx\_raw} et
+    \code{msx::msx2::test\_project} supprimées) ;
   \item Amiga OCS/ECS, Extra Half-Brite et HAM6 (24~novembre 2026) :
     nouvelle règle de palette \code{PaletteRule::HalfBrite} (demi-teintes
     imposées, diagnostic \code{palette.half-brite}), HAM6 en couleur directe
@@ -754,9 +768,10 @@ code :
     (\code{planned::ENTERPRISE} ; LPIXEL et ATTRIBUTE sont faits depuis le
     25~novembre 2026) ; modes bitmap~4 et~16 du TO9 (codes de
     \hex{\$E7DC} à établir) ; overscan du CPC et du CPC Plus ; SCREEN~10
-    et~11 (YJK + palette), modes bitmap SCREEN~5 à~8 sur le V9958 (MSX2+ et
-    turbo~R, aujourd'hui ouverts sur le seul MSX2) et sprites matériels du
-    MSX2+ et du turbo~R ; modes à motifs SCREEN~2 à~4 du MSX2
+    et~11 (YJK + palette) et modes bitmap SCREEN~5 à~8 sur le V9958 (MSX2+ et
+    turbo~R, aujourd'hui ouverts sur le seul MSX2 ; les sprites matériels
+    le sont sur les trois machines depuis le 26~novembre 2026, ADR-045) ;
+    modes à motifs SCREEN~2 à~4 du MSX2
     (\code{planned::MSX2}) ; ainsi que les modes \code{planned::} qui
     restaient au jalon~4 et que le jalon~5 n'a pas traités : 640×256 en
     256~couleurs de l'AGA (8~plans en haute résolution, \code{FMODE}
@@ -791,8 +806,9 @@ code :
     l'a écartée pour l'instant), programme QL qui rende la main au BASIC ;
     programmes Apple IIGS et //e qui rendent la main au moniteur ;
     réexamen de l'octet voisin dans \code{repair\_hgr}.
-  \item[Vérification] sprites matériels et SCREEN~10/11 du turbo~R sur
-    le FS-A1GT d'openMSX une fois exposés, et cartouche YJK sur un turbo~R
+  \item[Vérification] SCREEN~10/11 du MSX2+ et du turbo~R dans openMSX
+    une fois exposés (les sprites matériels le sont, vérifiés sur C-BIOS
+    MSX2+ et FS-A1GT), cartouches YJK et de sprites sur un turbo~R
     réel (le ralentissement des accès du R800 au VDP par le S1990 n'est
     éprouvé qu'en émulation) ; TO7 d'origine (envoi d'une touche à wine dans Xephyr, ou autre
     émulateur), STE en moyenne résolution, TI-99/4A dans un émulateur dédié,

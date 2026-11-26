@@ -57,7 +57,7 @@ Concrètement, l'éditeur :
   \item \textbf{Les vingt-deux familles de machines du cahier d'inception
     sont éditables}, ainsi que trois machines ajoutées à la demande de
     l'utilisateur (Sinclair QL, Apple~//e, Apple IIGS), soit
-    29 profils de machine et \textbf{85 modes}, tous au statut
+    29 profils de machine et \textbf{90 modes}, tous au statut
     \enquote{export natif testé} : PC moderne (4 modes), ZX Spectrum
     (1 mode), Commodore~64 (2 modes de sprites matériels), Amstrad CPC
     (modes 0, 1 et 2), MSX1 et TI-99/4A (sprites matériels), MSX2 (sprites
@@ -85,7 +85,9 @@ Concrètement, l'éditeur :
         (section~\ref{sec:archimedes}) ;
       \item \textbf{MSX2+} et \textbf{MSX turbo~R} : SCREEN~12 en YJK
         (19\,268 couleurs, chrominance commune par groupe de 4 pixels),
-        routine Z80 et cartouche d'exemple (section~\ref{sec:msx2plus}) ;
+        routine Z80 et cartouche d'exemple, puis (26 novembre 2026) les
+        sprites matériels en mode~2 du MSX2, mêmes outils et mêmes exports
+        que sur MSX2 (section~\ref{sec:msx2plus}) ;
       \item \textbf{Amiga en bitplans} : 320×256 en 32 ou 16 couleurs,
         640×256 en 16 couleurs, Extra Half-Brite (64 couleurs dont
         32 demi-teintes) et Hold-And-Modify HAM6 (4096 couleurs, une
@@ -142,12 +144,13 @@ Concrètement, l'éditeur :
         masqués placés à l'octet (2 points) près, routine 65816 pour cc65
         et programme d'exemple (section~\ref{sec:apple2gs}).
     \end{itemize}
-  \item Les scènes MSX2 simulent la \textbf{combinaison OU} des couleurs de
-    deux sprites superposés (bit CC du V9938, section~\ref{sec:scene-ou}).
+  \item Les scènes MSX2, MSX2+ et turbo~R simulent la \textbf{combinaison
+    OU} des couleurs de deux sprites superposés (bit CC du V9938,
+    section~\ref{sec:scene-ou}).
   \item Des modes supplémentaires de machines éditables (VGA 12h et
     mode~X, sprites logiciels du C64, overscan du CPC et du CPC Plus,
     SCREEN~2 du MSX1, SCREEN~2 à~4 du MSX2,
-    SCREEN~10 et~11 et sprites matériels du MSX2+ et
+    SCREEN~10 et~11 du MSX2+ et
     du turbo~R, écrans entrelacés de l'Amiga,
     sprites AGA haute résolution, autres modes de l'Archimedes, haute
     résolution et blitter de l'Atari, autres résolutions du Falcon, ULA
@@ -184,7 +187,8 @@ Concrètement, l'éditeur :
     émulé lui-même ; ses sprites, comme ceux du TO7 en 8 couleurs, sont donc
     seulement \textbf{validés par tests (vecteurs)}, comme \id{pc-raw},
     \id{zx-scr} et les générateurs de code. Le turbo~R partage les exports
-    du MSX2+ ; ses ROM système, qu'openMSX ne fournit pas, ont été fournies
+    du MSX2+, et tous deux ceux des sprites du MSX2 ; les ROM système du
+    turbo~R, qu'openMSX ne fournit pas, ont été fournies
     par l'utilisateur.
     \textbf{Aucun export n'a encore été vérifié sur matériel réel}
     (section~\ref{sec:verif-emulateur}).

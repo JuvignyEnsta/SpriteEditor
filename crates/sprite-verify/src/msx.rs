@@ -177,7 +177,7 @@ mod tests {
 /// Vérification MSX2 (V9938, sprites mode 2) : `msx2-sprites` dans msxec
 /// (`-m1`) et openMSX (C-BIOS MSX2), cartouche en Graphic 4 (SCREEN 5, 192 lignes).
 pub mod msx2 {
-    use crate::msxemu::{MsxEmu, capture};
+    use crate::msxemu::{MsxEmu, Shot, capture, capture_openmsx};
     use crate::{Outcome, work_dir};
     use sprite_core::{HwColor, Ink, Project, Rgba8, Size, Sprite, SpriteRef, Transparency};
     use sprite_formats::asm::msx2_example_rom;
@@ -185,16 +185,53 @@ pub mod msx2 {
     use sprite_formats::native::msx2::decode;
     use sprite_hardware::model::{PhysicalPalette, default_palette};
     use sprite_hardware::{ColorContext, find_mode};
+    use std::path::Path;
     use std::process::Command;
 
     const BACKDROP: u8 = 4;
 
-    /// Projet de test : deux sprites 16×16, une couleur différente par ligne.
-    pub fn test_project() -> Result<Project, String> {
-        let (_, mode) = find_mode("msx2", "hw-sprite-m2").ok_or("profil absent")?;
+    /// Exécute la cartouche `rom` de `dir` sur `machine` (`msx2` : msxec et
+    /// openMSX C-BIOS MSX2 ; `msx2plus` : openMSX C-BIOS MSX2+ ;
+    /// `msx-turbo-r` : openMSX Panasonic FS-A1GT ou FS-A1ST, ROM système
+    /// requises) et renvoie les captures. `tag` distingue les fichiers.
+    fn shots(dir: &Path, rom: &str, machine: &str, tag: &str) -> Result<Vec<Shot>, String> {
+        match machine {
+            "msx2" => MsxEmu::available()
+                .into_iter()
+                .map(|emu| capture(emu, dir, rom, true))
+                .collect(),
+            "msx2plus" => Ok(vec![capture_openmsx(
+                dir,
+                rom,
+                "C-BIOS_MSX2+",
+                &format!("openmsx-{tag}"),
+                6,
+                None,
+            )?]),
+            "msx-turbo-r" => {
+                let (m, roms) = crate::msx2plus::turbo_r_machine()?;
+                // Logo et initialisation du BIOS turbo R plus longs.
+                Ok(vec![capture_openmsx(
+                    dir,
+                    rom,
+                    &m,
+                    &format!("openmsx-{tag}"),
+                    15,
+                    Some(&roms),
+                )?])
+            }
+            other => Err(format!("machine MSX inattendue : {other}")),
+        }
+    }
+
+    /// Projet de test pour `machine` (`msx2`, `msx2plus` ou `msx-turbo-r`,
+    /// même mode `hw-sprite-m2`) : deux sprites 16×16, une couleur
+    /// différente par ligne.
+    pub fn test_project_for(machine: &str) -> Result<Project, String> {
+        let (_, mode) = find_mode(machine, "hw-sprite-m2").ok_or("profil absent")?;
         let mut p = Project::new(
             "verif-msx2",
-            "msx2",
+            machine,
             "hw-sprite-m2",
             default_palette(mode),
             Size::new(16, 16),
@@ -225,12 +262,21 @@ pub mod msx2 {
 
     /// Exécute la vérification MSX2.
     pub fn run() -> Result<Outcome, String> {
+        run_machine("msx2", "msx2")
+    }
+
+    /// Vérification des sprites matériels sur `machine` (voir [`shots`]),
+    /// fichiers dans `target/verify/<name>`.
+    ///
+    /// # Erreurs
+    /// Outils ou ROM système manquants, échec de l'émulateur.
+    pub fn run_machine(machine: &str, name: &'static str) -> Result<Outcome, String> {
         if !crate::has("sjasmplus") {
             return Err("outil manquant : sjasmplus".into());
         }
-        let dir = work_dir("msx2")?;
-        let project = test_project()?;
-        let (_, mode) = find_mode("msx2", "hw-sprite-m2").ok_or("profil absent")?;
+        let dir = work_dir(name)?;
+        let project = test_project_for(machine)?;
+        let (_, mode) = find_mode(machine, "hw-sprite-m2").ok_or("profil absent")?;
         let files = run_export(&project, "msx2-sprites", &ExportScope::Project)
             .map_err(|e| e.to_string())?;
         let get = |ext: &str| {
@@ -337,8 +383,7 @@ pub mod msx2 {
             format!("contrôle dessin ↔ données exportées : {drawing} écart(s)"),
         ];
         let mut ok = drawing == 0;
-        for emu in MsxEmu::available() {
-            let shot = capture(emu, &dir, "verif.rom", true)?;
+        for shot in shots(&dir, "verif.rom", machine, name)? {
             let mut mismatches = 0;
             let mut first = None;
             for y in 0..192u32 {
@@ -361,23 +406,28 @@ pub mod msx2 {
             }
         }
         details.push(format!("fichiers : {}", dir.display()));
-        Ok(Outcome {
-            name: "msx2",
-            ok,
-            details,
-        })
+        Ok(Outcome { name, ok, details })
     }
 
     /// Combinaison OU (bit CC) : le rendu de scène de l'éditeur doit
     /// coïncider avec l'écran émulé.
     pub fn run_or() -> Result<Outcome, String> {
+        run_or_machine("msx2", "msx2-or")
+    }
+
+    /// Combinaison OU sur `machine` (voir [`shots`]), fichiers dans
+    /// `target/verify/<name>`.
+    ///
+    /// # Erreurs
+    /// Outils ou ROM système manquants, échec de l'émulateur.
+    pub fn run_or_machine(machine: &str, name: &'static str) -> Result<Outcome, String> {
         use sprite_core::{Placement, Point, Scene};
         use sprite_render::{Background, render_scene};
-        let dir = work_dir("msx2-or")?;
-        let (_, mode) = find_mode("msx2", "hw-sprite-m2").ok_or("profil absent")?;
+        let dir = work_dir(name)?;
+        let (_, mode) = find_mode(machine, "hw-sprite-m2").ok_or("profil absent")?;
         let mut p = Project::new(
             "verif-msx2-or",
-            "msx2",
+            machine,
             "hw-sprite-m2",
             default_palette(mode),
             Size::new(16, 16),
@@ -498,8 +548,8 @@ pub mod msx2 {
             "combinaison OU (bit CC) : sprite 1 combiné avec le sprite 0 (5 OU 10 = 15)".to_owned(),
         ];
         let mut ok = true;
-        for emu in MsxEmu::available() {
-            let shot = capture(emu, &dir, "verif.rom", true)?;
+        for shot in shots(&dir, "verif.rom", machine, name)? {
+            let emu = shot.emu;
             let (mut mismatches, mut divergent) = (0, 0);
             let mut first = None;
             for y in 0..192u32 {
@@ -536,19 +586,20 @@ pub mod msx2 {
             }
         }
         details.push(format!("fichiers : {}", dir.display()));
-        Ok(Outcome {
-            name: "msx2-or",
-            ok,
-            details,
-        })
+        Ok(Outcome { name, ok, details })
     }
 
     #[cfg(test)]
     mod tests {
         #[test]
         fn test_project_is_compliant() {
-            let p = super::test_project().unwrap();
-            assert!(!sprite_hardware::validate::validate_project(&p).has_errors());
+            for m in ["msx2", "msx2plus", "msx-turbo-r"] {
+                let p = super::test_project_for(m).unwrap();
+                assert!(
+                    !sprite_hardware::validate::validate_project(&p).has_errors(),
+                    "{m}"
+                );
+            }
         }
     }
 }

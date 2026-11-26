@@ -115,40 +115,44 @@ const fn bitmap_mode(
     }
 }
 
+/// Sprites matériels en mode 2 du V9938, identiques sur le V9958 du MSX2+
+/// et du MSX turbo R : ces profils réutilisent cette constante.
+pub const HW_SPRITE_M2: ModeProfile = ModeProfile {
+    id: "hw-sprite-m2",
+    name: "Sprite matériel mode 2 (une couleur par ligne)",
+    kind: SpriteKind::Hardware,
+    screen: Some(Size::new(256, 212)),
+    pixel_aspect: PixelAspect::SQUARE,
+    color: ColorModel::Indexed {
+        physical: PhysicalPalette::Rgb {
+            r_bits: 3,
+            g_bits: 3,
+            b_bits: 3,
+        },
+        max_entries: 16,
+        rule: PaletteRule::Free,
+    },
+    transparency: Transparency::Index(0),
+    size_rule: SizeRule::OneOf(SIZES),
+    default_size: Size::new(16, 16),
+    grid: Size::new(16, 1),
+    constraints: &[Constraint::ColorsPerSpriteLine { max: 1 }],
+    limits: Some(HardwareLimits {
+        max_sprites: 32,
+        max_per_line: Some(8),
+        uniform_size: true,
+        or_combine: true,
+        notes: "Taille et agrandissement communs. Combinaison OU (CC) non gérée.",
+    }),
+    default_palette: DEFAULT_PALETTE,
+    support: SupportLevel::NativeExport,
+    notes: "Index 0 = transparent ; chaque ligne du sprite n'utilise qu'une entrée de palette (1–15).",
+    references: &["v9938"],
+};
+
 /// Modes du MSX2 : sprites matériels, puis modes bitmap logiciels.
 pub const MODES: &[ModeProfile] = &[
-    ModeProfile {
-        id: "hw-sprite-m2",
-        name: "Sprite matériel mode 2 (une couleur par ligne)",
-        kind: SpriteKind::Hardware,
-        screen: Some(Size::new(256, 212)),
-        pixel_aspect: PixelAspect::SQUARE,
-        color: ColorModel::Indexed {
-            physical: PhysicalPalette::Rgb {
-                r_bits: 3,
-                g_bits: 3,
-                b_bits: 3,
-            },
-            max_entries: 16,
-            rule: PaletteRule::Free,
-        },
-        transparency: Transparency::Index(0),
-        size_rule: SizeRule::OneOf(SIZES),
-        default_size: Size::new(16, 16),
-        grid: Size::new(16, 1),
-        constraints: &[Constraint::ColorsPerSpriteLine { max: 1 }],
-        limits: Some(HardwareLimits {
-            max_sprites: 32,
-            max_per_line: Some(8),
-            uniform_size: true,
-            or_combine: true,
-            notes: "Taille et agrandissement communs. Combinaison OU (CC) non gérée.",
-        }),
-        default_palette: DEFAULT_PALETTE,
-        support: SupportLevel::NativeExport,
-        notes: "Index 0 = transparent ; chaque ligne du sprite n'utilise qu'une entrée de palette (1–15).",
-        references: &["v9938"],
-    },
+    HW_SPRITE_M2,
     bitmap_mode(
         "sw-screen5",
         "Logiciel, SCREEN 5 (256×212, 16 couleurs parmi 512)",

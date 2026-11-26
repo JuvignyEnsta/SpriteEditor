@@ -41,8 +41,10 @@ commune : couleurs exprimables en YJK, masque par groupe entier. Position par
 groupes de 4 pixels.} ; à côté de la taille : \enquote{largeur multiple de 4,
 max 256×212}. Gardez la taille proposée, \textbf{16×16}, nommez le projet
 \enquote{gemme} et cliquez sur \ui{Créer}. Pour un MSX turbo~R, choisissez la
-machine \ui{MSX turbo R} : le mode et les règles sont identiques, seul le
-statut des exports change.
+machine \ui{MSX turbo R} : le mode, les règles, les exports et leur
+statut sont identiques. Le second mode de ces deux machines,
+\ui{Sprite matériel mode 2 (une couleur par ligne)}, est celui du MSX2 ; il
+fait l'objet du tutoriel de la section~\ref{sec:tuto-msx2-sprites}.
 
 La grille bleue du canevas a un pas de \textbf{4×1} : chaque case est un
 groupe YJK. Un pixel du SCREEN~12 n'est pas un index de palette : la VRAM
@@ -511,7 +513,7 @@ chargez les frames depuis un fichier.
     du premier sprite ; pour les autres, utilisez \id{msx2plus-yjk} et
     \id{vga-linear}, ou exportez un sprite seul (\ui{Uniquement le sprite
     courant}).
-  \item Restent \enquote{prévus} : SCREEN~10/11 et les sprites matériels du
-    V9958 ; VGA 12h et mode~X (\fichier{docs/hardware/verification.md}
+  \item Restent \enquote{prévus} : SCREEN~10 et~11 du MSX2+ et du
+    turbo~R, ainsi que le VGA 12h et le mode~X (\fichier{docs/hardware/verification.md}
     \cite{verification}).
 \end{itemize}
