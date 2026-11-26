@@ -446,6 +446,11 @@ pub enum Constraint {
     /// après un pixel transparent doivent être des couleurs de base : leur
     /// voisin de gauche est le décor, inconnu.
     HoldAndModify(crate::ham::HamMode),
+    /// Haute résolution de l'Apple II (voir `profiles::apple2`) : les points
+    /// colorés dont le point allumé tombe dans un même octet de 7 points de
+    /// l'écran appartiennent au même groupe (violet/vert si bit 7 = 0,
+    /// bleu/orange si bit 7 = 1) ; noir et blanc vont avec les deux.
+    AppleHgrGroups,
 }
 
 /// Limites de sprites matériels (contexte de scène).
@@ -533,7 +538,9 @@ impl ModeProfile {
             }
             Constraint::YjkGroups => Some(Size::new(4, 1)),
             Constraint::UniformBlockMask { block } => Some(*block),
-            Constraint::ColorsPerSpriteLine { .. } | Constraint::HoldAndModify(_) => None,
+            Constraint::ColorsPerSpriteLine { .. }
+            | Constraint::HoldAndModify(_)
+            | Constraint::AppleHgrGroups => None,
         })
     }
 
@@ -553,7 +560,9 @@ impl ModeProfile {
         self.constraints.iter().copied().find(|c| {
             !matches!(
                 c,
-                Constraint::ColorsPerSpriteLine { .. } | Constraint::HoldAndModify(_)
+                Constraint::ColorsPerSpriteLine { .. }
+                    | Constraint::HoldAndModify(_)
+                    | Constraint::AppleHgrGroups
             )
         })
     }

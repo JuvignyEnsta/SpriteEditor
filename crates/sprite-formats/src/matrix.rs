@@ -66,6 +66,9 @@ fn constraints(m: &ModeProfile) -> String {
                 )
             }
             Constraint::ColorsPerSpriteLine { max } => format!("{max} coul./ligne de sprite"),
+            Constraint::AppleHgrGroups => {
+                "un groupe de couleurs (violet/vert ou bleu/orange) par octet".to_owned()
+            }
             Constraint::HoldAndModify(ham) => format!(
                 "{} : {} registres de base, une composante changée par pixel",
                 ham.label(),

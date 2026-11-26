@@ -120,6 +120,10 @@ pub fn repair_frame(
             actions.push(repair_ham(&mut out, &issues, ctx, mode, ham));
             continue;
         }
+        if c == Constraint::AppleHgrGroups {
+            actions.push(repair_hgr(&mut out, &issues, ctx, mode));
+            continue;
+        }
         if let Constraint::UniformBlockMask { .. } = c {
             actions.push(repair_uniform_mask(&mut out, &issues, mode));
             continue;
@@ -153,6 +157,72 @@ pub fn repair_frame(
         changed,
         actions,
     })
+}
+
+/// Haute résolution Apple II : dans chaque octet signalé, le groupe le plus
+/// représenté est gardé ; les points de l'autre groupe dont le point allumé
+/// tombe dans cet octet prennent la couleur la plus proche parmi noir,
+/// blanc et les deux couleurs du groupe gardé.
+fn repair_hgr(
+    frame: &mut Frame,
+    issues: &[crate::validate::BlockIssue],
+    ctx: &ColorContext,
+    mode: &ModeProfile,
+) -> String {
+    use crate::profiles::apple2::{PALETTE, hgr_byte_of, hgr_group};
+    use crate::validate::BlockProblem;
+    let code_of = |v: u32| ctx.codes.get(v as usize).map_or(0, |c| c.0);
+    let index_of = |code: u32| ctx.codes.iter().position(|c| c.0 == code).map(|i| i as u32);
+    let rgb = |code: u32| {
+        PALETTE
+            .iter()
+            .find(|c| c.code == code)
+            .map_or(Rgba8::BLACK, |c| c.rgb)
+    };
+    let mut changed = 0;
+    for issue in issues {
+        let BlockProblem::HgrGroups { byte } = issue.problem else {
+            continue;
+        };
+        let y = issue.rect.y;
+        let width = frame.size().width;
+        let members: Vec<(u32, u32, bool)> = (0..width)
+            .filter_map(|x| {
+                let p = sprite_core::Point::new(x as i32, y);
+                let v = frame
+                    .is_opaque(p, mode.transparency)
+                    .then(|| frame.pixels.get(p))
+                    .flatten()?;
+                let (g, odd) = hgr_group(code_of(v))?;
+                (hgr_byte_of(x, odd) == byte).then_some((x, v, g))
+            })
+            .collect();
+        let ones = members.iter().filter(|m| m.2).count();
+        let keep = ones * 2 > members.len();
+        let allowed: Vec<u32> = [0u32, 5]
+            .into_iter()
+            .chain((1..=4).filter(|&c| hgr_group(c).is_some_and(|(g, _)| g == keep)))
+            .collect();
+        for &(x, v, g) in &members {
+            if g == keep {
+                continue;
+            }
+            let target = rgb(code_of(v));
+            let best = allowed
+                .iter()
+                .copied()
+                .min_by_key(|&c| rgb(c).distance2(target))
+                .unwrap_or(0);
+            if let Some(i) = index_of(best) {
+                frame.pixels.set(sprite_core::Point::new(x as i32, y), i);
+                changed += 1;
+            }
+        }
+    }
+    format!(
+        "{} octet(s) ramenés à un seul groupe de couleurs ({changed} point(s) recolorés)",
+        issues.len()
+    )
 }
 
 /// Approxime en Hold-And-Modify les lignes signalées : chaque ligne fautive
@@ -332,7 +402,9 @@ fn choose_kept(c: Constraint, ctx: &ColorContext, usage: &[(Px, usize)]) -> Vec<
         Constraint::YjkGroups => 4,
         // Traitées à part (repair_uniform_mask, repair_ham) : aucune
         // couleur à retirer.
-        Constraint::UniformBlockMask { .. } | Constraint::HoldAndModify(_) => usize::MAX,
+        Constraint::UniformBlockMask { .. }
+        | Constraint::HoldAndModify(_)
+        | Constraint::AppleHgrGroups => usize::MAX,
     };
     let mut candidates: Vec<(HwColor, usize, Px)> = by_code
         .into_iter()

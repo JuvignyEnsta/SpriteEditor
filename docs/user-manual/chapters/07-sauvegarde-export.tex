@@ -187,7 +187,8 @@ contiennent des données et leur description ; seuls les exports
 \id{cpcplus-cpr}, \id{msx1-rom}, \id{msx2-rom}, \id{msx2plus-rom},
 \id{msx2-bitmap-asm}, \id{ep-asm}, \id{next-nex} : Z80 ;
 \id{dai-asm} : 8080 ; \id{atari-asm}, \id{falcon-asm}, \id{amiga-asm} :
-68000 ; \id{ql-asm} : 68008 ; \id{thomson-asm} : 6809 ; \id{oric-asm} : 6502 ; \id{vga-asm} :
+68000 ; \id{ql-asm} : 68008 ; \id{thomson-asm} : 6809 ; \id{oric-asm},
+\id{a2-asm} : 6502 ; \id{gs-asm} : 65816 ; \id{vga-asm} :
 8086 ; \id{archimedes-asm} : ARM2 ; routines et
 programmes d'exemple, sections~\ref{sec:zx-asm} et~\ref{sec:exemples})
 et les générateurs de code (section~\ref{sec:codegen}) produisent du code
@@ -275,7 +276,8 @@ aux sections~\ref{sec:zx-asm} et~\ref{sec:exemples}. Les formats des
 machines ajoutées au jalon~5 (PC VGA, Atari Falcon, Acorn Archimedes,
 MSX2+ et turbo~R, modes logiciels de l'Amiga, SAM Coupé MODE~1 à~3, modes
 logiciels du CPC Plus, modes bitmap du MSX2, Enterprise 64/128, DAI,
-Thomson TO9), ainsi que ceux du Sinclair QL, ajouté hors cahier, sont
+Thomson TO9), ainsi que ceux du Sinclair QL, de l'Apple~//e et de
+l'Apple IIGS, ajoutés hors cahier, sont
 résumés dans le tableau et détaillés, routine comprise, aux
 sections~\ref{sec:sauv-vga} à~\ref{sec:sauv-to9}.
 
@@ -385,6 +387,25 @@ sections~\ref{sec:sauv-vga} à~\ref{sec:sauv-to9}.
     palette : les couleurs du QL sont fixes. Adresse d'un mot et valeur de
     \texttt{MC\_STAT} rappelées par le manifeste
     (section~\ref{sec:sauv-ql}). \\
+  \id{a2-hgr} & Apple~//e, haute résolution &
+    un fichier \fichier{<nom>\_<sprite>.a2h} par sprite, toutes ses frames,
+    toujours masqué : par ligne, les $n$ octets de \textbf{masque} (bit à 1
+    = écran conservé) puis les $n$ octets de \textbf{données} ($n = 2L/7$
+    pour une largeur de $L$ points logiques) ; point logique $x$ = points
+    de l'écran $2x$ et $2x+1$, bit~0 à gauche ; bit~7 à~1 pour le groupe
+    bleu/orange, à~0 pour violet/vert, conservé de l'écran (bit~7 du
+    masque à~1) dans un octet noir et blanc (figure~\ref{fig:a2-hgr}).
+    Aucune palette : les couleurs sont fixes. Adresse des lignes rappelée
+    par le manifeste (section~\ref{sec:sauv-a2}). \\
+  \id{gs-shr} & Apple IIGS, super haute résolution 320 &
+    un fichier \fichier{<nom>\_<sprite>.gss} par sprite, toutes ses
+    frames, toujours masqué : par ligne, pour chaque octet (2 points,
+    quartet fort = gauche), un octet de \textbf{masque} (quartet
+    \texttt{F} = point transparent) puis un octet de \textbf{données}
+    (figure~\ref{fig:iigs-shr}) ; \fichier{<nom>.pal} : 16 mots
+    \texttt{\$0RGB} petit-boutistes (palette du premier sprite), à copier
+    en \texttt{\$E1:9E00} (palette~0) ; adresse de l'image, NEWVIDEO et SCB
+    rappelés par le manifeste (section~\ref{sec:sauv-iigs}). \\
   \id{cpcplus-asic} & CPC Plus (3 modes de sprites) &
     \fichier{<nom>.asp} : 256 octets par frame, un pixel par octet (quartet
     bas), 16 octets par ligne, à copier en \texttt{\&4000 + \&100·n} ;
@@ -516,7 +537,8 @@ sections~\ref{sec:sauv-vga} à~\ref{sec:sauv-to9}.
     (\id{oric-asm}), du PC VGA (\id{vga-asm}), de l'Archimedes
     (\id{archimedes-asm}), du MSX2 en SCREEN~5 à~8 (\id{msx2-bitmap-asm}),
     de l'Enterprise (\id{ep-asm}), du DAI (\id{dai-asm}), du Sinclair QL
-    (\id{ql-asm}),
+    (\id{ql-asm}), de l'Apple~//e (\id{a2-asm}), de l'Apple IIGS
+    (\id{gs-asm}),
     du MSX2+ et du turbo~R (\id{msx2plus-rom}) et des
     modes logiciels de l'Amiga (\id{amiga-asm}). Pour les sprites matériels, les cartouches et
     programmes d'exemple (\id{msx1-rom}, \id{msx2-rom}, \id{cpcplus-cpr},
@@ -533,7 +555,8 @@ sections~\ref{sec:sauv-vga} à~\ref{sec:sauv-to9}.
   \item Les fichiers \fichier{.zxs}, \fichier{.cpcs}, \fichier{.sam1} à
     \fichier{.sam4}, \fichier{.stp}, \fichier{.fp8}, \fichier{.ftc},
     \fichier{.thm}, \fichier{.ohr}, \fichier{.vgs}, \fichier{.arc},
-    \fichier{.yjk}, \fichier{.m2b}, \fichier{.eps}, \fichier{.dai}, \fichier{.qls}, \fichier{.bob}, \fichier{.spr}, \fichier{.pat},
+    \fichier{.yjk}, \fichier{.m2b}, \fichier{.eps}, \fichier{.dai}, \fichier{.qls},
+    \fichier{.a2h}, \fichier{.gss}, \fichier{.bob}, \fichier{.spr}, \fichier{.pat},
     \fichier{.col}, \fichier{.asp}, \fichier{.clut}, \fichier{.nxp},
     \fichier{.pal} sont des données brutes documentées par le manifeste ;
     ils ne sont pas enveloppés dans un format de cassette ou de disquette.
@@ -551,7 +574,10 @@ sections~\ref{sec:sauv-vga} à~\ref{sec:sauv-to9}.
     dont le chargement sur la machine réelle n'est pas fourni,
     section~\ref{sec:sauv-dai} ; code relogeable \fichier{exemple\_bin} du
     Sinclair QL avec vasm 68000, chargé par \texttt{LBYTES} depuis le
-    BASIC, section~\ref{sec:sauv-ql}).
+    BASIC, section~\ref{sec:sauv-ql} ; binaire brut de l'Apple~//e pour
+    \texttt{\$6000} avec vasm 6502 et de l'Apple IIGS pour
+    \texttt{\$00:2000} avec cc65, dont le chargement sur la machine réelle
+    n'est pas fourni, sections~\ref{sec:sauv-a2} et~\ref{sec:sauv-iigs}).
   \item Les scènes ne sont pas exportées (seule la liste des plans combinés
     par OU figure dans le manifeste MSX2).
 \end{itemize}
@@ -667,6 +693,9 @@ L'assembleur dépend du processeur :
   68008 (QL) & \id{ql-asm} & \texttt{vasmm68k\_mot -m68008 -Fbin -o exemple\_bin exemple.s} \\
   6809 & \id{thomson-asm} & \texttt{vasm6809\_oldstyle -Fbin -o exemple.rom exemple.s} \\
   6502 & \id{oric-asm} & \texttt{vasm6502\_oldstyle -Fbin -o exemple.tap exemple.s} \\
+  6502 (Apple~//e) & \id{a2-asm} & \texttt{vasm6502\_oldstyle -Fbin -o exemple.bin exemple.s} \\
+  65816 (IIGS) & \id{gs-asm} & \texttt{ca65 exemple.s \&\&}\newline
+    \texttt{ld65 -C exemple.cfg -o exemple.bin exemple.o} \\
   8086 (mode réel) & \id{vga-asm} & \texttt{vasmx86\_std -Fbin -o exemple.com exemple.s} \\
   ARM2 & \id{archimedes-asm} & \texttt{vasmarm\_std -m2 -Fbin -o exemple exemple.s} \\
   \bottomrule
@@ -675,15 +704,19 @@ L'assembleur dépend du processeur :
 sjasmplus \cite{sjasmplus} a été utilisé dans sa version 1.21, vasm
 \cite{vasm} dans sa version 1.9a (module 68000 \enquote{motorola}, modules
 6809 et 6502 \enquote{oldstyle}, modules x86 et ARM \enquote{std} ; la
-syntaxe du module x86 est celle d'AT\&T). Ce programme est généré par le même code que celui
+syntaxe du module x86 est celle d'AT\&T), cc65 \cite{cc65} dans le
+paquet Ubuntu 2.19-1 (assembleur \texttt{ca65} et éditeur de liens
+\texttt{ld65}, qui s'annoncent \enquote{V2.18 - Ubuntu 2.19-1} ; vasm ne
+gère pas le 65816). Ce programme est généré par le même code que celui
 qu'exécute l'outil \id{sprite-verify} : ce que l'utilisateur obtient est
 exactement ce qui a été vérifié dans l'émulateur. Tous ces exporteurs ont
 le statut \enquote{validé par émulateur}, sauf \id{thomson-asm} pour le
 TO7 d'origine (8 couleurs), \enquote{validé par tests (vecteurs)}, et
 \id{msx2plus-rom} pour le MSX turbo~R, \enquote{expérimental}. Pour ce
-manuel, tous les programmes d'exemple des machines du jalon~5 et du
-Sinclair QL ont été réellement produits par \lstinline{sprite-cli export}
-et assemblés sans erreur avec les commandes du tableau.
+manuel, tous les programmes d'exemple des machines du jalon~5, du
+Sinclair QL, de l'Apple~//e et de l'Apple IIGS ont été réellement produits
+par \lstinline{sprite-cli export} et assemblés sans erreur avec les
+commandes du tableau.
 
 \begin{longtable}{@{}p{2.3cm}p{4.6cm}p{8.4cm}@{}}
   \caption{Exporteurs avec routine ou programme d'exemple}\label{tab:exemples}\\
@@ -782,6 +815,31 @@ et assemblés sans erreur avec les commandes du tableau.
     rend pas la main au BASIC (section~\ref{sec:sauv-ql},
     chapitre~\ref{chap:tuto-ql}). Vérifié dans sQLux 1.1.2 (ROM Minerva
     1.98), MODE~4 et MODE~8. \\
+  \id{a2-asm} (Apple~//e, haute résolution) &
+    \fichier{a2\_draw.s} (routine et table des lignes),
+    \fichier{<nom>\_<sprite>.a2h} par sprite (toutes les frames),
+    \fichier{exemple.s} → \fichier{exemple.bin} (binaire brut chargé et
+    lancé en \texttt{\$6000} : \texttt{6000G} ou \texttt{CALL 24576}) &
+    masque les interruptions, remplit la page~1 de la haute résolution de
+    noir, coupe 80STORE, 80 colonnes et la double haute résolution, passe
+    en graphique haute résolution plein écran, affiche la première frame du
+    premier sprite en ligne~80, octet~10 ; boucle sans fin. Pas de
+    programme si la frame dépasse 23\,000 octets ; chargement sur la
+    machine réelle non fourni (section~\ref{sec:sauv-a2}). Vérifié dans
+    MAME 0.264 (\texttt{apple2e}). \\
+  \id{gs-asm} (Apple IIGS, super haute résolution 320) &
+    \fichier{gs\_draw.s}, \fichier{<nom>\_<sprite>.gss} par sprite (toutes
+    les frames), \fichier{<nom>.pal}, \fichier{exemple.s} et
+    \fichier{exemple.cfg} → \fichier{exemple.bin} (binaire brut chargé et
+    lancé en \texttt{\$00:2000}) &
+    masque les interruptions, passe le 65816 en mode natif, écrit NEWVIDEO
+    (\texttt{\$C1}) \emph{avant} l'image, remplit l'image de l'index~0, met
+    les 200 SCB à~0, copie la palette~0, affiche la première frame du
+    premier sprite en ligne~90, octet~60 ; boucle sans fin. Pas de
+    programme si la frame dépasse 36\,000 octets ; chargement sur la
+    machine réelle non fourni (section~\ref{sec:sauv-iigs}). Vérifié dans
+    MAME 0.264 (\texttt{apple2gs}, ROM~03, et \texttt{apple2gsr1},
+    ROM~01). \\
   \id{atari-asm} (Atari ST, STE) & \fichier{st\_draw.s}, \fichier{<nom>.stp}
     (première frame du premier sprite), \fichier{<nom>.pal},
     \fichier{exemple.s} → \fichier{exemple.prg} (programme GEMDOS) &
@@ -869,7 +927,7 @@ correspondant (\id{cpc-linear} masqué, \id{sam-linear} masqué,
 \id{vga-linear}, \id{archimedes-sprite}, \id{msx2plus-yjk},
 \id{amiga-planar}, \id{next-sprites}, \id{cpcplus-asic},
 \id{msx1-patterns}, \id{msx2-sprites}, \id{msx2-bitmap}, \id{ep-linear},
-\id{dai-linear}, \id{ql-linear}) ; le manifeste
+\id{dai-linear}, \id{ql-linear}, \id{a2-hgr}, \id{gs-shr}) ; le manifeste
 rappelle les registres à charger et la position choisie, par exemple pour
 \id{cpc-asm} :
 \begin{lstlisting}
@@ -2770,6 +2828,387 @@ interruptions. La routine ne restaure pas le décor : pour animer,
 sauvegardez les mots recouverts avant l'affichage ou redessinez le fond.
 \end{astuce}
 
+\subsection{Apple~//e, haute résolution (\id{a2-hgr}, \id{a2-asm})}
+\label{sec:sauv-a2}
+
+Le mode \id{sw-hgr} de l'Apple~//e (\id{apple2e},
+section~\ref{sec:apple2e}) a deux exporteurs, tous deux \enquote{validés
+par émulateur} : MAME 0.264 \cite{apple2-mame}, pilote \texttt{apple2e},
+0 colonne différente (26 novembre 2026,
+section~\ref{sec:verif-emulateur}). Ils supposent l'écran décrit à la
+section~\ref{sec:a2-hgr} : page~1 de la haute résolution en
+\texttt{\$2000}--\texttt{\$3FFF}, 192 lignes entrelacées de 40 octets de
+7 points \cite{a2e-techref}.
+
+\paragraph{\ui{Apple //e : sprite logiciel masqué en haute résolution (6
+couleurs)} (\id{a2-hgr}).} Un fichier \fichier{<nom>\_<sprite>.a2h} par
+sprite, toutes ses frames à la suite, \textbf{toujours masqué}. Pour un
+sprite de $L$ points logiques ($L$ multiple de 7), une ligne couvre
+$n = 2L/7$ octets de l'écran ; par frame, ligne par ligne de haut en bas, le
+fichier contient les $n$ octets de \textbf{masque}, puis les $n$ octets de
+\textbf{données} de la ligne (figure~\ref{fig:a2-hgr}) :
+\begin{itemize}
+  \item le point logique $x$ couvre les points de l'écran $2x$ et $2x+1$ ;
+    le point $d$ est le bit $d \bmod 7$ de l'octet $\lfloor d/7 \rfloor$,
+    bit~0 à gauche ;
+  \item \textbf{données} : noir = aucun point allumé, blanc = les deux,
+    violet ou bleu = le point pair, vert ou orange = le point impair ;
+    bit~7 à~1 si l'octet porte du bleu ou de l'orange, à~0 s'il porte du
+    violet ou du vert ; données d'un point transparent nulles ;
+  \item \textbf{masque} : bit à~1 = le point de l'écran est conservé ; le
+    bit~7 du masque vaut~1 quand l'octet ne porte que du noir ou du blanc
+    (le bit~7 de l'écran est alors gardé) ou n'a aucun point opaque
+    (masque \texttt{\$FF}).
+\end{itemize}
+Une frame occupe $2 \times n \times H$ octets. L'affichage consiste à
+faire, pour chaque octet, \texttt{écran = (écran AND masque) OR données},
+à une colonne d'octet \textbf{paire}. Il n'y a \textbf{pas de fichier de
+palette} : les couleurs sont fixes.
+
+\paragraph{Exemple réel.} La pomme convertie et réparée
+(section~\ref{sec:conv-apple}) :
+\begin{lstlisting}
+$ sprite-cli export pomme-a2r.rsprite --format a2-hgr --out a2h
+a2h/pomme_pomme.a2h (128 octets)
+a2h/pomme.manifest.txt (1549 octets)
+$ xxd -s 8 -l 8 a2h/pomme_pomme.a2h
+00000008: ffff 40ff 0000 2a00                      ..@...*.
+$ xxd -s 0x18 -l 8 a2h/pomme_pomme.a2h
+00000018: ffff 7cff 0000 8200                      ..|.....
+\end{lstlisting}
+Un sprite de 14 points logiques a 4 octets par ligne (8 octets par ligne
+dans le fichier, 128 par frame de 16 lignes). La ligne~1
+(\texttt{.......VVV....}, V = vert) donne les masques
+\texttt{FF FF 40 FF} et les données \texttt{00 00 2A 00} : les octets 0, 1
+et 3 sont transparents ; dans l'octet~2 (points de l'écran 14 à 20), les
+points logiques 7 à 9 allument leurs points impairs 15, 17 et 19 (bits 1,
+3 et 5 : \texttt{\$2A}, bit~7 à~0 pour le vert), et seul le point~20
+(point pair du point logique~10, transparent) est conservé (masque
+\texttt{\$40}). La ligne~3 (\texttt{.......O......}, O = orange, la queue
+restée orange) donne \texttt{FF FF 7C FF} et \texttt{00 00 82 00} : point
+impair 15 (bit~1) et bit~7 à~1 pour le groupe bleu/orange. Le manifeste
+(extrait réel) rappelle l'adresse des lignes :
+\begin{lstlisting}
+Écran : haute résolution page 1 ($2000–$3FFF), 40 octets par ligne, adresse de la ligne y = $2000 + (y mod 8) × $400 + ((y / 8) mod 8) × $80 + (y / 64) × 40 ; 7 points logiques = 2 octets ; colonne d'octet paire pour garder les couleurs.
+pomme_pomme.a2h : 14×16 points logiques, 4 octet(s) par ligne, par ligne 4 masques puis 4 données, 128 octets par frame
+  frame #0   pomme/défaut/0                   décalage      0 (0x0000), 128 octets
+\end{lstlisting}
+
+\paragraph{\ui{Apple //e : routine 6502 d'affichage masqué (vasm) +
+programme d'exemple} (\id{a2-asm}).} Fichiers : \fichier{a2\_draw.s}
+(routine et table des adresses de ligne), les fichiers \fichier{.a2h} de
+\id{a2-hgr}, identiques, et \fichier{exemple.s}. La routine est écrite
+pour \textbf{vasm} en syntaxe \enquote{oldstyle}
+(\texttt{vasm6502\_oldstyle}), comme celle de l'Oric :
+\begin{center}
+\begin{tabular}{@{}lp{11.5cm}@{}}
+  \toprule
+  Élément & Valeur \\
+  \midrule
+  Processeur, assembleur & MOS 6502 (Apple~//e ; le 65C02 de l'Apple~//e
+    améliorée l'exécute aussi) ; vasm 1.9a \cite{vasm}, module
+    \enquote{oldstyle} (\texttt{vasm6502\_oldstyle}) \\
+  \id{a2\_draw\_masked} & paramètres en \textbf{page zéro} :
+    \texttt{\$F0}/\texttt{\$F1} = adresse des données d'une frame
+    (\id{a2-hgr}), \texttt{\$F2} = ligne (0 à 191), \texttt{\$F3} =
+    colonne d'octet (0 à 39, \textbf{paire}), \texttt{\$F4} = largeur en
+    octets ($2L/7$), \texttt{\$F5} = hauteur en lignes \\
+  Effet & pour chaque ligne, adresse prise dans la table
+    \id{a2\_lo}/\id{a2\_hi} (192 entrées, ordre entrelacé de l'écran) ;
+    pour chaque octet : \texttt{écran = (écran AND masque) OR données} \\
+  Registres & \texttt{A}, \texttt{X}, \texttt{Y} et la page zéro
+    \texttt{\$F0}--\texttt{\$FB} détruits \\
+  Masque & octets de masque de la ligne avant ses octets de données,
+    bits à 1 = écran conservé \\
+  Position & à \textbf{deux octets} près horizontalement (7 points
+    logiques, 14 points de l'écran), à la ligne près verticalement ; aucun
+    découpage aux bords : le sprite doit tenir dans l'écran \\
+  \bottomrule
+\end{tabular}
+\end{center}
+Pourquoi une colonne paire ? Un octet décalé d'une colonne impaire
+commence sur un point de l'écran impair : le violet deviendrait vert,
+le bleu orange, et inversement (section~\ref{sec:a2-hgr}). La routine ne
+le vérifie pas. Pour un déplacement plus fin, préparez des copies décalées
+du sprite (autres sprites ou frames), en sachant qu'un décalage d'un
+nombre impair de points de l'écran change aussi les couleurs.
+
+\fichier{exemple.s} produit, avec
+\texttt{vasm6502\_oldstyle -Fbin -o exemple.bin exemple.s}, un
+\textbf{binaire brut} à charger en \texttt{\$6000} (au-dessus des deux
+pages de la haute résolution). Dans l'ordre, le programme :
+\begin{enumerate}
+  \item masque les interruptions (\texttt{SEI}) ;
+  \item remplit la page~1 (\texttt{\$2000}--\texttt{\$3FFF}) d'octets de
+    fond (\texttt{\$00} : noir) ;
+  \item coupe 80STORE (\texttt{\$C000}), l'affichage 80 colonnes
+    (\texttt{\$C00C}) et la double haute résolution (\texttt{\$C05F}),
+    puis passe en graphique (\texttt{\$C050}) plein écran
+    (\texttt{\$C052}), page~1 (\texttt{\$C054}), haute résolution
+    (\texttt{\$C057}) ;
+  \item affiche la \textbf{première frame du premier sprite} en ligne~80,
+    octet~10 (ramenés dans l'écran pour un grand sprite) par
+    \id{a2\_draw\_masked} ;
+  \item boucle indéfiniment ; pour sortir, réinitialisez la machine.
+\end{enumerate}
+Il se lance par \texttt{6000G} depuis le moniteur ou
+\texttt{CALL 24576} depuis le BASIC. Si la première frame dépasse
+23\,000 octets, aucun programme n'est produit (le manifeste l'indique).
+Extrait réel du manifeste de la pomme :
+\begin{lstlisting}
+a2_draw.s : routine a2_draw_masked et table des lignes.
+exemple.s → exemple.bin (binaire brut pour $6000) : première frame en ligne 80, octet 10 ; fond noir.
+\end{lstlisting}
+Assemblage réel (\fichier{exemple.bin} : 663 octets, commençant par
+\texttt{78}, l'instruction \texttt{SEI}) :
+\begin{lstlisting}
+$ vasm6502_oldstyle -Fbin -o exemple.bin exemple.s
+vasm 1.9a (c) in 2002-2022 Volker Barthelmann
+vasm 6502 cpu backend 0.10 (c) 2002,2006,2008-2012,2014-2021 Frank Wille
+vasm oldstyle syntax module 0.16a (c) 2002-2022 Frank Wille
+vasm binary output module 2.1 (c) 2002-2021 Volker Barthelmann and Frank Wille
+
+seg6000(acrwx1):	         663 bytes
+\end{lstlisting}
+Le programme est assemblé par le test
+\id{a2\_roundtrip\_and\_example\_assembles} du dépôt quand vasm est
+installé.
+
+\begin{attention}[Charger \fichier{exemple.bin} sur un vrai Apple~//e]
+La vérification a écrit \fichier{exemple.bin} directement dans la mémoire
+de l'émulateur, en \texttt{\$6000}, puis y a placé le compteur ordinal.
+L'éditeur ne produit \textbf{ni image de disquette ni fichier DOS~3.3 ou
+ProDOS} : sur une machine réelle, il faut transférer le binaire (par
+exemple sur une disquette, puis \texttt{BLOAD EXEMPLE.BIN,A\$6000}), ce
+qui \textbf{n'a pas été vérifié}. Aucun export n'a été essayé sur un
+Apple~//e réel.
+\end{attention}
+
+\begin{astuce}[Appeler la routine depuis votre programme]
+Le fragment suivant s'assemble sans erreur avec
+\texttt{vasm6502\_oldstyle -Fbin} dans le répertoire d'export de la pomme
+(4 octets × 16 lignes, 128 octets par frame) :
+\begin{lstlisting}
+        org $6000
+; ... haute résolution page 1 affichée, décor dessiné ...
+affiche:
+        lda #<pomme             ; frame 0 (128 octets par frame)
+        sta $F0
+        lda #>pomme
+        sta $F1
+        lda #100                ; ligne 100
+        sta $F2
+        lda #20                 ; colonne d'octet 20 (paire)
+        sta $F3
+        lda #4                  ; largeur : 4 octets (14 points logiques)
+        sta $F4
+        lda #16                 ; hauteur : 16 lignes
+        sta $F5
+        jsr a2_draw_masked
+        rts
+
+        include "a2_draw.s"
+pomme:
+        incbin "pomme_pomme.a2h"
+\end{lstlisting}
+La routine utilise la page zéro \texttt{\$F0}--\texttt{\$FB} : sous le
+BASIC Applesoft ou un DOS, vérifiez que ces adresses sont libres. Elle ne
+restaure pas le décor : pour animer, sauvegardez les octets recouverts
+avant l'affichage ou redessinez le fond.
+\end{astuce}
+
+\subsection{Apple IIGS, super haute résolution 320×200 (\id{gs-shr}, \id{gs-asm})}
+\label{sec:sauv-iigs}
+
+Le mode \id{sw-shr320} de l'Apple IIGS (\id{apple2gs},
+section~\ref{sec:apple2gs}) a deux exporteurs, tous deux \enquote{validés
+par émulateur} : MAME 0.264 \cite{apple2-mame}, pilotes \texttt{apple2gs}
+(ROM~03) et \texttt{apple2gsr1} (ROM~01), 0 point différent avec les deux
+ROM (26 novembre 2026, section~\ref{sec:verif-emulateur}). Ils supposent
+l'écran décrit à la section~\ref{sec:iigs-shr} : image en
+\texttt{\$E1:2000}, 160 octets par ligne, SCB à~0 (palette~0, mode 320) et
+NEWVIDEO à \texttt{\$C1} \cite{iigs-hwref}.
+
+\paragraph{\ui{Apple IIGS : sprite logiciel masqué en super haute
+résolution 320×200, palette} (\id{gs-shr}).} Un fichier
+\fichier{<nom>\_<sprite>.gss} par sprite, toutes ses frames à la suite,
+\textbf{toujours masqué}. Par frame, ligne par ligne de haut en bas, et
+pour chaque octet de la ligne (2 points, quartet de poids fort = point de
+gauche), \textbf{2 octets} : un octet de \textbf{masque} (quartet
+\texttt{F} = point transparent, \texttt{0} = point opaque) puis un octet
+de \textbf{données} (index du point, 0 pour un point transparent)
+(figure~\ref{fig:iigs-shr}). Une frame occupe $L \times H$ octets pour un
+sprite de $L \times H$ points ($L/2$ octets par ligne, deux octets
+chacun). Le point $(x, y)$ de l'écran est dans l'octet
+$\texttt{\$E1:2000} + 160\,y + \lfloor x/2 \rfloor$. Le fichier
+\fichier{<nom>.pal} contient la \textbf{palette du premier sprite} :
+16 mots \texttt{\$0RGB} petit-boutistes (octet bas $V \times 16 + B$,
+octet haut $R$ ; entrées absentes à~0), 32 octets à copier en
+\texttt{\$E1:9E00} (palette~0).
+
+\paragraph{Exemple réel.} La pomme convertie vers le IIGS
+(section~\ref{sec:conv-apple}), dont la palette a 4 entrées
+(\texttt{\$0B0} vert, \texttt{\$840} brun, \texttt{\$D00} rouge,
+\texttt{\$FFF} blanc) :
+\begin{lstlisting}
+$ sprite-cli export pomme-gs.rsprite --format gs-shr --out gsh
+gsh/pomme_pomme.gss (224 octets)
+gsh/pomme.pal (32 octets)
+gsh/pomme.manifest.txt (1500 octets)
+$ xxd -l 16 gsh/pomme.pal
+00000000: b000 4008 000d ff0f 0000 0000 0000 0000  ..@.............
+$ xxd -s 14 -l 14 gsh/pomme_pomme.gss
+0000000e: ff00 ff00 ff00 f001 0000 ff00 ff00       ..............
+\end{lstlisting}
+La palette commence par \texttt{B0 00} (\texttt{\$00B0}), \texttt{40 08}
+(\texttt{\$0840}), \texttt{00 0D}, \texttt{FF 0F}, puis 12 mots nuls. Un
+sprite de 14 points a 7 octets par ligne, 14 octets dans le fichier :
+la ligne~1 (\texttt{.......BVV....}, B = brun, V = vert : la queue reste
+brune, sans contrainte de groupe) donne trois octets transparents
+(\texttt{FF 00}), puis \texttt{F0 01} (point~6 transparent, point~7 brun,
+index~1), \texttt{00 00} (points 8 et 9 verts, index~0) et deux octets
+transparents. Le manifeste (extrait réel) :
+\begin{lstlisting}
+Écran : super haute résolution en $E1:2000, 160 octets par ligne, adresse = $E1:2000 + 160 × y + x / 2 ; NEWVIDEO ($C029) = $C1 à écrire avant l'image ; SCB ($E1:9D00) à 0 (palette 0, mode 320).
+pomme_pomme.gss : 14×16 points, 7 octet(s) par ligne, (masque, données) par octet, 224 octets par frame
+  frame #0   pomme/défaut/0                   décalage      0 (0x0000), 224 octets
+Palette (premier sprite) : pomme.pal, 16 mots $0RGB petit-boutistes à copier en $E1:9E00 (palette 0).
+\end{lstlisting}
+
+\paragraph{\ui{Apple IIGS : routine 65816 d'affichage masqué (ca65) +
+programme d'exemple} (\id{gs-asm}).} Fichiers : \fichier{gs\_draw.s}
+(routines), les fichiers \fichier{.gss} et \fichier{.pal} de
+\id{gs-shr}, identiques, \fichier{exemple.s} et \fichier{exemple.cfg}. Le
+IIGS a un processeur \textbf{65816} (WDC), compatible 6502 mais aux
+registres de 16~bits et aux adresses de 24~bits. vasm ne l'assemble pas :
+les routines sont écrites pour l'assembleur \textbf{ca65} de
+\textbf{cc65} \cite{cc65}, et le programme d'exemple est lié par
+\texttt{ld65} :
+\begin{center}
+\begin{tabular}{@{}lp{11.5cm}@{}}
+  \toprule
+  Élément & Valeur \\
+  \midrule
+  Processeur, assembleur & WDC 65816 en mode natif ; cc65 (\texttt{ca65}
+    avec \texttt{.p816}, \texttt{ld65}), paquet Ubuntu 2.19-1 \\
+  Variables & en \textbf{page directe} (le programme met \texttt{D = 0}) :
+    \texttt{GS\_ECRAN} (\texttt{\$F0}, 3 octets, adresse longue),
+    \texttt{GS\_LARGEUR} (\texttt{\$F3}), \texttt{GS\_HAUTEUR}
+    (\texttt{\$F5}), \texttt{GS\_COMPTE} (\texttt{\$F7}), 2 octets chacune \\
+  \id{gs\_scr\_addr} & \texttt{A} (16~bits) = ligne (0 à 199), \texttt{Y}
+    (16~bits) = colonne d'octet (0 à 159) → \texttt{GS\_ECRAN} =
+    \texttt{\$E1:2000} + 160 × ligne + colonne ; détruit \texttt{A} et
+    \texttt{GS\_COMPTE} \\
+  \id{gs\_draw\_masked} & \texttt{X} = adresse des données \id{gs-shr}
+    d'une frame dans la banque de données (\texttt{DB}) ;
+    \texttt{GS\_ECRAN} = adresse longue de l'octet en haut à gauche ;
+    \texttt{GS\_LARGEUR} = largeur en octets ($L/2$) ; \texttt{GS\_HAUTEUR}
+    = hauteur en lignes \\
+  Effet & pour chaque octet : \texttt{écran = (écran AND masque) OR
+    données} ; ligne suivante à +160 octets \\
+  Registres & \texttt{A}, \texttt{X}, \texttt{Y}, \texttt{GS\_ECRAN},
+    \texttt{GS\_COMPTE} détruits ; largeurs des registres (bits M et X)
+    restaurées (\texttt{PHP}/\texttt{PLP}) ; 3 octets de pile \\
+  Position & à l'\textbf{octet} près horizontalement (2 points), à la
+    ligne près verticalement ; aucun découpage aux bords \\
+  \bottomrule
+\end{tabular}
+\end{center}
+Pourquoi à l'octet près ? Un point est un quartet : décaler un sprite
+d'un seul point obligerait à décaler les quartets de chaque ligne, ce que
+la routine ne fait pas. Pour un déplacement au point près, préparez une
+copie décalée d'un point du sprite (autre sprite ou frame).
+
+\fichier{exemple.s} et \fichier{exemple.cfg} produisent, avec
+\texttt{ca65 exemple.s \&\& ld65 -C exemple.cfg -o exemple.bin exemple.o},
+un \textbf{binaire brut} à charger en \texttt{\$00:2000} (la configuration
+\texttt{ld65} place le code en \texttt{\$2000}). Dans l'ordre, le
+programme :
+\begin{enumerate}
+  \item masque les interruptions, passe le 65816 en \textbf{mode natif}
+    (\texttt{CLC}, \texttt{XCE}), met la banque de données à celle du
+    programme et la page directe en \texttt{\$0000} ;
+  \item écrit \textbf{NEWVIDEO} (\texttt{\$C029} = \texttt{\$C1} : super
+    haute résolution et mémoire linéaire) \textbf{avant} toute écriture
+    en \texttt{\$E1:2000} : MAME range la mémoire autrement si l'image ou
+    la palette est écrite avant ;
+  \item remplit les 32\,000 octets de l'image de l'index~0 ;
+  \item met les 200 SCB à~0 (palette~0, mode 320, sans remplissage) et
+    copie la palette (\fichier{<nom>.pal}) en \texttt{\$E1:9E00} ;
+  \item affiche la \textbf{première frame du premier sprite} en ligne~90,
+    octet~60 (point~120), par \id{gs\_scr\_addr} et \id{gs\_draw\_masked} ;
+  \item boucle indéfiniment ; pour sortir, réinitialisez la machine.
+\end{enumerate}
+Le fond est l'\textbf{index~0} de la palette, qui n'est pas forcément
+noir : pour la pomme convertie, c'est le vert. Si la première frame dépasse
+36\,000 octets, aucun programme n'est produit. Extrait réel du manifeste :
+\begin{lstlisting}
+gs_draw.s : routines gs_draw_masked et gs_scr_addr.
+exemple.s + exemple.cfg → exemple.bin (binaire brut pour $00:2000) : première frame en ligne 90, octet 60 ; fond couleur 0.
+\end{lstlisting}
+Assemblage réel (\fichier{exemple.bin} : 439 octets, commençant par
+\texttt{78 18 FB}, soit \texttt{SEI}, \texttt{CLC}, \texttt{XCE}) :
+\begin{lstlisting}
+$ ca65 exemple.s && ld65 -C exemple.cfg -o exemple.bin exemple.o
+exemple.s(48): Warning: Didn't use zeropage addressing for 'GS_HAUTEUR'
+exemple.s(46): Warning: Didn't use zeropage addressing for 'GS_LARGEUR'
+$ cat exemple.cfg
+MEMORY { RAM: start = $2000, size = $9000, file = %O; }
+SEGMENTS { CODE: load = RAM, type = rw; }
+\end{lstlisting}
+Les deux avertissements de \texttt{ca65} sont sans conséquence : le
+programme écrit \texttt{GS\_LARGEUR} et \texttt{GS\_HAUTEUR} avant leur
+définition (dans la routine, incluse plus loin), si bien que l'assembleur
+choisit l'adressage absolu (\texttt{\$00F3}, dans la banque de données~0)
+au lieu de la page directe ; avec \texttt{D = 0} et la banque de
+données~0, c'est la même mémoire. Le programme est assemblé par le test
+\id{gs\_roundtrip\_and\_example\_assembles} du dépôt quand cc65 est
+installé.
+
+\begin{attention}[Charger \fichier{exemple.bin} sur un vrai IIGS]
+La vérification a écrit \fichier{exemple.bin} directement dans la mémoire
+de l'émulateur, en \texttt{\$00:2000}, puis a mis la banque de programme
+à~0 et le compteur ordinal en \texttt{\$2000}. L'éditeur ne produit
+\textbf{ni image de disque ni fichier ProDOS} (type \texttt{BIN} ou
+\texttt{S16}) : le chargement sur une machine réelle, par exemple par
+\texttt{BLOAD} puis \texttt{CALL 8192} depuis le BASIC, ou par
+\texttt{2000G} depuis le moniteur après chargement, \textbf{n'a pas été
+vérifié}. Aucun export n'a été essayé sur un IIGS réel.
+\end{attention}
+
+\begin{astuce}[Appeler la routine depuis votre programme]
+Le fragment suivant s'assemble sans erreur ni avertissement avec
+\texttt{ca65} puis \texttt{ld65 -C exemple.cfg} dans le répertoire
+d'export de la pomme (7 octets × 16 lignes, 224 octets par frame) ; le
+préfixe \texttt{z:} impose l'adressage en page directe :
+\begin{lstlisting}
+        .p816
+; ... mode natif, NEWVIDEO = $C1, D = 0, banque de données = celle du programme ...
+affiche:
+        rep #$30
+        .a16
+        .i16
+        lda #120                ; ligne 120
+        ldy #40                 ; colonne d'octet 40 (x = 80 points)
+        jsr gs_scr_addr         ; GS_ECRAN = $E1:2000 + 160 × 120 + 40
+        lda #7                  ; largeur : 7 octets (14 points)
+        sta z:GS_LARGEUR
+        lda #16                 ; hauteur : 16 lignes
+        sta z:GS_HAUTEUR
+        ldx #pomme              ; frame 0 (224 octets par frame)
+        jsr gs_draw_masked
+        rts
+
+        .include "gs_draw.s"
+pomme:
+        .incbin "pomme_pomme.gss"
+\end{lstlisting}
+\texttt{GS\_LARGEUR} et \texttt{GS\_HAUTEUR} s'écrivent sur 16~bits
+(\texttt{A} en 16~bits) : la routine les lit avec des registres d'index de
+16~bits. Les données doivent être dans la banque de données courante. La
+routine ne restaure pas le décor.
+\end{astuce}
+
 \subsection{Thomson TO9 (\id{thomson-linear}, \id{thomson-asm})}
 \label{sec:sauv-to9}
 
@@ -2964,6 +3403,8 @@ Du moins au plus sûr :
   \id{ep-linear}, \id{ep-asm} & validé par émulateur & MAME 0.264 \cite{ep-mame-nick} (pilote \texttt{ep128}, ROM \fichier{ep128.zip} fournie par l'utilisateur, 23 et 25 novembre 2026), modes PIXEL et LPIXEL 2, 4, 16 (FIXBIAS~9) et 256 couleurs, via la routine \id{ep\_draw\_masked}, et mode ATTRIBUTE (FIXBIAS~9, 256 entrées de LPT d'une ligne), via la routine \id{ep\_draw\_attr} ; comparaison exacte des couleurs ; chargement de l'application par EXOS non exercé (code injecté en \texttt{\&0100}) ; Enterprise~64 non émulé \\
   \id{dai-linear}, \id{dai-asm} & validé par émulateur & MAME 0.264 \cite{dai-mame} (pilote \texttt{dai}, ROM \fichier{dai.zip} fournie par l'utilisateur, 23 et 26 novembre 2026), modes graphiques 528, 352, 176 et 88 points en 16 et 4 couleurs (registres de test 1, 3, 12, 14), via la routine \id{dai\_draw\_masked} ; comparaison exacte des couleurs ; programme écrit directement en mémoire (\texttt{\&1000}), chargement sur la machine non exercé \\
   \id{ql-linear}, \id{ql-asm} & validé par émulateur & sQLux 1.1.2 \cite{sqlux} (ROM Minerva 1.98 fournie avec l'émulateur, 26 novembre 2026), MODE~4 et MODE~8, via la routine \id{ql\_draw\_masked} ; programme d'exemple chargé par le BASIC (\texttt{RESPR}, \texttt{LBYTES}, \texttt{CALL}) depuis un répertoire présenté comme Microdrive~1 ; comparaison exacte des couleurs ; non essayé sur un QL réel ni avec une autre ROM \\
+  \id{a2-hgr}, \id{a2-asm} & validé par émulateur & MAME 0.264 \cite{apple2-mame} (pilote \texttt{apple2e}, ROM \fichier{apple2e.zip} fournie par l'utilisateur, slots 4 et 6 vides, 26 novembre 2026), via la routine \id{a2\_draw\_masked} ; la capture est comparée exactement au rendu de la mémoire attendue par une copie de l'algorithme de MAME (couleurs NTSC, franges comprises), et non aux couleurs de l'éditeur ; programme écrit directement en mémoire (\texttt{\$6000}), chargement sur la machine non exercé \\
+  \id{gs-shr}, \id{gs-asm} & validé par émulateur & MAME 0.264 (pilotes \texttt{apple2gs}, ROM~03, et \texttt{apple2gsr1}, ROM~01 ; \fichier{apple2gs.zip} et \fichier{apple2gs.chr} fournis par l'utilisateur, 26 novembre 2026), via la routine \id{gs\_draw\_masked} ; comparaison exacte des couleurs (composantes de 4~bits $\times\,17$) ; programme écrit directement en mémoire (\texttt{\$00:2000}), chargement sur la machine non exercé \\
   \id{sam-linear}, \id{sam-asm} & validé par émulateur & SimCoupe 1.2.15 \cite{simcoupe}, comparaison octet par octet de la mémoire écran (MODE~1 à~4) et pixel par pixel de l'écran rendu (MODE~1 à~3) \\
   \id{amiga-sprite} & validé par émulateur & FS-UAE 3.0.3 \cite{fsuae} (A500, Kickstart 1.3), sprites simples et attachés \\
   \id{amiga-aga-sprite} & validé par émulateur & FS-UAE 3.0.3 (A1200, Kickstart 40.063 fournie par l'utilisateur) : 16, 32 et 64 pixels, attaché 64, \texttt{BPLCON4} \texttt{\$0011}, \texttt{\$0033}, \texttt{\$0022}, couleurs 24 bits (banques 0 et 1) ; comparaison RVB à $\pm 3$ \\
@@ -3003,7 +3444,16 @@ vérifié. Le Sinclair QL, ajouté le 26 novembre 2026, est vérifié dans
 sQLux avec la ROM Minerva 1.98 seulement : son programme d'exemple y est
 chargé normalement, par le BASIC, mais depuis un répertoire de
 l'ordinateur présenté comme Microdrive ; la copie sur un support lisible
-par un vrai QL n'est ni fournie ni vérifiée.
+par un vrai QL n'est ni fournie ni vérifiée. L'Apple~//e et l'Apple IIGS,
+ajoutés le même jour, sont vérifiés dans MAME (ROM fournies par
+l'utilisateur ; ROM~01 et ROM~03 pour le IIGS), programmes d'exemple
+écrits directement en mémoire : leur chargement sur une vraie machine
+n'est ni fourni ni vérifié. Pour l'Apple~//e, la vérification établit que
+les octets écrits sont les bons et que MAME les affiche comme prévu, franges
+NTSC comprises ; elle établit aussi que ces franges existent : sur le
+sprite de test, le plus défavorable, 179 des 576 points opaques
+seulement s'affichent dans la couleur montrée par l'éditeur, l'intérieur
+des aplats étant exact (section~\ref{sec:a2-hgr}).
 \end{verif}
 
 \subsection{L'outil \id{sprite-verify} (utilisateurs avancés)}
@@ -3028,6 +3478,8 @@ cargo run -p sprite-verify -- sam        # sam-linear + sam-asm dans SimCoupe (M
 cargo run -p sprite-verify -- amiga      # amiga-sprite simple et attaché dans FS-UAE (A500)
 cargo run -p sprite-verify -- aga        # amiga-aga-sprite 16/32/64 px dans FS-UAE (A1200)
 cargo run -p sprite-verify -- amiga-sw   # amiga-planar + amiga-asm (7 modes x 2 routines) dans FS-UAE
+cargo run -p sprite-verify -- apple2     # a2-hgr + a2_draw_masked (6502) dans MAME (apple2e, HGR)
+cargo run -p sprite-verify -- apple2gs   # gs-shr + gs_draw_masked (65816) dans MAME (ROM 03 et ROM 01)
 cargo run -p sprite-verify -- archimedes # archimedes-sprite + archimedes-asm dans MAME (modes 9, 12, 13)
 cargo run -p sprite-verify -- atari      # atari-planar + atari-asm (ST, STE), falcon-sprite + falcon-asm
 cargo run -p sprite-verify -- dai        # dai-linear + dai_draw_masked (8080) dans MAME (8 modes)
@@ -3046,7 +3498,8 @@ indique les fichiers attendus, et \lstinline{sprite-verify all} se termine
 donc par un code de sortie 1 dans un environnement qui n'en dispose pas.
 
 \paragraph{Affichage isolé.} Tous les émulateurs, sauf MAME pour
-l'Enterprise et le DAI (lancé sans fenêtre, \texttt{-video none}), sont lancés dans
+l'Enterprise, le DAI, l'Apple~//e et l'Apple IIGS (lancé sans fenêtre,
+\texttt{-video none}), sont lancés dans
 \textbf{un même serveur X imbriqué Xephyr}, démarré par l'outil au premier
 besoin (écran de 1280×1024 sans gestionnaire de fenêtres) et arrêté à la
 fin. Les fenêtres des émulateurs n'apparaissent donc pas sur votre bureau :
@@ -3059,7 +3512,8 @@ exemple \texttt{:0} pour observer les émulateurs, déconseillé pendant un
 travail sur le bureau).
 
 \paragraph{Prérequis.} Une \textbf{session graphique} X11 (inutile pour
-les seules cibles \id{enterprise} et \id{dai}) et le serveur
+les seules cibles \id{enterprise}, \id{dai}, \id{apple2} et
+\id{apple2gs}) et le serveur
 \texttt{Xephyr} (paquet \texttt{xserver-xephyr} sur Debian et Ubuntu),
 ImageMagick (\texttt{import}), \texttt{xwininfo}, \texttt{xkill}, Python~3
 (envoi de touches par XTest), \texttt{sjasmplus} \cite{sjasmplus} et, selon
@@ -3154,6 +3608,43 @@ les cibles :
     une ligne d'image 1, 2 ou 4 lignes de la capture) et quitte. La
     commande \lstinline{mame -verifyroms -rompath <dossier> dai} contrôle
     la ROM avant la vérification ;
+  \item Apple~//e (\id{apple2}) : \texttt{mame} (version 0.264 utilisée) et
+    vasm 6502 (\texttt{vasm6502\_oldstyle} dans le \texttt{PATH}, sinon
+    \fichier{\textasciitilde/Logiciels/vbcc/bin/}) ; la ROM
+    \fichier{apple2e.zip} du pilote \texttt{apple2e}, fournie par
+    l'utilisateur, cherchée dans le répertoire désigné par la variable
+    \texttt{APPLE\_ROMPATH}, sinon dans
+    \fichier{\textasciitilde/Emulations/Apple},
+    \fichier{\textasciitilde/.mame/roms}, \fichier{\textasciitilde/mame/roms},
+    \fichier{\textasciitilde/Téléchargements},
+    \fichier{\textasciitilde/Downloads} et
+    \fichier{/media/<utilisateur>/SHARE/bios/mame}, puis recopiée une fois
+    dans le cache \fichier{target/verify-cache/apple2/roms/} ; à défaut, la
+    cible échoue avec le message \enquote{apple2e.zip introuvable (variable
+    APPLE\_ROMPATH)}. MAME est lancé sans fenêtre ni son, slots 4 et 6
+    vides (\texttt{-sl4 "" -sl6 ""}, pour se passer des ROM des cartes
+    absentes), avec \texttt{-noreadconfig} et des répertoires jetables, sous
+    \texttt{timeout} (120~s) ; un script Lua attend 2~secondes émulées,
+    écrit le programme d'exemple en \texttt{\$6000}, le relit et y place le
+    compteur ordinal ; 1~seconde plus tard, il enregistre une capture
+    (560×192, un point de l'écran sur 2 colonnes) et quitte ;
+  \item Apple IIGS (\id{apple2gs}) : \texttt{mame} (version 0.264
+    utilisée) et \textbf{cc65} (\texttt{ca65} et \texttt{ld65} dans le
+    \texttt{PATH} ; paquet \texttt{cc65} sur Debian et Ubuntu) ; le jeu de
+    ROM \fichier{apple2gs.zip} et la ROM de caractères
+    \fichier{apple2gs.chr} (absente du \fichier{apple2gs.zip} utilisé pour
+    la vérification), fournis par
+    l'utilisateur et cherchés dans les mêmes répertoires que pour
+    l'Apple~//e (variable \texttt{APPLE\_ROMPATH}), puis recopiés dans
+    \fichier{target/verify-cache/apple2gs/roms/} (\fichier{apple2gs.chr}
+    dans son sous-répertoire \fichier{apple2gs/}, où MAME la cherche). Les
+    pilotes \texttt{apple2gs} (ROM~03) et \texttt{apple2gsr1} (ROM~01) sont
+    lancés l'un après l'autre, sans fenêtre ni son, sous \texttt{timeout}
+    (120~s chacun) ; un script Lua attend 4~secondes émulées, écrit le
+    programme en \texttt{\$00:2000}, le relit, met la banque de programme
+    à~0 et le compteur ordinal en \texttt{\$2000} ; 2~secondes plus tard,
+    il enregistre une capture (704×231, image de 640×200 en (32,~16), un
+    point du mode 320 sur 2 colonnes) et quitte ;
   \item Atari : Hatari \cite{hatari} (\texttt{hatari} et sa console
     \texttt{hconsole}, cherchée dans
     \fichier{/usr/share/\allowbreak hatari/\allowbreak hconsole/}),
@@ -3272,7 +3763,17 @@ sur le Sinclair QL, dans chacun des deux modes, un sprite masqué de
 utilise toutes les couleurs du mode et des points transparents, un fond
 à motif (mot \texttt{\$5A3C} en MODE~4, \texttt{\$A8D2} en MODE~8, sans
 bit de clignotement) et trois positions (ligne~20, mot~3 ; ligne~101,
-mot~37 ; ligne~230, mot~60, contre le bord droit). Les fichiers de travail (sources,
+mot~37 ; ligne~230, mot~60, contre le bord droit) ; sur l'Apple~//e, un
+sprite masqué de 14×16 points logiques qui utilise les 6 couleurs (groupe
+violet/vert sur les lignes paires, bleu/orange sur les lignes impaires,
+une couleur différente à chaque point) et des points transparents, un fond
+\texttt{\$AA}/\texttt{\$D5} au bit~7 à~1 (pour vérifier que les octets
+noirs et blancs le conservent) et trois positions (ligne~10, octet~2 ;
+ligne~90, octet~20 ; ligne~176, octet~36, contre le bord droit) ; sur
+l'Apple IIGS, avec chacune des deux ROM, un sprite masqué de 24×16 points
+en 16 couleurs de test bien distinctes, un fond à motif (octets
+\texttt{\$5A}, \texttt{\$3C}) et trois positions (ligne~10, octet~3 ;
+ligne~95, octet~70 ; ligne~184, octet~148, contre le bord droit). Les fichiers de travail (sources,
 binaires, captures, image attendue, différences, \fichier{rapport.txt}) sont
 écrits dans \fichier{target/verify/<cible>/}. L'outil affiche
 \enquote{RÉUSSI} ou \enquote{ÉCHEC} pour chaque cible, suivi du détail ; son
@@ -3317,7 +3818,22 @@ nouvelle cible \id{ql} a donné 0 point différent dans sQLux 1.1.2 (ROM
 Minerva 1.98) en MODE~4 et en MODE~8, sur l'écran entier (512×256 ou
 256×256 points ; un point du MODE~8 couvre 2 colonnes de la fenêtre de
 512×256), les couleurs à composantes pures de sQLux étant comparées
-exactement. MAME convertissant les octets de couleur par une table
+exactement. Toujours le 26 novembre 2026, la nouvelle cible
+\id{apple2gs} a donné 0 point différent dans MAME 0.264 avec la ROM~03
+(\texttt{apple2gs}) et la ROM~01 (\texttt{apple2gsr1}), sur l'image
+entière de 320×200 points, comparée exactement aux couleurs de MAME
+(composantes $\times\,17$) ; la nouvelle cible \id{apple2} a donné
+0 colonne différente dans MAME 0.264 (\texttt{apple2e}) entre la capture
+de 560×192 colonnes et le rendu de la mémoire attendue par une copie de
+l'algorithme de MAME (doublement des 7 bits, retard du bit~7, table
+\enquote{pixel-run} des couleurs NTSC, réglage par défaut) : ce contrôle
+établit que les octets écrits par la routine sont exactement ceux qu'attend
+le modèle. Il ne compare pas la capture aux couleurs de l'éditeur, qui
+ignorent les franges : la mesure complémentaire (179 points sur 576 dans
+la couleur de l'éditeur, sur un sprite où chaque point change de couleur)
+est donnée à titre d'information, et un test unitaire établit
+séparément que l'intérieur des aplats a exactement les couleurs de
+l'éditeur. MAME convertissant les octets de couleur par une table
 connue (rouge et vert : 0, 33, 70, 102, 153, 185, 222, 255 ; bleu : 0, 69,
 186, 255), la comparaison y est exacte, sans rattachement aux couleurs
 voisines ; un essai préalable sur les 256 couleurs avait confirmé l'ordre

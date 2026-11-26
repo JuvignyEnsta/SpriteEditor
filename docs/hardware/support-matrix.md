@@ -90,6 +90,8 @@
 | Atari STE | Logiciel, moyenne résolution (640×200, 4 couleurs parmi 4096) (`sw-med`) | logiciel | 640×200 | 1:2 | 4 libres parmi 4096 | masque 1 bit | largeur multiple de 16, max 640×200 | — | — | png-atlas (générique), atari-planar (validé par émulateur), atari-asm (validé par émulateur), code-c (validé par tests (vecteurs)), code-rust (validé par tests (vecteurs)), code-python (validé par tests (vecteurs)) | export natif testé |
 | Atari Falcon 030 | Logiciel, 320×240, 256 couleurs parmi 262 144 (8 bitplans) (`sw-256`) | logiciel | 320×240 | 1:1 | 256 libres parmi 262144 | masque 1 bit | largeur multiple de 16, max 320×240 | — | — | png-atlas (générique), falcon-sprite (validé par émulateur), falcon-asm (validé par émulateur), code-c (validé par tests (vecteurs)), code-rust (validé par tests (vecteurs)), code-python (validé par tests (vecteurs)) | export natif testé |
 | Atari Falcon 030 | Logiciel, 320×240, couleur vraie 16 bits (RGB 565) (`sw-tc`) | logiciel | 320×240 | 1:1 | direct 5-6-5 | masque 1 bit | libre, max 320×240 | — | — | png-atlas (générique), falcon-sprite (validé par émulateur), falcon-asm (validé par émulateur), code-c (validé par tests (vecteurs)), code-rust (validé par tests (vecteurs)), code-python (validé par tests (vecteurs)) | export natif testé |
+| Apple //e | Logiciel, haute résolution (140×192 points logiques, 6 couleurs) (`sw-hgr`) | logiciel | 140×192 | 2:1 | 6 fixes parmi 6 | masque 1 bit | largeur multiple de 7, max 140×192 | un groupe de couleurs (violet/vert ou bleu/orange) par octet | — | png-atlas (générique), a2-hgr (validé par émulateur), a2-asm (validé par émulateur), code-c (validé par tests (vecteurs)), code-rust (validé par tests (vecteurs)), code-python (validé par tests (vecteurs)) | export natif testé |
+| Apple IIGS | Logiciel, super haute résolution 320×200 (16 couleurs parmi 4096) (`sw-shr320`) | logiciel | 320×200 | 1:1 | 16 libres parmi 4096 | masque 1 bit | largeur multiple de 2, max 320×200 | — | — | png-atlas (générique), gs-shr (validé par émulateur), gs-asm (validé par émulateur), code-c (validé par tests (vecteurs)), code-rust (validé par tests (vecteurs)), code-python (validé par tests (vecteurs)) | export natif testé |
 
 ## Familles et modes prévus (non vérifiés, non éditables)
 
@@ -125,3 +127,7 @@
 | Atari STE | Logiciel, haute résolution | 640×400 monochrome. | 1 bitplan, 80 octets par ligne. |
 | Atari STE | Blitter | Copie masquée par le blitter du STE. | Registres $FF8A00–$FF8A3C. |
 | Atari Falcon 030 | Autres résolutions | 640×480 (VGA), modes RGB/TV, 2/4/16 couleurs, overscan. | Mêmes formats de pixels ; seuls 320×240 en 256 couleurs et en couleur vraie sont éditables. |
+| Apple //e | Basse résolution et double basse résolution | 40×48 ou 80×48, 16 couleurs, blocs de 2 lignes de texte. | — |
+| Apple //e | Double haute résolution | 140×192 en 16 couleurs (mémoire auxiliaire, carte 80 colonnes étendue). | Couleurs NTSC dépendant des voisins, comme la haute résolution. |
+| Apple IIGS | Super haute résolution 640×200 | 640×200, 4 couleurs par point selon sa colonne (sous-palettes de 4). | MAME et la documentation d'Apple ne répartissent pas les sous-palettes de la même façon : à vérifier. |
+| Apple IIGS | Palettes par ligne, mode remplissage | 16 palettes choisies par les SCB (3200 couleurs), couleur 0 répétée (fill mode). | — |

@@ -1,0 +1,134 @@
+% Apple IIGS, super haute résolution 320×200 : un octet = 2 points (quartet
+% fort = gauche), SCB de la ligne -> numéro de palette, palette 0 de 16 mots
+% $0RGB petit-boutistes, et octets (masque, données) du format gs-shr
+% (crates/sprite-hardware/src/profiles/apple2gs.rs,
+%  crates/sprite-formats/src/native/apple2gs.rs, référence [iigs-shr]).
+%
+% Valeurs RÉELLES : vecteurs du test native::apple2gs::tests::reference_vectors :
+%   index 3, transparent, 10, 15 -> 0F 30 00 AF (masque, données par octet) ;
+%   mot de palette $0F70 (orange) -> 70 0F.
+% Couleurs : palette par défaut du profil (QuickDraw II, mode 320), chaque
+% composante de 4 bits × 17 comme dans MAME.
+\begin{tikzpicture}[font=\footnotesize\sffamily,x=1cm,y=1cm]
+  \definecolor{gs0}{RGB}{0,0,0}
+  \definecolor{gs1}{RGB}{119,119,119}
+  \definecolor{gs2}{RGB}{136,68,17}
+  \definecolor{gs3}{RGB}{119,34,204}
+  \definecolor{gs4}{RGB}{0,0,255}
+  \definecolor{gs5}{RGB}{0,136,0}
+  \definecolor{gs6}{RGB}{255,119,0}
+  \definecolor{gs7}{RGB}{221,0,0}
+  \definecolor{gs8}{RGB}{255,170,153}
+  \definecolor{gs9}{RGB}{255,255,0}
+  \definecolor{gs10}{RGB}{0,238,0}
+  \definecolor{gs11}{RGB}{68,221,255}
+  \definecolor{gs12}{RGB}{221,170,255}
+  \definecolor{gs13}{RGB}{119,136,255}
+  \definecolor{gs14}{RGB}{204,204,204}
+  \definecolor{gs15}{RGB}{255,255,255}
+  \colorlet{transp}{gray!12}
+  % Case de 4 bits : #1 x, #2 y, #3 bits, #4 couleur de fond.
+  \newcommand{\gsquartet}[4]{%
+    \node[draw=gray,fill=#4,minimum width=1.6cm,minimum height=0.5cm,
+          inner sep=0pt,font=\scriptsize\ttfamily] at (#1+0.8,#2+0.25) {#3};
+  }
+
+  % --- Image : octets de 2 points ---------------------------------------------------
+  \node[anchor=west,font=\small\sffamily\bfseries] at (-3.6,9.6)
+    {Image : \texttt{\$E1:2000}, 200 lignes de 160 octets ; un octet = 2 points};
+  \node[anchor=east,align=right] at (-0.15,8.6) {points (index\\dans la palette)};
+  \fill[gs3] (0,8.2) rectangle ++(1.6,0.8);
+  \node[text=white,font=\scriptsize\sffamily] at (0.8,8.6) {3};
+  \fill[transp] (1.6,8.2) rectangle ++(1.6,0.8);
+  \foreach \k in {0,1,2,3} {
+    \fill[gray!40] (1.6+0.4*\k,{8.2+0.4*mod(\k,2)}) rectangle ++(0.4,0.4);
+  }
+  \fill[gs10] (3.2,8.2) rectangle ++(1.6,0.8);
+  \node[font=\scriptsize\sffamily] at (4.0,8.6) {10};
+  \fill[gs15] (4.8,8.2) rectangle ++(1.6,0.8);
+  \node[font=\scriptsize\sffamily] at (5.6,8.6) {15};
+  \foreach \x in {0,1.6,3.2,4.8} { \draw[gray] (\x,8.2) rectangle ++(1.6,0.8); }
+  \node[anchor=east,align=right] at (-0.15,7.45) {données\\(quartet fort = gauche)};
+  \gsquartet{0}{7.2}{0011}{orange!15}
+  \gsquartet{1.6}{7.2}{0000}{orange!15}
+  \gsquartet{3.2}{7.2}{1010}{orange!15}
+  \gsquartet{4.8}{7.2}{1111}{orange!15}
+  \node[anchor=east,align=right] at (-0.15,6.65) {masque\\(\texttt{F} = transparent)};
+  \gsquartet{0}{6.4}{0000}{blue!10}
+  \gsquartet{1.6}{6.4}{1111}{blue!25}
+  \gsquartet{3.2}{6.4}{0000}{blue!10}
+  \gsquartet{4.8}{6.4}{0000}{blue!10}
+  \draw[very thick,red!70!black] (3.2,6.3) -- (3.2,9.1);
+  \draw[decorate,decoration={brace,amplitude=4pt,mirror}]
+    (0.02,6.3) -- (3.18,6.3) node[midway,below=4pt,align=center]
+    {octet 0 : données \texttt{\$30},\\masque \texttt{\$0F}};
+  \draw[decorate,decoration={brace,amplitude=4pt,mirror}]
+    (3.22,6.3) -- (6.38,6.3) node[midway,below=4pt,align=center]
+    {octet 1 : données \texttt{\$AF},\\masque \texttt{\$00}};
+  \node[anchor=west] at (7.0,8.6) {\id{gs-shr} : (masque, données) par octet};
+  \foreach \v/\c [count=\i from 0] in {0F/blue!10,30/orange!15,00/blue!10,AF/orange!15} {
+    \node[draw,fill=\c,minimum width=0.85cm,minimum height=0.5cm,
+          font=\scriptsize\ttfamily] at (7.45+0.9*\i,7.9) {\v};
+  }
+  \node[anchor=north west,align=left,font=\scriptsize\sffamily] at (7.0,7.45)
+    {Affichage, octet par octet :\\
+     écran = (écran AND masque) OR données ;\\
+     données d'un point transparent = 0.\\
+     Octet du point $(x, y)$ : \texttt{\$E1:2000} + 160$y$ + $\lfloor x/2 \rfloor$.};
+
+  % --- SCB --------------------------------------------------------------------------
+  \node[anchor=west,font=\small\sffamily\bfseries] at (-3.6,4.75)
+    {Octet de contrôle de la ligne (SCB) : choix de la palette};
+  \node[anchor=east,align=right] at (-0.15,3.85) {SCB de la ligne $y$\\(\texttt{\$E1:9D00} + $y$)};
+  \foreach \t/\b [count=\i from 0] in {640/0,interr./0,rempl./0,---/0,
+                                       P3/0,P2/0,P1/0,P0/0} {
+    \draw[gray] (0.8*\i,3.6) rectangle ++(0.8,0.5);
+    \node[font=\scriptsize\ttfamily] at (0.8*\i+0.4,3.85) {\b};
+    \node[font=\tiny\sffamily,text=gray!70!black] at (0.8*\i+0.4,4.3) {\t};
+  }
+  \node[anchor=west,font=\ttfamily] at (6.55,3.85) {\$00};
+  \node[anchor=west,align=left,font=\scriptsize\sffamily] at (7.4,3.85)
+    {bit 7 : mode 640 ; bit 6 : interruption ;\\
+     bit 5 : remplissage ; bits 3--0 : palette (0 à 15).\\
+     L'éditeur met les 200 SCB à 0 : palette 0, mode 320.};
+  \draw[-{Latex[length=2mm]},thick] (4.8,3.6) -- (4.8,2.75)
+    node[midway,right,font=\scriptsize\sffamily] {palette 0};
+
+  % --- Palette 0 ----------------------------------------------------------------
+  \node[anchor=east,align=right] at (-0.15,2.35) {palette 0\\(\texttt{\$E1:9E00}, 32 octets)};
+  \foreach \i in {0,...,15} {
+    \fill[gs\i] (0.62*\i,2.1) rectangle ++(0.62,0.5);
+    \draw[gray] (0.62*\i,2.1) rectangle ++(0.62,0.5);
+    \node[font=\tiny\sffamily,text=gray!70!black] at (0.62*\i+0.31,1.9) {\i};
+  }
+  \draw[thick,red!70!black] (0.62*3,2.1) rectangle ++(0.62,0.5);
+  \draw[thick,red!70!black] (0.62*6,2.1) rectangle ++(0.62,0.5);
+  \node[anchor=west,align=left,font=\scriptsize\sffamily] at (10.2,2.35)
+    {point d'index 3 $\rightarrow$ entrée 3 (\texttt{\$072C}) ;\\
+     entrée 6 = \texttt{\$0F70} (ci-dessous).};
+
+  % --- Mot $0RGB --------------------------------------------------------------------
+  \node[anchor=west,font=\small\sffamily\bfseries] at (-3.6,1.1)
+    {Une couleur = un mot \texttt{\$0RGB} (4 bits par composante, 4096 couleurs)};
+  \node[anchor=east,align=right] at (-0.15,0.25) {entrée 6 = \texttt{\$0F70}\\(orange)};
+  \gsquartet{0}{0}{0000}{gray!10}
+  \gsquartet{1.6}{0}{1111}{red!20}
+  \gsquartet{3.2}{0}{0111}{green!20}
+  \gsquartet{4.8}{0}{0000}{blue!15}
+  \foreach \t [count=\i from 0] in {0,R,V,B} {
+    \node[font=\tiny\sffamily,text=gray!70!black] at (1.6*\i+0.8,0.7) {\t};
+  }
+  \node[anchor=west] at (7.0,0.25) {en mémoire (petit-boutiste) :};
+  \node[draw,fill=green!10,minimum width=0.85cm,minimum height=0.5cm,
+        font=\scriptsize\ttfamily] at (11.45,0.25) {70};
+  \node[draw,fill=red!10,minimum width=0.85cm,minimum height=0.5cm,
+        font=\scriptsize\ttfamily] at (12.35,0.25) {0F};
+  \node[font=\tiny\sffamily,text=gray!70!black] at (11.45,-0.2) {\$E1:9E0C};
+  \node[font=\tiny\sffamily,text=gray!70!black] at (12.35,-0.2) {\$E1:9E0D};
+  \node[anchor=north west,align=left,font=\scriptsize\sffamily,text width=16cm,inner sep=0pt]
+    at (-3.6,-0.55)
+    {Octet bas = $V \times 16 + B$, octet haut = $R$ ; le fichier \fichier{.pal} contient les 16 mots dans cet ordre.
+     MAME affiche chaque composante $\times\,17$ : \texttt{\$0F70} donne (255, 119, 0). NEWVIDEO
+     (\texttt{\$C029}) = \texttt{\$C1} (super haute résolution, mémoire linéaire) doit être écrit avant l'image
+     et les palettes.};
+\end{tikzpicture}

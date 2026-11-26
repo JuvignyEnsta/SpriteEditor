@@ -128,11 +128,12 @@ ou le DAI en 4 couleurs, dont l'infobulle donne le numéro et le nom de la
 couleur, \enquote{n° 5 vert émeraude} ; 27 pour le CPC ; 128 pour le SAM Coupé, dont l'infobulle donne la valeur de
 CLUT, \enquote{n° 34 couleur SAM} ; 512 pour le MSX2, l'Atari ST et le
 Spectrum Next, 4096 pour le CPC Plus, l'Amiga OCS/ECS, l'Atari STE,
-l'Archimedes en modes 9 et 12, le TO8 et le TO9 ; 256 pour l'Enterprise en
+l'Archimedes en modes 9 et 12, le TO8, le TO9 et l'Apple IIGS ; 256 pour l'Enterprise en
 2, 4 et 16 couleurs (PIXEL, LPIXEL et ATTRIBUTE) ;
 au-delà de 64 couleurs, en cases de 16 colonnes, dont
 l'infobulle donne le code \texttt{\$\ldots} pour le MSX2, le CPC Plus,
-l'Amiga, l'Atari, l'Archimedes, le Next et l'Enterprise (code
+l'Amiga, l'Atari, l'Archimedes, le Next, l'Apple IIGS (mot \texttt{\$RGB} :
+\texttt{\$F70} pour l'orange) et l'Enterprise (code
 \texttt{RRRGGGBB} sur deux chiffres, et non l'octet de couleur de Nick,
 section~\ref{sec:nick-octets}), et \enquote{n° $c$ couleur
 EF9369} pour le TO8 et le TO9, section~\ref{sec:memoire-video}) ;
@@ -179,7 +180,8 @@ En palette \textbf{libre} (CPC, modes logiciels du CPC Plus, PC indexé, PC
 VGA, MSX2 en sprites et en SCREEN~5 à~7, SAM Coupé, Atari
 ST, STE et Falcon, Amiga en modes logiciels sauf Extra Half-Brite,
 Archimedes en modes 9 et 12,
-Spectrum Next, TO8, TO9, Enterprise en 2 et 4 couleurs, DAI en 4 couleurs),
+Spectrum Next, TO8, TO9, Enterprise en 2 et 4 couleurs, DAI en 4 couleurs,
+Apple IIGS),
 les boutons \ui{+ entrée} et
 \ui{− dernière} ajoutent une entrée (blanche) ou retirent la dernière, dans
 la limite du mode. Retirer une entrée encore utilisée rend les pixels
@@ -201,7 +203,7 @@ annulable. Les entrées 32 à 63 se peignent comme les autres, mais un
 \kbd{Maj}+clic sur l'une d'elles affiche seulement \enquote{Demi-teinte
 calculée par Denise : modifier l'entrée $n$.}
 
-\begin{attention}[Palettes imposées du Spectrum et des Thomson autres que le TO8 ; DAI en 16 couleurs ; Sinclair QL]
+\begin{attention}[Palettes imposées du Spectrum et des Thomson autres que le TO8 ; DAI en 16 couleurs ; Sinclair QL ; Apple~//e]
 La palette du Spectrum est fixe (\enquote{Palette imposée par le matériel : non
 modifiable.}), comme celles du MO5, du TO7/70 et du TO7 (mais pas celle du
 TO8) et celle du DAI en 16 couleurs (les 16 couleurs de la machine, dans
@@ -209,7 +211,9 @@ l'ordre de leurs numéros ; en 4 couleurs, les 4 registres du DAI sont au
 contraire libres) et celles des deux modes du Sinclair QL (les 4 couleurs
 noir, rouge, vert et blanc en MODE~4, les 8 couleurs de la machine en
 MODE~8 ; l'infobulle donne l'index et le code, \enquote{index 2 --- n° 4
-vert} en MODE~4). Un \kbd{Maj}+clic sur une de ses entrées n'ouvre pas la fenêtre
+vert} en MODE~4) et celle de la haute résolution de l'Apple~//e (les
+6 couleurs noir, violet, vert, bleu, orange et blanc, dans cet ordre ;
+\enquote{index 3 --- n° 3 bleu}). Un \kbd{Maj}+clic sur une de ses entrées n'ouvre pas la fenêtre
 \ui{Couleur de palette} : la barre d'état rappelle que l'entrée n'est pas
 modifiable. Un fichier projet modifié à la main est signalé par le diagnostic
 \id{palette.fixed} (\enquote{la palette de ce mode est imposée par le matériel

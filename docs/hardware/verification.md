@@ -624,6 +624,77 @@ ou `$A8D2` (MODE 8, sans clignotement), sprite de 4 mots × 16 lignes en
 trois positions ; comparaison **exacte** de chaque point avec le modèle de
 l'écran : **0 point différent** dans les deux modes (2026-11-26).
 
+### [iigs-shr] Apple IIGS — super haute résolution 320×200 (ajout de l'utilisateur, 2026-11-26)
+
+Machine ajoutée à la demande de l'utilisateur le 2026-11-26 (absente du
+cahier d'inception).
+
+| Point | Valeur retenue | Confiance |
+|---|---|---|
+| Image | `$E1:2000`, 200 lignes de 160 octets ; mode 320 : 2 points par octet, quartet fort = gauche | haute (MAME `screen_update_GS` ; vérifiée) |
+| SCB | `$E1:9D00 + ligne` : bit 7 = 640, bit 6 = interruption, bit 5 = remplissage, bits 3–0 = palette ; le profil les met tous à 0 | haute (vérifiée) |
+| Palettes | `$E1:9E00`, 16 × 16 mots `$0RGB` petit-boutistes (octet bas `G << 4 \| B`, haut `R`) ; MAME affiche chaque composante × 17 | haute (vérifiée) |
+| NEWVIDEO | `$C029` = `$C1` (SHR, mémoire linéaire), écrit **avant** l'image et les palettes : MAME (`auxram0000_w`) range `$E1:2000–$9FFF` autrement selon l'état de NEWVIDEO au moment de l'écriture ; une palette écrite avant n'est pas lue correctement | haute (constaté dans MAME, ordre conforme à l'usage) |
+| Mode 640 | MAME : point 0 de l'octet → couleurs 0–3, point 1 → 4–7, point 2 → 8–11, point 3 → 12–15 ; la documentation d'Apple attribue 8–11 au point 0 | **désaccord** non tranché ; mode non exposé |
+| Lancement | binaire brut en `$00:2000` ; mode natif, `PHK`/`PLB` (banque de données = 0), `D = 0` ; MAME : `PB = 0`, `PC = $2000` par Lua | haute (vérifiée) |
+
+Sources : *Apple IIGS Hardware Reference* (Apple, 1987) ; code de MAME 0.264
+(`src/mame/apple/apple2video.cpp`, `apple2gs.cpp`), lu le 2026-11-26.
+
+Décision : profil `apple2gs`, mode `sw-shr320` (16 couleurs parmi 4096,
+palette libre, une palette pour l'écran, transparence par masque, largeur
+paire, position à l'octet près) ; exporteurs `gs-shr` (masque puis données
+par octet, `.pal` de 16 mots) et `gs-asm` (routine 65816 `gs_draw_masked`,
+cc65 `ca65`/`ld65`) (ADR-042). Restent prévus : mode 640, palettes par
+ligne, mode remplissage.
+
+Vérification : `sprite-verify apple2gs` (MAME 0.264, pilotes `apple2gs`
+— ROM 03 — et `apple2gsr1` — ROM 01 —, romset `apple2gs.zip` et
+`apple2gs.chr` de l'utilisateur, `-video none`) : injection Lua en
+`$00:2000` au bout de 4 s, capture native 704×231, image en (32, 16), un
+point sur 2 colonnes ; 16 couleurs de test, sprite 24×16 en trois
+positions, fond `$5A`/`$3C` ; comparaison **exacte** : **0 point
+différent** avec les deux ROM (2026-11-26).
+
+### [apple2-hgr] Apple //e — haute résolution (ajout de l'utilisateur, 2026-11-26)
+
+Machine ajoutée à la demande de l'utilisateur le 2026-11-26 (absente du
+cahier d'inception).
+
+| Point | Valeur retenue | Confiance |
+|---|---|---|
+| Mémoire | page 1 `$2000–$3FFF`, ligne `y` en `$2000 + (y mod 8) × $400 + ((y / 8) mod 8) × $80 + (y / 64) × 40`, 40 octets | très haute (vérifiée) |
+| Octet | 7 points, bit 0 = gauche ; bit 7 = retard d'un demi-point (MAME : mot doublé décalé d'un bit, le bit sortant de l'octet précédent comblant l'entrée) | très haute (MAME `hgr_update` ; vérifiée) |
+| Couleurs | point isolé en colonne paire : violet (bit 7 = 0) ou bleu (1) ; impaire : vert ou orange ; 2 points voisins : blanc ; affichage MAME : algorithme « pixel-run » (`artifact_color_lut[0]`, réglage par défaut) sur une fenêtre de 7 bits, palette `apple2_palette` | haute (modèle) ; les franges dépendent du moniteur |
+| Modèle de l'éditeur | 140 points logiques de 2 points de l'écran, 6 couleurs ; un groupe (violet/vert ou bleu/orange) par octet ; 7 points logiques = 2 octets ; octets noirs et blancs : bit 7 de l'écran conservé | choix de l'éditeur (ADR-043) |
+| Commutateurs | `$C050` graphique, `$C052` plein écran, `$C054` page 1, `$C057` haute résolution ; `$C000` 80STORE coupé, `$C00C` 80 colonnes coupé, `$C05F` double haute résolution coupée (//e) | très haute (vérifiée) |
+
+Sources : *Apple IIe Technical Reference Manual* (Apple, 1985) ;
+*Understanding the Apple IIe* (J. Sather, 1985) ; code de MAME 0.264
+(`src/mame/apple/apple2video.cpp`), lu le 2026-11-26.
+
+Décision : profil `apple2e`, mode `sw-hgr` (palette fixe de 6 couleurs,
+valeurs RVB de MAME), contrainte `AppleHgrGroups` (diagnostic
+`a2.hgr.groups`, réparation : groupe majoritaire de l'octet gardé),
+largeur et position par multiples de 7 points logiques ; exporteurs
+`a2-hgr` (par ligne : masques puis données) et `a2-asm` (routine 6502
+`a2_draw_masked` avec table des lignes, vasm) (ADR-043). L'éditeur montre
+les couleurs idéales : les franges NTSC aux transitions ne sont pas
+représentées (aperçu NTSC prévu). Les scènes ne vérifient ni
+l'alignement à 7 points ni les groupes de l'image composée. Restent prévus : basse résolution,
+double basse et double haute résolution.
+
+Vérification : `sprite-verify apple2` (MAME 0.264, pilote `apple2e`,
+romset `apple2e.zip` de l'utilisateur, slots 4 et 6 vides pour se passer
+des ROM de cartes absentes, `-video none`) : injection Lua en `$6000`,
+capture native 560×192 ; le modèle de la mémoire est rendu par une copie
+de l'algorithme de MAME puis comparé **exactement** : **0 colonne
+différente** (2026-11-26). Mesure complémentaire : sur le sprite de test
+(une couleur différente à chaque point, cas le plus défavorable), 179 des
+576 points opaques s'affichent dans la couleur montrée par l'éditeur ; le
+test `editor_colours_match_mame_inside_runs` établit que l'intérieur des
+aplats a exactement les couleurs de l'éditeur.
+
 ### [oric-hires] Oric-1 / Atmos — sprites logiciels HIRES (jalon 4)
 
 | Point | Valeur retenue | Confiance |
@@ -859,6 +930,8 @@ rapport : `target/verify/<cible>/`. Résultats du **2026-11-22** :
 | `archimedes-sprite` + routine ARM2 (`archimedes-asm`) | MAME 0.264 (`aa310`, RISC OS 3.10, ROM fournies par l'utilisateur ; `-noreadconfig`, répertoires jetables, `-str 120`) | script Lua : F12, binaire écrit à `&8000` et relu, `Go 8000`, `video:snapshot()` ; programme : `VDU 22`, palette `VDU 19` personnalisée (modes 9/12), `OS_ReadVduVariables`, fond, sprite 24×16 masqué en trois positions | **0 pixel différent** en modes 9, 12 et 13 |
 | `vga-linear` + routine x86 (`vga-asm`) | DOSBox 0.74-3 (machine `svga_s3`, configuration et `HOME` jetables, rendu `surface`, `scaler=none`) | programme `.COM` (vasm `vasmx86_std`) lancé par `[autoexec]` : mode 13h, palette DAC personnalisée, fond, sprite 25×20 masqué en (0, 0), (131, 77), (295, 180) ; fenêtre de 320×200 capturée dans Xephyr | **0 pixel différent** (couleurs DAC ± 4) |
 | `ql-linear` + routine 68008 (`ql-asm`), MODE 4 et MODE 8 (2026-11-26) | sQLux (ROM Minerva 1.98) | programme relogeable en `MDV1`, lancé par la commande de démarrage du BASIC (`RESPR`, `LBYTES`, `CALL`) ; superviseur, interruptions masquées, fond, sprite masqué en trois positions ; fenêtre 512×256 capturée dans Xephyr | **0 point différent** dans les deux modes |
+| `gs-shr` + routine 65816 (`gs-asm`), super haute résolution 320×200 (2026-11-26) | MAME 0.264 (`apple2gs` ROM 03, `apple2gsr1` ROM 01) | binaire brut injecté par Lua en `$00:2000` (PB = 0) ; NEWVIDEO avant l'image, SCB à 0, palette 0 de test, sprite en trois positions ; capture 704×231 | **0 point différent** avec les deux ROM |
+| `a2-hgr` + routine 6502 (`a2-asm`), haute résolution (2026-11-26) | MAME 0.264 (`apple2e`, slots 4 et 6 vides) | binaire injecté par Lua en `$6000` ; fond à bit 7 levé, sprite des 6 couleurs en trois positions ; capture 560×192 comparée au modèle rendu par l'algorithme de MAME | **0 colonne différente** |
 | `thomson-linear` + routine 6809 (`thomson-asm`) | dcmoto 2026.01.14 sous wine (préfixe jetable), dans un serveur **Xephyr** dédié | cartouche MEMO5/MEMO7 (vasm `vasm6809_oldstyle`) : fond des deux banques, palette et mode TO8, sprite masqué en trois positions ; dcmoto piloté **à la souris seulement** (menus Paramètres, Supports amovibles, Démarrage à froid) ; capture de l'écran Xephyr | **0 pixel différent** sur MO5, TO7/70, TO8 attributs, bitmap 4 et bitmap 16, TO9 attributs (jalon 5) ; **TO7 8 couleurs non vérifié** (démarrage par touche du menu) ; TO9 bitmap 4/16 : échec, modes non exposés |
 | `amiga-planar` + `amiga_draw_masked` (`amiga-asm`), modes OCS 320×256 32 et 16 couleurs, 640×256 16 couleurs, AGA 320×256 256 couleurs | FS-UAE 3.0.3 (A500 + Kickstart 1.3 ; A1200 + Kickstart 40.063) | bloc d'amorçage qui lit le programme d'exemple (assemblé avec `-Fbin`) sur la disquette et l'appelle ; fond, deux repères, sprite 48×20 en trois positions (deux qui se chevauchent, décalages variés) ; haute résolution capturée à l'échelle 2 × 4 ; `.iff` relu par `ilbmtoppm` | **0 pixel différent** dans les quatre modes |
 | `amiga-planar` + `amiga_draw_masked` **et** `amiga_blit_masked` (`amiga-asm`), modes OCS EHB et HAM6 en plus des quatre précédents (2026-11-24) | FS-UAE 3.0.3 (A500 + Kickstart 1.3 ; A1200 + Kickstart 40.063) | même programme, dessin au 68000 ou au blitter (données recopiées en mémoire Chip) ; EHB : 64 couleurs de test toutes distinctes, sprite sur les index 0–61 ; HAM6 : sprite en couleur directe (registres de base après chaque pixel transparent, puis rouge, vert, bleu modifiés), fond et repères en registres de base ; comparaison RVB ± 4 ; `.bob` décodé (opérations HAM6 comprises) ; `.iff` relu par `ilbmtoppm` (HAM : comparaison des quartets forts, car `ilbmtoppm` ne remplace que les 4 bits forts de la composante 8 bits) | **0 pixel différent** dans les six modes avec les deux routines (voir le rapport `target/verify/amiga-sw/`) |

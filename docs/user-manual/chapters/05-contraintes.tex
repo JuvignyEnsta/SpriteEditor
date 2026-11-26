@@ -14,7 +14,7 @@ Le validateur contrôle, pour le mode du projet :
     d'entrées pour les modes à registres (C64, MSX1, TI-99/4A, sprites du
     CPC Plus, Amiga OCS/ECS et AGA), palette fixe intacte (Spectrum, MO5, TO7,
     TO7/70, mode 13 de l'Archimedes, DAI en 16 couleurs, Sinclair QL en
-    MODE~4 et MODE~8), deux entrées au plus sur l'Oric,
+    MODE~4 et MODE~8, Apple~//e), deux entrées au plus sur l'Oric,
     bloc FIXBIAS des entrées 8 à 15 sur l'Enterprise en 16 couleurs
     (section~\ref{sec:fixbias}), demi-teintes des entrées 32 à 63 en Extra
     Half-Brite, 16 registres de base au plus en HAM6 et 64 en HAM8 sur
@@ -33,6 +33,7 @@ Le validateur contrôle, pour le mode du projet :
     ou 2 en 2, 4 ou 16 couleurs sur l'Enterprise (PIXEL et LPIXEL), de 8
     en mode ATTRIBUTE, multiple de 8 sur le
     DAI, multiple de 8 en MODE~4 et de 4 en MODE~8 sur le Sinclair QL,
+    multiple de 7 points logiques sur l'Apple~//e, paire sur l'Apple IIGS,
     maximum de
     l'écran) et la \textbf{taille commune} des
     sprites lorsque le matériel l'impose (MSX1, TI-99/4A, sprites du MSX2) ;
@@ -54,7 +55,9 @@ Le validateur contrôle, pour le mode du projet :
     mode ATTRIBUTE, les mêmes règles pour ses cellules de 8×1 points
     (section~\ref{sec:ep-attr-contraintes}) ; sur l'Amiga en HAM6
     et en HAM8, l'accessibilité de chaque couleur depuis le pixel de gauche, ligne par
-    ligne (section~\ref{sec:ham-ehb}).
+    ligne (section~\ref{sec:ham-ehb}) ; sur l'Apple~//e, un seul groupe de
+    couleurs (violet/vert ou bleu/orange) par octet de 7 points de l'écran
+    (section~\ref{sec:a2-groupes}).
 \end{itemize}
 
 Les limites qui dépendent de l'\emph{affichage simultané} de plusieurs
@@ -386,6 +389,79 @@ mode PIXEL 4 couleurs, de même résolution (320×256), ou le mode
 \id{sw-lpixel16}, en 16 couleurs mais à 80 pixels par ligne.
 \end{astuce}
 
+\section{Les groupes de couleurs de la haute résolution (Apple~//e)}
+\label{sec:a2-groupes}
+
+En haute résolution de l'Apple~//e (\id{apple2e/sw-hgr}), le bit~7 de
+chaque octet de l'écran choisit, pour ses 7 points, l'un des deux
+\textbf{groupes de couleurs} : violet et vert (bit~7 à~0) ou bleu et orange
+(bit~7 à~1) ; le noir et le blanc vont avec les deux
+(section~\ref{sec:a2-hgr}, figure~\ref{fig:a2-hgr})
+\cite{a2e-techref,sather-iie}. L'éditeur vérifie, pour chaque ligne de
+chaque frame, les octets que couvre le sprite (comptés depuis son bord
+gauche : la largeur est un multiple de 7 points logiques, soit un nombre
+pair d'octets) :
+\begin{itemize}
+  \item un point logique violet ou bleu allume son point \emph{pair},
+    un point vert ou orange son point \emph{impair} ; c'est l'octet de ce
+    point allumé qui reçoit la couleur. Le point logique $x$ appartient
+    donc à l'octet $\lfloor 2x/7 \rfloor$ s'il est violet ou bleu, à
+    l'octet $\lfloor (2x+1)/7 \rfloor$ s'il est vert ou orange : les points
+    logiques 3, 10, 17\ldots{} sont à cheval sur deux octets ;
+  \item un octet qui reçoit à la fois du violet ou du vert \emph{et} du bleu
+    ou de l'orange est une \textbf{erreur} \id{a2.hgr.groups}. Les points
+    transparents, noirs et blancs n'interviennent pas.
+\end{itemize}
+Le message nomme la ligne, l'octet et les points logiques qui touchent cet
+octet ; la zone signalée les couvre. Exemple réel, avec une pomme de
+14×16 points convertie depuis le PC, dont la queue (orange) touche la
+feuille (verte) sur les lignes 1 et 2 (section~\ref{sec:conv-apple}) :
+\begin{lstlisting}
+$ sprite-cli validate pomme-a2.rsprite
+[erreur] ligne 1, octet 2 de la ligne (points 7 à 10) : violet ou vert et bleu ou orange dans le même octet ; le bit 7 de l'octet choisit un seul groupe (violet/vert ou bleu/orange) — n'utiliser qu'un groupe dans ces points, ou du noir et du blanc ; réparation assistée : couleurs du groupe minoritaire remplacées par la plus proche du groupe majoritaire [a2.hgr.groups] sprite « pomme », animation « défaut », frame 1, zone (7, 1)–(10, 1)
+[erreur] ligne 2, octet 2 de la ligne (points 7 à 10) : violet ou vert et bleu ou orange dans le même octet ; le bit 7 de l'octet choisit un seul groupe (violet/vert ou bleu/orange) — n'utiliser qu'un groupe dans ces points, ou du noir et du blanc ; réparation assistée : couleurs du groupe minoritaire remplacées par la plus proche du groupe majoritaire [a2.hgr.groups] sprite « pomme », animation « défaut », frame 1, zone (7, 2)–(10, 2)
+2 erreur(s), 0 avertissement(s)
+\end{lstlisting}
+L'octet~2 couvre les points de l'écran 14 à 20 : les points logiques 7, 8
+et 9 entièrement et le point pair du point logique~10. Tant qu'il reste
+une telle erreur, les exports \id{a2-hgr} et \id{a2-asm} sont refusés
+(\enquote{export refusé : 2 erreur(s) de conformité, la première : ligne 1,
+octet 2 de la ligne (points 7 à 10) : \ldots}).
+
+\paragraph{Mode strict et mode assisté.} En \textbf{mode strict}, un trait
+qui place dans un octet une couleur de l'autre groupe est refusé, comme
+toute opération qui crée une nouvelle erreur
+(section~\ref{sec:strict-assiste}) ; en \textbf{mode assisté}, il est
+gardé, l'octet est encadré en rouge et le diagnostic apparaît. La fenêtre
+\menu{Machine}{Informations sur le mode} rappelle la règle :
+\enquote{un groupe de couleurs (violet/vert ou bleu/orange) par octet de
+7 points}. Le \ui{Mode attributs (color clash)} n'est pas proposé pour
+l'Apple~//e.
+
+\paragraph{Réparation.} La réparation assistée
+(section~\ref{sec:reparation}) traite chaque octet signalé : elle compte
+les points colorés dont le point allumé tombe dans l'octet, garde le groupe
+le plus représenté (en cas d'égalité, le groupe violet/vert) et remplace
+chaque point de l'autre groupe par la couleur la plus proche parmi le noir,
+le blanc et les deux couleurs du groupe gardé. La fenêtre
+\ui{Réparation assistée} l'indique par \enquote{N octet(s) ramenés à un seul
+groupe de couleurs (P point(s) recolorés)}. Sur la pomme, la feuille
+(2 points verts dans l'octet) l'emporte sur la queue (1 point orange) : sur
+les lignes 1 et 2, la queue devient verte et se confond avec la feuille ;
+sur la ligne~3, où elle est seule dans son octet, elle reste orange.
+
+\begin{astuce}[Dessiner pour la haute résolution de l'Apple~//e]
+Affichez la grille (\kbd{G}, pas de 7×8 : un pas horizontal = 2 octets).
+Choisissez pour chaque zone \emph{un} groupe, violet/vert ou bleu/orange,
+et séparez les zones de groupes différents par du noir ou du blanc, ou
+placez la frontière entre deux pas de grille (les points logiques 0 et 7
+de chaque pas commencent un octet). Dessinez en \textbf{aplats d'au moins
+deux points} de la même couleur : l'intérieur d'un aplat s'affiche
+exactement dans la couleur de l'éditeur, alors qu'un point isolé ou une
+alternance de couleurs se teinte des franges du signal NTSC, que l'éditeur
+ne montre pas (section~\ref{sec:a2-hgr}).
+\end{astuce}
+
 \section{Hold-And-Modify et Extra Half-Brite (Amiga OCS/ECS et AGA)}
 \label{sec:ham-ehb}
 
@@ -680,6 +756,13 @@ références des placements (sprite logiciel, sans limite de nombre).
     4~points en MODE~8 (un mot), au plus 512×256 ou 256×256 ; transparence
     par masque binaire au point près \cite{ql-techguide,sqlux}. Le bit de
     clignotement du MODE~8 n'est pas utilisable dans l'éditeur.
+  \item[Apple IIGS (super haute résolution 320)] sprite logiciel, sans
+    contrainte locale de couleur : chaque point est un index de 4~bits
+    (section~\ref{sec:iigs-shr}) ; 16 couleurs libres parmi 4096 (mots
+    \texttt{\$0RGB}), une seule palette pour tout l'écran ; largeur paire
+    (un octet), au plus 320×200 ; transparence par masque binaire au point
+    près \cite{iigs-hwref}. Aucune couleur n'est transparente : l'index~0
+    est une couleur comme les autres.
   \item[PC MCGA/VGA (mode 13h)] sprite logiciel, sans contrainte locale de
     couleur ; 256 couleurs parmi 262\,144 (DAC de 6~bits par composante) ;
     taille libre jusqu'à 320×200 ; transparence par masque binaire
@@ -738,7 +821,7 @@ la fenêtre des scènes (\kbd{Ctrl+E}).
   \id{project.mode-not-editable} & erreur & le mode existe mais n'est pas éditable (statut \enquote{prévue}). \\
   \id{palette.too-many} & erreur & plus d'entrées que de couleurs simultanées permises. \\
   \id{palette.not-physical} & erreur & code de couleur inexistant sur la machine. \\
-  \id{palette.fixed} & erreur & palette imposée (Spectrum, MO5, TO7, TO7/70, mode 13 de l'Archimedes, DAI en 16 couleurs, Sinclair QL) modifiée. \\
+  \id{palette.fixed} & erreur & palette imposée (Spectrum, MO5, TO7, TO7/70, mode 13 de l'Archimedes, DAI en 16 couleurs, Sinclair QL, Apple~//e) modifiée. \\
   \id{palette.roles} & erreur & nombre d'entrées différent du nombre de registres attendu (C64, MSX1, TI-99/4A, sprites du CPC Plus, sprites matériels de l'Amiga). \\
   \id{palette.transparent-index} & erreur & l'index transparent du mode n'existe pas dans la palette. \\
   \id{palette.fixbias} & erreur & Enterprise en 16 couleurs (PIXEL, LPIXEL, ATTRIBUTE) : les entrées 8 à 15 ne forment pas un bloc FIXBIAS (8 octets de couleur consécutifs, communs à tout l'écran) ; signalé sur l'entrée~8 de la palette ; section~\ref{sec:fixbias}. \\
@@ -764,6 +847,7 @@ la fenêtre des scènes (\kbd{Ctrl+E}).
   \id{yjk.group.mask} & erreur & groupe YJK de 4 pixels partiellement transparent (MSX2+, turbo~R) ; section~\ref{sec:yjk}. \\
   \id{yjk.group.colors} & erreur & couleurs d'un groupe YJK sans chrominance commune, ou couleur absente des 19\,268 couleurs YJK. \\
   \id{ham.unreachable} & erreur & Amiga en HAM6 ou HAM8 : pixels d'une ligne inaccessibles (ni couleur de base, ni une seule composante changée par rapport au pixel de gauche, en gardant ses 2 bits faibles en HAM8 ; couleur de base obligatoire en début de ligne et après un pixel transparent) ; message \enquote{ligne $y$ : $N$ pixel(s) Hold-And-Modify inaccessibles à partir de x = $x$} ; section~\ref{sec:ham-ehb}. \\
+  \id{a2.hgr.groups} & erreur & Apple~//e en haute résolution : un octet de 7 points de l'écran reçoit à la fois du violet ou du vert et du bleu ou de l'orange (le bit~7 de l'octet ne choisit qu'un groupe) ; message \enquote{ligne $y$, octet $n$ de la ligne (points $a$ à $b$) : violet ou vert et bleu ou orange dans le même octet ; \ldots} ; section~\ref{sec:a2-groupes}. \\
   \id{scene.*} & --- & diagnostics des scènes (tableau~\ref{tab:diag-scenes}). \\
   \bottomrule
 \end{longtable}
@@ -780,7 +864,7 @@ une réparation)} / \ui{Mode attributs (la couleur peinte devient l'encre du
 bloc 8×8)}) ou dans la liste déroulante de la barre supérieure. Le mode
 attributs n'est proposé que pour le ZX Spectrum (ni pour les attributs
 8×1 des Thomson, ni pour ceux du SAM Coupé, ni pour les groupes YJK, ni
-pour les champs du DAI) ; il est
+pour les champs du DAI, ni pour les groupes de couleurs de l'Apple~//e) ; il est
 sélectionné automatiquement à l'ouverture ou à la création d'un projet
 Spectrum, et le mode assisté l'est pour les autres machines.
 
@@ -865,7 +949,11 @@ Réparations disponibles :
   \item pixels Hold-And-Modify inaccessibles (Amiga en HAM6 ou HAM8) →
     approximation gloutonne de chaque ligne fautive, de gauche à droite :
     couleur accessible la plus proche (registre de base ou une composante
-    changée) (section~\ref{sec:ham-ehb}).
+    changée) (section~\ref{sec:ham-ehb}) ;
+  \item deux groupes de couleurs dans un octet (Apple~//e) → groupe le plus
+    représenté dans l'octet gardé (violet/vert en cas d'égalité), points de
+    l'autre groupe remplacés par la plus proche des couleurs noir, blanc et
+    des deux couleurs du groupe gardé (section~\ref{sec:a2-groupes}).
 \end{itemize}
 Les erreurs de palette (\id{palette.fixed}, \id{palette.roles},
 \id{palette.fixbias}, \id{palette.half-brite}, \id{palette.ham-base}\ldots) ne sont pas réparées par cette fenêtre, qui ne
@@ -881,7 +969,8 @@ uniformisé, M groupe(s) quantifiés en YJK} ou, pour le masque des champs
 du DAI et des cellules ATTRIBUTE de l'Enterprise, \enquote{masque uniformisé : N bloc(s) rendus opaques,
 M effacé(s)} ou, en HAM6, \enquote{N ligne(s) approximée(s) en HAM6
 (P pixel(s) recolorés vers la couleur accessible la plus proche)}
-(\enquote{en HAM8} dans ce mode).
+(\enquote{en HAM8} dans ce mode) ou, sur l'Apple~//e, \enquote{N octet(s)
+ramenés à un seul groupe de couleurs (P point(s) recolorés)}.
 
 La réparation ne porte que sur la frame courante ; répétez-la sur chaque frame
 signalée. Pour réparer toutes les frames d'un coup, vous pouvez convertir le

@@ -54,7 +54,9 @@ tableau~\ref{tab:support} :
     mode ATTRIBUTE de l'Enterprise, champs de 8 points
     à deux couleurs ou à 2~bits par point de la liste d'affichage du DAI,
     mots de 16~bits de 8 ou 4~points du Sinclair QL, dont les bits verts
-    et rouges sont rangés dans deux octets différents. La transparence
+    et rouges sont rangés dans deux octets différents, octets de 7~points
+    de l'Apple~//e dont la couleur naît du signal vidéo et du bit~7,
+    octets de 2~points de la super haute résolution de l'Apple IIGS. La transparence
     n'existe pas en matériel : elle est obtenue par un \textbf{masque}
     appliqué par la routine d'affichage.
   \item[Générique] mode sans limite matérielle (PC moderne) : conventions
@@ -67,12 +69,13 @@ tableau~\ref{tab:support} :
 Il ne faut pas confondre :
 \begin{itemize}
   \item la \textbf{palette physique} : toutes les couleurs que la machine sait
-    produire (8 sur TO7 et sur Sinclair QL, 16 sur Spectrum, C64, MSX1, TI-99/4A, MO5,
+    produire (6 en haute résolution de l'Apple~//e, 8 sur TO7 et sur Sinclair QL, 16 sur Spectrum, C64, MSX1, TI-99/4A, MO5,
     TO7/70 et DAI, 27 sur CPC, 128 sur SAM Coupé, 256 fixes en mode 13 de
     l'Archimedes et en SCREEN~8 du MSX2 (couleur directe 3-3-2), 256 sur
     l'Enterprise (3~bits de rouge et de vert, 2 de bleu, dans tous ses modes),
     512 sur MSX2 (sprites et SCREEN~5 à~7), Atari ST et Spectrum Next, 4096 sur CPC
-    Plus (sprites et encres de l'écran), Amiga OCS/ECS, Atari STE, Archimedes en 16 couleurs, TO8 et TO9,
+    Plus (sprites et encres de l'écran), Amiga OCS/ECS, Atari STE, Archimedes en 16 couleurs, TO8, TO9
+    et Apple IIGS,
     19\,268 en YJK sur MSX2+ et turbo~R, 65\,536 en couleur vraie du Falcon,
     262\,144 sur PC VGA et Falcon en 256 couleurs, 16,7~millions sur Amiga
     AGA et en RGB 24 bits) ;
@@ -90,7 +93,10 @@ Il ne faut pas confondre :
     SCREEN~5 et~7 du MSX2, 4 en SCREEN~6 ; 2, 4 ou 16 sur l'Enterprise,
     avec au plus 2 couleurs par cellule de 8×1 points en mode ATTRIBUTE ;
     16 ou 4 sur le DAI, avec au plus 2 couleurs par champ de 8 points en
-    16 couleurs ; 4 en MODE~4 et 8 en MODE~8 du Sinclair QL).
+    16 couleurs ; 4 en MODE~4 et 8 en MODE~8 du Sinclair QL ; 6 en
+    haute résolution de l'Apple~//e, avec un seul groupe de couleurs par
+    octet de 7~points de l'écran ; 16 en super haute résolution de l'Apple
+    IIGS).
 \end{itemize}
 
 Selon le mode, la palette logique obéit à l'une de quatre règles, affichée dans
@@ -101,12 +107,14 @@ la section \ui{Couleurs} :
     Atari ST, STE et Falcon en 256 couleurs, Spectrum Next, TO8, TO9,
     Archimedes en modes 9 et 12, Amiga en bitplans, Enterprise en 2 et
     4 couleurs, DAI en 4 couleurs, où les 4 entrées sont les registres de
-    couleur) : chaque entrée peut recevoir
+    couleur, Apple IIGS) : chaque entrée peut recevoir
     n'importe quelle couleur physique ; on peut ajouter ou retirer des
     entrées dans la limite du mode ;
   \item[imposée par le matériel] (Spectrum, MO5, TO7/70, TO7, Archimedes
-    en mode 13, DAI en 16 couleurs, Sinclair QL en MODE~4 et MODE~8) : les
-    16 entrées (8 sur TO7 et en MODE~8 du QL, 4 en MODE~4 du QL, 256 sur
+    en mode 13, DAI en 16 couleurs, Sinclair QL en MODE~4 et MODE~8,
+    Apple~//e) : les
+    16 entrées (8 sur TO7 et en MODE~8 du QL, 4 en MODE~4 du QL, 6 sur
+    l'Apple~//e, 256 sur
     l'Archimedes) sont fixes et non modifiables ;
   \item[registres matériels] (C64, MSX1, TI-99/4A, sprites du CPC Plus,
     Amiga) : chaque
@@ -268,7 +276,10 @@ sprites CPC Plus non agrandis (×1), SCREEN~6 et~7 du MSX2 (512×212), la moyenn
 (640×200), le MODE~3 du SAM Coupé (512×192), le mode 12 de l'Archimedes
 (640×256), la haute résolution de l'Amiga (640×256), le mode 2 couleurs
 de l'Enterprise (640×256) et le MODE~4 du Sinclair QL (512×256 ; ceux du
-MODE~8, 256×256, sont carrés). Les modes PIXEL 256 couleurs et LPIXEL
+MODE~8, 256×256, sont carrés). Les 140 points logiques de la haute
+résolution de l'Apple~//e sont \textbf{2:1} (chacun couvre deux points de
+l'écran) ; ceux de la super haute résolution 320×200 de l'Apple IIGS sont
+affichés carrés (ratio approché). Les modes PIXEL 256 couleurs et LPIXEL
 16 couleurs de l'Enterprise (80×256) ont des pixels \textbf{4:1}, quatre
 fois plus larges que hauts, et le mode LPIXEL 256 couleurs (40×256) des
 pixels \textbf{8:1} ; les modes LPIXEL 2 couleurs et ATTRIBUTE de
@@ -300,7 +311,8 @@ les grilles 2×8, 4×8 et 8×8 des modes du CPC et, pour le MSX2, 2×8
 pour l'Enterprise, 8×8, 4×8 et 2×8 (octets des modes PIXEL et LPIXEL 2, 4
 et 16 couleurs), 8×8 en 256 couleurs et 8×1 en mode ATTRIBUTE (cellules) ; pour le DAI, 8×4 dans tous les modes (largeur
 d'un champ de 8 points) ; pour le Sinclair QL, 8×8 en MODE~4 et 4×8 en
-MODE~8 (largeur d'un mot de 16~bits).
+MODE~8 (largeur d'un mot de 16~bits) ; pour l'Apple~//e, 7×8 (deux octets
+de la haute résolution) et, pour l'Apple IIGS, 2×8 (un octet de 2~points).
 
 \section{Organisations particulières de la mémoire vidéo}
 \label{sec:memoire-video}
@@ -1196,4 +1208,140 @@ locale} de couleur.
     (mot de masque, mot de données) du format \id{ql-linear} (valeurs
     réelles, tirées des tests du logiciel).}
   \label{fig:ql-mot}
+\end{figure}
+
+\subsection{Haute résolution de l'Apple~//e : points logiques, groupes de couleurs et bit~7}
+\label{sec:a2-hgr}
+
+L'\textbf{Apple~//e} (1983, processeur 6502) affiche sa haute résolution
+(HGR) à partir d'une page de mémoire de 8~Ko, la page~1 en
+\texttt{\$2000}--\texttt{\$3FFF} : 192 lignes de \textbf{40 octets}, rangées
+dans un ordre entrelacé (la ligne $y$ commence en
+$\texttt{\$2000} + (y \bmod 8) \times \texttt{\$400} + (\lfloor y/8 \rfloor
+\bmod 8) \times \texttt{\$80} + \lfloor y/64 \rfloor \times 40$)
+\cite{a2e-techref,sather-iie}. Chaque octet affiche \textbf{7 points} de
+l'écran, le bit~0 à gauche, soit 280 points par ligne ; le \textbf{bit~7}
+n'est pas un point : il retarde les 7 points de l'octet d'un demi-point.
+
+La couleur ne figure nulle part en mémoire : elle \textbf{naît du signal
+vidéo NTSC} sur un moniteur couleur. Un point allumé isolé paraît
+\textbf{violet} s'il est dans une colonne paire de l'écran et \textbf{vert}
+dans une colonne impaire ; avec le bit~7 à~1, les mêmes points paraissent
+\textbf{bleu} et \textbf{orange}. Deux points allumés voisins donnent du
+\textbf{blanc}, deux points éteints du \textbf{noir}. L'éditeur décrit donc
+la haute résolution en \textbf{140 points logiques}, deux fois plus larges
+que hauts : le point logique $x$ couvre les points de l'écran $2x$ (pair)
+et $2x+1$ (impair) (figure~\ref{fig:a2-hgr}) :
+\begin{center}
+\small
+\begin{tabular}{@{}lll@{}}
+  \toprule
+  Couleur du point logique & Point pair, point impair & Bit~7 de l'octet du point allumé \\
+  \midrule
+  noir & éteint, éteint & indifférent \\
+  blanc & allumé, allumé & indifférent \\
+  violet / bleu & allumé, éteint & 0 / 1 \\
+  vert / orange & éteint, allumé & 0 / 1 \\
+  \bottomrule
+\end{tabular}
+\end{center}
+On en tire les trois règles de l'éditeur pour le mode \id{apple2e/sw-hgr} :
+\begin{description}
+  \item[Un groupe de couleurs par octet] le bit~7 vaut pour les 7 points de
+    l'octet : un octet porte du violet et du vert (bit~7 à~0, groupe
+    violet/vert) ou du bleu et de l'orange (bit~7 à~1, groupe bleu/orange),
+    jamais les deux ; le noir et le blanc vont avec les deux groupes. Comme
+    7 est impair, un point logique sur deux est \emph{à cheval} sur deux
+    octets : c'est l'octet de son point allumé qui compte (le point
+    logique~3 de la figure, orange, appartient à l'octet~1). Une violation
+    est signalée par le diagnostic \id{a2.hgr.groups}
+    (section~\ref{sec:a2-groupes}).
+  \item[Largeur et position par multiples de 7 points logiques] deux octets
+    font 14 points de l'écran, soit 7 points logiques. Décaler un sprite
+    d'un seul octet (7 points de l'écran, un nombre impair) échangerait les
+    colonnes paires et impaires, donc le violet et le vert, le bleu et
+    l'orange : un sprite se place à \textbf{deux octets près} (colonne
+    d'octet paire) et sa largeur est un multiple de 7 points logiques.
+  \item[Octets noirs et blancs] un octet qui ne porte ni violet, ni vert,
+    ni bleu, ni orange n'impose pas de groupe : l'export \textbf{garde le
+    bit~7 de l'écran} (bit~7 du masque à~1), pour ne pas changer la couleur
+    du décor voisin.
+\end{description}
+
+\paragraph{Franges de couleur.} Sur un vrai moniteur couleur, la couleur
+d'un point dépend aussi de ses \textbf{voisins} : le signal NTSC mélange
+les points proches, si bien qu'une \textbf{transition} entre deux couleurs
+(violet contre vert, couleur contre blanc\ldots) montre des
+\textbf{franges} d'une autre teinte sur un ou deux points. L'éditeur
+affiche les couleurs idéales et \textbf{ne montre pas ces franges} ; un
+aperçu NTSC est inscrit dans la feuille de route. La vérification dans
+MAME l'a mesuré : l'\textbf{intérieur des aplats} a exactement les couleurs
+de l'éditeur, mais sur le sprite de test (une couleur différente à chaque
+point, le cas le plus défavorable), seuls 179 des 576 points opaques
+s'affichent dans la couleur montrée par l'éditeur. Dessinez donc en
+\textbf{aplats d'au moins deux points logiques} de la même couleur
+(section~\ref{sec:a2-groupes}).
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/a2-hgr}}
+  \caption[Points logiques et octets de la haute résolution de l'Apple~//e]{Deux
+    octets de la haute résolution de l'Apple~//e : 14 points de l'écran,
+    pairs (p) et impairs (i), font 7 points logiques ; le bit~7 de chaque
+    octet choisit le groupe de couleurs. Les 4 octets (masques, puis
+    données) du format \id{a2-hgr} sont des valeurs réelles, tirées des
+    tests du logiciel.}
+  \label{fig:a2-hgr}
+\end{figure}
+
+\subsection{Super haute résolution de l'Apple IIGS : octets de 2 points, SCB et palettes}
+\label{sec:iigs-shr}
+
+L'\textbf{Apple IIGS} (1986, processeur 65816) ajoute aux modes de
+l'Apple~//e une \textbf{super haute résolution} (SHR) de 32~Ko en
+\texttt{\$E1:2000} (banque \texttt{\$E1}) : 200 lignes de \textbf{160
+octets}, de haut en bas \cite{iigs-hwref}. En mode 320, un octet porte
+\textbf{2 points} : le quartet de poids fort est le point de gauche, et
+chaque quartet est un \textbf{index de 0 à 15} dans une palette
+(figure~\ref{fig:iigs-shr}). Deux structures complètent l'image :
+\begin{description}
+  \item[SCB] (\emph{scan-line control byte}) un octet par ligne, en
+    \texttt{\$E1:9D00} + $y$ : bit~7 = mode 640, bit~6 = interruption de
+    fin de ligne, bit~5 = mode remplissage, bits 3--0 = \textbf{numéro de
+    la palette} utilisée par la ligne ;
+  \item[Palettes] 16 palettes de 16 couleurs en \texttt{\$E1:9E00}
+    (32 octets chacune). Une couleur est un \textbf{mot \texttt{\$0RGB}} :
+    4~bits par composante, d'où \textbf{4096} couleurs, rangé en
+    petit-boutiste (octet bas $V \times 16 + B$, octet haut $R$).
+\end{description}
+Le registre \textbf{NEWVIDEO} (\texttt{\$C029}) active la super haute
+résolution (bit~7) et l'adressage linéaire de la mémoire (bit~6) ; il doit
+être écrit (\texttt{\$C1}) \textbf{avant} l'image et les palettes, ce que
+fait le programme d'exemple de l'export \id{gs-asm}
+(section~\ref{sec:sauv-iigs}).
+
+Avec des SCB tous différents, une image peut montrer 16 palettes
+(256 couleurs, voire 3200 en changeant les palettes en cours d'image).
+L'éditeur fait un choix plus simple, \textbf{une seule palette pour tout
+l'écran} : les 200 SCB sont mis à~0 (palette~0, mode 320, sans
+remplissage). Le mode \id{apple2gs/sw-shr320} a donc 16 couleurs libres
+parmi 4096, comme les autres modes indexés ; chaque point a ses propres
+bits, d'où \textbf{aucune contrainte locale} de couleur, une largeur
+\textbf{paire} et une position \textbf{à l'octet près} (2 points). Les
+palettes par ligne, le mode remplissage et le mode 640 (où chaque point
+n'a que 4 couleurs, selon sa colonne) restent prévus : pour le mode 640,
+MAME et la documentation d'Apple n'attribuent pas les sous-palettes aux
+mêmes colonnes, et ce désaccord n'est pas tranché.
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/iigs-shr}}
+  \caption[Octets, SCB et palettes de la super haute résolution du IIGS]{Super
+    haute résolution 320×200 de l'Apple IIGS : un octet porte 2 points
+    (index dans la palette), le SCB de la ligne choisit la palette (0 pour
+    l'éditeur), une couleur est un mot \texttt{\$0RGB} petit-boutiste. Les
+    octets du format \id{gs-shr} et de la palette sont des valeurs réelles,
+    tirées des tests du logiciel ; couleurs de la palette par défaut du
+    mode.}
+  \label{fig:iigs-shr}
 \end{figure}

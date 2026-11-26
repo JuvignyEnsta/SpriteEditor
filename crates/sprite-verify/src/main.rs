@@ -28,6 +28,10 @@
 //!   console `hconsole`) ;
 //! - `next` : `next-sprites`/`next-nex`, CSpect sous mono ;
 //! - `oric` : `oric-hires`/`oric-asm`, Oricutron (copie privée, cassette) ;
+//! - `apple2` : `a2-hgr`/`a2-asm`, MAME (apple2e, haute résolution, rendu NTSC
+//!   de MAME reproduit) ;
+//! - `apple2gs` : `gs-shr`/`gs-asm`, MAME (apple2gs et apple2gsr1, super haute
+//!   résolution 320×200) ;
 //! - `ql` : `ql-linear`/`ql-asm`, sQLux (MODE 4 et MODE 8, ROM Minerva) ;
 //! - `thomson` : `thomson-linear`/`thomson-asm`, dcmoto sous wine ;
 //! - `vga` : `vga-linear`/`vga-asm`, DOSBox (mode 13h).
@@ -45,6 +49,8 @@
 mod aga;
 mod amiga;
 mod amiga_sw;
+mod apple2;
+mod apple2gs;
 mod archimedes;
 mod atari;
 mod c64;
@@ -241,6 +247,20 @@ fn main() -> ExitCode {
             details: vec![format!("erreur : {e}")],
         }));
     }
+    if what == "apple2" || what == "all" {
+        results.push(apple2::run().unwrap_or_else(|e| Outcome {
+            name: "apple2",
+            ok: false,
+            details: vec![format!("erreur : {e}")],
+        }));
+    }
+    if what == "apple2gs" || what == "all" {
+        results.push(apple2gs::run().unwrap_or_else(|e| Outcome {
+            name: "apple2gs",
+            ok: false,
+            details: vec![format!("erreur : {e}")],
+        }));
+    }
     if what == "ql" || what == "all" {
         results.push(ql::run().unwrap_or_else(|e| Outcome {
             name: "ql",
@@ -265,7 +285,7 @@ fn main() -> ExitCode {
     capture::shutdown();
     if results.is_empty() {
         eprintln!(
-            "usage : sprite-verify [spectrum|c64|cpc|cpcplus|msx1|msx2|msx2-or|msx2-sw|msx2plus|turbor|sam|amiga|aga|amiga-sw|archimedes|dai|enterprise|atari|next|oric|ql|thomson|vga|all]"
+            "usage : sprite-verify [spectrum|c64|cpc|cpcplus|msx1|msx2|msx2-or|msx2-sw|msx2plus|turbor|sam|amiga|aga|amiga-sw|apple2|apple2gs|archimedes|dai|enterprise|atari|next|oric|ql|thomson|vga|all]"
         );
         return ExitCode::from(2);
     }

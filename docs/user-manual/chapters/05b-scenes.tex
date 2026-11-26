@@ -50,6 +50,8 @@ modifications des sprites.
     4, 16 ou 256 couleurs en mode PIXEL, 320, 160, 80 ou 40×256 en mode
     LPIXEL et 320×256 en mode ATTRIBUTE ; 528×240, 352×260, 176×130 ou 88×65 pour le DAI ;
     512×256 ou 256×256 pour le Sinclair QL en MODE~4 ou MODE~8 ;
+    140×192 points logiques pour l'Apple~//e et 320×200 pour l'Apple
+    IIGS ;
     320×200 pour le PC moderne, qui n'a pas d'écran
     défini).
     Elle n'est pas modifiable.
@@ -198,9 +200,11 @@ l'ASIC \cite{cpcplus-arnold}) ni à l'Amiga (les 8 canaux de sprites peuvent
 partager une ligne, simples ou attachés). Pour le CPC, les modes logiciels
 du CPC Plus, les modes bitmap du MSX2 (SCREEN~5 à~8), le SAM Coupé,
 l'Atari ST/STE, les modes bitmap du TO8, l'Enterprise en modes PIXEL et
-LPIXEL, les modes 4 couleurs du DAI, le Sinclair QL et le PC moderne, qui n'ont pas de
+LPIXEL, les modes 4 couleurs du DAI, le Sinclair QL, l'Apple IIGS et le PC moderne, qui n'ont pas de
 sprites matériels ni d'attributs, seules les références des placements sont
-vérifiées ; pour les Thomson en mode attributs, les modes 16 couleurs du
+vérifiées, de même que pour l'Apple~//e, dont la scène ne contrôle ni
+l'alignement des placements sur 7 points logiques ni les groupes de
+couleurs de l'image assemblée (chaque sprite est vérifié seul) ; pour les Thomson en mode attributs, les modes 16 couleurs du
 DAI et le mode ATTRIBUTE de l'Enterprise s'y ajoutent l'alignement
 (abscisse multiple de 8) et le color clash 8×1 de l'image assemblée (deux
 couleurs au plus par champ ou par cellule). Le masque par champ ou par

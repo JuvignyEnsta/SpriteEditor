@@ -1,0 +1,118 @@
+% Apple //e, haute résolution : deux octets consécutifs = 14 points de
+% l'écran = 7 points logiques de l'éditeur ; points pairs et impairs, bit 7
+% (groupe de couleurs) et 4 octets (masques puis données) du format a2-hgr
+% (crates/sprite-hardware/src/profiles/apple2.rs,
+%  crates/sprite-formats/src/native/apple2.rs, référence [apple2-hgr]).
+%
+% Valeurs RÉELLES : vecteur du test native::apple2::tests::reference_vectors :
+%   points logiques violet, vert, blanc, orange, bleu, transparent, noir
+%   -> masques 00 18, données 39 83 ;
+%   7 points blancs -> 80 80 7F 7F (bit 7 de l'écran conservé).
+% Couleurs d'affichage : palette du profil (valeurs RVB de MAME).
+\begin{tikzpicture}[font=\footnotesize\sffamily,x=1cm,y=1cm]
+  \definecolor{a2violet}{RGB}{230,40,255}
+  \definecolor{a2vert}{RGB}{25,215,0}
+  \definecolor{a2bleu}{RGB}{25,144,255}
+  \definecolor{a2orange}{RGB}{230,111,0}
+  \colorlet{transp}{gray!12}
+  \def\aiiu{0.8}
+  % Point logique : #1 numéro (0-6), #2 couleur, #3 texte, #4 couleur du texte.
+  \newcommand{\aiipoint}[4]{%
+    \fill[#2] (2*\aiiu*#1,8.0) rectangle ++(2*\aiiu,0.8);
+    \draw[gray] (2*\aiiu*#1,8.0) rectangle ++(2*\aiiu,0.8);
+    \node[text=#4,font=\scriptsize\sffamily] at (2*\aiiu*#1+\aiiu,8.4) {#3};
+    \node[font=\tiny\sffamily,text=gray!70!black] at (2*\aiiu*#1+\aiiu,9.0) {$x = #1$};
+  }
+  % Point de l'écran : #1 numéro (0-13), #2 état (1 allumé, 0 éteint,
+  % t transparent), #3 bit de masque.
+  \newcommand{\aiidot}[3]{%
+    \pgfmathtruncatemacro{\aiibit}{mod(#1,7)}%
+    \pgfmathtruncatemacro{\aiipar}{mod(#1,2)}%
+    \ifnum\aiipar=0 \def\aiipi{p}\else \def\aiipi{i}\fi
+    \if t#2
+      \fill[transp] (\aiiu*#1,6.6) rectangle ++(\aiiu,0.6);
+      \fill[gray!40] (\aiiu*#1,6.6) rectangle ++(\aiiu/2,0.3);
+      \fill[gray!40] (\aiiu*#1+\aiiu/2,6.9) rectangle ++(\aiiu/2,0.3);
+      \node[font=\scriptsize\ttfamily] at (\aiiu*#1+\aiiu/2,6.9) {0};
+    \else\if 1#2
+      \fill[black] (\aiiu*#1,6.6) rectangle ++(\aiiu,0.6);
+      \node[font=\scriptsize\ttfamily,text=white] at (\aiiu*#1+\aiiu/2,6.9) {1};
+    \else
+      \fill[white] (\aiiu*#1,6.6) rectangle ++(\aiiu,0.6);
+      \node[font=\scriptsize\ttfamily] at (\aiiu*#1+\aiiu/2,6.9) {0};
+    \fi\fi
+    \draw[gray] (\aiiu*#1,6.6) rectangle ++(\aiiu,0.6);
+    \node[font=\tiny\sffamily,text=gray!70!black] at (\aiiu*#1+\aiiu/2,7.45) {#1\,\aiipi};
+    \node[font=\tiny\sffamily,text=gray!70!black] at (\aiiu*#1+\aiiu/2,6.42) {b\aiibit};
+    % Masque.
+    \ifnum#3=1 \fill[blue!25] (\aiiu*#1,4.0) rectangle ++(\aiiu,0.5); \fi
+    \draw[gray] (\aiiu*#1,4.0) rectangle ++(\aiiu,0.5);
+    \node[font=\scriptsize\ttfamily] at (\aiiu*#1+\aiiu/2,4.25) {#3};
+  }
+
+  \node[anchor=west,font=\small\sffamily\bfseries] at (-3.6,9.75)
+    {Deux octets consécutifs = 14 points de l'écran = 7 points logiques};
+
+  % --- Points logiques ----------------------------------------------------------
+  \node[anchor=east,align=right] at (-0.15,8.4) {points logiques\\(éditeur)};
+  \aiipoint{0}{a2violet}{violet}{white}
+  \aiipoint{1}{a2vert}{vert}{black}
+  \aiipoint{2}{white}{blanc}{black}
+  \aiipoint{3}{a2orange}{orange}{black}
+  \aiipoint{4}{a2bleu}{bleu}{black}
+  \fill[transp] (2*\aiiu*5,8.0) rectangle ++(2*\aiiu,0.8);
+  \foreach \k in {0,1,2,3} {
+    \fill[gray!40] (2*\aiiu*5+\k*\aiiu/2,{8.0+0.4*mod(\k,2)}) rectangle ++(\aiiu/2,0.4);
+  }
+  \draw[gray] (2*\aiiu*5,8.0) rectangle ++(2*\aiiu,0.8);
+  \node[font=\tiny\sffamily,text=gray!70!black] at (2*\aiiu*5+\aiiu,9.0) {$x = 5$};
+  \aiipoint{6}{black}{noir}{white}
+
+  % --- Points de l'écran (bits de données) ---------------------------------------
+  \node[anchor=east,align=right] at (-0.15,6.9) {points de l'écran\\(bits de données)};
+  \foreach \d/\s/\m in {0/1/0,1/0/0,2/0/0,3/1/0,4/1/0,5/1/0,6/0/0,
+                        7/1/0,8/1/0,9/0/0,10/t/1,11/t/1,12/0/0,13/0/0} {
+    \aiidot{\d}{\s}{\m}
+  }
+  % Liens point logique -> deux points de l'écran.
+  \foreach \x in {0,...,6} {
+    \draw[gray!60] (2*\aiiu*\x+0.05,8.0) -- (2*\aiiu*\x+0.05,7.2);
+  }
+  \draw[gray!60] (14*\aiiu-0.05,8.0) -- (14*\aiiu-0.05,7.2);
+  % Frontière des octets.
+  \draw[very thick,red!70!black] (7*\aiiu,6.25) -- (7*\aiiu,7.65);
+  \draw[decorate,decoration={brace,amplitude=4pt,mirror}]
+    (0.02,6.2) -- (7*\aiiu-0.02,6.2)
+    node[midway,below=4pt,align=center] {octet 0 : bit 7 = 0 (violet/vert)\\données \texttt{\$39}};
+  \draw[decorate,decoration={brace,amplitude=4pt,mirror}]
+    (7*\aiiu+0.02,6.2) -- (14*\aiiu-0.02,6.2)
+    node[midway,below=4pt,align=center] {octet 1 : bit 7 = 1 (bleu/orange)\\données \texttt{\$83}};
+
+  % --- Masque ------------------------------------------------------------------------
+  \node[anchor=east,align=right] at (-0.15,4.25) {masque\\(1 = écran conservé)};
+  \node[font=\scriptsize\sffamily] at (3.5*\aiiu,3.7) {bit 7 = 0 : \texttt{\$00}};
+  \node[font=\scriptsize\sffamily] at (10.5*\aiiu,3.7) {bit 7 = 0 : \texttt{\$18}};
+
+  % --- Fichier --------------------------------------------------------------------
+  \node[anchor=east] at (-0.15,2.95) {\id{a2-hgr} (une ligne) :};
+  \foreach \v/\c [count=\i from 0] in {00/blue!10,18/blue!10,39/orange!15,83/orange!15} {
+    \node[draw,fill=\c,minimum width=0.85cm,minimum height=0.5cm,
+          font=\scriptsize\ttfamily] at (0.45+0.9*\i,2.95) {\v};
+  }
+  \node[anchor=west,font=\scriptsize\sffamily] at (3.95,2.95)
+    {masques des $n$ octets, puis données des $n$ octets ($n = 2L/7$)};
+
+  % --- Règles -----------------------------------------------------------------------
+  \node[anchor=north west,align=left,font=\scriptsize\sffamily,text width=15.6cm,inner sep=0pt]
+    at (-3.6,2.35)
+    {Point logique $x$ = points de l'écran $2x$ (pair, p) et $2x+1$ (impair, i) ; point $d$ = bit $d \bmod 7$
+     de l'octet $\lfloor d/7 \rfloor$ (bit 0 à gauche). (pair, impair) : \texttt{00} noir, \texttt{11} blanc,
+     \texttt{10} violet (bit 7 = 0) ou bleu (bit 7 = 1), \texttt{01} vert (bit 7 = 0) ou orange (bit 7 = 1) :
+     le groupe est celui de l'octet qui porte le point allumé. Le point logique 3 est à cheval : son point
+     pair (6, octet 0) est éteint, son point impair (7, octet 1) allumé, d'où l'orange dans l'octet 1.\\[2pt]
+     Un octet ne choisit qu'un groupe (diagnostic \id{a2.hgr.groups}). Décaler le sprite d'un seul octet
+     (7 points de l'écran, nombre impair) échangerait pairs et impairs (violet $\leftrightarrow$ vert,
+     bleu $\leftrightarrow$ orange) : largeur et position par multiples de 2 octets = 7 points logiques.
+     Un octet sans violet, vert, bleu ni orange garde le bit 7 de l'écran (bit 7 du masque à 1) :
+     7 points blancs donnent \texttt{80 80 7F 7F}.};
+\end{tikzpicture}

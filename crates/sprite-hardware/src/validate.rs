@@ -764,6 +764,12 @@ pub enum BlockProblem {
     PartialMask,
     /// Couleurs d'un groupe YJK sans chrominance commune.
     YjkColors,
+    /// Haute résolution Apple II : deux groupes de couleurs (violet/vert et
+    /// bleu/orange) dans un même octet de 7 points de l'écran.
+    HgrGroups {
+        /// Octet de la ligne du sprite (0 = premier).
+        byte: u32,
+    },
     /// Pixels Hold-And-Modify inaccessibles sur une ligne (ni couleur de
     /// base, ni une seule composante changée par rapport au pixel de gauche).
     HamUnreachable {
@@ -859,6 +865,15 @@ impl BlockIssue {
                 ),
                 "quantifier le groupe en YJK (réparation assistée)",
             ),
+            BlockProblem::HgrGroups { byte } => (
+                format!(
+                    "ligne {}, octet {byte} de la ligne (points {} à {}) : violet ou vert et bleu ou orange dans le même octet ; le bit 7 de l'octet choisit un seul groupe (violet/vert ou bleu/orange)",
+                    self.rect.y,
+                    self.rect.x,
+                    self.rect.right() - 1
+                ),
+                "n'utiliser qu'un groupe dans ces points, ou du noir et du blanc ; réparation assistée : le groupe le plus représenté est gardé (violet/vert en cas d'égalité), les autres points prennent la couleur la plus proche parmi noir, blanc et ce groupe",
+            ),
             BlockProblem::HamUnreachable { pixels } => (
                 format!(
                     "ligne {} : {pixels} pixel(s) Hold-And-Modify inaccessibles à partir de x = {} (ni couleur de base, ni une seule composante R, V ou B changée par rapport au pixel de gauche — en HAM8, seuls ses 6 bits forts changent, les 2 bits faibles restent ceux du pixel de gauche ; après un pixel transparent ou en début de ligne, seule une couleur de base est permise)",
@@ -930,9 +945,9 @@ pub fn block_issues(
         Constraint::YjkGroups => Size::new(4, 1),
         Constraint::UniformBlockMask { block } => block,
         Constraint::SpectrumAttributes => Size::new(8, 8),
-        Constraint::ColorsPerSpriteLine { .. } | Constraint::HoldAndModify(_) => {
-            Size::new(frame.size().width, 1)
-        }
+        Constraint::ColorsPerSpriteLine { .. }
+        | Constraint::HoldAndModify(_)
+        | Constraint::AppleHgrGroups => Size::new(frame.size().width, 1),
     };
     let size = frame.size();
     let mut out = Vec::new();
@@ -952,6 +967,10 @@ pub fn block_issues(
             let usage: Vec<(Px, usize)> = usage.into_iter().collect();
             if let Constraint::HoldAndModify(ham) = constraint {
                 out.extend(ham_row_issue(ham, ctx, frame, transparency, rect, usage));
+                continue;
+            }
+            if constraint == Constraint::AppleHgrGroups {
+                out.extend(hgr_row_issues(ctx, frame, transparency, rect.y));
                 continue;
             }
             let codes = distinct_codes(ctx, &usage);
@@ -1022,7 +1041,7 @@ pub fn block_issues(
                     }
                 }
                 // Traitée avant le match (ham_row_issue).
-                Constraint::HoldAndModify(_) => {}
+                Constraint::HoldAndModify(_) | Constraint::AppleHgrGroups => {}
                 Constraint::BrightHalves { .. } => {
                     // Index distincts (la moitié de la CLUT dépend de l'index).
                     let halves: Vec<Px> = usage.iter().map(|&(i, _)| i / 8).collect();
@@ -1070,6 +1089,50 @@ pub fn block_issues(
         }
     }
     out
+}
+
+/// Octets de la ligne `y` d'une frame haute résolution Apple II qui mêlent
+/// les deux groupes de couleurs (voir `profiles::apple2::hgr_group`) ; le
+/// rectangle couvre les points logiques qui touchent l'octet.
+fn hgr_row_issues(
+    ctx: &ColorContext,
+    frame: &Frame,
+    transparency: Transparency,
+    y: i32,
+) -> Vec<BlockIssue> {
+    use crate::profiles::apple2::{hgr_byte_of, hgr_group};
+    let width = frame.size().width;
+    let bytes = (2 * width).div_ceil(7);
+    // Groupes rencontrés (bit 0 : groupe 0, bit 1 : groupe 1) par octet.
+    let mut seen = vec![0u8; bytes as usize];
+    let mut usage: Vec<BTreeMap<Px, usize>> = vec![BTreeMap::new(); bytes as usize];
+    for x in 0..width {
+        let p = sprite_core::Point::new(x as i32, y);
+        if !frame.is_opaque(p, transparency) {
+            continue;
+        }
+        let Some(v) = frame.pixels.get(p) else {
+            continue;
+        };
+        let code = ctx.codes.get(v as usize).map_or(0, |c| c.0);
+        if let Some((g, odd)) = hgr_group(code) {
+            let b = hgr_byte_of(x, odd) as usize;
+            seen[b] |= 1 << u8::from(g);
+            *usage[b].entry(v).or_default() += 1;
+        }
+    }
+    (0..bytes)
+        .filter(|&b| seen[b as usize] == 3)
+        .map(|b| {
+            let (x0, x1) = (7 * b / 2, ((7 * b + 6) / 2).min(width - 1));
+            BlockIssue {
+                code: "a2.hgr.groups",
+                rect: Rect::new(x0 as i32, y, x1 - x0 + 1, 1),
+                problem: BlockProblem::HgrGroups { byte: b },
+                usage: std::mem::take(&mut usage[b as usize]).into_iter().collect(),
+            }
+        })
+        .collect()
 }
 
 /// Ligne `rect` d'une frame Hold-And-Modify : pixels inaccessibles
@@ -1609,6 +1672,48 @@ mod tests {
             crate::model::default_fill(mode),
         )
         .unwrap()
+    }
+
+    #[test]
+    fn apple_hgr_groups_positive_and_negative() {
+        let (_, mode) = find_mode("apple2e", "sw-hgr").unwrap();
+        let mut p = Project::new(
+            "t",
+            "apple2e",
+            "sw-hgr",
+            default_palette(mode),
+            Size::new(14, 1),
+            0,
+        )
+        .unwrap();
+        let fr = SpriteRef::new(0, 0).anim(0).frame(0);
+        let paint = |p: &mut Project, x: i32, v: u32| {
+            p.frame_mut(fr)
+                .unwrap()
+                .paint(Point::new(x, 0), Ink::Color(v), Transparency::Mask);
+        };
+        // Octet 0 (points logiques 0–2 et point pair de 3) : violet, vert,
+        // blanc ; point 3 orange : son point impair (7) est dans l'octet 1.
+        for (x, v) in [(0, 1), (1, 2), (2, 5), (3, 4), (4, 3)] {
+            paint(&mut p, x, v);
+        }
+        assert!(!validate_project(&p).has_errors());
+        // Point 3 bleu : point pair 6, dans l'octet 0 avec violet et vert.
+        paint(&mut p, 3, 3);
+        let r = validate_project(&p);
+        let d = r
+            .diagnostics
+            .iter()
+            .find(|d| d.code == "a2.hgr.groups")
+            .expect("a2.hgr.groups");
+        assert_eq!(d.location.region, Some(Rect::new(0, 0, 4, 1)));
+        // Réparation : le groupe majoritaire (violet/vert) est gardé.
+        let ctx = ColorContext::for_sprite(mode, &p, &p.sheets[0].sprites[0]);
+        let out = crate::repair::repair_frame(mode, &ctx, p.frame(fr).unwrap()).unwrap();
+        *p.frame_mut(fr).unwrap() = out.frame;
+        assert!(!validate_project(&p).has_errors());
+        let v = p.frame(fr).unwrap().pixels.get(Point::new(3, 0)).unwrap();
+        assert!([0, 1, 2, 5].contains(&v), "point 3 → {v}");
     }
 
     #[test]

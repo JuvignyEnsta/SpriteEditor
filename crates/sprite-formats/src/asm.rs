@@ -39,6 +39,10 @@
 //!   MODE 4), [`SAM_MODE2_DRAW`] et [`sam_mode_example_sbt`] (SAM MODE 1 à
 //!   3), [`cpcplus_sw_example_cpr`] (CPC Plus, modes logiciels),
 //!   [`next_example_nex`] (Spectrum Next, `--zxnext`) ;
+//! - 6502 (vasm `vasm6502_oldstyle`), Apple //e : [`a2_draw_routine`] et
+//!   [`a2_example`] ;
+//! - 65816 (cc65 : `ca65` + `ld65`), Apple IIGS : [`GS_DRAW_MASKED`] et
+//!   [`gs_example`] ;
 //! - 68008 (vasm `vasmm68k_mot -m68008`), Sinclair QL : [`QL_DRAW_MASKED`] et
 //!   [`ql_example`] ;
 //! - 68000 (vasm `vasmm68k_mot`) : [`ST_DRAW_MASKED`] et [`st_example_prg`]
@@ -3794,6 +3798,376 @@ sprite: incbin  "{data}",0,{frame_len}
         mc = e.mc_stat,
         fill = e.fill,
         routine = QL_DRAW_MASKED,
+        data = e.data,
+        frame_len = e.frame_len(),
+    )
+}
+
+/// Routines 65816 de l'Apple IIGS (cc65 : `ca65`, syntaxe 65816 avec
+/// `.p816`), format `gs-shr` (super haute résolution 320×200). Variables en
+/// **page directe** (le programme met `D = 0`) : `GS_ECRAN` (3 octets,
+/// adresse longue), `GS_LARGEUR`, `GS_HAUTEUR`, `GS_COMPTE` (2 octets).
+///
+/// - **`gs_scr_addr`** : mode natif, `A` sur 16 bits = ligne (0–199), `Y` sur
+///   16 bits = colonne d'octet (0–159) → `GS_ECRAN` = `$E1:2000 + 160 ×
+///   ligne + colonne`. Détruit `A`, `GS_COMPTE`.
+/// - **`gs_draw_masked`** : mode natif, `X` = adresse des données dans la
+///   banque de données (`DB`), `GS_ECRAN` = adresse longue de l'octet en haut
+///   à gauche, `GS_LARGEUR` = largeur en octets, `GS_HAUTEUR` = hauteur ;
+///   pour chaque octet : `écran = (écran AND masque) OR données`. Préserve
+///   les largeurs de registres (`PHP`/`PLP`) ; détruit `A`, `X`, `Y`,
+///   `GS_ECRAN`, `GS_COMPTE`. Pile : 3 octets.
+/// - **Positionnement** : à l'octet près (2 points), à la ligne près. Aucun
+///   découpage. NEWVIDEO (`$C029`) doit déjà valoir `$C1`.
+pub const GS_DRAW_MASKED: &str = r#"; ---------------------------------------------------------------------------
+; gs_draw_masked : sprite masqué au format gs-shr, Apple IIGS (super haute
+;   résolution 320x200). CPU 65816, assembleur ca65 (cc65).
+;   Variables en page directe : GS_ECRAN (3 octets, adresse longue $E1xxxx),
+;   GS_LARGEUR, GS_HAUTEUR, GS_COMPTE (2 octets).
+;   Entrée (mode natif) : X = adresse des données (masque, données par octet)
+;   dans la banque de données ; GS_ECRAN = octet en haut à gauche.
+;   Écran : (écran AND masque) OR données ; 160 octets par ligne.
+;   Détruit : A, X, Y, GS_ECRAN, GS_COMPTE. Largeurs M/X restaurées.
+; ---------------------------------------------------------------------------
+GS_ECRAN   = $F0
+GS_LARGEUR = $F3
+GS_HAUTEUR = $F5
+GS_COMPTE  = $F7
+
+gs_draw_masked:
+        php
+        sep #$20                ; A sur 8 bits
+        rep #$10                ; X, Y sur 16 bits
+        .a8
+        .i16
+        ldy GS_HAUTEUR
+        sty GS_COMPTE
+@ligne: ldy #0
+@octet: lda [GS_ECRAN],y
+        and a:$0000,x           ; masque : $F = point transparent
+        ora a:$0001,x           ; données
+        sta [GS_ECRAN],y
+        inx
+        inx
+        iny
+        cpy GS_LARGEUR
+        bne @octet
+        rep #$20
+        .a16
+        lda GS_ECRAN
+        clc
+        adc #160                ; ligne suivante (même banque)
+        sta GS_ECRAN
+        sep #$20
+        .a8
+        ldy GS_COMPTE
+        dey
+        sty GS_COMPTE
+        bne @ligne
+        plp
+        rts
+
+; gs_scr_addr : mode natif, A (16 bits) = ligne 0-199, Y (16 bits) = colonne
+;   d'octet 0-159 -> GS_ECRAN = $E1:2000 + 160 ligne + colonne.
+gs_scr_addr:
+        php
+        rep #$30
+        .a16
+        .i16
+        asl a
+        asl a
+        asl a
+        asl a
+        asl a                   ; 32 ligne
+        sta GS_COMPTE
+        asl a
+        asl a                   ; 128 ligne
+        clc
+        adc GS_COMPTE
+        adc #$2000
+        sta GS_ECRAN
+        tya
+        clc
+        adc GS_ECRAN
+        sta GS_ECRAN
+        sep #$20
+        .a8
+        lda #$E1
+        sta GS_ECRAN+2
+        plp
+        rts
+"#;
+
+/// Configuration `ld65` du programme d'exemple de l'Apple IIGS : binaire
+/// brut chargé en `$00:2000` (`ld65 -C exemple.cfg -o exemple.bin
+/// exemple.o`).
+pub const GS_LD65_CFG: &str = "MEMORY { RAM: start = $2000, size = $9000, file = %O; }\nSEGMENTS { CODE: load = RAM, type = rw; }\n";
+
+/// Taille maximale (octets) de la frame que contient le programme d'exemple
+/// : programme et données restent dans `$00:2000`–`$00:AFFF`, sous les
+/// entrées-sorties de `$C000` (le code occupe moins de 400 octets).
+pub const GS_BIN_FRAME_MAX: usize = 36_000;
+
+/// Paramètres du programme d'exemple de l'Apple IIGS.
+#[derive(Debug, Clone)]
+pub struct GsExample<'a> {
+    /// Fichier `gs-shr` ; seule la première frame est incluse.
+    pub data: &'a str,
+    /// Fichier de palette (32 octets, palette 0).
+    pub palette: &'a str,
+    /// Mot de remplissage de l'écran (deux octets répétés).
+    pub fill: u16,
+    /// Largeur du sprite en octets.
+    pub width_bytes: u16,
+    /// Hauteur en lignes.
+    pub height: u16,
+    /// Positions (ligne, colonne d'octet).
+    pub positions: &'a [(u16, u16)],
+}
+
+impl GsExample<'_> {
+    /// Octets de la première frame dans le fichier de données.
+    pub fn frame_len(&self) -> u32 {
+        2 * u32::from(self.width_bytes) * u32::from(self.height)
+    }
+}
+
+/// Programme d'exemple de l'Apple IIGS : binaire brut pour `$00:2000`
+/// (`ca65 exemple.s && ld65 -C exemple.cfg -o exemple.bin exemple.o`). Il
+/// masque les interruptions, passe en mode natif, met la banque de données
+/// à 0 et `D = 0`, écrit NEWVIDEO (`$C1` : super haute résolution, mémoire
+/// linéaire) **avant** toute écriture en `$E1:2000`, remplit l'image de
+/// `fill`, met les 200 SCB à 0 (palette 0, mode 320), copie la palette 0,
+/// affiche le sprite aux positions demandées et boucle sans fin. À lancer en
+/// `$00:2000` (par exemple depuis le moniteur : `2000G`, après chargement).
+pub fn gs_example(e: &GsExample<'_>) -> String {
+    let mut calls = String::new();
+    for &(y, col) in e.positions {
+        calls.push_str(&format!(
+            "        lda #{y}\n        ldy #{col}\n        jsr gs_scr_addr\n        lda #{}\n        sta GS_LARGEUR\n        lda #{}\n        sta GS_HAUTEUR\n        ldx #sprite\n        jsr gs_draw_masked\n",
+            e.width_bytes, e.height
+        ));
+    }
+    format!(
+        r#"; Programme Apple IIGS d'exemple généré par l'éditeur de sprites rétro.
+; CPU 65816, cc65 : ca65 exemple.s && ld65 -C exemple.cfg -o exemple.bin exemple.o
+; Binaire brut à charger et lancer en $00:2000.
+        .p816
+        .smart -
+start:  sei
+        clc
+        xce                     ; mode natif
+        phk
+        plb                     ; banque de données = banque du programme
+        pea $0000
+        pld                     ; page directe en $0000
+        sep #$30
+        .a8
+        .i8
+        lda #$C1                ; NEWVIDEO : SHR + mémoire linéaire, AVANT l'image
+        sta $E0C029
+        rep #$30
+        .a16
+        .i16
+        ldx #0                  ; image : 32 000 octets en $E1:2000
+        lda #${fill:04X}
+fond:   sta $E12000,x
+        inx
+        inx
+        cpx #32000
+        bne fond
+        ldx #0                  ; SCB : palette 0, mode 320, sans remplissage
+        lda #0
+scb:    sta $E19D00,x
+        inx
+        inx
+        cpx #200
+        bne scb
+        ldx #0                  ; palette 0
+pal:    lda palette,x
+        sta $E19E00,x
+        inx
+        inx
+        cpx #32
+        bne pal
+{calls}fin:    bra fin
+
+{routine}
+palette:
+        .incbin "{palette}", 0, 32
+sprite:
+        .incbin "{data}", 0, {frame_len}
+"#,
+        fill = e.fill,
+        routine = GS_DRAW_MASKED,
+        palette = e.palette,
+        data = e.data,
+        frame_len = e.frame_len(),
+    )
+}
+
+/// Routine 6502 de l'Apple //e (vasm `vasm6502_oldstyle`), format `a2-hgr`
+/// (haute résolution, page 1). Le texte comprend la table des adresses des
+/// 192 lignes (`a2_lo`, `a2_hi`, voir
+/// `sprite_hardware::profiles::apple2::hgr_line_address`).
+///
+/// - **`a2_draw_masked`** : page zéro `$F0/$F1` = données d'une frame,
+///   `$F2` = ligne (0–191), `$F3` = colonne d'octet (0–39, **paire** pour
+///   garder les couleurs), `$F4` = largeur en octets, `$F5` = hauteur ; par
+///   ligne : `écran = (écran AND masque) OR données` (masques puis données de
+///   la ligne). Détruit `A`, `X`, `Y`, `$F0`–`$FB`.
+/// - **Positionnement** : à 2 octets près (7 points logiques, 14 points de
+///   l'écran), à la ligne près. Aucun découpage.
+pub fn a2_draw_routine() -> String {
+    let table = |hi: bool| -> String {
+        (0..192u32)
+            .map(|y| {
+                let a = sprite_hardware::profiles::apple2::hgr_line_address(y);
+                format!("${:02X}", if hi { a >> 8 } else { a & 0xFF })
+            })
+            .collect::<Vec<_>>()
+            .chunks(16)
+            .map(|c| format!("        byte {}\n", c.join(",")))
+            .collect()
+    };
+    format!(
+        r#"; ---------------------------------------------------------------------------
+; a2_draw_masked : sprite haute résolution masqué (format a2-hgr), Apple //e.
+;   CPU 6502, vasm6502_oldstyle. Page 1 de la haute résolution ($2000).
+;   Entrée (page zéro) : $F0/$F1 = données d'une frame (par ligne : masques
+;   puis données), $F2 = ligne 0-191, $F3 = colonne d'octet (paire),
+;   $F4 = largeur en octets, $F5 = hauteur.
+;   Écran : (écran AND masque) OR données. Détruit A, X, Y, $F0-$FB.
+; ---------------------------------------------------------------------------
+a2_draw_masked:
+        lda $F5
+        sta $F6                 ; compteur de lignes
+a2dm_ligne:
+        ldx $F2                 ; adresse de la ligne + colonne -> $FA/$FB
+        clc
+        lda a2_lo,x
+        adc $F3
+        sta $FA
+        lda a2_hi,x
+        adc #0
+        sta $FB
+        clc                     ; $F8/$F9 = données (après les masques)
+        lda $F0
+        adc $F4
+        sta $F8
+        lda $F1
+        adc #0
+        sta $F9
+        ldy #0
+a2dm_octet:
+        lda ($FA),y
+        and ($F0),y             ; masque
+        ora ($F8),y             ; données
+        sta ($FA),y
+        iny
+        cpy $F4
+        bne a2dm_octet
+        clc                     ; ligne suivante des données
+        lda $F8
+        adc $F4
+        sta $F0
+        lda $F9
+        adc #0
+        sta $F1
+        inc $F2
+        dec $F6
+        bne a2dm_ligne
+        rts
+
+; Adresses des 192 lignes de la page 1 (octets bas, puis hauts).
+a2_lo:
+{lo}a2_hi:
+{hi}"#,
+        lo = table(false),
+        hi = table(true),
+    )
+}
+
+/// Taille maximale (octets) de la frame que contient le programme d'exemple
+/// de l'Apple //e : programme et données dans `$6000`–`$BEFF` (le code et
+/// les tables occupent moins de 700 octets).
+pub const A2_BIN_FRAME_MAX: usize = 23_000;
+
+/// Paramètres du programme d'exemple de l'Apple //e.
+#[derive(Debug, Clone)]
+pub struct A2Example<'a> {
+    /// Fichier `a2-hgr` ; seule la première frame est incluse.
+    pub data: &'a str,
+    /// Octets de fond des colonnes paires et impaires.
+    pub fill: (u8, u8),
+    /// Largeur du sprite en octets.
+    pub width_bytes: u8,
+    /// Hauteur en lignes.
+    pub height: u8,
+    /// Positions (ligne, colonne d'octet paire).
+    pub positions: &'a [(u8, u8)],
+}
+
+impl A2Example<'_> {
+    /// Octets de la première frame dans le fichier de données.
+    pub fn frame_len(&self) -> u32 {
+        2 * u32::from(self.width_bytes) * u32::from(self.height)
+    }
+}
+
+/// Programme d'exemple de l'Apple //e : binaire brut pour `$6000` (vasm
+/// `vasm6502_oldstyle -Fbin`, à lancer par `6000G` depuis le moniteur ou
+/// `CALL 24576` depuis le BASIC). Il masque les interruptions, remplit la
+/// page 1 de la haute résolution (`$2000`–`$3FFF`) des octets de fond,
+/// coupe 80STORE, 80 colonnes et la double haute résolution, passe en
+/// graphique plein écran haute résolution page 1, affiche le sprite aux
+/// positions demandées et boucle sans fin.
+pub fn a2_example(e: &A2Example<'_>) -> String {
+    let mut calls = String::new();
+    for &(y, col) in e.positions {
+        calls.push_str(&format!(
+            "        lda #<sprite\n        sta $F0\n        lda #>sprite\n        sta $F1\n        lda #{y}\n        sta $F2\n        lda #{col}\n        sta $F3\n        lda #{}\n        sta $F4\n        lda #{}\n        sta $F5\n        jsr a2_draw_masked\n",
+            e.width_bytes, e.height
+        ));
+    }
+    format!(
+        r#"; Programme Apple //e d'exemple généré par l'éditeur de sprites rétro.
+; CPU 6502, vasm : vasm6502_oldstyle -Fbin -o exemple.bin exemple.s
+; Binaire brut à charger et lancer en $6000 (6000G, ou CALL 24576).
+        org $6000
+start:  sei
+        lda #$00                ; fond : page 1 ($2000-$3FFF)
+        sta $FA
+        lda #$20
+        sta $FB
+        ldy #0
+fond:   lda #${f0:02X}
+        sta ($FA),y
+        iny
+        lda #${f1:02X}
+        sta ($FA),y
+        iny
+        bne fond
+        inc $FB
+        lda $FB
+        cmp #$40
+        bne fond
+        sta $C000               ; 80STORE coupé
+        sta $C00C               ; 80 colonnes coupé
+        sta $C05F               ; AN3 : double haute résolution coupée
+        lda $C050               ; graphique
+        lda $C052               ; plein écran
+        lda $C054               ; page 1
+        lda $C057               ; haute résolution
+{calls}fin:    jmp fin
+
+{routine}
+sprite:
+        incbin "{data}",0,{frame_len}
+"#,
+        f0 = e.fill.0,
+        f1 = e.fill.1,
+        routine = a2_draw_routine(),
         data = e.data,
         frame_len = e.frame_len(),
     )

@@ -150,6 +150,10 @@ Atari STE [atari-ste] — export natif testé
 Atari Falcon 030 [atari-falcon] — export natif testé
     sw-256           Logiciel, 320×240, 256 couleurs parmi 262 144 (8 bitplans) export natif testé
     sw-tc            Logiciel, 320×240, couleur vraie 16 bits (RGB 565)      export natif testé
+Apple //e [apple2e] — export natif testé
+    sw-hgr           Logiciel, haute résolution (140×192 points logiques, 6 couleurs) export natif testé
+Apple IIGS [apple2gs] — export natif testé
+    sw-shr320        Logiciel, super haute résolution 320×200 (16 couleurs parmi 4096) export natif testé
 \end{lstlisting}
 
 \lstinline{sprite-cli exporters [projet]} liste tous les exporteurs, ou
@@ -196,6 +200,10 @@ dai-linear     DAI : sprite logiciel masqué par champs de 8 points (générateu
 dai-asm        DAI : routine 8080 d'affichage masqué (sjasmplus --i8080) + programme d'exemple validé par émulateur
 ql-linear      Sinclair QL : sprite logiciel masqué en MODE 4 ou MODE 8     validé par émulateur
 ql-asm         Sinclair QL : routine 68008 d'affichage masqué (vasm) + programme d'exemple validé par émulateur
+a2-hgr         Apple //e : sprite logiciel masqué en haute résolution (6 couleurs) validé par émulateur
+a2-asm         Apple //e : routine 6502 d'affichage masqué (vasm) + programme d'exemple validé par émulateur
+gs-shr         Apple IIGS : sprite logiciel masqué en super haute résolution 320×200, palette validé par émulateur
+gs-asm         Apple IIGS : routine 65816 d'affichage masqué (ca65) + programme d'exemple validé par émulateur
 cpcplus-asic   CPC Plus : sprites ASIC (256 octets) et palette des sprites  validé par émulateur
 cpcplus-cpr    CPC Plus : cartouche d'exemple (.cpr, sjasmplus) affichant le sprite ASIC 0 validé par émulateur
 amiga-sprite   Amiga OCS : structures de sprites DMA (mots de contrôle + données) validé par émulateur
@@ -322,6 +330,43 @@ Sinclair QL [sinclair-ql] — export natif testé
     sw-mode4         Logiciel, MODE 4 (512×256, 4 couleurs)                  export natif testé
     sw-mode8         Logiciel, MODE 8 (256×256, 8 couleurs)                  export natif testé
     (prévu)          Second écran et clignotement
+\end{lstlisting}
+
+L'Apple~//e et l'Apple IIGS ont chacun leurs deux exporteurs
+(sections~\ref{sec:sauv-a2} et~\ref{sec:sauv-iigs}). Sortie réelle :
+\begin{lstlisting}
+$ sprite-cli new --machine apple2e --mode sw-hgr --name balle a2.rsprite
+projet créé : a2.rsprite
+$ sprite-cli exporters a2.rsprite
+png-atlas      Planche PNG + métadonnées TXT/JSON                           générique
+a2-hgr         Apple //e : sprite logiciel masqué en haute résolution (6 couleurs) validé par émulateur
+a2-asm         Apple //e : routine 6502 d'affichage masqué (vasm) + programme d'exemple validé par émulateur
+code-c         Code C/C++ : données natives + fonction d'accès (en-tête .h) validé par tests (vecteurs)
+code-rust      Code Rust : données natives + fonction d'accès (module .rs)  validé par tests (vecteurs)
+code-python    Code Python : données natives + fonction d'accès (module .py) validé par tests (vecteurs)
+$ sprite-cli new --machine apple2gs --mode sw-shr320 --name balle gs.rsprite
+projet créé : gs.rsprite
+$ sprite-cli exporters gs.rsprite
+png-atlas      Planche PNG + métadonnées TXT/JSON                           générique
+gs-shr         Apple IIGS : sprite logiciel masqué en super haute résolution 320×200, palette validé par émulateur
+gs-asm         Apple IIGS : routine 65816 d'affichage masqué (ca65) + programme d'exemple validé par émulateur
+code-c         Code C/C++ : données natives + fonction d'accès (en-tête .h) validé par tests (vecteurs)
+code-rust      Code Rust : données natives + fonction d'accès (module .rs)  validé par tests (vecteurs)
+code-python    Code Python : données natives + fonction d'accès (module .py) validé par tests (vecteurs)
+\end{lstlisting}
+Les projets créés ont la taille par défaut du mode : 14×16 points
+logiques pour l'Apple~//e (largeur multiple de 7), 16×16 pour le IIGS.
+\lstinline{sprite-cli profiles --all} ajoute sous les deux machines ce qui
+reste prévu :
+\begin{lstlisting}
+Apple //e [apple2e] — export natif testé
+    sw-hgr           Logiciel, haute résolution (140×192 points logiques, 6 couleurs) export natif testé
+    (prévu)          Basse résolution et double basse résolution
+    (prévu)          Double haute résolution
+Apple IIGS [apple2gs] — export natif testé
+    sw-shr320        Logiciel, super haute résolution 320×200 (16 couleurs parmi 4096) export natif testé
+    (prévu)          Super haute résolution 640×200
+    (prévu)          Palettes par ligne, mode remplissage
 \end{lstlisting}
 
 \section{Créer et inspecter un projet}

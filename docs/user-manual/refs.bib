@@ -605,3 +605,43 @@
   urldate = {2026-11-26},
   note    = {Version 1.1.2 utilisée par \texttt{sprite-verify ql}, avec la ROM Minerva 1.98 fournie avec l'émulateur ; décodage de l'écran (\texttt{src/SDL2screen.c}, \texttt{emulatorUpdatePixelBufferQL}), registre de mode (\texttt{QL\_hardware.c}, \texttt{SetDisplay}), couleurs \texttt{QLcolors}}
 }
+
+@manual{a2e-techref,
+  author       = {{Apple Computer}},
+  title        = {Apple IIe Technical Reference Manual},
+  organization = {Apple Computer, Inc.},
+  year         = {1985},
+  note         = {Haute résolution (page~1 en \texttt{\$2000}, lignes entrelacées, 7 points par octet, bit~7), commutateurs vidéo ; référence \texttt{[apple2-hgr]} de \texttt{verification.md}}
+}
+
+@book{sather-iie,
+  author    = {Jim Sather},
+  title     = {Understanding the Apple IIe},
+  publisher = {Quality Software},
+  year      = {1985},
+  note      = {Génération de la couleur NTSC et retard d'un demi-point du bit~7 ; référence \texttt{[apple2-hgr]}}
+}
+
+@manual{iigs-hwref,
+  author       = {{Apple Computer}},
+  title        = {Apple IIGS Hardware Reference},
+  organization = {Apple Computer, Inc.},
+  year         = {1987},
+  note         = {Super haute résolution (\texttt{\$E1:2000}), SCB, palettes \texttt{\$0RGB}, registre NEWVIDEO ; référence \texttt{[iigs-shr]} de \texttt{verification.md}}
+}
+
+@online{apple2-mame,
+  author  = {{Projet MAME}},
+  title   = {{MAME} -- pilotes Apple~II et Apple IIGS (\texttt{apple2video.cpp}, \texttt{apple2gs.cpp})},
+  url     = {https://github.com/mamedev/mame/tree/master/src/mame/apple},
+  urldate = {2026-11-26},
+  note    = {Version 0.264 (pilotes \texttt{apple2e}, \texttt{apple2gs}, \texttt{apple2gsr1}) utilisée par \texttt{sprite-verify apple2} et \texttt{apple2gs} ; \texttt{hgr\_update} et \texttt{artifact\_color\_lut} (couleurs NTSC), \texttt{screen\_update\_GS}, \texttt{auxram0000\_w}}
+}
+
+@online{cc65,
+  author  = {{Projet cc65}},
+  title   = {cc65 -- compilateur C et assembleur pour les systèmes 6502 et 65816},
+  url     = {https://cc65.github.io/},
+  urldate = {2026-11-26},
+  note    = {Paquet Ubuntu 2.19-1 (\texttt{ca65}, \texttt{ld65}) utilisé pour le programme d'exemple de \texttt{gs-asm} et par \texttt{sprite-verify apple2gs}}
+}

@@ -5,8 +5,8 @@
 
 use crate::model::{MachineProfile, ModeProfile};
 use crate::profiles::{
-    amiga, archimedes, atari, c64, cpc, cpcplus, dai, enterprise, msx1, msx2, msx2plus, next, oric,
-    pc, planned, ql, sam, spectrum, thomson, ti99, vga,
+    amiga, apple2, apple2gs, archimedes, atari, c64, cpc, cpcplus, dai, enterprise, msx1, msx2,
+    msx2plus, next, oric, pc, planned, ql, sam, spectrum, thomson, ti99, vga,
 };
 use std::sync::OnceLock;
 
@@ -256,6 +256,24 @@ const IMPLEMENTED: &[MachineProfile] = &[
         modes: atari::FALCON_MODES,
         planned: planned::ATARI_FALCON,
         notes: "Sprites logiciels ; 320×240 sur moniteur VGA.",
+    },
+    MachineProfile {
+        id: "apple2e",
+        name: "Apple //e",
+        family: "Apple",
+        models: &["Apple //e", "Apple //e améliorée"],
+        modes: apple2::MODES,
+        planned: planned::APPLE2,
+        notes: "Sprites logiciels en haute résolution (6 couleurs NTSC).",
+    },
+    MachineProfile {
+        id: "apple2gs",
+        name: "Apple IIGS",
+        family: "Apple",
+        models: &["Apple IIGS (ROM 01)", "Apple IIGS (ROM 03)"],
+        modes: apple2gs::MODES,
+        planned: planned::APPLE2GS,
+        notes: "Sprites logiciels en super haute résolution 320×200 (palette 0).",
     },
 ];
 

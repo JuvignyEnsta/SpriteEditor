@@ -1370,6 +1370,10 @@ fn mode_info(app: &EditorApp, ui: &mut egui::Ui) {
                     Constraint::ColorsPerSpriteLine { max } => {
                         format!("{max} couleur(s) par ligne de sprite")
                     }
+                    Constraint::AppleHgrGroups => {
+                        "un groupe de couleurs (violet/vert ou bleu/orange) par octet de 7 points"
+                            .to_owned()
+                    }
                     Constraint::HoldAndModify(ham) => format!(
                         "{} : {} registres de base ; sinon une seule composante changée par rapport au pixel de gauche",
                         ham.label(),

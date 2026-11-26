@@ -34,8 +34,9 @@ qui partage l'export du MSX1, n'a pas été émulé lui-même, et le TO7
 d'origine (8 couleurs) n'a pas été exécuté ; le MSX turbo~R, qui partage
 les exports du MSX2+, n'a pas encore été émulé (ROM système requises) ;
 l'Enterprise a été émulé dans sa version 128 seulement ; les programmes
-d'exemple de l'Enterprise et du DAI ont été écrits directement dans la
-mémoire de l'émulateur, sans passer par leur chargement normal. Aucun export n'a
+d'exemple de l'Enterprise, du DAI, de l'Apple~//e et de l'Apple IIGS ont
+été écrits directement dans la mémoire de l'émulateur, sans passer par
+leur chargement normal. Aucun export n'a
 été vérifié sur matériel réel. Tous les modes acceptent aussi l'export
 générique \id{png-atlas} et, s'ils ont un exporteur natif, les générateurs de
 code \id{code-c}, \id{code-rust} et \id{code-python}
@@ -1361,6 +1362,175 @@ exigences que les autres (référence technique, tests, vérification en
 \end{tabular}
 \end{table}
 
+\subsection{Apple~//e (\id{apple2e}) --- Apple~//e, Apple~//e améliorée}
+\label{sec:apple2e}
+
+Sprites \textbf{logiciels} masqués dans la \textbf{haute résolution} (HGR)
+de l'Apple~//e, page~1 en \texttt{\$2000}--\texttt{\$3FFF}
+\cite{a2e-techref,sather-iie,apple2-mame}. Comme le Sinclair QL, cette
+machine \textbf{n'est pas citée par le cahier d'inception} : elle a été
+ajoutée le 26 novembre 2026 à la demande de l'utilisateur, avec les mêmes
+exigences que les autres. Les couleurs naissent du signal NTSC : l'éditeur
+décrit l'écran en 140 points logiques de deux points de l'écran
+(section~\ref{sec:a2-hgr}, figure~\ref{fig:a2-hgr}).
+\begin{center}
+\small
+\begin{tabular}{@{}llllll@{}}
+  \toprule
+  Mode & Écran & Pixels & Couleurs & Taille & Défaut \\
+  \midrule
+  \id{sw-hgr} & 140×192 points logiques & 2:1 & 6 fixes & largeur multiple de 7 & 14×16 \\
+  \bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}
+  \item \textbf{Palette imposée de 6 couleurs}
+    (tableau~\ref{tab:apple2e-palette}), dans l'ordre noir, violet, vert,
+    bleu, orange, blanc (l'index est le code ; diagnostic
+    \id{palette.fixed} si elle est modifiée). Les valeurs RVB d'affichage
+    sont celles de MAME ; un moniteur réel en diffère, ce qui n'a aucun
+    effet sur l'export, qui n'écrit que des bits.
+  \item \textbf{Contrainte} \id{a2.hgr.groups} : les points colorés dont le
+    point allumé tombe dans un même octet de 7 points de l'écran sont du
+    même groupe, violet/vert (bit~7 à~0) ou bleu/orange (bit~7 à~1) ; le
+    noir et le blanc vont partout (section~\ref{sec:a2-groupes}).
+  \item \textbf{Taille} : largeur multiple de \textbf{7 points logiques}
+    (2 octets), au plus 140×192 ; 14×16 par défaut ; grille de 7×8.
+    Position horizontale à \textbf{deux octets près} (7 points logiques,
+    colonne d'octet paire), verticale à la ligne près : un décalage d'un
+    seul octet échangerait violet et vert, bleu et orange.
+  \item \textbf{Transparence} par masque binaire au point logique près ;
+    les octets qui ne portent que du noir ou du blanc gardent le bit~7 de
+    l'écran.
+  \item \textbf{Ce que l'éditeur ne montre pas} : les \textbf{franges} du
+    signal NTSC aux transitions de couleur. L'intérieur des aplats a les
+    couleurs de l'éditeur ; un point isolé ou une alternance de couleurs
+    peut s'afficher autrement (section~\ref{sec:a2-hgr}). Ratio approché.
+  \item \textbf{Scènes} : pas de sprites matériels ; seules les références
+    des placements sont vérifiées (ni l'alignement sur 7 points ni les
+    groupes de couleurs de l'image assemblée).
+  \item \textbf{Exports} : \id{png-atlas}, \id{a2-hgr} (par ligne : les
+    masques puis les données des octets) et \id{a2-asm} (routine 6502
+    \id{a2\_draw\_masked} avec la table des 192 adresses de ligne, pour
+    \texttt{vasm6502\_oldstyle}, et programme d'exemple, binaire brut pour
+    \texttt{\$6000}, lancé par \texttt{6000G} ou \texttt{CALL 24576}),
+    générateurs de code (section~\ref{sec:sauv-a2}). Les deux exporteurs
+    sont \textbf{validés par émulateur} : MAME 0.264, pilote
+    \texttt{apple2e}, 0 colonne différente entre la capture et le rendu,
+    par une copie de l'algorithme de MAME, de la mémoire attendue
+    (26 novembre 2026). Le programme d'exemple a été écrit directement en
+    mémoire ; aucun essai sur une machine réelle.
+  \item \textbf{Non géré, prévu} (listé par
+    \lstinline{sprite-cli profiles --all}) : basse résolution et double
+    basse résolution (40×48 ou 80×48, 16 couleurs), double haute résolution
+    (140×192 en 16 couleurs, mémoire auxiliaire). Un aperçu NTSC des
+    franges dans l'éditeur est inscrit dans la feuille de route.
+\end{itemize}
+
+\begin{table}[htbp]
+\centering
+\small
+\caption[Palette de la haute résolution de l'Apple~//e]{Les 6 couleurs de
+  la haute résolution de l'Apple~//e : code (= index), nom, valeur RVB
+  d'affichage (palette de MAME) et codage du point logique (point pair,
+  point impair de l'écran ; bit~7 de l'octet du point allumé).}
+\label{tab:apple2e-palette}
+\newcommand{\pastille}[1]{\fcolorbox{gray}[HTML]{#1}{\rule{0pt}{0.55em}\rule{0.55em}{0pt}}}
+\begin{tabular}{@{}rlllcc@{}}
+  \toprule
+  Code & & Nom & RVB & Points (pair, impair) & Bit~7 \\
+  \midrule
+  0 & \pastille{000000} & noir   & \texttt{000000} & \texttt{00} & conservé \\
+  1 & \pastille{E628FF} & violet & \texttt{E628FF} & \texttt{10} & 0 \\
+  2 & \pastille{19D700} & vert   & \texttt{19D700} & \texttt{01} & 0 \\
+  3 & \pastille{1990FF} & bleu   & \texttt{1990FF} & \texttt{10} & 1 \\
+  4 & \pastille{E66F00} & orange & \texttt{E66F00} & \texttt{01} & 1 \\
+  5 & \pastille{FFFFFF} & blanc  & \texttt{FFFFFF} & \texttt{11} & conservé \\
+  \bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Apple IIGS (\id{apple2gs}) --- Apple IIGS (ROM 01, ROM 03)}
+\label{sec:apple2gs}
+
+Sprites \textbf{logiciels} masqués dans la \textbf{super haute résolution}
+320×200 de l'Apple IIGS, en \texttt{\$E1:2000} \cite{iigs-hwref,apple2-mame}.
+Machine \textbf{absente du cahier d'inception}, ajoutée le 26 novembre 2026
+à la demande de l'utilisateur. L'écran est fait d'octets de 2 points, d'un
+octet de contrôle (SCB) par ligne et de 16 palettes
+(section~\ref{sec:iigs-shr}, figure~\ref{fig:iigs-shr}).
+\begin{center}
+\small
+\begin{tabular}{@{}llllll@{}}
+  \toprule
+  Mode & Écran & Pixels & Couleurs & Points par octet & Défaut \\
+  \midrule
+  \id{sw-shr320} & 320×200 & 1:1 (approché) & 16 libres parmi 4096 & 2 & 16×16 \\
+  \bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}
+  \item \textbf{Palette libre} de 16 entrées au plus, chacune un mot
+    \texttt{\$0RGB} (4~bits par composante, 4096 couleurs ; l'infobulle
+    donne le code, \texttt{\$F70} pour l'orange). Palette initiale : la
+    palette standard du mode 320 de QuickDraw~II
+    (tableau~\ref{tab:apple2gs-palette}).
+  \item \textbf{Une seule palette pour tout l'écran} : l'export suppose
+    les 200 SCB à~0 (palette~0, mode 320, sans remplissage) ; l'éditeur
+    accepte plusieurs palettes logiques, mais l'export n'écrit que celle du
+    premier sprite.
+  \item \textbf{Aucune contrainte locale} de couleur : chaque point est un
+    index de 4~bits ; masque au point près ; aucune couleur n'est
+    transparente (l'index~0 est une couleur comme les autres).
+  \item \textbf{Taille} : largeur \textbf{paire} (un octet), au plus
+    320×200 ; 16×16 par défaut ; grille de 2×8. Position horizontale à
+    l'\textbf{octet} près (2 points), verticale à la ligne près.
+  \item \textbf{Scènes} : seules les références des placements sont
+    vérifiées.
+  \item \textbf{Exports} : \id{png-atlas}, \id{gs-shr} (par octet :
+    masque puis données ; palette \fichier{.pal} de 16 mots) et \id{gs-asm}
+    (routines 65816 \id{gs\_draw\_masked} et \id{gs\_scr\_addr} pour
+    \textbf{cc65} (\texttt{ca65}, \texttt{ld65}) et programme d'exemple,
+    binaire brut pour \texttt{\$00:2000}), générateurs de code
+    (section~\ref{sec:sauv-iigs}). Les deux exporteurs sont
+    \textbf{validés par émulateur} : MAME 0.264, pilotes \texttt{apple2gs}
+    (ROM~03) et \texttt{apple2gsr1} (ROM~01), 0 point différent avec les
+    deux ROM (26 novembre 2026). Le programme d'exemple a été écrit
+    directement en mémoire ; aucun essai sur une machine réelle.
+  \item \textbf{Non géré, prévu} (listé par
+    \lstinline{sprite-cli profiles --all}) : la super haute résolution
+    \textbf{640×200} (4 couleurs par point, selon sa colonne : MAME et la
+    documentation d'Apple ne répartissent pas les sous-palettes de la même
+    façon, désaccord à trancher avant d'exposer ce mode), les
+    \textbf{palettes par ligne} (SCB différents, jusqu'à 3200 couleurs) et
+    le \textbf{mode remplissage}.
+\end{itemize}
+
+\begin{table}[htbp]
+\centering
+\small
+\caption[Palette initiale de l'Apple IIGS]{Palette initiale du mode
+  \id{apple2gs/sw-shr320} (palette standard du mode 320 de QuickDraw~II) :
+  index, mot \texttt{\$0RGB}, nom et couleur affichée (chaque composante
+  $\times\,17$, comme MAME). Toutes les entrées sont modifiables.}
+\label{tab:apple2gs-palette}
+\newcommand{\pastille}[1]{\fcolorbox{gray}[HTML]{#1}{\rule{0pt}{0.55em}\rule{0.55em}{0pt}}}
+\begin{tabular}{@{}rlll@{\qquad}rlll@{}}
+  \toprule
+  Index & & Mot & Nom & Index & & Mot & Nom \\
+  \midrule
+  0 & \pastille{000000} & \texttt{\$0000} & noir       & 8  & \pastille{FFAA99} & \texttt{\$0FA9} & beige \\
+  1 & \pastille{777777} & \texttt{\$0777} & gris foncé & 9  & \pastille{FFFF00} & \texttt{\$0FF0} & jaune \\
+  2 & \pastille{884411} & \texttt{\$0841} & brun       & 10 & \pastille{00EE00} & \texttt{\$00E0} & vert \\
+  3 & \pastille{7722CC} & \texttt{\$072C} & violet     & 11 & \pastille{44DDFF} & \texttt{\$04DF} & bleu clair \\
+  4 & \pastille{0000FF} & \texttt{\$000F} & bleu       & 12 & \pastille{DDAAFF} & \texttt{\$0DAF} & lilas \\
+  5 & \pastille{008800} & \texttt{\$0080} & vert foncé & 13 & \pastille{7788FF} & \texttt{\$078F} & pervenche \\
+  6 & \pastille{FF7700} & \texttt{\$0F70} & orange     & 14 & \pastille{CCCCCC} & \texttt{\$0CCC} & gris clair \\
+  7 & \pastille{DD0000} & \texttt{\$0D00} & rouge      & 15 & \pastille{FFFFFF} & \texttt{\$0FFF} & blanc \\
+  \bottomrule
+\end{tabular}
+\end{table}
+
 \section{Familles du cahier d'inception et modes prévus}
 
 Le tableau~\ref{tab:prevues} reprend toutes les familles citées par le
@@ -1380,10 +1550,14 @@ TO8, bitmap~4 et~16 pour le TO9 ; VGA 12h et mode~X pour le PC VGA ; mode
 écran entrelacé et palettes par bande de lignes
 pour l'Enterprise ; modes caractères et changement de registre
 de couleur par ligne pour le DAI. Le Sinclair QL (section~\ref{sec:ql}),
-éditable depuis le 26 novembre 2026, ne figure pas dans le
-tableau~\ref{tab:prevues} : il n'est pas cité par le cahier et a été
-ajouté à la demande de l'utilisateur ; son second écran et son
-clignotement restent prévus. Les
+l'Apple~//e (section~\ref{sec:apple2e}) et l'Apple IIGS
+(section~\ref{sec:apple2gs}), éditables depuis le 26 novembre 2026, ne
+figurent pas dans le tableau~\ref{tab:prevues} : ils ne sont pas cités par
+le cahier et ont été ajoutés à la demande de l'utilisateur ; restent
+prévus le second écran et le clignotement du QL, la basse résolution, la
+double basse et la double haute résolution de l'Apple~//e, la super haute
+résolution 640×200, les palettes par ligne et le mode remplissage du
+IIGS. Les
 informations recueillies pour les préparer, et les corrections apportées au
 cahier (tableau~\ref{tab:corrections}), sont consignées dans
 \fichier{docs/hardware/verification.md}.

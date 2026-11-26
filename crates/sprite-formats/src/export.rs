@@ -38,9 +38,9 @@
 use crate::atlas::{self, AtlasOptions};
 use crate::error::FormatError;
 use crate::native::{
-    ScopedFrame, amiga, amiga_planar, archimedes, atari, c64, cpc, cpcplus, dai, enterprise, hex,
-    msx1, msx2, msx2_bitmap, msx2plus, next, oric, pc, ql, sam, sanitize, scoped_frames, spectrum,
-    thomson, vga,
+    ScopedFrame, amiga, amiga_planar, apple2, apple2gs, archimedes, atari, c64, cpc, cpcplus, dai,
+    enterprise, hex, msx1, msx2, msx2_bitmap, msx2plus, next, oric, pc, ql, sam, sanitize,
+    scoped_frames, spectrum, thomson, vga,
 };
 use crate::png_io::encode_png;
 use sprite_core::{HwColor, Project, SpriteRef, Transparency};
@@ -226,6 +226,10 @@ static EXPORTERS: &[&dyn Exporter] = &[
     &DaiAsm,
     &QlLinear,
     &QlAsm,
+    &A2Hgr,
+    &A2Asm,
+    &GsShr,
+    &GsAsm,
     &CpcPlusAsic,
     &CpcPlusCpr,
     &AmigaSprites,
@@ -1451,6 +1455,314 @@ impl Exporter for DaiAsm {
                 "exemple.asm → exemple.bin (sjasmplus --i8080, code pour &1000) : première frame en ligne {}, champ {} ; fond au champ nul.",
                 layout.lines / 3,
                 layout.fields / 3
+            ));
+        }
+        Ok(out)
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Apple //e : haute résolution
+// ---------------------------------------------------------------------------
+
+/// Données d'un export haute résolution Apple //e : fichiers `.a2h`,
+/// premier sprite (nom, largeur en octets, hauteur).
+struct A2Data {
+    output: ExportOutput,
+    first: Option<(String, u32, u32)>,
+}
+
+fn a2_data(ctx: &ExportContext<'_>) -> Result<A2Data, FormatError> {
+    if ctx.mode.id != "sw-hgr" {
+        return Err(FormatError::Unsupported(ctx.mode.id.into()));
+    }
+    let mut out = ExportOutput::default();
+    out.manifest.push(
+        "Écran : haute résolution page 1 ($2000–$3FFF), 40 octets par ligne, adresse de la ligne y = $2000 + (y mod 8) × $400 + ((y / 8) mod 8) × $80 + (y / 64) × 40 ; 7 points logiques = 2 octets ; colonne d'octet paire pour garder les couleurs.".into(),
+    );
+    let mut first = None;
+    for &sref in &ctx.sprites {
+        let sprite = ctx.project.sprite(sref)?;
+        let frames = scoped_frames(ctx.project, &[sref]);
+        let codes = ColorContext::for_sprite(ctx.mode, ctx.project, sprite).codes;
+        let wb = 2 * sprite.size.width / 7;
+        let per_frame = (2 * wb * sprite.size.height) as usize;
+        let mut bytes = Vec::with_capacity(per_frame * frames.len());
+        for f in &frames {
+            bytes.extend(apple2::encode_frame(
+                f.frame,
+                &codes,
+                ctx.mode.transparency,
+            )?);
+        }
+        let name = format!("{}_{}.a2h", ctx.base, sanitize(&sprite.name));
+        out.manifest.push(format!(
+            "{name} : {}×{} points logiques, {wb} octet(s) par ligne, par ligne {wb} masques puis {wb} données, {per_frame} octets par frame",
+            sprite.size.width, sprite.size.height
+        ));
+        out.manifest
+            .extend(frame_index_lines(&frames, |_| per_frame));
+        out.records
+            .push((name.clone(), offsets(frames.iter().map(|_| per_frame))));
+        if first.is_none() {
+            first = Some((name.clone(), wb, sprite.size.height));
+        }
+        out.files.push(OutputFile { name, bytes });
+    }
+    Ok(A2Data { output: out, first })
+}
+
+/// Sprites logiciels de l'Apple //e (haute résolution).
+pub struct A2Hgr;
+
+impl Exporter for A2Hgr {
+    fn id(&self) -> &'static str {
+        "a2-hgr"
+    }
+    fn name(&self) -> &'static str {
+        "Apple //e : sprite logiciel masqué en haute résolution (6 couleurs)"
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::EmulatorVerified
+    }
+    fn description(&self) -> &'static str {
+        "Par frame et par ligne : les n octets de masque (bit à 1 = écran conservé) puis les n octets de données \
+         (n = 2 × largeur / 7) ; écran = (écran AND masque) OR données. Point logique x = points de l'écran 2x \
+         et 2x + 1 (bit d mod 7 de l'octet d / 7, bit 0 = gauche) : noir 00, blanc 11, violet/bleu = point pair, \
+         vert/orange = point impair ; bit 7 = 1 pour bleu/orange, 0 pour violet/vert, conservé de l'écran si \
+         l'octet ne porte que du noir ou du blanc. Page 1 en $2000, lignes entrelacées. Vérifié dans MAME 0.264 (apple2e, sprite-verify apple2)."
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        machine == "apple2e" && mode == "sw-hgr"
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        Ok(a2_data(ctx)?.output)
+    }
+}
+
+/// Routine 6502 et programme d'exemple de l'Apple //e.
+pub struct A2Asm;
+
+impl Exporter for A2Asm {
+    fn id(&self) -> &'static str {
+        "a2-asm"
+    }
+    fn name(&self) -> &'static str {
+        "Apple //e : routine 6502 d'affichage masqué (vasm) + programme d'exemple"
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::EmulatorVerified
+    }
+    fn description(&self) -> &'static str {
+        "a2_draw.s : routine a2_draw_masked ($F0/$F1 = données, $F2 = ligne, $F3 = colonne d'octet paire, $F4 = \
+         largeur en octets, $F5 = hauteur ; détruit A, X, Y, $F0–$FB) et table des 192 adresses de ligne, \
+         vasm6502_oldstyle. Positionnement à 2 octets près (7 points logiques). exemple.s : vasm6502_oldstyle \
+         -Fbin -o exemple.bin exemple.s (binaire brut pour $6000, 6000G ou CALL 24576) : fond, haute résolution \
+         page 1 plein écran (80STORE, 80 colonnes et double haute résolution coupés), première frame, boucle. \
+         Vérifié dans MAME 0.264 (apple2e)."
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        A2Hgr.supports(machine, mode)
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        let data = a2_data(ctx)?;
+        let mut out = data.output;
+        out.files.insert(
+            0,
+            OutputFile {
+                name: "a2_draw.s".into(),
+                bytes: crate::asm::a2_draw_routine().into_bytes(),
+            },
+        );
+        out.manifest
+            .push("a2_draw.s : routine a2_draw_masked et table des lignes.".into());
+        if let Some((name, wb, h)) = data.first {
+            let frame_len = (2 * wb * h) as usize;
+            if frame_len > crate::asm::A2_BIN_FRAME_MAX {
+                out.manifest.push(format!(
+                    "Pas de programme d'exemple : la première frame ({frame_len} octets) dépasse {} octets.",
+                    crate::asm::A2_BIN_FRAME_MAX
+                ));
+                return Ok(out);
+            }
+            // Ligne 80, colonne d'octet 10 (paire), ramenées dans l'écran.
+            let (y, col) = (80.min(192 - h), 10.min((40 - wb) & !1));
+            let example = crate::asm::A2Example {
+                data: &name,
+                fill: (0x00, 0x00),
+                width_bytes: wb as u8,
+                height: h as u8,
+                positions: &[(y as u8, col as u8)],
+            };
+            out.files.push(OutputFile {
+                name: "exemple.s".into(),
+                bytes: crate::asm::a2_example(&example).into_bytes(),
+            });
+            out.manifest.push(format!(
+                "exemple.s → exemple.bin (binaire brut pour $6000) : première frame en ligne {y}, octet {col} ; fond noir."
+            ));
+        }
+        Ok(out)
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Apple IIGS : super haute résolution 320×200
+// ---------------------------------------------------------------------------
+
+/// Données d'un export IIGS : fichiers `.gss` masqués, palette `.pal`,
+/// premier sprite (nom, largeur en octets, hauteur).
+struct GsData {
+    output: ExportOutput,
+    first: Option<(String, u32, u32)>,
+    palette: String,
+}
+
+fn gs_data(ctx: &ExportContext<'_>) -> Result<GsData, FormatError> {
+    sprite_hardware::profiles::apple2gs::pixels_per_byte(ctx.mode.id)
+        .ok_or_else(|| FormatError::Unsupported(ctx.mode.id.into()))?;
+    let mut out = ExportOutput::default();
+    out.manifest.push(
+        "Écran : super haute résolution en $E1:2000, 160 octets par ligne, adresse = $E1:2000 + 160 × y + x / 2 ; NEWVIDEO ($C029) = $C1 à écrire avant l'image ; SCB ($E1:9D00) à 0 (palette 0, mode 320).".into(),
+    );
+    let mut first = None;
+    for &sref in &ctx.sprites {
+        let sprite = ctx.project.sprite(sref)?;
+        let frames = scoped_frames(ctx.project, &[sref]);
+        let wb = sprite.size.width / 2;
+        let per_frame = (wb * sprite.size.height * 2) as usize;
+        let mut bytes = Vec::with_capacity(per_frame * frames.len());
+        for f in &frames {
+            bytes.extend(apple2gs::encode_frame(f.frame, ctx.mode.transparency)?);
+        }
+        let name = format!("{}_{}.gss", ctx.base, sanitize(&sprite.name));
+        out.manifest.push(format!(
+            "{name} : {}×{} points, {wb} octet(s) par ligne, (masque, données) par octet, {per_frame} octets par frame",
+            sprite.size.width, sprite.size.height
+        ));
+        out.manifest
+            .extend(frame_index_lines(&frames, |_| per_frame));
+        out.records
+            .push((name.clone(), offsets(frames.iter().map(|_| per_frame))));
+        if first.is_none() {
+            first = Some((name.clone(), wb, sprite.size.height));
+        }
+        out.files.push(OutputFile { name, bytes });
+    }
+    let codes = ctx
+        .sprites
+        .first()
+        .and_then(|r| ctx.project.sprite(*r).ok())
+        .map(|sprite| ColorContext::for_sprite(ctx.mode, ctx.project, sprite).codes)
+        .unwrap_or_default();
+    let palette = format!("{}.pal", ctx.base);
+    out.files.push(OutputFile {
+        name: palette.clone(),
+        bytes: apple2gs::encode_palette(&codes),
+    });
+    out.manifest.push(format!(
+        "Palette (premier sprite) : {palette}, 16 mots $0RGB petit-boutistes à copier en $E1:9E00 (palette 0)."
+    ));
+    Ok(GsData {
+        output: out,
+        first,
+        palette,
+    })
+}
+
+/// Sprites logiciels de l'Apple IIGS (super haute résolution 320×200).
+pub struct GsShr;
+
+impl Exporter for GsShr {
+    fn id(&self) -> &'static str {
+        "gs-shr"
+    }
+    fn name(&self) -> &'static str {
+        "Apple IIGS : sprite logiciel masqué en super haute résolution 320×200, palette"
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::EmulatorVerified
+    }
+    fn description(&self) -> &'static str {
+        "Par frame : lignes consécutives ; pour chaque octet (2 points, quartet fort = point de gauche), un \
+         masque (quartet $F = point transparent) puis les données ; écran = (écran AND masque) OR données. \
+         Écran en $E1:2000, 160 octets par ligne. Fichier .pal : 16 mots $0RGB petit-boutistes (octet bas \
+         G<<4|B, octet haut R) pour la palette 0 ($E1:9E00). Vérifié dans MAME 0.264 (apple2gs ROM 03 et apple2gsr1 ROM 01, sprite-verify apple2gs)."
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        machine == "apple2gs"
+            && sprite_hardware::profiles::apple2gs::pixels_per_byte(mode).is_some()
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        Ok(gs_data(ctx)?.output)
+    }
+}
+
+/// Routine 65816 et programme d'exemple de l'Apple IIGS.
+pub struct GsAsm;
+
+impl Exporter for GsAsm {
+    fn id(&self) -> &'static str {
+        "gs-asm"
+    }
+    fn name(&self) -> &'static str {
+        "Apple IIGS : routine 65816 d'affichage masqué (ca65) + programme d'exemple"
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::EmulatorVerified
+    }
+    fn description(&self) -> &'static str {
+        "gs_draw.s : routines gs_draw_masked (mode natif, X = adresse des données dans la banque de données, \
+         GS_ECRAN = adresse longue de l'octet en haut à gauche, GS_LARGEUR, GS_HAUTEUR en page directe $F0–$F8 ; \
+         détruit A, X, Y) et gs_scr_addr (A = ligne, Y = colonne d'octet → GS_ECRAN), syntaxe ca65 (cc65). \
+         Positionnement à l'octet près (2 points). exemple.s + exemple.cfg : ca65 exemple.s && ld65 -C \
+         exemple.cfg -o exemple.bin exemple.o (binaire brut pour $00:2000) ; mode natif, NEWVIDEO = $C1 \
+         avant l'image, fond, SCB à 0, palette 0, première frame, boucle sans fin. Vérifié dans MAME 0.264 \
+         (apple2gs, apple2gsr1)."
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        GsShr.supports(machine, mode)
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        let data = gs_data(ctx)?;
+        let mut out = data.output;
+        out.files.insert(
+            0,
+            OutputFile {
+                name: "gs_draw.s".into(),
+                bytes: crate::asm::GS_DRAW_MASKED.as_bytes().to_vec(),
+            },
+        );
+        out.manifest
+            .push("gs_draw.s : routines gs_draw_masked et gs_scr_addr.".into());
+        if let Some((name, wb, h)) = data.first {
+            let frame_len = (2 * wb * h) as usize;
+            if frame_len > crate::asm::GS_BIN_FRAME_MAX {
+                out.manifest.push(format!(
+                    "Pas de programme d'exemple : la première frame ({frame_len} octets) dépasse {} octets.",
+                    crate::asm::GS_BIN_FRAME_MAX
+                ));
+                return Ok(out);
+            }
+            let (y, col) = (90.min(200 - h), 60.min(160 - wb));
+            let example = crate::asm::GsExample {
+                data: &name,
+                palette: &data.palette,
+                fill: 0x0000,
+                width_bytes: wb as u16,
+                height: h as u16,
+                positions: &[(y as u16, col as u16)],
+            };
+            out.files.push(OutputFile {
+                name: "exemple.s".into(),
+                bytes: crate::asm::gs_example(&example).into_bytes(),
+            });
+            out.files.push(OutputFile {
+                name: "exemple.cfg".into(),
+                bytes: crate::asm::GS_LD65_CFG.as_bytes().to_vec(),
+            });
+            out.manifest.push(format!(
+                "exemple.s + exemple.cfg → exemple.bin (binaire brut pour $00:2000) : première frame en ligne {y}, octet {col} ; fond couleur 0."
             ));
         }
         Ok(out)
@@ -5083,6 +5395,121 @@ mod tests {
             assert_eq!(&prg[..2], &[0x60, 0x1A], "en-tête GEMDOS");
             std::fs::remove_dir_all(&dir).unwrap();
         }
+    }
+
+    /// Apple //e : données relues par le décodeur inverse ; programme
+    /// d'exemple assemblé par vasm (6502).
+    #[test]
+    fn a2_roundtrip_and_example_assembles() {
+        let mut p = project("apple2e", "sw-hgr");
+        let size = p.sheets[0].sprites[0].size;
+        let f = p.frame_mut(SpriteRef::new(0, 0).anim(0).frame(0)).unwrap();
+        for q in size.rect().points() {
+            // Un groupe par ligne : violet/vert, puis bleu/orange.
+            let group: [u32; 4] = if q.y % 2 == 0 {
+                [0, 5, 1, 2]
+            } else {
+                [0, 5, 3, 4]
+            };
+            f.paint(q, Ink::Color(group[(q.x % 4) as usize]), Transparency::Mask);
+            if (q.x + q.y) % 5 == 0 {
+                f.paint(q, Ink::Erase, Transparency::Mask);
+            }
+        }
+        assert!(!validate_project(&p).has_errors());
+        let files = run_export(&p, "a2-asm", &ExportScope::Project).unwrap();
+        let data = files.iter().find(|f| f.name.ends_with(".a2h")).unwrap();
+        let per_frame = (4 * size.width / 7 * size.height) as usize;
+        let decoded =
+            apple2::decode_frame(&data.bytes[..per_frame], size.width, size.height).unwrap();
+        let frame = p.frame(SpriteRef::new(0, 0).anim(0).frame(0)).unwrap();
+        for (i, q) in size.rect().points().enumerate() {
+            let want = frame
+                .is_opaque(q, Transparency::Mask)
+                .then(|| frame.pixels.get(q).unwrap());
+            assert_eq!(decoded[i], want, "{q:?}");
+        }
+        let Some(vasm) = find_vasm("VASM6502", "vasm6502_oldstyle") else {
+            eprintln!("vasm6502_oldstyle absent : assemblage non vérifié");
+            return;
+        };
+        let dir = std::env::temp_dir().join(format!("ex-a2-{}", std::process::id()));
+        write_outputs(&dir, &files).unwrap();
+        let r = std::process::Command::new(&vasm)
+            .args(["-quiet", "-Fbin", "-o", "exemple.bin", "exemple.s"])
+            .current_dir(&dir)
+            .output()
+            .unwrap();
+        assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr));
+        let bin = std::fs::read(dir.join("exemple.bin")).unwrap();
+        assert_eq!(bin[0], 0x78, "SEI en tête");
+        assert!(0x6000 + bin.len() <= 0xBF00);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Apple IIGS : données relues par le décodeur inverse ; programme
+    /// d'exemple assemblé par ca65 et lié par ld65.
+    #[test]
+    fn gs_roundtrip_and_example_assembles() {
+        let mut p = project("apple2gs", "sw-shr320");
+        let size = p.sheets[0].sprites[0].size;
+        let f = p.frame_mut(SpriteRef::new(0, 0).anim(0).frame(0)).unwrap();
+        for q in size.rect().points() {
+            f.paint(
+                q,
+                Ink::Color((q.x + 3 * q.y) as u32 % 16),
+                Transparency::Mask,
+            );
+            if (q.x + q.y) % 4 == 0 {
+                f.paint(q, Ink::Erase, Transparency::Mask);
+            }
+        }
+        let files = run_export(&p, "gs-asm", &ExportScope::Project).unwrap();
+        let data = files.iter().find(|f| f.name.ends_with(".gss")).unwrap();
+        let per_frame = (size.width * size.height) as usize;
+        let decoded =
+            apple2gs::decode_frame(&data.bytes[..per_frame], size.width, size.height).unwrap();
+        let frame = p.frame(SpriteRef::new(0, 0).anim(0).frame(0)).unwrap();
+        for (i, q) in size.rect().points().enumerate() {
+            let want = frame
+                .is_opaque(q, Transparency::Mask)
+                .then(|| frame.pixels.get(q).unwrap());
+            assert_eq!(decoded[i], want, "{q:?}");
+        }
+        let pal = files.iter().find(|f| f.name.ends_with(".pal")).unwrap();
+        assert_eq!(pal.bytes.len(), 32);
+        if std::process::Command::new("ca65")
+            .arg("--version")
+            .output()
+            .is_err()
+        {
+            eprintln!("ca65 absent : assemblage non vérifié");
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!("ex-gs-{}", std::process::id()));
+        write_outputs(&dir, &files).unwrap();
+        for (tool, args) in [
+            ("ca65", vec!["-o", "exemple.o", "exemple.s"]),
+            (
+                "ld65",
+                vec!["-C", "exemple.cfg", "-o", "exemple.bin", "exemple.o"],
+            ),
+        ] {
+            let r = std::process::Command::new(tool)
+                .args(&args)
+                .current_dir(&dir)
+                .output()
+                .unwrap();
+            assert!(
+                r.status.success(),
+                "{tool}: {}",
+                String::from_utf8_lossy(&r.stderr)
+            );
+        }
+        // SEI, CLC, XCE en tête.
+        let bin = std::fs::read(dir.join("exemple.bin")).unwrap();
+        assert_eq!(&bin[..3], &[0x78, 0x18, 0xFB]);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     /// Sinclair QL : données relues par le décodeur inverse ; programme

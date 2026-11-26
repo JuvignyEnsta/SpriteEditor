@@ -2,6 +2,15 @@
 \label{chap:glossaire}
 
 \begin{description}[style=nextline,leftmargin=1.2cm]
+  \item[6502 (MOS)] processeur 8~bits de l'Oric et de l'Apple~//e (65C02
+    sur l'Apple~//e améliorée, qui exécute le même code). Les routines de
+    \id{oric-asm} et d'\id{a2-asm} s'assemblent avec
+    \texttt{vasm6502\_oldstyle} (section~\ref{sec:sauv-a2}).
+  \item[65816 (WDC)] processeur de l'Apple IIGS : compatible 6502 en mode
+    émulation, avec en mode natif des registres de 16~bits et des adresses
+    de 24~bits (banque:adresse, par exemple \texttt{\$E1:2000}). La routine
+    de \id{gs-asm} s'assemble avec \texttt{ca65} de cc65
+    (section~\ref{sec:sauv-iigs}).
   \item[68008 (Motorola)] processeur du Sinclair QL : le jeu
     d'instructions du 68000 avec un bus de données de 8~bits. La routine de
     \id{ql-asm} s'assemble avec \texttt{vasmm68k\_mot -m68008}
@@ -23,6 +32,12 @@
   \item[Animation] suite ordonnée de frames d'un sprite, avec une cadence
     (FPS), un mode de répétition et un sens de lecture
     (chapitre~\ref{chap:animation}).
+  \item[Apple~//e] ordinateur d'Apple (1983), processeur 6502, ajouté à
+    la demande de l'utilisateur ; l'éditeur en gère la haute résolution
+    (\id{apple2e/sw-hgr}, section~\ref{sec:apple2e}).
+  \item[Apple IIGS] ordinateur d'Apple (1986), processeur 65816, ajouté à
+    la demande de l'utilisateur ; l'éditeur en gère la super haute
+    résolution 320×200 (\id{apple2gs/sw-shr320}, section~\ref{sec:apple2gs}).
   \item[Application de type 5] format de programme chargeable de l'EXOS
     de l'Enterprise : un en-tête de 16 octets (\texttt{00 05}, longueur du
     programme, 12 zéros) suivi du code, qu'EXOS copie en \texttt{\&0100} et
@@ -71,6 +86,12 @@
     (forme) et un octet par groupe de 8×1 pixels (couleurs de forme et de
     fond) ; on passe de l'une à l'autre par \texttt{\$A7C0} (MO5) ou
     \texttt{\$E7C3} (TO) (figure~\ref{fig:thomson-octets}).
+  \item[Bit 7 (Apple~//e)] bit de poids fort d'un octet de la haute
+    résolution : il n'est pas affiché, mais retarde les 7 points de l'octet
+    d'un demi-point, ce qui fait passer leurs couleurs du groupe
+    violet/vert (bit~7 à~0) au groupe bleu/orange (bit~7 à~1). Un octet
+    noir et blanc garde le bit~7 de l'écran à l'export
+    (section~\ref{sec:a2-hgr}).
   \item[Bit CC] bit~6 d'un octet de la table de couleurs des sprites du
     V9938 (MSX2) : la ligne de sprite correspondante se \emph{combine par OU}
     avec les sprites plus prioritaires qu'elle recouvre
@@ -108,6 +129,11 @@
     (synchronisation \texttt{\$16}, \texttt{\$24}, type, démarrage
     automatique, adresses, nom) suivi du code ; l'exemple de \id{oric-asm}
     est assemblé directement dans ce format par \texttt{vasm6502\_oldstyle}.
+  \item[cc65] suite de développement libre pour les processeurs 6502 et
+    65816 : l'assembleur \texttt{ca65} et l'éditeur de liens \texttt{ld65}
+    produisent le programme d'exemple de \id{gs-asm}
+    (\texttt{ca65 exemple.s \&\& ld65 -C exemple.cfg -o exemple.bin
+    exemple.o}) \cite{cc65}.
   \item[Cellule] sur Oric, octet de l'écran HIRES et les 6 pixels
     horizontaux qu'il couvre ; deux couleurs au plus par cellule. En mode
     ATTRIBUTE de l'Enterprise, groupe de 8×1 points décrit par un octet de
@@ -195,7 +221,8 @@
     Plus, msxec et openMSX pour le MSX, openMSX pour le MSX2+, SimCoupe pour
     le SAM Coupé, FS-UAE pour l'Amiga, Hatari pour l'Atari et le Falcon,
     CSpect pour le Spectrum Next, dcmoto pour les Thomson, Oricutron pour
-    l'Oric, DOSBox pour le VGA, MAME pour l'Archimedes). Un export \enquote{validé par émulateur} y a été exécuté
+    l'Oric, DOSBox pour le VGA, sQLux pour le Sinclair QL, MAME pour
+    l'Archimedes, l'Enterprise, le DAI, l'Apple~//e et l'Apple IIGS). Un export \enquote{validé par émulateur} y a été exécuté
     et l'écran obtenu comparé pixel par pixel, ou octet par octet
     (section~\ref{sec:verif-emulateur}).
   \item[Encre] (1) couleur associée à un bouton de la souris dans l'éditeur
@@ -229,6 +256,11 @@
     \id{palette.fixbias}).
   \item[FMODE] registre de l'Amiga AGA (\texttt{\$DFF1FC}) dont les bits
     3--2 fixent la largeur de \emph{tous} les sprites : 16, 32 ou 64 pixels.
+  \item[Frange (de couleur)] sur l'Apple~//e, teinte parasite qu'affiche
+    un moniteur couleur aux transitions entre couleurs (ou autour d'un
+    point isolé), parce que la couleur d'un point naît du signal NTSC et
+    dépend de ses voisins. L'éditeur ne les montre pas ; l'intérieur des
+    aplats en est exempt (section~\ref{sec:a2-hgr}).
   \item[FRAME\_COUNT] dans le code produit par les générateurs de code,
     nombre de frames contenues dans le tableau \texttt{DATA}
     (\texttt{<STEM>\_FRAME\_COUNT} en C).
@@ -244,6 +276,10 @@
   \item[Graphic 4 à 7] noms des modes bitmap du V9938 dans sa
     documentation, appelés SCREEN~5 à~8 en BASIC MSX ; voir \emph{SCREEN~5
     à~8}.
+  \item[Groupe de couleurs (Apple~//e)] l'un des deux jeux de couleurs
+    de la haute résolution, violet/vert (bit~7 à~0) ou bleu/orange (bit~7
+    à~1) ; un octet n'en utilise qu'un (diagnostic \id{a2.hgr.groups},
+    section~\ref{sec:a2-groupes}).
   \item[Groupe YJK] sur MSX2+ et turbo~R en SCREEN~12, 4 pixels consécutifs
     d'une ligne, alignés sur 4, qui partagent leur chrominance ; un groupe
     est entièrement opaque ou entièrement transparent
@@ -252,6 +288,10 @@
     consécutifs d'une ligne qui partagent un octet couleur, donc deux
     couleurs au plus (section~\ref{sec:thomson-8x1}). Voir aussi
     \emph{champ (DAI)}.
+  \item[HGR] haute résolution de l'Apple~//e : 280 points de l'écran
+    (140 points logiques en couleur) × 192 lignes, 40 octets de 7 points
+    par ligne en ordre entrelacé, page~1 en
+    \texttt{\$2000}--\texttt{\$3FFF} (section~\ref{sec:a2-hgr}).
   \item[HIRES] mode graphique de l'Oric : 240×200 pixels, 40 cellules de
     6 pixels par ligne, couleurs par attributs série.
   \item[Hold-And-Modify (HAM)] mode de l'Amiga où chaque pixel est soit un
@@ -385,6 +425,10 @@
     un sprite affiche un motif désigné par ses attributs.
   \item[Multicolore] mode des sprites C64 où chaque pixel, deux fois plus
     large, est codé sur une paire de bits (figure~\ref{fig:c64mc}).
+  \item[NEWVIDEO] registre de l'Apple IIGS en \texttt{\$C029} : bit~7
+    = super haute résolution, bit~6 = mémoire linéaire. Le programme
+    d'exemple de \id{gs-asm} y écrit \texttt{\$C1} avant l'image et les
+    palettes (section~\ref{sec:iigs-shr}).
   \item[\fichier{.nex}] format de programme du ZX Spectrum Next, produit par
     la directive \texttt{SAVENEX} de sjasmplus à partir de
     l'\fichier{exemple.asm} de \id{next-nex}.
@@ -395,6 +439,10 @@
     de RAM vidéo \texttt{\&FC} à \texttt{\&FF} selon sa LPT et produit
     256 couleurs (3~bits de rouge et de vert, 2 de bleu)
     (section~\ref{sec:nick-octets}).
+  \item[NTSC] norme de télévision couleur américaine. Sur l'Apple~//e, la
+    couleur est produite par le signal NTSC lui-même : un point allumé
+    paraît violet, vert, bleu ou orange selon sa colonne et le bit~7, et
+    les transitions montrent des franges (section~\ref{sec:a2-hgr}).
   \item[Octet de mode (DAI)] premier octet de chaque ligne de la liste
     d'affichage du DAI : type (graphique ou caractères, 4 ou 16 couleurs,
     bits 7--6), résolution (bits 5--4) et répétition $r$ (bits 3--0, ligne
@@ -431,6 +479,10 @@
   \item[Placement] dans une scène, une frame d'un sprite posée à une position
     (x, y) ; le numéro du placement est sa priorité.
   \item[Planche] groupe nommé de sprites d'un projet.
+  \item[Point logique (Apple~//e)] unité de l'éditeur en haute
+    résolution : deux points de l'écran voisins, pair et impair, dont l'état
+    (éteint, allumé) donne l'une des 6 couleurs ; 140 par ligne, 7 pour
+    2 octets (section~\ref{sec:a2-hgr}, figure~\ref{fig:a2-hgr}).
   \item[Priorité] ordre d'affichage des sprites qui se recouvrent : le
     placement~1 est devant, comme le sprite matériel~0 des VDP et du VIC-II.
     Au-delà d'une limite par ligne, ce sont les sprites de plus faible
@@ -488,6 +540,8 @@
     (\id{msx2-bitmap-asm}), \id{ep\_draw\_masked} (\id{ep-asm}),
     \id{dai\_draw\_masked} (\id{dai-asm}, Intel 8080),
     \id{ql\_draw\_masked} (\id{ql-asm}, 68008),
+    \id{a2\_draw\_masked} (\id{a2-asm}, 6502),
+    \id{gs\_draw\_masked} (\id{gs-asm}, 65816),
     \id{amiga\_draw\_masked} et \id{amiga\_blit\_masked} (au blitter)
     (\id{amiga-asm})
     (sections~\ref{sec:zx-asm} et~\ref{sec:exemples},
@@ -495,6 +549,11 @@
   \item[\fichier{.sbt}] fichier binaire que SimCoupe charge en
     \texttt{\&8000} et exécute ; produit par sjasmplus à partir de
     l'\fichier{exemple.asm} de l'export \id{sam-asm}.
+  \item[SCB] (\emph{scan-line control byte}) sur l'Apple IIGS, octet de
+    contrôle de chaque ligne de la super haute résolution, en
+    \texttt{\$E1:9D00} + $y$ : mode 640, interruption, remplissage et
+    numéro de palette (bits 3--0). L'export suppose les 200 SCB à~0
+    (section~\ref{sec:iigs-shr}).
   \item[SCREEN 5 à 8] modes bitmap du V9938 (Graphic~4 à~7) : SCREEN~5,
     256×212 en 16 couleurs parmi 512 ; SCREEN~6, 512×212 en 4 couleurs ;
     SCREEN~7, 512×212 en 16 couleurs ; SCREEN~8, 256×212 en 256 couleurs
@@ -506,6 +565,10 @@
   \item[Scène] composition de sprites placés sur l'écran de la machine cible,
     servant à vérifier les limites en contexte et à construire des sprites
     composites (chapitre~\ref{chap:scenes}).
+  \item[SHR] (\emph{super hi-res}) super haute résolution de l'Apple
+    IIGS : 32~Ko en \texttt{\$E1:2000}, 200 lignes de 160 octets, 2 points
+    par octet en mode 320, 16 palettes de 16 couleurs parmi 4096
+    (section~\ref{sec:iigs-shr}, figure~\ref{fig:iigs-shr}).
   \item[sjasmplus] assembleur Z80 libre dont la syntaxe est utilisée par
     les exports \id{zx-asm}, \id{cpc-asm}, \id{sam-asm}, \id{msx1-rom},
     \id{msx2-rom}, \id{msx2-bitmap-asm}, \id{msx2plus-rom}, \id{cpcplus-cpr},
@@ -531,10 +594,11 @@
     exécute les exports dans des émulateurs (cibles \id{spectrum}, \id{c64},
     \id{cpc}, \id{cpcplus}, \id{msx1}, \id{msx2}, \id{msx2-or},
     \id{msx2-sw}, \id{msx2plus}, \id{turbor}, \id{sam}, \id{amiga},
-    \id{aga}, \id{amiga-sw}, \id{archimedes}, \id{atari}, \id{dai},
+    \id{aga}, \id{amiga-sw}, \id{apple2}, \id{apple2gs}, \id{archimedes},
+    \id{atari}, \id{dai},
     \id{enterprise}, \id{next}, \id{oric}, \id{ql}, \id{thomson}, \id{vga},
     \id{all}) dans un serveur Xephyr isolé (MAME sans fenêtre pour
-    \id{enterprise} et \id{dai}) et compare l'écran émulé au résultat attendu
+    \id{enterprise}, \id{dai}, \id{apple2} et \id{apple2gs}) et compare l'écran émulé au résultat attendu
     (section~\ref{sec:verif-emulateur}). Le Falcon est vérifié par la cible
     \id{atari} ; il n'y a pas de cible \id{falcon}.
   \item[sQLux] émulateur libre du Sinclair QL \cite{sqlux} ; la version
@@ -565,8 +629,8 @@
     (68000, syntaxe Motorola) assemble les exemples de \id{atari-asm},
     \id{falcon-asm} et \id{amiga-asm} et, avec \texttt{-m68008}, celui de
     \id{ql-asm}, \texttt{vasm6809\_oldstyle} (6809)
-    celui de \id{thomson-asm}, \texttt{vasm6502\_oldstyle} (6502) celui de
-    \id{oric-asm}, \texttt{vasmx86\_std} (x86, syntaxe AT\&T) celui de
+    celui de \id{thomson-asm}, \texttt{vasm6502\_oldstyle} (6502) ceux de
+    \id{oric-asm} et d'\id{a2-asm}, \texttt{vasmx86\_std} (x86, syntaxe AT\&T) celui de
     \id{vga-asm} et \texttt{vasmarm\_std} (ARM2) celui de
     \id{archimedes-asm}.
   \item[VDU 19] commande de RISC OS qui fixe la couleur d'une entrée de la

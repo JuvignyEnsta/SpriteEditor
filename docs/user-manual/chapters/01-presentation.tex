@@ -9,7 +9,7 @@ machines anciennes (ZX Spectrum, ZX Spectrum Next, Commodore~64, Amstrad
 CPC et CPC Plus, MSX1, MSX2, MSX2+ et turbo~R, TI-99/4A, SAM Coupé, Amiga
 OCS/ECS et AGA, Atari ST, STE et Falcon 030, Acorn Archimedes, Oric-1 et
 Atmos, Thomson MO5, TO7, TO7/70, TO8 et TO9, PC MCGA/VGA, Enterprise
-64/128, DAI, Sinclair QL) ou à un PC moderne. Sa particularité est de \textbf{respecter les vraies limites
+64/128, DAI, Sinclair QL, Apple~//e, Apple IIGS) ou à un PC moderne. Sa particularité est de \textbf{respecter les vraies limites
 graphiques} de la machine choisie, pendant l'édition comme à l'export :
 nombre de couleurs, palettes imposées ou registres partagés, couleurs par bloc
 d'attributs, taille des sprites matériels, forme de la transparence (masque,
@@ -37,11 +37,12 @@ Concrètement, l'éditeur :
     (DAI),
     68000 (Atari ST, STE et Falcon, Amiga en bitplans), 68008 (Sinclair
     QL), 6809 (Thomson),
-    6502 (Oric), ARM2 (Archimedes) et x86 16~bits (PC VGA) accompagnées d'un
+    6502 (Oric, Apple~//e), 65816 (Apple IIGS), ARM2 (Archimedes) et x86 16~bits (PC VGA) accompagnées d'un
     programme d'exemple prêt à assembler, vers des cartouches ou programmes
     d'exemple (MSX1, MSX2, MSX2+, CPC Plus, Thomson, programme \fichier{.nex}
     du Spectrum Next, application EXOS de l'Enterprise, binaire brut du
-    DAI, code relogeable du Sinclair QL lancé depuis son BASIC) et
+    DAI, de l'Apple~//e et de l'Apple IIGS, code relogeable du Sinclair QL
+    lancé depuis son BASIC) et
     vers du code source C/C++, Rust ou Python (chapitre~\ref{chap:export}) ;
     un export natif est refusé tant que les sprites ne sont pas conformes ;
   \item fournit un outil en ligne de commande, \id{sprite-cli}, qui réutilise
@@ -54,9 +55,9 @@ Concrètement, l'éditeur :
 \begin{verif}[État de la version 0.1.0 (jalon 5 en cours)]
 \begin{itemize}[leftmargin=*]
   \item \textbf{Les vingt-deux familles de machines du cahier d'inception
-    sont éditables}, ainsi qu'une machine ajoutée à la demande de
-    l'utilisateur (Sinclair QL), soit
-    27 profils de machine et \textbf{83 modes}, tous au statut
+    sont éditables}, ainsi que trois machines ajoutées à la demande de
+    l'utilisateur (Sinclair QL, Apple~//e, Apple IIGS), soit
+    29 profils de machine et \textbf{85 modes}, tous au statut
     \enquote{export natif testé} : PC moderne (4 modes), ZX Spectrum
     (1 mode), Commodore~64 (2 modes de sprites matériels), Amstrad CPC
     (modes 0, 1 et 2), MSX1 et TI-99/4A (sprites matériels), MSX2 (sprites
@@ -123,7 +124,19 @@ Concrètement, l'éditeur :
         (256×256, 8 couleurs fixes), sprites logiciels masqués placés au
         mot de 16 bits près, routine 68008 et programme d'exemple relogeable
         lancé depuis le BASIC (section~\ref{sec:ql},
-        chapitre~\ref{chap:tuto-ql}).
+        chapitre~\ref{chap:tuto-ql}) ;
+      \item \textbf{Apple~//e} (26 novembre 2026, hors cahier, à la demande
+        de l'utilisateur) : haute résolution en 140×192 points logiques et
+        6 couleurs (noir, violet, vert, bleu, orange, blanc), avec un seul
+        groupe de couleurs par octet de 7 points de l'écran, sprites
+        logiciels masqués placés à 7 points logiques près, routine 6502 et
+        programme d'exemple ; l'éditeur ne montre pas les franges de
+        couleur du signal NTSC (section~\ref{sec:apple2e}) ;
+      \item \textbf{Apple IIGS} (26 novembre 2026, hors cahier, à la demande
+        de l'utilisateur) : super haute résolution 320×200 en 16 couleurs
+        parmi 4096 (une palette pour tout l'écran), sprites logiciels
+        masqués placés à l'octet (2 points) près, routine 65816 pour cc65
+        et programme d'exemple (section~\ref{sec:apple2gs}).
     \end{itemize}
   \item Les scènes MSX2 simulent la \textbf{combinaison OU} des couleurs de
     deux sprites superposés (bit CC du V9938, section~\ref{sec:scene-ou}).
@@ -138,7 +151,9 @@ Concrètement, l'éditeur :
     bitmap du TO9, écran entrelacé et palettes
     par bande de lignes de l'Enterprise, modes caractères et
     changement de registre de couleur par ligne du DAI, second écran et
-    clignotement du Sinclair QL), sont seulement
+    clignotement du Sinclair QL, basse, double basse et double haute
+    résolution de l'Apple~//e, super haute résolution 640×200, palettes par
+    ligne et mode remplissage de l'Apple IIGS), sont seulement
     \textbf{\enquote{prévus}} : ils
     apparaissent dans les listes, grisés,
     mais ne sont ni éditables ni exportables.
@@ -150,12 +165,15 @@ Concrètement, l'éditeur :
     (SimCoupe, MODE~1 à~4), Amiga OCS (FS-UAE, A500) et AGA (FS-UAE, A1200),
     sprites comme bitplans, Atari ST, STE et Falcon (Hatari 2.4.1), Acorn
     Archimedes (MAME 0.264), Enterprise 128 (MAME 0.264), DAI (MAME 0.264),
-    Sinclair QL (sQLux 1.1.2, ROM Minerva 1.98), PC VGA (DOSBox 0.74-3), Spectrum Next (CSpect
+    Sinclair QL (sQLux 1.1.2, ROM Minerva 1.98), Apple~//e et Apple IIGS
+    (MAME 0.264 ; ROM~01 et ROM~03 pour le IIGS), PC VGA (DOSBox 0.74-3), Spectrum Next (CSpect
     4.5.1), Oric Atmos (Oricutron 1.2), Thomson MO5, TO7/70, TO8 et TO9
     (dcmoto 2026.01.14). L'écran émulé est comparé pixel par pixel (et
     octet par octet pour SimCoupe) à l'écran attendu ; les émulateurs
     tournent dans un écran X imbriqué (Xephyr), isolé du bureau, sauf MAME
-    pour l'Enterprise et le DAI, lancé sans fenêtre. Le
+    pour l'Enterprise, le DAI et les deux Apple, lancé sans fenêtre. Pour
+    l'Apple~//e, l'écran émulé est comparé au rendu de la mémoire attendue
+    par l'algorithme de MAME, franges NTSC comprises. Le
     TI-99/4A partage l'export \id{msx1-patterns} du MSX1 mais n'a pas été
     émulé lui-même ; ses sprites, comme ceux du TO7 en 8 couleurs, sont donc
     seulement \textbf{validés par tests (vecteurs)}, comme \id{pc-raw},
