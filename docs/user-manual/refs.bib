@@ -587,3 +587,21 @@
   urldate = {2026-11-23},
   note    = {Résumé du fonctionnement du générateur graphique (liste d'affichage, modes graphiques et caractères), cité par \texttt{verification.md} ([dai-pgg])}
 }
+
+% --- Sinclair QL (ajout de l'utilisateur, 2026-11-26, hors cahier) ---
+
+@manual{ql-techguide,
+  author       = {{Sinclair Research}},
+  title        = {QL Technical Guide},
+  organization = {Sinclair Research Ltd},
+  year         = {1984},
+  note         = {Organisation de l'écran (32~Ko en \texttt{\$20000}, MODE~4 et MODE~8), registre \texttt{MC\_STAT} (\texttt{\$18063}) ; référence \texttt{[ql-screen]} de \texttt{verification.md}}
+}
+
+@online{sqlux,
+  author  = {{Projet sQLux}},
+  title   = {{sQLux} -- émulateur Sinclair QL},
+  url     = {https://github.com/SinclairQL/sQLux},
+  urldate = {2026-11-26},
+  note    = {Version 1.1.2 utilisée par \texttt{sprite-verify ql}, avec la ROM Minerva 1.98 fournie avec l'émulateur ; décodage de l'écran (\texttt{src/SDL2screen.c}, \texttt{emulatorUpdatePixelBufferQL}), registre de mode (\texttt{QL\_hardware.c}, \texttt{SetDisplay}), couleurs \texttt{QLcolors}}
+}

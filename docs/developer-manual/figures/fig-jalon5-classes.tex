@@ -4,6 +4,8 @@
 % et leurs liens avec sprite-formats (native/msx2plus.rs, native/enterprise.rs,
 % native/dai.rs, native/amiga_planar.rs, asm.rs, export.rs).
 % Ligne 6 : NickDisplay, NickLayout, EpExample (25 novembre 2026, ADR-039).
+% Colonne 4 : Sinclair QL (26 novembre 2026, ajout hors cahier, ADR-041) :
+% profiles/ql.rs, native/ql.rs, asm.rs (QL_DRAW_MASKED, QlExample), export.rs.
 % Les noms sont ceux du code ; « privé » signale une fonction non publique.
 \begin{tikzpicture}
   % --- Ligne 1 : modèle, validation, module yjk ----------------------------------
@@ -209,6 +211,43 @@
     ep\_example\_com(\&EpExample<'\_>)\\
     \hspace*{1em}-> String};
 
+  % --- Colonne 4 : Sinclair QL (hors cahier, ADR-041) -----------------------------
+  \node[font=\scriptsize\bfseries, anchor=south west] at (18.5,0.05) {Sinclair QL (hors cahier, ADR-041)};
+  \node[draw, fill=enumhead, rounded corners=1pt, font=\scriptsize\ttfamily, align=left,
+        anchor=north west, text width=5.6cm] (qlprof) at (18.5,0) {%
+    {\tiny sprite\_hardware::profiles::ql}\\
+    PALETTE: \&[PaletteColor]\quad{\tiny// 8 c., G·4 + R·2 + B}\\
+    MODES = [sw-mode4, sw-mode8]\\
+    \hspace*{1em}{\tiny Fixed([0, 2, 4, 7]) ; Fixed([0, …, 7]) ;}\\
+    \hspace*{1em}{\tiny Transparency::Mask, Aligned 8 / 4}\\
+    pixels\_per\_word(\&str) -> Option<u32>\quad{\tiny// 8, 4}\\
+    mc\_stat(\&str) -> Option<u8>\quad{\tiny// \$00, \$08}\\
+    planned::QL\quad{\tiny// second écran, clignotement}\\[2pt]
+    {\tiny catalog::IMPLEMENTED : "sinclair-ql" → ql::MODES}};
+  \node[draw, fill=white, font=\scriptsize\ttfamily, align=left, anchor=north west,
+        text width=5.6cm] (qlfmt) at (18.5,-6.0) {%
+    {\tiny sprite\_formats}\\
+    native::ql::encode\_frame(\&Frame,\\
+    \hspace*{1em}mode8: bool, codes: \&[HwColor],\\
+    \hspace*{1em}Transparency)\\
+    \hspace*{1em}-> Result<Vec<u8>, FormatError>\\
+    native::ql::decode\_frame(\&[u8], width,\\
+    \hspace*{1em}height, mode8)\\
+    \hspace*{1em}-> Result<Vec<Option<u32>{}>, FormatError>\\
+    native::ql::decode\_screen(\&[u8], mode8)\\
+    \hspace*{1em}-> Vec<u32>\\
+    export::QlLinear ("ql-linear"),\\
+    \hspace*{1em}QlAsm ("ql-asm")\\[2pt]
+    {\tiny par mot : masque puis données, gros-boutistes}};
+  \node[draw, fill=white, font=\scriptsize\ttfamily, align=left, anchor=north west,
+        text width=5.6cm] (qlasm) at ([yshift=-9mm]qlfmt.south west) {%
+    {\tiny sprite\_formats::asm (68008, vasm -m68008)}\\
+    QL\_DRAW\_MASKED\quad{\tiny// + ql\_scr\_addr}\\
+    QlExample<'a> \{ data, mc\_stat, fill,\\
+    \hspace*{1em}words, height, positions \}\\
+    \hspace*{1em}frame\_len() -> u32\\
+    ql\_example(\&QlExample<'\_>) -> String};
+
   % --- Relations -------------------------------------------------------------------
   \draw[uses] (vfns.north) -- node[mult, right]{produit} (vfns.north |- prob.south);
   \draw[uses] ([xshift=0.35cm]vfns.north west) |- node[mult, pos=0.75, above]{lit}
@@ -226,4 +265,6 @@
   \draw[uses] (dasm.west |- dfmt.text) -- (dfmt.east |- dfmt.text);
   \draw[aggreg] (ndisp.east |- nlay.text) -- (nlay.west |- nlay.text);
   \draw[uses] (epasm.west |- nlay.text) -- (nlay.east |- nlay.text);
+  \draw[uses] (qlfmt.north) -- node[mult, right]{pixels\_per\_word (ql\_data)} (qlfmt.north |- qlprof.south);
+  \draw[uses] (qlfmt.south) -- node[mult, right]{QlAsm : ql\_example} (qlfmt.south |- qlasm.north);
 \end{tikzpicture}

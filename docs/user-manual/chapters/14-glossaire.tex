@@ -2,6 +2,10 @@
 \label{chap:glossaire}
 
 \begin{description}[style=nextline,leftmargin=1.2cm]
+  \item[68008 (Motorola)] processeur du Sinclair QL : le jeu
+    d'instructions du 68000 avec un bus de données de 8~bits. La routine de
+    \id{ql-asm} s'assemble avec \texttt{vasmm68k\_mot -m68008}
+    (section~\ref{sec:sauv-ql}).
   \item[8080 (Intel)] processeur 8 bits du DAI, prédécesseur du Z80 : pas
     de registres \texttt{IX}/\texttt{IY}, ni de \texttt{DJNZ} ou de sauts
     relatifs. La routine de \id{dai-asm} s'écrit en syntaxe Z80 et
@@ -327,6 +331,11 @@
     \id{falcon-sprite} en 256 couleurs) ; un bit à~1 y signifie
     \emph{opaque}, comme dans la rangée de masque de \id{amiga-planar}, à
     l'inverse des octets de masque de la plupart des autres exports.
+  \item[\texttt{MC\_STAT}] registre du Sinclair QL en \texttt{\$18063},
+    en écriture seule : son bit~3 choisit le MODE~4 (0) ou le MODE~8 (1),
+    son bit~7 l'écran (\texttt{\$20000} ou \texttt{\$28000}). Le programme
+    d'exemple de \id{ql-asm} y écrit \texttt{\$00} ou \texttt{\$08}
+    (section~\ref{sec:ql-mot}).
   \item[MEMO5, MEMO7] cartouches des Thomson MO5 (en \texttt{\$B000}) et TO
     (en \texttt{\$0000}) ; format du programme d'exemple de \id{thomson-asm}.
   \item[Median cut] méthode de réduction du nombre de couleurs utilisée par
@@ -334,11 +343,25 @@
   \item[Mémoire Chip] mémoire de l'Amiga accessible aux circuits vidéo
     (bitplans, sprites, liste Copper) et au blitter ; les données lues par
     \id{amiga\_blit\_masked} doivent s'y trouver.
+  \item[Microdrive] lecteur de cartouches à bande sans fin intégré au
+    Sinclair QL ; \texttt{mdv1\_} désigne le premier. Dans sQLux, un
+    répertoire de l'ordinateur peut être présenté comme Microdrive
+    (\texttt{-{}-device MDV1,<répertoire>/,qdos-like}) : c'est ainsi que
+    \fichier{exemple\_bin} est chargé (chapitre~\ref{chap:tuto-ql}).
+  \item[Minerva] système (ROM) de remplacement du Sinclair QL, compatible
+    avec QDOS ; la version 1.98, fournie avec sQLux, est celle qui a servi
+    à vérifier les exports du QL.
   \item[MODE 1 à 4] modes graphiques du SAM Coupé, tous éditables : MODE~1
     (disposition et attributs 8×8 du Spectrum), MODE~2 (bitmap linéaire,
     attributs 8×1), MODE~3 (512×192, 2 bits par pixel, 4 couleurs) et
     MODE~4 (256×192, 4 bits par pixel, deux pixels par octet, quartet fort à
     gauche, 16 couleurs de la CLUT parmi 128) (section~\ref{sec:sam-modes}).
+  \item[MODE 4, MODE 8 (Sinclair QL)] les deux modes graphiques du QL,
+    choisis au BASIC par \texttt{MODE 4} ou \texttt{MODE 8} :
+    512×256 points en 4 couleurs (noir, rouge, vert, blanc) et 256×256
+    points en 8 couleurs. Modes \id{sinclair-ql/sw-mode4} et
+    \id{sw-mode8} (section~\ref{sec:ql}). À ne pas confondre avec le
+    MODE~4 du SAM Coupé.
   \item[Mode 13h] mode graphique du BIOS du PC (MCGA, VGA) : 320×200 pixels,
     un octet par pixel en \texttt{A000:0000}, 256 couleurs du DAC
     (section~\ref{sec:vga}).
@@ -352,6 +375,11 @@
     (BRIGHT = 0) ou 8--15 (BRIGHT = 1) de la CLUT ; les deux couleurs d'un
     bloc d'attributs viennent toujours de la même moitié
     (section~\ref{sec:sam-attributs}).
+  \item[Mot (Sinclair QL)] unité de l'écran du QL : 16~bits, un octet à
+    une adresse paire puis un à l'adresse impaire, portant 8 points en
+    MODE~4 (octet vert, octet rouge) ou 4 en MODE~8 (paires
+    vert/clignotement, rouge/bleu). Les sprites du QL se placent au mot
+    près (section~\ref{sec:ql-mot}, figure~\ref{fig:ql-mot}).
   \item[Motif] (\emph{pattern}) sur Spectrum Next, image 16×16 stockée dans
     la mémoire de motifs de 16~Ko (64 motifs 8 bits ou 128 motifs 4 bits) ;
     un sprite affiche un motif désigné par ses attributs.
@@ -407,6 +435,14 @@
     placement~1 est devant, comme le sprite matériel~0 des VDP et du VIC-II.
     Au-delà d'une limite par ligne, ce sont les sprites de plus faible
     priorité qui ne sont pas affichés.
+  \item[QDOS] système d'exploitation du Sinclair QL, en ROM, avec son
+    BASIC (SuperBASIC). Le programme d'exemple de \id{ql-asm} utilise son
+    appel \texttt{TRAP~\#0} (passage en mode superviseur) puis masque les
+    interruptions pour que QDOS ne redessine plus l'écran.
+  \item[QL (Sinclair)] ordinateur de Sinclair Research (1984), processeur
+    68008, circuit vidéo ZX8301, écran de 32~Ko en \texttt{\$20000} ;
+    ajouté à l'éditeur à la demande de l'utilisateur, hors cahier
+    d'inception (section~\ref{sec:ql}).
   \item[Quartet] moitié d'un octet (4 bits). En MODE~4 du SAM Coupé, le
     quartet fort d'un octet est le pixel de gauche (figure~\ref{fig:sam-octets}),
     comme en SCREEN~5 et~7 du MSX2 ; en 16 couleurs sur Archimedes, c'est
@@ -430,6 +466,11 @@
     COLOR17 à 31 des sprites attachés de l'Amiga).
   \item[Réparation] correction calculée par l'éditeur, montrée avant
     application et annulable (section~\ref{sec:reparation}).
+  \item[RESPR, LBYTES, CALL] instructions du BASIC du Sinclair QL :
+    \texttt{RESPR(n)} réserve $n$ octets dans la zone des procédures
+    résidentes et renvoie leur adresse, \texttt{LBYTES} y charge un
+    fichier, \texttt{CALL} y saute. Le manifeste de \id{ql-asm} donne la
+    ligne complète (section~\ref{sec:sauv-ql}).
   \item[RMR2] sur CPC Plus, registre écrit comme ceux du Gate Array (port
     \texttt{\&7Fxx}) qui, une fois l'ASIC déverrouillé, connecte la page de
     ses registres ; la valeur \texttt{\&B8} les place en
@@ -446,6 +487,7 @@
     \id{yjk\_draw} (\id{msx2plus-rom}), \id{msx2\_bmp\_draw}
     (\id{msx2-bitmap-asm}), \id{ep\_draw\_masked} (\id{ep-asm}),
     \id{dai\_draw\_masked} (\id{dai-asm}, Intel 8080),
+    \id{ql\_draw\_masked} (\id{ql-asm}, 68008),
     \id{amiga\_draw\_masked} et \id{amiga\_blit\_masked} (au blitter)
     (\id{amiga-asm})
     (sections~\ref{sec:zx-asm} et~\ref{sec:exemples},
@@ -480,7 +522,7 @@
     du programme (Spectrum, CPC, CPC Plus en modes 0, 1 et 2, SAM Coupé,
     Atari ST/STE et Falcon,
     Thomson, Oric, PC VGA, Archimedes, MSX2 en SCREEN~5 à~8, MSX2+ et
-    turbo~R, Amiga en bitplans, Enterprise, DAI).
+    turbo~R, Amiga en bitplans, Enterprise, DAI, Sinclair QL).
   \item[Sprite matériel] objet affiché directement par le circuit vidéo
     (VIC-II du C64, TMS9918 du MSX1 et du TI-99/4A, V9938 du MSX2, ASIC du
     CPC Plus, sprites DMA de l'Amiga OCS/ECS et AGA, sprites du Spectrum
@@ -490,11 +532,14 @@
     \id{cpc}, \id{cpcplus}, \id{msx1}, \id{msx2}, \id{msx2-or},
     \id{msx2-sw}, \id{msx2plus}, \id{turbor}, \id{sam}, \id{amiga},
     \id{aga}, \id{amiga-sw}, \id{archimedes}, \id{atari}, \id{dai},
-    \id{enterprise}, \id{next}, \id{oric}, \id{thomson}, \id{vga},
+    \id{enterprise}, \id{next}, \id{oric}, \id{ql}, \id{thomson}, \id{vga},
     \id{all}) dans un serveur Xephyr isolé (MAME sans fenêtre pour
     \id{enterprise} et \id{dai}) et compare l'écran émulé au résultat attendu
     (section~\ref{sec:verif-emulateur}). Le Falcon est vérifié par la cible
     \id{atari} ; il n'y a pas de cible \id{falcon}.
+  \item[sQLux] émulateur libre du Sinclair QL \cite{sqlux} ; la version
+    1.1.2, avec la ROM Minerva 1.98, a servi à vérifier \id{ql-linear} et
+    \id{ql-asm} (cible \id{ql} de \id{sprite-verify}).
   \item[Statut de vérification] niveau de confiance d'un export :
     générique, expérimental, validé par tests (vecteurs), validé par
     émulateur, validé sur matériel.
@@ -518,7 +563,8 @@
     complété notamment par les modes YJK (SCREEN~10 à~12).
   \item[vasm] assembleur multiprocesseur libre ; \texttt{vasmm68k\_mot}
     (68000, syntaxe Motorola) assemble les exemples de \id{atari-asm},
-    \id{falcon-asm} et \id{amiga-asm}, \texttt{vasm6809\_oldstyle} (6809)
+    \id{falcon-asm} et \id{amiga-asm} et, avec \texttt{-m68008}, celui de
+    \id{ql-asm}, \texttt{vasm6809\_oldstyle} (6809)
     celui de \id{thomson-asm}, \texttt{vasm6502\_oldstyle} (6502) celui de
     \id{oric-asm}, \texttt{vasmx86\_std} (x86, syntaxe AT\&T) celui de
     \id{vga-asm} et \texttt{vasmarm\_std} (ARM2) celui de

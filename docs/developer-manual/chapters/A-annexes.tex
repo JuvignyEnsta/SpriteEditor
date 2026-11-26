@@ -37,14 +37,14 @@ crates/
                         profiles/{mod,pc,vga,spectrum,c64,cpc,msx1,ti99,
                                   msx2,msx2plus,cpcplus,amiga,sam,atari,
                                   next,thomson,oric,archimedes,enterprise,
-                                  dai,planned}.rs
+                                  dai,ql,planned}.rs
   sprite-render/src/    lib.rs
   sprite-formats/src/   lib.rs error.rs project_file.rs png_io.rs atlas.rs
                         import.rs export.rs matrix.rs codegen.rs asm.rs
                         native/{mod,spectrum,c64,cpc,msx1,pc,vga,msx2,
                                 msx2_bitmap,msx2plus,cpcplus,amiga,
                                 amiga_planar,sam,atari,next,thomson,oric,
-                                archimedes,enterprise,dai}.rs
+                                archimedes,enterprise,dai,ql}.rs
   sprite-formats/tests/ workflow.rs
   sprite-cli/src/       main.rs
   sprite-app/src/       main.rs app.rs document.rs canvas.rs panels.rs
@@ -54,7 +54,7 @@ crates/
                         cpcplus.rs msx.rs msxemu.rs msx2_sw.rs msx2plus.rs sam.rs
                         amiga.rs aga.rs amiga_sw.rs atari.rs next.rs
                         oric.rs thomson.rs vga.rs archimedes.rs enterprise.rs
-                        dai.rs
+                        dai.rs ql.rs
 docs/
   developer/            architecture-decisions.md
   requirements/         traceability.md
@@ -102,6 +102,10 @@ docs/
     avant-plan/fond, d'où au plus deux couleurs et un masque entier par champ
     (\code{ColorsPerBlock} et \code{UniformBlockMask} 8×1, code
     \code{block.mask}).
+  \item[Clignotement (QL)] bit de l'octet pair du MODE~8 du Sinclair QL
+    (bit de poids faible de chaque paire) : il bascule l'état de
+    clignotement pour la suite de la ligne ; non utilisé par l'éditeur,
+    écrit à~0 (\code{planned::QL}).
   \item[Cookie-cut] dessin masqué au blitter : là où le masque (A) vaut~1,
     le plan du sprite (B) ; ailleurs, le décor (C).
   \item[Color clash] artefact dû au partage des couleurs d'un bloc ; détecté
@@ -168,6 +172,9 @@ docs/
     construit une entrée par ligne (figure~\ref{fig:ep-attr-lpt}).
   \item[Masque] \code{Raster<bool>} de transparence ; \code{true} = opaque dans
     le modèle.
+  \item[\code{MC\_STAT} (QL)] registre du ZX8301 en \hex{\$18063},
+    écriture seule : bit~3 = MODE~8, bit~7 = second écran
+    (\code{profiles::ql::mc\_stat}).
   \item[MEMO5, MEMO7] cartouches des Thomson MO5 (en \hex{\$B000}) et TO
     (en \hex{\$0000}, avec en-tête, démarrage automatique \hex{\$A5A5} et
     octet de contrôle).

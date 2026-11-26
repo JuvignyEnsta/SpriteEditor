@@ -560,3 +560,18 @@
   urldate = {2026-11-23},
   note    = {Résumé du fonctionnement du générateur graphique (liste d'affichage, modes graphiques et caractères), cité par \texttt{verification.md} ([dai-pgg])}
 }
+
+@manual{ql-techguide,
+  author       = {{Sinclair Research}},
+  title        = {{QL} Technical Guide},
+  year         = {1984},
+  note         = {Écran du ZX8301 (32~Ko en \texttt{\$20000}, MODE~4 et MODE~8), registre \texttt{MC\_STAT} (\texttt{\$18063}) ; cité par \texttt{verification.md} ([ql-screen]), machine ajoutée hors cahier le 26~novembre 2026}
+}
+
+@online{ql-sqlux,
+  author  = {{Projet sQLux}},
+  title   = {{sQLux} -- émulateur du Sinclair {QL}},
+  url     = {https://github.com/SinclairQL/sQLux},
+  urldate = {2026-11-26},
+  note    = {Binaire v1.1.2 (2026-03-26) utilisé par \texttt{sprite-verify ql} avec la ROM Minerva~1.98 fournie ; source lu dans le dépôt local (révision \texttt{6cf40e5} du 2026-03-26) : décodage de l'écran \texttt{emulatorUpdatePixelBufferQL} et couleurs \texttt{QLcolors} (\texttt{src/SDL2screen.c}), \texttt{SetDisplay} (\texttt{QL\_hardware.c}), périphérique \texttt{BOOT} de \texttt{-{}-boot\_cmd} (\texttt{QL\_boot.c})}
+}

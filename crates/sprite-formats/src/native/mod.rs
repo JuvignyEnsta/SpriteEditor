@@ -30,6 +30,7 @@ pub mod msx2plus;
 pub mod next;
 pub mod oric;
 pub mod pc;
+pub mod ql;
 pub mod sam;
 pub mod spectrum;
 pub mod thomson;

@@ -1,0 +1,346 @@
+\chapter{Tutoriel 9 : premier sprite sur Sinclair QL}
+\label{chap:tuto-ql}
+
+Le Sinclair QL (1984) est éditable depuis le 26 novembre 2026, en MODE~4
+(512×256, 4 couleurs) et en MODE~8 (256×256, 8 couleurs)
+\cite{ql-techguide,sqlux}. Cette machine ne figure pas dans le cahier
+d'inception : elle a été ajoutée à la demande de l'utilisateur
+(section~\ref{sec:ql}). Le QL n'a pas de sprites matériels : un sprite est
+recopié dans l'écran, mot de 16~bits par mot, par une routine du programme
+(section~\ref{sec:ql-mot}). Ce tutoriel dessine un petit vaisseau de
+16×16 points en MODE~8, l'exporte avec la routine 68008 fournie,
+assemble le programme d'exemple avec vasm et explique comment le lancer
+dans l'émulateur sQLux ; il montre enfin ce que devient le vaisseau en
+MODE~4.
+
+\begin{verif}[Niveau de vérification]
+Les deux exports du QL, \id{ql-linear} et \id{ql-asm}, sont
+\enquote{validés par émulateur} : l'outil \id{sprite-verify} assemble le
+programme d'exemple, le fait charger par le BASIC de sQLux 1.1.2 (ROM
+Minerva 1.98) en MODE~4 et en MODE~8, avec un sprite de 4 mots × 16 lignes
+en trois positions sur un fond à motif, puis compare chaque point de
+l'écran capturé à l'écran attendu : 0 point différent
+(section~\ref{sec:verif-emulateur}). Ils n'ont pas été vérifiés sur une
+machine réelle, ni avec une ROM de Sinclair. Pour ce manuel, les commandes
+\lstinline{sprite-cli} et l'assemblage par vasm reproduits ci-dessous ont
+été réellement exécutés ; le lancement dans sQLux décrit à la fin
+\textbf{n'a pas été exécuté} pendant la rédaction (il reprend la commande
+de \id{sprite-verify}, sans ses options de capture).
+\end{verif}
+
+\section{Créer le projet}
+
+\menu{Fichier}{Nouveau…}, machine \ui{Sinclair QL}, mode \ui{Logiciel,
+MODE 8 (256×256, 8 couleurs)} (\id{sinclair-ql/sw-mode8}). La règle de
+taille rappelée à côté du champ est \enquote{largeur multiple de 4, max
+256×256} ; la taille proposée est 16×16. Gardez \textbf{16×16}, nommez le
+projet \enquote{vaisseau} et cliquez sur \ui{Créer}.
+
+Pourquoi un multiple de 4 ? En MODE~8, un mot de 16~bits de l'écran porte
+\textbf{4 points} (figure~\ref{fig:ql-mot}) : un sprite de 16 points de
+large occupe 4 mots par ligne, que la routine recopie mot par mot. La
+grille bleue du canevas a un pas de 4×8 : chaque colonne de la grille est
+un mot. Une largeur différente est signalée par \id{sprite.size} ; l'export
+la refuse.
+
+\section{Une palette imposée de 8 couleurs}
+
+La section \ui{Couleurs} affiche une palette de 8 entrées, \enquote{imposée
+par le matériel}, et la mention \enquote{Palette imposée par le matériel :
+non modifiable.} Ce sont les 8 couleurs du QL, dans l'ordre de leurs codes
+($G \times 4 + R \times 2 + B$) ; en MODE~8, l'index d'une entrée est donc
+son code (tableau~\ref{tab:ql-palette}) :
+\begin{center}
+\begin{tabular}{@{}llll@{}}
+  \toprule
+  Index & Couleur & Index & Couleur \\
+  \midrule
+  0 & noir    & 4 & vert \\
+  1 & bleu    & 5 & cyan \\
+  2 & rouge   & 6 & jaune \\
+  3 & magenta & 7 & blanc \\
+  \bottomrule
+\end{tabular}
+\end{center}
+L'infobulle d'une pastille donne l'index et le code (\enquote{index 5 ---
+n° 5 cyan}). \kbd{Maj}+clic sur une pastille ne l'édite pas : la barre
+d'état répond \enquote{Palette imposée par le matériel : entrée non
+modifiable.} Un clic simple choisit l'encre, comme ailleurs.
+
+\begin{attention}[Le noir n'est pas transparent]
+L'index~0 (noir) est une couleur opaque : il efface le décor sous le
+sprite. La transparence est un \textbf{masque binaire}, indépendant de la
+couleur, comme sur l'Atari ST ou l'Oric. Le programme d'exemple remplit
+l'écran de noir : des points noirs du sprite y seraient invisibles, mais
+sur un décor ils se verraient.
+\end{attention}
+
+\section{Dessiner le vaisseau}
+
+Le sprite neuf est rempli d'index~0 (noir) opaque, sans masque :
+\begin{enumerate}
+  \item outil \ui{Remplissage} (\kbd{F}), clic \textbf{droit} dans le
+    sprite : l'encre droite étant la transparence, tout le fond devient
+    transparent (damier) et la frame reçoit un masque ;
+  \item avec l'index~5 (cyan) en encre gauche, peignez au pinceau
+    (\kbd{B}) la coque, une flèche qui s'élargit vers le bas, et ses trois
+    pieds ; avec l'index~7 (blanc), son contour ; avec l'index~1 (bleu),
+    un hublot de 2×2 points ;
+  \item sous la coque, une flamme rouge (index~2) au cœur jaune (index~6)
+    (figure~\ref{fig:ql-vaisseau}).
+\end{enumerate}
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[x=0.32cm,y=0.32cm]
+    % . transparent, W blanc, C cyan, B bleu, R rouge, Y jaune
+    % (même dessin que vaisseau.png, importé ci-dessous).
+    \definecolor{qlC}{RGB}{0,255,255}
+    \definecolor{qlB}{RGB}{0,0,255}
+    \definecolor{qlR}{RGB}{255,0,0}
+    \definecolor{qlY}{RGB}{255,255,0}
+    \foreach \ligne [count=\y from 0] in {
+      {0,0,0,0,0,0,0,7,7,0,0,0,0,0,0,0},
+      {0,0,0,0,0,0,7,5,5,7,0,0,0,0,0,0},
+      {0,0,0,0,0,0,7,5,5,7,0,0,0,0,0,0},
+      {0,0,0,0,0,7,5,1,1,5,7,0,0,0,0,0},
+      {0,0,0,0,0,7,5,1,1,5,7,0,0,0,0,0},
+      {0,0,0,0,7,5,5,5,5,5,5,7,0,0,0,0},
+      {0,0,0,0,7,5,5,5,5,5,5,7,0,0,0,0},
+      {0,0,0,7,5,5,5,5,5,5,5,5,7,0,0,0},
+      {0,0,7,5,5,5,5,5,5,5,5,5,5,7,0,0},
+      {0,7,5,5,5,7,5,5,5,5,7,5,5,5,7,0},
+      {7,5,5,5,7,0,7,5,5,7,0,7,5,5,5,7},
+      {7,5,5,7,0,0,7,5,5,7,0,0,7,5,5,7},
+      {7,7,7,0,0,0,7,7,7,7,0,0,0,7,7,7},
+      {0,0,0,0,0,0,2,6,6,2,0,0,0,0,0,0},
+      {0,0,0,0,0,0,0,2,2,0,0,0,0,0,0,0},
+      {0,0,0,0,0,0,0,2,2,0,0,0,0,0,0,0}} {
+      \foreach \v [count=\x from 0] in \ligne {
+        \ifnum\v=7 \fill[white] (\x,-\y) rectangle ++(1,-1);\fi
+        \ifnum\v=5 \fill[qlC] (\x,-\y) rectangle ++(1,-1);\fi
+        \ifnum\v=1 \fill[qlB] (\x,-\y) rectangle ++(1,-1);\fi
+        \ifnum\v=2 \fill[qlR] (\x,-\y) rectangle ++(1,-1);\fi
+        \ifnum\v=6 \fill[qlY] (\x,-\y) rectangle ++(1,-1);\fi
+        \ifnum\v=0 \fill[gray!15] (\x,-\y) rectangle ++(1,-1);\fi
+        \draw[gray!50] (\x,-\y) rectangle ++(1,-1);
+      }
+    }
+    \draw[blue!60,thick] (0,0) rectangle (16,-16);
+    \foreach \c in {4,8,12} \draw[blue!60,thick] (\c,0) -- (\c,-16);
+    \node[anchor=west,font=\scriptsize,align=left] at (17,-3)
+      {blanc (7) : contour ; cyan (5) : coque\\ bleu (1) : hublot ;
+       rouge (2) et jaune (6) : flamme\\ gris clair : transparent (masque)};
+    \node[anchor=west,font=\scriptsize,align=left] at (17,-9)
+      {traits bleus : limites des 4 mots\\ de 4 points de chaque ligne};
+  \end{tikzpicture}
+  \caption[Le vaisseau du tutoriel QL]{Le vaisseau du tutoriel, 16×16
+    points en MODE~8 : 4 mots par ligne. Les points transparents sont en
+    gris clair ; le blanc est une couleur opaque.}
+  \label{fig:ql-vaisseau}
+\end{figure}
+
+Il n'y a \textbf{aucune contrainte locale} à respecter : chaque point a
+ses propres bits dans le mot. Le validateur contrôle la palette (les
+8 couleurs, dans l'ordre imposé), les index (0 à 7) et la taille.
+Enregistrez le projet (\kbd{Ctrl+S}).
+
+Le même projet peut être obtenu en ligne de commande à partir d'une image
+PNG de 16×16 pixels dessinée avec les couleurs pures du QL
+(\texttt{FFFFFF}, \texttt{00FFFF}, \texttt{0000FF}, \texttt{FF0000},
+\texttt{FFFF00}) et des pixels transparents ; sortie réelle :
+\begin{lstlisting}
+$ sprite-cli import-png vaisseau.png --machine sinclair-ql --mode sw-mode8 vaisseau.rsprite
+0 erreur(s) de conformité après import
+projet créé : vaisseau.rsprite
+$ sprite-cli validate vaisseau.rsprite
+0 erreur(s), 0 avertissement(s)
+$ sprite-cli exporters vaisseau.rsprite
+png-atlas      Planche PNG + métadonnées TXT/JSON                           générique
+ql-linear      Sinclair QL : sprite logiciel masqué en MODE 4 ou MODE 8     validé par émulateur
+ql-asm         Sinclair QL : routine 68008 d'affichage masqué (vasm) + programme d'exemple validé par émulateur
+code-c         Code C/C++ : données natives + fonction d'accès (en-tête .h) validé par tests (vecteurs)
+code-rust      Code Rust : données natives + fonction d'accès (module .rs)  validé par tests (vecteurs)
+code-python    Code Python : données natives + fonction d'accès (module .py) validé par tests (vecteurs)
+\end{lstlisting}
+
+\section{Exporter les données (\id{ql-linear})}
+
+\ui{Exporter…}, puis \ui{Sinclair QL : sprite logiciel masqué en MODE 4 ou
+MODE 8 --- validé par émulateur}. Sortie réelle de la commande
+équivalente :
+\begin{lstlisting}
+$ sprite-cli export vaisseau.rsprite --format ql-linear --out donnees
+donnees/vaisseau_vaisseau.qls (256 octets)
+donnees/vaisseau.manifest.txt (1384 octets)
+\end{lstlisting}
+Le fichier \fichier{<nom>\_<sprite>.qls} contient, pour chaque frame,
+chaque ligne et chaque mot, le \textbf{mot de masque} puis le \textbf{mot
+de données} (section~\ref{sec:sauv-ql}). Pour le vaisseau : 4 mots ×
+4 octets × 16 lignes = \textbf{256 octets par frame}. La ligne~0 et la
+ligne~3, lues par \texttt{xxd} :
+\begin{lstlisting}
+00000000: ffff 0000 fcfc 0203 3f3f 80c0 ffff 0000  ........??......
+00000030: ffff 0000 c0c0 2835 0303 285c ffff 0000  ......(5..(\....
+\end{lstlisting}
+Ligne~0 (\texttt{.......WW.......}) : les mots 0 et 3 sont entièrement
+transparents (masque \texttt{FF FF}, données nulles). Dans le mot~1
+(\texttt{...W}), seule la paire de bits du point de droite est à 0 dans
+le masque (\texttt{FC}) ; le blanc y allume le vert dans l'octet pair
+(\texttt{02} : vert à 1, clignotement à 0) et le rouge et le bleu dans
+l'octet impair (\texttt{03}). Ligne~3 (\texttt{.....WCBBCW.....}) : le
+mot~1 (\texttt{.WCB}) vaut \texttt{C0 C0 28 35} ; le point de gauche est
+transparent (paire \texttt{11} du masque), puis blanc (vert : paire
+\texttt{10} ; rouge et bleu : \texttt{11}), cyan (vert \texttt{10} ;
+bleu seul : \texttt{01}) et bleu (vert \texttt{00} ; bleu \texttt{01}).
+Le manifeste rappelle la géométrie de l'écran ; extrait réel :
+\begin{lstlisting}
+exporteur   : Sinclair QL : sprite logiciel masqué en MODE 4 ou MODE 8 (ql-linear)
+statut      : validé par émulateur
+…
+## Contenu
+Écran : 32 Ko en $20000, 128 octets par ligne ; adresse du mot = $20000 + 128 × y + 2 × (x / 4) ; MC_STAT ($18063) = $08 (MODE 8).
+vaisseau_vaisseau.qls : 16×16 points, 4 mot(s) par ligne, (masque, données) par mot, 256 octets par frame
+\end{lstlisting}
+
+\section{Exporter la routine et le programme d'exemple (\id{ql-asm})}
+
+\ui{Exporter…}, puis \ui{Sinclair QL : routine 68008 d'affichage masqué
+(vasm) + programme d'exemple}. Sortie réelle :
+\begin{lstlisting}
+$ sprite-cli export vaisseau.rsprite --format ql-asm --out export
+export/ql_draw.s (1457 octets)
+export/vaisseau_vaisseau.qls (256 octets)
+export/exemple.s (2328 octets)
+export/vaisseau.manifest.txt (1744 octets)
+\end{lstlisting}
+\begin{itemize}
+  \item \fichier{ql\_draw.s} : les routines \id{ql\_scr\_addr} (ligne et
+    colonne de mot → adresse du mot) et \id{ql\_draw\_masked} (\texttt{A0}
+    = données d'une frame, \texttt{A1} = adresse du mot en haut à gauche,
+    \texttt{D2.W} = largeur en mots, \texttt{D3.W} = hauteur ; tous les
+    registres préservés) (section~\ref{sec:sauv-ql}) ;
+  \item \fichier{vaisseau\_vaisseau.qls} : les données de
+    \id{ql-linear}, identiques ;
+  \item \fichier{exemple.s} : un programme complet, qui inclut une copie
+    des routines et la première frame ; le manifeste le résume :
+\end{itemize}
+\begin{lstlisting}
+exemple.s → exemple_bin (code relogeable) : première frame en ligne 100, mot 20 ; fond noir ; depuis le BASIC : MODE 8 : a=RESPR(1280) : LBYTES mdv1_exemple_bin,a : CALL a.
+\end{lstlisting}
+Le début de \fichier{exemple.s} montre ce que fait le programme, avant
+d'appeler les deux routines :
+\begin{lstlisting}
+start:  trap    #0              ; QDOS : mode superviseur
+        ori.w   #$0700,sr       ; interruptions masquées
+        move.b  #$08,$18063     ; MC_STAT : mode d'affichage
+        lea     $20000,a1       ; fond : 32 Ko
+        move.w  #16383,d0
+        move.w  #$0000,d1
+.fond:  move.w  d1,(a1)+
+        dbf     d0,.fond
+        lea     sprite(pc),a0
+        move.w  #100,d0
+        move.w  #20,d1
+        bsr     ql_scr_addr
+        move.w  #4,d2
+        move.w  #16,d3
+        bsr     ql_draw_masked
+.fin:   bra.s   .fin
+\end{lstlisting}
+Les données sont désignées par \texttt{sprite(pc)}, relativement au
+compteur ordinal, et les routines appelées par \texttt{bsr} : le code
+fonctionne à l'adresse, quelle qu'elle soit, que \texttt{RESPR} lui
+attribuera.
+
+\paragraph{Assembler.} Dans le répertoire d'export, avec vasm 1.9a
+\cite{vasm} (sortie réelle) :
+\begin{lstlisting}
+$ cd export
+$ vasmm68k_mot -m68008 -Fbin -o exemple_bin exemple.s
+vasm 1.9a (c) in 2002-2022 Volker Barthelmann
+vasm M68k/CPU32/ColdFire cpu backend 2.5a (c) 2002-2022 Frank Wille
+vasm motorola syntax module 3.15d (c) 2002-2022 Frank Wille
+vasm binary output module 2.1 (c) 2002-2021 Volker Barthelmann and Frank Wille
+
+CODE(acrx2):             390 bytes
+\end{lstlisting}
+\fichier{exemple\_bin} (390 octets : 134 de code, puis les 256 octets de
+la frame) commence par \texttt{4E~40}, l'instruction \texttt{TRAP~\#0}.
+Son nom n'a pas de point : sur le QL, le caractère \texttt{\_} sépare le
+nom du périphérique (\texttt{mdv1\_}) de celui du fichier.
+
+\paragraph{Lancer dans sQLux.} sQLux \cite{sqlux} présente un répertoire
+de l'ordinateur comme Microdrive~1 et sait taper une ligne de BASIC au
+démarrage. Depuis le répertoire d'export (commande non exécutée pour ce
+tutoriel ; \fichier{<sqlux>} désigne le répertoire où sQLux est installé,
+avec son sous-répertoire \fichier{roms/}) :
+\begin{lstlisting}
+$ mkdir mdv1 && cp exemple_bin mdv1/
+$ <sqlux>/sqlux --romdir <sqlux>/roms --sysrom Minerva_1.98a1.bin \
+    --device "MDV1,$PWD/mdv1/,qdos-like" \
+    --boot_cmd "MODE 8:a=RESPR(1280):LBYTES mdv1_exemple_bin,a:CALL a"
+\end{lstlisting}
+C'est la commande de \id{sprite-verify}, sans ses options de capture
+(\texttt{-w 1x -{}-fixaspect 0 -{}-filter 0 -{}-sound 0}). On peut aussi
+démarrer sQLux normalement et taper la ligne du manifeste au clavier,
+après avoir copié \fichier{exemple\_bin} dans le répertoire déclaré comme
+\texttt{MDV1} par son fichier \fichier{sqlux.ini}. D'après le programme
+(son générateur est celui que \id{sprite-verify} a exécuté dans sQLux,
+avec d'autres positions ; aucune capture n'a été faite pour ce tutoriel),
+l'écran devient noir et le vaisseau apparaît à 100 lignes du haut et
+80~points du bord gauche (mot~20 × 4 points), soit, dans une fenêtre de
+512×256 à l'échelle~1, de la colonne~160 à la colonne~191 (un point du
+MODE~8 couvre deux colonnes). Le programme ne rend pas la main : fermez
+l'émulateur pour en sortir.
+
+\section{Le même vaisseau en MODE~4}
+
+Le MODE~4 double la résolution horizontale, mais n'a que 4 couleurs :
+noir, rouge, vert et blanc. \menu{Machine}{Convertir…} vers
+\ui{Logiciel, MODE 4 (512×256, 4 couleurs)} affiche les pertes avant de
+les appliquer ; sortie réelle de la commande équivalente :
+\begin{lstlisting}
+$ sprite-cli convert vaisseau.rsprite --machine sinclair-ql --mode sw-mode4 vaisseau4.rsprite
+perte : 68 pixel(s) ont changé de couleur (couleur cible la plus proche)
+perte : ratio de pixel différent (1:1 → 1:2) : l'image paraîtra déformée, aucun rééchantillonnage n'est appliqué
+projet converti : vaisseau4.rsprite
+$ sprite-cli validate vaisseau4.rsprite
+0 erreur(s), 0 avertissement(s)
+\end{lstlisting}
+Le projet est conforme, mais le dessin a changé : le cyan de la coque et
+le jaune de la flamme, aussi éloignés du vert que du blanc, sont devenus
+\textbf{blancs}, comme le contour, et le hublot bleu est devenu
+\textbf{noir} ; seul le rouge de la flamme reste. Le vaisseau n'est plus
+qu'une silhouette blanche. De plus, ses 16 points de large sont deux fois
+plus étroits que hauts : il paraît deux fois moins large qu'en MODE~8.
+Pour un vaisseau de même taille à l'écran et lisible, redessinez-le sur
+32 points de large (4 mots de 8 points) avec les quatre couleurs du mode,
+par exemple une coque verte, un contour blanc et un hublot noir.
+
+L'export \id{ql-asm} du projet converti donne une frame de 128 octets
+(2 mots par ligne) et la ligne de BASIC
+\texttt{MODE 4 : a=RESPR(1152) : LBYTES mdv1\_exemple\_bin,a : CALL a}
+(manifeste réel) ; \fichier{exemple\_bin} fait 262 octets. En MODE~4,
+le mot~20 commence au point~160.
+
+\section{Ce qui reste à la charge du programme}
+
+\begin{itemize}
+  \item \textbf{La position.} Le sprite se place au mot près (4 points en
+    MODE~8, 8 en MODE~4) et à la ligne près ; un déplacement plus fin
+    exigerait des copies décalées du sprite, que l'éditeur ne produit pas.
+    La routine ne découpe pas aux bords : le sprite doit tenir dans
+    l'écran (colonne de mot + largeur en mots $\leq$ 64, ligne + hauteur
+    $\leq$ 256).
+  \item \textbf{Le fond.} Pour effacer ou déplacer le sprite, le programme
+    sauvegarde puis recopie les mots qu'il recouvre ; la routine ne le
+    fait pas.
+  \item \textbf{QDOS.} Le programme d'exemple masque les interruptions
+    pour que QDOS ne redessine pas ses fenêtres par-dessus le sprite, et ne
+    rend pas la main. Un programme qui veut continuer à utiliser QDOS doit
+    organiser lui-même le partage de l'écran.
+  \item \textbf{Le clignotement et le second écran} du QL ne sont pas
+    gérés : le bit de clignotement est toujours écrit à 0, et les routines
+    écrivent dans l'écran en \texttt{\$20000}.
+\end{itemize}

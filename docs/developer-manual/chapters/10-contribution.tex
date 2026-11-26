@@ -148,11 +148,12 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
 \label{sec:limitations}
 
 \begin{itemize}
-  \item vingt-six machines (vingt-deux familles) éditables, 81 modes (au
+  \item vingt-sept machines éditables (les vingt-deux familles du cahier,
+    plus le Sinclair QL ajouté hors cahier), 83 modes (au
     compte de \fichier{support-matrix.md} du 26 novembre 2026, dont
     \code{sw-ehb} et \code{sw-ham6} de l'Amiga OCS, \code{sw-ham8} de
-    l'AGA, les cinq modes LPIXEL et ATTRIBUTE de l'Enterprise et les deux
-    modes 528~points du DAI) : PC moderne ; PC MCGA/VGA mode~13h ; ZX Spectrum ;
+    l'AGA, les cinq modes LPIXEL et ATTRIBUTE de l'Enterprise, les deux
+    modes 528~points du DAI et les deux modes du QL) : PC moderne ; PC MCGA/VGA mode~13h ; ZX Spectrum ;
     C64 sprites matériels ; CPC modes 0/1/2 ; MSX1 et TI-99/4A sprites
     matériels ; MSX2 sprites mode~2 et modes bitmap SCREEN~5 à~8 (logiciels) ; MSX2+ et MSX turbo~R SCREEN~12 (YJK) ;
     CPC Plus sprites ASIC et modes logiciels 0/1/2 (encres de l'ASIC) ; Amiga OCS/ECS (sprites simples et attachés,
@@ -173,7 +174,10 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
     Computer en modes graphiques (528×240 à pixels 2:3, 352×260, 176×130
     ou 88×65 en 16~couleurs, deux par champ 8×1, ou en 4~registres parmi
     16, un mode et une palette par écran ; 240~lignes en 528~points par
-    limite de mémoire de la liste d'affichage, ADR-040).
+    limite de mémoire de la liste d'affichage, ADR-040) ; Sinclair QL, hors
+    cahier, en MODE~4 (512×256, 4~couleurs fixes) et MODE~8 (256×256,
+    8~couleurs fixes), sprites logiciels masqués au mot près, sans le bit de
+    clignotement ni le second écran (ADR-041).
     Plus aucune famille du catalogue n'est seulement \enquote{prévue}
     (\code{planned::MACHINES} est vide) ; restent non éditables les modes de
     \code{planned::} : modes
@@ -187,7 +191,8 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
     640×512 de l'Archimedes, mode~12h et mode~X du VGA, SCREEN~10/11,
     modes bitmap SCREEN~5 à~8 et sprites matériels du MSX2+ et du turbo~R,
     entrelacé 640×512 et palettes par bande de lignes de l'Enterprise, modes caractères et
-    changement de registre par ligne du DAI ;
+    changement de registre par ligne du DAI, second écran (\hex{\$28000})
+    et clignotement du MODE~8 du QL ;
   \item scènes : pas de décor (donc pas de color clash avec un décor), pas de
     multiplexage, partage des registres de couleur contrôlé seulement par
     l'avertissement global \code{project.multiple-palettes} (pas de répartition
@@ -231,8 +236,9 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
     hauteur de 1\,024~lignes au plus), 6809
     (Thomson : à 8 ou 4~pixels près), 6502 (Oric : à la cellule de 6~pixels
     près), x86 (VGA : au pixel près), ARM2 (Archimedes : à l'octet près,
-    2~pixels en 16~couleurs) et Intel 8080 (DAI : au champ de 8~points près,
-    routine générée pour la liste d'affichage du programme d'exemple) ; les machines à sprites matériels ont des
+    2~pixels en 16~couleurs), Intel 8080 (DAI : au champ de 8~points près,
+    routine générée pour la liste d'affichage du programme d'exemple) et
+    68008 (Sinclair QL : au mot près, 8~points en MODE~4 et 4 en MODE~8) ; les machines à sprites matériels ont des
     programmes d'exemple (cartouches MSX et CPC Plus, \code{.nex} du Next)
     mais pas de routine réutilisable ; la cartouche des modes logiciels du
     CPC Plus est une banque de 16~Ko : au-delà de 16\,000~octets de première
@@ -244,9 +250,14 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
     SCREEN~8) n'a jamais de cartouche, bien que la routine accepte
     \code{C} = 0 (section~\ref{sec:asm-msx2-sw}) ; les blocs d'amorçage des sprites
     matériels Amiga (OCS et AGA) ne sont pas des exports ; le programme
-    Archimedes ne rend pas la main au bureau, ni celui du DAI au BASIC ; le
+    Archimedes ne rend pas la main au bureau, ni celui du DAI ou du QL au
+    BASIC ; le
     programme du DAI n'est produit que si la première frame tient en
-    11\,500~octets et 255~lignes (section~\ref{sec:asm-dai}) ;
+    11\,500~octets et 255~lignes (section~\ref{sec:asm-dai}) ; le
+    programme du QL place la première frame en ligne~100, mot~20, position
+    ramenée dans l'écran pour un grand sprite (ligne au plus $256 - h$, mot
+    au plus $64 - l$) : rien n'est écrit au-delà de \hex{\$27FFF}, où
+    commencent les variables système de QDOS ;
   \item vérification en émulateur sur un projet de test par mode (quatre des
     six modes de sprites AGA ; les deux modes logiciels AGA,
     \code{sw-lores256} et \code{sw-ham8}, sont vérifiés) ; le \code{.iff}
@@ -258,11 +269,15 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
     \code{cargo run -p sprite-verify} sans argument ; modes bitmap du MSX2
     vérifiés sur la seule machine C-BIOS d'openMSX, en page~0, par valeurs
     de pixels classées (les niveaux RVB affichés ne sont pas comparés) ;
+    Sinclair QL vérifié dans le seul sQLux (ROM Minerva~1.98, couleurs à
+    composantes pures), programme injecté par la commande de démarrage du
+    BASIC et non chargé depuis un microdrive réel ;
     \code{zx-scr}, \code{pc-raw} et générateurs de code vérifiés par
     vecteurs ou compilation seulement ; aucune vérification sur matériel réel ;
     \crate{sprite-verify} dépend d'une session X11,
     d'émulateurs et de ROM (TOS dont TOS~4.x pour le Falcon, Kickstart 1.3
-    et 3.x, ROM Atmos, ROM \code{aa310} pour MAME, ROM système du turbo~R) installés
+    et 3.x, ROM Atmos, ROM \code{aa310} pour MAME, ROM système du turbo~R,
+    sQLux et sa ROM Minerva) installés
     hors de Cargo, de Xephyr pour toutes les cibles, et pour dcmoto de wine et
     des positions de ses menus ;
   \item interface uniquement en français, chaînes écrites en dur dans le code
@@ -577,6 +592,18 @@ un serveur Xephyr commun) et, du \textbf{jalon~5} (en cours d'après le
     sections~\ref{sec:mat-dai}, \ref{sec:asm-dai} et~\ref{sec:verif-dai}).
     Rupture d'API : \code{dai\_image\_top} perd son paramètre
     (section~\ref{sec:api-dai}) ;
+  \item Sinclair QL (26~novembre 2026, ajouté à la demande de
+    l'utilisateur, hors cahier) : profil \code{sinclair-ql}, modes
+    \code{sw-mode4} et \code{sw-mode8} à palettes fixes, sans variante
+    nouvelle du modèle ; format \code{ql-linear} (mot de masque puis mot de
+    données, gros-boutistes), routine 68008 \code{ql\_draw\_masked}
+    assemblée par \code{vasmm68k\_mot -m68008}, programme d'exemple
+    relogeable chargé par \code{RESPR}/\code{LBYTES}/\code{CALL} ;
+    vérifiés dans sQLux (ROM Minerva~1.98, \code{-{}-boot\_cmd},
+    microdrive \code{qdos-like}, fenêtre 1:1) avec 0~point différent dans
+    les deux modes ; 4~tests de plus, 283 au total (ADR-041,
+    sections~\ref{sec:mat-ql}, \ref{sec:exp-ql}, \ref{sec:asm-ql},
+    \ref{sec:api-ql} et~\ref{sec:verif-ql}) ;
   \item Amiga OCS/ECS, Extra Half-Brite et HAM6 (24~novembre 2026) :
     nouvelle règle de palette \code{PaletteRule::HalfBrite} (demi-teintes
     imposées, diagnostic \code{palette.half-brite}), HAM6 en couleur directe
@@ -645,7 +672,11 @@ code :
     Layer~2 du Next, haute résolution de l'Atari, autres résolutions du
     Falcon, mode~15 de l'Archimedes, mode~12h et mode~X du VGA. Un sprite
     Oric multicolore modélisant les attributs série reste possible (ADR-026
-    l'a écarté pour l'instant).
+    l'a écarté pour l'instant). Sur le Sinclair QL, ajouté hors cahier
+    (\code{planned::QL}) : le second écran (\hex{\$28000}, bit~7 de
+    \code{MC\_STAT}, qui recouvre les variables système de QDOS) et le
+    clignotement du MODE~8, qui change l'affichage de la suite de la
+    ligne et demanderait une contrainte propre.
   \item[Exports] copies prédécalées pour l'Oric (position au pixel) ;
     découpage aux bords de l'écran dans les routines ; programme Enterprise
     qui rende la main à EXOS (l'exemple actuel coupe le système et
@@ -653,7 +684,9 @@ code :
     routine DAI utilisable avec une autre liste d'affichage que celle de
     l'exemple (aujourd'hui \code{DAI\_HAUT} et \code{DAI\_OCTETS\_LIGNE}
     sont fixés à la génération) ; contrôle de \code{UniformBlockMask} dans
-    la validation de scène.
+    la validation de scène ; routine du QL au point près (décalage des bits
+    verts et rouges, ou des paires du MODE~8, dans chaque mot ; ADR-041
+    l'a écartée pour l'instant), programme QL qui rende la main au BASIC.
   \item[Vérification] \textbf{MSX turbo~R dans openMSX} (installer les ROM
     système d'un FS-A1ST ou FS-A1GT, puis \code{cargo run -p sprite-verify
     -{}- turbor}) avant tout passage de \code{msx2plus-yjk} et
@@ -666,7 +699,9 @@ code :
     et chargement réel de l'application de type~5 par EXOS (cassette ou
     disquette émulée), chargement du binaire DAI depuis une cassette émulée
     au lieu de l'injection Lua, règle d'extension du fond du DAI (non émulée
-    par MAME) ; décodeur indépendant des \fichier{.iff} HAM8 (ou
+    par MAME) ; Sinclair QL dans un second émulateur ou sur QL réel,
+    chargement du programme depuis un microdrive émulé (\fichier{BOOT})
+    plutôt que par \code{-{}-boot\_cmd} ; décodeur indépendant des \fichier{.iff} HAM8 (ou
     \code{ilbmtoppm} corrigé) ; instantanés
     pour vérification manuelle dans Retro Virtual Machine.
   \item[Interface] traduction de l'interface (extraction des chaînes

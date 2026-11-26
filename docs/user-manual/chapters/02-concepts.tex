@@ -52,7 +52,9 @@ tableau~\ref{tab:support} :
     aux bits entrelacés en modes PIXEL et LPIXEL de l'Enterprise, cellules
     de 8×1 points à deux couleurs (octet de motif et octet d'attribut) en
     mode ATTRIBUTE de l'Enterprise, champs de 8 points
-    à deux couleurs ou à 2~bits par point de la liste d'affichage du DAI. La transparence
+    à deux couleurs ou à 2~bits par point de la liste d'affichage du DAI,
+    mots de 16~bits de 8 ou 4~points du Sinclair QL, dont les bits verts
+    et rouges sont rangés dans deux octets différents. La transparence
     n'existe pas en matériel : elle est obtenue par un \textbf{masque}
     appliqué par la routine d'affichage.
   \item[Générique] mode sans limite matérielle (PC moderne) : conventions
@@ -65,7 +67,7 @@ tableau~\ref{tab:support} :
 Il ne faut pas confondre :
 \begin{itemize}
   \item la \textbf{palette physique} : toutes les couleurs que la machine sait
-    produire (8 sur TO7, 16 sur Spectrum, C64, MSX1, TI-99/4A, MO5,
+    produire (8 sur TO7 et sur Sinclair QL, 16 sur Spectrum, C64, MSX1, TI-99/4A, MO5,
     TO7/70 et DAI, 27 sur CPC, 128 sur SAM Coupé, 256 fixes en mode 13 de
     l'Archimedes et en SCREEN~8 du MSX2 (couleur directe 3-3-2), 256 sur
     l'Enterprise (3~bits de rouge et de vert, 2 de bleu, dans tous ses modes),
@@ -88,7 +90,7 @@ Il ne faut pas confondre :
     SCREEN~5 et~7 du MSX2, 4 en SCREEN~6 ; 2, 4 ou 16 sur l'Enterprise,
     avec au plus 2 couleurs par cellule de 8×1 points en mode ATTRIBUTE ;
     16 ou 4 sur le DAI, avec au plus 2 couleurs par champ de 8 points en
-    16 couleurs).
+    16 couleurs ; 4 en MODE~4 et 8 en MODE~8 du Sinclair QL).
 \end{itemize}
 
 Selon le mode, la palette logique obéit à l'une de quatre règles, affichée dans
@@ -103,7 +105,8 @@ la section \ui{Couleurs} :
     n'importe quelle couleur physique ; on peut ajouter ou retirer des
     entrées dans la limite du mode ;
   \item[imposée par le matériel] (Spectrum, MO5, TO7/70, TO7, Archimedes
-    en mode 13, DAI en 16 couleurs) : les 16 entrées (8 sur TO7, 256 sur
+    en mode 13, DAI en 16 couleurs, Sinclair QL en MODE~4 et MODE~8) : les
+    16 entrées (8 sur TO7 et en MODE~8 du QL, 4 en MODE~4 du QL, 256 sur
     l'Archimedes) sont fixes et non modifiables ;
   \item[registres matériels] (C64, MSX1, TI-99/4A, sprites du CPC Plus,
     Amiga) : chaque
@@ -263,8 +266,9 @@ de l'Enterprise,
 CPC Plus, les
 sprites CPC Plus non agrandis (×1), SCREEN~6 et~7 du MSX2 (512×212), la moyenne résolution de l'Atari ST
 (640×200), le MODE~3 du SAM Coupé (512×192), le mode 12 de l'Archimedes
-(640×256), la haute résolution de l'Amiga (640×256) et le mode 2 couleurs
-de l'Enterprise (640×256). Les modes PIXEL 256 couleurs et LPIXEL
+(640×256), la haute résolution de l'Amiga (640×256), le mode 2 couleurs
+de l'Enterprise (640×256) et le MODE~4 du Sinclair QL (512×256 ; ceux du
+MODE~8, 256×256, sont carrés). Les modes PIXEL 256 couleurs et LPIXEL
 16 couleurs de l'Enterprise (80×256) ont des pixels \textbf{4:1}, quatre
 fois plus larges que hauts, et le mode LPIXEL 256 couleurs (40×256) des
 pixels \textbf{8:1} ; les modes LPIXEL 2 couleurs et ATTRIBUTE de
@@ -295,7 +299,8 @@ les grilles 2×8, 4×8 et 8×8 des modes du CPC et, pour le MSX2, 2×8
 (octets de SCREEN~5 et~7), 4×8 (octets de SCREEN~6) et 8×8 (SCREEN~8) ;
 pour l'Enterprise, 8×8, 4×8 et 2×8 (octets des modes PIXEL et LPIXEL 2, 4
 et 16 couleurs), 8×8 en 256 couleurs et 8×1 en mode ATTRIBUTE (cellules) ; pour le DAI, 8×4 dans tous les modes (largeur
-d'un champ de 8 points).
+d'un champ de 8 points) ; pour le Sinclair QL, 8×8 en MODE~4 et 4×8 en
+MODE~8 (largeur d'un mot de 16~bits).
 
 \section{Organisations particulières de la mémoire vidéo}
 \label{sec:memoire-video}
@@ -1128,4 +1133,67 @@ appliqué par la routine d'affichage (aucune couleur n'est transparente).
     4 couleurs, avec les 3 octets (masque, haut, bas) du format
     \id{dai-linear} (valeurs réelles, tirées des tests du logiciel).}
   \label{fig:dai-champ}
+\end{figure}
+
+\subsection{Mots de 16 bits à octets vert et rouge (Sinclair QL)}
+\label{sec:ql-mot}
+
+Le \textbf{Sinclair QL} (1984, processeur 68008, circuit vidéo ZX8301) a
+un écran de \textbf{32~Ko en \texttt{\$20000}} : 256 lignes de
+\textbf{128 octets} chacune, de haut en bas, dans ses deux modes
+graphiques \cite{ql-techguide,sqlux}. Le mode est choisi par le bit~3 du
+registre \texttt{MC\_STAT} (\texttt{\$18063}, en écriture seule) : 0 pour
+le MODE~4, 1 pour le MODE~8 ; ce sont les modes que règle l'instruction
+\texttt{MODE} du BASIC. L'écran est organisé en \textbf{mots} de
+16~bits, tels que les manipule le 68008 : un octet à une adresse
+\textbf{paire}, puis l'octet suivant, à l'adresse \textbf{impaire}
+(ordre gros-boutiste) (figure~\ref{fig:ql-mot}) :
+\begin{description}
+  \item[MODE~4] 512×256 points, \textbf{4 couleurs fixes} : noir, rouge,
+    vert et blanc. Un mot porte \textbf{8 points}. L'octet pair contient
+    le bit \textbf{vert} de chacun des 8 points, l'octet impair son bit
+    \textbf{rouge} ; le bit~7 est le point de gauche. Vert et rouge
+    allumés ensemble donnent le blanc. Les points 0, 1, 2, 3, 3, 2, 1
+    (noir, rouge, vert, blanc, blanc, vert, rouge) suivis d'un point
+    transparent donnent l'octet vert \texttt{\$3C} et l'octet rouge
+    \texttt{\$5A}.
+  \item[MODE~8] 256×256 points, \textbf{8 couleurs fixes}. Un mot porte
+    \textbf{4 points}, à raison de deux bits par point dans chaque octet :
+    l'octet pair contient, pour chaque point, le bit vert puis un bit de
+    \textbf{clignotement} ; l'octet impair, le bit rouge puis le bit
+    bleu ; la paire de poids fort est le point de gauche. La couleur vaut
+    $G \times 4 + R \times 2 + B$ : 0 noir, 1 bleu, 2 rouge, 3 magenta,
+    4 vert, 5 cyan, 6 jaune, 7 blanc. Cyan, magenta, transparent, jaune
+    donnent \texttt{\$82} et \texttt{\$72}.
+\end{description}
+Un mot couvre donc la même largeur d'écran dans les deux modes : un point
+du MODE~8 est deux fois plus large qu'un point du MODE~4. Sur un
+téléviseur, les 512 points du MODE~4 sont deux fois plus étroits que
+hauts (ratio 1:2) et ceux du MODE~8 à peu près carrés ; ces ratios sont
+approchés, comme le rappelle la note du mode.
+
+Le bit de clignotement du MODE~8 ne concerne pas un seul point : il
+\textbf{bascule} l'état de clignotement pour toute la \emph{suite de la
+ligne}. Un sprite qui l'utiliserait changerait donc l'affichage du décor
+à sa droite ; l'éditeur ne s'en sert pas et l'export l'écrit toujours
+à~0 (le clignotement est \enquote{prévu}).
+
+D'où les règles de l'éditeur pour le QL : palette \textbf{imposée} (les
+4 ou 8 couleurs ci-dessus, non modifiables), \textbf{largeur} multiple de
+8~points en MODE~4 et de 4~points en MODE~8 (un mot), \textbf{position}
+horizontale au mot près et verticale à la ligne près,
+\textbf{transparence} par masque logiciel au point près (aucune couleur
+n'est transparente : le noir est une couleur comme les autres). Comme
+chaque point a ses propres bits, il n'y a \textbf{aucune contrainte
+locale} de couleur.
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/ql-mot}}
+  \caption[Mots de l'écran du Sinclair QL]{Un mot de l'écran du Sinclair
+    QL en MODE~4 (8 points, octet vert puis octet rouge) et en MODE~8
+    (4 points, paires vert/clignotement puis rouge/bleu), avec les 4 octets
+    (mot de masque, mot de données) du format \id{ql-linear} (valeurs
+    réelles, tirées des tests du logiciel).}
+  \label{fig:ql-mot}
 \end{figure}

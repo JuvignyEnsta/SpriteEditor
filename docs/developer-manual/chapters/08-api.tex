@@ -370,6 +370,25 @@ Points d'attention :
     \code{amiga\_planar} (tableau~\ref{tab:api-ham-breaks}) ; aucun
     exporteur nouveau, \code{AmigaPlanar} et \code{AmigaAsm} acceptant
     \code{amiga-aga/sw-ham8}.
+    Ajouts du Sinclair QL (26~novembre 2026, ajout de l'utilisateur hors
+    cahier, ADR-041, section~\ref{sec:api-ql}) :
+    \begin{itemize}
+      \item \code{sprite\_hardware::profiles::ql} (module nouveau) :
+        \code{PALETTE}, \code{MODES}, \code{pixels\_per\_word},
+        \code{mc\_stat} ; \code{profiles::planned::QL} (nouveau) ; aucune
+        variante nouvelle de \code{Constraint}, \code{PaletteRule} ni
+        \code{BlockProblem} ;
+      \item \code{sprite\_formats::native::ql} (module nouveau) :
+        \code{encode\_frame}, \code{decode\_frame}, \code{decode\_screen} ;
+      \item \code{sprite\_formats::asm} : \code{QL\_DRAW\_MASKED},
+        \code{QlExample} (méthode \code{frame\_len}), \code{ql\_example} ;
+      \item \code{sprite\_formats::export} : \code{QlLinear},
+        \code{QlAsm} ; le registre compte désormais 47~exporteurs
+        (sortie de \code{sprite-cli exporters} du 26~novembre 2026), dont
+        les trois générateurs de code ;
+      \item côté \crate{sprite-verify} : le module \code{ql} (cible
+        \code{ql}).
+    \end{itemize}
     L'extrait du listing~\ref{lst:scene-api} (chapitre~\ref{chap:modele})
     montre la création, la validation et le rendu d'une scène.
 \end{itemize}
@@ -943,6 +962,155 @@ Côté \crate{sprite-verify}, binaire et non bibliothèque, le module
 fonctions privées (\code{prepare\_roms}, \code{test\_project},
 \code{run\_mode}) sont décrites section~\ref{sec:verif-dai}.
 
+\section{Sinclair QL, MODE~4 et MODE~8 (hors cahier)}
+\label{sec:api-ql}
+
+Le Sinclair QL, ajouté le 26~novembre 2026 à la demande de l'utilisateur
+(ADR-041), expose trois briques (sections~\ref{sec:mat-ql},
+\ref{sec:exp-ql} et~\ref{sec:asm-ql}) :
+
+\begin{itemize}
+  \item \code{sprite\_hardware::profiles::ql} : \code{PALETTE:
+    \&[PaletteColor]} (8~couleurs, code $G \times 4 + R \times 2 + B$),
+    \code{MODES: \&[ModeProfile]} (\code{sw-mode4}, \code{sw-mode8}),
+    \code{pixels\_per\_word(mode\_id: \&str) -> Option<u32>} (8, 4 ou
+    \code{None} hors du QL) et \code{mc\_stat(mode\_id: \&str) ->
+    Option<u8>} (\hex{\$00} ou \hex{\$08}) ;
+    \code{profiles::planned::QL} ;
+  \item \code{sprite\_formats::native::ql} : \code{encode\_frame(frame:
+    \&Frame, mode8: bool, codes: \&[HwColor], t: Transparency) ->
+    Result<Vec<u8>, FormatError>}, \code{decode\_frame(bytes: \&[u8],
+    width: u32, height: u32, mode8: bool) -> Result<Vec<Option<u32>{}>,
+    FormatError>} et \code{decode\_screen(screen: \&[u8], mode8: bool) ->
+    Vec<u32>} ; contrairement au DAI et à l'Enterprise, l'encodeur reçoit
+    les \emph{codes} de la palette, car les données contiennent des
+    couleurs QL et non des index ;
+  \item \code{sprite\_formats::asm} : \code{QL\_DRAW\_MASKED: \&str},
+    la structure \code{QlExample<'a>} (méthode \code{frame\_len}) et le
+    générateur \code{ql\_example(e: \&QlExample<'\_>) -> String} ;
+    \code{sprite\_formats::export} : \code{QlLinear}, \code{QlAsm}.
+\end{itemize}
+
+L'extrait suivant a été compilé et exécuté sans \code{cargo}, le
+26~novembre 2026 : \code{rustc} 1.93.0 (édition 2024) contre les
+bibliothèques de \fichier{target/debug/deps} construites après la
+dernière modification des sources (aucun fichier \fichier{.rs} de
+\crate{sprite-core}, \crate{sprite-hardware} ni \crate{sprite-formats}
+n'est plus récent), toutes les assertions passent ; \code{clippy-driver -D
+warnings} et \code{rustfmt -{}-check} sans remarque. Il reprend les
+vecteurs de \code{reference\_vectors}, calcule l'adresse du mot d'écran
+d'un point et vérifie le programme d'exemple.
+
+\begin{lstlisting}[language=Rust,caption={[Sprite QL en MODE~8 et MODE~4]Données
+  \code{ql-linear}, adresse d'un mot d'écran, couleurs refusées et
+  programme d'exemple du Sinclair QL (extrait vérifié par compilation et
+  exécution hors dépôt).},label={lst:ql-api}]
+use sprite_core::{Frame, HwColor, Ink, Point, Size, Transparency};
+use sprite_formats::asm::{QL_DRAW_MASKED, QlExample, ql_example};
+use sprite_formats::find_exporter;
+use sprite_formats::native::ql::{decode_frame, decode_screen, encode_frame};
+use sprite_hardware::find_mode;
+use sprite_hardware::profiles::ql::{PALETTE, mc_stat, pixels_per_word};
+
+/// Données `ql-linear` d'une frame et adresse du mot de son coin supérieur
+/// gauche pour un point (x, y) de l'écran ; `None` hors des modes du QL ou
+/// pour une frame non encodable.
+pub fn ql_sprite(
+    mode: &str,
+    frame: &Frame,
+    codes: &[HwColor],
+    x: u32,
+    y: u32,
+) -> Option<(Vec<u8>, u32)> {
+    let per = pixels_per_word(mode)?;
+    let bytes = encode_frame(frame, per == 4, codes, Transparency::Mask).ok()?;
+    Some((bytes, 0x20000 + 128 * y + 2 * (x / per)))
+}
+
+/// Frame d'une ligne : `None` = point transparent.
+fn row(values: &[Option<u32>]) -> Frame {
+    let mut f = Frame::new(Size::new(values.len() as u32, 1), 0).expect("taille valide");
+    f.ensure_mask();
+    for (x, v) in values.iter().enumerate() {
+        let ink = v.map_or(Ink::Erase, Ink::Color);
+        f.paint(Point::new(x as i32, 0), ink, Transparency::Mask);
+    }
+    f
+}
+
+fn main() {
+    // Profil : écran, points par mot, valeur de MC_STAT, palette fixe.
+    let (machine, mode) = find_mode("sinclair-ql", "sw-mode8").expect("mode du QL");
+    assert_eq!(machine.name, "Sinclair QL");
+    assert_eq!(mode.screen, Some(Size::new(256, 256)));
+    assert_eq!(pixels_per_word("sw-mode4"), Some(8));
+    assert_eq!(
+        (mc_stat("sw-mode4"), mc_stat("sw-mode8")),
+        (Some(0x00), Some(0x08))
+    );
+    assert_eq!(pixels_per_word("sw-mode2"), None);
+    assert_eq!(PALETTE[5].name, "cyan");
+
+    // MODE 8 : cyan, magenta, transparent, jaune ; mot de masque, mot de données.
+    let codes: Vec<HwColor> = (0..8).map(HwColor).collect();
+    let f = row(&[Some(5), Some(3), None, Some(6)]);
+    let (bytes, addr) = ql_sprite("sw-mode8", &f, &codes, 148, 101).expect("mode du QL");
+    assert_eq!(bytes, [0x0C, 0x0C, 0x82, 0x72]);
+    assert_eq!(addr, 0x20000 + 128 * 101 + 2 * 37);
+    assert_eq!(
+        decode_frame(&bytes, 4, 1, true).expect("longueur cohérente"),
+        [Some(5), Some(3), None, Some(6)]
+    );
+
+    // MODE 4 : seules les couleurs 0, 2, 4 et 7 existent.
+    let m4: Vec<HwColor> = [0, 2, 4, 7].map(HwColor).to_vec();
+    let f = row(&[0, 1, 2, 3, 3, 2, 1]
+        .map(Some)
+        .into_iter()
+        .chain([None])
+        .collect::<Vec<_>>());
+    let (bytes, _) = ql_sprite("sw-mode4", &f, &m4, 0, 0).expect("mode du QL");
+    assert_eq!(bytes, [0x01, 0x01, 0x3C, 0x5A]);
+    let blue: Vec<HwColor> = [0, 1, 4, 7].map(HwColor).to_vec();
+    assert!(ql_sprite("sw-mode4", &row(&[Some(1); 8]), &blue, 0, 0).is_none());
+    assert_eq!(
+        decode_screen(&[0x3C, 0x5A], false),
+        [0, 2, 4, 7, 7, 4, 2, 0]
+    );
+
+    // Programme d'exemple relogeable (vasm -m68008), chargé par le BASIC.
+    let e = QlExample {
+        data: "sprite.qls",
+        mc_stat: 0x08,
+        fill: 0x0000,
+        words: 1,
+        height: 1,
+        positions: &[(100, 20)],
+    };
+    assert_eq!(e.frame_len(), 4);
+    let src = ql_example(&e);
+    assert!(src.contains("a=RESPR(1028)") && src.contains("move.b  #$08,$18063"));
+    assert!(src.contains(QL_DRAW_MASKED) && src.contains("incbin  \"sprite.qls\",0,4"));
+    let asm = find_exporter("ql-asm").expect("exporteur enregistré");
+    assert!(asm.supports("sinclair-ql", "sw-mode4"));
+    assert!(!asm.supports("sinclair-ql", "sw-mode2"));
+}
+\end{lstlisting}
+
+\noindent Le programme d'exemple inclut le \code{.qls} par \code{incbin}
+et contient déjà les routines : seul le fichier de données doit se trouver
+dans le répertoire d'assemblage. \code{QlExample::frame\_len} vaut ici
+$4 \times 1 \times 1$ et la réserve du BASIC $1\,024 + 4$. Un appel à
+\code{encode\_frame} avec une palette dont une entrée n'existe pas en
+MODE~4 échoue (\code{NotCompliant}), d'où le \code{None} de
+\code{ql\_sprite}. \code{status\_for("sinclair-ql", m)} vaut
+\code{EmulatorVerified} pour les deux exporteurs et les deux modes.
+
+Côté \crate{sprite-verify}, binaire et non bibliothèque, le module
+\code{ql} n'exporte que \code{run() -> Result<Outcome, String>} ; ses
+fonctions privées (\code{find\_sqlux}, \code{fill}, \code{test\_project},
+\code{run\_mode}) sont décrites section~\ref{sec:verif-ql}.
+
 \section{Hold-And-Modify généralisé et mode strict : ruptures d'API (jalon~5)}
 \label{sec:api-ruptures-ham}
 
@@ -1307,7 +1475,10 @@ le même jour dans un crate de même structure (sans \crate{sprite-render} ni
 \code{serde\_json}), puis vérifié par \code{cargo clippy -{}- -D warnings} ;
 de même pour les extraits de l'Enterprise (listing~\ref{lst:ep-api}) et
 du DAI (listing~\ref{lst:dai-api}), vérifiés en outre par \code{cargo fmt
--{}-check} ; l'extrait de l'Enterprise a été réécrit le 25~novembre 2026
+-{}-check} ; l'extrait du Sinclair QL (listing~\ref{lst:ql-api}) a été
+compilé et exécuté le 26~novembre 2026 par \code{rustc}, puis contrôlé
+par \code{clippy-driver} et \code{rustfmt}, sans \code{cargo}
+(section~\ref{sec:api-ql}) ; l'extrait de l'Enterprise a été réécrit le 25~novembre 2026
 pour la nouvelle API (\code{EpExample::layout}) et revérifié par
 \code{rustc}, \code{clippy-driver} et \code{rustfmt}, sans \code{cargo}
 (section~\ref{sec:api-enterprise}). Les octets complets

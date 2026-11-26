@@ -39,6 +39,8 @@
 //!   MODE 4), [`SAM_MODE2_DRAW`] et [`sam_mode_example_sbt`] (SAM MODE 1 à
 //!   3), [`cpcplus_sw_example_cpr`] (CPC Plus, modes logiciels),
 //!   [`next_example_nex`] (Spectrum Next, `--zxnext`) ;
+//! - 68008 (vasm `vasmm68k_mot -m68008`), Sinclair QL : [`QL_DRAW_MASKED`] et
+//!   [`ql_example`] ;
 //! - 68000 (vasm `vasmm68k_mot`) : [`ST_DRAW_MASKED`] et [`st_example_prg`]
 //!   (Atari ST/STE), [`falcon_planar_routine`], [`FALCON_TC_DRAW`] et
 //!   [`falcon_example_prg`] (Falcon 030, code 68000), [`AMIGA_DRAW_MASKED`]
@@ -3673,6 +3675,127 @@ sprite:
         },
         pal = e.palette,
         data = e.data,
+    )
+}
+
+/// Routines 68008 du Sinclair QL (vasm `vasmm68k_mot -m68008`), format
+/// `ql-linear` (MODE 4 et MODE 8) :
+///
+/// - **`ql_scr_addr`** : `D0.W` = ligne (0–255), `D1.W` = colonne de mot
+///   (0–63) → `A1` = `$20000 + 128 × D0 + 2 × D1`. Préserve `D0`, `D1`.
+/// - **`ql_draw_masked`** : `A0` = données d'une frame (mot de masque, mot
+///   de données, …), `A1` = adresse du mot en haut à gauche, `D2.W` =
+///   largeur en mots, `D3.W` = hauteur ; pour chaque mot : `écran = (écran
+///   AND masque) OR données`. Tous les registres sont préservés. Pile :
+///   28 octets.
+/// - **Positionnement** : au mot près (8 points en MODE 4, 4 en MODE 8), à
+///   la ligne près. Aucun découpage : le sprite doit tenir dans l'écran.
+pub const QL_DRAW_MASKED: &str = r#"; ---------------------------------------------------------------------------
+; ql_draw_masked : sprite masqué au format ql-linear, Sinclair QL (MODE 4 et 8).
+;   CPU 68008, assembleur vasm (vasmm68k_mot -m68008, syntaxe Motorola).
+;   Entrée : A0 = données (mot de masque, mot de données, ...)
+;            A1 = adresse du mot en haut à gauche (voir ql_scr_addr)
+;            D2.W = largeur en mots   D3.W = hauteur (lignes)
+;   Écran : (écran AND masque) OR données, mot par mot ; 128 octets par ligne.
+;   Registres préservés.
+; ---------------------------------------------------------------------------
+ql_draw_masked:
+        movem.l d0/d3-d4/a0-a2,-(sp)
+        subq.w  #1,d3
+.ligne: movea.l a1,a2
+        move.w  d2,d4
+        subq.w  #1,d4
+.mot:   move.w  (a1),d0
+        and.w   (a0)+,d0        ; masque : 1 = conserver l'écran
+        or.w    (a0)+,d0        ; données codées comme l'écran du mode
+        move.w  d0,(a1)+
+        dbf     d4,.mot
+        lea     128(a2),a1      ; ligne suivante
+        dbf     d3,.ligne
+        movem.l (sp)+,d0/d3-d4/a0-a2
+        rts
+
+; ql_scr_addr : D0.W = ligne 0-255, D1.W = colonne de mot 0-63
+;   -> A1 = $20000 + 128 D0 + 2 D1. Préserve D0, D1.
+ql_scr_addr:
+        movem.l d0-d1,-(sp)
+        and.l   #$FF,d0
+        lsl.l   #7,d0
+        and.l   #$3F,d1
+        add.l   d1,d1
+        add.l   d1,d0
+        lea     $20000,a1
+        adda.l  d0,a1
+        movem.l (sp)+,d0-d1
+        rts
+"#;
+
+/// Paramètres du programme d'exemple du Sinclair QL.
+#[derive(Debug, Clone)]
+pub struct QlExample<'a> {
+    /// Fichier `ql-linear` ; seule la première frame (`words × height × 4`
+    /// octets) est incluse.
+    pub data: &'a str,
+    /// Valeur de `MC_STAT` (`$18063`) : `$00` = MODE 4, `$08` = MODE 8.
+    pub mc_stat: u8,
+    /// Mot de remplissage de tout l'écran.
+    pub fill: u16,
+    /// Largeur du sprite en mots.
+    pub words: u16,
+    /// Hauteur en lignes.
+    pub height: u16,
+    /// Positions (ligne, colonne de mot).
+    pub positions: &'a [(u16, u16)],
+}
+
+impl QlExample<'_> {
+    /// Octets de la première frame dans le fichier de données.
+    pub fn frame_len(&self) -> u32 {
+        4 * u32::from(self.words) * u32::from(self.height)
+    }
+}
+
+/// Programme d'exemple du Sinclair QL : code **relogeable** (adressage relatif
+/// au PC), à assembler par `vasmm68k_mot -m68008 -Fbin`, à charger par le
+/// BASIC dans une zone réservée et à appeler : `a=RESPR(taille) : LBYTES
+/// mdv1_exemple_bin,a : CALL a`. Il passe en mode superviseur (`TRAP #0` de
+/// QDOS), masque les interruptions (QDOS ne redessine plus rien), écrit
+/// `MC_STAT`, remplit l'écran (`$20000`–`$27FFF`) de `fill`, affiche le
+/// sprite aux positions demandées et boucle sans fin.
+pub fn ql_example(e: &QlExample<'_>) -> String {
+    let mut calls = String::new();
+    for &(y, col) in e.positions {
+        calls.push_str(&format!(
+            "        lea     sprite(pc),a0\n        move.w  #{y},d0\n        move.w  #{col},d1\n        bsr     ql_scr_addr\n        move.w  #{},d2\n        move.w  #{},d3\n        bsr     ql_draw_masked\n",
+            e.words, e.height
+        ));
+    }
+    format!(
+        r#"; Programme Sinclair QL d'exemple généré par l'éditeur de sprites rétro.
+; CPU 68008, vasm : vasmm68k_mot -m68008 -Fbin -o exemple_bin exemple.s
+; Code relogeable ; il écrit lui-même MC_STAT (un MODE préalable garde QDOS
+; dans le même mode). Depuis le BASIC :
+;   a=RESPR({size}) : LBYTES mdv1_exemple_bin,a : CALL a
+start:  trap    #0              ; QDOS : mode superviseur
+        ori.w   #$0700,sr       ; interruptions masquées
+        move.b  #${mc:02X},$18063     ; MC_STAT : mode d'affichage
+        lea     $20000,a1       ; fond : 32 Ko
+        move.w  #16383,d0
+        move.w  #${fill:04X},d1
+.fond:  move.w  d1,(a1)+
+        dbf     d0,.fond
+{calls}.fin:   bra.s   .fin
+
+{routine}
+        even
+sprite: incbin  "{data}",0,{frame_len}
+"#,
+        size = 1024 + e.frame_len(),
+        mc = e.mc_stat,
+        fill = e.fill,
+        routine = QL_DRAW_MASKED,
+        data = e.data,
+        frame_len = e.frame_len(),
     )
 }
 

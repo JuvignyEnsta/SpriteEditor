@@ -61,6 +61,9 @@ MSX1 [msx1] — export natif testé
 ZX Spectrum Next [spectrum-next] — export natif testé
     hw-sprite-8bit   Sprite matériel 16×16, 256 couleurs parmi 512           export natif testé
     hw-sprite-4bit   Sprite matériel 16×16, 16 couleurs parmi 512            export natif testé
+Sinclair QL [sinclair-ql] — export natif testé
+    sw-mode4         Logiciel, MODE 4 (512×256, 4 couleurs)                  export natif testé
+    sw-mode8         Logiciel, MODE 8 (256×256, 8 couleurs)                  export natif testé
 Oric-1 / Atmos [oric] — export natif testé
     sw-hires         Logiciel, HIRES 240×200 (encre/papier de la ligne, cellules de 6 pixels) export natif testé
 Thomson TO7 et TO7/70 [thomson-to7] — export natif testé
@@ -191,6 +194,8 @@ ep-linear      Enterprise : sprite logiciel masqué en modes PIXEL, LPIXEL et AT
 ep-asm         Enterprise : routines Z80 d'affichage masqué (sjasmplus) + programme d'exemple EXOS (type 5) validé par émulateur
 dai-linear     DAI : sprite logiciel masqué par champs de 8 points (générateur graphique) validé par émulateur
 dai-asm        DAI : routine 8080 d'affichage masqué (sjasmplus --i8080) + programme d'exemple validé par émulateur
+ql-linear      Sinclair QL : sprite logiciel masqué en MODE 4 ou MODE 8     validé par émulateur
+ql-asm         Sinclair QL : routine 68008 d'affichage masqué (vasm) + programme d'exemple validé par émulateur
 cpcplus-asic   CPC Plus : sprites ASIC (256 octets) et palette des sprites  validé par émulateur
 cpcplus-cpr    CPC Plus : cartouche d'exemple (.cpr, sjasmplus) affichant le sprite ASIC 0 validé par émulateur
 amiga-sprite   Amiga OCS : structures de sprites DMA (mots de contrôle + données) validé par émulateur
@@ -293,6 +298,30 @@ DAI Imagination Machine [dai] — export natif testé
     sw-88-4          Logiciel, 88×65 en 4 couleurs parmi 16                  export natif testé
     (prévu)          Modes caractères
     (prévu)          4 couleurs avec changement de registre par ligne
+\end{lstlisting}
+
+Le Sinclair QL a ses deux exporteurs, \id{ql-linear} et \id{ql-asm},
+communs au MODE~4 et au MODE~8 (section~\ref{sec:sauv-ql}). Sortie réelle
+pour un projet en MODE~4 (la même liste est donnée en MODE~8) :
+\begin{lstlisting}
+$ sprite-cli new --machine sinclair-ql --mode sw-mode4 --name balle q4.rsprite
+projet créé : q4.rsprite
+$ sprite-cli exporters q4.rsprite
+png-atlas      Planche PNG + métadonnées TXT/JSON                           générique
+ql-linear      Sinclair QL : sprite logiciel masqué en MODE 4 ou MODE 8     validé par émulateur
+ql-asm         Sinclair QL : routine 68008 d'affichage masqué (vasm) + programme d'exemple validé par émulateur
+code-c         Code C/C++ : données natives + fonction d'accès (en-tête .h) validé par tests (vecteurs)
+code-rust      Code Rust : données natives + fonction d'accès (module .rs)  validé par tests (vecteurs)
+code-python    Code Python : données natives + fonction d'accès (module .py) validé par tests (vecteurs)
+\end{lstlisting}
+\lstinline{sprite-cli profiles --all} ajoute sous le QL ce qui reste
+prévu (second écran en \texttt{\$28000} et bit de clignotement du
+MODE~8) :
+\begin{lstlisting}
+Sinclair QL [sinclair-ql] — export natif testé
+    sw-mode4         Logiciel, MODE 4 (512×256, 4 couleurs)                  export natif testé
+    sw-mode8         Logiciel, MODE 8 (256×256, 8 couleurs)                  export natif testé
+    (prévu)          Second écran et clignotement
 \end{lstlisting}
 
 \section{Créer et inspecter un projet}

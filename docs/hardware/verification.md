@@ -590,6 +590,40 @@ Décisions :
   façon pas d'effet ici : après chaque blit de la routine, cette donnée
   est le dernier mot du masque, forcé à 0 par `BLTALWM`.
 
+### [ql-screen] Sinclair QL — MODE 4 et MODE 8 (ajout de l'utilisateur, 2026-11-26)
+
+Machine ajoutée à la demande de l'utilisateur le 2026-11-26 (absente du
+cahier d'inception).
+
+| Point | Valeur retenue | Confiance |
+|---|---|---|
+| Écran | 32 Ko en `$20000`, 256 lignes de 128 octets ; mot de 16 bits = octet pair (adresse paire) puis octet impair | haute (vérifiée) |
+| Mode | `MC_STAT` (`$18063`, écriture seule), bit 3 : 0 = MODE 4, 1 = MODE 8 (sQLux `SetDisplay`) ; le programme d'exemple l'écrit après le `MODE` du BASIC | haute (vérifiée) |
+| MODE 4 | 512×256, 8 points par mot ; point `i` = bit `7 − i` ; octet pair = vert, octet impair = rouge ; (vert, rouge) = noir 00, rouge 01, vert 10, blanc 11 | haute (sQLux `emulatorUpdatePixelBufferQL` ; vérifiée) |
+| MODE 8 | 256×256, 4 points par mot ; point `k` = paire de bits `(7 − 2k, 6 − 2k)` ; octet pair = (vert, clignotement), octet impair = (rouge, bleu) ; couleur `G × 4 + R × 2 + B` : noir, bleu, rouge, magenta, vert, cyan, jaune, blanc | haute (vérifiée) |
+| Clignotement | bit de clignotement : bascule l'état pour la suite de la ligne (sQLux : la couleur du point qui le porte remplace les suivants une demi-période sur deux, remise à zéro en fin de ligne) ; l'éditeur l'écrit à 0 | haute (source sQLux) ; non utilisé |
+| Couleurs affichées | composantes pures 0/255 (sQLux `QLcolors`) | moyenne (un moniteur réel diffère) |
+| Mode superviseur | `TRAP #0` de QDOS ; interruptions masquées (`ori.w #$0700,sr`) pour que QDOS ne redessine plus l'écran | haute (vérifiée) |
+
+Sources : *QL Technical Guide* (Sinclair Research, 1984) ; code de sQLux
+(dépôt local de l'utilisateur, `src/SDL2screen.c`, `QL_hardware.c`).
+
+Décision : profil `sinclair-ql`, modes `sw-mode4` (4 couleurs fixes, palette
+`Fixed([0, 2, 4, 7])`) et `sw-mode8` (8 couleurs fixes) ; transparence par
+masque ; largeur multiple de 8 ou 4 points (mot), position au mot près.
+Exporteurs `ql-linear` (par mot : masque puis données, gros-boutistes) et
+`ql-asm` (routine 68008 `ql_draw_masked`, `vasmm68k_mot -m68008`, programme
+relogeable chargé par `RESPR`/`LBYTES`/`CALL`) (ADR-041). Second écran
+(`$28000`) et clignotement restent prévus.
+
+Vérification : `sprite-verify ql` (sQLux, ROM Minerva 1.98 fournie avec
+l'émulateur, fenêtre 512×256 à l'échelle 1:1 dans Xephyr) : programme placé
+dans un répertoire monté en `MDV1`, lancé par la commande de démarrage
+`MODE n:a=RESPR(…):LBYTES mdv1_verif_bin,a:CALL a` ; fond `$5A3C` (MODE 4)
+ou `$A8D2` (MODE 8, sans clignotement), sprite de 4 mots × 16 lignes en
+trois positions ; comparaison **exacte** de chaque point avec le modèle de
+l'écran : **0 point différent** dans les deux modes (2026-11-26).
+
 ### [oric-hires] Oric-1 / Atmos — sprites logiciels HIRES (jalon 4)
 
 | Point | Valeur retenue | Confiance |
@@ -824,6 +858,7 @@ rapport : `target/verify/<cible>/`. Résultats du **2026-11-22** :
 | `falcon-sprite` + exemple `falcon-asm` | Hatari 2.4.1 (machine Falcon, moniteur VGA, TOS 4.04 de l'utilisateur) | programme GEMDOS sur disquette `AUTO` : `VsetScreen` `$113`/`$114`, `VsetRGB` (palette personnalisée), fond, sprite 32×16 masqué en (0, 0), (37, 21), (270, 220) ; capture `hconsole` 640×480 | **0 pixel différent** en 256 couleurs et en couleur vraie |
 | `archimedes-sprite` + routine ARM2 (`archimedes-asm`) | MAME 0.264 (`aa310`, RISC OS 3.10, ROM fournies par l'utilisateur ; `-noreadconfig`, répertoires jetables, `-str 120`) | script Lua : F12, binaire écrit à `&8000` et relu, `Go 8000`, `video:snapshot()` ; programme : `VDU 22`, palette `VDU 19` personnalisée (modes 9/12), `OS_ReadVduVariables`, fond, sprite 24×16 masqué en trois positions | **0 pixel différent** en modes 9, 12 et 13 |
 | `vga-linear` + routine x86 (`vga-asm`) | DOSBox 0.74-3 (machine `svga_s3`, configuration et `HOME` jetables, rendu `surface`, `scaler=none`) | programme `.COM` (vasm `vasmx86_std`) lancé par `[autoexec]` : mode 13h, palette DAC personnalisée, fond, sprite 25×20 masqué en (0, 0), (131, 77), (295, 180) ; fenêtre de 320×200 capturée dans Xephyr | **0 pixel différent** (couleurs DAC ± 4) |
+| `ql-linear` + routine 68008 (`ql-asm`), MODE 4 et MODE 8 (2026-11-26) | sQLux (ROM Minerva 1.98) | programme relogeable en `MDV1`, lancé par la commande de démarrage du BASIC (`RESPR`, `LBYTES`, `CALL`) ; superviseur, interruptions masquées, fond, sprite masqué en trois positions ; fenêtre 512×256 capturée dans Xephyr | **0 point différent** dans les deux modes |
 | `thomson-linear` + routine 6809 (`thomson-asm`) | dcmoto 2026.01.14 sous wine (préfixe jetable), dans un serveur **Xephyr** dédié | cartouche MEMO5/MEMO7 (vasm `vasm6809_oldstyle`) : fond des deux banques, palette et mode TO8, sprite masqué en trois positions ; dcmoto piloté **à la souris seulement** (menus Paramètres, Supports amovibles, Démarrage à froid) ; capture de l'écran Xephyr | **0 pixel différent** sur MO5, TO7/70, TO8 attributs, bitmap 4 et bitmap 16, TO9 attributs (jalon 5) ; **TO7 8 couleurs non vérifié** (démarrage par touche du menu) ; TO9 bitmap 4/16 : échec, modes non exposés |
 | `amiga-planar` + `amiga_draw_masked` (`amiga-asm`), modes OCS 320×256 32 et 16 couleurs, 640×256 16 couleurs, AGA 320×256 256 couleurs | FS-UAE 3.0.3 (A500 + Kickstart 1.3 ; A1200 + Kickstart 40.063) | bloc d'amorçage qui lit le programme d'exemple (assemblé avec `-Fbin`) sur la disquette et l'appelle ; fond, deux repères, sprite 48×20 en trois positions (deux qui se chevauchent, décalages variés) ; haute résolution capturée à l'échelle 2 × 4 ; `.iff` relu par `ilbmtoppm` | **0 pixel différent** dans les quatre modes |
 | `amiga-planar` + `amiga_draw_masked` **et** `amiga_blit_masked` (`amiga-asm`), modes OCS EHB et HAM6 en plus des quatre précédents (2026-11-24) | FS-UAE 3.0.3 (A500 + Kickstart 1.3 ; A1200 + Kickstart 40.063) | même programme, dessin au 68000 ou au blitter (données recopiées en mémoire Chip) ; EHB : 64 couleurs de test toutes distinctes, sprite sur les index 0–61 ; HAM6 : sprite en couleur directe (registres de base après chaque pixel transparent, puis rouge, vert, bleu modifiés), fond et repères en registres de base ; comparaison RVB ± 4 ; `.bob` décodé (opérations HAM6 comprises) ; `.iff` relu par `ilbmtoppm` (HAM : comparaison des quartets forts, car `ilbmtoppm` ne remplace que les 4 bits forts de la composante 8 bits) | **0 pixel différent** dans les six modes avec les deux routines (voir le rapport `target/verify/amiga-sw/`) |

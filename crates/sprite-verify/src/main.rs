@@ -28,6 +28,7 @@
 //!   console `hconsole`) ;
 //! - `next` : `next-sprites`/`next-nex`, CSpect sous mono ;
 //! - `oric` : `oric-hires`/`oric-asm`, Oricutron (copie privée, cassette) ;
+//! - `ql` : `ql-linear`/`ql-asm`, sQLux (MODE 4 et MODE 8, ROM Minerva) ;
 //! - `thomson` : `thomson-linear`/`thomson-asm`, dcmoto sous wine ;
 //! - `vga` : `vga-linear`/`vga-asm`, DOSBox (mode 13h).
 //!
@@ -58,6 +59,7 @@ mod msx2plus;
 mod msxemu;
 mod next;
 mod oric;
+mod ql;
 mod sam;
 mod spectrum;
 mod thomson;
@@ -239,6 +241,13 @@ fn main() -> ExitCode {
             details: vec![format!("erreur : {e}")],
         }));
     }
+    if what == "ql" || what == "all" {
+        results.push(ql::run().unwrap_or_else(|e| Outcome {
+            name: "ql",
+            ok: false,
+            details: vec![format!("erreur : {e}")],
+        }));
+    }
     if what == "vga" || what == "all" {
         results.push(vga::run().unwrap_or_else(|e| Outcome {
             name: "vga",
@@ -256,7 +265,7 @@ fn main() -> ExitCode {
     capture::shutdown();
     if results.is_empty() {
         eprintln!(
-            "usage : sprite-verify [spectrum|c64|cpc|cpcplus|msx1|msx2|msx2-or|msx2-sw|msx2plus|turbor|sam|amiga|aga|amiga-sw|archimedes|dai|enterprise|atari|next|oric|thomson|vga|all]"
+            "usage : sprite-verify [spectrum|c64|cpc|cpcplus|msx1|msx2|msx2-or|msx2-sw|msx2plus|turbor|sam|amiga|aga|amiga-sw|archimedes|dai|enterprise|atari|next|oric|ql|thomson|vga|all]"
         );
         return ExitCode::from(2);
     }

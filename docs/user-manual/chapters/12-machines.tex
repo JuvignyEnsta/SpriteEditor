@@ -1270,6 +1270,97 @@ mémoire expliquée plus bas.
 \end{tabular}
 \end{table}
 
+\subsection{Sinclair QL (\id{sinclair-ql}) --- QL (ZX8301)}
+\label{sec:ql}
+
+Sprites \textbf{logiciels} masqués dans les deux modes graphiques du
+Sinclair QL (1984), dont le circuit vidéo ZX8301 lit un écran de
+\textbf{32~Ko en \texttt{\$20000}} \cite{ql-techguide,sqlux}. Cette
+machine \textbf{n'est pas citée par le cahier d'inception} : elle a été
+ajoutée le 26 novembre 2026 à la demande de l'utilisateur, avec les mêmes
+exigences que les autres (référence technique, tests, vérification en
+émulateur). Le mode est choisi par le registre \texttt{MC\_STAT}
+(\texttt{\$18063}) ; l'écran est rangé en mots de 16~bits
+(section~\ref{sec:ql-mot}, figure~\ref{fig:ql-mot}).
+\begin{center}
+\small
+\begin{tabular}{@{}llllcl@{}}
+  \toprule
+  Mode & Écran & Pixels & Couleurs & Points par mot & Défaut \\
+  \midrule
+  \id{sw-mode4} & 512×256 & 1:2 & 4 fixes (noir, rouge, vert, blanc) & 8 & 16×16 \\
+  \id{sw-mode8} & 256×256 & 1:1 & 8 fixes & 4 & 16×16 \\
+  \bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}
+  \item \textbf{Palette physique fixe de 8 couleurs}
+    (tableau~\ref{tab:ql-palette}) : code $G \times 4 + R \times 2 + B$,
+    affichées avec des composantes pures (0 ou 255), comme dans sQLux ;
+    un moniteur réel en diffère, ce qui n'a aucun effet sur l'export, qui
+    n'écrit que les bits de couleur. L'infobulle des pastilles donne
+    l'index et le code (\enquote{index 2 --- n° 4 vert} en MODE~4).
+  \item \textbf{MODE~4} : palette logique \textbf{imposée} de 4 entrées,
+    les codes 0, 2, 4, 7 (noir, rouge, vert, blanc), dans cet ordre et non
+    modifiables (diagnostic \id{palette.fixed}) ; un point est 1 bit vert
+    et 1 bit rouge, vert et rouge donnant le blanc. Ratio 1:2 approché :
+    les points sont deux fois plus hauts que larges.
+  \item \textbf{MODE~8} : palette logique \textbf{imposée} des 8 couleurs
+    dans l'ordre de leurs codes (l'index est le code) ; un point est
+    1 bit vert, 1 bit rouge, 1 bit bleu et 1 bit de clignotement, que
+    l'éditeur n'utilise pas (écrit à 0). Ratio 1:1 approché.
+  \item \textbf{Aucune contrainte locale} de couleur : chaque point a ses
+    propres bits ; masque au point près ; aucune couleur n'est transparente
+    (le noir est une couleur comme les autres).
+  \item \textbf{Taille} : largeur multiple d'un mot (8~points en MODE~4,
+    4 en MODE~8), au plus l'écran du mode ; 16×16 par défaut ; grille de
+    8×8 ou 4×8. Position horizontale \textbf{au mot près}, verticale à la
+    ligne près.
+  \item \textbf{Scènes} : pas de sprites matériels ni d'attributs ; seules
+    les références des placements sont vérifiées (l'alignement d'un
+    placement sur les mots n'est pas contrôlé).
+  \item \textbf{Exports} : \id{png-atlas}, \id{ql-linear} (par mot de
+    16~bits : mot de masque puis mot de données, gros-boutistes) et
+    \id{ql-asm} (routine 68008 \id{ql\_draw\_masked} pour
+    \texttt{vasmm68k\_mot -m68008} et programme d'exemple relogeable,
+    lancé depuis le BASIC par \texttt{RESPR}, \texttt{LBYTES} et
+    \texttt{CALL}), générateurs de code (section~\ref{sec:sauv-ql},
+    chapitre~\ref{chap:tuto-ql}). Les deux exporteurs sont
+    \textbf{validés par émulateur} : sQLux 1.1.2, ROM Minerva 1.98,
+    0 point différent en MODE~4 et en MODE~8 (26 novembre 2026). Le
+    programme d'exemple a été chargé par le BASIC de l'émulateur, depuis
+    un répertoire présenté comme Microdrive ; aucun essai sur un QL réel.
+  \item \textbf{Non géré, prévu} (listé par
+    \lstinline{sprite-cli profiles --all}) : le \textbf{second écran}
+    (\texttt{\$28000}, bit~7 de \texttt{MC\_STAT}), qui recouvre les
+    variables système de QDOS, et le \textbf{clignotement} du MODE~8, qui
+    change l'affichage de la suite de la ligne.
+\end{itemize}
+
+\begin{table}[htbp]
+\centering
+\small
+\caption[Palette du Sinclair QL]{Les 8 couleurs du Sinclair QL : code
+  ($G \times 4 + R \times 2 + B$), nom, valeur RVB d'affichage (composantes
+  pures, comme sQLux) et index dans les deux modes.}
+\label{tab:ql-palette}
+\newcommand{\pastille}[1]{\fcolorbox{gray}[HTML]{#1}{\rule{0pt}{0.55em}\rule{0.55em}{0pt}}}
+\begin{tabular}{@{}rlllcc@{}}
+  \toprule
+  Code & & Nom & RVB & Index en MODE~4 & Index en MODE~8 \\
+  \midrule
+  0 & \pastille{000000} & noir    & \texttt{000000} & 0 & 0 \\
+  1 & \pastille{0000FF} & bleu    & \texttt{0000FF} & --- & 1 \\
+  2 & \pastille{FF0000} & rouge   & \texttt{FF0000} & 1 & 2 \\
+  3 & \pastille{FF00FF} & magenta & \texttt{FF00FF} & --- & 3 \\
+  4 & \pastille{00FF00} & vert    & \texttt{00FF00} & 2 & 4 \\
+  5 & \pastille{00FFFF} & cyan    & \texttt{00FFFF} & --- & 5 \\
+  6 & \pastille{FFFF00} & jaune   & \texttt{FFFF00} & --- & 6 \\
+  7 & \pastille{FFFFFF} & blanc   & \texttt{FFFFFF} & 3 & 7 \\
+  \bottomrule
+\end{tabular}
+\end{table}
+
 \section{Familles du cahier d'inception et modes prévus}
 
 Le tableau~\ref{tab:prevues} reprend toutes les familles citées par le
@@ -1288,7 +1379,11 @@ TO8, bitmap~4 et~16 pour le TO9 ; VGA 12h et mode~X pour le PC VGA ; mode
 15, palette 256 couleurs modifiée et modes 640×512 pour l'Archimedes ;
 écran entrelacé et palettes par bande de lignes
 pour l'Enterprise ; modes caractères et changement de registre
-de couleur par ligne pour le DAI. Les
+de couleur par ligne pour le DAI. Le Sinclair QL (section~\ref{sec:ql}),
+éditable depuis le 26 novembre 2026, ne figure pas dans le
+tableau~\ref{tab:prevues} : il n'est pas cité par le cahier et a été
+ajouté à la demande de l'utilisateur ; son second écran et son
+clignotement restent prévus. Les
 informations recueillies pour les préparer, et les corrections apportées au
 cahier (tableau~\ref{tab:corrections}), sont consignées dans
 \fichier{docs/hardware/verification.md}.

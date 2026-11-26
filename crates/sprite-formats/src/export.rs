@@ -39,7 +39,7 @@ use crate::atlas::{self, AtlasOptions};
 use crate::error::FormatError;
 use crate::native::{
     ScopedFrame, amiga, amiga_planar, archimedes, atari, c64, cpc, cpcplus, dai, enterprise, hex,
-    msx1, msx2, msx2_bitmap, msx2plus, next, oric, pc, sam, sanitize, scoped_frames, spectrum,
+    msx1, msx2, msx2_bitmap, msx2plus, next, oric, pc, ql, sam, sanitize, scoped_frames, spectrum,
     thomson, vga,
 };
 use crate::png_io::encode_png;
@@ -224,6 +224,8 @@ static EXPORTERS: &[&dyn Exporter] = &[
     &EpAsm,
     &DaiLinear,
     &DaiAsm,
+    &QlLinear,
+    &QlAsm,
     &CpcPlusAsic,
     &CpcPlusCpr,
     &AmigaSprites,
@@ -1449,6 +1451,156 @@ impl Exporter for DaiAsm {
                 "exemple.asm → exemple.bin (sjasmplus --i8080, code pour &1000) : première frame en ligne {}, champ {} ; fond au champ nul.",
                 layout.lines / 3,
                 layout.fields / 3
+            ));
+        }
+        Ok(out)
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Sinclair QL : MODE 4 et MODE 8
+// ---------------------------------------------------------------------------
+
+/// Données d'un export QL : fichiers `.qls` masqués, premier sprite (nom,
+/// largeur en mots, hauteur).
+struct QlData {
+    output: ExportOutput,
+    first: Option<(String, u32, u32)>,
+    mode8: bool,
+}
+
+fn ql_data(ctx: &ExportContext<'_>) -> Result<QlData, FormatError> {
+    let per = sprite_hardware::profiles::ql::pixels_per_word(ctx.mode.id)
+        .ok_or_else(|| FormatError::Unsupported(ctx.mode.id.into()))?;
+    let mode8 = per == 4;
+    let mut out = ExportOutput::default();
+    out.manifest.push(format!(
+        "Écran : 32 Ko en $20000, 128 octets par ligne ; adresse du mot = $20000 + 128 × y + 2 × (x / {per}) ; MC_STAT ($18063) = ${:02X} ({}).",
+        if mode8 { 8 } else { 0 },
+        if mode8 { "MODE 8" } else { "MODE 4" }
+    ));
+    let mut first = None;
+    for &sref in &ctx.sprites {
+        let sprite = ctx.project.sprite(sref)?;
+        let frames = scoped_frames(ctx.project, &[sref]);
+        let codes = ColorContext::for_sprite(ctx.mode, ctx.project, sprite).codes;
+        let words = sprite.size.width / per;
+        let per_frame = (words * sprite.size.height * 4) as usize;
+        let mut bytes = Vec::with_capacity(per_frame * frames.len());
+        for f in &frames {
+            bytes.extend(ql::encode_frame(
+                f.frame,
+                mode8,
+                &codes,
+                ctx.mode.transparency,
+            )?);
+        }
+        let name = format!("{}_{}.qls", ctx.base, sanitize(&sprite.name));
+        out.manifest.push(format!(
+            "{name} : {}×{} points, {words} mot(s) par ligne, (masque, données) par mot, {per_frame} octets par frame",
+            sprite.size.width, sprite.size.height
+        ));
+        out.manifest
+            .extend(frame_index_lines(&frames, |_| per_frame));
+        out.records
+            .push((name.clone(), offsets(frames.iter().map(|_| per_frame))));
+        if first.is_none() {
+            first = Some((name.clone(), words, sprite.size.height));
+        }
+        out.files.push(OutputFile { name, bytes });
+    }
+    Ok(QlData {
+        output: out,
+        first,
+        mode8,
+    })
+}
+
+/// Sprites logiciels du Sinclair QL (MODE 4 et MODE 8).
+pub struct QlLinear;
+
+impl Exporter for QlLinear {
+    fn id(&self) -> &'static str {
+        "ql-linear"
+    }
+    fn name(&self) -> &'static str {
+        "Sinclair QL : sprite logiciel masqué en MODE 4 ou MODE 8"
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::EmulatorVerified
+    }
+    fn description(&self) -> &'static str {
+        "Par frame : lignes consécutives ; pour chaque mot de 16 bits de l'écran (8 points en MODE 4, 4 en \
+         MODE 8), un mot de masque (bits à 1 = écran conservé) puis un mot de données, octet pair d'abord ; \
+         écran = (écran AND masque) OR données. MODE 4 : point i = bit 7 − i, octet pair = vert, impair = \
+         rouge. MODE 8 : point k = paire de bits (7 − 2k, 6 − 2k), octet pair = (vert, clignotement à 0), \
+         impair = (rouge, bleu), couleur = G×4 + R×2 + B. Écran de 32 Ko en $20000, 128 octets par ligne. Vérifié dans sQLux (ROM Minerva 1.98, sprite-verify ql)."
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        machine == "sinclair-ql" && sprite_hardware::profiles::ql::pixels_per_word(mode).is_some()
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        Ok(ql_data(ctx)?.output)
+    }
+}
+
+/// Routine 68008 et programme d'exemple du Sinclair QL.
+pub struct QlAsm;
+
+impl Exporter for QlAsm {
+    fn id(&self) -> &'static str {
+        "ql-asm"
+    }
+    fn name(&self) -> &'static str {
+        "Sinclair QL : routine 68008 d'affichage masqué (vasm) + programme d'exemple"
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::EmulatorVerified
+    }
+    fn description(&self) -> &'static str {
+        "ql_draw.s : routines ql_draw_masked (A0 = données ql-linear d'une frame, A1 = adresse du mot en haut \
+         à gauche, D2.W = largeur en mots, D3.W = hauteur ; registres préservés) et ql_scr_addr (D0.W = ligne, \
+         D1.W = colonne de mot → A1 = $20000 + 128 D0 + 2 D1), syntaxe Motorola, vasmm68k_mot -m68008. \
+         Positionnement au mot près. exemple.s : vasmm68k_mot -m68008 -Fbin -o exemple_bin exemple.s (code \
+         relogeable), chargé depuis le BASIC par a=RESPR(n) : LBYTES mdv1_exemple_bin,a : CALL a ; passe en \
+         superviseur (TRAP #0), masque les interruptions, écrit MC_STAT, remplit l'écran, affiche la première \
+         frame et boucle. Vérifié dans sQLux (ROM Minerva 1.98, sprite-verify ql)."
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        QlLinear.supports(machine, mode)
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        let data = ql_data(ctx)?;
+        let mut out = data.output;
+        out.files.insert(
+            0,
+            OutputFile {
+                name: "ql_draw.s".into(),
+                bytes: crate::asm::QL_DRAW_MASKED.as_bytes().to_vec(),
+            },
+        );
+        out.manifest
+            .push("ql_draw.s : routines ql_draw_masked et ql_scr_addr.".into());
+        if let Some((name, words, h)) = data.first {
+            // Ligne 100, mot 20, ramenés dans l'écran pour un grand sprite
+            // (au-delà de $27FFF se trouvent les variables système de QDOS).
+            let (y, col) = (100.min(256 - h), 20.min(64 - words));
+            let example = crate::asm::QlExample {
+                data: &name,
+                mc_stat: if data.mode8 { 0x08 } else { 0x00 },
+                fill: 0x0000,
+                words: words as u16,
+                height: h as u16,
+                positions: &[(y as u16, col as u16)],
+            };
+            out.files.push(OutputFile {
+                name: "exemple.s".into(),
+                bytes: crate::asm::ql_example(&example).into_bytes(),
+            });
+            out.manifest.push(format!(
+                "exemple.s → exemple_bin (code relogeable) : première frame en ligne {y}, mot {col} ; fond noir ; depuis le BASIC : {} : a=RESPR({}) : LBYTES mdv1_exemple_bin,a : CALL a.",
+                if data.mode8 { "MODE 8" } else { "MODE 4" },
+                1024 + example.frame_len()
             ));
         }
         Ok(out)
@@ -4929,6 +5081,69 @@ mod tests {
             );
             let prg = std::fs::read(dir.join("exemple.prg")).unwrap();
             assert_eq!(&prg[..2], &[0x60, 0x1A], "en-tête GEMDOS");
+            std::fs::remove_dir_all(&dir).unwrap();
+        }
+    }
+
+    /// Sinclair QL : données relues par le décodeur inverse ; programme
+    /// d'exemple assemblé pour le 68008 (vasm).
+    #[test]
+    fn ql_roundtrip_and_example_assembles() {
+        for (mode, mode8) in [("sw-mode4", false), ("sw-mode8", true)] {
+            let mut p = project("sinclair-ql", mode);
+            let size = p.sheets[0].sprites[0].size;
+            let n = p.palettes[0].len() as u32;
+            let f = p.frame_mut(SpriteRef::new(0, 0).anim(0).frame(0)).unwrap();
+            for q in size.rect().points() {
+                f.paint(
+                    q,
+                    Ink::Color((q.x + 2 * q.y) as u32 % n),
+                    Transparency::Mask,
+                );
+                if (q.x + q.y) % 4 == 0 {
+                    f.paint(q, Ink::Erase, Transparency::Mask);
+                }
+            }
+            let files = run_export(&p, "ql-asm", &ExportScope::Project).unwrap();
+            let data = files.iter().find(|f| f.name.ends_with(".qls")).unwrap();
+            let per_frame = (size.width / if mode8 { 4 } else { 8 } * size.height * 4) as usize;
+            let decoded =
+                ql::decode_frame(&data.bytes[..per_frame], size.width, size.height, mode8).unwrap();
+            let frame = p.frame(SpriteRef::new(0, 0).anim(0).frame(0)).unwrap();
+            for (i, q) in size.rect().points().enumerate() {
+                let want = frame
+                    .is_opaque(q, Transparency::Mask)
+                    .then(|| p.palettes[0].entries[frame.pixels.get(q).unwrap() as usize].0);
+                assert_eq!(decoded[i], want, "{mode} {q:?}");
+            }
+            let names: Vec<&str> = files.iter().map(|f| f.name.as_str()).collect();
+            assert!(names.contains(&"ql_draw.s") && names.contains(&"exemple.s"));
+            let Some(vasm) = vasm68k() else {
+                eprintln!("vasmm68k_mot absent : assemblage non vérifié");
+                continue;
+            };
+            let dir = std::env::temp_dir().join(format!("ex-ql-{mode}-{}", std::process::id()));
+            write_outputs(&dir, &files).unwrap();
+            let r = std::process::Command::new(&vasm)
+                .args([
+                    "-quiet",
+                    "-m68008",
+                    "-Fbin",
+                    "-o",
+                    "exemple_bin",
+                    "exemple.s",
+                ])
+                .current_dir(&dir)
+                .output()
+                .unwrap();
+            assert!(
+                r.status.success(),
+                "{mode}: {}",
+                String::from_utf8_lossy(&r.stderr)
+            );
+            // TRAP #0 en tête : $4E40.
+            let bin = std::fs::read(dir.join("exemple_bin")).unwrap();
+            assert_eq!(&bin[..2], &[0x4E, 0x40], "{mode}");
             std::fs::remove_dir_all(&dir).unwrap();
         }
     }

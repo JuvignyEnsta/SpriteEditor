@@ -266,6 +266,43 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     d'affichage (\texttt{\&BF9F} dans le programme d'exemple, quel que
     soit le mode, sous ses 4 lignes de service de 24 octets), et \texttt{C} la largeur en \emph{champs}, pas en points
     (section~\ref{sec:sauv-dai}).
+  \item[Sinclair QL : la palette ne se modifie pas]
+    C'est voulu : les deux modes du QL ont une palette imposée, les
+    4 couleurs du MODE~4 (noir, rouge, vert, blanc) ou les 8 du MODE~8
+    (section~\ref{sec:ql}). Pour d'autres couleurs en MODE~4, il n'y a pas
+    d'autre choix que le MODE~8, deux fois moins large.
+  \item[Sinclair QL : \id{sprite.size} sur la largeur]
+    La largeur doit être un multiple de 8~points en MODE~4 et de 4 en
+    MODE~8 (un mot de 16~bits) ; l'export la refuse sinon. Agrandissez le
+    sprite (\menu{Image}{Redimensionner le sprite / la planche…}) au
+    multiple supérieur.
+  \item[Sinclair QL : l'exemple n'affiche rien ou le QL ne répond plus]
+    Vérifiez la ligne tapée au BASIC, qui figure dans le manifeste
+    (section~\ref{sec:sauv-ql}) :
+    \texttt{MODE 8 : a=RESPR(…) : LBYTES mdv1\_exemple\_bin,a : CALL a}.
+    \begin{itemize}
+      \item \texttt{LBYTES} doit trouver le fichier : il s'appelle
+        \fichier{exemple\_bin} (sans point) et doit être sur le
+        périphérique nommé (\texttt{mdv1\_} : Microdrive~1 ; dans sQLux,
+        le répertoire déclaré par \texttt{-{}-device MDV1,…}). Sinon
+        QDOS signale une erreur (\enquote{not found}) et la ligne
+        s'arrête ;
+      \item la taille donnée à \texttt{RESPR} doit être au moins celle du
+        fichier : reprenez celle du manifeste (1024 + taille de la
+        première frame) ; plus petite, \texttt{LBYTES} écrit au-delà de la
+        zone réservée ;
+      \item le programme \textbf{ne rend jamais la main} et masque les
+        interruptions : le clavier ne répond plus, c'est normal ;
+        réinitialisez la machine ou fermez l'émulateur ;
+      \item un écran entièrement noir sans sprite : le sprite est placé en
+        ligne~100, mot~20 ; s'il est noir sur fond noir (MODE~4 surtout,
+        après une conversion), il est invisible.
+    \end{itemize}
+  \item[Sinclair QL : en MODE~4, mon sprite a perdu ses couleurs]
+    Le MODE~4 n'a que noir, rouge, vert et blanc : une conversion ramène le
+    bleu au noir et le cyan ou le jaune au blanc, par exemple
+    (section~\ref{sec:conv-ql}, chapitre~\ref{chap:tuto-ql}). Retouchez le
+    dessin dans les quatre couleurs.
   \item[Projet CPC converti vers le CPC Plus : les octets ont changé]
     La conversion reconstruit la palette (couleurs utilisées seulement, dans
     un ordre qui peut différer) : les numéros d'encre changent
@@ -421,6 +458,20 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     une copie dans
     \fichier{target/\allowbreak verify-cache/\allowbreak dai/\allowbreak roms/} :
     supprimez-la si vous changez de ROM.
+  \item[\id{sprite-verify ql} : \enquote{sQLux introuvable (variable SQLUX)}]
+    Installez sQLux \cite{sqlux} et désignez son exécutable par la
+    variable \texttt{SQLUX}, ou placez-le dans le \texttt{PATH}. Le
+    répertoire \fichier{roms/} doit se trouver à côté de l'exécutable
+    (\enquote{répertoire roms de sQLux introuvable} sinon) et contenir
+    \fichier{Minerva\_1.98a1.bin}, fournie avec sQLux.
+    \enquote{vasmm68k\_mot introuvable (variable VASM)} signale l'absence de
+    l'assembleur 68000.
+  \item[\id{sprite-verify ql} : \enquote{fenêtre sQLux de … (512×256 attendu)}]
+    La fenêtre capturée n'est pas à l'échelle~1 : la vérification lance
+    sQLux avec \texttt{-w 1x -{}-fixaspect 0}, depuis son répertoire de
+    travail (votre \fichier{sqlux.ini} n'est pas lu) ; une version de sQLux
+    qui ignorerait ces options produirait une autre taille. Les fichiers de
+    travail (programmes, captures) sont dans \fichier{target/verify/ql/}.
   \item[\id{sprite-verify dai} : \enquote{capture MAME absente}]
     Ou capture d'une autre taille que 1056×302 : MAME n'a pas exécuté le script Lua jusqu'au bout (ROM refusée, version
     de MAME différente de la 0.264 utilisée, délai de 120~s dépassé) ;
@@ -591,7 +642,7 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
   \item[Le noir de mon sprite logiciel est opaque]
     Cela concerne les modes à masque binaire (Spectrum, CPC, SAM Coupé,
     Atari, Thomson, VGA, Archimedes, MSX2 en SCREEN~5 à~8, MSX2+, Amiga en
-    bitplans, Enterprise, DAI\ldots).
+    bitplans, Enterprise, DAI, Sinclair QL\ldots).
     Dans les modes à masque, un pixel noir (ou de couleur~0) est une couleur
     opaque ; seule la gomme le rend transparent. Le damier signale les pixels
     transparents.
@@ -662,7 +713,8 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
 \label{sec:limitations}
 
 \begin{itemize}
-  \item \textbf{Les vingt-deux familles du cahier sont éditables} (26 profils, 81 modes) : PC
+  \item \textbf{Les vingt-deux familles du cahier sont éditables}, ainsi
+    que le Sinclair QL, ajouté hors cahier (27 profils, 83 modes) : PC
     moderne, PC MCGA/VGA (mode 13h), ZX Spectrum, ZX Spectrum Next (sprites
     matériels), Commodore~64 (sprites matériels), Amstrad CPC (modes 0, 1,
     2), MSX1, TI-99/4A, MSX2 (sprites matériels et SCREEN~5 à~8), MSX2+ et
@@ -672,7 +724,7 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     (MODE~1 à~4), Atari ST, STE et Falcon 030, Acorn Archimedes (modes 9, 12
     et 13), Oric-1/Atmos (HIRES), Thomson (MO5, TO7, TO7/70, TO8, TO9) et
     Enterprise 64/128 (modes PIXEL, LPIXEL et ATTRIBUTE) et DAI (modes graphiques 528, 352, 176 et
-    88 points). Aucune famille n'a plus le statut \enquote{prévue}.
+    88 points) ; Sinclair QL (MODE~4 et MODE~8). Aucune famille n'a plus le statut \enquote{prévue}.
   \item \textbf{Modes non éditables des machines prises en charge}
     (statut \enquote{prévu}) : VGA 12h et mode~X ; sprites logiciels du
     C64 ; overscan du CPC et du CPC Plus ; SCREEN~2 du MSX1 ; SCREEN~2
@@ -686,7 +738,8 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     Spectrum Next ; 640×200 et pages superposées du TO8 ; bitmap~4 et~16 du
     TO9 ; écran entrelacé 640×512 et
     palettes par bande de lignes de l'Enterprise ; modes
-    caractères et changement de registre de couleur par ligne du DAI.
+    caractères et changement de registre de couleur par ligne du DAI ;
+    second écran et clignotement du Sinclair QL.
   \item \textbf{Spectrum Next} : sprites relatifs (composites, unifiés),
     rotation, miroirs et agrandissement d'affichage non gérés ; la scène
     couvre l'écran ULA 256×192, pas la surface de 320×256 pixels des
@@ -749,6 +802,16 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     réelle (binaire brut pour \texttt{\&1000}) n'est ni fourni ni vérifié ;
     vérifié dans MAME seulement (code écrit directement en mémoire), qui
     n'émule pas l'extension du fond des 16 couleurs (évitée par l'export).
+  \item \textbf{Sinclair QL} : écran~0 (\texttt{\$20000}) seulement, le
+    second écran (\texttt{\$28000}) étant prévu ; le bit de clignotement
+    du MODE~8 est toujours écrit à~0 ; position au mot près (8~points en
+    MODE~4, 4 en MODE~8), sans découpage aux bords ; couleurs d'affichage
+    à composantes pures, comme sQLux (un moniteur réel diffère) ; ratios
+    de pixel approchés ; l'exemple n'affiche que la première frame, ne rend
+    pas la main au BASIC et masque les interruptions ; aucun support
+    Microdrive ou disquette n'est produit ; vérifié dans sQLux avec la ROM
+    Minerva 1.98 seulement (pas avec une ROM de Sinclair, ni sur matériel
+    réel).
   \item \textbf{Amiga} : pas de réutilisation verticale d'un canal, ni de
     sprites superhires (ECS) ou haute résolution (SPRES de l'AGA), ni de
     doublement de ligne (SSCAN2). L'éditeur ne sait pas quelle paire de
@@ -797,7 +860,8 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     MSX2+/turbo~R (\id{msx2plus-rom}) en Z80 pour sjasmplus, le DAI
     (\id{dai-asm}) en Intel 8080 pour sjasmplus \texttt{-{}-i8080}, et, pour vasm,
     pour l'Atari ST/STE (\id{atari-asm}), le Falcon (\id{falcon-asm}) et
-    l'Amiga en bitplans (\id{amiga-asm}, au 68000 et au blitter) en 68000, pour les Thomson
+    l'Amiga en bitplans (\id{amiga-asm}, au 68000 et au blitter) en 68000,
+    pour le Sinclair QL (\id{ql-asm}) en 68008, pour les Thomson
     (\id{thomson-asm}) en 6809, pour l'Oric (\id{oric-asm}) en 6502, pour
     le VGA (\id{vga-asm}) en x86 16~bits (syntaxe AT\&T) et pour
     l'Archimedes (\id{archimedes-asm}) en ARM2. Elles supposent que le
@@ -808,7 +872,8 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     sprites matériels de l'Amiga. \id{sam-asm}, \id{atari-asm},
     \id{falcon-asm}, \id{amiga-asm}, \id{vga-asm}, \id{archimedes-asm},
     \id{msx2plus-rom}, \id{thomson-asm}, \id{oric-asm}, \id{cpcplus-cpr}
-    et les programmes d'exemple d'\id{ep-asm} et de \id{dai-asm} n'utilisent que la première frame du premier sprite (exportez un autre
+    et les programmes d'exemple d'\id{ep-asm}, de \id{dai-asm} et de
+    \id{ql-asm} n'utilisent que la première frame du premier sprite (exportez un autre
     sprite seul avec \ui{Uniquement le sprite courant}).
   \item \textbf{Scènes} : vérification seulement ; elles ne sont pas
     exportées. Le multiplexage des sprites n'est pas simulé, l'aperçu affiche
@@ -817,7 +882,7 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     d'une scène de sprites CPC Plus suit l'agrandissement (640, 320 ou
     160×200 pixels de sprite pour ×1, ×2, ×4) ; une scène en mode logiciel
     du CPC Plus, en mode bitmap du MSX2, sur l'Enterprise en PIXEL ou en
-    LPIXEL ou en 4 couleurs sur le DAI a l'écran du mode et ne vérifie que
+    LPIXEL, en 4 couleurs sur le DAI ou sur le Sinclair QL a l'écran du mode et ne vérifie que
     les références des placements (en 16 couleurs sur le DAI et en
     ATTRIBUTE sur l'Enterprise, s'y ajoutent l'alignement et les deux
     couleurs par champ ou par cellule, mais pas le masque par champ ou par
@@ -835,7 +900,8 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     sur un turbo~R émulé (ROM système nécessaires). Les exports de
     l'Enterprise sont affichés \enquote{validés par émulateur} pour les deux
     modèles, mais seul l'Enterprise~128 a été émulé ; ceux du DAI sont
-    validés dans MAME, programme écrit directement en mémoire. \id{pc-raw},
+    validés dans MAME, programme écrit directement en mémoire ; ceux du
+    Sinclair QL dans sQLux (ROM Minerva 1.98). \id{pc-raw},
     \id{zx-scr} et les générateurs de code sont validés par vecteurs de
     référence. Aucun export n'a été vérifié sur matériel réel.
   \item \textbf{SAM Coupé} : la permutation des valeurs de pixel 1 et~2 du MODE~3 a été observée dans

@@ -263,14 +263,20 @@ ajoute aussi des modes aux machines \code{sam-coupe} (MODE~1 à~3),
 \code{amiga-ocs} et \code{amiga-aga} (modes logiciels en bitplans) et
 \code{cpc-plus} (modes logiciels 0, 1 et~2, placés après les trois modes
 de sprites ASIC) et \code{msx2} (modes bitmap SCREEN~5 à~8, placés après
-le mode de sprites matériels). Le
-tableau compte désormais \textbf{26~machines (22~familles) et
-81~modes} (71 au décompte de \code{sprite-cli profiles} du 23~novembre
+le mode de sprites matériels). Le 26~novembre 2026, à la demande de
+l'utilisateur et hors cahier d'inception, le Sinclair QL
+\code{sinclair-ql} (famille \enquote{Sinclair}, modèle \enquote{QL
+(ZX8301)}, modes \code{sw-mode4} et \code{sw-mode8},
+section~\ref{sec:mat-ql}) est inséré après le Spectrum Next et avant
+l'Oric. Le
+tableau compte désormais \textbf{27~machines (les 22~familles du cahier,
+plus le Sinclair QL) et
+83~modes} (71 au décompte de \code{sprite-cli profiles} du 23~novembre
 2026, après l'ajout des six modes graphiques du DAI ; puis \code{sw-ehb} et
 \code{sw-ham6} de l'Amiga OCS/ECS le 24, \code{sw-ham8} de l'AGA et les
 cinq modes LPIXEL et ATTRIBUTE de l'Enterprise le 25, puis les deux modes
-528~points du DAI le 26 ; 81 lignes dans \fichier{support-matrix.md},
-régénérée le 26~novembre), le mode
+528~points du DAI et les deux modes du QL le 26 ; 83 lignes dans
+\fichier{support-matrix.md}, régénérée le 26~novembre), le mode
 \code{sw-yjk} étant compté pour le MSX2+ et pour le turbo~R
 (tableau~\ref{tab:modes-j5}) ;
 \code{machines()} y ajoute, une
@@ -826,9 +832,13 @@ l'Enterprise est décrit de la même façon. Les modes LPIXEL et ATTRIBUTE
 de l'Enterprise (25~novembre 2026, ADR-039) n'en ajoutent pas non plus :
 LPIXEL reprend les modes PIXEL sur 40~octets par ligne, et ATTRIBUTE
 réutilise \code{ColorsPerBlock} et la contrainte générique
-\code{UniformBlockMask} du DAI. La
+\code{UniformBlockMask} du DAI. Le Sinclair QL, ajouté hors cahier le
+26~novembre 2026 (section~\ref{sec:mat-ql}), n'en ajoute pas davantage :
+palettes \code{Fixed}, masque d'un bit, \code{SizeRule::Aligned} au
+multiple du mot. La
 figure~\ref{fig:jalon5-classes} rassemble les éléments publics ajoutés et
-leurs liens avec \crate{sprite-formats}.
+leurs liens avec \crate{sprite-formats} ; sa quatrième colonne regroupe
+ceux du QL.
 
 \begin{figure}[p]
   \centering
@@ -840,7 +850,9 @@ leurs liens avec \crate{sprite-formats}.
     \fichier{profiles/\{vga, thomson, atari, sam, archimedes, msx2plus, amiga, cpcplus, msx2, enterprise, dai\}.rs})
     et leurs liens avec \crate{sprite-formats} (\fichier{native/msx2plus.rs},
     \fichier{native/enterprise.rs}, \fichier{native/dai.rs},
-    \fichier{native/amiga\_planar.rs}, \fichier{export.rs}).}
+    \fichier{native/amiga\_planar.rs}, \fichier{export.rs}) ; à droite, le
+    Sinclair QL, ajouté hors cahier (\fichier{profiles/ql.rs},
+    \fichier{native/ql.rs}, \fichier{asm.rs}).}
   \label{fig:jalon5-classes}
 \end{figure}
 
@@ -2367,6 +2379,119 @@ ligne). L'entrée de \code{planned::MACHINES} qui décrivait le DAI a été
 supprimée ; le tableau est désormais vide. Vérification dans MAME :
 section~\ref{sec:verif-dai}.
 
+\subsection{Sinclair QL : MODE~4 et MODE~8 (ajout hors cahier)}
+\label{sec:mat-ql}
+
+Le Sinclair QL est absent du cahier d'inception : il a été ajouté le
+26~novembre 2026 à la demande de l'utilisateur, qui a fourni l'émulateur
+sQLux (exigence M24 de \fichier{traceability.md}, ADR-041). Le profil
+\code{sinclair-ql} (\fichier{profiles/ql.rs}, famille
+\enquote{Sinclair}, modèle \enquote{QL (ZX8301)}) ouvre les deux modes
+d'écran du ZX8301 en sprites \emph{logiciels} masqués (référence
+\code{[ql-screen]} \cite{ql-techguide,ql-sqlux}) :
+
+\begin{itemize}
+  \item \textbf{écran} : 32~Ko en \hex{\$20000} (\hex{\$20000}--\hex{\$27FFF}),
+    256~lignes de \textbf{128~octets} dans les deux modes ; l'unité est le
+    \textbf{mot de 16~bits}, octet pair (adresse paire) puis octet impair,
+    ordre naturel du 68008 ;
+  \item \textbf{mode} : bit~3 du registre \code{MC\_STAT} (\hex{\$18063},
+    écriture seule) : 0 = MODE~4, 1 = MODE~8 (fonction \code{SetDisplay} de
+    \fichier{QL\_hardware.c} dans sQLux, qui n'accepte d'ailleurs que les
+    valeurs \hex{\$00} et \hex{\$08}) ;
+  \item \textbf{MODE~4} : 512×256, 8~points par mot ; le point~$i$
+    (0 = gauche) est le bit $7 - i$ des deux octets ; octet pair = bit
+    \emph{vert}, octet impair = bit \emph{rouge} ; (vert, rouge) = 00 noir,
+    01 rouge, 10 vert, 11 blanc ;
+  \item \textbf{MODE~8} : 256×256, 4~points par mot ; le point~$k$ (0--3)
+    occupe la paire de bits $(7 - 2k, 6 - 2k)$ des deux octets ; octet pair
+    = (vert, clignotement), octet impair = (rouge, bleu) ; couleur
+    $G \times 4 + R \times 2 + B$ : noir, bleu, rouge, magenta, vert, cyan,
+    jaune, blanc ;
+  \item \textbf{couleurs affichées} : composantes pures 0 ou~255, celles de
+    la table \code{QLcolors} de sQLux (\fichier{src/SDL2screen.c}) ;
+    confiance moyenne, un moniteur réel diffère.
+\end{itemize}
+
+\begin{table}[htbp]
+  \centering
+  \footnotesize
+  \caption[Modes du Sinclair QL]{Modes du Sinclair QL
+    (\code{profiles::ql::MODES}, fonction constante privée
+    \code{mode(id, name, mode8)}). Tous deux : \code{SpriteKind::Software},
+    \code{PhysicalPalette::Fixed(PALETTE)}, \code{Transparency::Mask},
+    taille par défaut 16×16, \code{constraints: \&[]}, \code{limits: None},
+    \code{SupportLevel::NativeExport}, référence \code{ql-screen}.}
+  \label{tab:ql-modes}
+  \begin{tabularx}{\linewidth}{@{}lllllX@{}}
+    \toprule
+    Mode & Écran & Points/mot & Palette (\code{PaletteRule::Fixed}) & Taille, grille & Ratio \\
+    \midrule
+    \code{sw-mode4} & 512×256 & 8 & 4 parmi 8 : codes 0, 2, 4, 7 & \code{Aligned} 8, 512×256 ; 8×8 & \code{TALL} (1:2), approché \\
+    \code{sw-mode8} & 256×256 & 4 & 8 parmi 8 : codes 0 à 7 & \code{Aligned} 4, 256×256 ; 4×8 & \code{SQUARE}, approché \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Palette.} \code{profiles::ql::PALETTE} (\code{pub const
+PALETTE: \&[PaletteColor]}) donne les huit couleurs dans l'ordre du code
+$G \times 4 + R \times 2 + B$ ; les constantes privées
+\code{MODE4\_CODES = [0, 2, 4, 7]} et \code{MODE8\_CODES = [0, \dots, 7]}
+servent à la fois de règle (\code{PaletteRule::Fixed}), de nombre
+d'entrées (\code{max\_entries}) et de palette par défaut
+(\code{default\_palette}). En MODE~4, l'index~$i$ de la palette du projet
+(0--3) est donc la couleur noir, rouge, vert ou blanc, et non un numéro de
+couleur QL : l'encodeur traduit l'index en code par
+\code{ColorContext::codes}, puis le code en bits (vert = bit~2 du code,
+rouge = bit~1 ; le blanc, code~7, a les deux). Toute palette différente
+de celle du mode (une entrée bleue, code~1, ou un simple changement
+d'ordre) est une erreur du validateur (\code{palette.fixed}, règle
+\code{Fixed} : les codes doivent être exactement ceux du mode) ; une
+couleur hors du MODE~4 est aussi refusée, en dernier recours, par
+l'encodeur (section~\ref{sec:exp-ql}).
+
+\paragraph{Fonctions publiques.} \code{pixels\_per\_word(mode\_id: \&str)
+-> Option<u32>} renvoie 8 (\code{sw-mode4}), 4 (\code{sw-mode8}) ou
+\code{None} : c'est le \emph{seul} test d'appartenance au QL des
+exporteurs et de \crate{sprite-verify} ; \code{mc\_stat(mode\_id: \&str)
+-> Option<u8>} renvoie la valeur de \code{MC\_STAT}, \hex{\$00} ou
+\hex{\$08}. Le test \code{modes\_and\_palette} vérifie la palette (8~couleurs,
+code~6 = jaune \hex{FFFF00}), ces deux fonctions et l'invariant
+$\mathit{largeur} / \mathit{points\_par\_mot} \times 2 = 128$ octets par
+ligne pour chaque mode.
+
+\paragraph{Clignotement.} Le bit de clignotement du MODE~8 ne concerne pas
+un point mais la \emph{suite de la ligne} : dans sQLux
+(\code{emulatorUpdatePixelBufferQL}), un point qui le porte bascule l'état
+de clignotement après lui ; tant que l'état est actif, les points suivants
+prennent, une demi-période sur deux (32~images sur~64), la couleur du
+point qui a ouvert le clignotement ; l'état est remis à zéro en fin de
+ligne. Un sprite qui l'utiliserait modifierait donc des points hors de son
+rectangle : l'encodeur écrit ce bit à~0 pour tous les points opaques
+(ADR-041). Pour un point transparent, le masque conserve les deux bits de
+la paire, donc le bit de clignotement du fond ; mais un point opaque
+efface celui du fond qu'il recouvre, ce qui changerait l'état de la suite
+de la ligne sur un fond qui clignote. Les fonds de la vérification n'ont
+aucun bit de clignotement (\hex{\$A8D2} en MODE~8,
+section~\ref{sec:verif-ql}).
+
+\paragraph{Décisions.} Position au \textbf{mot} près (8~points en MODE~4,
+4 en MODE~8), à la ligne près, d'où \code{SizeRule::Aligned} au multiple
+du mot et une grille de la largeur d'un mot. Un décalage au point près
+dans un mot dont les bits verts et rouges (MODE~4) ou les paires (MODE~8)
+sont répartis sur deux octets compliquerait la routine sans changer le
+format ; c'est le même choix que les routines à l'octet de l'Enterprise et
+du VGA (ADR-041). Transparence par masque d'un bit, et non par index :
+aucune couleur n'est sacrifiée. Les ratios de pixel sont des
+approximations déclarées comme telles dans les notes des modes.
+
+\paragraph{Modes prévus.} \code{planned::QL}, rattaché au profil, garde une
+entrée : \enquote{Second écran et clignotement} (écran~2 en
+\hex{\$28000}, bit~7 de \code{MC\_STAT} ; bit de clignotement du MODE~8),
+avec la note \enquote{Le second écran recouvre les variables système de
+QDOS ; le clignotement change la suite de la ligne.} Vérification dans
+sQLux : section~\ref{sec:verif-ql}.
+
 \section{Résolution des couleurs : \code{ColorContext}}
 \label{sec:colorcontext}
 
@@ -2957,7 +3082,8 @@ jamais appliqués silencieusement}. Les clés entre crochets (\code{[zx-ula]},
 \code{[amiga-aga]}, \code{[oric-hires]}, puis au jalon~5 \code{[pc-vga]},
 \code{[atari-falcon]}, \code{[archimedes-vidc]}, \code{[msx2plus-yjk]},
 \code{[msx-turbo-r]}, \code{[amiga-planar]}, \code{[v9938-bitmap]},
-\code{[enterprise-nick]}, \code{[dai-pgg]}, \code{[amiga-ham-ehb]}\dots) sont
+\code{[enterprise-nick]}, \code{[dai-pgg]}, \code{[amiga-ham-ehb]}\dots{} et,
+hors cahier, \code{[ql-screen]}) sont
 celles du champ \code{references} des profils (exception : la machine
 \code{msx-turbo-r} réutilise les modes du MSX2+, dont le champ cite
 \code{msx2plus-yjk} ; la clé \code{[msx-turbo-r]} n'existe que dans
@@ -2966,14 +3092,14 @@ vérification : 22 novembre 2026 (23 novembre pour le turbo~R, les modes
 logiciels du CPC Plus, les modes bitmap du MSX2, l'Enterprise et le DAI ;
 24 novembre pour EHB, HAM6 et la routine au blitter de l'Amiga ;
 25 novembre pour le HAM8 et les modes LPIXEL et ATTRIBUTE de
-l'Enterprise) ; méthode :
+l'Enterprise ; 26 novembre pour le Sinclair QL) ; méthode :
 recherche documentaire puis tests de
 conformité. La section \enquote{Vérifications en émulateur (jalons 2 à 4)} du
 même fichier, qui couvre aussi le jalon~5 malgré son titre, consigne les
 exports exécutés par \crate{sprite-verify}
-(section~\ref{sec:sprite-verify}) dans treize émulateurs : Fuse, VICE,
+(section~\ref{sec:sprite-verify}) dans quatorze émulateurs : Fuse, VICE,
 cpcec, msxec, openMSX, SimCoupe, FS-UAE (A500 et A1200), Hatari (ST, STE et
-Falcon), CSpect, dcmoto, Oricutron et, au jalon~5, DOSBox et MAME ;
+Falcon), CSpect, dcmoto, Oricutron et, au jalon~5, DOSBox, MAME et sQLux ;
 \textbf{aucune vérification sur matériel réel} n'a été faite.
 
 {\small
@@ -3025,6 +3151,9 @@ Falcon), CSpect, dcmoto, Oricutron et, au jalon~5, DOSBox et MAME ;
     \code{dai-pgg} & DAI Personal Computer Reference Manual \cite{dai-pcrm} (chapitres 1--3 : liste d'affichage, octets de mode et de contrôle de couleur, modes 4 et 16~couleurs, noms des couleurs ; chapitre~6 : \code{COLORG}), page \enquote{Some info on the DAI Programmable Graphics Generator} \cite{dai-pgg-info}, code de MAME~0.264 \cite{dai-mame} (\fichier{dai\_v.cpp}, \fichier{dai.cpp}, \fichier{dai\_m.cpp} ; palette d'affichage) ; désaccords consignés ; vérifié dans MAME~0.264 (\code{dai}) par comparaison exacte des couleurs \\
     \code{enterprise-nick} & Nick Chip Programmers Guide \cite{ep-nick-guide} (LPT, octet de mode, pixels, couleurs, FIXBIAS), documentation de Dave \cite{ep-dave} (pagination, interruptions), spécification d'EXOS~2.1 \cite{ep-exos} (application de type~5), code de MAME~0.264 \cite{ep-mame-nick} (\fichier{nick.cpp} : \code{do\_lpixel}, \code{do\_attr}, rechargement de LD1 ; \fichier{ep64.cpp}, \fichier{dave.cpp}), traduction de la documentation de Nick \cite{ep-nick-translation} (moins fiable) ; désaccords consignés ; vérifié dans MAME~0.264 (\code{ep128}) par comparaison exacte des couleurs \\
     \code{v9938-bitmap} & V9938 Technical Data Book \cite{grauw-v9938} (registres de mode, accès à la VRAM par R\#14 et le port \hex{\&99}, palette), MSX2 Technical Handbook \cite{msx2-th} (chapitre~4) ; vérifié dans openMSX~19.1 \cite{openmsx} (C-BIOS MSX2, capture brute double) ; niveaux affichés par openMSX non linéaires, confiance moyenne pour l'aperçu seulement \\
+    \midrule
+    \multicolumn{2}{@{}l}{\emph{Hors cahier (ajout de l'utilisateur, 26~novembre 2026)}} \\
+    \code{ql-screen} & QL Technical Guide \cite{ql-techguide} (écran, \code{MC\_STAT}), code de sQLux \cite{ql-sqlux} (\fichier{src/SDL2screen.c} : \code{emulatorUpdatePixelBufferQL}, \code{QLcolors} ; \fichier{QL\_hardware.c} : \code{SetDisplay}) ; vérifié dans sQLux (ROM Minerva~1.98) par comparaison exacte des couleurs \\
   \bottomrule
 \end{longtable}
 }
@@ -3034,7 +3163,8 @@ vide depuis le 23~novembre 2026 (Oric et Amiga AGA en ont été retirés au
 jalon~4, les autres au jalon~5, le MSX turbo~R avec les modes du MSX2+ et
 un statut d'export propre, ADR-031, puis l'Enterprise avec son mode PIXEL,
 ADR-034, et enfin le DAI avec ses modes graphiques, ADR-035, complétés
-par le 528~points, ADR-040). Les modes
+par le 528~points, ADR-040). Les modes prévus du Sinclair QL, ajouté
+hors cahier (\code{planned::QL} : second écran et clignotement), les modes
 prévus du DAI (\code{planned::DAI} : modes caractères,
 changement de registre par ligne), ceux de
 l'Enterprise (\code{planned::ENTERPRISE} : entrelacé 640×512,

@@ -6,7 +6,7 @@
 use crate::model::{MachineProfile, ModeProfile};
 use crate::profiles::{
     amiga, archimedes, atari, c64, cpc, cpcplus, dai, enterprise, msx1, msx2, msx2plus, next, oric,
-    pc, planned, sam, spectrum, thomson, ti99, vga,
+    pc, planned, ql, sam, spectrum, thomson, ti99, vga,
 };
 use std::sync::OnceLock;
 
@@ -73,6 +73,15 @@ const IMPLEMENTED: &[MachineProfile] = &[
         modes: next::MODES,
         planned: planned::NEXT,
         notes: "Sprites matériels ; ULA, Layer 2 et tilemap prévus.",
+    },
+    MachineProfile {
+        id: "sinclair-ql",
+        name: "Sinclair QL",
+        family: "Sinclair",
+        models: &["QL (ZX8301)"],
+        modes: ql::MODES,
+        planned: planned::QL,
+        notes: "Sprites logiciels en MODE 4 et MODE 8 ; écran de 32 Ko en $20000.",
     },
     MachineProfile {
         id: "oric",

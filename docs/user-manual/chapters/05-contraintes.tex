@@ -13,7 +13,8 @@ Le validateur contrôle, pour le mode du projet :
     sur la machine, palette imposée intacte (Spectrum), nombre exact
     d'entrées pour les modes à registres (C64, MSX1, TI-99/4A, sprites du
     CPC Plus, Amiga OCS/ECS et AGA), palette fixe intacte (Spectrum, MO5, TO7,
-    TO7/70, mode 13 de l'Archimedes, DAI en 16 couleurs), deux entrées au plus sur l'Oric,
+    TO7/70, mode 13 de l'Archimedes, DAI en 16 couleurs, Sinclair QL en
+    MODE~4 et MODE~8), deux entrées au plus sur l'Oric,
     bloc FIXBIAS des entrées 8 à 15 sur l'Enterprise en 16 couleurs
     (section~\ref{sec:fixbias}), demi-teintes des entrées 32 à 63 en Extra
     Half-Brite, 16 registres de base au plus en HAM6 et 64 en HAM8 sur
@@ -31,7 +32,8 @@ Le validateur contrôle, pour le mode du projet :
     SCREEN~6, multiple de 4 en YJK sur MSX2+ et turbo~R, multiple de 8, 4
     ou 2 en 2, 4 ou 16 couleurs sur l'Enterprise (PIXEL et LPIXEL), de 8
     en mode ATTRIBUTE, multiple de 8 sur le
-    DAI, maximum de
+    DAI, multiple de 8 en MODE~4 et de 4 en MODE~8 sur le Sinclair QL,
+    maximum de
     l'écran) et la \textbf{taille commune} des
     sprites lorsque le matériel l'impose (MSX1, TI-99/4A, sprites du MSX2) ;
   \item les \textbf{pixels} : index présents dans la palette ; couleurs
@@ -669,6 +671,15 @@ références des placements (sprite logiciel, sans limite de nombre).
     176×130 ou 88×65 ; points 2:3 en 528, carrés ailleurs) ; transparence par masque binaire au point près
     \cite{dai-pcrm,dai-pgg-info}. Les modes 16 couleurs ont des contraintes de
     champ (section~\ref{sec:dai-contraintes}).
+  \item[Sinclair QL (MODE~4 et MODE~8)] sprite logiciel, sans contrainte
+    locale de couleur : chaque point a ses propres bits dans le mot de
+    16~bits (section~\ref{sec:ql-mot}). Palette \textbf{imposée} : les
+    4 couleurs du MODE~4 (noir, rouge, vert, blanc) ou les 8 du MODE~8,
+    dans l'ordre de leurs codes, non modifiables (diagnostic
+    \id{palette.fixed}) ; largeur multiple de 8~points en MODE~4 et de
+    4~points en MODE~8 (un mot), au plus 512×256 ou 256×256 ; transparence
+    par masque binaire au point près \cite{ql-techguide,sqlux}. Le bit de
+    clignotement du MODE~8 n'est pas utilisable dans l'éditeur.
   \item[PC MCGA/VGA (mode 13h)] sprite logiciel, sans contrainte locale de
     couleur ; 256 couleurs parmi 262\,144 (DAC de 6~bits par composante) ;
     taille libre jusqu'à 320×200 ; transparence par masque binaire
@@ -727,7 +738,7 @@ la fenêtre des scènes (\kbd{Ctrl+E}).
   \id{project.mode-not-editable} & erreur & le mode existe mais n'est pas éditable (statut \enquote{prévue}). \\
   \id{palette.too-many} & erreur & plus d'entrées que de couleurs simultanées permises. \\
   \id{palette.not-physical} & erreur & code de couleur inexistant sur la machine. \\
-  \id{palette.fixed} & erreur & palette imposée (Spectrum, MO5, TO7, TO7/70, mode 13 de l'Archimedes, DAI en 16 couleurs) modifiée. \\
+  \id{palette.fixed} & erreur & palette imposée (Spectrum, MO5, TO7, TO7/70, mode 13 de l'Archimedes, DAI en 16 couleurs, Sinclair QL) modifiée. \\
   \id{palette.roles} & erreur & nombre d'entrées différent du nombre de registres attendu (C64, MSX1, TI-99/4A, sprites du CPC Plus, sprites matériels de l'Amiga). \\
   \id{palette.transparent-index} & erreur & l'index transparent du mode n'existe pas dans la palette. \\
   \id{palette.fixbias} & erreur & Enterprise en 16 couleurs (PIXEL, LPIXEL, ATTRIBUTE) : les entrées 8 à 15 ne forment pas un bloc FIXBIAS (8 octets de couleur consécutifs, communs à tout l'écran) ; signalé sur l'entrée~8 de la palette ; section~\ref{sec:fixbias}. \\

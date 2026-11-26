@@ -128,6 +128,13 @@ pub const ATARI_FALCON: &[PlannedMode] = &[p(
     "Mêmes formats de pixels ; seuls 320×240 en 256 couleurs et en couleur vraie sont éditables.",
 )];
 
+/// Sinclair QL : modes encore prévus (MODE 4 et MODE 8 sont éditables).
+pub const QL: &[PlannedMode] = &[p(
+    "Second écran et clignotement",
+    "Écran 2 en $28000 (bit 7 de MC_STAT) ; bit de clignotement du MODE 8.",
+    "Le second écran recouvre les variables système de QDOS ; le clignotement change la suite de la ligne.",
+)];
+
 /// Archimedes : modes encore prévus.
 pub const ARCHIMEDES: &[PlannedMode] = &[
     p(

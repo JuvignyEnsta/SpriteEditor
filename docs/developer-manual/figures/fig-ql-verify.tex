@@ -1,0 +1,94 @@
+% Flux de la vérification Sinclair QL (crates/sprite-verify/src/ql.rs :
+% run, run_mode, test_project, fill, find_sqlux ; générateur ql_example de
+% crates/sprite-formats/src/asm.rs ; decode_screen de native/ql.rs).
+% Les commandes et options sont celles du code (26 novembre 2026).
+\begin{tikzpicture}[
+    step/.style={draw, rounded corners=3pt, fill=classhead, align=left,
+      font=\scriptsize, text width=#1, inner sep=3pt},
+    step/.default=4.9cm,
+    emu/.style={step=#1, fill=enumhead},
+    emu/.default=4.9cm,
+    model/.style={step=#1, fill=traithead},
+    model/.default=4.6cm,
+    verdict/.style={draw, rounded corners=3pt, fill=appnode, align=center,
+      font=\scriptsize, text width=#1, inner sep=3pt},
+    verdict/.default=9.6cm,
+    hdr/.style={font=\footnotesize\bfseries, align=center},
+    arr/.style={-{Stealth[length=5pt]}, thick},
+    lbl/.style={font=\tiny, fill=white, inner sep=1pt, align=center}]
+  % En-têtes de colonnes
+  \node[hdr] at (2.55,1.0) {Construction (hôte)};
+  \node[hdr] at (9.05,1.0) {Exécution dans sQLux (Xephyr)};
+  \node[hdr] at (14.95,1.0) {Modèle indépendant};
+
+  % Colonne 1 : construction
+  \node[step, anchor=north west] (proj) at (0,0) {%
+    \textbf{Projet de test} (\texttt{test\_project})\\
+    4~mots × 16~lignes : 32×16 (MODE~4), 16×16 (MODE~8) ;
+    couleur $(3x + 5y) \bmod n$, point effacé si $(x + 2y) \bmod 5 = 0$};
+  \node[step, anchor=north west] (exp) at ([yshift=-4mm]proj.south west) {%
+    \textbf{\texttt{run\_export(\dots, "ql-linear")}}\\
+    → \texttt{<tag>.qls} (256~octets : masque, données par mot)};
+  \node[step, anchor=north west] (gen) at ([yshift=-4mm]exp.south west) {%
+    \textbf{\texttt{ql\_example(\&QlExample)}} → \texttt{verif-<tag>.s}\\
+    \texttt{mc\_stat} \$00/\$08 ; fond \$5A3C (MODE~4) ou \$A8D2 (MODE~8,
+    sans clignotement) ; positions (20, 3), (101, 37), (230, 60)};
+  \node[step, anchor=north west] (vasm) at ([yshift=-4mm]gen.south west) {%
+    \textbf{\texttt{vasmm68k\_mot -quiet -m68008 -Fbin}}\\
+    → \texttt{mdv1-<tag>/verif\_bin} (code relogeable)};
+
+  % Colonne 2 : exécution
+  \node[emu=6.1cm, anchor=north west] (sq) at (5.9,0) {%
+    \textbf{sQLux} lancé par \texttt{capture::on\_display}\\
+    \texttt{-{}-romdir <sqlux>/roms -{}-sysrom Minerva\_1.98a1.bin}\\
+    \texttt{-w 1x -{}-fixaspect 0 -{}-filter 0} (fenêtre 512×256, 1:1)\\
+    \texttt{-{}-skip\_boot 1 -{}-sound 0 -{}-fast\_startup 1}\\
+    \texttt{-{}-device MDV1,<dir>/mdv1-<tag>/,qdos-like}};
+  \node[emu=6.1cm, anchor=north west] (boot) at ([yshift=-4mm]sq.south west) {%
+    \textbf{Commande de démarrage} (\texttt{-{}-boot\_cmd}, périphérique
+    \texttt{BOOT} émulé, lu par le BASIC)\\
+    \texttt{MODE 4:a=RESPR(1280):LBYTES mdv1\_verif\_bin,a:CALL a}\\
+    (\texttt{MODE 8} pour \texttt{sw-mode8})};
+  \node[emu=6.1cm, anchor=north west] (prog) at ([yshift=-4mm]boot.south west) {%
+    \textbf{Programme 68008} : \texttt{trap \#0} (superviseur),
+    \texttt{ori.w \#\$0700,sr}, \texttt{MC\_STAT} (\$18063), fond sur 32~Ko,
+    trois appels \texttt{ql\_scr\_addr} + \texttt{ql\_draw\_masked},
+    boucle sans fin};
+  \node[emu=6.1cm, anchor=north west] (cap) at ([yshift=-4mm]prog.south west) {%
+    \textbf{Capture} après 6~s : \texttt{capture\_window("sqlux")}
+    → \texttt{capture-sqlux-<tag>.png} (512×256 exigé), puis
+    \texttt{close\_windows}};
+
+  % Colonne 3 : modèle
+  \node[model, anchor=north west] (mem) at (12.6,-1.9) {%
+    \textbf{Mémoire d'écran} : 32\,768~octets remplis du fond
+    (octet pair = poids fort)};
+  \node[model, anchor=north west] (draw) at ([yshift=-4mm]mem.south west) {%
+    aux trois positions, octet par octet :
+    \texttt{(écran AND masque) OR données}, lus dans le \texttt{.qls}
+    (ni routine ni \texttt{ql\_scr\_addr})};
+  \node[model, anchor=north west] (dec) at ([yshift=-4mm]draw.south west) {%
+    \texttt{decode\_screen} → codes QL ;
+    couleur attendue = \texttt{PALETTE[code]} (composantes pures)};
+
+  % Verdict
+  \node[verdict, anchor=north] (cmp) at ([yshift=-6mm]cap.south) {%
+    \textbf{Comparaison exacte}, point par point sur tout l'écran
+    (512×256 ou 256×256 ; un point du MODE~8 couvre 2~colonnes)\\
+    résultat du 26~novembre 2026 : \textbf{0~point différent} en MODE~4 et
+    en MODE~8 (\texttt{target/verify/ql/rapport.txt})};
+
+  % Flèches
+  \draw[arr] (proj) -- (exp);
+  \draw[arr] (exp) -- (gen);
+  \draw[arr] (gen) -- (vasm);
+  \draw[arr] (vasm.east) -- ++(0.55,0) |- (sq.west);
+  \draw[arr] (sq) -- (boot);
+  \draw[arr] (boot) -- (prog);
+  \draw[arr] (prog) -- (cap);
+  \draw[arr] (exp.east) -- ++(0.25,0) |- node[lbl, above, pos=0.75]{\texttt{<tag>.qls} (première frame)} (11.6,0.3) -| (mem.north);
+  \draw[arr] (mem) -- (draw);
+  \draw[arr] (draw) -- (dec);
+  \draw[arr] (cap.south) -- (cap.south |- cmp.north);
+  \draw[arr] (dec.south) |- (cmp.east);
+\end{tikzpicture}

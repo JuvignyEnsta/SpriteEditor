@@ -1,0 +1,128 @@
+% Sinclair QL : codage d'un mot de 16 bits de l'écran en MODE 4 (8 points,
+% octet pair = vert, octet impair = rouge) et en MODE 8 (4 points, paires
+% (vert, clignotement) et (rouge, bleu)), avec les 4 octets (mot de masque,
+% mot de données) du format ql-linear
+% (crates/sprite-hardware/src/profiles/ql.rs,
+%  crates/sprite-formats/src/native/ql.rs, référence [ql-screen]).
+%
+% Valeurs RÉELLES : vecteurs du test native::ql::tests::reference_vectors :
+%   MODE 4 : index 0, 1, 2, 3, 3, 2, 1, transparent (noir, rouge, vert,
+%            blanc, blanc, vert, rouge, -)      -> 01 01 3C 5A
+%   MODE 8 : cyan (5), magenta (3), transparent, jaune (6) -> 0C 0C 82 72
+% Couleurs d'affichage : palette du profil (composantes pures, sQLux).
+\begin{tikzpicture}[font=\footnotesize\sffamily,x=1cm,y=1cm]
+  \definecolor{qlnoir}{RGB}{0,0,0}
+  \definecolor{qlrouge}{RGB}{255,0,0}
+  \definecolor{qlvert}{RGB}{0,255,0}
+  \definecolor{qlblanc}{RGB}{255,255,255}
+  \definecolor{qlcyan}{RGB}{0,255,255}
+  \definecolor{qlmagenta}{RGB}{255,0,255}
+  \definecolor{qljaune}{RGB}{255,255,0}
+  \colorlet{transp}{gray!12}
+  % Point : #1 x, #2 y, #3 largeur, #4 couleur, #5 texte, #6 couleur du texte.
+  \newcommand{\qlpoint}[6]{%
+    \fill[#4] (#1,#2) rectangle ++(#3,0.8);
+    \draw[gray] (#1,#2) rectangle ++(#3,0.8);
+    \node[text=#6,font=\scriptsize\sffamily,align=center] at (#1+#3/2,#2+0.4) {#5};
+  }
+  % Point transparent (damier) : #1 x, #2 y, #3 largeur.
+  \newcommand{\qltransp}[3]{%
+    \fill[transp] (#1,#2) rectangle ++(#3,0.8);
+    \fill[gray!40] (#1,#2) rectangle ++(#3/2,0.4);
+    \fill[gray!40] (#1+#3/2,#2+0.4) rectangle ++(#3/2,0.4);
+    \draw[gray] (#1,#2) rectangle ++(#3,0.8);
+  }
+  % Rangée de 8 bits : #1 y, #2 libellé, #3 liste bit/couleur (couleur de
+  % remplissage si le bit vaut 1), #4 valeur hexadécimale.
+  \newcommand{\qlrangee}[4]{%
+    \node[anchor=east,align=right] at (-0.15,#1+0.25) {#2};
+    \foreach \b/\coul [count=\i from 0] in {#3} {
+      \ifnum\b=1 \fill[\coul] (0.9*\i,#1) rectangle ++(0.9,0.5); \fi
+      \draw[gray] (0.9*\i,#1) rectangle ++(0.9,0.5);
+      \node[font=\scriptsize\ttfamily] at (0.9*\i+0.45,#1+0.25) {\b};
+    }
+    \node[anchor=west,font=\ttfamily] at (7.35,#1+0.25) {#4};
+  }
+  % En-tête des bits : #1 y, #2 libellés.
+  \newcommand{\qlentete}[2]{%
+    \foreach \t [count=\i from 0] in {#2} {
+      \node[font=\tiny\sffamily,text=gray!70!black] at (0.9*\i+0.45,#1) {\t};
+    }
+  }
+  % Mot ql-linear : #1 x, #2 y, #3 #4 masque, #5 #6 données.
+  \newcommand{\qlmot}[6]{%
+    \node[draw,fill=blue!10,minimum width=0.75cm,minimum height=0.5cm,
+          font=\scriptsize\ttfamily] at (#1,#2) {#3};
+    \node[draw,fill=blue!10,minimum width=0.75cm,minimum height=0.5cm,
+          font=\scriptsize\ttfamily] at (#1+0.75,#2) {#4};
+    \node[draw,fill=orange!15,minimum width=0.75cm,minimum height=0.5cm,
+          font=\scriptsize\ttfamily] at (#1+1.85,#2) {#5};
+    \node[draw,fill=orange!15,minimum width=0.75cm,minimum height=0.5cm,
+          font=\scriptsize\ttfamily] at (#1+2.6,#2) {#6};
+    \node[font=\tiny\sffamily] at (#1+0.375,#2-0.45) {mot de masque};
+    \node[font=\tiny\sffamily] at (#1+2.225,#2-0.45) {mot de données};
+  }
+
+  % --- MODE 4 ---------------------------------------------------------------------
+  \node[anchor=west,font=\small\sffamily\bfseries] at (-3.4,11.3)
+    {MODE 4 (512×256, 4 couleurs) : un mot = 8 points};
+  \qlpoint{0}{10.0}{0.9}{qlnoir}{0}{white}
+  \qlpoint{0.9}{10.0}{0.9}{qlrouge}{1}{white}
+  \qlpoint{1.8}{10.0}{0.9}{qlvert}{2}{black}
+  \qlpoint{2.7}{10.0}{0.9}{qlblanc}{3}{black}
+  \qlpoint{3.6}{10.0}{0.9}{qlblanc}{3}{black}
+  \qlpoint{4.5}{10.0}{0.9}{qlvert}{2}{black}
+  \qlpoint{5.4}{10.0}{0.9}{qlrouge}{1}{white}
+  \qltransp{6.3}{10.0}{0.9}
+  \node[anchor=east,align=right] at (-0.15,10.4) {points (index)};
+  \qlentete{9.72}{bit 7,6,5,4,3,2,1,bit 0}
+  \qlrangee{9.0}{octet pair (adresse paire) :\\vert}%
+    {0/qlvert,0/qlvert,1/qlvert,1/qlvert,1/qlvert,1/qlvert,0/qlvert,0/qlvert}{\$3C}
+  \qlrangee{8.3}{octet impair : rouge}%
+    {0/qlrouge,1/qlrouge,0/qlrouge,1/qlrouge,1/qlrouge,0/qlrouge,1/qlrouge,0/qlrouge}{\$5A}
+  \qlrangee{7.6}{masque (2 octets)}%
+    {0/blue!25,0/blue!25,0/blue!25,0/blue!25,0/blue!25,0/blue!25,0/blue!25,1/blue!25}{\$01}
+  \node[anchor=north west,align=left,font=\scriptsize\sffamily] at (8.6,10.85)
+    {Point $i$ (0 = gauche) = bit $7-i$ des deux octets.\\
+     (vert, rouge) : \texttt{00} noir, \texttt{01} rouge,\\
+     \texttt{10} vert, \texttt{11} blanc.\\
+     Masque : bit à 1 = l'écran est conservé ;\\
+     données d'un point transparent = 0.};
+  \node[anchor=west] at (8.6,8.25) {\id{ql-linear} :};
+  \qlmot{10.75}{8.25}{01}{01}{3C}{5A}
+
+  % --- MODE 8 ---------------------------------------------------------------------
+  \node[anchor=west,font=\small\sffamily\bfseries] at (-3.4,6.35)
+    {MODE 8 (256×256, 8 couleurs) : un mot = 4 points, 2 bits par point et par octet};
+  \qlpoint{0}{5.05}{1.8}{qlcyan}{cyan (5)}{black}
+  \qlpoint{1.8}{5.05}{1.8}{qlmagenta}{magenta (3)}{black}
+  \qltransp{3.6}{5.05}{1.8}
+  \qlpoint{5.4}{5.05}{1.8}{qljaune}{jaune (6)}{black}
+  \node[anchor=east,align=right] at (-0.15,5.45) {points (couleur)};
+  \qlentete{4.77}{G,F,G,F,G,F,G,F}
+  \qlrangee{4.05}{octet pair : (vert G,\\clignotement F)}%
+    {1/qlvert,0/orange!40,0/qlvert,0/orange!40,0/qlvert,0/orange!40,1/qlvert,0/orange!40}{\$82}
+  \qlentete{3.77}{R,B,R,B,R,B,R,B}
+  \qlrangee{3.05}{octet impair :\\(rouge R, bleu B)}%
+    {0/qlrouge,1/blue!45,1/qlrouge,1/blue!45,0/qlrouge,0/blue!45,1/qlrouge,0/blue!45}{\$72}
+  \qlrangee{2.35}{masque (2 octets)}%
+    {0/blue!25,0/blue!25,0/blue!25,0/blue!25,1/blue!25,1/blue!25,0/blue!25,0/blue!25}{\$0C}
+  \node[anchor=north west,align=left,font=\scriptsize\sffamily] at (8.6,5.9)
+    {Point $k$ (0 = gauche) = paire de bits\\
+     $(7-2k,\ 6-2k)$ de chaque octet.\\
+     Couleur = G×4 + R×2 + B : noir, bleu, rouge,\\
+     magenta, vert, cyan, jaune, blanc (0 à 7).\\
+     F (clignotement) : toujours écrit à 0.\\
+     Un point du MODE 8 a la largeur de deux\\
+     points du MODE 4.};
+  \node[anchor=west] at (8.6,3.0) {\id{ql-linear} :};
+  \qlmot{10.75}{3.0}{0C}{0C}{82}{72}
+
+  % --- Écran ----------------------------------------------------------------------
+  \node[anchor=north west,align=left,font=\scriptsize\sffamily,text width=17.4cm,inner sep=0pt]
+    at (-3.4,1.55)
+    {Écran : 32 Ko en \texttt{\$20000}, 256 lignes de 128 octets (64 mots) dans les deux modes ;
+     mot du point $(x, y)$ en \texttt{\$20000} + 128$y$ + 2$\lfloor x/8 \rfloor$ (MODE 4) ou
+     + 2$\lfloor x/4 \rfloor$ (MODE 8). Affichage d'un sprite, mot par mot :
+     écran = (écran AND masque) OR données.};
+\end{tikzpicture}

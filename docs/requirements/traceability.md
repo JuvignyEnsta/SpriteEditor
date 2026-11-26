@@ -45,6 +45,7 @@ Mise à jour : 2026-11-26 (jalon 5, en cours).
 | M21 | Archimedes | `archimedes/sw-mode9`, `sw-mode12`, `sw-mode13` ; mode 15 et format Sprite RISC OS prévus | `profiles::archimedes::tests::mode13_default_palette`, `native::archimedes::tests::reference_vectors`, `export::tests::archimedes_examples_assemble` | validé matériellement (émulateur MAME 0.264, aa310, RISC OS 3.10) | pixel de gauche dans les bits faibles |
 | M22 | PC MCGA / VGA | `pc-vga/sw-mode13h` (256 couleurs parmi 262 144, masque) ; VGA 12h et mode X prévus | `profiles::vga::tests::palette`, `native::vga::tests::reference_vectors`, `export::tests::vga_example_assembles` | validé matériellement (émulateur DOSBox 0.74-3) | 262 144 couleurs |
 | M23 | PC moderne 65 536 / 16 millions de couleurs, sans limite | `pc-modern/rgba32, rgb24, rgb565, indexed8` | `validate::tests::direct_mode_rules`, `native::pc::tests::reference_vectors`, `tests/workflow.rs::pc_modern_workflow_with_alpha` | testé | |
+| M24 | Sinclair QL (ajout de l'utilisateur, 2026-11-26, hors cahier) | `sinclair-ql/sw-mode4`, `sw-mode8` (palettes fixes) ; `ql-linear`, `ql-asm` (`ql_draw_masked`, ADR-041) | `profiles::ql::tests::modes_and_palette`, `native::ql::tests::reference_vectors`, `export::tests::ql_roundtrip_and_example_assembles`, `sprite-verify::ql::tests::test_projects_are_compliant` | validé par émulateur (sQLux, ROM Minerva 1.98, 2026-11-26) | second écran et clignotement prévus ; position au mot près |
 
 ## Fonctionnalités de l'éditeur
 

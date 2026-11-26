@@ -88,7 +88,10 @@ section~\ref{sec:sprite-verify}) :
   \item \code{dai-linear}, \code{dai-asm} (jalon~5) : MAME 0.264
     \cite{dai-mame} (\code{dai}), modes graphiques de 88, 176, 352 et
     528~points en 4 et 16~couleurs (le 528~points le 26~novembre 2026,
-    section~\ref{sec:exp-dai}).
+    section~\ref{sec:exp-dai}) ;
+  \item \code{ql-linear}, \code{ql-asm} (26~novembre 2026, Sinclair QL
+    ajouté hors cahier) : sQLux v1.1.2 \cite{ql-sqlux} (ROM Minerva~1.98),
+    MODE~4 et MODE~8 (sections~\ref{sec:exp-ql} et~\ref{sec:asm-ql}).
 \end{itemize}
 
 Aucun n'est \code{HardwareVerified}. Un même format peut être vérifié en
@@ -125,7 +128,11 @@ les quatre modes ont été exécutés (cible \code{msx2-sw}), et non le MSX2+
 ni le turbo~R, dont les modes bitmap ne sont pas ouverts. De même,
 \code{DaiLinear} et \code{DaiAsm} (jalon~5, ADR-035) n'acceptent que la
 machine \code{dai} et les huit identifiants connus de
-\code{profiles::dai::layout}, tous exécutés par la cible \code{dai}.
+\code{profiles::dai::layout}, tous exécutés par la cible \code{dai} ;
+\code{QlLinear} et \code{QlAsm} (ADR-041), la machine
+\code{sinclair-ql} et les deux identifiants reconnus par
+\code{profiles::ql::pixels\_per\_word}, tous deux exécutés par la cible
+\code{ql}.
 \code{SamLinear} et \code{SamAsm} la surchargent aussi, par la fonction
 privée \code{sam\_mode\_status(mode)}, qui renvoie \code{EmulatorVerified}
 pour les quatre modes depuis la vérification des MODE~1 à~3 : la surcharge
@@ -254,6 +261,8 @@ compatible (section~\ref{sec:codegen}).
   \code{ep-asm} & idem & \code{ep\_draw.asm} (routines Z80, plus \code{ep\_draw\_attr} en ATTRIBUTE), fichiers d'\code{ep-linear}, \code{exemple.asm} (→ \code{exemple.com}, application EXOS de type~5) si la première frame tient dans la page~0 ; \code{EmulatorVerified} (section~\ref{sec:asm-enterprise}) \\
   \code{dai-linear} & \code{dai/sw-528-16}, \code{sw-528-4}, \code{sw-352-16}, \code{sw-352-4}, \code{sw-176-16}, \code{sw-176-4}, \code{sw-88-16}, \code{sw-88-4} (jalon~5) & \code{base\_<sprite>.dai} par sprite (toutes les frames, 3~octets par champ : masque, haut, bas) ; en 4~couleurs seulement, \code{base.pal} (4~octets : numéros de couleur des registres 0 à~3, premier sprite) ; \code{EmulatorVerified} (section~\ref{sec:exp-dai}) \\
   \code{dai-asm} & idem & \code{dai\_draw.asm} (routines Intel 8080, propres au mode), fichiers de \code{dai-linear}, \code{exemple.asm} (→ \code{exemple.bin}, binaire brut pour \hex{\&1000}) si la première frame tient dans la banque~A ; \code{EmulatorVerified} (section~\ref{sec:asm-dai}) \\
+  \code{ql-linear} & \code{sinclair-ql/sw-mode4}, \code{sw-mode8} (hors cahier) & \code{base\_<sprite>.qls} par sprite (toutes les frames ; par mot de 16~bits, un mot de masque puis un mot de données, gros-boutistes) ; pas de \code{.pal} (palettes fixes) ; \code{EmulatorVerified} (section~\ref{sec:exp-ql}) \\
+  \code{ql-asm} & idem & \code{ql\_draw.s} (routines 68008), fichiers de \code{ql-linear}, \code{exemple.s} (→ \code{exemple\_bin}, code relogeable chargé par le BASIC) ; \code{EmulatorVerified} (section~\ref{sec:asm-ql}) \\
   \code{cpcplus-asic} & \code{cpc-plus/hw-sprite-x1}, \code{x2}, \code{x4} & \code{base.asp} (256 octets par frame), \code{base.pal} (30 octets : couleurs 1 à 15 du premier sprite) ; \code{EmulatorVerified} \\
   \code{cpcplus-cpr} & \code{cpc-plus/hw-sprite-x1}, \code{x2}, \code{x4} & \code{base.asp} (première frame), \code{base.pal}, \code{exemple.asm} (→ \code{exemple.cpr}) ; \code{EmulatorVerified} (jalon~3) \\
   \code{amiga-sprite} & \code{amiga-ocs/hw-sprite}, \code{hw-sprite-attached} & \code{base.spr} (une structure DMA par frame, ou une paire pair + impair en mode attaché) ; \code{EmulatorVerified} \\
@@ -1331,7 +1340,11 @@ programmes d'exemple ont chacun leur structure de paramètres dans
 \code{SamModeExample}, \code{CpcPlusSwExample}, \code{Msx2BmpExample},
 \code{EpExample}, \code{DaiExample}, section~\ref{sec:asm}) ;
 les types du profil et du
-validateur sont regroupés figure~\ref{fig:jalon5-classes}.
+validateur sont regroupés figure~\ref{fig:jalon5-classes}. S'y ajoutent,
+pour le Sinclair QL ajouté hors cahier le 26~novembre 2026 (ADR-041),
+\code{ql-linear} et \code{ql-asm}, le module \fichier{native/ql.rs} et la
+structure \code{QlExample} (sections~\ref{sec:exp-ql}
+et~\ref{sec:asm-ql}).
 
 Le sens du masque n'est pas le même partout : il suit l'opération
 d'affichage la moins coûteuse sur chaque processeur. Le
@@ -1364,6 +1377,7 @@ opaque d'index~0 et un pixel transparent ne diffèrent que par le masque.
     \code{ep-linear} & 8, 4, 2 ou 1 pixel(s) (octet de RAM vidéo) & octet de masque avant chaque octet, bits à 1 = transparent & (écran AND masque) OR donnée, accès direct par la page du Z80 \\
     \code{dai-linear} 4~couleurs & 8 points (champ de 2~octets) & octet de masque avant les deux octets du champ, bit à 1 = point transparent & (haut AND masque) OR donnée, puis de même pour l'octet bas \\
     \code{dai-linear} 16~couleurs & 8 points (champ) & \hex{\$00} (champ opaque) ou \hex{\$FF} (champ transparent, données nulles) & champ écrit ou laissé intact par la même opération \\
+    \code{ql-linear} (hors cahier) & 8 (MODE~4) ou 4 (MODE~8) points (mot) & mot de masque avant chaque mot, bits à 1 = transparent (paire entière en MODE~8) & (écran AND masque) OR données, mot par mot \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -2690,6 +2704,156 @@ programme (au plus 11500 octets).}}) et les données restent exportées.
 Statut : \code{EmulatorVerified} pour les deux exporteurs (cible
 \code{dai}, section~\ref{sec:verif-dai}).
 
+\subsection{Sinclair QL : format \code{ql-linear} (hors cahier)}
+\label{sec:exp-ql}
+
+Référence \code{[ql-screen]} \cite{ql-techguide,ql-sqlux} ; ADR-041.
+Module \fichier{native/ql.rs}, exporteurs \code{ql-linear} et
+\code{ql-asm}, dont le \code{supports} est \code{machine ==
+"sinclair-ql" \&\& profiles::ql::pixels\_per\_word(mode).is\_some()} : les
+deux modes de la section~\ref{sec:mat-ql}, et rien d'autre. L'unité du
+format est le \textbf{mot} de 16~bits de l'écran, sur le modèle des
+bitplans entrelacés de l'Atari (mot de masque puis mot de données) : le
+68008 lit et écrit l'écran mot par mot, et les deux octets d'un mot ne se
+comprennent qu'ensemble (vert dans l'un, rouge dans l'autre). Le
+tableau~\ref{tab:ql-word} donne la place de chaque point.
+
+\begin{table}[htbp]
+  \centering
+  \caption[Mot d'écran du Sinclair QL]{Mot d'écran du Sinclair QL
+    (\fichier{native/ql.rs}, fonction privée \code{point\_bits}) : octet
+    pair (adresse paire, bits 15--8 du mot lu par \code{move.w}) puis
+    octet impair ; indice = numéro du point dans le mot (0 = gauche).
+    $G$ vert, $R$ rouge, $B$ bleu, $F$ clignotement (écrit à~0).}
+  \label{tab:ql-word}
+  \footnotesize
+  \setlength{\tabcolsep}{2.6pt}
+  \begin{tabular}{@{}l*{16}{c}@{}}
+    \toprule
+    & \multicolumn{8}{c}{octet pair (bits 7 \dots{} 0)} & \multicolumn{8}{c}{octet impair (bits 7 \dots{} 0)} \\
+    \cmidrule(lr){2-9}\cmidrule(l){10-17}
+    MODE~4 & $G_0$ & $G_1$ & $G_2$ & $G_3$ & $G_4$ & $G_5$ & $G_6$ & $G_7$ & $R_0$ & $R_1$ & $R_2$ & $R_3$ & $R_4$ & $R_5$ & $R_6$ & $R_7$ \\
+    MODE~8 & $G_0$ & $F_0$ & $G_1$ & $F_1$ & $G_2$ & $F_2$ & $G_3$ & $F_3$ & $R_0$ & $B_0$ & $R_1$ & $B_1$ & $R_2$ & $B_2$ & $R_3$ & $B_3$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{itemize}
+  \item \textbf{frame} (\code{encode\_frame(frame: \&Frame, mode8: bool,
+    codes: \&[HwColor], t: Transparency) -> Result<Vec<u8>,
+    FormatError>}) : lignes de haut en bas ; pour chaque mot de la ligne,
+    de gauche à droite, un \textbf{mot de masque} puis un \textbf{mot de
+    données}, chacun écrit comme en mémoire (octet pair puis octet impair,
+    soit gros-boutiste) ; taille $4 \times (w / p) \times h$ octets, $p$ =
+    8 (MODE~4) ou 4 (MODE~8). Affichage : \code{écran = (écran AND masque)
+    OR données}, mot par mot ;
+  \item \textbf{masque} : bits à~1 = écran conservé. Un point transparent
+    met à~1 \emph{tous} ses bits dans les deux octets (un bit par octet en
+    MODE~4, la paire entière en MODE~8) et ses bits de données valent~0 ;
+  \item \textbf{couleur} : la valeur du point est un index de palette,
+    traduit en code QL par \code{codes} (les \code{ColorContext::codes} du
+    sprite) ; vert = bit~2 du code, rouge = bit~1, bleu = bit~0. En
+    MODE~4, seuls les codes 0, 2, 4 et~7 sont admis (le blanc a ses deux
+    bits) ; en MODE~8, le bit de clignotement d'un point opaque est
+    toujours~0 ;
+  \item refus : largeur non multiple de $p$ (\code{Unsupported},
+    \enquote{\texttt{largeur $w$ non multiple de $p$}}) ; index sans
+    entrée dans \code{codes} (\enquote{\texttt{point ($x$, $y$) : index
+    $v$ sans couleur}}) ; code supérieur à~7, ou hors de
+    \{0, 2, 4, 7\} en MODE~4 (\enquote{\texttt{point ($x$, $y$) : couleur
+    $c$ hors du mode}}), ces deux derniers \code{NotCompliant}. Le
+    validateur arrête ces cas avant l'encodeur (taille \code{Aligned},
+    \code{palette.fixed}) ;
+  \item le décodeur inverse \code{decode\_frame(bytes: \&[u8], width: u32,
+    height: u32, mode8: bool) -> Result<Vec<Option<u32>{}>, FormatError>}
+    renvoie, point par point, \code{None} si le point est transparent (bit
+    de masque à~1 en MODE~4 ; paire de masque \texttt{11} dans l'octet
+    pair en MODE~8), sinon le code QL $G \times 4 + R \times 2 + B$ ; en
+    MODE~4, il reconstruit le blanc par \code{g <{}< 2 | r <{}< 1 | (g \&
+    r)}, la formule de sQLux. Il lit le masque dans l'octet pair seulement
+    (l'encodeur écrit le même dans les deux octets). \code{Corrupt}
+    (\enquote{\texttt{$N$ octets au lieu de $M$}}) pour une largeur non
+    multiple de $p$ ou une longueur incohérente ;
+  \item \code{decode\_screen(screen: \&[u8], mode8: bool) -> Vec<u32>}
+    décode un écran de 32~Ko (128~octets par ligne) en codes QL, en
+    ignorant le clignotement ; chaque mot est traité comme une frame d'un
+    mot à masque nul. \crate{sprite-verify} l'utilise pour son modèle de
+    l'écran (section~\ref{sec:verif-ql}).
+\end{itemize}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Vecteurs du Sinclair QL (\code{reference\_vectors},
+    \fichier{native/ql.rs}).}
+  \label{tab:vec-ql}
+  \begin{tabularx}{\linewidth}{@{}Xl@{}}
+    \toprule
+    Entrée & Sortie attendue \\
+    \midrule
+    MODE~4, 8×1, palette (noir, rouge, vert, blanc) : index 0, 1, 2, 3, 3, 2, 1, transparent & \hex{01 01 3C 5A} ; relu par \code{decode\_frame} : codes 0, 2, 4, 7, 7, 4, 2, \code{None} \\
+    MODE~8, 4×1, palette par défaut : cyan (5), magenta (3), transparent, jaune (6) & \hex{0C 0C 82 72} ; relu à l'identique \\
+    MODE~4, largeur~4 & \code{Err} (largeur) \\
+    MODE~4, palette (0, 1, 4, 7), points d'index~1 (bleu) & \code{Err} (couleur hors du mode) \\
+    \code{decode\_screen} du mot \hex{3C 5A} en MODE~4 & 0, 2, 4, 7, 7, 4, 2, 0 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Lecture bit à bit.} En MODE~4, les index 0, 1, 2, 3, 3, 2,~1
+deviennent les codes 0 (noir), 2 (rouge), 4 (vert), 7 (blanc), 7, 4,~2 ;
+le point~7 est transparent. Les bits verts (bit~2 du code) des points 0
+à~7 sont 0, 0, 1, 1, 1, 1, 0, et~0 pour le point transparent :
+\texttt{0011 1100} = \hex{3C}, octet pair du mot de données. Les bits
+rouges (bit~1) sont 0, 1, 0, 1, 1, 0, 1, 0 : \texttt{0101 1010} =
+\hex{5A}, octet impair. Seul le point~7, bit~0, est transparent : le mot de
+masque vaut \texttt{0000 0001} dans chaque octet, \hex{01 01}. En MODE~8,
+cyan = (G, R, B) = (1, 0, 1), magenta = (0, 1, 1), jaune = (1, 1, 0).
+L'octet pair porte les paires (vert, clignotement) des points 0 à~3 :
+\texttt{10 00 00 10} = \hex{82} (le point~2, transparent, vaut
+\texttt{00}) ; l'octet impair les paires (rouge, bleu) : \texttt{01 11 00
+10} = \hex{72}. Le point~2 occupe les bits 3--2 : masque \texttt{0000
+1100} = \hex{0C} dans chaque octet. Le décodage de l'écran \hex{3C 5A}
+retrouve les huit couleurs, le point~7 (vert~0, rouge~0) étant noir.
+
+Le test \code{ql\_roundtrip\_and\_example\_assembles} (\fichier{export.rs})
+complète ces vecteurs dans les deux modes : un motif $(x + 2y) \bmod n$
+($n$ = taille de la palette), effacé là où $(x + y) \bmod 4 = 0$, est
+exporté par \code{ql-asm} ; la première frame du \code{.qls} est relue
+par \code{decode\_frame} et comparée point à point au dessin (code de la
+palette ou \code{None}) ; \fichier{ql\_draw.s} et \fichier{exemple.s} sont
+présents ; le programme est assemblé (section~\ref{sec:asm-ql}).
+
+\paragraph{Fichiers produits.} La fonction privée \code{ql\_data(ctx)},
+commune aux deux exporteurs, renvoie une structure privée \code{QlData}
+(sortie, premier sprite : nom, largeur en mots, hauteur ; \code{mode8}).
+Elle écrit pour chaque sprite \code{base\_<sprite>.qls} (toutes les frames
+à la suite, \code{records} renseigné). Il n'y a pas de fichier de palette :
+les couleurs du QL sont fixes. Le manifeste commence par la géométrie de
+l'écran, donne une ligne par sprite et l'index des frames. Extrait réel
+(projet neuf \code{essai} en \code{sw-mode4}, \code{sprite-cli export
+-{}-format ql-asm}, 26~novembre 2026) :
+
+\begin{lstlisting}[language={},caption={[Contenu du manifeste \code{ql-asm}]Section
+  \enquote{Contenu} du manifeste d'un export \code{ql-asm} en
+  \code{sw-mode4} (sortie réelle de \code{sprite-cli}).},label={lst:manifest-ql}]
+Écran : 32 Ko en $20000, 128 octets par ligne ; adresse du mot = $20000 + 128 × y + 2 × (x / 8) ; MC_STAT ($18063) = $00 (MODE 4).
+essai_sprite1.qls : 16×16 points, 2 mot(s) par ligne, (masque, données) par mot, 128 octets par frame
+  frame #0   sprite1/défaut/0                 décalage      0 (0x0000), 128 octets
+ql_draw.s : routines ql_draw_masked et ql_scr_addr.
+exemple.s → exemple_bin (code relogeable) : première frame en ligne 100, mot 20 ; fond noir ; depuis le BASIC : MODE 4 : a=RESPR(1152) : LBYTES mdv1_exemple_bin,a : CALL a.
+\end{lstlisting}
+
+\noindent En MODE~8, la première ligne devient \enquote{\texttt{\dots{}
+2 × (x / 4) ; MC\_STAT (\$18063) = \$08 (MODE 8).}}, le sprite fait
+4~mots par ligne et 256~octets par frame, et la commande est
+\enquote{\texttt{MODE 8 : a=RESPR(1280) \dots}}. Pour un projet neuf
+(sprite 16×16, opaque, index~0 = noir), le \code{.qls} ne contient que des
+octets nuls (masque nul, données nulles) ; \code{ql-asm} ajoute en tête
+\fichier{ql\_draw.s} (1\,457~octets, le texte de \code{QL\_DRAW\_MASKED})
+et en fin \fichier{exemple.s} (2\,324~octets dans les deux modes).
+Statut : \code{EmulatorVerified} pour les deux exporteurs (cible
+\code{ql}, section~\ref{sec:verif-ql}).
+
 \subsection{PC moderne : données brutes}
 \label{sec:pc-format}
 
@@ -2936,7 +3100,7 @@ en tête des exporteurs de son mode est converti en code sans autre travail.
 
 Le module \fichier{crates/sprite-formats/src/asm.rs} contient les routines
 d'affichage (constantes de source sjasmplus pour le Z80, vasm pour le 68000,
-le 6502, le x86 et l'ARM ; fonctions génératrices pour le 6809, pour la
+le 68008 du Sinclair QL, le 6502, le x86 et l'ARM ; fonctions génératrices pour le 6809, pour la
 variante Falcon de la routine ST et pour l'Intel 8080 du DAI, sjasmplus
 \code{-{}-i8080}) et les générateurs de programmes d'exemple
 complets. Depuis le jalon~3 (ADR-021), chaque exporteur \enquote{assembleur}
@@ -2948,7 +3112,8 @@ Falcon, binaire RISC~OS pour \hex{\&8000}, cartouche MSX2+ \code{.rom},
 exécutable AmigaDOS, \code{.sbt} des MODE~1 à~3 du SAM, cartouche
 \code{.cpr} des modes logiciels du CPC Plus, cartouche MSX2 \code{.rom} des
 modes bitmap, application EXOS \code{.com} de l'Enterprise, binaire brut
-DAI pour \hex{\&1000}), et
+DAI pour \hex{\&1000} et, hors cahier, binaire relogeable du Sinclair QL
+chargé par le BASIC), et
 \crate{sprite-verify} exécute \emph{le même générateur} : ce que
 l'utilisateur reçoit est exactement ce qui a été vérifié.
 
@@ -3015,6 +3180,10 @@ l'utilisateur reçoit est exactement ce qui a été vérifié.
     \code{dai\_list\_bytes(line\_fields: u32, lines: u32, repeat: u8) -> u32} & octets de la liste d'affichage du programme d'exemple, lignes de service comprises (au plus \hex{\&8000} pour rester au-dessus de \hex{\&4000}) & \code{dai-asm}, test \\
     \code{dai\_example\_bin(e: \&DaiExample<'\_>) -> String} & binaire brut chargé et lancé en \hex{\&1000} (\code{OUTPUT}) & \code{dai-asm} \\
     \code{DAI\_BIN\_FRAME\_MAX: usize} & 11\,500 (octets de frame, masque compris) & \code{dai-asm} \\
+    \midrule
+    \multicolumn{3}{@{}l}{\emph{Hors cahier : Sinclair QL (26~novembre 2026, ADR-041)}} \\
+    \code{QL\_DRAW\_MASKED: \&str} & \code{ql\_draw\_masked}, \code{ql\_scr\_addr} (68008, \code{vasmm68k\_mot -m68008}) & \code{ql-asm} \\
+    \code{ql\_example(e: \&QlExample<'\_>) -> String} & binaire relogeable (\code{-Fbin}) chargé par \code{RESPR}/\code{LBYTES}/\code{CALL} & \code{ql-asm} \\
   \bottomrule
 \end{longtable}
 }
@@ -3067,7 +3236,11 @@ fichier \code{.dai}, \code{bin} : nom du binaire produit,
 registres), \code{fill: (u8, u8)} (champ de fond : octet haut, octet bas),
 \code{fields: u8} (largeur du sprite en champs), \code{height: u8},
 \code{positions: \&[(u16, u8)]} en (ligne, champ) ;
-\code{\#[derive(Debug, Clone)]}). Les champs \code{calibration}, \code{marks} et
+\code{\#[derive(Debug, Clone)]}) ; enfin, pour le Sinclair QL ajouté hors
+cahier, \code{QlExample} (\code{data}, \code{mc\_stat: u8}, \code{fill:
+u16}, \code{words: u16}, \code{height: u16}, \code{positions: \&[(u16,
+u16)]} en (ligne, colonne de mot) ; méthode \code{frame\_len(\&self) ->
+u32} ; section~\ref{sec:asm-ql}). Les champs \code{calibration}, \code{marks} et
 \code{mark\_index} ne servent qu'à \crate{sprite-verify} ; les exporteurs
 les laissent à \code{false} ou vides.
 
@@ -3098,8 +3271,9 @@ TOS ; liste Copper, DMA et interruptions d'AmigaDOS) ; ceux de
 \code{sam-asm}, la cartouche des modes logiciels du CPC Plus
 (\code{cpc-asm}), celle des modes bitmap du MSX2
 (\code{msx2-bitmap-asm}), l'application EXOS de l'Enterprise
-(\code{ep-asm}) et le binaire du DAI (\code{dai-asm}) bouclent ou
-s'arrêtent ; seuls les programmes SAM, MSX2+, Amiga, Enterprise, DAI et
+(\code{ep-asm}), le binaire du DAI (\code{dai-asm}) et celui du QL
+(\code{ql-asm}) bouclent ou
+s'arrêtent ; seuls les programmes SAM, MSX2+, Amiga, Enterprise, DAI, QL et
 ces deux cartouches masquent les interruptions. Ce sont des démonstrations, pas des
 routines à appeler depuis un programme existant.
 
@@ -4725,6 +4899,146 @@ la mémoire lue par le générateur graphique ; \code{dai-asm} ne produit pas
 11\,500$ reste sous \hex{0x4000}) ou que sa hauteur dépasse 255~lignes
 (champ \code{u8} de \code{DaiExample}), et l'explique dans le manifeste.
 
+\subsection{Sinclair QL : \code{ql\_draw\_masked} (68008) et programme relogeable (hors cahier)}
+\label{sec:asm-ql}
+
+Exporteur \code{ql-asm} (ADR-041). Le QL a un 68008, c'est-à-dire le jeu
+d'instructions du 68000 sur un bus de données de 8~bits ; les routines
+sont assemblées par vasm avec l'option \code{-m68008}
+(\code{vasmm68k\_mot}, syntaxe Motorola), qui refuse ce que le 68008 ne
+connaît pas. La constante \code{QL\_DRAW\_MASKED: \&str} contient les deux
+routines, que \code{ql-asm} écrit dans \fichier{ql\_draw.s}
+(listing~\ref{lst:ql-draw}, copie exacte du source) ; le
+tableau~\ref{tab:asm-ql} en résume le contrat.
+
+\begin{lstlisting}[language={},caption={[Routines \code{ql\_draw\_masked} et
+  \code{ql\_scr\_addr}]Constante \code{QL\_DRAW\_MASKED}
+  (\fichier{asm.rs}), contenu de \fichier{ql\_draw.s}.},label={lst:ql-draw}]
+; ---------------------------------------------------------------------------
+; ql_draw_masked : sprite masqué au format ql-linear, Sinclair QL (MODE 4 et 8).
+;   CPU 68008, assembleur vasm (vasmm68k_mot -m68008, syntaxe Motorola).
+;   Entrée : A0 = données (mot de masque, mot de données, ...)
+;            A1 = adresse du mot en haut à gauche (voir ql_scr_addr)
+;            D2.W = largeur en mots   D3.W = hauteur (lignes)
+;   Écran : (écran AND masque) OR données, mot par mot ; 128 octets par ligne.
+;   Registres préservés.
+; ---------------------------------------------------------------------------
+ql_draw_masked:
+        movem.l d0/d3-d4/a0-a2,-(sp)
+        subq.w  #1,d3
+.ligne: movea.l a1,a2
+        move.w  d2,d4
+        subq.w  #1,d4
+.mot:   move.w  (a1),d0
+        and.w   (a0)+,d0        ; masque : 1 = conserver l'écran
+        or.w    (a0)+,d0        ; données codées comme l'écran du mode
+        move.w  d0,(a1)+
+        dbf     d4,.mot
+        lea     128(a2),a1      ; ligne suivante
+        dbf     d3,.ligne
+        movem.l (sp)+,d0/d3-d4/a0-a2
+        rts
+
+; ql_scr_addr : D0.W = ligne 0-255, D1.W = colonne de mot 0-63
+;   -> A1 = $20000 + 128 D0 + 2 D1. Préserve D0, D1.
+ql_scr_addr:
+        movem.l d0-d1,-(sp)
+        and.l   #$FF,d0
+        lsl.l   #7,d0
+        and.l   #$3F,d1
+        add.l   d1,d1
+        add.l   d1,d0
+        lea     $20000,a1
+        adda.l  d0,a1
+        movem.l (sp)+,d0-d1
+        rts
+\end{lstlisting}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Contrat de \code{ql\_draw\_masked} et \code{ql\_scr\_addr}
+    (\code{QL\_DRAW\_MASKED}, \fichier{asm.rs}).}
+  \label{tab:asm-ql}
+  \small
+  \begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    Élément & Valeur \\
+    \midrule
+    CPU, assembleur & Motorola 68008 ; vasm 1.9a, \code{vasmm68k\_mot -m68008} (syntaxe Motorola, étiquettes locales \code{.ligne}, \code{.mot}) ; Sinclair QL, ZX8301 \\
+    \code{ql\_scr\_addr} & \code{D0.W} = ligne (0--255), \code{D1.W} = colonne de mot (0--63) → \code{A1} = $\hex{\$20000} + 128\,D0 + 2\,D1$ ; \code{D0} et \code{D1} masqués à 8 et 6~bits puis restaurés (\code{movem.l}) \\
+    Entrées de \code{ql\_draw\_masked} & \code{A0} = données d'une frame \code{ql-linear} ; \code{A1} = adresse du mot en haut à gauche ; \code{D2.W} = largeur en mots ; \code{D3.W} = hauteur en lignes \\
+    Algorithme & pour chaque ligne (\code{A2} = début de ligne) : pour chaque mot, \code{D0 = ((A1) AND (A0)+) OR (A0)+} écrit en \code{(A1)+} ; en fin de ligne, \code{A1 = A2 + 128} ; boucles \code{dbf} (compteurs $-1$) \\
+    Registres & tous préservés : \code{D0}, \code{D3}, \code{D4}, \code{A0}--\code{A2} sauvés par \code{movem.l}, \code{D1} et \code{D2} non modifiés ; pile : 28~octets (6~registres et l'adresse de retour) \\
+    Positionnement & au mot près en $x$ (8~points en MODE~4, 4 en MODE~8), à la ligne près en $y$ ; aucun découpage : le sprite doit tenir dans l'écran \\
+    Mode d'écran & indifférent : les données sont déjà codées comme l'écran du mode ; c'est le programme qui écrit \code{MC\_STAT} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Programme d'exemple.} \code{ql\_example(e: \&QlExample<'\_>) ->
+String} produit le source d'un programme \textbf{relogeable} (adressage
+relatif au PC : \code{lea sprite(pc),a0}, \code{bsr}, \code{bra.s}) à
+assembler par \code{vasmm68k\_mot -m68008 -Fbin -o exemple\_bin
+exemple.s}. Il n'y a ni en-tête ni format d'exécutable QDOS : le binaire
+brut est chargé par le BASIC dans une zone réservée, puis appelé
+(listing~\ref{lst:ql-basic}), méthode standard de QDOS pour du code
+machine (ADR-041). \code{QlExample<'a>} (\code{\#[derive(Debug, Clone)]})
+a pour champs publics \code{data: \&'a str} (fichier \code{.qls} ; seule
+la première frame est incluse), \code{mc\_stat: u8} (\hex{\$00} = MODE~4,
+\hex{\$08} = MODE~8), \code{fill: u16} (mot de remplissage de tout
+l'écran), \code{words: u16} (largeur en mots), \code{height: u16} et
+\code{positions: \&'a [(u16, u16)]} en (ligne, colonne de mot) ; la
+méthode \code{frame\_len(\&self) -> u32} donne $4 \times
+\mathit{words} \times \mathit{height}$, les octets de la première frame.
+L'exporteur l'appelle avec \code{fill} = \hex{\$0000} (fond noir) et une
+seule position, (100, 20) ; \crate{sprite-verify} avec un fond coloré et
+trois positions (section~\ref{sec:verif-ql}). \code{ql-asm} ne vérifie pas
+que le sprite tient à cette position (contrairement à \code{dai-asm}, qui
+renonce au programme et l'explique dans le manifeste) : au-delà de
+156~lignes ou de 44~mots, le programme écrirait hors de l'écran ou sur la
+ligne suivante (section~\ref{sec:limitations}).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Contrat du programme \code{ql\_example} (\fichier{asm.rs}).}
+  \label{tab:asm-ql-example}
+  \small
+  \begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    Élément & Valeur \\
+    \midrule
+    CPU, assembleur, machine & 68008 ; \code{vasmm68k\_mot -m68008 -Fbin} ; Sinclair QL, QDOS (ROM Minerva~1.98 dans la vérification) \\
+    Initialisation & \code{trap \#0} (QDOS : passage en mode superviseur, nécessaire pour modifier \code{SR}) ; \code{ori.w \#\$0700,sr} (interruptions masquées : QDOS ne redessine plus l'écran) ; \code{move.b \#\$mc,\$18063} (\code{MC\_STAT}) \\
+    Fond & \code{lea \$20000,a1} ; 16\,384 mots (\code{move.w \#16383,d0} puis \code{dbf}) écrits avec \code{fill}, soit tout l'écran \hex{\$20000}--\hex{\$27FFF} \\
+    Affichage & pour chaque position : \code{lea sprite(pc),a0}, \code{D0} = ligne, \code{D1} = colonne de mot, \code{bsr ql\_scr\_addr}, \code{D2} = largeur, \code{D3} = hauteur, \code{bsr ql\_draw\_masked} \\
+    Fin & \code{.fin: bra.s .fin} : boucle sans fin ; le programme ne rend pas la main au BASIC \\
+    Données & les deux routines (\code{QL\_DRAW\_MASKED}), \code{even}, puis \code{sprite: incbin "<data>",0,<frame\_len>} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{lstlisting}[language={},caption={[Chargement du programme d'exemple du QL]Chargement
+  du programme d'exemple depuis le BASIC du QL (commentaire d'en-tête de
+  \fichier{exemple.s} et manifeste) ; la taille réservée vaut
+  $1\,024 + \code{frame\_len}$.},label={lst:ql-basic}]
+MODE 4 : a=RESPR(1152) : LBYTES mdv1_exemple_bin,a : CALL a
+\end{lstlisting}
+
+\noindent \code{RESPR($n$)} réserve $n$~octets dans la zone des
+procédures résidentes et renvoie leur adresse, \code{LBYTES} y charge le
+fichier \fichier{exemple\_bin} du microdrive~1, \code{CALL} y saute. Le
+\code{MODE} du BASIC prépare QDOS ; le programme écrit de toute façon
+\code{MC\_STAT}. La réserve de $1\,024 + \code{frame\_len}$ octets laisse
+une marge au code : assemblé par vasm~1.9a pour un projet neuf en
+\code{sw-mode4}, \fichier{exemple\_bin} mesure 262~octets (134 de code et
+de routines, 128 de données) et commence par \hex{4E 40 00 7C 07 00 13 FC
+00 00 00 01 80 63}, soit \code{trap \#0}, \code{ori.w \#\$0700,sr} et
+\code{move.b \#\$00,\$18063} (mesure du 26~novembre 2026). Le test
+\code{ql\_roundtrip\_and\_example\_assembles} assemble \fichier{exemple.s}
+dans les deux modes (\code{vasmm68k\_mot -quiet -m68008 -Fbin -o
+exemple\_bin exemple.s}, code de sortie nul exigé) et vérifie que le
+binaire commence par \hex{4E 40} (\code{TRAP \#0}).
+
 \subsection{Assemblage vérifié par les tests}
 \label{sec:asm-tests}
 
@@ -4813,6 +5127,18 @@ programme TO9 n'était assemblé par aucun test ; lors de la mesure de ce
 jour, vasm 1.9a (modules x86 0.7a, ARM 0.5, 6809 et 68k) était installé et
 a réellement assemblé tous les programmes, TO9 compris (appels de
 \code{vasm6809\_oldstyle} relevés par \code{strace}).
+
+Le programme du Sinclair QL (hors cahier, 26~novembre 2026) est assemblé
+par \code{ql\_roundtrip\_and\_example\_assembles} (\fichier{export.rs}) :
+pour \code{sw-mode4} et \code{sw-mode8}, \code{run\_export} de
+\code{ql-asm}, écriture des fichiers dans un répertoire temporaire,
+\code{vasmm68k\_mot -quiet -m68008 -Fbin -o exemple\_bin exemple.s}
+(assembleur trouvé par la même fonction de test que les autres programmes
+68000, variable \code{VASM}), code de sortie nul exigé, puis vérification
+que \fichier{exemple\_bin} commence par \hex{4E 40} (\code{TRAP \#0}).
+Sans vasm, la partie assemblage est sautée
+(\enquote{\texttt{vasmm68k\_mot absent : assemblage non vérifié}}), mais
+la relecture du \code{.qls} par \code{decode\_frame} est toujours faite.
 
 Le programme du DAI a son propre test, \code{dai\_examples\_assemble\_as\_8080}
 (\fichier{export.rs}) : pour les huit modes du DAI, \code{run\_export} de

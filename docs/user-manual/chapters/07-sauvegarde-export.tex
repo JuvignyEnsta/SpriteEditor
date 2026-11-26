@@ -187,7 +187,7 @@ contiennent des données et leur description ; seuls les exports
 \id{cpcplus-cpr}, \id{msx1-rom}, \id{msx2-rom}, \id{msx2plus-rom},
 \id{msx2-bitmap-asm}, \id{ep-asm}, \id{next-nex} : Z80 ;
 \id{dai-asm} : 8080 ; \id{atari-asm}, \id{falcon-asm}, \id{amiga-asm} :
-68000 ; \id{thomson-asm} : 6809 ; \id{oric-asm} : 6502 ; \id{vga-asm} :
+68000 ; \id{ql-asm} : 68008 ; \id{thomson-asm} : 6809 ; \id{oric-asm} : 6502 ; \id{vga-asm} :
 8086 ; \id{archimedes-asm} : ARM2 ; routines et
 programmes d'exemple, sections~\ref{sec:zx-asm} et~\ref{sec:exemples})
 et les générateurs de code (section~\ref{sec:codegen}) produisent du code
@@ -275,8 +275,9 @@ aux sections~\ref{sec:zx-asm} et~\ref{sec:exemples}. Les formats des
 machines ajoutées au jalon~5 (PC VGA, Atari Falcon, Acorn Archimedes,
 MSX2+ et turbo~R, modes logiciels de l'Amiga, SAM Coupé MODE~1 à~3, modes
 logiciels du CPC Plus, modes bitmap du MSX2, Enterprise 64/128, DAI,
-Thomson TO9) sont résumés dans le tableau et détaillés, routine comprise,
-aux sections~\ref{sec:sauv-vga} à~\ref{sec:sauv-to9}.
+Thomson TO9), ainsi que ceux du Sinclair QL, ajouté hors cahier, sont
+résumés dans le tableau et détaillés, routine comprise, aux
+sections~\ref{sec:sauv-vga} à~\ref{sec:sauv-to9}.
 
 \begin{longtable}{@{}p{2.9cm}p{2.5cm}p{9.9cm}@{}}
   \caption{Exporteurs natifs}\label{tab:exporteurs}\\
@@ -374,6 +375,16 @@ aux sections~\ref{sec:sauv-vga} à~\ref{sec:sauv-to9}.
     en 4 couleurs, \fichier{<nom>.pal} : numéros de couleur des 4 registres
     (palette du premier sprite) ; adresses dans la liste d'affichage
     rappelées par le manifeste (section~\ref{sec:sauv-dai}). \\
+  \id{ql-linear} & Sinclair QL, MODE~4 et MODE~8 &
+    un fichier \fichier{<nom>\_<sprite>.qls} par sprite, toutes ses frames,
+    toujours masqué : par ligne, pour chaque mot de 16~bits de l'écran
+    couvert (8 points en MODE~4, 4 en MODE~8), un mot de masque (bits à 1 =
+    écran conservé) puis un mot de données codé comme l'écran, octet pair
+    puis octet impair (MODE~4 : octet vert, octet rouge ; MODE~8 : paires
+    vert/clignotement, rouge/bleu ; figure~\ref{fig:ql-mot}). Aucune
+    palette : les couleurs du QL sont fixes. Adresse d'un mot et valeur de
+    \texttt{MC\_STAT} rappelées par le manifeste
+    (section~\ref{sec:sauv-ql}). \\
   \id{cpcplus-asic} & CPC Plus (3 modes de sprites) &
     \fichier{<nom>.asp} : 256 octets par frame, un pixel par octet (quartet
     bas), 16 octets par ligne, à copier en \texttt{\&4000 + \&100·n} ;
@@ -504,7 +515,8 @@ aux sections~\ref{sec:sauv-vga} à~\ref{sec:sauv-to9}.
     du Falcon (\id{falcon-asm}), des Thomson (\id{thomson-asm}), de l'Oric
     (\id{oric-asm}), du PC VGA (\id{vga-asm}), de l'Archimedes
     (\id{archimedes-asm}), du MSX2 en SCREEN~5 à~8 (\id{msx2-bitmap-asm}),
-    de l'Enterprise (\id{ep-asm}), du DAI (\id{dai-asm}),
+    de l'Enterprise (\id{ep-asm}), du DAI (\id{dai-asm}), du Sinclair QL
+    (\id{ql-asm}),
     du MSX2+ et du turbo~R (\id{msx2plus-rom}) et des
     modes logiciels de l'Amiga (\id{amiga-asm}). Pour les sprites matériels, les cartouches et
     programmes d'exemple (\id{msx1-rom}, \id{msx2-rom}, \id{cpcplus-cpr},
@@ -521,7 +533,7 @@ aux sections~\ref{sec:sauv-vga} à~\ref{sec:sauv-to9}.
   \item Les fichiers \fichier{.zxs}, \fichier{.cpcs}, \fichier{.sam1} à
     \fichier{.sam4}, \fichier{.stp}, \fichier{.fp8}, \fichier{.ftc},
     \fichier{.thm}, \fichier{.ohr}, \fichier{.vgs}, \fichier{.arc},
-    \fichier{.yjk}, \fichier{.m2b}, \fichier{.eps}, \fichier{.dai}, \fichier{.bob}, \fichier{.spr}, \fichier{.pat},
+    \fichier{.yjk}, \fichier{.m2b}, \fichier{.eps}, \fichier{.dai}, \fichier{.qls}, \fichier{.bob}, \fichier{.spr}, \fichier{.pat},
     \fichier{.col}, \fichier{.asp}, \fichier{.clut}, \fichier{.nxp},
     \fichier{.pal} sont des données brutes documentées par le manifeste ;
     ils ne sont pas enveloppés dans un format de cassette ou de disquette.
@@ -537,7 +549,9 @@ aux sections~\ref{sec:sauv-vga} à~\ref{sec:sauv-to9}.
     vasm x86 ; binaire Archimedes pour \texttt{\&8000} avec vasm ARM ;
     binaire brut du DAI pour \texttt{\&1000} avec sjasmplus en mode 8080,
     dont le chargement sur la machine réelle n'est pas fourni,
-    section~\ref{sec:sauv-dai}).
+    section~\ref{sec:sauv-dai} ; code relogeable \fichier{exemple\_bin} du
+    Sinclair QL avec vasm 68000, chargé par \texttt{LBYTES} depuis le
+    BASIC, section~\ref{sec:sauv-ql}).
   \item Les scènes ne sont pas exportées (seule la liste des plans combinés
     par OU figure dans le manifeste MSX2).
 \end{itemize}
@@ -650,6 +664,7 @@ L'assembleur dépend du processeur :
   Intel 8080 (DAI) & \id{dai-asm} & \texttt{sjasmplus -{}-i8080 exemple.asm} \\
   68000 & \id{atari-asm}, \id{falcon-asm} & \texttt{vasmm68k\_mot -Ftos -o exemple.prg exemple.s} \\
   68000 (Amiga) & \id{amiga-asm} & \texttt{vasmm68k\_mot -Fhunkexe -nosym -o exemple exemple.s} \\
+  68008 (QL) & \id{ql-asm} & \texttt{vasmm68k\_mot -m68008 -Fbin -o exemple\_bin exemple.s} \\
   6809 & \id{thomson-asm} & \texttt{vasm6809\_oldstyle -Fbin -o exemple.rom exemple.s} \\
   6502 & \id{oric-asm} & \texttt{vasm6502\_oldstyle -Fbin -o exemple.tap exemple.s} \\
   8086 (mode réel) & \id{vga-asm} & \texttt{vasmx86\_std -Fbin -o exemple.com exemple.s} \\
@@ -666,9 +681,9 @@ exactement ce qui a été vérifié dans l'émulateur. Tous ces exporteurs ont
 le statut \enquote{validé par émulateur}, sauf \id{thomson-asm} pour le
 TO7 d'origine (8 couleurs), \enquote{validé par tests (vecteurs)}, et
 \id{msx2plus-rom} pour le MSX turbo~R, \enquote{expérimental}. Pour ce
-manuel, tous les programmes d'exemple des machines du jalon~5 ont été
-réellement produits par \lstinline{sprite-cli export} et assemblés sans
-erreur avec les commandes du tableau.
+manuel, tous les programmes d'exemple des machines du jalon~5 et du
+Sinclair QL ont été réellement produits par \lstinline{sprite-cli export}
+et assemblés sans erreur avec les commandes du tableau.
 
 \begin{longtable}{@{}p{2.3cm}p{4.6cm}p{8.4cm}@{}}
   \caption{Exporteurs avec routine ou programme d'exemple}\label{tab:exemples}\\
@@ -755,7 +770,18 @@ erreur avec les commandes du tableau.
     l'écran ; ne rend pas la main au BASIC. Pas de programme si la frame
     dépasse 11\,500 octets ou 255 lignes ; chargement sur la machine réelle
     non fourni (section~\ref{sec:sauv-dai}). Vérifié dans MAME 0.264 (dai),
-    6 modes. \\
+    8 modes. \\
+  \id{ql-asm} (Sinclair QL, MODE~4 et MODE~8) &
+    \fichier{ql\_draw.s}, \fichier{<nom>\_<sprite>.qls} par sprite
+    (toutes les frames), \fichier{exemple.s} → \fichier{exemple\_bin}
+    (code relogeable, chargé et appelé depuis le BASIC par
+    \texttt{RESPR}, \texttt{LBYTES} et \texttt{CALL}) &
+    passe en mode superviseur (\texttt{TRAP~\#0} de QDOS), masque les
+    interruptions, écrit \texttt{MC\_STAT}, remplit l'écran de noir et
+    affiche la première frame du premier sprite en ligne~100, mot~20 ; ne
+    rend pas la main au BASIC (section~\ref{sec:sauv-ql},
+    chapitre~\ref{chap:tuto-ql}). Vérifié dans sQLux 1.1.2 (ROM Minerva
+    1.98), MODE~4 et MODE~8. \\
   \id{atari-asm} (Atari ST, STE) & \fichier{st\_draw.s}, \fichier{<nom>.stp}
     (première frame du premier sprite), \fichier{<nom>.pal},
     \fichier{exemple.s} → \fichier{exemple.prg} (programme GEMDOS) &
@@ -843,7 +869,7 @@ correspondant (\id{cpc-linear} masqué, \id{sam-linear} masqué,
 \id{vga-linear}, \id{archimedes-sprite}, \id{msx2plus-yjk},
 \id{amiga-planar}, \id{next-sprites}, \id{cpcplus-asic},
 \id{msx1-patterns}, \id{msx2-sprites}, \id{msx2-bitmap}, \id{ep-linear},
-\id{dai-linear}) ; le manifeste
+\id{dai-linear}, \id{ql-linear}) ; le manifeste
 rappelle les registres à charger et la position choisie, par exemple pour
 \id{cpc-asm} :
 \begin{lstlisting}
@@ -2528,6 +2554,222 @@ La routine ne restaure pas le décor : pour animer, sauvegardez les champs
 avant l'affichage ou redessinez le fond.
 \end{astuce}
 
+\subsection{Sinclair QL, MODE~4 et MODE~8 (\id{ql-linear}, \id{ql-asm})}
+\label{sec:sauv-ql}
+
+Les deux modes \id{sw-mode4} et \id{sw-mode8} du Sinclair QL
+(\id{sinclair-ql}, section~\ref{sec:ql}) ont deux exporteurs, tous deux
+\enquote{validés par émulateur} : sQLux 1.1.2 \cite{sqlux}, ROM Minerva
+1.98 fournie avec l'émulateur, 0 point différent dans les deux modes
+(26 novembre 2026, section~\ref{sec:verif-emulateur}). Ils supposent
+l'écran décrit à la section~\ref{sec:ql-mot} : 32~Ko en
+\texttt{\$20000}, 256 lignes de 128 octets (64 mots), le mode étant choisi
+par le bit~3 de \texttt{MC\_STAT} (\texttt{\$18063}) \cite{ql-techguide}.
+
+\paragraph{\ui{Sinclair QL : sprite logiciel masqué en MODE 4 ou MODE 8}
+(\id{ql-linear}).} Un fichier \fichier{<nom>\_<sprite>.qls} par sprite,
+toutes ses frames à la suite, \textbf{toujours masqué}. Par frame, ligne
+par ligne de haut en bas, et pour chaque mot de 16~bits de la ligne (de
+gauche à droite : 8 points en MODE~4, 4 en MODE~8), \textbf{4 octets} :
+le \textbf{mot de masque} puis le \textbf{mot de données}, chacun écrit
+comme en mémoire, octet pair d'abord (ordre gros-boutiste du 68008)
+(figure~\ref{fig:ql-mot}) :
+\begin{itemize}
+  \item \textbf{masque} : bits à 1 = l'écran est conservé (point
+    transparent), bits à 0 = le point du sprite remplace celui de
+    l'écran ; les deux octets du masque sont toujours identiques ;
+  \item \textbf{données}, codées exactement comme l'écran : en MODE~4,
+    le point $i$ (0 = gauche) est le bit $7-i$ de l'octet pair (vert) et
+    de l'octet impair (rouge) ; en MODE~8, le point $k$ est la paire de
+    bits $(7-2k, 6-2k)$ de l'octet pair (vert, clignotement) et de
+    l'octet impair (rouge, bleu), le bit de clignotement étant toujours
+    à~0. Les données d'un point transparent sont nulles.
+\end{itemize}
+Une frame occupe $4 \times (L/p) \times H$ octets pour un sprite de
+$L \times H$ points, avec $p = 8$ en MODE~4 et $p = 4$ en MODE~8.
+L'affichage consiste à faire, pour chaque mot,
+\texttt{écran = (écran AND masque) OR données}. Le mot qui contient le
+point $(x, y)$ de l'écran est à l'adresse
+$\texttt{\$20000} + 128\,y + 2\,\lfloor x/p \rfloor$. Il n'y a
+\textbf{pas de fichier de palette} : les couleurs du QL sont fixes et les
+données les codent directement (MODE~4 : index 0 à 3 = noir, rouge, vert,
+blanc ; MODE~8 : index = code de couleur $G \times 4 + R \times 2 + B$).
+
+\paragraph{Exemple réel.} Le personnage converti en MODE~4 et en MODE~8
+(section~\ref{sec:conv-ql}) :
+\begin{lstlisting}
+$ sprite-cli export perso4.rsprite --format ql-linear --out l4
+l4/perso_perso.qls (512 octets)
+l4/perso.manifest.txt (1375 octets)
+$ xxd -s 0x50 -l 16 l4/perso_perso.qls
+00000050: ffff 0000 8080 3f00 0101 fc00 ffff 0000  ......?.........
+$ sprite-cli export perso8.rsprite --format ql-linear --out l8
+l8/perso_perso.qls (1024 octets)
+l8/perso.manifest.txt (1377 octets)
+$ xxd -s 0xa0 -l 32 l8/perso_perso.qls
+000000a0: ffff 0000 ffff 0000 c0c0 0a0a 0000 aaaa  ................
+000000b0: 0000 aaaa 0303 a0a0 ffff 0000 ffff 0000  ................
+\end{lstlisting}
+Un sprite de 32×32 points a 4 mots par ligne en MODE~4 (16 octets par
+ligne, 512 par frame) et 8 en MODE~8 (32 octets par ligne, 1024 par
+frame). Les extraits montrent la ligne~5 du personnage
+(\texttt{.........KJJJJJJJJJJJJK.........}, K = contour, J = visage).
+En MODE~4, où le jaune du Spectrum est devenu le vert, le mot~1
+(points 8 à 15, \texttt{.KJJJJJJ}) vaut \texttt{80 80 3F 00} : point~8
+transparent (bit~7 du masque), point~9 noir (bits nuls), points 10 à 15
+verts (bits 5 à 0 de l'octet vert) ; le mot~2 (\texttt{JJJJJJK.}) vaut
+\texttt{01 01 FC 00}. En MODE~8, le mot~2 (points 8 à 11,
+\texttt{.KJJ}) vaut \texttt{C0 C0 0A 0A} : le point~8 est transparent
+(paire de poids fort du masque à \texttt{11}), le point~9 noir, les
+points 10 et 11 jaunes (vert et rouge allumés : paire \texttt{10} dans
+chaque octet) ; le mot~3, quatre points jaunes, vaut
+\texttt{00 00 AA AA}. Le manifeste (extrait réel, MODE~4) donne
+l'adresse d'un mot et la valeur de \texttt{MC\_STAT} :
+\begin{lstlisting}
+Écran : 32 Ko en $20000, 128 octets par ligne ; adresse du mot = $20000 + 128 × y + 2 × (x / 8) ; MC_STAT ($18063) = $00 (MODE 4).
+perso_perso.qls : 32×32 points, 4 mot(s) par ligne, (masque, données) par mot, 512 octets par frame
+  frame #0   perso/défaut/0                   décalage      0 (0x0000), 512 octets
+\end{lstlisting}
+En MODE~8, la même ligne donne \texttt{2 × (x / 4)} et
+\texttt{MC\_STAT (\$18063) = \$08 (MODE 8)}.
+
+\paragraph{\ui{Sinclair QL : routine 68008 d'affichage masqué (vasm) +
+programme d'exemple} (\id{ql-asm}).} Fichiers : \fichier{ql\_draw.s}
+(routines, communes aux deux modes), les fichiers \fichier{.qls} de
+\id{ql-linear}, identiques, et \fichier{exemple.s}. Le QL a un
+processeur \textbf{68008}, version à bus de données de 8~bits du 68000 :
+il exécute les mêmes instructions. Les routines sont écrites en syntaxe
+Motorola pour \textbf{vasm} (\texttt{vasmm68k\_mot}) avec l'option
+\texttt{-m68008} :
+\begin{center}
+\begin{tabular}{@{}lp{11.5cm}@{}}
+  \toprule
+  Élément & Valeur \\
+  \midrule
+  Processeur, assembleur & Motorola 68008 ; vasm 1.9a \cite{vasm},
+    module \enquote{motorola} (\texttt{vasmm68k\_mot -m68008}) \\
+  \id{ql\_scr\_addr} & \texttt{D0.W} = ligne (0 à 255), \texttt{D1.W} =
+    colonne de mot (0 à 63) → \texttt{A1} = \texttt{\$20000} + 128 ×
+    \texttt{D0} + 2 × \texttt{D1} ; préserve \texttt{D0} et \texttt{D1} \\
+  \id{ql\_draw\_masked} & \texttt{A0} = données \id{ql-linear} d'une
+    frame ; \texttt{A1} = adresse du mot en haut à gauche (voir
+    \id{ql\_scr\_addr}) ; \texttt{D2.W} = largeur en mots ($L/8$ en
+    MODE~4, $L/4$ en MODE~8) ; \texttt{D3.W} = hauteur en lignes \\
+  Effet & pour chaque mot : \texttt{écran = (écran AND masque) OR
+    données} ; ligne suivante à +128 octets \\
+  Registres & tous préservés ; 28 octets de pile \\
+  Masque & mot de masque avant chaque mot de données, bits à 1 = écran
+    conservé \\
+  Position & au \textbf{mot} près horizontalement (8~points en MODE~4,
+    4 en MODE~8), à la ligne près verticalement ; aucun découpage aux
+    bords de l'écran : le sprite doit y tenir entièrement \\
+  \bottomrule
+\end{tabular}
+\end{center}
+Pourquoi au mot près ? En MODE~4, les bits verts et rouges d'un point
+sont dans deux octets différents ; en MODE~8, ses deux paires aussi. Un
+décalage au point près obligerait la routine à décaler séparément les
+deux octets de chaque mot ; l'éditeur ne le fait pas (comme pour les
+routines à l'octet de l'Enterprise ou du VGA). Pour un déplacement plus
+fin, préparez des copies décalées du sprite (autres sprites ou frames du
+projet).
+
+\fichier{exemple.s} produit, avec
+\texttt{vasmm68k\_mot -m68008 -Fbin -o exemple\_bin exemple.s}, un
+fichier binaire brut de \textbf{code relogeable} (adressage relatif au
+compteur ordinal : il fonctionne à toute adresse). Dans l'ordre, le
+programme :
+\begin{enumerate}
+  \item passe en \textbf{mode superviseur} par \texttt{TRAP~\#0} de QDOS,
+    puis \textbf{masque les interruptions} (\texttt{ori.w \#\$0700,sr}) :
+    QDOS ne redessine plus rien à l'écran ;
+  \item écrit \texttt{MC\_STAT} (\texttt{\$00} en MODE~4, \texttt{\$08}
+    en MODE~8) ;
+  \item remplit les 32~Ko de l'écran du mot \texttt{\$0000} (fond noir) ;
+  \item affiche la \textbf{première frame du premier sprite} en
+    ligne~100, mot~20 (point~160 en MODE~4, point~80 en MODE~8), par
+    \id{ql\_scr\_addr} et \id{ql\_draw\_masked} ;
+  \item boucle indéfiniment : il \textbf{ne rend pas la main} au BASIC ;
+    pour sortir, réinitialisez la machine (ou fermez l'émulateur).
+\end{enumerate}
+Le programme se charge depuis le \textbf{BASIC} du QL (SuperBASIC), dans
+une zone réservée par \texttt{RESPR}, puis s'appelle par \texttt{CALL}.
+Le manifeste donne la ligne à taper ; extrait réel pour le personnage en
+MODE~8 :
+\begin{lstlisting}
+ql_draw.s : routines ql_draw_masked et ql_scr_addr.
+exemple.s → exemple_bin (code relogeable) : première frame en ligne 100, mot 20 ; fond noir ; depuis le BASIC : MODE 8 : a=RESPR(2048) : LBYTES mdv1_exemple_bin,a : CALL a.
+\end{lstlisting}
+\begin{itemize}
+  \item \texttt{MODE 8} (ou \texttt{MODE 4}) met QDOS dans le mode du
+    sprite ; le programme écrit de toute façon \texttt{MC\_STAT} ;
+  \item \texttt{a=RESPR(2048)} réserve 2048 octets dans la zone des
+    procédures résidentes et place leur adresse dans \texttt{a} : la taille
+    proposée vaut 1024 octets (pour le code, qui en fait moins de 200) plus
+    la taille de la première frame (ici 1024 octets) ;
+  \item \texttt{LBYTES mdv1\_exemple\_bin,a} charge le fichier
+    \fichier{exemple\_bin} du Microdrive~1 (\texttt{mdv1\_}) à cette
+    adresse ;
+  \item \texttt{CALL a} saute au début du code.
+\end{itemize}
+Assemblage réel dans le répertoire d'export du personnage en MODE~8
+(\fichier{exemple\_bin} : 1158 octets, commençant par \texttt{4E~40},
+l'instruction \texttt{TRAP~\#0}) :
+\begin{lstlisting}
+$ vasmm68k_mot -m68008 -Fbin -o exemple_bin exemple.s
+vasm 1.9a (c) in 2002-2022 Volker Barthelmann
+vasm M68k/CPU32/ColdFire cpu backend 2.5a (c) 2002-2022 Frank Wille
+vasm motorola syntax module 3.15d (c) 2002-2022 Frank Wille
+vasm binary output module 2.1 (c) 2002-2021 Volker Barthelmann and Frank Wille
+
+CODE(acrx2):            1158 bytes
+\end{lstlisting}
+Les programmes des deux modes sont assemblés par le test
+\id{ql\_roundtrip\_and\_example\_assembles} du dépôt quand vasm est
+installé ; pour ce manuel, ceux du personnage (646 et 1158 octets en
+MODE~4 et MODE~8) et du vaisseau du tutoriel
+(chapitre~\ref{chap:tuto-ql}) l'ont été avec la commande ci-dessus.
+
+\begin{attention}[Charger \fichier{exemple\_bin} sur un vrai QL]
+La vérification a placé \fichier{exemple\_bin} dans un répertoire de
+l'ordinateur que sQLux présente comme Microdrive~1, puis a tapé la ligne du
+manifeste par la commande de démarrage de l'émulateur
+(chapitre~\ref{chap:tuto-ql}). L'éditeur ne produit \textbf{ni cartouche
+Microdrive ni image de disquette} : sur une machine réelle, il faut copier
+le fichier sur un support que le QL sait lire (et adapter le nom
+\texttt{mdv1\_} au périphérique utilisé), ce qui \textbf{n'a pas été
+vérifié}. Aucun export n'a été essayé sur un QL réel.
+\end{attention}
+
+\begin{astuce}[Appeler la routine depuis votre programme]
+L'affichage d'une frame tient en quelques lignes ; le fragment suivant
+s'assemble sans erreur avec
+\texttt{vasmm68k\_mot -m68008 -Fbin} dans le répertoire d'export du
+vaisseau du tutoriel (MODE~8, 16×16 points, 256 octets par frame) :
+\begin{lstlisting}
+; ... écran en MODE 8 et décor déjà dessinés ...
+affiche:
+        lea     vaisseau+0*256(pc),a0   ; frame 0 (256 octets par frame)
+        move.w  #120,d0                 ; ligne 120
+        move.w  #10,d1                  ; mot 10 (x = 40 points en MODE 8)
+        bsr     ql_scr_addr             ; A1 = adresse du mot
+        move.w  #4,d2                   ; largeur en mots (16 points / 4)
+        move.w  #16,d3                  ; hauteur en lignes
+        bsr     ql_draw_masked
+        rts
+
+        include "ql_draw.s"
+        even
+vaisseau:
+        incbin  "vaisseau_vaisseau.qls"
+\end{lstlisting}
+La routine ne fait qu'écrire dans la mémoire écran. Si QDOS garde la
+main (interruptions actives), il peut redessiner ses fenêtres par-dessus
+le sprite : c'est pourquoi le programme d'exemple masque les
+interruptions. La routine ne restaure pas le décor : pour animer,
+sauvegardez les mots recouverts avant l'affichage ou redessinez le fond.
+\end{astuce}
+
 \subsection{Thomson TO9 (\id{thomson-linear}, \id{thomson-asm})}
 \label{sec:sauv-to9}
 
@@ -2721,6 +2963,7 @@ Du moins au plus sûr :
   \id{msx2-bitmap}, \id{msx2-bitmap-asm} & validé par émulateur & openMSX 19.1 (C-BIOS MSX2, 23 novembre 2026), SCREEN~5 à~8, via la routine \id{msx2\_bmp\_draw} ; capture double (640×480) pour distinguer les 512 colonnes de SCREEN~6 et~7 ; msxec non utilisé \\
   \id{ep-linear}, \id{ep-asm} & validé par émulateur & MAME 0.264 \cite{ep-mame-nick} (pilote \texttt{ep128}, ROM \fichier{ep128.zip} fournie par l'utilisateur, 23 et 25 novembre 2026), modes PIXEL et LPIXEL 2, 4, 16 (FIXBIAS~9) et 256 couleurs, via la routine \id{ep\_draw\_masked}, et mode ATTRIBUTE (FIXBIAS~9, 256 entrées de LPT d'une ligne), via la routine \id{ep\_draw\_attr} ; comparaison exacte des couleurs ; chargement de l'application par EXOS non exercé (code injecté en \texttt{\&0100}) ; Enterprise~64 non émulé \\
   \id{dai-linear}, \id{dai-asm} & validé par émulateur & MAME 0.264 \cite{dai-mame} (pilote \texttt{dai}, ROM \fichier{dai.zip} fournie par l'utilisateur, 23 et 26 novembre 2026), modes graphiques 528, 352, 176 et 88 points en 16 et 4 couleurs (registres de test 1, 3, 12, 14), via la routine \id{dai\_draw\_masked} ; comparaison exacte des couleurs ; programme écrit directement en mémoire (\texttt{\&1000}), chargement sur la machine non exercé \\
+  \id{ql-linear}, \id{ql-asm} & validé par émulateur & sQLux 1.1.2 \cite{sqlux} (ROM Minerva 1.98 fournie avec l'émulateur, 26 novembre 2026), MODE~4 et MODE~8, via la routine \id{ql\_draw\_masked} ; programme d'exemple chargé par le BASIC (\texttt{RESPR}, \texttt{LBYTES}, \texttt{CALL}) depuis un répertoire présenté comme Microdrive~1 ; comparaison exacte des couleurs ; non essayé sur un QL réel ni avec une autre ROM \\
   \id{sam-linear}, \id{sam-asm} & validé par émulateur & SimCoupe 1.2.15 \cite{simcoupe}, comparaison octet par octet de la mémoire écran (MODE~1 à~4) et pixel par pixel de l'écran rendu (MODE~1 à~3) \\
   \id{amiga-sprite} & validé par émulateur & FS-UAE 3.0.3 \cite{fsuae} (A500, Kickstart 1.3), sprites simples et attachés \\
   \id{amiga-aga-sprite} & validé par émulateur & FS-UAE 3.0.3 (A1200, Kickstart 40.063 fournie par l'utilisateur) : 16, 32 et 64 pixels, attaché 64, \texttt{BPLCON4} \texttt{\$0011}, \texttt{\$0033}, \texttt{\$0022}, couleurs 24 bits (banques 0 et 1) ; comparaison RVB à $\pm 3$ \\
@@ -2738,7 +2981,7 @@ Du moins au plus sûr :
   \bottomrule
 \end{longtable}
 
-\begin{verif}[État au 23 novembre 2026]
+\begin{verif}[État au 26 novembre 2026]
 Aucun export n'est \enquote{validé sur matériel}. Le TI-99/4A n'a pas été
 émulé : son processeur vidéo est vérifié à travers le MSX1, mais la machine
 elle-même reste au niveau \enquote{validé par tests (vecteurs)}. Il en va de
@@ -2756,7 +2999,11 @@ vérifié, et l'Enterprise~64 n'a pas été émulé. MAME sert aussi au DAI
 (ROM fournie par l'utilisateur) : son programme d'exemple, un binaire
 brut, est lui aussi écrit directement en mémoire ; l'éditeur ne fournit
 aucun moyen de le charger sur un vrai DAI, et ce chargement n'est pas
-vérifié.
+vérifié. Le Sinclair QL, ajouté le 26 novembre 2026, est vérifié dans
+sQLux avec la ROM Minerva 1.98 seulement : son programme d'exemple y est
+chargé normalement, par le BASIC, mais depuis un répertoire de
+l'ordinateur présenté comme Microdrive ; la copie sur un support lisible
+par un vrai QL n'est ni fournie ni vérifiée.
 \end{verif}
 
 \subsection{L'outil \id{sprite-verify} (utilisateurs avancés)}
@@ -2783,10 +3030,11 @@ cargo run -p sprite-verify -- aga        # amiga-aga-sprite 16/32/64 px dans FS-
 cargo run -p sprite-verify -- amiga-sw   # amiga-planar + amiga-asm (7 modes x 2 routines) dans FS-UAE
 cargo run -p sprite-verify -- archimedes # archimedes-sprite + archimedes-asm dans MAME (modes 9, 12, 13)
 cargo run -p sprite-verify -- atari      # atari-planar + atari-asm (ST, STE), falcon-sprite + falcon-asm
-cargo run -p sprite-verify -- dai        # dai-linear + dai_draw_masked (8080) dans MAME (6 modes)
+cargo run -p sprite-verify -- dai        # dai-linear + dai_draw_masked (8080) dans MAME (8 modes)
 cargo run -p sprite-verify -- enterprise # ep-linear + ep_draw_masked/ep_draw_attr dans MAME (ep128, PIXEL, LPIXEL, ATTRIBUTE)
 cargo run -p sprite-verify -- next       # next-sprites + next-nex dans CSpect (8 et 4 bits)
 cargo run -p sprite-verify -- oric       # oric-hires + oric-asm dans Oricutron (Atmos)
+cargo run -p sprite-verify -- ql         # ql-linear + ql_draw_masked (68008) dans sQLux (MODE 4 et 8)
 cargo run -p sprite-verify -- thomson    # thomson-linear + thomson-asm dans dcmoto (TO9 compris)
 cargo run -p sprite-verify -- vga        # vga-linear + vga-asm dans DOSBox (mode 13h)
 cargo run -p sprite-verify -- all        # toutes les cibles (par défaut)
@@ -2943,6 +3191,23 @@ les cibles :
     l'outil en utilise une \textbf{copie privée} dans
     \fichier{target/verify-cache/oric/} : votre installation n'est pas
     modifiée ;
+  \item Sinclair QL (\id{ql}) : sQLux \cite{sqlux} (variable
+    \texttt{SQLUX}, sinon \texttt{sqlux} dans le \texttt{PATH}, sinon
+    \fichier{\textasciitilde/Emulations/\allowbreak sqlux-x86\_64-ubuntu-/\allowbreak sqlux}),
+    avec son répertoire \fichier{roms/} à côté de l'exécutable, qui doit
+    contenir la ROM \fichier{Minerva\_1.98a1.bin} (fournie avec sQLux), et
+    vasm 68000 (\texttt{vasmm68k\_mot}, variable \texttt{VASM}, sinon
+    \texttt{PATH} ou \fichier{\textasciitilde/Logiciels/vbcc/bin/}). Pour
+    chaque mode, l'outil crée un répertoire jetable présenté comme
+    Microdrive~1 (option \texttt{-{}-device MDV1,<répertoire>/,qdos-like}),
+    y assemble le programme, puis lance sQLux dans l'écran Xephyr avec la
+    commande de démarrage
+    \texttt{MODE n:a=RESPR(…):LBYTES mdv1\_verif\_bin,a:CALL a}
+    (\texttt{-{}-boot\_cmd}), une fenêtre de 512×256 à l'échelle~1
+    (\texttt{-w 1x -{}-fixaspect 0 -{}-filter 0}) et sans son ; 6~secondes
+    plus tard, il capture la fenêtre. sQLux étant lancé depuis le
+    répertoire de travail, votre fichier \fichier{sqlux.ini} n'est pas
+    lu ;
   \item PC VGA : \texttt{dosbox} \cite{vga-dosbox} et vasm x86
     (\texttt{vasmx86\_std}, variable \texttt{VASMX86}, sinon \texttt{PATH}
     ou \fichier{\textasciitilde/Logiciels/vbcc/bin/}). DOSBox est lancé
@@ -3001,7 +3266,13 @@ ligne à l'autre, avec des champs transparents ; en 4 couleurs, des points
 transparents isolés et les registres de test 1, 3, 12 et 14, autres que
 ceux du BASIC), un fond à motif (champs \texttt{A5 C4} en 16 couleurs,
 \texttt{5A 33} en 4 couleurs) et deux positions ;
-CLUT personnalisée et trois positions en SAM Coupé MODE~1 à~3. Les fichiers de travail (sources,
+CLUT personnalisée et trois positions en SAM Coupé MODE~1 à~3 ;
+sur le Sinclair QL, dans chacun des deux modes, un sprite masqué de
+4~mots × 16 lignes (32×16 points en MODE~4, 16×16 en MODE~8) qui
+utilise toutes les couleurs du mode et des points transparents, un fond
+à motif (mot \texttt{\$5A3C} en MODE~4, \texttt{\$A8D2} en MODE~8, sans
+bit de clignotement) et trois positions (ligne~20, mot~3 ; ligne~101,
+mot~37 ; ligne~230, mot~60, contre le bord droit). Les fichiers de travail (sources,
 binaires, captures, image attendue, différences, \fichier{rapport.txt}) sont
 écrits dans \fichier{target/verify/<cible>/}. L'outil affiche
 \enquote{RÉUSSI} ou \enquote{ÉCHEC} pour chaque cible, suivi du détail ; son
@@ -3041,7 +3312,12 @@ cible \id{enterprise}, étendue aux modes LPIXEL et ATTRIBUTE, a donné
 refaite après le passage des lignes de service du programme d'exemple en
 88 points, a donné 0 pixel différent dans les huit modes (image entière de
 528×240, 352×260, 176×130 ou 88×65 points ; un point de 528 couvre
-2 colonnes de la capture native de 1056 colonnes). MAME convertissant les octets de couleur par une table
+2 colonnes de la capture native de 1056 colonnes). Le même jour, la
+nouvelle cible \id{ql} a donné 0 point différent dans sQLux 1.1.2 (ROM
+Minerva 1.98) en MODE~4 et en MODE~8, sur l'écran entier (512×256 ou
+256×256 points ; un point du MODE~8 couvre 2 colonnes de la fenêtre de
+512×256), les couleurs à composantes pures de sQLux étant comparées
+exactement. MAME convertissant les octets de couleur par une table
 connue (rouge et vert : 0, 33, 70, 102, 153, 185, 222, 255 ; bleu : 0, 69,
 186, 255), la comparaison y est exacte, sans rattachement aux couleurs
 voisines ; un essai préalable sur les 256 couleurs avait confirmé l'ordre

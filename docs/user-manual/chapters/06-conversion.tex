@@ -57,7 +57,7 @@ Chaque ligne de la liste correspond à une adaptation précise :
     modes logiciels du CPC Plus, Amiga,
     Atari, SAM Coupé, Thomson, Archimedes en modes 9 et 12, MSX2 en SCREEN~5
     à~7, YJK du MSX2+ et du turbo~R, Enterprise en 2, 4 et 16 couleurs et
-    en mode ATTRIBUTE, DAI), ou limite maximale. Le
+    en mode ATTRIBUTE, DAI, Sinclair QL), ou limite maximale. Le
     canevas est étendu ou rogné \textbf{depuis le coin supérieur gauche} ;
     \enquote{(rognage)} signale qu'une partie de l'image est perdue.
   \item[\enquote{N pixel(s) ont changé de couleur (couleur cible la plus proche)}]
@@ -85,7 +85,7 @@ plus de deux couleurs.
     (Spectrum, CPC, modes logiciels du CPC Plus, SAM Coupé, Atari ST, STE
     et Falcon, Thomson, PC à masque,
     PC VGA, Archimedes, MSX2 en SCREEN~5 à~8, YJK du MSX2+ et du turbo~R,
-    Amiga en bitplans, Enterprise, DAI), index
+    Amiga en bitplans, Enterprise, DAI, Sinclair QL), index
     transparent (C64, MSX1, TI-99/4A, sprites du MSX2, sprites du CPC Plus, sprites
     matériels de l'Amiga, Spectrum Next) ou alpha (RGBA). Un pixel transparent de la
     source reste transparent.
@@ -121,7 +121,7 @@ plus de deux couleurs.
     leur couleur par défaut. Le projet converti est donc toujours conforme
     à la règle FIXBIAS (section~\ref{sec:conv-enterprise}).
   \item Vers une palette fixe (Spectrum, MO5, TO7, TO7/70, mode 13 de
-    l'Archimedes, DAI en 16 couleurs), chaque couleur est remplacée par la plus proche des
+    l'Archimedes, DAI en 16 couleurs, Sinclair QL en MODE~4 et MODE~8), chaque couleur est remplacée par la plus proche des
     couleurs imposées (les 256 couleurs de la palette par défaut de RISC OS
     pour l'Archimedes).
   \item Vers un mode direct, il n'y a plus de palette : chaque pixel reçoit sa
@@ -407,6 +407,51 @@ proportions, redessinez-le sur une largeur une fois et demie plus grande
 (48~points, soit 6 champs). Sans \lstinline{--repair}, \id{sw-528-16}
 laisse les mêmes 54 erreurs \id{block.mask} qu'en 352 points ; les deux
 projets ci-dessus sont conformes (0 erreur).
+
+\paragraph{Vers le Sinclair QL.}
+\label{sec:conv-ql}
+Les deux modes du QL ont une palette \textbf{imposée}
+(section~\ref{sec:ql}) : chaque couleur est remplacée par la plus proche
+des 8 couleurs du MODE~8, ou des 4 du MODE~4 (noir, rouge, vert, blanc),
+et la palette du projet devient celle du mode. La largeur est arrondie au
+multiple de 4 (MODE~8) ou de 8 (MODE~4) ; le masque est gardé point par
+point et aucune contrainte locale ne peut apparaître : le projet converti
+est conforme d'emblée. Les points du MODE~8 sont carrés ; ceux du MODE~4
+sont deux fois plus hauts que larges, d'où la ligne de ratio (sortie
+réelle, avec le personnage du projet d'exemple
+\fichier{examples/spectrum-perso.rsprite}, 32×32) :
+\begin{lstlisting}
+$ sprite-cli convert examples/spectrum-perso.rsprite --machine sinclair-ql --mode sw-mode8 perso8.rsprite
+perte : 236 pixel(s) ont changé de couleur (couleur cible la plus proche)
+projet converti : perso8.rsprite
+$ sprite-cli convert examples/spectrum-perso.rsprite --machine sinclair-ql --mode sw-mode4 perso4.rsprite
+perte : 334 pixel(s) ont changé de couleur (couleur cible la plus proche)
+perte : ratio de pixel différent (1:1 → 1:2) : l'image paraîtra déformée, aucun rééchantillonnage n'est appliqué
+projet converti : perso4.rsprite
+$ sprite-cli validate perso4.rsprite
+0 erreur(s), 0 avertissement(s)
+\end{lstlisting}
+Lecture :
+\begin{itemize}
+  \item en \textbf{MODE~8}, le noir et le bleu brillant du Spectrum
+    (\texttt{0000FF}) existent tels quels ; seul le jaune
+    (\texttt{D7D700}, 236 pixels) devient le jaune pur du QL ;
+  \item en \textbf{MODE~4}, il n'y a ni bleu ni jaune : le jaune devient
+    le \textbf{vert} et le bleu (98 pixels) devient le \textbf{noir}, la
+    couleur la plus proche parmi les quatre. Le corps bleu du personnage
+    se confond alors avec son contour noir : la conversion est
+    \enquote{réussie} (0 erreur), mais le dessin doit être retouché, par
+    exemple en peignant le corps en rouge ou en blanc ;
+  \item le personnage garde ses 32×32 points ; en MODE~4, chacun n'a que
+    la moitié de sa hauteur en largeur, si bien que le personnage paraît
+    deux fois plus étroit qu'en MODE~8. Pour garder ses proportions,
+    redessinez-le sur 64~points de large.
+\end{itemize}
+Entre les deux modes du QL, la conversion de MODE~4 vers MODE~8 ne perd
+aucune couleur (les 4 couleurs du MODE~4 existent en MODE~8) mais
+signale le ratio (1:2 → 1:1) ; l'inverse ramène le bleu, le magenta, le
+cyan et le jaune à l'une des quatre couleurs du MODE~4 (exemple au
+chapitre~\ref{chap:tuto-ql}).
 
 \paragraph{Vers le YJK du MSX2+ et du turbo~R.} La conversion se contente
 d'arrondir chaque couleur à 5~bits par composante et de traduire la
