@@ -877,13 +877,13 @@ fiche technique (sans arrondi) diffère d'un niveau de bleu pour certains
 triplets ; l'éditeur suit openMSX et la mesure. SCREEN 10/11 (YJK + YAE)
 et les sprites matériels du V9958 restent prévus.
 
-### [msx-turbo-r] MSX turbo R — mêmes modes que le MSX2+ (jalon 5, 2026-11-23)
+### [msx-turbo-r] MSX turbo R — mêmes modes que le MSX2+ (jalon 5, 2026-11-23 ; vérifié le 2026-11-26)
 
 | Point | Valeur retenue | Confiance |
 |---|---|---|
 | VDP | **V9958** avec **128 Kio** de VRAM, comme le MSX2+ | très haute : configurations openMSX 19.1 `Panasonic_FS-A1ST.xml` et `Panasonic_FS-A1GT.xml` (`<version>V9958</version>`, `<vram>128</vram>`, identiques à `C-BIOS_MSX2+.xml`) |
-| Processeur | R800 (jeu d'instructions Z80 plus multiplications) et Z80 de compatibilité ; le BIOS démarre en mode R800 | haute (documentation turbo R) ; sans effet sur le format des données |
-| Accès au VDP depuis le R800 | le contrôleur S1990 ralentit les accès aux ports `&98`–`&9B` pour respecter la cadence du V9958 | **hypothèse**, à confirmer par l'exécution de la cartouche `msx2plus-rom` (vérification `turbor`) |
+| Processeur | R800 (jeu d'instructions Z80 plus multiplications) et Z80 de compatibilité ; **une cartouche est lancée en mode Z80** (relevé d'openMSX : `get_active_cpu` = `z80`), la cartouche d'exemple passe en mode R800 ROM par `CHGCPU` (`&0180`, A = `&81`) si la version du BIOS (`&002D`) vaut au moins 3 | très haute (vérifiée, FS-A1GT émulé) ; correction de l'hypothèse antérieure « le BIOS démarre en mode R800 », vraie pour le BASIC mais pas pour l'appel d'une cartouche |
+| Accès au VDP depuis le R800 | le contrôleur S1990 ralentit les accès aux ports `&98`–`&9B` pour respecter la cadence du V9958 : la routine `yjk_draw`, sans attente, enchaîne ses `OUT` sans perte | haute : vérifiée dans openMSX 19.1 (réglage `too_fast_vram_access` = `real`, qui émule la perte des accès trop rapides) ; non vérifiée sur matériel |
 | Modes | ceux du MSX2+ : SCREEN 12 implémenté (`sw-yjk`, voir [msx2plus-yjk]) ; SCREEN 10/11 et sprites matériels prévus | très haute (même VDP) |
 
 Correction du cahier : aucun mode 512×512 en 256 couleurs ; le V9958
@@ -891,23 +891,26 @@ plafonne à 512×212 (424 lignes entrelacées) en 16 couleurs et à 256×212 en
 256 couleurs (SCREEN 8) ou en YJK.
 
 Décision : la machine `msx-turbo-r` réutilise les modes du MSX2+
-(`msx2plus::MODES`) et ses exporteurs, avec un **statut propre à la
-machine** (`Exporter::status_for`, comme le TI-99/4A pour `msx1-patterns`) :
+(`msx2plus::MODES`) et ses exporteurs. Jusqu'au 2026-11-26, un **statut
+propre à la machine** (`Exporter::status_for`, comme le TI-99/4A pour
+`msx1-patterns`) l'empêchait d'hériter du statut du MSX2+ :
 
-- `msx2plus-yjk` : **validé par tests (vecteurs)**. Les octets sont
-  identiques à ceux du MSX2+ (test
-  `turbo_r_shares_msx2plus_yjk_bytes_with_its_own_status`), mais ils n'ont
-  pas été affichés par une machine turbo R émulée ;
-- `msx2plus-rom` : **expérimental**. La cartouche s'assemble (test
-  `example_programs_assemble`) mais n'a pas été exécutée par un R800.
+- `msx2plus-yjk` et `msx2plus-rom` : **validés par émulateur** depuis le
+  2026-11-26 (surcharges de `status_for` retirées : même statut que sur
+  MSX2+) ; les octets sont identiques à ceux du MSX2+ (test
+  `turbo_r_shares_msx2plus_yjk_bytes_with_its_own_status`).
 
-Vérification en émulateur prête mais **non exécutée** : `sprite-verify
-turbor` lance la cartouche de [msx2plus-yjk] sur la machine openMSX
-Panasonic FS-A1ST (ou FS-A1GT) et compare l'écran pixel par pixel. Elle
-exige les ROM système de l'une de ces machines (microprogramme et police
-kanji, SHA-1 dans les fichiers de configuration d'openMSX), absentes de
-l'environnement le 2026-11-23. Le répertoire lu est
+Vérification : `sprite-verify turbor` lance la cartouche de
+[msx2plus-yjk] sur la machine openMSX Panasonic FS-A1GT (ou FS-A1ST),
+**deux fois** : telle que le BIOS la lance (Z80), puis avec passage en
+mode R800 ROM (`YjkExample::r800`) ; le processeur actif et le réglage
+`too_fast_vram_access` sont relevés par openMSX au moment de la capture.
+Résultat le 2026-11-26 (openMSX 19.1, FS-A1GT, microprogramme SHA-1
+`e779c338…`, police kanji `5aff2d9b…`, fournis par l'utilisateur) :
+**0 pixel différent** (256×212) en Z80 **et** en R800, table des niveaux
+strictement croissante. Les ROM sont cherchées par SHA-1 dans
 `~/.openMSX/share/systemroms`, ou `$OPENMSX_SYSTEMROMS` s'il est défini.
+La cartouche exportée (`msx2plus-rom`) passe en R800 sur turbo R.
 
 ### [atari-falcon] Atari Falcon 030 — Videl (jalon 5)
 
@@ -982,6 +985,7 @@ rapport : `target/verify/<cible>/`. Résultats du **2026-11-22** :
 | `msx2-sprites` + exemple `msx2-rom` | msxec (`-m1`) **et** openMSX 19.1 (C-BIOS MSX2) | Graphic 4, sprites mode 2, une couleur par ligne, palette personnalisée (R#16, port `#9A`) | **0 pixel différent** dans les deux émulateurs |
 | `msx2-sprites`, combinaison OU (scène, bit CC) | openMSX 19.1 et msxec | scène de trois sprites dont un combiné (5 OU 10 = 15) ; comparaison avec `render_scene` | openMSX : **0 pixel différent** sur tout l'écran ; msxec : 0 écart sur les lignes avec sprite CC = 0, 85 pixels divergents ailleurs (voir [v9938]) |
 | `msx2plus-yjk` + `yjk_draw` (`msx2plus-rom`) | openMSX 19.1 (C-BIOS MSX2+, `HOME` jetable) | cartouche : SCREEN 12 par les registres du VDP, fond YJK (J = 3, K = −4), ligne 0 d'étalonnage (Y = 0…31, J = K = 0), sprite 32×24 (chrominance différente par groupe, groupes transparents) en trois positions dont deux qui se chevauchent ; capture brute, écran en (36, 14) ; niveaux 5 → 8 bits lus sur la ligne d'étalonnage | **0 pixel différent** (256×212) |
+| même cartouche sur MSX turbo R (2026-11-26) | openMSX 19.1 (Panasonic FS-A1GT, ROM système de l'utilisateur) | exécutée en Z80 (lancement par le BIOS) puis en R800 ROM (`CHGCPU`) ; processeur et `too_fast_vram_access` (`real`) relevés à la capture | **0 pixel différent** dans les deux cas |
 | `sam-linear` + `sam_draw_masked` (`sam-asm`) | SimCoupe 1.2.15 | fichier `.sbt` (sjasmplus `OUTPUT`) chargé en `&8000` : CLUT, écran MODE 4 en page 4, sprite masqué 16×16 en trois positions (coin, milieu, bord droit) ; touche F7 (`SaveSSX`, XTest) : écran brut + CLUT | **0 octet différent** sur 24 576 + 16 octets |
 | `atari-planar` + `st_draw_masked` (`atari-asm`) | Hatari 2.4.1 (machine ST, TOS 1.02 fournie par l'utilisateur) | programme GEMDOS (vasm `-Ftos`) dans le dossier `AUTO` d'une disquette FAT12 de 720 Ko générée par l'outil (TOS 1.02 ne gère pas le disque dur émulé) ; résolution et palette par XBIOS, fond de bitplans, sprite 32×16 masqué en (0, 0), (37, 21), (270, 180) en basse résolution et (0, 0), (37, 21), (590, 180) en moyenne ; capture par la console `hconsole` (`screenshot`, 640×400) | **0 pixel différent** en basse et moyenne résolution (ST) ; **STE** (machine STE, TOS 2.06 fournie par l'utilisateur, palette à niveaux impairs, comparaison RVB à ± 4) : **0 pixel différent** |
 | `next-sprites` + exemple `next-nex` | CSpect 4.5.1 sous mono (`-w1 -zxnext -nodelay -sound -tv`) | `.nex` (sjasmplus `SAVENEX`) : palette différente de la palette par défaut (8 bits) ou placée à l'offset 2 (4 bits), deux motifs, quatre sprites dont un recouvrement et un à x = 272 (bit X8) ; activation de la fenêtre puis F5 (XTest), capture 640×512 | **0 pixel différent** sur l'écran ULA 256×192, en 8 et en 4 bits |
@@ -1040,8 +1044,8 @@ le MSX1, non émulé ici), générateurs de code C/Rust/Python (compilation
 vérifiée quand les outils sont présents). Retro Virtual Machine ne
 s'automatise pas en ligne de commande. MAME n'est utilisé que pour
 l'Archimedes (pilote `aa310`, RISC OS 3.10), seule machine dont les ROM
-sont disponibles dans cet environnement. Le turbo R n'est pas vérifié :
-la cible `turbor` est prête mais les ROM système FS-A1ST/FS-A1GT manquent.
+sont disponibles dans cet environnement. Le turbo R est vérifié depuis le
+2026-11-26 (cible `turbor`, ROM système FS-A1GT fournies par l'utilisateur).
 
 ---
 
@@ -1200,7 +1204,7 @@ autres modes du TO8 restent prévus.
 - Même VDP V9958 que le MSX2+. **Correction** : aucun mode 512×512 en 256
   couleurs ; maximum 512×212 (424 entrelacé) en 4 ou 16 couleurs.
 - Implémenté au jalon 5 avec les modes du MSX2+ (voir [msx-turbo-r]) ;
-  vérification en émulateur en attente des ROM système.
+  vérifié dans openMSX 19.1 (FS-A1GT, Z80 et R800) le 2026-11-26.
 - Source : <https://en.wikipedia.org/wiki/MSX_turbo_R>.
 
 ### Amiga OCS/ECS/AGA — confiance haute

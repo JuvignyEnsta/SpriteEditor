@@ -200,9 +200,11 @@ Points d'attention :
         \code{FalconAsm}, \code{AmigaPlanar}, \code{AmigaAsm} ; le registre
         compte désormais 39~exporteurs (dont les trois générateurs de code).
         La méthode \code{Exporter::status\_for(machine, mode)}, dont
-        l'implémentation par défaut renvoie \code{status()}, est surchargée
-        par \code{Msx2PlusYjk} et \code{Msx2PlusRom} pour donner au turbo~R
-        un statut propre (section~\ref{sec:api-status}).
+        l'implémentation par défaut renvoie \code{status()}, était
+        surchargée par \code{Msx2PlusYjk} et \code{Msx2PlusRom} pour donner
+        au turbo~R un statut propre ; ces surcharges ont été retirées le
+        26~novembre 2026, une fois le turbo~R vérifié en émulateur
+        (section~\ref{sec:api-status}).
     \end{itemize}
     Ajouts des modes logiciels du CPC Plus (jalon~5, ADR-032,
     section~\ref{sec:api-cpcplus-sw}) :
@@ -447,6 +449,24 @@ Points d'attention :
         \code{ntsc\_preview} au lieu de la contrainte
         \code{AppleHgrGroups}.
     \end{itemize}
+    Vérification du MSX turbo~R (26~novembre 2026, ADR-031,
+    sections~\ref{sec:asm-msx2plus} et~\ref{sec:verif-msx2plus}) :
+    \begin{itemize}
+      \item \code{sprite\_formats::asm} : champ public \code{r800: bool}
+        ajouté à \code{YjkExample} (passage du turbo~R en mode R800 ROM par
+        \code{CHGCPU}) ; \textbf{rupture d'API} : un littéral
+        \code{YjkExample \{ .. \}} écrit hors du crate doit le renseigner
+        (\code{false} reproduit la cartouche antérieure) ;
+      \item \code{sprite\_formats::export} : \code{Msx2PlusYjk} et
+        \code{Msx2PlusRom} ne surchargent plus \code{status\_for}
+        (\code{EmulatorVerified} sur \code{msx-turbo-r} comme sur
+        \code{msx2plus}) ; aucun exporteur nouveau (53) ;
+      \item côté \crate{sprite-verify} (API interne) : \code{run\_turbo\_r}
+        exécute deux cibles, \code{turbor-z80} et \code{turbor}, et la
+        structure privée \code{Target} gagne le champ \code{cpu} ; le script
+        Tcl d'openMSX écrit \fichier{info-<tag>.txt} pour toutes les cibles
+        openMSX.
+    \end{itemize}
     L'extrait du listing~\ref{lst:scene-api} (chapitre~\ref{chap:modele})
     montre la création, la validation et le rendu d'une scène.
 \end{itemize}
@@ -479,13 +499,13 @@ pub fn status(id: &str, machine: &str, mode: &str) -> Option<ExportStatus> {
 
 Exécuté sur le code courant, cet extrait donne
 \code{Some(EmulatorVerified)} pour \code{("msx2plus-yjk", "msx2plus",
-"sw-yjk")} et pour \code{msx2plus-rom} sur la même machine,
-\code{Some(TestedByVectors)} pour \code{msx2plus-yjk} et
-\code{Some(Experimental)} pour \code{msx2plus-rom} sur
-\code{msx-turbo-r}, et \code{None} pour \code{("msx2plus-rom", "msx2",
-"hw-sprite-m2")} (couple non accepté). Tous les autres couples
-machine/mode du jalon~5 donnent \code{EmulatorVerified} pour leurs deux
-exporteurs.
+"sw-yjk")} et pour \code{msx2plus-rom} sur la même machine, de même,
+depuis le 26~novembre 2026, sur \code{msx-turbo-r} (auparavant
+\code{Some(TestedByVectors)} et \code{Some(Experimental)} ; même
+statut dans la sortie de \code{sprite-cli exporters} pour un projet
+turbo~R), et \code{None} pour \code{("msx2plus-rom", "msx2",
+"hw-sprite-m2")} (couple non accepté). Tous les couples machine/mode du
+jalon~5 donnent \code{EmulatorVerified} pour leurs deux exporteurs.
 
 \section{Encres de l'ASIC et modes logiciels du CPC Plus (jalon~5)}
 \label{sec:api-cpcplus-sw}

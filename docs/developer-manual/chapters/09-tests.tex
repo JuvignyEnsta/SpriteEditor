@@ -297,7 +297,7 @@ test -{}-workspace} le 26~novembre 2026 au soir) :
   \code{known\_groups} (\fichier{yjk.rs}) & \code{to\_rgb5} (dont l'arrondi du bleu mesuré dans openMSX), \code{encode}/\code{decode} du groupe de référence, \code{solve} en aller-retour, refus de rouge et cyan vifs dans un même groupe et erreur non nulle de \code{best} \\
   \code{yjk\_groups}, \code{sam\_bright\_halves} (\fichier{validate.rs}) & positif et négatif des contraintes \code{YjkGroups} (groupe valide, groupe rouge/cyan : un seul \code{yjk.group.colors} ; masque partiel : \code{yjk.group.mask} ; puis \code{repair\_frame} rend le sprite conforme) et \code{BrightHalves} (index 2 et~5 conformes ; 3 et~11 : \code{sam.attr.bright} ; trois index : \code{sam.attr.colors}) \\
   \code{reference\_vectors} (\fichier{native/vga.rs}, \fichier{archimedes.rs}, \fichier{amiga\_planar.rs}), \code{reference\_vector} (\fichier{msx2plus.rs}), \code{mode1\_to\_3\_vectors} (\fichier{sam.rs}) & vecteurs de référence des tableaux~\ref{tab:vec-vga}, \ref{tab:vec-archimedes}, \ref{tab:vec-amiga-planar}, \ref{tab:vec-yjk} et~\ref{tab:vec-sam-modes} ; décodeur inverse pour VGA et Amiga \\
-  \code{turbo\_r\_shares\_msx2plus\_yjk\_bytes\_with\_its\_own\_status} (\fichier{export.rs}) & mêmes refus et mêmes octets (hors manifeste) pour \code{msx2plus} et \code{msx-turbo-r} avec \code{msx2plus-yjk} et \code{msx2plus-rom} ; statuts \code{EmulatorVerified}, \code{TestedByVectors} et \code{Experimental} ; \code{supports} limité à \code{sw-yjk} \\
+  \code{turbo\_r\_shares\_msx2plus\_yjk\_bytes\_with\_its\_own\_status} (\fichier{export.rs}) & mêmes refus et mêmes octets (hors manifeste) pour \code{msx2plus} et \code{msx-turbo-r} avec \code{msx2plus-yjk} et \code{msx2plus-rom} ; statut \code{EmulatorVerified} pour les deux exporteurs sur les deux machines (depuis le 26~novembre 2026 ; auparavant \code{TestedByVectors} et \code{Experimental} pour le turbo~R) ; \code{supports} limité à \code{sw-yjk} \\
   \code{vga\_example\_assembles}, \code{archimedes\_examples\_assemble}, \code{amiga\_example\_assembles} (\fichier{export.rs}) & assemblage des programmes d'exemple et contrôle de l'en-tête du binaire (section~\ref{sec:asm-tests}) \\
   \code{falcon\_routine\_uses\_320\_byte\_lines} (\fichier{asm.rs}) & les substitutions de \code{falcon\_planar\_routine} ont bien remplacé les lignes de 160~octets de la routine ST (section~\ref{sec:asm-falcon}) \\
   \code{test\_project\_is\_compliant} (\fichier{sprite-verify/src/vga.rs}, \fichier{msx2plus.rs}), \code{test\_projects\_are\_compliant} (\fichier{archimedes.rs}, \fichier{amiga\_sw.rs}) & les projets de test des nouvelles cibles d'émulation sont conformes (aucune erreur de \code{validate\_project}) : VGA ; MSX2+ et turbo~R ; modes 9, 12, 13 ; modes logiciels Amiga (quatre, puis les douze cas de \code{CASES} depuis le 24~novembre 2026 : EHB et HAM6 compris, quatorze depuis le 25 avec HAM8) \\
@@ -505,7 +505,7 @@ cargo run -p sprite-verify -- msx2       # msxec et openMSX
 cargo run -p sprite-verify -- msx2-or    # combinaison OU (bit CC)
 cargo run -p sprite-verify -- msx2-sw    # openMSX (C-BIOS MSX2), SCREEN 5 à 8
 cargo run -p sprite-verify -- msx2plus   # openMSX (C-BIOS MSX2+), SCREEN 12
-cargo run -p sprite-verify -- turbor     # openMSX (FS-A1ST/A1GT), ROM système requises
+cargo run -p sprite-verify -- turbor     # openMSX (FS-A1GT/A1ST, ROM système), Z80 puis R800
 cargo run -p sprite-verify -- sam        # SimCoupe, MODE 4 puis MODE 1, 2, 3
 cargo run -p sprite-verify -- amiga      # FS-UAE (A500), sprites simples et attachés
 cargo run -p sprite-verify -- aga        # FS-UAE (A1200), 16/32/64 pixels, attaché 64
@@ -545,9 +545,10 @@ code de sortie vaut 0 si toutes les vérifications demandées réussissent, 1
 sinon, 2 pour un argument inconnu (le message d'usage liste les vingt-cinq
 cibles et \code{all}, \code{msx2-sw}, \code{dai}, \code{enterprise},
 \code{ql}, \code{apple2} et \code{apple2gs} compris). Conséquence : sans les ROM système d'un turbo~R,
-\code{cargo run -p sprite-verify} (\code{all}) se termine toujours avec le
+\code{cargo run -p sprite-verify} (\code{all}) se termine avec le
 code~1, la cible \code{turbor} échouant avant de lancer openMSX
-(section~\ref{sec:verif-msx2plus}). \code{work\_dir(nom)} vide puis recrée
+(section~\ref{sec:verif-msx2plus}) ; avec les ROM du FS-A1GT, fournies par
+l'utilisateur le 26~novembre 2026, elle réussit. \code{work\_dir(nom)} vide puis recrée
 \fichier{target/verify/<nom>/} ; \code{has(cmd)} teste la présence d'un
 exécutable (\code{command -v}).
 
@@ -597,7 +598,8 @@ et \code{vasm6502\_oldstyle} (variable \code{VASM6502}, \code{PATH}, sinon
 \fichier{\textasciitilde/Logiciels/vbcc/bin/}) ; pour \code{msx2plus}
 et \code{msx2-sw}, \code{openmsx} et \code{sjasmplus} (C-BIOS, aucune ROM) ; pour
 \code{turbor}, en plus, \code{sha1sum} et les ROM système d'un Panasonic
-FS-A1ST ou FS-A1GT (microprogramme et police kanji, reconnus par leur SHA-1)
+FS-A1ST ou FS-A1GT (microprogramme et police kanji, reconnus par leur SHA-1 ;
+celles du FS-A1GT ont été fournies par l'utilisateur)
 dans \fichier{\$OPENMSX\_SYSTEMROMS} ou, à défaut,
 \fichier{\textasciitilde/.openMSX/share/systemroms} (fonction
 \code{turbo\_r\_machine}) ; pour le Falcon (cible \code{atari}), une TOS~4.x
@@ -654,7 +656,7 @@ d'émulateur.
   \caption[Cibles de \crate{sprite-verify}]{Cibles de \crate{sprite-verify}
     (jalons~2 à~5) : programme exécuté, construction, émulateur, méthode de
     capture et comparaison (\fichier{crates/sprite-verify/src/}). La cible
-    \code{turbor}, prête mais jamais exécutée, et les cas Falcon (cible
+    \code{turbor} (Z80 puis R800) et les cas Falcon (cible
     \code{atari}), SAM MODE~1 à~3 (cible \code{sam}) et TO9 (cible
     \code{thomson}) sont indiqués dans la ligne de leur cible ; les cibles
     \code{dai}, \code{enterprise}, \code{apple2} et \code{apple2gs} sont
@@ -1484,9 +1486,11 @@ Résultat : 0~pixel différent dans les trois modes (MAME 0.264).
 
 \fichier{msx2plus.rs} expose deux cibles qui partagent \code{run\_on(Target)} :
 \code{msx2plus} (machine openMSX \code{C-BIOS\_MSX2+}, capture après 6~s,
-aucune ROM requise) et \code{turbor} (machine \code{Panasonic\_FS-A1ST} ou
-\code{Panasonic\_FS-A1GT}, capture après 15~s, le BIOS du turbo~R étant plus
-long à démarrer). Le projet de test, construit pour la machine visée, est un
+aucune ROM requise, processeur attendu \code{z80}) et \code{turbor}
+(machine \code{Panasonic\_FS-A1ST} ou \code{Panasonic\_FS-A1GT}, capture
+après 15~s, le BIOS du turbo~R étant plus long à démarrer). Le champ
+\code{cpu} de \code{Target} donne le processeur attendu au moment de la
+capture et fixe \code{r800} dans \code{YjkExample}. Le projet de test, construit pour la machine visée, est un
 sprite de 32×24 dont chaque groupe a sa propre chrominance ($J = (7g + 3y)
 \bmod 64 - 32$, $K = (5g + 11y) \bmod 64 - 32$) et dont les groupes tels que
 $(g + y) \bmod 5 = 0$ sont transparents ; \code{msx2plus-yjk} l'exporte, et
@@ -1508,7 +1512,25 @@ ramenées à 5~bits), puis passé par la table ; la capture brute 320×240
 et \code{set save\_settings\_on\_exit off}. Résultat pour \code{msx2plus} :
 0~pixel différent sur 256×212 (openMSX 19.1).
 
-\paragraph{Cible \code{turbor} : prête, jamais exécutée.} Les machines
+\paragraph{Processeur relevé.} Pour toutes les cibles openMSX, le script
+Tcl écrit par \code{openmsx\_capture} (\fichier{msxemu.rs}) relève, juste
+avant la capture, le processeur actif (\code{get\_active\_cpu}) et le
+réglage \code{too\_fast\_vram\_access} dans \fichier{info-<tag>.txt}
+(\fichier{info-openmsx-<cible>.txt} pour \fichier{msx2plus.rs}, dont le
+rapport affiche les deux valeurs). Une cible de \fichier{msx2plus.rs} ne
+réussit que si la table des niveaux est croissante, s'il n'y a aucun pixel
+différent \emph{et} si le processeur relevé est celui qu'attend
+\code{Target::cpu}.
+
+\paragraph{Cible \code{turbor} : Z80 puis R800.} \code{run\_turbo\_r}
+appelle \code{run\_on} deux fois, sur la même machine : cible
+\code{turbor-z80} (processeur attendu \code{z80}, cartouche telle que le
+BIOS la lance) puis cible \code{turbor} (processeur attendu \code{r800},
+cartouche avec \code{r800: true}, qui appelle \code{CHGCPU},
+section~\ref{sec:asm-msx2plus}) ; chacune a son répertoire
+\fichier{target/verify/<cible>/}, et le rapport réunit les deux détails
+sous \enquote{processeur Z80 :} et \enquote{processeur R800 :}. La cible
+réussit si les deux réussissent. Les machines
 turbo~R d'openMSX exigent les ROM système de la machine réelle.
 \code{turbo\_r\_machine} les cherche dans \fichier{\$OPENMSX\_SYSTEMROMS} ou,
 à défaut, \fichier{\textasciitilde/.openMSX/share/systemroms}, calcule le SHA-1
@@ -1517,14 +1539,22 @@ microprogramme (deux révisions acceptées) \emph{et} la police kanji sont
 présents (tableau \code{TURBO\_R\_ROMS}, sommes tirées des fichiers
 \fichier{Panasonic\_FS-A1ST.xml} et \fichier{Panasonic\_FS-A1GT.xml}
 d'openMSX~19.1) ; le répertoire est rendu visible dans le \code{HOME}
-jetable par un lien symbolique \fichier{.openMSX/share/systemroms}. Ces ROM
-étaient absentes de l'environnement le 23 novembre 2026 : la cible échoue
-alors avant de lancer openMSX, avec un message qui indique les fichiers
-attendus. Elle n'a donc \textbf{jamais été exécutée}, d'où les statuts
-\code{TestedByVectors} (\code{msx2plus-yjk}) et \code{Experimental}
-(\code{msx2plus-rom}) du turbo~R (section~\ref{sec:exp-msx2plus}). Le test
-\code{test\_project\_is\_compliant} vérifie seulement que les deux projets de
-test sont conformes.
+jetable par un lien symbolique \fichier{.openMSX/share/systemroms}. Sans
+ces ROM, la cible échoue avant de lancer openMSX, avec un message qui
+indique les fichiers attendus ; absentes le 23~novembre 2026, elles ont été
+fournies par l'utilisateur le 26 (FS-A1GT, microprogramme
+\code{e779c338\dots}, police kanji \code{5aff2d9b\dots}). Résultat le
+26~novembre 2026 (openMSX~19.1) : \textbf{0~pixel différent} sur 256×212 en
+Z80 \emph{et} en R800, table des niveaux strictement croissante,
+processeur relevé égal à l'attendu, \code{too\_fast\_vram\_access} =
+\code{real} (openMSX émule la perte des accès trop rapides à la VRAM). D'où
+le statut \code{EmulatorVerified} des deux exporteurs pour le turbo~R
+(section~\ref{sec:exp-msx2plus}). Deux constats, vérifiés en émulation
+seulement : le BIOS lance une cartouche en mode Z80, ce qui corrige
+l'hypothèse \enquote{le BIOS démarre en mode R800} ; le S1990 ralentit les
+accès du R800 au VDP, si bien que \code{yjk\_draw} n'a pas besoin de code
+d'attente. Le test \code{test\_project\_is\_compliant} vérifie, sans
+émulateur, que les deux projets de test sont conformes.
 
 \subsection{Amiga, modes logiciels, dans FS-UAE (jalon~5)}
 \label{sec:verif-amiga-sw}
@@ -2369,7 +2399,7 @@ sans erreur.
     \code{falcon-sprite} + exemple \code{falcon-asm} & Hatari 2.4.1 (Falcon, moniteur VGA, TOS 4.04 de l'utilisateur) ; disquette \code{AUTO} ; \code{hconsole}, capture 640×480 & 0 pixel différent (256~couleurs et couleur vraie) \\
     \code{sam-linear} + \code{sam-asm}, MODE~1, 2, 3 & SimCoupe 1.2.15 ; \code{.sbt} par mode, CLUT personnalisée ; F7 (\code{SaveSSX}) et F9 (\code{SavePNG}) & 0 octet (mémoire) et 0 pixel (rendu) différents dans les trois modes \\
     \code{archimedes-sprite} + routine ARM2 (\code{archimedes-asm}) & MAME 0.264 \cite{archimedes-mame} (\code{aa310}, RISC~OS 3.10, ROM de l'utilisateur ; \code{-noreadconfig}, \code{-str 120}) ; binaire injecté par script Lua, \code{video:snapshot()} & 0 pixel différent (modes 9, 12, 13) \\
-    \code{msx2plus-yjk} + \code{yjk\_draw} (\code{msx2plus-rom}) & openMSX 19.1 (C-BIOS MSX2+, \code{HOME} jetable) ; ligne d'étalonnage des niveaux ; capture brute & 0 pixel différent (256×212) ; turbo~R \textbf{non exécuté} (ROM système absentes) \\
+    \code{msx2plus-yjk} + \code{yjk\_draw} (\code{msx2plus-rom}) & openMSX 19.1 (C-BIOS MSX2+, \code{HOME} jetable) ; ligne d'étalonnage des niveaux ; capture brute ; turbo~R : FS-A1GT (ROM de l'utilisateur), Z80 puis R800 & 0 pixel différent (256×212) ; turbo~R (26~novembre 2026) : 0 en Z80 et en R800 \\
     \code{thomson-linear} + \code{thomson-asm}, TO9 attributs & dcmoto 2026.01.14 dans Xephyr (sixième cas de la cible \code{thomson}) & 0 pixel différent ; bitmap~4/16 du TO9 non exposés \\
     \code{amiga-planar} + \code{amiga\_draw\_masked} (\code{amiga-asm}) & FS-UAE 3.0.3 (A500 + Kickstart 1.3 ; A1200 + Kickstart 40.063) ; bloc d'amorçage chargeant le programme \code{-Fbin} ; \code{.iff} relu par \code{ilbmtoppm} & 0 pixel différent (OCS 32 et 16 couleurs, 640×256, AGA 256 couleurs) \\
     \code{amiga-planar} + \code{amiga\_draw\_masked} \emph{et} \code{amiga\_blit\_masked}, modes OCS EHB et HAM6 en plus des quatre précédents (24~novembre 2026) & même installation ; dessin au 68000 ou au blitter (données recopiées en mémoire Chip) ; EHB : 64~couleurs de test distinctes ; HAM6 : registres de base après chaque pixel transparent, fond et repères en registres de base ; comparaison RVB ± 4 ; \code{.bob} décodé (opérations HAM6 comprises) ; \code{.iff} relu par \code{ilbmtoppm} (HAM : quartets forts) & 0 pixel différent dans les six modes avec les deux routines (douze cas) \\
@@ -2504,9 +2534,14 @@ Le jalon~5 ajoute les enseignements suivants :
     relogeable s'assemble en exécutable AmigaDOS pour l'utilisateur et en
     binaire brut chargé par un bloc d'amorçage pour la vérification : ce que
     l'utilisateur reçoit est ce qui a été exécuté.
-  \item[ROM indisponibles (turbo~R)] faute des ROM système d'un turbo~R, la
-    vérification est prête mais non exécutée : le statut reste en deçà de
+  \item[ROM longtemps indisponibles (turbo~R)] faute des ROM système d'un
+    turbo~R, la vérification est restée prête mais non exécutée jusqu'au
+    26~novembre 2026 : le statut est resté en deçà de
     \code{EmulatorVerified} au lieu d'être déduit de l'identité du VDP.
+    L'exécution a donné raison à cette prudence : elle a révélé que la
+    cartouche tournait en Z80 (le BIOS ne passe pas en R800 pour une
+    cartouche), et il a fallu ajouter le passage en R800 et le relevé du
+    processeur pour que la vérification couvre réellement le R800.
   \item[Capture réduite (openMSX, MSX2 bitmap)] la capture brute normale
     (320×240) ne garde qu'une colonne sur deux des modes de 512~colonnes
     (SCREEN~6 et~7) : la cible \code{msx2-sw} demande une capture double
@@ -2699,9 +2734,9 @@ Le jalon~5 ajoute les enseignements suivants :
     gérés, seule la valeur \hex{\$0011} de \code{BPLCON4} est supposée par
     l'export. Oric : ROM de l'Atmos seulement (pas d'Oric-1), clignotement
     et inversion des attributs non exercés par un export. Jalon~5 : le
-    \textbf{MSX turbo~R n'est pas exécuté} (ROM système absentes ;
-    \code{msx2plus-yjk} \code{TestedByVectors}, \code{msx2plus-rom}
-    \code{Experimental}) ; seules les
+    MSX turbo~R n'est vérifié que sur le FS-A1GT émulé (le ralentissement
+    des accès du R800 au VDP par le S1990 n'est éprouvé que dans openMSX,
+    pas sur matériel) ; seules les
     géométries implémentées sont vérifiées (VGA mode~13h, Falcon 320×240,
     Archimedes modes 9, 12, 13, Amiga 320 ou 640 × 256 non entrelacé, TO9 en
     attributs, MSX2 SCREEN~5 à~8 en page~0 et 212~lignes, sur la machine
@@ -2919,6 +2954,7 @@ mesurée).
   \code{sprite-verify vga} : \enquote{fenêtre DOSBox de L×H (320×200 attendu)} & configuration de rendu modifiée (\code{scaler}, \code{aspect}, \code{output}) ou autre version de DOSBox ; voir \fichier{target/verify/vga/dosbox.conf} \\
   \code{sprite-verify archimedes} : \enquote{aa310.zip introuvable (variable ARC\_ROMPATH)} ou \enquote{capture MAME absente} & fournir les ROM (\fichier{aa310.zip}, \fichier{archimedes\_keyboard.zip}) ; capture absente : RISC~OS pas encore au bureau à 25~s de temps émulé, ou relecture du binaire en échec ; supprimer \fichier{target/verify-cache/archimedes/} pour recopier les ROM \\
   \code{sprite-verify turbor} : \enquote{ROM système turbo R absentes de \dots} & normal sans les ROM d'un FS-A1ST ou FS-A1GT (microprogramme \emph{et} police kanji) : les placer dans \fichier{\textasciitilde/.openMSX/share/systemroms} ou désigner un répertoire par \code{OPENMSX\_SYSTEMROMS} ; cette cible fait échouer \code{all} \\
+  \code{sprite-verify turbor} : \enquote{processeur actif à la capture : z80 (attendu r800)} ou \enquote{\texttt{?}} & la cartouche n'est pas passée en R800 (\code{r800} oublié, version du BIOS en \hex{\&002D} inférieure à~3) ; \enquote{\texttt{?}} : fichier \fichier{info-openmsx-<cible>.txt} absent (openMSX arrêté avant la capture, ou commande Tcl \code{get\_active\_cpu} absente d'une autre version d'openMSX) \\
   \code{sprite-verify atari} : \enquote{Falcon non vérifié : TOS 4.x introuvable} & la cible échoue : placer une TOS~4.x dans \fichier{\textasciitilde/Emulations/Atari/} ou \fichier{/media/<utilisateur>/SHARE/bios/atarist/}, ou définir \code{ATARI\_TOS\_FALCON} pour vérifier le Falcon \\
   \code{sprite-verify amiga-sw} : \enquote{ilbmtoppm absent : .iff non relu} & installer Netpbm pour le contrôle indépendant du fichier IFF (sans effet sur le résultat) ; \code{AMIGA\_SW\_MODE=sw-hires16} (par exemple) pour ne rejouer qu'un mode, \code{AMIGA\_SW\_ROUTINE=blitter} ou \code{68000} pour une seule routine \\
   \code{sprite-verify amiga-sw} : \enquote{.iff non relu par ilbmtoppm : convention HAM8 différente} & normal en \code{sw-ham8} : \code{ilbmtoppm} lit le contrôle HAM8 dans les bits forts, contrairement au matériel (ADR-037) ; le cas est jugé sur l'écran de FS-UAE et le décodage du \code{.bob} \\

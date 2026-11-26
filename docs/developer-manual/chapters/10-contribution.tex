@@ -302,10 +302,11 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
     \code{sw-lores256} et \code{sw-ham8}, sont vérifiés) ; le \code{.iff}
     HAM8 n'est relu par aucun décodeur indépendant (\code{ilbmtoppm} suit
     une autre convention de bits, ADR-037) ; TI-99/4A, TO7 d'origine et Oric-1 non émulés ; STE
-    vérifié en basse résolution seulement ; \textbf{MSX turbo~R non exécuté}
-    (ROM système absentes : \code{msx2plus-yjk} validé par tests,
-    \code{msx2plus-rom} expérimental), ce qui fait échouer la commande
-    \code{cargo run -p sprite-verify} sans argument ; modes bitmap du MSX2
+    vérifié en basse résolution seulement ; MSX turbo~R vérifié sur le seul
+    FS-A1GT émulé (ROM système de l'utilisateur, sans lesquelles la commande
+    \code{cargo run -p sprite-verify} sans argument échoue), le
+    ralentissement des accès du R800 au VDP par le S1990 n'étant éprouvé
+    que dans openMSX ; modes bitmap du MSX2
     vérifiés sur la seule machine C-BIOS d'openMSX, en page~0, par valeurs
     de pixels classées (les niveaux RVB affichés ne sont pas comparés) ;
     Sinclair QL vérifié dans le seul sQLux (ROM Minerva~1.98, couleurs à
@@ -324,7 +325,8 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
     vecteurs ou compilation seulement ; aucune vérification sur matériel réel ;
     \crate{sprite-verify} dépend d'une session X11,
     d'émulateurs et de ROM (TOS dont TOS~4.x pour le Falcon, Kickstart 1.3
-    et 3.x, ROM Atmos, ROM \code{aa310} pour MAME, ROM système du turbo~R,
+    et 3.x, ROM Atmos, ROM \code{aa310} pour MAME, ROM système du turbo~R
+    (FS-A1GT),
     sQLux et sa ROM Minerva, ROM \fichier{apple2gs.zip},
     \fichier{apple2gs.chr} et \fichier{apple2e.zip} pour MAME, cc65 pour
     l'Apple IIGS) installés
@@ -493,8 +495,10 @@ le 23~novembre 2026 :
 \end{itemize}
 
 Il ne reste pas d'écart ouvert de cette liste. La cible \code{turbor},
-incluse dans \code{all}, fait échouer toute la batterie tant que les ROM
+incluse dans \code{all}, fait échouer toute la batterie quand les ROM
 système du turbo~R manquent : c'est l'application voulue de la même règle.
+Elle a réussi le 26~novembre 2026, avec les ROM du FS-A1GT fournies par
+l'utilisateur, en Z80 puis en R800.
 
 Constatés pendant la rédaction de la partie Enterprise de ce manuel, puis
 \textbf{corrigés} le 23~novembre 2026 : commentaires de \fichier{main.rs} et
@@ -581,8 +585,10 @@ un serveur Xephyr commun) et, du \textbf{jalon~5} (en cours d'après le
     annoncé au jalon~4 pour les modes logiciels (ADR-030,
     section~\ref{sec:exp-amiga-sw}) ;
   \item MSX turbo~R : modes et exporteurs du MSX2+ avec un statut d'export
-    propre à la machine (\code{status\_for}, ADR-031) ; vérification prête
-    dans openMSX mais en attente des ROM système ;
+    propre à la machine (\code{status\_for}, ADR-031), puis, le
+    26~novembre 2026, vérification dans openMSX (FS-A1GT, cartouche en Z80
+    puis en R800 par \code{CHGCPU}, 0~pixel différent) et statut
+    \code{EmulatorVerified} ;
   \item CPC Plus, modes logiciels 0, 1 et~2 : octets et routine du CPC,
     encres de l'ASIC (\code{.pal}, \code{encode\_inks}) et cartouche
     \code{.cpr} d'exemple, vérifiés dans cpcec \code{-m3} avec 0~pixel
@@ -785,11 +791,10 @@ code :
     l'a écartée pour l'instant), programme QL qui rende la main au BASIC ;
     programmes Apple IIGS et //e qui rendent la main au moniteur ;
     réexamen de l'octet voisin dans \code{repair\_hgr}.
-  \item[Vérification] \textbf{MSX turbo~R dans openMSX} (installer les ROM
-    système d'un FS-A1ST ou FS-A1GT, puis \code{cargo run -p sprite-verify
-    -{}- turbor}) avant tout passage de \code{msx2plus-yjk} et
-    \code{msx2plus-rom} au statut \code{EmulatorVerified} pour cette
-    machine ; TO7 d'origine (envoi d'une touche à wine dans Xephyr, ou autre
+  \item[Vérification] sprites matériels et SCREEN~10/11 du turbo~R sur
+    le FS-A1GT d'openMSX une fois exposés, et cartouche YJK sur un turbo~R
+    réel (le ralentissement des accès du R800 au VDP par le S1990 n'est
+    éprouvé qu'en émulation) ; TO7 d'origine (envoi d'une touche à wine dans Xephyr, ou autre
     émulateur), STE en moyenne résolution, TI-99/4A dans un émulateur dédié,
     modes AGA attachés de 16 et 32~pixels, Oric-1 (ROM 1.0), Enterprise~64,
     cellules ATTRIBUTE de plusieurs lignes par entrée de LPT sur un

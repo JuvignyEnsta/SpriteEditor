@@ -3383,15 +3383,6 @@ impl Exporter for Msx2PlusYjk {
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
-    fn status_for(&self, machine: &str, _mode: &str) -> ExportStatus {
-        // Même VDP V9958 et même VRAM : les octets sont identiques, mais
-        // seul le MSX2+ a été exécuté en émulateur.
-        if machine == TURBO_R {
-            ExportStatus::TestedByVectors
-        } else {
-            self.status()
-        }
-    }
     fn description(&self) -> &'static str {
         "Par frame, ligne par ligne, groupe de 4 pixels par groupe : pour chaque pixel, masque ($FF pour un \
          groupe transparent, $00 sinon) puis octet VRAM (Y en bits 7–3 ; bits 2–0 : K bas, K haut, J bas, \
@@ -3444,15 +3435,6 @@ impl Exporter for Msx2PlusRom {
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
-    fn status_for(&self, machine: &str, _mode: &str) -> ExportStatus {
-        // Code Z80, exécuté par le R800 du turbo R (jeu d'instructions
-        // compatible) : non encore exécuté sur une machine turbo R.
-        if machine == TURBO_R {
-            ExportStatus::Experimental
-        } else {
-            self.status()
-        }
-    }
     fn description(&self) -> &'static str {
         "yjk_draw.asm : routine yjk_draw (IX = données msx2plus-yjk d'une frame, B = hauteur, C = largeur en \
          groupes, D = ligne, E = colonne de groupe ; détruit AF, BC, DE, IX ; interruptions masquées). \
@@ -3477,6 +3459,7 @@ impl Exporter for Msx2PlusRom {
             height: size.height.min(212) as u8,
             fill: [0, 0, 0, 0],
             calibration: false,
+            r800: true,
             positions: &[(60, 16)],
         });
         Ok(ExportOutput {
@@ -5253,13 +5236,15 @@ mod tests {
             yjk.status_for("msx2plus", "sw-yjk"),
             ExportStatus::EmulatorVerified
         );
+        // Cartouche exécutée sur FS-A1GT émulé, en Z80 et en R800
+        // (`sprite-verify turbor`).
         assert_eq!(
             yjk.status_for("msx-turbo-r", "sw-yjk"),
-            ExportStatus::TestedByVectors
+            ExportStatus::EmulatorVerified
         );
         assert_eq!(
             rom.status_for("msx-turbo-r", "sw-yjk"),
-            ExportStatus::Experimental
+            ExportStatus::EmulatorVerified
         );
         assert!(yjk.supports("msx-turbo-r", "sw-yjk"));
         assert!(!yjk.supports("msx-turbo-r", "hw-sprite-m2"));

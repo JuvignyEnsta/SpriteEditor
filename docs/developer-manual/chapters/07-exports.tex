@@ -29,7 +29,8 @@ exporteurs natifs renvoie \code{EmulatorVerified} sauf \code{pc-raw},
 \code{zx-scr} et les trois générateurs de code (\code{TestedByVectors}) ;
 \code{png-atlas} reste \code{Generic}. Le statut qui compte pour un projet
 donné est celui de \code{status\_for(machine, mode)} (ci-dessous) : il peut
-être plus bas, comme pour le MSX turbo~R. Le
+être plus bas, comme pour \code{msx1-patterns} sur TI-99/4A (et pour le MSX
+turbo~R jusqu'à son exécution en émulateur, le 26~novembre 2026). Le
 commentaire de module de \fichier{export.rs} liste les émulateurs et versions
 (vérifications par \crate{sprite-verify} du 22 novembre 2026,
 section~\ref{sec:sprite-verify}) :
@@ -122,13 +123,14 @@ ne démarre dans dcmoto qu'après une touche du menu que l'outil ne peut pas
 envoyer (section~\ref{sec:verify-thomson}), \code{EmulatorVerified} pour les
 autres modes Thomson, y compris \code{thomson-to9/sw-attr8x1} (jalon~5 : la
 surcharge ne teste que le mode). Au jalon~5 (ADR-031),
-\code{Msx2PlusYjk} et \code{Msx2PlusRom} la surchargent \emph{selon la
+\code{Msx2PlusYjk} et \code{Msx2PlusRom} la surchargeaient \emph{selon la
 machine} : pour \code{msx-turbo-r}, qui partage le V9958 et le mode
-\code{sw-yjk} du MSX2+ mais n'a pas été exécuté en émulateur (ROM système
-absentes, section~\ref{sec:verif-msx2plus}), \code{msx2plus-yjk} vaut
-\code{TestedByVectors} (octets identiques à ceux du MSX2+) et
-\code{msx2plus-rom} \code{Experimental} (code Z80 jamais exécuté par un
-R800) ; pour \code{msx2plus}, \code{status()} (test
+\code{sw-yjk} du MSX2+, \code{TestedByVectors} et \code{Experimental} tant
+que la cartouche n'avait pas été exécutée par un turbo~R émulé. Depuis le
+26~novembre 2026 (cible \code{turbor} passée en Z80 et en R800,
+section~\ref{sec:verif-msx2plus}), ces surcharges sont retirées : les deux
+exporteurs valent \code{status()}, soit \code{EmulatorVerified}, sur
+\code{msx2plus} comme sur \code{msx-turbo-r} (test
 \code{turbo\_r\_shares\_msx2plus\_yjk\_bytes\_with\_its\_own\_status}).
 \code{CpcLinear} et \code{CpcAsm}, eux, ne la surchargent pas : depuis le
 jalon~5 (ADR-032) ils acceptent aussi \code{cpc-plus/sw-mode0..2}, et leur
@@ -261,8 +263,8 @@ compatible (section~\ref{sec:codegen}).
   \code{falcon-asm} & idem & \code{falcon\_draw.s} (routine du mode), \code{base.fp8} ou \code{.ftc} (première frame), \code{exemple.s} (→ \code{exemple.prg}), \code{base.pal} (256~couleurs) ; \code{EmulatorVerified} (jalon~5) \\
   \code{archimedes-}\allowbreak\code{sprite} & \code{archimedes/sw-mode9}, \code{sw-mode12}, \code{sw-mode13} & \code{base\_<sprite>.arc} par sprite ; \code{base.pal} (48 octets, premier sprite) en modes 9 et~12 ; \code{EmulatorVerified} (jalon~5, section~\ref{sec:exp-archimedes}) \\
   \code{archimedes-}\allowbreak\code{asm} & idem & \code{arc\_draw.s} (routine ARM2), \code{base.arc} (première frame), \code{exemple.s} (→ binaire pour \hex{\&8000}, palette incluse dans le source) ; \code{EmulatorVerified} (jalon~5) \\
-  \code{msx2plus-yjk} & \code{msx2plus/sw-yjk}, \code{msx-turbo-r/sw-yjk} & \code{base\_<sprite>.yjk} par sprite (pas de palette : couleur directe) ; \code{EmulatorVerified} (MSX2+), \code{TestedByVectors} (turbo~R) (jalon~5, section~\ref{sec:exp-msx2plus}) \\
-  \code{msx2plus-rom} & idem & \code{yjk\_draw.asm} (routine Z80), \code{base.yjk} (première frame), \code{exemple.asm} (→ \code{exemple.rom}, 16~Ko) ; \code{EmulatorVerified} (MSX2+), \code{Experimental} (turbo~R) \\
+  \code{msx2plus-yjk} & \code{msx2plus/sw-yjk}, \code{msx-turbo-r/sw-yjk} & \code{base\_<sprite>.yjk} par sprite (pas de palette : couleur directe) ; \code{EmulatorVerified} (MSX2+ et turbo~R) (jalon~5, section~\ref{sec:exp-msx2plus}) \\
+  \code{msx2plus-rom} & idem & \code{yjk\_draw.asm} (routine Z80), \code{base.yjk} (première frame), \code{exemple.asm} (→ \code{exemple.rom}, 16~Ko, passage en R800 sur turbo~R) ; \code{EmulatorVerified} (MSX2+ et turbo~R) \\
   \code{amiga-planar} & \code{amiga-ocs/sw-lores32}, \code{sw-lores16}, \code{sw-hires16}, \code{sw-ehb}, \code{sw-ham6}, \code{amiga-aga/sw-lores256}, \code{sw-ham8} & \code{base\_<sprite>.bob} par sprite (index, ou opérations HAM6/HAM8), \code{base\_<sprite>\_$k$.iff} (une image IFF ILBM par frame, \code{CAMG} EHB ou HAM), \code{base.pal} (premier sprite ; 32~registres en EHB, 16 en HAM6, 256 en AGA dont les 64~registres de base du HAM8) ; \code{EmulatorVerified} (jalon~5, section~\ref{sec:exp-amiga-sw}) \\
   \code{amiga-asm} & idem & \code{amiga\_blit.s} (routine au blitter), \code{amiga\_draw.s} (routine 68000), \code{base.bob} (première frame), \code{base.pal}, \code{exemple.s} (→ exécutable AmigaDOS \code{exemple}, dessin au blitter) ; \code{EmulatorVerified} (jalon~5) \\
   \code{next-sprites} & \code{spectrum-next/}\allowbreak\code{hw-sprite-8bit}, \code{hw-sprite-4bit} & \code{base.spr} (un motif par frame, 256 ou 128 octets ; 64 ou 128 au plus), \code{base.nxp} (2 octets par entrée, premier sprite) ; \code{EmulatorVerified} (jalon~4, section~\ref{sec:next-format}) \\
@@ -1813,8 +1815,10 @@ Les octets ne dépendent pas de la machine : le test
 \code{turbo\_r\_shares\_msx2plus\_yjk\_bytes\_with\_its\_own\_status} exporte
 le même projet pour \code{msx2plus} et \code{msx-turbo-r}, vérifie que les
 deux refusent un groupe partiellement transparent, puis que tous les fichiers
-autres que le manifeste sont identiques, et contrôle les statuts. Le
-manifeste, lui, nomme la machine et son statut ; sortie réelle pour un projet
+autres que le manifeste sont identiques, et contrôle les statuts
+(\code{EmulatorVerified} pour les deux machines et les deux exporteurs). Le
+manifeste, lui, nomme la machine et son statut ; sortie réelle (26~novembre
+2026) pour un projet
 turbo~R neuf de 8×2 (ligne de format coupée ici) :
 
 \begin{lstlisting}[language={},caption={[Manifeste \code{msx2plus-yjk} pour le turbo~R]Manifeste
@@ -1827,7 +1831,7 @@ modèles     : Panasonic FS-A1ST, Panasonic FS-A1GT
 mode        : Logiciel, SCREEN 12 (256×212, YJK, 19 268 couleurs) (sw-yjk)
 type        : sprite logiciel
 exporteur   : MSX2+ / turbo R SCREEN 12 : sprite YJK (groupes de 4 pixels) masqué (msx2plus-yjk)
-statut      : validé par tests (vecteurs)
+statut      : validé par émulateur
 
 ## Format
 Par frame, ligne par ligne, groupe de 4 pixels par groupe : pour chaque pixel,
@@ -1838,8 +1842,9 @@ Demo_sprite1.yjk : « sprite1 » 8×2, 2 groupe(s) par ligne, 32 octets par fram
 \end{lstlisting}
 
 \noindent La commande \code{sprite-cli exporters} sur ce projet affiche de
-même \enquote{validé par tests (vecteurs)} pour \code{msx2plus-yjk} et
-\enquote{expérimental} pour \code{msx2plus-rom}. Routine et cartouche :
+même \enquote{validé par émulateur} pour \code{msx2plus-yjk} et pour
+\code{msx2plus-rom} (jusqu'au 25~novembre 2026 : \enquote{validé par tests
+(vecteurs)} et \enquote{expérimental}). Routine et cartouche :
 section~\ref{sec:asm-msx2plus}.
 
 \subsection{Amiga, modes logiciels : \code{.bob}, IFF ILBM et palette (jalon~5)}
@@ -3696,8 +3701,9 @@ Option<\&[u8]>} recopiée dans le source, \code{width\_bytes},
 \code{height}, \code{line\_length}, \code{fill: u32}, \code{positions:
 \&[(u32, u32)]} en (ligne, octet)) ; \code{YjkExample} (\code{data},
 \code{rom}, \code{groups}, \code{height}, \code{fill: [u8; 4]},
-\code{calibration}, \code{positions: \&[(u8, u8)]} en (ligne, colonne de
-groupe)) ; \code{AmigaExample} (\code{data}, \code{palette}, \code{planes},
+\code{calibration}, \code{r800: bool} (passage du turbo~R en mode R800,
+depuis le 26~novembre 2026), \code{positions: \&[(u8, u8)]} en (ligne,
+colonne de groupe)) ; \code{AmigaExample} (\code{data}, \code{palette}, \code{planes},
 \code{words}, \code{height}, \code{hires}, \code{aga}, \code{fill},
 \code{marks}, \code{mark\_index}, \code{positions}, \code{wait\_mouse}, et les
 méthodes \code{bytes\_per\_row()}, \code{plane\_size()},
@@ -3754,7 +3760,8 @@ section~\ref{sec:asm-a2-lores}) et \code{A2DhgrExample} (\code{data},
 section~\ref{sec:asm-a2-dhgr}), chacune avec sa méthode
 \code{frame\_len}, toutes \code{\#[derive(Debug, Clone)]}. Les champs \code{calibration}, \code{marks} et
 \code{mark\_index} ne servent qu'à \crate{sprite-verify} ; les exporteurs
-les laissent à \code{false} ou vides.
+les laissent à \code{false} ou vides (\code{r800}, au contraire, vaut
+\code{true} dans l'exporteur \code{msx2plus-rom}).
 
 Les paramètres non typés ci-dessus sont des \code{\&str} (noms de fichiers
 inclus par \code{INCBIN} ou produits). \code{CpcExample<'a>} regroupe
@@ -4471,7 +4478,7 @@ Exporteur \code{msx2plus-rom} : \fichier{yjk\_draw.asm} (constante
     \toprule
     Élément & Valeur \\
     \midrule
-    CPU, assembleur & Zilog Z80 (code exécuté tel quel par le R800 du turbo~R, non vérifié) ; sjasmplus 1.21 \\
+    CPU, assembleur & Zilog Z80 (code exécuté tel quel par le R800 du turbo~R, vérifié dans openMSX en mode Z80 et en mode R800 ROM) ; sjasmplus 1.21 \\
     Machine, mode & MSX2+ (V9958), SCREEN~12 (VRAM de 256~octets par ligne) \\
     Entrée & \code{IX} = données \code{msx2plus-yjk} d'une frame, \code{B} = hauteur, \code{C} = largeur en groupes de 4~pixels, \code{D} = ligne (0--211), \code{E} = colonne de groupe (0--63) \\
     Effet & groupe transparent (masque du premier pixel = \hex{\&FF}) : sauté, l'écran est conservé ; groupe opaque : adresse VRAM $D \times 256 + 4E$ (R\#14 = $D \gg 6$, puis octet bas et \code{(D AND \&3F) OR \&40} sur le port \hex{\&99}), puis les 4~octets VRAM (\code{ix+1}, \code{+3}, \code{+5}, \code{+7}) sur le port \hex{\&98} \\
@@ -4494,12 +4501,33 @@ d'étalonnage facultative (\code{calibration} : $Y$ = 0 à~31, $J = K = 0$,
 utilisée par \crate{sprite-verify}), un appel de \code{yjk\_draw} par
 position, boucle infinie. L'exporteur affiche la première frame en
 ligne~60, groupe~16, sur un fond nul ; assemblage : \code{sjasmplus
-exemple.asm} (\code{OUTPUT "exemple.rom"}). Sur turbo~R, le BIOS démarre en
-mode R800 et le programme ne change pas de processeur ; le ralentissement des
-accès aux ports du VDP par le S1990 est une \emph{hypothèse} de
-\fichier{verification.md}, d'où le statut \code{Experimental} de
-\code{msx2plus-rom} pour \code{msx-turbo-r} tant que la cartouche n'a pas
-été exécutée (section~\ref{sec:verif-msx2plus}).
+exemple.asm} (\code{OUTPUT "exemple.rom"}).
+
+Sur turbo~R, le BIOS lance une cartouche en mode Z80 (relevé d'openMSX,
+qui corrige l'hypothèse antérieure \enquote{le BIOS démarre en mode
+R800}, vraie pour le BASIC). Avec \code{r800: true}, que l'exporteur
+fixe, la cartouche commence donc, avant le \code{di}, par lire la version
+du BIOS en \hex{\&002D} et, si elle vaut au moins~3 (turbo~R), appelle
+\code{CHGCPU} (\hex{\&0180}) avec A = \hex{\&81} (mode R800 ROM, voyant
+inchangé) ; sur MSX2+ (version~2), le saut \code{jr c} évite l'appel :
+\begin{lstlisting}[language={},caption={[Passage en mode R800]Début de la
+  cartouche avec \code{r800: true} (texte produit par
+  \code{yjk\_example\_rom}).},label={lst:yjk-r800}]
+start:  ld a, (0x002D)          ; version du BIOS : 3 = turbo R
+        cp 3
+        jr c, .z80
+        ld a, 0x81              ; CHGCPU : R800 ROM, voyant inchangé
+        call 0x0180
+.z80:   di
+\end{lstlisting}
+La routine \code{yjk\_draw} n'insère aucune attente entre ses \code{OUT} :
+le contrôleur S1990 ralentit lui-même les accès du R800 aux ports
+\hex{\&98}--\hex{\&9B}. Ce point est vérifié \emph{en émulation seulement}
+(openMSX~19.1, réglage \code{too\_fast\_vram\_access} = \code{real}, qui
+émule la perte des accès trop rapides), pas sur matériel. La cartouche a été
+exécutée sur FS-A1GT en Z80 et en R800 avec 0~pixel différent, d'où le
+statut \code{EmulatorVerified} de \code{msx2plus-rom} pour
+\code{msx-turbo-r} (section~\ref{sec:verif-msx2plus}).
 
 \subsection{Amiga : \code{amiga\_draw\_masked}, \code{amiga\_blit\_masked} et exécutable AmigaDOS (jalon~5)}
 \label{sec:asm-amiga-sw}

@@ -32,8 +32,8 @@ et les arbitrages sont tracés dans \fichier{docs/hardware/verification.md}
 (tableau~\ref{tab:verif}, section~\ref{sec:verif-emulateur}) ; le TI-99/4A,
 qui partage l'export du MSX1, n'a pas été émulé lui-même, et le TO7
 d'origine (8 couleurs) n'a pas été exécuté ; le MSX turbo~R, qui partage
-les exports du MSX2+, n'a pas encore été émulé (ROM système requises) ;
-l'Enterprise a été émulé dans sa version 128 seulement ; les programmes
+les exports du MSX2+, a été émulé avec des ROM système fournies par
+l'utilisateur ; l'Enterprise a été émulé dans sa version 128 seulement ; les programmes
 d'exemple de l'Enterprise, du DAI, de l'Apple~//e et de l'Apple IIGS ont
 été écrits directement dans la mémoire de l'émulateur, sans passer par
 leur chargement normal. Aucun export n'a
@@ -300,8 +300,8 @@ palette de 512 couleurs.
 \label{sec:msx2plus}
 
 Les deux machines ont le même VDP V9958 avec 128~Kio de VRAM ; le turbo~R
-(Panasonic FS-A1ST, FS-A1GT) ne change que le processeur (R800) et les
-périphériques (configurations d'openMSX 19.1). Elles proposent donc le même
+(Panasonic FS-A1ST, FS-A1GT) ne change que le processeur (R800, avec un
+Z80 de compatibilité) et les périphériques (configurations d'openMSX 19.1). Elles proposent donc le même
 mode, \id{sw-yjk} : sprites \textbf{logiciels} en \textbf{SCREEN~12}
 (jalon 5) \cite{grauw-yjk,v9938}.
 \begin{itemize}
@@ -333,15 +333,17 @@ mode, \id{sw-yjk} : sprites \textbf{logiciels} en \textbf{SCREEN~12}
   \item Exports : \id{png-atlas}, \id{msx2plus-yjk} (masque et octets VRAM par
     groupe) et \id{msx2plus-rom} (routine Z80 \id{yjk\_draw} et cartouche
     d'exemple SCREEN~12), générateurs de code (section~\ref{sec:sauv-msx2plus}).
-    Sur MSX2+, ils sont \textbf{validés par émulateur} (openMSX 19.1, C-BIOS
-    MSX2+). Sur turbo~R, les données sont identiques mais seulement
-    \textbf{validées par tests (vecteurs)}, et la cartouche est
-    \textbf{expérimentale} tant qu'elle n'a pas été exécutée sur un turbo~R
-    émulé : la fenêtre \ui{Exporter} affiche ce statut propre à la machine.
-    La vérification \lstinline{sprite-verify turbor} est prête mais exige les
-    ROM système d'un FS-A1ST ou d'un FS-A1GT, absentes lors de la
-    vérification ; l'accès au VDP depuis le R800 (ralenti par le contrôleur
-    S1990) reste une hypothèse à confirmer.
+    Ils sont \textbf{validés par émulateur} sur les deux machines (openMSX
+    19.1) : sur MSX2+ avec la machine C-BIOS MSX2+, sur turbo~R avec un
+    Panasonic FS-A1GT dont l'utilisateur a fourni les ROM système (26
+    novembre 2026). Le BIOS du turbo~R lance une cartouche en mode
+    \textbf{Z80} ; la cartouche d'exemple passe ensuite en mode
+    \textbf{R800} ROM par l'appel BIOS \texttt{CHGCPU}.
+    \lstinline{sprite-verify turbor} l'exécute donc deux fois, en Z80 puis
+    en R800 : 0 pixel différent dans les deux cas, avec l'émulation des
+    accès trop rapides au VDP activée (le contrôleur S1990 ralentit les
+    accès du R800, la routine \id{yjk\_draw} n'a pas besoin d'attente).
+    Non vérifié sur matériel réel.
   \item Correction du cahier d'inception : il n'existe pas de mode 512×512 en
     256 couleurs sur turbo~R \cite{wiki-turbor} ; le V9958 plafonne à 512×212
     en 16 couleurs et à 256×212 en 256 couleurs ou en YJK. Le MSX2+ n'offre
@@ -1677,7 +1679,7 @@ cahier (tableau~\ref{tab:corrections}), sont consignées dans
   Amstrad CPC Plus / GX4000 & sprites ASIC éditables (jalon 2) ; modes logiciels 0, 1, 2 avec 4096 couleurs éditables (jalon 5, conformes au cahier) ; overscan prévu. & \cite{cpcplus-arnold} \\
   MSX2 & sprites mode 2 éditables (jalon 2), combinaison OU (jalon 3) ; SCREEN~5 à~8 éditables (jalon 5, conformes au cahier ; SCREEN~8 : 256 couleurs fixes 3-3-2, hors palette) ; SCREEN~2 à~4 prévus. & \cite{v9938,msx2-handbook} \\
   MSX2+ & SCREEN~12 éditable (jalon 5) ; YJK : 19\,268 couleurs, pas 16 millions ; SCREEN~10/11 et sprites matériels prévus. & \cite{grauw-yjk} \\
-  MSX turbo R & modes du MSX2+ (jalon 5, même V9958) ; pas de 512×512 en 256 couleurs ; exports non encore émulés sur turbo~R. & \cite{wiki-turbor} \\
+  MSX turbo R & modes du MSX2+ (jalon 5, même V9958) ; pas de 512×512 en 256 couleurs ; exports émulés sur FS-A1GT en Z80 et en R800 (26 novembre 2026) ; SCREEN~10/11 et sprites matériels prévus. & \cite{wiki-turbor} \\
   Amiga OCS/ECS & sprites matériels éditables (jalon 2), sprites attachés (jalon 3), bitplans 320×256 et 640×256, Extra Half-Brite, HAM6 et routine au blitter (jalon 5) ; écrans entrelacés et superhires prévus. & \cite{amigaos-sprites,amiga-hrm,winuae} \\
   Amiga AGA & sprites de 16/32/64 pixels éditables (jalon 4), palette 24 bits ; 8 bitplans en 320×256, 256 couleurs et HAM8 (jalon 5) ; 640×256 en 256 couleurs et sprites haute résolution prévus. & \cite{aga-spec,amigaos-sprites} \\
   Atari ST, STE, Falcon & ST et STE éditables en basse et moyenne résolution (jalon 4) ; Falcon en 320×240, 256 couleurs parmi 262\,144 et couleur vraie (jalon 5) ; haute résolution, blitter et autres résolutions du Falcon prévus. & \cite{atari-st-internals,tos-xbios,falcon-xbios} \\

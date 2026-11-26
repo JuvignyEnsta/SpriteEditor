@@ -181,11 +181,16 @@ fn openmsx_capture(
         }
     }
     let cap_abs = std::path::absolute(&cap).map_err(|e| e.to_string())?;
+    let info_abs =
+        std::path::absolute(dir.join(format!("info-{tag}.txt"))).map_err(|e| e.to_string())?;
     let script = dir.join(format!("{tag}.tcl"));
+    // Relevé du processeur actif (Z80 ou R800) et du réglage des accès
+    // trop rapides à la VRAM au moment de la capture (`info-<tag>.txt`).
     std::fs::write(
         &script,
         format!(
-            "set save_settings_on_exit off\nafter time {secs} {{ screenshot -raw{} {{{}}} ; exit }}\n",
+            "set save_settings_on_exit off\nafter time {secs} {{ catch {{ set f [open {{{}}} w] ; puts $f \"cpu [get_active_cpu]\" ; puts $f \"too_fast_vram_access [set too_fast_vram_access]\" ; close $f }} ; screenshot -raw{} {{{}}} ; exit }}\n",
+            info_abs.display(),
             if doublesize { " -doublesize" } else { "" },
             cap_abs.display()
         ),

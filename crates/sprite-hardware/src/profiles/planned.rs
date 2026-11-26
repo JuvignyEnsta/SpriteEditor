@@ -183,7 +183,7 @@ pub const MSX_TURBO_R: &[PlannedMode] = &[
     p(
         "Sprites matériels",
         "Identiques au MSX2 (V9958 = V9938 pour les sprites).",
-        "À exposer avec une vérification sur machine turbo R.",
+        "À exposer avec une vérification sur machine turbo R (FS-A1GT disponible dans openMSX).",
     ),
 ];
 

@@ -2294,6 +2294,10 @@ pub struct YjkExample<'a> {
     pub fill: [u8; 4],
     /// Ligne 0 d'étalonnage (Y = 0…31, J = K = 0) pour la vérification.
     pub calibration: bool,
+    /// Sur MSX turbo R (version du BIOS `&002D` ≥ 3), passer en mode R800
+    /// ROM par `CHGCPU` (`&0180`, A = `&81`) avant d'accéder au VDP : le
+    /// BIOS lance les cartouches en mode Z80. Sans effet sur MSX2+.
+    pub r800: bool,
     /// Positions (ligne, colonne de groupe).
     pub positions: &'a [(u8, u8)],
 }
@@ -2301,8 +2305,15 @@ pub struct YjkExample<'a> {
 /// Cartouche d'exemple MSX2+ (`.rom` de 16 Ko en `&4000`) : SCREEN 12 par
 /// les registres du VDP (R#0 = `&0E` G7, R#1 = `&40`, R#2 = `&1F`, R#8 =
 /// `&08`, R#9 = `&80` 212 lignes, R#25 = `&08` YJK), fond, sprite aux
-/// positions, boucle.
+/// positions, boucle. Avec [`YjkExample::r800`], la cartouche passe d'abord
+/// le turbo R en mode R800 ROM (les accès au VDP sont alors ralentis par
+/// le S1990, sans code d'attente dans la routine).
 pub fn yjk_example_rom(e: &YjkExample<'_>) -> String {
+    let cpu = if e.r800 {
+        "start:  ld a, (0x002D)          ; version du BIOS : 3 = turbo R\n        cp 3\n        jr c, .z80\n        ld a, 0x81              ; CHGCPU : R800 ROM, voyant inchangé\n        call 0x0180\n.z80:   di\n"
+    } else {
+        "start:  di\n"
+    };
     let mut calls = String::new();
     for &(y, g) in e.positions {
         calls.push_str(&format!(
@@ -2329,8 +2340,7 @@ pub fn yjk_example_rom(e: &YjkExample<'_>) -> String {
         db "AB"
         dw start
         dw 0, 0, 0, 0, 0, 0
-start:  di
-        ld hl, regs             ; registres du VDP (valeur, &80 + numéro)
+{cpu}        ld hl, regs             ; registres du VDP (valeur, &80 + numéro)
 .reg:   ld a, (hl)
         cp 0xFF
         jr z, .fond

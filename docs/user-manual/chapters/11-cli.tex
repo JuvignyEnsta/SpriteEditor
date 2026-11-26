@@ -221,20 +221,22 @@ Sans projet, la liste donne le statut général de chaque exporteur ; avec un
 projet, elle donne le statut pour son mode, qui peut être moins élevé. Pour
 un projet TO7 en 8 couleurs (\id{thomson-to7/sw-attr8x1-to7}), par exemple,
 \id{thomson-linear} et \id{thomson-asm} sont affichés \enquote{validé par
-tests (vecteurs)}, car ce modèle n'a pas été exécuté dans dcmoto. De même
-pour un projet MSX turbo~R, dont les exports n'ont pas été exécutés sur un
-turbo~R émulé (extrait réel de la sortie) :
+tests (vecteurs)}, car ce modèle n'a pas été exécuté dans dcmoto. Avec un
+projet, seuls les exporteurs compatibles avec son mode sont listés ; pour un
+projet MSX turbo~R, dont les exports ont été exécutés sur un turbo~R émulé
+comme sur un MSX2+ (sortie réelle) :
 \begin{lstlisting}
 $ sprite-cli new --machine msx-turbo-r --mode sw-yjk tr.rsprite
 projet créé : tr.rsprite
 $ sprite-cli exporters tr.rsprite
-…
-msx2plus-yjk   MSX2+ / turbo R SCREEN 12 : sprite YJK (groupes de 4 pixels) masqué validé par tests (vecteurs)
-msx2plus-rom   MSX2+ / turbo R : routine Z80 YJK (sjasmplus) + cartouche d'exemple SCREEN 12 expérimental
-…
+png-atlas      Planche PNG + métadonnées TXT/JSON                           générique
+msx2plus-yjk   MSX2+ / turbo R SCREEN 12 : sprite YJK (groupes de 4 pixels) masqué validé par émulateur
+msx2plus-rom   MSX2+ / turbo R : routine Z80 YJK (sjasmplus) + cartouche d'exemple SCREEN 12 validé par émulateur
+code-c         Code C/C++ : données natives + fonction d'accès (en-tête .h) validé par tests (vecteurs)
+code-rust      Code Rust : données natives + fonction d'accès (module .rs)  validé par tests (vecteurs)
+code-python    Code Python : données natives + fonction d'accès (module .py) validé par tests (vecteurs)
 \end{lstlisting}
-Pour un projet MSX2+, les deux mêmes exporteurs sont \enquote{validés par
-émulateur}. \id{thomson-linear} et \id{thomson-asm} servent aussi au TO9
+\id{thomson-linear} et \id{thomson-asm} servent aussi au TO9
 (section~\ref{sec:sauv-to9}).
 
 Le CPC Plus a deux familles de modes, qui n'ont pas les mêmes exporteurs :

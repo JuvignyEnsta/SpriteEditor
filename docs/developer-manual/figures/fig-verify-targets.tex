@@ -8,7 +8,8 @@
 % dernières lignes ; la cible apple2 couvre sw-hgr, sw-lgr, sw-dlgr et
 % sw-dhgr depuis ADR-044) ; le Falcon (cible atari), les MODE 1 à 3 du
 % SAM (cible sam) et le TO9 (cible thomson) n'ont pas de cible propre ; la
-% cible turbor est prête mais n'a jamais été exécutée.
+% cible turbor (FS-A1GT, ROM système de l'utilisateur) est exécutée depuis le
+% 26 novembre 2026, deux fois : en Z80 puis en R800.
 \begin{tikzpicture}[
     cell/.style={draw, rounded corners=1.5pt, font=\scriptsize, align=center, inner sep=2pt,
       minimum height=0.95cm, text width=#1},
@@ -21,7 +22,6 @@
     nat/.style={cell=2.9cm, fill=notebg},
     mix/.style={cell=2.9cm, left color=appnode, right color=notebg},
     xep/.style={cell=2.9cm, fill=traithead},
-    nre/.style={cell=2.9cm, fill=notebg, dashed},
     cmp/.style={cell=2.9cm, fill=white},
     hdr/.style={font=\footnotesize\bfseries, align=center},
     arr/.style={-{Stealth[length=4pt]}}]
@@ -47,7 +47,7 @@
     oric/oric/{\texttt{oric\_example\_tap}\\(+ \texttt{oric\_draw\_masked})}/{vasm 6502\\\texttt{.tap} (\texttt{rorg})}/{Oricutron 1.2\\copie privée, Atmos}/x11/{fenêtre X11\\pixel (80+2x, 14+2y)}/{240×200 pixels\\\texttt{decode\_cell}},
     thomson/thomson/{\texttt{thomson\_example\_rom}\\(+ routine 6809)}/{vasm 6809\\\texttt{.rom}}/{dcmoto 2026.01.14, wine\\MO5 à TO8, TO9}/xep/{Xephyr isolé :\\\texttt{import -window root}}/{320 (160) × 200\\modèle des banques},
     msx2plus/msx2plus/{\texttt{yjk\_example\_rom}\\(+ ligne d'étalonnage)}/{sjasmplus\\\texttt{.rom}}/{openMSX 19.1\\C-BIOS MSX2+}/nat/{\texttt{screenshot -raw}\\écran en (36, 14)}/{256×212 exact,\\niveaux lus (ligne 0)},
-    turbor/turbor/{même cartouche\\(\texttt{msx-turbo-r})}/{sjasmplus\\\texttt{.rom}}/{openMSX 19.1\\FS-A1ST/A1GT}/nre/{\texttt{screenshot -raw}}/{jamais exécutée\\(ROM absentes)},
+    turbor/turbor/{même cartouche, Z80\\puis R800 (\texttt{r800})}/{sjasmplus\\\texttt{.rom}}/{openMSX 19.1\\FS-A1GT}/nat/{\texttt{screenshot -raw}\\+ processeur relevé}/{256×212 exact\\\emph{et} processeur attendu},
     archimedes/archimedes/{\texttt{arc\_example}\\(+ \texttt{arc\_draw\_masked})}/{vasm ARM\\\texttt{-m2}, \&8000}/{MAME 0.264\\aa310, RISC OS 3.10}/nat/{script Lua :\\\texttt{video:snapshot()}}/{320/640 × 256\\RVB (± 3)},
     enterprise/enterprise/{\texttt{ep\_example\_com}\\(+ \texttt{ep\_draw\_masked}, \texttt{ep\_draw\_attr})}/{sjasmplus\\\texttt{.com} (type 5)}/{MAME 0.264, ep128\\\texttt{-video none}}/nat/{Lua : \texttt{snapshot}\\800×280, (64, 24)}/{40 à 640 × 256, 9 modes\\couleurs exactes},
     dai/dai/{\texttt{dai\_example\_bin}\\(+ \texttt{dai\_draw\_masked})}/{sjasmplus \texttt{-{}-i8080}\\binaire, \&1000}/{MAME 0.264, dai\\\texttt{-video none}}/nat/{Lua : \texttt{snapshot}\\1056×302, ligne 4}/{88 à 352 × 260\\couleurs exactes},
@@ -76,9 +76,6 @@
   \node[nat, text width=2.2cm, minimum height=0.6cm] (ln) at (11.6,-30.4) {capture native};
   \node[font=\scriptsize, anchor=west, text width=4.6cm, align=left] at (12.9,-30.4)
     {fichier écrit par l'émulateur, sans dépendre de la mise à l'échelle de la fenêtre};
-  \node[nre, text width=2.2cm, minimum height=0.6cm] (lnr) at (3.29,-33.0) {non exécutée};
-  \node[font=\scriptsize, anchor=west, text width=13.6cm, align=left] at (4.6,-33.0)
-    {cible prête mais jamais lancée jusqu'au bout (\texttt{turbor} : ROM système d'un turbo R absentes ; échec avant le lancement d'openMSX)};
   \node[xep, text width=2.2cm, minimum height=0.6cm] (lxe) at (3.29,-31.7) {serveur Xephyr};
   \node[font=\scriptsize, anchor=west, text width=13.6cm, align=left] at (4.6,-31.7)
     {capture de l'écran racine du serveur X imbriqué : émulateur piloté à la souris (dcmoto). Depuis la fin du jalon~4,

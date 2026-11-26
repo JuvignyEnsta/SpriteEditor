@@ -49,6 +49,9 @@ struct Target {
     secs: u32,
     /// ROM système à rendre visibles à openMSX.
     systemroms: Option<PathBuf>,
+    /// Processeur attendu au moment de la capture (`z80` ou `r800`), relevé
+    /// par openMSX ; avec `r800`, la cartouche bascule le turbo R en R800.
+    cpu: &'static str,
 }
 
 /// ROM système des turbo R dans openMSX 19.1 (SHA-1 des fichiers
@@ -174,23 +177,39 @@ pub fn run() -> Result<Outcome, String> {
         openmsx: "C-BIOS_MSX2+".into(),
         secs: 6,
         systemroms: None,
+        cpu: "z80",
     })
 }
 
 /// Exécute la vérification MSX turbo R : même cartouche, machine
-/// Panasonic (R800, V9958) ; le BIOS démarre en mode R800.
+/// Panasonic (R800, V9958), deux fois : telle que le BIOS la lance (mode
+/// Z80), puis après passage en mode R800 ROM par `CHGCPU` (accès au VDP
+/// ralentis par le S1990, accès trop rapides à la VRAM émulés par openMSX).
 ///
 /// # Erreurs
 /// ROM système absentes (voir [`turbo_r_machine`]), outils manquants.
 pub fn run_turbo_r() -> Result<Outcome, String> {
     let (openmsx, roms) = turbo_r_machine()?;
-    run_on(Target {
+    let mut ok = true;
+    let mut details = Vec::new();
+    for (name, cpu) in [("turbor-z80", "z80"), ("turbor", "r800")] {
+        let o = run_on(Target {
+            name,
+            machine: "msx-turbo-r",
+            openmsx: openmsx.clone(),
+            // Logo et initialisation du BIOS turbo R plus longs que C-BIOS.
+            secs: 15,
+            systemroms: Some(roms.clone()),
+            cpu,
+        })?;
+        ok &= o.ok;
+        details.push(format!("processeur {} :", cpu.to_uppercase()));
+        details.extend(o.details.into_iter().map(|d| format!("  {d}")));
+    }
+    Ok(Outcome {
         name: "turbor",
-        machine: "msx-turbo-r",
-        openmsx,
-        // Logo et initialisation du BIOS turbo R plus longs que C-BIOS.
-        secs: 15,
-        systemroms: Some(roms),
+        ok,
+        details,
     })
 }
 
@@ -220,6 +239,7 @@ fn run_on(target: Target) -> Result<Outcome, String> {
             height: SIZE.height as u8,
             fill,
             calibration: true,
+            r800: target.cpu == "r800",
             positions: &POSITIONS,
         }),
     )
@@ -264,6 +284,15 @@ fn run_on(target: Target) -> Result<Outcome, String> {
         target.secs,
         target.systemroms.as_deref(),
     )?;
+    // Processeur et réglage relevés par openMSX au moment de la capture.
+    let info = std::fs::read_to_string(dir.join(format!("info-openmsx-{}.txt", target.name)))
+        .unwrap_or_default();
+    let field = |k: &str| {
+        info.lines()
+            .find_map(|l| l.strip_prefix(k).map(|v| v.trim().to_owned()))
+            .unwrap_or_else(|| "?".into())
+    };
+    let (cpu, vram) = (field("cpu "), field("too_fast_vram_access "));
     let at = |x: u32, y: u32| img.get(ORIGIN.0 + x, ORIGIN.1 + y);
     let mut details = vec![
         format!(
@@ -304,10 +333,14 @@ fn run_on(target: Target) -> Result<Outcome, String> {
             "  premier écart (x, y, attendu 5 bits, capturé) : {f:?}"
         ));
     }
+    details.push(format!(
+        "  processeur actif à la capture : {cpu} (attendu {}) ; too_fast_vram_access = {vram}",
+        target.cpu
+    ));
     details.push(format!("fichiers : {}", dir.display()));
     Ok(Outcome {
         name: target.name,
-        ok: monotonic && mismatches == 0,
+        ok: monotonic && mismatches == 0 && cpu == target.cpu,
         details,
     })
 }

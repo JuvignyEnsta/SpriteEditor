@@ -161,10 +161,11 @@ Concrètement, l'éditeur :
     apparaissent dans les listes, grisés,
     mais ne sont ni éditables ni exportables.
   \item \textbf{Les exports natifs des machines rétro sont validés par
-    émulateur}, sauf l'écran \id{zx-scr}, le TO7 d'origine en 8 couleurs et
-    le MSX turbo~R : Spectrum (Fuse), C64 (VICE), CPC et CPC Plus (cpcec),
+    émulateur}, sauf l'écran \id{zx-scr} et le TO7 d'origine en 8
+    couleurs : Spectrum (Fuse), C64 (VICE), CPC et CPC Plus (cpcec),
     MSX1 et MSX2 (msxec \emph{et} openMSX ; openMSX seul pour SCREEN~5
-    à~8), MSX2+ (openMSX), SAM Coupé
+    à~8), MSX2+ et MSX turbo~R (openMSX ; turbo~R en Z80 et en R800),
+    SAM Coupé
     (SimCoupe, MODE~1 à~4), Amiga OCS (FS-UAE, A500) et AGA (FS-UAE, A1200),
     sprites comme bitplans, Atari ST, STE et Falcon (Hatari 2.4.1), Acorn
     Archimedes (MAME 0.264), Enterprise 128 (MAME 0.264), DAI (MAME 0.264),
@@ -183,9 +184,8 @@ Concrètement, l'éditeur :
     émulé lui-même ; ses sprites, comme ceux du TO7 en 8 couleurs, sont donc
     seulement \textbf{validés par tests (vecteurs)}, comme \id{pc-raw},
     \id{zx-scr} et les générateurs de code. Le turbo~R partage les exports
-    du MSX2+ : \id{msx2plus-yjk} y est \textbf{validé par tests (vecteurs)}
-    et la cartouche \id{msx2plus-rom} \textbf{expérimentale}, faute des ROM
-    système nécessaires à l'émulateur.
+    du MSX2+ ; ses ROM système, qu'openMSX ne fournit pas, ont été fournies
+    par l'utilisateur.
     \textbf{Aucun export n'a encore été vérifié sur matériel réel}
     (section~\ref{sec:verif-emulateur}).
 \end{itemize}

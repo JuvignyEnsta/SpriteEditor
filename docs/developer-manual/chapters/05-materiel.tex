@@ -1272,17 +1272,20 @@ FS-A1GT) a le même V9958 avec 128~Kio de VRAM (configurations d'openMSX
 dans le total des modes) et a sa propre liste de modes prévus,
 \code{planned::MSX\_TURBO\_R} (SCREEN~10/11, sprites matériels, comme
 \code{planned::MSX2PLUS}). La machine reste distincte pour que l'utilisateur
-la trouve et que son statut de vérification soit propre : les exporteurs
-\code{msx2plus-yjk} et \code{msx2plus-rom} surchargent
-\code{Exporter::status\_for} et renvoient, pour \code{msx-turbo-r},
-\code{TestedByVectors} (octets identiques au MSX2+, test
-\code{turbo\_r\_shares\_msx2plus\_yjk\_bytes\_with\_its\_own\_status}) et
-\code{Experimental} (cartouche assemblée par
-\code{example\_programs\_assemble} mais jamais exécutée par un R800
-émulé), contre \code{EmulatorVerified} pour \code{msx2plus}. La cible
-\code{sprite-verify turbor} est prête mais n'a pas été exécutée : les ROM
-système des FS-A1ST/GT sont absentes de l'environnement
-(section~\ref{sec:verif-msx2plus}). Le cahier annonçait un mode 512×512 en
+la trouve et que son statut de vérification soit propre. Jusqu'au
+25~novembre 2026, les exporteurs \code{msx2plus-yjk} et \code{msx2plus-rom}
+surchargeaient \code{Exporter::status\_for} pour renvoyer, sur
+\code{msx-turbo-r}, \code{TestedByVectors} et \code{Experimental} ; depuis
+que la cible \code{sprite-verify turbor} a exécuté la cartouche sur un
+FS-A1GT émulé (ROM système fournies par l'utilisateur), en Z80 puis en R800,
+avec 0~pixel différent (section~\ref{sec:verif-msx2plus}), ces surcharges sont
+retirées : les deux exporteurs sont \code{EmulatorVerified} sur les deux
+machines (octets identiques, test
+\code{turbo\_r\_shares\_msx2plus\_yjk\_bytes\_with\_its\_own\_status}).
+L'exécution a corrigé une hypothèse : le BIOS lance une cartouche en mode
+Z80 (relevé \code{get\_active\_cpu} d'openMSX), et non en mode R800 ; la
+cartouche d'exemple passe donc elle-même en mode R800 ROM
+(\code{YjkExample::r800}, section~\ref{sec:asm-msx2plus}). Le cahier annonçait un mode 512×512 en
 256 couleurs : il n'existe pas (le V9958 plafonne à 512×212 en 16 couleurs et
 à 256×212 en 256 couleurs ou en YJK) ; la correction est rappelée dans la
 note de la machine.
@@ -3626,8 +3629,8 @@ vérification : 22 novembre 2026 (23 novembre pour le turbo~R, les modes
 logiciels du CPC Plus, les modes bitmap du MSX2, l'Enterprise et le DAI ;
 24 novembre pour EHB, HAM6 et la routine au blitter de l'Amiga ;
 25 novembre pour le HAM8 et les modes LPIXEL et ATTRIBUTE de
-l'Enterprise ; 26 novembre pour le Sinclair QL, l'Apple //e et
-l'Apple IIGS) ; méthode :
+l'Enterprise ; 26 novembre pour le Sinclair QL, l'Apple //e,
+l'Apple IIGS et l'exécution du turbo~R) ; méthode :
 recherche documentaire puis tests de
 conformité. La section \enquote{Vérifications en émulateur (jalons 2 à 4)} du
 même fichier, qui couvre aussi le jalon~5 malgré son titre, consigne les
@@ -3679,7 +3682,7 @@ Falcon), CSpect, dcmoto, Oricutron et, au jalon~5, DOSBox, MAME et sQLux ;
     \code{sam-tech} (MODE~1 à~3) & manuel technique \cite{sam-techman} ; correspondance attribut → CLUT et permutation 1/2 du MODE~3 établies dans SimCoupe~1.2.15 \cite{simcoupe} avec une CLUT personnalisée \\
     \code{archimedes-vidc} & fiche technique du VIDC \cite{archimedes-vidc} (§~6.3.2 et 6.3.5), PRM de RISC~OS, chapitre VDU \cite{archimedes-prm}, code de MAME \cite{archimedes-mame-vidc} (\fichier{acorn\_vidc.cpp}) ; vérifié dans MAME~0.264 \cite{archimedes-mame} (\code{aa310}, RISC~OS~3.10) \\
     \code{msx2plus-yjk} & article YJK de Grauw \cite{grauw-yjk}, V9958 Technical Data Book (registre~25), code d'openMSX \cite{msx2plus-openmsx-yjk} (\fichier{BitmapConverter.cc}) et issue n\textsuperscript{o}~1394 \cite{msx2plus-openmsx-1394} (arrondi du bleu) ; vérifié dans openMSX~19.1 \cite{openmsx} \\
-    \code{msx-turbo-r} & configurations d'openMSX~19.1 \cite{openmsx} (\fichier{Panasonic\_FS-A1ST.xml}, \fichier{Panasonic\_FS-A1GT.xml} : V9958, 128~Kio) ; accès au VDP depuis le R800 : \emph{hypothèse} non vérifiée \\
+    \code{msx-turbo-r} & configurations d'openMSX~19.1 \cite{openmsx} (\fichier{Panasonic\_FS-A1ST.xml}, \fichier{Panasonic\_FS-A1GT.xml} : V9958, 128~Kio) ; cartouche exécutée sur FS-A1GT émulé en Z80 et en R800 (26~novembre 2026) : lancement d'une cartouche en mode Z80 relevé dans openMSX, accès au VDP depuis le R800 ralentis par le S1990 (vérifié en émulation seulement, \code{too\_fast\_vram\_access} = \code{real}) \\
     \code{amiga-planar} & Amiga Hardware Reference Manual \cite{amiga-hrm} (Playfield, Copper), spécification AA \cite{aga-spec}, EA IFF~85 et ILBM \cite{amiga-ilbm} ; vérifié dans FS-UAE~3.0.3 \cite{fsuae}, IFF relu par \code{ilbmtoppm} (Netpbm) \cite{amiga-netpbm} \\
     \code{amiga-ham-ehb} & HRM \cite{amiga-hrm} (Playfield : \enquote{Hold-and-modify mode}, \enquote{Extra-half-brite mode} ; Blitter), consulté pour \code{[amiga-planar]} (le miroir en ligne refuse désormais les accès automatisés) ; code de WinUAE \cite{winuae} lu le 24~novembre 2026 (\fichier{drawing.cpp} : \code{decode\_ham\_pixel}, \code{setlasthamcolor}, EHB ; le 25~novembre, \code{decode\_ham\_pixel\_aga} pour le HAM8 ; \fichier{blitter.cpp} : masques avant décalage, remise à zéro de l'ancienne donnée au départ d'un blit ; \fichier{custom.cpp} : \code{BLTSIZE}) ; spécification ILBM \cite{amiga-ilbm} (\code{CAMG}, \code{CMAP}) ; vérifié dans FS-UAE~3.0.3 \cite{fsuae} avec les deux routines, IFF relu par \code{ilbmtoppm} sauf en HAM8 (désaccord sur la place du code de contrôle, source \code{ham\_to\_ppm} de Netpbm lu le 25~novembre 2026) \\
     \code{cpc-asic} (logiciel) & Arnold V Specs Revised \cite{arnold-v} (registres de couleur \hex{\&6400--\&643F}) et sources du CPC \cite{cpcwiki-display,cpcwiki-palette} pour l'écran ; vérifié dans cpcec \cite{cpcec} \code{-m3} avec des encres hors des 27~couleurs du CPC \\
@@ -3783,8 +3786,11 @@ XBIOS du Falcon et celle du VGA n'ont pas été relues, leurs règles étant
 confirmées par l'exécution. À l'échelle 1,45 de la fenêtre FS-UAE,
 l'échantillonnage des pixels haute résolution Amiga était ambigu
 (186~écarts) ; une fenêtre de 1280×1024 sans bordure (échelle 2 × 4) donne
-0~écart (ADR-030). Les ROM système du turbo~R sont commerciales et absentes :
-sa vérification en émulateur n'a pas été exécutée (ADR-031). Pour
+0~écart (ADR-030). Les ROM système du turbo~R sont commerciales : sa
+vérification n'a été exécutée que le 26~novembre 2026, avec les ROM du
+FS-A1GT fournies par l'utilisateur ; elle a corrigé l'hypothèse \enquote{le
+BIOS démarre en mode R800}, fausse pour une cartouche, lancée en mode Z80
+(ADR-031). Pour
 l'Enterprise, le guide de Nick, MAME et la traduction se contredisent sur
 les bits hauts des marges et le nom des bits de couleur, et MAME ignore VRES
 et ne traite que 280~lignes ; en ATTRIBUTE, il recharge LD1 à chaque ligne
@@ -3924,9 +3930,12 @@ pas diverger du code.
     exécuté garde un statut inférieur par \code{status\_for} (TO7 8~couleurs :
     \code{TestedByVectors}, section~\ref{sec:asm-thomson}) ; de même, une
     machine qui réutilise les exporteurs d'une autre n'hérite pas de son
-    statut \enquote{validé par émulateur} : \code{status\_for} le donne par
-    machine (turbo~R : \code{TestedByVectors} pour les données,
-    \code{Experimental} pour la cartouche, ADR-031,
+    statut \enquote{validé par émulateur} tant qu'elle n'a pas été exécutée
+    elle-même : \code{status\_for} le donne par machine (TI-99/4A :
+    \code{TestedByVectors} pour \code{msx1-patterns}). Le turbo~R a suivi ce
+    chemin : \code{TestedByVectors} pour les données et \code{Experimental}
+    pour la cartouche, puis, une fois la cible \code{turbor} passée
+    (Z80 et R800, 0~écart), retrait des surcharges (ADR-031,
     section~\ref{sec:mat-msx2plus}).
   \item \textbf{Écrire les tests} dans le module \code{\#[cfg(test)]} du profil
     et dans \fichier{validate.rs} : pour \emph{chaque} règle importante, un test

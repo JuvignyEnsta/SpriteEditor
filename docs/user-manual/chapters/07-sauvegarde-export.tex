@@ -155,9 +155,10 @@ l'image à la bonne taille avant l'import.
     la machine ; possible même si le projet n'est pas conforme (le manifeste
     porte alors un avertissement).
   \item[expérimental] implémenté mais non vérifié par vecteurs de référence
-    ni exécuté sur la machine visée. Un seul cas dans cette version : la
-    cartouche \id{msx2plus-rom} pour le \textbf{MSX turbo~R}, qui s'assemble
-    mais n'a jamais été exécutée par un R800 (section~\ref{sec:sauv-msx2plus}).
+    ni exécuté sur la machine visée. Aucun exporteur n'a ce statut dans
+    cette version : le dernier, la cartouche \id{msx2plus-rom} pour le
+    \textbf{MSX turbo~R}, a été exécuté sur un turbo~R émulé le 26 novembre
+    2026 (section~\ref{sec:sauv-msx2plus}).
   \item[validé par tests (vecteurs)] encodeur comparé bit à bit à des vecteurs
     de référence calculés d'après la documentation matérielle, et relu par un
     décodeur inverse. C'est le niveau de \id{pc-raw}, \id{zx-scr} et des
@@ -166,9 +167,7 @@ l'image à la bonne taille avant l'import.
     écran comparé pixel par pixel (ou octet par octet) au résultat attendu :
     c'est le niveau de tous les exports natifs des machines rétro sauf
     \id{zx-scr}, \id{msx1-patterns} pour le TI-99/4A, les exports
-    Thomson du TO7 en 8 couleurs et les deux exports du MSX turbo~R
-    (\id{msx2plus-yjk} : validé par tests ; \id{msx2plus-rom} :
-    expérimental) (tableau~\ref{tab:verif},
+    Thomson du TO7 en 8 couleurs (tableau~\ref{tab:verif},
     section~\ref{sec:verif-emulateur}).
   \item[validé sur matériel] vérifié sur la machine réelle --- aucun export ne
     l'est encore.
@@ -268,7 +267,7 @@ sprite1	défaut	0	0	0	32	32	0	0	8	boucle	avant	-	-
 Le tableau~\ref{tab:exporteurs} décrit les exporteurs de données. Statut :
 \enquote{validé par tests (vecteurs)} pour \id{pc-raw} et \id{zx-scr},
 ainsi que pour \id{msx1-patterns} sur TI-99/4A, \id{thomson-linear} sur
-TO7 en 8 couleurs et \id{msx2plus-yjk} sur MSX turbo~R ; \enquote{validé
+TO7 en 8 couleurs ; \enquote{validé
 par émulateur} pour tous les autres (tableau~\ref{tab:verif}). Le statut
 affiché dépend donc parfois de la machine ou du mode du projet.
 Les exporteurs qui ajoutent une routine ou un programme d'exemple sont décrits
@@ -567,8 +566,9 @@ sections~\ref{sec:sauv-vga} à~\ref{sec:sauv-to9}.
     programme.
   \item Aucun export n'a été vérifié sur la machine réelle ; le TI-99/4A
     n'a pas été émulé, le TO7 d'origine (8 couleurs) n'a pas été exécuté
-    dans dcmoto, et aucun export n'a été exécuté sur un MSX turbo~R émulé
-    (ROM système absentes).
+    dans dcmoto ; le MSX turbo~R n'a été émulé qu'avec des ROM système
+    fournies par l'utilisateur, absentes d'une installation ordinaire
+    d'openMSX.
   \item Les fichiers \fichier{.zxs}, \fichier{.cpcs}, \fichier{.sam1} à
     \fichier{.sam4}, \fichier{.stp}, \fichier{.fp8}, \fichier{.ftc},
     \fichier{.thm}, \fichier{.ohr}, \fichier{.vgs}, \fichier{.arc},
@@ -728,8 +728,7 @@ gère pas le 65816). Ce programme est généré par le même code que celui
 qu'exécute l'outil \id{sprite-verify} : ce que l'utilisateur obtient est
 exactement ce qui a été vérifié dans l'émulateur. Tous ces exporteurs ont
 le statut \enquote{validé par émulateur}, sauf \id{thomson-asm} pour le
-TO7 d'origine (8 couleurs), \enquote{validé par tests (vecteurs)}, et
-\id{msx2plus-rom} pour le MSX turbo~R, \enquote{expérimental}. Pour ce
+TO7 d'origine (8 couleurs), \enquote{validé par tests (vecteurs)}. Pour ce
 manuel, tous les programmes d'exemple des machines du jalon~5, du
 Sinclair QL, de l'Apple~//e et de l'Apple IIGS ont été réellement produits
 par \lstinline{sprite-cli export} et assemblés sans erreur avec les
@@ -936,10 +935,11 @@ commandes du tableau.
   \id{msx2plus-}\allowbreak\id{rom} (MSX2+, turbo~R) & \fichier{yjk\_draw.asm},
     \fichier{<nom>.yjk} (première frame), \fichier{exemple.asm} →
     \fichier{exemple.rom} (cartouche de 16~Ko) &
-    SCREEN~12 par les registres du VDP, fond, première frame en ligne~60,
-    groupe~16 ; ne rend pas la main (section~\ref{sec:sauv-msx2plus},
+    passage en mode R800 sur turbo~R (\texttt{CHGCPU}), SCREEN~12 par les
+    registres du VDP, fond, première frame en ligne~60, groupe~16 ; ne rend
+    pas la main (section~\ref{sec:sauv-msx2plus},
     chapitre~\ref{chap:tuto-jalon5}). Vérifié dans openMSX 19.1 (C-BIOS
-    MSX2+) ; expérimental sur turbo~R. \\
+    MSX2+ ; Panasonic FS-A1GT en Z80 et en R800). \\
   \id{amiga-asm} (Amiga, modes logiciels) & \fichier{amiga\_blit.s},
     \fichier{amiga\_draw.s}, \fichier{<nom>.bob} (première frame),
     \fichier{<nom>.pal}, \fichier{exemple.s} → \fichier{exemple}
@@ -1343,32 +1343,34 @@ l'écrit directement en mémoire par un script Lua de MAME avant de taper
 Le mode \id{sw-yjk} (section~\ref{sec:msx2plus}, contrainte des groupes
 YJK à la section~\ref{sec:yjk}) est commun au MSX2+ (\id{msx2plus}) et au
 MSX turbo~R (\id{msx-turbo-r}), qui ont le même V9958 : les octets exportés
-sont identiques. Le statut dépend pourtant de la machine du projet, et la
-fenêtre \ui{Exporter} comme le manifeste affichent celui de la machine :
-\begin{center}
-\begin{tabular}{@{}lll@{}}
-  \toprule
-  Exporteur & MSX2+ & MSX turbo~R \\
-  \midrule
-  \id{msx2plus-yjk} & validé par émulateur & validé par tests (vecteurs) \\
-  \id{msx2plus-rom} & validé par émulateur & expérimental \\
-  \bottomrule
-\end{tabular}
-\end{center}
+sont identiques. Les deux exporteurs sont \enquote{validés par émulateur}
+sur les deux machines ; la fenêtre \ui{Exporter} comme le manifeste
+affichent le statut propre à la machine du projet, aujourd'hui le même.
 Sur MSX2+, la cartouche d'exemple a été exécutée dans openMSX 19.1
 \cite{openmsx} (machine C-BIOS MSX2+) : 0 pixel différent sur 256×212. Sur
-turbo~R, la même vérification (\id{sprite-verify turbor}) est prête mais n'a
-pas pu être exécutée, faute des ROM système d'un Panasonic FS-A1ST ou
-FS-A1GT ; la cartouche s'assemble, mais rien ne garantit encore que les accès
-au VDP depuis le R800 se comportent comme prévu. Extrait réel du manifeste
-d'un projet turbo~R :
+turbo~R, \id{sprite-verify turbor} exécute la même cartouche sur un
+Panasonic FS-A1GT émulé, dont les ROM système (microprogramme et police
+kanji) ont été fournies par l'utilisateur, et cela \textbf{deux fois} :
+\begin{itemize}
+  \item telle que le BIOS la lance, c'est-à-dire en mode \textbf{Z80} (le
+    BIOS du turbo~R démarre le BASIC en mode R800, mais lance une
+    cartouche en mode Z80 : relevé du processeur actif dans openMSX) ;
+  \item après passage en mode \textbf{R800} ROM par l'appel BIOS
+    \texttt{CHGCPU}, comme le fait la cartouche exportée.
+\end{itemize}
+Résultat le 26 novembre 2026 : 0 pixel différent sur 256×212 dans les deux
+cas, avec l'émulation des accès trop rapides au VDP activée (réglage
+openMSX \texttt{too\_fast\_vram\_access} = \texttt{real}). Depuis le R800,
+c'est le contrôleur S1990 qui ralentit les accès aux ports du VDP : la
+routine \id{yjk\_draw} n'a besoin d'aucune attente. Rien n'a été vérifié
+sur un turbo~R réel. Extrait réel du manifeste d'un projet turbo~R :
 \begin{lstlisting}
 machine     : MSX turbo R (msx-turbo-r)
 modèles     : Panasonic FS-A1ST, Panasonic FS-A1GT
 mode        : Logiciel, SCREEN 12 (256×212, YJK, 19 268 couleurs) (sw-yjk)
 type        : sprite logiciel
 exporteur   : MSX2+ / turbo R : routine Z80 YJK (sjasmplus) + cartouche d'exemple SCREEN 12 (msx2plus-rom)
-statut      : expérimental
+statut      : validé par émulateur
 \end{lstlisting}
 
 \paragraph{\ui{MSX2+ / turbo R SCREEN 12 : sprite YJK (groupes de 4 pixels)
@@ -1411,14 +1413,20 @@ sprite) et \fichier{exemple.asm}.
 \end{center}
 \fichier{exemple.asm}, assemblé par \lstinline{sjasmplus exemple.asm}, donne
 \fichier{exemple.rom}, une cartouche de 16~Ko en \texttt{\&4000} (en-tête
-\enquote{AB}) : elle masque les interruptions, passe en SCREEN~12 en écrivant
+\enquote{AB}) : sur un turbo~R (octet de version du BIOS en
+\texttt{\&002D} au moins égal à~3), elle passe d'abord en mode R800 ROM par
+l'appel BIOS \texttt{CHGCPU} (\texttt{\&0180}, \texttt{A} =
+\texttt{\&81}, voyant du processeur inchangé), le BIOS l'ayant lancée en
+mode Z80 ; sur MSX2+, ce test est sans effet. Elle masque ensuite les
+interruptions, passe en SCREEN~12 en écrivant
 directement les registres du VDP (R\#0 = \texttt{\&0E}, R\#1 =
 \texttt{\&40}, R\#2 = \texttt{\&1F}, R\#8 = \texttt{\&08}, R\#9 =
 \texttt{\&80}, R\#25 = \texttt{\&08}, R\#7 = \texttt{\&00}), remplit les
 212 lignes de l'écran, affiche la frame en ligne~60, groupe~16 ($x = 64$),
 et \textbf{ne rend pas la main}. Commande utilisée par la vérification, avec
 en plus des options d'automatisation :
-\lstinline{openmsx -machine C-BIOS_MSX2+ -cart exemple.rom}. Le tutoriel du
+\lstinline{openmsx -machine C-BIOS_MSX2+ -cart exemple.rom} (sur turbo~R,
+\lstinline{-machine Panasonic_FS-A1GT}). Le tutoriel du
 chapitre~\ref{chap:tuto-jalon5} déroule ce parcours sur un exemple.
 
 \subsection{Amiga, modes logiciels en bitplans (\id{amiga-planar}, \id{amiga-asm})}
@@ -3644,8 +3652,8 @@ d'export, ligne \texttt{statut} du manifeste, \lstinline{sprite-cli exporters}).
 Du moins au plus sûr :
 \begin{enumerate}
   \item \textbf{générique} : format d'échange, sans prétention de conformité ;
-  \item \textbf{expérimental} : implémenté, non vérifié (seul cas :
-    \id{msx2plus-rom} pour le MSX turbo~R) ;
+  \item \textbf{expérimental} : implémenté, non vérifié (aucun exporteur
+    dans cette version) ;
   \item \textbf{validé par tests (vecteurs)} : octets comparés à des valeurs
     calculées à la main d'après la documentation technique, et relus par un
     décodeur inverse. Ce niveau garantit la fidélité à la documentation,
@@ -3690,7 +3698,7 @@ Du moins au plus sûr :
   \id{vga-linear}, \id{vga-asm} & validé par émulateur & DOSBox 0.74-3 \cite{vga-dosbox} (\texttt{svga\_s3}), palette DAC personnalisée, sprite masqué en trois positions ; couleurs comparées à $\pm 4$ \\
   \id{archimedes-}\allowbreak\id{sprite}, \id{archimedes-}\allowbreak\id{asm} & validé par émulateur & MAME 0.264 \cite{archimedes-mame} (\texttt{aa310}, RISC OS 3.10, ROM fournies par l'utilisateur), modes 9, 12 et 13 \\
   \id{amiga-planar}, \id{amiga-asm} & validé par émulateur & FS-UAE 3.0.3 : OCS 320×256 en 32 et 16 couleurs, 640×256 en 16 couleurs, Extra Half-Brite et HAM6 (A500), AGA 320×256 en 256 couleurs et HAM8 (A1200), chacun avec la routine au blitter et la routine 68000 ; images \fichier{.iff} relues par \texttt{ilbmtoppm}, sauf en HAM8 (convention de Netpbm différente du matériel) \\
-  \id{msx2plus-yjk}, \id{msx2plus-rom} & validé par émulateur (MSX2+) & openMSX 19.1 (C-BIOS MSX2+) ; sur MSX turbo~R : \id{msx2plus-yjk} \enquote{validé par tests (vecteurs)}, \id{msx2plus-rom} \enquote{expérimental} (cible \id{turbor} non exécutée, ROM système absentes) \\
+  \id{msx2plus-yjk}, \id{msx2plus-rom} & validé par émulateur & openMSX 19.1 : C-BIOS MSX2+ ; MSX turbo~R Panasonic FS-A1GT (ROM système fournies par l'utilisateur), cartouche exécutée en Z80 puis en R800, accès trop rapides au VDP émulés \\
   \id{pc-raw}, \id{zx-scr} & validé par tests (vecteurs) & pas exécutés dans un émulateur \\
   \id{code-c}, \id{code-rust}, \id{code-python} & validé par tests (vecteurs) & compilation vérifiée ; le niveau de l'exporteur natif utilisé est rappelé dans l'en-tête \\
   \bottomrule
@@ -3702,10 +3710,8 @@ Aucun export n'est \enquote{validé sur matériel}. Le TI-99/4A n'a pas été
 elle-même reste au niveau \enquote{validé par tests (vecteurs)}. Il en va de
 même pour le TO7 d'origine en 8 couleurs : sa cartouche ne démarre qu'après
 une touche du menu, que l'automatisation de dcmoto ne sait pas envoyer. Le
-MSX turbo~R n'a pas été émulé non plus : la vérification \id{turbor} exige
-les ROM système d'un Panasonic FS-A1ST ou FS-A1GT, absentes de
-l'environnement de développement ; ses données restent \enquote{validées par
-tests (vecteurs)} et sa cartouche \enquote{expérimentale}. Retro Virtual
+MSX turbo~R est émulé (FS-A1GT, en Z80 et en R800) avec des ROM système
+fournies par l'utilisateur, qu'openMSX ne livre pas. Retro Virtual
 Machine ne s'automatise pas en ligne de commande : il n'a pas été utilisé.
 MAME sert à l'Archimedes et à l'Enterprise~128, avec des ROM fournies par
 l'utilisateur ; pour l'Enterprise, le programme d'exemple est écrit
@@ -3751,7 +3757,7 @@ cargo run -p sprite-verify -- msx2       # msx2-sprites + msx2-rom dans msxec et
 cargo run -p sprite-verify -- msx2-or    # combinaison OU (bit CC) d'une scène MSX2
 cargo run -p sprite-verify -- msx2-sw    # msx2-bitmap + msx2_bmp_draw, SCREEN 5 à 8 dans openMSX
 cargo run -p sprite-verify -- msx2plus   # msx2plus-yjk + msx2plus-rom dans openMSX (C-BIOS MSX2+)
-cargo run -p sprite-verify -- turbor     # la même cartouche sur MSX turbo R (ROM système requises)
+cargo run -p sprite-verify -- turbor     # la même cartouche sur MSX turbo R, en Z80 puis en R800 (ROM requises)
 cargo run -p sprite-verify -- sam        # sam-linear + sam-asm dans SimCoupe (MODE 4, puis 1 à 3)
 cargo run -p sprite-verify -- amiga      # amiga-sprite simple et attaché dans FS-UAE (A500)
 cargo run -p sprite-verify -- aga        # amiga-aga-sprite 16/32/64 px dans FS-UAE (A1200)
@@ -3770,10 +3776,17 @@ cargo run -p sprite-verify -- vga        # vga-linear + vga-asm dans DOSBox (mod
 cargo run -p sprite-verify -- all        # toutes les cibles (par défaut)
 \end{lstlisting}
 Il n'y a pas de cible \id{falcon} : le Falcon est vérifié par la cible
-\id{atari}, après le ST et le STE. La cible \id{turbor} n'a jamais été
-exécutée faute de ROM système ; sans elles, elle échoue avec un message qui
-indique les fichiers attendus, et \lstinline{sprite-verify all} se termine
-donc par un code de sortie 1 dans un environnement qui n'en dispose pas.
+\id{atari}, après le ST et le STE. La cible \id{turbor} a été exécutée
+le 26 novembre 2026 avec des ROM système fournies par l'utilisateur, par
+exemple :
+\begin{lstlisting}[language=bash]
+OPENMSX_SYSTEMROMS=~/Emulations/MSX cargo run -p sprite-verify -- turbor
+\end{lstlisting}
+Elle exécute la cartouche deux fois (Z80, puis R800) et échoue aussi si le
+processeur actif relevé par openMSX au moment de la capture n'est pas celui
+attendu. Sans les ROM, elle échoue avec un message qui indique les fichiers
+attendus, et \lstinline{sprite-verify all} se termine donc par un code de
+sortie 1 dans un environnement qui n'en dispose pas.
 
 \paragraph{Affichage isolé.} Tous les émulateurs, sauf MAME pour
 l'Enterprise, le DAI, l'Apple~//e et l'Apple IIGS (lancé sans fenêtre,
@@ -3814,7 +3827,8 @@ les cibles :
     par leur empreinte SHA-1, listée dans
     \fichier{/usr/share/\allowbreak openmsx/\allowbreak machines/\allowbreak Panasonic\_FS-A1*.xml}), dans
     \fichier{\textasciitilde/.openMSX/share/systemroms} ou dans le
-    répertoire désigné par la variable \texttt{OPENMSX\_SYSTEMROMS} ;
+    répertoire désigné par la variable \texttt{OPENMSX\_SYSTEMROMS} (la
+    vérification du 26 novembre 2026 a utilisé celles du FS-A1GT) ;
   \item SAM Coupé : \texttt{simcoupe} \cite{simcoupe} ;
   \item Amiga : FS-UAE \cite{fsuae} (\texttt{fs-uae} ou
     \texttt{fsuae.fs-uae}) avec une ROM Kickstart~1.3
@@ -4072,8 +4086,9 @@ TO7/70, TO8 en attributs, bitmap~4 et bitmap~16, TO9 en attributs) ; 0 octet dif
 Pour les machines du jalon~5, également 0 pixel différent dans DOSBox
 (couleurs DAC à $\pm 4$), Hatari (Falcon, 256 couleurs et couleur vraie),
 MAME (Archimedes, modes 9, 12 et 13), openMSX (MSX2+ SCREEN~12, 256×212) et
-FS-UAE (modes logiciels OCS et AGA). Le TO7 en 8 couleurs et le MSX turbo~R
-n'ont pas été exécutés. Le 23 novembre 2026, la cible \id{cpcplus},
+FS-UAE (modes logiciels OCS et AGA). Le TO7 en 8 couleurs n'a pas été
+exécuté ; le MSX turbo~R l'a été le 26 novembre 2026 (FS-A1GT, 0 pixel
+différent en Z80 et en R800). Le 23 novembre 2026, la cible \id{cpcplus},
 étendue aux modes logiciels du CPC Plus, a donné 0 pixel différent sur
 l'écran entier dans les modes 0, 1 et 2 (couleur du fond identique à
 l'encre de 12~bits demandée), les sprites matériels ×1, ×2, ×4 restant à

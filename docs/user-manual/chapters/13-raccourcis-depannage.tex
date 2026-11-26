@@ -515,10 +515,15 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     besoin du microprogramme et de la police kanji d'un Panasonic FS-A1ST ou
     FS-A1GT. Placez-les dans \fichier{\textasciitilde/.openMSX/share/systemroms/}
     ou désignez leur répertoire par \texttt{OPENMSX\_SYSTEMROMS} ; le message
-    rappelle où trouver les sommes SHA-1 attendues. Sans ces ROM, la cible
-    \texttt{turbor} (et donc \texttt{all}) échoue, et les exports
-    \id{msx2plus-yjk} et \id{msx2plus-rom} restent affichés, pour le turbo~R,
-    \enquote{validé par tests (vecteurs)} et \enquote{expérimental}.
+    rappelle où trouver les sommes SHA-1 attendues. Exemple :
+    \lstinline{OPENMSX_SYSTEMROMS=~/Emulations/MSX cargo run -p sprite-verify -- turbor}.
+    Sans ces ROM, la cible \texttt{turbor} (et donc \texttt{all}) échoue ;
+    le statut affiché des exports \id{msx2plus-yjk} et \id{msx2plus-rom}
+    (\enquote{validé par émulateur}, établi le 26 novembre 2026 sur un
+    FS-A1GT émulé) ne change pas, mais vous ne pouvez pas refaire la
+    vérification vous-même. Si la cible signale un processeur actif
+    inattendu (\enquote{attendu r800}), la cartouche n'est pas passée en
+    mode R800 : vérifiez que la machine openMSX est bien un turbo~R.
   \item[\id{sprite-verify enterprise} : \enquote{ep128.zip introuvable (variable EP\_ROMPATH)}]
     MAME ne fournit pas les ROM de l'Enterprise : placez \fichier{ep128.zip}
     (jeu de ROM du pilote \texttt{ep128} de MAME) dans
@@ -1034,10 +1039,9 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     machines rétro sont validés par émulateur, sauf \id{zx-scr},
     \id{msx1-patterns} pour le TI-99/4A (non émulé), \id{thomson-linear}
     et \id{thomson-asm} pour le TO7 d'origine (non exécuté), affichés
-    \enquote{validé par tests}, et les exports du \textbf{turbo~R} :
-    \id{msx2plus-yjk} y est \enquote{validé par tests (vecteurs)} et la
-    cartouche \id{msx2plus-rom} \enquote{expérimentale}, faute d'exécution
-    sur un turbo~R émulé (ROM système nécessaires). Les exports de
+    \enquote{validé par tests}. Les exports du \textbf{turbo~R} ont été
+    émulés sur un FS-A1GT avec des ROM système fournies par l'utilisateur
+    (openMSX ne les livre pas). Les exports de
     l'Enterprise sont affichés \enquote{validés par émulateur} pour les deux
     modèles, mais seul l'Enterprise~128 a été émulé ; ceux du DAI sont
     validés dans MAME, programme écrit directement en mémoire ; ceux du
@@ -1053,7 +1057,8 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
   \item \textbf{MSX2+ et turbo~R} : seul le SCREEN~12 est éditable ; les
     couleurs suivent les formules d'openMSX, qui diffèrent d'un niveau de
     bleu de la fiche du V9958 pour certains triplets. L'accès au
-    VDP depuis le R800 du turbo~R n'a pas été vérifié.
+    VDP depuis le R800 du turbo~R (ralenti par le S1990) n'a été vérifié
+    que dans openMSX, pas sur une machine réelle.
   \item \textbf{VGA, Falcon et Archimedes} : un seul mode ou une seule
     résolution par machine (mode 13h ; 320×240 sur Falcon ; modes 9, 12 et
     13 sur Archimedes). Les pixels du mode 13h sont affichés carrés (ils

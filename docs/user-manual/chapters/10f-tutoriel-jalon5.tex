@@ -16,9 +16,11 @@ Sur MSX2+, \id{msx2plus-yjk} et \id{msx2plus-rom} sont \enquote{validés par
 émulateur} : \id{sprite-verify msx2plus} exécute la cartouche d'exemple dans
 openMSX 19.1 \cite{openmsx} (machine C-BIOS MSX2+) et compare l'écran,
 pixel par pixel, à l'écran attendu : 0 pixel différent sur 256×212. Sur
-\textbf{MSX turbo~R}, les mêmes exports n'ont pas été exécutés (ROM système
-absentes) : données \enquote{validées par tests (vecteurs)}, cartouche
-\enquote{expérimentale} (section~\ref{sec:sauv-msx2plus}). Sur PC,
+\textbf{MSX turbo~R}, ils sont aussi \enquote{validés par émulateur} :
+\id{sprite-verify turbor} exécute la même cartouche sur un Panasonic
+FS-A1GT émulé (ROM système fournies par l'utilisateur), une fois en mode
+Z80, tel que le BIOS lance une cartouche, puis une fois en mode R800 :
+0 pixel différent dans les deux cas (section~\ref{sec:sauv-msx2plus}). Sur PC,
 \id{vga-linear} et \id{vga-asm} sont \enquote{validés par émulateur} dans
 DOSBox 0.74-3 \cite{vga-dosbox} : 0 pixel différent. Aucun de ces exports
 n'a été vérifié sur une machine réelle. Pour ce manuel, les commandes
@@ -225,13 +227,13 @@ gemme_gemme.yjk : « gemme » 16×16, 4 groupe(s) par ligne, 512 octets par fram
 \section{MSX2+ : routine et cartouche d'exemple (\id{msx2plus-rom})}
 
 Choisissez \ui{MSX2+ / turbo R : routine Z80 YJK (sjasmplus) + cartouche
-d'exemple SCREEN 12 --- validé par émulateur} (\enquote{expérimental} pour
-un projet turbo~R). Sortie réelle :
+d'exemple SCREEN 12 --- validé par émulateur} (même statut pour un projet
+turbo~R). Sortie réelle :
 \begin{lstlisting}
 $ sprite-cli export gemme-repare.rsprite --format msx2plus-rom --out export
 export/yjk_draw.asm (1567 octets)
 export/gemme.yjk (512 octets)
-export/exemple.asm (2839 octets)
+export/exemple.asm (3025 octets)
 export/gemme.manifest.txt (899 octets)
 \end{lstlisting}
 \fichier{gemme.yjk} ne contient que la \textbf{première frame du premier
@@ -249,10 +251,15 @@ Pass 1 complete (0 errors)
 Pass 2 complete (0 errors)
 include data: name=gemme.yjk (512 bytes) Offset=0  Len=512
 Pass 3 complete
-Errors: 0, warnings: 0, compiled: 106 lines, work time: 0.002 seconds
+Errors: 0, warnings: 0, compiled: 111 lines, work time: 0.001 seconds
 \end{lstlisting}
 \fichier{exemple.rom} (16\,384 octets) est une cartouche MSX en
-\texttt{\&4000} : elle passe en SCREEN~12 en programmant directement le VDP,
+\texttt{\&4000} : sur un turbo~R (octet de version du BIOS en
+\texttt{\&002D} au moins égal à~3), elle passe d'abord du mode Z80, dans
+lequel le BIOS lance toute cartouche, au mode R800 ROM par l'appel BIOS
+\texttt{CHGCPU} (\texttt{\&0180}, \texttt{A} = \texttt{\&81}) ; sur MSX2+,
+ce test n'a aucun effet. Elle passe ensuite en SCREEN~12 en programmant
+directement le VDP,
 remplit l'écran de noir, affiche la gemme en ligne~60, groupe~16 (soit
 $x = 64$), puis boucle sans rendre la main.
 
@@ -265,7 +272,8 @@ C'est la machine qu'utilise \id{sprite-verify}, avec son propre programme de
 test généré par le même code (ligne d'étalonnage, sprite 32×24 en trois
 positions) ; d'après le programme, la gemme réparée devrait apparaître sur
 fond noir. Pour un turbo~R, il faut une machine openMSX Panasonic FS-A1ST ou
-FS-A1GT et ses ROM système, non fournies.
+FS-A1GT et ses ROM système, non fournies avec openMSX (c'est le FS-A1GT
+qu'utilise \lstinline{sprite-verify turbor}, en Z80 puis en R800).
 
 \paragraph{Utiliser la routine dans votre programme.} Le programme
 ci-dessous a été vérifié par assemblage (\lstinline{sjasmplus jeu.asm}, sans
