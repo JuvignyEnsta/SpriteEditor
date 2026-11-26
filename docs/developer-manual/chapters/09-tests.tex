@@ -128,10 +128,19 @@ quatre modes LPIXEL ayant été ajoutés à
 \code{example\_programs\_assemble} et les cinq nouveaux modes au
 \code{test\_projects\_are\_compliant} d'\code{enterprise} (nombre de
 tests de \crate{sprite-verify} inchangé) ;
+DAI 528~points (26~novembre 2026, ADR-040) : 279, aucun test ajouté, les
+deux modes \code{sw-528-16} et \code{sw-528-4} ayant été ajoutés aux
+tests existants \code{profiles::dai::tests::layouts},
+\code{dai\_roundtrip\_and\_registers},
+\code{dai\_examples\_assemble\_as\_8080} (avec des assertions sur
+\code{dai\_list\_bytes} et \code{dai\_padding\_lines}) et
+\code{test\_projects\_are\_compliant} de \crate{sprite-verify}
+(constante \code{MODES} de huit modes) ;
 totaux obtenus en additionnant les lignes \code{test result} de
 \code{cargo test -{}-workspace}, mesure refaite le 25 novembre 2026 avec
 \code{rustc 1.93.0} (279 : exécution de l'auteur des modifications de
-l'Enterprise, non relancée pour la rédaction de cette mise à jour ; le
+l'Enterprise, puis de nouveau 279 le 26~novembre 2026 après celles du DAI
+528~points, non relancées pour la rédaction de ces mises à jour ; le
 décompte des attributs \code{\#[test]} de \crate{sprite-hardware} et
 \crate{sprite-formats}, 81 et 90, a été refait dans le source) ; le nombre d'attributs \code{\#[test]} par crate
 concorde avec le tableau~\ref{tab:test-counts}),
@@ -210,7 +219,10 @@ trois tests des modes LPIXEL et ATTRIBUTE de l'Enterprise et les
 extensions qui les accompagnent (modifications postérieures à la révision
 \code{e28318e}, non commitées lors de la rédaction ; noms relevés dans le
 source et dans \fichier{traceability.md}, ligne M17b, total de 279
-communiqué par l'auteur des modifications) :
+communiqué par l'auteur des modifications), enfin les cas du DAI
+528~points ajoutés à quatre tests existants (modifications postérieures à
+la révision \code{5500df5}, non commitées lors de la rédaction ; ligne
+M17c de \fichier{traceability.md}) :
 
 \begin{longtable}{@{}p{5.6cm}p{9.2cm}@{}}
   \caption{Tests ajoutés au jalon~5.}\label{tab:tests-j5}\\
@@ -252,12 +264,12 @@ communiqué par l'auteur des modifications) :
   quatre cas de \code{example\_programs\_assemble} (\fichier{export.rs}) & cas ajoutés à un test existant : \code{ep-asm} pour \code{enterprise/sw-pixel2} à \code{sw-pixel256}, application \code{exemple.com} assemblée par sjasmplus (section~\ref{sec:asm-tests}) \\
   \code{test\_projects\_are\_compliant} (\fichier{enterprise.rs} de \crate{sprite-verify}) & les projets de test des quatre modes PIXEL (32×16, 16×16, 16×16, 8×16 ; encres \code{INKS}, bloc FIXBIAS~9 en 16~couleurs, octets Nick variés en 256~couleurs) n'ont aucune erreur de \code{validate\_project} \\
   \code{mame\_colours} (\fichier{enterprise.rs} de \crate{sprite-verify}) & \code{mame\_rgb} reproduit la table de couleurs de MAME : \hex{\&49} → (255, 0, 0), \hex{\&92} → (0, 255, 0), \hex{\&24} → (0, 0, 255), \hex{\&01} → (153, 0, 0) \\
-  \code{layouts} (\fichier{profiles/dai.rs}) & \code{bytes\_per\_line} et \code{mode\_byte} : (90, \hex{\&A0}) pour \code{sw-352-16}, (46, \hex{\&11}) pour \code{sw-176-4}, (24, \hex{\&83}) pour \code{sw-88-16} ; pour les six modes, $\mathit{lines} \times 2 (r + 1) = 520$ balayages et hauteur d'écran du profil = \code{lines} \\
+  \code{layouts} (\fichier{profiles/dai.rs}) & \code{bytes\_per\_line} et \code{mode\_byte} : (90, \hex{\&A0}) pour \code{sw-352-16}, (46, \hex{\&11}) pour \code{sw-176-4}, (24, \hex{\&83}) pour \code{sw-88-16}, (134, \hex{\&B0}) pour \code{sw-528-16} et octet de mode \hex{\&30} pour \code{sw-528-4} (26~novembre 2026) ; pour les huit modes, $\mathit{lines} \times 2 (r + 1) = 520$ balayages (480 en 528~points) et hauteur d'écran du profil = \code{lines} \\
   \code{dai\_fields\_two\_colours\_and\_uniform\_mask} (\fichier{validate.rs}) & \code{sw-352-16}, sprite 16×1 aux couleurs 3 et~9 : aucun diagnostic ; point (12, 0) effacé : seulement \code{block.mask} sur \code{Rect::new(8, 0, 8, 1)} ; couleur~14 en (1, 0) : \code{block.colors} sur \code{Rect::new(0, 0, 8, 1)} ; \code{repair\_frame} produit l'action \enquote{\texttt{masque uniformisé}}, le sprite réparé n'a plus de diagnostic et le point (12, 0) est redevenu opaque (7~points opaques sur~8) \\
   \code{reference\_vectors} (\fichier{native/dai.rs}) & vecteurs du tableau~\ref{tab:vec-dai} : 16~couleurs \hex{00 D1 39}, \hex{00 FF 77}, \hex{FF 00 00} ; refus d'un champ partiellement transparent et d'un champ à trois couleurs ; 4~couleurs \hex{08 36 55} ; aller-retour par \code{decode\_frame} ; \code{encode\_registers} \\
-  \code{dai\_roundtrip\_and\_registers} (\fichier{export.rs}) & dans les six modes, un motif (deux couleurs par champ et champs effacés en 16~couleurs, points effacés en 4~couleurs) exporté par \code{dai-linear} est relu point à point par \code{decode\_frame} ; le \code{.pal} n'existe qu'en 4~couleurs et vaut \hex{00 05 0A 0F} \\
-  \code{dai\_examples\_assemble\_as\_8080} (\fichier{export.rs}) & \code{dai-asm} pour les six modes : \code{sjasmplus -{}-i8080} assemble \code{exemple.asm} sans erreur ; \code{exemple.bin} commence par \hex{F3} (\code{DI}) et tient sous \hex{\&4000} (section~\ref{sec:asm-tests}) \\
-  \code{test\_projects\_are\_compliant} (\fichier{dai.rs} de \crate{sprite-verify}) & les projets de test des six modes (16×16 ; deux couleurs par champ et champs effacés en 16~couleurs ; registres 1, 3, 12, 14 et points effacés en 4~couleurs) n'ont aucune erreur de \code{validate\_project} \\
+  \code{dai\_roundtrip\_and\_registers} (\fichier{export.rs}) & dans les huit modes (528~points ajoutés le 26~novembre 2026), un motif (deux couleurs par champ et champs effacés en 16~couleurs, points effacés en 4~couleurs) exporté par \code{dai-linear} est relu point à point par \code{decode\_frame} ; le \code{.pal} n'existe qu'en 4~couleurs et vaut \hex{00 05 0A 0F} \\
+  \code{dai\_examples\_assemble\_as\_8080} (\fichier{export.rs}) & \code{dai-asm} pour les huit modes : \code{sjasmplus -{}-i8080} assemble \code{exemple.asm} sans erreur ; \code{exemple.bin} commence par \hex{F3} (\code{DI}) et tient sous \hex{\&4000} ; depuis le 26~novembre 2026, \code{dai\_list\_bytes} du mode $\le \hex{0x8000}$ (liste au-dessus de \hex{\&4000}), \code{dai\_padding\_lines(260, 0)} = 3, \code{(240, 0)} = 4, \code{dai\_list\_bytes(66, 240, 0)} = $8 \times 24 + 240 \times 134$ (section~\ref{sec:asm-tests}) \\
+  \code{test\_projects\_are\_compliant} (\fichier{dai.rs} de \crate{sprite-verify}) & les projets de test des huit modes (constante \code{MODES}, partagée avec \code{run}) (16×16 ; deux couleurs par champ et champs effacés en 16~couleurs ; registres 1, 3, 12, 14 et points effacés en 4~couleurs) n'ont aucune erreur de \code{validate\_project} \\
   \code{ham6\_op\_values\_match\_winuae\_decoding} (\fichier{ham.rs} ; nommé \code{op\_values\_match\_winuae\_decoding} jusqu'au 24~novembre) & valeurs \hex{0x15}, \hex{0x25}, \hex{0x35} et \hex{0x09} de \code{Blue(5)}, \code{Red(5)}, \code{Green(5)}, \code{Base(9)} (décodage de WinUAE) ; \code{from\_value(v).value() = v} pour les 64~valeurs ; \code{apply} sur \hex{\$123} (rouge, vert, bleu ← \hex{A}) et \code{None} sans couleur de gauche \\
   \code{encode\_decode\_roundtrip} (\fichier{ham.rs}) & ligne \hex{\$F00 \$F0A \$F5A \$F5A} — \hex{\$0F0 \$8F0} : opérations \code{Base(1)}, \code{Blue(0xA)}, \code{Green(5)}, \code{Blue(0xA)} (couleur répétée), \code{None}, \code{Base(2)}, \code{Red(8)} ; \code{decode\_row} rend la ligne \\
   \code{rejects\_unreachable\_pixels} (\fichier{ham.rs}) & \hex{\$123} en début de ligne, \hex{\$A5A} après \hex{\$F00} (trois composantes) et \hex{\$F01} après un pixel transparent : \code{Err(vec![0, 2, 4])} ; \code{decode\_row} refuse \code{Red(1)} après un transparent \\
@@ -413,7 +425,7 @@ cargo run -p sprite-verify -- amiga      # FS-UAE (A500), sprites simples et att
 cargo run -p sprite-verify -- aga        # FS-UAE (A1200), 16/32/64 pixels, attaché 64
 cargo run -p sprite-verify -- amiga-sw   # FS-UAE (A500, A1200), 7 modes × 2 routines
 cargo run -p sprite-verify -- archimedes # MAME (aa310, RISC OS 3.10), modes 9, 12, 13
-cargo run -p sprite-verify -- dai        # MAME (dai), 88/176/352 points en 4 et 16 c., sans fenêtre
+cargo run -p sprite-verify -- dai        # MAME (dai), 88 à 528 points en 4 et 16 c., sans fenêtre
 cargo run -p sprite-verify -- enterprise # MAME (ep128), PIXEL et LPIXEL 2/4/16/256 c., ATTRIBUTE, sans fenêtre
 cargo run -p sprite-verify -- atari      # Hatari, ST basse/moyenne, STE, Falcon
 cargo run -p sprite-verify -- next       # CSpect, 8 et 4 bits
@@ -1663,8 +1675,10 @@ lancent pas MAME.
 \label{sec:verif-dai}
 
 \fichier{dai.rs} (cible \code{dai}, ADR-035) vérifie \code{dai-linear} et
-la routine 8080 \code{dai\_draw\_masked} de \code{dai-asm} dans les six
-modes graphiques, dans MAME~0.264 \cite{dai-mame} (pilote \code{dai}, ROM
+la routine 8080 \code{dai\_draw\_masked} de \code{dai-asm} dans les huit
+modes graphiques (constante privée \code{MODES} : 528, 352, 176 et
+88~points en 16 et 4~couleurs, le 528~points depuis le 26~novembre 2026,
+ADR-040), dans MAME~0.264 \cite{dai-mame} (pilote \code{dai}, ROM
 \fichier{dai.zip} fournie par l'utilisateur), après avoir contrôlé la
 présence de \code{mame} et de \code{sjasmplus} (\enquote{\texttt{outil
 manquant : \dots}} sinon). \code{prepare\_roms} cherche \fichier{dai.zip}
@@ -1695,9 +1709,10 @@ frame du \code{.dai}, prend les registres dans \code{ColorContext::codes}
 générateur livré à l'utilisateur) avec un fond non nul, \code{fill} =
 \code{(0xA5, 0xC4)} en 16~couleurs (motif \hex{A5}, couleurs 12 et~4) ou
 \code{(0x5A, 0x33)} en 4~couleurs, et deux positions (ligne, champ)
-proportionnelles à l'écran : (20, 3) et (101, 37) en 352~points, (10, 1) et
-(50, 18) en 176, (5, 0) et (25, 9) en 88 ; sjasmplus \code{-{}-i8080}
-l'assemble en \fichier{verif-352-16.bin} \dots{} \fichier{verif-88-4.bin}.
+proportionnelles à l'écran : (18, 4) et (93, 55) en 528~points, (20, 3)
+et (101, 37) en 352, (10, 1) et (50, 18) en 176, (5, 0) et (25, 9) en 88 ;
+sjasmplus \code{-{}-i8080} l'assemble en \fichier{verif-528-16.bin}
+\dots{} \fichier{verif-88-4.bin}.
 
 \paragraph{Injection Lua.} Comme pour l'Enterprise, le binaire est écrit en
 mémoire par le script Lua \code{RUN\_LUA} (\code{-autoboot\_script},
@@ -1724,14 +1739,15 @@ directement les triplets du \code{.dai}, sans la routine ni
 registre désigné par l'index en 4~couleurs. La capture
 (\fichier{snap/dai/0000.png}) doit mesurer 1056×302, la vue native du
 pilote (604~balayages, une ligne de capture pour deux balayages) ; sinon
-erreur. Les quatre lignes de chargement des registres occupent les lignes
+erreur. Les quatre lignes de chargement des registres (en 88~points
+depuis ADR-040, $r = 0$, un balayage double chacune) occupent les lignes
 0 à~3 de la capture et l'image commence à la ligne~4 ; un point couvre
-$p = 1056 / \mathit{largeur}$ colonnes (3, 6 ou~12) et une ligne d'image
-$r + 1$ lignes de capture (1, 2 ou~4). Le point $(x, y)$ est échantillonné
+$p = 1056 / \mathit{largeur}$ colonnes (2, 3, 6 ou~12) et une ligne
+d'image $r + 1$ lignes de capture (1, 2 ou~4). Le point $(x, y)$ est échantillonné
 en $(x p + p/2, 4 + y (r + 1))$ et comparé \textbf{exactement} à la couleur
 RVB de \code{profiles::dai::PALETTE}, qui reprend celle de MAME. Le
-verdict exige 0~écart sur l'écran entier (352 × 260, 176 × 130 ou
-88 × 65~points).
+verdict exige 0~écart sur l'écran entier (528 × 240, 352 × 260,
+176 × 130 ou 88 × 65~points).
 
 \paragraph{Résultat.} Exécution du 23~novembre 2026 dans MAME~0.264,
 consignée dans \fichier{verification.md} et dans
@@ -1739,7 +1755,14 @@ consignée dans \fichier{verification.md} et dans
 relancer l'émulateur) : \textbf{0~pixel différent} dans les six modes
 (\enquote{\texttt{écran MAME ↔ attendu (352×260) : 0 pixel(s)
 différent(s)}}, puis 176×130 et 88×65, avec \enquote{\texttt{registres [1,
-3, 12, 14]}} en 4~couleurs). Le test \code{test\_projects\_are\_compliant}
+3, 12, 14]}} en 4~couleurs). Nouvelle exécution le 26~novembre 2026, après
+l'ajout du 528~points et le passage des lignes de service en 88~points
+(ADR-040), même rapport relu sans relancer l'émulateur :
+\textbf{0~pixel différent} dans les huit modes, dont
+\enquote{\texttt{écran MAME ↔ attendu (528×240) : 0 pixel(s)
+différent(s)}} pour \code{sw-528-16} et \code{sw-528-4} ; les six modes
+déjà vérifiés l'ont donc été de nouveau avec la nouvelle liste
+d'affichage. Le test \code{test\_projects\_are\_compliant}
 (projets de test conformes) ne lance pas MAME.
 
 \subsection{Résultats et enseignements}
@@ -1785,7 +1808,7 @@ différent(s)}}, puis 176×130 et 88×65, avec \enquote{\texttt{registres [1,
     \code{cpc-linear} + \code{cpc-asm}, CPC Plus \code{sw-mode0..2} & cpcec 20241224 \code{-m3}, cartouche \code{cpcplus\_sw\_example\_cpr}, 16, 4 et 2 encres 12~bits hors des 27 couleurs du CPC ; écran entier & 0 pixel différent dans les trois modes ; fond à l'encre demandée \\
     \code{msx2-bitmap} + \code{msx2\_bmp\_draw} (\code{msx2-bitmap-asm}), SCREEN~5 à~8 & openMSX 19.1 (C-BIOS MSX2, \code{HOME} jetable) ; cartouche \code{msx2\_bmp\_example\_rom}, fond \hex{\&5A}, deux positions ; capture brute double 640×480 ; classement parmi les valeurs attendues ; écran entier & 0 pixel différent dans les quatre modes ; contrôle dessin ↔ données : 0 \\
     \code{ep-linear} + \code{ep\_draw\_masked} (\code{ep-asm}), PIXEL 2, 4, 16 et 256~couleurs & MAME 0.264 \cite{ep-mame-nick} (\code{ep128}, ROM de l'utilisateur, \code{-video none}) ; application de type~5 injectée par script Lua en \hex{\&0100}, fond \hex{\&5A}, deux positions, FIXBIAS~9 ; capture native 800×280 ; comparaison exacte avec la table de MAME ; écran entier & 0 pixel différent dans les quatre modes \\
-    \code{dai-linear} + \code{dai\_draw\_masked} (\code{dai-asm}), 352, 176 et 88~points en 16 et 4~couleurs & MAME 0.264 \cite{dai-mame} (\code{dai}, ROM de l'utilisateur, \code{-video none}) ; binaire 8080 injecté par script Lua en \hex{\&1000}, liste d'affichage construite par le programme, fond non nul, deux positions, registres 1, 3, 12, 14 en 4~couleurs ; capture native 1056×302 ; comparaison exacte avec la palette de MAME ; écran entier & 0 pixel différent dans les six modes \\
+    \code{dai-linear} + \code{dai\_draw\_masked} (\code{dai-asm}), 528 (26~novembre 2026), 352, 176 et 88~points en 16 et 4~couleurs & MAME 0.264 \cite{dai-mame} (\code{dai}, ROM de l'utilisateur, \code{-video none}) ; binaire 8080 injecté par script Lua en \hex{\&1000}, liste d'affichage construite par le programme, fond non nul, deux positions, registres 1, 3, 12, 14 en 4~couleurs ; capture native 1056×302 ; comparaison exacte avec la palette de MAME ; écran entier & 0 pixel différent dans les six modes, puis dans les huit (26~novembre 2026) \\
   \bottomrule
 \end{longtable}
 }
@@ -1808,7 +1831,8 @@ et du commentaire de module de \fichier{export.rs} (pour \code{msx2-sw},
 23~novembre 2026, relus pour la rédaction ; pour \code{enterprise}, le
 rapport est celui de l'exécution du 25~novembre 2026 sur les neuf modes,
 faite par l'auteur des modifications et relue, non relancée, pour cette
-mise à jour). Les difficultés rencontrées, et leur solution dans le
+mise à jour ; pour \code{dai}, celui de l'exécution du 26~novembre 2026
+sur les huit modes, relu de même). Les difficultés rencontrées, et leur solution dans le
 code, sont à connaître avant d'étendre l'outil :
 
 \begin{description}[style=nextline]
@@ -1939,10 +1963,13 @@ Le jalon~5 ajoute les enseignements suivants :
     comportement et de celui, inconnu, du matériel (ADR-039).
   \item[Liste d'affichage complète (DAI)] le pilote \code{dai} lit la
     liste d'affichage jusqu'à 604~balayages (\code{dai\_scan\_lines}) :
-    le programme ajoute trois lignes de bourrage pour ne pas laisser
-    l'émulateur lire la mémoire située sous la liste, et l'image commence à
-    la ligne~4 de la capture, sous les quatre lignes qui chargent les
-    registres (section~\ref{sec:asm-dai}).
+    le programme ajoute trois lignes de bourrage (quatre en 528~points,
+    \code{dai\_padding\_lines}) pour ne pas laisser l'émulateur lire la
+    mémoire située sous la liste, et l'image commence à la ligne~4 de la
+    capture, sous les quatre lignes qui chargent les registres
+    (section~\ref{sec:asm-dai}). Ces lignes de service sont en 88~points
+    depuis ADR-040 : en 528~points, à la résolution de l'image, elles
+    auraient fait descendre la liste sous \hex{\&4000}.
   \item[Encodage choisi pour l'émulateur et la machine (DAI)] MAME
     n'émule pas la règle d'extension du fond en 16~couleurs ; plutôt que de
     la modéliser sans pouvoir la vérifier, l'encodeur produit des champs où

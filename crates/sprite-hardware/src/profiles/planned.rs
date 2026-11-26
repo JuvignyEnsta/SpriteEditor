@@ -201,13 +201,13 @@ pub const ENTERPRISE: &[PlannedMode] = &[
     ),
 ];
 
-/// DAI : modes encore prévus (les modes graphiques 88, 176 et 352 points
-/// sont éditables).
+/// DAI : modes encore prévus (les modes graphiques 88, 176, 352 et 528
+/// points sont éditables).
 pub const DAI: &[PlannedMode] = &[
     p(
-        "528 points, modes caractères",
-        "528×240, palette 16 couleurs.",
-        "528 = largeur du mode texte (66 caractères) ; pixels 2:3, bords rognés par le matériel.",
+        "Modes caractères",
+        "66 caractères par ligne (528 points), 4 ou 16 couleurs.",
+        "Les modes graphiques 528 points (528×240, pixels 2:3) sont éditables.",
     ),
     p(
         "4 couleurs avec changement de registre par ligne",

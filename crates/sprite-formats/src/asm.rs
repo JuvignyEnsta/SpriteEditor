@@ -2941,10 +2941,12 @@ fin_programme:
 /// Routines **Intel 8080** DAI (sjasmplus `--i8080` : syntaxe Z80, jeu
 /// d'instructions du 8080 seulement), format `dai-linear`. Le fichier
 /// définit deux constantes propres au mode : `DAI_OCTETS_LIGNE` (octets
-/// d'une ligne de la liste d'affichage : 90, 46 ou 24) et `DAI_HAUT`
+/// d'une ligne de la liste d'affichage : 134, 90, 46 ou 24) et `DAI_HAUT`
 /// (adresse de l'octet de mode de la première ligne de l'image).
 ///
-/// - **`dai_scr_addr`** : `DE` = ligne de l'image (0–259), `C` = champ (0–43)
+/// - **`dai_scr_addr`** : `DE` = ligne de l'image (0–239 en 528 points,
+///   0–259 en 352, 0–129 en 176, 0–64 en 88), `C` = champ (0–65, 0–43,
+///   0–21, 0–10)
 ///   → `HL` = adresse de l'octet haut du champ (`DAI_HAUT − 2 − 2C −
 ///   DE × DAI_OCTETS_LIGNE`). Détruit `AF`.
 /// - **`dai_draw_masked`** : `DE` = données d'une frame (masque, haut, bas
@@ -3062,25 +3064,50 @@ pub struct DaiExample<'a> {
     pub positions: &'a [(u16, u8)],
 }
 
+/// Octets d'une ligne de service (chargement d'un registre, bourrage) de
+/// [`dai_example_bin`] : résolution 88 points (11 champs), quelle que soit
+/// celle de l'image, pour économiser la mémoire.
+pub const DAI_SERVICE_LINE: u32 = 2 + 2 * 11;
+
 /// Adresse de l'octet de mode de la première ligne de l'image construite par
 /// [`dai_example_bin`] (sous 4 lignes de chargement des registres).
-pub fn dai_image_top(line_fields: u32) -> u32 {
-    0xBFFF - 4 * (2 + 2 * line_fields)
+pub fn dai_image_top() -> u32 {
+    0xBFFF - 4 * DAI_SERVICE_LINE
+}
+
+/// Lignes de bourrage (32 balayages chacune) qui complètent les 4 lignes de
+/// chargement (8 balayages) et l'image (`lines` lignes de répétition
+/// `repeat`) jusqu'aux 604 balayages qu'attend le générateur graphique.
+pub fn dai_padding_lines(lines: u32, repeat: u8) -> u32 {
+    let used = 8 + lines * 2 * (u32::from(repeat) + 1);
+    604u32.saturating_sub(used).div_ceil(32)
+}
+
+/// Octets de la liste d'affichage de [`dai_example_bin`] (lignes de service
+/// comprises) ; elle occupe `&BFFF` vers le bas et doit rester au-dessus de
+/// `&4000` (au plus `&8000` octets), où se trouve le programme.
+pub fn dai_list_bytes(line_fields: u32, lines: u32, repeat: u8) -> u32 {
+    (4 + dai_padding_lines(lines, repeat)) * DAI_SERVICE_LINE + lines * (2 + 2 * line_fields)
 }
 
 /// Programme d'exemple DAI : binaire brut à charger et lancer en `&1000`
 /// (sjasmplus `--i8080`). Il masque les interruptions, place la pile en
 /// `&F900`, construit sa **liste d'affichage** à adresses décroissantes
-/// depuis `&BFFF` : 4 lignes qui chargent chacune un registre de couleur
-/// (octet de contrôle `&C0 | n << 4 | couleur`), `lines` lignes d'image
-/// (octet de mode `mode_byte`, contrôle `&40`, champs remplis de `fill`),
-/// puis 3 lignes de bourrage (répétition 15) pour atteindre au moins 604
-/// balayages ; puis affiche le sprite ([`dai_draw_routine`]) aux positions
-/// demandées et boucle. Il ne rend pas la main au BASIC.
+/// depuis `&BFFF` : 4 lignes de service en 88 points qui chargent chacune un
+/// registre de couleur (octet de contrôle `&C0 | n << 4 | couleur`), `lines`
+/// lignes d'image (octet de mode `mode_byte`, contrôle `&40`, champs remplis
+/// de `fill`), puis des lignes de bourrage en 88 points (répétition 15,
+/// [`dai_padding_lines`]) pour atteindre au moins 604 balayages ; puis
+/// affiche le sprite ([`dai_draw_routine`]) aux positions demandées et
+/// boucle. Il ne rend pas la main au BASIC. La liste
+/// ([`dai_list_bytes`]) doit tenir au-dessus de `&4000`.
 pub fn dai_example_bin(e: &DaiExample<'_>) -> String {
     let bpl = 2 + 2 * e.line_fields;
-    let top = dai_image_top(e.line_fields);
-    let res = e.mode_byte & 0x30;
+    let top = dai_image_top();
+    let repeat = e.mode_byte & 0x0F;
+    let padding: String = (0..dai_padding_lines(e.lines, repeat))
+        .map(|_| "        ld a, 0x40\n        call ligne_vide\n")
+        .collect();
     let frame_len = 3 * e.fields as u32 * e.height as u32;
     let mut regs = String::new();
     for (n, &c) in e.registers.iter().enumerate() {
@@ -3106,7 +3133,7 @@ pub fn dai_example_bin(e: &DaiExample<'_>) -> String {
 start:  di
         ld sp, 0xF900
         ld hl, 0xBFFF           ; liste d'affichage : adresses décroissantes
-        ld a, 0x{reg_mode:02X}
+        ld a, 0x00              ; lignes de service : 88 points, 4 couleurs
         ld (mode_vide), a
 {regs}        ld de, {lines}            ; lignes de l'image
 .image: ld (hl), 0x{mode:02X}            ; octet de mode
@@ -3124,17 +3151,11 @@ start:  di
         ld a, d
         or e
         jp nz, .image
-        ld a, 0x{pad_mode:02X}              ; bourrage : 3 lignes de 32 balayages
+        ld a, 0x0F              ; bourrage : lignes de 32 balayages (88 points)
         ld (mode_vide), a
-        ld a, 0x40
-        call ligne_vide
-        ld a, 0x40
-        call ligne_vide
-        ld a, 0x40
-        call ligne_vide
-{calls}fin:    jp fin
+{padding}{calls}fin:    jp fin
 
-; ligne_vide : octet de mode (mode_vide), A = octet de contrôle, champs nuls.
+; ligne_vide : octet de mode (mode_vide), A = octet de contrôle, 11 champs nuls.
 ligne_vide:
         ld b, a
         ld a, (mode_vide)
@@ -3157,14 +3178,12 @@ sprite:
         ASSERT $ <= 0x4000      ; banque A : jamais lue par le générateur graphique
 "#,
         bin = e.bin,
-        reg_mode = res,
         lines = e.lines,
         mode = e.mode_byte,
         line_fields = e.line_fields,
         fh = e.fill.0,
         fl = e.fill.1,
-        pad_mode = res | 0x0F,
-        line_bytes = 2 * e.line_fields,
+        line_bytes = DAI_SERVICE_LINE - 2,
         routine = dai_draw_routine(bpl, top),
         data = e.data,
     )

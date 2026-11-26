@@ -258,7 +258,7 @@ pub fn convert_project(
     }
     if aspect_changed {
         losses.push(format!(
-            "ratio de pixel différent ({}:{} → {}:{}) : l'image paraîtra étirée, aucun rééchantillonnage n'est appliqué",
+            "ratio de pixel différent ({}:{} → {}:{}) : l'image paraîtra déformée, aucun rééchantillonnage n'est appliqué",
             src_mode.pixel_aspect.x, src_mode.pixel_aspect.y, dst_mode.pixel_aspect.x, dst_mode.pixel_aspect.y
         ));
     }

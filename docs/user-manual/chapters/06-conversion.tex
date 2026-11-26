@@ -155,10 +155,10 @@ projet converti : balle8.rsprite
 $ sprite-cli convert balle5.rsprite --machine msx2 --mode sw-screen6 balle6.rsprite
 perte : palette « Palette 1 » : 5 couleurs réduites à 4
 perte : 60 pixel(s) ont changé de couleur (couleur cible la plus proche)
-perte : ratio de pixel différent (1:1 → 1:2) : l'image paraîtra étirée, aucun rééchantillonnage n'est appliqué
+perte : ratio de pixel différent (1:1 → 1:2) : l'image paraîtra déformée, aucun rééchantillonnage n'est appliqué
 projet converti : balle6.rsprite
 $ sprite-cli convert balle5.rsprite --machine msx2 --mode sw-screen7 balle7.rsprite
-perte : ratio de pixel différent (1:1 → 1:2) : l'image paraîtra étirée, aucun rééchantillonnage n'est appliqué
+perte : ratio de pixel différent (1:1 → 1:2) : l'image paraîtra déformée, aucun rééchantillonnage n'est appliqué
 projet converti : balle7.rsprite
 \end{lstlisting}
 Les trois projets convertis sont conformes (\enquote{0 erreur(s),
@@ -212,15 +212,15 @@ importée en 4 couleurs (rouge sombre $(3,0,0)$, rouge vif $(7,0,0)$, jaune
 $(7,7,0)$, blanc $(7,7,3)$, contour transparent) :
 \begin{lstlisting}
 $ sprite-cli convert balle4.rsprite --machine enterprise --mode sw-pixel16 balle16.rsprite
-perte : ratio de pixel différent (1:1 → 2:1) : l'image paraîtra étirée, aucun rééchantillonnage n'est appliqué
+perte : ratio de pixel différent (1:1 → 2:1) : l'image paraîtra déformée, aucun rééchantillonnage n'est appliqué
 projet converti : balle16.rsprite
 $ sprite-cli convert balle4.rsprite --machine enterprise --mode sw-pixel256 balle256.rsprite
-perte : ratio de pixel différent (1:1 → 4:1) : l'image paraîtra étirée, aucun rééchantillonnage n'est appliqué
+perte : ratio de pixel différent (1:1 → 4:1) : l'image paraîtra déformée, aucun rééchantillonnage n'est appliqué
 projet converti : balle256.rsprite
 $ sprite-cli convert balle4.rsprite --machine enterprise --mode sw-pixel2 balle2.rsprite
 perte : palette « Palette 1 » : 4 couleurs réduites à 2
 perte : 172 pixel(s) ont changé de couleur (couleur cible la plus proche)
-perte : ratio de pixel différent (1:1 → 1:2) : l'image paraîtra étirée, aucun rééchantillonnage n'est appliqué
+perte : ratio de pixel différent (1:1 → 1:2) : l'image paraîtra déformée, aucun rééchantillonnage n'est appliqué
 projet converti : balle2.rsprite
 \end{lstlisting}
 Les trois projets convertis sont conformes (\enquote{0 erreur(s),
@@ -238,7 +238,7 @@ couleur par ligne) convertie en 16 couleurs donne :
 $ sprite-cli convert rampe.rsprite --machine enterprise --mode sw-pixel16 rampe16.rsprite
 perte : palette « Palette 1 » : 12 couleurs réduites à 8 (entrées 8 à 15 : bloc FIXBIAS par défaut)
 perte : 192 pixel(s) ont changé de couleur (couleur cible la plus proche)
-perte : ratio de pixel différent (1:1 → 2:1) : l'image paraîtra étirée, aucun rééchantillonnage n'est appliqué
+perte : ratio de pixel différent (1:1 → 2:1) : l'image paraîtra déformée, aucun rééchantillonnage n'est appliqué
 projet converti : rampe16.rsprite
 \end{lstlisting}
 Les 192 pixels changent tous de couleur, aucune des couleurs d'origine
@@ -274,7 +274,7 @@ Exemple réel avec une balle ronde de 16×16, importée en 4 couleurs
 transparents), convertie en LPIXEL 4 couleurs puis en ATTRIBUTE :
 \begin{lstlisting}
 $ sprite-cli convert balle4.rsprite --machine enterprise --mode sw-lpixel4 balleL4.rsprite
-perte : ratio de pixel différent (1:1 → 2:1) : l'image paraîtra étirée, aucun rééchantillonnage n'est appliqué
+perte : ratio de pixel différent (1:1 → 2:1) : l'image paraîtra déformée, aucun rééchantillonnage n'est appliqué
 projet converti : balleL4.rsprite
 $ sprite-cli convert balle4.rsprite --machine enterprise --mode sw-attr balleA.rsprite
 [erreur] 3 couleurs dans un bloc de 8×1 (maximum 2) : $60, $E0, $FC — réduire le bloc à ses couleurs majoritaires (réparation assistée) sprite « balle », animation « défaut », frame 1, zone (0, 2)–(7, 2)
@@ -300,22 +300,26 @@ couleurs.
 
 \paragraph{Vers le DAI.}
 \label{sec:conv-dai}
-Les six modes du DAI partagent la palette fixe de 16 couleurs
+Les huit modes du DAI partagent la palette fixe de 16 couleurs
 (section~\ref{sec:dai}), mais pas les mêmes règles :
 \begin{itemize}
-  \item vers les \textbf{16 couleurs} (\id{sw-352-16}, \id{sw-176-16},
-    \id{sw-88-16}) : chaque couleur est remplacée par la plus proche des
+  \item vers les \textbf{16 couleurs} (\id{sw-528-16}, \id{sw-352-16},
+    \id{sw-176-16}, \id{sw-88-16}) : chaque couleur est remplacée par la plus proche des
     16 ; la conversion ne regroupe \textbf{pas} les couleurs par champ de
     8×1 points et ne touche pas au masque. Un champ à plus de deux couleurs
     reçoit \id{block.colors}, un champ partiellement couvert par le sprite
     reçoit \id{block.mask} (section~\ref{sec:dai-contraintes}) ;
-  \item vers les \textbf{4 couleurs} (\id{sw-352-4}, \id{sw-176-4},
-    \id{sw-88-4}) : les couleurs sont ramenées aux 16 du DAI puis réduites
+  \item vers les \textbf{4 couleurs} (\id{sw-528-4}, \id{sw-352-4},
+    \id{sw-176-4}, \id{sw-88-4}) : les couleurs sont ramenées aux 16 du DAI puis réduites
     à 4 (\emph{median cut}) dans les 4 registres ; aucune contrainte de
     champ, le masque est gardé point par point ;
-  \item dans les deux cas, la largeur est arrondie au multiple de 8 et les
-    points sont carrés : depuis un mode à pixels carrés, aucun ratio n'est
-    signalé.
+  \item dans les deux cas, la largeur est arrondie au multiple de 8. En
+    352, 176 et 88 points, les points sont carrés : depuis un mode à
+    pixels carrés, aucun ratio n'est signalé. En \textbf{528 points}, ils
+    sont \textbf{2:3} : la conversion le signale par une ligne
+    \texttt{perte : ratio de pixel différent (1:1 → 2:3)}, sans
+    rééchantillonner l'image ; le sprite garde le même nombre de points
+    et paraît donc resserré en largeur (exemple plus bas).
 \end{itemize}
 Exemple réel avec une balle de 16×16 dessinée sur PC (RGBA), en quatre
 couleurs qui existent telles quelles sur le DAI (contour brun pourpre,
@@ -382,6 +386,27 @@ couleurs : les 54 erreurs sont toutes des \id{block.mask}, sur le contour
 du personnage. La même conversion avec \lstinline{--repair} donne un projet
 sans erreur ; vers \id{sw-176-4}, la palette convertie n'a que trois
 entrées (noir, bleu foncé, jaune clair) et le projet est conforme d'emblée.
+
+Vers les modes \textbf{528 points}, les mêmes conversions ajoutent la
+ligne de ratio (sortie réelle) :
+\begin{lstlisting}
+$ sprite-cli convert examples/spectrum-perso.rsprite --machine dai --mode sw-528-16 --repair perso528-16r.rsprite
+perte : 334 pixel(s) ont changé de couleur (couleur cible la plus proche)
+perte : ratio de pixel différent (1:1 → 2:3) : l'image paraîtra déformée, aucun rééchantillonnage n'est appliqué
+projet converti : perso528-16r.rsprite
+$ sprite-cli convert examples/spectrum-perso.rsprite --machine dai --mode sw-528-4 perso528-4.rsprite
+perte : 334 pixel(s) ont changé de couleur (couleur cible la plus proche)
+perte : ratio de pixel différent (1:1 → 2:3) : l'image paraîtra déformée, aucun rééchantillonnage n'est appliqué
+projet converti : perso528-4.rsprite
+\end{lstlisting}
+Le personnage garde ses 32×32 points, mais la largeur de chacun ne vaut
+que les deux tiers de sa hauteur : il occupe à l'écran la largeur de 21~points
+\enquote{carrés} environ et paraît \textbf{étiré en hauteur} (le message
+de la CLI, commun à tous les changements de ratio, dit \enquote{déformée}). Pour retrouver ses
+proportions, redessinez-le sur une largeur une fois et demie plus grande
+(48~points, soit 6 champs). Sans \lstinline{--repair}, \id{sw-528-16}
+laisse les mêmes 54 erreurs \id{block.mask} qu'en 352 points ; les deux
+projets ci-dessus sont conformes (0 erreur).
 
 \paragraph{Vers le YJK du MSX2+ et du turbo~R.} La conversion se contente
 d'arrondir chaque couleur à 5~bits par composante et de traduire la
@@ -527,7 +552,7 @@ $ sprite-cli convert perso-zx.rsprite --machine c64 --mode hw-multicolor conv-c6
 perte : palette « Palette 1 » : 5 couleurs réduites à 3
 perte : sprite « perso » : taille 32×32 → 12×21 (rognage)
 perte : 434 pixel(s) ont changé de couleur (couleur cible la plus proche)
-perte : ratio de pixel différent (1:1 → 2:1) : l'image paraîtra étirée, aucun rééchantillonnage n'est appliqué
+perte : ratio de pixel différent (1:1 → 2:1) : l'image paraîtra déformée, aucun rééchantillonnage n'est appliqué
 projet converti : conv-c64.rsprite
 \end{lstlisting}
 Lecture : le sprite multicolore n'a que 3 couleurs peignables (plus la

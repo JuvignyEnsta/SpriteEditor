@@ -1,14 +1,16 @@
 //! Vérification DAI : `dai-linear` + routine 8080 `dai_draw_masked` dans
 //! **MAME** (pilote `dai`, ROM `dai.zip` fournie par l'utilisateur), modes
-//! graphiques 352, 176 et 88 points en 16 et 4 couleurs.
+//! graphiques 528, 352, 176 et 88 points en 16 et 4 couleurs.
 //!
 //! Le programme d'exemple ([`dai_example_bin`], binaire brut pour `&1000`)
 //! est assemblé par `sjasmplus --i8080` ; un script Lua, piloté par le temps
 //! émulé, l'écrit en `&1000` au bout de 3 s, le relit et met le PC du 8080
 //! (`:maincpu`) à `&1000` ; 2 s plus tard, `video:snapshot()` et sortie, sans
 //! fenêtre (`-video none`). Vue native 1056×302 : les 4 lignes de chargement
-//! des registres occupent les lignes 0 à 3, l'image commence à la ligne 4 ;
-//! un point couvre 3, 6 ou 12 colonnes et une ligne d'image 1, 2 ou 4 lignes
+//! des registres (en 88 points) occupent les lignes 0 à 3, l'image commence à
+//! la ligne 4 ;
+//! un point couvre 2 (528 points), 3, 6 ou 12 colonnes et une ligne d'image
+//! 1, 2 ou 4 lignes
 //! de la capture (répétition 0, 1, 3). Chaque pixel est comparé
 //! **exactement** à la couleur de la palette de MAME (`dai_v.cpp`, reprise
 //! par le profil).
@@ -82,6 +84,18 @@ fn prepare_roms(cache: &Path) -> Result<PathBuf, String> {
     std::fs::copy(src, roms.join("dai.zip")).map_err(|e| e.to_string())?;
     Ok(roms)
 }
+
+/// Modes vérifiés.
+const MODES: [&str; 8] = [
+    "sw-528-16",
+    "sw-528-4",
+    "sw-352-16",
+    "sw-352-4",
+    "sw-176-16",
+    "sw-176-4",
+    "sw-88-16",
+    "sw-88-4",
+];
 
 /// Projet de test d'un mode : 16 × 16 points, 2 couleurs par champ en
 /// 16 couleurs, champs ou points transparents.
@@ -306,14 +320,7 @@ pub fn run() -> Result<Outcome, String> {
         .unwrap_or_default();
     let mut ok = true;
     let mut details = vec![format!("émulateur : MAME {version}, pilote dai")];
-    for mode_id in [
-        "sw-352-16",
-        "sw-352-4",
-        "sw-176-16",
-        "sw-176-4",
-        "sw-88-16",
-        "sw-88-4",
-    ] {
+    for mode_id in MODES {
         let (good, d) = run_mode(&dir, &roms, mode_id)?;
         ok &= good;
         details.extend(d);
@@ -330,14 +337,7 @@ pub fn run() -> Result<Outcome, String> {
 mod tests {
     #[test]
     fn test_projects_are_compliant() {
-        for m in [
-            "sw-352-16",
-            "sw-352-4",
-            "sw-176-16",
-            "sw-176-4",
-            "sw-88-16",
-            "sw-88-4",
-        ] {
+        for m in super::MODES {
             let p = super::test_project(m).unwrap();
             let r = sprite_hardware::validate::validate_project(&p);
             assert!(!r.has_errors(), "{m} : {r:?}");

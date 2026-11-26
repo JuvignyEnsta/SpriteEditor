@@ -265,12 +265,12 @@ ajoute aussi des modes aux machines \code{sam-coupe} (MODE~1 à~3),
 de sprites ASIC) et \code{msx2} (modes bitmap SCREEN~5 à~8, placés après
 le mode de sprites matériels). Le
 tableau compte désormais \textbf{26~machines (22~familles) et
-79~modes} (71 au décompte de \code{sprite-cli profiles} du 23~novembre
+81~modes} (71 au décompte de \code{sprite-cli profiles} du 23~novembre
 2026, après l'ajout des six modes graphiques du DAI ; puis \code{sw-ehb} et
 \code{sw-ham6} de l'Amiga OCS/ECS le 24, \code{sw-ham8} de l'AGA et les
-cinq modes LPIXEL et ATTRIBUTE de l'Enterprise le 25 ; 79 au décompte de
-\code{sprite-cli profiles} du 25~novembre, autant que de lignes dans
-\fichier{support-matrix.md}), le mode
+cinq modes LPIXEL et ATTRIBUTE de l'Enterprise le 25, puis les deux modes
+528~points du DAI le 26 ; 81 lignes dans \fichier{support-matrix.md},
+régénérée le 26~novembre), le mode
 \code{sw-yjk} étant compté pour le MSX2+ et pour le turbo~R
 (tableau~\ref{tab:modes-j5}) ;
 \code{machines()} y ajoute, une
@@ -402,7 +402,7 @@ par le validateur avec \code{project.unknown-mode} (test
     \code{enterprise/sw-pixel4} & 4 \code{Free} / 256 & \code{Mask} & \code{Aligned} 4, 320×256 & grille 4×8 ; idem \\
     \code{enterprise/sw-pixel16} & 16 \code{NickFixBias} / 256 & \code{Mask} & \code{Aligned} 2, 160×256 & pixel 2:1 ; grille 2×8 ; entrées 8--15 = bloc FIXBIAS \\
     \code{enterprise/sw-pixel256} & direct 3-3-2 & \code{Mask} & \code{Any} 80×256 & pixel 4:1 ; grille 8×8 ; octet de couleur Nick \\
-    \code{dai/*} (six modes) & 16 \code{Fixed} ou 4 \code{Free} / 16 & \code{Mask} & \code{Aligned} 8 & tableau~\ref{tab:dai-modes} \\
+    \code{dai/*} (huit modes) & 16 \code{Fixed} ou 4 \code{Free} / 16 & \code{Mask} & \code{Aligned} 8 & tableau~\ref{tab:dai-modes} \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -2147,7 +2147,8 @@ Personal Computer 48K}) était la dernière famille seulement prévue du
 catalogue ; le profil \code{dai} (\fichier{profiles/dai.rs}) ouvre ses
 modes graphiques de 88, 176 et 352~points en 4 et 16~couleurs, en sprites
 \emph{logiciels} masqués (référence \code{[dai-pgg]}
-\cite{dai-pcrm,dai-pgg-info,dai-mame}, ADR-035). Comme Nick sur
+\cite{dai-pcrm,dai-pgg-info,dai-mame}, ADR-035), puis, le 26~novembre
+2026, ceux de 528~points (ADR-040). Comme Nick sur
 l'Enterprise, le générateur graphique programmable n'a pas de mode
 d'écran fixe : il affiche ce que décrit une \textbf{liste d'affichage} en
 RAM, lue à adresses \emph{décroissantes} depuis \hex{\&BFFF} (configuration
@@ -2170,24 +2171,46 @@ de la liste commence, à une adresse impaire $L$, par :
     commence en $L - (2 + 2F)$, $F$ étant le nombre de champs.
 \end{itemize}
 
-Les profils retiennent, pour chaque résolution, la répétition qui donne
-des pixels carrés et 520~balayages d'image (tableau~\ref{tab:dai-modes}) :
-260~lignes de 352~points ($r = 0$), 130 de 176 ($r = 1$) ou 65 de 88
-($r = 3$). La figure~\ref{fig:dai-field} (chapitre~\ref{chap:exports})
+Les profils retiennent, pour 88, 176 et 352~points, la répétition qui
+donne des pixels carrés et 520~balayages d'image
+(tableau~\ref{tab:dai-modes}) : 260~lignes de 352~points ($r = 0$), 130
+de 176 ($r = 1$) ou 65 de 88 ($r = 3$).
+
+\paragraph{528~points (ADR-040).} Les bits 5--4 à~11 donnent 66~champs,
+soit \textbf{134~octets par ligne}, avec le même codage des champs qu'en
+352~points. MAME (\fichier{dai\_v.cpp}, \code{case 0x03}) dessine chaque
+point sur 2~unités au lieu de~3 en 352~points : la largeur totale est la
+même (1056~unités), d'où des pixels \textbf{2:3}
+(\code{PixelAspect \{x: 2, y: 3\}}, largeur:hauteur). La hauteur n'est
+pas une limite matérielle établie mais un \emph{choix de mémoire} :
+avec 260~lignes comme les autres modes, l'image seule ferait
+$260 \times 134 = 34\,840$~octets et la liste d'affichage, qui descend
+depuis \hex{\&BFFF}, passerait sous \hex{\&4000}, où le programme
+d'exemple est chargé (section~\ref{sec:asm-dai}). Le profil retient donc
+\textbf{240~lignes} ($r = 0$, 480~balayages) : avec les huit lignes de
+service en 88~points du programme d'exemple, la liste fait
+$8 \times 24 + 240 \times 134 = 32\,352$~octets
+(\hex{\&41A0--\&BFFF}). Cette hauteur coïncide avec le
+\enquote{528×240} de l'infobox citée par le cahier (correction
+n\textsuperscript{o}~11), sans source primaire.
+
+La figure~\ref{fig:dai-field} (chapitre~\ref{chap:exports})
 montre la place des octets d'un champ et le format exporté.
 
 \begin{table}[htbp]
   \centering
   \caption[Modes graphiques du DAI]{Modes du DAI (\fichier{profiles/dai.rs} ;
     \code{DaiLayout} donne les colonnes Champs à Octet de mode ; taille par
-    défaut d'un sprite : 16×16, grille 8×4, pixels carrés dans les six
-    modes).}
+    défaut d'un sprite : 16×16, grille 8×4 dans les huit modes ; pixels
+    carrés sauf en 528~points, 2:3).}
   \label{tab:dai-modes}
   \footnotesize
   \begin{tabularx}{\linewidth}{@{}llllllX@{}}
     \toprule
     Mode & Écran & Champs & $r$ & Octets/ligne & Octet de mode & Couleurs, contraintes \\
     \midrule
+    \code{sw-528-16} & 528×240 & 66 & 0 & 134 & \hex{\&B0} & comme \code{sw-352-16} ; pixel 2:3 \\
+    \code{sw-528-4} & 528×240 & 66 & 0 & 134 & \hex{\&30} & comme \code{sw-352-4} ; pixel 2:3 \\
     \code{sw-352-16} & 352×260 & 44 & 0 & 90 & \hex{\&A0} & 16 (\code{Fixed}) ; \code{ColorsPerBlock} 8×1 (2) + \code{UniformBlockMask} 8×1 \\
     \code{sw-352-4} & 352×260 & 44 & 0 & 90 & \hex{\&20} & 4 parmi 16 (\code{Free}) ; aucune \\
     \code{sw-176-16} & 176×130 & 22 & 1 & 46 & \hex{\&91} & comme \code{sw-352-16} \\
@@ -2199,10 +2222,11 @@ montre la place des octets d'un champ et le format exporté.
 \end{table}
 
 \paragraph{Constructeur des modes.} La \code{const fn} privée
-\code{mode(id, name, width, sixteen)} produit les six profils : hauteur
-$\mathit{width} \times 260 / 352$ (260, 130 ou~65, divisions exactes),
-\code{SpriteKind::Software}, écran \code{width}×hauteur,
-\code{PixelAspect::SQUARE}, \code{ColorModel::Indexed \{physical:
+\code{mode(id, name, width, sixteen)} produit les huit profils : hauteur
+240 si \code{width} vaut 528, sinon $\mathit{width} \times 260 / 352$
+(260, 130 ou~65, divisions exactes), \code{SpriteKind::Software}, écran
+\code{width}×hauteur, \code{PixelAspect \{x: 2, y: 3\}} en 528~points et
+\code{PixelAspect::SQUARE} sinon, \code{ColorModel::Indexed \{physical:
 PhysicalPalette::Fixed(PALETTE), max\_entries, rule\}} avec 16~entrées et
 \code{PaletteRule::Fixed(\&IDENTITY16)} (codes 0 à~15, l'index \emph{est}
 le numéro de couleur) en 16~couleurs, 4~entrées et
@@ -2262,16 +2286,19 @@ identifiant ; c'est la seule source de ces valeurs pour les exporteurs
 (\code{supports}, manifeste, programme d'exemple) et pour
 \crate{sprite-verify}. \code{DaiLayout} (\code{Debug, Clone, Copy,
 PartialEq, Eq}) a quatre champs publics : \code{fields: u32} (champs de
-8~points par ligne : 44, 22, 11), \code{lines: u32} (260, 130, 65),
-\code{repeat: u8} (0, 1, 3) et \code{sixteen: bool} (identifiant terminé
-par \code{-16}). \code{bytes\_per\_line()} vaut $2 + 2 \times
-\mathit{fields}$ (90, 46, 24) ; \code{mode\_byte()} vaut
-\code{(sixteen ? \&80 : 0) | res <{}< 4 | repeat}, \code{res} valant 0, 1
-ou~2 pour 11, 22 ou 44~champs. Le test \code{layouts} vérifie
+8~points par ligne : 66, 44, 22, 11), \code{lines: u32} (240, 260, 130,
+65), \code{repeat: u8} (0, 0, 1, 3) et \code{sixteen: bool} (identifiant
+terminé par \code{-16}). \code{bytes\_per\_line()} vaut $2 + 2 \times
+\mathit{fields}$ (134, 90, 46, 24) ; \code{mode\_byte()} vaut
+\code{(sixteen ? \&80 : 0) | res <{}< 4 | repeat}, \code{res} valant 0, 1,
+2 ou~3 pour 11, 22, 44 ou 66~champs (toute autre valeur de \code{fields}
+donne~3 ; \code{layout} n'en produit pas). Le test \code{layouts} vérifie
 $(90, \hex{\&A0})$ pour \code{sw-352-16}, $(46, \hex{\&11})$ pour
 \code{sw-176-4}, $(24, \hex{\&83})$ pour \code{sw-88-16} (octets par
-ligne cités par le PCRM et DAInamic), puis, pour les six modes,
-$\mathit{lines} \times 2 (r + 1) = 520$ et la hauteur d'écran du profil
+ligne cités par le PCRM et DAInamic), $(134, \hex{\&B0})$ pour
+\code{sw-528-16} et \hex{\&30} pour l'octet de mode de \code{sw-528-4},
+puis, pour les huit modes, $\mathit{lines} \times 2 (r + 1) = 520$
+(480 en 528~points, limite de mémoire) et la hauteur d'écran du profil
 égale à \code{lines}.
 
 \paragraph{Contrainte générique \code{UniformBlockMask}.} La variante
@@ -2322,14 +2349,19 @@ modes caractères, et garde les registres de couleur d'une image à
 l'autre ; le programme d'exemple recharge les quatre registres à chaque
 image (section~\ref{sec:asm-dai}), ce qui rend cette différence sans
 effet. Le cahier d'inception annonçait aussi un écran de 528×240 :
-\enquote{528×240} n'apparaît que dans une infobox Wikipédia, 528 étant la
-largeur du mode texte (66~caractères) ; non confirmé (correction
-n\textsuperscript{o}~11, consignée).
+\enquote{528×240} n'apparaît que dans une infobox Wikipédia. La
+correction n\textsuperscript{o}~11, d'abord consignée (528 vu comme la
+seule largeur du mode texte, 66~caractères), a été révisée le
+26~novembre 2026 : 528~points existe aussi en mode graphique (bits 5--4
+= 11, rendu de MAME) ; les 240~lignes n'ont toujours pas de source
+primaire, et l'éditeur les retient pour la raison de mémoire exposée
+plus haut (correction appliquée partiellement).
 
 \paragraph{Modes prévus.} \code{planned::DAI}, rattaché au profil
-(\code{MachineProfile::planned}), garde deux entrées : \enquote{528 points,
-modes caractères} (528×240 en 16~couleurs ; pixels 2:3, bords rognés par
-le matériel) et \enquote{4 couleurs avec changement de registre par ligne}
+(\code{MachineProfile::planned}), garde deux entrées : \enquote{Modes
+caractères} (66~caractères par ligne, soit 528~points, en 4 ou
+16~couleurs ; la note rappelle que les modes graphiques 528~points sont
+éditables) et \enquote{4 couleurs avec changement de registre par ligne}
 (un registre peut changer au début de chaque ligne : palette variable par
 ligne). L'entrée de \code{planned::MACHINES} qui décrivait le DAI a été
 supprimée ; le tableau est désormais vide. Vérification dans MAME :
@@ -3001,8 +3033,9 @@ Il ne reste plus de famille seulement prévue : \code{planned::MACHINES} est
 vide depuis le 23~novembre 2026 (Oric et Amiga AGA en ont été retirés au
 jalon~4, les autres au jalon~5, le MSX turbo~R avec les modes du MSX2+ et
 un statut d'export propre, ADR-031, puis l'Enterprise avec son mode PIXEL,
-ADR-034, et enfin le DAI avec ses modes graphiques, ADR-035). Les modes
-prévus du DAI (\code{planned::DAI} : 528~points et modes caractères,
+ADR-034, et enfin le DAI avec ses modes graphiques, ADR-035, complétés
+par le 528~points, ADR-040). Les modes
+prévus du DAI (\code{planned::DAI} : modes caractères,
 changement de registre par ligne), ceux de
 l'Enterprise (\code{planned::ENTERPRISE} : entrelacé 640×512,
 palettes par bande de lignes ; LPIXEL et ATTRIBUTE sont éditables depuis

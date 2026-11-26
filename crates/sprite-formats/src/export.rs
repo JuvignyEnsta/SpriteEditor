@@ -1402,7 +1402,7 @@ impl Exporter for DaiAsm {
             .ok_or_else(|| FormatError::Unsupported(ctx.mode.id.into()))?;
         let data = dai_data(ctx)?;
         let mut out = data.output;
-        let top = crate::asm::dai_image_top(layout.fields);
+        let top = crate::asm::dai_image_top();
         out.files.insert(
             0,
             OutputFile {
@@ -4165,6 +4165,8 @@ mod tests {
     #[test]
     fn dai_roundtrip_and_registers() {
         for mode in [
+            "sw-528-16",
+            "sw-528-4",
             "sw-352-16",
             "sw-352-4",
             "sw-176-16",
@@ -4231,6 +4233,8 @@ mod tests {
             return;
         }
         for mode in [
+            "sw-528-16",
+            "sw-528-4",
             "sw-352-16",
             "sw-352-4",
             "sw-176-16",
@@ -4255,8 +4259,16 @@ mod tests {
             let bin = std::fs::read(dir.join("exemple.bin")).unwrap();
             assert_eq!(bin[0], 0xF3, "{mode} : DI en tête");
             assert!(0x1000 + bin.len() <= 0x4000, "{mode} : banque A");
+            // La liste d'affichage (depuis &BFFF) reste au-dessus de &4000.
+            let l = sprite_hardware::profiles::dai::layout(mode).unwrap();
+            let list = crate::asm::dai_list_bytes(l.fields, l.lines, l.repeat);
+            assert!(list <= 0x8000, "{mode} : liste de {list} octets");
             std::fs::remove_dir_all(&dir).unwrap();
         }
+        // Lignes de bourrage : 604 balayages au moins.
+        assert_eq!(crate::asm::dai_padding_lines(260, 0), 3);
+        assert_eq!(crate::asm::dai_padding_lines(240, 0), 4);
+        assert_eq!(crate::asm::dai_list_bytes(66, 240, 0), 8 * 24 + 240 * 134);
     }
 
     /// Enterprise : données relues par le décodeur inverse, palette de LPT,

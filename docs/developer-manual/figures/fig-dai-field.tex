@@ -21,9 +21,9 @@
     \node[cell, fill=\f] at (\i*1.8+0.5,1.9) {\t\\\texttt{\a}};
   \draw[->, thick] (-0.35,1.25) -- node[below, font=\tiny] {adresses décroissantes depuis \texttt{\&BFFF} ; ligne suivante en $L - (2 + 2F)$} (13.4,1.25);
   \node[txt=15.6cm, anchor=north west] at (-3.4,0.8) {Octet de mode (adresse impaire $L$) : bits 7--6 type (00 graphique 4~c., 10 graphique 16~c.),
-    bits 5--4 résolution (00 = 88, 01 = 176, 10 = 352 points), bits 3--0 répétition $r$, soit $2(r + 1)$ balayages.
+    bits 5--4 résolution (00 = 88, 01 = 176, 10 = 352, 11 = 528 points), bits 3--0 répétition $r$, soit $2(r + 1)$ balayages.
     Contrôle : \texttt{\&C0 | n<{}<4 | couleur} charge le registre $n$ ; \texttt{\&40} ne change rien.
-    $F$ = 44, 22 ou 11 champs : 90, 46 ou 24 octets par ligne (\texttt{DaiLayout::bytes\_per\_line}).};
+    $F$ = 66, 44, 22 ou 11 champs : 134, 90, 46 ou 24 octets par ligne (\texttt{DaiLayout::bytes\_per\_line}).};
 
   % Numéros de bits
   \foreach \b [count=\i from 0] in {7,6,5,4,3,2,1,0}

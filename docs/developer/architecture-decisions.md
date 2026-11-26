@@ -206,6 +206,11 @@ Format court : contexte, décision, conséquences. Les décisions sont réversib
 - **Décision (ATTRIBUTE)** : les cellules sont de 8×1 à condition que chaque entrée de LPT ne couvre qu'une ligne : MAME recharge LD1 (attributs) à chaque ligne d'une entrée tandis que LD2 (motifs) avance, et le comportement de VRES sur le matériel n'est pas établi. Le programme d'exemple construit donc 256 entrées d'une ligne, ce qui rend le résultat indépendant de cette question. Comme pour le DAI (ADR-035), le sprite réécrit l'attribut des cellules qu'il couvre : contraintes `ColorsPerBlock` 8×1 (2 couleurs) et `UniformBlockMask` 8×1, position à la cellule près. L'encodeur prend le fond = couleur du premier point (déterministe) et fusionne deux index de même code, comme le validateur.
 - **Disposition mémoire** : motifs en `&0000` et attributs en `&2800` (40 octets par ligne chacun), fixée par la constante `EP_ATTR_OFS` de `ep_draw_attr` et par la LPT de l'exemple.
 
+## ADR-040 — DAI 528 points : 240 lignes, lignes de service en 88 points
+
+- **Décision** : modes `sw-528-16` et `sw-528-4` (66 champs, 134 octets par ligne, pixels 2:3 d'après le rendu de MAME, même largeur totale que 352 points). Avec 260 lignes comme les autres modes, la liste d'affichage descendrait sous `&4000`, où le programme d'exemple est injecté ; l'éditeur retient **240 lignes** (480 balayages). La valeur coïncide avec l'infobox citée par le cahier (correction n° 11), mais c'est un choix de mémoire, documenté comme tel, et non une limite matérielle établie.
+- **Décision** : les lignes de service du programme d'exemple (4 chargements de registres, bourrage jusqu'à 604 balayages) passent en résolution 88 points pour **tous** les modes (24 octets au lieu de 134 en 528 points) ; `dai_image_top()` ne dépend plus de la résolution, `dai_padding_lines` calcule le bourrage et `dai_list_bytes` la taille de la liste, contrôlée par un test (≤ `&8000` octets). Les six modes déjà vérifiés l'ont été de nouveau après ce changement.
+
 ## ADR-012 — Chaînes de l'interface
 
 - **Décision provisoire** : les chaînes sont en français, directement dans le code de l'application et des diagnostics. L'extraction vers un catalogue de traduction (par exemple Fluent) est inscrite dans la feuille de route. Les identifiants de code et les codes de diagnostic (`spectrum.attr.colors`…) sont stables et en anglais.

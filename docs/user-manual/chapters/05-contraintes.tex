@@ -266,8 +266,8 @@ souvent plus confortable.
 \section{Les champs de 8 points du DAI (16 couleurs)}
 \label{sec:dai-contraintes}
 
-Dans les trois modes 16 couleurs du DAI (\id{sw-352-16}, \id{sw-176-16},
-\id{sw-88-16}), chaque champ de \textbf{8×1 points} de l'écran n'a qu'un
+Dans les quatre modes 16 couleurs du DAI (\id{sw-528-16},
+\id{sw-352-16}, \id{sw-176-16}, \id{sw-88-16}), chaque champ de \textbf{8×1 points} de l'écran n'a qu'un
 octet de couleurs : une couleur d'avant-plan et une couleur de fond
 (section~\ref{sec:dai-liste}, figure~\ref{fig:dai-champ})
 \cite{dai-pcrm,dai-pgg-info}. L'éditeur applique deux contraintes à chaque champ
@@ -661,12 +661,12 @@ références des placements (sprite logiciel, sans limite de nombre).
     (diagnostic \id{palette.fixbias}, section~\ref{sec:fixbias})
     \cite{ep-nick-guide}. Le mode ATTRIBUTE a des contraintes de cellule
     (section~\ref{sec:ep-attr-contraintes}).
-  \item[DAI (4 couleurs)] sprite logiciel dans les modes \id{sw-352-4},
-    \id{sw-176-4} et \id{sw-88-4}, sans contrainte locale de couleur :
+  \item[DAI (4 couleurs)] sprite logiciel dans les modes \id{sw-528-4},
+    \id{sw-352-4}, \id{sw-176-4} et \id{sw-88-4}, sans contrainte locale de couleur :
     chaque point est l'index (0 à 3) d'un des 4 registres de couleur,
     choisis parmi les 16 couleurs de la machine et communs à tout l'écran ;
-    largeur multiple de 8~points, au plus l'écran (352×260, 176×130 ou
-    88×65) ; transparence par masque binaire au point près
+    largeur multiple de 8~points, au plus l'écran (528×240, 352×260,
+    176×130 ou 88×65 ; points 2:3 en 528, carrés ailleurs) ; transparence par masque binaire au point près
     \cite{dai-pcrm,dai-pgg-info}. Les modes 16 couleurs ont des contraintes de
     champ (section~\ref{sec:dai-contraintes}).
   \item[PC MCGA/VGA (mode 13h)] sprite logiciel, sans contrainte locale de

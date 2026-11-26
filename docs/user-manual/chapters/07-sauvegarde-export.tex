@@ -365,7 +365,7 @@ aux sections~\ref{sec:sauv-vga} à~\ref{sec:sauv-to9}.
     COL0--COL7 pour l'entrée de LPT (palette du premier sprite ; 8 zéros en
     256 couleurs) ; en 16 couleurs et en ATTRIBUTE, valeur de FIXBIAS (port
     \texttt{\&80}) dans le manifeste (section~\ref{sec:sauv-enterprise}). \\
-  \id{dai-linear} & DAI, modes graphiques 352, 176 et 88 points, 16 et 4 couleurs &
+  \id{dai-linear} & DAI, modes graphiques 528, 352, 176 et 88 points, 16 et 4 couleurs &
     un fichier \fichier{<nom>\_<sprite>.dai} par sprite, toutes ses frames,
     toujours masqué : par ligne, pour chaque champ de 8 points, 3 octets
     (masque, 1 = transparent ; octet haut ; octet bas) codés comme la liste
@@ -2240,11 +2240,12 @@ l'affichage ou redessinez le fond.
 \subsection{DAI Personal Computer, modes graphiques (\id{dai-linear}, \id{dai-asm})}
 \label{sec:sauv-dai}
 
-Les six modes \id{sw-352-16}, \id{sw-352-4}, \id{sw-176-16}, \id{sw-176-4},
-\id{sw-88-16} et \id{sw-88-4} du DAI (\id{dai}, section~\ref{sec:dai}) ont
-deux exporteurs, tous deux \enquote{validés par émulateur} : MAME 0.264,
+Les huit modes \id{sw-528-16}, \id{sw-528-4}, \id{sw-352-16},
+\id{sw-352-4}, \id{sw-176-16}, \id{sw-176-4}, \id{sw-88-16} et
+\id{sw-88-4} du DAI (\id{dai}, section~\ref{sec:dai}) ont deux
+exporteurs, tous deux \enquote{validés par émulateur} : MAME 0.264,
 pilote \texttt{dai}, ROM fournie par l'utilisateur, 0 pixel différent dans
-les six modes (section~\ref{sec:verif-emulateur}) \cite{dai-mame}. Ils
+les huit modes (section~\ref{sec:verif-emulateur}) \cite{dai-mame}. Ils
 supposent l'écran décrit à la section~\ref{sec:dai-liste} : une liste
 d'affichage lue à adresses décroissantes depuis \texttt{\&BFFF}
 (DAI de 48~Ko), dont toutes les lignes d'image ont la même résolution.
@@ -2274,19 +2275,23 @@ $L \times H$ points. L'affichage consiste à faire, pour chaque champ,
 l'octet bas. Dans la liste d'affichage, pour une ligne dont l'octet de mode
 est à l'adresse $L$, l'octet haut du champ $i$ est en $L - 2 - 2i$ et
 l'octet bas en $L - 3 - 2i$ ; la ligne suivante commence en
-$L - (2 + 2F)$, avec $F$ = 44, 22 ou 11 champs :
+$L - (2 + 2F)$, avec $F$ = 66, 44, 22 ou 11 champs :
 \begin{center}
 \small
 \begin{tabular}{@{}lccccc@{}}
   \toprule
   Modes & Écran & Champs & Octets par ligne & Répétition $r$ & Octet de mode (16 / 4 c.) \\
   \midrule
+  \id{sw-528-16}, \id{sw-528-4} & 528×240 & 66 & 134 & 0 & \texttt{\&B0} / \texttt{\&30} \\
   \id{sw-352-16}, \id{sw-352-4} & 352×260 & 44 & 90 & 0 & \texttt{\&A0} / \texttt{\&20} \\
   \id{sw-176-16}, \id{sw-176-4} & 176×130 & 22 & 46 & 1 & \texttt{\&91} / \texttt{\&11} \\
   \id{sw-88-16}, \id{sw-88-4}   & 88×65   & 11 & 24 & 3 & \texttt{\&83} / \texttt{\&03} \\
   \bottomrule
 \end{tabular}
 \end{center}
+Le codage des champs est le même en 528 points qu'en 352 : seuls le nombre
+de champs par ligne et l'octet de mode changent (points 2:3, 240 lignes,
+section~\ref{sec:dai-liste}).
 En 4 couleurs, \fichier{<nom>.pal} contient \textbf{4 octets} : les
 numéros de couleur (0 à 15) des registres 0 à 3, d'après la palette du
 premier sprite exporté (une entrée absente garde la couleur par défaut
@@ -2311,7 +2316,7 @@ $ xxd ex4/balle.pal
 $ sprite-cli export balle16r.rsprite --format dai-asm --out ex16
 ex16/dai_draw.asm (1929 octets)
 ex16/balle_balle.dai (96 octets)
-ex16/exemple.asm (4037 octets)
+ex16/exemple.asm (4107 octets)
 ex16/balle.manifest.txt (1812 octets)
 $ xxd -l 16 ex16/balle_balle.dai
 00000000: ff00 00ff 0000 00ff 4400 ff44 00f8 4300  ........D..D..C.
@@ -2360,10 +2365,10 @@ Errors: 0, warnings: 0, compiled: 144 lines, work time: 0.001 seconds
     avec \texttt{-{}-i8080}, \texttt{sjasmplus -{}-i8080 exemple.asm} →
     \fichier{exemple.bin} \\
   Constantes & \texttt{DAI\_OCTETS\_LIGNE} = octets d'une ligne de la liste
-    d'affichage (90, 46 ou 24) ; \texttt{DAI\_HAUT} = adresse de l'octet de
-    mode de la première ligne de l'image (celle du programme d'exemple :
-    \texttt{\&BE97}, \texttt{\&BF47} ou \texttt{\&BF9F}, sous les 4 lignes qui
-    chargent les registres) \\
+    d'affichage (134, 90, 46 ou 24) ; \texttt{DAI\_HAUT} = adresse de
+    l'octet de mode de la première ligne de l'image (celle du programme
+    d'exemple : \texttt{\&BF9F} dans tous les modes, sous les 4 lignes de
+    service de 24 octets qui chargent les registres) \\
   \id{dai\_draw\_masked} & \texttt{DE} = données \id{dai-linear} d'une
     frame ; \texttt{HL} = adresse de l'octet haut du premier champ (coin
     supérieur gauche, voir \id{dai\_scr\_addr}) ; \texttt{B} = hauteur en
@@ -2373,8 +2378,9 @@ Errors: 0, warnings: 0, compiled: 144 lines, work time: 0.001 seconds
     suivante à $-$\texttt{DAI\_OCTETS\_LIGNE} \\
   Détruits & \texttt{AF}, \texttt{BC}, \texttt{DE} (qui pointe après la
     frame), \texttt{HL} ; 6 octets de pile \\
-  \id{dai\_scr\_addr} & \texttt{DE} = ligne de l'image (0 à 259),
-    \texttt{C} = champ (0 à 43) → \texttt{HL} = \texttt{DAI\_HAUT} $- 2 - 2C
+  \id{dai\_scr\_addr} & \texttt{DE} = ligne de l'image (0 à 259 en
+    352 points, 0 à 239 en 528), \texttt{C} = champ (0 à 43 en 352 points,
+    0 à 65 en 528) → \texttt{HL} = \texttt{DAI\_HAUT} $- 2 - 2C
     -$ \texttt{DE} × \texttt{DAI\_OCTETS\_LIGNE} ; détruit \texttt{AF}
     (\texttt{BC} et \texttt{DE} sont sauvegardés) \\
   Prérequis & une liste d'affichage dont les lignes d'image ont la
@@ -2400,14 +2406,23 @@ en \texttt{\&1000} (ici \fichier{exemple.bin} de 284 octets, commençant par
     depuis \texttt{\&BFFF} : 4 lignes qui chargent chacune un registre de
     couleur (octet de contrôle \texttt{\&C0 | n <{}< 4 | couleur} : les
     couleurs de \fichier{.pal} en 4 couleurs, 0, 5, 10, 15 en 16 couleurs),
-    puis les lignes de l'image (260, 130 ou 65, octet de mode du tableau
-    ci-dessus, contrôle \texttt{\&40} = aucun changement de registre),
-    dont tous les champs sont nuls (fond : couleur~0 en 16 couleurs,
-    registre~0 en 4 couleurs), puis 3 lignes de bourrage de 32 balayages
-    chacune, pour que l'image dure au moins 604 balayages ;
+    puis les lignes de l'image (240, 260, 130 ou 65, octet de mode du
+    tableau ci-dessus, contrôle \texttt{\&40} = aucun changement de
+    registre), dont tous les champs sont nuls (fond : couleur~0 en
+    16 couleurs, registre~0 en 4 couleurs), puis des lignes de bourrage de
+    32 balayages chacune (3 après les 520 balayages d'image des modes 352,
+    176 et 88 points, 4 après les 480 du mode 528 points), pour que l'image
+    dure au moins 604 balayages. Ces \textbf{lignes de service}
+    (chargement des registres et bourrage) sont en \textbf{88 points}
+    (24 octets) quel que soit le mode de l'image, ce qui économise la
+    mémoire : le générateur lit l'octet de mode à chaque ligne, la
+    résolution peut donc changer d'une ligne à l'autre. La liste occupe
+    23\,568 octets en 352 points et 32\,352 en 528 points (de
+    \texttt{\&BFFF} à \texttt{\&41A0}) ; c'est pour qu'elle reste au-dessus
+    de \texttt{\&4000} que le mode 528 points n'a que 240 lignes ;
   \item affiche la première frame du premier sprite au tiers de l'écran
-    (ligne~86 et champ~14 en 352 points, ligne~43 et champ~7 en 176,
-    ligne~21 et champ~3 en 88), par \id{dai\_scr\_addr} et
+    (ligne~80 et champ~22 en 528 points, ligne~86 et champ~14 en 352,
+    ligne~43 et champ~7 en 176, ligne~21 et champ~3 en 88), par \id{dai\_scr\_addr} et
     \id{dai\_draw\_masked} ;
   \item boucle indéfiniment : le générateur graphique continue d'afficher
     la liste. Le programme \textbf{ne rend pas la main} au BASIC ; pour
@@ -2415,7 +2430,7 @@ en \texttt{\&1000} (ici \fichier{exemple.bin} de 284 octets, commençant par
 \end{enumerate}
 Le manifeste le résume :
 \begin{lstlisting}
-dai_draw.asm : routines dai_draw_masked et dai_scr_addr (DAI_OCTETS_LIGNE = 90, DAI_HAUT = &BE97).
+dai_draw.asm : routines dai_draw_masked et dai_scr_addr (DAI_OCTETS_LIGNE = 90, DAI_HAUT = &BF9F).
 exemple.asm → exemple.bin (sjasmplus --i8080, code pour &1000) : première frame en ligne 86, champ 14 ; fond au champ nul.
 \end{lstlisting}
 Le programme et ses données restent dans la \textbf{banque~A}
@@ -2435,9 +2450,45 @@ empêche le programme ; le manifeste le dit (extrait réel) :
 Pas de programme d'exemple : la routine compte les lignes sur 8 bits (au plus 255) et le sprite en a 260.
 \end{lstlisting}
 \noindent La routine \fichier{dai\_draw.asm} et les données sont tout de
-même exportées. Les programmes des six modes ont été assemblés sans
-erreur (test \id{dai\_examples\_assemble\_as\_8080} du dépôt, et, pour ce
-manuel, ceux des deux projets de la balle : 284 octets chacun).
+même exportées. Les programmes des huit modes ont été assemblés sans
+erreur (test \id{dai\_examples\_assemble\_as\_8080} du dépôt, qui vérifie
+aussi que la liste d'affichage tient au-dessus de \texttt{\&4000}, et,
+pour ce manuel, ceux des deux projets de la balle : 284 octets chacun).
+
+\paragraph{Exemple réel en 528 points.} Le personnage du projet
+d'exemple, converti en \id{sw-528-16} avec réparation et en \id{sw-528-4}
+(section~\ref{sec:conv-dai}) :
+\begin{lstlisting}
+$ sprite-cli export perso528-16r.rsprite --format dai-asm --out e528-16
+e528-16/dai_draw.asm (1930 octets)
+e528-16/perso_perso.dai (384 octets)
+e528-16/exemple.asm (4152 octets)
+e528-16/perso.manifest.txt (1816 octets)
+$ cd e528-16 && sjasmplus --i8080 exemple.asm
+…
+Errors: 0, warnings: 0, compiled: 146 lines, work time: 0.002 seconds
+$ cd .. && sprite-cli export perso528-4.rsprite --format dai-linear --out e528-4
+e528-4/perso_perso.dai (384 octets)
+e528-4/perso.pal (4 octets)
+e528-4/perso.manifest.txt (1921 octets)
+$ xxd e528-4/perso.pal
+00000000: 0001 0e0f                                ....
+\end{lstlisting}
+Un sprite de 32×32 points a 4 champs par ligne : 12 octets par ligne,
+384 octets par frame, comme en 352 points. \fichier{exemple.bin} fait
+577 octets et commence par \texttt{F3}. Les registres 0 à 3 reçoivent les
+couleurs 0, 1, 14 et 15 : les trois couleurs du personnage (noir, bleu
+foncé, jaune clair) et le blanc par défaut du registre~3. Le manifeste
+(extrait réel, 16 couleurs) donne la géométrie de la ligne, 134 octets, et
+la position de l'exemple, au tiers de l'écran :
+\begin{lstlisting}
+Liste d'affichage : lignes de 134 octets (octet de mode &B0, contrôle de couleur, 66 champs de 2 octets), lues à adresses décroissantes ; octet haut du champ i d'une ligne dont l'octet de mode est en L : L − 2 − 2i, octet bas : L − 3 − 2i.
+perso_perso.dai : 32×32 points, 4 champ(s) par ligne, 3 octets par champ (masque, haut, bas), 384 octets par frame
+  frame #0   perso/défaut/0                   décalage      0 (0x0000), 384 octets
+dai_draw.asm : routines dai_draw_masked et dai_scr_addr (DAI_OCTETS_LIGNE = 134, DAI_HAUT = &BF9F).
+exemple.asm → exemple.bin (sjasmplus --i8080, code pour &1000) : première frame en ligne 80, champ 22 ; fond au champ nul.
+\end{lstlisting}
+En 4 couleurs, l'octet de mode est \texttt{\&30}.
 
 \begin{attention}[Charger \fichier{exemple.bin} sur un vrai DAI]
 \fichier{exemple.bin} est un \textbf{binaire brut} : aucun format de
@@ -2669,7 +2720,7 @@ Du moins au plus sûr :
   \id{msx2-sprites}, \id{msx2-rom} & validé par émulateur & msxec \emph{et} openMSX 19.1 (C-BIOS MSX2) ; combinaison OU arbitrée par openMSX (section~\ref{sec:scene-ou}) \\
   \id{msx2-bitmap}, \id{msx2-bitmap-asm} & validé par émulateur & openMSX 19.1 (C-BIOS MSX2, 23 novembre 2026), SCREEN~5 à~8, via la routine \id{msx2\_bmp\_draw} ; capture double (640×480) pour distinguer les 512 colonnes de SCREEN~6 et~7 ; msxec non utilisé \\
   \id{ep-linear}, \id{ep-asm} & validé par émulateur & MAME 0.264 \cite{ep-mame-nick} (pilote \texttt{ep128}, ROM \fichier{ep128.zip} fournie par l'utilisateur, 23 et 25 novembre 2026), modes PIXEL et LPIXEL 2, 4, 16 (FIXBIAS~9) et 256 couleurs, via la routine \id{ep\_draw\_masked}, et mode ATTRIBUTE (FIXBIAS~9, 256 entrées de LPT d'une ligne), via la routine \id{ep\_draw\_attr} ; comparaison exacte des couleurs ; chargement de l'application par EXOS non exercé (code injecté en \texttt{\&0100}) ; Enterprise~64 non émulé \\
-  \id{dai-linear}, \id{dai-asm} & validé par émulateur & MAME 0.264 \cite{dai-mame} (pilote \texttt{dai}, ROM \fichier{dai.zip} fournie par l'utilisateur, 23 novembre 2026), modes graphiques 352, 176 et 88 points en 16 et 4 couleurs (registres de test 1, 3, 12, 14), via la routine \id{dai\_draw\_masked} ; comparaison exacte des couleurs ; programme écrit directement en mémoire (\texttt{\&1000}), chargement sur la machine non exercé \\
+  \id{dai-linear}, \id{dai-asm} & validé par émulateur & MAME 0.264 \cite{dai-mame} (pilote \texttt{dai}, ROM \fichier{dai.zip} fournie par l'utilisateur, 23 et 26 novembre 2026), modes graphiques 528, 352, 176 et 88 points en 16 et 4 couleurs (registres de test 1, 3, 12, 14), via la routine \id{dai\_draw\_masked} ; comparaison exacte des couleurs ; programme écrit directement en mémoire (\texttt{\&1000}), chargement sur la machine non exercé \\
   \id{sam-linear}, \id{sam-asm} & validé par émulateur & SimCoupe 1.2.15 \cite{simcoupe}, comparaison octet par octet de la mémoire écran (MODE~1 à~4) et pixel par pixel de l'écran rendu (MODE~1 à~3) \\
   \id{amiga-sprite} & validé par émulateur & FS-UAE 3.0.3 \cite{fsuae} (A500, Kickstart 1.3), sprites simples et attachés \\
   \id{amiga-aga-sprite} & validé par émulateur & FS-UAE 3.0.3 (A1200, Kickstart 40.063 fournie par l'utilisateur) : 16, 32 et 64 pixels, attaché 64, \texttt{BPLCON4} \texttt{\$0011}, \texttt{\$0033}, \texttt{\$0022}, couleurs 24 bits (banques 0 et 1) ; comparaison RVB à $\pm 3$ \\
@@ -2944,7 +2995,7 @@ des cellules transparentes), un fond à motif (octet \texttt{\&5A}, dans
 les motifs comme dans les attributs) et deux positions (ligne~20, octet~6
 et ligne~101, octet~37 en PIXEL ; ligne~101, octet ou cellule~31 pour les
 lignes de 40 octets) ;
-sur le DAI, dans chacun des six modes, un sprite masqué de 16×16 points
+sur le DAI, dans chacun des huit modes, un sprite masqué de 16×16 points
 (en 16 couleurs, deux couleurs par champ variant d'un champ et d'une
 ligne à l'autre, avec des champs transparents ; en 4 couleurs, des points
 transparents isolés et les registres de test 1, 3, 12 et 14, autres que
@@ -2985,7 +3036,12 @@ comparaison exacte à la palette de MAME (un prototype préalable, en
 cible \id{enterprise}, étendue aux modes LPIXEL et ATTRIBUTE, a donné
 0 pixel différent dans les neuf modes (image entière de 256 lignes de 640,
 320, 160, 80 ou 40 pixels de large), le mode ATTRIBUTE étant affiché par
-256 entrées de LPT d'une ligne (section~\ref{sec:nick-attr}). MAME convertissant les octets de couleur par une table
+256 entrées de LPT d'une ligne (section~\ref{sec:nick-attr}). Le
+26 novembre 2026, la cible \id{dai}, étendue aux deux modes 528 points et
+refaite après le passage des lignes de service du programme d'exemple en
+88 points, a donné 0 pixel différent dans les huit modes (image entière de
+528×240, 352×260, 176×130 ou 88×65 points ; un point de 528 couvre
+2 colonnes de la capture native de 1056 colonnes). MAME convertissant les octets de couleur par une table
 connue (rouge et vert : 0, 33, 70, 102, 153, 185, 222, 255 ; bleu : 0, 69,
 186, 255), la comparaison y est exacte, sans rattachement aux couleurs
 voisines ; un essai préalable sur les 256 couleurs avait confirmé l'ordre

@@ -11,7 +11,12 @@
 //!   de contrôle de couleur, puis un champ de 2 octets par groupe de
 //!   8 points ;
 //! - les profils retiennent 260, 130 ou 65 lignes de 352, 176 ou 88 points
-//!   (r = 0, 1, 3 : pixels carrés, 520 balayages) ;
+//!   (r = 0, 1, 3 : pixels carrés, 520 balayages), et **240 lignes de
+//!   528 points** (r = 0, 66 champs, 134 octets par ligne) : MAME dessine un
+//!   point de 528 sur 2 unités au lieu de 3 en 352 (même largeur totale de
+//!   1056 unités), d'où des pixels 2:3. 240 lignes est la hauteur que permet
+//!   la mémoire : la liste d'affichage (lignes de service comprises) doit
+//!   rester au-dessus de `&4000`, où le programme d'exemple est chargé ;
 //! - **16 couleurs** : par champ de 8 points, un octet de motif (bit 7 =
 //!   gauche, 1 = avant-plan) et un octet de couleurs (bits 7–4 avant-plan,
 //!   bits 3–0 fond) : au plus **2 couleurs par champ 8×1** ;
@@ -22,9 +27,8 @@
 //! - palette fixe de 16 couleurs ; les valeurs RVB d'affichage sont celles
 //!   de MAME (`dai_v.cpp`), approximation d'un signal vidéo analogique.
 //!
-//! Non géré : modes caractères, 528 points (pixels 2:3, bords rognés), lignes
-//! « couleur unitaire », changement de registre en cours d'écran, règle
-//! d'extension du fond en 16 couleurs (évitée par l'encodeur : l'avant-plan
+//! Non géré : modes caractères, lignes « couleur unitaire », changement de
+//! registre en cours d'écran, règle d'extension du fond en 16 couleurs (évitée par l'encodeur : l'avant-plan
 //! est toujours la couleur du premier point du champ).
 
 use crate::model::*;
@@ -73,15 +77,21 @@ const FIELDS: &[Constraint] = &[
     },
 ];
 
-/// Mode graphique : `width` = 352, 176 ou 88 points, 16 ou 4 couleurs.
+/// Mode graphique : `width` = 352, 176 ou 88 points (pixels carrés, 260,
+/// 130 ou 65 lignes) ou 528 points (pixels 2:3, 240 lignes), 16 ou
+/// 4 couleurs.
 const fn mode(id: &'static str, name: &'static str, width: u32, sixteen: bool) -> ModeProfile {
-    let height = width * 260 / 352;
+    let height = if width == 528 { 240 } else { width * 260 / 352 };
     ModeProfile {
         id,
         name,
         kind: SpriteKind::Software,
         screen: Some(Size::new(width, height)),
-        pixel_aspect: PixelAspect::SQUARE,
+        pixel_aspect: if width == 528 {
+            PixelAspect { x: 2, y: 3 }
+        } else {
+            PixelAspect::SQUARE
+        },
         color: ColorModel::Indexed {
             physical: PhysicalPalette::Fixed(PALETTE),
             max_entries: if sixteen { 16 } else { 4 },
@@ -118,6 +128,18 @@ const fn mode(id: &'static str, name: &'static str, width: u32, sixteen: bool) -
 
 /// Modes du DAI.
 pub const MODES: &[ModeProfile] = &[
+    mode(
+        "sw-528-16",
+        "Logiciel, 528×240 en 16 couleurs (2 par champ 8×1)",
+        528,
+        true,
+    ),
+    mode(
+        "sw-528-4",
+        "Logiciel, 528×240 en 4 couleurs parmi 16",
+        528,
+        false,
+    ),
     mode(
         "sw-352-16",
         "Logiciel, 352×260 en 16 couleurs (2 par champ 8×1)",
@@ -159,9 +181,9 @@ pub const MODES: &[ModeProfile] = &[
 /// Géométrie d'un mode dans la liste d'affichage.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DaiLayout {
-    /// Champs de 8 points par ligne (44, 22, 11).
+    /// Champs de 8 points par ligne (66, 44, 22, 11).
     pub fields: u32,
-    /// Lignes de la liste d'affichage (260, 130, 65).
+    /// Lignes de la liste d'affichage (240, 260, 130, 65).
     pub lines: u32,
     /// Répétition r (0, 1, 3) : la ligne dure 2 × (r + 1) balayages.
     pub repeat: u8,
@@ -181,7 +203,8 @@ impl DaiLayout {
         let res = match self.fields {
             11 => 0,
             22 => 1,
-            _ => 2,
+            44 => 2,
+            _ => 3,
         };
         (if self.sixteen { 0x80 } else { 0 }) | res << 4 | self.repeat
     }
@@ -190,6 +213,7 @@ impl DaiLayout {
 /// Géométrie d'un mode, `None` hors des modes du DAI.
 pub fn layout(mode_id: &str) -> Option<DaiLayout> {
     let (fields, lines, repeat) = match mode_id {
+        "sw-528-16" | "sw-528-4" => (66, 240, 0),
         "sw-352-16" | "sw-352-4" => (44, 260, 0),
         "sw-176-16" | "sw-176-4" => (22, 130, 1),
         "sw-88-16" | "sw-88-4" => (11, 65, 3),
@@ -216,10 +240,15 @@ mod tests {
         assert_eq!((l.bytes_per_line(), l.mode_byte()), (46, 0x11));
         let l = layout("sw-88-16").unwrap();
         assert_eq!((l.bytes_per_line(), l.mode_byte()), (24, 0x83));
-        // 520 balayages d'image dans chaque résolution.
+        // 528 points : 134 octets par ligne, bits 5–4 = 11.
+        let l = layout("sw-528-16").unwrap();
+        assert_eq!((l.bytes_per_line(), l.mode_byte()), (134, 0xB0));
+        assert_eq!(layout("sw-528-4").unwrap().mode_byte(), 0x30);
+        // 520 balayages d'image (480 en 528 points, limité par la mémoire).
         for m in MODES {
             let l = layout(m.id).unwrap();
-            assert_eq!(l.lines * 2 * (u32::from(l.repeat) + 1), 520, "{}", m.id);
+            let scans = if l.fields == 66 { 480 } else { 520 };
+            assert_eq!(l.lines * 2 * (u32::from(l.repeat) + 1), scans, "{}", m.id);
             assert_eq!(m.screen.unwrap().height, l.lines);
         }
     }

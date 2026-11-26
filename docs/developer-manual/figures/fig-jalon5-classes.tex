@@ -121,7 +121,7 @@
     enterprise::pixels\_per\_byte(\&str) -> Option<u32>\quad{\tiny// 8, 4, 2, 1 en PIXEL et LPIXEL ; None en ATTRIBUTE}\\
     enterprise::nick\_color(u32) -> u8 ; enterprise::code\_of\_nick(u8) -> u32\quad{\tiny// RRRGGGBB ↔ G0 R0 B0 G1 R1 B1 G2 R2}\\
     enterprise::fixbias(\&[u32]) -> Option<u8>\quad{\tiny// entrées 8–15 = 8·FIXBIAS + n (octets Nick)}\quad ; planned::ENTERPRISE\\
-    dai::MODES\quad{\tiny// sw-352-16, sw-352-4, sw-176-16, sw-176-4, sw-88-16, sw-88-4}\quad ; dai::PALETTE: \&[PaletteColor]\quad{\tiny// 16 couleurs fixes}\\
+    dai::MODES\quad{\tiny// sw-528-16, sw-528-4, sw-352-16 \dots{} sw-88-4}\quad ; dai::PALETTE: \&[PaletteColor]\quad{\tiny// 16 couleurs fixes}\\
     dai::layout(\&str) -> Option<DaiLayout>\quad ; planned::DAI\quad ; planned::MACHINES = \&[]\quad{\tiny// plus aucune famille seulement prévue}\\
     {\tiny constructeurs const fn privés : sam::attr\_mode, archimedes::mode16, amiga::sw\_mode, cpcplus::sw\_mode, msx2::bitmap\_mode, enterprise::pixel\_mode, enterprise::direct\_mode, dai::mode}};
 
@@ -157,12 +157,12 @@
 
   % --- Ligne 5 : DAI (géométrie de la liste d'affichage, encodeur, routine) -------
   \umlclass[text width=5.8cm, anchor=north west, at={(0,-26.5)}]{dlay}{profiles::dai::DaiLayout}{%
-    + fields : u32\quad{\tiny// champs de 8 points : 44, 22, 11}\\
-    + lines : u32\quad{\tiny// 260, 130, 65}\\
-    + repeat : u8\quad{\tiny// r = 0, 1, 3 : 2(r+1) balayages}\\
+    + fields : u32\quad{\tiny// champs de 8 points : 66, 44, 22, 11}\\
+    + lines : u32\quad{\tiny// 240, 260, 130, 65}\\
+    + repeat : u8\quad{\tiny// r = 0, 0, 1, 3 : 2(r+1) balayages}\\
     + sixteen : bool}{%
-    bytes\_per\_line() -> u32\quad{\tiny// 2 + 2·fields : 90, 46, 24}\\
-    mode\_byte() -> u8\quad{\tiny// \&A0/\&20, \&91/\&11, \&83/\&03}}
+    bytes\_per\_line() -> u32\quad{\tiny// 2 + 2·fields : 134, 90, 46, 24}\\
+    mode\_byte() -> u8\quad{\tiny// \&B0/\&30, \&A0/\&20, \&91/\&11, \&83/\&03}}
   \node[draw, fill=white, font=\scriptsize\ttfamily, align=left, anchor=north west,
         text width=5.3cm] (dfmt) at (6.6,-26.5) {%
     {\tiny sprite\_formats}\\
@@ -179,18 +179,20 @@
     {\tiny sprite\_formats::asm (Intel 8080)}\\
     dai\_draw\_routine(bytes\_per\_line: u32,\\
     \hspace*{1em}top: u32) -> String\\
-    dai\_image\_top(line\_fields: u32) -> u32\\
+    dai\_image\_top() -> u32\quad{\tiny// \&BF9F}\\
+    DAI\_SERVICE\_LINE = 24 ; dai\_padding\_lines,\\
+    \hspace*{1em}dai\_list\_bytes\quad{\tiny// ADR-040}\\
     DaiExample<'a> ; dai\_example\_bin(\\
     \hspace*{1em}\&DaiExample<'\_>) -> String\\
     DAI\_BIN\_FRAME\_MAX: usize = 11\,500};
 
   % --- Ligne 6 : Enterprise (géométrie des modes de Nick, routines Z80) ------------
-  \umlenum[text width=5.8cm, anchor=north west, at={(0,-30.6)}]{ndisp}{profiles::enterprise::NickDisplay}{%
+  \umlenum[text width=5.8cm, anchor=north west, at={(0,-30.9)}]{ndisp}{profiles::enterprise::NickDisplay}{%
     Pixel\quad{\tiny// mode 1 : 2 octets par créneau}\\
     Attribute\quad{\tiny// mode 2 : attribut (LD1) + motif (LD2)}\\
     LPixel\quad{\tiny// mode 7 : 1 octet, pixels doublés}\\[2pt]
     {\tiny code() -> u8 : 1, 2, 7 (bits 3–1 de MB)}}
-  \umlclass[text width=5.3cm, anchor=north west, at={(6.6,-30.6)}]{nlay}{profiles::enterprise::NickLayout}{%
+  \umlclass[text width=5.3cm, anchor=north west, at={(6.6,-30.9)}]{nlay}{profiles::enterprise::NickLayout}{%
     + display : NickDisplay\\
     + pixels\_per\_byte : u32\quad{\tiny// 8, 4, 2, 1}\\
     + bytes\_per\_line : u32\quad{\tiny// 80 PIXEL, 40 sinon}\\
@@ -198,7 +200,7 @@
     mode\_byte() -> u8\quad{\tiny// \&12…\&72, \&1E…\&7E, \&14}\\
     width() -> u32\quad{\tiny// 640 … 40}}
   \node[draw, fill=white, font=\scriptsize\ttfamily, align=left, anchor=north west,
-        text width=5.2cm] (epasm) at (12.5,-30.6) {%
+        text width=5.2cm] (epasm) at (12.5,-30.9) {%
     {\tiny sprite\_formats::asm (Z80, 25 nov. 2026)}\\
     EP\_DRAW\_MASKED\quad{\tiny// + ep\_scr\_addr40}\\
     EP\_DRAW\_ATTR\quad{\tiny// ep\_draw\_attr, \&2800}\\

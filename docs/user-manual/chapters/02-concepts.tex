@@ -28,7 +28,7 @@ tableau~\ref{tab:support} :
   \item[spécifiée] règles décrites mais pas encore éditables ;
   \item[édition fonctionnelle] éditable, sans export natif testé ;
   \item[export natif testé] éditable et doté d'au moins un export natif
-    validé par vecteurs de référence. C'est le cas des 79 modes disponibles.
+    validé par vecteurs de référence. C'est le cas des 81 modes disponibles.
 \end{description}
 
 \section{Sprite matériel, sprite logiciel, mode générique}
@@ -270,8 +270,9 @@ fois plus larges que hauts, et le mode LPIXEL 256 couleurs (40×256) des
 pixels \textbf{8:1} ; les modes LPIXEL 2 couleurs et ATTRIBUTE de
 l'Enterprise (320×256) ont des pixels carrés. Les pixels du mode
 13h du VGA (5:6 sur un écran 4:3) sont affichés carrés. Ceux du DAI sont
-carrés dans ses trois résolutions (352, 176 ou 88 points) : une ligne
-d'image y dure 2, 4 ou 8 balayages. L'option \menu{Affichage}{Respecter le ratio des pixels du mode}
+carrés en 352, 176 et 88 points (une ligne d'image y dure 2, 4 ou
+8 balayages) et \textbf{2:3} en 528 points : plus étroits que hauts, car
+528 points occupent la même largeur d'écran que 352. L'option \menu{Affichage}{Respecter le ratio des pixels du mode}
 (cochée par défaut) les affiche avec leurs proportions réelles ; le sprite reste
 stocké en pixels logiques.
 
@@ -1055,12 +1056,28 @@ d'image et commence par deux octets de commande
 \end{itemize}
 Viennent ensuite les \textbf{champs} : deux octets (un octet \enquote{haut}
 puis un octet \enquote{bas}, toujours à adresses décroissantes) par groupe
-de 8 points, soit 44, 22 ou 11 champs selon la résolution. Chaque ligne
-pourrait avoir sa propre résolution ; l'éditeur retient un écran homogène,
-à \textbf{points carrés} : 260 lignes de 352 points ($r = 0$), 130 lignes
-de 176 points ($r = 1$) ou 65 lignes de 88 points ($r = 3$), soit dans
-les trois cas 520 balayages. Une ligne de la liste occupe alors 90, 46 ou
-24 octets.
+de 8 points, soit 66, 44, 22 ou 11 champs selon la résolution. Chaque
+ligne pourrait avoir sa propre résolution ; l'éditeur retient, pour
+l'image, un écran homogène :
+\begin{itemize}
+  \item à \textbf{points carrés} : 260 lignes de 352 points ($r = 0$),
+    130 lignes de 176 points ($r = 1$) ou 65 lignes de 88 points
+    ($r = 3$), soit dans les trois cas 520 balayages ; une ligne de la
+    liste occupe alors 90, 46 ou 24 octets ;
+  \item à \textbf{points 2:3} : \textbf{240 lignes de 528 points}
+    ($r = 0$, 480 balayages), 134 octets par ligne. Les 528 points
+    tiennent dans la largeur des 352 : chaque point est plus étroit que
+    haut. La hauteur de 240 lignes n'est pas une limite connue du
+    matériel, mais un choix dicté par la \textbf{mémoire} : avec
+    260 lignes, la liste d'affichage (34\,840 octets d'image) descendrait
+    sous \texttt{\&4000}, là où se charge le programme d'exemple de
+    l'export (section~\ref{sec:sauv-dai}) ; avec 240 lignes, elle occupe
+    32\,352 octets, de \texttt{\&BFFF} à \texttt{\&41A0}. Cette hauteur
+    coïncide avec le \enquote{528×240} du cahier des charges, qui ne
+    citait pas de source primaire (correction n°~11,
+    section~\ref{sec:dai}).
+\end{itemize}
+Le codage des champs est le même dans les quatre résolutions.
 
 Le contenu d'un champ dépend du nombre de couleurs de la ligne :
 \begin{description}

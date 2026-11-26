@@ -86,8 +86,9 @@ section~\ref{sec:sprite-verify}) :
     (\code{ep128}), modes PIXEL, LPIXEL et ATTRIBUTE de Nick
     (section~\ref{sec:exp-enterprise}) ;
   \item \code{dai-linear}, \code{dai-asm} (jalon~5) : MAME 0.264
-    \cite{dai-mame} (\code{dai}), modes graphiques de 88, 176 et
-    352~points en 4 et 16~couleurs (section~\ref{sec:exp-dai}).
+    \cite{dai-mame} (\code{dai}), modes graphiques de 88, 176, 352 et
+    528~points en 4 et 16~couleurs (le 528~points le 26~novembre 2026,
+    section~\ref{sec:exp-dai}).
 \end{itemize}
 
 Aucun n'est \code{HardwareVerified}. Un même format peut être vérifié en
@@ -123,7 +124,7 @@ surchargent pas non plus : ils n'acceptent que la machine \code{msx2}, où
 les quatre modes ont été exécutés (cible \code{msx2-sw}), et non le MSX2+
 ni le turbo~R, dont les modes bitmap ne sont pas ouverts. De même,
 \code{DaiLinear} et \code{DaiAsm} (jalon~5, ADR-035) n'acceptent que la
-machine \code{dai} et les six identifiants connus de
+machine \code{dai} et les huit identifiants connus de
 \code{profiles::dai::layout}, tous exécutés par la cible \code{dai}.
 \code{SamLinear} et \code{SamAsm} la surchargent aussi, par la fonction
 privée \code{sam\_mode\_status(mode)}, qui renvoie \code{EmulatorVerified}
@@ -251,7 +252,7 @@ compatible (section~\ref{sec:codegen}).
   \code{msx2-bitmap-}\allowbreak\code{asm} & idem & \code{msx2\_bmp.asm} (routines Z80), fichiers de \code{msx2-bitmap}, \code{exemple.asm} (→ \code{exemple.rom}, 16~Ko) si la première frame tient dans la cartouche ; \code{EmulatorVerified} (section~\ref{sec:asm-msx2-sw}) \\
   \code{ep-linear} & \code{enterprise/sw-pixel2} à \code{sw-pixel256}, \code{sw-lpixel2} à \code{sw-lpixel256}, \code{sw-attr} (jalon~5) & \code{base\_<sprite>.eps} par sprite (toutes les frames, \emph{toujours masqué} : masque et donnée par octet, ou masque, attribut et motif par cellule en ATTRIBUTE) ; \code{base.pal} (8~octets COL0--COL7, premier sprite ; nuls en 256~couleurs) ; FIXBIAS dans le manifeste en 16~couleurs et en ATTRIBUTE ; \code{EmulatorVerified} (section~\ref{sec:exp-enterprise}) \\
   \code{ep-asm} & idem & \code{ep\_draw.asm} (routines Z80, plus \code{ep\_draw\_attr} en ATTRIBUTE), fichiers d'\code{ep-linear}, \code{exemple.asm} (→ \code{exemple.com}, application EXOS de type~5) si la première frame tient dans la page~0 ; \code{EmulatorVerified} (section~\ref{sec:asm-enterprise}) \\
-  \code{dai-linear} & \code{dai/sw-352-16}, \code{sw-352-4}, \code{sw-176-16}, \code{sw-176-4}, \code{sw-88-16}, \code{sw-88-4} (jalon~5) & \code{base\_<sprite>.dai} par sprite (toutes les frames, 3~octets par champ : masque, haut, bas) ; en 4~couleurs seulement, \code{base.pal} (4~octets : numéros de couleur des registres 0 à~3, premier sprite) ; \code{EmulatorVerified} (section~\ref{sec:exp-dai}) \\
+  \code{dai-linear} & \code{dai/sw-528-16}, \code{sw-528-4}, \code{sw-352-16}, \code{sw-352-4}, \code{sw-176-16}, \code{sw-176-4}, \code{sw-88-16}, \code{sw-88-4} (jalon~5) & \code{base\_<sprite>.dai} par sprite (toutes les frames, 3~octets par champ : masque, haut, bas) ; en 4~couleurs seulement, \code{base.pal} (4~octets : numéros de couleur des registres 0 à~3, premier sprite) ; \code{EmulatorVerified} (section~\ref{sec:exp-dai}) \\
   \code{dai-asm} & idem & \code{dai\_draw.asm} (routines Intel 8080, propres au mode), fichiers de \code{dai-linear}, \code{exemple.asm} (→ \code{exemple.bin}, binaire brut pour \hex{\&1000}) si la première frame tient dans la banque~A ; \code{EmulatorVerified} (section~\ref{sec:asm-dai}) \\
   \code{cpcplus-asic} & \code{cpc-plus/hw-sprite-x1}, \code{x2}, \code{x4} & \code{base.asp} (256 octets par frame), \code{base.pal} (30 octets : couleurs 1 à 15 du premier sprite) ; \code{EmulatorVerified} \\
   \code{cpcplus-cpr} & \code{cpc-plus/hw-sprite-x1}, \code{x2}, \code{x4} & \code{base.asp} (première frame), \code{base.pal}, \code{exemple.asm} (→ \code{exemple.cpr}) ; \code{EmulatorVerified} (jalon~3) \\
@@ -2510,8 +2511,9 @@ le dit (\enquote{\texttt{Pas de programme d'exemple : la première frame
 Référence \code{[dai-pgg]} \cite{dai-pcrm,dai-mame} ; ADR-035. Module
 \fichier{native/dai.rs}, exporteurs \code{dai-linear} et \code{dai-asm},
 dont le \code{supports} est \code{machine == "dai" \&\&
-profiles::dai::layout(mode).is\_some()} : les six modes graphiques de la
-section~\ref{sec:mat-dai}, à l'exclusion de toute autre machine et de tout
+profiles::dai::layout(mode).is\_some()} : les huit modes graphiques de la
+section~\ref{sec:mat-dai} (528~points depuis le 26~novembre 2026,
+ADR-040), à l'exclusion de toute autre machine et de tout
 autre identifiant. L'unité du format est le \textbf{champ} de 8~points
 (deux octets de la liste d'affichage) : le 8080 ne peut modifier l'écran
 qu'octet par octet, et en 16~couleurs les deux octets d'un champ ne se
@@ -2589,8 +2591,9 @@ partiel produirait des numéros de couleur arbitraires.
 \paragraph{Disposition dans la liste d'affichage.} Pour une ligne dont
 l'octet de mode est à l'adresse $L$ (impaire), l'octet haut du champ~$i$
 est en $L - 2 - 2i$ et l'octet bas en $L - 3 - 2i$ ; la ligne suivante de
-l'image commence en $L - \mathit{octets\_par\_ligne}$ (90, 46 ou~24,
-\code{DaiLayout::bytes\_per\_line}). Le positionnement horizontal se fait
+l'image commence en $L - \mathit{octets\_par\_ligne}$ (134, 90, 46
+ou~24, \code{DaiLayout::bytes\_per\_line}). Le 528~points n'ajoute rien
+au format : mêmes champs, 66 par ligne au lieu de~44. Le positionnement horizontal se fait
 au champ près (8~points), vertical à la ligne près. Les lignes d'un sprite
 ne sont pas contiguës : la routine soustrait \code{DAI\_OCTETS\_LIGNE} après
 chaque ligne.
@@ -2611,6 +2614,7 @@ chaque ligne.
     4~couleurs, 8×1 : 0, 1, 2, 3, transparent, 3, 2, 1 & \hex{08 36 55} ; relu à l'identique \\
     \code{encode\_registers} de 0, 5, 10, 15 & \hex{00 05 0A 0F} \\
     \code{layout} : \code{sw-352-16}, \code{sw-176-4}, \code{sw-88-16} & (90, \hex{\&A0}), (46, \hex{\&11}), (24, \hex{\&83}) \\
+    \code{layout} : \code{sw-528-16} ; octet de mode de \code{sw-528-4} & (134, \hex{\&B0}) ; \hex{\&30} \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -2622,7 +2626,7 @@ les points 0, 1, 3 et~7 ont la couleur~3, d'où le motif \texttt{1101 0001}
 (0, 1, 0, 1, --, 1, 0, 1) \texttt{0101 0101} = \hex{55}, le point~4
 transparent le masque \texttt{0000 1000} = \hex{08}. Le test
 \code{dai\_roundtrip\_and\_registers} (\fichier{export.rs}) complète ces
-vecteurs dans les six modes : un motif (en 16~couleurs, deux couleurs par
+vecteurs dans les huit modes : un motif (en 16~couleurs, deux couleurs par
 champ qui dépendent du champ et de la ligne, un champ sur trois effacé ; en
 4~couleurs, $(x + 2y) \bmod 4$, effacé là où $(x + y) \bmod 5 = 0$) est
 exporté par \code{dai-linear} ; la première frame du \code{.dai} est relue
@@ -2651,25 +2655,33 @@ Liste d'affichage : lignes de 90 octets (octet de mode &20, contrôle de couleur
 essai_sprite1.dai : 16×16 points, 2 champ(s) par ligne, 3 octets par champ (masque, haut, bas), 96 octets par frame
   frame #0   sprite1/défaut/0                 décalage      0 (0x0000), 96 octets
 Registres de couleur (premier sprite) : essai.pal, numéros de couleur [0, 5, 10, 15] des registres 0 à 3 (octets de contrôle &C0 | n << 4 | couleur).
-dai_draw.asm : routines dai_draw_masked et dai_scr_addr (DAI_OCTETS_LIGNE = 90, DAI_HAUT = &BE97).
+dai_draw.asm : routines dai_draw_masked et dai_scr_addr (DAI_OCTETS_LIGNE = 90, DAI_HAUT = &BF9F).
 exemple.asm → exemple.bin (sjasmplus --i8080, code pour &1000) : première frame en ligne 86, champ 14 ; fond au champ nul.
 \end{lstlisting}
 
 \noindent En 16~couleurs, la ligne des registres est absente et l'octet de
 mode vaut \hex{\&A0}. Dans les autres résolutions, la première ligne
-devient \enquote{\texttt{lignes de 46 octets (octet de mode \&11 \dots{}
-22 champs}} ou \enquote{\texttt{lignes de 24 octets (octet de mode \&83
-\dots{} 11 champs}} (16~couleurs à 88~points), \code{DAI\_HAUT} vaut
-\hex{\&BF47} ou \hex{\&BF9F}, et la position de l'exemple \enquote{ligne
-43, champ 7} ou \enquote{ligne 21, champ 3} (un tiers des lignes et des
-champs). Pour un projet neuf (sprite 16×16, opaque, index~0), les sorties
-réelles sont, dans les six modes : \code{.dai} de 96~octets
+devient \enquote{\texttt{lignes de 134 octets (octet de mode \&B0 \dots{}
+66 champs}} (16~couleurs à 528~points), \enquote{\texttt{lignes de
+46 octets (octet de mode \&11 \dots{} 22 champs}} ou
+\enquote{\texttt{lignes de 24 octets (octet de mode \&83 \dots{}
+11 champs}} (16~couleurs à 88~points), et la position de l'exemple
+\enquote{ligne 80, champ 22}, \enquote{ligne 43, champ 7} ou
+\enquote{ligne 21, champ 3} (un tiers des lignes et des champs).
+\code{DAI\_HAUT} vaut \hex{\&BF9F} dans les huit modes depuis que les
+lignes de service sont en 88~points (ADR-040,
+section~\ref{sec:asm-dai}) ; il valait auparavant \hex{\&BE97},
+\hex{\&BF47} ou \hex{\&BF9F} selon la résolution. Pour un projet neuf
+(sprite 16×16, opaque, index~0), les sorties réelles (26~novembre 2026)
+sont, dans les huit modes : \code{.dai} de 96~octets
 ($2 \times 16 \times 3$), soit \hex{00 FF 00} par champ en 16~couleurs
 (champ opaque d'une seule couleur, le noir) et 96~octets nuls en
 4~couleurs ; \code{.pal} de 4~octets \hex{00 05 0A 0F} en 4~couleurs.
 \code{dai-asm} ajoute en tête \fichier{dai\_draw.asm} (1\,929~octets,
+1\,930 en 528~points, où \code{DAI\_OCTETS\_LIGNE} a trois chiffres ;
 généré par \code{dai\_draw\_routine} avec les constantes du mode), puis
-\fichier{exemple.asm} (4\,037 à 4\,039~octets ; section~\ref{sec:asm-dai})
+\fichier{exemple.asm} (4\,107 à 4\,109~octets, 4\,153 en 528~points ;
+section~\ref{sec:asm-dai})
 si la première frame du premier sprite fait au plus
 \code{asm::DAI\_BIN\_FRAME\_MAX} (11\,500~octets) et au plus 255~lignes ;
 sinon le manifeste le dit (\enquote{\texttt{Pas de programme d'exemple : la
@@ -2997,7 +3009,10 @@ l'utilisateur reçoit est exactement ce qui a été vérifié.
     \code{ep\_example\_com(e: \&EpExample<'\_>) -> String} & application EXOS de type~5 \code{.com} chargée en \hex{\&0100} (\code{OUTPUT}) & \code{ep-asm} \\
     \code{EP\_COM\_FRAME\_MAX: usize} & 15\,500 (octets de frame, masque compris) & \code{ep-asm} \\
     \code{dai\_draw\_routine(bytes\_per\_line: u32, top: u32) -> String} & \code{dai\_draw\_masked}, \code{dai\_scr\_addr} (Intel 8080, sjasmplus \code{-{}-i8080}), constantes \code{DAI\_OCTETS\_LIGNE} et \code{DAI\_HAUT} du mode & \code{dai-asm} \\
-    \code{dai\_image\_top(line\_fields: u32) -> u32} & adresse de l'octet de mode de la première ligne d'image ($\hex{\&BFFF} - 4 \times (2 + 2F)$) & \code{dai-asm} \\
+    \code{DAI\_SERVICE\_LINE: u32} & 24 ($2 + 2 \times 11$) : octets d'une ligne de service (chargement d'un registre, bourrage), toujours en 88~points (ADR-040) & \code{dai-asm} \\
+    \code{dai\_image\_top() -> u32} & adresse de l'octet de mode de la première ligne d'image, $\hex{\&BFFF} - 4 \times \code{DAI\_SERVICE\_LINE} = \hex{\&BF9F}$ ; sans paramètre depuis ADR-040 (auparavant \code{dai\_image\_top(line\_fields: u32)}) & \code{dai-asm} \\
+    \code{dai\_padding\_lines(lines: u32, repeat: u8) -> u32} & lignes de bourrage de 32~balayages pour atteindre 604~balayages : 3 (520~balayages d'image), 4 (480, 528~points) & \code{dai-asm} \\
+    \code{dai\_list\_bytes(line\_fields: u32, lines: u32, repeat: u8) -> u32} & octets de la liste d'affichage du programme d'exemple, lignes de service comprises (au plus \hex{\&8000} pour rester au-dessus de \hex{\&4000}) & \code{dai-asm}, test \\
     \code{dai\_example\_bin(e: \&DaiExample<'\_>) -> String} & binaire brut chargé et lancé en \hex{\&1000} (\code{OUTPUT}) & \code{dai-asm} \\
     \code{DAI\_BIN\_FRAME\_MAX: usize} & 11\,500 (octets de frame, masque compris) & \code{dai-asm} \\
   \bottomrule
@@ -4577,11 +4592,16 @@ instruction: djnz \$}}, \enquote{\texttt{Label not found: ix}} lors d'un
 essai pendant la rédaction) ; l'échange \code{ex de, hl} (\code{XCHG})
 remplace l'adressage indexé. Contrairement aux autres routines, le source
 n'est pas une constante : \code{dai\_draw\_routine(bytes\_per\_line, top)}
-le génère avec deux constantes propres au mode,
-\code{DAI\_OCTETS\_LIGNE} (90, 46 ou~24) et \code{DAI\_HAUT} (adresse de
-l'octet de mode de la première ligne de l'image, \code{dai\_image\_top},
-\hex{\&BE97}, \hex{\&BF47} ou \hex{\&BF9F} dans les manifestes réels), et
-\code{dai-asm} l'écrit dans \fichier{dai\_draw.asm}.
+le génère avec deux constantes, \code{DAI\_OCTETS\_LIGNE} (134, 90, 46
+ou~24, propre au mode) et \code{DAI\_HAUT} (adresse de l'octet de mode de
+la première ligne de l'image, \code{dai\_image\_top()}), et
+\code{dai-asm} l'écrit dans \fichier{dai\_draw.asm}. Depuis ADR-040,
+\code{DAI\_HAUT} ne dépend plus de la résolution : les quatre lignes de
+chargement des registres sont toujours en 88~points
+(\code{DAI\_SERVICE\_LINE} = $2 + 2 \times 11 = 24$~octets), d'où
+$\hex{\&BFFF} - 4 \times 24 = \hex{\&BF9F}$ dans les huit modes, valeur
+lue dans les manifestes réels et dans la table des symboles de
+sjasmplus.
 
 \begin{table}[htbp]
   \centering
@@ -4594,7 +4614,7 @@ l'octet de mode de la première ligne de l'image, \code{dai\_image\_top},
     Élément & Valeur \\
     \midrule
     CPU, assembleur & Intel 8080 ; sjasmplus 1.21 \code{-{}-i8080} (syntaxe Z80, étiquettes locales \code{.ligne}, \code{.champ}, \code{.boucle}, \code{.fin}) ; DAI, générateur graphique \\
-    \code{dai\_scr\_addr} & \code{DE} = ligne de l'image (0--259), \code{C} = champ (0--43) → \code{HL} = $\code{DAI\_HAUT} - 2 - 2C - \code{DE} \times \code{DAI\_OCTETS\_LIGNE}$, adresse de l'octet haut du champ ; $2C$ par \code{add a, a} et soustraction avec retenue, puis \code{DE} additions de $-\code{DAI\_OCTETS\_LIGNE}$ ; \code{BC} et \code{DE} sauvegardés ; détruit \code{AF} \\
+    \code{dai\_scr\_addr} & \code{DE} = ligne de l'image (0 à $\mathit{lines} - 1$ : 0--239 en 528~points, 0--259 en 352), \code{C} = champ (0 à $F - 1$ : 0--65 en 528~points) → \code{HL} = $\code{DAI\_HAUT} - 2 - 2C - \code{DE} \times \code{DAI\_OCTETS\_LIGNE}$, adresse de l'octet haut du champ ; $2C$ par \code{add a, a} et soustraction avec retenue, puis \code{DE} additions de $-\code{DAI\_OCTETS\_LIGNE}$ ; \code{BC} et \code{DE} sauvegardés ; détruit \code{AF} \\
     Entrées de \code{dai\_draw\_masked} & \code{DE} = données d'une frame \code{dai-linear} (masque, haut, bas par champ) ; \code{HL} = octet haut du premier champ (coin supérieur gauche, \code{dai\_scr\_addr}) ; \code{B} = hauteur en lignes ; \code{C} = largeur en champs \\
     Algorithme & pour chaque ligne (\code{push bc}, \code{push hl}) : pour chaque champ, masque dans \code{B}, \code{A = ((HL) AND B) OR (DE)} écrit en \code{(HL)}, puis \code{HL} − 1 et de même pour l'octet bas, puis \code{HL} − 1 (champ suivant) ; en fin de ligne, \code{HL} de début de ligne $-$ \code{DAI\_OCTETS\_LIGNE} \\
     Registres & détruit \code{AF}, \code{BC}, \code{DE}, \code{HL} ; pile : 6~octets \\
@@ -4628,7 +4648,7 @@ registres de test et deux positions (section~\ref{sec:verif-dai}).
     \midrule
     CPU, assembleur, machine & Intel 8080 ; sjasmplus \code{-{}-i8080} (\code{OUTPUT "<bin>"}, \code{ORG 0x1000}) ; DAI Personal Computer 48~Ko \\
     Initialisation & \code{di} ; \code{SP} = \hex{\&F900} ; \code{HL} = \hex{\&BFFF} (sommet de la liste d'affichage) \\
-    Liste d'affichage & construite à adresses décroissantes par \code{ld (hl), \dots ; dec hl} (tableau~\ref{tab:dai-list}) ; la sous-routine \code{ligne\_vide} écrit un octet de mode lu dans la variable \code{mode\_vide} (un octet du programme), l'octet de contrôle passé dans \code{A} et $2F$ octets nuls \\
+    Liste d'affichage & construite à adresses décroissantes par \code{ld (hl), \dots ; dec hl} (tableau~\ref{tab:dai-list}) ; la sous-routine \code{ligne\_vide} écrit un octet de mode lu dans la variable \code{mode\_vide} (un octet du programme : \hex{\&00} puis \hex{\&0F}), l'octet de contrôle passé dans \code{A} et 22~octets nuls (11~champs : lignes de service en 88~points quelle que soit la résolution de l'image, ADR-040) \\
     Affichage & pour chaque position (ligne, champ) : \code{DE} = ligne, \code{C} = champ, \code{call dai\_scr\_addr}, \code{DE} = \code{sprite}, \code{B} = hauteur, \code{C} = largeur, \code{call dai\_draw\_masked} (18~octets par position) \\
     Fin & boucle \code{fin: jp fin} : le générateur graphique continue d'afficher ; le programme ne rend pas la main au BASIC \\
     Données & \code{ligne\_vide}, \code{mode\_vide}, les deux routines, puis \code{sprite: INCBIN "<data>", 0, 3 × champs × hauteur} : seule la première frame est incluse ; \code{ASSERT \$ <= 0x4000} (tout tient dans la banque~A, que le générateur graphique ne lit jamais) \\
@@ -4640,30 +4660,44 @@ registres de test et deux positions (section~\ref{sec:verif-dai}).
   \centering
   \caption[Liste d'affichage du programme d'exemple DAI]{Liste d'affichage
     écrite par \code{dai\_example\_bin}, ligne par ligne, depuis
-    \hex{\&BFFF} ($F$ = champs par ligne, $\mathit{res}$ = bits 5--4 de
-    \code{mode\_byte} ; une ligne de répétition $r$ dure $2(r+1)$
-    balayages).}
+    \hex{\&BFFF} ($F$ = champs par ligne de l'image ; une ligne de
+    répétition $r$ dure $2(r+1)$ balayages ; depuis ADR-040, les lignes de
+    service sont en 88~points, \code{DAI\_SERVICE\_LINE} = 24~octets, quelle
+    que soit la résolution de l'image).}
   \label{tab:dai-list}
   \small
   \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{2.0cm}>{\raggedright\arraybackslash}p{2.3cm}>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}p{1.8cm}>{\raggedright\arraybackslash}X@{}}
     \toprule
     Lignes & Octet de mode & Contrôle & Champs & Rôle, balayages \\
     \midrule
-    4 & $\mathit{res}$ ($r = 0$) & \hex{\&C0} $\mid n \ll 4 \mid$ couleur, $n = 0..3$ & nuls & chargent les registres 0 à~3 (graphique 4~couleurs, champs nuls : couleur du registre~0) ; $4 \times 2 = 8$ \\
-    \code{lines} (260, 130, 65) & \code{mode\_byte} & \hex{\&40} & \code{fill} (haut, bas) & image, commençant en \code{DAI\_HAUT} = $\hex{\&BFFF} - 4 (2 + 2F)$ ; 520 \\
-    3 & $\mathit{res} \mid \hex{\&0F}$ ($r = 15$) & \hex{\&40} & nuls & bourrage ; $3 \times 32 = 96$ \\
+    4 & \hex{\&00} (88~points, $r = 0$) & \hex{\&C0} $\mid n \ll 4 \mid$ couleur, $n = 0..3$ & 11, nuls & chargent les registres 0 à~3 (graphique 4~couleurs, champs nuls : couleur du registre~0) ; $4 \times 2 = 8$ \\
+    \code{lines} (240, 260, 130, 65) & \code{mode\_byte} & \hex{\&40} & $F$, \code{fill} (haut, bas) & image, commençant en \code{DAI\_HAUT} = $\hex{\&BFFF} - 4 \times 24 = \hex{\&BF9F}$ ; 520 (480 en 528~points) \\
+    \code{dai\_padding\_lines} : 3 (4 en 528~points) & \hex{\&0F} (88~points, $r = 15$) & \hex{\&40} & 11, nuls & bourrage ; $3 \times 32 = 96$ ($4 \times 32 = 128$) \\
     \bottomrule
   \end{tabularx}
 \end{table}
 
-\noindent Total : $8 + 520 + 96 = 624$~balayages, au moins les 604 que
-lit MAME (\code{dai\_scan\_lines} de \fichier{dai\_v.cpp}, \enquote{scan
+\noindent Total : $8 + 520 + 96 = 624$~balayages ($8 + 480 + 128 = 616$
+en 528~points), au moins les 604 que lit MAME (\code{dai\_scan\_lines} de \fichier{dai\_v.cpp}, \enquote{scan
 lines of PAL tv}) ; sans ce bourrage, l'émulateur poursuivrait la lecture
 dans la mémoire située sous la liste. L'octet de contrôle \hex{\&40} (bit~7
 à~0 : aucun registre changé, bit~6 à~1 : ligne normale) ne touche pas aux
-registres. La liste occupe $(4 + \mathit{lines} + 3) \times (2 + 2F)$
-octets sous \hex{\&BFFF} : 24\,030, 6\,302 ou 1\,728~octets selon la
-résolution, bien au-dessus du programme. Comme la liste est relue à chaque
+registres. \code{dai\_padding\_lines(lines, repeat)} calcule le nombre de
+lignes de bourrage, $\lceil (604 - 8 - 2\,\mathit{lines}\,(r + 1)) / 32
+\rceil$ (0 si l'image suffit). La liste occupe
+\code{dai\_list\_bytes(F, lines, r)} $= (4 + \mathit{bourrage}) \times 24
++ \mathit{lines} \times (2 + 2F)$ octets sous \hex{\&BFFF} :
+32\,352~octets en 528~points ($8 \times 24 + 240 \times 134$, jusqu'à
+\hex{\&41A0}), 23\,568, 6\,148 ou 1\,728~octets en 352, 176 ou 88~points.
+Elle doit rester au-dessus de \hex{\&4000}, où commence le programme
+(au plus \hex{\&8000}~octets, assertion de
+\code{dai\_examples\_assemble\_as\_8080}) : c'est cette contrainte qui
+limite le 528~points à 240~lignes (avec 260, l'image seule ferait
+34\,840~octets) et qui a fait passer les lignes de service de la
+résolution de l'image (134~octets chacune en 528~points) à 88~points
+(ADR-040) ; l'octet de mode étant lu à chaque ligne, la résolution peut
+changer d'une ligne à l'autre. Avant ce changement, la liste mesurait
+24\,030, 6\,302 ou 1\,728~octets. Comme la liste est relue à chaque
 image, les quatre premières lignes rechargent les registres à chaque image,
 ce qui rend sans effet la différence de MAME qui les garde d'une image à
 l'autre (section~\ref{sec:mat-dai}). En 16~couleurs, les registres sont
@@ -4676,15 +4710,18 @@ ici \code{sw-352-16}), le programme place \code{start} en
 \hex{0x1000}, \code{fin} en \hex{0x1061}, \code{ligne\_vide} en
 \hex{0x1064}, \code{mode\_vide} en \hex{0x1076}, \code{dai\_draw\_masked}
 en \hex{0x1077}, \code{dai\_scr\_addr} en \hex{0x109D} et \code{sprite} en
-\hex{0x10BC} ; \fichier{exemple.bin} mesure 284~octets dans les six modes
-(188~octets de code et de routines, 96 de données ; code \hex{F3 31 00 F9
-21 FF BF \dots}, soit \code{di}, \code{ld sp, 0xF900}, \code{ld hl,
-0xBFFF}) ; une seconde position ajoute 18~octets (302, mesuré en dupliquant
-l'appel). Trois garde-fous : le générateur n'inclut que la première frame ;
+\hex{0x10BC} ; \fichier{exemple.bin} mesure 284~octets en 352, 176 et
+88~points (188~octets de code et de routines, 96 de données ; code
+\hex{F3 31 00 F9 21 FF BF \dots}, soit \code{di}, \code{ld sp, 0xF900},
+\code{ld hl, 0xBFFF}) et 289 en 528~points, où la quatrième ligne de
+bourrage ajoute un \code{ld a, 0x40} et un \code{call ligne\_vide}
+(5~octets : \code{fin} en \hex{0x1066}, \code{sprite} en \hex{0x10C1} ;
+mesures du 26~novembre 2026) ; une seconde position ajoute 18~octets (302,
+mesuré en dupliquant l'appel). Trois garde-fous : le générateur n'inclut que la première frame ;
 \code{ASSERT \$ <= 0x4000} fait échouer sjasmplus au lieu d'empiéter sur
 la mémoire lue par le générateur graphique ; \code{dai-asm} ne produit pas
 \fichier{exemple.asm} quand la frame dépasse
-\code{asm::DAI\_BIN\_FRAME\_MAX} (11\,500~octets : $\hex{0x1000} + 188 +
+\code{asm::DAI\_BIN\_FRAME\_MAX} (11\,500~octets : $\hex{0x1000} + 193 +
 11\,500$ reste sous \hex{0x4000}) ou que sa hauteur dépasse 255~lignes
 (champ \code{u8} de \code{DaiExample}), et l'explique dans le manifeste.
 
@@ -4778,13 +4815,18 @@ a réellement assemblé tous les programmes, TO9 compris (appels de
 \code{vasm6809\_oldstyle} relevés par \code{strace}).
 
 Le programme du DAI a son propre test, \code{dai\_examples\_assemble\_as\_8080}
-(\fichier{export.rs}) : pour les six modes du DAI, \code{run\_export} de
+(\fichier{export.rs}) : pour les huit modes du DAI, \code{run\_export} de
 \code{dai-asm} sur un projet neuf, écriture des fichiers dans un répertoire
 temporaire, \code{sjasmplus -{}-i8080 -{}-nologo exemple.asm} (code de
 sortie nul exigé, sortie de l'assembleur dans le message d'échec), puis
 vérification que \fichier{exemple.bin} commence par \hex{F3}
-(\code{DI}) et que $\hex{0x1000} + \mathit{taille} \le \hex{0x4000}$
-(banque~A). L'option \code{-{}-i8080} fait de ce test une preuve que la
+(\code{DI}), que $\hex{0x1000} + \mathit{taille} \le \hex{0x4000}$
+(banque~A) et, depuis le 26~novembre 2026, que
+\code{dai\_list\_bytes(fields, lines, repeat)} de \code{layout(mode)} ne
+dépasse pas \hex{0x8000} (liste au-dessus de \hex{\&4000}) ; il vérifie
+enfin \code{dai\_padding\_lines(260, 0)} = 3, \code{dai\_padding\_lines(240,
+0)} = 4 et \code{dai\_list\_bytes(66, 240, 0)} = $8 \times 24 + 240
+\times 134$. L'option \code{-{}-i8080} fait de ce test une preuve que la
 routine et le programme n'utilisent aucune instruction propre au Z80. Sans
 \code{sjasmplus}, il réussit sans rien vérifier (\enquote{\texttt{sjasmplus
 absent : assemblage non vérifié}}) ; sjasmplus 1.21.0 était installé lors

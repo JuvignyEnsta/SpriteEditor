@@ -263,7 +263,8 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     les adresses \emph{décroissent} : champ suivant à $-2$, ligne suivante à
     $-$\texttt{DAI\_OCTETS\_LIGNE}. \texttt{DAI\_HAUT} doit être l'adresse
     de l'octet de mode de la première ligne d'image de \emph{votre} liste
-    d'affichage, et \texttt{C} la largeur en \emph{champs}, pas en points
+    d'affichage (\texttt{\&BF9F} dans le programme d'exemple, quel que
+    soit le mode, sous ses 4 lignes de service de 24 octets), et \texttt{C} la largeur en \emph{champs}, pas en points
     (section~\ref{sec:sauv-dai}).
   \item[Projet CPC converti vers le CPC Plus : les octets ont changé]
     La conversion reconstruit la palette (couleurs utilisées seulement, dans
@@ -661,7 +662,7 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
 \label{sec:limitations}
 
 \begin{itemize}
-  \item \textbf{Les vingt-deux familles du cahier sont éditables} (26 profils, 79 modes) : PC
+  \item \textbf{Les vingt-deux familles du cahier sont éditables} (26 profils, 81 modes) : PC
     moderne, PC MCGA/VGA (mode 13h), ZX Spectrum, ZX Spectrum Next (sprites
     matériels), Commodore~64 (sprites matériels), Amstrad CPC (modes 0, 1,
     2), MSX1, TI-99/4A, MSX2 (sprites matériels et SCREEN~5 à~8), MSX2+ et
@@ -670,7 +671,7 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     OCS/ECS et AGA (sprites matériels et modes en bitplans), SAM Coupé
     (MODE~1 à~4), Atari ST, STE et Falcon 030, Acorn Archimedes (modes 9, 12
     et 13), Oric-1/Atmos (HIRES), Thomson (MO5, TO7, TO7/70, TO8, TO9) et
-    Enterprise 64/128 (modes PIXEL, LPIXEL et ATTRIBUTE) et DAI (modes graphiques 352, 176 et
+    Enterprise 64/128 (modes PIXEL, LPIXEL et ATTRIBUTE) et DAI (modes graphiques 528, 352, 176 et
     88 points). Aucune famille n'a plus le statut \enquote{prévue}.
   \item \textbf{Modes non éditables des machines prises en charge}
     (statut \enquote{prévu}) : VGA 12h et mode~X ; sprites logiciels du
@@ -684,7 +685,7 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     STE ; autres résolutions du Falcon ; ULA amélioré et Layer~2 du
     Spectrum Next ; 640×200 et pages superposées du TO8 ; bitmap~4 et~16 du
     TO9 ; écran entrelacé 640×512 et
-    palettes par bande de lignes de l'Enterprise ; 528 points, modes
+    palettes par bande de lignes de l'Enterprise ; modes
     caractères et changement de registre de couleur par ligne du DAI.
   \item \textbf{Spectrum Next} : sprites relatifs (composites, unifiés),
     rotation, miroirs et agrandissement d'affichage non gérés ; la scène
@@ -734,8 +735,11 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     MSBALT, LSBALT et ALTIND de la LPT sont laissés à~0 (sources
     contradictoires).
   \item \textbf{DAI} : un écran homogène (même résolution et même nombre
-    de couleurs sur toutes les lignes, 260, 130 ou 65 lignes), liste
-    d'affichage en \texttt{\&BFFF} (DAI de 48~Ko) ; en 4 couleurs, 4 registres
+    de couleurs sur toutes les lignes, 240, 260, 130 ou 65 lignes), liste
+    d'affichage en \texttt{\&BFFF} (DAI de 48~Ko) ; en 528 points,
+    240 lignes seulement, pour que la liste de l'exemple tienne au-dessus
+    de \texttt{\&4000} (choix de mémoire, pas limite connue du
+    matériel), et points 2:3 ; en 4 couleurs, 4 registres
     pour tout l'écran (pas de changement de registre en cours d'écran) ; en
     16 couleurs, masque par champ entier de 8 points, si bien qu'un contour
     arrondi transparent est impossible à moins de 8 points près ; position

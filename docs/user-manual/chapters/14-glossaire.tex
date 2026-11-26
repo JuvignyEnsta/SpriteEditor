@@ -168,8 +168,8 @@
   \item[DAI] DAI Personal Computer (\enquote{DAI Imagination Machine}),
     ordinateur d'Indata à processeur Intel 8080 ; son générateur graphique
     programmable affiche une liste d'affichage en RAM. Éditable en modes
-    graphiques 352×260, 176×130 et 88×65, en 16 ou 4 couleurs
-    (section~\ref{sec:dai}).
+    graphiques 352×260, 176×130 et 88×65 (points carrés) et 528×240
+    (points 2:3), en 16 ou 4 couleurs (section~\ref{sec:dai}).
   \item[Dave] circuit de l'Enterprise qui gère le son, les interruptions
     (port \texttt{\&B4}) et la pagination : les ports \texttt{\&B0} à
     \texttt{\&B3} choisissent le segment de 16~Ko vu dans chacune des quatre
@@ -284,6 +284,13 @@
     sprites affichés sur une même ligne (4 pour le TMS9918, 8 pour le V9938) ;
     un sprite compte sur toutes les lignes de sa hauteur
     (figure~\ref{fig:balayage}).
+  \item[Ligne de service (DAI)] ligne de la liste d'affichage du programme
+    d'exemple de \id{dai-asm} qui ne fait pas partie de l'image : 4 lignes
+    qui chargent les registres de couleur en tête, et des lignes de
+    bourrage en fin de liste (3, ou 4 en 528 points) pour atteindre
+    604 balayages. Elles sont toujours en 88 points (24 octets), quelle
+    que soit la résolution de l'image, pour économiser la mémoire
+    (section~\ref{sec:sauv-dai}).
   \item[Liste d'affichage (DAI)] suite de lignes en RAM, lue par le
     générateur graphique du DAI à adresses décroissantes depuis
     \texttt{\&BFFF} : pour chaque ligne, un octet de mode, un octet de
@@ -406,7 +413,8 @@
     le quartet faible.
   \item[Ratio de pixel] rapport largeur/hauteur d'un pixel du mode (2:1,
     1:1, 1:2, 4:1 en PIXEL 256 couleurs et en LPIXEL 16 couleurs sur
-    l'Enterprise, 8:1 en LPIXEL 256 couleurs).
+    l'Enterprise, 8:1 en LPIXEL 256 couleurs, 2:3 en 528 points sur le
+    DAI).
   \item[Registre de couleur (DAI)] l'un des 4 registres qui donnent leur
     couleur (parmi 16) aux index 0 à 3 des modes 4 couleurs du DAI ; chargés
     par les octets de contrôle de couleur, un par ligne, et communs à tout

@@ -46,7 +46,7 @@ L'arborescence réelle diffère légèrement de la proposition de
 vide ; le seul test d'intégration est
 \fichier{crates/sprite-formats/tests/workflow.rs}. Les décisions
 d'architecture sont consignées dans
-\fichier{docs/developer/architecture-decisions.md} (ADR-001 à ADR-038) et la
+\fichier{docs/developer/architecture-decisions.md} (ADR-001 à ADR-040) et la
 traçabilité des exigences dans \fichier{docs/requirements/traceability.md}.
 Le répertoire \fichier{examples/} contient trois projets d'exemple
 (\fichier{c64-multicolore.rsprite}, \fichier{msx1-scene.rsprite},
@@ -284,6 +284,10 @@ géométrie \code{NickLayout} au lieu du seul nombre de pixels par octet,
 LPIXEL avec le format et la routine de PIXEL sur 40~octets par ligne,
 ATTRIBUTE en cellules 8×1 grâce à une entrée de LPT par ligne, contraintes
 \code{ColorsPerBlock} et \code{UniformBlockMask} du DAI, motifs en
-\hex{\&0000} et attributs en \hex{\&2800}). Aucun crate ni
+\hex{\&0000} et attributs en \hex{\&2800}) et ADR-040 (DAI 528~points :
+240~lignes, hauteur choisie pour que la liste d'affichage du programme
+d'exemple reste au-dessus de \hex{\&4000}, pixels 2:3 d'après MAME ;
+lignes de service du programme en 88~points dans tous les modes,
+\code{dai\_image\_top()} sans paramètre). Aucun crate ni
 dépendance n'a été ajouté au jalon~5 : les \fichier{Cargo.toml} sont
 inchangés, seuls des modules l'ont été.

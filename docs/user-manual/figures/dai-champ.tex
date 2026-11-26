@@ -8,7 +8,8 @@
 %   16 c. : couleurs 3, 3, 9, 3, 9, 9, 9, 3      -> 00 D1 39
 %   4 c.  : index 0, 1, 2, 3, transparent, 3, 2, 1 -> 08 36 55
 % Octets par ligne et octet de mode : profiles::dai::tests::layouts
-% (sw-352-16 : 90 octets, &A0 ; sw-176-4 : 46, &11 ; sw-88-16 : 24, &83).
+% (sw-528-16 : 134 octets, &B0 ; sw-352-16 : 90 octets, &A0 ; sw-176-4 : 46,
+% &11 ; sw-88-16 : 24, &83).
 % Couleurs d'affichage : palette du profil (valeurs RVB de MAME) ;
 % registres 0-3 = palette initiale du mode 4 couleurs (0, 5, 10, 15).
 \begin{tikzpicture}[font=\footnotesize\sffamily,x=1cm,y=1cm]
@@ -70,18 +71,19 @@
   \caseliste{12.7}{champ $F{-}1$\\octet bas}{L$-$1$-$2$F$}{green!15}
   \draw[-{Latex},thick] (-1.45,8.95) -- (13.65,8.95)
     node[pos=0.5,below,font=\scriptsize\sffamily]
-    {ligne suivante en L $-$ (2 + 2$F$) ; $F$ = 44, 22 ou 11 champs de 8 points : 90, 46 ou 24 octets par ligne};
+    {ligne suivante en L $-$ (2 + 2$F$) ; $F$ = 66, 44, 22 ou 11 champs de 8 points : 134, 90, 46 ou 24 octets par ligne};
   \node[anchor=north west,align=left,font=\scriptsize\sffamily,text width=16.0cm,inner sep=0pt] at (-1.6,8.5)
     {Octet de mode : bits 7--6 = type (\texttt{10} graphique 16 couleurs, \texttt{00} graphique 4 couleurs),
-     bits 5--4 = résolution (\texttt{00} 88, \texttt{01} 176, \texttt{10} 352 points),
+     bits 5--4 = résolution (\texttt{00} 88, \texttt{01} 176, \texttt{10} 352, \texttt{11} 528 points),
      bits 3--0 = $r$ (ligne de 2($r$+1) balayages).
-     Écrans retenus : \texttt{\&A0}/\texttt{\&20} (352 points, 260 lignes),
+     Écrans retenus : \texttt{\&B0}/\texttt{\&30} (528 points, 240 lignes, points 2:3),
+     \texttt{\&A0}/\texttt{\&20} (352 points, 260 lignes),
      \texttt{\&91}/\texttt{\&11} (176 points, 130 lignes), \texttt{\&83}/\texttt{\&03}
      (88 points, 65 lignes) en 16/4 couleurs.
      Contrôle de couleur : charge \emph{un} des 4 registres.};
 
   % --- 16 couleurs ----------------------------------------------------------------
-  \node[anchor=west,font=\small\sffamily\bfseries] at (-1.6,6.75)
+  \node[anchor=west,font=\small\sffamily\bfseries] at (-1.6,6.62)
     {16 couleurs : un champ de 8 points, au plus 2 couleurs};
   \foreach \c [count=\i from 0] in {3,3,9,3,9,9,9,3} {
     \ifnum\c=3 \point{0.9*\i}{5.6}{dai3}{3}{white}\else\point{0.9*\i}{5.6}{dai9}{9}{black}\fi

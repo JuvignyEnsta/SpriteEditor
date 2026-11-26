@@ -195,7 +195,7 @@ pas une erreur). Confiance : moyenne-haute (non vérifié sur matériel).
 
 Non géré : décalage EC (32 pixels à gauche), bit IC (collisions).
 
-### [dai-pgg] DAI Personal Computer — générateur graphique programmable (jalon 5, 2026-11-23)
+### [dai-pgg] DAI Personal Computer — générateur graphique programmable (jalon 5, 2026-11-23 et 2026-11-26)
 
 | Point | Valeur retenue | Confiance |
 |---|---|---|
@@ -205,6 +205,9 @@ Non géré : décalage EC (32 pixels à gauche), bit IC (collisions).
 | 4 couleurs | point k = bit 7−k ; index = (bit de l'octet haut) × 2 + (bit de l'octet bas) → registre 0–3 | haute (vérifiée) |
 | 16 couleurs | octet haut = motif (1 = avant-plan), octet bas = avant-plan (7–4) et fond (3–0) : **2 couleurs par champ 8×1** ; règle d'extension du fond (le fond précédent se prolonge jusqu'au premier point d'avant-plan) non émulée par MAME, évitée par l'encodeur (avant-plan = couleur du premier point) | haute (format), moyenne (extension, non observée) |
 | Écran retenu | 260 lignes de 352 points (r = 0), 130 de 176 (r = 1) ou 65 de 88 (r = 3) : 520 balayages, pixels carrés (« circles come out round ») ; 4 lignes de chargement des registres, 3 lignes de bourrage (r = 15) pour atteindre 604 balayages | haute (vérifiée) |
+| 528 points | bits 5–4 = 11 : 66 champs de 8 points, **134 octets par ligne**, même codage des champs qu'en 352 points ; MAME dessine chaque point sur **2 unités** (3 en 352 points) : même largeur totale (1056 unités), pixels **2:3** ; la largeur du mode texte (66 caractères) est la même | haute (MAME `dai_v.cpp`, `case 0x03` ; vérifiée, 2026-11-26) |
+| 528 points : hauteur | **240 lignes** (r = 0, 480 balayages) : avec 260 lignes, la liste d'affichage (34 840 octets d'image) descendrait sous `&4000`, où le programme d'exemple est chargé ; 240 lignes + lignes de service = 32 352 octets (`&BFFF` → `&41A0`). Choix de l'éditeur dicté par la mémoire, qui coïncide avec le « 528×240 » de l'infobox (correction n° 11) sans source primaire | choix documenté |
+| Lignes de service | depuis le 2026-11-26, les 4 lignes de chargement des registres et les lignes de bourrage du programme d'exemple sont en **88 points** (24 octets) quelle que soit la résolution de l'image : l'octet de mode est lu à chaque ligne, la résolution peut changer d'une ligne à l'autre ; nombre de lignes de bourrage calculé pour atteindre 604 balayages (3 pour 520 balayages d'image, 4 pour 480) | haute (vérifiée dans les huit modes) |
 | Palette | 16 couleurs fixes (noms du PCRM) ; valeurs RVB de MAME (`dai_v.cpp`), approximation d'un encodeur PAL/SECAM | moyenne (affichage) |
 
 Sources : DAI Personal Computer Reference Manual ch. 1–3 et 6
@@ -219,8 +222,8 @@ pas. MAME n'émule pas l'extension du fond en 16 couleurs ni le décalage de
 l'octet de couleur des modes caractères, et garde les registres de couleur
 d'une image à l'autre.
 
-Décision : profil `dai`, modes `sw-352-16`, `sw-352-4`, `sw-176-16`,
-`sw-176-4`, `sw-88-16`, `sw-88-4` ; 16 couleurs : palette fixe, contraintes
+Décision : profil `dai`, modes `sw-528-16`, `sw-528-4` (2026-11-26),
+`sw-352-16`, `sw-352-4`, `sw-176-16`, `sw-176-4`, `sw-88-16`, `sw-88-4` ; 16 couleurs : palette fixe, contraintes
 `ColorsPerBlock` 8×1 (2 couleurs) et `UniformBlockMask` 8×1 (champ entier
 opaque ou transparent, diagnostic `block.mask`) ; 4 couleurs : 4 registres
 parmi 16 pour l'écran, masque au point près. Exporteurs `dai-linear` (3 octets
@@ -233,7 +236,10 @@ de l'utilisateur, `-video none`) : injection Lua en `&1000` (banque A), PC à
 **exacte** avec la palette de MAME, registres de test 1, 3, 12, 14 en
 4 couleurs : **0 pixel différent** dans les six modes (2026-11-23). Un
 prototype préalable (352 points, 16 couleurs, motif connu) avait donné
-0 écart sur 352 × 260 points.
+0 écart sur 352 × 260 points. Le 2026-11-26, après l'ajout du 528 points et
+le passage des lignes de service en 88 points (ADR-040) : **0 pixel
+différent** dans les huit modes (un point de 528 couvre 2 colonnes de la
+capture).
 
 ### [enterprise-nick] Enterprise 64/128 — modes PIXEL, LPIXEL et ATTRIBUTE de Nick (jalon 5, 2026-11-23 et 2026-11-25)
 
@@ -955,9 +961,11 @@ autres modes du TO8 restent prévus.
 ### DAI Imagination Machine — confiance haute (modes graphiques)
 
 > Modes graphiques 88, 176 et 352 points en 4 et 16 couleurs implémentés au
-> jalon 5 (voir [dai-pgg] plus haut). **Correction** maintenue : « 528×240 »
-> n'apparaît que dans une infobox Wikipédia ; 528 est la largeur du mode
-> texte (66 caractères). Restent prévus : 528 points et modes caractères,
+> jalon 5, 528 points le 2026-11-26 (voir [dai-pgg] plus haut).
+> **Correction** n° 11 révisée : 528 points existe aussi en mode graphique
+> (bits 5–4 = 11) ; la hauteur de 240 lignes de l'infobox n'a pas de source
+> primaire, mais c'est celle que retient l'éditeur pour que la liste
+> d'affichage tienne en mémoire. Restent prévus : modes caractères,
 > changement de registre de couleur en cours d'écran.
 
 ### TI-99/4A — confiance haute
@@ -1096,7 +1104,7 @@ Le mode 13h est implémenté depuis le jalon 5 (voir [pc-vga]).
 | 8 | turbo R : 512×512 256 couleurs | inexistant | appliqué (mode non proposé ; le turbo R reprend les modes du MSX2+) |
 | 9 | TO9 = TO8 + 320×200 4 c. | modes identiques TO8/TO9 | appliqué au TO8 (bitmap 4) ; TO9 : mode attributs (`TO9_MODES`), modes bitmap prévus |
 | 10 | Enterprise : 320×256 « comme Spectrum » | attributs 8×1 | appliqué (mode `sw-attr`, cellules 8×1 avec une entrée de LPT par ligne, vérifié dans MAME le 2026-11-25) |
-| 11 | DAI : 528×240 | non confirmé (528 = mode texte) | consigné (modes 88, 176, 352 points implémentés ; 528 prévu) |
+| 11 | DAI : 528×240 | 528 points existe aussi en graphique (bits 5–4 = 11, MAME) ; 240 lignes : aucune source primaire | appliqué partiellement : modes `sw-528-16` et `sw-528-4` de 240 lignes, hauteur choisie pour que la liste d'affichage tienne au-dessus de `&4000` (vérifiés dans MAME le 2026-11-26) |
 | 12 | MCGA : « 256 parmi 16 millions » | parmi 262 144 | appliqué (`vga.rs`, `sw-mode13h`) |
 | 13 | Next : « 64 ou 128 sprites » | 128 sprites ; 64/128 = motifs | appliqué (`next.rs`) |
 | 14 | Amiga ECS : sprites « dépendent résolution écran » | résolution des sprites propre (SPRES de BPLCON3, AGA) | consigné ; l'éditeur suppose des pixels de 140 ns |
@@ -1109,4 +1117,4 @@ Le mode 13h est implémenté depuis le jalon 5 (voir [pc-vga]).
   la couleur.
 - Atari : adresse des registres de palette, résolutions true colour Falcon.
 - RISC OS : format des fichiers Sprite.
-- DAI : résolution verticale des modes 528 et inférieurs.
+- DAI : résolution verticale des modes 528 et inférieurs (l'éditeur retient 240 lignes en 528 points pour une raison de mémoire, non par une limite matérielle établie).

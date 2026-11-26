@@ -148,10 +148,11 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
 \label{sec:limitations}
 
 \begin{itemize}
-  \item vingt-six machines (vingt-deux familles) éditables, 79 modes (au
-    compte de \code{sprite-cli profiles} du 25 novembre 2026, dont
+  \item vingt-six machines (vingt-deux familles) éditables, 81 modes (au
+    compte de \fichier{support-matrix.md} du 26 novembre 2026, dont
     \code{sw-ehb} et \code{sw-ham6} de l'Amiga OCS, \code{sw-ham8} de
-    l'AGA et les cinq modes LPIXEL et ATTRIBUTE de l'Enterprise) : PC moderne ; PC MCGA/VGA mode~13h ; ZX Spectrum ;
+    l'AGA, les cinq modes LPIXEL et ATTRIBUTE de l'Enterprise et les deux
+    modes 528~points du DAI) : PC moderne ; PC MCGA/VGA mode~13h ; ZX Spectrum ;
     C64 sprites matériels ; CPC modes 0/1/2 ; MSX1 et TI-99/4A sprites
     matériels ; MSX2 sprites mode~2 et modes bitmap SCREEN~5 à~8 (logiciels) ; MSX2+ et MSX turbo~R SCREEN~12 (YJK) ;
     CPC Plus sprites ASIC et modes logiciels 0/1/2 (encres de l'ASIC) ; Amiga OCS/ECS (sprites simples et attachés,
@@ -169,9 +170,10 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
     2, 4, 16 ou 256~couleurs), LPIXEL (320, 160, 80 ou 40 × 256, mêmes
     profondeurs) et ATTRIBUTE (320×256, 2~couleurs parmi 16 par cellule
     8×1), une palette par écran ; DAI Personal
-    Computer en modes graphiques (352×260, 176×130 ou 88×65 en 16~couleurs,
-    deux par champ 8×1, ou en 4~registres parmi 16, un mode et une palette
-    par écran).
+    Computer en modes graphiques (528×240 à pixels 2:3, 352×260, 176×130
+    ou 88×65 en 16~couleurs, deux par champ 8×1, ou en 4~registres parmi
+    16, un mode et une palette par écran ; 240~lignes en 528~points par
+    limite de mémoire de la liste d'affichage, ADR-040).
     Plus aucune famille du catalogue n'est seulement \enquote{prévue}
     (\code{planned::MACHINES} est vide) ; restent non éditables les modes de
     \code{planned::} : modes
@@ -184,7 +186,7 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
     résolution de l'ST, autres résolutions du Falcon, mode~15 et modes
     640×512 de l'Archimedes, mode~12h et mode~X du VGA, SCREEN~10/11,
     modes bitmap SCREEN~5 à~8 et sprites matériels du MSX2+ et du turbo~R,
-    entrelacé 640×512 et palettes par bande de lignes de l'Enterprise, 528~points, modes caractères et
+    entrelacé 640×512 et palettes par bande de lignes de l'Enterprise, modes caractères et
     changement de registre par ligne du DAI ;
   \item scènes : pas de décor (donc pas de color clash avec un décor), pas de
     multiplexage, partage des registres de couleur contrôlé seulement par
@@ -564,6 +566,17 @@ un serveur Xephyr commun) et, du \textbf{jalon~5} (en cours d'après le
     0~pixel différent dans les six modes (ADR-035,
     sections~\ref{sec:mat-dai}, \ref{sec:exp-dai} et~\ref{sec:verif-dai}) ;
     \code{planned::MACHINES} est désormais vide ;
+  \item DAI, 528~points (26~novembre 2026) : modes \code{dai/sw-528-16} et
+    \code{sw-528-4} (66~champs, 134~octets par ligne, pixels 2:3, 240~lignes
+    pour que la liste d'affichage reste au-dessus de \hex{\&4000}) ; lignes
+    de service du programme d'exemple en 88~points dans tous les modes
+    (\code{DAI\_SERVICE\_LINE}, \code{dai\_padding\_lines},
+    \code{dai\_list\_bytes}, \code{DAI\_HAUT} = \hex{\&BF9F}) ; vérifiés
+    dans MAME avec 0~pixel différent dans les huit modes ; correction
+    n\textsuperscript{o}~11 révisée et appliquée partiellement (ADR-040,
+    sections~\ref{sec:mat-dai}, \ref{sec:asm-dai} et~\ref{sec:verif-dai}).
+    Rupture d'API : \code{dai\_image\_top} perd son paramètre
+    (section~\ref{sec:api-dai}) ;
   \item Amiga OCS/ECS, Extra Half-Brite et HAM6 (24~novembre 2026) :
     nouvelle règle de palette \code{PaletteRule::HalfBrite} (demi-teintes
     imposées, diagnostic \code{palette.half-brite}), HAM6 en couleur directe
@@ -611,10 +624,10 @@ code :
 \begin{description}[style=nextline]
   \item[Machines et modes] plus aucune famille n'est à ouvrir : toutes les
     familles du cahier ont des modes éditables et vérifiés. Restent les
-    modes listés dans les tableaux \code{planned::*} : sur le DAI,
-    528~points et modes caractères (correction n\textsuperscript{o}~11 :
-    528×240 non confirmé) et changement de registre de couleur en cours
-    d'écran (\code{planned::DAI}) ; sur l'Enterprise, l'entrelacé
+    modes listés dans les tableaux \code{planned::*} : sur le DAI, modes
+    caractères (66~caractères par ligne) et changement de registre de
+    couleur en cours d'écran (\code{planned::DAI} ; le 528~points
+    graphique est fait depuis le 26~novembre 2026) ; sur l'Enterprise, l'entrelacé
     640×512 (non émulé par MAME) et les palettes par bande de lignes
     (\code{planned::ENTERPRISE} ; LPIXEL et ATTRIBUTE sont faits depuis le
     25~novembre 2026) ; modes bitmap~4 et~16 du TO9 (codes de

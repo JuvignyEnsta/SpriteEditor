@@ -116,6 +116,8 @@ Amiga AGA [amiga-aga] — export natif testé
     sw-lores256      Logiciel, basse résolution (320×256, 8 bitplans, 256 couleurs parmi 16,7 millions) export natif testé
     sw-ham8          Logiciel, Hold-And-Modify HAM8 (320×256, 8 bitplans, 262 144 couleurs) export natif testé
 DAI Imagination Machine [dai] — export natif testé
+    sw-528-16        Logiciel, 528×240 en 16 couleurs (2 par champ 8×1)      export natif testé
+    sw-528-4         Logiciel, 528×240 en 4 couleurs parmi 16                export natif testé
     sw-352-16        Logiciel, 352×260 en 16 couleurs (2 par champ 8×1)      export natif testé
     sw-352-4         Logiciel, 352×260 en 4 couleurs parmi 16                export natif testé
     sw-176-16        Logiciel, 176×130 en 16 couleurs (2 par champ 8×1)      export natif testé
@@ -268,7 +270,7 @@ code-python    Code Python : données natives + fonction d'accès (module .py) v
 \end{lstlisting}
 
 Le DAI a de même ses deux exporteurs, \id{dai-linear} et \id{dai-asm},
-communs à ses six modes graphiques (section~\ref{sec:sauv-dai}). Sortie
+communs à ses huit modes graphiques (section~\ref{sec:sauv-dai}). Sortie
 réelle pour un projet en 352 points et 16 couleurs :
 \begin{lstlisting}
 $ sprite-cli new --machine dai --mode sw-352-16 --name balle d16.rsprite
@@ -285,10 +287,11 @@ code-python    Code Python : données natives + fonction d'accès (module .py) v
 encore prévus :
 \begin{lstlisting}
 DAI Imagination Machine [dai] — export natif testé
-    sw-352-16        Logiciel, 352×260 en 16 couleurs (2 par champ 8×1)      export natif testé
+    sw-528-16        Logiciel, 528×240 en 16 couleurs (2 par champ 8×1)      export natif testé
+    sw-528-4         Logiciel, 528×240 en 4 couleurs parmi 16                export natif testé
     …
     sw-88-4          Logiciel, 88×65 en 4 couleurs parmi 16                  export natif testé
-    (prévu)          528 points, modes caractères
+    (prévu)          Modes caractères
     (prévu)          4 couleurs avec changement de registre par ligne
 \end{lstlisting}
 
