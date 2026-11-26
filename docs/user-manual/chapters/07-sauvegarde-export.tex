@@ -3146,22 +3146,20 @@ noir : pour la pomme convertie, c'est le vert. Si la première frame dépasse
 gs_draw.s : routines gs_draw_masked et gs_scr_addr.
 exemple.s + exemple.cfg → exemple.bin (binaire brut pour $00:2000) : première frame en ligne 90, octet 60 ; fond couleur 0.
 \end{lstlisting}
-Assemblage réel (\fichier{exemple.bin} : 439 octets, commençant par
-\texttt{78 18 FB}, soit \texttt{SEI}, \texttt{CLC}, \texttt{XCE}) :
+Assemblage réel, sans avertissement (\fichier{exemple.bin} : 437 octets,
+commençant par \texttt{78 18 FB}, soit \texttt{SEI}, \texttt{CLC},
+\texttt{XCE}) :
 \begin{lstlisting}
 $ ca65 exemple.s && ld65 -C exemple.cfg -o exemple.bin exemple.o
-exemple.s(48): Warning: Didn't use zeropage addressing for 'GS_HAUTEUR'
-exemple.s(46): Warning: Didn't use zeropage addressing for 'GS_LARGEUR'
 $ cat exemple.cfg
 MEMORY { RAM: start = $2000, size = $9000, file = %O; }
 SEGMENTS { CODE: load = RAM, type = rw; }
 \end{lstlisting}
-Les deux avertissements de \texttt{ca65} sont sans conséquence : le
-programme écrit \texttt{GS\_LARGEUR} et \texttt{GS\_HAUTEUR} avant leur
-définition (dans la routine, incluse plus loin), si bien que l'assembleur
-choisit l'adressage absolu (\texttt{\$00F3}, dans la banque de données~0)
-au lieu de la page directe ; avec \texttt{D = 0} et la banque de
-données~0, c'est la même mémoire. Le programme est assemblé par le test
+Le programme écrit \texttt{GS\_LARGEUR} et \texttt{GS\_HAUTEUR} avant leur
+définition (dans la routine, incluse plus loin) : le préfixe \texttt{z:}
+(\texttt{sta z:GS\_LARGEUR}) impose l'adressage en page directe, sans
+lequel \texttt{ca65} choisirait l'adressage absolu et le signalerait. Le
+programme est assemblé par le test
 \id{gs\_roundtrip\_and\_example\_assembles} du dépôt quand cc65 est
 installé.
 

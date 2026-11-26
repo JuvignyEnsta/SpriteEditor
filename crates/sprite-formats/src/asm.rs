@@ -3944,7 +3944,7 @@ pub fn gs_example(e: &GsExample<'_>) -> String {
     let mut calls = String::new();
     for &(y, col) in e.positions {
         calls.push_str(&format!(
-            "        lda #{y}\n        ldy #{col}\n        jsr gs_scr_addr\n        lda #{}\n        sta GS_LARGEUR\n        lda #{}\n        sta GS_HAUTEUR\n        ldx #sprite\n        jsr gs_draw_masked\n",
+            "        lda #{y}\n        ldy #{col}\n        jsr gs_scr_addr\n        lda #{}\n        sta z:GS_LARGEUR\n        lda #{}\n        sta z:GS_HAUTEUR\n        ldx #sprite\n        jsr gs_draw_masked\n",
             e.width_bytes, e.height
         ));
     }

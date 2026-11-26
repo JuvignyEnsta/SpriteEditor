@@ -1273,8 +1273,12 @@ d'un point dépend aussi de ses \textbf{voisins} : le signal NTSC mélange
 les points proches, si bien qu'une \textbf{transition} entre deux couleurs
 (violet contre vert, couleur contre blanc\ldots) montre des
 \textbf{franges} d'une autre teinte sur un ou deux points. L'éditeur
-affiche les couleurs idéales et \textbf{ne montre pas ces franges} ; un
-aperçu NTSC est inscrit dans la feuille de route. La vérification dans
+dessine en couleurs idéales ; la case \ui{Aperçu NTSC (franges du moniteur
+couleur)} du panneau \ui{Affichage} montre le sprite tel qu'un moniteur
+couleur l'afficherait, franges comprises, par le même calcul que la
+vérification dans MAME (4 bandes de couleur par point logique ; les points
+transparents gardent le fond et comptent comme noirs dans le signal). Le
+dessin et les exports ne changent pas. La vérification dans
 MAME l'a mesuré : l'\textbf{intérieur des aplats} a exactement les couleurs
 de l'éditeur, mais sur le sprite de test (une couleur différente à chaque
 point, le cas le plus défavorable), seuls 179 des 576 points opaques

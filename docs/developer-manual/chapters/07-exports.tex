@@ -91,7 +91,15 @@ section~\ref{sec:sprite-verify}) :
     section~\ref{sec:exp-dai}) ;
   \item \code{ql-linear}, \code{ql-asm} (26~novembre 2026, Sinclair QL
     ajouté hors cahier) : sQLux v1.1.2 \cite{ql-sqlux} (ROM Minerva~1.98),
-    MODE~4 et MODE~8 (sections~\ref{sec:exp-ql} et~\ref{sec:asm-ql}).
+    MODE~4 et MODE~8 (sections~\ref{sec:exp-ql} et~\ref{sec:asm-ql}) ;
+  \item \code{gs-shr}, \code{gs-asm} (26~novembre 2026, Apple IIGS ajouté
+    hors cahier) : MAME 0.264 \cite{a2-mame}, pilotes \code{apple2gs}
+    (ROM~03) et \code{apple2gsr1} (ROM~01), super haute résolution 320
+    (sections~\ref{sec:exp-iigs} et~\ref{sec:asm-iigs}) ;
+  \item \code{a2-hgr}, \code{a2-asm} (26~novembre 2026, Apple //e ajouté
+    hors cahier) : MAME 0.264, pilote \code{apple2e}, haute résolution,
+    capture comparée au rendu de la mémoire attendue par l'algorithme de
+    MAME (sections~\ref{sec:exp-a2} et~\ref{sec:asm-a2}).
 \end{itemize}
 
 Aucun n'est \code{HardwareVerified}. Un même format peut être vérifié en
@@ -132,7 +140,11 @@ machine \code{dai} et les huit identifiants connus de
 \code{QlLinear} et \code{QlAsm} (ADR-041), la machine
 \code{sinclair-ql} et les deux identifiants reconnus par
 \code{profiles::ql::pixels\_per\_word}, tous deux exécutés par la cible
-\code{ql}.
+\code{ql} ; \code{GsShr} et \code{GsAsm} (ADR-042), la machine
+\code{apple2gs} et le seul mode reconnu par
+\code{profiles::apple2gs::pixels\_per\_byte}, exécuté par la cible
+\code{apple2gs} ; \code{A2Hgr} et \code{A2Asm} (ADR-043),
+\code{apple2e/sw-hgr} seulement, exécuté par la cible \code{apple2}.
 \code{SamLinear} et \code{SamAsm} la surchargent aussi, par la fonction
 privée \code{sam\_mode\_status(mode)}, qui renvoie \code{EmulatorVerified}
 pour les quatre modes depuis la vérification des MODE~1 à~3 : la surcharge
@@ -263,6 +275,10 @@ compatible (section~\ref{sec:codegen}).
   \code{dai-asm} & idem & \code{dai\_draw.asm} (routines Intel 8080, propres au mode), fichiers de \code{dai-linear}, \code{exemple.asm} (→ \code{exemple.bin}, binaire brut pour \hex{\&1000}) si la première frame tient dans la banque~A ; \code{EmulatorVerified} (section~\ref{sec:asm-dai}) \\
   \code{ql-linear} & \code{sinclair-ql/sw-mode4}, \code{sw-mode8} (hors cahier) & \code{base\_<sprite>.qls} par sprite (toutes les frames ; par mot de 16~bits, un mot de masque puis un mot de données, gros-boutistes) ; pas de \code{.pal} (palettes fixes) ; \code{EmulatorVerified} (section~\ref{sec:exp-ql}) \\
   \code{ql-asm} & idem & \code{ql\_draw.s} (routines 68008), fichiers de \code{ql-linear}, \code{exemple.s} (→ \code{exemple\_bin}, code relogeable chargé par le BASIC) ; \code{EmulatorVerified} (section~\ref{sec:asm-ql}) \\
+  \code{a2-hgr} & \code{apple2e/sw-hgr} (hors cahier) & \code{base\_<sprite>.a2h} par sprite (toutes les frames ; par ligne, $n$~octets de masque puis $n$~octets de données, $n = 2w/7$) ; pas de \code{.pal} (6~couleurs fixes) ; \code{EmulatorVerified} (section~\ref{sec:exp-a2}) \\
+  \code{a2-asm} & idem & \code{a2\_draw.s} (routine 6502 et table des 192~lignes), fichiers d'\code{a2-hgr}, \code{exemple.s} (→ \code{exemple.bin}, binaire brut pour \hex{\$6000}) ; \code{EmulatorVerified} (section~\ref{sec:asm-a2}) \\
+  \code{gs-shr} & \code{apple2gs/sw-shr320} (hors cahier) & \code{base\_<sprite>.gss} par sprite (toutes les frames ; par octet, masque puis données), \code{base.pal} (32~octets, palette~0 du premier sprite) ; \code{EmulatorVerified} (section~\ref{sec:exp-iigs}) \\
+  \code{gs-asm} & idem & \code{gs\_draw.s} (routines 65816, ca65), fichiers de \code{gs-shr}, \code{exemple.s} et \code{exemple.cfg} (→ \code{exemple.bin}, binaire brut pour \hex{\$00:2000}) ; \code{EmulatorVerified} (section~\ref{sec:asm-iigs}) \\
   \code{cpcplus-asic} & \code{cpc-plus/hw-sprite-x1}, \code{x2}, \code{x4} & \code{base.asp} (256 octets par frame), \code{base.pal} (30 octets : couleurs 1 à 15 du premier sprite) ; \code{EmulatorVerified} \\
   \code{cpcplus-cpr} & \code{cpc-plus/hw-sprite-x1}, \code{x2}, \code{x4} & \code{base.asp} (première frame), \code{base.pal}, \code{exemple.asm} (→ \code{exemple.cpr}) ; \code{EmulatorVerified} (jalon~3) \\
   \code{amiga-sprite} & \code{amiga-ocs/hw-sprite}, \code{hw-sprite-attached} & \code{base.spr} (une structure DMA par frame, ou une paire pair + impair en mode attaché) ; \code{EmulatorVerified} \\
@@ -1344,7 +1360,12 @@ validateur sont regroupés figure~\ref{fig:jalon5-classes}. S'y ajoutent,
 pour le Sinclair QL ajouté hors cahier le 26~novembre 2026 (ADR-041),
 \code{ql-linear} et \code{ql-asm}, le module \fichier{native/ql.rs} et la
 structure \code{QlExample} (sections~\ref{sec:exp-ql}
-et~\ref{sec:asm-ql}).
+et~\ref{sec:asm-ql}), puis, le même jour, pour l'Apple IIGS
+(\code{gs-shr}, \code{gs-asm}, module \fichier{native/apple2gs.rs},
+structure \code{GsExample}, ADR-042, sections~\ref{sec:exp-iigs}
+et~\ref{sec:asm-iigs}) et l'Apple //e (\code{a2-hgr}, \code{a2-asm},
+module \fichier{native/apple2.rs}, structure \code{A2Example}, ADR-043,
+sections~\ref{sec:exp-a2} et~\ref{sec:asm-a2}).
 
 Le sens du masque n'est pas le même partout : il suit l'opération
 d'affichage la moins coûteuse sur chaque processeur. Le
@@ -1378,6 +1399,8 @@ opaque d'index~0 et un pixel transparent ne diffèrent que par le masque.
     \code{dai-linear} 4~couleurs & 8 points (champ de 2~octets) & octet de masque avant les deux octets du champ, bit à 1 = point transparent & (haut AND masque) OR donnée, puis de même pour l'octet bas \\
     \code{dai-linear} 16~couleurs & 8 points (champ) & \hex{\$00} (champ opaque) ou \hex{\$FF} (champ transparent, données nulles) & champ écrit ou laissé intact par la même opération \\
     \code{ql-linear} (hors cahier) & 8 (MODE~4) ou 4 (MODE~8) points (mot) & mot de masque avant chaque mot, bits à 1 = transparent (paire entière en MODE~8) & (écran AND masque) OR données, mot par mot \\
+    \code{gs-shr} (hors cahier) & 2 points (octet) & octet de masque avant chaque octet, quartet \hex{F} = point transparent & (écran AND masque) OR données, adresse longue en banque \hex{\$E1} \\
+    \code{a2-hgr} (hors cahier) & 7 points de l'écran (octet) & par ligne, les $n$ masques puis les $n$ données ; bit à 1 = écran conservé ; bit~7 du masque à~1 si l'octet ne porte que du noir ou du blanc & (écran AND masque) OR données, octet par octet \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -2854,6 +2877,235 @@ et en fin \fichier{exemple.s} (2\,324~octets dans les deux modes).
 Statut : \code{EmulatorVerified} pour les deux exporteurs (cible
 \code{ql}, section~\ref{sec:verif-ql}).
 
+\subsection{Apple IIGS : format \code{gs-shr} (hors cahier)}
+\label{sec:exp-iigs}
+
+Référence \code{[iigs-shr]} \cite{iigs-hwref,a2-mame} ; ADR-042. Module
+\fichier{native/apple2gs.rs}, exporteurs \code{gs-shr} et \code{gs-asm},
+dont le \code{supports} est \code{machine == "apple2gs" \&\&
+profiles::apple2gs::pixels\_per\_byte(mode).is\_some()} : le seul mode
+\code{sw-shr320} (section~\ref{sec:mat-iigs}). L'unité est l'\textbf{octet}
+de l'écran, qui porte 2~points (quartet de poids fort = point de
+gauche) ; comme dans \code{cpc-linear} ou \code{ep-linear}, chaque octet
+de données est précédé de son octet de masque.
+
+\begin{itemize}
+  \item \textbf{frame} (\code{encode\_frame(frame: \&Frame, t:
+    Transparency) -> Result<Vec<u8>, FormatError>}) : lignes de haut en
+    bas ; pour chaque octet de la ligne, de gauche à droite, un octet de
+    \textbf{masque} puis un octet de \textbf{données} ; taille $w \times
+    h$~octets ($w / 2$ octets d'écran par ligne, deux octets chacun).
+    Affichage : \code{écran = (écran AND masque) OR données} ;
+  \item \textbf{masque} : quartet \hex{F} = point transparent (écran
+    conservé), \hex{0} = point opaque ; les données d'un point transparent
+    valent~0 ;
+  \item \textbf{données} : la valeur du point est l'\emph{index} de
+    palette lui-même (0--15), puisque l'octet de la SHR désigne une entrée
+    de la palette~0 ; l'encodeur ne reçoit donc pas les codes de couleur ;
+  \item refus : largeur impaire (\code{Unsupported},
+    \enquote{\texttt{largeur $w$ impaire}}) ; index $\ge 16$
+    (\code{NotCompliant}, \enquote{\texttt{point ($x$, $y$) : index $v$
+    ≥ 16}}) ;
+  \item le décodeur inverse \code{decode\_frame(bytes: \&[u8], width: u32,
+    height: u32) -> Result<Vec<Option<u32>{}>, FormatError>} renvoie
+    \code{None} pour un point dont le quartet de masque n'est pas nul,
+    sinon l'index ; \code{Corrupt} (\enquote{\texttt{$N$ octets au lieu de
+    $M$}}) pour une largeur impaire ou une longueur différente de $w
+    \times h$ ;
+  \item \textbf{palette} (\code{encode\_palette(codes: \&[HwColor]) ->
+    Vec<u8>}) : 16~mots \hex{\$0RGB} en \textbf{petit-boutiste} (octet
+    bas $G \times 16 + B$, octet haut $R$), entrées absentes à~0, code
+    masqué par \hex{\$0FFF} ; 32~octets à copier en \hex{\$E1:9E00}
+    (palette~0).
+\end{itemize}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Vecteurs de l'Apple IIGS (\code{reference\_vectors},
+    \fichier{native/apple2gs.rs}).}
+  \label{tab:vec-iigs}
+  \begin{tabularx}{\linewidth}{@{}Xl@{}}
+    \toprule
+    Entrée & Sortie attendue \\
+    \midrule
+    4×1, index 3, transparent, 10, 15 & \hex{0F 30 00 AF} ; relu par \code{decode\_frame} à l'identique \\
+    \code{encode\_palette(\&[HwColor(0xF70)])} (orange) & \hex{70 0F 00 00 \dots} (32~octets) \\
+    frame 3×1 & \code{Err} (largeur impaire) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Lecture bit à bit.} Octet d'écran~0 : le point~0 (index~3)
+occupe le quartet fort, le point~1 est transparent ; masque
+\texttt{0000 1111} = \hex{0F} (quartet faible à \hex{F}), données
+\texttt{0011 0000} = \hex{30}. Octet d'écran~1 : points d'index 10
+(\hex{A}) et 15 (\hex{F}), tous deux opaques ; masque \hex{00}, données
+\texttt{1010 1111} = \hex{AF}. D'où \hex{0F 30 00 AF}. Pour la palette,
+l'orange \hex{\$F70} a $R = \hex{F}$, $G = \hex{7}$, $B = \hex{0}$ : octet
+bas $G \times 16 + B = \hex{70}$, octet haut $R = \hex{0F}$, soit
+\hex{70 0F} ; MAME l'affiche (255, 119, 0).
+
+Le test \code{gs\_roundtrip\_and\_example\_assembles} (\fichier{export.rs})
+complète ces vecteurs : un motif $(x + 3y) \bmod 16$, effacé là où $(x +
+y) \bmod 4 = 0$, est exporté par \code{gs-asm} ; la première frame du
+\code{.gss} est relue par \code{decode\_frame} et comparée point à point
+au dessin (index ou \code{None}) ; le \code{.pal} fait 32~octets ; le
+programme est assemblé par \code{ca65} et lié par \code{ld65}
+(section~\ref{sec:asm-iigs}).
+
+\paragraph{Fichiers produits.} La fonction privée \code{gs\_data(ctx)},
+commune aux deux exporteurs, renvoie une structure privée \code{GsData}
+(sortie, premier sprite : nom, largeur en octets, hauteur ; nom du
+\code{.pal}). Elle écrit pour chaque sprite \code{base\_<sprite>.gss}
+(toutes les frames à la suite, \code{records} renseigné), puis
+\code{base.pal}, palette du \emph{premier} sprite seulement : l'écran
+n'a qu'une palette (SCB à~0), et un sprite dessiné avec une autre
+palette logique s'afficherait avec celle-ci. Extrait réel (projet neuf
+\code{essai}, \code{sprite-cli export -{}-format gs-asm}, 26~novembre
+2026) :
+
+\begin{lstlisting}[language={},caption={[Contenu du manifeste \code{gs-asm}]Section
+  \enquote{Contenu} du manifeste d'un export \code{gs-asm} (sortie réelle
+  de \code{sprite-cli}).},label={lst:manifest-iigs}]
+Écran : super haute résolution en $E1:2000, 160 octets par ligne, adresse = $E1:2000 + 160 × y + x / 2 ; NEWVIDEO ($C029) = $C1 à écrire avant l'image ; SCB ($E1:9D00) à 0 (palette 0, mode 320).
+essai_sprite1.gss : 16×16 points, 8 octet(s) par ligne, (masque, données) par octet, 256 octets par frame
+  frame #0   sprite1/défaut/0                 décalage      0 (0x0000), 256 octets
+Palette (premier sprite) : essai.pal, 16 mots $0RGB petit-boutistes à copier en $E1:9E00 (palette 0).
+gs_draw.s : routines gs_draw_masked et gs_scr_addr.
+exemple.s + exemple.cfg → exemple.bin (binaire brut pour $00:2000) : première frame en ligne 90, octet 60 ; fond couleur 0.
+\end{lstlisting}
+
+\noindent Pour ce projet neuf (sprite 16×16 opaque d'index~0), le
+\code{.gss} ne contient que des octets nuls ; \fichier{essai.pal} vaut
+\hex{00 00 77 07 41 08 2C 07 0F 00 80 00 70 0F 00 0D A9 0F F0 0F E0 00
+DF 04 AF 0D 8F 07 CC 0C FF 0F}, la palette par défaut du
+tableau~\ref{tab:iigs-modes} ; \code{gs-asm} ajoute en tête
+\fichier{gs\_draw.s} (2\,125~octets, le texte de \code{GS\_DRAW\_MASKED}) et
+en fin \fichier{exemple.s} (3\,567~octets) et \fichier{exemple.cfg}
+(98~octets). Statut : \code{EmulatorVerified} pour les deux exporteurs
+(cible \code{apple2gs}, section~\ref{sec:verif-iigs}).
+
+\subsection{Apple //e : format \code{a2-hgr} (hors cahier)}
+\label{sec:exp-a2}
+
+Référence \code{[apple2-hgr]} \cite{a2e-techref,a2e-sather,a2-mame} ;
+ADR-043. Module \fichier{native/apple2.rs}, exporteurs \code{a2-hgr} et
+\code{a2-asm}, dont le \code{supports} est \code{machine == "apple2e" \&\&
+mode == "sw-hgr"}. L'encodeur traduit les points \emph{logiques} de
+l'éditeur (section~\ref{sec:mat-a2}) en points de l'écran, puis en
+octets :
+
+\begin{itemize}
+  \item \textbf{points} : le point logique $x$ couvre les points de
+    l'écran $2x$ (pair) et $2x + 1$ (impair) ; noir = aucun allumé,
+    blanc = les deux, violet ou bleu = le point pair, vert ou orange = le
+    point impair. Le point de l'écran $d$ est le bit $d \bmod 7$ de
+    l'octet $\lfloor d / 7 \rfloor$, bit~0 = gauche ;
+  \item \textbf{bit~7} d'un octet de données : 1 si l'octet porte du bleu
+    ou de l'orange (point allumé dans cet octet), 0 s'il porte du violet
+    ou du vert ; s'il ne porte que du noir et du blanc, le bit~7 est
+    \textbf{conservé} de l'écran (bit~7 du masque à~1) ;
+  \item \textbf{frame} (\code{encode\_frame(frame: \&Frame, codes:
+    \&[HwColor], t: Transparency) -> Result<Vec<u8>, FormatError>}) :
+    pour chaque ligne, les $n$ octets de \textbf{masque} puis les $n$
+    octets de \textbf{données}, $n = 2w / 7$ ; taille $2n \times h$
+    octets. Masque : bit à~1 = écran conservé ; les deux bits d'un point
+    logique transparent sont à~1 ; un octet sans aucun point opaque a le
+    masque \hex{FF}. Affichage : \code{écran = (écran AND masque) OR
+    données}. Comme pour le QL, l'encodeur reçoit les \emph{codes} de la
+    palette (\code{ColorContext::codes}) : la couleur, et non l'index,
+    décide des points allumés ;
+  \item refus : largeur non multiple de~7 (\code{Unsupported},
+    \enquote{\texttt{largeur $w$ non multiple de 7}}) ; index sans
+    couleur (\enquote{\texttt{point ($x$, $y$) : index $v$ sans
+    couleur}}), code inconnu (\enquote{\texttt{point ($x$, $y$) : couleur
+    $c$ inconnue}}) et deux groupes dans un octet (\enquote{\texttt{ligne
+    $y$, octet $b$ : violet ou vert et bleu ou orange dans le même
+    octet}}), tous trois \code{NotCompliant} ; le validateur arrête ces
+    cas avant l'encodeur (\code{Aligned} 7, \code{palette.fixed},
+    \code{a2.hgr.groups}) ;
+  \item le décodeur inverse \code{decode\_frame(bytes: \&[u8], width: u32,
+    height: u32) -> Result<Vec<Option<u32>{}>, FormatError>} renvoie,
+    par point logique, \code{None} si ses \emph{deux} points ont le bit
+    de masque à~1, sinon le \emph{code} : (pair, impair) éteints = 0
+    (noir), allumés = 5 (blanc), pair seul = 3 (bleu) si le bit~7 de son
+    octet vaut~1, sinon 1 (violet), impair seul = 4 (orange) ou 2 (vert)
+    selon le bit~7 de \emph{son} octet ; \code{Corrupt} pour une largeur
+    non multiple de~7 ou une longueur incohérente.
+\end{itemize}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Vecteurs de l'Apple //e (\code{reference\_vectors},
+    \fichier{native/apple2.rs}) ; codes = index (0 noir, 1 violet, 2 vert,
+    3 bleu, 4 orange, 5 blanc).}
+  \label{tab:vec-a2}
+  \begin{tabularx}{\linewidth}{@{}Xl@{}}
+    \toprule
+    Entrée & Sortie attendue \\
+    \midrule
+    7×1 : violet, vert, blanc, orange, bleu, transparent, noir & \hex{00 18 39 83} ; relu à l'identique \\
+    7×1 tout blanc (noir et blanc seulement) & \hex{80 80 7F 7F} (bit~7 de l'écran conservé) \\
+    première ligne, point~3 repeint en bleu & \code{Err} (deux groupes dans l'octet~0) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Lecture bit à bit.} Les 7~points logiques couvrent les
+14~points de l'écran 0 à~13, soit les octets~0 (points 0--6) et~1
+(points 7--13). Violet (point logique~0) allume le point pair~0 : bit~0
+de l'octet~0. Vert (point~1) allume le point impair~3 : bit~3. Blanc
+(point~2) allume les points 4 et~5 : bits 4 et~5. Orange (point~3) laisse
+éteint son point pair~6 (bit~6 de l'octet~0) et allume son point
+impair~7, bit~0 de l'octet~1. L'octet~0 vaut donc \texttt{0011 1001} =
+\hex{39} ; il ne porte que le groupe violet/vert : bit~7 à~0, masque
+\hex{00}. Dans l'octet~1, bleu (point~4) allume le point pair~8 (bit~1) ;
+le point~5, transparent, couvre les points 10 et~11, bits 3 et~4 du
+masque (\texttt{0001 1000} = \hex{18}) ; noir (point~6) laisse les bits 5
+et~6 éteints ; données \texttt{0000 0011} + bit~7 (groupe bleu/orange) =
+\hex{83}. Dans le fichier, les deux masques précèdent les deux données :
+\hex{00 18 39 83}. Pour la ligne blanche, chaque octet a ses 7~points
+allumés (\hex{7F}) et aucun groupe : le bit~7 du masque est mis
+(\hex{80}), si bien que l'affichage garde le bit~7 du décor et ne change
+pas la couleur des points voisins.
+
+Le test \code{a2\_roundtrip\_and\_example\_assembles} (\fichier{export.rs})
+complète ces vecteurs : un motif de lignes alternées (noir, blanc,
+violet, vert sur les lignes paires ; noir, blanc, bleu, orange sur les
+impaires, selon $x \bmod 4$), effacé là où $(x + y) \bmod 5 = 0$, est
+validé sans erreur puis exporté par \code{a2-asm} ; la première frame du
+\code{.a2h} est relue par \code{decode\_frame} et comparée point à point
+au dessin (code, égal à l'index avec la palette fixe, ou \code{None}) ;
+le programme est assemblé (section~\ref{sec:asm-a2}).
+
+\paragraph{Fichiers produits.} La fonction privée \code{a2\_data(ctx)}
+(\code{Unsupported} hors de \code{sw-hgr}) renvoie une structure privée
+\code{A2Data} (sortie, premier sprite : nom, largeur en octets $2w/7$,
+hauteur). Elle écrit pour chaque sprite \code{base\_<sprite>.a2h} (toutes
+les frames, \code{records} renseigné). Il n'y a pas de fichier de
+palette : les six couleurs sont fixes. Extrait réel (projet neuf
+\code{essai}, \code{sprite-cli export -{}-format a2-asm}, 26~novembre
+2026) :
+
+\begin{lstlisting}[language={},caption={[Contenu du manifeste \code{a2-asm}]Section
+  \enquote{Contenu} du manifeste d'un export \code{a2-asm} (sortie réelle
+  de \code{sprite-cli}).},label={lst:manifest-a2}]
+Écran : haute résolution page 1 ($2000–$3FFF), 40 octets par ligne, adresse de la ligne y = $2000 + (y mod 8) × $400 + ((y / 8) mod 8) × $80 + (y / 64) × 40 ; 7 points logiques = 2 octets ; colonne d'octet paire pour garder les couleurs.
+essai_sprite1.a2h : 14×16 points logiques, 4 octet(s) par ligne, par ligne 4 masques puis 4 données, 128 octets par frame
+  frame #0   sprite1/défaut/0                 décalage      0 (0x0000), 128 octets
+a2_draw.s : routine a2_draw_masked et table des lignes.
+exemple.s → exemple.bin (binaire brut pour $6000) : première frame en ligne 80, octet 10 ; fond noir.
+\end{lstlisting}
+
+\noindent Pour ce projet neuf (sprite 14×16 opaque, index~0 = noir),
+chaque ligne du \code{.a2h} vaut \hex{80 80 80 80 00 00 00 00} : points
+opaques et noirs (masque et données nuls), mais octets sans groupe, donc
+bit~7 du masque à~1. \code{a2-asm} ajoute en tête \fichier{a2\_draw.s}
+(3\,385~octets : routine et table des lignes, texte de
+\code{a2\_draw\_routine()}) et en fin \fichier{exemple.s}
+(4\,589~octets). Statut : \code{EmulatorVerified} pour les deux
+exporteurs (cible \code{apple2}, section~\ref{sec:verif-a2}).
+
 \subsection{PC moderne : données brutes}
 \label{sec:pc-format}
 
@@ -3100,9 +3352,11 @@ en tête des exporteurs de son mode est converti en code sans autre travail.
 
 Le module \fichier{crates/sprite-formats/src/asm.rs} contient les routines
 d'affichage (constantes de source sjasmplus pour le Z80, vasm pour le 68000,
-le 68008 du Sinclair QL, le 6502, le x86 et l'ARM ; fonctions génératrices pour le 6809, pour la
-variante Falcon de la routine ST et pour l'Intel 8080 du DAI, sjasmplus
-\code{-{}-i8080}) et les générateurs de programmes d'exemple
+le 68008 du Sinclair QL, le 6502, le x86 et l'ARM, cc65 (\code{ca65}) pour
+le 65816 de l'Apple IIGS ; fonctions génératrices pour le 6809, pour la
+variante Falcon de la routine ST, pour l'Intel 8080 du DAI, sjasmplus
+\code{-{}-i8080}, et pour le 6502 de l'Apple //e, dont la routine
+embarque la table des lignes) et les générateurs de programmes d'exemple
 complets. Depuis le jalon~3 (ADR-021), chaque exporteur \enquote{assembleur}
 fournit un programme d'exemple qui s'assemble en un fichier exécutable par la
 machine ou l'émulateur (\code{.sna}, \code{.cpr}, \code{.rom}, \code{.sbt},
@@ -3113,7 +3367,8 @@ exécutable AmigaDOS, \code{.sbt} des MODE~1 à~3 du SAM, cartouche
 \code{.cpr} des modes logiciels du CPC Plus, cartouche MSX2 \code{.rom} des
 modes bitmap, application EXOS \code{.com} de l'Enterprise, binaire brut
 DAI pour \hex{\&1000} et, hors cahier, binaire relogeable du Sinclair QL
-chargé par le BASIC), et
+chargé par le BASIC, binaires bruts de l'Apple IIGS pour \hex{\$00:2000}
+et de l'Apple //e pour \hex{\$6000}), et
 \crate{sprite-verify} exécute \emph{le même générateur} : ce que
 l'utilisateur reçoit est exactement ce qui a été vérifié.
 
@@ -3184,6 +3439,17 @@ l'utilisateur reçoit est exactement ce qui a été vérifié.
     \multicolumn{3}{@{}l}{\emph{Hors cahier : Sinclair QL (26~novembre 2026, ADR-041)}} \\
     \code{QL\_DRAW\_MASKED: \&str} & \code{ql\_draw\_masked}, \code{ql\_scr\_addr} (68008, \code{vasmm68k\_mot -m68008}) & \code{ql-asm} \\
     \code{ql\_example(e: \&QlExample<'\_>) -> String} & binaire relogeable (\code{-Fbin}) chargé par \code{RESPR}/\code{LBYTES}/\code{CALL} & \code{ql-asm} \\
+    \midrule
+    \multicolumn{3}{@{}l}{\emph{Hors cahier : Apple IIGS (26~novembre 2026, ADR-042)}} \\
+    \code{GS\_DRAW\_MASKED: \&str} & \code{gs\_draw\_masked}, \code{gs\_scr\_addr} (65816 natif, \code{ca65}) & \code{gs-asm} \\
+    \code{GS\_LD65\_CFG: \&str} & configuration \code{ld65} : binaire brut chargé en \hex{\$2000} (\code{exemple.cfg}) & \code{gs-asm} \\
+    \code{gs\_example(e: \&GsExample<'\_>) -> String} & binaire brut pour \hex{\$00:2000} (\code{ca65} puis \code{ld65 -C exemple.cfg}) & \code{gs-asm} \\
+    \code{GS\_BIN\_FRAME\_MAX: usize} & 36\,000 (octets de frame, masque compris ; programme et données dans \hex{\$00:2000}--\hex{\$00:AFFF}) & \code{gs-asm} \\
+    \midrule
+    \multicolumn{3}{@{}l}{\emph{Hors cahier : Apple //e (26~novembre 2026, ADR-043)}} \\
+    \code{a2\_draw\_routine() -> String} & \code{a2\_draw\_masked} et la table des 192~adresses de ligne \code{a2\_lo}/\code{a2\_hi} (6502, \code{vasm6502\_oldstyle}) & \code{a2-asm} \\
+    \code{a2\_example(e: \&A2Example<'\_>) -> String} & binaire brut pour \hex{\$6000} (\code{-Fbin} ; \code{6000G} ou \code{CALL 24576}) & \code{a2-asm} \\
+    \code{A2\_BIN\_FRAME\_MAX: usize} & 23\,000 (octets de frame ; programme et données dans \hex{\$6000}--\hex{\$BEFF}) & \code{a2-asm} \\
   \bottomrule
 \end{longtable}
 }
@@ -3236,11 +3502,21 @@ fichier \code{.dai}, \code{bin} : nom du binaire produit,
 registres), \code{fill: (u8, u8)} (champ de fond : octet haut, octet bas),
 \code{fields: u8} (largeur du sprite en champs), \code{height: u8},
 \code{positions: \&[(u16, u8)]} en (ligne, champ) ;
-\code{\#[derive(Debug, Clone)]}) ; enfin, pour le Sinclair QL ajouté hors
+\code{\#[derive(Debug, Clone)]}) ; enfin, pour les machines ajoutées hors
 cahier, \code{QlExample} (\code{data}, \code{mc\_stat: u8}, \code{fill:
 u16}, \code{words: u16}, \code{height: u16}, \code{positions: \&[(u16,
 u16)]} en (ligne, colonne de mot) ; méthode \code{frame\_len(\&self) ->
-u32} ; section~\ref{sec:asm-ql}). Les champs \code{calibration}, \code{marks} et
+u32} ; section~\ref{sec:asm-ql}), \code{GsExample} (\code{data},
+\code{palette} : fichier \code{.pal} de 32~octets, \code{fill: u16} (deux
+octets répétés sur l'image), \code{width\_bytes: u16}, \code{height:
+u16}, \code{positions: \&[(u16, u16)]} en (ligne, colonne d'octet) ;
+méthode \code{frame\_len} ; section~\ref{sec:asm-iigs}) et
+\code{A2Example} (\code{data}, \code{fill: (u8, u8)} (octets de fond des
+colonnes paires et impaires), \code{width\_bytes: u8}, \code{height:
+u8}, \code{positions: \&[(u8, u8)]} en (ligne, colonne d'octet
+\emph{paire}) ; méthode \code{frame\_len} ;
+section~\ref{sec:asm-a2}), toutes deux \code{\#[derive(Debug,
+Clone)]}. Les champs \code{calibration}, \code{marks} et
 \code{mark\_index} ne servent qu'à \crate{sprite-verify} ; les exporteurs
 les laissent à \code{false} ou vides.
 
@@ -3271,9 +3547,11 @@ TOS ; liste Copper, DMA et interruptions d'AmigaDOS) ; ceux de
 \code{sam-asm}, la cartouche des modes logiciels du CPC Plus
 (\code{cpc-asm}), celle des modes bitmap du MSX2
 (\code{msx2-bitmap-asm}), l'application EXOS de l'Enterprise
-(\code{ep-asm}), le binaire du DAI (\code{dai-asm}) et celui du QL
-(\code{ql-asm}) bouclent ou
-s'arrêtent ; seuls les programmes SAM, MSX2+, Amiga, Enterprise, DAI, QL et
+(\code{ep-asm}), le binaire du DAI (\code{dai-asm}), celui du QL
+(\code{ql-asm}) et ceux de l'Apple IIGS (\code{gs-asm}) et de l'Apple //e
+(\code{a2-asm}) bouclent ou
+s'arrêtent ; seuls les programmes SAM, MSX2+, Amiga, Enterprise, DAI, QL,
+Apple IIGS, Apple //e (\code{sei}) et
 ces deux cartouches masquent les interruptions. Ce sont des démonstrations, pas des
 routines à appeler depuis un programme existant.
 
@@ -4991,12 +5269,10 @@ l'écran), \code{words: u16} (largeur en mots), \code{height: u16} et
 méthode \code{frame\_len(\&self) -> u32} donne $4 \times
 \mathit{words} \times \mathit{height}$, les octets de la première frame.
 L'exporteur l'appelle avec \code{fill} = \hex{\$0000} (fond noir) et une
-seule position, (100, 20) ; \crate{sprite-verify} avec un fond coloré et
-trois positions (section~\ref{sec:verif-ql}). \code{ql-asm} ne vérifie pas
-que le sprite tient à cette position (contrairement à \code{dai-asm}, qui
-renonce au programme et l'explique dans le manifeste) : au-delà de
-156~lignes ou de 44~mots, le programme écrirait hors de l'écran ou sur la
-ligne suivante (section~\ref{sec:limitations}).
+seule position, ligne $\min(100, 256 - h)$ et mot $\min(20, 64 - l)$,
+ramenée dans l'écran pour un grand sprite (au-delà de \hex{\$27FFF} se
+trouvent les variables système de QDOS) ; \crate{sprite-verify} avec un
+fond coloré et trois positions (section~\ref{sec:verif-ql}).
 
 \begin{table}[htbp]
   \centering
@@ -5038,6 +5314,459 @@ de routines, 128 de données) et commence par \hex{4E 40 00 7C 07 00 13 FC
 dans les deux modes (\code{vasmm68k\_mot -quiet -m68008 -Fbin -o
 exemple\_bin exemple.s}, code de sortie nul exigé) et vérifie que le
 binaire commence par \hex{4E 40} (\code{TRAP \#0}).
+
+\subsection{Apple IIGS : \code{gs\_draw\_masked} (65816) et programme pour \hex{\$00:2000} (hors cahier)}
+\label{sec:asm-iigs}
+
+Exporteur \code{gs-asm} (ADR-042). Le IIGS a un WDC 65816, que vasm ne
+connaît pas : la routine est écrite pour \textbf{cc65} \cite{cc65}
+(assembleur \code{ca65}, éditeur de liens \code{ld65}), installé à la
+demande de l'utilisateur pour ce besoin (section~\ref{sec:outils-externes}).
+Elle tourne en \textbf{mode natif}, accumulateur sur 8~bits et index sur
+16~bits : l'image est dans la banque \hex{\$E1}, hors de la banque du
+programme, et s'atteint par une \textbf{adresse longue} de 24~bits rangée
+en page directe (\code{GS\_ECRAN}, 3~octets) avec le mode indirect long
+indexé \code{[GS\_ECRAN],y} ; les données du sprite sont lues dans la
+banque de données (\code{DB}) par \code{X}. La constante
+\code{GS\_DRAW\_MASKED: \&str} contient les deux routines, que
+\code{gs-asm} écrit dans \fichier{gs\_draw.s} (listing~\ref{lst:gs-draw},
+copie exacte du source) ; le tableau~\ref{tab:asm-iigs} en résume le
+contrat.
+
+\begin{lstlisting}[language={},caption={[Routines \code{gs\_draw\_masked} et
+  \code{gs\_scr\_addr}]Constante \code{GS\_DRAW\_MASKED}
+  (\fichier{asm.rs}), contenu de \fichier{gs\_draw.s}.},label={lst:gs-draw}]
+; ---------------------------------------------------------------------------
+; gs_draw_masked : sprite masqué au format gs-shr, Apple IIGS (super haute
+;   résolution 320x200). CPU 65816, assembleur ca65 (cc65).
+;   Variables en page directe : GS_ECRAN (3 octets, adresse longue $E1xxxx),
+;   GS_LARGEUR, GS_HAUTEUR, GS_COMPTE (2 octets).
+;   Entrée (mode natif) : X = adresse des données (masque, données par octet)
+;   dans la banque de données ; GS_ECRAN = octet en haut à gauche.
+;   Écran : (écran AND masque) OR données ; 160 octets par ligne.
+;   Détruit : A, X, Y, GS_ECRAN, GS_COMPTE. Largeurs M/X restaurées.
+; ---------------------------------------------------------------------------
+GS_ECRAN   = $F0
+GS_LARGEUR = $F3
+GS_HAUTEUR = $F5
+GS_COMPTE  = $F7
+
+gs_draw_masked:
+        php
+        sep #$20                ; A sur 8 bits
+        rep #$10                ; X, Y sur 16 bits
+        .a8
+        .i16
+        ldy GS_HAUTEUR
+        sty GS_COMPTE
+@ligne: ldy #0
+@octet: lda [GS_ECRAN],y
+        and a:$0000,x           ; masque : $F = point transparent
+        ora a:$0001,x           ; données
+        sta [GS_ECRAN],y
+        inx
+        inx
+        iny
+        cpy GS_LARGEUR
+        bne @octet
+        rep #$20
+        .a16
+        lda GS_ECRAN
+        clc
+        adc #160                ; ligne suivante (même banque)
+        sta GS_ECRAN
+        sep #$20
+        .a8
+        ldy GS_COMPTE
+        dey
+        sty GS_COMPTE
+        bne @ligne
+        plp
+        rts
+
+; gs_scr_addr : mode natif, A (16 bits) = ligne 0-199, Y (16 bits) = colonne
+;   d'octet 0-159 -> GS_ECRAN = $E1:2000 + 160 ligne + colonne.
+gs_scr_addr:
+        php
+        rep #$30
+        .a16
+        .i16
+        asl a
+        asl a
+        asl a
+        asl a
+        asl a                   ; 32 ligne
+        sta GS_COMPTE
+        asl a
+        asl a                   ; 128 ligne
+        clc
+        adc GS_COMPTE
+        adc #$2000
+        sta GS_ECRAN
+        tya
+        clc
+        adc GS_ECRAN
+        sta GS_ECRAN
+        sep #$20
+        .a8
+        lda #$E1
+        sta GS_ECRAN+2
+        plp
+        rts
+\end{lstlisting}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Contrat de \code{gs\_draw\_masked} et \code{gs\_scr\_addr}
+    (\code{GS\_DRAW\_MASKED}, \fichier{asm.rs}).}
+  \label{tab:asm-iigs}
+  \small
+  \begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    Élément & Valeur \\
+    \midrule
+    CPU, assembleur & WDC 65816 en mode natif ; cc65 V2.18, \code{ca65} (directives \code{.a8}, \code{.a16}, \code{.i16} qui annoncent la largeur des registres ; \code{.p816} est dans le programme ; étiquettes locales \code{@ligne}, \code{@octet}) \\
+    Variables en page directe & \code{GS\_ECRAN} = \hex{\$F0} (3~octets : adresse longue \hex{\$E1xxxx}), \code{GS\_LARGEUR} = \hex{\$F3}, \code{GS\_HAUTEUR} = \hex{\$F5}, \code{GS\_COMPTE} = \hex{\$F7} (2~octets chacune) ; le programme met \code{D} = 0 \\
+    \code{gs\_scr\_addr} & \code{A} (16~bits) = ligne (0--199), \code{Y} (16~bits) = colonne d'octet (0--159) → \code{GS\_ECRAN} = $\hex{\$E1:2000} + 160 \times \mathit{ligne} + \mathit{colonne}$, calculé en $32 \times \mathit{ligne}$ (cinq \code{asl}, gardé dans \code{GS\_COMPTE}) $+ 128 \times \mathit{ligne}$ (deux \code{asl} de plus) ; détruit \code{A} et \code{GS\_COMPTE} \\
+    Entrées de \code{gs\_draw\_masked} & \code{X} = adresse des données d'une frame \code{gs-shr} dans la banque \code{DB} ; \code{GS\_ECRAN} = octet en haut à gauche ; \code{GS\_LARGEUR} = largeur en octets ; \code{GS\_HAUTEUR} = hauteur ; NEWVIDEO doit déjà valoir \hex{\$C1} \\
+    Algorithme & pour chaque ligne, \code{Y} de 0 à la largeur : \code{lda [GS\_ECRAN],y}, \code{and a:\$0000,x} (masque), \code{ora a:\$0001,x} (données), \code{sta [GS\_ECRAN],y}, puis \code{X} += 2 ; en fin de ligne, \code{GS\_ECRAN} += 160 sur 16~bits (l'image, \hex{\$2000}--\hex{\$9CFF}, ne franchit pas la fin de la banque) ; le préfixe \code{a:} impose l'adressage absolu indexé dans \code{DB}, là où \code{ca65} choisirait sinon la page directe pour \hex{\$0000} \\
+    Registres & détruit \code{A}, \code{X}, \code{Y}, \code{GS\_ECRAN}, \code{GS\_COMPTE} ; largeurs \code{M}/\code{X} restaurées par \code{php}/\code{plp} ; pile : 3~octets (\code{P} et l'adresse de retour) \\
+    Positionnement & à l'octet près en $x$ (2~points), à la ligne près en $y$ ; aucun découpage : le sprite doit tenir dans l'écran \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Programme d'exemple.} \code{gs\_example(e: \&GsExample<'\_>) ->
+String} produit le source d'un binaire brut pour \hex{\$00:2000}, à
+assembler par \code{ca65 exemple.s} puis lier par \code{ld65 -C
+exemple.cfg -o exemple.bin exemple.o} ; la configuration \code{ld65} est la
+constante \code{GS\_LD65\_CFG} (listing~\ref{lst:gs-cfg}), écrite par
+\code{gs-asm} dans \fichier{exemple.cfg}. \code{GsExample<'a>} a pour
+champs publics \code{data} (fichier \code{.gss} ; seule la première frame
+est incluse), \code{palette} (fichier \code{.pal}), \code{fill: u16} (mot
+de remplissage de l'image, deux octets répétés), \code{width\_bytes: u16},
+\code{height: u16} et \code{positions: \&'a [(u16, u16)]} en (ligne,
+colonne d'octet) ; \code{frame\_len(\&self) -> u32} donne $2 \times
+\mathit{width\_bytes} \times \mathit{height}$. Le
+listing~\ref{lst:gs-main} reproduit le début du programme produit pour le
+projet neuf de la section~\ref{sec:exp-iigs} ; le tableau~\ref{tab:asm-iigs-example}
+en donne le contrat.
+
+\begin{lstlisting}[language={},caption={[Configuration \code{ld65} de l'Apple
+  IIGS]Constante \code{GS\_LD65\_CFG} (\fichier{asm.rs}), contenu de
+  \fichier{exemple.cfg}.},label={lst:gs-cfg}]
+MEMORY { RAM: start = $2000, size = $9000, file = %O; }
+SEGMENTS { CODE: load = RAM, type = rw; }
+\end{lstlisting}
+
+\begin{lstlisting}[language={},caption={[Programme d'exemple de l'Apple IIGS]Début
+  de \fichier{exemple.s} produit par \code{gs-asm} pour un projet neuf
+  (sortie réelle ; suivent \code{GS\_DRAW\_MASKED}, puis
+  \code{palette: .incbin "essai.pal", 0, 32} et
+  \code{sprite: .incbin "essai\_sprite1.gss", 0, 256}).},label={lst:gs-main}]
+; Programme Apple IIGS d'exemple généré par l'éditeur de sprites rétro.
+; CPU 65816, cc65 : ca65 exemple.s && ld65 -C exemple.cfg -o exemple.bin exemple.o
+; Binaire brut à charger et lancer en $00:2000.
+        .p816
+        .smart -
+start:  sei
+        clc
+        xce                     ; mode natif
+        phk
+        plb                     ; banque de données = banque du programme
+        pea $0000
+        pld                     ; page directe en $0000
+        sep #$30
+        .a8
+        .i8
+        lda #$C1                ; NEWVIDEO : SHR + mémoire linéaire, AVANT l'image
+        sta $E0C029
+        rep #$30
+        .a16
+        .i16
+        ldx #0                  ; image : 32 000 octets en $E1:2000
+        lda #$0000
+fond:   sta $E12000,x
+        inx
+        inx
+        cpx #32000
+        bne fond
+        ldx #0                  ; SCB : palette 0, mode 320, sans remplissage
+        lda #0
+scb:    sta $E19D00,x
+        inx
+        inx
+        cpx #200
+        bne scb
+        ldx #0                  ; palette 0
+pal:    lda palette,x
+        sta $E19E00,x
+        inx
+        inx
+        cpx #32
+        bne pal
+        lda #90
+        ldy #60
+        jsr gs_scr_addr
+        lda #8
+        sta z:GS_LARGEUR
+        lda #16
+        sta z:GS_HAUTEUR
+        ldx #sprite
+        jsr gs_draw_masked
+fin:    bra fin
+\end{lstlisting}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Contrat du programme \code{gs\_example} (\fichier{asm.rs}).}
+  \label{tab:asm-iigs-example}
+  \small
+  \begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    Élément & Valeur \\
+    \midrule
+    CPU, assembleur, machine & 65816 ; \code{ca65} + \code{ld65} (\code{MEMORY \{ RAM: start = \$2000, size = \$9000 \}}) ; Apple IIGS, ROM~01 ou~03 ; binaire brut à charger et lancer en \hex{\$00:2000} (par exemple \code{2000G} depuis le moniteur ; injection Lua dans la vérification) \\
+    Initialisation & \code{sei} ; \code{clc}, \code{xce} (mode natif) ; \code{phk}, \code{plb} (banque de données = banque du programme) ; \code{pea \$0000}, \code{pld} (page directe en \hex{\$0000}) ; \code{lda \#\$C1}, \code{sta \$E0C029} (NEWVIDEO) \emph{avant} toute écriture dans l'image \\
+    Image, SCB, palette & 32\,000~octets de \code{fill} en \hex{\$E1:2000} ; 200~SCB à~0 en \hex{\$E1:9D00} (palette~0, mode 320, sans remplissage) ; 32~octets de \code{palette} copiés en \hex{\$E1:9E00} \\
+    Affichage & pour chaque position : \code{A} = ligne, \code{Y} = colonne, \code{jsr gs\_scr\_addr}, \code{sta z:GS\_LARGEUR}, \code{sta z:GS\_HAUTEUR} (préfixe \code{z:} : page directe imposée), \code{ldx \#sprite}, \code{jsr gs\_draw\_masked} \\
+    Fin & \code{fin: bra fin} : boucle sans fin \\
+    Données & routines (\code{GS\_DRAW\_MASKED}), \code{palette: .incbin "<pal>", 0, 32}, \code{sprite: .incbin "<data>", 0, <frame\_len>} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\code{gs-asm} appelle le générateur avec \code{fill} = \hex{\$0000}
+(couleur~0) et une seule position, ligne $\min(90, 200 - h)$ et colonne
+$\min(60, 160 - l)$, ramenée dans l'écran ; au-delà de
+\code{GS\_BIN\_FRAME\_MAX} (36\,000~octets de première frame), il
+renonce au programme et le dit dans le manifeste (\enquote{\texttt{Pas de
+programme d'exemple : la première frame (\dots{} octets) dépasse 36000
+octets.}}). Assemblé pour le projet neuf, \fichier{exemple.bin} mesure
+469~octets (181 de code et de routines, 32 de palette, 256 de données) et
+commence par \hex{78 18 FB 4B AB F4 00 00 2B E2 30 A9 C1 8F 29 C0 E0},
+soit \code{sei}, \code{clc}, \code{xce}, \code{phk}, \code{plb},
+\code{pea \$0000}, \code{pld}, \code{sep \#\$30}, \code{lda \#\$C1} et
+\code{sta \$E0C029} (mesure du 26~novembre 2026, sans aucun avertissement
+de \code{ca65}). Les appels écrivent \code{sta z:GS\_LARGEUR} et
+\code{sta z:GS\_HAUTEUR} : ces symboles ne sont définis que dans la
+routine, \emph{après} leur premier emploi, et sans le préfixe \code{z:}
+\code{ca65} choisirait l'adressage absolu (\hex{\$00F3}, \hex{\$00F5}),
+équivalent ici puisque \code{DB} = 0 et \code{D} = 0, mais plus long d'un
+octet et signalé par un avertissement ; le préfixe impose la page
+directe. Le test
+\code{gs\_roundtrip\_and\_example\_assembles} vérifie que le binaire
+commence par \hex{78 18 FB} (\code{SEI}, \code{CLC}, \code{XCE}).
+
+\subsection{Apple //e : \code{a2\_draw\_masked} (6502) et programme pour \hex{\$6000} (hors cahier)}
+\label{sec:asm-a2}
+
+Exporteur \code{a2-asm} (ADR-043). La routine est en 6502 pur (valable
+sur le //e et sur le //e amélioré à 65C02), pour \code{vasm6502\_oldstyle}
+comme celle de l'Oric. Les adresses des lignes de la haute résolution
+sont entrelacées (section~\ref{sec:mat-a2}) : plutôt que de les calculer,
+la routine lit deux tables de 192~octets, \code{a2\_lo} et \code{a2\_hi},
+que la fonction \code{a2\_draw\_routine() -> String} engendre avec
+\code{profiles::apple2::hgr\_line\_address} et place après le code ;
+c'est pourquoi la routine est une fonction et non une constante.
+\code{a2-asm} écrit son résultat dans \fichier{a2\_draw.s}
+(listing~\ref{lst:a2-draw}, sortie exacte) ; le
+tableau~\ref{tab:asm-a2} en résume le contrat.
+
+\begin{lstlisting}[language={},caption={[Routine \code{a2\_draw\_masked} et
+  table des lignes]Sortie de \code{a2\_draw\_routine()}
+  (\fichier{asm.rs}), contenu de \fichier{a2\_draw.s}.},label={lst:a2-draw}]
+; ---------------------------------------------------------------------------
+; a2_draw_masked : sprite haute résolution masqué (format a2-hgr), Apple //e.
+;   CPU 6502, vasm6502_oldstyle. Page 1 de la haute résolution ($2000).
+;   Entrée (page zéro) : $F0/$F1 = données d'une frame (par ligne : masques
+;   puis données), $F2 = ligne 0-191, $F3 = colonne d'octet (paire),
+;   $F4 = largeur en octets, $F5 = hauteur.
+;   Écran : (écran AND masque) OR données. Détruit A, X, Y, $F0-$FB.
+; ---------------------------------------------------------------------------
+a2_draw_masked:
+        lda $F5
+        sta $F6                 ; compteur de lignes
+a2dm_ligne:
+        ldx $F2                 ; adresse de la ligne + colonne -> $FA/$FB
+        clc
+        lda a2_lo,x
+        adc $F3
+        sta $FA
+        lda a2_hi,x
+        adc #0
+        sta $FB
+        clc                     ; $F8/$F9 = données (après les masques)
+        lda $F0
+        adc $F4
+        sta $F8
+        lda $F1
+        adc #0
+        sta $F9
+        ldy #0
+a2dm_octet:
+        lda ($FA),y
+        and ($F0),y             ; masque
+        ora ($F8),y             ; données
+        sta ($FA),y
+        iny
+        cpy $F4
+        bne a2dm_octet
+        clc                     ; ligne suivante des données
+        lda $F8
+        adc $F4
+        sta $F0
+        lda $F9
+        adc #0
+        sta $F1
+        inc $F2
+        dec $F6
+        bne a2dm_ligne
+        rts
+
+; Adresses des 192 lignes de la page 1 (octets bas, puis hauts).
+a2_lo:
+        byte $00,$00,$00,$00,$00,$00,$00,$00,$80,$80,$80,$80,$80,$80,$80,$80
+        byte $00,$00,$00,$00,$00,$00,$00,$00,$80,$80,$80,$80,$80,$80,$80,$80
+        byte $00,$00,$00,$00,$00,$00,$00,$00,$80,$80,$80,$80,$80,$80,$80,$80
+        byte $00,$00,$00,$00,$00,$00,$00,$00,$80,$80,$80,$80,$80,$80,$80,$80
+        byte $28,$28,$28,$28,$28,$28,$28,$28,$A8,$A8,$A8,$A8,$A8,$A8,$A8,$A8
+        byte $28,$28,$28,$28,$28,$28,$28,$28,$A8,$A8,$A8,$A8,$A8,$A8,$A8,$A8
+        byte $28,$28,$28,$28,$28,$28,$28,$28,$A8,$A8,$A8,$A8,$A8,$A8,$A8,$A8
+        byte $28,$28,$28,$28,$28,$28,$28,$28,$A8,$A8,$A8,$A8,$A8,$A8,$A8,$A8
+        byte $50,$50,$50,$50,$50,$50,$50,$50,$D0,$D0,$D0,$D0,$D0,$D0,$D0,$D0
+        byte $50,$50,$50,$50,$50,$50,$50,$50,$D0,$D0,$D0,$D0,$D0,$D0,$D0,$D0
+        byte $50,$50,$50,$50,$50,$50,$50,$50,$D0,$D0,$D0,$D0,$D0,$D0,$D0,$D0
+        byte $50,$50,$50,$50,$50,$50,$50,$50,$D0,$D0,$D0,$D0,$D0,$D0,$D0,$D0
+a2_hi:
+        byte $20,$24,$28,$2C,$30,$34,$38,$3C,$20,$24,$28,$2C,$30,$34,$38,$3C
+        byte $21,$25,$29,$2D,$31,$35,$39,$3D,$21,$25,$29,$2D,$31,$35,$39,$3D
+        byte $22,$26,$2A,$2E,$32,$36,$3A,$3E,$22,$26,$2A,$2E,$32,$36,$3A,$3E
+        byte $23,$27,$2B,$2F,$33,$37,$3B,$3F,$23,$27,$2B,$2F,$33,$37,$3B,$3F
+        byte $20,$24,$28,$2C,$30,$34,$38,$3C,$20,$24,$28,$2C,$30,$34,$38,$3C
+        byte $21,$25,$29,$2D,$31,$35,$39,$3D,$21,$25,$29,$2D,$31,$35,$39,$3D
+        byte $22,$26,$2A,$2E,$32,$36,$3A,$3E,$22,$26,$2A,$2E,$32,$36,$3A,$3E
+        byte $23,$27,$2B,$2F,$33,$37,$3B,$3F,$23,$27,$2B,$2F,$33,$37,$3B,$3F
+        byte $20,$24,$28,$2C,$30,$34,$38,$3C,$20,$24,$28,$2C,$30,$34,$38,$3C
+        byte $21,$25,$29,$2D,$31,$35,$39,$3D,$21,$25,$29,$2D,$31,$35,$39,$3D
+        byte $22,$26,$2A,$2E,$32,$36,$3A,$3E,$22,$26,$2A,$2E,$32,$36,$3A,$3E
+        byte $23,$27,$2B,$2F,$33,$37,$3B,$3F,$23,$27,$2B,$2F,$33,$37,$3B,$3F
+\end{lstlisting}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Contrat de \code{a2\_draw\_masked} (\code{a2\_draw\_routine()},
+    \fichier{asm.rs}).}
+  \label{tab:asm-a2}
+  \small
+  \begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    Élément & Valeur \\
+    \midrule
+    CPU, assembleur & MOS 6502 ; vasm 1.9a, \code{vasm6502\_oldstyle} (directive \code{byte}) ; Apple //e, haute résolution page~1 (\hex{\$2000}) \\
+    Entrées (page zéro) & \hex{\$F0}/\hex{\$F1} = données d'une frame \code{a2-hgr} ; \hex{\$F2} = ligne (0--191) ; \hex{\$F3} = colonne d'octet (0--39, \emph{paire} pour garder les couleurs) ; \hex{\$F4} = largeur en octets ; \hex{\$F5} = hauteur \\
+    Algorithme & par ligne : \hex{\$FA}/\hex{\$FB} = \code{a2\_lo}/\code{a2\_hi} de la ligne + colonne ; \hex{\$F8}/\hex{\$F9} = \hex{\$F0}/\hex{\$F1} + largeur (données après les masques) ; pour \code{Y} de 0 à la largeur, \code{(\$FA),y} = (\code{(\$FA),y} AND \code{(\$F0),y}) OR \code{(\$F8),y} ; puis \hex{\$F0}/\hex{\$F1} = \hex{\$F8}/\hex{\$F9} + largeur (ligne suivante des données), \hex{\$F2} + 1 ; compteur \hex{\$F6} \\
+    Registres & détruit \code{A}, \code{X}, \code{Y} et \hex{\$F0}--\hex{\$FB} ; pile : 2~octets (adresse de retour) \\
+    Positionnement & à 2~octets près en $x$ (7~points logiques, 14~points de l'écran), à la ligne près en $y$ ; aucun découpage : ligne + hauteur $\le 192$ (la table n'a que 192~entrées), colonne + largeur $\le 40$ \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Programme d'exemple.} \code{a2\_example(e: \&A2Example<'\_>) ->
+String} produit le source d'un binaire brut pour \hex{\$6000}
+(\code{org \$6000}), à assembler par \code{vasm6502\_oldstyle -Fbin -o
+exemple.bin exemple.s} et à lancer par \code{6000G} depuis le moniteur ou
+\code{CALL 24576} depuis le BASIC. \code{A2Example<'a>} a pour champs
+publics \code{data} (fichier \code{.a2h} ; seule la première frame est
+incluse), \code{fill: (u8, u8)} (octets de fond des colonnes paires et
+impaires : les adresses de ligne étant paires, la parité de l'adresse est
+celle de la colonne), \code{width\_bytes: u8}, \code{height: u8} et
+\code{positions: \&'a [(u8, u8)]} en (ligne, colonne d'octet paire) ;
+\code{frame\_len(\&self) -> u32} donne $2 \times \mathit{width\_bytes}
+\times \mathit{height}$. Le listing~\ref{lst:a2-main} reproduit le début
+du programme produit pour le projet neuf de la
+section~\ref{sec:exp-a2}.
+
+\begin{lstlisting}[language={},caption={[Programme d'exemple de l'Apple //e]Début
+  de \fichier{exemple.s} produit par \code{a2-asm} pour un projet neuf
+  (sortie réelle ; suivent \code{a2\_draw\_routine()} puis
+  \code{sprite: incbin "essai\_sprite1.a2h",0,128}).},label={lst:a2-main}]
+; Programme Apple //e d'exemple généré par l'éditeur de sprites rétro.
+; CPU 6502, vasm : vasm6502_oldstyle -Fbin -o exemple.bin exemple.s
+; Binaire brut à charger et lancer en $6000 (6000G, ou CALL 24576).
+        org $6000
+start:  sei
+        lda #$00                ; fond : page 1 ($2000-$3FFF)
+        sta $FA
+        lda #$20
+        sta $FB
+        ldy #0
+fond:   lda #$00
+        sta ($FA),y
+        iny
+        lda #$00
+        sta ($FA),y
+        iny
+        bne fond
+        inc $FB
+        lda $FB
+        cmp #$40
+        bne fond
+        sta $C000               ; 80STORE coupé
+        sta $C00C               ; 80 colonnes coupé
+        sta $C05F               ; AN3 : double haute résolution coupée
+        lda $C050               ; graphique
+        lda $C052               ; plein écran
+        lda $C054               ; page 1
+        lda $C057               ; haute résolution
+        lda #<sprite
+        sta $F0
+        lda #>sprite
+        sta $F1
+        lda #80
+        sta $F2
+        lda #10
+        sta $F3
+        lda #4
+        sta $F4
+        lda #16
+        sta $F5
+        jsr a2_draw_masked
+fin:    jmp fin
+\end{lstlisting}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Contrat du programme \code{a2\_example} (\fichier{asm.rs}).}
+  \label{tab:asm-a2-example}
+  \small
+  \begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    Élément & Valeur \\
+    \midrule
+    CPU, assembleur, machine & 6502 ; \code{vasm6502\_oldstyle -Fbin} ; Apple //e ; binaire brut en \hex{\$6000} (injection Lua dans la vérification) \\
+    Initialisation & \code{sei} ; fond : page~1 (\hex{\$2000}--\hex{\$3FFF}) remplie de \code{fill.0} aux adresses paires et \code{fill.1} aux impaires (pointeur \hex{\$FA}/\hex{\$FB}) \\
+    Commutateurs & \code{sta \$C000} (80STORE coupé), \code{sta \$C00C} (80~colonnes coupé), \code{sta \$C05F} (AN3 : double haute résolution coupée), puis lectures de \code{\$C050} (graphique), \code{\$C052} (plein écran), \code{\$C054} (page~1), \code{\$C057} (haute résolution) \\
+    Affichage & pour chaque position : \hex{\$F0}--\hex{\$F5} renseignés (pointeur sur \code{sprite}, ligne, colonne, largeur, hauteur), \code{jsr a2\_draw\_masked} \\
+    Fin & \code{fin: jmp fin} : boucle sans fin \\
+    Données & routine et table (\code{a2\_draw\_routine()}), puis \code{sprite: incbin "<data>",0,<frame\_len>} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\code{a2-asm} appelle le générateur avec un fond noir (\code{fill} =
+(\hex{\$00}, \hex{\$00})) et une seule position, ligne $\min(80, 192 -
+h)$ et colonne $\min(10, (40 - l))$ arrondie à l'entier pair inférieur
+(\code{\& !1}), donc ramenée dans l'écran et paire ; au-delà de
+\code{A2\_BIN\_FRAME\_MAX} (23\,000~octets de première frame, programme et
+données dans \hex{\$6000}--\hex{\$BEFF}), il renonce au programme et le
+dit dans le manifeste. Assemblé pour le projet neuf, \fichier{exemple.bin}
+mesure 663~octets (535 de code et de tables, 128 de données) et commence
+par \hex{78 A9 00 85 FA A9 20 85 FB}, soit \code{sei}, \code{lda \#\$00},
+\code{sta \$FA}, \code{lda \#\$20}, \code{sta \$FB} (mesure du
+26~novembre 2026). Le test \code{a2\_roundtrip\_and\_example\_assembles}
+vérifie que le binaire commence par \hex{78} (\code{SEI}) et que $\hex{0x6000}
++ \mathit{taille} \le \hex{0xBF00}$.
 
 \subsection{Assemblage vérifié par les tests}
 \label{sec:asm-tests}
@@ -5139,6 +5868,28 @@ que \fichier{exemple\_bin} commence par \hex{4E 40} (\code{TRAP \#0}).
 Sans vasm, la partie assemblage est sautée
 (\enquote{\texttt{vasmm68k\_mot absent : assemblage non vérifié}}), mais
 la relecture du \code{.qls} par \code{decode\_frame} est toujours faite.
+
+Les programmes de l'Apple IIGS et de l'Apple //e (hors cahier,
+26~novembre 2026) ont chacun leur test dans \fichier{export.rs}.
+\code{gs\_roundtrip\_and\_example\_assembles} exporte un projet
+\code{sw-shr320} par \code{gs-asm}, écrit les fichiers dans un
+répertoire temporaire, lance \code{ca65 -o exemple.o exemple.s} puis
+\code{ld65 -C exemple.cfg -o exemple.bin exemple.o} (codes de sortie nuls
+exigés, sortie d'erreur dans le message d'échec) et vérifie que
+\fichier{exemple.bin} commence par \hex{78 18 FB} (\code{SEI},
+\code{CLC}, \code{XCE}) ; \code{ca65} est cherché dans le \code{PATH}
+seulement, et son absence (échec de \code{ca65 -{}-version}) saute
+l'assemblage (\enquote{\texttt{ca65 absent : assemblage non vérifié}}).
+\code{a2\_roundtrip\_and\_example\_assembles} exporte un projet
+\code{sw-hgr} par \code{a2-asm} et assemble \fichier{exemple.s} par
+\code{vasm6502\_oldstyle -quiet -Fbin -o exemple.bin exemple.s}
+(assembleur trouvé par \code{find\_vasm}, variable \code{VASM6502}),
+puis vérifie que le binaire commence par \hex{78} (\code{SEI}) et que
+$\hex{0x6000} + \mathit{taille} \le \hex{0xBF00}$ ; sans vasm, seule la
+relecture du \code{.a2h} est faite (\enquote{\texttt{vasm6502\_oldstyle
+absent : assemblage non vérifié}}). Lors de la mesure du 26~novembre
+2026, cc65 (\code{ca65 V2.18}, paquet Ubuntu 2.19-1) et vasm~1.9a
+étaient installés.
 
 Le programme du DAI a son propre test, \code{dai\_examples\_assemble\_as\_8080}
 (\fichier{export.rs}) : pour les huit modes du DAI, \code{run\_export} de

@@ -995,6 +995,20 @@ impl EditorApp {
             &mut self.view.show_clash,
             "Encadrer les blocs non conformes",
         );
+        let hgr = self.doc.mode().is_some_and(|m| {
+            m.constraints
+                .contains(&sprite_hardware::model::Constraint::AppleHgrGroups)
+        });
+        if hgr {
+            ui.checkbox(
+                &mut self.view.ntsc_preview,
+                "Aperçu NTSC (franges du moniteur couleur)",
+            )
+            .on_hover_text(
+                "Couleurs calculées comme par un moniteur couleur (algorithme de MAME) : franges aux \
+                 transitions de couleur. Le dessin reste en 6 couleurs ; points transparents comptés noirs.",
+            );
+        }
         ui.separator();
         ui.checkbox(&mut self.view.onion_enabled, "Table lumineuse");
         ui.horizontal(|ui| {

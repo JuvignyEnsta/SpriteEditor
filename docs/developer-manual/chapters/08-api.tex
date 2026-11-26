@@ -389,6 +389,36 @@ Points d'attention :
       \item côté \crate{sprite-verify} : le module \code{ql} (cible
         \code{ql}).
     \end{itemize}
+    Ajouts de l'Apple IIGS et de l'Apple //e (26~novembre 2026, ajouts de
+    l'utilisateur hors cahier, ADR-042 et ADR-043,
+    section~\ref{sec:api-apple}) :
+    \begin{itemize}
+      \item \code{sprite\_hardware::model::Constraint} : variante
+        \code{AppleHgrGroups} ; \code{validate::BlockProblem} : variante
+        \code{HgrGroups \{byte: u32\}} (un \code{match} exhaustif écrit
+        hors du crate sur l'une de ces énumérations doit les traiter) ;
+      \item \code{sprite\_hardware::profiles::apple2} (module nouveau) :
+        \code{PALETTE}, \code{MODES}, \code{hgr\_group},
+        \code{hgr\_byte\_of}, \code{hgr\_line\_address} ;
+        \code{sprite\_hardware::profiles::apple2gs} (module nouveau) :
+        \code{MODES}, \code{pixels\_per\_byte} ; \code{profiles::planned}
+        : \code{APPLE2}, \code{APPLE2GS} (nouveaux) ;
+      \item \code{sprite\_formats::native::apple2gs} (module nouveau) :
+        \code{encode\_frame}, \code{decode\_frame}, \code{encode\_palette} ;
+        \code{sprite\_formats::native::apple2} (module nouveau) :
+        \code{encode\_frame}, \code{decode\_frame} ;
+      \item \code{sprite\_formats::asm} : \code{GS\_DRAW\_MASKED},
+        \code{GS\_LD65\_CFG}, \code{GS\_BIN\_FRAME\_MAX}, \code{GsExample}
+        (méthode \code{frame\_len}), \code{gs\_example},
+        \code{a2\_draw\_routine}, \code{A2\_BIN\_FRAME\_MAX},
+        \code{A2Example} (méthode \code{frame\_len}), \code{a2\_example} ;
+      \item \code{sprite\_formats::export} : \code{A2Hgr}, \code{A2Asm},
+        \code{GsShr}, \code{GsAsm} ; le registre compte désormais
+        51~exporteurs (sortie de \code{sprite-cli exporters} du
+        26~novembre 2026), dont les trois générateurs de code ;
+      \item côté \crate{sprite-verify} : les modules \code{apple2} et
+        \code{apple2gs} (cibles du même nom).
+    \end{itemize}
     L'extrait du listing~\ref{lst:scene-api} (chapitre~\ref{chap:modele})
     montre la création, la validation et le rendu d'une scène.
 \end{itemize}
@@ -1111,6 +1141,209 @@ Côté \crate{sprite-verify}, binaire et non bibliothèque, le module
 fonctions privées (\code{find\_sqlux}, \code{fill}, \code{test\_project},
 \code{run\_mode}) sont décrites section~\ref{sec:verif-ql}.
 
+\section{Apple IIGS et Apple //e (hors cahier)}
+\label{sec:api-apple}
+
+L'Apple IIGS et l'Apple //e, ajoutés le 26~novembre 2026 à la demande de
+l'utilisateur (ADR-042 et ADR-043), exposent chacun trois briques
+(sections~\ref{sec:mat-iigs}, \ref{sec:exp-iigs}, \ref{sec:asm-iigs},
+puis \ref{sec:mat-a2}, \ref{sec:exp-a2} et~\ref{sec:asm-a2}) :
+
+\begin{itemize}
+  \item \code{sprite\_hardware::profiles::apple2gs} : \code{MODES:
+    \&[ModeProfile]} (\code{sw-shr320}) et \code{pixels\_per\_byte(mode\_id:
+    \&str) -> Option<u32>} (2, ou \code{None} hors du IIGS) ;
+    \code{profiles::planned::APPLE2GS} ;
+  \item \code{sprite\_hardware::profiles::apple2} : \code{PALETTE:
+    \&[PaletteColor]} (6~couleurs, valeurs RVB de MAME), \code{MODES}
+    (\code{sw-hgr}), \code{hgr\_group(code: u32) -> Option<(bool, bool)>}
+    (groupe = bit~7, point impair ; \code{None} pour le noir et le blanc),
+    \code{hgr\_byte\_of(x: u32, odd: bool) -> u32} (octet du point allumé,
+    relatif au début de la ligne du sprite) et \code{hgr\_line\_address(y:
+    u32) -> u32} (adresse de la ligne~$y$ de la page~1) ;
+    \code{profiles::planned::APPLE2} ; dans \code{model},
+    \code{Constraint::AppleHgrGroups} ; dans \code{validate},
+    \code{BlockProblem::HgrGroups \{byte: u32\}} ;
+  \item \code{sprite\_formats::native::apple2gs} : \code{encode\_frame(frame:
+    \&Frame, t: Transparency) -> Result<Vec<u8>, FormatError>},
+    \code{decode\_frame(bytes: \&[u8], width: u32, height: u32) ->
+    Result<Vec<Option<u32>{}>, FormatError>} (index) et
+    \code{encode\_palette(codes: \&[HwColor]) -> Vec<u8>} ;
+  \item \code{sprite\_formats::native::apple2} : \code{encode\_frame(frame:
+    \&Frame, codes: \&[HwColor], t: Transparency) -> Result<Vec<u8>,
+    FormatError>} et \code{decode\_frame(bytes: \&[u8], width: u32, height:
+    u32) -> Result<Vec<Option<u32>{}>, FormatError>} (codes de couleur) ;
+  \item \code{sprite\_formats::asm} : \code{GS\_DRAW\_MASKED: \&str},
+    \code{GS\_LD65\_CFG: \&str}, \code{GS\_BIN\_FRAME\_MAX: usize},
+    \code{GsExample<'a>}, \code{gs\_example(e: \&GsExample<'\_>) -> String} ;
+    \code{a2\_draw\_routine() -> String}, \code{A2\_BIN\_FRAME\_MAX: usize},
+    \code{A2Example<'a>}, \code{a2\_example(e: \&A2Example<'\_>) -> String} ;
+    \code{sprite\_formats::export} : \code{GsShr}, \code{GsAsm},
+    \code{A2Hgr}, \code{A2Asm}.
+\end{itemize}
+
+L'extrait suivant a été compilé et exécuté sans \code{cargo}, le
+26~novembre 2026 : \code{rustc} 1.93.0 (édition 2024) contre les
+bibliothèques de \fichier{target/debug/deps} construites après la
+dernière modification des sources (aucun fichier \fichier{.rs} de
+\crate{sprite-core}, \crate{sprite-hardware} ni \crate{sprite-formats}
+n'est plus récent), toutes les assertions passent ; \code{clippy-driver -D
+warnings} et \code{rustfmt -{}-check} sans remarque. Il reprend les
+vecteurs de \code{reference\_vectors} des deux encodeurs, calcule des
+adresses d'écran, valide puis répare un octet de l'Apple //e qui mêle
+les deux groupes, et vérifie les programmes d'exemple.
+
+\begin{lstlisting}[language=Rust,caption={[Sprites Apple IIGS et Apple //e]Données
+  \code{gs-shr} et \code{a2-hgr}, adresses d'écran, contrainte
+  \code{AppleHgrGroups} et sa réparation, programmes d'exemple (extrait
+  vérifié par compilation et exécution hors dépôt).},label={lst:apple-api}]
+use sprite_core::{Frame, HwColor, Ink, Point, Project, Rect, Size, SpriteRef, Transparency};
+use sprite_formats::asm::{
+    A2_BIN_FRAME_MAX, A2Example, GS_BIN_FRAME_MAX, GS_DRAW_MASKED, GS_LD65_CFG, GsExample,
+    a2_draw_routine, a2_example, gs_example,
+};
+use sprite_formats::find_exporter;
+use sprite_formats::native::{apple2, apple2gs};
+use sprite_hardware::model::{Constraint, default_palette};
+use sprite_hardware::profiles::apple2::{PALETTE, hgr_byte_of, hgr_group, hgr_line_address};
+use sprite_hardware::profiles::apple2gs::pixels_per_byte;
+use sprite_hardware::repair::repair_frame;
+use sprite_hardware::validate::validate_project;
+use sprite_hardware::{ColorContext, find_mode};
+
+/// Frame d'une ligne : `None` = point transparent.
+fn row(values: &[Option<u32>]) -> Frame {
+    let mut f = Frame::new(Size::new(values.len() as u32, 1), 0).expect("taille valide");
+    f.ensure_mask();
+    for (x, v) in values.iter().enumerate() {
+        let ink = v.map_or(Ink::Erase, Ink::Color);
+        f.paint(Point::new(x as i32, 0), ink, Transparency::Mask);
+    }
+    f
+}
+
+/// Adresse longue de l'octet d'écran du IIGS qui contient le point (x, y)
+/// en super haute résolution 320 ; `None` hors des modes du IIGS.
+pub fn gs_address(mode: &str, x: u32, y: u32) -> Option<u32> {
+    Some(0xE1_2000 + 160 * y + x / pixels_per_byte(mode)?)
+}
+
+/// Adresse de l'octet de l'Apple //e qui contient le point logique `x` de
+/// la ligne `y` (point allumé pair ou impair).
+pub fn a2_address(x: u32, y: u32, odd: bool) -> u32 {
+    hgr_line_address(y) + hgr_byte_of(x, odd)
+}
+
+fn main() {
+    // Apple IIGS : un mode, 2 points par octet, palette de mots $0RGB.
+    let (machine, mode) = find_mode("apple2gs", "sw-shr320").expect("mode du IIGS");
+    assert_eq!(machine.name, "Apple IIGS");
+    assert_eq!(mode.screen, Some(Size::new(320, 200)));
+    assert_eq!(pixels_per_byte("sw-shr640"), None);
+    assert_eq!(gs_address("sw-shr320", 319, 199), Some(0xE1_9CFF));
+    let f = row(&[Some(3), None, Some(10), Some(15)]);
+    let bytes = apple2gs::encode_frame(&f, Transparency::Mask).expect("largeur paire");
+    assert_eq!(bytes, [0x0F, 0x30, 0x00, 0xAF]);
+    assert_eq!(
+        apple2gs::decode_frame(&bytes, 4, 1).expect("longueur cohérente"),
+        [Some(3), None, Some(10), Some(15)]
+    );
+    let pal = apple2gs::encode_palette(&default_palette(mode).entries);
+    assert_eq!((pal.len(), &pal[12..14]), (32, &[0x70, 0x0F][..]));
+    let e = GsExample {
+        data: "sprite.gss",
+        palette: "sprite.pal",
+        fill: 0x0000,
+        width_bytes: 2,
+        height: 1,
+        positions: &[(90, 60)],
+    };
+    assert!(e.frame_len() as usize <= GS_BIN_FRAME_MAX);
+    let src = gs_example(&e);
+    assert!(src.contains("sta $E0C029") && src.contains(GS_DRAW_MASKED));
+    assert!(src.contains(".incbin \"sprite.gss\", 0, 4"));
+    assert!(GS_LD65_CFG.contains("start = $2000"));
+
+    // Apple //e : points logiques, groupes, octets.
+    let (machine, mode) = find_mode("apple2e", "sw-hgr").expect("mode du //e");
+    assert_eq!(machine.name, "Apple //e");
+    assert_eq!(mode.constraints, &[Constraint::AppleHgrGroups][..]);
+    assert_eq!(PALETTE[3].name, "bleu");
+    assert_eq!(hgr_group(4), Some((true, true)));
+    assert_eq!(
+        (a2_address(3, 1, false), a2_address(3, 1, true)),
+        (0x2400, 0x2401)
+    );
+    let codes: Vec<HwColor> = (0..6).map(HwColor).collect();
+    let v = [Some(1), Some(2), Some(5), Some(4), Some(3), None, Some(0)];
+    let bytes = apple2::encode_frame(&row(&v), &codes, Transparency::Mask).expect("conforme");
+    assert_eq!(bytes, [0x00, 0x18, 0x39, 0x83]);
+    assert_eq!(
+        apple2::decode_frame(&bytes, 7, 1).expect("longueur cohérente"),
+        v
+    );
+
+    // Validation et réparation d'un octet qui mêle les deux groupes.
+    let size = Size::new(14, 1);
+    let mut p =
+        Project::new("t", "apple2e", "sw-hgr", default_palette(mode), size, 0).expect("projet");
+    let fr = SpriteRef::new(0, 0).anim(0).frame(0);
+    for (x, c) in [(0, 1), (1, 2), (3, 3)] {
+        let frame = p.frame_mut(fr).expect("frame");
+        frame.paint(Point::new(x, 0), Ink::Color(c), Transparency::Mask);
+    }
+    let report = validate_project(&p);
+    let d = report
+        .diagnostics
+        .iter()
+        .find(|d| d.code == "a2.hgr.groups")
+        .expect("conflit");
+    assert_eq!(d.location.region, Some(Rect::new(0, 0, 4, 1)));
+    let ctx = ColorContext::for_sprite(mode, &p, &p.sheets[0].sprites[0]);
+    let out = repair_frame(mode, &ctx, p.frame(fr).expect("frame")).expect("réparation");
+    assert_eq!(out.frame.pixels.get(Point::new(3, 0)), Some(1)); // bleu → violet
+    *p.frame_mut(fr).expect("frame") = out.frame;
+    assert!(!validate_project(&p).has_errors());
+
+    // Routine 6502 et programme d'exemple.
+    let routine = a2_draw_routine();
+    assert!(routine.contains("a2_lo:") && routine.contains("$3F,$23,$27"));
+    let e = A2Example {
+        data: "sprite.a2h",
+        fill: (0x00, 0x00),
+        width_bytes: 2,
+        height: 1,
+        positions: &[(80, 10)],
+    };
+    assert!(e.frame_len() as usize <= A2_BIN_FRAME_MAX);
+    assert!(a2_example(&e).contains("incbin \"sprite.a2h\",0,4"));
+    let asm = find_exporter("a2-asm").expect("exporteur enregistré");
+    assert!(asm.supports("apple2e", "sw-hgr"));
+    assert!(!asm.supports("apple2gs", "sw-shr320"));
+}
+\end{lstlisting}
+
+\noindent \code{gs\_address} rappelle que l'image du IIGS est dans la
+banque \hex{\$E1} : l'adresse est sur 24~bits, et le dernier octet,
+\hex{\$E1:9CFF}, reste sous les SCB. Pour l'Apple //e, le point logique~3
+de la ligne~1 a son point pair dans l'octet \hex{\$2400} et son point
+impair dans l'octet suivant, \hex{\$2401} : c'est pourquoi la contrainte
+porte sur les octets du point \emph{allumé}. L'encodeur du //e reçoit les
+codes (\code{HwColor}) de la palette, comme celui du QL ; celui du IIGS
+n'en a pas besoin, l'octet d'écran contenant des index. La réparation
+renvoie le bleu du point~3 au violet, couleur la plus proche du groupe
+majoritaire. \code{status\_for("apple2gs", "sw-shr320")} et
+\code{status\_for("apple2e", "sw-hgr")} valent \code{EmulatorVerified}
+pour les quatre exporteurs.
+
+Côté \crate{sprite-verify}, binaire et non bibliothèque, les modules
+\code{apple2} et \code{apple2gs} exportent chacun \code{run() ->
+Result<Outcome, String>} ; \code{apple2gs} exporte en plus
+\code{apple\_rom\_dirs() -> Result<Vec<PathBuf>, String>}, que
+\code{apple2} réutilise pour trouver \fichier{apple2e.zip}. Leurs
+fonctions privées sont décrites sections~\ref{sec:verif-iigs}
+et~\ref{sec:verif-a2}.
+
 \section{Hold-And-Modify généralisé et mode strict : ruptures d'API (jalon~5)}
 \label{sec:api-ruptures-ham}
 
@@ -1417,7 +1650,7 @@ d'erreur, préfixé \enquote{erreur :}).
   \code{new} & \code{--machine --mode [--size LxH] [--name] sortie} & \code{find\_mode}, \code{is\_editable}, \code{size\_rule.accepts} (taille refusée si non permise par le mode), \code{default\_palette}, \code{default\_fill}, \code{Project::new}, \code{save\_project} \\
   \code{info} & \code{projet} & \code{load\_project}, \code{Project::sprites}, \code{Project::scenes} (nom, taille, nombre de placements) \\
   \code{validate} & \code{projet} & \code{validate\_project}, \code{Location::describe} \\
-  \code{export} & \code{projet --format ID --out DIR [--sprite planche:index]} & \code{run\_export}, \code{write\_outputs} ; \code{ID} parmi les 45 exporteurs (liste : \code{sprite-cli exporters}), dont \code{zx-asm} et \code{code-c|code-rust|code-python} \\
+  \code{export} & \code{projet --format ID --out DIR [--sprite planche:index]} & \code{run\_export}, \code{write\_outputs} ; \code{ID} parmi les 51 exporteurs (liste : \code{sprite-cli exporters}), dont \code{zx-asm} et \code{code-c|code-rust|code-python} \\
   \code{convert} & \code{projet --machine --mode [--repair] sortie} & \code{convert\_project}, \code{save\_project} \\
   \code{import-png} & \code{png --machine --mode [--cell LxH] [--rebuild-palette] sortie} & \code{import\_png}, \code{validate\_project}, \code{save\_project} \\
   \code{matrix} & \code{[--format markdown|latex] [--output FICHIER]} & \code{matrix::markdown}, \code{matrix::latex} \\
@@ -1478,7 +1711,8 @@ du DAI (listing~\ref{lst:dai-api}), vérifiés en outre par \code{cargo fmt
 -{}-check} ; l'extrait du Sinclair QL (listing~\ref{lst:ql-api}) a été
 compilé et exécuté le 26~novembre 2026 par \code{rustc}, puis contrôlé
 par \code{clippy-driver} et \code{rustfmt}, sans \code{cargo}
-(section~\ref{sec:api-ql}) ; l'extrait de l'Enterprise a été réécrit le 25~novembre 2026
+(section~\ref{sec:api-ql}) ; de même pour l'extrait de l'Apple IIGS et de l'Apple //e
+(listing~\ref{lst:apple-api}), le même jour (section~\ref{sec:api-apple}) ; l'extrait de l'Enterprise a été réécrit le 25~novembre 2026
 pour la nouvelle API (\code{EpExample::layout}) et revérifié par
 \code{rustc}, \code{clippy-driver} et \code{rustfmt}, sans \code{cargo}
 (section~\ref{sec:api-enterprise}). Les octets complets

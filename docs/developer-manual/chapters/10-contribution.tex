@@ -148,12 +148,14 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
 \label{sec:limitations}
 
 \begin{itemize}
-  \item vingt-sept machines éditables (les vingt-deux familles du cahier,
-    plus le Sinclair QL ajouté hors cahier), 83 modes (au
+  \item vingt-neuf machines éditables (les vingt-deux familles du cahier,
+    plus le Sinclair QL, l'Apple //e et l'Apple IIGS ajoutés hors cahier),
+    85 modes (au
     compte de \fichier{support-matrix.md} du 26 novembre 2026, dont
     \code{sw-ehb} et \code{sw-ham6} de l'Amiga OCS, \code{sw-ham8} de
     l'AGA, les cinq modes LPIXEL et ATTRIBUTE de l'Enterprise, les deux
-    modes 528~points du DAI et les deux modes du QL) : PC moderne ; PC MCGA/VGA mode~13h ; ZX Spectrum ;
+    modes 528~points du DAI, les deux modes du QL et les deux modes
+    Apple) : PC moderne ; PC MCGA/VGA mode~13h ; ZX Spectrum ;
     C64 sprites matériels ; CPC modes 0/1/2 ; MSX1 et TI-99/4A sprites
     matériels ; MSX2 sprites mode~2 et modes bitmap SCREEN~5 à~8 (logiciels) ; MSX2+ et MSX turbo~R SCREEN~12 (YJK) ;
     CPC Plus sprites ASIC et modes logiciels 0/1/2 (encres de l'ASIC) ; Amiga OCS/ECS (sprites simples et attachés,
@@ -177,7 +179,14 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
     limite de mémoire de la liste d'affichage, ADR-040) ; Sinclair QL, hors
     cahier, en MODE~4 (512×256, 4~couleurs fixes) et MODE~8 (256×256,
     8~couleurs fixes), sprites logiciels masqués au mot près, sans le bit de
-    clignotement ni le second écran (ADR-041).
+    clignotement ni le second écran (ADR-041) ; Apple //e, hors cahier, en
+    haute résolution (140×192~points logiques de 2~points de l'écran,
+    6~couleurs, un seul groupe violet/vert ou bleu/orange par octet,
+    largeurs et positions par 7~points logiques ; l'éditeur montre les
+    couleurs idéales, sans les franges NTSC des transitions, ADR-043) ;
+    Apple IIGS, hors cahier, en super haute résolution 320×200
+    (16~couleurs parmi 4\,096, une seule palette pour l'écran, SCB à~0,
+    ADR-042).
     Plus aucune famille du catalogue n'est seulement \enquote{prévue}
     (\code{planned::MACHINES} est vide) ; restent non éditables les modes de
     \code{planned::} : modes
@@ -192,7 +201,9 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
     modes bitmap SCREEN~5 à~8 et sprites matériels du MSX2+ et du turbo~R,
     entrelacé 640×512 et palettes par bande de lignes de l'Enterprise, modes caractères et
     changement de registre par ligne du DAI, second écran (\hex{\$28000})
-    et clignotement du MODE~8 du QL ;
+    et clignotement du MODE~8 du QL, basse, double basse et double haute
+    résolution de l'Apple //e, 640×200, palettes par ligne et mode
+    remplissage de l'Apple IIGS ;
   \item scènes : pas de décor (donc pas de color clash avec un décor), pas de
     multiplexage, partage des registres de couleur contrôlé seulement par
     l'avertissement global \code{project.multiple-palettes} (pas de répartition
@@ -215,6 +226,16 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
     qu'une superposition qui laisse un champ partiellement couvert n'est
     pas signalée (section~\ref{sec:mat-dai}) ; la règle d'extension du fond
     n'est ni modélisée ni vérifiée (l'encodeur l'évite) ;
+  \item Apple //e : \code{AppleHgrGroups} n'est pas une contrainte de
+    l'écran (\code{screen\_constraint()} l'ignore, comme
+    \code{HoldAndModify}, et \code{attribute\_block()} renvoie
+    \code{None}) ; la validation de scène ne contrôle donc ni
+    l'alignement des placements sur 7~points logiques (pas de
+    \code{scene.unaligned}) ni les groupes de couleurs de l'image
+    assemblée, et deux sprites qui partagent un octet de l'écran peuvent y
+    mêler violet/vert et bleu/orange sans diagnostic ; seul chaque sprite
+    est contrôlé (ADR-043, \fichier{verification.md}) ; de même, un octet coloré du sprite impose son bit~7 aux
+    points transparents du décor qu'il couvre (section~\ref{sec:mat-a2}) ;
   \item pas d'agrandissement matériel (×2 C64/MSX, ×2/×4/×8 Next) dans le
     modèle (le CPC Plus le représente par trois modes) ; ni miroirs, ni
     rotation, ni sprites relatifs du Next ; FLASH Spectrum non géré ;
@@ -237,8 +258,10 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
     (Thomson : à 8 ou 4~pixels près), 6502 (Oric : à la cellule de 6~pixels
     près), x86 (VGA : au pixel près), ARM2 (Archimedes : à l'octet près,
     2~pixels en 16~couleurs), Intel 8080 (DAI : au champ de 8~points près,
-    routine générée pour la liste d'affichage du programme d'exemple) et
-    68008 (Sinclair QL : au mot près, 8~points en MODE~4 et 4 en MODE~8) ; les machines à sprites matériels ont des
+    routine générée pour la liste d'affichage du programme d'exemple),
+    68008 (Sinclair QL : au mot près, 8~points en MODE~4 et 4 en MODE~8),
+    65816 (Apple IIGS : à l'octet près, 2~points) et 6502 de l'Apple //e
+    (à 2~octets près, 7~points logiques, colonne d'octet paire) ; les machines à sprites matériels ont des
     programmes d'exemple (cartouches MSX et CPC Plus, \code{.nex} du Next)
     mais pas de routine réutilisable ; la cartouche des modes logiciels du
     CPC Plus est une banque de 16~Ko : au-delà de 16\,000~octets de première
@@ -251,7 +274,7 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
     \code{C} = 0 (section~\ref{sec:asm-msx2-sw}) ; les blocs d'amorçage des sprites
     matériels Amiga (OCS et AGA) ne sont pas des exports ; le programme
     Archimedes ne rend pas la main au bureau, ni celui du DAI ou du QL au
-    BASIC ; le
+    BASIC, ni ceux de l'Apple IIGS et de l'Apple //e au moniteur ; le
     programme du DAI n'est produit que si la première frame tient en
     11\,500~octets et 255~lignes (section~\ref{sec:asm-dai}) ; le
     programme du QL place la première frame en ligne~100, mot~20, position
@@ -271,14 +294,23 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
     de pixels classées (les niveaux RVB affichés ne sont pas comparés) ;
     Sinclair QL vérifié dans le seul sQLux (ROM Minerva~1.98, couleurs à
     composantes pures), programme injecté par la commande de démarrage du
-    BASIC et non chargé depuis un microdrive réel ;
+    BASIC et non chargé depuis un microdrive réel ; Apple IIGS et Apple
+    //e vérifiés dans le seul MAME~0.264, binaires injectés en mémoire par
+    un script Lua et non chargés depuis une disquette ; pour le //e, la
+    capture est comparée au rendu NTSC de MAME (réglage par défaut
+    \enquote{Pixel-run}), pas à un moniteur réel, et seuls 179 des
+    576~points du sprite de test (cas le plus défavorable) ont à l'écran la
+    couleur montrée par l'éditeur (l'aperçu NTSC de la vue montre les
+    franges) ;
     \code{zx-scr}, \code{pc-raw} et générateurs de code vérifiés par
     vecteurs ou compilation seulement ; aucune vérification sur matériel réel ;
     \crate{sprite-verify} dépend d'une session X11,
     d'émulateurs et de ROM (TOS dont TOS~4.x pour le Falcon, Kickstart 1.3
     et 3.x, ROM Atmos, ROM \code{aa310} pour MAME, ROM système du turbo~R,
-    sQLux et sa ROM Minerva) installés
-    hors de Cargo, de Xephyr pour toutes les cibles, et pour dcmoto de wine et
+    sQLux et sa ROM Minerva, ROM \fichier{apple2gs.zip},
+    \fichier{apple2gs.chr} et \fichier{apple2e.zip} pour MAME, cc65 pour
+    l'Apple IIGS) installés
+    hors de Cargo, de Xephyr pour toutes les cibles à fenêtre, et pour dcmoto de wine et
     des positions de ses menus ;
   \item interface uniquement en français, chaînes écrites en dur dans le code
     (pas de mécanisme d'internationalisation) ;
@@ -604,6 +636,31 @@ un serveur Xephyr commun) et, du \textbf{jalon~5} (en cours d'après le
     les deux modes ; 4~tests de plus, 283 au total (ADR-041,
     sections~\ref{sec:mat-ql}, \ref{sec:exp-ql}, \ref{sec:asm-ql},
     \ref{sec:api-ql} et~\ref{sec:verif-ql}) ;
+  \item Apple IIGS (26~novembre 2026, ajouté à la demande de
+    l'utilisateur, hors cahier) : profil \code{apple2gs}, mode
+    \code{sw-shr320} (16~couleurs parmi 4\,096, palette~0 pour tout
+    l'écran), sans variante nouvelle du modèle ; format \code{gs-shr}
+    (masque puis données par octet, \code{.pal} de 16~mots
+    petit-boutistes), routine 65816 \code{gs\_draw\_masked} en mode natif
+    assemblée par cc65 (\code{ca65}, \code{ld65}), installé pour ce
+    besoin, programme d'exemple pour \hex{\$00:2000} qui écrit NEWVIDEO
+    avant l'image ; vérifiés dans MAME (\code{apple2gs}, ROM~03, et
+    \code{apple2gsr1}, ROM~01, injection Lua avec \code{PB}~=~0) avec
+    0~point différent (ADR-042, sections~\ref{sec:mat-iigs},
+    \ref{sec:exp-iigs}, \ref{sec:asm-iigs}, \ref{sec:api-apple}
+    et~\ref{sec:verif-iigs}) ;
+  \item Apple //e (même jour, hors cahier) : profil \code{apple2e}, mode
+    \code{sw-hgr} en 140~points logiques et 6~couleurs, nouvelle
+    contrainte \code{Constraint::AppleHgrGroups} (diagnostic
+    \code{a2.hgr.groups}, réparation \code{repair\_hgr}) ; format
+    \code{a2-hgr} (par ligne, masques puis données ; bit~7 conservé dans
+    les octets noirs et blancs), routine 6502 \code{a2\_draw\_masked} avec
+    table des lignes, programme pour \hex{\$6000} ; vérifiés dans MAME
+    (\code{apple2e}, slots~4 et~6 vides) par comparaison exacte au rendu de
+    la mémoire attendue par une copie de l'algorithme de MAME : 0~colonne
+    différente ; 12~tests de plus pour les deux machines, 295 au total
+    (ADR-043, sections~\ref{sec:mat-a2}, \ref{sec:exp-a2},
+    \ref{sec:asm-a2}, \ref{sec:api-apple} et~\ref{sec:verif-a2}) ;
   \item Amiga OCS/ECS, Extra Half-Brite et HAM6 (24~novembre 2026) :
     nouvelle règle de palette \code{PaletteRule::HalfBrite} (demi-teintes
     imposées, diagnostic \code{palette.half-brite}), HAM6 en couleur directe
@@ -676,7 +733,15 @@ code :
     (\code{planned::QL}) : le second écran (\hex{\$28000}, bit~7 de
     \code{MC\_STAT}, qui recouvre les variables système de QDOS) et le
     clignotement du MODE~8, qui change l'affichage de la suite de la
-    ligne et demanderait une contrainte propre.
+    ligne et demanderait une contrainte propre. Sur l'Apple //e, ajouté
+    hors cahier (\code{planned::APPLE2}) : basse résolution et double
+    basse résolution (LGR, DLGR : 40 ou 80 × 48 en 16~couleurs) et double
+    haute résolution (DHGR : 140×192 en 16~couleurs, mémoire auxiliaire,
+    couleurs NTSC dépendant des voisins). Sur l'Apple IIGS
+    (\code{planned::APPLE2GS}) : le mode 640×200, une fois tranché le
+    désaccord entre MAME et la documentation d'Apple sur la répartition
+    des sous-palettes, et les palettes par ligne (SCB) avec le mode
+    remplissage, qui rendraient la couleur dépendante de la ligne.
   \item[Exports] copies prédécalées pour l'Oric (position au pixel) ;
     découpage aux bords de l'écran dans les routines ; programme Enterprise
     qui rende la main à EXOS (l'exemple actuel coupe le système et
@@ -686,7 +751,9 @@ code :
     sont fixés à la génération) ; contrôle de \code{UniformBlockMask} dans
     la validation de scène ; routine du QL au point près (décalage des bits
     verts et rouges, ou des paires du MODE~8, dans chaque mot ; ADR-041
-    l'a écartée pour l'instant), programme QL qui rende la main au BASIC.
+    l'a écartée pour l'instant), programme QL qui rende la main au BASIC ;
+    programmes Apple IIGS et //e qui rendent la main au moniteur ;
+    réexamen de l'octet voisin dans \code{repair\_hgr}.
   \item[Vérification] \textbf{MSX turbo~R dans openMSX} (installer les ROM
     système d'un FS-A1ST ou FS-A1GT, puis \code{cargo run -p sprite-verify
     -{}- turbor}) avant tout passage de \code{msx2plus-yjk} et
@@ -701,7 +768,9 @@ code :
     au lieu de l'injection Lua, règle d'extension du fond du DAI (non émulée
     par MAME) ; Sinclair QL dans un second émulateur ou sur QL réel,
     chargement du programme depuis un microdrive émulé (\fichier{BOOT})
-    plutôt que par \code{-{}-boot\_cmd} ; décodeur indépendant des \fichier{.iff} HAM8 (ou
+    plutôt que par \code{-{}-boot\_cmd} ; Apple IIGS et //e dans un
+    second émulateur ou sur machine réelle, chargement depuis une image de
+    disquette au lieu de l'injection Lua ; décodeur indépendant des \fichier{.iff} HAM8 (ou
     \code{ilbmtoppm} corrigé) ; instantanés
     pour vérification manuelle dans Retro Virtual Machine.
   \item[Interface] traduction de l'interface (extraction des chaînes

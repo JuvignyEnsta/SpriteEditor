@@ -1402,10 +1402,12 @@ décrit l'écran en 140 points logiques de deux points de l'écran
   \item \textbf{Transparence} par masque binaire au point logique près ;
     les octets qui ne portent que du noir ou du blanc gardent le bit~7 de
     l'écran.
-  \item \textbf{Ce que l'éditeur ne montre pas} : les \textbf{franges} du
-    signal NTSC aux transitions de couleur. L'intérieur des aplats a les
-    couleurs de l'éditeur ; un point isolé ou une alternance de couleurs
-    peut s'afficher autrement (section~\ref{sec:a2-hgr}). Ratio approché.
+  \item \textbf{Franges NTSC} : le dessin se fait en couleurs idéales ; la
+    case \ui{Aperçu NTSC (franges du moniteur couleur)} du panneau
+    \ui{Affichage} montre les franges aux transitions de couleur, calculées
+    comme dans MAME. L'intérieur des aplats a les couleurs de l'éditeur ;
+    un point isolé ou une alternance de couleurs s'affiche autrement
+    (section~\ref{sec:a2-hgr}). Ratio approché.
   \item \textbf{Scènes} : pas de sprites matériels ; seules les références
     des placements sont vérifiées (ni l'alignement sur 7 points ni les
     groupes de couleurs de l'image assemblée).
@@ -1423,8 +1425,7 @@ décrit l'écran en 140 points logiques de deux points de l'écran
   \item \textbf{Non géré, prévu} (listé par
     \lstinline{sprite-cli profiles --all}) : basse résolution et double
     basse résolution (40×48 ou 80×48, 16 couleurs), double haute résolution
-    (140×192 en 16 couleurs, mémoire auxiliaire). Un aperçu NTSC des
-    franges dans l'éditeur est inscrit dans la feuille de route.
+    (140×192 en 16 couleurs, mémoire auxiliaire).
 \end{itemize}
 
 \begin{table}[htbp]

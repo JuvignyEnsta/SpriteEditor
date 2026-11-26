@@ -350,7 +350,9 @@ d'une seule entrée d'historique.
     compose le fond (\code{Background::Transparent}, \code{Solid} ou
     \code{Checker}, damier gris par défaut \code{Background::CHECKER} de
     cases de 4 pixels), les images fantômes de la table lumineuse puis la frame
-    courante ;
+    courante ; avec \code{options.ntsc} et un mode à contrainte
+    \code{AppleHgrGroups}, l'image est rendue en aperçu NTSC, 4 fois plus
+    large (section~\ref{sec:mat-a2}) ;
   \item \code{Image::scaled(sx, sy)} agrandit au plus proche voisin (utilisable
     pour appliquer un ratio de pixel) ;
   \item \code{render\_scene(project, mode, scene, background)} (jalon~2) part de
@@ -398,7 +400,7 @@ if key == self.canvas.texture_key && self.canvas.texture.is_some() {
 
 soit : la révision du document, le curseur (sprite, animation, frame), la frame
 affichée (celle du lecteur pendant la lecture) et la représentation
-\code{Debug} des \code{ViewOptions} (fond, table lumineuse). Le zoom, la grille
+\code{Debug} des \code{ViewOptions} (fond, table lumineuse, aperçu NTSC). Le zoom, la grille
 et les surimpressions (sélection, aperçus de forme, blocs non conformes) sont
 dessinés par le \code{Painter} d'\crate{egui} \emph{par-dessus} la texture et
 n'invalident pas le cache. La texture est créée avec

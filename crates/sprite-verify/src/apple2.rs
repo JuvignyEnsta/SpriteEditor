@@ -10,7 +10,8 @@
 //!
 //! Les couleurs d'un moniteur couleur naissent du signal NTSC et dépendent
 //! des points voisins : le modèle de l'écran (mémoire attendue) est rendu par
-//! une **copie de l'algorithme de MAME 0.264** (`apple2video.cpp` :
+//! la **copie de l'algorithme de MAME 0.264** de
+//! `sprite_hardware::profiles::apple2::ntsc_render_row` (`apple2video.cpp` :
 //! `double_7_bits`, décalage du bit 7, `render_line_artifact_color` avec
 //! `artifact_color_lut[0]`, réglage par défaut « Pixel-run (B&W bias) ») et
 //! sa palette, puis comparé **exactement** à la capture. Ce contrôle établit
@@ -24,7 +25,7 @@ use sprite_formats::export::{ExportScope, run_export};
 use sprite_formats::png_io::decode_png;
 use sprite_hardware::find_mode;
 use sprite_hardware::model::default_palette;
-use sprite_hardware::profiles::apple2::{PALETTE, hgr_line_address};
+use sprite_hardware::profiles::apple2::{NTSC_PALETTE, PALETTE, hgr_line_address, ntsc_render_row};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
@@ -59,76 +60,6 @@ const POSITIONS: [(u8, u8); 3] = [(10, 2), (90, 20), (176, 36)];
 /// Octets de fond (colonnes paires, impaires) : bit 7 à 1, pour vérifier
 /// qu'il est conservé dans les octets noirs et blancs du sprite.
 const FILL: (u8, u8) = (0xAA, 0xD5);
-
-/// Palette de MAME (`apple2_palette`).
-const MAME_PALETTE: [(u8, u8, u8); 16] = [
-    (0x00, 0x00, 0x00),
-    (0xa7, 0x0b, 0x40),
-    (0x40, 0x1c, 0xf7),
-    (0xe6, 0x28, 0xff),
-    (0x00, 0x74, 0x40),
-    (0x80, 0x80, 0x80),
-    (0x19, 0x90, 0xff),
-    (0xbf, 0x9c, 0xff),
-    (0x40, 0x63, 0x00),
-    (0xe6, 0x6f, 0x00),
-    (0x80, 0x80, 0x80),
-    (0xff, 0x8b, 0xbf),
-    (0x19, 0xd7, 0x00),
-    (0xbf, 0xe3, 0x08),
-    (0x58, 0xf4, 0xbf),
-    (0xff, 0xff, 0xff),
-];
-
-/// `artifact_color_lut[0]` de MAME 0.264 (« Pixel-run, B&W bias »).
-const LUT: [u8; 128] = [
-    0x00, 0x00, 0x00, 0x00, 0x88, 0x00, 0x00, 0x00, 0x11, 0x11, 0x55, 0x11, 0x99, 0x99, 0xdd, 0xff,
-    0x22, 0x22, 0x66, 0x66, 0xaa, 0xaa, 0xee, 0xee, 0x33, 0x33, 0x33, 0x33, 0xbb, 0xbb, 0xff, 0xff,
-    0x00, 0x00, 0x44, 0x44, 0xcc, 0xcc, 0xcc, 0xcc, 0x55, 0x55, 0x55, 0x55, 0x99, 0x99, 0xdd, 0xff,
-    0x00, 0x22, 0x66, 0x66, 0xee, 0xaa, 0xee, 0xee, 0x77, 0x77, 0x77, 0x77, 0xff, 0xff, 0xff, 0xff,
-    0x00, 0x00, 0x00, 0x00, 0x88, 0x88, 0x88, 0x88, 0x11, 0x11, 0x55, 0x11, 0x99, 0x99, 0xdd, 0xff,
-    0x00, 0x22, 0x66, 0x66, 0xaa, 0xaa, 0xaa, 0xaa, 0x33, 0x33, 0x33, 0x33, 0xbb, 0xbb, 0xff, 0xff,
-    0x00, 0x00, 0x44, 0x44, 0xcc, 0xcc, 0xcc, 0xcc, 0x11, 0x11, 0x55, 0x55, 0x99, 0x99, 0xdd, 0xdd,
-    0x00, 0x22, 0x66, 0x66, 0xee, 0xaa, 0xee, 0xee, 0xff, 0xff, 0xff, 0x77, 0xff, 0xff, 0xff, 0xff,
-];
-
-/// `double_7_bits` : chaque bit `k` de `i` devient les bits `2k` et `2k + 1`.
-fn double7(i: u8) -> u32 {
-    (0..7).fold(0, |a, k| a | (u32::from(i >> k & 1) * (3 << (2 * k))))
-}
-
-/// `rotl4b` de MAME : rotation à gauche sur 4 bits (bits 4–6 = copie).
-fn rotl4b(n: u32, count: u32) -> u32 {
-    (n >> (count.wrapping_neg() & 3)) & 0x0f
-}
-
-/// Rendu d'une ligne de 40 octets en 560 index de palette (MAME `hgr_update`
-/// puis `render_line_artifact_color`).
-fn render_row(bytes: &[u8]) -> Vec<u8> {
-    let mut words = [0u32; 40];
-    let mut last = 0;
-    for (col, &b) in bytes.iter().enumerate().take(40) {
-        let mut word = double7(b & 0x7f);
-        if b & 0x80 != 0 {
-            word = (word * 2 + last) & 0x3fff;
-        }
-        words[col] = word;
-        last = word >> 13;
-    }
-    let mut out = vec![0u8; 560];
-    let mut w = words[0] << 3;
-    for col in 0..40 {
-        if col + 1 < 40 {
-            w += words[col + 1] << 17;
-        }
-        for b in 0..14 {
-            let x = col * 14 + b;
-            out[x] = rotl4b(u32::from(LUT[(w & 0x7f) as usize]), x as u32) as u8;
-            w >>= 1;
-        }
-    }
-    out
-}
 
 /// Recherche de `apple2e.zip` (mêmes répertoires que pour le IIGS) et copie
 /// dans le cache.
@@ -293,9 +224,10 @@ pub fn run() -> Result<Outcome, String> {
     let (mut mismatches, mut first) = (0, None);
     for y in 0..192u32 {
         let a = (hgr_line_address(y) - 0x2000) as usize;
-        let row = render_row(&mem[a..a + 40]);
+        let row = ntsc_render_row(&mem[a..a + 40]);
         for (x, &i) in row.iter().enumerate() {
-            let (r, g, b) = MAME_PALETTE[i as usize];
+            let c = NTSC_PALETTE[i as usize];
+            let (r, g, b) = (c.r, c.g, c.b);
             let got = img.get(x as u32, y).map(|c| (c.r, c.g, c.b));
             if got != Some((r, g, b)) {
                 mismatches += 1;
@@ -366,50 +298,5 @@ mod tests {
     fn test_project_is_compliant() {
         let p = test_project().unwrap();
         assert!(!sprite_hardware::validate::validate_project(&p).has_errors());
-    }
-
-    #[test]
-    fn editor_colours_match_mame_inside_runs() {
-        use sprite_core::{Frame, HwColor, Point};
-        // Séries de 4 points logiques de chaque couleur d'un groupe (largeur
-        // 140 = 40 octets), encodées par l'exporteur puis rendues par
-        // l'algorithme de MAME : l'intérieur de chaque série (hors 1 point
-        // à chaque bord) doit avoir la couleur annoncée par l'éditeur.
-        let codes: Vec<HwColor> = (0..6).map(HwColor).collect();
-        for runs in [[1u32, 2, 5, 0], [3, 4, 5, 0]] {
-            let mut f = Frame::new(Size::new(140, 1), 0).unwrap();
-            f.ensure_mask();
-            for x in 0..140 {
-                f.paint(
-                    Point::new(x, 0),
-                    Ink::Color(runs[(x as usize / 4) % 4]),
-                    Transparency::Mask,
-                );
-            }
-            let data = sprite_formats::native::apple2::encode_frame(&f, &codes, Transparency::Mask)
-                .unwrap();
-            let row = render_row(&data[40..80]);
-            for x in 0..140usize {
-                if x % 4 == 0 || x % 4 == 3 || !(4..136).contains(&x) {
-                    continue;
-                }
-                let want = PALETTE[runs[(x / 4) % 4] as usize].rgb;
-                for k in 0..4 {
-                    let (r, g, b) = MAME_PALETTE[row[4 * x + k] as usize];
-                    assert_eq!((r, g, b), (want.r, want.g, want.b), "{runs:?} point {x}");
-                }
-            }
-        }
-    }
-
-    #[test]
-    fn mame_rendering_basics() {
-        // Octets $2A/$55 alternés (points impairs) : vert (index 12) au milieu.
-        let row: Vec<u8> = (0..40)
-            .map(|i| if i % 2 == 0 { 0x2A } else { 0x55 })
-            .collect();
-        let out = render_row(&row);
-        assert!(out[20..540].iter().all(|&i| i == 12));
-        assert_eq!(double7(0b101), 0b110011);
     }
 }

@@ -171,6 +171,12 @@ pub struct ViewOptions {
     pub background: Background,
     /// Table lumineuse (désactivée si `None`).
     pub onion: Option<OnionSkin>,
+    /// Aperçu NTSC des modes haute résolution Apple II (contrainte
+    /// `AppleHgrGroups`) : la frame est rendue avec les couleurs et les
+    /// franges d'un moniteur couleur (algorithme de MAME,
+    /// [`sprite_hardware::profiles::apple2::ntsc_render_row`]), en
+    /// **4 colonnes par point logique** ; ignoré dans les autres modes.
+    pub ntsc: bool,
 }
 
 impl Default for ViewOptions {
@@ -178,6 +184,7 @@ impl Default for ViewOptions {
         Self {
             background: Background::CHECKER,
             onion: None,
+            ntsc: false,
         }
     }
 }
@@ -268,7 +275,49 @@ pub fn render_view(
         }
     }
     img.draw(&render_frame(current, &ctx, mode.transparency), 0, 0, 1.0);
+    if options.ntsc
+        && mode
+            .constraints
+            .contains(&sprite_hardware::model::Constraint::AppleHgrGroups)
+    {
+        return Ok(apple_hgr_ntsc(&img, current, &ctx, mode.transparency));
+    }
     Ok(img)
+}
+
+/// Aperçu NTSC d'une frame haute résolution Apple II : image 4 fois plus
+/// large que `base` (fond, table lumineuse et frame déjà composés), dont les
+/// colonnes des points opaques prennent la couleur calculée par l'algorithme
+/// de MAME pour la ligne du sprite (points transparents comptés noirs dans
+/// le signal ; leurs colonnes gardent le fond). Le sprite est supposé placé à
+/// une colonne d'octet paire, comme l'impose le mode.
+fn apple_hgr_ntsc(base: &Image, frame: &Frame, ctx: &ColorContext, t: Transparency) -> Image {
+    use sprite_hardware::profiles::apple2::{NTSC_PALETTE, hgr_row_bytes, ntsc_render_row};
+    let size = base.size;
+    let mut out = Image::new(Size::new(4 * size.width, size.height), Rgba8::TRANSPARENT);
+    for y in 0..size.height {
+        let colours: Vec<Option<u32>> = (0..size.width)
+            .map(|x| {
+                let p = sprite_core::Point::new(x as i32, y as i32);
+                frame
+                    .is_opaque(p, t)
+                    .then(|| frame.pixels.get(p))
+                    .flatten()
+                    .map(|v| ctx.codes.get(v as usize).map_or(0, |c| c.0))
+            })
+            .collect();
+        let cols = ntsc_render_row(&hgr_row_bytes(&colours));
+        for x in 0..size.width {
+            for k in 0..4 {
+                let c = match colours[x as usize] {
+                    Some(_) => NTSC_PALETTE[cols[(4 * x + k) as usize] as usize],
+                    None => base.get(x, y).unwrap_or(Rgba8::TRANSPARENT),
+                };
+                out.set(4 * x + k, y, c);
+            }
+        }
+    }
+    out
 }
 
 /// Rend une scène : fond puis placements du moins prioritaire (dernier) au
@@ -436,6 +485,7 @@ mod tests {
         let opts = ViewOptions {
             background: Background::Solid(Rgba8::BLACK),
             onion: Some(OnionSkin::default()),
+            ntsc: false,
         };
         let img = render_view(&p, mode, SpriteRef::new(0, 0), 0, 1, &opts).unwrap();
         assert_eq!(p, before);
@@ -542,5 +592,59 @@ mod tests {
         assert_eq!(img.get(0, 0), Some(Rgba8::WHITE));
         assert_eq!(img.get(2, 0), Some(Rgba8::BLACK));
         assert_eq!(img.get(2, 2), Some(Rgba8::WHITE));
+    }
+
+    #[test]
+    fn ntsc_preview_for_apple_hgr() {
+        use sprite_hardware::profiles::apple2::PALETTE;
+        let (_, mode) = sprite_hardware::find_mode("apple2e", "sw-hgr").unwrap();
+        let mut p = Project::new(
+            "t",
+            "apple2e",
+            "sw-hgr",
+            sprite_hardware::model::default_palette(mode),
+            Size::new(14, 1),
+            0,
+        )
+        .unwrap();
+        let fr = SpriteRef::new(0, 0).anim(0).frame(0);
+        {
+            let f = p.frame_mut(fr).unwrap();
+            // Points 0–5 verts (code 2), point 13 transparent.
+            for x in 0..6 {
+                f.paint(
+                    sprite_core::Point::new(x, 0),
+                    Ink::Color(2),
+                    Transparency::Mask,
+                );
+            }
+            f.paint(
+                sprite_core::Point::new(13, 0),
+                Ink::Erase,
+                Transparency::Mask,
+            );
+        }
+        let opts = ViewOptions {
+            background: Background::Solid(Rgba8::rgb(1, 2, 3)),
+            onion: None,
+            ntsc: true,
+        };
+        let img = render_view(&p, mode, SpriteRef::new(0, 0), 0, 0, &opts).unwrap();
+        assert_eq!(img.size, Size::new(56, 1));
+        // Intérieur de l'aplat vert : couleur de l'éditeur.
+        assert_eq!(img.get(4 * 3 + 1, 0), Some(PALETTE[2].rgb));
+        // Point transparent : fond conservé.
+        assert_eq!(img.get(4 * 13 + 2, 0), Some(Rgba8::rgb(1, 2, 3)));
+        // Sans aperçu, ou hors Apple II : taille du sprite.
+        let plain = ViewOptions {
+            ntsc: false,
+            ..opts
+        };
+        assert_eq!(
+            render_view(&p, mode, SpriteRef::new(0, 0), 0, 0, &plain)
+                .unwrap()
+                .size,
+            Size::new(14, 1)
+        );
     }
 }

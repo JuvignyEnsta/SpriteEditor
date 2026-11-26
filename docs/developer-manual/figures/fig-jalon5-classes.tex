@@ -6,6 +6,10 @@
 % Ligne 6 : NickDisplay, NickLayout, EpExample (25 novembre 2026, ADR-039).
 % Colonne 4 : Sinclair QL (26 novembre 2026, ajout hors cahier, ADR-041) :
 % profiles/ql.rs, native/ql.rs, asm.rs (QL_DRAW_MASKED, QlExample), export.rs.
+% Colonne 4, en dessous : Apple //e et Apple IIGS (26 novembre 2026, ajouts
+% hors cahier, ADR-042 et ADR-043) : profiles/apple2.rs, profiles/apple2gs.rs,
+% native/apple2.rs, native/apple2gs.rs, asm.rs, export.rs ; variantes
+% Constraint::AppleHgrGroups et BlockProblem::HgrGroups, repair_hgr (privé).
 % Les noms sont ceux du code ; « privé » signale une fonction non publique.
 \begin{tikzpicture}
   % --- Ligne 1 : modèle, validation, module yjk ----------------------------------
@@ -17,10 +21,11 @@
     \textbf{YjkGroups}\quad{\tiny// jalon 5, MSX2+}\\
     \textbf{UniformBlockMask \{ block \}}\quad{\tiny// jalon 5, DAI}\\
     \textbf{HoldAndModify(HamMode)}\quad{\tiny// jalon 5, Amiga HAM6, HAM8}\\
+    \textbf{AppleHgrGroups}\quad{\tiny// hors cahier, Apple //e}\\
     ColorsPerSpriteLine \{ max \}\\[2pt]
     {\tiny attribute\_block() : BrightHalves, UniformBlockMask → block,}\\
     {\tiny \hspace*{1em}YjkGroups → 4×1 ; screen\_constraint() : la 1\textsuperscript{re}}\\
-    {\tiny \hspace*{1em}hors ColorsPerSpriteLine et HoldAndModify}\\
+    {\tiny \hspace*{1em}hors ColorsPerSpriteLine, HoldAndModify, AppleHgrGroups}\\
     {\tiny \hspace*{1em}(DAI 16 c. : ColorsPerBlock) ; ham() → HamMode}};
   \node[umlenum, text width=5.3cm, anchor=north west] (prob) at (6.6,0) {%
     {\tiny«enum», Copy, Eq}\\\textbf{validate::BlockProblem}\nodepart{second}%
@@ -29,7 +34,8 @@
     \textbf{YjkPartialMask}\quad{\tiny// yjk.group.mask}\\
     \textbf{YjkColors}\quad{\tiny// yjk.group.colors}\\
     \textbf{PartialMask}\quad{\tiny// block.mask (UniformBlockMask)}\\
-    \textbf{HamUnreachable \{ pixels \}}\quad{\tiny// ham.unreachable}\\[2pt]
+    \textbf{HamUnreachable \{ pixels \}}\quad{\tiny// ham.unreachable}\\
+    \textbf{HgrGroups \{ byte \}}\quad{\tiny// a2.hgr.groups}\\[2pt]
     {\tiny porté par BlockIssue \{ code, rect,}\\
     {\tiny \hspace*{1em}problem, usage \}}};
   \umlclass[text width=5.2cm, anchor=north west, at={(12.5,0)}]{grp}{yjk::Group}{%
@@ -60,7 +66,8 @@
     {\tiny privé : repair\_yjk (masque uniformisé, best),}\\
     {\tiny choose\_kept (BrightHalves : moitié majoritaire),}\\
     {\tiny repair\_uniform\_mask (bloc opaque si ≥ moitié, sinon effacé),}\\
-    {\tiny repair\_ham (ham::approximate\_frame\_row, ligne entière)}};
+    {\tiny repair\_ham (ham::approximate\_frame\_row, ligne entière),}\\
+    {\tiny repair\_hgr (groupe majoritaire de chaque octet signalé)}};
   \node[draw, fill=white, font=\scriptsize\ttfamily, align=left, anchor=north west,
         text width=5.2cm] (nfns) at (12.5,-6.0) {%
     {\tiny sprite\_formats}\\
@@ -248,6 +255,50 @@
     \hspace*{1em}frame\_len() -> u32\\
     ql\_example(\&QlExample<'\_>) -> String};
 
+  % --- Colonne 4, suite : Apple //e et Apple IIGS (hors cahier, ADR-042, ADR-043) --
+  \node[font=\scriptsize\bfseries, anchor=south west] at (18.5,-14.75) {Apple //e et IIGS (hors cahier, ADR-042, 043)};
+  \node[draw, fill=enumhead, rounded corners=1pt, font=\scriptsize\ttfamily, align=left,
+        anchor=north west, text width=5.6cm] (a2prof) at (18.5,-14.8) {%
+    {\tiny sprite\_hardware::profiles::apple2}\\
+    PALETTE: \&[PaletteColor]\quad{\tiny// 6 c. (MAME)}\\
+    MODES = [sw-hgr]\quad{\tiny// 140×192 points logiques}\\
+    \hspace*{1em}{\tiny Fixed([0, …, 5]) ; Mask ; Aligned 7 ;}\\
+    \hspace*{1em}{\tiny constraints: [AppleHgrGroups]}\\
+    hgr\_group(u32) -> Option<(bool, bool)>\\
+    hgr\_byte\_of(x, odd) -> u32\\
+    hgr\_line\_address(y) -> u32\quad{\tiny// entrelacée}\\
+    planned::APPLE2\quad{\tiny// LGR, DLGR, DHGR}\\[2pt]
+    {\tiny catalog::IMPLEMENTED : "apple2e" → apple2::MODES}};
+  \node[draw, fill=white, font=\scriptsize\ttfamily, align=left, anchor=north west,
+        text width=5.6cm] (a2fmt) at ([yshift=-7mm]a2prof.south west) {%
+    {\tiny sprite\_formats}\\
+    native::apple2::encode\_frame(\&Frame,\\
+    \hspace*{1em}codes: \&[HwColor], Transparency)\\
+    \hspace*{1em}-> Result<Vec<u8>, FormatError>\\
+    native::apple2::decode\_frame(\&[u8],\\
+    \hspace*{1em}width, height) -> Result<…>\\
+    export::A2Hgr ("a2-hgr"), A2Asm ("a2-asm")\\
+    {\tiny asm (6502) : a2\_draw\_routine() -> String,}\\
+    {\tiny A2Example<'a>, a2\_example, A2\_BIN\_FRAME\_MAX}};
+  \node[draw, fill=enumhead, rounded corners=1pt, font=\scriptsize\ttfamily, align=left,
+        anchor=north west, text width=5.6cm] (gsprof) at ([yshift=-5mm]a2fmt.south west) {%
+    {\tiny sprite\_hardware::profiles::apple2gs}\\
+    MODES = [sw-shr320]\quad{\tiny// 320×200}\\
+    \hspace*{1em}{\tiny Rgb \{4, 4, 4\}, Free, 16 ; Mask ; Aligned 2}\\
+    pixels\_per\_byte(\&str) -> Option<u32>\\
+    planned::APPLE2GS\quad{\tiny// 640, SCB}\\[2pt]
+    {\tiny catalog::IMPLEMENTED : "apple2gs" → apple2gs::MODES}};
+  \node[draw, fill=white, font=\scriptsize\ttfamily, align=left, anchor=north west,
+        text width=5.6cm] (gsfmt) at ([yshift=-7mm]gsprof.south west) {%
+    {\tiny sprite\_formats}\\
+    native::apple2gs::encode\_frame(\&Frame,\\
+    \hspace*{1em}Transparency) -> Result<Vec<u8>, …>\\
+    native::apple2gs::decode\_frame,\\
+    \hspace*{1em}encode\_palette(\&[HwColor]) -> Vec<u8>\\
+    export::GsShr ("gs-shr"), GsAsm ("gs-asm")\\
+    {\tiny asm (65816, ca65) : GS\_DRAW\_MASKED, GS\_LD65\_CFG,}\\
+    {\tiny GsExample<'a>, gs\_example, GS\_BIN\_FRAME\_MAX}};
+
   % --- Relations -------------------------------------------------------------------
   \draw[uses] (vfns.north) -- node[mult, right]{produit} (vfns.north |- prob.south);
   \draw[uses] ([xshift=0.35cm]vfns.north west) |- node[mult, pos=0.75, above]{lit}
@@ -267,4 +318,6 @@
   \draw[uses] (epasm.west |- nlay.text) -- (nlay.east |- nlay.text);
   \draw[uses] (qlfmt.north) -- node[mult, right]{pixels\_per\_word (ql\_data)} (qlfmt.north |- qlprof.south);
   \draw[uses] (qlfmt.south) -- node[mult, right]{QlAsm : ql\_example} (qlfmt.south |- qlasm.north);
+  \draw[uses] (a2fmt.north) -- node[mult, right]{hgr\_group, hgr\_line\_address} (a2fmt.north |- a2prof.south);
+  \draw[uses] (gsfmt.north) -- node[mult, right]{pixels\_per\_byte (gs\_data)} (gsfmt.north |- gsprof.south);
 \end{tikzpicture}

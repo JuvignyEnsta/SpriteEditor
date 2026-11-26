@@ -680,7 +680,9 @@ largeur et position par multiples de 7 points logiques ; exporteurs
 `a2-hgr` (par ligne : masques puis données) et `a2-asm` (routine 6502
 `a2_draw_masked` avec table des lignes, vasm) (ADR-043). L'éditeur montre
 les couleurs idéales : les franges NTSC aux transitions ne sont pas
-représentées (aperçu NTSC prévu). Les scènes ne vérifient ni
+représentées, sauf dans l'**aperçu NTSC** de la vue (case du panneau
+Affichage, 2026-11-26), qui rend le sprite par le même algorithme que la
+vérification. Les scènes ne vérifient ni
 l'alignement à 7 points ni les groupes de l'image composée. Restent prévus : basse résolution,
 double basse et double haute résolution.
 
@@ -692,7 +694,7 @@ de l'algorithme de MAME puis comparé **exactement** : **0 colonne
 différente** (2026-11-26). Mesure complémentaire : sur le sprite de test
 (une couleur différente à chaque point, cas le plus défavorable), 179 des
 576 points opaques s'affichent dans la couleur montrée par l'éditeur ; le
-test `editor_colours_match_mame_inside_runs` établit que l'intérieur des
+test `profiles::apple2::tests::ntsc_rendering_of_solid_runs` établit que l'intérieur des
 aplats a exactement les couleurs de l'éditeur.
 
 ### [oric-hires] Oric-1 / Atmos — sprites logiciels HIRES (jalon 4)

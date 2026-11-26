@@ -312,6 +312,14 @@ assisté}, il est conservé avec un avertissement
     couleur même sur un sprite entièrement opaque. Activé automatiquement
     pour un projet Spectrum ; il n'apparaît ni dans le projet ni dans les
     exports.
+  \item \textbf{Aperçu NTSC} (section \ui{Affichage}, haute résolution de
+    l'Apple~//e seulement) : la case \ui{Aperçu NTSC (franges du moniteur
+    couleur)} affiche le sprite tel qu'un moniteur couleur le montrerait,
+    avec les franges de couleur aux transitions, calculées par l'algorithme
+    de MAME (chaque point logique devient 4 bandes ; les points
+    transparents montrent le fond et comptent comme noirs dans le signal).
+    On continue à dessiner normalement, en 6 couleurs ; le projet et les
+    exports ne changent pas (section~\ref{sec:a2-hgr}).
 \end{itemize}
 
 \section{Sélection, presse-papiers et déplacement}

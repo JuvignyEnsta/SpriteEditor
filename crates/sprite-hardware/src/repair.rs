@@ -163,12 +163,39 @@ pub fn repair_frame(
 /// représenté est gardé ; les points de l'autre groupe dont le point allumé
 /// tombe dans cet octet prennent la couleur la plus proche parmi noir,
 /// blanc et les deux couleurs du groupe gardé.
+///
+/// Un point à cheval sur deux octets (x ≡ 3 mod 7) recoloré en vert ou
+/// orange déplace son point allumé dans l'octet suivant, qui peut alors
+/// présenter un conflit : la réparation est répétée jusqu'à ce qu'il n'en
+/// reste plus (un conflit ne peut que se propager vers la droite, d'un
+/// octet par passe).
 fn repair_hgr(
     frame: &mut Frame,
     issues: &[crate::validate::BlockIssue],
     ctx: &ColorContext,
     mode: &ModeProfile,
 ) -> String {
+    let mut changed = repair_hgr_once(frame, issues, ctx, mode);
+    for _ in 0..=(2 * frame.size().width / 7) {
+        let again = block_issues(Constraint::AppleHgrGroups, ctx, frame, mode.transparency);
+        if again.is_empty() {
+            break;
+        }
+        changed += repair_hgr_once(frame, &again, ctx, mode);
+    }
+    format!(
+        "{} octet(s) ramenés à un seul groupe de couleurs ({changed} point(s) recolorés)",
+        issues.len()
+    )
+}
+
+/// Une passe de [`repair_hgr`] ; retourne le nombre de points recolorés.
+fn repair_hgr_once(
+    frame: &mut Frame,
+    issues: &[crate::validate::BlockIssue],
+    ctx: &ColorContext,
+    mode: &ModeProfile,
+) -> usize {
     use crate::profiles::apple2::{PALETTE, hgr_byte_of, hgr_group};
     use crate::validate::BlockProblem;
     let code_of = |v: u32| ctx.codes.get(v as usize).map_or(0, |c| c.0);
@@ -219,10 +246,7 @@ fn repair_hgr(
             }
         }
     }
-    format!(
-        "{} octet(s) ramenés à un seul groupe de couleurs ({changed} point(s) recolorés)",
-        issues.len()
-    )
+    changed
 }
 
 /// Approxime en Hold-And-Modify les lignes signalées : chaque ligne fautive
@@ -457,6 +481,38 @@ fn count_changes(a: &Frame, b: &Frame) -> usize {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn hgr_repair_reaches_compliance() {
+        use crate::model::default_palette;
+        use sprite_core::{Point, Project, Size, SpriteRef};
+        let (_, mode) = crate::find_mode("apple2e", "sw-hgr").unwrap();
+        let mut p = Project::new(
+            "t",
+            "apple2e",
+            "sw-hgr",
+            default_palette(mode),
+            Size::new(28, 8),
+            0,
+        )
+        .unwrap();
+        let fr = SpriteRef::new(0, 0).anim(0).frame(0);
+        // Couleurs pseudo-aléatoires des deux groupes : nombreux conflits,
+        // dont des points à cheval sur deux octets.
+        for pt in Size::new(28, 8).rect().points() {
+            let v = ((pt.x * 7 + pt.y * 13 + pt.x * pt.y) % 6) as u32;
+            p.frame_mut(fr).unwrap().paint(
+                Point::new(pt.x, pt.y),
+                Ink::Color(v),
+                sprite_core::Transparency::Mask,
+            );
+        }
+        assert!(crate::validate::validate_project(&p).has_errors());
+        let ctx = ColorContext::for_sprite(mode, &p, &p.sheets[0].sprites[0]);
+        let out = repair_frame(mode, &ctx, p.frame(fr).unwrap()).unwrap();
+        *p.frame_mut(fr).unwrap() = out.frame;
+        assert!(!crate::validate::validate_project(&p).has_errors());
+    }
+
     use super::*;
     use crate::catalog::find_mode;
     use crate::model::default_palette;

@@ -1,0 +1,124 @@
+% Chaîne de vérification de la haute résolution de l'Apple //e
+% (crates/sprite-verify/src/apple2.rs : run, test_project, prepare_roms ;
+% profiles/apple2.rs : ntsc_render_row, double7, rotl4b, NTSC_LUT, NTSC_PALETTE ; générateur a2_example de
+% crates/sprite-formats/src/asm.rs). Copie de l'algorithme de MAME 0.264
+% (src/mame/apple/apple2video.cpp : hgr_update, double_7_bits,
+% render_line_artifact_color, artifact_color_lut[0], apple2_palette).
+% Les commandes, constantes et résultats sont ceux du code et de
+% target/verify/apple2/rapport.txt (26 novembre 2026).
+\begin{tikzpicture}[
+    step/.style={draw, rounded corners=3pt, fill=classhead, align=left,
+      font=\scriptsize, text width=#1, inner sep=3pt},
+    step/.default=4.9cm,
+    emu/.style={step=#1, fill=enumhead},
+    emu/.default=5.4cm,
+    model/.style={step=#1, fill=traithead},
+    model/.default=5.4cm,
+    verdict/.style={draw, rounded corners=3pt, fill=appnode, align=center,
+      font=\scriptsize, text width=#1, inner sep=3pt},
+    verdict/.default=10.6cm,
+    note/.style={draw, dashed, rounded corners=3pt, fill=white, align=left,
+      font=\scriptsize, text width=#1, inner sep=3pt},
+    note/.default=4.9cm,
+    hdr/.style={font=\footnotesize\bfseries, align=center},
+    arr/.style={-{Stealth[length=5pt]}, thick},
+    lbl/.style={font=\tiny, fill=white, inner sep=1pt, align=center}]
+  % En-têtes de colonnes
+  \node[hdr] at (2.45,1.0) {Construction (hôte)};
+  \node[hdr] at (8.3,1.0) {Exécution dans MAME (sans fenêtre)};
+  \node[hdr] at (14.2,1.0) {Modèle rendu comme MAME};
+
+  % Colonne 1 : construction
+  \node[step, anchor=north west] (proj) at (0,0) {%
+    \textbf{Projet de test} (\texttt{test\_project})\\
+    14×16 points logiques ; lignes paires : noir, blanc, violet, vert ;
+    impaires : noir, blanc, bleu, orange ; point effacé si
+    $(3x + y) \bmod 7 = 0$};
+  \node[step, anchor=north west] (exp) at ([yshift=-4mm]proj.south west) {%
+    \textbf{\texttt{run\_export(\dots, "a2-hgr")}}\\
+    → \texttt{sprite.a2h} (par ligne : 4~masques puis 4~données)};
+  \node[step, anchor=north west] (gen) at ([yshift=-4mm]exp.south west) {%
+    \textbf{\texttt{a2\_example(\&A2Example)}} → \texttt{verif.s}\\
+    fond \$AA/\$D5 (bit~7 levé) ; positions (ligne, octet) (10, 2),
+    (90, 20), (176, 36)};
+  \node[step, anchor=north west] (vasm) at ([yshift=-4mm]gen.south west) {%
+    \textbf{\texttt{vasm6502\_oldstyle -quiet -Fbin}}\\
+    → \texttt{verif.bin} (binaire brut pour \$6000)};
+  \node[note, anchor=north west] (unit) at ([yshift=-6mm]vasm.south west) {%
+    \textbf{Test unitaire}\\\texttt{ntsc\_rendering\_of\_}\\\texttt{solid\_runs} :
+    séries de 4~points logiques converties puis rendues par
+    \texttt{ntsc\_render\_row} : l'intérieur de chaque aplat a la couleur de
+    l'éditeur (les franges ne touchent que les bords)};
+
+  % Colonne 2 : exécution
+  \node[emu, anchor=north west] (mame) at (5.6,0) {%
+    \textbf{MAME 0.264}, pilote \texttt{apple2e}\\
+    \texttt{-sl4 "" -sl6 ""} (slots vides : pas de ROM de carte)\\
+    \texttt{-noreadconfig -video none -sound none}\\
+    \texttt{-nothrottle -autoboot\_script run.lua}\\
+    ROM \texttt{apple2e.zip} (\texttt{APPLE\_ROMPATH})};
+  \node[emu, anchor=north west] (lua) at ([yshift=-4mm]mame.south west) {%
+    \textbf{Script Lua} (temps émulé) : à 2~s, \texttt{verif.bin} écrit en
+    \$6000 puis relu, \texttt{PC} = \$6000 ; à 3~s,
+    \texttt{video:snapshot()} et sortie};
+  \node[emu, anchor=north west] (prog) at ([yshift=-4mm]lua.south west) {%
+    \textbf{Programme 6502} : \texttt{sei}, fond de la page~1,
+    \$C000, \$C00C, \$C05F, \$C050, \$C052, \$C054, \$C057, trois appels
+    \texttt{a2\_draw\_masked}, boucle sans fin};
+  \node[emu, anchor=north west] (cap) at ([yshift=-4mm]prog.south west) {%
+    \textbf{Capture native} \texttt{snap/apple2e/0000.png} : 560×192
+    exigé ; un point de l'écran = 2~colonnes, un point logique =
+    4~colonnes};
+
+  % Colonne 3 : modèle et chaîne NTSC de MAME
+  \node[model, anchor=north west] (mem) at (11.5,0) {%
+    \textbf{Mémoire attendue} : 8\,192~octets \$AA/\$D5, puis, aux trois
+    positions (\texttt{hgr\_line\_address}), \texttt{(écran AND masque)
+    OR données} lus dans le \texttt{.a2h} ; par ligne, 40~octets};
+  \node[model, anchor=north west] (dbl) at ([yshift=-4mm]mem.south west) {%
+    \textbf{\texttt{double\_7\_bits}} (\texttt{double7}) : bits 0--6 →
+    mot de 14~bits ; \textbf{bit~7} : mot décalé d'un bit (demi-point), le
+    bit sortant de l'octet précédent entrant à gauche};
+  \node[model, anchor=north west] (win) at ([yshift=-4mm]dbl.south west) {%
+    \textbf{Fenêtre de 7~bits} : mots concaténés
+    (\texttt{w += words[col+1] <{}< 17}), \texttt{w \& 0x7F} pour chacune
+    des 560~colonnes, puis \texttt{w >{}>= 1}};
+  \node[model, anchor=north west] (lut) at ([yshift=-4mm]win.south west) {%
+    \textbf{\texttt{artifact\_color\_lut[0]}} (\texttt{NTSC\_LUT}, 128~entrées,
+    réglage par défaut \enquote{Pixel-run (B\&W bias)}) → motif de
+    4~bits};
+  \node[model, anchor=north west] (rot) at ([yshift=-4mm]lut.south west) {%
+    \textbf{\texttt{rotl4b}(motif, $x$)} : rotation de $x \bmod 4$, phase
+    de la sous-porteuse de couleur → index 0--15};
+  \node[model, anchor=north west] (pal) at ([yshift=-4mm]rot.south west) {%
+    \textbf{Palette \texttt{apple2\_palette}} (\texttt{NTSC\_PALETTE},
+    16~couleurs RVB) → couleur attendue de chaque colonne};
+
+  % Verdict
+  \node[verdict, anchor=north west] (cmp) at ([yshift=-7mm]cap.south west |- pal.south) {%
+    \textbf{Comparaison exacte}, colonne par colonne sur tout l'écran
+    (560×192) : capture MAME ↔ mémoire attendue rendue par
+    l'algorithme de MAME\\
+    résultat du 26~novembre 2026 : \textbf{0~colonne différente}
+    (\texttt{target/verify/apple2/rapport.txt})\\[2pt]
+    {\tiny mesure d'information : 179 des 576~points opaques du sprite
+    s'affichent dans la couleur de l'éditeur (franges NTSC aux
+    transitions)}};
+
+  % Flèches
+  \draw[arr] (proj) -- (exp);
+  \draw[arr] (exp) -- (gen);
+  \draw[arr] (gen) -- (vasm);
+  \draw[arr] (vasm.east) -- ++(0.3,0) |- (lua.west);
+  \draw[arr] (mame) -- (lua);
+  \draw[arr] (lua) -- (prog);
+  \draw[arr] (prog) -- (cap);
+  \draw[arr] (exp.east) -- ++(0.15,0) |- node[lbl, above, pos=0.75]{\texttt{sprite.a2h} (première frame)} (11.05,0.3) -| ([xshift=-1.6cm]mem.north);
+  \draw[arr] (mem) -- (dbl);
+  \draw[arr] (dbl) -- (win);
+  \draw[arr] (win) -- (lut);
+  \draw[arr] (lut) -- (rot);
+  \draw[arr] (rot) -- (pal);
+  \draw[arr] (cap.south) -- (cap.south |- cmp.north);
+  \draw[arr] (pal.south) -- (pal.south |- cmp.north);
+\end{tikzpicture}

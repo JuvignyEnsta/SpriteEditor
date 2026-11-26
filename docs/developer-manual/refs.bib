@@ -575,3 +575,38 @@
   urldate = {2026-11-26},
   note    = {Binaire v1.1.2 (2026-03-26) utilisé par \texttt{sprite-verify ql} avec la ROM Minerva~1.98 fournie ; source lu dans le dépôt local (révision \texttt{6cf40e5} du 2026-03-26) : décodage de l'écran \texttt{emulatorUpdatePixelBufferQL} et couleurs \texttt{QLcolors} (\texttt{src/SDL2screen.c}), \texttt{SetDisplay} (\texttt{QL\_hardware.c}), périphérique \texttt{BOOT} de \texttt{-{}-boot\_cmd} (\texttt{QL\_boot.c})}
 }
+@manual{iigs-hwref,
+  author       = {{Apple Computer}},
+  title        = {Apple {IIGS} Hardware Reference},
+  publisher    = {Addison-Wesley},
+  year         = {1987},
+  note         = {Super haute résolution : image en \texttt{\$E1:2000}, octets de contrôle de ligne (SCB) en \texttt{\$E1:9D00}, palettes en \texttt{\$E1:9E00}, registre NEWVIDEO (\texttt{\$C029}) ; cité par \texttt{verification.md} ([iigs-shr]), machine ajoutée hors cahier le 26~novembre 2026}
+}
+@manual{a2e-techref,
+  author       = {{Apple Computer}},
+  title        = {Apple {IIe} Technical Reference Manual},
+  publisher    = {Addison-Wesley},
+  year         = {1985},
+  note         = {Haute résolution : page~1 en \texttt{\$2000}, adresses entrelacées des lignes, 7~points par octet, commutateurs \texttt{\$C050}--\texttt{\$C057}, 80STORE, 80~colonnes, AN3 ; cité par \texttt{verification.md} ([apple2-hgr])}
+}
+@book{a2e-sather,
+  author       = {Sather, Jim},
+  title        = {Understanding the Apple {IIe}},
+  publisher    = {Quality Software},
+  year         = {1985},
+  note         = {Génération des couleurs NTSC de la haute résolution (retard d'un demi-point par le bit~7) ; cité par \texttt{verification.md} ([apple2-hgr])}
+}
+@online{a2-mame,
+  author  = {{Projet MAME}},
+  title   = {{MAME} -- pilotes Apple {II} (\texttt{apple2e.cpp}, \texttt{apple2gs.cpp}, \texttt{apple2video.cpp})},
+  url     = {https://github.com/mamedev/mame/tree/master/src/mame/apple},
+  urldate = {2026-11-26},
+  note    = {Version 0.264 utilisée par \texttt{sprite-verify apple2} (pilote \texttt{apple2e}) et \texttt{sprite-verify apple2gs} (pilotes \texttt{apple2gs}, ROM~03, et \texttt{apple2gsr1}, ROM~01) ; code lu le 26~novembre 2026 : \texttt{screen\_update\_GS} (super haute résolution), \texttt{auxram0000\_w} (rangement de la mémoire selon NEWVIDEO), \texttt{hgr\_update}, \texttt{double\_7\_bits}, \texttt{render\_line\_artifact\_color}, \texttt{artifact\_color\_lut} et \texttt{apple2\_palette} (haute résolution)}
+}
+@online{cc65,
+  author  = {{Projet cc65}},
+  title   = {cc65 -- compilateur C et outils pour les 6502 et 65816 (\texttt{ca65}, \texttt{ld65})},
+  url     = {https://cc65.github.io/},
+  urldate = {2026-11-26},
+  note    = {\texttt{ca65 V2.18}, paquet Ubuntu \texttt{cc65} 2.19-1, installé à la demande de l'utilisateur pour la routine 65816 de l'Apple {IIGS} (directive \texttt{.p816}, adressage long indirect \texttt{[dp],y}, configuration de \texttt{ld65})}
+}

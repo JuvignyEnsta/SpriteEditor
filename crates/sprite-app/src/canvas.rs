@@ -86,6 +86,7 @@ impl EditorApp {
                 Background::Solid(Rgba8::rgb(r, g, b))
             },
             onion: (self.view.onion_enabled && !self.player.playing).then_some(self.view.onion),
+            ntsc: self.view.ntsc_preview,
         }
     }
 

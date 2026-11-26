@@ -43,6 +43,9 @@ pub struct ViewState {
     pub show_clash: bool,
     /// Applique le ratio de pixel du mode.
     pub apply_aspect: bool,
+    /// Aperçu NTSC de la haute résolution Apple II (couleurs et franges d'un
+    /// moniteur couleur) ; sans effet dans les autres modes.
+    pub ntsc_preview: bool,
 }
 
 impl Default for ViewState {
@@ -59,6 +62,7 @@ impl Default for ViewState {
             onion: OnionSkin::default(),
             show_clash: true,
             apply_aspect: true,
+            ntsc_preview: false,
         }
     }
 }

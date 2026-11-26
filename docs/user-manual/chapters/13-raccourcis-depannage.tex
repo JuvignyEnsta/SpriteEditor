@@ -321,9 +321,9 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
   \item[Apple~//e : les couleurs sont frangées dans l'émulateur]
     C'est le signal NTSC : la couleur d'un point dépend de ses voisins, et
     les transitions (couleur contre couleur, couleur contre blanc, point
-    isolé) montrent d'autres teintes. L'éditeur affiche les couleurs
-    idéales et ne montre pas ces franges ; l'intérieur des aplats, lui, est
-    exact. Dessinez en aplats d'au moins deux points logiques et séparez
+    isolé) montrent d'autres teintes. L'éditeur dessine en couleurs
+    idéales ; cochez \ui{Aperçu NTSC} (panneau \ui{Affichage}) pour voir
+    les franges ; l'intérieur des aplats, lui, est exact. Dessinez en aplats d'au moins deux points logiques et séparez
     les couleurs par du noir (section~\ref{sec:a2-hgr}).
   \item[Apple~//e : \id{sprite.size} sur la largeur]
     La largeur doit être un multiple de 7 points logiques (2 octets) ;
@@ -354,11 +354,12 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     couleur (le vert, pour la pomme de la section~\ref{sec:conv-apple}).
     Mettez la couleur de fond voulue dans l'entrée~0 de la palette.
   \item[Apple IIGS : \texttt{ca65} affiche \enquote{Didn't use zeropage addressing}]
-    Ces deux avertissements sur \fichier{exemple.s} sont sans conséquence
-    (variables utilisées avant leur définition ; adressage absolu dans la
-    banque~0, même mémoire que la page directe quand \texttt{D = 0}). Dans
-    votre code, le préfixe \texttt{z:} (\texttt{sta z:GS\_LARGEUR}) les
-    évite (section~\ref{sec:sauv-iigs}).
+    Votre code utilise une variable de page directe (\texttt{GS\_LARGEUR},
+    \texttt{GS\_HAUTEUR}\ldots) avant sa définition : l'avertissement est
+    sans conséquence quand \texttt{D = 0} et la banque de données vaut~0
+    (même mémoire), et le préfixe \texttt{z:} (\texttt{sta z:GS\_LARGEUR})
+    le supprime, comme dans le programme d'exemple
+    (section~\ref{sec:sauv-iigs}).
   \item[Projet CPC converti vers le CPC Plus : les octets ont changé]
     La conversion reconstruit la palette (couleurs utilisées seulement, dans
     un ordre qui peut différer) : les numéros d'encre changent
@@ -899,8 +900,9 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     Minerva 1.98 seulement (pas avec une ROM de Sinclair, ni sur matériel
     réel).
   \item \textbf{Apple~//e} : haute résolution page~1 seulement ;
-    l'éditeur montre les couleurs idéales, \textbf{sans les franges} du
-    signal NTSC aux transitions (aperçu NTSC prévu) : sur un sprite où
+    l'éditeur dessine en couleurs idéales ; les \textbf{franges} du
+    signal NTSC aux transitions ne sont visibles que dans l'aperçu NTSC de
+    la vue : sur un sprite où
     chaque point change de couleur, une minorité des points s'affichent
     dans la couleur de l'éditeur, seul l'intérieur des aplats étant exact ;
     couleurs d'affichage reprises de MAME (un moniteur réel diffère) ;
@@ -918,8 +920,7 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     remplit le fond de l'index~0, ne rend pas la main, et son chargement
     (binaire brut pour \texttt{\$00:2000}) n'est ni fourni ni vérifié ;
     vérifié dans MAME seulement (ROM~01 et ROM~03, code écrit directement
-    en mémoire) ; \texttt{ca65} signale deux avertissements bénins sur
-    \fichier{exemple.s}.
+    en mémoire).
   \item \textbf{Amiga} : pas de réutilisation verticale d'un canal, ni de
     sprites superhires (ECS) ou haute résolution (SPRES de l'AGA), ni de
     doublement de ligne (SSCAN2). L'éditeur ne sait pas quelle paire de

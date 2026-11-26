@@ -174,6 +174,17 @@ section~\ref{sec:mat-amiga-ham}).
     être des couleurs de base (code \code{ham.unreachable},
     section~\ref{sec:mat-amiga-ham}). Comme \code{ColorsPerSpriteLine},
     c'est une règle \emph{du sprite}, évaluée ligne par ligne ;
+  \item \code{Constraint::AppleHgrGroups} (26~novembre 2026, hors cahier,
+    ADR-043) : haute résolution de l'Apple //e
+    (\code{apple2e/sw-hgr}, section~\ref{sec:mat-a2}). Variante sans
+    paramètre : les points colorés dont le point \emph{allumé} de l'écran
+    tombe dans un même octet de 7~points appartiennent au même
+    \textbf{groupe} (violet/vert si le bit~7 de l'octet vaut~0,
+    bleu/orange s'il vaut~1) ; le noir et le blanc vont avec les deux.
+    L'octet est compté depuis le début de la ligne \emph{du sprite} (la
+    position est un multiple de 2~octets), d'où, comme pour
+    \code{HoldAndModify}, une règle du sprite évaluée ligne par ligne
+    (code \code{a2.hgr.groups}) ;
   \item \code{Constraint::ColorsPerSpriteLine \{max\}} (jalon~2, ADR-015) : au
     plus \code{max} couleurs matérielles distinctes parmi les pixels opaques de
     \emph{chaque ligne du sprite} (MSX2 mode~2 : \code{max = 1}). C'est une
@@ -205,10 +216,14 @@ section~\ref{sec:mat-amiga-ham}).
 contrainte de blocs de l'écran (\code{SpectrumAttributes} : 8×8 ;
 \code{ColorsPerBlock}, \code{BrightHalves} et \code{UniformBlockMask} :
 \code{block} ; \code{YjkGroups} : 4×1) et \code{screen\_constraint()} la
-première contrainte qui n'est ni \code{ColorsPerSpriteLine} ni
-\code{HoldAndModify} : la règle HAM porte sur le voisin de gauche de chaque
+première contrainte qui n'est ni \code{ColorsPerSpriteLine}, ni
+\code{HoldAndModify}, ni \code{AppleHgrGroups} : la règle HAM porte sur le voisin de gauche de chaque
 pixel, à l'intérieur du sprite, et ne produit ni grille de blocs ni clash
-de scène ; \code{ModeProfile::ham() -> Option<HamMode>} renvoie la
+de scène ; il en va de même des groupes de l'Apple //e, comptés en octets
+depuis le bord du sprite (\code{attribute\_block()} renvoie \code{None}
+pour ces trois variantes, si bien que \code{apple2e/sw-hgr} n'a pas de
+damier de blocs : sa grille 7×8 vient du champ \code{grid}) ;
+\code{ModeProfile::ham() -> Option<HamMode>} renvoie la
 variante HAM du mode, s'il en a une. Les autres
 contraintes du jalon~5 sont donc traitées comme des contraintes \emph{de
 l'écran} : grille et damier de l'éditeur, avertissement
@@ -268,14 +283,21 @@ l'utilisateur et hors cahier d'inception, le Sinclair QL
 \code{sinclair-ql} (famille \enquote{Sinclair}, modèle \enquote{QL
 (ZX8301)}, modes \code{sw-mode4} et \code{sw-mode8},
 section~\ref{sec:mat-ql}) est inséré après le Spectrum Next et avant
-l'Oric. Le
-tableau compte désormais \textbf{27~machines (les 22~familles du cahier,
-plus le Sinclair QL) et
-83~modes} (71 au décompte de \code{sprite-cli profiles} du 23~novembre
+l'Oric. Le même jour, toujours à la demande de l'utilisateur, l'Apple //e
+\code{apple2e} (famille \enquote{Apple}, modèles \enquote{Apple //e} et
+\enquote{Apple //e améliorée}, mode \code{sw-hgr},
+section~\ref{sec:mat-a2}) puis l'Apple IIGS \code{apple2gs} (même
+famille, modèles \enquote{Apple IIGS (ROM 01)} et \enquote{Apple IIGS (ROM
+03)}, mode \code{sw-shr320}, section~\ref{sec:mat-iigs}) sont ajoutés en
+fin de tableau, après le Falcon. Le
+tableau compte désormais \textbf{29~machines (les 22~familles du cahier,
+plus le Sinclair QL, l'Apple //e et l'Apple IIGS) et
+85~modes} (71 au décompte de \code{sprite-cli profiles} du 23~novembre
 2026, après l'ajout des six modes graphiques du DAI ; puis \code{sw-ehb} et
 \code{sw-ham6} de l'Amiga OCS/ECS le 24, \code{sw-ham8} de l'AGA et les
 cinq modes LPIXEL et ATTRIBUTE de l'Enterprise le 25, puis les deux modes
-528~points du DAI et les deux modes du QL le 26 ; 83 lignes dans
+528~points du DAI, les deux modes du QL et les deux modes Apple le 26 ;
+85 lignes dans
 \fichier{support-matrix.md}, régénérée le 26~novembre), le mode
 \code{sw-yjk} étant compté pour le MSX2+ et pour le turbo~R
 (tableau~\ref{tab:modes-j5}) ;
@@ -422,6 +444,13 @@ direct 3-3-2) sur 320, 160, 80 ou 40×256 et 40~octets par ligne ;
 \code{sw-attr} a 16~entrées \code{NickFixBias} parmi 256,
 \code{Mask}, \code{Aligned} 8 et 320×256, une grille 8×1 et les
 contraintes \code{ColorsPerBlock} 8×1 (2) et \code{UniformBlockMask} 8×1.
+Les modes des machines ajoutées hors cahier sont décrits avec leur
+machine : Sinclair QL (tableau~\ref{tab:ql-modes}), Apple IIGS
+(\code{apple2gs/sw-shr320} : 16 \code{Free} parmi 4\,096, \code{Mask},
+\code{Aligned} 2, 320×200, section~\ref{sec:mat-iigs}) et Apple //e
+(\code{apple2e/sw-hgr} : 6 \code{Fixed}, \code{Mask}, \code{Aligned} 7,
+140×192 points logiques, pixel 2:1, \code{AppleHgrGroups},
+section~\ref{sec:mat-a2}).
 
 Tous ces modes sont au niveau \code{NativeExport}. Les codes matériels des
 palettes \code{PhysicalPalette::Rgb} suivent la formule générale :
@@ -835,14 +864,21 @@ réutilise \code{ColorsPerBlock} et la contrainte générique
 \code{UniformBlockMask} du DAI. Le Sinclair QL, ajouté hors cahier le
 26~novembre 2026 (section~\ref{sec:mat-ql}), n'en ajoute pas davantage :
 palettes \code{Fixed}, masque d'un bit, \code{SizeRule::Aligned} au
-multiple du mot. La
+multiple du mot. L'Apple IIGS (section~\ref{sec:mat-iigs}) n'en ajoute
+pas non plus : sa super haute résolution 320 est un mode indexé libre
+de 16~couleurs parmi 4\,096, comme le mode~0 du CPC Plus. L'Apple //e
+(section~\ref{sec:mat-a2}), en revanche, a demandé une huitième variante
+de \code{Constraint}, \code{AppleHgrGroups} (ADR-043) : aucune contrainte existante
+ne dit qu'une couleur dépend de la \emph{parité} de la colonne et d'un bit
+partagé par 7~points de l'écran qui ne coïncident pas avec les points
+logiques de l'éditeur. La
 figure~\ref{fig:jalon5-classes} rassemble les éléments publics ajoutés et
 leurs liens avec \crate{sprite-formats} ; sa quatrième colonne regroupe
-ceux du QL.
+ceux du QL puis, en dessous, ceux de l'Apple //e et de l'Apple IIGS.
 
 \begin{figure}[p]
   \centering
-  \resizebox{!}{0.86\textheight}{\input{figures/fig-jalon5-classes.tex}}
+  \resizebox{!}{0.84\textheight}{\input{figures/fig-jalon5-classes.tex}}
   \caption[Éléments publics du jalon~5 (modèle et profils)]{Éléments publics
     ajoutés au jalon~5 dans le modèle et le moteur de profils
     (\fichier{model.rs}, \fichier{validate.rs}, \fichier{repair.rs},
@@ -850,9 +886,12 @@ ceux du QL.
     \fichier{profiles/\{vga, thomson, atari, sam, archimedes, msx2plus, amiga, cpcplus, msx2, enterprise, dai\}.rs})
     et leurs liens avec \crate{sprite-formats} (\fichier{native/msx2plus.rs},
     \fichier{native/enterprise.rs}, \fichier{native/dai.rs},
-    \fichier{native/amiga\_planar.rs}, \fichier{export.rs}) ; à droite, le
-    Sinclair QL, ajouté hors cahier (\fichier{profiles/ql.rs},
-    \fichier{native/ql.rs}, \fichier{asm.rs}).}
+    \fichier{native/amiga\_planar.rs}, \fichier{export.rs}) ; à droite, les
+    machines ajoutées hors cahier : Sinclair QL (\fichier{profiles/ql.rs},
+    \fichier{native/ql.rs}, \fichier{asm.rs}), Apple //e et Apple IIGS
+    (\fichier{profiles/apple2.rs}, \fichier{profiles/apple2gs.rs},
+    \fichier{native/apple2.rs}, \fichier{native/apple2gs.rs},
+    \fichier{asm.rs}).}
   \label{fig:jalon5-classes}
 \end{figure}
 
@@ -2492,6 +2531,280 @@ avec la note \enquote{Le second écran recouvre les variables système de
 QDOS ; le clignotement change la suite de la ligne.} Vérification dans
 sQLux : section~\ref{sec:verif-ql}.
 
+\subsection{Apple IIGS : super haute résolution 320×200 (ajout hors cahier)}
+\label{sec:mat-iigs}
+
+L'Apple IIGS est absent du cahier d'inception : il a été ajouté le
+26~novembre 2026 à la demande de l'utilisateur, qui a fourni les ROM~01
+et~03 (exigence M25 de \fichier{traceability.md}, ADR-042). Le profil
+\code{apple2gs} (\fichier{profiles/apple2gs.rs}, famille
+\enquote{Apple}, modèles \enquote{Apple IIGS (ROM 01)} et \enquote{Apple
+IIGS (ROM 03)}) ouvre un seul mode, la super haute résolution (SHR) en
+320~points, en sprites \emph{logiciels} masqués (référence
+\code{[iigs-shr]} \cite{iigs-hwref,a2-mame}) :
+
+\begin{itemize}
+  \item \textbf{image} : \hex{\$E1:2000}, 200~lignes de
+    \textbf{160~octets} (32\,000~octets, \hex{\$E1:2000}--\hex{\$E1:9CFF}),
+    dans la banque \hex{\$E1}, hors des 64~Ko de la banque~0 où s'exécute
+    le programme : la routine écrit donc par une \emph{adresse longue} de
+    24~bits (section~\ref{sec:asm-iigs}). En mode 320, \textbf{2~points
+    par octet}, quartet de poids fort = point de gauche, valeur = index
+    0--15 dans une palette (fonction \code{screen\_update\_GS} de MAME) ;
+  \item \textbf{SCB} (\emph{scan-line control byte}) : un octet par
+    ligne en \hex{\$E1:9D00} + ligne ; bit~7 = mode 640, bit~6 =
+    interruption de fin de ligne, bit~5 = remplissage (\emph{fill mode}),
+    bits 3--0 = numéro de palette ; le profil les met \textbf{tous à~0} :
+    palette~0 et mode 320 sur tout l'écran ;
+  \item \textbf{palettes} : 16 palettes de 16~mots en \hex{\$E1:9E00}
+    (32~octets par palette) ; une couleur est un mot \hex{\$0RGB} en
+    \textbf{petit-boutiste} (octet bas $G \times 16 + B$, octet haut
+    $R$), soit 4\,096~couleurs ; MAME affiche chaque composante de 4~bits
+    multipliée par~17 (\hex{\$F70} → (255, 119, 0)) ;
+  \item \textbf{NEWVIDEO} (\hex{\$C029}) : \hex{\$C1} active la SHR
+    (bit~7) et la mémoire linéaire (bit~6). Il doit être écrit
+    \textbf{avant} l'image et les palettes : MAME (\code{auxram0000\_w})
+    range les écritures en \hex{\$E1:2000}--\hex{\$E1:9FFF} autrement selon
+    l'état de NEWVIDEO \emph{au moment de l'écriture}, et une palette
+    écrite avant n'est pas relue correctement. C'est d'ailleurs l'ordre
+    normal d'initialisation (ADR-042 ; constat de la vérification,
+    section~\ref{sec:verif-iigs}).
+\end{itemize}
+
+\begin{table}[htbp]
+  \centering
+  \footnotesize
+  \caption[Mode de l'Apple IIGS]{Mode de l'Apple IIGS
+    (\code{profiles::apple2gs::MODES}, un seul élément).}
+  \label{tab:iigs-modes}
+  \begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    Champ & Valeur \\
+    \midrule
+    \code{id}, \code{name} & \code{sw-shr320}, \enquote{Logiciel, super haute résolution 320×200 (16 couleurs parmi 4096)} \\
+    \code{kind}, \code{screen}, \code{pixel\_aspect} & \code{Software}, 320×200, \code{SQUARE} (ratio approché, dit dans les notes) \\
+    \code{color} & \code{Indexed \{ physical: Rgb \{4, 4, 4\}, max\_entries: 16, rule: Free \}} ; code = \code{r <{}< 8 | g <{}< 4 | b}, valeur du mot \hex{\$0RGB} \\
+    \code{transparency}, \code{size\_rule} & \code{Mask} ; \code{Aligned \{ width\_multiple: 2, max: 320×200 \}} \\
+    \code{default\_size}, \code{grid} & 16×16 ; 2×8 \\
+    \code{constraints}, \code{limits} & \code{\&[]} ; \code{None} \\
+    \code{default\_palette} & palette standard du mode 320 de QuickDraw~II : \hex{000 777 841 72C 00F 080 F70 D00 FA9 FF0 0E0 4DF DAF 78F CCC FFF} (noir, gris foncé, brun, violet, bleu, vert foncé, orange, rouge, beige, jaune, vert, bleu clair, lilas, pervenche, gris clair, blanc) \\
+    \code{support}, \code{references} & \code{NativeExport} ; \code{["iigs-shr"]} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Fonction publique.} \code{pixels\_per\_byte(mode\_id: \&str) ->
+Option<u32>} renvoie \code{Some(2)} pour \code{sw-shr320} et \code{None}
+sinon : c'est le seul test d'appartenance au IIGS de l'exporteur
+\code{gs-shr} (section~\ref{sec:exp-iigs}). Le test \code{shr320\_mode}
+vérifie l'écran 320×200, les 16~entrées de la palette par défaut et
+l'invariant $320 / \mathit{points\_par\_octet} = 160$~octets par ligne.
+
+\paragraph{Décisions (ADR-042).} Une \textbf{seule palette} pour l'écran
+(SCB à~0) : 16~couleurs parmi 4\,096, exactement comme les autres modes
+indexés libres, sans rien changer au modèle. Les palettes par ligne
+(jusqu'à 16~palettes choisies par les SCB, \enquote{3200~couleurs}) et le
+mode remplissage (la couleur~0 répète le point précédent) rendraient la
+couleur d'un point dépendante de sa ligne, voire de son voisin : ils
+restent prévus. Le \textbf{mode 640} n'est pas exposé : MAME attribue au
+point~0 d'un octet les couleurs 0--3 de la palette, au point~1 les
+couleurs 4--7, au point~2 les couleurs 8--11 et au point~3 les couleurs
+12--15, alors que la documentation d'Apple attribue 8--11 au point~0 ;
+le désaccord n'est pas tranché (\fichier{verification.md}, ligne
+\enquote{Mode 640}). Position à l'\textbf{octet} près (2~points), d'où
+\code{Aligned} 2 et une grille de 2~points de large ; transparence par
+masque, aucun index sacrifié.
+
+\paragraph{Modes prévus.} \code{planned::APPLE2GS} garde deux entrées :
+\enquote{Super haute résolution 640×200} (\enquote{640×200, 4 couleurs
+par point selon sa colonne (sous-palettes de 4).}, note \enquote{MAME et
+la documentation d'Apple ne répartissent pas les sous-palettes de la même
+façon : à vérifier.}) et \enquote{Palettes par ligne, mode remplissage}
+(\enquote{16 palettes choisies par les SCB (3200 couleurs), couleur 0
+répétée (fill mode).}). Vérification dans MAME :
+section~\ref{sec:verif-iigs}.
+
+\subsection{Apple //e : haute résolution en points logiques (ajout hors cahier)}
+\label{sec:mat-a2}
+
+L'Apple //e a été ajouté le même jour, à la demande de l'utilisateur
+(exigence M26, ADR-043). Le profil \code{apple2e}
+(\fichier{profiles/apple2.rs}, famille \enquote{Apple}, modèles
+\enquote{Apple //e} et \enquote{Apple //e améliorée}) ouvre la haute
+résolution (HGR) en sprites \emph{logiciels} masqués (référence
+\code{[apple2-hgr]} \cite{a2e-techref,a2e-sather,a2-mame}). C'est la
+machine la plus éloignée du modèle de l'éditeur : la couleur n'y est pas
+stockée, elle naît du signal NTSC.
+
+\begin{itemize}
+  \item \textbf{mémoire} : page~1 en \hex{\$2000}--\hex{\$3FFF},
+    192~lignes de \textbf{40~octets} dans un ordre \textbf{entrelacé} :
+    adresse de la ligne $y$ = $\hex{\$2000} + (y \bmod 8) \times
+    \hex{\$400} + (\lfloor y / 8 \rfloor \bmod 8) \times \hex{\$80} +
+    \lfloor y / 64 \rfloor \times 40$ (\code{hgr\_line\_address}) ; ainsi
+    la ligne~1 est en \hex{\$2400}, la ligne~8 en \hex{\$2080}, la
+    ligne~64 en \hex{\$2028} et la ligne~191 en \hex{\$3FD0} (test
+    \code{hgr\_geometry}) ;
+  \item \textbf{octet} : \textbf{7~points} de l'écran, bit~0 = point de
+    gauche ; le \textbf{bit~7} ne s'affiche pas : il retarde les 7~points
+    de l'octet d'un demi-point, ce qui change leur couleur (dans MAME,
+    \code{hgr\_update} : mot doublé décalé d'un bit, le bit sortant de
+    l'octet précédent comblant l'entrée) ;
+  \item \textbf{couleurs} : sur un moniteur couleur, un point allumé
+    isolé en colonne \emph{paire} (colonne absolue de l'écran, 0--279) est
+    \textbf{violet} si le bit~7 vaut~0, \textbf{bleu} s'il vaut~1 ; en
+    colonne \emph{impaire}, \textbf{vert} ou \textbf{orange} ; deux points
+    allumés voisins donnent du \textbf{blanc}, deux points éteints du
+    \textbf{noir} ;
+  \item \textbf{commutateurs} : \hex{\$C050} graphique, \hex{\$C052}
+    plein écran, \hex{\$C054} page~1, \hex{\$C057} haute résolution ; sur
+    le //e, \hex{\$C000} coupe 80STORE, \hex{\$C00C} les 80~colonnes et
+    \hex{\$C05F} (AN3) la double haute résolution (programme d'exemple,
+    section~\ref{sec:asm-a2}).
+\end{itemize}
+
+\paragraph{Modèle de l'éditeur (ADR-043).} L'image est décrite en
+\textbf{140~points logiques} de 2~points de l'écran : le point logique
+$x$ couvre les colonnes $2x$ (paire) et $2x + 1$ (impaire) ; noir =
+\texttt{00}, blanc = \texttt{11}, violet ou bleu = point pair seul, vert
+ou orange = point impair seul. C'est le modèle couramment employé pour
+dessiner en couleur sur Apple~II, et il se traduit \emph{exactement} en
+octets. Deux fonctions publiques le portent :
+\code{hgr\_group(code: u32) -> Option<(bool, bool)>} renvoie \code{None}
+pour le noir et le blanc (compatibles avec les deux groupes), sinon
+(bit~7, point impair) : violet (\code{false}, \code{false}), vert
+(\code{false}, \code{true}), bleu (\code{true}, \code{false}), orange
+(\code{true}, \code{true}) ; \code{hgr\_byte\_of(x: u32, odd: bool) ->
+u32} donne l'octet, relatif au début de la ligne du sprite, qui porte le
+point allumé d'une couleur au point logique~$x$, soit $\lfloor (2x +
+\mathit{odd}) / 7 \rfloor$. Le point logique~3 a ainsi son point pair
+(colonne~6) dans l'octet~0 et son point impair (colonne~7) dans
+l'octet~1 (test \code{hgr\_geometry}).
+
+\paragraph{Pourquoi 7~points logiques.} 2~octets = 14~points de l'écran
+= 7~points logiques. Un décalage d'un seul octet (7~points de l'écran,
+nombre impair) changerait la parité de toutes les colonnes et
+\emph{échangerait} violet et vert, bleu et orange. La largeur et la
+position d'un sprite sont donc des multiples de 7~points logiques
+(2~octets) : \code{SizeRule::Aligned \{ width\_multiple: 7, max: 140×192
+\}}, taille par défaut 14×16, grille 7×8, et colonne d'octet
+\emph{paire} dans la routine.
+
+\begin{table}[htbp]
+  \centering
+  \footnotesize
+  \caption[Mode et palette de l'Apple //e]{Mode de l'Apple //e
+    (\code{profiles::apple2::MODES}) et palette \code{PALETTE} (valeurs
+    RVB de la palette \code{apple2\_palette} de MAME).}
+  \label{tab:a2-modes}
+  \begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    Champ & Valeur \\
+    \midrule
+    \code{id}, \code{name} & \code{sw-hgr}, \enquote{Logiciel, haute résolution (140×192 points logiques, 6 couleurs)} \\
+    \code{kind}, \code{screen}, \code{pixel\_aspect} & \code{Software}, 140×192 (points logiques), \code{WIDE} (2:1, approché) \\
+    \code{color} & \code{Indexed \{ physical: Fixed(PALETTE), max\_entries: 6, rule: Fixed(\&HGR\_CODES) \}}, \code{HGR\_CODES} = \code{[0, 1, 2, 3, 4, 5]} (constante privée, aussi \code{default\_palette} : index = code) \\
+    \code{transparency}, \code{size\_rule} & \code{Mask} ; \code{Aligned \{ width\_multiple: 7, max: 140×192 \}} \\
+    \code{default\_size}, \code{grid} & 14×16 ; 7×8 \\
+    \code{constraints}, \code{limits} & \code{\&[Constraint::AppleHgrGroups]} ; \code{None} \\
+    \code{support}, \code{references} & \code{NativeExport} ; \code{["apple2-hgr"]} \\
+    \midrule
+    \code{PALETTE} (code, nom, RVB) & 0 noir \hex{000000} ; 1 violet \hex{E628FF} (\enquote{Purple}) ; 2 vert \hex{19D700} (\enquote{Light Green}) ; 3 bleu \hex{1990FF} (\enquote{Medium Blue}) ; 4 orange \hex{E66F00} ; 5 blanc \hex{FFFFFF} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{La contrainte \code{AppleHgrGroups}.} Le bit~7 est commun aux
+7~points d'un octet : les points colorés dont le point allumé tombe dans
+le même octet doivent appartenir au même groupe. La fonction privée
+\code{hgr\_row\_issues} de \fichier{validate.rs}, appelée par
+\code{block\_issues} pour chaque ligne (blocs d'une ligne de la largeur de
+la frame), parcourt les points opaques, ignore le noir et le blanc, et
+note pour chaque couleur le groupe dans l'octet
+\code{hgr\_byte\_of(x, odd)} ($\lceil 2w / 7 \rceil$ octets pour une
+largeur~$w$). Chaque octet qui a vu les deux groupes produit un
+\code{BlockIssue} de code \code{a2.hgr.groups}, de problème
+\code{BlockProblem::HgrGroups \{ byte \}} (variante nouvelle, champ
+\code{byte: u32} = octet de la ligne du sprite, 0 = premier) et de
+rectangle couvrant les points logiques qui touchent l'octet : de
+$\lfloor 7b / 2 \rfloor$ à $\min(\lfloor (7b + 6) / 2 \rfloor, w - 1)$
+sur la ligne, soit les points 0 à~3 pour l'octet~0 et 3 à~6 pour
+l'octet~1 (le point~3 est à cheval). Le message nomme la ligne, l'octet et
+les points : \enquote{\texttt{ligne $y$, octet $b$ de la ligne (points
+$x_0$ à $x_1$) : violet ou vert et bleu ou orange dans le même octet ; le
+bit 7 de l'octet choisit un seul groupe (violet/vert ou bleu/orange)}} ;
+suggestion : \enquote{\texttt{n'utiliser qu'un groupe dans ces points, ou
+du noir et du blanc ; réparation assistée : le groupe le plus représenté
+est gardé (violet/vert en cas d'égalité), les autres points prennent la
+couleur la plus proche parmi noir, blanc et ce groupe}}.
+L'interface (\code{mode\_info} de \fichier{dialogs.rs}) affiche la
+contrainte comme \enquote{un groupe de couleurs (violet/vert ou
+bleu/orange) par octet de 7 points}, la matrice de support
+(\fichier{matrix.rs}) comme \enquote{un groupe de couleurs (violet/vert
+ou bleu/orange) par octet}.
+
+Le test \code{apple\_hgr\_groups\_positive\_and\_negative}
+(\fichier{validate.rs}) peint une ligne de 14~points : violet, vert,
+blanc, orange, bleu aux points 0 à~4 est conforme (l'orange du point~3
+allume la colonne~7, dans l'octet~1 avec le bleu) ; un bleu au point~3
+allume la colonne~6, dans l'octet~0 avec le violet et le vert, et produit
+\code{a2.hgr.groups} de région \code{Rect::new(0, 0, 4, 1)} ; après
+\code{repair\_frame}, plus aucune erreur et le point~3 est noir, violet,
+vert ou blanc.
+
+\paragraph{Scènes.} La contrainte étant évaluée sprite par sprite, la
+validation de scène ne vérifie ni l'alignement des placements sur
+7~points logiques ni les groupes de l'image composée (ADR-043 ;
+section~\ref{sec:limitations}).
+
+\paragraph{Bit~7 des octets noirs et blancs.} Un octet du sprite qui ne
+porte que du noir ou du blanc n'impose pas de groupe : l'encodeur
+\emph{conserve} alors le bit~7 de l'écran (bit~7 du masque à~1), pour ne
+pas changer la couleur du décor voisin (section~\ref{sec:exp-a2}). En
+revanche, un octet qui porte une couleur impose son bit~7 aux 7~points
+de l'écran qu'il couvre, y compris à ceux que le masque laisse
+transparents : c'est le matériel, et la vérification utilise un fond dont
+le bit~7 est levé (\hex{\$AA}/\hex{\$D5}) pour l'exercer.
+
+\paragraph{Limite acceptée : les franges.} La couleur d'un point dépend
+de ses voisins dans le signal NTSC : un moniteur couleur montre des
+\textbf{franges} aux transitions. L'éditeur montre les couleurs
+\emph{idéales} du modèle. La vérification mesure l'écart sur le pire cas
+(une couleur différente à chaque point) : 179 des 576~points opaques
+s'affichent dans MAME dans la couleur montrée par l'éditeur ; à
+l'intérieur d'un aplat, la couleur est exactement celle de l'éditeur
+(test \code{profiles::apple2::tests::ntsc\_rendering\_of\_solid\_runs},
+section~\ref{sec:verif-a2}).
+
+\paragraph{Aperçu NTSC (26 novembre 2026).} L'algorithme de MAME vit dans
+\code{sprite\_hardware::profiles::apple2} : \code{ntsc\_render\_row(bytes)}
+(doublement des 7 bits, décalage du bit~7, fenêtre de 7 bits,
+\code{NTSC\_LUT} = \code{artifact\_color\_lut[0]}, rotation de 4 bits ;
+$14 n$ colonnes pour $n$ octets, index de \code{NTSC\_PALETTE}) et
+\code{hgr\_row\_bytes(colours)} (octets d'une ligne de points logiques,
+transparent = noir, bit~7 d'après le groupe). La cible \code{apple2} de
+\crate{sprite-verify} et le rendu de la vue partagent ce code. Dans
+\crate{sprite-render}, \code{ViewOptions::ntsc} active, pour un mode à
+contrainte \code{AppleHgrGroups}, la fonction privée
+\code{apple\_hgr\_ntsc} : l'image composée (fond, table lumineuse, frame)
+est élargie à 4 colonnes par point logique, et les colonnes des points
+opaques prennent la couleur NTSC de leur ligne (les points transparents
+gardent le fond ; ils comptent comme noirs dans le signal, comme un sprite
+sur fond noir). L'application expose la case \enquote{Aperçu NTSC (franges
+du moniteur couleur)} (\code{ViewState::ntsc\_preview}) dans le panneau
+Affichage, pour ces seuls modes ; la texture du canevas étant étirée sur sa
+surface, l'interaction (coordonnées des points logiques) ne change pas.
+L'aperçu n'affecte ni le projet ni les exports (test
+\code{sprite-render} \code{tests::ntsc\_preview\_for\_apple\_hgr}).
+
+\paragraph{Modes prévus.} \code{planned::APPLE2} garde deux entrées :
+\enquote{Basse résolution et double basse résolution} (\enquote{40×48 ou
+80×48, 16 couleurs, blocs de 2 lignes de texte.}) et \enquote{Double
+haute résolution} (\enquote{140×192 en 16 couleurs (mémoire auxiliaire,
+carte 80 colonnes étendue).}, note \enquote{Couleurs NTSC dépendant des
+voisins, comme la haute résolution.}). Vérification dans MAME :
+section~\ref{sec:verif-a2}.
+
 \section{Résolution des couleurs : \code{ColorContext}}
 \label{sec:colorcontext}
 
@@ -2614,6 +2927,7 @@ couvertes par aucune erreur de \code{before}. C'est la règle du mode strict
   \code{yjk.group.colors} & erreur & couleurs d'un groupe YJK opaque sans chrominance commune (\code{yjk::solve} renvoie \code{None} ; jalon~5) \\
   \code{block.mask} & erreur & bloc partiellement transparent (\code{UniformBlockMask}, \code{BlockProblem::PartialMask} ; champs 8×1 du DAI en 16~couleurs, cellules 8×1 de l'Enterprise en ATTRIBUTE ; jalon~5) \\
   \code{ham.unreachable} & erreur & pixels d'une ligne inaccessibles en Hold-And-Modify : ni couleur de base, ni une seule composante changée par rapport au pixel de gauche, ou \enquote{modifier} en début de segment ; en HAM8, aussi une composante dont les 2~bits faibles diffèrent (\code{BlockProblem::HamUnreachable}, Amiga HAM6 et HAM8 ; un diagnostic par ligne ; jalon~5) \\
+  \code{a2.hgr.groups} & erreur & Apple //e, haute résolution (\code{AppleHgrGroups}, \code{BlockProblem::HgrGroups \{byte\}}) : violet ou vert et bleu ou orange dont les points allumés tombent dans le même octet de 7~points de l'écran ; un diagnostic par octet fautif, région = points logiques qui touchent l'octet (hors cahier, 26~novembre 2026) \\
   \midrule
   \multicolumn{3}{@{}l}{\emph{Codes de scène} (\fichier{scene.rs}, \code{location.scene} renseigné)} \\
   \code{scene.missing-sprite} & erreur & aucun sprite ne porte l'identifiant du placement \\
@@ -2666,7 +2980,12 @@ règle de comptage :
     \code{ham::encode\_row} avec les registres de \code{ColorContext::base}
     (au plus \code{ham.base\_entries()}) et regroupe les pixels refusés en
     un seul \code{ham.unreachable} (\code{BlockProblem::HamUnreachable
-    \{pixels\}}, section~\ref{sec:mat-amiga-ham}).
+    \{pixels\}}, section~\ref{sec:mat-amiga-ham}) ;
+  \item \code{AppleHgrGroups} (hors cahier, ADR-043) prend les mêmes
+    blocs d'une ligne et délègue à \code{hgr\_row\_issues}, qui compte les
+    \emph{groupes} de couleurs par octet de 7~points de l'écran et produit
+    un \code{a2.hgr.groups} (\code{BlockProblem::HgrGroups \{byte\}}) par
+    octet qui mêle violet/vert et bleu/orange (section~\ref{sec:mat-a2}).
 \end{itemize}
 
 Comme pour les autres contraintes, une largeur de sprite non multiple du bloc
@@ -2946,7 +3265,27 @@ silencieusement. Réparations disponibles :
     proche ; action \enquote{\texttt{n ligne(s) approximée(s) en HAM6
     (m pixel(s) recolorés vers la couleur accessible la plus proche)}}.
     \code{choose\_kept} ne retire aucune couleur pour cette contrainte
-    (\code{usize::MAX}), comme pour \code{UniformBlockMask}.
+    (\code{usize::MAX}), comme pour \code{UniformBlockMask} ;
+  \item \code{AppleHgrGroups} (Apple //e, hors cahier, ADR-043) →
+    \code{repair\_hgr} : pour chaque octet signalé
+    (\code{BlockProblem::HgrGroups \{byte\}}), les points colorés de la
+    ligne dont le point allumé tombe dans cet octet sont comptés par
+    groupe ; le groupe bleu/orange est gardé s'il a \emph{strictement}
+    plus de la moitié de ces points, sinon le groupe violet/vert (à
+    égalité, violet/vert) ; chaque point de l'autre groupe prend, parmi
+    le noir, le blanc et les deux couleurs du groupe gardé, la plus proche
+    en distance RVB (\code{Rgba8::distance2}, valeurs de
+    \code{apple2::PALETTE}) ; action \enquote{\texttt{n octet(s) ramenés
+    à un seul groupe de couleurs (m point(s) recolorés)}}. Dans le test
+    \code{apple\_hgr\_groups\_positive\_and\_negative}, le bleu du point~3
+    devient violet. \code{choose\_kept} ne retire rien pour cette
+    contrainte (\code{usize::MAX}). Un point logique à cheval sur deux
+    octets ($x \equiv 3 \pmod 7$) qui devient vert ou orange déplace son
+    point allumé dans l'octet \emph{suivant} : \code{repair\_hgr} répète
+    donc la passe (\code{repair\_hgr\_once}) tant que
+    \code{block\_issues} trouve un conflit, au plus une fois par octet (un
+    conflit ne se propage que vers la droite) ; test
+    \code{repair::tests::hgr\_repair\_reaches\_compliance}.
 \end{itemize}
 
 Le commentaire de module \code{//!} de \fichier{repair.rs} énumère
@@ -3056,6 +3395,13 @@ Points à connaître :
     \code{repair\_blocks} ; les pixels qu'elle recolore s'ajoutent à la
     perte \enquote{\texttt{N pixel(s) ont changé de couleur (couleur cible
     la plus proche)}} ;
+  \item vers l'Apple //e (\code{apple2e/sw-hgr}, palette fixe de
+    6~couleurs), la largeur est arrondie au multiple de 7~points logiques
+    supérieur et les octets qui mêlent les deux groupes de couleurs ne
+    sont ramenés à un seul groupe (\code{repair\_hgr}, par
+    \code{repair\_frame}) que si \code{repair\_blocks} est vrai ; sinon le
+    projet converti garde des \code{a2.hgr.groups}, que le validateur
+    signale ;
   \item la réparation des blocs n'est appliquée que si
     \code{ConversionOptions::repair\_blocks} est vrai et que le mode cible a des
     contraintes ;
@@ -3083,7 +3429,8 @@ jamais appliqués silencieusement}. Les clés entre crochets (\code{[zx-ula]},
 \code{[atari-falcon]}, \code{[archimedes-vidc]}, \code{[msx2plus-yjk]},
 \code{[msx-turbo-r]}, \code{[amiga-planar]}, \code{[v9938-bitmap]},
 \code{[enterprise-nick]}, \code{[dai-pgg]}, \code{[amiga-ham-ehb]}\dots{} et,
-hors cahier, \code{[ql-screen]}) sont
+hors cahier, \code{[ql-screen]}, \code{[iigs-shr]} et
+\code{[apple2-hgr]}) sont
 celles du champ \code{references} des profils (exception : la machine
 \code{msx-turbo-r} réutilise les modes du MSX2+, dont le champ cite
 \code{msx2plus-yjk} ; la clé \code{[msx-turbo-r]} n'existe que dans
@@ -3092,7 +3439,8 @@ vérification : 22 novembre 2026 (23 novembre pour le turbo~R, les modes
 logiciels du CPC Plus, les modes bitmap du MSX2, l'Enterprise et le DAI ;
 24 novembre pour EHB, HAM6 et la routine au blitter de l'Amiga ;
 25 novembre pour le HAM8 et les modes LPIXEL et ATTRIBUTE de
-l'Enterprise ; 26 novembre pour le Sinclair QL) ; méthode :
+l'Enterprise ; 26 novembre pour le Sinclair QL, l'Apple //e et
+l'Apple IIGS) ; méthode :
 recherche documentaire puis tests de
 conformité. La section \enquote{Vérifications en émulateur (jalons 2 à 4)} du
 même fichier, qui couvre aussi le jalon~5 malgré son titre, consigne les
@@ -3152,8 +3500,10 @@ Falcon), CSpect, dcmoto, Oricutron et, au jalon~5, DOSBox, MAME et sQLux ;
     \code{enterprise-nick} & Nick Chip Programmers Guide \cite{ep-nick-guide} (LPT, octet de mode, pixels, couleurs, FIXBIAS), documentation de Dave \cite{ep-dave} (pagination, interruptions), spécification d'EXOS~2.1 \cite{ep-exos} (application de type~5), code de MAME~0.264 \cite{ep-mame-nick} (\fichier{nick.cpp} : \code{do\_lpixel}, \code{do\_attr}, rechargement de LD1 ; \fichier{ep64.cpp}, \fichier{dave.cpp}), traduction de la documentation de Nick \cite{ep-nick-translation} (moins fiable) ; désaccords consignés ; vérifié dans MAME~0.264 (\code{ep128}) par comparaison exacte des couleurs \\
     \code{v9938-bitmap} & V9938 Technical Data Book \cite{grauw-v9938} (registres de mode, accès à la VRAM par R\#14 et le port \hex{\&99}, palette), MSX2 Technical Handbook \cite{msx2-th} (chapitre~4) ; vérifié dans openMSX~19.1 \cite{openmsx} (C-BIOS MSX2, capture brute double) ; niveaux affichés par openMSX non linéaires, confiance moyenne pour l'aperçu seulement \\
     \midrule
-    \multicolumn{2}{@{}l}{\emph{Hors cahier (ajout de l'utilisateur, 26~novembre 2026)}} \\
+    \multicolumn{2}{@{}l}{\emph{Hors cahier (ajouts de l'utilisateur, 26~novembre 2026)}} \\
     \code{ql-screen} & QL Technical Guide \cite{ql-techguide} (écran, \code{MC\_STAT}), code de sQLux \cite{ql-sqlux} (\fichier{src/SDL2screen.c} : \code{emulatorUpdatePixelBufferQL}, \code{QLcolors} ; \fichier{QL\_hardware.c} : \code{SetDisplay}) ; vérifié dans sQLux (ROM Minerva~1.98) par comparaison exacte des couleurs \\
+    \code{iigs-shr} & Apple IIGS Hardware Reference \cite{iigs-hwref} (image, SCB, palettes, NEWVIDEO), code de MAME~0.264 \cite{a2-mame} (\fichier{apple2video.cpp} : \code{screen\_update\_GS} ; \fichier{apple2gs.cpp} : \code{auxram0000\_w}) ; vérifié dans MAME (\code{apple2gs}, ROM~03, et \code{apple2gsr1}, ROM~01) par comparaison exacte ; mode 640 en désaccord MAME/Apple, non exposé \\
+    \code{apple2-hgr} & Apple IIe Technical Reference Manual \cite{a2e-techref}, \emph{Understanding the Apple IIe} \cite{a2e-sather}, code de MAME~0.264 \cite{a2-mame} (\fichier{apple2video.cpp} : \code{hgr\_update}, \code{artifact\_color\_lut}, \code{apple2\_palette}) ; vérifié dans MAME (\code{apple2e}) par comparaison exacte au rendu de l'algorithme de MAME ; modèle en points logiques : choix de l'éditeur (ADR-043) \\
   \bottomrule
 \end{longtable}
 }
@@ -3163,8 +3513,12 @@ vide depuis le 23~novembre 2026 (Oric et Amiga AGA en ont été retirés au
 jalon~4, les autres au jalon~5, le MSX turbo~R avec les modes du MSX2+ et
 un statut d'export propre, ADR-031, puis l'Enterprise avec son mode PIXEL,
 ADR-034, et enfin le DAI avec ses modes graphiques, ADR-035, complétés
-par le 528~points, ADR-040). Les modes prévus du Sinclair QL, ajouté
-hors cahier (\code{planned::QL} : second écran et clignotement), les modes
+par le 528~points, ADR-040). Les modes prévus des machines ajoutées hors
+cahier --- Sinclair QL (\code{planned::QL} : second écran et
+clignotement), Apple //e (\code{planned::APPLE2} : basse et double basse
+résolution, double haute résolution) et Apple IIGS
+(\code{planned::APPLE2GS} : 640×200, palettes par ligne et mode
+remplissage) ---, les modes
 prévus du DAI (\code{planned::DAI} : modes caractères,
 changement de registre par ligne), ceux de
 l'Enterprise (\code{planned::ENTERPRISE} : entrelacé 640×512,
