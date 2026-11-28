@@ -4981,6 +4981,11 @@ const MSX_BASIC_OPTIONS: &[ExportOption] = &[
         description: "frames exportées de chaque sprite, « a-b » (numéros à partir de 0)",
         default: "toutes",
     },
+    ExportOption {
+        name: "fonds",
+        description: "tampons de fond (0 à 16) : sauvegarde de ce que recouvre un affichage, pour l'effacer",
+        default: "1",
+    },
 ];
 
 /// MSX2 et suivants, BASIC famille A : modes bitmap, routine en `DATA`,
@@ -5005,10 +5010,11 @@ impl Exporter for MsxBasic {
          à 8 (MSX2), 10 et 12 (MSX2+, turbo R) ; palette par COLOR= quand le mode en a une. Le programme \
          abaisse HIMEM (CLEAR), charge depuis des DATA à somme de contrôle un bloc Z80 (préambule, \
          msx2_bmp_draw, table des sprites, frames masquées au format de msx2-bitmap, msx2plus-yae ou \
-         msx2plus-yjk) et le reloge lui-même ; DEFUSR=B, puis POKE B+3 (sprite), B+4/B+5 (x en pixels), \
-         B+6 (y), B+7 (frame) et U=USR(0). x arrondi à l'octet (au groupe de 4 pixels en SCREEN 10 et 12) ; \
+         msx2plus-yjk) et le reloge lui-même ; DEFUSR=B, puis POKE B+6 (sprite), B+7/B+8 (x en pixels), \
+         B+9 (y), B+10 (frame), B+11 (tampon de fond, 255 : aucun) et U=USR(0) ; DEFUSR1=B+3 : \
+         U=USR1(0) restaure le fond sauvé (option fonds). x arrondi à l'octet (au groupe de 4 pixels en SCREEN 10 et 12) ; \
          un sprite qui sortirait de l'écran n'est pas dessiné. Exemple : premier sprite au centre, effacé \
-         par LINE …,BF. Vérifié dans msxec (ROM MSX BASIC 1985 et 1988, Disk BASIC 1.0) et openMSX \
+         par la restauration du fond (LINE …,BF sans tampon). Vérifié dans msxec (ROM MSX BASIC 1985 et 1988, Disk BASIC 1.0) et openMSX \
          (turbo R) : sprite-verify msx-basic-bitmap."
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
@@ -5117,6 +5123,7 @@ impl Exporter for MsxBasic {
             data: crate::basic::data_choice(ctx.options)?,
             mode,
             palette,
+            slots: crate::basic::slots(ctx.options)?,
             example: if ctx.options.flag("exemple", true)? {
                 Some(Example {
                     width: first.size.width,
@@ -5143,7 +5150,7 @@ impl Exporter for MsxBasic {
         manifest.insert(
             0,
             format!(
-                "{}.bas : MSX-BASIC, SCREEN {} ; bloc de {} octets ({} mots relogés au chargement) placé sous HIMEM, tampon de 256 octets dessous ; DEFUSR=B puis POKE B+3,sprite:POKE B+4,x MOD 256:POKE B+5,x\\256:POKE B+6,y:POKE B+7,frame:U=USR(0) ; DATA en {} ({} caractères, {} en {}).",
+                "{}.bas : MSX-BASIC, SCREEN {} ; bloc de {} octets ({} mots relogés au chargement) placé sous HIMEM, tampon de 256 octets dessous ; DEFUSR=B puis POKE B+6,sprite:POKE B+7,x MOD 256:POKE B+8,x\\256:POKE B+9,y:POKE B+10,frame:U=USR(0) ; fond : POKE B+11,tampon avant U=USR(0), U=USR1(0) le restaure ; DATA en {} ({} caractères, {} en {}).",
                 ctx.base,
                 mode.screen,
                 g.blob_len,

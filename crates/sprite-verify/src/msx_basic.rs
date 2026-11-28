@@ -325,6 +325,10 @@ pub mod bitmap {
     const FILL: u8 = 0x5A;
     /// Positions (ligne, colonne d'octet multiple de 4) des frames 0 et 1.
     const POSITIONS: [(u32, u32); 2] = [(20, 8), (101, 36)];
+    /// Zone du test des tampons de fond (ligne, colonne d'octet) et écart
+    /// vertical entre ses deux affichages conservés.
+    const BG: (u32, u32) = (140, 8);
+    const BG_SPAN: u32 = 20;
 
     /// Projet de test du mode, avec une frame 1 (groupes de 4 pixels
     /// effacés en plus).
@@ -401,6 +405,13 @@ pub mod bitmap {
         rects.push((48, 50 + size.height + 1, bpl - wb - 4, bpl - 1));
         rects.push((48, 50 + size.height + 1, 0, 7));
         rects.push((208, 211, 0, wb + 3));
+        // Zone du test des tampons de fond.
+        rects.push((
+            BG.0 - 2,
+            BG.0 + BG_SPAN + size.height + 1,
+            BG.1 - 4,
+            BG.1 + wb + 3,
+        ));
         let mut line = last + 10;
         let mut extra = Vec::new();
         for &(r0, r1, k0, k1) in &rects {
@@ -409,13 +420,16 @@ pub mod bitmap {
             ));
             line += 10;
         }
-        let show = |x: u32, y: u32, f: u32| {
+        // fond : 255 = sans sauvegarde, 0 = tampon 0.
+        let call = |x: u32, y: u32, f: u32, fond: u32| {
             format!(
-                "POKE B+3,0:POKE B+4,{}:POKE B+5,{}:POKE B+6,{y}:POKE B+7,{f}:U=USR(0)",
+                "POKE B+6,0:POKE B+7,{}:POKE B+8,{}:POKE B+9,{y}:POKE B+10,{f}:POKE B+11,{fond}:U=USR(0)",
                 x % 256,
                 x / 256
             )
         };
+        let show = |x: u32, y: u32, f: u32| call(x, y, f, 255);
+        let restore = "POKE B+11,0:U=USR1(0)".to_owned();
         for (f, &(y, c)) in POSITIONS.iter().enumerate() {
             extra.push(format!("{line} {}", show(c * ppb, y, f as u32)));
             line += 10;
@@ -428,6 +442,19 @@ pub mod bitmap {
             show(0, 210, 0)
         ));
         line += 10;
+        // Fond : frame 0 en BG, frame 1 sauvée par-dessus (4 lignes plus
+        // bas) puis restaurée deux fois, frame 1 sauvée BG_SPAN plus bas.
+        let (by, bx) = (BG.0, BG.1 * ppb);
+        for cmd in [
+            show(bx, by, 0),
+            call(bx, by + 4, 1, 0),
+            restore.clone(),
+            restore.clone(),
+            call(bx, by + BG_SPAN, 1, 0),
+        ] {
+            extra.push(format!("{line} {cmd}"));
+            line += 10;
+        }
         extra.push(format!("{line} GOTO {line}"));
         let program = format!("{text}{}\n", extra.join("\n"));
         std::fs::write(dir.join(format!("verif-{tag}.bas")), &program)
@@ -469,7 +496,13 @@ pub mod bitmap {
                 }
             }
         }
-        for (f, &(y0, c0)) in POSITIONS.iter().enumerate() {
+        let placed = [
+            (POSITIONS[0].0, POSITIONS[0].1, 0usize),
+            (POSITIONS[1].0, POSITIONS[1].1, 1),
+            (BG.0, BG.1, 0),
+            (BG.0 + BG_SPAN, BG.1, 1),
+        ];
+        for &(y0, c0, f) in &placed {
             let data = &frames[f];
             let mut i = 0;
             for row in 0..size.height {
