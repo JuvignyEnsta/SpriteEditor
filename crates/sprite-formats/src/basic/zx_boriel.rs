@@ -2,10 +2,13 @@
 //! `zxbc`), avec la routine d'affichage en assembleur intégré.
 //!
 //! Le source produit déclare `SUB SpriteShow(n, x, y, f)` (n° de sprite,
-//! x en points, y = ligne, n° de frame), qui écrit les paramètres au début
-//! du bloc assembleur (`@zxbblob`, étiquette BASIC placée juste avant le
-//! bloc `ASM`) puis l'appelle (`RANDOMIZE USR (@zxbblob+4)`). Le bloc
-//! contient, dans l'ordre : les 4 octets de paramètres, le préambule
+//! x en points, y = ligne, n° de frame), qui écrit les paramètres dans le
+//! bloc assembleur (`@zxbblob + 6` à `+ 10`, étiquette BASIC placée juste
+//! avant le bloc `ASM`) puis l'appelle (`RANDOMIZE USR (@zxbblob)`) ; avec
+//! des tampons de fond, `SpriteShowSave(b, n, x, y, f)` sauve d'abord ce
+//! que le sprite recouvre et `SpriteRestore(b)` le restaure
+//! (`RANDOMIZE USR (@zxbblob + 3)`). Le bloc contient, dans l'ordre : le
+//! préambule
 //! [`super::zx::ZXB_STUB`] et les routines de
 //! [`crate::asm::ZX_DRAW_MASKED`] **converties à la syntaxe de zxbasm**
 //! ([`to_zxbasm`]), la table des sprites (`DEFW` d'étiquettes) et les
@@ -64,6 +67,7 @@ pub fn to_zxbasm(src: &str) -> String {
             .map(|w| match w {
                 "db" => "DEFB".to_owned(),
                 "dw" => "DEFW".to_owned(),
+                "ds" => "DEFS".to_owned(),
                 _ => w.to_owned(),
             })
             .collect();
@@ -84,6 +88,7 @@ pub use super::zx::Example;
 pub fn program(
     sprites: &[SpriteData],
     example: Option<&Example>,
+    slots: u8,
     title: &str,
 ) -> Result<String, FormatError> {
     if sprites.len() > 255 || sprites.iter().any(|s| s.frames.len() > 255) {
@@ -96,10 +101,19 @@ pub fn program(
     s.push_str(
         "' Editeur de sprites retro. Compilation : zxbc -f tap -B -a -o prog.tap prog.bas\n",
     );
-    s.push_str("' Afficher : SpriteShow(sprite, x, y, frame) ; x en points, y = ligne 0-191\n\n");
+    s.push_str("' Afficher : SpriteShow(sprite, x, y, frame) ; x en points, y = ligne 0-191\n");
+    if slots > 0 {
+        s.push_str("' Fond : SpriteShowSave(tampon, sprite, x, y, frame) le sauve puis affiche ;\n' SpriteRestore(tampon) le restaure\n");
+    }
+    s.push('\n');
     s.push_str(
-        "SUB SpriteShow(n AS UBYTE, x AS UBYTE, y AS UBYTE, f AS UBYTE)\n    POKE @zxbblob, n\n    POKE @zxbblob + 1, x\n    POKE @zxbblob + 2, y\n    POKE @zxbblob + 3, f\n    RANDOMIZE USR (@zxbblob + 4)\nEND SUB\n\n",
+        "SUB SpriteShow(n AS UBYTE, x AS UBYTE, y AS UBYTE, f AS UBYTE)\n    POKE @zxbblob + 6, n\n    POKE @zxbblob + 7, x\n    POKE @zxbblob + 8, y\n    POKE @zxbblob + 9, f\n    POKE @zxbblob + 10, 255\n    RANDOMIZE USR (@zxbblob)\nEND SUB\n\n",
     );
+    if slots > 0 {
+        s.push_str(
+            "SUB SpriteShowSave(b AS UBYTE, n AS UBYTE, x AS UBYTE, y AS UBYTE, f AS UBYTE)\n    POKE @zxbblob + 6, n\n    POKE @zxbblob + 7, x\n    POKE @zxbblob + 8, y\n    POKE @zxbblob + 9, f\n    POKE @zxbblob + 10, b\n    RANDOMIZE USR (@zxbblob)\nEND SUB\n\nSUB SpriteRestore(b AS UBYTE)\n    POKE @zxbblob + 10, b\n    RANDOMIZE USR (@zxbblob + 3)\nEND SUB\n\n",
+        );
+    }
     if let Some(ex) = example {
         let col = (32u32.saturating_sub(ex.width_bytes)) / 2;
         let rows = ex.height.div_ceil(8);
@@ -112,27 +126,50 @@ pub fn program(
             "    FOR f = 0 TO {}\n",
             ex.frames.saturating_sub(1)
         ));
-        for r in 0..rows {
+        if slots > 0 {
+            // Tampon 0 : restaure ce que la frame précédente recouvrait.
             s.push_str(&format!(
-                "        PRINT AT {}, {}; \"{}\"\n",
-                row + r,
-                col,
-                " ".repeat(ex.width_bytes as usize)
+                "        SpriteRestore(0)\n        SpriteShowSave(0, 0, {}, {}, f)\n",
+                col * 8,
+                row * 8
+            ));
+        } else {
+            for r in 0..rows {
+                s.push_str(&format!(
+                    "        PRINT AT {}, {}; \"{}\"\n",
+                    row + r,
+                    col,
+                    " ".repeat(ex.width_bytes as usize)
+                ));
+            }
+            s.push_str(&format!(
+                "        SpriteShow(0, {}, {}, f)\n",
+                col * 8,
+                row * 8
             ));
         }
-        s.push_str(&format!(
-            "        SpriteShow(0, {}, {}, f)\n        PAUSE {pause}\n    NEXT f\nLOOP\n",
-            col * 8,
-            row * 8
-        ));
+        s.push_str(&format!("        PAUSE {pause}\n    NEXT f\nLOOP\n"));
     }
     s.push_str("END\n\nzxbblob:\nASM\n");
-    let stub = ZXB_STUB.replace(
-        "zxb_par:\n        db 0,0,0,0              ; sprite, x, y, frame (POKE base+n)\n",
-        "",
-    );
-    let mut asm = String::from("zxb_par:\n        db 0,0,0,0              ; sprite, x, y, frame\n");
-    asm.push_str(&stub);
+    let mut asm = ZXB_STUB.to_owned();
+    if slots > 0 {
+        // En-tête des tampons : adresse (étiquette), taille, nombre.
+        let size = super::zx::slot_size(sprites);
+        for (label, value) in [
+            ("zxb_slots:", "dw zxb_fonds".to_owned()),
+            ("zxb_slotsize:", format!("dw {size}")),
+            ("zxb_nslots:", format!("db {slots}")),
+        ] {
+            let at = asm.find(label).ok_or_else(|| {
+                FormatError::Unsupported(format!("préambule : {label} introuvable"))
+            })?;
+            let line_end = asm[at..].find('\n').map_or(asm.len(), |i| at + i + 1);
+            let next_end = asm[line_end..]
+                .find('\n')
+                .map_or(asm.len(), |i| line_end + i + 1);
+            asm.replace_range(line_end..next_end, &format!("        {value}\n"));
+        }
+    }
     asm.push_str(crate::asm::ZX_DRAW_MASKED);
     asm.push_str(&format!("zxb_table:\n        db {}\n", sprites.len()));
     for (n, sp) in sprites.iter().enumerate() {
@@ -154,6 +191,12 @@ pub fn program(
             let list: Vec<String> = chunk.iter().map(|b| format!("0x{b:02X}")).collect();
             asm.push_str(&format!("        db {}\n", list.join(",")));
         }
+    }
+    if slots > 0 {
+        asm.push_str(&format!(
+            "zxb_fonds:\n        ds {}\n",
+            usize::from(slots) * super::zx::slot_size(sprites)
+        ));
     }
     s.push_str(&to_zxbasm(&asm));
     s.push_str("END ASM\n");
@@ -181,10 +224,16 @@ mod tests {
             width_bytes: 1,
             height: 1,
         }];
-        let s = program(&sp, None, "t").unwrap();
+        let s = program(&sp, None, 0, "t").unwrap();
         assert!(s.contains("SUB SpriteShow(n AS UBYTE, x AS UBYTE, y AS UBYTE, f AS UBYTE)"));
-        assert!(s.contains("RANDOMIZE USR (@zxbblob + 4)"));
-        assert!(s.contains("zxbblob:\nASM\nzxb_par:\n"));
+        assert!(s.contains("RANDOMIZE USR (@zxbblob)"));
+        assert!(!s.contains("SpriteRestore"));
+        assert!(!s.contains("zxb_fonds"));
+        assert!(s.contains("zxbblob:\nASM\n"));
+        let t = program(&sp, None, 2, "t").unwrap();
+        assert!(t.contains("SUB SpriteRestore(b AS UBYTE)"));
+        assert!(t.contains("DEFW zxb_fonds"));
+        assert!(t.contains(&format!("DEFS {}", 2 * super::super::zx::slot_size(&sp))));
         assert!(s.contains("DEFW zxb_s0"));
         assert!(s.contains("DEFB $0F,$A0,$47"));
         assert!(
@@ -219,7 +268,7 @@ mod tests {
             frames: 2,
             fps: 8.0,
         };
-        let src = program(&sp, Some(&ex), "essai").unwrap();
+        let src = program(&sp, Some(&ex), 1, "essai").unwrap();
         let dir = std::env::temp_dir().join(format!("boriel-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("p.bas"), src).unwrap();

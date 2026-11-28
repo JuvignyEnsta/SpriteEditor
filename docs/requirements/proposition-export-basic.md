@@ -211,4 +211,4 @@ famille D, C64) ne touchent pas l'écran.
 | Date | Machine | État |
 |---|---|---|
 | 2026-11-28 | Amstrad CPC (A et B) | **validé par émulateur** (cpcec, modes 0 à 2 ; `sprite-verify cpc-basic`) ; RSX `\|EFFACE` |
-
+| 2026-11-28 | ZX Spectrum (A et Boriel) | **validé par émulateur** (ZXSEC ; `sprite-verify zx-basic`, `zx-boriel`) ; `RANDOMIZE USR base+3`, `SpriteShowSave`/`SpriteRestore` |

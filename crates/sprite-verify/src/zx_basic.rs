@@ -12,7 +12,9 @@
 //! vérification : `BORDER`/`PAPER`/`INK`/`CLS`, fond à motif (`&5A`) autour
 //! des positions de test (adresses écran calculées en BASIC), frame 0 puis
 //! frame 1 du sprite de test par `POKE` des paramètres et `RANDOMIZE USR`,
-//! puis un appel hors de l'écran qui ne doit rien dessiner. Le programme
+//! un appel hors de l'écran qui ne doit rien dessiner, et le test des
+//! tampons de fond (affichage sauvé par-dessus un sprite, restauré deux
+//! fois, puis affichage sauvé laissé ; attributs compris). Le programme
 //! tokenisé est placé sur une cassette `.tap`, que ZXSEC charge et lance
 //! seul (`-R` : sans limitation de vitesse) ; la fenêtre est capturée et
 //! comparée point par point au modèle (bitmap et attributs).
@@ -31,6 +33,10 @@ use std::process::Command;
 
 /// Octet de fond autour des positions de test.
 const FILL: u8 = 0x5A;
+/// Zone du test de sauvegarde du fond (ligne, colonne) et écart vertical
+/// entre ses deux affichages conservés.
+const BG: (u8, u8) = (150, 10);
+const BG_SPAN: u32 = 20;
 /// Origine de l'écran 256×192 dans la fenêtre de ZXSEC (zoom 100 %, un
 /// point sur 2 × 2).
 const ORIGIN: (u32, u32) = (64, 48);
@@ -94,6 +100,13 @@ fn run_target(target: &'static str) -> Result<Outcome, String> {
     )
     .into_owned();
     let wb = size.width / 8;
+    // Zones remplies du fond : positions de test, puis zone du test de
+    // sauvegarde du fond (sur BG_SPAN lignes de plus).
+    let zones = [
+        (POSITIONS[0].0, POSITIONS[0].1, 0u32),
+        (POSITIONS[1].0, POSITIONS[1].1, 0),
+        (BG.0, BG.1, BG_SPAN),
+    ];
     let (tap, base) = if target == "zx-basic" {
         let base: u32 = text
             .lines()
@@ -101,13 +114,13 @@ fn run_target(target: &'static str) -> Result<Outcome, String> {
             .and_then(|v| v.trim().parse::<u32>().ok())
             .map(|v| v + 1)
             .ok_or("adresse CLEAR introuvable")?;
-        let par = base + 84;
+        let par = base + 6;
         let mut extra = vec!["9000 BORDER 7: PAPER 7: INK 0: CLS".to_owned()];
         let mut line = 9010;
-        for &(y0, c0) in &POSITIONS {
+        for &(y0, c0, span) in &zones {
             let (r0, r1) = (
                 u32::from(y0).saturating_sub(2),
-                (u32::from(y0) + size.height + 1).min(191),
+                (u32::from(y0) + span + size.height + 1).min(191),
             );
             let (k0, k1) = (
                 u32::from(c0).saturating_sub(1),
@@ -118,25 +131,41 @@ fn run_target(target: &'static str) -> Result<Outcome, String> {
             ));
             line += 10;
         }
-        let show = |x: u32, y: u32, f: u32| {
+        // fond : 255 = sans sauvegarde, 0 = tampon 0.
+        let call = |x: u32, y: u32, f: u32, fond: u32| {
             format!(
-                "POKE {par},0: POKE {},{x}: POKE {},{y}: POKE {},{f}: RANDOMIZE USR {base}",
+                "POKE {par},0: POKE {},{x}: POKE {},{y}: POKE {},{f}: POKE {},{fond}: RANDOMIZE USR {base}",
                 par + 1,
                 par + 2,
-                par + 3
+                par + 3,
+                par + 4
             )
         };
+        let restore = format!("POKE {},0: RANDOMIZE USR {}", par + 4, base + 3);
         for (n, &(y0, c0)) in POSITIONS.iter().enumerate() {
             extra.push(format!(
                 "{line} {}",
-                show(u32::from(c0) * 8, u32::from(y0), n as u32)
+                call(u32::from(c0) * 8, u32::from(y0), n as u32, 255)
             ));
             line += 10;
         }
         // Hors de l'écran (colonne 31 + largeur, ligne 190) : rien ne doit être
         // dessiné.
-        extra.push(format!("{line} {}", show(248, 190, 0)));
+        extra.push(format!("{line} {}", call(248, 190, 0, 255)));
         line += 10;
+        // Fond : frame 0 en BG, frame 1 sauvée par-dessus (4 lignes plus
+        // bas) puis restaurée deux fois, frame 1 sauvée BG_SPAN plus bas.
+        let (by, bx) = (u32::from(BG.0), u32::from(BG.1) * 8);
+        for cmd in [
+            call(bx, by, 0, 255),
+            call(bx, by + 4, 1, 0),
+            restore.clone(),
+            restore.clone(),
+            call(bx, by + BG_SPAN, 1, 0),
+        ] {
+            extra.push(format!("{line} {cmd}"));
+            line += 10;
+        }
         extra.push(format!("{line} GO TO {line}"));
         let program = format!("{text}{}\n", extra.join("\n"));
         std::fs::write(dir.join("verif.bas"), &program).map_err(|e| e.to_string())?;
@@ -157,10 +186,10 @@ fn run_target(target: &'static str) -> Result<Outcome, String> {
             "DIM a AS UINTEGER".to_owned(),
             "BORDER 7: PAPER 7: INK 0: CLS".to_owned(),
         ];
-        for &(y0, c0) in &POSITIONS {
+        for &(y0, c0, span) in &zones {
             let (r0, r1) = (
                 u32::from(y0).saturating_sub(2),
-                (u32::from(y0) + size.height + 1).min(191),
+                (u32::from(y0) + span + size.height + 1).min(191),
             );
             let (k0, k1) = (
                 u32::from(c0).saturating_sub(1),
@@ -174,6 +203,12 @@ fn run_target(target: &'static str) -> Result<Outcome, String> {
             extra.push(format!("SpriteShow(0, {}, {y0}, {n})", u32::from(c0) * 8));
         }
         extra.push("SpriteShow(0, 248, 190, 0)".to_owned());
+        let (by, bx) = (u32::from(BG.0), u32::from(BG.1) * 8);
+        extra.push(format!("SpriteShow(0, {bx}, {by}, 0)"));
+        extra.push(format!("SpriteShowSave(0, 0, {bx}, {}, 1)", by + 4));
+        extra.push("SpriteRestore(0)".to_owned());
+        extra.push("SpriteRestore(0)".to_owned());
+        extra.push(format!("SpriteShowSave(0, 0, {bx}, {}, 1)", by + BG_SPAN));
         extra.push("DO: LOOP".to_owned());
         let marker = "END\n\nzxbblob:\n";
         let at = text
@@ -208,14 +243,21 @@ fn run_target(target: &'static str) -> Result<Outcome, String> {
         .map_err(|e| e.to_string())?;
     let mut bitmap = vec![0u8; 32 * 192];
     let mut attrs = vec![0x38u8; 768];
-    for &(y0, c0) in &POSITIONS {
-        for y in u32::from(y0).saturating_sub(2)..=(u32::from(y0) + size.height + 1).min(191) {
+    for &(y0, c0, span) in &zones {
+        for y in u32::from(y0).saturating_sub(2)..=(u32::from(y0) + span + size.height + 1).min(191)
+        {
             for x in u32::from(c0).saturating_sub(1)..=(u32::from(c0) + wb).min(31) {
                 bitmap[(y * 32 + x) as usize] = FILL;
             }
         }
     }
-    for (n, &(y0, c0)) in POSITIONS.iter().enumerate() {
+    let placed = [
+        (POSITIONS[0].0, POSITIONS[0].1, 0usize),
+        (POSITIONS[1].0, POSITIONS[1].1, 1),
+        (BG.0, BG.1, 0),
+        (BG.0 + BG_SPAN as u8, BG.1, 1),
+    ];
+    for &(y0, c0, n) in &placed {
         let data = &frames[n];
         let mut i = 0;
         for row in 0..size.height as usize {
@@ -259,7 +301,7 @@ fn run_target(target: &'static str) -> Result<Outcome, String> {
     let mut details = vec![
         format!("émulateur : {} (ROM 48K de Sinclair)", zxsec.display()),
         format!(
-            "{target} : sprite {}×{}, frames 0 et 1 aux positions (ligne, colonne) {POSITIONS:?}{}, appel hors écran ignoré",
+            "{target} : sprite {}×{}, frames 0 et 1 aux positions (ligne, colonne) {POSITIONS:?}{}, appel hors écran ignoré ; fond sauvé puis restauré en {BG:?}",
             size.width,
             size.height,
             base.map(|b| format!(", bloc en {b}")).unwrap_or_default()

@@ -4681,6 +4681,11 @@ const ZX_BASIC_OPTIONS: &[ExportOption] = &[
         description: "frames exportées de chaque sprite, « a-b » (numéros à partir de 0)",
         default: "toutes",
     },
+    ExportOption {
+        name: "fonds",
+        description: "tampons de fond (0 à 16) : sauvegarde de ce que recouvre un affichage, pour l'effacer",
+        default: "1",
+    },
 ];
 
 /// Sprites encodés, lignes du manifeste et exemple éventuel d'un export
@@ -4800,6 +4805,7 @@ impl Exporter for ZxBasic {
             step,
             data: crate::basic::data_choice(ctx.options)?,
             example,
+            slots: crate::basic::slots(ctx.options)?,
             sprites: &sprites,
             title: &title,
         })?;
@@ -4830,9 +4836,24 @@ impl Exporter for ZxBasic {
             "{}.tap : cassette (en-tête « SPRITES », programme lancé à la ligne {}) ; LOAD \"\" le charge et l'exécute.",
             ctx.base, g.first_line
         ));
+        if let Some((at, size)) = g.slots_at {
+            manifest.push(format!(
+                "fonds : {} tampon(s) de {size} octets en {at} ; POKE {},tampon puis RANDOMIZE USR {} sauve le fond et affiche, RANDOMIZE USR {} le restaure (POKE {},255 : sans sauvegarde).",
+                crate::basic::slots(ctx.options)?,
+                par + 4,
+                g.base,
+                u32::from(g.base) + 3,
+                par + 4
+            ));
+        }
         if let Some(l) = g.example_line {
             manifest.push(format!(
-                "exemple à partir de la ligne {l} : premier sprite au centre, frames enchaînées (PAUSE), effacées par PRINT AT d'espaces."
+                "exemple à partir de la ligne {l} : premier sprite au centre, frames enchaînées (PAUSE), {}.",
+                if g.slots_at.is_some() {
+                    "le tampon de fond 0 restaure ce que la frame précédente recouvrait"
+                } else {
+                    "effacées par PRINT AT d'espaces"
+                }
             ));
         }
         Ok(ExportOutput {
@@ -4863,6 +4884,11 @@ const ZX_BORIEL_OPTIONS: &[ExportOption] = &[
         name: "frames",
         description: "frames exportées de chaque sprite, « a-b » (numéros à partir de 0)",
         default: "toutes",
+    },
+    ExportOption {
+        name: "fonds",
+        description: "tampons de fond (0 à 16) : sauvegarde de ce que recouvre un affichage, pour l'effacer",
+        default: "1",
     },
 ];
 
@@ -4903,7 +4929,8 @@ impl Exporter for ZxBoriel {
             "{} - ZX Spectrum",
             crate::basic::ascii_text(&ctx.project.name)
         );
-        let text = crate::basic::zx_boriel::program(&sprites, example.as_ref(), &title)?;
+        let slots = crate::basic::slots(ctx.options)?;
+        let text = crate::basic::zx_boriel::program(&sprites, example.as_ref(), slots, &title)?;
         manifest.insert(
             0,
             format!(
@@ -8429,7 +8456,7 @@ mod tests {
         let files = run_export(&p, "zx-boriel", &ExportScope::Project).unwrap();
         assert!(!files.iter().any(|f| f.name.ends_with(".tap")));
         let text = String::from_utf8_lossy(&files[0].bytes).into_owned();
-        assert!(text.contains("SpriteShow(0, "));
+        assert!(text.contains("SpriteShowSave(0, 0, "));
         assert!(text.contains("DO\n"));
         let files = run_export_with(
             &p,

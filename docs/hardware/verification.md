@@ -416,6 +416,25 @@ programme d'exemple Boriel a aussi été compilé et lancé (sprite au centre
 seulement). Fuse 1.6.0 ne lançait pas le `.tap` (chargement automatique
 inopérant ici) : ZXSEC l'a remplacé.
 
+**Sauvegarde du fond (seconde tranche, 2026-11-28).** Option `fonds`
+(0 à 16, 1 par défaut). Sinclair BASIC : paramètres en `base+6` à
+`base+10` (sprite, x, y, frame, tampon ; 255 = sans sauvegarde) ;
+`RANDOMIZE USR base` affiche (en sauvant d'abord la zone recouverte si un
+tampon est demandé), `RANDOMIZE USR base+3` restaure le tampon. Boriel :
+`SpriteShowSave(tampon, sprite, x, y, frame)` et `SpriteRestore(tampon)`
+(même bloc, converti à la syntaxe de zxbasm, tampons en `DEFS`). Fiche :
+indicateur, ligne, colonne, largeur, hauteur, puis les lignes de l'écran
+et les rangées d'attributs recouvertes (`(h + 7) / 8` à partir de la
+rangée `y / 8`, comme `zx_draw_masked`). Préambule réassemblé (389
+octets, 26 relogements, comparé à sjasmplus). Vérification :
+`sprite-verify zx-basic` et `zx-boriel` ajoutent une zone (ligne 150,
+colonne 10) : frame 0, frame 1 sauvée par-dessus 4 lignes plus bas puis
+restaurée deux fois, frame 1 sauvée 20 lignes plus bas et laissée ;
+**0 point différent** (bitmap et attributs) dans les deux cas. Remarque :
+une cellule entièrement transparente d'une frame reçoit quand même ses
+attributs (format `zx-linear`), ce qui se voit dans l'exemple avec un
+sprite dont une moitié est vide.
+
 ### [msx-basic] MSX — programmes MSX-BASIC à sprites matériels (2026-11-28)
 
 | Point | Valeur retenue | Confiance |
