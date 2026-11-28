@@ -16,7 +16,11 @@
 % [c64-basic] de verification.md ; Sinclair QL : basic/ql.rs (QLB_SOURCE,
 % QLB_CODE, blob, program), asm.rs (QL_DRAW_MASKED), export.rs (QlBasic,
 % QlBasicExt, ql_basic_export, QL_BASIC_OPTIONS),
-% sprite-verify/src/ql_basic.rs, [ql-basic] de verification.md ;
+% sprite-verify/src/ql_basic.rs, [ql-basic] de verification.md ; Apple //e :
+% basic/apple2.rs (A2B_STUB, A2B_HGR, A2B_LORES, A2Mode, blob, program),
+% asm.rs (a2_draw_routine, a2_lores_routine), export.rs (A2Basic,
+% A2BasicExt, a2_basic_export, A2_BASIC_OPTIONS),
+% sprite-verify/src/a2_basic.rs, [a2-basic] de verification.md ;
 % décisions : ADR-050, docs/requirements/proposition-export-basic.md.
 \section{Programmes BASIC (hors cahier, 28~novembre 2026)}
 \label{sec:exp-basic}
@@ -29,7 +33,8 @@ décisions de l'utilisateur et l'avancement sont tenus dans
 décision d'architecture est ADR-050 ; l'exigence est la ligne F34 de
 \fichier{traceability.md} ; la vérification est consignée sous
 \code{[cpc-basic]}, \code{[zx-basic]}, \code{[msx-basic]},
-\code{[c64-basic]} et \code{[ql-basic]} dans \fichier{verification.md}. La
+\code{[c64-basic]}, \code{[ql-basic]} et \code{[a2-basic]} dans
+\fichier{verification.md}. La
 proposition distingue quatre familles de programmes
 (tableau~\ref{tab:basic-families}) ; la première machine traitée est
 l'Amstrad CPC (464, 664, 6128), dans les familles~A et~B, en modes 0, 1
@@ -41,13 +46,16 @@ et de ses successeurs, dans la famille~A
 (section~\ref{sec:basic-msx-a-archi}), la quatrième le Commodore~64,
 dans les familles~D et~A (section~\ref{sec:basic-c64-archi}), la
 cinquième le Sinclair QL, dans les familles~A et~B
-(section~\ref{sec:basic-ql-archi}), toutes cinq avec le statut
+(section~\ref{sec:basic-ql-archi}), la sixième l'Apple //e, dans les
+familles~A et~B (section~\ref{sec:basic-a2-archi}), toutes six avec le
+statut
 \enquote{validé par émulateur} (cpcec,
 section~\ref{sec:verif-cpc-basic} ; ZXSEC,
 section~\ref{sec:basic-zx-verif} ; msxec et openMSX,
 sections~\ref{sec:basic-msx-verif} et~\ref{sec:basic-msx-a-verif} ;
 VICE, section~\ref{sec:basic-c64-verif} ; sQLux,
-section~\ref{sec:basic-ql-verif}).
+section~\ref{sec:basic-ql-verif} ; MAME,
+section~\ref{sec:basic-a2-verif}).
 
 \begin{table}[htbp]
   \centering
@@ -58,8 +66,8 @@ section~\ref{sec:basic-ql-verif}).
     \toprule
     Famille & Principe & État \\
     \midrule
-    A.~Routine en \code{DATA} & la routine assembleur déjà validée et les données des sprites sont écrites en lignes \code{DATA} ; un chargeur les place en mémoire par \code{POKE}, puis le BASIC appelle la routine (\code{CALL}, \code{USR}, \code{SYS}\dots) avec n° de sprite, position et n° de frame & CPC : \code{cpc-basic} ; Spectrum : \code{zx-basic} ; MSX2 et suivants, modes bitmap : \code{msx-basic} (\code{DEFUSR}, \code{USR}) ; C64 : \code{c64-basic} (\code{SYS 49152}) ; QL : \code{ql-basic} (\code{CALL a+4}) \\
-    B.~Extension du BASIC & la routine devient une nouvelle instruction, quand la machine le permet & CPC : \code{cpc-basic-ext} (RSX \code{|SPRITE}) ; QL : \code{ql-basic-ext} (procédure résidente \code{SPRITE}) \\
+    A.~Routine en \code{DATA} & la routine assembleur déjà validée et les données des sprites sont écrites en lignes \code{DATA} ; un chargeur les place en mémoire par \code{POKE}, puis le BASIC appelle la routine (\code{CALL}, \code{USR}, \code{SYS}\dots) avec n° de sprite, position et n° de frame & CPC : \code{cpc-basic} ; Spectrum : \code{zx-basic} ; MSX2 et suivants, modes bitmap : \code{msx-basic} (\code{DEFUSR}, \code{USR}) ; C64 : \code{c64-basic} (\code{SYS 49152}) ; QL : \code{ql-basic} (\code{CALL a+4}) ; Apple //e : \code{a2-basic} (\code{CALL 24576}) \\
+    B.~Extension du BASIC & la routine devient une nouvelle instruction, quand la machine le permet & CPC : \code{cpc-basic-ext} (RSX \code{|SPRITE}) ; QL : \code{ql-basic-ext} (procédure résidente \code{SPRITE}) ; Apple //e : \code{a2-basic-ext} (vecteur \code{\&}) \\
     C.~BASIC \enquote{moderne} & source pour un compilateur (ugBASIC, Boriel ZX Basic\dots) & Spectrum : \code{zx-boriel} (Boriel ZX Basic) ; ugBASIC compilé pour la cible \code{cpc}, sans exporteur \\
     D.~Instructions natives & instructions de sprites du BASIC d'origine (MSX \code{PUT SPRITE}, TI \code{CALL SPRITE}\dots), sans routine & MSX : \code{msx-basic-sprites} (\code{SPRITE\$}, \code{PUT SPRITE}, \code{COLOR SPRITE\$}) ; C64 : \code{c64-basic-sprites} (registres du VIC-II écrits par \code{POKE}, sous-programme \code{GOSUB}) \\
     \bottomrule
@@ -94,7 +102,9 @@ du 28~novembre 2026 : un exporteur pour toute une famille de machines,
     pour le Spectrum, \fichier{basic/msx.rs} (\code{basic::msx},
     famille~D) et \fichier{basic/msx\_bmp.rs} (\code{basic::msx\_bmp},
     famille~A) pour le MSX, \fichier{basic/c64.rs} (\code{basic::c64},
-    familles~D et~A) pour le C64 : binaire chargé par le programme, dialecte,
+    familles~D et~A) pour le C64, \fichier{basic/ql.rs} (\code{basic::ql},
+    familles~A et~B) pour le QL, \fichier{basic/apple2.rs}
+    (\code{basic::apple2}, familles~A et~B) pour l'Apple //e : binaire chargé par le programme, dialecte,
     appel de la routine ou instructions natives, programme d'exemple ;
   \item le conteneur chargeable, format de la machine réutilisable hors du
     BASIC, dans \code{native} : \fichier{native/cpc\_dsk.rs} pour la
@@ -112,7 +122,12 @@ du 28~novembre 2026 : un exporteur pour toute une famille de machines,
     (section~\ref{sec:basic-msx-archi}) et \code{MsxBasic}
     (section~\ref{sec:basic-msx-a-archi}) ; \code{C64BasicSprites} et
     \code{C64Basic}, qui partagent la fonction privée
-    \code{c64\_basic\_export} (section~\ref{sec:basic-c64-archi}).
+    \code{c64\_basic\_export} (section~\ref{sec:basic-c64-archi}) ;
+    \code{QlBasic} et \code{QlBasicExt} (\code{ql\_basic\_export},
+    section~\ref{sec:basic-ql-archi}) ; \code{A2Basic} et
+    \code{A2BasicExt} (\code{a2\_basic\_export},
+    section~\ref{sec:basic-a2-archi}). Le QL et l'Apple //e n'ont pas de
+    conteneur : leur programme est un texte.
 \end{itemize}
 
 Le BASIC charge des \emph{octets} : aucun assembleur n'est appelé au moment
@@ -5090,6 +5105,1273 @@ binaire identique à \code{QLB\_CODE}.
 \end{itemize}
 
 % ---------------------------------------------------------------------------
+\subsection{Apple //e : architecture de la tranche (familles~A et~B)}
+\label{sec:basic-a2-archi}
+
+La sixième machine traitée (28~novembre 2026, ADR-050, section
+\code{[a2-basic]} de \fichier{verification.md}) est l'Apple //e, ajouté
+hors cahier avec ses modes logiciels \code{apple2e/sw-hgr} (haute
+résolution, 140×192~points logiques, 6~couleurs NTSC), \code{sw-lgr}
+(basse résolution, 40×48~blocs, 16~couleurs), \code{sw-dlgr} (double
+basse résolution, 80×48~blocs) et \code{sw-dhgr} (double haute
+résolution ; sections~\ref{sec:mat-a2}, \ref{sec:exp-a2},
+\ref{sec:exp-a2-lores} et~\ref{sec:asm-a2}). L'Applesoft n'a aucune
+instruction de sprite, mais il sait protéger le haut de la mémoire
+(\code{HIMEM:}), appeler du code machine (\code{CALL}, sans paramètre) et
+détourner le jeton \code{\&} vers une routine de l'utilisateur, qui lit
+alors elle-même ses paramètres dans le texte du programme. ADR-050 en
+tire deux exporteurs, tous deux au statut \code{EmulatorVerified}
+(section~\ref{sec:basic-a2-verif}), qui chargent \emph{le même bloc} :
+
+\begin{itemize}
+  \item \code{a2-basic} (\textbf{famille~A}) : \code{POKE 24579,sprite :
+    POKE 24580,x bas : POKE 24581,x haut : POKE 24582,y : POKE
+    24583,frame : CALL 24576} ;
+  \item \code{a2-basic-ext} (\textbf{famille~B}) : \code{POKE 1013,76 :
+    POKE 1014,8 : POKE 1015,96} écrit \code{JMP \$6008} dans le vecteur
+    \code{\&} (\hex{\$3F5}--\hex{\$3F7}) ; \code{\& sprite,x,y,frame}
+    lit ensuite ses paramètres par les sous-programmes de l'Applesoft
+    (\code{GETBYT}, \code{CHKCOM}, \code{FRMNUM}, \code{GETADR},
+    \code{COMBYTE}).
+\end{itemize}
+
+Trois choix distinguent cette tranche (ADR-050, puce \enquote{Apple
+//e}). Le bloc est chargé à une \textbf{adresse fixe}, \hex{\$6000}, et
+assemblé une fois pour cette adresse : ni relogement à l'export (CPC,
+Spectrum), ni à l'exécution (MSX, famille~A), ni code indépendant de la
+position (QL) ; la section~\ref{sec:basic-a2-memory} explique pourquoi
+c'est possible et ce que cela coûte. Le livrable est un \textbf{texte}
+(\fichier{<base>.bas}, majuscules, fins de ligne LF), à saisir ou à coller
+dans un émulateur : ni tokeniseur, ni image de disquette DOS~3.3. La
+vérification le \textbf{saisit touche par touche} dans MAME, comme un
+utilisateur, ce qui a demandé de respecter le verrou du clavier de la
+machine (section~\ref{sec:basic-a2-verif}). Références : \emph{Applesoft
+II BASIC Programming Reference Manual}~\cite{applesoft-ref}
+(\code{CALL}, \code{\&}, \code{HIMEM:}), \emph{Apple IIe Technical
+Reference Manual}~\cite{a2e-techref} (commutateurs \code{80STORE},
+\code{PAGE2}, \code{80COL}, \code{AN3}, clavier), points d'entrée de
+l'Applesoft d'après \emph{What's Where in the Apple}~\cite{whats-where},
+tous cités par le commentaire de module, et les lignes de
+\code{[a2-basic]} ; MAME~\cite{a2-mame} et son interface Lua du clavier
+naturel~\cite{mame-lua-input} pour la vérification.
+
+Le code se répartit ainsi (figure~\ref{fig:basic-a2},
+tableau~\ref{tab:basic-a2-api}) :
+
+\begin{itemize}
+  \item \fichier{basic/apple2.rs} (\code{basic::apple2}, module nouveau) :
+    source du préambule (\code{A2B\_STUB}) et octets du préambule suivi de
+    la routine du mode, assemblés en \hex{\$6000} (\code{A2B\_HGR},
+    694~octets ; \code{A2B\_LORES}, 378~octets), adresse et limite du
+    bloc (\code{BASE}, \code{BLOB\_END}), mode (\code{A2Mode}), données
+    d'un sprite (\code{SpriteData}), bloc complet (\code{blob}), famille
+    (\code{Family}), exemple, paramètres et programme produit
+    (\code{Example}, \code{Params}, \code{Generated}), génération
+    (\code{program} ; fonctions privées \code{setup}, \code{show} et
+    \code{text}) ;
+  \item \fichier{basic/mod.rs} : déclaration \code{pub mod apple2} ; les
+    fonctions communes (\code{Program}, \code{data\_payloads},
+    \code{data\_choice}, \code{numbering}, \code{ascii\_text}) servent
+    telles quelles (section~\ref{sec:basic-data}) ;
+  \item \fichier{asm.rs} : \code{a2\_draw\_routine()} (\code{a2\_draw\_masked}
+    et la table des 192~lignes, tableau~\ref{tab:asm-a2}) et
+    \code{a2\_lores\_routine()} (\code{a2\_lores\_draw} et la table des
+    24~rangées, section~\ref{sec:asm-a2-lores}), les routines de
+    \code{a2-asm}, réutilisées sans modification et assemblées à la suite
+    du préambule ;
+  \item \fichier{export.rs} : exporteurs \code{A2Basic} et
+    \code{A2BasicExt}, placés après \code{A2Asm} dans \code{EXPORTERS},
+    qui déclarent \code{is\_basic\_program()} et partagent les options
+    (constante privée \code{A2\_BASIC\_OPTIONS}) et la fonction privée
+    \code{a2\_basic\_export(ctx, family)} ; \code{supports} :
+    \code{machine == "apple2e"} et \code{A2Mode::from\_mode(mode)}
+    défini, donc \code{sw-hgr}, \code{sw-lgr} et \code{sw-dlgr}, pas
+    \code{sw-dhgr} (section~\ref{sec:basic-a2-tests}).
+\end{itemize}
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/fig-basic-a2.tex}}
+  \caption[Export Applesoft de l'Apple //e : mémoire, bloc et
+    appels]{Export Applesoft de l'Apple //e. En haut, la chaîne d'export
+    (\code{a2\_basic\_export}, \code{basic::apple2::program}). Puis la
+    mémoire principale à l'échelle : programme Applesoft en \hex{\$0801},
+    page~1 de la haute résolution en \hex{\$2000}, bloc en \hex{\$6000}
+    sous la limite \hex{\$9600} du DOS~3.3. Au milieu, le bloc :
+    préambule à l'échelle, adresses relevées dans le listing de vasm
+    (binaire identique à \code{A2B\_HGR}), routine, table et frames hors
+    échelle ; en rouge, la raison de \code{a2b\_ret}. En bas, les appels
+    des familles~A et~B jusqu'à la routine de \code{a2-asm}.}
+  \label{fig:basic-a2}
+\end{figure}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Éléments publics du module \code{basic::apple2}.}
+  \label{tab:basic-a2-api}
+  \begin{tabularx}{\linewidth}{@{}p{5.3cm}X@{}}
+    \toprule
+    Élément & Rôle \\
+    \midrule
+    \code{basic::apple2::A2B\_STUB} & source vasm (\code{vasm6502\_oldstyle}) du préambule \code{a2b}, à assembler en \hex{\$6000}, suivi de \code{a2b\_draw equ <routine>}, de la routine du mode et de l'étiquette \code{a2b\_table} (listing~\ref{lst:a2b-stub}) \\
+    \code{basic::apple2::A2B\_HGR} & \code{[u8; 694]} : préambule (241~octets) et \code{a2\_draw\_masked} avec ses tables (453~octets) assemblés en \hex{\$6000} \\
+    \code{basic::apple2::A2B\_LORES} & \code{[u8; 378]} : préambule et \code{a2\_lores\_draw} avec ses tables (137~octets), pour LGR et DLGR \\
+    \code{basic::apple2::BASE} & \code{u16} : \hex{0x6000} (\code{CALL 24576}, \code{HIMEM: 24576}) \\
+    \code{basic::apple2::BLOB\_END} & \code{usize} : \hex{0x9600}, \code{HIMEM} laissé par le DOS~3.3 ; fin exclue du bloc \\
+    \code{basic::apple2::A2Mode} & \code{Hgr}, \code{Lgr}, \code{Dlgr} ; \code{from\_mode(\&str) -> Option<Self>} (\code{sw-hgr}, \code{sw-lgr}, \code{sw-dlgr}, sinon \code{None}) ; \code{code() -> \&'static [u8]} (\code{A2B\_HGR} ou \code{A2B\_LORES}) ; méthodes privées \code{header} et \code{program\_end} \\
+    \code{basic::apple2::SpriteData} & frames masquées (\code{a2-hgr} ou \code{a2-lores}), toutes de même taille ; largeur en colonnes (octets d'une ligne de la mémoire principale), hauteur en lignes ou en rangées de texte, chacune sur un octet \\
+    \code{basic::apple2::blob} & bloc complet chargé en \code{BASE} : code du mode, table, frames (tableau~\ref{tab:vec-a2b-table}) ; refuse plus de 31~sprites ou de 255~frames, une frame de plus de 65\,535~octets, un bloc au-delà de \code{BLOB\_END} \\
+    \code{basic::apple2::Family} & \code{Call} (\code{CALL 24576}, famille~A), \code{Ampersand} (vecteur \code{\&}, famille~B) \\
+    \code{basic::apple2::Example} & exemple : largeur en points logiques ou en blocs, hauteur en lignes ou en blocs, frames du premier sprite, images par seconde \\
+    \code{basic::apple2::Params} & famille, mode, premier numéro, pas, forme des \code{DATA} imposée, exemple, sprites, titre ASCII \\
+    \code{basic::apple2::Generated} & texte (majuscules, fins de ligne \code{\textbackslash n}), forme retenue, taille du texte dans l'autre forme, taille du bloc, première ligne de l'exemple \\
+    \code{basic::apple2::program} & engendre le programme ; refuse les refus de \code{blob}, un programme qui atteindrait \hex{\$2000} (HGR) ou le bloc (LGR, DLGR), des numéros au-delà de 63\,999 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{lstlisting}[language=Rust,caption={Interface de \code{basic::apple2}
+  (structures et signatures copiées du source, corps omis, constantes
+  abrégées, une partie des commentaires de champ omise).},label={lst:basic-a2-api}]
+pub const A2B_STUB: &str = r#"; a2b : … "#;
+pub const A2B_HGR: [u8; 694] = [0x4C, 0x2D, 0x60, /* … */ 0x3B, 0x3F];
+pub const A2B_LORES: [u8; 378] = [0x4C, 0x2D, 0x60, /* … */ 0x07, 0x07];
+/// Adresse du bloc (`CALL 24576`, `HIMEM: 24576`).
+pub const BASE: u16 = 0x6000;
+pub const BLOB_END: usize = 0x9600;
+
+/// Mode d'écran de l'Apple //e.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum A2Mode {
+    /// Haute résolution (page 1, 140 points logiques × 192 lignes).
+    Hgr,
+    /// Basse résolution (40 × 48 blocs, page texte 1).
+    Lgr,
+    /// Double basse résolution (80 × 48 blocs, mémoires principale et
+    /// auxiliaire).
+    Dlgr,
+}
+impl A2Mode {
+    pub fn from_mode(mode_id: &str) -> Option<Self>
+    pub fn code(self) -> &'static [u8]
+    fn header(self) -> [u8; 6]          // privée
+    fn program_end(self) -> usize       // privée
+}
+
+/// Sprite exporté.
+#[derive(Debug, Clone)]
+pub struct SpriteData {
+    /// Frames masquées (`a2-hgr` ou `a2-lores`), toutes de même taille.
+    pub frames: Vec<Vec<u8>>,
+    /// Largeur en colonnes (octets d'une ligne de la mémoire principale).
+    pub width: u8,
+    /// Hauteur en lignes (haute résolution) ou en rangées de texte.
+    pub height: u8,
+}
+
+/// Famille du programme.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Family {
+    /// `CALL 24576` après les `POKE` des paramètres.
+    Call,
+    /// Vecteur `&` : `& sprite,x,y,frame`.
+    Ampersand,
+}
+
+/// Exemple : premier sprite au centre.
+#[derive(Debug, Clone)]
+pub struct Example {
+    /// Largeur en points logiques (haute résolution) ou en blocs.
+    pub width: u32,
+    /// Hauteur en lignes ou en blocs.
+    pub height: u32,
+    /// Frames du premier sprite.
+    pub frames: u32,
+    /// Images par seconde (attente approximative par boucle vide).
+    pub fps: f32,
+}
+
+/// Paramètres de génération.
+#[derive(Debug, Clone)]
+pub struct Params<'a> {
+    pub family: Family,
+    pub mode: A2Mode,
+    pub start: u32,
+    pub step: u32,
+    pub data: Option<DataFormat>,
+    pub example: Option<Example>,
+    pub sprites: &'a [SpriteData],
+    pub title: &'a str,
+}
+
+/// Programme engendré.
+#[derive(Debug, Clone)]
+pub struct Generated {
+    /// Texte Applesoft (majuscules, fins de ligne `\n`).
+    pub text: String,
+    pub data: DataFormat,
+    pub other_len: usize,
+    pub blob_len: usize,
+    pub example_line: Option<u32>,
+}
+
+pub fn blob(mode: A2Mode, sprites: &[SpriteData]) -> Result<Vec<u8>, FormatError>
+pub fn program(p: &Params<'_>) -> Result<Generated, FormatError>
+\end{lstlisting}
+
+\paragraph{Contrôles de l'exporteur.} \code{a2\_basic\_export} obtient le
+mode par \code{A2Mode::from\_mode} (\code{FormatError::Unsupported} avec
+l'identifiant du mode sinon, cas inatteignable par \code{run\_export\_with}
+puisque \code{supports} l'a déjà écarté). Pour chaque sprite de la portée,
+il lit les codes matériels (\code{ColorContext::for\_sprite}), retient les
+frames de \code{scoped\_frames} (toutes les animations, dans l'ordre) dont
+le rang est dans l'intervalle de l'option \code{frames}
+(\code{frame\_range}), refuse un sprite sans frame dans l'intervalle en le
+nommant (\enquote{\texttt{sprite « … » : aucune frame dans l'intervalle
+demandé}}) et encode chaque frame par l'encodeur du format de fichier du
+mode : \code{apple2::encode\_frame} (\code{a2-hgr} : par ligne, $n$
+masques puis $n$ données, tableau~\ref{tab:vec-a2}) ou
+\code{apple2::encode\_lores} (\code{a2-lores}, plan auxiliaire puis
+principal en DLGR, tableau~\ref{tab:vec-a2-lores}). Les dimensions
+passées à la routine sont :
+
+\begin{center}
+  \begin{tabular}{@{}lll@{}}
+    \toprule
+    Mode & largeur (colonnes) & hauteur \\
+    \midrule
+    HGR & $2w/7$ ($w$ multiple de 7, imposé par le profil) & $h$ lignes \\
+    LGR & $w$ & $\lceil h/2 \rceil$ rangées de texte \\
+    DLGR & $w/2$ ($w$ pair) & $\lceil h/2 \rceil$ rangées \\
+    \bottomrule
+  \end{tabular}
+\end{center}
+
+\noindent Chacune doit tenir sur un octet (\enquote{\texttt{sprite « … »
+trop grand}} sinon, inatteignable avec les tailles maximales des
+profils). L'exemple reprend la taille du premier sprite, son nombre de
+frames retenues et le \code{fps} de sa première animation (8 à défaut). Le
+titre est \enquote{\code{<projet> - Apple //e}} (\code{basic::ascii\_text}),
+mis en majuscules par \code{text}. La sortie est un fichier unique,
+\fichier{<base>.bas}. Comme tout export natif, l'exporteur n'est atteint
+qu'avec un projet conforme (section~\ref{sec:run-export}).
+
+Le manifeste donne : le fichier, la taille du bloc en \hex{\$6000} et
+\code{HIMEM: 24576}, la syntaxe d'appel (\enquote{\code{POKE 24579
+sprite, 24580/24581 x, 24582 y, 24583 frame, puis CALL 24576}} ou
+\enquote{\code{vecteur \& (\$3F5 → \$6008) ; \& sprite,x,y,frame}}), la
+forme des \code{DATA} et les longueurs du texte dans les deux formes ;
+pour chaque sprite, sa taille, ses colonnes, ses lignes ou rangées, ses
+frames et ses octets par frame ; le chargement (\enquote{\texttt{saisir le
+texte ou le coller dans un émulateur (MAME : clavier naturel ; AppleWin :
+coller), puis RUN}}) et la ligne de l'exemple, avec le procédé
+d'effacement (\enquote{effacées par HCOLOR=0 et HPLOT} en HGR,
+\enquote{par COLOR=0 et HLIN} en LGR) ou la mention \enquote{frames côte
+à côte, sans animation} en DLGR (formulation par mode de
+\fichier{export.rs}, modifié à 13~h~35 ; la dernière exécution de la
+cible, à 13~h~46, lui est postérieure). La mention
+d'AppleWin est une indication : seul MAME a été employé.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Options des exports \code{a2-basic} et \code{a2-basic-ext}
+    (constante privée \code{A2\_BASIC\_OPTIONS}).}
+  \label{tab:a2-basic-options}
+  \begin{tabularx}{\linewidth}{@{}lp{3.0cm}X@{}}
+    \toprule
+    Option & Défaut & Valeurs et contrôle \\
+    \midrule
+    \code{ligne} & 10 & premier numéro, 1 à 63\,999 (\code{numbering(options, 63999)}) \\
+    \code{pas} & 10 & 1 à 1\,000 ; le dernier numéro doit rester $\leq 63\,999$ (\enquote{\texttt{numéros de ligne au-delà de 63 999 : réduire -{}-opt pas ou -{}-opt ligne}}) \\
+    \code{exemple} & oui & \code{flag} : avec ou sans programme d'exemple ; une autre valeur (\code{exemple=parfois}) est refusée \\
+    \code{data} & auto & \code{data\_choice} : \code{auto} (texte le plus court), \code{hex}, \code{decimal} \\
+    \code{frames} & toutes & \enquote{\code{a-b}} ou \enquote{\code{n}} (\code{frame\_range}) ; un sprite sans frame dans l'intervalle est refusé \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Il n'y a pas d'option \code{adresse} : le bloc est assemblé pour
+\hex{\$6000} ; \code{adresse=24576} est refusée comme option inconnue
+(test \code{a2\_basic\_exports}).
+
+% ---------------------------------------------------------------------------
+\subsection{Mémoire : adresse fixe, page~1 de la haute résolution et \code{HIMEM}}
+\label{sec:basic-a2-memory}
+
+\paragraph{Pourquoi une adresse fixe.} Sur l'Apple //e, l'adresse du
+haut de la mémoire utile n'est pas imposée par des lecteurs ou un système
+variable comme sur le MSX : avec le DOS~3.3 sur une machine de 48~Kio et
+plus, \code{HIMEM} vaut \hex{\$9600} (le DOS occupe \hex{\$9600}--\hex{\$BFFF}) ;
+sans DOS, la mémoire libre va plus loin (commentaire de \code{BLOB\_END}). Une zone qui convient dans les
+deux cas existe donc, et l'instruction \code{HIMEM: 24576} la protège : le
+BASIC ne place plus ses chaînes au-dessus de \hex{\$6000}. Le code est
+alors assemblé \emph{une fois} pour \hex{\$6000} (\code{org \$6000}) et
+rangé tel quel dans \code{A2B\_HGR} et \code{A2B\_LORES} : la table et les
+frames contiennent des \textbf{adresses absolues}, calculées par
+\code{blob} à partir de \code{BASE}. Le 6502 n'offrant ni adressage
+relatif au compteur ordinal pour les données ni branchement long, un code
+indépendant de la position, comme celui du 68008 du QL, aurait été plus
+long et plus lent ; un relogement par le BASIC, comme au MSX, aurait
+ajouté une liste et une boucle au chargeur sans bénéfice, l'adresse
+convenant toujours (justification propre à cette rédaction : ADR-050
+constate le choix sans le comparer aux autres).
+
+\paragraph{Contraintes.} Trois zones sont en jeu
+(figure~\ref{fig:basic-a2}, tableau~\ref{tab:a2-basic-memory}). Le
+programme Applesoft commence en \hex{\$0801} et ses variables simples le
+suivent ; en haute résolution, la \textbf{page~1} (\hex{\$2000}--\hex{\$3FFF})
+est l'écran : un programme qui la dépasserait serait effacé par
+\code{HGR} ou dessiné à l'écran. En basse et double basse résolution,
+l'écran est la page texte~1 (\hex{\$0400}--\hex{\$07FF}, sous le
+programme), et seul le bloc limite le programme.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Zones de la mémoire principale utilisées par les programmes
+    \code{a2-basic} (\code{BASE}, \code{BLOB\_END},
+    \code{A2Mode::program\_end}, \fichier{basic/apple2.rs} ;
+    \code{[a2-basic]}, ligne \enquote{Bloc en \$6000}).}
+  \label{tab:a2-basic-memory}
+  \begin{tabularx}{\linewidth}{@{}p{3.4cm}X@{}}
+    \toprule
+    Zone & Rôle et contrôle \\
+    \midrule
+    \hex{\$0400}--\hex{\$07FF} & page texte~1 : écran LGR et DLGR (en DLGR, aussi la même plage de la mémoire auxiliaire, atteinte par \code{80STORE} + \code{PAGE2}) \\
+    \hex{\$0801}--\dots & programme Applesoft tokenisé, puis variables simples ; fin exclue \code{program\_end} : \hex{\$2000} en HGR, \hex{\$6000} en LGR et DLGR \\
+    \hex{\$2000}--\hex{\$3FFF} & page~1 de la haute résolution (écran HGR) \\
+    \hex{\$4000}--\hex{\$5FFF} & libre ; les chaînes de l'Applesoft descendent depuis \code{HIMEM} = \hex{\$6000} \\
+    \hex{\$6000}--\hex{\$95FF} & bloc \code{a2b} (code, table, frames) ; refusé au-delà de \code{BLOB\_END} = \hex{\$9600} : $13\,824$~octets au plus \\
+    \hex{\$9600}--\hex{\$BFFF} & DOS~3.3 s'il est chargé \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\code{program} contrôle la taille du texte retenu :
+\[
+  \hex{0x0801} + \mathit{longueur~du~texte} + 512 \leq \code{program\_end},
+\]
+sinon \enquote{\texttt{programme de n caractères : il atteindrait \$2000
+(page 1 de la haute résolution) ; réduire le nombre de frames (-{}-opt
+frames=) ou de sprites}} (\enquote{\texttt{bloc en \$6000}} en LGR et
+DLGR). Le texte tokenisé étant plus court que le texte (les mots-clés
+deviennent un octet), la longueur du texte majore la place du programme ;
+les 512~octets sont une marge pour les variables (commentaire de
+\code{program}). La limite vaut donc $8\,192 - 2\,049 - 512 = 5\,631$
+caractères en HGR et $22\,015$ en LGR et DLGR (calcul fait à la main pour
+cette rédaction). C'est la haute résolution qui est étroite : chaque
+octet du bloc coûte environ 2,5~caractères en hexadécimal
+(\code{"<64 chiffres>",<somme>} et le numéro de ligne pour 32~octets),
+et le code seul en occupe 694. Pour le programme de vérification
+(listing~\ref{lst:basic-a2-program}), la partie exportée fait
+3\,103~caractères avec sa ligne \code{END} (bloc de 966~octets, deux
+frames de 128~octets) : il
+reste place pour environ sept frames de plus d'un sprite de 14×16
+(estimation faite à la main, non testée). Le test \code{programs} vérifie
+le refus avec quatre frames de 1\,000~octets en HGR.
+
+\code{blob} refuse aussi un bloc qui dépasserait \code{BLOB\_END}
+(\enquote{\texttt{bloc de n octets : au-delà de \$9600 (HIMEM du DOS 3.3) ;
+réduire le nombre de frames (-{}-opt frames=)}}), limite que seules la
+basse et la double basse résolution peuvent approcher ; aucun test ne
+l'atteint. Avec le DOS~3.3, \code{HIMEM: 24576} reste sous sa limite
+\hex{\$9600} et rien ne s'oppose au programme d'après la référence ; mais
+la vérification tourne \emph{sans} DOS (slot~6 vide,
+section~\ref{sec:basic-a2-verif}), si bien que cette cohabitation n'a pas
+été exécutée.
+
+% ---------------------------------------------------------------------------
+\subsection{Préambule 6502 \code{a2b}}
+\label{sec:basic-a2-stub}
+
+Le bloc chargé en \hex{\$6000} se compose, dans l'ordre, du préambule
+\code{a2b} (\code{A2B\_STUB}, listing~\ref{lst:a2b-stub}), de la routine
+du mode avec ses tables d'adresses (\code{a2\_draw\_routine()} ou
+\code{a2\_lores\_routine()}), de la table des sprites (étiquette
+\code{a2b\_table}) et des frames. Les octets qui ne dépendent pas des
+sprites sont \code{A2B\_HGR} et \code{A2B\_LORES}, sorties de
+\code{vasm6502\_oldstyle -Fbin} pour \code{org \$6000},
+\code{A2B\_STUB}, \code{a2b\_draw equ a2\_draw\_masked} (ou
+\code{a2\_lores\_draw}), la routine et \code{a2b\_table:}, que le test
+\code{code\_matches\_vasm} compare à l'assembleur
+(section~\ref{sec:basic-a2-tests}). Le préambule n'a qu'une seule
+version : les trois modes se distinguent par la table, que lit le
+préambule, et par la routine, que désigne \code{a2b\_draw}.
+
+\begin{lstlisting}[language={},caption={Préambule \code{A2B\_STUB}
+  (vasm6502\_oldstyle ; copie exacte de
+  \fichier{basic/apple2.rs}).},label={lst:a2b-stub}]
+; a2b : sprites de l'Apple //e depuis Applesoft (code en $6000, HIMEM: 24576).
+;   CPU 6502, vasm6502_oldstyle. a2b_draw : routine du mode (a2_draw_masked,
+;   a2_lores_draw ou a2_dhgr_draw), même interface en page zéro.
+;   CALL 24576 : paramètres POKE 24579 sprite, 24580/24581 x (bas, haut),
+;   24582 y, 24583 frame.  & n,x,y,f : vecteur & ($3F5) vers a2b_amp ($6008).
+;   La page zéro $F0-$FB (utilisée par la routine, et en partie par
+;   Applesoft) est sauvegardée puis restaurée.
+;   Table (a2b_table) : nombre de sprites, unité de x (points par pas de
+;   colonne), colonnes par pas (1 ou 2), unité de y (1 ou 2), valeur de $F6,
+;   colonnes et lignes (ou rangées) de l'écran, 0 ; puis 8 octets par
+;   sprite : données (16 bits), taille d'une frame (16 bits), frames,
+;   largeur en colonnes, hauteur en lignes (ou rangées), 0.
+a2b_entry:
+        jmp a2b_call
+a2b_par:
+        byte 0,0,0,0,0          ; sprite, x bas, x haut, y, frame
+a2b_amp:
+        jsr $E6F8               ; GETBYT : X = sprite
+        stx a2b_par
+        jsr $DEBE               ; CHKCOM
+        jsr $DD67               ; FRMNUM
+        jsr $E752               ; GETADR : x dans LINNUM ($50/$51)
+        lda $50
+        sta a2b_par+1
+        lda $51
+        sta a2b_par+2
+        jsr $E74C               ; COMBYTE : X = y
+        stx a2b_par+3
+        jsr $E74C               ; COMBYTE : X = frame
+        stx a2b_par+4
+a2b_call:
+        ldx #11
+a2b_sv: lda $F0,x
+        sta a2b_save,x
+        dex
+        bpl a2b_sv
+        jsr a2b_show
+        ldx #11
+a2b_rs: lda a2b_save,x
+        sta $F0,x
+        dex
+        bpl a2b_rs
+        rts
+a2b_save:
+        byte 0,0,0,0,0,0,0,0,0,0,0,0
+a2b_ret:
+        rts
+a2b_show:
+        lda a2b_par             ; sprite
+        cmp a2b_table
+        bcs a2b_ret
+        asl
+        asl
+        asl
+        tax                     ; 8 × sprite
+        lda a2b_par+4           ; frame
+        cmp a2b_table+12,x
+        bcs a2b_ret
+        lda a2b_table+8,x       ; données de la frame 0
+        sta $F0
+        lda a2b_table+9,x
+        sta $F1
+        ldy a2b_par+4
+        beq a2b_col
+a2b_mul:
+        clc
+        lda $F0
+        adc a2b_table+10,x
+        sta $F0
+        lda $F1
+        adc a2b_table+11,x
+        sta $F1
+        dey
+        bne a2b_mul
+a2b_col:
+        lda a2b_par+1           ; colonne = (x / unité) × pas
+        sta $FA
+        lda a2b_par+2
+        sta $FB
+        ldy #0
+a2b_div:
+        lda $FA
+        sec
+        sbc a2b_table+1
+        pha
+        lda $FB
+        sbc #0
+        bcc a2b_quot
+        sta $FB
+        pla
+        sta $FA
+        iny
+        bne a2b_div
+        rts                     ; x démesuré : rien
+a2b_quot:
+        pla
+        tya
+        ldy a2b_table+2
+        cpy #2
+        bne a2b_pas1
+        asl
+        bcs a2b_out             ; colonne > 255 : x démesuré
+a2b_pas1:
+        sta $F3
+        clc
+        adc a2b_table+13,x      ; + largeur
+        bcs a2b_out
+        cmp a2b_table+5
+        beq a2b_xok
+        bcs a2b_out
+a2b_xok:
+        lda a2b_par+3           ; ligne ou rangée = y / unité
+        ldy a2b_table+3
+        cpy #2
+        bne a2b_y1
+        lsr
+a2b_y1: sta $F2
+        clc
+        adc a2b_table+14,x      ; + hauteur
+        bcs a2b_out
+        cmp a2b_table+6
+        beq a2b_yok
+        bcs a2b_out
+a2b_yok:
+        lda a2b_table+13,x
+        sta $F4
+        lda a2b_table+14,x
+        sta $F5
+        lda a2b_table+4
+        sta $F6
+        jmp a2b_draw
+a2b_out:
+        rts
+\end{lstlisting}
+
+\noindent Le commentaire d'en-tête cite aussi \code{a2\_dhgr\_draw}, qui
+a la même interface, mais aucune constante ne l'assemble à la suite du
+préambule : la double haute résolution n'est pas proposée
+(section~\ref{sec:basic-a2-tests}).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Adresses des étiquettes du bloc (listing de
+    \code{vasm6502\_oldstyle -L}, assemblage refait pour cette rédaction,
+    binaires identiques à \code{A2B\_HGR} et \code{A2B\_LORES}). Le
+    préambule est le même dans les deux variantes, jusqu'à \hex{\$60F0}.}
+  \label{tab:a2b-labels}
+  \begin{tabularx}{\linewidth}{@{}llX@{}}
+    \toprule
+    Adresse & Étiquette & Rôle \\
+    \midrule
+    \hex{\$6000} & \code{a2b\_entry} & \code{jmp a2b\_call} : point d'entrée de \code{CALL 24576} \\
+    \hex{\$6003}--\hex{\$6007} & \code{a2b\_par} & sprite, $x$ bas, $x$ haut, $y$, frame : cibles des \code{POKE 24579} à~\code{24583} \\
+    \hex{\$6008} & \code{a2b\_amp} & entrée du vecteur \code{\&} (\code{JMP \$6008}, octets 76, 8, 96) \\
+    \hex{\$602D} & \code{a2b\_call} & sauvegarde de \hex{\$F0}--\hex{\$FB}, \code{jsr a2b\_show}, restauration \\
+    \hex{\$6045} & \code{a2b\_save} & 12~octets de sauvegarde \\
+    \hex{\$6051} & \code{a2b\_ret} & \code{rts} proche (voir ci-dessous) \\
+    \hex{\$6052} & \code{a2b\_show} & contrôles, adresse de la frame (\code{a2b\_mul}, \hex{\$6075}), colonne (\code{a2b\_col}, \hex{\$6087} ; \code{a2b\_div}, \hex{\$6093}), bornes (\code{a2b\_quot}, \hex{\$60A9}, à \hex{\$60DD} ; \code{a2b\_pas1}, \hex{\$60B5}), page zéro et saut (\code{a2b\_yok}, \hex{\$60DE}) \\
+    \hex{\$60F0} & \code{a2b\_out} & \code{rts} \\
+    \hex{\$60F1} & \code{a2b\_draw} & \code{a2\_draw\_masked} (69~octets, tables \code{a2\_lo} en \hex{\$6136}, \code{a2\_hi} en \hex{\$61F6}) ou \code{a2\_lores\_draw} (89~octets, tables \code{a2\_txt\_lo} en \hex{\$614A}, \code{a2\_txt\_hi} en \hex{\$6162}) \\
+    \hex{\$62B6} / \hex{\$617A} & \code{a2b\_table} & table des sprites (HGR / LGR et DLGR), soit $\hex{\$6000} + 694$ ou $+ 378$ \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Deux entrées.} \code{CALL 24576} saute en \code{a2b\_call} :
+les paramètres ont été déposés en \code{a2b\_par} par cinq \code{POKE}.
+Le vecteur \code{\&} entre en \code{a2b\_amp}, que l'Applesoft atteint
+par \code{JMP \$3F5} quand il rencontre le jeton \code{\&}, son
+pointeur de texte sur ce qui suit le jeton. La routine y lit ses quatre
+paramètres comme le fait l'interpréteur pour ses propres
+instructions~\cite{whats-where} :
+
+\begin{enumerate}
+  \item \code{GETBYT} (\hex{\$E6F8}) évalue une expression et rend dans
+    \code{X} sa valeur entière 0--255 : le numéro de sprite ;
+  \item \code{CHKCOM} (\hex{\$DEBE}) exige une virgule ;
+  \item \code{FRMNUM} (\hex{\$DD67}) évalue l'expression de $x$, puis
+    \code{GETADR} (\hex{\$E752}) la convertit en entier de 16~bits dans
+    \code{LINNUM} (\hex{\$50}/\hex{\$51}) : $x$ peut dépasser 255, ce qui
+    n'a d'intérêt qu'en haute résolution (140 de large) ;
+  \item \code{COMBYTE} (\hex{\$E74C}), virgule puis octet, deux fois :
+    $y$, puis la frame.
+\end{enumerate}
+
+\noindent Un octet hors de 0--255 ou une virgule manquante provoquent
+les erreurs habituelles de l'Applesoft (\texttt{ILLEGAL QUANTITY},
+\texttt{SYNTAX ERROR}) avant tout dessin. \code{GETADR} accepte, d'après
+la référence, $-65\,535$ à 65\,535 et prend un négatif modulo 65\,536
+(c'est ce qui permet \code{CALL -1998}) : un $x$ négatif devient donc un
+grand $x$, refusé par la division, par le contrôle du doublement ou par
+les bornes. Ces comportements découlent des sous-programmes employés et ne sont
+pas testés. \code{a2b\_amp} se termine
+sans saut sur \code{a2b\_call} : les deux familles partagent la suite.
+
+\paragraph{Page zéro.} Les routines de \code{a2-asm} prennent leurs
+entrées et leurs variables en \hex{\$F0}--\hex{\$FB} (contrat du
+tableau~\ref{tab:asm-a2}) ; dans un programme assembleur, ces octets sont
+libres, mais l'Applesoft en emploie une partie (\code{[a2-basic]} : vitesse
+de \code{SPEED=} en \hex{\$F1}, masque d'inversion de
+\code{INVERSE}/\code{FLASH} en \hex{\$F3}, rotation des formes en
+\hex{\$F9}\dots). \code{a2b\_call} copie donc les douze octets dans
+\code{a2b\_save} avant \code{jsr a2b\_show} et les remet après : le
+programme BASIC continue avec sa vitesse, son mode d'affichage et sa
+rotation intacts. Le préambule écrit lui-même \hex{\$F0}--\hex{\$F6},
+\hex{\$FA} et \hex{\$FB} ; la routine écrit le reste.
+
+\paragraph{Contrôles et adresse de la frame.} \code{a2b\_show} refuse un
+numéro de sprite au moins égal au nombre de sprites (premier octet de la
+table) et une frame au moins égale au nombre de frames du sprite ; le
+numéro, au plus 30 (\code{blob} limite la table à 31~sprites), est
+multiplié par~8 par trois \code{asl} pour indexer la fiche. L'adresse de
+la frame~0 (absolue) est recopiée en \hex{\$F0}/\hex{\$F1}, puis la taille
+d'une frame y est ajoutée autant de fois que le numéro de frame
+(\code{a2b\_mul}) : au plus 254~additions de 16~bits, sans multiplication
+matérielle.
+
+\paragraph{Colonne : division par soustractions successives.} La
+colonne d'octet est
+\[
+  \mathit{colonne} = \left\lfloor \frac{x}{u_x} \right\rfloor \times p,
+\]
+où $u_x$ est l'\emph{unité de $x$} et $p$ le nombre de \emph{colonnes par
+pas}, lus dans l'en-tête de la table (tableau~\ref{tab:vec-a2b-table}) :
+$u_x = 7$, $p = 2$ en haute résolution, où 7~points logiques occupent
+2~octets et où une colonne paire garde les groupes de couleurs ;
+$u_x = 1$, $p = 1$ en basse résolution (un octet par bloc de large) ;
+$u_x = 2$, $p = 1$ en double basse résolution (une colonne porte un bloc
+de la mémoire auxiliaire et un de la principale). Le 6502 ne divise pas :
+\code{a2b\_div} soustrait $u_x$ de $x$ (16~bits, en \hex{\$FA}/\hex{\$FB})
+tant que le résultat reste positif et compte les soustractions dans
+\code{Y}. Un quotient qui atteindrait 256 (\code{iny} revenant à~0) fait
+renoncer au dessin (\code{rts} \enquote{x démesuré}). Le quotient est
+doublé par \code{asl} si $p = 2$ ; une retenue (quotient de 128 à~255)
+fait aussi renoncer (\code{bcs a2b\_out}, voir ci-dessous). Les \code{x} intermédiaires sont donc
+arrondis par défaut : 7~points en haute résolution, 2~blocs en double
+basse résolution.
+
+\paragraph{Bornes.} La colonne plus la largeur doit rester inférieure ou
+égale au nombre de colonnes de l'écran (40) : \code{adc} suivi de
+\code{bcs a2b\_out} (dépassement de 255), puis \code{cmp},
+\code{beq a2b\_xok} et \code{bcs a2b\_out}. $y$ est divisé par l'\emph{unité
+de $y$} ($u_y = 2$ par \code{lsr} en basse et double basse résolution,
+une rangée de texte portant deux blocs ; $u_y = 1$ en haute résolution) ;
+la ligne ou la rangée plus la hauteur doit rester $\leq 192$ ou $\leq
+24$. Un sprite qui sortirait de l'écran n'est donc pas dessiné, jamais
+découpé : les routines n'ont pas de découpage, et leurs tables n'ont que
+192 ou 24~entrées. Enfin \hex{\$F2} (ligne ou rangée), \hex{\$F3}
+(colonne), \hex{\$F4} (largeur), \hex{\$F5} (hauteur) et \hex{\$F6}
+(cinquième octet de l'en-tête : 1 en DLGR pour traiter le plan auxiliaire,
+0 sinon ; \code{a2\_draw\_masked} réutilise \hex{\$F6} comme compteur)
+sont écrits, et \code{jmp a2b\_draw} passe à la routine, dont le
+\code{rts} revient dans \code{a2b\_call}.
+
+\paragraph{Pourquoi \code{a2b\_ret}.} Un branchement conditionnel du
+6502 a un déplacement signé d'un octet : $-128$ à $+127$ à partir de
+l'instruction suivante. Les deux premiers refus (\code{bcs} en
+\hex{\$6058} et \hex{\$6064}) visent la fin de \code{a2b\_show}, mais
+\code{a2b\_out} est en \hex{\$60F0}, à $+150$ et $+138$~octets. Un
+\code{rts} isolé, \code{a2b\_ret}, est donc placé juste avant
+\code{a2b\_show} (\hex{\$6051}), à portée (\hex{B0 F7}, soit $-9$, et
+\hex{B0 EB}, $-21$). Pour cette rédaction, le préambule a été assemblé
+avec ces deux branchements dirigés vers \code{a2b\_out} : vasm refuse
+(\enquote{\texttt{error 2007 \dots: branch destination out of range}},
+lignes 52 et~59). Les refus suivants (\hex{\$60B3} et au-delà) sont à
+au plus 59~octets de \code{a2b\_out} et y vont directement.
+
+\paragraph{Correction : $x \geq 896$ en haute résolution.} En
+haute résolution ($p = 2$), un quotient de 128 à~255, soit $896 \leq x
+\leq 1\,791$, déborde dans le \code{asl}. Dans la première version du
+préambule, cette retenue était effacée par le \code{clc} qui précède
+l'addition de la largeur : la colonne devenait $(2q) \bmod 256$, de 0
+à~254, et le sprite était \emph{dessiné} dès que cette colonne plus la
+largeur tenait dans les 40~colonnes (par exemple \code{\& 0,896,20,0} en
+colonne~0), contrairement à la promesse du commentaire de module
+(\enquote{un sprite qui sortirait de l'écran n'est pas dessiné}). Le
+défaut, relevé à la lecture du préambule pendant la rédaction de cette
+section, a été corrigé le 28~novembre 2026 par la ligne \code{bcs
+a2b\_out} placée juste après le \code{asl} (\hex{\$60B3}, \hex{B0 3B},
+soit $+59$) : une colonne supérieure à 255 fait renoncer au dessin. Le
+préambule passe de 239 à 241~octets, \code{A2B\_HGR} de 692 à 694 et
+\code{A2B\_LORES} de 376 à 378, et toutes les étiquettes qui suivent
+avancent de 2~octets (tableau~\ref{tab:a2b-labels}). La cible
+\code{a2-basic} vérifie désormais le refus dans l'émulateur : un appel
+avec $x = 896$ (la valeur que l'ancien code dessinait en colonne~0) à la
+ligne~40 laisse intacte sa zone témoin (section~\ref{sec:basic-a2-verif}).
+La basse et la double basse résolution ($p = 1$) n'étaient pas touchées :
+un quotient de 256 est refusé, et un quotient de 41 à~255 dépasse la
+borne ; la cible y appelle quand même la routine avec $x = 300$.
+
+\paragraph{Table.} \code{blob} ajoute au code du mode un en-tête de
+8~octets, puis une fiche de 8~octets par sprite, puis les frames de
+chaque sprite à la suite. Les adresses de données sont \emph{absolues} :
+la première vaut $\code{BASE} + \mathit{code} + 8 + 8n$ pour $n$~sprites.
+Tout est petit-boutiste, comme le 6502.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Table du bloc : vecteur du test
+    \code{basic::apple2::tests::blob\_layout} (un sprite de 2~colonnes sur
+    1~ligne, deux frames de 4~octets) et du programme réel du
+    listing~\ref{lst:basic-a2-program} (sprite de 14×16, deux frames).}
+  \label{tab:vec-a2b-table}
+  \small
+  \begin{tabularx}{\linewidth}{@{}p{2.2cm}p{3.6cm}X@{}}
+    \toprule
+    Octets & Contenu & Valeurs \\
+    \midrule
+    en-tête +0 & nombre de sprites & 1 \\
+    +1 & unité de $x$ (points ou blocs par pas) & HGR~7, LGR~1, DLGR~2 \\
+    +2 & colonnes par pas & HGR~2, LGR~1, DLGR~1 \\
+    +3 & unité de $y$ & HGR~1, LGR~2, DLGR~2 \\
+    +4 & valeur de \hex{\$F6} & HGR~0, LGR~0, DLGR~1 \\
+    +5, +6 & colonnes, lignes (ou rangées) de l'écran & 40, 192 (HGR) ; 40, 24 \\
+    +7 & 0 & 0 \\
+    \midrule
+    \multicolumn{3}{@{}p{\linewidth}@{}}{test, HGR : \code{[1, 7, 2, 1, 0, 40, 192, 0]} ; DLGR : \code{[1, 2, 1, 2, 1, 40, 24, 0]} ; LGR (lu dans \fichier{verif-a-lgr.bas}, non \code{assert}é) : \code{[1, 1, 1, 2, 0, 40, 24, 0]}} \\
+    \midrule
+    fiche +0, +1 & données de la frame~0 (absolues) & test : $\hex{\$6000} + 694 + 16 = \hex{\$62C6}$, octets \hex{C6 62} \\
+    +2, +3 & octets par frame & test : 4 (\hex{04 00}) ; réel : 128 (\hex{80 00}) \\
+    +4 & frames & 2 \\
+    +5 & largeur en colonnes & test : 2 ; réel : 4 \\
+    +6 & hauteur en lignes ou rangées & test : 1 ; réel : 16 \\
+    +7 & 0 & 0 \\
+    \midrule
+    \multicolumn{3}{@{}p{\linewidth}@{}}{test : fiche \code{[0xC6, 0x62, 4, 0, 2, 2, 1, 0]}, frames \code{[0x80, 0x80, 1, 2, 0xFF, 0x80, 0, 5]} recopiées ; réel : \hex{C6 62 80 00 02 04 10 00}} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\noindent Le test écrit l'adresse comme \code{0x6000 + t + 16} (\code{t} =
+\code{A2B\_HGR.len()}) ; la valeur \hex{\$62C6} est calculée ici. Dans le
+programme réel, l'adresse est la même, le sprite étant seul :
+$\hex{\$62C6} + 2 \times 128 = \hex{\$63C6}$, soit
+$966 = 694 + 8 + 8 + 256$~octets, la taille annoncée par le commentaire du
+programme.
+
+% ---------------------------------------------------------------------------
+\subsection{Programme Applesoft engendré}
+\label{sec:basic-a2-program}
+
+La fonction privée \code{text} écrit le programme avec
+\code{basic::Program} ; \code{program} l'appelle deux fois, en
+hexadécimal et en décimal, et garde le \textbf{texte le plus court}
+(l'hexadécimal à égalité ; option \code{data} sinon) : le livrable étant
+un texte à saisir, c'est sa longueur qui compte. Une ligne est réservée
+vide pendant la génération et remplie à la fin, quand le numéro de la
+ligne \code{DATA n} est connu : le contrôle de la somme. Le programme est
+en \textbf{majuscules}, la forme sûre pour l'Applesoft, et ses lignes font moins de
+239~caractères, la longueur de la ligne de saisie (test \code{programs}).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Structure du programme produit par \code{basic::apple2::text}
+    (numéros du listing~\ref{lst:basic-a2-program}, famille~A, HGR,
+    \code{exemple=non}).}
+  \label{tab:a2-program-layout}
+  \begin{tabularx}{\linewidth}{@{}p{3.0cm}X@{}}
+    \toprule
+    Lignes & Contenu \\
+    \midrule
+    commentaires (10--40) & \code{REM <TITRE> (FAMILLE A, CALL 24576)} ou \code{(FAMILLE B, VECTEUR \&)} ; famille~A : deux lignes \code{REM POKE 24579,SPRITE \dots} et \code{REM POKE 24583,FRAME : CALL 24576} ; famille~B : \code{REM AFFICHER : \& SPRITE,X,Y,FRAME} ; puis \code{REM X EN \dots, Y EN \dots ; BLOC DE n OCTETS EN \$6000} \\
+    mémoire (50) & \code{HIMEM: 24576} \\
+    écran (60) & \code{setup(mode)} : une ligne en HGR et en LGR, trois en DLGR (tableau~\ref{tab:a2-setup}) \\
+    chargeur (70--130) & \code{A = 24576 : READ N}, \code{FOR L = 1 TO N} ; hexadécimal : \code{READ D\$,C}, décodage par paires, \code{POKE A,V : A = A + 1 : S = S + V} ; décimal : \code{READ K : S = 0 : FOR I = 1 TO K : READ V : POKE A,V : \dots : NEXT I : READ C} ; ligne réservée : \code{IF S < > C THEN PRINT "ERREUR LIGNE DATA ";z + L * pas : END} ; \code{NEXT L} \\
+    famille~B & \code{POKE 1013,76 : POKE 1014,8 : POKE 1015,96 : REM \& -> \$6008} (absente en famille~A, test \code{programs}) \\
+    exemple (facultatif) & selon le mode (ci-dessous) ; boucle sans fin \\
+    fin (140) & \code{END} \\
+    \code{DATA} (150--460) & \code{DATA n}, puis $n$ lignes de 32~octets (64~chiffres hexadécimaux entre guillemets) suivis de leur somme, ou de $k \leq 16$~octets décimaux précédés de $k$ et suivis de la somme \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Chargeur.} Les lignes \code{DATA} et leurs sommes sont celles
+de \code{data\_payloads} (section~\ref{sec:basic-data}) ; \code{A} part de
+24\,576 et avance d'un octet par \code{POKE}. Le décodage hexadécimal
+d'un chiffre est \code{H = ASC ( MID\$ (D\$,I,1)) - 48 : H = H - 7 * (H >
+9)} : la comparaison \code{(H > 9)} vaut~1 si le chiffre est une lettre
+\code{A}--\code{F} (codes 65--70, donc $H$ = 17--22, ramené à 10--15), 0
+sinon. Comme pour le SuperBASIC, le décodeur suppose qu'une comparaison
+vraie vaut~1 en Applesoft (et non $-1$ comme en BASIC~V2) ; dans le cas
+contraire, la somme de la première ligne échouerait et le programme
+s'arrêterait sur son message, ce que l'exécution dans MAME exclut. Le
+message nomme la ligne fautive : $z + L \times \mathit{pas}$, $z$ étant
+le numéro de la ligne \code{DATA n} (\code{150 + L * 10} dans le
+listing). Sans exemple, le programme s'arrête sur \code{END}, avant les
+\code{DATA}.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Mise en place de l'écran (\code{setup}, \fichier{basic/apple2.rs})
+    et commutateurs écrits~\cite{a2e-techref} (\code{[a2-basic]},
+    ligne \enquote{Écran}).}
+  \label{tab:a2-setup}
+  \small
+  \begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    Mode & Lignes et effet \\
+    \midrule
+    HGR & \code{HGR : POKE 49234,0} : \code{HGR} efface la page~1 et l'affiche en mode mixte ; \code{POKE 49234} (\hex{\$C052}, \code{MIXCLR}) passe en plein écran \\
+    LGR & \code{GR : POKE 49234,0 : CALL -1998} : \code{GR} n'efface que les 40~premières lignes de blocs ; \code{CALL -1998} (\hex{\$F832}, \code{CLRSCR} du moniteur) efface les 48 \\
+    DLGR & comme LGR, puis \code{POKE 49165,0} (\hex{\$C00D}, \code{80COL}) et \code{POKE 49246,0} (\hex{\$C05E}, \code{AN3} à~0) ; puis \code{POKE 49153,0 : POKE 49237,0} (\hex{\$C001} \code{80STORE}, \hex{\$C055} \code{PAGE2} : la page texte bascule en mémoire auxiliaire), mise à~0 des 24~rangées de 40~octets par une boucle \code{FOR}/\code{POKE} (adresse de rangée $1024 + 128 (R \bmod 8) + 40 \lfloor R/8 \rfloor$), \code{POKE 49236,0 : POKE 49152,0} (\hex{\$C054} \code{PAGE1}, \hex{\$C000} \code{80STORE} à~0) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Exemple.} L'exemple affiche le premier sprite au centre ; le
+délai entre deux frames est une boucle vide \code{FOR T = 1 TO d : NEXT
+T} avec $d = \mathrm{round}(500 / \max(\mathit{fps}, 0{,}5))$, au
+moins~1 : une attente \emph{approximative} (commentaire de
+\code{Example}), dont la cadence n'a pas été mesurée.
+\begin{itemize}
+  \item \textbf{HGR} : $x = \lfloor \lfloor (140 - w)/2 \rfloor / 7
+    \rfloor \times 7$ (points logiques, arrondi à 7), $y = \lfloor (192 -
+    h)/2 \rfloor$ ; pour chaque frame, \code{HCOLOR= 0} et une ligne
+    \code{HPLOT 2x,Z TO 2(x+w)-1,Z} par ligne du sprite efface le
+    rectangle --- \code{HPLOT} compte en points de l'écran (280 de large),
+    d'où le facteur~2 ; le test \code{programs} vérifie \code{HPLOT
+    126,Z TO 139,Z} pour un sprite de 7×1 ($x = 63$) ; puis l'appel, le
+    délai, \code{NEXT F} et \code{GOTO} au début de la boucle ;
+  \item \textbf{LGR} : $x = \lfloor (40 - w)/2 \rfloor$, $y$ = $\lfloor
+    (48 - h)/2 \rfloor$ arrondi au pair (rangée) ; \code{COLOR= 0} et
+    \code{HLIN x,x+w-1 AT Z} effacent le rectangle (test : \code{\&
+    0,16,22,F} et \code{HLIN 16,22 AT Z} pour 7×1) ;
+  \item \textbf{DLGR} : l'Applesoft n'a pas de primitive de tracé en
+    double basse résolution ; les frames sont affichées \emph{côte à
+    côte}, sans animation, en $X = 2 + F \times s$ avec $s$ = largeur + 2
+    arrondie au pair, en sautant celles qui dépasseraient 80~blocs ; le
+    programme se termine par une ligne \code{GOTO} sur elle-même.
+\end{itemize}
+
+\paragraph{Pourquoi une boucle finale en basse résolution.} En LGR et en
+DLGR, l'écran graphique \emph{est} la page texte~1. Si le programme se
+terminait, l'Applesoft afficherait son invite \code{]} dans la fenêtre de
+texte, qui reste celle des quatre dernières rangées après \code{GR}, et la
+ferait défiler : les octets écrits apparaîtraient comme des blocs
+colorés en bas de l'image (\code{[a2-basic]}, ligne \enquote{Fin de
+programme}, constat fait dans MAME pendant la mise au point). D'où la
+boucle de l'exemple DLGR (commentaire de \code{text}) ; les exemples HGR
+et LGR bouclent déjà sur l'animation, et la haute résolution n'est pas
+concernée (page~\hex{\$2000}). Sans exemple, le programme d'un utilisateur
+qui ne fait rien après le chargement en basse résolution verra donc son
+image souillée par l'invite : c'est à lui de ne pas terminer le programme.
+Les lignes de vérification se terminent de même par une boucle.
+
+\begin{lstlisting}[language={},caption={Programme \code{a2-basic}
+  (famille~A, HGR) du projet de test de \crate{sprite-verify} : sortie
+  réelle, \fichier{target/verify/a2-basic/verif-a-hgr.bas}, écrite le
+  28~novembre 2026 à 13~h~46. Lignes 10 à~460 : programme exporté
+  (\code{exemple=non}), où \code{140 END} est devenu \code{140 GOTO 470} ;
+  lignes 470 à~610 : lignes de vérification (six rectangles de fond,
+  frames~0 et~1, deux appels hors de l'écran, deux hors table, un avec
+  $x = 896$, témoin, attente).},label={lst:basic-a2-program}]
+10 REM VERIF-A2 - APPLE //E (FAMILLE A, CALL 24576)
+20 REM POKE 24579,SPRITE : POKE 24580,X : POKE 24581,0 : POKE 24582,Y
+30 REM POKE 24583,FRAME : CALL 24576
+40 REM X EN POINTS 0-139 (PAR 7), Y EN LIGNES 0-191 ; BLOC DE 966 OCTETS EN $6000
+50 HIMEM: 24576
+60 HGR : POKE 49234,0
+70 A = 24576 : READ N
+80 FOR L = 1 TO N
+90 READ D$,C : S = 0 : FOR I = 1 TO LEN (D$) STEP 2
+100 H = ASC ( MID$ (D$,I,1)) - 48 : H = H - 7 * (H > 9) : G = ASC ( MID$ (D$,I + 1,1)) - 48 : G = G - 7 * (G > 9)
+110 V = 16 * H + G : POKE A,V : A = A + 1 : S = S + V : NEXT I
+120 IF S < > C THEN PRINT "ERREUR LIGNE DATA ";150 + L * 10 : END
+130 NEXT L
+140 GOTO 470
+150 DATA 31
+160 DATA "4C2D60000000000020F8E68E036020BEDE2067DD2052E7A5508D0460A5518D05",2991
+170 DATA "60204CE78E0660204CE78E0760A20BB5F09D4560CA10F8205260A20BBD456095",3531
+180 DATA "F0CA10F86000000000000000000000000060AD0360CDB662B0F70A0A0AAAAD07",2458
+190 DATA "60DDC262B0EBBDBE6285F0BDBF6285F1AC0760F01218A5F07DC06285F0A5F17D",5003
+200 DATA "C16285F188D0EEAD046085FAAD056085FBA000A5FA38EDB76248A5FBE9009009",4584
+210 DATA "85FB6885FAC8D0EB606898ACB862C002D0030AB03B85F3187DC362B033CDBB62",4505
+220 DATA "F002B02CAD0660ACB962C002D0014A85F2187DC462B019CDBC62F002B012BDC3",3999
+230 DATA "6285F4BDC46285F5ADBA6285F64CF16060A5F585F6A6F218BD366165F385FABD",5158
+240 DATA "F661690085FB18A5F065F485F8A5F1690085F9A000B1FA31F011F891FAC8C4F4",5056
+250 DATA "D0F318A5F865F485F0A5F9690085F1E6F2C6F6D0C06000000000000000008080",4167
+260 DATA "8080808080800000000000000000808080808080808000000000000000008080",2048
+270 DATA "808080808080000000000000000080808080808080802828282828282828A8A8",2448
+280 DATA "A8A8A8A8A8A82828282828282828A8A8A8A8A8A8A8A82828282828282828A8A8",3328
+290 DATA "A8A8A8A8A8A82828282828282828A8A8A8A8A8A8A8A85050505050505050D0D0",3728
+300 DATA "D0D0D0D0D0D05050505050505050D0D0D0D0D0D0D0D05050505050505050D0D0",4608
+310 DATA "D0D0D0D0D0D05050505050505050D0D0D0D0D0D0D0D02024282C3034383C2024",3988
+320 DATA "282C3034383C2125292D3135393D2125292D3135393D22262A2E32363A3E2226",1508
+330 DATA "2A2E32363A3E23272B2F33373B3F23272B2F33373B3F2024282C3034383C2024",1532
+340 DATA "282C3034383C2125292D3135393D2125292D3135393D22262A2E32363A3E2226",1508
+350 DATA "2A2E32363A3E23272B2F33373B3F23272B2F33373B3F2024282C3034383C2024",1532
+360 DATA "282C3034383C2125292D3135393D2125292D3135393D22262A2E32363A3E2226",1508
+370 DATA "2A2E32363A3E23272B2F33373B3F23272B2F33373B3F010702010028C000C662",1635
+380 DATA "800002041000030003001C397064B00030000CB9C2E40006000627481C390060",1600
+390 DATA "0060A78E9C990C000C004113234E400140018992A7CE00180018726449030300",2062
+400 DATA "0300F0E4C893B00030000C394264000600869CB9F26000600060270E1C190C00",2406
+410 DATA "0C00A3CE90B9400140010912274E00180018C983A7C603000300706448133000",2086
+420 DATA "3000C2E4C99343E133181C184064B0183C860CA1C2600C0643E723481C184361",2897
+430 DATA "B078A48E0C813C180C06410323484C0743618190A48EC3793018300449033318",2437
+440 DATA "8F06C0E44091BC06F3610039000443E7309E9C18C26030F80C66070610190C06",2829
+450 DATA "4FE1A3C89018436170190812074630180C1EC983A3C00F86436170600812F361",2927
+460 DATA "30180084C983",536
+470 FOR Y = 18 TO 37 : B = 8192 + 1024 * (Y - 8 * INT (Y / 8)) + 128 * (INT (Y / 8) - 8 * INT (Y / 64)) + 40 * INT (Y / 64) : FOR X = 2 TO 9 : POKE B + X,170 + 43 * (X - 2 * INT (X / 2)) : NEXT X,Y
+480 FOR Y = 99 TO 118 : B = 8192 + 1024 * (Y - 8 * INT (Y / 8)) + 128 * (INT (Y / 8) - 8 * INT (Y / 64)) + 40 * INT (Y / 64) : FOR X = 18 TO 25 : POKE B + X,170 + 43 * (X - 2 * INT (X / 2)) : NEXT X,Y
+490 FOR Y = 60 TO 76 : B = 8192 + 1024 * (Y - 8 * INT (Y / 8)) + 128 * (INT (Y / 8) - 8 * INT (Y / 64)) + 40 * INT (Y / 64) : FOR X = 34 TO 39 : POKE B + X,170 + 43 * (X - 2 * INT (X / 2)) : NEXT X,Y
+500 FOR Y = 186 TO 191 : B = 8192 + 1024 * (Y - 8 * INT (Y / 8)) + 128 * (INT (Y / 8) - 8 * INT (Y / 64)) + 40 * INT (Y / 64) : FOR X = 0 TO 5 : POKE B + X,170 + 43 * (X - 2 * INT (X / 2)) : NEXT X,Y
+510 FOR Y = 138 TO 157 : B = 8192 + 1024 * (Y - 8 * INT (Y / 8)) + 128 * (INT (Y / 8) - 8 * INT (Y / 64)) + 40 * INT (Y / 64) : FOR X = 8 TO 15 : POKE B + X,170 + 43 * (X - 2 * INT (X / 2)) : NEXT X,Y
+520 FOR Y = 40 TO 56 : B = 8192 + 1024 * (Y - 8 * INT (Y / 8)) + 128 * (INT (Y / 8) - 8 * INT (Y / 64)) + 40 * INT (Y / 64) : FOR X = 0 TO 5 : POKE B + X,170 + 43 * (X - 2 * INT (X / 2)) : NEXT X,Y
+530 POKE 24579,0 : POKE 24580,14 : POKE 24581,0 : POKE 24582,20 : POKE 24583,0 : CALL 24576
+540 POKE 24579,0 : POKE 24580,70 : POKE 24581,0 : POKE 24582,101 : POKE 24583,1 : CALL 24576
+550 POKE 24579,0 : POKE 24580,133 : POKE 24581,0 : POKE 24582,60 : POKE 24583,0 : CALL 24576
+560 POKE 24579,0 : POKE 24580,0 : POKE 24581,0 : POKE 24582,186 : POKE 24583,0 : CALL 24576
+570 POKE 24579,5 : POKE 24580,35 : POKE 24581,0 : POKE 24582,140 : POKE 24583,0 : CALL 24576
+580 POKE 24579,0 : POKE 24580,35 : POKE 24581,0 : POKE 24582,140 : POKE 24583,7 : CALL 24576
+590 POKE 24579,0 : POKE 24580,128 : POKE 24581,3 : POKE 24582,40 : POKE 24583,0 : CALL 24576
+600 POKE 768,123
+610 GOTO 610
+\end{lstlisting}
+
+\begin{lstlisting}[language={},caption={Lignes propres à la famille~B
+  (\code{a2-basic-ext}) dans le même projet : extraits réels de
+  \fichier{target/verify/a2-basic/verif-b-hgr.bas} (28~novembre 2026,
+  13~h~46) ; les lignes \code{DATA} (150 à~460) et les rectangles (470
+  à~520) sont identiques à ceux de la famille~A : la famille~B a un
+  commentaire de moins et la ligne \code{POKE 1013} en plus.},label={lst:basic-a2-program-b}]
+10 REM VERIF-A2 - APPLE //E (FAMILLE B, VECTEUR &)
+20 REM AFFICHER : & SPRITE,X,Y,FRAME
+110 IF S < > C THEN PRINT "ERREUR LIGNE DATA ";150 + L * 10 : END
+130 POKE 1013,76 : POKE 1014,8 : POKE 1015,96 : REM & -> $6008
+530 & 0,14,20,0
+540 & 0,70,101,1
+550 & 0,133,60,0
+560 & 0,0,186,0
+570 & 5,35,140,0
+580 & 0,35,140,7
+590 & 0,896,40,0
+\end{lstlisting}
+
+Ces listings sont des sorties réelles, écrites par la cible le
+28~novembre 2026 à 13~h~46 (rapport à 13~h~47), juste après les
+dernières modifications de \fichier{basic/apple2.rs} et de
+\fichier{sprite-verify/src/a2\_basic.rs} (13~h~46 également, quelques
+secondes avant le premier programme) et de \fichier{export.rs}
+(13~h~35). Pour cette rédaction, les sommes des
+lignes \code{DATA} des six programmes (familles~A et~B, HGR, LGR, DLGR,
+dont le cas décimal \fichier{verif-b-dlgr.bas}) ont été recalculées
+(aucun écart), les premiers octets chargés comparés à \code{A2B\_HGR}
+(694) ou \code{A2B\_LORES} (378) (identiques) et les en-têtes et fiches
+relevés (tableau~\ref{tab:vec-a2b-table}) ; aucune ligne n'atteint
+239~caractères (200 au plus). Les coordonnées des appels suivent les
+unités du mode : $x = 14$ (colonne~4), 70 (colonne~20), 133 (colonne~38,
+hors écran), 0 et~35 (colonne~10, appels hors table) en HGR, $y$ en
+lignes ; en famille~A, $x = 896$ s'écrit \code{POKE 24580,128 : POKE
+24581,3} ($128 + 3 \times 256$). En basse résolution, $x$ est en blocs et
+$y = 2 \times$ rangée (\code{\& 0,8,6,0} en DLGR place la frame~0 en
+colonne~4, rangée~3 ; \code{\& 0,300,16,0} vise la rangée~8).
+
+% ---------------------------------------------------------------------------
+\subsection{Vérification de l'Apple //e dans MAME : saisie au clavier}
+\label{sec:basic-a2-verif}
+
+Le module \fichier{crates/sprite-verify/src/a2\_basic.rs} fournit la
+cible \code{a2-basic} (fonction \code{run}, fonction privée
+\code{run\_case}). Il exécute dans MAME le programme \emph{tel que
+l'export le produit}, complété de lignes de vérification, en six cas :
+\code{a2-basic} puis \code{a2-basic-ext}, chacun en \code{sw-hgr},
+\code{sw-lgr} et \code{sw-dlgr} (tableau~\ref{tab:a2-basic-cases}) ;
+le cas \code{a2-basic-ext} + \code{sw-dlgr} emploie les \code{DATA}
+décimales (paramètre \code{decimal} de \code{run\_case}).
+
+\begin{enumerate}
+  \item \code{run} exige \code{mame} (\enquote{\texttt{outil manquant :
+    mame}}) ; vasm n'est pas nécessaire, le code chargé étant
+    \code{A2B\_HGR} ou \code{A2B\_LORES}. Les ROM \fichier{apple2e.zip}
+    sont trouvées et copiées dans
+    \fichier{target/verify-cache/apple2/roms/} par
+    \code{apple2::prepare\_roms}, devenue \code{pub(crate)}, comme pour la
+    cible \code{apple2} (section~\ref{sec:verif-a2}). Les fichiers vont
+    dans \fichier{target/verify/a2-basic/} ;
+  \item projet : celui de la cible \code{apple2} ---
+    \code{apple2::test\_project()} en HGR (14×16, les six couleurs,
+    points transparents), \code{apple2::lores\_project(mode)} en LGR (6×6)
+    et DLGR (8×6), toutes deux devenues \code{pub(crate)} --- dont le
+    sprite reçoit une frame~1, copie de la frame~0 où les points tels que
+    $(x + y) \bmod 3 = 0$ sont effacés ;
+  \item export par \code{run\_export\_with} avec \code{exemple=non}
+    (et \code{data=decimal} dans le cas décimal) ; la
+    ligne \code{END} est remplacée par \code{GOTO <dernier numéro + 10>}
+    (\enquote{\texttt{ligne END introuvable}} sinon), pour que l'exécution
+    passe aux lignes ajoutées, placées après les \code{DATA} ;
+  \item lignes ajoutées de 10 en~10 : six rectangles remplis de
+    \code{POKE} --- autour des deux positions (marge de 2~lignes en HGR,
+    d'une rangée sinon ; colonnes $c - 2$ à $c + w + 1$), puis quatre
+    \textbf{zones témoins} là où dessineraient les appels refusés : à
+    droite (colonnes $40 - w - 2$ à~39, lignes 60 à $60 + h$ en HGR,
+    rangées 8 à $8 + h$ sinon) et en bas (colonnes 0 à $w + 1$, lignes
+    186--191 ou rangées 22--23) pour les appels hors de l'écran ; autour
+    de (ligne~140, colonne~10) en HGR ou de (rangée~17, colonne~30) sinon,
+    avec la même marge, pour les appels hors table ; en (colonnes 0 à $w +
+    1$, lignes 40 à $40 + h$ ou rangées 8 à $8 + h$) pour l'appel au $x$
+    démesuré ; le fond est le motif
+    \hex{\$AA}/\hex{\$D5} (colonnes paires et impaires) en HGR,
+    \hex{\$5A} en mémoire principale et \hex{\$3C} en mémoire auxiliaire
+    (DLGR, par \code{80STORE} + \code{PAGE2}) en basse résolution ;
+    l'adresse d'une ligne est calculée en BASIC (formule entrelacée de la
+    page~1 ou de la page texte) ; puis la frame~0 en (ligne~20, colonne~4)
+    et la frame~1 en (ligne~101, colonne~20) en HGR, (rangée~3,
+    colonne~4) et (rangée~13, colonne~20) sinon ; deux appels hors de
+    l'écran, en colonne $40 - w + 2$ et en (colonne~0, ligne~186 ou
+    rangée~22), qui sortiraient à droite et en bas ; deux appels
+    \textbf{hors table} à la position de leur zone témoin, l'un avec le
+    sprite~5 (le projet n'en a qu'un), l'autre avec la frame~7 (il en a
+    deux) ; un appel au \textbf{$x$ démesuré}, $x = 896$ en HGR (quotient
+    128, colonne $256$ : la valeur que l'ancien préambule ramenait à la
+    colonne~0) ou $x = 300$ en LGR et DLGR, en ligne~40 ou en rangée~8 ;
+    enfin \code{POKE 768,123} (témoin de fin en \hex{\$0300}) et une ligne \code{GOTO} sur
+    elle-même ;
+  \item le programme est écrit sous le nom \fichier{verif-<a|b>-<hgr|lgr|dlgr>.bas} ;
+  \item modèle de l'écran sans l'émulateur : 8~Kio de mémoire principale
+    (HGR) ou 1~Kio de page texte, principale et auxiliaire, à zéro ;
+    rectangles remplis (les zones témoins restent au fond, aucun appel
+    refusé ne devant dessiner) ; frames encodées par \code{encode\_frame} ou
+    \code{encode\_lores}, comme l'export, et appliquées en
+    $(\textit{écran} \wedge \mathit{masque}) \vee \textit{données}$ aux
+    deux positions (en DLGR, plan auxiliaire puis principal) ;
+  \item exécution par MAME 0.264 (paquet \code{0.264+dfsg.1-1}) :
+    \code{timeout -k 5 900 mame apple2e -sl4 "" -sl6 ""
+    -noreadconfig -rompath <cache> -cfg\_directory \dots
+    -nvram\_directory \dots -snapshot\_directory \dots -homepath \dots
+    -video none -sound none -skip\_gameinfo -nothrottle
+    -autoboot\_script run.lua -autoboot\_delay 0}, avec la variable
+    \code{A2\_BAS} = chemin du programme ; sans carte dans les slots 4
+    et~6 (pas de contrôleur de disquette), la machine démarre directement
+    sur l'invite de l'Applesoft. Le script Lua (listing~\ref{lst:a2-lua})
+    saisit le texte, attend le témoin, prend la capture native et quitte ;
+  \item comparaison : la capture \fichier{snap/apple2e/0000.png} doit
+    mesurer 560×192 ; \emph{tout l'écran} est comparé exactement au
+    modèle : en haute résolution, chaque ligne de 40~octets est rendue par
+    \code{ntsc\_render\_row} (copie de l'algorithme de MAME,
+    section~\ref{sec:verif-a2}) puis \code{NTSC\_PALETTE} ; en basse
+    résolution, chaque bloc couvre 14×4~points de la couleur de son
+    quartet ; en DLGR, 7~points du quartet auxiliaire, \emph{tourné d'un
+    bit à gauche}, puis 7 du quartet principal.
+\end{enumerate}
+
+\begin{lstlisting}[language={},caption={[Script Lua de saisie de la cible \code{a2-basic}]Script Lua de saisie
+  (\code{RUN\_LUA}, copie exacte de
+  \fichier{crates/sprite-verify/src/a2\_basic.rs}).},label={lst:a2-lua}]
+-- sprite-verify : saisie d'un programme Applesoft, touche par touche.
+-- Le clavier de l'Apple //e ne retient qu'une touche (bit 7 de $C000 tant
+-- que le programme ne l'a pas lue en touchant $C010) : une touche envoyée
+-- avant la lecture de la précédente l'écraserait. On n'envoie donc la
+-- touche suivante qu'une fois la file vide et le bit 7 retombé.
+local f = assert(io.open(os.getenv("A2_BAS"), "r")); local text = f:read("*a"); f:close()
+text = text .. "RUN\n"
+B = B or { step = 0, i = 1, t = 0 }
+local kb = manager.machine.natkeyboard
+local mem = manager.machine.devices[":maincpu"].spaces["program"]
+sub = emu.add_machine_frame_notifier(function()
+  local t = manager.machine.time:as_double()
+  if B.step == 0 and t >= 3 then
+    B.step = 1
+  elseif B.step == 1 then
+    if not kb.is_posting and (mem:read_u8(0xC000) & 0x80) == 0 then
+      if B.i > #text then B.step = 2 else
+        kb:post(text:sub(B.i, B.i)); B.i = B.i + 1
+      end
+    end
+  elseif B.step == 2 and mem:read_u8(0x300) == 123 then
+    B.step = 3; B.t = t
+  elseif B.step == 3 and t >= B.t + 0.5 then
+    manager.machine.video:snapshot()
+    manager.machine:exit()
+  elseif t >= 3000 then
+    print("délai dépassé"); manager.machine:exit()
+  end
+end)
+\end{lstlisting}
+
+\paragraph{Le verrou du clavier.} Le clavier de l'Apple //e ne retient
+qu'\textbf{une} touche : son code est présenté en \hex{\$C000}, bit~7
+levé, jusqu'à ce que le programme le lise et acquitte par un accès à
+\hex{\$C010}~\cite{a2e-techref} ; une touche arrivée entre-temps remplace
+la précédente, qui est perdue. L'interface Lua de MAME offre
+\code{natkeyboard:post(texte)}, qui envoie un texte au clavier émulé, et
+\code{natkeyboard.is\_posting}, vrai tant que l'envoi
+dure~\cite{mame-lua-input} ; l'envoi suit son propre rythme, pas celui du
+programme qui lit. Pendant la mise au point (constats de la session de
+développement, consignés dans \code{[a2-basic]}, ligne \enquote{Saisie},
+et dans le commentaire du script), deux façons de faire ont échoué : poster
+le texte entier, l'Applesoft perdant des touches pendant qu'il analyse une
+ligne validée ou fait défiler l'écran ; poster ligne par ligne avec un
+délai, qui en perdait encore. Le script retenu n'envoie une touche que
+lorsque l'envoi précédent est fini (\code{not kb.is\_posting}) \emph{et}
+que le bit~7 de \hex{\$C000} est retombé, c'est-à-dire que l'Applesoft a
+lu la touche précédente ; le test est fait à chaque image émulée
+(\code{emu.add\_machine\_frame\_notifier}). Lire \hex{\$C000} ne libère
+pas le verrou, l'acquittement se faisant en \hex{\$C010}. Coût : la saisie avance d'environ dix caractères par seconde
+émulée, soit de l'ordre de 600~secondes émulées pour un cas, environ 11~s
+réelles avec \code{-nothrottle} (ordres de grandeur relevés pendant la mise
+au point, non mesurés pour cette rédaction ; les horodatages des six
+programmes écrits par la dernière exécution, espacés de 6 à~13~s, leur
+sont compatibles). Le délai de garde du script est de 3\,000~s émulées
+(\enquote{\texttt{délai dépassé}}), celui de \code{timeout} de 900~s
+réelles.
+
+\paragraph{Pourquoi saisir plutôt que charger.} Charger le programme
+d'une disquette DOS~3.3 aurait demandé un tokeniseur Applesoft et un
+écrivain d'images de disquette, à vérifier eux aussi. La saisie exerce au
+contraire le chemin de l'utilisateur, livrable compris : longueur des
+lignes, majuscules, tokenisation par l'interpréteur lui-même.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Cas de la cible \code{a2-basic} et résultat consigné le
+    28~novembre 2026 (\fichier{target/verify/a2-basic/rapport.txt},
+    13~h~47 ; MAME 0.264, pilote \code{apple2e}). Dans chaque cas,
+    s'ajoutent aux positions deux appels hors de l'écran, deux hors table
+    (sprite~5, frame~7) et un au $x$ démesuré (896 en HGR, 300 sinon).}
+  \label{tab:a2-basic-cases}
+  \begin{tabularx}{\linewidth}{@{}p{2.6cm}p{1.6cm}Xc@{}}
+    \toprule
+    Exporteur & Mode & Appel, fond, positions & Écart \\
+    \midrule
+    \code{a2-basic} & \code{sw-hgr} & \code{CALL 24576}, \hex{\$AA}/\hex{\$D5}, (20, 4) et (101, 20) & 0 \\
+    \code{a2-basic} & \code{sw-lgr} & \code{CALL 24576}, \hex{\$5A}, (3, 4) et (13, 20) & 0 \\
+    \code{a2-basic} & \code{sw-dlgr} & \code{CALL 24576}, \hex{\$5A}/\hex{\$3C}, (3, 4) et (13, 20) & 0 \\
+    \code{a2-basic-ext} & \code{sw-hgr} & \code{\& 0,x,y,f}, \hex{\$AA}/\hex{\$D5} & 0 \\
+    \code{a2-basic-ext} & \code{sw-lgr} & \code{\& 0,x,y,f}, \hex{\$5A} & 0 \\
+    \code{a2-basic-ext} & \code{sw-dlgr} & \code{\& 0,x,y,f}, \hex{\$5A}/\hex{\$3C}, \code{DATA} décimales & 0 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Résultat et portée.} Consigné le 28~novembre 2026 dans
+\fichier{verification.md} et dans \fichier{rapport.txt} (exécution de
+13~h~46, après la correction du préambule ; première ligne
+\enquote{\texttt{émulateur : MAME 0.264 (unknown)}}) :
+\textbf{0~point différent} sur les 560×192~points de l'écran dans les six
+cas. Cela vérifie, sur la ROM de l'Apple //e d'origine (pilote \code{apple2e}
+de MAME, processeur 6502, non \enquote{enhanced}), la saisie
+du texte par l'interpréteur (lignes, majuscules), \code{HIMEM:}, le
+chargeur hexadécimal et ses sommes (donc la valeur~1 d'une comparaison
+vraie), le chargeur décimal (un cas), la copie du bloc en \hex{\$6000}, les deux entrées, les
+\code{POKE} de \code{a2b\_par}, le vecteur \code{\&} et les cinq
+sous-programmes de l'Applesoft (un échange de deux paramètres
+déplacerait ou supprimerait un dessin), la sauvegarde de la page zéro
+(preuve retenue par \code{[a2-basic]} : le programme continue
+normalement après les appels et atteint son témoin ; une restauration
+fautive de \hex{\$F1}, \hex{\$F3} ou \hex{\$F9} ne gênerait toutefois pas
+forcément ces lignes), la
+table, le choix de la frame, la conversion de $x$ et $y$ dans les trois
+unités, $x$ sur deux octets (\code{POKE 24581,3} en famille~A,
+\code{GETADR} au-delà de 255 en famille~B : lu sur un seul octet, 896
+deviendrait 128, soit la colonne~36, où le sprite tiendrait et serait
+dessiné, écart visible ; calcul fait à la main), le masque, les commutateurs
+de la double basse résolution, et le refus, zones témoins intactes, des
+sprites qui sortiraient à droite ou en bas, d'un numéro de sprite ou de
+frame hors table et d'un $x$ démesuré --- en HGR, $x = 896$ vérifie la
+correction du doublement décrite section~\ref{sec:basic-a2-stub} ; en
+LGR, $x = 300$ exerce le quotient de 256 (\code{iny} revenant à~0) et, en
+DLGR, la borne (quotient 150). L'écran entier étant comparé, un dessin parasite hors des
+rectangles serait vu même sans fond ; le fond rend visibles les points
+transparents et un dessin parasite noir dans les zones témoins. Le modèle
+part des octets de \code{encode\_frame} et \code{encode\_lores}, comme
+l'export : la cible ne vérifie pas l'encodage des couleurs, établi par la
+cible \code{apple2} et les vecteurs des
+tableaux~\ref{tab:vec-a2} et~\ref{tab:vec-a2-lores}.
+
+Ne sont pas exécutés par la cible : les programmes d'exemple (lancés à la
+main de la même façon le 28~novembre 2026 : HGR et LGR animés, deux
+frames disjointes jamais visibles ensemble, DLGR côte à côte ;
+\code{[a2-basic]}), le message d'erreur du chargeur, la forme décimale
+en haute et en basse résolution (seul le cas DLGR de la famille~B la
+retient), un $x$ intermédiaire arrondi, un $x$ négatif de la famille~B,
+un second sprite, la présence
+du DOS~3.3 (slot~6 vide), un Apple //e \enquote{enhanced} (65C02) ou Platinum, le
+collage dans AppleWin et le matériel réel. Une
+erreur d'un cas est rapportée comme \enquote{\texttt{<id> <mode> : erreur
+: …}} sans empêcher les suivants ; la capture d'une exécution précédente
+est effacée avant chaque cas (son absence étant permise, l'erreur
+d'effacement est ignorée volontairement, commentaire du code). La
+première ligne du rapport nomme la version de MAME (sortie de
+\code{mame -version}, vide si la commande échoue) ; la ligne de chaque
+cas récapitule les positions et les appels refusés et signale le cas
+décimal (\enquote{\texttt{(DATA décimales)}}).
+
+% ---------------------------------------------------------------------------
+\subsection{Tests de la tranche Apple //e}
+\label{sec:basic-a2-tests}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Tests ajoutés avec les exports Applesoft de l'Apple //e
+    (quatre attributs \code{\#[test]} de \crate{sprite-formats}).}
+  \label{tab:basic-a2-tests}
+  \begin{tabularx}{\linewidth}{@{}p{5.4cm}X@{}}
+    \toprule
+    Test (fichier) & Vérifie \\
+    \midrule
+    \code{basic::apple2::}\allowbreak\code{tests::blob\_layout} (\fichier{basic/apple2.rs}) & vecteur du tableau~\ref{tab:vec-a2b-table} : en-tête HGR \code{[1, 7, 2, 1, 0, 40, 192, 0]} après \code{A2B\_HGR}, fiche à adresse absolue $\hex{0x6000} + 694 + 16$, frames recopiées ; en-tête DLGR \code{[1, 2, 1, 2, 1, 40, 24, 0]} après \code{A2B\_LORES} \\
+    \code{basic::apple2::}\allowbreak\code{tests::programs} (\fichier{basic/apple2.rs}) & famille~A, HGR, exemple 7×1 à deux frames : \code{HIMEM: 24576}, \code{HGR : POKE 49234,0}, \code{POKE 24583,F : CALL 24576}, \code{HPLOT 126,Z TO 139,Z}, pas de \code{POKE 1013}, toutes les lignes $< 239$~caractères, texte en majuscules ; famille~B, LGR, décimal : \code{POKE 1013,76 : POKE 1014,8 : POKE 1015,96}, \code{\& 0,16,22,F}, \code{HLIN 16,22 AT Z}, \code{READ K : S = 0} ; DLGR : \code{POKE 49165,0 : POKE 49246,0}, \code{\& 0,X,22,F} ; programme de quatre frames de 1\,000~octets refusé en HGR \\
+    \code{basic::apple2::}\allowbreak\code{tests::code\_matches\_vasm} (\fichier{basic/apple2.rs}) & \code{org \$6000}, \code{A2B\_STUB}, \code{a2b\_draw equ <routine>}, \code{a2\_draw\_routine()} ou \code{a2\_lores\_routine()} et \code{a2b\_table:} assemblés par vasm (\code{-quiet -Fbin}) = \code{A2B\_HGR} et \code{A2B\_LORES} ; vasm cherché par la variable \code{VASM6502}, le \code{PATH} (\code{vasm6502\_oldstyle -v} se lance), puis \fichier{\textasciitilde/Logiciels/vbcc/bin/vasm6502\_oldstyle} ; s'il est absent, le test écrit \enquote{\texttt{vasm6502\_oldstyle absent : code non comparé}} et ne vérifie rien \\
+    \code{export::tests::a2\_basic\_exports} (\fichier{export.rs}) & deux exporteurs × trois modes : appel de la famille (\code{CALL 24576} ou \code{\& 0,}), \code{HIMEM: 24576}, \code{POKE 1013,76} si et seulement si famille~B, texte en majuscules ; \code{sw-dhgr} non supporté ; \code{a2-basic} avec \code{ligne=1000}, \code{pas=5}, \code{exemple=non}, \code{data=decimal} (programme commençant par \code{1000 }, sans \code{HPLOT}, avec \code{READ K : S = 0}) ; refus, pour \code{a2-basic-ext}, de \code{adresse=24576}, \code{frames=2-3} et \code{exemple=parfois} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+S'y ajoute la couverture générique :
+\code{every\_editable\_mode\_has\_png\_and\_a\_native\_exporter} exécute
+deux fois les exports de chaque mode éditable sur son projet de test et
+exige des sorties identiques (déterminisme) ;
+\code{base\_exporter\_skips\_basic\_programs} vérifie qu'aucun mode n'a un
+export BASIC pour source des exports de code (\code{A2Hgr} et
+\code{A2Lores} précèdent d'ailleurs les deux exporteurs dans
+\code{EXPORTERS}). Ne sont couverts par aucun test : le refus de plus de
+31~sprites ou de 255~frames, d'une frame de 65\,536~octets, d'un bloc
+au-delà de \hex{\$9600}, des numéros au-delà de 63\,999, l'en-tête LGR
+(lu seulement dans le programme de vérification), et le comportement du
+code 6502 lui-même, vérifié seulement dans l'émulateur. Le commentaire de
+\code{code\_matches\_vasm} parle des \enquote{deux variantes} (HGR, puis
+LGR et DLGR qui partagent \code{A2B\_LORES}) ; il annonçait
+\enquote{trois variantes} avant sa correction du 28~novembre 2026. La cible
+\code{a2-basic} de \crate{sprite-verify} n'a pas de test unitaire ; elle
+réutilise \code{apple2::test\_project}, \code{apple2::lores\_project} et
+\code{apple2::prepare\_roms}, devenues \code{pub(crate)}. Ces tests font
+partie de l'exécution complète de \code{cargo test -{}-workspace} du
+28~novembre 2026 (360~tests, 0~échec, tableau~\ref{tab:test-counts}),
+relancée après la correction du préambule (même résultat, nouvelles
+constantes comprises) ; \code{vasm6502\_oldstyle} est dans le \code{PATH} de
+l'environnement (\fichier{\textasciitilde/Logiciels/vbcc/bin}), si bien
+que \code{code\_matches\_vasm} compare réellement. L'assemblage refait
+pour cette rédaction avec le \code{A2B\_STUB} corrigé
+(tableau~\ref{tab:a2b-labels}) donne des binaires identiques aux
+constantes actuelles \code{A2B\_HGR} (694~octets) et \code{A2B\_LORES}
+(378~octets), ce que \code{code\_matches\_vasm} exige.
+
+\paragraph{Pourquoi pas la double haute résolution.} \code{A2Mode} n'a
+pas de variante pour \code{sw-dhgr}, et \code{supports} l'écarte (test
+\code{a2\_basic\_exports}), bien que \code{a2\_dhgr\_draw} existe
+(section~\ref{sec:asm-a2-dhgr}) avec la même interface. Deux raisons
+(ADR-050, \code{[a2-basic]}) : l'Applesoft n'a aucune primitive pour ce
+mode, si bien que l'effacement entre deux frames devrait passer par des
+\code{POKE} ; et la page auxiliaire de 8~Kio (\hex{\$2000}--\hex{\$3FFF}
+de la mémoire auxiliaire, atteinte par \code{80STORE} + \code{PAGE2} +
+\code{HIRES}) devrait être effacée au démarrage par une boucle BASIC de
+8\,192~\code{POKE}, d'une lenteur jugée rédhibitoire (la boucle
+équivalente de la double basse résolution n'en fait que 960). Le mode est
+différé, non exclu (feuille de route, section~\ref{sec:roadmap}) : une
+routine d'effacement en assembleur dans le bloc lèverait la seconde
+objection.
+
+\paragraph{Réutiliser la tranche Apple //e.}
+\begin{itemize}
+  \item \textbf{adresse fixe} : quand la machine garantit une zone libre
+    dans toutes les configurations visées, assembler une fois pour cette
+    adresse et la protéger par l'instruction du BASIC (\code{HIMEM:}) est
+    le plus simple ; la limite basse (ici \hex{\$2000} en HGR) se
+    contrôle à l'export sur la longueur du texte ;
+  \item \textbf{un préambule, des routines} : un en-tête de table
+    décrivant les unités du mode (unité de $x$, colonnes par pas, unité de
+    $y$, dimensions de l'écran) permet un seul préambule pour plusieurs
+    modes ; la routine du mode est choisie par un \code{equ} ;
+  \item \textbf{saisie automatique} : sur une machine sans tampon
+    clavier, n'envoyer une touche qu'après la lecture de la précédente
+    (drapeau du clavier relu par le script), et non à cadence fixe ;
+  \item \textbf{branchements courts} : sur 6502, garder un \code{rts}
+    proche pour les refus ; vasm signale les débordements, mais un
+    \code{asl} qui déborde, lui, passe inaperçu : vérifier la retenue ou
+    les bornes \emph{après} chaque mise à l'échelle (défaut $x \geq 896$
+    du préambule, corrigé ainsi, section~\ref{sec:basic-a2-stub}), et
+    faire appeler la routine avec ces valeurs par la vérification.
+\end{itemize}
+
+% ---------------------------------------------------------------------------
 \subsection{Suite}
 \label{sec:basic-next}
 
@@ -5108,13 +6390,24 @@ petcat (section~\ref{sec:basic-c64-archi}). De même le Sinclair QL :
 famille~A (\code{ql-basic}) et famille~B (\code{ql-basic-ext},
 procédure résidente \code{SPRITE}), un seul bloc 68008 indépendant de la
 position, vérifiées dans sQLux sans outil supplémentaire
-(section~\ref{sec:basic-ql-archi}). La machine suivante de la proposition
-(§~4) est l'Apple //e : familles~A (Applesoft, \code{POKE} et
-\code{CALL}) et~B (vecteur \code{\&}), à vérifier dans MAME. Les
-machines suivantes de la première tranche, la sauvegarde du fond
-et les autres limites sont recensées section~\ref{sec:limitations} et dans
-la feuille de route (section~\ref{sec:roadmap}) ; la procédure d'ajout d'un
+(section~\ref{sec:basic-ql-archi}). Enfin l'Apple //e : famille~A
+(\code{a2-basic}, \code{POKE} et \code{CALL 24576}) et famille~B
+(\code{a2-basic-ext}, vecteur \code{\&}), en HGR, LGR et DLGR, un bloc à
+adresse fixe \hex{\$6000}, vérifiées dans MAME par saisie au clavier
+(section~\ref{sec:basic-a2-archi}). Avec lui, les six machines du §~4 de
+la proposition sont faites : la \textbf{première tranche} est complète,
+sauf la famille~C par ugBASIC et les machines que la proposition ne
+retient qu'à la demande de l'utilisateur (Oric, Thomson, SAM, Enterprise,
+DAI, Archimedes, PC, Next\dots). La suite est la \textbf{seconde
+tranche} : sauvegarde et restauration du fond sous le sprite, obligatoire
+selon l'utilisateur ; la double haute résolution de l'Apple //e viendra
+plus tard (section~\ref{sec:basic-a2-tests}). Le défaut $x \geq 896$ du
+préambule \code{a2b}, relevé pendant la rédaction, a été corrigé le même
+jour et sa correction vérifiée dans MAME
+(section~\ref{sec:basic-a2-stub}).
+Les limites sont recensées section~\ref{sec:limitations} et dans la
+feuille de route (section~\ref{sec:roadmap}) ; la procédure d'ajout d'un
 exporteur BASIC est section~\ref{sec:ajout-basic}, complétée par les
 sections~\ref{sec:basic-zx-reuse}, \ref{sec:basic-msx-reuse},
-\ref{sec:basic-msx-a-tests}, \ref{sec:basic-c64-tests}
-et~\ref{sec:basic-ql-tests}.
+\ref{sec:basic-msx-a-tests}, \ref{sec:basic-c64-tests},
+\ref{sec:basic-ql-tests} et~\ref{sec:basic-a2-tests}.

@@ -734,3 +734,23 @@
   urldate = {2026-11-28},
   note    = {\texttt{after time} (secondes émulées), \texttt{debug read\_block}, \texttt{throttle} ; fonction \texttt{msxemu::openmsx\_disk\_vram}, cible \texttt{msx-basic-bitmap}}
 }
+@manual{applesoft-ref,
+  author       = {{Apple Computer}},
+  title        = {Applesoft {II} {BASIC} Programming Reference Manual},
+  year         = {1978},
+  note         = {\texttt{CALL}, \texttt{\&} (vecteur en \texttt{\$3F5}), \texttt{HIMEM:}, \texttt{HGR}, \texttt{GR}, \texttt{HPLOT}, \texttt{HLIN} ; cité par le commentaire de module de \texttt{basic::apple2} et par \texttt{verification.md} ([a2-basic]), exports \texttt{a2-basic} et \texttt{a2-basic-ext} (28~novembre 2026)}
+}
+@book{whats-where,
+  author       = {Luebbert, William F.},
+  title        = {What's Where in the Apple},
+  publisher    = {Micro Ink},
+  year         = {1981},
+  note         = {Points d'entrée de l'Applesoft employés par le préambule \texttt{a2b} : \texttt{GETBYT} (\texttt{\$E6F8}), \texttt{CHKCOM} (\texttt{\$DEBE}), \texttt{FRMNUM} (\texttt{\$DD67}), \texttt{GETADR} (\texttt{\$E752}, résultat dans \texttt{LINNUM} \texttt{\$50/\$51}), \texttt{COMBYTE} (\texttt{\$E74C}) ; cité par \texttt{verification.md} ([a2-basic])}
+}
+@online{mame-lua-input,
+  author  = {{Projet MAME}},
+  title   = {{MAME} Lua scripting interface -- Input system (natural keyboard manager)},
+  url     = {https://docs.mamedev.org/luascript/ref-input.html},
+  urldate = {2026-11-28},
+  note    = {\texttt{natkeyboard:post(text)} et \texttt{natkeyboard.is\_posting}, employés par le script de saisie de la cible \texttt{a2-basic} avec MAME 0.264}
+}

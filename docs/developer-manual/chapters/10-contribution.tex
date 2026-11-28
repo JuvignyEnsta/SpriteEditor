@@ -166,9 +166,15 @@ l'outil de référence ; section~\ref{sec:basic-c64-tests}) ; quand le
 processeur permet un code indépendant de la position et que le BASIC rend
 l'adresse de la mémoire réservée, celui du QL (bloc chargé sans relogement,
 un bloc pour les familles~A et~B, programme en texte ;
-section~\ref{sec:basic-ql-tests}). La
-machine suivante se choisit dans la première tranche de la proposition
-(\fichier{docs/requirements/proposition-export-basic.md}, §~4) ; la
+section~\ref{sec:basic-ql-tests}) ; quand une zone de RAM convient dans
+toutes les configurations et que le BASIC sait la protéger, celui de
+l'Apple //e (bloc assemblé une fois à adresse fixe, préambule commun à
+plusieurs modes décrits par la table, programme en texte saisi au clavier
+par la vérification ; section~\ref{sec:basic-a2-tests}). La première
+tranche de la proposition
+(\fichier{docs/requirements/proposition-export-basic.md}, §~4) étant
+faite, une nouvelle machine se choisit parmi celles que l'utilisateur
+demande ; la
 procédure générale de la section~\ref{sec:ajout-exporteur} s'applique en
 plus de ce qui suit.
 
@@ -516,8 +522,8 @@ plus de ce qui suit.
     128K en mode~48), familles~A et~C, et le MSX (MSX1, MSX2, MSX2+,
     turbo~R), famille~D en sprites matériels et famille~A dans les modes
     bitmap (SCREEN~5 à~8, 10 et~12 ; \code{sw-yae} exporté en
-    \code{SCREEN 10}), le Commodore~64, familles~D et~A, et le Sinclair QL,
-    familles~A et~B ; ni le CPC Plus ni les autres machines
+    \code{SCREEN 10}), le Commodore~64, familles~D et~A, le Sinclair QL et
+    l'Apple //e, familles~A et~B ; ni le CPC Plus ni les autres machines
     (proposition, §~4) ; sur le MSX, pas de plans combinés par OU (bit
     CC) des scènes, palette du premier sprite seulement, sprites tous de
     même taille, exemple centré sur 192~lignes et cadencé pour 60~Hz
@@ -570,7 +576,18 @@ plus de ce qui suit.
     paramètres de \code{CALL} réduits à leurs 16~bits de poids faible,
     \code{RESPR} jamais rendu (un second \code{RUN} réserve un autre bloc),
     exemple cadencé par \code{PAUSE} et non mesuré
-    (sections~\ref{sec:basic-ql-blob} et~\ref{sec:basic-ql-verif}) ;
+    (sections~\ref{sec:basic-ql-blob} et~\ref{sec:basic-ql-verif}) ; sur
+    l'Apple //e (familles~A et~B), pas de double haute résolution, $x$
+    arrondi à 7~points en HGR et à 2~blocs en DLGR, $y$ à la rangée
+    (2~blocs) en basse résolution, programme HGR limité à
+    5\,631~caractères (page~1 en \hex{\$2000} ; quelques frames
+    seulement), vérification sans DOS (slot~6 vide) ni Apple //e
+    \enquote{enhanced}, saisie automatique lente (environ dix caractères
+    par seconde émulée), invite de l'Applesoft qui souille l'écran d'un
+    programme basse résolution qui se termine, exemple DLGR non animé,
+    délai de l'exemple par boucle vide non mesuré
+    (sections~\ref{sec:basic-a2-memory}, \ref{sec:basic-a2-stub}
+    et~\ref{sec:basic-a2-verif}) ;
   \item interface uniquement en français, chaînes écrites en dur dans le code
     (pas de mécanisme d'internationalisation) ;
   \item pas d'intégration continue (section~\ref{sec:ci}).
@@ -847,6 +864,31 @@ Constatés pendant la rédaction de la partie C64 de l'export BASIC
     \code{[c64-basic]} distingue ce que la cible vérifie de ce qui a été
     contrôlé à la main (programmes d'exemple, identité des \code{.prg}
     exportés avec petcat).
+\end{itemize}
+
+Constatés pendant la rédaction de la partie Apple //e de l'export BASIC
+(28~novembre 2026) et \textbf{corrigés} le même jour :
+\begin{itemize}
+  \item \textbf{$x \geq 896$ en haute résolution} : dans \code{A2B\_STUB},
+    le \code{asl} qui double le quotient (colonnes par pas~2) pouvait
+    déborder, et sa retenue était effacée par le \code{clc} suivant ; le
+    sprite était alors dessiné en colonne $(2q) \bmod 256$ au lieu d'être
+    refusé, contrairement au commentaire de module ; une ligne
+    \code{bcs a2b\_out} suit désormais le \code{asl}, \code{A2B\_HGR}
+    (694~octets) et \code{A2B\_LORES} (378) ont été réassemblés
+    (\code{code\_matches\_vasm}), et la cible appelle la routine en
+    $x = 896$ sur une zone témoin : 0~écart (section~\ref{sec:basic-a2-stub}) ;
+  \item \textbf{couverture de la cible} \code{a2-basic} : elle fait
+    désormais, dans les six cas, deux appels hors table (sprite~5,
+    frame~7) et un appel au $x$ démesuré (896 en HGR, 300 en LGR et DLGR,
+    donc $x > 255$ dans les deux familles), chacun sur une zone témoin, et
+    le cas \code{a2-basic-ext} + \code{sw-dlgr} emploie les \code{DATA}
+    décimales ; le rapport nomme la version de MAME
+    (section~\ref{sec:basic-a2-verif}). Le DOS~3.3 chargé reste non
+    essayé ;
+  \item \textbf{commentaire} de \code{basic::apple2::tests::code\_matches\_vasm} :
+    il annonçait \enquote{les trois variantes}, alors que le test en
+    assemble deux ; il dit maintenant \enquote{Les deux variantes}.
 \end{itemize}
 
 \section{Feuille de route}
@@ -1237,7 +1279,29 @@ un serveur Xephyr commun) et, du \textbf{jalon~5} (en cours d'après le
     vérifiés dans sQLux (ROM Minerva~1.98) avec 0~point différent dans
     quatre cas ; 65~exporteurs ; 4~tests de plus, 356 au total, exécution
     complète du 28~novembre 2026 (sections~\ref{sec:basic-ql-archi},
-    \ref{sec:basic-ql-tests} et~\ref{sec:basic-ql-verif}).
+    \ref{sec:basic-ql-tests} et~\ref{sec:basic-ql-verif}) ;
+  \item export Applesoft de l'Apple //e (28~novembre 2026, ADR-050, hors
+    cahier) : famille~A (\code{a2-basic} : \code{POKE 24579..24583} puis
+    \code{CALL 24576}) et famille~B (\code{a2-basic-ext} : vecteur
+    \code{\&} dirigé vers \hex{\$6008}, paramètres lus par \code{GETBYT},
+    \code{CHKCOM}, \code{FRMNUM}, \code{GETADR} et \code{COMBYTE}), modes
+    \code{sw-hgr}, \code{sw-lgr} et \code{sw-dlgr} (pas \code{sw-dhgr}) ;
+    module \code{basic::apple2} : bloc à \textbf{adresse fixe}
+    \hex{\$6000} protégé par \code{HIMEM: 24576}, préambule \code{a2b}
+    (page zéro \hex{\$F0}--\hex{\$FB} sauvegardée, division de $x$ par
+    soustractions, bornes) suivi de la routine de \code{a2-asm}, 694 ou
+    378~octets comparés à vasm, table à adresses absolues ; programme en
+    texte majuscule (\code{<base>.bas}) ; vérifiés dans MAME (pilote
+    \code{apple2e}) par \textbf{saisie touche par touche} au clavier
+    naturel, avec 0~point différent dans six cas ; 67~exporteurs ;
+    4~tests de plus, 360 au total, exécution complète du 28~novembre 2026
+    (sections~\ref{sec:basic-a2-archi}, \ref{sec:basic-a2-tests}
+    et~\ref{sec:basic-a2-verif}). Défaut relevé à la rédaction et corrigé
+    le même jour : $x$ de 896 à 1\,791 dessiné en haute résolution, refusé
+    depuis par un \code{bcs} après le doublement du quotient (préambule de
+    241~octets), correction vérifiée dans MAME avec les appels hors table
+    et les \code{DATA} décimales ajoutés à la cible
+    (section~\ref{sec:basic-a2-stub}).
 \end{itemize}
 
 Restent pour le jalon~5, d'après le \fichier{README.md} et l'état réel du
@@ -1320,18 +1384,22 @@ code :
     disquette au lieu de l'injection Lua ; décodeur indépendant des \fichier{.iff} HAM8 (ou
     \code{ilbmtoppm} corrigé) ; instantanés
     pour vérification manuelle dans Retro Virtual Machine.
-  \item[Exports BASIC] suite de la première tranche de la proposition
-    (§~4), après le CPC, le ZX Spectrum, le MSX (familles~D et~A), le
-    C64 (familles~D et~A) et le Sinclair QL (familles~A et~B), faits le
-    28~novembre 2026 : d'abord l'Apple //e (familles~A, Applesoft
-    \code{POKE} et \code{CALL}, et~B, vecteur \code{\&} ; MAME), puis
-    plans combinés par OU des scènes MSX2 dans la famille~D, vérification
-    du QL sous la ROM JS de Sinclair (seule Minerva l'a été) ; puis, à la
-    demande, Oric, Thomson, SAM,
-    Enterprise, DAI, Archimedes, PC, Next, Atari ST, Amiga et TI-99/4A ;
-    famille~C par ugBASIC pour ses cibles ; CPC Plus (sprites de l'ASIC) ;
-    sauvegarde et restauration du fond pour chaque machine traitée
-    (seconde tranche, obligatoire, décision n\textsuperscript{o}~1) ;
+  \item[Exports BASIC] la première tranche de la proposition (§~4) est
+    faite pour ses six machines le 28~novembre 2026 : CPC, ZX Spectrum,
+    MSX (familles~D et~A), C64 (familles~D et~A), Sinclair QL et, en
+    dernier, Apple //e (familles~A et~B, HGR, LGR et DLGR ;
+    section~\ref{sec:basic-a2-archi}) ; n'en restent que la famille~C par
+    ugBASIC et les machines retenues seulement à la demande. Prochaine
+    étape : la \textbf{seconde tranche}, sauvegarde et restauration du fond
+    pour chaque machine traitée (obligatoire selon l'utilisateur, décision
+    n\textsuperscript{o}~1) ; puis double haute
+    résolution de l'Apple //e en BASIC (effacement de la page auxiliaire
+    par une routine du bloc), plans combinés par OU des scènes MSX2 dans la
+    famille~D, vérification du QL sous la ROM JS de Sinclair (seule Minerva
+    l'a été) et de l'Apple //e avec le DOS~3.3 chargé ; puis, à la
+    demande, Oric, Thomson, SAM, Enterprise, DAI, Archimedes, PC, Next,
+    Atari ST, Amiga et TI-99/4A ; famille~C par ugBASIC pour ses cibles ;
+    CPC Plus (sprites de l'ASIC) ;
     saisie des options dans la boîte d'export de l'application ;
     découpage aux bords de l'écran.
   \item[Interface] traduction de l'interface (extraction des chaînes

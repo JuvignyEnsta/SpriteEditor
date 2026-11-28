@@ -152,7 +152,13 @@ section~\ref{sec:sprite-verify}) :
     programmes SuperBASIC du Sinclair QL, familles~A et~B, hors cahier) :
     sQLux v1.1.2 (ROM Minerva~1.98), programme placé dans le répertoire
     monté comme \code{MDV1} et lancé par \code{LRUN}, MODE~4 et MODE~8
-    (section~\ref{sec:basic-ql-verif}).
+    (section~\ref{sec:basic-ql-verif}) ;
+  \item \code{a2-basic}, \code{a2-basic-ext} (28~novembre 2026,
+    programmes Applesoft de l'Apple //e, familles~A et~B, hors cahier) :
+    MAME 0.264 (paquet \code{0.264+dfsg.1-1}, pilote \code{apple2e}, slots 4 et~6 vides), programme
+    \emph{saisi touche par touche} par le clavier naturel puis \code{RUN},
+    haute résolution, basse et double basse résolution
+    (section~\ref{sec:basic-a2-verif}).
 \end{itemize}
 
 Aucun n'est \code{HardwareVerified}. Un même format peut être vérifié en
@@ -373,6 +379,8 @@ compatible (section~\ref{sec:codegen}).
   \code{a2-lores} & \code{apple2e/sw-lgr}, \code{sw-dlgr} (hors cahier) & \code{base\_<sprite>.a2l} par sprite (toutes les frames ; par rangée de texte, $n$~masques puis $n$~données, en DLGR plan auxiliaire puis principal) ; pas de \code{.pal} ; \code{EmulatorVerified} (section~\ref{sec:exp-a2-lores}) \\
   \code{a2-dhgr} & \code{apple2e/sw-dhgr} (hors cahier) & \code{base\_<sprite>.a2d} par sprite (toutes les frames ; par ligne, masques et données auxiliaires puis principaux, $n = 2w/7$ colonnes) ; pas de \code{.pal} ; \code{EmulatorVerified} (section~\ref{sec:exp-a2-dhgr}) \\
   \code{a2-asm} & \code{apple2e/sw-hgr}, \code{sw-lgr}, \code{sw-dlgr}, \code{sw-dhgr} & selon le mode : \code{a2\_draw.s} (routine 6502 et table des 192~lignes) et fichiers d'\code{a2-hgr}, \code{a2\_lores.s} (table des 24~rangées) et fichiers d'\code{a2-lores}, ou \code{a2\_dhgr.s} (table des 192~lignes) et fichiers d'\code{a2-dhgr} ; \code{exemple.s} (→ \code{exemple.bin}, binaire brut pour \hex{\$6000}) ; \code{EmulatorVerified} (sections~\ref{sec:asm-a2}, \ref{sec:asm-a2-lores} et~\ref{sec:asm-a2-dhgr}) \\
+  \code{a2-basic} & \code{apple2e/sw-hgr}, \code{sw-lgr}, \code{sw-dlgr} (28~novembre 2026 ; pas \code{sw-dhgr}) & \code{base.bas} (Applesoft en texte, majuscules, fins de ligne LF : \code{HIMEM: 24576}, mise en place de l'écran, chargeur des \code{DATA} à somme de contrôle, bloc à adresse fixe \hex{\$6000}, \code{POKE 24579..24583} puis \code{CALL 24576}, exemple) ; options (tableau~\ref{tab:a2-basic-options}) ; \code{EmulatorVerified} (section~\ref{sec:basic-a2-archi}) \\
+  \code{a2-basic-}\allowbreak\code{ext} & idem & même fichier ; \code{POKE 1013,76 : POKE 1014,8 : POKE 1015,96} dirige le vecteur \code{\&} vers \hex{\$6008}, puis \code{\& s,x,y,f} ; \code{EmulatorVerified} (section~\ref{sec:basic-a2-stub}) \\
   \code{gs-shr} & \code{apple2gs/sw-shr320}, \code{sw-shr320-scb}, \code{sw-shr320-fill}, \code{sw-shr640} (hors cahier) & \code{sw-shr320} : \code{base\_<sprite>.gss} par sprite (toutes les frames ; par octet, masque puis données), \code{base.pal} (32~octets, palette~0 du premier sprite) ; \code{sw-shr320-scb} : \code{base\_<sprite>.gsc} (par ligne, octet de palette puis masque et données par octet), \code{base.pal} (512~octets, 16~palettes) ; \code{sw-shr320-fill} : même format, octet de ligne \hex{\$20} ; \code{sw-shr640} : même format, octet de ligne \hex{\$80}, 4~points par octet ; \code{EmulatorVerified}, sauf \code{sw-shr640} : \code{TestedByVectors} (\code{status\_for}, section~\ref{sec:exp-iigs}) \\
   \code{gs-asm} & idem & \code{gs\_draw.s} (routines 65816, ca65 ; \code{gs\_draw\_scb} et \code{gs\_scb\_addr} en plus pour \code{sw-shr320-scb}, \code{sw-shr320-fill} et \code{sw-shr640}), fichiers de \code{gs-shr}, \code{exemple.s} et \code{exemple.cfg} (→ \code{exemple.bin}, binaire brut pour \hex{\$00:2000}) ; \code{EmulatorVerified}, sauf \code{sw-shr640} : \code{TestedByVectors} (section~\ref{sec:asm-iigs}) \\
   \code{cpcplus-asic} & \code{cpc-plus/hw-sprite-x1}, \code{x2}, \code{x4} & \code{base.asp} (256 octets par frame), \code{base.pal} (30 octets : couleurs 1 à 15 du premier sprite) ; \code{EmulatorVerified} \\
@@ -3767,7 +3775,11 @@ bit~7 du masque à~1. \code{a2-asm} ajoute en tête \fichier{a2\_draw.s}
 (3\,385~octets : routine et table des lignes, texte de
 \code{a2\_draw\_routine()}) et en fin \fichier{exemple.s}
 (4\,589~octets). Statut : \code{EmulatorVerified} pour les deux
-exporteurs (cible \code{apple2}, section~\ref{sec:verif-a2}).
+exporteurs (cible \code{apple2}, section~\ref{sec:verif-a2}). Les
+exports Applesoft \code{a2-basic} et \code{a2-basic-ext} chargent les
+mêmes frames (et celles d'\code{a2-lores}), précédées d'un préambule, de
+la routine de \code{a2-asm} et d'une table
+(section~\ref{sec:basic-a2-archi}).
 
 \subsection{Apple //e : format \code{a2-lores}, basse et double basse résolution (hors cahier)}
 \label{sec:exp-a2-lores}
@@ -4315,10 +4327,10 @@ l'utilisateur reçoit est exactement ce qui a été vérifié.
     \code{GS\_BIN\_FRAME\_MAX: usize} & 36\,000 (octets de frame, masque compris ; programme et données dans \hex{\$00:2000}--\hex{\$00:AFFF}) & \code{gs-asm} \\
     \midrule
     \multicolumn{3}{@{}l}{\emph{Hors cahier : Apple //e (26~novembre 2026, ADR-043 et ADR-044)}} \\
-    \code{a2\_draw\_routine() -> String} & \code{a2\_draw\_masked} et la table des 192~adresses de ligne \code{a2\_lo}/\code{a2\_hi} (6502, \code{vasm6502\_oldstyle}) & \code{a2-asm} \\
+    \code{a2\_draw\_routine() -> String} & \code{a2\_draw\_masked} et la table des 192~adresses de ligne \code{a2\_lo}/\code{a2\_hi} (6502, \code{vasm6502\_oldstyle}) & \code{a2-asm} ; \code{a2-basic}, \code{a2-basic-ext} en HGR (après \code{A2B\_STUB}, 28~novembre 2026) \\
     \code{a2\_example(e: \&A2Example<'\_>) -> String} & binaire brut pour \hex{\$6000} (\code{-Fbin} ; \code{6000G} ou \code{CALL 24576}) & \code{a2-asm} \\
     \code{A2\_BIN\_FRAME\_MAX: usize} & 23\,000 (octets de frame ; programme et données dans \hex{\$6000}--\hex{\$BEFF}) & \code{a2-asm} \\
-    \code{a2\_lores\_routine() -> String} & \code{a2\_lores\_draw} et la table des 24~adresses de rangée \code{a2\_txt\_lo}/\code{a2\_txt\_hi} (ADR-044) & \code{a2-asm} (LGR, DLGR) \\
+    \code{a2\_lores\_routine() -> String} & \code{a2\_lores\_draw} et la table des 24~adresses de rangée \code{a2\_txt\_lo}/\code{a2\_txt\_hi} (ADR-044) & \code{a2-asm} (LGR, DLGR) ; \code{a2-basic}, \code{a2-basic-ext} en LGR et DLGR (après \code{A2B\_STUB}) \\
     \code{a2\_lores\_example(e: \&A2LoresExample<'\_>) -> String} & binaire brut pour \hex{\$6000} & \code{a2-asm} (LGR, DLGR) \\
     \code{a2\_dhgr\_routine() -> String} & \code{a2\_dhgr\_draw} et la table des 192~adresses de ligne \code{a2d\_lo}/\code{a2d\_hi} (ADR-044) & \code{a2-asm} (DHGR) \\
     \code{a2\_dhgr\_example(e: \&A2DhgrExample<'\_>) -> String} & binaire brut pour \hex{\$6000} (plafond \code{A2\_BIN\_FRAME\_MAX}) & \code{a2-asm} (DHGR) \\

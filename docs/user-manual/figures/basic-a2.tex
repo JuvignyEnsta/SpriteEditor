@@ -1,0 +1,136 @@
+% Apple //e : disposition en mémoire d'un programme Applesoft exporté par
+% a2-basic / a2-basic-ext, et bloc chargé en $6000
+% (crates/sprite-formats/src/basic/apple2.rs, A2B_STUB et A2B_HGR ;
+% ADR-050 ; docs/hardware/verification.md, section [a2-basic]).
+%
+% Valeurs RÉELLES : balle de 14×12 points logiques en haute résolution,
+% deux frames, sprite-cli export balle.rsprite --format a2-basic-ext :
+%   bloc de 902 octets en $6000 = 694 octets de code + 8 d'en-tête de table
+%   + 8 par sprite + 2 × 96 octets de frames ;
+%   $6000 JMP $602D (4C 2D 60)             ← CALL 24576
+%   $6003–$6007 sprite, x bas, x haut, y, frame (POKE 24579–24583)
+%   $6008 a2b_amp (20 F8 E6 = JSR GETBYT)  ← vecteur & ($3F5 : JMP $6008)
+%   $602D a2b_call ; $6045 a2b_save (12 octets) ; $6052 a2b_show ;
+%   $60F1 a2_draw_masked ; $6136 et $61F6 octets bas et hauts des adresses
+%   des 192 lignes ; $62B6 table (01 07 02 01 00 28 C0 00 | C6 62 60 00 02
+%   04 0C 00) ; $62C6 frame 0 ; $6326 frame 1 ; fin en $6385.
+%   (Préambule de 241 octets depuis le « bcs a2b_out » ajouté le 28 novembre
+%   2026 après le « asl » du pas ; export refait avec ce code.)
+% Hauteurs des zones non proportionnelles aux tailles.
+\begin{tikzpicture}[font=\footnotesize\sffamily,x=1cm,y=1cm,
+    fl/.style={-{Stealth[length=2mm]},thick,blue!55!black}]
+  % Zone de la carte mémoire : #1 bas, #2 haut, #3 couleur, #4 texte.
+  \newcommand{\zone}[4]{%
+    \fill[#3] (0,#1) rectangle (4.2,#2);
+    \draw[gray!70!black] (0,#1) rectangle (4.2,#2);
+    \node[align=center,font=\scriptsize\sffamily,text width=3.9cm]
+      at (2.1,{(#1+#2)/2}) {#4};
+  }
+  % Adresse à gauche d'une limite : #1 y, #2 texte.
+  \newcommand{\adr}[2]{%
+    \node[anchor=east,font=\scriptsize\ttfamily,fill=white,inner sep=1.5pt]
+      at (-0.1,#1) {#2};
+  }
+  % Partie du bloc : #1 bas, #2 haut, #3 couleur, #4 adresse, #5 décalage
+  % ou forme BASIC, #6 rôle.
+  \newcommand{\blk}[6]{%
+    \fill[#3] (7.6,#1) rectangle (9.6,#2);
+    \draw[gray!70!black] (7.6,#1) rectangle (9.6,#2);
+    \node[font=\scriptsize\ttfamily,align=center] at (8.6,{(#1+#2)/2})
+      {#4\\#5};
+    \node[anchor=west,align=left,font=\scriptsize\sffamily,text width=5.8cm]
+      at (9.75,{(#1+#2)/2}) {#6};
+  }
+
+  \node[anchor=south,font=\small\sffamily\bfseries] at (2.1,10.55)
+    {Mémoire principale de l'Apple~//e};
+  \node[anchor=south,font=\small\sffamily\bfseries] at (11.9,10.55)
+    {Bloc chargé en \texttt{\$6000} (balle en HGR, 902 octets)};
+
+  % --- Carte mémoire (adresses croissantes vers le haut) -------------------
+  \zone{0.0}{0.8}{yellow!25}{page zéro (\texttt{\$F0}--\texttt{\$FB}
+    sauvegardés puis restaurés)}
+  \zone{0.8}{1.6}{gray!15}{pile, tampon de saisie ; page~3 :
+    \textbf{vecteur \texttt{\&}} en \texttt{\$3F5}}
+  \zone{1.6}{2.6}{green!12}{page texte~1 = écran LGR et DLGR (et
+    mémoire auxiliaire en DLGR)}
+  \zone{2.6}{3.8}{blue!15}{programme Applesoft (\texttt{REM},
+    \texttt{HIMEM:}, chargeur, exemple, \texttt{DATA}), puis ses
+    variables}
+  \zone{3.8}{4.8}{green!25}{page~1 de la \textbf{haute résolution}
+    (HGR)}
+  \zone{4.8}{5.8}{white}{libre ; chaînes de caractères (sous
+    \texttt{HIMEM})}
+  \zone{5.8}{7.2}{orange!25}{\textbf{bloc a2b} : code, table et frames
+    (chargés par le programme)}
+  \zone{7.2}{8.2}{white}{libre (bloc d'un export plus gros)}
+  \zone{8.2}{8.9}{gray!25}{DOS~3.3, s'il est chargé}
+  \zone{8.9}{9.6}{red!8}{entrées-sorties : commutateurs vidéo}
+  \zone{9.6}{10.4}{gray!25}{ROM : Applesoft et moniteur}
+
+  % Limites et chargement.
+  \draw[red!70!black,very thick,dashed] (-1.35,5.8) -- (4.2,5.8);
+  \node[anchor=east,text=red!70!black,font=\scriptsize\sffamily,align=right]
+    at (-1.4,5.8) {\texttt{HIMEM: 24576}\\protège le bloc};
+  \draw[red!70!black,thick,dashed] (-1.35,8.2) -- (4.2,8.2);
+  \node[anchor=east,text=red!70!black,font=\scriptsize\sffamily,align=right]
+    at (-1.4,8.2) {\texttt{HIMEM} du DOS~3.3\\fin permise du bloc};
+  \draw[blue!50!black,thick,dashed] (-1.35,3.8) -- (0,3.8);
+  \node[anchor=east,font=\scriptsize\sffamily,align=right,text=blue!50!black]
+    at (-1.4,3.2) {saisi ou collé, puis \texttt{RUN} ;\\en HGR, doit rester
+    sous \texttt{\$2000}};
+
+  \adr{0.0}{\$0000}
+  \adr{0.8}{\$0100}
+  \adr{1.6}{\$0400}
+  \adr{2.6}{\$0801}
+  \adr{3.8}{\$2000}
+  \adr{4.8}{\$4000}
+  \adr{5.8}{\$6000}
+  \adr{8.2}{\$9600}
+  \adr{8.9}{\$C000}
+  \adr{9.6}{\$D000}
+  \adr{10.4}{\$FFFF}
+
+  % --- Détail du bloc -----------------------------------------------------
+  \blk{0.0}{0.9}{orange!35}{\$6000}{+0}%
+    {\texttt{JMP \$602D} : entrée de \texttt{CALL 24576} (famille~A)}
+  \blk{0.9}{2.3}{yellow!30}{\$6003--\$6007}{24579--24583}%
+    {paramètres : sprite, $x$ bas, $x$ haut, $y$, frame ; écrits par
+    \texttt{POKE} (famille~A) ou par l'entrée~+8}
+  \blk{2.3}{3.5}{orange!35}{\$6008}{+8}%
+    {entrée du vecteur \texttt{\&} (famille~B) : lit
+    \texttt{sprite,x,y,frame} par \texttt{GETBYT}, \texttt{CHKCOM},
+    \texttt{FRMNUM}, \texttt{GETADR}, \texttt{COMBYTE}}
+  \blk{3.5}{4.6}{orange!35}{\$602D}{a2b\_call}%
+    {sauvegarde \texttt{\$F0}--\texttt{\$FB}, contrôle et position
+    (\texttt{a2b\_show}), dessin, restauration}
+  \blk{4.6}{6.0}{orange!20}{\$60F1}{routine}%
+    {\texttt{a2\_draw\_masked} (de \id{a2-asm}), puis adresses des
+    192~lignes (octets bas en \texttt{\$6136}, hauts en \texttt{\$61F6})}
+  \blk{6.0}{7.3}{blue!12}{\$62B6}{table}%
+    {1~sprite ; $x$ par 7 points, 2~colonnes par pas ; $y$ par ligne ;
+    40~colonnes, 192~lignes ; sprite~0 : données en \texttt{\$62C6},
+    96~octets par frame, 2~frames, 4~colonnes, 12~lignes}
+  \blk{7.3}{8.8}{green!15}{\$62C6}{frames}%
+    {frames masquées (format \id{a2-hgr}, masques et données par ligne) :
+    2 × 96~octets, jusqu'à \texttt{\$6385}}
+
+  % Préambule commun aux deux familles.
+  \draw[decorate,decoration={brace,amplitude=5pt,mirror},thick,
+    orange!50!black] (7.45,4.6) -- (7.45,0.0);
+  \node[rotate=90,font=\scriptsize\sffamily,text=orange!50!black]
+    at (6.95,1.15) {préambule a2b};
+
+  % Liaisons carte ↔ détail.
+  \draw[gray!60!black,dashed] (4.2,5.8) -- (6.6,0.0) -- (7.6,0.0);
+  \draw[gray!60!black,dashed] (4.2,7.2) -- (6.6,8.8) -- (7.6,8.8);
+  % Vecteur & : $3F5 → $6008.
+  \draw[fl] (4.2,1.2) .. controls (5.6,1.2) and (6.2,2.9) .. (7.6,2.9);
+  \node[anchor=north west,font=\scriptsize\ttfamily,align=left,
+    text=blue!55!black,inner sep=1pt] at (4.3,1.1) {\$3F5 :\\JMP \$6008};
+  % Dessin dans l'écran.
+  \draw[fl,green!40!black] (7.6,5.3) .. controls (6.0,5.3) and (5.6,4.0)
+    .. (4.2,4.3) node[pos=0.35,above,font=\scriptsize\sffamily,
+      text=green!40!black] {dessine};
+\end{tikzpicture}

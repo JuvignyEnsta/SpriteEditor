@@ -39,7 +39,8 @@
 //!   `cpc-basic` (cpcec, disquette `.dsk`), `zx-basic` et `zx-boriel` (ZXSEC,
 //!   cassette `.tap`), `msx-basic` et `msx-basic-bitmap` (msxec avec les ROM
 //!   de Microsoft, openMSX turbo R ; disquette `.dsk`), `c64-basic` (VICE,
-//!   `.prg`), `ql-basic` (sQLux, répertoire `MDV1`).
+//!   `.prg`), `ql-basic` (sQLux, répertoire `MDV1`), `a2-basic` (MAME,
+//!   saisie par le clavier naturel).
 //!
 //! Tous les émulateurs à fenêtre tournent dans un serveur Xephyr dédié
 //! ([`capture::display`]) : rien n'apparaît ni n'est capturé sur le bureau
@@ -51,6 +52,7 @@
 //! `target/verify/<cible>/`. Code de sortie 0 si toutes les vérifications
 //! demandées réussissent.
 
+mod a2_basic;
 mod aga;
 mod amiga;
 mod amiga_sw;
@@ -184,6 +186,13 @@ fn main() -> ExitCode {
     if what == "ql-basic" || what == "all" {
         results.push(ql_basic::run().unwrap_or_else(|e| Outcome {
             name: "ql-basic",
+            ok: false,
+            details: vec![e],
+        }));
+    }
+    if what == "a2-basic" || what == "all" {
+        results.push(a2_basic::run().unwrap_or_else(|e| Outcome {
+            name: "a2-basic",
             ok: false,
             details: vec![e],
         }));
@@ -345,7 +354,7 @@ fn main() -> ExitCode {
     capture::shutdown();
     if results.is_empty() {
         eprintln!(
-            "usage : sprite-verify [spectrum|zx-basic|zx-boriel|c64|c64-basic|cpc|cpc-basic|cpcplus|msx1|msx-basic|msx-basic-bitmap|msx2|msx2-or|msx2-sw|msx2plus|turbor|sam|amiga|aga|amiga-sw|apple2|apple2gs|archimedes|dai|enterprise|atari|next|oric|ql|ql-basic|thomson|vga|all]"
+            "usage : sprite-verify [spectrum|zx-basic|zx-boriel|c64|c64-basic|cpc|cpc-basic|cpcplus|msx1|msx-basic|msx-basic-bitmap|msx2|msx2-or|msx2-sw|msx2plus|turbor|sam|amiga|aga|amiga-sw|apple2|a2-basic|apple2gs|archimedes|dai|enterprise|atari|next|oric|ql|ql-basic|thomson|vga|all]"
         );
         return ExitCode::from(2);
     }

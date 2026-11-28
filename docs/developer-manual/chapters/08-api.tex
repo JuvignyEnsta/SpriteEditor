@@ -913,6 +913,31 @@ Points d'attention :
         \code{ql::find\_sqlux} et \code{ql::test\_project} deviennent
         \code{pub(crate)}.
     \end{itemize}
+    Export Applesoft de l'Apple //e, familles~A et~B (28~novembre 2026,
+    ADR-050, hors cahier, section~\ref{sec:basic-a2-archi},
+    listing~\ref{lst:basic-a2-api}), sans rupture d'API :
+    \begin{itemize}
+      \item \code{sprite\_formats::export} : exporteurs \code{A2Basic}
+        (\code{a2-basic}) et \code{A2BasicExt} (\code{a2-basic-ext}),
+        placés après \code{A2Asm}, 67~exporteurs au registre (entrées de
+        \code{EXPORTERS}, générateurs de code compris, compte fait à la
+        lecture de \fichier{export.rs} pour cette rédaction) ;
+        \code{is\_basic\_program()} vaut \code{true} pour les douze
+        exports BASIC ;
+      \item \code{sprite\_formats::basic::apple2} (module nouveau) :
+        \code{A2B\_STUB}, \code{A2B\_HGR}, \code{A2B\_LORES}, \code{BASE},
+        \code{BLOB\_END}, \code{A2Mode} (\code{from\_mode}, \code{code}),
+        \code{SpriteData}, \code{blob}, \code{Family}, \code{Example},
+        \code{Params}, \code{Generated}, \code{program}
+        (tableau~\ref{tab:basic-a2-api}) ; \code{asm::a2\_draw\_routine}
+        et \code{asm::a2\_lores\_routine} sont réutilisées sans
+        changement ;
+      \item côté \crate{sprite-verify} (API interne) : module
+        \code{a2\_basic} (cible \code{a2-basic}, fonction \code{run} et
+        privée \code{run\_case}) ; \code{apple2::test\_project},
+        \code{apple2::lores\_project} et \code{apple2::prepare\_roms}
+        deviennent \code{pub(crate)}.
+    \end{itemize}
     L'extrait du listing~\ref{lst:scene-api} (chapitre~\ref{chap:modele})
     montre la création, la validation et le rendu d'une scène.
 \end{itemize}
@@ -2672,7 +2697,11 @@ et \code{basic::c64::program} engendre les programmes des familles~D et~A
 d'extrait compilé hors dépôt) ; pour le QL, \code{basic::ql::blob} rend le bloc
 68008 indépendant de la position (\code{QLB\_CODE}, table, frames) et
 \code{basic::ql::program} le programme SuperBASIC des familles~A et~B
-(listing~\ref{lst:basic-ql-api} ; pas d'extrait compilé hors dépôt).
+(listing~\ref{lst:basic-ql-api} ; pas d'extrait compilé hors dépôt) ;
+pour l'Apple //e, \code{basic::apple2::blob} rend le bloc assemblé pour
+\hex{\$6000} (code du mode, table à adresses absolues, frames) et
+\code{basic::apple2::program} le programme Applesoft des familles~A et~B
+(listing~\ref{lst:basic-a2-api} ; pas d'extrait compilé hors dépôt).
 L'extrait suivant a été
 compilé et exécuté le 28~novembre 2026 dans un crate de même structure que
 celui du listing~\ref{lst:snippet-crate} (sans \crate{sprite-render} ni
@@ -3065,7 +3094,7 @@ d'erreur, préfixé \enquote{erreur :}).
   \code{new} & \code{--machine --mode [--size LxH] [--name] sortie} & \code{find\_mode}, \code{is\_editable}, \code{size\_rule.accepts} (taille refusée si non permise par le mode), \code{default\_palette}, \code{default\_fill}, \code{Project::new}, \code{save\_project} \\
   \code{info} & \code{projet} & \code{load\_project}, \code{Project::sprites}, \code{Project::scenes} (nom, taille, nombre de placements) \\
   \code{validate} & \code{projet} & \code{validate\_project}, \code{Location::describe} \\
-  \code{export} & \code{projet --format ID --out DIR [--sprite planche:index] [--opt clé=valeur]\dots} & \code{ExportOptions::parse}, \code{run\_export\_with}, \code{write\_outputs} ; \code{ID} parmi les 65 exporteurs (entrées du registre \code{EXPORTERS} au 28~novembre 2026, après l'ajout de \code{ql-basic} et \code{ql-basic-ext} ; liste : \code{sprite-cli exporters}), dont \code{zx-asm}, \code{cpc-basic}, \code{zx-basic}, \code{msx-basic-sprites}, \code{msx-basic}, \code{c64-basic}, \code{ql-basic} et \code{code-c|code-rust|code-python} ; option non déclarée par l'exporteur : erreur \\
+  \code{export} & \code{projet --format ID --out DIR [--sprite planche:index] [--opt clé=valeur]\dots} & \code{ExportOptions::parse}, \code{run\_export\_with}, \code{write\_outputs} ; \code{ID} parmi les 67 exporteurs (entrées du registre \code{EXPORTERS} au 28~novembre 2026, après l'ajout de \code{a2-basic} et \code{a2-basic-ext} ; liste : \code{sprite-cli exporters}), dont \code{zx-asm}, \code{cpc-basic}, \code{zx-basic}, \code{msx-basic-sprites}, \code{msx-basic}, \code{c64-basic}, \code{ql-basic}, \code{a2-basic} et \code{code-c|code-rust|code-python} ; option non déclarée par l'exporteur : erreur \\
   \code{convert} & \code{projet --machine --mode [--repair] sortie} & \code{convert\_project}, \code{save\_project} \\
   \code{import-png} & \code{png --machine --mode [--cell LxH] [--rebuild-palette] sortie} & \code{import\_png}, \code{validate\_project}, \code{save\_project} \\
   \code{matrix} & \code{[--format markdown|latex] [--output FICHIER]} & \code{matrix::markdown}, \code{matrix::latex} \\

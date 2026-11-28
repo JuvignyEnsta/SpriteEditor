@@ -5,7 +5,10 @@
   \item[6502 (MOS)] processeur 8~bits de l'Oric et de l'Apple~//e (65C02
     sur l'Apple~//e améliorée, qui exécute le même code). Les routines de
     \id{oric-asm} et d'\id{a2-asm} s'assemblent avec
-    \texttt{vasm6502\_oldstyle} (section~\ref{sec:sauv-a2}).
+    \texttt{vasm6502\_oldstyle} (section~\ref{sec:sauv-a2}) ; les mêmes
+    routines, assemblées pour \texttt{\$6000}, forment le bloc des
+    programmes \id{a2-basic} et \id{a2-basic-ext}
+    (section~\ref{sec:basic-a2}).
   \item[65816 (WDC)] processeur de l'Apple IIGS : compatible 6502 en mode
     émulation, avec en mode natif des registres de 16~bits et des adresses
     de 24~bits (banque:adresse, par exemple \texttt{\$E1:2000}). La routine
@@ -50,6 +53,13 @@
     par ligne (\id{apple2gs/sw-shr320-scb}, section~\ref{sec:iigs-scb})
     ou en mode remplissage (\id{apple2gs/sw-shr320-fill},
     section~\ref{sec:iigs-fill}).
+  \item[Applesoft] BASIC en ROM de l'Apple~//e (écrit par Microsoft pour
+    Apple), langage des programmes produits par \id{a2-basic} et
+    \id{a2-basic-ext}. Numéros de ligne jusqu'à 63\,999, lignes de moins
+    de 239~caractères à la saisie (programmes exportés en majuscules), comparaison
+    vraie égale à~1 ; ni conversion hexadécimale (le chargeur décode les
+    chiffres par \texttt{ASC}) ni instruction de tracé en double basse ou
+    double haute résolution (section~\ref{sec:basic-a2}).
   \item[Application de type 5] format de programme chargeable de l'EXOS
     de l'Enterprise : un en-tête de 16 octets (\texttt{00 05}, longueur du
     programme, 12 zéros) suivi du code, qu'EXOS copie en \texttt{\&0100} et
@@ -171,6 +181,13 @@
     disque.d64 -write c64.prg sprites} met le programme d'un export BASIC
     du C64 sur une disquette \fichier{.d64}
     (section~\ref{sec:basic-c64-charger}).
+  \item[CALL (Applesoft)] instruction de l'Applesoft qui exécute une
+    routine en langage machine à l'adresse donnée, sans paramètre :
+    \texttt{CALL 24576} appelle le bloc de \id{a2-basic}, dont les
+    paramètres sont écrits par \texttt{POKE} en 24\,579 à 24\,583 ;
+    \texttt{CALL -1998} efface l'écran de basse résolution
+    (section~\ref{sec:basic-a2-appel}). Voir aussi \emph{RESPR, LBYTES,
+    CALL} pour le QL.
   \item[Carte 80 colonnes étendue] carte de l'Apple~//e qui ajoute
     64~Ko de mémoire auxiliaire et l'affichage 80 colonnes ; nécessaire à la
     double basse et à la double haute résolution
@@ -211,6 +228,12 @@
     de la télévision : la luminance $Y$ porte la clarté, la chrominance (ici
     $J$ et $K$) la teinte. En YJK, chaque pixel a sa luminance, et la
     chrominance est commune à un groupe de 4 pixels.
+  \item[Clavier naturel (MAME)] mode de saisie de MAME
+    (\texttt{natkeyboard}) qui tape un texte sur le clavier de la machine
+    émulée, caractère après caractère ; \id{sprite-verify} s'en sert pour
+    saisir les programmes de \id{a2-basic} et \id{a2-basic-ext}, en
+    attendant que l'Apple~//e ait lu chaque touche
+    (section~\ref{sec:basic-a2-charger}).
   \item[CLEAR] instruction du Sinclair BASIC qui, suivie d'une adresse,
     fixe \texttt{RAMTOP} : \texttt{CLEAR 64767} protège le bloc de
     \id{zx-basic} chargé en 64768 (section~\ref{sec:basic-zx-programme}).
@@ -374,12 +397,13 @@
     affiche les sprites : A, routine en \texttt{DATA} appelée par
     \texttt{CALL}, \texttt{RANDOMIZE USR} ou \texttt{USR} ; B, extension
     du BASIC (RSX \texttt{|SPRITE} sur CPC, procédure résidente
-    \texttt{SPRITE} sur QL) ; C, BASIC moderne compilé
+    \texttt{SPRITE} sur QL, vecteur \texttt{\&} sur Apple~//e) ; C, BASIC moderne compilé
     (Boriel ZX Basic sur Spectrum) ; D, instructions de sprites du BASIC
     d'origine ou de ses registres. A et B existent pour le CPC, A et C
     pour le Spectrum, D (sprites matériels) et A (modes bitmap) pour le
     MSX, D (registres du VIC-II) et A (\texttt{SYS}) pour le Commodore~64,
-    A et B pour le Sinclair QL (section~\ref{sec:basic-familles}).
+    A et B pour le Sinclair QL et pour l'Apple~//e (\texttt{CALL 24576},
+    vecteur \texttt{\&}) (section~\ref{sec:basic-familles}).
   \item[FAT12] système de fichiers du MSX-DOS et des disquettes de PC, à
     table d'allocation de 12~bits par grappe ; format des disquettes
     \fichier{.dsk} de \id{msx-basic-sprites} et de \id{msx-basic}
@@ -440,7 +464,12 @@
     BASIC, rangée dans la variable système \texttt{\&HFC4A} (deux octets,
     poids faible d'abord) et abaissée par \texttt{CLEAR} ; sa valeur
     dépend des lecteurs de disquette et du DOS, d'où le relogement du bloc
-    de \id{msx-basic} (figure~\ref{fig:basic-msx-bitmap}).
+    de \id{msx-basic} (figure~\ref{fig:basic-msx-bitmap}). Sur
+    Apple~//e, \texttt{HIMEM:} (avec deux-points) est l'instruction de
+    l'Applesoft qui fixe cette limite : \texttt{HIMEM: 24576} protège le
+    bloc de \id{a2-basic} chargé en \texttt{\$6000}, qui doit finir sous
+    \texttt{\$9600}, limite laissée par le DOS~3.3
+    (figure~\ref{fig:basic-a2}).
   \item[HIRES] mode graphique de l'Oric : 240×200 pixels, 40 cellules de
     6 pixels par ligne, couleurs par attributs série.
   \item[Hold-And-Modify (HAM)] mode de l'Amiga où chaque pixel est soit un
@@ -668,6 +697,12 @@
     totale : la frame $i$ occupe les octets \texttt{OFFSETS[i]} à
     \texttt{OFFSETS[i+1]} exclus.
   \item[Origine] point d'ancrage d'un sprite, exporté dans les métadonnées.
+  \item[Page zéro] sur les processeurs 6502 et 65816, les 256 premiers
+    octets de la mémoire (\texttt{\$00}--\texttt{\$FF}), d'accès plus court
+    et plus rapide. Les routines de l'Apple~//e y travaillent en
+    \texttt{\$F0}--\texttt{\$FB} ; dans les programmes de \id{a2-basic},
+    ces octets, dont l'Applesoft emploie une partie, sont sauvegardés
+    avant chaque appel et restaurés après (section~\ref{sec:basic-a2-appel}).
   \item[Paire de canaux attachée] voir \emph{sprite attaché}.
   \item[Paire de sprites] sur Amiga, deux canaux de sprites consécutifs (0/1,
     2/3, 4/5, 6/7) qui partagent leurs trois registres de couleur.
@@ -1000,6 +1035,12 @@
   \item[VDU 19] commande de RISC OS qui fixe la couleur d'une entrée de la
     palette (\texttt{VDU 19,l,16,r,g,b}) ; le fichier \fichier{.pal} de
     \id{archimedes-sprite} en contient les valeurs.
+  \item[Vecteur \texttt{\&}] sur l'Apple~//e, saut de trois octets en
+    \texttt{\$3F5}--\texttt{\$3F7} (1013 à 1015) que l'Applesoft exécute
+    quand il rencontre l'instruction \texttt{\&}. \id{a2-basic-ext} y écrit
+    \texttt{JMP \$6008} (\texttt{POKE 1013,76 : POKE 1014,8 :
+    POKE 1015,96}) : \texttt{\& sprite,x,y,frame} affiche alors un sprite
+    (section~\ref{sec:basic-a2-appel}, figure~\ref{fig:basic-a2}).
   \item[Vecteur de référence] données binaires attendues, calculées à la main
     d'après la documentation, auxquelles un encodeur est comparé bit à bit.
   \item[VIC-II] processeur vidéo du Commodore~64 : 8 sprites matériels

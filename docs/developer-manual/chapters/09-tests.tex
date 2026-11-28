@@ -18,8 +18,8 @@ doctests (exemples de la documentation rustdoc exécutés par
     Apple //e avec ses quatre modes, Apple IIGS avec sa palette par ligne,
     son mode remplissage et son mode 640, sprites matériels, modes bitmap et
     SCREEN~10/11 du MSX2+ et du turbo~R, exports BASIC du CPC, du Spectrum,
-    du MSX (familles~D et~A), du C64 (familles~D et~A) et du Sinclair QL
-    (familles~A et~B) compris).}
+    du MSX (familles~D et~A), du C64 (familles~D et~A), du Sinclair QL
+    et de l'Apple //e (familles~A et~B) compris).}
   \label{tab:test-counts}
   \begin{tabular}{@{}lrr@{}}
     \toprule
@@ -28,7 +28,7 @@ doctests (exemples de la documentation rustdoc exécutés par
     \crate{sprite-core} (unitaires) & 57 & ok \\
     \crate{sprite-hardware} (unitaires) & 103 & ok \\
     \crate{sprite-render} (unitaires) & 7 & ok \\
-    \crate{sprite-formats} (unitaires) & 139 & ok \\
+    \crate{sprite-formats} (unitaires) & 143 & ok \\
     \crate{sprite-formats} (intégration \fichier{workflow.rs}) & 3 & ok \\
     \crate{sprite-app} (binaire \code{sprite-editor}) & 7 & ok \\
     \crate{sprite-cli} & 0 & --- \\
@@ -37,7 +37,7 @@ doctests (exemples de la documentation rustdoc exécutés par
     doctests \crate{sprite-formats} & 1 & ok \\
     doctests \crate{sprite-hardware}, \crate{sprite-render} & 0 & --- \\
     \midrule
-    Total & 356 & 0 échec \\
+    Total & 360 & 0 échec \\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -276,6 +276,13 @@ Sinclair QL (28~novembre 2026, ADR-050, hors cahier) : 4~tests de plus dans
 \code{basic::ql::tests::code\_matches\_vasm},
 \code{export::tests::ql\_basic\_exports},
 section~\ref{sec:basic-ql-tests}), la cible \code{ql-basic} de
+\crate{sprite-verify} n'ayant pas de test unitaire ; export Applesoft de
+l'Apple //e (28~novembre 2026, ADR-050, hors cahier) : 4~tests de plus
+dans \crate{sprite-formats} (\code{basic::apple2::tests::blob\_layout},
+\code{basic::apple2::tests::programs},
+\code{basic::apple2::tests::code\_matches\_vasm},
+\code{export::tests::a2\_basic\_exports},
+section~\ref{sec:basic-a2-tests}), la cible \code{a2-basic} de
 \crate{sprite-verify} n'ayant pas de test unitaire ;
 totaux obtenus en additionnant les lignes \code{test result} de
 \code{cargo test -{}-workspace}, mesure refaite le 25 novembre 2026 avec
@@ -330,7 +337,14 @@ crate, plus 5~doctests, petcat (VICE 3.7.1) et \code{vasm6502\_oldstyle}
 \code{cargo test -{}-workspace} le 28~novembre 2026 après l'ajout des
 exports SuperBASIC du Sinclair QL, 0~échec, avec 57, 103, 7, 139, 3, 7
 et~35 tests par crate, plus 5~doctests, \code{vasmm68k\_mot} étant dans
-le \code{PATH}, résultat rapporté pour cette rédaction et non relancé) ; le nombre d'attributs \code{\#[test]} par crate
+le \code{PATH}, résultat rapporté pour cette rédaction et non relancé ;
+enfin 360, exécution complète de \code{cargo test -{}-workspace} le
+28~novembre 2026 après l'ajout des exports Applesoft de l'Apple //e,
+0~échec, avec 57, 103, 7, 143, 3, 7 et~35 tests par crate, plus
+5~doctests, \code{vasm6502\_oldstyle} étant dans le \code{PATH},
+résultat rapporté pour cette rédaction et non relancé ; le décompte des
+attributs \code{\#[test]} dans le source, refait pour cette rédaction,
+donne bien 143 pour \fichier{crates/sprite-formats/src}) ; le nombre d'attributs \code{\#[test]} par crate
 concorde avec le tableau~\ref{tab:test-counts}),
 avec \code{cc}, \code{c++}, \code{rustc}, \code{python3}, \code{sjasmplus},
 \code{vasmm68k\_mot}, \code{vasm6809\_oldstyle}, \code{vasm6502\_oldstyle},
@@ -615,6 +629,12 @@ lors de la rédaction ; ligne M17d de \fichier{traceability.md}, total de
   \code{programs} (\fichier{basic/ql.rs}) & famille~A, MODE~4 : \code{DATA} hexadécimales, \code{a=RESPR(284)}, \code{CALL a+4,0,248,127,f}, \code{BLOCK \#1,8,1,248,127,0}, pas de \code{CALL a:} ; famille~B, MODE~8, décimal : \code{CALL a:REMark installe SPRITE}, \code{SPRITE 0,124,127,f}, \code{BLOCK \#1,16,1,248,127,0} ; premier numéro 32\,760 refusé \\
   \code{code\_matches\_vasm} (\fichier{basic/ql.rs}) & \code{QLB\_SOURCE} + \code{QL\_DRAW\_MASKED} + \code{qlb\_table:} assemblés par \code{vasmm68k\_mot -m68008} = \code{QLB\_CODE} (260~octets, table de \code{BP.INIT} comprise) ; rien n'est vérifié si vasm est absent (\code{VASM}, \code{PATH}, \fichier{\textasciitilde/Logiciels/vbcc/bin/}) \\
   \code{ql\_basic\_exports} (\fichier{export.rs}) & deux exporteurs × deux modes : appel de la famille, \code{a=RESPR(}, \code{MODE 4}/\code{MODE 8}, \code{CALL a:REMark} en famille~B seulement ; \code{ligne=100}, \code{pas=5}, \code{exemple=non}, \code{data=decimal} ; refus de \code{adresse=1000}, \code{ligne=40000}, \code{frames=2-3} \\
+  \midrule
+  \multicolumn{2}{@{}l}{\emph{28~novembre 2026 : export Applesoft de l'Apple //e, familles~A et~B (ADR-050, hors cahier)}} \\
+  \code{blob\_layout} (\fichier{basic/apple2.rs}) & vecteur du tableau~\ref{tab:vec-a2b-table} : en-tête HGR \code{[1, 7, 2, 1, 0, 40, 192, 0]}, fiche à adresse absolue ($\hex{0x6000} + 694 + 16$), frames recopiées, en-tête DLGR \code{[1, 2, 1, 2, 1, 40, 24, 0]} \\
+  \code{programs} (\fichier{basic/apple2.rs}) & famille~A, HGR : \code{HIMEM: 24576}, \code{HGR : POKE 49234,0}, \code{POKE 24583,F : CALL 24576}, \code{HPLOT 126,Z TO 139,Z}, lignes $< 239$~caractères, majuscules ; famille~B, LGR, décimal : \code{POKE 1013,76 : \dots}, \code{\& 0,16,22,F}, \code{HLIN 16,22 AT Z} ; DLGR : \code{POKE 49165,0 : POKE 49246,0} ; programme trop long refusé en HGR \\
+  \code{code\_matches\_vasm} (\fichier{basic/apple2.rs}) & \code{A2B\_STUB} + routine du mode + \code{a2b\_table:} assemblés en \hex{\$6000} par \code{vasm6502\_oldstyle} = \code{A2B\_HGR} (694~octets) et \code{A2B\_LORES} (378) ; rien n'est vérifié si vasm est absent \\
+  \code{a2\_basic\_exports} (\fichier{export.rs}) & deux exporteurs × trois modes : appel de la famille, \code{HIMEM: 24576}, \code{POKE 1013,76} en famille~B seulement, majuscules ; \code{sw-dhgr} non supporté ; \code{ligne=1000}, \code{pas=5}, \code{exemple=non}, \code{data=decimal} ; refus de \code{adresse=24576}, \code{frames=2-3}, \code{exemple=parfois} \\
   \bottomrule
 \end{longtable}
 
@@ -741,6 +761,7 @@ cargo run -p sprite-verify -- msx-basic  # msxec -m0/-m1/-m2 et openMSX (FS-A1GT
 cargo run -p sprite-verify -- msx-basic-bitmap # msxec -m1/-m2 et openMSX (FS-A1GT, VRAM relue), famille A
 cargo run -p sprite-verify -- c64-basic  # VICE (x64sc), .prg BASIC V2, familles D et A, hires et multicolore
 cargo run -p sprite-verify -- ql-basic   # sQLux (ROM Minerva), SuperBASIC dans MDV1, familles A et B, MODE 4 et 8
+cargo run -p sprite-verify -- a2-basic   # MAME (apple2e), Applesoft saisi au clavier, familles A et B, HGR, LGR, DLGR
 cargo run -p sprite-verify -- cpcplus    # cpcec -m3, ×1, ×2, ×4, modes 0, 1, 2
 cargo run -p sprite-verify -- msx1       # msxec et openMSX
 cargo run -p sprite-verify -- msx2       # msxec et openMSX
@@ -769,13 +790,13 @@ cargo run -p sprite-verify               # « all » par défaut
 \end{lstlisting}
 
 \code{main} exécute les cibles demandées dans l'ordre de ses blocs
-\code{if} : spectrum, cpc, cpcplus, msx1, zx-basic, zx-boriel, msx-basic, msx-basic-bitmap, c64-basic, ql-basic, cpc-basic, msx2, dai, enterprise, msx2-sw,
+\code{if} : spectrum, cpc, cpcplus, msx1, zx-basic, zx-boriel, msx-basic, msx-basic-bitmap, c64-basic, ql-basic, a2-basic, cpc-basic, msx2, dai, enterprise, msx2-sw,
 amiga-sw, msx2plus, turbor, msx2-or, sam, amiga, aga, archimedes, atari,
-next, oric, thomson, apple2, apple2gs, ql, vga, c64 (trente-deux cibles,
+next, oric, thomson, apple2, apple2gs, ql, vga, c64 (trente-trois cibles,
 \code{ql}, \code{apple2} et \code{apple2gs} depuis le 26~novembre 2026,
 \code{cpc-basic}, \code{zx-basic}, \code{zx-boriel}, \code{msx-basic},
-\code{msx-basic-bitmap}, \code{c64-basic} et \code{ql-basic} depuis le
-28~novembre 2026 ; il n'y a pas de cible \code{falcon} ni \code{to9} : le
+\code{msx-basic-bitmap}, \code{c64-basic}, \code{ql-basic} et
+\code{a2-basic} depuis le 28~novembre 2026 ; il n'y a pas de cible \code{falcon} ni \code{to9} : le
 Falcon est vérifié par la cible \code{atari}, le TO9 par la cible
 \code{thomson}, et les MODE~1 à~3 du SAM par la cible \code{sam}), puis
 arrête le serveur Xephyr (\code{capture::shutdown}) ; chaque module expose
@@ -792,15 +813,16 @@ une erreur devenant un \code{Outcome} en échec (détail préfixé par
 \enquote{\texttt{erreur :}}, sauf pour \code{dai}, \code{enterprise}, \code{msx2-sw},
 \code{amiga-sw}, \code{msx2plus}, \code{turbor}, \code{cpc-basic},
 \code{zx-basic}, \code{zx-boriel}, \code{msx-basic},
-\code{msx-basic-bitmap}, \code{c64-basic} et \code{ql-basic}, dont le
-message est repris tel quel). Le rapport est affiché
+\code{msx-basic-bitmap}, \code{c64-basic}, \code{ql-basic} et
+\code{a2-basic}, dont le message est repris tel quel). Le rapport est affiché
 (\enquote{RÉUSSI} / \enquote{ÉCHEC}) et écrit dans \fichier{rapport.txt} ; le
 code de sortie vaut 0 si toutes les vérifications demandées réussissent, 1
 sinon, 2 pour un argument inconnu (le message d'usage liste les
-trente-deux cibles et \code{all}, \code{msx2-sw}, \code{dai},
+trente-trois cibles et \code{all}, \code{msx2-sw}, \code{dai},
 \code{enterprise}, \code{ql}, \code{apple2}, \code{apple2gs},
 \code{cpc-basic}, \code{zx-basic}, \code{zx-boriel}, \code{msx-basic},
-\code{msx-basic-bitmap}, \code{c64-basic} et \code{ql-basic} compris). Conséquence : sans les ROM système d'un turbo~R,
+\code{msx-basic-bitmap}, \code{c64-basic}, \code{ql-basic} et
+\code{a2-basic} compris). Conséquence : sans les ROM système d'un turbo~R,
 \code{cargo run -p sprite-verify} (\code{all}) se termine avec le
 code~1, la cible \code{turbor} échouant avant de lancer openMSX
 (section~\ref{sec:verif-msx2plus}) ; avec les ROM du FS-A1GT, fournies par
@@ -894,7 +916,12 @@ avec son répertoire \fichier{roms} voisin (ROM
 \fichier{Minerva\_1.98a1.bin}), lancé dans le serveur Xephyr, plus
 \code{xkill}, \code{xwininfo} et \code{import}, mais pas vasm : le bloc
 chargé par le SuperBASIC est \code{QLB\_CODE}
-(section~\ref{sec:basic-ql-verif}) ; la variable \code{AMIGA\_SW\_MODE} restreint
+(section~\ref{sec:basic-ql-verif}) ; pour \code{a2-basic}, \code{mame},
+\code{timeout} et \fichier{apple2e.zip} comme pour \code{apple2}
+(\code{apple2::prepare\_roms}), mais ni vasm (le bloc chargé est
+\code{A2B\_HGR} ou \code{A2B\_LORES}), ni X11, ni Xephyr : MAME tourne
+sans fenêtre et saisit le programme par son clavier naturel
+(section~\ref{sec:basic-a2-verif}) ; la variable \code{AMIGA\_SW\_MODE} restreint
 cette cible à un seul mode et \code{AMIGA\_SW\_ROUTINE} (\code{blitter} ou
 \code{68000}) à une seule routine ; pour \code{enterprise}, \code{mame},
 \code{sjasmplus}, \code{timeout} (coreutils) et la ROM \fichier{ep128.zip}
@@ -938,20 +965,20 @@ d'émulateur.
 
 \begin{figure}[p]
   \centering
-  \resizebox{!}{0.84\textheight}{\input{figures/fig-verify-targets.tex}}
+  \resizebox{!}{0.81\textheight}{\input{figures/fig-verify-targets.tex}}
   \caption[Cibles de \crate{sprite-verify}]{Cibles de \crate{sprite-verify}
     (jalons~2 à~5) : programme exécuté, construction, émulateur, méthode de
     capture et comparaison (\fichier{crates/sprite-verify/src/}). Les cas
     turbo~R (Z80, R800), sprites du MSX2+ et du turbo~R, Falcon
     (\code{atari}), SAM MODE~1 à~3 (\code{sam}) et TO9
     (\code{thomson}) sont dans la ligne de leur cible ; les cibles
-    \code{dai}, \code{enterprise}, \code{apple2} et \code{apple2gs} sont
-    les seules sans fenêtre ; les trois dernières lignes (\code{ql},
+    \code{dai}, \code{enterprise}, \code{apple2}, \code{apple2gs} et
+    \code{a2-basic} sont les seules sans fenêtre ; les trois dernières lignes (\code{ql},
     \code{apple2gs}, \code{apple2}) : machines ajoutées hors cahier ;
     \code{cpc-basic}, \code{zx-basic}/\code{zx-boriel},
-    \code{msx-basic}, \code{msx-basic-bitmap}, \code{c64-basic} et
-    \code{ql-basic} (28~novembre 2026) exécutent un programme BASIC, et
-    non un programme assembleur.}
+    \code{msx-basic}, \code{msx-basic-bitmap}, \code{c64-basic},
+    \code{ql-basic} et \code{a2-basic} (28~novembre 2026) exécutent un
+    programme BASIC, et non un programme assembleur.}
   \label{fig:verify-targets}
 \end{figure}
 
@@ -1337,6 +1364,33 @@ dans les rectangles, au modèle $(\mathit{fond} \wedge \mathit{masque})
 détaillée est section~\ref{sec:basic-ql-verif}. Résultat consigné le
 28~novembre 2026 dans \fichier{verification.md} : \textbf{0~point
 différent} dans les quatre cas.
+
+\subsection{Programmes Applesoft de l'Apple //e dans MAME (hors cahier)}
+\label{sec:verif-a2-basic}
+
+\fichier{a2\_basic.rs} (cible \code{a2-basic}, 28~novembre 2026,
+ADR-050) vérifie les exports \code{a2-basic} (famille~A, \code{POKE} puis
+\code{CALL 24576}) et \code{a2-basic-ext} (famille~B, vecteur \code{\&})
+en haute résolution, basse et double basse résolution : programme exporté
+sans exemple (en \code{DATA} décimales dans le cas \code{a2-basic-ext}
++ \code{sw-dlgr}), dont le \code{END} devient un saut vers des lignes
+ajoutées qui remplissent de fond (\code{POKE}) six rectangles --- autour
+des deux positions et quatre zones témoins là où dessineraient les appels
+refusés ---, affichent la frame~0 et la frame~1, appellent la routine
+deux fois hors de l'écran, deux fois hors table (sprite~5, frame~7) et
+une fois avec un $x$ démesuré (896 en HGR, valeur que le préambule
+dessinait en colonne~0 avant sa correction du 28~novembre 2026 ; 300 en
+LGR et DLGR), puis écrivent un témoin de fin en \hex{\$0300} ; le texte est
+\emph{saisi touche par touche} par le clavier naturel de MAME (pilote
+\code{apple2e}, slots 4 et~6 vides, sans fenêtre), chaque touche n'étant
+envoyée qu'après la lecture de la précédente (bit~7 de \hex{\$C000}),
+puis \code{RUN} ; la capture native 560×192 est comparée
+\emph{exactement}, sur tout l'écran, au modèle rendu par
+\code{ntsc\_render\_row} (HGR) ou par blocs (LGR, DLGR). La procédure
+détaillée est section~\ref{sec:basic-a2-verif}. Résultat consigné le
+28~novembre 2026 dans \fichier{verification.md} (exécution de 13~h~46,
+MAME 0.264, après la correction) : \textbf{0~point différent} dans les
+six cas.
 
 \subsection{MSX1, MSX2 et combinaison OU : msxec et openMSX (jalon~3)}
 \label{sec:verify-msx}

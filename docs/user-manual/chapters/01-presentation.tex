@@ -56,7 +56,9 @@ Concrètement, l'éditeur :
     \texttt{SYS 49152}, avec un programme \fichier{.prg} tokenisé ;
     Sinclair QL : programme SuperBASIC en texte, lancé par \texttt{LRUN},
     routine appelée par \texttt{CALL} ou devenue la procédure
-    \texttt{SPRITE} ; chapitre~\ref{chap:basic}) ;
+    \texttt{SPRITE} ; Apple~//e : programme Applesoft en texte, à taper
+    ou à coller, routine appelée par \texttt{CALL 24576} ou par
+    l'instruction \texttt{\&} ; chapitre~\ref{chap:basic}) ;
     un export natif est refusé tant que les sprites ne sont pas conformes ;
   \item fournit un outil en ligne de commande, \id{sprite-cli}, qui réutilise
     exactement les mêmes validateurs, convertisseurs et exporteurs
@@ -204,8 +206,15 @@ Concrètement, l'éditeur :
     position, chargée par \texttt{RESPR} et appelée par
     \texttt{CALL a+4}) et \id{ql-basic-ext} (procédure résidente
     \texttt{SPRITE} du SuperBASIC), fichier texte lancé par
-    \texttt{LRUN}, validés par émulateur (sQLux, ROM Minerva) ; le CPC Plus et
-    les autres machines sont prévus (chapitre~\ref{chap:basic}).
+    \texttt{LRUN}, validés par émulateur (sQLux, ROM Minerva) ; pour
+    l'Apple~//e (haute, basse et double basse résolution), \id{a2-basic}
+    (routine 6502 en \texttt{DATA} chargée en \texttt{\$6000} sous
+    \texttt{HIMEM: 24576}, \texttt{CALL 24576}) et \id{a2-basic-ext}
+    (vecteur \texttt{\&} de l'Applesoft, \texttt{\& sprite,x,y,frame}),
+    fichier texte à taper ou à coller, validés par émulateur (MAME,
+    programme saisi touche par touche) ; le CPC Plus, la double haute
+    résolution de l'Apple~//e et les autres machines ne sont pas encore
+    proposés (chapitre~\ref{chap:basic}).
   \item Les scènes MSX2, MSX2+ et turbo~R simulent la \textbf{combinaison
     OU} des couleurs de deux sprites superposés (bit CC du V9938,
     section~\ref{sec:scene-ou}).

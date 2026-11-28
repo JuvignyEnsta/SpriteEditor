@@ -1773,6 +1773,17 @@ et~\ref{fig:a2-dhgr}).
     différent entre la capture et les blocs attendus. Les programmes
     d'exemple ont été écrits directement en mémoire ; aucun essai sur une
     machine réelle.
+  \item \textbf{Programmes Applesoft} (haute, basse et double basse
+    résolution ; pas en double haute résolution) : \id{a2-basic} (routine
+    6502 en \texttt{DATA} chargée en \texttt{\$6000}, protégée par
+    \texttt{HIMEM: 24576}, paramètres par \texttt{POKE} puis
+    \texttt{CALL 24576}, famille~A) et \id{a2-basic-ext} (vecteur
+    \texttt{\&} dirigé vers \texttt{\$6008},
+    \texttt{\& sprite,x,y,frame}, famille~B), fichier texte à taper ou
+    à coller, \textbf{validés par émulateur} (MAME, pilote
+    \texttt{apple2e}, programme saisi touche par touche, 0 point
+    différent dans les six cas, 28 novembre 2026 ;
+    section~\ref{sec:basic-a2}).
   \item Aucun mode de l'Apple~//e ne reste \enquote{prévu}.
 \end{itemize}
 

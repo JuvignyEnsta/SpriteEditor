@@ -3,8 +3,11 @@
 % Sources : crates/sprite-verify/src/{main,capture,spectrum,c64,cpc,cpcplus,
 % msx,msxemu,msx2_sw,sam,amiga,aga,atari,next,oric,thomson,msx2plus,archimedes,
 % amiga_sw,vga,enterprise,dai,ql,apple2gs,apple2,msx2plus_yae,cpc_basic,
-% zx_basic,msx_basic,c64_basic,ql_basic}.rs ; générateurs de crates/sprite-formats/src/asm.rs.
-% Trente-deux cibles dans main.rs depuis le 28 novembre 2026 (ql-basic,
+% zx_basic,msx_basic,c64_basic,ql_basic,a2_basic}.rs ; générateurs de crates/sprite-formats/src/asm.rs.
+% Trente-trois cibles dans main.rs depuis le 28 novembre 2026 (a2-basic,
+% dixième ligne : programmes Applesoft des familles A et B, texte saisi
+% touche par touche par le clavier naturel de MAME, script Lua, capture
+% native, ADR-050) ; trente-deux auparavant le même jour (ql-basic,
 % neuvième ligne : programmes SuperBASIC des familles A et B, texte placé
 % dans le répertoire MDV1, sQLux --boot_cmd "LRUN mdv1_verif_bas", capture
 % de la fenêtre, ADR-050) ; trente et une auparavant le même jour (c64-basic,
@@ -76,6 +79,7 @@
     msxbasicbmp/{msx-basic-\\bitmap}/{\texttt{.bas} de \texttt{msx-basic}\\(\texttt{exemple=non}) + lignes}/{Rust (\texttt{msx\_dsk})\\\texttt{.dsk} 720 Ko}/{msxec \texttt{-m1}, \texttt{-m2}\\openMSX 19.1, FS-A1GT}/mix/{msxec : X11 (30 s)\\openMSX : VRAM (180 s ém.)}/{rectangles : pixels\\ou octets de VRAM},
     c64basic/c64-basic/{\texttt{.bas} de \texttt{c64-basic(-sprites)}\\(\texttt{exemple=non}) + lignes}/{Rust (\texttt{c64\_prg})\\\texttt{.prg} tokenisé}/{VICE 3.7.1 \texttt{x64sc}\\2 familles × 2 modes}/nat/{\texttt{-exitscreenshot}\\origine par le fond}/{320×200 pixels\\$(X - 24, Y - 50)$},
     qlbasic/ql-basic/{\texttt{\_bas} de \texttt{ql-basic(-ext)}\\(\texttt{exemple=non}) + lignes}/{aucune : texte\\dans MDV1}/{sQLux v1.1.2, Minerva\\2 familles × 2 modes}/x11/{fenêtre X11 après 20 s\\512×256 (1:1)}/{rectangles et zones\\témoins, exact},
+    a2basic/a2-basic/{\texttt{.bas} de \texttt{a2-basic(-ext)}\\(\texttt{exemple=non}) + lignes}/{aucune : texte\\saisi au clavier}/{MAME 0.264, apple2e\\2 familles × 3 modes}/nat/{Lua : saisie, témoin,\\\texttt{snapshot} 560×192}/{écran entier, exact\\(NTSC ; blocs)},
     cpcplus/cpcplus/{\texttt{cpcplus\_example\_cpr}\\\texttt{cpcplus\_sw\_example\_cpr}}/{sjasmplus\\\texttt{.cpr}}/{cpcec \texttt{-m3} : ×1, ×2, ×4\\modes 0, 1, 2}/x11/{fenêtre X11}/{sprite repéré (×$n$) ;\\écran entier (modes)},
     msx1/msx1/{\texttt{msx1\_example\_rom}}/{sjasmplus\\\texttt{.rom} 16 Ko}/{msxec \texttt{-m0}\\\emph{et} openMSX 19.1}/mix/{msxec : X11 ×2\\openMSX : \texttt{-raw}}/{256×192 pixels\\dans chaque émulateur},
     msx2/msx2/{\texttt{msx2\_example\_rom}}/{sjasmplus\\\texttt{.rom}}/{msxec \texttt{-m1}\\\emph{et} openMSX 19.1}/mix/{msxec : X11 ×2\\openMSX : \texttt{-raw}}/{256×192 pixels\\dans chaque émulateur},
@@ -112,15 +116,15 @@
     \draw[arr] (c\vR) -- (m\vR);
   }
   % Légende
-  \node[x11, text width=2.2cm, minimum height=0.6cm] (lx) at (3.29,-37.6) {capture de fenêtre};
-  \node[font=\scriptsize, anchor=west, text width=5.2cm, align=left] at (4.6,-37.6)
+  \node[x11, text width=2.2cm, minimum height=0.6cm] (lx) at (3.29,-38.8) {capture de fenêtre};
+  \node[font=\scriptsize, anchor=west, text width=5.2cm, align=left] at (4.6,-38.8)
     {\texttt{xwininfo} + \texttt{import -window root -crop} (\texttt{capture.rs}) ; arrêt par \texttt{kill}, ou \texttt{xkill} pour FS-UAE (snap)};
-  \node[nat, text width=2.2cm, minimum height=0.6cm] (ln) at (11.6,-37.6) {capture native};
-  \node[font=\scriptsize, anchor=west, text width=4.6cm, align=left] at (12.9,-37.6)
+  \node[nat, text width=2.2cm, minimum height=0.6cm] (ln) at (11.6,-38.8) {capture native};
+  \node[font=\scriptsize, anchor=west, text width=4.6cm, align=left] at (12.9,-38.8)
     {fichier écrit par l'émulateur, sans dépendre de la mise à l'échelle de la fenêtre};
-  \node[xep, text width=2.2cm, minimum height=0.6cm] (lxe) at (3.29,-38.9) {serveur Xephyr};
-  \node[font=\scriptsize, anchor=west, text width=13.6cm, align=left] at (4.6,-38.9)
+  \node[xep, text width=2.2cm, minimum height=0.6cm] (lxe) at (3.29,-40.1) {serveur Xephyr};
+  \node[font=\scriptsize, anchor=west, text width=13.6cm, align=left] at (4.6,-40.1)
     {capture de l'écran racine du serveur X imbriqué : émulateur piloté à la souris (dcmoto). Depuis la fin du jalon~4,
      \emph{toutes} les cibles à fenêtre tournent dans ce même serveur Xephyr (\texttt{capture::display}) : les captures de fenêtre et
-     les touches XTest y sont faites, jamais sur le bureau ; \texttt{dai}, \texttt{enterprise}, \texttt{apple2gs} et \texttt{apple2} n'ouvrent aucune fenêtre (\texttt{-video none})};
+     les touches XTest y sont faites, jamais sur le bureau ; \texttt{dai}, \texttt{enterprise}, \texttt{apple2gs}, \texttt{apple2} et \texttt{a2-basic} n'ouvrent aucune fenêtre (\texttt{-video none})};
 \end{tikzpicture}

@@ -133,6 +133,24 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     Les programmes SuperBASIC ne sont proposés que pour les projets
     Sinclair QL (\id{sinclair-ql}) en \id{sw-mode4} ou \id{sw-mode8}
     (section~\ref{sec:basic-ql}).
+  \item[\id{a2-basic} ou \id{a2-basic-ext} n'est pas proposé]
+    Les programmes Applesoft ne sont proposés que pour les projets
+    Apple~//e (\id{apple2e}) en haute résolution (\id{sw-hgr}), en basse
+    résolution (\id{sw-lgr}) ou en double basse résolution
+    (\id{sw-dlgr}) ; pas en double haute résolution, pour laquelle il
+    faut employer \id{a2-asm} (section~\ref{sec:basic-a2}).
+  \item[Programme Applesoft : lignes abîmées après un collage]
+    Lignes incomplètes, erreur de syntaxe ou \enquote{ERREUR LIGNE DATA}
+    après un collage dans un émulateur : le clavier de l'Apple~//e ne retient qu'une touche : un texte collé
+    trop vite en perd. Relisez le programme par \texttt{LIST}, retapez les
+    lignes fautives, et collez plus lentement
+    (section~\ref{sec:basic-a2-charger}).
+  \item[Programme Applesoft : \enquote{\ldots{} il atteindrait \$2000}
+    à l'export]
+    En haute résolution, le programme et ses variables doivent tenir sous
+    la page~1 de l'écran : exportez moins de frames
+    (\lstinline{--opt frames=}) ou de sprites
+    (section~\ref{sec:basic-a2-depannage}).
   \item[Programme SuperBASIC du QL : \enquote{bad parameter}, ou
     \texttt{SPRITE} inconnu]
     \texttt{SPRITE} attend exactement quatre paramètres (sprite, $x$, $y$,
@@ -763,6 +781,17 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     le programme ait chargé ses \texttt{DATA} ; les programmes
     (\fichier{mdv1-a-mode4/verif\_bas}\ldots) et les captures sont dans
     \fichier{target/verify/ql-basic/}.
+  \item[\id{sprite-verify a2-basic} : échec ou délai dépassé]
+    \enquote{outil manquant : mame}, ROM introuvables ou
+    \enquote{capture MAME absente}. La cible \id{a2-basic} emploie MAME et la ROM \fichier{apple2e.zip}
+    comme la cible \id{apple2} (même recherche, même copie dans
+    \fichier{target/\allowbreak verify-cache/\allowbreak apple2/}) ; elle
+    n'a pas besoin de vasm. Le programme étant saisi touche par touche,
+    chaque cas est long : il est interrompu au bout de 900~secondes, et
+    \enquote{capture MAME absente} signale alors que le témoin de
+    fin n'a pas été atteint (saisie incomplète, ROM refusée, autre version
+    de MAME). Les programmes complétés et les répertoires de MAME de
+    chaque cas sont dans \fichier{target/verify/a2-basic/}.
   \item[\id{sprite-verify apple2} ou \id{apple2gs} : ROM introuvables]
     Message \enquote{apple2e.zip introuvable (variable APPLE\_ROMPATH)}
     (ou \enquote{apple2gs.zip introuvable\ldots}) : MAME ne fournit pas les
@@ -1276,12 +1305,16 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     matériels du MSX (\id{msx-basic-sprites}), les modes bitmap du
     MSX2, du MSX2+ et du turbo~R (\id{msx-basic}) et les sprites
     matériels du Commodore~64 (\id{c64-basic-sprites},
-    \id{c64-basic}), et le Sinclair QL en MODE~4 et MODE~8
-    (\id{ql-basic}, \id{ql-basic-ext}) ; pas encore pour le CPC
-    Plus ni les autres machines, ni pour ugBASIC. Familles A et~B : pas de
+    \id{c64-basic}), le Sinclair QL en MODE~4 et MODE~8
+    (\id{ql-basic}, \id{ql-basic-ext}) et l'Apple~//e en haute, basse et
+    double basse résolution (\id{a2-basic}, \id{a2-basic-ext}, texte
+    seulement, à taper ou à coller) ; pas encore pour le CPC Plus, la
+    double haute résolution de l'Apple~//e ni les autres machines, ni pour
+    ugBASIC. Familles A et~B : pas de
     découpage aux bords, pas de sauvegarde du fond (l'exemple efface par
     \texttt{CLS \#1} sur CPC, par \texttt{LINE \ldots,BF} sur MSX, par
-    \texttt{BLOCK} sur QL),
+    \texttt{BLOCK} sur QL, par \texttt{HPLOT} ou \texttt{HLIN} sur
+    Apple~//e),
     position arrondie à l'octet (au mot sur QL), bloc limité en pratique à une dizaine de
     kilo-octets (environ 20\,000~octets pour le programme et le bloc
     réunis sur MSX). Sprites matériels du MSX : sprites de même taille,

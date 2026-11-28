@@ -1,0 +1,158 @@
+% Export Applesoft de l'Apple //e (familles A et B) : chaîne d'export, carte
+% de la mémoire principale, bloc en $6000 et flux d'appel. Sources :
+% crates/sprite-formats/src/export.rs (A2Basic, A2BasicExt, a2_basic_export),
+% basic/apple2.rs (A2B_STUB, A2B_HGR, A2B_LORES, BASE, BLOB_END,
+% A2Mode::program_end, blob, program, setup), asm.rs (a2_draw_routine,
+% a2_lores_routine). Adresses des étiquettes : listing de
+% vasm6502_oldstyle -L pour « org $6000 », A2B_STUB, « a2b_draw equ … », la
+% routine du mode et « a2b_table: », dont le binaire est identique à A2B_HGR
+% et à A2B_LORES (relevé du 28 novembre 2026 pour cette figure). Exemple
+% chiffré : programme réel de la cible a2-basic
+% (target/verify/a2-basic/verif-a-hgr.bas, 28 novembre 2026) : bloc de
+% 966 octets, table 01 07 02 01 00 28 C0 00, fiche C6 62 80 00 02 04 10 00.
+% Préambule de 241 octets depuis l'ajout de « bcs a2b_out » après le « asl »
+% du pas (28 novembre 2026) : étiquettes suivantes décalées de 2 octets.
+% Rangée « mémoire » à l'échelle (0,28 cm par Kio) ; rangée « préambule »
+% à l'échelle (0,05 cm par octet) ; routine, table et frames hors échelle.
+\begin{tikzpicture}[
+    step/.style={draw, rounded corners=2pt, fill=classhead, align=center,
+      font=\scriptsize, text width=#1, minimum height=1.1cm},
+    step/.default=2.9cm,
+    outf/.style={draw, rounded corners=2pt, fill=traithead, align=center,
+      font=\scriptsize, text width=3.4cm, minimum height=0.5cm},
+    arr/.style={-{Stealth[length=4pt]}, thick},
+    seg/.style={draw, font=\tiny, align=center, minimum height=0.8cm,
+      inner sep=0.5pt, anchor=south west},
+    lab/.style={font=\scriptsize\bfseries, anchor=east, inner sep=2pt, align=right},
+    adr/.style={font=\tiny\ttfamily, anchor=north, inner sep=1pt},
+    pin/.style={-{Stealth[length=3pt]}, thin},
+    note/.style={font=\tiny, align=center, inner sep=1pt},
+    flow/.style={draw, rounded corners=2pt, align=center, font=\scriptsize,
+      text width=#1, minimum height=0.8cm},
+    flow/.default=3.2cm]
+
+  % ---------------------------------------------------------------- chaîne
+  \node[step=2.4cm] (p0) at (2.7,14.1) {projet conforme\\\texttt{run\_export\_with}\\(options vérifiées)};
+  \node[step=3.9cm] (p1) at (6.6,14.1) {\texttt{a2\_basic\_export}\\\texttt{apple2::encode\_frame} (HGR)\\ou \texttt{encode\_lores} (LGR, DLGR) ;\\colonnes, lignes ou rangées};
+  \node[step=4.1cm] (p2) at (11.3,14.1) {\texttt{basic::apple2::program}\\\texttt{blob} : code du mode, table,\\frames ; \texttt{text} en hex. et en\\déc. $\to$ le plus court ; mémoire};
+  \node[outf] (o1) at (16.9,14.55) {\texttt{<base>.bas} (texte, LF)};
+  \node[outf] (o2) at (16.9,13.65) {manifeste (appel, taille)};
+  \draw[arr] (p0) -- (p1);
+  \draw[arr] (p1) -- (p2);
+  \draw[arr] (p2.east) -- (o1.west);
+  \draw[arr] (p2.east) -- (o2.west);
+
+  % ------------------------------------------------- mémoire (à l'échelle)
+  \node[font=\footnotesize\bfseries, anchor=south west] at (4.6,12.45)
+    {Mémoire principale de l'Apple //e (64~Kio, à l'échelle) avec le DOS~3.3};
+  \foreach \x/\w/\t/\f in {
+      1.50/0.28/{}/white,
+      1.78/0.28/{}/warnbg,
+      2.06/1.68/{programme\\Applesoft\\+ variables}/traithead,
+      3.74/2.24/{haute résolution\\page~1}/appnode,
+      5.98/2.24/{libre (page~2) ;\\chaînes sous \texttt{HIMEM}}/white,
+      8.22/3.78/{bloc \texttt{a2b}\\(\texttt{BASE} $\to$ \texttt{BLOB\_END})}/classhead,
+      12.00/2.94/{DOS~3.3\\(tampons, code)}/enumhead,
+      14.94/1.12/{E/S}/warnbg,
+      16.06/3.36/{ROM : Applesoft\\et moniteur}/notebg} {
+    \pgfmathsetmacro{\tw}{\w-0.04}
+    \node[seg, minimum width=\w cm, text width=\tw cm, fill=\f] at (\x,10.2) {\t};
+  }
+  \foreach \x/\a [count=\i] in {1.50/0000, 2.06/0800, 3.74/2000, 5.98/4000,
+                                8.22/6000, 12.00/9600, 14.94/C000, 16.06/D000, 19.42/FFFF} {
+    \node[adr] at (\x,10.18) {\$\a};
+  }
+  \node[adr] at (1.78,9.90) {\$0400};
+  % pages basses
+  \draw[pin] (1.64,11.6) -- (1.64,11.02);
+  \node[note, anchor=south, text width=3.0cm] at (1.40,11.6)
+    {page zéro : \$F0--\$FB (sauvegardés),\\\$50/\$51 (\texttt{LINNUM}) ; \$3F5 : vecteur \texttt{\&} ;\\\$300 : témoin de la vérification};
+  \draw[pin] (1.92,11.02) to[out=60, in=180] (3.2,11.55);
+  \node[note, anchor=west, text width=3.3cm] at (3.2,11.55)
+    {\$0400--\$07FF : page texte~1 = écran LGR/DLGR (et mémoire auxiliaire en DLGR)};
+  % contraintes
+  \draw[decorate, decoration={brace, amplitude=3pt, mirror}] (2.06,9.65) -- (3.74,9.65)
+    node[note, midway, below=3pt, text width=2.6cm] {HGR : programme et variables sous \$2000 (\texttt{program\_end})};
+  \draw[decorate, decoration={brace, amplitude=3pt, mirror}] (2.06,8.95) -- (8.22,8.95)
+    node[note, midway, below=3pt, text width=5.4cm] {LGR, DLGR : programme et variables sous \$6000 ; contrôle à l'export : $\$0801 + \mathit{texte} + 512$};
+  \node[note, anchor=north, text width=3.4cm] at (10.11,9.65)
+    {\texttt{HIMEM: 24576} protège \$6000--\$95FF ; bloc refusé au-delà de \$9600};
+  \node[note, anchor=north, text width=2.2cm] at (15.3,9.65)
+    {\$C000 : clavier (bit~7), \$C010 : acquit ; commutateurs \$C000--\$C00F (écriture), \$C050--\$C05F};
+  \node[note, anchor=north, text width=2.6cm] at (17.9,9.65)
+    {\texttt{GETBYT}, \texttt{CHKCOM}, \texttt{FRMNUM}, \texttt{GETADR}, \texttt{COMBYTE} ; \texttt{CLRSCR} (\texttt{CALL -1998})};
+
+  % ------------------------------------------------- bloc (préambule)
+  \node[font=\footnotesize\bfseries, anchor=south west] at (1.5,7.6)
+    {Bloc en \$6000 (préambule à l'échelle ; adresses du listing de vasm, HGR)};
+  \foreach \x/\w/\t/\f in {
+      1.50/0.15/{}/traithead,
+      1.65/0.25/{}/enumhead,
+      1.90/1.85/{a2b\_amp\\(\texttt{\&})}/traithead,
+      3.75/1.20/{a2b\_call\\sauve, restaure}/traithead,
+      4.95/0.60/{a2b\_\\save}/enumhead,
+      5.55/0.05/{}/warnbg,
+      5.60/1.75/{a2b\_show :\\sprite, frame}/classhead,
+      7.35/0.90/{a2b\_\\mul}/classhead,
+      8.25/1.70/{a2b\_div :\\$x$ ÷ unité}/classhead,
+      9.95/1.35/{pas, borne\\de $x$}/classhead,
+      11.30/1.30/{$y$, borne\\de $y$}/classhead,
+      12.60/0.90/{\$F2--\$F6,\\\texttt{jmp}}/classhead,
+      13.50/0.05/{}/warnbg,
+      13.55/2.50/{routine du mode\\HGR : 69 + 384~o\\LORES : 89 + 48~o}/appnode,
+      16.05/1.40/{table\\8 + 8 par sprite}/enumhead,
+      17.45/1.40/{frames\\masquées}/notebg} {
+    \pgfmathsetmacro{\tw}{max(\w-0.04,0.01)}
+    \node[seg, minimum width=\w cm, text width=\tw cm, fill=\f] at (\x,5.6) {\t};
+  }
+  \node[lab] at (1.45,6.0) {bloc};
+  \foreach \x/\a [count=\i] in {1.50/6000, 1.90/6008, 3.75/602D, 4.95/6045,
+                                5.60/6052, 7.35/6075, 8.25/6087, 9.95/60A9,
+                                11.30/60C4, 12.60/60DE, 13.55/60F1} {
+    \pgfmathsetmacro{\yy}{(mod(\i,2) == 1) ? 5.58 : 5.30}
+    \node[adr] at (\x,\yy) {\$\a};
+  }
+  \node[adr] at (16.05,5.58) {\$62B6 / \$617A};
+  \node[adr, anchor=north west] at (13.60,5.0) {\tiny\rmfamily (HGR / LORES)};
+  \node[note, anchor=north, text width=2.6cm] at (17.6,5.05)
+    {lue par \texttt{a2b\_show} : \texttt{cmp a2b\_table}, \texttt{lda a2b\_table+8,x}\dots};
+  % petits segments
+  \draw[pin] (1.575,7.05) -- (1.575,6.42);
+  \node[note, anchor=south] at (1.2,7.05) {\texttt{jmp a2b\_call}};
+  \draw[pin] (1.775,7.05) -- (1.775,6.42);
+  \node[note, anchor=south west] at (1.80,7.05) {\texttt{a2b\_par} \$6003--\$6007 : sprite, $x$ bas, $x$ haut, $y$, frame};
+  \draw[pin] (5.575,4.95) -- (5.575,5.58);
+  \node[note, anchor=north east] at (5.50,4.95) {\texttt{a2b\_ret} (\$6051) : \texttt{rts}};
+  \draw[pin] (13.525,4.75) -- (13.525,5.58);
+  \node[note, anchor=north] at (13.1,4.75) {\texttt{a2b\_out} (\$60F0) : \texttt{rts}};
+  % liens internes
+  \draw[pin] (2.80,6.42) to[out=60, in=120] node[note, above] {suite} (3.85,6.42);
+  \draw[pin] (4.35,6.42) to[out=50, in=130] node[note, above] {\texttt{jsr a2b\_show}} (5.75,6.42);
+  \draw[pin, red!60!black] (5.95,5.58) to[out=-100, in=-80] (5.59,5.58);
+  \node[note, red!60!black, anchor=north west, text width=4.4cm] at (6.0,4.95)
+    {\texttt{bcs a2b\_ret} (\$6058, \$6064) : vers \$60F0, il faudrait $+150$ et $+138$~octets ; un branchement du 6502 n'atteint que $-128 \ldots +127$};
+  \draw[pin] (10.5,6.42) to[out=60, in=120] node[note, above, pos=0.4] {\texttt{bcs a2b\_out} ($\leq 59$)} (13.52,6.42);
+  \draw[pin] (13.05,6.42) to[out=60, in=120] node[note, above, pos=0.7] {\texttt{jmp a2b\_draw}} (13.85,6.42);
+
+  % ------------------------------------------------------------ flux d'appel
+  \node[font=\footnotesize\bfseries, anchor=south west] at (0,3.5) {Appels};
+  \node[flow=3.4cm, fill=traithead] (a1) at (1.9,2.8) {\texttt{POKE 24579..24583}\\puis \texttt{CALL 24576}\\(famille~A)};
+  \node[flow=2.6cm] (a2) at (5.6,2.8) {\$6000 :\\\texttt{jmp a2b\_call}};
+  \node[flow=3.4cm, fill=traithead] (b0) at (1.9,1.4) {\texttt{POKE 1013,76 :}\\\texttt{POKE 1014,8 : POKE 1015,96}\\(une fois, famille~B)};
+  \node[flow=2.6cm, fill=enumhead] (b1) at (5.6,1.4) {\$3F5--\$3F7 :\\\texttt{JMP \$6008}};
+  \node[flow=3.4cm, fill=traithead] (c1) at (1.9,0.0) {\texttt{\& s,x,y,f}\\(famille~B)};
+  \node[flow=2.6cm] (c2) at (5.6,0.0) {Applesoft : jeton \texttt{\&}\\$\to$ \texttt{JMP \$3F5}};
+  \node[flow=3.6cm] (c3) at (9.6,0.0) {\texttt{a2b\_amp} : \texttt{GETBYT} ;\\\texttt{CHKCOM} ; \texttt{FRMNUM} ;\\\texttt{GETADR} ; \texttt{COMBYTE} × 2\\$\to$ \texttt{a2b\_par}};
+  \node[flow=3.0cm, fill=classhead, minimum height=1.4cm] (s0) at (9.6,2.1) {\texttt{a2b\_call}\\sauve \$F0--\$FB\\\texttt{jsr a2b\_show}\\restaure, \texttt{rts}};
+  \node[flow=3.2cm, fill=classhead, minimum height=2.2cm] (s) at (13.4,2.1) {\texttt{a2b\_show}\\sprite $<$ nombre ?\\frame $<$ frames ?\\colonne $+$ largeur\\$\leq$ colonnes ?\\ligne $+$ hauteur\\$\leq$ lignes ? sinon \texttt{rts}};
+  \node[flow=2.6cm, fill=appnode, minimum height=1.6cm] (e) at (17.0,2.1) {\texttt{a2\_draw\_masked}\\ou \texttt{a2\_lores\_draw}\\(\texttt{jmp}) ; \texttt{rts}\\vers \texttt{a2b\_call}};
+  \draw[arr] (a1) -- (a2);
+  \draw[arr] (b0) -- node[note, above] {écrit} (b1);
+  \draw[arr] (c1) -- (c2);
+  \draw[arr, dashed] (b1.south) -- (c2.north);
+  \draw[arr] (c2) -- (c3);
+  \draw[arr] (a2.east) -- (s0.west |- a2.east);
+  \draw[arr] (c3.north) -- node[note, right] {sans saut} (s0.south);
+  \draw[arr] (s0) -- (s);
+  \draw[arr] (s) -- (e);
+\end{tikzpicture}

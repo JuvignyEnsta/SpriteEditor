@@ -47,7 +47,8 @@ crates/
                                 archimedes,enterprise,dai,ql,apple2,
                                 apple2gs,cpc_dsk,zx_tap,msx_dsk,
                                 c64_prg}.rs
-                        basic/{mod,cpc,zx,zx_boriel,msx,msx_bmp,c64,ql}.rs
+                        basic/{mod,cpc,zx,zx_boriel,msx,msx_bmp,c64,ql,
+                               apple2}.rs
   sprite-formats/tests/ workflow.rs
   sprite-cli/src/       main.rs
   sprite-app/src/       main.rs app.rs document.rs canvas.rs panels.rs
@@ -60,6 +61,7 @@ crates/
                         oric.rs thomson.rs vga.rs archimedes.rs enterprise.rs
                         dai.rs ql.rs apple2.rs apple2gs.rs cpc_basic.rs
                         zx_basic.rs msx_basic.rs c64_basic.rs ql_basic.rs
+                        a2_basic.rs
 docs/
   developer/            architecture-decisions.md
   requirements/         traceability.md
@@ -71,6 +73,14 @@ docs/
 \section{Glossaire}
 
 \begin{description}[style=nextline]
+  \item[Applesoft] BASIC en ROM de l'Apple~II (de Microsoft), à nombres
+    en virgule flottante ; \code{CALL} appelle du code machine sans
+    paramètre, \code{HIMEM:} abaisse le haut de la mémoire du BASIC, le
+    jeton \code{\&} saute au vecteur \hex{\$3F5} ; ses sous-programmes
+    d'évaluation (\code{GETBYT}, \code{CHKCOM}, \code{FRMNUM},
+    \code{GETADR}, \code{COMBYTE}) servent aux extensions ; une comparaison
+    vraie y vaut~1 ; exports \code{a2-basic} et \code{a2-basic-ext}
+    (section~\ref{sec:basic-a2-archi}).
   \item[Attribut] donnée de couleur associée à un bloc de pixels (octet
     FBPPPIII du Spectrum, octet couleur 8×1 des Thomson) plutôt qu'à chaque
     pixel.
@@ -140,6 +150,10 @@ docs/
     avant-plan/fond, d'où au plus deux couleurs et un masque entier par champ
     (\code{ColorsPerBlock} et \code{UniformBlockMask} 8×1, code
     \code{block.mask}).
+  \item[Clavier naturel (MAME)] gestionnaire de MAME qui convertit un
+    texte en frappes sur le clavier émulé (\code{natkeyboard:post} en Lua) ;
+    la cible \code{a2-basic} s'en sert pour saisir le programme, une touche
+    à la fois (section~\ref{sec:basic-a2-verif}).
   \item[Clignotement (QL)] bit de l'octet pair du MODE~8 du Sinclair QL
     (bit de poids faible de chaque paire) : il bascule l'état de
     clignotement pour la suite de la ligne ; non utilisé par l'éditeur,
@@ -223,6 +237,11 @@ docs/
     du DOS, et le second paramètre de \code{CLEAR} la fixe ; l'export
     \code{msx-basic} la relit pour placer son bloc
     (section~\ref{sec:basic-msx-a-program}).
+  \item[\code{HIMEM:} (Apple //e)] instruction de l'Applesoft qui fixe
+    le haut de la mémoire du BASIC ; les chaînes sont créées en dessous ;
+    \code{HIMEM: 24576} protège le bloc des exports \code{a2-basic} en
+    \hex{\$6000}, sous la limite \hex{\$9600} laissée par le DOS~3.3
+    (section~\ref{sec:basic-a2-memory}).
   \item[IFF ILBM] format d'image de l'Amiga (Electronic Arts, 1985--1986) :
     en-tête \code{BMHD}, palette \code{CMAP}, données \code{BODY} ligne par
     ligne, plans puis masque ; l'export \code{amiga-planar} reprend cet
@@ -271,6 +290,12 @@ docs/
     d'affichage retenus : PIXEL, LPIXEL (pixels doublés, 40~octets par
     ligne) et ATTRIBUTE (un octet d'attribut et un octet de motif par
     cellule de 8~points ; \code{NickDisplay}, \code{NickLayout}).
+  \item[Page zéro (6502)] les 256~premiers octets de la mémoire
+    (\hex{\$00}--\hex{\$FF}), accessibles par des instructions plus courtes
+    et seuls utilisables comme pointeurs indirects (\code{(\$FA),y}) ; les
+    routines Apple //e de l'éditeur y prennent \hex{\$F0}--\hex{\$FB},
+    que le préambule des exports \code{a2-basic} sauvegarde et restaure,
+    l'Applesoft en employant une partie (section~\ref{sec:basic-a2-stub}).
   \item[Palette logique] entrées utilisables simultanément (\code{Palette}).
   \item[Palette physique] couleurs que le matériel sait produire
     (\code{PhysicalPalette}).
@@ -368,11 +393,21 @@ docs/
     C64, nombres et espaces en ASCII, lien vers la ligne suivante et numéro
     sur 2~octets petit-boutistes (\code{native::c64\_prg},
     section~\ref{sec:c64-prg}).
+  \item[Vecteur \code{\&} (Apple //e)] trois octets en \hex{\$3F5}--\hex{\$3F7}
+    où l'Applesoft saute quand il rencontre le jeton \code{\&} ; un
+    \code{JMP} vers une routine y ajoute une instruction ; l'export
+    \code{a2-basic-ext} y écrit \code{JMP \$6008} (\code{POKE 1013,76 :
+    POKE 1014,8 : POKE 1015,96}, section~\ref{sec:basic-a2-stub}).
   \item[Vecteur de référence] entrée minimale et sortie binaire attendue,
     calculée à la main depuis la documentation matérielle.
   \item[Vérification en émulateur] exécution d'un export dans un émulateur et
     comparaison de l'écran à un modèle indépendant (\crate{sprite-verify},
     statut \code{EmulatorVerified}).
+  \item[Verrou du clavier (Apple //e)] le code de la dernière touche est
+    présenté en \hex{\$C000}, bit~7 levé, jusqu'à l'acquittement par un
+    accès à \hex{\$C010} ; sans tampon, une touche arrivée avant la lecture
+    de la précédente la remplace ; d'où la saisie touche par touche de la
+    cible \code{a2-basic} (section~\ref{sec:basic-a2-verif}).
   \item[VIDC] circuit vidéo de l'Acorn Archimedes (VIDC1) : 16~registres de
     12~bits ; en 256 couleurs, 4~bits du pixel passent par un registre et
     4~bits fournissent directement les bits forts des composantes.

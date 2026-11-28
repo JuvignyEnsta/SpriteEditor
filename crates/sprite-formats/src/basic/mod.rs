@@ -6,6 +6,7 @@
 //! Chaque machine a son sous-module (dialecte, appel de la routine,
 //! conteneur chargeable).
 
+pub mod apple2;
 pub mod c64;
 pub mod cpc;
 pub mod msx;

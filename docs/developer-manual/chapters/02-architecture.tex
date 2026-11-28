@@ -150,7 +150,9 @@ Trois niveaux strictement séparés (\fichier{crates/sprite-formats/src/lib.rs})
     l'exécution, \code{basic::c64} pour le BASIC~V2 du Commodore~64,
     familles~D et~A, routine 6502 à adresse fixe, \code{basic::ql} pour le
     SuperBASIC du Sinclair QL, familles~A et~B, bloc 68008 indépendant de
-    la position), \code{native::cpc\_dsk}
+    la position, \code{basic::apple2} pour l'Applesoft de l'Apple //e,
+    familles~A et~B, bloc 6502 à adresse fixe \hex{\$6000}),
+    \code{native::cpc\_dsk}
     (disquette \code{.dsk} du CPC au format DATA), \code{native::zx\_tap}
     (tokenisation Sinclair BASIC et cassette \code{.tap}),
     \code{native::msx\_dsk} (disquette MSX 720~Ko FAT12) et
@@ -238,7 +240,10 @@ Commodore~64, \code{.prg} lancé dans VICE,
 section~\ref{sec:basic-c64-verif}), et \fichier{ql\_basic} (cible
 \code{ql-basic}, même jour : programmes SuperBASIC exportés pour le
 Sinclair QL, placés dans le répertoire \code{MDV1} de sQLux et lancés
-par \code{LRUN}, section~\ref{sec:basic-ql-verif}) ;
+par \code{LRUN}, section~\ref{sec:basic-ql-verif}), et \fichier{a2\_basic}
+(cible \code{a2-basic}, même jour : programmes Applesoft exportés pour
+l'Apple //e, saisis touche par touche dans MAME par son clavier naturel,
+section~\ref{sec:basic-a2-verif}) ;
 le Falcon est une cible de \fichier{atari}) qui exécute
 des exports natifs dans quinze émulateurs : Fuse,
 VICE, cpcec, ZXSEC (depuis le 28~novembre 2026), msxec, openMSX, SimCoupe, FS-UAE (A500 et A1200), Hatari,
@@ -445,6 +450,11 @@ enfin le Sinclair QL : \code{ql-basic} (\code{CALL a+4}) et
 \code{ql-basic-ext} (procédure résidente \code{SPRITE} reliée par
 \code{BP.INIT}), un seul bloc 68008 \textbf{indépendant de la position},
 copié à l'adresse rendue par \code{RESPR} sans relogement, programme en
-texte sans tokeniseur ; vérification dans sQLux). Aucun crate ni
+texte sans tokeniseur ; vérification dans sQLux ; enfin l'Apple //e :
+\code{a2-basic} (\code{POKE} puis \code{CALL 24576}) et
+\code{a2-basic-ext} (vecteur \code{\&} lu par les sous-programmes de
+l'Applesoft), un bloc 6502 assemblé une fois pour \hex{\$6000}, protégé
+par \code{HIMEM: 24576}, sans relogement, programme en texte à saisir ;
+vérification dans MAME par saisie au clavier). Aucun crate ni
 dépendance n'a été ajouté au jalon~5 ni pour l'export BASIC : les
 \fichier{Cargo.toml} sont inchangés, seuls des modules l'ont été.

@@ -74,7 +74,7 @@ const FILL: (u8, u8) = (0xAA, 0xD5);
 
 /// Recherche de `apple2e.zip` (mêmes répertoires que pour le IIGS) et copie
 /// dans le cache.
-fn prepare_roms(cache: &Path) -> Result<PathBuf, String> {
+pub(crate) fn prepare_roms(cache: &Path) -> Result<PathBuf, String> {
     let roms = cache.join("roms");
     std::fs::create_dir_all(&roms).map_err(|e| e.to_string())?;
     if !roms.join("apple2e.zip").exists() {
@@ -90,7 +90,7 @@ fn prepare_roms(cache: &Path) -> Result<PathBuf, String> {
 
 /// Projet de test : les 6 couleurs, un groupe par ligne (violet/vert sur les
 /// lignes paires, bleu/orange sur les impaires), points transparents.
-fn test_project() -> Result<Project, String> {
+pub(crate) fn test_project() -> Result<Project, String> {
     let (_, mode) = find_mode("apple2e", "sw-hgr").ok_or("profil absent")?;
     let mut p = Project::new(
         "verif-a2",
@@ -325,7 +325,7 @@ pub fn run() -> Result<Outcome, String> {
 const LORES_POSITIONS: [(u8, u8); 3] = [(2, 3), (12, 20), (21, 34)];
 
 /// Projet de test basse résolution : les 16 couleurs, blocs transparents.
-fn lores_project(mode_id: &str) -> Result<Project, String> {
+pub(crate) fn lores_project(mode_id: &str) -> Result<Project, String> {
     let (_, mode) = find_mode("apple2e", mode_id).ok_or("profil absent")?;
     let size = if mode_id == "sw-dlgr" {
         Size::new(8, 6)

@@ -14,7 +14,7 @@ charger tel quel dans un émulateur ou sur la machine, le recopier au
 clavier, ou y ajouter son propre programme.
 
 \begin{verif}[État au 28 novembre 2026]
-Cinq machines sont traitées pour l'instant, avec dix exporteurs
+Six machines sont traitées pour l'instant, avec douze exporteurs
 \textbf{validés par émulateur}
 (section~\ref{sec:basic-verif}) :
 \begin{itemize}
@@ -43,9 +43,16 @@ Cinq machines sont traitées pour l'instant, avec dix exporteurs
     \id{ql-basic}, routine 68008 en \texttt{DATA} appelée par
     \texttt{CALL a+4} (famille~A), et \id{ql-basic-ext}, qui en fait la
     procédure résidente \texttt{SPRITE} du SuperBASIC (famille~B) ;
-    sQLux avec la ROM Minerva, section~\ref{sec:basic-ql}.
+    sQLux avec la ROM Minerva, section~\ref{sec:basic-ql} ;
+  \item l'\textbf{Apple~//e} (haute, basse et double basse résolution,
+    Applesoft) : \id{a2-basic}, routine 6502 en \texttt{DATA} chargée en
+    \texttt{\$6000} et appelée par \texttt{CALL 24576} (famille~A), et
+    \id{a2-basic-ext}, qui l'attache au vecteur \texttt{\&} de
+    l'Applesoft, \texttt{\& sprite,x,y,frame} (famille~B) ; MAME,
+    programme saisi touche par touche, section~\ref{sec:basic-a2}.
 \end{itemize}
-Le CPC Plus n'est pas encore proposé. Les autres machines décrites
+Le CPC Plus et la double haute résolution de l'Apple~//e ne sont pas
+proposés. Les autres machines décrites
 ci-dessous sont \textbf{prévues}, pas disponibles.
 \end{verif}
 
@@ -70,13 +77,15 @@ de quatre façons, appelées \emph{familles} dans la suite
       \texttt{SYS}\ldots) en lui passant sprite, position et frame &
       CPC : \id{cpc-basic} ; Spectrum : \id{zx-basic} ; MSX (modes
       bitmap) : \id{msx-basic} ; C64 : \id{c64-basic} ; QL :
-      \id{ql-basic} ; validés par émulateur \\
+      \id{ql-basic} ; Apple~//e : \id{a2-basic} ; validés par
+      émulateur \\
     \textbf{B.} Extension du BASIC & même chargeur, mais la routine
       devient une \textbf{nouvelle instruction} du BASIC, quand la machine
       le permet (CPC : commande RSX \texttt{|SPRITE} ; QL : procédure
-      résidente \texttt{SPRITE} du SuperBASIC) & CPC :
-      \id{cpc-basic-ext} ; QL : \id{ql-basic-ext} ; validés par
-      émulateur \\
+      résidente \texttt{SPRITE} du SuperBASIC ; Apple~//e : vecteur
+      \texttt{\&} de l'Applesoft) & CPC :
+      \id{cpc-basic-ext} ; QL : \id{ql-basic-ext} ; Apple~//e :
+      \id{a2-basic-ext} ; validés par émulateur \\
     \textbf{C.} BASIC \enquote{moderne} & source pour un compilateur
       BASIC récent (Boriel ZX Basic, ugBASIC\ldots), la routine étant
       intégrée en assembleur & Spectrum : \id{zx-boriel} (Boriel ZX
@@ -91,11 +100,10 @@ de quatre façons, appelées \emph{familles} dans la suite
   \end{tabularx}
 \end{table}
 
-Les machines suivantes sont envisagées, dans cet ordre (le MSX et le
-Commodore~64 étant faits, en familles~D et~A, et le Sinclair QL en
-familles~A et~B) : Apple~//e (A et B, vecteur \texttt{\&} d'Applesoft),
-puis, plus tard, les autres machines de l'éditeur. Rien de cela n'est
-disponible dans cette version.
+Le MSX et le Commodore~64 sont faits, en familles~D et~A, le Sinclair QL
+et l'Apple~//e en familles~A et~B. Les autres machines de l'éditeur sont
+envisagées plus tard ; rien de cela n'est disponible dans cette
+version.
 
 Tous les exports BASIC suivent les mêmes principes :
 \begin{itemize}
@@ -111,8 +119,9 @@ Tous les exports BASIC suivent les mêmes principes :
     \fichier{.tap} pour le Spectrum, programme tokenisé \fichier{.prg}
     pour le C64) ; la famille~C ne produit que le
     source, que le compilateur transforme lui-même en fichier chargeable,
-    et le QL que le texte, que le SuperBASIC charge directement
-    (\texttt{LRUN}) ;
+    le QL que le texte, que le SuperBASIC charge directement
+    (\texttt{LRUN}), et l'Apple~//e que le texte, à taper ou à coller
+    dans un émulateur ;
   \item pour les familles A, B et~C, une même interface pour
     l'utilisateur du BASIC : numéro de sprite, abscisse, ordonnée, numéro
     de frame (sur C64, la famille~A demande en plus le numéro du sprite
@@ -127,7 +136,8 @@ Tous les exports BASIC suivent les mêmes principes :
     les frames sont en mémoire centrale, une zone de mémoire protégée du
     BASIC (\texttt{MEMORY} sur CPC, \texttt{CLEAR} sur Spectrum et sur
     MSX, \texttt{POKE 52} et \texttt{POKE 56} sur C64, \texttt{RESPR} sur
-    QL), et un refus clair si le bloc ne tient pas (sur QL, c'est
+    QL, \texttt{HIMEM:} sur Apple~//e), et un refus clair si le bloc ou
+    le programme ne tient pas (sur QL, c'est
     \texttt{RESPR} qui choisit l'adresse, à l'exécution) ;
   \item des options (adresse, numérotation, exemple, forme des
     \texttt{DATA}, frames et, sur MSX et C64, agrandissement, plus le mode
@@ -3403,6 +3413,680 @@ frames, octets par frame), le chargement et la première ligne de
 l'exemple. L'en-tête indique le statut \enquote{validé par émulateur}
 et, s'il y en a, les options.
 
+\section{Apple~//e : \id{a2-basic} et \id{a2-basic-ext}}
+\label{sec:basic-a2}
+
+L'Apple~//e n'a pas de sprites matériels : un sprite est recopié dans
+l'écran par une routine du programme, octet par octet
+(sections~\ref{sec:a2-hgr} et~\ref{sec:a2-lores}). Son BASIC en ROM,
+l'\textbf{Applesoft}, sait protéger une zone de mémoire pour du code
+machine (\texttt{HIMEM:}), l'appeler (\texttt{CALL}) et lui confier une
+instruction réservée à cet usage, l'esperluette \texttt{\&}, d'après
+l'\emph{Applesoft II BASIC Programming Reference Manual}
+\cite{applesoft-ref}. L'éditeur propose deux exporteurs, qui produisent le
+même programme au détail de l'appel près :
+\begin{description}
+  \item[\id{a2-basic} (famille A)] le programme écrit les paramètres par
+    \texttt{POKE}, puis appelle la routine par \texttt{CALL 24576} :
+    \texttt{POKE 24579,sprite : POKE 24580,x : POKE 24581,0 :
+    POKE 24582,y : POKE 24583,frame : CALL 24576} ;
+  \item[\id{a2-basic-ext} (famille B)] le programme exécute une fois
+    \texttt{POKE 1013,76 : POKE 1014,8 : POKE 1015,96}, qui dirige le
+    \textbf{vecteur \texttt{\&}} vers la routine ; on écrit ensuite
+    \texttt{\& sprite,x,y,frame}, comme une instruction du langage.
+\end{description}
+Ils sont proposés pour les projets \id{apple2e} en haute résolution
+(\id{sw-hgr}), en basse résolution (\id{sw-lgr}) et en double basse
+résolution (\id{sw-dlgr}), depuis la fenêtre d'export comme depuis
+\id{sprite-cli}. La \textbf{double haute résolution} (\id{sw-dhgr})
+\textbf{n'est pas proposée} : il faudrait effacer depuis le BASIC sa page
+de 8~Kio de la mémoire auxiliaire, ce qui serait trop lent, et
+l'Applesoft n'a aucune instruction de tracé pour ce mode ; pour elle,
+employez \id{a2-asm} (section~\ref{sec:sauv-a2-dhgr}). Ce sont des
+exports natifs : un projet non conforme est refusé. Les sprites sont
+toujours exportés \textbf{masqués}, aux formats \id{a2-hgr} (haute
+résolution, section~\ref{sec:sauv-a2}) et \id{a2-lores} (basse et double
+basse résolution, section~\ref{sec:sauv-a2-lores}), et dessinés par les
+routines \texttt{a2\_draw\_masked} et \texttt{a2\_lores\_draw} de l'export
+\id{a2-asm}. Le bloc chargé en mémoire est placé à une \textbf{adresse
+fixe}, \texttt{\$6000} (24\,576), pour laquelle son code a été assemblé
+une fois pour toutes : il n'est ni relogé (contrairement à celui du MSX,
+section~\ref{sec:basic-msx-bmp}), ni indépendant de la position (comme
+celui du QL, section~\ref{sec:basic-ql}). Le programme est livré en
+\textbf{texte seulement}, sans image de disquette : il se tape au
+clavier ou se colle dans un émulateur
+(section~\ref{sec:basic-a2-charger}). La fenêtre d'export emploie les
+options par défaut ; pour les changer, utilisez
+\lstinline{sprite-cli export --opt} (section~\ref{sec:basic-a2-options}).
+
+\subsection{Pas à pas}
+\label{sec:basic-a2-pas}
+
+L'exemple part d'une image de balle de 28×12 points en deux vues de
+14×12 (orange puis verte, contour et reflet blancs, coins transparents),
+importée en haute résolution. 14~points logiques font 28~points de
+l'écran, soit 4~octets d'une ligne (4~colonnes) ; chaque vue n'emploie
+qu'un groupe de couleurs (orange avec le blanc, puis vert avec le blanc),
+ce qui respecte la contrainte \id{a2.hgr.groups}
+(section~\ref{sec:a2-groupes}). Toutes les sorties sont réelles.
+
+\paragraph{1. Créer le projet.} \menu{Fichier}{Importer un PNG…}
+(section~\ref{sec:import}), machine \ui{Apple //e}, mode \ui{Logiciel,
+haute résolution (140×192 points logiques, 6 couleurs)}, cellules de
+14×12 ; ou :
+\begin{lstlisting}
+$ sprite-cli import-png --machine apple2e --mode sw-hgr --cell 14x12 balle.png balle.rsprite
+0 erreur(s) de conformité après import
+projet créé : balle.rsprite
+$ sprite-cli info balle.rsprite
+projet  : balle
+cible   : apple2e/sw-hgr
+palettes: 1
+  [0:0] balle 14×12 palette 0 — 1 animation(s), 2 frame(s)
+      « défaut » : 2 frame(s), 8 fps, boucle
+\end{lstlisting}
+
+\paragraph{2. Choisir l'exporteur.} Les deux exporteurs figurent dans la
+liste des exporteurs compatibles :
+\begin{lstlisting}
+$ sprite-cli exporters balle.rsprite
+png-atlas      Planche PNG + métadonnées TXT/JSON                           générique
+a2-hgr         Apple //e : sprite logiciel masqué en haute résolution (6 couleurs) validé par émulateur
+a2-asm         Apple //e : routine 6502 d'affichage masqué (vasm) + programme d'exemple validé par émulateur
+a2-basic       Apple //e : programme Applesoft (routine en DATA, CALL 24576) validé par émulateur
+a2-basic-ext   Apple //e : programme Applesoft avec l'extension & (& sprite,x,y,frame) validé par émulateur
+code-c         Code C/C++ : données natives + fonction d'accès (en-tête .h) validé par tests (vecteurs)
+code-rust      Code Rust : données natives + fonction d'accès (module .rs)  validé par tests (vecteurs)
+code-python    Code Python : données natives + fonction d'accès (module .py) validé par tests (vecteurs)
+\end{lstlisting}
+Pour un projet en double haute résolution, ni \id{a2-basic} ni
+\id{a2-basic-ext} ne sont listés (chapitre~\ref{chap:cli}).
+
+\paragraph{3. Exporter.} Dans la fenêtre d'export, choisissez
+\ui{Apple //e : programme Applesoft avec l'extension \& (\& sprite,x,y,frame)},
+ou :
+\begin{lstlisting}
+$ sprite-cli export balle.rsprite --format a2-basic-ext --out out
+out/balle.bas (3079 octets)
+out/balle.manifest.txt (1363 octets)
+\end{lstlisting}
+\begin{description}
+  \item[\fichier{balle.bas}] le programme, en texte ASCII
+    \textbf{en majuscules} avec des fins de ligne LF, en lignes de moins
+    de 239~caractères, longueur que l'Applesoft accepte à la saisie. Il n'y a ni version tokenisée, ni image de disquette
+    DOS~3.3 : le texte se tape ou se colle
+    (section~\ref{sec:basic-a2-charger}) ;
+  \item[\fichier{balle.manifest.txt}] le manifeste
+    (section~\ref{sec:basic-a2-manifeste}).
+\end{description}
+
+\paragraph{4. Lancer.} Tapez le programme à l'invite \texttt{]} de
+l'Applesoft, ou collez-le dans un émulateur en prenant garde à la vitesse
+de saisie (section~\ref{sec:basic-a2-charger}), puis tapez :
+\begin{lstlisting}
+RUN
+\end{lstlisting}
+Le programme protège la mémoire, passe en haute résolution plein écran,
+charge ses \texttt{DATA}, dirige le vecteur \texttt{\&} et anime la balle
+au centre de l'écran noir, en alternant ses deux vues. Cette exécution
+n'a pas été refaite pour ce manuel avec la balle ; les programmes
+d'exemple ont été saisis et lancés dans MAME avec un autre sprite à deux
+frames (section~\ref{sec:basic-verif}).
+
+\subsection{Le programme produit}
+\label{sec:basic-a2-programme}
+
+Voici \fichier{balle.bas} (les lignes \texttt{DATA} sont abrégées de la
+ligne~210 à la ligne~400 et de la ligne~430 à la ligne~470) :
+\begin{lstlisting}
+10 REM BALLE - APPLE //E (FAMILLE B, VECTEUR &)
+20 REM AFFICHER : & SPRITE,X,Y,FRAME
+30 REM X EN POINTS 0-139 (PAR 7), Y EN LIGNES 0-191 ; BLOC DE 902 OCTETS EN $6000
+40 HIMEM: 24576
+50 HGR : POKE 49234,0
+60 A = 24576 : READ N
+70 FOR L = 1 TO N
+80 READ D$,C : S = 0 : FOR I = 1 TO LEN (D$) STEP 2
+90 H = ASC ( MID$ (D$,I,1)) - 48 : H = H - 7 * (H > 9) : G = ASC ( MID$ (D$,I + 1,1)) - 48 : G = G - 7 * (G > 9)
+100 V = 16 * H + G : POKE A,V : A = A + 1 : S = S + V : NEXT I
+110 IF S < > C THEN PRINT "ERREUR LIGNE DATA ";190 + L * 10 : END
+120 NEXT L
+130 POKE 1013,76 : POKE 1014,8 : POKE 1015,96 : REM & -> $6008
+140 FOR F = 0 TO 1 : HCOLOR= 0
+150 FOR Z = 90 TO 101 : HPLOT 126,Z TO 153,Z : NEXT Z
+160 & 0,63,90,F
+170 FOR T = 1 TO 63 : NEXT T : NEXT F : GOTO 140
+180 END
+190 DATA 29
+200 DATA "4C2D60000000000020F8E68E036020BEDE2067DD2052E7A5508D0460A5518D05",2991
+…
+410 DATA "2A2E32363A3E23272B2F33373B3F23272B2F33373B3F010702010028C000C662",1635
+420 DATA "600002040C00FF81C0FF007E3F008F0000F870D7FA07830000603CD5AA9F0300",2941
+…
+480 DATA "C0FF007E3F00",636
+\end{lstlisting}
+Il se lit ainsi :
+\begin{description}
+  \item[Lignes 10 à 30] commentaires (\texttt{REM}) : projet et famille,
+    forme de l'appel, unités des coordonnées et taille du bloc. Ils sont
+    en majuscules ASCII, sans accents.
+  \item[Ligne 40] \texttt{HIMEM: 24576} abaisse la limite haute de la
+    mémoire de l'Applesoft à \texttt{\$6000} : ses chaînes de caractères,
+    rangées sous cette limite, ne peuvent plus écraser le bloc, qui occupe
+    \texttt{\$6000} et la suite. Le bloc ne doit pas dépasser
+    \texttt{\$95FF} : au-delà commence la mémoire du DOS~3.3, s'il est
+    chargé (son \texttt{HIMEM} est \texttt{\$9600}). Sans DOS, la mémoire
+    va plus loin, mais le programme doit fonctionner dans les deux cas
+    (figure~\ref{fig:basic-a2}).
+  \item[Ligne 50] \texttt{HGR} passe en haute résolution (page~1, en
+    \texttt{\$2000}--\texttt{\$3FFF}) et l'efface en noir ;
+    \texttt{POKE 49234,0} (commutateur \texttt{\$C052}) supprime les
+    quatre lignes de texte du bas, pour un écran graphique entier de
+    192~lignes \cite{a2e-techref}. En basse et double basse résolution,
+    cette ligne change (section~\ref{sec:basic-a2-exemple}).
+  \item[Lignes 60 à 120] le chargeur. \texttt{A} parcourt le bloc à partir
+    de 24\,576 ; la première ligne \texttt{DATA} donne le nombre de lignes
+    (29). Chaque ligne porte une chaîne hexadécimale et la somme de ses
+    octets. L'Applesoft n'ayant pas de conversion hexadécimale, chaque
+    chiffre est décodé par \texttt{ASC} (code ASCII) : moins 48, puis
+    moins~7 pour les lettres \texttt{A} à~\texttt{F} ; la comparaison
+    \texttt{(H > 9)} vaut~1 quand elle est vraie (et non $-1$ comme en
+    BASIC V2 du C64). En cas de différence, le programme affiche
+    \enquote{ERREUR LIGNE DATA} suivi du numéro de la ligne fautive, et
+    s'arrête par \texttt{END}.
+  \item[Ligne 130] (famille~B seulement) les trois \texttt{POKE} écrivent
+    \texttt{JMP \$6008} (\texttt{\$4C}, \texttt{\$08}, \texttt{\$60}, soit
+    76, 8 et~96) dans le vecteur \texttt{\&}, en \texttt{\$3F5}
+    (section~\ref{sec:basic-a2-appel}).
+  \item[Lignes 140 à 170] le programme d'exemple
+    (section~\ref{sec:basic-a2-exemple}) ; la ligne~180, \texttt{END},
+    arrête le programme avant les \texttt{DATA}.
+  \item[Lignes 190 à 480] les \texttt{DATA} : nombre de lignes, puis le
+    bloc, 32~octets par ligne. Le bloc
+    (figure~\ref{fig:basic-a2}) commence par le préambule \texttt{a2b} :
+    \texttt{4C2D60} est le \texttt{JMP \$602D} de l'entrée~+0, suivi des
+    cinq octets nuls des paramètres, puis de \texttt{20F8E6},
+    \texttt{JSR \$E6F8} (\texttt{GETBYT} de l'Applesoft), première
+    instruction de l'entrée~+8. Viennent ensuite la routine
+    \texttt{a2\_draw\_masked} et les adresses des 192~lignes de l'écran,
+    694~octets de code en tout ; la table commence à la fin de la
+    ligne~410 (\texttt{01 07 02 01 00 28 C0 00} : un sprite, $x$ par
+    7~points, 2~colonnes par pas, $y$ par ligne, 40~colonnes et
+    192~lignes ; puis \texttt{C6 62 60 00 02 04 0C 00}, à cheval sur la
+    ligne~420 : données en \texttt{\$62C6}, 96~octets par frame, 2~frames, 4~colonnes,
+    12~lignes) ; enfin les deux frames de 96~octets (masque et données de
+    chacun des 4~octets des 12~lignes).
+\end{description}
+Les lignes \texttt{DATA}, à la fin, ne sont lues que par \texttt{READ} ;
+le \texttt{END} de la ligne~180 empêche l'exécution d'y arriver, et l'on
+peut écrire son propre programme après elles
+(section~\ref{sec:basic-a2-ajout}).
+
+Avec \id{a2-basic} (famille~A), les lignes 20 et~30 deviennent
+\begin{lstlisting}
+20 REM POKE 24579,SPRITE : POKE 24580,X : POKE 24581,0 : POKE 24582,Y
+30 REM POKE 24583,FRAME : CALL 24576
+\end{lstlisting}
+les lignes 30 à~120 deviennent les lignes 40 à~130, la ligne des trois
+\texttt{POKE} du vecteur disparaît, et l'exemple appelle
+\begin{lstlisting}
+160 POKE 24579,0 : POKE 24580,63 : POKE 24581,0 : POKE 24582,90 : POKE 24583,F : CALL 24576
+\end{lstlisting}
+au lieu de \texttt{\& 0,63,90,F} ; les numéros des lignes 140 et
+suivantes ne changent pas. Le bloc est identique : les deux points
+d'entrée y figurent toujours.
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/basic-a2}}
+  \caption[Programme Applesoft et bloc chargé en \texttt{\$6000} sur
+    l'Apple~//e]{Programme \id{a2-basic-ext} de la balle et bloc qu'il
+    charge (valeurs réelles de l'export : bloc de 902~octets, dont 694 de
+    code et d'adresses de lignes, 16 de table et deux frames de
+    96~octets). \texttt{HIMEM: 24576}
+    protège le bloc, qui doit finir sous \texttt{\$9600}, limite laissée
+    par le DOS~3.3. \texttt{CALL 24576} (famille~A) entre en
+    \texttt{\$6000} après les \texttt{POKE} des paramètres en
+    \texttt{\$6003}--\texttt{\$6007} ; \texttt{\&} (famille~B) saute au
+    vecteur \texttt{\$3F5}, que \texttt{POKE 1013,76 : POKE 1014,8 :
+    POKE 1015,96} dirige vers \texttt{\$6008}. Les deux chemins
+    aboutissent à \texttt{a2b\_call}, qui sauvegarde la page zéro
+    \texttt{\$F0}--\texttt{\$FB} et dessine dans la page~1 de la haute
+    résolution (ou dans la page texte~1 en basse et double basse
+    résolution, avec la routine \texttt{a2\_lores\_draw}). Hauteurs non
+    proportionnelles.}
+  \label{fig:basic-a2}
+\end{figure}
+
+\subsection{Afficher un sprite : \texttt{CALL 24576} et \texttt{\&}}
+\label{sec:basic-a2-appel}
+
+\begin{center}
+\begin{tabular}{@{}ll@{}}
+  \toprule
+  Famille A (\id{a2-basic}) & \texttt{POKE 24579,sprite : POKE 24580,x :
+    POKE 24581,0 :} \\
+  & \texttt{POKE 24582,y : POKE 24583,frame : CALL 24576} \\
+  Famille B (\id{a2-basic-ext}) & \texttt{\& sprite,x,y,frame}, après une
+    exécution de \\
+  & \texttt{POKE 1013,76 : POKE 1014,8 : POKE 1015,96} \\
+  \bottomrule
+\end{tabular}
+\end{center}
+Les quatre paramètres sont des entiers :
+\begin{description}
+  \item[\texttt{sprite}] numéro du sprite, à partir de~0, dans l'ordre de
+    la liste \texttt{sprite 0}, \texttt{sprite 1}\ldots{} du manifeste ;
+    un export limité à un sprite (\ui{Uniquement le sprite courant},
+    \lstinline{--sprite}) ne contient que le sprite~0 ;
+  \item[\texttt{x}] abscisse du coin supérieur gauche, dans l'unité du
+    mode (tableau ci-dessous) ; en famille~A, elle s'écrit sur deux octets,
+    poids faible en 24\,580 et poids fort en 24\,581, ce dernier
+    toujours~0 puisque $x$ ne dépasse pas 139 ;
+  \item[\texttt{y}] ordonnée du coin supérieur gauche, depuis le haut ;
+  \item[\texttt{frame}] numéro de la frame, à partir de~0 parmi les frames
+    exportées (dans l'interface, les frames sont numérotées à partir
+    de~1).
+\end{description}
+\begin{center}
+\small
+\begin{tabular}{@{}lll@{}}
+  \toprule
+  Mode & $x$ & $y$ \\
+  \midrule
+  HGR (\id{sw-hgr}) & point logique, 0 à 139, ramené au multiple de~7
+    inférieur & ligne, 0 à 191 \\
+  LGR (\id{sw-lgr}) & bloc, 0 à 39 & bloc, 0 à 47, ramené au pair \\
+  DLGR (\id{sw-dlgr}) & bloc, 0 à 79, ramené au pair & bloc, 0 à 47,
+    ramené au pair \\
+  \bottomrule
+\end{tabular}
+\end{center}
+Ces arrondis viennent de la mémoire écran : en haute résolution,
+7~points logiques font deux octets, et la routine ne place un sprite que
+sur une colonne d'octets paire, car un décalage d'un seul octet
+échangerait violet et vert, bleu et orange (section~\ref{sec:a2-hgr}) ;
+en basse résolution, un octet porte deux blocs superposés, d'où une
+ordonnée paire (une rangée de texte) ; en double basse résolution, une
+colonne montre un bloc de la mémoire auxiliaire puis un bloc de la
+mémoire principale, d'où une abscisse paire
+(section~\ref{sec:a2-lores}).
+
+\paragraph{Famille A.} \texttt{CALL 24576} appelle le code en
+\texttt{\$6000} sans paramètre : ceux-ci sont lus aux adresses 24\,579 à
+24\,583 (\texttt{\$6003}--\texttt{\$6007}), où le programme les a écrits
+par \texttt{POKE}. Ils y restent : pour afficher le même sprite ailleurs,
+il suffit de réécrire $x$ et~$y$ avant le \texttt{CALL} suivant.
+
+\paragraph{Famille B.} Quand l'Applesoft rencontre \texttt{\&}, il saute
+en \texttt{\$3F5} (1013), où le programme a placé \texttt{JMP \$6008}. Le
+code en \texttt{\$6008} lit ses quatre paramètres par les sous-programmes
+de l'Applesoft : \texttt{GETBYT} (\texttt{\$E6F8}) pour le sprite,
+\texttt{CHKCOM} (\texttt{\$DEBE}) pour la virgule, \texttt{FRMNUM}
+(\texttt{\$DD67}) et \texttt{GETADR} (\texttt{\$E752}) pour $x$, puis
+\texttt{COMBYTE} (\texttt{\$E74C}) pour $y$ et la frame, adresses publiées
+dans \emph{What's Where in the Apple} \cite{whats-where} ; il les range
+en \texttt{\$6003}--\texttt{\$6007}, puis rejoint le chemin de la
+famille~A. Les paramètres peuvent donc être des expressions
+(\texttt{\& 0,X + 7,Y,F}). Ce sont les sous-programmes de l'Applesoft qui
+signalent un paramètre mal formé ou trop grand (en principe
+\texttt{?SYNTAX ERROR} ou \texttt{?ILLEGAL QUANTITY ERROR}) ; ces
+messages ne sont pas exercés par la vérification.
+
+\paragraph{Page zéro.} Les routines travaillent dans la page zéro, en
+\texttt{\$F0}--\texttt{\$FB}, dont l'Applesoft emploie une partie (vitesse
+de \texttt{SPEED=}, masque de \texttt{INVERSE} et \texttt{FLASH},
+rotation de \texttt{ROT=}\ldots) : ces douze octets sont sauvegardés
+avant le dessin et restaurés après, et le programme continue normalement
+après chaque appel (vérifié).
+
+\begin{attention}[Pas de découpage aux bords]
+Un appel ne dessine \textbf{rien}, sans message d'erreur, si le sprite ou
+la frame n'existe pas, ou si le sprite sortirait de l'écran : colonne
+d'octet + largeur en colonnes $> 40$, ligne + hauteur $> 192$ en haute
+résolution, rangée de texte + hauteur en rangées $> 24$ en basse et
+double basse résolution. La routine ne découpe
+pas un sprite à moitié visible. Cela vaut pour toute valeur de $x$, même
+très grande (vérifié avec 896 en haute résolution et 300 en basse et
+double basse résolution).
+\end{attention}
+
+Par exemple, après le chargement, avec la balle (4~colonnes, 12~lignes)
+en haute résolution :
+\begin{lstlisting}
+& 0,0,0,0       : REM EN HAUT A GAUCHE
+& 0,126,180,1   : REM EN BAS A DROITE (COLONNE 36 + 4 = 40, 180 + 12 = 192)
+& 0,132,180,1   : REM COMME LE PRECEDENT : X RAMENE A 126
+& 0,133,180,1   : REM RIEN : 133 = 19 X 7, COLONNE 38 + 4 > 40
+\end{lstlisting}
+(lignes illustratives, non exécutées telles quelles par le projet ; la
+vérification place des frames en deux positions et fait deux appels hors
+de l'écran, deux appels hors table et un appel avec un $x$ démesuré,
+section~\ref{sec:basic-verif}). Le sprite est dessiné
+par-dessus l'écran, masque compris : la routine ne sauvegarde pas le
+décor qu'elle recouvre.
+
+\subsection{Le programme d'exemple}
+\label{sec:basic-a2-exemple}
+
+Sauf avec \lstinline{--opt exemple=non}, le programme se termine par un
+exemple qui affiche le \textbf{premier sprite}. En haute résolution
+(lignes 140 à~170 ci-dessus) :
+\begin{itemize}
+  \item position au centre, abscisse ramenée au multiple de~7 :
+    $x = (140-14)/2 = 63$ et $y = (192-12)/2 = 90$ ;
+  \item une boucle sur les frames (\texttt{FOR F = 0 TO 1}), relancée sans
+    fin par \texttt{GOTO 140} ;
+  \item \texttt{HCOLOR= 0} choisit le noir et
+    \texttt{HPLOT 126,Z TO 153,Z}, pour les 12~lignes du sprite, trace des
+    lignes noires sur le rectangle qu'il occupe, ce qui efface la frame
+    précédente. \texttt{HPLOT} compte en points de l'écran (280 de large) :
+    le rectangle va de $2 \times 63 = 126$ à $2 \times (63+14) - 1 = 153$ ;
+  \item l'appel affiche ensuite la frame~\texttt{F} ;
+  \item \texttt{FOR T = 1 TO 63 : NEXT T} est une boucle vide d'attente :
+    63 vaut 500 divisé par la cadence de la première animation
+    (8~images par seconde), arrondi. La durée d'un tour de boucle de
+    l'Applesoft n'a pas été mesurée : la cadence obtenue n'est
+    qu'\textbf{approximative} ;
+  \item \kbd{Ctrl}+\kbd{C} arrête le programme ; l'écran reste alors en
+    haute résolution, et \texttt{TEXT}, tapé même sans le voir, revient au
+    texte (commandes standard de l'Applesoft, non essayées par le projet).
+\end{itemize}
+
+\paragraph{Basse résolution.} Sortie réelle pour une balle de 8×8 blocs
+en deux frames, importée en \id{sw-lgr} et exportée par \id{a2-basic} :
+\begin{lstlisting}
+40 REM X EN BLOCS 0-39, Y EN BLOCS 0-47 (PAR 2) ; BLOC DE 522 OCTETS EN $6000
+50 HIMEM: 24576
+60 GR : POKE 49234,0 : CALL -1998
+…
+140 FOR F = 0 TO 1 : COLOR= 0
+150 FOR Z = 20 TO 27 : HLIN 16,23 AT Z : NEXT Z
+160 POKE 24579,0 : POKE 24580,16 : POKE 24581,0 : POKE 24582,20 : POKE 24583,F : CALL 24576
+170 FOR T = 1 TO 63 : NEXT T : NEXT F : GOTO 140
+\end{lstlisting}
+\texttt{GR} passe en basse résolution, \texttt{POKE 49234,0} supprime les
+lignes de texte du bas et \texttt{CALL -1998} (routine du moniteur en
+\texttt{\$F832}) efface les 48~lignes de blocs, que \texttt{GR} n'efface
+que sur 40. L'exemple efface la frame précédente par \texttt{COLOR= 0} et
+\texttt{HLIN}, en blocs ($x = (40-8)/2 = 16$, $y = (48-8)/2 = 20$, pair).
+Le bloc est plus petit (522~octets) : la table d'adresses de la routine
+\texttt{a2\_lores\_draw} ne compte que 24~rangées de texte, au lieu
+de 192~lignes, et une frame de 8~colonnes sur 4~rangées fait 64~octets
+(masques et données).
+
+\paragraph{Double basse résolution.} Sortie réelle pour la même balle
+importée en \id{sw-dlgr} et exportée par \id{a2-basic-ext} :
+\begin{lstlisting}
+50 GR : POKE 49234,0 : CALL -1998 : POKE 49165,0 : POKE 49246,0
+60 POKE 49153,0 : POKE 49237,0 : FOR R = 0 TO 23 : B = 1024 + 128 * (R - 8 * INT (R / 8)) + 40 * INT (R / 8)
+70 FOR I = B TO B + 39 : POKE I,0 : NEXT I,R : POKE 49236,0 : POKE 49152,0
+…
+160 FOR F = 0 TO 1 : X = 2 + F * 10 : IF X + 8 > 80 THEN 180
+170 & 0,X,20,F
+180 NEXT F
+190 GOTO 190
+\end{lstlisting}
+\begin{itemize}
+  \item ligne~50 : comme en basse résolution, puis \texttt{POKE 49165,0}
+    (\texttt{\$C00D}, affichage sur 80~colonnes) et \texttt{POKE 49246,0}
+    (\texttt{\$C05E}, annonciateur~3 à~0), qui donnent la double basse
+    résolution \cite{a2e-techref} ;
+  \item lignes 60 et~70 : \texttt{POKE 49153,0} (\texttt{80STORE}) et
+    \texttt{POKE 49237,0} (\texttt{PAGE2}) font voir au programme la page
+    texte de la \textbf{mémoire auxiliaire} à la place de celle de la
+    mémoire principale ; la boucle met à~0 ses 24~rangées de 40~octets
+    (l'adresse d'une rangée suit l'entrelacement de la page texte), puis
+    \texttt{POKE 49236,0} et \texttt{POKE 49152,0} rétablissent la mémoire
+    principale. Il faut donc une \textbf{carte 80~colonnes étendue} ;
+    sans elle, ce mode ne peut pas s'afficher (cas non essayé) ;
+  \item l'exemple n'est \textbf{pas animé} : l'Applesoft n'a pas
+    d'instruction de tracé pour ce mode, et rien ne permettrait d'effacer
+    simplement une frame. Il affiche les frames \textbf{côte à côte}, à
+    partir de $x = 2$, tous les 10~blocs (largeur + 2, pair), à
+    $y = 20$, en sautant celles qui sortiraient de l'écran ;
+  \item la ligne~190 boucle sans fin : un programme terminé rendrait la
+    main à l'invite \texttt{]}, et le défilement du texte modifierait la
+    page texte, qui est aussi la page graphique. Arrêtez le programme par
+    \kbd{Ctrl}+\kbd{C} quand vous avez vu le résultat.
+\end{itemize}
+Le manifeste rappelle ces particularités
+(section~\ref{sec:basic-a2-manifeste}).
+
+\begin{attention}[Effacement provisoire]
+\texttt{HPLOT} et \texttt{HLIN} effacent le rectangle en noir : le décor
+sous le sprite est perdu. La sauvegarde et la restauration du fond seront
+ajoutées dans une prochaine version, pour toutes les machines traitées.
+\end{attention}
+
+\subsection{Ajouter son propre programme}
+\label{sec:basic-a2-ajout}
+
+Exportez \emph{sans} exemple :
+\begin{lstlisting}
+$ sprite-cli export balle.rsprite --format a2-basic-ext --out jeu --opt exemple=non
+\end{lstlisting}
+Le programme s'arrête alors par \texttt{END} après le chargement (et les
+\texttt{POKE} du vecteur en famille~B). Écrivez votre programme
+\emph{après} les \texttt{DATA}, avec des numéros plus grands, et faites
+du \texttt{END} un saut vers sa première ligne : c'est ainsi que la
+vérification ajoute ses propres lignes (section~\ref{sec:basic-verif}).
+Par exemple, en haute résolution, après avoir remplacé le \texttt{END}
+par \texttt{GOTO 1000} :
+\begin{lstlisting}
+1000 FOR X = 0 TO 126 STEP 7
+1010 & 0,X,90,X / 7 - 2 * INT (X / 14)
+1020 FOR T = 1 TO 30 : NEXT T
+1030 HCOLOR= 0 : FOR Z = 90 TO 101 : HPLOT 2 * X,Z TO 2 * X + 27,Z : NEXT Z
+1040 NEXT X
+1050 GOTO 1000
+\end{lstlisting}
+(syntaxe illustrative, non exécutée par le projet). La balle traverse
+l'écran par pas de 7~points logiques en changeant de vue à chaque pas,
+et les lignes noires effacent chaque position avant la suivante. Avec
+\id{a2-basic}, la ligne~1010 deviendrait
+\texttt{1010 POKE 24579,0 : POKE 24580,X : POKE 24581,0 : POKE 24582,90 :
+POKE 24583,X / 7 - 2 * INT (X / 14) : CALL 24576}. Quatre précautions :
+\begin{itemize}
+  \item \textbf{en haute résolution, le programme doit rester sous
+    \texttt{\$2000}} : il commence en \texttt{\$0801}, ses variables le
+    suivent, et la page~1 de la haute résolution commence en
+    \texttt{\$2000}. L'export garde une marge de 512~octets pour
+    les variables, et refuse un programme trop long
+    (section~\ref{sec:basic-a2-options}) ; des lignes ajoutées en
+    grand nombre peuvent la consommer. Un programme qui déborde est
+    effacé par \texttt{HGR} ou abîmé par le dessin ;
+  \item ne modifiez ni \texttt{HIMEM:} ni la mémoire de \texttt{\$6000} à
+    la fin du bloc (\texttt{POKE}) ; en famille~B, ne réemployez pas le
+    vecteur \texttt{\&} (\texttt{\$3F5}--\texttt{\$3F7}) pour une autre
+    extension ;
+  \item relancer par \texttt{RUN} recharge les \texttt{DATA}, au même
+    endroit (sans dommage, l'adresse étant fixe, mais lentement) ; pour
+    relancer seulement votre partie, tapez \texttt{GOTO 1000} ;
+  \item les variables du chargeur (\texttt{A}, \texttt{N}, \texttt{L},
+    \texttt{D\$}, \texttt{C}, \texttt{S}, \texttt{I}, \texttt{H},
+    \texttt{G}, \texttt{V}, et \texttt{K} en décimal, plus \texttt{R} et
+    \texttt{B} en double basse résolution) sont libres ensuite.
+\end{itemize}
+
+\subsection{Options de \id{a2-basic} et \id{a2-basic-ext}}
+\label{sec:basic-a2-options}
+
+Les options se donnent comme pour le CPC (\lstinline{--opt clé=valeur},
+section~\ref{sec:basic-options}). Il n'y a pas d'option \id{adresse} :
+le bloc est toujours en \texttt{\$6000}.
+\lstinline{sprite-cli exporters --options} les affiche (extrait, sortie
+réelle ; la même liste suit \id{a2-basic-ext}) :
+\begin{lstlisting}
+$ sprite-cli exporters balle.rsprite --options
+…
+a2-basic       Apple //e : programme Applesoft (routine en DATA, CALL 24576) validé par émulateur
+    --opt ligne=…  premier numéro de ligne (défaut : 10)
+    --opt pas=…  pas de numérotation (défaut : 10)
+    --opt exemple=…  ajouter le programme d'exemple (oui/non) (défaut : oui)
+    --opt data=…  forme des DATA : auto, hex ou decimal (défaut : auto (la plus courte))
+    --opt frames=…  frames exportées de chaque sprite, « a-b » (numéros à partir de 0) (défaut : toutes)
+…
+\end{lstlisting}
+
+\begin{longtable}{@{}p{2.0cm}>{\raggedright\arraybackslash}p{4.2cm}>{\raggedright\arraybackslash}p{9.0cm}@{}}
+  \caption{Options de \id{a2-basic} et \id{a2-basic-ext}}
+    \label{tab:basic-a2-options}\\
+  \toprule
+  Option & Défaut & Effet \\
+  \midrule\endfirsthead
+  \toprule
+  Option & Défaut & Effet \\
+  \midrule\endhead
+  \id{ligne} & 10 & premier numéro de ligne (1 à 63\,999). \\
+  \id{pas} & 10 & écart entre deux numéros de ligne ; le dernier numéro
+    ne doit pas dépasser 63\,999, limite de l'Applesoft. \\
+  \id{exemple} & \texttt{oui} & \texttt{non} supprime le programme
+    d'exemple. \\
+  \id{data} & \texttt{auto} & forme des \texttt{DATA}, \texttt{auto} (le
+    texte le plus court), \texttt{hex} ou \texttt{decimal}. \\
+  \id{frames} & toutes &
+    frames exportées de chaque sprite, \texttt{a-b} ou \texttt{n},
+    numérotées à partir de~0. \\
+  \bottomrule
+\end{longtable}
+
+\paragraph{Exemple : lignes à partir de 1000 de 5 en 5, sans exemple, en
+décimal, frame~1 seulement.} Sortie réelle :
+\begin{lstlisting}
+$ sprite-cli export balle.rsprite --format a2-basic-ext --out outo --opt ligne=1000 --opt pas=5 --opt exemple=non --opt data=decimal --opt frames=1
+outo/balle.bas (4030 octets)
+outo/balle.manifest.txt (1316 octets)
+\end{lstlisting}
+Début du programme :
+\begin{lstlisting}
+1000 REM BALLE - APPLE //E (FAMILLE B, VECTEUR &)
+1005 REM AFFICHER : & SPRITE,X,Y,FRAME
+1010 REM X EN POINTS 0-139 (PAR 7), Y EN LIGNES 0-191 ; BLOC DE 806 OCTETS EN $6000
+1015 HIMEM: 24576
+1020 HGR : POKE 49234,0
+1025 A = 24576 : READ N
+1030 FOR L = 1 TO N
+1035 READ K : S = 0 : FOR I = 1 TO K : READ V : POKE A,V : A = A + 1 : S = S + V : NEXT I : READ C
+1040 IF S < > C THEN PRINT "ERREUR LIGNE DATA ";1060 + L * 5 : END
+1045 NEXT L
+1050 POKE 1013,76 : POKE 1014,8 : POKE 1015,96 : REM & -> $6008
+1055 END
+1060 DATA 51
+1065 DATA 16,76,45,96,0,0,0,0,0,32,248,230,142,3,96,32,190,1190
+\end{lstlisting}
+La vue verte devient la frame~0, seule exportée : le bloc perd
+96~octets (806 au lieu de 902). En décimal, chaque ligne porte
+16~octets, précédés de leur nombre et suivis de leur somme, comme sur
+CPC. Le manifeste recopie les options :
+\begin{lstlisting}
+options     : data=decimal, exemple=non, frames=1, ligne=1000, pas=5
+…
+balle.bas : Applesoft (Apple //e) ; bloc de 806 octets en $6000 (HIMEM: 24576) ; vecteur & ($3F5 → $6008) ; & sprite,x,y,frame ; DATA en décimal (4030 caractères, 2736 en hexadécimal).
+\end{lstlisting}
+
+\paragraph{Forme des \texttt{DATA}.} Comme sur CPC
+(section~\ref{sec:basic-data}) : 32~octets par ligne en hexadécimal,
+16 en décimal, et, avec \texttt{data=auto}, le texte le plus court.
+Sorties réelles pour la balle : 3079~caractères en hexadécimal contre
+4513 en décimal avec \id{a2-basic-ext}, 3164 contre 4598 avec
+\id{a2-basic}. La plus longue ligne du programme de la balle fait
+112~caractères.
+
+\paragraph{Taille du programme.} Le programme commence en \texttt{\$0801}
+et doit finir, avec une marge de 512~octets pour ses variables, sous la
+page~1 de la haute résolution (\texttt{\$2000}) en \id{sw-hgr}, et sous le
+bloc (\texttt{\$6000}) en basse et double basse résolution ; le texte
+sert de mesure (le programme tokenisé est plus court). Le bloc lui-même
+doit finir sous \texttt{\$9600}, mais c'est toujours la taille du
+programme qui limite la première, car le texte des \texttt{DATA} occupe
+plus de deux caractères par octet du bloc. Essais réels : en haute
+résolution, un sprite de 42×40 points logiques est accepté en une frame
+(bloc de 1670~octets, programme de 5108~caractères) et refusé en deux ;
+en basse résolution, un sprite de 40×48 blocs est accepté en quatre
+frames (bloc de 8074~octets, programme de 21\,343~caractères) et refusé
+en cinq. Message réel :
+\begin{lstlisting}
+$ sprite-cli export grand.rsprite --format a2-basic --out og --opt frames=0-1
+erreur : export non pris en charge : programme de 7541 caractères : il atteindrait $2000 (page 1 de la haute résolution) ; réduire le nombre de frames (--opt frames=) ou de sprites
+\end{lstlisting}
+
+\subsection{Charger le programme}
+\label{sec:basic-a2-charger}
+
+L'export ne produit que le texte : ni disquette DOS~3.3, ni fichier
+tokenisé. Il y a donc deux façons de le faire entrer dans la machine.
+
+\paragraph{Le taper.} À l'invite \texttt{]} de l'Applesoft, tapez chaque
+ligne, numéro compris, suivie de \kbd{Return}, \textbf{en majuscules}
+(touche \kbd{Caps Lock} enfoncée sur l'Apple~//e), puis \texttt{RUN}.
+\texttt{LIST} permet de relire ce qui a été tapé. Les sommes de contrôle
+signalent les fautes de frappe dans les \texttt{DATA}, pas dans les
+autres lignes. Le chargement des \texttt{DATA}, en BASIC interprété,
+n'est pas instantané (durée non mesurée).
+
+\paragraph{Le coller dans un émulateur.} C'est ainsi que la vérification
+procède, dans MAME, pilote \texttt{apple2e}, lancé avec les slots~4 et~6
+vides (\lstinline{mame apple2e -sl4 "" -sl6 ""}) : sans contrôleur de
+disquette, la machine démarre directement sur l'invite de l'Applesoft. Le
+texte y est saisi par le \textbf{clavier naturel} de MAME
+(\texttt{natkeyboard}), qui tape un texte comme un utilisateur.
+
+\begin{attention}[Coller trop vite perd des touches]
+Le clavier de l'Apple~//e ne retient qu'\textbf{une touche} : elle reste
+disponible (bit~7 de \texttt{\$C000}) jusqu'à ce que le programme la lise
+(accès à \texttt{\$C010}). Une touche envoyée avant la lecture de la
+précédente l'écrase. Dans MAME, un texte envoyé d'un bloc a perdu des
+touches ; la vérification n'envoie donc une touche qu'une fois la
+précédente lue (script Lua \texttt{RUN\_LUA} de
+\fichier{crates/sprite-verify/src/a2\_basic.rs}, à adapter : il attend
+ensuite un témoin propre à la vérification). Après un collage,
+relisez le programme par \texttt{LIST} : une ligne incomplète produit en
+général une erreur de syntaxe à l'exécution, ou une
+\enquote{ERREUR LIGNE DATA}.
+\end{attention}
+
+AppleWin \cite{applewin} a une fonction de collage du presse-papiers,
+signalée par le manifeste ; elle n'a \textbf{pas été essayée} par le
+projet, pas plus qu'une Apple~//e réelle.
+
+\paragraph{Avec le DOS~3.3.} Si le DOS~3.3 est chargé, le bloc reste sous
+sa limite (\texttt{\$9600}) et le programme peut être enregistré sur
+disquette après sa saisie (\texttt{SAVE BALLE}), puis rechargé et lancé
+(\texttt{RUN BALLE}). Ce sont des procédés standard du DOS~3.3,
+\textbf{non essayés} par le projet : la vérification a été faite sans
+DOS.
+
+\begin{astuce}[Garder le bloc en binaire]
+Avec le DOS~3.3, une fois les \texttt{DATA} chargés, la commande
+standard \texttt{BSAVE SPRITES,A\$6000,L902} enregistre le bloc (longueur
+donnée par le manifeste) ; un programme peut ensuite le recharger, bien
+plus vite, par \texttt{BLOAD SPRITES} après \texttt{HIMEM: 24576} (puis,
+pour la famille~B, les trois \texttt{POKE} du vecteur). Ce procédé n'est
+pas produit par l'export ni vérifié par \id{sprite-verify}.
+\end{astuce}
+
+\subsection{Le manifeste}
+\label{sec:basic-a2-manifeste}
+
+Partie \texttt{Contenu} du manifeste de l'étape~3 (sortie réelle) :
+\begin{lstlisting}
+## Contenu
+balle.bas : Applesoft (Apple //e) ; bloc de 902 octets en $6000 (HIMEM: 24576) ; vecteur & ($3F5 → $6008) ; & sprite,x,y,frame ; DATA en hexadécimal (3079 caractères, 4513 en décimal).
+sprite 0 : « balle », 14×12, 4 colonne(s), 12 ligne(s), 2 frame(s), 96 octets par frame
+chargement : saisir le texte ou le coller dans un émulateur (MAME : clavier naturel ; AppleWin : coller), puis RUN.
+exemple à partir de la ligne 140 : premier sprite au centre, frames enchaînées, effacées par HCOLOR=0 et HPLOT.
+\end{lstlisting}
+On y trouve la taille du bloc et son adresse, l'appel, la forme des
+\texttt{DATA} retenue avec la taille du programme dans les deux formes,
+la liste des sprites (taille, colonnes, lignes ou rangées de texte,
+frames, octets par frame), le chargement et la première ligne de
+l'exemple. En double basse résolution, la dernière ligne devient
+\enquote{\texttt{exemple à partir de la ligne 160 : premier sprite au
+centre (frames côte à côte, sans animation : pas de primitive de tracé
+en double basse résolution).}} (sortie réelle). L'en-tête indique le
+statut \enquote{validé par émulateur} et, s'il y en a, les options.
+
 \section{Vérification}
 \label{sec:basic-verif}
 
@@ -3555,19 +4239,63 @@ couvre bien le sprite, en MODE~8 comme en MODE~4. Rien n'a été essayé sur
 un QL réel, ni dans un autre émulateur.
 \end{verif}
 
+\begin{verif}
+\id{a2-basic} et \id{a2-basic-ext} sont \textbf{validés par émulateur}
+(28 novembre 2026, MAME~0.264 \cite{apple2-mame}, pilote \texttt{apple2e},
+slots~4 et~6 vides : la machine démarre sur l'invite de l'Applesoft, sans
+DOS). La commande \lstinline{cargo run -p sprite-verify -- a2-basic}
+exporte sans exemple, pour chaque famille et chaque mode (haute, basse et
+double basse résolution), un sprite de test de deux frames (avec des
+\texttt{DATA} décimales pour la famille~B en double basse résolution,
+en hexadécimal ailleurs), et fait du \texttt{END} du programme un saut
+vers des lignes ajoutées qui remplissent un fond à motif (\texttt{POKE})
+autour de deux positions, affichent la frame~0 puis la frame~1
+(\texttt{CALL 24576} ou \texttt{\&}), appellent la routine avec des
+paramètres qui doivent être refusés sans rien dessiner --- deux fois hors
+de l'écran (à droite et en bas), deux fois hors table (sprite~5, frame~7,
+alors que le projet n'a qu'un sprite de deux frames) et une fois avec un
+$x$ démesuré (896 en haute résolution, 300 en basse et double basse
+résolution) ---, chacun sur une zone témoin remplie du fond là où il
+dessinerait, puis écrivent un témoin de fin en \texttt{\$0300} et
+bouclent. Le texte est \textbf{saisi touche par
+touche} par le clavier naturel de MAME, chaque touche n'étant envoyée
+qu'une fois la précédente lue, puis \texttt{RUN} ; la capture native de
+560×192 points de l'écran entier est comparée exactement à un modèle
+(en haute résolution, rendu par une copie de l'algorithme NTSC de MAME,
+franges comprises ; en basse et double basse résolution, blocs de
+couleur) : \textbf{0 point différent dans les six cas} (familles A et~B,
+HGR, LGR et DLGR), zones témoins comprises. L'appel avec $x = 896$
+vérifie une correction du 28~novembre 2026 : la première version du bloc
+dessinait alors le sprite au bord gauche de l'écran au lieu de le
+refuser. Le préambule \texttt{a2b} et les routines sont en outre
+comparés, par un test, à leur assemblage par
+\texttt{vasm6502\_oldstyle}. Les programmes d'exemple ont été saisis et
+lancés de la même façon : en haute et en basse résolution, animés avec un
+sprite dont les deux frames occupent des moitiés différentes, jamais
+visibles ensemble (l'effacement par \texttt{HPLOT} ou \texttt{HLIN}
+couvre bien le sprite) ; en double basse résolution, frames côte à côte.
+Les messages d'erreur de l'Applesoft sur un \texttt{\&} mal formé ne sont
+pas exercés ; rien n'a été essayé avec le DOS~3.3, dans un autre
+émulateur, ni sur une Apple~//e réelle.
+\end{verif}
+
 \section{Limites}
 \label{sec:basic-limites}
 
 \begin{itemize}
-  \item \textbf{Cinq machines} : Amstrad CPC 464/664/6128, modes 0,
+  \item \textbf{Six machines} : Amstrad CPC 464/664/6128, modes 0,
     1 et~2, ZX Spectrum 48K (128K en mode~48), MSX (sprites matériels
     du MSX1, du MSX2, du MSX2+ et du turbo~R ; modes bitmap SCREEN~5 à~8,
     10 et~12 du MSX2, du MSX2+ et du turbo~R), Commodore~64 (sprites
-    matériels, haute résolution et multicolore) et Sinclair QL (MODE~4 et
-    MODE~8). Le \textbf{CPC Plus}
+    matériels, haute résolution et multicolore), Sinclair QL (MODE~4 et
+    MODE~8) et Apple~//e (haute, basse et double basse résolution). Le
+    \textbf{CPC Plus}
     n'est pas proposé : ses encres sont celles de l'ASIC, que \texttt{INK}
-    ne sait pas programmer. Famille~B hors CPC et QL, famille~C hors
-    Spectrum, famille~D hors MSX et C64, et autres machines : prévus.
+    ne sait pas programmer ; la double haute résolution de l'Apple~//e non
+    plus (page auxiliaire trop longue à effacer en BASIC, aucune
+    instruction de tracé). Famille~B hors CPC, QL et Apple~//e,
+    famille~C hors Spectrum, famille~D hors MSX et C64, et autres
+    machines : prévus.
   \item \textbf{Pas de découpage} aux bords de l'écran : un sprite qui
     dépasserait n'est pas dessiné du tout.
   \item \textbf{Pas de sauvegarde du fond} : le sprite recouvre l'écran,
@@ -3651,6 +4379,20 @@ un QL réel, ni dans un autre émulateur.
     plus ; la taille maximale du bloc, qui dépend de la mémoire de la
     machine, n'a pas été mesurée. Le délai de l'exemple suppose un QL à
     50~Hz. Seule la ROM Minerva~1.98 a été essayée (dans sQLux).
+  \item \textbf{Apple~//e} (\id{a2-basic}, \id{a2-basic-ext}) : bloc à
+    l'adresse fixe \texttt{\$6000} (pas d'option \id{adresse}), fini
+    sous \texttt{\$9600} ; programme sous \texttt{\$2000} en haute
+    résolution, sous \texttt{\$6000} en basse et double basse
+    résolution, avec 512~octets de marge pour les variables (en haute
+    résolution, un sprite de 42×40 points logiques en une frame est
+    accepté, en deux refusé) ; livré en texte seulement (pas de disquette
+    DOS~3.3), à taper ou à coller lentement ; pas de découpage aux bords,
+    pas de sauvegarde du fond ; abscisse à 7~points logiques près en haute
+    résolution, ordonnée à la rangée de texte près en basse et double basse
+    résolution ; page~1 seulement ; double haute résolution non proposée ;
+    exemple de double basse résolution non animé ; délai de l'exemple
+    approximatif (boucle vide) ; au plus 31~sprites et 255~frames par
+    sprite. Essayé dans MAME seulement, sans DOS.
 \end{itemize}
 
 \section{Dépannage}
@@ -3714,9 +4456,10 @@ erreur : export non pris en charge : le bloc &A500–&A7E2 dépasse HIMEM (&A67B
     MSX2+ ou turbo~R dans un mode bitmap (\id{sw-screen5} à
     \id{sw-screen8}, \id{sw-yae}, \id{sw-yjk}), ni un projet
     Commodore~64 (\id{hw-hires}, \id{hw-multicolor}), ni un projet
-    Sinclair QL (\id{sw-mode4}, \id{sw-mode8}) : pour le CPC Plus,
-    ils ne sont pas encore disponibles ; pour une autre machine, ils sont
-    prévus.
+    Sinclair QL (\id{sw-mode4}, \id{sw-mode8}), ni un projet Apple~//e
+    en \id{sw-hgr}, \id{sw-lgr} ou \id{sw-dlgr} : pour le CPC Plus et
+    la double haute résolution de l'Apple~//e (\id{sw-dhgr}), ils ne
+    sont pas disponibles ; pour une autre machine, ils sont prévus.
 \end{description}
 
 \paragraph{Spécifique au ZX Spectrum.}
@@ -4035,4 +4778,96 @@ erreur : export non pris en charge : option « adresse » inconnue de « ql-basi
   \item[Le sprite laisse une traînée] La routine ne sauvegarde pas le
     fond : effacez l'ancienne position (\texttt{BLOCK}, ou redessin du
     décor) avant d'afficher la nouvelle.
+\end{description}
+
+\paragraph{Spécifique à l'Apple~//e.}
+\label{sec:basic-a2-depannage}
+\begin{description}
+  \item[\enquote{\ldots{} il atteindrait \$2000 (page 1 de la haute
+    résolution)}] Le programme, qui contient les \texttt{DATA} de toutes
+    les frames, et 512~octets de variables ne tiennent pas entre
+    \texttt{\$0801} et la page~1 de la haute résolution
+    (section~\ref{sec:basic-a2-options}). Exportez moins de frames
+    (\lstinline{--opt frames=0}), un seul sprite (\lstinline{--sprite}),
+    des sprites plus petits, ou sans exemple. Sortie réelle, sprite de
+    42×40 points logiques en trois frames :
+\begin{lstlisting}
+$ sprite-cli export grand.rsprite --format a2-basic --out og
+erreur : export non pris en charge : programme de 10002 caractères : il atteindrait $2000 (page 1 de la haute résolution) ; réduire le nombre de frames (--opt frames=) ou de sprites
+\end{lstlisting}
+  \item[\enquote{\ldots{} il atteindrait \$6000 (bloc en \$6000)}] Même
+    cas en basse ou double basse résolution, où le programme peut aller
+    jusqu'au bloc. Sortie réelle, sprite de 40×48 blocs en six frames :
+\begin{lstlisting}
+$ sprite-cli export grand.rsprite --format a2-basic --out o
+erreur : export non pris en charge : programme de 31112 caractères : il atteindrait $6000 (bloc en $6000) ; réduire le nombre de frames (--opt frames=) ou de sprites
+\end{lstlisting}
+  \item[\enquote{ERREUR LIGNE DATA 250}] La somme des octets de la
+    ligne~250 ne correspond pas : faute de frappe, ou touches perdues au
+    collage (section~\ref{sec:basic-a2-charger}). Corrigez la ligne
+    d'après le \fichier{.bas} exporté (\texttt{LIST 250} l'affiche ;
+    retaper la ligne entière la remplace), puis \texttt{RUN}.
+  \item[\texttt{?SYNTAX ERROR} après un collage] Une touche perdue a
+    abîmé une ligne qui n'est pas une ligne \texttt{DATA} : comparez le
+    \texttt{LIST} au fichier exporté et retapez la ligne fautive. Collez
+    plus lentement (section~\ref{sec:basic-a2-charger}).
+  \item[\texttt{\&} ne fait rien ou provoque une erreur] Le vecteur
+    \texttt{\&} n'est pas dirigé vers le bloc : le programme vient
+    d'\id{a2-basic} (famille~A, qui ne touche pas au vecteur ; utilisez
+    \texttt{POKE} et \texttt{CALL 24576}), il n'a pas été exécuté jusqu'à
+    la ligne \texttt{POKE 1013,76 : POKE 1014,8 : POKE 1015,96}, ou un
+    autre programme a réemployé le vecteur. Exécutez le programme par
+    \texttt{RUN}, ou utilisez \id{a2-basic-ext}.
+  \item[\enquote{numéros de ligne au-delà de 63 999}] L'Applesoft s'arrête
+    à 63\,999 : diminuez \id{ligne} ou \id{pas}. Une valeur de \id{ligne}
+    trop grande est refusée dès l'option (sorties réelles) :
+\begin{lstlisting}
+$ sprite-cli export balle.rsprite --format a2-basic --out x --opt ligne=64000
+erreur : export non pris en charge : option ligne : 64000 hors de 1–63999
+$ sprite-cli export balle.rsprite --format a2-basic --out x --opt ligne=63800
+erreur : export non pris en charge : numéros de ligne au-delà de 63 999 : réduire --opt pas ou --opt ligne
+\end{lstlisting}
+  \item[\enquote{option « adresse » inconnue de « a2-basic »}] C'est
+    normal : le bloc est toujours en \texttt{\$6000} ; la liste des
+    options valides suit le message. Sortie réelle :
+\begin{lstlisting}
+$ sprite-cli export grand.rsprite --format a2-basic --out x --opt adresse=1000
+erreur : export non pris en charge : option « adresse » inconnue de « a2-basic » (options : ligne, pas, exemple, data, frames)
+\end{lstlisting}
+  \item[\enquote{sprite « grand » : aucune frame dans l'intervalle
+    demandé}] L'intervalle de \lstinline{--opt frames=} ne contient
+    aucune frame de ce sprite (ici \lstinline{--opt frames=5} pour un
+    sprite de trois frames, numérotées 0 à~2).
+  \item[\id{a2-basic} n'est pas proposé pour un projet Apple~//e] Le
+    projet est en double haute résolution (\id{sw-dhgr}), que ces
+    exporteurs ne traitent pas : employez \id{a2-asm}, ou convertissez le
+    projet (\menu{Machine}{Convertir…}).
+  \item[Le sprite ne s'affiche pas] Vérifiez les paramètres : numéros de
+    sprite et de frame à partir de~0, $x$ et $y$ dans l'unité du mode,
+    sprite entièrement dans l'écran ; en famille~A, les cinq \texttt{POKE}
+    avant le \texttt{CALL 24576} (section~\ref{sec:basic-a2-appel}). Un
+    appel invalide ne produit aucun message.
+  \item[Le sprite est décalé de quelques points] $x$ est ramené au
+    multiple de 7~points logiques en haute résolution, au bloc pair en
+    double basse résolution ; $y$ au bloc pair en basse et double basse
+    résolution.
+  \item[L'écran affiche du texte ou des blocs parasites après la fin du
+    programme] En basse et double basse résolution, la page texte est
+    aussi la page graphique : l'invite \texttt{]} et ce que l'on tape s'y
+    écrivent. C'est pourquoi l'exemple de double basse résolution boucle
+    sans fin ; terminez votre propre programme de même. \texttt{TEXT}
+    revient au mode texte.
+  \item[Rien ne s'affiche en double basse résolution, ou un bloc sur deux]
+    La double basse résolution demande une carte 80~colonnes étendue
+    (mémoire auxiliaire), présente dans la configuration de MAME employée
+    pour la vérification ; sans elle, ce mode ne peut pas s'afficher (cas
+    non essayé).
+  \item[Programme abîmé ou plantage après l'ajout de lignes en haute
+    résolution] Le programme ou ses variables ont atteint \texttt{\$2000},
+    que \texttt{HGR} efface et que la routine redessine : raccourcissez le
+    programme, ou exportez moins de frames
+    (section~\ref{sec:basic-a2-ajout}).
+  \item[Le sprite laisse une traînée] La routine ne sauvegarde pas le
+    fond : effacez l'ancienne position (\texttt{HPLOT} ou \texttt{HLIN} en
+    noir, ou redessin du décor) avant d'afficher la nouvelle.
 \end{description}

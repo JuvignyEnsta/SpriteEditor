@@ -234,6 +234,8 @@ a2-hgr         Apple //e : sprite logiciel masqué en haute résolution (6 coule
 a2-lores       Apple //e : sprite logiciel masqué en basse ou double basse résolution (16 couleurs) validé par émulateur
 a2-dhgr        Apple //e : sprite logiciel masqué en double haute résolution (16 couleurs) validé par émulateur
 a2-asm         Apple //e : routine 6502 d'affichage masqué (vasm) + programme d'exemple validé par émulateur
+a2-basic       Apple //e : programme Applesoft (routine en DATA, CALL 24576) validé par émulateur
+a2-basic-ext   Apple //e : programme Applesoft avec l'extension & (& sprite,x,y,frame) validé par émulateur
 gs-shr         Apple IIGS : sprite logiciel masqué en super haute résolution (320 ou 640 × 200), palette validé par émulateur
 gs-asm         Apple IIGS : routine 65816 d'affichage masqué (ca65) + programme d'exemple validé par émulateur
 cpcplus-asic   CPC Plus : sprites ASIC (256 octets) et palette des sprites  validé par émulateur
@@ -299,7 +301,9 @@ section~\ref{sec:basic-msx-bmp}). Le Commodore~64 en a deux aussi,
 \id{c64-basic-sprites} et \id{c64-basic}, proposés pour ses deux modes
 \id{hw-hires} et \id{hw-multicolor} (section~\ref{sec:basic-c64}), comme
 le Sinclair QL, \id{ql-basic} et \id{ql-basic-ext}, pour \id{sw-mode4} et
-\id{sw-mode8} (section~\ref{sec:basic-ql}).
+\id{sw-mode8} (section~\ref{sec:basic-ql}), et l'Apple~//e, \id{a2-basic}
+et \id{a2-basic-ext}, pour \id{sw-hgr}, \id{sw-lgr} et \id{sw-dlgr}
+(section~\ref{sec:basic-a2}).
 
 \paragraph{Options des exporteurs.} Certains exporteurs acceptent des
 options, données à \lstinline{sprite-cli export} par
@@ -317,7 +321,9 @@ section~\ref{sec:basic-msx-bmp-options}), \id{c64-basic-sprites} et
 \id{c64-basic} (\id{agrandi}, \id{ligne}, \id{pas}, \id{exemple},
 \id{data}, \id{frames} ; section~\ref{sec:basic-c64-options}),
 \id{ql-basic} et \id{ql-basic-ext} (\id{ligne}, \id{pas}, \id{exemple},
-\id{data}, \id{frames} ; section~\ref{sec:basic-ql-options}). Sortie réelle
+\id{data}, \id{frames} ; section~\ref{sec:basic-ql-options}),
+\id{a2-basic} et \id{a2-basic-ext} (mêmes options ;
+section~\ref{sec:basic-a2-options}). Sortie réelle
 pour la balle de la section~\ref{sec:basic-cpc-pas}, importée en mode~1
 du CPC :
 \begin{lstlisting}
@@ -470,6 +476,8 @@ $ sprite-cli exporters a2.rsprite
 png-atlas      Planche PNG + métadonnées TXT/JSON                           générique
 a2-hgr         Apple //e : sprite logiciel masqué en haute résolution (6 couleurs) validé par émulateur
 a2-asm         Apple //e : routine 6502 d'affichage masqué (vasm) + programme d'exemple validé par émulateur
+a2-basic       Apple //e : programme Applesoft (routine en DATA, CALL 24576) validé par émulateur
+a2-basic-ext   Apple //e : programme Applesoft avec l'extension & (& sprite,x,y,frame) validé par émulateur
 code-c         Code C/C++ : données natives + fonction d'accès (en-tête .h) validé par tests (vecteurs)
 code-rust      Code Rust : données natives + fonction d'accès (module .rs)  validé par tests (vecteurs)
 code-python    Code Python : données natives + fonction d'accès (module .py) validé par tests (vecteurs)
@@ -493,7 +501,10 @@ code-rust      Code Rust : données natives + fonction d'accès (module .rs)  va
 code-python    Code Python : données natives + fonction d'accès (module .py) validé par tests (vecteurs)
 \end{lstlisting}
 En basse et en double basse résolution (\id{sw-lgr}, \id{sw-dlgr}), la
-liste donne \id{a2-lores} à la place d'\id{a2-dhgr}. Les projets créés
+liste donne \id{a2-lores} à la place d'\id{a2-hgr} ou d'\id{a2-dhgr},
+avec \id{a2-asm} et les deux programmes Applesoft \id{a2-basic} et
+\id{a2-basic-ext}, qui ne sont pas proposés en double haute résolution
+(section~\ref{sec:basic-a2}). Les projets créés
 ont la taille par défaut du mode : 14×16 points logiques pour la haute et
 la double haute résolution de l'Apple~//e (largeur multiple de 7), 6×8
 blocs en basse résolution, 8×8 en double basse, 16×16 pour le IIGS. Un
@@ -639,8 +650,8 @@ listées par \lstinline{sprite-cli exporters --options}
 (section précédente) ; dans cette version, seuls les exporteurs de
 programmes BASIC en ont (sections~\ref{sec:basic-options},
 \ref{sec:basic-zx-options}, \ref{sec:basic-msx-options},
-\ref{sec:basic-msx-bmp-options}, \ref{sec:basic-c64-options}
-et~\ref{sec:basic-ql-options}). Une
+\ref{sec:basic-msx-bmp-options}, \ref{sec:basic-c64-options},
+\ref{sec:basic-ql-options} et~\ref{sec:basic-a2-options}). Une
 option inconnue de l'exporteur, une option sans \texttt{=} ou une valeur
 invalide sont refusées avant toute écriture, et les options employées
 sont recopiées dans la ligne \texttt{options} du manifeste. Sorties

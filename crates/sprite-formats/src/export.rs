@@ -349,6 +349,8 @@ static EXPORTERS: &[&dyn Exporter] = &[
     &A2Lores,
     &A2Dhgr,
     &A2Asm,
+    &A2Basic,
+    &A2BasicExt,
     &GsShr,
     &GsAsm,
     &CpcPlusAsic,
@@ -5833,6 +5835,238 @@ impl Exporter for QlBasicExt {
     }
 }
 
+/// Options des exports Applesoft de l'Apple //e.
+const A2_BASIC_OPTIONS: &[ExportOption] = &[
+    ExportOption {
+        name: "ligne",
+        description: "premier numéro de ligne",
+        default: "10",
+    },
+    ExportOption {
+        name: "pas",
+        description: "pas de numérotation",
+        default: "10",
+    },
+    ExportOption {
+        name: "exemple",
+        description: "ajouter le programme d'exemple (oui/non)",
+        default: "oui",
+    },
+    ExportOption {
+        name: "data",
+        description: "forme des DATA : auto, hex ou decimal",
+        default: "auto (la plus courte)",
+    },
+    ExportOption {
+        name: "frames",
+        description: "frames exportées de chaque sprite, « a-b » (numéros à partir de 0)",
+        default: "toutes",
+    },
+];
+
+/// Export Applesoft de l'Apple //e pour une famille.
+fn a2_basic_export(
+    ctx: &ExportContext<'_>,
+    family: crate::basic::apple2::Family,
+) -> Result<ExportOutput, FormatError> {
+    use crate::basic::apple2::{A2Mode, Example, Family, Params, SpriteData, program};
+    let mode = A2Mode::from_mode(ctx.mode.id)
+        .ok_or_else(|| FormatError::Unsupported(ctx.mode.id.into()))?;
+    let range = frame_range(ctx.options)?;
+    let mut sprites = Vec::new();
+    let mut manifest = Vec::new();
+    for (n, &sref) in ctx.sprites.iter().enumerate() {
+        let sprite = ctx.project.sprite(sref)?;
+        let codes = ColorContext::for_sprite(ctx.mode, ctx.project, sprite).codes;
+        let frames: Vec<_> = scoped_frames(ctx.project, &[sref])
+            .into_iter()
+            .enumerate()
+            .filter(|(i, _)| range.is_none_or(|(a, b)| (a..=b).contains(i)))
+            .map(|(_, f)| f)
+            .collect();
+        if frames.is_empty() {
+            return Err(FormatError::Unsupported(format!(
+                "sprite « {} » : aucune frame dans l'intervalle demandé",
+                sprite.name
+            )));
+        }
+        let (width, height) = match mode {
+            A2Mode::Hgr => (2 * sprite.size.width / 7, sprite.size.height),
+            A2Mode::Lgr => (sprite.size.width, sprite.size.height.div_ceil(2)),
+            A2Mode::Dlgr => (sprite.size.width / 2, sprite.size.height.div_ceil(2)),
+        };
+        let encoded = frames
+            .iter()
+            .map(|f| match mode {
+                A2Mode::Hgr => apple2::encode_frame(f.frame, &codes, ctx.mode.transparency),
+                A2Mode::Lgr | A2Mode::Dlgr => {
+                    apple2::encode_lores(f.frame, mode == A2Mode::Dlgr, ctx.mode.transparency)
+                }
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        let too_big = |v: u32| {
+            u8::try_from(v).map_err(|_| {
+                FormatError::Unsupported(format!("sprite « {} » trop grand", sprite.name))
+            })
+        };
+        manifest.push(format!(
+            "sprite {n} : « {} », {}×{}, {width} colonne(s), {height} {}, {} frame(s), {} octets par frame",
+            sprite.name,
+            sprite.size.width,
+            sprite.size.height,
+            if mode == A2Mode::Hgr { "ligne(s)" } else { "rangée(s) de texte" },
+            encoded.len(),
+            encoded[0].len()
+        ));
+        sprites.push(SpriteData {
+            frames: encoded,
+            width: too_big(width)?,
+            height: too_big(height)?,
+        });
+    }
+    let first = ctx
+        .sprites
+        .first()
+        .map(|r| ctx.project.sprite(*r))
+        .transpose()?
+        .ok_or_else(|| FormatError::Unsupported("aucun sprite".into()))?;
+    let (start, step) = crate::basic::numbering(ctx.options, 63999)?;
+    let title = format!(
+        "{} - Apple //e",
+        crate::basic::ascii_text(&ctx.project.name)
+    );
+    let g = program(&Params {
+        family,
+        mode,
+        start,
+        step,
+        data: crate::basic::data_choice(ctx.options)?,
+        example: if ctx.options.flag("exemple", true)? {
+            Some(Example {
+                width: first.size.width,
+                height: first.size.height,
+                frames: sprites[0].frames.len() as u32,
+                fps: first.animations.first().map_or(8.0, |a| a.fps),
+            })
+        } else {
+            None
+        },
+        sprites: &sprites,
+        title: &title,
+    })?;
+    manifest.insert(
+        0,
+        format!(
+            "{}.bas : Applesoft (Apple //e) ; bloc de {} octets en $6000 (HIMEM: 24576) ; {} ; DATA en {} ({} caractères, {} en {}).",
+            ctx.base,
+            g.blob_len,
+            match family {
+                Family::Call => "POKE 24579 sprite, 24580/24581 x, 24582 y, 24583 frame, puis CALL 24576",
+                Family::Ampersand => "vecteur & ($3F5 → $6008) ; & sprite,x,y,frame",
+            },
+            g.data.label(),
+            g.text.len(),
+            g.other_len,
+            match g.data {
+                crate::basic::DataFormat::Hex => "décimal",
+                crate::basic::DataFormat::Decimal => "hexadécimal",
+            }
+        ),
+    );
+    manifest.push(
+        "chargement : saisir le texte ou le coller dans un émulateur (MAME : clavier naturel ; AppleWin : coller), puis RUN.".into(),
+    );
+    if let Some(l) = g.example_line {
+        manifest.push(format!(
+            "exemple à partir de la ligne {l} : premier sprite au centre{}.",
+            match mode {
+                A2Mode::Dlgr => {
+                    " (frames côte à côte, sans animation : pas de primitive de tracé en double basse résolution)"
+                }
+                A2Mode::Hgr => ", frames enchaînées, effacées par HCOLOR=0 et HPLOT",
+                A2Mode::Lgr => ", frames enchaînées, effacées par COLOR=0 et HLIN",
+            }
+        ));
+    }
+    Ok(ExportOutput {
+        files: vec![OutputFile {
+            name: format!("{}.bas", ctx.base),
+            bytes: g.text.into_bytes(),
+        }],
+        manifest,
+        records: Vec::new(),
+    })
+}
+
+/// Apple //e, Applesoft famille A : `CALL 24576`.
+pub struct A2Basic;
+
+impl Exporter for A2Basic {
+    fn is_basic_program(&self) -> bool {
+        true
+    }
+    fn id(&self) -> &'static str {
+        "a2-basic"
+    }
+    fn name(&self) -> &'static str {
+        "Apple //e : programme Applesoft (routine en DATA, CALL 24576)"
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::EmulatorVerified
+    }
+    fn description(&self) -> &'static str {
+        "Programme Applesoft texte (.bas, majuscules) : HIMEM: 24576, mise en place de l'écran (HGR, GR ou \
+         double basse résolution), chargeur des DATA (somme de contrôle par ligne) qui copie en $6000 le \
+         préambule a2b, la routine du mode (a2_draw_masked ou a2_lores_draw), la table des sprites et les \
+         frames masquées ; POKE 24579 sprite, 24580/24581 x, 24582 y, 24583 frame, puis CALL 24576. \
+         Haute résolution : x en points logiques (par 7), y en lignes ; basse et double basse résolution : \
+         x et y en blocs (y par 2). Double haute résolution non proposée. Vérifié dans MAME (apple2e, saisie \
+         par le clavier naturel) : sprite-verify a2-basic."
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        machine == "apple2e" && crate::basic::apple2::A2Mode::from_mode(mode).is_some()
+    }
+    fn options(&self) -> &'static [ExportOption] {
+        A2_BASIC_OPTIONS
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        a2_basic_export(ctx, crate::basic::apple2::Family::Call)
+    }
+}
+
+/// Apple //e, Applesoft famille B : vecteur `&`.
+pub struct A2BasicExt;
+
+impl Exporter for A2BasicExt {
+    fn is_basic_program(&self) -> bool {
+        true
+    }
+    fn id(&self) -> &'static str {
+        "a2-basic-ext"
+    }
+    fn name(&self) -> &'static str {
+        "Apple //e : programme Applesoft avec l'extension & (& sprite,x,y,frame)"
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::EmulatorVerified
+    }
+    fn description(&self) -> &'static str {
+        "Comme a2-basic, puis POKE 1013,76 : POKE 1014,8 : POKE 1015,96 dirige le vecteur & ($3F5) vers \
+         $6008 ; & sprite,x,y,frame lit ses paramètres par les routines de l'Applesoft (GETBYT, CHKCOM, \
+         FRMNUM, GETADR, COMBYTE). Vérifié dans MAME (apple2e, saisie par le clavier naturel) : \
+         sprite-verify a2-basic."
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        A2Basic.supports(machine, mode)
+    }
+    fn options(&self) -> &'static [ExportOption] {
+        A2_BASIC_OPTIONS
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        a2_basic_export(ctx, crate::basic::apple2::Family::Ampersand)
+    }
+}
+
 /// Options des exports BASIC du CPC.
 const CPC_BASIC_OPTIONS: &[ExportOption] = &[
     ExportOption {
@@ -7820,6 +8054,43 @@ mod tests {
             )
             .is_err()
         );
+    }
+
+    /// Exports Applesoft de l'Apple //e : familles A et B, modes, options,
+    /// refus.
+    #[test]
+    fn a2_basic_exports() {
+        let opts = |list: &[&str]| ExportOptions::parse(list.iter().copied()).unwrap();
+        for mode in ["sw-hgr", "sw-lgr", "sw-dlgr"] {
+            let p = project("apple2e", mode);
+            for (id, needle) in [("a2-basic", "CALL 24576"), ("a2-basic-ext", "& 0,")] {
+                let files = run_export(&p, id, &ExportScope::Project).unwrap();
+                let text = String::from_utf8_lossy(&files[0].bytes).into_owned();
+                assert!(text.contains(needle), "{id} {mode}");
+                assert!(text.contains("HIMEM: 24576"), "{id}");
+                assert_eq!(text.contains("POKE 1013,76"), id == "a2-basic-ext");
+                assert_eq!(text, text.to_uppercase(), "{id} {mode}");
+            }
+        }
+        assert!(!A2Basic.supports("apple2e", "sw-dhgr"));
+        let p = project("apple2e", "sw-hgr");
+        let files = run_export_with(
+            &p,
+            "a2-basic",
+            &ExportScope::Project,
+            &opts(&["ligne=1000", "pas=5", "exemple=non", "data=decimal"]),
+        )
+        .unwrap();
+        let text = String::from_utf8_lossy(&files[0].bytes).into_owned();
+        assert!(text.starts_with("1000 "));
+        assert!(!text.contains("HPLOT"));
+        assert!(text.contains("READ K : S = 0"));
+        for bad in ["adresse=24576", "frames=2-3", "exemple=parfois"] {
+            assert!(
+                run_export_with(&p, "a2-basic-ext", &ExportScope::Project, &opts(&[bad])).is_err(),
+                "{bad}"
+            );
+        }
     }
 
     /// Exports SuperBASIC du QL : familles A et B, modes, options, refus.

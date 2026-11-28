@@ -544,6 +544,44 @@ couleurs. Limite à l'export : programme et bloc de 60 000 octets au plus
 lancés à la main dans les quatre configurations : sprite centré, effacé
 correctement entre les frames.
 
+### [a2-basic] Apple //e — programmes Applesoft (2026-11-28)
+
+| Point | Valeur retenue | Confiance |
+|---|---|---|
+| Bloc en `$6000` | `HIMEM: 24576` protège `$6000–$95FF` (HIMEM du DOS 3.3) ; code assemblé une fois pour cette adresse (pas de relogement) ; en haute résolution, le programme BASIC (`$0801…`) et ses variables doivent rester sous la page 1 (`$2000`) | haute (Applesoft Reference Manual) ; vérifiée |
+| `CALL 24576` | appel sans paramètre : paramètres par `POKE` en 24579–24583 | vérifiée |
+| Vecteur `&` | `$3F5–$3F7` reçoit `JMP $6008` (`POKE 1013,76 : POKE 1014,8 : POKE 1015,96`) ; la routine lit `sprite,x,y,frame` par `GETBYT` (`$E6F8`), `CHKCOM` (`$DEBE`), `FRMNUM` (`$DD67`), `GETADR` (`$E752`, résultat dans `LINNUM` `$50/$51`), `COMBYTE` (`$E74C`) | haute (points d'entrée publiés de l'Applesoft, *What's Where in the Apple*) ; vérifiée |
+| Page zéro | les routines utilisent `$F0–$FB` ; l'Applesoft se sert d'une partie (`$F1` vitesse, `$F3` masque d'inversion, `$F9` rotation…) : sauvegarde et restauration autour de l'appel | vérifiée : le programme continue normalement après les appels |
+| Écran | HGR : `HGR : POKE 49234,0` (plein écran) ; LGR : `GR : POKE 49234,0 : CALL -1998` (48 rangées de blocs effacées) ; DLGR : en plus `POKE 49165,0` (`80COL`) et `POKE 49246,0` (`AN3` à 0), page texte auxiliaire mise à 0 par `80STORE` + `PAGE2` | haute (IIe Technical Reference) ; vérifiée |
+| Saisie | texte en majuscules, lignes de moins de 239 caractères ; le clavier ne retient qu'une touche (bit 7 de `$C000` jusqu'à la lecture de `$C010`) : une saisie automatique doit attendre la lecture de chaque touche | constaté dans MAME (touches perdues sinon) |
+| Fin de programme | en basse résolution, l'invite `]` défilerait la page texte, qui est aussi la page graphique : l'exemple DLGR se termine par une boucle | constaté |
+
+Décision : exporteurs `a2-basic` (famille A) et `a2-basic-ext` (famille
+B, `& sprite,x,y,frame`), modes HGR, LGR et DLGR ; préambule `a2b` et
+routine du mode (`a2_draw_masked`, `a2_lores_draw`) comparés à vasm
+(`code_matches_vasm`). Correction du 2026-11-28 (relecture) : en haute
+résolution, le doublement de la colonne pouvait déborder (x ≥ 896 dessiné
+en colonne 2q mod 256 au lieu d'être refusé) ; un `bcs` après le `asl` le
+refuse, et la vérification appelle x = 896 sur une zone témoin. La double
+haute résolution n'est pas proposée
+(page auxiliaire de 8 Kio trop longue à effacer en BASIC, aucune
+primitive de tracé). Options : `ligne`, `pas`, `exemple`, `data`, `frames`.
+
+Vérification (2026-11-28) : `sprite-verify a2-basic` (MAME 0.264, `apple2e`,
+slots 4 et 6 vides) : programme exporté sans exemple, dont le `END`
+devient un saut vers des lignes ajoutées (fond à motif autour de deux
+positions, frames 0 et 1, deux appels hors de l'écran, deux appels hors
+table — sprite 5, frame 7 — et un appel à x démesuré — 896 points en
+haute résolution, 300 blocs sinon —, chacun avec sa zone témoin, témoin
+de fin en `$0300` ; `DATA` en décimal pour le cas famille B en double
+basse résolution) ; texte **saisi touche par touche**
+par le clavier naturel de MAME, puis `RUN` ; capture native 560×192
+comparée exactement au modèle (rendu NTSC copié de MAME en haute
+résolution, blocs en basse résolution) : **0 point différent** dans les
+six cas (familles A et B, HGR, LGR, DLGR). Programmes d'exemple lancés
+de la même façon : HGR et LGR animés, deux frames disjointes jamais
+visibles ensemble (effacement correct) ; DLGR, frames côte à côte.
+
 ### [cpc-asic] Amstrad CPC Plus / GX4000 — sprites de l'ASIC (jalon 2)
 
 | Point | Valeur retenue | Confiance |
@@ -1375,6 +1413,7 @@ rapport : `target/verify/<cible>/`. Résultats du **2026-11-22** :
 |---|---|---|---|
 | `zx-linear` + routine `zx_draw_masked` (`zx-asm`) | Fuse 1.6.0 (`fuse-sdl`, machine 48K, ROM libre OpenSE) | programme Z80 assemblé par sjasmplus 1.21 en `.sna`, fond rayé, sprite 24×16 masqué en (ligne 16, colonne 2) et (ligne 101, colonne 20) ; capture de la fenêtre X11 ; comparaison des 256×192 pixels | **0 pixel différent** |
 | `c64-raw` (haute résolution et multicolore) | VICE 3.7.1 (`x64sc`, palette externe Pepto, filtre CRT désactivé) | `.prg` : `SYS 2061`, chargeur 6502 assemblé à la main, bloc en `$2000` ; `-autostartprgmode 1 -limitcycles -exitscreenshot` | **0 écart** dans les deux modes |
+| `a2-basic` (famille A) et `a2-basic-ext` (famille B), HGR, LGR, DLGR (2026-11-28) | MAME 0.264 (apple2e, slots 4 et 6 vides) | programme saisi touche par touche par le clavier naturel : chargement des `DATA`, `CALL 24576` ou `&`, fond, frames 0 et 1, appels hors écran (zones témoins) ; capture 560×192 | **0 point différent** dans les six cas |
 | `ql-basic` (famille A) et `ql-basic-ext` (famille B), MODE 4 et MODE 8 (2026-11-28) | sQLux (ROM Minerva 1.98) | programme dans `MDV1`, `LRUN` : `RESPR`, chargement des `DATA`, `CALL` ou procédure `SPRITE`, fond, frames 0 et 1, appels hors écran (zones témoins) | **0 point différent** dans les quatre cas |
 | `c64-basic-sprites` (famille D) et `c64-basic` (famille A), haute résolution et multicolore (2026-11-28) | VICE 3.7.1 (`x64sc`, palette Pepto) | `.prg` de l'export (tokenisation identique à petcat) : chargement des `DATA`, quatre sprites matériels (x > 255, chevauchement, frame 1), agrandissement, `DATA` décimales, appels hors limites | **0 pixel différent** dans les cinq cas |
 | `msx-basic` (famille A), SCREEN 5–8, 10, 12 (2026-11-28) | msxec 20241224 (ROM MSX2 et MSX2+ de Microsoft, Disk BASIC 1.0) ; openMSX 19.1 (FS-A1GT) | disquette `.dsk` : chargement et relogement du bloc sous `HIMEM`, fond `&5A`, frames 0 et 1, appels hors écran ; capture (msxec) ou VRAM relue (openMSX) | **0 écart** dans les 11 cas |

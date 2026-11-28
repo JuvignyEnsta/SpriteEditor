@@ -130,7 +130,8 @@ Par intérêt, puis par facilité de vérification :
 5. **Sinclair QL** : familles A et B (procédure résidente) ; vérification
    sQLux sans outil supplémentaire (faites le 2026-11-28).
 6. **Apple //e** : familles A et B (`&`) ; vérification MAME par saisie
-   automatique.
+   automatique (faites le 2026-11-28 pour HGR, LGR et DLGR ; double haute
+   résolution non proposée).
 
 Viendraient ensuite, à ta demande : Oric, Thomson, SAM, Enterprise, DAI,
 Archimedes (BBC BASIC et sprites RISC OS), PC (QBasic `PUT`, QB64), Next
@@ -193,5 +194,6 @@ Archimedes (BBC BASIC et sprites RISC OS), PC (QBasic `PUT`, QB64), Next
 | 2026-11-28 | MSX2, MSX2+, turbo R | A (`msx-basic` : SCREEN 5–8, 10, 12 ; bloc placé sous `HIMEM` et relogé par le BASIC, `DEFUSR`/`USR`) | **validé par émulateur** (msxec, ROM de Microsoft ; openMSX FS-A1GT, VRAM relue ; `sprite-verify msx-basic-bitmap`) |
 | 2026-11-28 | Commodore 64 | D (`c64-basic-sprites` : sous-programme `GOSUB` sur les registres du VIC-II) et A (`c64-basic` : routine 6502 en `$C000`, `SYS 49152`) ; `.bas` petcat + `.prg` | **validé par émulateur** (VICE 3.7.1 ; `sprite-verify c64-basic`) |
 | 2026-11-28 | Sinclair QL | A (`ql-basic` : `CALL a+4,…`) et B (`ql-basic-ext` : procédure résidente `SPRITE`, `BP.INIT`) ; code 68008 indépendant de la position dans `RESPR` | **validé par émulateur** (sQLux, ROM Minerva 1.98 ; `sprite-verify ql-basic`) |
+| 2026-11-28 | Apple //e | A (`a2-basic` : `CALL 24576`) et B (`a2-basic-ext` : vecteur `&`) ; bloc en `$6000` (`HIMEM: 24576`) ; HGR, LGR, DLGR | **validé par émulateur** (MAME apple2e, saisie touche par touche ; `sprite-verify a2-basic`) |
 | 2026-11-28 | — | C : ugBASIC | compilateur `ugbc.cpc` et chaîne z88dk construits depuis le clone complet `~/Logiciels/ugbasic` (l'archive `ugbasic-1.18.2.tar.gz` n'a pas les sous-modules git) ; un exemple compilé tourne dans cpcec |
 

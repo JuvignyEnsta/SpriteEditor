@@ -1,7 +1,7 @@
 % Interface des exporteurs (sprite-formats/src/export.rs, codegen.rs, native/mod.rs) ;
 % options d'export (ExportOption, ExportOptions, run_export_with) depuis le 28 novembre 2026 ;
 % exporteurs BASIC ZxBasic, ZxBoriel, CpcBasic, CpcBasicExt, MsxBasicSprites, MsxBasic,
-% C64BasicSprites, C64Basic, QlBasic, QlBasicExt (même jour ; 65 entrées dans EXPORTERS) ; méthode is_basic_program (défaut false, écartée par base_exporter).
+% C64BasicSprites, C64Basic, QlBasic, QlBasicExt, A2Basic, A2BasicExt (même jour ; 67 entrées dans EXPORTERS) ; méthode is_basic_program (défaut false, écartée par base_exporter).
 \begin{tikzpicture}
   \node[umltrait, text width=6.2cm, anchor=north west] (exp) at (0,0) {%
     {\tiny«trait»}\\\textbf{Exporter : Sync}\nodepart{second}%
@@ -77,6 +77,7 @@
     MsxBasicSprites ("msx-basic-sprites") {\rmfamily(options ; registre : après MSX2\_ROM)}\\
     MsxBasic ("msx-basic") {\rmfamily(options ; registre : après Msx2BitmapAsm)}\\
     QlBasic ("ql-basic")\quad QlBasicExt ("ql-basic-ext") {\rmfamily(options ; après QlAsm)}\\
+    A2Basic ("a2-basic")\quad A2BasicExt ("a2-basic-ext") {\rmfamily(options ; après A2Asm)}\\
     CODE\_C, CODE\_RUST, CODE\_PYTHON : CodeExporter\\
     \hspace*{2em}("code-c", "code-rust", "code-python")\\
     {\rmfamily(statut non précisé : TestedByVectors)}};
