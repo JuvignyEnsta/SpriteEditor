@@ -732,6 +732,15 @@ moitiés ensemble, aucune trace. Constat : les trois lignes de texte sous
 l'écran HIRES restent en papier blanc (réglage du mode texte), hors du
 modèle comparé.
 
+Correction du 2026-11-28 (relecture du manuel) : le décalage de page se
+calculait par `base − $8000` et débordait pour un bloc de plus de 6 Kio
+(base sous `$8000`) ; calcul modulo 256 sur les poids forts. Contrôle
+dans Oricutron : sprite 120×96 à deux frames, bloc de 10 204 octets en
+`$7000`, chargé puis animé ; **chargement de 9 à 10 minutes** (8,3 Ko de
+`DATA` hexadécimales, soit 10 à 15 octets par seconde pour le chargeur
+du BASIC ; en décimal, l'exécution est plus rapide mais le programme plus
+long).
+
 ### [cpc-asic] Amstrad CPC Plus / GX4000 — sprites de l'ASIC (jalon 2)
 
 | Point | Valeur retenue | Confiance |
