@@ -4,7 +4,8 @@
 % ColorContext::direct_palette. Palette par ligne de l'Apple IIGS (28 novembre
 % 2026, ADR-047) : Constraint::LinePalette, ModeProfile::line_palette. Mode
 % remplissage de l'Apple IIGS (28 novembre 2026, ADR-048) : Constraint::FillMode,
-% ModeProfile::fill_mode ; default_fill vaut 1 dans ce mode.
+% ModeProfile::fill_mode ; default_fill vaut 1 dans ce mode. Mode 640 de
+% l'Apple IIGS (28 novembre 2026, ADR-049) : Constraint::Shr640Columns.
 \begin{tikzpicture}
   % ---------------- Colonne A ----------------
   \node[umlclass, text width=5.2cm, anchor=north west] (machine) at (0,0) {%
@@ -80,7 +81,8 @@
     {\tiny hors cahier :} AppleHgrGroups\quad{\tiny// Apple //e, HGR}\\
     YjkPalette\quad{\tiny// yae.rs, SCREEN 10/11 (MSX2+)}\\
     LinePalette \{ bank: u8 \}\quad{\tiny// line\_palette.rs, IIGS}\\
-    FillMode\quad{\tiny// fill.rs, IIGS (remplissage)}};
+    FillMode\quad{\tiny// fill.rs, IIGS (remplissage)}\\
+    Shr640Columns\quad{\tiny// apple2gs.rs, IIGS (mode 640)}};
 
   \node[umlclass, text width=5.0cm, below=0.4cm of constraint.south west, anchor=north west] (limits) {%
     \textbf{HardwareLimits}\nodepart{second}%

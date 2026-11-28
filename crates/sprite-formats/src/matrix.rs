@@ -58,6 +58,7 @@ fn constraints(m: &ModeProfile) -> String {
             Constraint::YjkGroups => "groupes YJK 4×1".into(),
             Constraint::LinePalette { bank } => format!("1 palette de {bank} par ligne"),
             Constraint::FillMode => "remplissage : index 0 = point de gauche".into(),
+            Constraint::Shr640Columns => "sous-palette selon la colonne (x mod 4)".into(),
             Constraint::YjkPalette => {
                 "palette 16 ou YJK à Y pair ; chrominance commune par groupe 4×1".into()
             }

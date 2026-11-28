@@ -54,6 +54,12 @@ Chaque ligne de la liste correspond à une adaptation précise :
     256 entrées sont recalculées à partir des lignes des sprites de cette
     palette, chaque ligne prenant ensuite la palette qui la reproduit le
     mieux (section~\ref{sec:conv-iigs-scb}).
+  \item[\enquote{palette « P » : 4 sous-palettes de 4 couleurs construites colonne par colonne (mode 640)}]
+    vers l'Apple IIGS en mode 640 (\id{sw-shr640}) : chaque sous-palette
+    de 4 couleurs est recalculée à partir des points des colonnes qui la
+    lisent ($4n$, $4n+1$, $4n+2$ ou $4n+3$), chaque point prenant ensuite
+    la couleur la plus proche de la sous-palette de sa colonne
+    (section~\ref{sec:conv-iigs-640}).
   \item[\enquote{sprite « S » : taille A×B → C×D (rognage)}] la taille a été
     adaptée à la règle du mode cible : taille imposée (C64, sprites du CPC
     Plus), plus
@@ -63,7 +69,7 @@ Chaque ligne de la liste correspond à une adaptation précise :
     Atari, SAM Coupé, Thomson, Archimedes en modes 9 et 12, MSX2 en SCREEN~5
     à~7, YJK du MSX2+ et du turbo~R (SCREEN~10 à~12), Enterprise en 2, 4 et 16 couleurs et
     en mode ATTRIBUTE, DAI, Sinclair QL, Apple~//e (multiple de 7) et
-    Apple IIGS (nombre pair)), ou limite maximale. Le
+    Apple IIGS (nombre pair ; multiple de 4 en mode 640)), ou limite maximale. Le
     canevas est étendu ou rogné \textbf{depuis le coin supérieur gauche} ;
     \enquote{(rognage)} signale qu'une partie de l'image est perdue.
   \item[\enquote{N pixel(s) ont changé de couleur (couleur cible la plus proche)}]
@@ -537,7 +543,9 @@ Lecture :
     \texttt{\$840}, \texttt{\$D00}, \texttt{\$FFF}, dans cet ordre) : le
     vert est l'index~0, et le fond du programme d'exemple de \id{gs-asm},
     rempli avec l'index~0, sera donc vert (section~\ref{sec:sauv-iigs}).
-    Les points du IIGS sont affichés carrés : aucune ligne de ratio.
+    Les points du IIGS sont affichés carrés en mode 320 : aucune ligne
+    de ratio (en mode 640, la ligne \enquote{1:1 → 1:2} apparaît,
+    section~\ref{sec:conv-iigs-640}).
 \end{itemize}
 
 Vers les trois autres modes de l'Apple~//e, la palette est aussi
@@ -626,10 +634,15 @@ Lecture :
     n'emploie que la palette~0 et 4 de ses couleurs ;
   \item convertir un projet déjà en \id{sw-shr320-scb} vers son propre mode
     reconstruit aussi ses palettes : c'est un moyen de corriger des erreurs
-    \id{line.palettes}, mais les couleurs choisies à la main sont
-    recalculées (530 points modifiés sur la balle de la
-    section~\ref{sec:line-palettes}). Pour ne corriger que les lignes
-    fautives, préférez la réparation assistée.
+    \id{line.palettes}, mais les palettes choisies à la main sont
+    recalculées. Sur la balle de la section~\ref{sec:line-palettes}, la
+    conversion (sortie réelle : seule la ligne \enquote{16 palettes de
+    16 couleurs construites à partir des lignes du dessin}, sans compte de
+    points) donne les mêmes 256 entrées et ne change que l'index du point
+    fautif, dont la couleur existe aussi dans la palette de sa ligne ;
+    aucune couleur affichée ne change, et le projet valide sans erreur.
+    Sur un dessin moins régulier, les palettes peuvent changer. Pour ne
+    corriger que les lignes fautives, préférez la réparation assistée.
 \end{itemize}
 
 \paragraph{Vers l'Apple IIGS en mode remplissage, et depuis ce mode.}
@@ -692,6 +705,69 @@ réparation assistée (premier index non nul à sa droite dans la suite,
 sinon index~1 ; section~\ref{sec:fill-start}). Le projet \enquote{barre}
 non réparé se convertit ainsi vers \id{sw-shr320} sans erreur, avec la
 même palette de 6 couleurs.
+
+\paragraph{Vers l'Apple IIGS en mode 640.}
+\label{sec:conv-iigs-640}
+Vers \id{apple2gs/sw-shr640} (section~\ref{sec:iigs-640}), chaque couleur
+est arrondie à 4~bits par composante, la largeur est arrondie au
+\textbf{multiple de 4} supérieur, puis les \textbf{4 sous-palettes de
+4 couleurs sont construites colonne par colonne} : la sous-palette lue
+par les colonnes $4n$ (entrées 8 à~11) reçoit les 4 couleurs les plus
+représentatives des points de ces colonnes, et de même pour les colonnes
+$4n+1$ (12 à~15), $4n+2$ (0 à~3) et $4n+3$ (4 à~7). Chaque point prend
+enfin la couleur la plus proche de la sous-palette de sa colonne : le
+projet converti respecte d'emblée la règle \id{shr640.column}
+(section~\ref{sec:shr640-column}). L'import d'un PNG avec
+\lstinline{--rebuild-palette} fait de même ; sans cette option, il garde
+la palette standard (noir, bleu, jaune, blanc ; noir, rouge, vert, blanc)
+et chaque point prend la plus proche des 4 couleurs de sa colonne. Exemple
+réel avec la balle ombrée de 32×32 points
+(section~\ref{sec:conv-iigs-scb}), importée directement, puis depuis le
+PC :
+\begin{lstlisting}
+$ sprite-cli import-png --machine apple2gs --mode sw-shr640 --rebuild-palette balle.png balle.spr
+note : 4 sous-palettes de 4 couleurs construites colonne par colonne (mode 640)
+note : 616 pixel(s) ramenés à la couleur autorisée la plus proche
+0 erreur(s) de conformité après import
+projet créé : balle.spr
+$ sprite-cli validate balle.spr
+0 erreur(s), 0 avertissement(s)
+$ sprite-cli convert balle-pc.rsprite --machine apple2gs --mode sw-shr640 balle-gs640.rsprite
+perte : palette « Palette 1 » : 4 sous-palettes de 4 couleurs construites colonne par colonne (mode 640)
+perte : 616 pixel(s) ont changé de couleur (couleur cible la plus proche)
+perte : ratio de pixel différent (1:1 → 1:2) : l'image paraîtra déformée, aucun rééchantillonnage n'est appliqué
+projet converti : balle-gs640.rsprite
+$ sprite-cli validate balle-gs640.rsprite
+0 erreur(s), 0 avertissement(s)
+\end{lstlisting}
+Lecture :
+\begin{itemize}
+  \item comme vers les modes 320, les 616 points opaques changent tous de
+    couleur, puisque les couleurs du PNG ne tombent pas sur les niveaux
+    de 4~bits ;
+  \item les 21 couleurs arrondies de la balle sont réduites à
+    \textbf{4 par classe de colonnes}. Chaque classe voyant à peu près
+    les mêmes couleurs, les quatre sous-palettes obtenues sont presque
+    identiques : \texttt{\$637}, \texttt{\$955} ou \texttt{\$855},
+    \texttt{\$A63} ou \texttt{\$A64}, \texttt{\$D72}. La balle n'emploie
+    plus que 6 couleurs (contre 16 en \id{sw-shr320} et 21 en palette par
+    ligne) : le mode 640 double la résolution horizontale au prix des
+    couleurs. L'import et la conversion donnent la même palette ;
+  \item la balle garde ses 32×32 points, mais chaque point du mode 640
+    est deux fois plus haut que large : elle paraît deux fois plus haute
+    que large sur le IIGS (ligne de ratio). Pour garder ses proportions,
+    dessinez-la sur 64 points de large, ou réduisez sa hauteur de moitié ;
+  \item sans \lstinline{--rebuild-palette}, l'import garde la palette
+    standard : la balle n'emploie alors que le noir, le bleu, le rouge et
+    le jaune (sortie réelle : \enquote{616 pixel(s) ramenés à la couleur
+    autorisée la plus proche}, \enquote{0 erreur(s) de conformité après
+    import}).
+\end{itemize}
+La conversion \textbf{depuis} le mode 640 part des couleurs affichées,
+comme pour les autres modes. Convertir un projet déjà en
+\id{sw-shr640} vers son propre mode reconstruit ses sous-palettes : c'est
+un moyen de corriger des erreurs \id{shr640.column}, mais les couleurs
+choisies à la main sont recalculées (section~\ref{sec:shr640-column}).
 
 \paragraph{Vers le YJK du MSX2+ et du turbo~R.} La conversion se contente
 d'arrondir chaque couleur à 5~bits par composante et de traduire la

@@ -61,9 +61,11 @@ Le validateur contrôle, pour le mode du projet :
     octet de 7 points de l'écran (section~\ref{sec:a2-groupes} ; la basse,
     la double basse et la double haute résolution n'ont pas de contrainte
     locale) ; sur l'Apple IIGS en palette par ligne, une seule palette par
-    ligne (section~\ref{sec:line-palettes}) et, en mode remplissage, pas de
+    ligne (section~\ref{sec:line-palettes}), en mode remplissage, pas de
     point de remplissage (index~0) en tête d'une suite de points opaques
-    (section~\ref{sec:fill-start}).
+    (section~\ref{sec:fill-start}) et, en mode 640, une couleur de la
+    sous-palette de sa colonne pour chaque point
+    (section~\ref{sec:shr640-column}).
 \end{itemize}
 
 Les limites qui dépendent de l'\emph{affichage simultané} de plusieurs
@@ -669,6 +671,90 @@ contient plus aucun~0. Pour garder les aplats, réparez dans l'éditeur
 (bouton \ui{Réparer la frame…} de la section \ui{Diagnostics}, ou
 \menu{Image}{Réparer la frame (mode assisté)…}).
 
+\section{Quatre couleurs par colonne : le mode 640 (Apple IIGS)}
+\label{sec:shr640-column}
+
+En super haute résolution 640×200 (\id{apple2gs/sw-shr640},
+section~\ref{sec:iigs-640}), un point n'a que 2~bits, qui désignent une
+entrée de la \textbf{sous-palette de sa colonne} : colonnes $4n$ →
+entrées 8 à~11, $4n+1$ → 12 à~15, $4n+2$ → 0 à~3, $4n+3$ → 4 à~7
+(documentation d'Apple, figure~\ref{fig:iigs-640}) \cite{iigs-hwref}.
+L'éditeur vérifie, pour chaque point opaque de chaque frame, que sa
+\textbf{couleur} (le code de son entrée, pas son index) figure parmi les
+4 couleurs de la sous-palette de sa colonne. Sinon : erreur
+\id{shr640.column}, dont la zone couvre toute la ligne et dont le message
+donne le nombre de points fautifs de la ligne. Avec la palette standard,
+le noir et le blanc sont permis partout, le bleu et le jaune dans les
+colonnes paires, le rouge et le vert dans les colonnes impaires ; une
+frame neuve, noire, est conforme.
+
+Exemple réel : un projet \enquote{rayures} de 16×4 points, créé par
+\lstinline{sprite-cli new} avec la palette standard, puis peint ainsi :
+ligne~0, bleu (index~1) sur les colonnes paires et rouge (index~5) sur
+les impaires, ce qui est permis ; ligne~1 entièrement jaune (index~2) ;
+ligne~2 noire ; ligne~3 blanche, sauf un point vert (index~6) en
+colonne~0 :
+\begin{lstlisting}
+$ sprite-cli validate rayures-faute.spr
+[erreur] ligne 1 : 8 point(s) dont la couleur manque à la sous-palette de leur colonne (mode 640 : colonnes 4n → entrées 8–11, 4n+1 → 12–15, 4n+2 → 0–3, 4n+3 → 4–7) — employer une couleur de la sous-palette de la colonne, ou l'y ajouter (réparation assistée : couleur la plus proche de la sous-palette) [shr640.column] sprite « sprite1 », animation « défaut », frame 1, zone (0, 1)–(15, 1)
+[erreur] ligne 3 : 1 point(s) dont la couleur manque à la sous-palette de leur colonne (mode 640 : colonnes 4n → entrées 8–11, 4n+1 → 12–15, 4n+2 → 0–3, 4n+3 → 4–7) — employer une couleur de la sous-palette de la colonne, ou l'y ajouter (réparation assistée : couleur la plus proche de la sous-palette) [shr640.column] sprite « sprite1 », animation « défaut », frame 1, zone (0, 3)–(15, 3)
+2 erreur(s), 0 avertissement(s)
+\end{lstlisting}
+Sur la ligne~1, les 8 points jaunes des colonnes impaires sont fautifs
+(le jaune n'existe que dans les sous-palettes paires) ; les 8 des
+colonnes paires sont conformes, bien que leur index~2 appartienne à la
+sous-palette des colonnes $4n+2$ : en colonne~0, la couleur jaune est
+aussi l'entrée~10. Sur la ligne~3, seul le point vert de la colonne~0
+est fautif. Tant que l'erreur demeure, les exports \id{gs-shr} et
+\id{gs-asm} sont refusés (\enquote{export refusé : 2 erreur(s) de
+conformité, la première : ligne 1 : 8 point(s) dont la couleur manque à
+la sous-palette de leur colonne \ldots{} (sprite « sprite1 », \ldots)}).
+
+\paragraph{Mode strict et mode assisté.} En \textbf{mode strict}, un trait
+qui pose une couleur absente de la sous-palette d'une colonne est
+refusé ; en \textbf{mode assisté}, il est gardé, la ligne est encadrée en
+rouge et le diagnostic apparaît (section~\ref{sec:strict-assiste}). Pour
+dessiner sans erreur, survolez les pastilles du panneau \ui{Palette} :
+l'infobulle indique les colonnes qui lisent chaque entrée
+(\enquote{index 9 (colonnes 4n+0) --- \$00F}). Pour une teinte unie autre
+que le noir et le blanc, alternez une couleur des colonnes paires et une
+couleur des colonnes impaires (tramage), ou modifiez les entrées pour
+qu'une même couleur figure dans les quatre sous-palettes.
+
+\paragraph{Réparation.} La réparation assistée
+(section~\ref{sec:reparation}) remplace la couleur de chaque point fautif
+par la \textbf{plus proche des 4 couleurs de la sous-palette de sa
+colonne} (distance euclidienne en RGB ; une entrée de même couleur
+l'emporte). Sur les rayures, elle annonce \enquote{9 point(s) ramenés à
+la couleur la plus proche de la sous-palette de leur colonne (mode
+640)} : les 8 points jaunes des colonnes impaires deviennent blancs
+(entrées 15 et~7), le blanc étant un peu plus proche du jaune que le vert
+ou le rouge, et le point vert de la colonne~0 devient noir (entrée~8).
+Les couleurs de la palette ne sont pas modifiées ; si le résultat ne
+convient pas, changez une entrée de la sous-palette concernée avant de
+réparer.
+
+\paragraph{En ligne de commande.} La conversion vers le même mode rend
+aussi le projet conforme, mais autrement : elle \textbf{reconstruit les
+quatre sous-palettes} à partir des couleurs de chaque classe de colonnes
+(section~\ref{sec:conv-iigs-640}). Sortie réelle sur les rayures :
+\begin{lstlisting}
+$ sprite-cli convert --machine apple2gs --mode sw-shr640 rayures-faute.spr rayures-r.spr
+perte : palette « Palette 1 » : 4 sous-palettes de 4 couleurs construites colonne par colonne (mode 640)
+perte : 5 pixel(s) ont changé de couleur (couleur cible la plus proche)
+projet converti : rayures-r.spr
+$ sprite-cli validate rayures-r.spr
+0 erreur(s), 0 avertissement(s)
+\end{lstlisting}
+Le jaune des colonnes impaires est gardé, ajouté à leurs sous-palettes
+(entrées 6 et~14), mais les colonnes $4n$, qui employaient cinq couleurs
+(noir, bleu, jaune, vert, blanc), n'en gardent que quatre : le jaune et le
+vert y sont fondus en \texttt{\$CF0} (entrée~10). D'où les 5 points
+changés : les 4 points jaunes des colonnes $4n$ de la ligne~1 et le point
+vert de la colonne~0. Les autres points peuvent changer d'index sans
+changer de couleur ; ils ne sont pas comptés. Pour ne corriger que les points
+fautifs, préférez la réparation assistée.
+
 \section{Hold-And-Modify et Extra Half-Brite (Amiga OCS/ECS et AGA)}
 \label{sec:ham-ehb}
 
@@ -976,6 +1062,8 @@ références des placements (sprite logiciel, sans limite de nombre).
     remplissage (\id{sw-shr320-fill}), l'index~0 n'est pas une couleur
     mais un point de remplissage, qui répète la couleur de son voisin de
     gauche ; il ne peut pas commencer une suite (section~\ref{sec:fill-start}).
+    En mode 640 (\id{sw-shr640}), 16 entrées, 4 couleurs par colonne,
+    largeur multiple de 4 (section~\ref{sec:shr640-column}).
   \item[PC MCGA/VGA (mode 13h)] sprite logiciel, sans contrainte locale de
     couleur ; 256 couleurs parmi 262\,144 (DAC de 6~bits par composante) ;
     taille libre jusqu'à 320×200 ; transparence par masque binaire
@@ -1065,6 +1153,7 @@ la fenêtre des scènes (\kbd{Ctrl+E}).
   \id{a2.hgr.groups} & erreur & Apple~//e en haute résolution : un octet de 7 points de l'écran reçoit à la fois du violet ou du vert et du bleu ou de l'orange (le bit~7 de l'octet ne choisit qu'un groupe) ; message \enquote{ligne $y$, octet $n$ de la ligne (points $a$ à $b$) : violet ou vert et bleu ou orange dans le même octet ; \ldots} ; section~\ref{sec:a2-groupes}. \\
   \id{line.palettes} & erreur & Apple IIGS en palette par ligne (\id{sw-shr320-scb}) : les points opaques d'une ligne emploient plusieurs palettes (index $\lfloor i/16 \rfloor$ différents), alors qu'un seul SCB par ligne n'en désigne qu'une ; message \enquote{ligne $y$ : $N$ palettes ($p$, $q$) ; un seul SCB par ligne, donc une seule palette} ; section~\ref{sec:line-palettes}. \\
   \id{fill.start} & erreur & Apple IIGS en mode remplissage (\id{sw-shr320-fill}) : un point de remplissage (index~0) commence une suite de points opaques (bord gauche du sprite ou après un point transparent) ; sa couleur serait celle du décor ; message \enquote{ligne $y$ : $N$ point(s) de remplissage (index 0) au début d'une suite ; \ldots} ; section~\ref{sec:fill-start}. \\
+  \id{shr640.column} & erreur & Apple IIGS en mode 640 (\id{sw-shr640}) : la couleur d'un point (code de son entrée) manque à la sous-palette de sa colonne (colonnes $4n$ → entrées 8--11, $4n+1$ → 12--15, $4n+2$ → 0--3, $4n+3$ → 4--7) ; message \enquote{ligne $y$ : $N$ point(s) dont la couleur manque à la sous-palette de leur colonne (mode 640 : \ldots)} ; section~\ref{sec:shr640-column}. \\
   \id{scene.*} & --- & diagnostics des scènes (tableau~\ref{tab:diag-scenes}). \\
   \bottomrule
 \end{longtable}
@@ -1183,7 +1272,10 @@ Réparations disponibles :
     couleur la plus proche (section~\ref{sec:line-palettes}) ;
   \item point de remplissage en tête de suite (Apple IIGS en mode
     remplissage) → premier index non nul à sa droite dans la suite, sinon
-    index~1 (section~\ref{sec:fill-start}).
+    index~1 (section~\ref{sec:fill-start}) ;
+  \item couleur hors de la sous-palette de sa colonne (Apple IIGS en
+    mode 640) → couleur la plus proche de cette sous-palette
+    (section~\ref{sec:shr640-column}).
 \end{itemize}
 Les erreurs de palette (\id{palette.fixed}, \id{palette.roles},
 \id{palette.fixbias}, \id{palette.half-brite}, \id{palette.ham-base}\ldots) ne sont pas réparées par cette fenêtre, qui ne
@@ -1202,7 +1294,9 @@ du DAI et des cellules ATTRIBUTE de l'Enterprise, \enquote{masque uniformisé : 
 M effacé(s)} ou, en HAM6, \enquote{N ligne(s) approximée(s) en HAM6
 (P pixel(s) recolorés vers la couleur accessible la plus proche)}
 (\enquote{en HAM8} dans ce mode) ou, sur l'Apple~//e, \enquote{N octet(s)
-ramenés à un seul groupe de couleurs (P point(s) recolorés)}.
+ramenés à un seul groupe de couleurs (P point(s) recolorés)} ou, en mode
+640 du IIGS, \enquote{N point(s) ramenés à la couleur la plus proche de la
+sous-palette de leur colonne (mode 640)}.
 
 La réparation ne porte que sur la frame courante ; répétez-la sur chaque frame
 signalée. Pour réparer toutes les frames d'un coup, vous pouvez convertir le

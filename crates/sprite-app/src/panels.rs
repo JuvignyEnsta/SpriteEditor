@@ -630,6 +630,16 @@ impl EditorApp {
                         } else {
                             bank
                         };
+                        // Mode 640 : colonnes qui emploient cette entrée.
+                        let bank = if mode
+                            .constraints
+                            .contains(&sprite_hardware::model::Constraint::Shr640Columns)
+                        {
+                            let k = [2, 3, 0, 1][(i / 4) % 4];
+                            format!(" (colonnes 4n+{k})")
+                        } else {
+                            bank
+                        };
                         let tip = format!(
                             "index {i}{bank} — {}{}",
                             physical.describe(code),

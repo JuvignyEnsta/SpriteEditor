@@ -635,7 +635,7 @@ cahier d'inception).
 | SCB | `$E1:9D00 + ligne` : bit 7 = 640, bit 6 = interruption, bit 5 = remplissage, bits 3–0 = palette ; le profil les met tous à 0 | haute (vérifiée) |
 | Palettes | `$E1:9E00`, 16 × 16 mots `$0RGB` petit-boutistes (octet bas `G << 4 \| B`, haut `R`) ; MAME affiche chaque composante × 17 | haute (vérifiée) |
 | NEWVIDEO | `$C029` = `$C1` (SHR, mémoire linéaire), écrit **avant** l'image et les palettes : MAME (`auxram0000_w`) range `$E1:2000–$9FFF` autrement selon l'état de NEWVIDEO au moment de l'écriture ; une palette écrite avant n'est pas lue correctement | haute (constaté dans MAME, ordre conforme à l'usage) |
-| Mode 640 | MAME : point 0 de l'octet → couleurs 0–3, point 1 → 4–7, point 2 → 8–11, point 3 → 12–15 ; la documentation d'Apple attribue 8–11 au point 0 | **désaccord** non tranché ; mode non exposé |
+| Mode 640 | MAME : point 0 de l'octet → couleurs 0–3, point 1 → 4–7, point 2 → 8–11, point 3 → 12–15 ; la documentation d'Apple attribue 8–11 au point 0 | **désaccord** tranché le 2026-11-28 en faveur d'Apple, voir [iigs-640] |
 | Lancement | binaire brut en `$00:2000` ; mode natif, `PHK`/`PLB` (banque de données = 0), `D = 0` ; MAME : `PB = 0`, `PC = $2000` par Lua | haute (vérifiée) |
 
 Sources : *Apple IIGS Hardware Reference* (Apple, 1987) ; code de MAME 0.264
@@ -646,7 +646,7 @@ palette libre, une palette pour l'écran, transparence par masque, largeur
 paire, position à l'octet près) ; exporteurs `gs-shr` (masque puis données
 par octet, `.pal` de 16 mots) et `gs-asm` (routine 65816 `gs_draw_masked`,
 cc65 `ca65`/`ld65`) (ADR-042). Palettes par ligne : section [iigs-scb].
-Remplissage : section [iigs-fill]. Reste prévu : mode 640.
+Remplissage : section [iigs-fill]. Mode 640 : section [iigs-640].
 
 Vérification : `sprite-verify apple2gs` (MAME 0.264, pilotes `apple2gs`
 — ROM 03 — et `apple2gsr1` — ROM 01 —, romset `apple2gs.zip` et
@@ -728,6 +728,47 @@ compte de `fillmode_init`). Tests : `fill::tests::fill_propagates_left_colour`,
 `native::apple2gs::tests::scb_reference_vectors` (remplissage),
 `convert::tests::rgba_to_iigs_fill_never_uses_index_0`,
 `export::tests::gs_fill_export_and_example_assembles`.
+
+### [iigs-640] Apple IIGS — mode 640 (2026-11-28)
+
+| Point | Valeur retenue | Confiance |
+|---|---|---|
+| Image | SCB bit 7 : 640×200, 4 points par octet, bits 7–6 = point de gauche ; 160 octets par ligne | très haute (vérifiée dans MAME : octets et positions) |
+| Sous-palettes | la valeur 2 bits d'un point choisit une entrée de la sous-palette de sa position dans l'octet : point 0 → entrées **8–11**, point 1 → **12–15**, point 2 → **0–3**, point 3 → **4–7** | haute : *Apple IIGS Hardware Reference*, table 4-21 (citée par Clemens) ; code de **Clemens** (`render.c`, `_render_super_hires_640` : « +8, +12, +0, +4 », lu le 2026-11-28) et de **KEGS/GSplus** (`video.c`, même répartition, extrait non relu mot à mot) ; non exécuté dans un émulateur qui la suit |
+| MAME 0.264 (et version actuelle) | `screen_update_GS` : point k → entrées `4k` à `4k + 3` (0–3, 4–7, 8–11, 12–15) | **désaccord** avec Apple, Clemens et KEGS ; mesuré (ci-dessous) |
+| Palette standard de QuickDraw II (640) | noir, bleu, jaune, blanc (entrées 0–3 et 8–11), noir, rouge, vert, blanc (4–7 et 12–15) : les sous-palettes des points pairs sont égales, comme celles des impairs, si bien que les deux répartitions affichent la même image | haute (documentation QuickDraw II) |
+
+Sources : *Apple IIGS Hardware Reference* (Apple, 1987), table 4-21 (non
+consultée directement : citée par Clemens) ; code de Clemens
+(`samkusin/clemens_iigs`, `render.c`), de KEGS dans GSplus
+(`digarok/gsplus`, `upstream/kegs/src/video.c`) et de MAME 0.264
+(`apple2video.cpp`), lus le 2026-11-28.
+
+Décision : mode `apple2gs/sw-shr640` (16 entrées, palette 0, 640×200,
+rapport 1:2, largeur et position multiples de 4 points), contrainte
+`Constraint::Shr640Columns` selon la répartition **d'Apple** : la couleur
+d'un point (code de son entrée) doit figurer dans la sous-palette de sa
+colonne (`x mod 4`) ; l'export écrit sa position dans cette sous-palette
+(`shr640_value`). Avec la palette standard, noir et blanc sont utilisables
+partout, bleu et jaune en colonnes paires, rouge et vert en impaires.
+Réparation : couleur la plus proche de la sous-palette ; conversion et
+import : sous-palettes construites colonne par colonne (`shr640_palette`).
+Export : format `.gsc`, octet de ligne `$80`, routine `gs_draw_scb`
+(ADR-049). Statut des exports pour ce mode : **validé par tests
+(vecteurs)** (`status_for`), puisque l'émulateur exécuté (MAME) ne suit
+pas la répartition retenue.
+
+Vérification (2026-11-28) : `sprite-verify apple2gs` (MAME 0.264, ROM 03
+et ROM 01), deux cas : (1) palette standard : **0 point différent** sur
+les 640 colonnes × 200 lignes, avec l'une comme avec l'autre répartition :
+les octets et les positions écrits sont exacts ; (2) 16 couleurs
+distinctes : 0 point différent avec la répartition de MAME, **28 800
+points différents** (toutes les colonnes des 45 lignes du sprite) avec
+celle d'Apple, retenue par l'éditeur : mesure du désaccord. Tests :
+`validate::tests::shr640_columns_positive_and_negative`,
+`native::apple2gs::tests::scb_reference_vectors` (mode 640),
+`export::tests::gs_640_export_and_example_assembles`,
+`convert::tests::rgba_to_iigs_640_respects_column_subpalettes`.
 
 ### [apple2-hgr] Apple //e — haute résolution (ajout de l'utilisateur, 2026-11-26)
 
@@ -1154,6 +1195,7 @@ rapport : `target/verify/<cible>/`. Résultats du **2026-11-22** :
 | `gs-shr` + routine 65816 (`gs-asm`), super haute résolution 320×200 (2026-11-26) | MAME 0.264 (`apple2gs` ROM 03, `apple2gsr1` ROM 01) | binaire brut injecté par Lua en `$00:2000` (PB = 0) ; NEWVIDEO avant l'image, SCB à 0, palette 0 de test, sprite en trois positions ; capture 704×231 | **0 point différent** avec les deux ROM |
 | `gs-shr` + `gs-asm`, palette par ligne `sw-shr320-scb` (2026-11-28) | MAME 0.264 (`apple2gs` ROM 03, `apple2gsr1` ROM 01) | sprite dont chaque ligne a sa palette, ligne vide, 16 palettes ; modèle avec les 200 SCB | **0 point différent** avec les deux ROM |
 | `gs-shr` + `gs-asm`, remplissage `sw-shr320-fill` (2026-11-28) | MAME 0.264 (`apple2gs` ROM 03, `apple2gsr1` ROM 01) | points 0 nombreux, fond à 0 en tête de ligne ; règle `fillmode_init` de MAME | **0 point différent** avec les deux ROM |
+| `gs-shr` + `gs-asm`, mode 640 `sw-shr640` (2026-11-28) | MAME 0.264 (`apple2gs` ROM 03, `apple2gsr1` ROM 01) | palette standard : octets et positions ; palette distincte : répartition des sous-palettes | palette standard : **0 point différent** ; palette distincte : 0 avec la répartition de MAME, 28 800 avec celle d'Apple (désaccord MAME / Apple, Clemens, KEGS) |
 | `a2-hgr` + routine 6502 (`a2-asm`), haute résolution (2026-11-26) | MAME 0.264 (`apple2e`, slots 4 et 6 vides) | binaire injecté par Lua en `$6000` ; fond à bit 7 levé, sprite des 6 couleurs en trois positions ; capture 560×192 comparée au modèle rendu par l'algorithme de MAME | **0 colonne différente** |
 | `a2-lores` + routine 6502 (`a2-asm`), basse et double basse résolution (2026-11-26) | MAME 0.264 (`apple2e`, slots 4 et 6 vides) | binaire injecté par Lua en `$6000` ; pages texte principale et auxiliaire remplies, sprite des 16 couleurs en trois positions ; capture 560×192 comparée aux blocs attendus | **0 point différent** (LGR et DLGR) |
 | `a2-dhgr` + routine 6502 (`a2-asm`), double haute résolution (2026-11-26) | MAME 0.264 (`apple2e`, slots 4 et 6 vides) | binaire injecté par Lua en `$6000` ; pages haute résolution des deux mémoires remplies, sprite des 16 couleurs en trois positions ; capture 560×192 comparée au modèle rendu par l'algorithme de MAME | **0 colonne différente** |

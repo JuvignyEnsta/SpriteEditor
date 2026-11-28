@@ -439,6 +439,11 @@ pub enum Constraint {
         /// Entrées par palette (16 sur le IIGS).
         bank: u8,
     },
+    /// Mode 640 de l'Apple IIGS (voir `profiles::apple2gs`) : la couleur du
+    /// point de la colonne `x` doit figurer dans la sous-palette de sa
+    /// position dans l'octet (`x mod 4` → entrées 8–11, 12–15, 0–3, 4–7) ;
+    /// l'export écrit la position de cette couleur dans la sous-palette.
+    Shr640Columns,
     /// Mode remplissage de l'Apple IIGS (voir [`crate::fill`]) : un point
     /// d'index 0 affiche la couleur du point de gauche ; le premier point
     /// opaque d'une suite ne peut pas valoir 0 (son voisin est le décor).
@@ -563,7 +568,8 @@ impl ModeProfile {
             | Constraint::HoldAndModify(_)
             | Constraint::AppleHgrGroups
             | Constraint::LinePalette { .. }
-            | Constraint::FillMode => None,
+            | Constraint::FillMode
+            | Constraint::Shr640Columns => None,
         })
     }
 
@@ -622,6 +628,7 @@ impl ModeProfile {
                     | Constraint::AppleHgrGroups
                     | Constraint::YjkPalette
                     | Constraint::FillMode
+                    | Constraint::Shr640Columns
             )
         })
     }

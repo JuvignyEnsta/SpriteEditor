@@ -32,6 +32,11 @@
 % Constraint::FillMode, BlockProblem::FillStart, branche FillMode de
 % repair_frame, ModeProfile::fill_mode, module fill, SHR320_FILL dans
 % apple2gs::MODES, encode_frame_fill (colonne 4, en bas).
+% Mode 640 de l'Apple IIGS (28 novembre 2026, ADR-049) :
+% Constraint::Shr640Columns, BlockProblem::Shr640Column, shr640_nearest,
+% shr640_wrong_points, SHR640 dans apple2gs::MODES, shr640_base/value/palette,
+% encode_frame_640/decode_frame_640, status_for de GsShr/GsAsm ;
+% planned::APPLE2GS supprimée (colonne 4, en bas).
 % Les noms sont ceux du code ; « privé » signale une fonction non publique.
 \begin{tikzpicture}
   % --- Ligne 1 : modèle, validation, module yjk ----------------------------------
@@ -43,13 +48,14 @@
     \textbf{YjkGroups}\quad{\tiny// jalon 5, MSX2+}\\
     \textbf{UniformBlockMask \{ block \}}\quad{\tiny// jalon 5, DAI}\\
     \textbf{HoldAndModify(HamMode)}\quad{\tiny// jalon 5, Amiga HAM6, HAM8}\\
-    \textbf{AppleHgrGroups}\quad{\tiny// hors cahier, Apple //e}\\
+    \textbf{AppleHgrGroups}\quad{\tiny// Apple //e} ; \textbf{Shr640Columns}\\
     \textbf{YjkPalette}\quad{\tiny// SCREEN 10/11} ; \textbf{LinePalette \{ bank \}}\quad{\tiny// IIGS}\\
     ColorsPerSpriteLine \{ max \} ; \textbf{FillMode}\\[2pt]
     {\tiny attribute\_block() : BrightHalves, UniformBlockMask → block,}\\
     {\tiny \hspace*{1em}YjkGroups, YjkPalette → 4×1 ; screen\_constraint() : la 1\textsuperscript{re}}\\
-    {\tiny \hspace*{1em}hors ColorsPerSpriteLine, HoldAndModify, AppleHgrGroups,}\\
-    {\tiny \hspace*{1em}YjkPalette (DAI 16 c. : ColorsPerBlock) ; ham() → HamMode ;}\\
+    {\tiny \hspace*{1em}hors ColorsPerSpriteLine, HoldAndModify,}\\
+    {\tiny \hspace*{1em}AppleHgrGroups, YjkPalette, FillMode,}\\
+    {\tiny \hspace*{1em}Shr640Columns ; ham() → HamMode ;}\\
     {\tiny \hspace*{1em}base\_palette() → (PhysicalPalette, usize) : HAM, SCREEN 10/11}};
   \node[umlenum, text width=5.3cm, anchor=north west] (prob) at (6.6,0) {%
     {\tiny«enum», Copy, Eq}\\\textbf{validate::BlockProblem}\nodepart{second}%
@@ -63,7 +69,8 @@
     \textbf{YaePartialMask}\quad{\tiny// yae.group.mask}\\
     \textbf{YaeColors}\quad{\tiny// yae.group.colors}\\
     \textbf{LinePalettes \{ count \}}\quad{\tiny// line.palettes}\\
-    \textbf{FillStart \{ pixels \}}\quad{\tiny// fill.start}\\[2pt]
+    \textbf{FillStart \{ pixels \}}\quad{\tiny// fill.start}\\
+    \textbf{Shr640Column \{ pixels \}}\quad{\tiny// shr640.column}\\[2pt]
     {\tiny porté par BlockIssue \{ code, rect,}\\
     {\tiny \hspace*{1em}problem, usage \}}};
   \umlclass[text width=5.2cm, anchor=north west, at={(12.5,0)}]{grp}{yjk::Group}{%
@@ -99,8 +106,8 @@
     {\tiny choose\_kept (BrightHalves : moitié majoritaire),}\\
     {\tiny repair\_uniform\_mask (bloc opaque si ≥ moitié, sinon effacé),}\\
     {\tiny repair\_ham (ham::approximate\_frame\_row, ligne entière),}\\
-    {\tiny repair\_hgr (groupe majoritaire par octet),}\\
-    {\tiny repair\_yae, repair\_line\_palette ; FillMode : fill::replacement}};
+    {\tiny repair\_hgr (par octet), repair\_yae, repair\_line\_palette ;}\\
+    {\tiny publics : fill::replacement, shr640\_nearest}};
   \node[draw, fill=white, font=\scriptsize\ttfamily, align=left, anchor=north west,
         text width=5.2cm] (nfns) at (12.5,-8.5) {%
     {\tiny sprite\_formats}\\
@@ -343,18 +350,20 @@
   \node[draw, fill=enumhead, rounded corners=1pt, font=\scriptsize\ttfamily, align=left,
         anchor=north west, text width=5.6cm] (gsprof) at ([yshift=-5mm]a2fmt.south west) {%
     {\tiny sprite\_hardware::profiles::apple2gs}\\
-    MODES = [sw-shr320, -scb, -fill]\\
+    MODES = [sw-shr320, -scb, -fill, sw-shr640]\\
     \hspace*{1em}{\tiny Rgb \{4, 4, 4\}, Free, 16 ; Mask ; Aligned 2}\\
     \hspace*{1em}{\tiny -scb : 256 entrées, [LinePalette \{ bank: 16 \}]}\\
     \hspace*{1em}{\tiny -fill : 16 entrées, [FillMode] (ADR-048)}\\
-    pixels\_per\_byte(\&str) -> Option<u32>\\
-    planned::APPLE2GS\quad{\tiny// 640×200}\\
+    \hspace*{1em}{\tiny sw-shr640 : 640×200, Aligned 4, [Shr640Columns] (ADR-049)}\\
+    pixels\_per\_byte(\&str) -> Option<u32>\quad{\tiny// 2 ou 4}\\
+    {\tiny shr640\_base(x) -> u32 (8, 12, 0, 4), shr640\_value,}\\
+    {\tiny shr640\_palette ; validate::shr640\_wrong\_points}\\
     {\tiny ModeProfile::line\_palette() -> Option<u8>, fill\_mode() -> bool}\\
     {\tiny line\_palette : bank\_of, banks, nearest\_in\_bank,}\\
     {\tiny best\_bank, build\_banks -> Vec<HwColor> (ADR-047)}\\
     {\tiny fill : FILL, display\_colors, resolved\_colors,}\\
     {\tiny start\_points, replacement, quantize\_explicit (ADR-048)}\\[2pt]
-    {\tiny catalog::IMPLEMENTED : "apple2gs" → apple2gs::MODES}};
+    {\tiny catalog::IMPLEMENTED : "apple2gs" → apple2gs::MODES, planned: \&[]}};
   \node[draw, fill=white, font=\scriptsize\ttfamily, align=left, anchor=north west,
         text width=5.6cm] (gsfmt) at ([yshift=-7mm]gsprof.south west) {%
     {\tiny sprite\_formats}\\
@@ -364,8 +373,10 @@
     \hspace*{1em}encode\_palette(\&[HwColor]) -> Vec<u8>\\
     {\tiny palette par ligne : encode\_frame\_scb, decode\_frame\_scb,}\\
     {\tiny encode\_palettes (512 octets) ; remplissage :}\\
-    {\tiny encode\_frame\_fill (octet de ligne \$20)}\\
+    {\tiny encode\_frame\_fill (octet de ligne \$20) ; mode 640 :}\\
+    {\tiny encode\_frame\_640(\&Frame, t, codes), decode\_frame\_640}\\
     export::GsShr ("gs-shr"), GsAsm ("gs-asm")\\
+    {\tiny status\_for : sw-shr640 → TestedByVectors}\\
     {\tiny asm (65816, ca65) : GS\_DRAW\_MASKED, GS\_DRAW\_SCB,}\\
     {\tiny GS\_LD65\_CFG, GsExample<'a> \{ …, scb: bool \},}\\
     {\tiny gs\_example, GS\_BIN\_FRAME\_MAX}};

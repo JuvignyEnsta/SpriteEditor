@@ -104,7 +104,29 @@ pub fn import_image(
             cell.width, cell.height, img.size.width, img.size.height
         )));
     }
+    let shr640 = mode
+        .constraints
+        .contains(&sprite_hardware::model::Constraint::Shr640Columns);
     let palette = match (mode.color, opts.palette) {
+        // Mode 640 (IIGS) : une sous-palette de 4 couleurs par classe de
+        // colonnes (x mod 4).
+        (_, PaletteStrategy::Rebuild) if shr640 => {
+            let mut cols: [Vec<Rgba8>; 4] = Default::default();
+            for y in 0..img.size.height {
+                for x in 0..img.size.width {
+                    if let Some(c) = img.get(x, y).filter(|c| c.a >= opts.alpha_threshold) {
+                        cols[(x % 4) as usize].push(c);
+                    }
+                }
+            }
+            notes.push(
+                "4 sous-palettes de 4 couleurs construites colonne par colonne (mode 640)".into(),
+            );
+            Palette::new(
+                current.name.clone(),
+                sprite_hardware::profiles::apple2gs::shr640_palette(&cols),
+            )
+        }
         // Palettes par ligne (IIGS) : 16 palettes tirées des lignes de
         // l'image (sprite_hardware::line_palette::build_banks).
         (
@@ -326,7 +348,10 @@ pub fn import_image(
                     .unwrap_or(Rgba8::TRANSPARENT);
                 // Couleur directe : grille du mode (ou couleur de palette
                 // égale en SCREEN 10/11) ; indexé : entrée la plus proche.
-                let v = if mode.fill_mode() {
+                let v = if shr640 {
+                    // Sous-palette de la colonne (x mod 4).
+                    sprite_hardware::repair::shr640_nearest(&ctx, src, p.x as u32)
+                } else if mode.fill_mode() {
                     // L'index 0 signifierait « répéter le point de gauche ».
                     sprite_hardware::fill::quantize_explicit(&ctx, src)
                 } else {

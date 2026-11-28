@@ -31,7 +31,10 @@ et les arbitrages sont tracés dans \fichier{docs/hardware/verification.md}
 \id{zx-scr}, ont été vérifiés dans un émulateur
 (tableau~\ref{tab:verif}, section~\ref{sec:verif-emulateur}) ; le TI-99/4A,
 qui partage l'export du MSX1, n'a pas été émulé lui-même, et le TO7
-d'origine (8 couleurs) n'a pas été exécuté ; le MSX turbo~R, qui partage
+d'origine (8 couleurs) n'a pas été exécuté ; le mode 640 de l'Apple IIGS
+a été exécuté dans MAME, mais MAME ne suit pas la répartition des
+sous-palettes retenue (section~\ref{sec:iigs-640}) : ses exports sont
+validés par tests seulement ; le MSX turbo~R, qui partage
 les exports du MSX2+, a été émulé avec des ROM système fournies par
 l'utilisateur ; l'Enterprise a été émulé dans sa version 128 seulement ; les programmes
 d'exemple de l'Enterprise, du DAI, de l'Apple~//e et de l'Apple IIGS ont
@@ -1784,16 +1787,19 @@ et~\ref{fig:a2-dhgr}).
 \label{sec:apple2gs}
 
 Sprites \textbf{logiciels} masqués dans la \textbf{super haute résolution}
-320×200 de l'Apple IIGS, en \texttt{\$E1:2000} \cite{iigs-hwref,apple2-mame}.
+320×200 et 640×200 de l'Apple IIGS, en \texttt{\$E1:2000} \cite{iigs-hwref,apple2-mame}.
 Machine \textbf{absente du cahier d'inception}, ajoutée le 26 novembre 2026
-à la demande de l'utilisateur. L'écran est fait d'octets de 2 points, d'un
+à la demande de l'utilisateur. L'écran est fait d'octets de 2 points (4 en
+mode 640), d'un
 octet de contrôle (SCB) par ligne et de 16 palettes
-(section~\ref{sec:iigs-shr}, figure~\ref{fig:iigs-shr}). Trois modes sont
+(section~\ref{sec:iigs-shr}, figure~\ref{fig:iigs-shr}). Quatre modes sont
 éditables : \id{sw-shr320}, une seule palette pour tout l'écran,
 \id{sw-shr320-scb} (28 novembre 2026), \textbf{une palette par ligne}
-(section~\ref{sec:iigs-scb}), et \id{sw-shr320-fill} (28 novembre 2026),
+(section~\ref{sec:iigs-scb}), \id{sw-shr320-fill} (28 novembre 2026),
 le \textbf{mode remplissage}, où l'index~0 répète le point de gauche
-(section~\ref{sec:iigs-fill}).
+(section~\ref{sec:iigs-fill}), et \id{sw-shr640} (28 novembre 2026), le
+\textbf{mode 640}, où chaque colonne n'a que 4 couleurs
+(section~\ref{sec:iigs-640}). Aucun mode du IIGS n'est plus prévu.
 \begin{center}
 \small
 \begin{tabular}{@{}llllll@{}}
@@ -1803,6 +1809,7 @@ le \textbf{mode remplissage}, où l'index~0 répète le point de gauche
   \id{sw-shr320} & 320×200 & 1:1 (approché) & 16 libres parmi 4096 & 2 & 16×16 \\
   \id{sw-shr320-scb} & 320×200 & 1:1 (approché) & 256 (16 par ligne) parmi 4096 & 2 & 16×16 \\
   \id{sw-shr320-fill} & 320×200 & 1:1 (approché) & 15 parmi 4096 + remplissage & 2 & 16×16 \\
+  \id{sw-shr640} & 640×200 & 1:2 (approché) & 16 parmi 4096, 4 par colonne & 4 & 16×16 \\
   \bottomrule
 \end{tabular}
 \end{center}
@@ -1811,17 +1818,21 @@ le \textbf{mode remplissage}, où l'index~0 répète le point de gauche
     \texttt{\$0RGB} (4~bits par composante, 4096 couleurs ; l'infobulle
     donne le code, \texttt{\$F70} pour l'orange). Palette initiale : la
     palette standard du mode 320 de QuickDraw~II
-    (tableau~\ref{tab:apple2gs-palette}).
+    (tableau~\ref{tab:apple2gs-palette}) ; en mode 640, celle du mode 640
+    (section~\ref{sec:iigs-640}).
   \item \textbf{Une seule palette pour tout l'écran} (\id{sw-shr320}) : l'export suppose
     les 200 SCB à~0 (palette~0, mode 320, sans remplissage) ; l'éditeur
     accepte plusieurs palettes logiques, mais l'export n'écrit que celle du
     premier sprite.
-  \item \textbf{Aucune contrainte locale} de couleur : chaque point est un
+  \item \textbf{Aucune contrainte locale} de couleur dans les modes 320 : chaque point est un
     index de 4~bits ; masque au point près ; aucune couleur n'est
-    transparente (l'index~0 est une couleur comme les autres).
+    transparente (l'index~0 est une couleur comme les autres). Le mode 640
+    a la sienne : 4 couleurs par colonne (règle \id{shr640.column}).
   \item \textbf{Taille} : largeur \textbf{paire} (un octet), au plus
     320×200 ; 16×16 par défaut ; grille de 2×8. Position horizontale à
-    l'\textbf{octet} près (2 points), verticale à la ligne près.
+    l'\textbf{octet} près (2 points), verticale à la ligne près. En
+    mode 640 : largeur multiple de 4, au plus 640×200, grille de 4×8,
+    position à l'octet près (4 points).
   \item \textbf{Scènes} : seules les références des placements sont
     vérifiées.
   \item \textbf{Exports} : \id{png-atlas}, \id{gs-shr} (par octet :
@@ -1833,17 +1844,18 @@ le \textbf{mode remplissage}, où l'index~0 répète le point de gauche
     \textbf{cc65} (\texttt{ca65}, \texttt{ld65}) et programme d'exemple,
     binaire brut pour \texttt{\$00:2000}), générateurs de code
     (section~\ref{sec:sauv-iigs}). Les deux exporteurs sont
-    \textbf{validés par émulateur} dans les trois modes : MAME 0.264,
+    \textbf{validés par émulateur} dans les trois modes 320 : MAME 0.264,
     pilotes \texttt{apple2gs} (ROM~03) et \texttt{apple2gsr1} (ROM~01),
     0 point différent avec les deux ROM (26 novembre 2026 ; 28 novembre
-    pour la palette par ligne et le remplissage). Le programme d'exemple a été écrit
+    pour la palette par ligne et le remplissage). En mode 640
+    (\id{sw-shr640}, octet de ligne \texttt{\$80}), ils ne sont que
+    \textbf{validés par tests (vecteurs)} : MAME ne suit pas la
+    répartition des sous-palettes retenue (section~\ref{sec:iigs-640}).
+    Le programme d'exemple a été écrit
     directement en mémoire ; aucun essai sur une machine réelle.
-  \item \textbf{Non géré, prévu} (listé par
-    \lstinline{sprite-cli profiles --all}) : la super haute résolution
-    \textbf{640×200} (4 couleurs par point, selon sa colonne : MAME et la
-    documentation d'Apple ne répartissent pas les sous-palettes de la même
-    façon, désaccord à trancher avant d'exposer ce mode). Le remplissage
-    combiné aux palettes par ligne n'est pas proposé. Les images
+  \item \textbf{Non géré} : le remplissage
+    combiné aux palettes par ligne n'est pas proposé, ni le mode 640 avec
+    d'autres palettes que la palette~0. Les images
     \enquote{3200 couleurs}, qui rechargent les palettes pendant le
     balayage, ne sont pas un mode du circuit vidéo mais une astuce de
     programmation synchronisée sur le faisceau : elles ne sont pas
@@ -1978,7 +1990,8 @@ positions ; l'image attendue tient compte des 200 SCB : 0 point différent
 avec les deux ROM (28 novembre 2026).
 
 \paragraph{Limitations.} Ni remplissage (il a son propre mode,
-section~\ref{sec:iigs-fill}, avec la palette~0 seulement) ni mode 640 ; pas d'image
+section~\ref{sec:iigs-fill}, avec la palette~0 seulement) ni mode 640
+(mode \id{sw-shr640}, palette~0 seulement, section~\ref{sec:iigs-640}) ; pas d'image
 \enquote{3200 couleurs} (palettes rechargées pendant le balayage) ; décor
 absent des scènes (sa palette n'est pas contrôlée) ; le fichier \fichier{.pal} contient
 les palettes du \textbf{premier sprite} ; la routine écrit les SCB mais ne
@@ -2109,6 +2122,161 @@ points~0 du sprite recouvert qui le suivent répéteraient sa dernière
 couleur) ; la routine écrit les SCB mais ne les restaure pas ;
 aucun essai sur une machine réelle.
 
+\subsubsection{Super haute résolution 640×200 (\id{sw-shr640})}
+\label{sec:iigs-640}
+
+\paragraph{Le matériel.} Le bit~7 du SCB met une ligne en \textbf{mode
+640} : 640 points sur les mêmes 160 octets, soit \textbf{4 points par
+octet}, les bits 7--6 portant le point de gauche. Chaque point n'a que
+\textbf{2~bits} : sa valeur (0 à~3) choisit une entrée dans l'une des
+quatre \textbf{sous-palettes} de 4 couleurs de la palette de la ligne, et
+cette sous-palette dépend de la \textbf{position du point dans l'octet},
+donc de sa colonne : le point~0 (colonnes $4n$) lit les entrées
+\textbf{8 à 11}, le point~1 (colonnes $4n+1$) les entrées \textbf{12
+à~15}, le point~2 (colonnes $4n+2$) les entrées \textbf{0 à~3} et le
+point~3 (colonnes $4n+3$) les entrées \textbf{4 à~7}
+(figure~\ref{fig:iigs-640}). C'est la répartition de la documentation
+d'Apple (table 4-21 de l'\emph{Apple IIGS Hardware Reference}
+\cite{iigs-hwref}, que nous n'avons pas consultée directement : elle est
+citée par l'émulateur Clemens), et celle du code de deux émulateurs
+indépendants, Clemens \cite{clemens-iigs} et KEGS (dans GSplus
+\cite{gsplus-kegs}). Une ligne en mode 640 montre
+donc jusqu'à 16 couleurs, mais \textbf{4 au plus dans une même colonne}.
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/iigs-640}}
+  \caption[Les sous-palettes du mode 640 de l'Apple IIGS]{Mode 640
+    (\id{apple2gs/sw-shr640}) : les 4 points d'un octet et la sous-palette
+    que lit chacun. En bleu, la répartition de la documentation d'Apple,
+    suivie par l'éditeur (8, 12, 0, 4) ; en rouge et en tirets, celle de
+    MAME~0.264 (0, 4, 8, 12), en désaccord. Avec la palette standard de
+    QuickDraw~II, les deux affichent la même image. Les octets
+    \texttt{80 00 5B} sont ceux d'un export réel ; couleurs de la palette
+    standard du mode 640.}
+  \label{fig:iigs-640}
+\end{figure}
+
+\paragraph{Le désaccord avec MAME, et le choix de l'éditeur.}
+MAME~0.264, qui a servi à vérifier les trois modes 320, attribue au
+point~$k$ de l'octet les entrées $4k$ à $4k+3$ (0--3, 4--7, 8--11,
+12--15), et sa version actuelle fait de même \cite{apple2-mame}. Ce
+désaccord avait d'abord fait différer le mode. L'éditeur suit
+\textbf{Apple} : trois sources indépendantes de MAME (la documentation,
+Clemens, KEGS) contre une. Nous avons mesuré l'écart dans MAME
+(paragraphe \enquote{Exports et vérification} ci-dessous) ; aucun
+émulateur qui suit la répartition d'Apple n'a été exécuté, et aucun essai
+n'a été fait sur une machine réelle. Pour cette raison, les exports de ce
+mode portent le statut \textbf{validé par tests (vecteurs)}, et non
+\enquote{validé par émulateur}. Le manifeste d'export rappelle les deux
+répartitions (\enquote{8, 12, 0, 4 selon la documentation d'Apple ; MAME
+0.264 emploie 0, 4, 8, 12}).
+
+\paragraph{Palette standard et tramage.} La palette initiale du mode est
+la \textbf{palette standard du mode 640 de QuickDraw~II} :
+\begin{center}
+\small
+\begin{tabular}{@{}lll@{}}
+  \toprule
+  Entrées & Colonnes (Apple) & Couleurs \\
+  \midrule
+  0--3 et 8--11  & $4n+2$ et $4n$ (paires)       & noir \texttt{\$000}, bleu \texttt{\$00F}, jaune \texttt{\$FF0}, blanc \texttt{\$FFF} \\
+  4--7 et 12--15 & $4n+3$ et $4n+1$ (impaires)   & noir \texttt{\$000}, rouge \texttt{\$D00}, vert \texttt{\$0E0}, blanc \texttt{\$FFF} \\
+  \bottomrule
+\end{tabular}
+\end{center}
+Les deux sous-palettes des colonnes paires sont égales, comme les deux
+des colonnes impaires : avec cette palette, la répartition d'Apple et
+celle de MAME affichent \textbf{la même image}. Le \textbf{noir} et le
+\textbf{blanc} sont utilisables dans toutes les colonnes, le
+\textbf{bleu} et le \textbf{jaune} dans les colonnes paires seulement, le
+\textbf{rouge} et le \textbf{vert} dans les colonnes impaires seulement.
+Une surface d'une autre teinte que le noir ou le blanc s'obtient donc par
+\textbf{tramage} : en alternant, par exemple, le bleu sur les colonnes
+paires et le rouge sur les colonnes impaires. Les 16 entrées restent
+modifiables (mots \texttt{\$0RGB}, 4096 couleurs) ; chaque modification
+change les couleurs disponibles dans les colonnes qui lisent cette
+entrée.
+
+\paragraph{Le modèle de l'éditeur.} Le mode \id{apple2gs/sw-shr640} a
+\textbf{16 entrées} et emploie la \textbf{palette~0} seulement. La règle
+\id{shr640.column} porte sur la \textbf{couleur} d'un point (le code de
+son entrée), et non sur son index : un point est conforme si sa couleur
+figure dans la sous-palette de sa colonne ($x \bmod 4$). Peindre
+l'index~1 (bleu) en colonne~0 est donc permis, puisque l'entrée~9, lue
+par cette colonne, est aussi bleue ; l'export écrit la
+\textbf{position de la couleur} dans la sous-palette (ici~1). C'est ce
+que le matériel affiche, et une \textbf{frame neuve} (index~0, noir) est
+conforme avec la palette standard. Une violation produit l'erreur
+\id{shr640.column} (section~\ref{sec:shr640-column}). Dans le panneau
+\ui{Palette}, l'infobulle de chaque pastille indique les colonnes qui
+lisent l'entrée, par exemple \enquote{index 9 (colonnes 4n+0) --- \$00F} ;
+la fenêtre \menu{Machine}{Informations sur le mode} rappelle la règle
+(\enquote{mode 640 : colonne 4n → entrées 8--11, 4n+1 → 12--15, 4n+2 →
+0--3, 4n+3 → 4--7}). Les points sont deux fois plus hauts que larges
+(rapport \textbf{1:2}, approché) ; largeur et position sont des
+\textbf{multiples de 4 points} (un octet), au plus 640×200, grille de
+4×8, masque au point près.
+
+\paragraph{Réparation, conversion, import.} La réparation assistée
+ramène chaque point fautif à la \textbf{couleur la plus proche de la
+sous-palette de sa colonne} (section~\ref{sec:shr640-column}). La
+conversion vers ce mode, et l'import d'un PNG avec
+\lstinline{--rebuild-palette}, \textbf{construisent chaque sous-palette
+de 4 couleurs à partir des points des colonnes qui la lisent}
+(\enquote{4 sous-palettes de 4 couleurs construites colonne par colonne
+(mode 640)}), puis donnent à chaque point la couleur la plus proche de
+la sous-palette de sa colonne : le projet obtenu est conforme d'emblée
+(section~\ref{sec:conv-iigs-640}). Sans \lstinline{--rebuild-palette},
+l'import garde la palette standard et chaque point prend la plus proche
+des 4 couleurs de sa colonne.
+
+\begin{attention}[Le décor des lignes du sprite passe en mode 640]
+Le SCB vaut pour \textbf{toute la ligne de l'écran} : en écrivant
+\texttt{\$80} dans le SCB des lignes qu'il occupe, un sprite met en
+mode 640 les 160 octets de ces lignes. Un décor dessiné en mode 320 y est
+alors lu à raison de 4 points par octet, et change d'aspect. Le manifeste
+d'export le rappelle (\enquote{le SCB vaut pour toute la ligne : le décor
+de ces lignes passe aussi en mode 640}). Réservez au sprite des lignes
+dont le décor est lui aussi en mode 640, ou un fond uni d'octets nuls :
+ses points valent~0 et lisent les entrées 8, 12, 0 et~4, de même couleur
+avec la palette standard (noir).
+\end{attention}
+
+\paragraph{Exports et vérification.} \id{gs-shr} et \id{gs-asm} gèrent ce
+mode avec le format \fichier{.gsc} et la routine \id{gs\_draw\_scb} des
+autres modes à SCB : octet de ligne \texttt{\$80} (mode 640, palette~0),
+\texttt{\$FF} pour une ligne vide, masque \texttt{\%11} par point
+transparent ; fichier \fichier{.pal} de 512 octets
+(section~\ref{sec:sauv-iigs-640}). Ils sont \textbf{validés par tests
+(vecteurs)}. \lstinline{sprite-verify apple2gs} les exécute aussi dans
+MAME~0.264, avec la ROM~03 (\texttt{apple2gs}) et la ROM~01
+(\texttt{apple2gsr1}), dans deux cas (28 novembre 2026) :
+\begin{itemize}
+  \item avec la \textbf{palette standard}, un sprite de 32×16 points dont
+    la ligne~7 est vide, aux trois positions habituelles : \textbf{0 point
+    différent} sur les 640 colonnes × 200 lignes, avec l'une comme avec
+    l'autre répartition. Les octets écrits et leurs positions sont donc
+    exacts ;
+  \item avec \textbf{16 couleurs toutes différentes} : 0 point différent
+    avec la répartition de MAME, et \textbf{28\,800 points différents}
+    avec celle d'Apple, retenue par l'éditeur, soit toutes les colonnes
+    des 45 lignes du sprite (15 lignes non vides, trois positions ; le
+    décor de ces lignes passe lui aussi en mode 640). C'est la mesure du
+    désaccord, pas une erreur de l'export.
+\end{itemize}
+
+\paragraph{Limitations.} Palette~0 seulement : ni palettes par ligne, ni
+remplissage (que le mode 640 n'a pas) ; la répartition des sous-palettes
+n'est confirmée ni par un émulateur qui la suit (KEGS, GSplus et Clemens
+ne sont pas installés) ni sur une machine réelle ; dans MAME, une palette
+dont les sous-palettes paires (ou impaires) diffèrent ne s'affiche pas
+comme dans l'éditeur ; les scènes ne vérifient que les références des
+placements (ni l'alignement sur 4 points, ni les sous-palettes de l'image
+assemblée) ; la conversion ne rééchantillonne pas l'image (les points
+deviennent deux fois plus hauts que larges) ; la routine écrit les SCB
+mais ne les restaure pas ; aucun essai sur une machine réelle.
+
 \section{Familles du cahier d'inception et modes prévus}
 
 Le tableau~\ref{tab:prevues} reprend toutes les familles citées par le
@@ -2132,10 +2300,10 @@ l'Apple~//e (section~\ref{sec:apple2e}) et l'Apple IIGS
 (section~\ref{sec:apple2gs}), éditables depuis le 26 novembre 2026, ne
 figurent pas dans le tableau~\ref{tab:prevues} : ils ne sont pas cités par
 le cahier et ont été ajoutés à la demande de l'utilisateur ; restent
-prévus le second écran et le clignotement du QL et la super haute
-résolution 640×200 du IIGS (les quatre modes graphiques de l'Apple~//e
-sont éditables ; le mode remplissage du IIGS l'est depuis le 28 novembre
-2026). Les
+prévus le second écran et le clignotement du QL (les quatre modes
+graphiques de l'Apple~//e sont éditables ; le mode remplissage et la
+super haute résolution 640×200 du IIGS le sont depuis le 28 novembre
+2026, et le IIGS n'a plus de mode prévu). Les
 informations recueillies pour les préparer, et les corrections apportées au
 cahier (tableau~\ref{tab:corrections}), sont consignées dans
 \fichier{docs/hardware/verification.md}.

@@ -187,7 +187,17 @@ struct Expected<'a> {
     screen: &'a [u8],
     scb: &'a [u8],
     codes: &'a [u32],
+    /// Sous-palettes du mode 640 retenues pour décider (première entrée par
+    /// position de point dans l'octet).
+    map640: [u32; 4],
+    /// Seconde répartition comparée à titre d'information (libellé).
+    alt640: Option<(&'static str, [u32; 4])>,
 }
+
+/// Répartition du mode 640 de la documentation d'Apple (et de l'éditeur).
+const MAP640_APPLE: [u32; 4] = [8, 12, 0, 4];
+/// Répartition du mode 640 de MAME 0.264 (`screen_update_GS`).
+const MAP640_MAME: [u32; 4] = [0, 4, 8, 12];
 
 fn run_driver(
     dir: &Path,
@@ -251,42 +261,77 @@ fn run_driver(
             img.size.width, img.size.height
         ));
     }
-    let (mut mismatches, mut first) = (0, None);
-    for y in 0..200u32 {
-        let scb = want.scb[y as usize];
-        // Remplissage (SCB bit 5) : un point 0 prend le dernier quartet non
-        // nul de la ligne ; en début de ligne, `FILL_INIT[SCB & $1F]`.
-        let mut last = FILL_INIT[usize::from(scb & 0x1F)];
-        for x in 0..320u32 {
-            let b = want.screen[(y * 160 + x / 2) as usize];
-            let mut pixel = if x % 2 == 0 { b >> 4 } else { b & 15 };
-            if scb & 0x20 != 0 && pixel == 0 {
-                pixel = last;
-            } else {
-                last = pixel;
-            }
-            let index = u32::from(scb & 15) * 16 + u32::from(pixel);
-            let colour = mame_rgb(want.codes.get(index as usize).copied().unwrap_or(0));
-            let bad = (0..2).any(|k| {
-                img.get(ORIGIN.0 + 2 * x + k, ORIGIN.1 + y)
-                    .map(|c| (c.r, c.g, c.b))
-                    != Some((colour.r, colour.g, colour.b))
-            });
-            if bad {
-                mismatches += 1;
-                first.get_or_insert((x, y, index, img.get(ORIGIN.0 + 2 * x, ORIGIN.1 + y)));
-            }
-        }
-    }
+    let (mismatches, first) = compare(&img, want, want.map640);
     let mut details = vec![format!(
-        "  {tag}, {driver} : écran MAME ↔ attendu (320×200) : {mismatches} point(s) différent(s)"
+        "  {tag}, {driver} : écran MAME ↔ attendu (640 colonnes × 200) : {mismatches} point(s) différent(s)"
     )];
     if let Some(f) = first {
         details.push(format!(
-            "  premier écart (x, y, index attendu, capturé) : {f:?}"
+            "  premier écart (colonne, ligne, entrée attendue, capturé) : {f:?}"
+        ));
+    }
+    if let Some((label, alt)) = want.alt640 {
+        let (n, f) = compare(&img, want, alt);
+        details.push(format!(
+            "  même capture comparée à la répartition {label} : {n} point(s) différent(s){}",
+            f.map_or(String::new(), |f| format!(", premier {f:?}"))
         ));
     }
     Ok((mismatches == 0, details))
+}
+
+/// Premier écart : colonne, ligne, entrée attendue, couleur capturée.
+type FirstMismatch = (u32, u32, u32, Option<Rgba8>);
+
+/// Compare la capture à l'écran attendu, colonne par colonne de la vue
+/// native (640 colonnes : un point du mode 640, la moitié d'un point du
+/// mode 320) ; `map640` : première entrée de la sous-palette de chaque
+/// position de point dans un octet en mode 640.
+fn compare(
+    img: &sprite_render::Image,
+    want: &Expected<'_>,
+    map640: [u32; 4],
+) -> (usize, Option<FirstMismatch>) {
+    let (mut mismatches, mut first) = (0, None);
+    for y in 0..200u32 {
+        let scb = want.scb[y as usize];
+        let palette = u32::from(scb & 15) * 16;
+        // Entrée affichée par chacune des 640 colonnes.
+        let mut entries = Vec::with_capacity(640);
+        if scb & 0x80 != 0 {
+            for c in 0..160u32 {
+                let b = want.screen[(y * 160 + c) as usize];
+                for k in 0..4u32 {
+                    let v = u32::from(b >> (6 - 2 * k) & 3);
+                    entries.push(palette + map640[k as usize] + v);
+                }
+            }
+        } else {
+            // Remplissage (SCB bit 5) : un point 0 prend le dernier quartet
+            // non nul de la ligne ; en début de ligne, `FILL_INIT[SCB & $1F]`.
+            let mut last = FILL_INIT[usize::from(scb & 0x1F)];
+            for x in 0..320u32 {
+                let b = want.screen[(y * 160 + x / 2) as usize];
+                let mut pixel = if x % 2 == 0 { b >> 4 } else { b & 15 };
+                if scb & 0x20 != 0 && pixel == 0 {
+                    pixel = last;
+                } else {
+                    last = pixel;
+                }
+                let e = palette + u32::from(pixel);
+                entries.extend([e, e]);
+            }
+        }
+        for (col, &e) in entries.iter().enumerate() {
+            let colour = mame_rgb(want.codes.get(e as usize).copied().unwrap_or(0));
+            let got = img.get(ORIGIN.0 + col as u32, ORIGIN.1 + y);
+            if got.map(|c| (c.r, c.g, c.b)) != Some((colour.r, colour.g, colour.b)) {
+                mismatches += 1;
+                first.get_or_insert((col as u32, y, e, got));
+            }
+        }
+    }
+    (mismatches, first)
 }
 
 /// Exécute la vérification de l'Apple IIGS (super haute résolution 320).
@@ -387,6 +432,8 @@ pub fn run() -> Result<Outcome, String> {
         screen: &screen,
         scb: &scb,
         codes: &codes,
+        map640: MAP640_APPLE,
+        alt640: None,
     };
     for driver in DRIVERS {
         let (good, d) = run_driver(&dir, &roms, driver, "shr320", &bin, &want)?;
@@ -487,10 +534,65 @@ const FILL_FILL: u16 = 0x3C05;
 /// remplissage (`sw-shr320-fill`), même format et même routine
 /// `gs_draw_scb`.
 fn run_scb(dir: &Path, roms: &Path) -> Result<(bool, Vec<String>), String> {
-    let (good, mut details) = run_scb_case(dir, roms, test_project_scb()?, "scb", FILL)?;
-    let (good2, d) = run_scb_case(dir, roms, test_project_fill()?, "fill", FILL_FILL)?;
-    details.extend(d);
-    Ok((good && good2, details))
+    let none = (MAP640_APPLE, None);
+    let mut ok = true;
+    let mut details = Vec::new();
+    for (project, tag, fill, map) in [
+        (test_project_scb()?, "scb", FILL, none),
+        (test_project_fill()?, "fill", FILL_FILL, none),
+        // Mode 640, palette standard (sous-palettes paires égales, impaires
+        // égales) : les deux répartitions donnent la même image, la
+        // comparaison est exacte quelle que soit la règle.
+        (
+            test_project_640(false)?,
+            "640",
+            FILL,
+            (MAP640_APPLE, Some(("de MAME", MAP640_MAME))),
+        ),
+        // Mode 640, 16 couleurs distinctes : la comparaison retient la
+        // répartition de MAME (octets et positions vérifiés) et mesure
+        // l'écart avec celle d'Apple, que suit l'éditeur.
+        (
+            test_project_640(true)?,
+            "640-distinct",
+            FILL,
+            (MAP640_MAME, Some(("d'Apple (éditeur)", MAP640_APPLE))),
+        ),
+    ] {
+        let (good, d) = run_scb_case(dir, roms, project, tag, fill, map)?;
+        ok &= good;
+        details.extend(d);
+    }
+    Ok((ok, details))
+}
+
+/// Projet de test du mode 640 : palette standard (`distinct = false`) ou
+/// 16 couleurs toutes différentes ; chaque point dans la sous-palette de sa
+/// colonne (répartition d'Apple), points transparents, ligne 7 vide.
+fn test_project_640(distinct: bool) -> Result<Project, String> {
+    use sprite_hardware::profiles::apple2gs::shr640_base;
+    let (_, mode) = find_mode("apple2gs", "sw-shr640").ok_or("profil absent")?;
+    let mut pal = default_palette(mode);
+    if distinct {
+        for (i, e) in pal.entries.iter_mut().enumerate() {
+            let k = i as u32;
+            *e = HwColor(((k * 7 + 3) % 16) << 8 | ((k * 11 + 5) % 16) << 4 | ((k * 13 + 1) % 16));
+        }
+    }
+    let size = Size::new(32, 16);
+    let mut p = Project::new("verif-iigs-640", "apple2gs", "sw-shr640", pal, size, 0)
+        .map_err(|e| e.to_string())?;
+    let f = p
+        .frame_mut(SpriteRef::new(0, 0).anim(0).frame(0))
+        .map_err(|e| e.to_string())?;
+    for pt in size.rect().points() {
+        let v = shr640_base(pt.x as u32) + ((pt.x / 4 + pt.y * 3) % 4) as u32;
+        f.paint(pt, Ink::Color(v), Transparency::Mask);
+        if pt.y == 7 || (pt.x + 2 * pt.y) % 5 == 0 {
+            f.paint(pt, Ink::Erase, Transparency::Mask);
+        }
+    }
+    Ok(p)
 }
 
 fn run_scb_case(
@@ -499,7 +601,11 @@ fn run_scb_case(
     project: Project,
     tag: &str,
     fill: u16,
+    (map640, alt640): ([u32; 4], Option<(&'static str, [u32; 4])>),
 ) -> Result<(bool, Vec<String>), String> {
+    let size = project.sheets[0].sprites[0].size;
+    let ppb = sprite_hardware::profiles::apple2gs::pixels_per_byte(&project.mode)
+        .ok_or("mode inconnu")?;
     let files = run_export(&project, "gs-shr", &ExportScope::Project).map_err(|e| e.to_string())?;
     let get = |ext: &str| {
         files
@@ -512,13 +618,13 @@ fn run_scb_case(
     let (data_name, pal_name) = (format!("sprite-{tag}.gsc"), format!("sprite-{tag}.pal"));
     std::fs::write(dir.join(&data_name), &data).map_err(|e| e.to_string())?;
     std::fs::write(dir.join(&pal_name), &pal).map_err(|e| e.to_string())?;
-    let wb = SIZE.width / 2;
+    let wb = size.width / ppb;
     let example = GsExample {
         data: &data_name,
         palette: &pal_name,
         fill,
         width_bytes: wb as u16,
-        height: SIZE.height as u16,
+        height: size.height as u16,
         positions: &POSITIONS,
         scb: true,
     };
@@ -557,13 +663,15 @@ fn run_scb_case(
         screen: &screen,
         scb: &scb,
         codes: &codes,
+        map640,
+        alt640,
     };
     let used: std::collections::BTreeSet<u8> = scb.iter().copied().collect();
     let mut details = vec![format!(
         "{} : sprite {}×{} (ligne 7 vide), positions {POSITIONS:?}, fond ${fill:04X}, {} valeur(s) de SCB distincte(s)",
         project.mode,
-        SIZE.width,
-        SIZE.height,
+        size.width,
+        size.height,
         used.len()
     )];
     let mut ok = true;
@@ -583,7 +691,12 @@ mod tests {
     fn test_project_is_compliant() {
         let p = test_project().unwrap();
         assert!(!sprite_hardware::validate::validate_project(&p).has_errors());
-        for p in [test_project_scb().unwrap(), test_project_fill().unwrap()] {
+        for p in [
+            test_project_scb().unwrap(),
+            test_project_fill().unwrap(),
+            test_project_640(false).unwrap(),
+            test_project_640(true).unwrap(),
+        ] {
             let r = sprite_hardware::validate::validate_project(&p);
             assert!(!r.has_errors(), "{r:?}");
         }

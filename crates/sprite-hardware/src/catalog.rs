@@ -272,8 +272,8 @@ const IMPLEMENTED: &[MachineProfile] = &[
         family: "Apple",
         models: &["Apple IIGS (ROM 01)", "Apple IIGS (ROM 03)"],
         modes: apple2gs::MODES,
-        planned: planned::APPLE2GS,
-        notes: "Sprites logiciels en super haute résolution 320×200 (palette 0).",
+        planned: &[],
+        notes: "Sprites logiciels en super haute résolution : 320×200 (palette 0, une palette par ligne, remplissage) et 640×200 (sous-palettes par colonne, répartition de la documentation d'Apple).",
     },
 ];
 

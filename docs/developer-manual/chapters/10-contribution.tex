@@ -150,15 +150,15 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
 \begin{itemize}
   \item vingt-neuf machines éditables (les vingt-deux familles du cahier,
     plus le Sinclair QL, l'Apple //e et l'Apple IIGS ajoutés hors cahier),
-    102 modes (au
+    103 modes (au
     compte de \fichier{support-matrix.md} et de \code{cargo run -q -p
     sprite-cli -{}- profiles} du 28 novembre 2026, après l'ouverture des
     sprites matériels, puis des modes bitmap SCREEN~5 à~8 et de
-    SCREEN~10/11, sur MSX2+ et turbo~R, puis de la palette par ligne et du
-    mode remplissage de l'Apple IIGS, dont
+    SCREEN~10/11, sur MSX2+ et turbo~R, puis de la palette par ligne, du
+    mode remplissage et du mode 640 de l'Apple IIGS, dont
     \code{sw-ehb} et \code{sw-ham6} de l'Amiga OCS, \code{sw-ham8} de
     l'AGA, les cinq modes LPIXEL et ATTRIBUTE de l'Enterprise, les deux
-    modes 528~points du DAI, les deux modes du QL, les trois modes de l'Apple IIGS,
+    modes 528~points du DAI, les deux modes du QL, les quatre modes de l'Apple IIGS,
     les quatre modes de l'Apple //e, et les modes \code{sw-yae},
     \code{hw-sprite-m2} et \code{sw-screen5} à \code{sw-screen8} du MSX2+
     et du turbo~R) : PC moderne ; PC MCGA/VGA mode~13h ; ZX Spectrum ;
@@ -203,7 +203,10 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
     16~couleurs, 256~entrées, une seule palette par ligne du sprite et de
     l'écran, SCB écrit par la routine, ADR-047), soit en mode remplissage
     (16~couleurs, l'index~0 répétant le point de gauche, SCB \hex{\$20},
-    ADR-048).
+    ADR-048), et en super haute résolution 640×200 (16~entrées, 4~couleurs
+    par colonne selon sa sous-palette, répartition d'Apple, largeurs et
+    positions par 4~points, SCB \hex{\$80}, export validé par tests,
+    ADR-049).
     Plus aucune famille du catalogue n'est seulement \enquote{prévue}
     (\code{planned::MACHINES} est vide) ; restent non éditables les modes de
     \code{planned::} : modes
@@ -217,7 +220,7 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
     640×512 de l'Archimedes, mode~12h et mode~X du VGA,
     entrelacé 640×512 et palettes par bande de lignes de l'Enterprise, modes caractères et
     changement de registre par ligne du DAI, second écran (\hex{\$28000})
-    et clignotement du MODE~8 du QL, 640×200 de l'Apple IIGS ;
+    et clignotement du MODE~8 du QL ;
   \item scènes : pas de décor (donc pas de color clash avec un décor), pas de
     multiplexage, partage des registres de couleur contrôlé seulement par
     l'avertissement global \code{project.multiple-palettes} (pas de répartition
@@ -270,6 +273,28 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
     conversion et l'import n'emploient jamais l'index~0, donc ne
     compressent pas les aplats ; le remplissage combiné aux palettes par
     ligne n'est pas proposé ;
+  \item Apple IIGS en mode 640 (\code{sw-shr640}, ADR-049) : la
+    répartition des sous-palettes retenue (point~0 d'un octet → entrées
+    8--11, puis 12--15, 0--3, 4--7) est celle de la documentation
+    d'Apple, de Clemens et de KEGS, mais \textbf{aucun émulateur exécuté
+    ne la confirme} : MAME, le seul installé, suit une autre répartition
+    (0--3, 4--7, 8--11, 12--15), si bien que les exports de ce mode ont
+    le statut \enquote{validé par tests (vecteurs)} ; la table 4-21 du
+    \emph{Hardware Reference} n'a pas été consultée directement (citée
+    par Clemens) et le code de KEGS n'a été lu que résumé. Avec la palette
+    standard, les deux répartitions donnent la même image ; avec une
+    palette libre, un sprite exporté s'afficherait dans MAME avec
+    d'autres couleurs. L'export passe le SCB des lignes du sprite à
+    \hex{\$80} : le décor de ces lignes passe aussi en mode 640
+    (signalé par le manifeste) ; la règle n'est pas contrôlée dans les
+    scènes, ni la position des sprites (multiple de 4~points). Les
+    sous-palettes construites par \code{shr640\_palette} (conversion,
+    import) sont une coupe médiane par classe de colonnes, non un
+    optimum du tramage. Les commentaires de la routine
+    \code{gs\_draw\_scb} (\fichier{gs\_draw.s}) ne citent pas encore
+    l'octet de ligne \hex{\$80} du mode 640, seulement la palette, \hex{\$20}
+    et \hex{\$FF} : documentation à compléter, sans effet sur les octets ; le mode 640 combiné à plusieurs palettes par ligne n'est
+    pas proposé ;
   \item DAI en 16~couleurs : la validation de scène ne contrôle que la
     contrainte de couleurs (\code{ColorsPerBlock}, deux couleurs par champ
     de l'image assemblée) et l'alignement sur 8~points ;
@@ -321,7 +346,8 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
     2~pixels en 16~couleurs), Intel 8080 (DAI : au champ de 8~points près,
     routine générée pour la liste d'affichage du programme d'exemple),
     68008 (Sinclair QL : au mot près, 8~points en MODE~4 et 4 en MODE~8),
-    65816 (Apple IIGS : à l'octet près, 2~points) et 6502 de l'Apple //e
+    65816 (Apple IIGS : à l'octet près, 2~points en mode 320, 4 en
+    mode 640) et 6502 de l'Apple //e
     (haute résolution : à 2~octets près, 7~points logiques, colonne
     d'octet paire ; basse et double basse résolution : à l'octet près, 1
     ou 2~blocs, et à la rangée de texte près, 2~blocs ; double haute
@@ -834,6 +860,29 @@ un serveur Xephyr commun) et, du \textbf{jalon~5} (en cours d'après le
     Ruptures d'API : variantes nouvelles de \code{Constraint} et de
     \code{BlockProblem} ; comportements nouveaux de \code{default\_fill}
     et de \code{render\_frame} pour ce mode ;
+  \item Apple IIGS, mode 640 (28~novembre 2026, ADR-049, hors cahier) :
+    mode \code{sw-shr640} (640×200, 16~entrées, palette standard de
+    QuickDraw~II) sous la nouvelle contrainte du sprite
+    \code{Constraint::Shr640Columns}, qui porte sur la \emph{couleur} :
+    celle d'un point doit figurer dans la sous-palette de sa colonne,
+    répartition d'Apple retenue contre celle de MAME (diagnostic
+    \code{shr640.column}, réparation \code{shr640\_nearest}) ;
+    \code{shr640\_base}, \code{shr640\_value}, \code{shr640\_palette}
+    (conversion et import colonne par colonne) ; format \code{.gsc} à
+    octet de ligne \hex{\$80} et 4~points par octet
+    (\code{encode\_frame\_640}, \code{decode\_frame\_640}), même routine
+    \code{gs\_draw\_scb} ; statut propre \code{TestedByVectors}
+    (\code{status\_for}) : octets, positions et SCB vérifiés dans MAME
+    (ROM~03 et~01) avec la palette standard, 0~point différent, mais
+    28\,800~points d'écart avec une palette distincte, MAME suivant une
+    autre répartition ; \code{planned::APPLE2GS} supprimée : l'Apple
+    IIGS n'a plus de mode prévu ; 103~modes, 55~exporteurs ; 3~tests de
+    plus, 323 au total (sections~\ref{sec:mat-iigs-640},
+    \ref{sec:exp-iigs}, \ref{sec:asm-iigs}, \ref{sec:api-apple}
+    et~\ref{sec:verif-iigs}). Ruptures d'API : variantes nouvelles de
+    \code{Constraint} et de \code{BlockProblem}, suppression de
+    \code{planned::APPLE2GS}, nom de l'exporteur \code{gs-shr} ; rupture
+    interne de \code{run\_scb\_case} dans \crate{sprite-verify} ;
   \item Amiga OCS/ECS, Extra Half-Brite et HAM6 (24~novembre 2026) :
     nouvelle règle de palette \code{PaletteRule::HalfBrite} (demi-teintes
     imposées, diagnostic \code{palette.half-brite}), HAM6 en couleur directe
@@ -909,17 +958,20 @@ code :
     clignotement du MODE~8, qui change l'affichage de la suite de la
     ligne et demanderait une contrainte propre. L'Apple //e, ajouté
     hors cahier, n'a plus de mode prévu depuis l'ouverture de la basse,
-    de la double basse et de la double haute résolution (ADR-044). Sur
-    l'Apple IIGS
-    (\code{planned::APPLE2GS}) : le mode 640×200, une fois tranché le
-    désaccord entre MAME et la documentation d'Apple sur la répartition
-    des sous-palettes (MAME donne au point~0 d'un octet les couleurs
-    0--3, la documentation d'Apple les couleurs 8--11) ; les palettes par
-    ligne et le mode remplissage sont faits depuis le 28~novembre 2026
-    (ADR-047 et ADR-048). Restent possibles, sans demande à ce jour : le
-    remplissage combiné aux palettes par ligne (un SCB \hex{\$2n}), une
-    conversion qui compresserait les aplats en points de remplissage, et
-    la vérification sur IIGS réel de la table de tête de ligne de MAME.
+    de la double basse et de la double haute résolution (ADR-044).
+    L'Apple IIGS, ajouté hors cahier, est \textbf{complet} depuis le
+    28~novembre 2026 (palettes par ligne, mode remplissage puis mode 640,
+    ADR-047 à ADR-049 ; \code{planned::APPLE2GS} supprimée), à une
+    réserve près : la répartition des sous-palettes du mode 640, prise
+    dans la documentation d'Apple, reste à confirmer dans un émulateur
+    qui la suit (KEGS/GSplus ou Clemens, à installer) ou sur un IIGS
+    réel ; le statut de ses exports passerait alors de \enquote{validé par
+    tests} à \enquote{validé par émulateur}. Restent possibles, sans
+    demande à ce jour : le remplissage combiné aux palettes par ligne
+    (un SCB \hex{\$2n}), le mode 640 avec plusieurs palettes par ligne,
+    une conversion qui compresserait les aplats en points de remplissage
+    ou qui optimiserait le tramage du mode 640, la vérification sur IIGS
+    réel de la table de tête de ligne de MAME.
   \item[Exports] copies prédécalées pour l'Oric (position au pixel) ;
     découpage aux bords de l'écran dans les routines ; programme Enterprise
     qui rende la main à EXOS (l'exemple actuel coupe le système et

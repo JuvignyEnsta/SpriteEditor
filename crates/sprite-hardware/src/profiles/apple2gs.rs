@@ -28,8 +28,14 @@
 //! écrit `SCB = $20` sur les lignes du sprite. Les images « 3200
 //! couleurs », qui rechargent les palettes pendant le balayage, relèvent
 //! d'une routine synchronisée sur le faisceau et ne sont pas modélisées.
-//! Le mode 640 (4 couleurs par colonne de point) reste prévu ; le
-//! remplissage combiné aux palettes par ligne n'est pas proposé.
+//! `sw-shr640` (référence `iigs-640`) : **mode 640** (SCB bit 7), 640×200,
+//! 4 points par octet (bits 7–6 = point de gauche) ; la valeur 2 bits d'un
+//! point choisit une entrée de la sous-palette de sa position dans
+//! l'octet : point 0 → entrées 8–11, point 1 → 12–15, point 2 → 0–3,
+//! point 3 → 4–7 ([`shr640_base`], *Apple IIGS Hardware Reference*,
+//! table 4-21, suivie par KEGS et Clemens ; **MAME 0.264 attribue 0–3,
+//! 4–7, 8–11, 12–15**, désaccord consigné). Le remplissage combiné aux
+//! palettes par ligne n'est pas proposé.
 //!
 //! Sources : *Apple IIGS Hardware Reference* (Apple, 1987), code de MAME
 //! 0.264 (`src/mame/apple/apple2video.cpp`, `screen_update_GS` ;
@@ -67,7 +73,7 @@ const SHR320_SCB_DEFAULT: [u32; 256] = {
 };
 
 /// Modes de l'Apple IIGS.
-pub const MODES: &[ModeProfile] = &[SHR320, SHR320_SCB, SHR320_FILL];
+pub const MODES: &[ModeProfile] = &[SHR320, SHR320_SCB, SHR320_FILL, SHR640];
 
 /// Super haute résolution 320×200 en mode remplissage (palette 0).
 const SHR320_FILL: ModeProfile = ModeProfile {
@@ -132,9 +138,91 @@ const SHR320: ModeProfile = ModeProfile {
     references: &["iigs-shr"],
 };
 
+/// Première entrée de la sous-palette d'un point du mode 640 selon sa
+/// colonne (`x mod 4`, position dans l'octet) : 8, 12, 0, 4.
+pub const fn shr640_base(x: u32) -> u32 {
+    [8, 12, 0, 4][(x % 4) as usize]
+}
+
+/// Valeur 2 bits d'un point du mode 640 : position, dans la sous-palette de
+/// sa colonne `x`, de la première entrée de même code que l'entrée `v` ;
+/// `None` si la couleur manque à cette sous-palette.
+pub fn shr640_value(codes: &[sprite_core::HwColor], v: u32, x: u32) -> Option<u32> {
+    let code = codes.get(v as usize)?;
+    let base = shr640_base(x);
+    (0..4).find(|&k| codes.get((base + k) as usize) == Some(code))
+}
+
+/// Palette du mode 640 construite à partir des couleurs de chaque classe
+/// de colonnes (`columns[k]` : couleurs des points de colonne `x mod 4 =
+/// k`) : 4 couleurs par classe (coupe médiane), placées dans la
+/// sous-palette de la classe ; une sous-palette sans couleur garde la
+/// palette standard.
+pub fn shr640_palette(columns: &[Vec<sprite_core::Rgba8>; 4]) -> Vec<sprite_core::HwColor> {
+    let mut codes: Vec<sprite_core::HwColor> = SHR640_DEFAULT
+        .iter()
+        .map(|&c| sprite_core::HwColor(c))
+        .collect();
+    for (k, colours) in columns.iter().enumerate() {
+        let mut counts: std::collections::BTreeMap<u32, (sprite_core::Rgba8, usize)> =
+            std::collections::BTreeMap::new();
+        for &c in colours {
+            let q = RGB12.to_rgba(RGB12.nearest(c)).unwrap_or(c);
+            counts.entry(q.to_rgb24()).or_insert((q, 0)).1 += 1;
+        }
+        let uniq: Vec<(sprite_core::Rgba8, usize)> = counts.into_values().collect();
+        let base = shr640_base(k as u32) as usize;
+        for (i, code) in crate::quantize::free_palette(RGB12, 4, None, &uniq)
+            .into_iter()
+            .enumerate()
+        {
+            codes[base + i] = code;
+        }
+    }
+    codes
+}
+
+/// Palette standard du mode 640 de QuickDraw II : noir, bleu, jaune, blanc
+/// (entrées 0–3 et 8–11), noir, rouge, vert, blanc (4–7 et 12–15) ; les
+/// sous-palettes des points pairs (0 et 2 de l'octet) sont égales, comme
+/// celles des points impairs.
+const SHR640_DEFAULT: [u32; 16] = [
+    0x000, 0x00F, 0xFF0, 0xFFF, 0x000, 0xD00, 0x0E0, 0xFFF, 0x000, 0x00F, 0xFF0, 0xFFF, 0x000,
+    0xD00, 0x0E0, 0xFFF,
+];
+
+/// Super haute résolution 640×200 (SCB bit 7), palette 0.
+const SHR640: ModeProfile = ModeProfile {
+    id: "sw-shr640",
+    name: "Logiciel, super haute résolution 640×200 (4 couleurs par colonne, sous-palettes)",
+    screen: Some(Size::new(640, 200)),
+    pixel_aspect: PixelAspect::TALL,
+    size_rule: SizeRule::Aligned {
+        width_multiple: 4,
+        max: Size::new(640, 200),
+    },
+    grid: Size::new(4, 8),
+    constraints: &[Constraint::Shr640Columns],
+    default_palette: &SHR640_DEFAULT,
+    notes: "Mode 640 (SCB bit 7) : 4 points par octet (bits 7–6 = gauche), 160 octets par ligne en \
+            $E1:2000 ; le point de la colonne x emploie la sous-palette de sa position dans l'octet : \
+            x mod 4 = 0 → entrées 8–11, 1 → 12–15, 2 → 0–3, 3 → 4–7 (documentation d'Apple ; MAME \
+            attribue 0–3, 4–7, 8–11, 12–15) ; la couleur d'un point doit figurer dans la \
+            sous-palette de sa colonne (avec la palette standard, noir et blanc partout, bleu et \
+            jaune en colonnes paires, rouge et vert en impaires). Largeur et position multiples \
+            de 4 points. L'export \
+            écrit SCB = $80 sur les lignes du sprite. Ratio de pixel approché (1:2).",
+    references: &["iigs-640", "iigs-shr"],
+    ..SHR320
+};
+
 /// Points par octet d'un mode du IIGS, `None` hors de ses modes.
 pub fn pixels_per_byte(mode_id: &str) -> Option<u32> {
-    matches!(mode_id, "sw-shr320" | "sw-shr320-scb" | "sw-shr320-fill").then_some(2)
+    match mode_id {
+        "sw-shr320" | "sw-shr320-scb" | "sw-shr320-fill" => Some(2),
+        "sw-shr640" => Some(4),
+        _ => None,
+    }
 }
 
 #[cfg(test)]

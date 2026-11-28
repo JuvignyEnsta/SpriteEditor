@@ -420,7 +420,7 @@ sections~\ref{sec:sauv-vga} à~\ref{sec:sauv-to9}.
     l'écran $4x$ à $4x+3$, motif = couleur tournée d'un bit vers la droite ;
     bit~7 toujours conservé (figure~\ref{fig:a2-dhgr}). Aucune palette
     (section~\ref{sec:sauv-a2-dhgr}). \\
-  \id{gs-shr} & Apple IIGS, super haute résolution 320 &
+  \id{gs-shr} & Apple IIGS, super haute résolution 320 et 640 &
     un fichier \fichier{<nom>\_<sprite>.gss} par sprite, toutes ses
     frames, toujours masqué : par ligne, pour chaque octet (2 points,
     quartet fort = gauche), un octet de \textbf{masque} (quartet
@@ -435,7 +435,11 @@ sections~\ref{sec:sauv-vga} à~\ref{sec:sauv-to9}.
     (section~\ref{sec:sauv-iigs-scb}). En mode remplissage
     (\id{sw-shr320-fill}) : même format, octet de ligne \texttt{\$20}
     (remplissage, palette~0), index~0 écrit tel quel
-    (section~\ref{sec:sauv-iigs-fill}). \\
+    (section~\ref{sec:sauv-iigs-fill}). En mode 640 (\id{sw-shr640}) :
+    même format, octet de ligne \texttt{\$80}, 4 points par octet (bits
+    7--6 = point de gauche), masque \texttt{\%11} par point transparent,
+    valeur 2~bits = position de la couleur dans la sous-palette de la
+    colonne (section~\ref{sec:sauv-iigs-640}). \\
   \id{cpcplus-asic} & CPC Plus (3 modes de sprites) &
     \fichier{<nom>.asp} : 256 octets par frame, un pixel par octet (quartet
     bas), 16 octets par ligne, à copier en \texttt{\&4000 + \&100·n} ;
@@ -911,9 +915,11 @@ commandes du tableau.
     \id{gs\_draw\_scb}, qui écrit le SCB de ses lignes non vides
     (section~\ref{sec:sauv-iigs-scb}) ; de même en mode remplissage, avec
     des SCB à \texttt{\$20} : les points~0 du fond de ces lignes répètent
-    alors leur voisin (section~\ref{sec:sauv-iigs-fill}). Vérifié dans
+    alors leur voisin (section~\ref{sec:sauv-iigs-fill}) ; de même en
+    mode 640, avec des SCB à \texttt{\$80} (section~\ref{sec:sauv-iigs-640}).
+    Vérifié dans
     MAME 0.264 (\texttt{apple2gs}, ROM~03, et \texttt{apple2gsr1},
-    ROM~01). \\
+    ROM~01) ; en mode 640, validé par tests seulement. \\
   \id{atari-asm} (Atari ST, STE) & \fichier{st\_draw.s}, \fichier{<nom>.stp}
     (première frame du premier sprite), \fichier{<nom>.pal},
     \fichier{exemple.s} → \fichier{exemple.prg} (programme GEMDOS) &
@@ -3512,10 +3518,11 @@ l'écran décrit à la section~\ref{sec:iigs-shr} : image en
 NEWVIDEO à \texttt{\$C1} \cite{iigs-hwref}. Le mode à palette par ligne,
 \id{sw-shr320-scb}, a ses propres fichiers (section~\ref{sec:sauv-iigs-scb}),
 que le mode remplissage, \id{sw-shr320-fill}, reprend
-(section~\ref{sec:sauv-iigs-fill}).
+(section~\ref{sec:sauv-iigs-fill}), comme le mode 640, \id{sw-shr640}
+(section~\ref{sec:sauv-iigs-640}).
 
 \paragraph{\ui{Apple IIGS : sprite logiciel masqué en super haute
-résolution 320×200, palette} (\id{gs-shr}).} Un fichier
+résolution (320 ou 640 × 200), palette} (\id{gs-shr}).} Un fichier
 \fichier{<nom>\_<sprite>.gss} par sprite, toutes ses frames à la suite,
 \textbf{toujours masqué}. Par frame, ligne par ligne de haut en bas, et
 pour chaque octet de la ligne (2 points, quartet de poids fort = point de
@@ -3539,7 +3546,7 @@ octet haut $R$ ; entrées absentes à~0), 32 octets à copier en
 $ sprite-cli export pomme-gs.rsprite --format gs-shr --out gsh
 gsh/pomme_pomme.gss (224 octets)
 gsh/pomme.pal (32 octets)
-gsh/pomme.manifest.txt (1500 octets)
+gsh/pomme.manifest.txt (2172 octets)
 $ xxd -l 16 gsh/pomme.pal
 00000000: b000 4008 000d ff0f 0000 0000 0000 0000  ..@.............
 $ xxd -s 14 -l 14 gsh/pomme_pomme.gss
@@ -3738,7 +3745,7 @@ palette initiale :
 $ sprite-cli export losange.rsprite --format gs-shr --out gsl
 gsl/losange_losange.gsc (54 octets)
 gsl/losange.pal (512 octets)
-gsl/losange.manifest.txt (1950 octets)
+gsl/losange.manifest.txt (2441 octets)
 $ xxd -c 9 gsl/losange_losange.gsc
 00000000: ffff 00ff 00ff 00ff 00  .........
 00000009: 01ff 0000 1200 21ff 00  ......!..
@@ -3812,7 +3819,7 @@ gsa/balle_balle.gsc (1056 octets)
 gsa/balle.pal (512 octets)
 gsa/exemple.s (5656 octets)
 gsa/exemple.cfg (98 octets)
-gsa/balle.manifest.txt (2385 octets)
+gsa/balle.manifest.txt (2552 octets)
 $ cd gsa && ca65 exemple.s && ld65 -C exemple.cfg -o exemple.bin exemple.o
 \end{lstlisting}
 L'assemblage ne produit ni erreur ni avertissement ;
@@ -3916,7 +3923,7 @@ figure~\ref{fig:iigs-fill}~b, après la réparation assistée
 $ sprite-cli export barre.rsprite --format gs-shr --out gsf
 gsf/barre_barre.gsc (36 octets)
 gsf/barre.pal (512 octets)
-gsf/barre.manifest.txt (2082 octets)
+gsf/barre.manifest.txt (2481 octets)
 $ xxd -c 9 gsf/barre_barre.gsc
 00000000: 2000 7000 0000 9000 00   .p......
 00000009: 2000 6000 6000 0000 0f   .`.`....
@@ -3954,7 +3961,7 @@ gsa/balle_balle.gsc (1056 octets)
 gsa/balle.pal (512 octets)
 gsa/exemple.s (5656 octets)
 gsa/exemple.cfg (98 octets)
-gsa/balle.manifest.txt (2433 octets)
+gsa/balle.manifest.txt (2600 octets)
 $ cd gsa && ca65 exemple.s && ld65 -C exemple.cfg -o exemple.bin exemple.o
 \end{lstlisting}
 L'assemblage ne produit ni erreur ni avertissement ; \fichier{exemple.bin}
@@ -3977,6 +3984,123 @@ l'écran : d'où des bandes horizontales. C'est le comportement du matériel ;
 dans votre programme, n'employez pas l'index~0 dans le décor des lignes du
 sprite.
 \end{attention}
+
+\subsection{Apple IIGS, mode 640 (\id{gs-shr}, \id{gs-asm})}
+\label{sec:sauv-iigs-640}
+
+En super haute résolution 640×200 (\id{apple2gs/sw-shr640},
+section~\ref{sec:iigs-640}), les deux exporteurs du IIGS reprennent
+encore le format \fichier{.gsc} et la routine \id{gs\_draw\_scb} de la
+palette par ligne (section~\ref{sec:sauv-iigs-scb}), sans nouvelle
+routine : celle-ci copie des octets masqués sans savoir combien de points
+ils portent. Leur statut, pour ce mode, est \textbf{validé par tests
+(vecteurs)}, et non \enquote{validé par émulateur} : MAME, le seul
+émulateur exécuté, ne répartit pas les sous-palettes comme la
+documentation d'Apple, que suit l'éditeur (section~\ref{sec:iigs-640}).
+\lstinline{sprite-cli exporters} et la ligne \texttt{statut} du manifeste
+l'indiquent pour un projet en mode 640, alors qu'ils donnent
+\enquote{validé par émulateur} pour les modes 320 ; le paragraphe
+\enquote{Format} du manifeste le précise (\enquote{en mode 640, octets et
+positions seulement}). L'export refuse un
+sprite dont un point a une couleur absente de la sous-palette de sa
+colonne (\id{shr640.column}, section~\ref{sec:shr640-column}).
+
+\paragraph{\id{gs-shr} : fichiers \fichier{.gsc} et \fichier{.pal}.} Le
+fichier \fichier{<nom>\_<sprite>.gsc} a la disposition décrite à la
+section~\ref{sec:sauv-iigs-scb} --- par ligne, un octet de ligne puis un
+couple masque/données par octet ---, avec ces différences :
+\begin{itemize}
+  \item l'octet de ligne vaut \texttt{\$80} (bit~7 : mode 640, bits
+    3--0 : palette~0), valeur à écrire dans le SCB de la ligne, ou
+    \texttt{\$FF} pour une ligne entièrement transparente, dont le SCB ne
+    doit pas être modifié ;
+  \item un octet porte \textbf{4 points}, les bits 7--6 étant le point de
+    gauche ; dans l'octet de masque, chaque point transparent a ses deux
+    bits à~1 (\texttt{\%11}), chaque point opaque à~0 ;
+  \item la valeur de 2~bits d'un point opaque est la \textbf{position de
+    sa couleur dans la sous-palette de sa colonne} (0 à~3), et non son
+    index : un point bleu (index~1) en colonne~0 s'écrit~1, parce que le
+    bleu est la deuxième couleur des entrées 8 à~11 ; un point transparent
+    vaut~0.
+\end{itemize}
+Une frame de $L \times H$ points occupe $H \times (1 + L/2)$ octets
+($L/4$ octets par ligne, deux octets chacun). Le point $(x, y)$ de
+l'écran est dans l'octet $\texttt{\$E1:2000} + 160\,y + \lfloor x/4
+\rfloor$. Le fichier \fichier{<nom>.pal} a 512 octets, comme en palette
+par ligne ; seule la palette~0 (les 32 premiers octets) sert. Le plus
+petit exemple réel est le sprite de 4×1 points de la
+figure~\ref{fig:iigs-640} (bleu, rouge, jaune, blanc avec la palette
+standard), exporté en \texttt{80 00 5B} : octet de ligne, masque nul,
+puis les valeurs 1, 1, 2 et~3.
+
+\paragraph{Exemple réel.} La balle de 32×32 points importée à la
+section~\ref{sec:conv-iigs-640} :
+\begin{lstlisting}
+$ sprite-cli export balle.spr --format gs-shr --out shr
+shr/balle_balle.gsc (544 octets)
+shr/balle.pal (512 octets)
+shr/balle.manifest.txt (2589 octets)
+$ xxd -c 17 shr/balle_balle.gsc | sed -n '1p;3p;13p'
+00000000: ffff 00ff 00ff 00ff 00ff 00ff 00ff 00ff 00  .................
+00000022: 80ff 00ff 00ff 0000 aa00 a5ff 00ff 00ff 00  .................
+000000cc: 80f0 0a00 bf00 ff00 ff00 fa00 a500 500f 00  ..............P..
+\end{lstlisting}
+Chaque ligne fait $1 + 16 = 17$ octets ; les lignes 0, 1, 30 et~31
+commencent par \texttt{FF} (vides), les lignes 2 à~29 par \texttt{80}.
+Sur la ligne~2, \texttt{00 AA} code quatre points opaques de valeur~2
+(\texttt{\%10101010}). La ligne~12 commence par \texttt{F0 0A} : les
+points 0 et~1 sont transparents (masque \texttt{\%1111} sur les bits
+7--4), les points 2 et~3 valent~2 et lisent les entrées 2 et~6, toutes
+deux \texttt{\$A63} dans la palette de la balle. Extrait réel du
+manifeste :
+\begin{lstlisting}
+exporteur   : Apple IIGS : sprite logiciel masqué en super haute résolution (320 ou 640 × 200), palette (gs-shr)
+statut      : validé par tests (vecteurs)
+...
+Écran : super haute résolution en $E1:2000, 160 octets par ligne, mode 640 : 4 points par octet (bits 7–6 = gauche), adresse = $E1:2000 + 160 × y + x / 4 ; NEWVIDEO ($C029) = $C1 à écrire avant l'image ; SCB ($E1:9D00 + ligne) = $80 (mode 640, palette 0) sur les lignes du sprite ; point de la colonne x : entrée = sous-palette de x mod 4 (8, 12, 0, 4 selon la documentation d'Apple ; MAME 0.264 emploie 0, 4, 8, 12) + valeur 2 bits ; le SCB vaut pour toute la ligne : le décor de ces lignes passe aussi en mode 640.
+balle_balle.gsc : 32×32 points, 8 octet(s) par ligne ; par ligne, octet de palette ($FF = ligne vide) puis (masque, données) par octet ; 544 octets par frame
+\end{lstlisting}
+
+\paragraph{\id{gs-asm}.} Les fichiers et la routine sont ceux de la
+palette par ligne (\fichier{gs\_draw.s} avec \id{gs\_draw\_masked},
+\id{gs\_scr\_addr}, \id{gs\_draw\_scb} et \id{gs\_scb\_addr},
+section~\ref{sec:sauv-iigs-scb}) : \id{gs\_draw\_scb} écrit
+\texttt{\$80} dans le SCB de chaque ligne non vide, puis les octets
+masqués. \texttt{GS\_LARGEUR} est la largeur en octets, soit $L/4$
+(8 pour la balle). Le programme d'exemple procède comme en palette par
+ligne (NEWVIDEO, fond d'octets nuls, 200 SCB à~0, 512 octets de palettes,
+première frame en ligne~90, octet~60, soit le point~240 en mode 640).
+Exemple réel avec la même balle :
+\begin{lstlisting}
+$ sprite-cli export balle.spr --format gs-asm --out asm
+asm/gs_draw.s (4176 octets)
+asm/balle_balle.gsc (544 octets)
+asm/balle.pal (512 octets)
+asm/exemple.s (5654 octets)
+asm/exemple.cfg (98 octets)
+asm/balle.manifest.txt (2701 octets)
+$ cd asm && ca65 exemple.s && ld65 -C exemple.cfg -o exemple.bin exemple.o
+\end{lstlisting}
+L'assemblage (ca65 V2.18) ne produit ni erreur ni avertissement ;
+\fichier{exemple.bin} fait 1322 octets. Les lignes 92 à~119 de l'écran
+passent en mode 640 ; leur fond, d'octets nuls, y lit les entrées 8, 12,
+0 et~4, toutes \texttt{\$637} dans la palette de la balle, comme
+l'entrée~0 que lit le fond des autres lignes, en mode 320 : le fond reste
+uni. Avec une palette dont ces quatre entrées diffèrent, le fond des
+lignes du sprite changerait de couleur.
+
+\paragraph{Vérification.} \lstinline{sprite-verify apple2gs} exécute
+\id{gs-asm} en mode 640 dans MAME~0.264, ROM~03 et ROM~01, dans deux cas
+(28 novembre 2026, section~\ref{sec:verif-emulateur}) : avec la palette
+standard, \textbf{0 point différent} sur les 640 colonnes × 200 lignes,
+quelle que soit la répartition des sous-palettes employée pour calculer
+l'image attendue (les octets et leurs positions sont donc exacts) ; avec
+16 couleurs distinctes, 0 point différent avec la répartition de MAME et
+\textbf{28\,800} avec celle d'Apple, que suit l'éditeur. Ce second cas
+mesure le désaccord ; il ne valide pas la répartition retenue, d'où le
+statut \enquote{validé par tests (vecteurs)}. Les vecteurs de référence
+des tests comparent les octets produits à des valeurs calculées à la main
+selon la répartition d'Apple, et les relisent par un décodeur inverse.
 
 \subsection{Thomson TO9 (\id{thomson-linear}, \id{thomson-asm})}
 \label{sec:sauv-to9}
@@ -4176,6 +4300,7 @@ Du moins au plus sûr :
   \id{a2-hgr}, \id{a2-asm} & validé par émulateur & MAME 0.264 \cite{apple2-mame} (pilote \texttt{apple2e}, ROM \fichier{apple2e.zip} fournie par l'utilisateur, slots 4 et 6 vides, 26 novembre 2026), via la routine \id{a2\_draw\_masked} ; la capture est comparée exactement au rendu de la mémoire attendue par une copie de l'algorithme de MAME (couleurs NTSC, franges comprises), et non aux couleurs de l'éditeur ; programme écrit directement en mémoire (\texttt{\$6000}), chargement sur la machine non exercé \\
   \id{a2-lores}, \id{a2-dhgr}, \id{a2-asm} (basse, double basse et double haute résolution) & validé par émulateur & MAME 0.264 (pilote \texttt{apple2e}, mêmes conditions, 26 novembre 2026), via les routines \id{a2\_lores\_draw} (LGR, DLGR) et \id{a2\_dhgr\_draw} (DHGR), trois positions par mode ; basse et double basse résolution : 0 point différent avec les blocs attendus (MAME affiche des blocs nets) ; double haute résolution : 0 colonne différente avec le rendu de la mémoire attendue par l'algorithme de MAME ; programmes écrits directement en mémoire, chargement sur la machine non exercé \\
   \id{gs-shr}, \id{gs-asm} & validé par émulateur & MAME 0.264 (pilotes \texttt{apple2gs}, ROM~03, et \texttt{apple2gsr1}, ROM~01 ; \fichier{apple2gs.zip} et \fichier{apple2gs.chr} fournis par l'utilisateur, 26 novembre 2026), via la routine \id{gs\_draw\_masked} ; palette par ligne (\id{sw-shr320-scb}, 28 novembre 2026) via \id{gs\_draw\_scb}, image attendue calculée avec les 200 SCB ; mode remplissage (\id{sw-shr320-fill}, 28 novembre 2026), même routine, sprite riche en points~0 sur un fond dont le premier point de chaque ligne vaut~0, image attendue calculée selon la règle de MAME (début de ligne : table \texttt{fillmode\_init}, couleur~2 pour la palette~0) ; comparaison exacte des couleurs (composantes de 4~bits $\times\,17$) ; programme écrit directement en mémoire (\texttt{\$00:2000}), chargement sur la machine non exercé \\
+  \id{gs-shr}, \id{gs-asm} en mode 640 (\id{sw-shr640}) & validé par tests (vecteurs) & vecteurs selon la répartition d'Apple (8, 12, 0, 4), relus par un décodeur inverse ; exécutés aussi dans MAME 0.264 (ROM~03 et ROM~01, 28 novembre 2026) via \id{gs\_draw\_scb} : palette standard, 0 point différent sur 640 × 200 avec l'une ou l'autre répartition (octets et positions exacts) ; 16 couleurs distinctes, 0 point différent avec la répartition de MAME (0, 4, 8, 12), 28\,800 avec celle d'Apple retenue par l'éditeur : MAME ne confirme pas la répartition, d'où le niveau \\
   \id{sam-linear}, \id{sam-asm} & validé par émulateur & SimCoupe 1.2.15 \cite{simcoupe}, comparaison octet par octet de la mémoire écran (MODE~1 à~4) et pixel par pixel de l'écran rendu (MODE~1 à~3) \\
   \id{amiga-sprite} & validé par émulateur & FS-UAE 3.0.3 \cite{fsuae} (A500, Kickstart 1.3), sprites simples et attachés \\
   \id{amiga-aga-sprite} & validé par émulateur & FS-UAE 3.0.3 (A1200, Kickstart 40.063 fournie par l'utilisateur) : 16, 32 et 64 pixels, attaché 64, \texttt{BPLCON4} \texttt{\$0011}, \texttt{\$0033}, \texttt{\$0022}, couleurs 24 bits (banques 0 et 1) ; comparaison RVB à $\pm 3$ \\
@@ -4257,7 +4382,7 @@ cargo run -p sprite-verify -- amiga      # amiga-sprite simple et attaché dans 
 cargo run -p sprite-verify -- aga        # amiga-aga-sprite 16/32/64 px dans FS-UAE (A1200)
 cargo run -p sprite-verify -- amiga-sw   # amiga-planar + amiga-asm (7 modes x 2 routines) dans FS-UAE
 cargo run -p sprite-verify -- apple2     # a2-hgr, a2-lores, a2-dhgr + routines 6502 dans MAME (apple2e, HGR, LGR, DLGR, DHGR)
-cargo run -p sprite-verify -- apple2gs   # gs-shr + gs_draw_masked, puis palette par ligne et remplissage + gs_draw_scb
+cargo run -p sprite-verify -- apple2gs   # gs-shr + gs_draw_masked, puis palette par ligne, remplissage et mode 640 + gs_draw_scb
                                          # (65816) dans MAME (ROM 03 et ROM 01)
 cargo run -p sprite-verify -- archimedes # archimedes-sprite + archimedes-asm dans MAME (modes 9, 12, 13)
 cargo run -p sprite-verify -- atari      # atari-planar + atari-asm (ST, STE), falcon-sprite + falcon-asm
@@ -4576,7 +4701,9 @@ une autre palette (ligne~7 entièrement transparente), avec 16 palettes de
 test distinctes, aux mêmes positions, et enfin, en mode remplissage, un
 sprite de 24×16 points riche en points~0 (ligne~7 vide) sur un fond
 \texttt{\$3C05} dont le premier point de chaque ligne vaut~0, aux mêmes
-positions. Les fichiers de travail (sources,
+positions, et enfin, en mode 640, un sprite de 32×16 points (ligne~7
+vide, points transparents) d'abord avec la palette standard, puis avec
+16 couleurs toutes différentes, aux mêmes positions. Les fichiers de travail (sources,
 binaires, captures, image attendue, différences, \fichier{rapport.txt}) sont
 écrits dans \fichier{target/verify/<cible>/}. L'outil affiche
 \enquote{RÉUSSI} ou \enquote{ÉCHEC} pour chaque cible, suivi du détail ; son
@@ -4658,7 +4785,14 @@ palette et niveaux YJK d'openMSX). Toujours le 28 novembre 2026, la cible
 donné 0 point différent dans MAME~0.264 avec les deux ROM ; en
 remplissage, le modèle donnait d'abord 45 écarts, tous en tête de ligne,
 jusqu'à la prise en compte de la table \texttt{fillmode\_init} de MAME
-(un~0 en tête de ligne prend la couleur~2 pour la palette~0). openMSX convertissant les niveaux de
+(un~0 en tête de ligne prend la couleur~2 pour la palette~0). Le même
+jour, en mode 640, elle a donné 0 point différent avec la palette
+standard (avec l'une ou l'autre répartition des sous-palettes) et, avec
+16 couleurs distinctes, 0 point différent selon la répartition de MAME
+contre 28\,800 selon celle d'Apple, retenue par l'éditeur : c'est la
+mesure du désaccord entre MAME et la documentation
+(section~\ref{sec:iigs-640}), et la raison du statut \enquote{validé par
+tests (vecteurs)} de ce mode. openMSX convertissant les niveaux de
 couleur de façon non linéaire (niveau 3 sur 7 affiché 118 sur 255), chaque
 pixel capturé est d'abord rattaché à la plus proche des couleurs présentes
 à l'écran attendu. Seule exception, attendue : sur

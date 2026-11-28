@@ -46,7 +46,7 @@ L'arborescence réelle diffère légèrement de la proposition de
 vide ; le seul test d'intégration est
 \fichier{crates/sprite-formats/tests/workflow.rs}. Les décisions
 d'architecture sont consignées dans
-\fichier{docs/developer/architecture-decisions.md} (ADR-001 à ADR-048) et la
+\fichier{docs/developer/architecture-decisions.md} (ADR-001 à ADR-049) et la
 traçabilité des exigences dans \fichier{docs/requirements/traceability.md}.
 Le répertoire \fichier{examples/} contient trois projets d'exemple
 (\fichier{c64-multicolore.rsprite}, \fichier{msx1-scene.rsprite},
@@ -200,7 +200,8 @@ turbo~R), \fichier{enterprise} (cible
 (cible \code{apple2}, haute, basse, double basse et double haute
 résolution de l'Apple //e dans MAME) et
 \fichier{apple2gs} (cible \code{apple2gs}, super haute résolution 320 de
-l'Apple IIGS dans MAME, palette~0, palette par ligne et mode remplissage) ; le Falcon est une cible de \fichier{atari}) qui exécute
+l'Apple IIGS dans MAME, palette~0, palette par ligne et mode remplissage, puis
+octets et positions du mode 640) ; le Falcon est une cible de \fichier{atari}) qui exécute
 des exports natifs dans quatorze émulateurs : Fuse,
 VICE, cpcec, msxec, openMSX, SimCoupe, FS-UAE (A500 et A1200), Hatari,
 CSpect, dcmoto (sous wine), Oricutron, DOSBox, MAME (Archimedes,
@@ -310,7 +311,7 @@ au mot près, bit de clignotement écrit à~0, programme d'exemple
 relogeable chargé par \code{RESPR}/\code{LBYTES}/\code{CALL} depuis le
 BASIC et lancé par la commande de démarrage de sQLux), ADR-042 (Apple
 IIGS, hors cahier : mode \code{sw-shr320} à palette unique, SCB à~0,
-mode 640 et palettes par ligne écartés ; routine 65816 en mode natif
+mode 640 et palettes par ligne écartés dans un premier temps ; routine 65816 en mode natif
 assemblée par cc65, installé pour ce besoin ; NEWVIDEO écrit avant
 l'image) et ADR-043 (Apple //e, hors cahier : haute résolution éditée en
 140~points logiques de 2~points de l'écran et 6~couleurs, nouvelle
@@ -360,6 +361,16 @@ un~0 en tête de suite ; frame neuve à l'index~1 ; conversion et import
 sans index~0 ; export au format \code{.gsc} des palettes par ligne avec
 l'octet de ligne \hex{\$20}, sans nouvelle routine ; règle de tête de
 ligne de MAME constatée, dont l'éditeur ne dépend pas ; remplissage
-combiné aux palettes par ligne non proposé). Aucun crate ni
+combiné aux palettes par ligne non proposé), enfin ADR-049 (Apple IIGS,
+mode 640 : mode \code{sw-shr640} à 16~entrées et palette standard de
+QuickDraw~II ; répartition des sous-palettes de la documentation
+d'Apple, de Clemens et de KEGS (point~0 d'un octet → entrées 8--11)
+retenue contre celle de MAME (0--3) ; contrainte du sprite
+\code{Constraint::Shr640Columns}, qui porte sur la \emph{couleur} d'un
+point et non sur son index, l'export écrivant la position de cette
+couleur dans la sous-palette ; vérification dans MAME limitée à ce qui
+ne dépend pas du désaccord, avec la palette standard, et mesure de
+l'écart sur une palette distincte ; statut des exports \enquote{validé
+par tests} pour ce mode par \code{status\_for}). Aucun crate ni
 dépendance n'a été ajouté au jalon~5 : les \fichier{Cargo.toml} sont
 inchangés, seuls des modules l'ont été.

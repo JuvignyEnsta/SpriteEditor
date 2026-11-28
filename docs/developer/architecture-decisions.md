@@ -271,6 +271,13 @@ Format court : contexte, décision, conséquences. Les décisions sont réversib
 - **Constat** : en tête de ligne, MAME 0.264 remplit avec `fillmode_init[SCB & $1F]` (couleur 2 pour la palette 0, couleur `n` sinon), règle issue de tests sur matériel selon son commentaire ; la vérification l'applique au fond, l'éditeur n'en dépend pas puisqu'il interdit un 0 en tête de suite.
 - **Non proposé** : remplissage combiné aux palettes par ligne (un mode de plus, sans demande).
 
+## ADR-049 — Apple IIGS : mode 640, répartition d'Apple et règle portant sur la couleur
+
+- **Contexte** : MAME 0.264 (et sa version actuelle) attribue au point k d'un octet les entrées `4k` à `4k + 3` ; la documentation d'Apple (table 4-21 du *Hardware Reference*), Clemens et KEGS attribuent 8–11, 12–15, 0–3, 4–7. L'ADR-042 avait différé le mode pour ce désaccord.
+- **Décision** : l'éditeur suit **Apple** (trois sources indépendantes de MAME contre une). La vérification dans MAME porte sur ce qui ne dépend pas du désaccord : avec la palette standard de QuickDraw II (sous-palettes paires égales, impaires égales), les deux répartitions donnent la même image et la comparaison est exacte (octets, positions, SCB) ; un second cas à palette distincte mesure l'écart (28 800 points). Les exports de ce mode portent le statut « validé par tests (vecteurs) » (`status_for`) : aucun émulateur exécuté ne confirme la répartition retenue.
+- **Décision (modèle)** : la règle `Shr640Columns` porte sur la **couleur** (code de l'entrée), pas sur l'index : un point est valide si sa couleur figure dans la sous-palette de sa colonne, et l'export écrit la position de cette couleur (`shr640_value`). C'est ce que le matériel affiche ; avec la palette standard, noir et blanc vont partout, et une frame neuve (index 0, noir) est conforme. Une règle sur l'index aurait rendu toute frame neuve invalide dans trois colonnes sur quatre.
+- **Suite possible** : vérification de la répartition dans un émulateur qui la suit (KEGS/GSplus ou Clemens, non installés), ou sur matériel.
+
 ## ADR-012 — Chaînes de l'interface
 
 - **Décision provisoire** : les chaînes sont en français, directement dans le code de l'application et des diagnostics. L'extraction vers un catalogue de traduction (par exemple Fluent) est inscrite dans la feuille de route. Les identifiants de code et les codes de diagnostic (`spectrum.attr.colors`…) sont stables et en anglais.

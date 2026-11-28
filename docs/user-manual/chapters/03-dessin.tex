@@ -248,6 +248,20 @@ opaque à sa gauche, est affiché en magenta et signalé par \id{fill.start}
 (section~\ref{sec:fill-start}). Une frame neuve est remplie de
 l'index~1.
 
+\paragraph{Apple IIGS en mode 640.} En \id{apple2gs/sw-shr640}
+(section~\ref{sec:iigs-640}), la palette est libre (16 entrées parmi
+4096), mais chaque colonne ne lit que 4 entrées : les colonnes $4n$
+lisent les entrées 8 à~11, $4n+1$ les entrées 12 à~15, $4n+2$ les
+entrées 0 à~3 et $4n+3$ les entrées 4 à~7. L'infobulle de chaque pastille
+l'indique (\enquote{index 9 (colonnes 4n+0) --- \$00F}). Ce qui compte
+est la \textbf{couleur} peinte : un point est conforme si sa couleur
+figure parmi les 4 entrées de sa colonne, quel que soit l'index choisi.
+Avec la palette standard, le noir et le blanc vont partout, le bleu et le
+jaune dans les colonnes paires, le rouge et le vert dans les colonnes
+impaires ; une autre teinte s'obtient par tramage
+(section~\ref{sec:shr640-column}). La grille a un pas de 4×8 (un octet) ;
+une frame neuve, noire, est conforme.
+
 \section{Les outils de dessin}
 \label{sec:outils}
 

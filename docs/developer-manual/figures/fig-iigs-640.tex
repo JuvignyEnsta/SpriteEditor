@@ -1,0 +1,117 @@
+% Apple IIGS, mode 640 (mode sw-shr640, 28 novembre 2026, ADR-049,
+% référence [iigs-640]).
+% En haut : un octet de l'image ($1B = %00 01 10 11, valeurs 0, 1, 2, 3
+% pour les points 0 à 3) et les sous-palettes qu'il désigne selon la
+% documentation d'Apple (table 4-21, Clemens, KEGS ; suivie par
+% l'éditeur : shr640_base = 8, 12, 0, 4) et selon MAME 0.264
+% (screen_update_GS : 0, 4, 8, 12). Avec la palette standard de
+% QuickDraw II (SHR640_DEFAULT), les deux répartitions affichent les mêmes
+% couleurs : noir, rouge, jaune, blanc.
+% En bas : shr640_value (règle portant sur la couleur), le diagnostic
+% shr640.column et la réparation shr640_nearest du test
+% validate::tests::shr640_columns_positive_and_negative.
+% Sources : crates/sprite-hardware/src/profiles/apple2gs.rs, validate.rs,
+% repair.rs ; crates/sprite-verify/src/apple2gs.rs (MAP640_APPLE,
+% MAP640_MAME).
+\begin{tikzpicture}[
+    pe/.style={draw, minimum width=0.6cm, minimum height=0.5cm, font=\scriptsize\ttfamily, inner sep=0pt},
+    bt/.style={draw, minimum width=1.2cm, minimum height=0.55cm, font=\scriptsize\ttfamily, inner sep=0pt, fill=enumhead},
+    lbl/.style={font=\scriptsize, align=center},
+    note/.style={font=\tiny, anchor=north west, align=left, text width=#1},
+    note/.default=4.0cm,
+    ttl/.style={font=\footnotesize\bfseries, anchor=south west},
+    pa/.style={-{Stealth[length=4pt]}, semithick}]
+  \definecolor{gsblue}{RGB}{0,0,255}     % $00F
+  \definecolor{gsyel}{RGB}{255,255,0}    % $FF0
+  \definecolor{gsred}{RGB}{221,0,0}      % $D00
+  \definecolor{gsgreen}{RGB}{0,238,0}    % $0E0
+  \colorlet{p0}{blue!70!black}
+  \colorlet{p1}{red!70!black}
+  \colorlet{p2}{green!45!black}
+  \colorlet{p3}{orange!85!black}
+
+  % Palette standard (SHR640_DEFAULT) : couleur de fond et de texte par entrée.
+  \def\stdpal{black/white, gsblue/white, gsyel/black, white/black,
+               black/white, gsred/white, gsgreen/black, white/black,
+               black/white, gsblue/white, gsyel/black, white/black,
+               black/white, gsred/white, gsgreen/black, white/black}
+
+  % --- Répartition d'Apple (en haut) ---------------------------------------------
+  \node[ttl] at (-0.3,2.95) {Apple (table 4-21, Clemens, KEGS ; éditeur : \texttt{shr640\_base})};
+  \foreach \f/\t [count=\i from 0] in \stdpal
+    \node[pe, fill=\f, text=\t] (a\i) at (\i*0.6,2.3) {\i};
+  \foreach \b/\z/\k/\c in {8/11/0/p0, 12/15/1/p1, 0/3/2/p2, 4/7/3/p3}
+    \draw[very thick, \c] ([yshift=1pt]a\b.north west) -- ([yshift=1pt]a\z.north east)
+      node[midway, above, font=\tiny, text=\c] {point \k};
+  % Entrées affichées pour l'octet $1B : base + valeur.
+  \foreach \e/\c in {8/p0, 13/p1, 2/p2, 7/p3}
+    \draw[ultra thick, \c] (a\e.south west) rectangle (a\e.north east);
+
+  % --- Octet de l'image (au milieu) ----------------------------------------------
+  \foreach \v/\c [count=\k from 0] in {00/p0, 01/p1, 10/p2, 11/p3}
+    \node[bt, draw=\c, thick] (b\k) at (3.0+\k*1.2,0) {\%\v};
+  \foreach \r [count=\k from 0] in {7--6, 5--4, 3--2, 1--0}
+    \node[font=\tiny, anchor=east] at (b\k.north east) [yshift=4pt, xshift=-1pt] {b\r};
+  \node[lbl, anchor=east] at (2.3,0) {octet \texttt{\$1B}\\(160 par ligne)};
+  \node[note=2.3cm] at (7.85,0.28)
+    {point~$k$ = colonne $4c + k$ ;\\ valeur 2 bits = position\\ dans la sous-palette.};
+  % Flèches vers la répartition d'Apple (haut) et de MAME (bas).
+  \draw[pa, p0] (b0.north) -- (a9.south);
+  \draw[pa, p1] (b1.north) -- (a13.south);
+  \draw[pa, p2] (b2.north) -- (a1.south);
+  \draw[pa, p3] (b3.north) -- (a5.south);
+
+  % --- Répartition de MAME (en bas) ------------------------------------------------
+  \foreach \f/\t [count=\i from 0] in \stdpal
+    \node[pe, fill=\f, text=\t] (m\i) at (\i*0.6,-2.3) {\i};
+  \foreach \b/\z/\k/\c in {0/3/0/p0, 4/7/1/p1, 8/11/2/p2, 12/15/3/p3}
+    \draw[very thick, \c] ([yshift=-1pt]m\b.south west) -- ([yshift=-1pt]m\z.south east)
+      node[midway, below, font=\tiny, text=\c] {point \k};
+  \foreach \e/\c in {0/p0, 5/p1, 10/p2, 15/p3}
+    \draw[ultra thick, \c] (m\e.south west) rectangle (m\e.north east);
+  \draw[pa, p0, dashed] (b0.south) -- (m1.north);
+  \draw[pa, p1, dashed] (b1.south) -- (m5.north);
+  \draw[pa, p2, dashed] (b2.south) -- (m9.north);
+  \draw[pa, p3, dashed] (b3.south) -- (m13.north);
+  \node[ttl, anchor=north west] at (-0.3,-2.95) {MAME 0.264 (\texttt{screen\_update\_GS}) : point~$k$ → entrées $4k$ à $4k+3$};
+
+  % --- Résultat affiché ---------------------------------------------------------------
+  \node[ttl] at (10.2,1.0) {Couleurs affichées};
+  \node[font=\scriptsize, anchor=west] at (10.2,0.55) {Apple : 8, 13, 2, 7};
+  \node[font=\scriptsize, anchor=west] at (10.2,-0.55) {MAME : 0, 5, 10, 15};
+  \foreach \f [count=\k from 0] in {black, gsred, gsyel, white} {
+    \node[pe, fill=\f] at (10.5+\k*0.6,0.05) {};
+    \node[pe, fill=\f] at (10.5+\k*0.6,-1.05) {};
+  }
+  \node[note=3.6cm] at (10.2,-1.45)
+    {palette standard : sous-palettes paires égales (noir, bleu, jaune,
+    blanc), impaires égales (noir, rouge, vert, blanc) → \textbf{même
+    image} : la vérification dans MAME est exacte (octets, positions,
+    SCB). Palette distincte : 28\,800 points différents.};
+
+  % --- Règle portant sur la couleur ---------------------------------------------------
+  \begin{scope}[yshift=-5.0cm]
+    \node[ttl] at (-0.3,0.45) {\texttt{shr640\_value(codes, v, x)} : colonne $x = 0$, sous-palette 8--11};
+    \foreach \e/\f/\t [count=\i from 0] in {8/black/white, 9/gsblue/white, 10/gsyel/black, 11/white/black}
+      \node[pe, fill=\f, text=\t] (s\i) at (0.3+\i*0.6,-0.1) {\e};
+    \node[font=\tiny, anchor=north] at (s0.south) {$k=0$};
+    \node[font=\tiny, anchor=north] at (s1.south) {$k=1$};
+    \node[font=\tiny, anchor=north] at (s2.south) {$k=2$};
+    \node[font=\tiny, anchor=north] at (s3.south) {$k=3$};
+    \node[note=6.6cm] at (3.0,0.2)
+      {entrée $v = 9$ (bleu) : $k = 1$, valeur \texttt{\%01} ;\\
+      entrée $v = 1$ (bleu de la sous-palette 0--3) : même code que
+      l'entrée~9 → $k = 1$, \textbf{conforme} ;\\
+      entrée $v = 0$ (noir, frame neuve) : même code que l'entrée~8 →
+      $k = 0$ ;\\
+      entrée $v = 5$ (rouge \texttt{\$D00}) : aucun code égal →
+      \texttt{None} → diagnostic \texttt{shr640.column} ; réparation
+      \texttt{shr640\_nearest} → entrée~8 (noir, la plus proche).};
+    \node[draw, rounded corners=1pt, font=\tiny\ttfamily, align=left, anchor=north west,
+      text width=4.6cm, fill=codebg] at (10.0,0.3)
+      {let code = codes.get(v as usize)?;\\
+      let base = shr640\_base(x);\\
+      (0..4).find(|\&k| codes.get(\\
+      \quad(base + k) as usize) == Some(code))};
+  \end{scope}
+\end{tikzpicture}

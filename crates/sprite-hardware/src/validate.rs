@@ -766,6 +766,12 @@ pub enum BlockProblem {
     PartialMask,
     /// Couleurs d'un groupe YJK sans chrominance commune.
     YjkColors,
+    /// Mode 640 (Apple IIGS) : points dont l'entrée n'appartient pas à la
+    /// sous-palette de leur colonne.
+    Shr640Column {
+        /// Nombre de points fautifs sur la ligne.
+        pixels: u32,
+    },
     /// Mode remplissage (Apple IIGS) : points 0 en début de suite, dont la
     /// couleur serait celle du décor.
     FillStart {
@@ -884,6 +890,13 @@ impl BlockIssue {
                 ),
                 "quantifier le groupe en YJK (réparation assistée)",
             ),
+            BlockProblem::Shr640Column { pixels } => (
+                format!(
+                    "ligne {} : {pixels} point(s) dont la couleur manque à la sous-palette de leur colonne (mode 640 : colonnes 4n → entrées 8–11, 4n+1 → 12–15, 4n+2 → 0–3, 4n+3 → 4–7)",
+                    self.rect.y
+                ),
+                "employer une couleur de la sous-palette de la colonne, ou l'y ajouter (réparation assistée : couleur la plus proche de la sous-palette)",
+            ),
             BlockProblem::FillStart { pixels } => (
                 format!(
                     "ligne {} : {pixels} point(s) de remplissage (index 0) au début d'une suite ; leur couleur serait celle du décor à gauche du sprite",
@@ -991,6 +1004,26 @@ fn spectrum_normalize(ctx: &ColorContext, c: HwColor) -> HwColor {
     }
 }
 
+/// Points opaques de la ligne `y` dont la couleur (code de l'entrée) ne
+/// figure pas dans la sous-palette de leur colonne (mode 640 de l'Apple
+/// IIGS).
+pub fn shr640_wrong_points(
+    frame: &Frame,
+    ctx: &ColorContext,
+    t: Transparency,
+    y: i32,
+) -> Vec<Point> {
+    use crate::profiles::apple2gs::shr640_value;
+    (0..frame.size().width as i32)
+        .map(|x| Point::new(x, y))
+        .filter(|&p| frame.is_opaque(p, t))
+        .filter(|&p| {
+            let v = frame.pixels.get(p).unwrap_or(0);
+            shr640_value(&ctx.codes, v, p.x as u32).is_none()
+        })
+        .collect()
+}
+
 /// Analyse une contrainte de bloc sur une frame.
 pub fn block_issues(
     constraint: Constraint,
@@ -1007,7 +1040,8 @@ pub fn block_issues(
         | Constraint::HoldAndModify(_)
         | Constraint::AppleHgrGroups
         | Constraint::LinePalette { .. }
-        | Constraint::FillMode => Size::new(frame.size().width, 1),
+        | Constraint::FillMode
+        | Constraint::Shr640Columns => Size::new(frame.size().width, 1),
     };
     let size = frame.size();
     let mut out = Vec::new();
@@ -1031,6 +1065,18 @@ pub fn block_issues(
             }
             if constraint == Constraint::AppleHgrGroups {
                 out.extend(hgr_row_issues(ctx, frame, transparency, rect.y));
+                continue;
+            }
+            if constraint == Constraint::Shr640Columns {
+                let n = shr640_wrong_points(frame, ctx, transparency, rect.y).len();
+                if n > 0 {
+                    out.push(BlockIssue {
+                        code: "shr640.column",
+                        rect,
+                        problem: BlockProblem::Shr640Column { pixels: n as u32 },
+                        usage,
+                    });
+                }
                 continue;
             }
             if constraint == Constraint::FillMode {
@@ -1156,7 +1202,8 @@ pub fn block_issues(
                 | Constraint::AppleHgrGroups
                 | Constraint::YjkPalette
                 | Constraint::LinePalette { .. }
-                | Constraint::FillMode => {}
+                | Constraint::FillMode
+                | Constraint::Shr640Columns => {}
                 Constraint::BrightHalves { .. } => {
                     // Index distincts (la moitié de la CLUT dépend de l'index).
                     let halves: Vec<Px> = usage.iter().map(|&(i, _)| i / 8).collect();
@@ -1355,6 +1402,48 @@ mod tests {
         let fixed = crate::repair::repair_frame(mode, &ctx, p.frame(fr()).unwrap()).unwrap();
         *p.frame_mut(fr()).unwrap() = fixed.frame;
         assert!(!validate_project(&p).has_errors(), "{:?}", codes(&p));
+    }
+
+    #[test]
+    fn shr640_columns_positive_and_negative() {
+        // Apple IIGS, mode 640 : colonne 4n → entrées 8–11, 4n+1 → 12–15,
+        // 4n+2 → 0–3, 4n+3 → 4–7.
+        let (_, mode) = find_mode("apple2gs", "sw-shr640").unwrap();
+        let mut p = Project::new(
+            "t",
+            "apple2gs",
+            "sw-shr640",
+            default_palette(mode),
+            Size::new(8, 1),
+            0,
+        )
+        .unwrap();
+        for (x, v) in [9u32, 13, 1, 5, 11, 15, 3, 7].iter().enumerate() {
+            paint(&mut p, x as i32, 0, *v);
+        }
+        let codes = |p: &Project| {
+            validate_project(p)
+                .diagnostics
+                .iter()
+                .map(|d| d.code)
+                .collect::<Vec<_>>()
+        };
+        assert!(!validate_project(&p).has_errors(), "{:?}", codes(&p));
+        // Positif : entrée 1 (bleu de la sous-palette 0–3) en colonne 0 :
+        // le bleu figure aussi dans la sous-palette 8–11 (entrée 9).
+        paint(&mut p, 0, 0, 1);
+        assert!(!validate_project(&p).has_errors(), "{:?}", codes(&p));
+        // Négatif : entrée 5 (rouge) en colonne 0, sous-palette 8–11 sans
+        // rouge (noir, bleu, jaune, blanc).
+        paint(&mut p, 0, 0, 5);
+        assert_eq!(codes(&p), vec!["shr640.column"]);
+        // Réparation : couleur la plus proche de la sous-palette 8–11 (noir,
+        // entrée 8).
+        let ctx = crate::ColorContext::for_sprite(mode, &p, &p.sheets[0].sprites[0]);
+        let fixed = crate::repair::repair_frame(mode, &ctx, p.frame(fr()).unwrap()).unwrap();
+        *p.frame_mut(fr()).unwrap() = fixed.frame;
+        assert!(!validate_project(&p).has_errors(), "{:?}", codes(&p));
+        assert_eq!(p.frame(fr()).unwrap().pixels.get(Point::new(0, 0)), Some(8));
     }
 
     #[test]

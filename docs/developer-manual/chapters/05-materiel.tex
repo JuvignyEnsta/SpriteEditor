@@ -180,6 +180,15 @@ section~\ref{sec:mat-msx2-yae}).
     Règle \emph{du sprite}, évaluée ligne par ligne comme
     \code{HoldAndModify} : \code{screen\_constraint()} l'exclut et
     \code{attribute\_block()} renvoie \code{None} ;
+  \item \code{Constraint::Shr640Columns} (28~novembre 2026, hors cahier,
+    ADR-049) : mode 640 de l'Apple IIGS (\code{apple2gs/sw-shr640},
+    section~\ref{sec:mat-iigs-640}). Variante sans paramètre : la
+    \emph{couleur} (code de l'entrée) d'un pixel opaque de la colonne~$x$
+    doit figurer dans la sous-palette de sa position dans l'octet
+    ($x \bmod 4$ → entrées 8--11, 12--15, 0--3, 4--7 ; code
+    \code{shr640.column}). Règle \emph{du sprite}, évaluée ligne par
+    ligne comme \code{FillMode} : \code{screen\_constraint()} l'exclut et
+    \code{attribute\_block()} renvoie \code{None} ;
   \item \code{Constraint::UniformBlockMask \{block\}} (jalon~5, ADR-035) :
     contrainte générique sur le \emph{masque} seul. Chaque bloc
     \code{block}, aligné sur l'origine du sprite, est entièrement opaque ou
@@ -252,15 +261,16 @@ contrainte de blocs de l'écran (\code{SpectrumAttributes} : 8×8 ;
 \code{AppleHgrGroups}, ni \code{YjkPalette} (règle qui dépend de la
 palette de chaque sprite, que les scènes ne vérifient donc pas,
 section~\ref{sec:mat-msx2-yae}), ni \code{FillMode} (règle du sprite,
-section~\ref{sec:mat-iigs-fill}) ; \code{LinePalette} n'a pas de bloc
+section~\ref{sec:mat-iigs-fill}), ni \code{Shr640Columns} (règle du
+sprite, section~\ref{sec:mat-iigs-640}) ; \code{LinePalette} n'a pas de bloc
 (\code{attribute\_block()} renvoie \code{None}) mais \emph{est} une
 contrainte de l'écran, le SCB valant pour toute la ligne
 (section~\ref{sec:mat-iigs-scb}) : la règle HAM porte sur le voisin de gauche de chaque
 pixel, à l'intérieur du sprite, et ne produit ni grille de blocs ni clash
 de scène ; il en va de même des groupes de l'Apple //e, comptés en octets
 depuis le bord du sprite (\code{attribute\_block()} renvoie \code{None}
-pour ces trois variantes, pour \code{LinePalette} et pour
-\code{FillMode}, si bien que \code{apple2e/sw-hgr} n'a pas de
+pour ces trois variantes, pour \code{LinePalette}, pour
+\code{FillMode} et pour \code{Shr640Columns}, si bien que \code{apple2e/sw-hgr} n'a pas de
 damier de blocs : sa grille 7×8 vient du champ \code{grid}) ;
 \code{ModeProfile::ham() -> Option<HamMode>} renvoie la
 variante HAM du mode, s'il en a une, et \code{ModeProfile::base\_palette()
@@ -342,12 +352,12 @@ par \code{sw-lgr}, \code{sw-dlgr} et \code{sw-dhgr},
 section~\ref{sec:mat-a2}) puis l'Apple IIGS \code{apple2gs} (même
 famille, modèles \enquote{Apple IIGS (ROM 01)} et \enquote{Apple IIGS (ROM
 03)}, mode \code{sw-shr320}, rejoint le 28~novembre par
-\code{sw-shr320-scb} puis \code{sw-shr320-fill},
+\code{sw-shr320-scb}, \code{sw-shr320-fill} puis \code{sw-shr640},
 section~\ref{sec:mat-iigs}) sont ajoutés en
 fin de tableau, après le Falcon. Le
 tableau compte désormais \textbf{29~machines (les 22~familles du cahier,
 plus le Sinclair QL, l'Apple //e et l'Apple IIGS) et
-102~modes} (71 au décompte de \code{sprite-cli profiles} du 23~novembre
+103~modes} (71 au décompte de \code{sprite-cli profiles} du 23~novembre
 2026, après l'ajout des six modes graphiques du DAI ; puis \code{sw-ehb} et
 \code{sw-ham6} de l'Amiga OCS/ECS le 24, \code{sw-ham8} de l'AGA et les
 cinq modes LPIXEL et ATTRIBUTE de l'Enterprise le 25, puis les deux modes
@@ -356,10 +366,10 @@ et enfin la basse, la double basse et la double haute résolution de
 l'Apple //e le 26 ; 88 modes le 26~novembre au soir, puis 90 avec les
 sprites matériels du MSX2+ et du turbo~R, puis 98 le 28~novembre avec
 leurs modes bitmap SCREEN~5 à~8, 100 le même jour avec SCREEN~10/11,
-puis 101 avec le mode à palette par ligne de l'Apple IIGS et 102 avec
-son mode remplissage :
-102 modes au décompte de \code{cargo run -q -p sprite-cli -{}- profiles}
-du 28~novembre 2026 et 102 lignes \enquote{export natif testé} dans
+puis 101 avec le mode à palette par ligne de l'Apple IIGS, 102 avec
+son mode remplissage et 103 avec son mode 640 :
+103 modes au décompte de \code{cargo run -q -p sprite-cli -{}- profiles}
+du 28~novembre 2026 et 103 lignes \enquote{export natif testé} dans
 \fichier{support-matrix.md}),
 les modes \code{sw-yjk}, \code{sw-yae}, \code{hw-sprite-m2} et
 \code{sw-screen5} à \code{sw-screen8} étant comptés pour chaque machine
@@ -516,6 +526,8 @@ machine : Sinclair QL (tableau~\ref{tab:ql-modes}), Apple IIGS
 \code{Aligned} 2, 320×200 ; \code{sw-shr320-scb} : 256 \code{Free}
 parmi 4\,096, mêmes champs, \code{LinePalette \{bank: 16\}} ;
 \code{sw-shr320-fill} : champs de \code{sw-shr320}, \code{FillMode} ;
+\code{sw-shr640} : 16 \code{Free} parmi 4\,096, \code{Mask},
+\code{Aligned} 4, 640×200, pixel 1:2, \code{Shr640Columns} ;
 tableau~\ref{tab:iigs-modes}) et Apple //e
 (\code{apple2e/sw-hgr} : 6 \code{Fixed}, \code{Mask}, \code{Aligned} 7,
 140×192 points logiques, pixel 2:1, \code{AppleHgrGroups} ;
@@ -975,7 +987,14 @@ demandé la onzième, \code{FillMode}, sans paramètre : aucune règle ne
 donnait à un index la couleur de son voisin de gauche (\code{HoldAndModify}
 le fait pour une couleur directe modifiée, pas pour un index qui répète) ;
 le module \code{sprite\_hardware::fill} et
-\code{ModeProfile::fill\_mode} l'accompagnent. La
+\code{ModeProfile::fill\_mode} l'accompagnent. Son mode 640
+(\code{sw-shr640}, ADR-049, section~\ref{sec:mat-iigs-640}) a demandé
+la douzième, \code{Shr640Columns}, sans paramètre elle aussi : aucune
+contrainte ne faisait dépendre les couleurs permises de la \emph{colonne}
+d'un point ; les fonctions \code{shr640\_base}, \code{shr640\_value},
+\code{shr640\_palette} (\fichier{profiles/apple2gs.rs}),
+\code{shr640\_wrong\_points} (\fichier{validate.rs}) et
+\code{shr640\_nearest} (\fichier{repair.rs}) l'accompagnent. La
 figure~\ref{fig:jalon5-classes} rassemble les éléments publics ajoutés et
 leurs liens avec \crate{sprite-formats} ; sa quatrième colonne regroupe
 ceux du QL puis, en dessous, ceux de l'Apple //e et de l'Apple IIGS.
@@ -2978,7 +2997,7 @@ avec la note \enquote{Le second écran recouvre les variables système de
 QDOS ; le clignotement change la suite de la ligne.} Vérification dans
 sQLux : section~\ref{sec:verif-ql}.
 
-\subsection{Apple IIGS : super haute résolution 320×200 (ajout hors cahier)}
+\subsection{Apple IIGS : super haute résolution 320 et 640 (ajout hors cahier)}
 \label{sec:mat-iigs}
 
 L'Apple IIGS est absent du cahier d'inception : il a été ajouté le
@@ -2986,15 +3005,18 @@ L'Apple IIGS est absent du cahier d'inception : il a été ajouté le
 et~03 (exigence M25 de \fichier{traceability.md}, ADR-042). Le profil
 \code{apple2gs} (\fichier{profiles/apple2gs.rs}, famille
 \enquote{Apple}, modèles \enquote{Apple IIGS (ROM 01)} et \enquote{Apple
-IIGS (ROM 03)}) ouvre la super haute résolution (SHR) en 320~points, en
-sprites \emph{logiciels} masqués, sous trois modes : \code{sw-shr320},
+IIGS (ROM 03)}) ouvre la super haute résolution (SHR) en 320 et
+640~points, en sprites \emph{logiciels} masqués, sous quatre modes :
+\code{sw-shr320},
 palette~0 pour tout l'écran (référence \code{[iigs-shr]}
 \cite{iigs-hwref,a2-mame}), et, depuis le 28~novembre 2026,
 \code{sw-shr320-scb}, \textbf{une palette par ligne} (référence
 \code{[iigs-scb]}, exigence M25b, ADR-047,
 section~\ref{sec:mat-iigs-scb}), puis \code{sw-shr320-fill}, le
 \textbf{mode remplissage} (référence \code{[iigs-fill]}, exigence M25c,
-ADR-048, section~\ref{sec:mat-iigs-fill}). Le matériel est le même :
+ADR-048, section~\ref{sec:mat-iigs-fill}), et enfin \code{sw-shr640}, le
+\textbf{mode 640} (référence \code{[iigs-640]}, exigence M25d, ADR-049,
+section~\ref{sec:mat-iigs-640}). Le matériel est le même :
 
 \begin{itemize}
   \item \textbf{image} : \hex{\$E1:2000}, 200~lignes de
@@ -3004,7 +3026,9 @@ ADR-048, section~\ref{sec:mat-iigs-fill}). Le matériel est le même :
     24~bits (section~\ref{sec:asm-iigs}). En mode 320, \textbf{2~points
     par octet}, quartet de poids fort = point de gauche, valeur = index
     0--15 dans la palette de la ligne (fonction \code{screen\_update\_GS}
-    de MAME) ;
+    de MAME) ; en mode 640, \textbf{4~points par octet}, bits 7--6 =
+    point de gauche, valeur 0--3 dans la sous-palette de la position du
+    point (section~\ref{sec:mat-iigs-640}) ;
   \item \textbf{SCB} (\emph{scan-line control byte}) : un octet par
     ligne en \hex{\$E1:9D00} + ligne ; bit~7 = mode 640, bit~6 =
     interruption de fin de ligne, bit~5 = remplissage (\emph{fill mode}),
@@ -3012,8 +3036,9 @@ ADR-048, section~\ref{sec:mat-iigs-fill}). Le matériel est le même :
     \code{sw-shr320} les met \textbf{tous à~0} (palette~0 et mode 320 sur
     tout l'écran), \code{sw-shr320-scb} écrit dans celui de chaque ligne
     non vide du sprite son numéro de palette, bits 7 à~4 nuls (mode 320,
-    ni interruption ni remplissage), et \code{sw-shr320-fill} y écrit
-    \hex{\$20} (remplissage, palette~0) ;
+    ni interruption ni remplissage), \code{sw-shr320-fill} y écrit
+    \hex{\$20} (remplissage, palette~0) et \code{sw-shr640}
+    \hex{\$80} (mode 640, palette~0) ;
   \item \textbf{palettes} : 16 palettes de 16~mots en \hex{\$E1:9E00}
     (32~octets par palette, palette~$n$ en $\hex{\$E1:9E00} + 32n$, soit
     256~couleurs au plus à l'écran) ; une couleur est un mot \hex{\$0RGB} en
@@ -3035,9 +3060,9 @@ ADR-048, section~\ref{sec:mat-iigs-fill}). Le matériel est le même :
   \footnotesize
   \caption[Modes de l'Apple IIGS]{Modes de l'Apple IIGS
     (\code{profiles::apple2gs::MODES = \&[SHR320, SHR320\_SCB,
-    SHR320\_FILL]}, constantes privées ; \code{SHR320\_SCB} et
-    \code{SHR320\_FILL} reprennent les champs de \code{SHR320} par
-    \code{..SHR320}).}
+    SHR320\_FILL, SHR640]}, constantes privées ; \code{SHR320\_SCB},
+    \code{SHR320\_FILL} et \code{SHR640} reprennent les champs de
+    \code{SHR320} par \code{..SHR320}).}
   \label{tab:iigs-modes}
   \begin{tabularx}{\linewidth}{@{}lX@{}}
     \toprule
@@ -3064,14 +3089,22 @@ ADR-048, section~\ref{sec:mat-iigs-fill}). Le matériel est le même :
     \code{id}, \code{name} & \code{sw-shr320-fill}, \enquote{Logiciel, super haute résolution 320×200, mode remplissage (index 0 = point de gauche)} \\
     \code{constraints} & \code{\&[Constraint::FillMode]} \\
     \code{references} & \code{["iigs-fill", "iigs-shr"]} \\
+    \midrule
+    \multicolumn{2}{@{}l}{\emph{\code{SHR640} (champs différents ; les autres sont ceux de \code{SHR320})}} \\
+    \code{id}, \code{name} & \code{sw-shr640}, \enquote{Logiciel, super haute résolution 640×200 (4 couleurs par colonne, sous-palettes)} \\
+    \code{screen}, \code{pixel\_aspect} & 640×200, \code{TALL} (1:2, ratio approché) \\
+    \code{size\_rule}, \code{grid} & \code{Aligned \{ width\_multiple: 4, max: 640×200 \}} ; 4×8 \\
+    \code{constraints} & \code{\&[Constraint::Shr640Columns]} \\
+    \code{default\_palette} & \code{\&SHR640\_DEFAULT} (\code{[u32; 16]}), palette standard du mode 640 de QuickDraw~II : \hex{000 00F FF0 FFF 000 D00 0E0 FFF} répétée deux fois (noir, bleu, jaune, blanc ; noir, rouge, vert, blanc) \\
+    \code{references} & \code{["iigs-640", "iigs-shr"]} \\
     \bottomrule
   \end{tabularx}
 \end{table}
 
 \paragraph{Fonction publique.} \code{pixels\_per\_byte(mode\_id: \&str) ->
 Option<u32>} renvoie \code{Some(2)} pour \code{sw-shr320},
-\code{sw-shr320-scb} et \code{sw-shr320-fill} (\code{matches!}) et
-\code{None} sinon : c'est le
+\code{sw-shr320-scb} et \code{sw-shr320-fill}, \code{Some(4)} pour
+\code{sw-shr640} (\code{match}) et \code{None} sinon : c'est le
 seul test d'appartenance au IIGS des exporteurs \code{gs-shr} et
 \code{gs-asm} (section~\ref{sec:exp-iigs}). Le test \code{shr320\_mode}
 vérifie, pour \code{MODES[0]}, l'écran 320×200, les 16~entrées de la
@@ -3085,11 +3118,11 @@ comme les autres modes indexés libres, sans rien changer au modèle. Le
 rendait la couleur d'un point dépendante de son voisin : d'abord prévu,
 il a été ouvert le 28~novembre 2026 sous son propre mode
 (section~\ref{sec:mat-iigs-fill}).
-Le \textbf{mode 640} n'est pas exposé : MAME attribue au point~0 d'un
-octet les couleurs 0--3 de la palette, au point~1 les couleurs 4--7, au
-point~2 les couleurs 8--11 et au point~3 les couleurs 12--15, alors que la
-documentation d'Apple attribue 8--11 au point~0 ; le désaccord n'est pas
-tranché (\fichier{verification.md}, ligne \enquote{Mode 640}). Position à
+Le \textbf{mode 640} a d'abord été différé : MAME et la documentation
+d'Apple ne répartissent pas les sous-palettes de la même façon. Le
+désaccord a été tranché le 28~novembre 2026 en faveur d'Apple et le mode
+ouvert sous son propre profil (ADR-049, section~\ref{sec:mat-iigs-640}).
+Les trois modes 320 ont une position à
 l'\textbf{octet} près (2~points), d'où \code{Aligned} 2 et une grille de
 2~points de large ; transparence par masque, aucun index sacrifié.
 
@@ -3288,7 +3321,9 @@ palette la plus fidèle aux couleurs \emph{d'origine}
 (\code{best\_bank}), et chacun de ses pixels la couleur la plus proche de
 cette palette ; les pixels qui s'écartent \emph{en plus} de leur couleur
 d'origine s'ajoutent à la perte \enquote{\texttt{N pixel(s) ont changé de
-couleur}}. Le test \code{rgba\_to\_iigs\_line\_palettes\_is\_compliant}
+couleur}} (depuis le 28~novembre 2026, un pixel n'y est compté que s'il
+avait la couleur d'origine et que sa nouvelle entrée ne l'a plus : passer
+à une autre entrée de même couleur ne change rien à l'affichage). Le test \code{rgba\_to\_iigs\_line\_palettes\_is\_compliant}
 (\fichier{convert.rs}) convertit le projet RGBA de test vers
 \code{apple2gs/sw-shr320-scb} sans erreur, avec 256~entrées et la perte
 \enquote{16 palettes}. L'import d'une image (\code{import\_image},
@@ -3554,14 +3589,242 @@ remplissage combiné aux palettes par ligne n'est pas proposé (un mode de
 plus, sans demande, ADR-048). Vérification dans MAME, ROM~03 et~01,
 0~point différent : section~\ref{sec:verif-iigs}.
 
-\paragraph{Modes prévus.} \code{planned::APPLE2GS} ne garde qu'une
-entrée : \enquote{Super haute résolution 640×200} (\enquote{640×200, 4
-couleurs par point selon sa colonne (sous-palettes de 4).}, note
-\enquote{MAME et la documentation d'Apple ne répartissent pas les
-sous-palettes de la même façon : à vérifier.}). L'entrée
+\paragraph{Modes prévus.} L'Apple IIGS n'en a plus : l'entrée
 \enquote{Palettes par ligne, mode remplissage} du 26~novembre 2026 a été
 réduite au seul remplissage le 28~novembre, puis retirée le même jour à
-l'ouverture de \code{sw-shr320-fill}.
+l'ouverture de \code{sw-shr320-fill} ; la dernière, \enquote{Super haute
+résolution 640×200}, a disparu à l'ouverture de \code{sw-shr640}
+(section~\ref{sec:mat-iigs-640}), avec la constante
+\code{planned::APPLE2GS} (le catalogue déclare \code{planned: \&[]}).
+
+\subsubsection{Mode 640 : \code{sw-shr640} (ADR-049)}
+\label{sec:mat-iigs-640}
+
+Référence \code{[iigs-640]} de \fichier{verification.md}, exigence M25d,
+ADR-049, code ajouté et vérifié le 28~novembre 2026. Les notes du
+catalogue deviennent \enquote{\texttt{Sprites logiciels en super haute
+résolution : 320×200 (palette 0, une palette par ligne, remplissage) et
+640×200 (sous-palettes par colonne, répartition de la documentation
+d'Apple).}}
+
+\paragraph{Matériel.} Sur une ligne dont le SCB a le bit~7, le VGC
+affiche 640~points : \textbf{4~points par octet}, bits 7--6 = point de
+gauche, toujours 160~octets par ligne. La valeur de 2~bits d'un point ne
+désigne pas une entrée de la palette de la ligne, mais une entrée d'une
+\textbf{sous-palette} de 4~entrées consécutives, choisie par la
+\emph{position du point dans l'octet} ; les octets commençant aux
+colonnes multiples de~4, cette position vaut $x \bmod 4$. Un point a donc
+4~couleurs possibles, mais deux colonnes voisines en ont jusqu'à~8 et la
+ligne jusqu'à~16 : c'est ce que QuickDraw~II exploite par tramage. MAME
+ignore le bit de remplissage en mode 640.
+
+\paragraph{Désaccord des sources.} Les sources ne s'accordent pas sur la
+sous-palette de chaque position (tableau~\ref{tab:iigs-640-sources}).
+L'ADR-042 avait différé le mode pour cette raison ; le désaccord a été
+examiné le 28~novembre 2026 en lisant le code de trois émulateurs.
+
+\begin{table}[htbp]
+  \centering
+  \footnotesize
+  \caption[Apple IIGS : sous-palettes du mode 640 selon les
+  sources]{Première entrée de la sous-palette de chaque point d'un octet
+    en mode 640, selon les sources (lues le 28~novembre 2026 ; constantes
+    \code{MAP640\_APPLE} et \code{MAP640\_MAME} de
+    \fichier{crates/sprite-verify/src/apple2gs.rs}).}
+  \label{tab:iigs-640-sources}
+  \begin{tabularx}{\linewidth}{@{}Xcccc@{}}
+    \toprule
+    Source & point 0 (b7--6) & point 1 (b5--4) & point 2 (b3--2) & point 3 (b1--0) \\
+    \midrule
+    \emph{Apple IIGS Hardware Reference} \cite{iigs-hwref}, table 4-21 (citée par Clemens, non consultée directement) & 8 & 12 & 0 & 4 \\
+    Clemens, \fichier{render.c}, \code{\_render\_super\_hires\_640} (\enquote{+8, +12, +0, +4}) & 8 & 12 & 0 & 4 \\
+    KEGS dans GSplus, \fichier{video.c} (résumé, non relu mot à mot) & 8 & 12 & 0 & 4 \\
+    MAME~0.264 et version actuelle, \fichier{apple2video.cpp}, \code{screen\_update\_GS} \cite{a2-mame} & 0 & 4 & 8 & 12 \\
+    \midrule
+    éditeur : \code{shr640\_base(x)} pour $x \bmod 4 = 0, 1, 2, 3$ & \textbf{8} & \textbf{12} & \textbf{0} & \textbf{4} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Décision (ADR-049).} L'éditeur suit \textbf{Apple} : trois
+sources indépendantes de MAME (la documentation du constructeur et deux
+émulateurs, Clemens citant explicitement sa table 4-21) contre une. La vérification dans MAME,
+seul émulateur du IIGS installé, porte sur ce qui ne dépend pas du
+désaccord : avec la palette standard du mode 640 de QuickDraw~II, les
+sous-palettes des points pairs sont égales, comme celles des points
+impairs, si bien que les deux répartitions donnent la même image
+(figure~\ref{fig:iigs-640}) ; la comparaison y est exacte et valide les
+octets, les positions et le SCB. Un second cas, à 16~couleurs
+distinctes, mesure l'écart (28\,800~points, section~\ref{sec:verif-iigs}).
+Aucun émulateur exécuté ne confirmant la répartition retenue, les
+exports de ce mode portent le statut \enquote{validé par tests
+(vecteurs)} (\code{status\_for}, section~\ref{sec:exp-iigs}), et non
+\enquote{validé par émulateur} comme les trois modes 320.
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/fig-iigs-640.tex}}
+  \caption[Apple IIGS : mode 640, sous-palettes]{Apple IIGS, mode 640
+    (\code{sw-shr640}) : un octet de l'image (\hex{\$1B}, valeurs 0 à~3
+    pour les points 0 à~3) et les entrées qu'il désigne selon la
+    documentation d'Apple, suivie par l'éditeur (en haut,
+    \code{shr640\_base}), et selon MAME~0.264 (en bas). Avec la palette
+    standard de QuickDraw~II, les deux répartitions affichent les mêmes
+    couleurs. En bas, la règle portant sur la couleur
+    (\code{shr640\_value}), le diagnostic \code{shr640.column} et la
+    réparation du test \code{shr640\_columns\_positive\_and\_negative}.}
+  \label{fig:iigs-640}
+\end{figure}
+
+\paragraph{Règle portant sur la couleur.} Le mode garde le modèle indexé
+à 16~entrées de la palette~0 : un pixel est un index 0--15, peint avec
+tous les outils indexés. La contrainte \code{Constraint::Shr640Columns},
+douzième variante, sans paramètre, porte sur la \textbf{couleur} (le code
+\code{HwColor} de l'entrée) et non sur l'index : un pixel opaque de la
+colonne~$x$ est conforme si sa couleur figure dans la sous-palette de
+$x \bmod 4$, et l'export écrit la position de la première entrée de même
+code dans cette sous-palette. C'est exactement ce que le matériel
+affiche, et l'aperçu n'a pas besoin de branche propre : le rendu indexé
+ordinaire montre \code{ctx.rgba(v)}, qui est la couleur affichée. Une
+règle sur l'index aurait rendu toute frame neuve (index~0) non conforme
+dans trois colonnes sur quatre ; avec la palette standard, au contraire,
+le noir et le blanc sont permis partout, le bleu et le jaune dans les
+colonnes paires, le rouge et le vert dans les impaires, et une frame
+neuve (index~0, noir, présent aux entrées 0, 4, 8 et~12) est conforme
+(ADR-049). Les deux fonctions publiques qui portent la règle :
+
+\begin{lstlisting}[language=Rust,caption={[Mode 640 : \code{shr640\_base}
+  et \code{shr640\_value}]Sous-palette d'une colonne et valeur 2~bits d'un
+  point (\fichier{crates/sprite-hardware/src/profiles/apple2gs.rs}, copie
+  exacte).},label={lst:shr640-value}]
+/// Première entrée de la sous-palette d'un point du mode 640 selon sa
+/// colonne (`x mod 4`, position dans l'octet) : 8, 12, 0, 4.
+pub const fn shr640_base(x: u32) -> u32 {
+    [8, 12, 0, 4][(x % 4) as usize]
+}
+
+/// Valeur 2 bits d'un point du mode 640 : position, dans la sous-palette de
+/// sa colonne `x`, de la première entrée de même code que l'entrée `v` ;
+/// `None` si la couleur manque à cette sous-palette.
+pub fn shr640_value(codes: &[sprite_core::HwColor], v: u32, x: u32) -> Option<u32> {
+    let code = codes.get(v as usize)?;
+    let base = shr640_base(x);
+    (0..4).find(|&k| codes.get((base + k) as usize) == Some(code))
+}
+\end{lstlisting}
+
+\paragraph{Profil.} \code{SHR640} reprend \code{SHR320} par
+\code{..SHR320} (tableau~\ref{tab:iigs-modes}) : écran 640×200,
+\code{PixelAspect::TALL} (1:2, ratio approché), \code{SizeRule::Aligned
+\{ width\_multiple: 4, max: 640×200 \}} et grille 4×8, puisqu'un sprite
+se pose à l'octet près, soit 4~points ; transparence par masque, comme
+en 320. \code{SHR640\_DEFAULT} (constante privée \code{[u32; 16]}) est la
+palette standard du mode 640 de QuickDraw~II :
+
+\begin{lstlisting}[language=Rust,caption={[Palette standard du mode 640]Constante
+  \code{SHR640\_DEFAULT} (\fichier{crates/sprite-hardware/src/profiles/apple2gs.rs},
+  copie exacte).},label={lst:shr640-default}]
+/// Palette standard du mode 640 de QuickDraw II : noir, bleu, jaune, blanc
+/// (entrées 0–3 et 8–11), noir, rouge, vert, blanc (4–7 et 12–15) ; les
+/// sous-palettes des points pairs (0 et 2 de l'octet) sont égales, comme
+/// celles des points impairs.
+const SHR640_DEFAULT: [u32; 16] = [
+    0x000, 0x00F, 0xFF0, 0xFFF, 0x000, 0xD00, 0x0E0, 0xFFF, 0x000, 0x00F, 0xFF0, 0xFFF, 0x000,
+    0xD00, 0x0E0, 0xFFF,
+];
+\end{lstlisting}
+
+\noindent Les notes du mode rappellent la répartition retenue et celle de
+MAME, les couleurs de la palette standard par colonne, l'alignement sur
+4~points et le SCB \hex{\$80} écrit par l'export.
+
+\paragraph{Validation.} \code{block\_issues} prend, comme pour
+\code{FillMode}, des blocs d'une ligne de la largeur de la frame, et
+compte sur chacun les points de \code{shr640\_wrong\_points(frame: \&Frame,
+ctx: \&ColorContext, t: Transparency, y: i32) -> Vec<Point>}
+(\fichier{validate.rs}) : points opaques de la ligne~$y$ pour lesquels
+\code{shr640\_value(\&ctx.codes, v, x)} vaut \code{None}. S'il y en a, un
+diagnostic \code{shr640.column}, de sévérité erreur, avec
+\code{BlockProblem::Shr640Column \{ pixels \}}. Message :
+\enquote{\texttt{ligne $y$ : $n$ point(s) dont la couleur manque à la
+sous-palette de leur colonne (mode 640 : colonnes 4n → entrées 8–11,
+4n+1 → 12–15, 4n+2 → 0–3, 4n+3 → 4–7)}} ; suggestion :
+\enquote{\texttt{employer une couleur de la sous-palette de la colonne, ou
+l'y ajouter (réparation assistée : couleur la plus proche de la
+sous-palette)}}. Le test \code{shr640\_columns\_positive\_and\_negative}
+peint 9, 13, 1, 5, 11, 15, 3, 7 sur un sprite 8×1 à la palette standard
+(chaque entrée dans la sous-palette de sa colonne : conforme), puis
+l'entrée~1 au point (0, 0) : toujours conforme, le bleu étant aussi
+l'entrée~9 de la sous-palette 8--11 (cas positif de la règle sur la
+couleur) ; enfin l'entrée~5 (rouge) au même point : seul
+\code{shr640.column} est produit, la sous-palette 8--11 n'ayant pas de
+rouge.
+
+\paragraph{Réparation.} \code{repair\_frame} a une branche
+\code{Shr640Columns} : pour chaque ligne signalée, chaque point de
+\code{shr640\_wrong\_points} prend \code{shr640\_nearest(ctx,
+ctx.rgba(v), x)} ; action \enquote{\texttt{$n$ point(s) ramenés à la
+couleur la plus proche de la sous-palette de leur colonne (mode 640)}} ;
+\code{choose\_kept} ne retire rien (\code{usize::MAX}). La fonction
+publique \code{shr640\_nearest(ctx: \&ColorContext, c: Rgba8, x: u32) ->
+Px} (\fichier{repair.rs}) renvoie l'entrée de la sous-palette de la
+colonne~$x$ la plus proche de~$c$ (écart quadratique RVB,
+\code{min\_by\_key}, donc plus petite entrée à égalité ; une entrée de
+même couleur, à l'écart nul, l'emporte). Dans le test, le rouge
+(\hex{\$D00}) du point (0, 0) devient l'entrée~8, le noir, plus proche
+que le bleu, le jaune ou le blanc, et la frame réparée est conforme.
+
+\paragraph{Conversion et import.} \code{convert\_project} recueille, pour
+chaque palette source, les couleurs des pixels opaques rendus par classe
+de colonnes (\code{palette\_cols: Vec<[Vec<Rgba8>; 4]>}, indice
+$x \bmod 4$) ; vers un mode portant \code{Shr640Columns}, la palette est
+construite par \code{shr640\_palette(columns: \&[Vec<Rgba8>; 4]) ->
+Vec<HwColor>} (\fichier{profiles/apple2gs.rs}) : les couleurs de chaque
+classe, arrondies à la grille 4-4-4 et comptées, sont réduites à
+4~couleurs par coupe médiane (\code{quantize::free\_palette(RGB12, 4,
+None, \&uniq)}) et placées dans la sous-palette de la classe
+(\code{shr640\_base(k)}) ; une classe sans couleur garde la palette
+standard. Perte signalée : \enquote{\texttt{palette « $p$ » : 4
+sous-palettes de 4 couleurs construites colonne par colonne (mode
+640)}}. \code{convert\_frame} ramène ensuite chaque pixel opaque à
+\code{shr640\_nearest(ctx, source, x)}, la couleur source rendue ; un
+pixel n'est compté parmi les pixels recolorés que si son entrée
+précédente avait la couleur exacte de la source et que la nouvelle ne
+l'a plus (\code{ctx.rgba(old)} égale à la source, \code{ctx.rgba(q)}
+différente) : passer à une autre entrée de même couleur, cas fréquent
+avec les sous-palettes, ne change rien à l'affichage. Une version
+antérieure comptait aussi ces changements d'entrée, si bien que la
+conversion d'un projet 640 vers son propre mode annonçait 44~pixels
+recolorés au lieu de~5 ; \code{approximate\_lines} (palette par ligne) a
+reçu la même correction. Le test
+\code{rgba\_to\_iigs\_640\_respects\_column\_subpalettes} convertit le
+projet RGBA de test sans erreur et vérifie la perte \enquote{colonne par
+colonne}. \code{import\_image} (\fichier{import.rs}) fait de même : avec
+\code{PaletteStrategy::Rebuild}, un bras placé avant les autres
+construit la palette par \code{shr640\_palette} à partir des pixels de
+l'image dont l'alpha atteint le seuil, avec la note
+\enquote{\texttt{4 sous-palettes de 4 couleurs construites colonne par
+colonne (mode 640)}}, puis chaque pixel est quantifié par
+\code{shr640\_nearest}.
+
+\paragraph{Interface.} Le survol d'une entrée de la palette indique les
+colonnes qui l'emploient, \enquote{\texttt{index $i$ (colonnes 4n+$k$)}}
+avec $k$ = \code{[2, 3, 0, 1][(i / 4) \% 4]} (\fichier{panels.rs}) ; le
+dialogue d'informations du mode décrit la contrainte par
+\enquote{\texttt{mode 640 : colonne 4n → entrées 8–11, 4n+1 → 12–15,
+4n+2 → 0–3, 4n+3 → 4–7}} (\fichier{dialogs.rs}), et la matrice de
+support par \enquote{\texttt{sous-palette selon la colonne (x mod 4)}}
+(\fichier{matrix.rs}).
+
+\paragraph{Export.} \code{gs-shr} et \code{gs-asm} reprennent le format
+\code{.gsc} et la routine \code{gs\_draw\_scb} avec l'octet de ligne
+\hex{\$80} (mode 640, palette~0), 4~points par octet et un masque
+\code{\%11} par point transparent (\code{encode\_frame\_640},
+sections~\ref{sec:exp-iigs} et~\ref{sec:asm-iigs}) : aucune nouvelle
+routine, la largeur en octets valant \code{width / pixels\_per\_byte}. Le
+SCB valant pour toute la ligne, le décor de ces lignes passe aussi en
+mode 640, ce que dit le manifeste. Vérification dans MAME, ROM~03
+et~01 : section~\ref{sec:verif-iigs}.
 
 \subsection{Apple //e : haute, basse et double résolutions (ajout hors cahier)}
 \label{sec:mat-a2}
@@ -4054,6 +4317,7 @@ couvertes par aucune erreur de \code{before}. C'est la règle du mode strict
   \code{a2.hgr.groups} & erreur & Apple //e, haute résolution (\code{AppleHgrGroups}, \code{BlockProblem::HgrGroups \{byte\}}) : violet ou vert et bleu ou orange dont les points allumés tombent dans le même octet de 7~points de l'écran ; un diagnostic par octet fautif, région = points logiques qui touchent l'octet (hors cahier, 26~novembre 2026) \\
   \code{line.palettes} & erreur & Apple IIGS à palette par ligne (\code{LinePalette}, \code{BlockProblem::LinePalettes \{count\}}) : pixels opaques d'une même ligne du sprite dans plusieurs palettes (\code{index / 16} différents) ; un diagnostic par ligne, message qui énumère les palettes (hors cahier, 28~novembre 2026) \\
   \code{fill.start} & erreur & Apple IIGS en mode remplissage (\code{FillMode}, \code{BlockProblem::FillStart \{pixels\}}) : points d'index~0 au début d'une suite (bord gauche du sprite ou après un point transparent), dont la couleur serait celle du décor ; un diagnostic par ligne (hors cahier, 28~novembre 2026) \\
+  \code{shr640.column} & erreur & Apple IIGS en mode 640 (\code{Shr640Columns}, \code{BlockProblem::Shr640Column \{pixels\}}) : points opaques dont la couleur manque à la sous-palette de leur colonne ($x \bmod 4$ → entrées 8--11, 12--15, 0--3, 4--7) ; un diagnostic par ligne (hors cahier, 28~novembre 2026) \\
   \midrule
   \multicolumn{3}{@{}l}{\emph{Codes de scène} (\fichier{scene.rs}, \code{location.scene} renseigné)} \\
   \code{scene.missing-sprite} & erreur & aucun sprite ne porte l'identifiant du placement \\
@@ -4126,7 +4390,11 @@ règle de comptage :
   \item \code{FillMode} (hors cahier, ADR-048) prend les mêmes blocs
     d'une ligne et compte les points de \code{fill::start\_points} ; s'il
     y en a, un \code{fill.start} (\code{BlockProblem::FillStart
-    \{pixels\}}) par ligne (section~\ref{sec:mat-iigs-fill}).
+    \{pixels\}}) par ligne (section~\ref{sec:mat-iigs-fill}) ;
+  \item \code{Shr640Columns} (hors cahier, ADR-049) prend les mêmes blocs
+    d'une ligne et compte les points de \code{shr640\_wrong\_points} ;
+    s'il y en a, un \code{shr640.column} (\code{BlockProblem::Shr640Column
+    \{pixels\}}) par ligne (section~\ref{sec:mat-iigs-640}).
 \end{itemize}
 
 Comme pour les autres contraintes, une largeur de sprite non multiple du bloc
@@ -4297,7 +4565,7 @@ CPC Plus) ne sont pas rendues : \code{render\_scene} dessine seulement les
 sprites sur un fond.
 
 \code{BrightHalves} et \code{YjkGroups} sont vérifiées en scène depuis le
-23~novembre 2026, \code{LinePalette} (Apple IIGS) depuis le 28~novembre ; \code{FillMode} (Apple IIGS), règle du sprite, ne l'est pas : une scène en \code{sw-shr320-fill} montre les couleurs propagées de chaque sprite (\code{render\_frame}), mais ni les points~0 du décor ni l'effet d'un sprite sur le reste de sa ligne d'écran ne sont modélisés ; \code{UniformBlockMask} ne l'est pas, faute d'être la
+23~novembre 2026, \code{LinePalette} (Apple IIGS) depuis le 28~novembre ; \code{FillMode} (Apple IIGS), règle du sprite, ne l'est pas : une scène en \code{sw-shr320-fill} montre les couleurs propagées de chaque sprite (\code{render\_frame}), mais ni les points~0 du décor ni l'effet d'un sprite sur le reste de sa ligne d'écran ne sont modélisés ; \code{Shr640Columns}, règle du sprite elle aussi, ne l'est pas davantage : une scène en \code{sw-shr640} ne contrôle pas la position des sprites, alors qu'un sprite posé hors d'un multiple de 4~points changerait de sous-palettes (l'export, lui, positionne à l'octet près) ; \code{UniformBlockMask} ne l'est pas, faute d'être la
 contrainte d'écran du mode (section~\ref{sec:mat-dai}) : sur une scène DAI
 en 16~couleurs, seules les deux couleurs par champ de l'image assemblée et
 l'alignement sur 8~points sont contrôlés. Auparavant, l'image assemblée numérotait les codes par
@@ -4479,14 +4747,25 @@ silencieusement. Réparations disponibles :
     début de suite remplacés par la couleur de leur aplat}} ;
     \code{choose\_kept} ne retire rien (\code{usize::MAX}) ; test
     \code{validate::tests::fill\_mode\_positive\_and\_negative}
-    (section~\ref{sec:mat-iigs-fill}).
+    (section~\ref{sec:mat-iigs-fill}) ;
+  \item \code{Shr640Columns} (Apple IIGS, hors cahier, ADR-049) → branche
+    propre de \code{repair\_frame} : pour chaque ligne signalée, chaque
+    point de \code{validate::shr640\_wrong\_points} prend
+    \code{shr640\_nearest} (entrée de la sous-palette de sa colonne la
+    plus proche de sa couleur) ; action \enquote{\texttt{n point(s)
+    ramenés à la couleur la plus proche de la sous-palette de leur
+    colonne (mode 640)}} ; \code{choose\_kept} ne retire rien
+    (\code{usize::MAX}) ; test
+    \code{validate::tests::shr640\_columns\_positive\_and\_negative}
+    (section~\ref{sec:mat-iigs-640}).
 \end{itemize}
 
 Le commentaire de module \code{//!} de \fichier{repair.rs} énumère toutes
 ces réparations, y compris celles des groupes HGR de l'Apple //e, de la
-palette par ligne et du mode remplissage du IIGS ; \code{repair\_yjk}, \code{repair\_yae},
+palette par ligne, du mode remplissage et du mode 640 du IIGS ; \code{repair\_yjk}, \code{repair\_yae},
 \code{repair\_uniform\_mask} et \code{repair\_line\_palette} ont chacune
-leur commentaire \code{///}.
+leur commentaire \code{///}, comme la fonction publique
+\code{shr640\_nearest}.
 
 \section{Résolution du color clash (\fichier{clash.rs})}
 \label{sec:clash}
@@ -4638,6 +4917,17 @@ Points à connaître :
     \code{fill::resolved\_colors} (fonction privée \code{render}), avec
     ses couleurs propagées et, pour un~0 en tête de suite, la couleur de
     sa réparation (section~\ref{sec:mat-iigs-fill}) ;
+  \item vers l'Apple IIGS en mode 640 (\code{apple2gs/sw-shr640},
+    \code{Shr640Columns}, 28~novembre 2026), la palette reçoit les
+    4~sous-palettes de \code{profiles::apple2gs::shr640\_palette},
+    construites à partir des couleurs des pixels opaques de chaque classe
+    de colonnes $x \bmod 4$ (\code{palette\_cols}), avec la perte
+    \enquote{\texttt{4 sous-palettes de 4 couleurs construites colonne par
+    colonne (mode 640)}}, puis chaque pixel opaque prend l'entrée la plus
+    proche dans la sous-palette de sa colonne (\code{shr640\_nearest}),
+    \emph{même} sans \code{repair\_blocks} (test
+    \code{rgba\_to\_iigs\_640\_respects\_column\_subpalettes},
+    section~\ref{sec:mat-iigs-640}) ;
   \item la réparation des blocs n'est appliquée que si
     \code{ConversionOptions::repair\_blocks} est vrai et que le mode cible a des
     contraintes ;
@@ -4666,7 +4956,7 @@ jamais appliqués silencieusement}. Les clés entre crochets (\code{[zx-ula]},
 \code{[msx-turbo-r]}, \code{[msx2plus-sprites]}, \code{[msx2plus-yae]}, \code{[amiga-planar]}, \code{[v9938-bitmap]},
 \code{[enterprise-nick]}, \code{[dai-pgg]}, \code{[amiga-ham-ehb]}\dots{} et,
 hors cahier, \code{[ql-screen]}, \code{[iigs-shr]}, \code{[iigs-scb]},
-\code{[apple2-hgr]}, \code{[apple2-lores]} et \code{[apple2-dhgr]}) sont
+\code{[iigs-fill]}, \code{[iigs-640]}, \code{[apple2-hgr]}, \code{[apple2-lores]} et \code{[apple2-dhgr]}) sont
 celles du champ \code{references} des profils (exception : la machine
 \code{msx-turbo-r} réutilise les modes du MSX2+, dont les champs citent
 \code{msx2plus-yjk}, \code{msx2plus-yae} (SCREEN~10/11) et, pour les modes repris du MSX2,
@@ -4679,7 +4969,8 @@ logiciels du CPC Plus, les modes bitmap du MSX2, l'Enterprise et le DAI ;
 l'Enterprise ; 26 novembre pour le Sinclair QL, l'Apple //e,
 l'Apple IIGS, l'exécution du turbo~R et les sprites matériels du MSX2+ et
 du turbo~R ; 28 novembre pour leurs modes SCREEN~5 à~8 et SCREEN~10/11
-et pour la palette par ligne de l'Apple IIGS) ;
+et pour la palette par ligne, le mode remplissage et le mode 640 de
+l'Apple IIGS) ;
 méthode :
 recherche documentaire puis tests de
 conformité. La section \enquote{Vérifications en émulateur (jalons 2 à 4)} du
@@ -4744,8 +5035,9 @@ Falcon), CSpect, dcmoto, Oricutron et, au jalon~5, DOSBox, MAME et sQLux ;
     \midrule
     \multicolumn{2}{@{}l}{\emph{Hors cahier (ajouts de l'utilisateur, 26 et 28~novembre 2026)}} \\
     \code{ql-screen} & QL Technical Guide \cite{ql-techguide} (écran, \code{MC\_STAT}), code de sQLux \cite{ql-sqlux} (\fichier{src/SDL2screen.c} : \code{emulatorUpdatePixelBufferQL}, \code{QLcolors} ; \fichier{QL\_hardware.c} : \code{SetDisplay}) ; vérifié dans sQLux (ROM Minerva~1.98) par comparaison exacte des couleurs \\
-    \code{iigs-shr} & Apple IIGS Hardware Reference \cite{iigs-hwref} (image, SCB, palettes, NEWVIDEO), code de MAME~0.264 \cite{a2-mame} (\fichier{apple2video.cpp} : \code{screen\_update\_GS} ; \fichier{apple2gs.cpp} : \code{auxram0000\_w}) ; vérifié dans MAME (\code{apple2gs}, ROM~03, et \code{apple2gsr1}, ROM~01) par comparaison exacte ; mode 640 en désaccord MAME/Apple, non exposé \\
+    \code{iigs-shr} & Apple IIGS Hardware Reference \cite{iigs-hwref} (image, SCB, palettes, NEWVIDEO), code de MAME~0.264 \cite{a2-mame} (\fichier{apple2video.cpp} : \code{screen\_update\_GS} ; \fichier{apple2gs.cpp} : \code{auxram0000\_w}) ; vérifié dans MAME (\code{apple2gs}, ROM~03, et \code{apple2gsr1}, ROM~01) par comparaison exacte ; mode 640 : voir \code{iigs-640} \\
     \code{iigs-scb} & mêmes sources (SCB : bits 3--0 = palette de la ligne ; 16~palettes en \hex{\$E1:9E00} + 32~$n$), consultées le 28~novembre 2026 ; vérifié dans MAME (\code{apple2gs} et \code{apple2gsr1}) par comparaison exacte avec un modèle de l'écran qui comprend les 200~SCB et les 256~couleurs ; images \enquote{3200 couleurs} non modélisées \\
+    \code{iigs-640} & Apple IIGS Hardware Reference \cite{iigs-hwref}, table 4-21 (citée par Clemens, non consultée directement), code de Clemens (\fichier{render.c} : \code{\_render\_super\_hires\_640}), de KEGS dans GSplus (\fichier{video.c}) et de MAME~0.264 \cite{a2-mame} (\fichier{apple2video.cpp} : \code{screen\_update\_GS}), lus le 28~novembre 2026 ; répartition d'Apple retenue (8, 12, 0, 4), MAME en diffère (0, 4, 8, 12) ; octets, positions et SCB vérifiés dans MAME (\code{apple2gs} et \code{apple2gsr1}) avec la palette standard, où les deux répartitions coïncident ; répartition non confirmée par un émulateur exécuté (ADR-049) \\
     \code{apple2-hgr} & Apple IIe Technical Reference Manual \cite{a2e-techref}, \emph{Understanding the Apple IIe} \cite{a2e-sather}, code de MAME~0.264 \cite{a2-mame} (\fichier{apple2video.cpp} : \code{hgr\_update}, \code{artifact\_color\_lut}, \code{apple2\_palette}) ; vérifié dans MAME (\code{apple2e}) par comparaison exacte au rendu de l'algorithme de MAME ; modèle en points logiques : choix de l'éditeur (ADR-043) \\
     \code{apple2-lores} & Apple IIe Technical Reference Manual \cite{a2e-techref}, \emph{Understanding the Apple IIe} \cite{a2e-sather}, code de MAME~0.264 \cite{a2-mame} (\fichier{apple2video.cpp} : \code{lores\_update}, \code{dlores\_update}), lu le 26~novembre 2026 ; vérifié dans MAME (\code{apple2e}) par comparaison exacte aux blocs attendus, LGR et DLGR ; rotation du quartet auxiliaire d'après MAME (ADR-044) \\
     \code{apple2-dhgr} & Apple IIe Technical Reference Manual \cite{a2e-techref}, note technique \emph{Apple IIe \#3, Double High-Resolution Graphics} \cite{a2e-tn3}, code de MAME~0.264 \cite{a2-mame} (\fichier{apple2video.cpp} : \code{dhgr\_update}, rendu en 80~colonnes) ; vérifié dans MAME (\code{apple2e}) par comparaison exacte au rendu de l'algorithme de MAME ; motif $\mathrm{rotr4}(c)$ déduit de cet algorithme (ADR-044) \\
@@ -4760,10 +5052,10 @@ un statut d'export propre, ADR-031, puis l'Enterprise avec son mode PIXEL,
 ADR-034, et enfin le DAI avec ses modes graphiques, ADR-035, complétés
 par le 528~points, ADR-040). Les modes prévus des machines ajoutées hors
 cahier --- Sinclair QL (\code{planned::QL} : second écran et
-clignotement) et Apple IIGS
-(\code{planned::APPLE2GS} : 640×200 seulement ; les
-palettes par ligne et le mode remplissage sont éditables depuis le
-28~novembre 2026, ADR-047 et ADR-048) ; l'Apple //e n'en a plus depuis l'ouverture de ses trois
+clignotement) ; l'Apple IIGS n'en a plus depuis l'ouverture de son
+mode 640 le 28~novembre 2026 (ADR-049, après les palettes par ligne et le
+mode remplissage, ADR-047 et ADR-048 ; \code{planned::APPLE2GS} a été
+supprimée) et l'Apple //e depuis l'ouverture de ses trois
 modes à 16~couleurs, ADR-044 ---, les modes
 prévus du DAI (\code{planned::DAI} : modes caractères,
 changement de registre par ligne), ceux de
@@ -4939,7 +5231,8 @@ pas diverger du code.
     sprite ; \code{LinePalette}, ADR-047, incluse parce que le SCB vaut
     pour toute la ligne de l'écran ; \code{FillMode}, ADR-048, exclue
     parce que l'éditeur n'en contrôle que la conséquence \emph{dans} le
-    sprite). Une contrainte d'écran est vérifiée
+    sprite ; \code{Shr640Columns}, ADR-049, exclue parce qu'elle porte
+    sur la colonne d'un point du sprite, aligné sur l'octet). Une contrainte d'écran est vérifiée
     sur l'image assemblée de la scène (\code{composite\_clash},
     \fichier{scene.rs}), dont \code{CompositeKind::for\_mode} choisit ce
     que garde chaque pixel : rang du code matériel (\code{Codes}, par

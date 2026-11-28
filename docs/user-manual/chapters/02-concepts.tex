@@ -28,7 +28,7 @@ tableau~\ref{tab:support} :
   \item[spécifiée] règles décrites mais pas encore éditables ;
   \item[édition fonctionnelle] éditable, sans export natif testé ;
   \item[export natif testé] éditable et doté d'au moins un export natif
-    validé par vecteurs de référence. C'est le cas des 102 modes disponibles.
+    validé par vecteurs de référence. C'est le cas des 103 modes disponibles.
 \end{description}
 
 \section{Sprite matériel, sprite logiciel, mode générique}
@@ -59,7 +59,7 @@ tableau~\ref{tab:support} :
     blocs de 16 couleurs de sa basse résolution, deux par octet, points
     logiques de 4~points de sa double haute résolution, partagés entre
     mémoire auxiliaire et principale,
-    octets de 2~points de la super haute résolution de l'Apple IIGS. La transparence
+    octets de 2~points (4 en mode 640) de la super haute résolution de l'Apple IIGS. La transparence
     n'existe pas en matériel : elle est obtenue par un \textbf{masque}
     appliqué par la routine d'affichage.
   \item[Générique] mode sans limite matérielle (PC moderne) : conventions
@@ -100,7 +100,8 @@ Il ne faut pas confondre :
     16 couleurs ; 4 en MODE~4 et 8 en MODE~8 du Sinclair QL ; 6 en
     haute résolution de l'Apple~//e, avec un seul groupe de couleurs par
     octet de 7~points de l'écran, 16 dans ses trois autres modes ; 16 en
-    super haute résolution de l'Apple IIGS).
+    super haute résolution de l'Apple IIGS, 256 en palette par ligne avec
+    16 par ligne, et 16 en mode 640 avec au plus 4 par colonne).
 \end{itemize}
 
 Selon le mode, la palette logique obéit à l'une de quatre règles, affichée dans
@@ -279,8 +280,8 @@ CPC Plus, les
 sprites CPC Plus non agrandis (×1), SCREEN~6 et~7 du MSX2 (512×212), la moyenne résolution de l'Atari ST
 (640×200), le MODE~3 du SAM Coupé (512×192), le mode 12 de l'Archimedes
 (640×256), la haute résolution de l'Amiga (640×256), le mode 2 couleurs
-de l'Enterprise (640×256) et le MODE~4 du Sinclair QL (512×256 ; ceux du
-MODE~8, 256×256, sont carrés). Les 140 points logiques de la haute
+de l'Enterprise (640×256), le MODE~4 du Sinclair QL (512×256 ; ceux du
+MODE~8, 256×256, sont carrés) et le mode 640 de l'Apple IIGS (640×200). Les 140 points logiques de la haute
 résolution de l'Apple~//e sont \textbf{2:1} (chacun couvre deux points de
 l'écran), comme ceux de sa double haute résolution (quatre points d'un
 écran de 560) ; ses blocs de basse résolution sont \textbf{8:5} et ceux de
@@ -322,7 +323,7 @@ MODE~8 (largeur d'un mot de 16~bits) ; pour l'Apple~//e, 7×8 (deux octets
 de la haute résolution, deux colonnes de la double haute résolution),
 1×2 en basse résolution et 2×2 en double basse résolution (un octet de
 deux blocs superposés, une colonne) et, pour l'Apple IIGS, 2×8 (un octet
-de 2~points).
+de 2~points) en mode 320 et 4×8 (un octet de 4~points) en mode 640.
 
 \section{Organisations particulières de la mémoire vidéo}
 \label{sec:memoire-video}
@@ -1441,7 +1442,7 @@ fait le programme d'exemple de l'export \id{gs-asm}
 Avec des SCB différents, une image peut montrer les 16 palettes
 (256 couleurs ; les images \enquote{3200 couleurs} changent en plus les
 palettes en cours d'image, par une routine synchronisée sur le faisceau
-que l'éditeur ne modélise pas). L'éditeur propose trois modes. Le mode
+que l'éditeur ne modélise pas). L'éditeur propose quatre modes. Le mode
 \id{apple2gs/sw-shr320} retient \textbf{une seule palette pour tout
 l'écran} : les 200 SCB sont mis à~0 (palette~0, mode 320, sans
 remplissage), d'où 16 couleurs libres parmi 4096, comme les autres modes
@@ -1453,9 +1454,13 @@ seule palette par ligne (section~\ref{sec:iigs-scb},
 figure~\ref{fig:iigs-scb}). Le mode \id{apple2gs/sw-shr320-fill} expose le
 \textbf{mode remplissage} (bit~5 du SCB) : l'index~0 y répète la couleur
 du point de gauche (section~\ref{sec:iigs-fill},
-figure~\ref{fig:iigs-fill}). Le mode 640 (où chaque
-point n'a que 4 couleurs, selon sa colonne) reste prévu : pour ce mode, MAME et la documentation d'Apple n'attribuent pas les sous-palettes
-aux mêmes colonnes, et ce désaccord n'est pas tranché.
+figure~\ref{fig:iigs-fill}). Le mode \id{apple2gs/sw-shr640} expose le
+\textbf{mode 640} (bit~7 du SCB) : 4 points de 2~bits par octet, chaque
+point lisant l'une des 4 sous-palettes de 4 couleurs selon sa colonne,
+d'où 4 couleurs au plus par colonne (section~\ref{sec:iigs-640},
+figure~\ref{fig:iigs-640}). Pour ce mode, MAME et la documentation
+d'Apple n'attribuent pas les sous-palettes aux mêmes colonnes ; l'éditeur
+suit la documentation d'Apple.
 
 \begin{figure}[htbp]
   \centering

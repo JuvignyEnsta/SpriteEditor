@@ -128,13 +128,6 @@ pub const ATARI_FALCON: &[PlannedMode] = &[p(
     "Mêmes formats de pixels ; seuls 320×240 en 256 couleurs et en couleur vraie sont éditables.",
 )];
 
-/// Apple IIGS : modes encore prévus (super haute résolution 320 éditable).
-pub const APPLE2GS: &[PlannedMode] = &[p(
-    "Super haute résolution 640×200",
-    "640×200, 4 couleurs par point selon sa colonne (sous-palettes de 4).",
-    "MAME et la documentation d'Apple ne répartissent pas les sous-palettes de la même façon : à vérifier.",
-)];
-
 /// Sinclair QL : modes encore prévus (MODE 4 et MODE 8 sont éditables).
 pub const QL: &[PlannedMode] = &[p(
     "Second écran et clignotement",

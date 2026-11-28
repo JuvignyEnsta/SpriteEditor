@@ -1866,11 +1866,15 @@ struct GsData {
 fn gs_data(ctx: &ExportContext<'_>) -> Result<GsData, FormatError> {
     sprite_hardware::profiles::apple2gs::pixels_per_byte(ctx.mode.id)
         .ok_or_else(|| FormatError::Unsupported(ctx.mode.id.into()))?;
-    // Palette par ligne ou remplissage : un octet de SCB par ligne.
+    // Palette par ligne, remplissage ou mode 640 : un octet de SCB par ligne.
     let fill = ctx.mode.fill_mode();
-    let scb = ctx.mode.line_palette().is_some() || fill;
+    let ppb = sprite_hardware::profiles::apple2gs::pixels_per_byte(ctx.mode.id).unwrap_or(2);
+    let shr640 = ppb == 4;
+    let scb = ctx.mode.line_palette().is_some() || fill || shr640;
     let mut out = ExportOutput::default();
-    out.manifest.push(if fill {
+    out.manifest.push(if shr640 {
+        "Écran : super haute résolution en $E1:2000, 160 octets par ligne, mode 640 : 4 points par octet (bits 7–6 = gauche), adresse = $E1:2000 + 160 × y + x / 4 ; NEWVIDEO ($C029) = $C1 à écrire avant l'image ; SCB ($E1:9D00 + ligne) = $80 (mode 640, palette 0) sur les lignes du sprite ; point de la colonne x : entrée = sous-palette de x mod 4 (8, 12, 0, 4 selon la documentation d'Apple ; MAME 0.264 emploie 0, 4, 8, 12) + valeur 2 bits ; le SCB vaut pour toute la ligne : le décor de ces lignes passe aussi en mode 640.".into()
+    } else if fill {
         "Écran : super haute résolution en $E1:2000, 160 octets par ligne, adresse = $E1:2000 + 160 × y + x / 2 ; NEWVIDEO ($C029) = $C1 à écrire avant l'image ; mode remplissage : SCB ($E1:9D00 + ligne) = $20 (remplissage, palette 0) sur les lignes du sprite, un point d'index 0 affiche la couleur du point de gauche ; le SCB vaut pour toute la ligne : les points 0 du décor de ces lignes répètent aussi leur voisin.".into()
     } else if scb {
         "Écran : super haute résolution en $E1:2000, 160 octets par ligne, adresse = $E1:2000 + 160 × y + x / 2 ; NEWVIDEO ($C029) = $C1 à écrire avant l'image ; une palette par ligne : SCB ($E1:9D00 + ligne) = numéro de palette (mode 320, sans remplissage), 16 palettes en $E1:9E00 ; le SCB vaut pour toute la ligne : le décor des lignes du sprite prend sa palette.".into()
@@ -1881,11 +1885,14 @@ fn gs_data(ctx: &ExportContext<'_>) -> Result<GsData, FormatError> {
     for &sref in &ctx.sprites {
         let sprite = ctx.project.sprite(sref)?;
         let frames = scoped_frames(ctx.project, &[sref]);
-        let wb = sprite.size.width / 2;
+        let wb = sprite.size.width / ppb;
         let per_frame = ((2 * wb + u32::from(scb)) * sprite.size.height) as usize;
         let mut bytes = Vec::with_capacity(per_frame * frames.len());
         for f in &frames {
-            bytes.extend(if fill {
+            bytes.extend(if shr640 {
+                let codes = ColorContext::for_sprite(ctx.mode, ctx.project, sprite).codes;
+                apple2gs::encode_frame_640(f.frame, ctx.mode.transparency, &codes)?
+            } else if fill {
                 apple2gs::encode_frame_fill(f.frame, ctx.mode.transparency)?
             } else if scb {
                 apple2gs::encode_frame_scb(f.frame, ctx.mode.transparency)?
@@ -1954,20 +1961,36 @@ impl Exporter for GsShr {
     fn id(&self) -> &'static str {
         "gs-shr"
     }
+    fn status_for(&self, _machine: &str, mode: &str) -> ExportStatus {
+        // Mode 640 : MAME exécute le programme et les octets concordent,
+        // mais il attribue les sous-palettes autrement que la documentation
+        // d'Apple suivie par l'éditeur (voir [iigs-640]) : l'attribution des
+        // couleurs n'est pas validée par un émulateur.
+        if mode == "sw-shr640" {
+            ExportStatus::TestedByVectors
+        } else {
+            self.status()
+        }
+    }
     fn name(&self) -> &'static str {
-        "Apple IIGS : sprite logiciel masqué en super haute résolution 320×200, palette"
+        "Apple IIGS : sprite logiciel masqué en super haute résolution (320 ou 640 × 200), palette"
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
-        "Par frame : lignes consécutives ; pour chaque octet (2 points, quartet fort = point de gauche), un \
-         masque (quartet $F = point transparent) puis les données ; écran = (écran AND masque) OR données. \
+        "Par frame : lignes consécutives ; pour chaque octet un masque puis les données ; écran = (écran AND \
+         masque) OR données. Mode 320 : 2 points par octet, quartet fort = point de gauche, masque $F par point \
+         transparent. \
          Écran en $E1:2000, 160 octets par ligne. Fichier .pal : 16 mots $0RGB petit-boutistes (octet bas \
          G<<4|B, octet haut R) pour la palette 0 ($E1:9E00). Palette par ligne (sw-shr320-scb) : fichier .gsc, \
          chaque ligne commence par son numéro de palette (SCB, $FF = ligne vide), données = index & 15 ; .pal = \
          16 palettes (512 octets). Remplissage (sw-shr320-fill) : même format, octet de ligne $20, index 0 = point de \
-         gauche. Vérifié dans MAME 0.264 (apple2gs ROM 03 et apple2gsr1 ROM 01, sprite-verify apple2gs)."
+         gauche. Mode 640 (sw-shr640) : même format, octet de ligne $80, 4 points par octet (masque %11 par point \
+         transparent), valeur 2 bits = position de la couleur dans la sous-palette de la colonne (8, 12, 0, 4 selon \
+         la documentation d'Apple ; MAME emploie 0, 4, 8, 12 : statut « validé par tests » pour ce mode). Vérifié dans \
+         MAME 0.264 (apple2gs ROM 03 et apple2gsr1 ROM 01, sprite-verify apple2gs) ; en mode 640, octets et positions \
+         seulement (palette standard)."
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         machine == "apple2gs"
@@ -1985,6 +2008,17 @@ impl Exporter for GsAsm {
     fn id(&self) -> &'static str {
         "gs-asm"
     }
+    fn status_for(&self, _machine: &str, mode: &str) -> ExportStatus {
+        // Mode 640 : MAME exécute le programme et les octets concordent,
+        // mais il attribue les sous-palettes autrement que la documentation
+        // d'Apple suivie par l'éditeur (voir [iigs-640]) : l'attribution des
+        // couleurs n'est pas validée par un émulateur.
+        if mode == "sw-shr640" {
+            ExportStatus::TestedByVectors
+        } else {
+            self.status()
+        }
+    }
     fn name(&self) -> &'static str {
         "Apple IIGS : routine 65816 d'affichage masqué (ca65) + programme d'exemple"
     }
@@ -1995,11 +2029,13 @@ impl Exporter for GsAsm {
         "gs_draw.s : routines gs_draw_masked (mode natif, X = adresse des données dans la banque de données, \
          GS_ECRAN = adresse longue de l'octet en haut à gauche, GS_LARGEUR, GS_HAUTEUR en page directe $F0–$F8 ; \
          détruit A, X, Y) et gs_scr_addr (A = ligne, Y = colonne d'octet → GS_ECRAN), syntaxe ca65 (cc65). \
-         Positionnement à l'octet près (2 points). exemple.s + exemple.cfg : ca65 exemple.s && ld65 -C \
+         Positionnement à l'octet près (2 points en mode 320, 4 en mode 640). exemple.s + exemple.cfg : ca65 exemple.s && ld65 -C \
          exemple.cfg -o exemple.bin exemple.o (binaire brut pour $00:2000) ; mode natif, NEWVIDEO = $C1 \
          avant l'image, fond, SCB à 0, palette 0, première frame, boucle sans fin. Palette par ligne \
-         (sw-shr320-scb) et remplissage (sw-shr320-fill, octet de ligne $20) : en plus gs_draw_scb (GS_SCB = SCB de la première ligne, voir gs_scb_addr ; écrit le \
-         SCB de chaque ligne non vide) et les 16 palettes copiées. Vérifié dans MAME 0.264 (apple2gs, apple2gsr1)."
+         (sw-shr320-scb), remplissage (sw-shr320-fill, octet de ligne $20) et mode 640 (sw-shr640, octet de ligne \
+         $80) : en plus gs_draw_scb (GS_SCB = SCB de la première ligne, voir gs_scb_addr ; écrit le \
+         SCB de chaque ligne non vide) et les 16 palettes copiées. Vérifié dans MAME 0.264 (apple2gs, apple2gsr1) ; en \
+         mode 640, octets et positions seulement (MAME attribue les sous-palettes autrement qu'Apple)."
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         GsShr.supports(machine, mode)
@@ -6113,6 +6149,80 @@ mod tests {
         // SEI, CLC, XCE en tête.
         let bin = std::fs::read(dir.join("exemple.bin")).unwrap();
         assert_eq!(&bin[..3], &[0x78, 0x18, 0xFB]);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Apple IIGS en mode 640 : octet de ligne $80, 4 points par octet,
+    /// décodeur inverse, statut « validé par tests », programme assemblé.
+    #[test]
+    fn gs_640_export_and_example_assembles() {
+        use sprite_hardware::profiles::apple2gs::shr640_base;
+        let mut p = project("apple2gs", "sw-shr640");
+        let size = p.sheets[0].sprites[0].size;
+        let f = p.frame_mut(SpriteRef::new(0, 0).anim(0).frame(0)).unwrap();
+        for q in size.rect().points() {
+            let v = shr640_base(q.x as u32) + (q.y as u32 % 4);
+            f.paint(q, Ink::Color(v), Transparency::Mask);
+            if (q.x + q.y) % 5 == 0 {
+                f.paint(q, Ink::Erase, Transparency::Mask);
+            }
+        }
+        let files = run_export(&p, "gs-asm", &ExportScope::Project).unwrap();
+        let data = files.iter().find(|f| f.name.ends_with(".gsc")).unwrap();
+        let per_line = (size.width / 2) as usize + 1;
+        assert!(data.bytes.chunks_exact(per_line).all(|l| l[0] == 0x80));
+        let decoded = apple2gs::decode_frame_640(
+            &data.bytes[..per_line * size.height as usize],
+            size.width,
+            size.height,
+        )
+        .unwrap();
+        let frame = p.frame(SpriteRef::new(0, 0).anim(0).frame(0)).unwrap();
+        for (i, q) in size.rect().points().enumerate() {
+            let want = frame
+                .is_opaque(q, Transparency::Mask)
+                .then(|| frame.pixels.get(q).unwrap());
+            assert_eq!(decoded[i], want, "{q:?}");
+        }
+        for id in ["gs-shr", "gs-asm"] {
+            let e = find_exporter(id).unwrap();
+            assert_eq!(
+                e.status_for("apple2gs", "sw-shr640"),
+                ExportStatus::TestedByVectors
+            );
+            assert_eq!(
+                e.status_for("apple2gs", "sw-shr320"),
+                ExportStatus::EmulatorVerified
+            );
+        }
+        if std::process::Command::new("ca65")
+            .arg("--version")
+            .output()
+            .is_err()
+        {
+            eprintln!("ca65 absent : assemblage non vérifié");
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!("ex-gs-640-{}", std::process::id()));
+        write_outputs(&dir, &files).unwrap();
+        for (tool, args) in [
+            ("ca65", vec!["-o", "exemple.o", "exemple.s"]),
+            (
+                "ld65",
+                vec!["-C", "exemple.cfg", "-o", "exemple.bin", "exemple.o"],
+            ),
+        ] {
+            let r = std::process::Command::new(tool)
+                .args(&args)
+                .current_dir(&dir)
+                .output()
+                .unwrap();
+            assert!(
+                r.status.success(),
+                "{tool}: {}",
+                String::from_utf8_lossy(&r.stderr)
+            );
+        }
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

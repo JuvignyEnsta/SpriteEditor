@@ -3927,7 +3927,8 @@ gs_scr_addr:
 /// - **`gs_draw_scb`** : comme `gs_draw_masked` (`X` = données, `GS_ECRAN`,
 ///   `GS_LARGEUR`, `GS_HAUTEUR`), avec en plus `GS_SCB` = SCB de la première
 ///   ligne ; pour chaque ligne, l'octet de ligne est écrit tel quel dans le
-///   SCB (numéro de palette en mode 320 ; `$20` = remplissage, palette 0)
+///   SCB (numéro de palette en mode 320 ; `$20` = remplissage, palette 0 ;
+///   `$80` = mode 640, palette 0)
 ///   sauf s'il vaut `$FF`,
 ///   puis les points sont affichés. Détruit `A`, `X`, `Y`, `GS_ECRAN`,
 ///   `GS_SCB`, `GS_COMPTE`. Pile : 3 octets.
@@ -3936,7 +3937,7 @@ pub const GS_DRAW_SCB: &str = r#"; ---------------------------------------------
 ;   sw-shr320-scb), Apple IIGS. CPU 65816, ca65. À assembler après
 ;   gs_draw_masked (variables GS_ECRAN, GS_LARGEUR, GS_HAUTEUR, GS_COMPTE).
 ;   GS_SCB (3 octets, $F9) = adresse longue du SCB de la première ligne.
-;   Par ligne : octet de SCB (palette ; $20 = remplissage ; $FF = ligne
+;   Par ligne : octet de SCB (palette ; $20 = remplissage ; $80 = mode 640 ; $FF = ligne
 ;   vide, SCB non touché), puis
 ;   (masque, données) par octet ; écran = (écran AND masque) OR données.
 ;   Détruit : A, X, Y, GS_ECRAN, GS_SCB, GS_COMPTE. Largeurs M/X restaurées.
@@ -3955,7 +3956,7 @@ gs_draw_scb:
         inx
         cmp #$FF
         beq @points             ; ligne vide : SCB conservé
-        sta [GS_SCB]            ; SCB = octet de ligne : palette, ou $20 = remplissage
+        sta [GS_SCB]            ; SCB = octet de ligne : palette, $20 remplissage, $80 mode 640
 @points:
         ldy #0
 @octet: lda [GS_ECRAN],y

@@ -1401,6 +1401,9 @@ fn mode_info(app: &EditorApp, ui: &mut egui::Ui) {
                     Constraint::YjkGroups => {
                         "groupes YJK de 4×1 (chrominance commune, masque par groupe)".into()
                     }
+                    Constraint::Shr640Columns => {
+                        "mode 640 : colonne 4n → entrées 8–11, 4n+1 → 12–15, 4n+2 → 0–3, 4n+3 → 4–7".into()
+                    }
                     Constraint::FillMode => {
                         "remplissage : l'index 0 répète la couleur du point de gauche ; le premier point de chaque suite a une couleur".into()
                     }

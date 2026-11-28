@@ -648,7 +648,8 @@ Points d'attention :
       \item \code{sprite\_hardware::profiles::apple2gs} : \code{MODES}
         compte trois modes (constante privée \code{SHR320\_FILL} en plus) ;
         \code{pixels\_per\_byte} accepte \code{sw-shr320-fill} ;
-        \code{planned::APPLE2GS} ne garde que le 640×200 ;
+        \code{planned::APPLE2GS} ne garde que le 640×200 (supprimée à
+        l'ouverture du mode 640, voir ci-dessous) ;
       \item \crate{sprite-render} : \textbf{comportement nouveau} de
         \code{render\_frame}, qui, pour un mode de remplissage, colore
         chaque pixel par \code{display\_colors} (index~0 = couleur du
@@ -679,6 +680,76 @@ Points d'attention :
         \code{scb} et \code{fill} ; fichiers de travail renommés
         \fichier{sprite-<cas>.gsc} et \fichier{sprite-<cas>.pal}
         (section~\ref{sec:verif-iigs}).
+    \end{itemize}
+    Mode 640 de l'Apple IIGS (28~novembre 2026, ADR-049,
+    sections~\ref{sec:mat-iigs-640}, \ref{sec:exp-iigs},
+    \ref{sec:asm-iigs} et~\ref{sec:api-apple},
+    listing~\ref{lst:iigs-640-api}) :
+    \begin{itemize}
+      \item \code{sprite\_hardware::model} : variante
+        \code{Constraint::Shr640Columns} (un \code{match} exhaustif sur
+        \code{Constraint} écrit hors du crate doit la traiter) ;
+        \code{attribute\_block()} vaut \code{None} pour elle et
+        \code{screen\_constraint()} l'exclut ;
+      \item \code{sprite\_hardware::profiles::apple2gs} : \code{const fn
+        shr640\_base(x: u32) -> u32} (8, 12, 0, 4 selon $x \bmod 4$),
+        \code{shr640\_value(codes: \&[HwColor], v: u32, x: u32) ->
+        Option<u32>}, \code{shr640\_palette(columns: \&[Vec<Rgba8>; 4]) ->
+        Vec<HwColor>} ; \code{MODES} compte quatre modes (constantes
+        privées \code{SHR640} et \code{SHR640\_DEFAULT} en plus) ;
+        \code{pixels\_per\_byte} renvoie \code{Some(4)} pour
+        \code{sw-shr640} ; \textbf{suppression} de
+        \code{planned::APPLE2GS} (le catalogue déclare \code{planned:
+        \&[]} pour \code{apple2gs}) : un code qui la citait ne compile
+        plus ;
+      \item \code{sprite\_hardware::validate} : variante
+        \code{BlockProblem::Shr640Column \{ pixels: u32 \}} (même
+        remarque), code \code{shr640.column}, fonction publique
+        \code{shr640\_wrong\_points(frame: \&Frame, ctx: \&ColorContext, t:
+        Transparency, y: i32) -> Vec<Point>} ;
+      \item \code{sprite\_hardware::repair} : fonction publique
+        \code{shr640\_nearest(ctx: \&ColorContext, c: Rgba8, x: u32) ->
+        Px} ; \code{repair\_frame} traite la contrainte ;
+        \code{convert\_project} construit la palette par
+        \code{shr640\_palette} (couleurs par classe de colonnes) et ramène
+        chaque pixel à sa sous-palette ;
+      \item \code{sprite\_formats::native::apple2gs} :
+        \code{encode\_frame\_640(frame: \&Frame, t: Transparency, codes:
+        \&[HwColor])}, \code{decode\_frame\_640(bytes, width, height)} ;
+        \code{sprite\_formats::export} : aucun exporteur nouveau (55),
+        \code{gs-shr} et \code{gs-asm} acceptent \code{sw-shr640}
+        (\code{.gsc} à octet de ligne \hex{\$80}, même programme qu'en
+        \code{sw-shr320-scb}) et surchargent \code{status\_for}
+        (\code{TestedByVectors} pour ce mode) ; \textbf{libellé changé} :
+        \code{GsShr::name()} devient \enquote{\texttt{Apple IIGS : sprite
+        logiciel masqué en super haute résolution (320 ou 640 × 200),
+        palette}} (au lieu de \enquote{\texttt{\dots{} super haute
+        résolution 320×200, palette}}), si bien qu'un script qui
+        reconnaissait l'exporteur par son nom doit employer son
+        identifiant \code{gs-shr} ; \code{import\_image} construit la
+        palette par \code{shr640\_palette} (\code{PaletteStrategy::Rebuild})
+        et quantifie chaque pixel par \code{shr640\_nearest} ;
+        \code{matrix.rs} décrit la contrainte (\enquote{\texttt{sous-palette
+        selon la colonne (x mod 4)}}) ;
+      \item côté \crate{sprite-app} (binaire, API interne) : infobulle
+        \enquote{\texttt{(colonnes 4n+$k$)}} du survol de la palette,
+        description de la contrainte dans le dialogue d'informations du
+        mode ;
+      \item côté \crate{sprite-verify} (API interne) : champs privés
+        \code{map640: [u32; 4]} et \code{alt640: Option<(\&'static str,
+        [u32; 4])>} ajoutés à \code{Expected} ; constantes privées
+        \code{MAP640\_APPLE} (\code{[8, 12, 0, 4]}) et \code{MAP640\_MAME}
+        (\code{[0, 4, 8, 12]}) ; la comparaison de \code{run\_driver} passe
+        dans une fonction privée \code{compare(img, want, map640) ->
+        (usize, Option<FirstMismatch>)} qui travaille sur les
+        640~colonnes natives (type privé \code{FirstMismatch = (u32, u32,
+        u32, Option<Rgba8>)} : colonne, ligne, entrée attendue, capture) ;
+        \code{run\_driver} rapporte en plus l'écart avec la répartition
+        \code{alt640} ; fonction privée \code{test\_project\_640(distinct:
+        bool)} ; \textbf{rupture interne} de \code{run\_scb\_case}, qui
+        prend un sixième paramètre \code{(map640, alt640)} et tire la
+        largeur en octets de \code{pixels\_per\_byte} ; \code{run\_scb}
+        enchaîne quatre cas (section~\ref{sec:verif-iigs}).
     \end{itemize}
     L'extrait du listing~\ref{lst:scene-api} (chapitre~\ref{chap:modele})
     montre la création, la validation et le rendu d'une scène.
@@ -1595,11 +1666,16 @@ puis \ref{sec:mat-a2}, \ref{sec:exp-a2} à~\ref{sec:exp-a2-dhgr} et
 
 \begin{itemize}
   \item \code{sprite\_hardware::profiles::apple2gs} : \code{MODES:
-    \&[ModeProfile]} (\code{sw-shr320}, puis \code{sw-shr320-scb} et
-    \code{sw-shr320-fill} depuis le 28~novembre 2026) et
-    \code{pixels\_per\_byte(mode\_id: \&str) -> Option<u32>} (2 pour les
-    trois modes, ou \code{None} hors du IIGS) ;
-    \code{profiles::planned::APPLE2GS} ; pour la palette par ligne, le
+    \&[ModeProfile]} (\code{sw-shr320}, puis \code{sw-shr320-scb},
+    \code{sw-shr320-fill} et \code{sw-shr640} depuis le 28~novembre 2026)
+    et \code{pixels\_per\_byte(mode\_id: \&str) -> Option<u32>} (2 pour les
+    trois modes 320, 4 pour le mode 640, ou \code{None} hors du IIGS) ;
+    pour le mode 640, \code{shr640\_base}, \code{shr640\_value} et
+    \code{shr640\_palette}, avec \code{Constraint::Shr640Columns},
+    \code{BlockProblem::Shr640Column \{pixels: u32\}},
+    \code{validate::shr640\_wrong\_points} et
+    \code{repair::shr640\_nearest} (\code{profiles::planned::APPLE2GS}
+    a été supprimée le 28~novembre 2026) ; pour la palette par ligne, le
     module \code{sprite\_hardware::line\_palette} (\code{bank\_of},
     \code{banks}, \code{nearest\_in\_bank}, \code{best\_bank},
     \code{build\_banks}), \code{Constraint::LinePalette \{bank: u8\}},
@@ -1641,6 +1717,11 @@ puis \ref{sec:mat-a2}, \ref{sec:exp-a2} à~\ref{sec:exp-a2-dhgr} et
     Vec<u8>} (512~octets) ; en mode remplissage,
     \code{encode\_frame\_fill(frame: \&Frame, t: Transparency) ->
     Result<Vec<u8>, FormatError>} (même format, octet de ligne \hex{\$20}) ;
+    en mode 640, \code{encode\_frame\_640(frame: \&Frame, t:
+    Transparency, codes: \&[HwColor]) -> Result<Vec<u8>, FormatError>}
+    (octet de ligne \hex{\$80}, valeurs \code{shr640\_value}) et
+    \code{decode\_frame\_640(bytes: \&[u8], width: u32, height: u32) ->
+    Result<Vec<Option<u32>{}>, FormatError>} (entrées) ;
   \item \code{sprite\_formats::native::apple2} : \code{encode\_frame(frame:
     \&Frame, codes: \&[HwColor], t: Transparency) -> Result<Vec<u8>,
     FormatError>} et \code{decode\_frame(bytes: \&[u8], width: u32, height:
@@ -1816,11 +1897,14 @@ de la ligne~1 a son point pair dans l'octet \hex{\$2400} et son point
 impair dans l'octet suivant, \hex{\$2401} : c'est pourquoi la contrainte
 porte sur les octets du point \emph{allumé}. L'encodeur du //e reçoit les
 codes (\code{HwColor}) de la palette, comme celui du QL ; celui du IIGS
-n'en a pas besoin, l'octet d'écran contenant des index. La réparation
+n'en a pas besoin en mode 320, l'octet d'écran contenant des index
+(\code{encode\_frame\_640}, en mode 640, les reçoit au contraire,
+listing~\ref{lst:iigs-640-api}). La réparation
 renvoie le bleu du point~3 au violet, couleur la plus proche du groupe
 majoritaire. \code{status\_for("apple2gs", "sw-shr320")} et
 \code{status\_for("apple2e", "sw-hgr")} valent \code{EmulatorVerified}
-pour les quatre exporteurs.
+pour les quatre exporteurs ; \code{status\_for("apple2gs", "sw-shr640")}
+vaut \code{TestedByVectors} pour \code{gs-shr} et \code{gs-asm}.
 
 Les trois modes à 16~couleurs de l'Apple //e (ADR-044) ont leur propre
 extrait, compilé et exécuté le 26~novembre 2026 au soir de la même façon
@@ -2234,6 +2318,136 @@ remplissage. Le \code{.gsc} de ce projet commence donc par \hex{20}
 (remplissage, palette~0), puis \hex{00 10} (points 1 et~0) et \hex{0F
 00} (point~0, puis point transparent).
 
+\paragraph{Mode 640 de l'Apple IIGS (28~novembre 2026, ADR-049).} Le
+mode \code{sw-shr640} ajoute une variante de \code{Constraint} et de
+\code{BlockProblem}, trois fonctions publiques dans
+\code{profiles::apple2gs}, une dans \code{validate}, une dans
+\code{repair}, un encodeur et son décodeur, et un statut propre aux deux
+exporteurs (sections~\ref{sec:mat-iigs-640}, \ref{sec:exp-iigs}
+et~\ref{sec:asm-iigs}). L'extrait suivant a été compilé et exécuté le
+28~novembre 2026 dans un crate de vérification hors dépôt (structure du
+listing~\ref{lst:snippet-crate}, sans \crate{sprite-render} ni
+\code{serde\_json}), contre les sources courantes : toutes les assertions
+passent, \code{cargo clippy -{}- -D warnings} et \code{cargo fmt
+-{}-check} (édition 2024) sans remarque. Il parcourt le profil, la règle
+portant sur la couleur, la validation et la réparation, la palette
+construite colonne par colonne, le vecteur de \code{encode\_frame\_640},
+l'export et le statut.
+
+\begin{lstlisting}[language=Rust,caption={[Apple IIGS : mode 640]Mode
+  \code{sw-shr640} : contrainte \code{Shr640Columns},
+  \code{shr640\_base}, \code{shr640\_value}, diagnostic
+  \code{shr640.column} et réparation, \code{shr640\_palette}, données
+  \code{.gsc} à octet de ligne \hex{\$80} et \code{status\_for} (extrait
+  vérifié par compilation et exécution hors dépôt).},label={lst:iigs-640-api}]
+use sprite_core::{Frame, HwColor, Ink, Point, Project, Rgba8, Size, SpriteRef, Transparency};
+use sprite_formats::native::apple2gs;
+use sprite_formats::{ExportScope, ExportStatus, find_exporter, run_export};
+use sprite_hardware::model::{Constraint, default_fill, default_palette};
+use sprite_hardware::profiles::apple2gs::{
+    pixels_per_byte, shr640_base, shr640_palette, shr640_value,
+};
+use sprite_hardware::repair::{repair_frame, shr640_nearest};
+use sprite_hardware::validate::{shr640_wrong_points, validate_project};
+use sprite_hardware::{ColorContext, find_mode};
+
+fn main() {
+    // Profil : 16 entrées (palette 0), 4 points par octet, règle du sprite.
+    let (_, mode) = find_mode("apple2gs", "sw-shr640").expect("mode du IIGS");
+    assert_eq!(mode.constraints, &[Constraint::Shr640Columns][..]);
+    assert_eq!(
+        (mode.attribute_block(), mode.screen_constraint()),
+        (None, None)
+    );
+    assert_eq!(pixels_per_byte("sw-shr640"), Some(4));
+    assert_eq!(default_fill(mode), 0); // noir, permis dans toutes les colonnes
+
+    // Sous-palettes (répartition d'Apple) et règle portant sur la couleur.
+    assert_eq!([0, 1, 2, 3].map(shr640_base), [8, 12, 0, 4]);
+    let pal = default_palette(mode);
+    let codes = pal.entries.clone();
+    assert_eq!(shr640_value(&codes, 9, 0), Some(1)); // bleu, entrée 9
+    assert_eq!(shr640_value(&codes, 1, 0), Some(1)); // même bleu, entrée 1
+    assert_eq!(shr640_value(&codes, 0, 3), Some(0)); // noir : partout
+    assert_eq!(shr640_value(&codes, 5, 0), None); // rouge : colonnes impaires
+
+    // Validation (shr640.column) et réparation (couleur la plus proche).
+    let t = Transparency::Mask;
+    let mut p =
+        Project::new("t", "apple2gs", "sw-shr640", pal, Size::new(8, 1), 0).expect("projet");
+    let fr = SpriteRef::new(0, 0).anim(0).frame(0);
+    let frame = p.frame_mut(fr).expect("frame");
+    for (x, v) in [5, 13, 1, 5, 11, 15, 3, 7].into_iter().enumerate() {
+        frame.paint(Point::new(x as i32, 0), Ink::Color(v), t);
+    }
+    let report = validate_project(&p);
+    let d = &report.diagnostics[0];
+    assert_eq!((report.diagnostics.len(), d.code), (1, "shr640.column"));
+    assert!(d.message.contains("1 point(s) dont la couleur manque"));
+    let ctx = ColorContext::for_sprite(mode, &p, &p.sheets[0].sprites[0]);
+    let frame = p.frame(fr).expect("frame");
+    assert_eq!(shr640_wrong_points(frame, &ctx, t, 0), [Point::new(0, 0)]);
+    assert_eq!(shr640_nearest(&ctx, ctx.rgba(5), 0), 8); // rouge → noir
+    assert_eq!(shr640_nearest(&ctx, ctx.rgba(5), 1), 13); // rouge présent
+    let out = repair_frame(mode, &ctx, frame).expect("réparation");
+    assert_eq!(out.frame.pixels.get(Point::new(0, 0)), Some(8));
+    *p.frame_mut(fr).expect("frame") = out.frame;
+    assert!(!validate_project(&p).has_errors());
+
+    // Palette construite colonne par colonne (conversion, import).
+    let orange = Rgba8::rgb(255, 119, 0);
+    let built = shr640_palette(&[vec![orange], vec![], vec![], vec![]]);
+    assert_eq!((built[8], built[9]), (HwColor(0xF70), HwColor(0x00F)));
+    assert_eq!(built[12..], codes[12..]); // classe sans couleur : standard
+
+    // Données : format .gsc, octet de ligne $80, 4 points par octet.
+    let mut g = Frame::new(Size::new(8, 1), 0).expect("taille valide");
+    g.ensure_mask();
+    let s = Some;
+    let row = [s(9), s(15), None, s(4), s(8), s(12), s(3), None];
+    for (x, v) in row.iter().enumerate() {
+        g.paint(Point::new(x as i32, 0), v.map_or(Ink::Erase, Ink::Color), t);
+    }
+    let bytes = apple2gs::encode_frame_640(&g, t, &codes).expect("conforme");
+    assert_eq!(bytes, [0x80, 0x0C, 0x70, 0x03, 0x0C]);
+    let back = apple2gs::decode_frame_640(&bytes, 8, 1).expect("relu");
+    assert_eq!(back, row);
+    let files = run_export(&p, "gs-shr", &ExportScope::Project).expect("projet conforme");
+    let gsc = files
+        .iter()
+        .find(|f| f.name.ends_with(".gsc"))
+        .expect(".gsc");
+    assert_eq!(gsc.bytes[..], [0x80, 0x00, 0x15, 0x00, 0xFF]);
+
+    // Statut propre au mode : validé par tests, pas par émulateur.
+    let e = find_exporter("gs-shr").expect("exporteur enregistré");
+    assert_eq!(e.status(), ExportStatus::EmulatorVerified);
+    assert_eq!(
+        e.status_for("apple2gs", "sw-shr640"),
+        ExportStatus::TestedByVectors
+    );
+}
+\end{lstlisting}
+
+\noindent Comme le remplissage, la contrainte n'est ni une contrainte de
+blocs ni une contrainte d'écran, mais une frame neuve garde l'index~0 :
+le noir figure dans les quatre sous-palettes de la palette standard.
+L'entrée~1 (bleu) est acceptée en colonne~0 parce que le bleu est aussi
+l'entrée~9, et s'y écrit~1 ; le rouge (entrée~5), présent dans les seules
+sous-palettes des colonnes impaires, est refusé en colonne~0 et ramené à
+l'entrée~8 (noir, le plus proche), alors qu'en colonne~1
+\code{shr640\_nearest} trouve l'entrée~13, de même couleur, à l'écart
+nul. \code{shr640\_palette} place l'orange arrondi à la grille 4-4-4
+(\hex{\$F70}) en tête de la sous-palette de la classe~0 (entrée~8) ; la
+coupe médiane d'une seule couleur ne donnant qu'un code, les entrées 9
+à~11 gardent la palette standard, comme les classes sans couleur.
+L'encodeur reçoit les \emph{codes} de la palette du sprite, et non plus
+seulement les index : c'est la position de la couleur dans la
+sous-palette qui est écrite. Dans le projet réparé (8, 13, 1, 5, 11, 15,
+3, 7), le premier octet vaut \texttt{00 01 01 01} = \hex{15} et le second
+\texttt{11 11 11 11} = \hex{FF}, après l'octet de ligne \hex{80} et
+des masques nuls.
+
 Côté \crate{sprite-verify}, binaire et non bibliothèque, les modules
 \code{apple2} et \code{apple2gs} exportent chacun \code{run() ->
 Result<Outcome, String>} ; \code{apple2gs} exporte en plus
@@ -2252,7 +2466,17 @@ désormais le remplissage (constante \code{FILL\_INIT}), et
 \code{run\_scb} délègue à \code{run\_scb\_case(dir, roms, project,
 tag, fill)}, appelée pour \code{test\_project\_scb} (fond
 \code{FILL}) puis pour \code{test\_project\_fill} (fond
-\code{FILL\_FILL} = \hex{\$3C05}).
+\code{FILL\_FILL} = \hex{\$3C05}). Le mode 640 (même jour) ajoute à
+\code{Expected} les champs \code{map640} (répartition qui décide) et
+\code{alt640} (répartition comparée pour information), sort la
+comparaison de \code{run\_driver} dans la fonction privée
+\code{compare(img, want, map640) -> (usize, Option<FirstMismatch>)},
+qui travaille sur les 640~colonnes natives de la capture (un point du
+mode 320 y occupe deux colonnes, un point du mode 640 une seule, la règle
+de remplissage étant conservée pour les lignes 320), et donne à
+\code{run\_scb\_case} un sixième paramètre \code{(map640, alt640)} ;
+\code{run\_scb} enchaîne quatre cas, dont \code{test\_project\_640(false)}
+et \code{test\_project\_640(true)} (section~\ref{sec:verif-iigs}).
 
 \section{Hold-And-Modify généralisé et mode strict : ruptures d'API (jalon~5)}
 \label{sec:api-ruptures-ham}
@@ -2643,7 +2867,9 @@ l'extrait de la palette par ligne de l'Apple IIGS
 (listing~\ref{lst:iigs-scb-api}) ont été compilés et exécutés dans un
 crate de même structure, puis vérifiés par \code{cargo clippy -{}- -D
 warnings} et \code{rustfmt -{}-check}, de même que, le même jour,
-l'extrait du mode remplissage (listing~\ref{lst:iigs-fill-api}) ; l'extrait de l'Enterprise a été réécrit le 25~novembre 2026
+l'extrait du mode remplissage (listing~\ref{lst:iigs-fill-api}) et
+celui du mode 640 (listing~\ref{lst:iigs-640-api}, contrôlé par
+\code{cargo fmt -{}-check}) ; l'extrait de l'Enterprise a été réécrit le 25~novembre 2026
 pour la nouvelle API (\code{EpExample::layout}) et revérifié par
 \code{rustc}, \code{clippy-driver} et \code{rustfmt}, sans \code{cargo}
 (section~\ref{sec:api-enterprise}). Les octets complets

@@ -176,6 +176,101 @@ pub fn encode_frame_fill(frame: &Frame, t: Transparency) -> Result<Vec<u8>, Form
     Ok(out)
 }
 
+/// Encode une frame du mode 640 : par ligne, octet de ligne `$80` (mode
+/// 640, palette 0 ; `$FF` pour une ligne vide), puis par octet de 4 points
+/// (bits 7–6 = point de gauche) un **masque** (`%11` par point transparent)
+/// et les **données** : valeur 2 bits = position de la couleur du point
+/// dans la sous-palette de sa colonne (`shr640_value`, codes `codes` de la
+/// palette du sprite).
+///
+/// # Erreurs
+/// Largeur non multiple de 4, couleur absente de la sous-palette de sa
+/// colonne.
+pub fn encode_frame_640(
+    frame: &Frame,
+    t: Transparency,
+    codes: &[HwColor],
+) -> Result<Vec<u8>, FormatError> {
+    use sprite_hardware::profiles::apple2gs::{shr640_base, shr640_value};
+    let size = frame.size();
+    if !size.width.is_multiple_of(4) {
+        return Err(FormatError::Unsupported(format!(
+            "largeur {} : multiple de 4 requis",
+            size.width
+        )));
+    }
+    let mut out = Vec::with_capacity((size.height * (size.width / 2 + 1)) as usize);
+    for y in 0..size.height as i32 {
+        let mut any = false;
+        let mut line = Vec::with_capacity(size.width as usize / 2);
+        for bx in (0..size.width as i32).step_by(4) {
+            let (mut mask, mut data) = (0u8, 0u8);
+            for k in 0..4 {
+                let p = Point::new(bx + k, y);
+                let shift = 6 - 2 * k as u8;
+                if !frame.is_opaque(p, t) {
+                    mask |= 0b11 << shift;
+                    continue;
+                }
+                any = true;
+                let v = frame.pixels.get(p).unwrap_or(0);
+                let Some(value) = shr640_value(codes, v, p.x as u32) else {
+                    let base = shr640_base(p.x as u32);
+                    return Err(FormatError::NotCompliant {
+                        count: 1,
+                        first: format!(
+                            "point ({}, {}) : la couleur de l'entrée {v} manque à la sous-palette {base}–{} de sa colonne",
+                            p.x,
+                            p.y,
+                            base + 3
+                        ),
+                    });
+                };
+                data |= (value as u8) << shift;
+            }
+            line.extend([mask, data]);
+        }
+        out.push(if any { 0x80 } else { 0xFF });
+        out.extend(line);
+    }
+    Ok(out)
+}
+
+/// Décodeur inverse d'[`encode_frame_640`] : `None` = transparent, sinon
+/// entrée (sous-palette de la colonne + valeur).
+///
+/// # Erreurs
+/// Longueur incohérente avec la taille.
+pub fn decode_frame_640(
+    bytes: &[u8],
+    width: u32,
+    height: u32,
+) -> Result<Vec<Option<u32>>, FormatError> {
+    use sprite_hardware::profiles::apple2gs::shr640_base;
+    let per_line = (width / 2) as usize + 1;
+    if !width.is_multiple_of(4) || bytes.len() != per_line * height as usize {
+        return Err(FormatError::Corrupt(format!(
+            "{} octets au lieu de {}",
+            bytes.len(),
+            per_line * height as usize
+        )));
+    }
+    let mut out = Vec::with_capacity((width * height) as usize);
+    for line in bytes.chunks_exact(per_line) {
+        for (b, pair) in line[1..].chunks_exact(2).enumerate() {
+            for k in 0..4u32 {
+                let shift = 6 - 2 * k;
+                let x = 4 * b as u32 + k;
+                out.push(
+                    (pair[0] >> shift & 3 == 0)
+                        .then(|| shr640_base(x) + u32::from(pair[1] >> shift & 3)),
+                );
+            }
+        }
+    }
+    Ok(out)
+}
+
 /// Décodeur inverse d'[`encode_frame_scb`] : `None` = transparent, sinon
 /// index global (`palette × 16 + couleur`).
 ///
@@ -298,6 +393,49 @@ mod tests {
         );
         g.paint(Point::new(0, 0), Ink::Color(0x17), t);
         assert!(encode_frame_fill(&g, t).is_err());
+        // Mode 640 : colonnes 0..3 → entrées 8–11, 12–15, 0–3, 4–7.
+        let mut h = Frame::new(Size::new(8, 1), 0).unwrap();
+        h.ensure_mask();
+        for (x, v) in [
+            Some(9),
+            Some(15),
+            None,
+            Some(4),
+            Some(8),
+            Some(12),
+            Some(3),
+            None,
+        ]
+        .iter()
+        .enumerate()
+        {
+            h.paint(Point::new(x as i32, 0), v.map_or(Ink::Erase, Ink::Color), t);
+        }
+        // Octet 0 : valeurs 1, 3, —, 0 → masque %00 00 11 00, données
+        // %01 11 00 00 ; octet 1 : 0, 0, 3, — → %00000011, %00001100.
+        // 16 codes distincts : seule l'entrée elle-même porte sa couleur.
+        let codes640: Vec<HwColor> = (0..16).map(|i| HwColor(0x100 * i + 1)).collect();
+        let e = encode_frame_640(&h, t, &codes640).unwrap();
+        assert_eq!(e, vec![0x80, 0x0C, 0x70, 0x03, 0x0C]);
+        assert_eq!(
+            decode_frame_640(&e, 8, 1).unwrap(),
+            vec![
+                Some(9),
+                Some(15),
+                None,
+                Some(4),
+                Some(8),
+                Some(12),
+                Some(3),
+                None
+            ]
+        );
+        h.paint(Point::new(0, 0), Ink::Color(0), t);
+        assert!(encode_frame_640(&h, t, &codes640).is_err());
+        // Entrée 0 de même code que l'entrée 8 : couleur présente, valeur 0.
+        let mut same = codes640.clone();
+        same[8] = same[0];
+        assert_eq!(encode_frame_640(&h, t, &same).unwrap()[2] >> 6, 0);
         // Palettes : entrée 17 (palette 1, couleur 1) aux octets 34–35.
         let mut codes = vec![HwColor(0); 18];
         codes[17] = HwColor(0xF70);

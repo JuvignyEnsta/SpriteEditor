@@ -440,6 +440,41 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     point d'index~0 prend la couleur de son voisin de gauche. Modifier sa
     couleur ne change rien à l'écran ; la conversion et l'import la
     réservent.
+  \item[Apple IIGS (mode 640) : erreur \id{shr640.column} après un trait]
+    En \id{sw-shr640}, chaque colonne ne lit que 4 entrées de la palette
+    (colonnes $4n$ → 8--11, $4n+1$ → 12--15, $4n+2$ → 0--3, $4n+3$ →
+    4--7) : la couleur peinte manque à la sous-palette de certaines
+    colonnes. Avec la palette standard, seuls le noir et le blanc vont
+    partout ; le bleu et le jaune ne vont que dans les colonnes paires, le
+    rouge et le vert dans les impaires. Survolez les pastilles
+    (\enquote{(colonnes 4n+$k$)}), tramez (alternez une couleur paire et
+    une couleur impaire), modifiez une entrée de la sous-palette, ou
+    utilisez la réparation assistée, qui ramène chaque point à la couleur
+    la plus proche de sa colonne (section~\ref{sec:shr640-column}).
+  \item[Apple IIGS (mode 640) : les couleurs diffèrent dans MAME]
+    MAME~0.264 (et sa version actuelle) n'attribue pas les sous-palettes
+    aux mêmes colonnes que la documentation d'Apple, que suit l'éditeur :
+    point~$k$ de l'octet → entrées $4k$ à $4k+3$, au lieu de 8, 12, 0, 4.
+    Avec la palette standard de QuickDraw~II, ou toute palette dont les
+    entrées 0--3 sont égales aux entrées 8--11 et les entrées 4--7 aux
+    entrées 12--15, l'image est la même ; sinon, MAME affiche d'autres
+    couleurs (28\,800 points différents sur le cas de test de
+    \id{sprite-verify}). Ce n'est pas une erreur de l'export, dont les
+    octets et les positions ont été vérifiés (section~\ref{sec:iigs-640}) ;
+    vérifiez dans un émulateur qui suit Apple (KEGS, GSplus, Clemens) ou
+    sur la machine.
+  \item[Apple IIGS (mode 640) : le décor change d'aspect sur les lignes du sprite]
+    C'est le matériel : \id{gs\_draw\_scb} écrit \texttt{\$80} dans le
+    SCB des lignes du sprite, et toute la ligne de l'écran passe en
+    mode 640, décor compris ; un décor préparé en mode 320 y est lu à
+    raison de 4 points par octet (section~\ref{sec:iigs-640}). Placez le
+    sprite sur des lignes dont le décor est en mode 640, ou sur un fond
+    uni.
+  \item[Apple IIGS (mode 640) : le sprite paraît étiré en hauteur]
+    Les points du mode 640 sont deux fois plus hauts que larges (rapport
+    1:2) ; la conversion depuis un mode à points carrés ne rééchantillonne
+    pas l'image (ligne de ratio dans les pertes). Dessinez le sprite deux
+    fois plus large (section~\ref{sec:conv-iigs-640}).
   \item[Apple IIGS : \texttt{ca65} affiche \enquote{Didn't use zeropage addressing}]
     Votre code utilise une variable de page directe (\texttt{GS\_LARGEUR},
     \texttt{GS\_HAUTEUR}\ldots) avant sa définition : l'avertissement est
@@ -921,7 +956,7 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
 \begin{itemize}
   \item \textbf{Les vingt-deux familles du cahier sont éditables}, ainsi
     que le Sinclair QL, l'Apple~//e et l'Apple IIGS, ajoutés hors cahier
-    (29 profils, 102 modes) : PC
+    (29 profils, 103 modes) : PC
     moderne, PC MCGA/VGA (mode 13h), ZX Spectrum, ZX Spectrum Next (sprites
     matériels), Commodore~64 (sprites matériels), Amstrad CPC (modes 0, 1,
     2), MSX1, TI-99/4A, MSX2 (sprites matériels et SCREEN~5 à~8), MSX2+ et
@@ -933,7 +968,7 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     et 13), Oric-1/Atmos (HIRES), Thomson (MO5, TO7, TO7/70, TO8, TO9) et
     Enterprise 64/128 (modes PIXEL, LPIXEL et ATTRIBUTE) et DAI (modes graphiques 528, 352, 176 et
     88 points) ; Sinclair QL (MODE~4 et MODE~8) ; Apple~//e (haute, basse, double basse
-    et double haute résolution) ; Apple IIGS (super haute résolution 320×200, palette unique, une palette par ligne ou mode remplissage). Aucune famille n'a plus le statut \enquote{prévue}.
+    et double haute résolution) ; Apple IIGS (super haute résolution 320×200, palette unique, une palette par ligne ou mode remplissage, et 640×200). Aucune famille n'a plus le statut \enquote{prévue}.
   \item \textbf{Modes non éditables des machines prises en charge}
     (statut \enquote{prévu}) : VGA 12h et mode~X ; sprites logiciels du
     C64 ; overscan du CPC et du CPC Plus ; SCREEN~2 du MSX1 ; SCREEN~2
@@ -948,8 +983,8 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     TO9 ; écran entrelacé 640×512 et
     palettes par bande de lignes de l'Enterprise ; modes
     caractères et changement de registre de couleur par ligne du DAI ;
-    second écran et clignotement du Sinclair QL ; super haute
-    résolution 640×200 de l'Apple IIGS.
+    second écran et clignotement du Sinclair QL. L'Apple~//e, l'Apple IIGS,
+    le MSX2+ et le turbo~R n'ont plus de mode prévu.
   \item \textbf{Spectrum Next} : sprites relatifs (composites, unifiés),
     rotation, miroirs et agrandissement d'affichage non gérés ; la scène
     couvre l'écran ULA 256×192, pas la surface de 320×256 pixels des
@@ -1050,9 +1085,13 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     scènes calculées sprite par sprite, sans l'effet d'un sprite qui en
     recouvre un autre) ; ni
     images \enquote{3200 couleurs} (palettes rechargées pendant le
-    balayage), ni remplissage combiné aux palettes par ligne, ni mode 640 (désaccord entre MAME et la documentation
-    d'Apple sur ses sous-palettes) ; position à l'octet près (2 points),
-    sans découpage aux bords ; l'exemple n'affiche que la première frame,
+    balayage), ni remplissage combiné aux palettes par ligne ; mode 640
+    avec la palette~0 seulement, 4 couleurs par colonne selon la
+    répartition des sous-palettes de la documentation d'Apple, que MAME ne
+    suit pas (exports validés par tests seulement ; le décor des lignes du
+    sprite passe aussi en mode 640 ; scènes sans contrôle de l'alignement
+    sur 4 points ni des sous-palettes) ; position à l'octet près (2 points,
+    4 en mode 640), sans découpage aux bords ; l'exemple n'affiche que la première frame,
     remplit le fond de l'index~0, ne rend pas la main, et son chargement
     (binaire brut pour \texttt{\$00:2000}) n'est ni fourni ni vérifié ;
     vérifié dans MAME seulement (ROM~01 et ROM~03, code écrit directement
@@ -1094,7 +1133,7 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     de l'Amiga (COLOR17--31), les modes en bitplans de l'Amiga, le VGA
     (DAC), l'Archimedes (\texttt{VDU 19}), l'Enterprise (COL0--COL7 et
     FIXBIAS), le DAI en 4 couleurs (4 registres) et l'Apple IIGS (palette~0,
-    ou ses 16 palettes en palette par ligne)
+    y compris en mode 640, ou ses 16 palettes en palette par ligne)
     n'ont qu'une palette matérielle,
     mais l'éditeur accepte plusieurs palettes logiques et l'export n'écrit
     que celle du premier sprite. L'avertissement
@@ -1153,7 +1192,8 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     Sinclair QL dans sQLux (ROM Minerva 1.98) ; ceux de l'Apple~//e et de
     l'Apple IIGS dans MAME (programme écrit directement en mémoire ; pour
     l'Apple~//e, comparaison au rendu de MAME, pas aux couleurs de
-    l'éditeur). \id{pc-raw},
+    l'éditeur), sauf le mode 640 du IIGS, validé par tests seulement, MAME
+    ne suivant pas la répartition des sous-palettes retenue. \id{pc-raw},
     \id{zx-scr} et les générateurs de code sont validés par vecteurs de
     référence. Aucun export n'a été vérifié sur matériel réel.
   \item \textbf{SAM Coupé} : la permutation des valeurs de pixel 1 et~2 du MODE~3 a été observée dans

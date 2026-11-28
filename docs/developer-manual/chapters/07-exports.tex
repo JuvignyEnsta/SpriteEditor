@@ -107,7 +107,10 @@ section~\ref{sec:sprite-verify}) :
     (ROM~03) et \code{apple2gsr1} (ROM~01), super haute résolution 320,
     palette~0 puis, le 28~novembre 2026, une palette par ligne
     (\code{sw-shr320-scb}, routine \code{gs\_draw\_scb}) et le mode
-    remplissage (\code{sw-shr320-fill}, même routine)
+    remplissage (\code{sw-shr320-fill}, même routine) ; le mode 640
+    (\code{sw-shr640}, même routine) y est exécuté aussi, mais garde le
+    statut \enquote{validé par tests (vecteurs)} (\code{status\_for}) :
+    MAME ne suit pas la répartition des sous-palettes retenue
     (sections~\ref{sec:exp-iigs} et~\ref{sec:asm-iigs}) ;
   \item \code{a2-hgr}, \code{a2-asm} (26~novembre 2026, Apple //e ajouté
     hors cahier) : MAME 0.264, pilote \code{apple2e}, haute résolution,
@@ -174,9 +177,14 @@ machine \code{dai} et les huit identifiants connus de
 \code{sinclair-ql} et les deux identifiants reconnus par
 \code{profiles::ql::pixels\_per\_word}, tous deux exécutés par la cible
 \code{ql} ; \code{GsShr} et \code{GsAsm} (ADR-042, ADR-047 et ADR-048), la machine
-\code{apple2gs} et ses trois modes, reconnus par
-\code{profiles::apple2gs::pixels\_per\_byte}, tous deux exécutés par la
-cible \code{apple2gs} ; \code{A2Hgr} (ADR-043), \code{apple2e/sw-hgr}
+\code{apple2gs} et ses modes 320, reconnus par
+\code{profiles::apple2gs::pixels\_per\_byte}, tous exécutés par la
+cible \code{apple2gs} ; depuis le 28~novembre 2026 (ADR-049), ils
+acceptent aussi \code{sw-shr640} et surchargent \code{status\_for}
+\emph{selon le mode} : \code{TestedByVectors} pour ce mode, que MAME
+exécute mais affiche avec une autre répartition des sous-palettes que
+celle retenue, \code{status()} sinon (test
+\code{gs\_640\_export\_and\_example\_assembles}) ; \code{A2Hgr} (ADR-043), \code{apple2e/sw-hgr}
 seulement, \code{A2Lores} (\code{sw-lgr}, \code{sw-dlgr}) et
 \code{A2Dhgr} (\code{sw-dhgr}, ADR-044), et \code{A2Asm}, qui accepte
 les quatre modes de \code{apple2e}, tous exécutés par la cible
@@ -317,8 +325,8 @@ compatible (section~\ref{sec:codegen}).
   \code{a2-lores} & \code{apple2e/sw-lgr}, \code{sw-dlgr} (hors cahier) & \code{base\_<sprite>.a2l} par sprite (toutes les frames ; par rangée de texte, $n$~masques puis $n$~données, en DLGR plan auxiliaire puis principal) ; pas de \code{.pal} ; \code{EmulatorVerified} (section~\ref{sec:exp-a2-lores}) \\
   \code{a2-dhgr} & \code{apple2e/sw-dhgr} (hors cahier) & \code{base\_<sprite>.a2d} par sprite (toutes les frames ; par ligne, masques et données auxiliaires puis principaux, $n = 2w/7$ colonnes) ; pas de \code{.pal} ; \code{EmulatorVerified} (section~\ref{sec:exp-a2-dhgr}) \\
   \code{a2-asm} & \code{apple2e/sw-hgr}, \code{sw-lgr}, \code{sw-dlgr}, \code{sw-dhgr} & selon le mode : \code{a2\_draw.s} (routine 6502 et table des 192~lignes) et fichiers d'\code{a2-hgr}, \code{a2\_lores.s} (table des 24~rangées) et fichiers d'\code{a2-lores}, ou \code{a2\_dhgr.s} (table des 192~lignes) et fichiers d'\code{a2-dhgr} ; \code{exemple.s} (→ \code{exemple.bin}, binaire brut pour \hex{\$6000}) ; \code{EmulatorVerified} (sections~\ref{sec:asm-a2}, \ref{sec:asm-a2-lores} et~\ref{sec:asm-a2-dhgr}) \\
-  \code{gs-shr} & \code{apple2gs/sw-shr320}, \code{sw-shr320-scb}, \code{sw-shr320-fill} (hors cahier) & \code{sw-shr320} : \code{base\_<sprite>.gss} par sprite (toutes les frames ; par octet, masque puis données), \code{base.pal} (32~octets, palette~0 du premier sprite) ; \code{sw-shr320-scb} : \code{base\_<sprite>.gsc} (par ligne, octet de palette puis masque et données par octet), \code{base.pal} (512~octets, 16~palettes) ; \code{sw-shr320-fill} : même format, octet de ligne \hex{\$20} ; \code{EmulatorVerified} (section~\ref{sec:exp-iigs}) \\
-  \code{gs-asm} & idem & \code{gs\_draw.s} (routines 65816, ca65 ; \code{gs\_draw\_scb} et \code{gs\_scb\_addr} en plus pour \code{sw-shr320-scb} et \code{sw-shr320-fill}), fichiers de \code{gs-shr}, \code{exemple.s} et \code{exemple.cfg} (→ \code{exemple.bin}, binaire brut pour \hex{\$00:2000}) ; \code{EmulatorVerified} (section~\ref{sec:asm-iigs}) \\
+  \code{gs-shr} & \code{apple2gs/sw-shr320}, \code{sw-shr320-scb}, \code{sw-shr320-fill}, \code{sw-shr640} (hors cahier) & \code{sw-shr320} : \code{base\_<sprite>.gss} par sprite (toutes les frames ; par octet, masque puis données), \code{base.pal} (32~octets, palette~0 du premier sprite) ; \code{sw-shr320-scb} : \code{base\_<sprite>.gsc} (par ligne, octet de palette puis masque et données par octet), \code{base.pal} (512~octets, 16~palettes) ; \code{sw-shr320-fill} : même format, octet de ligne \hex{\$20} ; \code{sw-shr640} : même format, octet de ligne \hex{\$80}, 4~points par octet ; \code{EmulatorVerified}, sauf \code{sw-shr640} : \code{TestedByVectors} (\code{status\_for}, section~\ref{sec:exp-iigs}) \\
+  \code{gs-asm} & idem & \code{gs\_draw.s} (routines 65816, ca65 ; \code{gs\_draw\_scb} et \code{gs\_scb\_addr} en plus pour \code{sw-shr320-scb}, \code{sw-shr320-fill} et \code{sw-shr640}), fichiers de \code{gs-shr}, \code{exemple.s} et \code{exemple.cfg} (→ \code{exemple.bin}, binaire brut pour \hex{\$00:2000}) ; \code{EmulatorVerified}, sauf \code{sw-shr640} : \code{TestedByVectors} (section~\ref{sec:asm-iigs}) \\
   \code{cpcplus-asic} & \code{cpc-plus/hw-sprite-x1}, \code{x2}, \code{x4} & \code{base.asp} (256 octets par frame), \code{base.pal} (30 octets : couleurs 1 à 15 du premier sprite) ; \code{EmulatorVerified} \\
   \code{cpcplus-cpr} & \code{cpc-plus/hw-sprite-x1}, \code{x2}, \code{x4} & \code{base.asp} (première frame), \code{base.pal}, \code{exemple.asm} (→ \code{exemple.cpr}) ; \code{EmulatorVerified} (jalon~3) \\
   \code{amiga-sprite} & \code{amiga-ocs/hw-sprite}, \code{hw-sprite-attached} & \code{base.spr} (une structure DMA par frame, ou une paire pair + impair en mode attaché) ; \code{EmulatorVerified} \\
@@ -1456,7 +1464,9 @@ de l'Apple IIGS (\code{sw-shr320-scb} dans \code{gs-shr} et
 \code{encode\_palettes}, routine \code{GS\_DRAW\_SCB}, champ
 \code{GsExample::scb}, ADR-047), puis le même jour par son mode
 remplissage (\code{sw-shr320-fill} : \code{encode\_frame\_fill},
-ADR-048).
+ADR-048) et son mode 640 (\code{sw-shr640} : \code{encode\_frame\_640},
+\code{decode\_frame\_640}, \code{status\_for} propre aux deux exporteurs,
+ADR-049).
 
 Le sens du masque n'est pas le même partout : il suit l'opération
 d'affichage la moins coûteuse sur chaque processeur. Le
@@ -1492,7 +1502,7 @@ opaque d'index~0 et un pixel transparent ne diffèrent que par le masque.
     \code{dai-linear} 16~couleurs & 8 points (champ) & \hex{\$00} (champ opaque) ou \hex{\$FF} (champ transparent, données nulles) & champ écrit ou laissé intact par la même opération \\
     \code{ql-linear} (hors cahier) & 8 (MODE~4) ou 4 (MODE~8) points (mot) & mot de masque avant chaque mot, bits à 1 = transparent (paire entière en MODE~8) & (écran AND masque) OR données, mot par mot \\
     \code{gs-shr} (hors cahier) & 2 points (octet) & octet de masque avant chaque octet, quartet \hex{F} = point transparent & (écran AND masque) OR données, adresse longue en banque \hex{\$E1} \\
-    \code{gs-shr} \code{sw-shr320-scb}, \code{-fill} & 2 points (octet), plus un octet de palette par ligne & comme ci-dessus ; octet de palette \hex{\$FF} = ligne entièrement transparente & SCB de la ligne = cet octet (sauf \hex{\$FF} ; \hex{\$20} en remplissage), puis comme ci-dessus \\
+    \code{gs-shr} \code{-scb}, \code{-fill}, \code{sw-shr640} & 2 points (640 : 4) par octet, plus un octet de ligne & comme ci-dessus (640 : paire \texttt{11}) ; \hex{\$FF} = ligne vide & SCB = cet octet (sauf \hex{\$FF} ; \hex{\$20} : remplissage, \hex{\$80} : 640), puis comme ci-dessus \\
     \code{a2-hgr} (hors cahier) & 7 points de l'écran (octet) & par ligne, les $n$ masques puis les $n$ données ; bit à 1 = écran conservé ; bit~7 du masque à~1 si l'octet ne porte que du noir ou du blanc & (écran AND masque) OR données, octet par octet \\
     \code{a2-lores} (hors cahier) & 2~blocs superposés (octet) & par rangée de texte, $n$ masques puis $n$ données (DLGR : plan auxiliaire, puis principal) ; quartet \hex{F} = bloc transparent & (écran AND masque) OR données ; plan auxiliaire par \code{80STORE} + \code{PAGE2} \\
     \code{a2-dhgr} (hors cahier) & 7 points de l'écran (octet auxiliaire ou principal) & par ligne, masques et données auxiliaires, puis principaux ; bit à 1 = écran conservé, bit~7 toujours à~1 & (écran AND masque) OR données ; plan auxiliaire par \code{80STORE} + \code{HIRES} + \code{PAGE2} \\
@@ -3105,17 +3115,20 @@ Statut : \code{EmulatorVerified} pour les deux exporteurs (cible
 
 Référence \code{[iigs-shr]} \cite{iigs-hwref,a2-mame} ; ADR-042 (et,
 pour la palette par ligne, \code{[iigs-scb]} et ADR-047 ; pour le
-remplissage, \code{[iigs-fill]} et ADR-048). Module
+remplissage, \code{[iigs-fill]} et ADR-048 ; pour le mode 640,
+\code{[iigs-640]} et ADR-049). Module
 \fichier{native/apple2gs.rs}, exporteurs \code{gs-shr} et \code{gs-asm},
 dont le \code{supports} est \code{machine == "apple2gs" \&\&
 profiles::apple2gs::pixels\_per\_byte(mode).is\_some()} : les modes
-\code{sw-shr320}, \code{sw-shr320-scb} et \code{sw-shr320-fill}
-(section~\ref{sec:mat-iigs}) ; la fonction privée \code{gs\_data}
-calcule \code{fill = ctx.mode.fill\_mode()} et \code{scb =
-ctx.mode.line\_palette().is\_some() || fill} (champ privé
-\code{GsData::scb}) : les deux derniers modes ont un octet de SCB par
+\code{sw-shr320}, \code{sw-shr320-scb}, \code{sw-shr320-fill} et
+\code{sw-shr640} (section~\ref{sec:mat-iigs}) ; la fonction privée
+\code{gs\_data} calcule \code{fill = ctx.mode.fill\_mode()},
+\code{shr640} (4~points par octet) et \code{scb =
+ctx.mode.line\_palette().is\_some() || fill || shr640} (champ privé
+\code{GsData::scb}) : les trois derniers modes ont un octet de SCB par
 ligne. Ce qui suit décrit d'abord \code{sw-shr320} ; le format à palette
-par ligne en ajoute un octet par ligne, que le mode remplissage reprend. L'unité est l'\textbf{octet}
+par ligne en ajoute un octet par ligne, que le mode remplissage et le
+mode 640 reprennent. En mode 320, l'unité est l'\textbf{octet}
 de l'écran, qui porte 2~points (quartet de poids fort = point de
 gauche) ; comme dans \code{cpc-linear} ou \code{ep-linear}, chaque octet
 de données est précédé de son octet de masque.
@@ -3325,8 +3338,9 @@ de ligne, \code{GS\_DRAW\_SCB}) et \fichier{exemple.s} 5\,656~octets
 auparavant). Les
 textes \enquote{Format} des deux exporteurs (\code{Exporter::description})
 décrivent aussi ce format. Statut : \code{EmulatorVerified} pour les deux
-exporteurs et les trois modes (cible \code{apple2gs},
-section~\ref{sec:verif-iigs}).
+exporteurs et les trois modes 320 (cible \code{apple2gs},
+section~\ref{sec:verif-iigs}) ; \code{TestedByVectors} en mode 640
+(voir plus bas).
 
 \paragraph{Mode remplissage (\code{sw-shr320-fill}, 28~novembre 2026).}
 Les index vont de 0 à~15 dans la palette~0, l'index~0 étant un point de
@@ -3412,6 +3426,169 @@ et \fichier{exemple.s} (5\,656~octets) sont identiques à ceux de
 \code{sw-shr320-scb}. Les textes \enquote{Format} des deux exporteurs le
 disent : \enquote{\texttt{Remplissage (sw-shr320-fill) : même format,
 octet de ligne \$20, index 0 = point de gauche}} pour \code{gs-shr}.
+
+\paragraph{Mode 640 (\code{sw-shr640}, 28~novembre 2026).} Les index
+vont de 0 à~15 dans la palette~0, mais la valeur écrite n'est plus
+l'index : chaque point désigne, par 2~bits, une entrée de la sous-palette
+de sa colonne (contrainte \code{Shr640Columns},
+section~\ref{sec:mat-iigs-640}). Le format reste celui du \code{.gsc},
+un octet de ligne puis des couples (masque, données), avec
+\textbf{4~points par octet} ; deux fonctions publiques s'ajoutent :
+
+\begin{itemize}
+  \item \code{encode\_frame\_640(frame: \&Frame, t: Transparency, codes:
+    \&[HwColor]) -> Result<Vec<u8>, FormatError>} : lignes de haut en
+    bas ; pour chaque ligne, l'octet de ligne \hex{\$80} (bit~7 = mode
+    640, palette~0), ou \hex{\$FF} si la ligne est entièrement
+    transparente, puis, pour chaque groupe de 4~points (bits 7--6 = point
+    de gauche, décalage $6 - 2k$ pour le point~$k$), un octet de
+    \textbf{masque} (\code{\%11} par point transparent) et un octet de
+    \textbf{données} : valeur = \code{shr640\_value(codes, v, x)},
+    position de la couleur du point dans la sous-palette de sa colonne,
+    \code{codes} étant les codes de la palette du sprite
+    (\code{ColorContext::for\_sprite(\dots).codes}) ; taille $(w / 2 + 1)
+    \times h$~octets. Refus : largeur non multiple de~4
+    (\code{Unsupported}, \enquote{\texttt{largeur $w$ : multiple de 4
+    requis}}) ; couleur absente de la sous-palette (\code{NotCompliant},
+    \enquote{\texttt{point ($x$, $y$) : la couleur de l'entrée $v$ manque
+    à la sous-palette $b$–$b{+}3$ de sa colonne}}) : comme
+    \code{encode\_frame\_scb}, l'encodeur revérifie la règle au lieu de
+    choisir une couleur ;
+  \item le décodeur inverse \code{decode\_frame\_640(bytes: \&[u8],
+    width: u32, height: u32) -> Result<Vec<Option<u32>{}>, FormatError>}
+    renvoie \code{None} pour un point dont la paire de masque n'est pas
+    nulle, sinon l'entrée \code{shr640\_base(x)} + valeur ; \code{Corrupt}
+    pour une largeur non multiple de~4 ou une longueur différente de
+    $(w / 2 + 1) \times h$. Il ne lit pas l'octet de ligne.
+\end{itemize}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Vecteur du mode 640 (complément de
+    \code{scb\_reference\_vectors}, \fichier{native/apple2gs.rs}) ; codes
+    de test \code{HwColor(0x100 * i + 1)}, tous distincts, si bien que
+    seule l'entrée elle-même porte sa couleur.}
+  \label{tab:vec-iigs-640}
+  \begin{tabularx}{\linewidth}{@{}Xl@{}}
+    \toprule
+    Entrée (8×1, entrées, · = transparent) & Sortie attendue \\
+    \midrule
+    9, 15, ·, 4, 8, 12, 3, · & \hex{80 0C 70 03 0C} \\
+    même ligne & relue par \code{decode\_frame\_640} à l'identique \\
+    point (0, 0) peint à l'entrée~0 (absente de la sous-palette 8--11) & \code{Err} \\
+    idem, codes modifiés : entrée~8 = code de l'entrée~0 & données de l'octet~0 : bits 7--6 = 0 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Lecture octet par octet.} Octet de ligne \hex{80} (mode 640,
+palette~0 ; la ligne a des points opaques). Premier octet d'écran,
+colonnes 0 à~3, sous-palettes 8--11, 12--15, 0--3 et 4--7 : l'entrée~9
+est à la position~1 de la sienne (\texttt{01}), l'entrée~15 à la
+position~3 (\texttt{11}), le point~2 est transparent, l'entrée~4 est à la
+position~0 (\texttt{00}) ; masque \texttt{00 00 11 00} = \hex{0C},
+données \texttt{01 11 00 00} = \hex{70}. Second octet, colonnes 4 à~7 :
+entrées 8 (position~0), 12 (position~0), 3 (position~3) et un point
+transparent ; masque \texttt{00 00 00 11} = \hex{03}, données
+\texttt{00 00 11 00} = \hex{0C}. D'où \hex{80 0C 70 03 0C}. Dernier cas :
+quand l'entrée~8 reçoit le code de l'entrée~0, l'entrée~0 devient
+conforme en colonne~0 (règle portant sur la couleur) et s'écrit~0, la
+position de l'entrée~8.
+
+Le test \code{gs\_640\_export\_and\_example\_assembles}
+(\fichier{export.rs}) peint, sur le sprite par défaut 16×16, l'entrée
+\code{shr640\_base(x)} + ($y \bmod 4$) et efface les points où $(x + y)
+\bmod 5 = 0$, exporte par \code{gs-asm}, vérifie que chaque ligne du
+\code{.gsc} ($w / 2 + 1 = 9$~octets) commence par \hex{\$80}, relit la
+première frame par \code{decode\_frame\_640} et la compare point à point
+au dessin (entrée ou \code{None}), vérifie que \code{status\_for} vaut
+\code{TestedByVectors} pour \code{sw-shr640} et \code{EmulatorVerified}
+pour \code{sw-shr320} (\code{gs-shr} et \code{gs-asm}), puis assemble et
+lie \fichier{exemple.s} par \code{ca65} et \code{ld65} (étape sautée si
+\code{ca65} manque).
+
+\paragraph{\code{gs\_data} et manifeste.} \code{gs\_data} lit
+\code{ppb = pixels\_per\_byte(ctx.mode.id)} (2 par défaut), en déduit
+\code{shr640 = ppb == 4} et \code{scb = ctx.mode.line\_palette().is\_some()
+|| fill || shr640} : le mode 640 a donc l'octet de ligne et
+\code{GsExample::scb} vrai, si bien que \code{gs-asm} reprend
+\code{gs\_draw\_scb}. La largeur en octets devient \code{wb =
+sprite.size.width / ppb} et la taille d'une frame
+$(2\,\mathit{wb} + 1) \times h$ ; l'encodeur appelé est
+\code{encode\_frame\_640} avec les codes de la palette du sprite. Extrait
+réel (projet neuf \code{essai} en \code{sw-shr640}, \code{sprite-cli
+export -{}-format gs-asm}, 28~novembre 2026) :
+
+\begin{lstlisting}[language={},caption={[Manifeste \code{gs-asm} en mode
+  640]En-tête et section \enquote{Contenu} du manifeste d'un export
+  \code{gs-asm} en \code{sw-shr640} (sortie réelle de
+  \code{sprite-cli}).},label={lst:manifest-iigs-640}]
+statut      : validé par tests (vecteurs)
+...
+Écran : super haute résolution en $E1:2000, 160 octets par ligne, mode 640 : 4 points par octet (bits 7–6 = gauche), adresse = $E1:2000 + 160 × y + x / 4 ; NEWVIDEO ($C029) = $C1 à écrire avant l'image ; SCB ($E1:9D00 + ligne) = $80 (mode 640, palette 0) sur les lignes du sprite ; point de la colonne x : entrée = sous-palette de x mod 4 (8, 12, 0, 4 selon la documentation d'Apple ; MAME 0.264 emploie 0, 4, 8, 12) + valeur 2 bits ; le SCB vaut pour toute la ligne : le décor de ces lignes passe aussi en mode 640.
+essai_sprite1.gsc : 16×16 points, 4 octet(s) par ligne ; par ligne, octet de palette ($FF = ligne vide) puis (masque, données) par octet ; 144 octets par frame
+  frame #0   sprite1/défaut/0                 décalage      0 (0x0000), 144 octets
+Palettes (premier sprite) : essai.pal, 16 palettes de 16 mots $0RGB petit-boutistes (512 octets) à copier en $E1:9E00.
+gs_draw.s : routines gs_draw_masked, gs_scr_addr, gs_draw_scb et gs_scb_addr.
+exemple.s + exemple.cfg → exemple.bin (binaire brut pour $00:2000) : première frame en ligne 90, octet 60 ; fond couleur 0.
+\end{lstlisting}
+
+\noindent Le sprite neuf est opaque et d'index~0 (noir, présent dans les
+quatre sous-palettes) : chacune de ses 16~lignes vaut \hex{80} suivi de
+huit octets nuls. \fichier{essai.pal} fait 512~octets : la palette~0
+\hex{00 00 0F 00 F0 0F FF 0F 00 00 00 0D E0 00 FF 0F}, deux fois (palette
+standard du mode 640, \code{SHR640\_DEFAULT}), puis 480~octets nuls.
+\fichier{gs\_draw.s} (4\,176~octets) est identique à celui de
+\code{sw-shr320-scb}, et \fichier{exemple.s} (5\,656~octets) n'en diffère
+que par \code{lda \#4} (largeur en octets) et la longueur incluse
+(\code{.incbin "essai\_sprite1.gsc", 0, 144}). L'octet~60 de la ligne~90
+où l'exemple pose le sprite correspond à la colonne~240.
+
+\paragraph{Statut propre au mode.} Les deux exporteurs redéfinissent
+\code{Exporter::status\_for}, comme \code{Msx1Patterns} pour le TI-99/4A : leur
+\code{status()} reste \code{EmulatorVerified}, mais le mode 640 rend
+\code{TestedByVectors}, puisque MAME, qui exécute le programme et
+confirme les octets, attribue les sous-palettes autrement que la
+documentation d'Apple suivie par l'éditeur (ADR-049). C'est ce statut
+qu'affichent le manifeste, le dialogue d'export, \code{sprite-cli
+exporters} et la matrice de support :
+
+\begin{lstlisting}[language=Rust,caption={[\code{status\_for} de
+  \code{gs-shr}]Méthode \code{status\_for} de \code{GsShr}
+  (\fichier{crates/sprite-formats/src/export.rs}, copie exacte ;
+  \code{GsAsm} a la même).},label={lst:gs-status-for}]
+    fn status_for(&self, _machine: &str, mode: &str) -> ExportStatus {
+        // Mode 640 : MAME exécute le programme et les octets concordent,
+        // mais il attribue les sous-palettes autrement que la documentation
+        // d'Apple suivie par l'éditeur (voir [iigs-640]) : l'attribution des
+        // couleurs n'est pas validée par un émulateur.
+        if mode == "sw-shr640" {
+            ExportStatus::TestedByVectors
+        } else {
+            self.status()
+        }
+    }
+\end{lstlisting}
+
+\noindent Le nom de \code{gs-shr} devient \enquote{\texttt{Apple IIGS :
+sprite logiciel masqué en super haute résolution (320 ou 640 × 200),
+palette}}, et son texte \enquote{Format} ajoute \enquote{\texttt{Mode 640
+(sw-shr640) : même format, octet de ligne \$80, 4 points par octet
+(masque \%11 par point transparent), valeur 2 bits = position de la
+couleur dans la sous-palette de la colonne (8, 12, 0, 4 selon la
+documentation d'Apple ; MAME emploie 0, 4, 8, 12 : statut « validé par
+tests » pour ce mode)}}, se termine par \enquote{\texttt{en mode 640,
+octets et positions seulement (palette standard)}} et décrit le
+mode 320 à part (\enquote{\texttt{Mode 320 : 2 points par octet, quartet
+fort = point de gauche, masque \$F par point transparent}}). Le texte
+\enquote{Format} de \code{gs-asm} est lui aussi neutre quant au mode :
+\enquote{\texttt{Positionnement à l'octet près (2 points en mode 320, 4
+en mode 640)}}, \code{gs\_draw\_scb} employé en \enquote{\texttt{Palette
+par ligne (sw-shr320-scb), remplissage (sw-shr320-fill, octet de ligne
+\$20) et mode 640 (sw-shr640, octet de ligne \$80)}}, et
+\enquote{\texttt{en mode 640, octets et positions seulement (MAME
+attribue les sous-palettes autrement qu'Apple)}}. C'est ce texte que
+reprend la section \enquote{Format} du manifeste.
 
 \subsection{Apple //e : format \code{a2-hgr} (hors cahier)}
 \label{sec:exp-a2}
@@ -6266,7 +6443,7 @@ deux routines ; le tableau~\ref{tab:asm-iigs-scb} en donne le contrat.
 ;   sw-shr320-scb), Apple IIGS. CPU 65816, ca65. À assembler après
 ;   gs_draw_masked (variables GS_ECRAN, GS_LARGEUR, GS_HAUTEUR, GS_COMPTE).
 ;   GS_SCB (3 octets, $F9) = adresse longue du SCB de la première ligne.
-;   Par ligne : octet de SCB (palette ; $20 = remplissage ; $FF = ligne
+;   Par ligne : octet de SCB (palette ; $20 = remplissage ; $80 = mode 640 ; $FF = ligne
 ;   vide, SCB non touché), puis
 ;   (masque, données) par octet ; écran = (écran AND masque) OR données.
 ;   Détruit : A, X, Y, GS_ECRAN, GS_SCB, GS_COMPTE. Largeurs M/X restaurées.
@@ -6285,7 +6462,7 @@ gs_draw_scb:
         inx
         cmp #$FF
         beq @points             ; ligne vide : SCB conservé
-        sta [GS_SCB]            ; SCB = octet de ligne : palette, ou $20 = remplissage
+        sta [GS_SCB]            ; SCB = octet de ligne : palette, $20 remplissage, $80 mode 640
 @points:
         ldy #0
 @octet: lda [GS_ECRAN],y
@@ -6397,8 +6574,8 @@ programme (section~\ref{sec:exp-iigs}) ; la cible \code{apple2gs} de
 sans l'interpréter, et c'est le \code{.gsc} qui porte \hex{\$20} au lieu
 d'un numéro de palette. Aucune routine n'a été ajoutée ; seuls les
 commentaires de \code{GS\_DRAW\_SCB} et sa documentation rustdoc ont été
-revus le même jour (\enquote{\texttt{SCB = octet de ligne : palette, ou
-\$20 = remplissage}}, listing~\ref{lst:gs-draw-scb}), au lieu de
+revus le même jour (aujourd'hui \enquote{\texttt{SCB = octet de ligne :
+palette, \$20 remplissage, \$80 mode 640}}, listing~\ref{lst:gs-draw-scb}), au lieu de
 \enquote{\texttt{SCB : palette, mode 320, sans remplissage}}, qui ne
 décrivait que la palette par ligne ; le binaire assemblé est inchangé.
 Pour le projet neuf \code{essai} en \code{sw-shr320-fill},
@@ -6414,6 +6591,23 @@ c'est une déduction de la règle vérifiée, pas une capture. La cible
 \code{apple2gs} de \crate{sprite-verify} emploie pour cette raison un
 fond dont seul le premier point de chaque mot vaut~0 (\hex{\$3C05},
 section~\ref{sec:verif-iigs}).
+
+\paragraph{Mode 640 (28~novembre 2026, ADR-049).} En \code{sw-shr640},
+\code{gs-asm} produit encore le même programme (\code{GsData::scb} vrai) :
+\code{gs\_draw\_scb} recopie l'octet de ligne \hex{\$80} dans le SCB, et
+l'opération \code{(écran AND masque) OR données} ne dépend pas du nombre
+de points par octet ; seule la largeur en octets change
+(\code{width\_bytes} = $w / 4$, \code{lda \#4} pour 16~points). Aucune
+routine n'a été ajoutée ; les commentaires de \code{GS\_DRAW\_SCB} citent
+les trois octets de ligne (palette, \hex{\$20}, \hex{\$80}). Pour le
+projet neuf \code{essai} en \code{sw-shr640}, \fichier{exemple.bin},
+assemblé et lié sans avertissement le 28~novembre 2026, mesure
+922~octets (266 de code et de routines, 512 de palettes, 144 de données)
+et commence par les mêmes octets qu'en \code{sw-shr320-scb}. Les SCB
+étant mis à~0 au départ, les lignes qui ne portent pas le sprite restent
+en mode 320 ; celles du sprite passent entièrement en mode 640, décor
+compris. La cible \code{apple2gs} de \crate{sprite-verify} exécute ce
+programme dans MAME (section~\ref{sec:verif-iigs}).
 
 \subsection{Apple //e : \code{a2\_draw\_masked} (6502) et programme pour \hex{\$6000} (hors cahier)}
 \label{sec:asm-a2}

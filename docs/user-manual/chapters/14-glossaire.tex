@@ -447,6 +447,16 @@
   \item[Mode 13h] mode graphique du BIOS du PC (MCGA, VGA) : 320×200 pixels,
     un octet par pixel en \texttt{A000:0000}, 256 couleurs du DAC
     (section~\ref{sec:vga}).
+  \item[Mode 640] sur l'Apple IIGS, mode d'une ligne de la super haute
+    résolution (bit~7 de son SCB) : 640 points de 2~bits, 4 par octet
+    (bits 7--6 = point de gauche) ; chaque point lit l'une des quatre
+    \emph{sous-palettes} selon sa colonne, d'où 4 couleurs au plus par
+    colonne. Mode \id{apple2gs/sw-shr640} de l'éditeur : palette~0,
+    règle \id{shr640.column}, octet de ligne \texttt{\$80} à l'export,
+    exports validés par tests seulement (MAME ne répartit pas les
+    sous-palettes comme la documentation d'Apple)
+    (sections~\ref{sec:iigs-640}, \ref{sec:shr640-column}
+    et~\ref{sec:sauv-iigs-640}, figure~\ref{fig:iigs-640}).
   \item[Mode] manière précise de produire un sprite sur une machine
     (résolution, couleurs, transparence, taille, contraintes).
   \item[Mode assisté] mode d'édition qui accepte une opération non conforme,
@@ -627,7 +637,8 @@
     numéro de palette (bits 3--0). En \id{sw-shr320}, l'export suppose les
     200 SCB à~0 (section~\ref{sec:iigs-shr}) ; en mode remplissage
     (\id{sw-shr320-fill}), l'octet de ligne du fichier \fichier{.gsc} vaut
-    \texttt{\$20} (section~\ref{sec:sauv-iigs-fill}) ; en palette par ligne
+    \texttt{\$20} (section~\ref{sec:sauv-iigs-fill}), et \texttt{\$80}
+    en mode 640 (\id{sw-shr640}, section~\ref{sec:sauv-iigs-640}) ; en palette par ligne
     (\id{sw-shr320-scb}), chaque ligne du fichier \fichier{.gsc} commence
     par la valeur de son SCB (\texttt{\$FF} : ligne vide, SCB inchangé),
     que la routine \id{gs\_draw\_scb} écrit en \texttt{\$E1:9D00} + $y$
@@ -654,13 +665,22 @@
     composites (chapitre~\ref{chap:scenes}).
   \item[SHR] (\emph{super hi-res}) super haute résolution de l'Apple
     IIGS : 32~Ko en \texttt{\$E1:2000}, 200 lignes de 160 octets, 2 points
-    par octet en mode 320, 16 palettes de 16 couleurs parmi 4096
+    par octet en mode 320, 4 en mode 640, 16 palettes de 16 couleurs parmi 4096
     (section~\ref{sec:iigs-shr}, figure~\ref{fig:iigs-shr}).
   \item[sjasmplus] assembleur Z80 libre dont la syntaxe est utilisée par
     les exports \id{zx-asm}, \id{cpc-asm}, \id{sam-asm}, \id{msx1-rom},
     \id{msx2-rom}, \id{msx2-bitmap-asm}, \id{msx2plus-rom}, \id{cpcplus-cpr},
     \id{ep-asm}, \id{next-nex} (option \texttt{-{}-zxnext}) et \id{dai-asm}
     (option \texttt{-{}-i8080} : jeu d'instructions du 8080 seulement).
+  \item[Sous-palette] en mode 640 de l'Apple IIGS, groupe de 4 entrées
+    consécutives de la palette de la ligne (0--3, 4--7, 8--11 ou 12--15)
+    dans lequel la valeur de 2~bits d'un point choisit sa couleur. La
+    sous-palette dépend de la position du point dans l'octet, donc de sa
+    colonne : selon la documentation d'Apple, suivie par l'éditeur,
+    colonnes $4n$ → 8--11, $4n+1$ → 12--15, $4n+2$ → 0--3, $4n+3$ → 4--7
+    (MAME emploie 0--3, 4--7, 8--11, 12--15) ; la conversion et l'import
+    les construisent colonne par colonne (sections~\ref{sec:iigs-640}
+    et~\ref{sec:conv-iigs-640}, figure~\ref{fig:iigs-640}).
   \item[Sprite attaché] sur Amiga, paire de canaux de sprites (pair et
     impair) placés au même endroit, le sprite impair ayant le bit ATTACH :
     leurs bits forment un index de 4 bits, soit 15 couleurs (COLOR17 à 31)
@@ -702,6 +722,12 @@
     recopie une ligne de VRAM avant de la réécrire masquée ; l'appelant la
     définit (\id{msx2\_bmp\_buffer}, autant d'octets que la largeur du
     sprite en octets).
+  \item[Tramage] (\emph{dithering}) alternance de points de couleurs
+    différentes que l'œil mélange ; en mode 640 de l'Apple IIGS, seul
+    moyen d'obtenir une teinte unie autre que le noir ou le blanc avec la
+    palette standard, le bleu et le jaune n'existant que dans les colonnes
+    paires, le rouge et le vert dans les impaires
+    (section~\ref{sec:iigs-640}).
   \item[TMS9918] processeur vidéo du MSX1 et du TI-99/4A : 32 sprites
     monochromes, 4 par ligne.
   \item[ULA] circuit du ZX Spectrum qui produit l'image.

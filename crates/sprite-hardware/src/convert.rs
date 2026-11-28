@@ -162,6 +162,8 @@ pub fn convert_project(
     let mut palette_samples: Vec<Vec<Rgba8>> = vec![Vec::new(); src.palettes.len()];
     // Lignes de pixels opaques par palette source (palettes par ligne).
     let mut palette_rows: Vec<Vec<Vec<Rgba8>>> = vec![Vec::new(); src.palettes.len()];
+    // Couleurs par classe de colonnes (x mod 4) et par palette (mode 640).
+    let mut palette_cols: Vec<[Vec<Rgba8>; 4]> = vec![Default::default(); src.palettes.len()];
     for (_, sprite) in src.sprites() {
         let ctx = ColorContext::for_sprite(src_mode, src, sprite);
         let mut anims = Vec::new();
@@ -169,6 +171,15 @@ pub fn convert_project(
             let mut frames = Vec::new();
             for f in &anim.frames {
                 let r = render(f, &ctx, src_mode.transparency)?;
+                if let Some(cols) = palette_cols.get_mut(sprite.palette) {
+                    for p in r.rgba.size().rect().points() {
+                        if r.opaque.get(p).unwrap_or(false)
+                            && let Some(c) = r.rgba.get(p)
+                        {
+                            cols[(p.x as usize) % 4].push(c);
+                        }
+                    }
+                }
                 if let Some(rows) = palette_rows.get_mut(sprite.palette) {
                     let size = r.rgba.size();
                     for y in 0..size.height as i32 {
@@ -217,6 +228,19 @@ pub fn convert_project(
                     src.palettes[i].name
                 ));
                 Palette::new(&src.palettes[i].name, codes)
+            }
+            _ if dst_mode
+                .constraints
+                .contains(&crate::model::Constraint::Shr640Columns) =>
+            {
+                losses.push(format!(
+                    "palette « {} » : 4 sous-palettes de 4 couleurs construites colonne par colonne (mode 640)",
+                    src.palettes[i].name
+                ));
+                Palette::new(
+                    &src.palettes[i].name,
+                    crate::profiles::apple2gs::shr640_palette(&palette_cols[i]),
+                )
             }
             _ => build_palette(dst_mode, &src.palettes[i].name, samples, &mut losses),
         })
@@ -521,6 +545,31 @@ fn convert_frame(
     if let Some(bank) = mode.line_palette() {
         changed += approximate_lines(&mut f, r, mode, ctx, bank);
     }
+    if mode
+        .constraints
+        .contains(&crate::model::Constraint::Shr640Columns)
+    {
+        // Mode 640 : chaque point dans la sous-palette de sa colonne.
+        let t = mode.transparency;
+        for p in f.size().rect().points() {
+            if !f.is_opaque(p, t) {
+                continue;
+            }
+            let source = r.rgba.get(p).unwrap_or(Rgba8::BLACK);
+            let old = f.pixels.get(p).unwrap_or(0);
+            let q = crate::repair::shr640_nearest(ctx, source, p.x as u32);
+            if q != old {
+                // Compté s'il avait la couleur d'origine et la perd (une autre
+                // entrée de même couleur ne change rien à l'affichage).
+                if ctx.rgba(old).to_rgb24() == source.to_rgb24()
+                    && ctx.rgba(q).to_rgb24() != source.to_rgb24()
+                {
+                    changed += 1;
+                }
+                f.paint(p, Ink::Color(q), t);
+            }
+        }
+    }
     Ok((f, lost, changed))
 }
 
@@ -557,7 +606,9 @@ fn approximate_lines(
                 && q != old
             {
                 // Pixel déjà compté s'il différait de la source.
-                if ctx.rgba(old).to_rgb24() == c.to_rgb24() {
+                if ctx.rgba(old).to_rgb24() == c.to_rgb24()
+                    && ctx.rgba(q).to_rgb24() != c.to_rgb24()
+                {
                     extra += 1;
                 }
                 f.paint(p, Ink::Color(q), t);
@@ -754,6 +805,19 @@ mod tests {
         // rouge → index 10 (rouge brillant), bleu → 9 (bleu brillant)
         assert_eq!(f.pixels.get(Point::new(1, 0)), Some(10));
         assert_eq!(f.pixels.get(Point::new(9, 0)), Some(9));
+    }
+
+    #[test]
+    fn rgba_to_iigs_640_respects_column_subpalettes() {
+        let c = convert_project(
+            &rgba_project(),
+            "apple2gs",
+            "sw-shr640",
+            ConversionOptions::default(),
+        )
+        .unwrap();
+        assert!(!c.report.has_errors(), "{:?}", c.report.diagnostics);
+        assert!(c.losses.iter().any(|l| l.contains("colonne par colonne")));
     }
 
     #[test]

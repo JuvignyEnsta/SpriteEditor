@@ -27,6 +27,9 @@
 //! - plusieurs palettes sur une ligne (`LinePalette`, Apple IIGS) →
 //!   palette majoritaire de la ligne (en pixels, égalité : plus petit
 //!   numéro), autres pixels ramenés à sa couleur la plus proche ;
+//! - point du mode 640 hors de la sous-palette de sa colonne
+//!   (`Shr640Columns`, Apple IIGS) → couleur la plus proche de cette
+//!   sous-palette ;
 //! - point de remplissage en début de suite (`FillMode`, Apple IIGS) →
 //!   premier index non nul à sa droite dans la suite, sinon l'index 1 ;
 //! - groupes de couleurs de la haute résolution Apple II (`AppleHgrGroups`)
@@ -139,6 +142,22 @@ pub fn repair_frame(
         }
         if let Constraint::LinePalette { bank } = c {
             actions.push(repair_line_palette(&mut out, &issues, ctx, mode, bank));
+            continue;
+        }
+        if c == Constraint::Shr640Columns {
+            let t = mode.transparency;
+            let mut pixels = 0;
+            for issue in &issues {
+                for p in crate::validate::shr640_wrong_points(&out, ctx, t, issue.rect.y) {
+                    let v = out.pixels.get(p).unwrap_or(0);
+                    let q = shr640_nearest(ctx, ctx.rgba(v), p.x as u32);
+                    out.paint(p, Ink::Color(q), t);
+                    pixels += 1;
+                }
+            }
+            actions.push(format!(
+                "{pixels} point(s) ramenés à la couleur la plus proche de la sous-palette de leur colonne (mode 640)"
+            ));
             continue;
         }
         if c == Constraint::FillMode {
@@ -353,6 +372,20 @@ fn repair_uniform_mask(
     format!("masque uniformisé : {filled} bloc(s) rendus opaques, {erased} effacé(s)")
 }
 
+/// Entrée de la sous-palette de la colonne `x` (mode 640) la plus proche de
+/// `c` (une entrée de même couleur l'emporte).
+pub fn shr640_nearest(ctx: &ColorContext, c: Rgba8, x: u32) -> Px {
+    let base = crate::profiles::apple2gs::shr640_base(x);
+    let dist = |a: Rgba8| {
+        let d = |p: u8, q: u8| (i32::from(p) - i32::from(q)).pow(2);
+        d(a.r, c.r) + d(a.g, c.g) + d(a.b, c.b)
+    };
+    (base..base + 4)
+        .filter(|&i| (i as usize) < ctx.colors.len())
+        .min_by_key(|&i| dist(ctx.rgba(i)))
+        .unwrap_or(base)
+}
+
 /// Lignes à plusieurs palettes → palette majoritaire (en pixels) gardée,
 /// autres pixels ramenés à la couleur la plus proche de cette palette.
 fn repair_line_palette(
@@ -548,7 +581,8 @@ fn choose_kept(c: Constraint, ctx: &ColorContext, usage: &[(Px, usize)]) -> Vec<
         | Constraint::AppleHgrGroups
         | Constraint::YjkPalette
         | Constraint::LinePalette { .. }
-        | Constraint::FillMode => usize::MAX,
+        | Constraint::FillMode
+        | Constraint::Shr640Columns => usize::MAX,
     };
     let mut candidates: Vec<(HwColor, usize, Px)> = by_code
         .into_iter()

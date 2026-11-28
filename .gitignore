@@ -15,3 +15,4 @@ build/
 *.lot
 *.lol
 *~
+*-SAVE-ERROR

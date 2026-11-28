@@ -57,7 +57,7 @@ Concrètement, l'éditeur :
   \item \textbf{Les vingt-deux familles de machines du cahier d'inception
     sont éditables}, ainsi que trois machines ajoutées à la demande de
     l'utilisateur (Sinclair QL, Apple~//e, Apple IIGS), soit
-    29 profils de machine et \textbf{102 modes}, tous au statut
+    29 profils de machine et \textbf{103 modes}, tous au statut
     \enquote{export natif testé} : PC moderne (4 modes), ZX Spectrum
     (1 mode), Commodore~64 (2 modes de sprites matériels), Amstrad CPC
     (modes 0, 1 et 2), MSX1 et TI-99/4A (sprites matériels), MSX2 (sprites
@@ -152,7 +152,12 @@ Concrètement, l'éditeur :
         (section~\ref{sec:iigs-scb}), et le \textbf{mode remplissage}
         (l'index~0 répète la couleur du point de gauche, octet de ligne
         \texttt{\$20}, section~\ref{sec:iigs-fill}), vérifiés dans MAME
-        avec les ROM~01 et~03.
+        avec les ROM~01 et~03 ; le même jour, la \textbf{super haute
+        résolution 640×200} (4 couleurs par colonne, choisies dans les
+        sous-palettes, section~\ref{sec:iigs-640}), validée par tests
+        seulement : pour ce mode, MAME et la documentation d'Apple ne
+        répartissent pas les sous-palettes de la même façon, et l'éditeur
+        suit Apple.
     \end{itemize}
   \item Les scènes MSX2, MSX2+ et turbo~R simulent la \textbf{combinaison
     OU} des couleurs de deux sprites superposés (bit CC du V9938,
@@ -166,14 +171,13 @@ Concrètement, l'éditeur :
     bitmap du TO9, écran entrelacé et palettes
     par bande de lignes de l'Enterprise, modes caractères et
     changement de registre de couleur par ligne du DAI, second écran et
-    clignotement du Sinclair QL, super haute résolution 640×200 de
-    l'Apple IIGS), sont seulement
+    clignotement du Sinclair QL), sont seulement
     \textbf{\enquote{prévus}} : ils
     apparaissent dans les listes, grisés,
     mais ne sont ni éditables ni exportables.
   \item \textbf{Les exports natifs des machines rétro sont validés par
-    émulateur}, sauf l'écran \id{zx-scr} et le TO7 d'origine en 8
-    couleurs : Spectrum (Fuse), C64 (VICE), CPC et CPC Plus (cpcec),
+    émulateur}, sauf l'écran \id{zx-scr}, le TO7 d'origine en 8
+    couleurs et le mode 640 de l'Apple IIGS : Spectrum (Fuse), C64 (VICE), CPC et CPC Plus (cpcec),
     MSX1 et MSX2 (msxec \emph{et} openMSX ; openMSX seul pour SCREEN~5
     à~8), MSX2+ et MSX turbo~R (openMSX, SCREEN~5 à~8 et~10/11 compris ;
     turbo~R en Z80 et en R800),
@@ -195,7 +199,11 @@ Concrètement, l'éditeur :
     TI-99/4A partage l'export \id{msx1-patterns} du MSX1 mais n'a pas été
     émulé lui-même ; ses sprites, comme ceux du TO7 en 8 couleurs, sont donc
     seulement \textbf{validés par tests (vecteurs)}, comme \id{pc-raw},
-    \id{zx-scr} et les générateurs de code. Le turbo~R partage les exports
+    \id{zx-scr} et les générateurs de code. Les exports du mode 640 de
+    l'Apple IIGS ont été exécutés dans MAME (octets et positions exacts),
+    mais MAME ne suit pas la répartition des sous-palettes retenue : ils
+    sont eux aussi \textbf{validés par tests (vecteurs)}
+    (section~\ref{sec:iigs-640}). Le turbo~R partage les exports
     du MSX2+, et tous deux ceux des sprites et des modes bitmap du MSX2 ; les ROM système du
     turbo~R, qu'openMSX ne fournit pas, ont été fournies
     par l'utilisateur.

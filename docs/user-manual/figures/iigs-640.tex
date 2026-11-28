@@ -1,0 +1,104 @@
+% Apple IIGS, super haute résolution 640×200 (SCB bit 7) : un octet = 4 points
+% (bits 7–6 = point de gauche) ; la valeur 2 bits d'un point choisit une
+% entrée de la sous-palette de sa position dans l'octet.
+% Répartition retenue par l'éditeur (documentation d'Apple, table 4-21 du
+% Hardware Reference citée par Clemens ; Clemens et KEGS/GSplus) :
+%   point 0 -> entrées 8–11, point 1 -> 12–15, point 2 -> 0–3, point 3 -> 4–7.
+% Répartition de MAME 0.264 (désaccord, mesuré) : point k -> 4k..4k+3.
+% (crates/sprite-hardware/src/profiles/apple2gs.rs : shr640_base,
+%  shr640_value ; référence [iigs-640] de docs/hardware/verification.md.)
+%
+% Valeurs RÉELLES : projet 4×1 en apple2gs/sw-shr640, palette standard,
+% points bleu, rouge, jaune, blanc (index 1, 5, 2, 3), exporté par
+%   sprite-cli export octet.spr --format gs-shr --out oct
+% -> oct/octet_sprite1.gsc = 80 00 5B (octet de ligne, masque, données),
+% le 28 novembre 2026.
+% Couleurs : palette standard 640 de QuickDraw II (profil SHR640_DEFAULT),
+% composantes de 4 bits × 17 comme dans MAME.
+\begin{tikzpicture}[font=\footnotesize\sffamily,x=1cm,y=1cm]
+  \definecolor{g6k}{RGB}{0,0,0}
+  \definecolor{g6b}{RGB}{0,0,255}
+  \definecolor{g6y}{RGB}{255,255,0}
+  \definecolor{g6w}{RGB}{255,255,255}
+  \definecolor{g6r}{RGB}{221,0,0}
+  \definecolor{g6g}{RGB}{0,238,0}
+  \colorlet{mame}{red!70!black}
+  % Palette standard : entrée -> couleur.
+  \def\gspal{{"g6k","g6b","g6y","g6w","g6k","g6r","g6g","g6w",
+               "g6k","g6b","g6y","g6w","g6k","g6r","g6g","g6w"}}
+  % Rangée de 16 pastilles : #1 = ordonnée du bas.
+  \newcommand{\gsrangee}[1]{%
+    \foreach \i in {0,...,15} {
+      \pgfmathsetmacro{\gscol}{\gspal[\i]}
+      \fill[\gscol] (0.75*\i,#1) rectangle ++(0.75,0.5);
+      \draw[gray] (0.75*\i,#1) rectangle ++(0.75,0.5);
+      \node[font=\tiny\sffamily,text=gray!70!black] at (0.75*\i+0.375,#1-0.17) {\i};
+    }
+    \foreach \k in {1,2,3} { \draw[very thick] (3*\k,#1-0.05) -- (3*\k,#1+0.55); }
+  }
+
+  % --- L'octet ------------------------------------------------------------------
+  \node[anchor=west,font=\small\sffamily\bfseries] at (-3.6,9.0)
+    {Mode 640 : un octet = 4 points (bits 7--6 = point de gauche), 4 couleurs par colonne};
+  \node[anchor=east,align=right] at (1.85,7.9) {points\\(colonnes)};
+  \foreach \col/\t/\lab [count=\k from 0] in {g6b/white/4n,g6r/white/4n+1,
+                                             g6y/black/4n+2,g6w/black/4n+3} {
+    \fill[\col] (2+2*\k,7.5) rectangle ++(2,0.8);
+    \draw[gray] (2+2*\k,7.5) rectangle ++(2,0.8);
+    \node[text=\t,font=\scriptsize\sffamily] at (3+2*\k,7.9) {point \k};
+    \node[font=\tiny\sffamily,text=gray!70!black] at (3+2*\k,8.5) {colonne \lab};
+  }
+  \node[anchor=east,align=right] at (1.85,6.95) {valeur 2 bits\\(données \texttt{\$5B})};
+  \foreach \b [count=\k from 0] in {01,01,10,11} {
+    \node[draw=gray,fill=orange!15,minimum width=2cm,minimum height=0.5cm,
+          inner sep=0pt,font=\scriptsize\ttfamily] at (3+2*\k,6.95) {\b};
+  }
+  \node[anchor=west,align=left,font=\scriptsize\sffamily] at (10.3,7.45)
+    {\id{gs-shr} (export réel d'un sprite 4×1) :\\
+     \texttt{80} octet de ligne (SCB : mode 640, palette 0),\\
+     \texttt{00} masque (\%11 par point transparent),\\
+     \texttt{5B} données.};
+
+  % --- Répartition d'Apple (éditeur) ------------------------------------------------
+  % Titre sur deux lignes, à gauche des flèches.
+  \node[anchor=west,align=left,font=\small\sffamily\bfseries] at (-3.6,5.6)
+    {Documentation d'Apple\\(suivie par l'éditeur) : 8, 12, 0, 4};
+  \node[anchor=east,align=right] at (-0.15,4.25) {palette 0\\(Apple, Clemens, KEGS)};
+  \gsrangee{4.0}
+  \foreach \e in {9,13,2,7} { \draw[ultra thick,statusblue] (0.75*\e,4.0) rectangle ++(0.75,0.5); }
+  \foreach \k/\e in {0/9,1/13,2/2,3/7} {
+    \draw[-{Latex[length=2mm]},thick,statusblue] (3+2*\k,6.7) -- (0.75*\e+0.375,4.55);
+  }
+  \foreach \x/\t in {0/point 2 (col. 4n+2),3/point 3 (col. 4n+3),
+                     6/point 0 (col. 4n),9/point 1 (col. 4n+1)} {
+    \draw[decorate,decoration={brace,amplitude=4pt,mirror}]
+      (\x+0.05,3.7) -- (\x+2.95,3.7) node[midway,below=4pt,font=\scriptsize\sffamily] {\t};
+  }
+  \node[anchor=west,align=left,font=\scriptsize\sffamily] at (12.3,4.25)
+    {point 0 : valeur 1 $\rightarrow$ entrée 9 ;\\
+     point 1 : 1 $\rightarrow$ 13 ; point 2 : 2 $\rightarrow$ 2 ;\\
+     point 3 : 3 $\rightarrow$ 7.};
+
+  % --- Répartition de MAME (désaccord) -----------------------------------------------
+  \node[anchor=west,font=\small\sffamily\bfseries,text=mame] at (-3.6,2.35)
+    {MAME 0.264 (désaccord) : 0, 4, 8, 12};
+  \node[anchor=east,align=right] at (-0.15,0.85) {palette 0\\(MAME)};
+  \gsrangee{0.6}
+  \foreach \e in {1,5,10,15} {
+    \draw[ultra thick,mame,dashed] (0.75*\e,0.6) rectangle ++(0.75,0.5);
+  }
+  \foreach \x/\t in {0/point 0,3/point 1,6/point 2,9/point 3} {
+    \draw[decorate,decoration={brace,amplitude=4pt,mirror},mame]
+      (\x+0.05,0.3) -- (\x+2.95,0.3) node[midway,below=4pt,font=\scriptsize\sffamily] {\t};
+  }
+  \node[anchor=west,align=left,font=\scriptsize\sffamily,text=mame] at (12.3,0.85)
+    {même octet : entrées 1, 5, 10, 15.};
+
+  % --- Conclusion ----------------------------------------------------------------
+  \node[anchor=north west,align=left,font=\scriptsize\sffamily,text width=20.6cm,inner sep=0pt]
+    at (-3.6,-0.55)
+    {Palette standard de QuickDraw~II : entrées 0--3 = 8--11 (noir, bleu, jaune, blanc) et 4--7 = 12--15
+     (noir, rouge, vert, blanc). Les deux répartitions affichent donc le même octet en bleu, rouge, jaune, blanc :
+     noir et blanc dans toutes les colonnes, bleu et jaune dans les colonnes paires, rouge et vert dans les impaires.
+     Avec 16 couleurs distinctes, elles diffèrent : 28\,800 points différents mesurés dans MAME (45 lignes × 640).};
+\end{tikzpicture}
