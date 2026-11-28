@@ -129,11 +129,20 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     Les programmes BASIC ne sont disponibles que pour les projets Amstrad
     CPC (\id{cpc}) en mode 0, 1 ou~2 ; pas encore pour le CPC Plus, même en
     mode logiciel (chapitre~\ref{chap:basic}).
-  \item[\id{msx-basic-sprites} n'est pas proposé]
-    Il ne sert qu'aux sprites matériels : \id{msx1/hw-sprite} et
-    \id{hw-sprite-m2} du MSX2, du MSX2+ ou du turbo~R. Les modes bitmap
-    (SCREEN~5 à~12) n'ont pas encore de programme BASIC, ni le TI-99/4A
-    (section~\ref{sec:basic-msx}).
+  \item[\id{msx-basic-sprites} ou \id{msx-basic} n'est pas proposé]
+    \id{msx-basic-sprites} ne sert qu'aux sprites matériels :
+    \id{msx1/hw-sprite} et \id{hw-sprite-m2} du MSX2, du MSX2+ ou du
+    turbo~R (section~\ref{sec:basic-msx}). \id{msx-basic} ne sert qu'aux
+    modes bitmap du MSX2, du MSX2+ et du turbo~R : \id{sw-screen5} à
+    \id{sw-screen8}, \id{sw-yae} (SCREEN~10) et \id{sw-yjk} (SCREEN~12)
+    (section~\ref{sec:basic-msx-bmp}). Le TI-99/4A n'a pas de programme
+    BASIC.
+  \item[BASIC du MSX, modes bitmap : \enquote{\ldots{} dépassent la
+    mémoire}]
+    Le programme et le bloc doivent tenir ensemble dans environ
+    20\,000~octets : exportez moins de frames (\lstinline{--opt frames=a-b}),
+    un seul sprite (\lstinline{--sprite}) ou des sprites plus petits
+    (section~\ref{sec:basic-msx-bmp-depannage}).
   \item[Programme BASIC du MSX : la disquette ne démarre pas]
     Il faut une machine émulée avec lecteur de disquette, ROM de disque et
     vrai BASIC (pas une machine C-BIOS) ; sinon tapez
@@ -1207,12 +1216,14 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
   \item \textbf{Programmes BASIC} : seulement pour l'Amstrad CPC
     464/664/6128 en modes 0, 1 et~2 (\id{cpc-basic}, \id{cpc-basic-ext}),
     le ZX Spectrum 48K (\id{zx-basic}, \id{zx-boriel}) et les sprites
-    matériels du MSX (\id{msx-basic-sprites}) ; pas encore pour le CPC
-    Plus, les modes bitmap du MSX ni les autres machines, ni pour
-    ugBASIC. Familles A et~B : pas de
+    matériels du MSX (\id{msx-basic-sprites}) et les modes bitmap du
+    MSX2, du MSX2+ et du turbo~R (\id{msx-basic}) ; pas encore pour le CPC
+    Plus ni les autres machines, ni pour ugBASIC. Familles A et~B : pas de
     découpage aux bords, pas de sauvegarde du fond (l'exemple efface par
-    \texttt{CLS \#1} sur CPC), position arrondie à l'octet, bloc limité en
-    pratique à une dizaine de kilo-octets. MSX : sprites de même taille,
+    \texttt{CLS \#1} sur CPC, par \texttt{LINE \ldots,BF} sur MSX),
+    position arrondie à l'octet, bloc limité en pratique à une dizaine de
+    kilo-octets (environ 20\,000~octets pour le programme et le bloc
+    réunis sur MSX). Sprites matériels du MSX : sprites de même taille,
     64 ou 256 frames au plus, scènes non exportées. Options modifiables
     seulement en ligne de commande ; rien n'a été essayé sur une machine
     réelle (section~\ref{sec:basic-limites}).

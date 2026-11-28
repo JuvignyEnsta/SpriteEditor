@@ -154,7 +154,12 @@ tokenisé sur cassette, famille~C compilée ; la
 section~\ref{sec:basic-zx-reuse} dit quand le suivre) ; pour la
 famille~D, celui du MSX (instructions de sprites du BASIC, sans routine
 machine, disquette FAT12 ; section~\ref{sec:basic-msx-reuse}), pour
-lequel les étapes 2 et~3 sont sans objet. La
+lequel les étapes 2 et~3 sont sans objet ; quand la limite haute de la
+mémoire n'est connue qu'à l'exécution, celui de la famille~A du MSX (bloc
+assemblé en \code{ORG 0}, placé sous \code{HIMEM} et relogé par le
+BASIC, section~\ref{sec:basic-msx-a-tests}), pour lequel l'étape~3
+produit une liste d'offsets écrite en \code{DATA} au lieu d'un bloc
+relogé à l'export. La
 machine suivante se choisit dans la première tranche de la proposition
 (\fichier{docs/requirements/proposition-export-basic.md}, §~4) ; la
 procédure générale de la section~\ref{sec:ajout-exporteur} s'applique en
@@ -498,12 +503,19 @@ plus de ce qui suit.
   \item export BASIC (28~novembre 2026, ADR-050) : seulement l'Amstrad CPC
     464/664/6128, familles~A et~B, modes 0 à~2, le ZX Spectrum 48K (et
     128K en mode~48), familles~A et~C, et le MSX (MSX1, MSX2, MSX2+,
-    turbo~R), famille~D en sprites matériels ; ni le CPC Plus ni les
-    autres machines (proposition, §~4), ni la famille~A du MSX (modes
-    bitmap) ; sur le MSX, pas de plans combinés par OU (bit CC) des
-    scènes, palette du premier sprite seulement, sprites tous de même
-    taille, exemple centré sur 192~lignes et cadencé pour 60~Hz
-    (section~\ref{sec:basic-msx-program}) ; la routine ne découpe pas un
+    turbo~R), famille~D en sprites matériels et famille~A dans les modes
+    bitmap (SCREEN~5 à~8, 10 et~12 ; \code{sw-yae} exporté en
+    \code{SCREEN 10}) ; ni le CPC Plus ni les autres machines
+    (proposition, §~4) ; sur le MSX, pas de plans combinés par OU (bit
+    CC) des scènes, palette du premier sprite seulement, sprites tous de
+    même taille, exemple centré sur 192~lignes et cadencé pour 60~Hz
+    (section~\ref{sec:basic-msx-program}) ; en famille~A, $x$ arrondi à
+    l'octet (au groupe de 4~pixels en SCREEN~10 et~12), taille du
+    programme bornée par \code{MEMORY\_MAX} (20\,000~octets, borne prudente
+    et non mesure de la place réelle), exemple qui efface par
+    \code{LINE …,BF}, vérification limitée aux rectangles autour des
+    sprites (l'effet des appels hors de l'écran n'y est pas contrôlé,
+    section~\ref{sec:basic-msx-a-verif}) ; la routine ne découpe pas un
     sprite au bord de l'écran, elle ne le dessine pas ; sur le Spectrum,
     $x$ est arrondi à la colonne (routine alignée sur l'octet) ; pas de
     sauvegarde ni de restauration du fond (seconde tranche, obligatoire) :
@@ -749,6 +761,29 @@ Constatés pendant la rédaction de la partie MSX de l'export BASIC
     convention \code{<machine>-basic-native} de la proposition (§~2) ; la
     proposition et ADR-050 adoptent \code{<famille>-basic-sprites} pour la
     famille~D (un exporteur pour toute la famille MSX).
+\end{itemize}
+
+Constatés pendant la rédaction de la partie \enquote{famille~A du MSX}
+(28~novembre 2026), \textbf{corrigés} le même jour (sans effet sur les
+octets produits) :
+\begin{itemize}
+  \item la rustdoc de \code{basic::msx\_bmp::program} annonce le refus
+    d'un \enquote{sprite trop large (256 octets)}, mais la fonction ne
+    contrôle qu'une largeur nulle (\code{width\_bytes} est un \code{u8}) ;
+    la largeur de plus de 255~octets est refusée par l'exporteur
+    (section~\ref{sec:basic-msx-a-archi}) ; la rustdoc le dit désormais ;
+  \item la ligne \enquote{Relogement} de \code{[msx-basic]} dit les
+    valeurs \enquote{en simple précision} : elles sont en double précision,
+    type par défaut du MSX-BASIC (seule la constante \code{65535!} est en
+    simple précision) ; la ligne est corrigée, l'exactitude des adresses
+    n'en dépendait pas (section~\ref{sec:basic-msx-a-program}) ;
+  \item la cible \code{msx-basic-bitmap} annonce \enquote{appels hors
+    écran ignorés}, mais ne compare que les rectangles autour des deux
+    positions, qui ne contenaient pas les positions visées par ces appels ;
+    trois zones témoins remplies du fond sont ajoutées là où ils
+    dessineraient (fin des lignes~48 et suivantes, début de ces lignes,
+    lignes~208 à~211) et comparées : 0~écart dans les onze cas
+    (section~\ref{sec:basic-msx-a-verif}).
 \end{itemize}
 
 \section{Feuille de route}
@@ -1092,7 +1127,23 @@ un serveur Xephyr commun) et, du \textbf{jalon~5} (en cours d'après le
     différent ; \code{msxemu::openmsx\_raw\_disk} ; 60~exporteurs ;
     4~tests de plus, 341 au total, exécutés le 28~novembre 2026
     (sections~\ref{sec:basic-msx-archi}, \ref{sec:basic-msx-tests}
-    et~\ref{sec:basic-msx-verif}).
+    et~\ref{sec:basic-msx-verif}) ;
+  \item export BASIC du MSX, famille~A (28~novembre 2026, ADR-050, hors
+    cahier) : \code{msx-basic} pour SCREEN~5 à~8 du MSX2, du MSX2+ et du
+    turbo~R, SCREEN~10 et~12 des deux derniers ; module
+    \code{basic::msx\_bmp} (préambule \code{MSXB\_STUB} et routine
+    \code{msx2\_bmp\_draw} de \code{msx2-bitmap-asm}, binaire de
+    226~octets assemblé en \code{ORG 0} et comparé à sjasmplus, 17~mots
+    à reloger plus l'adresse de chaque fiche) ; le programme abaisse
+    \code{HIMEM} par \code{CLEAR}, place le bloc au-dessus et le
+    \textbf{reloge lui-même} à l'exécution (pas d'option \code{adresse}) ;
+    \code{DEFUSR=B}, paramètres par \code{POKE}, \code{U=USR(0)} ;
+    disquette de \code{native::msx\_dsk} ; vérifié dans msxec (ROM MSX2 et
+    MSX2+, capture) et openMSX (FS-A1GT, VRAM relue par la nouvelle
+    fonction \code{msxemu::openmsx\_disk\_vram}) avec 0~écart dans onze
+    cas ; 61~exporteurs ; 4~tests de plus, 346 au total, exécutés le
+    28~novembre 2026 (sections~\ref{sec:basic-msx-a-archi},
+    \ref{sec:basic-msx-a-tests} et~\ref{sec:basic-msx-a-verif}).
 \end{itemize}
 
 Restent pour le jalon~5, d'après le \fichier{README.md} et l'état réel du
@@ -1176,12 +1227,10 @@ code :
     \code{ilbmtoppm} corrigé) ; instantanés
     pour vérification manuelle dans Retro Virtual Machine.
   \item[Exports BASIC] suite de la première tranche de la proposition
-    (§~4), après le CPC, le ZX Spectrum et la famille~D du MSX (faits le
-    28~novembre 2026) : famille~A du MSX pour les modes bitmap et
-    SCREEN~10 à~12 (\code{DEFUSR}, \code{USR}, paramètres par
-    \code{POKE} ; disquette de \code{native::msx\_dsk}), puis plans
-    combinés par OU des scènes MSX2 dans la famille~D ;
-    C64 (D, registres du VIC-II, et~A ; petcat et VICE),
+    (§~4), après le CPC, le ZX Spectrum et le MSX (familles~D et~A, faits
+    le 28~novembre 2026) : d'abord le C64 (D, registres du VIC-II, et~A ;
+    petcat et VICE), puis plans combinés par OU des scènes MSX2 dans la
+    famille~D ;
     Sinclair QL (A et~B, procédure résidente ; sQLux), Apple //e (A et~B,
     vecteur \code{\&} ; MAME) ; puis, à la demande, Oric, Thomson, SAM,
     Enterprise, DAI, Archimedes, PC, Next, Atari ST, Amiga et TI-99/4A ;

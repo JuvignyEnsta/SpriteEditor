@@ -95,7 +95,7 @@ const INKS: [(u32, u32, u32); 16] = [
     (5, 5, 1),
 ];
 
-fn rgb333(c: u32) -> Rgba8 {
+pub(crate) fn rgb333(c: u32) -> Rgba8 {
     PhysicalPalette::Rgb {
         r_bits: 3,
         g_bits: 3,
@@ -106,7 +106,7 @@ fn rgb333(c: u32) -> Rgba8 {
 }
 
 /// Projet de test d'un mode de `machine` (motif, pixels transparents).
-fn test_project(machine: &str, mode_id: &str) -> Result<Project, String> {
+pub(crate) fn test_project(machine: &str, mode_id: &str) -> Result<Project, String> {
     let (_, mode) = find_mode(machine, mode_id).ok_or("profil absent")?;
     let (ppb, _, _) = bitmap_layout(mode_id).ok_or("mode non bitmap")?;
     let size = if ppb == 4 || mode_id == "sw-screen7" {

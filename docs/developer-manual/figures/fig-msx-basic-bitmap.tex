@@ -1,0 +1,92 @@
+% Export BASIC du MSX, famille A (msx-basic, modes bitmap) : mémoire du
+% MSX une fois le programme lancé, détail du bloc et relogement par le
+% BASIC. Sources : crates/sprite-formats/src/basic/msx_bmp.rs (MSXB_STUB,
+% MSXB_CODE, MSXB_RELOC, BUFFER, blob, text) ; carte mémoire : MSX2
+% Technical Handbook, chapitre 2, figures 2.6 et 2.7 et tableau 2.18
+% (BOTTOM en &8000, HIMEM en &FC4A fixé par le 2e paramètre de CLEAR,
+% zone de travail du disque sous &F380).
+% Décalages tirés de MSXB_CODE (assemblé en ORG 0, désassemblé pour cette
+% figure) : msxb_par en 3, msxb_go en 8, msxb_main en 16 (&10),
+% msx2_bmp_draw en 149 (&95), msx2_vram_addr en 202 (&CA), table en 226
+% (&E2), fiches en 232 (&E8). Mots relogés (MSXB_RELOC) : 1, 11, 17, 20,
+% 31, 38, 65, 68, 81, 94, 104, 136, 142, 153, 157, 172, 176 (décimal),
+% soit +01, +0B, +11, +14, +1F, +26, +41, +44, +51, +5E, +68, +88, +8E,
+% +99, +9D, +AC, +B0 (hexadécimal), plus l'adresse de la frame 0 de chaque
+% fiche (+E8, +F0, ...).
+% Marge : réserve n + 256 + 16 (n = taille du bloc) ; le bloc finit
+% 14 octets sous la valeur initiale de HIMEM (calcul fait à la main).
+\begin{tikzpicture}[
+    mem/.style={draw, font=\scriptsize, align=center, text width=3.6cm,
+      inner sep=1pt},
+    adr/.style={font=\tiny, anchor=east, inner sep=1pt, align=right},
+    blk/.style={draw, font=\scriptsize, anchor=north west, align=left,
+      text width=6.4cm, minimum height=0.52cm, inner sep=2pt},
+    off/.style={font=\tiny\ttfamily, anchor=east, inner sep=1pt},
+    star/.style={font=\tiny, text=red!60!black, anchor=west, align=left},
+    step/.style={draw, rounded corners=2pt, fill=classhead, align=center,
+      font=\scriptsize, text width=#1, minimum height=1.25cm},
+    step/.default=3.1cm,
+    arr/.style={-{Stealth[length=4pt]}, thick}]
+
+  % ------------------------------------------------- mémoire du MSX
+  \node[font=\footnotesize\bfseries, anchor=south] at (1.6,0.75) {Mémoire du MSX (Disk BASIC)};
+  \node[font=\tiny\itshape, anchor=south] at (1.6,0.45) {adresses croissantes vers le bas};
+  \node[mem, minimum height=0.55cm, anchor=north west, fill=white] (m0) at (0,0.4) {interpréteur BASIC (ROM)};
+  \node[mem, minimum height=0.7cm, below=0pt of m0, fill=appnode] (m1) {programme BASIC\\(\texttt{SPRITES.BAS})};
+  \node[mem, minimum height=0.45cm, below=0pt of m1, fill=white] (m2) {variables, tableaux};
+  \node[mem, minimum height=0.45cm, below=0pt of m2, fill=white] (m3) {libre, pile};
+  \node[mem, minimum height=0.45cm, below=0pt of m3, fill=white] (m4) {chaînes (\texttt{CLEAR 200})};
+  \node[mem, minimum height=0.4cm, below=0pt of m4, fill=white] (m5) {blocs de fichiers};
+  \node[mem, minimum height=0.4cm, below=0pt of m5, fill=white] (m6) {2~octets inutilisés};
+  \node[mem, minimum height=0.55cm, below=0pt of m6, fill=notebg] (m7) {tampon de ligne\\(256~octets)};
+  \node[mem, minimum height=1.6cm, below=0pt of m7, fill=enumhead] (m8) {\textbf{bloc chargé}\\par les \texttt{DATA}\\(code, paramètres,\\table, frames)\\$n$~octets};
+  \node[mem, minimum height=0.4cm, below=0pt of m8, fill=white] (m9) {14~octets libres};
+  \node[mem, minimum height=0.55cm, below=0pt of m9, fill=traithead] (m10) {zone de travail\\du disque};
+  \node[mem, minimum height=0.45cm, below=0pt of m10, fill=traithead] (m11) {zone de travail système};
+  \node[adr] at (m0.north west) {\texttt{\&0000}};
+  \node[adr] at (m1.north west) {\texttt{\&8000} (\texttt{BOTTOM})};
+  \node[adr] at (m6.north west) {$H' = H - (n + 272)$};
+  \node[adr] at (m7.north west) {$B - 256 = H' + 2$};
+  \node[adr] at (m8.north west) {$B = H' + 258$};
+  \node[adr] at (m10.north west) {$H$};
+  \node[font=\tiny, anchor=north west, text width=6.2cm, align=left] at ([xshift=-1.6cm,yshift=-4pt]m11.south west)
+    {$H$ : \texttt{HIMEM} au démarrage (dépend des lecteurs et du DOS) ; $H'$ : \texttt{HIMEM} après \texttt{CLEAR 200,}$H'$ ; $n$ : taille du bloc ; \texttt{DEFUSR=B}.};
+  \node[adr] at (m11.north west) {\texttt{\&F380}};
+  \node[adr] at (m11.south west) {\texttt{\&FFFF}};
+
+  % ------------------------------------------------- détail du bloc
+  \node[font=\footnotesize\bfseries, anchor=south west] at (5.6,0.45) {Bloc (\texttt{blob}, assemblé en \texttt{ORG 0}) chargé en $B$};
+  \def\rows{%
+    {00}/{\texttt{JP msxb\_go}}/{$\star$+01}/white,
+    {03}/{\texttt{msxb\_par} : sprite, $x$ (bas, haut), $y$, frame}/{}/notebg,
+    {08}/{\texttt{msxb\_go} : \texttt{PUSH IX}, \texttt{CALL msxb\_main}, \texttt{POP IX}, \texttt{RET}}/{$\star$+0B}/white,
+    {10}/{\texttt{msxb\_main} : contrôles, adresse VRAM ;\\\texttt{DI}, \texttt{CALL msx2\_bmp\_draw}, \texttt{EI}}/{$\star$+11 +14 +1F +26 +41 +44\\\phantom{$\star$}+51 +5E +68 +88 +8E}/white,
+    {95}/{\texttt{msx2\_bmp\_draw} (de \texttt{msx2-bitmap-asm}) : lecture, \texttt{AND}, \texttt{OR}, écriture}/{$\star$+99 +9D +AC +B0}/classhead,
+    {CA}/{\texttt{msx2\_vram\_addr} (R\#14, port \texttt{\&99})}/{}/classhead,
+    {E2}/{table : nombre de sprites, décalage, alignement, 0, octets par ligne (2)}/{}/enumhead,
+    {E8}/{fiches : 8~octets par sprite, frame~0 \emph{relative}}/{$\star$ +E8, +F0\dots}/enumhead,
+    {}/{frames : (masque, octet VRAM) par octet d'écran}/{}/traithead}
+  \foreach \o/\t/\r/\c [count=\k from 0] in \rows {
+    \ifnum\k=0 \node[blk, fill=\c] (b\k) at (5.6,0.4) {\t};
+    \else \pgfmathtruncatemacro{\j}{\k-1}
+      \node[blk, fill=\c] (b\k) at (b\j.south west) {\t};
+    \fi
+    \node[off] at (b\k.west) {\o};
+    \node[star] at (b\k.east) {\r};
+  }
+  \node[font=\tiny, anchor=north west, text width=9.6cm, align=left] (legende) at ([yshift=-3pt]b8.south west)
+    {$\star$ mot petit-boutiste relogé (\texttt{MSXB\_RELOC} : 17 positions dans \texttt{MSXB\_CODE}, 226~octets \&00--\&E1 ; puis le mot \enquote{frame~0} de chaque fiche, ajouté par \texttt{blob}) ; décalages hexadécimaux relatifs à $B$. Les mots \texttt{+9D} et \texttt{+B0} valent \texttt{\&FF00} en \texttt{ORG 0} : relogés, ils désignent $B - 256$, le tampon.};
+  \draw[densely dashed, gray] (m8.north east) -- (b0.north west);
+  \draw[densely dashed, gray] (m8.south east) -- (b8.south west);
+
+  % ------------------------------------------------- relogement par le BASIC
+  \node[font=\footnotesize\bfseries, anchor=south west] at (0,-8.9) {Programme exporté : placement et relogement à l'exécution};
+  \node[step=2.9cm] (r1) at (1.45,-9.75) {\texttt{CLEAR 200,}\\\texttt{HIMEM-}$(n + 272)$\\(\texttt{PEEK(\&HFC4A)}\dots)};
+  \node[step=2.9cm, right=0.45cm of r1] (r2) {\texttt{B=HIMEM+258}\\\texttt{DEFUSR=B:A=B}\\(\texttt{HIMEM} relu)};
+  \node[step=3.7cm, right=0.45cm of r2] (r3) {chargeur : $N$ lignes \texttt{DATA},\\\texttt{POKE A,V:A=A+1},\\somme contrôlée par ligne};
+  \node[step=4.1cm, right=0.45cm of r3] (r4) {\texttt{READ R} ; $R$ fois : \texttt{READ O},\\$W \leftarrow$ mot en $B + O$ $+\,B$,\\$W - 65536$ si $W > 65535$,\\\texttt{POKE} des deux octets};
+  \node[step=2.9cm, right=0.45cm of r4] (r5) {\texttt{POKE B+3} à \texttt{B+7}\\\texttt{U=USR(0)}};
+  \foreach \a/\b in {r1/r2, r2/r3, r3/r4, r4/r5} \draw[arr] (\a) -- (\b);
+  \node[font=\tiny, anchor=north west, text width=18.0cm, align=left] at (0,-10.5)
+    {Exemple réel (SCREEN~5, un sprite 16×16 de deux frames, $n = 752$, réserve $1\,024$) : les \texttt{DATA} contiennent \texttt{C3 08 00} (\texttt{JP 8}) et la fiche \texttt{F0 00 00 01 02 08 10 00} ; la liste de relogement \texttt{DATA 18,1,11,17,\dots,176,232} se termine par 232 (\&E8), position du mot \enquote{frame~0} ; après relogement, \texttt{JP} vise $B + 8$ et la frame~0 est en $B + 240$. Les mots du tampon donnent $\texttt{\&FF00} + B - 65536 = B - 256$.};
+\end{tikzpicture}

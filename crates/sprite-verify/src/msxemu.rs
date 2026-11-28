@@ -270,6 +270,62 @@ fn openmsx_capture(
     Ok(img)
 }
 
+/// Lance la disquette `disk` dans openMSX (machine `machine`, ROM système
+/// éventuelles comme pour [`openmsx_raw_with`]) et renvoie, au bout de
+/// `secs` secondes émulées (`throttle off` : sans attendre le temps réel),
+/// les 128 Kio du débogable `VRAM` d'openMSX. Ce débogable suit l'ordre
+/// des **adresses logiques** du VDP, y compris en Graphic 6 et 7 où la
+/// mémoire physique entrelace deux bancs (constaté : en SCREEN 8, l'octet
+/// écrit par `VPOKE 4612` est à l'offset 4612).
+///
+/// # Erreurs
+/// Échec du lancement ou fichier de VRAM absent.
+pub fn openmsx_disk_vram(
+    dir: &Path,
+    disk: &Path,
+    machine: &str,
+    tag: &str,
+    secs: u32,
+    systemroms: Option<&Path>,
+) -> Result<Vec<u8>, String> {
+    let home = dir.join(format!("home-{tag}"));
+    std::fs::create_dir_all(&home).map_err(|e| e.to_string())?;
+    if let Some(roms) = systemroms {
+        let share = home.join(".openMSX/share");
+        std::fs::create_dir_all(&share).map_err(|e| e.to_string())?;
+        let link = share.join("systemroms");
+        if std::fs::symlink_metadata(&link).is_err() {
+            std::os::unix::fs::symlink(roms, &link).map_err(|e| e.to_string())?;
+        }
+    }
+    let out =
+        std::path::absolute(dir.join(format!("vram-{tag}.bin"))).map_err(|e| e.to_string())?;
+    let script = dir.join(format!("{tag}.tcl"));
+    std::fs::write(
+        &script,
+        format!(
+            "set save_settings_on_exit off\nset throttle off\nafter time {secs} {{ set f [open {{{}}} w] ; fconfigure $f -translation binary ; puts -nonewline $f [debug read_block VRAM 0 0x20000] ; close $f ; exit }}\n",
+            out.display()
+        ),
+    )
+    .map_err(|e| e.to_string())?;
+    let status = crate::capture::on_display("timeout")?
+        .arg((secs + 60).to_string())
+        .args(["openmsx", "-machine", machine, "-diska"])
+        .arg(disk)
+        .arg("-script")
+        .arg(&script)
+        .env("HOME", &home)
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .map_err(|e| e.to_string())?;
+    if !status.success() {
+        return Err(format!("openMSX s'est terminé en erreur ({status})"));
+    }
+    std::fs::read(&out).map_err(|e| format!("VRAM openMSX absente : {e}"))
+}
+
 /// Première ligne de `openmsx -v`.
 pub fn openmsx_version() -> String {
     Command::new("openmsx")

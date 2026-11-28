@@ -183,9 +183,12 @@ Concrètement, l'éditeur :
     \texttt{SPRITE\$}, \texttt{PUT SPRITE} et, en mode~2,
     \texttt{COLOR SPRITE\$}, disquette \fichier{.dsk} avec
     \fichier{AUTOEXEC.BAS}), validé par émulateur (msxec avec les ROM
-    MSX BASIC de Microsoft, openMSX sur turbo~R) ; le CPC Plus, les modes
-    bitmap du MSX et les autres machines sont prévus
-    (chapitre~\ref{chap:basic}).
+    MSX BASIC de Microsoft, openMSX sur turbo~R) ; pour les modes bitmap
+    du MSX2, du MSX2+ et du turbo~R (SCREEN~5 à~8, 10 et~12),
+    \id{msx-basic} (routine en \texttt{DATA} relogée par le programme
+    lui-même, \texttt{DEFUSR} et \texttt{USR}, disquette \fichier{.dsk}),
+    validé par émulateur (msxec, openMSX sur turbo~R) ; le CPC Plus et
+    les autres machines sont prévus (chapitre~\ref{chap:basic}).
   \item Les scènes MSX2, MSX2+ et turbo~R simulent la \textbf{combinaison
     OU} des couleurs de deux sprites superposés (bit CC du V9938,
     section~\ref{sec:scene-ou}).

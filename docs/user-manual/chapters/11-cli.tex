@@ -219,6 +219,7 @@ msx2-rom       MSX2 : cartouche d'exemple (.rom, sjasmplus) affichant les sprite
 msx-basic-sprites MSX : programme MSX-BASIC à sprites matériels (SPRITE$, PUT SPRITE) validé par émulateur
 msx2-bitmap    MSX2 : sprite logiciel masqué en mode bitmap (SCREEN 5 à 8) et palette validé par émulateur
 msx2-bitmap-asm MSX2 : routine Z80 d'affichage masqué en mode bitmap (sjasmplus) + cartouche d'exemple validé par émulateur
+msx-basic      MSX2 et suivants : programme MSX-BASIC des modes bitmap (routine en DATA, DEFUSR/USR) validé par émulateur
 ep-linear      Enterprise : sprite logiciel masqué en modes PIXEL, LPIXEL et ATTRIBUTE (Nick), palette de LPT validé par émulateur
 ep-asm         Enterprise : routines Z80 d'affichage masqué (sjasmplus) + programme d'exemple EXOS (type 5) validé par émulateur
 dai-linear     DAI : sprite logiciel masqué par champs de 8 points (générateur graphique) validé par émulateur
@@ -256,6 +257,7 @@ $ sprite-cli exporters tr.rsprite
 png-atlas      Planche PNG + métadonnées TXT/JSON                           générique
 msx2plus-yjk   MSX2+ / turbo R SCREEN 12 : sprite YJK (groupes de 4 pixels) masqué validé par émulateur
 msx2plus-rom   MSX2+ / turbo R : routine Z80 YJK (sjasmplus) + cartouche d'exemple SCREEN 12 validé par émulateur
+msx-basic      MSX2 et suivants : programme MSX-BASIC des modes bitmap (routine en DATA, DEFUSR/USR) validé par émulateur
 code-c         Code C/C++ : données natives + fonction d'accès (en-tête .h) validé par tests (vecteurs)
 code-rust      Code Rust : données natives + fonction d'accès (module .rs)  validé par tests (vecteurs)
 code-python    Code Python : données natives + fonction d'accès (module .py) validé par tests (vecteurs)
@@ -284,9 +286,12 @@ Les deux exporteurs de programmes BASIC du CPC, \id{cpc-basic} et
 cette liste : ils ne sont proposés que pour l'Amstrad CPC (\id{cpc},
 modes 0, 1 et~2), pas encore pour le CPC Plus. Ceux du Spectrum,
 \id{zx-basic} et \id{zx-boriel}, ne sont proposés que pour les projets
-\id{zx-spectrum}, et celui du MSX, \id{msx-basic-sprites}, que pour les
-sprites matériels du MSX (\id{msx1/hw-sprite}, et \id{hw-sprite-m2} du
-MSX2, du MSX2+ et du turbo~R ; section~\ref{sec:basic-msx}).
+\id{zx-spectrum}. Le MSX en a deux : \id{msx-basic-sprites} pour ses
+sprites matériels (\id{msx1/hw-sprite}, et \id{hw-sprite-m2} du MSX2, du
+MSX2+ et du turbo~R ; section~\ref{sec:basic-msx}) et \id{msx-basic} pour
+les modes bitmap du MSX2, du MSX2+ et du turbo~R (\id{sw-screen5} à
+\id{sw-screen8}, \id{sw-yae}, \id{sw-yjk} ;
+section~\ref{sec:basic-msx-bmp}).
 
 \paragraph{Options des exporteurs.} Certains exporteurs acceptent des
 options, données à \lstinline{sprite-cli export} par
@@ -298,7 +303,9 @@ version, seuls les exporteurs de programmes BASIC en ont : \id{cpc-basic},
 (section~\ref{sec:basic-zx-options} pour ces deux derniers) et
 \id{msx-basic-sprites} (\id{screen}, \id{agrandi}, \id{ligne}, \id{pas},
 \id{exemple}, \id{data}, \id{frames} ;
-section~\ref{sec:basic-msx-options}). Sortie réelle
+section~\ref{sec:basic-msx-options}) et \id{msx-basic} (\id{ligne},
+\id{pas}, \id{exemple}, \id{data}, \id{frames} ;
+section~\ref{sec:basic-msx-bmp-options}). Sortie réelle
 pour la balle de la section~\ref{sec:basic-cpc-pas}, importée en mode~1
 du CPC :
 \begin{lstlisting}
@@ -337,7 +344,9 @@ section~\ref{sec:sauv-yae}), puis les exporteurs du MSX2,
 (\id{hw-sprite-m2}), \id{msx2-bitmap} et \id{msx2-bitmap-asm} pour
 SCREEN~5 à~8 (\id{sw-screen5} à \id{sw-screen8}, depuis le 28 novembre
 2026). Les libellés de ces derniers commencent par \enquote{MSX2 :} bien
-qu'ils servent aux trois machines. Sortie réelle pour un projet MSX
+qu'ils servent aux trois machines. S'y ajoute, pour tous les modes bitmap
+des trois machines (SCREEN~5 à~8, 10 et~12), le programme BASIC
+\id{msx-basic} (section~\ref{sec:basic-msx-bmp}). Sortie réelle pour un projet MSX
 turbo~R en SCREEN~10/11 (même liste sur MSX2+) :
 \begin{lstlisting}
 $ sprite-cli new --machine msx-turbo-r --mode sw-yae --name balle y10.rsprite
@@ -346,6 +355,7 @@ $ sprite-cli exporters y10.rsprite
 png-atlas      Planche PNG + métadonnées TXT/JSON                           générique
 msx2plus-yae   MSX2+ / turbo R SCREEN 10/11 : sprite YJK + palette masqué et palette validé par émulateur
 msx2plus-yae-asm MSX2+ / turbo R SCREEN 10/11 : routine Z80 masquée (sjasmplus) + cartouche d'exemple validé par émulateur
+msx-basic      MSX2 et suivants : programme MSX-BASIC des modes bitmap (routine en DATA, DEFUSR/USR) validé par émulateur
 code-c         Code C/C++ : données natives + fonction d'accès (en-tête .h) validé par tests (vecteurs)
 code-rust      Code Rust : données natives + fonction d'accès (module .rs)  validé par tests (vecteurs)
 code-python    Code Python : données natives + fonction d'accès (module .py) validé par tests (vecteurs)
@@ -361,6 +371,8 @@ $ sprite-cli exporters s5.rsprite
 png-atlas      Planche PNG + métadonnées TXT/JSON                           générique
 msx2-bitmap    MSX2 : sprite logiciel masqué en mode bitmap (SCREEN 5 à 8) et palette validé par émulateur
 msx2-bitmap-asm MSX2 : routine Z80 d'affichage masqué en mode bitmap (sjasmplus) + cartouche d'exemple validé par émulateur
+
+msx-basic      MSX2 et suivants : programme MSX-BASIC des modes bitmap (routine en DATA, DEFUSR/USR) validé par émulateur
 code-c         Code C/C++ : données natives + fonction d'accès (en-tête .h) validé par tests (vecteurs)
 code-rust      Code Rust : données natives + fonction d'accès (module .rs)  validé par tests (vecteurs)
 code-python    Code Python : données natives + fonction d'accès (module .py) validé par tests (vecteurs)
@@ -610,8 +622,9 @@ manifeste compris. \lstinline{--opt} passe une option à l'exporteur ; il
 se répète autant de fois que nécessaire. Les options acceptées sont
 listées par \lstinline{sprite-cli exporters --options}
 (section précédente) ; dans cette version, seuls les exporteurs de
-programmes BASIC en ont (sections~\ref{sec:basic-options}
-et~\ref{sec:basic-zx-options}). Une
+programmes BASIC en ont (sections~\ref{sec:basic-options},
+\ref{sec:basic-zx-options}, \ref{sec:basic-msx-options}
+et~\ref{sec:basic-msx-bmp-options}). Une
 option inconnue de l'exporteur, une option sans \texttt{=} ou une valeur
 invalide sont refusées avant toute écriture, et les options employées
 sont recopiées dans la ligne \texttt{options} du manifeste. Sorties

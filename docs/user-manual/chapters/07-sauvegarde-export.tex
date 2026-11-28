@@ -203,7 +203,8 @@ contiennent des données et leur description ; seuls les exports
 programmes d'exemple, sections~\ref{sec:zx-asm} et~\ref{sec:exemples}),
 les générateurs de code (section~\ref{sec:codegen}) et les programmes
 BASIC (\id{cpc-basic}, \id{cpc-basic-ext}, \id{zx-basic},
-\id{zx-boriel}, \id{msx-basic-sprites}, chapitre~\ref{chap:basic})
+\id{zx-boriel}, \id{msx-basic-sprites}, \id{msx-basic},
+chapitre~\ref{chap:basic})
 produisent du code source.
 
 \subsection{Le manifeste}
@@ -4305,6 +4306,7 @@ Du moins au plus sûr :
   \id{cpc-basic}, \id{cpc-basic-ext} & validé par émulateur & cpcec 20241224 (28 novembre 2026), modes 0, 1 et 2, familles A (\texttt{CALL}) et B (RSX \texttt{|SPRITE}) : programme exporté placé sur une disquette \fichier{.dsk} lancée par cpcec, frames 0 et 1 en deux positions sur un fond à motif et appel hors de l'écran ; 0 pixel différent dans les six cas (chapitre~\ref{chap:basic}) \\
   \id{zx-basic}, \id{zx-boriel} & validé par émulateur & ZXSEC 20241224 avec la ROM 48K de Sinclair (28 novembre 2026), familles A (\texttt{RANDOMIZE USR}) et C (Boriel ZX Basic 1.18.7) : cassette \fichier{.tap} lancée seule, frames 0 et 1 en deux positions sur un fond à motif et appel hors de l'écran ; 0 point différent dans les deux cas (section~\ref{sec:basic-zx}) \\
   \id{msx-basic-}\allowbreak\id{sprites} & validé par émulateur & msxec 20241224 avec les ROM MSX BASIC de Microsoft (MSX, MSX2, MSX2+) et le Disk BASIC~1.0, et openMSX 19.1 (Panasonic FS-A1GT, turbo~R), 28 novembre 2026 : programme exporté complété de trois plans, disquette \fichier{.dsk} démarrée par le Disk BASIC ; 0 pixel différent dans les quatre cas (section~\ref{sec:basic-msx}) \\
+  \id{msx-basic} & validé par émulateur & 28 novembre 2026, programme exporté sans exemple complété d'un fond à motif, des frames 0 et~1 en deux positions et de deux appels hors de l'écran, disquette \fichier{.dsk} démarrée par le Disk BASIC ; msxec 20241224 avec les ROM MSX BASIC de Microsoft (MSX2 de 1985 : SCREEN~5 à~8 ; MSX2+ de 1988 : SCREEN~5), capture comparée point par point ; openMSX 19.1 (Panasonic FS-A1GT, turbo~R) : SCREEN~5 à~8, 10 et~12, VRAM relue et comparée octet par octet ; 0 différence dans les onze cas (section~\ref{sec:basic-msx-bmp}) \\
   \id{cpcplus-asic}, \id{cpcplus-cpr} & validé par émulateur & cpcec (CPC 6128 Plus), agrandissements ×1, ×2, ×4 \\
   \id{msx1-patterns}, \id{msx1-rom} & validé par émulateur & msxec 20241224 \emph{et} openMSX 19.1 (C-BIOS MSX1) ; le TI-99/4A, qui utilise le même export, n'a pas été émulé \\
   \id{msx2-sprites}, \id{msx2-rom} & validé par émulateur & msxec \emph{et} openMSX 19.1 (C-BIOS MSX2) ; combinaison OU arbitrée par openMSX (section~\ref{sec:scene-ou}) ; sur MSX2+ (C-BIOS MSX2+) et turbo~R (FS-A1GT, en Z80), openMSX 19.1 seul, sprites et combinaison OU, 26 novembre 2026 \\
@@ -4390,6 +4392,8 @@ cargo run -p sprite-verify -- msx2       # msx2-sprites + msx2-rom dans msxec et
 cargo run -p sprite-verify -- msx2-or    # combinaison OU (bit CC) d'une scène MSX2
 cargo run -p sprite-verify -- msx-basic  # msx-basic-sprites (disquette .dsk) dans msxec (MSX, MSX2, MSX2+)
                                          # et openMSX (turbo R)
+cargo run -p sprite-verify -- msx-basic-bitmap  # msx-basic (SCREEN 5 à 8, 10, 12) dans msxec
+                                         # (MSX2, MSX2+) et openMSX (turbo R, VRAM relue)
 cargo run -p sprite-verify -- msx2-sw    # msx2-bitmap + msx2_bmp_draw, SCREEN 5 à 8 dans openMSX
 cargo run -p sprite-verify -- msx2plus   # msx2plus-yjk + msx2plus-rom, puis sprites (msx2, msx2-or),
                                          # SCREEN 5 à 8 (msx2-sw) et SCREEN 10/11 (msx2plus-yae)

@@ -446,6 +446,31 @@ MSX BASIC de Microsoft (`-m0` 1983, `-m1` MSX2 1985, `-m2` MSX2+ 1988)
 et le Disk BASIC 1.0, et dans openMSX 19.1 (Panasonic FS-A1GT). Les
 programmes d'exemple (MSX1 et MSX2) ont été lancés : sprite centré.
 
+**Famille A (modes bitmap, 2026-11-28).** Exporteur `msx-basic` pour
+SCREEN 5 à 8 (MSX2 et suivants), 10 (`sw-yae`) et 12 (`sw-yjk`, MSX2+ et
+turbo R).
+
+| Point | Valeur retenue | Confiance |
+|---|---|---|
+| `DEFUSR=adr` / `U=USR(0)` | appelle la routine machine ; retour par `RET` ; la routine préserve `IX` par prudence ; interruptions masquées pendant les accès au VDP (`DI`/`EI`), car le gestionnaire d'interruption lit le registre d'état et romprait la séquence d'adresse | *MSX2 Technical Handbook* ; vérifiée |
+| `HIMEM` | variable système `&HFC4A` ; `CLEAR 200,HIMEM-n` réserve le haut de la mémoire ; le programme relit `HIMEM` ensuite et place le tampon de 256 octets 2 octets au-dessus (quelle que soit la convention « dernier octet du BASIC » ou « premier octet libre »), puis le bloc | vérifiée : Disk BASIC 1.0 (msxec MSX2, MSX2+) et turbo R (openMSX), aucune corruption |
+| Relogement | bloc assemblé en `ORG 0` ; 17 mots du code + l'adresse des frames de chaque sprite relogés par le BASIC (`W=PEEK(B+O)+256*PEEK(B+O+1)+B`) ; variables `A`, `B`, `O`, `W` non déclarées entières (`DEFINT` ne couvre que `C,I,L,S,V`), donc en double précision, type par défaut du MSX-BASIC (14 chiffres : exact bien au-delà de 65 535) | test `code_matches_sjasmplus` (sjasmplus en `&C123`) ; vérifiée |
+| Routine | `msx2_bmp_draw` de `msx2-bitmap-asm` (lecture, `AND` masque, `OR` donnée, écriture) pour tous les modes, y compris SCREEN 10/12 dont les données (masque, octet VRAM) ont la même disposition ; x aligné sur 4 pixels en SCREEN 10 et 12 (groupes YJK) | vérifiée (11 cas) |
+| Débogable `VRAM` d'openMSX | dans l'ordre des adresses logiques du VDP, même en Graphic 6/7 où la mémoire physique entrelace deux bancs | constaté : octet de `VPOKE 4612` à l'offset 4612 en SCREEN 8 |
+
+Vérification (2026-11-28) : `sprite-verify msx-basic-bitmap` : programme
+exporté sans exemple, complété d'un fond `&5A` (`VPOKE`) autour de deux
+positions, des frames 0 et 1 et de deux appels hors de l'écran (zones témoins
+remplies là où ils dessineraient, comparées aussi) ;
+**0 écart** dans les 11 cas : msxec 20241224 avec les ROM de Microsoft
+(MSX2 1985 : SCREEN 5, 6, 7, 8 ; MSX2+ 1988 : SCREEN 5), capture
+comparée pixel par pixel dans les rectangles ; openMSX 19.1 (FS-A1GT) :
+SCREEN 5, 6, 7, 8, 10 et 12, **VRAM relue** par le débogueur et comparée
+octet par octet. Les programmes d'exemple en SCREEN 5 et 12 (msxec MSX2+)
+affichent le sprite centré. SCREEN 10 et 12 n'ont pas été exécutés sur
+la ROM MSX2+ de msxec (couleurs YJK trop proches pour une capture) : ils
+le sont sur le turbo R.
+
 ### [cpc-asic] Amstrad CPC Plus / GX4000 — sprites de l'ASIC (jalon 2)
 
 | Point | Valeur retenue | Confiance |
@@ -1277,6 +1302,7 @@ rapport : `target/verify/<cible>/`. Résultats du **2026-11-22** :
 |---|---|---|---|
 | `zx-linear` + routine `zx_draw_masked` (`zx-asm`) | Fuse 1.6.0 (`fuse-sdl`, machine 48K, ROM libre OpenSE) | programme Z80 assemblé par sjasmplus 1.21 en `.sna`, fond rayé, sprite 24×16 masqué en (ligne 16, colonne 2) et (ligne 101, colonne 20) ; capture de la fenêtre X11 ; comparaison des 256×192 pixels | **0 pixel différent** |
 | `c64-raw` (haute résolution et multicolore) | VICE 3.7.1 (`x64sc`, palette externe Pepto, filtre CRT désactivé) | `.prg` : `SYS 2061`, chargeur 6502 assemblé à la main, bloc en `$2000` ; `-autostartprgmode 1 -limitcycles -exitscreenshot` | **0 écart** dans les deux modes |
+| `msx-basic` (famille A), SCREEN 5–8, 10, 12 (2026-11-28) | msxec 20241224 (ROM MSX2 et MSX2+ de Microsoft, Disk BASIC 1.0) ; openMSX 19.1 (FS-A1GT) | disquette `.dsk` : chargement et relogement du bloc sous `HIMEM`, fond `&5A`, frames 0 et 1, appels hors écran ; capture (msxec) ou VRAM relue (openMSX) | **0 écart** dans les 11 cas |
 | `msx-basic-sprites` (famille D), MSX1, MSX2, MSX2+, turbo R (2026-11-28) | msxec 20241224 (ROM MSX BASIC 1983/1985/1988, Disk BASIC 1.0) ; openMSX 19.1 (FS-A1GT) | disquette `.dsk` lancée par `AUTOEXEC.BAS` : chargement des `DATA`, trois plans dont deux qui se chevauchent | **0 pixel différent** dans les quatre cas |
 | `zx-basic` (famille A) et `zx-boriel` (famille C, Boriel 1.18.7), ZX Spectrum 48K (2026-11-28) | ZXSEC 20241224 (ROM 48K de Sinclair) | cassette `.tap` lancée seule : chargement, fond à motif, frames 0 et 1 en deux positions, appel hors écran | **0 point différent** dans les deux cas |
 | `cpc-basic` et `cpc-basic-ext` (BASIC, familles A et B), modes 0 à 2 (2026-11-28) | cpcec 20241224 | disquette `.dsk` lancée seule : chargement des `DATA`, fond à motif, frames 0 et 1 en deux positions, appel hors écran | **0 pixel différent** dans les six cas |

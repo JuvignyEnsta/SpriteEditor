@@ -7,7 +7,10 @@
 % sprite-verify/src/zx_basic.rs, [zx-basic] de verification.md ; MSX :
 % basic/msx.rs, native/msx_dsk.rs, export.rs (MsxBasicSprites,
 % MSX_BASIC_SPRITES_OPTIONS), sprite-verify/src/{msx_basic,msxemu}.rs,
-% [msx-basic] de verification.md ;
+% [msx-basic] de verification.md ; MSX famille A : basic/msx_bmp.rs,
+% export.rs (MsxBasic, MSX_BASIC_OPTIONS), sprite-verify/src/msx_basic.rs
+% (module bitmap), msxemu.rs (openmsx_disk_vram), « Famille A » de
+% [msx-basic] ;
 % décisions : ADR-050, docs/requirements/proposition-export-basic.md.
 \section{Programmes BASIC (hors cahier, 28~novembre 2026)}
 \label{sec:exp-basic}
@@ -27,11 +30,13 @@ l'Amstrad CPC (464, 664, 6128), dans les familles~A et~B, en modes 0, 1
 et~2, la seconde le ZX Spectrum (48K, et 128K en mode~48), dans les
 familles~A et~C (section~\ref{sec:basic-zx-archi}), la troisième le MSX
 (MSX1, MSX2, MSX2+ et turbo~R), dans la famille~D
-(section~\ref{sec:basic-msx-archi}), toutes trois avec le
+(section~\ref{sec:basic-msx-archi}) puis, pour les modes bitmap du MSX2
+et de ses successeurs, dans la famille~A
+(section~\ref{sec:basic-msx-a-archi}), toutes trois avec le
 statut \enquote{validé par émulateur} (cpcec,
 section~\ref{sec:verif-cpc-basic} ; ZXSEC,
 section~\ref{sec:basic-zx-verif} ; msxec et openMSX,
-section~\ref{sec:basic-msx-verif}).
+sections~\ref{sec:basic-msx-verif} et~\ref{sec:basic-msx-a-verif}).
 
 \begin{table}[htbp]
   \centering
@@ -42,7 +47,7 @@ section~\ref{sec:basic-msx-verif}).
     \toprule
     Famille & Principe & État \\
     \midrule
-    A.~Routine en \code{DATA} & la routine assembleur déjà validée et les données des sprites sont écrites en lignes \code{DATA} ; un chargeur les place en mémoire par \code{POKE}, puis le BASIC appelle la routine (\code{CALL}, \code{USR}, \code{SYS}\dots) avec n° de sprite, position et n° de frame & CPC : \code{cpc-basic} ; Spectrum : \code{zx-basic} \\
+    A.~Routine en \code{DATA} & la routine assembleur déjà validée et les données des sprites sont écrites en lignes \code{DATA} ; un chargeur les place en mémoire par \code{POKE}, puis le BASIC appelle la routine (\code{CALL}, \code{USR}, \code{SYS}\dots) avec n° de sprite, position et n° de frame & CPC : \code{cpc-basic} ; Spectrum : \code{zx-basic} ; MSX2 et suivants, modes bitmap : \code{msx-basic} (\code{DEFUSR}, \code{USR}) \\
     B.~Extension du BASIC & la routine devient une nouvelle instruction, quand la machine le permet & CPC : \code{cpc-basic-ext} (RSX \code{|SPRITE}) \\
     C.~BASIC \enquote{moderne} & source pour un compilateur (ugBASIC, Boriel ZX Basic\dots) & Spectrum : \code{zx-boriel} (Boriel ZX Basic) ; ugBASIC compilé pour la cible \code{cpc}, sans exporteur \\
     D.~Instructions natives & instructions de sprites du BASIC d'origine (MSX \code{PUT SPRITE}, TI \code{CALL SPRITE}\dots), sans routine & MSX : \code{msx-basic-sprites} (\code{SPRITE\$}, \code{PUT SPRITE}, \code{COLOR SPRITE\$}) \\
@@ -75,7 +80,8 @@ du 28~novembre 2026 : un exporteur pour toute une famille de machines,
     \fichier{basic/zx.rs} (\code{basic::zx}, famille~A) et
     \fichier{basic/zx\_boriel.rs} (\code{basic::zx\_boriel}, famille~C)
     pour le Spectrum, \fichier{basic/msx.rs} (\code{basic::msx},
-    famille~D) pour le MSX : binaire chargé par le programme, dialecte,
+    famille~D) et \fichier{basic/msx\_bmp.rs} (\code{basic::msx\_bmp},
+    famille~A) pour le MSX : binaire chargé par le programme, dialecte,
     appel de la routine ou instructions natives, programme d'exemple ;
   \item le conteneur chargeable, format de la machine réutilisable hors du
     BASIC, dans \code{native} : \fichier{native/cpc\_dsk.rs} pour la
@@ -89,7 +95,8 @@ du 28~novembre 2026 : un exporteur pour toute une famille de machines,
     \code{cpc\_basic\_export}) ; \code{ZxBasic} et \code{ZxBoriel}, qui
     partagent la fonction privée \code{zx\_basic\_sprites}
     (section~\ref{sec:basic-zx-archi}) ; \code{MsxBasicSprites}
-    (section~\ref{sec:basic-msx-archi}).
+    (section~\ref{sec:basic-msx-archi}) et \code{MsxBasic}
+    (section~\ref{sec:basic-msx-a-archi}).
 \end{itemize}
 
 Le BASIC charge des \emph{octets} : aucun assembleur n'est appelé au moment
@@ -1580,7 +1587,8 @@ et placer les sprites du VDP, si bien que le programme exporté ne contient
 \emph{aucune routine machine} --- ni préambule, ni relogement, ni test
 d'assemblage. ADR-050 motive ce choix (\enquote{famille D d'abord, car le
 MSX-BASIC gère les sprites du VDP}) ; la famille~A, prévue pour les modes
-bitmap par la proposition (§~4), reste à faire. Un seul exporteur,
+bitmap par la proposition (§~4), a suivi le même jour
+(\code{msx-basic}, section~\ref{sec:basic-msx-a-archi}). Un seul exporteur,
 \code{msx-basic-sprites}, statut \code{EmulatorVerified}
 (section~\ref{sec:basic-msx-verif}), couvre deux modes :
 
@@ -1642,7 +1650,8 @@ tableau~\ref{tab:basic-msx-api}) :
 accepte le mode (section~\ref{sec:codegen}) ; les exports de programmes
 BASIC en sont \emph{exclus} par \code{Exporter::is\_basic\_program()}
 (vrai pour \code{cpc-basic}, \code{cpc-basic-ext}, \code{zx-basic},
-\code{zx-boriel} et \code{msx-basic-sprites}). Sans cette exclusion, un
+\code{zx-boriel}, \code{msx-basic-sprites} et, depuis la famille~A,
+\code{msx-basic}). Sans cette exclusion, un
 exporteur BASIC placé avant \code{Msx1Patterns} dans \code{EXPORTERS}
 ferait recopier le \code{.bas} et la disquette par \code{code-c},
 \code{code-rust} et \code{code-python} au lieu des motifs, couleurs et
@@ -2321,8 +2330,9 @@ sjasmplus ni assembleur. Ces tests ont été exécutés le 28~novembre 2026
     fonction du nombre de frames ;
   \item \textbf{disquette FAT12} : \code{native::msx\_dsk::build} écrit
     toute disquette 720~Ko au format MSX-DOS/MS-DOS avec des fichiers à la
-    racine ; un autre usage MSX (programme BASIC de la future famille~A,
-    binaire \code{BLOAD}) peut le reprendre tel quel. Il ne crée pas de
+    racine ; un autre usage MSX le reprend tel quel (programme BASIC de
+    la famille~A, section~\ref{sec:basic-msx-a-archi} ; binaire
+    \code{BLOAD}). Il ne crée pas de
     sous-répertoire : la disquette \code{AUTO} de l'Atari ST garde donc son
     propre constructeur, \code{atari::floppy\_image}, interne à
     \crate{sprite-verify} (même FAT12 720~Ko, mais secteur d'amorçage
@@ -2343,6 +2353,900 @@ sjasmplus ni assembleur. Ces tests ont été exécutés le 28~novembre 2026
     distinguer par \code{status\_for} (section~\ref{sec:api-status}).
 \end{itemize}
 
+% ===========================================================================
+\subsection{MSX, famille A : modes bitmap (\code{msx-basic})}
+\label{sec:basic-msx-a-archi}
+
+La famille~A du MSX (28~novembre 2026, ADR-050, \enquote{Famille~A} de la
+section \code{[msx-basic]} de \fichier{verification.md}) couvre ce que la
+famille~D ne peut pas faire : les \textbf{modes bitmap}, où les sprites
+sont des sprites logiciels dessinés dans la VRAM. Un seul exporteur,
+\code{msx-basic}, statut \code{EmulatorVerified}
+(section~\ref{sec:basic-msx-a-verif}), produit un programme MSX-BASIC
+qui charge depuis des lignes \code{DATA} un bloc Z80 --- préambule et
+routine \code{msx2\_bmp\_draw} déjà vérifiée de \code{msx2-bitmap-asm}
+(section~\ref{sec:asm-msx2-sw}) --- puis l'appelle par \code{DEFUSR=B} et
+\code{U=USR(0)}, les paramètres étant écrits par \code{POKE} dans le bloc
+comme au Spectrum (section~\ref{sec:basic-zx-blob}). Il livre
+\fichier{<base>.bas} et la disquette \fichier{<base>.dsk} de
+\code{native::msx\_dsk} (\code{AUTOEXEC.BAS} et \code{SPRITES.BAS},
+section~\ref{sec:msx-dsk}), comme \code{msx-basic-sprites}.
+
+\paragraph{Modes et géométrie.} \code{MsxBasic::supports} accepte les
+machines de \code{is\_msx2\_family} (\code{msx2}, \code{msx2plus},
+\code{msx-turbo-r}) dans les modes que reconnaît
+\code{basic::msx\_bmp::BmpMode::from\_mode} ; \code{sw-yae} et
+\code{sw-yjk} n'existent que dans les profils du MSX2+ et du turbo~R. La
+table de \code{from\_mode} donne la géométrie que le préambule lit dans
+le bloc (tableau~\ref{tab:msx-bmp-modes}) : \emph{une seule routine} sert
+à tous les modes, parce que les trois encodeurs produisent la même
+disposition --- pour chaque octet d'écran, un octet de masque puis un
+octet de VRAM, lignes de haut en bas --- et que \code{msx2\_bmp\_draw}
+applique \code{(VRAM AND masque) OR donnée} sans connaître le mode.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Géométrie des modes de l'export \code{msx-basic}
+    (\code{BmpMode::from\_mode}, \fichier{basic/msx\_bmp.rs}) et encodeur
+    des frames (\code{MsxBasic::export}).}
+  \label{tab:msx-bmp-modes}
+  \footnotesize
+  \begin{tabularx}{\linewidth}{@{}lcccccXl@{}}
+    \toprule
+    Mode & \code{SCREEN} & px/octet & \code{shift} & \code{align} & octets/ligne & encodeur (\code{native::}) & \code{COLOR=} \\
+    \midrule
+    \code{sw-screen5} & 5 & 2 & 1 & \hex{\&FF} & 128 & \code{msx2\_bitmap::encode\_frame} & oui \\
+    \code{sw-screen6} & 6 & 4 & 2 & \hex{\&FF} & 128 & \code{msx2\_bitmap::encode\_frame} & oui \\
+    \code{sw-screen7} & 7 & 2 & 1 & \hex{\&FF} & 256 & \code{msx2\_bitmap::encode\_frame} & oui \\
+    \code{sw-screen8} & 8 & 1 & 0 & \hex{\&FF} & 256 & \code{msx2\_bitmap::encode\_frame} & non \\
+    \code{sw-yae} & 10 & 1 & 0 & \hex{\&FC} & 256 & \code{msx2plus::encode\_frame\_yae} & oui \\
+    \code{sw-yjk} & 12 & 1 & 0 & \hex{\&FC} & 256 & \code{msx2plus::encode\_frame} & non \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Les appels sont \code{encode\_frame(f, pixels\_per\_byte, t)},
+\code{encode\_frame\_yae(f, t, \&palette)} et \code{encode\_frame(f, t)},
+$t$ étant la transparence du mode. SCREEN~8 est en couleur directe
+et SCREEN~12 en YJK : pas de palette.
+\code{shift} est \code{pixels\_per\_byte.trailing\_zeros()} : la colonne
+d'octet vaut $x \gg \mathit{shift}$. \code{align} vaut \hex{\&FC} en
+SCREEN~10 et~12 : la colonne est arrondie au groupe de 4~octets, car la
+chrominance YJK est partagée par 4~pixels consécutifs alignés
+(section~\ref{sec:exp-msx2plus}) ; un sprite décalé d'un pixel mélangerait
+sa chrominance à celle du fond. Le champ \code{palette} de \code{BmpMode}
+dit si le programme écrit la palette par \code{COLOR=(i,r,g,b)}. En
+SCREEN~6 et~7, $x$ est exprimé sur 512~points, d'où les deux octets de
+$x$.
+
+\paragraph{Répartition du code} (figure~\ref{fig:msx-basic-bitmap},
+tableau~\ref{tab:basic-msx-a-api}) :
+
+\begin{itemize}
+  \item \fichier{basic/msx\_bmp.rs} (\code{basic::msx\_bmp}, nouveau) :
+    préambule \code{MSXB\_STUB}, binaire \code{MSXB\_CODE} assemblé en
+    \code{ORG 0} et liste \code{MSXB\_RELOC}, tampon (\code{BUFFER}),
+    géométrie (\code{BmpMode}), bloc (\code{blob}), programme
+    (\code{program}, fonction privée \code{text}) ;
+  \item \fichier{export.rs} : exporteur \code{MsxBasic}, enregistré après
+    \code{Msx2BitmapAsm} (61~exporteurs au registre), options dans la
+    constante privée \code{MSX\_BASIC\_OPTIONS} ; il déclare
+    \code{is\_basic\_program()}, si bien que \code{codegen::base\_exporter}
+    continue de choisir \code{msx2-bitmap} (SCREEN~5 à~8),
+    \code{msx2plus-yae} ou \code{msx2plus-yjk} comme source des exports de
+    code (encadré de la section~\ref{sec:basic-msx-archi}) ;
+  \item réutilisés sans modification : \code{asm::MSX2\_BMP\_DRAW}, les
+    encodeurs du tableau~\ref{tab:msx-bmp-modes},
+    \code{native::msx\_dsk::build} et \code{basic\_ascii}, et les fonctions
+    communes de \code{basic} (\code{Program}, \code{data\_payloads},
+    \code{data\_choice}, \code{numbering}, \code{ascii\_text}).
+\end{itemize}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Éléments publics du module \code{basic::msx\_bmp}.}
+  \label{tab:basic-msx-a-api}
+  \begin{tabularx}{\linewidth}{@{}p{4.6cm}X@{}}
+    \toprule
+    Élément & Rôle \\
+    \midrule
+    \code{MSXB\_STUB} & source sjasmplus du préambule (listing~\ref{lst:msxb-stub}), à assembler avant \code{MSX2\_BMP\_DRAW}, puis l'étiquette \code{msxb\_table} \\
+    \code{MSXB\_CODE}, \code{MSXB\_RELOC} & \code{[u8; 226]} : préambule et routine assemblés en \code{ORG 0} par sjasmplus~1.21, sans la table ; \code{[usize; 17]} : positions des mots à reloger (tableau~\ref{tab:msxb-reloc}) \\
+    \code{BUFFER} & 256 : octets réservés sous le bloc pour le tampon de ligne de \code{msx2\_bmp\_draw} \\
+    \code{BmpMode}, \code{from\_mode} & géométrie d'un mode : \code{screen}, \code{shift}, \code{align}, \code{bytes\_per\_line}, \code{pixels\_per\_byte}, \code{palette} ; \code{None} pour un mode non bitmap \\
+    \code{SpriteData} & frames masquées (toutes de même taille), largeur en octets de VRAM (1--255), hauteur (1--212) \\
+    \code{blob} & bloc assemblé pour l'adresse~0 et positions de \emph{tous} les mots à reloger (\code{MSXB\_RELOC} puis le mot \enquote{frame~0} de chaque fiche) ; refuse plus de 255~sprites ou frames, une frame de plus de 65\,535~octets, un bloc de plus de 65\,535~octets \\
+    \code{Example}, \code{Params}, \code{Generated} & exemple (largeur, hauteur, frames du premier sprite, \code{fps}) ; paramètres (premier numéro, pas, forme des \code{DATA} imposée, \code{BmpMode}, palette r, g, b sur 0--7, exemple, sprites, titre) ; programme produit (texte, forme retenue, longueur de l'autre forme, taille du bloc, nombre de mots relogés, première ligne de l'exemple) \\
+    \code{MEMORY\_MAX} & 20\,000 : taille maximale du texte, du bloc et du tampon réunis \\
+    \code{program} & engendre le programme ; refuse un sprite de largeur nulle ou de hauteur nulle ou supérieure à 212, un bloc trop gros, un ensemble qui dépasse \code{MEMORY\_MAX}, des numéros de ligne au-delà de 65\,529 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{lstlisting}[language=Rust,caption={Interface de \code{basic::msx\_bmp}
+  (signatures et structures copiées du source, corps omis ; \code{Example},
+  \code{Params} et \code{Generated} au tableau~\ref{tab:basic-msx-a-api}).},label={lst:basic-msx-a-api}]
+/// Géométrie d'un mode bitmap pour la table du bloc.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BmpMode {
+    /// Numéro de `SCREEN`.
+    pub screen: u8,
+    /// Décalage de x vers la colonne d'octet (`log2` des pixels par octet).
+    pub shift: u8,
+    /// Masque d'alignement de la colonne (`&FC` : groupes de 4 en SCREEN
+    /// 10 à 12 ; `&FF` sinon).
+    pub align: u8,
+    /// Octets par ligne de VRAM (128 ou 256).
+    pub bytes_per_line: u16,
+    /// Pixels par octet.
+    pub pixels_per_byte: u32,
+    /// Le mode a une palette réglable par `COLOR=` (SCREEN 5, 6, 7, 10).
+    pub palette: bool,
+}
+
+impl BmpMode {
+    /// Géométrie d'un mode de l'éditeur (`sw-screen5` à `sw-screen8`,
+    /// `sw-yae`, `sw-yjk`).
+    pub fn from_mode(mode_id: &str) -> Option<Self>
+}
+
+/// Sprite exporté.
+#[derive(Debug, Clone)]
+pub struct SpriteData {
+    /// Frames masquées (masque, octet VRAM), toutes de même taille.
+    pub frames: Vec<Vec<u8>>,
+    /// Largeur en octets de VRAM (1–255).
+    pub width_bytes: u8,
+    /// Hauteur en lignes (1–212).
+    pub height: u8,
+}
+
+/// Bloc assemblé pour l'adresse 0 et offsets des mots à reloger.
+///
+/// # Erreurs
+/// Plus de 255 sprites ou frames, frame de plus de 65 535 octets, bloc de
+/// plus de 65 535 octets.
+pub fn blob(mode: &BmpMode, sprites: &[SpriteData]) -> Result<(Vec<u8>, Vec<usize>), FormatError>
+
+/// Engendre le programme.
+///
+/// # Erreurs
+/// Sprite de largeur nulle (l'exporteur refuse en amont plus de 255
+/// octets) ou de hauteur hors de 1–212, bloc trop gros, numéros de ligne
+/// au-delà de 65 529.
+pub fn program(p: &Params<'_>) -> Result<Generated, FormatError>
+\end{lstlisting}
+
+\code{width\_bytes} étant un \code{u8}, \code{program} ne peut refuser
+qu'une largeur nulle ; c'est l'exporteur qui refuse une largeur de plus
+de 255~octets, en convertissant la largeur en \code{u8} (paragraphe
+suivant).
+
+\paragraph{Contrôles de l'exporteur.} \code{MsxBasic::export} reprend la
+structure de \code{MsxBasicSprites} : pour chaque sprite, contexte de
+couleurs (\code{ColorContext::for\_sprite}), frames retenues par l'option
+\code{frames} (un sprite sans frame dans l'intervalle est refusé en le
+nommant), encodage selon le mode (tableau~\ref{tab:msx-bmp-modes} ; en
+SCREEN~10, la palette d'affichage passée à \code{encode\_frame\_yae} est
+\code{cc.direct\_palette()}), largeur en octets $= \mathit{largeur} /
+\mathit{pixels\ par\ octet}$ et hauteur converties en \code{u8}
+(\enquote{\texttt{sprite « … » : N octets de large (255 au plus)}},
+\enquote{\texttt{sprite « … » : plus de 212 lignes}} ; une hauteur de 213
+à 255 passe cette conversion et est refusée par \code{program}). La
+palette écrite par \code{COLOR=} est celle du \textbf{premier} sprite :
+codes \code{cc.codes} (16~premiers), sauf en SCREEN~10 où ce sont les
+registres de palette \code{cc.base}, chaque code 3-3-3 étant redécoupé
+en $(c \gg 6) \mathbin{\&} 7$, $(c \gg 3) \mathbin{\&} 7$ et $c
+\mathbin{\&} 7$ ; elle est vide en SCREEN~8 et~12. L'exemple, si l'option
+\code{exemple} le demande (défaut), porte la largeur, la hauteur et le
+nombre de frames du premier sprite et le \code{fps} de sa première
+animation (8 à défaut). Le titre est \enquote{\texttt{<projet> - <machine>}}
+ramené à l'ASCII. Comme tout export natif, l'exporteur n'est atteint
+qu'avec un projet conforme (section~\ref{sec:run-export}).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Options de l'export \code{msx-basic} (constante privée
+    \code{MSX\_BASIC\_OPTIONS}).}
+  \label{tab:msx-basic-a-options}
+  \begin{tabularx}{\linewidth}{@{}lp{3.0cm}X@{}}
+    \toprule
+    Option & Défaut & Valeurs et contrôle \\
+    \midrule
+    \code{ligne} & 10 & premier numéro, 1 à 65\,529 (\code{numbering(options, 65529)}) \\
+    \code{pas} & 10 & 1 à 1\,000 ; le dernier numéro doit rester $\leq 65\,529$ \\
+    \code{exemple} & oui & \code{flag} : avec ou sans programme d'exemple \\
+    \code{data} & auto (la plus courte) & \code{data\_choice} : \code{auto}, \code{hex}, \code{decimal} \\
+    \code{frames} & toutes & \enquote{\code{a-b}} (\code{frame\_range}, numéros à partir de~0) ; un sprite sans frame dans l'intervalle est refusé \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Il n'y a \textbf{pas d'option \code{adresse}}, contrairement au CPC et au
+Spectrum : l'adresse du bloc n'est connue qu'à l'exécution
+(section~\ref{sec:basic-msx-a-program}) ; \code{adresse=40000} est refusée
+comme option inconnue (test \code{msx\_basic\_bitmap\_export}).
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/fig-msx-basic-bitmap.tex}}
+  \caption[Export \code{msx-basic} : mémoire, bloc et relogement]{Export
+    \code{msx-basic} (famille~A du MSX). À gauche, la mémoire du MSX une
+    fois le programme lancé (carte du \emph{MSX2 Technical
+    Handbook}~\cite{msx2-th-basic}, figures~2.6 et~2.7) : le programme
+    abaisse \code{HIMEM}, place le tampon de ligne puis le bloc au-dessus.
+    À droite, le bloc assemblé en \code{ORG 0} ; les mots marqués d'une
+    étoile sont relogés par le BASIC. En bas, les étapes du programme
+    exporté et les valeurs du programme réel du
+    listing~\ref{lst:basic-msx-a-program}.}
+  \label{fig:msx-basic-bitmap}
+\end{figure}
+
+% ---------------------------------------------------------------------------
+\subsection{Bloc Z80 du MSX : préambule, table et relogement}
+\label{sec:basic-msx-a-blob}
+
+\code{blob(mode, sprites)} concatène \code{MSXB\_CODE} (préambule
+\code{MSXB\_STUB} et routines de \code{MSX2\_BMP\_DRAW}, 226~octets), la
+table des sprites et les frames, sprite après sprite. Contrairement au
+CPC et au Spectrum, le bloc reste \textbf{assemblé pour l'adresse~0} :
+\code{blob} ne reloge rien, il rend la liste des positions à reloger, que
+le programme BASIC exploite au chargement
+(section~\ref{sec:basic-msx-a-program}).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Disposition du bloc de l'export \code{msx-basic}
+    (commentaire de \code{MSXB\_STUB} et décalages de \code{MSXB\_CODE},
+    relevés par désassemblage pour ce manuel).}
+  \label{tab:msxb-layout}
+  \begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    Adresse & Contenu \\
+    \midrule
+    $B - 256$ & tampon de ligne de \code{msx2\_bmp\_draw} (\code{msx2\_bmp\_buffer EQU msxb\_entry-256}), hors du bloc chargé \\
+    $B$ & \code{msxb\_entry} : \code{JP msxb\_go} ; \code{DEFUSR=B} \\
+    $B + 3$ à $B + 7$ & \code{msxb\_par} : n° de sprite ($B + 3$), $x$ en pixels sur 16~bits ($B + 4$ octet bas, $B + 5$ octet haut), $y$ = ligne 0--211 ($B + 6$), n° de frame ($B + 7$) \\
+    $B + 8$ & \code{msxb\_go} : \code{PUSH IX}, \code{CALL msxb\_main}, \code{POP IX}, \code{RET} \\
+    $B + 16$ (\hex{\&10}) & \code{msxb\_main} \\
+    $B + 149$, $B + 202$ (\hex{\&95}, \hex{\&CA}) & \code{msx2\_bmp\_draw}, \code{msx2\_vram\_addr} (de \code{msx2-bitmap-asm}, tableau~\ref{tab:asm-msx2-bmp}) \\
+    $B + 226$ (\hex{\&E2}) & en-tête de la table, 6~octets (tableau~\ref{tab:vec-msxb}) \\
+    $B + 232$ (\hex{\&E8}) & fiches, 8~octets par sprite \\
+    ensuite & frames de tous les sprites, (masque, octet VRAM) par octet d'écran \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Algorithme du préambule} (listing~\ref{lst:msxb-stub},
+figure~\ref{fig:msx-basic-stub}). \code{msxb\_go} conserve \code{IX} par
+prudence (ligne \enquote{\code{DEFUSR}/\code{USR}} de \code{[msx-basic]})
+et appelle \code{msxb\_main}, dont tous les \code{RET} reviennent dans
+\code{msxb\_go}. \code{msxb\_main} :
+
+\begin{enumerate}
+  \item rend la main sans rien dessiner si le n° de sprite n'est pas
+    inférieur au nombre de sprites (premier octet de la table) ; sinon
+    \code{IX} pointe sur la fiche, en $\mathit{table} + 6 + 8 \times n$ ;
+  \item rend la main si le n° de frame n'est pas inférieur au nombre de
+    frames de la fiche (\code{IX+4}) ; l'adresse des données est celle de
+    la frame~0 (\code{IX+0}, \code{IX+1}) plus $f$ fois la taille d'une
+    frame (\code{IX+2}, \code{IX+3}), par additions répétées (boucle
+    \code{.mul}) ; elle est empilée ;
+  \item calcule la colonne d'octet : $x$ sur 16~bits décalé de
+    \code{shift} bits vers la droite (\code{SRL H}, \code{RR L}), puis
+    \code{AND align} sur l'octet bas (\code{H} est conservé, si bien
+    qu'une colonne au-delà de 255 reste détectée) ; elle est empilée ;
+  \item contrôle les bords : \code{colonne + largeur} (\code{IX+5}) doit
+    être au plus égal aux octets par ligne de la table (\code{SBC HL,DE},
+    égalité admise), puis $y + \mathit{hauteur}$ (\code{IX+6}) ne doit
+    produire ni retenue ni valeur supérieure à 212 (\code{CP 213}) ; en
+    cas d'échec, \code{.hors} dépile les deux mots puis rend la main. Un
+    sprite qui sortirait de l'écran n'est donc \emph{pas dessiné} (pas de
+    découpage) ;
+  \item calcule l'adresse VRAM $y \times \mathit{octets\ par\ ligne} +
+    \mathit{colonne}$ par $y$ additions (boucle \code{.y\_ligne},
+    \code{B} = $y + 1$ et \code{DJNZ} placé en tête ; $y \leq 211$
+    puisque $y + h \leq 212$ avec $h \geq 1$) ;
+  \item charge \code{B} = hauteur, \code{C} = largeur, \code{DE} =
+    octets par ligne et \code{IX} = données (dépilées), puis appelle
+    \code{msx2\_bmp\_draw} entre \code{DI} et \code{EI} : la routine
+    positionne l'adresse de la VRAM par deux écritures successives sur le
+    port \hex{\&99}, et le gestionnaire d'interruption, qui lit le
+    registre d'état du VDP, romprait cette séquence (\code{[msx-basic]}).
+\end{enumerate}
+
+La ligne d'écran est $y$ elle-même : contrairement à \code{PUT SPRITE}
+(section~\ref{sec:basic-msx-y}), la routine écrit la VRAM à l'adresse
+de la ligne~$y$, ce que confirme la vérification
+(section~\ref{sec:basic-msx-a-verif}), dont le modèle place la première
+ligne du sprite en~$y$. Le préambule détruit \code{AF}, \code{BC},
+\code{DE} et \code{HL} ; il ne touche ni à \code{IY} ni aux registres
+auxiliaires. La valeur rendue par \code{USR} n'est pas utilisée : le
+programme l'affecte à \code{U}, sans la lire.
+
+\begin{lstlisting}[language={},caption={Préambule \code{MSXB\_STUB}
+  (sjasmplus ; copie exacte de \fichier{basic/msx\_bmp.rs}).},label={lst:msxb-stub}]
+; msxb : point d'entrée BASIC des sprites bitmap MSX (DEFUSR=base : U=USR(0)).
+;   Paramètres (POKE) : base+3 sprite, base+4/5 x (16 bits), base+6 y, base+7 frame.
+;   Table (msxb_table) : nombre de sprites, décalage x → octet, masque
+;   d'alignement des octets, 0, octets par ligne (16 bits), puis 8 octets
+;   par sprite : données (16 bits), taille d'une frame (16 bits), frames,
+;   largeur en octets, hauteur, 0.
+;   Tampon de ligne : 256 octets sous le bloc (base-256).
+msxb_entry:
+        jp msxb_go
+msxb_par:
+        db 0,0,0,0,0            ; sprite, x (bas, haut), y, frame
+msxb_go:
+        push ix
+        call msxb_main
+        pop ix
+        ret
+msxb_main:
+        ld a,(msxb_par)         ; n° de sprite
+        ld hl,msxb_table
+        cp (hl)
+        ret nc
+        ld l,a
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,hl               ; 8 × n°
+        ld de,msxb_table+6
+        add hl,de               ; fiche du sprite
+        push hl
+        pop ix
+        ld a,(msxb_par+4)       ; n° de frame
+        cp (ix+4)
+        ret nc
+        ld l,(ix+0)
+        ld h,(ix+1)             ; données de la frame 0
+        or a
+        jr z,.adresse
+        ld e,(ix+2)
+        ld d,(ix+3)             ; taille d'une frame
+        ld b,a
+.mul:   add hl,de
+        djnz .mul
+.adresse:
+        push hl                 ; données de la frame
+        ld hl,(msxb_par+1)      ; x
+        ld a,(msxb_table+1)     ; décalage : pixels par octet
+        or a
+        jr z,.colonne
+        ld b,a
+.decale:
+        srl h
+        rr l
+        djnz .decale
+.colonne:
+        ld a,(msxb_table+2)     ; alignement (groupes de 4 octets en YJK)
+        and l
+        ld l,a
+        push hl                 ; colonne d'octet
+        ld e,(ix+5)
+        ld d,0
+        add hl,de               ; colonne + largeur
+        ld de,(msxb_table+4)    ; octets par ligne
+        or a
+        sbc hl,de
+        jr z,.x_ok
+        jr nc,.hors
+.x_ok:  ld a,(msxb_par+3)       ; y
+        ld c,a
+        add a,(ix+6)
+        jr c,.hors
+        cp 213                  ; y + hauteur <= 212
+        jr nc,.hors
+        ld hl,0                 ; adresse = y × octets par ligne + colonne
+        ld b,c
+        inc b
+        jr .y_test
+.y_ligne:
+        add hl,de
+.y_test:
+        djnz .y_ligne
+        pop de
+        add hl,de
+        ld b,(ix+6)             ; hauteur
+        ld c,(ix+5)             ; largeur en octets
+        ld de,(msxb_table+4)    ; octets par ligne
+        pop ix                  ; données de la frame
+        di
+        call msx2_bmp_draw
+        ei
+        ret
+.hors:  pop hl
+        pop hl
+        ret
+msx2_bmp_buffer EQU msxb_entry-256
+\end{lstlisting}
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/fig-msx-basic-stub.tex}}
+  \caption[Préambule \code{MSXB\_STUB} : flot de contrôle]{Flot de contrôle
+    du préambule \code{MSXB\_STUB} (listing~\ref{lst:msxb-stub}) jusqu'à
+    \code{msx2\_bmp\_draw}. Les sorties en rouge clair ne dessinent rien ;
+    toutes reviennent dans \code{msxb\_go}, qui restaure \code{IX}.}
+  \label{fig:msx-basic-stub}
+\end{figure}
+
+\paragraph{Mots à reloger.} \code{MSXB\_CODE} a été obtenu en assemblant
+\code{MSXB\_STUB} + \code{MSX2\_BMP\_DRAW} en \code{ORG 0} et en
+\code{ORG 4660} ; les 17~mots qui diffèrent forment \code{MSXB\_RELOC}
+(commentaire de la constante). Le tableau~\ref{tab:msxb-reloc} en donne la
+signification, relevée pour ce manuel en désassemblant \code{MSXB\_CODE}
+(aucun test ne la vérifie mot par mot : le test
+\code{code\_matches\_sjasmplus} garantit seulement que \emph{l'ensemble}
+des positions est correct). Le tampon y figure comme n'importe quel mot :
+\code{LD DE,msx2\_bmp\_buffer} vaut \hex{11 00 FF} en \code{ORG 0}
+($-256$ modulo 65\,536), et le relogement en fait $B - 256$.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Positions de \code{MSXB\_RELOC} (décimal) et instruction
+    concernée (désassemblage de \code{MSXB\_CODE} fait pour ce manuel).}
+  \label{tab:msxb-reloc}
+  \small
+  \begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    Positions & Instructions \\
+    \midrule
+    1, 11 & \code{JP msxb\_go} ; \code{CALL msxb\_main} \\
+    17, 38, 65, 104 & lectures des paramètres : \code{LD A,(msxb\_par)} (sprite), \code{LD A,(msxb\_par+4)} (frame), \code{LD HL,(msxb\_par+1)} ($x$), \code{LD A,(msxb\_par+3)} ($y$) \\
+    20, 31 & \code{LD HL,msxb\_table} ; \code{LD DE,msxb\_table+6} \\
+    68, 81, 94, 136 & \code{LD A,(msxb\_table+1)} (décalage), \code{LD A,(msxb\_table+2)} (alignement), \code{LD DE,(msxb\_table+4)} (octets par ligne, deux fois) \\
+    142 & \code{CALL msx2\_bmp\_draw} \\
+    153, 172 & \code{CALL msx2\_vram\_addr} (lecture, puis écriture) dans \code{msx2\_bmp\_draw} \\
+    157, 176 & \code{LD DE,msx2\_bmp\_buffer} (lecture, puis écriture) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Table et fiches.} \code{blob} écrit après \code{MSXB\_CODE}
+un en-tête de 6~octets --- nombre de sprites, \code{shift},
+\code{align}, 0, octets par ligne en petit-boutiste --- puis une fiche de
+8~octets par sprite : adresse de la frame~0 \emph{relative au début du
+bloc} (2), taille d'une frame (2), nombre de frames, largeur en octets,
+hauteur, 0. La position de chaque mot \enquote{frame~0} est ajoutée à la
+liste de relogement (\code{reloc.push(out.len())}), si bien que le BASIC
+reloge les adresses de données comme les opérandes du code ; la liste
+compte donc $17 + \mathit{nombre\ de\ sprites}$ positions
+(\code{Generated::relocations}). La taille d'une frame est celle de la
+première frame du sprite (\code{frames.first()}), toutes les frames d'un
+sprite ayant la même taille.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Vecteur du test \code{blob\_layout\_and\_relocations} : SCREEN~5,
+    un sprite de deux frames de 4~octets (\hex{F0 05 0F 50} et
+    \hex{00 11 FF 00} ; largeur 2~octets, hauteur~1). Colonne
+    \enquote{test} : \emph{a} = valeur comparée par une assertion,
+    \emph{c} = lue dans le code, non comparée par ce test.}
+  \label{tab:vec-msxb}
+  \begin{tabular}{@{}llll@{}}
+    \toprule
+    Position & Octets & Signification & Test \\
+    \midrule
+    0--225 & \code{MSXB\_CODE} & préambule et routines (\hex{C3 08 00} \dots\ \hex{C1 C9}) & \emph{c} \\
+    226 & \hex{01} & un sprite & \emph{a} \\
+    227 & \hex{01} & \code{shift} : 2~pixels par octet & \emph{a} \\
+    228 & \hex{FF} & \code{align} & \emph{a} \\
+    229 & \hex{00} & inutilisé & \emph{a} \\
+    230--231 & \hex{80 00} & 128~octets par ligne & \emph{a} \\
+    232--233 & \hex{F0 00} & frame~0 en $240 = 226 + 6 + 8$ (relatif) & \emph{a} \\
+    234--235 & \hex{04 00} & 4~octets par frame & \emph{a} \\
+    236--239 & \hex{02 02 01 00} & 2~frames, largeur~2, hauteur~1, 0 & \emph{a} \\
+    240--247 & \hex{F0 05 0F 50 00 11 FF 00} & frames~0 et~1 (masque, octet VRAM) & \emph{a} \\
+    \midrule
+    relogement & $17 + 1$ positions & la dernière vaut 232 (mot \enquote{frame~0}) & \emph{a} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Le test vérifie aussi la géométrie de deux modes
+(\code{(shift, align, bytes\_per\_line) = (1, 0xFF, 128)} en SCREEN~5,
+\code{(screen, shift, align) = (12, 0, 0xFC)} en \code{sw-yjk}) ; comme il
+compare \code{b[240..]} aux 8~octets des frames, il fixe aussi la longueur
+du bloc (248~octets).
+
+\paragraph{Contrôle par l'assembleur.} Le test
+\code{code\_matches\_sjasmplus} assemble \code{MSXB\_STUB} +
+\code{MSX2\_BMP\_DRAW} + l'étiquette \code{msxb\_table:} en
+\code{ORG 0xC123} (\code{OUTPUT "b.bin"}), ajoute \hex{0xC123} aux mots
+de \code{MSXB\_CODE} désignés par \code{MSXB\_RELOC}
+(\code{wrapping\_add}) et exige l'égalité, octet par octet, avec le
+binaire de sjasmplus : la constante, sa liste et le source ne peuvent pas
+diverger, et un mot oublié dans la liste ou ajouté à tort ferait échouer
+le test. Sans sjasmplus, il écrit \enquote{\texttt{sjasmplus absent :
+binaire non comparé}} et passe sans rien vérifier
+(section~\ref{sec:outils-externes}).
+
+% ---------------------------------------------------------------------------
+\subsection{Programme MSX-BASIC de la famille A : \texttt{HIMEM} et relogement à l'exécution}
+\label{sec:basic-msx-a-program}
+
+\paragraph{Pourquoi reloger à l'exécution.} Le CPC et le Spectrum ont une
+limite haute fixe pour la configuration visée (\code{HIMEM} =
+\hex{\&A67B} avec AMSDOS, UDG en 65\,368) : l'exporteur choisit l'adresse
+du bloc et le reloge lui-même (sections~\ref{sec:basic-cpc-blob}
+et~\ref{sec:basic-zx-blob}). Sur le MSX, la limite haute de la zone
+utilisateur est \hex{\&F380} sans lecteur, mais \enquote{dépend du nombre
+de lecteurs ou de la capacité des disques} avec le Disk BASIC ; elle se
+lit dans \code{HIMEM} (\hex{\&FC4A}) après le démarrage, et le
+\emph{MSX2 Technical Handbook} recommande de ne pas dépasser
+\hex{\&DE3F}, valeur du cas le moins favorable qu'il cite (deux lecteurs
+2DD), la zone de travail pouvant croître encore~\cite{msx2-th-basic}
+(chapitre~2, §~3.1). Une adresse fixe choisie à l'export serait donc
+soit fausse sur certaines machines, soit inutilement basse. ADR-050
+retient l'autre voie : le programme \textbf{lit \code{HIMEM} à
+l'exécution}, l'abaisse par \code{CLEAR}, place le bloc juste au-dessus
+et \textbf{reloge lui-même} le bloc à partir de la liste d'offsets écrite
+en \code{DATA} à la fin du programme.
+
+\paragraph{Lignes engendrées.} La fonction privée \code{text} produit, dans
+l'ordre (chaînes de format copiées du source, \code{\{…\}} désignant une
+valeur substituée) :
+
+\begin{enumerate}
+  \item trois commentaires, le dernier donnant la syntaxe d'appel :
+\begin{lstlisting}[language={},numbers=none,frame=none]
+' {titre} (famille A, DEFUSR et USR)
+' Bloc de {n} octets en B (calcule ligne suivante) ; afficher :
+' POKE B+3,sprite:POKE B+4,x MOD 256:POKE B+5,x\256:POKE B+6,y:POKE B+7,frame:U=USR(0)
+\end{lstlisting}
+  \item l'écran, puis, si le mode a une palette, ses entrées par groupes
+    de six par ligne :
+\begin{lstlisting}[language={},numbers=none,frame=none]
+SCREEN {screen}:COLOR 15,0,0:CLS
+COLOR=({i},{r},{g},{b}):COLOR=(...)...
+\end{lstlisting}
+  \item la réservation et l'adresse du bloc :
+\begin{lstlisting}[language={},numbers=none,frame=none]
+CLEAR 200,PEEK(&HFC4A)+256*PEEK(&HFC4B)-{reserve}
+DEFINT C,I,L,S,V:B=PEEK(&HFC4A)+256*PEEK(&HFC4B)+258:DEFUSR=B:A=B
+\end{lstlisting}
+    avec \code{reserve} $= n + \code{BUFFER} + 16 = n + 272$ et
+    $258 = \code{BUFFER} + 2$ ;
+  \item le chargeur, identique à celui de la famille~D :
+    \code{RESTORE \{première DATA\}:READ N}, la boucle
+    \code{FOR L=1 TO N:READ D\$,C:\dots:POKE A,V:A=A+1:S=S+V:NEXT I}
+    (hexadécimal, \code{V=VAL("\&H"+MID\$(D\$,I,2))}) ou
+    \code{FOR L=1 TO N:READ K:S=0:FOR I=1 TO K:READ V:POKE A,V:A=A+1:S=S+V:NEXT I:READ C}
+    (décimal), le contrôle
+    \code{IF S<>C THEN PRINT "Erreur dans la ligne DATA";\{première\}+L*\{pas\}:END}
+    et \code{NEXT L} ;
+  \item la boucle de relogement :
+\begin{lstlisting}[language={},numbers=none,frame=none]
+READ R:FOR I=1 TO R:READ O:W=PEEK(B+O)+256*PEEK(B+O+1)+B:IF W>65535! THEN W=W-65536!
+POKE B+O,W-256*INT(W/256):POKE B+O+1,INT(W/256):NEXT I
+\end{lstlisting}
+  \item l'exemple facultatif (trois lignes) ;
+  \item \code{DATA \{nombre de lignes\}}, les lignes de \code{DATA}
+    (\code{data\_payloads}, section~\ref{sec:basic-data}), puis la liste
+    de relogement : son nombre de positions suivi des positions, 16 par
+    ligne \code{DATA}.
+\end{enumerate}
+
+Les lignes du \code{RESTORE} et du contrôle sont réservées vides puis
+remplies par \code{replacen} quand le numéro de la première ligne
+\code{DATA} est connu, comme au CPC.
+
+\paragraph{Placement.} L'ordre des instructions compte. \code{CLEAR}
+efface toutes les variables : \code{B} n'est donc calculé qu'après, en
+relisant \code{HIMEM}, que \code{CLEAR 200,X} a fixé à~$X$ (le second
+paramètre de \code{CLEAR} règle \code{HIMEM}, le premier la zone des
+chaînes, 200~octets comme par défaut~\cite{msx2-th-basic}, figure~2.7).
+Avec $H$ la valeur initiale de \code{HIMEM} et $H' = H - (n + 272)$ la
+nouvelle, le tampon occupe $H' + 2$ à $H' + 257$ et le bloc $B = H' +
+258$ à $B + n - 1 = H - 15$ : il reste 14~octets libres sous $H$. Le
+tampon commence \emph{deux octets} au-dessus de $H'$ pour être correct
+quelle que soit la convention de \code{HIMEM} (dernier octet du BASIC ou
+premier octet libre, commentaire du code) ; le \emph{Technical Handbook}
+place la zone de l'assembleur à partir de \code{[HIMEM]} (tableau~2.18),
+ce que la marge couvre aussi. Le Disk BASIC~1.0 (msxec, MSX2 et MSX2+) et
+le turbo~R d'openMSX n'ont montré aucune corruption (\code{[msx-basic]}).
+
+\paragraph{Relogement par le BASIC.} \code{DEFINT C,I,L,S,V} rend entiers
+les compteurs et les octets (\code{V} : 0--255 ; \code{S}, \code{C} :
+sommes d'au plus $32 \times 255 = 8\,160$), mais \emph{pas} \code{A},
+\code{B}, \code{O}, \code{R} ni \code{W} : une adresse dépasse 32\,767,
+borne des entiers du MSX-BASIC ; ces variables sont en double précision,
+type par défaut du MSX-BASIC (14~chiffres), et les calculs d'adresse sont
+exacts ; seule la constante \code{65535!} est en simple précision par son
+suffixe, qui représente encore 65\,535 exactement (6~chiffres). Pour chaque position $O$, le mot $w$ lu en
+$B + O$ est remplacé par $(w + B) \bmod 65\,536$, réécrit octet bas
+d'abord ; la réduction modulo 65\,536 sert aux deux mots du tampon
+($\hex{\&FF00} + B$), seuls à dépasser 65\,535. \code{POKE} accepte une
+adresse jusqu'à 65\,535.
+
+\paragraph{Programme réel.} Le listing~\ref{lst:basic-msx-a-program} est
+la partie exportée du programme de vérification SCREEN~5 sur MSX2
+(\fichier{target/verify/msx-basic-bitmap/verif-screen5-msxec-m1.bas},
+écrit le 28~novembre 2026 à 10~h~40 par la cible
+\code{msx-basic-bitmap}, section~\ref{sec:basic-msx-a-verif}), avant
+les lignes de vérification. Ce fichier est postérieur à la dernière
+modification de \fichier{basic/msx\_bmp.rs} (10~h~31) mais antérieur à
+celle de \fichier{export.rs} (10~h~47) ; un script de rédaction a vérifié
+que ses 752~octets de \code{DATA} commencent par les 226~octets de
+\code{MSXB\_CODE}, que chaque somme de contrôle est juste et que ses
+lignes suivent les chaînes de format actuelles de \code{text} ; les
+valeurs de palette, qui dépendent de \fichier{export.rs} et du projet de
+test, n'ont pas été recalculées.
+
+\begin{lstlisting}[language={},caption={Programme \code{msx-basic} du sprite
+  de test SCREEN~5 de \crate{sprite-verify} (16×16, deux frames,
+  \code{exemple=non}) : sortie réelle du 28~novembre 2026, lignes 10 à 420
+  de \fichier{verif-screen5-msxec-m1.bas}, avant les lignes de
+  vérification ajoutées.},label={lst:basic-msx-a-program}]
+10 ' verif-msx2-sw - MSX2 (famille A, DEFUSR et USR)
+20 ' Bloc de 752 octets en B (calcule ligne suivante) ; afficher :
+30 ' POKE B+3,sprite:POKE B+4,x MOD 256:POKE B+5,x\256:POKE B+6,y:POKE B+7,frame:U=USR(0)
+40 SCREEN 5:COLOR 15,0,0:CLS
+50 COLOR=(0,0,0,0):COLOR=(1,7,0,0):COLOR=(2,0,7,0):COLOR=(3,0,0,7):COLOR=(4,7,7,0):COLOR=(5,0,7,7)
+60 COLOR=(6,7,0,7):COLOR=(7,7,7,7):COLOR=(8,3,3,3):COLOR=(9,7,3,0):COLOR=(10,0,3,7):COLOR=(11,3,7,0)
+70 COLOR=(12,7,0,3):COLOR=(13,3,0,7):COLOR=(14,0,7,3):COLOR=(15,5,5,1)
+80 CLEAR 200,PEEK(&HFC4A)+256*PEEK(&HFC4B)-1024
+90 DEFINT C,I,L,S,V:B=PEEK(&HFC4A)+256*PEEK(&HFC4B)+258:DEFUSR=B:A=B
+100 RESTORE 160:READ N
+110 FOR L=1 TO N:READ D$,C:S=0:FOR I=1 TO LEN(D$) STEP 2:V=VAL("&H"+MID$(D$,I,2)):POKE A,V:A=A+1:S=S+V:NEXT I
+120 IF S<>C THEN PRINT "Erreur dans la ligne DATA";160+L*10:END
+130 NEXT L
+140 READ R:FOR I=1 TO R:READ O:W=PEEK(B+O)+256*PEEK(B+O+1)+B:IF W>65535! THEN W=W-65536!
+150 POKE B+O,W-256*INT(W/256):POKE B+O+1,INT(W/256):NEXT I
+160 DATA 24
+170 DATA "C308000000000000DDE5CD1000DDE1C93A030021E200BED06F260029292911E8",2760
+180 DATA "0019E5DDE13A0700DDBE04D0DD6E00DD6601B7280ADD5E02DD5603471910FDE5",3497
+[...]
+230 DATA "2310F0D1E119C110CCC9C5477C0707E603D3993E8ED3997DD3997CE63FB0D399",4381
+240 DATA "C1C90101FF008000F000000102081000F00000110F2000330044F00500660F70",1943
+[...]
+400 DATA "FF00FF000FF00000FF00FF0000330F40",1405
+410 DATA 18,1,11,17,20,31,38,65,68,81,94,104,136,142,153,157
+420 DATA 172,176,232
+\end{lstlisting}
+
+On y lit : un sprite 16×16 de SCREEN~5 occupe 8~octets par ligne, soit
+$8 \times 16 \times 2 = 256$~octets par frame (masque et octet VRAM) ;
+le bloc compte $226 + 6 + 8 + 2 \times 256 = 752$~octets, d'où
+\code{CLEAR …-1024} ($752 + 272$) et \code{DATA 24} ($752 = 23 \times 32
++ 16$, d'où la ligne~400 de 16~octets). La ligne~170 commence par
+\hex{C3 08 00} (\code{JP msxb\_go} en \code{ORG 0}, non relogé dans les
+\code{DATA}). La ligne~240 commence par les deux derniers octets de
+\code{msx2\_vram\_addr} (\hex{C1 C9}, \code{POP BC} et \code{RET}), puis
+porte l'en-tête \hex{01 01 FF 00 80 00} et la fiche
+\hex{F0 00 00 01 02 08 10 00} : frame~0 en 240 (relatif), 256~octets par
+frame, 2~frames, 8~octets de large, 16~lignes. Les lignes 410 et~420
+donnent 18~positions : les 17 de \code{MSXB\_RELOC} et 232, le mot
+\enquote{frame~0} de la fiche. Les 16 entrées de la palette sont celles du
+projet de test de la cible \code{msx2-sw} (\code{msx2\_sw::test\_project}).
+
+\paragraph{Exemple.} Avec l'option \code{exemple} (défaut), trois lignes
+précèdent les \code{DATA} :
+
+\begin{lstlisting}[language={},numbers=none,frame=none]
+FOR F=0 TO {frames-1}:LINE ({x},{y})-({x+w-1},{y+h-1}),0,BF:POKE B+3,0:POKE B+4,{x MOD 256}:POKE B+5,{x\256}:POKE B+6,{y}:POKE B+7,F:U=USR(0):TIME=0
+IF TIME<{delay} THEN {numéro de cette ligne}
+NEXT F:GOTO {numéro de la première ligne}
+\end{lstlisting}
+
+$x$ centre le premier sprite sur la largeur logique (512~points en
+SCREEN~6 et~7, 256 sinon), arrondi à l'unité de position (pixels par
+octet, fois~4 en SCREEN~10 et~12) ; $y = (212 - h) / 2$ (division
+entière) ; $\mathit{delay} = \mathrm{round}(60 / \mathit{fps})$, au
+moins~1 (\code{fps} ramené à au moins~0,5). Pour un sprite 16×16 en
+SCREEN~5, $x = 120$ et $y = 98$ (calcul fait à la main d'après le code).
+L'effacement par \code{LINE \dots,0,BF} remplit le rectangle de la
+couleur~0, ce qui efface aussi le décor (pas de sauvegarde du fond,
+seconde tranche) ; \code{TIME} avance d'une unité par interruption du
+VDP, si bien que la cadence suppose 60~Hz, comme dans la famille~D. Les
+exemples SCREEN~5 et~12 ont été lancés dans msxec (MSX2+) : sprite centré
+(\code{[msx-basic]}) ; la cible ne les exécute pas.
+
+\paragraph{Limite de taille.} \code{program} refuse un ensemble dont le
+texte, le bloc et le tampon dépassent \code{MEMORY\_MAX} = 20\,000~octets
+(\enquote{\texttt{programme (… octets) et bloc (… octets) dépassent la
+mémoire du BASIC MSX (environ 20000 octets) : réduire le nombre de frames
+(-{}-opt frames=) ou de sprites}}) : le BASIC commence en \hex{\&8000} et
+\code{HIMEM} vaut environ \hex{\&DE00} avec un lecteur (moins avec deux
+lecteurs ou MSX-DOS~2), et il faut une marge pour les variables
+(commentaire de la constante). Ce n'est qu'une borne prudente :
+la place réelle n'est connue qu'à l'exécution (aucun test ne lance le
+programme sur une machine à \code{HIMEM} plus bas). Le texte compté est celui du
+\fichier{.bas} ; le Disk BASIC convertit le fichier ASCII en programme
+tokenisé au chargement, dont la taille en mémoire n'est pas mesurée.
+
+\paragraph{Forme des \code{DATA} et manifeste.} Comme pour la famille~D,
+\code{program} engendre le texte dans les deux formes et garde le plus
+court (l'hexadécimal à égalité), sauf option \code{data} ;
+\code{Generated::other\_len} donne la longueur de l'autre forme. La
+première ligne du manifeste donne le fichier, le \code{SCREEN}, la taille
+du bloc et le nombre de mots relogés au chargement, la syntaxe d'appel et
+la forme des \code{DATA} avec les deux longueurs ; suivent une ligne par
+sprite (dimensions, octets par ligne, frames, octets par frame
+\enquote{masque, octet VRAM}), la ligne de la disquette et, avec
+l'exemple, son premier numéro de ligne.
+
+% ---------------------------------------------------------------------------
+\subsection{Vérification de la famille A dans msxec et openMSX}
+\label{sec:basic-msx-a-verif}
+
+Le sous-module public \code{msx\_basic::bitmap} de
+\fichier{crates/sprite-verify/src/msx\_basic.rs} fournit la cible
+\code{msx-basic-bitmap} (fonction \code{run}, fonctions privées
+\code{project} et \code{run\_case}). Elle exécute le programme tel que
+l'utilisateur le reçoit, depuis une disquette, dans onze cas
+(tableau~\ref{tab:msx-basic-a-cases}) :
+
+\begin{enumerate}
+  \item projet de test du mode, repris des cibles des modes bitmap :
+    \code{msx2\_sw::test\_project(machine, mode)} (SCREEN~5 à~8 : 16×16,
+    ou 32×16 en SCREEN~6 et~7), \code{msx2plus\_yae::test\_project}
+    (SCREEN~10, fonction déjà publique) ou
+    \code{msx2plus::test\_project\_for} (SCREEN~12, 32×24),
+    les deux fonctions de \code{msx2\_sw} et la dernière devenant
+    \code{pub(crate)} ; la fonction \code{project} ajoute une frame~1 :
+    copie de la frame~0 dont les pixels tels que $y \bmod 3 = 0$ et
+    $\lfloor x/4 \rfloor$ pair sont effacés (groupes de 4~pixels entiers,
+    ce qui reste valide en YJK) ;
+  \item export par \code{run\_export\_with} avec \code{exemple=non} ; le
+    dernier numéro de ligne est relu sur le texte ;
+  \item lignes ajoutées de 10 en~10 : pour chacune des deux positions
+    (ligne, colonne d'octet) \code{POSITIONS = [(20, 8), (101, 36)]}, un
+    rectangle rempli de l'octet \code{FILL} = \hex{\&5A} par
+    \code{FOR Y=… TO …:Q=Y*\{bpl\}:FOR X=… TO …:VPOKE Q+X,90:NEXT X,Y}
+    (4~octets de plus de chaque côté, 2~lignes au-dessus et au-dessous) ;
+    la frame~0 à la première position et la frame~1 à la seconde, par
+    \code{POKE B+3,0:POKE B+4,…:POKE B+5,…:POKE B+6,y:POKE B+7,f:U=USR(0)}
+    avec $x$ = colonne × pixels par octet ; deux appels hors de l'écran,
+    qui ne doivent rien dessiner (colonne + largeur dépassant de~4 les
+    octets par ligne, en ligne~50 ; $y = 210$) ; une boucle d'attente ;
+  \item programme écrit dans le répertoire
+    \fichier{target/verify/msx-basic-bitmap/}, sous le nom
+    \fichier{verif-<mode>-<émulateur>.bas}, et placé sur une disquette (\code{msx\_dsk::build},
+    \code{AUTOEXEC.BAS} et \code{SPRITES.BAS}) ;
+  \item modèle de la VRAM \emph{logique} sans l'émulateur :
+    \code{Vec<Option<u8>>} de $212 \times \mathit{bpl}$ octets, \code{None}
+    hors des rectangles, \code{Some(FILL)} dedans ; chaque frame, encodée
+    par le même encodeur que l'export, y est appliquée par
+    \code{(fond AND masque) OR donnée} en $(y_0 + \mathit{ligne}) \times
+    \mathit{bpl} + c_0 + \mathit{colonne}$ ; un octet de sprite hors
+    rectangle est une erreur du modèle ;
+  \item exécution et comparaison, selon l'émulateur
+    (tableau~\ref{tab:msx-basic-a-cases}) ; seuls les rectangles sont
+    comparés.
+\end{enumerate}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Cas de la cible \code{msx-basic-bitmap}
+    (\code{msx\_basic::bitmap::run}) et résultat consigné le
+    28~novembre 2026 (\fichier{target/verify/msx-basic-bitmap/rapport.txt}).}
+  \label{tab:msx-basic-a-cases}
+  \begin{tabularx}{\linewidth}{@{}p{2.4cm}p{2.3cm}Xc@{}}
+    \toprule
+    Machine & Modes & Lancement et comparaison & Écart \\
+    \midrule
+    \code{msx2} & SCREEN~5, 6, 7, 8 & \code{msxec -m1 -R -O -S -+ <dsk>} depuis le répertoire de msxec (ROM MSX2 de 1985, Disk BASIC~1.0) ; capture de la fenêtre après 30~s ; pixel $(x, y)$ échantillonné en $(64 + s x + s/2,\ 28 + 2y + 1)$, $s = 512 / \mathit{largeur}$ ; couleur attendue (palette du sprite par \code{msx2\_sw::rgb333}, ou \code{screen8\_color} en SCREEN~8), classement vers la plus proche des couleurs attendues & 0 \\
+    \code{msx2plus} & SCREEN~5 & idem, \code{msxec -m2} (ROM MSX2+ de 1988) & 0 \\
+    \code{msx-turbo-r} & SCREEN~5, 6, 7, 8, 10, 12 & openMSX 19.1, FS-A1GT, ROM système de l'utilisateur (\code{msx2plus::turbo\_r\_machine}) : \code{msxemu::openmsx\_disk\_vram}, 180~secondes émulées ; VRAM relue comparée \emph{octet par octet} au modèle & 0 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Relecture de la VRAM dans openMSX.} SCREEN~10 et~12 se
+prêtent mal à une capture : des couleurs YJK voisines se confondent au
+classement. La cible relit donc la VRAM par le débogueur d'openMSX, pour
+tous les modes du turbo~R. La nouvelle fonction
+\code{msxemu::openmsx\_disk\_vram(dir, disk, machine, tag, secs,
+systemroms)} prépare un \code{HOME} jetable (lien
+\fichier{.openMSX/share/systemroms} vers les ROM système, comme
+\code{openmsx\_raw\_with}), écrit le script Tcl
+
+\begin{lstlisting}[language={},numbers=none,frame=none]
+set save_settings_on_exit off
+set throttle off
+after time {secs} { set f [open {<dir>/vram-<tag>.bin} w] ; fconfigure $f -translation binary ; puts -nonewline $f [debug read_block VRAM 0 0x20000] ; close $f ; exit }
+\end{lstlisting}
+
+\noindent et lance \code{timeout <secs+60> openmsx -machine <machine>
+-diska <dsk> -script <tag>.tcl} dans le serveur X de la vérification
+(\code{capture::on\_display}). \code{after time} compte en secondes
+\emph{émulées}~\cite{openmsx-commands} et \code{throttle off} fait tourner
+l'émulation sans attendre le temps réel : les 180~secondes émulées
+laissent au Disk BASIC le temps de charger et de reloger le bloc sans
+allonger d'autant la vérification. \code{debug read\_block VRAM 0
+0x20000} renvoie les 128~Kio du débogable \code{VRAM}. La comparaison
+indexe ce tableau par l'adresse logique $y \times \mathit{bpl} + x$ du
+modèle : elle repose sur un constat, non sur une documentation --- le
+débogable suit l'ordre des \textbf{adresses logiques} du VDP, y compris
+en Graphic~6 et~7 (SCREEN~7, 8, 10 et~12) où la mémoire physique
+entrelace deux bancs ; en SCREEN~8, l'octet écrit par \code{VPOKE 4612}
+se trouve à l'offset~4612 (\code{[msx-basic]}, commentaire de la
+fonction). Une erreur est rendue si openMSX se termine en erreur ou si le
+fichier de VRAM manque.
+
+\paragraph{Résultat.} Consigné le 28~novembre 2026 dans
+\fichier{verification.md} (msxec 20241224, openMSX 19.1) :
+\textbf{0~écart} dans les onze cas --- 16, 4, 16 et 15~couleurs
+classées en SCREEN~5, 6, 7 et~8 sur msxec, 0~octet différent sur le
+turbo~R. Le \fichier{rapport.txt} consulté pour ce manuel date de
+10~h~43, avant la dernière modification de \fichier{export.rs}
+(10~h~47) ; la cible n'a pas été relancée pour cette rédaction.
+Cela vérifie la disquette et son démarrage, le chargeur et ses
+sommes, \code{CLEAR} et le placement sous \code{HIMEM} avec le Disk
+BASIC~1.0, le relogement par le BASIC (17~mots du code et l'adresse de la
+fiche), la géométrie de chaque mode dans la table, l'adresse de la
+frame~1 et l'arrondi de la colonne. Les deux appels hors de l'écran
+(ligne~50 au-delà de la dernière colonne, ligne~210) sont contrôlés par
+trois \textbf{zones témoins} remplies du fond et comparées comme les
+rectangles : la fin des lignes~48 à $50 + h + 1$ (là où le premier
+dessinerait), le début de ces mêmes lignes (s'il débordait sur la ligne
+suivante) et les lignes~208 à~211 à gauche (le second) ; elles restent
+inchangées dans les onze cas. SCREEN~10 et~12 n'ont pas été exécutés sur
+la ROM MSX2+ de msxec (couleurs trop proches pour une capture) ; ils le
+sont sur le turbo~R ; cette cible ne relève pas le processeur actif
+(la cible \code{msx-basic} de la famille~D avait relevé \code{cpu z80}).
+Le verdict exige 0~écart dans chaque
+cas ; une erreur d'un cas est rapportée comme \enquote{\texttt{<machine>
+<mode> : erreur : …}} sans empêcher les suivants.
+
+% ---------------------------------------------------------------------------
+\subsection{Tests de la famille A du MSX}
+\label{sec:basic-msx-a-tests}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Tests ajoutés avec l'export \code{msx-basic} (quatre attributs
+    \code{\#[test]} de \crate{sprite-formats} ; noms complets
+    \code{basic::msx\_bmp::tests::…} pour les trois premiers,
+    \code{export::tests::msx\_basic\_bitmap\_export} pour le dernier).}
+  \label{tab:basic-msx-a-tests}
+  \begin{tabularx}{\linewidth}{@{}p{4.9cm}X@{}}
+    \toprule
+    Test (fichier) & Vérifie \\
+    \midrule
+    \code{blob\_layout\_and\_relocations} (\fichier{basic/msx\_bmp.rs}, module \code{tests}) & géométrie de \code{sw-screen5} et \code{sw-yjk} ; vecteur du tableau~\ref{tab:vec-msxb} : en-tête, fiche relative, $17 + 1$ positions dont la dernière est le mot \enquote{frame~0}, frames recopiées \\
+    \code{program\_loader\_relocation\_and\_example} (\fichier{basic/msx\_bmp.rs}) & SCREEN~5, palette de deux entrées, exemple à 10~images/s : \code{DATA} hexadécimales retenues ; le texte contient \code{SCREEN 5:COLOR 15,0,0:CLS}, \code{COLOR=(1,7,0,0)}, le début de la ligne \code{CLEAR}, \code{+258:DEFUSR=B}, la formule de relogement \code{W=PEEK(B+O)+256*PEEK(B+O+1)+B}, \code{U=USR(0)} et \code{DATA 18,1,11,17,} ; sans exemple et en décimal : ni \code{USR(0):TIME} ni \code{DATA "} ; largeur nulle refusée \\
+    \code{code\_matches\_sjasmplus} (\fichier{basic/msx\_bmp.rs}) & \code{MSXB\_STUB} + \code{MSX2\_BMP\_DRAW} + \code{msxb\_table:} assemblés par sjasmplus en \code{ORG 0xC123} = \code{MSXB\_CODE} relogé selon \code{MSXB\_RELOC} ; rien n'est vérifié si sjasmplus est absent \\
+    \code{msx\_basic\_bitmap\_export} (\fichier{export.rs}, module \code{tests}) & \code{msx2/sw-screen5}, \code{msx2/sw-screen8}, \code{msx2plus/sw-yjk} et \code{msx-turbo-r/sw-yae} : \code{SCREEN} attendu (5, 8, 12, 10), \code{DEFUSR=B} et \code{U=USR(0)}, \code{COLOR=(} présent sauf en SCREEN~8 et~12, fichier \code{.dsk} ; \code{sw-screen7} avec \code{ligne=500}, \code{pas=2}, \code{exemple=non}, \code{data=decimal} (programme commençant par \code{500 }, sans exemple ni \code{DATA "}) ; refus de \code{adresse=40000}, \code{frames=2-3} et \code{data=octal} ; SCREEN~8, sprite 128×64 à trois frames : refus mentionnant la \enquote{mémoire} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+S'y ajoute la couverture générique :
+\code{every\_editable\_mode\_has\_png\_and\_a\_native\_exporter} exécute
+deux fois \code{msx-basic} sur le projet de test de chaque mode accepté
+(\code{sw-screen5} à \code{sw-screen8} du MSX2, du MSX2+ et du turbo~R,
+\code{sw-yae} et \code{sw-yjk} des deux derniers) et exige un manifeste et
+des fichiers identiques (déterminisme) ; \code{base\_exporter\_skips\_basic\_programs}
+vérifie qu'aucun mode n'a un export BASIC pour source des exports de code.
+La cible \code{msx-basic-bitmap} de \crate{sprite-verify} n'a pas de test
+unitaire ; elle demande msxec et ses ROM (\fichier{msx2.rom},
+\fichier{msx2p.rom}, \fichier{msxdisk.rom}), openMSX et les ROM système
+d'un turbo~R, Xephyr, \code{xwininfo}, \code{import} et \code{timeout},
+mais pas sjasmplus. Ces tests ont été exécutés le 28~novembre 2026
+(\code{cargo test -{}-workspace} : 346~tests, 0~échec,
+tableau~\ref{tab:test-counts}), ainsi que la cible (0~écart dans les onze
+cas).
+
+\paragraph{Réutiliser la famille A du MSX.} Le schéma convient à toute
+machine dont la limite haute de la mémoire n'est connue qu'à
+l'exécution : bloc assemblé en \code{ORG 0}, liste d'offsets écrite en
+\code{DATA} après les données, adresse lue dans la variable système et
+réservée par l'instruction du dialecte, relogement en BASIC avec des
+variables réelles (au-delà de la borne des entiers), tampon de travail
+relogé comme un opérande, adresses des données ajoutées à la liste par
+\code{blob}. Le test \code{code\_matches\_sjasmplus} contrôle la liste
+du code ; les positions ajoutées par \code{blob} relèvent d'un test de
+disposition comme \code{blob\_layout\_and\_relocations}. Une seule routine
+peut couvrir plusieurs modes si les encodeurs partagent la disposition
+des données et que la géométrie du mode est lue dans le bloc. Pour
+vérifier sans capture, \code{msxemu::openmsx\_disk\_vram} sert à toute
+cible MSX qui démarre sur une disquette et dont l'effet est dans la VRAM
+(en adresses logiques, constat ci-dessus).
+
 % ---------------------------------------------------------------------------
 \subsection{Suite}
 \label{sec:basic-next}
@@ -2351,15 +3255,16 @@ Pour la famille~C sur d'autres machines, ugBASIC \cite{ugbasic}
 (compilateur BASIC multi-cibles) a été cloné avec ses sous-modules dans
 \fichier{\textasciitilde/Logiciels/ugbasic} et construit pour la cible
 \code{cpc} (\code{ugbc.cpc} et la chaîne z88dk) ; un exemple compilé tourne
-dans cpcec, mais aucun exporteur ugBASIC n'existe encore. Sur le MSX, la
-famille~A pour les modes bitmap et SCREEN~10 à~12 est la prochaine
-étape prévue par la proposition (§§~3 et~4 : \code{DEFUSR=\&H…},
-\code{A=USR(0)}, paramètres par \code{POKE}) ; la routine déjà vérifiée
-des modes bitmap est celle de \code{msx2-bitmap-asm}
-(section~\ref{sec:asm-msx2-sw}), et la disquette pourra être écrite par
-\code{native::msx\_dsk}. Les machines
+dans cpcec, mais aucun exporteur ugBASIC n'existe encore. Le MSX est
+terminé pour la première tranche : famille~D (\code{msx-basic-sprites})
+et famille~A (\code{msx-basic}, SCREEN~5 à~8, 10 et~12 ; le mode
+\code{sw-yae} de l'éditeur, commun à SCREEN~10 et~11, est exporté en
+\code{SCREEN 10}). La machine suivante de la proposition (§~4) est le
+Commodore~64 : famille~D (registres du VIC-II écrits par \code{POKE} en
+BASIC~V2) et famille~A, vérifiées dans VICE avec \code{petcat}. Les machines
 suivantes de la première tranche (proposition, §~4), la sauvegarde du fond
 et les autres limites sont recensées section~\ref{sec:limitations} et dans
 la feuille de route (section~\ref{sec:roadmap}) ; la procédure d'ajout d'un
 exporteur BASIC est section~\ref{sec:ajout-basic}, complétée par les
-sections~\ref{sec:basic-zx-reuse} et~\ref{sec:basic-msx-reuse}.
+sections~\ref{sec:basic-zx-reuse}, \ref{sec:basic-msx-reuse}
+et~\ref{sec:basic-msx-a-tests}.

@@ -294,7 +294,11 @@ palette de 512 couleurs.
     d'exemple \fichier{exemple.rom}), générateurs de code
     (section~\ref{sec:sauv-msx2-sw}). Les deux exporteurs sont
     \textbf{validés par émulateur} : openMSX 19.1, machine C-BIOS MSX2,
-    0 pixel différent dans les quatre modes (23 novembre 2026).
+    0 pixel différent dans les quatre modes (23 novembre 2026). Programme
+    BASIC \id{msx-basic} (routine en \texttt{DATA}, \texttt{DEFUSR} et
+    \texttt{USR}, disquette \fichier{.dsk}), validé par émulateur (msxec
+    avec la ROM MSX BASIC de 1985 de Microsoft, SCREEN~5 à~8, 28 novembre
+    2026 ; section~\ref{sec:basic-msx-bmp}).
   \item \textbf{Différences avec SCREEN~12 du MSX2+} (\id{msx2plus/sw-yjk},
     section~\ref{sec:msx2plus}) : SCREEN~8 et SCREEN~12 ont tous deux un
     octet par pixel sur 256×212, sans palette, mais SCREEN~8 code une
@@ -359,8 +363,12 @@ section~\ref{sec:msx2plus-yae}), \id{hw-sprite-m2}, les sprites
     (\id{scene.unaligned}).
   \item Exports : \id{png-atlas}, \id{msx2plus-yjk} (masque et octets VRAM par
     groupe) et \id{msx2plus-rom} (routine Z80 \id{yjk\_draw} et cartouche
-    d'exemple SCREEN~12), générateurs de code (section~\ref{sec:sauv-msx2plus}).
-    Ils sont \textbf{validés par émulateur} sur les deux machines (openMSX
+    d'exemple SCREEN~12), générateurs de code (section~\ref{sec:sauv-msx2plus}) ;
+    programme BASIC \id{msx-basic} en SCREEN~12
+    (section~\ref{sec:basic-msx-bmp}), validé par émulateur sur turbo~R
+    (openMSX 19.1, VRAM relue et comparée, 28 novembre 2026).
+    Les exporteurs de données et la cartouche sont \textbf{validés par
+    émulateur} sur les deux machines (openMSX
     19.1) : sur MSX2+ avec la machine C-BIOS MSX2+, sur turbo~R avec un
     Panasonic FS-A1GT dont l'utilisateur a fourni les ROM système (26
     novembre 2026). Le BIOS du turbo~R lance une cartouche en mode
@@ -426,6 +434,11 @@ en choisissant la machine \ui{MSX2+} ou \ui{MSX turbo R}.
     cible \texttt{msx2-sw} dans les quatre modes, dans openMSX 19.1, sur la
     machine C-BIOS MSX2+ et sur un Panasonic FS-A1GT : 0 pixel différent
     dans les huit cas (28 novembre 2026). Non vérifié sur matériel réel.
+  \item Programme BASIC \id{msx-basic} (routine en \texttt{DATA},
+    \texttt{DEFUSR} et \texttt{USR}, disquette \fichier{.dsk}), validé par
+    émulateur sur MSX2+ (msxec, ROM MSX BASIC de 1988, SCREEN~5) et sur
+    turbo~R (openMSX 19.1, Panasonic FS-A1GT, SCREEN~5 à~8), 28 novembre
+    2026 (section~\ref{sec:basic-msx-bmp}).
   \item La cartouche d'exemple n'écrit pas R\#25 : le YJK est coupé au
     lancement d'une cartouche (vérifié sur C-BIOS MSX2+ et sur le BIOS réel
     du FS-A1GT, SCREEN~8 affiché en \texttt{GGGRRRBB}). Un programme qui
@@ -582,7 +595,10 @@ vers \id{sw-yae} procède de même (section~\ref{sec:conv-yae}).
 \paragraph{Exports.} \id{png-atlas}, \id{msx2plus-yae} (masque et octet de
 VRAM par pixel, palette \fichier{.pal}) et \id{msx2plus-yae-asm} (routine
 Z80 \id{msx2\_bmp\_draw} du MSX2 et cartouche d'exemple), générateurs de
-code (section~\ref{sec:sauv-yae}). Les deux exporteurs sont
+code (section~\ref{sec:sauv-yae}) ; programme BASIC \id{msx-basic} en
+SCREEN~10 (section~\ref{sec:basic-msx-bmp}), validé par émulateur sur
+turbo~R (openMSX 19.1, VRAM relue et comparée, 28 novembre 2026). Les deux
+premiers exporteurs sont
 \textbf{validés par émulateur} : \lstinline{sprite-verify msx2plus} et
 \lstinline{sprite-verify turbor} affichent, dans openMSX 19.1, sur la
 machine C-BIOS MSX2+ et sur un Panasonic FS-A1GT (en Z80), un sprite de

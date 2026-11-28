@@ -144,8 +144,10 @@ Trois niveaux strictement séparés (\fichier{crates/sprite-formats/src/lib.rs})
     numérotation, lignes \code{DATA} à somme de contrôle, choix
     hexadécimal/décimal ; sous-modules \code{basic::cpc} pour le Locomotive
     BASIC, binaire Z80 relogeable, \code{basic::zx} pour le Sinclair BASIC,
-    \code{basic::zx\_boriel} pour Boriel ZX Basic et \code{basic::msx}
-    pour le MSX-BASIC à sprites matériels), \code{native::cpc\_dsk}
+    \code{basic::zx\_boriel} pour Boriel ZX Basic, \code{basic::msx}
+    pour le MSX-BASIC à sprites matériels et \code{basic::msx\_bmp} pour
+    le MSX-BASIC des modes bitmap, bloc relogé par le BASIC à
+    l'exécution), \code{native::cpc\_dsk}
     (disquette \code{.dsk} du CPC au format DATA), \code{native::zx\_tap}
     (tokenisation Sinclair BASIC et cassette \code{.tap}) et
     \code{native::msx\_dsk} (disquette MSX 720~Ko FAT12),
@@ -223,7 +225,10 @@ section~\ref{sec:basic-zx-verif}), et \fichier{msx\_basic} (cible
 \code{msx-basic}, même jour : programmes MSX-BASIC exportés, chargés
 depuis une disquette par le Disk BASIC dans msxec et dans openMSX, ce
 dernier par la nouvelle fonction \code{msxemu::openmsx\_raw\_disk},
-section~\ref{sec:basic-msx-verif}) ;
+section~\ref{sec:basic-msx-verif} ; sous-module \code{msx\_basic::bitmap},
+cible \code{msx-basic-bitmap}, même jour : programmes MSX-BASIC des modes
+bitmap, VRAM relue dans openMSX par \code{msxemu::openmsx\_disk\_vram},
+section~\ref{sec:basic-msx-a-verif}) ;
 le Falcon est une cible de \fichier{atari}) qui exécute
 des exports natifs dans quinze émulateurs : Fuse,
 VICE, cpcec, ZXSEC (depuis le 28~novembre 2026), msxec, openMSX, SimCoupe, FS-UAE (A500 et A1200), Hatari,
@@ -416,6 +421,10 @@ par \code{to\_zxbasm} ; vérification dans ZXSEC ; enfin le MSX :
 \code{msx-basic-sprites}, famille~D sans routine machine
 (\code{SPRITE\$}, \code{PUT SPRITE}, \code{COLOR SPRITE\$}), disquette
 FAT12 720~Ko avec \code{AUTOEXEC.BAS} écrite par \code{native::msx\_dsk},
-vérification dans msxec et openMSX). Aucun crate ni
+vérification dans msxec et openMSX ; puis \code{msx-basic}, famille~A
+des modes bitmap, bloc assemblé en \code{ORG 0} placé sous \code{HIMEM}
+et relogé par le BASIC à l'exécution, faute d'adresse fixe, une seule
+routine pour SCREEN~5 à~12 et vérification exacte par relecture de la VRAM
+dans openMSX). Aucun crate ni
 dépendance n'a été ajouté au jalon~5 ni pour l'export BASIC : les
 \fichier{Cargo.toml} sont inchangés, seuls des modules l'ont été.

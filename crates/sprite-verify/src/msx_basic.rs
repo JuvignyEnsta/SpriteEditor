@@ -289,3 +289,327 @@ pub fn run() -> Result<Outcome, String> {
         details,
     })
 }
+
+/// Vérification de l'export `msx-basic` (famille A, modes bitmap).
+///
+/// Le programme exporté (sans exemple) est complété de lignes qui
+/// remplissent d'un octet de fond (`VPOKE`) un rectangle autour de chacune
+/// des deux positions, affichent la frame 0 puis la frame 1 (`POKE` des
+/// paramètres et `U=USR(0)`) et appellent la routine hors de l'écran (rien
+/// ne doit être dessiné). Le modèle applique `(fond AND masque) OR donnée`
+/// dans ces rectangles :
+///
+/// - msxec (ROM MSX BASIC 1985 et 1988, Disk BASIC 1.0), SCREEN 5 à 8 :
+///   capture comparée pixel par pixel dans les rectangles ;
+/// - openMSX, turbo R : **VRAM** relue par le débogueur et comparée octet
+///   par octet dans les rectangles, pour tous les modes (SCREEN 10 et 12
+///   compris, dont les couleurs YJK proches se prêtent mal à une capture).
+pub mod bitmap {
+    use super::Run;
+    use crate::capture::run_and_capture;
+    use crate::cpc::find_cpcec;
+    use crate::msx2_sw::rgb333;
+    use crate::msxemu::openmsx_disk_vram;
+    use crate::{Outcome, work_dir};
+    use sprite_core::{Ink, Project, Rgba8, SpriteRef, Transparency};
+    use sprite_formats::basic::msx_bmp::BmpMode;
+    use sprite_formats::export::{ExportOptions, ExportScope, run_export_with};
+    use sprite_formats::native::msx_dsk::{DskFile, basic_ascii, build};
+    use sprite_formats::native::msx2_bitmap::screen8_color;
+    use sprite_formats::native::{msx2_bitmap, msx2plus};
+    use sprite_hardware::{ColorContext, find_mode};
+    use std::path::Path;
+    use std::process::Command;
+
+    /// Octet de fond.
+    const FILL: u8 = 0x5A;
+    /// Positions (ligne, colonne d'octet multiple de 4) des frames 0 et 1.
+    const POSITIONS: [(u32, u32); 2] = [(20, 8), (101, 36)];
+
+    /// Projet de test du mode, avec une frame 1 (groupes de 4 pixels
+    /// effacés en plus).
+    fn project(machine: &str, mode_id: &str) -> Result<Project, String> {
+        let mut p = match mode_id {
+            "sw-yjk" => crate::msx2plus::test_project_for(machine)?,
+            "sw-yae" => crate::msx2plus_yae::test_project(machine)?,
+            _ => crate::msx2_sw::test_project(machine, mode_id)?,
+        };
+        let size = p.sheets[0].sprites[0].size;
+        let mut f = p
+            .frame(SpriteRef::new(0, 0).anim(0).frame(0))
+            .map_err(|e| e.to_string())?
+            .clone();
+        for pt in size.rect().points() {
+            if pt.y % 3 == 0 && (pt.x / 4) % 2 == 0 {
+                f.paint(pt, Ink::Erase, Transparency::Mask);
+            }
+        }
+        p.sheets[0].sprites[0].animations[0].frames.push(f);
+        Ok(p)
+    }
+
+    /// Un cas : machine, mode, émulateur.
+    fn run_case(
+        dir: &Path,
+        machine: &str,
+        mode_id: &str,
+        run: Run,
+    ) -> Result<(bool, Vec<String>), String> {
+        let tag = format!(
+            "{}-{}",
+            mode_id.trim_start_matches("sw-"),
+            match run {
+                Run::Msxec(m) => format!("msxec{m}"),
+                Run::TurboR => "turbor".into(),
+            }
+        );
+        let bm = BmpMode::from_mode(mode_id).ok_or("mode non bitmap")?;
+        let (_, mode) = find_mode(machine, mode_id).ok_or("profil absent")?;
+        let project = project(machine, mode_id)?;
+        let sprite = &project.sheets[0].sprites[0];
+        let size = sprite.size;
+        let ppb = bm.pixels_per_byte;
+        let bpl = u32::from(bm.bytes_per_line);
+        let wb = size.width / ppb;
+        let options = ExportOptions::parse(["exemple=non"]).map_err(|e| e.to_string())?;
+        let files = run_export_with(&project, "msx-basic", &ExportScope::Project, &options)
+            .map_err(|e| e.to_string())?;
+        let text = String::from_utf8_lossy(
+            &files
+                .iter()
+                .find(|f| f.name.ends_with(".bas"))
+                .ok_or("pas de .bas")?
+                .bytes,
+        )
+        .into_owned();
+        let last: u32 = text
+            .lines()
+            .last()
+            .and_then(|l| l.split_whitespace().next())
+            .and_then(|n| n.parse().ok())
+            .ok_or("dernier numéro de ligne")?;
+        // Rectangles remplis : 4 octets de plus de chaque côté, 2 lignes
+        // au-dessus et au-dessous.
+        let mut rects: Vec<(u32, u32, u32, u32)> = POSITIONS
+            .iter()
+            .map(|&(y, c)| (y - 2, y + size.height + 1, c - 4, c + wb + 3))
+            .collect();
+        // Témoins des appels hors écran (rien ne doit y changer) : là où le
+        // premier dessinerait (fin des lignes 50 et suivantes, et début des
+        // lignes suivantes s'il débordait) et là où le second dessinerait
+        // (lignes 208 à 211, à gauche).
+        rects.push((48, 50 + size.height + 1, bpl - wb - 4, bpl - 1));
+        rects.push((48, 50 + size.height + 1, 0, 7));
+        rects.push((208, 211, 0, wb + 3));
+        let mut line = last + 10;
+        let mut extra = Vec::new();
+        for &(r0, r1, k0, k1) in &rects {
+            extra.push(format!(
+                "{line} FOR Y={r0} TO {r1}:Q=Y*{bpl}:FOR X={k0} TO {k1}:VPOKE Q+X,{FILL}:NEXT X,Y"
+            ));
+            line += 10;
+        }
+        let show = |x: u32, y: u32, f: u32| {
+            format!(
+                "POKE B+3,0:POKE B+4,{}:POKE B+5,{}:POKE B+6,{y}:POKE B+7,{f}:U=USR(0)",
+                x % 256,
+                x / 256
+            )
+        };
+        for (f, &(y, c)) in POSITIONS.iter().enumerate() {
+            extra.push(format!("{line} {}", show(c * ppb, y, f as u32)));
+            line += 10;
+        }
+        // Hors de l'écran : colonne + largeur > octets par ligne, puis
+        // y + hauteur > 212.
+        extra.push(format!(
+            "{line} {}:{}",
+            show((bpl - wb + 4) * ppb, 50, 0),
+            show(0, 210, 0)
+        ));
+        line += 10;
+        extra.push(format!("{line} GOTO {line}"));
+        let program = format!("{text}{}\n", extra.join("\n"));
+        std::fs::write(dir.join(format!("verif-{tag}.bas")), &program)
+            .map_err(|e| e.to_string())?;
+        let dsk = dir.join(format!("verif-{tag}.dsk"));
+        std::fs::write(
+            &dsk,
+            build(&[
+                DskFile {
+                    name: "AUTOEXEC.BAS".into(),
+                    bytes: basic_ascii("10 RUN\"SPRITES.BAS\""),
+                },
+                DskFile {
+                    name: "SPRITES.BAS".into(),
+                    bytes: basic_ascii(&program),
+                },
+            ])
+            .map_err(|e| e.to_string())?,
+        )
+        .map_err(|e| e.to_string())?;
+
+        // Modèle de la VRAM logique dans les rectangles.
+        let cc = ColorContext::for_sprite(mode, &project, sprite);
+        let frames: Vec<Vec<u8>> = sprite.animations[0]
+            .frames
+            .iter()
+            .map(|f| match mode_id {
+                "sw-yae" => msx2plus::encode_frame_yae(f, mode.transparency, &cc.direct_palette()),
+                "sw-yjk" => msx2plus::encode_frame(f, mode.transparency),
+                _ => msx2_bitmap::encode_frame(f, ppb, mode.transparency),
+            })
+            .collect::<Result<_, _>>()
+            .map_err(|e| e.to_string())?;
+        let mut mem = vec![None::<u8>; (212 * bpl) as usize];
+        for &(r0, r1, k0, k1) in &rects {
+            for y in r0..=r1 {
+                for x in k0..=k1 {
+                    mem[(y * bpl + x) as usize] = Some(FILL);
+                }
+            }
+        }
+        for (f, &(y0, c0)) in POSITIONS.iter().enumerate() {
+            let data = &frames[f];
+            let mut i = 0;
+            for row in 0..size.height {
+                for c in 0..wb {
+                    let a = ((y0 + row) * bpl + c0 + c) as usize;
+                    let v = mem[a].ok_or("modèle : octet hors rectangle")?;
+                    mem[a] = Some((v & data[i]) | data[i + 1]);
+                    i += 2;
+                }
+            }
+        }
+
+        let mut details = Vec::new();
+        let mut mismatches = 0;
+        let mut first = None;
+        let label;
+        match run {
+            Run::TurboR => {
+                let (m, roms) = crate::msx2plus::turbo_r_machine()?;
+                let vram = openmsx_disk_vram(dir, &dsk, &m, &tag, 180, Some(&roms))?;
+                label = format!(
+                    "{}, machine {m}, VRAM relue",
+                    crate::msxemu::openmsx_version()
+                );
+                for (l, want) in mem.iter().enumerate() {
+                    let Some(want) = want else { continue };
+                    let got = vram.get(l).copied();
+                    if got != Some(*want) {
+                        mismatches += 1;
+                        first.get_or_insert(format!(
+                            "octet {} de la ligne {} : attendu {want:#04X}, lu {got:02X?}",
+                            l % bpl as usize,
+                            l / bpl as usize
+                        ));
+                    }
+                }
+                details.push(format!(
+                    "{machine} {mode_id} — émulateur : {label} ; VRAM ↔ modèle (rectangles) : {mismatches} octet(s) différent(s)"
+                ));
+            }
+            Run::Msxec(model) => {
+                let msxec = find_cpcec("msxec").ok_or("msxec introuvable (~/Logiciels/cpcec)")?;
+                let cap = dir.join(format!("capture-{tag}.png"));
+                let mut cmd = Command::new(&msxec);
+                cmd.args([model, "-R", "-O", "-S", "-+"]).arg(&dsk);
+                if let Some(parent) = msxec.parent() {
+                    cmd.current_dir(parent);
+                }
+                run_and_capture(&mut cmd, "msxec", 30, &cap)?;
+                let img = sprite_formats::png_io::decode_png(
+                    &std::fs::read(&cap).map_err(|e| e.to_string())?,
+                )
+                .map_err(|e| e.to_string())?;
+                label = format!("msxec {model} ({}), Disk BASIC 1.0", msxec.display());
+                let bits = 8 / ppb;
+                let field = ((1u32 << bits) - 1) as u8;
+                let colour_of = |byte: u8, x: u32| -> Rgba8 {
+                    if ppb == 1 {
+                        screen8_color(byte)
+                    } else {
+                        let v = (byte >> (8 - bits * (x % ppb + 1))) & field;
+                        rgb333(cc.codes.get(v as usize).map_or(0, |c| c.0))
+                    }
+                };
+                let screen_w = bpl * ppb;
+                let step = 512 / screen_w;
+                let mut want_px = Vec::new();
+                for &(r0, r1, k0, k1) in &rects {
+                    for y in r0..=r1 {
+                        for x in k0 * ppb..(k1 + 1) * ppb {
+                            let byte = mem[(y * bpl + x / ppb) as usize].unwrap_or(0);
+                            want_px.push((x, y, colour_of(byte, x)));
+                        }
+                    }
+                }
+                let mut palette: Vec<Rgba8> = want_px.iter().map(|w| w.2).collect();
+                palette.sort_by_key(|c| c.to_u32());
+                palette.dedup();
+                for &(x, y, want) in &want_px {
+                    let got = img
+                        .get(64 + x * step + step / 2, 28 + y * 2 + 1)
+                        .and_then(|c| palette.iter().copied().min_by_key(|k| k.distance2(c)));
+                    if got != Some(want) {
+                        mismatches += 1;
+                        first.get_or_insert(format!(
+                            "pixel ({x}, {y}) : attendu {want:?}, lu {got:?}"
+                        ));
+                    }
+                }
+                details.push(format!(
+                    "{machine} {mode_id} — émulateur : {label} ; écran ↔ modèle (rectangles, {} couleurs) : {mismatches} pixel(s) différent(s)",
+                    palette.len()
+                ));
+            }
+        }
+        if let Some(f) = first {
+            details.push(format!("  premier écart : {f}"));
+        }
+        Ok((mismatches == 0, details))
+    }
+
+    /// Exécute la vérification de `msx-basic`.
+    pub fn run() -> Result<Outcome, String> {
+        let dir = work_dir("msx-basic-bitmap")?;
+        let mut ok = true;
+        let mut details = vec![format!(
+            "frames 0 et 1 aux positions (ligne, colonne d'octet) {POSITIONS:?}, fond &{FILL:02X} ; deux appels hors écran, zones témoins inchangées"
+        )];
+        let mut cases: Vec<(&str, &str, Run)> = Vec::new();
+        for m in ["sw-screen5", "sw-screen6", "sw-screen7", "sw-screen8"] {
+            cases.push(("msx2", m, Run::Msxec("-m1")));
+        }
+        cases.push(("msx2plus", "sw-screen5", Run::Msxec("-m2")));
+        for m in [
+            "sw-screen5",
+            "sw-screen6",
+            "sw-screen7",
+            "sw-screen8",
+            "sw-yae",
+            "sw-yjk",
+        ] {
+            cases.push(("msx-turbo-r", m, Run::TurboR));
+        }
+        for (machine, mode_id, run) in cases {
+            match run_case(&dir, machine, mode_id, run) {
+                Ok((good, d)) => {
+                    ok &= good;
+                    details.extend(d);
+                }
+                Err(e) => {
+                    ok = false;
+                    details.push(format!("{machine} {mode_id} : erreur : {e}"));
+                }
+            }
+        }
+        details.push(format!("fichiers : {}", dir.display()));
+        Ok(Outcome {
+            name: "msx-basic-bitmap",
+            ok,
+            details,
+        })
+    }
+}

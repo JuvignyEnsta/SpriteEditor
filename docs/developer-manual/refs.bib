@@ -668,7 +668,7 @@
   organization = {ASCII Corporation ; transcription Markdown de Konamiman},
   url     = {https://raw.githubusercontent.com/Konamiman/MSX2-Technical-Handbook/master/md/Chapter2.md},
   urldate = {2026-11-28},
-  note    = {\texttt{SPRITE\$}, \texttt{PUT SPRITE}, \texttt{COLOR SPRITE\$} (une couleur par ligne, \texttt{SCREEN}~4 à~8) ; export \texttt{msx-basic-sprites}, \texttt{[msx-basic]} de \texttt{verification.md}}
+  note    = {\texttt{SPRITE\$}, \texttt{PUT SPRITE}, \texttt{COLOR SPRITE\$} (une couleur par ligne, \texttt{SCREEN}~4 à~8) ; export \texttt{msx-basic-sprites}, \texttt{[msx-basic]} de \texttt{verification.md} ; §§~3.1--3.2 (\texttt{HIMEM} en \texttt{FC4AH}, \texttt{CLEAR}, figures~2.6 et~2.7, tableau~2.18) et §~4.1 (\texttt{DEF USR}, \texttt{USR}) : export \texttt{msx-basic}}
 }
 @online{msx2-th-dos,
   title   = {{MSX2} Technical Handbook, chapitre 3 : {MSX-DOS}},
@@ -676,4 +676,12 @@
   url     = {https://raw.githubusercontent.com/Konamiman/MSX2-Technical-Handbook/master/md/Chapter3.md},
   urldate = {2026-11-28},
   note    = {Tableau~3.1 (média \texttt{F9}, 2DD 9~secteurs), procédure d'amorçage (secteur~0 en \texttt{C000H}, appel de \texttt{C01EH}, \texttt{AUTOEXEC.BAS}), figure~3.10 (BPB) ; module \texttt{native::msx\_dsk}}
+}
+
+@online{openmsx-commands,
+  author  = {{Projet openMSX}},
+  title   = {openMSX Console Command Reference},
+  url     = {https://openmsx.org/manual/commands.html},
+  urldate = {2026-11-28},
+  note    = {\texttt{after time} (secondes émulées), \texttt{debug read\_block}, \texttt{throttle} ; fonction \texttt{msxemu::openmsx\_disk\_vram}, cible \texttt{msx-basic-bitmap}}
 }

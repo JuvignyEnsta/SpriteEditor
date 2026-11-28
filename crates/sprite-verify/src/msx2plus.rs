@@ -131,7 +131,7 @@ pub fn turbo_r_machine() -> Result<(String, PathBuf), String> {
 
 /// Projet de test pour `machine` (`msx2plus` ou `msx-turbo-r`, même
 /// mode) : 32×24, chrominance différente par groupe, groupes transparents.
-fn test_project_for(machine: &str) -> Result<Project, String> {
+pub(crate) fn test_project_for(machine: &str) -> Result<Project, String> {
     let (_, mode) = find_mode(machine, "sw-yjk").ok_or("profil absent")?;
     let mut p = Project::new(
         format!("verif-{machine}"),

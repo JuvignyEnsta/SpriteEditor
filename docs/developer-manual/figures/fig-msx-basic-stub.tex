@@ -1,0 +1,42 @@
+% Préambule MSXB_STUB de l'export msx-basic (famille A du MSX) : flot de
+% contrôle de msxb_entry, msxb_go et msxb_main jusqu'à msx2_bmp_draw.
+% Source : crates/sprite-formats/src/basic/msx_bmp.rs (MSXB_STUB, copie
+% exacte au listing lst:msxb-stub) et asm.rs (MSX2_BMP_DRAW : entrée
+% IX = données, B = hauteur, C = largeur, DE = octets par ligne, HL =
+% adresse VRAM ; détruit AF, BC, HL, IX).
+\begin{tikzpicture}[node distance=0.42cm]
+  % ------------------------------------------------ colonne 1
+  \node[flowstep=4.6cm] (s0) at (0,0) {BASIC : \texttt{U=USR(0)}\\$\to$ $B$ : \texttt{JP msxb\_go}};
+  \node[flowstep=4.6cm, below=of s0] (s1) {\texttt{PUSH IX} ; \texttt{CALL msxb\_main}};
+  \node[flowdec, below=of s1] (d1) {sprite $<$ nombre\\de sprites ?};
+  \node[flowstep=4.6cm, below=of d1] (s2) {\texttt{IX} $\leftarrow$ fiche\\(table $+ 6 + 8 \times$ sprite)};
+  \node[flowdec, below=of s2] (d2) {frame $<$ frames\\du sprite ?};
+  \node[flowstep=4.6cm, below=of d2] (s3) {données $\leftarrow$ frame~0 $+$ frame $\times$ taille\\(boucle \texttt{.mul}) ; \texttt{PUSH}};
+  \node[flowerr, right=0.9cm of d1, text width=2.6cm] (e1) {\texttt{RET} vers\\\texttt{msxb\_go}\\(rien dessiné)};
+  \draw[flowarrow] (s0) -- (s1);
+  \draw[flowarrow] (s1) -- (d1);
+  \draw[flowarrow] (d1) -- node[right, font=\scriptsize]{oui} (s2);
+  \draw[flowarrow] (s2) -- (d2);
+  \draw[flowarrow] (d2) -- node[right, font=\scriptsize]{oui} (s3);
+  \draw[flowarrow] (d1) -- node[above, font=\scriptsize]{non} (e1);
+  \draw[flowarrow] (d2.east) -| node[pos=0.25, above, font=\scriptsize]{non} (e1.south);
+
+  % ------------------------------------------------ colonne 2
+  \node[flowstep=6.2cm] (s4) at (9.9,0) {colonne $\leftarrow$ ($x \gg$ décalage) \texttt{AND} alignement\\(16~bits ; \texttt{\&FC} en SCREEN~10 et~12) ; \texttt{PUSH}};
+  \node[flowdec, below=of s4] (d3) {colonne $+$ largeur\\$\leq$ octets par ligne ?};
+  \node[flowdec, below=of d3] (d4) {$y +$ hauteur $\leq 212$\\(sans retenue) ?};
+  \node[flowstep=5.2cm, below=of d4] (s5) {\texttt{HL} $\leftarrow y \times$ octets par ligne $+$ colonne ;\\\texttt{B} = hauteur, \texttt{C} = largeur,\\\texttt{DE} = octets par ligne, \texttt{POP IX} = données};
+  \node[flowok, below=of s5, text width=5.0cm] (s6) {\texttt{DI} ; \texttt{CALL msx2\_bmp\_draw} ; \texttt{EI} ; \texttt{RET}};
+  \node[flowok, below=of s6, text width=5.0cm] (s7) {\texttt{POP IX} ; \texttt{RET} $\to$ BASIC};
+  \node[flowerr, right=0.7cm of d3, text width=2.6cm] (e2) {\texttt{.hors} : \texttt{POP HL},\\\texttt{POP HL}, \texttt{RET}\\vers \texttt{msxb\_go}};
+  \draw[flowarrow] (s3.south) -- ++(0,-0.35) -| ([xshift=-1.2cm]s4.south west) |- (s4.west);
+  \draw[flowarrow] (s4) -- (d3);
+  \draw[flowarrow] (d3) -- node[right, font=\scriptsize]{oui} (d4);
+  \draw[flowarrow] (d4) -- node[right, font=\scriptsize]{oui} (s5);
+  \draw[flowarrow] (s5) -- (s6);
+  \draw[flowarrow] (s6) -- (s7);
+  \draw[flowarrow] (d3) -- node[above, font=\scriptsize]{non} (e2);
+  \draw[flowarrow] (d4.east) -| node[pos=0.25, above, font=\scriptsize]{non} (e2.south);
+  \node[font=\tiny, align=left, anchor=north west, text width=4.6cm] at ([yshift=-0.5cm]s3.south west)
+    {Les \texttt{RET} de \texttt{msxb\_main} reviennent dans \texttt{msxb\_go}, qui restaure \texttt{IX} avant de rendre la main au BASIC. Le tampon de \texttt{msx2\_bmp\_draw} est en $B - 256$ ; interruptions masquées pendant tout le dessin (séquence d'adresse du VDP).};
+\end{tikzpicture}

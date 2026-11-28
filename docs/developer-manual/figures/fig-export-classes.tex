@@ -1,6 +1,7 @@
 % Interface des exporteurs (sprite-formats/src/export.rs, codegen.rs, native/mod.rs) ;
 % options d'export (ExportOption, ExportOptions, run_export_with) depuis le 28 novembre 2026 ;
-% exporteurs BASIC ZxBasic, ZxBoriel, CpcBasic, CpcBasicExt, MsxBasicSprites (même jour).
+% exporteurs BASIC ZxBasic, ZxBoriel, CpcBasic, CpcBasicExt, MsxBasicSprites, MsxBasic
+% (même jour) ; méthode is_basic_program (défaut false, écartée par base_exporter).
 \begin{tikzpicture}
   \node[umltrait, text width=6.2cm, anchor=north west] (exp) at (0,0) {%
     {\tiny«trait»}\\\textbf{Exporter : Sync}\nodepart{second}%
@@ -12,6 +13,7 @@
     + description(\&self) -> \&'static str\\
     + supports(\&self, machine: \&str, mode: \&str) -> bool\\
     + is\_native(\&self) -> bool\quad{\tiny// défaut : status() != Generic}\\
+    + is\_basic\_program(\&self) -> bool\quad{\tiny// défaut : false}\\
     + options(\&self) -> \&'static [ExportOption]\\
     \hspace*{2em}{\tiny// défaut : \&[] ; 28 nov. 2026}\\
     + export(\&self, \&ExportContext<'\_>)\\
@@ -71,7 +73,8 @@
     Msx1Patterns ("msx1-patterns")\quad Msx2Sprites ("msx2-sprites")\\
     CpcPlusAsic ("cpcplus-asic")\quad AmigaSprites ("amiga-sprite")\\
     CpcBasic ("cpc-basic")\quad CpcBasicExt ("cpc-basic-ext") {\rmfamily(options)}\\
-    MsxBasicSprites ("msx-basic-sprites") {\rmfamily(options ; registre : après CpcBasicExt)}\\
+    MsxBasicSprites ("msx-basic-sprites") {\rmfamily(options ; registre : après MSX2\_ROM)}\\
+    MsxBasic ("msx-basic") {\rmfamily(options ; registre : après Msx2BitmapAsm)}\\
     CODE\_C, CODE\_RUST, CODE\_PYTHON : CodeExporter\\
     \hspace*{2em}("code-c", "code-rust", "code-python")\\
     {\rmfamily(statut non précisé : TestedByVectors)}};

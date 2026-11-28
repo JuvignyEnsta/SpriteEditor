@@ -840,6 +840,31 @@ Points d'attention :
         sans changement pour \code{openmsx\_raw\_with} et
         \code{openmsx\_raw\_double}.
     \end{itemize}
+    Export BASIC du MSX, famille~A (28~novembre 2026, ADR-050, hors
+    cahier, section~\ref{sec:basic-msx-a-archi},
+    listing~\ref{lst:basic-msx-a-api}), sans rupture d'API :
+    \begin{itemize}
+      \item \code{sprite\_formats::export} : exporteur \code{MsxBasic}
+        (\code{msx-basic}), placé après \code{Msx2BitmapAsm},
+        61~exporteurs au registre (entrées de \code{EXPORTERS}, générateurs
+        de code compris) ; \code{is\_basic\_program()} vaut \code{true}
+        pour les six exports BASIC ;
+      \item \code{sprite\_formats::basic::msx\_bmp} (module nouveau) :
+        \code{MSXB\_STUB}, \code{MSXB\_CODE}, \code{MSXB\_RELOC},
+        \code{BUFFER}, \code{BmpMode} (et \code{BmpMode::from\_mode}),
+        \code{SpriteData}, \code{blob}, \code{Example}, \code{Params},
+        \code{Generated}, \code{MEMORY\_MAX}, \code{program}
+        (tableau~\ref{tab:basic-msx-a-api}) ;
+      \item côté \crate{sprite-verify} (API interne) : sous-module public
+        \code{msx\_basic::bitmap} (cible \code{msx-basic-bitmap}, fonction
+        \code{run} et privées \code{project}, \code{run\_case}) ; nouvelle
+        fonction \code{msxemu::openmsx\_disk\_vram(dir, disk, machine,
+        tag, secs, systemroms) -> Result<Vec<u8>, String>} (128~Kio du
+        débogable \code{VRAM} d'openMSX après \code{secs} secondes
+        émulées, \code{throttle off}) ; \code{msx2\_sw::test\_project},
+        \code{msx2\_sw::rgb333} et \code{msx2plus::test\_project\_for}
+        deviennent \code{pub(crate)}.
+    \end{itemize}
     L'extrait du listing~\ref{lst:scene-api} (chapitre~\ref{chap:modele})
     montre la création, la validation et le rendu d'une scène.
 \end{itemize}
@@ -2587,7 +2612,12 @@ hors dépôt pour ce manuel) ; pour le MSX, \code{basic::msx::program}
 engendre un programme à sprites matériels à partir d'octets de motifs et de
 couleurs, et \code{native::msx\_dsk::build} écrit une disquette 720~Ko
 FAT12 de fichiers quelconques (listing~\ref{lst:basic-msx-api} ; pas
-d'extrait compilé hors dépôt non plus). L'extrait suivant a été
+d'extrait compilé hors dépôt non plus) ; pour les modes bitmap du MSX,
+\code{basic::msx\_bmp::blob} rend le bloc assemblé pour l'adresse~0 et
+la liste des mots à reloger, et \code{basic::msx\_bmp::program} le
+programme qui le place sous \code{HIMEM} et le reloge à l'exécution
+(listing~\ref{lst:basic-msx-a-api} ; pas d'extrait compilé hors dépôt).
+L'extrait suivant a été
 compilé et exécuté le 28~novembre 2026 dans un crate de même structure que
 celui du listing~\ref{lst:snippet-crate} (sans \crate{sprite-render} ni
 \code{serde\_json}), avec \code{rustc 1.93.0}, puis vérifié par
@@ -2979,7 +3009,7 @@ d'erreur, préfixé \enquote{erreur :}).
   \code{new} & \code{--machine --mode [--size LxH] [--name] sortie} & \code{find\_mode}, \code{is\_editable}, \code{size\_rule.accepts} (taille refusée si non permise par le mode), \code{default\_palette}, \code{default\_fill}, \code{Project::new}, \code{save\_project} \\
   \code{info} & \code{projet} & \code{load\_project}, \code{Project::sprites}, \code{Project::scenes} (nom, taille, nombre de placements) \\
   \code{validate} & \code{projet} & \code{validate\_project}, \code{Location::describe} \\
-  \code{export} & \code{projet --format ID --out DIR [--sprite planche:index] [--opt clé=valeur]\dots} & \code{ExportOptions::parse}, \code{run\_export\_with}, \code{write\_outputs} ; \code{ID} parmi les 60 exporteurs (entrées du registre \code{EXPORTERS} au 28~novembre 2026, après l'ajout de \code{msx-basic-sprites} ; liste : \code{sprite-cli exporters}), dont \code{zx-asm}, \code{cpc-basic}, \code{zx-basic}, \code{msx-basic-sprites} et \code{code-c|code-rust|code-python} ; option non déclarée par l'exporteur : erreur \\
+  \code{export} & \code{projet --format ID --out DIR [--sprite planche:index] [--opt clé=valeur]\dots} & \code{ExportOptions::parse}, \code{run\_export\_with}, \code{write\_outputs} ; \code{ID} parmi les 61 exporteurs (entrées du registre \code{EXPORTERS} au 28~novembre 2026, après l'ajout de \code{msx-basic} ; liste : \code{sprite-cli exporters}), dont \code{zx-asm}, \code{cpc-basic}, \code{zx-basic}, \code{msx-basic-sprites}, \code{msx-basic} et \code{code-c|code-rust|code-python} ; option non déclarée par l'exporteur : erreur \\
   \code{convert} & \code{projet --machine --mode [--repair] sortie} & \code{convert\_project}, \code{save\_project} \\
   \code{import-png} & \code{png --machine --mode [--cell LxH] [--rebuild-palette] sortie} & \code{import\_png}, \code{validate\_project}, \code{save\_project} \\
   \code{matrix} & \code{[--format markdown|latex] [--output FICHIER]} & \code{matrix::markdown}, \code{matrix::latex} \\

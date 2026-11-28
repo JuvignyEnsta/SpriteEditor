@@ -46,7 +46,7 @@ crates/
                                 amiga_planar,sam,atari,next,thomson,oric,
                                 archimedes,enterprise,dai,ql,apple2,
                                 apple2gs,cpc_dsk,zx_tap,msx_dsk}.rs
-                        basic/{mod,cpc,zx,zx_boriel,msx}.rs
+                        basic/{mod,cpc,zx,zx_boriel,msx,msx_bmp}.rs
   sprite-formats/tests/ workflow.rs
   sprite-cli/src/       main.rs
   sprite-app/src/       main.rs app.rs document.rs canvas.rs panels.rs
@@ -78,8 +78,8 @@ docs/
     occupe une cellule de 6~pixels (\code{decode\_cell}).
   \item[\code{AUTOEXEC.BAS} (MSX)] programme BASIC que le Disk BASIC
     lance au démarrage s'il est sur la disquette ; l'export
-    \code{msx-basic-sprites} y écrit \code{10 RUN"SPRITES.BAS"}
-    (section~\ref{sec:msx-dsk}).
+    \code{msx-basic-sprites} et \code{msx-basic} y écrivent
+    \code{10 RUN"SPRITES.BAS"} (section~\ref{sec:msx-dsk}).
   \item[Banques forme et couleur] les deux moitiés de la mémoire vidéo des
     Thomson, à la même adresse et choisies par un registre (\hex{\$A7C0} sur
     MO5, \hex{\$E7C3} sur TO).
@@ -146,6 +146,12 @@ docs/
   \item[DAC] convertisseur numérique-analogique de la palette VGA :
     256~registres de 3 × 6~bits (262\,144 couleurs), programmés par les ports
     \hex{3C8h} et \hex{3C9h} (\code{vga::dac\_bytes}).
+  \item[\code{DEFUSR}, \code{USR} (MSX)] \code{DEFUSR=adr} fixe l'adresse
+    d'une routine en langage machine, que la fonction \code{USR(arg)}
+    appelle ; la routine rend la main par \code{RET}. L'export
+    \code{msx-basic} passe ses paramètres par \code{POKE} dans le bloc,
+    \code{USR(0)} n'en transmettant qu'un
+    (section~\ref{sec:basic-msx-a-blob}).
   \item[Delta creux] \code{FrameDelta::Sparse} : liste des seuls pixels
     modifiés.
   \item[Diagnostic] résultat localisé du validateur (\code{Diagnostic}).
@@ -193,6 +199,12 @@ docs/
     6~bits forts de la composante sont remplacés, 262\,144~couleurs
     (\code{Constraint::HoldAndModify(HamMode)}, module \code{ham}, code
     \code{ham.unreachable}).
+  \item[\code{HIMEM} (MSX)] variable système en \hex{\&FC4A} : adresse
+    haute de la mémoire du BASIC, au-dessus de laquelle commence la zone
+    réservée au langage machine ; elle dépend des lecteurs de disquette et
+    du DOS, et le second paramètre de \code{CLEAR} la fixe ; l'export
+    \code{msx-basic} la relit pour placer son bloc
+    (section~\ref{sec:basic-msx-a-program}).
   \item[IFF ILBM] format d'image de l'Amiga (Electronic Arts, 1985--1986) :
     en-tête \code{BMHD}, palette \code{CMAP}, données \code{BODY} ligne par
     ligne, plans puis masque ; l'export \code{amiga-planar} reprend cet
@@ -262,7 +274,13 @@ docs/
     d'un binaire assemblé en \code{ORG 0} (\code{CPCB\_RELOC} pour le bloc
     chargé par les programmes BASIC du CPC, section~\ref{sec:basic-cpc-blob} ;
     \code{ZXB\_RELOC} pour celui du Spectrum,
-    section~\ref{sec:basic-zx-blob}).
+    section~\ref{sec:basic-zx-blob} ; \code{MSXB\_RELOC} pour celui du
+    MSX, section~\ref{sec:basic-msx-a-blob}).
+  \item[Relogement à l'exécution] relogement fait par le programme BASIC
+    lui-même, au chargement, quand l'adresse du bloc n'est connue qu'à
+    l'exécution : l'export \code{msx-basic} écrit en \code{DATA} la liste
+    des mots à reloger et le BASIC leur ajoute l'adresse lue dans
+    \code{HIMEM} (section~\ref{sec:basic-msx-a-program}).
   \item[Remplissage (IIGS)] mode du VGC (bit~5 du SCB, mode 320) où un
     point de valeur~0 répète la couleur du point de gauche ; mode
     \code{sw-shr320-fill}, contrainte \code{Constraint::FillMode}, module

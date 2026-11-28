@@ -8,6 +8,7 @@
 
 pub mod cpc;
 pub mod msx;
+pub mod msx_bmp;
 pub mod zx;
 pub mod zx_boriel;
 

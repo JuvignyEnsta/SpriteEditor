@@ -136,7 +136,13 @@ section~\ref{sec:sprite-verify}) :
     à sprites matériels, famille~D, hors cahier) : msxec 20241224 (ROM
     MSX BASIC de 1983, 1985 et 1988, Disk BASIC~1.0) et openMSX 19.1
     (Panasonic FS-A1GT), disquette \code{.dsk} lancée par
-    \code{AUTOEXEC.BAS} (section~\ref{sec:basic-msx-verif}).
+    \code{AUTOEXEC.BAS} (section~\ref{sec:basic-msx-verif}) ;
+  \item \code{msx-basic} (28~novembre 2026, programme MSX-BASIC des modes
+    bitmap, famille~A, hors cahier) : msxec 20241224 (ROM MSX2 de 1985 et
+    MSX2+ de 1988, Disk BASIC~1.0 ; SCREEN~5 à~8, capture) et openMSX 19.1
+    (FS-A1GT ; SCREEN~5 à~8, 10 et~12, VRAM relue par le débogueur),
+    disquette \code{.dsk} lancée par \code{AUTOEXEC.BAS}
+    (section~\ref{sec:basic-msx-a-verif}).
 \end{itemize}
 
 Aucun n'est \code{HardwareVerified}. Un même format peut être vérifié en
@@ -313,7 +319,6 @@ compatible (section~\ref{sec:codegen}).
   \code{cpc-asm} & idem & \code{cpc\_draw.asm}, \code{base\_<sprite>.cpcs} \emph{toujours masqué} par sprite ; CPC : \code{exemple.asm} (→ \code{exemple.sna}) ; CPC Plus : \code{base.pal}, \code{exemple.asm} (→ cartouche \code{exemple.cpr}) ; \code{EmulatorVerified} (jalon~3 ; CPC Plus au jalon~5) \\
   \code{cpc-basic} & \code{cpc/sw-mode0..2} (28~novembre 2026) & \code{base.bas} (Locomotive BASIC, CR LF : chargeur des \code{DATA}, \code{CALL B+3,s,x,y,f}, exemple), \code{base.dsk} (\code{SPRITES.BAS}) ; options (tableau~\ref{tab:cpc-basic-options}) ; \code{EmulatorVerified} (section~\ref{sec:exp-basic}) \\
   \code{cpc-basic-}\allowbreak\code{ext} & idem & mêmes fichiers ; \code{CALL B} installe la RSX \code{|SPRITE}, puis \code{|SPRITE,s,x,y,f} ; \code{EmulatorVerified} \\
-  \code{msx-basic-}\allowbreak\code{sprites} & \code{msx1/hw-sprite} ; \code{hw-sprite-m2} du MSX2, du MSX2+ et du turbo~R (28~novembre 2026) & \code{base.bas} (MSX-BASIC : \code{SCREEN m,t}, chargeur des \code{DATA} vers \code{SPRITE\$(motif)} et, en mode~2, \code{C\$(motif)} ; palette par \code{COLOR=} ; exemple), \code{base.dsk} (720~Ko FAT12 : \code{AUTOEXEC.BAS}, \code{SPRITES.BAS}) ; options (tableau~\ref{tab:msx-basic-options}) ; \code{EmulatorVerified} (section~\ref{sec:basic-msx-archi}) \\
   \code{sam-linear} & \code{sam-coupe/sw-mode1..4} & \code{base\_<sprite>.sam$n$} par sprite ($n$ = numéro du mode), \code{base.clut} (16 octets, premier sprite) ; \code{EmulatorVerified} (MODE~4 au jalon~3, section~\ref{sec:sam-format} ; MODE~1 à~3 au jalon~5, section~\ref{sec:exp-sam-modes}) \\
   \code{sam-asm} & idem & \code{sam\_draw.asm} (routine du mode), \code{base.sam$n$} (première frame, masquée), \code{base.clut}, \code{exemple.asm} (→ \code{exemple.sbt}) ; \code{EmulatorVerified} (jalons~3 et~5) \\
   \code{atari-planar} & \code{atari-st/*}, \code{atari-ste/*} (\code{sw-low}, \code{sw-med}) & \code{base\_<sprite>.stp} par sprite, \code{base.pal} (16 mots, premier sprite) ; \code{EmulatorVerified} (jalon~4, section~\ref{sec:atari-format}) \\
@@ -340,8 +345,10 @@ compatible (section~\ref{sec:codegen}).
   \code{msx1-rom} & \code{msx1/hw-sprite} & \code{base.pat}, \code{exemple.asm} (→ \code{exemple.rom}, 16~Ko) ; \code{EmulatorVerified} (jalon~3) \\
   \code{msx2-sprites} & \code{msx2/hw-sprite-m2} ; même mode sur \code{msx2plus} et \code{msx-turbo-r} (ADR-045) & \code{base.pat} (motifs), \code{base.col} (16 octets par frame), \code{base.pal} (2 octets par entrée de la palette du premier sprite, au plus 32) ; mêmes octets sur les trois machines ; \code{EmulatorVerified} (MSX2, MSX2+ et turbo~R) \\
   \code{msx2-rom} & idem & \code{base.pat}, \code{base.col}, \code{base.pal}, \code{exemple.asm} (→ \code{exemple.rom}) ; \code{EmulatorVerified} (jalon~3 ; MSX2+ et turbo~R le 26~novembre 2026) \\
+  \code{msx-basic-}\allowbreak\code{sprites} & \code{msx1/hw-sprite} ; \code{hw-sprite-m2} du MSX2, du MSX2+ et du turbo~R (28~novembre 2026) & \code{base.bas} (MSX-BASIC : \code{SCREEN m,t}, chargeur des \code{DATA} vers \code{SPRITE\$(motif)} et, en mode~2, \code{C\$(motif)} ; palette par \code{COLOR=} ; exemple), \code{base.dsk} (720~Ko FAT12 : \code{AUTOEXEC.BAS}, \code{SPRITES.BAS}) ; options (tableau~\ref{tab:msx-basic-options}) ; \code{EmulatorVerified} (section~\ref{sec:basic-msx-archi}) \\
   \code{msx2-bitmap} & \code{msx2/sw-screen5..8} (jalon~5) ; mêmes modes sur \code{msx2plus} et \code{msx-turbo-r} (28~novembre 2026) & \code{base\_<sprite>.m2b} par sprite (toutes les frames, \emph{toujours masqué}) ; \code{base.pal} (2 octets par entrée, premier sprite) sauf en SCREEN~8 ; mêmes octets sur les trois machines ; \code{EmulatorVerified} (MSX2, MSX2+ et turbo~R ; section~\ref{sec:exp-msx2-sw}) \\
   \code{msx2-bitmap-}\allowbreak\code{asm} & idem & \code{msx2\_bmp.asm} (routines Z80), fichiers de \code{msx2-bitmap}, \code{exemple.asm} (→ \code{exemple.rom}, 16~Ko) si la première frame tient dans la cartouche ; \code{EmulatorVerified} (section~\ref{sec:asm-msx2-sw}) \\
+  \code{msx-basic} & \code{sw-screen5..8} du MSX2, du MSX2+ et du turbo~R ; \code{sw-yae}, \code{sw-yjk} des deux derniers (28~novembre 2026) & \code{base.bas} (MSX-BASIC : \code{SCREEN}, palette par \code{COLOR=} en SCREEN~5, 6, 7 et~10, \code{CLEAR} sous \code{HIMEM}, chargeur des \code{DATA}, relogement du bloc par le BASIC, \code{DEFUSR=B}, \code{POKE B+3..B+7} puis \code{U=USR(0)}, exemple), \code{base.dsk} (720~Ko FAT12 : \code{AUTOEXEC.BAS}, \code{SPRITES.BAS}) ; options (tableau~\ref{tab:msx-basic-a-options}) ; \code{EmulatorVerified} (section~\ref{sec:basic-msx-a-archi}) \\
   \code{ep-linear} & \code{enterprise/sw-pixel2} à \code{sw-pixel256}, \code{sw-lpixel2} à \code{sw-lpixel256}, \code{sw-attr} (jalon~5) & \code{base\_<sprite>.eps} par sprite (toutes les frames, \emph{toujours masqué} : masque et donnée par octet, ou masque, attribut et motif par cellule en ATTRIBUTE) ; \code{base.pal} (8~octets COL0--COL7, premier sprite ; nuls en 256~couleurs) ; FIXBIAS dans le manifeste en 16~couleurs et en ATTRIBUTE ; \code{EmulatorVerified} (section~\ref{sec:exp-enterprise}) \\
   \code{ep-asm} & idem & \code{ep\_draw.asm} (routines Z80, plus \code{ep\_draw\_attr} en ATTRIBUTE), fichiers d'\code{ep-linear}, \code{exemple.asm} (→ \code{exemple.com}, application EXOS de type~5) si la première frame tient dans la page~0 ; \code{EmulatorVerified} (section~\ref{sec:asm-enterprise}) \\
   \code{dai-linear} & \code{dai/sw-528-16}, \code{sw-528-4}, \code{sw-352-16}, \code{sw-352-4}, \code{sw-176-16}, \code{sw-176-4}, \code{sw-88-16}, \code{sw-88-4} (jalon~5) & \code{base\_<sprite>.dai} par sprite (toutes les frames, 3~octets par champ : masque, haut, bas) ; en 4~couleurs seulement, \code{base.pal} (4~octets : numéros de couleur des registres 0 à~3, premier sprite) ; \code{EmulatorVerified} (section~\ref{sec:exp-dai}) \\

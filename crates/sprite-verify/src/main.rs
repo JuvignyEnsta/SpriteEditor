@@ -160,6 +160,13 @@ fn main() -> ExitCode {
             details: vec![e],
         }));
     }
+    if what == "msx-basic-bitmap" || what == "all" {
+        results.push(msx_basic::bitmap::run().unwrap_or_else(|e| Outcome {
+            name: "msx-basic-bitmap",
+            ok: false,
+            details: vec![e],
+        }));
+    }
     if what == "cpc-basic" || what == "all" {
         results.push(cpc_basic::run().unwrap_or_else(|e| Outcome {
             name: "cpc-basic",
@@ -317,7 +324,7 @@ fn main() -> ExitCode {
     capture::shutdown();
     if results.is_empty() {
         eprintln!(
-            "usage : sprite-verify [spectrum|zx-basic|zx-boriel|c64|cpc|cpc-basic|cpcplus|msx1|msx-basic|msx2|msx2-or|msx2-sw|msx2plus|turbor|sam|amiga|aga|amiga-sw|apple2|apple2gs|archimedes|dai|enterprise|atari|next|oric|ql|thomson|vga|all]"
+            "usage : sprite-verify [spectrum|zx-basic|zx-boriel|c64|cpc|cpc-basic|cpcplus|msx1|msx-basic|msx-basic-bitmap|msx2|msx2-or|msx2-sw|msx2plus|turbor|sam|amiga|aga|amiga-sw|apple2|apple2gs|archimedes|dai|enterprise|atari|next|oric|ql|thomson|vga|all]"
         );
         return ExitCode::from(2);
     }

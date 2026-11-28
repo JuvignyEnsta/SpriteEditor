@@ -13,7 +13,7 @@ charger tel quel dans un émulateur ou sur la machine, le recopier au
 clavier, ou y ajouter son propre programme.
 
 \begin{verif}[État au 28 novembre 2026]
-Trois machines sont traitées pour l'instant, avec cinq exporteurs
+Trois machines sont traitées pour l'instant, avec six exporteurs
 \textbf{validés par émulateur}
 (section~\ref{sec:basic-verif}) :
 \begin{itemize}
@@ -24,14 +24,17 @@ Trois machines sont traitées pour l'instant, avec cinq exporteurs
     \id{zx-basic} pour le Sinclair BASIC de la machine et
     \id{zx-boriel} pour le compilateur Boriel ZX Basic (ZXSEC,
     section~\ref{sec:basic-zx}) ;
-  \item le \textbf{MSX} (MSX1, MSX2, MSX2+ et turbo~R, sprites matériels) :
-    \id{msx-basic-sprites}, programme qui emploie les instructions de
-    sprites du MSX-BASIC, \texttt{SPRITE\$} et \texttt{PUT SPRITE}
-    (famille~D ; msxec et openMSX, section~\ref{sec:basic-msx}).
+  \item le \textbf{MSX} : pour les sprites matériels (MSX1, MSX2, MSX2+
+    et turbo~R), \id{msx-basic-sprites}, programme qui emploie les
+    instructions de sprites du MSX-BASIC, \texttt{SPRITE\$} et
+    \texttt{PUT SPRITE} (famille~D ; msxec et openMSX,
+    section~\ref{sec:basic-msx}) ; pour les modes bitmap du MSX2, du MSX2+
+    et du turbo~R (SCREEN~5 à~8, 10 et~12), \id{msx-basic}, routine en
+    \texttt{DATA} appelée par \texttt{DEFUSR} et \texttt{USR}
+    (famille~A ; msxec et openMSX, section~\ref{sec:basic-msx-bmp}).
 \end{itemize}
-Le CPC Plus et les modes bitmap du MSX ne sont pas encore proposés. Les
-autres machines décrites ci-dessous sont \textbf{prévues}, pas
-disponibles.
+Le CPC Plus n'est pas encore proposé. Les autres machines décrites
+ci-dessous sont \textbf{prévues}, pas disponibles.
 \end{verif}
 
 \section{Les quatre familles de programmes}
@@ -53,8 +56,8 @@ de quatre façons, appelées \emph{familles} dans la suite
       \texttt{DATA} ; un chargeur les place en mémoire par \texttt{POKE},
       puis le BASIC appelle la routine (\texttt{CALL}, \texttt{USR},
       \texttt{SYS}\ldots) en lui passant sprite, position et frame &
-      CPC : \id{cpc-basic} ; Spectrum : \id{zx-basic} ; validés par
-      émulateur \\
+      CPC : \id{cpc-basic} ; Spectrum : \id{zx-basic} ; MSX (modes
+      bitmap) : \id{msx-basic} ; validés par émulateur \\
     \textbf{B.} Extension du BASIC & même chargeur, mais la routine
       devient une \textbf{nouvelle instruction} du BASIC, quand la machine
       le permet (CPC : commande RSX \texttt{|SPRITE}) & CPC :
@@ -73,9 +76,8 @@ de quatre façons, appelées \emph{familles} dans la suite
   \end{tabularx}
 \end{table}
 
-Les machines suivantes sont envisagées, dans cet ordre : MSX (A pour les
-modes bitmap, la famille~D des sprites matériels étant faite),
-Commodore~64 (D et A), Sinclair QL (A et B,
+Les machines suivantes sont envisagées, dans cet ordre (le MSX étant fait,
+en familles~D et~A) : Commodore~64 (D et A), Sinclair QL (A et B,
 procédure résidente du SuperBASIC), Apple~//e (A et B, vecteur
 \texttt{\&} d'Applesoft), puis, plus tard, les autres machines de
 l'éditeur. Rien de cela n'est disponible dans cette version.
@@ -102,8 +104,8 @@ Tous les exports BASIC suivent les mêmes principes :
     selon ce qui donne le programme le plus court
     (section~\ref{sec:basic-data}) ;
   \item pour les familles A et~B, une zone de mémoire protégée du BASIC
-    (\texttt{MEMORY} sur CPC, \texttt{CLEAR} sur Spectrum), et un refus
-    clair si le bloc ne tient pas ;
+    (\texttt{MEMORY} sur CPC, \texttt{CLEAR} sur Spectrum et sur MSX), et
+    un refus clair si le bloc ne tient pas ;
   \item des options (adresse, numérotation, exemple, forme des
     \texttt{DATA}, frames et, sur MSX, mode d'écran et agrandissement)
     données par \lstinline{--opt clé=valeur}.
@@ -422,8 +424,9 @@ Les options se donnent à \lstinline{sprite-cli export} par
 \lstinline{sprite-cli exporters --options} les liste (section~\ref{sec:cli-export}). Une option inconnue
 est refusée avec la liste des options valides. Cette section décrit
 celles du CPC ; celles du Spectrum, presque identiques, sont à la
-section~\ref{sec:basic-zx-options}, celles du MSX à la
-section~\ref{sec:basic-msx-options}.
+section~\ref{sec:basic-zx-options}, celles du MSX aux
+sections~\ref{sec:basic-msx-options} (\id{msx-basic-sprites})
+et~\ref{sec:basic-msx-bmp-options} (\id{msx-basic}).
 
 \begin{longtable}{@{}p{2.0cm}>{\raggedright\arraybackslash}p{4.2cm}>{\raggedright\arraybackslash}p{9.0cm}@{}}
   \caption{Options de \id{cpc-basic} et \id{cpc-basic-ext}}
@@ -536,7 +539,8 @@ DATA} suivi du numéro de la ligne fautive.
 Les exemples de cette section sont ceux du CPC. Le Spectrum emploie les
 mêmes lignes \texttt{DATA}, avec un autre décodage de l'hexadécimal et
 un autre critère de choix (section~\ref{sec:basic-zx-data}) ; le MSX
-aussi, avec le même critère que le CPC (section~\ref{sec:basic-msx-options}).
+aussi, avec le même critère que le CPC (sections~\ref{sec:basic-msx-options}
+et~\ref{sec:basic-msx-bmp-options}).
 
 \section{Charger le programme sur CPC}
 \label{sec:basic-charger}
@@ -1079,9 +1083,12 @@ produit sans erreur une cassette de 955 octets (son exécution n'a pas été
 comparée). Gardez le \texttt{END} avant \texttt{zxbblob:} et ne modifiez
 pas le bloc \texttt{ASM}.
 
-\section{MSX : \id{msx-basic-sprites}}
+\section{MSX, sprites matériels : \id{msx-basic-sprites}}
 \label{sec:basic-msx}
 
+Le MSX a deux exporteurs BASIC : \id{msx-basic-sprites} pour ses sprites
+matériels, décrit dans cette section, et \id{msx-basic} pour les modes
+bitmap du MSX2 et de ses successeurs (section~\ref{sec:basic-msx-bmp}).
 Le MSX est la première machine traitée en \textbf{famille~D} : son BASIC
 sait déjà afficher les sprites matériels du processeur vidéo (VDP), sans
 aucune routine en langage machine. Le programme exporté se contente donc
@@ -1622,6 +1629,550 @@ première ligne de l'exemple. En mode~2 s'ajoute la ligne
 l'écran.} L'en-tête indique le statut \enquote{validé par émulateur} et,
 s'il y en a, les options.
 
+\section{MSX2, MSX2+ et turbo~R, modes bitmap : \id{msx-basic}}
+\label{sec:basic-msx-bmp}
+
+Dans les modes bitmap du MSX2 et de ses successeurs (SCREEN~5 à~8, 10
+et~12), l'écran est une image rangée en VRAM et il n'y a plus de sprite
+matériel à employer : un sprite \emph{logiciel} doit être recopié dans la
+VRAM par une routine (section~\ref{sec:msx2-sw}). \id{msx-basic} est donc
+un exporteur de \textbf{famille~A}, comme \id{cpc-basic} et
+\id{zx-basic} : le programme met en mémoire, depuis ses lignes
+\texttt{DATA}, un bloc de langage machine Z80 (routine d'affichage,
+table des sprites, frames), puis le BASIC l'appelle par les instructions
+standard du MSX-BASIC \cite{msx2-handbook-basic} :
+\begin{description}
+  \item[\texttt{DEFUSR=adr}] désigne l'adresse de la routine machine que
+    la fonction \texttt{USR} appellera ;
+  \item[\texttt{U=USR(0)}] exécute cette routine ; la valeur rendue, sans
+    intérêt ici, est rangée dans~\texttt{U} ;
+  \item[\texttt{POKE adr,octet}] écrit un octet en mémoire : le MSX-BASIC
+    ne sait pas passer plusieurs paramètres à \texttt{USR}, aussi le numéro
+    de sprite, la position et la frame sont-ils écrits par \texttt{POKE}
+    dans cinq octets du bloc, comme sur Spectrum.
+\end{description}
+L'exporteur est proposé pour les projets \id{msx2}, \id{msx2plus} et
+\id{msx-turbo-r} dans les six modes bitmap de l'éditeur
+(tableau~\ref{tab:basic-msx-bmp-modes}), depuis la fenêtre d'export comme
+depuis \id{sprite-cli}. C'est un export natif : un projet non conforme
+(par exemple un groupe YJK de deux chrominances en SCREEN~12) est refusé.
+Les sprites sont toujours exportés \textbf{masqués}, avec la même
+routine pour tous les modes : \id{msx2\_bmp\_draw}, celle de
+\id{msx2-bitmap-asm} (section~\ref{sec:sauv-msx2-sw}), qui lit chaque
+ligne de la VRAM, l'efface sous le masque (\texttt{AND}), y ajoute le
+sprite (\texttt{OR}) et la récrit. La fenêtre d'export emploie les options
+par défaut ; pour les changer, utilisez \lstinline{sprite-cli export --opt}
+(section~\ref{sec:basic-msx-bmp-options}).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Modes bitmap pris en charge par \id{msx-basic}}
+  \label{tab:basic-msx-bmp-modes}
+  \begin{tabular}{@{}llllll@{}}
+    \toprule
+    Mode & \texttt{SCREEN} & Écran & Points par octet &
+      Arrondi de $x$ & Palette (\texttt{COLOR=}) \\
+    \midrule
+    \id{sw-screen5} & 5 & 256×212 & 2 & 2 points & oui \\
+    \id{sw-screen6} & 6 & 512×212 & 4 & 4 points & oui \\
+    \id{sw-screen7} & 7 & 512×212 & 2 & 2 points & oui \\
+    \id{sw-screen8} & 8 & 256×212 & 1 & aucun & non (fixe) \\
+    \id{sw-yae} & 10 & 256×212 & 1 & 4 points (YJK) & oui \\
+    \id{sw-yjk} & 12 & 256×212 & 1 & 4 points (YJK) & non (YJK) \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+SCREEN~5 à~8 existent sur les trois machines ; SCREEN~10 et~12 demandent
+le V9958 d'un MSX2+ ou d'un turbo~R. Le mode \id{sw-yae} correspond à
+SCREEN~10 et~11, qui affichent la même image
+(section~\ref{sec:msx2plus-yae}) : le programme emploie
+\texttt{SCREEN~10}, dont les instructions graphiques du BASIC prennent des
+numéros de palette.
+
+\subsection{Pas à pas avec un projet SCREEN~5}
+\label{sec:basic-msx-bmp-pas}
+
+L'exemple part d'une image de 32×16 points (\fichier{gemme.png}) qui
+contient deux vues de 16×16 points d'une gemme : rouge et jaune dans la
+première, bleue et blanche dans la seconde, dessinées par groupes de
+4~points pour convenir aussi à SCREEN~12. Elle est importée pour le MSX2
+en SCREEN~5, découpée en deux frames, avec une palette calculée depuis
+l'image. Toutes les sorties sont réelles.
+
+\paragraph{1. Créer le projet.} \menu{Fichier}{Importer un PNG…}
+(section~\ref{sec:import}), ou en ligne de commande :
+\begin{lstlisting}
+$ sprite-cli import-png --machine msx2 --mode sw-screen5 --cell 16x16 --rebuild-palette gemme.png gemme.rsprite
+0 erreur(s) de conformité après import
+projet créé : gemme.rsprite
+$ sprite-cli info gemme.rsprite
+projet  : gemme
+cible   : msx2/sw-screen5
+palettes: 1
+  [0:0] gemme 16×16 palette 0 — 1 animation(s), 2 frame(s)
+      « défaut » : 2 frame(s), 8 fps, boucle
+\end{lstlisting}
+
+\paragraph{2. Choisir l'exporteur.} Il figure dans la liste des
+exporteurs compatibles :
+\begin{lstlisting}
+$ sprite-cli exporters gemme.rsprite
+png-atlas      Planche PNG + métadonnées TXT/JSON                           générique
+msx2-bitmap    MSX2 : sprite logiciel masqué en mode bitmap (SCREEN 5 à 8) et palette validé par émulateur
+msx2-bitmap-asm MSX2 : routine Z80 d'affichage masqué en mode bitmap (sjasmplus) + cartouche d'exemple validé par émulateur
+msx-basic      MSX2 et suivants : programme MSX-BASIC des modes bitmap (routine en DATA, DEFUSR/USR) validé par émulateur
+code-c         Code C/C++ : données natives + fonction d'accès (en-tête .h) validé par tests (vecteurs)
+code-rust      Code Rust : données natives + fonction d'accès (module .rs)  validé par tests (vecteurs)
+code-python    Code Python : données natives + fonction d'accès (module .py) validé par tests (vecteurs)
+\end{lstlisting}
+
+\paragraph{3. Exporter.} Dans la fenêtre d'export, choisissez
+\ui{MSX2 et suivants : programme MSX-BASIC des modes bitmap (routine en
+DATA, DEFUSR/USR)}, ou :
+\begin{lstlisting}
+$ sprite-cli export gemme.rsprite --format msx-basic --out out5
+out5/gemme.bas (2930 octets)
+out5/gemme.dsk (737280 octets)
+out5/gemme.manifest.txt (1975 octets)
+\end{lstlisting}
+Les trois fichiers sont ceux de \id{msx-basic-sprites}
+(section~\ref{sec:basic-msx-pas}) :
+\begin{description}
+  \item[\fichier{gemme.bas}] le programme, en texte ASCII (fins de ligne
+    LF), à lire, à modifier ou à recopier ;
+  \item[\fichier{gemme.dsk}] une disquette double face de 720~Kio au
+    format FAT12 du MSX-DOS, qui contient ce programme sous le nom
+    \fichier{SPRITES.BAS} et le fichier \fichier{AUTOEXEC.BAS} qui le
+    lance au démarrage du Disk BASIC (section~\ref{sec:basic-msx-bmp-charger}) ;
+  \item[\fichier{gemme.manifest.txt}] le manifeste
+    (section~\ref{sec:basic-msx-bmp-manifeste}).
+\end{description}
+
+\paragraph{4. Lancer.} Démarrez un MSX2 émulé doté d'un lecteur de
+disquette, avec \fichier{gemme.dsk} dans le lecteur~A. Le programme passe
+en \texttt{SCREEN~5}, règle la palette, réserve la mémoire du bloc,
+charge ses \texttt{DATA} (quelques secondes en BASIC interprété), reloge
+le bloc, puis affiche la gemme au centre de l'écran en alternant ses deux
+vues. Le programme d'exemple a été exécuté par le projet en SCREEN~5 et~12
+(msxec, modèle MSX2+, sprite centré) ; celui de la gemme n'a pas été
+exécuté pour ce manuel.
+
+\subsection{Le programme produit}
+\label{sec:basic-msx-bmp-programme}
+
+Voici le début de \fichier{gemme.bas} (les lignes \texttt{DATA} sont
+abrégées à partir de la ligne~190) :
+\begin{lstlisting}
+10 ' gemme - MSX2 (famille A, DEFUSR et USR)
+20 ' Bloc de 752 octets en B (calcule ligne suivante) ; afficher :
+30 ' POKE B+3,sprite:POKE B+4,x MOD 256:POKE B+5,x\256:POKE B+6,y:POKE B+7,frame:U=USR(0)
+40 SCREEN 5:COLOR 15,0,0:CLS
+50 COLOR=(0,0,0,7):COLOR=(1,7,0,0):COLOR=(2,7,7,0):COLOR=(3,7,7,7)
+60 CLEAR 200,PEEK(&HFC4A)+256*PEEK(&HFC4B)-1024
+70 DEFINT C,I,L,S,V:B=PEEK(&HFC4A)+256*PEEK(&HFC4B)+258:DEFUSR=B:A=B
+80 RESTORE 170:READ N
+90 FOR L=1 TO N:READ D$,C:S=0:FOR I=1 TO LEN(D$) STEP 2:V=VAL("&H"+MID$(D$,I,2)):POKE A,V:A=A+1:S=S+V:NEXT I
+100 IF S<>C THEN PRINT "Erreur dans la ligne DATA";170+L*10:END
+110 NEXT L
+120 READ R:FOR I=1 TO R:READ O:W=PEEK(B+O)+256*PEEK(B+O+1)+B:IF W>65535! THEN W=W-65536!
+130 POKE B+O,W-256*INT(W/256):POKE B+O+1,INT(W/256):NEXT I
+140 FOR F=0 TO 1:LINE (120,98)-(135,113),0,BF:POKE B+3,0:POKE B+4,120:POKE B+5,0:POKE B+6,98:POKE B+7,F:U=USR(0):TIME=0
+150 IF TIME<8 THEN 150
+160 NEXT F:GOTO 140
+170 DATA 24
+180 DATA "C308000000000000DDE5CD1000DDE1C93A030021E200BED06F260029292911E8",2760
+…
+250 DATA "C1C90101FF008000F000000102081000FF00FF000011001100110011FF00FF00",2134
+…
+410 DATA "FF00FF00FF00FF00FF00FF00FF00FF00",2040
+420 DATA 18,1,11,17,20,31,38,65,68,81,94,104,136,142,153,157
+430 DATA 172,176,232
+\end{lstlisting}
+Il se lit ainsi :
+\begin{description}
+  \item[Lignes 10 à 30] commentaires (\texttt{'} équivaut à
+    \texttt{REM}) : projet et machine, famille, taille du bloc, et la
+    forme de l'appel. L'adresse du bloc n'y figure pas : elle n'est connue
+    qu'à l'exécution (ligne~70). Ils sont en ASCII sans accents.
+  \item[Ligne 40] \texttt{SCREEN 5} : écran bitmap de 256×212 points en
+    16 couleurs ; \texttt{COLOR 15,0,0} : encre~15, fond et bordure de
+    couleur~0 ; \texttt{CLS} efface l'écran avec la couleur du fond.
+  \item[Ligne 50] la palette du \textbf{premier sprite}, une instruction
+    \texttt{COLOR=(i,r,g,b)} par entrée (six par ligne au plus), chaque
+    composante allant de 0 à~7 : ici, l'entrée~0 est bleue, la~1 rouge,
+    la~2 jaune et la~3 blanche. Contrairement à \id{msx-basic-sprites},
+    l'entrée~0 est réglée : en mode bitmap, la transparence est donnée par
+    le masque, et l'entrée~0 est une couleur comme les autres. Cette ligne
+    n'existe qu'en SCREEN~5, 6, 7 et~10 ; SCREEN~8 a des couleurs fixes et
+    SCREEN~12 code ses couleurs en YJK, sans palette.
+  \item[Ligne 60] la réservation de la mémoire. \texttt{PEEK(\&HFC4A)+256*PEEK(\&HFC4B)}
+    lit \texttt{HIMEM}, la limite haute de la mémoire du BASIC, rangée
+    sur deux octets (poids faible d'abord) dans la variable système
+    \texttt{\&HFC4A} ; \texttt{CLEAR 200,adresse} garde 200~octets pour les
+    chaînes (la valeur habituelle) et abaisse \texttt{HIMEM} à l'adresse
+    donnée, ici de 1024~octets : 752 pour le bloc, 256 pour le tampon de
+    ligne de la routine et 16 de marge (figure~\ref{fig:basic-msx-bitmap}).
+    \texttt{CLEAR} efface aussi toutes les variables : c'est pourquoi il
+    vient avant toute affectation.
+  \item[Ligne 70] \texttt{DEFINT} rend entières les variables du
+    chargeur, ce qui l'accélère. \texttt{B} est l'adresse du bloc :
+    le nouveau \texttt{HIMEM}, relu, plus 258. Le tampon de 256~octets
+    commence deux octets au-dessus de \texttt{HIMEM}, et le bloc juste
+    après lui. \texttt{B}, \texttt{A} et \texttt{W} ne sont pas entières :
+    les adresses dépassent 32\,767, limite des entiers du MSX-BASIC.
+    \texttt{DEFUSR=B} désigne la routine ; \texttt{A} est l'adresse
+    d'écriture du chargeur.
+  \item[Lignes 80 à 110] le chargeur, semblable à celui du CPC : la
+    première ligne \texttt{DATA} donne le nombre de lignes (24), puis
+    chaque ligne porte une chaîne hexadécimale (deux caractères par octet,
+    lus par \texttt{VAL("\&H"+\ldots)}) et la somme de ses octets. En cas
+    de différence, le programme affiche \enquote{Erreur dans la ligne
+    DATA} suivi du numéro de la ligne fautive, et s'arrête.
+  \item[Lignes 120 et 130] le \textbf{relogement}. Le bloc a été assemblé
+    pour l'adresse~0 ; or il est chargé en~\texttt{B}, qui dépend de la
+    machine. Les dernières lignes \texttt{DATA} donnent le nombre de mots
+    à corriger (18), puis leur position dans le bloc ; pour chacun, le
+    programme lit le mot de 16~bits (poids faible d'abord), lui ajoute
+    \texttt{B} et le récrit. Ces mots sont les 17 adresses absolues du
+    code (sauts, appels, adresses de la table, des paramètres et du
+    tampon) et, pour chaque sprite, l'adresse de ses frames dans la table
+    (position~232 pour le sprite~0). Le tampon, en \texttt{B}$-$256, est
+    noté \texttt{\&FF00} dans le bloc : la somme dépasse alors 65\,535, et
+    le programme retire 65\,536.
+  \item[Lignes 140 à 160] le programme d'exemple
+    (section~\ref{sec:basic-msx-bmp-exemple}).
+  \item[Lignes 170 à 410] les \texttt{DATA} du bloc : le code (226~octets,
+    jusqu'au début de la ligne~250), la table, puis les frames.
+  \item[Lignes 420 et 430] les positions des mots à reloger, précédées
+    de leur nombre. Ces lignes n'ont pas de somme de contrôle.
+\end{description}
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/basic-msx-bitmap}}
+  \caption[Mémoire du MSX avec un programme \id{msx-basic}]{Mémoire du
+    MSX pendant l'exécution du programme de la gemme (valeurs réelles de
+    l'export SCREEN~5 : bloc de 752~octets, \texttt{CLEAR} de
+    1024~octets sous \texttt{HIMEM}). $H$ est la valeur de
+    \texttt{HIMEM} au lancement, qui dépend des lecteurs de disquette et
+    du DOS ; le programme ne la connaît qu'à l'exécution, d'où le calcul
+    de \texttt{B} et le relogement du bloc. À droite, le détail du bloc :
+    point d'entrée, paramètres écrits par \texttt{POKE}, routines, table
+    des sprites et frames ; en bas, les mots relogés. Hauteurs non
+    proportionnelles.}
+  \label{fig:basic-msx-bitmap}
+\end{figure}
+
+\subsection{Afficher un sprite : \texttt{POKE} et \texttt{USR}}
+\label{sec:basic-msx-bmp-appel}
+
+Une fois le programme exécuté jusqu'au relogement, un sprite s'affiche
+ainsi, \texttt{B} étant l'adresse du bloc calculée par le programme :
+\begin{lstlisting}
+POKE B+3,sprite:POKE B+4,x MOD 256:POKE B+5,x\256:POKE B+6,y:POKE B+7,frame:U=USR(0)
+\end{lstlisting}
+\begin{description}
+  \item[\texttt{sprite}] (en \texttt{B+3}) numéro du sprite, à partir
+    de~0, dans l'ordre de la liste \texttt{sprite 0}, \texttt{sprite
+    1}\ldots{} du manifeste ;
+  \item[\texttt{x}] (en \texttt{B+4} et \texttt{B+5}) abscisse du coin
+    supérieur gauche, \textbf{en points du mode}, sur deux octets :
+    \texttt{x MOD 256} puis \texttt{x\textbackslash 256} (division
+    entière), car SCREEN~6 et~7 ont 512~points de large. La routine écrit
+    des octets entiers de VRAM : $x$ est ramené au multiple inférieur de
+    2~points en SCREEN~5 et~7, de 4 en SCREEN~6, et au groupe YJK de
+    4~points en SCREEN~10 et~12 ; il est exact en SCREEN~8
+    (tableau~\ref{tab:basic-msx-bmp-modes}) ;
+  \item[\texttt{y}] (en \texttt{B+6}) ligne du coin supérieur gauche, de
+    0 (en haut) à~211, au point près ; contrairement aux sprites
+    matériels, il n'y a pas de décalage d'une ligne ;
+  \item[\texttt{frame}] (en \texttt{B+7}) numéro de la frame, à partir
+    de~0 parmi les frames exportées.
+\end{description}
+Les paramètres restent dans le bloc d'un appel à l'autre : il suffit
+d'écrire ceux qui changent avant \texttt{U=USR(0)}. Pendant l'affichage,
+la routine masque les interruptions (\texttt{DI}\ldots\texttt{EI}), parce
+que le gestionnaire d'interruptions du système lit le registre d'état du
+VDP et romprait la suite des accès à la VRAM ; elle préserve le registre
+\texttt{IX}. Elle écrit toujours dans la page~0 de la VRAM, celle que le
+BASIC affiche par défaut.
+
+\begin{attention}[Pas de découpage aux bords]
+Un appel ne dessine \textbf{rien}, sans message d'erreur, si le sprite ou
+la frame n'existe pas, ou si le sprite sortirait de l'écran (colonne
+d'octet + largeur au-delà du bord droit, $y$ + hauteur au-delà de la
+ligne~211). Comme sur CPC et sur Spectrum, la routine ne découpe pas un
+sprite à moitié visible.
+\end{attention}
+
+Par exemple, pour la gemme de 16×16 points en SCREEN~5 :
+\begin{lstlisting}
+POKE B+4,0:POKE B+5,0:POKE B+6,0:U=USR(0)        ' en haut à gauche
+POKE B+4,240:POKE B+5,0:POKE B+6,196:U=USR(0)    ' en bas à droite (240 + 16 = 256, 196 + 16 = 212)
+POKE B+4,241:U=USR(0)                            ' comme le précédent : x ramené à 240
+POKE B+6,197:U=USR(0)                            ' rien : 197 + 16 > 212
+\end{lstlisting}
+(Ces lignes illustrent la règle ; elles n'ont pas été exécutées telles
+quelles par le projet, dont la vérification essaie deux positions et
+deux appels hors de l'écran, section~\ref{sec:basic-verif}.) Le sprite
+est dessiné par-dessus l'écran, masque compris : la routine ne sauvegarde
+pas le décor qu'elle recouvre.
+
+\begin{attention}[Appeler depuis le programme]
+À la fin d'un programme, à l'invite \texttt{Ok}, le MSX-BASIC revient à
+l'écran texte : un \texttt{USR(0)} tapé en mode direct écrirait dans la
+VRAM de l'écran texte. Appelez la routine depuis des lignes du
+programme, après le \texttt{SCREEN} de la ligne~40.
+\end{attention}
+
+\subsection{Le programme d'exemple}
+\label{sec:basic-msx-bmp-exemple}
+
+Sauf avec \lstinline{--opt exemple=non}, le programme se termine par un
+exemple qui anime le \textbf{premier sprite} :
+\begin{itemize}
+  \item position au centre de l'écran, abscisse ramenée à l'octet (ou au
+    groupe YJK) : $(256-16)/2 = 120$ et $(212-16)/2 = 98$ pour la gemme ;
+    en SCREEN~6 et~7, l'écran a 512~points de large et l'exemple place la
+    même gemme en $x = 248$ (sorties réelles) ;
+  \item une boucle sur les frames (\texttt{FOR F=0 TO 1}) :
+    \texttt{LINE (120,98)-(135,113),0,BF} remplit le rectangle du sprite
+    avec la couleur~0, ce qui efface la frame précédente, puis les
+    \texttt{POKE} et \texttt{U=USR(0)} affichent la suivante ;
+  \item une attente sur \texttt{TIME}, compteur augmenté à chaque image du
+    VDP \cite{msxorg-time} : $60/8 = 7{,}5$ arrondi à~8 pour la cadence de
+    8~images par seconde de la première animation, ce qui suppose une
+    machine à 60~Hz, comme pour \id{msx-basic-sprites}
+    (section~\ref{sec:basic-msx-exemple}) ;
+  \item \texttt{GOTO} recommence indéfiniment ; \kbd{Ctrl}+\kbd{Stop}
+    arrête le programme.
+\end{itemize}
+
+\begin{attention}[La couleur~0 n'est pas forcément noire]
+L'effacement par \texttt{LINE \ldots,0,BF} et le fond de
+\texttt{COLOR 15,0,0} emploient la \textbf{couleur~0}. En SCREEN~5, 6, 7
+et~10, c'est l'entrée~0 de la palette réglée par \texttt{COLOR=}, donc la
+première couleur de la palette du projet. Avec une palette calculée
+depuis l'image, elle peut être n'importe laquelle : pour la gemme, c'est
+le \textbf{bleu}, si bien que tout l'écran est bleu et que le contour bleu
+de la seconde vue se confond avec le fond. Pour un fond noir, donnez au
+projet une palette dont l'entrée~0 est noire, par exemple en important
+l'image \emph{sans} \lstinline{--rebuild-palette} : les couleurs sont
+alors ramenées à la palette par défaut du MSX2, d'entrée~0 noire (sortie
+réelle : \enquote{note : 304 pixel(s) ramenés à la couleur autorisée la
+plus proche}, puis \texttt{50 COLOR=(0,0,0,0):COLOR=(1,0,0,0):\ldots}
+dans le programme). Ne modifiez pas seulement la ligne~50 : les points du
+sprite de couleur~0 changeraient aussi. Comme sur CPC et Spectrum,
+l'effacement détruit le décor sous le sprite ; la sauvegarde et la
+restauration du fond sont prévues dans une prochaine version.
+\end{attention}
+
+\subsection{Ajouter son propre programme}
+
+Exportez \emph{sans} exemple :
+\begin{lstlisting}
+$ sprite-cli export gemme.rsprite --format msx-basic --out jeu --opt exemple=non
+\end{lstlisting}
+Le programme passe en \texttt{SCREEN~5}, charge et reloge le bloc, puis
+continue après les \texttt{DATA}, que le BASIC ignore à l'exécution.
+Écrivez la suite avec des numéros plus grands que le dernier, par
+exemple :
+\begin{lstlisting}
+1000 FOR X=0 TO 240 STEP 2:POKE B+3,0:POKE B+4,X MOD 256:POKE B+5,X\256:POKE B+6,98:POKE B+7,(X\2) MOD 2:U=USR(0):NEXT
+1010 GOTO 1010
+\end{lstlisting}
+(syntaxe illustrative, non exécutée par le projet). La gemme traverse
+l'écran en changeant de vue tous les deux points ; comme elle n'est pas
+effacée, elle laisse une traînée. La boucle de la ligne~1010 garde
+l'écran graphique affiché jusqu'à \kbd{Ctrl}+\kbd{Stop}. On peut
+enregistrer le programme complété sur la disquette par
+\texttt{SAVE"SPRITES.BAS",A}, comme pour \id{msx-basic-sprites}. Trois
+précautions :
+\begin{itemize}
+  \item gardez la variable \texttt{B} ; si elle a été perdue (après un
+    \texttt{CLEAR}, par exemple), elle se recalcule par
+    \texttt{B=PEEK(\&HFC4A)+256*PEEK(\&HFC4B)+258:DEFUSR=B}, tant que
+    \texttt{HIMEM} n'a pas changé ;
+  \item n'exécutez pas de \texttt{CLEAR} qui remonterait \texttt{HIMEM}
+    (adresse plus haute que celle de la ligne~60) : le BASIC rangerait ses
+    chaînes dans le tampon ou le bloc et écraserait la routine ou les
+    frames ;
+  \item les variables dont le nom commence par \texttt{C}, \texttt{I},
+    \texttt{L}, \texttt{S} ou \texttt{V} sont entières à cause du
+    \texttt{DEFINT} du chargeur ; utilisez un suffixe (\texttt{SC!}) pour
+    une variable réelle.
+\end{itemize}
+
+\subsection{Les autres modes}
+
+Le programme a la même structure dans tous les modes ; seuls changent
+l'instruction \texttt{SCREEN}, la ligne de palette, la taille du bloc et
+la position de l'exemple. Le même \fichier{gemme.png}, importé pour le
+MSX2+ en SCREEN~12 (sorties réelles) :
+\begin{lstlisting}
+$ sprite-cli import-png --machine msx2plus --mode sw-yjk --cell 16x16 gemme.png gemme12.rsprite
+0 erreur(s) de conformité après import
+projet créé : gemme12.rsprite
+$ sprite-cli export gemme12.rsprite --format msx-basic --out out12
+out12/gemme.bas (4151 octets)
+out12/gemme.dsk (737280 octets)
+out12/gemme.manifest.txt (1983 octets)
+\end{lstlisting}
+\begin{lstlisting}
+10 ' gemme - MSX2+ (famille A, DEFUSR et USR)
+20 ' Bloc de 1264 octets en B (calcule ligne suivante) ; afficher :
+30 ' POKE B+3,sprite:POKE B+4,x MOD 256:POKE B+5,x\256:POKE B+6,y:POKE B+7,frame:U=USR(0)
+40 SCREEN 12:COLOR 15,0,0:CLS
+50 CLEAR 200,PEEK(&HFC4A)+256*PEEK(&HFC4B)-1536
+…
+130 FOR F=0 TO 1:LINE (120,98)-(135,113),0,BF:POKE B+3,0:POKE B+4,120:POKE B+5,0:POKE B+6,98:POKE B+7,F:U=USR(0):TIME=0
+\end{lstlisting}
+Il n'y a pas de ligne \texttt{COLOR=} ; le bloc fait 1264~octets, car
+chaque point occupe un octet de VRAM (16~octets par ligne du sprite au
+lieu de~8) ; l'abscisse de l'exemple, 120, est un multiple de~4. Le
+projet portant le nom de l'image, les fichiers s'appellent encore
+\fichier{gemme.*}. Pour la même image importée dans les autres modes
+(sorties réelles), en SCREEN~6 et~7, la ligne~140 devient
+\texttt{FOR F=0 TO 1:LINE (248,98)-(263,113),0,BF:\ldots{}POKE B+4,248\ldots}
+(blocs de 496 et 752~octets) ; en SCREEN~8 et~10, l'exemple reste en
+$x = 120$ (blocs de 1264~octets).
+
+\subsection{Options de \id{msx-basic}}
+\label{sec:basic-msx-bmp-options}
+
+Les options se donnent comme pour le CPC (\lstinline{--opt clé=valeur},
+section~\ref{sec:basic-options}). Il n'y a pas d'option \id{adresse} :
+la mémoire libre d'un MSX dépend de ses lecteurs de disquette et de son
+DOS, et c'est le programme qui place et reloge le bloc à l'exécution ; ni
+d'option \id{screen} : le mode d'écran est celui du projet
+(tableau~\ref{tab:basic-msx-bmp-modes}).
+
+\begin{longtable}{@{}p{2.0cm}>{\raggedright\arraybackslash}p{4.2cm}>{\raggedright\arraybackslash}p{9.0cm}@{}}
+  \caption{Options de \id{msx-basic}}
+    \label{tab:basic-msx-bmp-options}\\
+  \toprule
+  Option & Défaut & Effet \\
+  \midrule\endfirsthead
+  \toprule
+  Option & Défaut & Effet \\
+  \midrule\endhead
+  \id{ligne} & 10 & premier numéro de ligne. \\
+  \id{pas} & 10 & écart entre deux numéros de ligne ; le dernier numéro
+    ne doit pas dépasser 65\,529, limite du MSX-BASIC. \\
+  \id{exemple} & \texttt{oui} & \texttt{non} supprime le programme
+    d'exemple. \\
+  \id{data} & \texttt{auto} & forme des \texttt{DATA} : \texttt{auto} (le
+    texte le plus court), \texttt{hex} ou \texttt{decimal}
+    (section~\ref{sec:basic-data}). \\
+  \id{frames} & toutes &
+    frames exportées de chaque sprite, \texttt{a-b} ou \texttt{n},
+    numérotées à partir de~0 ; elles sont renumérotées à partir de~0 dans
+    le programme. \\
+  \bottomrule
+\end{longtable}
+
+\paragraph{Exemple : lignes à partir de 1000 de 5 en 5, sans exemple, en
+décimal, seconde vue seulement.} Sortie réelle :
+\begin{lstlisting}
+$ sprite-cli export gemme.rsprite --format msx-basic --out outo --opt ligne=1000 --opt pas=5 --opt exemple=non --opt data=decimal --opt frames=1
+outo/gemme.bas (2799 octets)
+outo/gemme.dsk (737280 octets)
+outo/gemme.manifest.txt (1925 octets)
+\end{lstlisting}
+Début et fin du programme :
+\begin{lstlisting}
+1000 ' gemme - MSX2 (famille A, DEFUSR et USR)
+1005 ' Bloc de 496 octets en B (calcule ligne suivante) ; afficher :
+…
+1025 CLEAR 200,PEEK(&HFC4A)+256*PEEK(&HFC4B)-768
+1030 DEFINT C,I,L,S,V:B=PEEK(&HFC4A)+256*PEEK(&HFC4B)+258:DEFUSR=B:A=B
+1035 RESTORE 1065:READ N
+1040 FOR L=1 TO N:READ K:S=0:FOR I=1 TO K:READ V:POKE A,V:A=A+1:S=S+V:NEXT I:READ C
+1045 IF S<>C THEN PRINT "Erreur dans la ligne DATA";1065+L*5:END
+1050 NEXT L
+1055 READ R:FOR I=1 TO R:READ O:W=PEEK(B+O)+256*PEEK(B+O+1)+B:IF W>65535! THEN W=W-65536!
+1060 POKE B+O,W-256*INT(W/256):POKE B+O+1,INT(W/256):NEXT I
+1065 DATA 31
+…
+1220 DATA 16,255,0,255,0,255,0,255,0,255,0,255,0,255,0,255,0,2040
+1225 DATA 18,1,11,17,20,31,38,65,68,81,94,104,136,142,153,157
+1230 DATA 172,176,232
+\end{lstlisting}
+Avec une seule frame, le bloc ne fait plus que 496~octets et
+\texttt{CLEAR} réserve 768~octets. La vue bleue et blanche devient la
+frame~0. Le manifeste recopie les options :
+\begin{lstlisting}
+options     : data=decimal, exemple=non, frames=1, ligne=1000, pas=5
+…
+gemme.bas : MSX-BASIC, SCREEN 5 ; bloc de 496 octets (18 mots relogés au chargement) placé sous HIMEM, tampon de 256 octets dessous ; DEFUSR=B puis POKE B+3,sprite:POKE B+4,x MOD 256:POKE B+5,x\256:POKE B+6,y:POKE B+7,frame:U=USR(0) ; DATA en décimal (2799 caractères, 2164 en hexadécimal).
+\end{lstlisting}
+
+\paragraph{Forme des \texttt{DATA}.} Les lignes \texttt{DATA} du bloc ont
+la même forme que sur CPC (section~\ref{sec:basic-data}) : 32~octets par
+ligne en hexadécimal, 16 en décimal, avec une première ligne qui donne
+leur nombre et une somme de contrôle par ligne ; le chargeur décode
+l'hexadécimal par \texttt{VAL("\&H"+MID\$(D\$,I,2))}. Elles sont suivies
+des lignes de relogement : le nombre de mots, puis leurs positions dans
+le bloc, en décimal, 16 nombres par ligne, sans somme de contrôle. Comme
+pour \id{msx-basic-sprites}, le choix automatique compare la longueur des
+deux textes : l'hexadécimal l'emporte presque toujours (gemme : 2930
+caractères contre 3840 en décimal).
+
+\subsection{Charger le programme}
+\label{sec:basic-msx-bmp-charger}
+
+La disquette est faite comme celle de \id{msx-basic-sprites}
+(section~\ref{sec:basic-msx-charger}) : \fichier{AUTOEXEC.BAS} lance
+\fichier{SPRITES.BAS} au démarrage du Disk BASIC, et sans démarrage
+automatique, \texttt{RUN"SPRITES.BAS"} le lance. Il faut un MSX2 au moins
+(MSX-BASIC~2.0, qui connaît SCREEN~5 à~8), et un MSX2+ ou un turbo~R
+pour SCREEN~10 et~12, avec un lecteur de disquette, sa ROM de disque et un
+vrai BASIC (pas une machine C-BIOS). Commandes employées pour la
+vérification :
+\begin{lstlisting}
+msxec -m1 gemme.dsk                                   # MSX2 (ROM MSX BASIC de 1985)
+msxec -m2 gemme.dsk                                   # MSX2+ (ROM de 1988)
+openmsx -machine Panasonic_FS-A1GT -diska gemme.dsk   # turbo R
+\end{lstlisting}
+Rien n'a été essayé sur un MSX réel ; la copie de l'image sur une
+disquette 720~Kio, ou des deux fichiers sur une disquette FAT12 déjà
+formatée, se fait comme pour \id{msx-basic-sprites}.
+
+\paragraph{Mémoire disponible.} Le programme BASIC commence en
+\texttt{\&8000} ; selon l'hypothèse retenue par l'exporteur,
+\texttt{HIMEM} vaut environ \texttt{\&DE00} avec un lecteur de
+disquette, moins avec deux lecteurs ou MSX-DOS~2 (valeur non mesurée pour
+ce manuel). Le programme, ses variables, le tampon et le bloc doivent
+tenir entre les deux. L'exporteur refuse donc un programme dont le texte,
+le bloc et le tampon dépassent ensemble environ 20\,000~octets
+(estimation fondée sur la longueur du texte ASCII, avec une marge pour
+les variables). Essai
+réel en SCREEN~5 : un sprite de 64×72 points, une frame (bloc de
+4848~octets, programme de 13\,327~caractères), est accepté ; un sprite de
+64×80 points est refusé (section~\ref{sec:basic-msx-bmp-depannage}).
+
+\subsection{Le manifeste}
+\label{sec:basic-msx-bmp-manifeste}
+
+Partie \texttt{Contenu} du manifeste de l'étape~3 (sortie réelle) :
+\begin{lstlisting}
+## Contenu
+gemme.bas : MSX-BASIC, SCREEN 5 ; bloc de 752 octets (18 mots relogés au chargement) placé sous HIMEM, tampon de 256 octets dessous ; DEFUSR=B puis POKE B+3,sprite:POKE B+4,x MOD 256:POKE B+5,x\256:POKE B+6,y:POKE B+7,frame:U=USR(0) ; DATA en hexadécimal (2930 caractères, 3840 en décimal).
+sprite 0 : « gemme », 16×16 pixels, 8 octet(s) par ligne, 2 frame(s), 256 octets par frame (masque, octet VRAM)
+gemme.dsk : disquette 720 Ko, SPRITES.BAS et AUTOEXEC.BAS (RUN"SPRITES.BAS") lancé au démarrage du Disk BASIC.
+exemple à partir de la ligne 140 : premier sprite au centre, frames enchaînées (TIME), effacées par LINE …,0,BF.
+\end{lstlisting}
+On y trouve le mode d'écran, la taille du bloc et le nombre de mots
+relogés, l'appel, la forme des \texttt{DATA} retenue avec la longueur du
+programme dans les deux formes, puis, pour chaque sprite, sa taille en
+points et en octets de VRAM par ligne et ses frames (un octet de masque
+et un octet de VRAM par octet d'écran, format commun à \id{msx2-bitmap},
+\id{msx2plus-yae} et \id{msx2plus-yjk}), le contenu de la disquette et la
+première ligne de l'exemple. L'en-tête indique le statut \enquote{validé
+par émulateur} et, s'il y en a, les options. L'adresse du bloc n'y figure
+pas : elle n'est connue qu'à l'exécution.
+
 \section{Vérification}
 \label{sec:basic-verif}
 
@@ -1686,16 +2237,43 @@ programme MSX1 n'a été exécuté que sur le modèle MSX1 ; rien n'a été
 essayé sur un MSX réel.
 \end{verif}
 
+\begin{verif}
+\id{msx-basic} est \textbf{validé par émulateur} (28 novembre 2026). La
+commande \lstinline{cargo run -p sprite-verify -- msx-basic-bitmap}
+exporte sans exemple, pour chaque mode, un projet de test dont le sprite
+a deux frames (la seconde avec des groupes de points transparents en
+plus), complète le programme par un fond à motif (octet \texttt{\&5A}
+écrit par \texttt{VPOKE}) autour de deux positions, l'affichage des
+frames~0 et~1 à ces positions et deux appels hors de l'écran qui ne
+doivent rien dessiner, place le tout avec \fichier{AUTOEXEC.BAS} sur la
+disquette de l'export et la fait démarrer par le Disk BASIC :
+\textbf{0 différence dans les onze cas}, à savoir msxec 20241224
+\cite{msxec} avec les ROM MSX BASIC de Microsoft et le Disk BASIC~1.0
+(MSX2 de 1985 : SCREEN~5, 6, 7 et~8 ; MSX2+ de 1988 : SCREEN~5), écran
+capturé comparé point par point dans les rectangles de test, et openMSX
+19.1 \cite{openmsx} sur un Panasonic FS-A1GT (turbo~R, ROM système de
+l'utilisateur) en SCREEN~5, 6, 7, 8, 10 et~12, où la \textbf{VRAM} est
+relue par le débogueur de l'émulateur et comparée octet par octet. Le code
+machine du bloc et la liste des mots à reloger sont en outre comparés,
+par un test, à l'assemblage de son source par sjasmplus à une autre
+adresse. Les programmes d'exemple en SCREEN~5 et~12 ont été lancés sur le
+modèle MSX2+ de msxec (sprite centré), sans comparaison point par point.
+SCREEN~10 et~12 n'ont pas été exécutés sur la ROM MSX2+ de msxec (couleurs
+YJK trop proches pour une capture), mais sur le turbo~R. Rien n'a été
+essayé sur un MSX réel.
+\end{verif}
+
 \section{Limites}
 \label{sec:basic-limites}
 
 \begin{itemize}
   \item \textbf{Trois machines} : Amstrad CPC 464/664/6128, modes 0,
-    1 et~2, ZX Spectrum 48K (128K en mode~48), et MSX (MSX1, MSX2, MSX2+,
-    turbo~R) pour les seuls sprites matériels. Le \textbf{CPC Plus}
+    1 et~2, ZX Spectrum 48K (128K en mode~48), et MSX (sprites matériels
+    du MSX1, du MSX2, du MSX2+ et du turbo~R ; modes bitmap SCREEN~5 à~8,
+    10 et~12 du MSX2, du MSX2+ et du turbo~R). Le \textbf{CPC Plus}
     n'est pas proposé : ses encres sont celles de l'ASIC, que \texttt{INK}
-    ne sait pas programmer. Modes bitmap du MSX (famille~A), famille~C
-    hors Spectrum, famille~D hors MSX, et autres machines : prévus.
+    ne sait pas programmer. Famille~C hors Spectrum, famille~D hors MSX,
+    et autres machines : prévus.
   \item \textbf{Pas de découpage} aux bords de l'écran : un sprite qui
     dépasserait n'est pas dessiné du tout.
   \item \textbf{Pas de sauvegarde du fond} : le sprite recouvre l'écran,
@@ -1740,6 +2318,18 @@ essayé sur un MSX réel.
     par ligne reste à la charge de votre programme. Les sprites matériels
     ne modifiant pas l'écran, la sauvegarde du fond prévue pour les
     familles A et~B ne concerne pas cet exporteur.
+  \item \textbf{MSX, modes bitmap} (\id{msx-basic}) : pas de découpage
+    aux bords ; pas de sauvegarde du fond (l'exemple efface par
+    \texttt{LINE \ldots,0,BF}, avec la couleur~0 de la palette) ;
+    abscisse arrondie à l'octet de VRAM, ou au groupe de 4~points en
+    SCREEN~10 et~12 ; affichage dans la page~0 de la VRAM seulement ;
+    palette (SCREEN~5, 6, 7 et~10) du premier sprite, partagée avec
+    l'écran ; programme, tampon et bloc limités ensemble à environ
+    20\,000~octets (en SCREEN~5, un sprite de 64×72 points en une frame est
+    accepté, un de 64×80 refusé) ; au plus 255 sprites, 255 frames par
+    sprite, 255~octets de large et 212 lignes par sprite. SCREEN~11 n'est
+    pas employé (le programme de \id{sw-yae} passe en SCREEN~10). Le délai
+    de l'exemple suppose une machine à 60~Hz.
 \end{itemize}
 
 \section{Dépannage}
@@ -1799,9 +2389,11 @@ erreur : export non pris en charge : le bloc &A500–&A7E2 dépasse HIMEM (&A67B
   \item[Les exporteurs BASIC ne sont pas proposés] Le projet n'est ni
     un projet Amstrad CPC en mode 0, 1 ou~2, ni un projet ZX Spectrum, ni
     un projet MSX en sprites matériels (\id{msx1/hw-sprite},
-    \id{hw-sprite-m2} du MSX2, du MSX2+ ou du turbo~R) : pour le CPC Plus
-    et les modes bitmap du MSX, ils ne sont pas encore disponibles ; pour
-    une autre machine, ils sont prévus.
+    \id{hw-sprite-m2} du MSX2, du MSX2+ ou du turbo~R), ni un projet MSX2,
+    MSX2+ ou turbo~R dans un mode bitmap (\id{sw-screen5} à
+    \id{sw-screen8}, \id{sw-yae}, \id{sw-yjk}) : pour le CPC Plus, ils ne
+    sont pas encore disponibles ; pour une autre machine, ils sont
+    prévus.
 \end{description}
 
 \paragraph{Spécifique au ZX Spectrum.}
@@ -1905,4 +2497,68 @@ erreur : export non pris en charge : 65 frames : la table des motifs en contient
   \item[Les sprites ont disparu après \texttt{SCREEN}] Une instruction
     \texttt{SCREEN} avec une taille de sprites réinitialise les sprites ;
     relancez le programme par \texttt{RUN}.
+\end{description}
+
+\paragraph{Spécifique aux modes bitmap du MSX (\id{msx-basic}).}
+\label{sec:basic-msx-bmp-depannage}
+\begin{description}
+  \item[\enquote{\ldots{} dépassent la mémoire du BASIC MSX (environ 20000
+    octets)}] Le programme, le tampon et le bloc ne tiennent pas ensemble
+    sous \texttt{HIMEM} (section~\ref{sec:basic-msx-bmp-charger}). Le
+    nombre donné pour le bloc comprend le tampon de 256~octets. Exportez
+    moins de frames (\lstinline{--opt frames=0-3}), un seul sprite
+    (\lstinline{--sprite}), ou des sprites plus petits ; sans exemple, le
+    programme est un peu plus court. Exemple réel, sprite de 64×80 points
+    en SCREEN~5 :
+\begin{lstlisting}
+$ sprite-cli export big64x80.rsprite --format msx-basic --out ob64x80
+erreur : export non pris en charge : programme (14639 octets) et bloc (5616 octets) dépassent la mémoire du BASIC MSX (environ 20000 octets) : réduire le nombre de frames (--opt frames=) ou de sprites
+\end{lstlisting}
+  \item[\enquote{option « adresse » inconnue de « msx-basic »}] C'est
+    normal : le programme place et reloge lui-même le bloc ; la liste des
+    options valides suit le message. Sortie réelle :
+\begin{lstlisting}
+$ sprite-cli export gemme.rsprite --format msx-basic --out x --opt adresse=0x9000
+erreur : export non pris en charge : option « adresse » inconnue de « msx-basic » (options : ligne, pas, exemple, data, frames)
+\end{lstlisting}
+  \item[\enquote{sprite « gemme » : aucune frame dans l'intervalle
+    demandé}] L'intervalle de \lstinline{--opt frames=} ne contient aucune
+    frame de ce sprite (ici \lstinline{--opt frames=5} pour un sprite de
+    deux frames, numérotées 0 et~1).
+  \item[\enquote{numéros de ligne au-delà de 65 529}] Diminuez
+    \id{ligne} ou \id{pas}.
+  \item[\enquote{Erreur dans la ligne DATA 190}] La somme des octets de
+    la ligne~190 ne correspond pas (listing mal recopié ou fichier
+    modifié) ; corrigez la ligne d'après le \fichier{.bas} exporté, puis
+    \texttt{RUN}. Les lignes de relogement, à la fin, n'ont pas de somme
+    de contrôle : une faute de frappe y passe inaperçue au chargement et
+    peut faire planter la machine au premier \texttt{USR} ; comparez-les
+    au \fichier{.bas} exporté.
+  \item[Le sprite ne s'affiche pas] Vérifiez les paramètres : numéros de
+    sprite et de frame à partir de~0, $x$ en points du mode sur deux
+    octets (\texttt{B+4} et \texttt{B+5}), $y$ de 0 à~211 compté depuis le
+    haut, sprite entièrement dans l'écran
+    (section~\ref{sec:basic-msx-bmp-appel}). Un appel invalide ne produit
+    aucun message. L'appel doit venir d'une ligne du programme : en mode
+    direct, l'écran est revenu en mode texte.
+  \item[Projet SCREEN~10 ou~12 sur un MSX2] Ces modes demandent le
+    V9958 et le MSX-BASIC d'un MSX2+ ou d'un turbo~R ; le MSX2 ne les a
+    pas (cas non essayé par le projet). Lancez la disquette sur un MSX2+
+    émulé (\texttt{msxec -m2}) ou sur un turbo~R.
+  \item[L'écran ou le rectangle de l'exemple n'est pas noir] Le fond et
+    l'effacement emploient la couleur~0, c'est-à-dire l'entrée~0 de la
+    palette du projet en SCREEN~5, 6, 7 et~10
+    (section~\ref{sec:basic-msx-bmp-exemple}) ; donnez au projet une
+    palette dont l'entrée~0 est la couleur de fond voulue.
+  \item[Le décor change de couleur] La palette du premier sprite
+    (\texttt{COLOR=}) est celle de tout l'écran : dessinez le décor avec
+    les couleurs de cette palette.
+  \item[Le sprite laisse une traînée] La routine ne sauvegarde pas le
+    fond : effacez l'ancienne position (\texttt{LINE \ldots,BF}, ou
+    redessin du décor) avant d'afficher la nouvelle.
+  \item[Plantage après une modification du programme] Un \texttt{CLEAR}
+    qui remonte \texttt{HIMEM}, ou une variable \texttt{B} modifiée, fait
+    écraser le bloc ou appeler une mauvaise adresse ; relancez par
+    \texttt{RUN} et gardez \texttt{B} et le \texttt{CLEAR} du programme
+    (section~\ref{sec:basic-msx-bmp-programme}).
 \end{description}
