@@ -790,6 +790,29 @@ Points d'attention :
         privée \code{run\_case}) ; \code{cpc::test\_project} et
         \code{cpc::classify} deviennent \code{pub(crate)}.
     \end{itemize}
+    Export BASIC du ZX Spectrum (28~novembre 2026, ADR-050, hors cahier,
+    section~\ref{sec:basic-zx-archi}, listing~\ref{lst:basic-zx-api}),
+    sans rupture d'API :
+    \begin{itemize}
+      \item \code{sprite\_formats::export} : exporteurs \code{ZxBasic}
+        (\code{zx-basic}) et \code{ZxBoriel} (\code{zx-boriel}), placés
+        après \code{SpectrumAsm}, 59~exporteurs au registre ;
+      \item \code{sprite\_formats::basic::zx} (module nouveau) :
+        \code{ZXB\_STUB}, \code{ZXB\_CODE}, \code{ZXB\_RELOC},
+        \code{ZXB\_PARAMS}, \code{PROG}, \code{UDG}, \code{SpriteData},
+        \code{blob\_len}, \code{blob}, \code{Example}, \code{Params},
+        \code{Generated}, \code{program} ;
+        \code{sprite\_formats::basic::zx\_boriel} (module nouveau) :
+        \code{to\_zxbasm}, \code{program}, \code{Example} (réexporté de
+        \code{basic::zx}) (tableau~\ref{tab:basic-zx-api}) ;
+      \item \code{sprite\_formats::native::zx\_tap} (module nouveau) :
+        \code{tokenize}, \code{program\_tap} ;
+      \item côté \crate{sprite-verify} (API interne) : module
+        \code{zx\_basic} (cibles \code{zx-basic} et \code{zx-boriel},
+        fonctions \code{run}, \code{run\_boriel} et privée
+        \code{run\_target}) ; \code{spectrum::POSITIONS}, \code{Zx},
+        \code{norm} et \code{classify} deviennent \code{pub(crate)}.
+    \end{itemize}
     L'extrait du listing~\ref{lst:scene-api} (chapitre~\ref{chap:modele})
     montre la création, la validation et le rendu d'une scène.
 \end{itemize}
@@ -2528,7 +2551,12 @@ chaînes \code{clé=valeur} que la CLI ; \code{Exporter::options()} décrit
 celles qu'un exporteur accepte (nom, description, valeur par défaut), ce qui
 permet à une interface de les proposer. Le module \code{basic} est utilisable
 seul, par exemple pour reloger le binaire du CPC à une adresse choisie ou
-produire des lignes \code{DATA} à somme de contrôle. L'extrait suivant a été
+produire des lignes \code{DATA} à somme de contrôle ; de même,
+\code{basic::zx::blob}, \code{native::zx\_tap::tokenize} et
+\code{program\_tap} relogent le binaire du Spectrum, tokenisent un
+programme Sinclair BASIC et en font une cassette (signatures au
+listing~\ref{lst:basic-zx-api} ; aucun extrait du Spectrum n'a été compilé
+hors dépôt pour ce manuel). L'extrait suivant a été
 compilé et exécuté le 28~novembre 2026 dans un crate de même structure que
 celui du listing~\ref{lst:snippet-crate} (sans \crate{sprite-render} ni
 \code{serde\_json}), avec \code{rustc 1.93.0}, puis vérifié par
@@ -2920,7 +2948,7 @@ d'erreur, préfixé \enquote{erreur :}).
   \code{new} & \code{--machine --mode [--size LxH] [--name] sortie} & \code{find\_mode}, \code{is\_editable}, \code{size\_rule.accepts} (taille refusée si non permise par le mode), \code{default\_palette}, \code{default\_fill}, \code{Project::new}, \code{save\_project} \\
   \code{info} & \code{projet} & \code{load\_project}, \code{Project::sprites}, \code{Project::scenes} (nom, taille, nombre de placements) \\
   \code{validate} & \code{projet} & \code{validate\_project}, \code{Location::describe} \\
-  \code{export} & \code{projet --format ID --out DIR [--sprite planche:index] [--opt clé=valeur]\dots} & \code{ExportOptions::parse}, \code{run\_export\_with}, \code{write\_outputs} ; \code{ID} parmi les 57 exporteurs (liste : \code{sprite-cli exporters}, au 28~novembre 2026), dont \code{zx-asm}, \code{cpc-basic} et \code{code-c|code-rust|code-python} ; option non déclarée par l'exporteur : erreur \\
+  \code{export} & \code{projet --format ID --out DIR [--sprite planche:index] [--opt clé=valeur]\dots} & \code{ExportOptions::parse}, \code{run\_export\_with}, \code{write\_outputs} ; \code{ID} parmi les 59 exporteurs (liste : \code{sprite-cli exporters}, au 28~novembre 2026, après l'ajout de \code{zx-basic} et \code{zx-boriel}), dont \code{zx-asm}, \code{cpc-basic}, \code{zx-basic} et \code{code-c|code-rust|code-python} ; option non déclarée par l'exporteur : erreur \\
   \code{convert} & \code{projet --machine --mode [--repair] sortie} & \code{convert\_project}, \code{save\_project} \\
   \code{import-png} & \code{png --machine --mode [--cell LxH] [--rebuild-palette] sortie} & \code{import\_png}, \code{validate\_project}, \code{save\_project} \\
   \code{matrix} & \code{[--format markdown|latex] [--output FICHIER]} & \code{matrix::markdown}, \code{matrix::latex} \\

@@ -1,0 +1,76 @@
+% Tokenisation Sinclair BASIC et cassette .tap (native::zx_tap).
+% Octets des tests tokenizer_reference_lines (lignes « 10 PRINT "A";x » et
+% « 20 GO TO 10 ») et tap_blocks_and_checksums (programme « 10 STOP »,
+% nom SPRITES, lancement en ligne 10) de
+% crates/sprite-formats/src/native/zx_tap.rs. Pour le .tap, le test contrôle
+% les octets 0 à 17, le contrôle de l'en-tête (position 20, recalculé par
+% OU exclusif) et les octets 21 à 29 ; la seconde longueur (18-19) et le
+% contrôle final (30) découlent de program_tap (calcul refait à la main :
+% &06 &00 et &18).
+\begin{tikzpicture}[
+    byte/.style={draw, font=\scriptsize\ttfamily, minimum width=0.62cm,
+      minimum height=0.5cm, inner sep=0pt, anchor=west},
+    lbl/.style={font=\tiny, align=center, inner sep=1pt},
+    brace/.style={decorate, decoration={brace, mirror, amplitude=3pt, raise=1pt}},
+    ttl/.style={font=\footnotesize\bfseries, anchor=west},
+    idx/.style={font=\tiny\ttfamily, text=black!55, anchor=south, inner sep=1pt}]
+  \def\w{0.62}
+  % Accolade sous les cellules #1 à #2, étiquette #3.
+  \def\grp#1#2#3{\draw[brace] (#1.south west) -- (#2.south east)
+    node[midway, below=4pt, lbl] {#3};}
+
+  % ------------------------------------------------ 10 PRINT "A";x
+  \node[ttl] at (-0.05,0.6) {Ligne tokenisée : \texttt{10 PRINT "A";x} (11~octets)};
+  \foreach \h/\c [count=\i from 0] in {00/classhead,0A/classhead,07/enumhead,00/enumhead,F5/traithead,22/white,41/white,22/white,3B/white,78/white,0D/appnode}
+    \node[byte, fill=\c] (a\i) at ({\i*\w},0) {\h};
+  \grp{a0}{a1}{numéro\\10}
+  \grp{a2}{a3}{longueur\\7}
+  \grp{a4}{a4}{\texttt{PRINT}}
+  \grp{a5}{a9}{\texttt{"A";x} copié en ASCII}
+  \grp{a10}{a10}{fin}
+  \node[font=\tiny, anchor=west, text width=4.3cm, align=left] at (9.0,0)
+    {numéro de ligne sur 2~octets gros-boutiste ; longueur (texte tokenisé et \&0D) sur 2~octets petit-boutiste};
+
+  % ------------------------------------------------ 20 GO TO 10
+  \node[ttl] at (-0.05,-1.4) {Ligne tokenisée : \texttt{20 GO TO 10} (14~octets)};
+  \foreach \h/\c [count=\i from 0] in {00/classhead,14/classhead,0A/enumhead,00/enumhead,EC/traithead,31/white,30/white,0E/notebg,00/notebg,00/notebg,0A/notebg,00/notebg,00/notebg,0D/appnode}
+    \node[byte, fill=\c] (b\i) at ({\i*\w},-2.0) {\h};
+  \grp{b0}{b1}{numéro\\20}
+  \grp{b2}{b3}{longueur\\10}
+  \grp{b4}{b4}{\texttt{GO TO}}
+  \grp{b5}{b6}{chiffres\\\texttt{10}}
+  \grp{b7}{b7}{\&0E}
+  \grp{b8}{b12}{forme entière cachée\\\texttt{00 00} \textit{lo hi} \texttt{00}}
+  \grp{b13}{b13}{fin}
+  \node[font=\tiny, anchor=west, text width=4.3cm, align=left] at (9.0,-2.0)
+    {mot-clé : un octet de \&A5 (\texttt{RND}) à \&FF (\texttt{COPY}) ; espaces hors chaînes supprimés ; nombre : chiffres ASCII, \&0E, 5~octets (entier 0 à 65\,535 seulement)};
+
+  % ------------------------------------------------ cassette .tap
+  \node[ttl] at (-0.05,-3.45) {Cassette \texttt{program\_tap("SPRITES", 10 STOP, 10)} (31~octets)};
+  \foreach \h/\c [count=\i from 0] in {13/enumhead,00/enumhead,00/classhead,00/traithead,53/white,50/white,52/white,49/white,54/white,45/white,53/white,20/white,20/white,20/white,06/notebg,00/notebg,0A/notebg,00/notebg,06/notebg,00/notebg,70/appnode} {
+    \node[byte, fill=\c] (t\i) at ({\i*\w},-4.25) {\h};
+    \node[idx] at (t\i.north) {\i};
+  }
+  \grp{t0}{t1}{longueur\\19}
+  \grp{t2}{t2}{\&00}
+  \grp{t3}{t3}{type\\0}
+  \grp{t4}{t13}{nom sur 10~octets, complété d'espaces}
+  \grp{t14}{t15}{longueur\\6}
+  \grp{t16}{t17}{lancement\\ligne 10}
+  \grp{t18}{t19}{longueur\\6}
+  \grp{t20}{t20}{XOR}
+  \node[font=\tiny, anchor=west] at ($(t20.east)+(0.15,0)$) {en-tête (17~octets)};
+
+  \foreach \h/\c [count=\i from 0] in {08/enumhead,00/enumhead,FF/classhead,00/white,0A/white,02/white,00/white,E2/white,0D/white,18/appnode} {
+    \node[byte, fill=\c] (d\i) at ({\i*\w},-6.0) {\h};
+    \pgfmathtruncatemacro{\n}{\i+21}
+    \node[idx] at (d\i.north) {\n};
+  }
+  \grp{d0}{d1}{longueur\\8}
+  \grp{d2}{d2}{\&FF}
+  \grp{d3}{d8}{programme tokenisé (\texttt{10 STOP})}
+  \grp{d9}{d9}{XOR}
+  \node[font=\tiny, anchor=west] at ($(d9.east)+(0.15,0)$) {données};
+  \node[font=\tiny, anchor=north west, text width=13cm, align=left] at (-0.05,-7.0)
+    {Chaque bloc : longueur (données $+ 2$, petit-boutiste), indicateur (\&00 en-tête, \&FF données), données, contrôle $=$ OU exclusif de l'indicateur et des données. En-tête : type~0 (programme), nom, longueur, ligne de lancement, longueur du programme sans variables (positions 18--19). Les numéros au-dessus des octets sont les positions dans le fichier.};
+\end{tikzpicture}

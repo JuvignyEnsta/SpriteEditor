@@ -2,8 +2,10 @@
 % 07-exports.tex). Sources : crates/sprite-formats/src/basic/{mod,cpc}.rs,
 % native/cpc_dsk.rs, export.rs (ExportOption, ExportOptions,
 % run_export_with, CpcBasic, CpcBasicExt), sprite-cli/src/main.rs,
-% sprite-verify/src/cpc_basic.rs ; décisions : ADR-050,
-% docs/requirements/proposition-export-basic.md.
+% sprite-verify/src/cpc_basic.rs ; ZX Spectrum : basic/{zx,zx_boriel}.rs,
+% native/zx_tap.rs, export.rs (ZxBasic, ZxBoriel, zx_basic_sprites),
+% sprite-verify/src/zx_basic.rs, [zx-basic] de verification.md ;
+% décisions : ADR-050, docs/requirements/proposition-export-basic.md.
 \section{Programmes BASIC (hors cahier, 28~novembre 2026)}
 \label{sec:exp-basic}
 
@@ -14,11 +16,15 @@ décisions de l'utilisateur et l'avancement sont tenus dans
 \fichier{docs/requirements/proposition-export-basic.md} (§§~7 et~8) ; la
 décision d'architecture est ADR-050 ; l'exigence est la ligne F34 de
 \fichier{traceability.md} ; la vérification est consignée sous
-\code{[cpc-basic]} dans \fichier{verification.md}. La proposition distingue
-quatre familles de programmes (tableau~\ref{tab:basic-families}) ; la
-première machine traitée est l'Amstrad CPC (464, 664, 6128), dans les
-familles~A et~B, en modes 0, 1 et~2, avec le statut \enquote{validé par
-émulateur} (cpcec, section~\ref{sec:verif-cpc-basic}).
+\code{[cpc-basic]} et \code{[zx-basic]} dans \fichier{verification.md}. La
+proposition distingue quatre familles de programmes
+(tableau~\ref{tab:basic-families}) ; la première machine traitée est
+l'Amstrad CPC (464, 664, 6128), dans les familles~A et~B, en modes 0, 1
+et~2, la seconde le ZX Spectrum (48K, et 128K en mode~48), dans les
+familles~A et~C (section~\ref{sec:basic-zx-archi}), toutes deux avec le
+statut \enquote{validé par émulateur} (cpcec,
+section~\ref{sec:verif-cpc-basic} ; ZXSEC,
+section~\ref{sec:basic-zx-verif}).
 
 \begin{table}[htbp]
   \centering
@@ -29,9 +35,9 @@ familles~A et~B, en modes 0, 1 et~2, avec le statut \enquote{validé par
     \toprule
     Famille & Principe & État \\
     \midrule
-    A.~Routine en \code{DATA} & la routine assembleur déjà validée et les données des sprites sont écrites en lignes \code{DATA} ; un chargeur les place en mémoire par \code{POKE}, puis le BASIC appelle la routine (\code{CALL}, \code{USR}, \code{SYS}\dots) avec n° de sprite, position et n° de frame & CPC : \code{cpc-basic} \\
+    A.~Routine en \code{DATA} & la routine assembleur déjà validée et les données des sprites sont écrites en lignes \code{DATA} ; un chargeur les place en mémoire par \code{POKE}, puis le BASIC appelle la routine (\code{CALL}, \code{USR}, \code{SYS}\dots) avec n° de sprite, position et n° de frame & CPC : \code{cpc-basic} ; Spectrum : \code{zx-basic} \\
     B.~Extension du BASIC & la routine devient une nouvelle instruction, quand la machine le permet & CPC : \code{cpc-basic-ext} (RSX \code{|SPRITE}) \\
-    C.~BASIC \enquote{moderne} & source pour un compilateur (ugBASIC, Boriel ZX Basic\dots) & ugBASIC compilé pour la cible \code{cpc}, aucun exporteur \\
+    C.~BASIC \enquote{moderne} & source pour un compilateur (ugBASIC, Boriel ZX Basic\dots) & Spectrum : \code{zx-boriel} (Boriel ZX Basic) ; ugBASIC compilé pour la cible \code{cpc}, sans exporteur \\
     D.~Instructions natives & instructions de sprites du BASIC d'origine (MSX \code{PUT SPRITE}, TI \code{CALL SPRITE}\dots), sans routine & à venir \\
     \bottomrule
   \end{tabularx}
@@ -56,17 +62,23 @@ du compilateur pour la famille~C. Le code se répartit ainsi
     lignes (\code{Program}, \code{numbering}), lignes \code{DATA} à somme de
     contrôle (\code{data\_payloads}), forme des \code{DATA}
     (\code{DataFormat}, \code{data\_choice}) ;
-  \item un sous-module par machine, ici \fichier{basic/cpc.rs}
-    (\code{basic::cpc}) : binaire chargé par le programme, dialecte, appel de
+  \item un sous-module par machine et, au besoin, par famille :
+    \fichier{basic/cpc.rs} (\code{basic::cpc}) pour le CPC,
+    \fichier{basic/zx.rs} (\code{basic::zx}, famille~A) et
+    \fichier{basic/zx\_boriel.rs} (\code{basic::zx\_boriel}, famille~C)
+    pour le Spectrum : binaire chargé par le programme, dialecte, appel de
     la routine, programme d'exemple ;
   \item le conteneur chargeable, format de la machine réutilisable hors du
     BASIC, dans \code{native} : \fichier{native/cpc\_dsk.rs} pour la
-    disquette du CPC ;
-  \item les exporteurs \code{CpcBasic} et \code{CpcBasicExt} dans
-    \fichier{export.rs}, qui encodent les frames (\code{cpc::encode\_frame},
+    disquette du CPC, \fichier{native/zx\_tap.rs} pour la tokenisation et
+    la cassette du Spectrum ;
+  \item les exporteurs dans \fichier{export.rs} : \code{CpcBasic} et
+    \code{CpcBasicExt}, qui encodent les frames (\code{cpc::encode\_frame},
     format \code{cpc-linear} masqué), appellent \code{basic::cpc::program}
     puis \code{cpc\_dsk::build}, et rédigent le manifeste (fonction privée
-    \code{cpc\_basic\_export}).
+    \code{cpc\_basic\_export}) ; \code{ZxBasic} et \code{ZxBoriel}, qui
+    partagent la fonction privée \code{zx\_basic\_sprites}
+    (section~\ref{sec:basic-zx-archi}).
 \end{itemize}
 
 Le BASIC charge des \emph{octets} : aucun assembleur n'est appelé au moment
@@ -141,7 +153,8 @@ engendre donc le programme entier dans les deux formes (fonction privée
 \code{Generated::other\_len} conserve la longueur de l'autre forme, que le
 manifeste annonce. La comparaison porte sur la longueur du texte ASCII
 complet ; la taille du programme une fois tokenisé par l'interpréteur
-n'est pas calculée. En pratique l'hexadécimal l'emporte : pour un sprite de
+n'est pas calculée pour le CPC (le Spectrum, lui, compare les tailles
+tokenisées, section~\ref{sec:basic-zx-program}). En pratique l'hexadécimal l'emporte : pour un sprite de
 8×8~points en mode~1 (bloc de 259~octets), 1\,305~caractères contre
 1\,719 en décimal (manifeste du listing~\ref{lst:basic-manifest}).
 
@@ -611,7 +624,7 @@ enregistrements) et retrouve leurs octets ; un nom trop long est refusé.
   \label{fig:cpc-dsk}
 \end{figure}
 
-\subsection{Vérification, statut et suite}
+\subsection{Vérification et statut du CPC}
 \label{sec:basic-status}
 
 \code{cpc-basic} et \code{cpc-basic-ext} ont le statut
@@ -627,12 +640,935 @@ dans le répertoire), les options \code{data=decimal}, \code{adresse=\&9000},
 \code{ligne=100}, \code{pas=5}, \code{exemple=non}, et le refus d'une option
 inconnue et d'un intervalle \code{frames} vide.
 
-Pour la famille~C, ugBASIC \cite{ugbasic} (compilateur BASIC multi-cibles)
-a été cloné avec ses sous-modules dans \fichier{\textasciitilde/Logiciels/ugbasic}
-et construit pour la cible \code{cpc} (\code{ugbc.cpc} et la chaîne z88dk) ;
-un exemple compilé tourne dans cpcec, mais aucun exporteur n'existe encore.
-Les machines suivantes de la première tranche (proposition, §~4), la
-sauvegarde du fond et les autres limites sont recensées
-section~\ref{sec:limitations} et dans la feuille de route
-(section~\ref{sec:roadmap}) ; la procédure d'ajout d'un exporteur BASIC est
-section~\ref{sec:ajout-basic}.
+% ===========================================================================
+\subsection{ZX Spectrum : architecture de la tranche}
+\label{sec:basic-zx-archi}
+
+La deuxième machine traitée (28~novembre 2026, ADR-050, section
+\code{[zx-basic]} de \fichier{verification.md}) est le ZX Spectrum 48K, et
+le 128K en mode~48, dans le mode \code{zx-spectrum/sw-attr8x8}. Deux
+exporteurs, tous deux \code{EmulatorVerified}
+(section~\ref{sec:basic-zx-verif}), couvrent deux familles :
+
+\begin{itemize}
+  \item \code{zx-basic} (famille~A) : programme Sinclair BASIC qui charge
+    le binaire Z80 par des lignes \code{DATA} à somme de contrôle, puis
+    l'appelle par \code{RANDOMIZE USR} ; il est livré en texte
+    (\fichier{<base>.bas}) et en cassette tokenisée (\fichier{<base>.tap})
+    que l'émulateur charge et lance seul ;
+  \item \code{zx-boriel} (famille~C) : source \fichier{<base>.bas} pour le
+    compilateur Boriel ZX Basic~\cite{boriel-zxbasic} (\code{zxbc}), qui
+    déclare \code{SUB SpriteShow(n, x, y, f)} et contient la routine dans
+    un bloc \code{ASM} intégré ; la compilation reste à la charge de
+    l'utilisateur (aucun outil n'est appelé au moment de l'export).
+\end{itemize}
+
+La proposition (§~3) note la famille~B \enquote{pas de mécanisme
+d'extension dans le BASIC 48K} et ne propose rien pour la famille~D sur
+cette machine : ni l'une ni l'autre n'est traitée. Le code se répartit ainsi (figure~\ref{fig:basic-zx},
+tableau~\ref{tab:basic-zx-api}) :
+
+\begin{itemize}
+  \item \fichier{basic/zx.rs} (\code{basic::zx}) : préambule
+    \code{ZXB\_STUB}, binaire \code{ZXB\_CODE} assemblé en \code{ORG 0} et
+    liste de relogement \code{ZXB\_RELOC}, bloc complet (\code{blob}),
+    programme Sinclair BASIC (\code{program}) ;
+  \item \fichier{basic/zx\_boriel.rs} (\code{basic::zx\_boriel}) :
+    conversion des routines sjasmplus à la syntaxe de l'assembleur de
+    Boriel (\code{to\_zxbasm}) et source Boriel (\code{program}) ; le module
+    réutilise \code{SpriteData}, \code{Example} et \code{ZXB\_STUB} de
+    \code{basic::zx} ;
+  \item \fichier{native/zx\_tap.rs} (\code{native::zx\_tap}) : tokenisation
+    d'un programme Sinclair BASIC (\code{tokenize}) et cassette \code{.tap}
+    (\code{program\_tap}), format de la machine utilisable hors du BASIC
+    (section~\ref{sec:zx-tap}) ;
+  \item \fichier{export.rs} : exporteurs \code{ZxBasic} et \code{ZxBoriel},
+    enregistrés juste après \code{SpectrumAsm} (\code{codegen::base\_exporter}
+    choisit donc toujours \code{zx-linear} comme source des données), et
+    fonction privée \code{zx\_basic\_sprites}, commune aux deux, qui rend
+    les sprites encodés, les lignes du manifeste et l'exemple :
+\end{itemize}
+
+\begin{lstlisting}[language=Rust,caption={Entrée commune des deux exports
+  du Spectrum (\fichier{export.rs}, copie exacte, corps
+  omis).},label={lst:zx-basic-sprites}]
+/// Sprites encodés, lignes du manifeste et exemple éventuel d'un export
+/// BASIC du Spectrum.
+type ZxBasicInput = (
+    Vec<crate::basic::zx::SpriteData>,
+    Vec<String>,
+    Option<crate::basic::zx::Example>,
+);
+
+/// Sprites encodés (frames `zx-linear` masquées, option `frames`),
+/// lignes du manifeste et exemple (option `exemple`) des exports BASIC du
+/// Spectrum.
+fn zx_basic_sprites(ctx: &ExportContext<'_>) -> Result<ZxBasicInput, FormatError>
+\end{lstlisting}
+
+\code{zx\_basic\_sprites} encode chaque frame retenue par l'option
+\code{frames} avec \code{spectrum::encode\_frame(\&cc, f.frame, true)},
+c'est-à-dire au format \code{zx-linear} \emph{toujours masqué} (masque puis
+graphique pour chaque octet, puis attributs, section~\ref{sec:zx-linear}) ;
+la largeur en octets est \code{size.width / 8}, la hauteur
+\code{size.height}. Un sprite sans frame dans l'intervalle est refusé.
+L'exemple, si l'option \code{exemple} le demande (défaut), porte la largeur,
+la hauteur et le nombre de frames du premier sprite et le \code{fps} de sa
+première animation (8 à défaut). Comme tout export natif, ces exporteurs ne
+sont atteints qu'avec un projet conforme (section~\ref{sec:run-export}).
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/fig-basic-zx.tex}}
+  \caption[Export BASIC du Spectrum : chaînes et mémoire]{Export BASIC du
+    ZX Spectrum. En haut, les deux chaînes d'export : famille~A
+    (\code{basic::zx::program}, choix des \code{DATA} sur la taille
+    tokenisée, \code{program\_tap}) et famille~C
+    (\code{basic::zx\_boriel::program}, routines converties par
+    \code{to\_zxbasm}, compilation par l'utilisateur). En bas, la mémoire du
+    Spectrum 48K une fois le programme lancé et le détail du bloc chargé à
+    l'adresse de base~$B$ ; les opérandes marqués d'une étoile sont relogés
+    (\code{ZXB\_RELOC}). Décalages relatifs à $B$ en hexadécimal.}
+  \label{fig:basic-zx}
+\end{figure}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Éléments publics des modules \code{basic::zx},
+    \code{basic::zx\_boriel} et \code{native::zx\_tap}.}
+  \label{tab:basic-zx-api}
+  \begin{tabularx}{\linewidth}{@{}p{4.6cm}X@{}}
+    \toprule
+    Élément & Rôle \\
+    \midrule
+    \code{basic::zx::ZXB\_STUB}, \code{ZXB\_CODE}, \code{ZXB\_RELOC} & source sjasmplus du préambule, binaire de 191~octets (\code{[u8; 191]}) assemblé en \code{ORG 0}, 7~positions d'opérandes à reloger (\code{[usize; 7]}) \\
+    \code{basic::zx::ZXB\_PARAMS} & 84 : décalage des 4~octets de paramètres dans le binaire \\
+    \code{basic::zx::PROG}, \code{UDG} & 23\,755 (début du programme BASIC sur un 48K sans Interface~1) ; 65\,368 (début des caractères définis, limite haute exclue du bloc) \\
+    \code{basic::zx::SpriteData}, \code{blob\_len}, \code{blob} & frames encodées, largeur en octets, hauteur (\code{u8}) ; taille et contenu du binaire relogé \\
+    \code{basic::zx::Example}, \code{Params}, \code{Generated}, \code{program} & exemple (largeur en colonnes, hauteur, frames, \code{fps}), paramètres de génération, programme produit (texte, programme tokenisé, forme des \code{DATA}, taille tokenisée de l'autre forme, base, taille du bloc, premier numéro, première ligne de l'exemple) \\
+    \code{basic::zx\_boriel::to\_zxbasm}, \code{program}, \code{Example} & conversion sjasmplus $\to$ zxbasm ; source Boriel ; \code{Example} est celui de \code{basic::zx} (\code{pub use}) \\
+    \code{native::zx\_tap::tokenize}, \code{program\_tap} & programme Sinclair BASIC tokenisé ; fichier \code{.tap} (en-tête et données) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{lstlisting}[language=Rust,caption={Interface de \code{basic::zx},
+  \code{basic::zx\_boriel} et \code{native::zx\_tap} (signatures et
+  structures copiées du source, corps omis).},label={lst:basic-zx-api}]
+/// Paramètres de génération.
+#[derive(Debug, Clone)]
+pub struct Params<'a> {
+    /// Adresse de base imposée (sinon la plus haute sous les UDG).
+    pub base: Option<u16>,
+    /// Premier numéro de ligne.
+    pub start: u32,
+    /// Pas.
+    pub step: u32,
+    /// Forme des `DATA` imposée.
+    pub data: Option<DataFormat>,
+    /// Exemple.
+    pub example: Option<Example>,
+    /// Sprites.
+    pub sprites: &'a [SpriteData],
+    /// Commentaire de tête (ASCII).
+    pub title: &'a str,
+}
+
+/// Programme produit.
+#[derive(Debug, Clone)]
+pub struct Generated {
+    /// Texte du programme (fins de ligne `\n`).
+    pub text: String,
+    /// Programme tokenisé.
+    pub tokens: Vec<u8>,
+    /// Forme retenue.
+    pub data: DataFormat,
+    /// Taille tokenisée avec l'autre forme.
+    pub other_len: usize,
+    /// Adresse de base.
+    pub base: u16,
+    /// Taille du binaire.
+    pub blob_len: usize,
+    /// Premier numéro de ligne du programme.
+    pub first_line: u16,
+    /// Premier numéro de ligne de l'exemple.
+    pub example_line: Option<u32>,
+}
+
+/// Binaire complet relogé en `base`.
+///
+/// # Erreurs
+/// Plus de 255 sprites ou frames, frame de plus de 65 535 octets, bloc qui
+/// dépasse 64 Kio.
+pub fn blob(base: u16, sprites: &[SpriteData]) -> Result<Vec<u8>, FormatError>
+
+/// Engendre le programme Sinclair BASIC.
+///
+/// # Erreurs
+/// Bloc qui recouvrirait le programme ou dépasserait les UDG, numéros de
+/// ligne au-delà de 9999.
+pub fn program(p: &Params<'_>) -> Result<Generated, FormatError>
+
+// basic::zx_boriel
+/// Convertit un source sjasmplus de l'éditeur à la syntaxe de zxbasm :
+/// étiquettes locales `.nom` → `globale_nom`, `0x…` → `$…`, `db`/`dw` →
+/// `DEFB`/`DEFW` ; les commentaires sont conservés tels quels.
+pub fn to_zxbasm(src: &str) -> String
+
+/// Engendre le source Boriel ZX Basic.
+///
+/// # Erreurs
+/// Plus de 255 sprites ou frames, frame de plus de 65 535 octets.
+pub fn program(
+    sprites: &[SpriteData],
+    example: Option<&Example>,
+    title: &str,
+) -> Result<String, FormatError>
+
+// native::zx_tap
+/// Programme tokenisé (lignes « numéro texte », une par ligne de `program`).
+///
+/// # Erreurs
+/// Numéro de ligne absent ou au-delà de 9999, caractère non ASCII, nombre
+/// non entier ou supérieur à 65 535.
+pub fn tokenize(program: &str) -> Result<Vec<u8>, FormatError>
+
+/// Fichier `.tap` d'un programme BASIC tokenisé, lancé à la ligne
+/// `autostart` après `LOAD ""` ; `name` : 10 caractères au plus.
+pub fn program_tap(name: &str, program: &[u8], autostart: u16) -> Vec<u8>
+\end{lstlisting}
+
+Les lignes \code{// basic::zx\_boriel} et \code{// native::zx\_tap} du
+listing~\ref{lst:basic-zx-api} indiquent seulement le module d'origine :
+elles ne figurent pas dans le source.
+
+% ---------------------------------------------------------------------------
+\subsection{Binaire Z80 du Spectrum : préambule, paramètres et relogement}
+\label{sec:basic-zx-blob}
+
+Comme au CPC, le programme charge un \textbf{bloc} unique : le préambule
+\code{ZXB\_STUB}, les routines \code{zx\_draw\_masked} et
+\code{zx\_scr\_addr} de \code{ZX\_DRAW\_MASKED} (\fichier{asm.rs}, celles
+de l'export \code{zx-asm}, inchangées, section~\ref{sec:asm}), la table
+des sprites, puis les frames \code{zx-linear} masquées, sprite après
+sprite. Disposition à partir de l'adresse de base~$B$
+(figure~\ref{fig:basic-zx}) :
+
+\begin{table}[htbp]
+  \centering
+  \caption{Disposition du bloc chargé par le programme Sinclair BASIC
+    (commentaire de module de \fichier{basic/zx.rs} et décalages de
+    \code{ZXB\_CODE}).}
+  \label{tab:zxb-layout}
+  \begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    Adresse & Contenu \\
+    \midrule
+    $B$ & point d'entrée \code{zxb\_entry} : \code{RANDOMIZE USR B} \\
+    $B + 84$ (\hex{\&54}) & paramètres \code{zxb\_par} : n° de sprite, $x$ (points), $y$ (ligne), n° de frame --- un octet chacun, écrits par \code{POKE} \\
+    $B + 88$, $B + 169$ (\hex{\&58}, \hex{\&A9}) & \code{zx\_draw\_masked}, \code{zx\_scr\_addr} \\
+    $B + 191$ (\hex{\&BF}) & table : nombre de sprites, puis 8~octets par sprite : adresse de la frame~0 (2), taille d'une frame (2), nombre de frames, largeur en octets, hauteur, octet inutilisé (0) \\
+    ensuite & frames de tous les sprites \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Passage des paramètres.} Contrairement au \code{CALL adr,p1,…}
+du CPC, \code{USR} n'accepte \emph{aucun} paramètre : le BASIC écrit
+d'abord les quatre octets de \code{zxb\_par} par \code{POKE B+84} à
+\code{POKE B+87}, puis appelle \code{RANDOMIZE USR B} (la valeur rendue
+dans \code{BC} est ignorée par \code{RANDOMIZE}). $x$ est arrondi à la
+colonne ($x \gg 3$ : la routine est alignée sur l'octet), $y$ est la ligne
+depuis le haut (0 à~191). Le préambule ne touche ni à \code{IY} (variables
+système, routine d'interruption de la ROM) ni aux registres auxiliaires
+(\code{HL'} doit être conservé au retour au BASIC) ; il utilise \code{IX}
+pour la fiche du sprite, puis pour les données. Ces règles sont celles du
+manuel~\cite{zx-basic-manual} (chapitre~26) et du désassemblage de la
+ROM~\cite{zx-rom-disasm}, consignées sous \code{[zx-basic]}.
+
+\paragraph{Contrôles.} \code{zxb\_entry} rend la main sans rien dessiner si
+le n° de sprite n'est pas inférieur au nombre de sprites de la table, si
+le n° de frame n'est pas inférieur au nombre de frames du sprite, si
+$\mathit{colonne} + \mathit{largeur} > 32$, ou si $y + \mathit{hauteur}$
+dépasse 192 (retenue comprise). La routine ne découpe pas un sprite au
+bord de l'écran. L'adresse de la frame est celle de la frame~0 plus $f$
+fois la taille d'une frame (boucle \code{.mul}) ; le préambule charge
+\code{E} = colonne, \code{D} = ligne, \code{B} = hauteur, \code{C} =
+largeur et \code{IX} = données, puis \emph{saute} à \code{zx\_draw\_masked}
+(\code{JP}) : le \code{RET} de la routine rend directement la main au
+BASIC. La routine écrit $\lceil h/8 \rceil$ rangées d'attributs à partir de
+la rangée $\lfloor y/8 \rfloor$, comme dans l'export \code{zx-asm}.
+
+\begin{lstlisting}[language={},caption={Préambule \code{ZXB\_STUB}
+  (sjasmplus ; copie exacte de \fichier{basic/zx.rs}).},label={lst:zxb-stub}]
+; zxb : point d'entrée BASIC des sprites Spectrum (RANDOMIZE USR base).
+zxb_entry:
+        ld a,(zxb_par)          ; n° de sprite
+        ld hl,zxb_table
+        cp (hl)
+        ret nc
+        inc hl
+        ld e,a
+        ld d,0
+        ex de,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl               ; 8 × n°
+        add hl,de               ; fiche du sprite
+        push hl
+        pop ix
+        ld a,(zxb_par+3)        ; n° de frame
+        cp (ix+4)
+        ret nc
+        ld l,(ix+0)
+        ld h,(ix+1)             ; données de la frame 0
+        or a
+        jr z,.adresse
+        ld e,(ix+2)
+        ld d,(ix+3)             ; taille d'une frame
+        ld b,a
+.mul:   add hl,de
+        djnz .mul
+.adresse:
+        ld a,(zxb_par+1)        ; x en points
+        rrca
+        rrca
+        rrca
+        and 0x1F
+        ld e,a                  ; colonne
+        add a,(ix+5)
+        cp 33                   ; colonne + largeur <= 32
+        ret nc
+        ld a,(zxb_par+2)        ; y = ligne
+        ld d,a
+        add a,(ix+6)
+        ret c
+        cp 193                  ; ligne + hauteur <= 192
+        ret nc
+        ld b,(ix+6)
+        ld c,(ix+5)
+        push hl
+        pop ix                  ; données de la frame
+        jp zx_draw_masked
+zxb_par:
+        db 0,0,0,0              ; sprite, x, y, frame (POKE base+n)
+\end{lstlisting}
+
+\paragraph{Relogement.} Le schéma est celui du CPC
+(section~\ref{sec:basic-cpc-blob}) : \code{ZXB\_CODE: [u8; 191]} contient
+le préambule et les deux routines assemblés en \code{ORG 0} par
+sjasmplus~1.21, sans la table ; \code{ZXB\_RELOC = [1, 4, 21, 47, 62, 82,
+93]} liste les mots petit-boutistes auxquels ajouter la base. Dans l'ordre
+des positions : lecture du n° de sprite (\code{LD A,(zxb\_par)}), adresse
+de la table (\code{LD HL,zxb\_table}), lecture du n° de frame
+(\code{zxb\_par+3}), de $x$ (\code{+1}) et de $y$ (\code{+2}),
+\code{JP zx\_draw\_masked} et, dans cette routine,
+\code{CALL zx\_scr\_addr}. \code{blob(base, sprites)} ajoute \code{base}
+à chacun de ces mots (\code{wrapping\_add}), puis écrit le nombre de
+sprites, les fiches et les frames. Elle refuse plus de 255~sprites ou de
+255~frames par sprite, une frame de plus de 65\,535~octets et un bloc qui
+dépasserait 64~Kio. Le test \code{blob\_matches\_sjasmplus} assemble
+\code{ZXB\_STUB} + \code{ZX\_DRAW\_MASKED} + l'étiquette \code{zxb\_table}
+en \code{ORG 0xE123} et compare l'assemblage, octet par octet, aux
+191~premiers octets de \code{blob(0xE123, \&[])} : il garantit que la
+constante, sa liste de relogement et le source ne divergent pas ; il ne
+vérifie rien si sjasmplus est absent
+(section~\ref{sec:outils-externes}).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Vecteur du test \code{blob\_layout\_and\_program} : un sprite de
+    deux frames de 3~octets (\hex{0F A0 47} et \hex{F0 05 38} ; largeur
+    1~octet, hauteur~1), bloc relogé en 60\,000 (206~octets).}
+  \label{tab:vec-zxb}
+  \begin{tabular}{@{}lll@{}}
+    \toprule
+    Position & Octets & Signification \\
+    \midrule
+    0--2 & \hex{3A B4 EA} & \code{LD A,(60084)} : paramètre \enquote{sprite} relogé ($60\,000 + 84$) \\
+    191 & \hex{01} & un sprite \\
+    192--193 & \hex{28 EB} & frame~0 en $60\,200 = 60\,000 + 191 + 1 + 8$ \\
+    194--199 & \hex{03 00 02 01 01 00} & 3~octets par frame, 2~frames, largeur~1, hauteur~1, 0 \\
+    200--205 & \hex{0F A0 47 F0 05 38} & frames~0 et~1 (masque, graphique, attribut) \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Le test contrôle la longueur (206), les positions 0 à~2 et 191 à~199 ; les
+frames sont recopiées telles quelles en fin de bloc.
+
+\paragraph{Adresse de base.} Sans option \code{adresse}, $B$ est la plus
+haute adresse multiple de 256 telle que le bloc finisse sous les UDG :
+$B = (65\,368 - \mathit{taille}) \mathbin{\&} \lnot\hex{0xFF}$. Le
+programme BASIC commence en \code{PROG} = 23\,755 (48K sans Interface~1) ;
+\code{program} exige $B \geq 23\,755 + \textit{taille tokenisée} +
+2\,048$, marge pour les variables, la zone d'édition et les piles de la
+machine et du calculateur, et refuse un bloc qui dépasserait 65\,368. Le
+message propose une piste (\enquote{\texttt{réduire le nombre de frames ou
+de sprites, ou choisir -{}-opt adresse=}}).
+
+% ---------------------------------------------------------------------------
+\subsection{Programme Sinclair BASIC (famille A)}
+\label{sec:basic-zx-program}
+
+\code{basic::zx::program} produit, dans l'ordre (fonction privée
+\code{text}) :
+
+\begin{enumerate}
+  \item trois \code{REM} : titre (\enquote{\texttt{<projet> - ZX Spectrum}},
+    ramené à l'ASCII par \code{basic::ascii\_text}) et famille ; adresse
+    et taille du bloc ; syntaxe d'appel (\code{POKE p,sprite: POKE p+1,x:
+    POKE p+2,y: POKE p+3,frame: RANDOMIZE USR B}, avec $p = B + 84$) ;
+  \item \code{CLEAR B-1}, qui place \code{RAMTOP} sous le bloc et le
+    protège ;
+  \item le chargeur : \code{LET a=B: RESTORE <première DATA>: READ n},
+    la boucle sur les \code{n} lignes de \code{DATA}, le contrôle de la
+    somme (\code{IF s<>c THEN PRINT "Erreur DATA ligne ";…: STOP}) et
+    \code{NEXT l}. Le Sinclair BASIC n'ayant pas de lecture de
+    l'hexadécimal, la forme hexadécimale décode chaque chiffre par
+    \code{CODE} : \code{16*(CODE d\$(i)-48-7*(d\$(i)>"9"))+…}, la
+    comparaison de chaînes valant 1 pour \code{A} à \code{F} ; la forme
+    décimale lit \code{k}, puis \code{k} octets, puis la somme ;
+  \item avec l'option \code{exemple} (défaut) : \code{BORDER 7: PAPER 7:
+    INK 0: CLS}, sprite centré (colonne $(32 - w)/2$, rangée
+    $(24 - \lceil h/8 \rceil)/2$), boucle sur ses frames qui efface la
+    précédente par \code{PRINT AT} d'espaces (le papier blanc restaure
+    aussi les attributs), appelle la routine et attend
+    $\mathrm{round}(50 / \mathit{fps})$ trames par \code{PAUSE} (au
+    moins~1), puis \code{GO TO} au début de la boucle ;
+  \item \code{DATA <nombre de lignes>}, puis les lignes de \code{DATA}
+    (\code{data\_payloads}, section~\ref{sec:basic-data}).
+\end{enumerate}
+
+Comme au CPC, les lignes du \code{RESTORE} et du contrôle sont réservées
+vides puis remplies (\code{replacen}) quand le numéro de la première ligne
+\code{DATA} est connu. Les numéros de ligne s'arrêtent à 9\,999 sur le
+Spectrum : au-delà, \code{text} refuse le programme (\enquote{\texttt{réduire
+-{}-opt pas ou -{}-opt ligne, ou le nombre de frames}}).
+
+\paragraph{Choix de la forme sur la taille tokenisée.} Dans un programme
+tokenisé, un nombre littéral coûte ses chiffres \emph{plus six octets}
+(\hex{\&0E} et sa forme cachée, section~\ref{sec:zx-tap}) : la longueur du
+texte ASCII ne prédit donc pas l'empreinte en mémoire. \code{program}
+engendre le texte dans les deux formes, \textbf{tokenise les deux}
+(\code{zx\_tap::tokenize}) et garde la plus courte une fois tokenisée
+(l'hexadécimal à égalité), sauf si l'option \code{data} impose une forme ;
+\code{Generated::other\_len} conserve la taille tokenisée de l'autre forme,
+que le manifeste annonce. Le test \code{blob\_layout\_and\_program}
+constate que l'hexadécimal l'emporte pour son sprite
+(\code{g.tokens.len() < g.other\_len}), et que \code{Generated::tokens} est
+bien la tokenisation de \code{Generated::text}.
+
+\begin{lstlisting}[language={},caption={Programme \code{zx-basic} du sprite
+  de test de \crate{sprite-verify} (24×16, deux frames,
+  \code{exemple=non}) : sortie réelle du 28~novembre 2026, lignes 10 à 220
+  de \fichier{target/verify/zx-basic/verif.bas}, avant les lignes de
+  vérification ajoutées.},label={lst:basic-zx-program}]
+10 REM verif-zx - ZX Spectrum (famille A, RANDOMIZE USR)
+20 REM Editeur de sprites retro : routine et donnees en 64768 (404 octets)
+30 REM Afficher : POKE 64852,sprite: POKE 64853,x: POKE 64854,y: POKE 64855,frame: RANDOMIZE USR 64768
+40 CLEAR 64767
+50 LET a=64768: RESTORE 90: READ n
+60 FOR l=1 TO n: READ d$,c: LET s=0: FOR i=1 TO LEN d$ STEP 2: LET v=16*(CODE d$(i)-48-7*(d$(i)>"9"))+CODE d$(i+1)-48-7*(d$(i+1)>"9"): POKE a,v: LET a=a+1: LET s=s+v: NEXT i
+70 IF s<>c THEN PRINT "Erreur DATA ligne ";90+l*10: STOP
+80 NEXT l
+90 DATA 13
+100 DATA "3A54FD21BFFDBED0235F1600EB29292919E5DDE13A57FDDDBE04D0DD6E00DD66",4155
+110 DATA "01B7280ADD5E02DD5603471910FD3A55FD0F0F0FE61F5FDD8605FE21D03A56FD",3275
+[...]
+150 DATA "E111200019C110ECC97AE607F640677A1F1F1FE618B4677A1717E6E0B36FC901",3583
+160 DATA "C8FD660002031000812A02550451045108A210AA10AA205540154015812A02A8",2174
+[...]
+220 DATA "C914C91426889628962849143441324E275D501D",1575
+\end{lstlisting}
+
+La base vaut $(65\,368 - 404) \mathbin{\&} \lnot\hex{0xFF} = 64\,768$
+(\hex{\&FD00}) ; le bloc compte $191 + 1 + 8 + 2 \times 102$~octets, une
+frame de 3~colonnes sur 16~lignes occupant $3 \times 16 \times 2 + 3
+\times 2 = 102$~octets. La ligne~100 commence par les opérandes relogés
+\hex{3A 54 FD} (\code{LD A,(64852)}, soit $B + 84$) et \hex{21 BF FD}
+(\code{LD HL,64959}, la table en $B + 191$) ; la ligne~150 se termine par
+le \code{RET} de \code{zx\_scr\_addr} (\hex{C9}, 191\textsuperscript{e}
+octet) et le nombre de sprites (\hex{01}) ; la ligne~160 commence par la
+fiche \hex{C8 FD 66 00 02 03 10 00} (frame~0 en $B + 200$, 102~octets par
+frame, 2~frames, 3~colonnes, 16~lignes). La ligne~220 porte les
+20~derniers octets ($404 = 12 \times 32 + 20$).
+
+\paragraph{Manifeste.} La première ligne du manifeste donne le nom du
+fichier, les machines (\enquote{48K et 128K en mode 48}), la syntaxe
+d'appel complète avec les adresses, le bloc (taille, première et dernière
+adresse, \code{CLEAR}) et la forme des \code{DATA} avec les deux tailles
+tokenisées ; suivent une ligne par sprite (dimensions, frames, octets par
+frame \enquote{masque, graphique, attributs}), la ligne du \code{.tap}
+(en-tête \code{SPRITES}, programme lancé à la première ligne,
+\code{LOAD ""} le charge et l'exécute) et, avec l'exemple, son premier
+numéro de ligne.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Options des exports du Spectrum (constantes privées
+    \code{ZX\_BASIC\_OPTIONS} et \code{ZX\_BORIEL\_OPTIONS}).}
+  \label{tab:zx-basic-options}
+  \begin{tabularx}{\linewidth}{@{}llp{3.0cm}X@{}}
+    \toprule
+    Option & Export & Défaut & Valeurs et contrôle \\
+    \midrule
+    \code{adresse} & \code{zx-basic} & la plus haute sous les UDG & \code{number} dans 24\,000--65\,000 ; \code{program} refuse ensuite un bloc qui recouvrirait le programme ou dépasserait 65\,368 \\
+    \code{ligne} & \code{zx-basic} & 10 & premier numéro, 1 à 9\,999 (\code{numbering(options, 9999)}) \\
+    \code{pas} & \code{zx-basic} & 10 & 1 à 1\,000 ; le dernier numéro doit rester $\leq 9\,999$ \\
+    \code{data} & \code{zx-basic} & auto & \code{data\_choice} : \code{auto} (la plus compacte une fois tokenisée), \code{hex}, \code{decimal} \\
+    \code{exemple} & les deux & oui & \code{flag} : avec ou sans programme d'exemple \\
+    \code{frames} & les deux & toutes & \enquote{\code{a-b}} ou \enquote{\code{n}} (\code{frame\_range}, numéros à partir de~0) ; un sprite sans frame dans l'intervalle est refusé \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\code{zx-boriel} n'accepte que \code{exemple} et \code{frames} : une
+option \code{adresse}, sans objet puisque le compilateur place le code, y
+est refusée comme option inconnue (test
+\code{zx\_basic\_exports\_and\_options}).
+
+% ---------------------------------------------------------------------------
+\subsection{Tokenisation et cassette \code{.tap} (\code{native::zx\_tap})}
+\label{sec:zx-tap}
+
+Fuse et ZXSEC chargent un programme BASIC depuis une cassette, sous sa
+forme \textbf{tokenisée} : le module écrit donc lui-même la tokenisation
+et le fichier \code{.tap}, sans dépendance externe
+(figure~\ref{fig:zx-tap}). Références : le manuel du
+Spectrum~\cite{zx-basic-manual}, annexe~A (jeu de caractères) et
+chapitre~24 (mémoire), et le format \code{.tap} documenté par World of
+Spectrum~\cite{zx-tap-format} (\code{[zx-basic]} de
+\fichier{verification.md}).
+
+\paragraph{Ligne tokenisée.} Une ligne en mémoire est formée du numéro sur
+2~octets \textbf{gros-boutiste}, de la longueur du reste sur 2~octets
+petit-boutiste, du texte tokenisé et de \hex{\&0D}. \code{tokenize}
+traite les lignes non vides de son entrée (\enquote{numéro texte}) et
+refuse une ligne sans numéro ou de numéro supérieur à 9\,999. La
+tokenisation du texte, conçue pour les programmes produits par l'éditeur,
+suit ces règles :
+\begin{itemize}
+  \item \textbf{mots-clés} en majuscules : un octet, de \hex{\&A5}
+    (\code{RND}) à \hex{\&FF} (\code{COPY}), table \code{KEYWORDS} de
+    91~entrées indexée par $\mathit{code} - \hex{\&A5}$ ; le mot-clé le
+    plus long qui commence à la position courante l'emporte (\code{<>},
+    \code{<=}, \code{>=} sont des mots-clés) ; les mots-clés à espace
+    (\code{GO TO}, \code{GO SUB}, \code{DEF FN}, \code{OPEN \#},
+    \code{CLOSE \#}) sont reconnus avec ou sans espace ; un mot-clé
+    alphabétique doit être isolé : ni lettre, ni chiffre, ni \code{\$}
+    accolé (\code{TOP} reste une variable) ;
+  \item \textbf{nombre littéral} (chiffres hors d'un nom de variable) :
+    chiffres ASCII, puis \hex{\&0E} et la forme cachée sur 5~octets ;
+    seuls les \textbf{entiers} 0 à 65\,535 sont acceptés, sous la forme
+    entière \hex{00 00} \textit{lo hi} \hex{00} ; un nombre décimal ou plus
+    grand est refusé ;
+  \item espaces hors chaînes supprimés ; chaînes et texte après
+    \code{REM} (\hex{\&EA}) copiés tels quels ; un caractère hors de
+    l'ASCII imprimable est refusé.
+\end{itemize}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Lignes de référence du test \code{tokenizer\_reference\_lines}
+    (\fichier{native/zx\_tap.rs}) ; pour la troisième, le test compare
+    les octets qui suivent le numéro et la longueur.}
+  \label{tab:vec-zx-tokens}
+  \begin{tabularx}{\linewidth}{@{}p{3.6cm}X@{}}
+    \toprule
+    Ligne & Octets attendus \\
+    \midrule
+    \code{10 PRINT "A";x} & \hex{00 0A 07 00 F5 22 41 22 3B 78 0D} : \code{PRINT} = \hex{\&F5}, chaîne et \code{;x} en ASCII \\
+    \code{20 GO TO 10} & \hex{00 14 0A 00 EC 31 30 0E 00 00 0A 00 00 0D} : \code{GO TO} = \hex{\&EC}, \code{10} suivi de sa forme cachée \\
+    \code{1 LET TOP=a1<>2:REM GO TO x} & (à partir du 5\textsuperscript{e} octet) \hex{F1 54 4F 50 3D 61 31 C9 32 0E 00 00 02 00 00 3A EA 47 4F 20 54 4F 20 78 0D} : \code{TOP} et \code{a1} restent des variables, \code{<>} = \hex{\&C9}, \code{REM} garde son texte \\
+    \code{10000 STOP}, \code{10 LET a=1.5} & refusées (numéro $> 9\,999$, nombre non entier) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Cassette \code{.tap}.} Le fichier est une suite de blocs, chacun
+précédé de sa longueur sur 2~octets petit-boutistes (données $+ 2$), puis
+formé d'un octet d'indicateur (\hex{\&00} en-tête, \hex{\&FF} données), des
+données et d'un octet de contrôle égal au OU exclusif de l'indicateur et
+des données (fonction privée \code{tap\_block}).
+\code{program\_tap(name, program, autostart)} écrit deux blocs :
+\begin{itemize}
+  \item l'\textbf{en-tête} de 17~octets : type~0 (programme), nom sur
+    10~caractères (caractères ASCII graphiques de \code{name}, complétés
+    d'espaces), longueur du programme, ligne de lancement
+    (\code{autostart}), longueur du programme sans variables (la même) ;
+  \item les \textbf{données} : le programme tokenisé.
+\end{itemize}
+L'exporteur appelle \code{program\_tap("SPRITES", \&g.tokens,
+g.first\_line)} : \code{LOAD ""} charge le programme et le lance à sa
+première ligne.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Fichier \code{.tap} du test \code{tap\_blocks\_and\_checksums} :
+    programme \code{10 STOP} (\hex{00 0A 02 00 E2 0D}), nom
+    \code{SPRITES}, lancement en ligne~10 ; 31~octets.}
+  \label{tab:vec-zx-tap}
+  \begin{tabularx}{\linewidth}{@{}lp{4.4cm}X@{}}
+    \toprule
+    Position & Octets & Signification \\
+    \midrule
+    0--2 & \hex{13 00 00} & longueur 19 ($17 + 2$), indicateur d'en-tête \\
+    3 & \hex{00} & type~0 : programme \\
+    4--13 & \hex{53 50 52 49 54 45 53 20 20 20} & \code{"SPRITES   "} \\
+    14--17 & \hex{06 00 0A 00} & longueur~6, lancement en ligne~10 \\
+    18--19 & \hex{06 00} & longueur sans variables \\
+    20 & \hex{70} & contrôle : OU exclusif des octets 2 à~19 \\
+    21--23 & \hex{08 00 FF} & longueur 8 ($6 + 2$), indicateur de données \\
+    24--29 & \hex{00 0A 02 00 E2 0D} & programme tokenisé \\
+    30 & \hex{18} & contrôle des données \\
+    \bottomrule
+  \end{tabularx}
+
+  \smallskip
+  {\footnotesize Le test compare le fichier entier à ce vecteur et
+    recalcule en outre le contrôle de l'en-tête (position~20).}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/fig-zx-tap.tex}}
+  \caption[Tokenisation Sinclair BASIC et cassette \code{.tap}]{Octets
+    produits par \code{native::zx\_tap} pour les vecteurs des tests :
+    deux lignes tokenisées (\code{tokenizer\_reference\_lines}), puis la
+    cassette d'un programme \code{10 STOP}
+    (\code{tap\_blocks\_and\_checksums}) avec la position de chaque octet
+    dans le fichier.}
+  \label{fig:zx-tap}
+\end{figure}
+
+Dans la cassette réelle du listing~\ref{lst:basic-zx-program} complété des
+lignes de vérification (\fichier{target/verify/zx-basic/verif.tap},
+2\,339~octets), l'en-tête porte \hex{0A 09} (programme de 2\,314~octets),
+\hex{0A 00} (lancement en ligne~10) et le bloc de données commence par
+\hex{0C 09 FF 00 0A 33 00 EA} : longueur $2\,314 + 2$, indicateur, ligne~10
+de 51~octets, \code{REM}.
+
+% ---------------------------------------------------------------------------
+\subsection{Source Boriel ZX Basic (famille C)}
+\label{sec:basic-zx-boriel}
+
+\code{basic::zx\_boriel::program(sprites, example, title)} écrit un
+source pour Boriel ZX Basic~\cite{boriel-zxbasic} (compilé avec
+\code{zxbc -f tap -B -a -o prog.tap prog.bas} : chargeur BASIC et lancement
+automatique, code en 32\,768 par défaut), testé avec la version~1.18.7.
+L'assembleur intégré de Boriel (zxbasm) \textbf{résout lui-même les
+adresses} : rien n'est relogé à la main, et la table des sprites désigne
+les frames par des étiquettes (\code{DEFW zxb\_s0}). Le source contient,
+dans l'ordre :
+
+\begin{enumerate}
+  \item trois commentaires (\code{'}) : titre et famille, commande de
+    compilation, syntaxe d'appel ;
+  \item \code{SUB SpriteShow(n AS UBYTE, x AS UBYTE, y AS UBYTE, f AS
+    UBYTE)}, qui écrit les quatre paramètres par \code{POKE @zxbblob} à
+    \code{POKE @zxbblob + 3}, puis appelle \code{RANDOMIZE USR (@zxbblob +
+    4)} ;
+  \item avec l'exemple : \code{DIM f AS UBYTE}, \code{BORDER 7: PAPER 7:
+    INK 0: CLS}, boucle \code{DO}/\code{LOOP} sur les frames, effacement
+    par \code{PRINT AT} d'espaces, \code{SpriteShow(0, x, y, f)} et
+    \code{PAUSE} (mêmes position et durée qu'en famille~A) ;
+  \item \code{END}, qui arrête le programme avant les données, puis
+    l'étiquette BASIC \code{zxbblob:} et le bloc \code{ASM} …
+    \code{END ASM} : les 4~octets de paramètres \code{zxb\_par}, le
+    préambule \code{ZXB\_STUB} privé de ses propres \code{zxb\_par},
+    \code{ZX\_DRAW\_MASKED}, la table \code{zxb\_table} (nombre de sprites,
+    puis pour chacun \code{DEFW zxb\_s<n>}, \code{DEFW <taille d'une
+    frame>}, \code{DEFB <frames>, <largeur>, <hauteur>, 0}) et les frames
+    en \code{DEFB} de 16~octets par ligne, le tout passé par
+    \code{to\_zxbasm}.
+\end{enumerate}
+
+\paragraph{Pourquoi une étiquette BASIC avant \code{ASM}.} Dans Boriel
+ZX Basic, \code{@étiquette} donne l'adresse d'une étiquette \emph{BASIC},
+pas celle d'une étiquette assembleur (\code{[zx-basic]} de
+\fichier{verification.md}, vérifié à la compilation et à l'exécution) :
+\code{@zxb\_par} ne désignerait pas le bloc. L'étiquette \code{zxbblob:}
+est donc placée juste avant \code{ASM} ; comme \code{zxb\_par} est la
+première chose du bloc, \code{@zxbblob} est l'adresse des paramètres et
+\code{@zxbblob + 4} celle de \code{zxb\_entry}.
+
+\paragraph{Conversion \code{to\_zxbasm}.} Plutôt que de dupliquer les
+routines, ADR-050 convertit mécaniquement le source sjasmplus, ligne par
+ligne ; la partie qui suit le premier \code{;} (commentaire) est recopiée
+telle quelle :
+\begin{itemize}
+  \item une ligne qui commence en colonne~1 par \code{nom:} (lettres,
+    chiffres, \code{\_}, pas de point initial) fixe l'étiquette globale
+    courante ;
+  \item zxbasm n'a pas les étiquettes locales de sjasmplus : un \code{.}
+    suivi d'une lettre, non précédé d'un caractère d'identificateur,
+    devient \code{<globale>\_} (\code{.ligne} sous \code{zx\_draw\_masked}
+    $\to$ \code{zx\_draw\_masked\_ligne}) ;
+  \item \code{0x} non précédé d'un caractère d'identificateur devient
+    \code{\$} (\code{0x1F} $\to$ \code{\$1F}) ;
+  \item les mots \code{db} et \code{dw} (séparés par des espaces)
+    deviennent \code{DEFB} et \code{DEFW}.
+\end{itemize}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Vecteur du test \code{zxbasm\_conversion}
+    (\fichier{basic/zx\_boriel.rs}) : source sjasmplus (à gauche) et
+    résultat attendu de \code{to\_zxbasm} (à droite) ; le commentaire est
+    recopié sans conversion.}
+  \label{tab:vec-zxbasm}
+  \begin{minipage}[t]{0.47\linewidth}
+\begin{lstlisting}[language={}]
+zx_draw_masked:
+.ligne:
+        and 0x1F ; 0x12 .ignore
+        djnz .ligne
+        db 1,0x02
+\end{lstlisting}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.47\linewidth}
+\begin{lstlisting}[language={}]
+zx_draw_masked:
+zx_draw_masked_ligne:
+        and $1F ; 0x12 .ignore
+        djnz zx_draw_masked_ligne
+        DEFB 1,$02
+\end{lstlisting}
+  \end{minipage}
+\end{table}
+
+\begin{lstlisting}[language={},caption={Source \code{zx-boriel} du sprite
+  de test (sortie réelle du 28~novembre 2026,
+  \fichier{target/verify/zx-boriel/verif.bas} ; les instructions de
+  vérification insérées avant \code{END} sont omises).},label={lst:basic-zx-boriel}]
+' verif-zx - ZX Spectrum (famille C, Boriel ZX Basic)
+' Editeur de sprites retro. Compilation : zxbc -f tap -B -a -o prog.tap prog.bas
+' Afficher : SpriteShow(sprite, x, y, frame) ; x en points, y = ligne 0-191
+
+SUB SpriteShow(n AS UBYTE, x AS UBYTE, y AS UBYTE, f AS UBYTE)
+    POKE @zxbblob, n
+    POKE @zxbblob + 1, x
+    POKE @zxbblob + 2, y
+    POKE @zxbblob + 3, f
+    RANDOMIZE USR (@zxbblob + 4)
+END SUB
+
+[...]
+END
+
+zxbblob:
+ASM
+zxb_par:
+        DEFB 0,0,0,0              ; sprite, x, y, frame
+; zxb : point d'entrée BASIC des sprites Spectrum (RANDOMIZE USR base).
+zxb_entry:
+        ld a,(zxb_par)          ; n° de sprite
+[...]
+        jr z,zxb_entry_adresse
+        ld e,(ix+2)
+        ld d,(ix+3)             ; taille d'une frame
+        ld b,a
+zxb_entry_mul:   add hl,de
+        djnz zxb_entry_mul
+zxb_entry_adresse:
+[...]
+zxb_table:
+        DEFB 1
+        DEFW zxb_s0
+        DEFW 102
+        DEFB 2, 3, 16, 0
+zxb_s0:
+        DEFB $81,$2A,$02,$55,$04,$51,$04,$51,$08,$A2,$10,$AA,$10,$AA,$20,$55
+[...]
+        DEFB $96,$28,$49,$14,$34,$41,$32,$4E,$27,$5D,$50,$1D
+END ASM
+\end{lstlisting}
+
+Le test \code{boriel\_source\_layout} vérifie la déclaration de
+\code{SpriteShow}, l'appel \code{RANDOMIZE USR (@zxbblob + 4)}, la suite
+\code{zxbblob:}, \code{ASM}, \code{zxb\_par:}, la présence de
+\code{DEFW zxb\_s0} et de \code{DEFB \$0F,\$A0,\$47}, l'absence de
+\code{0x} hors des commentaires, l'unicité de \code{zxb\_par:} et la fin
+par \code{END ASM}. Le test \code{boriel\_compiles} compile réellement un
+source (deux frames, avec exemple) par \code{python3 <zxbc> -f tap -B -a
+-o p.tap p.bas} et exige la réussite et la présence de \fichier{p.tap} ;
+\code{<zxbc>} est la variable d'environnement \code{ZXBC}, sinon
+\fichier{\textasciitilde/Logiciels/zxbasic/zxbc.py} s'il existe ; à défaut,
+le test écrit \enquote{\texttt{zxbc absent : compilation non vérifiée}} et
+passe sans rien vérifier (section~\ref{sec:outils-externes}).
+
+% ---------------------------------------------------------------------------
+\subsection{Vérification du Spectrum dans ZXSEC}
+\label{sec:basic-zx-verif}
+
+Le module \fichier{crates/sprite-verify/src/zx\_basic.rs} fournit deux
+cibles, \code{zx-basic} (fonction \code{run}) et \code{zx-boriel}
+(\code{run\_boriel}), qui partagent la fonction privée
+\code{run\_target}. Elles exécutent le programme \emph{tel que
+l'utilisateur le reçoit}, dans ZXSEC~\cite{zxsec} (émulateur Spectrum de
+l'auteur de cpcec) avec la ROM 48K de Sinclair :
+
+\begin{enumerate}
+  \item ZXSEC est cherché par \code{cpc::find\_cpcec("zxsec")} (variable
+    \code{ZXSEC}, puis \code{PATH}, puis
+    \fichier{\textasciitilde/Logiciels/cpcec/zxsec}) ; la ROM
+    \fichier{spectrum.rom} doit être à côté de l'exécutable ;
+  \item projet de test de la cible \code{spectrum}
+    (\code{spectrum::test\_project}, 24×16, six paires de couleurs par
+    blocs, points transparents), complété d'une frame~1 : même dessin, les
+    points tels que $(x + y) \bmod 3 = 0$ devenant transparents ;
+  \item export par \code{run\_export\_with} avec \code{exemple=non} ;
+  \item \code{zx-basic} : l'adresse de base est relue sur la ligne
+    \code{CLEAR} ($+1$) ; lignes ajoutées à partir de 9\,000 :
+    \code{BORDER 7: PAPER 7: INK 0: CLS}, fond \hex{\&5A} écrit par
+    \code{POKE} autour des deux positions (ligne, colonne) \code{(16, 2)}
+    et \code{(101, 20)} de \code{spectrum::POSITIONS} (adresses écran
+    calculées en BASIC : $16\,384 + 2\,048h + 256(r - 8e) + 32e$), frame~0
+    à la première position et frame~1 à la seconde par les \code{POKE} et
+    \code{RANDOMIZE USR}, un appel hors de l'écran ($x = 248$, $y = 190$)
+    qui ne doit rien dessiner, puis \code{GO TO} sur place ; le programme
+    est tokenisé par \code{tokenize} et placé sur une cassette par
+    \code{program\_tap("SPRITES", …)}, lancée à sa première ligne ;
+  \item \code{zx-boriel} : les mêmes opérations écrites en Boriel
+    (\code{DIM}, boucles \code{FOR} avec \code{CAST(UINTEGER, …)},
+    \code{SpriteShow}, \code{DO: LOOP}) sont insérées avant le
+    \code{END\textbackslash n\textbackslash nzxbblob:} du source exporté,
+    compilé par \code{zxbc -f tap -B -a} (\code{ZXBC} ou
+    \fichier{\textasciitilde/Logiciels/zxbasic/zxbc.py}) ;
+  \item lancement de \code{zxsec -R -O -S -+ <cassette>} depuis son
+    répertoire (options décrites dans \fichier{cpcec.txt} : \code{-R} sans limitation de
+    vitesse, \code{-O} sans indicateurs, \code{-S} sans son, \code{-+}
+    fenêtre au zoom 100~\%) ; ZXSEC charge et lance seul la cassette ;
+    capture de la fenêtre après 20~s (\code{capture::run\_and\_capture}) ;
+  \item modèle indépendant de la routine Z80 : bitmap 32×192 à zéro,
+    attributs \hex{\&38} (papier blanc, encre noire, comme après
+    \code{CLS}), fond \hex{\&5A}, puis \code{(écran AND masque) OR
+    graphique} pour chaque frame encodée par \code{encode\_frame} et
+    $\lceil h/8 \rceil$ rangées d'attributs à partir de la rangée
+    $\lfloor y/8 \rfloor$ ;
+  \item comparaison de l'écran entier 256×192 : point échantillonné en
+    \code{ORIGIN} $+ (2x + 1, 2y + 1)$, \code{ORIGIN} $= (64, 48)$ (un
+    point du Spectrum couvre 2×2~pixels de la fenêtre), classé par
+    \code{spectrum::classify} (couleur 0--7 et luminosité) et comparé à la
+    couleur attendue (\code{zx\_at}).
+\end{enumerate}
+
+Le verdict exige 0~écart ; le premier écart éventuel est rapporté.
+Résultat consigné le 28~novembre 2026 dans \fichier{verification.md}
+(ZXSEC 20241224, rapports \fichier{target/verify/zx-basic/rapport.txt} et
+\fichier{target/verify/zx-boriel/rapport.txt}) : \textbf{0~point
+différent} pour les deux cibles, bloc en 64\,768 pour \code{zx-basic},
+appel hors de l'écran ignoré --- ce qui vérifie la tokenisation et la
+cassette, le chargeur et ses sommes, le relogement, le passage des
+paramètres par \code{POKE}, l'adresse de la frame~1, la position au pixel
+près en ligne (ligne~101) et le refus d'un sprite qui sortirait de
+l'écran ; pour \code{zx-boriel}, la conversion \code{to\_zxbasm} et
+l'adresse \code{@zxbblob}. Le programme d'exemple Boriel a aussi été
+compilé et lancé (sprite au centre) ; celui de la famille~A n'est pas
+exécuté par la cible. Fuse~1.6.0, utilisé par la cible \code{spectrum}, ne
+lançait pas la cassette (chargement automatique inopérant ici) : ZXSEC l'a
+remplacé pour ces deux cibles.
+
+% ---------------------------------------------------------------------------
+\subsection{Tests de la tranche Spectrum}
+\label{sec:basic-zx-tests}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Tests ajoutés avec les exports BASIC du Spectrum (huit attributs
+    \code{\#[test]} de \crate{sprite-formats}).}
+  \label{tab:basic-zx-tests}
+  \begin{tabularx}{\linewidth}{@{}p{5.2cm}X@{}}
+    \toprule
+    Test (fichier) & Vérifie \\
+    \midrule
+    \code{blob\_layout\_and\_program} (\fichier{basic/zx.rs}) & vecteur du tableau~\ref{tab:vec-zxb} ; programme avec exemple : \code{DATA} hexadécimales plus courtes une fois tokenisées, \code{CLEAR B-1}, \code{RANDOMIZE USR B}, aucune ligne vide, \code{tokens} = \code{tokenize(text)} \\
+    \code{blob\_matches\_sjasmplus} (\fichier{basic/zx.rs}) & \code{ZXB\_STUB} + \code{ZX\_DRAW\_MASKED} + \code{zxb\_table:} assemblés en \code{ORG 0xE123} = 191~premiers octets de \code{blob(0xE123, \&[])} ; sans sjasmplus, rien n'est vérifié \\
+    \code{zxbasm\_conversion} (\fichier{basic/zx\_boriel.rs}) & vecteur du tableau~\ref{tab:vec-zxbasm} \\
+    \code{boriel\_source\_layout} (\fichier{basic/zx\_boriel.rs}) & structure du source (\code{SpriteShow}, \code{@zxbblob}, table, \code{DEFB}, pas de \code{0x} hors commentaire, \code{END ASM}) \\
+    \code{boriel\_compiles} (\fichier{basic/zx\_boriel.rs}) & compilation réelle par \code{zxbc} (\code{ZXBC} ou \fichier{\textasciitilde/Logiciels/zxbasic/zxbc.py}) ; sans compilateur, rien n'est vérifié \\
+    \code{tokenizer\_reference\_lines} (\fichier{native/zx\_tap.rs}) & vecteurs du tableau~\ref{tab:vec-zx-tokens}, refus d'un numéro $> 9\,999$ et d'un nombre non entier \\
+    \code{tap\_blocks\_and\_checksums} (\fichier{native/zx\_tap.rs}) & vecteur du tableau~\ref{tab:vec-zx-tap} (longueurs, indicateurs, nom, ligne de lancement, contrôle de l'en-tête, programme) \\
+    \code{zx\_basic\_exports\_and\_options} (\fichier{export.rs}) & \code{zx-basic} : \code{.bas} et \code{.tap}, \code{RANDOMIZE USR} ; options \code{adresse=40000}, \code{ligne=100}, \code{pas=5}, \code{exemple=non}, \code{data=decimal} (programme commençant par \code{100 }, \code{CLEAR 39999}, ni \code{PAUSE} ni \code{DATA "}) ; refus de \code{adresse=20000}, \code{ligne=10000}, d'une option inconnue et de \code{frames=3-4} ; \code{zx-boriel} : pas de \code{.tap}, \code{SpriteShow(0, }, boucle \code{DO} présente puis absente avec \code{exemple=non}, refus de \code{adresse} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+S'y ajoute la couverture générique :
+\code{every\_editable\_mode\_has\_png\_and\_a\_native\_exporter} exécute
+deux fois \code{zx-basic} et \code{zx-boriel} sur le projet de test de
+\code{zx-spectrum/sw-attr8x8} et exige un manifeste et des fichiers
+identiques (déterminisme). Les cibles \code{zx-basic} et \code{zx-boriel}
+de \crate{sprite-verify} n'ont pas de test unitaire ; elles demandent
+ZXSEC, sa ROM, Xephyr, \code{xwininfo} et \code{import} (et \code{zxbc}
+pour \code{zx-boriel}), mais pas sjasmplus. Ces tests ont été exécutés
+le 28~novembre 2026 (\code{cargo test -{}-workspace} : 337~tests,
+0~échec ; sjasmplus et Boriel présents), ainsi que les deux cibles de
+\crate{sprite-verify} (0~point différent). Les options \code{-O},
+\code{-S} et \code{-+} de ZXSEC sont celles décrites par
+\fichier{cpcec.txt}, commun aux émulateurs de la famille.
+
+% ---------------------------------------------------------------------------
+\subsection{Réutiliser la tranche Spectrum pour une autre machine}
+\label{sec:basic-zx-reuse}
+
+La procédure générale est celle de la section~\ref{sec:ajout-basic} ; le
+Spectrum y ajoute un second modèle, à suivre quand la machine visée lui
+ressemble plus qu'au CPC :
+
+\begin{itemize}
+  \item \textbf{BASIC sans passage de paramètres} (\code{USR} du Sinclair
+    BASIC ; même situation pour un \code{SYS} ou un \code{CALL} sans
+    arguments) : réserver dans le bloc un petit bloc de paramètres
+    (\code{ZXB\_PARAMS}), que le BASIC remplit par \code{POKE} avant
+    l'appel ; ses lectures sont des opérandes absolus, donc à inclure dans
+    la liste de relogement, que le test \code{blob\_matches\_sjasmplus}
+    contrôle avec l'assembleur réel ;
+  \item \textbf{programme chargé tokenisé} : écrire le tokeniseur et le
+    conteneur dans \code{native} sur le modèle de \code{native::zx\_tap}
+    (table des mots-clés indexée par leur code, mot-clé le plus long,
+    règle d'isolement, forme cachée des nombres, \code{REM} et chaînes
+    recopiés), avec un test de lignes de référence tiré du manuel de la
+    machine et un test de conteneur qui recalcule les sommes ; choisir
+    alors la forme des \code{DATA} sur la taille tokenisée, en tokenisant
+    les deux textes comme \code{basic::zx::program} ;
+  \item \textbf{plusieurs exporteurs pour une machine} : factoriser
+    l'encodage, l'option \code{frames}, les lignes du manifeste et
+    l'exemple dans une fonction comme \code{zx\_basic\_sprites}, avec un
+    alias de type (\code{ZxBasicInput}) pour son résultat ;
+  \item \textbf{famille~C} (compilateur avec assembleur intégré) :
+    réutiliser la routine déjà vérifiée par une conversion mécanique du
+    type de \code{to\_zxbasm} (étiquettes locales, notation hexadécimale,
+    directives) plutôt qu'une copie, laisser le compilateur résoudre les
+    adresses, vérifier comment il expose l'adresse d'un bloc assembleur
+    (ici, étiquette BASIC avant \code{ASM}) et le consigner dans
+    \fichier{verification.md} ; tester la conversion sur un petit vecteur
+    et la compilation réelle, avec une variable d'environnement pour
+    trouver le compilateur et un test qui passe sans rien vérifier en son
+    absence ;
+  \item \textbf{émulateur} : si le premier émulateur essayé ne lance pas
+    seul le conteneur, en changer et le noter (Fuse $\to$ ZXSEC ici) ;
+    réutiliser le projet de test, les positions et le classement des
+    couleurs de la cible existante de la machine en les rendant
+    \code{pub(crate)} (\code{spectrum::POSITIONS}, \code{Zx},
+    \code{norm}, \code{classify}) ;
+  \item \textbf{numérotation} : passer la limite de la machine à
+    \code{basic::numbering(options, max\_line)} (9\,999 ici) et la
+    contrôler aussi après génération.
+\end{itemize}
+
+% ---------------------------------------------------------------------------
+\subsection{Suite}
+\label{sec:basic-next}
+
+Pour la famille~C sur d'autres machines, ugBASIC \cite{ugbasic}
+(compilateur BASIC multi-cibles) a été cloné avec ses sous-modules dans
+\fichier{\textasciitilde/Logiciels/ugbasic} et construit pour la cible
+\code{cpc} (\code{ugbc.cpc} et la chaîne z88dk) ; un exemple compilé tourne
+dans cpcec, mais aucun exporteur ugBASIC n'existe encore. Les machines
+suivantes de la première tranche (proposition, §~4), la sauvegarde du fond
+et les autres limites sont recensées section~\ref{sec:limitations} et dans
+la feuille de route (section~\ref{sec:roadmap}) ; la procédure d'ajout d'un
+exporteur BASIC est section~\ref{sec:ajout-basic}, complétée par la
+section~\ref{sec:basic-zx-reuse}.

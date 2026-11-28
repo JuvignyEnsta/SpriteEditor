@@ -45,8 +45,8 @@ crates/
                                 msx2_bitmap,msx2plus,cpcplus,amiga,
                                 amiga_planar,sam,atari,next,thomson,oric,
                                 archimedes,enterprise,dai,ql,apple2,
-                                apple2gs,cpc_dsk}.rs
-                        basic/{mod,cpc}.rs
+                                apple2gs,cpc_dsk,zx_tap}.rs
+                        basic/{mod,cpc,zx,zx_boriel}.rs
   sprite-formats/tests/ workflow.rs
   sprite-cli/src/       main.rs
   sprite-app/src/       main.rs app.rs document.rs canvas.rs panels.rs
@@ -58,6 +58,7 @@ crates/
                         amiga.rs aga.rs amiga_sw.rs atari.rs next.rs
                         oric.rs thomson.rs vga.rs archimedes.rs enterprise.rs
                         dai.rs ql.rs apple2.rs apple2gs.rs cpc_basic.rs
+                        zx_basic.rs
 docs/
   developer/            architecture-decisions.md
   requirements/         traceability.md
@@ -243,7 +244,9 @@ docs/
   \item[Planche] regroupement de sprites (\code{Sheet}).
   \item[Relogement] ajout de l'adresse de chargement aux opérandes absolus
     d'un binaire assemblé en \code{ORG 0} (\code{CPCB\_RELOC} pour le bloc
-    chargé par les programmes BASIC du CPC, section~\ref{sec:basic-cpc-blob}).
+    chargé par les programmes BASIC du CPC, section~\ref{sec:basic-cpc-blob} ;
+    \code{ZXB\_RELOC} pour celui du Spectrum,
+    section~\ref{sec:basic-zx-blob}).
   \item[Remplissage (IIGS)] mode du VGC (bit~5 du SCB, mode 320) où un
     point de valeur~0 répète la couleur du point de gauche ; mode
     \code{sw-shr320-fill}, contrainte \code{Constraint::FillMode}, module
@@ -272,6 +275,10 @@ docs/
     jusqu'au 26~novembre 2026).
   \item[Table lumineuse] affichage des frames voisines en transparence
     (\code{OnionSkin}).
+  \item[Tokenisation] forme d'un programme BASIC en mémoire : mots-clés
+    codés sur un octet, numéro et longueur de ligne binaires ; sur le
+    Spectrum, nombres suivis de \hex{\&0E} et d'une forme cachée de
+    5~octets (\code{native::zx\_tap}, section~\ref{sec:zx-tap}).
   \item[Vecteur de référence] entrée minimale et sortie binaire attendue,
     calculée à la main depuis la documentation matérielle.
   \item[Vérification en émulateur] exécution d'un export dans un émulateur et

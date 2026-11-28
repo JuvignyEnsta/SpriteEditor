@@ -147,7 +147,11 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
 \section{Procédure : ajouter un exporteur BASIC}
 \label{sec:ajout-basic}
 
-Modèle : l'export BASIC du CPC (section~\ref{sec:exp-basic}, ADR-050). La
+Modèles : l'export BASIC du CPC (section~\ref{sec:exp-basic}, ADR-050 :
+paramètres passés par \code{CALL}, disquette, programme en texte ASCII) et
+celui du ZX Spectrum (paramètres écrits par \code{POKE}, programme
+tokenisé sur cassette, famille~C compilée ; la
+section~\ref{sec:basic-zx-reuse} dit quand le suivre). La
 machine suivante se choisit dans la première tranche de la proposition
 (\fichier{docs/requirements/proposition-export-basic.md}, §~4) ; la
 procédure générale de la section~\ref{sec:ajout-exporteur} s'applique en
@@ -191,7 +195,9 @@ plus de ce qui suit.
     dépasserait la limite haute, et des numéros de ligne trop grands.
   \item \textbf{Fournir le conteneur chargeable} : écrivain dans
     \code{native} (modèle \code{native::cpc\_dsk}, avec un test qui relit
-    l'image par un lecteur indépendant) ou outil externe documenté (par
+    l'image par un lecteur indépendant, ou \code{native::zx\_tap} pour un
+    programme tokenisé, avec des lignes de référence tirées du manuel et un
+    test des sommes de contrôle) ou outil externe documenté (par
     exemple \code{petcat} pour le C64), absent d'un test qui ne peut pas le
     lancer.
   \item \textbf{Déclarer l'exporteur} dans \fichier{export.rs} :
@@ -485,21 +491,29 @@ plus de ce qui suit.
     hors de Cargo, de Xephyr pour toutes les cibles à fenêtre, et pour dcmoto de wine et
     des positions de ses menus ;
   \item export BASIC (28~novembre 2026, ADR-050) : seulement l'Amstrad CPC
-    464/664/6128, familles~A et~B, modes 0 à~2 ; ni le CPC Plus ni les
+    464/664/6128, familles~A et~B, modes 0 à~2, et le ZX Spectrum 48K (et
+    128K en mode~48), familles~A et~C ; ni le CPC Plus ni les
     autres machines (proposition, §~4) ; la routine ne découpe pas un
-    sprite au bord de l'écran, elle ne le dessine pas ; pas de sauvegarde
-    ni de restauration du fond (seconde tranche, obligatoire) : l'exemple
-    efface la frame précédente par \code{CLS \#1} d'une fenêtre texte, qui
-    efface aussi le décor ; pas de sauvegarde binaire du bloc chargé
+    sprite au bord de l'écran, elle ne le dessine pas ; sur le Spectrum,
+    $x$ est arrondi à la colonne (routine alignée sur l'octet) ; pas de
+    sauvegarde ni de restauration du fond (seconde tranche, obligatoire) :
+    l'exemple du CPC efface la frame précédente par \code{CLS \#1} d'une
+    fenêtre texte, celui du Spectrum par \code{PRINT AT} d'espaces, ce qui
+    efface aussi le décor ; tokeniseur du Spectrum limité aux programmes de
+    l'éditeur (nombres entiers 0 à 65\,535 seulement) ; \code{zx-boriel}
+    livre un source, compilé par l'utilisateur (pas de \code{.tap}) ; pas de sauvegarde binaire du bloc chargé
     (\code{SAVE}) pour accélérer les chargements suivants, que suggérait la
     proposition (§~3) ; options saisissables par la CLI et l'API, pas dans
-    l'application (valeurs par défaut) ; forme des \code{DATA} choisie sur
-    la longueur du texte ASCII, non sur la taille tokenisée ; nom du projet
+    l'application (valeurs par défaut) ; forme des \code{DATA} choisie, pour
+    le CPC, sur la longueur du texte ASCII, non sur la taille tokenisée
+    (le Spectrum compare les tailles tokenisées) ; nom du projet
     ramené à l'ASCII dans le commentaire de tête (\code{basic::ascii\_text} :
     lettres accentuées sans accent, autres caractères non ASCII remplacés
     par \code{?}) ; programme d'exemple
-    non exécuté par \crate{sprite-verify} (seuls le chargeur et les appels
-    le sont) ; famille~C : ugBASIC construit, sans exporteur ;
+    de la famille~A non exécuté par \crate{sprite-verify} (seuls le
+    chargeur et les appels le sont ; l'exemple Boriel a été compilé et
+    lancé hors de la cible, \code{[zx-basic]}) ; famille~C hors Spectrum : ugBASIC construit, sans
+    exporteur ;
   \item interface uniquement en français, chaînes écrites en dur dans le code
     (pas de mécanisme d'internationalisation) ;
   \item pas d'intégration continue (section~\ref{sec:ci}).
@@ -1027,7 +1041,17 @@ un serveur Xephyr commun) et, du \textbf{jalon~5} (en cours d'après le
     avec 0~pixel différent dans les six cas ; 57~exporteurs ; 6~tests de
     plus, 329 au total (sections~\ref{sec:exp-basic}, \ref{sec:api-basic}
     et~\ref{sec:verif-cpc-basic}). Rupture d'API : champ \code{options}
-    d'\code{ExportContext}.
+    d'\code{ExportContext} ;
+  \item export BASIC du ZX Spectrum (28~novembre 2026, ADR-050, hors
+    cahier) : famille~A (\code{zx-basic}, \code{POKE} des paramètres puis
+    \code{RANDOMIZE USR}, binaire Z80 relogeable comparé à sjasmplus,
+    programme tokenisé et cassette \code{.tap} écrits par
+    \code{native::zx\_tap}, \code{DATA} choisies sur la taille tokenisée)
+    et famille~C (\code{zx-boriel}, source Boriel ZX Basic, routines
+    converties par \code{to\_zxbasm}) ; vérifiés dans ZXSEC avec 0~point
+    différent ; 59~exporteurs ; 8~tests de plus dans le source, non
+    exécutés pour cette rédaction (sections~\ref{sec:basic-zx-archi},
+    \ref{sec:basic-zx-tests} et~\ref{sec:basic-zx-verif}).
 \end{itemize}
 
 Restent pour le jalon~5, d'après le \fichier{README.md} et l'état réel du
@@ -1111,8 +1135,7 @@ code :
     \code{ilbmtoppm} corrigé) ; instantanés
     pour vérification manuelle dans Retro Virtual Machine.
   \item[Exports BASIC] suite de la première tranche de la proposition
-    (§~4) : ZX Spectrum (familles~A, \code{RANDOMIZE USR}, et~C, Boriel ZX
-    Basic ; tokeniseur \code{.tap} à écrire, vérification dans Fuse),
+    (§~4), après le CPC et le ZX Spectrum (faits le 28~novembre 2026) :
     MSX (famille~D pour les sprites matériels, A pour les modes bitmap ;
     openMSX), C64 (D, registres du VIC-II, et~A ; petcat et VICE),
     Sinclair QL (A et~B, procédure résidente ; sQLux), Apple //e (A et~B,

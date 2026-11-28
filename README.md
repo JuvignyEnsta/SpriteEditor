@@ -9,9 +9,9 @@
 | Machine | Modes éditables | Contraintes vérifiées | Export natif | Statut de l'export |
 |---|---|---|---|---|
 | PC moderne | RGBA 32, RGB 24 + masque, RGB 565 + masque, indexé 256 | quantification, alpha | `pc-raw` (pixels bruts, masque, JASC-PAL) | validé par tests (vecteurs) |
-| ZX Spectrum | logiciel 256×192, attributs 8×8 | 2 couleurs par bloc 8×8, BRIGHT commun, palette fixe | `zx-linear`, `zx-asm` (routine Z80), `zx-scr` | **validé par émulateur** (Fuse 1.6.0) pour `zx-linear` et `zx-asm` |
+| ZX Spectrum | logiciel 256×192, attributs 8×8 | 2 couleurs par bloc 8×8, BRIGHT commun, palette fixe | `zx-linear`, `zx-asm` (routine Z80), `zx-scr`, `zx-basic` (Sinclair BASIC + `.tap`), `zx-boriel` (Boriel ZX Basic) | **validé par émulateur** (Fuse 1.6.0) pour `zx-linear` et `zx-asm` ; ZXSEC pour `zx-basic` et `zx-boriel` |
 | Commodore 64 | sprites matériels haute résolution 24×21 et multicolores 12×21 | taille imposée, registres partagés et propres | `c64-raw` (blocs de 64 octets) | **validé par émulateur** (VICE 3.7.1) |
-| Amstrad CPC | logiciel modes 0, 1 et 2 | 16, 4 ou 2 encres parmi 27, alignement octet | `cpc-linear` (+ masque, palette BASIC), `cpc-asm` (routine Z80 + instantané `.sna`) | **validé par émulateur** (cpcec, modes 0/1/2) |
+| Amstrad CPC | logiciel modes 0, 1 et 2 | 16, 4 ou 2 encres parmi 27, alignement octet | `cpc-linear` (+ masque, palette BASIC), `cpc-asm` (routine Z80 + instantané `.sna`), `cpc-basic`/`cpc-basic-ext` (Locomotive BASIC + `.dsk`) | **validé par émulateur** (cpcec, modes 0/1/2) |
 | Amstrad CPC Plus / GX4000 | sprites ASIC 16×16, agrandissement ×1/×2/×4 | 15 couleurs partagées parmi 4096, taille | `cpcplus-asic` (+ palette des sprites), `cpcplus-cpr` (cartouche d'exemple) | **validé par émulateur** (cpcec) |
 | Amstrad CPC Plus / GX4000 | logiciel 160/320/640×200 (modes 0/1/2 du CPC) | 16/4/2 encres parmi 4096 (ASIC) | `cpc-linear` (+ masque, encres ASIC `.pal`), `cpc-asm` (routine Z80 + cartouche `.cpr`) | **validé par émulateur** (cpcec `-m3`) |
 | MSX1 (TMS9918A) | sprites matériels 8×8 et 16×16 | une couleur par sprite, taille commune, 4 par ligne (scène) | `msx1-patterns`, `msx1-rom` (cartouche d'exemple) | **validé par émulateur** (msxec et openMSX 19.1) |
@@ -89,6 +89,7 @@ sprite-cli exporters heros.rsprite
 sprite-cli export heros.rsprite --format zx-linear --out build/
 sprite-cli exporters heros.rsprite --options      # options --opt de chaque exporteur
 sprite-cli export heros.rsprite --format cpc-basic-ext --opt frames=0-3 --opt adresse=&9000 --out build/
+sprite-cli export heros.rsprite --format zx-boriel --out build/   # source Boriel ZX Basic
 sprite-cli convert heros.rsprite --machine cpc --mode sw-mode0 --repair heros-cpc.rsprite
 sprite-cli import-png perso.png --machine c64 --mode hw-multicolor --rebuild-palette perso.rsprite
 sprite-cli matrix --format markdown --output docs/hardware/support-matrix.md

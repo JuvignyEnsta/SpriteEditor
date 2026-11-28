@@ -47,7 +47,9 @@ Concrètement, l'éditeur :
     et vers des \textbf{programmes BASIC} prêts à charger (Amstrad CPC :
     routine chargée par des lignes \texttt{DATA}, appelée par
     \texttt{CALL} ou par la nouvelle commande \texttt{|SPRITE}, avec une
-    disquette \fichier{.dsk}, chapitre~\ref{chap:basic}) ;
+    disquette \fichier{.dsk} ; ZX Spectrum : Sinclair BASIC avec
+    \texttt{RANDOMIZE USR} et une cassette \fichier{.tap}, ou source pour
+    le compilateur Boriel ZX Basic ; chapitre~\ref{chap:basic}) ;
     un export natif est refusé tant que les sprites ne sont pas conformes ;
   \item fournit un outil en ligne de commande, \id{sprite-cli}, qui réutilise
     exactement les mêmes validateurs, convertisseurs et exporteurs
@@ -169,9 +171,13 @@ Concrètement, l'éditeur :
     \id{cpc-basic-ext} (commande RSX \texttt{|SPRITE,sprite,x,y,frame}),
     validés par émulateur (cpcec), avec un programme d'exemple animé et une
     disquette \fichier{.dsk}, et des options d'export
-    (\lstinline{--opt clé=valeur}) ; le CPC Plus, les autres machines et
-    les familles \enquote{BASIC moderne} et \enquote{instructions
-    natives} sont prévus (chapitre~\ref{chap:basic}).
+    (\lstinline{--opt clé=valeur}) ; pour le ZX Spectrum 48K,
+    \id{zx-basic} (Sinclair BASIC, paramètres par \texttt{POKE} puis
+    \texttt{RANDOMIZE USR}, cassette \fichier{.tap} tokenisée) et
+    \id{zx-boriel} (source Boriel ZX Basic, procédure
+    \texttt{SpriteShow}), validés par émulateur (ZXSEC) ; le CPC Plus,
+    les autres machines et la famille \enquote{instructions natives}
+    sont prévus (chapitre~\ref{chap:basic}).
   \item Les scènes MSX2, MSX2+ et turbo~R simulent la \textbf{combinaison
     OU} des couleurs de deux sprites superposés (bit CC du V9938,
     section~\ref{sec:scene-ou}).

@@ -627,3 +627,36 @@
   urldate = {2026-11-28},
   note    = {Clone complet avec sous-modules (révision \texttt{404b791} du 2026-11-22, fichier \texttt{VERSION} : 1.18.1) dans \texttt{\textasciitilde/Logiciels/ugbasic}, construit pour la cible \texttt{cpc} (\texttt{ugbc.cpc}, chaîne z88dk) ; famille~C de l'export BASIC, sans exporteur au 28~novembre 2026}
 }
+@book{zx-basic-manual,
+  author    = {Vickers, Steven},
+  title     = {{ZX Spectrum} {BASIC} Programming},
+  publisher = {Sinclair Research},
+  year      = {1982},
+  note      = {Annexe~A (jeu de caractères : mots-clés \texttt{\&A5} RND à \texttt{\&FF} COPY), chapitre~24 (mémoire, \texttt{PROG}, UDG, format d'une ligne en mémoire), chapitre~26 (\texttt{USR}) ; cité par \texttt{verification.md} ([zx-basic]) et par le commentaire de module de \texttt{native/zx\_tap.rs}}
+}
+@book{zx-rom-disasm,
+  author    = {Logan, Ian and O'Hara, Frank},
+  title     = {The Complete {Spectrum} {ROM} Disassembly},
+  publisher = {Melbourne House},
+  year      = {1983},
+  note      = {Retour de \texttt{USR} : \texttt{IY} (variables système) et \texttt{HL'} (pile du calculateur) à préserver ; cité par \texttt{verification.md} ([zx-basic])}
+}
+@online{zx-tap-format,
+  title        = {{ZX Spectrum} emulator file formats ({TAP})},
+  organization = {World of Spectrum},
+  url          = {https://worldofspectrum.org/faq/reference/formats.htm},
+  urldate      = {2026-11-28},
+  note         = {Blocs précédés de leur longueur, indicateur \texttt{\&00}/\texttt{\&FF}, en-tête de 17~octets, contrôle par OU exclusif ; cité par \texttt{verification.md} ([zx-basic]) et par \texttt{native/zx\_tap.rs}}
+}
+@online{zxsec,
+  title   = {{ZXSEC} -- émulateur {ZX} Spectrum (famille {CPCEC})},
+  url     = {http://cngsoft.no-ip.org/cpcec.htm},
+  urldate = {2026-11-28},
+  note    = {Version 20241224 (\texttt{zxsec} dans \texttt{\textasciitilde/Logiciels/cpcec}, ROM 48K de Sinclair \texttt{spectrum.rom} à côté de l'exécutable), utilisée par \texttt{sprite-verify zx-basic} et \texttt{zx-boriel} ; options \texttt{-R -O -S -+} décrites dans \texttt{cpcec.txt}}
+}
+@online{boriel-zxbasic,
+  title   = {Boriel {ZX} Basic -- compilateur {BASIC} pour le {ZX} Spectrum},
+  url     = {https://github.com/boriel-basic/zxbasic},
+  urldate = {2026-11-28},
+  note    = {Version 1.18.7 dans \texttt{\textasciitilde/Logiciels/zxbasic}, lancée par \texttt{python3 zxbc.py} ; famille~C de l'export BASIC (\texttt{zx-boriel}), test \texttt{boriel\_compiles} et cible \texttt{sprite-verify zx-boriel}}
+}

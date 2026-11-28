@@ -377,6 +377,45 @@ appel hors de l'écran), placé sur une disquette et lancé par cpcec ;
 capture comparée au modèle de la mémoire écran : **0 pixel différent** dans
 les six cas.
 
+### [zx-basic] ZX Spectrum — Sinclair BASIC et Boriel ZX Basic (2026-11-28)
+
+| Point | Valeur retenue | Confiance |
+|---|---|---|
+| `USR` | `RANDOMIZE USR adr` appelle la routine sans paramètre ; retour par `RET` (valeur de `BC` ignorée par `RANDOMIZE`) ; la routine doit préserver `IY` (variables système) et `HL'` (pile du calculateur) | haute : *ZX Spectrum BASIC Programming* (chap. 26) et *The Complete Spectrum ROM Disassembly* ; vérifiée |
+| Paramètres | aucun passage par `USR` : quatre octets du bloc (`base+84`…`base+87` en famille A, `@zxbblob`…`+3` en famille C) reçoivent sprite, x, y, frame par `POKE` | décision ; vérifiée |
+| Mémoire | programme BASIC en `PROG` (23 755 sur 48K sans Interface 1) ; `CLEAR base-1` protège le bloc ; UDG en 65 368 : bloc placé dessous par défaut, avec 2 Kio de marge au-dessus du programme | haute (manuel, chap. 24 ; vérifiée) |
+| Tokenisation | mots-clés `&A5` (RND) à `&FF` (COPY) ; numéro de ligne sur 2 octets gros-boutiste, longueur petit-boutiste, `&0D` final ; nombre littéral suivi de `&0E` et de 5 octets (forme entière `00 00 lo hi 00`) ; lignes 1 à 9999 | haute (manuel, annexe A et chap. 24 ; vérifiée : programme exécuté) |
+| Cassette `.tap` | blocs précédés de leur longueur ; en-tête de 17 octets (type 0 = programme, nom sur 10, longueur, ligne de lancement, longueur du programme) ; indicateur `&00`/`&FF` ; contrôle = OU exclusif | haute (format documenté par Fuse / World of Spectrum ; vérifiée) |
+| `DATA` | un nombre coûte 6 octets cachés : hexadécimal en chaînes retenu dès qu'il réduit la taille **tokenisée** du programme | calcul à l'export |
+| Boriel ZX Basic 1.18.7 | `@étiquette` donne l'adresse d'une étiquette **BASIC** (pas d'une étiquette assembleur) : `zxbblob:` est placée juste avant `ASM` ; zxbasm n'a pas les étiquettes locales `.x` de sjasmplus (renommées `globale_x`), écrit `$1F` et `DEFB`/`DEFW` ; `-f tap -B -a` produit chargeur BASIC et lancement automatique | vérifiée (compilation et exécution) |
+
+Décision : exporteurs `zx-basic` (famille A : `.bas` texte et `.tap`
+tokenisé lancé à la première ligne ; binaire Z80 relogeable `ZXB_CODE`
+= préambule `ZXB_STUB` + `zx_draw_masked`/`zx_scr_addr` de `zx-asm`,
+comparé à l'assemblage sjasmplus par `blob_matches_sjasmplus` ; table
+des sprites et frames `zx-linear` masquées, attributs compris) et
+`zx-boriel` (famille C : source Boriel avec `SUB SpriteShow(n, x, y, f)` et
+les mêmes routines converties à la syntaxe de zxbasm, adresses résolues
+par l'assembleur de Boriel). Machine 48K (et 128K en mode 48). `x` en
+points (arrondi à la colonne : la routine est alignée sur l'octet), `y` =
+ligne 0–191 ; un sprite qui sortirait de l'écran n'est pas dessiné.
+Options : `adresse`, `ligne`, `pas`, `exemple`, `data`, `frames` pour
+`zx-basic` ; `exemple`, `frames` pour `zx-boriel`. Exemple : premier
+sprite au centre, effacé par `PRINT AT` d'espaces (le papier blanc
+restaure aussi les attributs) en attendant la sauvegarde du fond.
+
+Vérification (2026-11-28) : `sprite-verify zx-basic` et `sprite-verify
+zx-boriel` (ZXSEC 20241224, ROM 48K de Sinclair, `-R` sans limitation de
+vitesse) : programme exporté sans exemple, complété (lignes 9000 et
+suivantes, ou instructions Boriel insérées avant `END`) d'un fond `&5A`
+autour des deux positions de `sprite-verify spectrum`, des frames 0 et 1
+(la frame 1 a des points transparents en plus) et d'un appel hors de
+l'écran ; `.tap` chargé et lancé seul ; capture comparée au modèle
+(bitmap et attributs) : **0 point différent** dans les deux cas. Le
+programme d'exemple Boriel a aussi été compilé et lancé (sprite au centre
+seulement). Fuse 1.6.0 ne lançait pas le `.tap` (chargement automatique
+inopérant ici) : ZXSEC l'a remplacé.
+
 ### [cpc-asic] Amstrad CPC Plus / GX4000 — sprites de l'ASIC (jalon 2)
 
 | Point | Valeur retenue | Confiance |
@@ -1208,6 +1247,7 @@ rapport : `target/verify/<cible>/`. Résultats du **2026-11-22** :
 |---|---|---|---|
 | `zx-linear` + routine `zx_draw_masked` (`zx-asm`) | Fuse 1.6.0 (`fuse-sdl`, machine 48K, ROM libre OpenSE) | programme Z80 assemblé par sjasmplus 1.21 en `.sna`, fond rayé, sprite 24×16 masqué en (ligne 16, colonne 2) et (ligne 101, colonne 20) ; capture de la fenêtre X11 ; comparaison des 256×192 pixels | **0 pixel différent** |
 | `c64-raw` (haute résolution et multicolore) | VICE 3.7.1 (`x64sc`, palette externe Pepto, filtre CRT désactivé) | `.prg` : `SYS 2061`, chargeur 6502 assemblé à la main, bloc en `$2000` ; `-autostartprgmode 1 -limitcycles -exitscreenshot` | **0 écart** dans les deux modes |
+| `zx-basic` (famille A) et `zx-boriel` (famille C, Boriel 1.18.7), ZX Spectrum 48K (2026-11-28) | ZXSEC 20241224 (ROM 48K de Sinclair) | cassette `.tap` lancée seule : chargement, fond à motif, frames 0 et 1 en deux positions, appel hors écran | **0 point différent** dans les deux cas |
 | `cpc-basic` et `cpc-basic-ext` (BASIC, familles A et B), modes 0 à 2 (2026-11-28) | cpcec 20241224 | disquette `.dsk` lancée seule : chargement des `DATA`, fond à motif, frames 0 et 1 en deux positions, appel hors écran | **0 pixel différent** dans les six cas |
 | `cpc-linear` + `cpc_draw_masked` (`cpc-asm`) | cpcec 20241224 | `.sna` (sjasmplus `SAVECPCSNA`) : mode, encres, fond, sprite masqué en deux positions dont une qui franchit une rangée de caractères (`+&C050`) ; capture X11 | **0 pixel différent** en modes 0, 1 et 2 |
 | `cpcplus-asic` + exemple `cpcplus-cpr` | cpcec (`-m3`, CPC 6128 Plus) | cartouche `.cpr` (sjasmplus `SAVECPR`) : déverrouillage ASIC, données en `&4000`, palette `&6422`, positions, agrandissement | **0 pixel différent** à ×1, ×2, ×4 |

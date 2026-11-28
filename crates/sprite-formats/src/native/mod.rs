@@ -38,6 +38,7 @@ pub mod sam;
 pub mod spectrum;
 pub mod thomson;
 pub mod vga;
+pub mod zx_tap;
 
 use sprite_core::{Frame, Project, Sprite, SpriteRef};
 

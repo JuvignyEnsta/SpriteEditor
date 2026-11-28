@@ -293,6 +293,8 @@ static EXPORTERS: &[&dyn Exporter] = &[
     &SpectrumLinear,
     &SpectrumScr,
     &SpectrumAsm,
+    &ZxBasic,
+    &ZxBoriel,
     &C64Raw,
     &CpcLinear,
     &CpcAsm,
@@ -4634,6 +4636,278 @@ impl Exporter for AtariAsm {
     }
 }
 
+/// Options de l'export BASIC du Spectrum.
+const ZX_BASIC_OPTIONS: &[ExportOption] = &[
+    ExportOption {
+        name: "adresse",
+        description: "adresse de chargement du bloc (décimal ou &hex)",
+        default: "la plus haute sous les UDG (65 368)",
+    },
+    ExportOption {
+        name: "ligne",
+        description: "premier numéro de ligne (9999 au plus)",
+        default: "10",
+    },
+    ExportOption {
+        name: "pas",
+        description: "pas de numérotation",
+        default: "10",
+    },
+    ExportOption {
+        name: "exemple",
+        description: "ajouter le programme d'exemple (oui/non)",
+        default: "oui",
+    },
+    ExportOption {
+        name: "data",
+        description: "forme des DATA : auto, hex ou decimal",
+        default: "auto (la plus compacte une fois tokenisée)",
+    },
+    ExportOption {
+        name: "frames",
+        description: "frames exportées de chaque sprite, « a-b » (numéros à partir de 0)",
+        default: "toutes",
+    },
+];
+
+/// Sprites encodés, lignes du manifeste et exemple éventuel d'un export
+/// BASIC du Spectrum.
+type ZxBasicInput = (
+    Vec<crate::basic::zx::SpriteData>,
+    Vec<String>,
+    Option<crate::basic::zx::Example>,
+);
+
+/// Sprites encodés (frames `zx-linear` masquées, option `frames`),
+/// lignes du manifeste et exemple (option `exemple`) des exports BASIC du
+/// Spectrum.
+fn zx_basic_sprites(ctx: &ExportContext<'_>) -> Result<ZxBasicInput, FormatError> {
+    use crate::basic::zx::{Example, SpriteData};
+    let range = frame_range(ctx.options)?;
+    let mut sprites = Vec::new();
+    let mut manifest = Vec::new();
+    for (n, &sref) in ctx.sprites.iter().enumerate() {
+        let sprite = ctx.project.sprite(sref)?;
+        let cc = ColorContext::for_sprite(ctx.mode, ctx.project, sprite);
+        let frames: Vec<_> = scoped_frames(ctx.project, &[sref])
+            .into_iter()
+            .enumerate()
+            .filter(|(i, _)| range.is_none_or(|(a, b)| (a..=b).contains(i)))
+            .map(|(_, f)| f)
+            .collect();
+        if frames.is_empty() {
+            return Err(FormatError::Unsupported(format!(
+                "sprite « {} » : aucune frame dans l'intervalle demandé",
+                sprite.name
+            )));
+        }
+        let encoded = frames
+            .iter()
+            .map(|f| spectrum::encode_frame(&cc, f.frame, true))
+            .collect::<Result<Vec<_>, _>>()?;
+        manifest.push(format!(
+            "sprite {n} : « {} », {}×{} points, {} frame(s), {} octets par frame (masque, graphique, attributs)",
+            sprite.name,
+            sprite.size.width,
+            sprite.size.height,
+            encoded.len(),
+            encoded[0].len()
+        ));
+        sprites.push(SpriteData {
+            frames: encoded,
+            width_bytes: (sprite.size.width / 8) as u8,
+            height: sprite.size.height as u8,
+        });
+    }
+    let first = ctx
+        .sprites
+        .first()
+        .map(|r| ctx.project.sprite(*r))
+        .transpose()?
+        .ok_or_else(|| FormatError::Unsupported("aucun sprite".into()))?;
+    let example = if ctx.options.flag("exemple", true)? {
+        Some(Example {
+            width_bytes: first.size.width / 8,
+            height: first.size.height,
+            frames: sprites[0].frames.len() as u32,
+            fps: first.animations.first().map_or(8.0, |a| a.fps),
+        })
+    } else {
+        None
+    };
+    Ok((sprites, manifest, example))
+}
+
+/// ZX Spectrum, BASIC famille A : routine en DATA, `RANDOMIZE USR`.
+pub struct ZxBasic;
+
+impl Exporter for ZxBasic {
+    fn id(&self) -> &'static str {
+        "zx-basic"
+    }
+    fn name(&self) -> &'static str {
+        "ZX Spectrum : programme Sinclair BASIC (routine en DATA, RANDOMIZE USR)"
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::EmulatorVerified
+    }
+    fn description(&self) -> &'static str {
+        "Programme Sinclair BASIC texte (.bas) et cassette .tap (programme tokenisé, lancé à la première \
+         ligne) : CLEAR, chargeur des DATA (somme de contrôle par ligne, hexadécimal ou décimal selon la \
+         taille tokenisée), puis POKE base+84..87 (sprite, x en points, y = ligne 0–191, frame) et \
+         RANDOMIZE USR base. Binaire Z80 relogé : préambule, zx_draw_masked, zx_scr_addr, table des \
+         sprites et frames zx-linear masquées (attributs compris). Un sprite qui sortirait de l'écran \
+         n'est pas dessiné. Exemple : premier sprite au centre, effacé par PRINT AT d'espaces. Vérifié dans \
+         ZXSEC avec la ROM 48K de Sinclair (sprite-verify zx-basic)."
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        machine == "zx-spectrum" && mode == "sw-attr8x8"
+    }
+    fn options(&self) -> &'static [ExportOption] {
+        ZX_BASIC_OPTIONS
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        use crate::basic::zx::{Params, program};
+        let (sprites, mut manifest, example) = zx_basic_sprites(ctx)?;
+        let (start, step) = crate::basic::numbering(ctx.options, 9999)?;
+        let base = match ctx.options.get("adresse") {
+            Some(_) => Some(ctx.options.number("adresse", 0, 24000..=65000)? as u16),
+            None => None,
+        };
+        let title = format!(
+            "{} - ZX Spectrum",
+            crate::basic::ascii_text(&ctx.project.name)
+        );
+        let g = program(&Params {
+            base,
+            start,
+            step,
+            data: crate::basic::data_choice(ctx.options)?,
+            example,
+            sprites: &sprites,
+            title: &title,
+        })?;
+        let par = u32::from(g.base) + u32::from(crate::basic::zx::ZXB_PARAMS);
+        manifest.insert(
+            0,
+            format!(
+                "{}.bas : Sinclair BASIC (48K et 128K en mode 48), POKE {par},sprite: POKE {},x: POKE {},y: POKE {},frame: RANDOMIZE USR {} ; bloc de {} octets en {}–{} (CLEAR {}) ; DATA en {} ({} octets tokenisés, {} en {}).",
+                ctx.base,
+                par + 1,
+                par + 2,
+                par + 3,
+                g.base,
+                g.blob_len,
+                g.base,
+                g.base as usize + g.blob_len - 1,
+                g.base - 1,
+                g.data.label(),
+                g.tokens.len(),
+                g.other_len,
+                match g.data {
+                    crate::basic::DataFormat::Hex => "décimal",
+                    crate::basic::DataFormat::Decimal => "hexadécimal",
+                }
+            ),
+        );
+        manifest.push(format!(
+            "{}.tap : cassette (en-tête « SPRITES », programme lancé à la ligne {}) ; LOAD \"\" le charge et l'exécute.",
+            ctx.base, g.first_line
+        ));
+        if let Some(l) = g.example_line {
+            manifest.push(format!(
+                "exemple à partir de la ligne {l} : premier sprite au centre, frames enchaînées (PAUSE), effacées par PRINT AT d'espaces."
+            ));
+        }
+        Ok(ExportOutput {
+            files: vec![
+                OutputFile {
+                    name: format!("{}.bas", ctx.base),
+                    bytes: g.text.clone().into_bytes(),
+                },
+                OutputFile {
+                    name: format!("{}.tap", ctx.base),
+                    bytes: crate::native::zx_tap::program_tap("SPRITES", &g.tokens, g.first_line),
+                },
+            ],
+            manifest,
+            records: Vec::new(),
+        })
+    }
+}
+
+/// Options de l'export Boriel ZX Basic.
+const ZX_BORIEL_OPTIONS: &[ExportOption] = &[
+    ExportOption {
+        name: "exemple",
+        description: "ajouter le programme d'exemple (oui/non)",
+        default: "oui",
+    },
+    ExportOption {
+        name: "frames",
+        description: "frames exportées de chaque sprite, « a-b » (numéros à partir de 0)",
+        default: "toutes",
+    },
+];
+
+/// ZX Spectrum, BASIC famille C : source Boriel ZX Basic.
+pub struct ZxBoriel;
+
+impl Exporter for ZxBoriel {
+    fn id(&self) -> &'static str {
+        "zx-boriel"
+    }
+    fn name(&self) -> &'static str {
+        "ZX Spectrum : source Boriel ZX Basic (SUB SpriteShow, routine en ASM intégré)"
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::EmulatorVerified
+    }
+    fn description(&self) -> &'static str {
+        "Source .bas pour le compilateur Boriel ZX Basic (zxbc -f tap -B -a -o prog.tap prog.bas, testé avec \
+         la version 1.18.7) : SUB SpriteShow(sprite, x en points, y = ligne 0–191, frame) qui écrit les \
+         paramètres en tête du bloc ASM (@zxbblob) et l'appelle par RANDOMIZE USR ; le bloc contient le \
+         préambule, zx_draw_masked et zx_scr_addr convertis à la syntaxe de zxbasm, la table des sprites et \
+         les frames zx-linear masquées (attributs compris). Un sprite qui sortirait de l'écran n'est pas \
+         dessiné. Exemple : premier sprite au centre, effacé par PRINT AT d'espaces. Vérifié dans ZXSEC \
+         avec la ROM 48K de Sinclair (sprite-verify zx-boriel)."
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        ZxBasic.supports(machine, mode)
+    }
+    fn options(&self) -> &'static [ExportOption] {
+        ZX_BORIEL_OPTIONS
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        let (sprites, mut manifest, example) = zx_basic_sprites(ctx)?;
+        let title = format!(
+            "{} - ZX Spectrum",
+            crate::basic::ascii_text(&ctx.project.name)
+        );
+        let text = crate::basic::zx_boriel::program(&sprites, example.as_ref(), &title)?;
+        manifest.insert(
+            0,
+            format!(
+                "{}.bas : Boriel ZX Basic ; compiler avec zxbc -f tap -B -a -o {}.tap {}.bas, puis LOAD \"\" ; SpriteShow(sprite, x, y, frame).",
+                ctx.base, ctx.base, ctx.base
+            ),
+        );
+        if example.is_some() {
+            manifest.push(
+                "exemple : premier sprite au centre, frames enchaînées (PAUSE), effacées par PRINT AT d'espaces.".into(),
+            );
+        }
+        Ok(ExportOutput {
+            files: vec![OutputFile {
+                name: format!("{}.bas", ctx.base),
+                bytes: text.into_bytes(),
+            }],
+            manifest,
+            records: Vec::new(),
+        })
+    }
+}
+
 /// Options des exports BASIC du CPC.
 const CPC_BASIC_OPTIONS: &[ExportOption] = &[
     ExportOption {
@@ -6612,6 +6886,67 @@ mod tests {
                 "cpc-basic",
                 &ExportScope::Project,
                 &opts(&["frames=5-6"])
+            )
+            .is_err()
+        );
+    }
+
+    /// Exports BASIC du Spectrum : fichiers, options, refus.
+    #[test]
+    fn zx_basic_exports_and_options() {
+        let p = project("zx-spectrum", "sw-attr8x8");
+        let opts = |list: &[&str]| ExportOptions::parse(list.iter().copied()).unwrap();
+        let files = run_export(&p, "zx-basic", &ExportScope::Project).unwrap();
+        let names: Vec<&str> = files.iter().map(|f| f.name.as_str()).collect();
+        assert!(
+            names.iter().any(|n| n.ends_with(".bas")) && names.iter().any(|n| n.ends_with(".tap"))
+        );
+        let text = String::from_utf8_lossy(&files[0].bytes).into_owned();
+        assert!(text.contains("RANDOMIZE USR"));
+        let files = run_export_with(
+            &p,
+            "zx-basic",
+            &ExportScope::Project,
+            &opts(&[
+                "adresse=40000",
+                "ligne=100",
+                "pas=5",
+                "exemple=non",
+                "data=decimal",
+            ]),
+        )
+        .unwrap();
+        let text = String::from_utf8_lossy(&files[0].bytes).into_owned();
+        assert!(text.starts_with("100 "));
+        assert!(text.contains("CLEAR 39999"));
+        assert!(!text.contains("PAUSE"));
+        assert!(!text.contains("DATA \""));
+        for bad in ["adresse=20000", "ligne=10000", "inconnue=1", "frames=3-4"] {
+            assert!(
+                run_export_with(&p, "zx-basic", &ExportScope::Project, &opts(&[bad])).is_err(),
+                "{bad}"
+            );
+        }
+        let files = run_export(&p, "zx-boriel", &ExportScope::Project).unwrap();
+        assert!(!files.iter().any(|f| f.name.ends_with(".tap")));
+        let text = String::from_utf8_lossy(&files[0].bytes).into_owned();
+        assert!(text.contains("SpriteShow(0, "));
+        assert!(text.contains("DO\n"));
+        let files = run_export_with(
+            &p,
+            "zx-boriel",
+            &ExportScope::Project,
+            &opts(&["exemple=non"]),
+        )
+        .unwrap();
+        let text = String::from_utf8_lossy(&files[0].bytes).into_owned();
+        assert!(!text.contains("DO\n"));
+        assert!(
+            run_export_with(
+                &p,
+                "zx-boriel",
+                &ExportScope::Project,
+                &opts(&["adresse=40000"])
             )
             .is_err()
         );

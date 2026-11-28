@@ -17,12 +17,12 @@ use std::time::Duration;
 const W: u32 = 24;
 const H: u32 = 16;
 /// Positions de test : (ligne écran, colonne) — alignée, puis au pixel près.
-const POSITIONS: [(u8, u8); 2] = [(16, 2), (101, 20)];
+pub(crate) const POSITIONS: [(u8, u8); 2] = [(16, 2), (101, 20)];
 
 /// Couleur Spectrum normalisée : (couleur 0–7, bright) avec noir = (0, false).
-type Zx = (u8, bool);
+pub(crate) type Zx = (u8, bool);
 
-fn norm(code: u32) -> Zx {
+pub(crate) fn norm(code: u32) -> Zx {
     let c = (code & 7) as u8;
     if c == 0 {
         (0, false)
@@ -101,7 +101,7 @@ fn zx_at(bitmap: &[u8], attrs: &[u8], x: usize, y: usize) -> Zx {
 }
 
 /// Classe une couleur de capture Fuse (niveaux ≈ 0xC5 normal, 0xFF brillant).
-fn classify(c: Rgba8) -> Zx {
+pub(crate) fn classify(c: Rgba8) -> Zx {
     let on = |v: u8| v > 0x60;
     let colour = (on(c.g) as u8) << 2 | (on(c.r) as u8) << 1 | on(c.b) as u8;
     let bright = c.r.max(c.g).max(c.b) >= 0xE8;

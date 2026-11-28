@@ -1,0 +1,123 @@
+% Export BASIC du ZX Spectrum : chaînes d'export (familles A et C) et
+% disposition en mémoire. Sources : crates/sprite-formats/src/export.rs
+% (zx_basic_sprites, ZxBasic, ZxBoriel), basic/zx.rs (ZXB_STUB, ZXB_CODE,
+% ZXB_RELOC, ZXB_PARAMS, PROG, UDG, blob, program), basic/zx_boriel.rs
+% (to_zxbasm, program), native/zx_tap.rs (tokenize, program_tap).
+% Décalages tirés de ZXB_CODE (assemblé en ORG 0) : paramètres en 84 (&54),
+% zx_draw_masked en 88 (&58), zx_scr_addr en 169 (&A9), table en 191 (&BF) ;
+% opérandes relogés (ZXB_RELOC) : 1, 4, 21, 47, 62, 82, 93 (décimal), soit
+% +01, +04, +15, +2F, +3E, +52, +5D (hexadécimal).
+\begin{tikzpicture}[
+    step/.style={draw, rounded corners=2pt, fill=classhead, align=center,
+      font=\scriptsize, text width=#1, minimum height=1.1cm},
+    step/.default=2.75cm,
+    outf/.style={draw, rounded corners=2pt, fill=traithead, align=center,
+      font=\scriptsize, text width=3.7cm, minimum height=0.5cm},
+    usr/.style={draw, dashed, rounded corners=2pt, fill=white, align=center,
+      font=\scriptsize, text width=3.7cm, minimum height=0.5cm},
+    fam/.style={font=\tiny\itshape, anchor=south},
+    arr/.style={-{Stealth[length=4pt]}, thick},
+    mem/.style={draw, font=\scriptsize, align=center, text width=2.9cm,
+      inner sep=1pt},
+    adr/.style={font=\tiny\ttfamily, anchor=east, inner sep=1pt},
+    blk/.style={draw, font=\scriptsize, anchor=north west, align=left,
+      text width=4.75cm, minimum height=0.52cm, inner sep=2pt},
+    off/.style={font=\tiny\ttfamily, anchor=east, inner sep=1pt},
+    cell/.style={draw, font=\tiny, align=center, minimum height=0.75cm,
+      inner sep=1pt},
+    star/.style={font=\tiny, text=red!60!black}]
+
+  % ---------------------------------------------------------------- chaînes
+  \node[step] (p0) at (0.9,3.0) {projet conforme\\\texttt{run\_export\_with}\\(options vérifiées)};
+  \node[step=3.3cm] (p1) at (4.45,3.0) {\texttt{zx\_basic\_sprites}\\\texttt{spectrum::encode\_frame}\\frames \texttt{zx-linear}\\masquées ; exemple};
+  % famille A
+  \node[step=3.3cm] (a1) at (8.45,3.9) {\texttt{basic::zx::program}\\\texttt{blob(base)} relogé ;\\\texttt{text} en hex. et en déc.};
+  \node[step=2.5cm] (a2) at (11.7,3.9) {\texttt{zx\_tap::tokenize}\\des deux textes\\$\to$ le plus court};
+  \node[fam] at (a1.north) {famille A : \texttt{zx-basic}};
+  \node[outf] (o1) at (15.0,4.55) {\texttt{<base>.bas} (texte)};
+  \node[outf] (o2) at (15.0,3.9) {\texttt{program\_tap} $\to$ \texttt{<base>.tap}};
+  \node[outf] (o3) at (15.0,3.25) {manifeste (syntaxe, adresse)};
+  % famille C
+  \node[step=3.9cm] (c1) at (8.45,2.0) {\texttt{basic::zx\_boriel::program}\\\texttt{ZXB\_STUB} + \texttt{ZX\_DRAW\_MASKED}\\$\to$ \texttt{to\_zxbasm} ; table, frames};
+  \node[fam] at (c1.north) {famille C : \texttt{zx-boriel}};
+  \node[outf] (oc1) at (15.0,2.3) {\texttt{<base>.bas} (Boriel)\\et manifeste};
+  \node[usr] (oc2) at (15.0,1.55) {\texttt{zxbc -f tap -B -a}\\(utilisateur) $\to$ \texttt{.tap}};
+  \draw[arr] (p0) -- (p1);
+  \draw[arr] (p1.east) -- (a1.west);
+  \draw[arr] (p1.east) -- (c1.west);
+  \draw[arr] (a1) -- (a2);
+  \foreach \o in {o1,o2,o3} \draw[arr] (a2.east) -- (\o.west);
+  \draw[arr] (c1.east) -- (oc1.west);
+  \draw[arr, dashed] (oc1) -- (oc2);
+
+  % ------------------------------------------------- mémoire du Spectrum
+  \node[font=\footnotesize\bfseries, anchor=south] at (1.45,0.75) {Mémoire du Spectrum 48K};
+  \node[font=\tiny\itshape, anchor=south] at (1.45,0.45) {adresses décimales croissantes vers le bas};
+  \node[mem, minimum height=0.5cm, anchor=north west, fill=white] (m0) at (0,0.4) {ROM (16~Kio)};
+  \node[mem, minimum height=0.6cm, below=0pt of m0, fill=traithead] (m1) {écran : points\\(\texttt{zx\_scr\_addr})};
+  \node[mem, minimum height=0.4cm, below=0pt of m1, fill=traithead] (m2) {attributs};
+  \node[mem, minimum height=0.6cm, below=0pt of m2, fill=white] (m3) {tampon d'imprimante,\\variables système};
+  \node[mem, minimum height=0.8cm, below=0pt of m3, fill=appnode] (m4) {programme BASIC\\(\texttt{LOAD ""})};
+  \node[mem, minimum height=0.8cm, below=0pt of m4, fill=white] (m5) {variables, piles\\(marge de 2~Kio exigée)};
+  \node[mem, minimum height=0.5cm, below=0pt of m5, fill=white] (m6) {libre};
+  \node[mem, minimum height=1.6cm, below=0pt of m6, fill=enumhead] (m7) {\textbf{bloc chargé}\\par les \texttt{DATA}\\(code, paramètres,\\table, frames)};
+  \node[mem, minimum height=0.4cm, below=0pt of m7, fill=white] (m8) {libre};
+  \node[mem, minimum height=0.5cm, below=0pt of m8, fill=notebg] (m9) {UDG};
+  \node[adr] at (m0.north west) {0};
+  \node[adr] at (m1.north west) {16384};
+  \node[adr] at (m2.north west) {22528};
+  \node[adr] at (m3.north west) {23296};
+  \node[adr] at (m4.north west) {\texttt{PROG} 23755};
+  \node[adr] at (m7.north west) {$B$ (\texttt{CLEAR} $B-1$)};
+  \node[adr] at (m9.north west) {65368};
+  \node[adr] at (m9.south west) {65535};
+  \node[font=\tiny, align=center, anchor=north, text width=5.2cm] at ([yshift=-8pt]m9.south) {conditions vérifiées par \texttt{program} :\\\mbox{$B \geq 23755 +{}$ taille tokenisée ${}+ 2048$} ;\\\mbox{$B +{}$ taille du bloc ${}\leq 65368$}};
+
+  % --------------------------------------------------- détail du bloc
+  \node[font=\footnotesize\bfseries, anchor=south west] at (4.6,0.45) {Bloc (\texttt{blob}), adresse de base $B$};
+  \def\rows{%
+    {00}/{\texttt{LD A,(B+84)} ; \texttt{LD HL,zxb\_table}}/{$\star$+01 +04}/white,
+    {06}/{contrôles ; \texttt{LD A,(B+87)} (frame)}/{$\star$+15}/white,
+    {2E}/{lit $x$ (\texttt{B+85}) puis $y$ (\texttt{B+86})}/{$\star$+2F +3E}/white,
+    {51}/{\texttt{JP zx\_draw\_masked}}/{$\star$+52}/white,
+    {54}/{paramètres : sprite, $x$, $y$, frame}/{}/notebg,
+    {58}/{\texttt{zx\_draw\_masked} (de \texttt{zx-asm})}/{$\star$+5D}/classhead,
+    {A9}/{\texttt{zx\_scr\_addr} (de \texttt{zx-asm})}/{}/classhead,
+    {BF}/{table : nombre de sprites (1~octet)}/{}/enumhead,
+    {C0}/{fiches : 8~octets par sprite}/{}/enumhead,
+    {}/{frames de tous les sprites}/{}/traithead}
+  \foreach \o/\t/\r/\c [count=\k from 0] in \rows {
+    \node[blk, fill=\c] (b\k) at (4.6,{0.4-\k*0.52}) {\t};
+    \node[off] at (b\k.west) {\o};
+    \node[star, anchor=west] at (b\k.east) {\r};
+  }
+  \node[font=\tiny, anchor=north west, text width=5.6cm, align=left] at (4.6,-4.85)
+    {$\star$ opérande absolu relogé (\texttt{ZXB\_RELOC}, position dans le bloc) ;\\
+     \texttt{ZXB\_CODE} : décalages \&00 à \&BE, soit 191~octets ;\\
+     famille~C : mêmes routines, paramètres en tête (\texttt{@zxbblob}),
+     adresses résolues par zxbasm, code en 32\,768 par défaut.};
+  % loupe
+  \draw[densely dashed, gray] (m7.north east) -- (b0.north west);
+  \draw[densely dashed, gray] (m7.south east) -- (b9.south west);
+
+  % --------------------------------------------- fiche et paramètres
+  \node[font=\footnotesize\bfseries, anchor=south west] at (11.3,0.45) {Fiche d'un sprite (8~octets)};
+  \foreach \w/\t [count=\i from 0] in {1.2/{adresse\\frame 0\\(2)}, 1.2/{taille\\d'une frame\\(2)}, 0.85/{frames}, 0.85/{largeur\\(octets)}, 0.85/{hauteur}, 0.95/{0\\(inutilisé)}} {
+    \ifnum\i=0 \node[cell, minimum width=\w cm, anchor=north west, fill=enumhead] (f\i) at (11.3,0.4) {\t};
+    \else \pgfmathtruncatemacro{\j}{\i-1}
+      \node[cell, minimum width=\w cm, anchor=north west, fill=enumhead] (f\i) at (f\j.north east) {\t};
+    \fi
+  }
+  \foreach \i/\o in {0/+0, 1/+2, 2/+4, 3/+5, 4/+6, 5/+7}
+    \node[font=\tiny\ttfamily, anchor=north] at (f\i.south) {\o};
+
+  \node[font=\footnotesize\bfseries, anchor=south west] at (11.3,-1.35) {Paramètres de \texttt{RANDOMIZE USR} $B$};
+  \foreach \t/\o [count=\i from 0] in {{sprite}/B+84, {$x$ (points)}/B+85, {$y$ (ligne)}/B+86, {frame}/B+87} {
+    \node[cell, minimum width=1.45cm, anchor=north west, fill=notebg] (q\i) at ({11.3+\i*1.45},-1.4) {\t\\[1pt]octet};
+    \node[font=\tiny\ttfamily, anchor=north] at (q\i.south) {\o};
+  }
+  \node[font=\tiny, anchor=north west, text width=5.8cm, align=left] (n1) at (11.3,-2.55)
+    {\texttt{USR} ne passe aucun paramètre : le BASIC écrit les quatre octets par \texttt{POKE} avant l'appel. Colonne $= x \gg 3$ (arrondi à l'octet). Rien n'est dessiné si le sprite ou la frame sort de la table, si colonne $+$ largeur $> 32$ ou $y +$ hauteur $> 192$ (pas de découpage). \texttt{IY} et \texttt{HL'} préservés (ROM, pile du calculateur).};
+  \node[font=\tiny, anchor=north west, text width=5.8cm, align=left] at ([yshift=-3pt]n1.south west)
+    {Adresse de la frame $=$ adresse de la frame~0 $+ f \times$ taille ; \texttt{zx\_scr\_addr} : \texttt{D} = ligne, \texttt{E} = colonne ; \texttt{zx\_draw\_masked}, atteinte par \texttt{JP} (son \texttt{RET} rend la main au BASIC) : \texttt{IX} = données, \texttt{B} = hauteur, \texttt{C} = largeur ; écran $\leftarrow$ (écran AND masque) OR graphique, puis attributs.};
+\end{tikzpicture}

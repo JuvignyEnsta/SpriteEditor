@@ -127,7 +127,11 @@ section~\ref{sec:sprite-verify}) :
   \item \code{cpc-basic}, \code{cpc-basic-ext} (28~novembre 2026,
     programmes Locomotive BASIC, hors cahier) : cpcec 20241224, modes 0, 1
     et~2 du CPC, disquette \code{.dsk} lancée par l'émulateur
-    (sections~\ref{sec:exp-basic} et~\ref{sec:verif-cpc-basic}).
+    (sections~\ref{sec:exp-basic} et~\ref{sec:verif-cpc-basic}) ;
+  \item \code{zx-basic}, \code{zx-boriel} (28~novembre 2026, programmes
+    Sinclair BASIC et Boriel ZX Basic, hors cahier) : ZXSEC 20241224, ROM
+    48K de Sinclair, cassette \code{.tap} lancée par l'émulateur
+    (section~\ref{sec:basic-zx-verif}).
 \end{itemize}
 
 Aucun n'est \code{HardwareVerified}. Un même format peut être vérifié en
@@ -297,6 +301,8 @@ compatible (section~\ref{sec:codegen}).
   \code{zx-linear} & \code{zx-spectrum/sw-attr8x8} & \code{base\_<sprite>.zxs} par sprite ; \code{EmulatorVerified} \\
   \code{zx-scr} & \code{zx-spectrum/sw-attr8x8} & \code{base\_<sprite>\_<anim>\_<frame>.scr} par frame (6912 octets) ; \code{TestedByVectors} \\
   \code{zx-asm} & \code{zx-spectrum/sw-attr8x8} & \code{zx\_draw.asm} (routine), \code{base\_<sprite>.zxs} \emph{toujours masqué} par sprite, \code{exemple.asm} ; \code{EmulatorVerified} (section~\ref{sec:asm}) \\
+  \code{zx-basic} & \code{zx-spectrum/sw-attr8x8} (28~novembre 2026) & \code{base.bas} (Sinclair BASIC : \code{CLEAR}, chargeur des \code{DATA}, \code{POKE B+84..87} puis \code{RANDOMIZE USR B}, exemple), \code{base.tap} (programme tokenisé, en-tête \code{SPRITES}, lancé à la première ligne) ; options (tableau~\ref{tab:zx-basic-options}) ; \code{EmulatorVerified} (section~\ref{sec:basic-zx-program}) \\
+  \code{zx-boriel} & idem & \code{base.bas} (source Boriel ZX Basic : \code{SUB SpriteShow}, bloc \code{ASM}, à compiler par \code{zxbc -f tap -B -a}) ; options \code{exemple}, \code{frames} ; \code{EmulatorVerified} (section~\ref{sec:basic-zx-boriel}) \\
   \code{c64-raw} & \code{c64/hw-hires}, \code{hw-multicolor} & \code{base.spr} (64 octets par frame) ; \code{EmulatorVerified} \\
   \code{cpc-linear} & \code{cpc/sw-mode0..2} ; \code{cpc-plus/sw-mode0..2} (jalon~5) & \code{base\_<sprite>.cpcs} par sprite ; CPC : \code{base\_palette.bas}, \code{base\_palette.txt} ; CPC Plus : \code{base.pal} (encres de l'ASIC, 2 octets chacune), \code{base\_palette.txt} ; \code{EmulatorVerified} (section~\ref{sec:exp-cpcplus-sw} pour le CPC Plus) \\
   \code{cpc-asm} & idem & \code{cpc\_draw.asm}, \code{base\_<sprite>.cpcs} \emph{toujours masqué} par sprite ; CPC : \code{exemple.asm} (→ \code{exemple.sna}) ; CPC Plus : \code{base.pal}, \code{exemple.asm} (→ cartouche \code{exemple.cpr}) ; \code{EmulatorVerified} (jalon~3 ; CPC Plus au jalon~5) \\

@@ -11,12 +11,20 @@ charger tel quel dans un émulateur ou sur la machine, le recopier au
 clavier, ou y ajouter son propre programme.
 
 \begin{verif}[État au 28 novembre 2026]
-Une seule machine est traitée pour l'instant : l'\textbf{Amstrad CPC}
-(464, 664 et 6128, modes 0, 1 et~2), avec deux exporteurs,
-\id{cpc-basic} et \id{cpc-basic-ext}, tous deux \textbf{validés par
-émulateur} (cpcec, section~\ref{sec:basic-verif}). Le CPC Plus n'est pas
-encore proposé. Les autres machines et les autres familles décrites
-ci-dessous sont \textbf{prévues}, pas disponibles.
+Deux machines sont traitées pour l'instant, chacune avec deux
+exporteurs \textbf{validés par émulateur}
+(section~\ref{sec:basic-verif}) :
+\begin{itemize}
+  \item l'\textbf{Amstrad CPC} (464, 664 et 6128, modes 0, 1 et~2) :
+    \id{cpc-basic} et \id{cpc-basic-ext} (cpcec,
+    section~\ref{sec:basic-cpc}) ;
+  \item le \textbf{ZX Spectrum} (48K, et 128K en mode~48) :
+    \id{zx-basic} pour le Sinclair BASIC de la machine et
+    \id{zx-boriel} pour le compilateur Boriel ZX Basic (ZXSEC,
+    section~\ref{sec:basic-zx}).
+\end{itemize}
+Le CPC Plus n'est pas encore proposé. Les autres machines et la
+famille~D décrites ci-dessous sont \textbf{prévues}, pas disponibles.
 \end{verif}
 
 \section{Les quatre familles de programmes}
@@ -38,15 +46,16 @@ de quatre façons, appelées \emph{familles} dans la suite
       \texttt{DATA} ; un chargeur les place en mémoire par \texttt{POKE},
       puis le BASIC appelle la routine (\texttt{CALL}, \texttt{USR},
       \texttt{SYS}\ldots) en lui passant sprite, position et frame &
-      CPC : \id{cpc-basic}, validé par émulateur \\
+      CPC : \id{cpc-basic} ; Spectrum : \id{zx-basic} ; validés par
+      émulateur \\
     \textbf{B.} Extension du BASIC & même chargeur, mais la routine
       devient une \textbf{nouvelle instruction} du BASIC, quand la machine
       le permet (CPC : commande RSX \texttt{|SPRITE}) & CPC :
       \id{cpc-basic-ext}, validé par émulateur \\
     \textbf{C.} BASIC \enquote{moderne} & source pour un compilateur
       BASIC récent (Boriel ZX Basic, ugBASIC\ldots), la routine étant
-      intégrée en assembleur & prévue : ugBASIC a été compilé pour la cible
-      CPC, mais aucun exporteur n'existe encore \\
+      intégrée en assembleur & Spectrum : \id{zx-boriel} (Boriel ZX
+      Basic), validé par émulateur ; ugBASIC prévu \\
     \textbf{D.} Instructions natives & aucune routine : le BASIC
       d'origine sait déjà afficher les sprites matériels (MSX :
       \texttt{PUT SPRITE}, TI-99/4A : \texttt{CALL SPRITE}, C64 : registres
@@ -55,8 +64,7 @@ de quatre façons, appelées \emph{familles} dans la suite
   \end{tabularx}
 \end{table}
 
-Les machines suivantes sont envisagées, dans cet ordre : ZX Spectrum
-(familles A et C avec Boriel ZX Basic), MSX (D pour les sprites matériels,
+Les machines suivantes sont envisagées, dans cet ordre : MSX (D pour les sprites matériels,
 A pour les modes bitmap), Commodore~64 (D et A), Sinclair QL (A et B,
 procédure résidente du SuperBASIC), Apple~//e (A et B, vecteur
 \texttt{\&} d'Applesoft), puis, plus tard, les autres machines de
@@ -65,19 +73,24 @@ l'éditeur. Rien de cela n'est disponible dans cette version.
 Tous les exports BASIC suivent les mêmes principes :
 \begin{itemize}
   \item un exporteur par machine et par famille (\id{<machine>-basic}
-    pour la famille~A, \id{<machine>-basic-ext} pour la famille~B), listé
+    pour la famille~A, \id{<machine>-basic-ext} pour la famille~B, nom du
+    compilateur pour la famille~C, comme \id{zx-boriel}), listé
     par la fenêtre d'export et par \lstinline{sprite-cli exporters}, avec
     son statut et son manifeste comme les autres exports ;
   \item deux fichiers : le programme en \textbf{texte ASCII} lisible
     (\fichier{.bas}) et une version \textbf{chargeable directement}
-    (disquette \fichier{.dsk} pour le CPC) ;
+    (disquette \fichier{.dsk} pour le CPC, cassette \fichier{.tap} pour
+    le Spectrum) ; la famille~C ne produit que le source, que le
+    compilateur transforme lui-même en fichier chargeable ;
   \item une même interface pour l'utilisateur du BASIC : numéro de
     sprite, abscisse, ordonnée, numéro de frame ;
-  \item des lignes \texttt{DATA} vérifiées par une \textbf{somme de
-    contrôle par ligne}, en hexadécimal ou en décimal selon ce qui donne le
-    programme le plus court (section~\ref{sec:basic-data}) ;
-  \item une zone de mémoire protégée du BASIC (\texttt{MEMORY} sur CPC),
-    et un refus clair si le bloc ne tient pas ;
+  \item pour les familles A et~B, des lignes \texttt{DATA} vérifiées par
+    une \textbf{somme de contrôle par ligne}, en hexadécimal ou en décimal
+    selon ce qui donne le programme le plus court
+    (section~\ref{sec:basic-data}) ;
+  \item une zone de mémoire protégée du BASIC (\texttt{MEMORY} sur CPC,
+    \texttt{CLEAR} sur Spectrum), et un refus clair si le bloc ne tient
+    pas ;
   \item des options (adresse, numérotation, exemple, forme des
     \texttt{DATA}, frames) données par \lstinline{--opt clé=valeur}.
 \end{itemize}
@@ -387,13 +400,15 @@ ligne de l'exemple. Quand des options sont données, une ligne
 \texttt{options} les recopie dans l'en-tête
 (section~\ref{sec:basic-options}).
 
-\section{Options}
+\section{Options des exporteurs du CPC}
 \label{sec:basic-options}
 
 Les options se donnent à \lstinline{sprite-cli export} par
 \lstinline{--opt clé=valeur}, répétable ;
 \lstinline{sprite-cli exporters --options} les liste (section~\ref{sec:cli-export}). Une option inconnue
-est refusée avec la liste des options valides.
+est refusée avec la liste des options valides. Cette section décrit
+celles du CPC ; celles du Spectrum, presque identiques, sont à la
+section~\ref{sec:basic-zx-options}.
 
 \begin{longtable}{@{}p{2.0cm}>{\raggedright\arraybackslash}p{4.2cm}>{\raggedright\arraybackslash}p{9.0cm}@{}}
   \caption{Options de \id{cpc-basic} et \id{cpc-basic-ext}}
@@ -503,7 +518,11 @@ La \textbf{somme de contrôle} de chaque ligne est la somme de ses octets
 fichier abîmé : le chargeur s'arrête sur \enquote{Erreur dans la ligne
 DATA} suivi du numéro de la ligne fautive.
 
-\section{Charger le programme}
+Les exemples de cette section sont ceux du CPC. Le Spectrum emploie les
+mêmes lignes \texttt{DATA}, avec un autre décodage de l'hexadécimal et
+un autre critère de choix (section~\ref{sec:basic-zx-data}).
+
+\section{Charger le programme sur CPC}
 \label{sec:basic-charger}
 
 \paragraph{Dans un émulateur.} La disquette \fichier{<nom>.dsk} est une
@@ -547,6 +566,503 @@ la famille~B). Ce procédé n'est pas produit par l'export ni vérifié par
 \id{sprite-verify}.
 \end{astuce}
 
+\section{ZX Spectrum : \id{zx-basic} et \id{zx-boriel}}
+\label{sec:basic-zx}
+
+Deux exporteurs affichent les mêmes sprites, avec la même routine Z80,
+depuis deux BASIC différents :
+\begin{description}
+  \item[\id{zx-basic} (famille A)] un programme en \textbf{Sinclair
+    BASIC}, le BASIC en ROM de la machine. Le BASIC 48K ne sait pas passer
+    de paramètres à une routine en langage machine : on écrit d'abord le
+    numéro de sprite, $x$, $y$ et le numéro de frame dans quatre octets du
+    bloc, par \texttt{POKE}, puis on appelle la routine par
+    \texttt{RANDOMIZE USR base} ;
+  \item[\id{zx-boriel} (famille C)] un source pour le compilateur
+    \textbf{Boriel ZX Basic} \cite{boriel}, BASIC moderne qui produit du
+    langage machine : la routine y est écrite en assembleur intégré, et
+    l'appel devient \texttt{SpriteShow(sprite, x, y, frame)}.
+\end{description}
+Ils sont proposés pour les projets \id{zx-spectrum} (mode
+\id{sw-attr8x8}), depuis la fenêtre d'export comme depuis
+\id{sprite-cli}. Ce sont des exports natifs : un projet non conforme (par
+exemple avec un color clash) est refusé. Les sprites sont toujours
+exportés \textbf{masqués}, au format \id{zx-linear} (masque, graphique,
+puis attributs) ; la routine écrit aussi les \textbf{attributs} de chaque
+bloc de 8×8 points que couvre le sprite. Les programmes visent le
+Spectrum \textbf{48K}, et les modèles 128K utilisés en mode~48 ; le 16K
+n'a pas assez de mémoire pour l'emplacement par défaut du bloc. La fenêtre
+d'export emploie les options par défaut ; pour les changer, utilisez
+\lstinline{sprite-cli export --opt} (section~\ref{sec:basic-zx-options}).
+
+\subsection{Pas à pas avec \id{zx-basic}}
+\label{sec:basic-zx-pas}
+
+L'exemple part du projet \fichier{examples/spectrum-perso.rsprite}
+fourni avec l'éditeur : un personnage de 32×32 points, une frame. Toutes
+les sorties sont réelles.
+
+\paragraph{1. Ouvrir le projet.} \menu{Fichier}{Ouvrir…} dans
+l'interface, ou, pour vérifier son contenu :
+\begin{lstlisting}
+$ sprite-cli info spectrum-perso.rsprite
+projet  : perso
+cible   : zx-spectrum/sw-attr8x8
+palettes: 1
+  [0:0] perso 32×32 palette 0 — 1 animation(s), 1 frame(s)
+      « défaut » : 1 frame(s), 8 fps, boucle
+\end{lstlisting}
+
+\paragraph{2. Choisir l'exporteur.} Les deux exporteurs figurent dans la
+liste des exporteurs compatibles (extrait) :
+\begin{lstlisting}
+$ sprite-cli exporters spectrum-perso.rsprite
+…
+zx-asm         ZX Spectrum : routine Z80 d'affichage masqué (sjasmplus) + données + exemple validé par émulateur
+zx-basic       ZX Spectrum : programme Sinclair BASIC (routine en DATA, RANDOMIZE USR) validé par émulateur
+zx-boriel      ZX Spectrum : source Boriel ZX Basic (SUB SpriteShow, routine en ASM intégré) validé par émulateur
+…
+\end{lstlisting}
+
+\paragraph{3. Exporter.} Dans la fenêtre d'export, choisissez \ui{ZX
+Spectrum : programme Sinclair BASIC (routine en DATA, RANDOMIZE USR)},
+ou :
+\begin{lstlisting}
+$ sprite-cli export spectrum-perso.rsprite --format zx-basic --out outb
+outb/perso.bas (1989 octets)
+outb/perso.tap (2089 octets)
+outb/perso.manifest.txt (1757 octets)
+\end{lstlisting}
+\begin{description}
+  \item[\fichier{perso.bas}] le programme, en texte ASCII (une ligne par
+    ligne de BASIC, fins de ligne LF), à lire ou à recopier ; le Spectrum
+    ne sait pas charger ce texte ;
+  \item[\fichier{perso.tap}] une cassette qui contient le même programme
+    \textbf{tokenisé}, c'est-à-dire sous la forme que le Spectrum garde en
+    mémoire (mots-clés en un octet, nombres suivis de leur forme binaire
+    sur 5~octets), sous le nom \fichier{SPRITES} ; c'est elle que l'on
+    charge (section~\ref{sec:basic-zx-charger}) ;
+  \item[\fichier{perso.manifest.txt}] le manifeste
+    (section~\ref{sec:basic-zx-manifeste}).
+\end{description}
+
+\paragraph{4. Lancer.} Chargez \fichier{perso.tap} dans un émulateur et
+tapez \texttt{LOAD ""} : le programme démarre seul à sa première ligne,
+charge ses \texttt{DATA} (quelques secondes), efface l'écran en blanc et
+affiche le personnage au centre. ZXSEC \cite{zxsec}, utilisé pour la
+vérification, a chargé et lancé la cassette sans intervention
+(\id{sprite-verify} la lui donne sur sa ligne de commande).
+
+\subsection{Le programme Sinclair BASIC produit}
+\label{sec:basic-zx-programme}
+
+Voici \fichier{perso.bas} (les lignes \texttt{DATA} sont abrégées à
+partir de la ligne~150) :
+\begin{lstlisting}
+10 REM perso - ZX Spectrum (famille A, RANDOMIZE USR)
+20 REM Editeur de sprites retro : routine et donnees en 64768 (472 octets)
+30 REM Afficher : POKE 64852,sprite: POKE 64853,x: POKE 64854,y: POKE 64855,frame: RANDOMIZE USR 64768
+40 CLEAR 64767
+50 LET a=64768: RESTORE 130: READ n
+60 FOR l=1 TO n: READ d$,c: LET s=0: FOR i=1 TO LEN d$ STEP 2: LET v=16*(CODE d$(i)-48-7*(d$(i)>"9"))+CODE d$(i+1)-48-7*(d$(i+1)>"9"): POKE a,v: LET a=a+1: LET s=s+v: NEXT i
+70 IF s<>c THEN PRINT "Erreur DATA ligne ";130+l*10: STOP
+80 NEXT l
+90 BORDER 7: PAPER 7: INK 0: CLS
+100 LET x=112: LET y=80
+110 FOR f=0 TO 0: PRINT AT 10,14;"    ";AT 11,14;"    ";AT 12,14;"    ";AT 13,14;"    ": POKE 64852,0: POKE 64853,x: POKE 64854,y: POKE 64855,f: RANDOMIZE USR 64768: PAUSE 6: NEXT f
+120 GO TO 110
+130 DATA 15
+140 DATA "3A54FD21BFFDBED0235F1600EB29292919E5DDE13A57FDDDBE04D0DD6E00DD66",4155
+…
+280 DATA "FF00FF00FF00FF0000303000063030060030300007414107",1464
+\end{lstlisting}
+Il se lit ainsi :
+\begin{description}
+  \item[Lignes 10 à 30] commentaires : projet, famille, adresse et
+    taille du bloc, et les instructions qui affichent un sprite. Ils sont
+    en ASCII sans accents.
+  \item[Ligne 40] \texttt{CLEAR 64767} abaisse \texttt{RAMTOP}, la limite
+    haute du BASIC, juste sous le bloc, qui commence en 64768 : le BASIC
+    n'y rangera plus ses variables ni ses piles
+    (figure~\ref{fig:basic-zx} ; organisation de la mémoire d'après le
+    manuel du Spectrum \cite{zx-basic-manual}, chapitre~24).
+  \item[Lignes 50 à 80] le chargeur : la première ligne \texttt{DATA}
+    donne le nombre de lignes (15), puis chaque ligne porte une chaîne
+    hexadécimale et la somme de ses octets. Le Sinclair BASIC n'ayant pas
+    de notation hexadécimale, chaque chiffre est converti par
+    \texttt{CODE} (code du caractère, moins 48 pour \texttt{0}--\texttt{9},
+    moins 55 pour \texttt{A}--\texttt{F}). En cas de différence, le
+    programme affiche \enquote{Erreur DATA ligne} suivi du numéro de la
+    ligne fautive, et s'arrête par \texttt{STOP}.
+  \item[Lignes 90 à 120] le programme d'exemple
+    (section~\ref{sec:basic-zx-exemple}).
+  \item[Lignes 130 à 280] les \texttt{DATA} : routine Z80, table des
+    sprites, puis frames.
+\end{description}
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/basic-zx}}
+  \caption[Mémoire du Spectrum avec un programme BASIC exporté]{Mémoire
+    du Spectrum 48K pendant l'exécution du programme du personnage (valeurs
+    réelles de l'export \id{zx-basic} : bloc de 472 octets en
+    64768--65239, programme de 2064 octets tokenisés). Le programme BASIC
+    commence en \texttt{PROG} = 23755 ; \texttt{CLEAR} protège le bloc,
+    placé sous les UDG. Entre la fin du programme et le bloc, l'export
+    exige 2~Kio pour les variables et les piles. À droite, le détail du
+    bloc : point d'entrée, paramètres, routines, table des sprites et
+    frames. Hauteurs non proportionnelles.}
+  \label{fig:basic-zx}
+\end{figure}
+
+\subsection{Afficher un sprite : \texttt{POKE} et \texttt{RANDOMIZE USR}}
+\label{sec:basic-zx-appel}
+
+Avec un bloc en \texttt{base}, les quatre paramètres vont aux adresses
+\texttt{base+84} à \texttt{base+87}, puis \texttt{RANDOMIZE USR base}
+dessine le sprite. Pour le personnage (\texttt{base} = 64768) :
+\begin{lstlisting}
+POKE 64852,sprite: POKE 64853,x: POKE 64854,y: POKE 64855,frame: RANDOMIZE USR 64768
+\end{lstlisting}
+Les adresses exactes sont rappelées par la ligne~30 du programme et par
+le manifeste. \texttt{RANDOMIZE} ne sert ici qu'à exécuter \texttt{USR} ;
+il modifie aussi la graine de \texttt{RND}, sans autre effet. Les
+paramètres sont des octets (0 à~255 ; au-delà, le BASIC s'arrête sur
+\enquote{B Integer out of range}) :
+\begin{description}
+  \item[\texttt{sprite}] numéro du sprite, à partir de~0, dans l'ordre de
+    la liste \texttt{sprite 0}, \texttt{sprite 1}\ldots{} du manifeste ;
+  \item[\texttt{x}] abscisse du coin supérieur gauche, \textbf{en points}
+    (0 à 255). La routine écrit des octets entiers : $x$ est ramené au
+    multiple de 8 inférieur, c'est-à-dire à la colonne de caractères ;
+  \item[\texttt{y}] ligne du coin supérieur gauche, de 0 (en haut) à 191,
+    au point près. Attention, c'est l'inverse de \texttt{PLOT}, dont
+    l'origine est en bas ;
+  \item[\texttt{frame}] numéro de la frame, à partir de~0 parmi les frames
+    exportées.
+\end{description}
+Les attributs sont écrits par blocs de 8×8 points, à partir de la ligne
+de caractères $\lfloor y/8 \rfloor$ : ils ne tombent exactement sur les
+blocs du sprite que si $y$ est un multiple de~8 (comme dans l'exemple,
+$y = 80$). Ailleurs, les couleurs débordent d'un bloc (color clash).
+
+\begin{attention}[Pas de découpage aux bords]
+Un appel ne dessine \textbf{rien}, sans message d'erreur, si le sprite ou
+la frame n'existe pas, ou si le sprite sortirait de l'écran (colonne +
+largeur au-delà de 32 colonnes, $y$ + hauteur au-delà de la ligne~191).
+Comme sur CPC, la routine ne découpe pas un sprite à moitié visible.
+\end{attention}
+
+Par exemple, pour le personnage de 32×32 points (4 colonnes) :
+\begin{lstlisting}
+POKE 64853,0: POKE 64854,0: RANDOMIZE USR 64768      : REM en haut à gauche
+POKE 64853,224: POKE 64854,160: RANDOMIZE USR 64768  : REM en bas à droite (224 + 32 = 256, 160 + 32 = 192)
+POKE 64853,231: RANDOMIZE USR 64768                  : REM comme le précédent : x ramené à 224
+POKE 64854,161: RANDOMIZE USR 64768                  : REM rien : 161 + 32 > 192
+\end{lstlisting}
+(Les numéros de sprite et de frame, 0 ici, restent dans le bloc d'un
+appel à l'autre : il suffit de modifier les paramètres qui changent.)
+Le sprite est dessiné par-dessus l'écran, masque compris, mais la routine
+ne sauvegarde pas le décor qu'elle recouvre, ni ses attributs.
+
+\subsection{Le programme d'exemple}
+\label{sec:basic-zx-exemple}
+
+Sauf avec \lstinline{--opt exemple=non}, le programme se termine par un
+exemple qui anime le \textbf{premier sprite} :
+\begin{itemize}
+  \item \texttt{BORDER 7: PAPER 7: INK 0: CLS} : écran blanc, encre
+    noire ;
+  \item position au centre de l'écran, abscisse ramenée à la colonne
+    (\texttt{x=112:y=80} pour le personnage) ;
+  \item une boucle sur les frames : des \texttt{PRINT AT} d'espaces
+    effacent les caractères couverts par le sprite (avec le papier blanc,
+    ils rétablissent aussi les attributs), les quatre \texttt{POKE} et
+    \texttt{RANDOMIZE USR} affichent la frame suivante, puis
+    \texttt{PAUSE} attend un nombre de cinquantièmes de seconde tiré de la
+    cadence de la première animation : $50/8 \approx 6$ pour 8~images par
+    seconde (une touche enfoncée écourte l'attente) ;
+  \item \texttt{GO TO} recommence indéfiniment ; \kbd{Break}
+    (\kbd{Caps Shift}+\kbd{Space}) arrête le programme.
+\end{itemize}
+
+\begin{attention}[Effacement provisoire]
+Comme sur CPC, l'effacement par des espaces détruit le décor sous le
+sprite, jusqu'aux limites des caractères. La sauvegarde et la
+restauration du fond seront ajoutées dans une prochaine version.
+\end{attention}
+
+\subsection{Ajouter son propre programme}
+
+Exportez \emph{sans} exemple :
+\begin{lstlisting}
+$ sprite-cli export spectrum-perso.rsprite --format zx-basic --out jeu --opt exemple=non
+\end{lstlisting}
+Le programme charge alors ses \texttt{DATA} et s'arrête après la
+dernière ligne (\enquote{0 OK}). Le bloc reste en mémoire : on peut
+appeler la routine en mode direct, ou taper de nouvelles lignes, avec des
+numéros plus grands que ceux des \texttt{DATA} (ici, après~240) et au
+plus~9999, par exemple :
+\begin{lstlisting}
+1000 BORDER 7: PAPER 7: INK 0: CLS
+1010 FOR x=0 TO 224 STEP 8: POKE 64852,0: POKE 64853,x: POKE 64854,80: POKE 64855,0: RANDOMIZE USR 64768: NEXT x
+\end{lstlisting}
+puis \texttt{SAVE "jeu" LINE 10} pour enregistrer le tout sur une
+nouvelle cassette, lancée à la ligne~10. Comme sur CPC, cette boucle
+laisse une traînée. Deux précautions :
+\begin{itemize}
+  \item ne relevez pas \texttt{RAMTOP} dans le bloc (aucun \texttt{CLEAR}
+    avec une adresse plus haute que celle du programme) : le BASIC y
+    rangerait ses piles et écraserait la routine ou les frames ;
+    \texttt{CLEAR} sans adresse, \texttt{RUN} et \texttt{NEW} laissent
+    \texttt{RAMTOP}, donc le bloc, en place ;
+  \item sur Spectrum, un programme se saisit au clavier, mot-clé par
+    mot-clé : pour écrire un programme plus long sur un ordinateur
+    actuel, la famille~C (\id{zx-boriel},
+    section~\ref{sec:basic-zx-boriel}) est plus commode.
+\end{itemize}
+
+\begin{astuce}[Garder le bloc en binaire]
+Une fois les \texttt{DATA} chargés, la commande standard
+\texttt{SAVE "sprites" CODE 64768,472} enregistre le bloc (adresse et
+taille données par le manifeste) ; un programme peut ensuite le recharger,
+bien plus vite, par \texttt{CLEAR 64767: LOAD "" CODE}. Ce procédé n'est
+pas produit par l'export ni vérifié par \id{sprite-verify}.
+\end{astuce}
+
+\subsection{Options de \id{zx-basic} et \id{zx-boriel}}
+\label{sec:basic-zx-options}
+
+Les options se donnent comme pour le CPC (\lstinline{--opt clé=valeur},
+section~\ref{sec:basic-options}). \id{zx-boriel} n'accepte que
+\id{exemple} et \id{frames} : l'adresse, la numérotation et les
+\texttt{DATA} n'existent pas dans son source.
+
+\begin{longtable}{@{}p{2.0cm}>{\raggedright\arraybackslash}p{4.2cm}>{\raggedright\arraybackslash}p{9.0cm}@{}}
+  \caption{Options de \id{zx-basic} et \id{zx-boriel}}
+    \label{tab:basic-zx-options}\\
+  \toprule
+  Option & Défaut & Effet \\
+  \midrule\endfirsthead
+  \toprule
+  Option & Défaut & Effet \\
+  \midrule\endhead
+  \id{adresse} & la plus haute possible sous les UDG (65\,368), arrondie
+      à 256 octets (64\,768 pour le personnage) &
+    \id{zx-basic} seulement : adresse de chargement du bloc, en décimal
+    ou en hexadécimal comme pour le CPC, de 24\,000 à 65\,000. Le bloc
+    ne doit ni atteindre les UDG, ni approcher du programme BASIC
+    (section~\ref{sec:basic-depannage}). \\
+  \id{ligne} & 10 & \id{zx-basic} seulement : premier numéro de ligne
+    (1 à 9999). \\
+  \id{pas} & 10 & \id{zx-basic} seulement : écart entre deux numéros de
+    ligne (1 à 1000) ; le dernier numéro ne doit pas dépasser 9999, limite
+    du Sinclair BASIC. \\
+  \id{exemple} & \texttt{oui} & \texttt{non} supprime le programme
+    d'exemple. \\
+  \id{data} & \texttt{auto} & \id{zx-basic} seulement : forme des
+    \texttt{DATA}, \texttt{auto} (la plus compacte une fois tokenisée),
+    \texttt{hex} ou \texttt{decimal} (section~\ref{sec:basic-zx-data}). \\
+  \id{frames} & toutes &
+    frames exportées de chaque sprite, \texttt{a-b} ou \texttt{n},
+    numérotées à partir de~0 et renumérotées à partir de~0 dans le
+    programme. \\
+  \bottomrule
+\end{longtable}
+
+\paragraph{Exemple : bloc en 40000, lignes à partir de 1000 de 5 en 5,
+sans exemple, en décimal.} Sortie réelle :
+\begin{lstlisting}
+$ sprite-cli export spectrum-perso.rsprite --format zx-basic --out outd --opt adresse=40000 --opt ligne=1000 --opt pas=5 --opt exemple=non --opt data=decimal
+outd/perso.bas (2490 octets)
+outd/perso.tap (5503 octets)
+outd/perso.manifest.txt (1709 octets)
+\end{lstlisting}
+Début du programme :
+\begin{lstlisting}
+1000 REM perso - ZX Spectrum (famille A, RANDOMIZE USR)
+1005 REM Editeur de sprites retro : routine et donnees en 40000 (472 octets)
+1010 REM Afficher : POKE 40084,sprite: POKE 40085,x: POKE 40086,y: POKE 40087,frame: RANDOMIZE USR 40000
+1015 CLEAR 39999
+1020 LET a=40000: RESTORE 1040: READ n
+1025 FOR l=1 TO n: READ k: LET s=0: FOR i=1 TO k: READ v: POKE a,v: LET a=a+1: LET s=s+v: NEXT i: READ c
+1030 IF s<>c THEN PRINT "Erreur DATA ligne ";1040+l*5: STOP
+1035 NEXT l
+1040 DATA 30
+1045 DATA 16,58,148,156,33,255,156,190,208,35,95,22,0,235,41,41,41,1714
+\end{lstlisting}
+et, dans le manifeste :
+\begin{lstlisting}
+options     : adresse=40000, data=decimal, exemple=non, ligne=1000, pas=5
+…
+perso.bas : Sinclair BASIC (48K et 128K en mode 48), POKE 40084,sprite: POKE 40085,x: POKE 40086,y: POKE 40087,frame: RANDOMIZE USR 40000 ; bloc de 472 octets en 40000–40471 (CLEAR 39999) ; DATA en décimal (5478 octets tokenisés, 1768 en hexadécimal).
+\end{lstlisting}
+
+\subsection{Forme des \texttt{DATA} sur Spectrum}
+\label{sec:basic-zx-data}
+
+Les lignes \texttt{DATA} ont la même forme que sur CPC
+(section~\ref{sec:basic-data}) : 32 octets par ligne dans une chaîne
+hexadécimale suivie de leur somme, ou 16 octets en décimal, précédés de
+leur nombre et suivis de leur somme. Deux différences :
+\begin{itemize}
+  \item le choix automatique compare la taille du programme
+    \textbf{tokenisé}, celle qu'il occupe dans la mémoire du Spectrum, et
+    non celle du texte ;
+  \item dans un programme tokenisé, chaque nombre écrit en clair est
+    suivi d'un octet \texttt{\&0E} et de sa forme binaire sur 5~octets :
+    un octet écrit en décimal coûte donc 8 à 10~octets de mémoire
+    (chiffres, virgule et forme binaire), contre 2 en hexadécimal. L'hexadécimal l'emporte largement (personnage : 2064
+    octets tokenisés contre 5771 en décimal) ; le décimal, imposé par
+    \texttt{data=decimal}, ne se justifie guère que pour recopier un
+    listing plus facile à lire.
+\end{itemize}
+
+\subsection{Charger le programme}
+\label{sec:basic-zx-charger}
+
+\paragraph{Dans un émulateur.} La cassette \fichier{<nom>.tap} suit le
+format \fichier{.tap} habituel des émulateurs de Spectrum : un en-tête de
+programme nommé \fichier{SPRITES}, lancé automatiquement à la première
+ligne, puis le programme. Insérez-la et tapez \texttt{LOAD ""} (sur le
+clavier du 48K : \kbd{J}, puis deux fois \kbd{Symbol Shift}+\kbd{P},
+puis \kbd{Enter}). ZXSEC, employé pour la vérification, l'a chargée et
+lancée seul ; Fuse~1.6.0 \cite{fuse} ne l'a pas lancée automatiquement
+dans l'environnement du projet, d'où le choix de ZXSEC. La vérification
+a employé la ROM 48K de Sinclair ; les ROM de remplacement n'ont pas été
+essayées.
+
+\paragraph{Sur un vrai Spectrum.} \textbf{Non essayé sur matériel} par
+le projet. Il faut convertir la cassette \fichier{.tap} en signal sonore
+ou passer par une interface de stockage moderne, avec les outils
+habituels de la communauté ; on peut aussi recopier le listing
+\fichier{.bas} au clavier, les sommes de contrôle signalant les fautes de
+frappe.
+
+\subsection{Le manifeste}
+\label{sec:basic-zx-manifeste}
+
+Partie \texttt{Contenu} du manifeste de l'étape~3 (sortie réelle) :
+\begin{lstlisting}
+## Contenu
+perso.bas : Sinclair BASIC (48K et 128K en mode 48), POKE 64852,sprite: POKE 64853,x: POKE 64854,y: POKE 64855,frame: RANDOMIZE USR 64768 ; bloc de 472 octets en 64768–65239 (CLEAR 64767) ; DATA en hexadécimal (2064 octets tokenisés, 5771 en décimal).
+sprite 0 : « perso », 32×32 points, 1 frame(s), 272 octets par frame (masque, graphique, attributs)
+perso.tap : cassette (en-tête « SPRITES », programme lancé à la ligne 10) ; LOAD "" le charge et l'exécute.
+exemple à partir de la ligne 90 : premier sprite au centre, frames enchaînées (PAUSE), effacées par PRINT AT d'espaces.
+\end{lstlisting}
+On y trouve les instructions d'appel avec leurs adresses, l'emplacement
+du bloc, la forme des \texttt{DATA} retenue avec les tailles tokenisées
+dans les deux formes, la liste des sprites et la première ligne de
+l'exemple. L'en-tête du manifeste indique le statut \enquote{validé par
+émulateur} et, s'il y en a, les options.
+
+\subsection{Boriel ZX Basic : \id{zx-boriel}}
+\label{sec:basic-zx-boriel}
+
+\id{zx-boriel} produit un unique fichier, \fichier{<nom>.bas}, à
+compiler par \texttt{zxbc}, le compilateur de Boriel ZX Basic
+\cite{boriel} (version \textbf{1.18.7}, la seule essayée). Avec le même
+personnage :
+\begin{lstlisting}
+$ sprite-cli export spectrum-perso.rsprite --format zx-boriel --out outc
+outc/perso.bas (6357 octets)
+outc/perso.manifest.txt (1510 octets)
+$ cd outc
+$ zxbc -f tap -B -a -o perso.tap perso.bas
+\end{lstlisting}
+Dans l'installation du projet, \texttt{zxbc} est lancé par
+\texttt{python3 \textasciitilde/Logiciels/zxbasic/zxbc.py} suivi des mêmes
+arguments ; la compilation ne dit rien quand elle réussit et produit ici
+\fichier{perso.tap} (6848 octets). \texttt{-f tap} demande une cassette,
+\texttt{-B} lui ajoute un chargeur BASIC et \texttt{-a} la lance
+automatiquement : on la charge par \texttt{LOAD ""} comme celle de
+\id{zx-basic}.
+
+Début du source (les instructions assembleur sont abrégées) :
+\begin{lstlisting}
+' perso - ZX Spectrum (famille C, Boriel ZX Basic)
+' Editeur de sprites retro. Compilation : zxbc -f tap -B -a -o prog.tap prog.bas
+' Afficher : SpriteShow(sprite, x, y, frame) ; x en points, y = ligne 0-191
+
+SUB SpriteShow(n AS UBYTE, x AS UBYTE, y AS UBYTE, f AS UBYTE)
+    POKE @zxbblob, n
+    POKE @zxbblob + 1, x
+    POKE @zxbblob + 2, y
+    POKE @zxbblob + 3, f
+    RANDOMIZE USR (@zxbblob + 4)
+END SUB
+
+DIM f AS UBYTE
+BORDER 7: PAPER 7: INK 0: CLS
+DO
+    FOR f = 0 TO 0
+        PRINT AT 10, 14; "    "
+        PRINT AT 11, 14; "    "
+        PRINT AT 12, 14; "    "
+        PRINT AT 13, 14; "    "
+        SpriteShow(0, 112, 80, f)
+        PAUSE 6
+    NEXT f
+LOOP
+END
+
+zxbblob:
+ASM
+zxb_par:
+        DEFB 0,0,0,0              ; sprite, x, y, frame
+; zxb : point d'entrée BASIC des sprites Spectrum (RANDOMIZE USR base).
+zxb_entry:
+        ld a,(zxb_par)          ; n° de sprite
+…
+zxb_table:
+        DEFB 1
+        DEFW zxb_s0
+        DEFW 272
+        DEFB 1, 4, 32, 0
+zxb_s0:
+        DEFB $FF,$00,$FF,$00,$FF,$00,$FF,$00,$FF,$00,$FF,$00,$FF,$00,$FF,$00
+…
+END ASM
+\end{lstlisting}
+\begin{description}
+  \item[\texttt{SpriteShow}] la procédure d'affichage, avec les mêmes
+    paramètres et les mêmes règles que \id{zx-basic}
+    (section~\ref{sec:basic-zx-appel}) : elle écrit les quatre
+    paramètres au début du bloc, puis appelle la routine, quatre octets
+    plus loin.
+  \item[L'exemple] les mêmes opérations que celui de \id{zx-basic}, dans
+    une boucle \texttt{DO}\ldots\texttt{LOOP} sans fin.
+  \item[\texttt{END}] termine le programme avant le bloc, qui ne doit
+    jamais être exécuté comme du BASIC.
+  \item[Le bloc \texttt{ASM}\ldots\texttt{END ASM}] précédé de
+    l'étiquette BASIC \texttt{zxbblob}, il contient les paramètres, le
+    préambule et les routines \texttt{zx\_draw\_masked} et
+    \texttt{zx\_scr\_addr} de \id{zx-asm}, la table des sprites et les
+    frames, en \texttt{DEFB}. Les instructions sont celles de
+    \id{zx-basic}, transcrites dans la syntaxe de l'assembleur de Boriel
+    (\texttt{\$1F} au lieu de \texttt{0x1F}, \texttt{DEFB},
+    \texttt{DEFW}, pas d'étiquettes locales) ; c'est le compilateur qui
+    place le bloc et résout ses adresses (le code compilé commence par
+    défaut en 32\,768). Il n'y a donc ni \texttt{CLEAR} ni option
+    \id{adresse}.
+\end{description}
+
+Pour écrire son programme, exportez avec \lstinline{--opt exemple=non} et
+insérez vos instructions entre \texttt{END SUB} et \texttt{END}, par
+exemple :
+\begin{lstlisting}
+DIM x AS UBYTE
+BORDER 7: PAPER 7: INK 0: CLS
+FOR x = 0 TO 224 STEP 8
+    SpriteShow(0, x, 80, 0)
+NEXT x
+END
+\end{lstlisting}
+Ce source, compilé par \texttt{zxbc} 1.18.7 avec les mêmes options, a
+produit sans erreur une cassette de 955 octets (son exécution n'a pas été
+comparée). Gardez le \texttt{END} avant \texttt{zxbblob:} et ne modifiez
+pas le bloc \texttt{ASM}.
+
 \section{Vérification}
 \label{sec:basic-verif}
 
@@ -568,14 +1084,37 @@ il a été exécuté dans cpcec pour la balle de ce chapitre. Rien n'a été
 essayé sur un CPC réel.
 \end{verif}
 
+\begin{verif}
+\id{zx-basic} et \id{zx-boriel} sont \textbf{validés par émulateur}
+(28 novembre 2026, ZXSEC 20241224 \cite{zxsec}, ROM 48K de Sinclair). Les
+commandes \lstinline{cargo run -p sprite-verify -- zx-basic} et
+\lstinline{cargo run -p sprite-verify -- zx-boriel} exportent, sans
+exemple, le sprite de test de la vérification du Spectrum (deux frames,
+la seconde avec des points transparents en plus), complètent le
+programme (lignes~9000 et suivantes en Sinclair BASIC, instructions
+insérées avant le \texttt{END} du source Boriel) par un fond à motif
+autour de deux positions de test, l'affichage des frames~0 et~1 et un
+appel hors de l'écran qui ne doit rien dessiner ; la cassette
+\fichier{.tap} (tokenisée par l'éditeur, ou compilée par \texttt{zxbc}
+1.18.7) est chargée et lancée seule par ZXSEC, et l'écran capturé est
+comparé point par point au modèle, points et attributs : \textbf{0 point
+différent dans les deux cas}. Le code machine du bloc de \id{zx-basic}
+est en outre comparé, par un test, à l'assemblage de son source par
+sjasmplus. Le programme d'exemple Boriel a été compilé et lancé (sprite
+au centre), sans comparaison point par point ; celui de \id{zx-basic}
+n'entre pas dans la comparaison. Rien n'a été essayé sur un Spectrum
+réel, ni sur un 128K.
+\end{verif}
+
 \section{Limites}
 \label{sec:basic-limites}
 
 \begin{itemize}
-  \item \textbf{Une seule machine} : Amstrad CPC 464/664/6128, modes 0,
-    1 et~2. Le \textbf{CPC Plus} n'est pas proposé : ses encres sont
-    celles de l'ASIC, que \texttt{INK} ne sait pas programmer. Familles C
-    et D, et autres machines : prévues.
+  \item \textbf{Deux machines} : Amstrad CPC 464/664/6128, modes 0,
+    1 et~2, et ZX Spectrum 48K (128K en mode~48). Le \textbf{CPC Plus}
+    n'est pas proposé : ses encres sont celles de l'ASIC, que \texttt{INK}
+    ne sait pas programmer. Famille~D, famille~C hors Spectrum, et autres
+    machines : prévues.
   \item \textbf{Pas de découpage} aux bords de l'écran : un sprite qui
     dépasserait n'est pas dessiné du tout.
   \item \textbf{Pas de sauvegarde du fond} : le sprite recouvre l'écran,
@@ -591,8 +1130,21 @@ essayé sur un CPC réel.
     accepté, un sprite de 160×144 points (bloc de 11\,747 octets) est
     refusé. S'y ajoutent au plus 255 sprites et 255 frames par sprite, et
     au plus 80 octets de large et 200 lignes par sprite.
+  \item \textbf{Taille du bloc sur Spectrum} (\id{zx-basic}) : le bloc,
+    sous les UDG, et le programme, qui commence en 23\,755, doivent tenir
+    ensemble avec 2~Kio de marge, le texte des \texttt{DATA} occupant
+    environ 2,7~octets tokenisés par octet du bloc. Essai réel : un sprite
+    de 256×144 points (bloc de 9992 octets) est accepté, un sprite de
+    256×152 points (bloc de 10\,536 octets, programme de 29\,071 octets
+    tokenisés) est refusé. S'y ajoutent au plus 255 sprites et 255 frames
+    par sprite. Pour \id{zx-boriel}, la limite dépend du compilateur et n'a
+    pas été mesurée.
   \item La position est arrondie à l'octet (2, 4 ou 8 points selon le
-    mode) : pas de décalage au point près.
+    mode du CPC, 8 points sur Spectrum) : pas de décalage au point près.
+  \item Sur Spectrum, la routine écrit les \textbf{attributs} de tous les
+    blocs que couvre le sprite, y compris ceux de ses parties
+    transparentes : le décor y prend les couleurs du sprite, et ces blocs
+    ne coïncident avec ceux de l'écran que si $y$ est multiple de~8.
   \item Le chargement par \texttt{DATA} est lent pour un gros bloc
     (BASIC interprété).
 \end{itemize}
@@ -628,7 +1180,8 @@ $ sprite-cli export balle.spr --format cpc-basic --out outx --opt 'adresse=&A500
 erreur : export non pris en charge : le bloc &A500–&A7E2 dépasse HIMEM (&A67B avec AMSDOS)
 \end{lstlisting}
   \item[\enquote{numéros de ligne au-delà de 65 535}] Diminuez
-    \id{ligne} ou \id{pas}.
+    \id{ligne} ou \id{pas}. Sur Spectrum, la limite est 9999
+    (\enquote{numéros de ligne au-delà de 9999}).
   \item[\enquote{option adresse : «  » n'est pas un nombre}] Le
     \texttt{\&} n'a pas été protégé dans le shell : écrivez
     \lstinline{--opt adresse='&9000'} ou \lstinline{--opt adresse=0x9000}.
@@ -650,8 +1203,54 @@ erreur : export non pris en charge : le bloc &A500–&A7E2 dépasse HIMEM (&A67B
     fenêtre \texttt{\#1} effacée par \texttt{CLS \#1} à chaque frame
     (section~\ref{sec:basic-exemple}) ; sans sauvegarde du fond, c'est
     le moyen retenu pour effacer la frame précédente.
-  \item[Les exporteurs BASIC ne sont pas proposés] Le projet n'est pas
-    un projet Amstrad CPC en mode 0, 1 ou~2 : pour le CPC Plus, ils ne
-    sont pas encore disponibles ; pour une autre machine, ils sont
-    prévus.
+  \item[Les exporteurs BASIC ne sont pas proposés] Le projet n'est ni
+    un projet Amstrad CPC en mode 0, 1 ou~2, ni un projet ZX Spectrum :
+    pour le CPC Plus, ils ne sont pas encore disponibles ; pour une autre
+    machine, ils sont prévus.
+\end{description}
+
+\paragraph{Spécifique au ZX Spectrum.}
+\begin{description}
+  \item[\enquote{Erreur DATA ligne 140}] La somme des octets de la
+    ligne~140 ne correspond pas (listing mal recopié ou fichier modifié) ;
+    le programme s'arrête par \texttt{STOP}. Corrigez la ligne d'après le
+    \fichier{.bas} exporté, puis \texttt{RUN}.
+  \item[\enquote{\ldots{} recouvrirait le programme BASIC}] L'export exige 2~Kio libres entre la fin du programme
+    tokenisé (qui commence en 23\,755) et le bloc. Exportez moins de
+    frames ou de sprites, ou choisissez une adresse plus haute. Exemple
+    réel :
+\begin{lstlisting}
+$ sprite-cli export spectrum-perso.rsprite --format zx-basic --out oute --opt adresse=24000
+erreur : export non pris en charge : le bloc de 472 octets en 24000 recouvrirait le programme BASIC (2064 octets tokenisés) : réduire le nombre de frames ou de sprites, ou choisir --opt adresse=
+\end{lstlisting}
+  \item[\enquote{\ldots{} dépasse le début des UDG}] L'adresse imposée est trop haute : choisissez au plus 65\,368 moins
+    la taille du bloc, ou supprimez l'option. Exemple réel :
+\begin{lstlisting}
+$ sprite-cli export spectrum-perso.rsprite --format zx-basic --out oute --opt adresse=65000
+erreur : export non pris en charge : le bloc 65000–65471 dépasse le début des UDG (65 368)
+\end{lstlisting}
+  \item[\enquote{option adresse : 20000 hors de 24000–65000}] L'adresse
+    doit être comprise entre 24\,000 et 65\,000.
+  \item[\enquote{option « adresse » inconnue}] Avec \id{zx-boriel},
+    c'est normal : cet exporteur n'accepte que \id{exemple} et \id{frames}
+    (section~\ref{sec:basic-zx-options}) ; l'adresse est choisie par le
+    compilateur.
+  \item[\enquote{B Integer out of range}] Un \texttt{POKE} a reçu une
+    valeur supérieure à 255 : $x$ va de 0 à 255, $y$ de 0 à 191.
+  \item[La cassette ne se lance pas] Tapez \texttt{LOAD ""} après avoir
+    inséré la cassette ; si l'émulateur ne charge rien (cas de Fuse~1.6.0
+    dans l'environnement du projet), essayez ZXSEC, avec lequel la
+    vérification a été faite.
+  \item[Le sprite ne s'affiche pas, ou au mauvais endroit] Vérifiez les
+    adresses des \texttt{POKE} (\texttt{base+84} à \texttt{base+87},
+    données par le manifeste), les numéros à partir de~0 et que le sprite
+    tient entièrement dans l'écran (section~\ref{sec:basic-zx-appel}).
+  \item[Des carrés de couleur entourent le sprite] Ce sont les
+    attributs des blocs couverts par le sprite, écrits par la routine ;
+    avec $y$ non multiple de~8, ils débordent sur la ligne de caractères
+    voisine.
+  \item[\texttt{zxbc} signale une erreur] Le source n'a été essayé
+    qu'avec Boriel ZX Basic 1.18.7 ; vérifiez la version
+    (\lstinline{zxbc --version}) et que vos ajouts sont placés avant le
+    \texttt{END} qui précède \texttt{zxbblob:}.
 \end{description}

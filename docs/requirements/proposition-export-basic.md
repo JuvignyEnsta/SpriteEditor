@@ -113,7 +113,8 @@ Par intérêt, puis par facilité de vérification :
    `|SPRITE`), modes 0 à 2 ; vérification cpcec après ajout d'un écrivain
    DSK.
 2. **ZX Spectrum** : familles A (`RANDOMIZE USR`) et C (**Boriel**, déjà
-   installé) ; vérification Fuse après ajout d'un tokeniseur `.tap`.
+   installé) ; vérification ~~Fuse~~ ZXSEC après ajout d'un tokeniseur
+   `.tap` (fait le 2026-11-28).
 3. **MSX** : famille D pour les sprites matériels (MSX1, MSX2 et suivants)
    et famille A pour les modes bitmap ; vérification openMSX sans outil
    supplémentaire.
@@ -180,5 +181,6 @@ Archimedes (BBC BASIC et sprites RISC OS), PC (QBasic `PUT`, QB64), Next
 | Date | Machine | Familles | État |
 |---|---|---|---|
 | 2026-11-28 | Amstrad CPC (464/664/6128) | A (`cpc-basic`, `CALL`) et B (`cpc-basic-ext`, RSX `\|SPRITE`) | **validé par émulateur** (cpcec, modes 0 à 2 ; `sprite-verify cpc-basic`) ; ADR-050 |
+| 2026-11-28 | ZX Spectrum 48K | A (`zx-basic`, `RANDOMIZE USR`, `.bas` + `.tap` tokenisé) et C (`zx-boriel`, Boriel ZX Basic 1.18.7) | **validé par émulateur** (ZXSEC, ROM 48K de Sinclair ; `sprite-verify zx-basic`, `sprite-verify zx-boriel`) ; ADR-050 |
 | 2026-11-28 | — | C : ugBASIC | compilateur `ugbc.cpc` et chaîne z88dk construits depuis le clone complet `~/Logiciels/ugbasic` (l'archive `ugbasic-1.18.2.tar.gz` n'a pas les sous-modules git) ; un exemple compilé tourne dans cpcec |
 

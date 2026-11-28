@@ -72,6 +72,7 @@ mod sam;
 mod spectrum;
 mod thomson;
 mod vga;
+mod zx_basic;
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
@@ -135,6 +136,20 @@ fn main() -> ExitCode {
             name: "msx1",
             ok: false,
             details: vec![format!("erreur : {e}")],
+        }));
+    }
+    if what == "zx-basic" || what == "all" {
+        results.push(zx_basic::run().unwrap_or_else(|e| Outcome {
+            name: "zx-basic",
+            ok: false,
+            details: vec![e],
+        }));
+    }
+    if what == "zx-boriel" || what == "all" {
+        results.push(zx_basic::run_boriel().unwrap_or_else(|e| Outcome {
+            name: "zx-boriel",
+            ok: false,
+            details: vec![e],
         }));
     }
     if what == "cpc-basic" || what == "all" {
@@ -294,7 +309,7 @@ fn main() -> ExitCode {
     capture::shutdown();
     if results.is_empty() {
         eprintln!(
-            "usage : sprite-verify [spectrum|c64|cpc|cpc-basic|cpcplus|msx1|msx2|msx2-or|msx2-sw|msx2plus|turbor|sam|amiga|aga|amiga-sw|apple2|apple2gs|archimedes|dai|enterprise|atari|next|oric|ql|thomson|vga|all]"
+            "usage : sprite-verify [spectrum|zx-basic|zx-boriel|c64|cpc|cpc-basic|cpcplus|msx1|msx2|msx2-or|msx2-sw|msx2plus|turbor|sam|amiga|aga|amiga-sw|apple2|apple2gs|archimedes|dai|enterprise|atari|next|oric|ql|thomson|vga|all]"
         );
         return ExitCode::from(2);
     }

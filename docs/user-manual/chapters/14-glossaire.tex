@@ -131,6 +131,10 @@
     résolution de l'Apple~//e, un bloc est le point de l'image lui-même
     (un quartet de 16 couleurs ; deux blocs superposés par octet,
     section~\ref{sec:a2-lores}).
+  \item[Boriel ZX Basic] compilateur BASIC moderne pour le ZX Spectrum
+    (\texttt{zxbc}, version 1.18.7 essayée) \cite{boriel}, qui accepte de
+    l'assembleur intégré (\texttt{ASM}\ldots\texttt{END ASM}) ; langage du
+    source produit par \id{zx-boriel} (section~\ref{sec:basic-zx-boriel}).
   \item[BRIGHT] bit d'attribut Spectrum qui rend plus lumineuses l'encre
     \emph{et} le papier d'un bloc. Sur le SAM Coupé, le même bit choisit la
     moitié de la CLUT (entrées 0--7 ou 8--15) où sont prises l'encre et le
@@ -147,10 +151,15 @@
     cartouche Thomson MEMO5/MEMO7 (\fichier{exemple.rom}) produite par vasm
     à partir de l'\fichier{exemple.s} de \id{thomson-asm}
     (section~\ref{sec:exemples}).
-  \item[Cassette \fichier{.tap}] image de cassette Oric : en-tête
+  \item[Cassette \fichier{.tap}] deux formats distincts portent ce nom.
+    Sur Oric : en-tête
     (synchronisation \texttt{\$16}, \texttt{\$24}, type, démarrage
     automatique, adresses, nom) suivi du code ; l'exemple de \id{oric-asm}
     est assemblé directement dans ce format par \texttt{vasm6502\_oldstyle}.
+    Sur ZX Spectrum : suite de blocs précédés de leur longueur (en-tête de
+    17~octets, puis données), chacun avec un octet d'indicateur et un octet
+    de contrôle ; \id{zx-basic} y place son programme tokenisé, lancé à la
+    première ligne par \texttt{LOAD ""} (section~\ref{sec:basic-zx-charger}).
   \item[cc65] suite de développement libre pour les processeurs 6502 et
     65816 : l'assembleur \texttt{ca65} et l'éditeur de liens \texttt{ld65}
     produisent le programme d'exemple de \id{gs-asm}
@@ -170,6 +179,10 @@
     de la télévision : la luminance $Y$ porte la clarté, la chrominance (ici
     $J$ et $K$) la teinte. En YJK, chaque pixel a sa luminance, et la
     chrominance est commune à un groupe de 4 pixels.
+  \item[CLEAR] instruction du Sinclair BASIC qui, suivie d'une adresse,
+    fixe \texttt{RAMTOP} : \texttt{CLEAR 64767} protège le bloc de
+    \id{zx-basic} chargé en 64768 (section~\ref{sec:basic-zx-programme}).
+    Sans adresse, elle efface seulement les variables.
   \item[CLUT] (\emph{Colour Look-Up Table}) table de 16 registres de couleur
     du SAM Coupé ; chaque registre contient une valeur de 7 bits choisie
     parmi 128 couleurs. Un pixel du MODE~4 désigne un registre, un pixel du
@@ -291,9 +304,10 @@
     et~\ref{sec:ham-ehb}).
   \item[Famille (programme BASIC)] manière dont un programme BASIC exporté
     affiche les sprites : A, routine en \texttt{DATA} appelée par
-    \texttt{CALL} ; B, extension du BASIC (RSX \texttt{|SPRITE} sur CPC) ;
-    C, BASIC moderne compilé ; D, instructions de sprites du BASIC
-    d'origine. Seules A et B existent, pour le CPC
+    \texttt{CALL} ou \texttt{RANDOMIZE USR} ; B, extension du BASIC (RSX
+    \texttt{|SPRITE} sur CPC) ; C, BASIC moderne compilé (Boriel ZX Basic
+    sur Spectrum) ; D, instructions de sprites du BASIC d'origine. A et B
+    existent pour le CPC, A et C pour le Spectrum ; D est prévue
     (section~\ref{sec:basic-familles}).
   \item[FIXBIAS] registre de Nick (port \texttt{\&80}, valeur 0 à 31) : en
     PIXEL et en LPIXEL 16 couleurs et en ATTRIBUTE, les couleurs 8 à 15 sont les octets de couleur
@@ -609,6 +623,15 @@
     quartet fort d'un octet est le pixel de gauche (figure~\ref{fig:sam-octets}),
     comme en SCREEN~5 et~7 du MSX2 ; en 16 couleurs sur Archimedes, c'est
     le quartet faible.
+  \item[RAMTOP] variable système du ZX Spectrum : dernier octet utilisé
+    par le BASIC, fixé par \texttt{CLEAR} ; la mémoire au-dessus est à
+    l'abri du BASIC, même après \texttt{NEW} (figure~\ref{fig:basic-zx}).
+  \item[RANDOMIZE USR] façon usuelle, en Sinclair BASIC, d'appeler une
+    routine en langage machine : \texttt{USR adr} l'exécute et
+    \texttt{RANDOMIZE} ignore la valeur rendue (il n'en change que la
+    graine de \texttt{RND}). Les paramètres ne passent pas par
+    l'instruction : \id{zx-basic} les fait écrire par \texttt{POKE}
+    (section~\ref{sec:basic-zx-appel}).
   \item[Ratio de pixel] rapport largeur/hauteur d'un pixel du mode (2:1,
     1:1, 1:2, 4:1 en PIXEL 256 couleurs et en LPIXEL 16 couleurs sur
     l'Enterprise, 8:1 en LPIXEL 256 couleurs, 2:3 en 528 points sur le
@@ -702,6 +725,9 @@
     IIGS : 32~Ko en \texttt{\$E1:2000}, 200 lignes de 160 octets, 2 points
     par octet en mode 320, 4 en mode 640, 16 palettes de 16 couleurs parmi 4096
     (section~\ref{sec:iigs-shr}, figure~\ref{fig:iigs-shr}).
+  \item[Sinclair BASIC] BASIC en ROM du ZX Spectrum, langage du programme
+    produit par \id{zx-basic} ; numéros de ligne de 1 à 9999, mots-clés
+    rangés en un octet (voir \emph{tokenisé}) (section~\ref{sec:basic-zx}).
   \item[sjasmplus] assembleur Z80 libre dont la syntaxe est utilisée par
     les exports \id{zx-asm}, \id{cpc-asm}, \id{sam-asm}, \id{msx1-rom},
     \id{msx2-rom}, \id{msx2-bitmap-asm}, \id{msx2plus-rom}, \id{cpcplus-cpr},
@@ -710,7 +736,8 @@
   \item[Somme de contrôle] valeur calculée à partir des données et écrite à
     côté d'elles pour détecter une erreur. Dans les exports BASIC, chaque
     ligne \texttt{DATA} se termine par la somme de ses octets ; le chargeur
-    la recalcule (\enquote{Erreur dans la ligne DATA} en cas d'écart).
+    la recalcule (\enquote{Erreur dans la ligne DATA} sur CPC,
+    \enquote{Erreur DATA ligne} sur Spectrum, en cas d'écart).
   \item[Sous-palette] en mode 640 de l'Apple IIGS, groupe de 4 entrées
     consécutives de la palette de la ligne (0--3, 4--7, 8--11 ou 12--15)
     dans lequel la valeur de 2~bits d'un point choisit sa couleur. La
@@ -761,6 +788,12 @@
     recopie une ligne de VRAM avant de la réécrire masquée ; l'appelant la
     définit (\id{msx2\_bmp\_buffer}, autant d'octets que la largeur du
     sprite en octets).
+  \item[Tokenisé (programme)] programme BASIC sous la forme que la machine
+    garde en mémoire : sur Spectrum, chaque mot-clé tient en un octet
+    (\texttt{\&A5} à \texttt{\&FF}) et chaque nombre est suivi de
+    \texttt{\&0E} et de sa forme binaire sur 5~octets. La cassette de
+    \id{zx-basic} contient le programme tokenisé, le fichier \fichier{.bas}
+    sa forme texte (section~\ref{sec:basic-zx-data}).
   \item[Tramage] (\emph{dithering}) alternance de points de couleurs
     différentes que l'œil mélange ; en mode 640 de l'Apple IIGS, seul
     moyen d'obtenir une teinte unie autre que le noir ou le blanc avec la
@@ -769,6 +802,10 @@
     (section~\ref{sec:iigs-640}).
   \item[TMS9918] processeur vidéo du MSX1 et du TI-99/4A : 32 sprites
     monochromes, 4 par ligne.
+  \item[UDG] (\emph{user-defined graphics}) sur ZX Spectrum, les 21
+    caractères redéfinissables, rangés en haut de la mémoire à partir de
+    65\,368 sur 48K ; le bloc de \id{zx-basic} est placé dessous
+    (figure~\ref{fig:basic-zx}).
   \item[ULA] circuit du ZX Spectrum qui produit l'image.
   \item[V9938] processeur vidéo du MSX2 : en mode~2, 32 sprites, 8 par ligne,
     une couleur par ligne de sprite, palette de 16 couleurs parmi 512,
@@ -817,4 +854,7 @@
     chrominance $(J, K)$ commune à un groupe de 4 pixels ; $R = Y + J$,
     $V = Y + K$, $B = (5Y - 2J - K + 2)/4$
     (section~\ref{sec:yjk-concepts}).
+  \item[ZXSEC] émulateur ZX Spectrum de l'auteur de cpcec \cite{zxsec},
+    employé avec la ROM 48K de Sinclair pour vérifier \id{zx-basic} et
+    \id{zx-boriel} (section~\ref{sec:basic-verif}).
 \end{description}

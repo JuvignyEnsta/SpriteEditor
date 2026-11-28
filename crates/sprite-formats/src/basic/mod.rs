@@ -7,6 +7,8 @@
 //! conteneur chargeable).
 
 pub mod cpc;
+pub mod zx;
+pub mod zx_boriel;
 
 use crate::error::FormatError;
 use crate::export::ExportOptions;
