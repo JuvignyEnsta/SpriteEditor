@@ -31,7 +31,11 @@ modes à sprites matériels, car c'est souvent la forme la plus naturelle.
    donc listé par `sprite-cli exporters` et utilisable par `sprite-cli
    export --format …`. Identifiants proposés : `<machine>-basic` (A),
    `<machine>-basic-ext` (B), `<machine>-basic-native` (D), et le nom du
-   compilateur pour C (`zx-boriel`, `c64-xcbasic`…).
+   compilateur pour C (`zx-boriel`, `c64-xcbasic`…). *Révision du
+   2026-11-28* : famille D nommée `<famille>-basic-sprites` (premier cas :
+   `msx-basic-sprites`), car un même exporteur couvre plusieurs machines
+   (MSX1, MSX2, MSX2+, turbo R) et « sprites » dit ce que fait le BASIC
+   natif ; ADR-050.
 2. **Sortie** : un fichier `.bas` en texte ASCII lisible (le livrable
    demandé), plus, quand c'est utile, la version **chargeable directement**
    (`.tap` Spectrum ou Oric, `.prg` C64, `.dsk` CPC…). Celle-ci sert à la
@@ -116,8 +120,10 @@ Par intérêt, puis par facilité de vérification :
    installé) ; vérification ~~Fuse~~ ZXSEC après ajout d'un tokeniseur
    `.tap` (fait le 2026-11-28).
 3. **MSX** : famille D pour les sprites matériels (MSX1, MSX2 et suivants)
-   et famille A pour les modes bitmap ; vérification openMSX sans outil
-   supplémentaire.
+   et famille A pour les modes bitmap ; vérification ~~openMSX sans outil
+   supplémentaire~~ msxec (ROM MSX BASIC de Microsoft et Disk BASIC) et
+   openMSX (turbo R) avec un écrivain de disquettes FAT12 (famille D faite
+   le 2026-11-28).
 4. **C64** : famille D (registres du VIC-II en BASIC V2) et A ;
    vérification VICE avec petcat.
 5. **Sinclair QL** : familles A et B (procédure résidente) ; vérification
@@ -182,5 +188,6 @@ Archimedes (BBC BASIC et sprites RISC OS), PC (QBasic `PUT`, QB64), Next
 |---|---|---|---|
 | 2026-11-28 | Amstrad CPC (464/664/6128) | A (`cpc-basic`, `CALL`) et B (`cpc-basic-ext`, RSX `\|SPRITE`) | **validé par émulateur** (cpcec, modes 0 à 2 ; `sprite-verify cpc-basic`) ; ADR-050 |
 | 2026-11-28 | ZX Spectrum 48K | A (`zx-basic`, `RANDOMIZE USR`, `.bas` + `.tap` tokenisé) et C (`zx-boriel`, Boriel ZX Basic 1.18.7) | **validé par émulateur** (ZXSEC, ROM 48K de Sinclair ; `sprite-verify zx-basic`, `sprite-verify zx-boriel`) ; ADR-050 |
+| 2026-11-28 | MSX1, MSX2, MSX2+, turbo R | D (`msx-basic-sprites` : `SPRITE$`, `PUT SPRITE`, `COLOR SPRITE$`, `.dsk` avec `AUTOEXEC.BAS`) | **validé par émulateur** (msxec, ROM de Microsoft ; openMSX FS-A1GT ; `sprite-verify msx-basic`) ; famille A (modes bitmap) à suivre |
 | 2026-11-28 | — | C : ugBASIC | compilateur `ugbc.cpc` et chaîne z88dk construits depuis le clone complet `~/Logiciels/ugbasic` (l'archive `ugbasic-1.18.2.tar.gz` n'a pas les sous-modules git) ; un exemple compilé tourne dans cpcec |
 

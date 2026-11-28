@@ -687,3 +687,37 @@
   year         = {1982},
   note         = {Chapitre~24 (mémoire, variables système, \texttt{PROG}, \texttt{RAMTOP}, UDG), chapitre~26 (\texttt{USR}) et annexe~A (jeu de caractères et mots-clés) ; référence \texttt{[zx-basic]} de \texttt{verification.md}}
 }
+
+% --- Export BASIC du MSX (28 novembre 2026) ---------------------------------
+
+@manual{msx2-handbook-basic,
+  author  = {{ASCII Corporation}},
+  title   = {MSX2 Technical Handbook, chapitre 2 : BASIC},
+  note    = {Liste des instructions du MSX-BASIC 2.0 (\texttt{SCREEN}, \texttt{SPRITE\$}, \texttt{PUT SPRITE}, \texttt{COLOR SPRITE\$}, \texttt{COLOR=}) et section~2.7 (sprites en mode~2), transcription de Konamiman ; référence \texttt{[msx-basic]} de \texttt{verification.md}},
+  url     = {https://raw.githubusercontent.com/Konamiman/MSX2-Technical-Handbook/master/md/Chapter2.md},
+  urldate = {2026-11-28}
+}
+
+@online{msxorg-putsprite,
+  author  = {{MSX Resource Center}},
+  title   = {PUT SPRITE (MSX Wiki)},
+  url     = {https://www.msx.org/wiki/PUT_SPRITE},
+  urldate = {2026-11-28},
+  note    = {Plages des coordonnées, ordonnée décalée de $+1$, ordonnées 209 et 217 qui cachent un plan}
+}
+
+@online{msxorg-time,
+  author  = {{MSX Resource Center}},
+  title   = {TIME (MSX Wiki)},
+  url     = {https://www.msx.org/wiki/TIME},
+  urldate = {2026-11-28},
+  note    = {Compteur augmenté à chaque image du VDP, 50 ou 60 fois par seconde}
+}
+
+@online{msxec,
+  author  = {{CNGSoft}},
+  title   = {{MSXEC} -- émulateur MSX, distribué avec {CPCEC}},
+  url     = {http://cngsoft.no-ip.org/cpcec.htm},
+  urldate = {2026-11-28},
+  note    = {Version 20241224 avec les ROM MSX BASIC de Microsoft (MSX, MSX2, MSX2+) et le Disk BASIC~1.0, utilisée par \texttt{sprite-verify msx-basic} ; référence \texttt{[msx-basic]} de \texttt{verification.md}}
+}

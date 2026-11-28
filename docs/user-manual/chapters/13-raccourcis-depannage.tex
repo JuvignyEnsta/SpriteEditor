@@ -129,6 +129,18 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     Les programmes BASIC ne sont disponibles que pour les projets Amstrad
     CPC (\id{cpc}) en mode 0, 1 ou~2 ; pas encore pour le CPC Plus, même en
     mode logiciel (chapitre~\ref{chap:basic}).
+  \item[\id{msx-basic-sprites} n'est pas proposé]
+    Il ne sert qu'aux sprites matériels : \id{msx1/hw-sprite} et
+    \id{hw-sprite-m2} du MSX2, du MSX2+ ou du turbo~R. Les modes bitmap
+    (SCREEN~5 à~12) n'ont pas encore de programme BASIC, ni le TI-99/4A
+    (section~\ref{sec:basic-msx}).
+  \item[Programme BASIC du MSX : la disquette ne démarre pas]
+    Il faut une machine émulée avec lecteur de disquette, ROM de disque et
+    vrai BASIC (pas une machine C-BIOS) ; sinon tapez
+    \texttt{RUN"SPRITES.BAS"} (section~\ref{sec:basic-msx-charger}).
+  \item[Programme BASIC du MSX : sprite une ligne trop bas]
+    Le VDP affiche le haut du sprite à la ligne $y+1$ : donnez $y-1$
+    (section~\ref{sec:basic-msx-appel}).
   \item[Programme BASIC du CPC : \enquote{Erreur dans la ligne DATA \ldots}]
     La somme des octets de la ligne indiquée est fausse : faute de frappe
     dans un listing recopié ou fichier modifié. Corrigez la ligne d'après
@@ -1193,15 +1205,17 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     première frame du premier sprite (exportez un autre
     sprite seul avec \ui{Uniquement le sprite courant}).
   \item \textbf{Programmes BASIC} : seulement pour l'Amstrad CPC
-    464/664/6128 en modes 0, 1 et~2 (\id{cpc-basic}, \id{cpc-basic-ext}) ;
-    pas encore pour le CPC Plus ni pour les autres machines, ni pour les
-    familles \enquote{BASIC moderne} (ugBASIC, Boriel) et
-    \enquote{instructions natives} (MSX \texttt{PUT SPRITE}\ldots). Pas de
+    464/664/6128 en modes 0, 1 et~2 (\id{cpc-basic}, \id{cpc-basic-ext}),
+    le ZX Spectrum 48K (\id{zx-basic}, \id{zx-boriel}) et les sprites
+    matériels du MSX (\id{msx-basic-sprites}) ; pas encore pour le CPC
+    Plus, les modes bitmap du MSX ni les autres machines, ni pour
+    ugBASIC. Familles A et~B : pas de
     découpage aux bords, pas de sauvegarde du fond (l'exemple efface par
-    \texttt{CLS \#1}), position arrondie à l'octet, bloc limité en
-    pratique à une dizaine de kilo-octets ; options modifiables seulement
-    en ligne de commande ; disquette non essayée sur un CPC réel
-    (section~\ref{sec:basic-limites}).
+    \texttt{CLS \#1} sur CPC), position arrondie à l'octet, bloc limité en
+    pratique à une dizaine de kilo-octets. MSX : sprites de même taille,
+    64 ou 256 frames au plus, scènes non exportées. Options modifiables
+    seulement en ligne de commande ; rien n'a été essayé sur une machine
+    réelle (section~\ref{sec:basic-limites}).
   \item \textbf{Scènes} : vérification seulement ; elles ne sont pas
     exportées. Le multiplexage des sprites n'est pas simulé, l'aperçu affiche
     même les sprites qu'une limite par ligne masquerait, et le conflit

@@ -490,4 +490,8 @@ $ sprite-cli export examples/msx1-scene.rsprite --format msx1-patterns --out bui
 build/Scene_MSX1.pat (32 octets)
 build/Scene_MSX1.manifest.txt (977 octets)
 \end{lstlisting}
-L'export des motifs est accepté malgré l'erreur de scène.
+L'export des motifs est accepté malgré l'erreur de scène. Pour afficher
+ce sprite depuis le BASIC du MSX, l'exporteur \id{msx-basic-sprites}
+produit un programme complet et une disquette qui démarre seule ; le même
+projet sert d'exemple à la section~\ref{sec:basic-msx}. Il ne reproduit
+pas la scène : c'est votre programme qui place les plans.

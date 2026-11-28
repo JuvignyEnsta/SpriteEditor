@@ -143,10 +143,12 @@ Trois niveaux strictement séparés (\fichier{crates/sprite-formats/src/lib.rs})
     d'exemple) ; depuis le 28~novembre 2026, \code{basic} (programmes BASIC :
     numérotation, lignes \code{DATA} à somme de contrôle, choix
     hexadécimal/décimal ; sous-modules \code{basic::cpc} pour le Locomotive
-    BASIC, binaire Z80 relogeable, \code{basic::zx} pour le Sinclair BASIC
-    et \code{basic::zx\_boriel} pour Boriel ZX Basic), \code{native::cpc\_dsk}
-    (disquette \code{.dsk} du CPC au format DATA) et \code{native::zx\_tap}
-    (tokenisation Sinclair BASIC et cassette \code{.tap}),
+    BASIC, binaire Z80 relogeable, \code{basic::zx} pour le Sinclair BASIC,
+    \code{basic::zx\_boriel} pour Boriel ZX Basic et \code{basic::msx}
+    pour le MSX-BASIC à sprites matériels), \code{native::cpc\_dsk}
+    (disquette \code{.dsk} du CPC au format DATA), \code{native::zx\_tap}
+    (tokenisation Sinclair BASIC et cassette \code{.tap}) et
+    \code{native::msx\_dsk} (disquette MSX 720~Ko FAT12),
     section~\ref{sec:exp-basic}.
 \end{enumerate}
 S'y ajoutent \code{matrix} (génération de la matrice de support en Markdown et
@@ -217,7 +219,11 @@ chargés depuis une disquette dans cpcec, section~\ref{sec:verif-cpc-basic})
 et \fichier{zx\_basic} (cibles \code{zx-basic} et \code{zx-boriel}, même
 jour : programmes Sinclair BASIC et Boriel ZX Basic exportés pour le
 Spectrum, chargés depuis une cassette \code{.tap} dans ZXSEC,
-section~\ref{sec:basic-zx-verif}) ;
+section~\ref{sec:basic-zx-verif}), et \fichier{msx\_basic} (cible
+\code{msx-basic}, même jour : programmes MSX-BASIC exportés, chargés
+depuis une disquette par le Disk BASIC dans msxec et dans openMSX, ce
+dernier par la nouvelle fonction \code{msxemu::openmsx\_raw\_disk},
+section~\ref{sec:basic-msx-verif}) ;
 le Falcon est une cible de \fichier{atari}) qui exécute
 des exports natifs dans quinze émulateurs : Fuse,
 VICE, cpcec, ZXSEC (depuis le 28~novembre 2026), msxec, openMSX, SimCoupe, FS-UAE (A500 et A1200), Hatari,
@@ -406,6 +412,10 @@ Spectrum : \code{zx-basic}, paramètres écrits par \code{POKE} avant
 \code{RANDOMIZE USR}, programme tokenisé par \code{native::zx\_tap} et
 choix des \code{DATA} sur la taille tokenisée, et \code{zx-boriel}, source
 Boriel ZX Basic dont l'assembleur résout les adresses, routines converties
-par \code{to\_zxbasm} ; vérification dans ZXSEC). Aucun crate ni
+par \code{to\_zxbasm} ; vérification dans ZXSEC ; enfin le MSX :
+\code{msx-basic-sprites}, famille~D sans routine machine
+(\code{SPRITE\$}, \code{PUT SPRITE}, \code{COLOR SPRITE\$}), disquette
+FAT12 720~Ko avec \code{AUTOEXEC.BAS} écrite par \code{native::msx\_dsk},
+vérification dans msxec et openMSX). Aucun crate ni
 dépendance n'a été ajouté au jalon~5 ni pour l'export BASIC : les
 \fichier{Cargo.toml} sont inchangés, seuls des modules l'ont été.

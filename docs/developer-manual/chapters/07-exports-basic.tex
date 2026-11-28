@@ -4,7 +4,10 @@
 % run_export_with, CpcBasic, CpcBasicExt), sprite-cli/src/main.rs,
 % sprite-verify/src/cpc_basic.rs ; ZX Spectrum : basic/{zx,zx_boriel}.rs,
 % native/zx_tap.rs, export.rs (ZxBasic, ZxBoriel, zx_basic_sprites),
-% sprite-verify/src/zx_basic.rs, [zx-basic] de verification.md ;
+% sprite-verify/src/zx_basic.rs, [zx-basic] de verification.md ; MSX :
+% basic/msx.rs, native/msx_dsk.rs, export.rs (MsxBasicSprites,
+% MSX_BASIC_SPRITES_OPTIONS), sprite-verify/src/{msx_basic,msxemu}.rs,
+% [msx-basic] de verification.md ;
 % décisions : ADR-050, docs/requirements/proposition-export-basic.md.
 \section{Programmes BASIC (hors cahier, 28~novembre 2026)}
 \label{sec:exp-basic}
@@ -16,15 +19,19 @@ décisions de l'utilisateur et l'avancement sont tenus dans
 \fichier{docs/requirements/proposition-export-basic.md} (§§~7 et~8) ; la
 décision d'architecture est ADR-050 ; l'exigence est la ligne F34 de
 \fichier{traceability.md} ; la vérification est consignée sous
-\code{[cpc-basic]} et \code{[zx-basic]} dans \fichier{verification.md}. La
+\code{[cpc-basic]}, \code{[zx-basic]} et \code{[msx-basic]} dans
+\fichier{verification.md}. La
 proposition distingue quatre familles de programmes
 (tableau~\ref{tab:basic-families}) ; la première machine traitée est
 l'Amstrad CPC (464, 664, 6128), dans les familles~A et~B, en modes 0, 1
 et~2, la seconde le ZX Spectrum (48K, et 128K en mode~48), dans les
-familles~A et~C (section~\ref{sec:basic-zx-archi}), toutes deux avec le
+familles~A et~C (section~\ref{sec:basic-zx-archi}), la troisième le MSX
+(MSX1, MSX2, MSX2+ et turbo~R), dans la famille~D
+(section~\ref{sec:basic-msx-archi}), toutes trois avec le
 statut \enquote{validé par émulateur} (cpcec,
 section~\ref{sec:verif-cpc-basic} ; ZXSEC,
-section~\ref{sec:basic-zx-verif}).
+section~\ref{sec:basic-zx-verif} ; msxec et openMSX,
+section~\ref{sec:basic-msx-verif}).
 
 \begin{table}[htbp]
   \centering
@@ -38,7 +45,7 @@ section~\ref{sec:basic-zx-verif}).
     A.~Routine en \code{DATA} & la routine assembleur déjà validée et les données des sprites sont écrites en lignes \code{DATA} ; un chargeur les place en mémoire par \code{POKE}, puis le BASIC appelle la routine (\code{CALL}, \code{USR}, \code{SYS}\dots) avec n° de sprite, position et n° de frame & CPC : \code{cpc-basic} ; Spectrum : \code{zx-basic} \\
     B.~Extension du BASIC & la routine devient une nouvelle instruction, quand la machine le permet & CPC : \code{cpc-basic-ext} (RSX \code{|SPRITE}) \\
     C.~BASIC \enquote{moderne} & source pour un compilateur (ugBASIC, Boriel ZX Basic\dots) & Spectrum : \code{zx-boriel} (Boriel ZX Basic) ; ugBASIC compilé pour la cible \code{cpc}, sans exporteur \\
-    D.~Instructions natives & instructions de sprites du BASIC d'origine (MSX \code{PUT SPRITE}, TI \code{CALL SPRITE}\dots), sans routine & à venir \\
+    D.~Instructions natives & instructions de sprites du BASIC d'origine (MSX \code{PUT SPRITE}, TI \code{CALL SPRITE}\dots), sans routine & MSX : \code{msx-basic-sprites} (\code{SPRITE\$}, \code{PUT SPRITE}, \code{COLOR SPRITE\$}) \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -52,8 +59,9 @@ donc listé par \code{sprite-cli exporters}, produit par \code{sprite-cli
 export -{}-format <id>}, proposé par la boîte d'export de l'application et
 accompagné du manifeste et du statut habituels. Les identifiants suivent la
 proposition (§~2) : \code{<machine>-basic} (famille~A),
-\code{<machine>-basic-ext} (B), \code{<machine>-basic-native} (D) et le nom
-du compilateur pour la famille~C. Le code se répartit ainsi
+\code{<machine>-basic-ext} (B), \code{<famille>-basic-sprites} (D, révision
+du 28~novembre 2026 : un exporteur pour toute une famille de machines,
+\code{msx-basic-sprites}) et le nom du compilateur pour la famille~C. Le code se répartit ainsi
 (figure~\ref{fig:basic-cpc}) :
 
 \begin{itemize}
@@ -66,19 +74,22 @@ du compilateur pour la famille~C. Le code se répartit ainsi
     \fichier{basic/cpc.rs} (\code{basic::cpc}) pour le CPC,
     \fichier{basic/zx.rs} (\code{basic::zx}, famille~A) et
     \fichier{basic/zx\_boriel.rs} (\code{basic::zx\_boriel}, famille~C)
-    pour le Spectrum : binaire chargé par le programme, dialecte, appel de
-    la routine, programme d'exemple ;
+    pour le Spectrum, \fichier{basic/msx.rs} (\code{basic::msx},
+    famille~D) pour le MSX : binaire chargé par le programme, dialecte,
+    appel de la routine ou instructions natives, programme d'exemple ;
   \item le conteneur chargeable, format de la machine réutilisable hors du
     BASIC, dans \code{native} : \fichier{native/cpc\_dsk.rs} pour la
     disquette du CPC, \fichier{native/zx\_tap.rs} pour la tokenisation et
-    la cassette du Spectrum ;
+    la cassette du Spectrum, \fichier{native/msx\_dsk.rs} pour la
+    disquette FAT12 du MSX ;
   \item les exporteurs dans \fichier{export.rs} : \code{CpcBasic} et
     \code{CpcBasicExt}, qui encodent les frames (\code{cpc::encode\_frame},
     format \code{cpc-linear} masqué), appellent \code{basic::cpc::program}
     puis \code{cpc\_dsk::build}, et rédigent le manifeste (fonction privée
     \code{cpc\_basic\_export}) ; \code{ZxBasic} et \code{ZxBoriel}, qui
     partagent la fonction privée \code{zx\_basic\_sprites}
-    (section~\ref{sec:basic-zx-archi}).
+    (section~\ref{sec:basic-zx-archi}) ; \code{MsxBasicSprites}
+    (section~\ref{sec:basic-msx-archi}).
 \end{itemize}
 
 Le BASIC charge des \emph{octets} : aucun assembleur n'est appelé au moment
@@ -683,8 +694,8 @@ tableau~\ref{tab:basic-zx-api}) :
     (\code{program\_tap}), format de la machine utilisable hors du BASIC
     (section~\ref{sec:zx-tap}) ;
   \item \fichier{export.rs} : exporteurs \code{ZxBasic} et \code{ZxBoriel},
-    enregistrés juste après \code{SpectrumAsm} (\code{codegen::base\_exporter}
-    choisit donc toujours \code{zx-linear} comme source des données), et
+    qui déclarent \code{is\_basic\_program()} (\code{codegen::base\_exporter}
+    les écarte et choisit \code{zx-linear} comme source des données), et
     fonction privée \code{zx\_basic\_sprites}, commune aux deux, qui rend
     les sprites encodés, les lignes du manifeste et l'exemple :
 \end{itemize}
@@ -1558,6 +1569,780 @@ ressemble plus qu'au CPC :
     contrôler aussi après génération.
 \end{itemize}
 
+% ===========================================================================
+\subsection{MSX : architecture de la tranche (famille D)}
+\label{sec:basic-msx-archi}
+
+La troisième machine traitée (28~novembre 2026, ADR-050, section
+\code{[msx-basic]} de \fichier{verification.md}) est le MSX, du MSX1 au
+turbo~R, dans la \textbf{famille~D} : le MSX-BASIC sait lui-même définir
+et placer les sprites du VDP, si bien que le programme exporté ne contient
+\emph{aucune routine machine} --- ni préambule, ni relogement, ni test
+d'assemblage. ADR-050 motive ce choix (\enquote{famille D d'abord, car le
+MSX-BASIC gère les sprites du VDP}) ; la famille~A, prévue pour les modes
+bitmap par la proposition (§~4), reste à faire. Un seul exporteur,
+\code{msx-basic-sprites}, statut \code{EmulatorVerified}
+(section~\ref{sec:basic-msx-verif}), couvre deux modes :
+
+\begin{itemize}
+  \item \code{msx1/hw-sprite} : sprites du TMS9918, une couleur par
+    sprite (\code{SpriteMode::Mode1}) ;
+  \item \code{hw-sprite-m2} des machines \code{msx2}, \code{msx2plus} et
+    \code{msx-turbo-r} (fonction privée \code{is\_msx2\_family}) : sprites
+    mode~2 des V9938/V9958, une couleur par ligne et palette programmable
+    (\code{SpriteMode::Mode2}).
+\end{itemize}
+
+L'identifiant suit la convention révisée de la proposition (§~2) :
+\code{<famille>-basic-sprites}, un seul exporteur couvrant le MSX1 et la
+famille MSX2 (ADR-050). Le programme
+utilise quatre instructions du BASIC, décrites par le chapitre~2 du
+\emph{MSX2 Technical Handbook}~\cite{msx2-th-basic} et reprises dans le
+commentaire de module de \fichier{basic/msx.rs} :
+
+\begin{itemize}
+  \item \code{SCREEN m,t} : mode d'écran et taille des sprites, commune à
+    tous (registre~1 du VDP) : $t$ = 0 pour 8×8, 1 pour 8×8 agrandis, 2
+    pour 16×16, 3 pour 16×16 agrandis ;
+  \item \code{SPRITE\$(n)=s\$} : copie les 8 ou 32~octets de \code{s\$} dans
+    la table des générateurs, motif~$n$ ; ce sont les octets de l'export
+    \code{msx1-patterns} (section~\ref{sec:msx-format}) ;
+  \item \code{PUT SPRITE plan,(x,y),couleur,motif} : place l'un des
+    32~plans ;
+  \item en mode~2 (\code{SCREEN}~4 et plus), \code{COLOR SPRITE\$(plan)=c\$}
+    écrit les 16~octets de couleur \emph{du plan} (un par ligne, ceux de
+    l'export \code{msx2-sprites}, section~\ref{sec:msx2-format}) et
+    \code{COLOR=(i,r,g,b)} règle l'entrée~$i$ de la palette (composantes
+    0--7).
+\end{itemize}
+
+Le code se répartit ainsi (figure~\ref{fig:basic-msx},
+tableau~\ref{tab:basic-msx-api}) :
+
+\begin{itemize}
+  \item \fichier{basic/msx.rs} (\code{basic::msx}) : données d'un sprite
+    (\code{SpriteData}), mode des sprites (\code{SpriteMode}), exemple,
+    paramètres et programme produit (\code{Params}, \code{Generated}),
+    génération (\code{program}, fonction privée \code{text}) ;
+  \item \fichier{native/msx\_dsk.rs} (\code{native::msx\_dsk}) : disquette
+    720~Ko FAT12 et texte BASIC ASCII pour le Disk BASIC, format de la
+    machine utilisable hors du BASIC (section~\ref{sec:msx-dsk}) ;
+  \item \fichier{export.rs} : exporteur \code{MsxBasicSprites} et ses
+    options (constante privée \code{MSX\_BASIC\_SPRITES\_OPTIONS}),
+    enregistré après \code{MSX2\_ROM}, et qui déclare
+    \code{is\_basic\_program()} comme les autres exports BASIC. Il
+    encode les frames avec les encodeurs déjà vérifiés
+    (\code{msx1::encode\_pattern} ; \code{msx2::encode\_pattern} et
+    \code{msx2::encode\_colors}) et n'a pas de fonction auxiliaire : la
+    machine n'a qu'un exporteur BASIC.
+\end{itemize}
+
+\begin{remarque}[Exports BASIC et exports de code]
+\code{codegen::base\_exporter} retient le premier exporteur natif qui
+accepte le mode (section~\ref{sec:codegen}) ; les exports de programmes
+BASIC en sont \emph{exclus} par \code{Exporter::is\_basic\_program()}
+(vrai pour \code{cpc-basic}, \code{cpc-basic-ext}, \code{zx-basic},
+\code{zx-boriel} et \code{msx-basic-sprites}). Sans cette exclusion, un
+exporteur BASIC placé avant \code{Msx1Patterns} dans \code{EXPORTERS}
+ferait recopier le \code{.bas} et la disquette par \code{code-c},
+\code{code-rust} et \code{code-python} au lieu des motifs, couleurs et
+palette : c'est arrivé pendant le développement de cette tranche (constat
+de la relecture), d'où le test
+\code{codegen::tests::base\_exporter\_skips\_basic\_programs}, qui
+vérifie la source retenue pour le Spectrum, le CPC et les quatre MSX, et
+qu'aucun mode n'a un export BASIC pour source.
+\end{remarque}
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/fig-basic-msx.tex}}
+  \caption[Export BASIC du MSX : chaîne et enregistrements]{Export BASIC
+    du MSX (famille~D). En haut, la chaîne d'export
+    (\code{MsxBasicSprites::export}, \code{basic::msx::program},
+    \code{msx\_dsk::build}). Au milieu, les octets chargés par le programme
+    réel du listing~\ref{lst:basic-msx-program} (trois frames 16×16 en
+    sprites mode~2, enregistrements de 48~octets) et leur découpage en
+    lignes \code{DATA}. En bas, la destination des octets à l'affichage.}
+  \label{fig:basic-msx}
+\end{figure}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Éléments publics des modules \code{basic::msx} et
+    \code{native::msx\_dsk}.}
+  \label{tab:basic-msx-api}
+  \begin{tabularx}{\linewidth}{@{}p{4.6cm}X@{}}
+    \toprule
+    Élément & Rôle \\
+    \midrule
+    \code{basic::msx::SpriteData} & nom ASCII, motifs des frames (8 ou 32~octets), 16~octets de couleur par frame en mode~2 (vide en mode~1), code couleur du sprite en mode~1 (1--15) \\
+    \code{basic::msx::SpriteMode} & \code{Mode1} (TMS9918 ou sprites mode~1 : une couleur par sprite), \code{Mode2} (V9938/V9958, \code{SCREEN}~4 et plus : une couleur par ligne) \\
+    \code{basic::msx::Example} & exemple : \code{fps} du premier sprite \\
+    \code{basic::msx::Params} & premier numéro, pas, forme des \code{DATA} imposée, mode des sprites, \code{SCREEN}, côté (8 ou 16), agrandissement, palette (r, g, b sur 0--7) des entrées 0 à~15 (mode~2), exemple, sprites, titre \\
+    \code{basic::msx::Generated} & texte, forme retenue, longueur du texte dans l'autre forme, premier motif de chaque sprite, première ligne de l'exemple \\
+    \code{basic::msx::program} & engendre le programme ; refuse un côté autre que 8 ou~16, une frame de taille différente, trop de frames, un \code{SCREEN} incompatible, des numéros au-delà de 65\,529 \\
+    \code{native::msx\_dsk::DskFile}, \code{build}, \code{basic\_ascii} & fichier à placer (nom 8.3, contenu), image de 737\,280~octets, texte BASIC prêt pour le Disk BASIC (CR LF, \hex{\&1A} final) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{lstlisting}[language=Rust,caption={Interface de \code{basic::msx}
+  (structures et signature copiées du source, corps
+  omis).},label={lst:basic-msx-api}]
+/// Sprite exporté : frames (motif de 8 ou 32 octets ; couleurs par ligne en
+/// mode 2).
+#[derive(Debug, Clone)]
+pub struct SpriteData {
+    /// Nom (ASCII) pour les commentaires.
+    pub name: String,
+    /// Motifs des frames.
+    pub patterns: Vec<Vec<u8>>,
+    /// Mode 2 : 16 octets de couleur par frame ; mode 1 : vide.
+    pub colors: Vec<[u8; 16]>,
+    /// Mode 1 : code couleur du sprite (1–15).
+    pub color: u8,
+}
+
+/// Sprites du VDP.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SpriteMode {
+    /// TMS9918 (MSX1) ou sprites mode 1 : une couleur par sprite.
+    Mode1,
+    /// V9938/V9958 (MSX2 et suivants), modes 4 et plus : une couleur par
+    /// ligne, palette programmable.
+    Mode2,
+}
+
+/// Paramètres de génération.
+#[derive(Debug, Clone)]
+pub struct Params<'a> {
+    /// Premier numéro de ligne.
+    pub start: u32,
+    /// Pas de numérotation.
+    pub step: u32,
+    /// Forme des `DATA` (sinon la plus courte).
+    pub data: Option<DataFormat>,
+    /// Sprites des VDP.
+    pub mode: SpriteMode,
+    /// Mode d'écran (`SCREEN`).
+    pub screen: u8,
+    /// Côté des sprites (8 ou 16).
+    pub size: u32,
+    /// Sprites agrandis ×2.
+    pub magnified: bool,
+    /// Mode 2 : palette (r, g, b sur 0–7) des index 0 à 15.
+    pub palette: Vec<(u8, u8, u8)>,
+    /// Exemple éventuel.
+    pub example: Option<Example>,
+    /// Sprites.
+    pub sprites: &'a [SpriteData],
+    /// Titre (ASCII).
+    pub title: &'a str,
+}
+
+/// Programme engendré.
+#[derive(Debug, Clone)]
+pub struct Generated {
+    /// Texte (une ligne BASIC par ligne, fins de ligne `\n`).
+    pub text: String,
+    /// Forme des `DATA` retenue.
+    pub data: DataFormat,
+    /// Taille du texte avec l'autre forme.
+    pub other_len: usize,
+    /// Premier motif de chaque sprite.
+    pub first_patterns: Vec<u32>,
+    /// Première ligne de l'exemple.
+    pub example_line: Option<u32>,
+}
+
+/// Engendre le programme.
+///
+/// # Erreurs
+/// Taille de sprite autre que 8 ou 16, tailles de motif incohérentes, trop
+/// de frames pour la table des motifs, mode d'écran incompatible, numéros
+/// de ligne au-delà de 65 529.
+pub fn program(p: &Params<'_>) -> Result<Generated, FormatError>
+\end{lstlisting}
+
+\paragraph{Contrôles de l'exporteur.} \code{MsxBasicSprites::export}
+choisit \code{Mode1} pour le mode \code{hw-sprite}, \code{Mode2} sinon, et
+refuse, en nommant le sprite, deux sprites de tailles différentes (la
+taille est un registre global du VDP) et un sprite sans frame dans
+l'intervalle de l'option \code{frames}. Pour chaque sprite, la couleur du
+mode~1 est le code matériel de l'index~1 de son contexte de couleurs
+(\code{ColorContext::for\_sprite}), 15 à défaut ; la palette du mode~2 est
+celle du \textbf{premier} sprite, chaque code matériel (\code{r <{}< 6 | g
+<{}< 3 | b}, section~\ref{sec:msx2-format}) étant redécoupé en trois
+composantes de 0 à~7 ; elle est partagée avec l'écran, ce que dit le
+manifeste. Le côté transmis à \code{program} est la largeur du premier
+sprite ; l'exemple, si l'option \code{exemple} le demande (défaut), prend
+le \code{fps} de sa première animation (8 à défaut). Comme tout export
+natif, l'exporteur n'est atteint qu'avec un projet conforme
+(section~\ref{sec:run-export}).
+
+\begin{lstlisting}[language=Rust,caption={Modes acceptés et contrôle de la
+  taille commune dans \code{MsxBasicSprites} (\fichier{export.rs}, copie
+  exacte de deux extraits).},label={lst:msx-basic-supports}]
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        (machine == "msx1" && mode == "hw-sprite")
+            || (is_msx2_family(machine) && mode == "hw-sprite-m2")
+    }
+[...]
+            if *size.get_or_insert(sprite.size) != sprite.size {
+                return Err(FormatError::Unsupported(format!(
+                    "sprite « {} » : tous les sprites doivent avoir la même taille (registre global du VDP)",
+                    sprite.name
+                )));
+            }
+\end{lstlisting}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Options de l'export \code{msx-basic-sprites} (constante privée
+    \code{MSX\_BASIC\_SPRITES\_OPTIONS}).}
+  \label{tab:msx-basic-options}
+  \begin{tabularx}{\linewidth}{@{}lp{3.0cm}X@{}}
+    \toprule
+    Option & Défaut & Valeurs et contrôle \\
+    \midrule
+    \code{screen} & 2 (MSX1), 5 (MSX2 et suivants) & \code{number} dans 1--12, puis \code{program} n'accepte que 1, 2 ou~3 en mode~1 et 4, 5 ou~7 en mode~2 (\code{SCREEN}~6 et~8 exclus : couleurs de sprites particulières, \code{[msx-basic]}) \\
+    \code{agrandi} & non & \code{flag} : sprites agrandis ×2 (code de taille $t$ impair) \\
+    \code{ligne} & 10 & premier numéro, 1 à 65\,529 (\code{numbering(options, 65529)}) \\
+    \code{pas} & 10 & 1 à 1\,000 ; le dernier numéro doit rester $\leq 65\,529$ \\
+    \code{exemple} & oui & \code{flag} : avec ou sans programme d'exemple \\
+    \code{data} & auto & \code{data\_choice} : \code{auto} (la plus courte en caractères), \code{hex}, \code{decimal} \\
+    \code{frames} & toutes & \enquote{\code{a-b}} ou \enquote{\code{n}} (\code{frame\_range}, numéros à partir de~0) ; un sprite sans frame dans l'intervalle est refusé \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+L'option \code{adresse} du CPC et du Spectrum n'a pas d'équivalent : rien
+n'est chargé en mémoire hors des chaînes du BASIC et des tables du VDP.
+
+% ---------------------------------------------------------------------------
+\subsection{Enregistrements, chargeur et programme MSX-BASIC}
+\label{sec:basic-msx-program}
+
+\paragraph{Enregistrements.} \code{program} concatène, sprite après sprite
+et frame après frame, un \textbf{enregistrement} par frame : le motif (8
+ou 32~octets selon le côté), suivi en mode~2 de ses 16~octets de couleur.
+Une frame devient un \emph{numéro de motif} : les frames d'un sprite ont
+des numéros consécutifs, le premier étant \code{Generated::first\_patterns}
+(position de l'enregistrement divisée par sa taille), que le programme liste
+en commentaire et que le manifeste reprend. Animer un sprite revient à
+changer le motif de son plan, et en mode~2 ses couleurs. La table des
+motifs en contient 256 en 8×8 et 64 en 16×16 (fonction privée
+\code{pattern\_capacity}) : au-delà, le programme est refusé
+(\enquote{\texttt{65 frames : la table des motifs en contient 64 en
+16×16}}). Sont aussi refusés un côté autre que 8 ou~16, l'absence de frame,
+une frame dont le motif n'a pas la longueur attendue ou, en mode~2, un
+sprite sans couleurs pour chaque frame, et un \code{SCREEN} hors de la
+liste du tableau~\ref{tab:msx-basic-options}.
+
+\paragraph{Choix de la forme sur la longueur du texte.} Le MSX-BASIC
+conserve le texte des lignes \code{DATA} tel quel (commentaire de module) :
+contrairement au Spectrum (section~\ref{sec:basic-zx-program}), la longueur
+du texte ASCII est donc une mesure pertinente. \code{program} engendre le
+programme entier dans les deux formes (fonction privée \code{text}) et garde
+le plus court, l'hexadécimal à égalité, sauf si l'option \code{data} impose
+une forme ; \code{Generated::other\_len} conserve la longueur de l'autre
+forme, que le manifeste annonce. Le test \code{mode1\_program} constate que
+l'hexadécimal l'emporte pour ses trois frames 16×16
+(\code{g.text.len() < g.other\_len}).
+
+\paragraph{Structure du programme} (fonction privée \code{text}, dans
+l'ordre) :
+
+\begin{enumerate}
+  \item commentaires (\code{'}) : titre (\enquote{\texttt{<projet> -
+    <machine>}}, ramené à l'ASCII par \code{basic::ascii\_text}) et famille ;
+    syntaxe d'affichage ; une ligne par sprite avec ses numéros de motifs
+    (et sa couleur en mode~1) ;
+  \item mode~1 : \code{SCREEN m,t:COLOR 15,1,1:CLS:DEFINT A-Z} ; mode~2 :
+    \code{CLEAR c:SCREEN m,t:COLOR 15,0,0:CLS:DEFINT A-Z:DIM C\$(n-1)}, avec
+    $n$ frames et $c = \max(20n + 200, 200)$ octets de chaînes, puis les
+    entrées 1 à~15 de la palette par \code{COLOR=(i,r,g,b)}, six par ligne
+    (l'entrée~0, transparente pour les sprites, n'est pas écrite). Le code
+    de taille vaut $t = 2 \cdot [\text{côté} = 16] +
+    [\text{agrandi}]$. Le BASIC ne réserve par défaut que 200~octets aux
+    chaînes (\code{[msx-basic]}) ; \code{CLEAR} les agrandit de 20~octets par
+    frame pour les 16~octets de couleur que garde \code{C\$} (commentaire du
+    code : \enquote{16 octets de couleur par frame, plus le motif en
+    cours}) ;
+  \item le chargeur : \code{RESTORE <première DATA>:READ N:P=0:S\$=""},
+    la boucle sur les \code{N} lignes de \code{DATA}, le contrôle de la
+    somme et \code{NEXT L} ; le texte des deux formes est donné par le
+    listing~\ref{lst:basic-msx-loader} ;
+  \item avec l'option \code{exemple} : le premier sprite, plan~0, au centre
+    (section~\ref{sec:basic-msx-y}), boucle sur ses frames, attente par la
+    variable \code{TIME} ;
+  \item \code{DATA <nombre de lignes>}, puis les lignes de \code{DATA}
+    (\code{data\_payloads}, section~\ref{sec:basic-data}).
+\end{enumerate}
+
+\begin{lstlisting}[language=Rust,caption={Rangement d'un enregistrement et
+  ligne de décodage hexadécimale (\fichier{basic/msx.rs}, fonction
+  \code{text}, copie exacte).},label={lst:basic-msx-loader}]
+    let store = match p.mode {
+        SpriteMode::Mode1 => format!("IF LEN(S$)={record} THEN SPRITE$(P)=S$:S$=\"\":P=P+1"),
+        SpriteMode::Mode2 => format!(
+            "IF LEN(S$)={record} THEN SPRITE$(P)=LEFT$(S$,{pattern_len}):C$(P)=RIGHT$(S$,16):S$=\"\":P=P+1"
+        ),
+    };
+    match format {
+        DataFormat::Hex => {
+            prog.line(format!(
+                "FOR L=1 TO N:READ D$,C:S=0:FOR I=1 TO LEN(D$) STEP 2:V=VAL(\"&H\"+MID$(D$,I,2)):S=S+V:S$=S$+CHR$(V):{store}"
+            ));
+            prog.line("NEXT I");
+        }
+        DataFormat::Decimal => {
+            prog.line(format!(
+                "FOR L=1 TO N:READ K:S=0:FOR I=1 TO K:READ V:S=S+V:S$=S$+CHR$(V):{store}"
+            ));
+            prog.line("NEXT I:READ C");
+        }
+    }
+\end{lstlisting}
+
+Le chargeur accumule les octets dans \code{S\$} \emph{indépendamment des
+lignes} : un enregistrement de 48~octets chevauche deux lignes
+hexadécimales de 32~octets, ce qui permet des lignes pleines tandis que la
+somme reste contrôlée ligne par ligne (figure~\ref{fig:basic-msx}). Le
+MSX-BASIC lit l'hexadécimal par \code{VAL("\&H"+…)}, et le décimal
+n'a besoin d'aucune conversion. Comme au CPC, les lignes du \code{RESTORE}
+et du contrôle (\code{IF S<>C THEN PRINT "Erreur dans la ligne DATA";<première
+DATA>+L*<pas>:END}) sont réservées vides puis remplies (\code{replacen})
+quand le numéro de la première ligne \code{DATA} est connu. Le dernier
+numéro doit rester $\leq 65\,529$, la limite que \code{numbering} impose
+au premier : au-delà, le programme est refusé (\enquote{\texttt{réduire
+-{}-opt pas ou -{}-opt ligne}}).
+
+\paragraph{Exemple.} Avec $c$ le côté affiché (doublé si agrandi), le
+sprite est placé en $x = (256 - c)/2$, $y = (192 - c)/2 - 1$
+(section~\ref{sec:basic-msx-y}) ; la boucle est engendrée à partir de ces
+gabarits du code (et non d'une sortie) :
+\code{FOR F=<premier> TO <dernier>:<affichage>:TIME=0}, une ligne
+\code{IF TIME<d THEN <cette ligne>}, puis \code{NEXT F:GOTO <début>} ;
+\code{<affichage>} vaut \code{PUT SPRITE 0,(x,y),<couleur>,F} en mode~1 et
+\code{COLOR SPRITE\$(0)=C\$(F):PUT SPRITE 0,(x,y),{},F} en mode~2. Le délai
+vaut $d = \max(1, \mathrm{round}(60 / \max(\mathit{fps}, 0{,}5)))$
+incréments de \code{TIME}. Les tests vérifient la position : 16×16 non
+agrandi, \code{PUT SPRITE 0,(120,87),8,F} en mode~1 et \code{COLOR
+SPRITE\$(0)=C\$(F):PUT SPRITE 0,(120,87),{},F} en mode~2.
+
+\begin{remarque}[Deux réserves sur l'exemple (lecture du code)]
+Le délai suppose 60~incréments de \code{TIME} par seconde ; si
+\code{TIME} avance au rythme des interruptions de trame, comme on l'admet
+généralement, une machine à 50~Hz jouera l'animation plus lentement
+(rapport 5/6) --- point non vérifié pour cette rédaction. En mode~2, l'écran du BASIC
+compte 212~lignes (origine des captures de la
+section~\ref{sec:basic-msx-verif}) alors que le centrage est calculé sur
+192 : le sprite est centré sur les 192~premières lignes. Ni la cadence ni
+ce centrage n'ont été mesurés : l'exemple a seulement été lancé (sprite
+affiché, \code{[msx-basic]}).
+\end{remarque}
+
+\begin{lstlisting}[language={},caption={Programme \code{msx-basic-sprites}
+  du projet de test MSX2 de \crate{sprite-verify} (deux sprites 16×16 en
+  sprites mode~2, trois frames, \code{exemple=non}) : sortie réelle du
+  28~novembre 2026, \fichier{target/verify/msx-basic/verif-msx2-msxec.bas},
+  lignes 10 à 190 du programme exporté, suivies des lignes de vérification
+  200 à 240.},label={lst:basic-msx-program}]
+10 ' verif-msx2 - MSX2 (famille D, sprites materiels MSX2 mode 2)
+20 ' Afficher : COLOR SPRITE$(plan)=C$(motif):PUT SPRITE plan,(x,y),,motif
+30 ' sprite 0 sprite1 : motifs 0 a 1
+40 ' sprite 1 b : motifs 2 a 2
+50 CLEAR 260:SCREEN 5,2:COLOR 15,0,0:CLS:DEFINT A-Z:DIM C$(2)
+60 COLOR=(1,0,0,0):COLOR=(2,1,6,1):COLOR=(3,3,7,3):COLOR=(4,1,1,7):COLOR=(5,2,3,7):COLOR=(6,5,1,1)
+70 COLOR=(7,2,6,7):COLOR=(8,7,1,1):COLOR=(9,7,3,3):COLOR=(10,6,6,1):COLOR=(11,6,6,4):COLOR=(12,1,4,1)
+80 COLOR=(13,7,2,0):COLOR=(14,1,7,6):COLOR=(15,7,7,7)
+90 RESTORE 140:READ N:P=0:S$=""
+100 FOR L=1 TO N:READ D$,C:S=0:FOR I=1 TO LEN(D$) STEP 2:V=VAL("&H"+MID$(D$,I,2)):S=S+V:S$=S$+CHR$(V):IF LEN(S$)=48 THEN SPRITE$(P)=LEFT$(S$,32):C$(P)=RIGHT$(S$,16):S$="":P=P+1
+110 NEXT I
+120 IF S<>C THEN PRINT "Erreur dans la ligne DATA";140+L*10:END
+130 NEXT L
+140 DATA 5
+150 DATA "77BBDDEE77BBDDEE77BBDDEE77BBDDEE77BBDDEE77BBDDEE77BBDDEE77BBDDEE",6120
+160 DATA "02030405060708090A0B0C0D0E02030473B3CDCE353BD5EE56B959E6679A9D6A",2491
+170 DATA "56B959E6679A9D6A77ABDCAC73B3CDCE02030405060708090A0B0C0D0E020304",2610
+180 DATA "BBDDEE77BBDDEE77BBDDEE77BBDDEE77BBDDEE77BBDDEE77BBDDEE77BBDDEE77",6120
+190 DATA "0F0E0D0C0B0A0F0E0D0C0B0A0F0E0D0C",204
+200 COLOR 15,4,4:CLS
+210 COLOR SPRITE$(0)=C$(0):PUT SPRITE 0,(40,29),,0
+220 COLOR SPRITE$(1)=C$(2):PUT SPRITE 1,(48,37),,2
+230 COLOR SPRITE$(2)=C$(1):PUT SPRITE 2,(180,119),,1
+240 GOTO 240
+\end{lstlisting}
+
+Ce programme, comme son équivalent MSX1, a été produit avant l'ajout, au
+commentaire de la ligne~20, de la mention \enquote{\texttt{(haut en
+y+1)}} que le code actuel écrit (\enquote{\texttt{, haut du sprite en
+y+1}} dans la parenthèse du mode~1) ; les autres lignes correspondent au
+code actuel. On y lit :
+\code{CLEAR 260} $= 20 \times 3 + 200$ et \code{DIM C\$(2)} pour trois
+frames ; les entrées 1 à~15 de la palette en $6 + 6 + 3$ instructions ;
+\code{DATA 5} car $3 \times 48 = 144 = 4 \times 32 + 16$~octets ; la
+ligne~150 porte le motif de la frame~0 ($8 \times (\hex{77} + \hex{BB} +
+\hex{DD} + \hex{EE}) = 6\,120$) ; la ligne~160 commence par ses 16~octets
+de couleur (\hex{02} à \hex{0E}, puis \hex{02 03 04}) et se poursuit par la
+première moitié du motif de la frame~1 ; la ligne~190 ne porte que les
+16~octets de couleur de la frame~2, de somme $2 \times (15 + 14 + 13 + 12
++ 11 + 10) + (15 + 14 + 13 + 12) = 204$. Le programme MSX1 du même jour
+(\fichier{verif-msx1-msxec.bas}) a la même structure, avec
+\code{SCREEN 2,2:COLOR 15,1,1:CLS:DEFINT A-Z} en ligne~50, ni
+\code{CLEAR} ni palette, \code{IF LEN(S\$)=32 THEN SPRITE\$(P)=S\$} au
+chargeur, \code{DATA 3} et trois lignes de 32~octets (la dernière,
+\code{"CC33…CC33",4080}, soit $16 \times 255$) ; ses lignes de vérification
+sont \code{PUT SPRITE 0,(40,29),8,0}, \code{PUT SPRITE 1,(48,37),3,2} et
+\code{PUT SPRITE 2,(180,119),8,1}.
+
+\paragraph{Manifeste.} La première ligne donne le nom du fichier, les
+machines et la syntaxe d'affichage du mode, la forme des \code{DATA} avec
+la longueur du texte dans les deux formes ; suivent une ligne par sprite
+(nom, motifs, couleur en mode~1), la ligne de la disquette, en mode~2 la
+palette (\enquote{\texttt{celle du premier sprite (COLOR=), partagée avec
+l'écran}}) et, avec l'exemple, son premier numéro de ligne.
+
+% ---------------------------------------------------------------------------
+\subsection{Coordonnée verticale : ligne du haut en \texorpdfstring{$y + 1$}{y + 1}}
+\label{sec:basic-msx-y}
+
+Les VDP du MSX affichent un sprite \textbf{une ligne sous} la coordonnée
+verticale de sa table d'attributs. Les cartouches d'exemple
+\code{msx1-rom} et \code{msx2-rom} en tiennent compte depuis le jalon~3 :
+elles écrivent $Y = \mathit{ligne} - 1$ (\code{y.wrapping\_sub(1)} dans
+\code{msx1\_example\_rom}, section~\ref{sec:asm-cartouches}), règle
+vérifiée alors avec 0~pixel différent dans msxec et openMSX
+(section~\ref{sec:verify-msx}). Pour le BASIC restait à savoir si
+\code{PUT SPRITE} compense ce décalage. La section \code{[msx-basic]} de
+\fichier{verification.md} répond : \code{PUT SPRITE} transmet $y$
+\textbf{tel quel} au VDP, la ligne du haut du sprite est donc $y + 1$, et
+$x$ est exact. Ce point a été établi par la cible \code{msx-basic} de
+\crate{sprite-verify} : son modèle place la première ligne de chaque plan
+en $y + 1$ et la comparaison donne 0~pixel différent dans les quatre cas
+(MSX1, MSX2, MSX2+, turbo~R ; section~\ref{sec:basic-msx-verif}). Les
+plans y sont posés en $y = 29$, 37 et~119 : ils occupent les lignes 30, 38
+et~120, celles de la scène de la cible \code{msx2-or}.
+
+Le code en tire trois conséquences : le commentaire de syntaxe du
+programme le rappelle (\enquote{\texttt{haut du sprite en y+1}},
+\enquote{\texttt{haut en y+1}}) ; l'exemple centre le sprite en
+$(192 - c)/2 - 1$ (commentaire du code : \enquote{le VDP affiche le sprite
+une ligne sous y : y - 1 pour centrer}) ; les tests figent la position
+\code{(120,87)} d'un sprite 16×16 ($87 = 176/2 - 1$). La règle ne change
+rien aux octets exportés : seule la coordonnée que l'utilisateur passe à
+\code{PUT SPRITE} est en jeu.
+
+% ---------------------------------------------------------------------------
+\subsection{Disquette 720~Ko (\code{native::msx\_dsk})}
+\label{sec:msx-dsk}
+
+msxec et openMSX démarrent le Disk BASIC sur une disquette ; le module
+écrit donc une image \code{.dsk} sans dépendance externe
+(figure~\ref{fig:msx-dsk}). ADR-050 retient une disquette avec
+\code{AUTOEXEC.BAS} \enquote{plutôt qu'un répertoire monté, pour que
+l'utilisateur reçoive un fichier unique utilisable dans tout émulateur}.
+Une image MSX est la suite \textbf{brute} des 1\,440~secteurs de
+512~octets (face~0 puis face~1 de chaque piste), sans en-tête de conteneur
+--- contrairement au format CPCEMU du CPC (section~\ref{sec:cpc-dsk}) ---
+au format MSX-DOS double face, 9~secteurs par piste, média \hex{\&F9}
+(\emph{MSX2 Technical Handbook}, chap.~3, tableau~3.1~\cite{msx2-th-dos} :
+2~secteurs par grappe, FAT de 3~secteurs, 2~FAT, 112~entrées) :
+
+\begin{itemize}
+  \item \textbf{secteur~0} : octets \hex{\&EB \&FE \&90}, nom OEM
+    \code{"SPRITES "}, BPB aux positions de la figure~3.10 du
+    Handbook, puis \code{RET} (\hex{\&C9}) en \hex{\&1E} ;
+  \item \textbf{secteurs 1--3 et 4--6} : deux copies identiques de la FAT,
+    12~bits par entrée, entrées~0 et~1 à \hex{FF9} et \hex{FFF}
+    (\hex{F9 FF FF} en tête) ;
+  \item \textbf{secteurs 7--13} : répertoire racine de 112~entrées de
+    32~octets ;
+  \item \textbf{secteurs 14 et suivants} : données, grappes de 2~secteurs
+    (1~Kio) numérotées à partir de~2 ; la grappe~$g$ commence à l'octet
+    $14 \times 512 + (g - 2) \times 1\,024$ ; 713~grappes (2 à 714).
+\end{itemize}
+
+\paragraph{Démarrage.} D'après la procédure d'amorçage du Handbook
+(chap.~3, étapes 4 à~9), la ROM du disque copie le secteur~0 en
+\hex{\&C000}--\hex{\&C0FF} et, si son premier octet vaut \hex{\&EB} ou
+\hex{\&E9}, appelle \hex{\&C01E} avec la retenue à~0, puis, l'environnement
+MSX-DOS préparé, de nouveau avec la retenue à~1 avant de charger
+\fichier{MSXDOS.SYS}. Le \code{RET} en \hex{\&1E} rend la main dans les deux
+cas ; \fichier{MSXDOS.SYS} étant absent, le Disk BASIC démarre et exécute
+\code{AUTOEXEC.BAS} s'il existe. Les octets \hex{\&FE \&90} ne sont pas
+exécutés (la ROM n'appelle que \hex{\&C01E}). Les fichiers BASIC sont écrits
+en ASCII (\code{basic\_ascii} : lignes CR LF, \hex{\&1A} final), forme que
+\code{RUN"NOM.BAS"} charge ; l'exporteur place \code{AUTOEXEC.BAS}
+(\code{10 RUN"SPRITES.BAS"}) puis \code{SPRITES.BAS}.
+
+\begin{lstlisting}[language=Rust,caption={Écriture d'une entrée de FAT12
+  (\fichier{native/msx\_dsk.rs}, copie exacte).},label={lst:msx-fat-set}]
+/// Écrit l'entrée `n` (12 bits) de la FAT.
+fn fat_set(fat: &mut [u8], n: usize, v: u16) {
+    let o = n * 3 / 2;
+    if n.is_multiple_of(2) {
+        fat[o] = v as u8;
+        fat[o + 1] = (fat[o + 1] & 0xF0) | ((v >> 8) as u8 & 0x0F);
+    } else {
+        fat[o] = (fat[o] & 0x0F) | ((v as u8 & 0x0F) << 4);
+        fat[o + 1] = (v >> 4) as u8;
+    }
+}
+\end{lstlisting}
+
+\code{build(files)} place les fichiers dans l'ordre de la liste : entrée de
+répertoire $i$ (nom et extension complétés d'espaces, attribut \hex{\&20}
+archive, ni date ni heure, première grappe, taille sur 32~bits), grappes
+consécutives chaînées dans la FAT (la dernière à \hex{FFF}) ; un fichier
+vide a la grappe~0 et aucune grappe. Sont refusés un nom hors du format~8.3
+en majuscules (lettres, chiffres, \code{\_} et \code{-}), un nom en double,
+plus de 112~fichiers et un contenu qui dépasserait les 713~grappes.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Octets de l'image du test \code{image\_layout\_and\_read\_back}
+    (\code{AUTOEXEC.BAS} de 22~octets, puis \code{SPRITES.BAS} de
+    3\,000~octets). Colonne \enquote{source} : T = comparé par le test ; C =
+    déduit exactement du code de \code{build} (constantes et affectations),
+    sans comparaison dans le test ; M = calculé à la main par la règle de
+    \code{fat\_set}, la chaîne étant vérifiée par le test au moyen de sa
+    relecture.}
+  \label{tab:vec-msx-dsk}
+  \begin{tabularx}{\linewidth}{@{}lp{4.1cm}Xc@{}}
+    \toprule
+    Position & Octets & Signification & Source \\
+    \midrule
+    \hex{0x00}--\hex{0x02} & \hex{EB FE 90} & premier octet accepté par la ROM du disque (\hex{\&EB}) & T \\
+    \hex{0x03}--\hex{0x0A} & \code{"SPRITES "} & nom OEM & C \\
+    \hex{0x0B}--\hex{0x0C} & \hex{00 02} & 512~octets par secteur & C \\
+    \hex{0x0D} & \hex{02} & secteurs par grappe & C \\
+    \hex{0x0E}--\hex{0x0F} & \hex{01 00} & secteur réservé (amorçage) & C \\
+    \hex{0x10} & \hex{02} & nombre de FAT & C \\
+    \hex{0x11}--\hex{0x12} & \hex{70 00} & 112~entrées de répertoire & C \\
+    \hex{0x13}--\hex{0x14} & \hex{A0 05} & 1\,440~secteurs & C \\
+    \hex{0x15} & \hex{F9} & descripteur de média & T \\
+    \hex{0x16}--\hex{0x17} & \hex{03 00} & secteurs par FAT & C \\
+    \hex{0x18}--\hex{0x19} & \hex{09 00} & secteurs par piste & C \\
+    \hex{0x1A}--\hex{0x1B} & \hex{02 00} & faces & C \\
+    \hex{0x1E} & \hex{C9} & \code{RET} : Disk BASIC & T \\
+    \hex{0x200}--\hex{0x202} & \hex{F9 FF FF} & entrées 0 et~1 de la FAT & T \\
+    \hex{0x203}--\hex{0x208} & \hex{FF 4F 00 05 F0 FF} & entrées 2 à~5 : \hex{FFF} ; $3 \to 4 \to 5$, \hex{FFF} & M \\
+    \hex{0x200}--\hex{0x7FF} & = \hex{0x800}--\hex{0xDFF} & les deux FAT sont identiques & T \\
+    \hex{0xE00}--\hex{0xE0A} & \code{"AUTOEXECBAS"} & nom de l'entrée~0 & C \\
+    \hex{0xE0B} & \hex{20} & attribut archive & C \\
+    \hex{0xE1A}--\hex{0xE1F} & \hex{02 00 16 00 00 00} & grappe~2 ; 22~octets & C \\
+    \hex{0xE20}--\hex{0xE2A} & \code{"SPRITES BAS"} & nom de l'entrée~1 & C \\
+    \hex{0xE3A}--\hex{0xE3F} & \hex{03 00 B8 0B 00 00} & grappe~3 ; 3\,000~octets & C \\
+    \hex{0x1C00}--\hex{0x1C15} & \code{10 RUN"SPRITES.BAS"} CR LF \hex{1A} & contenu d'\code{AUTOEXEC.BAS} (relu par le test) & T \\
+    \bottomrule
+  \end{tabularx}
+
+  \smallskip
+  {\footnotesize Le test compare aussi la taille de l'image (737\,280~octets),
+    relit \code{SPRITES.BAS} octet pour octet par un lecteur indépendant
+    écrit dans le test (répertoire, puis chaîne de la FAT) et vérifie le
+    refus d'un nom trop long en minuscules. Les noms aux positions
+    \hex{0xE00} et \hex{0xE20} sont en outre comparés par le test
+    \code{msx\_basic\_sprites\_export} sur une disquette réellement
+    exportée.}
+\end{table}
+
+L'image réelle \fichier{target/verify/msx-basic/verif-msx2-msxec.dsk} du
+28~novembre 2026, relue avec \code{xxd}, présente le même secteur
+d'amorçage (\hex{EB FE 90 53 50 52 49 54 45 53 20 00 02 02 01 00 02 70 00
+A0 05 F9 03 00 09 00 02 00 00 00 C9}), une FAT \hex{F9 FF FF FF 4F 00 FF
+0F} (programme de 1\,418~octets : grappes $3 \to 4$) répétée en
+\hex{0x800}, et les entrées \code{AUTOEXECBAS} (grappe~2, 22~octets) et
+\code{SPRITES BAS} (grappe~3, \hex{8A 05} = 1\,418~octets, soit les
+1\,393~caractères du listing~\ref{lst:basic-msx-program}, un CR de plus
+par ligne pour ses 24~lignes et le \hex{\&1A}). Les octets 510--511 valent
+0 : l'image n'a pas de signature \hex{55 AA}, que la procédure d'amorçage
+du Handbook n'exige pas.
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/fig-msx-dsk.tex}}
+  \caption[Disquette MSX 720~Ko (FAT12)]{Image \code{.dsk} écrite par
+    \code{msx\_dsk::build} : secteurs de l'image (en haut, décalages en
+    hexadécimal), octets du secteur d'amorçage, FAT12 des fichiers du test
+    \code{image\_layout\_and\_read\_back}, entrée de répertoire de
+    32~octets (en bas).}
+  \label{fig:msx-dsk}
+\end{figure}
+
+% ---------------------------------------------------------------------------
+\subsection{Vérification du MSX dans msxec et openMSX}
+\label{sec:basic-msx-verif}
+
+Le module \fichier{crates/sprite-verify/src/msx\_basic.rs} fournit la cible
+\code{msx-basic} (fonction \code{run}, fonction privée \code{run\_case}).
+Elle exécute le programme \emph{tel que l'utilisateur le reçoit}, depuis une
+disquette, dans quatre cas (tableau~\ref{tab:msx-basic-cases}) :
+
+\begin{enumerate}
+  \item projet de test des cibles de sprites : \code{msx::test\_project}
+    (MSX1, deux sprites 16×16 de couleurs propres différentes) ou
+    \code{msx::msx2::test\_project\_for(machine)} (une couleur par ligne,
+    palette personnalisée) ; la fonction privée \code{add\_second\_frame}
+    ajoute au sprite~0 une frame~1 : copie de la frame~0 dont les points
+    tels que $(x + y) \bmod 5 = 0$ deviennent transparents et dont
+    l'antidiagonale $x = 15 - y$ prend l'index~1 (MSX1) ou~9 (mode~2) ;
+  \item export par \code{run\_export\_with} avec \code{exemple=non} ; le
+    dernier numéro de ligne est relu sur le texte ;
+  \item lignes ajoutées de 10 en~10 : \code{COLOR 15,4,4:CLS} (fond
+    d'index~4), puis trois plans de \code{PLACED} --- plan~0 : sprite~0,
+    frame~0 en (40, 29) ; plan~1 : sprite~1, qui chevauche le plan~0, en
+    (48, 37) ; plan~2 : frame~1 du sprite~0 en (180, 119) --- par
+    \code{PUT SPRITE p,(x,y),c,motif} (MSX1, $c$ = couleur du sprite) ou
+    \code{COLOR SPRITE\$(p)=C\$(motif):PUT SPRITE p,(x,y),{},motif} (mode~2),
+    le motif étant le rang de la frame dans l'export (0 et 1 pour le
+    sprite~0, 2 pour le sprite~1) ; enfin une boucle d'attente ;
+  \item programme écrit dans \fichier{target/verify/msx-basic/verif-<cas>.bas}
+    et placé sur une disquette (\code{msx\_dsk::build} :
+    \code{AUTOEXEC.BAS} avec \code{10 RUN"SPRITES.BAS"}, puis
+    \code{SPRITES.BAS} par \code{basic\_ascii}) ;
+  \item modèle de l'écran, sans l'émulateur : 256×192 index à~4, puis les
+    plans du dernier au premier (le plan~0 est devant) ; chaque frame est
+    décodée depuis les octets de l'export (\code{msx1::decode\_pattern} de
+    \code{encode\_pattern} et la couleur du sprite ; en mode~2,
+    \code{msx2::decode} du motif et des couleurs) ; un point d'index non nul
+    est posé en $(x + i \bmod 16,\ y + 1 + \lfloor i / 16 \rfloor)$, soit
+    la \textbf{ligne du haut en $y + 1$} (section~\ref{sec:basic-msx-y}) ;
+  \item exécution et capture (tableau~\ref{tab:msx-basic-cases}) ;
+  \item comparaison des 256×192 points : pixel échantillonné en
+    $\mathit{origine} + (s x + s/2,\ s y + s/2)$, $s$ étant l'échelle,
+    classé vers la plus proche des couleurs \emph{présentes dans le modèle}
+    (palette du TMS9918, \code{profiles::msx1::PALETTE}, ou codes 3-3-3
+    de la palette du premier sprite par
+    \code{PhysicalPalette::Rgb}), puis comparé à la couleur attendue.
+\end{enumerate}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Cas de la cible \code{msx-basic} (\fichier{msx\_basic.rs},
+    fonctions \code{run} et \code{shoot}) et résultat consigné le
+    28~novembre 2026 (\fichier{target/verify/msx-basic/rapport.txt}).}
+  \label{tab:msx-basic-cases}
+  \begin{tabularx}{\linewidth}{@{}p{2.75cm}p{1.9cm}Xp{2.1cm}c@{}}
+    \toprule
+    Machine (mode) & Émulateur & Lancement et capture & Écran (origine, échelle) & Écart \\
+    \midrule
+    \code{msx1} (\code{hw-sprite}) & msxec \code{-m0} & \code{msxec -m0 -O -S -+ <dsk>} depuis le répertoire de msxec ; fenêtre X11 après 14~s ; ROM MSX BASIC de 1983 et Disk BASIC~1.0 & 192~lignes : (64, 48), ×2 & 0 \\
+    \code{msx2} (\code{hw-sprite-m2}) & msxec \code{-m1} & idem, MSX2 (1985) & 212~lignes : (64, 28), ×2 & 0 \\
+    \code{msx2plus} (\code{hw-sprite-m2}) & msxec \code{-m2} & idem, MSX2+ (1988) & (64, 28), ×2 & 0 \\
+    \code{msx-turbo-r} (\code{hw-sprite-m2}) & openMSX 19.1 & \code{msxemu::openmsx\_raw\_disk} : \code{-machine Panasonic\_FS-A1GT -diska <dsk>}, ROM système de l'utilisateur (\code{msx2plus::turbo\_r\_machine}) ; \code{screenshot -raw} après 25~s (320×240) & (32, 14), ×1 & 0 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+msxec est cherché par \code{cpc::find\_cpcec("msxec")} (variable
+\code{MSXEC}, puis \code{PATH}, puis
+\fichier{\textasciitilde/Logiciels/cpcec/msxec}) et lancé depuis son
+répertoire, où se trouvent les ROM \fichier{msx.rom}, \fichier{msx2.rom},
+\fichier{msx2p.rom} et \fichier{msxdisk.rom}
+(section~\ref{sec:outils-externes}). Pour openMSX, \code{openmsx\_raw\_disk}
+(\fichier{msxemu.rs}, nouvelle) est \code{openmsx\_raw\_with} avec
+\code{-diska} au lieu de \code{-cart} : la fonction privée
+\code{openmsx\_capture} reçoit désormais le support sous la forme d'un
+couple (option, chemin). Le relevé du processeur écrit par le script Tcl
+(\fichier{info-turbor-openmsx.txt}) indique \code{cpu z80} au moment de la
+capture. Le verdict exige 0~écart dans chaque cas ; une erreur d'un cas est
+rapportée comme \enquote{\texttt{<machine> : erreur : …}} et n'empêche pas
+les suivants.
+
+Résultat consigné le 28~novembre 2026 dans \fichier{verification.md}
+(msxec 20241224 et openMSX 19.1) : \textbf{0~pixel différent} dans les
+quatre cas, avec 3~couleurs à l'écran en MSX1 et 14 en mode~2 --- ce qui
+vérifie la disquette et son démarrage automatique, le chargeur et ses
+sommes, les numéros de motifs consécutifs, \code{SPRITE\$} et
+\code{COLOR SPRITE\$} sur des enregistrements qui chevauchent deux lignes
+\code{DATA}, la palette écrite par \code{COLOR=}, la priorité des plans
+et la règle $y + 1$. Les programmes d'exemple MSX1 et MSX2 ont aussi été
+lancés (sprite centré, \code{[msx-basic]}) ; la cible ne les exécute pas.
+Le modèle classe chaque pixel parmi les seules couleurs attendues : une
+couleur étrangère est signalée si elle est plus proche d'une autre couleur
+attendue que de la bonne, pas autrement. La comparaison porte sur les
+192~premières lignes, y compris en mode~2.
+
+% ---------------------------------------------------------------------------
+\subsection{Tests de la tranche MSX}
+\label{sec:basic-msx-tests}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Tests ajoutés avec l'export BASIC du MSX (quatre attributs
+    \code{\#[test]} de \crate{sprite-formats}).}
+  \label{tab:basic-msx-tests}
+  \begin{tabularx}{\linewidth}{@{}p{5.2cm}X@{}}
+    \toprule
+    Test (fichier) & Vérifie \\
+    \midrule
+    \code{basic::msx::tests::mode1\_program} (\fichier{basic/msx.rs}) & deux sprites 16×16 (deux frames, puis une), mode~1, \code{SCREEN 2}, exemple à 10~images/s : premiers motifs 0 et~2, \code{DATA} hexadécimales plus courtes que l'autre forme, \code{SCREEN 2,2:COLOR 15,1,1}, \code{THEN SPRITE\$(P)=S\$}, \code{PUT SPRITE 0,(120,87),8,F}, commentaire \code{' sprite 1 b : motifs 2 a 2, couleur 3}, \code{DATA 3}, ligne \code{DATA "FF…FF",8160} (32 octets \hex{FF}), message d'erreur du chargeur \\
+    \code{basic::msx::tests::mode2\_program\_and\_errors} (\fichier{basic/msx.rs}) & mêmes sprites en mode~2, \code{SCREEN 5} : \code{SCREEN 5,2}, \code{DIM C\$(2)}, \code{COLOR=(1,1,0,6)}, \code{C\$(P)=RIGHT\$(S\$,16)}, \code{COLOR SPRITE\$(0)=C\$(F):PUT SPRITE 0,(120,87),{},F}, motif de la frame~0 en tête des \code{DATA} ; refus de \code{SCREEN 2} en mode~2, d'un côté de 12 et de 65~frames 16×16 \\
+    \code{native::msx\_dsk::tests::image\_layout\_and\_read\_back} (\fichier{native/msx\_dsk.rs}) & positions T du tableau~\ref{tab:vec-msx-dsk}, taille de 737\,280~octets, FAT recopiée, relecture des deux fichiers par un lecteur indépendant, refus d'un nom invalide \\
+    \code{export::tests::msx\_basic\_sprites\_export} (\fichier{export.rs}) & MSX1 : \code{SPRITE\$(P)=S\$}, \code{PUT SPRITE 0,(}, disquette de 737\,280~octets avec \code{AUTOEXECBAS} et \code{SPRITES BAS} aux entrées 0 et~1 ; options \code{screen=1}, \code{agrandi=oui}, \code{ligne=1000}, \code{pas=5}, \code{exemple=non}, \code{data=decimal} (programme commençant par \code{1000 }, \code{SCREEN 1,}, ni exemple ni \code{DATA "}) ; refus de \code{screen=5}, d'une option inconnue, de \code{frames=4-5} et de \code{agrandi=peut-etre} ; MSX2 : \code{SCREEN 5,}, \code{COLOR=(1,}, \code{COLOR SPRITE\$(0)=C\$(F)}, refus de \code{screen=2} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+S'y ajoute la couverture générique :
+\code{every\_editable\_mode\_has\_png\_and\_a\_native\_exporter} exécute
+deux fois \code{msx-basic-sprites} sur le projet de test de chacun des
+modes acceptés (\code{msx1/hw-sprite} et \code{hw-sprite-m2} du MSX2, du
+MSX2+ et du turbo~R) et exige un manifeste et des fichiers identiques
+(déterminisme). La cible \code{msx-basic} de \crate{sprite-verify} n'a pas
+de test unitaire ; elle demande msxec et ses ROM, openMSX et les ROM
+système d'un turbo~R, Xephyr, \code{xwininfo} et \code{import}, mais ni
+sjasmplus ni assembleur. Ces tests ont été exécutés le 28~novembre 2026
+(\code{cargo test -{}-workspace} : 341~tests, 0~échec), ainsi que la cible
+(0~pixel différent dans les quatre cas).
+
+% ---------------------------------------------------------------------------
+\subsection{Réutiliser la tranche MSX}
+\label{sec:basic-msx-reuse}
+
+\begin{itemize}
+  \item \textbf{Famille~D ailleurs} (TI-99/4A \code{CALL SPRITE}, C64 par
+    \code{POKE} des registres du VIC-II\dots) : partir de
+    \code{basic::msx} --- octets des encodeurs natifs déjà vérifiés, une
+    frame par enregistrement, numéros consécutifs annoncés en commentaire et
+    dans le manifeste, chargeur qui range un enregistrement dès qu'il est
+    complet, quel que soit le découpage en lignes --- et vérifier dans le
+    manuel de la machine, puis en émulateur, ce que l'instruction fait de
+    chaque coordonnée (ici, $y$ transmis tel quel, d'où la ligne du haut en
+    $y + 1$) ;
+  \item \textbf{forme des \code{DATA}} : comparer la longueur du texte
+    quand l'interpréteur conserve les \code{DATA} en ASCII (MSX), la taille
+    tokenisée sinon (Spectrum, section~\ref{sec:basic-zx-program}) ;
+  \item \textbf{chaînes du BASIC} : quand des données restent en chaînes
+    (\code{C\$}), dimensionner la zone des chaînes (\code{CLEAR}) en
+    fonction du nombre de frames ;
+  \item \textbf{disquette FAT12} : \code{native::msx\_dsk::build} écrit
+    toute disquette 720~Ko au format MSX-DOS/MS-DOS avec des fichiers à la
+    racine ; un autre usage MSX (programme BASIC de la future famille~A,
+    binaire \code{BLOAD}) peut le reprendre tel quel. Il ne crée pas de
+    sous-répertoire : la disquette \code{AUTO} de l'Atari ST garde donc son
+    propre constructeur, \code{atari::floppy\_image}, interne à
+    \crate{sprite-verify} (même FAT12 720~Ko, mais secteur d'amorçage
+    \hex{EB 34}, dossier \code{AUTO} et pas de \code{RET} en \hex{\&1E}) ;
+    une mise en commun demanderait d'ajouter les sous-répertoires et le
+    choix du secteur d'amorçage à \code{msx\_dsk} ;
+  \item \textbf{openMSX sur disquette} : \code{msxemu::openmsx\_raw\_disk}
+    sert à toute cible MSX qui démarre sur une disquette (\code{.dsk} ou
+    répertoire), sur C-BIOS comme sur une machine à ROM système ;
+  \item \textbf{exports de code} : un nouvel exporteur BASIC doit
+    déclarer \code{is\_basic\_program()} (étape~6 de la
+    section~\ref{sec:ajout-basic}) ; le test
+    \code{base\_exporter\_skips\_basic\_programs} le vérifie pour tous les
+    modes (encadré de la section~\ref{sec:basic-msx-archi}) ;
+  \item \textbf{plusieurs machines pour un exporteur} : un seul exporteur
+    couvre le MSX1 et la famille MSX2 par \code{supports} ; si un émulateur
+    ne permettait pas de vérifier l'une d'elles, son statut serait à
+    distinguer par \code{status\_for} (section~\ref{sec:api-status}).
+\end{itemize}
+
 % ---------------------------------------------------------------------------
 \subsection{Suite}
 \label{sec:basic-next}
@@ -1566,9 +2351,15 @@ Pour la famille~C sur d'autres machines, ugBASIC \cite{ugbasic}
 (compilateur BASIC multi-cibles) a été cloné avec ses sous-modules dans
 \fichier{\textasciitilde/Logiciels/ugbasic} et construit pour la cible
 \code{cpc} (\code{ugbc.cpc} et la chaîne z88dk) ; un exemple compilé tourne
-dans cpcec, mais aucun exporteur ugBASIC n'existe encore. Les machines
+dans cpcec, mais aucun exporteur ugBASIC n'existe encore. Sur le MSX, la
+famille~A pour les modes bitmap et SCREEN~10 à~12 est la prochaine
+étape prévue par la proposition (§§~3 et~4 : \code{DEFUSR=\&H…},
+\code{A=USR(0)}, paramètres par \code{POKE}) ; la routine déjà vérifiée
+des modes bitmap est celle de \code{msx2-bitmap-asm}
+(section~\ref{sec:asm-msx2-sw}), et la disquette pourra être écrite par
+\code{native::msx\_dsk}. Les machines
 suivantes de la première tranche (proposition, §~4), la sauvegarde du fond
 et les autres limites sont recensées section~\ref{sec:limitations} et dans
 la feuille de route (section~\ref{sec:roadmap}) ; la procédure d'ajout d'un
-exporteur BASIC est section~\ref{sec:ajout-basic}, complétée par la
-section~\ref{sec:basic-zx-reuse}.
+exporteur BASIC est section~\ref{sec:ajout-basic}, complétée par les
+sections~\ref{sec:basic-zx-reuse} et~\ref{sec:basic-msx-reuse}.

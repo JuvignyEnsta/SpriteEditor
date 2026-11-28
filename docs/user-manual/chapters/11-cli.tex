@@ -216,6 +216,7 @@ msx1-patterns  TMS9918 (MSX1, TI-99/4A) : motifs de sprites (table des générat
 msx1-rom       MSX1 : cartouche d'exemple (.rom, sjasmplus) affichant les sprites validé par émulateur
 msx2-sprites   MSX2 : sprites mode 2 (motifs, couleurs par ligne, palette V9938) validé par émulateur
 msx2-rom       MSX2 : cartouche d'exemple (.rom, sjasmplus) affichant les sprites en mode 2 validé par émulateur
+msx-basic-sprites MSX : programme MSX-BASIC à sprites matériels (SPRITE$, PUT SPRITE) validé par émulateur
 msx2-bitmap    MSX2 : sprite logiciel masqué en mode bitmap (SCREEN 5 à 8) et palette validé par émulateur
 msx2-bitmap-asm MSX2 : routine Z80 d'affichage masqué en mode bitmap (sjasmplus) + cartouche d'exemple validé par émulateur
 ep-linear      Enterprise : sprite logiciel masqué en modes PIXEL, LPIXEL et ATTRIBUTE (Nick), palette de LPT validé par émulateur
@@ -283,7 +284,9 @@ Les deux exporteurs de programmes BASIC du CPC, \id{cpc-basic} et
 cette liste : ils ne sont proposés que pour l'Amstrad CPC (\id{cpc},
 modes 0, 1 et~2), pas encore pour le CPC Plus. Ceux du Spectrum,
 \id{zx-basic} et \id{zx-boriel}, ne sont proposés que pour les projets
-\id{zx-spectrum}.
+\id{zx-spectrum}, et celui du MSX, \id{msx-basic-sprites}, que pour les
+sprites matériels du MSX (\id{msx1/hw-sprite}, et \id{hw-sprite-m2} du
+MSX2, du MSX2+ et du turbo~R ; section~\ref{sec:basic-msx}).
 
 \paragraph{Options des exporteurs.} Certains exporteurs acceptent des
 options, données à \lstinline{sprite-cli export} par
@@ -291,8 +294,11 @@ options, données à \lstinline{sprite-cli export} par
 \lstinline{sprite-cli exporters --options} les affiche sous chaque
 exporteur, avec leur description et leur valeur par défaut ; dans cette
 version, seuls les exporteurs de programmes BASIC en ont : \id{cpc-basic},
-\id{cpc-basic-ext}, \id{zx-basic} et \id{zx-boriel}
-(section~\ref{sec:basic-zx-options} pour ces deux derniers). Sortie réelle
+\id{cpc-basic-ext}, \id{zx-basic}, \id{zx-boriel}
+(section~\ref{sec:basic-zx-options} pour ces deux derniers) et
+\id{msx-basic-sprites} (\id{screen}, \id{agrandi}, \id{ligne}, \id{pas},
+\id{exemple}, \id{data}, \id{frames} ;
+section~\ref{sec:basic-msx-options}). Sortie réelle
 pour la balle de la section~\ref{sec:basic-cpc-pas}, importée en mode~1
 du CPC :
 \begin{lstlisting}

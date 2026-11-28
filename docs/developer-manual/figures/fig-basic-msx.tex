@@ -1,0 +1,68 @@
+% Export BASIC du MSX (famille D) : chaîne d'export et parcours d'un
+% enregistrement de frame. Sources : crates/sprite-formats/src/export.rs
+% (MsxBasicSprites), basic/msx.rs (program, text), native/msx_dsk.rs
+% (build, basic_ascii), native/msx1.rs et msx2.rs (encode_pattern,
+% encode_colors). Lignes DATA : programme réel de la cible msx-basic
+% (target/verify/msx-basic/verif-msx2-msxec.bas, 28 novembre 2026),
+% 3 frames 16×16 en sprites mode 2, enregistrements de 48 octets.
+\begin{tikzpicture}[
+    step/.style={draw, rounded corners=2pt, fill=classhead, align=center,
+      font=\scriptsize, text width=#1, minimum height=1.1cm},
+    step/.default=2.9cm,
+    outf/.style={draw, rounded corners=2pt, fill=traithead, align=center,
+      font=\scriptsize, text width=4.0cm, minimum height=0.5cm},
+    arr/.style={-{Stealth[length=4pt]}, thick},
+    rec/.style={draw, font=\tiny, align=center, minimum height=0.55cm,
+      inner sep=1pt, anchor=north west},
+    lab/.style={font=\tiny\ttfamily, anchor=east, inner sep=2pt},
+    vram/.style={draw, rounded corners=2pt, fill=enumhead, align=center,
+      font=\scriptsize, text width=#1, minimum height=0.9cm},
+    vram/.default=3.6cm,
+    brace/.style={decorate, decoration={brace, amplitude=4pt}, thick}]
+
+  % ---------------------------------------------------------------- chaîne
+  \node[step=2.6cm] (p0) at (1.3,3.6) {projet conforme\\\texttt{run\_export\_with}\\(options vérifiées)};
+  \node[step=3.6cm] (p1) at (5.1,3.6) {\texttt{MsxBasicSprites::export}\\même taille pour tous ;\\\texttt{msx1::encode\_pattern} ou\\\texttt{msx2::encode\_pattern} + \texttt{\_colors}};
+  \node[step=3.4cm] (p2) at (9.0,3.6) {\texttt{basic::msx::program}\\enregistrements ; \texttt{text}\\en hex. et en déc.\\$\to$ le plus court (ASCII)};
+  \node[outf] (o1) at (14.0,4.35) {\texttt{<base>.bas} (texte, \texttt{\textbackslash n})};
+  \node[outf] (o2) at (14.0,3.6) {\texttt{msx\_dsk::build} $\to$ \texttt{<base>.dsk}};
+  \node[outf] (o3) at (14.0,2.85) {manifeste (motifs, palette)};
+  \draw[arr] (p0) -- (p1);
+  \draw[arr] (p1) -- (p2);
+  \draw[arr] (p2.east) -- (o1.west);
+  \draw[arr] (p2.east) -- (o2.west);
+  \draw[arr] (p2.east) -- (o3.west);
+  \node[font=\tiny, align=left, anchor=north west, text width=4.0cm] at (12.0,2.45)
+    {\texttt{.dsk} : \texttt{AUTOEXEC.BAS} (\texttt{10 RUN"SPRITES.BAS"}) et \texttt{SPRITES.BAS} (\texttt{basic\_ascii} : CR LF, \texttt{\&1A})};
+
+  % ------------------------------------------- enregistrements et DATA
+  \node[font=\footnotesize\bfseries, anchor=south west] at (0,0.85)
+    {Octets à charger : un enregistrement par frame, motifs consécutifs (sprites mode 2, 16×16 : $32 + 16 = 48$~octets)};
+  \foreach \x/\w/\t/\f in {
+      0/3.2/{frame 0 (motif 0)\\motif, 32~o}/classhead,
+      3.2/1.6/{couleurs\\16~o}/enumhead,
+      4.8/3.2/{frame 1 (motif 1)\\motif, 32~o}/classhead,
+      8.0/1.6/{couleurs\\16~o}/enumhead,
+      9.6/3.2/{frame 2 (motif 2)\\motif, 32~o}/classhead,
+      12.8/1.6/{couleurs\\16~o}/enumhead} {
+    \node[rec, minimum width=\w cm, fill=\f] at (\x,0.8) {\t};
+  }
+  \node[font=\tiny, anchor=west] at (14.5,0.52) {144~o};
+  \foreach \x/\n in {0/150, 3.2/160, 6.4/170, 9.6/180, 12.8/190} {
+    \pgfmathsetmacro{\w}{(\x < 12) ? 3.2 : 1.6}
+    \node[rec, minimum width=\w cm, fill=white, font=\tiny\ttfamily] (d\n) at (\x,0.05) {DATA ligne \n};
+  }
+  \node[lab] at (0,0.52) {octets};
+  \node[lab] at (0,-0.22) {.bas};
+  \node[font=\tiny, anchor=north west, align=left, text width=14.4cm] at (0,-0.6)
+    {Une ligne \texttt{DATA} hexadécimale porte 32~octets (16 en décimal) et sa somme, contrôlée ligne par ligne ; le chargeur ajoute les octets à \texttt{S\$} sans tenir compte des lignes et, dès que \texttt{LEN(S\$)} atteint 48, range \texttt{LEFT\$(S\$,32)} dans \texttt{SPRITE\$(P)} et \texttt{RIGHT\$(S\$,16)} dans \texttt{C\$(P)}, puis \texttt{P=P+1} (MSX1 : 32~octets, \texttt{SPRITE\$(P)=S\$}). Ici \texttt{DATA 5} : $144 = 4 \times 32 + 16$.};
+
+  % ------------------------------------------------------------ affichage
+  \node[vram=3.7cm] (gen) at (2.0,-2.4) {table des générateurs\\(\texttt{SPRITE\$(motif)})};
+  \node[step=3.4cm, fill=white] (cs) at (6.2,-2.4) {\texttt{C\$(motif)} : chaîne\\BASIC (mode~2)};
+  \node[vram=3.9cm] (col) at (10.4,-2.4) {couleurs du \emph{plan}\\(\texttt{COLOR SPRITE\$(plan)=C\$(m)})};
+  \node[vram=3.0cm] (sat) at (14.4,-2.4) {attributs du plan\\(\texttt{PUT SPRITE})};
+  \draw[arr] (cs) -- (col);
+  \node[font=\tiny, align=left, anchor=north west, text width=16.2cm] at (0,-3.05)
+    {Animer = changer le motif du plan (et, en mode~2, ses couleurs) : \texttt{COLOR SPRITE\$(0)=C\$(F):PUT SPRITE 0,(x,y),{},F}. \texttt{PUT SPRITE} transmet $y$ tel quel au VDP, qui affiche la première ligne du sprite en $y + 1$ ; l'exemple centre donc le sprite en $((256 - c)/2,\ (192 - c)/2 - 1)$, $c$ étant le côté affiché.};
+\end{tikzpicture}

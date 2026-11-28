@@ -6,13 +6,15 @@ un assembleur et un programme écrit en langage machine. Beaucoup de
 programmes de l'époque étaient pourtant écrits en BASIC, et les magazines
 publiaient des listings à recopier. Les exports \textbf{BASIC} produisent
 un programme complet, en texte lisible, qui met les sprites en mémoire et
-offre au BASIC de la machine un moyen simple de les afficher : on peut le
+offre au BASIC de la machine un moyen simple de les afficher (ou, quand ce
+BASIC sait déjà afficher des sprites matériels, comme celui du MSX,
+emploie ses propres instructions) : on peut le
 charger tel quel dans un émulateur ou sur la machine, le recopier au
 clavier, ou y ajouter son propre programme.
 
 \begin{verif}[État au 28 novembre 2026]
-Deux machines sont traitées pour l'instant, chacune avec deux
-exporteurs \textbf{validés par émulateur}
+Trois machines sont traitées pour l'instant, avec cinq exporteurs
+\textbf{validés par émulateur}
 (section~\ref{sec:basic-verif}) :
 \begin{itemize}
   \item l'\textbf{Amstrad CPC} (464, 664 et 6128, modes 0, 1 et~2) :
@@ -21,10 +23,15 @@ exporteurs \textbf{validés par émulateur}
   \item le \textbf{ZX Spectrum} (48K, et 128K en mode~48) :
     \id{zx-basic} pour le Sinclair BASIC de la machine et
     \id{zx-boriel} pour le compilateur Boriel ZX Basic (ZXSEC,
-    section~\ref{sec:basic-zx}).
+    section~\ref{sec:basic-zx}) ;
+  \item le \textbf{MSX} (MSX1, MSX2, MSX2+ et turbo~R, sprites matériels) :
+    \id{msx-basic-sprites}, programme qui emploie les instructions de
+    sprites du MSX-BASIC, \texttt{SPRITE\$} et \texttt{PUT SPRITE}
+    (famille~D ; msxec et openMSX, section~\ref{sec:basic-msx}).
 \end{itemize}
-Le CPC Plus n'est pas encore proposé. Les autres machines et la
-famille~D décrites ci-dessous sont \textbf{prévues}, pas disponibles.
+Le CPC Plus et les modes bitmap du MSX ne sont pas encore proposés. Les
+autres machines décrites ci-dessous sont \textbf{prévues}, pas
+disponibles.
 \end{verif}
 
 \section{Les quatre familles de programmes}
@@ -59,13 +66,16 @@ de quatre façons, appelées \emph{familles} dans la suite
     \textbf{D.} Instructions natives & aucune routine : le BASIC
       d'origine sait déjà afficher les sprites matériels (MSX :
       \texttt{PUT SPRITE}, TI-99/4A : \texttt{CALL SPRITE}, C64 : registres
-      du VIC-II par \texttt{POKE}\ldots) & prévue \\
+      du VIC-II par \texttt{POKE}\ldots) & MSX :
+      \id{msx-basic-sprites}, validé par émulateur ; C64 et TI-99/4A
+      prévus \\
     \bottomrule
   \end{tabularx}
 \end{table}
 
-Les machines suivantes sont envisagées, dans cet ordre : MSX (D pour les sprites matériels,
-A pour les modes bitmap), Commodore~64 (D et A), Sinclair QL (A et B,
+Les machines suivantes sont envisagées, dans cet ordre : MSX (A pour les
+modes bitmap, la famille~D des sprites matériels étant faite),
+Commodore~64 (D et A), Sinclair QL (A et B,
 procédure résidente du SuperBASIC), Apple~//e (A et B, vecteur
 \texttt{\&} d'Applesoft), puis, plus tard, les autres machines de
 l'éditeur. Rien de cela n'est disponible dans cette version.
@@ -74,25 +84,29 @@ Tous les exports BASIC suivent les mêmes principes :
 \begin{itemize}
   \item un exporteur par machine et par famille (\id{<machine>-basic}
     pour la famille~A, \id{<machine>-basic-ext} pour la famille~B, nom du
-    compilateur pour la famille~C, comme \id{zx-boriel}), listé
+    compilateur pour la famille~C, comme \id{zx-boriel},
+    \id{<machine>-basic-sprites} pour la famille~D), listé
     par la fenêtre d'export et par \lstinline{sprite-cli exporters}, avec
     son statut et son manifeste comme les autres exports ;
   \item deux fichiers : le programme en \textbf{texte ASCII} lisible
     (\fichier{.bas}) et une version \textbf{chargeable directement}
-    (disquette \fichier{.dsk} pour le CPC, cassette \fichier{.tap} pour
-    le Spectrum) ; la famille~C ne produit que le source, que le
-    compilateur transforme lui-même en fichier chargeable ;
-  \item une même interface pour l'utilisateur du BASIC : numéro de
-    sprite, abscisse, ordonnée, numéro de frame ;
-  \item pour les familles A et~B, des lignes \texttt{DATA} vérifiées par
+    (disquette \fichier{.dsk} pour le CPC et le MSX, cassette
+    \fichier{.tap} pour le Spectrum) ; la famille~C ne produit que le
+    source, que le compilateur transforme lui-même en fichier chargeable ;
+  \item pour les familles A, B et~C, une même interface pour
+    l'utilisateur du BASIC : numéro de sprite, abscisse, ordonnée, numéro
+    de frame ; la famille~D emploie les instructions de la machine, avec
+    ses propres paramètres (plan, position, motif) ;
+  \item pour les familles A, B et~D, des lignes \texttt{DATA} vérifiées par
     une \textbf{somme de contrôle par ligne}, en hexadécimal ou en décimal
     selon ce qui donne le programme le plus court
     (section~\ref{sec:basic-data}) ;
-  \item une zone de mémoire protégée du BASIC (\texttt{MEMORY} sur CPC,
-    \texttt{CLEAR} sur Spectrum), et un refus clair si le bloc ne tient
-    pas ;
+  \item pour les familles A et~B, une zone de mémoire protégée du BASIC
+    (\texttt{MEMORY} sur CPC, \texttt{CLEAR} sur Spectrum), et un refus
+    clair si le bloc ne tient pas ;
   \item des options (adresse, numérotation, exemple, forme des
-    \texttt{DATA}, frames) données par \lstinline{--opt clé=valeur}.
+    \texttt{DATA}, frames et, sur MSX, mode d'écran et agrandissement)
+    données par \lstinline{--opt clé=valeur}.
 \end{itemize}
 
 \section{Amstrad CPC : \id{cpc-basic} et \id{cpc-basic-ext}}
@@ -408,7 +422,8 @@ Les options se donnent à \lstinline{sprite-cli export} par
 \lstinline{sprite-cli exporters --options} les liste (section~\ref{sec:cli-export}). Une option inconnue
 est refusée avec la liste des options valides. Cette section décrit
 celles du CPC ; celles du Spectrum, presque identiques, sont à la
-section~\ref{sec:basic-zx-options}.
+section~\ref{sec:basic-zx-options}, celles du MSX à la
+section~\ref{sec:basic-msx-options}.
 
 \begin{longtable}{@{}p{2.0cm}>{\raggedright\arraybackslash}p{4.2cm}>{\raggedright\arraybackslash}p{9.0cm}@{}}
   \caption{Options de \id{cpc-basic} et \id{cpc-basic-ext}}
@@ -520,7 +535,8 @@ DATA} suivi du numéro de la ligne fautive.
 
 Les exemples de cette section sont ceux du CPC. Le Spectrum emploie les
 mêmes lignes \texttt{DATA}, avec un autre décodage de l'hexadécimal et
-un autre critère de choix (section~\ref{sec:basic-zx-data}).
+un autre critère de choix (section~\ref{sec:basic-zx-data}) ; le MSX
+aussi, avec le même critère que le CPC (section~\ref{sec:basic-msx-options}).
 
 \section{Charger le programme sur CPC}
 \label{sec:basic-charger}
@@ -1063,6 +1079,549 @@ produit sans erreur une cassette de 955 octets (son exécution n'a pas été
 comparée). Gardez le \texttt{END} avant \texttt{zxbblob:} et ne modifiez
 pas le bloc \texttt{ASM}.
 
+\section{MSX : \id{msx-basic-sprites}}
+\label{sec:basic-msx}
+
+Le MSX est la première machine traitée en \textbf{famille~D} : son BASIC
+sait déjà afficher les sprites matériels du processeur vidéo (VDP), sans
+aucune routine en langage machine. Le programme exporté se contente donc
+de charger les frames comme \textbf{motifs} de sprites, puis de les
+afficher par les instructions du MSX-BASIC
+\cite{msx2-handbook-basic,msxorg-putsprite} :
+\begin{description}
+  \item[\texttt{SCREEN m,t}] choisit le mode d'écran~\texttt{m} et la
+    taille des sprites~\texttt{t}, commune à tous les sprites :
+    0 = 8×8, 1 = 8×8 agrandis, 2 = 16×16, 3 = 16×16 agrandis ;
+  \item[\texttt{SPRITE\$(motif)=s\$}] copie un motif de 8 ou 32 octets
+    dans la table des motifs du VDP (mêmes octets que l'export
+    \id{msx1-patterns}) ;
+  \item[\texttt{PUT SPRITE plan,(x,y),couleur,motif}] place l'un des 32
+    \textbf{plans} de sprites (0 à 31, le plan~0 devant les autres) avec le
+    motif et, sur MSX1, la couleur donnés ;
+  \item[\texttt{COLOR SPRITE\$(plan)=c\$}] (MSX2 et suivants, sprites en
+    mode~2) donne une couleur à chacune des 16 lignes du plan ;
+  \item[\texttt{COLOR=(i,r,g,b)}] (MSX2 et suivants) règle l'entrée~$i$ de
+    la palette, chaque composante allant de 0 à~7.
+\end{description}
+L'exporteur est proposé pour les projets \id{msx1} en mode
+\id{hw-sprite} et pour les projets \id{msx2}, \id{msx2plus} et
+\id{msx-turbo-r} en mode \id{hw-sprite-m2}, depuis la fenêtre d'export
+comme depuis \id{sprite-cli}. C'est un export natif : un projet non
+conforme (par exemple avec deux couleurs sur une ligne de sprite en
+mode~2) est refusé. Selon le mode, le programme diffère :
+\begin{description}
+  \item[MSX1 (\id{hw-sprite})] une couleur par sprite :
+    \texttt{PUT SPRITE plan,(x,y),couleur,motif}, \texttt{SCREEN}~1, 2
+    ou~3 ;
+  \item[MSX2, MSX2+, turbo~R (\id{hw-sprite-m2})] une couleur par ligne :
+    la palette est réglée par \texttt{COLOR=}, les 16 couleurs de ligne de
+    chaque frame sont gardées dans une chaîne \texttt{C\$(motif)}, et l'on
+    écrit \texttt{COLOR SPRITE\$(plan)=C\$(motif):PUT SPRITE
+    plan,(x,y),{},motif}, en \texttt{SCREEN}~4, 5 ou~7.
+\end{description}
+Chaque frame exportée reçoit un \textbf{numéro de motif} ; les frames d'un
+même sprite ont des numéros consécutifs, et animer un sprite revient à
+changer le motif de son plan (figure~\ref{fig:basic-msx}). Contrairement
+aux familles A et~B, il n'y a ni bloc en langage machine, ni adresse, ni
+zone de mémoire à protéger, et le sprite ne modifie pas l'écran : le VDP
+le superpose à l'image, et le déplacer ne laisse aucune trace.
+
+\subsection{Pas à pas avec un projet MSX1}
+\label{sec:basic-msx-pas}
+
+L'exemple part du projet \fichier{examples/msx1-scene.rsprite} fourni avec
+l'éditeur : un sprite de 16×16 points (une balle blanche, une frame),
+déjà employé pour les scènes (chapitre~\ref{chap:scenes}). Toutes les
+sorties sont réelles.
+
+\paragraph{1. Ouvrir le projet.} \menu{Fichier}{Ouvrir…} dans
+l'interface, ou, pour vérifier son contenu :
+\begin{lstlisting}
+$ sprite-cli info msx1-scene.rsprite
+projet  : Scène MSX1
+cible   : msx1/hw-sprite
+palettes: 1
+  [0:0] sprite1 16×16 palette 0 — 1 animation(s), 1 frame(s)
+      « défaut » : 1 frame(s), 8 fps, boucle
+  scène 1 « Niveau 1 » 256×192 : 6 placement(s)
+\end{lstlisting}
+La scène n'entre pas dans l'export : le programme définit les motifs, et
+c'est à votre programme BASIC de placer les plans
+(section~\ref{sec:basic-msx-appel}).
+
+\paragraph{2. Choisir l'exporteur.} Il figure dans la liste des
+exporteurs compatibles :
+\begin{lstlisting}
+$ sprite-cli exporters msx1-scene.rsprite
+png-atlas      Planche PNG + métadonnées TXT/JSON                           générique
+msx-basic-sprites MSX : programme MSX-BASIC à sprites matériels (SPRITE$, PUT SPRITE) validé par émulateur
+msx1-patterns  TMS9918 (MSX1, TI-99/4A) : motifs de sprites (table des générateurs) validé par émulateur
+msx1-rom       MSX1 : cartouche d'exemple (.rom, sjasmplus) affichant les sprites validé par émulateur
+code-c         Code C/C++ : données natives + fonction d'accès (en-tête .h) validé par tests (vecteurs)
+code-rust      Code Rust : données natives + fonction d'accès (module .rs)  validé par tests (vecteurs)
+code-python    Code Python : données natives + fonction d'accès (module .py) validé par tests (vecteurs)
+\end{lstlisting}
+
+\paragraph{3. Exporter.} Dans la fenêtre d'export, choisissez \ui{MSX :
+programme MSX-BASIC à sprites matériels (SPRITE\$, PUT SPRITE)}, ou :
+\begin{lstlisting}
+$ sprite-cli export msx1-scene.rsprite --format msx-basic-sprites --out outm
+outm/Scene_MSX1.bas (684 octets)
+outm/Scene_MSX1.dsk (737280 octets)
+outm/Scene_MSX1.manifest.txt (1695 octets)
+\end{lstlisting}
+\begin{description}
+  \item[\fichier{Scene\_MSX1.bas}] le programme, en texte ASCII (une ligne
+    par ligne de BASIC, fins de ligne LF), à lire, à modifier ou à
+    recopier ;
+  \item[\fichier{Scene\_MSX1.dsk}] une disquette double face de 720~Kio
+    au format FAT12 du MSX-DOS, qui contient ce même programme sous le nom
+    \fichier{SPRITES.BAS} (ASCII, fins de ligne CR LF) et un fichier
+    \fichier{AUTOEXEC.BAS} d'une ligne, \texttt{10 RUN"SPRITES.BAS"}, que
+    le Disk BASIC lance au démarrage ; c'est elle que l'on charge
+    (section~\ref{sec:basic-msx-charger}) ;
+  \item[\fichier{Scene\_MSX1.manifest.txt}] le manifeste
+    (section~\ref{sec:basic-msx-manifeste}).
+\end{description}
+
+\paragraph{4. Lancer.} Démarrez un MSX émulé doté d'un lecteur de
+disquette, avec \fichier{Scene\_MSX1.dsk} dans le lecteur~A : le Disk
+BASIC exécute \fichier{AUTOEXEC.BAS}, qui lance \fichier{SPRITES.BAS}. Le
+programme passe en \texttt{SCREEN~2}, charge ses \texttt{DATA} (un
+instant) et affiche la balle au centre de l'écran, sur fond noir.
+msxec et openMSX, utilisés pour la vérification, ont démarré la disquette
+sans intervention.
+
+\subsection{Le programme produit (MSX1)}
+\label{sec:basic-msx-programme}
+
+Voici \fichier{Scene\_MSX1.bas} en entier :
+\begin{lstlisting}
+10 ' Scene MSX1 - MSX1 (famille D, sprites materiels MSX1)
+20 ' Afficher : PUT SPRITE plan,(x,y),couleur,motif (plan 0-31, haut du sprite en y+1)
+30 ' sprite 0 sprite1 : motifs 0 a 0, couleur 15
+40 SCREEN 2,2:COLOR 15,1,1:CLS:DEFINT A-Z
+50 RESTORE 130:READ N:P=0:S$=""
+60 FOR L=1 TO N:READ D$,C:S=0:FOR I=1 TO LEN(D$) STEP 2:V=VAL("&H"+MID$(D$,I,2)):S=S+V:S$=S$+CHR$(V):IF LEN(S$)=32 THEN SPRITE$(P)=S$:S$="":P=P+1
+70 NEXT I
+80 IF S<>C THEN PRINT "Erreur dans la ligne DATA";130+L*10:END
+90 NEXT L
+100 FOR F=0 TO 0:PUT SPRITE 0,(120,87),15,F:TIME=0
+110 IF TIME<8 THEN 110
+120 NEXT F:GOTO 100
+130 DATA 1
+140 DATA "00070F1F3F7F7F7F7F7F7F3F1F0F070000E0F0F8FCFEFEFEFEFEFEFCF8F0E000",4446
+\end{lstlisting}
+Il se lit ainsi :
+\begin{description}
+  \item[Lignes 10 à 30] commentaires (\texttt{'} équivaut à
+    \texttt{REM}) : projet et machine, famille, forme de l'appel, puis,
+    pour chaque sprite, ses numéros de motif et, sur MSX1, sa couleur
+    (15, blanc). Ils sont en ASCII sans accents.
+  \item[Ligne 40] \texttt{SCREEN 2,2} : écran graphique de 256×192 points
+    (\texttt{SCREEN}~2), sprites de 16×16 non agrandis (taille~2) ;
+    \texttt{COLOR 15,1,1} : encre blanche, fond et bordure noirs ;
+    \texttt{CLS} efface l'écran ; \texttt{DEFINT A-Z} rend
+    \textbf{toutes} les variables entières, ce qui accélère le chargement.
+  \item[Ligne 50] \texttt{RESTORE} désigne la première ligne
+    \texttt{DATA}, qui donne le nombre de lignes à lire (\texttt{N}) ;
+    \texttt{P} est le prochain numéro de motif, \texttt{S\$} accumule les
+    octets du motif en cours.
+  \item[Lignes 60 à 90] le chargeur : chaque ligne porte une chaîne
+    hexadécimale (deux caractères par octet, lus par
+    \texttt{VAL("\&H"+\ldots)}) et la somme de ses octets. Chaque octet est
+    ajouté à \texttt{S\$} ; dès que \texttt{S\$} contient un motif entier
+    (32~octets en 16×16, 8 en 8×8), \texttt{SPRITE\$(P)=S\$} l'envoie au VDP
+    et \texttt{P} passe au motif suivant. Le \texttt{NEXT I} est seul sur
+    la ligne~70 parce qu'un \texttt{IF\ldots THEN} occupe toute la fin de
+    sa ligne. En cas de différence de somme, le programme affiche
+    \enquote{Erreur dans la ligne DATA} suivi du numéro de la ligne
+    fautive, et s'arrête.
+  \item[Lignes 100 à 120] le programme d'exemple
+    (section~\ref{sec:basic-msx-exemple}).
+  \item[Lignes 130 et 140] les \texttt{DATA} : nombre de lignes, puis les
+    motifs, à la suite, dans l'ordre des sprites et des frames.
+\end{description}
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/basic-msx}}
+  \caption[Programme MSX : motifs, plans et démarrage de la
+    disquette]{Programme MSX exporté par \id{msx-basic-sprites}. (a)~Chaque
+    frame devient un motif de la table des motifs, numérotés à la suite
+    sprite par sprite (valeurs réelles de la balle de quatre frames de la
+    section~\ref{sec:basic-msx-frames} ; le sprite~1, en pointillés,
+    illustre la règle). \texttt{PUT SPRITE} affecte un motif, une position
+    et, sur MSX1, une couleur à un plan ; en mode~2,
+    \texttt{COLOR SPRITE\$} donne les couleurs de ligne au \emph{plan}. Le
+    VDP affiche la ligne du haut du sprite une ligne sous l'ordonnée
+    donnée ($y+1$, comportement vérifié en émulateur). (b)~Chaîne de
+    démarrage de la disquette \fichier{.dsk}.}
+  \label{fig:basic-msx}
+\end{figure}
+
+\subsection{Le programme produit (MSX2 et suivants)}
+\label{sec:basic-msx-m2}
+
+Pour un projet en mode~2, le programme règle aussi la palette et garde
+les couleurs de ligne de chaque frame. Le même projet, converti pour le
+MSX2 puis exporté (sorties réelles) :
+\begin{lstlisting}
+$ sprite-cli convert msx1-scene.rsprite --machine msx2 --mode hw-sprite-m2 m2.rsprite
+projet converti : m2.rsprite
+$ sprite-cli export m2.rsprite --format msx-basic-sprites --out outm2
+outm2/Scene_MSX1.bas (819 octets)
+outm2/Scene_MSX1.dsk (737280 octets)
+outm2/Scene_MSX1.manifest.txt (1769 octets)
+\end{lstlisting}
+\begin{lstlisting}
+10 ' Scene MSX1 - MSX2 (famille D, sprites materiels MSX2 mode 2)
+20 ' Afficher : COLOR SPRITE$(plan)=C$(motif):PUT SPRITE plan,(x,y),,motif (haut en y+1)
+30 ' sprite 0 sprite1 : motifs 0 a 0
+40 CLEAR 220:SCREEN 5,2:COLOR 15,0,0:CLS:DEFINT A-Z:DIM C$(0)
+50 COLOR=(1,7,7,7)
+60 RESTORE 140:READ N:P=0:S$=""
+70 FOR L=1 TO N:READ D$,C:S=0:FOR I=1 TO LEN(D$) STEP 2:V=VAL("&H"+MID$(D$,I,2)):S=S+V:S$=S$+CHR$(V):IF LEN(S$)=48 THEN SPRITE$(P)=LEFT$(S$,32):C$(P)=RIGHT$(S$,16):S$="":P=P+1
+80 NEXT I
+90 IF S<>C THEN PRINT "Erreur dans la ligne DATA";140+L*10:END
+100 NEXT L
+110 FOR F=0 TO 0:COLOR SPRITE$(0)=C$(F):PUT SPRITE 0,(120,87),,F:TIME=0
+120 IF TIME<8 THEN 120
+130 NEXT F:GOTO 110
+140 DATA 2
+150 DATA "00070F1F3F7F7F7F7F7F7F3F1F0F070000E0F0F8FCFEFEFEFEFEFEFCF8F0E000",4446
+160 DATA "00010101010101010101010101010100",14
+\end{lstlisting}
+Les différences avec le programme du MSX1 :
+\begin{description}
+  \item[Ligne 40] \texttt{CLEAR 220} agrandit la zone des chaînes (200
+    octets par défaut) de 20~octets par frame, pour les couleurs gardées en
+    \texttt{C\$} ; \texttt{SCREEN 5,2} : écran graphique de 256×212 points
+    en 16 couleurs, sprites en mode~2 de 16×16 ; \texttt{COLOR 15,0,0} :
+    fond et bordure de couleur~0 ; \texttt{DIM C\$(0)} réserve une chaîne
+    par motif (ici un seul).
+  \item[Ligne 50] la palette du \textbf{premier sprite}, une instruction
+    \texttt{COLOR=(i,r,g,b)} par entrée (six par ligne au plus), sauf
+    l'entrée~0, transparente. La palette est celle de tout l'écran : elle
+    change aussi les couleurs du décor.
+  \item[Ligne 70] chaque frame occupe maintenant 48 octets : les 32 du
+    motif, envoyés par \texttt{SPRITE\$(P)}, puis les 16 couleurs de ligne
+    (un octet par ligne, index de palette dans les bits 0 à~3, comme dans
+    le fichier \fichier{.col} de \id{msx2-sprites}), rangées dans
+    \texttt{C\$(P)}. Les octets s'enchaînent d'une ligne \texttt{DATA} à la
+    suivante : ici, le motif remplit la ligne~150 et les couleurs la
+    ligne~160.
+  \item[Ligne 110] \texttt{COLOR SPRITE\$(0)=C\$(F)} écrit les couleurs de
+    la frame dans le \textbf{plan}~0, puis \texttt{PUT SPRITE} sans
+    couleur (deux virgules) place le motif sans toucher à ces couleurs.
+\end{description}
+
+\begin{attention}[Les couleurs appartiennent au plan]
+En mode~2, le VDP range les couleurs de ligne avec le \emph{plan}, pas
+avec le motif. Changer de frame par \texttt{PUT SPRITE} seul garderait
+les couleurs de la frame précédente : écrivez toujours
+\texttt{COLOR SPRITE\$(plan)=C\$(motif)} avant \texttt{PUT SPRITE}, pour
+chaque plan qui affiche cette frame.
+\end{attention}
+
+\subsection{Afficher un sprite : \texttt{PUT SPRITE}}
+\label{sec:basic-msx-appel}
+
+Après le chargement, les instructions sont, pour la frame~$f$ d'un sprite
+dont le premier motif est~$m$ :
+\begin{center}
+\begin{tabular}{@{}ll@{}}
+  \toprule
+  MSX1 (\id{hw-sprite}) & \texttt{PUT SPRITE plan,(x,y),couleur,m+f} \\
+  MSX2 et suivants & \texttt{COLOR SPRITE\$(plan)=C\$(m+f)} \\
+  (\id{hw-sprite-m2}) & \texttt{PUT SPRITE plan,(x,y),{},m+f} \\
+  \bottomrule
+\end{tabular}
+\end{center}
+Les numéros de motif et la couleur de chaque sprite sont donnés par les
+commentaires du programme (\texttt{' sprite 0 sprite1 : motifs 0 a 0,
+couleur 15}) et par le manifeste :
+\begin{description}
+  \item[\texttt{plan}] de 0 à 31 ; un plan de numéro plus petit passe
+    devant. Le VDP n'affiche que 4 sprites par ligne de l'écran sur MSX1,
+    8 en mode~2 : au-delà, les plans de numéro plus grand disparaissent
+    sur cette ligne (règle vérifiée par les scènes de l'éditeur,
+    chapitre~\ref{chap:scenes}, mais pas par l'export, qui ne connaît pas
+    vos positions) ;
+  \item[\texttt{x}] abscisse du coin supérieur gauche, \textbf{au point
+    près} (pas d'arrondi à l'octet comme dans les familles A et~B) ; en
+    \texttt{SCREEN}~7, les sprites restent comptés sur 256 points de
+    large \cite{msxorg-putsprite} ;
+  \item[\texttt{y}] ordonnée, comptée depuis le haut ; le VDP affiche la
+    ligne du haut du sprite à la ligne \textbf{$y+1$}
+    (figure~\ref{fig:basic-msx}). Pour poser le haut du sprite à la
+    ligne~$L$, donnez $y = L-1$. Ce décalage, signalé par la documentation
+    \cite{msxorg-putsprite}, a été vérifié dans les émulateurs ;
+  \item[\texttt{couleur}] (MSX1) code de couleur de 1 à~15 ; celle du
+    projet est rappelée en commentaire, mais vous pouvez en donner une
+    autre ;
+  \item[\texttt{motif}] numéro du motif, $m+f$.
+\end{description}
+D'après la documentation \cite{msxorg-putsprite}, que le projet n'a pas
+vérifiée sur ces points, $x$ va de $-32$ à~255 et $y$ de $-32$ à~191
+(211 en mode~2) : contrairement aux familles A et~B, un sprite à moitié
+sorti de l'écran reste visible pour sa partie intérieure ; une ordonnée
+de~209 (\texttt{SCREEN}~1 à~3) ou de~217 (\texttt{SCREEN}~4 et plus)
+cache le plan.
+
+Par exemple, sur MSX1, en lignes ajoutées après les \texttt{DATA} du
+programme de l'étape~3 exporté sans exemple (en mode direct, à
+l'invite \texttt{Ok}, le MSX-BASIC est revenu à l'écran texte) :
+\begin{lstlisting}
+1000 PUT SPRITE 0,(0,-1),15,0    ' haut du sprite sur la ligne 0, à gauche
+1010 PUT SPRITE 1,(240,175),8,0  ' même motif, en rouge, en bas à droite (176 + 16 = 192)
+1020 PUT SPRITE 0,(100,50)       ' déplace le plan 0 : motif et couleur inchangés
+1030 GOTO 1030
+\end{lstlisting}
+(Ces lignes illustrent la syntaxe ; elles n'ont pas été exécutées par le
+projet.) Un plan garde son motif, sa couleur et sa position
+jusqu'au \texttt{PUT SPRITE} suivant : il suffit de donner ce qui change.
+Le même motif peut s'afficher sur plusieurs plans à la fois.
+
+\subsection{Le programme d'exemple}
+\label{sec:basic-msx-exemple}
+
+Sauf avec \lstinline{--opt exemple=non}, le programme se termine par un
+exemple qui anime le \textbf{premier sprite} sur le plan~0 :
+\begin{itemize}
+  \item position au centre d'un écran de 256×192 points, corrigée du
+    décalage du VDP : \texttt{(120,87)} pour un sprite de 16×16, soit
+    $(256-16)/2$ et $(192-16)/2-1$ ; \texttt{(112,79)} si les sprites sont
+    agrandis (32×32 points à l'écran). En \texttt{SCREEN}~5 et~7, l'écran
+    a 212 lignes : le sprite est alors un peu au-dessus du milieu ;
+  \item une boucle sur les motifs du sprite (\texttt{FOR F=0 TO 0} pour une
+    frame, \texttt{FOR F=0 TO 3} pour quatre) : \texttt{PUT SPRITE}, précédé
+    en mode~2 de \texttt{COLOR SPRITE\$}, affiche la frame ;
+  \item une attente sur \texttt{TIME}, compteur que le système augmente à
+    chaque image affichée par le VDP, 60 fois par seconde sur une machine
+    à 60~Hz, 50 fois sur une machine européenne à 50~Hz
+    \cite{msxorg-time}. Le délai, $60/8 = 7{,}5$ arrondi à~8 pour la
+    cadence de 8~images par seconde de la première animation, suppose
+    60~Hz : à 50~Hz, l'animation est un peu plus lente ;
+  \item \texttt{GOTO} recommence indéfiniment ; \kbd{Ctrl}+\kbd{Stop}
+    arrête le programme.
+\end{itemize}
+Aucun effacement n'est nécessaire : un sprite matériel ne modifie pas
+l'image, et le changement de motif remplace la frame précédente.
+
+\subsection{Plusieurs frames : numéros de motif consécutifs}
+\label{sec:basic-msx-frames}
+
+Pour une balle qui s'écrase en quatre vues (image de 64×16 points
+découpée par \lstinline{--cell 16x16}), sortie réelle :
+\begin{lstlisting}
+$ sprite-cli import-png --machine msx1 --mode hw-sprite --cell 16x16 balle-msx.png balle-msx.rsprite
+0 erreur(s) de conformité après import
+projet créé : balle-msx.rsprite
+$ sprite-cli export balle-msx.rsprite --format msx-basic-sprites --out outb
+outb/balle-msx.bas (928 octets)
+outb/balle-msx.dsk (737280 octets)
+outb/balle-msx.manifest.txt (1694 octets)
+\end{lstlisting}
+\begin{lstlisting}
+30 ' sprite 0 balle-msx : motifs 0 a 3, couleur 15
+…
+100 FOR F=0 TO 3:PUT SPRITE 0,(120,87),15,F:TIME=0
+110 IF TIME<8 THEN 110
+120 NEXT F:GOTO 100
+130 DATA 4
+140 DATA "00030F1F3F3F7F7F7F7F3F3F1F0F030000C0F0F8FCFCFEFEFEFEFCFCF8F0C000",4242
+150 DATA "000000070F1F3F7F7F7F7F3F1F0F0700000000E0F0F8FCFEFEFEFEFCF8F0E000",3684
+…
+\end{lstlisting}
+Les quatre frames sont les motifs 0 à~3. Un second sprite commencerait au
+motif~4 ; la ligne de commentaire et le manifeste donnent, pour chaque
+sprite, son premier et son dernier motif. La table des motifs du VDP en
+contient \textbf{64} en 16×16 et \textbf{256} en 8×8 : c'est la limite du
+nombre total de frames exportées, tous sprites confondus.
+
+\subsection{Ajouter son propre programme}
+
+Exportez \emph{sans} exemple :
+\begin{lstlisting}
+$ sprite-cli export balle-msx.rsprite --format msx-basic-sprites --out jeu --opt exemple=non
+\end{lstlisting}
+Le programme charge alors ses motifs et s'arrête après la dernière ligne
+(le BASIC ignore les lignes \texttt{DATA} à l'exécution). Écrivez la suite
+après les \texttt{DATA}, avec des numéros plus grands, par exemple :
+\begin{lstlisting}
+1000 FOR X=0 TO 240:PUT SPRITE 0,(X,87),15,X MOD 4:NEXT
+1010 GOTO 1000
+\end{lstlisting}
+(syntaxe illustrative, non exécutée par le projet). La balle traverse
+l'écran en changeant de vue à chaque point, sans laisser de trace. Dans
+un émulateur, on peut taper ces lignes après le chargement, puis
+enregistrer le tout sur la disquette par \texttt{SAVE"SPRITES.BAS",A}
+(forme ASCII, celle de l'export) ; le programme modifié sera alors lancé
+au prochain démarrage (procédé standard du Disk BASIC, non essayé par le
+projet). Trois précautions :
+\begin{itemize}
+  \item \texttt{DEFINT A-Z} rend toutes les variables entières : écrivez
+    \texttt{V!} ou \texttt{V\#} pour une variable réelle ;
+  \item n'exécutez plus \texttt{SCREEN} avec une taille de sprites : selon
+    la documentation \cite{msxorg-screen}, cela réinitialise les sprites,
+    motifs compris ; de même, en mode~2, \texttt{CLEAR} effacerait le
+    tableau \texttt{C\$} des couleurs (comme toutes les variables) ;
+  \item en mode~2, gardez \texttt{C\$} intact et ne réutilisez pas ce nom.
+\end{itemize}
+
+\subsection{Options de \id{msx-basic-sprites}}
+\label{sec:basic-msx-options}
+
+Les options se donnent comme pour le CPC (\lstinline{--opt clé=valeur},
+section~\ref{sec:basic-options}). Il n'y a pas d'option \id{adresse} :
+aucun bloc n'est placé en mémoire.
+
+\begin{longtable}{@{}p{2.0cm}>{\raggedright\arraybackslash}p{4.2cm}>{\raggedright\arraybackslash}p{9.0cm}@{}}
+  \caption{Options de \id{msx-basic-sprites}}
+    \label{tab:basic-msx-options}\\
+  \toprule
+  Option & Défaut & Effet \\
+  \midrule\endfirsthead
+  \toprule
+  Option & Défaut & Effet \\
+  \midrule\endhead
+  \id{screen} & 2 (MSX1), 5 (MSX2 et suivants) &
+    mode d'écran de l'instruction \texttt{SCREEN} : 1, 2 ou~3 pour un
+    projet MSX1 ; 4, 5 ou~7 en mode~2. \texttt{SCREEN}~6 et~8 sont exclus :
+    leurs sprites n'ont pas les couleurs des autres modes. \\
+  \id{agrandi} & \texttt{non} & \texttt{oui} : sprites agrandis ×2
+    (taille 1 ou~3 de \texttt{SCREEN}), pour tous les sprites. \\
+  \id{ligne} & 10 & premier numéro de ligne. \\
+  \id{pas} & 10 & écart entre deux numéros de ligne ; le dernier numéro
+    ne doit pas dépasser 65\,529, limite du MSX-BASIC. \\
+  \id{exemple} & \texttt{oui} & \texttt{non} supprime le programme
+    d'exemple. \\
+  \id{data} & \texttt{auto} & forme des \texttt{DATA} : \texttt{auto} (le
+    texte le plus court), \texttt{hex} ou \texttt{decimal}
+    (section~\ref{sec:basic-data}). \\
+  \id{frames} & toutes &
+    frames exportées de chaque sprite, \texttt{a-b} ou \texttt{n},
+    numérotées à partir de~0 ; les motifs sont numérotés à partir de~0
+    dans le programme. \\
+  \bottomrule
+\end{longtable}
+
+\paragraph{Exemple : \texttt{SCREEN 1}, sprites agrandis, lignes à partir
+de 1000 de 5 en 5, sans exemple, en décimal, frames 1 et~2.} Sortie
+réelle :
+\begin{lstlisting}
+$ sprite-cli export balle-msx.rsprite --format msx-basic-sprites --out outo --opt screen=1 --opt agrandi=oui --opt ligne=1000 --opt pas=5 --opt exemple=non --opt data=decimal --opt frames=1-2
+outo/balle-msx.bas (771 octets)
+outo/balle-msx.dsk (737280 octets)
+outo/balle-msx.manifest.txt (1688 octets)
+\end{lstlisting}
+Début du programme :
+\begin{lstlisting}
+1000 ' balle-msx - MSX1 (famille D, sprites materiels MSX1)
+1005 ' Afficher : PUT SPRITE plan,(x,y),couleur,motif (plan 0-31, haut du sprite en y+1)
+1010 ' sprite 0 balle-msx : motifs 0 a 1, couleur 15
+1015 SCREEN 1,3:COLOR 15,1,1:CLS:DEFINT A-Z
+1020 RESTORE 1045:READ N:P=0:S$=""
+1025 FOR L=1 TO N:READ K:S=0:FOR I=1 TO K:READ V:S=S+V:S$=S$+CHR$(V):IF LEN(S$)=32 THEN SPRITE$(P)=S$:S$="":P=P+1
+1030 NEXT I:READ C
+1035 IF S<>C THEN PRINT "Erreur dans la ligne DATA";1045+L*5:END
+1040 NEXT L
+1045 DATA 4
+1050 DATA 16,0,0,0,7,15,31,63,127,127,127,127,63,31,15,7,0,740
+\end{lstlisting}
+Les deuxième et troisième vues deviennent les motifs 0 et~1. En décimal,
+chaque ligne porte 16~octets, précédés de leur nombre et suivis de leur
+somme : un motif de 32~octets tient sur deux lignes. Le manifeste
+recopie les options :
+\begin{lstlisting}
+options     : agrandi=oui, data=decimal, exemple=non, frames=1-2, ligne=1000, pas=5, screen=1
+…
+balle-msx.bas : MSX-BASIC (MSX1 et suivants, PUT SPRITE plan,(x,y),couleur,motif) ; DATA en décimal (771 caractères, 694 en hexadécimal).
+\end{lstlisting}
+Avec les sprites agrandis et l'exemple, celui-ci se place en
+\texttt{(112,79)} (sortie réelle de \lstinline{--opt agrandi=oui} seule :
+\texttt{40 SCREEN 2,3\ldots{}} et
+\texttt{100 FOR F=0 TO 3:PUT SPRITE 0,(112,79),15,F:TIME=0}).
+
+\paragraph{Forme des \texttt{DATA}.} Les lignes \texttt{DATA} ont la même
+forme que sur CPC (section~\ref{sec:basic-data}) : 32~octets par ligne en
+hexadécimal, 16 en décimal, avec une première ligne qui donne leur
+nombre et une somme de contrôle par ligne. Le chargeur décode
+l'hexadécimal par \texttt{VAL("\&H"+MID\$(D\$,I,2))}. Le MSX-BASIC
+conserve le texte des \texttt{DATA} tel quel en mémoire : le choix
+automatique compare donc la longueur des deux textes, et l'hexadécimal
+l'emporte presque toujours (balle : 928 caractères contre 1117 en
+décimal). La différence est faible, car seules les frames sont écrites :
+il n'y a pas de routine.
+
+\subsection{Charger le programme}
+\label{sec:basic-msx-charger}
+
+La disquette \fichier{<nom>.dsk} est une image brute de 1440 secteurs de
+512~octets (737\,280 octets), au format FAT12 double face 720~Kio du
+MSX-DOS (descripteur de média \texttt{\&F9}). Son secteur d'amorçage ne
+contient qu'un retour immédiat : la ROM du lecteur démarre alors le Disk
+BASIC, qui exécute \fichier{AUTOEXEC.BAS}, qui lance
+\fichier{SPRITES.BAS} (figure~\ref{fig:basic-msx}~b). Le nom sur la
+disquette est toujours \fichier{SPRITES.BAS}, quel que soit le nom du
+projet. Il faut donc un MSX avec lecteur de disquette et sa ROM de
+disque (Disk BASIC 1.0 ou suivant) ; une machine sans BASIC, comme les
+machines C-BIOS d'openMSX, ne convient pas.
+
+\paragraph{Dans openMSX.} Choisissez une machine réelle munie d'un
+lecteur, dont vous possédez les ROM système, et donnez la disquette au
+lecteur~A, par exemple pour le turbo~R employé pour la vérification
+\cite{openmsx} :
+\begin{lstlisting}
+openmsx -machine Panasonic_FS-A1GT -diska Scene_MSX1.dsk
+\end{lstlisting}
+Le programme démarre seul après l'écran d'accueil de la machine.
+
+\paragraph{Dans msxec.} msxec \cite{msxec}, de l'auteur de cpcec, a été
+employé avec les ROM MSX BASIC de Microsoft (modèles \texttt{-m0} MSX,
+\texttt{-m1} MSX2, \texttt{-m2} MSX2+) et la ROM du Disk BASIC~1.0, à
+placer dans son dossier selon sa documentation ; la disquette se donne
+sur la ligne de commande, avec le modèle (\texttt{-m0} pour un projet
+MSX1, \texttt{-m1} ou \texttt{-m2} pour un projet MSX2 ou MSX2+) :
+\begin{lstlisting}
+msxec -m0 Scene_MSX1.dsk
+\end{lstlisting}
+
+\paragraph{Sans démarrage automatique.} Si la machine a déjà démarré, ou
+si \fichier{AUTOEXEC.BAS} a été supprimé, insérez la disquette et tapez
+\texttt{FILES} pour la voir, puis \texttt{RUN"SPRITES.BAS"}.
+
+\paragraph{Sur un vrai MSX.} \textbf{Non essayé sur matériel} par le
+projet. Il faut une disquette double face 3,5~pouces de 720~Kio,
+formatée en FAT12 (format MSX-DOS, lisible aussi par un PC) : on peut
+écrire l'image \fichier{.dsk} sur la disquette avec les outils habituels
+de copie d'images, ou copier sur une disquette déjà formatée les deux
+fichiers \fichier{SPRITES.BAS} et \fichier{AUTOEXEC.BAS} (extraits de
+l'image, ou \fichier{<nom>.bas} renommé en \fichier{SPRITES.BAS}) ; les
+lecteurs simple face (360~Kio) ne liront pas l'image. On peut enfin
+recopier le listing \fichier{.bas} au clavier, les sommes de contrôle
+signalant les fautes de frappe.
+
+\subsection{Le manifeste}
+\label{sec:basic-msx-manifeste}
+
+Partie \texttt{Contenu} du manifeste de l'étape~3 (sortie réelle) :
+\begin{lstlisting}
+## Contenu
+Scene_MSX1.bas : MSX-BASIC (MSX1 et suivants, PUT SPRITE plan,(x,y),couleur,motif) ; DATA en hexadécimal (684 caractères, 719 en décimal).
+sprite 0 : « sprite1 », motifs 0 à 0, couleur 15
+Scene_MSX1.dsk : disquette 720 Ko, SPRITES.BAS et AUTOEXEC.BAS (RUN"SPRITES.BAS") lancé au démarrage du Disk BASIC.
+exemple à partir de la ligne 100 : premier sprite au centre (plan 0), frames enchaînées (TIME).
+\end{lstlisting}
+On y trouve l'instruction d'affichage, la forme des \texttt{DATA} retenue
+avec la longueur du programme dans les deux formes, les motifs (et, sur
+MSX1, la couleur) de chaque sprite, le contenu de la disquette et la
+première ligne de l'exemple. En mode~2 s'ajoute la ligne
+\texttt{palette : celle du premier sprite (COLOR=), partagée avec
+l'écran.} L'en-tête indique le statut \enquote{validé par émulateur} et,
+s'il y en a, les options.
+
 \section{Vérification}
 \label{sec:basic-verif}
 
@@ -1106,15 +1665,37 @@ n'entre pas dans la comparaison. Rien n'a été essayé sur un Spectrum
 réel, ni sur un 128K.
 \end{verif}
 
+\begin{verif}
+\id{msx-basic-sprites} est \textbf{validé par émulateur} (28 novembre
+2026). La commande \lstinline{cargo run -p sprite-verify -- msx-basic}
+exporte sans exemple, pour chaque machine, un projet de test de deux
+sprites (le premier avec deux frames), complète le programme par
+\texttt{COLOR 15,4,4:CLS} et trois plans (le sprite~0, le sprite~1 qui le
+chevauche, plan~0 devant, et la frame~1 du sprite~0), place le tout avec
+\fichier{AUTOEXEC.BAS} sur la disquette de l'export et la fait démarrer
+par le Disk BASIC ; l'écran capturé est comparé point par point au
+modèle (motifs décodés de l'export, couleur du sprite sur MSX1 ou de
+chaque ligne en mode~2, ligne du haut en $y+1$) : \textbf{0 pixel
+différent dans les quatre cas}, à savoir msxec 20241224 \cite{msxec}
+avec les ROM MSX BASIC de Microsoft (MSX de 1983 \texttt{-m0}, MSX2 de
+1985 \texttt{-m1}, MSX2+ de 1988 \texttt{-m2}) et le Disk BASIC~1.0, et
+openMSX 19.1 \cite{openmsx} sur un Panasonic FS-A1GT (turbo~R, ROM
+système de l'utilisateur). Les programmes d'exemple MSX1 et MSX2 ont
+été lancés (sprite au centre), sans comparaison point par point. Le
+programme MSX1 n'a été exécuté que sur le modèle MSX1 ; rien n'a été
+essayé sur un MSX réel.
+\end{verif}
+
 \section{Limites}
 \label{sec:basic-limites}
 
 \begin{itemize}
-  \item \textbf{Deux machines} : Amstrad CPC 464/664/6128, modes 0,
-    1 et~2, et ZX Spectrum 48K (128K en mode~48). Le \textbf{CPC Plus}
+  \item \textbf{Trois machines} : Amstrad CPC 464/664/6128, modes 0,
+    1 et~2, ZX Spectrum 48K (128K en mode~48), et MSX (MSX1, MSX2, MSX2+,
+    turbo~R) pour les seuls sprites matériels. Le \textbf{CPC Plus}
     n'est pas proposé : ses encres sont celles de l'ASIC, que \texttt{INK}
-    ne sait pas programmer. Famille~D, famille~C hors Spectrum, et autres
-    machines : prévues.
+    ne sait pas programmer. Modes bitmap du MSX (famille~A), famille~C
+    hors Spectrum, famille~D hors MSX, et autres machines : prévus.
   \item \textbf{Pas de découpage} aux bords de l'écran : un sprite qui
     dépasserait n'est pas dessiné du tout.
   \item \textbf{Pas de sauvegarde du fond} : le sprite recouvre l'écran,
@@ -1147,6 +1728,18 @@ réel, ni sur un 128K.
     ne coïncident avec ceux de l'écran que si $y$ est multiple de~8.
   \item Le chargement par \texttt{DATA} est lent pour un gros bloc
     (BASIC interprété).
+  \item \textbf{MSX} (\id{msx-basic-sprites}) : tous les sprites exportés
+    doivent avoir la même taille (8×8 ou 16×16, réglage global du VDP) ;
+    au plus 64 frames en tout en 16×16, 256 en 8×8 (taille de la table des
+    motifs) ; \texttt{SCREEN}~6 et~8 ne sont pas proposés. Les
+    \textbf{scènes} ne sont pas exportées : le programme ne place que le
+    plan~0 de l'exemple, et la combinaison OU des plans (bit CC,
+    section~\ref{sec:scene-ou}) n'est pas produite. En mode~2, la palette
+    est celle du premier sprite, partagée avec l'écran. Le délai de
+    l'exemple suppose une machine à 60~Hz. La limite de 4 ou 8 sprites
+    par ligne reste à la charge de votre programme. Les sprites matériels
+    ne modifiant pas l'écran, la sauvegarde du fond prévue pour les
+    familles A et~B ne concerne pas cet exporteur.
 \end{itemize}
 
 \section{Dépannage}
@@ -1204,9 +1797,11 @@ erreur : export non pris en charge : le bloc &A500–&A7E2 dépasse HIMEM (&A67B
     (section~\ref{sec:basic-exemple}) ; sans sauvegarde du fond, c'est
     le moyen retenu pour effacer la frame précédente.
   \item[Les exporteurs BASIC ne sont pas proposés] Le projet n'est ni
-    un projet Amstrad CPC en mode 0, 1 ou~2, ni un projet ZX Spectrum :
-    pour le CPC Plus, ils ne sont pas encore disponibles ; pour une autre
-    machine, ils sont prévus.
+    un projet Amstrad CPC en mode 0, 1 ou~2, ni un projet ZX Spectrum, ni
+    un projet MSX en sprites matériels (\id{msx1/hw-sprite},
+    \id{hw-sprite-m2} du MSX2, du MSX2+ ou du turbo~R) : pour le CPC Plus
+    et les modes bitmap du MSX, ils ne sont pas encore disponibles ; pour
+    une autre machine, ils sont prévus.
 \end{description}
 
 \paragraph{Spécifique au ZX Spectrum.}
@@ -1253,4 +1848,61 @@ erreur : export non pris en charge : le bloc 65000–65471 dépasse le début de
     qu'avec Boriel ZX Basic 1.18.7 ; vérifiez la version
     (\lstinline{zxbc --version}) et que vos ajouts sont placés avant le
     \texttt{END} qui précède \texttt{zxbblob:}.
+\end{description}
+
+\paragraph{Spécifique au MSX.}
+\begin{description}
+  \item[\enquote{SCREEN 5 : 1, 2 ou 3 (sprites du MSX1) attendu}] Le mode
+    d'écran demandé ne convient pas aux sprites du projet : 1, 2 ou~3 pour
+    un projet MSX1, 4, 5 ou~7 en mode~2 (\enquote{SCREEN 8 : 4, 5 ou 7
+    (sprites mode 2) attendu}). Une valeur hors de 1 à~12 donne
+    \enquote{option screen : 13 hors de 1–12}. Exemple réel :
+\begin{lstlisting}
+$ sprite-cli export balle-msx.rsprite --format msx-basic-sprites --out x --opt screen=5
+erreur : export non pris en charge : SCREEN 5 : 1, 2 ou 3 (sprites du MSX1) attendu
+\end{lstlisting}
+  \item[\enquote{65 frames : la table des motifs en contient 64 en
+    16×16}] Trop de frames pour la table des motifs du VDP : exportez-en
+    moins (\lstinline{--opt frames=0-63}), ou un seul sprite
+    (\lstinline{--sprite}). Exemple réel, projet de 65 frames :
+\begin{lstlisting}
+$ sprite-cli export big.rsprite --format msx-basic-sprites --out x
+erreur : export non pris en charge : 65 frames : la table des motifs en contient 64 en 16×16
+\end{lstlisting}
+  \item[\enquote{\ldots{} tous les sprites doivent avoir la même taille
+    (registre global du VDP)}] La taille
+    des sprites est un réglage unique du VDP : exportez séparément les
+    sprites de 8×8 et ceux de 16×16 (\lstinline{--sprite}), ou
+    redimensionnez-les.
+  \item[\enquote{option « adresse » inconnue de « msx-basic-sprites »}]
+    C'est normal : aucun bloc n'est placé en mémoire ; la liste des
+    options valides suit le message (section~\ref{sec:basic-msx-options}).
+  \item[\enquote{numéros de ligne au-delà de 65 529}] Diminuez
+    \id{ligne} ou \id{pas}.
+  \item[\enquote{Erreur dans la ligne DATA 140}] La somme des octets de la
+    ligne~140 ne correspond pas (listing mal recopié ou fichier modifié) ;
+    corrigez la ligne d'après le \fichier{.bas} exporté, puis
+    \texttt{RUN}.
+  \item[La disquette ne démarre pas] La machine émulée doit avoir un
+    lecteur de disquette, sa ROM de disque et un vrai BASIC (pas une
+    machine C-BIOS) ; le lecteur doit accepter les disquettes double face.
+    Si le BASIC démarre sans lancer le programme, tapez
+    \texttt{RUN"SPRITES.BAS"} (section~\ref{sec:basic-msx-charger}).
+  \item[Le sprite apparaît une ligne trop bas] C'est le comportement du
+    VDP : la ligne du haut est affichée en $y+1$. Donnez $y-1$ pour viser
+    la ligne~$y$ (section~\ref{sec:basic-msx-appel}).
+  \item[En mode~2, une frame garde les couleurs d'une autre] Les couleurs
+    de ligne appartiennent au plan : écrivez
+    \texttt{COLOR SPRITE\$(plan)=C\$(motif)} avant chaque
+    \texttt{PUT SPRITE} qui change de frame (section~\ref{sec:basic-msx-m2}).
+  \item[Le décor change de couleur en mode~2] La palette du premier
+    sprite (\texttt{COLOR=}) est celle de tout l'écran ; choisissez pour
+    le décor des entrées que les sprites n'emploient pas.
+  \item[Un sprite disparaît sur certaines lignes] Plus de 4 sprites (MSX1)
+    ou de 8 (mode~2) sur une même ligne : le VDP n'affiche pas les plans de
+    numéro le plus grand. Répartissez les plans, ou vérifiez la disposition
+    dans une scène de l'éditeur (chapitre~\ref{chap:scenes}).
+  \item[Les sprites ont disparu après \texttt{SCREEN}] Une instruction
+    \texttt{SCREEN} avec une taille de sprites réinitialise les sprites ;
+    relancez le programme par \texttt{RUN}.
 \end{description}

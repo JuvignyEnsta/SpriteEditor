@@ -14,9 +14,9 @@
 | Amstrad CPC | logiciel modes 0, 1 et 2 | 16, 4 ou 2 encres parmi 27, alignement octet | `cpc-linear` (+ masque, palette BASIC), `cpc-asm` (routine Z80 + instantané `.sna`), `cpc-basic`/`cpc-basic-ext` (Locomotive BASIC + `.dsk`) | **validé par émulateur** (cpcec, modes 0/1/2) |
 | Amstrad CPC Plus / GX4000 | sprites ASIC 16×16, agrandissement ×1/×2/×4 | 15 couleurs partagées parmi 4096, taille | `cpcplus-asic` (+ palette des sprites), `cpcplus-cpr` (cartouche d'exemple) | **validé par émulateur** (cpcec) |
 | Amstrad CPC Plus / GX4000 | logiciel 160/320/640×200 (modes 0/1/2 du CPC) | 16/4/2 encres parmi 4096 (ASIC) | `cpc-linear` (+ masque, encres ASIC `.pal`), `cpc-asm` (routine Z80 + cartouche `.cpr`) | **validé par émulateur** (cpcec `-m3`) |
-| MSX1 (TMS9918A) | sprites matériels 8×8 et 16×16 | une couleur par sprite, taille commune, 4 par ligne (scène) | `msx1-patterns`, `msx1-rom` (cartouche d'exemple) | **validé par émulateur** (msxec et openMSX 19.1) |
+| MSX1 (TMS9918A) | sprites matériels 8×8 et 16×16 | une couleur par sprite, taille commune, 4 par ligne (scène) | `msx1-patterns`, `msx1-rom` (cartouche d'exemple), `msx-basic-sprites` (MSX-BASIC + `.dsk`) | **validé par émulateur** (msxec et openMSX 19.1) |
 | TI-99/4A | sprites matériels 8×8 et 16×16 (même VDP que le MSX1) | idem MSX1 | `msx1-patterns` | validé par tests (vecteurs) ; VDP vérifié via le MSX1, TI-99 non émulé |
-| MSX2 (V9938) | sprites mode 2, 8×8 et 16×16 | une couleur par ligne de sprite, palette 16 parmi 512, 8 par ligne et combinaison OU (bit CC) dans les scènes | `msx2-sprites` (motifs, couleurs, palette), `msx2-rom` | **validé par émulateur** (msxec et openMSX 19.1 ; OU arbitré par openMSX) |
+| MSX2 (V9938) | sprites mode 2, 8×8 et 16×16 | une couleur par ligne de sprite, palette 16 parmi 512, 8 par ligne et combinaison OU (bit CC) dans les scènes | `msx2-sprites` (motifs, couleurs, palette), `msx2-rom`, `msx-basic-sprites` (MSX-BASIC + `.dsk`) | **validé par émulateur** (msxec et openMSX 19.1 ; OU arbitré par openMSX) |
 | MSX2 (V9938) | logiciel SCREEN 5 à 8 (256 ou 512 × 212) | 16 ou 4 couleurs parmi 512 (SCREEN 5–7), 256 couleurs fixes 3-3-2 (SCREEN 8) | `msx2-bitmap` (+ masque, palette `.pal`), `msx2-bitmap-asm` (routine Z80 + cartouche) | **validé par émulateur** (openMSX 19.1, C-BIOS MSX2) |
 | Amiga OCS/ECS | sprites matériels 16 pixels de large, simples ou attachés | 3 ou 15 couleurs + transparent parmi 4096 | `amiga-sprite` (structure DMA, paire attachée) | **validé par émulateur** (FS-UAE 3.0.3, A500, Kickstart 1.3) |
 | Atari Falcon 030 | logiciel 320×240 : 256 couleurs (8 bitplans) et couleur vraie 16 bits | 256 parmi 262 144, ou 65 536 couleurs (RGB 565) | `falcon-sprite`, `falcon-asm` (routines 68000 + `.prg`) | **validé par émulateur** (Hatari 2.4.1, TOS 4.04) |
@@ -90,6 +90,7 @@ sprite-cli export heros.rsprite --format zx-linear --out build/
 sprite-cli exporters heros.rsprite --options      # options --opt de chaque exporteur
 sprite-cli export heros.rsprite --format cpc-basic-ext --opt frames=0-3 --opt adresse=&9000 --out build/
 sprite-cli export heros.rsprite --format zx-boriel --out build/   # source Boriel ZX Basic
+sprite-cli export perso.rsprite --format msx-basic-sprites --opt screen=5 --out build/
 sprite-cli convert heros.rsprite --machine cpc --mode sw-mode0 --repair heros-cpc.rsprite
 sprite-cli import-png perso.png --machine c64 --mode hw-multicolor --rebuild-palette perso.rsprite
 sprite-cli matrix --format markdown --output docs/hardware/support-matrix.md

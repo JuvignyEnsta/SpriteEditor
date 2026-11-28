@@ -1,0 +1,106 @@
+% Image .dsk MSX de 720 Ko écrite par native::msx_dsk::build (FAT12, média
+% &F9, 1 440 secteurs de 512 octets, face 0 puis face 1 de chaque piste).
+% Décalages dans le fichier en hexadécimal : secteur s à s × 0x200.
+% Valeurs : constantes et affectations de build (BPB, RET en &1E, FAT,
+% entrées de répertoire) ; F9 FF FF en tête de FAT, EB FE 90, F9 en 0x15 et
+% C9 en 0x1E sont aussi vérifiés par le test image_layout_and_read_back.
+% Exemple de FAT : fichiers du même test (AUTOEXEC.BAS de 22 octets, puis
+% un fichier de 3 000 octets), chaîne 3 → 4 → 5 calculée à la main par la
+% règle de fat_set (le test relit la chaîne, il ne compare pas ces octets).
+\begin{tikzpicture}[
+    cell/.style={draw, font=\tiny, align=center, minimum height=0.8cm,
+      inner sep=1pt, anchor=north west},
+    lab/.style={font=\tiny\ttfamily, anchor=north, inner sep=1pt},
+    ttl/.style={font=\footnotesize\bfseries, anchor=south west},
+    fld/.style={draw, font=\tiny, align=center, minimum height=0.95cm,
+      inner sep=1pt, anchor=north west},
+    brace/.style={decorate, decoration={brace, amplitude=4pt, mirror}, thick}]
+
+  % ----------------------------------------------------- secteurs du disque
+  \node[ttl] at (0,0.1) {Fichier \texttt{.dsk} : 1\,440 secteurs de 512~octets (737\,280~octets, 80 pistes $\times$ 2 faces $\times$ 9 secteurs)};
+  \node[cell, minimum width=2.1cm, fill=enumhead] (s0) at (0,0)
+    {secteur 0\\amorçage + BPB};
+  \node[cell, minimum width=2.1cm, fill=classhead] (f1) at (s0.north east)
+    {secteurs 1--3\\FAT n\textsuperscript{o}~1};
+  \node[cell, minimum width=2.1cm, fill=classhead] (f2) at (f1.north east)
+    {secteurs 4--6\\FAT n\textsuperscript{o}~2 (copie)};
+  \node[cell, minimum width=2.6cm, fill=traithead] (rd) at (f2.north east)
+    {secteurs 7--13\\répertoire : 112 $\times$ 32~o};
+  \node[cell, minimum width=1.5cm, fill=white] (c2) at (rd.north east)
+    {grappe 2\\secteurs 14--15};
+  \node[cell, minimum width=1.5cm, fill=white] (c3) at (c2.north east)
+    {grappe 3\\secteurs 16--17};
+  \node[cell, minimum width=1.0cm, fill=white] (cd) at (c3.north east) {\dots};
+  \node[cell, minimum width=1.6cm, fill=white] (cl) at (cd.north east)
+    {grappe 714\\secteurs 1438--39};
+  \node[lab] at (s0.south west) {0};
+  \node[lab] at (f1.south west) {200};
+  \node[lab] at (f2.south west) {800};
+  \node[lab] at (rd.south west) {E00};
+  \node[lab] at (c2.south west) {1C00};
+  \node[lab] at (c3.south west) {2000};
+  \node[lab] at (cl.south west) {B3C00};
+  \node[lab] at (cl.south east) {B4000};
+  \draw[brace] ([yshift=-9pt]c2.south west) -- ([yshift=-9pt]cl.south east)
+    node[midway, below=4pt, font=\tiny] {données : 713 grappes de 2 secteurs (1~Kio), numérotées à partir de~2};
+
+  % ------------------------------------------------- secteur d'amorçage
+  \node[ttl] at (0,-2.0) {Secteur 0 : octets écrits par \texttt{build} (petit-boutiste ; tous les autres octets valent~0)};
+  \foreach \w/\t/\o/\f [count=\i from 0] in {
+      1.3/{\texttt{EB FE 90}\\saut}/00/enumhead,
+      1.9/{\texttt{"SPRITES\textvisiblespace"}\\nom OEM}/03/white,
+      1.1/{\texttt{00 02}\\512 o/sect.}/0B/classhead,
+      0.8/{\texttt{02}\\sect./gr.}/0D/classhead,
+      0.9/{\texttt{01 00}\\réservés}/0E/classhead,
+      0.7/{\texttt{02}\\FAT}/10/classhead,
+      1.0/{\texttt{70 00}\\112 entr.}/11/classhead,
+      1.0/{\texttt{A0 05}\\1\,440 sect.}/13/classhead,
+      0.8/{\texttt{F9}\\média}/15/enumhead,
+      0.95/{\texttt{03 00}\\sect./FAT}/16/classhead,
+      0.95/{\texttt{09 00}\\sect./piste}/18/classhead,
+      0.85/{\texttt{02 00}\\faces}/1A/classhead,
+      0.85/{\texttt{00 00}\\cachés}/1C/white,
+      1.1/{\texttt{C9}\\\texttt{RET}}/1E/enumhead,
+      1.2/{\texttt{00}\dots\\jusqu'à 1FF}/1F/white} {
+    \ifnum\i=0 \node[fld, minimum width=\w cm, fill=\f] (b\i) at (0,-2.1) {\t};
+    \else \pgfmathtruncatemacro{\j}{\i-1}
+      \node[fld, minimum width=\w cm, fill=\f] (b\i) at (b\j.north east) {\t};
+    \fi
+    \node[lab] at (b\i.south west) {\o};
+  }
+  \node[font=\tiny, anchor=north west, align=left, text width=16.2cm] at (0,-3.35)
+    {Démarrage (\emph{MSX2 Technical Handbook}, chap.~3) : la ROM du disque copie le secteur~0 en \texttt{\&C000}--\texttt{\&C0FF} ; si son premier octet vaut \texttt{\&EB} ou \texttt{\&E9}, elle appelle \texttt{\&C01E} (retenue à~0, puis à~1 pour MSX-DOS) : le \texttt{RET} rend la main, \texttt{MSXDOS.SYS} est absent, le Disk BASIC démarre et lance \texttt{AUTOEXEC.BAS}.};
+
+  % -------------------------------------------------------- FAT12
+  \node[ttl] at (0,-4.55) {FAT12 (deux entrées de 12~bits sur 3~octets) : fichiers du test \texttt{image\_layout\_and\_read\_back}};
+  \foreach \v/\c [count=\i from 0] in {F9/enumhead, FF/enumhead, FF/enumhead, FF/notebg, 4F/notebg, 00/notebg, 05/notebg, F0/notebg, FF/notebg} {
+    \node[fld, minimum width=1.0cm, minimum height=0.6cm, fill=\c] (a\i) at ({\i*1.0},-4.65) {\texttt{\v}};
+    \pgfmathtruncatemacro{\o}{\i}
+    \node[lab] at (a\i.south west) {20\o};
+  }
+  \draw[brace] ([yshift=-8pt]a0.south west) -- ([yshift=-8pt]a2.south east)
+    node[midway, below=4pt, font=\tiny, align=center] {entrées 0, 1 :\\\texttt{FF9} (média), \texttt{FFF}};
+  \draw[brace] ([yshift=-8pt]a3.south west) -- ([yshift=-8pt]a5.south east)
+    node[midway, below=4pt, font=\tiny, align=center] {entrées 2, 3 :\\\texttt{FFF}, \texttt{004}};
+  \draw[brace] ([yshift=-8pt]a6.south west) -- ([yshift=-8pt]a8.south east)
+    node[midway, below=4pt, font=\tiny, align=center] {entrées 4, 5 :\\\texttt{005}, \texttt{FFF}};
+  \node[font=\tiny, anchor=north west, align=left, text width=6.9cm] at (9.3,-4.65)
+    {entrée $n$ en $\lfloor 3n/2 \rfloor$ ; $n$ pair : 8~bits bas, puis 4~bits hauts dans le quartet bas de l'octet suivant ; $n$ impair : 4~bits bas dans le quartet haut, puis 8~bits hauts (\texttt{fat\_set}). \texttt{AUTOEXEC.BAS} (22~o) : grappe~2 ; fichier de 3\,000~o : grappes $3 \to 4 \to 5$, \texttt{FFF} = fin.};
+
+  % -------------------------------------------- entrée de répertoire
+  \node[ttl] at (0,-7.05) {Entrée de répertoire (32~octets, en \texttt{0xE00} + 32 $\times$ rang du fichier)};
+  \foreach \w/\t/\o/\f [count=\i from 0] in {
+      3.0/{nom (8)\\majuscules, espaces}/0/classhead,
+      1.5/{extension (3)}/8/classhead,
+      1.4/{attribut\\\texttt{20} (archive)}/B/enumhead,
+      4.0/{\texttt{00}\dots{} (ni date ni heure)}/C/white,
+      2.2/{première grappe\\(0 si fichier vide)}/1A/traithead,
+      2.8/{taille en octets (32~bits)}/1C/traithead} {
+    \ifnum\i=0 \node[fld, minimum width=\w cm, minimum height=0.7cm, fill=\f] (e\i) at (0,-7.15) {\t};
+    \else \pgfmathtruncatemacro{\j}{\i-1}
+      \node[fld, minimum width=\w cm, minimum height=0.7cm, fill=\f] (e\i) at (e\j.north east) {\t};
+    \fi
+    \node[lab] at (e\i.south west) {\o};
+  }
+  \node[lab] at (e5.south east) {20};
+\end{tikzpicture}

@@ -151,7 +151,10 @@ Modèles : l'export BASIC du CPC (section~\ref{sec:exp-basic}, ADR-050 :
 paramètres passés par \code{CALL}, disquette, programme en texte ASCII) et
 celui du ZX Spectrum (paramètres écrits par \code{POKE}, programme
 tokenisé sur cassette, famille~C compilée ; la
-section~\ref{sec:basic-zx-reuse} dit quand le suivre). La
+section~\ref{sec:basic-zx-reuse} dit quand le suivre) ; pour la
+famille~D, celui du MSX (instructions de sprites du BASIC, sans routine
+machine, disquette FAT12 ; section~\ref{sec:basic-msx-reuse}), pour
+lequel les étapes 2 et~3 sont sans objet. La
 machine suivante se choisit dans la première tranche de la proposition
 (\fichier{docs/requirements/proposition-export-basic.md}, §~4) ; la
 procédure générale de la section~\ref{sec:ajout-exporteur} s'applique en
@@ -201,15 +204,17 @@ plus de ce qui suit.
     exemple \code{petcat} pour le C64), absent d'un test qui ne peut pas le
     lancer.
   \item \textbf{Déclarer l'exporteur} dans \fichier{export.rs} :
-    identifiant \code{<machine>-basic}, \code{-basic-ext} ou
-    \code{-basic-native} ; \code{options()} renvoyant un tableau statique
+    identifiant \code{<machine>-basic}, \code{-basic-ext} ou, pour la
+    famille~D, \code{<famille>-basic-sprites} ; \code{options()} renvoyant un tableau statique
     d'\code{ExportOption} qui reprend, quand ils ont un sens, les noms du
     CPC (\code{adresse}, \code{ligne}, \code{pas}, \code{exemple},
     \code{data}, \code{frames}) ; manifeste qui donne la syntaxe d'appel,
     l'adresse, la forme des \code{DATA} et la taille de l'autre forme.
-    L'enregistrer dans \code{EXPORTERS} \emph{après} l'exporteur binaire
-    du mode, pour que \code{codegen::base\_exporter} continue de choisir
-    celui-ci. Statut \code{Experimental} tant que le programme n'a pas
+    Lui faire renvoyer \code{true} par \code{is\_basic\_program()}, pour
+    que \code{codegen::base\_exporter} l'écarte et continue de choisir
+    l'exporteur binaire du mode (test
+    \code{codegen::tests::base\_exporter\_skips\_basic\_programs}) ; le
+    placer dans \code{EXPORTERS} près des autres exporteurs de la machine. Statut \code{Experimental} tant que le programme n'a pas
     tourné dans un émulateur. Ajouter un test du modèle
     \code{cpc\_basic\_exports\_and\_options} (fichiers, options imposées,
     option inconnue et valeur invalide refusées).
@@ -491,9 +496,14 @@ plus de ce qui suit.
     hors de Cargo, de Xephyr pour toutes les cibles à fenêtre, et pour dcmoto de wine et
     des positions de ses menus ;
   \item export BASIC (28~novembre 2026, ADR-050) : seulement l'Amstrad CPC
-    464/664/6128, familles~A et~B, modes 0 à~2, et le ZX Spectrum 48K (et
-    128K en mode~48), familles~A et~C ; ni le CPC Plus ni les
-    autres machines (proposition, §~4) ; la routine ne découpe pas un
+    464/664/6128, familles~A et~B, modes 0 à~2, le ZX Spectrum 48K (et
+    128K en mode~48), familles~A et~C, et le MSX (MSX1, MSX2, MSX2+,
+    turbo~R), famille~D en sprites matériels ; ni le CPC Plus ni les
+    autres machines (proposition, §~4), ni la famille~A du MSX (modes
+    bitmap) ; sur le MSX, pas de plans combinés par OU (bit CC) des
+    scènes, palette du premier sprite seulement, sprites tous de même
+    taille, exemple centré sur 192~lignes et cadencé pour 60~Hz
+    (section~\ref{sec:basic-msx-program}) ; la routine ne découpe pas un
     sprite au bord de l'écran, elle ne le dessine pas ; sur le Spectrum,
     $x$ est arrondi à la colonne (routine alignée sur l'octet) ; pas de
     sauvegarde ni de restauration du fond (seconde tranche, obligatoire) :
@@ -722,6 +732,24 @@ dépasse 255~lignes, \code{dai-asm} écrit désormais
 \enquote{\texttt{Pas de programme d'exemple : la routine compte les lignes
 sur 8 bits (au plus 255) et le sprite en a 260.}} au lieu du message sur la
 limite de 11\,500~octets.
+
+Constatés pendant la rédaction de la partie MSX de l'export BASIC
+(28~novembre 2026) et \textbf{corrigés} le même jour :
+\begin{itemize}
+  \item \textbf{source des exports de code} : \code{MsxBasicSprites},
+    enregistré avant \code{Msx1Patterns} et \code{Msx2Sprites}, était
+    choisi par \code{codegen::base\_exporter} pour \code{msx1/hw-sprite}
+    et \code{hw-sprite-m2} ; \code{code-c}, \code{code-rust} et
+    \code{code-python} auraient recopié le \code{.bas} et la disquette.
+    Correction : \code{Exporter::is\_basic\_program()}, écarté par
+    \code{base\_exporter}, entrée déplacée après \code{\&MSX2\_ROM} et
+    test \code{codegen::tests::base\_exporter\_skips\_basic\_programs}
+    (section~\ref{sec:basic-msx-archi}) ;
+  \item \textbf{identifiant} : \code{msx-basic-sprites} ne suivait pas la
+    convention \code{<machine>-basic-native} de la proposition (§~2) ; la
+    proposition et ADR-050 adoptent \code{<famille>-basic-sprites} pour la
+    famille~D (un exporteur pour toute la famille MSX).
+\end{itemize}
 
 \section{Feuille de route}
 \label{sec:roadmap}
@@ -1051,7 +1079,20 @@ un serveur Xephyr commun) et, du \textbf{jalon~5} (en cours d'après le
     converties par \code{to\_zxbasm}) ; vérifiés dans ZXSEC avec 0~point
     différent ; 59~exporteurs ; 8~tests de plus dans le source, non
     exécutés pour cette rédaction (sections~\ref{sec:basic-zx-archi},
-    \ref{sec:basic-zx-tests} et~\ref{sec:basic-zx-verif}).
+    \ref{sec:basic-zx-tests} et~\ref{sec:basic-zx-verif}) ;
+  \item export BASIC du MSX (28~novembre 2026, ADR-050, hors cahier) :
+    famille~D (\code{msx-basic-sprites} : \code{SPRITE\$},
+    \code{PUT SPRITE} et, en sprites mode~2, \code{COLOR SPRITE\$} et
+    \code{COLOR=}, sans routine machine) pour \code{msx1/hw-sprite} et
+    \code{hw-sprite-m2} du MSX2, du MSX2+ et du turbo~R ; \code{DATA}
+    choisies sur la longueur du texte ; disquette 720~Ko FAT12 avec
+    \code{AUTOEXEC.BAS} écrite par \code{native::msx\_dsk} ; ligne du haut
+    d'un plan en $y + 1$ établie en émulateur ; vérifié dans msxec (ROM de
+    1983, 1985, 1988 et Disk BASIC~1.0) et openMSX (FS-A1GT) avec 0~pixel
+    différent ; \code{msxemu::openmsx\_raw\_disk} ; 60~exporteurs ;
+    4~tests de plus, 341 au total, exécutés le 28~novembre 2026
+    (sections~\ref{sec:basic-msx-archi}, \ref{sec:basic-msx-tests}
+    et~\ref{sec:basic-msx-verif}).
 \end{itemize}
 
 Restent pour le jalon~5, d'après le \fichier{README.md} et l'état réel du
@@ -1135,9 +1176,12 @@ code :
     \code{ilbmtoppm} corrigé) ; instantanés
     pour vérification manuelle dans Retro Virtual Machine.
   \item[Exports BASIC] suite de la première tranche de la proposition
-    (§~4), après le CPC et le ZX Spectrum (faits le 28~novembre 2026) :
-    MSX (famille~D pour les sprites matériels, A pour les modes bitmap ;
-    openMSX), C64 (D, registres du VIC-II, et~A ; petcat et VICE),
+    (§~4), après le CPC, le ZX Spectrum et la famille~D du MSX (faits le
+    28~novembre 2026) : famille~A du MSX pour les modes bitmap et
+    SCREEN~10 à~12 (\code{DEFUSR}, \code{USR}, paramètres par
+    \code{POKE} ; disquette de \code{native::msx\_dsk}), puis plans
+    combinés par OU des scènes MSX2 dans la famille~D ;
+    C64 (D, registres du VIC-II, et~A ; petcat et VICE),
     Sinclair QL (A et~B, procédure résidente ; sQLux), Apple //e (A et~B,
     vecteur \code{\&} ; MAME) ; puis, à la demande, Oric, Thomson, SAM,
     Enterprise, DAI, Archimedes, PC, Next, Atari ST, Amiga et TI-99/4A ;

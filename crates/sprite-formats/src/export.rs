@@ -275,6 +275,11 @@ pub trait Exporter: Sync {
     fn is_native(&self) -> bool {
         self.status() != ExportStatus::Generic
     }
+    /// Vrai pour un export de **programme BASIC** (ses fichiers ne sont pas
+    /// des données brutes : [`crate::codegen::base_exporter`] l'écarte).
+    fn is_basic_program(&self) -> bool {
+        false
+    }
     /// Options acceptées (`--opt clé=valeur`) ; aucune par défaut.
     fn options(&self) -> &'static [ExportOption] {
         &[]
@@ -326,6 +331,7 @@ static EXPORTERS: &[&dyn Exporter] = &[
     &MSX1_ROM,
     &Msx2Sprites,
     &MSX2_ROM,
+    &MsxBasicSprites,
     &Msx2Bitmap,
     &Msx2BitmapAsm,
     &EpLinear,
@@ -4742,6 +4748,9 @@ fn zx_basic_sprites(ctx: &ExportContext<'_>) -> Result<ZxBasicInput, FormatError
 pub struct ZxBasic;
 
 impl Exporter for ZxBasic {
+    fn is_basic_program(&self) -> bool {
+        true
+    }
     fn id(&self) -> &'static str {
         "zx-basic"
     }
@@ -4854,6 +4863,9 @@ const ZX_BORIEL_OPTIONS: &[ExportOption] = &[
 pub struct ZxBoriel;
 
 impl Exporter for ZxBoriel {
+    fn is_basic_program(&self) -> bool {
+        true
+    }
     fn id(&self) -> &'static str {
         "zx-boriel"
     }
@@ -4902,6 +4914,242 @@ impl Exporter for ZxBoriel {
                 name: format!("{}.bas", ctx.base),
                 bytes: text.into_bytes(),
             }],
+            manifest,
+            records: Vec::new(),
+        })
+    }
+}
+
+/// Options de l'export BASIC à sprites matériels du MSX.
+const MSX_BASIC_SPRITES_OPTIONS: &[ExportOption] = &[
+    ExportOption {
+        name: "screen",
+        description: "mode d'écran : 1, 2 ou 3 (MSX1) ; 4, 5 ou 7 (MSX2 et suivants)",
+        default: "2 (MSX1), 5 (MSX2 et suivants)",
+    },
+    ExportOption {
+        name: "agrandi",
+        description: "sprites agrandis ×2 (oui/non)",
+        default: "non",
+    },
+    ExportOption {
+        name: "ligne",
+        description: "premier numéro de ligne",
+        default: "10",
+    },
+    ExportOption {
+        name: "pas",
+        description: "pas de numérotation",
+        default: "10",
+    },
+    ExportOption {
+        name: "exemple",
+        description: "ajouter le programme d'exemple (oui/non)",
+        default: "oui",
+    },
+    ExportOption {
+        name: "data",
+        description: "forme des DATA : auto, hex ou decimal",
+        default: "auto (la plus courte)",
+    },
+    ExportOption {
+        name: "frames",
+        description: "frames exportées de chaque sprite, « a-b » (numéros à partir de 0)",
+        default: "toutes",
+    },
+];
+
+/// MSX, BASIC famille D : `SPRITE$`, `PUT SPRITE` (et `COLOR SPRITE$` en
+/// mode 2).
+pub struct MsxBasicSprites;
+
+impl Exporter for MsxBasicSprites {
+    fn is_basic_program(&self) -> bool {
+        true
+    }
+    fn id(&self) -> &'static str {
+        "msx-basic-sprites"
+    }
+    fn name(&self) -> &'static str {
+        "MSX : programme MSX-BASIC à sprites matériels (SPRITE$, PUT SPRITE)"
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::EmulatorVerified
+    }
+    fn description(&self) -> &'static str {
+        "Programme MSX-BASIC ASCII (.bas) et disquette 720 Ko (.dsk : SPRITES.BAS et AUTOEXEC.BAS qui le \
+         lance au démarrage du Disk BASIC). SCREEN m,taille ; chaque frame est chargée depuis des DATA à \
+         somme de contrôle (hexadécimal ou décimal, le plus court) dans SPRITE$(motif), les frames de \
+         chaque sprite ayant des numéros de motif consécutifs (listés en tête du programme). MSX1 : \
+         PUT SPRITE plan,(x,y),couleur,motif. MSX2 et suivants (sprites mode 2) : palette par COLOR=(i,r,g,b), \
+         16 octets de couleur par frame dans C$(motif), COLOR SPRITE$(plan)=C$(motif) puis \
+         PUT SPRITE plan,(x,y),,motif. Exemple : premier sprite animé au centre. Vérifié dans msxec \
+         (ROM MSX BASIC 1983, 1985 et 1988 avec Disk BASIC 1.0) et openMSX (turbo R) : sprite-verify msx-basic."
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        (machine == "msx1" && mode == "hw-sprite")
+            || (is_msx2_family(machine) && mode == "hw-sprite-m2")
+    }
+    fn options(&self) -> &'static [ExportOption] {
+        MSX_BASIC_SPRITES_OPTIONS
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        use crate::basic::msx::{Example, Params, SpriteData, SpriteMode, program};
+        let mode = if ctx.mode.id == "hw-sprite" {
+            SpriteMode::Mode1
+        } else {
+            SpriteMode::Mode2
+        };
+        let range = frame_range(ctx.options)?;
+        let mut sprites = Vec::new();
+        let mut size = None;
+        for &sref in &ctx.sprites {
+            let sprite = ctx.project.sprite(sref)?;
+            if *size.get_or_insert(sprite.size) != sprite.size {
+                return Err(FormatError::Unsupported(format!(
+                    "sprite « {} » : tous les sprites doivent avoir la même taille (registre global du VDP)",
+                    sprite.name
+                )));
+            }
+            let cc = ColorContext::for_sprite(ctx.mode, ctx.project, sprite);
+            let frames: Vec<_> = scoped_frames(ctx.project, &[sref])
+                .into_iter()
+                .enumerate()
+                .filter(|(i, _)| range.is_none_or(|(a, b)| (a..=b).contains(i)))
+                .map(|(_, f)| f)
+                .collect();
+            if frames.is_empty() {
+                return Err(FormatError::Unsupported(format!(
+                    "sprite « {} » : aucune frame dans l'intervalle demandé",
+                    sprite.name
+                )));
+            }
+            let mut data = SpriteData {
+                name: crate::basic::ascii_text(&sprite.name),
+                patterns: Vec::new(),
+                colors: Vec::new(),
+                color: cc.codes.get(1).map_or(15, |c| c.0 as u8),
+            };
+            for f in &frames {
+                match mode {
+                    SpriteMode::Mode1 => data.patterns.push(msx1::encode_pattern(f.frame)?),
+                    SpriteMode::Mode2 => {
+                        data.patterns.push(msx2::encode_pattern(f.frame)?);
+                        data.colors.push(msx2::encode_colors(f.frame, &cc.codes)?);
+                    }
+                }
+            }
+            sprites.push(data);
+        }
+        let first = ctx
+            .sprites
+            .first()
+            .map(|r| ctx.project.sprite(*r))
+            .transpose()?
+            .ok_or_else(|| FormatError::Unsupported("aucun sprite".into()))?;
+        let palette: Vec<(u8, u8, u8)> = ColorContext::for_sprite(ctx.mode, ctx.project, first)
+            .codes
+            .iter()
+            .map(|c| {
+                (
+                    ((c.0 >> 6) & 7) as u8,
+                    ((c.0 >> 3) & 7) as u8,
+                    (c.0 & 7) as u8,
+                )
+            })
+            .collect();
+        let default_screen = match mode {
+            SpriteMode::Mode1 => 2,
+            SpriteMode::Mode2 => 5,
+        };
+        let (start, step) = crate::basic::numbering(ctx.options, 65529)?;
+        let title = format!(
+            "{} - {}",
+            crate::basic::ascii_text(&ctx.project.name),
+            crate::basic::ascii_text(ctx.machine.name)
+        );
+        let g = program(&Params {
+            start,
+            step,
+            data: crate::basic::data_choice(ctx.options)?,
+            mode,
+            screen: ctx.options.number("screen", default_screen, 1..=12)? as u8,
+            size: first.size.width,
+            magnified: ctx.options.flag("agrandi", false)?,
+            palette,
+            example: if ctx.options.flag("exemple", true)? {
+                Some(Example {
+                    fps: first.animations.first().map_or(8.0, |a| a.fps),
+                })
+            } else {
+                None
+            },
+            sprites: &sprites,
+            title: &title,
+        })?;
+        let ascii = crate::native::msx_dsk::basic_ascii(&g.text);
+        let dsk = crate::native::msx_dsk::build(&[
+            crate::native::msx_dsk::DskFile {
+                name: "AUTOEXEC.BAS".into(),
+                bytes: crate::native::msx_dsk::basic_ascii("10 RUN\"SPRITES.BAS\""),
+            },
+            crate::native::msx_dsk::DskFile {
+                name: "SPRITES.BAS".into(),
+                bytes: ascii,
+            },
+        ])?;
+        let mut manifest = vec![format!(
+            "{}.bas : MSX-BASIC ({}) ; DATA en {} ({} caractères, {} en {}).",
+            ctx.base,
+            match mode {
+                SpriteMode::Mode1 => "MSX1 et suivants, PUT SPRITE plan,(x,y),couleur,motif",
+                SpriteMode::Mode2 =>
+                    "MSX2 et suivants, COLOR SPRITE$(plan)=C$(motif):PUT SPRITE plan,(x,y),,motif",
+            },
+            g.data.label(),
+            g.text.len(),
+            g.other_len,
+            match g.data {
+                crate::basic::DataFormat::Hex => "décimal",
+                crate::basic::DataFormat::Decimal => "hexadécimal",
+            }
+        )];
+        for (n, s) in sprites.iter().enumerate() {
+            manifest.push(format!(
+                "sprite {n} : « {} », motifs {} à {}{}",
+                s.name,
+                g.first_patterns[n],
+                g.first_patterns[n] + s.patterns.len() as u32 - 1,
+                match mode {
+                    SpriteMode::Mode1 => format!(", couleur {}", s.color),
+                    SpriteMode::Mode2 => String::new(),
+                }
+            ));
+        }
+        manifest.push(format!(
+            "{}.dsk : disquette 720 Ko, SPRITES.BAS et AUTOEXEC.BAS (RUN\"SPRITES.BAS\") lancé au démarrage du Disk BASIC.",
+            ctx.base
+        ));
+        if mode == SpriteMode::Mode2 {
+            manifest
+                .push("palette : celle du premier sprite (COLOR=), partagée avec l'écran.".into());
+        }
+        if let Some(l) = g.example_line {
+            manifest.push(format!(
+                "exemple à partir de la ligne {l} : premier sprite au centre (plan 0), frames enchaînées (TIME)."
+            ));
+        }
+        Ok(ExportOutput {
+            files: vec![
+                OutputFile {
+                    name: format!("{}.bas", ctx.base),
+                    bytes: g.text.into_bytes(),
+                },
+                OutputFile {
+                    name: format!("{}.dsk", ctx.base),
+                    bytes: dsk,
+                },
+            ],
             manifest,
             records: Vec::new(),
         })
@@ -5110,6 +5358,9 @@ fn cpc_basic_export(
 pub struct CpcBasic;
 
 impl Exporter for CpcBasic {
+    fn is_basic_program(&self) -> bool {
+        true
+    }
     fn id(&self) -> &'static str {
         "cpc-basic"
     }
@@ -5142,6 +5393,9 @@ impl Exporter for CpcBasic {
 pub struct CpcBasicExt;
 
 impl Exporter for CpcBasicExt {
+    fn is_basic_program(&self) -> bool {
+        true
+    }
     fn id(&self) -> &'static str {
         "cpc-basic-ext"
     }
@@ -6886,6 +7140,78 @@ mod tests {
                 "cpc-basic",
                 &ExportScope::Project,
                 &opts(&["frames=5-6"])
+            )
+            .is_err()
+        );
+    }
+
+    /// Export MSX-BASIC à sprites matériels : MSX1 et mode 2, disquette,
+    /// options, refus.
+    #[test]
+    fn msx_basic_sprites_export() {
+        let opts = |list: &[&str]| ExportOptions::parse(list.iter().copied()).unwrap();
+        let mut p = project("msx1", "hw-sprite");
+        let size = p.sheets[0].sprites[0].size;
+        let f = p.frame_mut(SpriteRef::new(0, 0).anim(0).frame(0)).unwrap();
+        for q in size.rect().points().filter(|q| (q.x + q.y) % 2 == 0) {
+            f.paint(q, Ink::Color(1), Transparency::Index(0));
+        }
+        let files = run_export(&p, "msx-basic-sprites", &ExportScope::Project).unwrap();
+        let text = String::from_utf8_lossy(&files[0].bytes).into_owned();
+        assert!(text.contains("SPRITE$(P)=S$"));
+        assert!(text.contains("PUT SPRITE 0,("));
+        let dsk = files.iter().find(|f| f.name.ends_with(".dsk")).unwrap();
+        assert_eq!(dsk.bytes.len(), 737_280);
+        assert_eq!(&dsk.bytes[7 * 512..7 * 512 + 11], b"AUTOEXECBAS");
+        assert_eq!(&dsk.bytes[7 * 512 + 32..7 * 512 + 43], b"SPRITES BAS");
+        let files = run_export_with(
+            &p,
+            "msx-basic-sprites",
+            &ExportScope::Project,
+            &opts(&[
+                "screen=1",
+                "agrandi=oui",
+                "ligne=1000",
+                "pas=5",
+                "exemple=non",
+                "data=decimal",
+            ]),
+        )
+        .unwrap();
+        let text = String::from_utf8_lossy(&files[0].bytes).into_owned();
+        assert!(text.starts_with("1000 "));
+        assert!(text.contains("SCREEN 1,"));
+        assert!(!text.contains("PUT SPRITE 0,("));
+        assert!(!text.contains("DATA \""));
+        for bad in ["screen=5", "inconnue=1", "frames=4-5", "agrandi=peut-etre"] {
+            assert!(
+                run_export_with(
+                    &p,
+                    "msx-basic-sprites",
+                    &ExportScope::Project,
+                    &opts(&[bad])
+                )
+                .is_err(),
+                "{bad}"
+            );
+        }
+        let mut p2 = project("msx2", "hw-sprite-m2");
+        let size = p2.sheets[0].sprites[0].size;
+        let f = p2.frame_mut(SpriteRef::new(0, 0).anim(0).frame(0)).unwrap();
+        for q in size.rect().points().filter(|q| q.x % 3 != 0) {
+            f.paint(q, Ink::Color(1 + q.y as u32 % 15), Transparency::Index(0));
+        }
+        let files = run_export(&p2, "msx-basic-sprites", &ExportScope::Project).unwrap();
+        let text = String::from_utf8_lossy(&files[0].bytes).into_owned();
+        assert!(text.contains("SCREEN 5,"));
+        assert!(text.contains("COLOR=(1,"));
+        assert!(text.contains("COLOR SPRITE$(0)=C$(F)"));
+        assert!(
+            run_export_with(
+                &p2,
+                "msx-basic-sprites",
+                &ExportScope::Project,
+                &opts(&["screen=2"])
             )
             .is_err()
         );

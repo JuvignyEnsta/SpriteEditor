@@ -38,7 +38,9 @@ statut dépend de la machine du projet : \enquote{validé par émulateur} pour
 un projet MSX1 (msxec et openMSX), \enquote{validé par tests (vecteurs)}
 pour un projet TI-99/4A, aucun émulateur de TI-99/4A n'ayant été utilisé.
 La boîte d'export, le manifeste, la CLI (\texttt{exporters projet.rsprite})
-et la matrice de support affichent le statut propre à la machine. La cartouche d'exemple \id{msx1-rom} est propre au MSX1. Le
+et la matrice de support affichent le statut propre à la machine. La cartouche d'exemple \id{msx1-rom} et le programme BASIC
+\id{msx-basic-sprites} (section~\ref{sec:basic-msx}) sont propres au
+MSX1. Le
 manifeste donne, pour chaque frame, le numéro de motif et la couleur :
 \begin{lstlisting}
   motif #0   sprite1/défaut/0                 numéro de motif   0, couleur 15
@@ -162,6 +164,13 @@ cartouche, qui programme le VDP directement, a été exécutée dans
 openMSX 19.1 sur la machine C-BIOS MSX2+ et sur un Panasonic FS-A1GT
 (en mode Z80, celui dans lequel le BIOS du turbo~R lance une cartouche) :
 0 pixel différent, combinaison OU comprise.
+
+Pour afficher ces sprites depuis le BASIC du MSX2, sans assembleur,
+l'exporteur \ui{MSX : programme MSX-BASIC à sprites matériels (SPRITE\$,
+PUT SPRITE)} (\id{msx-basic-sprites}) produit un programme qui règle la
+palette, charge les motifs et les couleurs de ligne, et les affiche par
+\texttt{COLOR SPRITE\$} et \texttt{PUT SPRITE}, avec une disquette qui
+démarre seule (section~\ref{sec:basic-msx-m2}).
 
 \section{Amstrad CPC Plus : sprites de l'ASIC}
 

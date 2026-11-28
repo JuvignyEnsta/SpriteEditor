@@ -153,7 +153,32 @@ pub fn openmsx_raw_with(
     secs: u32,
     systemroms: Option<&Path>,
 ) -> Result<Image, String> {
-    openmsx_capture(dir, rom, machine, tag, secs, systemroms, false)
+    openmsx_capture(
+        dir,
+        ("-cart", &dir.join(rom)),
+        machine,
+        tag,
+        secs,
+        systemroms,
+        false,
+    )
+}
+
+/// Comme [`openmsx_raw_with`], avec une **disquette** (`-diska`, image
+/// `.dsk` ou répertoire) au lieu d'une cartouche : le Disk BASIC lance
+/// `AUTOEXEC.BAS` au démarrage.
+///
+/// # Erreurs
+/// Échec du lancement, capture absente ou de taille inattendue.
+pub fn openmsx_raw_disk(
+    dir: &Path,
+    disk: &Path,
+    machine: &str,
+    tag: &str,
+    secs: u32,
+    systemroms: Option<&Path>,
+) -> Result<Image, String> {
+    openmsx_capture(dir, ("-diska", disk), machine, tag, secs, systemroms, false)
 }
 
 /// Comme [`openmsx_raw_with`] (ROM système éventuelles), mais capture brute
@@ -171,12 +196,20 @@ pub fn openmsx_raw_double(
     secs: u32,
     systemroms: Option<&Path>,
 ) -> Result<Image, String> {
-    openmsx_capture(dir, rom, machine, tag, secs, systemroms, true)
+    openmsx_capture(
+        dir,
+        ("-cart", &dir.join(rom)),
+        machine,
+        tag,
+        secs,
+        systemroms,
+        true,
+    )
 }
 
 fn openmsx_capture(
     dir: &Path,
-    rom: &str,
+    media: (&str, &Path),
     machine: &str,
     tag: &str,
     secs: u32,
@@ -212,8 +245,8 @@ fn openmsx_capture(
     .map_err(|e| e.to_string())?;
     let status = crate::capture::on_display("timeout")?
         .arg((secs + 34).to_string())
-        .args(["openmsx", "-machine", machine, "-cart"])
-        .arg(dir.join(rom))
+        .args(["openmsx", "-machine", machine, media.0])
+        .arg(media.1)
         .arg("-script")
         .arg(&script)
         .env("HOME", &home)

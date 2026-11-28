@@ -85,6 +85,10 @@
     ligne ; masque par cellule entière, position à 8 points près
     (sections~\ref{sec:nick-attr} et~\ref{sec:ep-attr-contraintes},
     figure~\ref{fig:ep-attr}).
+  \item[AUTOEXEC.BAS] sur MSX, programme BASIC que le Disk BASIC exécute
+    seul au démarrage s'il est sur la disquette. Celui de
+    \id{msx-basic-sprites} tient en une ligne, \texttt{10
+    RUN"SPRITES.BAS"} (section~\ref{sec:basic-msx-charger}).
   \item[Avant-plan, fond (DAI)] les deux couleurs d'un champ de 8 points
     en 16 couleurs : l'octet haut du champ dit, point par point, laquelle
     s'applique (1 = avant-plan) ; l'octet bas donne les deux numéros de
@@ -192,6 +196,11 @@
   \item[Color clash] débordement de couleurs lorsqu'un bloc d'attributs
     devrait afficher plus de couleurs que le matériel ne le permet
     (section~\ref{sec:clash}).
+  \item[COLOR SPRITE\$] instruction du MSX-BASIC des MSX2 et suivants
+    (sprites en mode~2) : \texttt{COLOR SPRITE\$(plan)=c\$} donne à chacune des 16
+    lignes du \emph{plan} la couleur d'un caractère de \texttt{c\$}
+    (index de palette dans les bits 0 à~3) ; employée par
+    \id{msx-basic-sprites} (section~\ref{sec:basic-msx-m2}).
   \item[Combinaison OU] sur MSX2, affichage de deux sprites superposés dont
     le moins prioritaire a le bit CC : l'index affiché est le OU binaire des
     deux index (5 OU 10 = 15), ce qui donne trois couleurs avec deux sprites
@@ -258,10 +267,21 @@
   \item[Diagnostic] problème détecté par le validateur, avec une sévérité
     (erreur, avertissement, information), une localisation, une suggestion et
     un code stable (tableau~\ref{tab:diagnostics}).
+  \item[Disk BASIC] extension du MSX-BASIC contenue dans la ROM du
+    lecteur de disquette : instructions de fichiers (\texttt{FILES},
+    \texttt{RUN"\ldots"}, \texttt{SAVE}\ldots) et lancement
+    d'\fichier{AUTOEXEC.BAS} au démarrage. La vérification de
+    \id{msx-basic-sprites} a employé la version~1.0
+    (section~\ref{sec:basic-msx-charger}).
   \item[Disquette \fichier{.dsk} (CPC)] image de disquette au format
     \enquote{MV - CPCEMU}, lue par les émulateurs de CPC. Les exports BASIC
     du CPC en produisent une, au format DATA d'AMSDOS, qui contient le
     programme \fichier{SPRITES.BAS} (section~\ref{sec:basic-charger}).
+  \item[Disquette \fichier{.dsk} (MSX)] image brute d'une disquette
+    double face de 720~Kio au format FAT12 du MSX-DOS (1440 secteurs de
+    512~octets). Celle de \id{msx-basic-sprites} contient
+    \fichier{SPRITES.BAS} et \fichier{AUTOEXEC.BAS}
+    (section~\ref{sec:basic-msx-charger}).
   \item[DLGR] double basse résolution de l'Apple~//e : 80×48 blocs de
     16 couleurs ; chaque colonne de la page texte montre un octet de la
     mémoire auxiliaire puis un octet de la mémoire principale
@@ -309,6 +329,10 @@
     sur Spectrum) ; D, instructions de sprites du BASIC d'origine. A et B
     existent pour le CPC, A et C pour le Spectrum ; D est prévue
     (section~\ref{sec:basic-familles}).
+  \item[FAT12] système de fichiers du MSX-DOS et des disquettes de PC, à
+    table d'allocation de 12~bits par grappe ; format des disquettes
+    \fichier{.dsk} de \id{msx-basic-sprites} (720~Kio, descripteur de
+    média \texttt{\&F9}).
   \item[FIXBIAS] registre de Nick (port \texttt{\&80}, valeur 0 à 31) : en
     PIXEL et en LPIXEL 16 couleurs et en ATTRIBUTE, les couleurs 8 à 15 sont les octets de couleur
     $8 \times \text{FIXBIAS}$ à $8 \times \text{FIXBIAS} + 7$, un bloc de
@@ -528,7 +552,18 @@
     près (section~\ref{sec:ql-mot}, figure~\ref{fig:ql-mot}).
   \item[Motif] (\emph{pattern}) sur Spectrum Next, image 16×16 stockée dans
     la mémoire de motifs de 16~Ko (64 motifs 8 bits ou 128 motifs 4 bits) ;
-    un sprite affiche un motif désigné par ses attributs.
+    un sprite affiche un motif désigné par ses attributs. Sur MSX, image
+    de 8×8 ou 16×16 points (8 ou 32~octets) de la table des motifs du VDP,
+    256 en 8×8, 64 en 16×16, définie en BASIC par \texttt{SPRITE\$} ;
+    \id{msx-basic-sprites} fait de chaque frame un motif
+    (section~\ref{sec:basic-msx}).
+  \item[MSX-BASIC] BASIC de Microsoft en ROM des MSX (version~1.0 sur
+    MSX1, 2.0 sur MSX2, 3.0 sur MSX2+, 4.0 sur turbo~R) ; il sait définir et placer les
+    sprites matériels (\texttt{SPRITE\$}, \texttt{PUT SPRITE}), ce
+    qu'emploie \id{msx-basic-sprites} (section~\ref{sec:basic-msx}).
+  \item[msxec] émulateur MSX de l'auteur de cpcec \cite{msxec} ; la
+    version 20241224, avec les ROM MSX BASIC de Microsoft et le Disk
+    BASIC~1.0, sert à \lstinline{sprite-verify msx-basic}.
   \item[Multicolore] mode des sprites C64 où chaque pixel, deux fois plus
     large, est codé sur une paire de bits (figure~\ref{fig:c64mc}).
   \item[NEWVIDEO] registre de l'Apple IIGS en \texttt{\$C029} : bit~7
@@ -595,6 +630,11 @@
     \emph{ATTRIBUTE}.
   \item[Placement] dans une scène, une frame d'un sprite posée à une position
     (x, y) ; le numéro du placement est sa priorité.
+  \item[Plan de sprite] sur MSX (TMS9918, V9938, V9958), l'une des 32
+    entrées de la table des attributs des sprites (0 à 31) : position,
+    motif et, sur MSX1, couleur ; le plan~0 passe devant les autres. En
+    BASIC, \texttt{PUT SPRITE} prend un numéro de plan
+    (section~\ref{sec:basic-msx-appel}).
   \item[Planche] groupe nommé de sprites d'un projet.
   \item[Point de remplissage] en mode remplissage de l'Apple IIGS, point
     d'index~0, affiché avec la couleur de son voisin de gauche ; dans
@@ -611,6 +651,10 @@
     placement~1 est devant, comme le sprite matériel~0 des VDP et du VIC-II.
     Au-delà d'une limite par ligne, ce sont les sprites de plus faible
     priorité qui ne sont pas affichés.
+  \item[PUT SPRITE] instruction du MSX-BASIC :
+    \texttt{PUT SPRITE plan,(x,y),couleur,motif} place un plan de sprite ;
+    le VDP en affiche la ligne du haut à la ligne $y+1$
+    (section~\ref{sec:basic-msx-appel}).
   \item[QDOS] système d'exploitation du Sinclair QL, en ROM, avec son
     BASIC (SuperBASIC). Le programme d'exemple de \id{ql-asm} utilise son
     appel \texttt{TRAP~\#0} (passage en mode superviseur) puis masque les
@@ -747,6 +791,9 @@
     (MAME emploie 0--3, 4--7, 8--11, 12--15) ; la conversion et l'import
     les construisent colonne par colonne (sections~\ref{sec:iigs-640}
     et~\ref{sec:conv-iigs-640}, figure~\ref{fig:iigs-640}).
+  \item[SPRITE\$] variable système du MSX-BASIC :
+    \texttt{SPRITE\$(motif)=s\$} copie les 8 ou 32~octets de \texttt{s\$}
+    dans la table des motifs du VDP (section~\ref{sec:basic-msx-programme}).
   \item[Sprite attaché] sur Amiga, paire de canaux de sprites (pair et
     impair) placés au même endroit, le sprite impair ayant le bit ATTACH :
     leurs bits forment un index de 4 bits, soit 15 couleurs (COLOR17 à 31)

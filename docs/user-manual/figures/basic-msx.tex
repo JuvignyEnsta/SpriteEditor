@@ -1,0 +1,130 @@
+% MSX : programme exporté par msx-basic-sprites (famille D)
+% (crates/sprite-formats/src/basic/msx.rs, native/msx_dsk.rs,
+% docs/hardware/verification.md, section [msx-basic]).
+%
+% Valeurs RÉELLES : export de la balle de 4 frames 16×16 (« balle-msx »,
+% projet msx1/hw-sprite) du chapitre BASIC :
+%   sprite 0 : motifs 0 à 3, couleur 15 ; SCREEN 2,2 ;
+%   exemple : PUT SPRITE 0,(120,87),15,F pour F = 0 à 3 ;
+%   le VDP affiche la ligne du haut du sprite en y + 1 (vérifié dans msxec
+%   et openMSX : modèle « y + 1 » = 0 pixel différent).
+% Disquette : image brute 720 Ko FAT12, AUTOEXEC.BAS = 10 RUN"SPRITES.BAS".
+% Le second sprite (motifs 4 et 5) est une illustration de la règle de
+% numérotation, en pointillés.
+\begin{tikzpicture}[font=\footnotesize\sffamily,x=1cm,y=1cm,
+    >={Stealth[length=2mm]}]
+  % Case de frame : #1 y, #2 style, #3 texte.
+  \newcommand{\frm}[3]{%
+    \node[draw=gray!70!black,#2,minimum width=2.6cm,minimum height=0.5cm,
+      anchor=west,font=\scriptsize\sffamily] at (0,#1) {#3};
+  }
+  % Case de motif : #1 y, #2 style, #3 texte.
+  \newcommand{\mot}[3]{%
+    \node[draw=gray!70!black,#2,minimum width=1.5cm,minimum height=0.5cm,
+      anchor=west,font=\scriptsize\ttfamily] at (4.0,#1) {#3};
+  }
+
+  % --- (a) Des frames aux plans ----------------------------------------------
+  \node[anchor=west,font=\small\sffamily\bfseries] at (-0.2,6.55)
+    {(a) Des frames du projet aux plans du VDP};
+
+  \node[anchor=south,font=\scriptsize\sffamily\bfseries] at (1.3,5.55)
+    {frames du projet};
+  \node[anchor=south,font=\scriptsize\sffamily\bfseries,align=center]
+    at (4.75,5.55) {table des motifs\\(VRAM)};
+
+  \frm{5.2}{fill=green!18}{sprite 0, frame 0}
+  \frm{4.6}{fill=green!18}{sprite 0, frame 1}
+  \frm{4.0}{fill=green!18}{sprite 0, frame 2}
+  \frm{3.4}{fill=green!18}{sprite 0, frame 3}
+  \frm{2.6}{dashed,fill=blue!6}{sprite 1, frame 0}
+  \frm{2.0}{dashed,fill=blue!6}{sprite 1, frame 1}
+
+  \mot{5.2}{fill=green!18}{motif 0}
+  \mot{4.6}{fill=green!18}{motif 1}
+  \mot{4.0}{fill=green!18}{motif 2}
+  \mot{3.4}{fill=green!18}{motif 3}
+  \mot{2.6}{dashed,fill=blue!6}{motif 4}
+  \mot{2.0}{dashed,fill=blue!6}{motif 5}
+  \node[font=\scriptsize\sffamily,align=center] at (4.75,1.2)
+    {\ldots{} jusqu'à 63 (16×16)\\ou 255 (8×8)};
+
+  \foreach \y in {5.2,4.6,4.0,3.4} \draw[->,green!40!black] (2.65,\y) -- (3.95,\y);
+  \foreach \y in {2.6,2.0} \draw[->,blue!50!black,dashed] (2.65,\y) -- (3.95,\y);
+  \node[font=\scriptsize\sffamily,align=center,text width=2.8cm]
+    at (1.3,1.05) {lues dans l'ordre des \texttt{DATA}, puis
+    \texttt{SPRITE\$(P)=S\$} avec \texttt{P} = 0, 1, 2\ldots};
+
+  % Accolade des motifs du sprite 0 et lien vers le plan 0.
+  \draw[decorate,decoration={brace,amplitude=4pt},thick]
+    (5.6,5.45) -- (5.6,3.15);
+  \node[anchor=west,font=\scriptsize\sffamily] at (5.75,3.75)
+    {\texttt{F} = 0 à 3};
+  \draw[->,orange!70!black,thick] (5.8,4.3) -- (7.15,4.95);
+
+  % Table des attributs.
+  \node[anchor=south,font=\scriptsize\sffamily\bfseries] at (8.9,5.55)
+    {table des attributs : 32 plans};
+  \node[draw=gray!70!black,fill=orange!25,minimum width=3.5cm,
+    minimum height=0.5cm,font=\scriptsize\sffamily,align=center]
+    at (8.9,5.0) {plan 0 : $y$ = 87, $x$ = 120,\\motif \texttt{F}, couleur 15};
+  \node[draw=gray!70!black,minimum width=3.5cm,minimum height=0.5cm,
+    font=\scriptsize\sffamily] at (8.9,4.2) {plan 1};
+  \node[font=\scriptsize\sffamily] at (8.9,3.7) {\ldots};
+  \node[draw=gray!70!black,minimum width=3.5cm,minimum height=0.5cm,
+    font=\scriptsize\sffamily] at (8.9,3.2) {plan 31 (le plus en arrière)};
+  \node[font=\scriptsize\ttfamily,align=center,text width=4.4cm]
+    at (8.9,2.25) {PUT SPRITE 0,(120,87),15,F};
+  \node[font=\scriptsize\sffamily,align=center,text width=4.6cm]
+    at (8.9,1.35) {mode~2 (MSX2 et suivants) :\\
+    \texttt{COLOR SPRITE\$(0)=C\$(F)} écrit les 16 couleurs de ligne
+    \emph{du plan}, puis \texttt{PUT SPRITE 0,(120,87),{},F}};
+
+  % Écran agrandi : lignes 85 à 90, colonnes 117 à 124.
+  \node[anchor=south,font=\scriptsize\sffamily\bfseries] at (13.75,5.55)
+    {écran (détail)};
+  \begin{scope}[shift={(12.1,2.3)}]
+    % Zone du sprite : à partir de la colonne 120 et de la ligne 88.
+    \fill[green!25] (1.2,0) rectangle (3.2,1.2);
+    \draw[step=0.4,gray!60] (0,0) grid (3.2,2.4);
+    \draw[green!40!black,very thick] (1.2,0) -- (1.2,1.2) -- (3.2,1.2);
+    \fill[red!20,opacity=0.6] (0,1.2) rectangle (3.2,1.6);
+    \foreach \l [count=\i from 0] in {90,89,88,87,86,85}
+      \node[anchor=east,font=\tiny\ttfamily] at (-0.05,0.2+0.4*\i) {\l};
+    \foreach \c [count=\i from 0] in {117,118,119,120,121,122,123,124}
+      \node[anchor=south,font=\tiny\ttfamily,rotate=90,anchor=west]
+        at (0.2+0.4*\i,2.45) {\c};
+    \draw[<-,red!60!black] (3.25,1.4) -- (3.6,1.9)
+      node[anchor=south west,font=\scriptsize\sffamily,align=left,
+        text=red!60!black,inner sep=1pt] {$y$ = 87\\(\texttt{PUT SPRITE})};
+    \draw[<-,green!40!black] (3.25,1.0) -- (3.6,0.5)
+      node[anchor=north west,font=\scriptsize\sffamily,align=left,
+        text=green!40!black,inner sep=1pt] {ligne du haut\\du sprite :\\$y+1$ = 88};
+    \node[font=\scriptsize\sffamily,align=center,text width=4cm]
+      at (1.6,-0.65) {colonne $x$ = 120 exacte ;\\le sprite (16×16) continue
+      vers le bas et la droite};
+  \end{scope}
+
+  % --- (b) Démarrage de la disquette -------------------------------------------
+  \node[anchor=west,font=\small\sffamily\bfseries] at (-0.2,-0.2)
+    {(b) Démarrage de la disquette \fichier{.dsk}};
+  \tikzset{boot/.style={draw=gray!70!black,rounded corners=2pt,
+    minimum height=1.5cm,text width=3.3cm,align=center,
+    font=\scriptsize\sffamily}}
+  \node[boot,fill=gray!20] (d) at (1.65,-1.5)
+    {disquette \fichier{<nom>.dsk}\\720~Ko, FAT12\\(lecteur A)};
+  \node[boot,fill=gray!10] (b) at (5.95,-1.5)
+    {ROM du disque : le secteur d'amorçage rend la main (\texttt{RET})
+    \\$\Rightarrow$ Disk BASIC};
+  \node[boot,fill=blue!10] (a) at (10.25,-1.5)
+    {\fichier{AUTOEXEC.BAS}\\lancé seul par le Disk BASIC :\\
+    \texttt{10 RUN"SPRITES.BAS"}};
+  \node[boot,fill=orange!20] (s) at (14.55,-1.5)
+    {\fichier{SPRITES.BAS} (ASCII)\\chargeur : \texttt{DATA} $\to$
+    \texttt{SPRITE\$}\\puis exemple : \texttt{PUT SPRITE}};
+  \draw[->,thick] (d) -- (b);
+  \draw[->,thick] (b) -- (a);
+  \draw[->,thick] (a) -- (s);
+  \node[font=\scriptsize\sffamily,text=blue!50!black] at (12.4,-2.6)
+    {sans \fichier{AUTOEXEC.BAS} : taper \texttt{RUN"SPRITES.BAS"}};
+\end{tikzpicture}

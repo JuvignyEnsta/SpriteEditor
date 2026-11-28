@@ -45,8 +45,8 @@ crates/
                                 msx2_bitmap,msx2plus,cpcplus,amiga,
                                 amiga_planar,sam,atari,next,thomson,oric,
                                 archimedes,enterprise,dai,ql,apple2,
-                                apple2gs,cpc_dsk,zx_tap}.rs
-                        basic/{mod,cpc,zx,zx_boriel}.rs
+                                apple2gs,cpc_dsk,zx_tap,msx_dsk}.rs
+                        basic/{mod,cpc,zx,zx_boriel,msx}.rs
   sprite-formats/tests/ workflow.rs
   sprite-cli/src/       main.rs
   sprite-app/src/       main.rs app.rs document.rs canvas.rs panels.rs
@@ -58,7 +58,7 @@ crates/
                         amiga.rs aga.rs amiga_sw.rs atari.rs next.rs
                         oric.rs thomson.rs vga.rs archimedes.rs enterprise.rs
                         dai.rs ql.rs apple2.rs apple2gs.rs cpc_basic.rs
-                        zx_basic.rs
+                        zx_basic.rs msx_basic.rs
 docs/
   developer/            architecture-decisions.md
   requirements/         traceability.md
@@ -76,6 +76,10 @@ docs/
   \item[Attribut série] octet de l'écran HIRES de l'Oric dont les bits 6 et
     5 sont à~0 : il change l'encre ou le papier pour la suite de la ligne et
     occupe une cellule de 6~pixels (\code{decode\_cell}).
+  \item[\code{AUTOEXEC.BAS} (MSX)] programme BASIC que le Disk BASIC
+    lance au démarrage s'il est sur la disquette ; l'export
+    \code{msx-basic-sprites} y écrit \code{10 RUN"SPRITES.BAS"}
+    (section~\ref{sec:msx-dsk}).
   \item[Banques forme et couleur] les deux moitiés de la mémoire vidéo des
     Thomson, à la même adresse et choisies par un registre (\hex{\$A7C0} sur
     MO5, \hex{\$E7C3} sur TO).
@@ -98,6 +102,10 @@ docs/
     (\emph{minterme}), avec décalage et masques de premier et dernier mot ;
     \code{amiga\_blit\_masked} s'en sert en \emph{cookie-cut} (minterme
     \hex{\$CA} : $D = AB + \bar{A}C$).
+  \item[Disk BASIC (MSX)] MSX-BASIC complété des instructions de
+    disquette, fourni par la ROM de l'interface de disque ; il démarre
+    quand le secteur d'amorçage rend la main sans lancer MSX-DOS
+    (\code{RET} en \hex{\&1E}, section~\ref{sec:msx-dsk}).
   \item[Disquette \code{AUTO}] image de disquette dont le dossier
     \code{AUTO} contient un programme que TOS exécute au démarrage ; moyen de
     lancer le programme d'exemple Atari dans Hatari.
@@ -156,6 +164,10 @@ docs/
     fond du champ précédent se prolonge jusqu'au premier point d'avant-plan
     du champ ; non émulée par MAME, rendue sans effet par l'encodeur
     (avant-plan = couleur du premier point).
+  \item[FAT12] table d'allocation de MS-DOS et MSX-DOS à entrées de
+    12~bits (deux entrées sur trois octets) ; disquette 720~Ko du MSX
+    (\code{native::msx\_dsk}, section~\ref{sec:msx-dsk}) et de l'Atari ST
+    (\crate{sprite-verify}).
   \item[FIXBIAS] registre de 5~bits de Nick (port \hex{\&80}) : en
     16~couleurs, les couleurs 8 à~15 valent $8 \times \mathit{FIXBIAS} +
     (n - 8)$ en octets de couleur, bloc commun à tout l'écran
@@ -241,6 +253,10 @@ docs/
     à l'affichage (\code{PixelAspect}).
   \item[Placement] frame d'un sprite positionnée dans une scène
     (\code{Placement}) ; l'indice donne la priorité (0 = devant).
+  \item[Plan de sprite (MSX)] l'une des 32~entrées de la table
+    d'attributs du VDP (position, motif, couleur) ; le plan~0 est devant ;
+    \code{PUT SPRITE plan,(x,y),\dots} en BASIC, ligne du haut affichée en
+    $y + 1$ (section~\ref{sec:basic-msx-y}).
   \item[Planche] regroupement de sprites (\code{Sheet}).
   \item[Relogement] ajout de l'adresse de chargement aux opérandes absolus
     d'un binaire assemblé en \code{ORG 0} (\code{CPCB\_RELOC} pour le bloc

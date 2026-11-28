@@ -416,6 +416,36 @@ programme d'exemple Boriel a aussi été compilé et lancé (sprite au centre
 seulement). Fuse 1.6.0 ne lançait pas le `.tap` (chargement automatique
 inopérant ici) : ZXSEC l'a remplacé.
 
+### [msx-basic] MSX — programmes MSX-BASIC à sprites matériels (2026-11-28)
+
+| Point | Valeur retenue | Confiance |
+|---|---|---|
+| `SCREEN m,t` | `t` = taille des sprites : 0 = 8×8, 1 = 8×8 agrandis, 2 = 16×16, 3 = 16×16 agrandis (registre 1 du VDP, commun à tous les sprites) | haute : *MSX-BASIC Reference Manual* ; vérifiée |
+| `SPRITE$(n)=s$` | copie 8 ou 32 octets dans la table des générateurs (motif `n`, 0–255 en 8×8, 0–63 en 16×16) ; mêmes octets que `msx1-patterns` | haute ; vérifiée (MSX1, MSX2, MSX2+, turbo R) |
+| `PUT SPRITE p,(x,y),c,n` | `y` transmis tel quel au VDP, qui affiche le sprite **une ligne plus bas** (ligne du haut = y + 1) ; `x` exact | vérifiée dans msxec et openMSX : le modèle avec y + 1 donne 0 écart |
+| Mode 2 (`SCREEN` 4 et plus) | `COLOR SPRITE$(p)=c$` écrit les 16 octets de couleur du **plan** `p` (pas du motif) ; `PUT SPRITE` sans couleur ne les modifie pas ; `COLOR=(i,r,g,b)` règle la palette (0–7 par composante) | *MSX2 Technical Handbook* ; vérifiée (MSX2, MSX2+, turbo R) |
+| Disquette | image brute 720 Ko FAT12 (`&F9`, 2 secteurs par grappe, 112 entrées, FAT de 3 secteurs) ; code d'amorçage réduit à `RET` en `&1E` : le Disk BASIC démarre et lance `AUTOEXEC.BAS` ; programme BASIC ASCII (CR LF, `&1A`) chargé par `RUN"…"` | vérifiée (Disk BASIC 1.0 de msxec, turbo R d'openMSX) |
+| Chaînes | 200 octets réservés par défaut : `CLEAR` agrandit la zone pour les 16 octets de couleur par frame (`C$`) | haute (manuel) |
+
+Décision : exporteur `msx-basic-sprites` (famille D) pour `msx1/hw-sprite`
+et `hw-sprite-m2` (MSX2, MSX2+, turbo R). Une frame = un numéro de motif,
+consécutifs par sprite (liste en tête du programme et dans le manifeste) ;
+`DATA` à somme de contrôle par ligne, hexadécimal ou décimal selon la
+longueur du texte (les `DATA` sont conservés en ASCII). Tous les sprites
+doivent avoir la même taille. Options : `screen` (1–3 en MSX1 ; 4, 5 ou 7
+en mode 2 : SCREEN 6 et 8 exclus, couleurs de sprites particulières),
+`agrandi`, `ligne`, `pas`, `exemple`, `data`, `frames`. Palette du
+premier sprite (partagée avec l'écran). Les plans combinés par OU des
+scènes ne sont pas encore produits.
+
+Vérification (2026-11-28) : `sprite-verify msx-basic` : programme exporté
+sans exemple, complété de `COLOR 15,4,4:CLS` et de trois plans (sprite 0,
+sprite 1 qui le chevauche, frame 1 du sprite 0), sur disquette avec
+`AUTOEXEC.BAS` ; **0 pixel différent** dans msxec 20241224 avec les ROM
+MSX BASIC de Microsoft (`-m0` 1983, `-m1` MSX2 1985, `-m2` MSX2+ 1988)
+et le Disk BASIC 1.0, et dans openMSX 19.1 (Panasonic FS-A1GT). Les
+programmes d'exemple (MSX1 et MSX2) ont été lancés : sprite centré.
+
 ### [cpc-asic] Amstrad CPC Plus / GX4000 — sprites de l'ASIC (jalon 2)
 
 | Point | Valeur retenue | Confiance |
@@ -1247,6 +1277,7 @@ rapport : `target/verify/<cible>/`. Résultats du **2026-11-22** :
 |---|---|---|---|
 | `zx-linear` + routine `zx_draw_masked` (`zx-asm`) | Fuse 1.6.0 (`fuse-sdl`, machine 48K, ROM libre OpenSE) | programme Z80 assemblé par sjasmplus 1.21 en `.sna`, fond rayé, sprite 24×16 masqué en (ligne 16, colonne 2) et (ligne 101, colonne 20) ; capture de la fenêtre X11 ; comparaison des 256×192 pixels | **0 pixel différent** |
 | `c64-raw` (haute résolution et multicolore) | VICE 3.7.1 (`x64sc`, palette externe Pepto, filtre CRT désactivé) | `.prg` : `SYS 2061`, chargeur 6502 assemblé à la main, bloc en `$2000` ; `-autostartprgmode 1 -limitcycles -exitscreenshot` | **0 écart** dans les deux modes |
+| `msx-basic-sprites` (famille D), MSX1, MSX2, MSX2+, turbo R (2026-11-28) | msxec 20241224 (ROM MSX BASIC 1983/1985/1988, Disk BASIC 1.0) ; openMSX 19.1 (FS-A1GT) | disquette `.dsk` lancée par `AUTOEXEC.BAS` : chargement des `DATA`, trois plans dont deux qui se chevauchent | **0 pixel différent** dans les quatre cas |
 | `zx-basic` (famille A) et `zx-boriel` (famille C, Boriel 1.18.7), ZX Spectrum 48K (2026-11-28) | ZXSEC 20241224 (ROM 48K de Sinclair) | cassette `.tap` lancée seule : chargement, fond à motif, frames 0 et 1 en deux positions, appel hors écran | **0 point différent** dans les deux cas |
 | `cpc-basic` et `cpc-basic-ext` (BASIC, familles A et B), modes 0 à 2 (2026-11-28) | cpcec 20241224 | disquette `.dsk` lancée seule : chargement des `DATA`, fond à motif, frames 0 et 1 en deux positions, appel hors écran | **0 pixel différent** dans les six cas |
 | `cpc-linear` + `cpc_draw_masked` (`cpc-asm`) | cpcec 20241224 | `.sna` (sjasmplus `SAVECPCSNA`) : mode, encres, fond, sprite masqué en deux positions dont une qui franchit une rangée de caractères (`+&C050`) ; capture X11 | **0 pixel différent** en modes 0, 1 et 2 |

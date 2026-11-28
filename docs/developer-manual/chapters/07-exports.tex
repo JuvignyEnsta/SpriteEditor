@@ -131,7 +131,12 @@ section~\ref{sec:sprite-verify}) :
   \item \code{zx-basic}, \code{zx-boriel} (28~novembre 2026, programmes
     Sinclair BASIC et Boriel ZX Basic, hors cahier) : ZXSEC 20241224, ROM
     48K de Sinclair, cassette \code{.tap} lancée par l'émulateur
-    (section~\ref{sec:basic-zx-verif}).
+    (section~\ref{sec:basic-zx-verif}) ;
+  \item \code{msx-basic-sprites} (28~novembre 2026, programme MSX-BASIC
+    à sprites matériels, famille~D, hors cahier) : msxec 20241224 (ROM
+    MSX BASIC de 1983, 1985 et 1988, Disk BASIC~1.0) et openMSX 19.1
+    (Panasonic FS-A1GT), disquette \code{.dsk} lancée par
+    \code{AUTOEXEC.BAS} (section~\ref{sec:basic-msx-verif}).
 \end{itemize}
 
 Aucun n'est \code{HardwareVerified}. Un même format peut être vérifié en
@@ -308,6 +313,7 @@ compatible (section~\ref{sec:codegen}).
   \code{cpc-asm} & idem & \code{cpc\_draw.asm}, \code{base\_<sprite>.cpcs} \emph{toujours masqué} par sprite ; CPC : \code{exemple.asm} (→ \code{exemple.sna}) ; CPC Plus : \code{base.pal}, \code{exemple.asm} (→ cartouche \code{exemple.cpr}) ; \code{EmulatorVerified} (jalon~3 ; CPC Plus au jalon~5) \\
   \code{cpc-basic} & \code{cpc/sw-mode0..2} (28~novembre 2026) & \code{base.bas} (Locomotive BASIC, CR LF : chargeur des \code{DATA}, \code{CALL B+3,s,x,y,f}, exemple), \code{base.dsk} (\code{SPRITES.BAS}) ; options (tableau~\ref{tab:cpc-basic-options}) ; \code{EmulatorVerified} (section~\ref{sec:exp-basic}) \\
   \code{cpc-basic-}\allowbreak\code{ext} & idem & mêmes fichiers ; \code{CALL B} installe la RSX \code{|SPRITE}, puis \code{|SPRITE,s,x,y,f} ; \code{EmulatorVerified} \\
+  \code{msx-basic-}\allowbreak\code{sprites} & \code{msx1/hw-sprite} ; \code{hw-sprite-m2} du MSX2, du MSX2+ et du turbo~R (28~novembre 2026) & \code{base.bas} (MSX-BASIC : \code{SCREEN m,t}, chargeur des \code{DATA} vers \code{SPRITE\$(motif)} et, en mode~2, \code{C\$(motif)} ; palette par \code{COLOR=} ; exemple), \code{base.dsk} (720~Ko FAT12 : \code{AUTOEXEC.BAS}, \code{SPRITES.BAS}) ; options (tableau~\ref{tab:msx-basic-options}) ; \code{EmulatorVerified} (section~\ref{sec:basic-msx-archi}) \\
   \code{sam-linear} & \code{sam-coupe/sw-mode1..4} & \code{base\_<sprite>.sam$n$} par sprite ($n$ = numéro du mode), \code{base.clut} (16 octets, premier sprite) ; \code{EmulatorVerified} (MODE~4 au jalon~3, section~\ref{sec:sam-format} ; MODE~1 à~3 au jalon~5, section~\ref{sec:exp-sam-modes}) \\
   \code{sam-asm} & idem & \code{sam\_draw.asm} (routine du mode), \code{base.sam$n$} (première frame, masquée), \code{base.clut}, \code{exemple.asm} (→ \code{exemple.sbt}) ; \code{EmulatorVerified} (jalons~3 et~5) \\
   \code{atari-planar} & \code{atari-st/*}, \code{atari-ste/*} (\code{sw-low}, \code{sw-med}) & \code{base\_<sprite>.stp} par sprite, \code{base.pal} (16 mots, premier sprite) ; \code{EmulatorVerified} (jalon~4, section~\ref{sec:atari-format}) \\
@@ -4037,7 +4043,8 @@ sont des \code{CodeExporter(Language::C | Rust | Python)} d'identifiants
 \begin{enumerate}
   \item \code{base\_exporter(machine, mode)} choisit le \emph{premier}
     exporteur du registre qui est natif, dont l'identifiant ne commence pas par
-    \code{code-} et qui prend en charge le mode ; \code{supports} vaut
+    \code{code-}, qui n'est pas un programme BASIC
+    (\code{is\_basic\_program()}) et qui prend en charge le mode ; \code{supports} vaut
     \code{base\_exporter(\dots).is\_some()} ;
   \item \code{export} exécute \code{base.export(ctx)} (même contexte, donc même
     portée ; la validation a déjà été faite par \code{run\_export}) ;
@@ -4872,6 +4879,7 @@ et 245 de code et de données (\hex{\$0500}--\hex{\$05F4}) ; sortie réelle de
 vasm : \texttt{seg0(acrwx1): 267 bytes}.
 
 \subsection{Cartouches d'exemple MSX1, MSX2 et CPC Plus (jalon~3)}
+\label{sec:asm-cartouches}
 
 Ces trois exporteurs n'ont pas de routine réutilisable : leurs programmes
 programment directement le circuit vidéo puis copient les données exportées.

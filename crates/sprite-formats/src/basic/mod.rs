@@ -7,6 +7,7 @@
 //! conteneur chargeable).
 
 pub mod cpc;
+pub mod msx;
 pub mod zx;
 pub mod zx_boriel;
 

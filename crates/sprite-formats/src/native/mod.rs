@@ -30,6 +30,7 @@ pub mod msx1;
 pub mod msx2;
 pub mod msx2_bitmap;
 pub mod msx2plus;
+pub mod msx_dsk;
 pub mod next;
 pub mod oric;
 pub mod pc;

@@ -64,6 +64,7 @@ mod msx;
 mod msx2_sw;
 mod msx2plus;
 mod msx2plus_yae;
+mod msx_basic;
 mod msxemu;
 mod next;
 mod oric;
@@ -148,6 +149,13 @@ fn main() -> ExitCode {
     if what == "zx-boriel" || what == "all" {
         results.push(zx_basic::run_boriel().unwrap_or_else(|e| Outcome {
             name: "zx-boriel",
+            ok: false,
+            details: vec![e],
+        }));
+    }
+    if what == "msx-basic" || what == "all" {
+        results.push(msx_basic::run().unwrap_or_else(|e| Outcome {
+            name: "msx-basic",
             ok: false,
             details: vec![e],
         }));
@@ -309,7 +317,7 @@ fn main() -> ExitCode {
     capture::shutdown();
     if results.is_empty() {
         eprintln!(
-            "usage : sprite-verify [spectrum|zx-basic|zx-boriel|c64|cpc|cpc-basic|cpcplus|msx1|msx2|msx2-or|msx2-sw|msx2plus|turbor|sam|amiga|aga|amiga-sw|apple2|apple2gs|archimedes|dai|enterprise|atari|next|oric|ql|thomson|vga|all]"
+            "usage : sprite-verify [spectrum|zx-basic|zx-boriel|c64|cpc|cpc-basic|cpcplus|msx1|msx-basic|msx2|msx2-or|msx2-sw|msx2plus|turbor|sam|amiga|aga|amiga-sw|apple2|apple2gs|archimedes|dai|enterprise|atari|next|oric|ql|thomson|vga|all]"
         );
         return ExitCode::from(2);
     }

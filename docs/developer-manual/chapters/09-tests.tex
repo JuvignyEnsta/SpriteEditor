@@ -17,7 +17,8 @@ doctests (exemples de la documentation rustdoc exécutés par
     (28 novembre 2026, \code{rustc 1.93.0}, jalon~5, Sinclair QL,
     Apple //e avec ses quatre modes, Apple IIGS avec sa palette par ligne,
     son mode remplissage et son mode 640, sprites matériels, modes bitmap et
-    SCREEN~10/11 du MSX2+ et du turbo~R, exports BASIC du CPC et du Spectrum compris).}
+    SCREEN~10/11 du MSX2+ et du turbo~R, exports BASIC du CPC, du Spectrum
+    et du MSX compris).}
   \label{tab:test-counts}
   \begin{tabular}{@{}lrr@{}}
     \toprule
@@ -26,7 +27,7 @@ doctests (exemples de la documentation rustdoc exécutés par
     \crate{sprite-core} (unitaires) & 57 & ok \\
     \crate{sprite-hardware} (unitaires) & 103 & ok \\
     \crate{sprite-render} (unitaires) & 7 & ok \\
-    \crate{sprite-formats} (unitaires) & 120 & ok \\
+    \crate{sprite-formats} (unitaires) & 125 & ok \\
     \crate{sprite-formats} (intégration \fichier{workflow.rs}) & 3 & ok \\
     \crate{sprite-app} (binaire \code{sprite-editor}) & 7 & ok \\
     \crate{sprite-cli} & 0 & --- \\
@@ -35,7 +36,7 @@ doctests (exemples de la documentation rustdoc exécutés par
     doctests \crate{sprite-formats} & 1 & ok \\
     doctests \crate{sprite-hardware}, \crate{sprite-render} & 0 & --- \\
     \midrule
-    Total & 337 & 0 échec \\
+    Total & 342 & 0 échec \\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -243,7 +244,14 @@ nouvelle cible \code{cpc-basic} de \crate{sprite-verify} n'ayant pas de
 test unitaire ; export BASIC du Spectrum (28~novembre 2026, ADR-050, hors
 cahier) : 8~attributs \code{\#[test]} de plus dans \crate{sprite-formats}
 (section~\ref{sec:basic-zx-tests}), la cible \code{zx-basic}/\code{zx-boriel}
-de \crate{sprite-verify} n'ayant pas de test unitaire ;
+de \crate{sprite-verify} n'ayant pas de test unitaire ; export BASIC du
+MSX (28~novembre 2026, ADR-050, hors cahier) : 4~tests de plus dans
+\crate{sprite-formats} (\code{basic::msx::tests::mode1\_program},
+\code{basic::msx::tests::mode2\_program\_and\_errors},
+\code{native::msx\_dsk::tests::image\_layout\_and\_read\_back},
+\code{export::tests::msx\_basic\_sprites\_export},
+section~\ref{sec:basic-msx-tests}), la cible \code{msx-basic} de
+\crate{sprite-verify} n'ayant pas de test unitaire ;
 totaux obtenus en additionnant les lignes \code{test result} de
 \code{cargo test -{}-workspace}, mesure refaite le 25 novembre 2026 avec
 \code{rustc 1.93.0} (279 : exécution de l'auteur des modifications de
@@ -280,7 +288,13 @@ réellement comparé le binaire ; enfin 337, mesure refaite par
 \code{cargo test -{}-workspace} le 28~novembre 2026 après l'ajout de
 l'export BASIC du Spectrum, 0~échec, avec 57, 103, 7, 120, 3, 7 et~35
 tests par crate, plus 5~doctests, Boriel ZX Basic 1.18.7 étant présent, si
-bien que \code{boriel\_compiles} a réellement compilé le source) ; le nombre d'attributs \code{\#[test]} par crate
+bien que \code{boriel\_compiles} a réellement compilé le source ; enfin
+341, mesure refaite par \code{cargo test -{}-workspace} le 28~novembre 2026
+après l'ajout de l'export BASIC du MSX, 0~échec, avec 57, 103, 7, 124, 3,
+7 et~35 tests par crate, plus 5~doctests ; enfin 342 après l'ajout du test
+\code{codegen::tests::base\_exporter\_skips\_basic\_programs}, mesure
+refaite le même jour, 0~échec, 125~tests unitaires dans
+\crate{sprite-formats}) ; le nombre d'attributs \code{\#[test]} par crate
 concorde avec le tableau~\ref{tab:test-counts}),
 avec \code{cc}, \code{c++}, \code{rustc}, \code{python3}, \code{sjasmplus},
 \code{vasmm68k\_mot}, \code{vasm6809\_oldstyle}, \code{vasm6502\_oldstyle},
@@ -538,6 +552,13 @@ lors de la rédaction ; ligne M17d de \fichier{traceability.md}, total de
   \code{tokenizer\_reference\_lines} (\fichier{native/zx\_tap.rs}) & vecteurs du tableau~\ref{tab:vec-zx-tokens} : \code{10 PRINT "A";x}, \code{20 GO TO 10}, isolement des mots-clés, \code{REM} ; refus de \code{10000 STOP} et de \code{1.5} \\
   \code{tap\_blocks\_and\_checksums} (\fichier{native/zx\_tap.rs}) & vecteur du tableau~\ref{tab:vec-zx-tap} : longueur 19, indicateurs \hex{\&00}/\hex{\&FF}, nom \code{SPRITES}, lancement en ligne~10, contrôle de l'en-tête \\
   \code{zx\_basic\_exports\_and\_options} (\fichier{export.rs}) & \code{zx-basic} : \code{.bas} et \code{.tap} ; options \code{adresse=40000}, \code{ligne=100}, \code{pas=5}, \code{exemple=non}, \code{data=decimal} ; refus de \code{adresse=20000}, \code{ligne=10000}, d'une option inconnue et de \code{frames=3-4} ; \code{zx-boriel} : pas de \code{.tap}, exemple présent puis absent, refus de \code{adresse} \\
+  \midrule
+  \multicolumn{2}{@{}l}{\emph{28~novembre 2026 : export BASIC du MSX, famille~D (ADR-050, hors cahier)}} \\
+  \code{mode1\_program} (\fichier{basic/msx.rs}) & mode~1, \code{SCREEN 2}, trois frames 16×16 : premiers motifs 0 et~2, \code{DATA} hexadécimales plus courtes, \code{SCREEN 2,2:COLOR 15,1,1}, \code{SPRITE\$(P)=S\$}, \code{PUT SPRITE 0,(120,87),8,F} (ligne du haut en $y + 1$), \code{DATA 3}, \code{DATA "FF…FF",8160} \\
+  \code{mode2\_program\_and\_errors} (\fichier{basic/msx.rs}) & mode~2, \code{SCREEN 5,2}, \code{DIM C\$(2)}, \code{COLOR=(1,1,0,6)}, \code{C\$(P)=RIGHT\$(S\$,16)}, \code{COLOR SPRITE\$(0)=C\$(F):PUT SPRITE 0,(120,87),{},F} ; refus de \code{SCREEN 2} en mode~2, d'un côté de 12, de 65~frames 16×16 \\
+  \code{image\_layout\_and\_read\_back} (\fichier{native/msx\_dsk.rs}) & image de 737\,280~octets, \hex{EB FE 90}, média \hex{F9} en \hex{0x15}, \code{RET} en \hex{0x1E}, FAT \hex{F9 FF FF} recopiée, relecture indépendante de deux fichiers (22 et 3\,000~octets), refus d'un nom invalide (tableau~\ref{tab:vec-msx-dsk}) \\
+  \code{base\_exporter\_skips\_basic\_programs} (\fichier{codegen.rs}) & source des exports de code : \code{zx-linear}, \code{cpc-linear}, \code{msx1-patterns}, \code{msx2-sprites} (MSX2, MSX2+, turbo~R) ; aucun mode n'a un export BASIC (\code{is\_basic\_program()}) pour source \\
+  \code{msx\_basic\_sprites\_export} (\fichier{export.rs}) & MSX1 et MSX2 : \code{.bas} et \code{.dsk} (\code{AUTOEXECBAS}, \code{SPRITES BAS} au répertoire) ; options \code{screen=1}, \code{agrandi=oui}, \code{ligne=1000}, \code{pas=5}, \code{exemple=non}, \code{data=decimal} ; refus de \code{screen=5} (MSX1), \code{screen=2} (MSX2), d'une option inconnue, de \code{frames=4-5} et de \code{agrandi=peut-etre} \\
   \bottomrule
 \end{longtable}
 
@@ -660,6 +681,7 @@ cargo run -p sprite-verify -- cpc        # cpcec, modes 0, 1, 2
 cargo run -p sprite-verify -- cpc-basic  # cpcec, disquette BASIC, familles A et B, modes 0, 1, 2
 cargo run -p sprite-verify -- zx-basic   # ZXSEC (ROM 48K), cassette Sinclair BASIC, famille A
 cargo run -p sprite-verify -- zx-boriel  # ZXSEC (ROM 48K), Boriel ZX Basic compilé par zxbc, famille C
+cargo run -p sprite-verify -- msx-basic  # msxec -m0/-m1/-m2 et openMSX (FS-A1GT), disquette MSX-BASIC, famille D
 cargo run -p sprite-verify -- cpcplus    # cpcec -m3, ×1, ×2, ×4, modes 0, 1, 2
 cargo run -p sprite-verify -- msx1       # msxec et openMSX
 cargo run -p sprite-verify -- msx2       # msxec et openMSX
@@ -688,11 +710,12 @@ cargo run -p sprite-verify               # « all » par défaut
 \end{lstlisting}
 
 \code{main} exécute les cibles demandées dans l'ordre de ses blocs
-\code{if} : spectrum, cpc, cpcplus, msx1, zx-basic, zx-boriel, cpc-basic, msx2, dai, enterprise, msx2-sw,
+\code{if} : spectrum, cpc, cpcplus, msx1, zx-basic, zx-boriel, msx-basic, cpc-basic, msx2, dai, enterprise, msx2-sw,
 amiga-sw, msx2plus, turbor, msx2-or, sam, amiga, aga, archimedes, atari,
-next, oric, thomson, apple2, apple2gs, ql, vga, c64 (vingt-huit cibles,
+next, oric, thomson, apple2, apple2gs, ql, vga, c64 (vingt-neuf cibles,
 \code{ql}, \code{apple2} et \code{apple2gs} depuis le 26~novembre 2026,
-\code{cpc-basic}, \code{zx-basic} et \code{zx-boriel} depuis le 28~novembre 2026 ; il n'y a pas de cible \code{falcon} ni \code{to9} : le
+\code{cpc-basic}, \code{zx-basic}, \code{zx-boriel} et \code{msx-basic}
+depuis le 28~novembre 2026 ; il n'y a pas de cible \code{falcon} ni \code{to9} : le
 Falcon est vérifié par la cible \code{atari}, le TO9 par la cible
 \code{thomson}, et les MODE~1 à~3 du SAM par la cible \code{sam}), puis
 arrête le serveur Xephyr (\code{capture::shutdown}) ; chaque module expose
@@ -706,14 +729,14 @@ appellent depuis le 28~novembre 2026 pour SCREEN~5 à~8, comme
 une erreur devenant un \code{Outcome} en échec (détail préfixé par
 \enquote{\texttt{erreur :}}, sauf pour \code{dai}, \code{enterprise}, \code{msx2-sw},
 \code{amiga-sw}, \code{msx2plus}, \code{turbor}, \code{cpc-basic},
-\code{zx-basic} et \code{zx-boriel}, dont le message est
+\code{zx-basic}, \code{zx-boriel} et \code{msx-basic}, dont le message est
 repris tel quel). Le rapport est affiché
 (\enquote{RÉUSSI} / \enquote{ÉCHEC}) et écrit dans \fichier{rapport.txt} ; le
 code de sortie vaut 0 si toutes les vérifications demandées réussissent, 1
-sinon, 2 pour un argument inconnu (le message d'usage liste les vingt-huit
+sinon, 2 pour un argument inconnu (le message d'usage liste les vingt-neuf
 cibles et \code{all}, \code{msx2-sw}, \code{dai}, \code{enterprise},
 \code{ql}, \code{apple2}, \code{apple2gs}, \code{cpc-basic},
-\code{zx-basic} et \code{zx-boriel} compris). Conséquence : sans les ROM système d'un turbo~R,
+\code{zx-basic}, \code{zx-boriel} et \code{msx-basic} compris). Conséquence : sans les ROM système d'un turbo~R,
 \code{cargo run -p sprite-verify} (\code{all}) se termine avec le
 code~1, la cible \code{turbor} échouant avant de lancer openMSX
 (section~\ref{sec:verif-msx2plus}) ; avec les ROM du FS-A1GT, fournies par
@@ -787,7 +810,12 @@ constante (section~\ref{sec:basic-cpc-blob}) ; pour \code{zx-basic} et
 \code{import}, plus, pour \code{zx-boriel}, \code{python3} et Boriel ZX
 Basic (variable \code{ZXBC}, sinon
 \fichier{\textasciitilde/Logiciels/zxbasic/zxbc.py}), mais pas sjasmplus
-(section~\ref{sec:basic-zx-verif}) ; la variable \code{AMIGA\_SW\_MODE} restreint
+(section~\ref{sec:basic-zx-verif}) ; pour \code{msx-basic}, msxec
+(\code{find\_cpcec}) avec les ROM \fichier{msx.rom}, \fichier{msx2.rom},
+\fichier{msx2p.rom} et \fichier{msxdisk.rom} dans son répertoire, et
+\code{openmsx} avec les ROM système d'un turbo~R (comme pour
+\code{turbor}), plus Xephyr, \code{xwininfo}, \code{import} et
+\code{timeout}, mais pas sjasmplus (section~\ref{sec:basic-msx-verif}) ; la variable \code{AMIGA\_SW\_MODE} restreint
 cette cible à un seul mode et \code{AMIGA\_SW\_ROUTINE} (\code{blitter} ou
 \code{68000}) à une seule routine ; pour \code{enterprise}, \code{mame},
 \code{sjasmplus}, \code{timeout} (coreutils) et la ROM \fichier{ep128.zip}
@@ -841,8 +869,9 @@ d'émulateur.
     \code{dai}, \code{enterprise}, \code{apple2} et \code{apple2gs} sont
     les seules sans fenêtre ; les trois dernières lignes (\code{ql},
     \code{apple2gs}, \code{apple2}) : machines ajoutées hors cahier ;
-    \code{cpc-basic} et \code{zx-basic}/\code{zx-boriel} (28~novembre
-    2026) exécutent un programme BASIC, et non un programme assembleur.}
+    \code{cpc-basic}, \code{zx-basic}/\code{zx-boriel} et
+    \code{msx-basic} (28~novembre 2026) exécutent un programme BASIC, et
+    non un programme assembleur.}
   \label{fig:verify-targets}
 \end{figure}
 
@@ -1149,6 +1178,23 @@ consigné le 28~novembre 2026 dans \fichier{verification.md} (ZXSEC
 20241224, ROM 48K de Sinclair) : \textbf{0~point différent} pour les deux
 cibles, appel hors de l'écran ignoré. Fuse~1.6.0 ne lançant pas la
 cassette seule, ces cibles utilisent ZXSEC.
+
+\subsection{Programmes MSX-BASIC dans msxec et openMSX (hors cahier)}
+\label{sec:verif-msx-basic}
+
+\fichier{msx\_basic.rs} (cible \code{msx-basic}, 28~novembre 2026,
+ADR-050) vérifie l'export \code{msx-basic-sprites} tel que l'utilisateur
+le reçoit : programme exporté sans exemple, complété de
+\code{COLOR 15,4,4:CLS} et de trois plans (sprite~0, sprite~1 qui le
+chevauche, frame~1 du sprite~0), placé avec \code{AUTOEXEC.BAS} sur une
+disquette écrite par \code{native::msx\_dsk} et lancé par le Disk BASIC
+dans msxec (\code{-m0}, \code{-m1}, \code{-m2} : MSX1, MSX2, MSX2+) et
+dans openMSX (turbo~R FS-A1GT, \code{msxemu::openmsx\_raw\_disk}) ;
+capture comparée sur 256×192 points à un modèle dont la ligne du haut de
+chaque plan est $y + 1$. La procédure détaillée est
+section~\ref{sec:basic-msx-verif}. Résultat consigné le 28~novembre 2026
+dans \fichier{verification.md} (msxec 20241224, openMSX 19.1) :
+\textbf{0~pixel différent} dans les quatre cas.
 
 \subsection{MSX1, MSX2 et combinaison OU : msxec et openMSX (jalon~3)}
 \label{sec:verify-msx}

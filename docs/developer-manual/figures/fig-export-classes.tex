@@ -1,5 +1,6 @@
 % Interface des exporteurs (sprite-formats/src/export.rs, codegen.rs, native/mod.rs) ;
-% options d'export (ExportOption, ExportOptions, run_export_with) depuis le 28 novembre 2026.
+% options d'export (ExportOption, ExportOptions, run_export_with) depuis le 28 novembre 2026 ;
+% exporteurs BASIC ZxBasic, ZxBoriel, CpcBasic, CpcBasicExt, MsxBasicSprites (même jour).
 \begin{tikzpicture}
   \node[umltrait, text width=6.2cm, anchor=north west] (exp) at (0,0) {%
     {\tiny«trait»}\\\textbf{Exporter : Sync}\nodepart{second}%
@@ -70,6 +71,7 @@
     Msx1Patterns ("msx1-patterns")\quad Msx2Sprites ("msx2-sprites")\\
     CpcPlusAsic ("cpcplus-asic")\quad AmigaSprites ("amiga-sprite")\\
     CpcBasic ("cpc-basic")\quad CpcBasicExt ("cpc-basic-ext") {\rmfamily(options)}\\
+    MsxBasicSprites ("msx-basic-sprites") {\rmfamily(options ; registre : après CpcBasicExt)}\\
     CODE\_C, CODE\_RUST, CODE\_PYTHON : CodeExporter\\
     \hspace*{2em}("code-c", "code-rust", "code-python")\\
     {\rmfamily(statut non précisé : TestedByVectors)}};

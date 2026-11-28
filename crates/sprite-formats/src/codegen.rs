@@ -38,10 +38,12 @@ pub struct CodeExporter(pub Language);
 
 /// Exporteur natif utilisé comme source des données.
 pub fn base_exporter(machine: &str, mode: &str) -> Option<&'static dyn Exporter> {
-    exporters()
-        .iter()
-        .copied()
-        .find(|e| e.is_native() && !e.id().starts_with("code-") && e.supports(machine, mode))
+    exporters().iter().copied().find(|e| {
+        e.is_native()
+            && !e.id().starts_with("code-")
+            && !e.is_basic_program()
+            && e.supports(machine, mode)
+    })
 }
 
 /// Identifiant source valide (lettres, chiffres, `_`, ne commence pas par un
@@ -336,6 +338,39 @@ mod tests {
     fn native(p: &Project) -> Vec<OutputFile> {
         let base = base_exporter(&p.machine, &p.mode).unwrap();
         run_export(p, base.id(), &ExportScope::Project).unwrap()
+    }
+
+    /// Les exports de programmes BASIC ne servent jamais de source aux
+    /// exports de code, quel que soit leur rang dans le registre.
+    #[test]
+    fn base_exporter_skips_basic_programs() {
+        for (machine, mode, want) in [
+            ("zx-spectrum", "sw-attr8x8", "zx-linear"),
+            ("cpc", "sw-mode1", "cpc-linear"),
+            ("msx1", "hw-sprite", "msx1-patterns"),
+            ("msx2", "hw-sprite-m2", "msx2-sprites"),
+            ("msx2plus", "hw-sprite-m2", "msx2-sprites"),
+            ("msx-turbo-r", "hw-sprite-m2", "msx2-sprites"),
+        ] {
+            assert_eq!(
+                base_exporter(machine, mode).map(|e| e.id()),
+                Some(want),
+                "{machine}/{mode}"
+            );
+        }
+        for m in sprite_hardware::machines() {
+            for mode in m.modes {
+                if let Some(b) = base_exporter(m.id, mode.id) {
+                    assert!(
+                        !b.is_basic_program(),
+                        "{} pour {}/{}",
+                        b.id(),
+                        m.id,
+                        mode.id
+                    );
+                }
+            }
+        }
     }
 
     #[test]
