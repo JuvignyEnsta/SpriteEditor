@@ -151,58 +151,65 @@ pub const HW_SPRITE_M2: ModeProfile = ModeProfile {
 };
 
 /// Modes du MSX2 : sprites matériels, puis modes bitmap logiciels.
-pub const MODES: &[ModeProfile] = &[
-    HW_SPRITE_M2,
-    bitmap_mode(
-        "sw-screen5",
-        "Logiciel, SCREEN 5 (256×212, 16 couleurs parmi 512)",
-        256,
-        16,
-        2,
-        "Graphic 4 : 2 pixels par octet (largeur paire), 128 octets par ligne ; masque logiciel.",
-    ),
-    bitmap_mode(
-        "sw-screen6",
-        "Logiciel, SCREEN 6 (512×212, 4 couleurs parmi 512)",
-        512,
-        4,
-        4,
-        "Graphic 5 : 4 pixels par octet (largeur multiple de 4), 128 octets par ligne ; masque logiciel.",
-    ),
-    bitmap_mode(
-        "sw-screen7",
-        "Logiciel, SCREEN 7 (512×212, 16 couleurs parmi 512)",
-        512,
-        16,
-        2,
-        "Graphic 6 : 2 pixels par octet (largeur paire), 256 octets par ligne ; 128 Kio de VRAM ; masque logiciel.",
-    ),
-    ModeProfile {
-        id: "sw-screen8",
-        name: "Logiciel, SCREEN 8 (256×212, 256 couleurs fixes)",
-        kind: SpriteKind::Software,
-        screen: Some(Size::new(256, 212)),
-        pixel_aspect: PixelAspect::SQUARE,
-        color: ColorModel::Direct {
-            r_bits: 3,
-            g_bits: 3,
-            b_bits: 2,
-            alpha: false,
-        },
-        transparency: Transparency::Mask,
-        size_rule: SizeRule::Any {
-            max: Size::new(256, 212),
-        },
-        default_size: Size::new(16, 16),
-        grid: Size::new(8, 8),
-        constraints: &[],
-        limits: None,
-        default_palette: &[],
-        support: SupportLevel::NativeExport,
-        notes: "Graphic 7 : un octet GGGRRRBB par pixel, 256 octets par ligne ; 128 Kio de VRAM ; masque logiciel.",
-        references: &["v9938-bitmap", "v9938"],
+pub const MODES: &[ModeProfile] = &[HW_SPRITE_M2, SCREEN5, SCREEN6, SCREEN7, SCREEN8];
+
+/// SCREEN 5 (Graphic 4), repris par le MSX2+ et le MSX turbo R.
+pub const SCREEN5: ModeProfile = bitmap_mode(
+    "sw-screen5",
+    "Logiciel, SCREEN 5 (256×212, 16 couleurs parmi 512)",
+    256,
+    16,
+    2,
+    "Graphic 4 : 2 pixels par octet (largeur paire), 128 octets par ligne ; masque logiciel.",
+);
+
+/// SCREEN 6 (Graphic 5), repris par le MSX2+ et le MSX turbo R.
+pub const SCREEN6: ModeProfile = bitmap_mode(
+    "sw-screen6",
+    "Logiciel, SCREEN 6 (512×212, 4 couleurs parmi 512)",
+    512,
+    4,
+    4,
+    "Graphic 5 : 4 pixels par octet (largeur multiple de 4), 128 octets par ligne ; masque logiciel.",
+);
+
+/// SCREEN 7 (Graphic 6), repris par le MSX2+ et le MSX turbo R.
+pub const SCREEN7: ModeProfile = bitmap_mode(
+    "sw-screen7",
+    "Logiciel, SCREEN 7 (512×212, 16 couleurs parmi 512)",
+    512,
+    16,
+    2,
+    "Graphic 6 : 2 pixels par octet (largeur paire), 256 octets par ligne ; 128 Kio de VRAM ; masque logiciel.",
+);
+
+/// SCREEN 8 (Graphic 7), repris par le MSX2+ et le MSX turbo R (YJK coupé,
+/// R#25 = 0).
+pub const SCREEN8: ModeProfile = ModeProfile {
+    id: "sw-screen8",
+    name: "Logiciel, SCREEN 8 (256×212, 256 couleurs fixes)",
+    kind: SpriteKind::Software,
+    screen: Some(Size::new(256, 212)),
+    pixel_aspect: PixelAspect::SQUARE,
+    color: ColorModel::Direct {
+        r_bits: 3,
+        g_bits: 3,
+        b_bits: 2,
+        alpha: false,
     },
-];
+    transparency: Transparency::Mask,
+    size_rule: SizeRule::Any {
+        max: Size::new(256, 212),
+    },
+    default_size: Size::new(16, 16),
+    grid: Size::new(8, 8),
+    constraints: &[],
+    limits: None,
+    default_palette: &[],
+    support: SupportLevel::NativeExport,
+    notes: "Graphic 7 : un octet GGGRRRBB par pixel, 256 octets par ligne ; 128 Kio de VRAM ; masque logiciel.",
+    references: &["v9938-bitmap", "v9938"],
+};
 
 /// Géométrie VRAM d'un mode bitmap : (pixels par octet, octets par ligne,
 /// valeur du registre R#0). `None` pour un mode qui n'est pas bitmap.

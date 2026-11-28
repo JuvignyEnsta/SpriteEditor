@@ -1,6 +1,8 @@
 //! Vérification MSX2, modes bitmap SCREEN 5 à 8 : `msx2-bitmap` + routine
 //! Z80 `msx2_bmp_draw` dans **openMSX** (machine C-BIOS MSX2, aucune ROM
-//! système requise).
+//! système requise) ; la même vérification tourne sur MSX2+ (C-BIOS MSX2+)
+//! et MSX turbo R (Panasonic FS-A1GT ou FS-A1ST, ROM système requises), qui
+//! reprennent ces modes ([`run_machine`]).
 //!
 //! La cartouche ([`msx2_bmp_example_rom`]) programme le mode, la palette
 //! (SCREEN 5 à 7), remplit la VRAM d'un octet de fond à motif, puis dessine
@@ -22,8 +24,50 @@ use sprite_formats::native::msx2_bitmap::screen8_color;
 use sprite_hardware::model::{PhysicalPalette, default_palette, expand_level};
 use sprite_hardware::profiles::msx2::bitmap_layout;
 use sprite_hardware::{ColorContext, find_mode};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
+
+/// Machine openMSX d'exécution.
+struct Emulated {
+    /// Machine du catalogue.
+    machine: &'static str,
+    /// Machine openMSX.
+    openmsx: String,
+    /// Délai avant la capture, en secondes.
+    secs: u32,
+    /// ROM système (turbo R).
+    systemroms: Option<PathBuf>,
+}
+
+impl Emulated {
+    /// Machine openMSX correspondant à `machine` du catalogue.
+    fn for_machine(machine: &str) -> Result<Self, String> {
+        Ok(match machine {
+            "msx2" => Self {
+                machine: "msx2",
+                openmsx: "C-BIOS_MSX2".into(),
+                secs: 6,
+                systemroms: None,
+            },
+            "msx2plus" => Self {
+                machine: "msx2plus",
+                openmsx: "C-BIOS_MSX2+".into(),
+                secs: 6,
+                systemroms: None,
+            },
+            "msx-turbo-r" => {
+                let (openmsx, roms) = crate::msx2plus::turbo_r_machine()?;
+                Self {
+                    machine: "msx-turbo-r",
+                    openmsx,
+                    secs: 15,
+                    systemroms: Some(roms),
+                }
+            }
+            other => return Err(format!("machine MSX inattendue : {other}")),
+        })
+    }
+}
 
 /// Positions de test (ligne, colonne d'octet).
 const POSITIONS: [(u8, u8); 2] = [(20, 6), (101, 37)];
@@ -61,9 +105,9 @@ fn rgb333(c: u32) -> Rgba8 {
     .unwrap_or(Rgba8::BLACK)
 }
 
-/// Projet de test d'un mode (motif, pixels transparents).
-fn test_project(mode_id: &str) -> Result<Project, String> {
-    let (_, mode) = find_mode("msx2", mode_id).ok_or("profil absent")?;
+/// Projet de test d'un mode de `machine` (motif, pixels transparents).
+fn test_project(machine: &str, mode_id: &str) -> Result<Project, String> {
+    let (_, mode) = find_mode(machine, mode_id).ok_or("profil absent")?;
     let (ppb, _, _) = bitmap_layout(mode_id).ok_or("mode non bitmap")?;
     let size = if ppb == 4 || mode_id == "sw-screen7" {
         Size::new(32, 16)
@@ -77,7 +121,7 @@ fn test_project(mode_id: &str) -> Result<Project, String> {
     }
     let pens = pal.entries.len().max(1) as u32;
     let mut p =
-        Project::new("verif-msx2-sw", "msx2", mode_id, pal, size, 0).map_err(|e| e.to_string())?;
+        Project::new("verif-msx2-sw", machine, mode_id, pal, size, 0).map_err(|e| e.to_string())?;
     let f = p
         .frame_mut(SpriteRef::new(0, 0).anim(0).frame(0))
         .map_err(|e| e.to_string())?;
@@ -102,10 +146,10 @@ fn test_project(mode_id: &str) -> Result<Project, String> {
     Ok(p)
 }
 
-fn run_mode(dir: &Path, mode_id: &str) -> Result<(bool, Vec<String>), String> {
-    let (_, mode) = find_mode("msx2", mode_id).ok_or("profil absent")?;
+fn run_mode(dir: &Path, emu: &Emulated, mode_id: &str) -> Result<(bool, Vec<String>), String> {
+    let (_, mode) = find_mode(emu.machine, mode_id).ok_or("profil absent")?;
     let (ppb, bpl, r0) = bitmap_layout(mode_id).ok_or("mode non bitmap")?;
-    let project = test_project(mode_id)?;
+    let project = test_project(emu.machine, mode_id)?;
     let size = project.sheets[0].sprites[0].size;
     let files =
         run_export(&project, "msx2-bitmap", &ExportScope::Project).map_err(|e| e.to_string())?;
@@ -210,7 +254,14 @@ fn run_mode(dir: &Path, mode_id: &str) -> Result<(bool, Vec<String>), String> {
 
     // Exécution, capture et classement des pixels parmi les valeurs
     // présentes dans l'écran attendu.
-    let img = openmsx_raw_double(dir, &rom, "C-BIOS_MSX2", &format!("msx2-{tag}"), 6)?;
+    let img = openmsx_raw_double(
+        dir,
+        &rom,
+        &emu.openmsx,
+        &format!("{}-{tag}", emu.machine),
+        emu.secs,
+        emu.systemroms.as_deref(),
+    )?;
     let screen_w = mode.screen.map_or(256, |s| s.width);
     let origin = (64u32, 28u32);
     let step = 512 / screen_w;
@@ -259,39 +310,48 @@ fn run_mode(dir: &Path, mode_id: &str) -> Result<(bool, Vec<String>), String> {
 
 /// Exécute la vérification des modes bitmap MSX2 (SCREEN 5 à 8).
 pub fn run() -> Result<Outcome, String> {
+    run_machine("msx2", "msx2-sw")
+}
+
+/// Vérification des modes SCREEN 5 à 8 sur `machine` (`msx2`, `msx2plus`
+/// ou `msx-turbo-r`), fichiers dans `target/verify/<name>`.
+///
+/// # Erreurs
+/// Outils ou ROM système manquants, échec de l'émulateur.
+pub fn run_machine(machine: &str, name: &'static str) -> Result<Outcome, String> {
     if !crate::has("sjasmplus") {
         return Err("outil manquant : sjasmplus".into());
     }
     if !crate::has("openmsx") {
         return Err("outil manquant : openmsx".into());
     }
-    let dir = work_dir("msx2-sw")?;
+    let emu = Emulated::for_machine(machine)?;
+    let dir = work_dir(name)?;
     let mut ok = true;
     let mut details = vec![format!(
-        "émulateur : {}, machine C-BIOS_MSX2",
-        openmsx_version()
+        "émulateur : {}, machine {}",
+        openmsx_version(),
+        emu.openmsx
     )];
     for mode_id in ["sw-screen5", "sw-screen6", "sw-screen7", "sw-screen8"] {
-        let (good, d) = run_mode(&dir, mode_id)?;
+        let (good, d) = run_mode(&dir, &emu, mode_id)?;
         ok &= good;
         details.extend(d);
     }
     details.push(format!("fichiers : {}", dir.display()));
-    Ok(Outcome {
-        name: "msx2-sw",
-        ok,
-        details,
-    })
+    Ok(Outcome { name, ok, details })
 }
 
 #[cfg(test)]
 mod tests {
     #[test]
     fn test_projects_are_compliant() {
-        for m in ["sw-screen5", "sw-screen6", "sw-screen7", "sw-screen8"] {
-            let p = super::test_project(m).unwrap();
-            let r = sprite_hardware::validate::validate_project(&p);
-            assert!(!r.has_errors(), "{m} : {r:?}");
+        for machine in ["msx2", "msx2plus", "msx-turbo-r"] {
+            for m in ["sw-screen5", "sw-screen6", "sw-screen7", "sw-screen8"] {
+                let p = super::test_project(machine, m).unwrap();
+                let r = sprite_hardware::validate::validate_project(&p);
+                assert!(!r.has_errors(), "{machine} {m} : {r:?}");
+            }
         }
     }
 }

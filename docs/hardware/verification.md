@@ -899,6 +899,24 @@ turbor` exécutent, après SCREEN 12, les cartouches de `sprite-verify msx2`
 openMSX 19.1, machines C-BIOS MSX2+ et Panasonic FS-A1GT (BIOS réel) :
 **0 pixel différent** dans les quatre cas.
 
+### [msx2plus-bitmap] MSX2+ et turbo R — SCREEN 5 à 8 (2026-11-28)
+
+| Point | Valeur retenue | Confiance |
+|---|---|---|
+| Modes bitmap du V9958 | Graphic 4 à 7 identiques à ceux du V9938 (registres de mode, organisation de la VRAM, palette 512 couleurs, SCREEN 8 en `GGGRRRBB`) tant que le YJK est coupé (R#25 bit YJK = 0) | très haute : fiche technique du V9958 (le YJK ne s'applique qu'à Graphic 7, avec R#25) ; vérifiée |
+| R#25 au lancement d'une cartouche | YJK coupé : la cartouche d'exemple `msx2-bitmap-asm` n'écrit pas R#25 | haute : vérifiée sur C-BIOS MSX2+ et sur le BIOS réel du FS-A1GT (SCREEN 8 affiché en `GGGRRRBB`) ; un programme qui aurait activé le YJK avant devrait remettre R#25 à 0 |
+
+Décision : les constantes `msx2::SCREEN5` à `SCREEN8` sont reprises par
+`msx2plus::MODES` (donc par `msx-turbo-r`), avec les exporteurs
+`msx2-bitmap` et `msx2-bitmap-asm` (octets identiques à ceux du MSX2, test
+`msx2_modes_are_shared_by_msx2plus_and_turbo_r`).
+
+Vérification (2026-11-28) : `sprite-verify msx2plus` et `sprite-verify
+turbor` exécutent aussi les cartouches de `sprite-verify msx2-sw` (sprite
+masqué en deux positions sur un fond à motif, palette de test) dans les
+quatre modes, sur openMSX 19.1 (C-BIOS MSX2+ ; Panasonic FS-A1GT) :
+**0 pixel différent** dans les huit cas.
+
 ### [msx-turbo-r] MSX turbo R — mêmes modes que le MSX2+ (jalon 5, 2026-11-23 ; vérifié le 2026-11-26)
 
 | Point | Valeur retenue | Confiance |
@@ -906,7 +924,7 @@ openMSX 19.1, machines C-BIOS MSX2+ et Panasonic FS-A1GT (BIOS réel) :
 | VDP | **V9958** avec **128 Kio** de VRAM, comme le MSX2+ | très haute : configurations openMSX 19.1 `Panasonic_FS-A1ST.xml` et `Panasonic_FS-A1GT.xml` (`<version>V9958</version>`, `<vram>128</vram>`, identiques à `C-BIOS_MSX2+.xml`) |
 | Processeur | R800 (jeu d'instructions Z80 plus multiplications) et Z80 de compatibilité ; **une cartouche est lancée en mode Z80** (relevé d'openMSX : `get_active_cpu` = `z80`), la cartouche d'exemple passe en mode R800 ROM par `CHGCPU` (`&0180`, A = `&81`) si la version du BIOS (`&002D`) vaut au moins 3 | très haute (vérifiée, FS-A1GT émulé) ; correction de l'hypothèse antérieure « le BIOS démarre en mode R800 », vraie pour le BASIC mais pas pour l'appel d'une cartouche |
 | Accès au VDP depuis le R800 | le contrôleur S1990 ralentit les accès aux ports `&98`–`&9B` pour respecter la cadence du V9958 : la routine `yjk_draw`, sans attente, enchaîne ses `OUT` sans perte | haute : vérifiée dans openMSX 19.1 (réglage `too_fast_vram_access` = `real`, qui émule la perte des accès trop rapides) ; non vérifiée sur matériel |
-| Modes | ceux du MSX2+ : SCREEN 12 (`sw-yjk`, voir [msx2plus-yjk]) et sprites matériels en mode 2 (`hw-sprite-m2`, voir [msx2plus-sprites]) ; SCREEN 10/11 prévus | très haute (même VDP) |
+| Modes | ceux du MSX2+ : SCREEN 12 (`sw-yjk`, voir [msx2plus-yjk]), sprites matériels en mode 2 (`hw-sprite-m2`, voir [msx2plus-sprites]) et SCREEN 5 à 8 (voir [msx2plus-bitmap]) ; SCREEN 10/11 prévus | très haute (même VDP) |
 
 Correction du cahier : aucun mode 512×512 en 256 couleurs ; le V9958
 plafonne à 512×212 (424 lignes entrelacées) en 16 couleurs et à 256×212 en
@@ -1009,6 +1027,7 @@ rapport : `target/verify/<cible>/`. Résultats du **2026-11-22** :
 | `msx2plus-yjk` + `yjk_draw` (`msx2plus-rom`) | openMSX 19.1 (C-BIOS MSX2+, `HOME` jetable) | cartouche : SCREEN 12 par les registres du VDP, fond YJK (J = 3, K = −4), ligne 0 d'étalonnage (Y = 0…31, J = K = 0), sprite 32×24 (chrominance différente par groupe, groupes transparents) en trois positions dont deux qui se chevauchent ; capture brute, écran en (36, 14) ; niveaux 5 → 8 bits lus sur la ligne d'étalonnage | **0 pixel différent** (256×212) |
 | même cartouche sur MSX turbo R (2026-11-26) | openMSX 19.1 (Panasonic FS-A1GT, ROM système de l'utilisateur) | exécutée en Z80 (lancement par le BIOS) puis en R800 ROM (`CHGCPU`) ; processeur et `too_fast_vram_access` (`real`) relevés à la capture | **0 pixel différent** dans les deux cas |
 | `msx2-sprites` + exemple `msx2-rom`, et combinaison OU, sur MSX2+ et turbo R (2026-11-26) | openMSX 19.1 (C-BIOS MSX2+ ; Panasonic FS-A1GT) | cartouches de `msx2` et `msx2-or` sur les deux machines | **0 pixel différent** dans les quatre cas |
+| `msx2-bitmap` + exemple `msx2-bitmap-asm`, SCREEN 5 à 8, sur MSX2+ et turbo R (2026-11-28) | openMSX 19.1 (C-BIOS MSX2+ ; Panasonic FS-A1GT) | cartouches de `msx2-sw` dans les quatre modes ; capture double | **0 pixel différent** dans les huit cas |
 | `sam-linear` + `sam_draw_masked` (`sam-asm`) | SimCoupe 1.2.15 | fichier `.sbt` (sjasmplus `OUTPUT`) chargé en `&8000` : CLUT, écran MODE 4 en page 4, sprite masqué 16×16 en trois positions (coin, milieu, bord droit) ; touche F7 (`SaveSSX`, XTest) : écran brut + CLUT | **0 octet différent** sur 24 576 + 16 octets |
 | `atari-planar` + `st_draw_masked` (`atari-asm`) | Hatari 2.4.1 (machine ST, TOS 1.02 fournie par l'utilisateur) | programme GEMDOS (vasm `-Ftos`) dans le dossier `AUTO` d'une disquette FAT12 de 720 Ko générée par l'outil (TOS 1.02 ne gère pas le disque dur émulé) ; résolution et palette par XBIOS, fond de bitplans, sprite 32×16 masqué en (0, 0), (37, 21), (270, 180) en basse résolution et (0, 0), (37, 21), (590, 180) en moyenne ; capture par la console `hconsole` (`screenshot`, 640×400) | **0 pixel différent** en basse et moyenne résolution (ST) ; **STE** (machine STE, TOS 2.06 fournie par l'utilisateur, palette à niveaux impairs, comparaison RVB à ± 4) : **0 pixel différent** |
 | `next-sprites` + exemple `next-nex` | CSpect 4.5.1 sous mono (`-w1 -zxnext -nodelay -sound -tv`) | `.nex` (sjasmplus `SAVENEX`) : palette différente de la palette par défaut (8 bits) ou placée à l'offset 2 (4 bits), deux motifs, quatre sprites dont un recouvrement et un à x = 272 (bit X8) ; activation de la fenêtre puis F5 (XTest), capture 640×512 | **0 pixel différent** sur l'écran ULA 256×192, en 8 et en 4 bits |

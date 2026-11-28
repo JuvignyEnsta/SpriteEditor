@@ -476,7 +476,8 @@ Points d'attention :
         jusque-là littéral dans \code{MODES}, qui la cite en tête) ;
         \code{profiles::msx2plus::MODES} compte deux modes
         (\code{sw-yjk}, constante privée \code{SW\_YJK}, puis
-        \code{HW\_SPRITE\_M2}), partagés par \code{msx-turbo-r} ;
+        \code{HW\_SPRITE\_M2}), partagés par \code{msx-turbo-r} (six
+        depuis le 28~novembre, voir ci-dessous) ;
         \code{planned::MSX2PLUS} et \code{planned::MSX\_TURBO\_R} perdent
         leur entrée \enquote{Sprites matériels} (un seul élément chacun) ;
       \item \code{sprite\_formats::export} : \code{Msx2Sprites} et
@@ -499,6 +500,42 @@ Points d'attention :
         champs sont privés, n'est toujours construit que par
         \code{msxemu} (\code{capture} délègue à \code{capture\_openmsx}
         pour openMSX).
+    \end{itemize}
+    Modes bitmap du MSX2 sur MSX2+ et turbo~R (28~novembre 2026,
+    complément d'ADR-045, sections~\ref{sec:mat-msx2plus},
+    \ref{sec:exp-msx2-sw} et~\ref{sec:verif-msx2plus}) :
+    \begin{itemize}
+      \item \code{sprite\_hardware::profiles::msx2} : constantes
+        publiques \code{SCREEN5}, \code{SCREEN6}, \code{SCREEN7} et
+        \code{SCREEN8: ModeProfile} (les modes \code{sw-screen5} à
+        \code{sw-screen8}, jusque-là littéraux dans \code{MODES}, qui vaut
+        désormais \code{\&[HW\_SPRITE\_M2, SCREEN5, SCREEN6, SCREEN7,
+        SCREEN8]}) ; \code{profiles::msx2plus::MODES} compte six modes
+        (\code{SW\_YJK}, \code{HW\_SPRITE\_M2}, puis \code{SCREEN5} à
+        \code{SCREEN8}), partagés par \code{msx-turbo-r} ;
+        \code{planned::MSX2PLUS} et \code{planned::MSX\_TURBO\_R} sont
+        inchangés (SCREEN~10/11) ;
+      \item \code{sprite\_formats::export} : \code{Msx2Bitmap} et
+        \code{Msx2BitmapAsm} acceptent \code{msx2plus} et
+        \code{msx-turbo-r} (\code{is\_msx2\_family}) ; aucun exporteur
+        nouveau, aucune surcharge de \code{status\_for} ; le test
+        \code{msx2\_hw\_sprites\_are\_shared\_by\_msx2plus\_and\_turbo\_r}
+        est renommé
+        \code{msx2\_modes\_are\_shared\_by\_msx2plus\_and\_turbo\_r} et
+        couvre les cinq modes repris (nombre de tests inchangé) ;
+      \item côté \crate{sprite-verify} (binaire, donc API interne) :
+        \textbf{rupture interne} : \code{msxemu::openmsx\_raw\_double}
+        gagne un dernier paramètre \code{systemroms: Option<\&Path>}
+        (\code{None} reproduit l'appel antérieur) ; \code{msx2\_sw} gagne
+        \code{run\_machine(machine, name) -> Result<Outcome, String>}
+        (\code{run()} appelle \code{run\_machine("msx2", "msx2-sw")}),
+        la structure privée \code{Emulated} (machine du catalogue, machine
+        openMSX, délai, ROM système ; \code{Emulated::for\_machine}) et
+        les fonctions privées \code{test\_project(machine, mode\_id)} et
+        \code{run\_mode(dir, \&Emulated, mode\_id)} ; dans
+        \code{msx2plus}, la fonction privée \code{with\_hw\_sprites} est
+        renommée \code{with\_msx2\_modes} et lance aussi
+        \code{msx2\_sw::run\_machine}.
     \end{itemize}
     L'extrait du listing~\ref{lst:scene-api} (chapitre~\ref{chap:modele})
     montre la création, la validation et le rendu d'une scène.
@@ -540,7 +577,9 @@ turbo~R), et \code{None} pour \code{("msx2plus-rom", "msx2",
 "hw-sprite-m2")} (couple non accepté) ; \code{("msx2-sprites",
 "msx-turbo-r", "hw-sprite-m2")} donne \code{Some(EmulatorVerified)} depuis
 l'ouverture du mode sur le turbo~R (ADR-045 ; assertion équivalente dans
-le test \code{msx2\_hw\_sprites\_are\_shared\_by\_msx2plus\_and\_turbo\_r}). Tous les couples machine/mode du
+le test \code{msx2\_modes\_are\_shared\_by\_msx2plus\_and\_turbo\_r}, qui
+couvre aussi, depuis le 28~novembre 2026, \code{msx2-bitmap} et
+\code{msx2-bitmap-asm} en \code{sw-screen5} à \code{sw-screen8}). Tous les couples machine/mode du
 jalon~5 donnent \code{EmulatorVerified} pour leurs deux exporteurs.
 
 \section{Encres de l'ASIC et modes logiciels du CPC Plus (jalon~5)}
@@ -669,7 +708,8 @@ fn main() {
     assert!(bytes.len() <= MSX2_BMP_ROM_FRAME_MAX);
     let asm = find_exporter("msx2-bitmap-asm").expect("exporteur enregistré");
     assert!(asm.supports("msx2", "sw-screen8"));
-    assert!(!asm.supports("msx2plus", "sw-screen5"));
+    assert!(asm.supports("msx2plus", "sw-screen5"));
+    assert!(!asm.supports("msx-turbo-r", "sw-yjk"));
 }
 \end{lstlisting}
 
@@ -678,17 +718,27 @@ inclut \code{data} et \code{palette} par \code{INCBIN} : ces fichiers
 doivent se trouver dans le répertoire d'assemblage, et le source de la
 routine y est déjà recopié (pas d'\code{INCLUDE}).
 \code{status\_for("msx2", "sw-screen5")} vaut \code{EmulatorVerified} pour
-les deux exporteurs.
+les deux exporteurs, de même, depuis le 28~novembre 2026, sur
+\code{msx2plus} et \code{msx-turbo-r}, qui reprennent les quatre modes
+(les constantes publiques \code{profiles::msx2::SCREEN5} à
+\code{SCREEN8} sont citées par \code{profiles::msx2plus::MODES}) ; le
+mode \code{sw-yjk} reste refusé (\code{bitmap\_layout} renvoie
+\code{None} : il a son propre format, \code{msx2plus-yjk}).
 
 Côté \crate{sprite-verify}, binaire et non bibliothèque, le module
 \code{msxemu} gagne \code{openmsx\_raw\_double(dir: \&Path, rom: \&str,
-machine: \&str, tag: \&str, secs: u32) -> Result<Image, String>} : comme
-\code{openmsx\_raw\_with} sans ROM système, mais la capture est faite par
+machine: \&str, tag: \&str, secs: u32, systemroms: Option<\&Path>) ->
+Result<Image, String>} (paramètre \code{systemroms} ajouté le
+28~novembre 2026 pour le turbo~R) : comme \code{openmsx\_raw\_with}, ROM
+système éventuelles comprises, mais la capture est faite par
 \code{screenshot -raw -doublesize} et doit mesurer 640×480 (une colonne par
 pixel des modes de 512~colonnes, deux par pixel des modes de 256, deux
 lignes par ligne). Les deux fonctions partagent désormais la fonction
-privée \code{openmsx\_capture(\dots, doublesize: bool)}. Seule la cible
-\code{msx2-sw} l'utilise (section~\ref{sec:verif-msx2-sw}).
+privée \code{openmsx\_capture(\dots, doublesize: bool)}. Seul le module
+\code{msx2\_sw} l'utilise, pour la cible \code{msx2-sw} et, par
+\code{msx2\_sw::run\_machine}, pour les cibles \code{msx2plus} et
+\code{turbor} (sections~\ref{sec:verif-msx2-sw}
+et~\ref{sec:verif-msx2plus}).
 
 \section{Enterprise 64/128, modes PIXEL, LPIXEL et ATTRIBUTE de Nick (jalon~5)}
 \label{sec:api-enterprise}
@@ -1945,7 +1995,10 @@ citées au chapitre~\ref{chap:materiel} ; les extraits des jalons
 précédents n'ont pas été recompilés à cette occasion. L'extrait des modes
 bitmap du MSX2 (listing~\ref{lst:msx2-bitmap-api}) a été compilé et exécuté
 le même jour dans un crate de même structure (sans \crate{sprite-render} ni
-\code{serde\_json}), puis vérifié par \code{cargo clippy -{}- -D warnings} ;
+\code{serde\_json}), puis vérifié par \code{cargo clippy -{}- -D warnings},
+et de nouveau le 28~novembre 2026 après l'ouverture des modes bitmap au
+MSX2+ et au turbo~R (assertions finales sur \code{msx2plus} et
+\code{msx-turbo-r}) ;
 de même pour les extraits de l'Enterprise (listing~\ref{lst:ep-api}) et
 du DAI (listing~\ref{lst:dai-api}), vérifiés en outre par \code{cargo fmt
 -{}-check} ; l'extrait du Sinclair QL (listing~\ref{lst:ql-api}) a été

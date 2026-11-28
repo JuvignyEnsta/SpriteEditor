@@ -2487,10 +2487,11 @@ impl Exporter for Msx2Bitmap {
          SCREEN 8 : 1 octet GGGRRRBB par pixel. Adresse VRAM (page 0) = y × octets par ligne + \
          x / pixels par octet (128 octets par ligne en SCREEN 5 et 6, 256 en 7 et 8). Palette \
          (SCREEN 5 à 7) : 2 octets par entrée (0RRR0BBB, 00000GGG) pour le port &9A après R#16 = 0. \
-         Vérifié dans openMSX 19.1, C-BIOS MSX2 (sprite-verify msx2-sw)."
+         MSX2, MSX2+ et turbo R (YJK coupé). Vérifié dans openMSX 19.1 : C-BIOS MSX2 (sprite-verify msx2-sw), \
+         C-BIOS MSX2+ et Panasonic FS-A1GT (sprite-verify msx2plus, turbor)."
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
-        machine == "msx2" && sprite_hardware::profiles::msx2::bitmap_layout(mode).is_some()
+        is_msx2_family(machine) && sprite_hardware::profiles::msx2::bitmap_layout(mode).is_some()
     }
     fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
         Ok(msx2_bitmap_data(ctx)?.output)
@@ -2517,11 +2518,11 @@ impl Exporter for Msx2BitmapAsm {
          détruit AF, BC, HL, IX) et msx2_vram_addr (HL = adresse, A = &00 lecture / &40 écriture ; \
          détruit AF). Interruptions masquées. Positionnement à l'octet près. Fichiers .m2b et .pal : \
          ceux de msx2-bitmap. exemple.asm → exemple.rom (cartouche de 16 Ko en &4000, sjasmplus) : \
-         mode, palette, fond, première frame affichée. Vérifié dans openMSX 19.1, C-BIOS MSX2 \
-         (sprite-verify msx2-sw)."
+         mode, palette, fond, première frame affichée (R#25 non écrit : YJK coupé au démarrage). Vérifié \
+         dans openMSX 19.1 sur C-BIOS MSX2, C-BIOS MSX2+ et Panasonic FS-A1GT."
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
-        machine == "msx2" && sprite_hardware::profiles::msx2::bitmap_layout(mode).is_some()
+        is_msx2_family(machine) && sprite_hardware::profiles::msx2::bitmap_layout(mode).is_some()
     }
     fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
         let (_, bpl, r0) = sprite_hardware::profiles::msx2::bitmap_layout(ctx.mode.id)
@@ -5143,7 +5144,8 @@ mod tests {
         }
         let e = find_exporter("msx2-bitmap").unwrap();
         assert!(!e.supports("msx2", "hw-sprite-m2"));
-        assert!(!e.supports("msx2plus", "sw-screen5"));
+        assert!(e.supports("msx2plus", "sw-screen5"));
+        assert!(e.supports("msx-turbo-r", "sw-screen8"));
     }
 
     /// Cartouche CPC Plus : une seule banque de 16 Ko. Une frame trop grande
@@ -5186,47 +5188,63 @@ mod tests {
         assert!(text.contains("ASSERT $ <= 0x4000"));
     }
 
-    /// Le turbo R a le même V9958 que le MSX2+ : mêmes octets YJK, mais un
-    /// statut propre tant qu'il n'a pas été exécuté en émulateur.
-    /// Sprites matériels en mode 2 : MSX2+ et turbo R reprennent le mode et
-    /// les exporteurs du MSX2 ; seul le manifeste (qui nomme la machine)
-    /// diffère.
+    /// Modes repris du MSX2 (sprites matériels en mode 2, SCREEN 5 à 8) :
+    /// MSX2+ et turbo R utilisent le même mode et les mêmes exporteurs ;
+    /// seul le manifeste (qui nomme la machine) diffère.
     #[test]
-    fn msx2_hw_sprites_are_shared_by_msx2plus_and_turbo_r() {
-        let mut base = project("msx2", "hw-sprite-m2");
-        let f = base
-            .frame_mut(SpriteRef::new(0, 0).anim(0).frame(0))
-            .unwrap();
-        for q in sprite_core::Size::new(16, 16).rect().points() {
-            if (q.x + q.y) % 3 != 0 {
-                f.paint(q, Ink::Color(1 + q.y as u32 % 15), Transparency::Index(0));
-            }
-        }
+    fn msx2_modes_are_shared_by_msx2plus_and_turbo_r() {
+        let cases: [(&str, &[&str]); 5] = [
+            ("hw-sprite-m2", &["msx2-sprites", "msx2-rom"]),
+            ("sw-screen5", &["msx2-bitmap", "msx2-bitmap-asm"]),
+            ("sw-screen6", &["msx2-bitmap", "msx2-bitmap-asm"]),
+            ("sw-screen7", &["msx2-bitmap", "msx2-bitmap-asm"]),
+            ("sw-screen8", &["msx2-bitmap", "msx2-bitmap-asm"]),
+        ];
         let bytes = |v: &[OutputFile]| {
             v.iter()
                 .filter(|f| !f.bytes.starts_with(b"# Manifeste"))
                 .map(|f| (f.name.clone(), f.bytes.clone()))
                 .collect::<Vec<_>>()
         };
-        for id in ["msx2-sprites", "msx2-rom"] {
-            let want = bytes(&run_export(&base, id, &ExportScope::Project).unwrap());
-            for machine in ["msx2plus", "msx-turbo-r"] {
-                assert!(find_mode(machine, "hw-sprite-m2").is_some(), "{machine}");
-                let mut p = base.clone();
-                p.machine = machine.into();
-                assert!(find_exporter(id).unwrap().supports(machine, "hw-sprite-m2"));
-                assert_eq!(
-                    find_exporter(id)
-                        .unwrap()
-                        .status_for(machine, "hw-sprite-m2"),
-                    ExportStatus::EmulatorVerified
-                );
-                let got = run_export(&p, id, &ExportScope::Project).unwrap();
-                assert_eq!(bytes(&got), want, "{id} {machine}");
+        for (mode, ids) in cases {
+            let mut base = project("msx2", mode);
+            let size = base.sheets[0].sprites[0].size;
+            let (_, m) = find_mode("msx2", mode).unwrap();
+            let f = base
+                .frame_mut(SpriteRef::new(0, 0).anim(0).frame(0))
+                .unwrap();
+            for q in size.rect().points() {
+                if (q.x + q.y) % 3 == 0 {
+                    continue;
+                }
+                let v = if mode == "sw-screen8" {
+                    let e = |v: u32, bits| sprite_hardware::model::expand_level(v, bits);
+                    Rgba8::rgb(e(q.y as u32 % 8, 3), e(7, 3), e(q.x as u32 % 4, 2)).to_u32()
+                } else if mode == "sw-screen6" {
+                    1 + q.y as u32 % 3
+                } else {
+                    1 + q.y as u32 % 15
+                };
+                f.paint(q, Ink::Color(v), m.transparency);
+            }
+            for &id in ids {
+                let want = bytes(&run_export(&base, id, &ExportScope::Project).unwrap());
+                for machine in ["msx2plus", "msx-turbo-r"] {
+                    assert!(find_mode(machine, mode).is_some(), "{machine} {mode}");
+                    let mut p = base.clone();
+                    p.machine = machine.into();
+                    let e = find_exporter(id).unwrap();
+                    assert!(e.supports(machine, mode), "{id} {machine} {mode}");
+                    assert_eq!(e.status_for(machine, mode), ExportStatus::EmulatorVerified);
+                    let got = run_export(&p, id, &ExportScope::Project).unwrap();
+                    assert_eq!(bytes(&got), want, "{id} {machine} {mode}");
+                }
             }
         }
     }
 
+    /// Le turbo R a le même V9958 que le MSX2+ : mêmes octets YJK et même
+    /// statut (cartouche exécutée sur FS-A1GT émulé).
     #[test]
     fn turbo_r_shares_msx2plus_yjk_bytes_with_its_own_status() {
         let mut plus = project("msx2plus", "sw-yjk");

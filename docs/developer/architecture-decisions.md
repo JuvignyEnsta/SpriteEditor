@@ -243,7 +243,8 @@ Format court : contexte, décision, conséquences. Les décisions sont réversib
 - **Contexte** : le V9958 a les sprites du V9938 sans changement ; le MSX2+ et le turbo R n'offraient que SCREEN 12.
 - **Décision** : le mode `hw-sprite-m2` devient une constante publique `msx2::HW_SPRITE_M2`, reprise dans `msx2plus::MODES` (que le turbo R partage) : même identifiant de mode, mêmes règles, même palette par défaut. Les exporteurs `msx2-sprites` et `msx2-rom` acceptent les trois machines (`is_msx2_family`) et produisent les mêmes octets ; pas de statut propre par machine, puisque la cartouche a été exécutée sur les trois.
 - **Vérification** : les cibles `msx2plus` et `turbor` enchaînent SCREEN 12 et les cartouches de `msx2` et `msx2-or`, généralisées par machine (`run_machine`, `run_or_machine`, captures openMSX sur C-BIOS MSX2+ et sur FS-A1GT).
-- **Non fait** : les modes bitmap du MSX2 (SCREEN 5–8) ne sont pas encore exposés sur MSX2+ et turbo R.
+- **Complément (2026-11-28)** : les modes bitmap SCREEN 5 à 8 suivent le même chemin : constantes `msx2::SCREEN5`…`SCREEN8` reprises par `msx2plus::MODES`, exporteurs `msx2-bitmap` et `msx2-bitmap-asm` ouverts par `is_msx2_family`, vérification `msx2_sw::run_machine` ajoutée aux cibles `msx2plus` et `turbor` (`with_msx2_modes`). La cartouche n'écrit pas R#25 : le YJK est coupé au lancement d'une cartouche sur les deux BIOS vérifiés.
+- **Reste** : SCREEN 10/11 (YJK + palette), qui demandent un modèle de couleur mixte.
 
 ## ADR-012 — Chaînes de l'interface
 

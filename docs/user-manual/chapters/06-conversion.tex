@@ -137,7 +137,10 @@ plus de deux couleurs.
 \paragraph{Entre les modes du MSX2 (SCREEN~5 à~8).}
 \label{sec:conv-msx2-bitmap}
 Les quatre modes bitmap ont des règles différentes, et la conversion de
-l'un à l'autre n'est pas neutre :
+l'un à l'autre n'est pas neutre (il en va de même sur MSX2+ et turbo~R,
+qui ont les mêmes modes ; une conversion du MSX2 vers ces machines, à mode
+égal, ne perd aucune couleur, mais l'ordre des entrées de la palette est
+recalculé, comme pour toute conversion) :
 \begin{itemize}
   \item vers \textbf{SCREEN~8} : la palette disparaît, chaque pixel reçoit
     sa couleur ramenée aux niveaux 3-3-2 ; le bleu, sur 2~bits seulement,

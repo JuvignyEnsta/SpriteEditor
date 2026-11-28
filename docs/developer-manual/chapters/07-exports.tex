@@ -77,7 +77,8 @@ section~\ref{sec:sprite-verify}) :
     0.264 \cite{archimedes-mame} (\code{aa310}, RISC~OS~3.10), modes 9, 12
     et~13 (section~\ref{sec:exp-archimedes}) ;
   \item \code{msx2plus-yjk}, \code{msx2plus-rom} (jalon~5) : openMSX 19.1
-    (C-BIOS MSX2+) pour le MSX2+ \emph{seulement}
+    (C-BIOS MSX2+) pour le MSX2+ et, depuis le 25~novembre 2026, Panasonic
+    FS-A1GT pour le turbo~R, en Z80 puis en R800
     (section~\ref{sec:exp-msx2plus}) ;
   \item \code{amiga-planar}, \code{amiga-asm} (jalon~5) : FS-UAE 3.0.3,
     A500 (Kickstart~1.3) pour les cinq modes OCS, dont l'Extra Half-Brite et
@@ -85,7 +86,9 @@ section~\ref{sec:sprite-verify}) :
     les deux modes AGA, dont le HAM8 (25~novembre 2026), chacun avec la routine 68000 et la routine au blitter
     (sections~\ref{sec:exp-amiga-sw} et~\ref{sec:asm-amiga-sw}) ;
   \item \code{msx2-bitmap}, \code{msx2-bitmap-asm} (jalon~5) : openMSX 19.1
-    (C-BIOS MSX2), SCREEN~5 à~8 (section~\ref{sec:exp-msx2-sw}) ;
+    (C-BIOS MSX2), SCREEN~5 à~8 (section~\ref{sec:exp-msx2-sw}) ; depuis le
+    28~novembre 2026, aussi sur MSX2+ (C-BIOS MSX2+) et sur turbo~R
+    (Panasonic FS-A1GT), YJK coupé (complément d'ADR-045) ;
   \item \code{ep-linear}, \code{ep-asm} (jalon~5) : MAME 0.264
     (\code{ep128}), modes PIXEL, LPIXEL et ATTRIBUTE de Nick
     (section~\ref{sec:exp-enterprise}) ;
@@ -142,17 +145,19 @@ ces modes y ont été réellement exécutés (cible \code{cpcplus},
 section~\ref{sec:verify-cpc}) ; le test
 \code{cpc\_plus\_software\_modes\_share\_cpc\_bytes} vérifie
 \code{status\_for("cpc-plus", "sw-mode0")} pour les deux exporteurs.
-\code{Msx2Bitmap} et \code{Msx2BitmapAsm} (jalon~5, ADR-033) ne la
-surchargent pas non plus : ils n'acceptent que la machine \code{msx2}, où
-les quatre modes ont été exécutés (cible \code{msx2-sw}), et non le MSX2+
-ni le turbo~R, dont les modes bitmap ne sont pas ouverts. À l'inverse,
 \code{Msx2Sprites} et \code{MsxRom} (variante MSX2) acceptent depuis le
 26~novembre 2026 les trois machines de la fonction privée
 \code{is\_msx2\_family} (\code{msx2}, \code{msx2plus},
 \code{msx-turbo-r}, mode \code{hw-sprite-m2}, ADR-045) sans surcharger
 \code{status\_for} : les cartouches de sprites et de combinaison OU ont
-été exécutées sur les trois avant l'ouverture du mode (test
-\code{msx2\_hw\_sprites\_are\_shared\_by\_msx2plus\_and\_turbo\_r}). De même,
+été exécutées sur les trois avant l'ouverture du mode.
+\code{Msx2Bitmap} et \code{Msx2BitmapAsm} (jalon~5, ADR-033) ne la
+surchargent pas non plus : depuis le 28~novembre 2026, ils acceptent eux
+aussi les trois machines de \code{is\_msx2\_family} (modes
+\code{sw-screen5} à \code{sw-screen8}), dont les cibles \code{msx2-sw},
+\code{msx2plus} et \code{turbor} ont exécuté la cartouche dans les
+quatre modes (test
+\code{msx2\_modes\_are\_shared\_by\_msx2plus\_and\_turbo\_r}). De même,
 \code{DaiLinear} et \code{DaiAsm} (jalon~5, ADR-035) n'acceptent que la
 machine \code{dai} et les huit identifiants connus de
 \code{profiles::dai::layout}, tous exécutés par la cible \code{dai} ;
@@ -289,7 +294,7 @@ compatible (section~\ref{sec:codegen}).
   \code{msx1-rom} & \code{msx1/hw-sprite} & \code{base.pat}, \code{exemple.asm} (→ \code{exemple.rom}, 16~Ko) ; \code{EmulatorVerified} (jalon~3) \\
   \code{msx2-sprites} & \code{msx2/hw-sprite-m2} ; même mode sur \code{msx2plus} et \code{msx-turbo-r} (ADR-045) & \code{base.pat} (motifs), \code{base.col} (16 octets par frame), \code{base.pal} (2 octets par entrée de la palette du premier sprite, au plus 32) ; mêmes octets sur les trois machines ; \code{EmulatorVerified} (MSX2, MSX2+ et turbo~R) \\
   \code{msx2-rom} & idem & \code{base.pat}, \code{base.col}, \code{base.pal}, \code{exemple.asm} (→ \code{exemple.rom}) ; \code{EmulatorVerified} (jalon~3 ; MSX2+ et turbo~R le 26~novembre 2026) \\
-  \code{msx2-bitmap} & \code{msx2/sw-screen5..8} (jalon~5) & \code{base\_<sprite>.m2b} par sprite (toutes les frames, \emph{toujours masqué}) ; \code{base.pal} (2 octets par entrée, premier sprite) sauf en SCREEN~8 ; \code{EmulatorVerified} (section~\ref{sec:exp-msx2-sw}) \\
+  \code{msx2-bitmap} & \code{msx2/sw-screen5..8} (jalon~5) ; mêmes modes sur \code{msx2plus} et \code{msx-turbo-r} (28~novembre 2026) & \code{base\_<sprite>.m2b} par sprite (toutes les frames, \emph{toujours masqué}) ; \code{base.pal} (2 octets par entrée, premier sprite) sauf en SCREEN~8 ; mêmes octets sur les trois machines ; \code{EmulatorVerified} (MSX2, MSX2+ et turbo~R ; section~\ref{sec:exp-msx2-sw}) \\
   \code{msx2-bitmap-}\allowbreak\code{asm} & idem & \code{msx2\_bmp.asm} (routines Z80), fichiers de \code{msx2-bitmap}, \code{exemple.asm} (→ \code{exemple.rom}, 16~Ko) si la première frame tient dans la cartouche ; \code{EmulatorVerified} (section~\ref{sec:asm-msx2-sw}) \\
   \code{ep-linear} & \code{enterprise/sw-pixel2} à \code{sw-pixel256}, \code{sw-lpixel2} à \code{sw-lpixel256}, \code{sw-attr} (jalon~5) & \code{base\_<sprite>.eps} par sprite (toutes les frames, \emph{toujours masqué} : masque et donnée par octet, ou masque, attribut et motif par cellule en ATTRIBUTE) ; \code{base.pal} (8~octets COL0--COL7, premier sprite ; nuls en 256~couleurs) ; FIXBIAS dans le manifeste en 16~couleurs et en ATTRIBUTE ; \code{EmulatorVerified} (section~\ref{sec:exp-enterprise}) \\
   \code{ep-asm} & idem & \code{ep\_draw.asm} (routines Z80, plus \code{ep\_draw\_attr} en ATTRIBUTE), fichiers d'\code{ep-linear}, \code{exemple.asm} (→ \code{exemple.com}, application EXOS de type~5) si la première frame tient dans la page~0 ; \code{EmulatorVerified} (section~\ref{sec:asm-enterprise}) \\
@@ -701,16 +706,22 @@ fn supports(&self, machine: &str, mode: &str) -> bool {
 }
 \end{lstlisting}
 
-\code{MsxRom} fait de même dans sa branche MSX2 (\code{self.0}). Les
-octets ne dépendent pas de la machine : le test
-\code{msx2\_hw\_sprites\_are\_shared\_by\_msx2plus\_and\_turbo\_r} exporte
-un même projet 16×16 (une couleur par ligne) pour les trois machines et
-vérifie, pour les deux exporteurs, que \code{find\_mode} trouve le mode,
+\code{MsxRom} fait de même dans sa branche MSX2 (\code{self.0}) ; depuis
+le 28~novembre 2026, \code{Msx2Bitmap} et \code{Msx2BitmapAsm} aussi
+(\code{is\_msx2\_family(machine) \&\& bitmap\_layout(mode).is\_some()},
+section~\ref{sec:exp-msx2-sw}). Les octets ne dépendent pas de la
+machine : le test
+\code{msx2\_modes\_are\_shared\_by\_msx2plus\_and\_turbo\_r} exporte,
+pour chacun des cinq modes repris (\code{hw-sprite-m2} avec
+\code{msx2-sprites} et \code{msx2-rom}, \code{sw-screen5} à
+\code{sw-screen8} avec \code{msx2-bitmap} et \code{msx2-bitmap-asm}), un
+même projet MSX2 à motif pour les trois machines et vérifie, pour chaque
+exporteur, que \code{find\_mode} trouve le mode,
 que \code{supports} l'accepte, que \code{status\_for} vaut
 \code{EmulatorVerified} et que tous les fichiers sont identiques à ceux du
-MSX2, hors manifeste (qui nomme la machine). La cartouche d'exemple
-programme le VDP directement et fonctionne telle quelle sur MSX2+ et sur
-turbo~R, où le BIOS la lance en Z80 (section~\ref{sec:verif-msx2plus}).
+MSX2, hors manifeste (qui nomme la machine). Les cartouches d'exemple
+programment le VDP directement et fonctionnent telles quelles sur MSX2+ et
+sur turbo~R, où le BIOS les lance en Z80 (section~\ref{sec:verif-msx2plus}).
 
 \subsection{Amstrad CPC Plus : sprites de l'ASIC (jalon~2)}
 \label{sec:cpcplus-format}
@@ -2170,12 +2181,16 @@ section~\ref{sec:asm-amiga-sw}.
 
 Référence \code{[v9938-bitmap]} \cite{grauw-v9938,msx2-th} ; ADR-033.
 Module \fichier{native/msx2\_bitmap.rs}, exporteurs \code{msx2-bitmap} et
-\code{msx2-bitmap-asm}, dont le \code{supports} est \code{machine == "msx2"
-\&\& profiles::msx2::bitmap\_layout(mode).is\_some()} : les quatre modes
-\code{sw-screen5..8} (section~\ref{sec:mat-msx2-sw}), à l'exclusion de
+\code{msx2-bitmap-asm}, dont le \code{supports} est
+\code{is\_msx2\_family(machine) \&\&
+profiles::msx2::bitmap\_layout(mode).is\_some()} : les quatre modes
+\code{sw-screen5..8} (section~\ref{sec:mat-msx2-sw}) sur le MSX2 et,
+depuis le 28~novembre 2026, sur le MSX2+ et le turbo~R qui les reprennent
+(listing~\ref{lst:is-msx2-family}, complément d'ADR-045), à l'exclusion de
 \code{hw-sprite-m2} et de toute autre machine (le test
 \code{msx2\_bitmap\_roundtrip\_and\_palette} vérifie le refus de
-\code{msx2/hw-sprite-m2} et de \code{msx2plus/sw-screen5}). Le format reprend
+\code{msx2/hw-sprite-m2} et l'acceptation de \code{msx2plus/sw-screen5}
+et de \code{msx-turbo-r/sw-screen8}). Le format reprend
 le principe de \code{cpc-linear} : la VRAM du V9938 ne se modifie qu'octet
 par octet depuis le CPU, donc le masque est donné par octet de VRAM
 (figure~\ref{fig:msx2-bitmap}).
@@ -2303,8 +2318,12 @@ tient dans la cartouche ; sinon le manifeste le dit (\enquote{\texttt{Pas
 de cartouche d'exemple : la première frame (\dots{} octets, \dots{}
 octets × \dots{} lignes) ne tient pas dans une ROM de 16 Ko (au plus
 15900 octets, 255 octets × 255 lignes).}}) et les données restent
-exportées. Statut : \code{EmulatorVerified} pour les deux exporteurs (cible
-\code{msx2-sw}, section~\ref{sec:verif-msx2-sw}).
+exportées. Statut : \code{EmulatorVerified} pour les deux exporteurs sur
+les trois machines (cible \code{msx2-sw}, section~\ref{sec:verif-msx2-sw},
+et cibles \code{msx2plus} et \code{turbor},
+section~\ref{sec:verif-msx2plus}). La cartouche n'écrit pas R\#25 : sur
+MSX2+ et turbo~R, elle compte sur le YJK coupé au lancement, ce que les
+deux BIOS vérifiés (C-BIOS MSX2+, FS-A1GT) assurent.
 
 \subsection{Enterprise 64/128, modes PIXEL, LPIXEL et ATTRIBUTE : \code{.eps} et palette de LPT (jalon~5)}
 \label{sec:exp-enterprise}
@@ -4984,7 +5003,7 @@ ligne~40, octet~8 ; \crate{sprite-verify} appelle le même générateur avec
     \toprule
     Élément & Valeur \\
     \midrule
-    CPU, assembleur, machine & Z80 ; sjasmplus 1.21 (\code{OUTPUT "<rom>"}, \code{ORG 0x4000}) ; MSX2 (V9938) ; 128~Kio de VRAM nécessaires en SCREEN~7 et~8 \\
+    CPU, assembleur, machine & Z80 ; sjasmplus 1.21 (\code{OUTPUT "<rom>"}, \code{ORG 0x4000}) ; MSX2 (V9938), MSX2+ et turbo~R (V9958, YJK coupé au démarrage : R\#25 non écrit) ; 128~Kio de VRAM nécessaires en SCREEN~7 et~8 \\
     En-tête & \texttt{"AB"}, adresse d'initialisation \code{start}, six mots nuls (16~octets ; \code{start} = \hex{\&4010}) \\
     Registres du VDP & \code{di}, puis la table \code{regs} (couples valeur, \hex{\&80} + numéro, terminée par \hex{\&FF}) sur le port \hex{\&99} : R\#0 = \code{r0} (\hex{\&06}, \hex{\&08}, \hex{\&0A} ou \hex{\&0E}) ; R\#1 = \hex{\&40} (affichage actif, sans interruption) ; R\#2 = \hex{\&1F} (page~0) ; R\#7 = \hex{\&00} ; R\#8 = \hex{\&2A} (TP : la couleur~0 est opaque au lieu de laisser voir la bordure ; SPD : sprites matériels coupés ; VRAM de 64~Ko et plus) ; R\#9 = \hex{\&80} (212~lignes) \\
     Palette & SCREEN~5 à~7 : R\#16 = 0 (\hex{\&00} puis \hex{\&90} sur \hex{\&99}), puis les $2n$ octets du \code{.pal} (\code{INCBIN \dots, 0, 2n}) sur \hex{\&9A} ; rien en SCREEN~8 \\

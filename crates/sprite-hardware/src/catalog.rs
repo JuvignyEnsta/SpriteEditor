@@ -162,7 +162,7 @@ const IMPLEMENTED: &[MachineProfile] = &[
         models: &["MSX2+ (V9958)"],
         modes: msx2plus::MODES,
         planned: planned::MSX2PLUS,
-        notes: "Sprites logiciels en SCREEN 12 (YJK) ; sprites matériels du MSX2 (mode 2).",
+        notes: "Sprites logiciels en SCREEN 12 (YJK) ; modes du MSX2 : sprites matériels (mode 2) et SCREEN 5 à 8.",
     },
     MachineProfile {
         id: "msx-turbo-r",
@@ -174,7 +174,7 @@ const IMPLEMENTED: &[MachineProfile] = &[
         // périphériques changent (référence `msx-turbo-r`).
         modes: msx2plus::MODES,
         planned: planned::MSX_TURBO_R,
-        notes: "Même VDP V9958 que le MSX2+ : sprites logiciels en SCREEN 12 (YJK) et sprites matériels du MSX2 (mode 2). Le cahier annonçait 512×512 en 256 couleurs : ce mode n'existe pas.",
+        notes: "Même VDP V9958 que le MSX2+ : sprites logiciels en SCREEN 12 (YJK) et modes du MSX2 (sprites matériels, SCREEN 5 à 8). Le cahier annonçait 512×512 en 256 couleurs : ce mode n'existe pas.",
     },
     MachineProfile {
         id: "cpc-plus",

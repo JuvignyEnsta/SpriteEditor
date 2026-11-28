@@ -134,10 +134,11 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
   \item[MSX2+ ou turbo~R : un exporteur attendu n'est pas proposé]
     Les exporteurs dépendent aussi du mode. En SCREEN~12 (\id{sw-yjk}),
     ce sont \id{msx2plus-yjk} et \id{msx2plus-rom} ; en sprites matériels
-    (\id{hw-sprite-m2}), ce sont ceux du MSX2, \id{msx2-sprites} et
-    \id{msx2-rom}, dont le libellé commence par \enquote{MSX2 :}.
-    \id{msx2-bitmap} n'est pas proposé sur ces machines : SCREEN~5 à~8 n'y
-    sont pas encore offerts.
+    (\id{hw-sprite-m2}) et en SCREEN~5 à~8 (\id{sw-screen5} à
+    \id{sw-screen8}), ce sont ceux du MSX2 (\id{msx2-sprites},
+    \id{msx2-rom}, \id{msx2-bitmap}, \id{msx2-bitmap-asm}), dont le
+    libellé commence par \enquote{MSX2 :}. \id{msx2plus-yjk} n'est proposé
+    qu'en SCREEN~12 : changez de mode par \menu{Machine}{Convertir…}.
   \item[MSX2 en SCREEN~8 : pas de fichier \fichier{.pal}]
     C'est voulu : SCREEN~8 n'a pas de palette, chaque octet est une couleur
     \texttt{GGGRRRBB} (section~\ref{sec:msx2-sw}).
@@ -160,6 +161,14 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     (section~\ref{sec:sauv-msx2-sw}). Appelez la routine interruptions
     masquées (\texttt{DI}) : une routine d'interruption qui accède aux ports
     du VDP pendant la programmation de l'adresse la fausserait.
+  \item[MSX2+ ou turbo~R en SCREEN~8 : couleurs fausses, par groupes de
+    4 pixels]
+    Le YJK est resté actif : le V9958 lit alors les octets de SCREEN~8
+    comme des groupes YJK de SCREEN~12. La cartouche d'exemple
+    n'écrit pas R\#25, car le YJK est coupé au lancement d'une cartouche ;
+    si votre programme (ou un programme lancé avant lui) l'a activé,
+    remettez R\#25 à~0 avant d'afficher en SCREEN~8 (le YJK ne concerne
+    que Graphic~7, donc SCREEN~8 ; section~\ref{sec:msx2-sw}).
   \item[Enterprise en 16 couleurs ou en ATTRIBUTE : \id{palette.fixbias}]
     Les entrées 8 à 15 de la palette ne forment pas un bloc FIXBIAS : en
     16 couleurs, Nick prend ces couleurs dans un bloc de 8 couleurs
@@ -833,11 +842,11 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
 \begin{itemize}
   \item \textbf{Les vingt-deux familles du cahier sont éditables}, ainsi
     que le Sinclair QL, l'Apple~//e et l'Apple IIGS, ajoutés hors cahier
-    (29 profils, 90 modes) : PC
+    (29 profils, 98 modes) : PC
     moderne, PC MCGA/VGA (mode 13h), ZX Spectrum, ZX Spectrum Next (sprites
     matériels), Commodore~64 (sprites matériels), Amstrad CPC (modes 0, 1,
     2), MSX1, TI-99/4A, MSX2 (sprites matériels et SCREEN~5 à~8), MSX2+ et
-    turbo~R (SCREEN~12 et sprites matériels du MSX2), CPC Plus
+    turbo~R (SCREEN~12, sprites matériels et SCREEN~5 à~8 du MSX2), CPC Plus
     (sprites de l'ASIC et modes logiciels 0, 1, 2), Amiga
     OCS/ECS et AGA (sprites matériels et modes en bitplans), SAM Coupé
     (MODE~1 à~4), Atari ST, STE et Falcon 030, Acorn Archimedes (modes 9, 12
@@ -848,7 +857,7 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
   \item \textbf{Modes non éditables des machines prises en charge}
     (statut \enquote{prévu}) : VGA 12h et mode~X ; sprites logiciels du
     C64 ; overscan du CPC et du CPC Plus ; SCREEN~2 du MSX1 ; SCREEN~2
-    à~4 (modes à motifs) du MSX2 ; SCREEN~10 et~11 du MSX2+ et du turbo~R, ainsi que les modes bitmap SCREEN~5 à~8 sur ces deux machines ;
+    à~4 (modes à motifs) du MSX2 ; SCREEN~10 et~11 du MSX2+ et du turbo~R ;
     écrans entrelacés, modes à 2, 4 et 8 couleurs (1 à 3 bitplans) et
     superhires de l'Amiga OCS/ECS ;
     haute résolution en 256 couleurs et sprites haute résolution de l'AGA ;
@@ -882,7 +891,7 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     sprite non combiné plus prioritaire, l'éditeur suit openMSX (sprite
     combiné masqué), comportement non documenté sur lequel msxec diverge et
     qui n'a pas été vérifié sur matériel. Le décalage EC et le bit IC ne sont
-    pas gérés. En SCREEN~5 à~8 : page~0 de la VRAM seulement (pas de double
+    pas gérés. En SCREEN~5 à~8 (sur MSX2, MSX2+ et turbo~R) : page~0 de la VRAM seulement (pas de double
     tampon par changement de page), position à l'octet près (2, 4 ou
     1~pixel(s)), la routine n'utilise pas les commandes du VDP (LMMC,
     HMMM\ldots) ; la cartouche
@@ -1005,8 +1014,8 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     matériels.
   \item \textbf{Routines d'affichage} : fournies pour le Spectrum
     (\id{zx-asm}), le CPC et le CPC Plus en modes logiciels (\id{cpc-asm}),
-    le SAM Coupé (\id{sam-asm}), le MSX2 en SCREEN~5 à~8
-    (\id{msx2-bitmap-asm}), l'Enterprise (\id{ep-asm}) et le
+    le SAM Coupé (\id{sam-asm}), le MSX2, le MSX2+ et le turbo~R en
+    SCREEN~5 à~8 (\id{msx2-bitmap-asm}), l'Enterprise (\id{ep-asm}) et le
     MSX2+/turbo~R (\id{msx2plus-rom}) en Z80 pour sjasmplus, le DAI
     (\id{dai-asm}) en Intel 8080 pour sjasmplus \texttt{-{}-i8080}, et, pour vasm,
     pour l'Atari ST/STE (\id{atari-asm}), le Falcon (\id{falcon-asm}) et
@@ -1062,9 +1071,13 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
   \item \textbf{SAM Coupé} : la permutation des valeurs de pixel 1 et~2 du MODE~3 a été observée dans
     SimCoupe, pas sur matériel ; les niveaux analogiques de la palette
     suivent SimCoupe (confiance moyenne).
-  \item \textbf{MSX2+ et turbo~R} : seuls SCREEN~12 et les sprites
-    matériels en mode~2 (ceux du MSX2) sont éditables ; les
-    couleurs suivent les formules d'openMSX, qui diffèrent d'un niveau de
+  \item \textbf{MSX2+ et turbo~R} : SCREEN~12, les sprites matériels en
+    mode~2 et les modes bitmap SCREEN~5 à~8 (ceux du MSX2) sont éditables,
+    pas SCREEN~10 et~11 ; en SCREEN~8, la cartouche d'exemple n'écrit
+    pas R\#25 et suppose le YJK coupé, ce qu'il est au lancement d'une
+    cartouche (vérifié sur C-BIOS MSX2+ et sur le BIOS du FS-A1GT) : un
+    programme qui l'aurait activé auparavant doit remettre R\#25 à~0 ; les
+    couleurs du YJK suivent les formules d'openMSX, qui diffèrent d'un niveau de
     bleu de la fiche du V9958 pour certains triplets. L'accès au
     VDP depuis le R800 du turbo~R (ralenti par le S1990) n'a été vérifié
     que dans openMSX, pas sur une machine réelle.

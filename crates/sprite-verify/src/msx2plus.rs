@@ -170,7 +170,7 @@ fn test_project_for(machine: &str) -> Result<Project, String> {
 }
 
 /// Exécute la vérification MSX2+ (C-BIOS, aucune ROM requise) : SCREEN 12,
-/// puis sprites matériels du MSX2 (voir [`with_hw_sprites`]).
+/// puis modes repris du MSX2 (voir [`with_msx2_modes`]).
 pub fn run() -> Result<Outcome, String> {
     let yjk = run_on(Target {
         name: "msx2plus",
@@ -180,22 +180,26 @@ pub fn run() -> Result<Outcome, String> {
         systemroms: None,
         cpu: "z80",
     })?;
-    with_hw_sprites(yjk, "msx2plus", "msx2plus")
+    with_msx2_modes(yjk, "msx2plus", "msx2plus")
 }
 
-/// Ajoute à `outcome` les vérifications des sprites matériels en mode 2
-/// (cartouches de `sprite-verify msx2` et `msx2-or`) exécutées sur
-/// `machine` ; fichiers dans `target/verify/<prefix>-hw` et `<prefix>-hw-or`.
-fn with_hw_sprites(mut outcome: Outcome, machine: &str, prefix: &str) -> Result<Outcome, String> {
-    let names: (&'static str, &'static str) = match prefix {
-        "msx2plus" => ("msx2plus-hw", "msx2plus-hw-or"),
-        _ => ("turbor-hw", "turbor-hw-or"),
+/// Ajoute à `outcome` les vérifications des modes repris du MSX2 :
+/// sprites matériels en mode 2 (cartouches de `sprite-verify msx2` et
+/// `msx2-or`) et modes bitmap SCREEN 5 à 8 (`msx2-sw`), exécutées sur
+/// `machine` ; fichiers dans `target/verify/<prefix>-hw`, `<prefix>-hw-or`
+/// et `<prefix>-sw`.
+fn with_msx2_modes(mut outcome: Outcome, machine: &str, prefix: &str) -> Result<Outcome, String> {
+    let names: (&'static str, &'static str, &'static str) = match prefix {
+        "msx2plus" => ("msx2plus-hw", "msx2plus-hw-or", "msx2plus-sw"),
+        _ => ("turbor-hw", "turbor-hw-or", "turbor-sw"),
     };
     let sprites = crate::msx::msx2::run_machine(machine, names.0)?;
     let or = crate::msx::msx2::run_or_machine(machine, names.1)?;
+    let bitmap = crate::msx2_sw::run_machine(machine, names.2)?;
     for (title, o) in [
         ("sprites matériels (mode 2) :", sprites),
         ("sprites matériels, combinaison OU (CC) :", or),
+        ("modes bitmap SCREEN 5 à 8 (msx2-bitmap) :", bitmap),
     ] {
         outcome.ok &= o.ok;
         outcome.details.push(title.into());
@@ -231,7 +235,7 @@ pub fn run_turbo_r() -> Result<Outcome, String> {
         details.push(format!("processeur {} :", cpu.to_uppercase()));
         details.extend(o.details.into_iter().map(|d| format!("  {d}")));
     }
-    with_hw_sprites(
+    with_msx2_modes(
         Outcome {
             name: "turbor",
             ok,

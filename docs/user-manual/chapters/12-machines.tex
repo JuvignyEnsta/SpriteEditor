@@ -290,12 +290,20 @@ palette de 512 couleurs.
     couleur 3-3-2 par pixel (256 couleurs, aucune contrainte entre pixels
     voisins), alors que SCREEN~12 code des groupes YJK de 4 pixels
     (19\,268 couleurs, chrominance commune au groupe). Les octets ne sont
-    pas interchangeables. Les modes bitmap SCREEN~5 à~8 existent aussi sur
-    le V9958 du MSX2+ et du turbo~R, mais ils n'y sont pas encore proposés :
-    seul le MSX2 les offre dans l'éditeur.
+    pas interchangeables.
   \item \textbf{Prévu} : les modes à motifs hérités du MSX1 (SCREEN~2 à~4),
     qui ne sont pas des écrans bitmap.
 \end{itemize}
+
+\begin{astuce}[Sur MSX2+ et MSX turbo~R]
+Depuis le 28 novembre 2026, les machines \ui{MSX2+} et \ui{MSX turbo R}
+proposent les mêmes quatre modes, \id{sw-screen5} à \id{sw-screen8}
+(section~\ref{sec:msx2plus}) : tout ce qui précède, ainsi que les exports
+de la section~\ref{sec:sauv-msx2-sw} et les conversions de la
+section~\ref{sec:conv-msx2-bitmap}, s'applique tel quel. Mêmes règles,
+même palette, SCREEN~8 en \texttt{GGGRRRBB} (YJK coupé), octets exportés
+identiques à ceux du MSX2.
+\end{astuce}
 
 \subsection{MSX2+ (\id{msx2plus}) et MSX turbo~R (\id{msx-turbo-r}) --- VDP V9958}
 \label{sec:msx2plus}
@@ -303,9 +311,11 @@ palette de 512 couleurs.
 Les deux machines ont le même VDP V9958 avec 128~Kio de VRAM ; le turbo~R
 (Panasonic FS-A1ST, FS-A1GT) ne change que le processeur (R800, avec un
 Z80 de compatibilité) et les périphériques (configurations d'openMSX 19.1). Elles proposent donc les mêmes
-deux modes : \id{sw-yjk}, sprites \textbf{logiciels} en \textbf{SCREEN~12}
-(jalon 5) \cite{grauw-yjk,v9938}, et \id{hw-sprite-m2}, les sprites
-\textbf{matériels} en mode~2 du MSX2 (26 novembre 2026).
+six modes : \id{sw-yjk}, sprites \textbf{logiciels} en \textbf{SCREEN~12}
+(jalon 5) \cite{grauw-yjk,v9938}, \id{hw-sprite-m2}, les sprites
+\textbf{matériels} en mode~2 du MSX2 (26 novembre 2026), et
+\id{sw-screen5} à \id{sw-screen8}, les modes bitmap SCREEN~5 à~8 du MSX2
+(28 novembre 2026).
 
 \paragraph{Logiciel, SCREEN~12 (\id{sw-yjk}).}
 \begin{itemize}
@@ -381,9 +391,31 @@ ou \ui{MSX turbo R}.
     la cartouche \id{msx2plus-rom} passe en R800.
 \end{itemize}
 
+\paragraph{Modes bitmap SCREEN~5 à~8 (\id{sw-screen5} à \id{sw-screen8}).}
+Tant que le YJK est coupé (bit YJK de R\#25 à~0), les modes Graphic~4 à~7
+du V9958 sont ceux du V9938 : mêmes registres de mode, même organisation de
+la VRAM, même palette de 512 couleurs, SCREEN~8 en couleur directe
+\texttt{GGGRRRBB} (le YJK ne s'applique qu'à Graphic~7, avec R\#25)
+\cite{v9938}. Les quatre modes sont donc ceux du MSX2, avec les mêmes
+règles : voyez la section~\ref{sec:msx2-sw}, qui s'applique telle quelle
+en choisissant la machine \ui{MSX2+} ou \ui{MSX turbo R}.
+\begin{itemize}
+  \item Exports : \id{png-atlas}, \id{msx2-bitmap} et
+    \id{msx2-bitmap-asm}, dont les octets sont identiques à ceux du MSX2
+    (section~\ref{sec:sauv-msx2-sw}), générateurs de code. Ils sont
+    \textbf{validés par émulateur} : \lstinline{sprite-verify msx2plus} et
+    \lstinline{sprite-verify turbor} exécutent aussi les cartouches de la
+    cible \texttt{msx2-sw} dans les quatre modes, dans openMSX 19.1, sur la
+    machine C-BIOS MSX2+ et sur un Panasonic FS-A1GT : 0 pixel différent
+    dans les huit cas (28 novembre 2026). Non vérifié sur matériel réel.
+  \item La cartouche d'exemple n'écrit pas R\#25 : le YJK est coupé au
+    lancement d'une cartouche (vérifié sur C-BIOS MSX2+ et sur le BIOS réel
+    du FS-A1GT, SCREEN~8 affiché en \texttt{GGGRRRBB}). Un programme qui
+    aurait activé le YJK auparavant doit remettre R\#25 à~0 avant d'afficher
+    en SCREEN~8. Sur turbo~R, elle s'exécute en mode Z80.
+\end{itemize}
+
 \paragraph{Prévu.} SCREEN~10 et~11 (YJK et palette, 12\,499 couleurs + 16).
-Les modes bitmap SCREEN~5 à~8 du MSX2 existent aussi sur le V9958, mais ne
-sont pas encore proposés sur ces deux machines.
 
 \subsection{Amstrad CPC Plus / GX4000 (\id{cpc-plus}) --- 464 Plus, 6128 Plus, GX4000}
 \label{sec:cpcplus}
@@ -1709,8 +1741,8 @@ cahier (tableau~\ref{tab:corrections}), sont consignées dans
   TI-99/4A & sprites matériels éditables (jalon 2) ; autres modes non proposés. & \cite{ti-vdp,wiki-tms9918} \\
   Amstrad CPC Plus / GX4000 & sprites ASIC éditables (jalon 2) ; modes logiciels 0, 1, 2 avec 4096 couleurs éditables (jalon 5, conformes au cahier) ; overscan prévu. & \cite{cpcplus-arnold} \\
   MSX2 & sprites mode 2 éditables (jalon 2), combinaison OU (jalon 3) ; SCREEN~5 à~8 éditables (jalon 5, conformes au cahier ; SCREEN~8 : 256 couleurs fixes 3-3-2, hors palette) ; SCREEN~2 à~4 prévus. & \cite{v9938,msx2-handbook} \\
-  MSX2+ & SCREEN~12 éditable (jalon 5) ; YJK : 19\,268 couleurs, pas 16 millions ; sprites matériels du MSX2 (\id{hw-sprite-m2}) émulés le 26 novembre 2026 ; SCREEN~10/11 prévus. & \cite{grauw-yjk,v9938} \\
-  MSX turbo R & modes du MSX2+ (jalon 5, même V9958), sprites matériels compris ; pas de 512×512 en 256 couleurs ; exports émulés sur FS-A1GT (26 novembre 2026 ; SCREEN~12 en Z80 et en R800, sprites en Z80) ; SCREEN~10/11 prévus. & \cite{wiki-turbor} \\
+  MSX2+ & SCREEN~12 éditable (jalon 5) ; YJK : 19\,268 couleurs, pas 16 millions ; sprites matériels du MSX2 (\id{hw-sprite-m2}) émulés le 26 novembre 2026 ; SCREEN~5 à~8 du MSX2 émulés le 28 novembre 2026 ; SCREEN~10/11 prévus. & \cite{grauw-yjk,v9938} \\
+  MSX turbo R & modes du MSX2+ (jalon 5, même V9958), sprites matériels et SCREEN~5 à~8 compris ; pas de 512×512 en 256 couleurs ; exports émulés sur FS-A1GT (26 novembre 2026 ; SCREEN~12 en Z80 et en R800, sprites en Z80 ; SCREEN~5 à~8 le 28 novembre 2026) ; SCREEN~10/11 prévus. & \cite{wiki-turbor} \\
   Amiga OCS/ECS & sprites matériels éditables (jalon 2), sprites attachés (jalon 3), bitplans 320×256 et 640×256, Extra Half-Brite, HAM6 et routine au blitter (jalon 5) ; écrans entrelacés et superhires prévus. & \cite{amigaos-sprites,amiga-hrm,winuae} \\
   Amiga AGA & sprites de 16/32/64 pixels éditables (jalon 4), palette 24 bits ; 8 bitplans en 320×256, 256 couleurs et HAM8 (jalon 5) ; 640×256 en 256 couleurs et sprites haute résolution prévus. & \cite{aga-spec,amigaos-sprites} \\
   Atari ST, STE, Falcon & ST et STE éditables en basse et moyenne résolution (jalon 4) ; Falcon en 320×240, 256 couleurs parmi 262\,144 et couleur vraie (jalon 5) ; haute résolution, blitter et autres résolutions du Falcon prévus. & \cite{atari-st-internals,tos-xbios,falcon-xbios} \\

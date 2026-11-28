@@ -150,17 +150,18 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
 \begin{itemize}
   \item vingt-neuf machines éditables (les vingt-deux familles du cahier,
     plus le Sinclair QL, l'Apple //e et l'Apple IIGS ajoutés hors cahier),
-    90 modes (au
-    compte de \fichier{support-matrix.md} du 26 novembre 2026, après
-    l'ouverture des sprites matériels sur MSX2+ et turbo~R, dont
+    98 modes (au
+    compte de \fichier{support-matrix.md} et de \code{sprite-cli profiles}
+    du 28 novembre 2026, après l'ouverture des sprites matériels, puis des
+    modes bitmap SCREEN~5 à~8, sur MSX2+ et turbo~R, dont
     \code{sw-ehb} et \code{sw-ham6} de l'Amiga OCS, \code{sw-ham8} de
     l'AGA, les cinq modes LPIXEL et ATTRIBUTE de l'Enterprise, les deux
     modes 528~points du DAI, les deux modes du QL, le mode de l'Apple IIGS,
-    les quatre modes de l'Apple //e et le mode \code{hw-sprite-m2} du
-    MSX2+ et du turbo~R) : PC moderne ; PC MCGA/VGA mode~13h ; ZX Spectrum ;
+    les quatre modes de l'Apple //e, et les modes \code{hw-sprite-m2} et
+    \code{sw-screen5} à \code{sw-screen8} du MSX2+ et du turbo~R) : PC moderne ; PC MCGA/VGA mode~13h ; ZX Spectrum ;
     C64 sprites matériels ; CPC modes 0/1/2 ; MSX1 et TI-99/4A sprites
-    matériels ; MSX2 sprites mode~2 et modes bitmap SCREEN~5 à~8 (logiciels) ; MSX2+ et MSX turbo~R SCREEN~12 (YJK) et
-    sprites matériels mode~2 du MSX2 (ADR-045) ;
+    matériels ; MSX2 sprites mode~2 et modes bitmap SCREEN~5 à~8 (logiciels) ; MSX2+ et MSX turbo~R SCREEN~12 (YJK),
+    sprites matériels mode~2 et modes bitmap SCREEN~5 à~8 du MSX2 (ADR-045) ;
     CPC Plus sprites ASIC et modes logiciels 0/1/2 (encres de l'ASIC) ; Amiga OCS/ECS (sprites simples et attachés,
     bitplans 320×256 en 32 et 16~couleurs, 640×256 en 16~couleurs, Extra
     Half-Brite 320×256 en 32~couleurs + 32~demi-teintes, HAM6 320×256 en
@@ -205,8 +206,8 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
     haute résolution (SPRES, SSCAN2), ULA amélioré et Layer~2 du Next,
     640×200 et pages superposées du TO8, bitmap~4 et~16 du TO9, haute
     résolution de l'ST, autres résolutions du Falcon, mode~15 et modes
-    640×512 de l'Archimedes, mode~12h et mode~X du VGA, SCREEN~10/11,
-    modes bitmap SCREEN~5 à~8 du MSX2+ et du turbo~R,
+    640×512 de l'Archimedes, mode~12h et mode~X du VGA, SCREEN~10/11
+    du MSX2+ et du turbo~R,
     entrelacé 640×512 et palettes par bande de lignes de l'Enterprise, modes caractères et
     changement de registre par ligne du DAI, second écran (\hex{\$28000})
     et clignotement du MODE~8 du QL, 640×200, palettes par ligne et mode
@@ -261,7 +262,7 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
   \item conversion sans rééchantillonnage du ratio de pixel ;
   \item routines assembleur masquées, sans découpage : Z80 (Spectrum et SAM
     MODE~1 : au caractère près en $x$ ; CPC et CPC Plus logiciel : à l'octet près ; MSX2
-    SCREEN~5 à~8 : à l'octet près (2, 4 ou 1~pixel), ligne relue dans un
+    SCREEN~5 à~8, aussi sur MSX2+ et turbo~R : à l'octet près (2, 4 ou 1~pixel), ligne relue dans un
     tampon de RAM ; SAM MODE~4 : à
     2~pixels près, MODE~3 à 4~pixels, MODE~2 à 8~pixels ; MSX2+ : au groupe
     de 4~pixels, groupes partiellement transparents refusés), 68000 (Atari
@@ -601,7 +602,8 @@ un serveur Xephyr commun) et, du \textbf{jalon~5} (en cours d'après le
     couleur directe 3-3-2, format \code{msx2-bitmap} (masque et donnée par
     octet de VRAM, palette \code{.pal}), routine Z80 \code{msx2\_bmp\_draw}
     à tampon de ligne et cartouche d'exemple, vérifiés dans openMSX
-    (C-BIOS MSX2) avec 0~pixel différent dans les quatre modes (ADR-033,
+    (C-BIOS MSX2) avec 0~pixel différent dans les quatre modes, puis
+    ouverts le 28~novembre 2026 au MSX2+ et au turbo~R (ADR-033,
     sections~\ref{sec:mat-msx2-sw}, \ref{sec:exp-msx2-sw}
     et~\ref{sec:verif-msx2-sw}) ;
   \item Enterprise 64/128, mode PIXEL de Nick en 2, 4, 16 et 256~couleurs :
@@ -713,6 +715,21 @@ un serveur Xephyr commun) et, du \textbf{jalon~5} (en cours d'après le
     \ref{sec:verify-msx} et~\ref{sec:verif-msx2plus}). Rupture de l'API
     interne de \crate{sprite-verify} (\code{openmsx\_raw} et
     \code{msx::msx2::test\_project} supprimées) ;
+  \item MSX2+ et MSX turbo~R, modes bitmap SCREEN~5 à~8 (28~novembre
+    2026, complément d'ADR-045) : constantes publiques \code{msx2::SCREEN5}
+    à \code{SCREEN8}, reprises dans \code{msx2plus::MODES} (six modes,
+    partagés par le turbo~R ; 98~modes au total) ; \code{msx2-bitmap} et
+    \code{msx2-bitmap-asm} acceptent les trois machines
+    (\code{is\_msx2\_family}) avec les mêmes octets ; la cartouche n'écrit
+    pas R\#25 (YJK coupé au lancement) ; vérifiés dans openMSX sur C-BIOS
+    MSX2+ et sur FS-A1GT avec 0~pixel différent dans les huit cas ; test
+    \code{msx2\_hw\_sprites\_are\_shared\_by\_msx2plus\_and\_turbo\_r}
+    renommé et généralisé en
+    \code{msx2\_modes\_are\_shared\_by\_msx2plus\_and\_turbo\_r}, toujours
+    302~tests (sections~\ref{sec:mat-msx2plus}, \ref{sec:exp-msx2-sw},
+    \ref{sec:verif-msx2-sw} et~\ref{sec:verif-msx2plus}). Rupture de l'API
+    interne de \crate{sprite-verify} (\code{msxemu::openmsx\_raw\_double}
+    prend un paramètre \code{systemroms}) ;
   \item Amiga OCS/ECS, Extra Half-Brite et HAM6 (24~novembre 2026) :
     nouvelle règle de palette \code{PaletteRule::HalfBrite} (demi-teintes
     imposées, diagnostic \code{palette.half-brite}), HAM6 en couleur directe
@@ -768,9 +785,10 @@ code :
     (\code{planned::ENTERPRISE} ; LPIXEL et ATTRIBUTE sont faits depuis le
     25~novembre 2026) ; modes bitmap~4 et~16 du TO9 (codes de
     \hex{\$E7DC} à établir) ; overscan du CPC et du CPC Plus ; SCREEN~10
-    et~11 (YJK + palette) et modes bitmap SCREEN~5 à~8 sur le V9958 (MSX2+ et
-    turbo~R, aujourd'hui ouverts sur le seul MSX2 ; les sprites matériels
-    le sont sur les trois machines depuis le 26~novembre 2026, ADR-045) ;
+    et~11 (YJK + palette, modèle de couleur mixte à concevoir) sur le V9958
+    (MSX2+ et turbo~R, qui ont déjà les sprites matériels du MSX2 depuis le
+    26~novembre 2026 et ses modes bitmap SCREEN~5 à~8 depuis le 28,
+    ADR-045) ;
     modes à motifs SCREEN~2 à~4 du MSX2
     (\code{planned::MSX2}) ; ainsi que les modes \code{planned::} qui
     restaient au jalon~4 et que le jalon~5 n'a pas traités : 640×256 en

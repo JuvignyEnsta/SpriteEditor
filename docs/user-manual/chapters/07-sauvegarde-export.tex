@@ -345,7 +345,7 @@ sections~\ref{sec:sauv-vga} à~\ref{sec:sauv-to9}.
     combinés par OU, le manifeste liste les plans dont il faut mettre à 1 le
     bit~6 (CC) des octets de couleur (section~\ref{sec:scene-ou}).
     Octets identiques sur les trois machines. \\
-  \id{msx2-bitmap} & MSX2, SCREEN~5 à~8 &
+  \id{msx2-bitmap} & MSX2, MSX2+, MSX turbo~R, SCREEN~5 à~8 &
     un fichier \fichier{<nom>\_<sprite>.m2b} par sprite, toutes ses frames,
     toujours masqué : par ligne, pour chaque octet de VRAM couvert, un octet
     de masque (1 = transparent) puis l'octet de données codé comme la VRAM
@@ -354,7 +354,8 @@ sections~\ref{sec:sauv-vga} à~\ref{sec:sauv-to9}.
     (figure~\ref{fig:msx2-bitmap}) ; \fichier{<nom>.pal} (sauf SCREEN~8) :
     palette du premier sprite, 2 octets par entrée (\texttt{0RRR0BBB},
     \texttt{00000GGG}) pour le port \texttt{\&9A} après R\#16 = 0
-    (section~\ref{sec:sauv-msx2-sw}). \\
+    (section~\ref{sec:sauv-msx2-sw}). Octets identiques sur les trois
+    machines. \\
   \id{ep-linear} & Enterprise 64/128, modes PIXEL et LPIXEL 2, 4, 16 et 256 couleurs, mode ATTRIBUTE &
     un fichier \fichier{<nom>\_<sprite>.eps} par sprite, toutes ses frames,
     toujours masqué. PIXEL et LPIXEL : par ligne, pour chaque octet couvert,
@@ -552,7 +553,8 @@ sections~\ref{sec:sauv-vga} à~\ref{sec:sauv-to9}.
     Coupé (\id{sam-asm}, MODE~1 à~4), de l'Atari ST/STE (\id{atari-asm}) et
     du Falcon (\id{falcon-asm}), des Thomson (\id{thomson-asm}), de l'Oric
     (\id{oric-asm}), du PC VGA (\id{vga-asm}), de l'Archimedes
-    (\id{archimedes-asm}), du MSX2 en SCREEN~5 à~8 (\id{msx2-bitmap-asm}),
+    (\id{archimedes-asm}), du MSX2, du MSX2+ et du turbo~R en SCREEN~5
+    à~8 (\id{msx2-bitmap-asm}),
     de l'Enterprise (\id{ep-asm}), du DAI (\id{dai-asm}), du Sinclair QL
     (\id{ql-asm}), de l'Apple~//e (\id{a2-asm}), de l'Apple IIGS
     (\id{gs-asm}),
@@ -789,15 +791,19 @@ commandes du tableau.
     pour les trois machines ; sur turbo~R, elle reste en mode Z80. Vérifié
     dans msxec et openMSX 19.1 (C-BIOS MSX2 et MSX2+, Panasonic
     FS-A1GT). \\
-  \id{msx2-}\allowbreak\id{bitmap-asm} (MSX2, SCREEN~5 à~8) &
+  \id{msx2-}\allowbreak\id{bitmap-asm} (MSX2, MSX2+, turbo~R, SCREEN~5
+    à~8) &
     \fichier{msx2\_bmp.asm}, \fichier{<nom>\_<sprite>.m2b} par sprite
     (toutes les frames), \fichier{<nom>.pal} (sauf SCREEN~8),
     \fichier{exemple.asm} → \fichier{exemple.rom} (cartouche de 16~Ko) &
     registres du VDP (mode, page~0, 212 lignes, couleur~0 opaque, sprites
     matériels coupés), palette, fond rempli de l'octet~0, première frame en
     ligne~40, octet~8 ; ne rend pas la main. Pas de cartouche si la frame
-    dépasse 15\,900 octets (section~\ref{sec:sauv-msx2-sw}). Vérifié dans
-    openMSX 19.1 (C-BIOS MSX2), SCREEN~5 à~8. \\
+    dépasse 15\,900 octets (section~\ref{sec:sauv-msx2-sw}). Même
+    cartouche pour les trois machines (R\#25 non écrit : YJK supposé coupé,
+    ce qu'il est au lancement) ; sur turbo~R, elle reste en mode Z80.
+    Vérifiée dans openMSX 19.1 (C-BIOS MSX2 et MSX2+, Panasonic FS-A1GT),
+    SCREEN~5 à~8. \\
   \id{ep-asm} (Enterprise 64/128, modes PIXEL, LPIXEL et ATTRIBUTE) &
     \fichier{ep\_draw.asm}, \fichier{<nom>\_<sprite>.eps} par sprite
     (toutes les frames), \fichier{<nom>.pal}, \fichier{exemple.asm} →
@@ -1346,8 +1352,10 @@ l'écrit directement en mémoire par un script Lua de MAME avant de taper
 Cette section ne concerne que SCREEN~12. Les sprites matériels du MSX2+ et
 du turbo~R (\id{hw-sprite-m2}) s'exportent avec \id{msx2-sprites} et
 \id{msx2-rom}, exactement comme ceux du MSX2 (tableau~\ref{tab:exporteurs},
-section~\ref{sec:exemples} et section~\ref{sec:tuto-msx2-sprites}) ; seul
-le manifeste change, avec la machine du projet. Extrait réel pour un
+section~\ref{sec:exemples} et section~\ref{sec:tuto-msx2-sprites}), et
+leurs modes bitmap SCREEN~5 à~8 (\id{sw-screen5} à \id{sw-screen8}) avec
+\id{msx2-bitmap} et \id{msx2-bitmap-asm}, comme ceux du MSX2
+(section~\ref{sec:sauv-msx2-sw}) ; seul le manifeste change, avec la machine du projet. Extrait réel pour un
 projet turbo~R :
 \begin{lstlisting}
 machine     : MSX turbo R (msx-turbo-r)
@@ -1805,7 +1813,7 @@ ni le code qui s'exécute pendant ce temps (l'exemple, en cartouche, n'y
 met rien).
 \end{astuce}
 
-\subsection{MSX2, modes bitmap SCREEN~5 à~8 (\id{msx2-bitmap}, \id{msx2-bitmap-asm})}
+\subsection{MSX2, MSX2+ et turbo~R, modes bitmap SCREEN~5 à~8 (\id{msx2-bitmap}, \id{msx2-bitmap-asm})}
 \label{sec:sauv-msx2-sw}
 
 Les modes \id{sw-screen5} à \id{sw-screen8} du MSX2 (\id{msx2},
@@ -1814,6 +1822,19 @@ par émulateur} (openMSX 19.1, machine C-BIOS MSX2, 0 pixel différent dans
 les quatre modes, section~\ref{sec:verif-emulateur}). Ils ne s'appliquent
 pas au mode de sprites matériels \id{hw-sprite-m2}, qui garde
 \id{msx2-sprites} et \id{msx2-rom}.
+
+\begin{astuce}[Sur MSX2+ et MSX turbo~R]
+Les mêmes modes existent sur \ui{MSX2+} (\id{msx2plus}) et \ui{MSX
+turbo R} (\id{msx-turbo-r}) depuis le 28 novembre 2026, avec les mêmes
+exporteurs : tout ce qui suit s'applique tel quel, octets identiques à ceux
+du MSX2 ; seule la ligne \texttt{machine} du manifeste change. La
+cartouche d'exemple n'écrit pas R\#25 : le YJK est coupé au lancement
+d'une cartouche, et SCREEN~8 s'affiche donc en \texttt{GGGRRRBB} ; un
+programme qui aurait activé le YJK auparavant doit remettre R\#25 à~0. Sur
+turbo~R, la cartouche reste en mode Z80. Vérification : openMSX 19.1,
+machine C-BIOS MSX2+ et Panasonic FS-A1GT, 0 pixel différent dans les
+quatre modes sur chacune.
+\end{astuce}
 
 \paragraph{\ui{MSX2 : sprite logiciel masqué en mode bitmap (SCREEN 5 à 8)
 et palette} (\id{msx2-bitmap}).} Un fichier
@@ -1962,7 +1983,8 @@ Les cartouches des quatre modes de l'exemple réel ci-dessus (SCREEN~5, et
 les conversions en SCREEN~6, 7 et~8) ont été assemblées pour ce manuel sans
 erreur (16\,384 octets chacune). La vérification les lance par
 \lstinline{openmsx -machine C-BIOS_MSX2 -cart exemple.rom}, avec en plus des
-options d'automatisation.
+options d'automatisation, puis sur les machines \texttt{C-BIOS\_MSX2+} et
+\texttt{Panasonic\_FS-A1GT}.
 
 \begin{astuce}[Appeler la routine depuis votre programme]
 Définissez le tampon (autant d'octets de RAM que la largeur du sprite en
@@ -3698,7 +3720,7 @@ Du moins au plus sûr :
   \id{cpcplus-asic}, \id{cpcplus-cpr} & validé par émulateur & cpcec (CPC 6128 Plus), agrandissements ×1, ×2, ×4 \\
   \id{msx1-patterns}, \id{msx1-rom} & validé par émulateur & msxec 20241224 \emph{et} openMSX 19.1 (C-BIOS MSX1) ; le TI-99/4A, qui utilise le même export, n'a pas été émulé \\
   \id{msx2-sprites}, \id{msx2-rom} & validé par émulateur & msxec \emph{et} openMSX 19.1 (C-BIOS MSX2) ; combinaison OU arbitrée par openMSX (section~\ref{sec:scene-ou}) ; sur MSX2+ (C-BIOS MSX2+) et turbo~R (FS-A1GT, en Z80), openMSX 19.1 seul, sprites et combinaison OU, 26 novembre 2026 \\
-  \id{msx2-bitmap}, \id{msx2-bitmap-asm} & validé par émulateur & openMSX 19.1 (C-BIOS MSX2, 23 novembre 2026), SCREEN~5 à~8, via la routine \id{msx2\_bmp\_draw} ; capture double (640×480) pour distinguer les 512 colonnes de SCREEN~6 et~7 ; msxec non utilisé \\
+  \id{msx2-bitmap}, \id{msx2-bitmap-asm} & validé par émulateur & openMSX 19.1 (C-BIOS MSX2, 23 novembre 2026), SCREEN~5 à~8, via la routine \id{msx2\_bmp\_draw} ; capture double (640×480) pour distinguer les 512 colonnes de SCREEN~6 et~7 ; msxec non utilisé ; sur MSX2+ (C-BIOS MSX2+) et turbo~R (FS-A1GT, en Z80), mêmes cartouches, YJK coupé (R\#25 non écrit), 28 novembre 2026 \\
   \id{ep-linear}, \id{ep-asm} & validé par émulateur & MAME 0.264 \cite{ep-mame-nick} (pilote \texttt{ep128}, ROM \fichier{ep128.zip} fournie par l'utilisateur, 23 et 25 novembre 2026), modes PIXEL et LPIXEL 2, 4, 16 (FIXBIAS~9) et 256 couleurs, via la routine \id{ep\_draw\_masked}, et mode ATTRIBUTE (FIXBIAS~9, 256 entrées de LPT d'une ligne), via la routine \id{ep\_draw\_attr} ; comparaison exacte des couleurs ; chargement de l'application par EXOS non exercé (code injecté en \texttt{\&0100}) ; Enterprise~64 non émulé \\
   \id{dai-linear}, \id{dai-asm} & validé par émulateur & MAME 0.264 \cite{dai-mame} (pilote \texttt{dai}, ROM \fichier{dai.zip} fournie par l'utilisateur, 23 et 26 novembre 2026), modes graphiques 528, 352, 176 et 88 points en 16 et 4 couleurs (registres de test 1, 3, 12, 14), via la routine \id{dai\_draw\_masked} ; comparaison exacte des couleurs ; programme écrit directement en mémoire (\texttt{\&1000}), chargement sur la machine non exercé \\
   \id{ql-linear}, \id{ql-asm} & validé par émulateur & sQLux 1.1.2 \cite{sqlux} (ROM Minerva 1.98 fournie avec l'émulateur, 26 novembre 2026), MODE~4 et MODE~8, via la routine \id{ql\_draw\_masked} ; programme d'exemple chargé par le BASIC (\texttt{RESPR}, \texttt{LBYTES}, \texttt{CALL}) depuis un répertoire présenté comme Microdrive~1 ; comparaison exacte des couleurs ; non essayé sur un QL réel ni avec une autre ROM \\
@@ -3775,9 +3797,9 @@ cargo run -p sprite-verify -- msx2       # msx2-sprites + msx2-rom dans msxec et
 cargo run -p sprite-verify -- msx2-or    # combinaison OU (bit CC) d'une scène MSX2
 cargo run -p sprite-verify -- msx2-sw    # msx2-bitmap + msx2_bmp_draw, SCREEN 5 à 8 dans openMSX
 cargo run -p sprite-verify -- msx2plus   # msx2plus-yjk + msx2plus-rom, puis sprites (msx2, msx2-or)
-                                         # dans openMSX (C-BIOS MSX2+)
+                                         # et SCREEN 5 à 8 (msx2-sw) dans openMSX (C-BIOS MSX2+)
 cargo run -p sprite-verify -- turbor     # les mêmes cartouches sur MSX turbo R : SCREEN 12 en Z80
-                                         # puis en R800, sprites en Z80 (ROM requises)
+                                         # puis en R800, sprites et SCREEN 5 à 8 en Z80 (ROM requises)
 cargo run -p sprite-verify -- sam        # sam-linear + sam-asm dans SimCoupe (MODE 4, puis 1 à 3)
 cargo run -p sprite-verify -- amiga      # amiga-sprite simple et attaché dans FS-UAE (A500)
 cargo run -p sprite-verify -- aga        # amiga-aga-sprite 16/32/64 px dans FS-UAE (A1200)
@@ -3797,14 +3819,16 @@ cargo run -p sprite-verify -- all        # toutes les cibles (par défaut)
 \end{lstlisting}
 Il n'y a pas de cible \id{falcon} : le Falcon est vérifié par la cible
 \id{atari}, après le ST et le STE. La cible \id{turbor} a été exécutée
-le 26 novembre 2026 avec des ROM système fournies par l'utilisateur, par
+les 26 et 28 novembre 2026 avec des ROM système fournies par l'utilisateur, par
 exemple :
 \begin{lstlisting}[language=bash]
 OPENMSX_SYSTEMROMS=~/Emulations/MSX cargo run -p sprite-verify -- turbor
 \end{lstlisting}
 Elle exécute la cartouche SCREEN~12 deux fois (Z80, puis R800), puis les
-cartouches de sprites matériels des cibles \id{msx2} et \id{msx2-or}
-(en Z80), comme la cible \id{msx2plus} sur C-BIOS MSX2+ ; elle échoue aussi si le
+cartouches de sprites matériels des cibles \id{msx2} et \id{msx2-or} et
+celles des quatre modes bitmap de la cible \id{msx2-sw} (en Z80), comme
+la cible \id{msx2plus} sur C-BIOS MSX2+ (0 pixel différent dans les huit
+cas SCREEN~5 à~8, 28 novembre 2026) ; elle échoue aussi si le
 processeur actif relevé par openMSX au moment de la capture n'est pas celui
 attendu. Sans les ROM, elle échoue avec un message qui indique les fichiers
 attendus, et \lstinline{sprite-verify all} se termine donc par un code de
@@ -3842,8 +3866,9 @@ les cibles :
   \item MSX2 en SCREEN~5 à~8 (\id{msx2-sw}) : \texttt{openmsx} et
     sjasmplus seulement ; la machine C-BIOS MSX2 fournie avec openMSX
     suffit ;
-  \item MSX2+ : \texttt{openmsx} et sjasmplus ; la machine C-BIOS MSX2+
-    fournie avec openMSX suffit (aucune ROM à ajouter) ;
+  \item MSX2+ (SCREEN~12, sprites matériels et SCREEN~5 à~8) :
+    \texttt{openmsx} et sjasmplus ; la machine C-BIOS MSX2+ fournie avec
+    openMSX suffit (aucune ROM à ajouter) ;
   \item MSX turbo~R : \texttt{openmsx} et les \textbf{ROM système} d'un
     Panasonic FS-A1ST ou FS-A1GT (microprogramme et police kanji, reconnus
     par leur empreinte SHA-1, listée dans
@@ -4160,7 +4185,11 @@ l'éditeur). MAME convertissant les octets de couleur par une table
 connue (rouge et vert : 0, 33, 70, 102, 153, 185, 222, 255 ; bleu : 0, 69,
 186, 255), la comparaison y est exacte, sans rattachement aux couleurs
 voisines ; un essai préalable sur les 256 couleurs avait confirmé l'ordre
-des bits et cette table. openMSX convertissant les niveaux de
+des bits et cette table. Le 28 novembre 2026, les cibles \id{msx2plus}
+et \id{turbor}, étendues aux modes bitmap SCREEN~5 à~8, ont exécuté les
+cartouches de la cible \id{msx2-sw} sur la machine C-BIOS MSX2+ et sur le
+Panasonic FS-A1GT (en Z80) : 0 pixel différent dans les huit cas, SCREEN~8
+affiché en \texttt{GGGRRRBB} sans écriture de R\#25. openMSX convertissant les niveaux de
 couleur de façon non linéaire (niveau 3 sur 7 affiché 118 sur 255), chaque
 pixel capturé est d'abord rattaché à la plus proche des couleurs présentes
 à l'écran attendu. Seule exception, attendue : sur

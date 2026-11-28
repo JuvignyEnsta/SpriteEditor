@@ -93,9 +93,17 @@ MSX2 [msx2] — export natif testé
 MSX2+ [msx2plus] — export natif testé
     sw-yjk           Logiciel, SCREEN 12 (256×212, YJK, 19 268 couleurs)     export natif testé
     hw-sprite-m2     Sprite matériel mode 2 (une couleur par ligne)          export natif testé
+    sw-screen5       Logiciel, SCREEN 5 (256×212, 16 couleurs parmi 512)     export natif testé
+    sw-screen6       Logiciel, SCREEN 6 (512×212, 4 couleurs parmi 512)      export natif testé
+    sw-screen7       Logiciel, SCREEN 7 (512×212, 16 couleurs parmi 512)     export natif testé
+    sw-screen8       Logiciel, SCREEN 8 (256×212, 256 couleurs fixes)        export natif testé
 MSX turbo R [msx-turbo-r] — export natif testé
     sw-yjk           Logiciel, SCREEN 12 (256×212, YJK, 19 268 couleurs)     export natif testé
     hw-sprite-m2     Sprite matériel mode 2 (une couleur par ligne)          export natif testé
+    sw-screen5       Logiciel, SCREEN 5 (256×212, 16 couleurs parmi 512)     export natif testé
+    sw-screen6       Logiciel, SCREEN 6 (512×212, 4 couleurs parmi 512)      export natif testé
+    sw-screen7       Logiciel, SCREEN 7 (512×212, 16 couleurs parmi 512)     export natif testé
+    sw-screen8       Logiciel, SCREEN 8 (256×212, 256 couleurs fixes)        export natif testé
 Amstrad CPC Plus / GX4000 [cpc-plus] — export natif testé
     hw-sprite-x1     Sprite ASIC 16×16, agrandissement ×1 (pixel « mode 2 ») export natif testé
     hw-sprite-x2     Sprite ASIC 16×16, agrandissement ×2 (pixel « mode 1 ») export natif testé
@@ -261,15 +269,17 @@ code-python    Code Python : données natives + fonction d'accès (module .py) v
 De même, le MSX2 a deux familles de modes : \id{msx2-sprites} et
 \id{msx2-rom} pour les sprites matériels (\id{hw-sprite-m2}),
 \id{msx2-bitmap} et \id{msx2-bitmap-asm} pour les modes bitmap SCREEN~5
-à~8 (section~\ref{sec:sauv-msx2-sw}). Le MSX2+ et le turbo~R ont eux aussi
-deux familles : \id{msx2plus-yjk} et \id{msx2plus-rom} en SCREEN~12
-(\id{sw-yjk}), \id{msx2-sprites} et \id{msx2-rom}, les mêmes que sur MSX2,
-pour les sprites matériels (\id{hw-sprite-m2}) ; un projet turbo~R en
-\id{hw-sprite-m2} liste donc \id{msx2-sprites} et \id{msx2-rom}, dont le
+à~8 (section~\ref{sec:sauv-msx2-sw}). Le MSX2+ et le turbo~R en ont
+trois : \id{msx2plus-yjk} et \id{msx2plus-rom} en SCREEN~12
+(\id{sw-yjk}), puis les exporteurs du MSX2, \id{msx2-sprites} et
+\id{msx2-rom} pour les sprites matériels (\id{hw-sprite-m2}),
+\id{msx2-bitmap} et \id{msx2-bitmap-asm} pour SCREEN~5 à~8
+(\id{sw-screen5} à \id{sw-screen8}, depuis le 28 novembre 2026). Leur
 libellé commence par \enquote{MSX2 :} bien qu'ils servent aux trois
-machines. Sortie réelle pour un projet MSX2 en SCREEN~5 :
+machines. Sortie réelle pour un projet MSX turbo~R en SCREEN~5 (la même
+liste est donnée pour un projet MSX2 ou MSX2+ en SCREEN~5 à~8) :
 \begin{lstlisting}
-$ sprite-cli new --machine msx2 --mode sw-screen5 --name balle s5.rsprite
+$ sprite-cli new --machine msx-turbo-r --mode sw-screen5 --name balle s5.rsprite
 projet créé : s5.rsprite
 $ sprite-cli exporters s5.rsprite
 png-atlas      Planche PNG + métadonnées TXT/JSON                           générique

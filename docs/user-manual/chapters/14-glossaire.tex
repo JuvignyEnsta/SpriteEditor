@@ -593,12 +593,13 @@
   \item[SCREEN 5 à 8] modes bitmap du V9938 (Graphic~4 à~7) : SCREEN~5,
     256×212 en 16 couleurs parmi 512 ; SCREEN~6, 512×212 en 4 couleurs ;
     SCREEN~7, 512×212 en 16 couleurs ; SCREEN~8, 256×212 en 256 couleurs
-    fixes (3-3-2). Modes \id{msx2/sw-screen5} à \id{sw-screen8}
+    fixes (3-3-2). Modes \id{sw-screen5} à \id{sw-screen8} du MSX2, du
+    MSX2+ et du turbo~R, dont le V9958 les reprend tels quels
     (section~\ref{sec:msx2-sw}).
   \item[SCREEN 12] mode du V9958 (MSX2+, turbo~R) : 256×212 pixels, un
-    octet par pixel, couleurs codées en YJK (19\,268 couleurs) ; seul mode
-    bitmap éditable de ces machines, qui offrent aussi les sprites
-    matériels du MSX2 (section~\ref{sec:msx2plus}).
+    octet par pixel, couleurs codées en YJK (19\,268 couleurs) ; ces
+    machines offrent aussi les sprites matériels et les modes bitmap
+    SCREEN~5 à~8 du MSX2 (section~\ref{sec:msx2plus}).
   \item[Scène] composition de sprites placés sur l'écran de la machine cible,
     servant à vérifier les limites en contexte et à construire des sprites
     composites (chapitre~\ref{chap:scenes}).

@@ -156,7 +156,7 @@ pub fn openmsx_raw_with(
     openmsx_capture(dir, rom, machine, tag, secs, systemroms, false)
 }
 
-/// Comme [`openmsx_raw_with`] sans ROM système, mais capture brute
+/// Comme [`openmsx_raw_with`] (ROM système éventuelles), mais capture brute
 /// **double** (`screenshot -raw -doublesize`, 640×480) : une colonne de la
 /// capture par pixel des modes de 512 colonnes (SCREEN 6 et 7), deux par
 /// pixel des modes de 256 ; chaque ligne occupe deux lignes.
@@ -169,8 +169,9 @@ pub fn openmsx_raw_double(
     machine: &str,
     tag: &str,
     secs: u32,
+    systemroms: Option<&Path>,
 ) -> Result<Image, String> {
-    openmsx_capture(dir, rom, machine, tag, secs, None, true)
+    openmsx_capture(dir, rom, machine, tag, secs, systemroms, true)
 }
 
 fn openmsx_capture(

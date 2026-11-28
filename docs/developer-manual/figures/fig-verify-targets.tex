@@ -11,7 +11,11 @@
 % cible turbor (FS-A1GT, ROM système de l'utilisateur) est exécutée depuis le
 % 26 novembre 2026, deux fois : en Z80 puis en R800. Depuis le même jour
 % (ADR-045), msx2plus et turbor exécutent aussi les cartouches des cibles
-% msx2 et msx2-or (msx::msx2::run_machine, run_or_machine ; sprites en Z80).
+% msx2 et msx2-or (msx::msx2::run_machine, run_or_machine ; sprites en Z80) ;
+% depuis le 28 novembre 2026, aussi celles de msx2-sw (msx2_sw::run_machine,
+% SCREEN 5 à 8, capture double, en Z80 sur le turbo R). « cibles MSX2 » :
+% msx2, msx2-or et msx2-sw, dont capture et comparaison sont celles de
+% leurs lignes (« msx2* »).
 \begin{tikzpicture}[
     cell/.style={draw, rounded corners=1.5pt, font=\scriptsize, align=center, inner sep=2pt,
       minimum height=0.95cm, text width=#1},
@@ -48,8 +52,8 @@
     next/next/{\texttt{next\_example\_nex}}/{sjasmplus\\\texttt{.nex}}/{CSpect 4.5.1\\sous mono}/nat/{F5 (XTest) après\\\texttt{activate\_window}}/{écran ULA\\256×192 pixels},
     oric/oric/{\texttt{oric\_example\_tap}\\(+ \texttt{oric\_draw\_masked})}/{vasm 6502\\\texttt{.tap} (\texttt{rorg})}/{Oricutron 1.2\\copie privée, Atmos}/x11/{fenêtre X11\\pixel (80+2x, 14+2y)}/{240×200 pixels\\\texttt{decode\_cell}},
     thomson/thomson/{\texttt{thomson\_example\_rom}\\(+ routine 6809)}/{vasm 6809\\\texttt{.rom}}/{dcmoto 2026.01.14, wine\\MO5 à TO8, TO9}/xep/{Xephyr isolé :\\\texttt{import -window root}}/{320 (160) × 200\\modèle des banques},
-    msx2plus/msx2plus/{\texttt{yjk\_example\_rom} ;\\\texttt{msx2\_example\_rom} (OU)}/{sjasmplus\\\texttt{.rom}}/{openMSX 19.1\\C-BIOS MSX2+}/nat/{\texttt{screenshot -raw}\\écran en (36, 14)}/{256×212, niveaux ;\\sprites, OU : 256×192},
-    turbor/turbor/{YJK : Z80 puis R800 ;\\sprites et OU en Z80}/{sjasmplus\\\texttt{.rom}}/{openMSX 19.1\\FS-A1GT}/nat/{\texttt{screenshot -raw}\\+ processeur relevé}/{256×212, processeur ;\\sprites, OU : 256×192},
+    msx2plus/msx2plus/{\texttt{yjk\_example\_rom} ;\\+ cibles MSX2}/{sjasmplus\\\texttt{.rom}}/{openMSX 19.1\\C-BIOS MSX2+}/nat/{\texttt{screenshot -raw}\\écran en (36, 14)}/{256×212, niveaux ;\\autres : comme \texttt{msx2*}},
+    turbor/turbor/{YJK : Z80 puis R800 ;\\cibles MSX2 en Z80}/{sjasmplus\\\texttt{.rom}}/{openMSX 19.1\\FS-A1GT}/nat/{\texttt{screenshot -raw}\\+ processeur relevé}/{256×212, processeur ;\\autres : comme \texttt{msx2*}},
     archimedes/archimedes/{\texttt{arc\_example}\\(+ \texttt{arc\_draw\_masked})}/{vasm ARM\\\texttt{-m2}, \&8000}/{MAME 0.264\\aa310, RISC OS 3.10}/nat/{script Lua :\\\texttt{video:snapshot()}}/{320/640 × 256\\RVB (± 3)},
     enterprise/enterprise/{\texttt{ep\_example\_com}\\(+ \texttt{ep\_draw\_masked}, \texttt{ep\_draw\_attr})}/{sjasmplus\\\texttt{.com} (type 5)}/{MAME 0.264, ep128\\\texttt{-video none}}/nat/{Lua : \texttt{snapshot}\\800×280, (64, 24)}/{40 à 640 × 256, 9 modes\\couleurs exactes},
     dai/dai/{\texttt{dai\_example\_bin}\\(+ \texttt{dai\_draw\_masked})}/{sjasmplus \texttt{-{}-i8080}\\binaire, \&1000}/{MAME 0.264, dai\\\texttt{-video none}}/nat/{Lua : \texttt{snapshot}\\1056×302, ligne 4}/{88 à 352 × 260\\couleurs exactes},

@@ -185,9 +185,11 @@ cible : \fichier{spectrum}, \fichier{c64}, \fichier{cpc}, \fichier{cpcplus},
 jalon~4, \fichier{atari}, \fichier{next}, \fichier{thomson}, \fichier{aga},
 \fichier{oric} et, au jalon~5, \fichier{vga}, \fichier{archimedes},
 \fichier{msx2plus} (cibles \code{msx2plus} et \code{turbor}, qui
-reprennent aussi les vérifications de sprites de \fichier{msx}),
+reprennent aussi les vérifications de sprites de \fichier{msx} et celles
+des modes bitmap de \fichier{msx2\_sw}),
 \fichier{amiga\_sw}, \fichier{msx2\_sw} (cible \code{msx2-sw}, modes
-bitmap du MSX2 dans openMSX), \fichier{enterprise} (cible
+bitmap du MSX2 dans openMSX ; \code{run\_machine} pour le MSX2+ et le
+turbo~R), \fichier{enterprise} (cible
 \code{enterprise}, modes PIXEL, LPIXEL et ATTRIBUTE de Nick dans MAME) et \fichier{dai} (cible
 \code{dai}, modes graphiques du DAI dans MAME), puis \fichier{ql} (cible
 \code{ql}, MODE~4 et MODE~8 du Sinclair QL dans sQLux), \fichier{apple2}
@@ -321,6 +323,10 @@ logiques et colonne paire ; mémoire auxiliaire atteinte par
 \code{msx2::HW\_SPRITE\_M2}, reprise dans \code{msx2plus::MODES} ;
 exporteurs \code{msx2-sprites} et \code{msx2-rom} partagés sans statut
 propre par machine, la cartouche ayant été exécutée sur les trois
-machines). Aucun crate ni
+machines ; complément du 28~novembre 2026 : modes bitmap SCREEN~5 à~8
+devenus les constantes \code{msx2::SCREEN5} à \code{SCREEN8}, reprises de
+même, exporteurs \code{msx2-bitmap} et \code{msx2-bitmap-asm} ouverts par
+\code{is\_msx2\_family}, cartouche sans écriture de R\#25, le YJK étant
+coupé au lancement ; reste SCREEN~10/11). Aucun crate ni
 dépendance n'a été ajouté au jalon~5 : les \fichier{Cargo.toml} sont
 inchangés, seuls des modules l'ont été.
