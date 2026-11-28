@@ -184,6 +184,7 @@ fn run_mode(dir: &Path, emu: &Emulated, mode_id: &str) -> Result<(bool, Vec<Stri
         width_bytes: wb as u8,
         height: size.height as u8,
         positions: &POSITIONS,
+        r25: None,
     });
     let asm_name = format!("verif-{tag}.asm");
     std::fs::write(dir.join(&asm_name), asm).map_err(|e| e.to_string())?;

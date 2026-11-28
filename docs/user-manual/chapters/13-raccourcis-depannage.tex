@@ -133,7 +133,8 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     \id{msx2-bitmap-asm}. Changez de mode par \menu{Machine}{Convertir…}.
   \item[MSX2+ ou turbo~R : un exporteur attendu n'est pas proposé]
     Les exporteurs dépendent aussi du mode. En SCREEN~12 (\id{sw-yjk}),
-    ce sont \id{msx2plus-yjk} et \id{msx2plus-rom} ; en sprites matériels
+    ce sont \id{msx2plus-yjk} et \id{msx2plus-rom} ; en SCREEN~10/11
+    (\id{sw-yae}), \id{msx2plus-yae} et \id{msx2plus-yae-asm} ; en sprites matériels
     (\id{hw-sprite-m2}) et en SCREEN~5 à~8 (\id{sw-screen5} à
     \id{sw-screen8}), ce sont ceux du MSX2 (\id{msx2-sprites},
     \id{msx2-rom}, \id{msx2-bitmap}, \id{msx2-bitmap-asm}), dont le
@@ -696,7 +697,8 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     6~bits par composante : la couleur choisie dans le nuancier est ramenée
     au niveau le plus proche (64 niveaux par composante au lieu de 256).
   \item[MSX2+ ou turbo~R : \id{sprite.size}]
-    En SCREEN~12, la largeur doit être un multiple de 4 (groupes YJK).
+    En SCREEN~12 et en SCREEN~10/11, la largeur doit être un multiple de 4
+    (groupes de 4~pixels).
     Élargissez le canevas ; les colonnes ajoutées peuvent rester
     transparentes si elles forment des groupes entiers.
   \item[MSX2+ ou turbo~R : \id{yjk.group.mask}]
@@ -707,8 +709,37 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
   \item[MSX2+ ou turbo~R : \id{yjk.group.colors}]
     Les couleurs du groupe n'ont pas de chrominance commune, ou une couleur
     n'existe pas en YJK. Gardez dans chaque groupe des nuances d'une même
-    teinte, ou réparez la frame. Dans cette version, le message ne liste
-    pas les couleurs : repérez le groupe par ses coordonnées.
+    teinte, ou réparez la frame. Le message donne les coordonnées du
+    groupe et ses couleurs en code RGB 5-5-5.
+  \item[MSX2+ ou turbo~R en SCREEN~10/11 : \id{yae.group.mask}]
+    Un groupe de 4 pixels contient à la fois une couleur YJK (une couleur
+    qui n'est pas dans la palette) et un pixel transparent. Au bord du
+    sprite, n'utilisez que les pastilles de la \ui{Palette SCREEN 10/11} ;
+    ou rendez le groupe entièrement opaque. La réparation remplace les
+    pixels opaques du groupe par les couleurs de palette les plus proches
+    (section~\ref{sec:yae-contraintes}). Ajouter à la palette la couleur
+    fautive (\ui{+ entrée}, puis \kbd{Maj}+clic) suffit aussi, si elle
+    existe parmi les 512 couleurs de la palette.
+  \item[MSX2+ ou turbo~R en SCREEN~10/11 : \id{yae.group.colors}]
+    Les pixels YJK du groupe n'ont pas de chrominance commune à luminance
+    paire, ou une couleur YJK seule n'existe pas parmi les 12\,499 couleurs
+    à luminance paire (une couleur de SCREEN~12 à $Y$ impair, par
+    exemple). Remplacez les couleurs vives isolées par des couleurs de
+    palette, gardez des nuances d'une même teinte pour les autres, ou
+    réparez la frame.
+  \item[SCREEN~10/11 : \id{frame.quantization} après retrait d'une entrée]
+    Les pixels de palette sont enregistrés par leur couleur. Modifier une
+    entrée par \kbd{Maj}+clic recolore ses pixels ; mais retirer l'entrée
+    (\ui{− dernier}) ou les copier depuis un sprite d'une autre palette
+    laisse des pixels d'une couleur qui n'est plus dans la palette et qui,
+    à 8~niveaux par composante, n'est généralement pas sur la grille de
+    5~bits. Rétablissez l'entrée, ou réparez la frame (arrondi à 5~bits).
+  \item[MSX2+ ou turbo~R en SCREEN~10/11 : couleurs fausses à l'écran]
+    Vérifiez que R\#25 vaut \texttt{\&18} (YJK et YAE) et que la palette
+    du fichier \fichier{.pal} a été chargée (R\#16 = 0 puis le port
+    \texttt{\&9A}) ; l'export n'écrit que la palette du \textbf{premier}
+    sprite : les autres sprites affichés ensemble doivent la partager
+    (section~\ref{sec:sauv-yae}).
   \item[MSX2+ ou turbo~R : le trait est refusé en mode strict]
     Un point isolé peint dans une zone transparente (ou effacé dans une zone
     opaque) crée un groupe partiellement transparent. Peignez ou effacez des
@@ -752,7 +783,8 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     expliqué.
   \item[La couleur choisie n'est pas exactement celle du nuancier]
     En mode direct, la couleur est arrondie à la profondeur du mode (5-6-5 en
-    RGB 16 bits et en couleur vraie du Falcon, 5-5-5 en YJK, 3-3-2 en
+    RGB 16 bits et en couleur vraie du Falcon, 5-5-5 en YJK, sauf les
+    couleurs de palette de SCREEN~10/11, 3-3-2 en
     SCREEN~8 du MSX2 et en 256 couleurs sur l'Enterprise, PIXEL ou
     LPIXEL) ; en mode
     indexé, seules les entrées de la palette sont utilisables.
@@ -842,11 +874,12 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
 \begin{itemize}
   \item \textbf{Les vingt-deux familles du cahier sont éditables}, ainsi
     que le Sinclair QL, l'Apple~//e et l'Apple IIGS, ajoutés hors cahier
-    (29 profils, 98 modes) : PC
+    (29 profils, 100 modes) : PC
     moderne, PC MCGA/VGA (mode 13h), ZX Spectrum, ZX Spectrum Next (sprites
     matériels), Commodore~64 (sprites matériels), Amstrad CPC (modes 0, 1,
     2), MSX1, TI-99/4A, MSX2 (sprites matériels et SCREEN~5 à~8), MSX2+ et
-    turbo~R (SCREEN~12, sprites matériels et SCREEN~5 à~8 du MSX2), CPC Plus
+    turbo~R (SCREEN~12, SCREEN~10/11, sprites matériels et SCREEN~5 à~8
+    du MSX2), CPC Plus
     (sprites de l'ASIC et modes logiciels 0, 1, 2), Amiga
     OCS/ECS et AGA (sprites matériels et modes en bitplans), SAM Coupé
     (MODE~1 à~4), Atari ST, STE et Falcon 030, Acorn Archimedes (modes 9, 12
@@ -857,7 +890,7 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
   \item \textbf{Modes non éditables des machines prises en charge}
     (statut \enquote{prévu}) : VGA 12h et mode~X ; sprites logiciels du
     C64 ; overscan du CPC et du CPC Plus ; SCREEN~2 du MSX1 ; SCREEN~2
-    à~4 (modes à motifs) du MSX2 ; SCREEN~10 et~11 du MSX2+ et du turbo~R ;
+    à~4 (modes à motifs) du MSX2 ;
     écrans entrelacés, modes à 2, 4 et 8 couleurs (1 à 3 bitplans) et
     superhires de l'Amiga OCS/ECS ;
     haute résolution en 256 couleurs et sprites haute résolution de l'AGA ;
@@ -1071,9 +1104,13 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
   \item \textbf{SAM Coupé} : la permutation des valeurs de pixel 1 et~2 du MODE~3 a été observée dans
     SimCoupe, pas sur matériel ; les niveaux analogiques de la palette
     suivent SimCoupe (confiance moyenne).
-  \item \textbf{MSX2+ et turbo~R} : SCREEN~12, les sprites matériels en
-    mode~2 et les modes bitmap SCREEN~5 à~8 (ceux du MSX2) sont éditables,
-    pas SCREEN~10 et~11 ; en SCREEN~8, la cartouche d'exemple n'écrit
+  \item \textbf{MSX2+ et turbo~R} : tous les modes sont éditables
+    (SCREEN~12, SCREEN~10/11, sprites matériels en mode~2 et modes bitmap
+    SCREEN~5 à~8 du MSX2) ; en SCREEN~10/11, les scènes ne vérifient pas
+    la règle des groupes (seul l'alignement des placements l'est), l'export
+    n'écrit que la palette du premier sprite et les teintes des entrées de
+    palette affichées par l'éditeur sont linéaires (openMSX affiche le
+    niveau~$v$ comme le niveau YJK $4v + \lfloor v/2 \rfloor$) ; en SCREEN~8, la cartouche d'exemple n'écrit
     pas R\#25 et suppose le YJK coupé, ce qu'il est au lancement d'une
     cartouche (vérifié sur C-BIOS MSX2+ et sur le BIOS du FS-A1GT) : un
     programme qui l'aurait activé auparavant doit remettre R\#25 à~0 ; les

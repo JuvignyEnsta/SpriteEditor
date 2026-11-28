@@ -9,7 +9,9 @@ toujours des erreurs, que la réparation assistée corrige. Le \textbf{PC
 MCGA/VGA} en mode 13h n'a, à l'inverse, aucune contrainte locale : tout se
 joue dans la palette de 256 couleurs parmi 262\,144, que l'on peut calculer
 depuis une image. Pour chacun, on dessine un sprite, on l'exporte avec sa
-routine d'affichage et on assemble le programme d'exemple.
+routine d'affichage et on assemble le programme d'exemple. Une variante
+convertit enfin la gemme en SCREEN~10/11, où une palette de 16 couleurs
+s'ajoute au YJK (section~\ref{sec:tuto-yae}).
 
 \begin{verif}[Niveau de vérification]
 Sur MSX2+, \id{msx2plus-yjk} et \id{msx2plus-rom} sont \enquote{validés par
@@ -322,6 +324,72 @@ routine ne lit jamais la VRAM : un groupe transparent laisse l'écran
 intact, un groupe opaque le remplace entièrement. Pour effacer le sprite,
 redessinez le fond.
 
+\section{MSX2+ : variante en SCREEN~10/11}
+\label{sec:tuto-yae}
+
+Les erreurs de la gemme viennent de ses contours : en SCREEN~12, un groupe
+qui touche la transparence doit être transparent en entier, et le blanc ne
+s'accorde ni avec le rouge ni avec le bleu. SCREEN~10/11
+(section~\ref{sec:msx2plus-yae}) lève ces deux obstacles pour les couleurs
+de sa palette. Partez du projet \fichier{gemme.rsprite} \emph{non réparé}
+et choisissez \menu{Machine}{Convertir vers une autre machine/mode…},
+cible \ui{MSX2+} et mode \ui{Logiciel, SCREEN 10/11 (256×212, YJK + 16
+couleurs de palette)}, puis \ui{Prévisualiser les pertes} et
+\ui{Appliquer}. En ligne de commande (sortie réelle) :
+\begin{lstlisting}
+$ sprite-cli convert gemme.rsprite --machine msx2plus --mode sw-yae gemme-yae.rsprite
+perte : 6 pixel(s) ont changé de couleur (couleur cible la plus proche)
+projet converti : gemme-yae.rsprite
+$ sprite-cli validate gemme-yae.rsprite
+0 erreur(s), 0 avertissement(s)
+\end{lstlisting}
+Sans réparation ni retouche, le projet est conforme. La conversion a tiré
+du dessin une palette de 5 entrées, que la section \ui{Couleurs} affiche
+sous \ui{Palette SCREEN 10/11 : 5/16} : bleu (0, 0, 7), vert (0, 5, 0),
+rouge (7, 0, 0), jaune (7, 7, 0) et blanc (7, 7, 7), à 8~niveaux par
+composante. Puis elle a résolu chaque groupe :
+\begin{itemize}
+  \item les groupes qui touchent la transparence, au bord de la gemme, ne
+    contiennent plus que des couleurs de palette : ils se masquent au pixel
+    près (masque \texttt{\$07}) ;
+  \item les groupes verts \textbf{opaques} de l'intérieur (colonnes 4 à 7,
+    lignes 6 à 9) restent en YJK : le vert $(0, 24, 0)$ de 5~bits s'y écrit
+    exactement, avec $Y = 0$, $J = 0$ et $K = 24$ ;
+  \item les 6 pixels verts des groupes du bord sont devenus le vert de la
+    palette, $(0, 5, 0)$, un peu plus sombre : ce sont les 6 pixels de la
+    perte annoncée.
+\end{itemize}
+Le groupe (4, 9) réunit un pixel blanc de palette et trois pixels verts
+YJK, la disposition de la figure~\ref{fig:yae-octet}. Exportez la routine
+et la cartouche (sortie réelle) :
+\begin{lstlisting}
+$ sprite-cli export gemme-yae.rsprite --format msx2plus-yae-asm --out yae
+yae/msx2_bmp.asm (2077 octets)
+yae/gemme_gemme.yae (512 octets)
+yae/gemme.pal (10 octets)
+yae/exemple.asm (3645 octets)
+yae/gemme.manifest.txt (1778 octets)
+$ xxd yae/gemme.pal
+00000000: 0700 0005 7000 7007 7707                 ....p.p.w.
+$ xxd -s 0x128 -l 8 yae/gemme_gemme.yae
+00000128: 0048 0003 0000 0000                      .H......
+$ cd yae && sjasmplus exemple.asm
+…
+Errors: 0, warnings: 0, compiled: 124 lines, work time: 0.001 seconds
+\end{lstlisting}
+Les 8 octets lus à \texttt{0x128} sont les couples (masque, octet) du
+groupe (4, 9) : masque \texttt{\$00} partout (le groupe contient du YJK),
+puis \texttt{\$48} (entrée~4, le blanc, A = 1), \texttt{\$03},
+\texttt{\$00} et \texttt{\$00} (trois pixels YJK de luminance nulle), dont
+les bits 2--0 (0, 3, 0, 0) donnent K = \texttt{011000} = 24 et J = 0. La
+cartouche \fichier{exemple.rom} (16\,384 octets) affiche la gemme en
+ligne~40, colonne~16, sur un fond de l'entrée~0 de la palette (le bleu) ;
+elle se lance comme celle de SCREEN~12 :
+\lstinline{openmsx -machine C-BIOS_MSX2+ -cart exemple.rom} (non exécuté
+pendant la rédaction ; la même cartouche, avec un autre sprite, est
+exécutée par \id{sprite-verify msx2plus} et \id{sprite-verify turbor}). Le
+format et la routine sont détaillés à la section~\ref{sec:sauv-yae}.
+
 % ===========================================================================
 \section{PC VGA : créer le projet}
 % ===========================================================================
@@ -516,7 +584,11 @@ chargez les frames depuis un fichier.
     du premier sprite ; pour les autres, utilisez \id{msx2plus-yjk} et
     \id{vga-linear}, ou exportez un sprite seul (\ui{Uniquement le sprite
     courant}).
-  \item Restent \enquote{prévus} : SCREEN~10 et~11 du MSX2+ et du
-    turbo~R, ainsi que le VGA 12h et le mode~X (\fichier{docs/hardware/verification.md}
-    \cite{verification}).
+  \item SCREEN~10/11 (\id{msx2plus-yae-asm}) réutilise la routine
+    \id{msx2\_bmp\_draw}, qui lit la VRAM avant de l'écrire ; elle aussi
+    se positionne de 4 en 4 pixels, et l'export n'écrit que la palette du
+    premier sprite.
+  \item Restent \enquote{prévus} : le VGA 12h et le mode~X
+    (\fichier{docs/hardware/verification.md} \cite{verification}) ; le
+    MSX2+ et le turbo~R n'ont plus de mode prévu.
 \end{itemize}

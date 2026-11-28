@@ -56,7 +56,7 @@ Chaque ligne de la liste correspond à une adaptation précise :
     16×16), largeur arrondie au multiple supérieur (Spectrum, CPC et
     modes logiciels du CPC Plus, Amiga,
     Atari, SAM Coupé, Thomson, Archimedes en modes 9 et 12, MSX2 en SCREEN~5
-    à~7, YJK du MSX2+ et du turbo~R, Enterprise en 2, 4 et 16 couleurs et
+    à~7, YJK du MSX2+ et du turbo~R (SCREEN~10 à~12), Enterprise en 2, 4 et 16 couleurs et
     en mode ATTRIBUTE, DAI, Sinclair QL, Apple~//e (multiple de 7) et
     Apple IIGS (nombre pair)), ou limite maximale. Le
     canevas est étendu ou rogné \textbf{depuis le coin supérieur gauche} ;
@@ -85,8 +85,8 @@ plus de deux couleurs.
   \item La transparence est traduite dans le modèle cible : masque binaire
     (Spectrum, CPC, modes logiciels du CPC Plus, SAM Coupé, Atari ST, STE
     et Falcon, Thomson, PC à masque,
-    PC VGA, Archimedes, MSX2 en SCREEN~5 à~8, YJK du MSX2+ et du turbo~R,
-    Amiga en bitplans, Enterprise, DAI, Sinclair QL, Apple~//e, Apple
+    PC VGA, Archimedes, MSX2 en SCREEN~5 à~8, MSX2+ et turbo~R en
+    SCREEN~10 à~12, Amiga en bitplans, Enterprise, DAI, Sinclair QL, Apple~//e, Apple
     IIGS), index
     transparent (C64, MSX1, TI-99/4A, sprites du MSX2, sprites du CPC Plus, sprites
     matériels de l'Amiga, Spectrum Next) ou alpha (RGBA). Un pixel transparent de la
@@ -131,7 +131,9 @@ plus de deux couleurs.
     couleur, arrondie à la profondeur du mode (5-6-5 pour le PC en RGB
     16~bits et le Falcon en couleur vraie, 5-5-5 pour le YJK, 3-3-2 pour
     SCREEN~8 du MSX2 et pour l'Enterprise en 256 couleurs, PIXEL ou
-    LPIXEL).
+    LPIXEL). SCREEN~10/11 du MSX2+ et du turbo~R est un cas à part : une
+    palette de 16 couleurs est d'abord tirée du dessin
+    (section~\ref{sec:conv-yae}).
 \end{itemize}
 
 \paragraph{Entre les modes du MSX2 (SCREEN~5 à~8).}
@@ -569,6 +571,33 @@ deux teintes reçoit \id{yjk.group.colors} (section~\ref{sec:yjk}). Cochez
 l'option de réparation pour obtenir un projet conforme d'emblée, ou
 corrigez les groupes à la main (exemple à la fin de ce chapitre).
 
+\paragraph{Vers SCREEN~10/11 du MSX2+ et du turbo~R.}
+\label{sec:conv-yae}
+Contrairement à SCREEN~12, la conversion vers \id{sw-yae} \textbf{résout
+toujours les groupes}, que l'option de réparation soit cochée ou non. Elle
+construit d'abord une palette de 16 couleurs au plus tirée du dessin
+(couleurs ramenées à 8~niveaux par composante, puis réduites), puis
+approche chaque groupe non conforme comme la réparation assistée
+(section~\ref{sec:yae-contraintes}) : couleurs de palette les plus proches
+dans un groupe qui touche la transparence, meilleure solution YJK, mixte
+ou palette dans un groupe opaque. Exemple réel avec le projet d'exemple
+\fichier{examples/spectrum-perso.rsprite}, \textbf{sans}
+\lstinline{--repair} :
+\begin{lstlisting}
+$ sprite-cli convert examples/spectrum-perso.rsprite --machine msx2plus --mode sw-yae perso-yae.rsprite
+perte : 236 pixel(s) ont changé de couleur (couleur cible la plus proche)
+projet converti : perso-yae.rsprite
+$ sprite-cli validate perso-yae.rsprite
+0 erreur(s), 0 avertissement(s)
+\end{lstlisting}
+L'export \id{msx2plus-yae} du résultat compte une palette de 3 entrées et,
+sur les 256 groupes du sprite de 32×32 pixels, 124 groupes transparents,
+68 groupes de palette masqués au pixel près, 34 groupes entièrement YJK et
+30 groupes mixtes (palette et YJK). Les couleurs de palette n'ayant que
+8~niveaux par composante, vérifiez les teintes après conversion et
+retouchez au besoin les entrées (\kbd{Maj}+clic) : leurs pixels suivent
+(section~\ref{sec:msx2plus-yae}).
+
 \paragraph{Vers les attributs du SAM Coupé (MODE~1 et~2).} La palette
 convertie est construite sans tenir compte des deux moitiés de la CLUT :
 elle a une entrée par couleur retenue (16 au plus), dans l'ordre que donne
@@ -675,7 +704,8 @@ un mode doté de contraintes locales, c'est-à-dire, dans cette version, le
 Spectrum (attributs 8×8), le MSX2 (une couleur par ligne de sprite), les
 Thomson en mode attributs (deux couleurs par groupe de 8×1), le SAM Coupé en
 MODE~1 et~2 (deux index de la même moitié de la CLUT par bloc), le YJK du
-MSX2+ et du turbo~R (groupes de 4~pixels), le DAI en 16 couleurs (deux
+MSX2+ et du turbo~R (groupes de 4~pixels ; en SCREEN~10/11, les groupes
+sont résolus dans tous les cas, section~\ref{sec:conv-yae}), le DAI en 16 couleurs (deux
 couleurs et masque entier par champ de 8×1 points,
 section~\ref{sec:conv-dai}) et le mode ATTRIBUTE de l'Enterprise (mêmes
 règles par cellule de 8×1 points, section~\ref{sec:conv-enterprise}) et la

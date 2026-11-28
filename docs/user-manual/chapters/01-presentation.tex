@@ -57,7 +57,7 @@ Concrètement, l'éditeur :
   \item \textbf{Les vingt-deux familles de machines du cahier d'inception
     sont éditables}, ainsi que trois machines ajoutées à la demande de
     l'utilisateur (Sinclair QL, Apple~//e, Apple IIGS), soit
-    29 profils de machine et \textbf{98 modes}, tous au statut
+    29 profils de machine et \textbf{100 modes}, tous au statut
     \enquote{export natif testé} : PC moderne (4 modes), ZX Spectrum
     (1 mode), Commodore~64 (2 modes de sprites matériels), Amstrad CPC
     (modes 0, 1 et 2), MSX1 et TI-99/4A (sprites matériels), MSX2 (sprites
@@ -87,8 +87,10 @@ Concrètement, l'éditeur :
         (19\,268 couleurs, chrominance commune par groupe de 4 pixels),
         routine Z80 et cartouche d'exemple, puis les sprites matériels en
         mode~2 du MSX2 (26 novembre 2026) et ses modes bitmap SCREEN~5
-        à~8 (28 novembre 2026), mêmes outils et mêmes exports que sur MSX2
-        (section~\ref{sec:msx2plus}) ;
+        à~8 (28 novembre 2026), mêmes outils et mêmes exports que sur MSX2,
+        enfin SCREEN~10/11 (28 novembre 2026 : 16 couleurs de palette et
+        12\,499 couleurs YJK, masquage au pixel près des couleurs de palette)
+        (sections~\ref{sec:msx2plus} et~\ref{sec:msx2plus-yae}) ;
       \item \textbf{Amiga en bitplans} : 320×256 en 32 ou 16 couleurs,
         640×256 en 16 couleurs, Extra Half-Brite (64 couleurs dont
         32 demi-teintes) et Hold-And-Modify HAM6 (4096 couleurs, une
@@ -150,9 +152,7 @@ Concrètement, l'éditeur :
     section~\ref{sec:scene-ou}).
   \item Des modes supplémentaires de machines éditables (VGA 12h et
     mode~X, sprites logiciels du C64, overscan du CPC et du CPC Plus,
-    SCREEN~2 du MSX1, SCREEN~2 à~4 du MSX2,
-    SCREEN~10 et~11 du MSX2+ et
-    du turbo~R, écrans entrelacés de l'Amiga,
+    SCREEN~2 du MSX1, SCREEN~2 à~4 du MSX2, écrans entrelacés de l'Amiga,
     sprites AGA haute résolution, autres modes de l'Archimedes, haute
     résolution et blitter de l'Atari, autres résolutions du Falcon, ULA
     amélioré et Layer~2 du Next, 640×200 et pages superposées du TO8, modes
@@ -168,8 +168,8 @@ Concrètement, l'éditeur :
     émulateur}, sauf l'écran \id{zx-scr} et le TO7 d'origine en 8
     couleurs : Spectrum (Fuse), C64 (VICE), CPC et CPC Plus (cpcec),
     MSX1 et MSX2 (msxec \emph{et} openMSX ; openMSX seul pour SCREEN~5
-    à~8), MSX2+ et MSX turbo~R (openMSX, SCREEN~5 à~8 compris ; turbo~R en
-    Z80 et en R800),
+    à~8), MSX2+ et MSX turbo~R (openMSX, SCREEN~5 à~8 et~10/11 compris ;
+    turbo~R en Z80 et en R800),
     SAM Coupé
     (SimCoupe, MODE~1 à~4), Amiga OCS (FS-UAE, A500) et AGA (FS-UAE, A1200),
     sprites comme bitplans, Atari ST, STE et Falcon (Hatari 2.4.1), Acorn

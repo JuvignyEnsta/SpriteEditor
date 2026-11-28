@@ -19,6 +19,11 @@
 //! - bloc à masque partiel (`UniformBlockMask`, champs 8×1 du DAI) → bloc
 //!   rendu opaque si au moins la moitié de ses pixels le sont (couleur du
 //!   pixel opaque le plus proche), sinon effacé ;
+//! - groupe SCREEN 10/11 non conforme (`YjkPalette`) →
+//!   `yae::approximate_group` : couleurs de palette les plus proches si le
+//!   groupe a un pixel transparent, sinon la meilleure solution « YJK » /
+//!   « palette » / mixte ; les couleurs de palette ne sont jamais arrondies
+//!   à la grille 5 bits ;
 //! - pixels Hold-And-Modify inaccessibles (`HoldAndModify`) → approximation
 //!   gloutonne de chaque ligne fautive (`ham::approximate_row`) : couleur
 //!   accessible la plus proche (registre de base ou une composante changée).
@@ -76,10 +81,15 @@ pub fn repair_frame(
             let mut snapped = 0;
             let mut thresholded = 0;
             let size = out.size();
+            let palette = ctx.direct_palette();
             for p in size.rect().points() {
                 let Some(v) = out.pixels.get(p) else { continue };
                 let c = Rgba8::from_u32(v);
-                let mut s = snap_direct(c, r_bits, g_bits, b_bits, true);
+                let mut s = if palette.iter().any(|q| q.to_rgb24() == c.to_rgb24()) {
+                    c
+                } else {
+                    snap_direct(c, r_bits, g_bits, b_bits, true)
+                };
                 if s.to_u32() & 0xFFFF_FF00 != c.to_u32() & 0xFFFF_FF00 {
                     snapped += 1;
                 }
@@ -114,6 +124,10 @@ pub fn repair_frame(
         }
         if c == Constraint::YjkGroups {
             actions.push(repair_yjk(&mut out, &issues, mode));
+            continue;
+        }
+        if c == Constraint::YjkPalette {
+            actions.push(repair_yae(&mut out, &issues, ctx, mode));
             continue;
         }
         if let Constraint::HoldAndModify(ham) = c {
@@ -316,6 +330,41 @@ fn repair_uniform_mask(
 /// Répare des groupes YJK : masque rendu uniforme dans chaque groupe (opaque
 /// si au moins 2 pixels sur 4 le sont), puis couleurs remplacées par la
 /// meilleure approximation YJK à chrominance commune.
+/// Groupes SCREEN 10/11 non conformes → `yae::approximate_group`.
+fn repair_yae(
+    out: &mut Frame,
+    issues: &[crate::validate::BlockIssue],
+    ctx: &ColorContext,
+    mode: &ModeProfile,
+) -> String {
+    let t = mode.transparency;
+    let palette = ctx.direct_palette();
+    let mut pixels = 0;
+    for issue in issues {
+        let points: Vec<sprite_core::Point> = issue.rect.points().collect();
+        let colours: Vec<Option<Rgba8>> = points
+            .iter()
+            .map(|&p| {
+                out.is_opaque(p, t)
+                    .then(|| Rgba8::from_u32(out.pixels.get(p).unwrap_or(0)))
+            })
+            .collect();
+        let fixed = crate::yae::approximate_group(&colours, &palette);
+        for ((&p, old), new) in points.iter().zip(&colours).zip(&fixed) {
+            if let (Some(old), Some(new)) = (old, new)
+                && old.to_rgb24() != new.to_rgb24()
+            {
+                out.paint(p, Ink::Color(new.to_u32()), t);
+                pixels += 1;
+            }
+        }
+    }
+    format!(
+        "{} groupe(s) SCREEN 10/11 rendus conformes ({pixels} pixel(s) recolorés : couleurs de palette ou chrominance YJK commune à luminance paire)",
+        issues.len()
+    )
+}
+
 fn repair_yjk(
     out: &mut Frame,
     issues: &[crate::validate::BlockIssue],
@@ -428,7 +477,8 @@ fn choose_kept(c: Constraint, ctx: &ColorContext, usage: &[(Px, usize)]) -> Vec<
         // couleur à retirer.
         Constraint::UniformBlockMask { .. }
         | Constraint::HoldAndModify(_)
-        | Constraint::AppleHgrGroups => usize::MAX,
+        | Constraint::AppleHgrGroups
+        | Constraint::YjkPalette => usize::MAX,
     };
     let mut candidates: Vec<(HwColor, usize, Px)> = by_code
         .into_iter()

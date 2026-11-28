@@ -6,8 +6,15 @@
 //! (composantes 5 bits). Les sprites matériels du V9958 sont ceux du V9938
 //! (MSX2) : le mode [`super::msx2::HW_SPRITE_M2`] est repris tel quel
 //! (référence `msx2plus-sprites`), comme les modes bitmap SCREEN 5 à 8
-//! ([`super::msx2::SCREEN5`]…, YJK coupé) ; SCREEN 10/11 (YJK + palette)
-//! restent prévus.
+//! ([`super::msx2::SCREEN5`]…, YJK coupé).
+//!
+//! **SCREEN 10/11** (`sw-yae`, référence `msx2plus-yae`) : R#25 = `&18`
+//! (YJK + YAE) ; chaque pixel est une des 16 couleurs de la palette (512
+//! couleurs, comme le MSX2) ou une couleur YJK à luminance paire
+//! ([`crate::yjk::Luma::Even`]). SCREEN 10 et SCREEN 11 ne diffèrent que
+//! pour les instructions graphiques du BASIC (qui écrivent des index de
+//! palette en SCREEN 10, des octets bruts en SCREEN 11) : la mémoire vidéo
+//! et l'affichage sont les mêmes, d'où un seul mode.
 //!
 //! Le **MSX turbo R** (Panasonic FS-A1ST, FS-A1GT) utilise le même V9958
 //! avec 128 Ko de VRAM : son profil réutilise [`MODES`] tel quel
@@ -20,6 +27,7 @@ use sprite_core::{Size, Transparency};
 /// sprites matériels et les modes bitmap SCREEN 5 à 8 du MSX2.
 pub const MODES: &[ModeProfile] = &[
     SW_YJK,
+    SW_YAE,
     super::msx2::HW_SPRITE_M2,
     super::msx2::SCREEN5,
     super::msx2::SCREEN6,
@@ -53,4 +61,17 @@ const SW_YJK: ModeProfile = ModeProfile {
     support: SupportLevel::NativeExport,
     notes: "Groupes de 4 pixels à chrominance (J, K) commune : couleurs exprimables en YJK, masque par groupe entier. Position par groupes de 4 pixels.",
     references: &["msx2plus-yjk"],
+};
+
+/// SCREEN 10/11 (YJK + YAE) : couleur directe 5-5-5 limitée par la
+/// contrainte [`Constraint::YjkPalette`] ; la palette du sprite donne les 16
+/// couleurs de palette (codes `r << 6 | g << 3 | b`, comme le MSX2).
+const SW_YAE: ModeProfile = ModeProfile {
+    id: "sw-yae",
+    name: "Logiciel, SCREEN 10/11 (256×212, YJK + 16 couleurs de palette)",
+    constraints: &[Constraint::YjkPalette],
+    default_palette: super::msx2::DEFAULT_PALETTE,
+    notes: "Chaque pixel : une des 16 couleurs de la palette (512 couleurs) ou une couleur YJK à luminance paire (12 499 couleurs). Les pixels YJK d'un groupe de 4 partagent leur chrominance et rendent le groupe entièrement opaque ; un groupe de pixels de palette se masque pixel par pixel. Position par groupes de 4 pixels.",
+    references: &["msx2plus-yae", "msx2plus-yjk"],
+    ..SW_YJK
 };

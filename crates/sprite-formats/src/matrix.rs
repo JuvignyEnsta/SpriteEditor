@@ -56,6 +56,9 @@ fn constraints(m: &ModeProfile) -> String {
             }
             Constraint::SpectrumAttributes => "attributs 8×8 + BRIGHT".into(),
             Constraint::YjkGroups => "groupes YJK 4×1".into(),
+            Constraint::YjkPalette => {
+                "palette 16 ou YJK à Y pair ; chrominance commune par groupe 4×1".into()
+            }
             Constraint::UniformBlockMask { block } => {
                 format!("masque par bloc {}×{}", block.width, block.height)
             }

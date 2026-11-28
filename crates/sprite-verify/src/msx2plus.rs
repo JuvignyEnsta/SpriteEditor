@@ -189,17 +189,24 @@ pub fn run() -> Result<Outcome, String> {
 /// `machine` ; fichiers dans `target/verify/<prefix>-hw`, `<prefix>-hw-or`
 /// et `<prefix>-sw`.
 fn with_msx2_modes(mut outcome: Outcome, machine: &str, prefix: &str) -> Result<Outcome, String> {
-    let names: (&'static str, &'static str, &'static str) = match prefix {
-        "msx2plus" => ("msx2plus-hw", "msx2plus-hw-or", "msx2plus-sw"),
-        _ => ("turbor-hw", "turbor-hw-or", "turbor-sw"),
+    let names: (&'static str, &'static str, &'static str, &'static str) = match prefix {
+        "msx2plus" => (
+            "msx2plus-hw",
+            "msx2plus-hw-or",
+            "msx2plus-sw",
+            "msx2plus-yae",
+        ),
+        _ => ("turbor-hw", "turbor-hw-or", "turbor-sw", "turbor-yae"),
     };
     let sprites = crate::msx::msx2::run_machine(machine, names.0)?;
     let or = crate::msx::msx2::run_or_machine(machine, names.1)?;
     let bitmap = crate::msx2_sw::run_machine(machine, names.2)?;
+    let yae = crate::msx2plus_yae::run_machine(machine, names.3)?;
     for (title, o) in [
         ("sprites matériels (mode 2) :", sprites),
         ("sprites matériels, combinaison OU (CC) :", or),
         ("modes bitmap SCREEN 5 à 8 (msx2-bitmap) :", bitmap),
+        ("SCREEN 10/11 (msx2plus-yae) :", yae),
     ] {
         outcome.ok &= o.ok;
         outcome.details.push(title.into());

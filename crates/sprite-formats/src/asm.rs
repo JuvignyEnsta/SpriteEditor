@@ -2506,13 +2506,17 @@ pub struct Msx2BmpExample<'a> {
     pub height: u8,
     /// Positions (ligne, colonne d'octet).
     pub positions: &'a [(u8, u8)],
+    /// Valeur de R#25 du V9958 à écrire (`Some(&18)` : SCREEN 10/11, YJK +
+    /// YAE) ; `None` : registre non écrit (modes du MSX2).
+    pub r25: Option<u8>,
 }
 
 /// Cartouche d'exemple MSX2 pour les modes bitmap (`.rom` de 16 Ko en
 /// `&4000`, en-tête « AB », sjasmplus) : registres du VDP (R#0 = mode, R#1 =
 /// `&40` affichage actif sans interruption, R#2 = `&1F` page 0, R#7 = `&00`,
 /// R#8 = `&2A` : couleur 0 opaque (TP), sprites désactivés (SPD), VRAM 64 K
-/// et plus ; R#9 = `&80` : 212 lignes), palette par le port `&9A` (R#16 =
+/// et plus ; R#9 = `&80` : 212 lignes ; R#25 du V9958 si
+/// [`Msx2BmpExample::r25`] le demande), palette par le port `&9A` (R#16 =
 /// 0), fond rempli de `fill`, puis [`MSX2_BMP_DRAW`] aux positions
 /// demandées, et boucle. Interruptions masquées ; tampon de ligne en
 /// `&E000` (RAM de la page 3). Un `ASSERT` refuse une cartouche de plus de
@@ -2543,6 +2547,9 @@ pub fn msx2_bmp_example_rom(e: &Msx2BmpExample<'_>) -> String {
         None => (String::new(), String::new()),
     };
     let fill_count = 212 * e.bytes_per_line as u32;
+    let r25 = e
+        .r25
+        .map_or(String::new(), |v| format!("0x{v:02X}, 0x99, "));
     format!(
         r#"; Cartouche MSX2 (mode bitmap) d'exemple générée par l'éditeur de sprites rétro.
 ; CPU Z80, assembleur sjasmplus ; VDP V9938.
@@ -2576,7 +2583,7 @@ start:  di
         or c
         jr nz, .fond
 {calls}fin:    jr fin
-regs:   db 0x{r0:02X}, 0x80, 0x40, 0x81, 0x1F, 0x82, 0x00, 0x87, 0x2A, 0x88, 0x80, 0x89, 0xFF
+regs:   db 0x{r0:02X}, 0x80, 0x40, 0x81, 0x1F, 0x82, 0x00, 0x87, 0x2A, 0x88, 0x80, 0x89, {r25}0xFF
 {routine}{palette_data}sprite:
         INCBIN "{data}", 0, {frame_len}
         ASSERT $ <= 0x8000      ; cartouche de 16 Ko

@@ -60,6 +60,11 @@
     Coupé a le même octet en MODE~1 (blocs 8×8) et en MODE~2 (cellules
     8×1), mais l'encre et le papier y désignent des entrées de la CLUT
     (figure~\ref{fig:sam-demi-clut}).
+  \item[Attribut A (YAE)] en SCREEN~10/11 du V9958, bit~3 de l'octet d'un
+    pixel : à~1, le pixel est une couleur de la palette (index dans les
+    bits 7--4) ; à~0, une couleur YJK de luminance paire
+    (figure~\ref{fig:yae-octet}). \emph{YAE} est le nom du bit de R\#25 qui
+    active cet attribut.
   \item[Attribut série] sur Oric, octet de l'écran dont les bits~6 et~5
     sont à~0 : il change l'encre (valeurs 0--7) ou le papier (16--23) pour la
     suite de la ligne et occupe une cellule de 6 pixels, affichée en papier
@@ -303,7 +308,10 @@
   \item[Groupe YJK] sur MSX2+ et turbo~R en SCREEN~12, 4 pixels consécutifs
     d'une ligne, alignés sur 4, qui partagent leur chrominance ; un groupe
     est entièrement opaque ou entièrement transparent
-    (section~\ref{sec:yjk}, figure~\ref{fig:yjk-groupes}).
+    (section~\ref{sec:yjk}, figure~\ref{fig:yjk-groupes}). En
+    SCREEN~10/11, seuls les pixels YJK du groupe partagent la chrominance,
+    et un groupe sans pixel YJK se masque pixel par pixel
+    (section~\ref{sec:yae-contraintes}).
   \item[Groupe 8×1] sur les Thomson en mode attributs, ensemble de 8 pixels
     consécutifs d'une ligne qui partagent un octet couleur, donc deux
     couleurs au plus (section~\ref{sec:thomson-8x1}). Voir aussi
@@ -596,10 +604,16 @@
     fixes (3-3-2). Modes \id{sw-screen5} à \id{sw-screen8} du MSX2, du
     MSX2+ et du turbo~R, dont le V9958 les reprend tels quels
     (section~\ref{sec:msx2-sw}).
+  \item[SCREEN 10/11] mode du V9958 (MSX2+, turbo~R) : Graphic~7 avec
+    R\#25 = \texttt{\&18} (YJK et YAE), 256×212 pixels, un octet par pixel,
+    chacun l'une des 16 couleurs de la palette (parmi 512) ou une couleur
+    YJK à luminance paire (12\,499 couleurs). SCREEN~10 et SCREEN~11 ne
+    diffèrent que par les instructions graphiques du BASIC : un seul mode
+    dans l'éditeur, \id{sw-yae} (section~\ref{sec:msx2plus-yae}).
   \item[SCREEN 12] mode du V9958 (MSX2+, turbo~R) : 256×212 pixels, un
     octet par pixel, couleurs codées en YJK (19\,268 couleurs) ; ces
-    machines offrent aussi les sprites matériels et les modes bitmap
-    SCREEN~5 à~8 du MSX2 (section~\ref{sec:msx2plus}).
+    machines offrent aussi SCREEN~10/11, les sprites matériels et les modes
+    bitmap SCREEN~5 à~8 du MSX2 (section~\ref{sec:msx2plus}).
   \item[Scène] composition de sprites placés sur l'écran de la machine cible,
     servant à vérifier les limites en contexte et à construire des sprites
     composites (chapitre~\ref{chap:scenes}).
@@ -697,8 +711,10 @@
     palette (\id{falcon-asm}).
   \item[Xephyr] serveur X imbriqué, affiché dans une fenêtre ;
     \id{sprite-verify} y lance tous les émulateurs pour les isoler du bureau.
+  \item[YAE] voir \emph{Attribut A (YAE)}.
   \item[YJK] codage des couleurs du V9958 en SCREEN~10 à~12 : une
-    luminance $Y$ de 5~bits par pixel et une chrominance $(J, K)$ commune à
-    un groupe de 4 pixels ; $R = Y + J$, $V = Y + K$,
-    $B = (5Y - 2J - K + 2)/4$ (section~\ref{sec:yjk-concepts}).
+    luminance $Y$ de 5~bits par pixel (paire en SCREEN~10/11) et une
+    chrominance $(J, K)$ commune à un groupe de 4 pixels ; $R = Y + J$,
+    $V = Y + K$, $B = (5Y - 2J - K + 2)/4$
+    (section~\ref{sec:yjk-concepts}).
 \end{description}

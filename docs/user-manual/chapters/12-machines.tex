@@ -311,11 +311,13 @@ identiques à ceux du MSX2.
 Les deux machines ont le même VDP V9958 avec 128~Kio de VRAM ; le turbo~R
 (Panasonic FS-A1ST, FS-A1GT) ne change que le processeur (R800, avec un
 Z80 de compatibilité) et les périphériques (configurations d'openMSX 19.1). Elles proposent donc les mêmes
-six modes : \id{sw-yjk}, sprites \textbf{logiciels} en \textbf{SCREEN~12}
-(jalon 5) \cite{grauw-yjk,v9938}, \id{hw-sprite-m2}, les sprites
+sept modes : \id{sw-yjk}, sprites \textbf{logiciels} en \textbf{SCREEN~12}
+(jalon 5) \cite{grauw-yjk,v9938}, \id{sw-yae}, sprites logiciels en
+\textbf{SCREEN~10/11} (28 novembre 2026,
+section~\ref{sec:msx2plus-yae}), \id{hw-sprite-m2}, les sprites
 \textbf{matériels} en mode~2 du MSX2 (26 novembre 2026), et
 \id{sw-screen5} à \id{sw-screen8}, les modes bitmap SCREEN~5 à~8 du MSX2
-(28 novembre 2026).
+(28 novembre 2026). Aucun mode n'y reste \enquote{prévu}.
 
 \paragraph{Logiciel, SCREEN~12 (\id{sw-yjk}).}
 \begin{itemize}
@@ -415,7 +417,172 @@ en choisissant la machine \ui{MSX2+} ou \ui{MSX turbo R}.
     en SCREEN~8. Sur turbo~R, elle s'exécute en mode Z80.
 \end{itemize}
 
-\paragraph{Prévu.} SCREEN~10 et~11 (YJK et palette, 12\,499 couleurs + 16).
+\subsubsection{Logiciel, SCREEN~10/11 (\id{sw-yae})}
+\label{sec:msx2plus-yae}
+
+SCREEN~10 et SCREEN~11 sont \textbf{le même mode du V9958} : Graphic~7
+(R\#0 = \texttt{\&0E}) avec, dans R\#25, les bits YJK et
+\textbf{YAE} (R\#25 = \texttt{\&18}) ; même mémoire, même affichage. Ils
+ne diffèrent que par les instructions graphiques du BASIC (index de
+palette en SCREEN~10, octets bruts en SCREEN~11), que l'éditeur ne
+produit pas : il n'y a donc qu'un mode, \enquote{Logiciel, SCREEN 10/11
+(256×212, YJK + 16 couleurs de palette)}, identique sur MSX2+ et sur
+turbo~R \cite{v9938,grauw-yjk}.
+
+\paragraph{Ce que fait le matériel.} Chaque pixel occupe un octet de VRAM
+(256 par ligne), dont le bit~3 est l'\textbf{attribut A}
+(figure~\ref{fig:yae-octet}) :
+\begin{itemize}
+  \item A = 1 : le pixel est l'une des \textbf{16 couleurs de la palette},
+    chacune prise parmi 512 (3~bits par composante, comme sur MSX2), index
+    dans les bits 7--4 ;
+  \item A = 0 : le pixel est une couleur \textbf{YJK}, de luminance $Y$ =
+    2 × bits 7--4 : seules les luminances \textbf{paires} existent, d'où
+    \textbf{12\,499} couleurs YJK au lieu des 19\,268 de SCREEN~12 ;
+  \item dans les deux cas, les bits 2--0 portent la part de chrominance du
+    groupe de 4~pixels (K bas, K haut, J bas, J haut), comme en SCREEN~12.
+    Un pixel de palette n'en tient pas compte, mais son octet la contient
+    toujours.
+\end{itemize}
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/yae-octet}}
+  \caption[Groupe de 4 pixels en SCREEN~10/11]{Un groupe de 4 pixels en
+    SCREEN~10/11 : trois pixels YJK et un pixel de palette, et leurs
+    4 octets de VRAM (valeurs réelles, calculées par l'encodeur du
+    logiciel et relues par son décodeur). Bits 7--4 : luminance divisée
+    par~2 ou index de palette ; bit~3 : attribut A ; bits 2--0 :
+    chrominance du groupe.}
+  \label{fig:yae-octet}
+\end{figure}
+
+\paragraph{Modèle de l'éditeur.} Le mode est en \textbf{couleur directe}
+à 5~bits par composante, comme SCREEN~12, complétée par la palette du
+sprite (16 entrées au plus, palette par défaut du MSX2). Un pixel est un
+\textbf{pixel de palette} si sa couleur est \textbf{exactement} celle d'une
+entrée (la première, si deux entrées sont égales) ; tout autre pixel est
+un \textbf{pixel YJK}. Les couleurs de la palette, à 8~niveaux par
+composante, tombent rarement sur la grille de 5~bits : elles ne sont
+permises que parce qu'elles sont dans la palette. Règles vérifiées pour
+chaque groupe de 4~pixels alignés sur~4 (diagnostics détaillés à la
+section~\ref{sec:yae-contraintes}) :
+\begin{enumerate}
+  \item les pixels YJK d'un groupe partagent une chrominance $(J, K)$ avec
+    des luminances paires (\id{yae.group.colors}) ; les pixels de palette
+    du groupe ne comptent pas ;
+  \item un groupe qui contient un pixel YJK est \textbf{entièrement
+    opaque} (\id{yae.group.mask}) : la routine écrit ses 4 octets en entier
+    pour y placer sa chrominance ;
+  \item un groupe qui ne contient que des pixels de palette (et des pixels
+    transparents) se \textbf{masque pixel par pixel} : la routine remplace
+    les bits 7--3 de l'octet de l'écran et garde ses bits 2--0 (masque
+    \texttt{\&07}), si bien que la chrominance du décor, et donc la couleur
+    des pixels YJK du décor voisins, ne change pas ;
+  \item une couleur qui n'est ni dans la palette ni sur la grille de
+    5~bits est signalée par \id{frame.quantization}.
+\end{enumerate}
+\begin{itemize}
+  \item Taille : largeur multiple de~4, au plus 256×212, 16×16 par défaut ;
+    grille 4×1 ; position horizontale par groupes de 4~pixels.
+  \item Pas de sprites matériels dans ce mode ; une scène signale un
+    placement non aligné sur les groupes de 4~pixels
+    (\id{scene.unaligned}).
+  \item Conseil : réservez la palette aux contours, aux détails isolés et
+    aux couleurs vives qui ne s'accordent pas avec leurs voisines, et le YJK
+    aux dégradés à l'intérieur du sprite. Les bords du sprite, où des
+    groupes touchent la transparence, doivent n'utiliser que des couleurs de
+    palette.
+\end{itemize}
+
+\paragraph{La section \ui{Couleurs}.} Elle propose les sélecteurs
+\ui{Gauche} et \ui{Droite} des modes directs (couleur arrondie à
+5-5-5), puis le panneau \ui{Palette SCREEN 10/11 : $N$/16 (palette $p$)},
+présenté comme les registres de base du HAM de l'Amiga
+(section~\ref{sec:couleurs}), avec le rappel \enquote{Une couleur de la
+palette est permise partout (masquage au pixel près) ; les autres couleurs
+sont en YJK (luminance paire, chrominance commune par groupe de 4, groupe
+entièrement opaque). Maj+clic : éditer l'entrée ; les pixels de cette
+couleur la suivent.}
+\begin{center}
+\begin{tabular}{@{}lp{10.6cm}@{}}
+  \toprule
+  Geste & Effet \\
+  \midrule
+  clic sur une pastille & encre gauche = cette couleur de palette (la
+    pastille de l'encre gauche est entourée de rouge ; infobulle :
+    \enquote{entrée $i$} et sa couleur) \\
+  clic droit & encre droite = cette couleur de palette \\
+  \kbd{Maj}+clic & fenêtre \ui{Couleur de palette} : grille des 512
+    couleurs, en deux pages de 256 \\
+  \ui{+ entrée} & ajoute une entrée blanche (7, 7, 7) en fin de palette
+    (16 au plus) \\
+  \ui{− dernier} & retire la dernière entrée (une au moins reste) ; ses
+    pixels deviennent des pixels YJK, signalés s'ils ne sont pas
+    exprimables en YJK \\
+  \bottomrule
+\end{tabular}
+\end{center}
+\textbf{Modifier une entrée recolore ses pixels.} Les pixels de palette
+étant enregistrés par leur couleur, choisir une nouvelle couleur pour
+l'entrée~$i$ donne la nouvelle couleur à tous les pixels qui avaient
+l'ancienne, dans tous les sprites qui partagent cette palette (y compris
+sous les pixels transparents), en une seule modification annulable par
+\kbd{Ctrl+Z} (\enquote{entrée de palette $i$}). L'effet visible est celui
+des modes indexés, mais il ne vient pas d'un index : un pixel YJK qui
+aurait par hasard la nouvelle couleur devient un pixel de palette.
+Toute autre couleur choisie au sélecteur est arrondie à 5~bits par
+composante : c'est alors une couleur YJK.
+
+\paragraph{Réparation assistée.} Pour chaque groupe signalé
+(section~\ref{sec:reparation}) :
+\begin{itemize}
+  \item groupe contenant un pixel transparent : chaque pixel opaque prend la
+    couleur de palette la plus proche (le masque n'est pas modifié) ;
+  \item groupe opaque : la meilleure de trois solutions, celle qui
+    s'écarte le moins des couleurs d'origine (somme des carrés des écarts)
+    : tout en YJK ; pixels déjà de palette conservés et les autres en YJK ;
+    tout en couleurs de palette les plus proches.
+\end{itemize}
+La fenêtre \ui{Réparation assistée} le résume par \enquote{N groupe(s)
+SCREEN 10/11 rendus conformes (P pixel(s) recolorés : couleurs de palette
+ou chrominance YJK commune à luminance paire)}. La même approximation est
+appliquée \textbf{à l'import d'un PNG}, qu'on reconstruise ou non la
+palette : avec \ui{Calculer une nouvelle palette depuis l'image}
+(\lstinline{--rebuild-palette}), les 16 couleurs de palette au plus sont
+d'abord choisies dans l'image (8~niveaux par composante), puis les groupes
+sont rendus conformes. Exemple réel, une balle de 32×32 pixels :
+\begin{lstlisting}
+$ sprite-cli import-png --machine msx-turbo-r --mode sw-yae --rebuild-palette balle.png balle.rsprite
+note : 175 groupe(s) SCREEN 10/11 rendus conformes (556 pixel(s) recolorés : couleurs de palette ou chrominance YJK commune à luminance paire)
+note : 616 pixel(s) ramenés à la couleur autorisée la plus proche
+0 erreur(s) de conformité après import
+projet créé : balle.rsprite
+\end{lstlisting}
+L'image n'ayant que 13 couleurs distinctes une fois ramenées à 8~niveaux
+par composante, la palette compte 13 entrées. La conversion d'un projet
+vers \id{sw-yae} procède de même (section~\ref{sec:conv-yae}).
+
+\paragraph{Exports.} \id{png-atlas}, \id{msx2plus-yae} (masque et octet de
+VRAM par pixel, palette \fichier{.pal}) et \id{msx2plus-yae-asm} (routine
+Z80 \id{msx2\_bmp\_draw} du MSX2 et cartouche d'exemple), générateurs de
+code (section~\ref{sec:sauv-yae}). Les deux exporteurs sont
+\textbf{validés par émulateur} : \lstinline{sprite-verify msx2plus} et
+\lstinline{sprite-verify turbor} affichent, dans openMSX 19.1, sur la
+machine C-BIOS MSX2+ et sur un Panasonic FS-A1GT (en Z80), un sprite de
+48×16 pixels qui contient des groupes YJK, mixtes, de palette masqués et
+transparents, sur un fond YJK de chrominance non nulle : 0 pixel
+différent sur les deux machines (28 novembre 2026). Non vérifié sur
+matériel réel.
+
+\paragraph{Limites.} Les scènes ne vérifient pas la règle des groupes de
+SCREEN~10/11 (elle dépend de la palette de chaque sprite) : seul
+l'alignement des placements est contrôlé. L'export n'écrit que la palette
+du premier sprite : donnez la même palette à tous les sprites d'un même
+écran. Les teintes des entrées de palette affichées par l'éditeur sont une
+conversion linéaire des 8~niveaux ; openMSX affiche le niveau~$v$ comme le
+niveau YJK de 5~bits $4v + \lfloor v/2 \rfloor$ (0, 4, 9, 13, 18, 22, 27,
+31).
 
 \subsection{Amstrad CPC Plus / GX4000 (\id{cpc-plus}) --- 464 Plus, 6128 Plus, GX4000}
 \label{sec:cpcplus}
@@ -1704,15 +1871,15 @@ graphiques, section~\ref{sec:dai}), les deux dernières, sont devenus
 éditables. Toutes les familles sont donc éditables, mais certains de
 leurs modes restent prévus : modes autres que les sprites matériels pour
 le TI-99/4A et le Spectrum Next ; SCREEN~2 à~4 (modes à motifs du
-MSX1) pour le MSX2 ; overscan du CPC et du CPC Plus ; SCREEN~10 et~11
-pour le MSX2+ et le turbo~R ; écrans entrelacés, 640×256 en
+MSX1) pour le MSX2 ; overscan du CPC et du CPC Plus ; écrans entrelacés, 640×256 en
 256 couleurs (AGA) et sprites haute résolution pour l'Amiga ; haute résolution et blitter pour l'Atari ST/STE,
 autres résolutions pour le Falcon ; 640×200 et pages superposées pour le
 TO8, bitmap~4 et~16 pour le TO9 ; VGA 12h et mode~X pour le PC VGA ; mode
 15, palette 256 couleurs modifiée et modes 640×512 pour l'Archimedes ;
 écran entrelacé et palettes par bande de lignes
 pour l'Enterprise ; modes caractères et changement de registre
-de couleur par ligne pour le DAI. Le Sinclair QL (section~\ref{sec:ql}),
+de couleur par ligne pour le DAI. Le MSX2+ et le turbo~R n'ont plus de
+mode prévu depuis l'arrivée de SCREEN~10/11 (28 novembre 2026). Le Sinclair QL (section~\ref{sec:ql}),
 l'Apple~//e (section~\ref{sec:apple2e}) et l'Apple IIGS
 (section~\ref{sec:apple2gs}), éditables depuis le 26 novembre 2026, ne
 figurent pas dans le tableau~\ref{tab:prevues} : ils ne sont pas cités par
@@ -1741,8 +1908,8 @@ cahier (tableau~\ref{tab:corrections}), sont consignées dans
   TI-99/4A & sprites matériels éditables (jalon 2) ; autres modes non proposés. & \cite{ti-vdp,wiki-tms9918} \\
   Amstrad CPC Plus / GX4000 & sprites ASIC éditables (jalon 2) ; modes logiciels 0, 1, 2 avec 4096 couleurs éditables (jalon 5, conformes au cahier) ; overscan prévu. & \cite{cpcplus-arnold} \\
   MSX2 & sprites mode 2 éditables (jalon 2), combinaison OU (jalon 3) ; SCREEN~5 à~8 éditables (jalon 5, conformes au cahier ; SCREEN~8 : 256 couleurs fixes 3-3-2, hors palette) ; SCREEN~2 à~4 prévus. & \cite{v9938,msx2-handbook} \\
-  MSX2+ & SCREEN~12 éditable (jalon 5) ; YJK : 19\,268 couleurs, pas 16 millions ; sprites matériels du MSX2 (\id{hw-sprite-m2}) émulés le 26 novembre 2026 ; SCREEN~5 à~8 du MSX2 émulés le 28 novembre 2026 ; SCREEN~10/11 prévus. & \cite{grauw-yjk,v9938} \\
-  MSX turbo R & modes du MSX2+ (jalon 5, même V9958), sprites matériels et SCREEN~5 à~8 compris ; pas de 512×512 en 256 couleurs ; exports émulés sur FS-A1GT (26 novembre 2026 ; SCREEN~12 en Z80 et en R800, sprites en Z80 ; SCREEN~5 à~8 le 28 novembre 2026) ; SCREEN~10/11 prévus. & \cite{wiki-turbor} \\
+  MSX2+ & SCREEN~12 éditable (jalon 5) ; YJK : 19\,268 couleurs, pas 16 millions ; sprites matériels du MSX2 (\id{hw-sprite-m2}) émulés le 26 novembre 2026 ; SCREEN~5 à~8 du MSX2 émulés le 28 novembre 2026 ; SCREEN~10/11 (\id{sw-yae}, YJK à luminance paire + 16 couleurs de palette) émulé le 28 novembre 2026 ; plus aucun mode prévu. & \cite{grauw-yjk,v9938} \\
+  MSX turbo R & modes du MSX2+ (jalon 5, même V9958), sprites matériels et SCREEN~5 à~8 compris ; pas de 512×512 en 256 couleurs ; exports émulés sur FS-A1GT (26 novembre 2026 ; SCREEN~12 en Z80 et en R800, sprites en Z80 ; SCREEN~5 à~8 et SCREEN~10/11 le 28 novembre 2026) ; plus aucun mode prévu. & \cite{wiki-turbor} \\
   Amiga OCS/ECS & sprites matériels éditables (jalon 2), sprites attachés (jalon 3), bitplans 320×256 et 640×256, Extra Half-Brite, HAM6 et routine au blitter (jalon 5) ; écrans entrelacés et superhires prévus. & \cite{amigaos-sprites,amiga-hrm,winuae} \\
   Amiga AGA & sprites de 16/32/64 pixels éditables (jalon 4), palette 24 bits ; 8 bitplans en 320×256, 256 couleurs et HAM8 (jalon 5) ; 640×256 en 256 couleurs et sprites haute résolution prévus. & \cite{aga-spec,amigaos-sprites} \\
   Atari ST, STE, Falcon & ST et STE éditables en basse et moyenne résolution (jalon 4) ; Falcon en 320×240, 256 couleurs parmi 262\,144 et couleur vraie (jalon 5) ; haute résolution, blitter et autres résolutions du Falcon prévus. & \cite{atari-st-internals,tos-xbios,falcon-xbios} \\
@@ -1773,7 +1940,7 @@ corrigées en silence : le tableau~\ref{tab:corrections} les résume, et
   4 & CPC : 160, 320 ou 640×256 & 200 lignes en standard ; 256 = overscan & appliquée (overscan prévu) \\
   5 & CPC Plus : \enquote{sprite mode 2, 1 ou 0} & agrandissement horizontal ×1, ×2, ×4 & appliquée (trois modes \id{hw-sprite-x1/x2/x4}) \\
   6 & MSX1 : mode à contraintes Spectrum & inexistant ; SCREEN~2 = 2 couleurs par 8×1 & consignée (SCREEN~2 prévu) \\
-  7 & MSX2+ : \enquote{16 millions de couleurs ?} & 19\,268 en YJK (SCREEN~12), 12\,499 + 16 en SCREEN~10/11 & appliquée à SCREEN~12 (\id{sw-yjk}) \\
+  7 & MSX2+ : \enquote{16 millions de couleurs ?} & 19\,268 en YJK (SCREEN~12), 12\,499 + 16 en SCREEN~10/11 & appliquée à SCREEN~12 (\id{sw-yjk}) et à SCREEN~10/11 (\id{sw-yae}) \\
   8 & MSX turbo~R : 512×512 en 256 couleurs & mode inexistant & appliquée (non proposé ; modes du MSX2+) \\
   9 & TO9 = TO8 + 320×200 en 4 couleurs & TO8 et TO9 ont les mêmes modes & appliquée au TO8 (bitmap~4) ; TO9 : mode attributs, modes bitmap prévus \\
   10 & Enterprise : 320×256 \enquote{comme le Spectrum} & attributs en cellules 8×1 (une entrée de LPT par ligne) & appliquée (\id{enterprise/sw-attr}, vérifié dans MAME le 25 novembre 2026) \\

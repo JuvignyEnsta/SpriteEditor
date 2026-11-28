@@ -21,7 +21,7 @@
 //! signalée dans les pertes.
 
 use crate::catalog::find_mode;
-use crate::context::{ColorContext, snap_direct};
+use crate::context::ColorContext;
 use crate::model::{ColorModel, ModeProfile, PaletteRule, SizeRule, default_palette};
 use crate::quantize::{median_cut, unique_colors};
 use crate::repair::repair_frame;
@@ -295,6 +295,24 @@ fn build_palette(
                 }
                 Palette::new(name, codes)
             }
+            // SCREEN 10/11 : 16 couleurs de palette tirées du dessin ; les
+            // autres pixels seront des couleurs YJK (approximate_yae).
+            None if mode
+                .constraints
+                .contains(&crate::model::Constraint::YjkPalette) =>
+            {
+                let physical = crate::yae::PALETTE_PHYSICAL;
+                let uniq = unique_colors(
+                    samples
+                        .iter()
+                        .map(|&c| physical.to_rgba(physical.nearest(c)).unwrap_or(c)),
+                );
+                let codes = crate::quantize::free_palette(physical, 16, None, &uniq);
+                if codes.is_empty() {
+                    return default_palette(mode);
+                }
+                Palette::new(name, codes)
+            }
             None => Palette::new(name, Vec::new()),
         },
         ColorModel::Indexed {
@@ -418,15 +436,9 @@ fn convert_frame(
     for p in size.rect().points() {
         let c = r.rgba.get(p).unwrap_or(Rgba8::BLACK);
         let opaque = r.opaque.get(p).unwrap_or(true);
-        let v: Px = match mode.color {
-            ColorModel::Direct {
-                r_bits,
-                g_bits,
-                b_bits,
-                alpha,
-            } => snap_direct(c, r_bits, g_bits, b_bits, alpha).to_u32(),
-            ColorModel::Indexed { .. } => ctx.quantize(c),
-        };
+        // Couleur directe : arrondi à la grille du mode (ou couleur de la
+        // palette égale, en SCREEN 10/11) ; indexé : entrée la plus proche.
+        let v: Px = ctx.quantize(c);
         if opaque {
             if ctx.rgba(v).to_rgb24() != c.to_rgb24() {
                 changed += 1;
@@ -448,7 +460,51 @@ fn convert_frame(
     if let Some(ham) = mode.ham() {
         changed += approximate_ham(&mut f, r, mode, ctx, ham);
     }
+    if mode
+        .constraints
+        .contains(&crate::model::Constraint::YjkPalette)
+    {
+        changed += approximate_yae(&mut f, r, mode, ctx);
+    }
     Ok((f, lost, changed))
+}
+
+/// Approximation SCREEN 10/11 des groupes non conformes d'une frame
+/// convertie (voir [`crate::yae::approximate_group`]) ; retourne le nombre
+/// de pixels opaques qui s'écartent **en plus** de la couleur d'origine.
+fn approximate_yae(f: &mut Frame, r: &Rendered, mode: &ModeProfile, ctx: &ColorContext) -> usize {
+    let t = mode.transparency;
+    let palette = ctx.direct_palette();
+    let size = f.size();
+    let mut extra = 0;
+    for y in 0..size.height as i32 {
+        for gx in (0..size.width as i32).step_by(4) {
+            let points: Vec<sprite_core::Point> = (gx..(gx + 4).min(size.width as i32))
+                .map(|x| sprite_core::Point::new(x, y))
+                .collect();
+            let colours: Vec<Option<Rgba8>> = points
+                .iter()
+                .map(|&p| {
+                    f.is_opaque(p, t)
+                        .then(|| Rgba8::from_u32(f.pixels.get(p).unwrap_or(0)))
+                })
+                .collect();
+            let fixed = crate::yae::approximate_group(&colours, &palette);
+            for ((&p, old), new) in points.iter().zip(&colours).zip(&fixed) {
+                if let (Some(old), Some(new)) = (old, new)
+                    && old.to_rgb24() != new.to_rgb24()
+                {
+                    let source = r.rgba.get(p).unwrap_or(Rgba8::BLACK);
+                    // Pixel déjà compté s'il différait de la source.
+                    if old.to_rgb24() == source.to_rgb24() {
+                        extra += 1;
+                    }
+                    f.paint(p, Ink::Color(new.to_u32()), t);
+                }
+            }
+        }
+    }
+    extra
 }
 
 /// Approximation Hold-And-Modify de toutes les lignes d'une frame convertie
@@ -600,6 +656,22 @@ mod tests {
         // rouge → index 10 (rouge brillant), bleu → 9 (bleu brillant)
         assert_eq!(f.pixels.get(Point::new(1, 0)), Some(10));
         assert_eq!(f.pixels.get(Point::new(9, 0)), Some(9));
+    }
+
+    #[test]
+    fn rgba_to_screen_10_11_is_compliant() {
+        // Palette de 16 couleurs tirée de l'image, groupes approchés.
+        let c = convert_project(
+            &rgba_project(),
+            "msx2plus",
+            "sw-yae",
+            ConversionOptions::default(),
+        )
+        .unwrap();
+        assert!(!c.report.has_errors(), "{:?}", c.report.diagnostics);
+        assert!(!c.project.palettes[0].entries.is_empty());
+        let f = c.project.frame(fr()).unwrap();
+        assert!(!f.is_opaque(Point::new(0, 0), Transparency::Mask));
     }
 
     #[test]

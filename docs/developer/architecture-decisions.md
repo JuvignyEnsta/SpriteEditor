@@ -244,7 +244,16 @@ Format court : contexte, décision, conséquences. Les décisions sont réversib
 - **Décision** : le mode `hw-sprite-m2` devient une constante publique `msx2::HW_SPRITE_M2`, reprise dans `msx2plus::MODES` (que le turbo R partage) : même identifiant de mode, mêmes règles, même palette par défaut. Les exporteurs `msx2-sprites` et `msx2-rom` acceptent les trois machines (`is_msx2_family`) et produisent les mêmes octets ; pas de statut propre par machine, puisque la cartouche a été exécutée sur les trois.
 - **Vérification** : les cibles `msx2plus` et `turbor` enchaînent SCREEN 12 et les cartouches de `msx2` et `msx2-or`, généralisées par machine (`run_machine`, `run_or_machine`, captures openMSX sur C-BIOS MSX2+ et sur FS-A1GT).
 - **Complément (2026-11-28)** : les modes bitmap SCREEN 5 à 8 suivent le même chemin : constantes `msx2::SCREEN5`…`SCREEN8` reprises par `msx2plus::MODES`, exporteurs `msx2-bitmap` et `msx2-bitmap-asm` ouverts par `is_msx2_family`, vérification `msx2_sw::run_machine` ajoutée aux cibles `msx2plus` et `turbor` (`with_msx2_modes`). La cartouche n'écrit pas R#25 : le YJK est coupé au lancement d'une cartouche sur les deux BIOS vérifiés.
-- **Reste** : SCREEN 10/11 (YJK + palette), qui demandent un modèle de couleur mixte.
+- **Suite** : SCREEN 10/11 (YJK + palette), voir ADR-046.
+
+## ADR-046 — SCREEN 10/11 : couleur directe, palette de base et masque qui préserve la chrominance
+
+- **Décision** : un seul mode `sw-yae` pour SCREEN 10 et SCREEN 11, qui ont le même registre (R#25 = `&18`), la même mémoire et le même affichage ; ils ne diffèrent que par les instructions graphiques du BASIC, que l'éditeur ne produit pas.
+- **Décision** : couleur directe 5-5-5 (comme SCREEN 12) avec la contrainte `Constraint::YjkPalette` ; la palette du sprite donne les 16 couleurs de palette (codes 3-3-3), sur le modèle des registres de base Hold-And-Modify (ADR-036) : `ModeProfile::base_palette` donne leur palette physique (`Rgb` 3-3-3, distincte de celle des pixels) et le panneau de l'application les présente comme les registres HAM (`DirectPalette`). Un pixel est de palette si sa couleur égale exactement une entrée (première égale), sinon YJK (Y pair). Les couleurs de palette, hors de la grille 5 bits, sont admises par `ColorContext::quantize`, le validateur et la réparation (`ColorContext::direct_palette`).
+- **Décision (masque)** : groupe contenant un pixel YJK → entièrement opaque (sa chrominance est écrite) ; groupe de pixels de palette → masque `&07` par pixel : la routine `msx2_bmp_draw` (lecture, AND, OR, écriture) garde les bits de chrominance de l'écran, si bien que le décor YJK du groupe ne change pas de couleur. Le format est celui de `msx2-bitmap` en SCREEN 8 ; la cartouche `msx2_bmp_example_rom` reçoit `r25: Some(&18)`.
+- **Décision (édition)** : les pixels de palette étant stockés par leur couleur, modifier une entrée recolore les pixels de cette couleur dans les sprites qui partagent la palette (`yae::recolor`, un `Edit::Batch` annulable).
+- **Alternative écartée** : un modèle indexé étendu (index 0–15 + couleurs YJK). Il aurait demandé un nouveau type de pixel dans tout l'éditeur ; la couleur directe réutilise le rendu, les outils et la conversion.
+- **Limite** : les scènes ne vérifient pas la règle des groupes (`YjkPalette` n'est pas une contrainte d'écran : elle dépend de la palette de chaque sprite).
 
 ## ADR-012 — Chaînes de l'interface
 

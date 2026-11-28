@@ -17,9 +17,9 @@
 use crate::error::FormatError;
 use crate::png_io::decode_png;
 use sprite_core::{Frame, HwColor, Ink, Palette, Point, Rgba8, Size, Sprite, Transparency};
+use sprite_hardware::ColorContext;
 use sprite_hardware::model::{ColorModel, ModeProfile, PaletteRule, SlotRole};
 use sprite_hardware::quantize::{free_palette, median_cut, unique_colors};
-use sprite_hardware::{ColorContext, context::snap_direct};
 use sprite_render::Image;
 
 /// Stratégie de palette.
@@ -238,12 +238,11 @@ pub fn import_image(
                 sprite_hardware::quantize::half_brite_palette(physical, &uniq),
             )
         }
-        (ColorModel::Direct { .. }, PaletteStrategy::Rebuild) if mode.ham().is_some() => {
-            // HAM : registres de base recalculés (median cut) ; les pixels
-            // inaccessibles sont signalés par le validateur et se corrigent
-            // par la réparation assistée.
-            let physical = mode.color.physical();
-            let n = mode.ham().map_or(16, |h| h.base_entries());
+        (ColorModel::Direct { .. }, PaletteStrategy::Rebuild) if mode.base_palette().is_some() => {
+            // HAM : registres de base recalculés (median cut) ; SCREEN 10/11 :
+            // 16 couleurs de palette (3 bits par composante). Les pixels non
+            // conformes sont approchés par la réparation assistée ci-dessous.
+            let (physical, n) = mode.base_palette().unwrap_or((mode.color.physical(), 16));
             let uniq = unique_colors(
                 img.pixels
                     .iter()
@@ -251,10 +250,17 @@ pub fn import_image(
                     .map(|&c| physical.to_rgba(physical.nearest(c)).unwrap_or(c)),
             );
             if uniq.len() > n {
-                notes.push(format!(
-                    "{n} registres de base choisis parmi {} couleurs ; les autres s'obtiennent en Hold-And-Modify",
-                    uniq.len()
-                ));
+                notes.push(if mode.ham().is_some() {
+                    format!(
+                        "{n} registres de base choisis parmi {} couleurs ; les autres s'obtiennent en Hold-And-Modify",
+                        uniq.len()
+                    )
+                } else {
+                    format!(
+                        "{n} couleurs de palette choisies parmi {} ; les autres sont en YJK",
+                        uniq.len()
+                    )
+                });
             }
             let mut codes = free_palette(physical, n, None, &uniq);
             if codes.is_empty() {
@@ -283,15 +289,9 @@ pub fn import_image(
                 let src = img
                     .get(c * cell.width + p.x as u32, r * cell.height + p.y as u32)
                     .unwrap_or(Rgba8::TRANSPARENT);
-                let v = match mode.color {
-                    ColorModel::Direct {
-                        r_bits,
-                        g_bits,
-                        b_bits,
-                        alpha,
-                    } => snap_direct(src, r_bits, g_bits, b_bits, alpha).to_u32(),
-                    ColorModel::Indexed { .. } => ctx.quantize(src),
-                };
+                // Couleur directe : grille du mode (ou couleur de palette
+                // égale en SCREEN 10/11) ; indexé : entrée la plus proche.
+                let v = ctx.quantize(src);
                 if src.a < opts.alpha_threshold
                     && mode.transparency != sprite_core::Transparency::Alpha
                 {
@@ -304,12 +304,12 @@ pub fn import_image(
                     f.paint(p, Ink::Color(v), mode.transparency);
                 }
             }
-            if mode.ham().is_some()
+            if mode.base_palette().is_some()
                 && let Some(r) = sprite_hardware::repair::repair_frame(mode, &ctx, &f)
             {
-                // Hold-And-Modify : l'image n'est presque jamais accessible
-                // telle quelle ; l'approximation (annulable comme tout
-                // import) est signalée dans les notes.
+                // Hold-And-Modify, SCREEN 10/11 : l'image n'est presque jamais
+                // conforme telle quelle ; l'approximation (annulable comme
+                // tout import) est signalée dans les notes.
                 notes.extend(r.actions);
                 f = r.frame;
             }

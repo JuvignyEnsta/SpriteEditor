@@ -85,6 +85,17 @@ reste), ce qui peut rendre des pixels inaccessibles.
 Ces opérations s'annulent par \kbd{Ctrl+Z}. Les règles de dessin sont
 détaillées à la section~\ref{sec:ham-ehb}.
 
+En \textbf{SCREEN~10/11 sur MSX2+ et turbo~R} (\id{sw-yae},
+section~\ref{sec:msx2plus-yae}), la section \ui{Couleurs} affiche de même
+le panneau \ui{Palette SCREEN 10/11 : $N$/16 (palette $p$)} : mêmes
+gestes, boutons \ui{+ entrée} (entrée blanche) et \ui{− dernier}, et
+grille de 512 couleurs au \kbd{Maj}+clic. Une couleur prise sur une
+pastille est une couleur de palette, permise partout ; une couleur choisie
+au sélecteur, arrondie à 5~bits par composante, est une couleur YJK,
+soumise aux groupes de 4~pixels. Particularité : modifier une entrée
+\textbf{recolore} les pixels qui avaient son ancienne couleur, dans tous
+les sprites de la palette, en une seule étape annulable.
+
 \subsection{Modes indexés}
 
 La section \ui{Couleurs} affiche une ligne d'état, par exemple
@@ -160,7 +171,8 @@ Les modes en \textbf{couleur directe} (PC RGB, MSX2 en SCREEN~8, MSX2+ en
 SCREEN~12, Falcon en couleur vraie, Enterprise en 256 couleurs) n'ont pas de palette du tout : la section \ui{Couleurs}
 propose deux sélecteurs, \ui{Gauche} et \ui{Droite}, et arrondit la
 couleur choisie à la profondeur du mode. Le HAM6 et le HAM8 de l'Amiga,
-eux aussi en couleur directe, n'ont pour palette que leurs registres de base
+eux aussi en couleur directe, n'ont pour palette que leurs registres de base,
+et SCREEN~10/11 du MSX2+ et du turbo~R ses 16 couleurs de palette
 (section~\ref{sec:couleurs}). Si l'écran est trop petit, le contenu
 des fenêtres de dialogue défile et les boutons restent accessibles.
 

@@ -1,0 +1,81 @@
+% Groupe de 4 pixels en SCREEN 10/11 du V9958 (MSX2+, MSX turbo R),
+% R#25 = &18 (YJK + YAE) (crates/sprite-hardware/src/yae.rs et yjk.rs,
+% référence [msx2plus-yae] de docs/hardware/verification.md).
+%   - un octet VRAM par pixel ; bit 3 = attribut A ;
+%   - A = 1 : couleur de palette, index dans les bits 7-4 ;
+%   - A = 0 : couleur YJK, bits 7-4 = Y / 2 (Y pair sur 5 bits) ;
+%   - bits 2-0 : chrominance du groupe, toujours présente
+%     (octet 0 = K bas, 1 = K haut, 2 = J bas, 3 = J haut).
+% Valeurs RÉELLES, calculées par yae::encode_group et relues par
+% yjk::decode_yae (palette du test yae::tests, entrée 1 = rouge 7-0-0 ;
+% J = -7, K = +5 comme dans yjk::tests::known_groups) :
+%   pixels YJK Y = 30, palette 1, YJK Y = 20, YJK Y = 10
+%   -> octets F5 18 A1 57 (masque 00 pour les quatre)
+%   couleurs 5 bits (23,31,31), entrée 1, (13,25,27), (3,15,15).
+\begin{tikzpicture}[font=\footnotesize\sffamily,x=1cm,y=1cm]
+  \definecolor{q0}{RGB}{189,255,255}% (23,31,31) en 8 bits
+  \definecolor{q1}{RGB}{255,0,0}%     entrée 1 de la palette (7,0,0)
+  \definecolor{q2}{RGB}{107,206,222}% (13,25,27)
+  \definecolor{q3}{RGB}{25,123,123}%  (3,15,15)
+  \colorlet{cy}{orange!30}%   luminance Y
+  \colorlet{ci}{green!30}%    index de palette
+  \colorlet{ca}{red!25}%      attribut A
+  \colorlet{cc}{blue!15}%     chrominance
+  \def\w{0.42}% largeur d'un bit
+  \def\pas{3.86}% pas entre deux octets
+  % --- Les quatre pixels du groupe -------------------------------------------
+  \node[anchor=east,align=right] at (-0.2,5.4) {groupe de 4 pixels\\(x multiple de 4)};
+  \foreach \c/\lab/\val [count=\i from 0] in
+      {q0/YJK/{Y = 30},q1/palette/{entrée 1},q2/YJK/{Y = 20},q3/YJK/{Y = 10}} {
+    \fill[\c] (\pas*\i,5) rectangle ++(8*\w,0.8);
+    \draw (\pas*\i,5) rectangle ++(8*\w,0.8);
+    \node[font=\scriptsize\sffamily] at (\pas*\i+4*\w,6.05) {pixel \i};
+    \node[font=\scriptsize\sffamily,align=center] at (\pas*\i+4*\w,4.55) {\lab\\ \val};
+  }
+  % --- Les quatre octets de VRAM ----------------------------------------------
+  \node[anchor=east,align=right] at (-0.2,2.6) {octets VRAM\\(un par pixel)};
+  % #1 n° d'octet, #2 hexadécimal, #3 bits 7-4, #4 A, #5 bits 2-0,
+  % #6 couleur des bits 7-4, #7 sens des bits 7-4, #8 sens des bits 2-0
+  \newcommand{\octetyae}[8]{%
+    \begin{scope}[shift={(\pas*#1,2.2)}]
+      \fill[#6] (0,0) rectangle (4*\w,0.8);
+      \fill[ca] (4*\w,0) rectangle (5*\w,0.8);
+      \fill[cc] (5*\w,0) rectangle (8*\w,0.8);
+      \foreach \b [count=\k from 0] in {#3,#4,#5} {
+        \node[font=\ttfamily\scriptsize] at (\k*\w+0.5*\w,0.4) {\b};
+      }
+      \foreach \k in {1,...,7} { \draw[gray] (\k*\w,0) -- ++(0,0.8); }
+      \draw (0,0) rectangle (8*\w,0.8);
+      \draw[very thick] (4*\w,0) -- ++(0,0.8) (5*\w,0) -- ++(0,0.8);
+      \node[font=\ttfamily] at (4*\w,1.15) {\$#2};
+      \node[font=\scriptsize\sffamily,align=center,anchor=north] at (2*\w,-0.08) {#7};
+      \node[font=\scriptsize\sffamily,anchor=north] at (4.5*\w,-0.08) {A};
+      \node[font=\scriptsize\sffamily,align=center,anchor=north] at (6.5*\w,-0.08) {#8};
+    \end{scope}}
+  \octetyae{0}{F5}{1,1,1,1}{0}{1,0,1}{cy}{Y = 2 × 15\\= 30}{K bas\\= 101}
+  \octetyae{1}{18}{0,0,0,1}{1}{0,0,0}{ci}{index 1}{K haut\\= 000}
+  \octetyae{2}{A1}{1,0,1,0}{0}{0,0,1}{cy}{Y = 2 × 10\\= 20}{J bas\\= 001}
+  \octetyae{3}{57}{0,1,0,1}{0}{1,1,1}{cy}{Y = 2 × 5\\= 10}{J haut\\= 111}
+  \node[font=\tiny\sffamily,text=gray] at (2*\w,3.9) {bits 7--4};
+  \node[font=\tiny\sffamily,text=gray] at (4.5*\w,3.9) {bit 3};
+  \node[font=\tiny\sffamily,text=gray] at (6.5*\w,3.9) {bits 2--0};
+  \draw[decorate,decoration={brace,amplitude=5pt,mirror}]
+    (0.05,1.15) -- (3*\pas+8*\w-0.05,1.15)
+    node[midway,below=6pt,align=center] {chrominance du groupe, répartie sur les bits 2--0
+      des quatre octets : K = $+5$ = \texttt{000101}, J = $-7$ = \texttt{111001}\\
+      (le pixel de palette porte lui aussi sa part, K haut, mais ne
+      l'utilise pas)};
+  % --- Légende -------------------------------------------------------------------
+  \node[draw,rounded corners,align=left,anchor=north west,text width=14.6cm]
+    at (0,-0.15) {%
+      \tikz\fill[cy] (0,0) rectangle (0.3,0.2);~A = 0 : couleur \textbf{YJK},
+      luminance Y = 2 × bits 7--4 (Y pair, 0 à 30) ; couleur
+      R = Y + J, V = Y + K, B = (5Y $-$ 2J $-$ K + 2) / 4, comme en SCREEN~12.\\
+      \tikz\fill[ci] (0,0) rectangle (0.3,0.2);~A = 1 : couleur de la
+      \textbf{palette} (16 entrées parmi 512), index dans les bits 7--4.\\
+      Fichier \id{msx2plus-yae} : masque \texttt{\$00} devant chacun de ces
+      quatre octets (un groupe qui contient un pixel YJK est entièrement
+      opaque) ; dans un groupe sans pixel YJK, masque \texttt{\$07} par pixel
+      de palette (bits 2--0 de l'écran gardés) et \texttt{\$FF} par pixel
+      transparent.};
+\end{tikzpicture}

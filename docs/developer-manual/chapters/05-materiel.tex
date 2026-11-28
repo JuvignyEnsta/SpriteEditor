@@ -69,9 +69,11 @@ par une référence listée dans \fichier{docs/hardware/verification.md}
     pixels sont des \code{0xRRGGBBAA} dont chaque composante doit être
     représentable sur le nombre de bits indiqué. Une contrainte peut
     restreindre les couleurs accessibles (\code{YjkGroups},
-    \code{HoldAndModify}) ; la palette logique du sprite ne sert alors
-    qu'aux registres de base du HAM (\code{ColorContext::base},
-    section~\ref{sec:mat-amiga-ham}).
+    \code{HoldAndModify}, \code{YjkPalette}) ; la palette logique du
+    sprite ne sert alors qu'aux registres de base du HAM et aux 16~couleurs
+    de palette de SCREEN~10/11 (\code{ColorContext::base},
+    \code{ModeProfile::base\_palette}, sections~\ref{sec:mat-amiga-ham}
+    et~\ref{sec:mat-msx2-yae}).
 \end{description}
 
 \code{PhysicalPalette} est soit \code{Fixed(\&[PaletteColor])} (liste finie :
@@ -109,7 +111,9 @@ couleurs 3-3-2 de SCREEN~8 du MSX2 (ADR-033) et du mode 256~couleurs de
 l'Enterprise (ADR-034), dont l'octet d'écran \emph{est} la couleur, et la
 couleur 4-4-4 du HAM6 de l'Amiga et 8-8-8 du HAM8 de l'AGA, contraintes
 par \code{Constraint::HoldAndModify} (ADR-036 et ADR-037,
-section~\ref{sec:mat-amiga-ham}).
+section~\ref{sec:mat-amiga-ham}), et la couleur 5-5-5 de SCREEN~10/11,
+contrainte par \code{Constraint::YjkPalette} (ADR-046,
+section~\ref{sec:mat-msx2-yae}).
 
 \subsection{Taille, contraintes et limites}
 
@@ -150,6 +154,14 @@ section~\ref{sec:mat-amiga-ham}).
     sprite et celle de l'écran), et ses quatre couleurs 5-5-5 doivent
     partager une chrominance $(J, K)$, ce que vérifie \code{yjk::solve}
     (\code{yjk.group.colors}) ;
+  \item \code{Constraint::YjkPalette} (28~novembre 2026, ADR-046) :
+    SCREEN~10/11 du V9958. Chaque pixel opaque est une couleur de la
+    palette du sprite (égalité exacte) ou une couleur YJK à $Y$ pair ;
+    dans chaque groupe 4×1, les pixels YJK partagent une chrominance
+    (\code{yae.group.colors}) et un groupe qui en contient un est
+    entièrement opaque (\code{yae.group.mask}), tandis qu'un groupe de
+    pixels de palette se masque pixel par pixel
+    (section~\ref{sec:mat-msx2-yae}) ;
   \item \code{Constraint::UniformBlockMask \{block\}} (jalon~5, ADR-035) :
     contrainte générique sur le \emph{masque} seul. Chaque bloc
     \code{block}, aligné sur l'origine du sprite, est entièrement opaque ou
@@ -216,16 +228,22 @@ section~\ref{sec:mat-amiga-ham}).
 \code{ModeProfile::attribute\_block()} renvoie la taille du bloc de la première
 contrainte de blocs de l'écran (\code{SpectrumAttributes} : 8×8 ;
 \code{ColorsPerBlock}, \code{BrightHalves} et \code{UniformBlockMask} :
-\code{block} ; \code{YjkGroups} : 4×1) et \code{screen\_constraint()} la
-première contrainte qui n'est ni \code{ColorsPerSpriteLine}, ni
-\code{HoldAndModify}, ni \code{AppleHgrGroups} : la règle HAM porte sur le voisin de gauche de chaque
+\code{block} ; \code{YjkGroups} et \code{YjkPalette} : 4×1) et
+\code{screen\_constraint()} la première contrainte qui n'est ni
+\code{ColorsPerSpriteLine}, ni \code{HoldAndModify}, ni
+\code{AppleHgrGroups}, ni \code{YjkPalette} (règle qui dépend de la
+palette de chaque sprite, que les scènes ne vérifient donc pas,
+section~\ref{sec:mat-msx2-yae}) : la règle HAM porte sur le voisin de gauche de chaque
 pixel, à l'intérieur du sprite, et ne produit ni grille de blocs ni clash
 de scène ; il en va de même des groupes de l'Apple //e, comptés en octets
 depuis le bord du sprite (\code{attribute\_block()} renvoie \code{None}
 pour ces trois variantes, si bien que \code{apple2e/sw-hgr} n'a pas de
 damier de blocs : sa grille 7×8 vient du champ \code{grid}) ;
 \code{ModeProfile::ham() -> Option<HamMode>} renvoie la
-variante HAM du mode, s'il en a une. Les autres
+variante HAM du mode, s'il en a une, et \code{ModeProfile::base\_palette()
+-> Option<(PhysicalPalette, usize)>} (28~novembre 2026) la palette
+physique et le nombre maximal des entrées de palette d'un mode direct
+(HAM ou SCREEN~10/11, listing~\ref{lst:base-palette}). Les autres
 contraintes du jalon~5 sont donc traitées comme des contraintes \emph{de
 l'écran} : grille et damier de l'éditeur, avertissement
 \code{scene.unaligned} et clash composite des scènes (voir toutefois la
@@ -282,7 +300,9 @@ de sprites ASIC), \code{msx2} (modes bitmap SCREEN~5 à~8, placés après
 le mode de sprites matériels) et, le 26~novembre 2026, \code{msx2plus} et
 \code{msx-turbo-r} (mode \code{hw-sprite-m2} du MSX2, placé après
 \code{sw-yjk}, ADR-045 ; le 28~novembre, les quatre modes bitmap
-\code{sw-screen5} à \code{sw-screen8} du MSX2, placés à la suite). Le 26~novembre 2026, à la demande de
+\code{sw-screen5} à \code{sw-screen8} du MSX2, placés à la suite, et le
+mode SCREEN~10/11 \code{sw-yae}, placé juste après \code{sw-yjk},
+ADR-046). Le 26~novembre 2026, à la demande de
 l'utilisateur et hors cahier d'inception, le Sinclair QL
 \code{sinclair-ql} (famille \enquote{Sinclair}, modèle \enquote{QL
 (ZX8301)}, modes \code{sw-mode4} et \code{sw-mode8},
@@ -297,7 +317,7 @@ famille, modèles \enquote{Apple IIGS (ROM 01)} et \enquote{Apple IIGS (ROM
 fin de tableau, après le Falcon. Le
 tableau compte désormais \textbf{29~machines (les 22~familles du cahier,
 plus le Sinclair QL, l'Apple //e et l'Apple IIGS) et
-98~modes} (71 au décompte de \code{sprite-cli profiles} du 23~novembre
+100~modes} (71 au décompte de \code{sprite-cli profiles} du 23~novembre
 2026, après l'ajout des six modes graphiques du DAI ; puis \code{sw-ehb} et
 \code{sw-ham6} de l'Amiga OCS/ECS le 24, \code{sw-ham8} de l'AGA et les
 cinq modes LPIXEL et ATTRIBUTE de l'Enterprise le 25, puis les deux modes
@@ -305,10 +325,12 @@ cinq modes LPIXEL et ATTRIBUTE de l'Enterprise le 25, puis les deux modes
 et enfin la basse, la double basse et la double haute résolution de
 l'Apple //e le 26 ; 88 modes le 26~novembre au soir, puis 90 avec les
 sprites matériels du MSX2+ et du turbo~R, puis 98 le 28~novembre avec
-leurs modes bitmap SCREEN~5 à~8 : 98 modes au décompte de
-\code{sprite-cli profiles} et 98 lignes dans \fichier{support-matrix.md}),
-les modes \code{sw-yjk}, \code{hw-sprite-m2} et \code{sw-screen5} à
-\code{sw-screen8} étant comptés pour chaque machine qui les partage
+leurs modes bitmap SCREEN~5 à~8 et 100 le même jour avec SCREEN~10/11 :
+100 modes au décompte de \code{cargo run -q -p sprite-cli -{}- profiles}
+et 100 lignes dans \fichier{support-matrix.md}),
+les modes \code{sw-yjk}, \code{sw-yae}, \code{hw-sprite-m2} et
+\code{sw-screen5} à \code{sw-screen8} étant comptés pour chaque machine
+qui les partage
 (tableau~\ref{tab:modes-j5} ; les modes \code{hw-sprite-m2} et
 \code{sw-screen5} à \code{sw-screen8} repris par le MSX2+ et le turbo~R
 sont ceux du MSX2, tableau~\ref{tab:modes}) ;
@@ -433,7 +455,7 @@ par le validateur avec \code{project.unknown-mode} (test
     \code{cpc-plus/sw-mode0} & 16 \code{Free} / 4096 & \code{Mask} & \code{Aligned} 2, 160×200 & pixel 2:1 ; grille 2×8 ; octets du CPC, encres de l'ASIC \\
     \code{cpc-plus/sw-mode1} & 4 \code{Free} / 4096 & \code{Mask} & \code{Aligned} 4, 320×200 & grille 4×8 ; idem \\
     \code{cpc-plus/sw-mode2} & 2 \code{Free} / 4096 & \code{Mask} & \code{Aligned} 8, 640×200 & pixel 1:2 ; grille 8×8 ; idem \\
-    \code{msx2/sw-screen5} & 16 \code{Free} / 512 & \code{Mask} & \code{Aligned} 2, 256×212 & Graphic~4 ; grille 2×8 ; 128 octets par ligne ; SCREEN~5 à~8 aussi sur \code{msx2plus} et \code{msx-turbo-r} \\
+    \code{msx2/sw-screen5} & 16 \code{Free} / 512 & \code{Mask} & \code{Aligned} 2, 256×212 & Graphic~4 ; grille 2×8 ; 128 octets par ligne \\
     \code{msx2/sw-screen6} & 4 \code{Free} / 512 & \code{Mask} & \code{Aligned} 4, 512×212 & Graphic~5 ; pixel 1:2 ; grille 4×8 ; 128 octets par ligne \\
     \code{msx2/sw-screen7} & 16 \code{Free} / 512 & \code{Mask} & \code{Aligned} 2, 512×212 & Graphic~6 ; pixel 1:2 ; grille 2×8 ; 256 octets par ligne \\
     \code{msx2/sw-screen8} & direct 3-3-2 & \code{Mask} & \code{Any} 256×212 & Graphic~7 ; octet \texttt{GGGRRRBB} ; grille 8×8 \\
@@ -465,7 +487,13 @@ machine : Sinclair QL (tableau~\ref{tab:ql-modes}), Apple IIGS
 \code{Aligned} 1 ou~2, 40 ou 80×48 blocs, sans contrainte ;
 \code{sw-dhgr} : 16 \code{Fixed}, \code{Mask}, \code{Aligned} 7,
 140×192 points logiques de 4~points de l'écran, sans contrainte ;
-section~\ref{sec:mat-a2}, tableau~\ref{tab:a2-lores-modes}).
+section~\ref{sec:mat-a2}, tableau~\ref{tab:a2-lores-modes}). Le mode
+SCREEN~10/11 \code{msx2plus/sw-yae} (aussi \code{msx-turbo-r/sw-yae}),
+ajouté le 28~novembre 2026, n'y figure pas non plus : il reprend les champs
+de \code{sw-yjk} (direct 5-5-5, \code{Mask}, \code{Aligned} 4, 256×212,
+grille 4×1) avec la contrainte \code{YjkPalette} et la palette par défaut
+du MSX2, qui donne ses 16~couleurs de palette 3-3-3
+(section~\ref{sec:mat-msx2-yae}).
 
 Tous ces modes sont au niveau \code{NativeExport}. Les codes matériels des
 palettes \code{PhysicalPalette::Rgb} suivent la formule générale :
@@ -893,18 +921,25 @@ logiques de l'éditeur. Ses trois autres modes (ADR-044) n'ajoutent rien :
 en basse et double basse résolution, chaque bloc est un quartet
 indépendant, et en double haute résolution chaque point logique a son
 propre motif de 4~points, si bien qu'aucune couleur n'y dépend d'une
-voisine dans le modèle de l'éditeur. La
+voisine dans le modèle de l'éditeur. Enfin, SCREEN~10/11 du MSX2+ et du
+turbo~R (28~novembre 2026, ADR-046, section~\ref{sec:mat-msx2-yae}) ont
+demandé une neuvième variante, \code{YjkPalette} : ni \code{YjkGroups}
+ni \code{HoldAndModify} ne disent qu'un pixel est soit une couleur de
+palette, masquable seule, soit une couleur YJK liée à son groupe ; le
+module \code{sprite\_hardware::yae} l'accompagne, et
+\code{ModeProfile::base\_palette} généralise aux deux modes la palette de
+base d'un mode direct. La
 figure~\ref{fig:jalon5-classes} rassemble les éléments publics ajoutés et
 leurs liens avec \crate{sprite-formats} ; sa quatrième colonne regroupe
 ceux du QL puis, en dessous, ceux de l'Apple //e et de l'Apple IIGS.
 
 \begin{figure}[p]
   \centering
-  \resizebox{!}{0.84\textheight}{\input{figures/fig-jalon5-classes.tex}}
+  \resizebox{!}{0.82\textheight}{\input{figures/fig-jalon5-classes.tex}}
   \caption[Éléments publics du jalon~5 (modèle et profils)]{Éléments publics
     ajoutés au jalon~5 dans le modèle et le moteur de profils
     (\fichier{model.rs}, \fichier{validate.rs}, \fichier{repair.rs},
-    \fichier{yjk.rs}, \fichier{ham.rs}, \fichier{catalog.rs},
+    \fichier{yjk.rs}, \fichier{yae.rs}, \fichier{ham.rs}, \fichier{catalog.rs},
     \fichier{profiles/\{vga, thomson, atari, sam, archimedes, msx2plus, amiga, cpcplus, msx2, enterprise, dai\}.rs})
     et leurs liens avec \crate{sprite-formats} (\fichier{native/msx2plus.rs},
     \fichier{native/enterprise.rs}, \fichier{native/dai.rs},
@@ -1183,9 +1218,12 @@ section~\ref{sec:verif-archimedes}.
 
 \paragraph{Mode.} \fichier{profiles/msx2plus.rs} (référence
 \code{[msx2plus-yjk]} \cite{grauw-yjk,msx2plus-openmsx-yjk,msx2plus-openmsx-1394})
-décrit deux modes : \code{sw-yjk} (constante privée \code{SW\_YJK}), propre
-au V9958, puis les sprites matériels du MSX2, repris tels quels
-(paragraphe \enquote{Sprites matériels} ci-dessous). Le mode \code{sw-yjk} : 256×212, pixels carrés, un octet par
+décrit sept modes : \code{sw-yjk} (constante privée \code{SW\_YJK}) et,
+depuis le 28~novembre 2026, \code{sw-yae} (SCREEN~10/11,
+section~\ref{sec:mat-msx2-yae}), propres au V9958, puis le mode de sprites
+matériels et les quatre modes bitmap du MSX2, repris tels quels
+(paragraphes \enquote{Sprites matériels} et \enquote{Modes bitmap}
+ci-dessous). Le mode \code{sw-yjk} : 256×212, pixels carrés, un octet par
 pixel en VRAM (256~octets par ligne), \code{ColorModel::Direct \{r\_bits: 5,
 g\_bits: 5, b\_bits: 5, alpha: false\}}, \code{Transparency::Mask},
 \code{SizeRule::Aligned \{width\_multiple: 4\}} (position par groupes de
@@ -1282,10 +1320,12 @@ un groupe YJK valide et un groupe rouge/cyan donnent exactement un
 \paragraph{MSX turbo~R (ADR-031).} Le turbo~R (Panasonic FS-A1ST,
 FS-A1GT) a le même V9958 avec 128~Kio de VRAM (configurations d'openMSX
 19.1). Son entrée \code{msx-turbo-r} du catalogue \emph{réutilise}
-\code{msx2plus::MODES} (les six modes \code{sw-yjk}, \code{hw-sprite-m2}
-et \code{sw-screen5} à \code{sw-screen8} sont donc comptés pour chaque machine dans le total des modes) et a sa
-propre liste de modes prévus, \code{planned::MSX\_TURBO\_R} (SCREEN~10/11
-seulement depuis le 26~novembre 2026, comme \code{planned::MSX2PLUS}). La machine reste distincte pour que l'utilisateur
+\code{msx2plus::MODES} (les sept modes \code{sw-yjk}, \code{sw-yae},
+\code{hw-sprite-m2} et \code{sw-screen5} à \code{sw-screen8} sont donc
+comptés pour chaque machine dans le total des modes) ; sa liste de modes
+prévus, \code{planned::MSX\_TURBO\_R} (SCREEN~10/11 seulement depuis le
+26~novembre 2026, comme \code{planned::MSX2PLUS}), a été supprimée le
+28~novembre avec l'ouverture de SCREEN~10/11 (\code{planned: \&[]}). La machine reste distincte pour que l'utilisateur
 la trouve et que son statut de vérification soit propre. Jusqu'au
 25~novembre 2026, les exporteurs \code{msx2plus-yjk} et \code{msx2plus-rom}
 surchargeaient \code{Exporter::status\_for} pour renvoyer, sur
@@ -1377,9 +1417,261 @@ trois machines de \code{is\_msx2\_family} (section~\ref{sec:exp-msx2-sw})
 et produisent les mêmes octets, hors manifeste. La cartouche d'exemple
 n'écrit pas R\#25 : le YJK est coupé au lancement d'une cartouche sur les
 deux BIOS vérifiés (C-BIOS MSX2+ et FS-A1GT), où les quatre modes donnent
-0~pixel différent (section~\ref{sec:verif-msx2plus}). Restent prévus sur
-ces deux machines SCREEN~10 et~11 (YJK + palette), qui demandent un modèle
-de couleur mixte.
+0~pixel différent (section~\ref{sec:verif-msx2plus}). SCREEN~10 et~11
+(YJK + palette), d'abord laissés prévus faute de modèle de couleur mixte,
+sont éditables depuis le même jour (section~\ref{sec:mat-msx2-yae}).
+
+\subsection{MSX2+ et turbo~R : SCREEN~10/11, YJK + palette (jalon~5)}
+\label{sec:mat-msx2-yae}
+
+\paragraph{Matériel (référence \code{[msx2plus-yae]}, ADR-046,
+28~novembre 2026).} Avec R\#0 = \hex{\&0E} (Graphic~7) et R\#25 =
+\hex{\&18} (bits YJK \emph{et} YAE), le V9958 affiche 256×212~pixels, un
+octet par pixel (256~octets par ligne), en groupes de 4~pixels comme
+SCREEN~12, mais le bit~3 de chaque octet devient l'\textbf{attribut~A}
+(figure~\ref{fig:yae}) :
+
+\begin{itemize}
+  \item A = 1 : le pixel est une couleur de la \textbf{palette} (16~entrées
+    parmi 512, 3~bits par composante comme le MSX2), d'index bits 7--4 ;
+  \item A = 0 : le pixel est une couleur \textbf{YJK} dont la luminance
+    tient sur les bits 7--4, soit un $Y$ 5~bits \textbf{pair} (le bit~0 de
+    $Y$ est la place de A) ;
+  \item les bits 2--0 des quatre octets portent \emph{toujours} la
+    chrominance $(J, K)$ du groupe, dans l'ordre de SCREEN~12 (K bas,
+    K haut, J bas, J haut) : les pixels YJK d'un groupe la partagent, les
+    pixels de palette la portent sans l'utiliser.
+\end{itemize}
+
+La formule de couleur est celle de SCREEN~12 (\code{yjk::to\_rgb5},
+section~\ref{sec:mat-msx2plus}) restreinte aux $Y$ pairs : le décompte
+exhaustif des $16 \times 64 \times 64$ triplets avec la formule d'openMSX
+donne \textbf{12\,499}~couleurs YJK distinctes (19\,268 en SCREEN~12),
+plus les 16~couleurs de palette (nombre consigné dans
+\fichier{verification.md} ; correction du cahier, qui évoquait
+16~millions de couleurs). SCREEN~10 et SCREEN~11 ont le même registre, la
+même mémoire et le même affichage ; ils ne diffèrent que par les
+instructions graphiques du BASIC (index de palette en SCREEN~10, octets
+bruts en SCREEN~11), que l'éditeur ne produit pas : d'où \textbf{un seul
+mode}, \code{sw-yae}, ajouté à \code{msx2plus::MODES} juste après
+\code{SW\_YJK} et donc partagé par \code{msx-turbo-r}. Les entrées
+\code{planned::MSX2PLUS} et \code{planned::MSX\_TURBO\_R} ont disparu :
+le catalogue donne \code{planned: \&[]} aux deux machines.
+
+\begin{lstlisting}[language=Rust,caption={[Mode \code{sw-yae}]Mode
+  \code{sw-yae} (\fichier{profiles/msx2plus.rs}, extrait) : mise à jour
+  de structure à partir de \code{SW\_YJK}.},label={lst:sw-yae}]
+pub const MODES: &[ModeProfile] = &[
+    SW_YJK,
+    SW_YAE,
+    super::msx2::HW_SPRITE_M2,
+    super::msx2::SCREEN5,
+    super::msx2::SCREEN6,
+    super::msx2::SCREEN7,
+    super::msx2::SCREEN8,
+];
+
+const SW_YAE: ModeProfile = ModeProfile {
+    id: "sw-yae",
+    name: "Logiciel, SCREEN 10/11 (256×212, YJK + 16 couleurs de palette)",
+    constraints: &[Constraint::YjkPalette],
+    default_palette: super::msx2::DEFAULT_PALETTE,
+    notes: "Chaque pixel : une des 16 couleurs de la palette [...]",
+    references: &["msx2plus-yae", "msx2plus-yjk"],
+    ..SW_YJK
+};
+\end{lstlisting}
+
+Le reste vient de \code{SW\_YJK} : 256×212, pixels carrés,
+\code{ColorModel::Direct \{5, 5, 5, alpha: false\}},
+\code{Transparency::Mask}, \code{SizeRule::Aligned \{width\_multiple: 4\}},
+grille 4×1, \code{NativeExport}. Seule la palette par défaut change : celle
+du MSX2 (\code{msx2::DEFAULT\_PALETTE}), puisque la palette du sprite
+donne ici les 16~couleurs de palette.
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/fig-yae.tex}}
+  \caption[SCREEN~10/11 : octets, format \code{msx2plus-yae} et classement
+    d'un groupe]{MSX2+ et turbo~R, SCREEN~10/11 : octet VRAM d'un pixel de
+    palette et d'un pixel YJK, format \code{msx2plus-yae} (masque puis
+    octet VRAM par pixel) avec le vecteur \code{yae\_reference\_vector},
+    et classement d'un groupe de 4~pixels par \code{yae::group\_problem} et
+    \code{yae::encode\_group} (\fichier{sprite-hardware/src/yjk.rs},
+    \fichier{yae.rs}, \fichier{sprite-formats/src/native/msx2plus.rs}).}
+  \label{fig:yae}
+\end{figure}
+
+\paragraph{Modèle de l'éditeur.} Comme SCREEN~12 (ADR-029), le mode est en
+\emph{couleur directe} 5-5-5, et une contrainte dit quelles couleurs vont
+ensemble : \code{Constraint::YjkPalette}. Un pixel opaque est un
+\textbf{pixel de palette} si sa couleur est \emph{exactement} celle d'une
+entrée de la palette du sprite (la première égale :
+\code{yae::palette\_index}), sinon un \textbf{pixel YJK}, dont les
+composantes 5~bits doivent s'exprimer avec un $Y$ pair. Les couleurs de
+palette, développées sur 3~bits (\code{expand\_level} : 0, 36, 73, 109,
+146, 182, 219, 255), tombent \emph{hors} de la grille 5~bits, sauf les
+niveaux 0 et~255 : une entrée dont toutes les composantes valent 0 ou~7
+(noir, blanc, primaires) est aussi une couleur 5-5-5, et la règle
+\enquote{première entrée égale} en fait un pixel de palette. ADR-046 écarte
+l'autre modèle, indexé étendu (index 0--15 plus couleurs YJK) : il aurait
+fallu un nouveau type de pixel dans tout l'éditeur, alors que la couleur
+directe réutilise le rendu, les outils, l'import et la conversion.
+
+\paragraph{Masque.} Le masque est choisi pour ne \emph{jamais} altérer la
+chrominance du décor, que les bits 2--0 des quatre octets de l'écran
+portent pour les quatre pixels :
+
+\begin{itemize}
+  \item groupe entièrement transparent : conservé (masque \hex{FF}) ;
+  \item groupe contenant un pixel YJK : \textbf{entièrement opaque}, écrit
+    en entier (masque \hex{00}), puisque sa chrominance remplace celle de
+    l'écran : un pixel transparent à côté d'un pixel YJK changerait la
+    couleur du décor (\code{yae.group.mask}) ;
+  \item groupe de pixels de palette (et de pixels transparents) : masqué
+    \emph{pixel par pixel}, chaque pixel de palette remplaçant les bits 7--3
+    de l'octet de l'écran par masque \hex{07} ; les bits 2--0 de l'écran
+    restent en place, si bien que les pixels YJK du décor dans le même
+    groupe gardent leur couleur.
+\end{itemize}
+
+\paragraph{Module \code{sprite\_hardware::yae}.} Il porte ces règles,
+au-dessus de \code{yjk} :
+
+\begin{itemize}
+  \item \code{PALETTE\_PHYSICAL} (\code{PhysicalPalette::Rgb \{3, 3, 3\}}),
+    \code{palette\_rgba(ctx)} et \code{palette\_rgba\_of(codes)} (couleurs
+    d'affichage des 16~premières entrées), \code{palette\_index(c,
+    palette) -> Option<u8>}, \code{rgba5((r, g, b)) -> Rgba8} (couleur
+    8~bits de composantes 5~bits) ;
+  \item \code{GroupProblem} (\code{PartialMask}, \code{Colors}) et
+    \code{group\_problem(colors, palette) -> Option<GroupProblem>} : pixels
+    YJK du groupe collectés (couleurs hors palette, ramenées à 5~bits) ;
+    aucun → conforme ; un pixel transparent dans le groupe →
+    \code{PartialMask} ; sinon \code{yjk::solve\_luma(\dots,
+    Luma::Even)} doit trouver une chrominance commune, faute de quoi
+    \code{Colors} ;
+  \item \code{encode\_group(\&[Option<Rgba8>; 4], palette) -> Result<[(u8,
+    u8); 4], GroupProblem>} : couples (masque, octet VRAM) selon les trois
+    cas ci-dessus (figure~\ref{fig:yae}) ; pour un groupe de palette, la
+    donnée est \code{yae\_byte(Palette(i), \dots) \& 0xF8}, soit
+    \code{i <{}< 4 | 0x08} ;
+  \item \code{approximate\_group(colors, palette) -> Vec<Option<Rgba8>{}>}
+    : approximation conforme d'un groupe fautif ; partiellement
+    transparent → chaque pixel opaque prend la couleur de palette la plus
+    proche ; opaque → la meilleure (écart quadratique total en 8~bits) des
+    trois solutions \enquote{tout YJK} (\code{best\_luma(\dots,
+    Luma::Even)}), \enquote{pixels déjà de palette gardés, les autres en
+    YJK} et \enquote{tout palette} ; sans palette, seul le YJK est possible ;
+    les pixels transparents le restent ;
+  \item \code{recolor(sprite, old, new) -> Option<Sprite>} : copie dont
+    les pixels de couleur \code{old} (y compris sous un pixel transparent)
+    prennent la couleur \code{new}, \code{None} si aucun pixel ne
+    l'avait ; sert à l'édition d'une entrée de palette
+    (section~\ref{sec:edition-palette-direct}).
+\end{itemize}
+
+\code{yjk} gagne pour cela \code{Luma} (\code{Full} : $Y$ = 0--31,
+SCREEN~12 ; \code{Even} : $Y$ = 0, 2, \dots, 30), \code{solve\_luma} et
+\code{best\_luma} (\code{solve} et \code{best} délèguent avec
+\code{Luma::Full}, sans changement de comportement), \code{YaePixel}
+(\code{Palette(index)}, \code{Yjk(y)}), \code{yae\_byte(px, i, j, k) -> u8}
+(octet en position $i$ d'un groupe de chrominance $(j, k)$) et
+\code{decode\_yae([u8; 4]) -> [Result<(u8, u8, u8), u8>; 4]} (\code{Err(index)}
+pour un pixel de palette, \code{Ok} des composantes 5~bits pour un pixel
+YJK). Tests : \code{yae\_even\_luma\_and\_attribute} (\fichier{yjk.rs} :
+\code{to\_rgb5(9, 0, 0)} se résout en SCREEN~12, pas avec \code{Luma::Even}
+; palette~9 en position~0 de la chrominance $(-7, 5)$ → \hex{0x9D} ; YJK
+$Y = 20$ en position~3 → \hex{0xA7} ; aller-retour par \code{decode\_yae}),
+\code{groups\_positive\_and\_negative} (\fichier{yae.rs} : palette et
+transparence conformes, couples \code{(0x07, 0x18)}, \code{(0xFF, 0x00)},
+\code{(0x07, 0x28)} ; YJK et transparence refusés ; YJK de même
+chrominance et palette conformes, masques nuls ; deux chrominances
+refusées puis approchées ; $Y$ impair refusé) et
+\code{recolor\_follows\_a\_palette\_entry}.
+
+\paragraph{Palette de base d'un mode direct.} Les 16~couleurs de palette
+sont, comme les registres de base du HAM (ADR-036), des entrées de la
+palette du sprite dans un mode direct (\code{ColorContext::base}), mais
+leur palette physique (3-3-3) n'est pas celle des pixels (5-5-5). La
+méthode \code{ModeProfile::base\_palette} généralise donc
+\code{ham()} pour tous les appelants qui manipulent ces entrées :
+
+\begin{lstlisting}[language=Rust,caption={[\code{ModeProfile::base\_palette}]Palette
+  physique et nombre maximal des entrées de palette d'un mode direct
+  (\fichier{model.rs}).},label={lst:base-palette}]
+pub fn base_palette(&self) -> Option<(PhysicalPalette, usize)> {
+    if let Some(ham) = self.ham() {
+        return Some((self.color.physical(), ham.base_entries()));
+    }
+    self.constraints
+        .contains(&Constraint::YjkPalette)
+        .then_some((
+            PhysicalPalette::Rgb {
+                r_bits: 3,
+                g_bits: 3,
+                b_bits: 3,
+            },
+            16,
+        ))
+}
+\end{lstlisting}
+
+Ses appelants : l'import PNG (\code{PaletteStrategy::Rebuild}, palette
+reconstruite pour tout mode qui en a une, section~\ref{sec:quantize}),
+le dialogue d'entrée de palette et le panneau de couleur de l'application
+(section~\ref{sec:edition-palette-direct}). \code{ColorContext} gagne
+\code{direct\_palette() -> Vec<Rgba8>} : les couleurs de palette admises
+comme valeurs de pixel, vide hors SCREEN~10/11 (les registres HAM sont
+déjà sur la grille directe) ; \code{quantize} en mode direct rend la
+couleur de palette \emph{égale} si elle existe, sinon l'arrondi 5-5-5
+(section~\ref{sec:colorcontext}).
+
+\paragraph{Validation, réparation, conversion, import.} La validation du
+mode direct accepte une couleur hors grille 5~bits si elle est une couleur
+de palette (\code{frame.quantization} sinon) ; \code{block\_issues}
+découpe la frame en groupes 4×1 et appelle \code{yae::group\_problem} : \code{yae.group.mask}
+(\code{BlockProblem::YaePartialMask}) ou \code{yae.group.colors}
+(\code{BlockProblem::YaeColors}). La réparation (\code{repair\_yae},
+privée) applique \code{approximate\_group} aux groupes signalés, et
+l'arrondi direct préalable épargne les couleurs de palette ;
+\code{choose\_kept} ne retire rien pour cette contrainte
+(\code{usize::MAX}). La conversion vers \code{sw-yae} choisit 16~couleurs
+de palette parmi celles du dessin (\code{free\_palette} sur
+\code{PALETTE\_PHYSICAL}, palette par défaut si le dessin est vide),
+arrondit chaque pixel par \code{ctx.quantize} (désormais pour tous les
+modes, directs compris), puis \code{approximate\_yae} rend chaque groupe
+conforme, même sans \code{repair\_blocks} (section~\ref{sec:conversion}).
+L'import PNG reconstruit de même les 16~couleurs et applique
+\code{repair\_frame}, dont les actions vont dans les notes. Test
+\code{yae\_groups\_positive\_and\_negative} (\fichier{validate.rs}) :
+sprite 8×1 de couleurs de palette avec un pixel effacé, conforme ; deux
+couleurs YJK de même chrominance $(-7, 5)$ ($Y$ = 20 et~10) avec des
+couleurs de palette, conforme ; $Y$ = 9 → \code{yae.group.colors} ;
+couleur YJK à côté du pixel effacé → \code{yae.group.mask} ; couleur
+(1, 2, 3), ni de palette ni sur la grille → \code{frame.quantization} ;
+après \code{repair\_frame}, plus d'erreur, et le pixel de palette~5 en
+(1, 0) n'a pas été arrondi.
+
+\paragraph{Niveaux de la palette mesurés.} La ligne d'étalonnage de la
+vérification (section~\ref{sec:verif-msx2plus}) lit les niveaux 8~bits
+qu'affiche openMSX : pour la palette, 0, 39, 82, 115, 155, 186, 224 et~255,
+c'est-à-dire les niveaux YJK 0, 4, 9, 13, 18, 22, 27 et~31 du \emph{même}
+convertisseur non linéaire ; un niveau 3~bits $v$ devient le niveau
+5~bits $v \ll 2 \mid v \gg 1$, mesure identique sur C-BIOS MSX2+ et sur
+FS-A1GT (non vérifiée sur matériel). L'éditeur, lui, affiche les niveaux
+3~bits par \code{expand\_level} (0, 36, 73, \dots) et les niveaux 5~bits
+linéairement : simple différence de rendu à l'écran, sans effet sur les
+octets exportés, comme pour SCREEN~12.
+
+\paragraph{Limite : les scènes.} \code{screen\_constraint()} exclut
+\code{YjkPalette} : la règle dépend de la palette de \emph{chaque} sprite,
+alors que le clash composite d'une scène applique une seule contrainte à
+l'image assemblée. Une scène en \code{sw-yae} reçoit donc les
+avertissements \code{scene.unaligned} (blocs 4×1) mais aucun
+\code{scene.attr-clash} : deux sprites qui se chevauchent dans un même
+groupe ne sont pas contrôlés (limite documentée dans ADR-046 et
+\fichier{verification.md}).
 
 \subsection{Amiga : modes logiciels en bitplans (jalon~5)}
 \label{sec:mat-amiga-sw}
@@ -1770,7 +2062,9 @@ cette frange : elle est documentée dans la note des modes et dans
 \end{attention}
 
 \paragraph{Interface.} Le panneau de couleur d'un mode direct appelle, en
-HAM, \code{ham\_base\_ui(ui, ham, base)} (\fichier{panels.rs}) : registres
+HAM, \code{direct\_palette\_ui(ui, DirectPalette::Ham(ham), base)}
+(\fichier{panels.rs} ; \code{ham\_base\_ui} jusqu'au 28~novembre 2026,
+généralisée à SCREEN~10/11, section~\ref{sec:edition-palette-direct}) : registres
 de base affichés par \code{rgba\_of(ham, code)} (infobulle
 \enquote{\texttt{COLORnn — \$code}}, sur 3 chiffres en HAM6 et 6 en HAM8), clic = encre principale, clic droit = encre
 secondaire, Maj+clic = édition du registre (\code{Dialog::PaletteEntry},
@@ -3098,16 +3392,27 @@ résolution}) ont été retirées, et le champ \code{planned} du profil vaut
   \item \code{paintable} : index utilisables pour peindre, c'est-à-dire tous
     sauf ceux de rôle \code{SlotRole::Transparent} ;
   \item \code{base} (24~novembre 2026, ADR-036) : en mode direct, les
-    entrées de la palette du sprite, que seuls les modes Hold-And-Modify
-    utilisent (registres de base \code{COLOR00…15}, lus par le validateur,
-    la réparation, la conversion, les exporteurs et l'interface) ; vide en
-    mode indexé, où les codes sont dans \code{codes} ;
+    entrées de la palette du sprite, qu'utilisent les modes Hold-And-Modify
+    (registres de base \code{COLOR00…15}) et, depuis le 28~novembre 2026,
+    SCREEN~10/11 (16~couleurs de palette, codes 3-3-3, ADR-046), lues par
+    le validateur, la réparation, la conversion, les exporteurs et
+    l'interface ; vide en mode indexé, où les codes sont dans \code{codes} ;
+  \item \code{direct\_palette() -> Vec<Rgba8>} (28~novembre 2026) :
+    couleurs d'affichage de ces entrées (\code{yae::palette\_rgba}) si le
+    mode a la contrainte \code{YjkPalette}, admises comme valeurs de pixel
+    hors de la grille directe ; vide sinon, y compris en HAM, dont les
+    registres sont déjà sur la grille ;
   \item \code{rgba(px)} : en mode direct, \code{Rgba8::from\_u32(px)} ; en mode
     indexé, \code{colors[px]} ou \code{INVALID\_COLOR} hors palette ;
   \item \code{quantize(c)} : valeur de pixel autorisée la plus proche ;
-    en direct \code{snap\_direct} (arrondi de chaque composante, alpha forcé à
-    255 sans canal alpha), en indexé \code{nearest\_index} parmi les seules
-    entrées peignables (jamais l'index transparent).
+    en direct, la couleur de \code{direct\_palette()} dont le RVB est
+    \emph{égal} à celui de \code{c} s'il y en a une (SCREEN~10/11 ; alpha
+    de l'entrée, donc 255), sinon \code{snap\_direct} (arrondi de chaque
+    composante, alpha forcé à 255 sans canal alpha) ; en indexé
+    \code{nearest\_index} parmi les seules entrées peignables (jamais
+    l'index transparent). Depuis le 28~novembre 2026, la conversion et
+    l'import PNG appellent \code{quantize} pour tous les modes au lieu de
+    \code{snap\_direct} en direct, afin de garder les couleurs de palette.
 \end{itemize}
 
 \code{ColorContext} est utilisé par le rendu, les filtres, l'import PNG, la
@@ -3193,7 +3498,7 @@ couvertes par aucune erreur de \code{before}. C'est la règle du mode strict
   \code{sprite.own-color-code} & erreur & couleur propre inexistante sur la machine \\
   \code{frame.mask-ignored} & avertissement & masque présent alors que le mode n'utilise pas \code{Transparency::Mask} \\
   \code{frame.index-range} & erreur & index $\ge$ nombre d'entrées de la palette (mode indexé) \\
-  \code{frame.quantization} & erreur & couleur non représentable sur \code{r/g/b\_bits} (mode direct) \\
+  \code{frame.quantization} & erreur & couleur non représentable sur \code{r/g/b\_bits} (mode direct), sauf couleur de palette en SCREEN~10/11 (\code{ColorContext::direct\_palette}) \\
   \code{frame.alpha} & erreur & alpha partiel ($\ne 255$) dans un mode direct sans alpha \\
   \code{spectrum.attr.colors} & erreur & plus de 2 couleurs opaques dans un bloc 8×8 \\
   \code{spectrum.attr.bright} & erreur & couleurs normales et brillantes (hors noir) mélangées dans un bloc \\
@@ -3203,6 +3508,8 @@ couvertes par aucune erreur de \code{before}. C'est la règle du mode strict
   \code{sam.attr.bright} & erreur & 2 index de moitiés différentes de la palette (0--7 et 8--15) dans un même bloc \code{BrightHalves} (jalon~5) \\
   \code{yjk.group.mask} & erreur & groupe YJK de 4×1~pixels partiellement transparent (\code{YjkGroups}, MSX2+ ; jalon~5) \\
   \code{yjk.group.colors} & erreur & couleurs d'un groupe YJK opaque sans chrominance commune (\code{yjk::solve} renvoie \code{None} ; jalon~5) \\
+  \code{yae.group.mask} & erreur & SCREEN~10/11 (\code{YjkPalette}, \code{BlockProblem::YaePartialMask}) : couleur YJK (hors palette) dans un groupe 4×1 qui contient un pixel transparent (28~novembre 2026) \\
+  \code{yae.group.colors} & erreur & SCREEN~10/11 (\code{BlockProblem::YaeColors}) : pixels YJK d'un groupe sans chrominance commune à luminance paire (\code{yjk::solve\_luma(\dots, Luma::Even)} renvoie \code{None}) \\
   \code{block.mask} & erreur & bloc partiellement transparent (\code{UniformBlockMask}, \code{BlockProblem::PartialMask} ; champs 8×1 du DAI en 16~couleurs, cellules 8×1 de l'Enterprise en ATTRIBUTE ; jalon~5) \\
   \code{ham.unreachable} & erreur & pixels d'une ligne inaccessibles en Hold-And-Modify : ni couleur de base, ni une seule composante changée par rapport au pixel de gauche, ou \enquote{modifier} en début de segment ; en HAM8, aussi une composante dont les 2~bits faibles diffèrent (\code{BlockProblem::HamUnreachable}, Amiga HAM6 et HAM8 ; un diagnostic par ligne ; jalon~5) \\
   \code{a2.hgr.groups} & erreur & Apple //e, haute résolution (\code{AppleHgrGroups}, \code{BlockProblem::HgrGroups \{byte\}}) : violet ou vert et bleu ou orange dont les points allumés tombent dans le même octet de 7~points de l'écran ; un diagnostic par octet fautif, région = points logiques qui touchent l'octet (hors cahier, 26~novembre 2026) \\
@@ -3248,6 +3555,12 @@ règle de comptage :
     (\code{BlockProblem::YjkPartialMask}) ; quatre → les couleurs, réduites
     à leurs 5~bits forts, sont confiées à \code{yjk::solve}, dont l'échec
     donne \code{yjk.group.colors} (\code{BlockProblem::YjkColors}) ;
+  \item \code{YjkPalette} (SCREEN~10/11) fixe aussi le bloc à 4×1 mais
+    ne compte rien : les couleurs du groupe (\code{None} pour un pixel
+    transparent) sont confiées à \code{yae::group\_problem} avec
+    \code{ColorContext::direct\_palette}, qui donne \code{yae.group.mask}
+    (\code{BlockProblem::YaePartialMask}) ou \code{yae.group.colors}
+    (\code{BlockProblem::YaeColors}) ;
   \item \code{UniformBlockMask \{block\}} compte seulement les pixels
     opaques du bloc : ni zéro ni tous → \code{block.mask}
     (\code{BlockProblem::PartialMask}) ; les couleurs relèvent d'une autre
@@ -3374,7 +3687,9 @@ placement précis) ; les régions sont en \textbf{coordonnées de la scène}.
     couleurs, son \emph{index de CLUT} d'origine pour \code{BrightHalves}
     (la moitié \code{index / 8} désigne la même entrée de la CLUT pour tous
     les sprites), sa couleur RGBA pour \code{YjkGroups} (mode direct, sans
-    codes indexés). Le message dépend du problème : couleurs en trop, moitiés
+    codes indexés). En SCREEN~10/11, \code{screen\_constraint()} vaut
+    \code{None} : seul \code{scene.unaligned} (blocs 4×1) est produit,
+    sans clash composite (section~\ref{sec:mat-msx2-yae}). Le message dépend du problème : couleurs en trop, moitiés
     de CLUT mélangées, groupe YJK sans chrominance commune ou groupe YJK
     partiellement couvert (sa chrominance se mélangerait à celle du fond).
 \end{enumerate}
@@ -3526,6 +3841,16 @@ silencieusement. Réparations disponibles :
     la meilleure approximation \code{yjk::best} ; action
     \enquote{\texttt{n groupe(s) YJK au masque uniformisé, m groupe(s)
     quantifiés en YJK}} ;
+  \item \code{YjkPalette} (SCREEN~10/11, 28~novembre 2026) →
+    \code{repair\_yae} : chaque groupe signalé est remplacé par
+    \code{yae::approximate\_group} (couleurs de palette les plus proches
+    si le groupe a un pixel transparent, sinon la meilleure des solutions
+    \enquote{tout YJK}, \enquote{palette gardée + YJK} et \enquote{tout
+    palette}) ; action \enquote{\texttt{n groupe(s) SCREEN 10/11 rendus
+    conformes (m pixel(s) recolorés : couleurs de palette ou chrominance
+    YJK commune à luminance paire)}}. L'arrondi direct qui précède
+    n'arrondit jamais une couleur de palette, et \code{choose\_kept} ne
+    retire rien pour cette contrainte (\code{usize::MAX}) ;
   \item \code{UniformBlockMask} (DAI 16~couleurs, Enterprise ATTRIBUTE, jalon~5) →
     \code{repair\_uniform\_mask} : un bloc fautif dont au moins la moitié
     des pixels sont opaques devient entièrement opaque, chaque pixel
@@ -3571,9 +3896,9 @@ silencieusement. Réparations disponibles :
 \end{itemize}
 
 Le commentaire de module \code{//!} de \fichier{repair.rs} énumère
-désormais toutes ces réparations, DAI et HAM compris, et
-\code{repair\_yjk} et \code{repair\_uniform\_mask} ont chacune leur
-commentaire \code{///}.
+désormais toutes ces réparations, DAI, HAM et SCREEN~10/11 compris, et
+\code{repair\_yjk}, \code{repair\_yae} et \code{repair\_uniform\_mask}
+ont chacune leur commentaire \code{///}.
 
 \section{Résolution du color clash (\fichier{clash.rs})}
 \label{sec:clash}
@@ -3620,8 +3945,12 @@ dérivé de \code{Transparency::Index}, par exemple l'entrée~0 du MSX2), cette
 entrée est retirée du budget (\code{max\_entries - 1}) puis réinsérée à sa
 place : aucune couleur de l'image ne peut y tomber, ce qui faisait auparavant
 disparaître des pixels. Elle est appelée par \code{convert::build\_palette}
-(règle \code{Free}, registres de base d'un mode HAM) et par l'import PNG
-(\code{Rebuild} sur palette libre ou en HAM).
+(règle \code{Free}, registres de base d'un mode HAM, 16~couleurs de palette
+3-3-3 de SCREEN~10/11) et par l'import PNG (\code{Rebuild} sur palette
+libre ou pour tout mode direct qui a une palette de base,
+\code{ModeProfile::base\_palette()}, depuis le 28~novembre 2026 ; note
+\enquote{\texttt{n couleurs de palette choisies parmi m ; les autres
+sont en YJK}} en SCREEN~10/11).
 \code{quantize::half\_brite\_palette(physical, colors) -> Vec<HwColor>}
 (Amiga EHB) appelle \code{free\_palette} pour 32~registres, complète par
 du noir jusqu'à 32 puis ajoute les 32~demi-teintes
@@ -3677,6 +4006,18 @@ Points à connaître :
     \code{repair\_blocks} ; les pixels qu'elle recolore s'ajoutent à la
     perte \enquote{\texttt{N pixel(s) ont changé de couleur (couleur cible
     la plus proche)}} ;
+  \item vers SCREEN~10/11 (\code{sw-yae}, couleur directe,
+    \code{YjkPalette}, 28~novembre 2026), la palette reçoit au plus
+    16~couleurs 3-3-3 choisies par \code{free\_palette} sur
+    \code{yae::PALETTE\_PHYSICAL} parmi les couleurs du dessin (palette
+    par défaut si elles manquent), chaque pixel est arrondi par
+    \code{ctx.quantize} (couleur de palette égale, sinon grille 5-5-5),
+    puis la fonction privée \code{approximate\_yae} applique
+    \code{yae::approximate\_group} à chaque groupe 4×1, \emph{même} sans
+    \code{repair\_blocks} ; ses recolorations s'ajoutent à la même perte
+    (test \code{rgba\_to\_screen\_10\_11\_is\_compliant} : projet RGBA
+    de test converti sans erreur, palette non vide, transparence du pixel
+    (0, 0) conservée) ;
   \item vers l'Apple //e (\code{apple2e/sw-hgr}, palette fixe de
     6~couleurs), la largeur est arrondie au multiple de 7~points logiques
     supérieur et les octets qui mêlent les deux groupes de couleurs ne
@@ -3714,13 +4055,13 @@ jamais appliqués silencieusement}. Les clés entre crochets (\code{[zx-ula]},
 \code{[atari-st]}, \code{[next-sprites]}, \code{[thomson-video]},
 \code{[amiga-aga]}, \code{[oric-hires]}, puis au jalon~5 \code{[pc-vga]},
 \code{[atari-falcon]}, \code{[archimedes-vidc]}, \code{[msx2plus-yjk]},
-\code{[msx-turbo-r]}, \code{[msx2plus-sprites]}, \code{[amiga-planar]}, \code{[v9938-bitmap]},
+\code{[msx-turbo-r]}, \code{[msx2plus-sprites]}, \code{[msx2plus-yae]}, \code{[amiga-planar]}, \code{[v9938-bitmap]},
 \code{[enterprise-nick]}, \code{[dai-pgg]}, \code{[amiga-ham-ehb]}\dots{} et,
 hors cahier, \code{[ql-screen]}, \code{[iigs-shr]},
 \code{[apple2-hgr]}, \code{[apple2-lores]} et \code{[apple2-dhgr]}) sont
 celles du champ \code{references} des profils (exception : la machine
 \code{msx-turbo-r} réutilise les modes du MSX2+, dont les champs citent
-\code{msx2plus-yjk} et, pour les modes repris du MSX2,
+\code{msx2plus-yjk}, \code{msx2plus-yae} (SCREEN~10/11) et, pour les modes repris du MSX2,
 \code{v9938} (et \code{v9938-bitmap} pour SCREEN~5 à~8) ; les clés \code{[msx-turbo-r]} et \code{[msx2plus-sprites]}
 n'existent que dans \fichier{verification.md}). Date de la passe de
 vérification : 22 novembre 2026 (23 novembre pour le turbo~R, les modes
@@ -3729,7 +4070,8 @@ logiciels du CPC Plus, les modes bitmap du MSX2, l'Enterprise et le DAI ;
 25 novembre pour le HAM8 et les modes LPIXEL et ATTRIBUTE de
 l'Enterprise ; 26 novembre pour le Sinclair QL, l'Apple //e,
 l'Apple IIGS, l'exécution du turbo~R et les sprites matériels du MSX2+ et
-du turbo~R) ; méthode :
+du turbo~R ; 28 novembre pour leurs modes SCREEN~5 à~8 et SCREEN~10/11) ;
+méthode :
 recherche documentaire puis tests de
 conformité. La section \enquote{Vérifications en émulateur (jalons 2 à 4)} du
 même fichier, qui couvre aussi le jalon~5 malgré son titre, consigne les
@@ -3782,6 +4124,7 @@ Falcon), CSpect, dcmoto, Oricutron et, au jalon~5, DOSBox, MAME et sQLux ;
     \code{archimedes-vidc} & fiche technique du VIDC \cite{archimedes-vidc} (§~6.3.2 et 6.3.5), PRM de RISC~OS, chapitre VDU \cite{archimedes-prm}, code de MAME \cite{archimedes-mame-vidc} (\fichier{acorn\_vidc.cpp}) ; vérifié dans MAME~0.264 \cite{archimedes-mame} (\code{aa310}, RISC~OS~3.10) \\
     \code{msx2plus-yjk} & article YJK de Grauw \cite{grauw-yjk}, V9958 Technical Data Book (registre~25), code d'openMSX \cite{msx2plus-openmsx-yjk} (\fichier{BitmapConverter.cc}) et issue n\textsuperscript{o}~1394 \cite{msx2plus-openmsx-1394} (arrondi du bleu) ; vérifié dans openMSX~19.1 \cite{openmsx} \\
     \code{msx-turbo-r} & configurations d'openMSX~19.1 \cite{openmsx} (\fichier{Panasonic\_FS-A1ST.xml}, \fichier{Panasonic\_FS-A1GT.xml} : V9958, 128~Kio) ; cartouche exécutée sur FS-A1GT émulé en Z80 et en R800 (26~novembre 2026) : lancement d'une cartouche en mode Z80 relevé dans openMSX, accès au VDP depuis le R800 ralentis par le S1990 (vérifié en émulation seulement, \code{too\_fast\_vram\_access} = \code{real}) \\
+    \code{msx2plus-yae} & V9958 Technical Data Book (registre~25 : bits YJK et YAE, attribut~A en bit~3), code d'openMSX \cite{msx2plus-openmsx-yjk} (\fichier{BitmapConverter.cc}, mode YAE) ; 12\,499~couleurs YJK par décompte exhaustif ; cartouche \code{msx2plus-yae-asm} exécutée dans openMSX~19.1 \cite{openmsx} sur C-BIOS MSX2+ et sur FS-A1GT (28~novembre 2026), 0~pixel différent ; niveaux de palette mesurés en émulation seulement \\
     \code{msx2plus-sprites} & V9958 Technical Data Book (sprites du V9938 inchangés ; seuls R\#25 à R\#27, le YJK et le défilement horizontal sont ajoutés), sources de \code{[v9938]} ; cartouches de \code{sprite-verify msx2} et \code{msx2-or} exécutées dans openMSX~19.1 \cite{openmsx} sur C-BIOS MSX2+ et sur FS-A1GT (26~novembre 2026), 0~pixel différent \\
     \code{amiga-planar} & Amiga Hardware Reference Manual \cite{amiga-hrm} (Playfield, Copper), spécification AA \cite{aga-spec}, EA IFF~85 et ILBM \cite{amiga-ilbm} ; vérifié dans FS-UAE~3.0.3 \cite{fsuae}, IFF relu par \code{ilbmtoppm} (Netpbm) \cite{amiga-netpbm} \\
     \code{amiga-ham-ehb} & HRM \cite{amiga-hrm} (Playfield : \enquote{Hold-and-modify mode}, \enquote{Extra-half-brite mode} ; Blitter), consulté pour \code{[amiga-planar]} (le miroir en ligne refuse désormais les accès automatisés) ; code de WinUAE \cite{winuae} lu le 24~novembre 2026 (\fichier{drawing.cpp} : \code{decode\_ham\_pixel}, \code{setlasthamcolor}, EHB ; le 25~novembre, \code{decode\_ham\_pixel\_aga} pour le HAM8 ; \fichier{blitter.cpp} : masques avant décalage, remise à zéro de l'ancienne donnée au départ d'un blit ; \fichier{custom.cpp} : \code{BLTSIZE}) ; spécification ILBM \cite{amiga-ilbm} (\code{CAMG}, \code{CMAP}) ; vérifié dans FS-UAE~3.0.3 \cite{fsuae} avec les deux routines, IFF relu par \code{ilbmtoppm} sauf en HAM8 (désaccord sur la place du code de contrôle, source \code{ham\_to\_ppm} de Netpbm lu le 25~novembre 2026) \\
@@ -3817,10 +4160,7 @@ l'Enterprise (\code{planned::ENTERPRISE} : entrelacé 640×512,
 palettes par bande de lignes ; LPIXEL et ATTRIBUTE sont éditables depuis
 le 25~novembre 2026), les modes prévus de l'AGA
 (\code{planned::AMIGA\_AGA} : haute résolution 256 couleurs, sprites
-haute résolution ; HAM8 est éditable depuis le 25~novembre 2026), ceux du MSX2+ et du turbo~R (\code{planned::MSX2PLUS},
-\code{planned::MSX\_TURBO\_R} : SCREEN~10 et~11 ; les sprites matériels
-sont éditables depuis le 26~novembre 2026, SCREEN~5 à~8 depuis le
-28~novembre, ADR-045), ceux
+haute résolution ; HAM8 est éditable depuis le 25~novembre 2026), ceux
 des autres machines du jalon~5 (\code{planned::VGA} : mode~12h, mode~X ;
 \code{planned::TO9} : bitmap~4 et~16 ; \code{planned::ATARI\_FALCON} :
 autres résolutions ; \code{planned::ARCHIMEDES} : mode~15 et palette
@@ -3836,8 +4176,11 @@ vérifiés) et les modes non éditables
 des machines du jalon~4 (\code{planned::NEXT} : ULA amélioré, Layer~2 ;
 \code{planned::TO8} : 640×200, pages superposées ; \code{planned::ATARI\_ST}
 et \code{ATARI\_STE} : haute résolution, blitter) ont leurs sources
-consignées dans le même fichier (par exemple \cite{grauw-yjk}) mais aucun
-profil éditable n'en dérive. L'entrée \enquote{Sprites attachés} de
+consignées dans le même fichier mais aucun profil éditable n'en dérive. Le
+MSX2+ et le turbo~R n'ont plus de mode prévu depuis le 28~novembre 2026 :
+\code{planned::MSX2PLUS} et \code{planned::MSX\_TURBO\_R}, réduits à
+SCREEN~10/11 depuis l'ouverture des sprites matériels (ADR-045), ont été
+supprimés à l'ouverture de ce mode (ADR-046). L'entrée \enquote{Sprites attachés} de
 \code{planned::AMIGA\_OCS}, signalée au jalon~3, a été retirée
 (section~\ref{sec:ecarts}).
 
@@ -3980,13 +4323,15 @@ pas diverger du code.
     le sprite seul, comme \code{ColorsPerSpriteLine} (exemple : ajout de
     \code{ColorsPerSpriteLine} au jalon~2, ADR-015 ; \code{BrightHalves},
     \code{YjkGroups} et \code{UniformBlockMask} au jalon~5, ADR-027,
-    ADR-029 et ADR-035). Une règle générique et paramétrée
+    ADR-029 et ADR-035 ; \code{YjkPalette}, ADR-046, exclue de
+    \code{screen\_constraint} parce qu'elle dépend de la palette de chaque
+    sprite). Une règle générique et paramétrée
     (\code{UniformBlockMask \{block\}}) est préférable à une règle propre à
     une machine quand elle peut resservir : introduite pour le DAI, elle a
     servi telle quelle au mode ATTRIBUTE de l'Enterprise (ADR-039). Si la réparation ne se
     ramène pas à \enquote{garder des couleurs majoritaires}, lui donner une
-    branche propre dans \code{repair\_frame} (comme \code{repair\_yjk} et
-    \code{repair\_uniform\_mask}), en tenant compte de l'ordre des
+    branche propre dans \code{repair\_frame} (comme \code{repair\_yjk},
+    \code{repair\_yae} et \code{repair\_uniform\_mask}), en tenant compte de l'ordre des
     contraintes du profil ; si
     elle repose sur un calcul propre au circuit (codage YJK), le placer dans
     un module de \crate{sprite-hardware} partagé par le validateur, la
@@ -4018,7 +4363,9 @@ pas diverger du code.
     compilation comme \code{TO8\_MODES.split\_at(1).0} pour le TO9) ; si
     elle n'en partage qu'un mode, rendre ce mode public et le citer dans son
     tableau (\code{msx2::HW\_SPRITE\_M2} et \code{msx2::SCREEN5} à
-    \code{SCREEN8} dans \code{msx2plus::MODES}, ADR-045). Étendre ensuite
+    \code{SCREEN8} dans \code{msx2plus::MODES}, ADR-045) ; un mode voisin
+    d'un mode existant peut se déclarer par mise à jour de structure
+    (\code{..SW\_YJK} pour \code{SW\_YAE}, listing~\ref{lst:sw-yae}). Étendre ensuite
     \code{supports} des exporteurs concernés (\code{msx1-patterns} accepte
     \code{ti99}, \code{msx2plus-yjk} accepte \code{msx-turbo-r},
     \code{msx2-sprites}, \code{msx2-rom}, \code{msx2-bitmap} et

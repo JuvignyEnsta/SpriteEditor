@@ -204,6 +204,8 @@ static EXPORTERS: &[&dyn Exporter] = &[
     &ArcAsm,
     &Msx2PlusYjk,
     &Msx2PlusRom,
+    &Msx2PlusYae,
+    &Msx2PlusYaeAsm,
     &AmigaPlanar,
     &AmigaAsm,
     &NextSprites,
@@ -2467,6 +2469,167 @@ fn msx2_bitmap_data(ctx: &ExportContext<'_>) -> Result<Msx2BitmapData, FormatErr
     })
 }
 
+/// Données d'un export SCREEN 10/11 : sortie, premier sprite (nom,
+/// largeur en octets, hauteur) et palette (nom, entrées).
+type YaeData = (ExportOutput, FirstSprite, Option<(String, u8)>);
+
+/// Données SCREEN 10/11 (`.yae` par sprite, `.pal` du premier sprite).
+fn msx2plus_yae_data(ctx: &ExportContext<'_>) -> Result<YaeData, FormatError> {
+    if ctx.mode.id != "sw-yae" {
+        return Err(FormatError::Unsupported(ctx.mode.id.into()));
+    }
+    let mut out = ExportOutput::default();
+    out.manifest.push(
+        "VRAM page 0 : 256 octets par ligne, un octet par pixel ; adresse = 256 × y + x ; R#0 = &0E (Graphic 7), R#25 = &18 (YJK + YAE). Octet : A = bit 3 ; A = 1 → palette, index = bits 7–4 ; A = 0 → YJK, Y = bits 7–4 (pair) ; bits 2–0 : chrominance du groupe (K bas, K haut, J bas, J haut). Position x multiple de 4.".into(),
+    );
+    let mut first = None;
+    for &sref in &ctx.sprites {
+        let sprite = ctx.project.sprite(sref)?;
+        let palette = ColorContext::for_sprite(ctx.mode, ctx.project, sprite).direct_palette();
+        let frames = scoped_frames(ctx.project, &[sref]);
+        let per_frame = (sprite.size.width * sprite.size.height * 2) as usize;
+        let mut bytes = Vec::with_capacity(per_frame * frames.len());
+        for f in &frames {
+            bytes.extend(msx2plus::encode_frame_yae(
+                f.frame,
+                ctx.mode.transparency,
+                &palette,
+            )?);
+        }
+        let name = format!("{}_{}.yae", ctx.base, sanitize(&sprite.name));
+        out.manifest.push(format!(
+            "{name} : {}×{} pixels, masqué (masque, octet VRAM), {per_frame} octets par frame",
+            sprite.size.width, sprite.size.height
+        ));
+        out.manifest
+            .extend(frame_index_lines(&frames, |_| per_frame));
+        out.records
+            .push((name.clone(), offsets(frames.iter().map(|_| per_frame))));
+        if first.is_none() {
+            first = Some((name.clone(), sprite.size.width, sprite.size.height));
+        }
+        out.files.push(OutputFile { name, bytes });
+    }
+    let mut palette = None;
+    if let Some(sprite) = ctx
+        .sprites
+        .first()
+        .and_then(|r| ctx.project.sprite(*r).ok())
+    {
+        let cc = ColorContext::for_sprite(ctx.mode, ctx.project, sprite);
+        let codes: Vec<HwColor> = cc.base.iter().take(16).copied().collect();
+        let name = format!("{}.pal", ctx.base);
+        let n = codes.len() as u8;
+        out.files.push(OutputFile {
+            name: name.clone(),
+            bytes: msx2_bitmap::encode_palette(&codes),
+        });
+        out.manifest.push(format!(
+            "Palette (premier sprite) : {name}, {n} entrée(s) de 2 octets (0RRR0BBB, 00000GGG) pour le port &9A après R#16 = 0."
+        ));
+        palette = Some((name, n));
+    }
+    Ok((out, first, palette))
+}
+
+/// Sprites logiciels MSX2+ / turbo R en SCREEN 10/11 (YJK + palette).
+pub struct Msx2PlusYae;
+
+impl Exporter for Msx2PlusYae {
+    fn id(&self) -> &'static str {
+        "msx2plus-yae"
+    }
+    fn name(&self) -> &'static str {
+        "MSX2+ / turbo R SCREEN 10/11 : sprite YJK + palette masqué et palette"
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::EmulatorVerified
+    }
+    fn description(&self) -> &'static str {
+        "Par frame, ligne par ligne, pour chaque pixel : masque puis octet VRAM (format de msx2-bitmap en \
+         SCREEN 8 ; VRAM = (VRAM AND masque) OR octet). Groupe de 4 pixels transparent : $FF/$00 ; groupe \
+         contenant une couleur YJK : masque $00, octets complets (A = bit 3 = 0 : Y pair en bits 7–4 ; \
+         pixels de palette : index en bits 7–4, A = 1 ; bits 2–0 : chrominance K bas, K haut, J bas, J haut) ; \
+         groupe de pixels de palette : masque $07 (chrominance de l'écran conservée), octet index << 4 | $08. \
+         Adresse VRAM = 256 × y + x, x multiple de 4 ; R#0 = $0E, R#25 = $18. Palette : 2 octets par entrée \
+         (0RRR0BBB, 00000GGG) pour le port &9A après R#16 = 0."
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        (machine == "msx2plus" || machine == TURBO_R) && mode == "sw-yae"
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        Ok(msx2plus_yae_data(ctx)?.0)
+    }
+}
+
+/// Routine Z80 et cartouche d'exemple de SCREEN 10/11.
+pub struct Msx2PlusYaeAsm;
+
+impl Exporter for Msx2PlusYaeAsm {
+    fn id(&self) -> &'static str {
+        "msx2plus-yae-asm"
+    }
+    fn name(&self) -> &'static str {
+        "MSX2+ / turbo R SCREEN 10/11 : routine Z80 masquée (sjasmplus) + cartouche d'exemple"
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::EmulatorVerified
+    }
+    fn description(&self) -> &'static str {
+        "msx2_bmp.asm : routine msx2_bmp_draw de msx2-bitmap-asm (IX = données msx2plus-yae d'une frame, \
+         B = hauteur, C = largeur en pixels, HL = 256 × ligne + colonne (multiple de 4), DE = 256 ; lecture \
+         de la ligne, (VRAM AND masque) OR octet, écriture ; détruit AF, BC, HL, IX) et msx2_vram_addr. \
+         exemple.asm → exemple.rom (cartouche de 16 Ko en &4000, sjasmplus) : R#0 = $0E, R#25 = $18 \
+         (YJK + YAE), palette, fond, première frame affichée ; lancée en Z80 sur turbo R."
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        Msx2PlusYae.supports(machine, mode)
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        let (mut out, first, palette) = msx2plus_yae_data(ctx)?;
+        out.files.insert(
+            0,
+            OutputFile {
+                name: "msx2_bmp.asm".into(),
+                bytes: crate::asm::MSX2_BMP_DRAW.as_bytes().to_vec(),
+            },
+        );
+        out.manifest
+            .push("msx2_bmp.asm : routines msx2_bmp_draw et msx2_vram_addr.".into());
+        if let Some((name, w, h)) = first {
+            let frame_len = (2 * w * h) as usize;
+            if frame_len > crate::asm::MSX2_BMP_ROM_FRAME_MAX || w > 255 || h > 255 {
+                out.manifest.push(format!(
+                    "Pas de cartouche d'exemple : la première frame ({frame_len} octets, {w} × {h} pixels) ne tient pas dans une ROM de 16 Ko (au plus {} octets, 255 × 255 pixels).",
+                    crate::asm::MSX2_BMP_ROM_FRAME_MAX
+                ));
+                return Ok(out);
+            }
+            let program = crate::asm::msx2_bmp_example_rom(&crate::asm::Msx2BmpExample {
+                data: &name,
+                palette: palette.as_ref().map(|(n, c)| (n.as_str(), *c)),
+                rom: "exemple.rom",
+                r0: 0x0E,
+                bytes_per_line: 256,
+                // Fond : pixel de palette 0 (A = 1), chrominance nulle.
+                fill: 0x08,
+                width_bytes: w as u8,
+                height: h as u8,
+                positions: &[(40, 16)],
+                r25: Some(0x18),
+            });
+            out.files.push(OutputFile {
+                name: "exemple.asm".into(),
+                bytes: program.into_bytes(),
+            });
+            out.manifest.push(
+                "exemple.asm → exemple.rom : première frame en ligne 40, colonne 16 ; fond = entrée 0 de la palette.".into(),
+            );
+        }
+        Ok(out)
+    }
+}
+
 /// Sprites logiciels MSX2 en mode bitmap (SCREEN 5 à 8).
 pub struct Msx2Bitmap;
 
@@ -2557,6 +2720,7 @@ impl Exporter for Msx2BitmapAsm {
                 width_bytes: wb as u8,
                 height: h as u8,
                 positions: &[(40, 8)],
+                r25: None,
             });
             out.files.push(OutputFile {
                 name: "exemple.asm".into(),
@@ -5447,6 +5611,8 @@ mod tests {
             ("sam-coupe", "sw-mode3", "sam-asm", "exemple.sbt"),
             ("msx2plus", "sw-yjk", "msx2plus-rom", "exemple.rom"),
             ("msx-turbo-r", "sw-yjk", "msx2plus-rom", "exemple.rom"),
+            ("msx2plus", "sw-yae", "msx2plus-yae-asm", "exemple.rom"),
+            ("msx-turbo-r", "sw-yae", "msx2plus-yae-asm", "exemple.rom"),
         ] {
             let p = project(machine, mode);
             let files = run_export(&p, id, &ExportScope::Project).unwrap();

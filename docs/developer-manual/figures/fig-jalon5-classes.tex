@@ -16,6 +16,13 @@
 % Ligne 3 et fonctions des profils : msx2::HW_SPRITE_M2 repris dans
 % msx2plus::MODES (MSX2+ et turbo R, 26 novembre 2026, ADR-045), puis
 % msx2::SCREEN5..SCREEN8 (28 novembre 2026, complément d'ADR-045).
+% SCREEN 10/11 (28 novembre 2026, ADR-046) : Constraint::YjkPalette,
+% BlockProblem::YaePartialMask/YaeColors, ajouts de yjk (Luma, solve_luma,
+% best_luma, YaePixel, yae_byte, decode_yae), repair_yae (privé),
+% encode_frame_yae, Msx2PlusYae/Msx2PlusYaeAsm, SW_YAE dans msx2plus::MODES ;
+% colonne 4, en bas : module yae, ModeProfile::base_palette,
+% ColorContext::direct_palette, Msx2BmpExample::r25. Les lignes 2 à 6 ont été
+% descendues pour faire place à ces ajouts.
 % Les noms sont ceux du code ; « privé » signale une fonction non publique.
 \begin{tikzpicture}
   % --- Ligne 1 : modèle, validation, module yjk ----------------------------------
@@ -28,11 +35,13 @@
     \textbf{UniformBlockMask \{ block \}}\quad{\tiny// jalon 5, DAI}\\
     \textbf{HoldAndModify(HamMode)}\quad{\tiny// jalon 5, Amiga HAM6, HAM8}\\
     \textbf{AppleHgrGroups}\quad{\tiny// hors cahier, Apple //e}\\
+    \textbf{YjkPalette}\quad{\tiny// 28/11/2026, SCREEN 10/11}\\
     ColorsPerSpriteLine \{ max \}\\[2pt]
     {\tiny attribute\_block() : BrightHalves, UniformBlockMask → block,}\\
-    {\tiny \hspace*{1em}YjkGroups → 4×1 ; screen\_constraint() : la 1\textsuperscript{re}}\\
-    {\tiny \hspace*{1em}hors ColorsPerSpriteLine, HoldAndModify, AppleHgrGroups}\\
-    {\tiny \hspace*{1em}(DAI 16 c. : ColorsPerBlock) ; ham() → HamMode}};
+    {\tiny \hspace*{1em}YjkGroups, YjkPalette → 4×1 ; screen\_constraint() : la 1\textsuperscript{re}}\\
+    {\tiny \hspace*{1em}hors ColorsPerSpriteLine, HoldAndModify, AppleHgrGroups,}\\
+    {\tiny \hspace*{1em}YjkPalette (DAI 16 c. : ColorsPerBlock) ; ham() → HamMode ;}\\
+    {\tiny \hspace*{1em}base\_palette() → (PhysicalPalette, usize) : HAM, SCREEN 10/11}};
   \node[umlenum, text width=5.3cm, anchor=north west] (prob) at (6.6,0) {%
     {\tiny«enum», Copy, Eq}\\\textbf{validate::BlockProblem}\nodepart{second}%
     TooManyColors \{ max \}\\
@@ -41,7 +50,9 @@
     \textbf{YjkColors}\quad{\tiny// yjk.group.colors}\\
     \textbf{PartialMask}\quad{\tiny// block.mask (UniformBlockMask)}\\
     \textbf{HamUnreachable \{ pixels \}}\quad{\tiny// ham.unreachable}\\
-    \textbf{HgrGroups \{ byte \}}\quad{\tiny// a2.hgr.groups}\\[2pt]
+    \textbf{HgrGroups \{ byte \}}\quad{\tiny// a2.hgr.groups}\\
+    \textbf{YaePartialMask}\quad{\tiny// yae.group.mask}\\
+    \textbf{YaeColors}\quad{\tiny// yae.group.colors}\\[2pt]
     {\tiny porté par BlockIssue \{ code, rect,}\\
     {\tiny \hspace*{1em}problem, usage \}}};
   \umlclass[text width=5.2cm, anchor=north west, at={(12.5,0)}]{grp}{yjk::Group}{%
@@ -52,16 +63,20 @@
     solve(\&[(u8, u8, u8)]) -> Option<Group>\\
     best(\&[(u8, u8, u8)]) -> (Group, u32)\\
     encode(\&Group) -> [u8; 4]\\
-    decode([u8; 4]) -> [(u8, u8, u8); 4]}
+    decode([u8; 4]) -> [(u8, u8, u8); 4]\\
+    {\tiny SCREEN 10/11 (Luma::\{Full, Even\}, YaePixel) :}\\
+    solve\_luma, best\_luma(\dots, Luma)\\
+    yae\_byte(YaePixel, i, j, k) -> u8\\
+    decode\_yae([u8; 4]) -> [Result<…, u8>; 4]}
 
   % --- Ligne 2 : trait Exporter, validation/réparation, encodeur ------------------
-  \umltrait[text width=5.8cm, anchor=north west, at={(0,-6.0)}]{exp}{export::Exporter}{%
+  \umltrait[text width=5.8cm, anchor=north west, at={(0,-8.5)}]{exp}{export::Exporter}{%
     status() -> ExportStatus\\
     status\_for(machine, mode) -> ExportStatus\\
     \hspace*{1em}{\tiny// implémentation par défaut : status()}\\
     supports(machine, mode) -> bool}
   \node[draw, fill=white, font=\scriptsize\ttfamily, align=left, anchor=north west,
-        text width=5.3cm] (vfns) at (6.6,-6.0) {%
+        text width=5.3cm] (vfns) at (6.6,-8.5) {%
     {\tiny sprite\_hardware}\\
     validate::block\_issues(Constraint,\\
     \hspace*{1em}\&ColorContext, \&Frame,\\
@@ -73,15 +88,18 @@
     {\tiny choose\_kept (BrightHalves : moitié majoritaire),}\\
     {\tiny repair\_uniform\_mask (bloc opaque si ≥ moitié, sinon effacé),}\\
     {\tiny repair\_ham (ham::approximate\_frame\_row, ligne entière),}\\
-    {\tiny repair\_hgr (groupe majoritaire par octet)}};
+    {\tiny repair\_hgr (groupe majoritaire par octet),}\\
+    {\tiny repair\_yae (yae::approximate\_group)}};
   \node[draw, fill=white, font=\scriptsize\ttfamily, align=left, anchor=north west,
-        text width=5.2cm] (nfns) at (12.5,-6.0) {%
+        text width=5.2cm] (nfns) at (12.5,-8.5) {%
     {\tiny sprite\_formats}\\
     native::msx2plus::encode\_frame(\\
     \hspace*{1em}\&Frame, Transparency)\\
     \hspace*{1em}-> Result<Vec<u8>, FormatError>\\[2pt]
-    {\tiny groupe sans chrominance commune :}\\
-    {\tiny FormatError::NotCompliant}\\[2pt]
+    native::msx2plus::\\
+    \hspace*{1em}encode\_frame\_yae(\&Frame,\\
+    \hspace*{1em}Transparency, \&[Rgba8])\\
+    {\tiny groupe non conforme : FormatError::NotCompliant}\\[2pt]
     native::amiga\_planar::\\
     \hspace*{1em}encode\_frame\_ham(HamMode, \&Frame,\\
     \hspace*{1em}base: \&[u32], Transparency)\\
@@ -90,26 +108,29 @@
 
   % --- Ligne 3 : exporteurs, modes partagés, catalogue ----------------------------
   \node[draw, fill=traithead, rounded corners=1pt, font=\scriptsize\ttfamily, align=left,
-        anchor=north west, text width=5.8cm] (msxexp) at (0,-11.3) {%
+        anchor=north west, text width=5.8cm] (msxexp) at (0,-14.3) {%
     {\tiny«Exporter» (status\_for par défaut depuis le 26/11/2026)}\\
     Msx2PlusYjk ("msx2plus-yjk")\\
     \hspace*{1em}{\tiny msx2plus : EmulatorVerified}\\
     \hspace*{1em}{\tiny msx-turbo-r : EmulatorVerified}\\
     Msx2PlusRom ("msx2plus-rom")\\
     \hspace*{1em}{\tiny msx2plus : EmulatorVerified}\\
-    \hspace*{1em}{\tiny msx-turbo-r : EmulatorVerified (Z80, R800)}\\[2pt]
-    {\tiny appellent native::msx2plus::encode\_frame}};
+    \hspace*{1em}{\tiny msx-turbo-r : EmulatorVerified (Z80, R800)}\\
+    Msx2PlusYae, Msx2PlusYaeAsm\quad{\tiny// 28/11/2026}\\
+    \hspace*{1em}{\tiny ("msx2plus-yae", "-asm") : EmulatorVerified}\\[2pt]
+    {\tiny appellent native::msx2plus::encode\_frame (\_yae)}};
   \node[draw, fill=enumhead, rounded corners=1pt, font=\scriptsize\ttfamily, align=left,
-        anchor=north west, text width=5.3cm] (modes) at (6.6,-11.3) {%
+        anchor=north west, text width=5.3cm] (modes) at (6.6,-14.3) {%
     {\tiny pub const MODES: \&[ModeProfile]}\\
-    msx2plus::MODES = [SW\_YJK,\\
+    msx2plus::MODES = [SW\_YJK, SW\_YAE,\\
     \hspace*{1em}msx2::HW\_SPRITE\_M2,\\
     \hspace*{1em}msx2::SCREEN5, \dots, msx2::SCREEN8]\\[2pt]
     {\tiny sw-yjk : Direct \{ 5, 5, 5, alpha: false \},}\\
     {\tiny Transparency::Mask, constraints: [YjkGroups]}\\
+    {\tiny sw-yae : ..SW\_YJK, constraints: [YjkPalette]}\\
     {\tiny hw-sprite-m2, sw-screen5..8 : modes du MSX2}};
   \node[draw, fill=classhead, rounded corners=1pt, font=\scriptsize\ttfamily, align=left,
-        anchor=north west, text width=5.2cm] (cat) at (12.5,-11.3) {%
+        anchor=north west, text width=5.2cm] (cat) at (12.5,-14.3) {%
     {\tiny catalog::IMPLEMENTED (MachineProfile)}\\
     "msx2plus" → msx2plus::MODES\\
     "msx-turbo-r" → msx2plus::MODES\\
@@ -124,7 +145,7 @@
 
   % --- Fonctions des profils --------------------------------------------------------
   \node[draw, fill=white, font=\scriptsize\ttfamily, align=left, anchor=north west,
-        text width=17.4cm] (pfns) at (0,-15.7) {%
+        text width=17.4cm] (pfns) at (0,-18.6) {%
     {\tiny sprite\_hardware::profiles (éléments publics du jalon 5)}\\
     vga::MODES ; vga::dac\_bytes(u32) -> [u8; 3]\quad{\tiny// r<{}<12 | g<{}<6 | b → R, V, B (0–63)}\\
     atari::FALCON\_MODES ; atari::falcon\_vsetrgb(u32) -> u32\quad{\tiny// → \$00RRGGBB}\\
@@ -135,17 +156,18 @@
     amiga::half\_brite(u32) -> u32\quad{\tiny// const fn, (c >{}> 1) \& \$777 ; MODES + sw-ehb, sw-ham6 ; aga::MODES + sw-ham8}\\
     cpcplus::MODES\quad{\tiny// + sw-mode0..2}\quad ; cpcplus::is\_software\_mode(\&str) -> bool\quad{\tiny// octets du CPC, encres de l'ASIC}\\
     msx2::MODES\quad{\tiny// + sw-screen5..8}\quad ; msx2::bitmap\_layout(\&str) -> Option<(u32, u32, u8)>\quad{\tiny// (pixels/octet, octets/ligne, R\#0)}\\
-    msx2::HW\_SPRITE\_M2, msx2::SCREEN5..SCREEN8: ModeProfile\quad{\tiny// repris par msx2plus::MODES (ADR-045)}\\
+    msx2::HW\_SPRITE\_M2, msx2::SCREEN5..SCREEN8: ModeProfile\quad{\tiny// repris par msx2plus::MODES (ADR-045), après SW\_YJK et SW\_YAE (ADR-046)}\\
     enterprise::MODES\quad{\tiny// sw-pixel2..256, sw-lpixel2..256, sw-attr}\quad ; enterprise::layout(\&str) -> Option<NickLayout>\\
     enterprise::pixels\_per\_byte(\&str) -> Option<u32>\quad{\tiny// 8, 4, 2, 1 en PIXEL et LPIXEL ; None en ATTRIBUTE}\\
     enterprise::nick\_color(u32) -> u8 ; enterprise::code\_of\_nick(u8) -> u32\quad{\tiny// RRRGGGBB ↔ G0 R0 B0 G1 R1 B1 G2 R2}\\
     enterprise::fixbias(\&[u32]) -> Option<u8>\quad{\tiny// entrées 8–15 = 8·FIXBIAS + n (octets Nick)}\quad ; planned::ENTERPRISE\\
     dai::MODES\quad{\tiny// sw-528-16, sw-528-4, sw-352-16 \dots{} sw-88-4}\quad ; dai::PALETTE: \&[PaletteColor]\quad{\tiny// 16 couleurs fixes}\\
     dai::layout(\&str) -> Option<DaiLayout>\quad ; planned::DAI\quad ; planned::MACHINES = \&[]\quad{\tiny// plus aucune famille seulement prévue}\\
+    {\tiny planned::MSX2PLUS et planned::MSX\_TURBO\_R supprimées le 28/11/2026 (SCREEN 10/11 éditables, ADR-046)}\\
     {\tiny constructeurs const fn privés : sam::attr\_mode, archimedes::mode16, amiga::sw\_mode, cpcplus::sw\_mode, msx2::bitmap\_mode, enterprise::pixel\_mode, enterprise::direct\_mode, dai::mode}};
 
   % --- Ligne 4 : règle de palette de l'Enterprise ---------------------------------
-  \node[umlenum, text width=5.8cm, anchor=north west] (prule) at (0,-22.3) {%
+  \node[umlenum, text width=5.8cm, anchor=north west] (prule) at (0,-25.6) {%
     {\tiny«enum», Copy, Eq}\\\textbf{model::PaletteRule}\nodepart{second}%
     Free\\
     Fixed(\&'static [u32])\\
@@ -153,7 +175,7 @@
     \textbf{NickFixBias}\quad{\tiny// jalon 5, Enterprise 16 c.}\\
     \textbf{HalfBrite}\quad{\tiny// jalon 5, Amiga EHB}};
   \node[draw, fill=white, font=\scriptsize\ttfamily, align=left, anchor=north west,
-        text width=5.3cm] (vpal) at (6.6,-22.3) {%
+        text width=5.3cm] (vpal) at (6.6,-25.6) {%
     {\tiny sprite\_hardware}\\
     validate::validate\_palette(\\
     \hspace*{1em}\&ModeProfile, \&Palette, usize)\\
@@ -164,7 +186,7 @@
     {\tiny convert::build\_palette (privé) : 0–7 réduites,}\\
     {\tiny \hspace*{1em}8–15 = bloc FIXBIAS par défaut}};
   \node[draw, fill=white, font=\scriptsize\ttfamily, align=left, anchor=north west,
-        text width=5.2cm] (epfmt) at (12.5,-22.3) {%
+        text width=5.2cm] (epfmt) at (12.5,-25.6) {%
     {\tiny sprite\_formats}\\
     native::enterprise::encode\_frame,\\
     \hspace*{1em}decode\_frame, lpt\_palette,\\
@@ -175,7 +197,7 @@
     {\tiny FIXBIAS du .pal : enterprise::fixbias}};
 
   % --- Ligne 5 : DAI (géométrie de la liste d'affichage, encodeur, routine) -------
-  \umlclass[text width=5.8cm, anchor=north west, at={(0,-26.5)}]{dlay}{profiles::dai::DaiLayout}{%
+  \umlclass[text width=5.8cm, anchor=north west, at={(0,-29.8)}]{dlay}{profiles::dai::DaiLayout}{%
     + fields : u32\quad{\tiny// champs de 8 points : 66, 44, 22, 11}\\
     + lines : u32\quad{\tiny// 240, 260, 130, 65}\\
     + repeat : u8\quad{\tiny// r = 0, 0, 1, 3 : 2(r+1) balayages}\\
@@ -183,7 +205,7 @@
     bytes\_per\_line() -> u32\quad{\tiny// 2 + 2·fields : 134, 90, 46, 24}\\
     mode\_byte() -> u8\quad{\tiny// \&B0/\&30, \&A0/\&20, \&91/\&11, \&83/\&03}}
   \node[draw, fill=white, font=\scriptsize\ttfamily, align=left, anchor=north west,
-        text width=5.3cm] (dfmt) at (6.6,-26.5) {%
+        text width=5.3cm] (dfmt) at (6.6,-29.8) {%
     {\tiny sprite\_formats}\\
     native::dai::encode\_frame(\&Frame,\\
     \hspace*{1em}sixteen: bool, Transparency)\\
@@ -194,7 +216,7 @@
     \hspace*{1em}DaiAsm ("dai-asm")\\[2pt]
     {\tiny 3 octets par champ : masque, haut, bas}};
   \node[draw, fill=white, font=\scriptsize\ttfamily, align=left, anchor=north west,
-        text width=5.2cm] (dasm) at (12.5,-26.5) {%
+        text width=5.2cm] (dasm) at (12.5,-29.8) {%
     {\tiny sprite\_formats::asm (Intel 8080)}\\
     dai\_draw\_routine(bytes\_per\_line: u32,\\
     \hspace*{1em}top: u32) -> String\\
@@ -206,12 +228,12 @@
     DAI\_BIN\_FRAME\_MAX: usize = 11\,500};
 
   % --- Ligne 6 : Enterprise (géométrie des modes de Nick, routines Z80) ------------
-  \umlenum[text width=5.8cm, anchor=north west, at={(0,-30.9)}]{ndisp}{profiles::enterprise::NickDisplay}{%
+  \umlenum[text width=5.8cm, anchor=north west, at={(0,-34.2)}]{ndisp}{profiles::enterprise::NickDisplay}{%
     Pixel\quad{\tiny// mode 1 : 2 octets par créneau}\\
     Attribute\quad{\tiny// mode 2 : attribut (LD1) + motif (LD2)}\\
     LPixel\quad{\tiny// mode 7 : 1 octet, pixels doublés}\\[2pt]
     {\tiny code() -> u8 : 1, 2, 7 (bits 3–1 de MB)}}
-  \umlclass[text width=5.3cm, anchor=north west, at={(6.6,-30.9)}]{nlay}{profiles::enterprise::NickLayout}{%
+  \umlclass[text width=5.3cm, anchor=north west, at={(6.6,-34.2)}]{nlay}{profiles::enterprise::NickLayout}{%
     + display : NickDisplay\\
     + pixels\_per\_byte : u32\quad{\tiny// 8, 4, 2, 1}\\
     + bytes\_per\_line : u32\quad{\tiny// 80 PIXEL, 40 sinon}\\
@@ -219,7 +241,7 @@
     mode\_byte() -> u8\quad{\tiny// \&12…\&72, \&1E…\&7E, \&14}\\
     width() -> u32\quad{\tiny// 640 … 40}}
   \node[draw, fill=white, font=\scriptsize\ttfamily, align=left, anchor=north west,
-        text width=5.2cm] (epasm) at (12.5,-30.9) {%
+        text width=5.2cm] (epasm) at (12.5,-34.2) {%
     {\tiny sprite\_formats::asm (Z80, 25 nov. 2026)}\\
     EP\_DRAW\_MASKED\quad{\tiny// + ep\_scr\_addr40}\\
     EP\_DRAW\_ATTR\quad{\tiny// ep\_draw\_attr, \&2800}\\
@@ -227,6 +249,15 @@
     \hspace*{1em}frame\_len() -> u32\\
     ep\_example\_com(\&EpExample<'\_>)\\
     \hspace*{1em}-> String};
+
+  % --- Ligne 7 : SCREEN 10/11 du MSX2+ et du turbo R (28 novembre 2026, ADR-046) --
+  \node[draw, fill=classhead, rounded corners=1pt, font=\scriptsize\ttfamily, align=left,
+        anchor=north west, text width=17.4cm] (yae) at (0,-38.2) {%
+    {\tiny sprite\_hardware::yae (module, 28/11/2026, ADR-046) et éléments liés}\\
+    PALETTE\_PHYSICAL\quad{\tiny// Rgb \{3, 3, 3\}}\quad ; palette\_rgba(\&ColorContext), palette\_rgba\_of(\&[HwColor]) -> Vec<Rgba8> ; palette\_index(Rgba8, \&[Rgba8]) -> Option<u8> ; rgba5\\
+    GroupProblem \{ PartialMask, Colors \} ; group\_problem(\&[Option<Rgba8>], \&[Rgba8]) -> Option<GroupProblem> ; approximate\_group ; recolor(\&Sprite, old, new) -> Option<Sprite>\\
+    encode\_group(\&[Option<Rgba8>; 4], \&[Rgba8]) -> Result<[(u8, u8); 4], GroupProblem>\quad{\tiny// (FF, 00), (07, i <{}< 4 | 08) ou (00, yae\_byte)}\\
+    ColorContext::direct\_palette() -> Vec<Rgba8>\quad ; ModeProfile::base\_palette()\quad ; asm::Msx2BmpExample \{ \dots, r25: Option<u8> \}\quad{\tiny// Some(\&18) en SCREEN 10/11}};
 
   % --- Colonne 4 : Sinclair QL (hors cahier, ADR-041) -----------------------------
   \node[font=\scriptsize\bfseries, anchor=south west] at (18.5,0.05) {Sinclair QL (hors cahier, ADR-041)};
@@ -319,10 +350,11 @@
 
   % --- Relations -------------------------------------------------------------------
   \draw[uses] (vfns.north) -- node[mult, right]{produit} (vfns.north |- prob.south);
+  \coordinate (grpfoot) at ([xshift=-1.6cm]grp.south);
   \draw[uses] ([xshift=0.35cm]vfns.north west) |- node[mult, pos=0.75, above]{lit}
-    ([yshift=-0.55cm]cons.south) -- (cons.south);
+    (cons.south |- 0,-8.1) -- (cons.south);
   \draw[uses] ([xshift=-0.35cm]vfns.north east) |- node[mult, pos=0.75, above]{solve, best, to\_rgb5}
-    ([xshift=-1.6cm, yshift=-0.55cm]grp.south) -- ([xshift=-1.6cm]grp.south);
+    (grpfoot |- 0,-8.1) -- (grpfoot);
   \draw[uses] (nfns.north) -- node[mult, right]{solve, encode} (nfns.north |- grp.south);
   \draw[realize] (msxexp.north) -- (msxexp.north |- exp.south);
   \draw[uses] (msxexp.east |- modes.text) -- node[mult, above, yshift=7pt]{supports} (modes.west |- modes.text);

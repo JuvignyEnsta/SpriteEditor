@@ -89,6 +89,9 @@ section~\ref{sec:sprite-verify}) :
     (C-BIOS MSX2), SCREEN~5 à~8 (section~\ref{sec:exp-msx2-sw}) ; depuis le
     28~novembre 2026, aussi sur MSX2+ (C-BIOS MSX2+) et sur turbo~R
     (Panasonic FS-A1GT), YJK coupé (complément d'ADR-045) ;
+  \item \code{msx2plus-yae}, \code{msx2plus-yae-asm} (28~novembre 2026) :
+    openMSX 19.1, C-BIOS MSX2+ et Panasonic FS-A1GT, SCREEN~10/11
+    (section~\ref{sec:exp-msx2plus-yae}) ;
   \item \code{ep-linear}, \code{ep-asm} (jalon~5) : MAME 0.264
     (\code{ep128}), modes PIXEL, LPIXEL et ATTRIBUTE de Nick
     (section~\ref{sec:exp-enterprise}) ;
@@ -157,7 +160,10 @@ aussi les trois machines de \code{is\_msx2\_family} (modes
 \code{sw-screen5} à \code{sw-screen8}), dont les cibles \code{msx2-sw},
 \code{msx2plus} et \code{turbor} ont exécuté la cartouche dans les
 quatre modes (test
-\code{msx2\_modes\_are\_shared\_by\_msx2plus\_and\_turbo\_r}). De même,
+\code{msx2\_modes\_are\_shared\_by\_msx2plus\_and\_turbo\_r}). Pas plus
+\code{Msx2PlusYae} et \code{Msx2PlusYaeAsm} (28~novembre 2026, ADR-046) :
+ils n'acceptent que le mode \code{sw-yae} de \code{msx2plus} et de
+\code{msx-turbo-r}, où la cartouche a été exécutée. De même,
 \code{DaiLinear} et \code{DaiAsm} (jalon~5, ADR-035) n'acceptent que la
 machine \code{dai} et les huit identifiants connus de
 \code{profiles::dai::layout}, tous exécutés par la cible \code{dai} ;
@@ -280,6 +286,8 @@ compatible (section~\ref{sec:codegen}).
   \code{archimedes-}\allowbreak\code{asm} & idem & \code{arc\_draw.s} (routine ARM2), \code{base.arc} (première frame), \code{exemple.s} (→ binaire pour \hex{\&8000}, palette incluse dans le source) ; \code{EmulatorVerified} (jalon~5) \\
   \code{msx2plus-yjk} & \code{msx2plus/sw-yjk}, \code{msx-turbo-r/sw-yjk} & \code{base\_<sprite>.yjk} par sprite (pas de palette : couleur directe) ; \code{EmulatorVerified} (MSX2+ et turbo~R) (jalon~5, section~\ref{sec:exp-msx2plus}) \\
   \code{msx2plus-rom} & idem & \code{yjk\_draw.asm} (routine Z80), \code{base.yjk} (première frame), \code{exemple.asm} (→ \code{exemple.rom}, 16~Ko, passage en R800 sur turbo~R) ; \code{EmulatorVerified} (MSX2+ et turbo~R) \\
+  \code{msx2plus-yae} & \code{msx2plus/sw-yae}, \code{msx-turbo-r/sw-yae} (28~novembre 2026) & \code{base\_<sprite>.yae} par sprite (toutes les frames, \emph{toujours masqué} : masque et octet VRAM par pixel), \code{base.pal} (16~entrées de 2~octets, premier sprite) ; \code{EmulatorVerified} (MSX2+ et turbo~R, section~\ref{sec:exp-msx2plus-yae}) \\
+  \code{msx2plus-yae-}\allowbreak\code{asm} & idem & \code{msx2\_bmp.asm} (routine de \code{msx2-bitmap-asm}), fichiers de \code{msx2plus-yae}, \code{exemple.asm} (→ \code{exemple.rom}, 16~Ko, R\#25 = \hex{\&18}) ; \code{EmulatorVerified} \\
   \code{amiga-planar} & \code{amiga-ocs/sw-lores32}, \code{sw-lores16}, \code{sw-hires16}, \code{sw-ehb}, \code{sw-ham6}, \code{amiga-aga/sw-lores256}, \code{sw-ham8} & \code{base\_<sprite>.bob} par sprite (index, ou opérations HAM6/HAM8), \code{base\_<sprite>\_$k$.iff} (une image IFF ILBM par frame, \code{CAMG} EHB ou HAM), \code{base.pal} (premier sprite ; 32~registres en EHB, 16 en HAM6, 256 en AGA dont les 64~registres de base du HAM8) ; \code{EmulatorVerified} (jalon~5, section~\ref{sec:exp-amiga-sw}) \\
   \code{amiga-asm} & idem & \code{amiga\_blit.s} (routine au blitter), \code{amiga\_draw.s} (routine 68000), \code{base.bob} (première frame), \code{base.pal}, \code{exemple.s} (→ exécutable AmigaDOS \code{exemple}, dessin au blitter) ; \code{EmulatorVerified} (jalon~5) \\
   \code{next-sprites} & \code{spectrum-next/}\allowbreak\code{hw-sprite-8bit}, \code{hw-sprite-4bit} & \code{base.spr} (un motif par frame, 256 ou 128 octets ; 64 ou 128 au plus), \code{base.nxp} (2 octets par entrée, premier sprite) ; \code{EmulatorVerified} (jalon~4, section~\ref{sec:next-format}) \\
@@ -1406,7 +1414,8 @@ Le jalon~5 ajoute seize exporteurs (\code{vga-linear}, \code{vga-asm},
 \code{archimedes-asm}, \code{msx2plus-yjk}, \code{msx2plus-rom},
 \code{amiga-planar}, \code{amiga-asm}, \code{msx2-bitmap},
 \code{msx2-bitmap-asm}, \code{ep-linear}, \code{ep-asm},
-\code{dai-linear}, \code{dai-asm}) et étend six exporteurs existants
+\code{dai-linear}, \code{dai-asm}), puis deux le 28~novembre 2026
+(\code{msx2plus-yae}, \code{msx2plus-yae-asm}, ADR-046), et étend six exporteurs existants
 (\code{sam-linear} et \code{sam-asm} aux MODE~1 à~3, \code{thomson-linear}
 et \code{thomson-asm} au TO9, \code{cpc-linear} et \code{cpc-asm} aux modes
 logiciels du CPC Plus, section~\ref{sec:exp-cpcplus-sw}). Tous visent des \emph{sprites logiciels
@@ -1418,7 +1427,8 @@ modes retenus. Sept modules d'encodage sont nouveaux
 \code{encode\_frame\_tc} et \code{encode\_palette\_falcon}, et
 \fichier{native/sam.rs} \code{encode\_mode1}, \code{encode\_mode2},
 \code{encode\_mode3} et la constante \code{MODE3\_PIXEL\_OF\_ENTRY},
-\fichier{native/cpcplus.rs} \code{color\_bytes} et \code{encode\_inks}. Les
+\fichier{native/cpcplus.rs} \code{color\_bytes} et \code{encode\_inks},
+\fichier{native/msx2plus.rs} \code{encode\_frame\_yae} (SCREEN~10/11). Les
 programmes d'exemple ont chacun leur structure de paramètres dans
 \fichier{asm.rs} (\code{VgaExample}, \code{FalconExample},
 \code{ArcExample}, \code{YjkExample}, \code{AmigaExample},
@@ -1463,6 +1473,7 @@ opaque d'index~0 et un pixel transparent ne diffèrent que par le masque.
     \code{archimedes-sprite} 4~bits & 2 pixels & quartet \hex{F} = transparent & (écran AND masque) OR donnée \\
     \code{archimedes-sprite} 8~bits & 1 pixel & octet \hex{\$FF} = transparent & (écran AND masque) OR donnée \\
     \code{msx2plus-yjk} & 4 pixels & \hex{\$FF} pour tout le groupe, sinon \hex{\$00} & groupe écrit ou sauté (VRAM non relue) \\
+    \code{msx2plus-yae} & 1 pixel (octet) & \hex{\$FF}, \hex{\$00} ou \hex{\$07} par octet & \hex{\$07} : pixel de palette (chrominance gardée) ; comme \code{msx2-bitmap} \\
     \code{amiga-planar} & 16 pixels (mot) & rangée de masque, bit à 1 = \emph{opaque} & (écran AND NOT masque) OR plan, après décalage \\
     \code{thomson-linear} TO9 & 8 pixels & bit à 1 = transparent & comme le TO8 (table~\ref{tab:thomson-formats}) \\
     \code{cpc-linear} CPC Plus & 2, 4 ou 8 pixels (octet) & octet de masque avant chaque octet, bits à 1 = transparent & comme le CPC : (écran AND masque) OR donnée \\
@@ -1903,6 +1914,121 @@ même \enquote{validé par émulateur} pour \code{msx2plus-yjk} et pour
 \code{msx2plus-rom} (jusqu'au 25~novembre 2026 : \enquote{validé par tests
 (vecteurs)} et \enquote{expérimental}). Routine et cartouche :
 section~\ref{sec:asm-msx2plus}.
+
+\subsection{MSX2+ et turbo~R, SCREEN~10/11 : \code{.yae}, palette et cartouche (jalon~5)}
+\label{sec:exp-msx2plus-yae}
+
+Référence \code{[msx2plus-yae]} \cite{msx2plus-openmsx-yjk} ; ADR-046
+(28~novembre 2026). Fonction \code{encode\_frame\_yae} de
+\fichier{native/msx2plus.rs}, qui s'appuie sur
+\code{sprite\_hardware::yae::encode\_group} ; exporteurs
+\code{Msx2PlusYae} (\code{"msx2plus-yae"}) et \code{Msx2PlusYaeAsm}
+(\code{"msx2plus-yae-asm"}), inscrits dans le registre juste après
+\code{msx2plus-rom}, dont le \code{supports} est \code{(machine ==
+"msx2plus" || machine == TURBO\_R) \&\& mode == "sw-yae"} (le second
+délègue au premier). Statut : \code{EmulatorVerified} pour les deux, sans
+surcharge de \code{status\_for}, la cartouche ayant été exécutée sur les
+deux machines (section~\ref{sec:verif-msx2plus}). Les générateurs de code
+(\code{code-c}, \code{code-rust}, \code{code-python}) s'adossent à
+\code{msx2plus-yae}, premier exporteur natif du registre pour ce mode. Le
+modèle de couleur est décrit section~\ref{sec:mat-msx2-yae}.
+
+\begin{itemize}
+  \item \textbf{frame} (\code{encode\_frame\_yae(frame, t, palette) ->
+    Result<Vec<u8>, FormatError>}, \code{palette} = couleurs d'affichage
+    des entrées du sprite, \code{ColorContext::direct\_palette}) : ligne
+    par ligne, groupe de 4~pixels par groupe, pour chaque pixel
+    \textbf{masque puis octet VRAM}, avec \code{VRAM = (VRAM AND masque) OR
+    octet} --- le format de \code{msx2-bitmap} en SCREEN~8 (un octet VRAM
+    par pixel), si bien que la routine \code{msx2\_bmp\_draw} l'affiche
+    sans changement (section~\ref{sec:asm-msx2-sw}) ;
+  \item \textbf{groupes} (figure~\ref{fig:yae}) : groupe transparent →
+    \hex{FF 00} quatre fois ; groupe contenant un pixel YJK → masque
+    \hex{00} et octets complets de \code{yjk::yae\_byte} (A~=~0 et $Y$ pair
+    en bits 7--4 pour un pixel YJK ; index en bits 7--4 et A~=~1 pour un
+    pixel de palette ; bits 2--0 : K bas, K haut, J bas, J haut) ; groupe de
+    pixels de palette → \hex{07} et \code{index <{}< 4 | 0x08} par pixel
+    opaque (les bits 2--0 de l'écran, sa chrominance, sont conservés),
+    \hex{FF 00} par pixel transparent ;
+  \item refus : largeur non multiple de 4 (\code{Unsupported},
+    \enquote{\texttt{largeur w : multiple de 4 requis}}), couleur YJK à
+    côté d'un pixel transparent (\enquote{\texttt{groupe (x, y) : couleur
+    YJK (hors palette) à côté d'un pixel transparent}}) et couleurs YJK sans
+    chrominance commune à $Y$ pair (\enquote{\texttt{groupe (x, y) :
+    couleurs YJK sans chrominance commune à luminance paire}}), ces deux
+    derniers en \code{NotCompliant} ; le validateur signale les mêmes cas
+    en amont (\code{yae.group.mask}, \code{yae.group.colors}) ;
+  \item fichiers de \code{msx2plus-yae} : \code{base\_<sprite>.yae} par
+    sprite, toutes ses frames ($2wh$ octets par frame, index des frames
+    dans le manifeste), et \code{base.pal} pour le \emph{premier} sprite :
+    ses 16~premières entrées, 2~octets chacune (\texttt{0RRR0BBB},
+    \texttt{00000GGG}), par \code{native::msx2\_bitmap::encode\_palette},
+    à envoyer sur le port \hex{\&9A} après R\#16 = 0 ; le manifeste rappelle
+    la disposition de la VRAM (256~octets par ligne, adresse $256 \times y +
+    x$, R\#0 = \hex{\&0E}, R\#25 = \hex{\&18}, sens de l'attribut A) ;
+  \item fichiers de \code{msx2plus-yae-asm} : \fichier{msx2\_bmp.asm}
+    (constante \code{MSX2\_BMP\_DRAW}, celle de \code{msx2-bitmap-asm}),
+    les fichiers de \code{msx2plus-yae} (fonction privée
+    \code{msx2plus\_yae\_data}, qui rend la sortie, le premier sprite et la
+    palette, type privé \code{YaeData}) et \fichier{exemple.asm} si la
+    première frame tient dans la cartouche (au plus
+    \code{MSX2\_BMP\_ROM\_FRAME\_MAX} = 15\,900~octets, 255×255~pixels ;
+    sinon le manifeste l'explique) ;
+  \item pas de décodeur de frame : \code{yjk::decode\_yae} décode les
+    quatre octets VRAM d'un groupe, ce qu'utilise la vérification en
+    émulateur.
+\end{itemize}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Vecteur SCREEN~10/11 (\code{yae\_reference\_vector},
+    \fichier{native/msx2plus.rs}) : palette [\hex{0}, \hex{7 <{}< 6},
+    \hex{0x1FF}] (noir, rouge, blanc), frame 8×1, chrominance $J = -7$,
+    $K = 5$.}
+  \label{tab:vec-yae}
+  \small
+  \begin{tabularx}{\linewidth}{@{}lllX@{}}
+    \toprule
+    Pixel & Couleur & Couple & Lecture de l'octet (bits 7--4 | 3 | 2--0) \\
+    \midrule
+    0 & YJK $Y = 20$ & \hex{00 A5} & \texttt{1010 | 0 | 101} : $Y = 2 \times 10$, A = 0, K bas = 5 \\
+    1 & palette~1 (rouge) & \hex{00 18} & \texttt{0001 | 1 | 000} : index~1, A = 1, K haut = 0 \\
+    2 & YJK $Y = 10$ & \hex{00 51} & \texttt{0101 | 0 | 001} : $Y = 2 \times 5$, A = 0, J bas = 1 \\
+    3 & palette~2 (blanc) & \hex{00 2F} & \texttt{0010 | 1 | 111} : index~2, A = 1, J haut = 7 \\
+    4 & palette~2 & \hex{07 28} & \texttt{0010 | 1 | 000} sous le masque \texttt{0000 0111} : bits 2--0 de l'écran gardés \\
+    5 & transparent & \hex{FF 00} & écran conservé \\
+    6 & palette~1 & \hex{07 18} & \texttt{0001 | 1 | 000}, même masque \\
+    7 & transparent & \hex{FF 00} & écran conservé \\
+    \midrule
+    \multicolumn{4}{@{}l}{même frame, pixel~4 peint en YJK $Y = 20$ (YJK à côté d'un pixel transparent) : \code{Err}} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Lecture : $K = 5$ = \texttt{000101} et $J = -7$ = \texttt{111001} (6~bits
+signés) ; les bits 2--0 des octets 0 à~3 valent donc 5, 0, 1 et~7, que
+porte aussi chaque pixel de palette du groupe~0. Le test compare la sortie
+octet par octet à \hex{00 A5 00 18 00 51 00 2F 07 28 FF 00 07 18 FF 00},
+écrit dans le source comme \code{20 <{}< 3 | 5}, \code{0x18},
+\code{10 <{}< 3 | 1}, \code{0x28 | 7}, puis vérifie le refus. Pour un projet
+neuf (16×16, palette par défaut du MSX2), chaque pixel est noir, donc
+l'entrée~0 de la palette, et le \code{.yae} répète \hex{07 08} :
+512~octets, palette de 32~octets.
+
+\paragraph{Cartouche.} \code{msx2plus-yae-asm} appelle
+\code{msx2\_bmp\_example\_rom} avec \code{r0} = \hex{0x0E},
+\code{bytes\_per\_line} = 256, \code{fill} = \hex{0x08} (pixel de palette~0,
+chrominance nulle : le fond est l'entrée~0), la largeur en pixels et la
+hauteur du premier sprite, une position (ligne~40, colonne~16, multiple de
+4) et \code{r25: Some(0x18)} : la table \code{regs} se termine alors par
+\hex{0x18, 0x99}, si bien que R\#25 est programmé avant le remplissage du
+fond et l'affichage du sprite (section~\ref{sec:asm-msx2-sw}). Assemblé pour un projet neuf
+(sjasmplus, \enquote{\texttt{Errors: 0, warnings: 0}}), le programme place
+\code{sprite} en \hex{0x40D7} (16~entrées de palette, deux octets de
+registre de plus qu'en SCREEN~5) et produit une ROM de 16\,384~octets ; le
+test \code{example\_programs\_assemble} l'assemble pour \code{msx2plus} et
+\code{msx-turbo-r}. Sur turbo~R, la cartouche s'exécute en Z80 (pas de
+\code{CHGCPU}).
 
 \subsection{Amiga, modes logiciels : \code{.bob}, IFF ILBM et palette (jalon~5)}
 \label{sec:exp-amiga-sw}
@@ -3717,7 +3843,7 @@ l'utilisateur reçoit est exactement ce qui a été vérifié.
     \code{sam\_mode\_example\_sbt(e: \&SamModeExample<'\_>) -> String} & \code{.sbt} des MODE~1 à~3 & \code{sam-asm} \\
     \code{cpcplus\_sw\_example\_cpr(e: \&CpcPlusSwExample<'\_>) -> String} & cartouche \code{.cpr} des modes logiciels (\code{SAVECPR}) & \code{cpc-asm} (CPC Plus) \\
     \code{MSX2\_BMP\_DRAW: \&str} & \code{msx2\_bmp\_draw}, \code{msx2\_vram\_addr} (Z80, sjasmplus) & \code{msx2-bitmap-asm} \\
-    \code{msx2\_bmp\_example\_rom(e: \&Msx2BmpExample<'\_>) -> String} & cartouche \code{.rom} 16~Ko des modes bitmap (\code{OUTPUT}) & \code{msx2-bitmap-asm} \\
+    \code{msx2\_bmp\_example\_rom(e: \&Msx2BmpExample<'\_>) -> String} & cartouche \code{.rom} 16~Ko des modes bitmap (\code{OUTPUT}) ; R\#25 écrit si \code{e.r25} (28~novembre 2026) & \code{msx2-bitmap-asm}, \code{msx2plus-yae-asm} \\
     \code{MSX2\_BMP\_ROM\_FRAME\_MAX: usize} & 15\,900 (octets de frame, masque compris) & \code{msx2-bitmap-asm} \\
     \code{EP\_DRAW\_MASKED: \&str} & \code{ep\_draw\_masked}, \code{ep\_scr\_addr}, \code{ep\_scr\_addr40} (Z80, sjasmplus) & \code{ep-asm} \\
     \code{EP\_DRAW\_ATTR: \&str} & \code{ep\_draw\_attr} et \code{EP\_ATTR\_OFS EQU 0x2800} (Z80, sjasmplus ; à assembler avec \code{EP\_DRAW\_MASKED}) & \code{ep-asm} (ATTRIBUTE) \\
@@ -3784,7 +3910,11 @@ d'octet) ; \code{\#[derive(Debug, Clone)]}) ; \code{Msx2BmpExample}
 nombre d'entrées, \code{None} en SCREEN~8, \code{rom}, \code{r0: u8},
 \code{bytes\_per\_line: u16}, \code{fill: u8}, \code{width\_bytes: u8}
 (0 = 256), \code{height: u8}, \code{positions: \&[(u8, u8)]} en (ligne,
-colonne d'octet) ; \code{\#[derive(Debug, Clone)]}) ; \code{EpExample}
+colonne d'octet) et, depuis le 28~novembre 2026, \code{r25: Option<u8>} :
+valeur de R\#25 du V9958 à écrire, \code{Some(0x18)} en SCREEN~10/11,
+\code{None} pour ne pas l'écrire (modes du MSX2) ; champ ajouté à une
+structure publique sans \code{..Default}, donc \textbf{rupture} pour qui
+l'initialise littéralement ; \code{\#[derive(Debug, Clone)]}) ; \code{EpExample}
 (\code{data} : fichier \code{.eps}, \code{palette} : fichier \code{.pal}
 de 8~octets, \code{com} : nom du programme produit, \code{layout:
 NickLayout} (mode d'affichage, octets par ligne, bits de couleur de
@@ -4950,7 +5080,11 @@ avec \enquote{\texttt{Errors: 0, warnings: 0}}.
 \subsection{MSX2, modes bitmap : \code{msx2\_bmp\_draw} et cartouche \code{msx2\_bmp\_example\_rom} (jalon~5)}
 \label{sec:asm-msx2-sw}
 
-Exporteur \code{msx2-bitmap-asm} (ADR-033). La constante
+Exporteur \code{msx2-bitmap-asm} (ADR-033) et, depuis le 28~novembre
+2026, \code{msx2plus-yae-asm} (SCREEN~10/11, ADR-046,
+section~\ref{sec:exp-msx2plus-yae}), qui reprend routine et cartouche :
+le format \code{.yae} a la forme de \code{msx2-bitmap} en SCREEN~8 (un
+octet VRAM par pixel, 256~octets par ligne). La constante
 \code{MSX2\_BMP\_DRAW} contient le source sjasmplus \cite{sjasmplus} de
 deux sous-programmes, recopié tel quel dans \fichier{msx2\_bmp.asm}. La VRAM
 du V9938 n'est accessible au CPU que par les ports du VDP, octet par octet
@@ -4990,8 +5124,13 @@ l'appelle avec \code{rom} = \fichier{exemple.rom}, la valeur R\#0 et les
 octets par ligne de \code{bitmap\_layout}, la palette \code{.pal} et son
 nombre d'entrées (\code{None} en SCREEN~8), \code{fill} = \hex{\&00}, la
 largeur en octets et la hauteur du premier sprite, et une seule position,
-ligne~40, octet~8 ; \crate{sprite-verify} appelle le même générateur avec
+ligne~40, octet~8, et \code{r25: None} ; \crate{sprite-verify} appelle le même générateur avec
 \code{fill} = \hex{\&5A} et deux positions (section~\ref{sec:verif-msx2-sw}).
+En SCREEN~10/11, \code{msx2plus-yae-asm} passe \code{r0} = \hex{\&0E},
+256~octets par ligne, \code{fill} = \hex{\&08}, la position (40, 16) et
+\code{r25: Some(0x18)} (section~\ref{sec:exp-msx2plus-yae}), et
+\crate{sprite-verify} le fond YJK \hex{\&52} et trois positions
+(section~\ref{sec:verif-msx2plus}).
 
 \begin{table}[htbp]
   \centering
@@ -5003,10 +5142,10 @@ ligne~40, octet~8 ; \crate{sprite-verify} appelle le même générateur avec
     \toprule
     Élément & Valeur \\
     \midrule
-    CPU, assembleur, machine & Z80 ; sjasmplus 1.21 (\code{OUTPUT "<rom>"}, \code{ORG 0x4000}) ; MSX2 (V9938), MSX2+ et turbo~R (V9958, YJK coupé au démarrage : R\#25 non écrit) ; 128~Kio de VRAM nécessaires en SCREEN~7 et~8 \\
+    CPU, assembleur, machine & Z80 ; sjasmplus 1.21 (\code{OUTPUT "<rom>"}, \code{ORG 0x4000}) ; MSX2 (V9938), MSX2+ et turbo~R (V9958, YJK coupé au démarrage : R\#25 non écrit si \code{r25} vaut \code{None} ; SCREEN~10/11 avec \code{r25: Some(0x18)}) ; 128~Kio de VRAM nécessaires en SCREEN~7, 8 et~10/11 \\
     En-tête & \texttt{"AB"}, adresse d'initialisation \code{start}, six mots nuls (16~octets ; \code{start} = \hex{\&4010}) \\
-    Registres du VDP & \code{di}, puis la table \code{regs} (couples valeur, \hex{\&80} + numéro, terminée par \hex{\&FF}) sur le port \hex{\&99} : R\#0 = \code{r0} (\hex{\&06}, \hex{\&08}, \hex{\&0A} ou \hex{\&0E}) ; R\#1 = \hex{\&40} (affichage actif, sans interruption) ; R\#2 = \hex{\&1F} (page~0) ; R\#7 = \hex{\&00} ; R\#8 = \hex{\&2A} (TP : la couleur~0 est opaque au lieu de laisser voir la bordure ; SPD : sprites matériels coupés ; VRAM de 64~Ko et plus) ; R\#9 = \hex{\&80} (212~lignes) \\
-    Palette & SCREEN~5 à~7 : R\#16 = 0 (\hex{\&00} puis \hex{\&90} sur \hex{\&99}), puis les $2n$ octets du \code{.pal} (\code{INCBIN \dots, 0, 2n}) sur \hex{\&9A} ; rien en SCREEN~8 \\
+    Registres du VDP & \code{di}, puis la table \code{regs} (couples valeur, \hex{\&80} + numéro, terminée par \hex{\&FF}) sur le port \hex{\&99} : R\#0 = \code{r0} (\hex{\&06}, \hex{\&08}, \hex{\&0A} ou \hex{\&0E}) ; R\#1 = \hex{\&40} (affichage actif, sans interruption) ; R\#2 = \hex{\&1F} (page~0) ; R\#7 = \hex{\&00} ; R\#8 = \hex{\&2A} (TP : la couleur~0 est opaque au lieu de laisser voir la bordure ; SPD : sprites matériels coupés ; VRAM de 64~Ko et plus) ; R\#9 = \hex{\&80} (212~lignes) ; puis, si \code{r25} vaut \code{Some(v)}, le couple \code{v}, \hex{\&99} (R\#25 du V9958) \\
+    Palette & SCREEN~5 à~7 et~10/11 : R\#16 = 0 (\hex{\&00} puis \hex{\&90} sur \hex{\&99}), puis les $2n$ octets du \code{.pal} (\code{INCBIN \dots, 0, 2n}) sur \hex{\&9A} ; rien en SCREEN~8 \\
     Fond & adresse VRAM~0 en écriture, puis $212 \times \mathit{octets\_par\_ligne}$ octets \code{fill} (27\,136 ou 54\,272) sur \hex{\&98} \\
     Affichage & pour chaque position (ligne $y$, octet $x_b$) : \code{HL} = $y \times \mathit{octets\_par\_ligne} + x_b$ (\hex{0x1408} pour la position de l'exporteur en SCREEN~5), \code{DE}, \code{IX} = \code{sprite}, \code{B}, \code{C}, \code{call msx2\_bmp\_draw} ; boucle infinie \code{fin: jr fin} \\
     Mémoire & tampon \code{msx2\_bmp\_buffer EQU 0xE000} (RAM de la page~3) ; la pile n'est pas initialisée (celle du BIOS à l'appel de \code{start}) ; interruptions coupées pendant tout le programme \\

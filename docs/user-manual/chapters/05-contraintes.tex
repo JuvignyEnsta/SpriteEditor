@@ -271,6 +271,57 @@ des nuances de la même teinte. Pour une ébauche libre, le mode assisté suivi 
 souvent plus confortable.
 \end{astuce}
 
+\section{YJK et palette en SCREEN~10/11 (MSX2+, turbo~R)}
+\label{sec:yae-contraintes}
+
+En SCREEN~10/11 (mode \id{sw-yae}, section~\ref{sec:msx2plus-yae}), un
+pixel dont la couleur est exactement celle d'une entrée de la palette du
+sprite est un \textbf{pixel de palette} ; tout autre pixel est un
+\textbf{pixel YJK} (figure~\ref{fig:yae-octet}). Les groupes de
+4~pixels sont comptés comme en SCREEN~12, depuis le bord gauche du sprite
+(largeur multiple de~4) et ligne par ligne. Pour chaque groupe de chaque
+frame :
+\begin{enumerate}
+  \item un groupe qui contient un pixel YJK doit être \textbf{entièrement
+    opaque}. Sinon : diagnostic \id{yae.group.mask}, message
+    \enquote{groupe de 4 pixels (x, y) : une couleur YJK (hors palette) à
+    côté d'un pixel transparent}, suggestion \enquote{n'utiliser que des
+    couleurs de la palette dans ce groupe, ou le rendre entièrement opaque
+    (réparation assistée : couleurs de palette les plus proches)} ;
+  \item les pixels YJK d'un groupe opaque doivent avoir une
+    \textbf{chrominance commune avec des luminances paires}. Sinon :
+    diagnostic \id{yae.group.colors}, message \enquote{couleurs YJK du
+    groupe (x, y) sans chrominance commune à luminance paire : \ldots}
+    (couleurs en code RGB 5-5-5), suggestion \enquote{employer des couleurs
+    de la palette ou une chrominance commune (réparation assistée)}.
+\end{enumerate}
+Un groupe ne reçoit que l'un des deux diagnostics, le premier en
+priorité. Un groupe sans pixel YJK (pixels de palette et pixels
+transparents en proportions quelconques) est \textbf{toujours conforme} :
+c'est ce qui permet de dessiner les bords du sprite au pixel près. Une
+couleur YJK seule dans son groupe doit déjà être l'une des 12\,499 couleurs
+à luminance paire : une couleur exprimable en SCREEN~12 seulement (par
+exemple le gris 5-5-5 $(9, 9, 11)$, qui exige $Y = 9$) est refusée. Enfin,
+une couleur qui n'est ni dans la palette ni sur la grille de 5~bits reçoit
+\id{frame.quantization}.
+
+La réparation assistée (section~\ref{sec:reparation}) ne touche pas au
+masque : dans un groupe qui contient de la transparence, elle remplace
+chaque pixel opaque par la couleur de palette la plus proche ; dans un
+groupe opaque, elle choisit la moins coûteuse de trois solutions (tout en
+YJK ; pixels de palette gardés et autres pixels en YJK ; tout en couleurs
+de palette). Le \ui{Mode attributs (color clash)} n'est pas proposé pour
+ce mode.
+
+\begin{astuce}[Dessiner en SCREEN~10/11]
+Commencez par les entrées de la palette (\ui{+ entrée}, \kbd{Maj}+clic) :
+mettez-y les couleurs du contour et les couleurs vives isolées, puis
+dessinez le contour et les bords du sprite exclusivement avec ces
+pastilles. Remplissez ensuite l'intérieur au sélecteur de couleur, avec des
+nuances qui s'accordent par groupe de 4~pixels. Si un trait est refusé en
+mode strict, passez en mode assisté et réparez la frame.
+\end{astuce}
+
 \section{Les champs de 8 points du DAI (16 couleurs)}
 \label{sec:dai-contraintes}
 
@@ -854,7 +905,7 @@ la fenêtre des scènes (\kbd{Ctrl+E}).
   \id{sprite.own-color-code} & erreur & couleur propre inexistante sur la machine. \\
   \id{frame.mask-ignored} & avert. & la frame a un masque mais le mode n'en utilise pas. \\
   \id{frame.index-range} & erreur & pixels utilisant un index absent de la palette. \\
-  \id{frame.quantization} & erreur & couleurs non représentables dans la profondeur d'un mode à couleur directe (RGB 5-6-5 du PC et du Falcon en couleur vraie, 5-5-5 du YJK, 3-3-2 de SCREEN~8 du MSX2 et des modes 256 couleurs de l'Enterprise). \\
+  \id{frame.quantization} & erreur & couleurs non représentables dans la profondeur d'un mode à couleur directe (RGB 5-6-5 du PC et du Falcon en couleur vraie, 5-5-5 du YJK, hors couleurs de palette en SCREEN~10/11, 3-3-2 de SCREEN~8 du MSX2 et des modes 256 couleurs de l'Enterprise). \\
   \id{frame.alpha} & erreur & alpha partiel dans un mode sans canal alpha. \\
   \id{spectrum.attr.colors} & erreur & plus de deux couleurs dans un bloc d'attributs 8×8. \\
   \id{spectrum.attr.bright} & erreur & couleurs normales et brillantes mélangées dans un bloc. \\
@@ -865,6 +916,8 @@ la fenêtre des scènes (\kbd{Ctrl+E}).
   \id{sam.attr.bright} & erreur & les deux index d'un bloc d'attributs du SAM Coupé ne sont pas dans la même moitié de la CLUT (0--7 ou 8--15). \\
   \id{yjk.group.mask} & erreur & groupe YJK de 4 pixels partiellement transparent (MSX2+, turbo~R) ; section~\ref{sec:yjk}. \\
   \id{yjk.group.colors} & erreur & couleurs d'un groupe YJK sans chrominance commune, ou couleur absente des 19\,268 couleurs YJK. \\
+  \id{yae.group.mask} & erreur & SCREEN~10/11 (MSX2+, turbo~R) : couleur YJK (hors palette) dans un groupe de 4 pixels qui contient un pixel transparent ; section~\ref{sec:yae-contraintes}. \\
+  \id{yae.group.colors} & erreur & SCREEN~10/11 : pixels YJK d'un groupe sans chrominance commune à luminance paire, ou couleur absente des 12\,499 couleurs YJK à luminance paire. \\
   \id{ham.unreachable} & erreur & Amiga en HAM6 ou HAM8 : pixels d'une ligne inaccessibles (ni couleur de base, ni une seule composante changée par rapport au pixel de gauche, en gardant ses 2 bits faibles en HAM8 ; couleur de base obligatoire en début de ligne et après un pixel transparent) ; message \enquote{ligne $y$ : $N$ pixel(s) Hold-And-Modify inaccessibles à partir de x = $x$} ; section~\ref{sec:ham-ehb}. \\
   \id{a2.hgr.groups} & erreur & Apple~//e en haute résolution : un octet de 7 points de l'écran reçoit à la fois du violet ou du vert et du bleu ou de l'orange (le bit~7 de l'octet ne choisit qu'un groupe) ; message \enquote{ligne $y$, octet $n$ de la ligne (points $a$ à $b$) : violet ou vert et bleu ou orange dans le même octet ; \ldots} ; section~\ref{sec:a2-groupes}. \\
   \id{scene.*} & --- & diagnostics des scènes (tableau~\ref{tab:diag-scenes}). \\
@@ -960,6 +1013,11 @@ Réparations disponibles :
   \item groupes YJK (MSX2+, turbo~R) → masque uniformisé dans chaque groupe
     (opaque si au moins 2 pixels sur 4 le sont, transparent sinon), puis
     meilleure approximation à chrominance commune (section~\ref{sec:yjk}) ;
+  \item groupes de SCREEN~10/11 (MSX2+, turbo~R) → couleurs de palette les
+    plus proches dans un groupe qui contient de la transparence ; dans un
+    groupe opaque, meilleure solution parmi \enquote{tout YJK},
+    \enquote{pixels de palette gardés, autres en YJK} et \enquote{tout en
+    palette} (section~\ref{sec:yae-contraintes}) ;
   \item bloc partiellement transparent (champ de 8×1 points du DAI en
     16 couleurs, cellule du mode ATTRIBUTE de l'Enterprise) → bloc rendu entièrement opaque si au moins la moitié de
     ses points le sont (les points ajoutés prenant la couleur du point
@@ -985,7 +1043,9 @@ dans les entrées 0 à 7 (section~\ref{sec:conv-enterprise}).
 La fenêtre \ui{Réparation assistée} résume chaque famille d'actions, par
 exemple \enquote{N bloc(s) réduits à leurs couleurs majoritaires (P
 pixel(s) recolorés)} ou, en YJK, \enquote{N groupe(s) YJK au masque
-uniformisé, M groupe(s) quantifiés en YJK} ou, pour le masque des champs
+uniformisé, M groupe(s) quantifiés en YJK} ou, en SCREEN~10/11,
+\enquote{N groupe(s) SCREEN 10/11 rendus conformes (P pixel(s) recolorés :
+couleurs de palette ou chrominance YJK commune à luminance paire)} ou, pour le masque des champs
 du DAI et des cellules ATTRIBUTE de l'Enterprise, \enquote{masque uniformisé : N bloc(s) rendus opaques,
 M effacé(s)} ou, en HAM6, \enquote{N ligne(s) approximée(s) en HAM6
 (P pixel(s) recolorés vers la couleur accessible la plus proche)}

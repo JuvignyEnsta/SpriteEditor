@@ -530,7 +530,9 @@ impl EditorApp {
                         .weak(),
                 );
                 if let Some(ham) = mode.ham() {
-                    self.ham_base_ui(ui, ham, &ctx.base);
+                    self.direct_palette_ui(ui, DirectPalette::Ham(ham), &ctx.base);
+                } else if mode.base_palette().is_some() {
+                    self.direct_palette_ui(ui, DirectPalette::Yae, &ctx.base);
                 }
             }
             ColorModel::Indexed {
@@ -693,28 +695,24 @@ impl EditorApp {
         }
     }
 
-    /// Registres de base d'un mode Hold-And-Modify : clic = encre, Maj+clic
-    /// = éditer le registre, boutons pour en ajouter ou retirer.
-    fn ham_base_ui(&mut self, ui: &mut egui::Ui, ham: HamMode, base: &[HwColor]) {
+    /// Palette d'un mode direct (registres de base Hold-And-Modify, palette
+    /// de SCREEN 10/11) : clic = encre, Maj+clic = éditer l'entrée, boutons
+    /// pour en ajouter ou retirer.
+    fn direct_palette_ui(&mut self, ui: &mut egui::Ui, kind: DirectPalette, base: &[HwColor]) {
         let pal_idx = self.doc.sprite().map_or(0, |s| s.palette);
         ui.separator();
         ui.label(format!(
-            "Registres de base {} : {}/{} (palette {})",
-            ham.label(),
+            "{} : {}/{} (palette {})",
+            kind.title(),
             base.len(),
-            ham.base_entries(),
+            kind.max(),
             pal_idx + 1
         ));
-        ui.label(
-            RichText::new(
-                "Une couleur de base est permise partout ; ailleurs, une seule composante peut changer par rapport au pixel de gauche. Maj+clic : éditer le registre.",
-            )
-            .weak(),
-        );
+        ui.label(RichText::new(kind.help()).weak());
         let mut edit_entry = None;
         ui.horizontal_wrapped(|ui| {
-            for (i, code) in base.iter().enumerate() {
-                let c = sprite_hardware::ham::rgba_of(ham, code.0);
+            for (i, &code) in base.iter().enumerate() {
+                let c = kind.rgba(code);
                 let (rect, resp) = ui.allocate_exact_size(Vec2::splat(26.0), Sense::click());
                 ui.painter()
                     .rect_filled(rect, 0.0, Color32::from_rgb(c.r, c.g, c.b));
@@ -732,8 +730,7 @@ impl EditorApp {
                     ),
                     StrokeKind::Inside,
                 );
-                let digits = (ham.component_bits() * 3 / 4) as usize; // 3 en HAM6, 6 en HAM8
-                let resp = resp.on_hover_text(format!("COLOR{i:02} — ${:0digits$X}", code.0));
+                let resp = resp.on_hover_text(kind.hover(i, code));
                 if resp.clicked() {
                     if ui.input(|inp| inp.modifiers.shift) {
                         edit_entry = Some(i);
@@ -756,14 +753,14 @@ impl EditorApp {
         ui.horizontal(|ui| {
             let mut change: Option<bool> = None;
             if ui
-                .add_enabled(base.len() < ham.base_entries(), egui::Button::new("+ registre"))
+                .add_enabled(base.len() < kind.max(), egui::Button::new(kind.add_label()))
                 .clicked()
             {
                 change = Some(true);
             }
             if ui
                 .add_enabled(base.len() > 1, egui::Button::new("− dernier"))
-                .on_hover_text("Les pixels qui utilisaient ce registre peuvent devenir inaccessibles (signalés)")
+                .on_hover_text(kind.remove_hint())
                 .clicked()
             {
                 change = Some(false);
@@ -773,8 +770,7 @@ impl EditorApp {
             {
                 let mut after = before.clone();
                 if add {
-                    // Blanc : $FFF en HAM6, $FFFFFF en HAM8.
-                    after.entries.push(HwColor(sprite_hardware::ham::code_of(ham, Rgba8::WHITE)));
+                    after.entries.push(kind.white());
                 } else {
                     after.entries.pop();
                 }
@@ -1468,5 +1464,82 @@ mod tests {
         );
         // Encre transparente : noir opaque (pas de couleur prémultipliée).
         assert_eq!(picker_start(Ink::Erase, None), Color32::BLACK);
+    }
+}
+
+/// Palette d'un mode en couleur directe.
+#[derive(Debug, Clone, Copy)]
+enum DirectPalette {
+    /// Registres de base Hold-And-Modify (Amiga).
+    Ham(HamMode),
+    /// Palette de SCREEN 10/11 (V9958, 16 couleurs parmi 512).
+    Yae,
+}
+
+impl DirectPalette {
+    fn title(self) -> String {
+        match self {
+            Self::Ham(ham) => format!("Registres de base {}", ham.label()),
+            Self::Yae => "Palette SCREEN 10/11".into(),
+        }
+    }
+    fn help(self) -> &'static str {
+        match self {
+            Self::Ham(_) => {
+                "Une couleur de base est permise partout ; ailleurs, une seule composante peut changer par rapport au pixel de gauche. Maj+clic : éditer le registre."
+            }
+            Self::Yae => {
+                "Une couleur de la palette est permise partout (masquage au pixel près) ; les autres couleurs sont en YJK (luminance paire, chrominance commune par groupe de 4, groupe entièrement opaque). Maj+clic : éditer l'entrée ; les pixels de cette couleur la suivent."
+            }
+        }
+    }
+    fn max(self) -> usize {
+        match self {
+            Self::Ham(ham) => ham.base_entries(),
+            Self::Yae => 16,
+        }
+    }
+    fn rgba(self, code: HwColor) -> Rgba8 {
+        match self {
+            Self::Ham(ham) => sprite_hardware::ham::rgba_of(ham, code.0),
+            Self::Yae => sprite_hardware::yae::PALETTE_PHYSICAL
+                .to_rgba(code)
+                .unwrap_or(Rgba8::BLACK),
+        }
+    }
+    fn hover(self, i: usize, code: HwColor) -> String {
+        match self {
+            Self::Ham(ham) => {
+                let digits = (ham.component_bits() * 3 / 4) as usize; // 3 en HAM6, 6 en HAM8
+                format!("COLOR{i:02} — ${:0digits$X}", code.0)
+            }
+            Self::Yae => format!(
+                "entrée {i} — {}",
+                sprite_hardware::yae::PALETTE_PHYSICAL.describe(code)
+            ),
+        }
+    }
+    fn add_label(self) -> &'static str {
+        match self {
+            Self::Ham(_) => "+ registre",
+            Self::Yae => "+ entrée",
+        }
+    }
+    fn remove_hint(self) -> &'static str {
+        match self {
+            Self::Ham(_) => {
+                "Les pixels qui utilisaient ce registre peuvent devenir inaccessibles (signalés)"
+            }
+            Self::Yae => {
+                "Les pixels de cette couleur ne sont plus des pixels de palette (signalés s'ils ne sont pas exprimables en YJK)"
+            }
+        }
+    }
+    fn white(self) -> HwColor {
+        match self {
+            // Blanc : $FFF en HAM6, $FFFFFF en HAM8.
+            Self::Ham(ham) => HwColor(sprite_hardware::ham::code_of(ham, Rgba8::WHITE)),
+            Self::Yae => HwColor(0x1FF),
+        }
     }
 }

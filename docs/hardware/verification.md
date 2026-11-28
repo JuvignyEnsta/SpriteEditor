@@ -917,6 +917,45 @@ masqué en deux positions sur un fond à motif, palette de test) dans les
 quatre modes, sur openMSX 19.1 (C-BIOS MSX2+ ; Panasonic FS-A1GT) :
 **0 pixel différent** dans les huit cas.
 
+### [msx2plus-yae] MSX2+ et turbo R — SCREEN 10/11, YJK + palette (2026-11-28)
+
+| Point | Valeur retenue | Confiance |
+|---|---|---|
+| Registres | R#0 = `&0E` (Graphic 7), R#25 = `&18` (bits YJK et YAE) ; VRAM : 256 octets par ligne, un par pixel | très haute : fiche technique du V9958 (Yamaha, 1988) ; vérifiée |
+| Octet | bit 3 = attribut A ; A = 1 : couleur de palette, index = bits 7–4 ; A = 0 : couleur YJK, Y = bits 7–4 (Y 5 bits **pair**) ; bits 2–0 : chrominance du groupe de 4 (K bas, K haut, J bas, J haut), toujours présente | très haute : fiche du V9958 ; code d'openMSX (`BitmapConverter`, mode YAE) ; vérifiée |
+| Couleurs | YJK : formule de [msx2plus-yjk] à Y pair, **12 499** couleurs distinctes (décompte exhaustif avec la formule d'openMSX ; 19 268 en SCREEN 12) ; palette : 16 parmi 512 (3 bits par composante, comme le MSX2) | haute (décompte calculé, formule vérifiée) |
+| Niveaux affichés par openMSX | palette 3 bits `v` → niveau 5 bits `v << 2 \| v >> 1` du même convertisseur que le YJK (mesuré : 0, 39, 82, 115, 155, 186, 224, 255 = niveaux YJK 0, 4, 9, 13, 18, 22, 27, 31) | haute (mesure openMSX, identique sur les deux machines) ; non vérifié sur matériel |
+| SCREEN 10 / SCREEN 11 | même registre, même mémoire, même affichage ; ils ne diffèrent que par les instructions graphiques du BASIC (index de palette en SCREEN 10, octets bruts en SCREEN 11) | haute (documentation MSX2+ ; l'éditeur ne produit pas de BASIC) |
+
+Décision : un seul mode `sw-yae` (« SCREEN 10/11 ») pour `msx2plus` et
+`msx-turbo-r`, en couleur directe 5-5-5 avec la contrainte
+`Constraint::YjkPalette` et la palette du sprite comme 16 couleurs de
+palette (codes 3-3-3). Un pixel est un pixel de palette si sa couleur est
+exactement celle d'une entrée (première égale), sinon un pixel YJK.
+Masque choisi pour ne jamais altérer la chrominance du décor : groupe
+transparent conservé ; groupe contenant un pixel YJK entièrement opaque ;
+groupe de pixels de palette masqué pixel par pixel avec le masque `&07`
+(bits 7–3 remplacés, bits de chrominance de l'écran gardés). Exporteurs
+`msx2plus-yae` (`.yae` masque/octet, au format de `msx2-bitmap` en SCREEN 8,
+et `.pal`) et `msx2plus-yae-asm` (routine `msx2_bmp_draw`, cartouche avec
+R#25 = `&18`) ; module `sprite_hardware::yae`, ADR-046. Les scènes ne
+vérifient pas la règle des groupes (limite documentée). Modifier une entrée
+de palette dans l'éditeur recolore les pixels de cette couleur (une seule
+édition annulable).
+
+Vérification (2026-11-28) : `sprite-verify msx2plus` et `sprite-verify
+turbor` (cible `msx2plus-yae`, openMSX 19.1, C-BIOS MSX2+ et Panasonic
+FS-A1GT) : sprite 48×16 avec groupes YJK, mixtes, de palette masqués et
+transparents, trois positions dont deux qui se chevauchent, fond YJK de
+chrominance non nulle (`&52`) ; ligne d'étalonnage (gris de palette 0–7,
+Y pairs à J = K = 0, Y impairs par J = 1) ; comparaison exacte de l'écran
+256×212 au modèle de la VRAM décodé : **0 pixel différent** sur les deux
+machines. Tests : `yjk::tests::yae_even_luma_and_attribute`,
+`yae::tests::groups_positive_and_negative`,
+`validate::tests::yae_groups_positive_and_negative`,
+`native::msx2plus::tests::yae_reference_vector`,
+`convert::tests::rgba_to_screen_10_11_is_compliant`.
+
 ### [msx-turbo-r] MSX turbo R — mêmes modes que le MSX2+ (jalon 5, 2026-11-23 ; vérifié le 2026-11-26)
 
 | Point | Valeur retenue | Confiance |
@@ -924,7 +963,7 @@ quatre modes, sur openMSX 19.1 (C-BIOS MSX2+ ; Panasonic FS-A1GT) :
 | VDP | **V9958** avec **128 Kio** de VRAM, comme le MSX2+ | très haute : configurations openMSX 19.1 `Panasonic_FS-A1ST.xml` et `Panasonic_FS-A1GT.xml` (`<version>V9958</version>`, `<vram>128</vram>`, identiques à `C-BIOS_MSX2+.xml`) |
 | Processeur | R800 (jeu d'instructions Z80 plus multiplications) et Z80 de compatibilité ; **une cartouche est lancée en mode Z80** (relevé d'openMSX : `get_active_cpu` = `z80`), la cartouche d'exemple passe en mode R800 ROM par `CHGCPU` (`&0180`, A = `&81`) si la version du BIOS (`&002D`) vaut au moins 3 | très haute (vérifiée, FS-A1GT émulé) ; correction de l'hypothèse antérieure « le BIOS démarre en mode R800 », vraie pour le BASIC mais pas pour l'appel d'une cartouche |
 | Accès au VDP depuis le R800 | le contrôleur S1990 ralentit les accès aux ports `&98`–`&9B` pour respecter la cadence du V9958 : la routine `yjk_draw`, sans attente, enchaîne ses `OUT` sans perte | haute : vérifiée dans openMSX 19.1 (réglage `too_fast_vram_access` = `real`, qui émule la perte des accès trop rapides) ; non vérifiée sur matériel |
-| Modes | ceux du MSX2+ : SCREEN 12 (`sw-yjk`, voir [msx2plus-yjk]), sprites matériels en mode 2 (`hw-sprite-m2`, voir [msx2plus-sprites]) et SCREEN 5 à 8 (voir [msx2plus-bitmap]) ; SCREEN 10/11 prévus | très haute (même VDP) |
+| Modes | ceux du MSX2+ : SCREEN 12 (`sw-yjk`, voir [msx2plus-yjk]), sprites matériels en mode 2 (`hw-sprite-m2`, voir [msx2plus-sprites]) SCREEN 5 à 8 (voir [msx2plus-bitmap]) et SCREEN 10/11 (`sw-yae`, voir [msx2plus-yae]) | très haute (même VDP) |
 
 Correction du cahier : aucun mode 512×512 en 256 couleurs ; le V9958
 plafonne à 512×212 (424 lignes entrelacées) en 16 couleurs et à 256×212 en
@@ -1028,6 +1067,7 @@ rapport : `target/verify/<cible>/`. Résultats du **2026-11-22** :
 | même cartouche sur MSX turbo R (2026-11-26) | openMSX 19.1 (Panasonic FS-A1GT, ROM système de l'utilisateur) | exécutée en Z80 (lancement par le BIOS) puis en R800 ROM (`CHGCPU`) ; processeur et `too_fast_vram_access` (`real`) relevés à la capture | **0 pixel différent** dans les deux cas |
 | `msx2-sprites` + exemple `msx2-rom`, et combinaison OU, sur MSX2+ et turbo R (2026-11-26) | openMSX 19.1 (C-BIOS MSX2+ ; Panasonic FS-A1GT) | cartouches de `msx2` et `msx2-or` sur les deux machines | **0 pixel différent** dans les quatre cas |
 | `msx2-bitmap` + exemple `msx2-bitmap-asm`, SCREEN 5 à 8, sur MSX2+ et turbo R (2026-11-28) | openMSX 19.1 (C-BIOS MSX2+ ; Panasonic FS-A1GT) | cartouches de `msx2-sw` dans les quatre modes ; capture double | **0 pixel différent** dans les huit cas |
+| `msx2plus-yae` + exemple `msx2plus-yae-asm`, SCREEN 10/11 (2026-11-28) | openMSX 19.1 (C-BIOS MSX2+ ; Panasonic FS-A1GT) | groupes YJK, mixtes, palette masquée, transparents ; fond YJK ; tables de niveaux palette et YJK lues sur la ligne d'étalonnage | **0 pixel différent** sur les deux machines |
 | `sam-linear` + `sam_draw_masked` (`sam-asm`) | SimCoupe 1.2.15 | fichier `.sbt` (sjasmplus `OUTPUT`) chargé en `&8000` : CLUT, écran MODE 4 en page 4, sprite masqué 16×16 en trois positions (coin, milieu, bord droit) ; touche F7 (`SaveSSX`, XTest) : écran brut + CLUT | **0 octet différent** sur 24 576 + 16 octets |
 | `atari-planar` + `st_draw_masked` (`atari-asm`) | Hatari 2.4.1 (machine ST, TOS 1.02 fournie par l'utilisateur) | programme GEMDOS (vasm `-Ftos`) dans le dossier `AUTO` d'une disquette FAT12 de 720 Ko générée par l'outil (TOS 1.02 ne gère pas le disque dur émulé) ; résolution et palette par XBIOS, fond de bitplans, sprite 32×16 masqué en (0, 0), (37, 21), (270, 180) en basse résolution et (0, 0), (37, 21), (590, 180) en moyenne ; capture par la console `hconsole` (`screenshot`, 640×400) | **0 pixel différent** en basse et moyenne résolution (ST) ; **STE** (machine STE, TOS 2.06 fournie par l'utilisateur, palette à niveaux impairs, comparaison RVB à ± 4) : **0 pixel différent** |
 | `next-sprites` + exemple `next-nex` | CSpect 4.5.1 sous mono (`-w1 -zxnext -nodelay -sound -tv`) | `.nex` (sjasmplus `SAVENEX`) : palette différente de la palette par défaut (8 bits) ou placée à l'offset 2 (4 bits), deux motifs, quatre sprites dont un recouvrement et un à x = 272 (bit X8) ; activation de la fenêtre puis F5 (XTest), capture 640×512 | **0 pixel différent** sur l'écran ULA 256×192, en 8 et en 4 bits |
@@ -1232,7 +1272,8 @@ autres modes du TO8 restent prévus.
 
 - **Correction** : pas de « 16 millions de couleurs ». SCREEN 12 (YJK) :
   19 268 couleurs ; SCREEN 10/11 (YJK+YAE) : 12 499 couleurs YJK + 16 de
-  palette ; 256×212.
+  palette ; 256×212 (les deux modes sont implémentés et vérifiés, voir
+  [msx2plus-yjk] et [msx2plus-yae]).
 - Encodage YJK par groupe de 4 pixels (un octet par pixel) : bits 7–3 = Y du
   pixel ; bits 2–0 = K bas, K haut, J bas, J haut pour les octets 1 à 4.
   J et K signés sur 6 bits. R = Y+J, G = Y+K, B = (5Y−2J−K+2)/4 (arrondi
@@ -1318,7 +1359,7 @@ Le mode 13h est implémenté depuis le jalon 5 (voir [pc-vga]).
 | 4 | CPC : 160/320/640×256 | 200 lignes en standard | appliqué (`cpc.rs`) |
 | 5 | CPC+ : « sprite mode 2/1/0 » | agrandissement ×1/×2/×4 | appliqué (`cpcplus.rs`, modes `hw-sprite-x1/x2/x4`) |
 | 6 | MSX1 : mode « contraintes Spectrum » | inexistant (8×1 en SCREEN 2) | consigné |
-| 7 | MSX2+ : « 16 millions de couleurs ? » | 19 268 (YJK) / 12 499 + 16 | appliqué à SCREEN 12 (`msx2plus.rs`, `sw-yjk`) ; SCREEN 10/11 prévus |
+| 7 | MSX2+ : « 16 millions de couleurs ? » | 19 268 (YJK) / 12 499 + 16 | appliqué à SCREEN 12 (`msx2plus.rs`, `sw-yjk`) et à SCREEN 10/11 (`sw-yae`, 2026-11-28) |
 | 8 | turbo R : 512×512 256 couleurs | inexistant | appliqué (mode non proposé ; le turbo R reprend les modes du MSX2+) |
 | 9 | TO9 = TO8 + 320×200 4 c. | modes identiques TO8/TO9 | appliqué au TO8 (bitmap 4) ; TO9 : mode attributs (`TO9_MODES`), modes bitmap prévus |
 | 10 | Enterprise : 320×256 « comme Spectrum » | attributs 8×1 | appliqué (mode `sw-attr`, cellules 8×1 avec une entrée de LPT par ligne, vérifié dans MAME le 2026-11-25) |

@@ -28,7 +28,7 @@ tableau~\ref{tab:support} :
   \item[spécifiée] règles décrites mais pas encore éditables ;
   \item[édition fonctionnelle] éditable, sans export natif testé ;
   \item[export natif testé] éditable et doté d'au moins un export natif
-    validé par vecteurs de référence. C'est le cas des 81 modes disponibles.
+    validé par vecteurs de référence. C'est le cas des 100 modes disponibles.
 \end{description}
 
 \section{Sprite matériel, sprite logiciel, mode générique}
@@ -762,6 +762,18 @@ Conséquences pour le dessin :
 \end{itemize}
 L'éditeur stocke les couleurs en 5-5-5 et vérifie chaque groupe
 (section~\ref{sec:yjk}) ; l'export calcule $Y$, $J$ et $K$.
+
+En \textbf{SCREEN~10 et~11}, le V9958 réserve le bit~3 de chaque octet à
+un \textbf{attribut A} : un pixel est soit l'une des \textbf{16 couleurs de
+la palette} (A = 1, index dans les bits 7--4), soit une couleur YJK dont la
+luminance n'a plus que 4~bits, c'est-à-dire un $Y$ \textbf{pair}
+(12\,499 couleurs au lieu de 19\,268). La chrominance du groupe reste
+répartie sur les bits 2--0 des quatre octets
+(figure~\ref{fig:yae-octet}). Un pixel de palette ignore cette
+chrominance : il peut donc côtoyer n'importe quelle couleur, et se masquer
+au pixel près. L'éditeur décide qu'un pixel est \enquote{de palette} quand
+sa couleur est exactement celle d'une entrée de la palette
+(section~\ref{sec:msx2plus-yae}).
 
 \begin{figure}[htbp]
   \centering

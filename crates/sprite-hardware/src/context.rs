@@ -85,6 +85,22 @@ impl ColorContext {
         }
     }
 
+    /// Couleurs de palette admises comme valeurs de pixel d'un mode direct
+    /// (SCREEN 10/11 du V9958) ; vide pour les autres modes. Les registres
+    /// de base Hold-And-Modify n'en font pas partie : ils sont déjà sur la
+    /// grille des couleurs directes.
+    pub fn direct_palette(&self) -> Vec<Rgba8> {
+        if self
+            .mode
+            .constraints
+            .contains(&crate::model::Constraint::YjkPalette)
+        {
+            crate::yae::palette_rgba(self)
+        } else {
+            Vec::new()
+        }
+    }
+
     /// Vrai en mode couleur directe.
     pub fn is_direct(&self) -> bool {
         !self.mode.color.is_indexed()
@@ -111,7 +127,18 @@ impl ColorContext {
                 g_bits,
                 b_bits,
                 alpha,
-            } => snap_direct(c, r_bits, g_bits, b_bits, alpha).to_u32(),
+            } => {
+                let snapped = snap_direct(c, r_bits, g_bits, b_bits, alpha);
+                // SCREEN 10/11 : les couleurs de la palette sont aussi des
+                // valeurs de pixel (3 bits par composante, hors grille 5 bits).
+                self.direct_palette()
+                    .into_iter()
+                    .filter(|p| p.to_rgb24() == c.to_rgb24())
+                    .chain(std::iter::once(snapped))
+                    .next()
+                    .unwrap_or(snapped)
+                    .to_u32()
+            }
             ColorModel::Indexed { .. } => {
                 let candidates: Vec<Rgba8> = self.paintable.iter().map(|&i| self.rgba(i)).collect();
                 nearest_index(&candidates, c)

@@ -150,17 +150,20 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
 \begin{itemize}
   \item vingt-neuf machines éditables (les vingt-deux familles du cahier,
     plus le Sinclair QL, l'Apple //e et l'Apple IIGS ajoutés hors cahier),
-    98 modes (au
-    compte de \fichier{support-matrix.md} et de \code{sprite-cli profiles}
-    du 28 novembre 2026, après l'ouverture des sprites matériels, puis des
-    modes bitmap SCREEN~5 à~8, sur MSX2+ et turbo~R, dont
+    100 modes (au
+    compte de \fichier{support-matrix.md} et de \code{cargo run -q -p
+    sprite-cli -{}- profiles} du 28 novembre 2026, après l'ouverture des
+    sprites matériels, puis des modes bitmap SCREEN~5 à~8 et de
+    SCREEN~10/11, sur MSX2+ et turbo~R, dont
     \code{sw-ehb} et \code{sw-ham6} de l'Amiga OCS, \code{sw-ham8} de
     l'AGA, les cinq modes LPIXEL et ATTRIBUTE de l'Enterprise, les deux
     modes 528~points du DAI, les deux modes du QL, le mode de l'Apple IIGS,
-    les quatre modes de l'Apple //e, et les modes \code{hw-sprite-m2} et
-    \code{sw-screen5} à \code{sw-screen8} du MSX2+ et du turbo~R) : PC moderne ; PC MCGA/VGA mode~13h ; ZX Spectrum ;
+    les quatre modes de l'Apple //e, et les modes \code{sw-yae},
+    \code{hw-sprite-m2} et \code{sw-screen5} à \code{sw-screen8} du MSX2+
+    et du turbo~R) : PC moderne ; PC MCGA/VGA mode~13h ; ZX Spectrum ;
     C64 sprites matériels ; CPC modes 0/1/2 ; MSX1 et TI-99/4A sprites
     matériels ; MSX2 sprites mode~2 et modes bitmap SCREEN~5 à~8 (logiciels) ; MSX2+ et MSX turbo~R SCREEN~12 (YJK),
+    SCREEN~10/11 (YJK + palette, ADR-046),
     sprites matériels mode~2 et modes bitmap SCREEN~5 à~8 du MSX2 (ADR-045) ;
     CPC Plus sprites ASIC et modes logiciels 0/1/2 (encres de l'ASIC) ; Amiga OCS/ECS (sprites simples et attachés,
     bitplans 320×256 en 32 et 16~couleurs, 640×256 en 16~couleurs, Extra
@@ -206,8 +209,7 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
     haute résolution (SPRES, SSCAN2), ULA amélioré et Layer~2 du Next,
     640×200 et pages superposées du TO8, bitmap~4 et~16 du TO9, haute
     résolution de l'ST, autres résolutions du Falcon, mode~15 et modes
-    640×512 de l'Archimedes, mode~12h et mode~X du VGA, SCREEN~10/11
-    du MSX2+ et du turbo~R,
+    640×512 de l'Archimedes, mode~12h et mode~X du VGA,
     entrelacé 640×512 et palettes par bande de lignes de l'Enterprise, modes caractères et
     changement de registre par ligne du DAI, second écran (\hex{\$28000})
     et clignotement du MODE~8 du QL, 640×200, palettes par ligne et mode
@@ -227,6 +229,18 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
     chrominance se mélangerait à celle du fond, que l'éditeur ne connaît
     pas ; un sprite non aligné sur 4 pixels produit donc cette erreur en plus
     de l'avertissement \code{scene.unaligned} ;
+  \item SCREEN~10/11 (MSX2+, turbo~R) : \code{YjkPalette} n'est pas une
+    contrainte de l'écran (\code{screen\_constraint()} l'exclut, la règle
+    dépendant de la palette de chaque sprite) ; la validation de scène ne
+    produit que \code{scene.unaligned} (blocs 4×1) et ne contrôle pas les
+    groupes de l'image assemblée : deux sprites qui se partagent un groupe
+    de l'écran ne sont pas vérifiés (ADR-046,
+    section~\ref{sec:mat-msx2-yae}) ; un pixel n'est de palette que si sa
+    couleur égale \emph{exactement} une entrée, si bien qu'une entrée
+    modifiée hors du dialogue de l'application (fichier édité, API) ne
+    recolore pas ses pixels ; l'éditeur affiche les niveaux de palette et
+    YJK linéairement, alors qu'openMSX (et vraisemblablement le V9958, non
+    vérifié sur matériel) les convertit de façon non linéaire ;
   \item DAI en 16~couleurs : la validation de scène ne contrôle que la
     contrainte de couleurs (\code{ColorsPerBlock}, deux couleurs par champ
     de l'image assemblée) et l'alignement sur 8~points ;
@@ -264,8 +278,10 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
     MODE~1 : au caractère près en $x$ ; CPC et CPC Plus logiciel : à l'octet près ; MSX2
     SCREEN~5 à~8, aussi sur MSX2+ et turbo~R : à l'octet près (2, 4 ou 1~pixel), ligne relue dans un
     tampon de RAM ; SAM MODE~4 : à
-    2~pixels près, MODE~3 à 4~pixels, MODE~2 à 8~pixels ; MSX2+ : au groupe
-    de 4~pixels, groupes partiellement transparents refusés), 68000 (Atari
+    2~pixels près, MODE~3 à 4~pixels, MODE~2 à 8~pixels ; MSX2+ SCREEN~12 : au groupe
+    de 4~pixels, groupes partiellement transparents refusés ; SCREEN~10/11 :
+    routine des modes bitmap, au groupe de 4~pixels, masquage au pixel près
+    des seuls groupes de palette), 68000 (Atari
     ST/STE et Falcon 256~couleurs : au pixel près, 16~pixels de marge à
     droite ; Falcon couleur vraie : au pixel ; Amiga logiciel : au pixel,
     au 68000 ou au blitter, le mot qui suit le sprite étant réécrit
@@ -730,6 +746,27 @@ un serveur Xephyr commun) et, du \textbf{jalon~5} (en cours d'après le
     \ref{sec:verif-msx2-sw} et~\ref{sec:verif-msx2plus}). Rupture de l'API
     interne de \crate{sprite-verify} (\code{msxemu::openmsx\_raw\_double}
     prend un paramètre \code{systemroms}) ;
+  \item MSX2+ et MSX turbo~R, SCREEN~10/11 (28~novembre 2026, ADR-046) :
+    un seul mode \code{sw-yae} pour les deux écrans (même registre, même
+    mémoire), en couleur directe 5-5-5 sous la nouvelle contrainte
+    \code{Constraint::YjkPalette} (pixel de palette si sa couleur égale une
+    entrée, sinon YJK à $Y$ pair ; groupe contenant un YJK entièrement
+    opaque, groupe de palette masqué par \hex{\&07} pour garder la
+    chrominance du décor), module \code{sprite\_hardware::yae},
+    \code{ModeProfile::base\_palette} et \code{ColorContext::direct\_palette}
+    ; édition d'une entrée de palette qui recolore ses pixels dans un seul
+    \code{Edit::Batch} ; exporteurs \code{msx2plus-yae} et
+    \code{msx2plus-yae-asm} (routine des modes bitmap, cartouche avec
+    R\#25 = \hex{\&18}, champ \code{Msx2BmpExample::r25}) ; vérifiés dans
+    openMSX sur C-BIOS MSX2+ et sur FS-A1GT avec 0~pixel différent, niveaux
+    de palette mesurés ; \code{planned::MSX2PLUS} et
+    \code{planned::MSX\_TURBO\_R} supprimées ; 100~modes, 55~exporteurs ;
+    7~tests de plus, 309 au total (sections~\ref{sec:mat-msx2-yae},
+    \ref{sec:edition-palette-direct}, \ref{sec:exp-msx2plus-yae},
+    \ref{sec:api-msx2-yae} et~\ref{sec:verif-msx2plus}). Ruptures d'API :
+    champ \code{r25} de \code{Msx2BmpExample}, variantes nouvelles de
+    \code{Constraint} et de \code{BlockProblem}, comportement de
+    \code{ColorContext::quantize} en SCREEN~10/11 ;
   \item Amiga OCS/ECS, Extra Half-Brite et HAM6 (24~novembre 2026) :
     nouvelle règle de palette \code{PaletteRule::HalfBrite} (demi-teintes
     imposées, diagnostic \code{palette.half-brite}), HAM6 en couleur directe
@@ -784,11 +821,10 @@ code :
     640×512 (non émulé par MAME) et les palettes par bande de lignes
     (\code{planned::ENTERPRISE} ; LPIXEL et ATTRIBUTE sont faits depuis le
     25~novembre 2026) ; modes bitmap~4 et~16 du TO9 (codes de
-    \hex{\$E7DC} à établir) ; overscan du CPC et du CPC Plus ; SCREEN~10
-    et~11 (YJK + palette, modèle de couleur mixte à concevoir) sur le V9958
-    (MSX2+ et turbo~R, qui ont déjà les sprites matériels du MSX2 depuis le
-    26~novembre 2026 et ses modes bitmap SCREEN~5 à~8 depuis le 28,
-    ADR-045) ;
+    \hex{\$E7DC} à établir) ; overscan du CPC et du CPC Plus ; le MSX2+ et
+    le turbo~R n'ont plus de mode prévu (SCREEN~10/11 faits le
+    28~novembre 2026, ADR-046, après les sprites matériels et les modes
+    bitmap du MSX2, ADR-045) ;
     modes à motifs SCREEN~2 à~4 du MSX2
     (\code{planned::MSX2}) ; ainsi que les modes \code{planned::} qui
     restaient au jalon~4 et que le jalon~5 n'a pas traités : 640×256 en
@@ -818,15 +854,16 @@ code :
     s'arrête) ; de même, programme DAI qui rende la main au BASIC, et
     routine DAI utilisable avec une autre liste d'affichage que celle de
     l'exemple (aujourd'hui \code{DAI\_HAUT} et \code{DAI\_OCTETS\_LIGNE}
-    sont fixés à la génération) ; contrôle de \code{UniformBlockMask} dans
-    la validation de scène ; routine du QL au point près (décalage des bits
+    sont fixés à la génération) ; contrôle de \code{UniformBlockMask} et de
+    \code{YjkPalette} (groupes SCREEN~10/11 partagés par deux sprites)
+    dans la validation de scène ; routine du QL au point près (décalage des bits
     verts et rouges, ou des paires du MODE~8, dans chaque mot ; ADR-041
     l'a écartée pour l'instant), programme QL qui rende la main au BASIC ;
     programmes Apple IIGS et //e qui rendent la main au moniteur ;
     réexamen de l'octet voisin dans \code{repair\_hgr}.
-  \item[Vérification] SCREEN~10/11 du MSX2+ et du turbo~R dans openMSX
-    une fois exposés (les sprites matériels le sont, vérifiés sur C-BIOS
-    MSX2+ et FS-A1GT), cartouches YJK et de sprites sur un turbo~R
+  \item[Vérification] niveaux de la palette de SCREEN~10/11 (règle
+    $v \ll 2 \mid v \gg 1$ mesurée dans openMSX seulement) et cartouches
+    YJK, SCREEN~10/11 et de sprites sur un MSX2+ ou un turbo~R
     réel (le ralentissement des accès du R800 au VDP par le S1990 n'est
     éprouvé qu'en émulation) ; TO7 d'origine (envoi d'une touche à wine dans Xephyr, ou autre
     émulateur), STE en moyenne résolution, TI-99/4A dans un émulateur dédié,

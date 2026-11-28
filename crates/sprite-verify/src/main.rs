@@ -62,6 +62,7 @@ mod enterprise;
 mod msx;
 mod msx2_sw;
 mod msx2plus;
+mod msx2plus_yae;
 mod msxemu;
 mod next;
 mod oric;

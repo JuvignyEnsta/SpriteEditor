@@ -159,20 +159,6 @@ pub const ARCHIMEDES: &[PlannedMode] = &[
     p("Modes 640×512", "Moniteur multisync (modes 18 à 21).", ""),
 ];
 
-/// MSX2+ : modes encore prévus.
-pub const MSX2PLUS: &[PlannedMode] = &[p(
-    "SCREEN 10 / 11",
-    "YJK + palette (bit A) : 12 499 couleurs + 16.",
-    "Correction du cahier : pas de 16 millions de couleurs.",
-)];
-
-/// MSX turbo R : modes prévus (mêmes que le MSX2+, V9958).
-pub const MSX_TURBO_R: &[PlannedMode] = &[p(
-    "SCREEN 10 / 11",
-    "YJK + palette (bit A) : 12 499 couleurs + 16.",
-    "Comme le MSX2+ (même V9958).",
-)];
-
 /// Atari ST : mode haute résolution prévu.
 pub const ATARI_ST: &[PlannedMode] = &[p(
     "Logiciel, haute résolution",

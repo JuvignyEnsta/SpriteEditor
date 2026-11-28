@@ -32,6 +32,7 @@ pub mod quantize;
 pub mod repair;
 pub mod scene;
 pub mod validate;
+pub mod yae;
 pub mod yjk;
 
 pub use catalog::{find_mode, machines};

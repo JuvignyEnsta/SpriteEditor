@@ -41,7 +41,7 @@ sérialisable en principe et facile à tester.
     \code{InsertSprite} / \code{RemoveSprite} & ajout/suppression de sprite & arbre du projet \\
     \code{InsertSheet} / \code{RemoveSheet} & ajout/suppression de planche & arbre du projet \\
     \code{Project} & transformation du projet & conversion de machine, import PNG, renommages, scènes (ajout, suppression, brouillon de la fenêtre Scènes) \\
-    \code{Batch} & libellé fourni & groupe annulé/rétabli d'un bloc \\
+    \code{Batch} & libellé fourni & groupe annulé/rétabli d'un bloc (par exemple entrée de palette de SCREEN~10/11 et recoloration des sprites, section~\ref{sec:edition-palette-direct}) \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -80,6 +80,45 @@ défaites en ordre inverse avant de propager l'erreur : le projet revient à son
 \code{apply} a réussi ; une édition refusée (par exemple
 \code{RemoveFrame} sur la dernière frame, erreur \code{WouldBeEmpty}) ne laisse
 aucune trace (test \code{cannot\_remove\_last\_frame}).
+
+\subsection{Entrée de palette d'un mode direct}
+\label{sec:edition-palette-direct}
+
+En mode indexé, changer une entrée de palette (\code{Edit::PaletteEntry})
+change d'un coup tous les pixels qui portent cet index. Deux modes
+\emph{directs} ont aussi une palette, la palette logique du sprite
+(\code{ColorContext::base}) : les registres de base du Hold-And-Modify de
+l'Amiga (section~\ref{sec:mat-amiga-ham}) et, depuis le 28~novembre 2026,
+les 16~couleurs de palette de SCREEN~10/11 du MSX2+ et du turbo~R
+(section~\ref{sec:mat-msx2-yae}). Le dialogue d'entrée de palette
+(fonction privée \code{palette\_entry\_body}, \fichier{dialogs.rs}) s'ouvre
+pour un mode indexé ou pour un mode dont \code{ModeProfile::base\_palette()}
+n'est pas \code{None}, et propose les couleurs de la palette physique
+qu'elle renvoie : 12 ou 24~bits en HAM (celle des pixels), 3-3-3 en
+SCREEN~10/11 (512~couleurs, grille paginée, alors que les pixels sont en
+5-5-5). Le panneau de couleur présente ces entrées par une seule fonction,
+\code{direct\_palette\_ui(ui, kind, base)} (\fichier{panels.rs},
+\code{ham\_base\_ui} jusqu'au 28~novembre 2026), paramétrée par l'énumération
+privée \code{DirectPalette} (\code{Ham(HamMode)}, \code{Yae}) : titre
+(\enquote{\texttt{Registres de base HAM6}} ou \enquote{\texttt{Palette SCREEN
+10/11}}), aide, nombre maximal d'entrées (\code{base\_entries()} ou~16),
+couleur d'affichage d'un code (\code{ham::rgba\_of} ou
+\code{yae::PALETTE\_PHYSICAL.to\_rgba}), infobulle, libellé du bouton
+d'ajout (\enquote{+ registre} ou \enquote{+ entrée}) et entrée ajoutée (le
+blanc : \hex{\$FFF}, \hex{\$FFFFFF} ou le code \hex{0x1FF}).
+
+En HAM, l'entrée change seule : les pixels sont des couleurs, et ceux qui
+ne sont plus accessibles sont signalés par le validateur. En SCREEN~10/11,
+un pixel n'est \emph{de palette} que si sa couleur égale une entrée ; sans
+précaution, modifier l'entrée transformerait ses pixels en couleurs YJK,
+souvent non conformes. Le dialogue exécute donc \textbf{une seule}
+\code{Edit::Batch} (libellé \enquote{\texttt{entrée de palette n}}) : le
+\code{PaletteEntry}, puis, pour chaque sprite qui partage la palette et
+dont \code{yae::recolor(sprite, ancienne, nouvelle)} renvoie une copie, un
+\code{Edit::Sprite} qui remplace les pixels de l'ancienne couleur (y compris
+sous les pixels transparents). L'annulation rend d'un bloc l'entrée et les
+pixels ; l'atomicité des lots garantit qu'un échec ne laisse rien à moitié
+appliqué.
 
 \subsection{La pile \code{History}}
 

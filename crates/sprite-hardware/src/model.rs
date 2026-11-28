@@ -422,6 +422,14 @@ pub enum Constraint {
     /// être entièrement opaque ou entièrement transparent (un masque partiel
     /// mélangerait la chrominance du sprite et celle de l'écran).
     YjkGroups,
+    /// SCREEN 10/11 du V9958 (MSX2+, turbo R ; voir [`crate::yjk`]) : chaque
+    /// pixel est une couleur de la **palette** du sprite (16 parmi 512) ou
+    /// une couleur YJK à **luminance paire** ; les pixels YJK d'un groupe de
+    /// 4 pixels partagent leur chrominance. Un groupe qui contient un pixel
+    /// YJK est entièrement opaque ; un groupe de pixels de palette peut être
+    /// masqué pixel par pixel (la routine conserve alors les bits de
+    /// chrominance de l'écran).
+    YjkPalette,
     /// Chaque bloc `block` est **entièrement opaque ou entièrement
     /// transparent** (ex. champs 8×1 du DAI en 16 couleurs : la routine
     /// écrit le champ entier, avant-plan et fond, ou le saute ; un masque
@@ -536,7 +544,7 @@ impl ModeProfile {
             Constraint::ColorsPerBlock { block, .. } | Constraint::BrightHalves { block } => {
                 Some(*block)
             }
-            Constraint::YjkGroups => Some(Size::new(4, 1)),
+            Constraint::YjkGroups | Constraint::YjkPalette => Some(Size::new(4, 1)),
             Constraint::UniformBlockMask { block } => Some(*block),
             Constraint::ColorsPerSpriteLine { .. }
             | Constraint::HoldAndModify(_)
@@ -552,10 +560,31 @@ impl ModeProfile {
         })
     }
 
+    /// Palette physique des **entrées de palette d'un mode direct** (registres
+    /// de base Hold-And-Modify, palette de SCREEN 10/11), et leur nombre
+    /// maximal ; `None` pour un mode indexé ou un mode direct sans palette.
+    pub fn base_palette(&self) -> Option<(PhysicalPalette, usize)> {
+        if let Some(ham) = self.ham() {
+            return Some((self.color.physical(), ham.base_entries()));
+        }
+        self.constraints
+            .contains(&Constraint::YjkPalette)
+            .then_some((
+                PhysicalPalette::Rgb {
+                    r_bits: 3,
+                    g_bits: 3,
+                    b_bits: 3,
+                },
+                16,
+            ))
+    }
+
     /// Contrainte de blocs de l'écran (attributs), s'il y en a une.
     ///
     /// Hold-And-Modify n'en est pas une : sa règle porte sur le voisin de
-    /// gauche de chaque pixel, à l'intérieur du sprite.
+    /// gauche de chaque pixel, à l'intérieur du sprite. SCREEN 10/11
+    /// (`YjkPalette`) non plus : la règle dépend de la palette de chaque
+    /// sprite, et les scènes ne la vérifient pas (limite documentée).
     pub fn screen_constraint(&self) -> Option<Constraint> {
         self.constraints.iter().copied().find(|c| {
             !matches!(
@@ -563,6 +592,7 @@ impl ModeProfile {
                 Constraint::ColorsPerSpriteLine { .. }
                     | Constraint::HoldAndModify(_)
                     | Constraint::AppleHgrGroups
+                    | Constraint::YjkPalette
             )
         })
     }

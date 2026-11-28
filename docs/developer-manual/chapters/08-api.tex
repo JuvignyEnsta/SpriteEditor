@@ -512,9 +512,10 @@ Points d'attention :
         désormais \code{\&[HW\_SPRITE\_M2, SCREEN5, SCREEN6, SCREEN7,
         SCREEN8]}) ; \code{profiles::msx2plus::MODES} compte six modes
         (\code{SW\_YJK}, \code{HW\_SPRITE\_M2}, puis \code{SCREEN5} à
-        \code{SCREEN8}), partagés par \code{msx-turbo-r} ;
+        \code{SCREEN8}), partagés par \code{msx-turbo-r} (sept quelques
+        heures plus tard, voir ci-dessous) ;
         \code{planned::MSX2PLUS} et \code{planned::MSX\_TURBO\_R} sont
-        inchangés (SCREEN~10/11) ;
+        inchangés (SCREEN~10/11 ; supprimées le même jour) ;
       \item \code{sprite\_formats::export} : \code{Msx2Bitmap} et
         \code{Msx2BitmapAsm} acceptent \code{msx2plus} et
         \code{msx-turbo-r} (\code{is\_msx2\_family}) ; aucun exporteur
@@ -537,6 +538,19 @@ Points d'attention :
         renommée \code{with\_msx2\_modes} et lance aussi
         \code{msx2\_sw::run\_machine}.
     \end{itemize}
+    SCREEN~10/11 du MSX2+ et du turbo~R (28~novembre 2026, ADR-046) : liste
+    complète section~\ref{sec:api-msx2-yae} ; en bref, module
+    \code{sprite\_hardware::yae}, ajouts à \code{yjk} (\code{Luma},
+    \code{solve\_luma}, \code{best\_luma}, \code{YaePixel},
+    \code{yae\_byte}, \code{decode\_yae}), \code{Constraint::YjkPalette},
+    \code{ModeProfile::base\_palette}, \code{ColorContext::direct\_palette}
+    et nouveau comportement de \code{quantize}, variantes
+    \code{BlockProblem::YaePartialMask} et \code{YaeColors},
+    \code{encode\_frame\_yae}, exporteurs \code{msx2plus-yae} et
+    \code{msx2plus-yae-asm} (55~exporteurs) ; \textbf{ruptures} :
+    champ \code{Msx2BmpExample::r25}, suppression de
+    \code{planned::MSX2PLUS} et \code{planned::MSX\_TURBO\_R}, nouvelles
+    variantes d'énumérations publiques.
     L'extrait du listing~\ref{lst:scene-api} (chapitre~\ref{chap:modele})
     montre la création, la validation et le rendu d'une scène.
 \end{itemize}
@@ -579,7 +593,12 @@ turbo~R), et \code{None} pour \code{("msx2plus-rom", "msx2",
 l'ouverture du mode sur le turbo~R (ADR-045 ; assertion équivalente dans
 le test \code{msx2\_modes\_are\_shared\_by\_msx2plus\_and\_turbo\_r}, qui
 couvre aussi, depuis le 28~novembre 2026, \code{msx2-bitmap} et
-\code{msx2-bitmap-asm} en \code{sw-screen5} à \code{sw-screen8}). Tous les couples machine/mode du
+\code{msx2-bitmap-asm} en \code{sw-screen5} à \code{sw-screen8}). Depuis
+le 28~novembre 2026, \code{("msx2plus-yae", "msx-turbo-r", "sw-yae")} et
+\code{("msx2plus-yae-asm", "msx2plus", "sw-yae")} donnent
+\code{Some(EmulatorVerified)}, \code{("msx2plus-yae", "msx2plus",
+"sw-yjk")} et \code{("msx2plus-yjk", "msx2plus", "sw-yae")} \code{None} :
+SCREEN~12 et SCREEN~10/11 ont chacun leurs exporteurs. Tous les couples machine/mode du
 jalon~5 donnent \code{EmulatorVerified} pour leurs deux exporteurs.
 
 \section{Encres de l'ASIC et modes logiciels du CPC Plus (jalon~5)}
@@ -703,6 +722,7 @@ fn main() {
         width_bytes: 2,
         height: 1,
         positions: &[(40, 8)],
+        r25: None,
     });
     assert!(rom.contains("ASSERT $ <= 0x8000"));
     assert!(bytes.len() <= MSX2_BMP_ROM_FRAME_MAX);
@@ -716,7 +736,10 @@ fn main() {
 Les assertions passent. Le source renvoyé par \code{msx2\_bmp\_example\_rom}
 inclut \code{data} et \code{palette} par \code{INCBIN} : ces fichiers
 doivent se trouver dans le répertoire d'assemblage, et le source de la
-routine y est déjà recopié (pas d'\code{INCLUDE}).
+routine y est déjà recopié (pas d'\code{INCLUDE}). Le champ
+\code{r25: None} (ajouté le 28~novembre 2026 pour SCREEN~10/11,
+section~\ref{sec:api-msx2-yae}) laisse R\#25 non écrit, comme dans toutes
+les cartouches des modes bitmap du MSX2.
 \code{status\_for("msx2", "sw-screen5")} vaut \code{EmulatorVerified} pour
 les deux exporteurs, de même, depuis le 28~novembre 2026, sur
 \code{msx2plus} et \code{msx-turbo-r}, qui reprennent les quatre modes
@@ -739,6 +762,162 @@ privée \code{openmsx\_capture(\dots, doublesize: bool)}. Seul le module
 \code{msx2\_sw::run\_machine}, pour les cibles \code{msx2plus} et
 \code{turbor} (sections~\ref{sec:verif-msx2-sw}
 et~\ref{sec:verif-msx2plus}).
+
+\section{SCREEN~10/11 du MSX2+ et du turbo~R (jalon~5)}
+\label{sec:api-msx2-yae}
+
+Éléments publics de SCREEN~10/11 (28~novembre 2026, ADR-046 ; règles
+section~\ref{sec:mat-msx2-yae}, format section~\ref{sec:exp-msx2plus-yae}) :
+
+\begin{itemize}
+  \item \code{sprite\_hardware::yae} (module nouveau) :
+    \code{PALETTE\_PHYSICAL: PhysicalPalette} (3-3-3),
+    \code{palette\_rgba(ctx: \&ColorContext) -> Vec<Rgba8>},
+    \code{palette\_rgba\_of(codes: \&[HwColor]) -> Vec<Rgba8>} (16~premières
+    entrées), \code{palette\_index(c: Rgba8, palette: \&[Rgba8]) ->
+    Option<u8>}, \code{rgba5(c: (u8, u8, u8)) -> Rgba8},
+    \code{GroupProblem} (\code{PartialMask}, \code{Colors}),
+    \code{group\_problem(colors: \&[Option<Rgba8>], palette: \&[Rgba8]) ->
+    Option<GroupProblem>}, \code{encode\_group(colors: \&[Option<Rgba8>;
+    4], palette: \&[Rgba8]) -> Result<[(u8, u8); 4], GroupProblem>},
+    \code{approximate\_group(colors: \&[Option<Rgba8>], palette: \&[Rgba8])
+    -> Vec<Option<Rgba8>{}>} et \code{recolor(sprite: \&Sprite, old: Rgba8,
+    new: Rgba8) -> Option<Sprite>} ;
+  \item \code{sprite\_hardware::yjk} : \code{Luma} (\code{Full},
+    \code{Even}), \code{solve\_luma(colors, luma) -> Option<Group>},
+    \code{best\_luma(colors, luma) -> (Group, u32)}, \code{YaePixel}
+    (\code{Palette(u8)}, \code{Yjk(u8)}), \code{yae\_byte(px: YaePixel, i:
+    usize, j: i32, k: i32) -> u8} et \code{decode\_yae(b: [u8; 4]) ->
+    [Result<(u8, u8, u8), u8>; 4]} ; \code{solve} et \code{best} gardent
+    leur signature et leur résultat (délégation avec \code{Luma::Full}) ;
+  \item \code{sprite\_hardware::model} : variante
+    \code{Constraint::YjkPalette} (un \code{match} exhaustif sur
+    \code{Constraint} écrit hors du crate doit la traiter) ; méthode
+    \code{ModeProfile::base\_palette() -> Option<(PhysicalPalette,
+    usize)>} (listing~\ref{lst:base-palette}) ;
+    \code{attribute\_block()} vaut 4×1 pour \code{YjkPalette}, que
+    \code{screen\_constraint()} exclut ;
+  \item \code{sprite\_hardware::context} : \code{ColorContext::direct\_palette()
+    -> Vec<Rgba8>} ; \textbf{changement de comportement} de
+    \code{ColorContext::quantize} en mode direct : une couleur dont le RVB
+    égale une couleur de \code{direct\_palette()} est rendue telle quelle
+    (alpha de l'entrée) au lieu d'être arrondie par \code{snap\_direct} ;
+    rien ne change hors SCREEN~10/11, où \code{direct\_palette()} est vide ;
+  \item \code{sprite\_hardware::validate} : variantes
+    \code{BlockProblem::YaePartialMask} et \code{BlockProblem::YaeColors}
+    (même remarque sur les \code{match} exhaustifs), codes
+    \code{yae.group.mask} et \code{yae.group.colors} ;
+    \code{validate\_frame} accepte les couleurs de palette hors grille ;
+  \item \code{sprite\_hardware::profiles::msx2plus} : \code{MODES} compte
+    sept modes (\code{SW\_YJK}, \code{SW\_YAE} --- constante privée, mode
+    \code{sw-yae} ---, \code{HW\_SPRITE\_M2}, \code{SCREEN5} à
+    \code{SCREEN8}), partagés par \code{msx-turbo-r} ;
+    \code{profiles::planned::MSX2PLUS} et \code{MSX\_TURBO\_R} sont
+    \textbf{supprimées} (rupture pour un code qui les lisait ; le catalogue
+    donne \code{planned: \&[]}) ; \code{repair\_frame} et
+    \code{convert\_project} traitent la contrainte (fonctions privées
+    \code{repair\_yae}, \code{approximate\_yae}) ;
+  \item \code{sprite\_formats::native::msx2plus} :
+    \code{encode\_frame\_yae(frame: \&Frame, t: Transparency, palette:
+    \&[Rgba8]) -> Result<Vec<u8>, FormatError>} ;
+  \item \code{sprite\_formats::asm} : champ public \code{r25: Option<u8>}
+    ajouté à \code{Msx2BmpExample} ; \textbf{rupture d'API} : un littéral
+    \code{Msx2BmpExample \{ .. \}} écrit hors du crate doit le renseigner
+    (\code{None} reproduit la cartouche antérieure ; correction faite au
+    listing~\ref{lst:msx2-bitmap-api} et dans \crate{sprite-verify}) ;
+  \item \code{sprite\_formats::export} : exporteurs \code{Msx2PlusYae}
+    (\code{"msx2plus-yae"}) et \code{Msx2PlusYaeAsm}
+    (\code{"msx2plus-yae-asm"}), tous deux \code{EmulatorVerified} ; le
+    registre compte désormais 55~exporteurs (sortie de \code{sprite-cli
+    exporters} du 28~novembre 2026), dont les trois générateurs de code ;
+    l'import PNG reconstruit la palette et répare pour tout mode dont
+    \code{base\_palette()} n'est pas \code{None} (HAM et SCREEN~10/11), et
+    arrondit les pixels par \code{ColorContext::quantize} ;
+    \code{matrix.rs} décrit la contrainte (\enquote{\texttt{palette 16 ou
+    YJK à Y pair ; chrominance commune par groupe 4×1}}) ;
+  \item côté \crate{sprite-app} (binaire, API interne) : la méthode privée
+    \code{EditorApp::ham\_base\_ui(ui, ham, base)} devient
+    \code{direct\_palette\_ui(ui, kind: DirectPalette, base)}, avec
+    l'énumération privée \code{DirectPalette} (\code{Ham(HamMode)},
+    \code{Yae}) ; le dialogue d'entrée de palette lit
+    \code{base\_palette()} et, en SCREEN~10/11, exécute un
+    \code{Edit::Batch} (section~\ref{sec:edition-palette-direct}) ;
+  \item côté \crate{sprite-verify} (API interne) : module
+    \code{msx2plus\_yae} (\code{test\_project(machine)},
+    \code{run\_machine(machine, name)}), appelé par la fonction privée
+    \code{msx2plus::with\_msx2\_modes} ; \code{msx2\_sw::run\_mode}
+    renseigne \code{r25: None}.
+\end{itemize}
+
+L'extrait suivant a été compilé et exécuté hors dépôt le 28~novembre 2026
+contre le code courant (crate temporaire dépendant de \crate{sprite-core},
+\crate{sprite-hardware} et \crate{sprite-formats} par chemin), puis
+vérifié par \code{cargo clippy -{}- -D warnings} et \code{rustfmt} ; il
+reprend le groupe~0 de \code{yae\_reference\_vector}
+(tableau~\ref{tab:vec-yae}).
+
+\begin{lstlisting}[language=Rust,caption={[SCREEN~10/11 par l'API]Groupe
+  SCREEN~10/11, octets \code{msx2plus-yae} et cartouche avec R\#25
+  (extrait vérifié par compilation et exécution hors dépôt).},label={lst:yae-api}]
+use sprite_core::{Frame, HwColor, Ink, Point, Size, Transparency};
+use sprite_formats::asm::{Msx2BmpExample, msx2_bmp_example_rom};
+use sprite_formats::find_exporter;
+use sprite_formats::native::msx2plus::encode_frame_yae;
+use sprite_hardware::find_mode;
+use sprite_hardware::yae::{GroupProblem, group_problem, palette_rgba_of, rgba5};
+use sprite_hardware::yjk::{decode_yae, to_rgb5};
+
+fn main() {
+    let (_, mode) = find_mode("msx-turbo-r", "sw-yae").expect("mode SCREEN 10/11");
+    assert_eq!(mode.base_palette().map(|(_, n)| n), Some(16));
+    // Palette du sprite : noir, rouge, blanc (codes r << 6 | g << 3 | b).
+    let palette = palette_rgba_of(&[HwColor(0), HwColor(7 << 6), HwColor(0x1FF)]);
+    let yjk = |y| rgba5(to_rgb5(y, -7, 5));
+    // Une couleur YJK à côté d'un pixel transparent est refusée.
+    let partial = [Some(yjk(20)), None, Some(palette[1]), Some(palette[1])];
+    assert_eq!(
+        group_problem(&partial, &palette),
+        Some(GroupProblem::PartialMask)
+    );
+
+    let t = Transparency::Mask;
+    let mut f = Frame::new(Size::new(4, 1), 0).expect("taille valide");
+    for (x, c) in [yjk(20), palette[1], yjk(10), palette[2]]
+        .into_iter()
+        .enumerate()
+    {
+        f.paint(Point::new(x as i32, 0), Ink::Color(c.to_u32()), t);
+    }
+    let bytes = encode_frame_yae(&f, t, &palette).expect("groupe conforme");
+    assert_eq!(bytes, [0x00, 0xA5, 0x00, 0x18, 0x00, 0x51, 0x00, 0x2F]);
+    let px = decode_yae([bytes[1], bytes[3], bytes[5], bytes[7]]);
+    assert_eq!(px[0], Ok(to_rgb5(20, -7, 5)));
+    assert_eq!(px[1], Err(1));
+
+    let rom = msx2_bmp_example_rom(&Msx2BmpExample {
+        data: "sprite.yae",
+        palette: Some(("sprite.pal", 3)),
+        rom: "demo.rom",
+        r0: 0x0E,
+        bytes_per_line: 256,
+        fill: 0x08,
+        width_bytes: 4,
+        height: 1,
+        positions: &[(40, 16)],
+        r25: Some(0x18),
+    });
+    assert!(rom.contains("0x89, 0x18, 0x99, 0xFF"));
+    let asm = find_exporter("msx2plus-yae-asm").expect("exporteur enregistré");
+    assert!(asm.supports("msx2plus", "sw-yae"));
+    assert!(!asm.supports("msx2plus", "sw-yjk"));
+}
+\end{lstlisting}
+
+Les assertions passent. \code{palette\_rgba\_of} sert ici à fabriquer la
+palette sans projet ; dans l'application et les exporteurs, elle vient de
+\code{ColorContext::for\_sprite(mode, project, sprite).direct\_palette()}.
+\code{status\_for} vaut \code{EmulatorVerified} pour les deux exporteurs
+sur \code{msx2plus} et \code{msx-turbo-r} (section~\ref{sec:api-status}).
 
 \section{Enterprise 64/128, modes PIXEL, LPIXEL et ATTRIBUTE de Nick (jalon~5)}
 \label{sec:api-enterprise}
@@ -1685,7 +1864,11 @@ main la ligne des codes d'une frame et les registres de base, appeler
 \code{frame\_row} et \code{base\_codes}. Un \code{match} exhaustif sur
 \code{HamMode} ou \code{ViewMode} écrit hors du crate doit traiter la
 nouvelle variante. Pour obtenir le \code{HamMode} d'un mode, utiliser
-\code{ModeProfile::ham()} plutôt que de comparer des identifiants.
+\code{ModeProfile::ham()} plutôt que de comparer des identifiants ; pour
+traiter ensemble toutes les palettes de base d'un mode direct (registres
+HAM, palette de SCREEN~10/11), \code{ModeProfile::base\_palette()}
+(28~novembre 2026), qui donne leur palette physique et leur nombre
+maximal.
 
 L'extrait suivant est le corps du test \code{ham8\_reference\_vector}
 (fichier \fichier{native/amiga\_planar.rs} de \crate{sprite-formats}, exécuté par
@@ -1902,6 +2085,7 @@ projet est passé en argument ; l'option \code{-{}-scenes} positionne
     Dessin & \code{Document::begin\_stroke} / \code{stroke\_frame} / \code{end\_stroke} (mode strict : \code{validate\_frame} avant et après, puis \code{validate::new\_errors}), \code{paint\_points}, \code{shapes::*}, \code{Brush::stamp}, \code{flood\_region}, \code{Spray::emit}, \code{Clip} \\
     Image (menu) & \code{transform::*}, \code{apply\_filter} + \code{ColorContext::quantize}, \code{Document::replace\_frame}, \code{commit\_sprite} \\
     Réparer & \code{repair\_frame} puis \code{replace\_frame(\dots, EditMode::Assisted)} \\
+    Palette d'un mode direct & \code{ModeProfile::base\_palette}, \code{ColorContext::base} ; \code{Edit::Palette} (ajout, retrait), \code{Edit::PaletteEntry} (HAM) ou \code{Edit::Batch} de \code{PaletteEntry} et d'\code{Edit::Sprite} produits par \code{yae::recolor} (SCREEN~10/11) \\
     Diagnostics & \code{Document::report()} (\code{validate\_project} mis en cache par révision) ; clic : sélection de la frame et mise en évidence de \code{location.region} \\
     Convertir & \code{convert\_project}, aperçu des pertes, \code{Edit::Project} \\
     Exporter & \code{exporters\_for}, \code{run\_export}, \code{write\_outputs} ; avertissement préalable si \code{report().data\_errors()} n'est pas vide \\
@@ -1998,7 +2182,12 @@ le même jour dans un crate de même structure (sans \crate{sprite-render} ni
 \code{serde\_json}), puis vérifié par \code{cargo clippy -{}- -D warnings},
 et de nouveau le 28~novembre 2026 après l'ouverture des modes bitmap au
 MSX2+ et au turbo~R (assertions finales sur \code{msx2plus} et
-\code{msx-turbo-r}) ;
+\code{msx-turbo-r}), puis encore le 28~novembre 2026 après l'ajout du
+champ \code{Msx2BmpExample::r25}, qu'il renseigne désormais
+(\code{r25: None}) ; l'extrait de SCREEN~10/11
+(listing~\ref{lst:yae-api}) a été compilé et exécuté le même jour dans un
+crate de même structure, puis vérifié par \code{cargo clippy -{}- -D
+warnings} et \code{rustfmt} ;
 de même pour les extraits de l'Enterprise (listing~\ref{lst:ep-api}) et
 du DAI (listing~\ref{lst:dai-api}), vérifiés en outre par \code{cargo fmt
 -{}-check} ; l'extrait du Sinclair QL (listing~\ref{lst:ql-api}) a été

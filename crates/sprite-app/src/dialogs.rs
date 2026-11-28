@@ -989,7 +989,7 @@ fn import_body(app: &mut EditorApp, ui: &mut egui::Ui, st: &mut ImportState) -> 
                     | PaletteRule::HalfBrite,
                 ..
             }
-        ) || m.ham().is_some()
+        ) || m.base_palette().is_some()
     });
     ui.add_enabled(
         free,
@@ -1094,11 +1094,17 @@ fn palette_entry_body(
     let Some(mode) = app.doc.mode() else {
         return true;
     };
-    // Modes indexés, et registres de base d'un mode direct Hold-And-Modify.
-    if !mode.color.is_indexed() && mode.ham().is_none() {
+    // Modes indexés, et palette d'un mode direct (registres de base
+    // Hold-And-Modify, palette de SCREEN 10/11).
+    if !mode.color.is_indexed() && mode.base_palette().is_none() {
         return true;
     }
-    let physical = mode.color.physical();
+    let physical = mode
+        .base_palette()
+        .map_or(mode.color.physical(), |(p, _)| p);
+    let yae = mode
+        .constraints
+        .contains(&sprite_hardware::model::Constraint::YjkPalette);
     let half_brite = matches!(
         mode.color,
         ColorModel::Indexed {
@@ -1162,6 +1168,42 @@ fn palette_entry_body(
                 }) {
                     app.notify(e);
                 }
+            }
+        } else if yae
+            && let Some(before) = app
+                .doc
+                .project
+                .palettes
+                .get(pal_idx)
+                .and_then(|p| p.get(index))
+        {
+            // SCREEN 10/11 : les pixels de palette sont stockés par leur
+            // couleur ; ceux de l'ancienne couleur suivent l'entrée, dans
+            // une seule édition annulable.
+            let old = physical.to_rgba(before).unwrap_or(Rgba8::BLACK);
+            let new = physical.to_rgba(code).unwrap_or(Rgba8::BLACK);
+            let mut edits = vec![Edit::PaletteEntry {
+                palette: pal_idx,
+                index,
+                before,
+                after: code,
+            }];
+            for (at, s) in app.doc.project.sprites() {
+                if s.palette == pal_idx
+                    && let Some(after) = sprite_hardware::yae::recolor(s, old, new)
+                {
+                    edits.push(Edit::Sprite {
+                        at,
+                        before: Box::new(s.clone()),
+                        after: Box::new(after),
+                    });
+                }
+            }
+            if let Err(e) = app.doc.execute(Edit::Batch {
+                label: format!("entrée de palette {index}"),
+                edits,
+            }) {
+                app.notify(e);
             }
         } else if let Some(before) = app
             .doc
@@ -1358,6 +1400,9 @@ fn mode_info(app: &EditorApp, ui: &mut egui::Ui) {
                     }
                     Constraint::YjkGroups => {
                         "groupes YJK de 4×1 (chrominance commune, masque par groupe)".into()
+                    }
+                    Constraint::YjkPalette => {
+                        "16 couleurs de palette (masque au pixel près) ou YJK à luminance paire (chrominance commune par groupe de 4×1, groupe opaque)".into()
                     }
                     Constraint::UniformBlockMask { block } => format!(
                         "masque par bloc {}×{} (entièrement opaque ou transparent)",

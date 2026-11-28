@@ -429,7 +429,10 @@ un fichier tronqué.
   \item[Import (\code{import})] \code{import\_png(bytes, mode, palette, sprite,
     \&ImportOptions)} : découpe en cellules, seuil d'alpha (128 par défaut),
     stratégie de palette \code{MapToCurrent} ou \code{Rebuild} (palettes libres
-    seulement, par \code{quantize::free\_palette}, qui réserve l'entrée
+    et palettes de base des modes directs --- registres HAM, palette de
+    SCREEN~10/11, \code{ModeProfile::base\_palette()} ---, par
+    \code{quantize::free\_palette}, qui réserve l'entrée
     transparente d'un mode \code{Transparency::Index}, section~\ref{sec:quantize}) ; le résultat peut violer les contraintes locales, ce que le
-    validateur signale.
+    validateur signale, sauf en HAM et en SCREEN~10/11, où l'import applique
+    \code{repair\_frame} et reporte ses actions dans les notes.
 \end{description}

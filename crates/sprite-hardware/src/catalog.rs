@@ -161,8 +161,8 @@ const IMPLEMENTED: &[MachineProfile] = &[
         family: "MSX",
         models: &["MSX2+ (V9958)"],
         modes: msx2plus::MODES,
-        planned: planned::MSX2PLUS,
-        notes: "Sprites logiciels en SCREEN 12 (YJK) ; modes du MSX2 : sprites matériels (mode 2) et SCREEN 5 à 8.",
+        planned: &[],
+        notes: "Sprites logiciels en SCREEN 12 (YJK) et SCREEN 10/11 (YJK + palette) ; modes du MSX2 : sprites matériels (mode 2) et SCREEN 5 à 8.",
     },
     MachineProfile {
         id: "msx-turbo-r",
@@ -173,8 +173,8 @@ const IMPLEMENTED: &[MachineProfile] = &[
         // graphiques sont identiques, seuls le processeur (R800) et les
         // périphériques changent (référence `msx-turbo-r`).
         modes: msx2plus::MODES,
-        planned: planned::MSX_TURBO_R,
-        notes: "Même VDP V9958 que le MSX2+ : sprites logiciels en SCREEN 12 (YJK) et modes du MSX2 (sprites matériels, SCREEN 5 à 8). Le cahier annonçait 512×512 en 256 couleurs : ce mode n'existe pas.",
+        planned: &[],
+        notes: "Même VDP V9958 que le MSX2+ : sprites logiciels en SCREEN 12 (YJK), SCREEN 10/11 (YJK + palette) et modes du MSX2 (sprites matériels, SCREEN 5 à 8). Le cahier annonçait 512×512 en 256 couleurs : ce mode n'existe pas.",
     },
     MachineProfile {
         id: "cpc-plus",

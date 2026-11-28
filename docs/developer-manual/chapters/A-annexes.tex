@@ -33,7 +33,7 @@ crates/
                         tools/{mod,shapes,brush,fill,spray,transform,filter,clipboard}.rs
   sprite-hardware/src/  lib.rs model.rs catalog.rs context.rs validate.rs
                         scene.rs clash.rs repair.rs quantize.rs convert.rs
-                        yjk.rs
+                        yjk.rs yae.rs ham.rs
                         profiles/{mod,pc,vga,spectrum,c64,cpc,msx1,ti99,
                                   msx2,msx2plus,cpcplus,amiga,sam,atari,
                                   next,thomson,oric,archimedes,enterprise,
@@ -52,7 +52,8 @@ crates/
                         dialogs.rs tools.rs icons.rs scene_view.rs
   sprite-app/assets/    icons.png
   sprite-verify/src/    main.rs capture.rs spectrum.rs c64.rs cpc.rs
-                        cpcplus.rs msx.rs msxemu.rs msx2_sw.rs msx2plus.rs sam.rs
+                        cpcplus.rs msx.rs msxemu.rs msx2_sw.rs msx2plus.rs
+                        msx2plus_yae.rs sam.rs
                         amiga.rs aga.rs amiga_sw.rs atari.rs next.rs
                         oric.rs thomson.rs vga.rs archimedes.rs enterprise.rs
                         dai.rs ql.rs apple2.rs apple2gs.rs
@@ -269,7 +270,13 @@ docs/
     (\code{capture::display}, \code{SPRITE\_VERIFY\_DISPLAY}) ; les cibles
     \code{dai} et \code{enterprise} (MAME, \code{-video none}) n'en ont pas
     besoin.
-  \item[YJK] codage de couleur du V9958 (MSX2+, SCREEN~12) : par groupe de
-    4~pixels, une luminance Y par pixel et une chrominance (J, K) commune ;
-    19\,268 couleurs distinctes (module \code{sprite\_hardware::yjk}).
+  \item[YJK] codage de couleur du V9958 (MSX2+, turbo~R ; SCREEN~12) : par
+    groupe de 4~pixels, une luminance Y par pixel et une chrominance (J, K)
+    commune ; 19\,268 couleurs distinctes (module
+    \code{sprite\_hardware::yjk}).
+  \item[YJK + palette (YAE)] SCREEN~10/11 du V9958 (R\#25 = \hex{\&18}) :
+    le bit~3 de chaque octet (attribut~A) choisit entre une des 16~couleurs
+    de la palette et une couleur YJK à luminance paire (12\,499~couleurs) ;
+    la chrominance du groupe reste dans les bits 2--0 (module
+    \code{sprite\_hardware::yae}, section~\ref{sec:mat-msx2-yae}).
 \end{description}

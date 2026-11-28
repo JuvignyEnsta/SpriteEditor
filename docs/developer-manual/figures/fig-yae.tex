@@ -1,0 +1,99 @@
+% MSX2+ et turbo R, SCREEN 10/11 (YJK + palette, R#25 = &18) : octet VRAM
+% des deux sortes de pixels, format msx2plus-yae (masque + octet VRAM par
+% pixel) avec le vecteur de référence, et classement d'un groupe de 4 pixels.
+% Sources : crates/sprite-hardware/src/yjk.rs (yae_byte, decode_yae, Luma ;
+% test yae_even_luma_and_attribute), crates/sprite-hardware/src/yae.rs
+% (group_problem, encode_group ; test groups_positive_and_negative) et
+% crates/sprite-formats/src/native/msx2plus.rs (encode_frame_yae ; test
+% yae_reference_vector : 00 A5 00 18 00 51 00 2F 07 28 FF 00 07 18 FF 00,
+% palette [noir, rouge 7<<6, blanc 0x1FF], J = -7, K = 5).
+\begin{tikzpicture}[
+    bit/.style={draw, minimum width=0.8cm, minimum height=0.55cm, font=\scriptsize\ttfamily, inner sep=0pt},
+    hdr/.style={font=\tiny\ttfamily, minimum width=0.8cm},
+    ttl/.style={font=\footnotesize\bfseries, anchor=east},
+    txt/.style={font=\scriptsize, anchor=west, align=left, text width=#1},
+    txt/.default=5.2cm,
+    byte/.style={draw, minimum width=0.9cm, minimum height=0.55cm, font=\scriptsize\ttfamily, inner sep=0pt},
+    lbl/.style={font=\scriptsize\itshape, inner sep=1pt}]
+  % --- Octet VRAM : numéros de bits -------------------------------------------
+  \foreach \b [count=\i from 0] in {7,6,5,4,3,2,1,0}
+    \node[hdr] at (\i*0.8, 0.5) {b\b};
+
+  % Pixel de palette (A = 1)
+  \node[ttl] at (-0.6,0) {palette (A = 1)};
+  \foreach \t [count=\i from 0] in {3,2,1,0}
+    \node[bit, fill=traithead] at (\i*0.8,0) {I.\t};
+  \node[bit, fill=appnode] at (4*0.8,0) {A=1};
+  \foreach \t [count=\i from 5] in {2,1,0}
+    \node[bit, fill=enumhead] at (\i*0.8,0) {C.\t};
+
+  % Pixel YJK (A = 0)
+  \node[ttl] at (-0.6,-0.75) {YJK (A = 0)};
+  \foreach \t [count=\i from 0] in {4,3,2,1}
+    \node[bit, fill=classhead] at (\i*0.8,-0.75) {Y.\t};
+  \node[bit, fill=appnode] at (4*0.8,-0.75) {A=0};
+  \foreach \t [count=\i from 5] in {2,1,0}
+    \node[bit, fill=enumhead] at (\i*0.8,-0.75) {C.\t};
+
+  \node[txt=7.6cm, anchor=north west] at (6.75,0.8) {I : index de palette (0--15, 16 couleurs parmi 512, codes
+    \texttt{r <{}< 6 | g <{}< 3 | b}). Y : luminance sur 5~bits, \textbf{paire}
+    ($Y = 2 \times$ bits 7--4, le bit~0 de Y étant la place de A ; \texttt{Luma::Even}).
+    C : 3~bits de la chrominance (J, K) du groupe, \emph{dans les deux cas} :
+    K bas (octet~0), K haut (octet~1), J bas (octet~2), J haut (octet~3) ;
+    un pixel de palette les porte sans les utiliser (\texttt{yjk::yae\_byte}).};
+
+  % --- Format msx2plus-yae, vecteur yae_reference_vector ----------------------
+  \begin{scope}[yshift=-0.6cm]
+  \node[txt=15cm] at (-3.6,-1.75) {Vecteur \texttt{yae\_reference\_vector} : palette
+    [noir, rouge, blanc] ; $K = 5$ (\texttt{000101}), $J = -7$ (\texttt{111001}) ;
+    pixels YJK $Y = 20$ et $Y = 10$ ; pixels de palette 1 (rouge) et 2 (blanc).};
+  \node[ttl] at (-0.6,-2.55) {groupe 0};
+  \foreach \m/\d/\f/\l [count=\i from 0] in {
+      00/A5/classhead/{YJK, Y = 20}, 00/18/traithead/{palette 1},
+      00/51/classhead/{YJK, Y = 10}, 00/2F/traithead/{palette 2}} {
+    \node[byte, fill=white] at (\i*1.9,-2.55) {\m};
+    \node[byte, fill=\f] (g0\i) at (\i*1.9+0.9,-2.55) {\d};
+    \node[lbl, below=0pt of g0\i, xshift=-4.5mm] {\l};
+  }
+  \node[txt=6.2cm] at (7.4,-2.55) {un pixel YJK : groupe entièrement opaque,
+    masque \texttt{00}, octets complets (chrominance 5, 0, 1, 7 en bits 2--0)};
+  \node[ttl] at (-0.6,-3.75) {groupe 1};
+  \foreach \m/\d/\f/\s/\l [count=\i from 0] in {
+      07/28/traithead/solid/{palette 2}, FF/00/white/dashed/{transparent},
+      07/18/traithead/solid/{palette 1}, FF/00/white/dashed/{transparent}} {
+    \node[byte, fill=enumhead] at (\i*1.9,-3.75) {\m};
+    \node[byte, fill=\f, \s] (g1\i) at (\i*1.9+0.9,-3.75) {\d};
+    \node[lbl, below=0pt of g1\i, xshift=-4.5mm] {\l};
+  }
+  \node[txt=6.2cm] at (7.4,-3.75) {palette seulement : masque \texttt{07} par pixel
+    opaque, octet \texttt{index <{}< 4 | 08} ; VRAM = (VRAM AND masque) OR octet :
+    les bits 2--0 de l'écran (sa chrominance) sont conservés};
+
+  % --- Classement d'un groupe (yae::group_problem, yae::encode_group) ---------
+  \node[flowstep=2.7cm, font=\scriptsize] (g) at (-1.9,-6.0) {groupe 4×1 : couleurs,
+    \texttt{None} = transparent ; pixel de palette = couleur \emph{égale} à une entrée};
+  \node[flowdec] (d1) at (1.9,-6.0) {tout\\transparent ?};
+  \node[flowdec] (d2) at (5.5,-6.0) {un pixel\\YJK ?};
+  \node[flowdec] (d3) at (9.1,-6.0) {un pixel\\transparent ?};
+  \node[flowdec] (d4) at (12.7,-6.0) {\texttt{solve\_luma}\\(YJK, \texttt{Even})};
+  \node[flowok, text width=2.6cm, font=\scriptsize] (ok) at (16.3,-6.0) {groupe opaque :\\
+    \texttt{(00, yae\_byte)} ×4};
+  \node[flowok, text width=2.6cm, font=\scriptsize] (t) at (1.9,-7.7) {\texttt{(FF, 00)} ×4 :\\écran conservé};
+  \node[flowok, text width=2.6cm, font=\scriptsize] (p) at (5.5,-7.7) {\texttt{(07, i <{}< 4 | 08)}\\transparents : \texttt{(FF, 00)}};
+  \node[flowerr, text width=2.6cm] (e1) at (9.1,-7.7) {PartialMask\\yae.group.mask};
+  \node[flowerr, text width=2.6cm] (e2) at (12.7,-7.7) {Colors\\yae.group.colors};
+  \draw[flowarrow] (g) -- (d1);
+  \draw[flowarrow] (d1) -- node[above, lbl] {non} (d2);
+  \draw[flowarrow] (d2) -- node[above, lbl] {oui} (d3);
+  \draw[flowarrow] (d3) -- node[above, lbl] {non} (d4);
+  \draw[flowarrow] (d4) -- node[above, lbl] {trouvé} (ok);
+  \draw[flowarrow] (d1) -- node[right, lbl] {oui} (t);
+  \draw[flowarrow] (d2) -- node[right, lbl] {non} (p);
+  \draw[flowarrow] (d3) -- node[right, lbl] {oui} (e1);
+  \draw[flowarrow] (d4) -- node[right, lbl] {échec} (e2);
+  \node[txt=18cm] at (-3.6,-8.75) {Les deux erreurs sont celles du validateur
+    (\texttt{block\_issues}, contrainte \texttt{YjkPalette}) et de l'encodeur
+    (\texttt{NotCompliant}) ; le mode assisté les répare par \texttt{yae::approximate\_group}.
+    Adresse VRAM d'un pixel : $256 \times y + x$, $x$ multiple de 4 pour l'origine du sprite.};
+  \end{scope}
+\end{tikzpicture}

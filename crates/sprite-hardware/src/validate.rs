@@ -675,9 +675,11 @@ pub fn validate_frame(
             b_bits,
             alpha,
         } => {
+            let palette = ctx.direct_palette();
             let unq = collect_points(frame, |_, v| {
                 let c = Rgba8::from_u32(v);
                 crate::context::snap_direct(c, r_bits, g_bits, b_bits, true) != c
+                    && !palette.iter().any(|p| p.to_rgb24() == c.to_rgb24())
             });
             if let Some((count, rect)) = unq {
                 out.push(diag(
@@ -764,6 +766,12 @@ pub enum BlockProblem {
     PartialMask,
     /// Couleurs d'un groupe YJK sans chrominance commune.
     YjkColors,
+    /// SCREEN 10/11 : pixel YJK dans un groupe qui contient un pixel
+    /// transparent.
+    YaePartialMask,
+    /// SCREEN 10/11 : pixels YJK du groupe sans chrominance commune à
+    /// luminance paire.
+    YaeColors,
     /// Haute résolution Apple II : deux groupes de couleurs (violet/vert et
     /// bleu/orange) dans un même octet de 7 points de l'écran.
     HgrGroups {
@@ -865,6 +873,22 @@ impl BlockIssue {
                 ),
                 "quantifier le groupe en YJK (réparation assistée)",
             ),
+            BlockProblem::YaePartialMask => (
+                format!(
+                    "groupe de 4 pixels ({}, {}) : une couleur YJK (hors palette) à côté d'un pixel transparent",
+                    self.rect.x, self.rect.y
+                ),
+                "n'utiliser que des couleurs de la palette dans ce groupe, ou le rendre entièrement opaque (réparation assistée : couleurs de palette les plus proches)",
+            ),
+            BlockProblem::YaeColors => (
+                format!(
+                    "couleurs YJK du groupe ({}, {}) sans chrominance commune à luminance paire : {}",
+                    self.rect.x,
+                    self.rect.y,
+                    names.join(", ")
+                ),
+                "employer des couleurs de la palette ou une chrominance commune (réparation assistée)",
+            ),
             BlockProblem::HgrGroups { byte } => (
                 format!(
                     "ligne {}, octet {byte} de la ligne (points {} à {}) : violet ou vert et bleu ou orange dans le même octet ; le bit 7 de l'octet choisit un seul groupe (violet/vert ou bleu/orange)",
@@ -942,7 +966,7 @@ pub fn block_issues(
 ) -> Vec<BlockIssue> {
     let block = match constraint {
         Constraint::ColorsPerBlock { block, .. } | Constraint::BrightHalves { block } => block,
-        Constraint::YjkGroups => Size::new(4, 1),
+        Constraint::YjkGroups | Constraint::YjkPalette => Size::new(4, 1),
         Constraint::UniformBlockMask { block } => block,
         Constraint::SpectrumAttributes => Size::new(8, 8),
         Constraint::ColorsPerSpriteLine { .. }
@@ -971,6 +995,33 @@ pub fn block_issues(
             }
             if constraint == Constraint::AppleHgrGroups {
                 out.extend(hgr_row_issues(ctx, frame, transparency, rect.y));
+                continue;
+            }
+            if constraint == Constraint::YjkPalette {
+                let colours: Vec<Option<Rgba8>> = rect
+                    .points()
+                    .map(|p| {
+                        frame
+                            .is_opaque(p, transparency)
+                            .then(|| Rgba8::from_u32(frame.pixels.get(p).unwrap_or(0)))
+                    })
+                    .collect();
+                let palette = ctx.direct_palette();
+                match crate::yae::group_problem(&colours, &palette) {
+                    Some(crate::yae::GroupProblem::PartialMask) => out.push(BlockIssue {
+                        code: "yae.group.mask",
+                        rect,
+                        problem: BlockProblem::YaePartialMask,
+                        usage,
+                    }),
+                    Some(crate::yae::GroupProblem::Colors) => out.push(BlockIssue {
+                        code: "yae.group.colors",
+                        rect,
+                        problem: BlockProblem::YaeColors,
+                        usage,
+                    }),
+                    None => {}
+                }
                 continue;
             }
             let codes = distinct_codes(ctx, &usage);
@@ -1041,7 +1092,9 @@ pub fn block_issues(
                     }
                 }
                 // Traitée avant le match (ham_row_issue).
-                Constraint::HoldAndModify(_) | Constraint::AppleHgrGroups => {}
+                Constraint::HoldAndModify(_)
+                | Constraint::AppleHgrGroups
+                | Constraint::YjkPalette => {}
                 Constraint::BrightHalves { .. } => {
                     // Index distincts (la moitié de la CLUT dépend de l'index).
                     let halves: Vec<Px> = usage.iter().map(|&(i, _)| i / 8).collect();
@@ -1240,6 +1293,63 @@ mod tests {
         let fixed = crate::repair::repair_frame(mode, &ctx, p.frame(fr()).unwrap()).unwrap();
         *p.frame_mut(fr()).unwrap() = fixed.frame;
         assert!(!validate_project(&p).has_errors(), "{:?}", codes(&p));
+    }
+
+    #[test]
+    fn yae_groups_positive_and_negative() {
+        // SCREEN 10/11 : palette (masque au pixel près) ou YJK à Y pair
+        // (chrominance commune, groupe opaque).
+        let (_, mode) = find_mode("msx2plus", "sw-yae").unwrap();
+        let mut p = Project::new(
+            "t",
+            "msx2plus",
+            "sw-yae",
+            default_palette(mode),
+            Size::new(8, 1),
+            0,
+        )
+        .unwrap();
+        let pal = crate::yae::palette_rgba_of(&p.palettes[0].entries);
+        let yjk = |y, j, k| crate::yae::rgba5(crate::yjk::to_rgb5(y, j, k)).to_u32();
+        for x in 0..8 {
+            paint(&mut p, x, 0, pal[(x % 4 + 4) as usize].to_u32());
+        }
+        p.frame_mut(fr())
+            .unwrap()
+            .paint(Point::new(5, 0), Ink::Erase, Transparency::Mask);
+        let codes = |p: &Project| {
+            validate_project(p)
+                .diagnostics
+                .iter()
+                .map(|d| d.code)
+                .collect::<Vec<_>>()
+        };
+        // Positif : couleurs de palette, groupe masqué au pixel près.
+        assert!(!validate_project(&p).has_errors(), "{:?}", codes(&p));
+        // Positif : YJK de même chrominance + palette, groupe opaque.
+        paint(&mut p, 0, 0, yjk(20, -7, 5));
+        paint(&mut p, 2, 0, yjk(10, -7, 5));
+        assert!(!validate_project(&p).has_errors(), "{:?}", codes(&p));
+        // Négatif : Y impair (SCREEN 12 seulement).
+        paint(&mut p, 2, 0, yjk(9, 0, 0));
+        assert!(codes(&p).contains(&"yae.group.colors"), "{:?}", codes(&p));
+        paint(&mut p, 2, 0, yjk(10, -7, 5));
+        // Négatif : couleur YJK à côté d'un pixel transparent.
+        paint(&mut p, 4, 0, yjk(20, -7, 5));
+        assert!(codes(&p).contains(&"yae.group.mask"), "{:?}", codes(&p));
+        // Négatif : couleur ni de palette ni sur la grille 5 bits.
+        paint(&mut p, 6, 0, Rgba8::rgb(1, 2, 3).to_u32());
+        assert!(codes(&p).contains(&"frame.quantization"), "{:?}", codes(&p));
+        // La réparation assistée rend le sprite conforme sans arrondir les
+        // couleurs de palette.
+        let ctx = crate::ColorContext::for_sprite(mode, &p, &p.sheets[0].sprites[0]);
+        let fixed = crate::repair::repair_frame(mode, &ctx, p.frame(fr()).unwrap()).unwrap();
+        *p.frame_mut(fr()).unwrap() = fixed.frame;
+        assert!(!validate_project(&p).has_errors(), "{:?}", codes(&p));
+        assert_eq!(
+            p.frame(fr()).unwrap().pixels.get(Point::new(1, 0)),
+            Some(pal[5].to_u32())
+        );
     }
 
     #[test]
