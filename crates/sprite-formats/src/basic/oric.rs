@@ -484,7 +484,9 @@ pub fn blob(sprites: &[SpriteData], slots: u8) -> Result<(u16, Vec<u8>), FormatE
     }
     let base = (usize::from(BLOCK_END) - len) & !0xFF;
     let mut out = OB_CODE.to_vec();
-    let shift = ((base - usize::from(CODE_ORG)) >> 8) as u8;
+    // Décalage de page, modulo 256 : la base peut être sous CODE_ORG
+    // (bloc de plus de 6 Kio).
+    let shift = ((base >> 8) as u8).wrapping_sub((CODE_ORG >> 8) as u8);
     for &at in &OB_RELOC {
         let b = &mut out[usize::from(at)];
         *b = b.wrapping_add(shift);
@@ -806,6 +808,16 @@ mod tests {
             height: 1,
         }];
         assert!(blob(&wide, 0).is_err());
+        // Bloc de plus de 6 Kio : base sous CODE_ORG, poids forts relogés
+        // vers le bas.
+        let large = vec![SpriteData {
+            frames: vec![vec![0x80; 3200]; 2],
+            cells: 20,
+            height: 80,
+        }];
+        let (lb, l) = blob(&large, 1).unwrap();
+        assert!(lb < CODE_ORG);
+        assert_eq!(l[2], OB_CODE[2] - ((CODE_ORG - lb) >> 8) as u8);
         let big = vec![SpriteData {
             frames: vec![vec![0; 16000]; 3],
             cells: 40,

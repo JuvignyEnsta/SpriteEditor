@@ -4940,10 +4940,21 @@ impl Exporter for ZxBoriel {
                 ctx.base, ctx.base, ctx.base
             ),
         );
+        if slots > 0 {
+            manifest.push(format!(
+                "fonds : {slots} tampon(s) de {} octets (zxb_fonds) ; SpriteShowSave(tampon, sprite, x, y, frame) sauve le fond puis affiche, SpriteRestore(tampon) le restaure.",
+                crate::basic::zx::slot_size(&sprites)
+            ));
+        }
         if example.is_some() {
-            manifest.push(
-                "exemple : premier sprite au centre, frames enchaînées (PAUSE), effacées par PRINT AT d'espaces.".into(),
-            );
+            manifest.push(format!(
+                "exemple : premier sprite au centre, frames enchaînées (PAUSE), {}.",
+                if slots > 0 {
+                    "le tampon de fond 0 restaure ce que la frame précédente recouvrait"
+                } else {
+                    "effacées par PRINT AT d'espaces"
+                }
+            ));
         }
         Ok(ExportOutput {
             files: vec![OutputFile {
@@ -5170,9 +5181,21 @@ impl Exporter for MsxBasic {
             "{}.dsk : disquette 720 Ko, SPRITES.BAS et AUTOEXEC.BAS (RUN\"SPRITES.BAS\") lancé au démarrage du Disk BASIC.",
             ctx.base
         ));
+        let slots = crate::basic::slots(ctx.options)?;
+        if slots > 0 {
+            manifest.push(format!(
+                "fonds : {slots} tampon(s) de {} octets en fin de bloc ; POKE B+11,tampon avant U=USR(0) sauve le fond puis affiche (255 : sans sauvegarde), POKE B+11,tampon : U=USR1(0) le restaure.",
+                crate::basic::msx_bmp::slot_size(&sprites)
+            ));
+        }
         if let Some(l) = g.example_line {
             manifest.push(format!(
-                "exemple à partir de la ligne {l} : premier sprite au centre, frames enchaînées (TIME), effacées par LINE …,0,BF."
+                "exemple à partir de la ligne {l} : premier sprite au centre, frames enchaînées (TIME), {}.",
+                if slots > 0 {
+                    "le tampon de fond 0 restaure ce que la frame précédente recouvrait"
+                } else {
+                    "effacées par LINE …,0,BF"
+                }
             ));
         }
         Ok(ExportOutput {
@@ -5795,9 +5818,25 @@ fn ql_basic_export(
     manifest.push(
         "chargement : copier le fichier sur un microdrive ou une disquette (nom QDOS en _bas), puis LRUN mdv1_<nom>_bas ; RESPR réserve la mémoire jusqu'à la réinitialisation (RUN une seule fois par session).".into(),
     );
+    let slots = crate::basic::slots(ctx.options)?;
+    if slots > 0 {
+        manifest.push(format!(
+            "fonds : {slots} tampon(s) de {} octets en fin de zone RESPR ; {}.",
+            crate::basic::ql::slot_size(&sprites),
+            match family {
+                Family::Call => "CALL a+8,tampon,sprite,x,y,frame sauve le fond puis affiche, CALL a+12,tampon le restaure",
+                Family::Procedure => "SPRITE tampon,sprite,x,y,frame sauve le fond puis affiche, EFFACE tampon le restaure",
+            }
+        ));
+    }
     if let Some(l) = g.example_line {
         manifest.push(format!(
-            "exemple à partir de la ligne {l} : premier sprite au centre, frames enchaînées (PAUSE), effacées par BLOCK."
+            "exemple à partir de la ligne {l} : premier sprite au centre, frames enchaînées (PAUSE), {}.",
+            if slots > 0 {
+                "le tampon de fond 0 restaure ce que la frame précédente recouvrait"
+            } else {
+                "effacées par BLOCK"
+            }
         ));
     }
     Ok(ExportOutput {
@@ -5831,7 +5870,8 @@ impl Exporter for QlBasic {
          chargeur des DATA (somme de contrôle par ligne, hexadécimal ou décimal), bloc 68008 indépendant \
          de la position (préambule qlb, ql_draw_masked, table des sprites, frames ql-linear masquées) ; \
          CALL a+4,sprite,x,y,frame (D1–D4), x en points du mode arrondi au mot, y = ligne ; un sprite qui \
-         sortirait de l'écran n'est pas dessiné. Exemple : premier sprite au centre, effacé par BLOCK. \
+         sortirait de l'écran n'est pas dessiné. CALL a+8,tampon,… sauve le fond, CALL a+12,tampon le restaure. \
+         Exemple : premier sprite au centre, animé par restauration du fond. \
          Vérifié dans sQLux (ROM Minerva 1.98) : sprite-verify ql-basic."
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
