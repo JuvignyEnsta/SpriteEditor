@@ -353,6 +353,12 @@
     512~octets). Celle de \id{msx-basic-sprites} et de \id{msx-basic}
     contient \fichier{SPRITES.BAS} et \fichier{AUTOEXEC.BAS}
     (section~\ref{sec:basic-msx-charger}).
+  \item[Disquette \fichier{.mgt}] image d'une disquette du SAM Coupé :
+    80~pistes, 2~faces, 10~secteurs de 512~octets (819\,200~octets),
+    répertoire SAMDOS sur les quatre premières pistes. Celle de
+    \id{sam-basic} et de \id{sam-basic-ext} contient seulement le
+    programme tokenisé \fichier{auto}, lancé au \texttt{BOOT}
+    (section~\ref{sec:basic-sam-charger}).
   \item[DLGR] double basse résolution de l'Apple~//e : 80×48 blocs de
     16 couleurs ; chaque colonne de la page texte montre un octet de la
     mémoire auxiliaire puis un octet de la mémoire principale
@@ -524,6 +530,11 @@
     C'est le seul \enquote{mode vidéo} de la machine ; le programme
     d'exemple de \id{dai-asm} construit la sienne
     (section~\ref{sec:dai-liste}).
+  \item[LMPR] registre de pagination basse du SAM Coupé (port~250) : il
+    choisit la page de mémoire vue en \texttt{\&0000} (et la suivante en
+    \texttt{\&4000}) et, par son bit~5, remplace la ROM~0 par de la RAM.
+    Le bloc des exports BASIC du SAM y projette la page de l'écran pendant
+    le dessin (figure~\ref{fig:basic-sam}).
   \item[Locomotive BASIC] BASIC en ROM de l'Amstrad CPC, langage des programmes produits par
     \id{cpc-basic} et \id{cpc-basic-ext} (chapitre~\ref{chap:basic}).
   \item[LOCT] bit~9 de \texttt{BPLCON3} sur Amiga AGA : à~0, une écriture
@@ -773,6 +784,12 @@
     placement~1 est devant, comme le sprite matériel~0 des VDP et du VIC-II.
     Au-delà d'une limite par ligne, ce sont les sprites de plus faible
     priorité qui ne sont pas affichés.
+  \item[Procédure (SAM BASIC)] sous-programme nommé, défini par
+    \texttt{DEF PROC nom paramètres} \ldots{} \texttt{END PROC} et appelé
+    par son nom comme une instruction. Le SAM BASIC range dans chaque appel
+    un pointeur caché vers la ligne \texttt{DEF PROC}. \id{sam-basic-ext}
+    définit ainsi \texttt{sprite}, \texttt{spritef} et \texttt{efface}
+    (section~\ref{sec:basic-sam-appel}).
   \item[Procédure résidente] sur le Sinclair QL, nouvelle instruction du
     SuperBASIC écrite en langage machine, chargée dans la zone réservée par
     \texttt{RESPR} et reliée au SuperBASIC par \texttt{BP.INIT} ; elle
@@ -871,6 +888,15 @@
     fonction \texttt{KL LOG EXT} (\texttt{\&BCD1}) du firmware ;
     \id{cpc-basic-ext} installe ainsi \texttt{|SPRITE}
     (section~\ref{sec:basic-appel}).
+  \item[SAM BASIC] BASIC en ROM du SAM Coupé (ROM~3.0), langage des
+    programmes produits par \id{sam-basic} et \id{sam-basic-ext} : mots-clés
+    tokenisés sur un ou deux octets, nombres suivis de leur forme binaire,
+    procédures (\texttt{DEF PROC}), \texttt{CALL} avec paramètres.
+  \item[SAMDOS] système de disquette du SAM Coupé, chargé depuis la
+    disquette au \texttt{BOOT} ; il lance alors le premier fichier nommé
+    \fichier{auto\ldots}. SimCoupe le fournit quand la disquette n'en
+    contient pas, ce qui est le cas de celle des exports BASIC
+    (section~\ref{sec:basic-sam-charger}).
   \item[\fichier{.sbt}] fichier binaire que SimCoupe charge en
     \texttt{\&8000} et exécute ; produit par sjasmplus à partir de
     l'\fichier{exemple.asm} de l'export \id{sam-asm}.
@@ -1008,7 +1034,9 @@
     les nombres restent en clair ; le \fichier{.prg} des exports BASIC du
     C64 contient le programme tokenisé (section~\ref{sec:basic-c64}). Le
     SuperBASIC du QL tokenise lui-même le texte qu'il charge : les exports
-    du QL ne produisent que le texte.
+    du QL ne produisent que le texte. Sur SAM Coupé, les exports BASIC
+    écrivent la forme tokenisée sur la disquette \fichier{.mgt}
+    (section~\ref{sec:basic-sam}).
   \item[Tramage] (\emph{dithering}) alternance de points de couleurs
     différentes que l'œil mélange ; en mode 640 de l'Apple IIGS, seul
     moyen d'obtenir une teinte unie autre que le noir ou le blanc avec la

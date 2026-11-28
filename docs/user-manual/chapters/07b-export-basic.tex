@@ -14,7 +14,7 @@ charger tel quel dans un émulateur ou sur la machine, le recopier au
 clavier, ou y ajouter son propre programme.
 
 \begin{verif}[État au 28 novembre 2026]
-Sept machines sont traitées pour l'instant, avec quatorze exporteurs
+Huit machines sont traitées pour l'instant, avec seize exporteurs
 \textbf{validés par émulateur}
 (section~\ref{sec:basic-verif}) :
 \begin{itemize}
@@ -55,7 +55,13 @@ Sept machines sont traitées pour l'instant, avec quatorze exporteurs
     \id{oric-basic-ext}, qui l'attache à l'instruction \texttt{!} de
     l'Atmos, \texttt{! sprite,x,y,frame} (famille~B) ; Oricutron,
     cassette \fichier{.tap} tokenisée par l'éditeur ; Oric-1 non vérifié ;
-    section~\ref{sec:basic-oric}.
+    section~\ref{sec:basic-oric} ;
+  \item le \textbf{SAM Coupé} (MODE~1 à~4, SAM BASIC) : \id{sam-basic},
+    routine Z80 en \texttt{DATA} appelée par
+    \texttt{CALL b,sprite,x,y,frame} (famille~A), et \id{sam-basic-ext},
+    qui l'enveloppe dans les procédures \texttt{sprite}, \texttt{spritef}
+    et \texttt{efface} (famille~B) ; SimCoupe, disquette \fichier{.mgt}
+    tokenisée par l'éditeur ; section~\ref{sec:basic-sam}.
 \end{itemize}
 Depuis la \textbf{seconde tranche} (même date), les exporteurs de sprites
 logiciels (CPC, Spectrum, modes bitmap du MSX, QL, Apple~//e)
@@ -89,15 +95,17 @@ de quatre façons, appelées \emph{familles} dans la suite
       CPC : \id{cpc-basic} ; Spectrum : \id{zx-basic} ; MSX (modes
       bitmap) : \id{msx-basic} ; C64 : \id{c64-basic} ; QL :
       \id{ql-basic} ; Apple~//e : \id{a2-basic} ; Oric :
-      \id{oric-basic} ; validés par émulateur \\
+      \id{oric-basic} ; SAM Coupé : \id{sam-basic} ; validés par
+      émulateur \\
     \textbf{B.} Extension du BASIC & même chargeur, mais la routine
       devient une \textbf{nouvelle instruction} du BASIC, quand la machine
       le permet (CPC : commande RSX \texttt{|SPRITE} ; QL : procédure
       résidente \texttt{SPRITE} du SuperBASIC ; Apple~//e : vecteur
-      \texttt{\&} de l'Applesoft ; Oric Atmos : instruction \texttt{!})
+      \texttt{\&} de l'Applesoft ; Oric Atmos : instruction \texttt{!} ;
+      SAM Coupé : procédures \texttt{DEF PROC} du SAM BASIC)
       & CPC : \id{cpc-basic-ext} ; QL : \id{ql-basic-ext} ; Apple~//e :
-      \id{a2-basic-ext} ; Oric : \id{oric-basic-ext} ; validés par
-      émulateur \\
+      \id{a2-basic-ext} ; Oric : \id{oric-basic-ext} ; SAM Coupé :
+      \id{sam-basic-ext} ; validés par émulateur \\
     \textbf{C.} BASIC \enquote{moderne} & source pour un compilateur
       BASIC récent (Boriel ZX Basic, ugBASIC\ldots), la routine étant
       intégrée en assembleur & Spectrum : \id{zx-boriel} (Boriel ZX
@@ -113,7 +121,7 @@ de quatre façons, appelées \emph{familles} dans la suite
 \end{table}
 
 Le MSX et le Commodore~64 sont faits, en familles~D et~A, le Sinclair QL,
-l'Apple~//e et l'Oric Atmos en familles~A et~B. Les autres machines de l'éditeur sont
+l'Apple~//e, l'Oric Atmos et le SAM Coupé en familles~A et~B. Les autres machines de l'éditeur sont
 envisagées plus tard ; rien de cela n'est disponible dans cette
 version.
 
@@ -129,7 +137,8 @@ Tous les exports BASIC suivent les mêmes principes :
     (\fichier{.bas}) et une version \textbf{chargeable directement}
     (disquette \fichier{.dsk} pour le CPC et le MSX, cassette
     \fichier{.tap} pour le Spectrum, programme tokenisé \fichier{.prg}
-    pour le C64, cassette \fichier{.tap} pour l'Oric) ; la famille~C ne produit que le
+    pour le C64, cassette \fichier{.tap} pour l'Oric, disquette
+    \fichier{.mgt} pour le SAM Coupé) ; la famille~C ne produit que le
     source, que le compilateur transforme lui-même en fichier chargeable,
     le QL que le texte, que le SuperBASIC charge directement
     (\texttt{LRUN}), et l'Apple~//e que le texte, à taper ou à coller
@@ -148,7 +157,8 @@ Tous les exports BASIC suivent les mêmes principes :
     les frames sont en mémoire centrale, une zone de mémoire protégée du
     BASIC (\texttt{MEMORY} sur CPC, \texttt{CLEAR} sur Spectrum et sur
     MSX, \texttt{POKE 52} et \texttt{POKE 56} sur C64, \texttt{RESPR} sur
-    QL, \texttt{HIMEM:} sur Apple~//e, \texttt{HIMEM} sur Oric), et un refus clair si le bloc ou
+    QL, \texttt{HIMEM:} sur Apple~//e, \texttt{HIMEM} sur Oric,
+    \texttt{CLEAR} sur SAM Coupé), et un refus clair si le bloc ou
     le programme ne tient pas (sur QL, c'est
     \texttt{RESPR} qui choisit l'adresse, à l'exécution) ;
   \item pour les sprites logiciels (familles A, B et~C), des
@@ -176,8 +186,9 @@ routines gardent ce décor dans des \textbf{tampons de fond}
 (figure~\ref{fig:basic-fond}). Cela concerne \id{cpc-basic},
 \id{cpc-basic-ext}, \id{zx-basic}, \id{zx-boriel}, \id{msx-basic},
 \id{ql-basic}, \id{ql-basic-ext}, \id{a2-basic}, \id{a2-basic-ext},
-\id{oric-basic} et \id{oric-basic-ext} (ces deux derniers ont eu la
-sauvegarde du fond dès leur première version) ; les sprites matériels (\id{msx-basic-sprites}, \id{c64-basic-sprites},
+\id{oric-basic}, \id{oric-basic-ext}, \id{sam-basic} et
+\id{sam-basic-ext} (ces quatre derniers ont eu la sauvegarde du fond dès
+leur première version) ; les sprites matériels (\id{msx-basic-sprites}, \id{c64-basic-sprites},
 \id{c64-basic}) ne modifient pas l'écran et n'en ont pas besoin.
 
 \begin{figure}[htbp]
@@ -250,6 +261,8 @@ et dans la section de chaque machine.
     \id{oric-basic} & \texttt{POKE B+10,t}, puis les paramètres et
       \texttt{CALL B} & \texttt{POKE B+10,t:CALL B+3} \\
     \id{oric-basic-ext} & \texttt{! s,x,y,f,t} & \texttt{! t} \\
+    \id{sam-basic} & \texttt{CALL b,s,x,y,f,t} & \texttt{CALL b,t} \\
+    \id{sam-basic-ext} & \texttt{spritef t,s,x,y,f} & \texttt{efface t} \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -269,8 +282,10 @@ vérification, qui n'emploie qu'un tampon). Deux règles encore :
     réemployer un tampon ;
   \item un numéro de tampon trop grand (au moins égal au nombre de
     tampons, par exemple~255) fait afficher le sprite \textbf{sans
-    sauvegarde} sur Spectrum, MSX, QL, Apple~//e et Oric (255 est la valeur
-    \enquote{sans sauvegarde} documentée de ces machines), mais ne fait
+    sauvegarde} sur Spectrum, MSX, QL, Apple~//e, Oric et SAM Coupé (255
+    est la valeur \enquote{sans sauvegarde} documentée de ces machines ;
+    sur SAM Coupé, c'est celle que prend un affichage à quatre
+    paramètres), mais ne fait
     \textbf{rien dessiner} sur CPC ; sa restauration ne fait rien.
 \end{itemize}
 
@@ -287,7 +302,9 @@ d'écran par la hauteur, avec trois variantes : sur Spectrum, s'y
 ajoutent les attributs des rangées de caractères couvertes ; sur QL,
 l'en-tête fait 10~octets et l'écran est compté en mots ; en double basse
 résolution de l'Apple~//e, chaque rangée compte ses octets de la mémoire
-principale et de la mémoire auxiliaire. Valeurs réelles des exemples de
+principale et de la mémoire auxiliaire ; sur SAM Coupé, s'y ajoutent les
+attributs de chaque ligne en MODE~2 et ceux des rangées de 8~lignes
+couvertes en MODE~1. Valeurs réelles des exemples de
 ce chapitre :
 \begin{center}
 \small
@@ -309,6 +326,8 @@ ce chapitre :
     \times 2 = 37$ octets \\
   Oric Atmos, HIRES & sprite 24×16 (4~cellules × 16 lignes) & $5 + 4
     \times 16 = 69$ octets \\
+  SAM Coupé, MODE~4 & sprite 24×16 (12~octets × 16 lignes) & $5 + 12
+    \times 16 = 197$ octets \\
   \bottomrule
 \end{tabular}
 \end{center}
@@ -322,7 +341,8 @@ code du bloc (de 162 à 327~octets selon la machine), même avec
 \paragraph{\texttt{fonds=0}.} Sans tampon, le programme a la forme de la
 première version : pas de ligne de remise à zéro, et l'exemple efface
 la frame précédente par un rectangle uni, comme décrit dans la section
-de chaque machine. Les entrées de sauvegarde et de restauration restent
+de chaque machine (sur SAM Coupé, par \texttt{CLS}, qui efface tout
+l'écran). Les entrées de sauvegarde et de restauration restent
 dans le bloc, mais ne trouvent aucun tampon (sur CPC, un affichage avec
 numéro de tampon ne dessine alors rien). Les \textbf{adresses des
 paramètres} restent celles de la nouvelle version, qui ont changé sur
@@ -5319,6 +5339,612 @@ dernière décrit l'effacement \enquote{\texttt{par CURSET et FILL (octets
 \$40, papier)}}. L'en-tête indique le statut \enquote{validé par
 émulateur} et, s'il y en a, les options.
 
+\section{SAM Coupé : \id{sam-basic} et \id{sam-basic-ext}}
+\label{sec:basic-sam}
+
+Le SAM Coupé n'a pas de sprites matériels : un sprite est recopié dans la
+mémoire écran, en MODE~1 à~4, par une routine du programme
+(section~\ref{sec:sam-modes}, chapitre~\ref{chap:tuto-sam}). Son BASIC en
+ROM (SAM BASIC, ROM~3.0) sait protéger une zone de mémoire
+(\texttt{CLEAR}), appeler du code machine \textbf{en lui passant des
+paramètres} (\texttt{CALL adresse,a,b,\ldots}, qui les dépose sur la pile
+du calculateur) et définir des \textbf{procédures} en BASIC
+(\texttt{DEF PROC} \ldots{} \texttt{END PROC}), que l'on appelle ensuite
+par leur nom comme des instructions (\texttt{docs/hardware/verification.md},
+section~[sam-basic]). L'éditeur propose deux exporteurs, qui produisent le
+même programme au détail de l'appel près :
+\begin{description}
+  \item[\id{sam-basic} (famille A)] le programme appelle directement le
+    bloc : \texttt{CALL b,sprite,x,y,frame} affiche,
+    \texttt{CALL b,sprite,x,y,frame,tampon} sauve le fond dans le tampon
+    puis affiche, \texttt{CALL b,tampon} restaure le fond ;
+  \item[\id{sam-basic-ext} (famille B)] le programme définit en plus trois
+    procédures, qui appellent le bloc à votre place :
+    \texttt{sprite n,x,y,f} affiche, \texttt{spritef t,n,x,y,f} sauve le
+    fond dans le tampon~\texttt{t} puis affiche, \texttt{efface t}
+    restaure le fond.
+\end{description}
+\texttt{b} est l'adresse du bloc, 65\,536 en général, écrite en clair dans
+le programme. Les exporteurs sont proposés pour les projets
+\id{sam-coupe} en \id{sw-mode1}, \id{sw-mode2}, \id{sw-mode3} et
+\id{sw-mode4}, depuis la fenêtre d'export comme depuis \id{sprite-cli}. Ce
+sont des exports natifs : un projet non conforme est refusé. Les sprites
+sont toujours exportés \textbf{masqués}, au format \id{sam-linear} du mode
+(section~\ref{sec:sauv-sam-modes}), et dessinés par les routines de
+l'export \id{sam-asm} : \id{zx\_draw\_masked} en MODE~1,
+\id{sam\_mode2\_draw} en MODE~2, \id{sam\_draw\_masked} en MODE~3 et~4.
+Le bloc est chargé à l'adresse \textbf{linéaire} 65\,536 (49\,152 s'il
+dépasse 16~Kio), un multiple de 16\,384 : \texttt{CALL} y place la page de
+mémoire correspondante en \texttt{\&8000} et y saute, si bien que le code,
+assemblé une fois pour \texttt{\&8000}, n'a jamais à être relogé. La
+sauvegarde du fond (section~\ref{sec:basic-fond}) est présente dès cette
+première version de l'export. La fenêtre d'export emploie les options par
+défaut ; pour les changer, utilisez \lstinline{sprite-cli export --opt}
+(section~\ref{sec:basic-sam-options}).
+
+\begin{verif}[Dans SimCoupe seulement]
+Les deux exporteurs sont \textbf{validés par émulateur} dans les quatre
+modes (SimCoupe \cite{simcoupe}, ROM~3.0, SAMDOS fourni par l'émulateur ;
+section~\ref{sec:basic-verif}). Aucun outil de référence n'existant pour
+le SAM BASIC, la tokenisation et le format de la disquette ont été établis
+sur des fichiers \textbf{enregistrés par la ROM} dans SimCoupe. Rien n'a
+été essayé sur un SAM réel, avec un autre DOS que SAMDOS, ni par saisie
+du texte au clavier.
+\end{verif}
+
+\subsection{Pas à pas}
+\label{sec:basic-sam-pas}
+
+L'exemple part d'un projet de 24×16 points en MODE~4, avec deux frames :
+la première occupe la moitié gauche du sprite, la seconde la moitié droite
+(le sprite d'essai des programmes d'exemple, qui montre aussitôt une
+frame mal effacée). Toutes les sorties sont réelles.
+
+\paragraph{1. Ouvrir le projet.}
+\begin{lstlisting}
+$ sprite-cli info demi.rsprite
+projet  : demi
+cible   : sam-coupe/sw-mode4
+palettes: 1
+  [0:0] demi 24×16 palette 0 — 1 animation(s), 2 frame(s)
+      « défaut » : 2 frame(s), 8 fps, boucle
+\end{lstlisting}
+
+\paragraph{2. Choisir l'exporteur.} Les deux exporteurs figurent dans la
+liste des exporteurs compatibles :
+\begin{lstlisting}
+$ sprite-cli exporters demi.rsprite
+png-atlas      Planche PNG + métadonnées TXT/JSON                           générique
+sam-linear     SAM Coupé MODE 1 à 4 : sprite masqué (+ attributs en MODE 1/2) et CLUT validé par émulateur
+sam-asm        SAM Coupé : routine Z80 d'affichage masqué MODE 1 à 4 (sjasmplus) + exemple .sbt validé par émulateur
+sam-basic      SAM Coupé : programme SAM BASIC (routine en DATA, CALL avec paramètres) + disquette .mgt validé par émulateur
+sam-basic-ext  SAM Coupé : programme SAM BASIC avec les procédures sprite, spritef et efface + disquette .mgt validé par émulateur
+code-c         Code C/C++ : données natives + fonction d'accès (en-tête .h) validé par tests (vecteurs)
+code-rust      Code Rust : données natives + fonction d'accès (module .rs)  validé par tests (vecteurs)
+code-python    Code Python : données natives + fonction d'accès (module .py) validé par tests (vecteurs)
+\end{lstlisting}
+
+\paragraph{3. Exporter.} Dans la fenêtre d'export, choisissez
+\ui{SAM Coupé : programme SAM BASIC avec les procédures sprite, spritef et
+efface}, ou :
+\begin{lstlisting}
+$ sprite-cli export demi.rsprite --format sam-basic-ext --out outb
+outb/demi.bas (5176 octets)
+outb/demi.mgt (819200 octets)
+outb/demi.manifest.txt (1650 octets)
+\end{lstlisting}
+\begin{description}
+  \item[\fichier{demi.bas}] le programme en texte ASCII (fins de ligne
+    LF), écrit comme le SAM liste ses programmes : \textbf{mots-clés en
+    majuscules}, noms de variables et de procédures \textbf{en
+    minuscules} ; on peut le lire, le recopier ou le taper ;
+  \item[\fichier{demi.mgt}] une image de disquette SAMDOS (80~pistes,
+    2~faces, 10~secteurs de 512~octets, soit 819\,200~octets) qui contient
+    le même programme \textbf{tokenisé} par l'éditeur, sous le nom
+    \fichier{auto}, avec lancement automatique à sa première ligne ; c'est
+    elle que l'on charge (section~\ref{sec:basic-sam-charger}) ;
+  \item[\fichier{demi.manifest.txt}] le manifeste
+    (section~\ref{sec:basic-sam-manifeste}).
+\end{description}
+
+\paragraph{4. Lancer.} Dans SimCoupe, insérez \fichier{demi.mgt} dans le
+lecteur~1, puis tapez \texttt{BOOT} : SAMDOS
+charge le fichier \fichier{auto} et le lance. Le programme protège la
+mémoire, passe en MODE~4, règle la palette, charge ses \texttt{DATA} et
+anime le sprite au centre de l'écran, en restaurant à chaque tour le fond
+que la frame précédente recouvrait. C'est ce programme d'exemple, avec ce
+sprite, qui a été lancé dans SimCoupe pour la vérification
+(section~\ref{sec:basic-verif}). Comptez de l'ordre d'une minute entre le
+\texttt{BOOT} et l'affichage : les programmes de vérification, de taille
+voisine, ont demandé de 36 à 59~secondes de chargement et d'exécution.
+
+\subsection{Le programme produit}
+\label{sec:basic-sam-programme}
+
+Voici \fichier{demi.bas} (les lignes \texttt{DATA} 230 à~470 et 490
+à~710 sont omises) :
+\begin{lstlisting}
+10 REM demi - SAM Coupe
+20 REM Famille B : sprite n,x,y,f
+30 REM spritef t,n,x,y,f sauve le fond, efface t le restaure
+40 REM MODE 4 : x 0-255 (par 2), y 0-191 ; bloc de 1848 octets en 65536
+50 CLEAR 65535
+60 MODE 4
+70 PALETTE 0,0: PALETTE 1,16: PALETTE 2,32: PALETTE 3,48: PALETTE 4,64: PALETTE 5,80: PALETTE 6,96: PALETTE 7,120
+80 PALETTE 8,8: PALETTE 9,17: PALETTE 10,34: PALETTE 11,51: PALETTE 12,68: PALETTE 13,85: PALETTE 14,102: PALETTE 15,127
+90 LET b=65536: LET a=b: READ n
+100 FOR l=1 TO n
+110 READ d$,c: LET s=0: FOR i=1 TO LEN d$ STEP 2
+120 LET v=VAL ("&"+d$(i TO i+1)): POKE a,v: LET a=a+1: LET s=s+v: NEXT i
+130 IF s<>c THEN PRINT "Erreur DATA";l: STOP
+140 NEXT l
+150 FOR i=0 TO 0: POKE 67187+i*197,0: NEXT i
+160 FOR f=0 TO 1: efface 0
+170 spritef 0,0,116,88,f
+180 PAUSE 6: NEXT f: GO TO 160
+190 REM Fin
+200 DATA 52
+210 DATA "DDE5FDE5325F82FE01280AFE042816FE05280A187FCD9980226C821826CD9980",3598
+220 DATA "226C82180621FF00226C82CD9980226A82CD9980226882CD9980226682CD9980",3610
+…
+480 DATA "2310DAE119C110D2C9040173838001020C100000FF00FF00FF00FF00FF00FFFF",3334
+…
+720 DATA "00FF00FF00FF0000FF00FF00FF00FF00FF00FF",2295
+730 DEF PROC sprite n,x,y,f
+740 CALL b,n,x,y,f: END PROC
+750 DEF PROC spritef t,n,x,y,f
+760 CALL b,n,x,y,f,t: END PROC
+770 DEF PROC efface t
+780 CALL b,t: END PROC
+\end{lstlisting}
+Il se lit ainsi :
+\begin{description}
+  \item[Lignes 10 à 40] commentaires (\texttt{REM}) : projet, famille et
+    forme des appels, mode, unités des coordonnées (les abscisses vont
+    \enquote{par~2} : un octet d'écran du MODE~4 porte deux points),
+    taille du bloc (tampon compris) et son adresse. Ils sont en ASCII,
+    sans accents.
+  \item[Ligne 50] \texttt{CLEAR 65535} abaisse \texttt{RAMTOP}, la
+    limite haute du BASIC, juste sous le bloc, qui commence en 65\,536 et
+    se termine, tampon compris, en 67\,383 (figure~\ref{fig:basic-sam}).
+    Au démarrage d'un SAM de 512~Kio avec SAMDOS, \texttt{RAMTOP} vaut
+    81\,919 : le bloc, qui ne dépasse jamais 32~Kio, finit toujours
+    au-dessous.
+  \item[Ligne 60] \texttt{MODE 4} passe l'écran courant dans le mode du
+    projet. Le bloc ne dessine que si l'écran est dans \textbf{son} mode
+    (section~\ref{sec:basic-sam-appel}).
+  \item[Lignes 70 et 80] \texttt{PALETTE entrée,couleur} règle chaque
+    entrée de la CLUT sur la couleur de la palette du projet (codes 0
+    à~127 du SAM), huit par ligne : au plus 16~entrées en MODE~1, 2
+    et~4, 4~en MODE~3, moins si la palette du projet en a moins.
+  \item[Ligne 90] \texttt{b} reçoit l'adresse du bloc, celle que reçoivent
+    les \texttt{CALL} ; \texttt{a} parcourt le bloc ; \texttt{n} est le
+    nombre de lignes de données, lu dans la première ligne \texttt{DATA}
+    (52).
+  \item[Lignes 100 à 140] le chargeur. Chaque ligne \texttt{DATA} porte
+    une chaîne hexadécimale de 32~octets (64~chiffres) et la somme de ses
+    octets ; \texttt{VAL ("\&"+d\$(i TO i+1))} convertit chaque paire de
+    chiffres, le SAM BASIC comprenant la notation \texttt{\&} des nombres
+    hexadécimaux. En cas de différence, le programme affiche
+    \enquote{Erreur DATA} suivi du \textbf{rang} de la ligne fautive parmi
+    les lignes de données (1 pour la ligne~210, 2 pour la
+    ligne~220\ldots), et s'arrête par \texttt{STOP}.
+  \item[Ligne 150] remet à~0 l'indicateur de chaque tampon de fond (un
+    seul ici, de 197~octets, en 67\,187), que les \texttt{DATA} ne
+    chargent pas (section~\ref{sec:basic-fond}).
+  \item[Lignes 160 à 180] le programme d'exemple
+    (section~\ref{sec:basic-sam-exemple}).
+  \item[Ligne 190] \texttt{REM Fin} marque la fin de la partie
+    principale. Il n'y a pas d'\texttt{END} : sans exemple, l'exécution
+    traverse les \texttt{DATA} et les \texttt{DEF PROC}, que la ROM
+    saute, et s'arrête à la fin du programme
+    (section~\ref{sec:basic-sam-ajout}).
+  \item[Lignes 200 à 720] les \texttt{DATA} : nombre de lignes, puis le
+    bloc (1651~octets chargés). Il commence par le préambule \texttt{sb} :
+    \texttt{DDE5FDE5} (\texttt{PUSH IX}, \texttt{PUSH IY}), puis
+    \texttt{325F82} (\texttt{LD (\&825F),A} : le nombre de paramètres du
+    \texttt{CALL}, que la ROM passe dans~\texttt{A}), puis
+    \texttt{FE01}, \texttt{FE04}, \texttt{FE05} : un, quatre ou cinq
+    paramètres. Viennent ensuite la lecture des paramètres, les contrôles,
+    la sauvegarde et la restauration du fond, les trois routines de
+    dessin (873~octets de code en tout), puis la table, ligne~480
+    (\texttt{04 01 7383 8001 02 0C 10 00} : MODE~4, un sprite, frames en
+    \texttt{\&8373}, 384~octets par frame, 2~frames, 12~octets d'écran de
+    large, 16~lignes), et les deux frames. Le tampon, à la fin du bloc,
+    n'a pas de ligne \texttt{DATA}.
+  \item[Lignes 730 à 780] (famille~B seulement) les trois procédures.
+    Chacune se contente d'appeler le bloc par \texttt{CALL b,\ldots} ;
+    notez l'ordre des paramètres de \texttt{spritef}, \textbf{tampon en
+    premier}, alors que \texttt{CALL} le veut en dernier.
+\end{description}
+
+Avec \id{sam-basic} (famille~A), les commentaires des lignes 20 et~30
+deviennent
+\begin{lstlisting}
+20 REM Famille A : CALL b,sprite,x,y,frame
+30 REM CALL b,sprite,x,y,frame,tampon sauve le fond, CALL b,tampon le restaure
+\end{lstlisting}
+l'exemple devient (sortie réelle)
+\begin{lstlisting}
+160 FOR f=0 TO 1: CALL b,0
+170 CALL b,0,116,88,f,0
+180 PAUSE 6: NEXT f: GO TO 160
+\end{lstlisting}
+et les lignes 730 à~780 disparaissent. Le bloc est identique.
+
+\paragraph{Les autres modes.} Le programme a la même forme ; seuls
+changent la ligne \texttt{MODE}, les \texttt{PALETTE}, l'unité des
+abscisses et le bloc. Le même sprite converti en MODE~1, 2 et~3
+(\lstinline{sprite-cli convert}) donne, avec \id{sam-basic} (sorties
+réelles) : en MODE~1, \enquote{\texttt{x 0-255 (par 8)}}, 3~octets d'écran
+par ligne, 102~octets par frame (masque et bitmap, puis 6~attributs : 3~blocs sur 2~rangées),
+bloc de 1146~octets et exemple \texttt{CALL b,0,112,88,f,0} ; en MODE~2,
+\enquote{\texttt{par 8}}, 192~octets par frame, bloc de 1368~octets ; en
+MODE~3, \enquote{\texttt{x 0-511 (par 4)}}, 6~octets d'écran par ligne,
+bloc de 1368~octets et exemple \texttt{CALL b,0,244,88,f,0}.
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/basic-sam}}
+  \caption[Mémoire du SAM Coupé avec un programme BASIC exporté]{Mémoire
+    du SAM Coupé pendant l'exécution du programme du sprite
+    \enquote{demi} (valeurs réelles de l'export \id{sam-basic-ext} :
+    bloc de 1848~octets en 65\,536, dont 873 de code, 10 de table, deux
+    frames de 384~octets et un tampon de fond de 197~octets, non chargé).
+    À gauche, les adresses linéaires du BASIC : programme en
+    \texttt{\&5CD5}, \texttt{CLEAR 65535} sous le bloc (page~3), écran
+    du démarrage en pages 30 et~31. Au milieu, ce que voit le processeur
+    pendant un \texttt{CALL} : le bloc en \texttt{\&8000}, la page de
+    l'écran projetée en \texttt{\&0000} par le registre LMPR. À droite, le
+    détail du bloc : préambule, routines, table, frames et tampon.
+    Hauteurs non proportionnelles.}
+  \label{fig:basic-sam}
+\end{figure}
+
+\subsection{Afficher un sprite : \texttt{CALL b} et les procédures}
+\label{sec:basic-sam-appel}
+
+\begin{center}
+\small
+\begin{tabular}{@{}lll@{}}
+  \toprule
+  & Famille A (\id{sam-basic}) & Famille B (\id{sam-basic-ext}) \\
+  \midrule
+  Afficher & \texttt{CALL b,sprite,x,y,frame} & \texttt{sprite n,x,y,f} \\
+  Afficher en sauvant & \texttt{CALL b,sprite,x,y,frame,tampon}
+    & \texttt{spritef t,n,x,y,f} \\
+  Restaurer & \texttt{CALL b,tampon} & \texttt{efface t} \\
+  \bottomrule
+\end{tabular}
+\end{center}
+Les paramètres sont des nombres entiers, éventuellement calculés
+(\texttt{CALL b,0,x+2,y,f}) :
+\begin{description}
+  \item[\texttt{sprite}] (\texttt{n}) numéro du sprite, à partir de~0,
+    dans l'ordre de la liste \texttt{sprite 0}, \texttt{sprite 1}\ldots{}
+    du manifeste ;
+  \item[\texttt{x}] abscisse du coin supérieur gauche, \textbf{en points}
+    du mode : 0 à~255 en MODE~1, 2 et~4, 0 à~511 en MODE~3. Elle est
+    ramenée à l'octet d'écran : au multiple de~2 inférieur en MODE~4, de~4
+    en MODE~3, de~8 en MODE~1 et~2 ;
+  \item[\texttt{y}] ligne du coin supérieur gauche, de 0 (en haut)
+    à~191 ;
+  \item[\texttt{frame}] (\texttt{f}) numéro de la frame, à partir de~0
+    parmi les frames exportées ;
+  \item[\texttt{tampon}] (\texttt{t}) numéro du tampon de fond, de 0 à
+    \id{fonds}$-$1 ; un numéro au moins égal à \id{fonds} fait afficher le
+    sprite \textbf{sans sauvegarde}, et sa restauration ne fait rien.
+\end{description}
+
+\paragraph{Famille A.} \texttt{CALL b,\ldots} place le bloc en
+\texttt{\&8000} et y saute ; la ROM a déposé les paramètres sur la pile du
+calculateur et leur nombre dans le registre~\texttt{A}. Le préambule
+choisit l'opération d'après ce nombre : \textbf{un} paramètre restaure le
+tampon indiqué (et le libère ; il ne fait rien si ce tampon est vide),
+\textbf{quatre} affichent, \textbf{cinq} sauvent le fond puis affichent.
+Il lit les valeurs par le sous-programme \texttt{JGETINT}
+(\texttt{\&0121}) de la ROM, qui rend un entier de 0 à~65\,535.
+Contrairement à l'Oric ou à l'Apple~//e, rien n'est mémorisé d'un appel à
+l'autre : chaque \texttt{CALL} donne tous ses paramètres. Un autre nombre
+de paramètres (deux, trois, six\ldots) ne fait rien. Attention :
+\texttt{CALL b,0} restaure le tampon~0, il n'affiche pas le sprite~0.
+
+\paragraph{Famille B.} Les trois procédures sont des procédures
+\emph{du SAM BASIC}, définies en fin de programme par \texttt{DEF PROC} :
+\texttt{sprite n,x,y,f} exécute \texttt{CALL b,n,x,y,f},
+\texttt{spritef t,n,x,y,f} exécute \texttt{CALL b,n,x,y,f,t} et
+\texttt{efface t} exécute \texttt{CALL b,t}. Elles emploient la variable
+\texttt{b} du programme, qu'il faut donc garder. Ce ne sont pas de
+nouveaux mots-clés en langage machine, comme la commande RSX du CPC ou
+la procédure résidente du QL, mais elles s'écrivent de la même façon
+qu'une instruction : \texttt{spritef 0,0,x,88,f}.
+
+\begin{attention}[Ni découpage aux bords ni message]
+Un appel ne dessine \textbf{rien}, sans message d'erreur, si l'écran
+courant n'est pas dans le mode du bloc (après un \texttt{MODE 3} pour un
+bloc exporté en MODE~4, par exemple), si le sprite ou la frame n'existe
+pas, si $x$ est trop grand, ou si le sprite sortirait de l'écran (octet
+de départ + largeur au-delà de 128~octets par ligne en MODE~3 et~4, de
+32 en MODE~1 et~2 ; $y$ + hauteur au-delà de 192). La routine ne
+découpe pas un sprite à moitié visible. Le dessin se fait dans l'écran
+courant, celui dont la page et le mode sont dans la variable système
+\texttt{CUSCRNP} (\texttt{\&5A78}) ; seul l'écran du démarrage a été
+exercé par la vérification.
+\end{attention}
+
+\paragraph{MODE 1 et 2 : les attributs.} En MODE~1, la disposition de
+l'écran et la routine sont celles du Spectrum : la routine écrit
+l'attribut de \textbf{chaque bloc} de 8×8~points que couvre le sprite,
+y compris ses blocs transparents (attribut \texttt{\$07} dans les
+données, section~\ref{sec:sauv-sam-modes}), et ces blocs sont comptés à
+partir de la rangée $y/8$. Ils ne coïncident avec les blocs du sprite,
+tels que l'éditeur les a vérifiés, que si $y$ est un \textbf{multiple
+de~8} : choisissez de tels $y$ (l'exemple le fait). En MODE~2, chaque
+ligne a ses attributs, écrits seulement là où le sprite a des points
+opaques. Une restauration de tampon remet aussi les attributs qu'elle a
+sauvés.
+
+Par exemple, avec le sprite de 12~octets et 16~lignes du MODE~4 :
+\begin{lstlisting}
+CALL b,0,0,0,0          : REM en haut a gauche
+CALL b,0,232,176,1      : REM en bas a droite (octet 116 + 12 = 128, 176 + 16 = 192)
+CALL b,0,233,176,1      : REM comme le precedent : x ramene a 232
+CALL b,0,116,88,0,0     : REM sauve le fond dans le tampon 0, puis affiche
+CALL b,0                : REM remet le fond
+spritef 0,0,116,88,0    : REM famille B : comme l'avant-dernier
+efface 0                : REM famille B : comme le dernier
+\end{lstlisting}
+(lignes illustratives, non exécutées telles quelles par le projet ; la
+vérification place des frames en deux positions, fait des appels hors de
+l'écran et hors table, et exerce la sauvegarde du fond,
+section~\ref{sec:basic-verif}).
+
+\subsection{Le programme d'exemple}
+\label{sec:basic-sam-exemple}
+
+Sauf avec \lstinline{--opt exemple=non}, le programme se termine par un
+exemple qui anime le \textbf{premier sprite} (lignes 160 à~180
+ci-dessus) :
+\begin{itemize}
+  \item position au centre, abscisse ramenée à l'octet d'écran :
+    $x = (256-24)/2 = 116$ (multiple de~2) et $y = (192-16)/2 = 88$ ; en
+    MODE~1, $y$ est en outre ramené au multiple de~8 inférieur, et en
+    MODE~3 la largeur de l'écran est de 512~points ;
+  \item une boucle sur les frames (\texttt{FOR f=0 TO 1}), relancée sans
+    fin par \texttt{GO TO 160} ;
+  \item \texttt{efface 0} (ou \texttt{CALL b,0}) restaure le fond que la
+    frame précédente recouvrait (rien au premier tour) ;
+  \item \texttt{spritef 0,0,116,88,f} (ou \texttt{CALL b,0,116,88,f,0})
+    sauve le fond dans le tampon~0 et affiche la frame~\texttt{f} ;
+  \item \texttt{PAUSE 6} attend 6~cinquantièmes de seconde, $50/8$
+    arrondi, pour la cadence de 8~images par seconde de la première
+    animation.
+\end{itemize}
+
+\paragraph{Sans tampon.} Avec \lstinline{--opt fonds=0}, l'exemple
+efface \textbf{tout l'écran} avant chaque frame (sortie réelle,
+\id{sam-basic}) :
+\begin{lstlisting}
+140 FOR f=0 TO 1: CLS
+150 CALL b,0,116,88,f
+160 PAUSE 6: NEXT f: GO TO 140
+\end{lstlisting}
+Le commentaire sur la sauvegarde du fond et la ligne de remise à zéro des
+tampons disparaissent (d'où les numéros décalés) ; l'affichage se fait à
+quatre paramètres. Tout décor serait effacé avec la frame précédente. Cet
+exemple a été exécuté dans SimCoupe (section~\ref{sec:basic-verif}).
+
+\subsection{Ajouter son propre programme}
+\label{sec:basic-sam-ajout}
+
+Exportez \emph{sans} exemple :
+\begin{lstlisting}
+$ sprite-cli export demi.rsprite --format sam-basic-ext --out jeu --opt exemple=non
+\end{lstlisting}
+Le programme se termine alors par \texttt{REM Fin} (ligne~160), les
+\texttt{DATA} et, en famille~B, les \texttt{DEF PROC} (lignes 700
+à~750). Il n'y a pas d'\texttt{END} à remplacer : écrivez votre
+programme \textbf{après la dernière ligne}, avec des numéros plus grands
+(au plus 65\,279). Après le chargement, l'exécution traverse les
+\texttt{DATA} et les \texttt{DEF PROC}, que la ROM saute, et arrive à vos
+lignes : c'est ainsi que la vérification ajoute les siennes. Par
+exemple :
+\begin{lstlisting}
+1000 PAPER 3: CLS
+1010 FOR x=0 TO 232 STEP 2
+1020 efface 0
+1030 spritef 0,0,x,88,(x/2) MOD 2
+1040 PAUSE 2: NEXT x
+1050 efface 0: GO TO 1010
+\end{lstlisting}
+(syntaxe illustrative, non exécutée par le projet). La ligne~1000 remplit
+l'écran de l'entrée~3 de la CLUT ; le sprite le traverse de deux points
+en deux points en changeant de frame, et \texttt{efface 0} remet à chaque
+pas le fond là où il était passé. Avec \id{sam-basic}, les lignes 1020
+et~1030 deviennent \texttt{1020 CALL b,0} et
+\texttt{1030 CALL b,0,x,88,(x/2) MOD 2,0}. L'éditeur ne tokenise pas vos
+ajouts : tapez-les dans SimCoupe une fois le programme chargé (ou dans le
+\fichier{.bas}, à retaper ensuite). Précautions :
+\begin{itemize}
+  \item gardez la variable \texttt{b} (ou écrivez son adresse, donnée par
+    le commentaire de la ligne~40 et par le manifeste) ; les autres
+    variables du chargeur (\texttt{a}, \texttt{n}, \texttt{l},
+    \texttt{d\$}, \texttt{c}, \texttt{s}, \texttt{i}, \texttt{v}, et
+    \texttt{k} en décimal) sont libres ensuite ;
+  \item ne changez pas de mode d'écran : après un \texttt{MODE} différent
+    de celui du projet, les appels ne dessinent plus rien ; n'exécutez pas
+    non plus de \texttt{CLEAR} plus haut que celui du programme, qui
+    laisserait le BASIC écrire dans le bloc ;
+  \item le programme et ses variables doivent rester sous le bloc :
+    l'export garde 2~Kio de marge ; des lignes ajoutées en grand nombre
+    peuvent la consommer ;
+  \item en famille~B, gardez les lignes \texttt{DEF PROC} et ajoutez vos
+    lignes \emph{après} elles. Chaque appel de procédure tokenisé porte un
+    \textbf{pointeur caché} vers la ligne \texttt{DEF PROC}, que la ROM
+    ne recalcule pas à l'exécution : ceux des lignes d'exemple sont
+    calculés par l'éditeur pour un programme chargé en \texttt{\&5CD5}
+    (adresse relevée avec SAMDOS). Un programme exporté
+    \emph{avec} exemple puis fusionné (\texttt{MERGE}) à une autre
+    adresse donnerait \enquote{29 Not understood} à l'appel
+    (section~\ref{sec:basic-sam-depannage}).
+\end{itemize}
+
+\subsection{Options de \id{sam-basic} et \id{sam-basic-ext}}
+\label{sec:basic-sam-options}
+
+Les options se donnent comme pour le CPC (\lstinline{--opt clé=valeur},
+section~\ref{sec:basic-options}). Il n'y a pas d'option \id{adresse} :
+le bloc est toujours en 65\,536, ou en 49\,152 s'il dépasse 16~Kio.
+
+\begin{longtable}{@{}p{2.0cm}>{\raggedright\arraybackslash}p{4.2cm}>{\raggedright\arraybackslash}p{9.0cm}@{}}
+  \caption{Options de \id{sam-basic} et \id{sam-basic-ext}}
+    \label{tab:basic-sam-options}\\
+  \toprule
+  Option & Défaut & Effet \\
+  \midrule\endfirsthead
+  \toprule
+  Option & Défaut & Effet \\
+  \midrule\endhead
+  \id{ligne} & 10 & premier numéro de ligne (1 à 65\,279). \\
+  \id{pas} & 10 & écart entre deux numéros de ligne ; le dernier numéro
+    ne doit pas dépasser 65\,279. \\
+  \id{exemple} & \texttt{oui} & \texttt{non} supprime le programme
+    d'exemple. \\
+  \id{data} & \texttt{auto} & forme des \texttt{DATA}, \texttt{auto} (le
+    programme \textbf{tokenisé} le plus court), \texttt{hex} ou
+    \texttt{decimal}. \\
+  \id{frames} & toutes &
+    frames exportées de chaque sprite, \texttt{a-b} ou \texttt{n},
+    numérotées à partir de~0. \\
+  \id{fonds} & 1 & nombre de tampons de fond, de 0 à~16
+    (section~\ref{sec:basic-fond}) ; une fiche de $5 + 12 \times 16 =
+    197$~octets pour le sprite d'exemple en MODE~4, à la fin du bloc ; 0
+    rend l'exemple à effacement par \texttt{CLS}. \\
+  \bottomrule
+\end{longtable}
+
+\paragraph{Exemple : lignes à partir de 1000 de 5 en 5, sans exemple, en
+décimal, frame~1 seulement.} Sortie réelle :
+\begin{lstlisting}
+$ sprite-cli export demi.rsprite --format sam-basic --out oo --opt ligne=1000 --opt pas=5 --opt exemple=non --opt data=decimal --opt frames=1
+oo/demi.bas (6309 octets)
+oo/demi.mgt (819200 octets)
+oo/demi.manifest.txt (1780 octets)
+\end{lstlisting}
+Début du programme (les lignes \texttt{PALETTE} sont celles de
+l'étape~3) :
+\begin{lstlisting}
+1000 REM demi - SAM Coupe
+1005 REM Famille A : CALL b,sprite,x,y,frame
+1010 REM CALL b,sprite,x,y,frame,tampon sauve le fond, CALL b,tampon le restaure
+1015 REM MODE 4 : x 0-255 (par 2), y 0-191 ; bloc de 1464 octets en 65536
+1020 CLEAR 65535
+1025 MODE 4
+…
+1040 LET b=65536: LET a=b: READ n
+1045 FOR l=1 TO n
+1050 READ k: LET s=0: FOR i=1 TO k: READ v: POKE a,v: LET a=a+1: LET s=s+v: NEXT i: READ c
+1055 IF s<>c THEN PRINT "Erreur DATA";l: STOP
+1060 NEXT l
+1065 FOR i=0 TO 0: POKE 66803+i*197,0: NEXT i
+1070 REM Fin
+1075 DATA 80
+1080 DATA 16,221,229,253,229,50,95,130,254,1,40,10,254,4,40,22,254,2086
+\end{lstlisting}
+En décimal, chaque ligne porte 16~octets, précédés de leur nombre et
+suivis de leur somme. Le bloc perd une frame de 384~octets (1464 au lieu
+de~1848). Le manifeste recopie les options :
+\begin{lstlisting}
+options     : data=decimal, exemple=non, frames=1, ligne=1000, pas=5
+…
+demi.bas et demi.mgt : SAM BASIC, MODE 4 ; bloc de 1464 octets en 65536 (CLEAR 65535) ; CALL b,sprite,x,y,frame ; DATA en décimal (14475 octets tokenisés, 4100 en hexadécimal).
+fonds : 1 tampon(s) de 197 octets en 66803 ; CALL b,sprite,x,y,frame,tampon sauve le fond puis affiche, CALL b,tampon le restaure.
+\end{lstlisting}
+
+\paragraph{Forme des \texttt{DATA}.} Le choix automatique compare la
+taille du programme \textbf{tokenisé}. Le SAM BASIC fait suivre chaque
+nombre de son texte de 6~octets cachés (\texttt{\&0E} et sa valeur
+binaire), ce qui pénalise lourdement les \texttt{DATA} décimales :
+l'hexadécimal l'emporte toujours (5201~octets tokenisés contre 18\,637
+pour \id{sam-basic} avec le sprite d'exemple, 5299 contre 18\,735 pour
+\id{sam-basic-ext}).
+
+\paragraph{Taille du programme et du bloc.} Le programme commence en
+\texttt{\&5CD5} et doit finir 2~Kio sous le bloc ; le bloc, tampons
+compris, fait 32~Kio au plus. Il est placé en 65\,536 s'il tient en
+16~Kio, en 49\,152 sinon, ce qui laisse alors 16~Kio de moins au
+programme. Essais réels en MODE~4, avec des projets d'une frame créés par
+\lstinline{sprite-cli new} :
+\begin{itemize}
+  \item un sprite de 96×96 points est accepté (bloc de 14\,712~octets,
+    dont un tampon de 4613 ; programme de 26\,252~octets tokenisés) ;
+    112×96 est refusé : avec son tampon, le bloc dépasse 16~Kio et
+    descend en 49\,152, que le programme (30\,092~octets tokenisés)
+    atteindrait ;
+  \item avec \lstinline{--opt fonds=0}, 112×112 (bloc de 13\,427~octets)
+    et 128×96 (13\,171~octets) sont acceptés ;
+  \item le bloc ne descend en pratique en 49\,152 que si les tampons le
+    font grossir : 96×64 points avec \lstinline{--opt fonds=4} donne un
+    bloc de 19\,335~octets en 49\,152 (\texttt{CLEAR 49151}), dont quatre
+    tampons de 3077~octets ;
+  \item un sprite de tout l'écran (256×192) est refusé dès le bloc
+    (\enquote{bloc de 74616 octets : 32 Kio au plus}).
+\end{itemize}
+Un programme plus long met plus de temps à charger ses \texttt{DATA}
+(section~\ref{sec:basic-sam-charger}).
+
+\subsection{Charger le programme}
+\label{sec:basic-sam-charger}
+
+\paragraph{La disquette.} \fichier{<nom>.mgt} est l'image d'une
+disquette SAMDOS de 800~Kio qui ne contient qu'un fichier, le programme
+BASIC tokenisé nommé \fichier{auto}, avec sa ligne de lancement (la
+première du programme). Dans SimCoupe, insérez-la dans le lecteur~1 (menu
+de l'émulateur), puis tapez \texttt{BOOT} : SAMDOS
+charge le premier fichier dont le nom commence par \fichier{auto} et le
+lance. La disquette ne contient \textbf{pas de DOS} : c'est SimCoupe qui
+fournit SAMDOS~2.2 au \texttt{BOOT} quand la disquette n'en a pas. Sur
+une machine réelle, il faudrait d'abord démarrer sur une disquette
+système SAMDOS, puis charger \fichier{auto} ; ce cas \textbf{n'a pas été
+essayé}, pas plus qu'un autre DOS (avec lequel l'adresse du programme,
+et donc les pointeurs de la famille~B, pourraient différer).
+
+\paragraph{Durée du chargement.} Une fois le programme chargé, ses
+\texttt{DATA} sont copiées dans le bloc par le BASIC interprété. Les six
+programmes de vérification, de taille voisine de celle du sprite
+\enquote{demi}, ont demandé de 36 à 59~secondes de chargement et
+d'exécution dans SimCoupe ; un bloc plus gros demande plus longtemps
+(durée non mesurée).
+
+\paragraph{Le texte.} \fichier{<nom>.bas} se tape à l'invite du SAM
+BASIC, chaque ligne suivie de \kbd{Return} ; la ROM tokenise elle-même
+ce qu'on tape. Les lignes \texttt{PALETTE} atteignent 120~caractères.
+Les sommes de contrôle signalent les fautes de frappe dans les
+\texttt{DATA}. La saisie au clavier n'a pas été essayée par le projet.
+
+\subsection{Le manifeste}
+\label{sec:basic-sam-manifeste}
+
+Partie \texttt{Contenu} du manifeste de l'étape~3 (sortie réelle) :
+\begin{lstlisting}
+## Contenu
+demi.bas et demi.mgt : SAM BASIC, MODE 4 ; bloc de 1848 octets en 65536 (CLEAR 65535) ; procédure sprite n,x,y,f (DEF PROC) ; DATA en hexadécimal (5299 octets tokenisés, 18735 en décimal).
+sprite 0 : « demi », 24×16, 12 octet(s) d'écran par ligne, 2 frame(s), 384 octets par frame
+fonds : 1 tampon(s) de 197 octets en 67187 ; spritef tampon,sprite,x,y,frame sauve le fond puis affiche, efface tampon le restaure.
+chargement : disquette demi.mgt dans le lecteur 1, puis BOOT : SAMDOS charge et lance le fichier « auto » ; sans DOS sur la disquette, SimCoupe fournit le sien.
+exemple à partir de la ligne 160 : premier sprite au centre, frames enchaînées (PAUSE) ; le tampon de fond 0 restaure ce que la frame précédente recouvrait.
+\end{lstlisting}
+On y trouve le mode, la taille du bloc (tampons compris), son adresse
+linéaire et le \texttt{CLEAR} correspondant, l'appel, la forme des
+\texttt{DATA} retenue avec la taille tokenisée dans les deux formes, la
+liste des sprites (largeur en octets d'écran, taille d'une frame), les
+tampons de fond (adresse et taille d'une fiche ; ligne absente avec
+\texttt{fonds=0}), le chargement et la première ligne de l'exemple. En
+famille~A, l'appel est décrit par \enquote{\texttt{CALL
+b,sprite,x,y,frame}} ; avec \texttt{fonds=0}, la dernière ligne finit par
+\enquote{\texttt{écran effacé par CLS}}. L'en-tête indique le statut
+\enquote{validé par émulateur} et, s'il y en a, les options.
+
 \section{Vérification}
 \label{sec:basic-verif}
 
@@ -5584,22 +6210,54 @@ restent en papier blanc, hors du modèle comparé. L'\textbf{Oric-1}
 réelle.
 \end{verif}
 
+\begin{verif}
+\id{sam-basic} et \id{sam-basic-ext} sont \textbf{validés par émulateur}
+(28 novembre 2026, SimCoupe \cite{simcoupe}, ROM~3.0, SAMDOS fourni par
+l'émulateur, répertoire de configuration jetable). La commande
+\lstinline{cargo run -p sprite-verify -- sam-basic} exporte sans exemple
+un sprite de test de deux frames et ajoute des lignes \textbf{après tout
+le programme} (la partie principale traverse les \texttt{DATA} et, en
+famille~B, les \texttt{DEF PROC}, que la ROM saute) : fond à motif dans
+la page écran lue dans \texttt{CUSCRNP} (bitmap et attributs), frames~0
+et~1 en deux positions, appels hors de l'écran à droite, en bas et avec
+un $x$ démesuré, appels hors table (sprite~5, frame~7), chacun avec sa
+zone témoin, puis une zone de sauvegarde du fond (frame~0, frame~1 sauvée
+plus bas, deux restaurations, frame~1 sauvée plus loin et laissée). Le
+tout est tokenisé par l'éditeur sur une disquette \fichier{.mgt}, et
+\texttt{BOOT} est tapé au démarrage. La mémoire écran brute et la CLUT,
+relevées par \texttt{SaveSSX}, sont comparées \textbf{octet par octet}
+au modèle : \textbf{0 octet différent dans les six cas} (familles A et~B
+en MODE~4, famille~A en MODE~3, 2 et~1, famille~B en MODE~1 avec des
+\texttt{DATA} décimales ; 36 à 59~secondes de chargement et
+d'exécution). Le code du bloc (873~octets) est en outre comparé, par un
+test, à son assemblage par sjasmplus ; le tokeniseur et l'écriture de la
+disquette le sont à des fichiers enregistrés par la ROM dans SimCoupe.
+Les programmes d'exemple (sprite 24×16 à deux frames disjointes, MODE~4)
+ont été lancés de la même façon, familles A et~B avec tampon et
+famille~A avec \texttt{fonds=0} (effacement par \texttt{CLS}), dix
+captures SSX chacun : jamais les deux moitiés ensemble, aucun octet
+ailleurs. Ne sont pas exercés : la saisie du texte au clavier,
+\texttt{MERGE}, un autre DOS que SAMDOS, un autre écran que celui du
+démarrage, une machine réelle.
+\end{verif}
+
 \section{Limites}
 \label{sec:basic-limites}
 
 \begin{itemize}
-  \item \textbf{Sept machines} : Amstrad CPC 464/664/6128, modes 0,
+  \item \textbf{Huit machines} : Amstrad CPC 464/664/6128, modes 0,
     1 et~2, ZX Spectrum 48K (128K en mode~48), MSX (sprites matériels
     du MSX1, du MSX2, du MSX2+ et du turbo~R ; modes bitmap SCREEN~5 à~8,
     10 et~12 du MSX2, du MSX2+ et du turbo~R), Commodore~64 (sprites
     matériels, haute résolution et multicolore), Sinclair QL (MODE~4 et
-    MODE~8), Apple~//e (haute, basse et double basse résolution) et Oric
-    Atmos (HIRES). Le
+    MODE~8), Apple~//e (haute, basse et double basse résolution), Oric
+    Atmos (HIRES) et SAM Coupé (MODE~1 à~4). Le
     \textbf{CPC Plus}
     n'est pas proposé : ses encres sont celles de l'ASIC, que \texttt{INK}
     ne sait pas programmer ; la double haute résolution de l'Apple~//e non
     plus (page auxiliaire trop longue à effacer en BASIC, aucune
-    instruction de tracé). Famille~B hors CPC, QL, Apple~//e et Atmos,
+    instruction de tracé). Famille~B hors CPC, QL, Apple~//e, Atmos et SAM
+    Coupé,
     famille~C hors Spectrum, famille~D hors MSX et C64, et autres
     machines : prévus.
   \item \textbf{Pas de découpage} aux bords de l'écran : un sprite qui
@@ -5634,7 +6292,7 @@ réelle.
     255 frames par sprite. Pour \id{zx-boriel}, la limite dépend du
     compilateur et n'a pas été mesurée.
   \item La position est arrondie à l'octet (2, 4 ou 8 points selon le
-    mode du CPC, 8 points sur Spectrum), ou au mot de 16~bits sur QL
+    mode du CPC ou du SAM Coupé, 8 points sur Spectrum), ou au mot de 16~bits sur QL
     (8~points en MODE~4, 4 en MODE~8) : pas de décalage au point près.
   \item Sur Spectrum, la routine écrit les \textbf{attributs} de tous les
     blocs que couvre le sprite, y compris ceux de ses parties
@@ -5720,6 +6378,21 @@ réelle.
     15~octets par seconde (9 à 10~minutes pour un bloc de 10~Ko,
     section~\ref{sec:basic-oric-charger}) ; délai de l'exemple d'après
     le manuel, non mesuré.
+  \item \textbf{SAM Coupé} (\id{sam-basic}, \id{sam-basic-ext}) : bloc à
+    l'adresse linéaire 65\,536, ou 49\,152 au-delà de 16~Kio, 32~Kio au
+    plus, tampons compris (pas d'option \id{adresse}) ; programme à
+    partir de \texttt{\&5CD5}, fini 2~Kio sous le bloc (en MODE~4 et en
+    une frame, un sprite de 96×96 points accepté, de 112×96 refusé avec un
+    tampon de fond, accepté avec \texttt{fonds=0}) ; au plus 31~sprites et
+    255~frames par sprite ; pas de découpage aux bords ; abscisse ramenée à
+    l'octet d'écran (2, 4 ou 8~points selon le mode) ; dessin dans
+    l'écran courant seulement s'il est dans le mode du bloc ; en MODE~1,
+    attributs de tous les blocs couverts, alignés sur l'écran seulement si
+    $y$ est multiple de~8 ; pointeurs cachés des appels de procédure de
+    l'exemple (famille~B) calculés pour un programme chargé en
+    \texttt{\&5CD5} (\texttt{MERGE} ailleurs : \enquote{29 Not
+    understood}) ; disquette sans DOS (SimCoupe fournit SAMDOS ; machine
+    réelle non essayée) ; texte non essayé au clavier.
 \end{itemize}
 
 \section{Dépannage}
@@ -6353,4 +7026,102 @@ erreur : export non pris en charge : option « adresse » inconnue de « oric-ba
     \texttt{! tampon} (ou \texttt{CALL B+3}) avant chaque nouvel
     affichage ; sans tampon, effacez l'ancienne position
     (\texttt{CURSET} puis \texttt{FILL} avec l'octet~64).
+\end{description}
+
+\paragraph{Spécifique au SAM Coupé.}
+\label{sec:basic-sam-depannage}
+\begin{description}
+  \item[\enquote{Erreur DATA 3}] La somme des octets de la
+    \textbf{troisième} ligne de données (et non de la ligne~3 du
+    programme : le nombre affiché est un rang) ne correspond pas ; avec
+    le programme de la section~\ref{sec:basic-sam-programme}, c'est la
+    ligne~230. Corrigez-la d'après le \fichier{.bas} exporté, puis
+    \texttt{RUN}.
+  \item[\enquote{29 Not understood} à un appel de \texttt{efface},
+    \texttt{spritef} ou \texttt{sprite}] Le pointeur caché que porte
+    l'appel ne désigne pas la ligne \texttt{DEF PROC} de la procédure, et
+    la ROM ne le recalcule pas (section~\ref{sec:basic-sam-ajout}). Les
+    lignes d'exemple de \id{sam-basic-ext} ont des pointeurs calculés
+    pour un programme chargé en \texttt{\&5CD5}, l'adresse de la
+    disquette chargée par SAMDOS : le programme a été fusionné
+    (\texttt{MERGE}) ailleurs, ou chargé avec un autre DOS (cas non
+    essayé). Chargez la disquette telle quelle par \texttt{BOOT}, ou
+    exportez sans exemple et tapez vos propres appels : la ROM les
+    tokenise elle-même et y place le bon pointeur (constaté dans
+    SimCoupe : une ligne \texttt{sprite 1,2} tapée au clavier est
+    enregistrée avec le pointeur exact de sa ligne \texttt{DEF PROC}).
+    Retaper la ligne fautive produit donc le même effet ; l'avoir
+    seulement déplacée (\texttt{RENUM}, insertion de lignes) n'a pas été
+    essayé. La famille~A
+    (\texttt{CALL b,\ldots}) n'a pas de pointeur caché.
+  \item[Rien ne s'affiche : écran d'un autre mode] Le bloc ne dessine que
+    si l'écran courant est dans \textbf{son} mode, celui du projet : après
+    un \texttt{MODE} différent (ou si la ligne \texttt{MODE} du programme
+    a été retirée), tous les appels sont ignorés, sans message. Remettez
+    le mode du projet (\texttt{MODE 4} pour le sprite d'exemple).
+  \item[Le sprite ne s'affiche pas, ou décalé] Vérifiez le nombre de
+    paramètres (quatre pour afficher, cinq pour sauver ; deux, trois ou
+    six ne font rien), les numéros à partir de~0, $x$ en points du mode
+    (0 à~255, ou 0 à~511 en MODE~3, ramené à l'octet d'écran : multiple
+    de~2, 4 ou~8), $y$ de 0 à~191 et que le sprite tient entièrement dans
+    l'écran (section~\ref{sec:basic-sam-appel}). Un appel invalide ne
+    produit aucun message.
+  \item[\texttt{CALL b,0} ou \texttt{efface 0} n'affiche pas le
+    sprite~0] Avec un seul paramètre, l'appel restaure le tampon de ce
+    numéro ; un affichage demande au moins quatre valeurs.
+  \item[Le sprite s'affiche ailleurs ou avec une autre frame après
+    \texttt{spritef}] Le \textbf{premier} paramètre de \texttt{spritef}
+    est le tampon (\texttt{spritef t,n,x,y,f}), alors que \texttt{CALL}
+    le prend en dernier (\texttt{CALL b,n,x,y,f,t}).
+  \item[Le décor change de couleur autour du sprite en MODE~1] La routine
+    écrit l'attribut de tous les blocs 8×8 que couvre le sprite, parties
+    transparentes comprises, à partir de la rangée $y/8$ : avec un $y$
+    qui n'est pas multiple de~8, ces blocs ne coïncident plus avec ceux
+    du sprite. Choisissez un $y$ multiple de~8 ; une restauration de
+    tampon remet les attributs sauvés.
+  \item[Le sprite laisse une traînée] L'affichage n'a pas sauvé le fond
+    ou la restauration manque : affichez par \texttt{spritef t,\ldots}
+    (ou \texttt{CALL b,\ldots,t}) et restaurez par \texttt{efface t} (ou
+    \texttt{CALL b,t}) avant chaque nouvel affichage ; sans tampon,
+    effacez l'ancienne position (\texttt{CLS}, ou redessin du décor).
+  \item[\texttt{BOOT} ne lance rien] La disquette ne contient pas de DOS :
+    dans SimCoupe, c'est l'émulateur qui fournit SAMDOS ; sur une machine
+    réelle, démarrez d'abord sur une disquette système SAMDOS (non
+    essayé). Vérifiez que la disquette est dans le lecteur~1.
+  \item[L'écran reste figé un moment après \texttt{BOOT}] C'est le
+    chargement des \texttt{DATA} par le BASIC : de 36 à 59~secondes pour
+    les programmes de vérification, davantage pour un gros bloc
+    (section~\ref{sec:basic-sam-charger}).
+  \item[\enquote{programme de N octets (tokenisé) : il atteindrait le
+    bloc en 49152}] Le programme et 2~Kio de marge ne tiennent pas sous
+    le bloc. C'est le cas typique d'un bloc qui dépasse 16~Kio et
+    descend en 49\,152 : exportez moins de frames ou de sprites, moins de
+    tampons (\lstinline{--opt fonds=}), sans exemple, ou revenez à
+    \texttt{data=auto}. Sortie réelle, sprite de 112×96 points en
+    MODE~4 :
+\begin{lstlisting}
+$ sprite-cli export grand.rsprite --format sam-basic --out x
+erreur : export non pris en charge : programme de 30092 octets (tokenisé) : il atteindrait le bloc en 49152 ; réduire le nombre de frames (--opt frames=) ou de sprites
+\end{lstlisting}
+  \item[\enquote{bloc de N octets : 32 Kio au plus}] Le bloc, tampons
+    compris, dépasse 32~Kio (sortie réelle pour un sprite de tout l'écran
+    en MODE~4 : \enquote{\texttt{bloc de 74616 octets : 32 Kio au plus
+    (réduire frames, sprites ou tampons)}}).
+  \item[\enquote{option « adresse » inconnue de « sam-basic »}] C'est
+    normal : le bloc est toujours en 65\,536 ou en 49\,152. Sortie
+    réelle :
+\begin{lstlisting}
+$ sprite-cli export demi.rsprite --format sam-basic --out x --opt adresse=1000
+erreur : export non pris en charge : option « adresse » inconnue de « sam-basic » (options : ligne, pas, exemple, data, frames, fonds)
+\end{lstlisting}
+  \item[\enquote{numéros de ligne au-delà de 65279}] Le SAM BASIC
+    s'arrête à 65\,279 : diminuez \id{ligne} ou \id{pas} (sorties
+    réelles : \lstinline{--opt ligne=70000} donne \enquote{option ligne :
+    70000 hors de 1–65279}, \lstinline{--opt ligne=65270}
+    \enquote{numéros de ligne au-delà de 65279 (réduire -{}-opt ligne= ou
+    -{}-opt pas=)}).
+  \item[\enquote{sprite « demi » : aucune frame dans l'intervalle
+    demandé}] L'intervalle de \lstinline{--opt frames=} ne contient
+    aucune frame de ce sprite (ici \lstinline{--opt frames=5} pour un
+    sprite de deux frames, numérotées 0 et~1).
 \end{description}

@@ -944,6 +944,12 @@ jalon 5 \cite{sam-techman,wiki-sam,worldofsam}.
     \id{sam\_draw\_masked} en MODE~3 et~4), validés par émulateur dans les
     quatre modes (SimCoupe 1.2.15 : mémoire écran brute et, pour MODE~1
     à~3, écran rendu), générateurs de code (section~\ref{sec:sauv-sam-modes}).
+  \item Programmes SAM BASIC \id{sam-basic} (routine Z80 en \texttt{DATA},
+    \texttt{CALL b,sprite,x,y,frame}, famille~A) et \id{sam-basic-ext}
+    (procédures \texttt{sprite}, \texttt{spritef} et \texttt{efface},
+    famille~B), dans les quatre modes, avec sauvegarde du fond et
+    disquette \fichier{.mgt} qui se lance au \texttt{BOOT} ; validés par
+    émulateur (SimCoupe, 28 novembre 2026 ; section~\ref{sec:basic-sam}).
 \end{itemize}
 
 \subsection{ZX Spectrum Next (\id{spectrum-next}) --- cœur 3.x, N-Go}

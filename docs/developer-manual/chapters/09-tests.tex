@@ -19,8 +19,9 @@ doctests (exemples de la documentation rustdoc exécutés par
     son mode remplissage et son mode 640, sprites matériels, modes bitmap et
     SCREEN~10/11 du MSX2+ et du turbo~R, exports BASIC du CPC, du Spectrum,
     du MSX (familles~D et~A), du C64 (familles~D et~A), du Sinclair QL,
-    de l'Apple //e et de l'Oric Atmos (familles~A et~B), sauvegarde du
-    fond comprise).}
+    de l'Apple //e, de l'Oric Atmos et du SAM Coupé (familles~A et~B),
+    sauvegarde du fond comprise ; \crate{sprite-verify} non relancé pour
+    la dernière mesure, voir le texte).}
   \label{tab:test-counts}
   \begin{tabular}{@{}lrr@{}}
     \toprule
@@ -29,7 +30,7 @@ doctests (exemples de la documentation rustdoc exécutés par
     \crate{sprite-core} (unitaires) & 57 & ok \\
     \crate{sprite-hardware} (unitaires) & 103 & ok \\
     \crate{sprite-render} (unitaires) & 7 & ok \\
-    \crate{sprite-formats} (unitaires) & 150 & ok \\
+    \crate{sprite-formats} (unitaires) & 157 & ok \\
     \crate{sprite-formats} (intégration \fichier{workflow.rs}) & 3 & ok \\
     \crate{sprite-app} (binaire \code{sprite-editor}) & 7 & ok \\
     \crate{sprite-cli} & 0 & --- \\
@@ -38,7 +39,7 @@ doctests (exemples de la documentation rustdoc exécutés par
     doctests \crate{sprite-formats} & 1 & ok \\
     doctests \crate{sprite-hardware}, \crate{sprite-render} & 0 & --- \\
     \midrule
-    Total & 367 & 0 échec \\
+    Total & 374 & 0 échec \\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -297,6 +298,17 @@ plus, les tests existants de chaque machine étant étendus aux tampons
 \code{native::oric\_tap::tests::keywords\_match\_rom},
 \code{export::tests::oric\_basic\_exports},
 section~\ref{sec:basic-oric-tests}), la cible \code{oric-basic} de
+\crate{sprite-verify} n'ayant pas de test unitaire ; export SAM BASIC
+du SAM Coupé (28~novembre 2026, commit \code{feb9f3c}, ADR-050, hors
+cahier) : sept tests de plus dans \crate{sprite-formats}
+(\code{basic::sam::tests::blob\_layout},
+\code{basic::sam::tests::programs},
+\code{basic::sam::tests::code\_matches\_sjasmplus},
+\code{native::sam\_basic::tests::matches\_rom\_saved\_lines},
+\code{native::sam\_basic::tests::procedure\_pointer},
+\code{native::sam\_basic::tests::directory\_entry\_matches\_rom},
+\code{export::tests::sam\_basic\_exports},
+section~\ref{sec:basic-sam-tests}), la cible \code{sam-basic} de
 \crate{sprite-verify} n'ayant pas de test unitaire ;
 totaux obtenus en additionnant les lignes \code{test result} de
 \code{cargo test -{}-workspace}, mesure refaite le 25 novembre 2026 avec
@@ -365,6 +377,14 @@ pour cette rédaction, après la seconde tranche des exports BASIC
 (commit \code{b0239ff}, sept tests), 0~échec, avec 57, 103, 7, 150, 3, 7
 et~35 tests par crate, plus 5~doctests, sjasmplus et les vasm étant dans
 le \code{PATH} ; 150~attributs \code{\#[test]} dans
+\fichier{crates/sprite-formats/src} ; enfin 374, exécution de
+\code{cargo test -{}-workspace -{}-exclude sprite-verify} le 28~novembre
+2026 pour cette rédaction, après l'export BASIC du SAM Coupé (commit
+\code{feb9f3c}, sept tests), 0~échec, avec 57, 103, 7, 157, 3 et~7 tests
+pour les crates exécutés, plus 5~doctests, sjasmplus étant dans le
+\code{PATH} ; \crate{sprite-verify} n'a pas été relancé, mais ce commit
+ne lui ajoute aucun test et le décompte de ses attributs \code{\#[test]}
+dans le source donne toujours~35 ; 157~attributs \code{\#[test]} dans
 \fichier{crates/sprite-formats/src}) ; le nombre d'attributs \code{\#[test]} par crate
 concorde avec le tableau~\ref{tab:test-counts}),
 avec \code{cc}, \code{c++}, \code{rustc}, \code{python3}, \code{sjasmplus},
@@ -665,6 +685,15 @@ lors de la rédaction ; ligne M17d de \fichier{traceability.md}, total de
   \code{tape\_header} (\fichier{native/oric\_tap.rs}) & vecteur du tableau~\ref{tab:vec-oric-tap} : synchronisation, type~0, \hex{C7}, dernière adresse \hex{\$0509} incluse, première \hex{\$0501}, nom, programme et octet final ; \hex{00} sans démarrage automatique \\
   \code{keywords\_match\_rom} (\fichier{native/oric\_tap.rs}) & table de 119~mots-clés lue dans \fichier{basic11b.rom} en \hex{\$C0EA} = \code{KEYWORDS} ; sans ROM (\code{ORIC\_ROM} ou cache de \code{sprite-verify oric}), rien n'est comparé \\
   \code{oric\_basic\_exports} (\fichier{export.rs}) & deux exporteurs : \code{CALL B+3} ou \code{:! 0}, \code{HIMEM}, lignes $\leq 78$, \code{DOKE 757,B+11} en famille~B seulement, majuscules, cassette = tokenisation du texte ; \code{sw-text} refusé ; \code{fonds=0} (\code{FILL}, pas de \code{CALL B+3}) ; \code{ligne=1000}, \code{pas=5}, \code{exemple=non}, \code{data=decimal} ; refus de \code{adresse=24576}, \code{frames=2-3}, \code{exemple=parfois}, \code{fonds=17}, \code{ligne=64000} \\
+  \midrule
+  \multicolumn{2}{@{}l}{\emph{28~novembre 2026 : export BASIC du SAM Coupé, familles~A et~B (ADR-050, hors cahier)}} \\
+  \code{blob\_layout} (\fichier{basic/sam.rs}) & vecteur du tableau~\ref{tab:vec-sb} : base 65\,536, table \code{[4, 1, 0x73, 0x83, 4, 0, 2, 2, 1, 0]} après les 873~octets de \code{SB\_CODE}, frames recopiées ; \code{slot\_size} 7, 9 et~9 en MODE~4, 2 et~1 ; trois tampons (en-tête \hex{7B 83 07 00 03} en \code{SB\_SLOTS\_AT}, fiches à zéro) ; bloc de 26\,483~octets en 49\,152 ; refus (plus de 32~Kio, MODE~5, aucun sprite, frame incohérente, 33~octets en MODE~2) \\
+  \code{programs} (\fichier{basic/sam.rs}) & famille~A, MODE~4 : \code{10 REM Essai e}, \code{CLEAR 65535}, \code{MODE 4}, \code{PALETTE}, \code{CLS}, \code{CALL b,0,126,95,f}, \code{PAUSE 5}, taille tokenisée, disquette \code{auto} ; famille~B, MODE~3, décimal, deux tampons : \code{DEF PROC spritef}, \code{efface 0}, \code{spritef 0,0,252,95,f}, fiches de 7~octets ; MODE~1 : $y$ multiple de~8 ; refus d'un premier numéro de 65\,270 \\
+  \code{code\_matches\_sjasmplus} (\fichier{basic/sam.rs}) & \code{SB\_STUB} + les trois routines + \code{sb\_table:} assemblés en \hex{\&8000} par sjasmplus = \code{SB\_CODE} (873~octets) ; \code{sb\_slots} en $\hex{\&8000} + \hex{275}$ ; sans sjasmplus, rien n'est comparé \\
+  \code{matches\_rom\_saved\_lines} (\fichier{native/sam\_basic.rs}) & dix lignes enregistrées par la ROM~3.0 dans SimCoupe (tableau~\ref{tab:vec-sam-tokens}), \code{<>} (\hex{FF 81}) et \code{THEN}, 65\,535 et 65\,536 en forme cachée \\
+  \code{procedure\_pointer} (\fichier{native/sam\_basic.rs}) & pointeur caché \hex{0E FD FD 80 75 9D} d'un appel de procédure ; refus (procédure sans \code{DEF PROC}, \code{1.5}, non ASCII, ligne~65\,280, numéro en double) ; tri \\
+  \code{directory\_entry\_matches\_rom} (\fichier{native/sam\_basic.rs}) & entrée de répertoire et en-tête d'un fichier enregistré par la ROM (tableau~\ref{tab:vec-sam-mgt}), chaînage des secteurs, refus d'un nom vide ou trop long \\
+  \code{sam\_basic\_exports} (\fichier{export.rs}) & deux exporteurs × quatre modes : appel de la famille, \code{MODE}, \code{CLEAR 65535}, \code{DEF PROC} en famille~B seulement, disquette \code{auto} ; \code{fonds=0} (\code{CLS}) ; \code{ligne=1000}, \code{pas=5}, \code{exemple=non}, \code{data=decimal} ; refus de \code{adresse=1000}, \code{frames=2-3}, \code{exemple=parfois}, \code{fonds=17}, \code{ligne=65300} \\
   \bottomrule
 \end{longtable}
 
@@ -793,6 +822,7 @@ cargo run -p sprite-verify -- c64-basic  # VICE (x64sc), .prg BASIC V2, familles
 cargo run -p sprite-verify -- ql-basic   # sQLux (ROM Minerva), SuperBASIC dans MDV1, familles A et B, MODE 4 et 8
 cargo run -p sprite-verify -- a2-basic   # MAME (apple2e), Applesoft saisi au clavier, familles A et B, HGR, LGR, DLGR
 cargo run -p sprite-verify -- oric-basic # Oricutron, cassette tokenisée par l'éditeur, familles A et B
+cargo run -p sprite-verify -- sam-basic  # SimCoupe, disquette .mgt tokenisée par l'éditeur, familles A et B, MODE 1 à 4
 cargo run -p sprite-verify -- cpcplus    # cpcec -m3, ×1, ×2, ×4, modes 0, 1, 2
 cargo run -p sprite-verify -- msx1       # msxec et openMSX
 cargo run -p sprite-verify -- msx2       # msxec et openMSX
@@ -823,11 +853,13 @@ cargo run -p sprite-verify               # « all » par défaut
 \code{main} exécute les cibles demandées dans l'ordre de ses blocs
 \code{if} : spectrum, cpc, cpcplus, msx1, zx-basic, zx-boriel, msx-basic, msx-basic-bitmap, c64-basic, ql-basic, a2-basic, cpc-basic, msx2, dai, enterprise, msx2-sw,
 amiga-sw, msx2plus, turbor, msx2-or, sam, amiga, aga, archimedes, atari,
-next, oric, thomson, apple2, apple2gs, ql, vga, c64 (trente-trois cibles,
+next, sam-basic, oric-basic, oric, thomson, apple2, apple2gs, ql, vga, c64
+(trente-cinq cibles,
 \code{ql}, \code{apple2} et \code{apple2gs} depuis le 26~novembre 2026,
 \code{cpc-basic}, \code{zx-basic}, \code{zx-boriel}, \code{msx-basic},
-\code{msx-basic-bitmap}, \code{c64-basic}, \code{ql-basic} et
-\code{a2-basic} depuis le 28~novembre 2026 ; il n'y a pas de cible \code{falcon} ni \code{to9} : le
+\code{msx-basic-bitmap}, \code{c64-basic}, \code{ql-basic},
+\code{a2-basic}, \code{oric-basic} et \code{sam-basic} depuis le
+28~novembre 2026 ; il n'y a pas de cible \code{falcon} ni \code{to9} : le
 Falcon est vérifié par la cible \code{atari}, le TO9 par la cible
 \code{thomson}, et les MODE~1 à~3 du SAM par la cible \code{sam}), puis
 arrête le serveur Xephyr (\code{capture::shutdown}) ; chaque module expose
@@ -844,16 +876,17 @@ une erreur devenant un \code{Outcome} en échec (détail préfixé par
 \enquote{\texttt{erreur :}}, sauf pour \code{dai}, \code{enterprise}, \code{msx2-sw},
 \code{amiga-sw}, \code{msx2plus}, \code{turbor}, \code{cpc-basic},
 \code{zx-basic}, \code{zx-boriel}, \code{msx-basic},
-\code{msx-basic-bitmap}, \code{c64-basic}, \code{ql-basic} et
-\code{a2-basic}, dont le message est repris tel quel). Le rapport est affiché
+\code{msx-basic-bitmap}, \code{c64-basic}, \code{ql-basic},
+\code{a2-basic}, \code{oric-basic} et \code{sam-basic}, dont le message
+est repris tel quel). Le rapport est affiché
 (\enquote{RÉUSSI} / \enquote{ÉCHEC}) et écrit dans \fichier{rapport.txt} ; le
 code de sortie vaut 0 si toutes les vérifications demandées réussissent, 1
 sinon, 2 pour un argument inconnu (le message d'usage liste les
-trente-trois cibles et \code{all}, \code{msx2-sw}, \code{dai},
+trente-cinq cibles et \code{all}, \code{msx2-sw}, \code{dai},
 \code{enterprise}, \code{ql}, \code{apple2}, \code{apple2gs},
 \code{cpc-basic}, \code{zx-basic}, \code{zx-boriel}, \code{msx-basic},
-\code{msx-basic-bitmap}, \code{c64-basic}, \code{ql-basic} et
-\code{a2-basic} compris). Conséquence : sans les ROM système d'un turbo~R,
+\code{msx-basic-bitmap}, \code{c64-basic}, \code{ql-basic},
+\code{a2-basic}, \code{oric-basic} et \code{sam-basic} compris). Conséquence : sans les ROM système d'un turbo~R,
 \code{cargo run -p sprite-verify} (\code{all}) se termine avec le
 code~1, la cible \code{turbor} échouant avant de lancer openMSX
 (section~\ref{sec:verif-msx2plus}) ; avec les ROM du FS-A1GT, fournies par
@@ -952,7 +985,12 @@ chargé par le SuperBASIC est \code{QLB\_CODE}
 (\code{apple2::prepare\_roms}), mais ni vasm (le bloc chargé est
 \code{A2B\_HGR} ou \code{A2B\_LORES}), ni X11, ni Xephyr : MAME tourne
 sans fenêtre et saisit le programme par son clavier naturel
-(section~\ref{sec:basic-a2-verif}) ; la variable \code{AMIGA\_SW\_MODE} restreint
+(section~\ref{sec:basic-a2-verif}) ; pour \code{sam-basic},
+\code{simcoupe} (sinon \enquote{\texttt{outil manquant : simcoupe}}),
+lancé dans le serveur Xephyr, et l'envoi de touches par XTest
+(\code{send\_keys}), mais pas sjasmplus : le bloc chargé est
+\code{SB\_CODE} et la disquette vient de \code{native::sam\_basic}
+(section~\ref{sec:basic-sam-verif}) ; la variable \code{AMIGA\_SW\_MODE} restreint
 cette cible à un seul mode et \code{AMIGA\_SW\_ROUTINE} (\code{blitter} ou
 \code{68000}) à une seule routine ; pour \code{enterprise}, \code{mame},
 \code{sjasmplus}, \code{timeout} (coreutils) et la ROM \fichier{ep128.zip}
@@ -1494,6 +1532,36 @@ relogement (commit \code{8647abd}), a chargé et animé un sprite 120×96 à
 deux frames dont le bloc de 10\,204~octets commence en \hex{\$7000}, sous
 \code{CODE\_ORG} (chargement de 9 à 10~minutes). L'Oric-1 (ROM~1.0) n'est
 pas vérifié.
+
+\subsection{Programmes SAM BASIC dans SimCoupe (hors cahier)}
+\label{sec:verif-sam-basic}
+
+\fichier{sam\_basic.rs} (cible \code{sam-basic}, 28~novembre 2026,
+commit \code{feb9f3c}, ADR-050) vérifie les exports \code{sam-basic}
+(famille~A, \code{CALL b,…} avec paramètres) et \code{sam-basic-ext}
+(famille~B, procédures \code{DEF PROC}) dans six cas : familles~A et~B
+en MODE~4, famille~A en MODE~3, 2 et~1, famille~B en MODE~1 avec des
+\code{DATA} décimales. Programme exporté sans exemple, complété de lignes
+placées \emph{après tout le programme} (la partie principale traverse
+les \code{DATA} et les \code{DEF PROC}, que la ROM saute) : fond à motif
+écrit par \code{POKE} dans la page écran lue dans \code{CUSCRNP} (bitmap
+et attributs) autour de sept zones, frames~0 et~1 en deux positions,
+appels hors de l'écran à droite, en bas et à $x$ démesuré, appels hors
+table (sprite~5, frame~7), puis sauvegarde et restauration du fond
+(frame~0, frame~1 sauvée un peu plus bas, deux restaurations, frame~1
+sauvée plus bas et laissée). Le programme est \emph{tokenisé par
+l'éditeur} (\code{native::sam\_basic}) et placé sur une disquette
+\code{.mgt} (fichier \code{auto}) ; SimCoupe (ROM~3.0, \code{HOME}
+jetable) démarre avec la disquette, la cible tape \code{BOOT} et SAMDOS
+charge et lance le programme. Toutes les 10~s, \code{SaveSSX} (F8)
+enregistre la mémoire écran brute et la CLUT, comparées \textbf{octet par
+octet} au modèle jusqu'à l'égalité ou 300~s ; hors des zones, le fond du
+modèle est l'octet majoritaire de la capture. La procédure détaillée est
+section~\ref{sec:basic-sam-verif}. Résultat consigné le 28~novembre 2026
+dans \fichier{verification.md} : \textbf{0~octet différent} dans les six
+cas (36 à 59~s de chargement et d'exécution). Ni le matériel réel, ni un
+bloc de plus de 16~Kio (en 49\,152), ni une autre configuration mémoire
+ou un autre DOS ne sont vérifiés.
 
 \subsection{MSX1, MSX2 et combinaison OU : msxec et openMSX (jalon~3)}
 \label{sec:verify-msx}

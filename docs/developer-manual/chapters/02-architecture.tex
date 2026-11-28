@@ -461,6 +461,10 @@ tampons de fond en fin de bloc, non chargés, sur ces cinq machines à
 sprites logiciels ; enfin l'Oric Atmos : \code{oric-basic} et
 \code{oric-basic-ext} (instruction \code{!}), bloc 6502 relogé à l'export
 par ses octets de poids fort, cassette tokenisée par
-\code{native::oric\_tap}, vérification dans Oricutron). Aucun crate ni
+\code{native::oric\_tap}, vérification dans Oricutron ; enfin le SAM
+Coupé : \code{sam-basic} (\code{CALL} avec paramètres) et
+\code{sam-basic-ext} (procédures \code{DEF PROC}), bloc Z80 exécuté en
+\hex{\&8000} sans relogement, disquette \code{.mgt} tokenisée par
+\code{native::sam\_basic}, vérification dans SimCoupe). Aucun crate ni
 dépendance n'a été ajouté au jalon~5 ni pour l'export BASIC : les
 \fichier{Cargo.toml} sont inchangés, seuls des modules l'ont été.

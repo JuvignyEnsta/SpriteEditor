@@ -1,0 +1,132 @@
+% Export BASIC du SAM Coupé (familles A et B) : chaîne d'export, projection
+% de la mémoire du Z80 au CALL puis pendant le dessin, disposition du bloc
+% et appel. Sources : crates/sprite-formats/src/export.rs (SamBasic,
+% SamBasicExt, sam_basic_export), basic/sam.rs (SB_STUB, SB_CODE,
+% SB_SLOTS_AT, BASE_SMALL, BASE_LARGE, blob, program), native/sam_basic.rs
+% (tokenize, mgt, PROG), asm.rs (ZX_DRAW_MASKED, SAM_DRAW_MASKED,
+% SAM_MODE2_DRAW) ; règles d'appel et de pagination : section [sam-basic]
+% de docs/hardware/verification.md (CALL n : page n / 16384 - 1 en section
+% C, exécution en &8000 + n MOD 16384 ; CUSCRNP ; LMPR bit 5 = RAM en
+% section A). Décalages des étiquettes : fichier de symboles de sjasmplus
+% 1.21 pour « ORG 0x8000 », SB_STUB, les trois routines et « sb_table: »
+% (binaire identique à SB_CODE, 873 octets). Hors échelle.
+\begin{tikzpicture}[
+    step/.style={draw, rounded corners=2pt, fill=classhead, align=center,
+      font=\scriptsize, text width=#1, minimum height=1.1cm},
+    step/.default=2.9cm,
+    outf/.style={draw, rounded corners=2pt, fill=traithead, align=center,
+      font=\scriptsize, text width=3.9cm, minimum height=0.5cm},
+    arr/.style={-{Stealth[length=4pt]}, thick},
+    sec/.style={draw, font=\tiny, align=center, minimum height=0.95cm,
+      inner sep=1pt, anchor=south west},
+    adr/.style={font=\tiny\ttfamily, anchor=north, inner sep=1pt},
+    blk/.style={draw, font=\tiny, align=center, minimum height=0.95cm,
+      inner sep=1pt, anchor=south west},
+    flow/.style={draw, rounded corners=2pt, align=center, font=\scriptsize,
+      text width=#1, minimum height=0.8cm},
+    flow/.default=3.0cm,
+    note/.style={font=\tiny, align=left, inner sep=1pt},
+    lab/.style={font=\scriptsize, align=right, anchor=east, text width=2.3cm}]
+
+  % ---------------------------------------------------------------- chaîne
+  \node[step=2.4cm] (p0) at (1.3,14.20) {projet conforme\\\texttt{run\_export\_with}\\(options vérifiées)};
+  \node[step=3.6cm] (p1) at (5.0,14.20) {\texttt{sam\_basic\_export}\\frames \texttt{sam-linear} du mode\\(masquées) ; codes de la CLUT\\du premier sprite};
+  \node[step=4.4cm] (p2) at (9.6,14.20) {\texttt{basic::sam::program}\\\texttt{blob} : base 65\,536 ou 49\,152,\\\texttt{SB\_CODE} sans relogement, table, frames,\\tampons ; texte en hex. et en déc., tokenisés\\(\texttt{sam\_basic::tokenize}) $\to$ le plus court};
+  \node[outf] (o1) at (15.2,15.05) {\texttt{<base>.bas} (texte)};
+  \node[outf] (o2) at (15.2,14.20) {\texttt{sam\_basic::mgt} $\to$ \texttt{<base>.mgt}};
+  \node[outf] (o3) at (15.2,13.2) {manifeste (appel, bloc, tampons)};
+  \draw[arr] (p0) -- (p1);
+  \draw[arr] (p1) -- (p2);
+  \foreach \o in {o1,o2,o3} \draw[arr] (p2.east) -- (\o.west);
+
+  % ------------------------------------------------ projection de la mémoire
+  \node[font=\footnotesize\bfseries, anchor=south west] at (0,12.35)
+    {Espace d'adressage du Z80 : quatre sections de 16~Kio (hors échelle)};
+  \node[lab] at (2.4,11.60) {au \texttt{CALL b,\dots}\\(bloc en 65\,536)};
+  \foreach \x/\t/\f in {
+      2.6/{section A : ROM~0\\(LMPR, bit~5 à~0)}/notebg,
+      6.2/{section B : page~0 : variables\\système (\texttt{CUSCRNP} en \&5A78),\\pile, programme en \texttt{PROG} = \&5CD5}/traithead,
+      9.8/{section C : page~3 : \textbf{bloc}\\(adresse linéaire 65\,536)\\exécuté en \&8000}/classhead,
+      13.4/{section D : page~4 ;\\un bloc de 16 à 32~Kio, en\\49\,152, occupe C et D}/white} {
+    \node[sec, minimum width=3.6cm, text width=3.52cm, fill=\f] at (\x,11.15) {\t};
+  }
+  \node[lab] at (2.4,9.95) {pendant le dessin\\(\texttt{di} ; LMPR =\\page \texttt{OR} \&20)};
+  \foreach \x/\t/\f in {
+      2.6/{page de l'écran (MODE~2 à~4) :\\MODE~3, 4 : 24~Ko en \&0000\\MODE~2 : bitmap \&0000, attr. \&2000}/appnode,
+      6.2/{page suivante ; en MODE~1, page\\de l'écran : disposition du\\Spectrum en \&4000, attributs \&5800}/appnode,
+      9.8/{bloc inchangé ; pile privée\\\texttt{sb\_stack} (48~octets,\\sommet en \&82AA)}/classhead,
+      13.4/{inchangée}/white} {
+    \node[sec, minimum width=3.6cm, text width=3.52cm, fill=\f] at (\x,9.5) {\t};
+  }
+  \foreach \x/\a in {2.6/\&0000, 6.2/\&4000, 9.8/\&8000, 13.4/\&C000} {
+    \node[adr] at (\x,9.5) {\a};
+  }
+  \node[adr] at (17.0,9.50) {\&FFFF};
+  \node[note, anchor=north west, text width=6.4cm] at (2.6,9.05)
+    {LMPR (port 250) : page en bits 4--0, bit~5 = RAM en section A ; la
+     page de l'écran vient de \texttt{CUSCRNP} (bits 4--0), lu avant la
+     projection ; en MODE~1, LMPR reçoit la page $-$ 1 pour que l'écran
+     tombe en section B. Les variables système et la pile du BASIC
+     disparaissent : interruptions masquées et pile privée.};
+  \node[note, anchor=north west, text width=6.6cm] at (9.8,9.05)
+    {\texttt{CALL n} met la page $n / 16384 - 1$ en section C (et la
+     suivante en D) et exécute $\&8000 + n \bmod 16384$ : un bloc en
+     65\,536 (ou en 49\,152, pages 2 et~3, au-delà de 16~Kio) s'exécute en
+     \&8000. Le code est assemblé une fois en \texttt{ORG} \&8000 : aucun
+     relogement. \texttt{CLEAR 65535} (ou 49\,151) le protège ;
+     \texttt{RAMTOP} vaut 81\,919 au démarrage.};
+
+  % --------------------------------------------------- détail du bloc
+  \node[font=\footnotesize\bfseries, anchor=south west] at (0,6.55)
+    {Bloc en \&8000 : préambule \texttt{sb} et routines (873~octets, \texttt{SB\_CODE}), décalages en hexadécimal};
+  \foreach \x/\w/\o/\t/\f in {
+      0.00/1.30/000/{\texttt{sb\_entry} :\\aiguillage,\\\texttt{sb\_go}}/classhead,
+      1.30/1.00/099/{\texttt{sb\_int}\\(2 $\times$\\\texttt{JGETINT})}/classhead,
+      2.30/1.20/09F/{\texttt{sb\_draw} :\\contrôles,\\fond, saut}/classhead,
+      3.50/1.10/181/{\texttt{sb\_addr},\\\texttt{sb\_slot}}/classhead,
+      4.60/1.40/1AA/{\texttt{sb\_restore},\\\texttt{sb\_copy},\\\texttt{sb\_move}}/classhead,
+      6.00/1.10/25F/{variables\\\texttt{sb\_np}\dots}/notebg,
+      7.10/1.00/275/{en-tête\\tampons}/appnode,
+      8.10/0.80/27A/{pile\\privée\\(48)}/warnbg,
+      8.90/1.85/2AA/{\texttt{zx\_draw\_masked},\\\texttt{zx\_scr\_addr}\\(MODE~1)}/traithead,
+      10.75/1.95/311/{\texttt{sam\_draw\_masked},\\\texttt{sam\_scr\_addr}\\(MODE~3, 4)}/traithead,
+      12.70/1.30/337/{\texttt{sam\_mode2\_}\\\texttt{draw}\\(MODE~2)}/traithead,
+      14.00/0.80/369/{table}/enumhead,
+      14.80/0.80/{}/{frames}/traithead} {
+    \pgfmathsetmacro{\tw}{\w-0.04}
+    \node[blk, minimum width=\w cm, text width=\tw cm, fill=\f] at (\x,5.5) {\t};
+    \node[adr] at (\x,5.5) {\o};
+  }
+  \node[blk, minimum width=1.0cm, text width=0.96cm, fill=white, dashed] at (15.60,5.5) {tampons\\(non\\chargés)};
+  \node[note, anchor=north west, text width=5.6cm] at (6.0,5.05)
+    {en-tête (\texttt{SB\_SLOTS\_AT} = \&275) : adresse des tampons en
+     section C (mot), taille d'une fiche (mot), nombre (octet), écrits
+     par \texttt{blob}};
+  \node[note, anchor=north west, text width=4.8cm] at (12.7,5.05)
+    {table : mode (1--4), nombre de sprites, puis 8~octets par sprite :
+     adresse de la frame~0 (section C/D), taille d'une frame, frames,
+     largeur en octets, hauteur, 0};
+
+  % --------------------------------------------------------- appel
+  \node[font=\footnotesize\bfseries, anchor=south west] at (0,3.25) {Appel};
+  \node[flow=3.3cm, fill=traithead] (a1) at (1.85,2.50) {\texttt{CALL b,n,x,y,f[,t]}\\ou \texttt{CALL b,t}\\(famille~A)};
+  \node[flow=3.3cm, fill=traithead] (b1) at (1.85,1.05) {\texttt{sprite}, \texttt{spritef},\\\texttt{efface} (famille~B) :\\\texttt{DEF PROC} $\to$ \texttt{CALL b,\dots}};
+  \node[flow=3.0cm, fill=notebg] (rom) at (5.5,2.50) {ROM : paramètres sur\\la pile du calculateur,\\A = nombre ; page~3\\en C, saut en \&8000};
+  \node[flow=2.9cm, fill=classhead] (e) at (8.95,2.50) {\texttt{sb\_entry} : A = 1, 4\\ou 5, sinon retour ;\\\texttt{sb\_int} : du dernier\\paramètre au premier};
+  \node[flow=3.0cm, fill=classhead] (g) at (12.4,2.50) {\texttt{sb\_go} : \texttt{CUSCRNP},\\\texttt{di}, pile privée, LMPR\\sauvé ; mode de l'écran\\= mode de la table ?};
+  \node[flow=2.5cm, fill=enumhead] (d) at (16.05,2.50) {MODE projeté :\\A = 1 : \texttt{sb\_restore}\\sinon \texttt{sb\_draw}};
+  \node[flow=3.4cm, fill=notebg] (k) at (12.4,0.55) {\texttt{sb\_back} : LMPR et SP\\remis, \texttt{ei} ; \texttt{sb\_exit} :\\\texttt{pop iy}, \texttt{pop ix}, \texttt{ret}};
+  \draw[arr] (a1) -- (rom);
+  \draw[arr] (b1.east) -- ++(0.5,0) |- (rom.west);
+  \draw[arr] (rom) -- (e);
+  \draw[arr] (e) -- (g);
+  \draw[arr] (g) -- node[note, above] {oui} (d);
+  \draw[arr] (g.south) -- node[note, right] {non : rien} (k.north);
+  \draw[arr] (d.south) |- (k.east);
+  % pile du calculateur
+  \node[note, anchor=north west] at (4.6,1.45) {pile du calculateur pour \texttt{CALL b,0,116,88,f,0} :};
+  \foreach \i/\t/\f in {0/{type (192)}/warnbg, 1/{0 (tampon)}/white, 2/{type}/warnbg, 3/{f}/white, 4/{type}/warnbg, 5/{88}/white, 6/{\dots}/white} {
+    \node[draw, font=\tiny, minimum width=1.5cm, minimum height=0.28cm, inner sep=0pt, fill=\f, anchor=north west] at (5.6,1.12-0.28*\i) {\t};
+  }
+  \node[note, anchor=west, text width=2.6cm] at (7.25,0.55) {sommet : le type,\\jeté par le 1\textsuperscript{er} \texttt{JGETINT} ;\\le 2\textsuperscript{e} rend la valeur\\dans HL};
+\end{tikzpicture}

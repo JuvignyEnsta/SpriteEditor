@@ -252,6 +252,12 @@ docs/
     en-tête \code{BMHD}, palette \code{CMAP}, données \code{BODY} ligne par
     ligne, plans puis masque ; l'export \code{amiga-planar} reprend cet
     ordre et produit un fichier \code{.iff} par frame.
+  \item[\code{JGETINT} (SAM Coupé)] point d'entrée de la ROM en
+    \hex{\&0121} qui dépile un entier (0 à 65\,535) de la pile du
+    calculateur dans HL ; chaque paramètre de \code{CALL n,…} y occupe
+    deux entrées (valeur, puis type) : le préambule des exports
+    \code{sam-basic} l'appelle deux fois par paramètre
+    (section~\ref{sec:basic-sam-stub}).
   \item[Identifiant stable] \code{Sprite::id}, qui ne change pas quand on
     ajoute ou supprime d'autres sprites ; référencé par les placements.
   \item[Ligne \code{DATA}] ligne d'un programme BASIC dont les valeurs sont
@@ -263,6 +269,11 @@ docs/
     par ligne, octet de mode, octet de contrôle de couleur (un registre
     chargé au plus) et un champ de 2~octets par groupe de 8~points ;
     construite par le programme d'exemple (\code{dai\_example\_bin}).
+  \item[LMPR (SAM Coupé)] registre de pagination basse (port 250) :
+    page projetée en section~A (bits 4--0, la suivante en section~B),
+    bit~5 à~1 pour de la RAM en section~A ; les exports \code{sam-asm} et
+    \code{sam-basic} y projettent l'écran pendant le dessin
+    (section~\ref{sec:basic-sam-stub}).
   \item[LPT] table de paramètres de lignes de Nick : blocs de 16~octets
     (nombre de lignes, octet de mode, marges, adresses, COL0--COL7) qui
     décrivent l'écran bande par bande ; adresse donnée par les ports
@@ -334,6 +345,12 @@ docs/
     fin de l'écran texte par défaut) : numéro du bloc de 64~octets affiché
     par le sprite matériel~$h$, adresse du bloc divisée par~64 dans la
     banque du VIC-II (section~\ref{sec:basic-c64-memory}).
+  \item[Pointeur caché de procédure (SAM BASIC)] six octets
+    (\hex{0E FD FD}, page $+ \hex{\$80}$, adresse en section~C) qui
+    suivent le nom d'une procédure appelée et désignent sa ligne
+    \code{DEF PROC} ; la ROM ne les recalcule pas au chargement :
+    \code{native::sam\_basic::tokenize} les calcule
+    (section~\ref{sec:sam-mgt}).
   \item[\code{.prg} (C64)] fichier programme des Commodore : adresse de
     chargement sur 2~octets petit-boutistes (\hex{\$0801} pour un programme
     BASIC), puis les octets tels qu'en mémoire ; écrit par

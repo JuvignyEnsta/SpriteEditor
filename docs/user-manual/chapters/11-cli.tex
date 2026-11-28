@@ -194,6 +194,8 @@ cpc-basic      Amstrad CPC : programme Locomotive BASIC (routine en DATA, CALL) 
 cpc-basic-ext  Amstrad CPC : programme Locomotive BASIC avec l'extension |SPRITE (RSX) validé par émulateur
 sam-linear     SAM Coupé MODE 1 à 4 : sprite masqué (+ attributs en MODE 1/2) et CLUT validé par émulateur
 sam-asm        SAM Coupé : routine Z80 d'affichage masqué MODE 1 à 4 (sjasmplus) + exemple .sbt validé par émulateur
+sam-basic      SAM Coupé : programme SAM BASIC (routine en DATA, CALL avec paramètres) + disquette .mgt validé par émulateur
+sam-basic-ext  SAM Coupé : programme SAM BASIC avec les procédures sprite, spritef et efface + disquette .mgt validé par émulateur
 atari-planar   Atari ST/STE : bitplans entrelacés + masque, palette         validé par émulateur
 atari-asm      Atari ST/STE : routine 68000 d'affichage masqué (vasm) + exemple .prg validé par émulateur
 falcon-sprite  Atari Falcon : sprite masqué 256 couleurs (8 bitplans) ou couleur vraie (RGB 565) validé par émulateur
@@ -305,8 +307,10 @@ section~\ref{sec:basic-msx-bmp}). Le Commodore~64 en a deux aussi,
 le Sinclair QL, \id{ql-basic} et \id{ql-basic-ext}, pour \id{sw-mode4} et
 \id{sw-mode8} (section~\ref{sec:basic-ql}), et l'Apple~//e, \id{a2-basic}
 et \id{a2-basic-ext}, pour \id{sw-hgr}, \id{sw-lgr} et \id{sw-dlgr}
-(section~\ref{sec:basic-a2}), et l'Oric, \id{oric-basic} et
-\id{oric-basic-ext}, pour \id{sw-hires} (section~\ref{sec:basic-oric}).
+(section~\ref{sec:basic-a2}), l'Oric, \id{oric-basic} et
+\id{oric-basic-ext}, pour \id{sw-hires} (section~\ref{sec:basic-oric}),
+et le SAM Coupé, \id{sam-basic} et \id{sam-basic-ext}, pour
+\id{sw-mode1} à \id{sw-mode4} (section~\ref{sec:basic-sam}).
 
 \paragraph{Options des exporteurs.} Certains exporteurs acceptent des
 options, données à \lstinline{sprite-cli export} par
@@ -327,7 +331,9 @@ section~\ref{sec:basic-msx-bmp-options}), \id{c64-basic-sprites} et
 \id{data}, \id{frames}, \id{fonds} ; section~\ref{sec:basic-ql-options}),
 \id{a2-basic} et \id{a2-basic-ext} (mêmes options ;
 section~\ref{sec:basic-a2-options}), \id{oric-basic} et
-\id{oric-basic-ext} (mêmes options ; section~\ref{sec:basic-oric-options}). L'option \id{fonds}, nombre de
+\id{oric-basic-ext} (mêmes options ; section~\ref{sec:basic-oric-options}),
+\id{sam-basic} et \id{sam-basic-ext} (mêmes options ;
+section~\ref{sec:basic-sam-options}). L'option \id{fonds}, nombre de
 tampons de fond des sprites logiciels, est décrite à la
 section~\ref{sec:basic-fond}. Sortie réelle
 pour la balle de la section~\ref{sec:basic-cpc-pas}, importée en mode~1
@@ -357,6 +363,30 @@ code-c         Code C/C++ : données natives + fonction d'accès (en-tête .h) v
 code-rust      Code Rust : données natives + fonction d'accès (module .rs)  validé par tests (vecteurs)
 code-python    Code Python : données natives + fonction d'accès (module .py) validé par tests (vecteurs)
 \end{lstlisting}
+Les exporteurs BASIC du SAM Coupé n'ont pas d'option \id{adresse} : leur
+bloc est toujours à l'adresse linéaire 65\,536, ou 49\,152 au-delà de
+16~Kio (section~\ref{sec:basic-sam-options}). Sortie réelle pour le
+sprite \enquote{demi} de la section~\ref{sec:basic-sam-pas} (MODE~4) :
+\begin{lstlisting}
+$ sprite-cli exporters demi.rsprite --options
+png-atlas      Planche PNG + métadonnées TXT/JSON                           générique
+sam-linear     SAM Coupé MODE 1 à 4 : sprite masqué (+ attributs en MODE 1/2) et CLUT validé par émulateur
+sam-asm        SAM Coupé : routine Z80 d'affichage masqué MODE 1 à 4 (sjasmplus) + exemple .sbt validé par émulateur
+sam-basic      SAM Coupé : programme SAM BASIC (routine en DATA, CALL avec paramètres) + disquette .mgt validé par émulateur
+    --opt ligne=…  premier numéro de ligne (défaut : 10)
+    --opt pas=…  pas de numérotation (défaut : 10)
+    --opt exemple=…  ajouter le programme d'exemple (oui/non) (défaut : oui)
+    --opt data=…  forme des DATA : auto, hex ou decimal (défaut : auto (la plus courte))
+    --opt frames=…  frames exportées de chaque sprite, « a-b » (numéros à partir de 0) (défaut : toutes)
+    --opt fonds=…  tampons de fond (0 à 16) : sauvegarde de ce que recouvre un affichage, pour l'effacer (défaut : 1)
+sam-basic-ext  SAM Coupé : programme SAM BASIC avec les procédures sprite, spritef et efface + disquette .mgt validé par émulateur
+    --opt ligne=…  premier numéro de ligne (défaut : 10)
+    …
+code-c         Code C/C++ : données natives + fonction d'accès (en-tête .h) validé par tests (vecteurs)
+code-rust      Code Rust : données natives + fonction d'accès (module .rs)  validé par tests (vecteurs)
+code-python    Code Python : données natives + fonction d'accès (module .py) validé par tests (vecteurs)
+\end{lstlisting}
+(les options de \id{sam-basic-ext} sont celles de \id{sam-basic}).
 
 De même, le MSX2 a deux familles de modes : \id{msx2-sprites} et
 \id{msx2-rom} pour les sprites matériels (\id{hw-sprite-m2}),

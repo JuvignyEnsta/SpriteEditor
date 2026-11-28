@@ -75,7 +75,7 @@ sb_entry:
         cp 5
         jr z, sb_p5
         ; autre nombre : les paramètres restent sur la pile du calculateur
-        ; (ROM : ils sont jetés à la fin de l'instruction)
+        ; (leur devenir après le retour n'a pas été vérifié)
         jr sb_exit
 sb_p1:  call sb_int                 ; CALL b,tampon
         ld (sb_t), hl
@@ -682,7 +682,9 @@ pub struct Params<'a> {
     pub step: u32,
     /// Forme imposée des `DATA` (`None` : la plus courte une fois tokenisée).
     pub data: Option<DataFormat>,
-    /// Couleurs des entrées de la CLUT (codes 0–127), écrites par `PALETTE`.
+    /// Couleurs des entrées de la CLUT (codes 0–127), écrites par `PALETTE`
+    /// (MODE 3 : 4 entrées ; SimCoupe les enregistre dans l'ordre des valeurs
+    /// de pixel 0, 2, 1, 3, voir `[sam-tech]`).
     pub palette: &'a [u8],
     /// Exemple éventuel.
     pub example: Option<Example>,

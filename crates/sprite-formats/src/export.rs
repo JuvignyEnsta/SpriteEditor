@@ -6511,7 +6511,7 @@ fn sam_basic_export(
         ));
     }
     manifest.push(format!(
-        "chargement : disquette {}.mgt dans le lecteur 1, puis BOOT (ou F9) : SAMDOS charge et lance le fichier « auto » ; sans DOS sur la disquette, SimCoupe fournit le sien.",
+        "chargement : disquette {}.mgt dans le lecteur 1, puis BOOT : SAMDOS charge et lance le fichier « auto » ; sans DOS sur la disquette, SimCoupe fournit le sien.",
         ctx.base
     ));
     if let Some(l) = g.example_line {

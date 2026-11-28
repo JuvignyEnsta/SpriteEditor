@@ -1,0 +1,129 @@
+% SAM Coupé : disposition en mémoire d'un programme exporté par sam-basic
+% ou sam-basic-ext (crates/sprite-formats/src/basic/sam.rs, SB_STUB ;
+% ADR-050 ; docs/hardware/verification.md, section [sam-basic]).
+%
+% Valeurs RÉELLES : sprite « demi » de 24×16 points en MODE 4 (12 octets
+% d'écran par ligne), deux frames de 384 octets, option fonds par défaut
+% (1 tampon), sprite-cli export demi.rsprite --format sam-basic-ext :
+%   bloc de 1848 octets en 65536 (CLEAR 65535), 1651 octets chargés ;
+%   CALL 65536,… met la page 3 en section C et exécute &8000 ;
+%   +0    &8000 sb_entry : aiguillage sur le nombre de paramètres (1, 4, 5)
+%   +153  &8099 sb_int (deux JGETINT par paramètre)
+%   +159  &809F sb_draw ; +426 &81AA sb_restore ; +464 &81D0 sb_copy
+%   +607  &825F variables ; +629 &8275 en-tête des tampons (adresse, taille,
+%         nombre : 73 86 C5 00 01) ; +634 &827A pile privée (48 octets)
+%   +682  &82AA zx_draw_masked (MODE 1) ; +785 &8311 sam_draw_masked
+%         (MODE 3 et 4) ; +823 &8337 sam_mode2_draw (MODE 2) ; 873 octets
+%   +873  &8369 table : 04 01, puis 73 83 80 01 02 0C 10 00
+%   +883  &8373 frames (2 × 384 octets, jusqu'à &8672)
+%   +1651 &8673 (linéaire 67187) tampon 0 de 5 + 12 × 16 = 197 octets,
+%         jusqu'à &8737 (linéaire 67383).
+% (Symboles relevés par sjasmplus sur SB_STUB assemblé en &8000, binaire
+% identique à SB_CODE.) Écran du démarrage : CUSCRNP = &7E, page 30,
+% MODE 4 (SAM de 512 Kio). Hauteurs des zones non proportionnelles.
+\begin{tikzpicture}[font=\footnotesize\sffamily,x=1cm,y=1cm]
+  % Zone d'une carte : #1 x gauche, #2 bas, #3 haut, #4 couleur, #5 texte.
+  \newcommand{\zone}[5]{%
+    \fill[#4] (#1,#2) rectangle ({#1+3.6},#3);
+    \draw[gray!70!black] (#1,#2) rectangle ({#1+3.6},#3);
+    \node[align=center,font=\scriptsize\sffamily,text width=3.3cm]
+      at ({#1+1.8},{(#2+#3)/2}) {#5};
+  }
+  % Adresse à gauche d'une limite : #1 x, #2 y, #3 texte.
+  \newcommand{\adr}[3]{%
+    \node[anchor=east,font=\scriptsize\ttfamily,fill=white,inner sep=1.5pt]
+      at ({#1-0.08},#2) {#3};
+  }
+  % Case du bloc détaillé : #1 bas, #2 haut, #3 couleur, #4 décalage,
+  % #5 adresse, #6 texte.
+  \newcommand{\case}[6]{%
+    \fill[#3] (12.6,#1) rectangle (14.2,#2);
+    \draw[gray!70!black] (12.6,#1) rectangle (14.2,#2);
+    \node[font=\scriptsize\ttfamily,align=center] at (13.4,{(#1+#2)/2})
+      {#4\\#5};
+    \node[anchor=west,align=left,font=\scriptsize\sffamily,text width=4.6cm]
+      at (14.3,{(#1+#2)/2}) {#6};
+  }
+
+  \node[anchor=south,font=\small\sffamily\bfseries,align=center]
+    at (1.8,12.35) {Adresses linéaires du BASIC\\(SAM de 512 Kio)};
+  \node[anchor=south,font=\small\sffamily\bfseries,align=center]
+    at (8.3,12.35) {Processeur pendant\\le dessin};
+  \node[anchor=south,font=\small\sffamily\bfseries,align=center]
+    at (15.4,12.35) {Bloc de l'export\\(1848 octets, dont 1651 chargés)};
+
+  % --- Adresses linéaires (croissantes vers le haut) --------------------
+  \zone{0}{0.0}{1.0}{gray!25}{ROM~0}
+  \zone{0}{1.0}{3.2}{blue!15}{page~0 : variables système ; programme
+    BASIC tokenisé en \texttt{\&5CD5} (\texttt{PROG}), variables}
+  \zone{0}{3.2}{5.2}{white}{pages~1 et~2 : suite du programme et de
+    ses variables ; 2~Kio de marge exigés sous le bloc}
+  \zone{0}{5.2}{6.8}{orange!25}{page~3 : \textbf{bloc de l'export}
+    (16~Kio au plus ; 32~Kio à partir de 49\,152)}
+  \zone{0}{6.8}{9.4}{white}{pages 4 à~29, non employées par l'export}
+  \zone{0}{9.4}{11.8}{green!12}{pages 30 et~31 : écran du démarrage
+    (\texttt{CUSCRNP} = \texttt{\&7E} : page~30, MODE~4, 24~Kio)}
+  % RAMTOP et CLEAR.
+  \draw[red!70!black,very thick,dashed] (-1.6,5.2) -- (3.6,5.2);
+  \node[anchor=east,text=red!70!black,font=\scriptsize\sffamily,align=right]
+    at (-1.65,5.2) {\texttt{CLEAR 65535}\\(\texttt{RAMTOP})};
+  \draw[red!70!black,very thick] (-1.6,6.8) -- (3.6,6.8);
+  \node[anchor=east,text=red!70!black,font=\scriptsize\sffamily,align=right]
+    at (-1.65,6.8) {\texttt{RAMTOP} au\\démarrage};
+
+  \adr{0}{0.0}{0}
+  \adr{0}{1.0}{16384}
+  \adr{0}{3.2}{32768}
+  \adr{0}{5.2}{65536}
+  \adr{0}{6.8}{81919}
+  \adr{0}{9.4}{507904}
+
+  % --- Espace du processeur pendant un CALL -------------------------------
+  \zone{6.5}{0.0}{2.8}{green!20}{section~A \texttt{\&0000} : \textbf{page
+    de l'écran}, projetée par LMPR (port~250 ; bit~5 : RAM au lieu de la
+    ROM~0)}
+  \zone{6.5}{2.8}{5.6}{green!10}{section~B \texttt{\&4000} : page suivante
+    de l'écran (en MODE~1, l'écran lui-même, disposition du Spectrum)}
+  \zone{6.5}{5.6}{8.6}{orange!25}{section~C \texttt{\&8000} : page~3, le
+    \textbf{bloc} (\texttt{CALL 65536})}
+  \zone{6.5}{8.6}{11.0}{white}{section~D \texttt{\&C000} : page suivante
+    (page~4)}
+  \node[align=center,font=\scriptsize\sffamily,text width=4.2cm]
+    at (8.3,11.55) {interruptions masquées, pile privée ; hors du dessin,
+    ROM~0 et page~0 en A et~B};
+  \adr{6.5}{0.0}{\&0000}
+  \adr{6.5}{2.8}{\&4000}
+  \adr{6.5}{5.6}{\&8000}
+  \adr{6.5}{8.6}{\&C000}
+  \adr{6.5}{11.0}{\&FFFF}
+
+  % Liaisons linéaire ↔ processeur.
+  \draw[orange!70!black,dashed,-{Latex}] (3.6,6.0) -- (6.5,7.1);
+  \draw[green!50!black,dashed,-{Latex}] (3.6,10.6) -- (6.5,1.4);
+
+  % --- Détail du bloc -----------------------------------------------------
+  \case{0.0}{1.7}{orange!45}{+0}{\&8000}%
+    {préambule \texttt{sb} : nombre de paramètres (1 : restaurer ; 4 :
+    afficher ; 5 : sauver, puis afficher), lus par \texttt{JGETINT}}
+  \case{1.7}{3.1}{orange!25}{+159}{\&809F}%
+    {contrôles (mode de l'écran, table, bords), sauvegarde du fond ;
+    restauration en +426}
+  \case{3.1}{4.5}{red!15}{+607}{\&825F}%
+    {variables ; en +629, en-tête des tampons (adresse, taille,
+    nombre) ; pile privée de 48~octets}
+  \case{4.5}{6.1}{orange!25}{+682}{\&82AA}%
+    {routines de \id{sam-asm} : \id{zx\_draw\_masked} (MODE~1),
+    \id{sam\_draw\_masked} (MODE~3, 4), \id{sam\_mode2\_draw} (MODE~2)}
+  \case{6.1}{7.2}{yellow!30}{+873}{\&8369}%
+    {table : mode, nombre de sprites, puis 8~octets par sprite}
+  \case{7.2}{9.6}{green!18}{+883}{\&8373}%
+    {frames au format \id{sam-linear} masqué ; ici deux frames de
+    384~octets, jusqu'à \texttt{\&8672}}
+  \case{9.6}{11.8}{cyan!15}{+1651}{\&8673}%
+    {\textbf{tampon de fond}~0, non chargé (indicateur remis à~0 par le
+    programme ; linéaire 67\,187) : 197~octets, jusqu'à \texttt{\&8737}}
+
+  % Liaison processeur ↔ détail.
+  \draw[orange!70!black,dashed] (10.1,5.6) -- (12.6,0.0);
+  \draw[orange!70!black,dashed] (10.1,8.6) -- (12.6,11.8);
+\end{tikzpicture}

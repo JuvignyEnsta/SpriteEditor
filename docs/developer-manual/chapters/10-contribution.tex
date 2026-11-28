@@ -170,7 +170,12 @@ section~\ref{sec:basic-ql-tests}) ; quand une zone de RAM convient dans
 toutes les configurations et que le BASIC sait la protéger, celui de
 l'Apple //e (bloc assemblé une fois à adresse fixe, préambule commun à
 plusieurs modes décrits par la table, programme en texte saisi au clavier
-par la vérification ; section~\ref{sec:basic-a2-tests}). La première
+par la vérification ; section~\ref{sec:basic-a2-tests}) ; quand la
+machine projette des pages de mémoire à des adresses fixes et qu'aucun
+outil de référence ne tokenise son BASIC, celui du SAM Coupé (bloc placé
+à une adresse qui s'exécute toujours au même endroit, sans relogement ;
+tokeniseur et disquette établis sur des fichiers enregistrés par la ROM
+et figés en vecteurs ; section~\ref{sec:basic-sam-tests}). La première
 tranche de la proposition
 (\fichier{docs/requirements/proposition-export-basic.md}, §~4) étant
 faite, une nouvelle machine se choisit parmi celles que l'utilisateur
@@ -222,7 +227,9 @@ plus de ce qui suit.
     programme tokenisé, avec des lignes de référence tirées du manuel et un
     test des sommes de contrôle, ou \code{native::c64\_prg}, comparé à
     une sortie stockée de l'outil de référence, petcat, et à l'outil
-    lui-même s'il est installé) plutôt qu'un outil externe appelé à
+    lui-même s'il est installé, ou encore \code{native::sam\_basic},
+    dont les vecteurs sont des octets enregistrés par la ROM dans
+    l'émulateur quand aucun outil n'existe) plutôt qu'un outil externe appelé à
     l'export ; un test qui dépend d'un outil absent doit le dire sur la
     sortie d'erreur et ne rien vérifier.
   \item \textbf{Déclarer l'exporteur} dans \fichier{export.rs} :
@@ -586,7 +593,7 @@ sprites logiciels : un sprite matériel ne touche pas l'écran.
     turbo~R), famille~D en sprites matériels et famille~A dans les modes
     bitmap (SCREEN~5 à~8, 10 et~12 ; \code{sw-yae} exporté en
     \code{SCREEN 10}), le Commodore~64, familles~D et~A, le Sinclair QL,
-    l'Apple //e et l'Oric Atmos, familles~A et~B ; ni le CPC Plus ni les autres machines
+    l'Apple //e, l'Oric Atmos et le SAM Coupé (MODE~1 à~4), familles~A et~B ; ni le CPC Plus ni les autres machines
     (proposition, §~4) ; sur le MSX, pas de plans combinés par OU (bit
     CC) des scènes, palette du premier sprite seulement, sprites tous de
     même taille, exemple centré sur 192~lignes et cadencé pour 60~Hz
@@ -604,7 +611,10 @@ sprites logiciels : un sprite matériel ne touche pas l'écran.
     hauteur), à restaurer dans l'ordre inverse des affichages quand des
     sprites se chevauchent ; au CPC, un numéro de tampon invalide dans la
     forme à 5~paramètres ne dessine rien ; tokeniseur du Spectrum limité aux programmes de
-    l'éditeur (nombres entiers 0 à 65\,535 seulement) ; \code{zx-boriel}
+    l'éditeur (nombres entiers 0 à 65\,535 seulement), comme celui du
+    SAM Coupé (décimaux refusés), dont les pointeurs cachés des appels de
+    procédure (famille~B) supposent un programme chargé en \hex{\&5CD5}
+    (ROM~3.0 avec SAMDOS) ; \code{zx-boriel}
     livre un source, compilé par l'utilisateur (pas de \code{.tap}) ; pas de sauvegarde binaire du bloc chargé
     (\code{SAVE}) pour accélérer les chargements suivants, que suggérait la
     proposition (§~3) ; options saisissables par la CLI et l'API, pas dans
@@ -1385,7 +1395,20 @@ un serveur Xephyr commun) et, du \textbf{jalon~5} (en cours d'après le
     tokenisée par \code{native::oric\_tap} ; vérifiés dans Oricutron ;
     7~tests de plus, 367 au total, exécution complète du 28~novembre 2026
     (sections~\ref{sec:basic-oric-archi}, \ref{sec:basic-oric-tests}
-    et~\ref{sec:basic-oric-verif}).
+    et~\ref{sec:basic-oric-verif}) ;
+  \item export SAM BASIC du SAM Coupé (28~novembre 2026, commit
+    \code{feb9f3c}, ADR-050) : \code{sam-basic} (\code{CALL b,…} avec
+    paramètres lus par \code{JGETINT}) et \code{sam-basic-ext}
+    (procédures \code{DEF PROC}), MODE~1 à~4, sauvegarde du fond
+    comprise ; bloc à une adresse linéaire multiple de 16\,384 exécuté en
+    \hex{\&8000}, sans relogement ; écran projeté par LMPR d'après
+    \code{CUSCRNP}, pile privée ; tokeniseur et disquette \code{.mgt}
+    (\code{native::sam\_basic}) établis sur des fichiers enregistrés par
+    la ROM~3.0 ; vérifiés dans SimCoupe, 0~octet différent dans six cas ;
+    71~exporteurs ; 7~tests de plus, 374 au total (exécution du
+    28~novembre 2026 sans \crate{sprite-verify}, dont le nombre de tests
+    est inchangé) (sections~\ref{sec:basic-sam-archi},
+    \ref{sec:basic-sam-tests} et~\ref{sec:basic-sam-verif}).
 \end{itemize}
 
 Restent pour le jalon~5, d'après le \fichier{README.md} et l'état réel du
@@ -1465,7 +1488,10 @@ code :
     chargement du programme depuis un microdrive émulé (\fichier{BOOT})
     plutôt que par \code{-{}-boot\_cmd} ; Apple IIGS et //e dans un
     second émulateur ou sur machine réelle, chargement depuis une image de
-    disquette au lieu de l'injection Lua ; décodeur indépendant des \fichier{.iff} HAM8 (ou
+    disquette au lieu de l'injection Lua ; SAM BASIC : bloc de 16 à
+    32~Kio (en 49\,152), autres configurations mémoire et autres DOS
+    (\code{RAMTOP}, \code{PROG}), \code{CALL} avec 0, 2 ou
+    3~paramètres, SAM Coupé réel ; décodeur indépendant des \fichier{.iff} HAM8 (ou
     \code{ilbmtoppm} corrigé) ; instantanés
     pour vérification manuelle dans Retro Virtual Machine.
   \item[Exports BASIC] la première tranche de la proposition (§~4) est
@@ -1477,13 +1503,15 @@ code :
     \textbf{seconde tranche}, sauvegarde et restauration du fond
     (obligatoire selon l'utilisateur), est faite le même jour pour les cinq
     machines à sprites logiciels (section~\ref{sec:basic-fonds}), et
-    l'Oric Atmos a suivi (familles~A et~B, section~\ref{sec:basic-oric-archi}).
+    l'Oric Atmos a suivi (familles~A et~B, section~\ref{sec:basic-oric-archi}),
+    puis le SAM Coupé (familles~A et~B, MODE~1 à~4,
+    section~\ref{sec:basic-sam-archi}).
     Restent la double haute
     résolution de l'Apple //e en BASIC (effacement de la page auxiliaire
     par une routine du bloc), plans combinés par OU des scènes MSX2 dans la
     famille~D, vérification du QL sous la ROM JS de Sinclair (seule Minerva
     l'a été) et de l'Apple //e avec le DOS~3.3 chargé ; puis, à la
-    demande, Thomson, SAM, Enterprise, DAI, Archimedes, PC, Next,
+    demande, Thomson, Enterprise, DAI, Archimedes, PC, Next,
     Atari ST, Amiga et TI-99/4A ; famille~C par ugBASIC pour ses cibles ;
     CPC Plus (sprites de l'ASIC) ;
     saisie des options dans la boîte d'export de l'application ;

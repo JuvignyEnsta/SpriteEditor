@@ -996,6 +996,29 @@ Points d'attention :
       \item côté \crate{sprite-verify} : module \code{oric\_basic} (cible
         \code{oric-basic}).
     \end{itemize}
+    Export SAM BASIC du SAM Coupé, familles~A et~B (28~novembre 2026,
+    commit \code{feb9f3c}, ADR-050, section~\ref{sec:basic-sam-archi}),
+    sans rupture d'API :
+    \begin{itemize}
+      \item \code{sprite\_formats::export} : exporteurs \code{SamBasic}
+        (\code{sam-basic}) et \code{SamBasicExt} (\code{sam-basic-ext}) ;
+      \item \code{sprite\_formats::basic::sam} (module nouveau) :
+        \code{SB\_STUB}, \code{SB\_CODE}, \code{SB\_SLOTS\_AT},
+        \code{BASE\_SMALL}, \code{BASE\_LARGE}, \code{SpriteData},
+        \code{bytes\_per\_line}, \code{points\_per\_byte},
+        \code{slot\_size(mode, sprites)}, \code{blob(mode, sprites, slots)
+        -> Result<(u32, Vec<u8>), FormatError>} (adresse linéaire et
+        bloc), \code{Family}, \code{PROCEDURES}, \code{Example},
+        \code{Params}, \code{Generated}, \code{program} ;
+      \item \code{sprite\_formats::native::sam\_basic} (module nouveau) :
+        \code{PROG}, \code{MAX\_LINE}, \code{DEFAULT\_NVARS},
+        \code{tokenize(program, procs)}, \code{MGT\_SIZE},
+        \code{mgt(name, program, autorun)} ;
+      \item côté \crate{sprite-verify} : module \code{sam\_basic} (cible
+        \code{sam-basic}) ; \code{sam::test\_project},
+        \code{sam::mode\_project} et \code{sam::mode1\_addr} deviennent
+        \code{pub(crate)}.
+    \end{itemize}
     L'extrait du listing~\ref{lst:scene-api} (chapitre~\ref{chap:modele})
     montre la création, la validation et le rendu d'une scène.
 \end{itemize}
@@ -2759,7 +2782,17 @@ d'extrait compilé hors dépôt) ; pour le QL, \code{basic::ql::blob} rend le bl
 pour l'Apple //e, \code{basic::apple2::blob} rend le bloc assemblé pour
 \hex{\$6000} (code du mode, table à adresses absolues, frames) et
 \code{basic::apple2::program} le programme Applesoft des familles~A et~B
-(listing~\ref{lst:basic-a2-api} ; pas d'extrait compilé hors dépôt).
+(listing~\ref{lst:basic-a2-api} ; pas d'extrait compilé hors dépôt) ;
+pour l'Oric, \code{basic::oric::blob} choisit la base sous \hex{\$9800}
+et reloge les poids forts, \code{native::oric\_tap::tokenize} et
+\code{basic\_tap} tokenisent un programme et en font une cassette
+(listing~\ref{lst:basic-oric-api}) ; pour le SAM Coupé,
+\code{basic::sam::blob} rend l'adresse linéaire (65\,536 ou 49\,152) et
+le bloc exécuté en \hex{\&8000}, \code{native::sam\_basic::tokenize}
+tokenise un programme SAM BASIC, pointeurs cachés des appels de
+procédure compris, et \code{native::sam\_basic::mgt} écrit une
+disquette SAMDOS qui le lance (listing~\ref{lst:basic-sam-api} ; pas
+d'extrait compilé hors dépôt pour ces deux machines).
 L'extrait suivant a été
 compilé et exécuté le 28~novembre 2026 (repris pour la seconde tranche :
 \code{blob(base, sprites, slots)}, tampons de fond) dans un crate de même structure que

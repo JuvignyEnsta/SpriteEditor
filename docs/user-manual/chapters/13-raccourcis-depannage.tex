@@ -139,6 +139,18 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     résolution (\id{sw-lgr}) ou en double basse résolution
     (\id{sw-dlgr}) ; pas en double haute résolution, pour laquelle il
     faut employer \id{a2-asm} (section~\ref{sec:basic-a2}).
+  \item[\id{sam-basic} ou \id{sam-basic-ext} n'est pas proposé]
+    Les programmes SAM BASIC ne sont proposés que pour les projets SAM
+    Coupé (\id{sam-coupe}) en \id{sw-mode1} à \id{sw-mode4}
+    (section~\ref{sec:basic-sam}).
+  \item[Programme SAM BASIC : \enquote{29 Not understood}, ou rien ne
+    s'affiche]
+    \enquote{29 Not understood} à un appel de procédure signale un
+    pointeur caché faux : programme d'exemple de \id{sam-basic-ext}
+    fusionné (\texttt{MERGE}) ou chargé ailleurs qu'en \texttt{\&5CD5}.
+    Si rien ne s'affiche, l'écran n'est peut-être plus dans le mode du
+    projet, ou l'appel n'a pas quatre ou cinq paramètres
+    (section~\ref{sec:basic-sam-depannage}).
   \item[Programme Applesoft : lignes abîmées après un collage]
     Lignes incomplètes, erreur de syntaxe ou \enquote{ERREUR LIGNE DATA}
     après un collage dans un émulateur : le clavier de l'Apple~//e ne retient qu'une touche : un texte collé
@@ -1310,7 +1322,9 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     double basse résolution (\id{a2-basic}, \id{a2-basic-ext}, texte
     seulement, à taper ou à coller) et l'Oric Atmos en HIRES
     (\id{oric-basic}, \id{oric-basic-ext} ; Oric-1 non vérifié ; chargement
-    des \texttt{DATA} lent, de 10 à 15~octets par seconde) ; pas encore pour le CPC Plus, la
+    des \texttt{DATA} lent, de 10 à 15~octets par seconde) et le SAM Coupé
+    en MODE~1 à~4 (\id{sam-basic}, \id{sam-basic-ext} ; disquette
+    \fichier{.mgt} sans DOS, essayée dans SimCoupe seulement) ; pas encore pour le CPC Plus, la
     double haute résolution de l'Apple~//e ni les autres machines, ni pour
     ugBASIC. Familles A, B et~C : pas de
     découpage aux bords ; sauvegarde du fond par 0 à 16 tampons (option

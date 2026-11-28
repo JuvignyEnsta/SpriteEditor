@@ -20,7 +20,15 @@
 % basic/apple2.rs (A2B_STUB, A2B_HGR, A2B_LORES, A2Mode, blob, program),
 % asm.rs (a2_draw_routine, a2_lores_routine), export.rs (A2Basic,
 % A2BasicExt, a2_basic_export, A2_BASIC_OPTIONS),
-% sprite-verify/src/a2_basic.rs, [a2-basic] de verification.md ;
+% sprite-verify/src/a2_basic.rs, [a2-basic] de verification.md ; Oric :
+% basic/oric.rs, native/oric_tap.rs, sprite-verify/src/oric_basic.rs,
+% [oric-basic] ; SAM Coupé : basic/sam.rs (SB_STUB, SB_CODE, SB_SLOTS_AT,
+% BASE_SMALL, BASE_LARGE, blob, slot_size, program, PROCEDURES),
+% native/sam_basic.rs (tokenize, mgt, PROG, DEFAULT_NVARS, tests à
+% vecteurs enregistrés par la ROM), export.rs (SamBasic, SamBasicExt,
+% sam_basic_export), sprite-verify/src/sam_basic.rs, [sam-basic] de
+% verification.md, listings réels de target/debug/sprite-cli (projet
+% d'essai demi.rsprite, MODE 4) ;
 % décisions : ADR-050, docs/requirements/proposition-export-basic.md.
 \section{Programmes BASIC (hors cahier, 28~novembre 2026)}
 \label{sec:exp-basic}
@@ -33,8 +41,8 @@ décisions de l'utilisateur et l'avancement sont tenus dans
 décision d'architecture est ADR-050 ; l'exigence est la ligne F34 de
 \fichier{traceability.md} ; la vérification est consignée sous
 \code{[cpc-basic]}, \code{[zx-basic]}, \code{[msx-basic]},
-\code{[c64-basic]}, \code{[ql-basic]}, \code{[a2-basic]} et
-\code{[oric-basic]} dans
+\code{[c64-basic]}, \code{[ql-basic]}, \code{[a2-basic]},
+\code{[oric-basic]} et \code{[sam-basic]} dans
 \fichier{verification.md}. La
 proposition distingue quatre familles de programmes
 (tableau~\ref{tab:basic-families}) ; la première machine traitée est
@@ -50,7 +58,9 @@ cinquième le Sinclair QL, dans les familles~A et~B
 (section~\ref{sec:basic-ql-archi}), la sixième l'Apple //e, dans les
 familles~A et~B (section~\ref{sec:basic-a2-archi}), la septième l'Oric
 Atmos, dans les familles~A et~B (section~\ref{sec:basic-oric-archi}),
-toutes sept avec le statut
+la huitième le SAM Coupé, dans les familles~A et~B, en MODE~1 à~4
+(section~\ref{sec:basic-sam-archi}),
+toutes huit avec le statut
 \enquote{validé par émulateur} (cpcec,
 section~\ref{sec:verif-cpc-basic} ; ZXSEC,
 section~\ref{sec:basic-zx-verif} ; msxec et openMSX,
@@ -58,13 +68,15 @@ sections~\ref{sec:basic-msx-verif} et~\ref{sec:basic-msx-a-verif} ;
 VICE, section~\ref{sec:basic-c64-verif} ; sQLux,
 section~\ref{sec:basic-ql-verif} ; MAME,
 section~\ref{sec:basic-a2-verif} ; Oricutron,
-section~\ref{sec:basic-oric-verif}). La \textbf{seconde tranche}
+section~\ref{sec:basic-oric-verif} ; SimCoupe,
+section~\ref{sec:basic-sam-verif}). La \textbf{seconde tranche}
 (28~novembre 2026, proposition §~9, ADR-050) ajoute à tous les exports
 de sprites logiciels --- CPC, Spectrum (familles~A et~C), MSX en modes
 bitmap, QL, Apple //e --- la \textbf{sauvegarde et la restauration du
 fond} recouvert par un affichage (option \code{fonds},
 section~\ref{sec:basic-fonds}) ; elle est validée par émulateur sur les
-cinq machines. L'Oric, traité ensuite, l'a dès sa première version. Les sprites matériels (MSX famille~D, C64) n'en ont pas
+cinq machines. L'Oric et le SAM Coupé, traités ensuite, l'ont dès leur
+première version. Les sprites matériels (MSX famille~D, C64) n'en ont pas
 besoin : ils ne modifient pas l'écran.
 
 \begin{table}[htbp]
@@ -76,8 +88,8 @@ besoin : ils ne modifient pas l'écran.
     \toprule
     Famille & Principe & État \\
     \midrule
-    A.~Routine en \code{DATA} & la routine assembleur déjà validée et les données des sprites sont écrites en lignes \code{DATA} ; un chargeur les place en mémoire par \code{POKE}, puis le BASIC appelle la routine (\code{CALL}, \code{USR}, \code{SYS}\dots) avec n° de sprite, position et n° de frame & CPC : \code{cpc-basic} ; Spectrum : \code{zx-basic} ; MSX2 et suivants, modes bitmap : \code{msx-basic} (\code{DEFUSR}, \code{USR}) ; C64 : \code{c64-basic} (\code{SYS 49152}) ; QL : \code{ql-basic} (\code{CALL a+4}, \code{a+8}, \code{a+12}) ; Apple //e : \code{a2-basic} (\code{CALL 24576}, \code{24579}) ; Oric : \code{oric-basic} (\code{CALL B}, \code{B+3}) \\
-    B.~Extension du BASIC & la routine devient une nouvelle instruction, quand la machine le permet & CPC : \code{cpc-basic-ext} (RSX \code{|SPRITE}, \code{|EFFACE}) ; QL : \code{ql-basic-ext} (procédures résidentes \code{SPRITE}, \code{EFFACE}) ; Apple //e : \code{a2-basic-ext} (vecteur \code{\&}) ; Oric Atmos : \code{oric-basic-ext} (instruction \code{!}) \\
+    A.~Routine en \code{DATA} & la routine assembleur déjà validée et les données des sprites sont écrites en lignes \code{DATA} ; un chargeur les place en mémoire par \code{POKE}, puis le BASIC appelle la routine (\code{CALL}, \code{USR}, \code{SYS}\dots) avec n° de sprite, position et n° de frame & CPC : \code{cpc-basic} ; Spectrum : \code{zx-basic} ; MSX2 et suivants, modes bitmap : \code{msx-basic} (\code{DEFUSR}, \code{USR}) ; C64 : \code{c64-basic} (\code{SYS 49152}) ; QL : \code{ql-basic} (\code{CALL a+4}, \code{a+8}, \code{a+12}) ; Apple //e : \code{a2-basic} (\code{CALL 24576}, \code{24579}) ; Oric : \code{oric-basic} (\code{CALL B}, \code{B+3}) ; SAM : \code{sam-basic} (\code{CALL b,…}) \\
+    B.~Extension du BASIC & la routine devient une nouvelle instruction, quand la machine le permet & CPC : \code{cpc-basic-ext} (RSX \code{|SPRITE}, \code{|EFFACE}) ; QL : \code{ql-basic-ext} (procédures résidentes \code{SPRITE}, \code{EFFACE}) ; Apple //e : \code{a2-basic-ext} (vecteur \code{\&}) ; Oric Atmos : \code{oric-basic-ext} (instruction \code{!}) ; SAM : \code{sam-basic-ext} (procédures \code{DEF PROC}) \\
     C.~BASIC \enquote{moderne} & source pour un compilateur (ugBASIC, Boriel ZX Basic\dots) & Spectrum : \code{zx-boriel} (Boriel ZX Basic) ; ugBASIC compilé pour la cible \code{cpc}, sans exporteur \\
     D.~Instructions natives & instructions de sprites du BASIC d'origine (MSX \code{PUT SPRITE}, TI \code{CALL SPRITE}\dots), sans routine & MSX : \code{msx-basic-sprites} (\code{SPRITE\$}, \code{PUT SPRITE}, \code{COLOR SPRITE\$}) ; C64 : \code{c64-basic-sprites} (registres du VIC-II écrits par \code{POKE}, sous-programme \code{GOSUB}) \\
     \bottomrule
@@ -116,7 +128,8 @@ du 28~novembre 2026 : un exporteur pour toute une famille de machines,
     familles~A et~B) pour le QL, \fichier{basic/apple2.rs}
     (\code{basic::apple2}, familles~A et~B) pour l'Apple //e,
     \fichier{basic/oric.rs} (\code{basic::oric}, familles~A et~B) pour
-    l'Oric Atmos : binaire chargé par le programme, dialecte,
+    l'Oric Atmos, \fichier{basic/sam.rs} (\code{basic::sam}, familles~A
+    et~B) pour le SAM Coupé : binaire chargé par le programme, dialecte,
     appel de la routine ou instructions natives, programme d'exemple ;
   \item le conteneur chargeable, format de la machine réutilisable hors du
     BASIC, dans \code{native} : \fichier{native/cpc\_dsk.rs} pour la
@@ -124,7 +137,9 @@ du 28~novembre 2026 : un exporteur pour toute une famille de machines,
     la cassette du Spectrum, \fichier{native/msx\_dsk.rs} pour la
     disquette FAT12 du MSX, \fichier{native/c64\_prg.rs} pour la
     tokenisation et le \code{.prg} du C64, \fichier{native/oric\_tap.rs}
-    pour la tokenisation et la cassette de l'Oric ;
+    pour la tokenisation et la cassette de l'Oric,
+    \fichier{native/sam\_basic.rs} pour la tokenisation et la disquette
+    \code{.mgt} du SAM Coupé ;
   \item les exporteurs dans \fichier{export.rs} : \code{CpcBasic} et
     \code{CpcBasicExt}, qui encodent les frames (\code{cpc::encode\_frame},
     format \code{cpc-linear} masqué), appellent \code{basic::cpc::program}
@@ -141,7 +156,9 @@ du 28~novembre 2026 : un exporteur pour toute une famille de machines,
     \code{A2BasicExt} (\code{a2\_basic\_export},
     section~\ref{sec:basic-a2-archi}) ; \code{OricBasic} et
     \code{OricBasicExt} (\code{oric\_basic\_export},
-    section~\ref{sec:basic-oric-archi}). Le QL et l'Apple //e n'ont pas de
+    section~\ref{sec:basic-oric-archi}) ; \code{SamBasic} et
+    \code{SamBasicExt} (\code{sam\_basic\_export},
+    section~\ref{sec:basic-sam-archi}). Le QL et l'Apple //e n'ont pas de
     conteneur : leur programme est un texte.
 \end{itemize}
 
@@ -391,7 +408,10 @@ obligatoire (proposition, §§~7 et~9) ; la conception retenue est commune
     après \code{cpcb\_slot}) : la forme à 4~paramètres y sert à afficher
     sans sauvegarder. La valeur conventionnelle \enquote{sans sauvegarde}
     est 255 sur les machines à paramètres par \code{POKE} (Spectrum, MSX,
-    Apple //e, Oric) et le reste de toute valeur hors plage.
+    Apple //e, Oric) et le reste de toute valeur hors plage ; au SAM
+    Coupé, la forme à 4~paramètres (\code{CALL b,sprite,x,y,frame} ou
+    \code{sprite}) affiche sans sauvegarde, et un tampon hors plage dans
+    la forme à 5~paramètres aussi.
   \item \textbf{Exemples.} Les programmes d'exemple restaurent le
     tampon~0, puis affichent la frame suivante en le sauvant ; ils ne
     contiennent plus d'effacement par rectangle (sauf avec
@@ -412,8 +432,8 @@ sont placées \textbf{après les frames}, à la fin du bloc réservé
 à zéro, et écrit dans le préambule un \textbf{en-tête} de trois champs ---
 adresse des tampons, taille d'une fiche, nombre de tampons --- à une
 position fixe du code (\code{CPCB\_SLOTS\_AT}, \code{ZXB\_SLOTS\_AT},
-\code{MSXB\_SLOTS\_AT}, \code{A2B\_SLOTS\_AT} ; au QL, dans l'en-tête de
-la table). Le programme BASIC \textbf{ne charge pas} les tampons : ses
+\code{MSXB\_SLOTS\_AT}, \code{A2B\_SLOTS\_AT}, \code{OB\_SLOTS\_AT},
+\code{SB\_SLOTS\_AT} ; au QL, dans l'en-tête de la table). Le programme BASIC \textbf{ne charge pas} les tampons : ses
 lignes \code{DATA} s'arrêtent à la fin des frames (\code{program} coupe le
 bloc à \code{full.len() - slots × slot\_size}), et une boucle de
 \code{POKE} remet seulement à~0 l'indicateur de chaque fiche. Les octets
@@ -445,7 +465,12 @@ l'en-tête dépend de la manière dont le bloc est placé :
     (porté à 12~octets) donne le déplacement des tampons depuis
     \code{qlb\_table} (section~\ref{sec:basic-ql-blob}) ;
   \item Apple //e : le bloc est toujours en \hex{\$6000} ; l'adresse
-    absolue est écrite en \hex{\$6233} (section~\ref{sec:basic-a2-stub}).
+    absolue est écrite en \hex{\$6233} (section~\ref{sec:basic-a2-stub}) ;
+  \item SAM Coupé : le bloc est exécuté en \hex{\&8000} quelle que soit
+    son adresse linéaire ; \code{blob} écrit en \hex{\&8275}
+    (\code{SB\_SLOTS\_AT}) l'adresse des tampons en section~C, tandis que
+    le programme vide les indicateurs à l'adresse linéaire
+    correspondante (section~\ref{sec:basic-sam-memory}).
 \end{itemize}
 
 \paragraph{Taille d'une fiche.} \code{slot\_size} calcule la taille sur la
@@ -477,6 +502,7 @@ donne le format de chaque machine.
     QL (A, B) & \code{CALL a+8,t,s,x,y,f} ou \code{SPRITE t,s,x,y,f} ; \code{CALL a+12,t} ou \code{EFFACE t} & indicateur (mot), adresse écran (long), largeur en mots, hauteur (mots), puis les mots de l'écran & $10 + 2 w h$ & table (12~octets) : déplacement depuis \code{qlb\_table} \\
     Apple //e (A, B) & \code{POKE 24587,t : CALL 24576} ou \code{\& s,x,y,f,t} ; \code{POKE 24587,t : CALL 24579} ou \code{\& t} & indicateur, ligne ou rangée, colonne, largeur, hauteur, puis les octets recouverts (double basse résolution : pour chaque rangée, mémoire principale puis auxiliaire) & $5 + w h$ ($5 + 2 w h$ en DLGR) & \hex{\$6233} ; adresse absolue \\
     Oric Atmos (A, B) & \code{POKE B+10,t : CALL B} ou \code{! s,x,y,f,t} ; \code{POKE B+10,t : CALL B+3} ou \code{! t} & indicateur, adresse écran (mot), largeur (cellules), hauteur (lignes), puis les octets de l'écran ligne par ligne (pas de 40) & $5 + w h$ & $B + \hex{\$20A}$ ; adresse absolue \\
+    SAM Coupé (A, B) & \code{CALL b,s,x,y,f,t} ou \code{spritef t,s,x,y,f} ; \code{CALL b,t} ou \code{efface t} & indicateur, ligne, colonne d'octet, largeur (octets), hauteur, puis les octets de l'écran ligne par ligne (MODE~2 : bitmap puis attributs de chaque ligne ; MODE~1 : lignes, puis $\lceil h/8 \rceil$ rangées d'attributs) & $5 + w h$ (MODE~3, 4) ; $5 + 2wh$ (MODE~2) ; $5 + w(h + \lceil h/8 \rceil)$ (MODE~1) & \hex{\&8275} ; adresse en section~C \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -510,8 +536,8 @@ sauvegarde du fond depuis le commit \code{4e85aa0}.
 
 \paragraph{Vérification commune.} Chaque cible de \crate{sprite-verify}
 (\code{cpc-basic}, \code{zx-basic}, \code{zx-boriel},
-\code{msx-basic-bitmap}, \code{ql-basic}, \code{a2-basic}, et
-\code{oric-basic} pour l'Oric) ajoute une
+\code{msx-basic-bitmap}, \code{ql-basic}, \code{a2-basic} et, pour
+l'Oric et le SAM Coupé, \code{oric-basic} et \code{sam-basic}) ajoute une
 \textbf{zone de fond} à motif, où elle affiche la frame~0 sans
 sauvegarde, puis la frame~1 \emph{en la sauvant} par-dessus, quelques
 lignes plus bas (le tampon contient donc une partie de la frame~0), la
@@ -521,8 +547,8 @@ basse résolution de l'Apple) et la laisse. Le modèle attendu contient le
 fond, la frame~0 intacte et la dernière frame~1 : toute erreur de
 position, de pas de ligne, de taille de fiche ou de libération du tampon
 se voit à l'écran. Résultat : \textbf{0~écart} sur les cinq machines de
-la seconde tranche et sur l'Oric (sections de vérification de chaque
-machine).
+la seconde tranche, sur l'Oric et sur le SAM Coupé (sections de
+vérification de chaque machine).
 
 \paragraph{Ajouter la sauvegarde à un nouvel export.} La procédure est
 résumée à la section~\ref{sec:ajout-basic-fonds}.
@@ -9563,6 +9589,1381 @@ sous-programmes d'évaluation de la ROM et consigner leurs adresses dans
 documentée, une cassette tokenisée par l'éditeur avec un test qui compare
 la table des mots-clés à la ROM.
 
+% ---------------------------------------------------------------------------
+\subsection{SAM Coupé : architecture de la tranche (familles~A et~B)}
+\label{sec:basic-sam-archi}
+
+La huitième machine traitée (28~novembre 2026, commit \code{feb9f3c},
+ADR-050, section \code{[sam-basic]} de \fichier{verification.md}) est le
+SAM Coupé, que la proposition ne retenait qu'à la demande de
+l'utilisateur, dans ses quatre modes \code{sam-coupe/sw-mode1} à
+\code{sw-mode4} (sections~\ref{sec:sam-profile}, \ref{sec:sam-format},
+\ref{sec:exp-sam-modes} et~\ref{sec:asm-sam-modes}). Le SAM BASIC de la
+ROM~3.0 sait protéger le haut de la mémoire (\code{CLEAR}), appeler du
+code machine \emph{avec des
+paramètres} (\code{CALL n,…}, paramètres empilés sur la pile du
+calculateur) et définir des procédures (\code{DEF PROC}). ADR-050 en tire
+deux exporteurs, tous deux au statut \code{EmulatorVerified}
+(section~\ref{sec:basic-sam-verif}), qui chargent \emph{le même bloc} :
+
+\begin{itemize}
+  \item \code{sam-basic} (\textbf{famille~A}) : \code{CALL
+    b,sprite,x,y,frame} affiche, \code{CALL b,sprite,x,y,frame,tampon}
+    sauve le fond dans le tampon puis affiche, \code{CALL b,tampon}
+    restaure le fond et libère le tampon ;
+  \item \code{sam-basic-ext} (\textbf{famille~B}) : trois procédures
+    définies par \code{DEF PROC} à la fin du programme, qui appellent le
+    bloc --- \code{sprite n,x,y,f} affiche, \code{spritef t,n,x,y,f} sauve
+    le fond puis affiche, \code{efface t} restaure.
+\end{itemize}
+
+Quatre choix distinguent cette tranche (ADR-050, puce \enquote{Décision
+(SAM Coupé)}). D'abord, \textbf{aucun outil de référence} n'étant
+disponible pour le SAM BASIC (pas d'équivalent de petcat), la tokenisation
+et le format de disquette ont été établis sur des \textbf{fichiers
+enregistrés par la ROM~3.0} dans SimCoupe, à partir de programmes saisis
+au clavier, repris ensuite comme vecteurs de test
+(section~\ref{sec:sam-mgt}). Ensuite, le bloc est chargé à une
+\textbf{adresse linéaire multiple de 16\,384} (65\,536, ou 49\,152 s'il
+dépasse 16~Kio) : \code{CALL} l'exécute alors en \hex{\&8000}, d'où un
+code assemblé une fois et \textbf{aucun relogement}
+(section~\ref{sec:basic-sam-memory}). Puis la famille~A lit ses
+paramètres par \code{JGETINT}, \textbf{deux entrées par paramètre} sur la
+pile du calculateur (constaté), et la famille~B passe par des procédures
+\code{DEF PROC} : la ROM ne recalculant pas le \textbf{pointeur caché}
+d'un appel de procédure, l'éditeur le calcule pour un programme chargé en
+\code{PROG} $= \hex{\&5CD5}$. Enfin, un seul préambule sert aux quatre
+modes : le mode du bloc, écrit dans la table, choisit la routine, et
+\code{CUSCRNP} donne la page et le mode de l'écran courant
+(section~\ref{sec:basic-sam-stub}). Le programme est livré en texte
+(\fichier{<base>.bas}, mots-clés en majuscules, noms en minuscules, comme
+une liste du SAM) \textbf{et} en disquette \fichier{<base>.mgt} dont le
+fichier \code{auto}, tokenisé par l'éditeur, se lance seul au \code{BOOT}
+(\code{native::sam\_basic}). La \textbf{sauvegarde du fond}
+(section~\ref{sec:basic-fonds}) est intégrée dès le départ : option
+\code{fonds}, 1~tampon par défaut. Références : \emph{SAM Coupé Technical
+Manual} v3.0~\cite{sam-techman} et fichiers enregistrés par la ROM,
+consignés ligne à ligne dans \code{[sam-basic]} ; SimCoupe~\cite{simcoupe}
+pour la vérification.
+
+Le code se répartit ainsi (figure~\ref{fig:basic-sam},
+tableau~\ref{tab:basic-sam-api}) :
+
+\begin{itemize}
+  \item \fichier{basic/sam.rs} (\code{basic::sam}, module nouveau) :
+    source du préambule (\code{SB\_STUB}), octets assemblés en
+    \hex{\&8000} (\code{SB\_CODE}, 873~octets), en-tête des tampons
+    (\code{SB\_SLOTS\_AT}), adresses du bloc (\code{BASE\_SMALL},
+    \code{BASE\_LARGE}), géométrie des modes (\code{bytes\_per\_line},
+    \code{points\_per\_byte}), bloc complet (\code{blob},
+    \code{slot\_size}), famille, procédures, exemple, paramètres et
+    programme produit (\code{Family}, \code{PROCEDURES}, \code{Example},
+    \code{Params}, \code{Generated}), génération (\code{program} ;
+    fonctions privées \code{frame\_len}, \code{show} et \code{text}) ;
+  \item \fichier{native/sam\_basic.rs} (\code{native::sam\_basic}, module
+    nouveau) : tokenisation (\code{tokenize}, tables privées
+    \code{WORDS} et \code{FUNCTIONS}) et disquette SAMDOS (\code{mgt}),
+    avec \code{PROG}, \code{MAX\_LINE}, \code{DEFAULT\_NVARS} et
+    \code{MGT\_SIZE}, réutilisables hors du BASIC ;
+  \item \fichier{asm.rs} : \code{ZX\_DRAW\_MASKED} (MODE~1),
+    \code{SAM\_DRAW\_MASKED} (MODE~3 et~4) et \code{SAM\_MODE2\_DRAW}
+    (MODE~2), les routines de \code{sam-asm} (section~\ref{sec:asm-sam-modes}),
+    réutilisées sans modification et assemblées à la suite du préambule ;
+  \item \fichier{native/sam.rs} : les encodeurs des frames, inchangés
+    (\code{encode\_frame} en MODE~4, appelé avec \code{masked = true} ;
+    \code{encode\_mode1}, \code{encode\_mode2}, \code{encode\_mode3} par
+    la fonction privée \code{sam\_encode\_mode} de \fichier{export.rs}) ;
+  \item \fichier{export.rs} : exporteurs \code{SamBasic} et
+    \code{SamBasicExt}, qui déclarent \code{is\_basic\_program()},
+    partagent la fonction privée \code{sam\_basic\_export(ctx, family)} et
+    reprennent les options de l'Apple //e (constante privée
+    \code{A2\_BASIC\_OPTIONS}) ; \code{supports} : \code{machine ==
+    "sam-coupe"} et un mode reconnu par \code{sam\_mode\_number}
+    (\code{sw-mode1} à \code{sw-mode4}).
+\end{itemize}
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/fig-basic-sam.tex}}
+  \caption[Export BASIC du SAM Coupé : pagination, bloc et appel]{Export
+    BASIC du SAM Coupé. En haut, la chaîne d'export
+    (\code{sam\_basic\_export}, \code{basic::sam::program},
+    \code{sam\_basic::mgt}). Puis l'espace d'adressage du Z80 en quatre
+    sections A à~D : au \code{CALL}, le bloc (page~3, adresse linéaire
+    65\,536) est en section~C, exécuté en \hex{\&8000} ; pendant le
+    dessin, LMPR projette l'écran en sections A et~B, d'où les
+    interruptions masquées et la pile privée. Au milieu, le bloc :
+    décalages relevés dans les symboles de sjasmplus (binaire identique à
+    \code{SB\_CODE}). En bas, l'appel, de la pile du calculateur au retour
+    au BASIC.}
+  \label{fig:basic-sam}
+\end{figure}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Éléments publics des modules \code{basic::sam} et
+    \code{native::sam\_basic}.}
+  \label{tab:basic-sam-api}
+  \begin{tabularx}{\linewidth}{@{}p{5.0cm}X@{}}
+    \toprule
+    Élément & Rôle \\
+    \midrule
+    \code{basic::sam::SB\_STUB} & source sjasmplus du préambule \code{sb}, suivie de \code{zx\_draw\_masked}, \code{sam\_draw\_masked}, \code{sam\_mode2\_draw} et de l'étiquette \code{sb\_table} (listing~\ref{lst:sb-stub}) \\
+    \code{basic::sam::SB\_CODE} & \code{[u8; 873]} : préambule (682~octets, pile privée comprise) et routines (191~octets) assemblés en \hex{\&8000} \\
+    \code{basic::sam::SB\_SLOTS\_AT} & \hex{0x275} : en-tête des tampons de fond écrit à l'export (adresse en section~C, taille d'une fiche, nombre) \\
+    \code{basic::sam::BASE\_SMALL}, \code{BASE\_LARGE} & 65\,536 (bloc de 16~Kio au plus) ; 49\,152 (bloc de 16 à 32~Kio) \\
+    \code{basic::sam::SpriteData} & frames au format \code{sam-linear} du mode (toujours masquées), largeur en octets d'écran, hauteur en lignes \\
+    \code{basic::sam::bytes\_per\_line}, \code{points\_per\_byte} & 32 (MODE~1, 2) ou 128 (MODE~3, 4) ; 8 (MODE~1, 2), 4 (MODE~3) ou 2 (MODE~4) \\
+    \code{basic::sam::slot\_size} & taille d'une fiche selon le mode (tableau~\ref{tab:basic-fonds-fiches}) \\
+    \code{basic::sam::blob} & adresse linéaire et bloc complet : code, table, frames, tampons à zéro ; refuse un mode hors de 1--4, 0 ou plus de 31~sprites, 0 ou plus de 255~frames, des dimensions hors de l'écran, une frame de taille incohérente, un bloc de plus de 32~Kio \\
+    \code{basic::sam::Family}, \code{PROCEDURES} & \code{Call} (famille~A), \code{Procedure} (famille~B) ; \code{["sprite", "spritef", "efface"]} \\
+    \code{basic::sam::Example}, \code{Params}, \code{Generated}, \code{program} & exemple ; paramètres (famille, mode, numérotation, forme des \code{DATA}, palette, exemple, sprites, titre, tampons) ; programme produit (texte, disquette, forme, tailles tokenisées des deux formes, adresse, taille du bloc tampons compris, tampons, première ligne de l'exemple, ligne \code{REM Fin}) ; génération \\
+    \code{native::sam\_basic::PROG}, \code{MAX\_LINE} & \hex{0x5CD5} (programme chargé, ROM~3.0 avec SAMDOS) ; \hex{0xFEFF} (65\,279) \\
+    \code{native::sam\_basic::DEFAULT\_NVARS} & \code{[u8; 92]} : zone des variables numériques qu'enregistre la ROM après le démarrage \\
+    \code{native::sam\_basic::tokenize} & programme tokenisé, \code{FF} final compris ; \code{procs} : procédures dont les appels reçoivent le pointeur caché \\
+    \code{native::sam\_basic::MGT\_SIZE}, \code{mgt} & 819\,200 ; disquette \code{.mgt} d'un seul fichier SAM BASIC, ligne de lancement facultative \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{lstlisting}[language=Rust,caption={Interface de \code{basic::sam} et
+  de \code{native::sam\_basic} (structures et signatures copiées du source,
+  corps et constantes abrégés, une partie des commentaires
+  omise).},label={lst:basic-sam-api}]
+pub const SB_STUB: &str = r#"; sb : sprites du SAM Coupé depuis le BASIC (CALL), modes 1 à 4. … "#;
+/// Préambule et routines assemblés en `&8000`.
+pub const SB_CODE: [u8; 873] = [0xDD, 0xE5, 0xFD, /* … */ 0x10, 0xD2, 0xC9];
+pub const SB_SLOTS_AT: usize = 0x275;
+/// Adresse linéaire du bloc s'il tient en 16 Kio.
+pub const BASE_SMALL: u32 = 65_536;
+/// Adresse linéaire du bloc de 16 à 32 Kio.
+pub const BASE_LARGE: u32 = 49_152;
+
+/// Données d'un sprite : frames au format `sam-linear` du mode,
+/// dimensions en octets d'écran et en lignes.
+#[derive(Debug, Clone)]
+pub struct SpriteData {
+    /// Frames.
+    pub frames: Vec<Vec<u8>>,
+    /// Largeur en octets d'écran.
+    pub width_bytes: u8,
+    /// Hauteur en lignes.
+    pub height: u8,
+}
+
+pub fn bytes_per_line(mode: u8) -> u32
+pub fn points_per_byte(mode: u8) -> u32
+/// Taille d'une fiche de tampon de fond pour `mode`.
+pub fn slot_size(mode: u8, sprites: &[SpriteData]) -> usize
+pub fn blob(mode: u8, sprites: &[SpriteData], slots: u8) -> Result<(u32, Vec<u8>), FormatError>
+
+/// Famille de programme.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Family {
+    /// Famille A : `CALL b,…`.
+    Call,
+    /// Famille B : procédures `sprite`, `spritef`, `efface`.
+    Procedure,
+}
+
+/// Noms des procédures de la famille B.
+pub const PROCEDURES: [&str; 3] = ["sprite", "spritef", "efface"];
+
+/// Exemple : premier sprite animé au centre de l'écran.
+#[derive(Debug, Clone, Copy)]
+pub struct Example {
+    pub width: u32,  // largeur en points
+    pub height: u32, // hauteur en lignes
+    pub frames: u32, // frames du premier sprite
+    pub fps: f32,    // images par seconde (PAUSE, en cinquantièmes de seconde)
+}
+
+/// Paramètres de génération.
+#[derive(Debug, Clone)]
+pub struct Params<'a> {
+    pub family: Family,
+    pub mode: u8, // mode d'écran (1 à 4)
+    pub start: u32,
+    pub step: u32,
+    /// Forme imposée des `DATA` (`None` : la plus courte une fois tokenisée).
+    pub data: Option<DataFormat>,
+    /// Couleurs des entrées de la CLUT (codes 0–127), écrites par `PALETTE`.
+    pub palette: &'a [u8],
+    pub example: Option<Example>,
+    pub sprites: &'a [SpriteData],
+    pub title: &'a str,
+    /// Nombre de tampons de fond (0 : pas de sauvegarde).
+    pub slots: u8,
+}
+
+/// Programme produit.
+#[derive(Debug, Clone)]
+pub struct Generated {
+    pub text: String,
+    pub mgt: Vec<u8>,                   // fichier auto, lancé à la première ligne
+    pub data: DataFormat,
+    pub program_len: usize,             // taille du programme tokenisé
+    pub other_len: usize,               // idem avec l'autre forme
+    pub base: u32,                      // adresse linéaire du bloc
+    pub blob_len: usize,                // tampons compris
+    pub slots_at: Option<(u32, usize)>, // adresse linéaire, taille d'une fiche
+    pub example_line: Option<u32>,
+    pub end_line: u32,                  // ligne REM qui termine la partie principale
+}
+
+/// Programme complet.
+pub fn program(p: &Params<'_>) -> Result<Generated, FormatError>
+
+// native::sam_basic
+pub const PROG: u32 = 0x5CD5;
+/// Dernier numéro de ligne accepté (`FF` marque la fin du programme).
+pub const MAX_LINE: u32 = 0xFEFF;
+pub const DEFAULT_NVARS: [u8; 92] = [0xFF, 0xFF, /* … */ 0x01, 0x00];
+pub fn tokenize(program: &str, procs: &[&str]) -> Result<Vec<u8>, FormatError>
+/// Taille d'une image MGT (80 pistes, 2 faces, 10 secteurs de 512 octets).
+pub const MGT_SIZE: usize = 819_200;
+pub fn mgt(name: &str, program: &[u8], autorun: Option<u16>) -> Result<Vec<u8>, FormatError>
+\end{lstlisting}
+
+Les commentaires de fin de ligne (\code{// …}) des structures
+\code{Example}, \code{Params} et \code{Generated} résument les
+commentaires \code{///} du source ; la ligne \code{// native::sam\_basic}
+indique le module d'origine.
+
+\paragraph{Frames et palette.} \code{sam\_basic\_export} encode chaque
+frame au format \code{sam-linear} du mode, \textbf{toujours masqué} :
+MODE~4 par \code{sam::encode\_frame(f, true, …)} ($w/2$ octets par
+ligne), MODE~1 à~3 par \code{sam\_encode\_mode} ($w/8$, $w/8$ ou $w/4$) ;
+la largeur doit donc être paire en MODE~4, multiple de~4 en MODE~3 et
+de~8 en MODE~1 et~2 (sections~\ref{sec:sam-format}
+et~\ref{sec:exp-sam-modes}). La palette du programme est celle du
+\textbf{premier sprite} (\code{ColorContext::for\_sprite}) : ses
+16~premiers codes (4 en MODE~3), réduits à 0--127, sont écrits par
+\code{PALETTE i,code}.
+
+\paragraph{Options.} Les deux exporteurs déclarent les options
+\code{ligne} (défaut~10, 1 à~65\,279), \code{pas} (défaut~10),
+\code{exemple} (oui), \code{data} (auto : la plus courte \emph{une fois
+tokenisée}), \code{frames} (toutes) et \code{fonds} (1, de 0 à~16) ; il
+n'y a pas d'option \code{adresse}, la base étant fixée par la taille du
+bloc (\code{adresse=1000} est refusée comme option inconnue, test
+\code{sam\_basic\_exports}).
+
+\paragraph{Manifeste.} Il annonce les deux fichiers, le mode, la taille
+et l'adresse du bloc avec le \code{CLEAR}, la syntaxe d'appel de la
+famille, la forme des \code{DATA} avec les deux tailles tokenisées, une
+ligne par sprite, les tampons et la manière de lancer la disquette :
+
+\begin{lstlisting}[language={},caption={Partie \enquote{Contenu} du
+  manifeste de \code{sprite-cli export demi.rsprite -{}-format sam-basic}
+  (projet d'essai 24×16 en MODE~4 à deux frames, options par défaut ;
+  sortie réelle du 28~novembre 2026).},label={lst:basic-sam-manifest}]
+## Contenu
+demi.bas et demi.mgt : SAM BASIC, MODE 4 ; bloc de 1848 octets en 65536 (CLEAR 65535) ; CALL b,sprite,x,y,frame ; DATA en hexadécimal (5201 octets tokenisés, 18637 en décimal).
+sprite 0 : « demi », 24×16, 12 octet(s) d'écran par ligne, 2 frame(s), 384 octets par frame
+fonds : 1 tampon(s) de 197 octets en 67187 ; CALL b,sprite,x,y,frame,tampon sauve le fond puis affiche, CALL b,tampon le restaure.
+chargement : disquette demi.mgt dans le lecteur 1, puis BOOT : SAMDOS charge et lance le fichier « auto » ; sans DOS sur la disquette, SimCoupe fournit le sien.
+exemple à partir de la ligne 160 : premier sprite au centre, frames enchaînées (PAUSE) ; le tampon de fond 0 restaure ce que la frame précédente recouvrait.
+\end{lstlisting}
+
+% ---------------------------------------------------------------------------
+\subsection{Bloc du SAM : adresse linéaire et adresse d'appel, sans relogement}
+\label{sec:basic-sam-memory}
+
+\paragraph{Adresse d'appel.} Le Z80 voit quatre sections de 16~Kio (A
+en \hex{\&0000}, B en \hex{\&4000}, C en \hex{\&8000}, D en
+\hex{\&C000}) dans lesquelles sont projetées des pages de 16~Kio de la
+mémoire ; le SAM BASIC désigne la mémoire par des adresses
+\emph{linéaires}. \code{CALL n} place la page $n / 16\,384 - 1$ en
+section~C et exécute $\hex{\&8000} + n \bmod 16\,384$ (\code{[sam-basic]},
+ligne \enquote{Adresse d'appel}, vérifiée) : un bloc dont l'adresse
+linéaire est un \textbf{multiple de 16\,384} s'exécute toujours en
+\hex{\&8000}, la page suivante occupant la section~D. Le code est donc
+assemblé une fois en \code{ORG 0x8000} (\code{SB\_CODE}) et \textbf{rien
+n'est relogé} : les sauts internes, les variables, la pile privée et les
+adresses de frames de la table sont des adresses de la section C ou~D.
+\code{blob} choisit l'adresse d'après la taille du bloc,
+\[
+  \mathit{taille} = 873 + (2 + 8n) + \textstyle\sum \mathit{frames} +
+  \mathit{tampons} \times \mathit{fiche},
+\]
+soit \code{BASE\_SMALL} $= 65\,536$ (pages 3 et~4) jusqu'à 16\,384~octets,
+\code{BASE\_LARGE} $= 49\,152$ (pages 2 et~3) jusqu'à 32\,768, et refuse
+au-delà (\enquote{\texttt{bloc de … octets : 32 Kio au plus (réduire
+frames, sprites ou tampons)}}). Dans les deux cas, le bloc finit au plus
+en $49\,152 + 32\,768 - 1 = 81\,919$, la valeur de \code{RAMTOP} au
+démarrage d'un SAM de 512~Kio avec SAMDOS (constaté).
+
+\paragraph{Protection et place du programme.} Le programme commence par
+\code{CLEAR} $\mathit{base} - 1$ (\code{CLEAR 65535} est accepté,
+constaté). \code{program} exige ensuite $\code{PROG} +
+\text{programme tokenisé} + 2\,048 \leq \mathit{base}$, où
+$\code{PROG} = \hex{\&5CD5} = 23\,765$ : la marge couvre la zone des
+variables numériques, l'écart de 512~octets et les chaînes du chargeur ;
+sinon, le message propose de réduire le nombre de frames
+(\code{-{}-opt frames=}) ou de sprites. Avec le bloc en 49\,152, le
+programme tokenisé peut donc atteindre 23\,339~octets.
+
+\paragraph{Table et limites.} Après le code, en $\hex{\&8000} + 873 =
+\hex{\&8369}$ (\code{sb\_table}) : le mode (1--4), le nombre de sprites,
+puis 8~octets par sprite --- adresse de la frame~0 en section C/D (2,
+petit-boutiste), taille d'une frame (2), nombre de frames, largeur en
+octets d'écran, hauteur en lignes, 0 --- puis les frames, sprite après
+sprite, et les tampons. La taille d'une frame dépend du mode (fonction
+privée \code{frame\_len}) : $2wh + w\lceil h/8 \rceil$ en MODE~1
+(masque et graphique de chaque octet, puis les attributs), $4wh$ en
+MODE~2 (masque, forme, attribut, conserver), $2wh$ en MODE~3 et~4, $w$
+étant la largeur en octets d'écran et $h$ la hauteur. Le préambule
+indexe la table par $8 \times \mathit{sprite}$ calculé sur un octet :
+d'où 31~sprites au plus ; \code{blob} refuse aussi une largeur nulle ou
+supérieure à \code{bytes\_per\_line} et une hauteur nulle ou supérieure
+à~192.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Vecteur du test \code{blob\_layout} : MODE~4, un sprite de
+    deux frames de 4~octets (\hex{00 77 F0 05} et \hex{0F 50 00 11},
+    2~octets d'écran, 1~ligne), puis trois tampons.}
+  \label{tab:vec-sb}
+  \begin{tabularx}{\linewidth}{@{}lp{4.6cm}X@{}}
+    \toprule
+    Position & Octets & Signification \\
+    \midrule
+    --- & base 65\,536 & bloc de $873 + 10 + 8 = 891$~octets : \code{BASE\_SMALL} \\
+    873--882 & \hex{04 01 73 83 04 00 02 02 01 00} & MODE~4, un sprite ; frame~0 en $\hex{\&8000} + 873 + 10 = \hex{\&8373}$ ; 4~octets par frame, 2~frames, 2~octets, 1~ligne, 0 \\
+    883--890 & \hex{00 77 F0 05 0F 50 00 11} & frames~0 et~1 \\
+    \hex{275}--\hex{279} & \hex{00 00 00 00 00} & sans tampon : en-tête nul \\
+    \midrule
+    \hex{275}--\hex{279} & \hex{7B 83 07 00 03} & avec 3~tampons : adresse $\hex{\&8000} + 891 = \hex{\&837B}$, fiche de $5 + 2 \times 1 = 7$~octets, 3~tampons ; bloc de $891 + 21$~octets, fiches à zéro \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Le test vérifie aussi \code{slot\_size} dans les autres modes (9~octets
+en MODE~2 et en MODE~1 pour ce sprite), le passage en 49\,152 d'un
+sprite de deux frames de 12\,800~octets (64~octets × 100~lignes, bloc de
+26\,483~octets) et le refus de trois frames (39\,283~octets), d'un
+MODE~5, d'une liste vide, d'une frame de 3~octets et d'un sprite de
+33~octets de large en MODE~2. Les octets \hex{73 83} et \hex{7B 83} se
+déduisent du vecteur ; le test les calcule de même. Avec le projet
+d'essai (MODE~4, un sprite 24×16 de 12~octets par ligne, deux frames de
+384~octets, un tampon), le bloc compte $873 + 10 + 768 + 197 = 1\,848$
+octets en 65\,536 ; l'en-tête désigne la fiche en \hex{\&8673}, soit
+l'adresse linéaire $65\,536 + 1\,651 = 67\,187$ que le programme
+utilise pour vider son indicateur.
+
+% ---------------------------------------------------------------------------
+\subsection{Préambule Z80 \code{sb}}
+\label{sec:basic-sam-stub}
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Étiquettes du préambule et des routines (fichier de symboles
+    de sjasmplus 1.21 en \hex{\&8000}, binaire identique à
+    \code{SB\_CODE}) ; décalages par rapport à \hex{\&8000}.}
+  \label{tab:sb-labels}
+  \begin{tabularx}{\linewidth}{@{}lp{3.6cm}X@{}}
+    \toprule
+    Décalage & Étiquette & Rôle \\
+    \midrule
+    \hex{000} & \code{sb\_entry} & \code{push ix}, \code{push iy}, nombre de paramètres (A) dans \code{sb\_np}, aiguillage \\
+    \hex{015}, \hex{01D}, \hex{025} & \code{sb\_p1}, \code{sb\_p5}, \code{sb\_p4} & \code{CALL b,tampon} ; tampon lu en premier (dernier paramètre) ; tampon~255 ; puis \code{sb\_p4b} (\hex{02B}) : frame, $y$, $x$, sprite \\
+    \hex{043}, \hex{077} & \code{sb\_go}, \code{sb\_lm} & \code{CUSCRNP}, \code{di}, pile privée, LMPR sauvé, contrôle du mode ; \code{out (250)} \\
+    \hex{087}, \hex{08A}, \hex{094} & \code{sb\_show}, \code{sb\_back}, \code{sb\_exit} & \code{call sb\_draw} ; LMPR, SP, \code{ei} ; \code{pop iy}, \code{pop ix}, \code{ret} \\
+    \hex{099} & \code{sb\_int} & \code{call JGETINT}, \code{jp JGETINT} : HL = paramètre suivant \\
+    \hex{09F} & \code{sb\_draw} & contrôles, adresse de la frame, colonne, bornes, sauvegarde, saut à la routine du mode (\code{sb\_nosave} en \hex{156}) \\
+    \hex{181} & \code{sb\_addr} & HL = adresse de (D = ligne, E = colonne) en MODE~2 ($32 D + E$) ou~3, 4 (\code{sam\_scr\_addr}) \\
+    \hex{195} & \code{sb\_slot} & n° de tampon $\to$ fiche (HL) ; retenue si n° $\geq$ nombre \\
+    \hex{1AA} & \code{sb\_restore} & fiche pleine : indicateur à 0, position et dimensions, puis \code{sb\_copy} vers l'écran ; sinon rien \\
+    \hex{1D0}, \hex{248} & \code{sb\_copy}, \code{sb\_move} & copie de la zone ligne par ligne (attributs en MODE~1 et~2) ; \code{ldir} de \code{sb\_w} octets dans un sens ou l'autre \\
+    \hex{25F}--\hex{274} & \code{sb\_np} \dots{} \code{sb\_row} & variables : nombre de paramètres, \code{CUSCRNP}, LMPR, SP, sprite, $x$, $y$, frame, tampon (mots ; tampon initialisé à 255), données, largeur, hauteur, colonne, sens, ligne \\
+    \hex{275}--\hex{279} & \code{sb\_slots}, \code{sb\_slotsize}, \code{sb\_nslots} & en-tête des tampons (\code{SB\_SLOTS\_AT}), écrit par \code{blob} \\
+    \hex{27A} & \code{sb\_stack} & pile privée de 48~octets ; sommet \code{sb\_stack\_top} en \hex{2AA} \\
+    \hex{2AA}, \hex{2FB} & \code{zx\_draw\_masked}, \code{zx\_scr\_addr} & routine de \code{zx-asm} (MODE~1, écran en \hex{\&4000}) \\
+    \hex{311}, \hex{32C} & \code{sam\_draw\_masked}, \code{sam\_scr\_addr} & routine de \code{sam-asm} (MODE~3 et~4) \\
+    \hex{337} & \code{sam\_mode2\_draw} & routine de \code{sam-asm} (MODE~2) \\
+    \hex{369} & \code{sb\_table} & table des sprites (873 = \hex{369}) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Aiguillage sur le nombre de paramètres.} La ROM appelle le
+bloc avec, dans~A, le nombre de paramètres qui suivent l'adresse du
+\code{CALL} (\code{[sam-basic]}, ligne \code{CALL n,…}). \code{sb\_entry}
+conserve IX et IY, range A dans \code{sb\_np} et aiguille : 1~paramètre
+--- \code{CALL b,tampon}, restauration ---, 4 --- affichage sans
+sauvegarde, le tampon valant~255 --- ou 5 --- tampon, puis affichage.
+Pour toute autre valeur, le bloc rend la main sans rien lire ; d'après
+le commentaire du source, les paramètres restés sur la pile du calculateur
+sont jetés par la ROM à la fin de l'instruction (ce cas n'est pas exercé
+par la vérification).
+
+\paragraph{Lecture par \code{JGETINT}.} Les paramètres sont sur la pile
+du calculateur, \textbf{le dernier au sommet}, chacun en \textbf{deux
+entrées} : sa valeur, puis son type (192 pour un nombre), au sommet. Le
+manuel technique ne mentionne qu'une \enquote{information de type} ; les
+deux entrées ont été constatées dans SimCoupe (\code{[sam-basic]}).
+\code{JGETINT} (\hex{\&0121}) dépile un entier de 0 à 65\,535 dans HL :
+\code{sb\_int} l'appelle donc deux fois, la première pour jeter le type,
+la seconde (\code{jp JGETINT}, dont le \code{ret} revient à l'appelant
+de \code{sb\_int}) pour la valeur. La lecture va du dernier paramètre au
+premier : tampon (forme à 5~paramètres), frame, $y$, $x$, sprite, rangés
+en mots dans \code{sb\_t}, \code{sb\_f}, \code{sb\_y}, \code{sb\_x} et
+\code{sb\_n}. Tout ce qui demande la ROM ou les variables système ---
+\code{JGETINT}, la lecture de \code{CUSCRNP} --- est fait \emph{avant}
+la projection de l'écran.
+
+\paragraph{Pile privée et projection de l'écran.} \code{sb\_go} lit
+\code{CUSCRNP} (\hex{\&5A78} : page de l'écran en bits 4--0, mode $-$ 1
+en bits 6--5 ; \hex{\&7E} = MODE~4, page~30), masque les interruptions,
+range SP dans \code{sb\_sp} et prend la \textbf{pile privée}
+(\code{sb\_stack}, 48~octets dans le bloc, en section~C), puis garde
+LMPR (\code{in a,(250)}). Si le mode de l'écran n'est pas celui de la
+table, rien n'est dessiné. Sinon LMPR reçoit la page de l'écran (la page
+$- 1$ en MODE~1, pour que l'écran tombe en section~B, en \hex{\&4000},
+avec la disposition du Spectrum) \code{OR} \hex{\&20} (bit~5 : RAM en
+section~A). L'écran est alors en \hex{\&0000} : 24~Ko sur les sections
+A et~B en MODE~3 et~4, bitmap en \hex{\&0000} et attributs en
+\hex{\&2000} en MODE~2. Cette projection remplace la ROM de la
+section~A et la page~0 de la section~B, qui porte les variables système
+et la pile du BASIC (figure~\ref{fig:basic-sam}) : d'où les
+interruptions masquées et la pile privée pendant tout le dessin
+(\code{[sam-basic]}, ligne \enquote{Écran}). \code{sb\_back} remet LMPR,
+puis SP, et réautorise les interruptions ; \code{sb\_exit} dépile IY
+et IX et rend la main au BASIC.
+
+\paragraph{Contrôles et dispatch par mode.} \code{sb\_draw} refuse sans
+rien dessiner : un sprite, une frame ou un $y$ supérieur à~255 (poids
+fort non nul), un sprite hors table, une frame hors table. L'adresse de
+la frame est celle de la frame~0 plus $f \times \mathit{taille}$
+(additions répétées). La colonne d'octet vaut $x$ décalé de 3 (MODE~1
+et~2 : 8~points par octet), 2 (MODE~3 : 4~points) ou 1 (MODE~4 :
+2~points) bits à droite, et doit tenir sur un octet ; puis colonne +
+largeur $\leq$ 32 ou~128 et $y$ + hauteur $\leq 192$, retenues comprises.
+$x$ est donc ramené à l'octet d'écran inférieur, de 0 à~255 (0 à~511 en
+MODE~3). Après la sauvegarde éventuelle, \code{sb\_nosave} charge IX
+(données), B (hauteur), C (largeur), D (ligne) et E (colonne) et saute à
+la routine du mode : \code{zx\_draw\_masked} en MODE~1 (adresse calculée
+par \code{zx\_scr\_addr}, attributs en \hex{\&5800}),
+\code{sam\_mode2\_draw} en MODE~2 et \code{sam\_draw\_masked} en MODE~3
+et~4, HL étant calculé par \code{sb\_addr}. Le \code{ret} de la routine
+revient dans \code{sb\_go}, après le \code{call sb\_draw}.
+
+\paragraph{Fond.} Fiche (section~\ref{sec:basic-fonds}) : indicateur
+(1~= fond sauvé), ligne, colonne d'octet, largeur, hauteur, puis les
+octets recouverts : $h$ lignes de $w$~octets en MODE~3 et~4 ; en
+MODE~2, pour chaque ligne, le bitmap puis les attributs (même adresse
+$+ \hex{\&2000}$, \code{set 5,h}) ; en MODE~1, les $h$ lignes (adresses de
+\code{zx\_scr\_addr}) puis $\lceil h/8 \rceil$ rangées d'attributs à
+partir de la rangée $\lfloor y/8 \rfloor$, comme les écrit
+\code{zx\_draw\_masked}. D'où \code{slot\_size} : $5 + wh$, $5 + 2wh$ ou
+$5 + w(h + \lceil h/8 \rceil)$, sur la plus grande largeur et la plus
+grande hauteur. La sauvegarde n'a lieu qu'après les contrôles, et
+seulement si le tampon est inférieur à~256 et au nombre de tampons
+(\code{sb\_slot}, qui calcule $\code{sb\_slots} + n \times
+\code{sb\_slotsize}$) ; sinon l'affichage se fait sans sauvegarde.
+\code{sb\_restore} rend la main pour un tampon invalide ou une fiche vide,
+sinon remet l'indicateur à~0, relit position et dimensions et continue
+dans \code{sb\_copy} dans le sens fiche $\to$ écran.
+
+\begin{lstlisting}[language={},caption={Préambule \code{SB\_STUB}
+  (sjasmplus ; copie exacte de \fichier{basic/sam.rs}).},label={lst:sb-stub}]
+; sb : sprites du SAM Coupé depuis le BASIC (CALL), modes 1 à 4.
+;   CPU Z80, sjasmplus. Bloc chargé à une adresse linéaire multiple de
+;   16384 (65536 ou 49152) : CALL le voit en &8000 (section C, page
+;   suivante en D) ; assemblé en ORG &8000, rien n'est relogé.
+;   CALL b,sprite,x,y,frame         affiche
+;   CALL b,sprite,x,y,frame,tampon  sauve le fond dans le tampon, affiche
+;   CALL b,tampon                   restaure le fond du tampon, le libère
+;   Paramètres lus par JGETINT (&0121) sur la pile du calculateur, le
+;   dernier en premier : chaque paramètre y occupe deux entrées, sa valeur
+;   puis son type (au sommet) ; A = nombre de paramètres. Puis : interruptions
+;   masquées, pile privée, écran projeté par LMPR (port 250) d'après
+;   CUSCRNP (&5A78 : page en bits 4-0, mode - 1 en bits 6-5) : MODE 3 et
+;   4 en &0000 (24 Ko), MODE 2 en &0000 (bitmap, attributs en &2000),
+;   MODE 1 en &4000 (disposition du Spectrum). Un écran d'un autre mode
+;   que celui du bloc, un sprite ou une frame hors table, un sprite qui
+;   sortirait de l'écran : rien n'est dessiné.
+;   Table (sb_table) : mode (1-4), nombre de sprites, puis 8 octets par
+;   sprite : données (adresse en section C/D), taille d'une frame, frames,
+;   largeur en octets, hauteur en lignes, 0.
+JGETINT equ 0x0121
+CUSCRNP equ 0x5A78
+sb_entry:
+        push ix
+        push iy
+        ld (sb_np), a
+        cp 1
+        jr z, sb_p1
+        cp 4
+        jr z, sb_p4
+        cp 5
+        jr z, sb_p5
+        ; autre nombre : les paramètres restent sur la pile du calculateur
+        ; (leur devenir après le retour n'a pas été vérifié)
+        jr sb_exit
+sb_p1:  call sb_int                 ; CALL b,tampon
+        ld (sb_t), hl
+        jr sb_go
+sb_p5:  call sb_int                 ; tampon (dernier paramètre)
+        ld (sb_t), hl
+        jr sb_p4b
+sb_p4:  ld hl, 255
+        ld (sb_t), hl
+sb_p4b: call sb_int                 ; frame
+        ld (sb_f), hl
+        call sb_int                 ; y
+        ld (sb_y), hl
+        call sb_int                 ; x
+        ld (sb_x), hl
+        call sb_int                 ; sprite
+        ld (sb_n), hl
+sb_go:  ld a, (CUSCRNP)
+        ld (sb_scr), a
+        di
+        ld (sb_sp), sp
+        ld sp, sb_stack_top
+        in a, (250)
+        ld (sb_lmpr), a
+        ld a, (sb_scr)              ; mode de l'écran = mode du bloc ?
+        and 0x60
+        rrca
+        rrca
+        rrca
+        rrca
+        rrca                        ; mode - 1
+        inc a
+        ld b, a
+        ld a, (sb_table)
+        cp b
+        jr nz, sb_back
+        ld a, (sb_scr)
+        and 0x1F
+        ld b, a
+        ld a, (sb_table)
+        cp 1
+        ld a, b
+        jr nz, sb_lm
+        dec a                       ; MODE 1 : écran en section B (&4000)
+sb_lm:  or 0x20                     ; RAM en section A
+        out (250), a
+        ld a, (sb_np)
+        cp 1
+        jr nz, sb_show
+        call sb_restore
+        jr sb_back
+sb_show:
+        call sb_draw
+sb_back:
+        ld a, (sb_lmpr)
+        out (250), a
+        ld sp, (sb_sp)
+        ei
+sb_exit:
+        pop iy
+        pop ix
+        ret
+
+; sb_int : HL = paramètre suivant (le type, au sommet, est d'abord jeté).
+sb_int: call JGETINT
+        jp JGETINT
+
+; sb_draw : contrôle les paramètres, sauve le fond si un tampon est
+;   demandé, affiche.
+sb_draw:
+        ld a, (sb_n+1)              ; sprite, frame, y : < 256
+        ld hl, sb_f+1
+        or (hl)
+        ld hl, sb_y+1
+        or (hl)
+        ret nz
+        ld a, (sb_n)
+        ld hl, sb_table+1
+        cp (hl)
+        ret nc                      ; sprite hors table
+        add a, a
+        add a, a
+        add a, a
+        ld e, a
+        ld d, 0
+        ld ix, sb_table+2
+        add ix, de                  ; fiche du sprite
+        ld a, (sb_f)
+        cp (ix+4)
+        ret nc                      ; frame hors table
+        ld l, (ix+0)                ; données de la frame
+        ld h, (ix+1)
+        ld b, a
+        or a
+        jr z, sb_d1
+        ld e, (ix+2)
+        ld d, (ix+3)
+sb_dm:  add hl, de
+        djnz sb_dm
+sb_d1:  ld (sb_data), hl
+        ld a, (ix+5)
+        ld (sb_w), a
+        ld a, (ix+6)
+        ld (sb_h), a
+        ; colonne d'octet = x >> décalage du mode (1, 2 ou 3)
+        ld hl, (sb_x)
+        ld a, (sb_table)
+        ld b, 3                     ; MODE 1 et 2 : 8 points par octet
+        cp 3
+        jr c, sb_sh
+        ld b, 2                     ; MODE 3 : 4 points
+        jr z, sb_sh
+        ld b, 1                     ; MODE 4 : 2 points
+sb_sh:  srl h
+        rr l
+        djnz sb_sh
+        ld a, h
+        or a
+        ret nz
+        ld a, l
+        ld (sb_col), a
+        ; bornes : colonne + largeur <= octets par ligne, y + hauteur <= 192
+        ld a, (sb_table)
+        ld c, 32
+        cp 3
+        jr c, sb_bl
+        ld c, 128
+sb_bl:  ld a, (sb_col)
+        ld hl, sb_w
+        add a, (hl)
+        jr c, sb_out
+        cp c
+        jr z, sb_xok
+        jr nc, sb_out
+sb_xok: ld a, (sb_y)
+        ld hl, sb_h
+        add a, (hl)
+        jr c, sb_out
+        cp 193
+        jr nc, sb_out
+        ; sauvegarde du fond
+        ld hl, (sb_t)
+        ld a, h
+        or a
+        jr nz, sb_nosave
+        ld a, l
+        call sb_slot
+        jr c, sb_nosave
+        ld (hl), 1                  ; fiche : indicateur, y, colonne, l, h
+        inc hl
+        ld a, (sb_y)
+        ld (hl), a
+        inc hl
+        ld a, (sb_col)
+        ld (hl), a
+        inc hl
+        ld a, (sb_w)
+        ld (hl), a
+        inc hl
+        ld a, (sb_h)
+        ld (hl), a
+        inc hl
+        ld a, 1                     ; écran -> tampon
+        call sb_copy
+sb_nosave:
+        ; affichage selon le mode
+        ld ix, (sb_data)
+        ld a, (sb_h)
+        ld b, a
+        ld a, (sb_w)
+        ld c, a
+        ld a, (sb_y)
+        ld d, a
+        ld a, (sb_col)
+        ld e, a
+        ld a, (sb_table)
+        cp 1
+        jp z, zx_draw_masked        ; D = ligne, E = colonne
+        call sb_addr                ; HL = adresse de la ligne D, colonne E
+        ld a, (sb_table)
+        cp 2
+        jp z, sam_mode2_draw
+        jp sam_draw_masked
+sb_out: ret
+
+; sb_addr : HL = adresse de (D = ligne, E = colonne d'octet) en MODE 2
+;   (32 octets par ligne) ou 3/4 (128 octets par ligne), écran en &0000.
+;   Détruit AF.
+sb_addr:
+        ld a, (sb_table)
+        cp 3
+        jp nc, sam_scr_addr         ; D * 128 + E
+        ld l, d
+        ld h, 0
+        add hl, hl
+        add hl, hl
+        add hl, hl
+        add hl, hl
+        add hl, hl                  ; 32 * ligne
+        ld a, l
+        or e
+        ld l, a
+        ret
+
+; sb_slot : A = n° de tampon -> HL = sa fiche ; retenue si n° >= nombre.
+sb_slot:
+        ld hl, sb_nslots
+        cp (hl)
+        ccf
+        ret c
+        ld hl, (sb_slots)
+        or a
+        ret z
+        ld de, (sb_slotsize)
+        ld b, a
+sb_sm:  add hl, de
+        djnz sb_sm
+        or a
+        ret
+
+; sb_restore : remet le fond du tampon sb_t, puis le libère.
+sb_restore:
+        ld hl, (sb_t)
+        ld a, h
+        or a
+        ret nz
+        ld a, l
+        call sb_slot
+        ret c
+        ld a, (hl)
+        or a
+        ret z                       ; rien de sauvegardé
+        ld (hl), 0
+        inc hl
+        ld a, (hl)
+        ld (sb_y), a
+        inc hl
+        ld a, (hl)
+        ld (sb_col), a
+        inc hl
+        ld a, (hl)
+        ld (sb_w), a
+        inc hl
+        ld a, (hl)
+        ld (sb_h), a
+        inc hl
+        xor a                       ; tampon -> écran
+        ; (suite dans sb_copy)
+
+; sb_copy : A = sens (1 : écran -> tampon), HL = octets de la fiche ;
+;   copie la zone (sb_y, sb_col, sb_w, sb_h) : lignes (et, en MODE 2,
+;   le plan des attributs ; en MODE 1, les rangées d'attributs).
+sb_copy:
+        ld (sb_dir), a
+        ex de, hl                   ; DE = tampon
+        ld a, (sb_h)
+        ld b, a
+        ld a, (sb_y)
+        ld (sb_row), a
+sb_cl:  push bc
+        ld a, (sb_row)
+        push de
+        ld d, a
+        ld a, (sb_col)
+        ld e, a
+        ld a, (sb_table)
+        cp 1
+        jr nz, sb_cl2
+        call zx_scr_addr            ; MODE 1 : disposition du Spectrum
+        jr sb_cl3
+sb_cl2: call sb_addr
+sb_cl3: pop de
+        call sb_move
+        ld a, (sb_table)
+        cp 2
+        jr nz, sb_cl4
+        set 5, h                    ; MODE 2 : attributs en +&2000
+        call sb_move
+sb_cl4: ld hl, sb_row
+        inc (hl)
+        pop bc
+        djnz sb_cl
+        ld a, (sb_table)
+        cp 1
+        ret nz
+        ; MODE 1 : (h + 7) / 8 rangées d'attributs à partir de y / 8
+        ld a, (sb_h)
+        add a, 7
+        rrca
+        rrca
+        rrca
+        and 0x1F
+        ld b, a
+        ld a, (sb_y)
+        rrca
+        rrca
+        rrca
+        and 0x1F
+        ld l, a
+        ld h, 0
+        add hl, hl
+        add hl, hl
+        add hl, hl
+        add hl, hl
+        add hl, hl
+        ld a, (sb_col)
+        or l
+        ld l, a
+        push de
+        ld de, 0x5800
+        add hl, de
+        pop de
+sb_ca:  push bc
+        push hl
+        call sb_move
+        pop hl
+        ld bc, 32
+        add hl, bc
+        pop bc
+        djnz sb_ca
+        ret
+
+; sb_move : copie sb_w octets entre l'écran (HL) et le tampon (DE) selon
+;   sb_dir ; avance DE ; conserve HL.
+sb_move:
+        push hl
+        ld a, (sb_w)
+        ld c, a
+        ld b, 0
+        ld a, (sb_dir)
+        or a
+        jr z, sb_mr
+        ldir                        ; écran -> tampon
+        pop hl
+        ret
+sb_mr:  ex de, hl                   ; tampon -> écran
+        ldir
+        ex de, hl
+        pop hl
+        ret
+
+sb_np:  db 0
+sb_scr: db 0
+sb_lmpr: db 0
+sb_sp:  dw 0
+sb_n:   dw 0
+sb_x:   dw 0
+sb_y:   dw 0
+sb_f:   dw 0
+sb_t:   dw 255
+sb_data: dw 0
+sb_w:   db 0
+sb_h:   db 0
+sb_col: db 0
+sb_dir: db 0
+sb_row: db 0
+sb_slots:                           ; adresse des tampons (écrite à l'export)
+        dw 0
+sb_slotsize:                        ; taille d'une fiche
+        dw 0
+sb_nslots:                          ; nombre de tampons
+        db 0
+sb_stack:
+        ds 48
+sb_stack_top:
+\end{lstlisting}
+
+% ---------------------------------------------------------------------------
+\subsection{Programme SAM BASIC engendré}
+\label{sec:basic-sam-program}
+
+\code{basic::sam::program} appelle \code{blob}, refuse une palette de
+plus de 16~entrées, coupe le bloc à la fin des frames (les tampons ne
+sont pas chargés), engendre le texte dans les deux formes de \code{DATA},
+\textbf{tokenise les deux} (\code{sam\_basic::tokenize}, avec les noms de
+\code{PROCEDURES} en famille~B) et garde la plus courte une fois
+tokenisée, sauf option \code{data} ; puis il contrôle la place du
+programme (section~\ref{sec:basic-sam-memory}) et écrit la disquette
+(\code{sam\_basic::mgt("auto", …, Some(première ligne))}). Le texte
+(fonction privée \code{text}) comprend, dans l'ordre :
+
+\begin{enumerate}
+  \item des \code{REM} : titre (\enquote{\code{<projet> - SAM Coupe}},
+    ASCII, 60~caractères au plus), syntaxe de la famille (avec la ligne
+    du fond si des tampons existent), mode, plage de $x$ (par
+    \code{points\_per\_byte}) et de $y$, taille et adresse du bloc ;
+  \item \code{CLEAR} $\mathit{base} - 1$, \code{MODE} $m$, puis les
+    \code{PALETTE i,code}, huit par ligne, séparées par \code{": "} ;
+  \item le chargeur : \code{LET b=<base>: LET a=b: READ n}, \code{FOR l=1
+    TO n}, décodage (hexadécimal : \code{VAL ("\&"+d\$(i TO i+1))} ;
+    décimal : \code{READ k} puis \code{k} valeurs et la somme),
+    \code{IF s<>c THEN PRINT "Erreur DATA";l: STOP}, \code{NEXT l} ;
+  \item avec des tampons : \code{FOR i=0 TO n-1: POKE <adresse>+i*<fiche>,0:
+    NEXT i}, qui vide les indicateurs (adresse linéaire) ;
+  \item avec l'option \code{exemple} : boucle sur les frames du premier
+    sprite, centré ($x = \lfloor (256 - w)/2/u \rfloor \times u$, avec
+    512 au lieu de 256 en MODE~3 et $u$ = \code{points\_per\_byte} ;
+    $y = \lfloor (192 - h)/2 \rfloor$, arrondi au multiple de~8 inférieur
+    en MODE~1 pour que les attributs coïncident avec les blocs), qui
+    restaure le tampon~0 (\code{CALL b,0} ou \code{efface 0}) puis affiche
+    en le sauvant (\code{CALL b,0,x,y,f,0} ou \code{spritef 0,0,x,y,f}),
+    et attend \code{PAUSE} $\max(1, \mathrm{round}(50/\mathit{fps}))$
+    cinquantièmes de seconde ; avec \code{fonds=0}, l'écran est effacé
+    par \code{CLS} et l'affichage se fait sans sauvegarde ;
+  \item \code{REM Fin} (\code{Generated::end\_line}), puis \code{DATA
+    <nombre de lignes>} et les lignes de \code{DATA} : 32~octets par ligne
+    en hexadécimal, 16 en décimal (\code{data\_payloads}) ;
+  \item famille~B : \code{DEF PROC sprite n,x,y,f} / \code{CALL b,n,x,y,f:
+    END PROC}, puis de même \code{spritef t,n,x,y,f} (\code{CALL
+    b,n,x,y,f,t}) et \code{efface t} (\code{CALL b,t}).
+\end{enumerate}
+
+Le programme n'a \textbf{pas de \code{END}} : sans exemple, la partie
+principale se termine à \code{REM Fin} et l'exécution traverse les lignes
+\code{DATA} et, en famille~B, les \code{DEF PROC}, que la ROM saute,
+jusqu'à la fin du programme ; c'est ce qui permet à la vérification
+d'ajouter ses lignes \emph{après tout le programme}
+(section~\ref{sec:basic-sam-verif}). Les noms (\code{b}, \code{a},
+\code{d\$}, procédures) sont en minuscules et les mots-clés en majuscules,
+comme dans une liste du SAM ; la tokenisation ne dépend pas de la casse.
+Le décodage hexadécimal repose sur \code{VAL} appliqué à une chaîne
+\code{"\&…"}, exercé par la vérification en \code{DATA} hexadécimales
+(cinq cas sur six). Les numéros s'arrêtent à 65\,279 (\code{MAX\_LINE}) :
+au-delà, \code{text} refuse (\enquote{\texttt{numéros de ligne au-delà de
+65279 (réduire -{}-opt ligne= ou -{}-opt pas=)}}).
+
+\begin{lstlisting}[language={},caption={Programme \code{sam-basic} du projet
+  d'essai (MODE~4, sprite 24×16, deux frames, options par défaut) : sortie
+  réelle de \code{sprite-cli} du 28~novembre 2026, lignes \code{DATA} du
+  milieu omises.},label={lst:basic-sam-program}]
+10 REM demi - SAM Coupe
+20 REM Famille A : CALL b,sprite,x,y,frame
+30 REM CALL b,sprite,x,y,frame,tampon sauve le fond, CALL b,tampon le restaure
+40 REM MODE 4 : x 0-255 (par 2), y 0-191 ; bloc de 1848 octets en 65536
+50 CLEAR 65535
+60 MODE 4
+70 PALETTE 0,0: PALETTE 1,16: PALETTE 2,32: PALETTE 3,48: PALETTE 4,64: PALETTE 5,80: PALETTE 6,96: PALETTE 7,120
+80 PALETTE 8,8: PALETTE 9,17: PALETTE 10,34: PALETTE 11,51: PALETTE 12,68: PALETTE 13,85: PALETTE 14,102: PALETTE 15,127
+90 LET b=65536: LET a=b: READ n
+100 FOR l=1 TO n
+110 READ d$,c: LET s=0: FOR i=1 TO LEN d$ STEP 2
+120 LET v=VAL ("&"+d$(i TO i+1)): POKE a,v: LET a=a+1: LET s=s+v: NEXT i
+130 IF s<>c THEN PRINT "Erreur DATA";l: STOP
+140 NEXT l
+150 FOR i=0 TO 0: POKE 67187+i*197,0: NEXT i
+160 FOR f=0 TO 1: CALL b,0
+170 CALL b,0,116,88,f,0
+180 PAUSE 6: NEXT f: GO TO 160
+190 REM Fin
+200 DATA 52
+210 DATA "DDE5FDE5325F82FE01280AFE042816FE05280A187FCD9980226C821826CD9980",3598
+[...]
+400 DATA "000000000000000000000000FF00000000000000007386C50001000000000000",702
+[...]
+480 DATA "2310DAE119C110D2C9040173838001020C100000FF00FF00FF00FF00FF00FFFF",3334
+[...]
+720 DATA "00FF00FF00FF0000FF00FF00FF00FF00FF00FF",2295
+\end{lstlisting}
+
+La base vaut 65\,536 ; la ligne~210 commence par \hex{DD E5 FD E5 32 5F
+82} (\code{push ix}, \code{push iy}, \code{ld (sb\_np),a} avec
+\code{sb\_np} en \hex{\&825F}) : les adresses absolues sont celles de
+l'assemblage en \hex{\&8000}, chargées telles quelles. La ligne~400
+(octets 608 à~639) contient \code{sb\_t} initialisé à \hex{FF} (octet
+\hex{26C}) et l'en-tête des tampons écrit par \code{blob}, en
+\hex{275} : \hex{73 86 C5 00 01} (tampons en \hex{\&8673}, fiche de
+197~octets, un tampon) ; la ligne~480 (octets 864 à~895) contient, après
+les 9~derniers octets de \code{sam\_mode2\_draw}, la table : \hex{04}
+(MODE~4), \hex{01} sprite, frame~0 en \hex{\&8373}, \hex{80 01} =
+384~octets par frame, \hex{02} frames, \hex{0C} = 12~octets, \hex{10} =
+16~lignes, 0. Les 52~lignes de \code{DATA} portent les $873 + 10 + 768 =
+1\,651$~octets chargés ; la ligne~150 vide l'indicateur de l'unique
+tampon, en $67\,187 = 65\,536 + 1\,651$. Le programme tokenisé fait
+5\,201~octets (18\,637 en décimal).
+
+\begin{lstlisting}[language={},caption={Lignes propres à la famille~B
+  (\code{sam-basic-ext}, même projet, sortie réelle) et exemple sans
+  tampon (\code{sam-basic}, \code{-{}-opt fonds=0}, sortie réelle) ; les
+  lignes commençant par \code{\#} séparent les deux extraits.},label={lst:basic-sam-ext}]
+# sam-basic-ext (famille B)
+[...]
+20 REM Famille B : sprite n,x,y,f
+30 REM spritef t,n,x,y,f sauve le fond, efface t le restaure
+[...]
+160 FOR f=0 TO 1: efface 0
+170 spritef 0,0,116,88,f
+180 PAUSE 6: NEXT f: GO TO 160
+[...]
+720 DATA "00FF00FF00FF0000FF00FF00FF00FF00FF00FF",2295
+730 DEF PROC sprite n,x,y,f
+740 CALL b,n,x,y,f: END PROC
+750 DEF PROC spritef t,n,x,y,f
+760 CALL b,n,x,y,f,t: END PROC
+770 DEF PROC efface t
+780 CALL b,t: END PROC
+# sam-basic, --opt fonds=0
+[...]
+20 REM Famille A : CALL b,sprite,x,y,frame
+30 REM MODE 4 : x 0-255 (par 2), y 0-191 ; bloc de 1651 octets en 65536
+[...]
+130 NEXT l
+140 FOR f=0 TO 1: CLS
+150 CALL b,0,116,88,f
+160 PAUSE 6: NEXT f: GO TO 140
+170 REM Fin
+180 DATA 52
+[...]
+\end{lstlisting}
+
+% ---------------------------------------------------------------------------
+\subsection{Tokenisation et disquette \code{.mgt} (\code{native::sam\_basic})}
+\label{sec:sam-mgt}
+
+\paragraph{Méthode : des fichiers enregistrés par la ROM.} Contrairement
+au C64 (petcat, section~\ref{sec:c64-prg}) ou à l'Oric (table relue dans
+la ROM, section~\ref{sec:oric-tap}), aucun outil de référence n'était
+disponible pour tokeniser le SAM BASIC ou écrire une disquette SAMDOS
+(ADR-050). Les règles du \emph{Technical Manual}~v3.0~\cite{sam-techman}
+(codes des mots-clés, format d'une ligne, en-tête de fichier, répertoire)
+ont donc été \textbf{confrontées à des fichiers réels} : des programmes
+d'essai ont été saisis au clavier de SimCoupe (ROM~3.0) par des
+événements XTest, sur une disquette vierge, puis enregistrés par la ROM
+(\code{SAVE "auto" LINE 10}) ; les octets relus sur la disquette sont
+devenus les vecteurs des tests \code{matches\_rom\_saved\_lines},
+\code{procedure\_pointer} et \code{directory\_entry\_matches\_rom}. Chaque
+règle est consignée dans \code{[sam-basic]} avec son niveau de confiance
+(\enquote{haute (manuel)}, \enquote{vérifiée}, \enquote{constaté}). Ces
+vecteurs étant figés dans le source, les tests ne demandent ni SimCoupe
+ni ROM.
+
+\paragraph{Lignes.} En mémoire comme dans le fichier, chaque ligne est
+formée du numéro sur 2~octets, \textbf{poids fort d'abord}, de la
+longueur du texte terminateur compris sur 2~octets, poids faible
+d'abord, du texte et de \hex{0D} ; \hex{FF} suit la dernière ligne.
+\code{tokenize} trie les lignes par numéro, refuse un numéro absent, en
+double ou supérieur à \code{MAX\_LINE} (\hex{0xFEFF}), et ajoute le
+\hex{FF} final.
+
+\paragraph{Mots-clés.} Les instructions et qualificatifs sont codés sur
+un octet, de \hex{85} (\code{USING}) à \hex{F6} (\code{ZOOM}), table
+privée \code{WORDS} de 111~entrées ; les fonctions et les opérateurs
+\code{MOD}, \code{DIV}, \code{BOR}, \code{BAND}, \code{OR}, \code{AND},
+\code{<>}, \code{<=}, \code{>=} par \hex{FF} suivi de \hex{3B} à
+\hex{83} (\code{FUNCTIONS}, 62~entrées). À chaque position, le mot-clé le
+plus long qui correspond l'emporte, sauf un mot-clé alphabétique suivi
+d'une lettre, qui n'en est pas un (un nom comme \code{ton} ne commence
+donc pas par \code{TO}) ; un nom est ensuite lu en entier, sans chercher
+de mot-clé à l'intérieur. Les
+mots-clés en deux mots (\code{GO TO}, \code{DEF PROC}, \code{END PROC})
+s'écrivent avec leur espace. \code{IF} est codé \hex{D8}, forme courte
+qu'emploie la ROM quand des instructions suivent \code{THEN} sur la même
+ligne --- la seule que produit l'éditeur. Après \code{REM}, le reste de la
+ligne est recopié, son premier espace retiré ; une chaîne entre
+guillemets est recopiée telle quelle ; un caractère hors de l'ASCII est
+refusé.
+
+\paragraph{Nombres et espaces.} Un nombre garde son texte, suivi de
+\hex{0E} et de sa valeur sur 5~octets : \hex{00 00} \textit{lo hi}
+\hex{00} jusqu'à 65\,535, flottant au-delà (65\,536 = \hex{0E 91 00 00
+00 00}) ; le signe moins reste un caractère. Un nombre décimal est refusé
+(\enquote{\texttt{nombre décimal non pris en charge}}) : l'éditeur n'en
+produit pas. La ROM retire les espaces, sauf après un nom suivi d'un nom
+ou d'un nombre --- appel ou définition de procédure : \code{sprite n,x}
+garde son espace ---, ce que fait \code{tokenize}.
+
+\paragraph{Pointeur caché d'un appel de procédure.} Un nom de procédure
+de \code{procs}, en début d'instruction (début de ligne, après \code{:},
+\code{THEN} ou \code{ELSE}), est suivi de \hex{0E FD FD}, de la page de
+la ligne \code{DEF PROC} $+ \hex{\$80}$ et de son adresse dans la
+section~C (petit-boutiste) : pour l'adresse linéaire $a$ de la ligne,
+page $= a / 16\,384 - 1$ et adresse $= \hex{\&8000} + a \bmod 16\,384$.
+La ROM \textbf{ne recalcule pas} ce pointeur au chargement ni à
+l'exécution --- elle ne le place qu'à la saisie d'une ligne au clavier ---
+: un pointeur faux donne \enquote{\texttt{29 Not understood}}
+(\code{[sam-basic]}, constaté). \code{tokenize} procède donc en deux passes : la première
+calcule la position de chaque ligne à partir de \code{PROG} $=
+\hex{\&5CD5}$ (le pointeur ayant une taille fixe, un pointeur provisoire
+suffit) et relève l'adresse des lignes \code{DEF PROC} ; la seconde
+écrit les pointeurs. Une procédure de \code{procs} sans \code{DEF PROC}
+est refusée. \code{PROG} a été relevé sur un fichier enregistré par la
+ROM~3.0 avec SAMDOS : un programme chargé à une autre adresse (autre
+DOS, autre configuration) aurait des pointeurs faux, ce qui ne concerne
+que la famille~B.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Lignes du test \code{matches\_rom\_saved\_lines}
+    (\fichier{native/sam\_basic.rs}) : octets enregistrés par la ROM~3.0
+    dans SimCoupe (\hex{FF} final exclu), sélection.}
+  \label{tab:vec-sam-tokens}
+  \begin{tabularx}{\linewidth}{@{}p{4.3cm}X@{}}
+    \toprule
+    Ligne saisie & Octets attendus \\
+    \midrule
+    \code{10 rem essai} & \hex{00 0A 07 00 B7 65 73 73 61 69 0D} : numéro \hex{000A} poids fort d'abord, longueur~7, \code{REM} = \hex{B7}, premier espace retiré \\
+    \code{50 read d\$,c: data "3E01",12} & \hex{00 32 17 00 B8 64 24 2C 63 3A B9 22 33 45 30 31 22 2C 31 32 0E 00 00 0C 00 00 0D} : \code{READ} = \hex{B8}, \code{DATA} = \hex{B9}, chaîne en clair, \code{12} suivi de sa forme cachée \\
+    \code{60 call a: go to 10} & \hex{00 3C 0D 00 E4 61 3A B4 31 30 0E 00 00 0A 00 00 0D} : \code{CALL} = \hex{E4}, \code{GO TO} = \hex{B4}, espaces retirés \\
+    \code{70 def proc sprite n,x} & \hex{00 46 0C 00 CA 73 70 72 69 74 65 20 6E 2C 78 0D} : \code{DEF PROC} = \hex{CA}, espace gardé après le nom \\
+    \code{120 for f=0 to 1: if f>9 then let f=0} & \hex{00 78 29 00 C0 66 3D 30 0E 00 00 00 00 00 8E 31 0E 00 00 01 00 00 3A D8 66 3E 39 0E 00 00 09 00 00 8D 9C 66 3D 30 0E 00 00 00 00 00 0D} : \code{FOR} = \hex{C0}, \code{TO} = \hex{8E}, \code{IF} court = \hex{D8}, \code{THEN} = \hex{8D}, \code{LET} = \hex{9C} \\
+    \code{30 if a<>b then print "ok": stop} & octets 4 à~9 : \hex{D8 61 FF 81 62 8D} (\code{<>} = \hex{FF 81}) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Le test \code{matches\_rom\_saved\_lines} compte dix lignes de ce type
+(\code{LET}, \code{POKE} et nombre négatif, \code{NEXT}, \code{DPOKE} et
+\code{END PROC}, \code{CLEAR}, \code{MODE}, \code{PALETTE},
+\code{PRINT} et \code{PAUSE}\dots) ; il vérifie aussi les formes cachées
+de 65\,535 (\hex{0E 00 00 FF FF 00}) et de 65\,536. Le test
+\code{procedure\_pointer} tokenise un programme de neuf lignes, saisi
+dans SimCoupe, dont la ligne~90, \code{sprite 1,2}, appelle la procédure
+de la ligne~70 : \hex{00 5A 1D 00 73 70 72 69 74 65 0E FD FD 80 75 9D}
+puis \hex{20 31 0E \dots} --- le pointeur suit le nom, l'espace gardé
+vient ensuite. Dans le fichier de la ROM, la ligne~70 était en
+\hex{\&5D76} (pointeur \hex{80 76 9D}) ; la ligne~30 du test portant
+\code{15} au lieu de \code{1.5} (les décimaux étant refusés), elle est
+un octet plus courte et la ligne~70 tombe en \hex{\&5D75}. Le même test
+vérifie les refus (procédure appelée sans \code{DEF PROC}, \code{1.5},
+\code{"é"}, ligne~65\,280, numéro en double) et le tri des lignes.
+
+\paragraph{Fichier SAM BASIC.} \code{mgt} écrit un fichier de type~16 :
+le programme tokenisé, la zone des variables numériques
+\code{DEFAULT\_NVARS} (les 92~octets qu'enregistre la ROM après le
+démarrage : index des 26~lettres et variables cachées \code{XOS},
+\code{YOS}, \code{XRG}, \code{YRG}, soit l'origine 0,~0 et l'étendue
+256~×~192), puis 512~octets nuls (écart avant les chaînes). Il le fait
+précéder d'un en-tête de 9~octets : type \hex{10}, longueur
+$\bmod 16$~Kio (poids faible, poids fort), adresse \hex{D5 9C}
+(\hex{\&9CD5}, \code{PROG} vu en section~C, page~0), \hex{FF FF},
+nombre de pages de 16~Kio, page de départ~0.
+
+\paragraph{Disquette.} L'image \code{.mgt} compte 80~pistes × 2~faces ×
+10~secteurs de 512~octets (\code{MGT\_SIZE} = 819\,200), la face~0 puis
+la face~1 pour chaque piste. Le répertoire occupe les pistes 0 à~3, en
+entrées de 256~octets ; \code{mgt} n'écrit que la première. Les données
+commencent en piste~4, secteur~1 ; chaque secteur porte 510~octets puis
+la piste et le secteur suivants (\hex{00 00} pour le dernier ; face~1 :
+piste $+ 128$, atteinte après la piste~79). Un fichier de plus de
+1\,560~secteurs est refusé, comme un nom vide, non ASCII ou de plus de
+10~caractères. Les octets de l'entrée suivent le fichier enregistré par
+la ROM (tableau~\ref{tab:vec-sam-mgt}) ; la ligne de lancement (octets
+242--244) fait démarrer le programme après son chargement. Sans DOS sur
+la disquette, SimCoupe fournit SAMDOS~2.2 au \code{BOOT}
+(\code{dosboot}) ; SAMDOS charge et lance le premier fichier dont le nom
+commence par \code{auto} (\code{[sam-basic]}, ligne \enquote{Démarrage},
+constaté).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Entrée de répertoire du test \code{directory\_entry\_matches\_rom}
+    : programme de 438~octets, nom \code{auto}, lancé à la ligne~10 ;
+    octets identiques à ceux d'un fichier enregistré par la ROM.}
+  \label{tab:vec-sam-mgt}
+  \begin{tabularx}{\linewidth}{@{}lp{4.6cm}X@{}}
+    \toprule
+    Octets & Valeur & Signification \\
+    \midrule
+    0 & \hex{10} & type~16 (programme BASIC) \\
+    1--10 & \hex{61 75 74 6F 20 20 20 20 20 20} & nom \code{auto}, complété d'espaces \\
+    11--12 & \hex{00 03} & 3~secteurs, poids fort d'abord ($9 + 438 + 92 + 512 = 1\,051$~octets, 510 par secteur) \\
+    13--14 & \hex{04 01} & premier secteur : piste~4, secteur~1 \\
+    15--209 & bits & carte des secteurs occupés (bit $k$ : $k$-ième secteur à partir de la piste~4, secteur~1) \\
+    211--219 & \hex{10 12 04 D5 9C FF FF 00 00} & copie de l'en-tête : type, longueur 1\,042 (\hex{\$412}), adresse \hex{\&9CD5}, \hex{FF FF}, 0~page, page~0 \\
+    220 & \hex{20} & valeur relevée sur le fichier de la ROM \\
+    221--229 & \hex{00 B6 81}, \hex{00 12 82}, \hex{00 12 84} & longueurs \enquote{page} (pages, poids faible, poids fort $+ \hex{\$80}$) : programme (438), programme + variables (530), fichier (1\,042) \\
+    230--241 & \hex{20 FF FF FF FF FF 00 D5 9C 00 12 04} & valeurs relevées sur le fichier de la ROM (adresse, pages et longueur repris) \\
+    242--244 & \hex{00 0A 00} & ligne de lancement~10 (\hex{FF FF FF} sans lancement, vérifié aussi) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Le test vérifie aussi le premier secteur de données (les 9~octets
+d'en-tête, puis le chaînage \hex{04 02} en fin de secteur), le chaînage
+\hex{00 00} du troisième secteur et les refus. Dans la disquette réelle
+du listing~\ref{lst:basic-sam-program} (\fichier{demi.mgt}), l'entrée
+commence par \hex{10 61 75 74 6F 20 20 20 20 20 20 00 0C 04 01}
+(12~secteurs), l'en-tête est \hex{10 AD 16 D5 9C FF FF 00 00} (fichier
+de $5\,201 + 92 + 512 = 5\,805 = \hex{\$16AD}$~octets), la longueur du
+programme \hex{00 51 94} ($5\,201 = \hex{\$1451}$) et la ligne de
+lancement \hex{00 0A 00}. Dans celle de la famille~B, la ligne~170,
+\code{spritef 0,0,116,88,f}, devient \hex{00 AA 33 00 73 70 72 69 74 65
+66 0E FD FD 80 44 B1 20 30 0E \dots} : la ligne~750, \code{DEF PROC
+spritef t,n,x,y,f}, est en \hex{\&7144}, d'où la page~0 (\hex{80}) et
+l'adresse $\hex{\&8000} + \hex{\&3144} = \hex{\&B144}$. Ces octets ont
+été relus dans les fichiers produits par \code{sprite-cli} et décodés à
+la main d'après les règles ci-dessus ; la même tokenisation produit les
+disquettes que la vérification fait charger et exécuter par SimCoupe.
+
+% ---------------------------------------------------------------------------
+\subsection{Vérification du SAM dans SimCoupe}
+\label{sec:basic-sam-verif}
+
+La cible \code{sam-basic} de \crate{sprite-verify}
+(\fichier{crates/sprite-verify/src/sam\_basic.rs},
+section~\ref{sec:verif-sam-basic}) exécute le programme \emph{tel que
+l'utilisateur le reçoit}, chargé depuis une disquette \code{.mgt} par
+SimCoupe~\cite{simcoupe} (ROM~3.0, SAMDOS intégré), dans six cas :
+\code{sam-basic} et \code{sam-basic-ext} en MODE~4, \code{sam-basic} en
+MODE~3, 2 et~1, et \code{sam-basic-ext} en MODE~1 avec
+\code{data=decimal}.
+
+\begin{enumerate}
+  \item Projet de test de la cible \code{sam} (\code{sam::test\_project}
+    en MODE~4, sprite 16×16 qui emploie les 16~entrées ;
+    \code{sam::mode\_project(n)} en MODE~1 à~3), complété d'une frame~1
+    dont les points tels que $(x + y) \bmod 3 = 0$ deviennent
+    transparents ; export par \code{run\_export\_with} avec
+    \code{exemple=non} (et \code{data=decimal} dans le dernier cas).
+  \item Des lignes sont ajoutées \textbf{après tout le programme}, à
+    partir du dernier numéro $+ 10$ : la partie principale doit donc
+    traverser les \code{DATA} et, en famille~B, les \code{DEF PROC} pour
+    les atteindre (section~\ref{sec:basic-sam-program}). La première
+    calcule l'adresse linéaire de la page écran à partir de
+    \code{CUSCRNP} (\code{PEEK 23160}, soit \hex{\&5A78}) ; les suivantes
+    remplissent de fond à motif, par \code{POKE}, sept rectangles (octets
+    \hex{5A} et \hex{C3} en colonnes paires et impaires, attributs
+    \hex{0E} en MODE~1 et~2) : autour des deux positions des frames~0
+    et~1 --- (ligne~20, octet~10) et (101,~60) en MODE~3 et~4, (16,~2) et
+    (96,~14) en MODE~1 et~2 ---, quatre zones témoins là où dessineraient
+    les appels refusés et la zone de fond. Suivent les appels : frames~0
+    et~1, hors de l'écran à droite (colonne = octets par ligne $- w + 1$),
+    en bas (ligne $193 - h$) et à $x$ démesuré (colonne = octets par ligne
+    $+ 5$, qu'un refus manqué ferait déborder au début de la ligne
+    suivante), hors table (sprite~5, frame~7) ; puis la \textbf{zone de
+    fond} (ligne~40, octet~90 ou~26) : frame~0 sans sauvegarde, frame~1
+    sauvée dans le tampon~0 4 ou 8~lignes plus bas, deux restaurations,
+    frame~1 sauvée $h + 6$ ou $h + 8$~lignes plus bas et laissée ; enfin
+    une boucle \code{GO TO} sur elle-même.
+  \item Le programme est \textbf{tokenisé par l'éditeur}
+    (\code{sam\_basic::tokenize}, avec \code{PROCEDURES} en famille~B) et
+    placé sur une disquette (\code{sam\_basic::mgt("auto", …)}) ;
+    SimCoupe est lancé dans le serveur Xephyr avec un \code{HOME}
+    jetable, \code{-firstrun 0 -visiblearea 0 -smooth 0}, un répertoire
+    de sortie (\code{-outpath}), \code{-fkeys F8=SaveSSX,F10=ExitApp} et
+    la disquette en \code{-disk1} ; 5~s plus tard, la cible tape
+    \code{Return}, puis \code{boot} et \code{Return} (XTest) : SimCoupe
+    fournit SAMDOS, qui charge et lance le fichier \code{auto}.
+  \item Toutes les 10~s, F8 enregistre la \textbf{mémoire écran brute} et
+    la CLUT (\code{SaveSSX}, fichier \fichier{simcNNNN.ssx}) : bitmap,
+    attributs (6\,144 + 768~octets en MODE~1, 6\,144 + 6\,144 en MODE~2,
+    24\,576 sans attributs en MODE~3 et~4), puis 16~entrées de CLUT
+    (4 en MODE~3). La capture est comparée \textbf{octet par octet} au
+    modèle jusqu'à l'égalité ou 300~s.
+  \item Modèle : les rectangles de fond, puis \code{(écran AND masque) OR
+    donnée} pour les quatre frames qui doivent rester (deux positions,
+    frame~0 de la zone de fond, dernière frame~1), à partir des frames
+    encodées comme dans le bloc --- en MODE~2, l'attribut seulement si
+    le masque n'est pas \hex{FF} ; en MODE~1, les rangées d'attributs à
+    partir de $\lfloor y/8 \rfloor$. Hors des rectangles, le fond du
+    modèle est l'\textbf{octet majoritaire} de la capture (bitmap et
+    attributs séparément), c'est-à-dire ce que laissent \code{MODE} et
+    \code{CLS}. CLUT attendue : les codes du premier sprite (en MODE~3,
+    dans l'ordre des entrées 0, 2, 1, 3, comme \code{SaveSSX}
+    l'enregistre d'après la cible ; section~\ref{sec:exp-sam-modes} pour
+    l'échange des valeurs 1 et~2 dans SimCoupe).
+\end{enumerate}
+
+\begin{lstlisting}[language={},caption={[Lignes ajoutées par la cible \code{sam-basic}]Lignes ajoutées par la cible pour
+  \code{sam-basic-ext} en MODE~4 (\fichier{target/verify/sam-basic/verif-b4.bas},
+  écrit le 28~novembre 2026 ; elles suivent les \code{DEF PROC} des
+  lignes 620 à~670 ; remplissages des zones, lignes 700 à~740,
+  abrégés).},label={lst:basic-sam-verif}]
+680 LET s=((PEEK 23160) BAND 31)+1: LET s=s*16384
+690 FOR y=18 TO 37: FOR x=8 TO 19: POKE s+y*128+x,90+105*(x BAND 1): NEXT x: NEXT y
+[...]
+750 FOR y=38 TO 79: FOR x=88 TO 99: POKE s+y*128+x,90+105*(x BAND 1): NEXT x: NEXT y
+760 sprite 0,20,20,0
+770 sprite 0,120,101,1
+780 sprite 0,242,60,0
+790 sprite 0,2,177,0
+800 sprite 0,266,80,0
+810 sprite 5,60,140,0
+820 sprite 0,60,140,7
+830 sprite 0,180,40,0
+840 spritef 0,0,180,44,1
+850 efface 0
+860 efface 0
+870 spritef 0,0,180,62,1
+880 GO TO 880
+\end{lstlisting}
+
+Résultat (\fichier{target/verify/sam-basic/rapport.txt}, 28~novembre
+2026, consigné dans \code{[sam-basic]}) : \textbf{0~octet différent}
+dans les six cas --- \code{sam-basic} et \code{sam-basic-ext} en MODE~4
+(captures de 24\,592~octets, 59~s chacun), \code{sam-basic} en MODE~3
+(24\,580~octets, 47~s), MODE~2 (12\,304~octets, 47~s) et MODE~1
+(6\,928~octets, 47~s), \code{sam-basic-ext} en MODE~1 en \code{DATA}
+décimales (36~s), durées de chargement et d'exécution comprises. Cela
+vérifie la tokenisation (mots-clés, nombres, espaces, pointeurs cachés
+des appels de procédure) et la disquette (répertoire, en-tête, chaînage
+des secteurs, ligne de lancement), le chargeur hexadécimal et décimal et
+ses sommes, \code{CLEAR}, l'exécution en \hex{\&8000} d'un bloc chargé
+en 65\,536, la lecture des paramètres par \code{JGETINT} (deux entrées
+par paramètre) dans les trois syntaxes, la projection de l'écran d'après
+\code{CUSCRNP} dans les quatre modes, les refus (hors écran, hors table)
+et la sauvegarde du fond (sauvegarde par-dessus un sprite, double
+restauration, affichage sauvé laissé). Les programmes d'exemple (sprite
+24×16 à deux frames disjointes, MODE~4) ont été lancés en disquette,
+familles~A et~B avec tampon et famille~A avec \code{fonds=0} (effacement
+par \code{CLS}), dix captures SSX chacun : jamais les deux moitiés
+ensemble, aucun octet ailleurs.
+
+\paragraph{Ce qui n'est pas vérifié.} Le matériel réel (la disquette
+exportée ne contient pas de DOS : sur un SAM réel, il faudrait d'abord
+charger SAMDOS depuis une disquette système, ce qui n'a pas été essayé) ;
+un bloc en
+49\,152 (aucun cas de la cible ne dépasse 16~Kio) ; une autre
+configuration que celle de SimCoupe (512~Kio, SAMDOS~2.2 au
+\code{BOOT}), dont dépendent \code{RAMTOP} et, pour la famille~B,
+\code{PROG} ; un \code{CALL} avec 0, 2 ou 3~paramètres. Le fond hors des
+zones étant pris dans la capture, la couleur de fond laissée par
+\code{MODE} et \code{CLS} n'est pas comparée à une valeur fixée : seule
+son uniformité l'est, ce qui suffit à déceler un octet écrit hors des
+zones.
+
+% ---------------------------------------------------------------------------
+\subsection{Tests de la tranche SAM}
+\label{sec:basic-sam-tests}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Tests ajoutés avec les exports BASIC du SAM Coupé (sept
+    attributs \code{\#[test]} de \crate{sprite-formats}).}
+  \label{tab:basic-sam-tests}
+  \begin{tabularx}{\linewidth}{@{}p{5.6cm}X@{}}
+    \toprule
+    Test (fichier) & Vérifie \\
+    \midrule
+    \code{basic::sam::tests::}\allowbreak\code{blob\_layout} (\fichier{basic/sam.rs}) & vecteur du tableau~\ref{tab:vec-sb} : base 65\,536, table, frames ; \code{slot\_size} en MODE~4, 2 et~1 ; trois tampons (en-tête, fiches à zéro) ; bloc de 26\,483~octets en 49\,152 ; refus (bloc de plus de 32~Kio, MODE~5, aucun sprite, frame incohérente, 33~octets de large en MODE~2) \\
+    \code{basic::sam::tests::}\allowbreak\code{programs} (\fichier{basic/sam.rs}) & famille~A, MODE~4, sans tampon : titre \code{10 REM Essai e}, \code{CLEAR 65535}, \code{MODE 4}, \code{PALETTE 0,0: PALETTE 1,127: PALETTE 2,34}, \code{FOR f=0 TO 1: CLS}, \code{CALL b,0,126,95,f}, \code{PAUSE 5}, pas de \code{DEF PROC}, taille tokenisée, disquette de 819\,200~octets au fichier \code{auto} ; famille~B, MODE~3, décimal, deux tampons : \code{DEF PROC spritef t,n,x,y,f}, \code{READ k}, \code{FOR i=0 TO 1: POKE}, \code{efface 0}, \code{spritef 0,0,252,95,f}, fiches de 7~octets en fin de bloc ; famille~A, MODE~1 : \code{CALL b,0}, \code{CALL b,0,120,88,f,0} ($y$ multiple de~8) ; refus d'un premier numéro de 65\,270 \\
+    \code{basic::sam::tests::}\allowbreak\code{code\_matches\_sjasmplus} (\fichier{basic/sam.rs}) & \code{SB\_STUB} + \code{ZX\_DRAW\_MASKED} + \code{SAM\_DRAW\_MASKED} + \code{SAM\_MODE2\_DRAW} + \code{sb\_table:} assemblés en \hex{\&8000} par sjasmplus = \code{SB\_CODE} ; symbole \code{sb\_slots} en $\hex{\&8000} + \code{SB\_SLOTS\_AT}$ ; sans sjasmplus, rien n'est comparé \\
+    \code{native::sam\_basic::tests::}\allowbreak\code{matches\_rom\_saved\_lines} (\fichier{native/sam\_basic.rs}) & dix lignes enregistrées par la ROM (tableau~\ref{tab:vec-sam-tokens}), \code{<>} et \code{THEN} après un nom, formes cachées de 65\,535 et 65\,536 \\
+    \code{native::sam\_basic::tests::}\allowbreak\code{procedure\_pointer} (\fichier{native/sam\_basic.rs}) & pointeur caché \hex{0E FD FD 80 75 9D} de la ligne~90 ; refus (procédure sans \code{DEF PROC}, décimal, non ASCII, ligne~65\,280, numéro en double) ; tri des lignes \\
+    \code{native::sam\_basic::tests::}\allowbreak\code{directory\_entry\_matches\_rom} (\fichier{native/sam\_basic.rs}) & vecteur du tableau~\ref{tab:vec-sam-mgt} ; premier secteur (en-tête, chaînage \hex{04 02}), dernier (\hex{00 00}) ; taille de l'image ; refus d'un nom vide ou trop long ; \hex{FF FF FF} sans lancement \\
+    \code{export::tests::}\allowbreak\code{sam\_basic\_exports} (\fichier{export.rs}) & deux exporteurs × quatre modes : \code{CALL b,0} ou \code{efface 0}, \code{MODE} du profil, \code{CLEAR 65535}, \code{DEF PROC} en famille~B seulement, disquette de \code{MGT\_SIZE} au fichier \code{auto}; pas de \code{zx-spectrum} ; \code{fonds=0} : \code{CLS}, sans \code{CALL b,0} ; \code{ligne=1000}, \code{pas=5}, \code{exemple=non}, \code{data=decimal} ; refus de \code{adresse=1000}, \code{frames=2-3}, \code{exemple=parfois}, \code{fonds=17}, \code{ligne=65300} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Ces sept tests ont été exécutés le 28~novembre 2026 pour cette rédaction
+(\code{cargo test -p sprite-formats -{}-lib sam}, sjasmplus~1.21 étant
+dans le \code{PATH}, donc avec comparaison réelle du code ; 0~échec, avec
+les deux tests SAM antérieurs retenus par le même filtre). Les vecteurs
+de la tokenisation et de la disquette étant des octets enregistrés par la
+ROM, ces tests n'ont besoin ni de SimCoupe ni de la ROM. S'y ajoute la
+couverture générique :
+\code{every\_editable\_mode\_has\_png\_and\_a\_native\_exporter} exécute
+deux fois les deux exporteurs sur le projet de test de chacun des quatre
+modes et exige des fichiers identiques. La cible \code{sam-basic} de
+\crate{sprite-verify} n'a pas de test unitaire ; elle demande SimCoupe,
+Xephyr et XTest (\code{send\_keys}).
+
+\paragraph{Réutiliser la tranche SAM.} Quand la machine projette des
+pages à des adresses fixes, choisir pour le bloc une adresse qui
+retombe toujours au même endroit pour le processeur, plutôt que de
+reloger ; quand le BASIC passe des paramètres sur sa pile, constater
+leur disposition exacte dans l'émulateur avant d'écrire le préambule,
+et faire avant toute projection ce qui demande la ROM ou les variables
+système ; quand aucun outil de référence n'existe pour la tokenisation
+ou le conteneur, établir les règles sur des \textbf{fichiers enregistrés
+par la ROM} elle-même et figer leurs octets comme vecteurs de test.
+
 \subsection{Suite}
 \label{sec:basic-next}
 
@@ -9596,9 +10997,15 @@ zone de vérification du fond. L'Oric Atmos a suivi, à la demande de
 l'utilisateur, dans les familles~A (\code{CALL}) et~B (instruction
 \code{!}), avec la sauvegarde du fond dès le départ, un bloc relogé à
 l'export sous \hex{\$9800}, une cassette tokenisée par l'éditeur et une
-vérification dans Oricutron (section~\ref{sec:basic-oric-archi}). Restent
+vérification dans Oricutron (section~\ref{sec:basic-oric-archi}). Le SAM
+Coupé l'a suivi, à la demande de l'utilisateur, dans les familles~A
+(\code{CALL} avec paramètres) et~B (procédures \code{DEF PROC}), en
+MODE~1 à~4, avec la sauvegarde du fond dès le départ, un bloc exécuté en
+\hex{\&8000} sans relogement, une disquette \code{.mgt} tokenisée par
+l'éditeur d'après des fichiers enregistrés par la ROM et une
+vérification dans SimCoupe (section~\ref{sec:basic-sam-archi}). Restent
 les machines que la proposition ne retient qu'à la demande de
-l'utilisateur (Thomson, SAM, Enterprise, DAI, Archimedes, PC,
+l'utilisateur (Thomson, Enterprise, DAI, Archimedes, PC,
 Next\dots) ; la double haute résolution de l'Apple //e viendra plus tard
 (section~\ref{sec:basic-a2-tests}). Le défaut $x \geq 896$ du
 préambule \code{a2b}, relevé pendant la rédaction, a été corrigé le même
@@ -9609,5 +11016,6 @@ feuille de route (section~\ref{sec:roadmap}) ; la procédure d'ajout d'un
 exporteur BASIC est section~\ref{sec:ajout-basic}, complétée par les
 sections~\ref{sec:basic-zx-reuse}, \ref{sec:basic-msx-reuse},
 \ref{sec:basic-msx-a-tests}, \ref{sec:basic-c64-tests},
-\ref{sec:basic-ql-tests}, \ref{sec:basic-a2-tests} et~\ref{sec:basic-oric-tests}, et, pour
+\ref{sec:basic-ql-tests}, \ref{sec:basic-a2-tests},
+\ref{sec:basic-oric-tests} et~\ref{sec:basic-sam-tests}, et, pour
 la sauvegarde du fond, par la section~\ref{sec:ajout-basic-fonds}.

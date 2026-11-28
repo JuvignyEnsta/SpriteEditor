@@ -688,10 +688,10 @@ captures chacun : jamais les deux moitiés ensemble, aucune trace.
 | Mots-clés | `85`–`FE` sur un octet ; fonctions et opérateurs `FF` + `3B`–`84` (`<>` = `FF 81`) ; pas de mot-clé devant une lettre ; `IF` en forme courte `D8` quand des instructions suivent `THEN` | haute ; vérifiée (vecteurs relus sur disquette) |
 | Nombres | texte puis `0E` et 5 octets : entier `00 00 lo hi 00` jusqu'à 65 535, sinon flottant (65 536 = `91 00 00 00 00`) ; le signe moins reste un caractère | vérifiée |
 | Espaces | retirés par la ROM, sauf après un nom suivi d'un nom ou d'un nombre (appel ou définition de procédure) ; après `REM`, le premier espace est retiré | vérifiée |
-| Appel de procédure | nom, puis `0E FD FD`, page `+$80` et adresse (section C) de la ligne `DEF PROC` ; un pointeur faux donne « 29 Not understood » : la ROM ne le recalcule pas ; `PROG` = `&5CD5` (relevé avec SAMDOS) | constaté dans SimCoupe |
+| Appel de procédure | nom, puis `0E FD FD`, page `+$80` et adresse (section C) de la ligne `DEF PROC` ; un pointeur faux donne « 29 Not understood » : la ROM ne le recalcule pas à l'exécution, mais le place à la saisie d'une ligne (appel tapé au clavier enregistré avec le pointeur exact) ; `PROG` = `&5CD5` (relevé avec SAMDOS) | constaté dans SimCoupe |
 | Fichier BASIC | type 16 ; programme, zone des variables numériques (92 octets après le démarrage : index A–Z, variables cachées `XOS`, `YOS`, `XRG`, `YRG`), écart de 512 octets nuls ; en-tête de 9 octets (type, longueur MOD 16 Kio, adresse `9CD5`, `FFFF`, pages, page) recopié en 211–219 du répertoire ; longueurs « page » en 221–229 (pages, poids faible, poids fort + `$80`) ; ligne de lancement en 242–244 (`00`, numéro) | haute (manuel) ; octets identiques à un fichier enregistré par la ROM |
 | Disquette `.mgt` | 80 pistes × 2 faces × 10 secteurs de 512 octets (face 0 puis face 1 par piste) ; répertoire sur les pistes 0–3 ; secteur de données : 510 octets puis piste et secteur suivants (face 1 : piste + 128) | haute (manuel, pyz80) ; vérifiée |
-| Démarrage | sans DOS sur la disquette, SimCoupe (`dosboot`) fournit SAMDOS 2.2 au `BOOT` ; SAMDOS charge et lance le premier fichier nommé `auto…` à sa ligne de lancement | constaté |
+| Démarrage | sans DOS sur la disquette, SimCoupe (`dosboot`) fournit SAMDOS 2.2 au `BOOT` ; SAMDOS charge et lance le premier fichier nommé `auto…` à sa ligne de lancement. Sur un SAM réel, la disquette exportée ne contient pas de DOS : charger d'abord SAMDOS depuis une disquette système (non essayé) | constaté (SimCoupe) |
 | `CALL n,…` | les paramètres sont sur la pile du calculateur, le dernier au sommet, **deux entrées par paramètre** (valeur, puis type, 192 pour un nombre) ; A = nombre de paramètres ; `JGETINT` (`&0121`) dépile un entier (0–65 535) dans HL | haute pour `JGETINT` ; deux entrées constatées (le manuel dit « with information on type ») |
 | Adresse d'appel | `CALL n` place la page `n / 16384 − 1` en section C et exécute `&8000 + n MOD 16384` : un bloc en 65 536 (ou 49 152) s'exécute en `&8000` | vérifiée |
 | Mémoire | `RAMTOP` vaut 81 919 au démarrage (512 Kio, SAMDOS) ; `CLEAR 65535` est accepté | constaté |
@@ -713,8 +713,9 @@ disquette `.mgt` (fichier `auto` tokenisé par l'éditeur,
 `native::sam_basic`). Options : `ligne`, `pas`, `exemple`, `data`,
 `frames`, `fonds`.
 
-Vérification (2026-11-28) : `sprite-verify sam-basic` (SimCoupe, ROM
-3.0, SAMDOS intégré, `HOME` jetable) : programme exporté sans exemple,
+Vérification (2026-11-28) : `sprite-verify sam-basic` (SimCoupe 1.2.x —
+la version exacte n'est pas affichée par l'exécutable —, ROM 3.0, SAMDOS 2.2
+intégré, `HOME` jetable) : programme exporté sans exemple,
 complété de lignes placées après tout le programme (la partie principale
 traverse les `DATA` et, en famille B, les `DEF PROC`, que la ROM saute) :
 fond à motif dans la page écran lue dans `CUSCRNP` (bitmap et
