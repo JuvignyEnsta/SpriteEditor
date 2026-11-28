@@ -28,7 +28,7 @@ tableau~\ref{tab:support} :
   \item[spécifiée] règles décrites mais pas encore éditables ;
   \item[édition fonctionnelle] éditable, sans export natif testé ;
   \item[export natif testé] éditable et doté d'au moins un export natif
-    validé par vecteurs de référence. C'est le cas des 100 modes disponibles.
+    validé par vecteurs de référence. C'est le cas des 101 modes disponibles.
 \end{description}
 
 \section{Sprite matériel, sprite logiciel, mode générique}
@@ -1438,26 +1438,30 @@ résolution (bit~7) et l'adressage linéaire de la mémoire (bit~6) ; il doit
 fait le programme d'exemple de l'export \id{gs-asm}
 (section~\ref{sec:sauv-iigs}).
 
-Avec des SCB tous différents, une image peut montrer 16 palettes
-(256 couleurs, voire 3200 en changeant les palettes en cours d'image).
-L'éditeur fait un choix plus simple, \textbf{une seule palette pour tout
+Avec des SCB différents, une image peut montrer les 16 palettes
+(256 couleurs ; les images \enquote{3200 couleurs} changent en plus les
+palettes en cours d'image, par une routine synchronisée sur le faisceau
+que l'éditeur ne modélise pas). L'éditeur propose deux modes. Le mode
+\id{apple2gs/sw-shr320} retient \textbf{une seule palette pour tout
 l'écran} : les 200 SCB sont mis à~0 (palette~0, mode 320, sans
-remplissage). Le mode \id{apple2gs/sw-shr320} a donc 16 couleurs libres
-parmi 4096, comme les autres modes indexés ; chaque point a ses propres
-bits, d'où \textbf{aucune contrainte locale} de couleur, une largeur
-\textbf{paire} et une position \textbf{à l'octet près} (2 points). Les
-palettes par ligne, le mode remplissage et le mode 640 (où chaque point
-n'a que 4 couleurs, selon sa colonne) restent prévus : pour le mode 640,
-MAME et la documentation d'Apple n'attribuent pas les sous-palettes aux
-mêmes colonnes, et ce désaccord n'est pas tranché.
+remplissage), d'où 16 couleurs libres parmi 4096, comme les autres modes
+indexés ; chaque point a ses propres bits, d'où \textbf{aucune contrainte
+locale} de couleur, une largeur \textbf{paire} et une position \textbf{à
+l'octet près} (2 points). Le mode \id{apple2gs/sw-shr320-scb} expose
+\textbf{une palette par ligne} : 256 entrées (16 palettes de 16), une
+seule palette par ligne (section~\ref{sec:iigs-scb},
+figure~\ref{fig:iigs-scb}). Le mode remplissage et le mode 640 (où chaque
+point n'a que 4 couleurs, selon sa colonne) restent prévus : pour le mode
+640, MAME et la documentation d'Apple n'attribuent pas les sous-palettes
+aux mêmes colonnes, et ce désaccord n'est pas tranché.
 
 \begin{figure}[htbp]
   \centering
   \resizebox{\linewidth}{!}{\input{figures/iigs-shr}}
   \caption[Octets, SCB et palettes de la super haute résolution du IIGS]{Super
     haute résolution 320×200 de l'Apple IIGS : un octet porte 2 points
-    (index dans la palette), le SCB de la ligne choisit la palette (0 pour
-    l'éditeur), une couleur est un mot \texttt{\$0RGB} petit-boutiste. Les
+    (index dans la palette), le SCB de la ligne choisit la palette (0 en
+    \id{sw-shr320}), une couleur est un mot \texttt{\$0RGB} petit-boutiste. Les
     octets du format \id{gs-shr} et de la palette sont des valeurs réelles,
     tirées des tests du logiciel ; couleurs de la palette par défaut du
     mode.}

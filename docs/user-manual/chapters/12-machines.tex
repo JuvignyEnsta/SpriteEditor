@@ -1788,7 +1788,10 @@ Sprites \textbf{logiciels} masqués dans la \textbf{super haute résolution}
 Machine \textbf{absente du cahier d'inception}, ajoutée le 26 novembre 2026
 à la demande de l'utilisateur. L'écran est fait d'octets de 2 points, d'un
 octet de contrôle (SCB) par ligne et de 16 palettes
-(section~\ref{sec:iigs-shr}, figure~\ref{fig:iigs-shr}).
+(section~\ref{sec:iigs-shr}, figure~\ref{fig:iigs-shr}). Deux modes sont
+éditables : \id{sw-shr320}, une seule palette pour tout l'écran, et
+\id{sw-shr320-scb} (28 novembre 2026), \textbf{une palette par ligne}
+(section~\ref{sec:iigs-scb}).
 \begin{center}
 \small
 \begin{tabular}{@{}llllll@{}}
@@ -1796,6 +1799,7 @@ octet de contrôle (SCB) par ligne et de 16 palettes
   Mode & Écran & Pixels & Couleurs & Points par octet & Défaut \\
   \midrule
   \id{sw-shr320} & 320×200 & 1:1 (approché) & 16 libres parmi 4096 & 2 & 16×16 \\
+  \id{sw-shr320-scb} & 320×200 & 1:1 (approché) & 256 (16 par ligne) parmi 4096 & 2 & 16×16 \\
   \bottomrule
 \end{tabular}
 \end{center}
@@ -1805,7 +1809,7 @@ octet de contrôle (SCB) par ligne et de 16 palettes
     donne le code, \texttt{\$F70} pour l'orange). Palette initiale : la
     palette standard du mode 320 de QuickDraw~II
     (tableau~\ref{tab:apple2gs-palette}).
-  \item \textbf{Une seule palette pour tout l'écran} : l'export suppose
+  \item \textbf{Une seule palette pour tout l'écran} (\id{sw-shr320}) : l'export suppose
     les 200 SCB à~0 (palette~0, mode 320, sans remplissage) ; l'éditeur
     accepte plusieurs palettes logiques, mais l'export n'écrit que celle du
     premier sprite.
@@ -1818,22 +1822,28 @@ octet de contrôle (SCB) par ligne et de 16 palettes
   \item \textbf{Scènes} : seules les références des placements sont
     vérifiées.
   \item \textbf{Exports} : \id{png-atlas}, \id{gs-shr} (par octet :
-    masque puis données ; palette \fichier{.pal} de 16 mots) et \id{gs-asm}
+    masque puis données ; palette \fichier{.pal} de 16 mots ; en
+    \id{sw-shr320-scb}, un octet de palette en tête de chaque ligne et
+    16 palettes) et \id{gs-asm}
     (routines 65816 \id{gs\_draw\_masked} et \id{gs\_scr\_addr} pour
     \textbf{cc65} (\texttt{ca65}, \texttt{ld65}) et programme d'exemple,
     binaire brut pour \texttt{\$00:2000}), générateurs de code
     (section~\ref{sec:sauv-iigs}). Les deux exporteurs sont
-    \textbf{validés par émulateur} : MAME 0.264, pilotes \texttt{apple2gs}
-    (ROM~03) et \texttt{apple2gsr1} (ROM~01), 0 point différent avec les
-    deux ROM (26 novembre 2026). Le programme d'exemple a été écrit
+    \textbf{validés par émulateur} dans les deux modes : MAME 0.264,
+    pilotes \texttt{apple2gs} (ROM~03) et \texttt{apple2gsr1} (ROM~01),
+    0 point différent avec les deux ROM (26 novembre 2026 ; 28 novembre
+    pour la palette par ligne). Le programme d'exemple a été écrit
     directement en mémoire ; aucun essai sur une machine réelle.
   \item \textbf{Non géré, prévu} (listé par
     \lstinline{sprite-cli profiles --all}) : la super haute résolution
     \textbf{640×200} (4 couleurs par point, selon sa colonne : MAME et la
     documentation d'Apple ne répartissent pas les sous-palettes de la même
-    façon, désaccord à trancher avant d'exposer ce mode), les
-    \textbf{palettes par ligne} (SCB différents, jusqu'à 3200 couleurs) et
-    le \textbf{mode remplissage}.
+    façon, désaccord à trancher avant d'exposer ce mode) et le
+    \textbf{mode remplissage} (bit~5 du SCB). Les images
+    \enquote{3200 couleurs}, qui rechargent les palettes pendant le
+    balayage, ne sont pas un mode du circuit vidéo mais une astuce de
+    programmation synchronisée sur le faisceau : elles ne sont pas
+    modélisées.
 \end{itemize}
 
 \begin{table}[htbp]
@@ -1861,6 +1871,114 @@ octet de contrôle (SCB) par ligne et de 16 palettes
 \end{tabular}
 \end{table}
 
+\subsubsection{Une palette par ligne (\id{sw-shr320-scb})}
+\label{sec:iigs-scb}
+
+\paragraph{Le matériel.} Chaque ligne de la super haute résolution a son
+octet de contrôle, le \textbf{SCB}, en \texttt{\$E1:9D00} + $y$ ; ses
+bits 3--0 choisissent l'une des \textbf{16 palettes} de 16 couleurs,
+rangées en \texttt{\$E1:9E00} + 32\,$n$ (palette $n$, 16 mots
+\texttt{\$0RGB}) \cite{iigs-hwref,apple2-mame}. Avec des SCB différents,
+l'écran montre jusqu'à \textbf{256 couleurs} (16 palettes × 16), chaque
+ligne restant limitée aux 16 couleurs de sa palette
+(figure~\ref{fig:iigs-scb}). Le mode \id{apple2gs/sw-shr320-scb} expose
+ces palettes ; le SCB reste en mode 320, sans remplissage ni
+interruption.
+
+\paragraph{Le modèle de l'éditeur.} La palette du projet a
+\textbf{256 entrées} : les 16 palettes mises bout à bout. L'entrée~$i$ est
+la couleur $i \bmod 16$ de la palette $\lfloor i/16 \rfloor$ ; l'index~22,
+par exemple, est la couleur~6 de la palette~1. Tous les outils (pinceau,
+remplissage, sélection, transformations) travaillent sur ces index, et le
+numéro de palette d'une ligne se lit directement sur ses index. Palette
+initiale : la palette standard de QuickDraw~II
+(tableau~\ref{tab:apple2gs-palette}) répétée dans les 16 palettes ;
+chacune des 256 entrées se modifie ensuite librement (mot \texttt{\$0RGB},
+4096 couleurs). Le panneau \ui{Palette} affiche les \textbf{256 pastilles},
+16 par palette ; l'infobulle d'une pastille indique \enquote{index 22
+(palette 1, couleur 6) --- \$F70}, et la barre d'état donne la même
+décomposition pour le point survolé (\enquote{index 22 (palette 1,
+couleur 6) = \$F70}).
+
+\paragraph{La règle.} Tous les points \textbf{opaques} d'une même ligne du
+sprite doivent appartenir à la \textbf{même palette} (même
+$\lfloor i/16 \rfloor$) : le SCB, unique, vaut pour les 320 points de la
+ligne. Les points transparents n'interviennent pas ; deux lignes
+différentes peuvent employer deux palettes différentes. Une violation
+produit l'erreur \id{line.palettes} (section~\ref{sec:line-palettes}) ;
+la fenêtre \menu{Machine}{Informations sur le mode} rappelle la règle :
+\enquote{une palette de 16 couleurs par ligne (SCB), dans le sprite comme
+à l'écran}. Pour le reste, le mode suit \id{sw-shr320} : masque au point
+près, aucune couleur transparente, largeur paire, au plus 320×200,
+position à l'octet près (2 points), grille de 2×8.
+
+\paragraph{Réparation, conversion, import.} La réparation assistée
+garde, pour chaque ligne fautive, la palette \textbf{majoritaire} (celle
+du plus grand nombre de points ; à égalité, celle de plus petit numéro) et
+ramène chaque autre point à la couleur la plus proche de cette palette
+(section~\ref{sec:line-palettes}). La conversion vers ce mode, et l'import
+d'un PNG avec \lstinline{--rebuild-palette}, \textbf{construisent les
+16 palettes à partir des lignes de l'image} : les lignes sont d'abord
+réparties en 16 classes de lignes consécutives, chaque classe reçoit une
+palette de 16 couleurs (coupe médiane), puis chaque ligne est réaffectée à
+la palette qui la reproduit le mieux, et l'on recommence (quatre itérations
+au plus) ; chaque ligne prend enfin sa palette la plus fidèle
+(section~\ref{sec:conv-iigs-scb}). Sans \lstinline{--rebuild-palette},
+l'import garde la palette initiale et chaque ligne prend sa palette la plus
+fidèle parmi les 16.
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/iigs-scb}}
+  \caption[Une palette par ligne sur l'Apple IIGS (SCB)]{Une palette par
+    ligne (\id{apple2gs/sw-shr320-scb}) : le SCB de chaque ligne de
+    l'écran donne le numéro de sa palette de 16 couleurs. Le sprite de
+    8×6 points (lignes 40 à 45) écrit le SCB de ses lignes non vides ; le
+    décor de ces lignes (fond d'index~0, colonne d'index~1) est alors lu
+    dans la palette du sprite. Les octets du fichier \fichier{.gsc} et les
+    couleurs des palettes sont ceux d'un export réel ; la disposition de
+    l'écran est un schéma.}
+  \label{fig:iigs-scb}
+\end{figure}
+
+\begin{attention}[Le décor prend la palette du sprite]
+Le SCB vaut pour \textbf{toute la ligne de l'écran} : en écrivant le SCB
+des lignes qu'il occupe, un sprite impose sa palette aux 320 points de ces
+lignes. Le décor garde ses index (0 à 15) mais les affiche dans la palette
+du sprite (figure~\ref{fig:iigs-scb}). C'est le comportement du matériel,
+rappelé par le manifeste d'export (\enquote{le SCB vaut pour toute la
+ligne : le décor des lignes du sprite prend sa palette}). Pour un décor
+inchangé, donnez aux palettes du sprite les couleurs du décor sur les
+index que celui-ci emploie, ou réservez au sprite des lignes où le décor
+n'emploie que des index communs. Une ligne entièrement transparente du
+sprite garde son SCB.
+\end{attention}
+
+\paragraph{Scènes.} Pour la même raison, deux sprites posés sur une même
+ligne de l'écran doivent employer la même palette sur cette ligne. La
+scène le vérifie sur l'image assemblée : chaque ligne qui reçoit des
+points de plusieurs palettes produit une erreur \id{scene.attr-clash}
+(\enquote{ligne 10 de la scène : les sprites qui s'y trouvent emploient
+2 palettes ; le SCB d'une ligne n'en choisit qu'une},
+section~\ref{sec:scene-regles}). Le décor, lui, n'est pas dans la scène.
+
+\paragraph{Exports et vérification.} \id{gs-shr} et \id{gs-asm} gèrent ce
+mode (fichier \fichier{.gsc} : un octet de palette en tête de chaque
+ligne ; \fichier{.pal} : 16 palettes, 512 octets ; routine
+\id{gs\_draw\_scb}, section~\ref{sec:sauv-iigs-scb}). Ils sont
+\textbf{validés par émulateur} : \lstinline{sprite-verify apple2gs}
+exécute, dans MAME 0.264 avec la ROM~03 (\texttt{apple2gs}) et la ROM~01
+(\texttt{apple2gsr1}), un sprite de 24×16 points dont chaque ligne emploie
+une autre palette (ligne~7 vide), 16 palettes de test distinctes et trois
+positions ; l'image attendue tient compte des 200 SCB : 0 point différent
+avec les deux ROM (28 novembre 2026).
+
+\paragraph{Limitations.} Ni mode remplissage ni mode 640 ; pas d'image
+\enquote{3200 couleurs} (palettes rechargées pendant le balayage) ; décor
+absent des scènes (sa palette n'est pas contrôlée) ; le fichier \fichier{.pal} contient
+les palettes du \textbf{premier sprite} ; la routine écrit les SCB mais ne
+les restaure pas.
+
 \section{Familles du cahier d'inception et modes prévus}
 
 Le tableau~\ref{tab:prevues} reprend toutes les familles citées par le
@@ -1885,7 +2003,7 @@ l'Apple~//e (section~\ref{sec:apple2e}) et l'Apple IIGS
 figurent pas dans le tableau~\ref{tab:prevues} : ils ne sont pas cités par
 le cahier et ont été ajoutés à la demande de l'utilisateur ; restent
 prévus le second écran et le clignotement du QL, la super haute
-résolution 640×200, les palettes par ligne et le mode remplissage du
+résolution 640×200 et le mode remplissage du
 IIGS (les quatre modes graphiques de l'Apple~//e sont éditables). Les
 informations recueillies pour les préparer, et les corrections apportées au
 cahier (tableau~\ref{tab:corrections}), sont consignées dans

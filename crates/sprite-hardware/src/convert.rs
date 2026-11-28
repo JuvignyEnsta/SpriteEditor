@@ -152,6 +152,8 @@ pub fn convert_project(
     // 1. Rendu de toutes les frames, groupées par palette source.
     let mut rendered: Vec<Vec<Vec<Rendered>>> = Vec::new(); // [sprite global][anim][frame]
     let mut palette_samples: Vec<Vec<Rgba8>> = vec![Vec::new(); src.palettes.len()];
+    // Lignes de pixels opaques par palette source (palettes par ligne).
+    let mut palette_rows: Vec<Vec<Vec<Rgba8>>> = vec![Vec::new(); src.palettes.len()];
     for (_, sprite) in src.sprites() {
         let ctx = ColorContext::for_sprite(src_mode, src, sprite);
         let mut anims = Vec::new();
@@ -159,6 +161,18 @@ pub fn convert_project(
             let mut frames = Vec::new();
             for f in &anim.frames {
                 let r = render(f, &ctx, src_mode.transparency)?;
+                if let Some(rows) = palette_rows.get_mut(sprite.palette) {
+                    let size = r.rgba.size();
+                    for y in 0..size.height as i32 {
+                        rows.push(
+                            (0..size.width as i32)
+                                .map(|x| sprite_core::Point::new(x, y))
+                                .filter(|&p| r.opaque.get(p).unwrap_or(false))
+                                .filter_map(|p| r.rgba.get(p))
+                                .collect(),
+                        );
+                    }
+                }
                 if let Some(samples) = palette_samples.get_mut(sprite.palette) {
                     samples.extend(
                         r.rgba
@@ -180,7 +194,24 @@ pub fn convert_project(
     out.palettes = palette_samples
         .iter()
         .enumerate()
-        .map(|(i, samples)| build_palette(dst_mode, &src.palettes[i].name, samples, &mut losses))
+        .map(|(i, samples)| match (dst_mode.line_palette(), dst_mode.color) {
+            // Palettes par ligne : 16 palettes tirées des lignes du dessin.
+            (Some(bank), ColorModel::Indexed { max_entries, .. }) => {
+                let banks = max_entries / usize::from(bank.max(1));
+                let codes = crate::line_palette::build_banks(
+                    &palette_rows[i],
+                    dst_mode.color.physical(),
+                    banks,
+                    usize::from(bank),
+                );
+                losses.push(format!(
+                    "palette « {} » : {banks} palettes de {bank} couleurs construites à partir des lignes du dessin",
+                    src.palettes[i].name
+                ));
+                Palette::new(&src.palettes[i].name, codes)
+            }
+            _ => build_palette(dst_mode, &src.palettes[i].name, samples, &mut losses),
+        })
         .collect();
 
     // 3–4. Sprites.
@@ -466,7 +497,53 @@ fn convert_frame(
     {
         changed += approximate_yae(&mut f, r, mode, ctx);
     }
+    if let Some(bank) = mode.line_palette() {
+        changed += approximate_lines(&mut f, r, mode, ctx, bank);
+    }
     Ok((f, lost, changed))
+}
+
+/// Palettes par ligne : chaque ligne prend la palette la plus fidèle aux
+/// couleurs d'origine, ses pixels la couleur la plus proche de cette
+/// palette ; retourne le nombre de pixels qui s'écartent **en plus** de la
+/// couleur d'origine.
+fn approximate_lines(
+    f: &mut Frame,
+    r: &Rendered,
+    mode: &ModeProfile,
+    ctx: &ColorContext,
+    bank: u8,
+) -> usize {
+    use crate::line_palette::{best_bank, nearest_in_bank};
+    let t = mode.transparency;
+    let size = f.size();
+    let mut extra = 0;
+    for y in 0..size.height as i32 {
+        let points: Vec<sprite_core::Point> = (0..size.width as i32)
+            .map(|x| sprite_core::Point::new(x, y))
+            .filter(|&p| f.is_opaque(p, t))
+            .collect();
+        let source: Vec<Rgba8> = points
+            .iter()
+            .map(|&p| r.rgba.get(p).unwrap_or(Rgba8::BLACK))
+            .collect();
+        let Some((b, _)) = best_bank(&source, &ctx.colors, bank) else {
+            continue;
+        };
+        for (&p, &c) in points.iter().zip(&source) {
+            let old = f.pixels.get(p).unwrap_or(0);
+            if let Some((q, _)) = nearest_in_bank(c, &ctx.colors, b, bank)
+                && q != old
+            {
+                // Pixel déjà compté s'il différait de la source.
+                if ctx.rgba(old).to_rgb24() == c.to_rgb24() {
+                    extra += 1;
+                }
+                f.paint(p, Ink::Color(q), t);
+            }
+        }
+    }
+    extra
 }
 
 /// Approximation SCREEN 10/11 des groupes non conformes d'une frame
@@ -656,6 +733,21 @@ mod tests {
         // rouge → index 10 (rouge brillant), bleu → 9 (bleu brillant)
         assert_eq!(f.pixels.get(Point::new(1, 0)), Some(10));
         assert_eq!(f.pixels.get(Point::new(9, 0)), Some(9));
+    }
+
+    #[test]
+    fn rgba_to_iigs_line_palettes_is_compliant() {
+        // 16 palettes construites à partir des lignes ; une par ligne.
+        let c = convert_project(
+            &rgba_project(),
+            "apple2gs",
+            "sw-shr320-scb",
+            ConversionOptions::default(),
+        )
+        .unwrap();
+        assert!(!c.report.has_errors(), "{:?}", c.report.diagnostics);
+        assert_eq!(c.project.palettes[0].entries.len(), 256);
+        assert!(c.losses.iter().any(|l| l.contains("16 palettes")));
     }
 
     #[test]

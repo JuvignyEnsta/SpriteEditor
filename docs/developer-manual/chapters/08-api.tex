@@ -551,6 +551,71 @@ Points d'attention :
     champ \code{Msx2BmpExample::r25}, suppression de
     \code{planned::MSX2PLUS} et \code{planned::MSX\_TURBO\_R}, nouvelles
     variantes d'énumérations publiques.
+    Palette par ligne de l'Apple IIGS (28~novembre 2026, ADR-047,
+    sections~\ref{sec:mat-iigs-scb}, \ref{sec:exp-iigs},
+    \ref{sec:asm-iigs} et~\ref{sec:api-apple},
+    listing~\ref{lst:iigs-scb-api}) :
+    \begin{itemize}
+      \item \code{sprite\_hardware::line\_palette} (module nouveau) :
+        \code{bank\_of(v: Px, bank: u8) -> u32}, \code{banks(values: impl
+        IntoIterator<Item = Px>, bank: u8) -> Vec<u32>},
+        \code{nearest\_in\_bank(c: Rgba8, colors: \&[Rgba8], bank: u32,
+        size: u8) -> Option<(Px, u32)>}, \code{best\_bank(row: \&[Rgba8],
+        colors: \&[Rgba8], size: u8) -> Option<(u32, u32)>} et
+        \code{build\_banks(rows: \&[Vec<Rgba8>], physical: PhysicalPalette,
+        banks: usize, size: usize) -> Vec<HwColor>} ;
+      \item \code{sprite\_hardware::model} : variante
+        \code{Constraint::LinePalette \{ bank: u8 \}} (un \code{match}
+        exhaustif sur \code{Constraint} écrit hors du crate doit la
+        traiter) ; méthode \code{ModeProfile::line\_palette() ->
+        Option<u8>} ; \code{attribute\_block()} vaut \code{None} pour
+        elle, \code{screen\_constraint()} la renvoie ;
+      \item \code{sprite\_hardware::validate} : variante
+        \code{BlockProblem::LinePalettes \{ count: u32 \}} (même remarque),
+        code \code{line.palettes} ; \code{repair\_frame} et
+        \code{convert\_project} la traitent (fonctions privées
+        \code{repair\_line\_palette}, \code{approximate\_lines}) ;
+        \textbf{comportement nouveau} de \code{scene::validate\_scene} :
+        pour un mode à palette par ligne, l'image assemblée est contrôlée
+        (\code{scene.attr-clash} par ligne de l'écran à plusieurs palettes,
+        index d'origine gardés par \code{CompositeKind::ClutIndex}, type
+        privé), sans \code{scene.unaligned} ;
+      \item \code{sprite\_hardware::profiles::apple2gs} : \code{MODES}
+        compte deux modes (constantes privées \code{SHR320} et
+        \code{SHR320\_SCB}) ; \code{pixels\_per\_byte} accepte
+        \code{sw-shr320-scb} ; \code{planned::APPLE2GS} garde le
+        640×200 et le seul mode remplissage ;
+      \item \code{sprite\_formats::native::apple2gs} :
+        \code{encode\_frame\_scb}, \code{decode\_frame\_scb},
+        \code{encode\_palettes} ;
+      \item \code{sprite\_formats::asm} : constante \code{GS\_DRAW\_SCB:
+        \&str} ; champ public \code{scb: bool} ajouté à
+        \code{GsExample} ; \textbf{rupture d'API} : un littéral
+        \code{GsExample \{ .. \}} écrit hors du crate doit le renseigner
+        (\code{false} reproduit le programme antérieur, au commentaire
+        \enquote{\texttt{; palettes}} près ; correction faite au
+        listing~\ref{lst:apple-api} et dans \crate{sprite-verify}) ;
+        \code{frame\_len} compte l'octet de palette de chaque ligne ;
+      \item \code{sprite\_formats::export} : aucun exporteur nouveau
+        (55) ; \code{gs-shr} et \code{gs-asm} acceptent
+        \code{sw-shr320-scb} (\code{.gsc}, \code{.pal} de 512~octets,
+        \fichier{gs\_draw.s} complété) ; \code{import\_image} construit
+        les 16~palettes à partir des lignes de l'image
+        (\code{PaletteStrategy::Rebuild}) et ramène chaque ligne à sa
+        meilleure palette ; \code{matrix.rs} décrit la contrainte
+        (\enquote{\texttt{1 palette de 16 par ligne}}) ;
+      \item côté \crate{sprite-app} (binaire, API interne) : infobulles
+        \enquote{\texttt{(palette $p$, couleur $c$)}} du survol et de la
+        palette, description de la contrainte dans le dialogue
+        d'informations du mode ;
+      \item côté \crate{sprite-verify} (API interne) : \textbf{rupture
+        interne} de \code{apple2gs::run\_driver}, qui prend
+        \code{(dir, roms, driver, tag, bin, want: \&Expected<'\_>)} au lieu
+        de \code{(dir, roms, driver, bin, screen, codes)} ; structure
+        privée \code{Expected \{ screen, scb, codes \}} et fonctions
+        privées \code{test\_project\_scb}, \code{assemble},
+        \code{run\_scb} (section~\ref{sec:verif-iigs}).
+    \end{itemize}
     L'extrait du listing~\ref{lst:scene-api} (chapitre~\ref{chap:modele})
     montre la création, la validation et le rendu d'une scène.
 \end{itemize}
@@ -1466,9 +1531,15 @@ puis \ref{sec:mat-a2}, \ref{sec:exp-a2} à~\ref{sec:exp-a2-dhgr} et
 
 \begin{itemize}
   \item \code{sprite\_hardware::profiles::apple2gs} : \code{MODES:
-    \&[ModeProfile]} (\code{sw-shr320}) et \code{pixels\_per\_byte(mode\_id:
-    \&str) -> Option<u32>} (2, ou \code{None} hors du IIGS) ;
-    \code{profiles::planned::APPLE2GS} ;
+    \&[ModeProfile]} (\code{sw-shr320}, puis \code{sw-shr320-scb} depuis le
+    28~novembre 2026) et \code{pixels\_per\_byte(mode\_id: \&str) ->
+    Option<u32>} (2 pour les deux modes, ou \code{None} hors du IIGS) ;
+    \code{profiles::planned::APPLE2GS} ; pour la palette par ligne, le
+    module \code{sprite\_hardware::line\_palette} (\code{bank\_of},
+    \code{banks}, \code{nearest\_in\_bank}, \code{best\_bank},
+    \code{build\_banks}), \code{Constraint::LinePalette \{bank: u8\}},
+    \code{ModeProfile::line\_palette() -> Option<u8>} et
+    \code{BlockProblem::LinePalettes \{count: u32\}} ;
   \item \code{sprite\_hardware::profiles::apple2} : \code{PALETTE:
     \&[PaletteColor]} (6~couleurs, valeurs RVB de MAME), \code{MODES}
     (\code{sw-hgr}), \code{hgr\_group(code: u32) -> Option<(bool, bool)>}
@@ -1492,7 +1563,12 @@ puis \ref{sec:mat-a2}, \ref{sec:exp-a2} à~\ref{sec:exp-a2-dhgr} et
     \&Frame, t: Transparency) -> Result<Vec<u8>, FormatError>},
     \code{decode\_frame(bytes: \&[u8], width: u32, height: u32) ->
     Result<Vec<Option<u32>{}>, FormatError>} (index) et
-    \code{encode\_palette(codes: \&[HwColor]) -> Vec<u8>} ;
+    \code{encode\_palette(codes: \&[HwColor]) -> Vec<u8>} ; à palette par
+    ligne, \code{encode\_frame\_scb(frame: \&Frame, t: Transparency) ->
+    Result<Vec<u8>, FormatError>}, \code{decode\_frame\_scb(bytes: \&[u8],
+    width: u32, height: u32) -> Result<Vec<Option<u32>{}>, FormatError>}
+    (index globaux) et \code{encode\_palettes(codes: \&[HwColor]) ->
+    Vec<u8>} (512~octets) ;
   \item \code{sprite\_formats::native::apple2} : \code{encode\_frame(frame:
     \&Frame, codes: \&[HwColor], t: Transparency) -> Result<Vec<u8>,
     FormatError>} et \code{decode\_frame(bytes: \&[u8], width: u32, height:
@@ -1505,8 +1581,10 @@ puis \ref{sec:mat-a2}, \ref{sec:exp-a2} à~\ref{sec:exp-a2-dhgr} et
     \code{decode\_dhgr(bytes: \&[u8], width: u32, height: u32) ->
     Result<Vec<Option<u32>{}>, FormatError>} (numéros de couleur) ;
   \item \code{sprite\_formats::asm} : \code{GS\_DRAW\_MASKED: \&str},
+    \code{GS\_DRAW\_SCB: \&str} (28~novembre 2026),
     \code{GS\_LD65\_CFG: \&str}, \code{GS\_BIN\_FRAME\_MAX: usize},
-    \code{GsExample<'a>}, \code{gs\_example(e: \&GsExample<'\_>) -> String} ;
+    \code{GsExample<'a>} (champ \code{scb: bool} depuis le 28~novembre
+    2026), \code{gs\_example(e: \&GsExample<'\_>) -> String} ;
     \code{a2\_draw\_routine() -> String}, \code{A2\_BIN\_FRAME\_MAX: usize},
     \code{A2Example<'a>}, \code{a2\_example(e: \&A2Example<'\_>) -> String} ;
     \code{a2\_lores\_routine() -> String}, \code{A2LoresExample<'a>},
@@ -1592,6 +1670,7 @@ fn main() {
         width_bytes: 2,
         height: 1,
         positions: &[(90, 60)],
+        scb: false,
     };
     assert!(e.frame_len() as usize <= GS_BIN_FRAME_MAX);
     let src = gs_example(&e);
@@ -1805,13 +1884,160 @@ $\mathrm{rotr4}(9) = \hex{C}$ en bas, et \code{decode\_lores} rend les
 couleurs affichées. \code{a2-lores} n'accepte pas \code{sw-hgr} :
 \code{a2-asm} est le seul exporteur commun aux quatre modes.
 
+\paragraph{Palette par ligne de l'Apple IIGS (28~novembre 2026,
+ADR-047).} Le mode \code{sw-shr320-scb} ajoute le module
+\code{sprite\_hardware::line\_palette}, une variante de \code{Constraint}
+et de \code{BlockProblem}, trois fonctions d'encodage et une routine
+(sections~\ref{sec:mat-iigs-scb}, \ref{sec:exp-iigs}
+et~\ref{sec:asm-iigs}). L'extrait suivant a été compilé et exécuté le
+28~novembre 2026 dans un crate de vérification hors dépôt (structure du
+listing~\ref{lst:snippet-crate}, sans \crate{sprite-render} ni
+\code{serde\_json}), contre les sources courantes : toutes les
+assertions passent, \code{cargo clippy -{}- -D warnings} et
+\code{rustfmt -{}-check} (édition 2024) sans remarque. Il parcourt le
+profil, la validation et la réparation, le format \code{.gsc} (vecteur
+de \code{scb\_reference\_vectors} réduit à deux lignes),
+\code{build\_banks}, l'export et le programme d'exemple ; le
+listing~\ref{lst:apple-api}, dont le littéral \code{GsExample} a dû
+recevoir \code{scb: false}, a été revérifié le même jour de la même
+façon.
+
+\begin{lstlisting}[language=Rust,caption={[Apple IIGS : palette par
+  ligne]Mode \code{sw-shr320-scb} : contrainte \code{LinePalette},
+  diagnostic \code{line.palettes} et réparation, données \code{.gsc},
+  palettes, \code{build\_banks} et programme d'exemple (extrait vérifié
+  par compilation et exécution hors dépôt).},label={lst:iigs-scb-api}]
+use sprite_core::{Frame, HwColor, Ink, Point, Project, Rgba8, Size, SpriteRef, Transparency};
+use sprite_formats::asm::{GS_DRAW_SCB, GsExample, gs_example};
+use sprite_formats::native::apple2gs;
+use sprite_formats::{ExportScope, run_export};
+use sprite_hardware::line_palette::{bank_of, banks, best_bank, build_banks, nearest_in_bank};
+use sprite_hardware::model::{Constraint, default_palette};
+use sprite_hardware::repair::repair_frame;
+use sprite_hardware::validate::validate_project;
+use sprite_hardware::{ColorContext, find_mode};
+
+fn main() {
+    // Profil : 256 entrées (palette × 16 + couleur), une palette par ligne.
+    let (_, mode) = find_mode("apple2gs", "sw-shr320-scb").expect("mode du IIGS");
+    let rule = Constraint::LinePalette { bank: 16 };
+    assert_eq!(mode.line_palette(), Some(16));
+    assert_eq!(mode.constraints, &[rule][..]);
+    assert_eq!(
+        (mode.attribute_block(), mode.screen_constraint()),
+        (None, Some(rule))
+    );
+    assert_eq!(default_palette(mode).entries.len(), 256);
+    assert_eq!(
+        (bank_of(0x2F, 16), banks([3, 17, 20, 255], 16)),
+        (2, vec![0, 1, 15])
+    );
+
+    // Validation : une ligne en palettes 2 et 3 ; réparation : palette 2.
+    let size = Size::new(8, 2);
+    let pal = default_palette(mode);
+    let mut p = Project::new("t", "apple2gs", "sw-shr320-scb", pal, size, 0).expect("projet");
+    let fr = SpriteRef::new(0, 0).anim(0).frame(0);
+    for (x, y, v) in (0..8).flat_map(|x| [(x, 0, 32 + x), (x, 1, 240 + x)]) {
+        let frame = p.frame_mut(fr).expect("frame");
+        frame.paint(Point::new(x as i32, y), Ink::Color(v), Transparency::Mask);
+    }
+    assert!(!validate_project(&p).has_errors());
+    let frame = p.frame_mut(fr).expect("frame");
+    frame.paint(Point::new(5, 0), Ink::Color(49), Transparency::Mask);
+    let report = validate_project(&p);
+    let d = &report.diagnostics[0];
+    assert_eq!(d.code, "line.palettes");
+    assert!(d.message.contains("2 palettes (2, 3)"));
+    let ctx = ColorContext::for_sprite(mode, &p, &p.sheets[0].sprites[0]);
+    let out = repair_frame(mode, &ctx, p.frame(fr).expect("frame")).expect("réparation");
+    assert_eq!(out.frame.pixels.get(Point::new(5, 0)), Some(33));
+    *p.frame_mut(fr).expect("frame") = out.frame;
+    assert!(!validate_project(&p).has_errors());
+
+    // Données .gsc : octet de palette ($FF = ligne vide), puis (masque, données).
+    let mut f = Frame::new(Size::new(4, 2), 0).expect("taille valide");
+    f.ensure_mask();
+    for (x, v) in [(0, Some(0x23)), (1, None), (2, Some(0x2A)), (3, Some(0x2F))] {
+        let ink = v.map_or(Ink::Erase, Ink::Color);
+        f.paint(Point::new(x, 0), ink, Transparency::Mask);
+        f.paint(Point::new(x, 1), Ink::Erase, Transparency::Mask);
+    }
+    let bytes = apple2gs::encode_frame_scb(&f, Transparency::Mask).expect("conforme");
+    assert_eq!(
+        bytes,
+        [0x02, 0x0F, 0x30, 0x00, 0xAF, 0xFF, 0xFF, 0x00, 0xFF, 0x00]
+    );
+    let decoded = apple2gs::decode_frame_scb(&bytes, 4, 2).expect("longueur cohérente");
+    assert_eq!(decoded[..4], [Some(0x23), None, Some(0x2A), Some(0x2F)]);
+    let mut codes = vec![HwColor(0); 18];
+    codes[17] = HwColor(0xF70);
+    let pal = apple2gs::encode_palettes(&codes);
+    assert_eq!((pal.len(), &pal[34..36]), (512, &[0x70, 0x0F][..]));
+
+    // Palettes tirées des lignes : rouges et verts dans deux palettes.
+    let physical = mode.color.physical();
+    let mut rows = vec![vec![Rgba8::rgb(255, 0, 0)]; 4];
+    rows.extend(vec![vec![Rgba8::rgb(0, 255, 0)]; 4]);
+    let built = build_banks(&rows, physical, 2, 4);
+    let colors: Vec<Rgba8> = built
+        .iter()
+        .map(|&c| physical.to_rgba(c).expect("code physique"))
+        .collect();
+    let (red, green) = (
+        best_bank(&rows[0], &colors, 4),
+        best_bank(&rows[7], &colors, 4),
+    );
+    assert!(red.is_some_and(|r| green.is_some_and(|g| r.0 != g.0 && r.1 + g.1 == 0)));
+    let near = nearest_in_bank(Rgba8::rgb(250, 10, 0), &colors, red.map_or(0, |r| r.0), 4);
+    assert_eq!(near.map(|(_, e)| e > 0), Some(true));
+
+    // Export et programme d'exemple.
+    let files = run_export(&p, "gs-asm", &ExportScope::Project).expect("projet conforme");
+    assert!(files.iter().any(|f| f.name.ends_with(".gsc")));
+    let e = GsExample {
+        data: "sprite.gsc",
+        palette: "sprite.pal",
+        fill: 0x0000,
+        width_bytes: 2,
+        height: 2,
+        positions: &[(90, 60)],
+        scb: true,
+    };
+    assert_eq!(e.frame_len(), 10);
+    let src = gs_example(&e);
+    assert!(src.contains("jsr gs_scb_addr") && src.contains(GS_DRAW_SCB));
+    assert!(src.contains(".incbin \"sprite.pal\", 0, 512"));
+}
+\end{lstlisting}
+
+\noindent Le profil confirme que la contrainte vaut pour l'écran
+(\code{screen\_constraint}) sans damier de blocs
+(\code{attribute\_block} vaut \code{None}). Le message du diagnostic
+énumère les palettes de la ligne, et la réparation garde la palette~2,
+majoritaire (7~points contre~1) : la palette par défaut répétant la même
+palette, l'entrée~49 devient 33, même couleur dans la palette~2.
+L'encodeur ne reçoit que les index : le numéro de palette (\code{index
+>{}> 4}) devient l'octet de tête de la ligne et le quartet faible les
+données. \code{build\_banks} sépare les lignes rouges et vertes dans
+deux palettes où chacune est exacte (écart total nul), alors qu'une
+couleur absente, (250, 10, 0), ne trouve qu'une approximation. Enfin
+\code{frame\_len} compte $2 \times 2 + 1 = 5$~octets par ligne, soit~10
+pour deux lignes, et le programme appelle \code{gs\_scb\_addr} et copie
+les 512~octets de palettes.
+
 Côté \crate{sprite-verify}, binaire et non bibliothèque, les modules
 \code{apple2} et \code{apple2gs} exportent chacun \code{run() ->
 Result<Outcome, String>} ; \code{apple2gs} exporte en plus
 \code{apple\_rom\_dirs() -> Result<Vec<PathBuf>, String>}, que
 \code{apple2} réutilise pour trouver \fichier{apple2e.zip}. Leurs
 fonctions privées sont décrites sections~\ref{sec:verif-iigs}
-et~\ref{sec:verif-a2}.
+et~\ref{sec:verif-a2} ; dans \code{apple2gs}, le second cas (palette par
+ligne, 28~novembre 2026) a changé la signature de la fonction privée
+\code{run\_driver(dir, roms, driver, tag, bin, want: \&Expected<'\_>)}
+(paramètre \code{tag} ajouté, \code{screen} et \code{codes} regroupés
+avec les SCB dans la structure privée \code{Expected}) et ajouté
+\code{test\_project\_scb}, \code{assemble} et \code{run\_scb}.
 
 \section{Hold-And-Modify généralisé et mode strict : ruptures d'API (jalon~5)}
 \label{sec:api-ruptures-ham}
@@ -2196,7 +2422,12 @@ par \code{clippy-driver} et \code{rustfmt}, sans \code{cargo}
 (section~\ref{sec:api-ql}) ; de même pour l'extrait de l'Apple IIGS et de l'Apple //e
 (listing~\ref{lst:apple-api}), le même jour (section~\ref{sec:api-apple}),
 et pour celui des modes à 16~couleurs de l'Apple //e
-(listing~\ref{lst:apple-lores-api}), le soir même ; l'extrait de l'Enterprise a été réécrit le 25~novembre 2026
+(listing~\ref{lst:apple-lores-api}), le soir même ; le 28~novembre 2026,
+le listing~\ref{lst:apple-api}, complété de \code{scb: false}, et
+l'extrait de la palette par ligne de l'Apple IIGS
+(listing~\ref{lst:iigs-scb-api}) ont été compilés et exécutés dans un
+crate de même structure, puis vérifiés par \code{cargo clippy -{}- -D
+warnings} et \code{rustfmt -{}-check} ; l'extrait de l'Enterprise a été réécrit le 25~novembre 2026
 pour la nouvelle API (\code{EpExample::layout}) et revérifié par
 \code{rustc}, \code{clippy-driver} et \code{rustfmt}, sans \code{cargo}
 (section~\ref{sec:api-enterprise}). Les octets complets

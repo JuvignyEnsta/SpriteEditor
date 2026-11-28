@@ -105,6 +105,39 @@ pub fn import_image(
         )));
     }
     let palette = match (mode.color, opts.palette) {
+        // Palettes par ligne (IIGS) : 16 palettes tirées des lignes de
+        // l'image (sprite_hardware::line_palette::build_banks).
+        (
+            ColorModel::Indexed {
+                physical,
+                max_entries,
+                ..
+            },
+            PaletteStrategy::Rebuild,
+        ) if mode.line_palette().is_some() => {
+            let bank = usize::from(mode.line_palette().unwrap_or(16).max(1));
+            let rows: Vec<Vec<Rgba8>> = (0..img.size.height)
+                .map(|y| {
+                    (0..img.size.width)
+                        .filter_map(|x| img.get(x, y))
+                        .filter(|c| c.a >= opts.alpha_threshold)
+                        .collect()
+                })
+                .collect();
+            notes.push(format!(
+                "{} palettes de {bank} couleurs construites à partir des lignes de l'image",
+                max_entries / bank
+            ));
+            Palette::new(
+                current.name.clone(),
+                sprite_hardware::line_palette::build_banks(
+                    &rows,
+                    physical,
+                    max_entries / bank,
+                    bank,
+                ),
+            )
+        }
         (
             ColorModel::Indexed {
                 physical,
@@ -302,6 +335,31 @@ pub fn import_image(
                         changed += 1;
                     }
                     f.paint(p, Ink::Color(v), mode.transparency);
+                }
+            }
+            if let Some(bank) = mode.line_palette() {
+                // Une palette par ligne : la plus fidèle aux couleurs de
+                // l'image, pixels ramenés à sa couleur la plus proche.
+                use sprite_hardware::line_palette::{best_bank, nearest_in_bank};
+                for y in 0..cell.height as i32 {
+                    let pts: Vec<Point> = (0..cell.width as i32)
+                        .map(|x| Point::new(x, y))
+                        .filter(|&p| f.is_opaque(p, mode.transparency))
+                        .collect();
+                    let src: Vec<Rgba8> = pts
+                        .iter()
+                        .map(|p| {
+                            img.get(c * cell.width + p.x as u32, r * cell.height + p.y as u32)
+                                .unwrap_or(Rgba8::BLACK)
+                        })
+                        .collect();
+                    if let Some((b, _)) = best_bank(&src, &ctx.colors, bank) {
+                        for (&p, &s) in pts.iter().zip(&src) {
+                            if let Some((q, _)) = nearest_in_bank(s, &ctx.colors, b, bank) {
+                                f.paint(p, Ink::Color(q), mode.transparency);
+                            }
+                        }
+                    }
                 }
             }
             if mode.base_palette().is_some()

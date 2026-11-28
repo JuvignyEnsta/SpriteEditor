@@ -107,6 +107,7 @@
 | Apple //e | Logiciel, double basse résolution (80×48, 16 couleurs) (`sw-dlgr`) | logiciel | 80×48 | 4:5 | 16 fixes parmi 16 | masque 1 bit | largeur multiple de 2, max 80×48 | — | — | png-atlas (générique), a2-lores (validé par émulateur), a2-asm (validé par émulateur), code-c (validé par tests (vecteurs)), code-rust (validé par tests (vecteurs)), code-python (validé par tests (vecteurs)) | export natif testé |
 | Apple //e | Logiciel, double haute résolution (140×192, 16 couleurs) (`sw-dhgr`) | logiciel | 140×192 | 2:1 | 16 fixes parmi 16 | masque 1 bit | largeur multiple de 7, max 140×192 | — | — | png-atlas (générique), a2-dhgr (validé par émulateur), a2-asm (validé par émulateur), code-c (validé par tests (vecteurs)), code-rust (validé par tests (vecteurs)), code-python (validé par tests (vecteurs)) | export natif testé |
 | Apple IIGS | Logiciel, super haute résolution 320×200 (16 couleurs parmi 4096) (`sw-shr320`) | logiciel | 320×200 | 1:1 | 16 libres parmi 4096 | masque 1 bit | largeur multiple de 2, max 320×200 | — | — | png-atlas (générique), gs-shr (validé par émulateur), gs-asm (validé par émulateur), code-c (validé par tests (vecteurs)), code-rust (validé par tests (vecteurs)), code-python (validé par tests (vecteurs)) | export natif testé |
+| Apple IIGS | Logiciel, super haute résolution 320×200, une palette par ligne (16 palettes, 256 couleurs) (`sw-shr320-scb`) | logiciel | 320×200 | 1:1 | 256 libres parmi 4096 | masque 1 bit | largeur multiple de 2, max 320×200 | 1 palette de 16 par ligne | — | png-atlas (générique), gs-shr (validé par émulateur), gs-asm (validé par émulateur), code-c (validé par tests (vecteurs)), code-rust (validé par tests (vecteurs)), code-python (validé par tests (vecteurs)) | export natif testé |
 
 ## Familles et modes prévus (non vérifiés, non éditables)
 
@@ -139,4 +140,4 @@
 | Atari STE | Blitter | Copie masquée par le blitter du STE. | Registres $FF8A00–$FF8A3C. |
 | Atari Falcon 030 | Autres résolutions | 640×480 (VGA), modes RGB/TV, 2/4/16 couleurs, overscan. | Mêmes formats de pixels ; seuls 320×240 en 256 couleurs et en couleur vraie sont éditables. |
 | Apple IIGS | Super haute résolution 640×200 | 640×200, 4 couleurs par point selon sa colonne (sous-palettes de 4). | MAME et la documentation d'Apple ne répartissent pas les sous-palettes de la même façon : à vérifier. |
-| Apple IIGS | Palettes par ligne, mode remplissage | 16 palettes choisies par les SCB (3200 couleurs), couleur 0 répétée (fill mode). | — |
+| Apple IIGS | Mode remplissage | SCB bit 5 : la couleur 0 répète le point précédent (fill mode). | Les palettes par ligne sont éditables (sw-shr320-scb) ; les images « 3200 couleurs » (palettes rechargées pendant le balayage) ne sont pas un mode matériel. |

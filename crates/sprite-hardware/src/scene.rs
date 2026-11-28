@@ -192,6 +192,10 @@ pub fn validate_scene(project: &Project, index: usize) -> Vec<Diagnostic> {
             }
         }
         out.extend(composite_clash(project, mode, scene.size, &placed, base));
+    } else if mode.line_palette().is_some() {
+        // Palette par ligne (IIGS) : une palette par ligne de l'écran, sans
+        // alignement de blocs.
+        out.extend(composite_clash(project, mode, scene.size, &placed, base));
     }
     out
 }
@@ -312,7 +316,8 @@ enum CompositeKind {
     Codes,
     /// Index de CLUT d'origine : la règle des moitiés du SAM (index / 8)
     /// porte sur l'index, qui désigne la même entrée de la CLUT matérielle
-    /// pour tous les sprites. Renuméroter ferait perdre la moitié.
+    /// pour tous les sprites ; de même le numéro de palette du IIGS
+    /// (index / 16). Renuméroter ferait perdre la moitié ou la palette.
     ClutIndex,
     /// Couleur directe RGBA d'origine (YJK) : un mode direct n'a pas de
     /// codes indexés, la contrainte lit la couleur de chaque pixel.
@@ -323,7 +328,12 @@ impl CompositeKind {
     fn for_mode(mode: &crate::model::ModeProfile, constraint: Constraint) -> Self {
         if !mode.color.is_indexed() {
             Self::DirectColor
-        } else if matches!(constraint, Constraint::BrightHalves { .. }) {
+        } else if matches!(
+            constraint,
+            Constraint::BrightHalves { .. } | Constraint::LinePalette { .. }
+        ) {
+            // Index d'origine : la moitié de CLUT (SAM) ou le numéro de
+            // palette (IIGS, index / 16 = palette du SCB) en dépend.
             Self::ClutIndex
         } else {
             Self::Codes
@@ -346,6 +356,12 @@ fn scene_clash_diagnostic(issue: &BlockIssue, base: Location) -> Diagnostic {
                 "groupe YJK ({x}, {y}) de la scène : les sprites qui s'y superposent ou s'y touchent n'ont pas de chrominance commune"
             ),
             "déplacer un sprite ou harmoniser leurs couleurs",
+        ),
+        BlockProblem::LinePalettes { count } => (
+            format!(
+                "ligne {y} de la scène : les sprites qui s'y trouvent emploient {count} palettes ; le SCB d'une ligne n'en choisit qu'une"
+            ),
+            "décaler un sprite verticalement ou faire employer la même palette aux sprites de cette ligne",
         ),
         BlockProblem::BrightMix if issue.code.starts_with("sam.") => (
             format!(
@@ -489,6 +505,40 @@ mod tests {
         });
         let codes: Vec<_> = validate_scene(&p, 0).iter().map(|d| d.code).collect();
         assert_eq!(codes, vec!["scene.missing-sprite", "scene.missing-frame"]);
+    }
+
+    #[test]
+    fn iigs_one_palette_per_screen_line() {
+        let mut p = project("apple2gs", "sw-shr320-scb", 2);
+        // Sprite 1 en palette 0, sprite 2 en palette 1.
+        for (i, v) in [(0usize, 1u32), (1, 23)] {
+            let f = &mut p.sheets[0].sprites[i].animations[0].frames[0];
+            for q in Size::new(16, 16).rect().points() {
+                f.paint(q, Ink::Color(v), Transparency::Mask);
+            }
+        }
+        // Lignes différentes : conforme.
+        place(&mut p, &[(1, 0, 0), (2, 40, 16)]);
+        assert!(
+            validate_scene(&p, 0).is_empty(),
+            "{:?}",
+            validate_scene(&p, 0)
+        );
+        // Mêmes lignes (10–25), côte à côte : deux palettes sur une ligne.
+        place(&mut p, &[(1, 0, 10), (2, 40, 10)]);
+        let d = validate_scene(&p, 0);
+        assert_eq!(
+            d.iter().filter(|d| d.code == "scene.attr-clash").count(),
+            16,
+            "{d:?}"
+        );
+        assert!(d[0].message.contains("2 palettes"), "{}", d[0].message);
+        // Même palette côte à côte : conforme.
+        let f = &mut p.sheets[0].sprites[1].animations[0].frames[0];
+        for q in Size::new(16, 16).rect().points() {
+            f.paint(q, Ink::Color(7), Transparency::Mask);
+        }
+        assert!(validate_scene(&p, 0).is_empty());
     }
 
     #[test]

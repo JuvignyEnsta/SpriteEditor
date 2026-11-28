@@ -1,0 +1,84 @@
+% Apple IIGS, une palette par ligne (mode sw-shr320-scb, 28 novembre 2026,
+% ADR-047, référence [iigs-scb]) : en haut, format .gsc avec le vecteur du
+% test scb_reference_vectors (sprite 4×3 : ligne 0 en palette 2, ligne 1
+% vide, ligne 2 en palette 15 ; 02 0F 30 00 AF / FF FF 00 FF 00 /
+% 0F 00 10 F0 0E) et son affichage par gs_draw_scb (SCB écrit sauf pour
+% $FF, image = (écran AND masque) OR données, couleur = entrée
+% 16 × SCB + quartet) ; en bas, construction des 16 palettes par
+% line_palette::build_banks (conversion, import « reconstruire »).
+% Sources : crates/sprite-formats/src/native/apple2gs.rs (encode_frame_scb,
+% decode_frame_scb, encode_palettes), crates/sprite-formats/src/asm.rs
+% (GS_DRAW_SCB), crates/sprite-hardware/src/line_palette.rs.
+\begin{tikzpicture}[
+    px/.style={draw, minimum width=0.62cm, minimum height=0.5cm, font=\scriptsize\ttfamily, inner sep=0pt},
+    byte/.style={draw, minimum width=0.62cm, minimum height=0.5cm, font=\scriptsize\ttfamily, inner sep=0pt},
+    hdr/.style={font=\tiny, align=center},
+    lbl/.style={font=\scriptsize, anchor=west, align=left},
+    mem/.style={draw, rounded corners=1pt, font=\scriptsize, align=left, anchor=north west, text width=#1},
+    mem/.default=4.6cm,
+    ttl/.style={font=\footnotesize\bfseries, anchor=south west}]
+  % --- Sprite 4×3 (index globaux = palette × 16 + couleur) ----------------------
+  \node[ttl] at (-0.31,0.8) {Sprite 4×3 (index, hex)};
+  \foreach \v/\f [count=\i from 0] in {23/traithead, ·/white, 2A/traithead, 2F/traithead}
+    \node[px, fill=\f] at (\i*0.62,0) {\v};
+  \foreach \i in {0,...,3}
+    \node[px, fill=white] at (\i*0.62,-0.62) {·};
+  \foreach \v/\f [count=\i from 0] in {F1/classhead, F0/classhead, ·/white, FE/classhead}
+    \node[px, fill=\f] at (\i*0.62,-1.24) {\v};
+  \node[lbl] at (2.2,0) {palette 2};
+  \node[lbl] at (2.2,-0.62) {vide};
+  \node[lbl] at (2.2,-1.24) {palette 15};
+  \node[font=\tiny, anchor=north west, align=left, text width=3.6cm] at (-0.31,-1.6)
+    {\texttt{·} = transparent ; contrainte \texttt{LinePalette \{ bank: 16 \}} :
+    un seul \texttt{index / 16} par ligne};
+
+  % --- Format .gsc : octet de palette puis (masque, données) par octet ---------
+  \node[ttl] at (4.19,0.8) {Fichier \texttt{.gsc} (\texttt{encode\_frame\_scb})};
+  \foreach \row/\y/\f in {{02,0F,30,00,AF}/0/traithead, {FF,FF,00,FF,00}/-0.62/white, {0F,00,10,F0,0E}/-1.24/classhead} {
+    \foreach \b [count=\i from 0] in \row {
+      \ifnum\i=0
+        \node[byte, fill=enumhead] at (4.5+\i*0.62,\y) {\b};
+      \else
+        \node[byte, fill=\f] at (4.7+\i*0.62,\y) {\b};
+      \fi
+    }
+  }
+  \node[hdr] at (4.5,-1.75) {palette\\(SCB)};
+  \node[hdr] at (5.63,-1.75) {octet 0\\(m, d)};
+  \node[hdr] at (6.87,-1.75) {octet 1\\(m, d)};
+  \node[font=\tiny, anchor=north west, align=left, text width=4.4cm] at (4.19,-2.1)
+    {(m, d) : masque, données ; \texttt{\$FF} : ligne vide, SCB non touché ; données = \texttt{index \& 15},
+    quartet fort = point de gauche ; masque \texttt{F} = point transparent ;
+    $w + 1$ octets par ligne.};
+
+  % --- Mémoire du IIGS ----------------------------------------------------------
+  \node[ttl] at (9.4,0.8) {Banque \texttt{\$E1} (\texttt{gs\_draw\_scb})};
+  \node[mem, fill=white] (img) at (9.4,0.25) {\texttt{\$E1:2000} image : 200 lignes de
+    160 octets ; écran = (écran AND masque) OR données};
+  \node[mem, fill=enumhead] (scb) at (9.4,-0.75) {\texttt{\$E1:9D00} + ligne : SCB ;
+    \texttt{sta [GS\_SCB]} (palette, mode 320, ni remplissage ni interruption)};
+  \node[mem, fill=traithead] (pal) at (9.4,-1.75) {\texttt{\$E1:9E00} + 32 $n$ : palette $n$,
+    16 mots \texttt{\$0RGB} petit-boutistes (\texttt{.pal} de 512 octets,
+    \texttt{encode\_palettes}) ; entrée 17 → octets 34--35};
+  \draw[-{Stealth[length=5pt]}, thick] (7.55,0) -- (img.west |- 7.55,0);
+  \draw[-{Stealth[length=5pt]}, thick] (4.5,0.25) -- (4.5,0.5) -- (9.15,0.5) |- (scb.west);
+  \node[font=\tiny, fill=white, inner sep=1pt] at (6.6,0.5) {SCB, si $\neq$ \texttt{\$FF}};
+  \node[font=\scriptsize, anchor=north west, align=left, text width=4.6cm] at (9.4,-3.3)
+    {couleur du point $(x, y)$ = palette~[16 × SCB($y$) + quartet] : le SCB vaut pour
+    toute la ligne, décor compris.};
+
+  % --- Construction des palettes (build_banks) ----------------------------------
+  \begin{scope}[yshift=-5.9cm]
+    \node[ttl] at (-0.31,0.6) {\texttt{line\_palette::build\_banks}};
+    \node[flowstep=2.6cm, font=\scriptsize] (r) at (1.0,-0.4) {lignes de couleurs\\opaques (vides ôtées)};
+    \node[flowstep=2.6cm, font=\scriptsize] (a) at (4.0,-0.4) {classes initiales\\ligne $i$ → $i \cdot \mathit{banks} / n$};
+    \node[flowstep=3.0cm, font=\scriptsize] (p) at (7.3,-0.4) {par classe : \texttt{free\_palette}\\(coupe médiane), noir en complément};
+    \node[flowstep=3.0cm, font=\scriptsize] (b) at (10.8,-0.4) {chaque ligne → \texttt{best\_bank}\\(écart quadratique minimal)};
+    \node[flowok, text width=2.6cm, font=\scriptsize] (o) at (10.8,-1.75) {$\mathit{banks} \times \mathit{size}$ codes\\(256 sur le IIGS)};
+    \draw[flowarrow] (r) -- (a);
+    \draw[flowarrow] (a) -- (p);
+    \draw[flowarrow] (p) -- (b);
+    \draw[flowarrow] (b.north) -- ++(0,0.35) -| node[font=\tiny, pos=0.25, above]{affectation changée, au plus 4 tours} (p.north);
+    \draw[flowarrow] (b) -- node[font=\tiny, right]{stable ou 4\textsuperscript{e} tour} (o);
+  \end{scope}
+\end{tikzpicture}

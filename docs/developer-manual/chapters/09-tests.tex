@@ -15,17 +15,18 @@ doctests (exemples de la documentation rustdoc exécutés par
   \centering
   \caption{Résultat de \code{cargo test --workspace} lors de la rédaction
     (28 novembre 2026, \code{rustc 1.93.0}, jalon~5, Sinclair QL,
-    Apple //e avec ses quatre modes, Apple IIGS, sprites matériels, modes
-    bitmap et SCREEN~10/11 du MSX2+ et du turbo~R compris).}
+    Apple //e avec ses quatre modes, Apple IIGS avec sa palette par ligne,
+    sprites matériels, modes bitmap et SCREEN~10/11 du MSX2+ et du
+    turbo~R compris).}
   \label{tab:test-counts}
   \begin{tabular}{@{}lrr@{}}
     \toprule
     Cible & Tests & Résultat \\
     \midrule
     \crate{sprite-core} (unitaires) & 57 & ok \\
-    \crate{sprite-hardware} (unitaires) & 93 & ok \\
+    \crate{sprite-hardware} (unitaires) & 98 & ok \\
     \crate{sprite-render} (unitaires) & 7 & ok \\
-    \crate{sprite-formats} (unitaires) & 102 & ok \\
+    \crate{sprite-formats} (unitaires) & 104 & ok \\
     \crate{sprite-formats} (intégration \fichier{workflow.rs}) & 3 & ok \\
     \crate{sprite-app} (binaire \code{sprite-editor}) & 7 & ok \\
     \crate{sprite-cli} & 0 & --- \\
@@ -34,7 +35,7 @@ doctests (exemples de la documentation rustdoc exécutés par
     doctests \crate{sprite-formats} & 1 & ok \\
     doctests \crate{sprite-hardware}, \crate{sprite-render} & 0 & --- \\
     \midrule
-    Total & 309 & 0 échec \\
+    Total & 316 & 0 échec \\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -196,7 +197,21 @@ ADR-046) : 309, soit 5 tests de \crate{sprite-hardware}
 et 1 de \crate{sprite-verify}
 (\code{msx2plus\_yae::tests::test\_project\_is\_compliant}) de plus, deux
 cas (\code{msx2plus} et \code{msx-turbo-r} en \code{sw-yae}) ayant été
-ajoutés à \code{example\_programs\_assemble} ;
+ajoutés à \code{example\_programs\_assemble} ; palette par ligne de
+l'Apple IIGS (28~novembre 2026, ADR-047) : 315, soit 4 tests de
+\crate{sprite-hardware}
+(\code{line\_palette::tests::banks\_and\_best\_bank},
+\code{line\_palette::tests::build\_banks\_separates\_rows},
+\code{validate::tests::line\_palette\_positive\_and\_negative},
+\code{convert::tests::rgba\_to\_iigs\_line\_palettes\_is\_compliant}),
+puis 316 le même jour avec le contrôle de la règle dans les scènes
+(\code{scene::tests::iigs\_one\_palette\_per\_screen\_line}), et
+2 de \crate{sprite-formats}
+(\code{native::apple2gs::tests::scb\_reference\_vectors},
+\code{export::tests::gs\_scb\_roundtrip\_and\_example\_assembles}) de
+plus, \code{apple2gs::tests::test\_project\_is\_compliant} de
+\crate{sprite-verify} couvrant désormais aussi le projet de test à
+palette par ligne ;
 totaux obtenus en additionnant les lignes \code{test result} de
 \code{cargo test -{}-workspace}, mesure refaite le 25 novembre 2026 avec
 \code{rustc 1.93.0} (279 : exécution de l'auteur des modifications de
@@ -211,10 +226,14 @@ et~34, a été refait dans le source le même soir, après l'ajout des
 trois modes à 16~couleurs de l'Apple //e ; puis 302, mesure refaite par
 \code{cargo test -{}-workspace} le 26~novembre 2026 après l'ouverture des
 sprites matériels sur MSX2+ et turbo~R, 0~échec, avec 57, 88, 7, 101, 3, 7
-et~34 tests par crate, plus 5~doctests ; enfin 309, mesure refaite pour
-cette rédaction par \code{cargo test -{}-workspace} le 28~novembre 2026
+et~34 tests par crate, plus 5~doctests ; puis 309, mesure refaite par
+\code{cargo test -{}-workspace} le 28~novembre 2026
 après l'ouverture de SCREEN~10/11, 0~échec, avec 57, 93, 7, 102, 3, 7
-et~35 tests par crate, plus 5~doctests) ; le nombre d'attributs \code{\#[test]} par crate
+et~35 tests par crate, plus 5~doctests ; enfin 315, mesure refaite pour
+cette rédaction par \code{cargo test -{}-workspace} le 28~novembre 2026
+après l'ajout de la palette par ligne de l'Apple IIGS et de son contrôle
+dans les scènes, 0~échec, avec 57, 98, 7, 104, 3, 7 et~35 tests par
+crate, plus 5~doctests, soit 316) ; le nombre d'attributs \code{\#[test]} par crate
 concorde avec le tableau~\ref{tab:test-counts}),
 avec \code{cc}, \code{c++}, \code{rustc}, \code{python3}, \code{sjasmplus},
 \code{vasmm68k\_mot}, \code{vasm6809\_oldstyle}, \code{vasm6502\_oldstyle},
@@ -246,15 +265,15 @@ passent} sans les avoir exécutés}).
   Onion skin sans modification & \fichier{sprite-render/src/lib.rs} : \code{onion\_skin\_never\_modifies\_project} \\
   Undo/redo $\ge$ 32, séquence mixte & \fichier{history.rs} : \code{undo\_redo\_at\_least\_32\_mixed\_steps}, \code{capacity\_drops\_oldest}, \code{new\_edit\_clears\_redo\_and\_dirty\_tracking}, \code{cannot\_remove\_last\_frame} \\
   Invariants, bornes, états vides & \fichier{raster.rs} : \code{empty\_and\_mismatched\_sizes\_are\_rejected}, \code{set\_get\_and\_bounds} ; \fichier{project.rs} : \code{check\_detects\_size\_mismatch}, \code{check\_detects\_bad\_palette\_ref} ; \fichier{geom.rs} \\
-  Contraintes par bloc et palette & \fichier{validate.rs} (23 ; SCREEN~10/11 : \code{yae\_groups\_positive\_and\_negative}, codes \code{yae.group.mask} et \code{yae.group.colors}, réparation \code{repair\_yae} sans arrondi des couleurs de palette ; hors cahier : \code{apple\_hgr\_groups\_positive\_and\_negative}, code \code{a2.hgr.groups}, réparation \code{repair\_hgr} ; jalon~5 : \code{sam\_bright\_halves}, codes \code{sam.attr.bright} et \code{sam.attr.colors} ; \code{yjk\_groups}, codes \code{yjk.group.mask} et \code{yjk.group.colors} ; \code{enterprise\_fixbias\_block}, code \code{palette.fixbias} ; \code{dai\_fields\_two\_colours\_and\_uniform\_mask}, codes \code{block.mask} et \code{block.colors}, réparation \code{repair\_uniform\_mask}) : \code{spectrum\_two\_colours\_per\_block\_ok}, \code{spectrum\_third\_colour\_is\_located\_in\_its\_block}, \code{spectrum\_bright\_mix\_detected\_but\_black\_is\_neutral}, \code{transparent\_pixels\_do\_not\_count}, \code{index\_out\_of\_range\_detected}, \code{c64\_size\_is\_fixed}, \code{direct\_mode\_rules}, \code{planned\_machine\_is\_rejected}, \code{msx1\_sprite\_size\_is\_global}\dots{} ; \fichier{clash.rs} (7, dont le test de propriété \code{always\_conformant\_and\_idempotent}) \\
-  Scènes (jalons~2 et~3) & \fichier{sprite-core/src/scene.rs} : \code{ids\_are\_stable\_and\_unique}, \code{scene\_serde\_roundtrip} ; \fichier{sprite-hardware/src/scene.rs} (5, dont \code{combine\_warnings}, tableau~\ref{tab:scene-tests}) ; \fichier{sprite-render} : \code{scene\_priority\_first\_placement\_in\_front}, \code{msx2\_or\_combination} (combinaison OU, figure~\ref{fig:msx2-or}) ; \fichier{export.rs} : \code{scene\_errors\_do\_not\_block\_sprite\_export} \\
-  Catalogue et profils & \fichier{catalog.rs} : \code{identifiers\_are\_unique}, \code{every\_inception\_family\_is\_listed}, \code{default\_palettes\_are\_consistent\_with\_modes}, \code{attribute\_blocks} ; \fichier{model.rs}, \fichier{context.rs}, \fichier{profiles/spectrum.rs} ; jalon~3 : \fichier{profiles/sam.rs} : \code{simcoupe\_levels} (palette calculée confrontée à SimCoupe) ; jalon~4 : \fichier{profiles/atari.rs} : \code{palette\_words} (mots ST et STE, niveaux impairs), \fichier{profiles/next.rs} : \code{identity\_palette}, \fichier{profiles/thomson.rs} : \code{palettes} (EF9369, \code{ef9369\_bytes}, palette de démarrage du TO8), \fichier{profiles/amiga.rs} : \code{aga::tests::layouts}, \fichier{profiles/oric.rs} : \code{cells} (\code{decode\_cell} : bit~5 à gauche, attributs, inversion) ; jalon~5 : \fichier{profiles/vga.rs} : \code{palette} (\code{dac\_bytes} de la palette par défaut), \fichier{profiles/archimedes.rs} : \code{mode13\_default\_palette} (palette fixe du mode~13, \code{mode13\_rgb4}, \code{vdu19\_rgb}), \fichier{yjk.rs} : \code{known\_groups} (formule, arrondi du bleu, \code{encode}/\code{decode}/\code{solve}/\code{best}) et \code{yae\_even\_luma\_and\_attribute} (luminance paire, \code{yae\_byte}, \code{decode\_yae}), \fichier{yae.rs} : \code{groups\_positive\_and\_negative} (\code{group\_problem}, \code{encode\_group}, \code{approximate\_group}), \code{recolor\_follows\_a\_palette\_entry}, \fichier{profiles/enterprise.rs} : \code{nick\_color\_bits} (octet de couleur Nick, \code{code\_of\_nick}, \code{fixbias}), \fichier{profiles/dai.rs} : \code{layouts} (octets par ligne, octet de mode, 520~balayages), \fichier{profiles/ql.rs} (hors cahier) : \code{modes\_and\_palette} (palette, \code{pixels\_per\_word}, \code{mc\_stat}, 128~octets par ligne), \fichier{profiles/apple2gs.rs} : \code{shr320\_mode} (écran, palette, 160~octets par ligne), \fichier{profiles/apple2.rs} : \code{hgr\_geometry} (adresses entrelacées, \code{hgr\_byte\_of}, \code{hgr\_group}, \code{text\_row\_address}), \code{dhgr\_patterns\_give\_their\_colour}, \fichier{ham.rs} : \code{ham6\_op\_values\_match\_winuae\_decoding}, \code{ham8\_op\_values\_match\_winuae\_decoding}, \code{encode\_decode\_roundtrip}, \code{ham8\_encode\_keeps\_low\_bits\_rule}, \code{rejects\_unreachable\_pixels}, \code{approximation\_is\_encodable\_and\_keeps\_valid\_rows} ; \fichier{catalog.rs} : bras \code{NickFixBias} et \code{HalfBrite} et cas HAM de \code{default\_palettes\_are\_consistent\_with\_modes} \\
-  Réparation, quantification, conversion & \fichier{repair.rs} (4), \fichier{quantize.rs} (4, dont \code{transparent\_entry\_is\_reserved}), \fichier{import.rs} : \code{msx2\_rebuild\_keeps\_transparent\_entry}, \code{enterprise\_16\_rebuild\_keeps\_the\_fixbias\_block} (jalon~5), \fichier{convert.rs} : \code{rgba\_to\_spectrum\_keeps\_transparency\_and\_validates}, \code{cpc\_to\_rgba\_roundtrip\_is\_lossless}, \code{repair\_option\_fixes\_clash}, \code{planned\_target\_is\_refused}, \code{rgba\_to\_enterprise\_16\_keeps\_a\_fixbias\_block} (jalon~5), \code{rgba\_to\_screen\_10\_11\_is\_compliant} (28~novembre 2026) \\
+  Contraintes par bloc et palette & \fichier{validate.rs} (24 ; palette par ligne de l'Apple IIGS : \code{line\_palette\_positive\_and\_negative}, code \code{line.palettes}, réparation \code{repair\_line\_palette} ; SCREEN~10/11 : \code{yae\_groups\_positive\_and\_negative}, codes \code{yae.group.mask} et \code{yae.group.colors}, réparation \code{repair\_yae} sans arrondi des couleurs de palette ; hors cahier : \code{apple\_hgr\_groups\_positive\_and\_negative}, code \code{a2.hgr.groups}, réparation \code{repair\_hgr} ; jalon~5 : \code{sam\_bright\_halves}, codes \code{sam.attr.bright} et \code{sam.attr.colors} ; \code{yjk\_groups}, codes \code{yjk.group.mask} et \code{yjk.group.colors} ; \code{enterprise\_fixbias\_block}, code \code{palette.fixbias} ; \code{dai\_fields\_two\_colours\_and\_uniform\_mask}, codes \code{block.mask} et \code{block.colors}, réparation \code{repair\_uniform\_mask}) : \code{spectrum\_two\_colours\_per\_block\_ok}, \code{spectrum\_third\_colour\_is\_located\_in\_its\_block}, \code{spectrum\_bright\_mix\_detected\_but\_black\_is\_neutral}, \code{transparent\_pixels\_do\_not\_count}, \code{index\_out\_of\_range\_detected}, \code{c64\_size\_is\_fixed}, \code{direct\_mode\_rules}, \code{planned\_machine\_is\_rejected}, \code{msx1\_sprite\_size\_is\_global}\dots{} ; \fichier{clash.rs} (7, dont le test de propriété \code{always\_conformant\_and\_idempotent}) \\
+  Scènes (jalons~2 et~3) & \fichier{sprite-core/src/scene.rs} : \code{ids\_are\_stable\_and\_unique}, \code{scene\_serde\_roundtrip} ; \fichier{sprite-hardware/src/scene.rs} (9, dont \code{combine\_warnings} et, le 28~novembre 2026, \code{iigs\_one\_palette\_per\_screen\_line}, tableau~\ref{tab:scene-tests}) ; \fichier{sprite-render} : \code{scene\_priority\_first\_placement\_in\_front}, \code{msx2\_or\_combination} (combinaison OU, figure~\ref{fig:msx2-or}) ; \fichier{export.rs} : \code{scene\_errors\_do\_not\_block\_sprite\_export} \\
+  Catalogue et profils & \fichier{catalog.rs} : \code{identifiers\_are\_unique}, \code{every\_inception\_family\_is\_listed}, \code{default\_palettes\_are\_consistent\_with\_modes}, \code{attribute\_blocks} ; \fichier{model.rs}, \fichier{context.rs}, \fichier{profiles/spectrum.rs} ; jalon~3 : \fichier{profiles/sam.rs} : \code{simcoupe\_levels} (palette calculée confrontée à SimCoupe) ; jalon~4 : \fichier{profiles/atari.rs} : \code{palette\_words} (mots ST et STE, niveaux impairs), \fichier{profiles/next.rs} : \code{identity\_palette}, \fichier{profiles/thomson.rs} : \code{palettes} (EF9369, \code{ef9369\_bytes}, palette de démarrage du TO8), \fichier{profiles/amiga.rs} : \code{aga::tests::layouts}, \fichier{profiles/oric.rs} : \code{cells} (\code{decode\_cell} : bit~5 à gauche, attributs, inversion) ; jalon~5 : \fichier{profiles/vga.rs} : \code{palette} (\code{dac\_bytes} de la palette par défaut), \fichier{profiles/archimedes.rs} : \code{mode13\_default\_palette} (palette fixe du mode~13, \code{mode13\_rgb4}, \code{vdu19\_rgb}), \fichier{yjk.rs} : \code{known\_groups} (formule, arrondi du bleu, \code{encode}/\code{decode}/\code{solve}/\code{best}) et \code{yae\_even\_luma\_and\_attribute} (luminance paire, \code{yae\_byte}, \code{decode\_yae}), \fichier{yae.rs} : \code{groups\_positive\_and\_negative} (\code{group\_problem}, \code{encode\_group}, \code{approximate\_group}), \code{recolor\_follows\_a\_palette\_entry}, \fichier{profiles/enterprise.rs} : \code{nick\_color\_bits} (octet de couleur Nick, \code{code\_of\_nick}, \code{fixbias}), \fichier{profiles/dai.rs} : \code{layouts} (octets par ligne, octet de mode, 520~balayages), \fichier{profiles/ql.rs} (hors cahier) : \code{modes\_and\_palette} (palette, \code{pixels\_per\_word}, \code{mc\_stat}, 128~octets par ligne), \fichier{profiles/apple2gs.rs} : \code{shr320\_mode} (écran, palette, 160~octets par ligne), \fichier{line\_palette.rs} : \code{banks\_and\_best\_bank}, \code{build\_banks\_separates\_rows}, \fichier{profiles/apple2.rs} : \code{hgr\_geometry} (adresses entrelacées, \code{hgr\_byte\_of}, \code{hgr\_group}, \code{text\_row\_address}), \code{dhgr\_patterns\_give\_their\_colour}, \fichier{ham.rs} : \code{ham6\_op\_values\_match\_winuae\_decoding}, \code{ham8\_op\_values\_match\_winuae\_decoding}, \code{encode\_decode\_roundtrip}, \code{ham8\_encode\_keeps\_low\_bits\_rule}, \code{rejects\_unreachable\_pixels}, \code{approximation\_is\_encodable\_and\_keeps\_valid\_rows} ; \fichier{catalog.rs} : bras \code{NickFixBias} et \code{HalfBrite} et cas HAM de \code{default\_palettes\_are\_consistent\_with\_modes} \\
+  Réparation, quantification, conversion & \fichier{repair.rs} (4), \fichier{quantize.rs} (4, dont \code{transparent\_entry\_is\_reserved}), \fichier{import.rs} : \code{msx2\_rebuild\_keeps\_transparent\_entry}, \code{enterprise\_16\_rebuild\_keeps\_the\_fixbias\_block} (jalon~5), \fichier{convert.rs} : \code{rgba\_to\_spectrum\_keeps\_transparency\_and\_validates}, \code{cpc\_to\_rgba\_roundtrip\_is\_lossless}, \code{repair\_option\_fixes\_clash}, \code{planned\_target\_is\_refused}, \code{rgba\_to\_enterprise\_16\_keeps\_a\_fixbias\_block} (jalon~5), \code{rgba\_to\_screen\_10\_11\_is\_compliant} et \code{rgba\_to\_iigs\_line\_palettes\_is\_compliant} (28~novembre 2026) \\
   Sérialisation, versions, erreurs & \fichier{raster.rs} : propriétés \code{roundtrip\_u32}, \code{roundtrip\_bool}, \code{corrupted\_json\_is\_rejected} ; \fichier{project\_file.rs} : \code{roundtrip\_preserves\_everything}, \code{version\_1\_file\_is\_migrated} (jalon~2), \code{future\_version\_is\_refused\_explicitly}, \code{foreign\_and\_corrupt\_files}, \code{atomic\_save\_and\_load} \\
-  Vecteurs binaires des encodeurs & \fichier{native/spectrum.rs}, \fichier{c64.rs}, \fichier{cpc.rs}, \fichier{msx1.rs}, \fichier{pc.rs} ; jalon~2 : \fichier{msx2.rs} (\code{reference\_vectors}, \code{two\_colours\_on\_a\_line\_refused\_but\_duplicate\_entries\_accepted}), \fichier{cpcplus.rs} (\code{reference\_vectors}, complété au jalon~5 par le vecteur \code{encode\_inks} des encres de l'écran), \fichier{amiga.rs} (\code{reference\_vector}, \code{ninth\_bits\_of\_positions}, \code{roundtrip\_random}) ; jalon~3 : \fichier{amiga.rs} (\code{attached\_pair\_reference\_vector}), \fichier{sam.rs} (\code{reference\_vectors}) ; jalon~4 : \fichier{atari.rs} (\code{reference\_vectors}), \fichier{next.rs} (\code{reference\_vectors}), \fichier{thomson.rs} (\code{attribute\_vectors}, \code{bitmap\_vectors}), \fichier{amiga.rs} (\code{aga\_reference\_vectors}), \fichier{oric.rs} (\code{reference\_vector}) ; jalon~5 : \fichier{vga.rs}, \fichier{archimedes.rs}, \fichier{amiga\_planar.rs} (\code{reference\_vectors}, \code{ham6\_reference\_vector}, \code{ham8\_reference\_vector}, \code{ilbm\_view\_modes}), \fichier{msx2plus.rs} (\code{reference\_vector} et, pour SCREEN~10/11, \code{yae\_reference\_vector}), \fichier{sam.rs} (\code{mode1\_to\_3\_vectors}), \fichier{atari.rs} (couleur vraie et palette Falcon dans \code{reference\_vectors}), \fichier{msx2\_bitmap.rs}, \fichier{enterprise.rs}, \fichier{dai.rs} et, hors cahier, \fichier{ql.rs}, \fichier{apple2gs.rs} et \fichier{apple2.rs} (\code{reference\_vectors}, décodeur inverse compris ; pour l'Apple //e, aussi \code{lores\_reference\_vectors} et \code{dhgr\_reference\_vectors} ; pour l'Enterprise, aussi \code{attribute\_reference\_vectors} du mode ATTRIBUTE) (chapitre~\ref{chap:exports}) \\
-  Pipeline d'export & \fichier{export.rs} : \code{every\_editable\_mode\_has\_png\_and\_a\_native\_exporter} (tous les exporteurs compatibles de chaque mode éditable, générateurs de code compris ; déterminisme), \code{native\_export\_refused\_when\_not\_compliant}, \code{incompatible\_exporter\_refused}, \code{c64\_export\_size}, \code{zx\_asm\_export\_assembles}, \code{example\_programs\_assemble} (jalon~3 : programmes d'exemple CPC, CPC Plus, MSX1, MSX2, SAM), \code{status\_depends\_on\_the\_verified\_machine} (\code{status\_for} : \code{msx1-patterns} validé par émulateur pour \code{msx1}, par vecteurs pour \code{ti99}) ; jalon~4 : \code{atari\_example\_assembles}, \code{next\_example\_assembles}, \code{thomson\_examples\_assemble}, \code{oric\_example\_assembles} ; jalon~5 : \code{turbo\_r\_shares\_msx2plus\_yjk\_bytes\_with\_its\_own\_status}, \code{vga\_example\_assembles}, \code{archimedes\_examples\_assemble}, \code{amiga\_example\_assembles}, \code{cpc\_plus\_software\_modes\_share\_cpc\_bytes} (mêmes \code{.cpcs} que le CPC, \code{.pal} de l'ASIC, \code{supports}, \code{status\_for}), \code{msx2\_bitmap\_roundtrip\_and\_palette} (\code{.m2b} relu par \code{decode\_frame}, \code{.pal}, \code{supports}), \code{enterprise\_roundtrip\_palette\_and\_fixbias} (\code{.eps} relu par \code{decode\_frame}, \code{.pal} de LPT, FIXBIAS dans le manifeste, statut), \code{dai\_roundtrip\_and\_registers} (\code{.dai} relu par \code{decode\_frame}, \code{.pal} en 4~couleurs seulement), \code{dai\_examples\_assemble\_as\_8080} (\code{sjasmplus -{}-i8080}, six modes), \code{ham6\_export\_refuses\_unreachable\_pixels} (HAM6 : pixel inaccessible refusé par la validation et par l'encodeur), \code{ql\_roundtrip\_and\_example\_assembles} (Sinclair QL : \code{.qls} relu par \code{decode\_frame}, programme assemblé par \code{vasmm68k\_mot -m68008}), \code{gs\_roundtrip\_and\_example\_assembles}, \code{a2\_roundtrip\_and\_example\_assembles}, \code{a2\_lores\_roundtrip\_and\_example\_assembles} et \code{a2\_dhgr\_roundtrip\_and\_example\_assembles} (Apple IIGS et //e : données relues par le décodeur inverse, programmes assemblés par \code{ca65}/\code{ld65} et \code{vasm6502\_oldstyle}), extension de \code{example\_programs\_assemble} (SAM MODE~1 à~3, MSX2+, turbo~R, CPC Plus \code{sw-mode0..2}, MSX2 \code{sw-screen5..8}, Enterprise \code{sw-pixel2..256}, \code{msx2plus-yae-asm} sur MSX2+ et turbo~R) et d'\code{atari\_example\_assembles} (Falcon) (section~\ref{sec:asm-tests}) \\
+  Vecteurs binaires des encodeurs & \fichier{native/spectrum.rs}, \fichier{c64.rs}, \fichier{cpc.rs}, \fichier{msx1.rs}, \fichier{pc.rs} ; jalon~2 : \fichier{msx2.rs} (\code{reference\_vectors}, \code{two\_colours\_on\_a\_line\_refused\_but\_duplicate\_entries\_accepted}), \fichier{cpcplus.rs} (\code{reference\_vectors}, complété au jalon~5 par le vecteur \code{encode\_inks} des encres de l'écran), \fichier{amiga.rs} (\code{reference\_vector}, \code{ninth\_bits\_of\_positions}, \code{roundtrip\_random}) ; jalon~3 : \fichier{amiga.rs} (\code{attached\_pair\_reference\_vector}), \fichier{sam.rs} (\code{reference\_vectors}) ; jalon~4 : \fichier{atari.rs} (\code{reference\_vectors}), \fichier{next.rs} (\code{reference\_vectors}), \fichier{thomson.rs} (\code{attribute\_vectors}, \code{bitmap\_vectors}), \fichier{amiga.rs} (\code{aga\_reference\_vectors}), \fichier{oric.rs} (\code{reference\_vector}) ; jalon~5 : \fichier{vga.rs}, \fichier{archimedes.rs}, \fichier{amiga\_planar.rs} (\code{reference\_vectors}, \code{ham6\_reference\_vector}, \code{ham8\_reference\_vector}, \code{ilbm\_view\_modes}), \fichier{msx2plus.rs} (\code{reference\_vector} et, pour SCREEN~10/11, \code{yae\_reference\_vector}), \fichier{sam.rs} (\code{mode1\_to\_3\_vectors}), \fichier{atari.rs} (couleur vraie et palette Falcon dans \code{reference\_vectors}), \fichier{msx2\_bitmap.rs}, \fichier{enterprise.rs}, \fichier{dai.rs} et, hors cahier, \fichier{ql.rs}, \fichier{apple2gs.rs} et \fichier{apple2.rs} (\code{reference\_vectors}, décodeur inverse compris ; pour l'Apple IIGS, aussi \code{scb\_reference\_vectors} de la palette par ligne ; pour l'Apple //e, aussi \code{lores\_reference\_vectors} et \code{dhgr\_reference\_vectors} ; pour l'Enterprise, aussi \code{attribute\_reference\_vectors} du mode ATTRIBUTE) (chapitre~\ref{chap:exports}) \\
+  Pipeline d'export & \fichier{export.rs} : \code{every\_editable\_mode\_has\_png\_and\_a\_native\_exporter} (tous les exporteurs compatibles de chaque mode éditable, générateurs de code compris ; déterminisme), \code{native\_export\_refused\_when\_not\_compliant}, \code{incompatible\_exporter\_refused}, \code{c64\_export\_size}, \code{zx\_asm\_export\_assembles}, \code{example\_programs\_assemble} (jalon~3 : programmes d'exemple CPC, CPC Plus, MSX1, MSX2, SAM), \code{status\_depends\_on\_the\_verified\_machine} (\code{status\_for} : \code{msx1-patterns} validé par émulateur pour \code{msx1}, par vecteurs pour \code{ti99}) ; jalon~4 : \code{atari\_example\_assembles}, \code{next\_example\_assembles}, \code{thomson\_examples\_assemble}, \code{oric\_example\_assembles} ; jalon~5 : \code{turbo\_r\_shares\_msx2plus\_yjk\_bytes\_with\_its\_own\_status}, \code{vga\_example\_assembles}, \code{archimedes\_examples\_assemble}, \code{amiga\_example\_assembles}, \code{cpc\_plus\_software\_modes\_share\_cpc\_bytes} (mêmes \code{.cpcs} que le CPC, \code{.pal} de l'ASIC, \code{supports}, \code{status\_for}), \code{msx2\_bitmap\_roundtrip\_and\_palette} (\code{.m2b} relu par \code{decode\_frame}, \code{.pal}, \code{supports}), \code{enterprise\_roundtrip\_palette\_and\_fixbias} (\code{.eps} relu par \code{decode\_frame}, \code{.pal} de LPT, FIXBIAS dans le manifeste, statut), \code{dai\_roundtrip\_and\_registers} (\code{.dai} relu par \code{decode\_frame}, \code{.pal} en 4~couleurs seulement), \code{dai\_examples\_assemble\_as\_8080} (\code{sjasmplus -{}-i8080}, six modes), \code{ham6\_export\_refuses\_unreachable\_pixels} (HAM6 : pixel inaccessible refusé par la validation et par l'encodeur), \code{ql\_roundtrip\_and\_example\_assembles} (Sinclair QL : \code{.qls} relu par \code{decode\_frame}, programme assemblé par \code{vasmm68k\_mot -m68008}), \code{gs\_roundtrip\_and\_example\_assembles}, \code{gs\_scb\_roundtrip\_and\_example\_assembles}, \code{a2\_roundtrip\_and\_example\_assembles}, \code{a2\_lores\_roundtrip\_and\_example\_assembles} et \code{a2\_dhgr\_roundtrip\_and\_example\_assembles} (Apple IIGS et //e : données relues par le décodeur inverse, programmes assemblés par \code{ca65}/\code{ld65} et \code{vasm6502\_oldstyle}), extension de \code{example\_programs\_assemble} (SAM MODE~1 à~3, MSX2+, turbo~R, CPC Plus \code{sw-mode0..2}, MSX2 \code{sw-screen5..8}, Enterprise \code{sw-pixel2..256}, \code{msx2plus-yae-asm} sur MSX2+ et turbo~R) et d'\code{atari\_example\_assembles} (Falcon) (section~\ref{sec:asm-tests}) \\
   Code généré et assembleur (jalon~2) & \fichier{codegen.rs} : \code{c\_and\_cpp\_compile\_and\_return\_native\_bytes}, \code{rust\_compiles\_and\_python\_imports}, \code{identifiers\_are\_valid} ; \fichier{asm.rs} : \code{example\_assembles\_with\_sjasmplus}, \code{cpc\_example\_assembles\_with\_sjasmplus}, \code{msx1\_rom\_assembles\_with\_sjasmplus} (outils externes, section~\ref{sec:outils-externes}) ; jalon~5 : \code{falcon\_routine\_uses\_320\_byte\_lines} (sans outil externe) \\
-  Outil d'émulation (sans émulateur) & \fichier{sprite-verify} (35) : \code{test\_project\_is\_compliant} (ou \code{test\_projects\_are\_compliant}) pour \code{spectrum}, \code{c64}, \code{cpc}, \code{msx}, \code{msx::msx2} (MSX2, MSX2+ et turbo~R depuis le 26~novembre 2026), \code{sam}, \code{amiga}, \code{aga}, \code{atari}, \code{next}, \code{oric}, \code{thomson} et, au jalon~5, \code{vga}, \code{archimedes} (trois modes), \code{msx2plus} (MSX2+ et turbo~R), \code{msx2plus\_yae} (SCREEN~10/11, MSX2+ et turbo~R, 28~novembre 2026), \code{amiga\_sw} (quatorze cas : sept modes × deux routines) ; \code{cpcplus::tests::sw\_test\_projects\_are\_compliant} (trois modes logiciels du CPC Plus), \code{msx2\_sw::tests::test\_projects\_are\_compliant} (SCREEN~5 à~8 ; MSX2, MSX2+ et turbo~R depuis le 28~novembre 2026), \code{enterprise::tests::test\_projects\_are\_compliant} (quatre modes PIXEL), \code{enterprise::tests::mame\_colours} (table de couleurs de MAME), \code{dai::tests::test\_projects\_are\_compliant} (huit modes graphiques depuis le 26~novembre 2026), \code{ql::tests::test\_projects\_are\_compliant} (MODE~4 et MODE~8 du Sinclair QL), \code{apple2gs::tests::test\_project\_is\_compliant} et \code{apple2::tests::test\_project\_is\_compliant} (Apple IIGS et //e, quatre projets de test pour les quatre modes du //e) ; \code{apple2gs::tests::mame\_colours} (composantes × 17 de MAME), \code{apple2::tests::test\_project\_is\_compliant} (l'algorithme de rendu de MAME est testé dans \crate{sprite-hardware}) ; \code{aga::tests::registers} (registre de couleur selon \code{BPLCON4}) ; \code{atari::tests::floppy\_layout} (disquette FAT12), \code{atari::tests::background\_pattern}, \code{thomson::tests::model\_decodes\_fill} (modèle des banques) ; \code{spectrum::tests::classify\_fuse\_levels}, \code{c64::tests::prg\_layout}, \code{cpc::tests::screen\_addresses}, \code{sam::tests::positions\_fit\_on\_screen}, \code{amiga::tests::checksum\_makes\_block\_valid} \\
+  Outil d'émulation (sans émulateur) & \fichier{sprite-verify} (35) : \code{test\_project\_is\_compliant} (ou \code{test\_projects\_are\_compliant}) pour \code{spectrum}, \code{c64}, \code{cpc}, \code{msx}, \code{msx::msx2} (MSX2, MSX2+ et turbo~R depuis le 26~novembre 2026), \code{sam}, \code{amiga}, \code{aga}, \code{atari}, \code{next}, \code{oric}, \code{thomson} et, au jalon~5, \code{vga}, \code{archimedes} (trois modes), \code{msx2plus} (MSX2+ et turbo~R), \code{msx2plus\_yae} (SCREEN~10/11, MSX2+ et turbo~R, 28~novembre 2026), \code{amiga\_sw} (quatorze cas : sept modes × deux routines) ; \code{cpcplus::tests::sw\_test\_projects\_are\_compliant} (trois modes logiciels du CPC Plus), \code{msx2\_sw::tests::test\_projects\_are\_compliant} (SCREEN~5 à~8 ; MSX2, MSX2+ et turbo~R depuis le 28~novembre 2026), \code{enterprise::tests::test\_projects\_are\_compliant} (quatre modes PIXEL), \code{enterprise::tests::mame\_colours} (table de couleurs de MAME), \code{dai::tests::test\_projects\_are\_compliant} (huit modes graphiques depuis le 26~novembre 2026), \code{ql::tests::test\_projects\_are\_compliant} (MODE~4 et MODE~8 du Sinclair QL), \code{apple2gs::tests::test\_project\_is\_compliant} et \code{apple2::tests::test\_project\_is\_compliant} (Apple IIGS et //e : deux projets de test pour les deux modes du IIGS, quatre pour les quatre modes du //e) ; \code{apple2gs::tests::mame\_colours} (composantes × 17 de MAME), \code{apple2::tests::test\_project\_is\_compliant} (l'algorithme de rendu de MAME est testé dans \crate{sprite-hardware}) ; \code{aga::tests::registers} (registre de couleur selon \code{BPLCON4}) ; \code{atari::tests::floppy\_layout} (disquette FAT12), \code{atari::tests::background\_pattern}, \code{thomson::tests::model\_decodes\_fill} (modèle des banques) ; \code{spectrum::tests::classify\_fuse\_levels}, \code{c64::tests::prg\_layout}, \code{cpc::tests::screen\_addresses}, \code{sam::tests::positions\_fit\_on\_screen}, \code{amiga::tests::checksum\_makes\_block\_valid} \\
   Génériques & \fichier{atlas.rs} : \code{layout\_is\_stable\_and\_coordinates\_are\_minimal\_corners} ; \fichier{png\_io.rs} (2) ; \fichier{import.rs} (4) ; \fichier{matrix.rs} : \code{matrix\_mentions\_all\_machines} \\
   Modes strict, assisté, attributs & \fichier{sprite-app/src/document.rs} : \code{strict\_mode\_rejects\_clash\_and\_assisted\_accepts}, \code{strict\_mode\_accepts\_partial\_fix\_of\_a\_ham\_row} (jalon~5, ADR-038), \code{clash\_mode\_keeps\_blocks\_conformant}, \code{stroke\_is\_a\_single\_history\_step}, \code{new\_and\_duplicated\_sprites\_get\_fresh\_ids} ; \fichier{sprite-hardware/src/validate.rs} : \code{new\_errors\_ignore\_changes\_inside\_a\_reported\_zone} \\
   Interface (jalon~5) & \fichier{sprite-app/src/dialogs.rs} : \code{large\_physical\_palettes\_fit\_on\_screen} (sélecteur de couleur paginé des palettes de 512 et 4\,096 couleurs) \\
@@ -426,6 +445,16 @@ lors de la rédaction ; ligne M17d de \fichier{traceability.md}, total de
   \code{yae\_reference\_vector} (\fichier{native/msx2plus.rs}) & vecteur du tableau~\ref{tab:vec-yae} : \hex{00 A5 00 18 00 51 00 2F 07 28 FF 00 07 18 FF 00} ; refus d'un pixel YJK à côté d'un pixel transparent \\
   deux cas de \code{example\_programs\_assemble} (\fichier{export.rs}) & \code{msx2plus-yae-asm} pour \code{msx2plus/sw-yae} et \code{msx-turbo-r/sw-yae}, cartouche \code{exemple.rom} (R\#25 = \hex{\&18}) assemblée par sjasmplus \\
   \code{test\_project\_is\_compliant} (\fichier{msx2plus\_yae.rs} de \crate{sprite-verify}) & le projet de test 48×16 (ligne d'étalonnage, groupes YJK, mixtes, de palette masqués et transparents) n'a aucune erreur de \code{validate\_project}, pour \code{msx2plus} et \code{msx-turbo-r} \\
+  \midrule
+  \multicolumn{2}{@{}l}{\emph{28~novembre 2026 : Apple IIGS, une palette par ligne (ADR-047, hors cahier)}} \\
+  \code{banks\_and\_best\_bank} (\fichier{line\_palette.rs}) & \code{banks([3, 17, 20, 255], 16)} = \code{[0, 1, 15]} ; deux palettes de 16 (rouges, puis bleus) : une ligne de deux bleus approchés choisit la palette~1 (\code{best\_bank}) \\
+  \code{build\_banks\_separates\_rows} (\fichier{line\_palette.rs}) & 20~lignes de deux rouges puis 20~lignes de deux verts, palette physique 4-4-4, 2~palettes de 4 : 8~codes ; les lignes 0 et~30 ont des palettes différentes, chacune exacte (écart total nul) \\
+  \code{line\_palette\_positive\_and\_negative} (\fichier{validate.rs}) & sprite 8×2 en palette~2 (ligne~0) et~15 (ligne~1) conforme ; entrée 49 (palette~3) au point (5, 0) : seul \code{line.palettes}, message \enquote{\texttt{2 palettes (2, 3)}} ; \code{repair\_frame} rend le projet conforme et donne l'entrée~33 au point (5, 0) \\
+  \code{iigs\_one\_palette\_per\_screen\_line} (\fichier{scene.rs}) & deux sprites 16×16 en palettes 0 et~1 : sur des lignes différentes, aucun diagnostic ; côte à côte en $y = 10$, 16~\code{scene.attr-clash} (une par ligne), message \enquote{2 palettes} ; même palette côte à côte : aucun diagnostic (tableau~\ref{tab:scene-tests}) \\
+  \code{rgba\_to\_iigs\_line\_palettes\_is\_compliant} (\fichier{convert.rs}) & projet RGBA de test converti vers \code{apple2gs/sw-shr320-scb} sans erreur ; palette de 256~entrées ; perte \enquote{16 palettes} signalée \\
+  \code{scb\_reference\_vectors} (\fichier{native/apple2gs.rs}) & vecteurs du tableau~\ref{tab:vec-iigs-scb} : \hex{02 0F 30 00 AF}, \hex{FF FF 00 FF 00}, \hex{0F 00 10 F0 0E} et aller-retour par \code{decode\_frame\_scb} ; refus d'une ligne à deux palettes ; \code{encode\_palettes} : 512~octets, entrée~17 \hex{\$F70} → octets 34--35 \hex{70 0F} \\
+  \code{gs\_scb\_roundtrip\_and\_example\_assembles} (\fichier{export.rs}) & palette $3y \bmod 16$ par ligne, couleur $(x + 3y) \bmod 16$, ligne~2 et points $(x + y) \bmod 4 = 0$ effacés, exporté par \code{gs-asm} ; \code{.gsc} relu point à point, octet \hex{FF} de la ligne~2, \code{.pal} de 512~octets, \code{gs\_draw\_scb:} dans \fichier{gs\_draw.s} ; \code{ca65} et \code{ld65} assemblent et lient \fichier{exemple.s} \\
+  \code{test\_project\_is\_compliant} (\fichier{apple2gs.rs} de \crate{sprite-verify}, complété) & le projet \code{test\_project\_scb} (24×16, une palette par ligne, ligne~7 vide) n'a aucune erreur de \code{validate\_project} \\
   \bottomrule
 \end{longtable}
 
@@ -563,7 +592,7 @@ cargo run -p sprite-verify -- atari      # Hatari, ST basse/moyenne, STE, Falcon
 cargo run -p sprite-verify -- next       # CSpect, 8 et 4 bits
 cargo run -p sprite-verify -- oric       # Oricutron (copie privée), cassette .tap
 cargo run -p sprite-verify -- apple2     # MAME (apple2e), HGR (rendu NTSC de MAME), LGR, DLGR, DHGR (hors cahier)
-cargo run -p sprite-verify -- apple2gs   # MAME (apple2gs, apple2gsr1), super haute résolution 320 (hors cahier)
+cargo run -p sprite-verify -- apple2gs   # MAME (apple2gs, apple2gsr1), SHR 320, palette 0 et par ligne (hors cahier)
 cargo run -p sprite-verify -- ql         # sQLux (ROM Minerva), MODE 4 et MODE 8 (hors cahier)
 cargo run -p sprite-verify -- thomson    # dcmoto (wine), pilotage à la souris, dont TO9
 cargo run -p sprite-verify -- vga        # DOSBox, mode 13h
@@ -2187,9 +2216,11 @@ vérification sur QL réel n'a été faite.
 \subsection{Apple IIGS dans MAME : injection en \hex{\$00:2000} et registre \code{PB} (hors cahier)}
 \label{sec:verif-iigs}
 
-\fichier{apple2gs.rs} (cible \code{apple2gs}, ADR-042) vérifie
-\code{gs-shr} et la routine 65816 \code{gs\_draw\_masked} de \code{gs-asm}
-en super haute résolution 320 dans MAME~0.264 \cite{a2-mame}, avec
+\fichier{apple2gs.rs} (cible \code{apple2gs}, ADR-042 et ADR-047)
+vérifie \code{gs-shr} et les routines 65816 \code{gs\_draw\_masked} et,
+depuis le 28~novembre 2026, \code{gs\_draw\_scb} de \code{gs-asm} en
+super haute résolution 320 (\code{sw-shr320} puis
+\code{sw-shr320-scb}) dans MAME~0.264 \cite{a2-mame}, avec
 \emph{deux} pilotes : \code{apple2gs} (ROM~03) et \code{apple2gsr1}
 (ROM~01), à partir du romset \fichier{apple2gs.zip} et de la ROM de
 caractères \fichier{apple2gs.chr} fournis par l'utilisateur. \code{run}
@@ -2220,9 +2251,11 @@ l'adresse $160 \times \mathit{ligne} + \mathit{colonne}$, avec les octets
 du \code{.gss} ; les codes de couleur sont relus dans le \code{.pal}
 (mots petit-boutistes).
 
-\paragraph{Lancement.} Pour chaque pilote, \code{run\_driver} crée des
-répertoires jetables (\fichier{cfg}, \fichier{nvram}, \fichier{snap},
-\fichier{home} sous \fichier{mame-<pilote>}) et lance \code{timeout -k 5
+\paragraph{Lancement.} Pour chaque pilote, la fonction privée
+\code{run\_driver(dir, roms, driver, tag, bin, want: \&Expected<'\_>)}
+crée des répertoires jetables (\fichier{cfg}, \fichier{nvram},
+\fichier{snap}, \fichier{home} sous \fichier{mame-<cas>-<pilote>}, où
+\code{tag} vaut \code{shr320} ou \code{scb}) et lance \code{timeout -k 5
 120 mame <pilote> -noreadconfig -rompath <cache> \dots{} -video none -sound
 none -skip\_gameinfo -nothrottle -autoboot\_script run.lua -autoboot\_delay
 0}, avec les variables \code{GS\_BIN} (binaire) et \code{GS\_BOOT}~=~4.
@@ -2262,22 +2295,56 @@ end)
 \paragraph{Comparaison.} La capture \fichier{snap/<pilote>/0000.png} doit
 mesurer 704×231 (\enquote{\texttt{capture MAME de L×H au lieu de
 704×231}} sinon) : l'image de 640×200 commence en (32, 16) et chaque
-point du mode 320 couvre 2~colonnes. Pour chacun des 64\,000~points, les
-deux colonnes doivent avoir \emph{exactement} la couleur que MAME donne
-au code attendu, chaque composante de 4~bits multipliée par~17
+point du mode 320 couvre 2~colonnes. La structure privée
+\code{Expected \{ screen, scb, codes \}} décrit l'écran attendu : les
+32\,000~octets de l'image, les 200~SCB et les codes des entrées de
+palette. Pour chacun des 64\,000~points, la couleur attendue est celle
+de l'entrée $16 \times (\mathrm{SCB}(y) \mathbin{\&} 15) +
+\mathit{quartet}$ ; les deux colonnes doivent avoir \emph{exactement} la
+couleur que MAME lui donne, chaque composante de 4~bits multipliée par~17
 (\code{mame\_rgb}, test \code{mame\_colours}). Le premier écart éventuel
-est rapporté (\(x\), \(y\), index attendu, couleur capturée).
+est rapporté (\(x\), \(y\), index attendu, couleur capturée). Pour
+\code{sw-shr320}, les SCB valent tous~0 et les codes sont les 16~mots du
+\code{.pal}.
 
-\paragraph{Résultat.} \fichier{target/verify/apple2gs/rapport.txt}, relu
-pour la rédaction (sans relancer l'émulateur) : \enquote{\texttt{apple2gs
-: réussi}}, \enquote{\texttt{apple2gs : écran MAME ↔ attendu (320×200) :
-0 point(s) différent(s)}} et \enquote{\texttt{apple2gsr1 : écran MAME ↔
-attendu (320×200) : 0 point(s) différent(s)}}. La comparaison établit à
-la fois les octets du \code{.gss}, la routine et \code{gs\_scr\_addr},
-l'ordre petit-boutiste du \code{.pal} et l'initialisation (NEWVIDEO, SCB,
-palette~0). Les exporteurs \code{gs-shr} et \code{gs-asm} ont donc le
-statut \code{EmulatorVerified} ; aucune vérification sur IIGS réel n'a
-été faite.
+\paragraph{Second cas : palette par ligne (28~novembre 2026).} La
+fonction privée \code{run\_scb} reprend la même installation pour
+\code{sw-shr320-scb}. Le projet \code{test\_project\_scb} a
+256~entrées toutes calculées (entrée $16b + k$ =
+$((7k + 3b + 3) \bmod 16, (11k + 5b + 5) \bmod 16, (13k + b) \bmod 16)$
+en $(R, G, B)$) et un sprite 24×16 dont la ligne~$y$ emploie la palette
+$(5y + 3) \bmod 16$, couleur $(3x + 5y) \bmod 16$, effacé sur la
+ligne~7 (octet de palette \hex{FF}) et là où $(x + 2y) \bmod 5 = 0$ ;
+il est conforme (test \code{test\_project\_is\_compliant}). \code{run\_export(\dots,
+"gs-shr", \dots)} donne \fichier{sprite.gsc} et
+\fichier{sprite-scb.pal} (512~octets) ; \code{gs\_example} avec
+\code{scb: true}, aux trois mêmes positions et sur le même fond, donne
+\fichier{verif-scb.s}, que la fonction privée \code{assemble(dir, src,
+stem)} assemble et lie (\code{ca65}, \code{ld65}, \code{GS\_LD65\_CFG})
+en \fichier{verif-scb.bin}. Le modèle, toujours indépendant de la
+routine, part du même fond et de 200~SCB nuls, puis, à chaque position et
+pour chaque ligne du \code{.gsc}, met le SCB de la ligne d'écran à
+l'octet de palette s'il ne vaut pas \hex{FF} et applique \code{(écran AND
+masque) OR données} ; les 256~codes sont relus dans le \code{.pal}. Les
+trois positions se recouvrent pas : chaque ligne d'écran ne reçoit au
+plus qu'un SCB, et 15~palettes distinctes figurent dans les SCB (les
+seize palettes du sprite moins celle de la ligne vide, la palette~0 des
+autres lignes en étant une).
+
+\paragraph{Résultat.} \fichier{target/verify/apple2gs/rapport.txt} du
+28~novembre 2026, relu pour la rédaction (sans relancer l'émulateur) :
+\enquote{\texttt{apple2gs : réussi}}, puis, pour les deux cas et les
+deux pilotes, \enquote{\texttt{shr320, apple2gs : écran MAME ↔ attendu
+(320×200) : 0 point(s) différent(s)}}, de même pour \texttt{shr320,
+apple2gsr1}, \texttt{scb, apple2gs} et \texttt{scb, apple2gsr1}, la ligne
+du second cas annonçant \enquote{\texttt{15 palette(s) distincte(s) dans
+les SCB}}. La comparaison établit à la fois les octets du \code{.gss} et
+du \code{.gsc}, les routines \code{gs\_draw\_masked} et
+\code{gs\_draw\_scb}, \code{gs\_scr\_addr} et \code{gs\_scb\_addr},
+l'ordre petit-boutiste des palettes et l'initialisation (NEWVIDEO, SCB,
+palettes). Les exporteurs \code{gs-shr} et \code{gs-asm} ont donc le
+statut \code{EmulatorVerified} dans les deux modes ; aucune vérification
+sur IIGS réel n'a été faite.
 
 \subsection{Apple //e dans MAME : comparaison au rendu NTSC de MAME (hors cahier)}
 \label{sec:verif-a2}
@@ -2588,6 +2655,7 @@ sans erreur.
     \multicolumn{3}{@{}l}{\emph{Hors cahier : Sinclair QL, Apple IIGS et Apple //e (ajouts de l'utilisateur)}} \\
     \code{ql-linear} + \code{ql\_draw\_masked} (\code{ql-asm}), MODE~4 et MODE~8 (26~novembre 2026) & sQLux v1.1.2 \cite{ql-sqlux} (ROM Minerva~1.98 fournie avec l'émulateur) ; programme relogeable vasm \code{-m68008} dans un répertoire monté en \code{MDV1}, lancé par \code{-{}-boot\_cmd} (\code{RESPR}, \code{LBYTES}, \code{CALL}) ; superviseur, interruptions masquées, fond sans clignotement, trois positions ; fenêtre 512×256 à l'échelle 1:1 capturée dans Xephyr ; comparaison exacte ; écran entier & 0 point différent dans les deux modes \\
     \code{gs-shr} + \code{gs\_draw\_masked} (\code{gs-asm}), super haute résolution 320 (26~novembre 2026) & MAME 0.264 \cite{a2-mame} (\code{apple2gs}, ROM~03, et \code{apple2gsr1}, ROM~01, romset de l'utilisateur, \code{-video none}) ; binaire brut \code{ca65}/\code{ld65} injecté par Lua en \hex{\$00:2000} (\code{PB} = 0) ; NEWVIDEO avant l'image, SCB à~0, 16~couleurs de test, trois positions ; capture native 704×231 & 0 point différent avec les deux ROM \\
+    \code{gs-shr} \code{.gsc} + \code{gs\_draw\_scb} (\code{gs-asm}), une palette par ligne (28~novembre 2026) & même installation ; 16~palettes de test distinctes, une palette par ligne du sprite, une ligne vide, trois positions ; modèle comprenant les 200~SCB et les 256~couleurs & 0 point différent avec les deux ROM \\
     \code{a2-hgr} + \code{a2\_draw\_masked} (\code{a2-asm}), haute résolution (26~novembre 2026) & MAME 0.264 (\code{apple2e}, slots 4 et~6 vides, \code{-video none}) ; binaire vasm injecté par Lua en \hex{\$6000} ; fond à bit~7 levé, six couleurs, trois positions ; capture native 560×192 comparée à la mémoire attendue rendue par l'algorithme de MAME & 0 colonne différente ; 179/576 points dans la couleur de l'éditeur (information) \\
     \code{a2-lores} + \code{a2\_lores\_draw} (\code{a2-asm}), basse et double basse résolution (26~novembre 2026) & même installation ; pages texte principale et auxiliaire remplies (\hex{\$5A}/\hex{\$3C}), sprite des 16~couleurs avec blocs transparents en trois positions ; capture 560×192 comparée aux blocs attendus & 0 point différent (LGR et DLGR) \\
     \code{a2-dhgr} + \code{a2\_dhgr\_draw} (\code{a2-asm}), double haute résolution (26~novembre 2026) & même installation ; pages haute résolution des deux mémoires remplies (\hex{\$D5}/\hex{\$2A}), sprite 14×16 des 16~couleurs en trois positions ; capture 560×192 comparée au modèle rendu par l'algorithme de MAME (80~colonnes) & 0 colonne différente ; 159/576 points dans la couleur de l'éditeur (information) \\

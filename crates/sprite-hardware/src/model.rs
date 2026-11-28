@@ -430,6 +430,15 @@ pub enum Constraint {
     /// masqué pixel par pixel (la routine conserve alors les bits de
     /// chrominance de l'écran).
     YjkPalette,
+    /// Une **palette par ligne** (Apple IIGS : SCB de chaque ligne de
+    /// l'écran, voir [`crate::line_palette`]) : la palette logique est une
+    /// suite de palettes de `bank` entrées ; tous les pixels opaques d'une
+    /// ligne (du sprite, et de l'écran dans une scène) appartiennent à la
+    /// même palette (même `index / bank`).
+    LinePalette {
+        /// Entrées par palette (16 sur le IIGS).
+        bank: u8,
+    },
     /// Chaque bloc `block` est **entièrement opaque ou entièrement
     /// transparent** (ex. champs 8×1 du DAI en 16 couleurs : la routine
     /// écrit le champ entier, avant-plan et fond, ou le saute ; un masque
@@ -548,7 +557,16 @@ impl ModeProfile {
             Constraint::UniformBlockMask { block } => Some(*block),
             Constraint::ColorsPerSpriteLine { .. }
             | Constraint::HoldAndModify(_)
-            | Constraint::AppleHgrGroups => None,
+            | Constraint::AppleHgrGroups
+            | Constraint::LinePalette { .. } => None,
+        })
+    }
+
+    /// Entrées par palette d'un mode à palette par ligne (Apple IIGS).
+    pub fn line_palette(&self) -> Option<u8> {
+        self.constraints.iter().find_map(|c| match c {
+            Constraint::LinePalette { bank } => Some(*bank),
+            _ => None,
         })
     }
 

@@ -60,13 +60,15 @@ Le validateur contrôle, pour le mode du projet :
     résolution, un seul groupe de couleurs (violet/vert ou bleu/orange) par
     octet de 7 points de l'écran (section~\ref{sec:a2-groupes} ; la basse,
     la double basse et la double haute résolution n'ont pas de contrainte
-    locale).
+    locale) ; sur l'Apple IIGS en palette par ligne, une seule palette par
+    ligne (section~\ref{sec:line-palettes}).
 \end{itemize}
 
 Les limites qui dépendent de l'\emph{affichage simultané} de plusieurs
 sprites (nombre de sprites matériels, sprites par ligne de balayage, color
 clash entre sprites Spectrum, Thomson, SAM Coupé, DAI (16 couleurs) ou
-Enterprise (ATTRIBUTE) voisins, sprite placé
+Enterprise (ATTRIBUTE) voisins, palettes différentes sur une même ligne
+de l'Apple IIGS en palette par ligne, sprite placé
 hors de la grille des blocs ou des groupes YJK) sont vérifiées dans les
 \textbf{scènes} (chapitre~\ref{chap:scenes}). Le conflit d'attributs entre
 un sprite et le \emph{décor} n'est pas vérifié.
@@ -531,6 +533,60 @@ la routine (sections~\ref{sec:sauv-a2-lores} et~\ref{sec:sauv-a2-dhgr}).
 En double haute résolution, les franges NTSC existent comme en haute
 résolution : dessinez en aplats et contrôlez-les avec l'\ui{Aperçu NTSC}.
 
+\section{Une palette par ligne (Apple IIGS)}
+\label{sec:line-palettes}
+
+En super haute résolution à palette par ligne (\id{apple2gs/sw-shr320-scb},
+section~\ref{sec:iigs-scb}), la palette du projet a 256 entrées :
+l'index~$i$ est la couleur $i \bmod 16$ de la palette $\lfloor i/16
+\rfloor$. Le SCB de chaque ligne de l'écran ne désigne qu'\textbf{une}
+palette \cite{iigs-hwref} ; l'éditeur vérifie donc, pour chaque ligne de
+chaque frame, que tous les points \textbf{opaques} ont le même
+$\lfloor i/16 \rfloor$. Sinon : erreur \id{line.palettes}, dont la zone
+couvre toute la ligne et dont le message nomme les palettes présentes.
+Exemple réel : la balle importée à la section~\ref{sec:conv-iigs-scb},
+dont la ligne~2 emploie la palette~0, a reçu en (13,~2) l'index~19
+(palette~1, couleur~3) :
+\begin{lstlisting}
+$ sprite-cli validate balle-2pal.spr
+[erreur] ligne 2 : 2 palettes (0, 1) ; un seul SCB par ligne, donc une seule palette — n'employer sur la ligne que les entrées d'une palette (réparation assistée : palette majoritaire, couleurs les plus proches) [line.palettes] sprite « balle », animation « défaut », frame 1, zone (0, 2)–(31, 2)
+1 erreur(s), 0 avertissement(s)
+\end{lstlisting}
+Tant que l'erreur demeure, les exports \id{gs-shr} et \id{gs-asm} sont
+refusés (\enquote{export refusé : 1 erreur(s) de conformité, la première :
+ligne 2 : 2 palettes (0, 1) ; un seul SCB par ligne, donc une seule
+palette (sprite « balle », \ldots)}).
+
+\paragraph{Mode strict et mode assisté.} En \textbf{mode strict}, un trait
+qui introduit sur une ligne une entrée d'une autre palette est refusé ; en
+\textbf{mode assisté}, il est gardé, la ligne est encadrée en rouge et le
+diagnostic apparaît (section~\ref{sec:strict-assiste}). Pour dessiner sans
+erreur, choisissez sur chaque ligne les pastilles d'une seule rangée de 16
+du panneau \ui{Palette} ; l'infobulle (\enquote{index 22 (palette 1,
+couleur 6) --- \$F70}) et la barre d'état indiquent la palette de chaque
+entrée.
+
+\paragraph{Réparation.} La réparation assistée
+(section~\ref{sec:reparation}) traite chaque ligne signalée : elle compte
+les points opaques de chaque palette, garde la plus représentée (à
+égalité, celle de plus petit numéro) et remplace chaque point d'une autre
+palette par la couleur la plus proche de la palette gardée. La fenêtre
+\ui{Réparation assistée} l'indique par \enquote{N ligne(s) ramenée(s) à
+une seule palette (P pixel(s) recolorés)}. Les couleurs ne sont pas
+modifiées dans la palette : si la palette gardée n'a pas de couleur
+voisine, le point change visiblement ; ajustez alors une entrée libre de
+cette palette avant de réparer.
+
+\paragraph{Dans une scène.} Le SCB vaut pour toute la ligne de l'écran :
+deux sprites sur une même ligne doivent employer la même palette, et le
+décor de la ligne prend la palette du sprite. Les scènes vérifient cette
+règle d'écran sur l'image assemblée : chaque ligne qui reçoit des points
+de plusieurs palettes produit l'erreur \id{scene.attr-clash}
+(\enquote{ligne 10 de la scène : les sprites qui s'y trouvent emploient
+2 palettes ; le SCB d'une ligne n'en choisit qu'une}, exemple réel au
+chapitre~\ref{chap:scenes}). Le décor, absent des scènes, n'est pas
+vérifié.
+
 \section{Hold-And-Modify et Extra Half-Brite (Amiga OCS/ECS et AGA)}
 \label{sec:ham-ehb}
 
@@ -832,7 +888,9 @@ références des placements (sprite logiciel, sans limite de nombre).
     \texttt{\$0RGB}), une seule palette pour tout l'écran ; largeur paire
     (un octet), au plus 320×200 ; transparence par masque binaire au point
     près \cite{iigs-hwref}. Aucune couleur n'est transparente : l'index~0
-    est une couleur comme les autres.
+    est une couleur comme les autres. En palette par ligne
+    (\id{sw-shr320-scb}), 256 entrées (16 palettes de 16) et une seule
+    palette par ligne (section~\ref{sec:line-palettes}).
   \item[PC MCGA/VGA (mode 13h)] sprite logiciel, sans contrainte locale de
     couleur ; 256 couleurs parmi 262\,144 (DAC de 6~bits par composante) ;
     taille libre jusqu'à 320×200 ; transparence par masque binaire
@@ -920,6 +978,7 @@ la fenêtre des scènes (\kbd{Ctrl+E}).
   \id{yae.group.colors} & erreur & SCREEN~10/11 : pixels YJK d'un groupe sans chrominance commune à luminance paire, ou couleur absente des 12\,499 couleurs YJK à luminance paire. \\
   \id{ham.unreachable} & erreur & Amiga en HAM6 ou HAM8 : pixels d'une ligne inaccessibles (ni couleur de base, ni une seule composante changée par rapport au pixel de gauche, en gardant ses 2 bits faibles en HAM8 ; couleur de base obligatoire en début de ligne et après un pixel transparent) ; message \enquote{ligne $y$ : $N$ pixel(s) Hold-And-Modify inaccessibles à partir de x = $x$} ; section~\ref{sec:ham-ehb}. \\
   \id{a2.hgr.groups} & erreur & Apple~//e en haute résolution : un octet de 7 points de l'écran reçoit à la fois du violet ou du vert et du bleu ou de l'orange (le bit~7 de l'octet ne choisit qu'un groupe) ; message \enquote{ligne $y$, octet $n$ de la ligne (points $a$ à $b$) : violet ou vert et bleu ou orange dans le même octet ; \ldots} ; section~\ref{sec:a2-groupes}. \\
+  \id{line.palettes} & erreur & Apple IIGS en palette par ligne (\id{sw-shr320-scb}) : les points opaques d'une ligne emploient plusieurs palettes (index $\lfloor i/16 \rfloor$ différents), alors qu'un seul SCB par ligne n'en désigne qu'une ; message \enquote{ligne $y$ : $N$ palettes ($p$, $q$) ; un seul SCB par ligne, donc une seule palette} ; section~\ref{sec:line-palettes}. \\
   \id{scene.*} & --- & diagnostics des scènes (tableau~\ref{tab:diag-scenes}). \\
   \bottomrule
 \end{longtable}
@@ -936,7 +995,8 @@ une réparation)} / \ui{Mode attributs (la couleur peinte devient l'encre du
 bloc 8×8)}) ou dans la liste déroulante de la barre supérieure. Le mode
 attributs n'est proposé que pour le ZX Spectrum (ni pour les attributs
 8×1 des Thomson, ni pour ceux du SAM Coupé, ni pour les groupes YJK, ni
-pour les champs du DAI, ni pour les groupes de couleurs de l'Apple~//e) ; il est
+pour les champs du DAI, ni pour les groupes de couleurs de l'Apple~//e, ni
+pour les palettes par ligne de l'Apple IIGS) ; il est
 sélectionné automatiquement à l'ouverture ou à la création d'un projet
 Spectrum, et le mode assisté l'est pour les autres machines.
 

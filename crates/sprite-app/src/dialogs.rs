@@ -1401,6 +1401,9 @@ fn mode_info(app: &EditorApp, ui: &mut egui::Ui) {
                     Constraint::YjkGroups => {
                         "groupes YJK de 4×1 (chrominance commune, masque par groupe)".into()
                     }
+                    Constraint::LinePalette { bank } => format!(
+                        "une palette de {bank} couleurs par ligne (SCB), dans le sprite comme à l'écran"
+                    ),
                     Constraint::YjkPalette => {
                         "16 couleurs de palette (masque au pixel près) ou YJK à luminance paire (chrominance commune par groupe de 4×1, groupe opaque)".into()
                     }

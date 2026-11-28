@@ -162,6 +162,15 @@ section~\ref{sec:mat-msx2-yae}).
     entièrement opaque (\code{yae.group.mask}), tandis qu'un groupe de
     pixels de palette se masque pixel par pixel
     (section~\ref{sec:mat-msx2-yae}) ;
+  \item \code{Constraint::LinePalette \{bank\}} (28~novembre 2026, hors
+    cahier, ADR-047) : Apple IIGS à palette par ligne
+    (\code{apple2gs/sw-shr320-scb}, section~\ref{sec:mat-iigs-scb}). La
+    palette logique est une suite de palettes de \code{bank} entrées
+    (16) ; tous les pixels opaques d'une ligne ont le même
+    \code{index / bank}, parce qu'un seul SCB choisit la palette de la
+    ligne (code \code{line.palettes}). Règle évaluée ligne par ligne
+    comme \code{HoldAndModify}, mais qui vaut aussi pour les lignes de
+    l'écran : \code{screen\_constraint()} la renvoie ;
   \item \code{Constraint::UniformBlockMask \{block\}} (jalon~5, ADR-035) :
     contrainte générique sur le \emph{masque} seul. Chaque bloc
     \code{block}, aligné sur l'origine du sprite, est entièrement opaque ou
@@ -233,11 +242,14 @@ contrainte de blocs de l'écran (\code{SpectrumAttributes} : 8×8 ;
 \code{ColorsPerSpriteLine}, ni \code{HoldAndModify}, ni
 \code{AppleHgrGroups}, ni \code{YjkPalette} (règle qui dépend de la
 palette de chaque sprite, que les scènes ne vérifient donc pas,
-section~\ref{sec:mat-msx2-yae}) : la règle HAM porte sur le voisin de gauche de chaque
+section~\ref{sec:mat-msx2-yae}) ; \code{LinePalette} n'a pas de bloc
+(\code{attribute\_block()} renvoie \code{None}) mais \emph{est} une
+contrainte de l'écran, le SCB valant pour toute la ligne
+(section~\ref{sec:mat-iigs-scb}) : la règle HAM porte sur le voisin de gauche de chaque
 pixel, à l'intérieur du sprite, et ne produit ni grille de blocs ni clash
 de scène ; il en va de même des groupes de l'Apple //e, comptés en octets
 depuis le bord du sprite (\code{attribute\_block()} renvoie \code{None}
-pour ces trois variantes, si bien que \code{apple2e/sw-hgr} n'a pas de
+pour ces trois variantes et pour \code{LinePalette}, si bien que \code{apple2e/sw-hgr} n'a pas de
 damier de blocs : sa grille 7×8 vient du champ \code{grid}) ;
 \code{ModeProfile::ham() -> Option<HamMode>} renvoie la
 variante HAM du mode, s'il en a une, et \code{ModeProfile::base\_palette()
@@ -313,11 +325,12 @@ l'Oric. Le même jour, toujours à la demande de l'utilisateur, l'Apple //e
 par \code{sw-lgr}, \code{sw-dlgr} et \code{sw-dhgr},
 section~\ref{sec:mat-a2}) puis l'Apple IIGS \code{apple2gs} (même
 famille, modèles \enquote{Apple IIGS (ROM 01)} et \enquote{Apple IIGS (ROM
-03)}, mode \code{sw-shr320}, section~\ref{sec:mat-iigs}) sont ajoutés en
+03)}, mode \code{sw-shr320}, rejoint le 28~novembre par
+\code{sw-shr320-scb}, section~\ref{sec:mat-iigs}) sont ajoutés en
 fin de tableau, après le Falcon. Le
 tableau compte désormais \textbf{29~machines (les 22~familles du cahier,
 plus le Sinclair QL, l'Apple //e et l'Apple IIGS) et
-100~modes} (71 au décompte de \code{sprite-cli profiles} du 23~novembre
+101~modes} (71 au décompte de \code{sprite-cli profiles} du 23~novembre
 2026, après l'ajout des six modes graphiques du DAI ; puis \code{sw-ehb} et
 \code{sw-ham6} de l'Amiga OCS/ECS le 24, \code{sw-ham8} de l'AGA et les
 cinq modes LPIXEL et ATTRIBUTE de l'Enterprise le 25, puis les deux modes
@@ -325,9 +338,10 @@ cinq modes LPIXEL et ATTRIBUTE de l'Enterprise le 25, puis les deux modes
 et enfin la basse, la double basse et la double haute résolution de
 l'Apple //e le 26 ; 88 modes le 26~novembre au soir, puis 90 avec les
 sprites matériels du MSX2+ et du turbo~R, puis 98 le 28~novembre avec
-leurs modes bitmap SCREEN~5 à~8 et 100 le même jour avec SCREEN~10/11 :
-100 modes au décompte de \code{cargo run -q -p sprite-cli -{}- profiles}
-et 100 lignes dans \fichier{support-matrix.md}),
+leurs modes bitmap SCREEN~5 à~8, 100 le même jour avec SCREEN~10/11,
+puis 101 avec le mode à palette par ligne de l'Apple IIGS :
+101 modes au décompte de \code{cargo run -q -p sprite-cli -{}- profiles}
+et 101 lignes dans \fichier{support-matrix.md}),
 les modes \code{sw-yjk}, \code{sw-yae}, \code{hw-sprite-m2} et
 \code{sw-screen5} à \code{sw-screen8} étant comptés pour chaque machine
 qui les partage
@@ -480,7 +494,9 @@ contraintes \code{ColorsPerBlock} 8×1 (2) et \code{UniformBlockMask} 8×1.
 Les modes des machines ajoutées hors cahier sont décrits avec leur
 machine : Sinclair QL (tableau~\ref{tab:ql-modes}), Apple IIGS
 (\code{apple2gs/sw-shr320} : 16 \code{Free} parmi 4\,096, \code{Mask},
-\code{Aligned} 2, 320×200, section~\ref{sec:mat-iigs}) et Apple //e
+\code{Aligned} 2, 320×200 ; \code{sw-shr320-scb} : 256 \code{Free}
+parmi 4\,096, mêmes champs, \code{LinePalette \{bank: 16\}} ;
+tableau~\ref{tab:iigs-modes}) et Apple //e
 (\code{apple2e/sw-hgr} : 6 \code{Fixed}, \code{Mask}, \code{Aligned} 7,
 140×192 points logiques, pixel 2:1, \code{AppleHgrGroups} ;
 \code{sw-lgr} et \code{sw-dlgr} : 16 \code{Fixed}, \code{Mask},
@@ -910,9 +926,9 @@ réutilise \code{ColorsPerBlock} et la contrainte générique
 \code{UniformBlockMask} du DAI. Le Sinclair QL, ajouté hors cahier le
 26~novembre 2026 (section~\ref{sec:mat-ql}), n'en ajoute pas davantage :
 palettes \code{Fixed}, masque d'un bit, \code{SizeRule::Aligned} au
-multiple du mot. L'Apple IIGS (section~\ref{sec:mat-iigs}) n'en ajoute
-pas non plus : sa super haute résolution 320 est un mode indexé libre
-de 16~couleurs parmi 4\,096, comme le mode~0 du CPC Plus. L'Apple //e
+multiple du mot. Le mode \code{sw-shr320} de l'Apple IIGS
+(section~\ref{sec:mat-iigs}) n'en ajoute pas non plus : c'est un mode
+indexé libre de 16~couleurs parmi 4\,096, comme le mode~0 du CPC Plus. L'Apple //e
 (section~\ref{sec:mat-a2}), en revanche, a demandé une huitième variante
 de \code{Constraint}, \code{AppleHgrGroups} (ADR-043) : aucune contrainte existante
 ne dit qu'une couleur dépend de la \emph{parité} de la colonne et d'un bit
@@ -928,7 +944,12 @@ ni \code{HoldAndModify} ne disent qu'un pixel est soit une couleur de
 palette, masquable seule, soit une couleur YJK liée à son groupe ; le
 module \code{sprite\_hardware::yae} l'accompagne, et
 \code{ModeProfile::base\_palette} généralise aux deux modes la palette de
-base d'un mode direct. La
+base d'un mode direct. Le même jour, la palette par ligne de l'Apple IIGS
+(\code{sw-shr320-scb}, ADR-047, section~\ref{sec:mat-iigs-scb}) a
+demandé la dixième, \code{LinePalette \{bank\}} : aucune contrainte ne
+liait les index d'une ligne entière à un même groupe d'entrées ; le module
+\code{sprite\_hardware::line\_palette} et
+\code{ModeProfile::line\_palette} l'accompagnent. La
 figure~\ref{fig:jalon5-classes} rassemble les éléments publics ajoutés et
 leurs liens avec \crate{sprite-formats} ; sa quatrième colonne regroupe
 ceux du QL puis, en dessous, ceux de l'Apple //e et de l'Apple IIGS.
@@ -947,8 +968,8 @@ ceux du QL puis, en dessous, ceux de l'Apple //e et de l'Apple IIGS.
     machines ajoutées hors cahier : Sinclair QL (\fichier{profiles/ql.rs},
     \fichier{native/ql.rs}, \fichier{asm.rs}), Apple //e et Apple IIGS
     (\fichier{profiles/apple2.rs}, \fichier{profiles/apple2gs.rs},
-    \fichier{native/apple2.rs}, \fichier{native/apple2gs.rs},
-    \fichier{asm.rs}).}
+    \fichier{line\_palette.rs}, \fichier{native/apple2.rs},
+    \fichier{native/apple2gs.rs}, \fichier{asm.rs}).}
   \label{fig:jalon5-classes}
 \end{figure}
 
@@ -2939,9 +2960,13 @@ L'Apple IIGS est absent du cahier d'inception : il a été ajouté le
 et~03 (exigence M25 de \fichier{traceability.md}, ADR-042). Le profil
 \code{apple2gs} (\fichier{profiles/apple2gs.rs}, famille
 \enquote{Apple}, modèles \enquote{Apple IIGS (ROM 01)} et \enquote{Apple
-IIGS (ROM 03)}) ouvre un seul mode, la super haute résolution (SHR) en
-320~points, en sprites \emph{logiciels} masqués (référence
-\code{[iigs-shr]} \cite{iigs-hwref,a2-mame}) :
+IIGS (ROM 03)}) ouvre la super haute résolution (SHR) en 320~points, en
+sprites \emph{logiciels} masqués, sous deux modes : \code{sw-shr320},
+palette~0 pour tout l'écran (référence \code{[iigs-shr]}
+\cite{iigs-hwref,a2-mame}), et, depuis le 28~novembre 2026,
+\code{sw-shr320-scb}, \textbf{une palette par ligne} (référence
+\code{[iigs-scb]}, exigence M25b, ADR-047,
+section~\ref{sec:mat-iigs-scb}). Le matériel est le même :
 
 \begin{itemize}
   \item \textbf{image} : \hex{\$E1:2000}, 200~lignes de
@@ -2950,14 +2975,19 @@ IIGS (ROM 03)}) ouvre un seul mode, la super haute résolution (SHR) en
     le programme : la routine écrit donc par une \emph{adresse longue} de
     24~bits (section~\ref{sec:asm-iigs}). En mode 320, \textbf{2~points
     par octet}, quartet de poids fort = point de gauche, valeur = index
-    0--15 dans une palette (fonction \code{screen\_update\_GS} de MAME) ;
+    0--15 dans la palette de la ligne (fonction \code{screen\_update\_GS}
+    de MAME) ;
   \item \textbf{SCB} (\emph{scan-line control byte}) : un octet par
     ligne en \hex{\$E1:9D00} + ligne ; bit~7 = mode 640, bit~6 =
     interruption de fin de ligne, bit~5 = remplissage (\emph{fill mode}),
-    bits 3--0 = numéro de palette ; le profil les met \textbf{tous à~0} :
-    palette~0 et mode 320 sur tout l'écran ;
+    bits 3--0 = numéro de la palette des 320~points de la ligne ;
+    \code{sw-shr320} les met \textbf{tous à~0} (palette~0 et mode 320 sur
+    tout l'écran), \code{sw-shr320-scb} écrit dans celui de chaque ligne
+    non vide du sprite son numéro de palette, bits 7 à~4 nuls (mode 320,
+    ni interruption ni remplissage) ;
   \item \textbf{palettes} : 16 palettes de 16~mots en \hex{\$E1:9E00}
-    (32~octets par palette) ; une couleur est un mot \hex{\$0RGB} en
+    (32~octets par palette, palette~$n$ en $\hex{\$E1:9E00} + 32n$, soit
+    256~couleurs au plus à l'écran) ; une couleur est un mot \hex{\$0RGB} en
     \textbf{petit-boutiste} (octet bas $G \times 16 + B$, octet haut
     $R$), soit 4\,096~couleurs ; MAME affiche chaque composante de 4~bits
     multipliée par~17 (\hex{\$F70} → (255, 119, 0)) ;
@@ -2974,55 +3004,285 @@ IIGS (ROM 03)}) ouvre un seul mode, la super haute résolution (SHR) en
 \begin{table}[htbp]
   \centering
   \footnotesize
-  \caption[Mode de l'Apple IIGS]{Mode de l'Apple IIGS
-    (\code{profiles::apple2gs::MODES}, un seul élément).}
+  \caption[Modes de l'Apple IIGS]{Modes de l'Apple IIGS
+    (\code{profiles::apple2gs::MODES = \&[SHR320, SHR320\_SCB]},
+    constantes privées ; \code{SHR320\_SCB} reprend les champs de
+    \code{SHR320} par \code{..SHR320}).}
   \label{tab:iigs-modes}
   \begin{tabularx}{\linewidth}{@{}lX@{}}
     \toprule
     Champ & Valeur \\
     \midrule
+    \multicolumn{2}{@{}l}{\emph{\code{SHR320}}} \\
     \code{id}, \code{name} & \code{sw-shr320}, \enquote{Logiciel, super haute résolution 320×200 (16 couleurs parmi 4096)} \\
     \code{kind}, \code{screen}, \code{pixel\_aspect} & \code{Software}, 320×200, \code{SQUARE} (ratio approché, dit dans les notes) \\
     \code{color} & \code{Indexed \{ physical: Rgb \{4, 4, 4\}, max\_entries: 16, rule: Free \}} ; code = \code{r <{}< 8 | g <{}< 4 | b}, valeur du mot \hex{\$0RGB} \\
     \code{transparency}, \code{size\_rule} & \code{Mask} ; \code{Aligned \{ width\_multiple: 2, max: 320×200 \}} \\
     \code{default\_size}, \code{grid} & 16×16 ; 2×8 \\
     \code{constraints}, \code{limits} & \code{\&[]} ; \code{None} \\
-    \code{default\_palette} & palette standard du mode 320 de QuickDraw~II : \hex{000 777 841 72C 00F 080 F70 D00 FA9 FF0 0E0 4DF DAF 78F CCC FFF} (noir, gris foncé, brun, violet, bleu, vert foncé, orange, rouge, beige, jaune, vert, bleu clair, lilas, pervenche, gris clair, blanc) \\
+    \code{default\_palette} & \code{\&SHR320\_DEFAULT} (\code{[u32; 16]}), palette standard du mode 320 de QuickDraw~II : \hex{000 777 841 72C 00F 080 F70 D00 FA9 FF0 0E0 4DF DAF 78F CCC FFF} (noir, gris foncé, brun, violet, bleu, vert foncé, orange, rouge, beige, jaune, vert, bleu clair, lilas, pervenche, gris clair, blanc) \\
     \code{support}, \code{references} & \code{NativeExport} ; \code{["iigs-shr"]} \\
+    \midrule
+    \multicolumn{2}{@{}l}{\emph{\code{SHR320\_SCB} (champs différents ; les autres sont ceux de \code{SHR320})}} \\
+    \code{id}, \code{name} & \code{sw-shr320-scb}, \enquote{Logiciel, super haute résolution 320×200, une palette par ligne (16 palettes, 256 couleurs)} \\
+    \code{color} & \code{Indexed \{ physical: Rgb \{4, 4, 4\}, max\_entries: 256, rule: Free \}} ; entrée = palette × 16 + couleur \\
+    \code{constraints} & \code{\&[Constraint::LinePalette \{ bank: 16 \}]} \\
+    \code{default\_palette} & \code{\&SHR320\_SCB\_DEFAULT} (\code{[u32; 256]}) : \code{SHR320\_DEFAULT} répétée dans les 16~palettes, calculée à la compilation par une boucle \code{while} dans un bloc \code{const} \\
+    \code{references} & \code{["iigs-scb", "iigs-shr"]} \\
     \bottomrule
   \end{tabularx}
 \end{table}
 
 \paragraph{Fonction publique.} \code{pixels\_per\_byte(mode\_id: \&str) ->
-Option<u32>} renvoie \code{Some(2)} pour \code{sw-shr320} et \code{None}
-sinon : c'est le seul test d'appartenance au IIGS de l'exporteur
-\code{gs-shr} (section~\ref{sec:exp-iigs}). Le test \code{shr320\_mode}
-vérifie l'écran 320×200, les 16~entrées de la palette par défaut et
-l'invariant $320 / \mathit{points\_par\_octet} = 160$~octets par ligne.
+Option<u32>} renvoie \code{Some(2)} pour \code{sw-shr320} et
+\code{sw-shr320-scb} (\code{matches!}) et \code{None} sinon : c'est le
+seul test d'appartenance au IIGS des exporteurs \code{gs-shr} et
+\code{gs-asm} (section~\ref{sec:exp-iigs}). Le test \code{shr320\_mode}
+vérifie, pour \code{MODES[0]}, l'écran 320×200, les 16~entrées de la
+palette par défaut et l'invariant $320 / \mathit{points\_par\_octet} =
+160$~octets par ligne.
 
-\paragraph{Décisions (ADR-042).} Une \textbf{seule palette} pour l'écran
-(SCB à~0) : 16~couleurs parmi 4\,096, exactement comme les autres modes
-indexés libres, sans rien changer au modèle. Les palettes par ligne
-(jusqu'à 16~palettes choisies par les SCB, \enquote{3200~couleurs}) et le
-mode remplissage (la couleur~0 répète le point précédent) rendraient la
-couleur d'un point dépendante de sa ligne, voire de son voisin : ils
-restent prévus. Le \textbf{mode 640} n'est pas exposé : MAME attribue au
-point~0 d'un octet les couleurs 0--3 de la palette, au point~1 les
-couleurs 4--7, au point~2 les couleurs 8--11 et au point~3 les couleurs
-12--15, alors que la documentation d'Apple attribue 8--11 au point~0 ;
-le désaccord n'est pas tranché (\fichier{verification.md}, ligne
-\enquote{Mode 640}). Position à l'\textbf{octet} près (2~points), d'où
-\code{Aligned} 2 et une grille de 2~points de large ; transparence par
-masque, aucun index sacrifié.
+\paragraph{Décisions (ADR-042).} Pour \code{sw-shr320}, une \textbf{seule
+palette} pour l'écran (SCB à~0) : 16~couleurs parmi 4\,096, exactement
+comme les autres modes indexés libres, sans rien changer au modèle. Le
+\textbf{mode remplissage} (la couleur~0 répète le point précédent)
+rendrait la couleur d'un point dépendante de son voisin : il reste prévu.
+Le \textbf{mode 640} n'est pas exposé : MAME attribue au point~0 d'un
+octet les couleurs 0--3 de la palette, au point~1 les couleurs 4--7, au
+point~2 les couleurs 8--11 et au point~3 les couleurs 12--15, alors que la
+documentation d'Apple attribue 8--11 au point~0 ; le désaccord n'est pas
+tranché (\fichier{verification.md}, ligne \enquote{Mode 640}). Position à
+l'\textbf{octet} près (2~points), d'où \code{Aligned} 2 et une grille de
+2~points de large ; transparence par masque, aucun index sacrifié.
+
+\subsubsection{Une palette par ligne : \code{sw-shr320-scb} (ADR-047)}
+\label{sec:mat-iigs-scb}
+
+Référence \code{[iigs-scb]} de \fichier{verification.md} (\emph{Apple
+IIGS Hardware Reference} \cite{iigs-hwref}, MAME \code{screen\_update\_GS}
+\cite{a2-mame}), vérifiée le 28~novembre 2026. Le SCB d'une ligne choisit
+l'une des 16~palettes pour ses 320~points ; une image peut donc montrer
+jusqu'à 256~couleurs, 16 par ligne. Les images dites \enquote{3200
+couleurs} (16~couleurs par ligne × 200~lignes) rechargent les palettes
+pendant le balayage par une routine synchronisée sur le faisceau : c'est
+une astuce logicielle, pas un mode du VGC, et elle n'est pas modélisée.
+
+\paragraph{Modèle de l'éditeur.} Le mode est \textbf{indexé à
+256~entrées} : les 16~palettes du VGC sont mises bout à bout, et
+l'entrée $16p + c$ est la couleur~$c$ de la palette~$p$. La palette
+d'une ligne se lit donc directement sur ses index (\code{index / 16}),
+et tous les outils indexés (pinceau, remplissage, palette, conversion)
+restent utilisables sans type de pixel nouveau. La règle tient dans une
+nouvelle variante de \code{Constraint} (la dixième), avec son
+paramètre :
+
+\begin{lstlisting}[language=Rust,caption={[Mode \code{sw-shr320-scb}]Constante
+  \code{SHR320\_SCB} (\fichier{crates/sprite-hardware/src/profiles/apple2gs.rs},
+  copie exacte).},label={lst:shr320-scb}]
+const SHR320_SCB: ModeProfile = ModeProfile {
+    id: "sw-shr320-scb",
+    name: "Logiciel, super haute résolution 320×200, une palette par ligne (16 palettes, 256 couleurs)",
+    color: ColorModel::Indexed {
+        physical: RGB12,
+        max_entries: 256,
+        rule: PaletteRule::Free,
+    },
+    constraints: &[Constraint::LinePalette { bank: 16 }],
+    default_palette: &SHR320_SCB_DEFAULT,
+    notes: "Entrée = palette × 16 + couleur ; une seule palette par ligne (SCB en $E1:9D00 + ligne), \
+            dans le sprite comme à l'écran. 2 points par octet, 160 octets par ligne en $E1:2000 ; \
+            16 palettes de 16 mots $0RGB en $E1:9E00. L'export écrit le SCB des lignes non vides du \
+            sprite. Position à l'octet près (2 points). Ratio de pixel approché.",
+    references: &["iigs-scb", "iigs-shr"],
+    ..SHR320
+};
+\end{lstlisting}
+
+\begin{itemize}
+  \item \code{Constraint::LinePalette \{ bank: u8 \}} : la palette logique
+    est une suite de palettes de \code{bank} entrées (16 sur le IIGS) ;
+    tous les pixels \emph{opaques} d'une ligne appartiennent à la même
+    palette (même \code{index / bank}) ; les pixels transparents ne
+    comptent pas ;
+  \item \code{ModeProfile::line\_palette() -> Option<u8>} renvoie
+    \code{bank} pour un tel mode, \code{None} sinon ; c'est le test
+    qu'emploient la conversion, l'import, les exporteurs et l'interface
+    (infobulle \enquote{\texttt{index $v$ (palette $p$, couleur $c$)}} du
+    survol et de la palette, description de la contrainte dans le
+    dialogue d'informations du mode) ;
+  \item \code{attribute\_block()} renvoie \code{None} : pas de damier de
+    blocs ; \code{screen\_constraint()} renvoie au contraire la contrainte,
+    qui vaut aussi pour l'\emph{écran} : le SCB s'applique à toute la ligne,
+    donc deux sprites qui partagent une ligne d'une scène doivent employer
+    la même palette (ADR-047). \code{validate\_scene} le vérifie sur
+    l'image assemblée, par une branche propre aux modes à palette par
+    ligne et avec les index d'origine des pixels
+    (\code{CompositeKind::ClutIndex}), code \code{scene.attr-clash}, test
+    \code{scene::tests::iigs\_one\_palette\_per\_screen\_line}
+    (section~\ref{sec:scene-validation}) ; ce contrôle date du
+    28~novembre 2026 au soir, la première version du mode ne l'ayant pas.
+\end{itemize}
+
+\paragraph{Validation.} \code{block\_issues} prend des blocs d'une ligne
+de la largeur de la frame, comme pour \code{HoldAndModify}, et compte les
+palettes distinctes des index opaques de la ligne
+(\code{line\_palette::banks}) : plus d'une donne le code
+\code{line.palettes}, de sévérité erreur, avec
+\code{BlockProblem::LinePalettes \{ count \}}. Le message nomme la ligne et
+les palettes, par exemple \enquote{\texttt{ligne 0 : 2 palettes (2, 3) ;
+un seul SCB par ligne, donc une seule palette}}, et suggère
+\enquote{\texttt{n'employer sur la ligne que les entrées d'une palette
+(réparation assistée : palette majoritaire, couleurs les plus
+proches)}}. Le test \code{line\_palette\_positive\_and\_negative}
+(\fichier{validate.rs}) peint un sprite 8×2 en palette~2 sur la ligne~0
+et en palette~15 sur la ligne~1 (conforme), puis l'entrée $48 + 1$
+(palette~3) au point (5, 0) : seul \code{line.palettes} est produit,
+avec \enquote{\texttt{2 palettes (2, 3)}} dans le message.
+
+\paragraph{Réparation.} La fonction privée \code{repair\_line\_palette}
+(\fichier{repair.rs}) garde, pour chaque ligne signalée, la palette
+\textbf{majoritaire en nombre de pixels} (à égalité, celle de plus petit
+numéro) et ramène chaque autre pixel opaque à la couleur la plus proche
+de cette palette (\code{line\_palette::nearest\_in\_bank}, écart
+quadratique RVB) ; action \enquote{\texttt{$n$ ligne(s) ramenée(s) à une
+seule palette ($m$ pixel(s) recolorés)}} ; \code{choose\_kept} ne retire
+rien pour cette contrainte (\code{usize::MAX}). Dans le test ci-dessus,
+la palette par défaut répétant la même palette, le point (5, 0) devient
+l'entrée $32 + 1$.
+
+\paragraph{Construction des palettes.} Le module
+\code{sprite\_hardware::line\_palette} (\fichier{line\_palette.rs})
+regroupe la règle et les algorithmes :
+\code{bank\_of(v, bank) -> u32} (palette d'une valeur, \code{v / bank}),
+\code{banks(values, bank) -> Vec<u32>} (palettes distinctes, ordre
+croissant), \code{nearest\_in\_bank(c, colors, bank, size) ->
+Option<(Px, u32)>} (entrée la plus proche dans une palette : index
+global et écart), \code{best\_bank(row, colors, size) -> Option<(u32,
+u32)>} (palette qui minimise la somme des écarts d'une ligne de couleurs)
+et \code{build\_banks} (listing~\ref{lst:build-banks},
+figure~\ref{fig:iigs-scb}). \code{build\_banks} répartit d'abord les
+lignes non vides en \code{banks} classes de lignes \emph{consécutives}
+(ligne~$i$ dans la classe $i \cdot \mathit{banks} / n$), puis, au plus
+quatre fois : calcule la palette de chaque classe par
+\code{quantize::free\_palette} (coupe médiane pondérée sur les couleurs
+ramenées à la palette physique, complétée par du noir), réaffecte chaque
+ligne à sa palette la plus fidèle (\code{best\_bank}) et s'arrête si
+l'affectation ne change plus. Le résultat a toujours
+$\mathit{banks} \times \mathit{size}$ codes (256 sur le IIGS). C'est une
+heuristique déterministe, pas un optimum : elle garantit seulement que
+chaque palette est tirée des lignes qui l'emploient.
+
+\begin{lstlisting}[language=Rust,caption={[\code{build\_banks}]Fonction
+  \code{line\_palette::build\_banks}
+  (\fichier{crates/sprite-hardware/src/line\_palette.rs}, copie exacte).},label={lst:build-banks}]
+/// Construit `banks` palettes de `size` couleurs pour des lignes de
+/// couleurs (pixels opaques de chaque ligne) : classes initiales de lignes
+/// consécutives, puis quelques itérations « palette de chaque classe
+/// (coupe médiane) / chaque ligne dans la palette la plus fidèle ». Les
+/// palettes vides sont complétées par du noir ; le résultat a toujours
+/// `banks × size` entrées.
+pub fn build_banks(
+    rows: &[Vec<Rgba8>],
+    physical: PhysicalPalette,
+    banks: usize,
+    size: usize,
+) -> Vec<HwColor> {
+    let rows: Vec<&Vec<Rgba8>> = rows.iter().filter(|r| !r.is_empty()).collect();
+    let black = physical.nearest(Rgba8::BLACK);
+    let mut assign: Vec<usize> = (0..rows.len())
+        .map(|i| i * banks / rows.len().max(1))
+        .collect();
+    let mut codes = vec![black; banks * size];
+    for _ in 0..4 {
+        for b in 0..banks {
+            let mut counts: std::collections::BTreeMap<u32, (Rgba8, usize)> =
+                std::collections::BTreeMap::new();
+            for (r, _) in rows.iter().zip(&assign).filter(|(_, a)| **a == b) {
+                for &c in r.iter() {
+                    let q = physical.to_rgba(physical.nearest(c)).unwrap_or(c);
+                    counts.entry(q.to_rgb24()).or_insert((q, 0)).1 += 1;
+                }
+            }
+            let uniq: Vec<(Rgba8, usize)> = counts.into_values().collect();
+            let mut bank = crate::quantize::free_palette(physical, size, None, &uniq);
+            bank.resize(size, black);
+            codes[b * size..(b + 1) * size].copy_from_slice(&bank);
+        }
+        let colors: Vec<Rgba8> = codes
+            .iter()
+            .map(|&c| physical.to_rgba(c).unwrap_or(Rgba8::BLACK))
+            .collect();
+        let next: Vec<usize> = rows
+            .iter()
+            .map(|r| best_bank(r, &colors, size as u8).map_or(0, |(b, _)| b as usize))
+            .collect();
+        if next == assign {
+            break;
+        }
+        assign = next;
+    }
+    codes
+}
+\end{lstlisting}
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/fig-iigs-scb.tex}}
+  \caption[Apple IIGS : palette par ligne]{Apple IIGS, une palette par
+    ligne (\code{sw-shr320-scb}) : en haut, format \code{.gsc} avec le
+    vecteur \code{scb\_reference\_vectors} et son affichage par
+    \code{gs\_draw\_scb} (SCB, image, palettes de la banque \hex{\$E1}) ;
+    en bas, construction des 16~palettes par
+    \code{line\_palette::build\_banks} (\fichier{native/apple2gs.rs},
+    \fichier{asm.rs}, \fichier{line\_palette.rs}).}
+  \label{fig:iigs-scb}
+\end{figure}
+
+\paragraph{Conversion et import.} \code{convert\_project} relève, pour
+chaque palette source, les lignes de pixels opaques de toutes les frames
+rendues (\code{palette\_rows}) ; vers un mode à palette par ligne, la
+palette convertie est \code{build\_banks(rows, physical, max\_entries /
+bank, bank)} au lieu de \code{build\_palette}, avec la perte
+\enquote{\texttt{palette « \dots{} » : 16 palettes de 16 couleurs
+construites à partir des lignes du dessin}}. Chaque frame passe ensuite
+par la fonction privée \code{approximate\_lines} : chaque ligne prend la
+palette la plus fidèle aux couleurs \emph{d'origine}
+(\code{best\_bank}), et chacun de ses pixels la couleur la plus proche de
+cette palette ; les pixels qui s'écartent \emph{en plus} de leur couleur
+d'origine s'ajoutent à la perte \enquote{\texttt{N pixel(s) ont changé de
+couleur}}. Le test \code{rgba\_to\_iigs\_line\_palettes\_is\_compliant}
+(\fichier{convert.rs}) convertit le projet RGBA de test vers
+\code{apple2gs/sw-shr320-scb} sans erreur, avec 256~entrées et la perte
+\enquote{16 palettes}. L'import d'une image (\code{import\_image},
+\fichier{import.rs}) fait de même : avec \code{PaletteStrategy::Rebuild},
+la palette est \code{build\_banks} sur les lignes de l'image (pixels dont
+l'alpha atteint le seuil), avec la note \enquote{\texttt{16 palettes de 16
+couleurs construites à partir des lignes de l'image}} ; quelle que soit
+la stratégie, chaque ligne de chaque cellule est ensuite ramenée à sa
+meilleure palette après la quantification.
+
+\paragraph{Export.} Les exporteurs \code{gs-shr} et \code{gs-asm}
+acceptent les deux modes ; en \code{sw-shr320-scb}, chaque ligne des
+données commence par son numéro de palette (\hex{\$FF} pour une ligne
+entièrement transparente, dont le SCB n'est pas touché), le fichier
+\code{.pal} contient les 16~palettes (512~octets) et la routine
+\code{gs\_draw\_scb} écrit le SCB des lignes non vides
+(sections~\ref{sec:exp-iigs} et~\ref{sec:asm-iigs}). Une ligne du sprite
+fixe ainsi la palette de \emph{toute} la ligne de l'écran : le décor de
+ces lignes s'affiche avec la palette du sprite. C'est le comportement du
+matériel, que le manifeste et les manuels signalent (ADR-047).
+Vérification dans MAME, ROM~03 et~01 : section~\ref{sec:verif-iigs}.
 
 \paragraph{Modes prévus.} \code{planned::APPLE2GS} garde deux entrées :
 \enquote{Super haute résolution 640×200} (\enquote{640×200, 4 couleurs
 par point selon sa colonne (sous-palettes de 4).}, note \enquote{MAME et
 la documentation d'Apple ne répartissent pas les sous-palettes de la même
-façon : à vérifier.}) et \enquote{Palettes par ligne, mode remplissage}
-(\enquote{16 palettes choisies par les SCB (3200 couleurs), couleur 0
-répétée (fill mode).}). Vérification dans MAME :
-section~\ref{sec:verif-iigs}.
+façon : à vérifier.}) et \enquote{Mode remplissage} (\enquote{SCB bit 5 :
+la couleur 0 répète le point précédent (fill mode).}, note \enquote{Les
+palettes par ligne sont éditables (sw-shr320-scb) ; les images « 3200
+couleurs » (palettes rechargées pendant le balayage) ne sont pas un mode
+matériel.}). L'entrée \enquote{Palettes par ligne, mode remplissage} du
+26~novembre 2026 a été réduite au seul remplissage le 28~novembre.
 
 \subsection{Apple //e : haute, basse et double résolutions (ajout hors cahier)}
 \label{sec:mat-a2}
@@ -3513,6 +3773,7 @@ couvertes par aucune erreur de \code{before}. C'est la règle du mode strict
   \code{block.mask} & erreur & bloc partiellement transparent (\code{UniformBlockMask}, \code{BlockProblem::PartialMask} ; champs 8×1 du DAI en 16~couleurs, cellules 8×1 de l'Enterprise en ATTRIBUTE ; jalon~5) \\
   \code{ham.unreachable} & erreur & pixels d'une ligne inaccessibles en Hold-And-Modify : ni couleur de base, ni une seule composante changée par rapport au pixel de gauche, ou \enquote{modifier} en début de segment ; en HAM8, aussi une composante dont les 2~bits faibles diffèrent (\code{BlockProblem::HamUnreachable}, Amiga HAM6 et HAM8 ; un diagnostic par ligne ; jalon~5) \\
   \code{a2.hgr.groups} & erreur & Apple //e, haute résolution (\code{AppleHgrGroups}, \code{BlockProblem::HgrGroups \{byte\}}) : violet ou vert et bleu ou orange dont les points allumés tombent dans le même octet de 7~points de l'écran ; un diagnostic par octet fautif, région = points logiques qui touchent l'octet (hors cahier, 26~novembre 2026) \\
+  \code{line.palettes} & erreur & Apple IIGS à palette par ligne (\code{LinePalette}, \code{BlockProblem::LinePalettes \{count\}}) : pixels opaques d'une même ligne du sprite dans plusieurs palettes (\code{index / 16} différents) ; un diagnostic par ligne, message qui énumère les palettes (hors cahier, 28~novembre 2026) \\
   \midrule
   \multicolumn{3}{@{}l}{\emph{Codes de scène} (\fichier{scene.rs}, \code{location.scene} renseigné)} \\
   \code{scene.missing-sprite} & erreur & aucun sprite ne porte l'identifiant du placement \\
@@ -3521,7 +3782,7 @@ couvertes par aucune erreur de \code{before}. C'est la règle du mode strict
   \code{scene.per-line} & erreur & plus de \code{max\_per\_line} sprites sur une suite de lignes (un diagnostic par bande) \\
   \code{scene.uniform-size} & erreur & deux placements de tailles différentes alors que la taille est un réglage global \\
   \code{scene.unaligned} & avertissement & placement non aligné sur les blocs d'attributs de l'écran \\
-  \code{scene.attr-clash} & erreur & bloc de l'écran non conforme sur l'image assemblée \\
+  \code{scene.attr-clash} & erreur & bloc de l'écran non conforme sur l'image assemblée ; Apple IIGS à palette par ligne : ligne de l'écran où les sprites emploient plusieurs palettes \\
   \code{scene.combine-unsupported} & avertissement & placement marqué \code{combine} alors que \code{limits.or\_combine} est faux (jalon~3) : ignoré ; suggestion \enquote{décocher la case « OU » du placement} \\
   \code{scene.combine-first} & avertissement & placement~0 marqué \code{combine} : aucun sprite plus prioritaire avec lequel se combiner (jalon~3) \\
   \bottomrule
@@ -3576,7 +3837,12 @@ règle de comptage :
     blocs d'une ligne et délègue à \code{hgr\_row\_issues}, qui compte les
     \emph{groupes} de couleurs par octet de 7~points de l'écran et produit
     un \code{a2.hgr.groups} (\code{BlockProblem::HgrGroups \{byte\}}) par
-    octet qui mêle violet/vert et bleu/orange (section~\ref{sec:mat-a2}).
+    octet qui mêle violet/vert et bleu/orange (section~\ref{sec:mat-a2}) ;
+  \item \code{LinePalette \{bank\}} (hors cahier, ADR-047) prend aussi des
+    blocs d'une ligne ; elle compte les palettes distinctes des index de
+    \code{usage} (\code{line\_palette::banks}) et produit un
+    \code{line.palettes} (\code{BlockProblem::LinePalettes \{count\}}) dès
+    qu'il y en a plus d'une (section~\ref{sec:mat-iigs-scb}).
 \end{itemize}
 
 Comme pour les autres contraintes, une largeur de sprite non multiple du bloc
@@ -3691,11 +3957,28 @@ placement précis) ; les régions sont en \textbf{coordonnées de la scène}.
     \code{None} : seul \code{scene.unaligned} (blocs 4×1) est produit,
     sans clash composite (section~\ref{sec:mat-msx2-yae}). Le message dépend du problème : couleurs en trop, moitiés
     de CLUT mélangées, groupe YJK sans chrominance commune ou groupe YJK
-    partiellement couvert (sa chrominance se mélangerait à celle du fond).
+    partiellement couvert (sa chrominance se mélangerait à celle du fond) ;
+  \item \textbf{Palette par ligne} (sinon, si \code{mode.line\_palette()}
+    existe ; Apple IIGS \code{sw-shr320-scb}, 28~novembre 2026) : pas de
+    bloc, donc pas de \code{scene.unaligned}, mais le même
+    \code{composite\_clash}, avec \code{LinePalette} pour contrainte
+    d'écran et l'\emph{index} d'origine de chaque pixel
+    (\code{CompositeKind::ClutIndex} : \code{index / 16} est la palette du
+    SCB) ; chaque ligne de l'écran où les sprites emploient plusieurs
+    palettes donne un \code{scene.attr-clash}, de message
+    \enquote{\texttt{ligne $y$ de la scène : les sprites qui s'y trouvent
+    emploient $n$ palettes ; le SCB d'une ligne n'en choisit qu'une}} et
+    de suggestion \enquote{\texttt{décaler un sprite verticalement ou faire
+    employer la même palette aux sprites de cette ligne}}. Avant cette
+    branche, la règle n'était \emph{pas} vérifiée dans les scènes : la
+    contrainte, sans bloc, n'atteignait pas \code{composite\_clash}, et
+    la renumérotation des codes (\code{Codes}) aurait de toute façon
+    perdu le numéro de palette.
 \end{enumerate}
 
 \begin{table}[htbp]
   \centering
+  \small
   \caption{Tests de la validation de scène (\fichier{crates/sprite-hardware/src/scene.rs}).}
   \label{tab:scene-tests}
   \begin{tabularx}{\linewidth}{@{}lX@{}}
@@ -3710,6 +3993,7 @@ placement précis) ; les régions sont en \textbf{coordonnées de la scène}.
     \code{sam\_scene\_checks\_clut\_halves\_across\_sprites} & SAM MODE~2 : index~2 (4 colonnes) puis index~5 à côté dans la même cellule : aucun clash ; index~10 à la place du~5 : \code{scene.attr-clash} \enquote{moitiés de la CLUT} dans \code{Rect::new(0, 0, 8, 1)} \\
     \code{sam\_scene\_with\_many\_indices\_has\_no\_false\_clash} & neuf sprites (index 0 à~8) dont les index~1 et~0 partagent une cellule : aucun clash (l'ancienne renumérotation leur donnait les rangs 8 et~7) ; index~9 à la place du~0 : un clash \\
     \code{yjk\_scene\_checks\_groups\_of\_the\_composite} & MSX2+ : deux sprites superposés rouge/rouge : aucun clash ; rouge, rouge, cyan, cyan dans un groupe : clash \enquote{chrominance commune} dans \code{Rect::new(0, 0, 4, 1)} ; sprite opaque en $x = 2$ : \code{scene.unaligned} et clash \enquote{partiellement couvert} \\
+    \code{iigs\_one\_palette\_per\_screen\_line} & Apple IIGS \code{sw-shr320-scb}, deux sprites 16×16 en palette~0 (index~1) et~1 (index~23) : sur des lignes différentes (y = 0 et~16), aucun diagnostic ; côte à côte en $y = 10$, 16~\code{scene.attr-clash} (lignes 10 à~25), message \enquote{2 palettes} ; second sprite repeint en palette~0 (index~7) : aucun diagnostic (28~novembre 2026) \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -3729,7 +4013,7 @@ CPC Plus) ne sont pas rendues : \code{render\_scene} dessine seulement les
 sprites sur un fond.
 
 \code{BrightHalves} et \code{YjkGroups} sont vérifiées en scène depuis le
-23~novembre 2026 ; \code{UniformBlockMask} ne l'est pas, faute d'être la
+23~novembre 2026, \code{LinePalette} (Apple IIGS) depuis le 28~novembre ; \code{UniformBlockMask} ne l'est pas, faute d'être la
 contrainte d'écran du mode (section~\ref{sec:mat-dai}) : sur une scène DAI
 en 16~couleurs, seules les deux couleurs par champ de l'image assemblée et
 l'alignement sur 8~points sont contrôlés. Auparavant, l'image assemblée numérotait les codes par
@@ -3892,13 +4176,24 @@ silencieusement. Réparations disponibles :
     donc la passe (\code{repair\_hgr\_once}) tant que
     \code{block\_issues} trouve un conflit, au plus une fois par octet (un
     conflit ne se propage que vers la droite) ; test
-    \code{repair::tests::hgr\_repair\_reaches\_compliance}.
+    \code{repair::tests::hgr\_repair\_reaches\_compliance} ;
+  \item \code{LinePalette} (Apple IIGS, hors cahier, ADR-047) →
+    \code{repair\_line\_palette} : pour chaque ligne signalée, la palette
+    qui a le plus de pixels opaques est gardée (à égalité, la plus petite),
+    et chaque pixel d'une autre palette prend la couleur la plus proche
+    de celle-ci (\code{line\_palette::nearest\_in\_bank}) ; action
+    \enquote{\texttt{n ligne(s) ramenée(s) à une seule palette (m
+    pixel(s) recolorés)}} ; \code{choose\_kept} ne retire rien
+    (\code{usize::MAX}) ; test
+    \code{validate::tests::line\_palette\_positive\_and\_negative}
+    (section~\ref{sec:mat-iigs-scb}).
 \end{itemize}
 
-Le commentaire de module \code{//!} de \fichier{repair.rs} énumère
-désormais toutes ces réparations, DAI, HAM et SCREEN~10/11 compris, et
-\code{repair\_yjk}, \code{repair\_yae} et \code{repair\_uniform\_mask}
-ont chacune leur commentaire \code{///}.
+Le commentaire de module \code{//!} de \fichier{repair.rs} énumère toutes
+ces réparations, y compris celles des groupes HGR de l'Apple //e et de la
+palette par ligne du IIGS ; \code{repair\_yjk}, \code{repair\_yae},
+\code{repair\_uniform\_mask} et \code{repair\_line\_palette} ont chacune
+leur commentaire \code{///}.
 
 \section{Résolution du color clash (\fichier{clash.rs})}
 \label{sec:clash}
@@ -4030,6 +4325,15 @@ Points à connaître :
     dimensions ramenées au plus à l'écran (40×48, 80×48 ou 140×192) par
     \code{fit\_size}, chaque couleur prend la plus proche des 16, et aucune
     réparation de blocs n'intervient (pas de contrainte) ;
+  \item vers l'Apple IIGS à palette par ligne (\code{apple2gs/sw-shr320-scb},
+    \code{LinePalette}, 28~novembre 2026), la palette reçoit les
+    16~palettes de \code{line\_palette::build\_banks}, construites à partir
+    des lignes de pixels opaques des frames rendues (\code{palette\_rows}),
+    puis la fonction privée \code{approximate\_lines} donne à chaque ligne
+    sa palette la plus fidèle aux couleurs d'origine, \emph{même} sans
+    \code{repair\_blocks} (test
+    \code{rgba\_to\_iigs\_line\_palettes\_is\_compliant},
+    section~\ref{sec:mat-iigs-scb}) ;
   \item la réparation des blocs n'est appliquée que si
     \code{ConversionOptions::repair\_blocks} est vrai et que le mode cible a des
     contraintes ;
@@ -4057,7 +4361,7 @@ jamais appliqués silencieusement}. Les clés entre crochets (\code{[zx-ula]},
 \code{[atari-falcon]}, \code{[archimedes-vidc]}, \code{[msx2plus-yjk]},
 \code{[msx-turbo-r]}, \code{[msx2plus-sprites]}, \code{[msx2plus-yae]}, \code{[amiga-planar]}, \code{[v9938-bitmap]},
 \code{[enterprise-nick]}, \code{[dai-pgg]}, \code{[amiga-ham-ehb]}\dots{} et,
-hors cahier, \code{[ql-screen]}, \code{[iigs-shr]},
+hors cahier, \code{[ql-screen]}, \code{[iigs-shr]}, \code{[iigs-scb]},
 \code{[apple2-hgr]}, \code{[apple2-lores]} et \code{[apple2-dhgr]}) sont
 celles du champ \code{references} des profils (exception : la machine
 \code{msx-turbo-r} réutilise les modes du MSX2+, dont les champs citent
@@ -4070,7 +4374,8 @@ logiciels du CPC Plus, les modes bitmap du MSX2, l'Enterprise et le DAI ;
 25 novembre pour le HAM8 et les modes LPIXEL et ATTRIBUTE de
 l'Enterprise ; 26 novembre pour le Sinclair QL, l'Apple //e,
 l'Apple IIGS, l'exécution du turbo~R et les sprites matériels du MSX2+ et
-du turbo~R ; 28 novembre pour leurs modes SCREEN~5 à~8 et SCREEN~10/11) ;
+du turbo~R ; 28 novembre pour leurs modes SCREEN~5 à~8 et SCREEN~10/11
+et pour la palette par ligne de l'Apple IIGS) ;
 méthode :
 recherche documentaire puis tests de
 conformité. La section \enquote{Vérifications en émulateur (jalons 2 à 4)} du
@@ -4133,9 +4438,10 @@ Falcon), CSpect, dcmoto, Oricutron et, au jalon~5, DOSBox, MAME et sQLux ;
     \code{enterprise-nick} & Nick Chip Programmers Guide \cite{ep-nick-guide} (LPT, octet de mode, pixels, couleurs, FIXBIAS), documentation de Dave \cite{ep-dave} (pagination, interruptions), spécification d'EXOS~2.1 \cite{ep-exos} (application de type~5), code de MAME~0.264 \cite{ep-mame-nick} (\fichier{nick.cpp} : \code{do\_lpixel}, \code{do\_attr}, rechargement de LD1 ; \fichier{ep64.cpp}, \fichier{dave.cpp}), traduction de la documentation de Nick \cite{ep-nick-translation} (moins fiable) ; désaccords consignés ; vérifié dans MAME~0.264 (\code{ep128}) par comparaison exacte des couleurs \\
     \code{v9938-bitmap} & V9938 Technical Data Book \cite{grauw-v9938} (registres de mode, accès à la VRAM par R\#14 et le port \hex{\&99}, palette), MSX2 Technical Handbook \cite{msx2-th} (chapitre~4) ; vérifié dans openMSX~19.1 \cite{openmsx} (C-BIOS MSX2, capture brute double) ; niveaux affichés par openMSX non linéaires, confiance moyenne pour l'aperçu seulement \\
     \midrule
-    \multicolumn{2}{@{}l}{\emph{Hors cahier (ajouts de l'utilisateur, 26~novembre 2026)}} \\
+    \multicolumn{2}{@{}l}{\emph{Hors cahier (ajouts de l'utilisateur, 26 et 28~novembre 2026)}} \\
     \code{ql-screen} & QL Technical Guide \cite{ql-techguide} (écran, \code{MC\_STAT}), code de sQLux \cite{ql-sqlux} (\fichier{src/SDL2screen.c} : \code{emulatorUpdatePixelBufferQL}, \code{QLcolors} ; \fichier{QL\_hardware.c} : \code{SetDisplay}) ; vérifié dans sQLux (ROM Minerva~1.98) par comparaison exacte des couleurs \\
     \code{iigs-shr} & Apple IIGS Hardware Reference \cite{iigs-hwref} (image, SCB, palettes, NEWVIDEO), code de MAME~0.264 \cite{a2-mame} (\fichier{apple2video.cpp} : \code{screen\_update\_GS} ; \fichier{apple2gs.cpp} : \code{auxram0000\_w}) ; vérifié dans MAME (\code{apple2gs}, ROM~03, et \code{apple2gsr1}, ROM~01) par comparaison exacte ; mode 640 en désaccord MAME/Apple, non exposé \\
+    \code{iigs-scb} & mêmes sources (SCB : bits 3--0 = palette de la ligne ; 16~palettes en \hex{\$E1:9E00} + 32~$n$), consultées le 28~novembre 2026 ; vérifié dans MAME (\code{apple2gs} et \code{apple2gsr1}) par comparaison exacte avec un modèle de l'écran qui comprend les 200~SCB et les 256~couleurs ; images \enquote{3200 couleurs} non modélisées \\
     \code{apple2-hgr} & Apple IIe Technical Reference Manual \cite{a2e-techref}, \emph{Understanding the Apple IIe} \cite{a2e-sather}, code de MAME~0.264 \cite{a2-mame} (\fichier{apple2video.cpp} : \code{hgr\_update}, \code{artifact\_color\_lut}, \code{apple2\_palette}) ; vérifié dans MAME (\code{apple2e}) par comparaison exacte au rendu de l'algorithme de MAME ; modèle en points logiques : choix de l'éditeur (ADR-043) \\
     \code{apple2-lores} & Apple IIe Technical Reference Manual \cite{a2e-techref}, \emph{Understanding the Apple IIe} \cite{a2e-sather}, code de MAME~0.264 \cite{a2-mame} (\fichier{apple2video.cpp} : \code{lores\_update}, \code{dlores\_update}), lu le 26~novembre 2026 ; vérifié dans MAME (\code{apple2e}) par comparaison exacte aux blocs attendus, LGR et DLGR ; rotation du quartet auxiliaire d'après MAME (ADR-044) \\
     \code{apple2-dhgr} & Apple IIe Technical Reference Manual \cite{a2e-techref}, note technique \emph{Apple IIe \#3, Double High-Resolution Graphics} \cite{a2e-tn3}, code de MAME~0.264 \cite{a2-mame} (\fichier{apple2video.cpp} : \code{dhgr\_update}, rendu en 80~colonnes) ; vérifié dans MAME (\code{apple2e}) par comparaison exacte au rendu de l'algorithme de MAME ; motif $\mathrm{rotr4}(c)$ déduit de cet algorithme (ADR-044) \\
@@ -4151,8 +4457,8 @@ ADR-034, et enfin le DAI avec ses modes graphiques, ADR-035, complétés
 par le 528~points, ADR-040). Les modes prévus des machines ajoutées hors
 cahier --- Sinclair QL (\code{planned::QL} : second écran et
 clignotement) et Apple IIGS
-(\code{planned::APPLE2GS} : 640×200, palettes par ligne et mode
-remplissage) ; l'Apple //e n'en a plus depuis l'ouverture de ses trois
+(\code{planned::APPLE2GS} : 640×200 et mode remplissage ; les
+palettes par ligne sont éditables depuis le 28~novembre 2026, ADR-047) ; l'Apple //e n'en a plus depuis l'ouverture de ses trois
 modes à 16~couleurs, ADR-044 ---, les modes
 prévus du DAI (\code{planned::DAI} : modes caractères,
 changement de registre par ligne), ceux de
@@ -4325,7 +4631,20 @@ pas diverger du code.
     \code{YjkGroups} et \code{UniformBlockMask} au jalon~5, ADR-027,
     ADR-029 et ADR-035 ; \code{YjkPalette}, ADR-046, exclue de
     \code{screen\_constraint} parce qu'elle dépend de la palette de chaque
-    sprite). Une règle générique et paramétrée
+    sprite ; \code{LinePalette}, ADR-047, incluse parce que le SCB vaut
+    pour toute la ligne de l'écran). Une contrainte d'écran est vérifiée
+    sur l'image assemblée de la scène (\code{composite\_clash},
+    \fichier{scene.rs}), dont \code{CompositeKind::for\_mode} choisit ce
+    que garde chaque pixel : rang du code matériel (\code{Codes}, par
+    défaut en mode indexé), index d'origine (\code{ClutIndex}, seulement
+    pour \code{BrightHalves} et \code{LinePalette}) ou couleur directe ; une règle qui porte sur
+    l'\emph{index}, comme \code{BrightHalves} ou \code{LinePalette}, doit
+    y obtenir \code{ClutIndex} (c'est le cas des deux depuis le
+    28~novembre 2026). Enfin, \code{validate\_scene} n'appelle
+    \code{composite\_clash} que dans la branche des modes qui ont un
+    \code{attribute\_block()} ; une contrainte d'écran sans bloc, comme
+    \code{LinePalette}, demande sa propre branche (voir la
+    section~\ref{sec:scene-validation}). Une règle générique et paramétrée
     (\code{UniformBlockMask \{block\}}) est préférable à une règle propre à
     une machine quand elle peut resservir : introduite pour le DAI, elle a
     servi telle quelle au mode ATTRIBUTE de l'Enterprise (ADR-039). Si la réparation ne se

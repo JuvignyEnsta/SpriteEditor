@@ -12,6 +12,14 @@
 //!   masque) OR données`.
 //! - **Palette** (`.pal`) : 16 mots `$0RGB` en **petit-boutiste** (octet bas
 //!   `G << 4 | B`, octet haut `R`), à copier en `$E1:9E00` (palette 0).
+//!
+//! **Palette par ligne** (`sw-shr320-scb`, référence `[iigs-scb]`,
+//! [`encode_frame_scb`]) : pour chaque ligne, un octet de **palette**
+//! (numéro 0–15 à écrire dans le SCB de la ligne d'écran, `$FF` pour une
+//! ligne entièrement transparente, dont le SCB n'est pas touché), puis les
+//! couples (masque, données) comme ci-dessus, données = `index & 15`. Les
+//! 16 palettes (`.pal`, [`encode_palettes`]) : 512 octets à copier en
+//! `$E1:9E00`, palette `n` en `$E1:9E00 + 32 n`.
 
 use crate::error::FormatError;
 use sprite_core::{Frame, HwColor, Point, Transparency};
@@ -79,6 +87,98 @@ pub fn decode_frame(
     Ok(out)
 }
 
+/// Encode une frame à palette par ligne : par ligne, octet de palette
+/// (`$FF` si la ligne est entièrement transparente) puis couples (masque,
+/// données).
+///
+/// # Erreurs
+/// Largeur impaire, index ≥ 256, ligne à plusieurs palettes.
+pub fn encode_frame_scb(frame: &Frame, t: Transparency) -> Result<Vec<u8>, FormatError> {
+    let size = frame.size();
+    if !size.width.is_multiple_of(2) {
+        return Err(FormatError::Unsupported(format!(
+            "largeur {} impaire",
+            size.width
+        )));
+    }
+    let mut out = Vec::with_capacity((size.height * (size.width + 1)) as usize);
+    for y in 0..size.height as i32 {
+        let mut bank = None;
+        let mut line = Vec::with_capacity(size.width as usize);
+        for bx in (0..size.width as i32).step_by(2) {
+            let (mut mask, mut data) = (0u8, 0u8);
+            for (k, shift) in [(0, 4), (1, 0)] {
+                let p = Point::new(bx + k, y);
+                if !frame.is_opaque(p, t) {
+                    mask |= 0x0F << shift;
+                    continue;
+                }
+                let v = frame.pixels.get(p).unwrap_or(0);
+                if v >= 256 {
+                    return Err(FormatError::NotCompliant {
+                        count: 1,
+                        first: format!("point ({}, {}) : index {v} ≥ 256", p.x, p.y),
+                    });
+                }
+                match bank {
+                    None => bank = Some(v >> 4),
+                    Some(b) if b != v >> 4 => {
+                        return Err(FormatError::NotCompliant {
+                            count: 1,
+                            first: format!(
+                                "ligne {y} : palettes {b} et {} (une seule palette par ligne)",
+                                v >> 4
+                            ),
+                        });
+                    }
+                    _ => {}
+                }
+                data |= ((v & 15) as u8) << shift;
+            }
+            line.extend([mask, data]);
+        }
+        out.push(bank.map_or(0xFF, |b| b as u8));
+        out.extend(line);
+    }
+    Ok(out)
+}
+
+/// Décodeur inverse d'[`encode_frame_scb`] : `None` = transparent, sinon
+/// index global (`palette × 16 + couleur`).
+///
+/// # Erreurs
+/// Longueur incohérente avec la taille.
+pub fn decode_frame_scb(
+    bytes: &[u8],
+    width: u32,
+    height: u32,
+) -> Result<Vec<Option<u32>>, FormatError> {
+    let per_line = width as usize + 1;
+    if !width.is_multiple_of(2) || bytes.len() != per_line * height as usize {
+        return Err(FormatError::Corrupt(format!(
+            "{} octets au lieu de {}",
+            bytes.len(),
+            per_line * height as usize
+        )));
+    }
+    let mut out = Vec::with_capacity((width * height) as usize);
+    for line in bytes.chunks_exact(per_line) {
+        let bank = u32::from(line[0] & 15) * 16;
+        for v in decode_frame(&line[1..], width, 1)? {
+            out.push(v.map(|i| bank + i));
+        }
+    }
+    Ok(out)
+}
+
+/// Les 16 palettes : 256 mots `$0RGB` petit-boutistes (entrées absentes à
+/// 0), palette `n` aux octets `32 n` à `32 n + 31`.
+pub fn encode_palettes(codes: &[HwColor]) -> Vec<u8> {
+    (0..256)
+        .flat_map(|i| (codes.get(i).map_or(0, |c| c.0) as u16 & 0x0FFF).to_le_bytes())
+        .collect()
+}
+
 /// Palette 0 : 16 mots `$0RGB` petit-boutistes (entrées absentes à 0).
 pub fn encode_palette(codes: &[HwColor]) -> Vec<u8> {
     (0..16)
@@ -115,5 +215,48 @@ mod tests {
         assert!(
             encode_frame(&Frame::new(Size::new(3, 1), 0).unwrap(), Transparency::Mask).is_err()
         );
+    }
+
+    /// Vecteur de référence à palette par ligne : ligne 0 en palette 2,
+    /// ligne 1 transparente, ligne 2 en palette 15 ; refus d'une ligne à
+    /// deux palettes.
+    #[test]
+    fn scb_reference_vectors() {
+        let t = Transparency::Mask;
+        let mut f = Frame::new(Size::new(4, 3), 0).unwrap();
+        f.ensure_mask();
+        let rows = [
+            [Some(0x23), None, Some(0x2A), Some(0x2F)],
+            [None, None, None, None],
+            [Some(0xF1), Some(0xF0), None, Some(0xFE)],
+        ];
+        for (y, row) in rows.iter().enumerate() {
+            for (x, v) in row.iter().enumerate() {
+                f.paint(
+                    Point::new(x as i32, y as i32),
+                    v.map_or(Ink::Erase, Ink::Color),
+                    t,
+                );
+            }
+        }
+        let b = encode_frame_scb(&f, t).unwrap();
+        assert_eq!(
+            b,
+            vec![
+                0x02, 0x0F, 0x30, 0x00, 0xAF, // palette 2
+                0xFF, 0xFF, 0x00, 0xFF, 0x00, // ligne vide : SCB non touché
+                0x0F, 0x00, 0x10, 0xF0, 0x0E, // palette 15
+            ]
+        );
+        let flat: Vec<Option<u32>> = rows.iter().flatten().copied().collect();
+        assert_eq!(decode_frame_scb(&b, 4, 3).unwrap(), flat);
+        f.paint(Point::new(1, 0), Ink::Color(0x35), t);
+        assert!(encode_frame_scb(&f, t).is_err());
+        // Palettes : entrée 17 (palette 1, couleur 1) aux octets 34–35.
+        let mut codes = vec![HwColor(0); 18];
+        codes[17] = HwColor(0xF70);
+        let p = encode_palettes(&codes);
+        assert_eq!(p.len(), 512);
+        assert_eq!(&p[34..36], &[0x70, 0x0F]);
     }
 }

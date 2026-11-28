@@ -1859,30 +1859,47 @@ struct GsData {
     output: ExportOutput,
     first: Option<(String, u32, u32)>,
     palette: String,
+    /// Palette par ligne (`sw-shr320-scb`).
+    scb: bool,
 }
 
 fn gs_data(ctx: &ExportContext<'_>) -> Result<GsData, FormatError> {
     sprite_hardware::profiles::apple2gs::pixels_per_byte(ctx.mode.id)
         .ok_or_else(|| FormatError::Unsupported(ctx.mode.id.into()))?;
+    let scb = ctx.mode.line_palette().is_some();
     let mut out = ExportOutput::default();
-    out.manifest.push(
-        "Écran : super haute résolution en $E1:2000, 160 octets par ligne, adresse = $E1:2000 + 160 × y + x / 2 ; NEWVIDEO ($C029) = $C1 à écrire avant l'image ; SCB ($E1:9D00) à 0 (palette 0, mode 320).".into(),
-    );
+    out.manifest.push(if scb {
+        "Écran : super haute résolution en $E1:2000, 160 octets par ligne, adresse = $E1:2000 + 160 × y + x / 2 ; NEWVIDEO ($C029) = $C1 à écrire avant l'image ; une palette par ligne : SCB ($E1:9D00 + ligne) = numéro de palette (mode 320, sans remplissage), 16 palettes en $E1:9E00 ; le SCB vaut pour toute la ligne : le décor des lignes du sprite prend sa palette.".into()
+    } else {
+        "Écran : super haute résolution en $E1:2000, 160 octets par ligne, adresse = $E1:2000 + 160 × y + x / 2 ; NEWVIDEO ($C029) = $C1 à écrire avant l'image ; SCB ($E1:9D00) à 0 (palette 0, mode 320).".into()
+    });
     let mut first = None;
     for &sref in &ctx.sprites {
         let sprite = ctx.project.sprite(sref)?;
         let frames = scoped_frames(ctx.project, &[sref]);
         let wb = sprite.size.width / 2;
-        let per_frame = (wb * sprite.size.height * 2) as usize;
+        let per_frame = ((2 * wb + u32::from(scb)) * sprite.size.height) as usize;
         let mut bytes = Vec::with_capacity(per_frame * frames.len());
         for f in &frames {
-            bytes.extend(apple2gs::encode_frame(f.frame, ctx.mode.transparency)?);
+            bytes.extend(if scb {
+                apple2gs::encode_frame_scb(f.frame, ctx.mode.transparency)?
+            } else {
+                apple2gs::encode_frame(f.frame, ctx.mode.transparency)?
+            });
         }
-        let name = format!("{}_{}.gss", ctx.base, sanitize(&sprite.name));
-        out.manifest.push(format!(
-            "{name} : {}×{} points, {wb} octet(s) par ligne, (masque, données) par octet, {per_frame} octets par frame",
-            sprite.size.width, sprite.size.height
-        ));
+        let ext = if scb { "gsc" } else { "gss" };
+        let name = format!("{}_{}.{ext}", ctx.base, sanitize(&sprite.name));
+        out.manifest.push(if scb {
+            format!(
+                "{name} : {}×{} points, {wb} octet(s) par ligne ; par ligne, octet de palette ($FF = ligne vide) puis (masque, données) par octet ; {per_frame} octets par frame",
+                sprite.size.width, sprite.size.height
+            )
+        } else {
+            format!(
+                "{name} : {}×{} points, {wb} octet(s) par ligne, (masque, données) par octet, {per_frame} octets par frame",
+                sprite.size.width, sprite.size.height
+            )
+        });
         out.manifest
             .extend(frame_index_lines(&frames, |_| per_frame));
         out.records
@@ -1901,15 +1918,26 @@ fn gs_data(ctx: &ExportContext<'_>) -> Result<GsData, FormatError> {
     let palette = format!("{}.pal", ctx.base);
     out.files.push(OutputFile {
         name: palette.clone(),
-        bytes: apple2gs::encode_palette(&codes),
+        bytes: if scb {
+            apple2gs::encode_palettes(&codes)
+        } else {
+            apple2gs::encode_palette(&codes)
+        },
     });
-    out.manifest.push(format!(
-        "Palette (premier sprite) : {palette}, 16 mots $0RGB petit-boutistes à copier en $E1:9E00 (palette 0)."
-    ));
+    out.manifest.push(if scb {
+        format!(
+            "Palettes (premier sprite) : {palette}, 16 palettes de 16 mots $0RGB petit-boutistes (512 octets) à copier en $E1:9E00."
+        )
+    } else {
+        format!(
+            "Palette (premier sprite) : {palette}, 16 mots $0RGB petit-boutistes à copier en $E1:9E00 (palette 0)."
+        )
+    });
     Ok(GsData {
         output: out,
         first,
         palette,
+        scb,
     })
 }
 
@@ -1930,7 +1958,9 @@ impl Exporter for GsShr {
         "Par frame : lignes consécutives ; pour chaque octet (2 points, quartet fort = point de gauche), un \
          masque (quartet $F = point transparent) puis les données ; écran = (écran AND masque) OR données. \
          Écran en $E1:2000, 160 octets par ligne. Fichier .pal : 16 mots $0RGB petit-boutistes (octet bas \
-         G<<4|B, octet haut R) pour la palette 0 ($E1:9E00). Vérifié dans MAME 0.264 (apple2gs ROM 03 et apple2gsr1 ROM 01, sprite-verify apple2gs)."
+         G<<4|B, octet haut R) pour la palette 0 ($E1:9E00). Palette par ligne (sw-shr320-scb) : fichier .gsc, \
+         chaque ligne commence par son numéro de palette (SCB, $FF = ligne vide), données = index & 15 ; .pal = \
+         16 palettes (512 octets). Vérifié dans MAME 0.264 (apple2gs ROM 03 et apple2gsr1 ROM 01, sprite-verify apple2gs)."
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         machine == "apple2gs"
@@ -1960,8 +1990,9 @@ impl Exporter for GsAsm {
          détruit A, X, Y) et gs_scr_addr (A = ligne, Y = colonne d'octet → GS_ECRAN), syntaxe ca65 (cc65). \
          Positionnement à l'octet près (2 points). exemple.s + exemple.cfg : ca65 exemple.s && ld65 -C \
          exemple.cfg -o exemple.bin exemple.o (binaire brut pour $00:2000) ; mode natif, NEWVIDEO = $C1 \
-         avant l'image, fond, SCB à 0, palette 0, première frame, boucle sans fin. Vérifié dans MAME 0.264 \
-         (apple2gs, apple2gsr1)."
+         avant l'image, fond, SCB à 0, palette 0, première frame, boucle sans fin. Palette par ligne \
+         (sw-shr320-scb) : en plus gs_draw_scb (GS_SCB = SCB de la première ligne, voir gs_scb_addr ; écrit le \
+         SCB de chaque ligne non vide) et les 16 palettes copiées. Vérifié dans MAME 0.264 (apple2gs, apple2gsr1)."
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         GsShr.supports(machine, mode)
@@ -1969,17 +2000,29 @@ impl Exporter for GsAsm {
     fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
         let data = gs_data(ctx)?;
         let mut out = data.output;
+        let routines = if data.scb {
+            format!(
+                "{}\n{}",
+                crate::asm::GS_DRAW_MASKED,
+                crate::asm::GS_DRAW_SCB
+            )
+        } else {
+            crate::asm::GS_DRAW_MASKED.to_owned()
+        };
         out.files.insert(
             0,
             OutputFile {
                 name: "gs_draw.s".into(),
-                bytes: crate::asm::GS_DRAW_MASKED.as_bytes().to_vec(),
+                bytes: routines.into_bytes(),
             },
         );
-        out.manifest
-            .push("gs_draw.s : routines gs_draw_masked et gs_scr_addr.".into());
+        out.manifest.push(if data.scb {
+            "gs_draw.s : routines gs_draw_masked, gs_scr_addr, gs_draw_scb et gs_scb_addr.".into()
+        } else {
+            "gs_draw.s : routines gs_draw_masked et gs_scr_addr.".into()
+        });
         if let Some((name, wb, h)) = data.first {
-            let frame_len = (2 * wb * h) as usize;
+            let frame_len = ((2 * wb + u32::from(data.scb)) * h) as usize;
             if frame_len > crate::asm::GS_BIN_FRAME_MAX {
                 out.manifest.push(format!(
                     "Pas de programme d'exemple : la première frame ({frame_len} octets) dépasse {} octets.",
@@ -1995,6 +2038,7 @@ impl Exporter for GsAsm {
                 width_bytes: wb as u16,
                 height: h as u16,
                 positions: &[(y as u16, col as u16)],
+                scb: data.scb,
             };
             out.files.push(OutputFile {
                 name: "exemple.s".into(),
@@ -6062,6 +6106,74 @@ mod tests {
         // SEI, CLC, XCE en tête.
         let bin = std::fs::read(dir.join("exemple.bin")).unwrap();
         assert_eq!(&bin[..3], &[0x78, 0x18, 0xFB]);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Apple IIGS à palette par ligne : données relues par le décodeur
+    /// inverse (octet de palette par ligne) ; programme d'exemple assemblé
+    /// par ca65 et lié par ld65.
+    #[test]
+    fn gs_scb_roundtrip_and_example_assembles() {
+        let mut p = project("apple2gs", "sw-shr320-scb");
+        let size = p.sheets[0].sprites[0].size;
+        let f = p.frame_mut(SpriteRef::new(0, 0).anim(0).frame(0)).unwrap();
+        for q in size.rect().points() {
+            let bank = (q.y as u32 * 3) % 16;
+            f.paint(
+                q,
+                Ink::Color(bank * 16 + (q.x + 3 * q.y) as u32 % 16),
+                Transparency::Mask,
+            );
+            if q.y == 2 || (q.x + q.y) % 4 == 0 {
+                f.paint(q, Ink::Erase, Transparency::Mask);
+            }
+        }
+        let files = run_export(&p, "gs-asm", &ExportScope::Project).unwrap();
+        let data = files.iter().find(|f| f.name.ends_with(".gsc")).unwrap();
+        let per_frame = ((size.width + 1) * size.height) as usize;
+        let decoded =
+            apple2gs::decode_frame_scb(&data.bytes[..per_frame], size.width, size.height).unwrap();
+        let frame = p.frame(SpriteRef::new(0, 0).anim(0).frame(0)).unwrap();
+        for (i, q) in size.rect().points().enumerate() {
+            let want = frame
+                .is_opaque(q, Transparency::Mask)
+                .then(|| frame.pixels.get(q).unwrap());
+            assert_eq!(decoded[i], want, "{q:?}");
+        }
+        // Ligne 2 vide : octet de palette $FF.
+        assert_eq!(data.bytes[2 * (size.width as usize + 1)], 0xFF);
+        let pal = files.iter().find(|f| f.name.ends_with(".pal")).unwrap();
+        assert_eq!(pal.bytes.len(), 512);
+        let routines = files.iter().find(|f| f.name == "gs_draw.s").unwrap();
+        assert!(String::from_utf8_lossy(&routines.bytes).contains("gs_draw_scb:"));
+        if std::process::Command::new("ca65")
+            .arg("--version")
+            .output()
+            .is_err()
+        {
+            eprintln!("ca65 absent : assemblage non vérifié");
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!("ex-gs-scb-{}", std::process::id()));
+        write_outputs(&dir, &files).unwrap();
+        for (tool, args) in [
+            ("ca65", vec!["-o", "exemple.o", "exemple.s"]),
+            (
+                "ld65",
+                vec!["-C", "exemple.cfg", "-o", "exemple.bin", "exemple.o"],
+            ),
+        ] {
+            let r = std::process::Command::new(tool)
+                .args(&args)
+                .current_dir(&dir)
+                .output()
+                .unwrap();
+            assert!(
+                r.status.success(),
+                "{tool}: {}",
+                String::from_utf8_lossy(&r.stderr)
+            );
+        }
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

@@ -26,6 +26,7 @@ pub mod clash;
 pub mod context;
 pub mod convert;
 pub mod ham;
+pub mod line_palette;
 pub mod model;
 pub mod profiles;
 pub mod quantize;

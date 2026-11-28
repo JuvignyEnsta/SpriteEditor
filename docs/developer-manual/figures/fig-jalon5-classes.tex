@@ -23,6 +23,11 @@
 % colonne 4, en bas : module yae, ModeProfile::base_palette,
 % ColorContext::direct_palette, Msx2BmpExample::r25. Les lignes 2 à 6 ont été
 % descendues pour faire place à ces ajouts.
+% Palette par ligne de l'Apple IIGS (28 novembre 2026, ADR-047) :
+% Constraint::LinePalette, BlockProblem::LinePalettes, repair_line_palette
+% (privé), ModeProfile::line_palette, module line_palette, SHR320_SCB dans
+% apple2gs::MODES, encode_frame_scb/decode_frame_scb/encode_palettes,
+% GS_DRAW_SCB et GsExample::scb (colonne 4, en bas).
 % Les noms sont ceux du code ; « privé » signale une fonction non publique.
 \begin{tikzpicture}
   % --- Ligne 1 : modèle, validation, module yjk ----------------------------------
@@ -35,7 +40,7 @@
     \textbf{UniformBlockMask \{ block \}}\quad{\tiny// jalon 5, DAI}\\
     \textbf{HoldAndModify(HamMode)}\quad{\tiny// jalon 5, Amiga HAM6, HAM8}\\
     \textbf{AppleHgrGroups}\quad{\tiny// hors cahier, Apple //e}\\
-    \textbf{YjkPalette}\quad{\tiny// 28/11/2026, SCREEN 10/11}\\
+    \textbf{YjkPalette}\quad{\tiny// SCREEN 10/11} ; \textbf{LinePalette \{ bank \}}\quad{\tiny// IIGS}\\
     ColorsPerSpriteLine \{ max \}\\[2pt]
     {\tiny attribute\_block() : BrightHalves, UniformBlockMask → block,}\\
     {\tiny \hspace*{1em}YjkGroups, YjkPalette → 4×1 ; screen\_constraint() : la 1\textsuperscript{re}}\\
@@ -52,7 +57,8 @@
     \textbf{HamUnreachable \{ pixels \}}\quad{\tiny// ham.unreachable}\\
     \textbf{HgrGroups \{ byte \}}\quad{\tiny// a2.hgr.groups}\\
     \textbf{YaePartialMask}\quad{\tiny// yae.group.mask}\\
-    \textbf{YaeColors}\quad{\tiny// yae.group.colors}\\[2pt]
+    \textbf{YaeColors}\quad{\tiny// yae.group.colors}\\
+    \textbf{LinePalettes \{ count \}}\quad{\tiny// line.palettes}\\[2pt]
     {\tiny porté par BlockIssue \{ code, rect,}\\
     {\tiny \hspace*{1em}problem, usage \}}};
   \umlclass[text width=5.2cm, anchor=north west, at={(12.5,0)}]{grp}{yjk::Group}{%
@@ -89,7 +95,7 @@
     {\tiny repair\_uniform\_mask (bloc opaque si ≥ moitié, sinon effacé),}\\
     {\tiny repair\_ham (ham::approximate\_frame\_row, ligne entière),}\\
     {\tiny repair\_hgr (groupe majoritaire par octet),}\\
-    {\tiny repair\_yae (yae::approximate\_group)}};
+    {\tiny repair\_yae (approximate\_group), repair\_line\_palette}};
   \node[draw, fill=white, font=\scriptsize\ttfamily, align=left, anchor=north west,
         text width=5.2cm] (nfns) at (12.5,-8.5) {%
     {\tiny sprite\_formats}\\
@@ -332,10 +338,14 @@
   \node[draw, fill=enumhead, rounded corners=1pt, font=\scriptsize\ttfamily, align=left,
         anchor=north west, text width=5.6cm] (gsprof) at ([yshift=-5mm]a2fmt.south west) {%
     {\tiny sprite\_hardware::profiles::apple2gs}\\
-    MODES = [sw-shr320]\quad{\tiny// 320×200}\\
+    MODES = [sw-shr320, sw-shr320-scb]\\
     \hspace*{1em}{\tiny Rgb \{4, 4, 4\}, Free, 16 ; Mask ; Aligned 2}\\
+    \hspace*{1em}{\tiny -scb : 256 entrées, [LinePalette \{ bank: 16 \}]}\\
     pixels\_per\_byte(\&str) -> Option<u32>\\
-    planned::APPLE2GS\quad{\tiny// 640, SCB}\\[2pt]
+    planned::APPLE2GS\quad{\tiny// 640, remplissage}\\
+    {\tiny ModeProfile::line\_palette() -> Option<u8>}\\
+    {\tiny line\_palette : bank\_of, banks, nearest\_in\_bank,}\\
+    {\tiny best\_bank, build\_banks -> Vec<HwColor> (ADR-047)}\\[2pt]
     {\tiny catalog::IMPLEMENTED : "apple2gs" → apple2gs::MODES}};
   \node[draw, fill=white, font=\scriptsize\ttfamily, align=left, anchor=north west,
         text width=5.6cm] (gsfmt) at ([yshift=-7mm]gsprof.south west) {%
@@ -344,9 +354,12 @@
     \hspace*{1em}Transparency) -> Result<Vec<u8>, …>\\
     native::apple2gs::decode\_frame,\\
     \hspace*{1em}encode\_palette(\&[HwColor]) -> Vec<u8>\\
+    {\tiny palette par ligne : encode\_frame\_scb, decode\_frame\_scb,}\\
+    {\tiny encode\_palettes (512 octets)}\\
     export::GsShr ("gs-shr"), GsAsm ("gs-asm")\\
-    {\tiny asm (65816, ca65) : GS\_DRAW\_MASKED, GS\_LD65\_CFG,}\\
-    {\tiny GsExample<'a>, gs\_example, GS\_BIN\_FRAME\_MAX}};
+    {\tiny asm (65816, ca65) : GS\_DRAW\_MASKED, GS\_DRAW\_SCB,}\\
+    {\tiny GS\_LD65\_CFG, GsExample<'a> \{ …, scb: bool \},}\\
+    {\tiny gs\_example, GS\_BIN\_FRAME\_MAX}};
 
   % --- Relations -------------------------------------------------------------------
   \draw[uses] (vfns.north) -- node[mult, right]{produit} (vfns.north |- prob.south);

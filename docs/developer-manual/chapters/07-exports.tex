@@ -104,7 +104,9 @@ section~\ref{sec:sprite-verify}) :
     MODE~4 et MODE~8 (sections~\ref{sec:exp-ql} et~\ref{sec:asm-ql}) ;
   \item \code{gs-shr}, \code{gs-asm} (26~novembre 2026, Apple IIGS ajouté
     hors cahier) : MAME 0.264 \cite{a2-mame}, pilotes \code{apple2gs}
-    (ROM~03) et \code{apple2gsr1} (ROM~01), super haute résolution 320
+    (ROM~03) et \code{apple2gsr1} (ROM~01), super haute résolution 320,
+    palette~0 puis, le 28~novembre 2026, une palette par ligne
+    (\code{sw-shr320-scb}, routine \code{gs\_draw\_scb})
     (sections~\ref{sec:exp-iigs} et~\ref{sec:asm-iigs}) ;
   \item \code{a2-hgr}, \code{a2-asm} (26~novembre 2026, Apple //e ajouté
     hors cahier) : MAME 0.264, pilote \code{apple2e}, haute résolution,
@@ -170,10 +172,10 @@ machine \code{dai} et les huit identifiants connus de
 \code{QlLinear} et \code{QlAsm} (ADR-041), la machine
 \code{sinclair-ql} et les deux identifiants reconnus par
 \code{profiles::ql::pixels\_per\_word}, tous deux exécutés par la cible
-\code{ql} ; \code{GsShr} et \code{GsAsm} (ADR-042), la machine
-\code{apple2gs} et le seul mode reconnu par
-\code{profiles::apple2gs::pixels\_per\_byte}, exécuté par la cible
-\code{apple2gs} ; \code{A2Hgr} (ADR-043), \code{apple2e/sw-hgr}
+\code{ql} ; \code{GsShr} et \code{GsAsm} (ADR-042 et ADR-047), la machine
+\code{apple2gs} et ses deux modes, reconnus par
+\code{profiles::apple2gs::pixels\_per\_byte}, tous deux exécutés par la
+cible \code{apple2gs} ; \code{A2Hgr} (ADR-043), \code{apple2e/sw-hgr}
 seulement, \code{A2Lores} (\code{sw-lgr}, \code{sw-dlgr}) et
 \code{A2Dhgr} (\code{sw-dhgr}, ADR-044), et \code{A2Asm}, qui accepte
 les quatre modes de \code{apple2e}, tous exécutés par la cible
@@ -314,8 +316,8 @@ compatible (section~\ref{sec:codegen}).
   \code{a2-lores} & \code{apple2e/sw-lgr}, \code{sw-dlgr} (hors cahier) & \code{base\_<sprite>.a2l} par sprite (toutes les frames ; par rangée de texte, $n$~masques puis $n$~données, en DLGR plan auxiliaire puis principal) ; pas de \code{.pal} ; \code{EmulatorVerified} (section~\ref{sec:exp-a2-lores}) \\
   \code{a2-dhgr} & \code{apple2e/sw-dhgr} (hors cahier) & \code{base\_<sprite>.a2d} par sprite (toutes les frames ; par ligne, masques et données auxiliaires puis principaux, $n = 2w/7$ colonnes) ; pas de \code{.pal} ; \code{EmulatorVerified} (section~\ref{sec:exp-a2-dhgr}) \\
   \code{a2-asm} & \code{apple2e/sw-hgr}, \code{sw-lgr}, \code{sw-dlgr}, \code{sw-dhgr} & selon le mode : \code{a2\_draw.s} (routine 6502 et table des 192~lignes) et fichiers d'\code{a2-hgr}, \code{a2\_lores.s} (table des 24~rangées) et fichiers d'\code{a2-lores}, ou \code{a2\_dhgr.s} (table des 192~lignes) et fichiers d'\code{a2-dhgr} ; \code{exemple.s} (→ \code{exemple.bin}, binaire brut pour \hex{\$6000}) ; \code{EmulatorVerified} (sections~\ref{sec:asm-a2}, \ref{sec:asm-a2-lores} et~\ref{sec:asm-a2-dhgr}) \\
-  \code{gs-shr} & \code{apple2gs/sw-shr320} (hors cahier) & \code{base\_<sprite>.gss} par sprite (toutes les frames ; par octet, masque puis données), \code{base.pal} (32~octets, palette~0 du premier sprite) ; \code{EmulatorVerified} (section~\ref{sec:exp-iigs}) \\
-  \code{gs-asm} & idem & \code{gs\_draw.s} (routines 65816, ca65), fichiers de \code{gs-shr}, \code{exemple.s} et \code{exemple.cfg} (→ \code{exemple.bin}, binaire brut pour \hex{\$00:2000}) ; \code{EmulatorVerified} (section~\ref{sec:asm-iigs}) \\
+  \code{gs-shr} & \code{apple2gs/sw-shr320}, \code{sw-shr320-scb} (hors cahier) & \code{sw-shr320} : \code{base\_<sprite>.gss} par sprite (toutes les frames ; par octet, masque puis données), \code{base.pal} (32~octets, palette~0 du premier sprite) ; \code{sw-shr320-scb} : \code{base\_<sprite>.gsc} (par ligne, octet de palette puis masque et données par octet), \code{base.pal} (512~octets, 16~palettes) ; \code{EmulatorVerified} (section~\ref{sec:exp-iigs}) \\
+  \code{gs-asm} & idem & \code{gs\_draw.s} (routines 65816, ca65 ; \code{gs\_draw\_scb} et \code{gs\_scb\_addr} en plus pour \code{sw-shr320-scb}), fichiers de \code{gs-shr}, \code{exemple.s} et \code{exemple.cfg} (→ \code{exemple.bin}, binaire brut pour \hex{\$00:2000}) ; \code{EmulatorVerified} (section~\ref{sec:asm-iigs}) \\
   \code{cpcplus-asic} & \code{cpc-plus/hw-sprite-x1}, \code{x2}, \code{x4} & \code{base.asp} (256 octets par frame), \code{base.pal} (30 octets : couleurs 1 à 15 du premier sprite) ; \code{EmulatorVerified} \\
   \code{cpcplus-cpr} & \code{cpc-plus/hw-sprite-x1}, \code{x2}, \code{x4} & \code{base.asp} (première frame), \code{base.pal}, \code{exemple.asm} (→ \code{exemple.cpr}) ; \code{EmulatorVerified} (jalon~3) \\
   \code{amiga-sprite} & \code{amiga-ocs/hw-sprite}, \code{hw-sprite-attached} & \code{base.spr} (une structure DMA par frame, ou une paire pair + impair en mode attaché) ; \code{EmulatorVerified} \\
@@ -1447,7 +1449,11 @@ module \fichier{native/apple2.rs}, structure \code{A2Example}, ADR-043,
 sections~\ref{sec:exp-a2} et~\ref{sec:asm-a2}), complété le soir même par
 \code{a2-lores} et \code{a2-dhgr} (structures \code{A2LoresExample} et
 \code{A2DhgrExample}, ADR-044, sections~\ref{sec:exp-a2-lores}
-à~\ref{sec:asm-a2-dhgr}).
+à~\ref{sec:asm-a2-dhgr}), et le 28~novembre 2026 par la palette par ligne
+de l'Apple IIGS (\code{sw-shr320-scb} dans \code{gs-shr} et
+\code{gs-asm} : \code{encode\_frame\_scb}, \code{decode\_frame\_scb},
+\code{encode\_palettes}, routine \code{GS\_DRAW\_SCB}, champ
+\code{GsExample::scb}, ADR-047).
 
 Le sens du masque n'est pas le même partout : il suit l'opération
 d'affichage la moins coûteuse sur chaque processeur. Le
@@ -1483,6 +1489,7 @@ opaque d'index~0 et un pixel transparent ne diffèrent que par le masque.
     \code{dai-linear} 16~couleurs & 8 points (champ) & \hex{\$00} (champ opaque) ou \hex{\$FF} (champ transparent, données nulles) & champ écrit ou laissé intact par la même opération \\
     \code{ql-linear} (hors cahier) & 8 (MODE~4) ou 4 (MODE~8) points (mot) & mot de masque avant chaque mot, bits à 1 = transparent (paire entière en MODE~8) & (écran AND masque) OR données, mot par mot \\
     \code{gs-shr} (hors cahier) & 2 points (octet) & octet de masque avant chaque octet, quartet \hex{F} = point transparent & (écran AND masque) OR données, adresse longue en banque \hex{\$E1} \\
+    \code{gs-shr} \code{sw-shr320-scb} & 2 points (octet), plus un octet de palette par ligne & comme ci-dessus ; octet de palette \hex{\$FF} = ligne entièrement transparente & SCB de la ligne = palette (sauf \hex{\$FF}), puis comme ci-dessus \\
     \code{a2-hgr} (hors cahier) & 7 points de l'écran (octet) & par ligne, les $n$ masques puis les $n$ données ; bit à 1 = écran conservé ; bit~7 du masque à~1 si l'octet ne porte que du noir ou du blanc & (écran AND masque) OR données, octet par octet \\
     \code{a2-lores} (hors cahier) & 2~blocs superposés (octet) & par rangée de texte, $n$ masques puis $n$ données (DLGR : plan auxiliaire, puis principal) ; quartet \hex{F} = bloc transparent & (écran AND masque) OR données ; plan auxiliaire par \code{80STORE} + \code{PAGE2} \\
     \code{a2-dhgr} (hors cahier) & 7 points de l'écran (octet auxiliaire ou principal) & par ligne, masques et données auxiliaires, puis principaux ; bit à 1 = écran conservé, bit~7 toujours à~1 & (écran AND masque) OR données ; plan auxiliaire par \code{80STORE} + \code{HIRES} + \code{PAGE2} \\
@@ -3093,11 +3100,16 @@ Statut : \code{EmulatorVerified} pour les deux exporteurs (cible
 \subsection{Apple IIGS : format \code{gs-shr} (hors cahier)}
 \label{sec:exp-iigs}
 
-Référence \code{[iigs-shr]} \cite{iigs-hwref,a2-mame} ; ADR-042. Module
+Référence \code{[iigs-shr]} \cite{iigs-hwref,a2-mame} ; ADR-042 (et,
+pour la palette par ligne, \code{[iigs-scb]} et ADR-047). Module
 \fichier{native/apple2gs.rs}, exporteurs \code{gs-shr} et \code{gs-asm},
 dont le \code{supports} est \code{machine == "apple2gs" \&\&
-profiles::apple2gs::pixels\_per\_byte(mode).is\_some()} : le seul mode
-\code{sw-shr320} (section~\ref{sec:mat-iigs}). L'unité est l'\textbf{octet}
+profiles::apple2gs::pixels\_per\_byte(mode).is\_some()} : les modes
+\code{sw-shr320} et \code{sw-shr320-scb} (section~\ref{sec:mat-iigs}) ;
+la fonction privée \code{gs\_data} distingue le second par
+\code{ctx.mode.line\_palette().is\_some()} (champ privé
+\code{GsData::scb}). Ce qui suit décrit d'abord \code{sw-shr320} ; le
+format à palette par ligne en ajoute un octet par ligne. L'unité est l'\textbf{octet}
 de l'écran, qui porte 2~points (quartet de poids fort = point de
 gauche) ; comme dans \code{cpc-linear} ou \code{ep-linear}, chaque octet
 de données est précédé de son octet de masque.
@@ -3166,14 +3178,93 @@ au dessin (index ou \code{None}) ; le \code{.pal} fait 32~octets ; le
 programme est assemblé par \code{ca65} et lié par \code{ld65}
 (section~\ref{sec:asm-iigs}).
 
+\paragraph{Palette par ligne (\code{sw-shr320-scb}, 28~novembre 2026).}
+Les index vont de 0 à~255 (palette × 16 + couleur) et chaque ligne n'a
+qu'une palette (contrainte \code{LinePalette}, section~\ref{sec:mat-iigs-scb}).
+Trois fonctions publiques s'ajoutent au module :
+
+\begin{itemize}
+  \item \code{encode\_frame\_scb(frame: \&Frame, t: Transparency) ->
+    Result<Vec<u8>, FormatError>} : lignes de haut en bas ; pour chaque
+    ligne, un \textbf{octet de palette} (numéro 0--15 à écrire dans le SCB
+    de la ligne d'écran, ou \hex{\$FF} si la ligne est entièrement
+    transparente, son SCB n'étant alors pas touché), puis les couples
+    (masque, données) de \code{encode\_frame}, avec données =
+    \code{index \& 15} ; taille $(w + 1) \times h$~octets. Refus :
+    largeur impaire (\code{Unsupported}), index $\ge 256$
+    (\code{NotCompliant}, \enquote{\texttt{point ($x$, $y$) : index $v$
+    ≥ 256}}) et ligne à deux palettes (\code{NotCompliant},
+    \enquote{\texttt{ligne $y$ : palettes $b$ et $b'$ (une seule palette
+    par ligne)}}) : l'encodeur revérifie la règle au lieu de choisir une
+    palette ;
+  \item le décodeur inverse \code{decode\_frame\_scb(bytes: \&[u8],
+    width: u32, height: u32) -> Result<Vec<Option<u32>{}>, FormatError>}
+    renvoie \code{None} pour un point transparent, sinon l'index global $16 \times
+    (\mathit{palette} \mathbin{\&} 15) + \mathit{quartet}$ ; \code{Corrupt}
+    pour une largeur impaire ou une longueur différente de $(w + 1) \times
+    h$ ;
+  \item \code{encode\_palettes(codes: \&[HwColor]) -> Vec<u8>} : les
+    256~entrées en mots \hex{\$0RGB} petit-boutistes (entrées absentes
+    à~0), palette~$n$ aux octets $32n$ à $32n + 31$ ; 512~octets à copier
+    en \hex{\$E1:9E00}.
+\end{itemize}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Vecteurs de la palette par ligne (\code{scb\_reference\_vectors},
+    \fichier{native/apple2gs.rs}).}
+  \label{tab:vec-iigs-scb}
+  \begin{tabularx}{\linewidth}{@{}Xl@{}}
+    \toprule
+    Entrée (4×3, index en hexadécimal, · = transparent) & Sortie attendue \\
+    \midrule
+    ligne~0 : \hex{23}, ·, \hex{2A}, \hex{2F} & \hex{02 0F 30 00 AF} \\
+    ligne~1 : ·, ·, ·, · & \hex{FF FF 00 FF 00} \\
+    ligne~2 : \hex{F1}, \hex{F0}, ·, \hex{FE} & \hex{0F 00 10 F0 0E} \\
+    les trois lignes & relues par \code{decode\_frame\_scb} à l'identique \\
+    point (1, 0) peint à \hex{35} (palette~3 sur la ligne~0) & \code{Err} \\
+    \code{encode\_palettes} avec l'entrée~17 à \hex{\$F70} & 512~octets ; octets 34--35 = \hex{70 0F} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Lecture octet par octet.} Ligne~0 : toutes ses entrées opaques
+(\hex{23}, \hex{2A}, \hex{2F}) sont dans la palette \hex{2} (quartet
+fort) : octet de palette \hex{02} ; viennent ensuite les octets d'écran
+du format \code{gs-shr} avec les quartets faibles \hex{3}, \hex{A},
+\hex{F} : point~0 opaque (\hex{3}) et point~1 transparent → masque
+\hex{0F}, données \hex{30} ; points 2 et~3 (\hex{A}, \hex{F}) → masque
+\hex{00}, données \hex{AF}. Ligne~1, entièrement transparente : octet de
+palette \hex{FF}, puis deux octets d'écran transparents (\hex{FF 00},
+\hex{FF 00}). Ligne~2 : palette \hex{F} (\hex{0F}) ; points 0 et~1
+(\hex{1}, \hex{0}) → masque \hex{00}, données \hex{10} ; point~2
+transparent et point~3 (\hex{E}) → masque \hex{F0}, données \hex{0E}.
+Pour les palettes, l'entrée~17 est la couleur~1 de la palette~1 : mot
+$17$, octets $2 \times 17 = 34$ et~35 (octet bas \hex{70}, octet haut
+\hex{0F}), soit le même ordre que \code{encode\_palette}.
+
+Le test \code{gs\_scb\_roundtrip\_and\_example\_assembles}
+(\fichier{export.rs}) complète ces vecteurs : un sprite dont la ligne~$y$
+emploie la palette $3y \bmod 16$, couleur $(x + 3y) \bmod 16$, effacé sur
+la ligne~2 et là où $(x + y) \bmod 4 = 0$, est exporté par \code{gs-asm} ;
+la première frame du \code{.gsc} est relue par \code{decode\_frame\_scb}
+et comparée point à point au dessin, l'octet de palette de la ligne~2
+vaut \hex{FF}, le \code{.pal} fait 512~octets, \fichier{gs\_draw.s}
+contient \code{gs\_draw\_scb:} et le programme est assemblé par
+\code{ca65} et lié par \code{ld65}.
+
 \paragraph{Fichiers produits.} La fonction privée \code{gs\_data(ctx)},
 commune aux deux exporteurs, renvoie une structure privée \code{GsData}
 (sortie, premier sprite : nom, largeur en octets, hauteur ; nom du
-\code{.pal}). Elle écrit pour chaque sprite \code{base\_<sprite>.gss}
-(toutes les frames à la suite, \code{records} renseigné), puis
-\code{base.pal}, palette du \emph{premier} sprite seulement : l'écran
-n'a qu'une palette (SCB à~0), et un sprite dessiné avec une autre
-palette logique s'afficherait avec celle-ci. Extrait réel (projet neuf
+\code{.pal} ; \code{scb}, vrai pour \code{sw-shr320-scb}). Elle écrit
+pour chaque sprite \code{base\_<sprite>.gss} (\code{base\_<sprite>.gsc}
+à palette par ligne ; toutes les frames à la suite, \code{records}
+renseigné, $2 \times \mathit{octets} \times h$, ou $(2 \times
+\mathit{octets} + 1) \times h$, octets par frame), puis \code{base.pal},
+palette du \emph{premier} sprite seulement (\code{encode\_palette}, ou
+\code{encode\_palettes} à palette par ligne) : l'écran n'a qu'un jeu de
+palettes, et un sprite dessiné avec une autre palette logique
+s'afficherait avec celui-ci. Extrait réel (projet neuf
 \code{essai}, \code{sprite-cli export -{}-format gs-asm}, 26~novembre
 2026) :
 
@@ -3194,9 +3285,39 @@ exemple.s + exemple.cfg → exemple.bin (binaire brut pour $00:2000) : première
 DF 04 AF 0D 8F 07 CC 0C FF 0F}, la palette par défaut du
 tableau~\ref{tab:iigs-modes} ; \code{gs-asm} ajoute en tête
 \fichier{gs\_draw.s} (2\,125~octets, le texte de \code{GS\_DRAW\_MASKED}) et
-en fin \fichier{exemple.s} (3\,567~octets) et \fichier{exemple.cfg}
-(98~octets). Statut : \code{EmulatorVerified} pour les deux exporteurs
-(cible \code{apple2gs}, section~\ref{sec:verif-iigs}).
+en fin \fichier{exemple.s} (3\,566~octets depuis le 28~novembre 2026,
+3\,567 auparavant : le commentaire \enquote{\texttt{; palette 0}} de la
+copie des palettes est devenu \enquote{\texttt{; palettes}}) et \fichier{exemple.cfg}
+(98~octets).
+
+À palette par ligne, la ligne \enquote{Écran} du manifeste rappelle que
+le SCB vaut pour toute la ligne, et le fichier de données change
+d'extension et de description. Extrait réel (projet neuf \code{essai} en
+\code{sw-shr320-scb}, \code{sprite-cli export -{}-format gs-asm},
+28~novembre 2026) :
+
+\begin{lstlisting}[language={},caption={[Manifeste \code{gs-asm} à palette
+  par ligne]Section \enquote{Contenu} du manifeste d'un export
+  \code{gs-asm} en \code{sw-shr320-scb} (sortie réelle de
+  \code{sprite-cli}).},label={lst:manifest-iigs-scb}]
+Écran : super haute résolution en $E1:2000, 160 octets par ligne, adresse = $E1:2000 + 160 × y + x / 2 ; NEWVIDEO ($C029) = $C1 à écrire avant l'image ; une palette par ligne : SCB ($E1:9D00 + ligne) = numéro de palette (mode 320, sans remplissage), 16 palettes en $E1:9E00 ; le SCB vaut pour toute la ligne : le décor des lignes du sprite prend sa palette.
+essai_sprite1.gsc : 16×16 points, 8 octet(s) par ligne ; par ligne, octet de palette ($FF = ligne vide) puis (masque, données) par octet ; 272 octets par frame
+  frame #0   sprite1/défaut/0                 décalage      0 (0x0000), 272 octets
+Palettes (premier sprite) : essai.pal, 16 palettes de 16 mots $0RGB petit-boutistes (512 octets) à copier en $E1:9E00.
+gs_draw.s : routines gs_draw_masked, gs_scr_addr, gs_draw_scb et gs_scb_addr.
+exemple.s + exemple.cfg → exemple.bin (binaire brut pour $00:2000) : première frame en ligne 90, octet 60 ; fond couleur 0.
+\end{lstlisting}
+
+\noindent Le sprite neuf étant opaque et d'index~0, chacune de ses
+16~lignes commence par l'octet de palette \hex{00}, et le \code{.gsc} ne
+contient que des octets nuls ; \fichier{essai.pal} répète 16~fois les
+32~octets ci-dessus (palette par défaut \code{SHR320\_SCB\_DEFAULT}) ;
+\fichier{gs\_draw.s} mesure 4\,135~octets (\code{GS\_DRAW\_MASKED}, un saut
+de ligne, \code{GS\_DRAW\_SCB}) et \fichier{exemple.s} 5\,615~octets. Les
+textes \enquote{Format} des deux exporteurs (\code{Exporter::description})
+décrivent aussi ce format. Statut : \code{EmulatorVerified} pour les deux
+exporteurs et les deux modes (cible \code{apple2gs},
+section~\ref{sec:verif-iigs}).
 
 \subsection{Apple //e : format \code{a2-hgr} (hors cahier)}
 \label{sec:exp-a2}
@@ -3863,6 +3984,7 @@ l'utilisateur reçoit est exactement ce qui a été vérifié.
     \midrule
     \multicolumn{3}{@{}l}{\emph{Hors cahier : Apple IIGS (26~novembre 2026, ADR-042)}} \\
     \code{GS\_DRAW\_MASKED: \&str} & \code{gs\_draw\_masked}, \code{gs\_scr\_addr} (65816 natif, \code{ca65}) & \code{gs-asm} \\
+    \code{GS\_DRAW\_SCB: \&str} & \code{gs\_draw\_scb}, \code{gs\_scb\_addr} (palette par ligne, à assembler après \code{GS\_DRAW\_MASKED} ; 28~novembre 2026, ADR-047) & \code{gs-asm} (\code{sw-shr320-scb}) \\
     \code{GS\_LD65\_CFG: \&str} & configuration \code{ld65} : binaire brut chargé en \hex{\$2000} (\code{exemple.cfg}) & \code{gs-asm} \\
     \code{gs\_example(e: \&GsExample<'\_>) -> String} & binaire brut pour \hex{\$00:2000} (\code{ca65} puis \code{ld65 -C exemple.cfg}) & \code{gs-asm} \\
     \code{GS\_BIN\_FRAME\_MAX: usize} & 36\,000 (octets de frame, masque compris ; programme et données dans \hex{\$00:2000}--\hex{\$00:AFFF}) & \code{gs-asm} \\
@@ -3937,10 +4059,12 @@ cahier, \code{QlExample} (\code{data}, \code{mc\_stat: u8}, \code{fill:
 u16}, \code{words: u16}, \code{height: u16}, \code{positions: \&[(u16,
 u16)]} en (ligne, colonne de mot) ; méthode \code{frame\_len(\&self) ->
 u32} ; section~\ref{sec:asm-ql}), \code{GsExample} (\code{data},
-\code{palette} : fichier \code{.pal} de 32~octets, \code{fill: u16} (deux
-octets répétés sur l'image), \code{width\_bytes: u16}, \code{height:
-u16}, \code{positions: \&[(u16, u16)]} en (ligne, colonne d'octet) ;
-méthode \code{frame\_len} ; section~\ref{sec:asm-iigs}) et
+\code{palette} : fichier \code{.pal} de 32~octets, ou de 512 avec
+\code{scb}, \code{fill: u16} (deux octets répétés sur l'image),
+\code{width\_bytes: u16}, \code{height: u16}, \code{positions: \&[(u16,
+u16)]} en (ligne, colonne d'octet), \code{scb: bool} (palette par
+ligne, depuis le 28~novembre 2026 : rupture pour un littéral écrit hors
+du crate) ; méthode \code{frame\_len} ; section~\ref{sec:asm-iigs}) et
 \code{A2Example} (\code{data}, \code{fill: (u8, u8)} (octets de fond des
 colonnes paires et impaires), \code{width\_bytes: u8}, \code{height:
 u8}, \code{positions: \&[(u8, u8)]} en (ligne, colonne d'octet
@@ -5914,9 +6038,11 @@ constante \code{GS\_LD65\_CFG} (listing~\ref{lst:gs-cfg}), écrite par
 champs publics \code{data} (fichier \code{.gss} ; seule la première frame
 est incluse), \code{palette} (fichier \code{.pal}), \code{fill: u16} (mot
 de remplissage de l'image, deux octets répétés), \code{width\_bytes: u16},
-\code{height: u16} et \code{positions: \&'a [(u16, u16)]} en (ligne,
-colonne d'octet) ; \code{frame\_len(\&self) -> u32} donne $2 \times
-\mathit{width\_bytes} \times \mathit{height}$. Le
+\code{height: u16}, \code{positions: \&'a [(u16, u16)]} en (ligne,
+colonne d'octet) et, depuis le 28~novembre 2026, \code{scb: bool}
+(palette par ligne, voir plus bas) ; \code{frame\_len(\&self) -> u32}
+donne $(2 \times \mathit{width\_bytes} + \mathit{scb}) \times
+\mathit{height}$ (\code{scb} compté 0 ou~1). Le
 listing~\ref{lst:gs-main} reproduit le début du programme produit pour le
 projet neuf de la section~\ref{sec:exp-iigs} ; le tableau~\ref{tab:asm-iigs-example}
 en donne le contrat.
@@ -5967,7 +6093,7 @@ scb:    sta $E19D00,x
         inx
         cpx #200
         bne scb
-        ldx #0                  ; palette 0
+        ldx #0                  ; palettes
 pal:    lda palette,x
         sta $E19E00,x
         inx
@@ -5988,7 +6114,8 @@ fin:    bra fin
 
 \begin{table}[htbp]
   \centering
-  \caption{Contrat du programme \code{gs\_example} (\fichier{asm.rs}).}
+  \caption{Contrat du programme \code{gs\_example} (\fichier{asm.rs}) ;
+    entre parenthèses, les différences quand \code{scb} est vrai.}
   \label{tab:asm-iigs-example}
   \small
   \begin{tabularx}{\linewidth}{@{}lX@{}}
@@ -5997,10 +6124,10 @@ fin:    bra fin
     \midrule
     CPU, assembleur, machine & 65816 ; \code{ca65} + \code{ld65} (\code{MEMORY \{ RAM: start = \$2000, size = \$9000 \}}) ; Apple IIGS, ROM~01 ou~03 ; binaire brut à charger et lancer en \hex{\$00:2000} (par exemple \code{2000G} depuis le moniteur ; injection Lua dans la vérification) \\
     Initialisation & \code{sei} ; \code{clc}, \code{xce} (mode natif) ; \code{phk}, \code{plb} (banque de données = banque du programme) ; \code{pea \$0000}, \code{pld} (page directe en \hex{\$0000}) ; \code{lda \#\$C1}, \code{sta \$E0C029} (NEWVIDEO) \emph{avant} toute écriture dans l'image \\
-    Image, SCB, palette & 32\,000~octets de \code{fill} en \hex{\$E1:2000} ; 200~SCB à~0 en \hex{\$E1:9D00} (palette~0, mode 320, sans remplissage) ; 32~octets de \code{palette} copiés en \hex{\$E1:9E00} \\
-    Affichage & pour chaque position : \code{A} = ligne, \code{Y} = colonne, \code{jsr gs\_scr\_addr}, \code{sta z:GS\_LARGEUR}, \code{sta z:GS\_HAUTEUR} (préfixe \code{z:} : page directe imposée), \code{ldx \#sprite}, \code{jsr gs\_draw\_masked} \\
+    Image, SCB, palette & 32\,000~octets de \code{fill} en \hex{\$E1:2000} ; 200~SCB à~0 en \hex{\$E1:9D00} (palette~0, mode 320, sans remplissage) ; 32~octets de \code{palette} copiés en \hex{\$E1:9E00} (512~octets : les 16~palettes) \\
+    Affichage & pour chaque position : \code{A} = ligne, \code{Y} = colonne, \code{jsr gs\_scr\_addr} (puis \code{A} = ligne, \code{jsr gs\_scb\_addr}), \code{sta z:GS\_LARGEUR}, \code{sta z:GS\_HAUTEUR} (préfixe \code{z:} : page directe imposée), \code{ldx \#sprite}, \code{jsr gs\_draw\_masked} (\code{jsr gs\_draw\_scb}) \\
     Fin & \code{fin: bra fin} : boucle sans fin \\
-    Données & routines (\code{GS\_DRAW\_MASKED}), \code{palette: .incbin "<pal>", 0, 32}, \code{sprite: .incbin "<data>", 0, <frame\_len>} \\
+    Données & routines (\code{GS\_DRAW\_MASKED}, suivi de \code{GS\_DRAW\_SCB}), \code{palette: .incbin "<pal>", 0, 32} (\code{0, 512}), \code{sprite: .incbin "<data>", 0, <frame\_len>} \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -6026,6 +6153,147 @@ octet et signalé par un avertissement ; le préfixe impose la page
 directe. Le test
 \code{gs\_roundtrip\_and\_example\_assembles} vérifie que le binaire
 commence par \hex{78 18 FB} (\code{SEI}, \code{CLC}, \code{XCE}).
+
+\paragraph{Palette par ligne : \code{gs\_draw\_scb} (28~novembre 2026,
+ADR-047).} Pour \code{sw-shr320-scb}, \code{gs-asm} écrit dans
+\fichier{gs\_draw.s} le texte de \code{GS\_DRAW\_MASKED}, un saut de
+ligne, puis celui de la constante \code{GS\_DRAW\_SCB: \&str}
+(listing~\ref{lst:gs-draw-scb}, copie exacte), qui réutilise les
+variables de \code{gs\_draw\_masked} et doit donc être assemblée
+\emph{après} elle. Elle ajoute la variable \code{GS\_SCB} en page directe
+(3~octets en \hex{\$F9} : adresse longue du SCB de la première ligne) et
+deux routines ; le tableau~\ref{tab:asm-iigs-scb} en donne le contrat.
+
+\begin{lstlisting}[language={},caption={[Routines \code{gs\_draw\_scb} et
+  \code{gs\_scb\_addr}]Constante \code{GS\_DRAW\_SCB} (\fichier{asm.rs}),
+  fin de \fichier{gs\_draw.s} en \code{sw-shr320-scb}.},label={lst:gs-draw-scb}]
+; ---------------------------------------------------------------------------
+; gs_draw_scb : sprite masqué à palette par ligne (format gs-shr, mode
+;   sw-shr320-scb), Apple IIGS. CPU 65816, ca65. À assembler après
+;   gs_draw_masked (variables GS_ECRAN, GS_LARGEUR, GS_HAUTEUR, GS_COMPTE).
+;   GS_SCB (3 octets, $F9) = adresse longue du SCB de la première ligne.
+;   Par ligne : octet de palette ($FF = ligne vide, SCB non touché), puis
+;   (masque, données) par octet ; écran = (écran AND masque) OR données.
+;   Détruit : A, X, Y, GS_ECRAN, GS_SCB, GS_COMPTE. Largeurs M/X restaurées.
+; ---------------------------------------------------------------------------
+GS_SCB     = $F9
+
+gs_draw_scb:
+        php
+        sep #$20                ; A sur 8 bits
+        rep #$10                ; X, Y sur 16 bits
+        .a8
+        .i16
+        ldy GS_HAUTEUR
+        sty GS_COMPTE
+@ligne: lda a:$0000,x           ; palette de la ligne
+        inx
+        cmp #$FF
+        beq @points             ; ligne vide : SCB conservé
+        sta [GS_SCB]            ; SCB : palette, mode 320, sans remplissage
+@points:
+        ldy #0
+@octet: lda [GS_ECRAN],y
+        and a:$0000,x           ; masque : $F = point transparent
+        ora a:$0001,x           ; données
+        sta [GS_ECRAN],y
+        inx
+        inx
+        iny
+        cpy GS_LARGEUR
+        bne @octet
+        rep #$20
+        .a16
+        lda GS_ECRAN
+        clc
+        adc #160                ; ligne suivante (même banque)
+        sta GS_ECRAN
+        inc GS_SCB              ; SCB suivant (mot de page directe)
+        sep #$20
+        .a8
+        ldy GS_COMPTE
+        dey
+        sty GS_COMPTE
+        bne @ligne
+        plp
+        rts
+
+; gs_scb_addr : mode natif, A (16 bits) = ligne 0-199 -> GS_SCB = $E1:9D00 + ligne.
+gs_scb_addr:
+        php
+        rep #$30
+        .a16
+        .i16
+        clc
+        adc #$9D00
+        sta GS_SCB
+        sep #$20
+        .a8
+        lda #$E1
+        sta GS_SCB+2
+        plp
+        rts
+\end{lstlisting}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Contrat de \code{gs\_draw\_scb} et \code{gs\_scb\_addr}
+    (\code{GS\_DRAW\_SCB}, \fichier{asm.rs}).}
+  \label{tab:asm-iigs-scb}
+  \small
+  \begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    Élément & Valeur \\
+    \midrule
+    CPU, assembleur & WDC 65816 en mode natif ; \code{ca65} ; à assembler après \code{GS\_DRAW\_MASKED} (variables \code{GS\_ECRAN}, \code{GS\_LARGEUR}, \code{GS\_HAUTEUR}, \code{GS\_COMPTE}) \\
+    Variable ajoutée & \code{GS\_SCB} = \hex{\$F9} (3~octets : adresse longue \hex{\$E1:9Dxx} du SCB de la ligne courante) \\
+    \code{gs\_scb\_addr} & \code{A} (16~bits) = ligne (0--199) → \code{GS\_SCB} = $\hex{\$E1:9D00} + \mathit{ligne}$ (\code{adc \#\$9D00} sur 16~bits, puis \hex{\$E1} dans l'octet de banque) ; détruit \code{A} ; largeurs \code{M}/\code{X} restaurées par \code{php}/\code{plp} \\
+    Entrées de \code{gs\_draw\_scb} & celles de \code{gs\_draw\_masked} (\code{X} = données d'une frame \code{.gsc} dans la banque \code{DB}, \code{GS\_ECRAN}, \code{GS\_LARGEUR}, \code{GS\_HAUTEUR}) et \code{GS\_SCB} = SCB de la première ligne, d'où deux appels : \code{gs\_scr\_addr} puis \code{gs\_scb\_addr} avec la même ligne \\
+    Algorithme & pour chaque ligne : \code{lda a:\$0000,x}, \code{inx} (octet de palette) ; s'il ne vaut pas \hex{\$FF}, \code{sta [GS\_SCB]} (A sur 8~bits : le numéro de palette devient le SCB, bits 7--4 nuls : mode 320, ni interruption ni remplissage) ; puis la boucle de \code{gs\_draw\_masked} sur les couples (masque, données) ; en fin de ligne, \code{GS\_ECRAN} += 160 et \code{inc GS\_SCB} avec A sur 16~bits (mot de page directe : ligne suivante ; les 200~SCB, \hex{\$9D00}--\hex{\$9DC7}, ne franchissent pas la fin de la banque) \\
+    Registres & détruit \code{A}, \code{X}, \code{Y}, \code{GS\_ECRAN}, \code{GS\_SCB}, \code{GS\_COMPTE} ; largeurs restaurées ; pile : 3~octets \\
+    Effet & le SCB d'une ligne vaut pour ses 320~points : le décor de chaque ligne non vide du sprite prend la palette du sprite (matériel) ; une ligne entièrement transparente (\hex{\$FF}) garde le SCB de l'écran \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Avec \code{GsExample::scb} vrai, \code{gs\_example} copie les
+16~palettes (\code{cpx \#512}, \code{.incbin "<pal>", 0, 512}), insère
+\code{lda \#<ligne>} et \code{jsr gs\_scb\_addr} après
+\code{gs\_scr\_addr}, appelle \code{gs\_draw\_scb} au lieu de
+\code{gs\_draw\_masked} et place les deux constantes de routines avant
+les données ; la frame incluse compte un octet de plus par ligne
+(\code{frame\_len}). Les SCB sont toujours mis à~0 au départ, de sorte
+que les lignes de l'écran que le sprite ne couvre pas restent en
+palette~0. Pour le projet neuf de la section~\ref{sec:exp-iigs} en
+\code{sw-shr320-scb}, la fin du programme d'affichage devient (sortie
+réelle du 28~novembre 2026) :
+
+\begin{lstlisting}[language={},caption={[Appel de \code{gs\_draw\_scb}]Appel
+  du programme d'exemple en \code{sw-shr320-scb} (extrait réel de
+  \fichier{exemple.s} ; avant lui, la copie des palettes se termine par
+  \code{cpx \#512}).},label={lst:gs-main-scb}]
+        lda #90
+        ldy #60
+        jsr gs_scr_addr
+        lda #90
+        jsr gs_scb_addr
+        lda #8
+        sta z:GS_LARGEUR
+        lda #16
+        sta z:GS_HAUTEUR
+        ldx #sprite
+        jsr gs_draw_scb
+fin:    bra fin
+\end{lstlisting}
+
+\noindent Assemblé et lié sans avertissement, \fichier{exemple.bin}
+mesure alors 1\,050~octets (266 de code et de routines, 512 de palettes,
+272 de données) et commence par les mêmes octets \hex{78 18 FB 4B AB F4 00
+00 2B E2 30 A9 C1 8F 29 C0 E0} ; la même mesure, le 28~novembre 2026,
+donne toujours 469~octets en \code{sw-shr320}. Le test
+\code{gs\_scb\_roundtrip\_and\_example\_assembles} assemble et lie ce
+programme (section~\ref{sec:exp-iigs}) ; la cible \code{apple2gs} de
+\crate{sprite-verify} l'exécute (section~\ref{sec:verif-iigs}).
 
 \subsection{Apple //e : \code{a2\_draw\_masked} (6502) et programme pour \hex{\$6000} (hors cahier)}
 \label{sec:asm-a2}
@@ -6595,6 +6863,12 @@ exigés, sortie d'erreur dans le message d'échec) et vérifie que
 \code{CLC}, \code{XCE}) ; \code{ca65} est cherché dans le \code{PATH}
 seulement, et son absence (échec de \code{ca65 -{}-version}) saute
 l'assemblage (\enquote{\texttt{ca65 absent : assemblage non vérifié}}).
+\code{gs\_scb\_roundtrip\_and\_example\_assembles} (28~novembre 2026)
+fait de même pour un projet \code{sw-shr320-scb} : relecture du
+\code{.gsc} par \code{decode\_frame\_scb}, \code{.pal} de 512~octets,
+\code{gs\_draw\_scb:} présent dans \fichier{gs\_draw.s}, puis \code{ca65}
+et \code{ld65} (codes de sortie nuls ; pas de contrôle des premiers octets
+du binaire).
 \code{a2\_roundtrip\_and\_example\_assembles} exporte un projet
 \code{sw-hgr} par \code{a2-asm} et assemble \fichier{exemple.s} par
 \code{vasm6502\_oldstyle -quiet -Fbin -o exemple.bin exemple.s}

@@ -645,8 +645,8 @@ Décision : profil `apple2gs`, mode `sw-shr320` (16 couleurs parmi 4096,
 palette libre, une palette pour l'écran, transparence par masque, largeur
 paire, position à l'octet près) ; exporteurs `gs-shr` (masque puis données
 par octet, `.pal` de 16 mots) et `gs-asm` (routine 65816 `gs_draw_masked`,
-cc65 `ca65`/`ld65`) (ADR-042). Restent prévus : mode 640, palettes par
-ligne, mode remplissage.
+cc65 `ca65`/`ld65`) (ADR-042). Palettes par ligne : section [iigs-scb].
+Restent prévus : mode 640, mode remplissage.
 
 Vérification : `sprite-verify apple2gs` (MAME 0.264, pilotes `apple2gs`
 — ROM 03 — et `apple2gsr1` — ROM 01 —, romset `apple2gs.zip` et
@@ -655,6 +655,42 @@ Vérification : `sprite-verify apple2gs` (MAME 0.264, pilotes `apple2gs`
 point sur 2 colonnes ; 16 couleurs de test, sprite 24×16 en trois
 positions, fond `$5A`/`$3C` ; comparaison **exacte** : **0 point
 différent** avec les deux ROM (2026-11-26).
+
+### [iigs-scb] Apple IIGS — une palette par ligne (2026-11-28)
+
+| Point | Valeur retenue | Confiance |
+|---|---|---|
+| SCB | un octet par ligne en `$E1:9D00 + ligne` ; bits 3–0 = palette (0–15) des 320 points de la ligne ; l'export écrit `SCB = palette` (bit 7 = 0 : mode 320, bit 6 = 0 : pas d'interruption, bit 5 = 0 : pas de remplissage) | haute : *Apple IIGS Hardware Reference* ; MAME `screen_update_GS` ; vérifiée |
+| Palettes | 16 palettes de 16 mots `$0RGB` en `$E1:9E00`, palette `n` en `$E1:9E00 + 32 n` : 256 couleurs à l'écran au plus | haute (vérifiée) |
+| « 3200 couleurs » | 16 couleurs par ligne × 200 lignes en rechargeant les palettes pendant le balayage (routine synchronisée sur le faisceau) : astuce logicielle, pas un mode du VGC | haute (documentation) ; non modélisé |
+
+Décision : mode `apple2gs/sw-shr320-scb`, indexé à 256 entrées (entrée =
+palette × 16 + couleur, palette physique 12 bits), contrainte
+`Constraint::LinePalette { bank: 16 }` : une seule palette par ligne du
+sprite et, dans une scène, par ligne de l'écran (contrainte d'écran) ;
+réparation : palette majoritaire de la ligne, autres points ramenés à sa
+couleur la plus proche ; conversion et import : 16 palettes construites à
+partir des lignes de l'image (classes de lignes consécutives puis
+réaffectation, `line_palette::build_banks`), chaque ligne prenant sa
+palette la plus fidèle. Exporteurs `gs-shr` (fichier `.gsc` : par ligne,
+octet de palette — `$FF` pour une ligne vide, dont le SCB n'est pas touché
+— puis couples masque/données ; `.pal` de 512 octets) et `gs-asm`
+(routines `gs_draw_scb` et `gs_scb_addr`, ADR-047). Une ligne de sprite
+écrit le SCB de toute la ligne de l'écran : le décor de cette ligne prend
+la palette du sprite (comportement du matériel, documenté).
+
+Vérification (2026-11-28) : `sprite-verify apple2gs` (MAME 0.264,
+`apple2gs` ROM 03 et `apple2gsr1` ROM 01) : sprite 24×16 dont chaque ligne
+emploie une autre palette (ligne 7 vide), 16 palettes de test distinctes,
+trois positions ; le modèle comprend les 200 SCB et les 256 couleurs :
+**0 point différent** avec les deux ROM. Tests :
+`line_palette::tests::{banks_and_best_bank, build_banks_separates_rows}`,
+`validate::tests::line_palette_positive_and_negative`,
+`scene::tests::iigs_one_palette_per_screen_line` (diagnostic
+`scene.attr-clash` par ligne d'écran à deux palettes),
+`native::apple2gs::tests::scb_reference_vectors`,
+`export::tests::gs_scb_roundtrip_and_example_assembles`,
+`convert::tests::rgba_to_iigs_line_palettes_is_compliant`.
 
 ### [apple2-hgr] Apple //e — haute résolution (ajout de l'utilisateur, 2026-11-26)
 
@@ -1079,6 +1115,7 @@ rapport : `target/verify/<cible>/`. Résultats du **2026-11-22** :
 | `vga-linear` + routine x86 (`vga-asm`) | DOSBox 0.74-3 (machine `svga_s3`, configuration et `HOME` jetables, rendu `surface`, `scaler=none`) | programme `.COM` (vasm `vasmx86_std`) lancé par `[autoexec]` : mode 13h, palette DAC personnalisée, fond, sprite 25×20 masqué en (0, 0), (131, 77), (295, 180) ; fenêtre de 320×200 capturée dans Xephyr | **0 pixel différent** (couleurs DAC ± 4) |
 | `ql-linear` + routine 68008 (`ql-asm`), MODE 4 et MODE 8 (2026-11-26) | sQLux (ROM Minerva 1.98) | programme relogeable en `MDV1`, lancé par la commande de démarrage du BASIC (`RESPR`, `LBYTES`, `CALL`) ; superviseur, interruptions masquées, fond, sprite masqué en trois positions ; fenêtre 512×256 capturée dans Xephyr | **0 point différent** dans les deux modes |
 | `gs-shr` + routine 65816 (`gs-asm`), super haute résolution 320×200 (2026-11-26) | MAME 0.264 (`apple2gs` ROM 03, `apple2gsr1` ROM 01) | binaire brut injecté par Lua en `$00:2000` (PB = 0) ; NEWVIDEO avant l'image, SCB à 0, palette 0 de test, sprite en trois positions ; capture 704×231 | **0 point différent** avec les deux ROM |
+| `gs-shr` + `gs-asm`, palette par ligne `sw-shr320-scb` (2026-11-28) | MAME 0.264 (`apple2gs` ROM 03, `apple2gsr1` ROM 01) | sprite dont chaque ligne a sa palette, ligne vide, 16 palettes ; modèle avec les 200 SCB | **0 point différent** avec les deux ROM |
 | `a2-hgr` + routine 6502 (`a2-asm`), haute résolution (2026-11-26) | MAME 0.264 (`apple2e`, slots 4 et 6 vides) | binaire injecté par Lua en `$6000` ; fond à bit 7 levé, sprite des 6 couleurs en trois positions ; capture 560×192 comparée au modèle rendu par l'algorithme de MAME | **0 colonne différente** |
 | `a2-lores` + routine 6502 (`a2-asm`), basse et double basse résolution (2026-11-26) | MAME 0.264 (`apple2e`, slots 4 et 6 vides) | binaire injecté par Lua en `$6000` ; pages texte principale et auxiliaire remplies, sprite des 16 couleurs en trois positions ; capture 560×192 comparée aux blocs attendus | **0 point différent** (LGR et DLGR) |
 | `a2-dhgr` + routine 6502 (`a2-asm`), double haute résolution (2026-11-26) | MAME 0.264 (`apple2e`, slots 4 et 6 vides) | binaire injecté par Lua en `$6000` ; pages haute résolution des deux mémoires remplies, sprite des 16 couleurs en trois positions ; capture 560×192 comparée au modèle rendu par l'algorithme de MAME | **0 colonne différente** |

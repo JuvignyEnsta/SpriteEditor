@@ -39,7 +39,9 @@
     (\id{sw-dhgr}) (section~\ref{sec:apple2e}).
   \item[Apple IIGS] ordinateur d'Apple (1986), processeur 65816, ajouté à
     la demande de l'utilisateur ; l'éditeur en gère la super haute
-    résolution 320×200 (\id{apple2gs/sw-shr320}, section~\ref{sec:apple2gs}).
+    résolution 320×200, avec une palette pour tout l'écran
+    (\id{apple2gs/sw-shr320}, section~\ref{sec:apple2gs}) ou une palette
+    par ligne (\id{apple2gs/sw-shr320-scb}, section~\ref{sec:iigs-scb}).
   \item[Application de type 5] format de programme chargeable de l'EXOS
     de l'Enterprise : un en-tête de 16 octets (\texttt{00 05}, longueur du
     programme, 12 zéros) suivi du code, qu'EXOS copie en \texttt{\&0100} et
@@ -506,6 +508,15 @@
     NextReg \texttt{\$44}.
   \item[Palette logique] liste des entrées (index) utilisée par un ou
     plusieurs sprites.
+  \item[Palette par ligne] sur l'Apple IIGS, choix d'une des 16 palettes
+    de 16 couleurs pour chaque ligne de l'écran, par son SCB : jusqu'à
+    256 couleurs à l'écran, 16 par ligne. Mode \id{apple2gs/sw-shr320-scb} ;
+    dans l'éditeur, l'index~$i$ est la couleur $i \bmod 16$ de la palette
+    $\lfloor i/16 \rfloor$, et tous les points opaques d'une ligne doivent
+    appartenir à la même palette (\id{line.palettes},
+    sections~\ref{sec:iigs-scb} et~\ref{sec:line-palettes}). À ne pas
+    confondre avec les images \enquote{3200 couleurs}, qui rechargent les
+    palettes pendant le balayage (non modélisées).
   \item[Palette physique] ensemble des couleurs que la machine sait produire.
   \item[Papier] sur Spectrum, couleur des bits à 0 d'un bloc ; sur Oric,
     couleur des bits à 0 d'une cellule (index~0 d'un sprite \id{oric}).
@@ -596,8 +607,13 @@
   \item[SCB] (\emph{scan-line control byte}) sur l'Apple IIGS, octet de
     contrôle de chaque ligne de la super haute résolution, en
     \texttt{\$E1:9D00} + $y$ : mode 640, interruption, remplissage et
-    numéro de palette (bits 3--0). L'export suppose les 200 SCB à~0
-    (section~\ref{sec:iigs-shr}).
+    numéro de palette (bits 3--0). En \id{sw-shr320}, l'export suppose les
+    200 SCB à~0 (section~\ref{sec:iigs-shr}) ; en palette par ligne
+    (\id{sw-shr320-scb}), chaque ligne du fichier \fichier{.gsc} commence
+    par la valeur de son SCB (\texttt{\$FF} : ligne vide, SCB inchangé),
+    que la routine \id{gs\_draw\_scb} écrit en \texttt{\$E1:9D00} + $y$
+    (sections~\ref{sec:iigs-scb} et~\ref{sec:sauv-iigs-scb},
+    figure~\ref{fig:iigs-scb}).
   \item[SCREEN 5 à 8] modes bitmap du V9938 (Graphic~4 à~7) : SCREEN~5,
     256×212 en 16 couleurs parmi 512 ; SCREEN~6, 512×212 en 4 couleurs ;
     SCREEN~7, 512×212 en 16 couleurs ; SCREEN~8, 256×212 en 256 couleurs

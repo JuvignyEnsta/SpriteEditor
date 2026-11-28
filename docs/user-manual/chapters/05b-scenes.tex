@@ -183,7 +183,9 @@ entièrement hors de l'écran est ignoré par les règles de limites.
     scène dépasse deux couleurs, ou mélange couleurs normales et brillantes
     (Spectrum) ; une cellule SAM MODE~1/2 dépasse deux index ou mélange les
     deux moitiés de la CLUT ; un groupe YJK de 4 pixels (MSX2+, turbo~R)
-    n'a pas de chrominance commune ou n'est couvert qu'en partie. \\
+    n'a pas de chrominance commune ou n'est couvert qu'en partie ; une
+    ligne de l'écran de l'Apple IIGS en palette par ligne
+    (\id{sw-shr320-scb}) reçoit des points de plusieurs palettes. \\
   \id{scene.combine-first} & avert. & placement combiné par OU (case
     \ui{OU}) en première position : aucun sprite n'est plus prioritaire que
     lui, il n'a rien avec quoi se combiner (MSX2). \\
@@ -202,7 +204,7 @@ partager une ligne, simples ou attachés). Pour le CPC, les modes logiciels
 du CPC Plus, les modes bitmap du MSX2, du MSX2+ et du turbo~R (SCREEN~5
 à~8), le SAM Coupé,
 l'Atari ST/STE, les modes bitmap du TO8, l'Enterprise en modes PIXEL et
-LPIXEL, les modes 4 couleurs du DAI, le Sinclair QL, l'Apple IIGS et le PC moderne, qui n'ont pas de
+LPIXEL, les modes 4 couleurs du DAI, le Sinclair QL, l'Apple IIGS en palette unique (\id{sw-shr320}) et le PC moderne, qui n'ont pas de
 sprites matériels ni d'attributs, seules les références des placements sont
 vérifiées, de même que pour l'Apple~//e, dont la scène ne contrôle ni
 l'alignement des placements (7 points logiques, rangée de texte) ni les
@@ -212,6 +214,41 @@ DAI et le mode ATTRIBUTE de l'Enterprise s'y ajoutent l'alignement
 couleurs au plus par champ ou par cellule). Le masque par champ ou par
 cellule entière du DAI et de l'Enterprise n'est vérifié que sur chaque
 sprite, pas sur l'image assemblée.
+
+\begin{attention}[Apple IIGS : une palette par ligne de l'écran]
+En palette par ligne (\id{apple2gs/sw-shr320-scb}), le SCB d'une ligne
+vaut pour toute la ligne de l'écran : deux sprites qui partagent une ligne
+doivent y employer la \textbf{même palette}, et le décor de cette ligne
+prend la palette du sprite (sections~\ref{sec:iigs-scb}
+et~\ref{sec:line-palettes}). La scène vérifie cette \textbf{règle
+d'écran} sur l'image assemblée : chaque point opaque y garde son index
+d'origine, donc sa palette ($\lfloor i/16 \rfloor$), et chaque ligne de la
+scène qui reçoit des points de plusieurs palettes produit une erreur
+\id{scene.attr-clash} dont la zone couvre toute la ligne (320 points). La
+règle porte sur le numéro de palette, pas sur la couleur affichée : deux
+entrées de même couleur dans deux palettes différentes sont refusées
+aussi. Aucun alignement n'est demandé (pas d'avertissement
+\id{scene.unaligned}), et le décor ne fait pas partie de la scène.
+\end{attention}
+
+Exemple réel : deux sprites de 16×16 entièrement opaques, l'un en
+palette~0 (index~1), l'autre en palette~1 (index~23), placés côte à côte
+en (0,~10) et (40,~10), donc sur les lignes 10 à~25 (\fichier{sc1.spr}),
+puis le second déplacé en (40,~30), sur d'autres lignes
+(\fichier{sc3.spr}) :
+\begin{lstlisting}
+$ sprite-cli validate sc1.spr
+[erreur] ligne 10 de la scène : les sprites qui s'y trouvent emploient 2 palettes ; le SCB d'une ligne n'en choisit qu'une — décaler un sprite verticalement ou faire employer la même palette aux sprites de cette ligne [scene.attr-clash] scène « niveau », zone (0, 10)–(319, 10)
+[erreur] ligne 11 de la scène : les sprites qui s'y trouvent emploient 2 palettes ; le SCB d'une ligne n'en choisit qu'une — décaler un sprite verticalement ou faire employer la même palette aux sprites de cette ligne [scene.attr-clash] scène « niveau », zone (0, 11)–(319, 11)
+[...]
+16 erreur(s), 0 avertissement(s)
+$ sprite-cli validate sc3.spr
+0 erreur(s), 0 avertissement(s)
+\end{lstlisting}
+Une erreur par ligne commune, soit 16. Le même essai avec l'index~7
+(palette~0) à la place de l'index~1 donne aussi 16 erreurs, bien que les
+entrées~7 et~23 aient la même couleur dans la palette initiale : seul le
+numéro de palette compte, puisque c'est lui que le SCB choisit.
 
 \paragraph{Spectrum Next.} La limite d'au moins 100 sprites par ligne
 correspond au budget de cycles du circuit à 28~MHz pour des sprites non

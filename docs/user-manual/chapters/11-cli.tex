@@ -169,6 +169,7 @@ Apple //e [apple2e] — export natif testé
     sw-dhgr          Logiciel, double haute résolution (140×192, 16 couleurs) export natif testé
 Apple IIGS [apple2gs] — export natif testé
     sw-shr320        Logiciel, super haute résolution 320×200 (16 couleurs parmi 4096) export natif testé
+    sw-shr320-scb    Logiciel, super haute résolution 320×200, une palette par ligne (16 palettes, 256 couleurs) export natif testé
 \end{lstlisting}
 
 \lstinline{sprite-cli exporters [projet]} liste tous les exporteurs, ou
@@ -414,15 +415,35 @@ En basse et en double basse résolution (\id{sw-lgr}, \id{sw-dlgr}), la
 liste donne \id{a2-lores} à la place d'\id{a2-dhgr}. Les projets créés
 ont la taille par défaut du mode : 14×16 points logiques pour la haute et
 la double haute résolution de l'Apple~//e (largeur multiple de 7), 6×8
-blocs en basse résolution, 8×8 en double basse, 16×16 pour le IIGS.
+blocs en basse résolution, 8×8 en double basse, 16×16 pour le IIGS. Un
+projet IIGS en palette par ligne (\id{sw-shr320-scb}) a les mêmes
+exporteurs, qui écrivent alors un octet de palette par ligne
+(section~\ref{sec:sauv-iigs-scb}) ; sortie réelle pour la balle importée
+à la section~\ref{sec:conv-iigs-scb} :
+\begin{lstlisting}
+$ sprite-cli info balle.spr
+projet  : balle
+cible   : apple2gs/sw-shr320-scb
+palettes: 1
+  [0:0] balle 32×32 palette 0 — 1 animation(s), 1 frame(s)
+      « défaut » : 1 frame(s), 8 fps, boucle
+$ sprite-cli exporters balle.spr
+png-atlas      Planche PNG + métadonnées TXT/JSON                           générique
+gs-shr         Apple IIGS : sprite logiciel masqué en super haute résolution 320×200, palette validé par émulateur
+gs-asm         Apple IIGS : routine 65816 d'affichage masqué (ca65) + programme d'exemple validé par émulateur
+code-c         Code C/C++ : données natives + fonction d'accès (en-tête .h) validé par tests (vecteurs)
+code-rust      Code Rust : données natives + fonction d'accès (module .rs)  validé par tests (vecteurs)
+code-python    Code Python : données natives + fonction d'accès (module .py) validé par tests (vecteurs)
+\end{lstlisting}
 \lstinline{sprite-cli profiles --all} n'ajoute rien sous l'Apple~//e,
 dont les quatre modes sont éditables, et ajoute sous le IIGS ce qui reste
 prévu :
 \begin{lstlisting}
 Apple IIGS [apple2gs] — export natif testé
     sw-shr320        Logiciel, super haute résolution 320×200 (16 couleurs parmi 4096) export natif testé
+    sw-shr320-scb    Logiciel, super haute résolution 320×200, une palette par ligne (16 palettes, 256 couleurs) export natif testé
     (prévu)          Super haute résolution 640×200
-    (prévu)          Palettes par ligne, mode remplissage
+    (prévu)          Mode remplissage
 \end{lstlisting}
 
 \section{Créer et inspecter un projet}
@@ -585,7 +606,10 @@ depuis l'image pour les palettes libres et à registres
 est utilisée. En SCREEN~10/11 (\id{sw-yae}), l'option choisit les
 16 couleurs de palette dans l'image, et les groupes de 4~pixels sont de
 toute façon rendus conformes à l'import (exemple réel à la
-section~\ref{sec:msx2plus-yae}). La commande indique les remarques d'import et le nombre d'erreurs
+section~\ref{sec:msx2plus-yae}). En palette par ligne de l'Apple IIGS
+(\id{sw-shr320-scb}), l'option construit les 16 palettes à partir des
+lignes de l'image ; avec ou sans elle, chaque ligne prend la plus fidèle
+des 16 palettes (exemple réel à la section~\ref{sec:conv-iigs-scb}). La commande indique les remarques d'import et le nombre d'erreurs
 de conformité :
 \begin{lstlisting}
 $ sprite-cli import-png perso.png --machine zx-spectrum --mode sw-attr8x8 perso-zx.rsprite

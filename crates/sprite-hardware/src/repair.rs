@@ -24,6 +24,11 @@
 //!   groupe a un pixel transparent, sinon la meilleure solution « YJK » /
 //!   « palette » / mixte ; les couleurs de palette ne sont jamais arrondies
 //!   à la grille 5 bits ;
+//! - plusieurs palettes sur une ligne (`LinePalette`, Apple IIGS) →
+//!   palette majoritaire de la ligne (en pixels, égalité : plus petit
+//!   numéro), autres pixels ramenés à sa couleur la plus proche ;
+//! - groupes de couleurs de la haute résolution Apple II (`AppleHgrGroups`)
+//!   → groupe majoritaire de l'octet, passes répétées jusqu'à conformité ;
 //! - pixels Hold-And-Modify inaccessibles (`HoldAndModify`) → approximation
 //!   gloutonne de chaque ligne fautive (`ham::approximate_row`) : couleur
 //!   accessible la plus proche (registre de base ou une composante changée).
@@ -128,6 +133,10 @@ pub fn repair_frame(
         }
         if c == Constraint::YjkPalette {
             actions.push(repair_yae(&mut out, &issues, ctx, mode));
+            continue;
+        }
+        if let Constraint::LinePalette { bank } = c {
+            actions.push(repair_line_palette(&mut out, &issues, ctx, mode, bank));
             continue;
         }
         if let Constraint::HoldAndModify(ham) = c {
@@ -327,9 +336,48 @@ fn repair_uniform_mask(
     format!("masque uniformisé : {filled} bloc(s) rendus opaques, {erased} effacé(s)")
 }
 
-/// Répare des groupes YJK : masque rendu uniforme dans chaque groupe (opaque
-/// si au moins 2 pixels sur 4 le sont), puis couleurs remplacées par la
-/// meilleure approximation YJK à chrominance commune.
+/// Lignes à plusieurs palettes → palette majoritaire (en pixels) gardée,
+/// autres pixels ramenés à la couleur la plus proche de cette palette.
+fn repair_line_palette(
+    out: &mut Frame,
+    issues: &[crate::validate::BlockIssue],
+    ctx: &ColorContext,
+    mode: &ModeProfile,
+    bank: u8,
+) -> String {
+    use crate::line_palette::{bank_of, nearest_in_bank};
+    let t = mode.transparency;
+    let mut pixels = 0;
+    for issue in issues {
+        let mut weight: BTreeMap<u32, usize> = BTreeMap::new();
+        for &(v, n) in &issue.usage {
+            *weight.entry(bank_of(v, bank)).or_default() += n;
+        }
+        // Égalité : la palette de plus petit numéro.
+        let Some(keep) = weight
+            .iter()
+            .max_by_key(|&(b, n)| (*n, std::cmp::Reverse(*b)))
+            .map(|(b, _)| *b)
+        else {
+            continue;
+        };
+        for p in issue.rect.points() {
+            let Some(v) = out.pixels.get(p) else { continue };
+            if !out.is_opaque(p, t) || bank_of(v, bank) == keep {
+                continue;
+            }
+            if let Some((q, _)) = nearest_in_bank(ctx.rgba(v), &ctx.colors, keep, bank) {
+                out.paint(p, Ink::Color(q), t);
+                pixels += 1;
+            }
+        }
+    }
+    format!(
+        "{} ligne(s) ramenée(s) à une seule palette ({pixels} pixel(s) recolorés)",
+        issues.len()
+    )
+}
+
 /// Groupes SCREEN 10/11 non conformes → `yae::approximate_group`.
 fn repair_yae(
     out: &mut Frame,
@@ -365,6 +413,9 @@ fn repair_yae(
     )
 }
 
+/// Répare des groupes YJK : masque rendu uniforme dans chaque groupe (opaque
+/// si au moins 2 pixels sur 4 le sont), puis couleurs remplacées par la
+/// meilleure approximation YJK à chrominance commune.
 fn repair_yjk(
     out: &mut Frame,
     issues: &[crate::validate::BlockIssue],
@@ -478,7 +529,8 @@ fn choose_kept(c: Constraint, ctx: &ColorContext, usage: &[(Px, usize)]) -> Vec<
         Constraint::UniformBlockMask { .. }
         | Constraint::HoldAndModify(_)
         | Constraint::AppleHgrGroups
-        | Constraint::YjkPalette => usize::MAX,
+        | Constraint::YjkPalette
+        | Constraint::LinePalette { .. } => usize::MAX,
     };
     let mut candidates: Vec<(HwColor, usize, Px)> = by_code
         .into_iter()

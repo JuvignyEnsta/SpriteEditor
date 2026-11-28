@@ -1,7 +1,8 @@
 % Types descriptifs des profils matériels (sprite-hardware/src/model.rs) et
 % contexte de couleur (sprite-hardware/src/context.rs). SCREEN 10/11 (28 novembre
 % 2026, ADR-046) : Constraint::YjkPalette, ModeProfile::base_palette,
-% ColorContext::direct_palette.
+% ColorContext::direct_palette. Palette par ligne de l'Apple IIGS (28 novembre
+% 2026, ADR-047) : Constraint::LinePalette, ModeProfile::line_palette.
 \begin{tikzpicture}
   % ---------------- Colonne A ----------------
   \node[umlclass, text width=5.2cm, anchor=north west] (machine) at (0,0) {%
@@ -56,6 +57,7 @@
     + ham() -> Option<HamMode>\\
     + base\_palette()\quad{\tiny// HAM, SCREEN 10/11}\\
     \hspace*{2em}-> Option<(PhysicalPalette, usize)>\\
+    + line\_palette() -> Option<u8>\quad{\tiny// IIGS}\\
     {\tiny fonctions libres du module :}\\
     default\_fill(\&ModeProfile) -> Px\\
     default\_palette(\&ModeProfile)\\
@@ -73,7 +75,8 @@
     UniformBlockMask \{ block \},\\
     HoldAndModify(HamMode)\quad{\tiny// ham.rs : Ham6, Ham8}\\
     {\tiny hors cahier :} AppleHgrGroups\quad{\tiny// Apple //e, HGR}\\
-    YjkPalette\quad{\tiny// yae.rs, SCREEN 10/11 (MSX2+)}};
+    YjkPalette\quad{\tiny// yae.rs, SCREEN 10/11 (MSX2+)}\\
+    LinePalette \{ bank: u8 \}\quad{\tiny// line\_palette.rs, IIGS}};
 
   \node[umlclass, text width=5.0cm, below=0.4cm of constraint.south west, anchor=north west] (limits) {%
     \textbf{HardwareLimits}\nodepart{second}%

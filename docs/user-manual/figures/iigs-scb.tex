@@ -1,0 +1,148 @@
+% Apple IIGS, une palette par ligne (mode apple2gs/sw-shr320-scb) :
+% lignes de l'écran -> SCB ($E1:9D00 + y) -> numéro de palette -> palette de
+% 16 couleurs ($E1:9E00 + 32 n), avec un sprite de 8×6 points posé sur les
+% lignes 40 à 45 et un décor (fond d'index 0, colonne d'index 1) qui prend
+% la palette du sprite sur ses lignes (référence [iigs-scb] de
+% docs/hardware/verification.md, ADR-047).
+%
+% Valeurs RÉELLES : projet « losange » (8×6, sw-shr320-scb) validé puis
+% exporté le 28/11/2026 par
+%   sprite-cli export losange.rsprite --format gs-shr --out los2
+% losange_losange.gsc (54 octets, 9 par ligne) :
+%   ligne 0 : FF FF00 FF00 FF00 FF00     (ligne vide : SCB non touché)
+%   ligne 1 : 01 FF00 0012 0021 FF00
+%   ligne 2 : 01 F001 0022 0022 0F10
+%   ligne 3 : 02 0011 0023 0032 0011
+%   ligne 4 : 03 F001 0023 0032 0F10
+%   ligne 5 : 03 FF00 0012 0021 FF00
+% Palettes (losange.pal) : palette 0 = palette standard de QuickDraw II ;
+% palettes 1, 2, 3 = même palette, entrées 0 à 3 remplacées par
+%   1 : $400 $F00 $F80 $FF0 ; 2 : $040 $0F0 $8F8 $FFF ; 3 : $004 $00F $08F $8CF.
+% Couleurs affichées : chaque composante de 4 bits × 17, comme MAME.
+% Le placement (lignes 38 à 46, décor) est un schéma : les octets du décor
+% sont ceux du programme d'exemple (index 0) plus une colonne d'index 1.
+\begin{tikzpicture}[font=\footnotesize\sffamily,x=1cm,y=1cm]
+  % --- Palette 0 (QuickDraw II, mode 320) -------------------------------------
+  \definecolor{scbA0}{RGB}{0,0,0}
+  \definecolor{scbA1}{RGB}{119,119,119}
+  \definecolor{scbA2}{RGB}{136,68,17}
+  \definecolor{scbA3}{RGB}{119,34,204}
+  \definecolor{scbA4}{RGB}{0,0,255}
+  \definecolor{scbA5}{RGB}{0,136,0}
+  \definecolor{scbA6}{RGB}{255,119,0}
+  \definecolor{scbA7}{RGB}{221,0,0}
+  \definecolor{scbA8}{RGB}{255,170,153}
+  \definecolor{scbA9}{RGB}{255,255,0}
+  \definecolor{scbA10}{RGB}{0,238,0}
+  \definecolor{scbA11}{RGB}{68,221,255}
+  \definecolor{scbA12}{RGB}{221,170,255}
+  \definecolor{scbA13}{RGB}{119,136,255}
+  \definecolor{scbA14}{RGB}{204,204,204}
+  \definecolor{scbA15}{RGB}{255,255,255}
+  % Palettes 1 à 3 : entrées 4 à 15 identiques à la palette 0.
+  \foreach \i in {4,...,15} {
+    \xglobal\colorlet{scbB\i}{scbA\i}
+    \xglobal\colorlet{scbC\i}{scbA\i}
+    \xglobal\colorlet{scbD\i}{scbA\i}
+  }
+  \definecolor{scbB0}{RGB}{68,0,0}     % $400
+  \definecolor{scbB1}{RGB}{255,0,0}    % $F00
+  \definecolor{scbB2}{RGB}{255,136,0}  % $F80
+  \definecolor{scbB3}{RGB}{255,255,0}  % $FF0
+  \definecolor{scbC0}{RGB}{0,68,0}     % $040
+  \definecolor{scbC1}{RGB}{0,255,0}    % $0F0
+  \definecolor{scbC2}{RGB}{136,255,136}% $8F8
+  \definecolor{scbC3}{RGB}{255,255,255}% $FFF
+  \definecolor{scbD0}{RGB}{0,0,68}     % $004
+  \definecolor{scbD1}{RGB}{0,0,255}    % $00F
+  \definecolor{scbD2}{RGB}{0,136,255}  % $08F
+  \definecolor{scbD3}{RGB}{136,204,255}% $8CF
+
+  % Point du sprite : #1 rangée de l'écran (0 = ligne 38), #2 colonne (0 à 7),
+  % #3 palette (A = 0, B = 1, C = 2, D = 3), #4 couleur dans la palette.
+  \newcommand{\scbpx}[4]{%
+    \fill[scb#3#4] (2.4+0.4*#2,-0.5*#1-0.5) rectangle ++(0.4,0.5);
+  }
+
+  % --- En-têtes ----------------------------------------------------------------
+  \node[anchor=east,font=\scriptsize\sffamily] at (-0.1,0.3) {ligne};
+  \node[anchor=west,align=left,font=\scriptsize\sffamily] at (0,0.42)
+    {écran : lignes 38 à 46 (chacune raccourcie :\\ elle compte 320 points)};
+  \node[align=center,font=\scriptsize\sffamily] at (7.5,0.42)
+    {SCB\\ \texttt{\$E1:9D00} + $y$};
+  \node[anchor=west,font=\scriptsize\sffamily] at (9.6,0.42)
+    {palettes : \texttt{\$E1:9E00} + 32\,$n$};
+
+  % --- Lignes de l'écran : fond d'index 0, colonne de décor d'index 1 ------------
+  \foreach \r/\bk in {0/A,1/A,2/A,3/B,4/B,5/C,6/D,7/D,8/A} {
+    \fill[scb\bk0] (0,-0.5*\r-0.5) rectangle (6.4,-0.5*\r);
+    \fill[scb\bk1] (0.4,-0.5*\r-0.5) rectangle (1.2,-0.5*\r);
+    \pgfmathtruncatemacro{\ligne}{38+\r}
+    \node[anchor=east,font=\scriptsize\sffamily] at (-0.1,-0.5*\r-0.25) {\ligne};
+  }
+  % Sprite (rangées 3 à 7 = lignes 41 à 45 ; ligne 40 vide).
+  \foreach \x/\c in {2/1,3/2,4/2,5/1} { \scbpx{3}{\x}{B}{\c} }
+  \foreach \x/\c in {1/1,2/2,3/2,4/2,5/2,6/1} { \scbpx{4}{\x}{B}{\c} }
+  \foreach \x/\c in {0/1,1/1,2/2,3/3,4/3,5/2,6/1,7/1} { \scbpx{5}{\x}{C}{\c} }
+  \foreach \x/\c in {1/1,2/2,3/3,4/3,5/2,6/1} { \scbpx{6}{\x}{D}{\c} }
+  \foreach \x/\c in {2/1,3/2,4/2,5/1} { \scbpx{7}{\x}{D}{\c} }
+  \foreach \r in {0,...,8} { \draw[gray!60] (0,-0.5*\r-0.5) rectangle (6.4,-0.5*\r); }
+  \draw[thick,dashed,white] (2.4,-1.0) rectangle (5.6,-4.0);
+  \draw[thick,dashed,red!70!black] (2.4,-1.0) rectangle (5.6,-4.0);
+  \node[anchor=north,align=center,font=\scriptsize\sffamily] at (4.0,-4.55)
+    {sprite 8×6 (cadre rouge) :\\ lignes 40 à 45};
+  \node[anchor=north,align=center,font=\scriptsize\sffamily] at (0.8,-4.55)
+    {décor : fond d'index 0,\\ colonne d'index 1};
+
+  % --- SCB ---------------------------------------------------------------------
+  \foreach \r/\v in {0/00,1/00,3/01,4/01,5/02,6/03,7/03,8/00} {
+    \draw[gray] (7.0,-0.5*\r-0.5) rectangle ++(1.0,0.5);
+    \node[font=\scriptsize\ttfamily] at (7.5,-0.5*\r-0.25) {\$\v};
+  }
+  \draw[gray,dashed] (7.0,-1.5) rectangle ++(1.0,0.5);
+  \node[font=\scriptsize\ttfamily] at (7.5,-1.25) {\$00\textsuperscript{*}};
+  \node[anchor=west,font=\scriptsize\sffamily,text=gray!40!black] at (8.05,-4.25)
+    {$\rightarrow$ palette 0};
+
+  % --- Palettes ----------------------------------------------------------------
+  % Rangée de 16 couleurs : #1 palette (lettre), #2 centre vertical.
+  \newcommand{\scbpal}[2]{%
+    \foreach \i in {0,...,15} {
+      \fill[scb#1\i] (9.6+0.32*\i,#2-0.2) rectangle ++(0.32,0.4);
+      \draw[gray] (9.6+0.32*\i,#2-0.2) rectangle ++(0.32,0.4);
+    }
+  }
+  \scbpal{A}{-0.75}
+  \scbpal{B}{-2.0}
+  \scbpal{C}{-2.75}
+  \scbpal{D}{-3.5}
+  \foreach \i in {0,...,15} {
+    \node[font=\tiny\sffamily,text=gray!40!black] at (9.76+0.32*\i,-0.4) {\i};
+  }
+  \node[anchor=west,font=\scriptsize\sffamily] at (14.8,-0.75) {palette 0 (\texttt{\$E1:9E00})};
+  \node[anchor=west,font=\scriptsize\sffamily] at (14.8,-2.0) {palette 1 (\texttt{\$E1:9E20})};
+  \node[anchor=west,font=\scriptsize\sffamily] at (14.8,-2.75) {palette 2 (\texttt{\$E1:9E40})};
+  \node[anchor=west,font=\scriptsize\sffamily] at (14.8,-3.5) {palette 3 (\texttt{\$E1:9E60})};
+  \node[anchor=north west,font=\scriptsize\sffamily,text=gray!40!black] at (9.6,-4.6)
+    {palettes 4 à 15 : non utilisées ici};
+
+  % --- Flèches SCB -> palette ------------------------------------------------------
+  \foreach \r/\y in {0/-0.75,1/-0.75,2/-0.75,3/-2.0,4/-2.0,5/-2.75,6/-3.5,7/-3.5} {
+    \draw[-{Latex[length=1.6mm]},gray!30!black] (8.0,-0.5*\r-0.25) -- (9.55,\y);
+  }
+
+  % --- Notes -------------------------------------------------------------------
+  \node[anchor=north west,align=left,font=\scriptsize\sffamily,text width=17.5cm,inner sep=0pt]
+    at (-0.8,-5.45)
+    {Fichier \fichier{.gsc} (réel), ligne 1 du sprite, affichée en ligne 41 :
+     \texttt{01} \textbar{} \texttt{FF 00} \textbar{} \texttt{00 12} \textbar{}
+     \texttt{00 21} \textbar{} \texttt{FF 00} : octet de palette (écrit dans le
+     SCB), puis (masque, données) pour chaque octet de 2 points ; données = index
+     \& 15. L'index 17 de l'éditeur est la couleur 1 de la palette 1
+     ($17 = 1 \times 16 + 1$).\\
+     \textsuperscript{*} Ligne 40 : ligne 0 du sprite, entièrement transparente
+     (octet \texttt{\$FF}) : la routine ne touche pas à son SCB, resté à \texttt{\$00}.\\
+     Le décor garde ses index mais les lit dans la palette de sa ligne : sur les
+     lignes 41 à 45, le fond (index 0) et la colonne (index 1), noir et gris en
+     palette 0, deviennent rouge foncé et rouge, vert foncé et vert, bleu foncé et bleu.};
+\end{tikzpicture}

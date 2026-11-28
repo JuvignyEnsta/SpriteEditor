@@ -11,6 +11,13 @@
 //! 704×231 : image de 640×200 en (32, 16), un point du mode 320 couvre
 //! 2 colonnes. Chaque point est comparé **exactement** à la couleur MAME de
 //! l'index attendu (composantes de 4 bits × 17).
+//!
+//! Second cas, **palette par ligne** (`sw-shr320-scb`) : sprite dont chaque
+//! ligne emploie une autre des 16 palettes (une ligne vide), dessiné en
+//! trois positions par `gs_draw_scb` ; le modèle de l'écran comprend les
+//! 200 SCB (0 au départ, puis le numéro de palette des lignes non vides du
+//! sprite) et les 16 palettes : la couleur attendue d'un point est l'entrée
+//! `16 × SCB(ligne) + index`.
 
 use crate::{Outcome, work_dir};
 use sprite_core::{HwColor, Ink, Project, Rgba8, Size, SpriteRef, Transparency};
@@ -133,15 +140,55 @@ fn mame_rgb(code: u32) -> Rgba8 {
     Rgba8::rgb(c(8), c(4), c(0))
 }
 
+/// Projet de test à palette par ligne : 16 palettes distinctes, chaque
+/// ligne dans une autre palette, ligne 7 vide, points transparents.
+fn test_project_scb() -> Result<Project, String> {
+    let (_, mode) = find_mode("apple2gs", "sw-shr320-scb").ok_or("profil absent")?;
+    let mut pal = default_palette(mode);
+    for (i, e) in pal.entries.iter_mut().enumerate() {
+        let (b, k) = ((i / 16) as u32, (i % 16) as u32);
+        *e = HwColor(
+            ((k * 7 + b * 3 + 3) % 16) << 8
+                | ((k * 11 + b * 5 + 5) % 16) << 4
+                | ((k * 13 + b) % 16),
+        );
+    }
+    let mut p = Project::new("verif-iigs-scb", "apple2gs", "sw-shr320-scb", pal, SIZE, 0)
+        .map_err(|e| e.to_string())?;
+    let f = p
+        .frame_mut(SpriteRef::new(0, 0).anim(0).frame(0))
+        .map_err(|e| e.to_string())?;
+    for pt in SIZE.rect().points() {
+        let bank = ((pt.y * 5 + 3) % 16) as u32;
+        f.paint(
+            pt,
+            Ink::Color(bank * 16 + ((pt.x * 3 + pt.y * 5) % 16) as u32),
+            Transparency::Mask,
+        );
+        if pt.y == 7 || (pt.x + 2 * pt.y) % 5 == 0 {
+            f.paint(pt, Ink::Erase, Transparency::Mask);
+        }
+    }
+    Ok(p)
+}
+
+/// Écran attendu : octets de l'image, SCB des 200 lignes, codes des
+/// entrées (16 × palette + index).
+struct Expected<'a> {
+    screen: &'a [u8],
+    scb: &'a [u8],
+    codes: &'a [u32],
+}
+
 fn run_driver(
     dir: &Path,
     roms: &Path,
     driver: &str,
+    tag: &str,
     bin: &Path,
-    screen: &[u8],
-    codes: &[u32],
+    want: &Expected<'_>,
 ) -> Result<(bool, Vec<String>), String> {
-    let run = dir.join(format!("mame-{driver}"));
+    let run = dir.join(format!("mame-{tag}-{driver}"));
     for sub in ["cfg", "nvram", "snap", "home"] {
         std::fs::create_dir_all(run.join(sub)).map_err(|e| e.to_string())?;
     }
@@ -198,13 +245,14 @@ fn run_driver(
     let (mut mismatches, mut first) = (0, None);
     for y in 0..200u32 {
         for x in 0..320u32 {
-            let b = screen[(y * 160 + x / 2) as usize];
-            let index = if x % 2 == 0 { b >> 4 } else { b & 15 };
-            let want = mame_rgb(codes[index as usize]);
+            let b = want.screen[(y * 160 + x / 2) as usize];
+            let pixel = if x % 2 == 0 { b >> 4 } else { b & 15 };
+            let index = u32::from(want.scb[y as usize] & 15) * 16 + u32::from(pixel);
+            let colour = mame_rgb(want.codes.get(index as usize).copied().unwrap_or(0));
             let bad = (0..2).any(|k| {
                 img.get(ORIGIN.0 + 2 * x + k, ORIGIN.1 + y)
                     .map(|c| (c.r, c.g, c.b))
-                    != Some((want.r, want.g, want.b))
+                    != Some((colour.r, colour.g, colour.b))
             });
             if bad {
                 mismatches += 1;
@@ -213,7 +261,7 @@ fn run_driver(
         }
     }
     let mut details = vec![format!(
-        "  {driver} : écran MAME ↔ attendu (320×200) : {mismatches} point(s) différent(s)"
+        "  {tag}, {driver} : écran MAME ↔ attendu (320×200) : {mismatches} point(s) différent(s)"
     )];
     if let Some(f) = first {
         details.push(format!(
@@ -253,6 +301,7 @@ pub fn run() -> Result<Outcome, String> {
         width_bytes: wb as u16,
         height: SIZE.height as u16,
         positions: &POSITIONS,
+        scb: false,
     };
     let frame_len = example.frame_len() as usize;
     std::fs::write(dir.join("verif.s"), gs_example(&example)).map_err(|e| e.to_string())?;
@@ -315,17 +364,132 @@ pub fn run() -> Result<Outcome, String> {
             SIZE.width, SIZE.height
         ),
     ];
+    let scb = [0u8; 200];
+    let want = Expected {
+        screen: &screen,
+        scb: &scb,
+        codes: &codes,
+    };
     for driver in DRIVERS {
-        let (good, d) = run_driver(&dir, &roms, driver, &bin, &screen, &codes)?;
+        let (good, d) = run_driver(&dir, &roms, driver, "shr320", &bin, &want)?;
         ok &= good;
         details.extend(d);
     }
+    let (good, d) = run_scb(&dir, &roms)?;
+    ok &= good;
+    details.extend(d);
     details.push(format!("fichiers : {}", dir.display()));
     Ok(Outcome {
         name: "apple2gs",
         ok,
         details,
     })
+}
+
+/// Assemble `src` (ca65) et le lie (ld65) en `bin` dans `dir`.
+fn assemble(dir: &Path, src: &str, stem: &str) -> Result<PathBuf, String> {
+    std::fs::write(dir.join(format!("{stem}.s")), src).map_err(|e| e.to_string())?;
+    std::fs::write(dir.join(format!("{stem}.cfg")), GS_LD65_CFG).map_err(|e| e.to_string())?;
+    let (s, o, c, b) = (
+        format!("{stem}.s"),
+        format!("{stem}.o"),
+        format!("{stem}.cfg"),
+        format!("{stem}.bin"),
+    );
+    for (tool, args) in [
+        ("ca65", vec!["-o", o.as_str(), s.as_str()]),
+        ("ld65", vec!["-C", c.as_str(), "-o", b.as_str(), o.as_str()]),
+    ] {
+        let out = Command::new(tool)
+            .args(&args)
+            .current_dir(dir)
+            .output()
+            .map_err(|e| e.to_string())?;
+        if !out.status.success() {
+            return Err(format!(
+                "{tool} : {}{}",
+                String::from_utf8_lossy(&out.stdout),
+                String::from_utf8_lossy(&out.stderr)
+            ));
+        }
+    }
+    std::path::absolute(dir.join(b)).map_err(|e| e.to_string())
+}
+
+/// Second cas : palette par ligne (`sw-shr320-scb`, `gs_draw_scb`).
+fn run_scb(dir: &Path, roms: &Path) -> Result<(bool, Vec<String>), String> {
+    let project = test_project_scb()?;
+    let files = run_export(&project, "gs-shr", &ExportScope::Project).map_err(|e| e.to_string())?;
+    let get = |ext: &str| {
+        files
+            .iter()
+            .find(|f| f.name.ends_with(ext))
+            .map(|f| f.bytes.clone())
+            .ok_or(format!("pas de {ext}"))
+    };
+    let (data, pal) = (get(".gsc")?, get(".pal")?);
+    std::fs::write(dir.join("sprite.gsc"), &data).map_err(|e| e.to_string())?;
+    std::fs::write(dir.join("sprite-scb.pal"), &pal).map_err(|e| e.to_string())?;
+    let wb = SIZE.width / 2;
+    let example = GsExample {
+        data: "sprite.gsc",
+        palette: "sprite-scb.pal",
+        fill: FILL,
+        width_bytes: wb as u16,
+        height: SIZE.height as u16,
+        positions: &POSITIONS,
+        scb: true,
+    };
+    let frame_len = example.frame_len() as usize;
+    let bin = assemble(dir, &gs_example(&example), "verif-scb")?;
+    // Modèle : image, SCB, 16 palettes.
+    let mut screen: Vec<u8> = (0..32000)
+        .map(|i| {
+            if i % 2 == 0 {
+                FILL as u8
+            } else {
+                (FILL >> 8) as u8
+            }
+        })
+        .collect();
+    let mut scb = [0u8; 200];
+    let frame = data.get(..frame_len).ok_or("données incomplètes")?;
+    let per_line = 1 + 2 * wb as usize;
+    for &(y0, c0) in &POSITIONS {
+        for (row, line) in frame.chunks_exact(per_line).enumerate() {
+            let y = usize::from(y0) + row;
+            if line[0] != 0xFF {
+                scb[y] = line[0];
+            }
+            for (c, pair) in line[1..].chunks_exact(2).enumerate() {
+                let a = y * 160 + usize::from(c0) + c;
+                screen[a] = (screen[a] & pair[0]) | pair[1];
+            }
+        }
+    }
+    let codes: Vec<u32> = pal
+        .chunks_exact(2)
+        .map(|w| u32::from(u16::from_le_bytes([w[0], w[1]])))
+        .collect();
+    let want = Expected {
+        screen: &screen,
+        scb: &scb,
+        codes: &codes,
+    };
+    let used: std::collections::BTreeSet<u8> = scb.iter().copied().collect();
+    let mut details = vec![format!(
+        "sw-shr320-scb : sprite {}×{} à palette par ligne (16 palettes, ligne 7 vide), positions {POSITIONS:?}, {} palette(s) distincte(s) dans les SCB",
+        SIZE.width,
+        SIZE.height,
+        used.len()
+    )];
+    let mut ok = true;
+    for driver in DRIVERS {
+        let (good, d) = run_driver(dir, roms, driver, "scb", &bin, &want)?;
+        ok &= good;
+        details.extend(d);
+    }
+    Ok((ok, details))
 }
 
 #[cfg(test)]
@@ -336,6 +500,9 @@ mod tests {
     fn test_project_is_compliant() {
         let p = test_project().unwrap();
         assert!(!sprite_hardware::validate::validate_project(&p).has_errors());
+        let p = test_project_scb().unwrap();
+        let r = sprite_hardware::validate::validate_project(&p);
+        assert!(!r.has_errors(), "{r:?}");
     }
 
     #[test]

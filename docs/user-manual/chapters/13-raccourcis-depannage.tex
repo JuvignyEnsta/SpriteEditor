@@ -387,12 +387,34 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     correctement. Le programme d'exemple le fait dans cet ordre ; dans
     votre programme, écrivez NEWVIDEO en premier. Vérifiez aussi que les
     SCB des lignes valent~0 (palette~0) et que la palette a été copiée en
-    \texttt{\$E1:9E00} (section~\ref{sec:sauv-iigs}).
+    \texttt{\$E1:9E00} (section~\ref{sec:sauv-iigs}) ; en palette par
+    ligne, que les 16 palettes (512 octets) ont été copiées et que
+    \id{gs\_scb\_addr} a reçu la même ligne que \id{gs\_scr\_addr}
+    (section~\ref{sec:sauv-iigs-scb}).
   \item[Apple IIGS : le fond de l'exemple n'est pas noir]
     Le programme remplit l'image de l'\textbf{index~0}, quelle que soit sa
     couleur : après une conversion, l'index~0 peut être n'importe quelle
     couleur (le vert, pour la pomme de la section~\ref{sec:conv-apple}).
     Mettez la couleur de fond voulue dans l'entrée~0 de la palette.
+  \item[Apple IIGS (palette par ligne) : le décor change de couleur sur les lignes du sprite]
+    C'est le matériel : le SCB d'une ligne vaut pour toute la ligne de
+    l'écran, et \id{gs\_draw\_scb} y écrit la palette du sprite ; le décor
+    garde ses index mais les lit dans cette palette
+    (section~\ref{sec:iigs-scb}, figure~\ref{fig:iigs-scb}). Donnez aux
+    entrées que le décor emploie (au moins l'entrée~0 du fond) la même
+    couleur dans toutes les palettes, ou laissez transparentes les lignes
+    du sprite qui doivent garder la palette du décor (une ligne vide garde
+    son SCB). Pour la même raison, deux sprites sur une même ligne doivent
+    employer la même palette : les scènes le signalent par
+    \id{scene.attr-clash} (\enquote{ligne $y$ de la scène : les sprites
+    qui s'y trouvent emploient 2 palettes\ldots}) ; décalez un sprite
+    verticalement ou faites-leur employer la même palette.
+  \item[Apple IIGS (palette par ligne) : \id{line.palettes} après un trait]
+    Une ligne mélange les entrées de deux palettes (rangées de 16 pastilles
+    différentes). Choisissez sur chaque ligne les pastilles d'une seule
+    rangée (l'infobulle et la barre d'état donnent la palette de chaque
+    index), ou utilisez la réparation assistée, qui garde la palette
+    majoritaire de la ligne (section~\ref{sec:line-palettes}).
   \item[Apple IIGS : \texttt{ca65} affiche \enquote{Didn't use zeropage addressing}]
     Votre code utilise une variable de page directe (\texttt{GS\_LARGEUR},
     \texttt{GS\_HAUTEUR}\ldots) avant sa définition : l'avertissement est
@@ -874,7 +896,7 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
 \begin{itemize}
   \item \textbf{Les vingt-deux familles du cahier sont éditables}, ainsi
     que le Sinclair QL, l'Apple~//e et l'Apple IIGS, ajoutés hors cahier
-    (29 profils, 100 modes) : PC
+    (29 profils, 101 modes) : PC
     moderne, PC MCGA/VGA (mode 13h), ZX Spectrum, ZX Spectrum Next (sprites
     matériels), Commodore~64 (sprites matériels), Amstrad CPC (modes 0, 1,
     2), MSX1, TI-99/4A, MSX2 (sprites matériels et SCREEN~5 à~8), MSX2+ et
@@ -886,7 +908,7 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     et 13), Oric-1/Atmos (HIRES), Thomson (MO5, TO7, TO7/70, TO8, TO9) et
     Enterprise 64/128 (modes PIXEL, LPIXEL et ATTRIBUTE) et DAI (modes graphiques 528, 352, 176 et
     88 points) ; Sinclair QL (MODE~4 et MODE~8) ; Apple~//e (haute, basse, double basse
-    et double haute résolution) ; Apple IIGS (super haute résolution 320×200). Aucune famille n'a plus le statut \enquote{prévue}.
+    et double haute résolution) ; Apple IIGS (super haute résolution 320×200, palette unique ou une palette par ligne). Aucune famille n'a plus le statut \enquote{prévue}.
   \item \textbf{Modes non éditables des machines prises en charge}
     (statut \enquote{prévu}) : VGA 12h et mode~X ; sprites logiciels du
     C64 ; overscan du CPC et du CPC Plus ; SCREEN~2 du MSX1 ; SCREEN~2
@@ -902,7 +924,7 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     palettes par bande de lignes de l'Enterprise ; modes
     caractères et changement de registre de couleur par ligne du DAI ;
     second écran et clignotement du Sinclair QL ; super haute
-    résolution 640×200, palettes par ligne et mode remplissage de l'Apple
+    résolution 640×200 et mode remplissage de l'Apple
     IIGS.
   \item \textbf{Spectrum Next} : sprites relatifs (composites, unifiés),
     rotation, miroirs et agrandissement d'affichage non gérés ; la scène
@@ -995,8 +1017,12 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     réelle (binaire brut pour \texttt{\$6000}) n'est ni fourni ni vérifié ;
     vérifié dans MAME seulement (code écrit directement en mémoire).
   \item \textbf{Apple IIGS} : super haute résolution 320×200 avec une
-    seule palette pour tout l'écran (SCB à~0) : ni palettes par ligne, ni
-    mode remplissage, ni mode 640 (désaccord entre MAME et la documentation
+    seule palette pour tout l'écran (SCB à~0) ou une palette par ligne
+    (16 palettes, une par ligne : le décor des lignes d'un sprite prend sa
+    palette ; décor non vérifié dans les scènes ; palettes du
+    premier sprite seulement ; SCB non restaurés par la routine) ; ni
+    images \enquote{3200 couleurs} (palettes rechargées pendant le
+    balayage), ni mode remplissage, ni mode 640 (désaccord entre MAME et la documentation
     d'Apple sur ses sous-palettes) ; position à l'octet près (2 points),
     sans découpage aux bords ; l'exemple n'affiche que la première frame,
     remplit le fond de l'index~0, ne rend pas la main, et son chargement
@@ -1039,7 +1065,8 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     Spectrum Next (palette des sprites), l'Amiga AGA, les sprites attachés
     de l'Amiga (COLOR17--31), les modes en bitplans de l'Amiga, le VGA
     (DAC), l'Archimedes (\texttt{VDU 19}), l'Enterprise (COL0--COL7 et
-    FIXBIAS), le DAI en 4 couleurs (4 registres) et l'Apple IIGS (palette~0)
+    FIXBIAS), le DAI en 4 couleurs (4 registres) et l'Apple IIGS (palette~0,
+    ou ses 16 palettes en palette par ligne)
     n'ont qu'une palette matérielle,
     mais l'éditeur accepte plusieurs palettes logiques et l'export n'écrit
     que celle du premier sprite. L'avertissement

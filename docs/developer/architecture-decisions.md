@@ -255,6 +255,14 @@ Format court : contexte, décision, conséquences. Les décisions sont réversib
 - **Alternative écartée** : un modèle indexé étendu (index 0–15 + couleurs YJK). Il aurait demandé un nouveau type de pixel dans tout l'éditeur ; la couleur directe réutilise le rendu, les outils et la conversion.
 - **Limite** : les scènes ne vérifient pas la règle des groupes (`YjkPalette` n'est pas une contrainte d'écran : elle dépend de la palette de chaque sprite).
 
+## ADR-047 — Apple IIGS : palette par ligne en mode indexé à 256 entrées
+
+- **Décision** : le mode `sw-shr320-scb` est **indexé à 256 entrées** (entrée = palette × 16 + couleur, les 16 palettes du VGC mises bout à bout) avec la contrainte `Constraint::LinePalette { bank: 16 }` : tous les points opaques d'une ligne ont le même `index / 16`. Le modèle indexé garde tous les outils (pinceau, remplissage, palette) ; la palette d'une ligne se lit directement sur ses index.
+- **Décision** : la règle est une contrainte d'**écran** (`screen_constraint`) : deux sprites sur une même ligne d'une scène doivent employer la même palette, puisque le SCB vaut pour toute la ligne.
+- **Décision (export)** : chaque ligne des données commence par son numéro de palette, `$FF` pour une ligne entièrement transparente ; la routine `gs_draw_scb` écrit le SCB (palette, mode 320, ni remplissage ni interruption) des lignes non vides. Le décor de ces lignes prend la palette du sprite : c'est le matériel, que le manifeste et les manuels signalent.
+- **Décision (conversion)** : les 16 palettes sont construites à partir des lignes (classes de lignes consécutives, coupe médiane par classe, réaffectation de chaque ligne à sa palette la plus fidèle, quatre itérations au plus) ; chaque ligne convertie prend sa palette la plus fidèle (`line_palette::best_bank`).
+- **Écarté** : les images « 3200 couleurs » (palettes rechargées pendant le balayage) ; elles dépendent d'une routine synchronisée sur le faisceau et non d'un mode du VGC.
+
 ## ADR-012 — Chaînes de l'interface
 
 - **Décision provisoire** : les chaînes sont en français, directement dans le code de l'application et des diagnostics. L'extraction vers un catalogue de traduction (par exemple Fluent) est inscrite dans la feuille de route. Les identifiants de code et les codes de diagnostic (`spectrum.attr.colors`…) sont stables et en anglais.

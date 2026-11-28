@@ -49,6 +49,11 @@ Chaque ligne de la liste correspond à une adaptation précise :
     (\emph{median cut}) ; les autres pixels prennent la plus proche. Pour une
     palette imposée (Spectrum), la palette du mode est utilisée telle quelle
     et seul le changement de couleur des pixels est compté.
+  \item[\enquote{palette « P » : 16 palettes de 16 couleurs construites à partir des lignes du dessin}]
+    vers l'Apple IIGS en palette par ligne (\id{sw-shr320-scb}) : les
+    256 entrées sont recalculées à partir des lignes des sprites de cette
+    palette, chaque ligne prenant ensuite la palette qui la reproduit le
+    mieux (section~\ref{sec:conv-iigs-scb}).
   \item[\enquote{sprite « S » : taille A×B → C×D (rognage)}] la taille a été
     adaptée à la règle du mode cible : taille imposée (C64, sprites du CPC
     Plus), plus
@@ -561,6 +566,71 @@ Les 49 points orange deviennent l'orange de l'Apple (couleur~9,
 résolution, la balle reçoit 6 colonnes de points transparents à droite.
 Les deux projets valident sans erreur ; leurs exports sont décrits aux
 sections~\ref{sec:sauv-a2-lores} et~\ref{sec:sauv-a2-dhgr}.
+
+\paragraph{Vers l'Apple IIGS en palette par ligne.}
+\label{sec:conv-iigs-scb}
+Vers \id{apple2gs/sw-shr320-scb} (section~\ref{sec:iigs-scb}), chaque
+couleur est arrondie à 4~bits par composante, puis les \textbf{16 palettes
+sont construites à partir des lignes du dessin} : les lignes, réparties
+d'abord en 16 classes de lignes consécutives, reçoivent chacune la palette
+de 16 couleurs de leur classe (coupe médiane), puis chaque ligne est
+réaffectée à la palette qui la reproduit le mieux et les palettes sont
+recalculées, quatre fois au plus. Chaque ligne convertie prend enfin sa
+palette la plus fidèle et chacun de ses points la couleur la plus proche de
+cette palette : le projet converti respecte d'emblée la règle
+\id{line.palettes}, sans réparation. L'import d'un PNG avec
+\lstinline{--rebuild-palette} fait de même. Exemple réel avec une balle
+ombrée de 32×32 points (122 couleurs, 21 une fois arrondies à 4~bits
+par composante ; 616 points opaques, bords transparents), importée directement, puis depuis le PC :
+\begin{lstlisting}
+$ sprite-cli import-png --machine apple2gs --mode sw-shr320-scb --rebuild-palette balle.png balle.spr
+note : 16 palettes de 16 couleurs construites à partir des lignes de l'image
+note : 616 pixel(s) ramenés à la couleur autorisée la plus proche
+0 erreur(s) de conformité après import
+projet créé : balle.spr
+$ sprite-cli validate balle.spr
+0 erreur(s), 0 avertissement(s)
+$ sprite-cli import-png balle.png --machine pc-modern --mode rgba32 balle-pc.rsprite
+0 erreur(s) de conformité après import
+projet créé : balle-pc.rsprite
+$ sprite-cli convert balle-pc.rsprite --machine apple2gs --mode sw-shr320-scb balle-gs.rsprite
+perte : palette « Palette 1 » : 16 palettes de 16 couleurs construites à partir des lignes du dessin
+perte : 616 pixel(s) ont changé de couleur (couleur cible la plus proche)
+projet converti : balle-gs.rsprite
+$ sprite-cli validate balle-gs.rsprite
+0 erreur(s), 0 avertissement(s)
+$ sprite-cli convert balle-pc.rsprite --machine apple2gs --mode sw-shr320 balle-gs1.rsprite
+perte : palette « Palette 1 » : 21 couleurs réduites à 16
+perte : 616 pixel(s) ont changé de couleur (couleur cible la plus proche)
+projet converti : balle-gs1.rsprite
+\end{lstlisting}
+Lecture :
+\begin{itemize}
+  \item les 616 points opaques changent tous de couleur : les couleurs du
+    PNG ne tombent pas sur les niveaux de 4~bits du IIGS (multiples
+    de~17). Ce compte ne mesure donc pas la qualité des palettes ;
+  \item en palette par ligne, chacun des 616 points reçoit exactement sa
+    couleur arrondie à 4~bits : les 21 couleurs sont toutes conservées,
+    aucune ligne n'en ayant plus de 16, alors que le mode \id{sw-shr320}
+    doit les réduire à 16 pour tout le sprite. L'import et la conversion
+    donnent ici des fichiers exportés identiques ;
+  \item la balle occupe les lignes 2 à 29 ; dans le fichier exporté
+    (section~\ref{sec:sauv-iigs-scb}), ses lignes emploient 13 palettes
+    différentes (0 à 9, 11, 12 et~13) ; les palettes 10, 14 et 15 restent
+    vides (mots nuls), et une palette peut servir à des lignes non
+    consécutives (la palette~6 sert aux lignes 14 et~17, la palette~9 aux
+    lignes 18 à 21, 25 et 27 à 29) ;
+  \item sans \lstinline{--rebuild-palette}, l'import garde la palette
+    initiale (la palette de QuickDraw~II répétée 16 fois) et chaque ligne
+    prend la plus fidèle des 16 : toutes étant identiques, la balle
+    n'emploie que la palette~0 et 4 de ses couleurs ;
+  \item convertir un projet déjà en \id{sw-shr320-scb} vers son propre mode
+    reconstruit aussi ses palettes : c'est un moyen de corriger des erreurs
+    \id{line.palettes}, mais les couleurs choisies à la main sont
+    recalculées (530 points modifiés sur la balle de la
+    section~\ref{sec:line-palettes}). Pour ne corriger que les lignes
+    fautives, préférez la réparation assistée.
+\end{itemize}
 
 \paragraph{Vers le YJK du MSX2+ et du turbo~R.} La conversion se contente
 d'arrondir chaque couleur à 5~bits par composante et de traduire la

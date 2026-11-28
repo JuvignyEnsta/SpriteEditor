@@ -203,7 +203,14 @@ impl EditorApp {
                             .get(v as usize)
                             .copied()
                             .unwrap_or(HwColor(u32::MAX));
-                        format!("index {v} = {}", mode.color.physical().describe(code))
+                        let bank = mode.line_palette().map_or_else(String::new, |b| {
+                            format!(
+                                " (palette {}, couleur {})",
+                                v / u32::from(b),
+                                v % u32::from(b)
+                            )
+                        });
+                        format!("index {v}{bank} = {}", mode.color.physical().describe(code))
                     };
                     ui.label(if opaque {
                         desc
@@ -603,8 +610,16 @@ impl EditorApp {
                             StrokeKind::Inside,
                         );
                         let code = ctx.codes[i];
+                        // Palettes par ligne (IIGS) : palette et couleur.
+                        let bank = mode.line_palette().map_or_else(String::new, |b| {
+                            format!(
+                                " (palette {}, couleur {})",
+                                i / usize::from(b),
+                                i % usize::from(b)
+                            )
+                        });
                         let tip = format!(
-                            "index {i} — {}{}",
+                            "index {i}{bank} — {}{}",
                             physical.describe(code),
                             role.map_or_else(String::new, |r| format!(" — {}", r.label()))
                         );

@@ -33,7 +33,7 @@ crates/
                         tools/{mod,shapes,brush,fill,spray,transform,filter,clipboard}.rs
   sprite-hardware/src/  lib.rs model.rs catalog.rs context.rs validate.rs
                         scene.rs clash.rs repair.rs quantize.rs convert.rs
-                        yjk.rs yae.rs ham.rs
+                        yjk.rs yae.rs ham.rs line_palette.rs
                         profiles/{mod,pc,vga,spectrum,c64,cpc,msx1,ti99,
                                   msx2,msx2plus,cpcplus,amiga,sam,atari,
                                   next,thomson,oric,archimedes,enterprise,
@@ -240,8 +240,9 @@ docs/
     et de validation.
   \item[SCB (IIGS)] octet de contrôle de ligne de la super haute
     résolution (\hex{\$E1:9D00} + ligne) : mode 640, interruption,
-    remplissage, numéro de palette ; tous à~0 dans le profil
-    \code{apple2gs}.
+    remplissage, numéro de palette ; tous à~0 en \code{sw-shr320}, numéro
+    de palette des lignes du sprite en \code{sw-shr320-scb}
+    (\code{gs\_draw\_scb}, ADR-047).
   \item[Scène] composition de placements sur l'écran cible (\code{Scene}),
     validée en contexte (sprites par ligne, nombre total, clash composite).
   \item[Sprite matériel / logiciel] sprite géré par le circuit vidéo

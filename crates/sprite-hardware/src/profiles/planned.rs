@@ -136,9 +136,9 @@ pub const APPLE2GS: &[PlannedMode] = &[
         "MAME et la documentation d'Apple ne répartissent pas les sous-palettes de la même façon : à vérifier.",
     ),
     p(
-        "Palettes par ligne, mode remplissage",
-        "16 palettes choisies par les SCB (3200 couleurs), couleur 0 répétée (fill mode).",
-        "",
+        "Mode remplissage",
+        "SCB bit 5 : la couleur 0 répète le point précédent (fill mode).",
+        "Les palettes par ligne sont éditables (sw-shr320-scb) ; les images « 3200 couleurs » (palettes rechargées pendant le balayage) ne sont pas un mode matériel.",
     ),
 ];
 

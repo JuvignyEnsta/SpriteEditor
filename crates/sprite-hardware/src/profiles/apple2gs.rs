@@ -16,9 +16,16 @@
 //!   (MAME range la mémoire autrement selon son état au moment de
 //!   l'écriture, `auxram0000_w`).
 //!
-//! Le profil retient la palette 0 pour toutes les lignes, sans
-//! remplissage : 16 couleurs parmi 4096 pour l'écran. Le mode 640 (4
-//! couleurs par colonne de point) et les palettes par ligne restent prévus.
+//! Deux modes : `sw-shr320`, palette 0 pour toutes les lignes (16 couleurs
+//! parmi 4096) ; `sw-shr320-scb` (référence `iigs-scb`), **une palette par
+//! ligne** : les 16 palettes forment une palette logique de 256 entrées
+//! (`palette × 16 + couleur`) et chaque ligne n'emploie qu'une palette
+//! (contrainte [`Constraint::LinePalette`], module
+//! [`crate::line_palette`]) ; l'export écrit le SCB des lignes du sprite.
+//! Ni l'un ni l'autre n'emploie le remplissage. Les images « 3200
+//! couleurs », qui rechargent les palettes pendant le balayage, relèvent
+//! d'une routine synchronisée sur le faisceau et ne sont pas modélisées.
+//! Le mode 640 (4 couleurs par colonne de point) reste prévu.
 //!
 //! Sources : *Apple IIGS Hardware Reference* (Apple, 1987), code de MAME
 //! 0.264 (`src/mame/apple/apple2video.cpp`, `screen_update_GS` ;
@@ -38,13 +45,47 @@ const RGB12: PhysicalPalette = PhysicalPalette::Rgb {
 /// Palette standard du mode 320 de QuickDraw II : noir, gris foncé, brun,
 /// violet, bleu, vert foncé, orange, rouge, beige, jaune, vert, bleu clair,
 /// lilas, pervenche, gris clair, blanc.
-const SHR320_DEFAULT: &[u32] = &[
+const SHR320_DEFAULT: [u32; 16] = [
     0x000, 0x777, 0x841, 0x72C, 0x00F, 0x080, 0xF70, 0xD00, 0xFA9, 0xFF0, 0x0E0, 0x4DF, 0xDAF,
     0x78F, 0xCCC, 0xFFF,
 ];
 
+/// Palette par défaut du mode à palette par ligne : la palette standard
+/// répétée dans les 16 palettes.
+const SHR320_SCB_DEFAULT: [u32; 256] = {
+    let mut out = [0u32; 256];
+    let mut i = 0;
+    while i < 256 {
+        out[i] = SHR320_DEFAULT[i % 16];
+        i += 1;
+    }
+    out
+};
+
 /// Modes de l'Apple IIGS.
-pub const MODES: &[ModeProfile] = &[ModeProfile {
+pub const MODES: &[ModeProfile] = &[SHR320, SHR320_SCB];
+
+/// Super haute résolution 320×200, une palette par ligne (SCB).
+const SHR320_SCB: ModeProfile = ModeProfile {
+    id: "sw-shr320-scb",
+    name: "Logiciel, super haute résolution 320×200, une palette par ligne (16 palettes, 256 couleurs)",
+    color: ColorModel::Indexed {
+        physical: RGB12,
+        max_entries: 256,
+        rule: PaletteRule::Free,
+    },
+    constraints: &[Constraint::LinePalette { bank: 16 }],
+    default_palette: &SHR320_SCB_DEFAULT,
+    notes: "Entrée = palette × 16 + couleur ; une seule palette par ligne (SCB en $E1:9D00 + ligne), \
+            dans le sprite comme à l'écran. 2 points par octet, 160 octets par ligne en $E1:2000 ; \
+            16 palettes de 16 mots $0RGB en $E1:9E00. L'export écrit le SCB des lignes non vides du \
+            sprite. Position à l'octet près (2 points). Ratio de pixel approché.",
+    references: &["iigs-scb", "iigs-shr"],
+    ..SHR320
+};
+
+/// Super haute résolution 320×200, palette 0 pour toutes les lignes.
+const SHR320: ModeProfile = ModeProfile {
     id: "sw-shr320",
     name: "Logiciel, super haute résolution 320×200 (16 couleurs parmi 4096)",
     kind: SpriteKind::Software,
@@ -64,17 +105,17 @@ pub const MODES: &[ModeProfile] = &[ModeProfile {
     grid: Size::new(2, 8),
     constraints: &[],
     limits: None,
-    default_palette: SHR320_DEFAULT,
+    default_palette: &SHR320_DEFAULT,
     support: SupportLevel::NativeExport,
     notes: "2 points par octet (quartet fort = gauche), 160 octets par ligne en $E1:2000 ; palette 0 \
             ($E1:9E00, mots $0RGB) pour toutes les lignes (SCB à 0) ; position à l'octet près \
             (2 points). Ratio de pixel approché.",
     references: &["iigs-shr"],
-}];
+};
 
 /// Points par octet d'un mode du IIGS, `None` hors de ses modes.
 pub fn pixels_per_byte(mode_id: &str) -> Option<u32> {
-    (mode_id == "sw-shr320").then_some(2)
+    matches!(mode_id, "sw-shr320" | "sw-shr320-scb").then_some(2)
 }
 
 #[cfg(test)]

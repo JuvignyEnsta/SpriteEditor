@@ -766,6 +766,11 @@ pub enum BlockProblem {
     PartialMask,
     /// Couleurs d'un groupe YJK sans chrominance commune.
     YjkColors,
+    /// Plusieurs palettes sur une même ligne (Apple IIGS, un SCB par ligne).
+    LinePalettes {
+        /// Nombre de palettes différentes sur la ligne.
+        count: u32,
+    },
     /// SCREEN 10/11 : pixel YJK dans un groupe qui contient un pixel
     /// transparent.
     YaePartialMask,
@@ -873,6 +878,22 @@ impl BlockIssue {
                 ),
                 "quantifier le groupe en YJK (réparation assistée)",
             ),
+            BlockProblem::LinePalettes { count } => {
+                let bank = ctx.mode.line_palette().unwrap_or(16);
+                let list: Vec<String> =
+                    crate::line_palette::banks(self.usage.iter().map(|&(v, _)| v), bank)
+                        .into_iter()
+                        .map(|b| b.to_string())
+                        .collect();
+                (
+                    format!(
+                        "ligne {} : {count} palettes ({}) ; un seul SCB par ligne, donc une seule palette",
+                        self.rect.y,
+                        list.join(", ")
+                    ),
+                    "n'employer sur la ligne que les entrées d'une palette (réparation assistée : palette majoritaire, couleurs les plus proches)",
+                )
+            }
             BlockProblem::YaePartialMask => (
                 format!(
                     "groupe de 4 pixels ({}, {}) : une couleur YJK (hors palette) à côté d'un pixel transparent",
@@ -971,7 +992,8 @@ pub fn block_issues(
         Constraint::SpectrumAttributes => Size::new(8, 8),
         Constraint::ColorsPerSpriteLine { .. }
         | Constraint::HoldAndModify(_)
-        | Constraint::AppleHgrGroups => Size::new(frame.size().width, 1),
+        | Constraint::AppleHgrGroups
+        | Constraint::LinePalette { .. } => Size::new(frame.size().width, 1),
     };
     let size = frame.size();
     let mut out = Vec::new();
@@ -995,6 +1017,18 @@ pub fn block_issues(
             }
             if constraint == Constraint::AppleHgrGroups {
                 out.extend(hgr_row_issues(ctx, frame, transparency, rect.y));
+                continue;
+            }
+            if let Constraint::LinePalette { bank } = constraint {
+                let n = crate::line_palette::banks(usage.iter().map(|&(v, _)| v), bank).len();
+                if n > 1 {
+                    out.push(BlockIssue {
+                        code: "line.palettes",
+                        rect,
+                        problem: BlockProblem::LinePalettes { count: n as u32 },
+                        usage,
+                    });
+                }
                 continue;
             }
             if constraint == Constraint::YjkPalette {
@@ -1094,7 +1128,8 @@ pub fn block_issues(
                 // Traitée avant le match (ham_row_issue).
                 Constraint::HoldAndModify(_)
                 | Constraint::AppleHgrGroups
-                | Constraint::YjkPalette => {}
+                | Constraint::YjkPalette
+                | Constraint::LinePalette { .. } => {}
                 Constraint::BrightHalves { .. } => {
                     // Index distincts (la moitié de la CLUT dépend de l'index).
                     let halves: Vec<Px> = usage.iter().map(|&(i, _)| i / 8).collect();
@@ -1293,6 +1328,49 @@ mod tests {
         let fixed = crate::repair::repair_frame(mode, &ctx, p.frame(fr()).unwrap()).unwrap();
         *p.frame_mut(fr()).unwrap() = fixed.frame;
         assert!(!validate_project(&p).has_errors(), "{:?}", codes(&p));
+    }
+
+    #[test]
+    fn line_palette_positive_and_negative() {
+        // Apple IIGS : une palette (index / 16) par ligne.
+        let (_, mode) = find_mode("apple2gs", "sw-shr320-scb").unwrap();
+        let mut p = Project::new(
+            "t",
+            "apple2gs",
+            "sw-shr320-scb",
+            default_palette(mode),
+            Size::new(8, 2),
+            0,
+        )
+        .unwrap();
+        for x in 0..8 {
+            paint(&mut p, x, 0, 32 + x as u32); // palette 2
+            paint(&mut p, x, 1, 240 + x as u32); // palette 15
+        }
+        let codes = |p: &Project| {
+            validate_project(p)
+                .diagnostics
+                .iter()
+                .map(|d| d.code)
+                .collect::<Vec<_>>()
+        };
+        assert!(!validate_project(&p).has_errors(), "{:?}", codes(&p));
+        // Négatif : palette 3 sur la ligne 0.
+        paint(&mut p, 5, 0, 48 + 1);
+        assert_eq!(codes(&p), vec!["line.palettes"]);
+        let msg = validate_project(&p).diagnostics[0].message.clone();
+        assert!(msg.contains("2 palettes (2, 3)"), "{msg}");
+        // La réparation garde la palette majoritaire (2) et la couleur la
+        // plus proche : la palette par défaut répète la même palette, donc
+        // l'entrée 32 + 1.
+        let ctx = crate::ColorContext::for_sprite(mode, &p, &p.sheets[0].sprites[0]);
+        let fixed = crate::repair::repair_frame(mode, &ctx, p.frame(fr()).unwrap()).unwrap();
+        *p.frame_mut(fr()).unwrap() = fixed.frame;
+        assert!(!validate_project(&p).has_errors(), "{:?}", codes(&p));
+        assert_eq!(
+            p.frame(fr()).unwrap().pixels.get(Point::new(5, 0)),
+            Some(33)
+        );
     }
 
     #[test]

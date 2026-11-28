@@ -3917,6 +3917,87 @@ gs_scr_addr:
         rts
 "#;
 
+/// Routines 65816 de l'Apple IIGS pour le mode à **palette par ligne**
+/// (format `gs-shr` de `sw-shr320-scb`, cc65 `ca65`), à assembler **après**
+/// [`GS_DRAW_MASKED`] (mêmes variables en page directe, plus `GS_SCB`,
+/// 3 octets en `$F9`).
+///
+/// - **`gs_scb_addr`** : mode natif, `A` sur 16 bits = ligne (0–199) →
+///   `GS_SCB` = `$E1:9D00 + ligne`. Préserve les largeurs de registres.
+/// - **`gs_draw_scb`** : comme `gs_draw_masked` (`X` = données, `GS_ECRAN`,
+///   `GS_LARGEUR`, `GS_HAUTEUR`), avec en plus `GS_SCB` = SCB de la première
+///   ligne ; pour chaque ligne, l'octet de palette est écrit dans le SCB
+///   (mode 320, sans remplissage ni interruption) sauf s'il vaut `$FF`,
+///   puis les points sont affichés. Détruit `A`, `X`, `Y`, `GS_ECRAN`,
+///   `GS_SCB`, `GS_COMPTE`. Pile : 3 octets.
+pub const GS_DRAW_SCB: &str = r#"; ---------------------------------------------------------------------------
+; gs_draw_scb : sprite masqué à palette par ligne (format gs-shr, mode
+;   sw-shr320-scb), Apple IIGS. CPU 65816, ca65. À assembler après
+;   gs_draw_masked (variables GS_ECRAN, GS_LARGEUR, GS_HAUTEUR, GS_COMPTE).
+;   GS_SCB (3 octets, $F9) = adresse longue du SCB de la première ligne.
+;   Par ligne : octet de palette ($FF = ligne vide, SCB non touché), puis
+;   (masque, données) par octet ; écran = (écran AND masque) OR données.
+;   Détruit : A, X, Y, GS_ECRAN, GS_SCB, GS_COMPTE. Largeurs M/X restaurées.
+; ---------------------------------------------------------------------------
+GS_SCB     = $F9
+
+gs_draw_scb:
+        php
+        sep #$20                ; A sur 8 bits
+        rep #$10                ; X, Y sur 16 bits
+        .a8
+        .i16
+        ldy GS_HAUTEUR
+        sty GS_COMPTE
+@ligne: lda a:$0000,x           ; palette de la ligne
+        inx
+        cmp #$FF
+        beq @points             ; ligne vide : SCB conservé
+        sta [GS_SCB]            ; SCB : palette, mode 320, sans remplissage
+@points:
+        ldy #0
+@octet: lda [GS_ECRAN],y
+        and a:$0000,x           ; masque : $F = point transparent
+        ora a:$0001,x           ; données
+        sta [GS_ECRAN],y
+        inx
+        inx
+        iny
+        cpy GS_LARGEUR
+        bne @octet
+        rep #$20
+        .a16
+        lda GS_ECRAN
+        clc
+        adc #160                ; ligne suivante (même banque)
+        sta GS_ECRAN
+        inc GS_SCB              ; SCB suivant (mot de page directe)
+        sep #$20
+        .a8
+        ldy GS_COMPTE
+        dey
+        sty GS_COMPTE
+        bne @ligne
+        plp
+        rts
+
+; gs_scb_addr : mode natif, A (16 bits) = ligne 0-199 -> GS_SCB = $E1:9D00 + ligne.
+gs_scb_addr:
+        php
+        rep #$30
+        .a16
+        .i16
+        clc
+        adc #$9D00
+        sta GS_SCB
+        sep #$20
+        .a8
+        lda #$E1
+        sta GS_SCB+2
+        plp
+        rts
+"#;
+
 /// Configuration `ld65` du programme d'exemple de l'Apple IIGS : binaire
 /// brut chargé en `$00:2000` (`ld65 -C exemple.cfg -o exemple.bin
 /// exemple.o`).
@@ -3942,12 +4023,17 @@ pub struct GsExample<'a> {
     pub height: u16,
     /// Positions (ligne, colonne d'octet).
     pub positions: &'a [(u16, u16)],
+    /// Palette par ligne (`sw-shr320-scb`) : données avec un octet de
+    /// palette par ligne, 16 palettes (512 octets) copiées, routine
+    /// [`GS_DRAW_SCB`] ; sinon palette 0 seule et `gs_draw_masked`.
+    pub scb: bool,
 }
 
 impl GsExample<'_> {
     /// Octets de la première frame dans le fichier de données.
     pub fn frame_len(&self) -> u32 {
-        2 * u32::from(self.width_bytes) * u32::from(self.height)
+        let line = 2 * u32::from(self.width_bytes) + u32::from(self.scb);
+        line * u32::from(self.height)
     }
 }
 
@@ -3956,17 +4042,31 @@ impl GsExample<'_> {
 /// masque les interruptions, passe en mode natif, met la banque de données
 /// à 0 et `D = 0`, écrit NEWVIDEO (`$C1` : super haute résolution, mémoire
 /// linéaire) **avant** toute écriture en `$E1:2000`, remplit l'image de
-/// `fill`, met les 200 SCB à 0 (palette 0, mode 320), copie la palette 0,
-/// affiche le sprite aux positions demandées et boucle sans fin. À lancer en
-/// `$00:2000` (par exemple depuis le moniteur : `2000G`, après chargement).
+/// `fill`, met les 200 SCB à 0 (palette 0, mode 320), copie la palette 0
+/// (les 16 palettes avec [`GsExample::scb`]), affiche le sprite aux
+/// positions demandées et boucle sans fin. À lancer en `$00:2000` (par
+/// exemple depuis le moniteur : `2000G`, après chargement).
 pub fn gs_example(e: &GsExample<'_>) -> String {
     let mut calls = String::new();
     for &(y, col) in e.positions {
+        let scb = if e.scb {
+            format!("        lda #{y}\n        jsr gs_scb_addr\n")
+        } else {
+            String::new()
+        };
         calls.push_str(&format!(
-            "        lda #{y}\n        ldy #{col}\n        jsr gs_scr_addr\n        lda #{}\n        sta z:GS_LARGEUR\n        lda #{}\n        sta z:GS_HAUTEUR\n        ldx #sprite\n        jsr gs_draw_masked\n",
-            e.width_bytes, e.height
+            "        lda #{y}\n        ldy #{col}\n        jsr gs_scr_addr\n{scb}        lda #{}\n        sta z:GS_LARGEUR\n        lda #{}\n        sta z:GS_HAUTEUR\n        ldx #sprite\n        jsr {}\n",
+            e.width_bytes,
+            e.height,
+            if e.scb { "gs_draw_scb" } else { "gs_draw_masked" }
         ));
     }
+    let pal_len = if e.scb { 512 } else { 32 };
+    let routine = if e.scb {
+        format!("{GS_DRAW_MASKED}\n{GS_DRAW_SCB}")
+    } else {
+        GS_DRAW_MASKED.to_owned()
+    };
     format!(
         r#"; Programme Apple IIGS d'exemple généré par l'éditeur de sprites rétro.
 ; CPU 65816, cc65 : ca65 exemple.s && ld65 -C exemple.cfg -o exemple.bin exemple.o
@@ -4002,23 +4102,22 @@ scb:    sta $E19D00,x
         inx
         cpx #200
         bne scb
-        ldx #0                  ; palette 0
+        ldx #0                  ; palettes
 pal:    lda palette,x
         sta $E19E00,x
         inx
         inx
-        cpx #32
+        cpx #{pal_len}
         bne pal
 {calls}fin:    bra fin
 
 {routine}
 palette:
-        .incbin "{palette}", 0, 32
+        .incbin "{palette}", 0, {pal_len}
 sprite:
         .incbin "{data}", 0, {frame_len}
 "#,
         fill = e.fill,
-        routine = GS_DRAW_MASKED,
         palette = e.palette,
         data = e.data,
         frame_len = e.frame_len(),
