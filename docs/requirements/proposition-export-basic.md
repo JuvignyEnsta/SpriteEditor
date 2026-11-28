@@ -212,3 +212,4 @@ famille D, C64) ne touchent pas l'écran.
 |---|---|---|
 | 2026-11-28 | Amstrad CPC (A et B) | **validé par émulateur** (cpcec, modes 0 à 2 ; `sprite-verify cpc-basic`) ; RSX `\|EFFACE` |
 | 2026-11-28 | ZX Spectrum (A et Boriel) | **validé par émulateur** (ZXSEC ; `sprite-verify zx-basic`, `zx-boriel`) ; `RANDOMIZE USR base+3`, `SpriteShowSave`/`SpriteRestore` |
+| 2026-11-28 | MSX2, MSX2+, turbo R (A, modes bitmap) | **validé par émulateur** (msxec, openMSX ; `sprite-verify msx-basic-bitmap`) ; `DEFUSR1=B+3`, `U=USR1(0)` |

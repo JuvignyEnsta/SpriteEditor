@@ -490,6 +490,19 @@ affichent le sprite centré. SCREEN 10 et 12 n'ont pas été exécutés sur
 la ROM MSX2+ de msxec (couleurs YJK trop proches pour une capture) : ils
 le sont sur le turbo R.
 
+Sauvegarde du fond (seconde tranche, 2026-11-28) : option `fonds` (0 à
+16, 1 par défaut). Paramètres déplacés en `B+6` à `B+11` (sprite, x sur
+16 bits, y, frame, tampon ; 255 = sans sauvegarde) ; `DEFUSR1=B+3` puis
+`U=USR1(0)` restaure le tampon demandé. Fiche : indicateur, adresse VRAM,
+largeur, hauteur, octets lus en VRAM ligne par ligne (interruptions
+masquées) ; tampons en fin de bloc, non chargés (indicateurs remis à 0),
+adresse relogée au chargement avec les autres mots. Préambule réassemblé
+(388 octets, 34 relogements, comparé à sjasmplus). Vérification :
+`sprite-verify msx-basic-bitmap` ajoute une zone (ligne 140, octet 8) :
+frame 0, frame 1 sauvée par-dessus puis restaurée deux fois, frame 1
+sauvée 20 lignes plus bas et laissée ; **0 écart** dans les 11 cas
+(captures msxec, VRAM relue sur le turbo R).
+
 ### [c64-basic] Commodore 64 — programmes BASIC V2 (2026-11-28)
 
 | Point | Valeur retenue | Confiance |

@@ -8316,6 +8316,11 @@ mod tests {
                 text.contains("DEFUSR=B") && text.contains("U=USR(0)"),
                 "{mode}"
             );
+            // Fond sauvegardé par défaut (un tampon) : restauration par USR1.
+            assert!(
+                text.contains("DEFUSR1=B+3") && text.contains("U=USR1(0)"),
+                "{mode}"
+            );
             assert_eq!(
                 text.contains("COLOR=("),
                 mode != "sw-screen8" && mode != "sw-yjk"
