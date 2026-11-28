@@ -613,7 +613,7 @@ pub fn program(p: &Params<'_>) -> Result<Generated, FormatError> {
     let name: String = super::ascii_text(p.title)
         .to_uppercase()
         .chars()
-        .filter(|c| c.is_ascii_alphanumeric() || *c == ' ')
+        .filter(|c| c.is_ascii_alphanumeric() || *c == ' ' || *c == '-')
         .take(16)
         .collect();
     let tap = oric_tap::basic_tap(name.trim(), &tokens, true);

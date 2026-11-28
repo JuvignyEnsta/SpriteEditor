@@ -472,7 +472,7 @@ pub struct Generated {
     pub data: DataFormat,
     /// Taille du texte avec l'autre forme.
     pub other_len: usize,
-    /// Taille du bloc (code, table, frames).
+    /// Taille du bloc (code, table, frames, puis tampons de fond).
     pub blob_len: usize,
     /// Nombre de mots relogés.
     pub relocations: usize,

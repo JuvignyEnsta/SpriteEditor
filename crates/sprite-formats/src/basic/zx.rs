@@ -274,9 +274,11 @@ pub const ZXB_CODE: [u8; 389] = [
     0xE6, 0xE0, 0xB3, 0x6F, 0xC9,
 ];
 
-/// Opérandes absolus de [`ZXB_CODE`] auxquels ajouter l'adresse de base :
-/// trois lectures de paramètres, adresse de la table, `JP zx_draw_masked`,
-/// quatrième paramètre, `CALL zx_scr_addr`.
+/// Positions des opérandes absolus de [`ZXB_CODE`] (adresses de 16 bits,
+/// petit-boutistes) auxquels ajouter l'adresse de base : sauts d'entrée,
+/// lectures des paramètres, table, variables des tampons de fond, appels
+/// internes (`zx_draw_masked`, `zx_scr_addr`, `zxb_slot`, `zxb_copy`…) ;
+/// liste vérifiée par l'assemblage à deux adresses (`blob_matches_sjasmplus`).
 pub const ZXB_RELOC: [usize; 26] = [
     1, 4, 12, 15, 23, 26, 29, 46, 72, 87, 107, 112, 115, 118, 121, 141, 144, 150, 156, 181, 187,
     197, 203, 250, 265, 291,

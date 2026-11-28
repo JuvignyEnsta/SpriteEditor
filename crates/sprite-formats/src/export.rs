@@ -4777,10 +4777,12 @@ impl Exporter for ZxBasic {
     fn description(&self) -> &'static str {
         "Programme Sinclair BASIC texte (.bas) et cassette .tap (programme tokenisé, lancé à la première \
          ligne) : CLEAR, chargeur des DATA (somme de contrôle par ligne, hexadécimal ou décimal selon la \
-         taille tokenisée), puis POKE base+84..87 (sprite, x en points, y = ligne 0–191, frame) et \
-         RANDOMIZE USR base. Binaire Z80 relogé : préambule, zx_draw_masked, zx_scr_addr, table des \
-         sprites et frames zx-linear masquées (attributs compris). Un sprite qui sortirait de l'écran \
-         n'est pas dessiné. Exemple : premier sprite au centre, effacé par PRINT AT d'espaces. Vérifié dans \
+         taille tokenisée), puis POKE base+6..base+10 (sprite, x en points, y = ligne 0–191, frame, \
+         tampon de fond, 255 : sans sauvegarde) et RANDOMIZE USR base ; RANDOMIZE USR base+3 restaure le \
+         fond du tampon base+10. Binaire Z80 relogé : préambule, zx_draw_masked, zx_scr_addr, table des \
+         sprites, frames zx-linear masquées (attributs compris), tampons de fond. Un sprite qui sortirait \
+         de l'écran n'est pas dessiné. Exemple : premier sprite au centre, animé en restaurant le fond \
+         (PRINT AT d'espaces avec fonds=0). Vérifié dans \
          ZXSEC avec la ROM 48K de Sinclair (sprite-verify zx-basic)."
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
@@ -4912,11 +4914,13 @@ impl Exporter for ZxBoriel {
     }
     fn description(&self) -> &'static str {
         "Source .bas pour le compilateur Boriel ZX Basic (zxbc -f tap -B -a -o prog.tap prog.bas, testé avec \
-         la version 1.18.7) : SUB SpriteShow(sprite, x en points, y = ligne 0–191, frame) qui écrit les \
-         paramètres en tête du bloc ASM (@zxbblob) et l'appelle par RANDOMIZE USR ; le bloc contient le \
+         la version 1.18.7) : SUB SpriteShow(sprite, x en points, y = ligne 0–191, frame), \
+         SpriteShowSave(tampon, sprite, x, y, frame) qui sauve le fond puis affiche, SpriteRestore(tampon) ; \
+         elles écrivent les paramètres en tête du bloc ASM (@zxbblob) et l'appellent par RANDOMIZE USR ; le bloc contient le \
          préambule, zx_draw_masked et zx_scr_addr convertis à la syntaxe de zxbasm, la table des sprites et \
          les frames zx-linear masquées (attributs compris). Un sprite qui sortirait de l'écran n'est pas \
-         dessiné. Exemple : premier sprite au centre, effacé par PRINT AT d'espaces. Vérifié dans ZXSEC \
+         dessiné. Exemple : premier sprite au centre, animé en restaurant le fond (PRINT AT d'espaces avec \
+         fonds=0). Vérifié dans ZXSEC \
          avec la ROM 48K de Sinclair (sprite-verify zx-boriel)."
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
@@ -5163,7 +5167,7 @@ impl Exporter for MsxBasic {
         manifest.insert(
             0,
             format!(
-                "{}.bas : MSX-BASIC, SCREEN {} ; bloc de {} octets ({} mots relogés au chargement) placé sous HIMEM, tampon de 256 octets dessous ; DEFUSR=B puis POKE B+6,sprite:POKE B+7,x MOD 256:POKE B+8,x\\256:POKE B+9,y:POKE B+10,frame:U=USR(0) ; fond : POKE B+11,tampon avant U=USR(0), U=USR1(0) le restaure ; DATA en {} ({} caractères, {} en {}).",
+                "{}.bas : MSX-BASIC, SCREEN {} ; bloc de {} octets ({} mots relogés au chargement) placé sous HIMEM, tampon de 256 octets dessous ; DEFUSR=B puis POKE B+6,sprite:POKE B+7,x MOD 256:POKE B+8,x\\256:POKE B+9,y:POKE B+10,frame:U=USR(0) ; DATA en {} ({} caractères, {} en {}).",
                 ctx.base,
                 mode.screen,
                 g.blob_len,
@@ -5903,8 +5907,9 @@ impl Exporter for QlBasicExt {
     }
     fn description(&self) -> &'static str {
         "Comme ql-basic, puis CALL a relie au SuperBASIC la procédure SPRITE (vecteur BP.INIT, $110) ; \
-         SPRITE sprite,x,y,frame lit ses quatre entiers par CA.GTINT ($112) et refuse un autre nombre de \
-         paramètres (erreur « bad parameter »). Vérifié dans sQLux (ROM Minerva 1.98) : sprite-verify ql-basic."
+         SPRITE sprite,x,y,frame (4 entiers) ou SPRITE tampon,sprite,x,y,frame (5 : sauve le fond puis \
+         affiche) lit ses paramètres par CA.GTINT ($112) et refuse un autre nombre (« bad parameter ») ; \
+         la procédure EFFACE tampon, reliée par le même BP.INIT, restaure le fond. Vérifié dans sQLux (ROM Minerva 1.98) : sprite-verify ql-basic."
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         QlBasic.supports(machine, mode)
@@ -6318,7 +6323,7 @@ impl Exporter for OricBasic {
         "oric-basic"
     }
     fn name(&self) -> &'static str {
-        "Oric-1/Atmos : programme BASIC (routine en DATA, CALL) + cassette .tap"
+        "Oric Atmos (Oric-1 non vérifié) : programme BASIC (routine en DATA, CALL) + cassette .tap"
     }
     fn status(&self) -> ExportStatus {
         ExportStatus::EmulatorVerified
@@ -6620,7 +6625,8 @@ impl Exporter for CpcBasic {
     fn description(&self) -> &'static str {
         "Programme BASIC texte (.bas, CR LF) et disquette .dsk : chargeur des DATA (somme de contrôle par \
          ligne, hexadécimal ou décimal selon l'empreinte), MEMORY, puis CALL base+3,sprite,x,y,frame (x en \
-         points du mode, y = ligne 0–199 depuis le haut). Binaire Z80 relogé : préambule, cpc_draw_masked, \
+         points du mode, y = ligne 0–199 depuis le haut) ; CALL base+3,tampon,sprite,x,y,frame sauve le \
+         fond puis affiche, CALL base+6,tampon le restaure. Binaire Z80 relogé : préambule, cpc_draw_masked, \
          cpc_scr_addr, table des sprites et frames cpc-linear masquées. Un sprite qui sortirait de \
          l'écran n'est pas dessiné. Exemple : mode, encres, animation du premier sprite au centre. \
          Vérifié dans cpcec (sprite-verify cpc-basic, modes 0 à 2)."
@@ -6654,7 +6660,8 @@ impl Exporter for CpcBasicExt {
     }
     fn description(&self) -> &'static str {
         "Comme cpc-basic, mais CALL base installe la commande RSX |SPRITE (KL LOG EXT, &BCD1) : \
-         |SPRITE,sprite,x,y,frame affiche la frame (même binaire, même convention de paramètres)."
+         |SPRITE,sprite,x,y,frame affiche la frame, |SPRITE,tampon,sprite,x,y,frame sauve le fond puis \
+         affiche, |EFFACE,tampon le restaure (même binaire, même convention de paramètres)."
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         CpcBasic.supports(machine, mode)
@@ -8561,7 +8568,20 @@ mod tests {
         assert!(text.starts_with("100 "));
         assert!(!text.contains("REPeat anime"));
         assert!(text.contains("READ k:s=0"));
-        for bad in ["adresse=1000", "ligne=40000", "frames=2-3"] {
+        // Fond : fonds=0 revient à l'effacement par BLOCK, sans EFFACE.
+        let t0 = run_export_with(
+            &p,
+            "ql-basic-ext",
+            &ExportScope::Project,
+            &opts(&["fonds=0"]),
+        )
+        .unwrap();
+        let t0 =
+            String::from_utf8_lossy(&t0.iter().find(|f| f.name.ends_with("_bas")).unwrap().bytes)
+                .into_owned();
+        assert!(t0.contains("BLOCK"));
+        assert!(!t0.contains("EFFACE 0"));
+        for bad in ["adresse=1000", "ligne=40000", "frames=2-3", "fonds=17"] {
             assert!(
                 run_export_with(&p, "ql-basic-ext", &ExportScope::Project, &opts(&[bad])).is_err(),
                 "{bad}"
@@ -8691,7 +8711,7 @@ mod tests {
         assert!(text.starts_with("500 "));
         assert!(!text.contains("USR(0):TIME"));
         assert!(!text.contains("DATA \""));
-        for bad in ["adresse=40000", "frames=2-3", "data=octal"] {
+        for bad in ["adresse=40000", "frames=2-3", "data=octal", "fonds=17"] {
             assert!(
                 run_export_with(&p, "msx-basic", &ExportScope::Project, &opts(&[bad])).is_err(),
                 "{bad}"
@@ -8811,7 +8831,25 @@ mod tests {
         assert!(text.contains("CLEAR 39999"));
         assert!(!text.contains("PAUSE"));
         assert!(!text.contains("DATA \""));
-        for bad in ["adresse=20000", "ligne=10000", "inconnue=1", "frames=3-4"] {
+        // Fond : fonds=0 revient à l'effacement par PRINT AT et retire les
+        // tampons ; 17 tampons sont refusés.
+        let text0 = |o: &[&str]| {
+            let f = run_export_with(&p, "zx-basic", &ExportScope::Project, &opts(o)).unwrap();
+            String::from_utf8_lossy(&f[0].bytes).into_owned()
+        };
+        assert!(!text0(&[]).contains("PRINT AT"));
+        assert!(text0(&["fonds=0"]).contains("PRINT AT"));
+        let b0 =
+            run_export_with(&p, "zx-boriel", &ExportScope::Project, &opts(&["fonds=0"])).unwrap();
+        let b0 = String::from_utf8_lossy(&b0[0].bytes).into_owned();
+        assert!(!b0.contains("SpriteShowSave(0, 0, "));
+        for bad in [
+            "adresse=20000",
+            "ligne=10000",
+            "inconnue=1",
+            "frames=3-4",
+            "fonds=17",
+        ] {
             assert!(
                 run_export_with(&p, "zx-basic", &ExportScope::Project, &opts(&[bad])).is_err(),
                 "{bad}"

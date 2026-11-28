@@ -256,9 +256,11 @@ pub const QLB_CODE: [u8; 490] = [
 /// Famille du programme.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Family {
-    /// `CALL a+4,sprite,x,y,frame`.
+    /// `CALL a+4,sprite,x,y,frame` ; fond : `CALL a+8,tampon,sprite,x,y,frame`
+    /// et `CALL a+12,tampon`.
     Call,
-    /// Procédure résidente `SPRITE sprite,x,y,frame`.
+    /// Procédures résidentes `SPRITE [tampon,]sprite,x,y,frame` et
+    /// `EFFACE tampon`.
     Procedure,
 }
 
@@ -273,7 +275,8 @@ pub struct SpriteData {
     pub height: u16,
 }
 
-/// Bloc complet : code, table, frames (gros-boutiste, comme le 68008).
+/// Bloc complet : code, table, frames (gros-boutiste, comme le 68008),
+/// puis `slots` tampons de fond mis à zéro (non chargés par les `DATA`).
 ///
 /// # Erreurs
 /// Plus de 65 535 sprites ou frames, frame de plus de 65 535 octets.

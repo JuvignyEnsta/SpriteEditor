@@ -43,8 +43,10 @@ use super::{DataFormat, Program};
 use crate::error::FormatError;
 
 /// Source vasm (`vasm6502_oldstyle`) du préambule, à assembler en `$6000`,
-/// suivi de `a2b_draw equ <routine>`, de la routine du mode et de
-/// l'étiquette `a2b_table`.
+/// suivi de `a2b_draw equ <routine>`, `a2b_rowlo equ <table>` et `a2b_rowhi
+/// equ <table>` (adresses des lignes ou rangées du mode : `a2_lo`/`a2_hi`
+/// en haute résolution, `a2_txt_lo`/`a2_txt_hi` sinon), de la routine du
+/// mode et de l'étiquette `a2b_table`.
 pub const A2B_STUB: &str = r#"; a2b : sprites de l'Apple //e depuis Applesoft (code en $6000, HIMEM: 24576).
 ;   CPU 6502, vasm6502_oldstyle. a2b_draw : routine du mode (a2_draw_masked,
 ;   a2_lores_draw ou a2_dhgr_draw), même interface en page zéro.
