@@ -125,6 +125,34 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     (\id{hw-sprite-x1/x2/x4}) → \id{cpcplus-asic}, \id{cpcplus-cpr} ; modes
     logiciels (\id{sw-mode0/1/2}) → \id{cpc-linear}, \id{cpc-asm}. Changez de
     mode par \menu{Machine}{Convertir…}.
+  \item[\id{cpc-basic} ou \id{cpc-basic-ext} n'est pas proposé]
+    Les programmes BASIC ne sont disponibles que pour les projets Amstrad
+    CPC (\id{cpc}) en mode 0, 1 ou~2 ; pas encore pour le CPC Plus, même en
+    mode logiciel (chapitre~\ref{chap:basic}).
+  \item[Programme BASIC du CPC : \enquote{Erreur dans la ligne DATA \ldots}]
+    La somme des octets de la ligne indiquée est fausse : faute de frappe
+    dans un listing recopié ou fichier modifié. Corrigez la ligne d'après
+    le \fichier{.bas} exporté et relancez par \texttt{RUN}
+    (section~\ref{sec:basic-depannage}).
+  \item[Export BASIC refusé : \enquote{le bloc \ldots{} recouvrirait le
+    programme BASIC}]
+    Le bloc (routine, table, frames) et le programme qui le charge ne
+    tiennent pas ensemble sous \texttt{HIMEM} : exportez moins de frames
+    (\lstinline{--opt frames=a-b}), un seul sprite (\lstinline{--sprite}),
+    ou une adresse plus haute si vous en aviez imposé une. Si le message
+    est \enquote{dépasse HIMEM}, l'adresse imposée est au contraire trop
+    haute (section~\ref{sec:basic-depannage}).
+  \item[Export BASIC : \enquote{option adresse : «  » n'est pas un nombre}]
+    Le shell a interprété le \texttt{\&} : écrivez
+    \lstinline{--opt adresse='&9000'} ou \lstinline{--opt adresse=0x9000}.
+  \item[BASIC du CPC : \enquote{Unknown command}, ou rien ne s'affiche]
+    Si \texttt{|SPRITE} donne \enquote{Unknown command}, la commande RSX
+    n'est pas installée : seul \id{cpc-basic-ext} l'installe, quand le
+    programme exécute \texttt{CALL base} ; lancez-le par \texttt{RUN}. Un
+    appel dont un paramètre est invalide, ou qui ferait sortir le sprite de
+    l'écran, ne dessine rien et n'affiche aucun message : numéros de sprite
+    et de frame à partir de~0, $x$ en points du mode, $y$ compté depuis le
+    haut (section~\ref{sec:basic-appel}).
   \item[MSX2 : \id{msx2-bitmap} n'est pas proposé, ou \id{msx2-sprites} n'est
     pas proposé]
     Les exporteurs dépendent du mode : sprites matériels
@@ -1164,6 +1192,16 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     \id{ql-asm}, d'\id{a2-asm} et de \id{gs-asm} n'utilisent que la
     première frame du premier sprite (exportez un autre
     sprite seul avec \ui{Uniquement le sprite courant}).
+  \item \textbf{Programmes BASIC} : seulement pour l'Amstrad CPC
+    464/664/6128 en modes 0, 1 et~2 (\id{cpc-basic}, \id{cpc-basic-ext}) ;
+    pas encore pour le CPC Plus ni pour les autres machines, ni pour les
+    familles \enquote{BASIC moderne} (ugBASIC, Boriel) et
+    \enquote{instructions natives} (MSX \texttt{PUT SPRITE}\ldots). Pas de
+    découpage aux bords, pas de sauvegarde du fond (l'exemple efface par
+    \texttt{CLS \#1}), position arrondie à l'octet, bloc limité en
+    pratique à une dizaine de kilo-octets ; options modifiables seulement
+    en ligne de commande ; disquette non essayée sur un CPC réel
+    (section~\ref{sec:basic-limites}).
   \item \textbf{Scènes} : vérification seulement ; elles ne sont pas
     exportées. Le multiplexage des sprites n'est pas simulé, l'aperçu affiche
     même les sprites qu'une limite par ligne masquerait, et le conflit

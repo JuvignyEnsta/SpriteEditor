@@ -56,6 +56,7 @@ mod atari;
 mod c64;
 mod capture;
 mod cpc;
+mod cpc_basic;
 mod cpcplus;
 mod dai;
 mod enterprise;
@@ -134,6 +135,13 @@ fn main() -> ExitCode {
             name: "msx1",
             ok: false,
             details: vec![format!("erreur : {e}")],
+        }));
+    }
+    if what == "cpc-basic" || what == "all" {
+        results.push(cpc_basic::run().unwrap_or_else(|e| Outcome {
+            name: "cpc-basic",
+            ok: false,
+            details: vec![e],
         }));
     }
     if what == "msx2" || what == "all" {
@@ -286,7 +294,7 @@ fn main() -> ExitCode {
     capture::shutdown();
     if results.is_empty() {
         eprintln!(
-            "usage : sprite-verify [spectrum|c64|cpc|cpcplus|msx1|msx2|msx2-or|msx2-sw|msx2plus|turbor|sam|amiga|aga|amiga-sw|apple2|apple2gs|archimedes|dai|enterprise|atari|next|oric|ql|thomson|vga|all]"
+            "usage : sprite-verify [spectrum|c64|cpc|cpc-basic|cpcplus|msx1|msx2|msx2-or|msx2-sw|msx2plus|turbor|sam|amiga|aga|amiga-sw|apple2|apple2gs|archimedes|dai|enterprise|atari|next|oric|ql|thomson|vga|all]"
         );
         return ExitCode::from(2);
     }

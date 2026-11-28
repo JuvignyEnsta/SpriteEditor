@@ -144,6 +144,83 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
     raccourcis du manuel utilisateur.
 \end{enumerate}
 
+\section{Procédure : ajouter un exporteur BASIC}
+\label{sec:ajout-basic}
+
+Modèle : l'export BASIC du CPC (section~\ref{sec:exp-basic}, ADR-050). La
+machine suivante se choisit dans la première tranche de la proposition
+(\fichier{docs/requirements/proposition-export-basic.md}, §~4) ; la
+procédure générale de la section~\ref{sec:ajout-exporteur} s'applique en
+plus de ce qui suit.
+
+\begin{enumerate}[label=\textbf{Étape \arabic*.}, leftmargin=*, align=left]
+  \item \textbf{Vérifier le dialecte avant de coder} (aucune compatibilité
+    supposée) : mécanisme d'appel et passage des paramètres (registres,
+    page zéro, bloc lu par \code{PEEK}\dots), protection de la mémoire
+    (\code{CLEAR}, \code{MEMORY}, \code{HIMEM}\dots) et limite haute
+    utilisable, lecture de l'hexadécimal (\code{VAL("\&h…")} ou
+    équivalent), numéro de ligne maximal, format sous lequel l'émulateur
+    charge un programme (texte ou tokenisé, conteneur). Consigner chaque
+    point, avec sa référence et sa confiance, dans une section
+    \code{[<machine>-basic]} de \fichier{verification.md}.
+  \item \textbf{Écrire le préambule} en assembleur, comme constante
+    \code{<M>B\_STUB} d'un sous-module \fichier{basic/<machine>.rs} : il lit
+    les paramètres (n° de sprite, $x$, $y$, n° de frame), refuse sans rien
+    dessiner un nombre de paramètres inattendu, un n° hors table ou un
+    sprite qui sortirait de l'écran, puis appelle la routine \emph{déjà
+    vérifiée} de \fichier{asm.rs}, réutilisée telle quelle. La famille~B
+    (extension du BASIC) installe le même point d'entrée comme nouvelle
+    instruction.
+  \item \textbf{Produire le binaire et sa liste de relogement} : assembler
+    préambule et routine en \code{ORG 0}, puis à une autre adresse,
+    comparer les deux binaires ; les mots qui diffèrent sont les opérandes à
+    reloger (\code{<M>B\_RELOC}), les octets en \code{ORG 0} forment
+    \code{<M>B\_CODE}. Écrire les tests du modèle
+    \code{blob\_matches\_sjasmplus} (assemblage à une troisième adresse et
+    comparaison au bloc relogé, avec l'assembleur réel de la machine :
+    sjasmplus, vasm, ca65\dots) et \code{blob\_layout\_and\_relocation}
+    (vecteur de disposition calculé à la main).
+  \item \textbf{Engendrer le programme} (\code{program}) avec
+    \code{basic::Program}, \code{data\_payloads}, \code{data\_choice} et
+    \code{numbering} : en-tête de commentaires (machine, mode, adresse,
+    syntaxe d'appel, statut), protection mémoire, chargeur à somme de
+    contrôle qui nomme la ligne fautive, appel, exemple facultatif.
+    Construire le programme dans les deux formes de \code{DATA} et garder
+    la plus courte si le dialecte lit l'hexadécimal ; sinon, décimal seul,
+    documenté. Refuser clairement un bloc qui recouvrirait le programme ou
+    dépasserait la limite haute, et des numéros de ligne trop grands.
+  \item \textbf{Fournir le conteneur chargeable} : écrivain dans
+    \code{native} (modèle \code{native::cpc\_dsk}, avec un test qui relit
+    l'image par un lecteur indépendant) ou outil externe documenté (par
+    exemple \code{petcat} pour le C64), absent d'un test qui ne peut pas le
+    lancer.
+  \item \textbf{Déclarer l'exporteur} dans \fichier{export.rs} :
+    identifiant \code{<machine>-basic}, \code{-basic-ext} ou
+    \code{-basic-native} ; \code{options()} renvoyant un tableau statique
+    d'\code{ExportOption} qui reprend, quand ils ont un sens, les noms du
+    CPC (\code{adresse}, \code{ligne}, \code{pas}, \code{exemple},
+    \code{data}, \code{frames}) ; manifeste qui donne la syntaxe d'appel,
+    l'adresse, la forme des \code{DATA} et la taille de l'autre forme.
+    L'enregistrer dans \code{EXPORTERS} \emph{après} l'exporteur binaire
+    du mode, pour que \code{codegen::base\_exporter} continue de choisir
+    celui-ci. Statut \code{Experimental} tant que le programme n'a pas
+    tourné dans un émulateur. Ajouter un test du modèle
+    \code{cpc\_basic\_exports\_and\_options} (fichiers, options imposées,
+    option inconnue et valeur invalide refusées).
+  \item \textbf{Vérifier dans l'émulateur} : module
+    \fichier{crates/sprite-verify/src/<machine>\_basic.rs} sur le modèle de
+    \fichier{cpc\_basic.rs} --- export sans exemple, lignes de vérification
+    ajoutées (fond connu, frames en deux positions, appel hors de l'écran),
+    conteneur, lancement, comparaison point par point à un modèle de
+    l'écran calculé sans la routine. Après 0~écart, passer le statut à
+    \code{EmulatorVerified}, compléter \fichier{verification.md}, la ligne
+    F34 de \fichier{traceability.md}, le §~8 de la proposition et la
+    matrice (\code{make matrix}).
+  \item \textbf{Documenter} : section~\ref{sec:exp-basic} et
+    chapitre~\ref{chap:tests} de ce manuel, chapitre des exports du manuel
+    utilisateur.
+\end{enumerate}
+
 \section{Limitations connues}
 \label{sec:limitations}
 
@@ -407,6 +484,22 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
     l'Apple IIGS) installés
     hors de Cargo, de Xephyr pour toutes les cibles à fenêtre, et pour dcmoto de wine et
     des positions de ses menus ;
+  \item export BASIC (28~novembre 2026, ADR-050) : seulement l'Amstrad CPC
+    464/664/6128, familles~A et~B, modes 0 à~2 ; ni le CPC Plus ni les
+    autres machines (proposition, §~4) ; la routine ne découpe pas un
+    sprite au bord de l'écran, elle ne le dessine pas ; pas de sauvegarde
+    ni de restauration du fond (seconde tranche, obligatoire) : l'exemple
+    efface la frame précédente par \code{CLS \#1} d'une fenêtre texte, qui
+    efface aussi le décor ; pas de sauvegarde binaire du bloc chargé
+    (\code{SAVE}) pour accélérer les chargements suivants, que suggérait la
+    proposition (§~3) ; options saisissables par la CLI et l'API, pas dans
+    l'application (valeurs par défaut) ; forme des \code{DATA} choisie sur
+    la longueur du texte ASCII, non sur la taille tokenisée ; nom du projet
+    ramené à l'ASCII dans le commentaire de tête (\code{basic::ascii\_text} :
+    lettres accentuées sans accent, autres caractères non ASCII remplacés
+    par \code{?}) ; programme d'exemple
+    non exécuté par \crate{sprite-verify} (seuls le chargeur et les appels
+    le sont) ; famille~C : ugBASIC construit, sans exporteur ;
   \item interface uniquement en français, chaînes écrites en dur dans le code
     (pas de mécanisme d'internationalisation) ;
   \item pas d'intégration continue (section~\ref{sec:ci}).
@@ -921,7 +1014,20 @@ un serveur Xephyr commun) et, du \textbf{jalon~5} (en cours d'après le
     sélecteurs RVB qui conservent la valeur saisie au clavier malgré
     l'arrondi à la profondeur du mode (\code{picker\_start},
     \code{nearest\_color\_picker}) ; clic sur le canevas pendant la lecture
-    = pause avec message.
+    = pause avec message ;
+  \item export de programmes BASIC (28~novembre 2026, ADR-050, hors
+    cahier, demande de l'utilisateur) : options d'export génériques
+    (\code{ExportOption}, \code{ExportOptions}, \code{Exporter::options},
+    \code{run\_export\_with}, \code{-{}-opt}, \code{exporters -{}-options}) ;
+    module \code{basic} (numérotation, \code{DATA} à somme de contrôle,
+    forme la plus compacte) ; Amstrad CPC en familles~A
+    (\code{cpc-basic}, \code{CALL}) et~B (\code{cpc-basic-ext}, RSX
+    \code{|SPRITE}) avec un binaire Z80 relogeable comparé à sjasmplus et
+    une disquette \code{.dsk} écrite sans dépendance ; vérifiés dans cpcec
+    avec 0~pixel différent dans les six cas ; 57~exporteurs ; 6~tests de
+    plus, 329 au total (sections~\ref{sec:exp-basic}, \ref{sec:api-basic}
+    et~\ref{sec:verif-cpc-basic}). Rupture d'API : champ \code{options}
+    d'\code{ExportContext}.
 \end{itemize}
 
 Restent pour le jalon~5, d'après le \fichier{README.md} et l'état réel du
@@ -1004,6 +1110,19 @@ code :
     disquette au lieu de l'injection Lua ; décodeur indépendant des \fichier{.iff} HAM8 (ou
     \code{ilbmtoppm} corrigé) ; instantanés
     pour vérification manuelle dans Retro Virtual Machine.
+  \item[Exports BASIC] suite de la première tranche de la proposition
+    (§~4) : ZX Spectrum (familles~A, \code{RANDOMIZE USR}, et~C, Boriel ZX
+    Basic ; tokeniseur \code{.tap} à écrire, vérification dans Fuse),
+    MSX (famille~D pour les sprites matériels, A pour les modes bitmap ;
+    openMSX), C64 (D, registres du VIC-II, et~A ; petcat et VICE),
+    Sinclair QL (A et~B, procédure résidente ; sQLux), Apple //e (A et~B,
+    vecteur \code{\&} ; MAME) ; puis, à la demande, Oric, Thomson, SAM,
+    Enterprise, DAI, Archimedes, PC, Next, Atari ST, Amiga et TI-99/4A ;
+    famille~C par ugBASIC pour ses cibles ; CPC Plus (sprites de l'ASIC) ;
+    sauvegarde et restauration du fond pour chaque machine traitée
+    (seconde tranche, obligatoire, décision n\textsuperscript{o}~1) ;
+    saisie des options dans la boîte d'export de l'application ;
+    découpage aux bords de l'écran.
   \item[Interface] traduction de l'interface (extraction des chaînes
     françaises).
 \end{description}

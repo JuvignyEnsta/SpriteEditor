@@ -22,6 +22,7 @@ pub mod archimedes;
 pub mod atari;
 pub mod c64;
 pub mod cpc;
+pub mod cpc_dsk;
 pub mod cpcplus;
 pub mod dai;
 pub mod enterprise;

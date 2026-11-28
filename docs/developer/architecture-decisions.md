@@ -278,6 +278,15 @@ Format court : contexte, décision, conséquences. Les décisions sont réversib
 - **Décision (modèle)** : la règle `Shr640Columns` porte sur la **couleur** (code de l'entrée), pas sur l'index : un point est valide si sa couleur figure dans la sous-palette de sa colonne, et l'export écrit la position de cette couleur (`shr640_value`). C'est ce que le matériel affiche ; avec la palette standard, noir et blanc vont partout, et une frame neuve (index 0, noir) est conforme. Une règle sur l'index aurait rendu toute frame neuve invalide dans trois colonnes sur quatre.
 - **Suite possible** : vérification de la répartition dans un émulateur qui la suit (KEGS/GSplus ou Clemens, non installés), ou sur matériel.
 
+## ADR-050 — Export de programmes BASIC : exporteurs par famille, binaire relogeable vérifié, options
+
+- **Contexte** : demande de l'utilisateur (2026-11-28) d'exporter des programmes BASIC (routine en `DATA` et appel machine, extension du BASIC, BASIC moderne, et instructions natives de sprites), machine par machine ; proposition et décisions dans `docs/requirements/proposition-export-basic.md`.
+- **Décision** : un **exporteur par machine et par famille** dans le registre existant (`cpc-basic`, `cpc-basic-ext`, …), plutôt qu'une commande dédiée : listés par `sprite-cli exporters`, disponibles dans l'application, avec statut et manifeste comme les autres. Module `basic` : numérotation (`Program`), lignes `DATA` à somme de contrôle (`data_payloads`), choix hexadécimal/décimal par **comparaison de la taille des deux programmes** (`DataFormat`, option `data`).
+- **Décision (options)** : `Exporter::options()` déclare les options acceptées ; `run_export_with` refuse une option inconnue ; `sprite-cli export --opt clé=valeur` (répétable) et `sprite-cli exporters --options` ; le manifeste les recopie. Les exporteurs existants n'en ont aucune.
+- **Décision (code machine)** : le BASIC charge des **octets**, sans assembleur au moment de l'export. Le binaire est donc constant dans le code (assemblé en `ORG 0`) avec la liste de ses opérandes absolus à reloger ; un test l'assemble avec sjasmplus à une autre adresse et compare (garantie que constantes et source ne divergent pas). Le préambule réutilise les routines déjà validées des exports `*-asm`.
+- **Décision (vérification)** : chaque export BASIC est exécuté par l'émulateur de la machine, à partir de son conteneur chargeable (disquette `.dsk` pour le CPC, écrite par `native::cpc_dsk`), avec des lignes de vérification ajoutées au programme exporté sans exemple ; comparaison point par point comme pour les autres cibles.
+- **Différé** : sauvegarde et restauration du fond (« seconde tranche », obligatoire) ; l'exemple CPC efface par une fenêtre texte (`CLS #1`).
+
 ## ADR-012 — Chaînes de l'interface
 
 - **Décision provisoire** : les chaînes sont en français, directement dans le code de l'application et des diagnostics. L'extraction vers un catalogue de traduction (par exemple Fluent) est inscrite dans la feuille de route. Les identifiants de code et les codes de diagnostic (`spectrum.attr.colors`…) sont stables et en anglais.

@@ -2,8 +2,11 @@
 % construction, émulateur, méthode de capture et comparaison.
 % Sources : crates/sprite-verify/src/{main,capture,spectrum,c64,cpc,cpcplus,
 % msx,msxemu,msx2_sw,sam,amiga,aga,atari,next,oric,thomson,msx2plus,archimedes,
-% amiga_sw,vga,enterprise,dai,ql,apple2gs,apple2,msx2plus_yae}.rs ; générateurs de crates/sprite-formats/src/asm.rs.
-% Vingt-cinq cibles dans main.rs (ql, apple2gs et apple2 : Sinclair QL,
+% amiga_sw,vga,enterprise,dai,ql,apple2gs,apple2,msx2plus_yae,cpc_basic}.rs ; générateurs de crates/sprite-formats/src/asm.rs.
+% Vingt-six cibles dans main.rs depuis le 28 novembre 2026 (cpc-basic,
+% quatrième ligne : programme Locomotive BASIC exporté, chargé depuis une
+% disquette écrite par native::cpc_dsk, ADR-050) ; vingt-cinq auparavant
+% (ql, apple2gs et apple2 : Sinclair QL,
 % Apple IIGS et Apple //e, ajoutés hors cahier le 26 novembre 2026, trois
 % dernières lignes ; la cible apple2 couvre sw-hgr, sw-lgr, sw-dlgr et
 % sw-dhgr depuis ADR-044) ; le Falcon (cible atari), les MODE 1 à 3 du
@@ -50,6 +53,7 @@
     spectrum/spectrum/{\texttt{zx\_example\_program}\\(\texttt{zx-linear} masqué)}/{sjasmplus\\\texttt{.sna}}/{Fuse 1.6.0\\48K, ROM OpenSE}/x11/{fenêtre X11\\\texttt{capture\_window}}/{256×192 pixels\\modèle linéaire},
     c64/c64/{\texttt{.prg} : chargeur 6502\\assemblé à la main}/{Rust\\(\texttt{build\_prg})}/{VICE 3.7.1\\\texttt{x64sc}, Pepto}/nat/{\texttt{-exitscreenshot}}/{sprite 24×21\\recalé},
     cpc/cpc/{\texttt{cpc\_example\_program}\\(\texttt{CpcExample})}/{sjasmplus\\\texttt{.sna}}/{cpcec 20241224\\modes 0, 1, 2}/x11/{fenêtre X11\\origine (64, 76)}/{écran entier\\pixel par pixel},
+    cpcbasic/cpc-basic/{\texttt{.bas} de \texttt{cpc-basic(-ext)}\\(\texttt{exemple=non}) + lignes}/{Rust\\(\texttt{cpc\_dsk}) \texttt{.dsk}}/{cpcec 20241224\\2 familles × 3 modes}/x11/{fenêtre X11 après 25 s\\origine (64, 76)}/{écran entier\\pixel par pixel},
     cpcplus/cpcplus/{\texttt{cpcplus\_example\_cpr}\\\texttt{cpcplus\_sw\_example\_cpr}}/{sjasmplus\\\texttt{.cpr}}/{cpcec \texttt{-m3} : ×1, ×2, ×4\\modes 0, 1, 2}/x11/{fenêtre X11}/{sprite repéré (×$n$) ;\\écran entier (modes)},
     msx1/msx1/{\texttt{msx1\_example\_rom}}/{sjasmplus\\\texttt{.rom} 16 Ko}/{msxec \texttt{-m0}\\\emph{et} openMSX 19.1}/mix/{msxec : X11 ×2\\openMSX : \texttt{-raw}}/{256×192 pixels\\dans chaque émulateur},
     msx2/msx2/{\texttt{msx2\_example\_rom}}/{sjasmplus\\\texttt{.rom}}/{msxec \texttt{-m1}\\\emph{et} openMSX 19.1}/mix/{msxec : X11 ×2\\openMSX : \texttt{-raw}}/{256×192 pixels\\dans chaque émulateur},
@@ -86,14 +90,14 @@
     \draw[arr] (c\vR) -- (m\vR);
   }
   % Légende
-  \node[x11, text width=2.2cm, minimum height=0.6cm] (lx) at (3.29,-30.4) {capture de fenêtre};
-  \node[font=\scriptsize, anchor=west, text width=5.2cm, align=left] at (4.6,-30.4)
+  \node[x11, text width=2.2cm, minimum height=0.6cm] (lx) at (3.29,-31.6) {capture de fenêtre};
+  \node[font=\scriptsize, anchor=west, text width=5.2cm, align=left] at (4.6,-31.6)
     {\texttt{xwininfo} + \texttt{import -window root -crop} (\texttt{capture.rs}) ; arrêt par \texttt{kill}, ou \texttt{xkill} pour FS-UAE (snap)};
-  \node[nat, text width=2.2cm, minimum height=0.6cm] (ln) at (11.6,-30.4) {capture native};
-  \node[font=\scriptsize, anchor=west, text width=4.6cm, align=left] at (12.9,-30.4)
+  \node[nat, text width=2.2cm, minimum height=0.6cm] (ln) at (11.6,-31.6) {capture native};
+  \node[font=\scriptsize, anchor=west, text width=4.6cm, align=left] at (12.9,-31.6)
     {fichier écrit par l'émulateur, sans dépendre de la mise à l'échelle de la fenêtre};
-  \node[xep, text width=2.2cm, minimum height=0.6cm] (lxe) at (3.29,-31.7) {serveur Xephyr};
-  \node[font=\scriptsize, anchor=west, text width=13.6cm, align=left] at (4.6,-31.7)
+  \node[xep, text width=2.2cm, minimum height=0.6cm] (lxe) at (3.29,-32.9) {serveur Xephyr};
+  \node[font=\scriptsize, anchor=west, text width=13.6cm, align=left] at (4.6,-32.9)
     {capture de l'écran racine du serveur X imbriqué : émulateur piloté à la souris (dcmoto). Depuis la fin du jalon~4,
      \emph{toutes} les cibles à fenêtre tournent dans ce même serveur Xephyr (\texttt{capture::display}) : les captures de fenêtre et
      les touches XTest y sont faites, jamais sur le bureau ; \texttt{dai}, \texttt{enterprise}, \texttt{apple2gs} et \texttt{apple2} n'ouvrent aucune fenêtre (\texttt{-video none})};

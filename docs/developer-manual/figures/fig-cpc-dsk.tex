@@ -1,0 +1,68 @@
+% Image .dsk du CPC écrite par native::cpc_dsk::build (format « MV - CPCEMU »
+% standard, 40 pistes, 1 face, format DATA d'AMSDOS). Décalages dans le
+% fichier en hexadécimal : bloc d'information 0, piste t à 0x100 + t × 0x1300,
+% secteur s (0 à 8) de la piste t à 0x100 + t × 0x1300 + 0x100 + s × 0x200.
+\begin{tikzpicture}[
+    cell/.style={draw, font=\tiny, align=center, minimum height=0.8cm,
+      inner sep=1pt, anchor=north west},
+    lab/.style={font=\tiny\ttfamily, anchor=north, inner sep=1pt},
+    ttl/.style={font=\footnotesize\bfseries, anchor=south west},
+    brace/.style={decorate, decoration={brace, amplitude=4pt, mirror}, thick}]
+
+  % ------------------------------------------------- conteneur CPCEMU
+  \node[ttl] at (0,0.1) {Fichier \texttt{.dsk} (194\,816~octets)};
+  \node[cell, minimum width=2.2cm, fill=enumhead] (di) at (0,0)
+    {Disk-Info (256)\\40 pistes, 1 face\\piste : \texttt{0x1300}};
+  \node[cell, minimum width=1.8cm, fill=classhead] (t0) at (di.north east)
+    {Track-Info 0\\(256) : 9 secteurs\\\texttt{\&C1}--\texttt{\&C9}, 512 o};
+  \foreach \s [count=\i from 1] in {C1,C2,C3,C4,C5,C6,C7,C8,C9} {
+    \pgfmathtruncatemacro{\j}{\i-1}
+    \ifnum\i=1 \node[cell, minimum width=0.95cm, fill=white] (s\i) at (t0.north east) {\texttt{\&\s}\\512};
+    \else \node[cell, minimum width=0.95cm, fill=white] (s\i) at (s\j.north east) {\texttt{\&\s}\\512};
+    \fi
+  }
+  \node[cell, minimum width=1.8cm, fill=classhead] (t1) at (s9.north east) {Track-Info 1\\+ 9 secteurs};
+  \node[cell, minimum width=0.9cm, fill=white] (dots) at (t1.north east) {\dots};
+  \node[cell, minimum width=1.6cm, fill=classhead] (t39) at (dots.north east) {piste 39};
+  \node[lab] at (di.south west) {0};
+  \node[lab] at (t0.south west) {100};
+  \node[lab] at (s1.south west) {200};
+  \node[lab] at (s2.south west) {400};
+  \node[lab] at (s9.south west) {1200};
+  \node[lab] at (t1.south west) {1400};
+  \node[lab] at (t39.south west) {2E600};
+  \node[lab] at (t39.south east) {2F900};
+
+  % --------------------------------------------- secteurs logiques et blocs
+  \node[ttl] at (0,-1.6) {Format DATA : secteur logique $l$ = piste $\lfloor l/9 \rfloor$, secteur \texttt{\&C1} + ($l \bmod 9$) ; bloc $b$ (1~Kio) = secteurs $2b$ et $2b+1$};
+  \foreach \t/\f [count=\i from 0] in {T0 C1/notebg, T0 C2/notebg, T0 C3/notebg, T0 C4/notebg, T0 C5/white, T0 C6/white, T0 C7/white, T0 C8/white, T0 C9/white, T1 C1/white, T1 C2/white, T1 C3/white} {
+    \node[cell, minimum width=1.25cm, minimum height=0.6cm, fill=\f] (l\i) at ({\i*1.25},-1.75) {\texttt{\t}\\$l = \i$};
+  }
+  \node[cell, minimum width=1.0cm, minimum height=0.6cm, draw=none] at (15,-1.75) {\dots};
+  \foreach \b in {0,...,5} {
+    \pgfmathtruncatemacro{\a}{2*\b}
+    \pgfmathtruncatemacro{\c}{2*\b+1}
+    \draw[brace] ([yshift=-1pt]l\a.south west) -- ([yshift=-1pt]l\c.south east)
+      node[midway, below=4pt, font=\tiny] {bloc \b};
+  }
+  \node[font=\tiny, anchor=north west, align=left] at (0,-2.95)
+    {blocs 0 et 1 : répertoire (64 entrées de 32~octets) ; données à partir du bloc~2 ; le bloc~4 chevauche les pistes 0 et~1 ; 180 blocs, 178~Kio de données.};
+
+  % ------------------------------------------------ entrée de répertoire
+  \node[ttl] at (0,-3.95) {Entrée de répertoire (32~octets ; libre : \texttt{\&E5})};
+  \foreach \w/\t/\o/\f [count=\i from 0] in {
+      1.2/{utilisateur\\0}/0/white,
+      3.2/{nom (8)\\majuscules, espaces}/1/classhead,
+      1.6/{extension (3)}/9/classhead,
+      1.4/{n° d'extension\\(16~Kio)}/C/enumhead,
+      1.0/{0, 0}/D/white,
+      1.5/{enregistrements\\de 128~o ($\leq$ 128)}/F/enumhead,
+      5.0/{16 numéros de blocs (1~octet chacun)}/10/traithead} {
+    \ifnum\i=0 \node[cell, minimum width=\w cm, minimum height=0.7cm, fill=\f] (e\i) at (0,-4.05) {\t};
+    \else \pgfmathtruncatemacro{\j}{\i-1}
+      \node[cell, minimum width=\w cm, minimum height=0.7cm, fill=\f] (e\i) at (e\j.north east) {\t};
+    \fi
+    \node[lab] at (e\i.south west) {\o};
+  }
+  \node[lab] at (e6.south east) {20};
+\end{tikzpicture}

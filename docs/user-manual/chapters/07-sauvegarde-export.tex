@@ -151,6 +151,11 @@ l'image à la bonne taille avant l'import.
   \item \ui{Exporter} écrit les fichiers et affiche leur liste et leur taille,
     ou la raison du refus ; la fenêtre reste ouverte jusqu'à \ui{Fermer}.
 \end{itemize}
+Les exporteurs qui acceptent des options (dans cette version, les
+programmes BASIC du CPC, chapitre~\ref{chap:basic}) sont employés ici avec
+leurs options par défaut : la fenêtre ne permet pas encore de les
+modifier ; utilisez \lstinline{sprite-cli export --opt}
+(section~\ref{sec:cli-export}).
 
 \subsection{Générique ou natif, et niveau de vérification}
 
@@ -194,15 +199,18 @@ contiennent des données et leur description ; seuls les exports
 68000 ; \id{ql-asm} : 68008 ; \id{thomson-asm} : 6809 ; \id{oric-asm},
 \id{a2-asm} : 6502 ; \id{gs-asm} : 65816 ; \id{vga-asm} :
 8086 ; \id{archimedes-asm} : ARM2 ; routines et
-programmes d'exemple, sections~\ref{sec:zx-asm} et~\ref{sec:exemples})
-et les générateurs de code (section~\ref{sec:codegen}) produisent du code
-source.
+programmes d'exemple, sections~\ref{sec:zx-asm} et~\ref{sec:exemples}),
+les générateurs de code (section~\ref{sec:codegen}) et les programmes
+BASIC (\id{cpc-basic}, \id{cpc-basic-ext}, chapitre~\ref{chap:basic})
+produisent du code source.
 
 \subsection{Le manifeste}
 
 Chaque export ajoute un fichier \fichier{<nom>.manifest.txt} qui décrit :
 projet, machine et modèles, mode, type de sprite, exporteur, statut de
-vérification, description du format, contenu (fichiers, décalage et taille de
+vérification, options d'export employées (ligne \texttt{options},
+seulement si des options ont été données, chapitre~\ref{chap:basic}),
+description du format, contenu (fichiers, décalage et taille de
 chaque frame, premiers octets, couleurs) et licence. Exemple réel pour un
 sprite Spectrum masqué :
 \begin{lstlisting}
@@ -606,8 +614,9 @@ sections~\ref{sec:sauv-vga} à~\ref{sec:sauv-to9}.
     ils ne sont pas enveloppés dans un format de cassette ou de disquette.
     Seules les images \fichier{.iff} de \id{amiga-planar} suivent un format
     de fichier standard (IFF ILBM), lisible par les logiciels de dessin de
-    l'Amiga. Les seuls fichiers directement exécutables sont ceux que
-    l'assembleur produit à partir des programmes d'exemple (\fichier{.sna},
+    l'Amiga. Hormis la disquette \fichier{.dsk} des programmes BASIC
+    du CPC (chapitre~\ref{chap:basic}), les seuls fichiers directement
+    exécutables sont ceux que l'assembleur produit à partir des programmes d'exemple (\fichier{.sna},
     \fichier{.cpr}, \fichier{.rom}, \fichier{.sbt}, \fichier{.nex} et
     l'application EXOS \fichier{.com} de l'Enterprise avec
     sjasmplus ; \fichier{.prg} Atari et exécutable AmigaDOS avec vasm 68000 ;
@@ -4290,6 +4299,7 @@ Du moins au plus sûr :
   \id{zx-linear}, \id{zx-asm} & validé par émulateur & Fuse 1.6.0 (48K, ROM libre OpenSE), via la routine \id{zx\_draw\_masked} \\
   \id{c64-raw} & validé par émulateur & VICE 3.7.1, haute résolution et multicolore \\
   \id{cpc-linear}, \id{cpc-asm} & validé par émulateur & cpcec 20241224, modes 0, 1 et 2, via la routine \id{cpc\_draw\_masked} ; sur CPC Plus (cpcec \texttt{-m3}, 23 novembre 2026), modes logiciels 0, 1 et 2 avec des encres de 12~bits hors des 27 couleurs du CPC, cartouche \fichier{exemple.cpr} \\
+  \id{cpc-basic}, \id{cpc-basic-ext} & validé par émulateur & cpcec 20241224 (28 novembre 2026), modes 0, 1 et 2, familles A (\texttt{CALL}) et B (RSX \texttt{|SPRITE}) : programme exporté placé sur une disquette \fichier{.dsk} lancée par cpcec, frames 0 et 1 en deux positions sur un fond à motif et appel hors de l'écran ; 0 pixel différent dans les six cas (chapitre~\ref{chap:basic}) \\
   \id{cpcplus-asic}, \id{cpcplus-cpr} & validé par émulateur & cpcec (CPC 6128 Plus), agrandissements ×1, ×2, ×4 \\
   \id{msx1-patterns}, \id{msx1-rom} & validé par émulateur & msxec 20241224 \emph{et} openMSX 19.1 (C-BIOS MSX1) ; le TI-99/4A, qui utilise le même export, n'a pas été émulé \\
   \id{msx2-sprites}, \id{msx2-rom} & validé par émulateur & msxec \emph{et} openMSX 19.1 (C-BIOS MSX2) ; combinaison OU arbitrée par openMSX (section~\ref{sec:scene-ou}) ; sur MSX2+ (C-BIOS MSX2+) et turbo~R (FS-A1GT, en Z80), openMSX 19.1 seul, sprites et combinaison OU, 26 novembre 2026 \\
@@ -4365,6 +4375,7 @@ encodeurs, ou à reproduire les résultats annoncés.
 cargo run -p sprite-verify -- spectrum   # zx-linear + zx_draw_masked dans Fuse
 cargo run -p sprite-verify -- c64        # c64-raw dans VICE
 cargo run -p sprite-verify -- cpc        # cpc-linear + cpc-asm dans cpcec (modes 0, 1, 2)
+cargo run -p sprite-verify -- cpc-basic  # cpc-basic + cpc-basic-ext (disquette .dsk) dans cpcec (modes 0, 1, 2)
 cargo run -p sprite-verify -- cpcplus    # cpcplus-asic + cpcplus-cpr, puis cpc-linear + cpc-asm
                                          # en modes logiciels 0, 1, 2, dans cpcec (mode Plus)
 cargo run -p sprite-verify -- msx1       # msx1-patterns + msx1-rom dans msxec et openMSX

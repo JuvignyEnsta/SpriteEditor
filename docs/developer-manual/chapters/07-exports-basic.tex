@@ -1,0 +1,638 @@
+% Section « Programmes BASIC » du chapitre des exports (incluse par
+% 07-exports.tex). Sources : crates/sprite-formats/src/basic/{mod,cpc}.rs,
+% native/cpc_dsk.rs, export.rs (ExportOption, ExportOptions,
+% run_export_with, CpcBasic, CpcBasicExt), sprite-cli/src/main.rs,
+% sprite-verify/src/cpc_basic.rs ; décisions : ADR-050,
+% docs/requirements/proposition-export-basic.md.
+\section{Programmes BASIC (hors cahier, 28~novembre 2026)}
+\label{sec:exp-basic}
+
+À la demande de l'utilisateur (28~novembre 2026, hors cahier), les sprites
+d'un projet peuvent être exportés sous forme de \textbf{programme BASIC} qui
+les affiche et les anime sur la machine d'origine. La proposition, les
+décisions de l'utilisateur et l'avancement sont tenus dans
+\fichier{docs/requirements/proposition-export-basic.md} (§§~7 et~8) ; la
+décision d'architecture est ADR-050 ; l'exigence est la ligne F34 de
+\fichier{traceability.md} ; la vérification est consignée sous
+\code{[cpc-basic]} dans \fichier{verification.md}. La proposition distingue
+quatre familles de programmes (tableau~\ref{tab:basic-families}) ; la
+première machine traitée est l'Amstrad CPC (464, 664, 6128), dans les
+familles~A et~B, en modes 0, 1 et~2, avec le statut \enquote{validé par
+émulateur} (cpcec, section~\ref{sec:verif-cpc-basic}).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Familles de programmes BASIC (proposition, §~1) et état au
+    28~novembre 2026.}
+  \label{tab:basic-families}
+  \begin{tabularx}{\linewidth}{@{}p{3.2cm}Xp{3.6cm}@{}}
+    \toprule
+    Famille & Principe & État \\
+    \midrule
+    A.~Routine en \code{DATA} & la routine assembleur déjà validée et les données des sprites sont écrites en lignes \code{DATA} ; un chargeur les place en mémoire par \code{POKE}, puis le BASIC appelle la routine (\code{CALL}, \code{USR}, \code{SYS}\dots) avec n° de sprite, position et n° de frame & CPC : \code{cpc-basic} \\
+    B.~Extension du BASIC & la routine devient une nouvelle instruction, quand la machine le permet & CPC : \code{cpc-basic-ext} (RSX \code{|SPRITE}) \\
+    C.~BASIC \enquote{moderne} & source pour un compilateur (ugBASIC, Boriel ZX Basic\dots) & ugBASIC compilé pour la cible \code{cpc}, aucun exporteur \\
+    D.~Instructions natives & instructions de sprites du BASIC d'origine (MSX \code{PUT SPRITE}, TI \code{CALL SPRITE}\dots), sans routine & à venir \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Architecture : un exporteur par machine et par famille}
+\label{sec:basic-archi}
+
+ADR-050 retient \textbf{un exporteur par machine et par famille} dans le
+registre existant, plutôt qu'une commande dédiée : chaque programme BASIC est
+donc listé par \code{sprite-cli exporters}, produit par \code{sprite-cli
+export -{}-format <id>}, proposé par la boîte d'export de l'application et
+accompagné du manifeste et du statut habituels. Les identifiants suivent la
+proposition (§~2) : \code{<machine>-basic} (famille~A),
+\code{<machine>-basic-ext} (B), \code{<machine>-basic-native} (D) et le nom
+du compilateur pour la famille~C. Le code se répartit ainsi
+(figure~\ref{fig:basic-cpc}) :
+
+\begin{itemize}
+  \item \fichier{crates/sprite-formats/src/basic/mod.rs} : partie commune à
+    toutes les machines, sans aucune règle de dialecte --- numérotation des
+    lignes (\code{Program}, \code{numbering}), lignes \code{DATA} à somme de
+    contrôle (\code{data\_payloads}), forme des \code{DATA}
+    (\code{DataFormat}, \code{data\_choice}) ;
+  \item un sous-module par machine, ici \fichier{basic/cpc.rs}
+    (\code{basic::cpc}) : binaire chargé par le programme, dialecte, appel de
+    la routine, programme d'exemple ;
+  \item le conteneur chargeable, format de la machine réutilisable hors du
+    BASIC, dans \code{native} : \fichier{native/cpc\_dsk.rs} pour la
+    disquette du CPC ;
+  \item les exporteurs \code{CpcBasic} et \code{CpcBasicExt} dans
+    \fichier{export.rs}, qui encodent les frames (\code{cpc::encode\_frame},
+    format \code{cpc-linear} masqué), appellent \code{basic::cpc::program}
+    puis \code{cpc\_dsk::build}, et rédigent le manifeste (fonction privée
+    \code{cpc\_basic\_export}).
+\end{itemize}
+
+Le BASIC charge des \emph{octets} : aucun assembleur n'est appelé au moment
+de l'export. Le code machine est donc une constante du source
+(\code{CPCB\_CODE}, assemblé en \code{ORG 0}), accompagnée de la liste des
+opérandes absolus à reloger (\code{CPCB\_RELOC}) ; un test l'assemble avec
+sjasmplus à une autre adresse et compare, ce qui garantit que la constante et
+le source (\code{CPCB\_STUB}) ne divergent pas
+(section~\ref{sec:basic-cpc-blob}). Le préambule réutilise les routines déjà
+vérifiées de \code{cpc-asm} (\code{cpc\_draw\_masked} et
+\code{cpc\_scr\_addr}, section~\ref{sec:asm}).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Éléments publics des modules \code{basic} et
+    \code{native::cpc\_dsk}.}
+  \label{tab:basic-api}
+  \begin{tabularx}{\linewidth}{@{}p{4.6cm}X@{}}
+    \toprule
+    Élément & Rôle \\
+    \midrule
+    \code{basic::DataFormat} & \code{Hex} (\code{DATA "3E01CD…",somme}) ou \code{Decimal} (\code{DATA n,o1,…,on,somme}) ; \code{label()} : \enquote{hexadécimal}, \enquote{décimal} \\
+    \code{basic::data\_choice} & lit l'option \code{data} : \code{auto} (ou absente) → \code{None}, \code{hex}/\code{hexa}/\code{hexadecimal} → \code{Hex}, \code{decimal}/\code{dec} → \code{Decimal} ; autre valeur : \code{Unsupported} \\
+    \code{basic::data\_payloads} & contenu des lignes \code{DATA} (sans mot-clé ni numéro) : 32~octets par ligne en hexadécimal, 16 en décimal, somme des octets en fin de ligne \\
+    \code{basic::Program} & lignes numérotées à partir de \code{start}, de \code{step} en \code{step} (\code{step} ramené à au moins~1) : \code{line}, \code{next\_number}, \code{last\_number}, \code{step}, \code{text} \\
+    \code{basic::numbering} & options \code{ligne} (défaut~10, 1 à \code{max\_line}) et \code{pas} (défaut~10, 1 à~1000) \\
+    \code{basic::cpc::CPCB\_STUB}, \code{CPCB\_CODE}, \code{CPCB\_RELOC} & source sjasmplus du préambule, binaire de 218~octets assemblé en \code{ORG 0}, 8~positions d'opérandes à reloger \\
+    \code{basic::cpc::HIMEM} & \hex{0xA67C} : limite haute exclue du bloc (\code{HIMEM} du micrologiciel avec AMSDOS, \hex{\&A67B} inclus) \\
+    \code{basic::cpc::SpriteData}, \code{blob\_len}, \code{blob} & données d'un sprite (frames encodées, largeur en octets, hauteur, décalage points → octets) ; taille et contenu du binaire relogé \\
+    \code{basic::cpc::Family}, \code{Example}, \code{Params}, \code{Generated}, \code{program} & famille (\code{Call}, \code{Rsx}), programme d'exemple, paramètres de génération, programme produit (texte, forme des \code{DATA}, taille de l'autre forme, base, taille du bloc, première ligne de l'exemple) \\
+    \code{native::cpc\_dsk::DskFile}, \code{build}, \code{basic\_ascii} & fichier à placer, image \code{.dsk} au format DATA, texte BASIC prêt pour AMSDOS (CR LF, \hex{\&1A} final) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/fig-basic-cpc.tex}}
+  \caption[Export BASIC du CPC : chaîne et mémoire]{Export BASIC du CPC.
+    En haut, la chaîne d'export (\code{cpc\_basic\_export},
+    \code{basic::cpc::program}, \code{cpc\_dsk::build}). En bas, la mémoire
+    du CPC une fois le programme lancé et le détail du bloc chargé à
+    l'adresse de base~$B$ ; les opérandes marqués d'une étoile sont relogés
+    (\code{CPCB\_RELOC}). Adresses relatives à $B$ en hexadécimal.}
+  \label{fig:basic-cpc}
+\end{figure}
+
+\subsection{Lignes \code{DATA} : somme de contrôle et choix de la forme}
+\label{sec:basic-data}
+
+\code{data\_payloads(bytes, format)} découpe les octets en blocs et ajoute
+à chaque ligne la \textbf{somme} de ses octets, au plus $32 \times 255 =
+8\,160$ : elle tient dans un entier BASIC de 16~bits. En hexadécimal, une
+ligne porte 32~octets dans une chaîne de 64~caractères ; en décimal,
+16~octets précédés de leur nombre, ce qui permet une dernière ligne plus
+courte sans marqueur de fin. Le chargeur additionne les octets qu'il
+écrit et, en cas d'écart, affiche le numéro de la ligne fautive avant de
+s'arrêter : une faute de frappe dans un listing recopié à la main est
+signalée à sa ligne au lieu de produire un plantage. Test
+\code{data\_payloads\_and\_checksums} (\fichier{basic/mod.rs}) : 40~octets
+$0, 1, \dots, 39$ donnent deux lignes hexadécimales, dont la première
+commence par \code{"000102} et finit par la somme de $0$ à $31$, et trois
+lignes décimales, dont la dernière est
+\code{8,32,33,34,35,36,37,38,39,284}.
+
+\paragraph{Choix de la forme.} La décision n\textsuperscript{o}~5 de la
+proposition demande l'hexadécimal s'il réduit l'empreinte du programme
+\emph{décodeur compris}, le décimal sinon. \code{basic::cpc::program}
+engendre donc le programme entier dans les deux formes (fonction privée
+\code{text}, dont la ligne de décodage diffère) et garde la plus courte
+(l'hexadécimal à égalité), sauf si l'option \code{data} impose une forme.
+\code{Generated::other\_len} conserve la longueur de l'autre forme, que le
+manifeste annonce. La comparaison porte sur la longueur du texte ASCII
+complet ; la taille du programme une fois tokenisé par l'interpréteur
+n'est pas calculée. En pratique l'hexadécimal l'emporte : pour un sprite de
+8×8~points en mode~1 (bloc de 259~octets), 1\,305~caractères contre
+1\,719 en décimal (manifeste du listing~\ref{lst:basic-manifest}).
+
+\subsection{Options d'export}
+\label{sec:export-options}
+
+La décision n\textsuperscript{o}~4 demande des options (adresse de
+chargement, premier numéro de ligne, pas, choix des frames, avec ou sans
+exemple) par une syntaxe générique \code{-{}-opt clé=valeur}. L'infrastructure
+est commune à tous les exporteurs (\fichier{export.rs}) :
+
+\begin{lstlisting}[language=Rust,caption={Option déclarée et options
+  fournies (\fichier{crates/sprite-formats/src/export.rs}).},label={lst:export-option}]
+/// Option acceptée par un exporteur : nom, description française, valeur
+/// par défaut (texte affiché).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ExportOption {
+    /// Nom (`clé` de `--opt clé=valeur`).
+    pub name: &'static str,
+    /// Description et valeurs admises.
+    pub description: &'static str,
+    /// Valeur par défaut, telle qu'affichée.
+    pub default: &'static str,
+}
+
+/// Options d'export fournies par l'utilisateur (`clé=valeur`).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ExportOptions(pub std::collections::BTreeMap<String, String>);
+\end{lstlisting}
+
+\begin{itemize}
+  \item \code{ExportOptions::parse(items)} lit des chaînes
+    \code{clé=valeur} (espaces de part et d'autre retirés) ; une chaîne sans
+    \code{=} ou sans clé est refusée (\code{Unsupported}). La table est un
+    \code{BTreeMap} : l'ordre des options ne change rien et le manifeste les
+    liste triées. Une clé répétée garde sa dernière valeur ;
+  \item \code{get(nom)} rend la valeur texte ; \code{number(nom, défaut,
+    plage)} accepte le décimal et l'hexadécimal préfixé par \code{\&},
+    \code{\$} ou \code{0x}, et refuse une valeur hors de la plage ;
+    \code{flag(nom, défaut)} accepte \code{oui}/\code{non}, \code{1}/\code{0},
+    \code{true}/\code{false}, \code{yes}/\code{no} ;
+  \item le trait \code{Exporter} gagne la méthode \code{options(\&self) ->
+    \&'static [ExportOption]}, qui renvoie \code{\&[]} par défaut : les
+    exporteurs existants n'acceptent aucune option ;
+  \item \code{ExportContext} gagne le champ \code{options: \&'a
+    ExportOptions} (rupture pour un littéral écrit hors du crate,
+    section~\ref{sec:api-basic}) ;
+  \item \code{run\_export\_with(project, id, scope, options)} fait le travail
+    de \code{run\_export}, qui l'appelle désormais avec des options vides.
+    Après la validation de conformité et avant tout encodage, elle
+    \textbf{refuse une option que l'exporteur ne déclare pas}, en citant les
+    options connues (figure~\ref{fig:export-pipeline}) :
+\end{itemize}
+
+\begin{lstlisting}[language=Rust,caption={Refus d'une option inconnue dans
+  \code{run\_export\_with} (\fichier{export.rs}).},label={lst:unknown-option}]
+    if let Some(unknown) = options
+        .0
+        .keys()
+        .find(|k| !exporter.options().iter().any(|o| o.name == k.as_str()))
+    {
+        let known: Vec<&str> = exporter.options().iter().map(|o| o.name).collect();
+        return Err(FormatError::Unsupported(format!(
+            "option « {unknown} » inconnue de « {} » (options : {})",
+            exporter.id(),
+            if known.is_empty() {
+                "aucune".to_owned()
+            } else {
+                known.join(", ")
+            }
+        )));
+    }
+\end{lstlisting}
+
+Une option fournie apparaît dans le manifeste sur une ligne
+\code{options     : clé=valeur, …}, après le statut. La CLI expose
+\code{sprite-cli export … -{}-opt clé=valeur} (répétable) et
+\code{sprite-cli exporters -{}-options}, qui affiche sous chaque exporteur
+ses options, leur description et leur valeur par défaut
+(listing~\ref{lst:basic-cli}). L'application appelle toujours
+\code{run\_export} : elle exporte avec les valeurs par défaut, sans saisie
+d'options.
+
+\begin{lstlisting}[language={},caption={Options affichées et refusées
+  (sorties réelles de \code{sprite-cli}, 28~novembre 2026 ; lignes du
+  second exporteur omises).},label={lst:basic-cli}]
+$ sprite-cli exporters --options
+[...]
+cpc-basic      Amstrad CPC : programme Locomotive BASIC (routine en DATA, CALL) validé par émulateur
+    --opt adresse=…  adresse de chargement du bloc (décimal ou &hex) (défaut : la plus haute sous HIMEM (&A67B))
+    --opt ligne=…  premier numéro de ligne (défaut : 10)
+    --opt pas=…  pas de numérotation (défaut : 10)
+    --opt exemple=…  ajouter le programme d'exemple (oui/non) (défaut : oui)
+    --opt data=…  forme des DATA : auto, hex ou decimal (défaut : auto (la plus compacte))
+    --opt frames=…  frames exportées de chaque sprite, « a-b » (numéros à partir de 0) (défaut : toutes)
+cpc-basic-ext  Amstrad CPC : programme Locomotive BASIC avec l'extension |SPRITE (RSX) validé par émulateur
+[...]
+$ sprite-cli export demo.rsprite --format cpc-basic --out out2 --opt vitesse=2
+erreur : export non pris en charge : option « vitesse » inconnue de « cpc-basic » (options : adresse, ligne, pas, exemple, data, frames)
+$ sprite-cli export demo.rsprite --format cpc-linear --out out3 --opt data=hex
+erreur : export non pris en charge : option « data » inconnue de « cpc-linear » (options : aucune)
+\end{lstlisting}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Options des exports \code{cpc-basic} et \code{cpc-basic-ext}
+    (constante privée \code{CPC\_BASIC\_OPTIONS}).}
+  \label{tab:cpc-basic-options}
+  \begin{tabularx}{\linewidth}{@{}lp{3.4cm}X@{}}
+    \toprule
+    Option & Défaut & Valeurs et contrôle \\
+    \midrule
+    \code{adresse} & la plus haute sous \code{HIMEM} & \code{number} dans \hex{0x0400}--\hex{0xFF00} ; le programme refuse ensuite un bloc qui recouvrirait le programme BASIC ou dépasserait \code{HIMEM} \\
+    \code{ligne} & 10 & premier numéro, 1 à 65\,000 (\code{numbering}) \\
+    \code{pas} & 10 & 1 à 1\,000 ; le dernier numéro doit rester $\leq 65\,535$ \\
+    \code{exemple} & oui & \code{flag} : avec ou sans programme d'exemple \\
+    \code{data} & auto & \code{data\_choice} : \code{auto}, \code{hex}, \code{decimal} \\
+    \code{frames} & toutes & \enquote{\code{a-b}} ou \enquote{\code{n}} (fonction privée \code{frame\_range}, numéros à partir de~0, $a \leq b$) ; un sprite sans frame dans l'intervalle est refusé \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Binaire Z80 du CPC : préambule, table et relogement}
+\label{sec:basic-cpc-blob}
+
+Le programme charge un \textbf{bloc} unique : le préambule
+\code{CPCB\_STUB}, les routines \code{cpc\_draw\_masked} et
+\code{cpc\_scr\_addr} de \code{CPC\_DRAW\_MASKED} (\fichier{asm.rs},
+inchangées), la table des sprites, puis les frames au format
+\code{cpc-linear} masqué (masque puis donnée pour chaque octet, lignes
+consécutives, section~\ref{sec:cpc-format}). Disposition à partir de
+l'adresse de base~$B$ (figure~\ref{fig:basic-cpc}) :
+
+\begin{table}[htbp]
+  \centering
+  \caption{Disposition du bloc chargé par le programme BASIC du CPC
+    (commentaire de module de \fichier{basic/cpc.rs}).}
+  \label{tab:cpcb-layout}
+  \begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    Adresse & Contenu \\
+    \midrule
+    $B$ & \code{JP cpcb\_do\_install} : \code{CALL B} installe la RSX \code{|SPRITE} (KL LOG EXT, \hex{\&BCD1}) \\
+    $B + 3$ & point d'entrée \code{cpcb\_call} : \code{CALL B+3,s,x,y,f}, et cible de \code{|SPRITE,s,x,y,f} \\
+    $B + \hex{\&84}$ & \code{cpcb\_do\_install}, table de la RSX (\hex{\&8D}), nom \code{SPRITE} (\hex{\&92}), 4~octets de travail du micrologiciel (\hex{\&99}) \\
+    $B + \hex{\&9D}$, $B + \hex{\&BE}$ & \code{cpc\_draw\_masked}, \code{cpc\_scr\_addr} \\
+    $B + 218$ (\hex{\&DA}) & table : nombre de sprites, puis 8~octets par sprite : adresse de la frame~0 (2), taille d'une frame (2), nombre de frames, largeur en octets, hauteur, décalage points → octets (1, 2 ou~3 pour les modes 0, 1, 2) \\
+    ensuite & frames de tous les sprites, sprite après sprite \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Convention d'appel.} Le micrologiciel appelle une commande
+\code{CALL adr,p1,…,pn} ou une RSX avec \code{A} = nombre de paramètres et
+\code{IX} pointant sur la liste des paramètres, mots de 16~bits rangés de
+sorte que le \textbf{dernier paramètre est en \code{IX+0}}
+(\emph{Firmware Guide}~\cite{cpc-firmware}, \code{[cpc-basic]} de
+\fichier{verification.md}). Pour \code{s,x,y,f} : $f$ en \code{IX+0}, $y$ en
+\code{IX+2}, $x$ en \code{IX+4}, $s$ en \code{IX+6} (octet faible d'abord).
+La routine peut détruire \code{AF}, \code{BC}, \code{DE}, \code{HL} et
+\code{IX} ; elle préserve \code{IY} par prudence et ne touche ni aux
+registres auxiliaires ni aux interruptions, dont le micrologiciel se sert.
+$s$ est le n° de sprite, $x$ l'abscisse en points du mode, $y$ la ligne (0 en
+haut), $f$ le n° de frame.
+
+\paragraph{Contrôles.} \code{cpcb\_call} ne dessine rien --- et rend la main
+au BASIC sans erreur --- si le nombre de paramètres n'est pas~4, si l'octet
+fort de $s$ ou de $f$ n'est pas nul, si $s$ dépasse la table ou $f$ le nombre
+de frames du sprite, ou si le sprite sortirait de l'écran : la colonne
+d'octet $x \gg \text{\itshape décalage}$ et $y$ doivent tenir sur un octet,
+$\mathit{colonne} + \mathit{largeur} \leq 80$ et $y + \mathit{hauteur} \leq
+200$ (les retenues des additions sont aussi testées). La routine ne découpe
+pas un sprite au bord de l'écran. L'adresse de la frame est celle de la
+frame~0 plus $f$ fois la taille d'une frame (additions répétées, boucle
+\code{.mul}) ; \code{cpc\_scr\_addr} reçoit la ligne dans \code{D} et la
+colonne dans \code{E}, \code{cpc\_draw\_masked} les données dans \code{IX},
+la hauteur dans \code{B} et la largeur dans \code{C}.
+
+\paragraph{RSX.} \code{cpcb\_do\_install} appelle KL LOG EXT (\hex{\&BCD1})
+avec \code{BC} = table de la RSX (un mot : adresse des noms, puis un
+\code{JP} par commande) et \code{HL} = 4~octets de travail ; le nom est en
+majuscules, son dernier caractère augmenté de \hex{\&80}, la liste terminée
+par~0. \code{|SPRITE,s,x,y,f} arrive ainsi au même point d'entrée que
+\code{CALL B+3,s,x,y,f}, avec la même convention : les familles~A et~B
+partagent le même bloc.
+
+\begin{lstlisting}[language={},caption={Préambule \code{CPCB\_STUB}
+  (sjasmplus ; copie exacte de \fichier{basic/cpc.rs}).},label={lst:cpcb-stub}]
+; cpcb : point d'entrée BASIC des sprites CPC (familles A et B).
+cpcb_install:                   ; +0 : CALL base : installe la RSX |SPRITE
+        jp cpcb_do_install
+cpcb_call:                      ; +3 : CALL base+3,s,x,y,f (ou |SPRITE,s,x,y,f)
+        cp 4                    ; A = nombre de paramètres
+        ret nz
+        push iy
+        ld a,(ix+7)             ; octets forts de s et de f : 0
+        or (ix+1)
+        jr nz,.fin
+        ld a,(ix+6)             ; n° de sprite
+        ld hl,cpcb_table
+        cp (hl)
+        jr nc,.fin
+        inc hl
+        ld e,a
+        ld d,0
+        ex de,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl               ; 8 × n°
+        add hl,de               ; fiche du sprite
+        push hl
+        pop iy
+        ld a,(ix+0)             ; n° de frame
+        cp (iy+4)
+        jr nc,.fin
+        ld l,(iy+0)
+        ld h,(iy+1)             ; données de la frame 0
+        or a
+        jr z,.adresse
+        ld e,(iy+2)
+        ld d,(iy+3)             ; taille d'une frame
+        ld b,a
+.mul:   add hl,de
+        djnz .mul
+.adresse:
+        push hl                 ; données de la frame
+        ld l,(ix+4)
+        ld h,(ix+5)             ; x en points du mode
+        ld b,(iy+7)             ; décalage points -> octets (1, 2 ou 3)
+.div:   srl h
+        rr l
+        djnz .div
+        ld a,h
+        or (ix+3)               ; colonne < 256 et y < 256
+        jr nz,.rejet
+        ld a,l
+        add a,(iy+5)
+        jr c,.rejet
+        cp 81                   ; colonne + largeur <= 80
+        jr nc,.rejet
+        ld a,(ix+2)
+        add a,(iy+6)
+        jr c,.rejet
+        cp 201                  ; ligne + hauteur <= 200
+        jr nc,.rejet
+        ld e,l
+        ld d,(ix+2)
+        call cpc_scr_addr
+        ld b,(iy+6)
+        ld c,(iy+5)
+        pop ix
+        call cpc_draw_masked
+        jr .fin
+.rejet: pop hl
+.fin:   pop iy
+        ret
+cpcb_do_install:
+        ld bc,cpcb_rsx
+        ld hl,cpcb_work
+        jp 0xBCD1               ; KL LOG EXT
+cpcb_rsx:
+        dw cpcb_names
+        jp cpcb_call
+cpcb_names:
+        db "SPRIT","E"+0x80,0
+cpcb_work:
+        ds 4
+\end{lstlisting}
+
+\paragraph{Relogement.} \code{CPCB\_CODE: [u8; 218]} contient le préambule
+et les deux routines assemblés en \code{ORG 0} par sjasmplus~1.21 ; les
+étiquettes locales \code{.fin}, \code{.mul}\dots{} sont celles de
+sjasmplus. La liste \code{CPCB\_RELOC = [1, 20, 113, 124, 133, 136, 141,
+144]} a été obtenue en assemblant le même source en \code{ORG 0} et en
+\code{ORG 4660} (\hex{0x1234}) et en comparant les deux binaires : seuls ces
+8~mots petit-boutistes diffèrent. Ce sont, dans l'ordre, l'opérande du
+\code{JP} d'installation, l'adresse de la table (\code{LD HL,cpcb\_table}),
+les \code{CALL cpc\_scr\_addr} et \code{CALL cpc\_draw\_masked}, les
+\code{LD BC} et \code{LD HL} de l'installation, le mot du nom de la RSX et
+le \code{JP} de la RSX. \code{blob(base, sprites)} ajoute \code{base} à
+chacun de ces mots, puis écrit la table et les frames. Elle refuse plus de
+255~sprites ou de 255~frames par sprite, une frame de plus de
+65\,535~octets et un bloc qui dépasserait 64~Kio. Le test
+\code{blob\_matches\_sjasmplus} assemble \code{CPCB\_STUB} +
+\code{CPC\_DRAW\_MASKED} + l'étiquette \code{cpcb\_table} en
+\code{ORG 0x8765} et compare l'assemblage, octet par octet, aux
+218~premiers octets de \code{blob(0x8765, \&[])} ; il ne vérifie rien si
+sjasmplus est absent (section~\ref{sec:outils-externes}).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Vecteur du test \code{blob\_layout\_and\_relocation} : un sprite
+    de deux frames de 4~octets (largeur 1~octet, hauteur~2, décalage~2),
+    bloc relogé en \hex{\&9000} (235~octets).}
+  \label{tab:vec-cpcb}
+  \begin{tabular}{@{}lll@{}}
+    \toprule
+    Position & Octets & Signification \\
+    \midrule
+    0--2 & \hex{C3 84 90} & \code{JP \&9084} (\code{cpcb\_do\_install} relogé) \\
+    20--21 & \hex{DA 90} & \code{LD HL,\&90DA} : table en $\hex{\&9000} + 218$ \\
+    218 & \hex{01} & un sprite \\
+    219--220 & \hex{E3 90} & frame~0 en $\hex{\&9000} + 227$ \\
+    221--226 & \hex{04 00 02 01 02 02} & 4~octets par frame, 2~frames, largeur~1, hauteur~2, décalage~2 \\
+    227--230 & \hex{00 88 0F 40} & frame~0 (masque, donnée, masque, donnée) \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Adresse de base.} Sans option \code{adresse}, $B$ est la plus
+haute adresse multiple de 256 telle que le bloc finisse sous
+\code{HIMEM} : $B = (\hex{\&A67C} - \mathit{taille}) \mathbin{\&}
+\lnot\hex{\&FF}$ (test \code{program\_loader\_and\_example}).
+\code{program} refuse un bloc qui recouvrirait le programme BASIC : celui-ci
+commence en \hex{\&170} et l'on réserve 2~Kio de plus pour ses variables et
+sa pile, d'où la condition $B \geq \hex{\&170} +
+\mathit{longueur~du~texte} + \hex{\&800}$ ; il refuse aussi une adresse
+imposée dont le bloc dépasse \code{HIMEM}, et des numéros de ligne
+au-delà de 65\,535. Les messages proposent une piste
+(\enquote{\texttt{réduire le nombre de frames ou de sprites, ou choisir
+-{}-opt adresse=}}).
+
+\subsection{Programme Locomotive BASIC}
+\label{sec:basic-cpc-program}
+
+\code{basic::cpc::program} produit, dans l'ordre :
+\begin{enumerate}
+  \item trois commentaires (\code{'}) : projet et mode, famille ; adresse
+    et taille du bloc ; syntaxe d'appel (\code{CALL \&B+3,sprite,x,y,frame}
+    ou \code{|SPRITE,sprite,x,y,frame}) ;
+  \item \code{MEMORY \&B-1}, qui protège le bloc, puis
+    \code{DEFINT c,i,k,l,s,v} : compteurs, sommes et octets en entiers
+    16~bits ; l'adresse \code{a} reste réelle, car les adresses dépassent
+    32\,767 ;
+  \item le chargeur : \code{a=\&B:RESTORE <première DATA>:READ n}, la
+    boucle sur les \code{n} lignes de \code{DATA} (ligne de décodage propre
+    à chaque forme, \code{VAL("\&"+MID\$(d\$,i,2))} en hexadécimal), le
+    contrôle de la somme et \code{NEXT} ;
+  \item famille~B : \code{CALL \&B:' installe |SPRITE} ;
+  \item avec l'option \code{exemple} (défaut) : \code{MODE}, \code{BORDER}
+    et \code{INK} des encres du premier sprite (codes du micrologiciel,
+    \code{ColorContext::for\_sprite}), sprite centré (abscisse arrondie à
+    un octet), fenêtre texte \code{\#1} qui le couvre, boucle sur ses frames
+    avec \code{CLS \#1} pour effacer la précédente et attente de $300 /
+    \mathit{fps}$ unités de \code{TIME} (trois centièmes de seconde),
+    \code{fps} étant celui de la première animation ;
+  \item \code{DATA <nombre de lignes>}, puis les lignes de \code{DATA}.
+\end{enumerate}
+Le numéro de la première ligne \code{DATA} n'est connu qu'à la fin : les
+lignes du \code{RESTORE} et du contrôle sont réservées vides puis remplies
+(\code{replacen}). Le texte a des fins de ligne \code{\textbackslash n} ;
+le fichier \code{<base>.bas} est en CR LF, et la disquette
+\code{<base>.dsk} contient \code{SPRITES.BAS}, le même texte terminé par
+\hex{\&1A} (\code{basic\_ascii}). Exemple réel (programme du
+listing~\ref{lst:basic-api}, options \code{adresse=\&9000},
+\code{ligne=100}, \code{pas=5}) :
+
+\begin{lstlisting}[language={},caption={Programme \code{cpc-basic-ext}
+  d'un sprite de 8×8~points en mode~1 (sortie réelle).},label={lst:basic-cpc-program}]
+100 ' démo - CPC mode 1 (famille B, RSX |SPRITE)
+105 ' Editeur de sprites retro : routine et donnees en &9000 (259 octets)
+110 ' Afficher : |SPRITE,sprite,x,y,frame (x en points du mode, y = ligne)
+115 MEMORY &8FFF
+120 DEFINT c,i,k,l,s,v
+125 a=&9000:RESTORE 170:READ n
+130 FOR l=1 TO n:READ d$,c:s=0:FOR i=1 TO LEN(d$) STEP 2:v=VAL("&"+MID$(d$,i,2)):POKE a,v:a=a+1:s=s+v:NEXT
+135 IF s<>c THEN PRINT"Erreur dans la ligne DATA";170+l*5:END
+140 NEXT
+145 CALL &9000:' installe |SPRITE
+150 MODE 1:BORDER 1:INK 0,1:INK 1,24:INK 2,20:INK 3,6
+155 x=156:y=96:WINDOW #1,20,21,13,13:PAPER #1,0
+160 FOR f=0 TO 0:CLS #1:|SPRITE,0,x,y,f:t!=TIME+38:WHILE TIME<t!:WEND:NEXT
+165 GOTO 160
+170 DATA 9
+175 DATA "C38490FE04C0FDE5DD7E07DDB6012071DD7E0621DA90BE3068235F1600EB2929",3865
+180 DATA "2919E5FDE1DD7E00FDBE043054FD6E00FD6601B7280AFD5E02FD5603471910FD",3707
+[...]
+205 DATA "F86F260029444D2929097AE607878787F6C084677D836FD024C901E390200001",3328
+210 DATA "0208020088000000440000002200000011000000000088000000440000002200",505
+215 DATA "000011",17
+\end{lstlisting}
+
+La ligne~175 commence par le \code{JP} relogé (\hex{C3 84 90}) ; la
+ligne~205 se termine par le code (\hex{\dots{} D0 24 C9}, 218~octets en
+tout), le nombre de sprites (\hex{01}) et le début de la fiche
+(\hex{E3 90 20 00 01} : frame~0 en \hex{\&90E3}, 32~octets, une frame) ;
+la ligne~210 commence par la fin de la fiche (\hex{02 08 02} : largeur,
+hauteur, décalage), suivie de la frame. Le manifeste
+(listing~\ref{lst:basic-manifest}) résume la syntaxe d'appel, l'adresse et
+la comparaison des deux formes.
+
+\begin{lstlisting}[language={},caption={Partie \enquote{Contenu} du
+  manifeste de \code{sprite-cli export demo.rsprite -{}-format cpc-basic
+  -{}-opt data=auto -{}-opt pas=10} (projet vide 8×8, mode~1 ; sortie
+  réelle).},label={lst:basic-manifest}]
+options     : data=auto, pas=10
+[...]
+## Contenu
+demo.bas : Locomotive BASIC (CPC 464/664/6128), CALL &A503,sprite,x,y,frame ; bloc de 259 octets en &A500–&A602 (MEMORY &A4FF) ; DATA en hexadécimal (1305 caractères, 1719 en décimal).
+sprite 0 : « sprite1 », 8×8 points, 1 frame(s), 32 octets par frame (masque, donnée)
+demo.dsk : disquette au format DATA contenant SPRITES.BAS (ASCII) ; RUN"SPRITES lance le programme (cpcec le lance seul).
+exemple à partir de la ligne 100 : premier sprite au centre, frames enchaînées ; la fenêtre #1 (CLS #1) efface la frame précédente.
+\end{lstlisting}
+
+\paragraph{Contrôles de l'exporteur.} \code{cpc\_basic\_export} accepte
+les modes \code{cpc/sw-mode0..2} (\code{CpcMode::from\_profile}), mais pas
+le CPC Plus (encres de l'ASIC, non traitées) ; il refuse un sprite plus
+large que 80~octets ou plus haut que 200~lignes et un sprite sans frame dans
+l'intervalle de l'option \code{frames}. Comme tout export natif, il n'est
+atteint qu'avec un projet conforme (section~\ref{sec:run-export}).
+
+\subsection{Disquette \code{.dsk} (\code{native::cpc\_dsk})}
+\label{sec:cpc-dsk}
+
+\code{cpc\_dsk::build(files)} écrit une image au format \enquote{MV -
+CPCEMU} standard, 40~pistes d'une face au \textbf{format DATA} d'AMSDOS,
+sans dépendance externe (figure~\ref{fig:cpc-dsk}). cpcec lance de lui-même
+le programme d'une disquette passée en paramètre, ce qui suffit à la
+vérification. Les fichiers sont écrits tels quels, sans en-tête AMSDOS :
+un texte ASCII terminé par \hex{\&1A} est lu par \code{LOAD} et
+\code{RUN} comme un programme BASIC en clair (\code{[cpc-basic]} de
+\fichier{verification.md}).
+
+\begin{itemize}
+  \item \textbf{Bloc d'information} (256~octets) : signature
+    \code{MV - CPCEMU Disk-File\textbackslash r\textbackslash nDisk-Info\textbackslash r\textbackslash n}
+    (34~octets), créateur \code{SpriteEditor} en \hex{0x22}, nombre de
+    pistes (40) en \hex{0x30}, de faces (1) en \hex{0x31}, taille d'une
+    piste \hex{0x1300} ($256 + 9 \times 512$, petit-boutiste) en
+    \hex{0x32}.
+  \item \textbf{Par piste} : bloc \code{Track-Info\textbackslash r\textbackslash n} de
+    256~octets (n° de piste en \hex{0x10}, face en \hex{0x11}, taille de
+    secteur~2 = 512~octets en \hex{0x14}, 9~secteurs en \hex{0x15},
+    \hex{0x4E} en \hex{0x16}, octet de remplissage \hex{0xE5} en
+    \hex{0x17}, puis 8~octets par secteur à partir de \hex{0x18} : piste,
+    face, identifiant \hex{\&C1} à \hex{\&C9}, taille), suivi des
+    9~secteurs de 512~octets dans l'ordre de la liste. Image complète :
+    $256 + 40 \times \hex{0x1300} = 194\,816$~octets.
+  \item \textbf{Format DATA} : aucune piste réservée ; secteur logique
+    $l$ = piste $\lfloor l / 9 \rfloor$, secteur \hex{\&C1} + $(l \bmod 9)$ ;
+    bloc d'allocation $b$ de 1~Kio = secteurs logiques $2b$ et $2b+1$ (un
+    bloc peut donc chevaucher deux pistes) ; blocs~0 et~1 : répertoire de
+    64~entrées de 32~octets ; 178~Kio de données.
+  \item \textbf{Entrée de répertoire} : utilisateur~0, nom (8~octets) et
+    extension (3) en majuscules complétés d'espaces, n° d'extension
+    (\hex{0x0C}, une par 16~Kio), nombre d'enregistrements de 128~octets
+    (\hex{0x0F}, au plus 128), 16~numéros de blocs d'un octet ; entrée
+    libre = \hex{\&E5}. Un nom invalide (plus de 8~+~3 caractères, caractère
+    autre qu'alphanumérique ou \code{\_}), plus de 64~entrées ou un disque
+    plein sont refusés.
+\end{itemize}
+
+Le test \code{image\_layout\_and\_read\_back} construit une image avec un
+texte BASIC et un fichier de 20\,000~octets (deux extensions), vérifie la
+taille, la signature, le mot \hex{00 13} de la taille de piste, les
+identifiants \hex{\&C1} et \hex{\&C9} de la piste~0, puis relit les deux
+fichiers par un lecteur indépendant écrit dans le test (répertoire, blocs,
+enregistrements) et retrouve leurs octets ; un nom trop long est refusé.
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/fig-cpc-dsk.tex}}
+  \caption[Disquette CPC au format DATA]{Image \code{.dsk} écrite par
+    \code{cpc\_dsk::build} : conteneur CPCEMU (en haut), correspondance
+    entre secteurs logiques et blocs d'allocation de 1~Kio (au milieu),
+    entrée de répertoire de 32~octets (en bas).}
+  \label{fig:cpc-dsk}
+\end{figure}
+
+\subsection{Vérification, statut et suite}
+\label{sec:basic-status}
+
+\code{cpc-basic} et \code{cpc-basic-ext} ont le statut
+\code{EmulatorVerified} : la cible \code{cpc-basic} de \crate{sprite-verify}
+charge, dans cpcec, la disquette de chaque famille dans les trois modes et
+compare l'écran point par point au modèle de la mémoire écran, avec
+\textbf{0~pixel différent} dans les six cas
+(section~\ref{sec:verif-cpc-basic}). Le test
+\code{cpc\_basic\_exports\_and\_options} (\fichier{export.rs}) vérifie sans
+émulateur les deux exports (\code{MEMORY}, fins de ligne CR LF, appel
+propre à chaque famille, taille de la disquette, nom \code{SPRITES BAS}
+dans le répertoire), les options \code{data=decimal}, \code{adresse=\&9000},
+\code{ligne=100}, \code{pas=5}, \code{exemple=non}, et le refus d'une option
+inconnue et d'un intervalle \code{frames} vide.
+
+Pour la famille~C, ugBASIC \cite{ugbasic} (compilateur BASIC multi-cibles)
+a été cloné avec ses sous-modules dans \fichier{\textasciitilde/Logiciels/ugbasic}
+et construit pour la cible \code{cpc} (\code{ugbc.cpc} et la chaîne z88dk) ;
+un exemple compilé tourne dans cpcec, mais aucun exporteur n'existe encore.
+Les machines suivantes de la première tranche (proposition, §~4), la
+sauvegarde du fond et les autres limites sont recensées
+section~\ref{sec:limitations} et dans la feuille de route
+(section~\ref{sec:roadmap}) ; la procédure d'ajout d'un exporteur BASIC est
+section~\ref{sec:ajout-basic}.

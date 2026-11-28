@@ -751,6 +751,45 @@ Points d'attention :
         largeur en octets de \code{pixels\_per\_byte} ; \code{run\_scb}
         enchaîne quatre cas (section~\ref{sec:verif-iigs}).
     \end{itemize}
+    Export de programmes BASIC (28~novembre 2026, ADR-050, hors cahier,
+    sections~\ref{sec:exp-basic} et~\ref{sec:api-basic},
+    listing~\ref{lst:basic-api}) :
+    \begin{itemize}
+      \item \code{sprite\_formats::export} : structures \code{ExportOption
+        \{ name, description, default \}} (\code{\&'static str}, \code{Copy})
+        et \code{ExportOptions(pub BTreeMap<String, String>)}
+        (\code{Default} ; \code{parse}, \code{get}, \code{number},
+        \code{flag}) ; méthode \code{options} du trait \code{Exporter},
+        \code{fn options(\&self)} \code{-> \&'static [ExportOption]}, qui renvoie \code{\&[]} par défaut (un
+        \code{impl Exporter} existant compile sans changement) ; fonction
+        \code{run\_export\_with(project, exporter\_id, scope, options)},
+        que \code{run\_export} appelle avec des options vides ; exporteurs
+        \code{CpcBasic} (\code{cpc-basic}) et \code{CpcBasicExt}
+        (\code{cpc-basic-ext}), 57~exporteurs au registre ;
+        \textbf{rupture d'API} : le champ public \code{options: \&'a
+        ExportOptions} est ajouté à \code{ExportContext}, si bien qu'un
+        littéral \code{ExportContext \{ .. \}} écrit hors du crate (pour
+        appeler un exporteur sans \code{run\_export}) doit le renseigner,
+        par exemple avec \code{\&ExportOptions::default()} ;
+        \code{ExportOptions} et \code{run\_export\_with} ne sont pas
+        réexportés à la racine du crate ;
+      \item \code{sprite\_formats::basic} (module nouveau) :
+        \code{DataFormat}, \code{data\_choice}, \code{data\_payloads},
+        \code{Program}, \code{numbering} ; \code{basic::cpc} :
+        \code{CPCB\_STUB}, \code{CPCB\_CODE}, \code{CPCB\_RELOC},
+        \code{HIMEM}, \code{SpriteData}, \code{blob\_len}, \code{blob},
+        \code{Family}, \code{Example}, \code{Params}, \code{Generated},
+        \code{program} (tableau~\ref{tab:basic-api}) ;
+      \item \code{sprite\_formats::native::cpc\_dsk} (module nouveau) :
+        \code{DskFile}, \code{build}, \code{basic\_ascii} ;
+      \item \crate{sprite-cli} : option répétable \code{-{}-opt clé=valeur}
+        de \code{export} et drapeau \code{-{}-options} de
+        \code{exporters} ;
+      \item côté \crate{sprite-verify} (API interne) : module
+        \code{cpc\_basic} (cible \code{cpc-basic}, fonctions \code{run} et
+        privée \code{run\_case}) ; \code{cpc::test\_project} et
+        \code{cpc::classify} deviennent \code{pub(crate)}.
+    \end{itemize}
     L'extrait du listing~\ref{lst:scene-api} (chapitre~\ref{chap:modele})
     montre la création, la validation et le rendu d'une scène.
 \end{itemize}
@@ -2478,6 +2517,98 @@ de remplissage étant conservée pour les lignes 320), et donne à
 \code{run\_scb} enchaîne quatre cas, dont \code{test\_project\_640(false)}
 et \code{test\_project\_640(true)} (section~\ref{sec:verif-iigs}).
 
+\section{Options d'export et programmes BASIC (hors cahier)}
+\label{sec:api-basic}
+
+Les exports BASIC (section~\ref{sec:exp-basic}) ont introduit des
+\textbf{options d'export} valables pour tous les exporteurs. Un appelant qui
+veut des options remplace \code{run\_export} par \code{run\_export\_with} et
+construit les options par \code{ExportOptions::parse}, à partir des mêmes
+chaînes \code{clé=valeur} que la CLI ; \code{Exporter::options()} décrit
+celles qu'un exporteur accepte (nom, description, valeur par défaut), ce qui
+permet à une interface de les proposer. Le module \code{basic} est utilisable
+seul, par exemple pour reloger le binaire du CPC à une adresse choisie ou
+produire des lignes \code{DATA} à somme de contrôle. L'extrait suivant a été
+compilé et exécuté le 28~novembre 2026 dans un crate de même structure que
+celui du listing~\ref{lst:snippet-crate} (sans \crate{sprite-render} ni
+\code{serde\_json}), avec \code{rustc 1.93.0}, puis vérifié par
+\code{cargo clippy -{}- -D warnings} et \code{cargo fmt -{}-check} ; son
+texte de retour est le programme du listing~\ref{lst:basic-cpc-program}.
+
+\begin{lstlisting}[language=Rust,caption={Export BASIC du CPC avec options,
+  puis binaire relogé et lignes \code{DATA} (extrait vérifié par compilation
+  et exécution hors dépôt).},label={lst:basic-api}]
+use sprite_core::tools::paint_points;
+use sprite_core::{Ink, Point, Project, Size, SpriteRef};
+use sprite_formats::basic::cpc::{CPCB_CODE, SpriteData, blob};
+use sprite_formats::basic::{DataFormat, data_payloads};
+use sprite_formats::export::{ExportOptions, ExportScope, find_exporter, run_export_with};
+use sprite_hardware::find_mode;
+use sprite_hardware::model::{default_fill, default_palette};
+
+/// Exporte un sprite CPC en programme Locomotive BASIC (famille B, RSX).
+pub fn basic_cpc() -> Result<String, Box<dyn std::error::Error>> {
+    let (_, mode) = find_mode("cpc", "sw-mode1").ok_or("mode inconnu")?;
+    let mut p = Project::new(
+        "démo",
+        "cpc",
+        "sw-mode1",
+        default_palette(mode),
+        Size::new(8, 8),
+        default_fill(mode),
+    )?;
+    let frame = p.frame_mut(SpriteRef::new(0, 0).anim(0).frame(0))?;
+    let pts: Vec<Point> = (0..8).map(|i| Point::new(i, i)).collect();
+    paint_points(frame, pts, Ink::Color(3), mode.transparency);
+
+    // Options déclarées par l'exporteur (sprite-cli exporters --options).
+    let exporter = find_exporter("cpc-basic-ext").ok_or("exporteur absent")?;
+    assert!(exporter.options().iter().any(|o| o.name == "adresse"));
+
+    let options = ExportOptions::parse(["adresse=&9000", "ligne=100", "pas=5"])?;
+    let files = run_export_with(&p, "cpc-basic-ext", &ExportScope::Project, &options)?;
+    let bas = files
+        .iter()
+        .find(|f| f.name.ends_with(".bas"))
+        .ok_or("pas de .bas")?;
+    let text = String::from_utf8_lossy(&bas.bytes).into_owned();
+    assert!(text.starts_with("100 "));
+    assert!(text.contains("MEMORY &8FFF"));
+    assert!(text.contains("CALL &9000:' installe |SPRITE"));
+    // Une option inconnue de l'exporteur est refusée.
+    let bad = ExportOptions::parse(["vitesse=2"])?;
+    assert!(run_export_with(&p, "cpc-basic-ext", &ExportScope::Project, &bad).is_err());
+
+    // Niveau inférieur : binaire relogé en &9000 et lignes DATA.
+    let s = SpriteData {
+        frames: vec![vec![0x00, 0x88, 0x0F, 0x40]],
+        width_bytes: 1,
+        height: 2,
+        shift: 2,
+    };
+    let bytes = blob(0x9000, &[s])?;
+    assert_eq!(bytes.len(), CPCB_CODE.len() + 1 + 8 + 4);
+    assert_eq!(&bytes[0..3], &[0xC3, 0x84, 0x90]); // JP &9084, relogé
+    let data = data_payloads(&bytes, DataFormat::Hex);
+    assert!(data[0].starts_with("\"C38490FE04C0"));
+    Ok(text)
+}
+\end{lstlisting}
+
+Points d'attention :
+\begin{itemize}
+  \item une option inconnue de l'exporteur est une erreur
+    (\code{FormatError::Unsupported}), pas un avertissement : un script qui
+    passe la même option à plusieurs exporteurs doit la réserver à ceux qui
+    la déclarent ;
+  \item les valeurs sont lues par l'exporteur au moment de l'export
+    (\code{number}, \code{flag}, \code{data\_choice}, \code{frame\_range}) :
+    une valeur invalide d'une option connue est refusée par
+    \code{run\_export\_with} avec un message qui nomme l'option ;
+  \item les fichiers produits restent en mémoire (\code{Vec<OutputFile>}) :
+    \code{<base>.bas}, \code{<base>.dsk} et le manifeste.
+\end{itemize}
+
 \section{Hold-And-Modify généralisé et mode strict : ruptures d'API (jalon~5)}
 \label{sec:api-ruptures-ham}
 
@@ -2785,11 +2916,11 @@ d'erreur, préfixé \enquote{erreur :}).
   \midrule
   \endhead
   \code{profiles} & \code{[--all]} & \code{machines()}, \code{SupportLevel::label} \\
-  \code{exporters} & \code{[projet]} & \code{exporters()} ou \code{exporters\_for} \\
+  \code{exporters} & \code{[projet] [-{}-options]} & \code{exporters()} ou \code{exporters\_for} ; \code{-{}-options} : \code{Exporter::options()} (nom, description, défaut) \\
   \code{new} & \code{--machine --mode [--size LxH] [--name] sortie} & \code{find\_mode}, \code{is\_editable}, \code{size\_rule.accepts} (taille refusée si non permise par le mode), \code{default\_palette}, \code{default\_fill}, \code{Project::new}, \code{save\_project} \\
   \code{info} & \code{projet} & \code{load\_project}, \code{Project::sprites}, \code{Project::scenes} (nom, taille, nombre de placements) \\
   \code{validate} & \code{projet} & \code{validate\_project}, \code{Location::describe} \\
-  \code{export} & \code{projet --format ID --out DIR [--sprite planche:index]} & \code{run\_export}, \code{write\_outputs} ; \code{ID} parmi les 51 exporteurs (liste : \code{sprite-cli exporters}), dont \code{zx-asm} et \code{code-c|code-rust|code-python} \\
+  \code{export} & \code{projet --format ID --out DIR [--sprite planche:index] [--opt clé=valeur]\dots} & \code{ExportOptions::parse}, \code{run\_export\_with}, \code{write\_outputs} ; \code{ID} parmi les 57 exporteurs (liste : \code{sprite-cli exporters}, au 28~novembre 2026), dont \code{zx-asm}, \code{cpc-basic} et \code{code-c|code-rust|code-python} ; option non déclarée par l'exporteur : erreur \\
   \code{convert} & \code{projet --machine --mode [--repair] sortie} & \code{convert\_project}, \code{save\_project} \\
   \code{import-png} & \code{png --machine --mode [--cell LxH] [--rebuild-palette] sortie} & \code{import\_png}, \code{validate\_project}, \code{save\_project} \\
   \code{matrix} & \code{[--format markdown|latex] [--output FICHIER]} & \code{matrix::markdown}, \code{matrix::latex} \\
@@ -2806,6 +2937,14 @@ sprite-cli convert heros.rsprite --machine cpc --mode sw-mode0 heros-cpc.rsprite
 sprite-cli import-png perso.png --machine c64 --mode hw-multicolor --cell 12x21 perso.rsprite
 sprite-cli matrix --format markdown --output docs/hardware/support-matrix.md
 \end{lstlisting}
+
+Le commentaire de module ne montre pas encore les options d'export
+(28~novembre 2026) : \code{sprite-cli exporters -{}-options} les liste et
+\code{sprite-cli export \dots{} -{}-opt clé=valeur}, répétable, les
+transmet à \code{run\_export\_with} (listing~\ref{lst:basic-cli}). Une
+chaîne sans \code{=} est refusée par \code{ExportOptions::parse} avant
+l'appel de \code{run\_export\_with} ; le code de sortie est alors~2, comme pour une
+option inconnue.
 
 La CLI est le moyen recommandé pour reproduire un problème signalé dans
 l'interface (validation, export, conversion) et pour écrire des scripts de
@@ -2869,7 +3008,9 @@ crate de même structure, puis vérifiés par \code{cargo clippy -{}- -D
 warnings} et \code{rustfmt -{}-check}, de même que, le même jour,
 l'extrait du mode remplissage (listing~\ref{lst:iigs-fill-api}) et
 celui du mode 640 (listing~\ref{lst:iigs-640-api}, contrôlé par
-\code{cargo fmt -{}-check}) ; l'extrait de l'Enterprise a été réécrit le 25~novembre 2026
+\code{cargo fmt -{}-check}), puis l'extrait de l'export BASIC
+(listing~\ref{lst:basic-api}, section~\ref{sec:api-basic}), contrôlé par
+\code{cargo clippy -{}- -D warnings} et \code{cargo fmt -{}-check} ; l'extrait de l'Enterprise a été réécrit le 25~novembre 2026
 pour la nouvelle API (\code{EpExample::layout}) et revérifié par
 \code{rustc}, \code{clippy-driver} et \code{rustfmt}, sans \code{cargo}
 (section~\ref{sec:api-enterprise}). Les octets complets

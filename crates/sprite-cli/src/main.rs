@@ -16,7 +16,9 @@
 
 use clap::{Parser, Subcommand, ValueEnum};
 use sprite_core::{LoopMode, PlayDirection, Project, Size, SpriteRef};
-use sprite_formats::export::{ExportScope, exporters_for, run_export, write_outputs};
+use sprite_formats::export::{
+    ExportOptions, ExportScope, exporters_for, run_export_with, write_outputs,
+};
 use sprite_formats::import::{ImportOptions, PaletteStrategy, import_png};
 use sprite_formats::{exporters, load_project, matrix, save_project};
 use sprite_hardware::convert::{ConversionOptions, convert_project};
@@ -55,6 +57,9 @@ enum Command {
     Exporters {
         /// Projet facultatif.
         project: Option<PathBuf>,
+        /// Affiche aussi les options de chaque exporteur.
+        #[arg(long)]
+        options: bool,
     },
     /// Crée un projet vide.
     New {
@@ -96,6 +101,10 @@ enum Command {
         /// Sprite unique « planche:index » (à partir de 0).
         #[arg(long)]
         sprite: Option<String>,
+        /// Option de l'exporteur « clé=valeur » (répétable ; voir
+        /// `exporters --options`).
+        #[arg(long = "opt")]
+        opt: Vec<String>,
     },
     /// Convertit un projet vers une autre machine/mode.
     Convert {
@@ -196,7 +205,7 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
             }
             Ok(ExitCode::SUCCESS)
         }
-        Command::Exporters { project } => {
+        Command::Exporters { project, options } => {
             let (list, target): (Vec<_>, Option<(String, String)>) = match project {
                 Some(path) => {
                     let p = load_project(&path).map_err(|e| e.to_string())?;
@@ -210,6 +219,14 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
                     None => e.status(),
                 };
                 println!("{:<14} {:<60} {}", e.id(), e.name(), status.label());
+                if options {
+                    for o in e.options() {
+                        println!(
+                            "    --opt {}=…  {} (défaut : {})",
+                            o.name, o.description, o.default
+                        );
+                    }
+                }
             }
             Ok(ExitCode::SUCCESS)
         }
@@ -322,13 +339,17 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
             format,
             out,
             sprite,
+            opt,
         } => {
             let p = load_project(&project).map_err(|e| e.to_string())?;
             let scope = match sprite {
                 Some(s) => ExportScope::Sprite(parse_sprite(&s)?),
                 None => ExportScope::Project,
             };
-            let files = run_export(&p, &format, &scope).map_err(|e| e.to_string())?;
+            let options =
+                ExportOptions::parse(opt.iter().map(String::as_str)).map_err(|e| e.to_string())?;
+            let files =
+                run_export_with(&p, &format, &scope, &options).map_err(|e| e.to_string())?;
             write_outputs(&out, &files).map_err(|e| e.to_string())?;
             for f in &files {
                 println!("{} ({} octets)", out.join(&f.name).display(), f.bytes.len());

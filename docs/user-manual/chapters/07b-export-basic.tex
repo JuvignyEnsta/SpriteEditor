@@ -1,0 +1,657 @@
+\chapter{Exporter un programme BASIC}
+\label{chap:basic}
+
+Les exports \enquote{assembleur} du chapitre~\ref{chap:export} supposent
+un assembleur et un programme écrit en langage machine. Beaucoup de
+programmes de l'époque étaient pourtant écrits en BASIC, et les magazines
+publiaient des listings à recopier. Les exports \textbf{BASIC} produisent
+un programme complet, en texte lisible, qui met les sprites en mémoire et
+offre au BASIC de la machine un moyen simple de les afficher : on peut le
+charger tel quel dans un émulateur ou sur la machine, le recopier au
+clavier, ou y ajouter son propre programme.
+
+\begin{verif}[État au 28 novembre 2026]
+Une seule machine est traitée pour l'instant : l'\textbf{Amstrad CPC}
+(464, 664 et 6128, modes 0, 1 et~2), avec deux exporteurs,
+\id{cpc-basic} et \id{cpc-basic-ext}, tous deux \textbf{validés par
+émulateur} (cpcec, section~\ref{sec:basic-verif}). Le CPC Plus n'est pas
+encore proposé. Les autres machines et les autres familles décrites
+ci-dessous sont \textbf{prévues}, pas disponibles.
+\end{verif}
+
+\section{Les quatre familles de programmes}
+\label{sec:basic-familles}
+
+Selon ce que permet la machine, un programme BASIC peut afficher un sprite
+de quatre façons, appelées \emph{familles} dans la suite
+(tableau~\ref{tab:basic-familles}).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Familles de programmes BASIC}\label{tab:basic-familles}
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.1cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{3.6cm}@{}}
+    \toprule
+    Famille & Principe & État \\
+    \midrule
+    \textbf{A.} Routine en \texttt{DATA} & la routine d'affichage en
+      langage machine et les données des sprites sont écrites en lignes
+      \texttt{DATA} ; un chargeur les place en mémoire par \texttt{POKE},
+      puis le BASIC appelle la routine (\texttt{CALL}, \texttt{USR},
+      \texttt{SYS}\ldots) en lui passant sprite, position et frame &
+      CPC : \id{cpc-basic}, validé par émulateur \\
+    \textbf{B.} Extension du BASIC & même chargeur, mais la routine
+      devient une \textbf{nouvelle instruction} du BASIC, quand la machine
+      le permet (CPC : commande RSX \texttt{|SPRITE}) & CPC :
+      \id{cpc-basic-ext}, validé par émulateur \\
+    \textbf{C.} BASIC \enquote{moderne} & source pour un compilateur
+      BASIC récent (Boriel ZX Basic, ugBASIC\ldots), la routine étant
+      intégrée en assembleur & prévue : ugBASIC a été compilé pour la cible
+      CPC, mais aucun exporteur n'existe encore \\
+    \textbf{D.} Instructions natives & aucune routine : le BASIC
+      d'origine sait déjà afficher les sprites matériels (MSX :
+      \texttt{PUT SPRITE}, TI-99/4A : \texttt{CALL SPRITE}, C64 : registres
+      du VIC-II par \texttt{POKE}\ldots) & prévue \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Les machines suivantes sont envisagées, dans cet ordre : ZX Spectrum
+(familles A et C avec Boriel ZX Basic), MSX (D pour les sprites matériels,
+A pour les modes bitmap), Commodore~64 (D et A), Sinclair QL (A et B,
+procédure résidente du SuperBASIC), Apple~//e (A et B, vecteur
+\texttt{\&} d'Applesoft), puis, plus tard, les autres machines de
+l'éditeur. Rien de cela n'est disponible dans cette version.
+
+Tous les exports BASIC suivent les mêmes principes :
+\begin{itemize}
+  \item un exporteur par machine et par famille (\id{<machine>-basic}
+    pour la famille~A, \id{<machine>-basic-ext} pour la famille~B), listé
+    par la fenêtre d'export et par \lstinline{sprite-cli exporters}, avec
+    son statut et son manifeste comme les autres exports ;
+  \item deux fichiers : le programme en \textbf{texte ASCII} lisible
+    (\fichier{.bas}) et une version \textbf{chargeable directement}
+    (disquette \fichier{.dsk} pour le CPC) ;
+  \item une même interface pour l'utilisateur du BASIC : numéro de
+    sprite, abscisse, ordonnée, numéro de frame ;
+  \item des lignes \texttt{DATA} vérifiées par une \textbf{somme de
+    contrôle par ligne}, en hexadécimal ou en décimal selon ce qui donne le
+    programme le plus court (section~\ref{sec:basic-data}) ;
+  \item une zone de mémoire protégée du BASIC (\texttt{MEMORY} sur CPC),
+    et un refus clair si le bloc ne tient pas ;
+  \item des options (adresse, numérotation, exemple, forme des
+    \texttt{DATA}, frames) données par \lstinline{--opt clé=valeur}.
+\end{itemize}
+
+\section{Amstrad CPC : \id{cpc-basic} et \id{cpc-basic-ext}}
+\label{sec:basic-cpc}
+
+Les deux exporteurs produisent le même programme Locomotive BASIC, au
+détail de l'appel près :
+\begin{description}
+  \item[\id{cpc-basic} (famille A)] le sprite s'affiche par
+    \texttt{CALL base+3,sprite,x,y,frame} ;
+  \item[\id{cpc-basic-ext} (famille B)] le programme exécute une fois
+    \texttt{CALL base}, qui installe la commande RSX \texttt{|SPRITE} ;
+    on écrit ensuite \texttt{|SPRITE,sprite,x,y,frame}, plus lisible, et
+    l'adresse du bloc n'a plus à être connue.
+\end{description}
+Ils sont proposés pour les projets \id{cpc} en \id{sw-mode0},
+\id{sw-mode1} et \id{sw-mode2}, depuis la fenêtre d'export comme depuis
+\id{sprite-cli}. Ce sont des exports natifs : un projet non conforme est
+refusé. Les sprites sont toujours exportés \textbf{masqués} (les points
+transparents laissent voir le décor). La fenêtre d'export emploie les
+options par défaut ; pour les changer, utilisez
+\lstinline{sprite-cli export --opt} (section~\ref{sec:basic-options}).
+
+\subsection{Pas à pas}
+\label{sec:basic-cpc-pas}
+
+L'exemple suivant part d'une image de balle de 32×32 points
+(\fichier{balle.png}), importée en mode~1 avec une palette calculée
+depuis l'image. Toutes les sorties sont réelles.
+
+\paragraph{1. Créer le projet.} Dans l'interface :
+\menu{Fichier}{Importer un PNG…} (section~\ref{sec:import}), ou en ligne
+de commande :
+\begin{lstlisting}
+$ sprite-cli import-png --machine cpc --mode sw-mode1 --rebuild-palette balle.png balle.spr
+note : 122 couleurs réduites à 4
+note : 616 pixel(s) ramenés à la couleur autorisée la plus proche
+0 erreur(s) de conformité après import
+projet créé : balle.spr
+$ sprite-cli info balle.spr
+projet  : balle
+cible   : cpc/sw-mode1
+palettes: 1
+  [0:0] balle 32×32 palette 0 — 1 animation(s), 1 frame(s)
+      « défaut » : 1 frame(s), 8 fps, boucle
+\end{lstlisting}
+
+\paragraph{2. Choisir l'exporteur.} Les deux exporteurs BASIC figurent
+dans la liste des exporteurs compatibles :
+\begin{lstlisting}
+$ sprite-cli exporters balle.spr
+png-atlas      Planche PNG + métadonnées TXT/JSON                           générique
+cpc-linear     Amstrad CPC et CPC Plus : octets écran linéaires (+ masque) et palette validé par émulateur
+cpc-asm        Amstrad CPC et CPC Plus : routine Z80 d'affichage masqué (sjasmplus) + données + exemple validé par émulateur
+cpc-basic      Amstrad CPC : programme Locomotive BASIC (routine en DATA, CALL) validé par émulateur
+cpc-basic-ext  Amstrad CPC : programme Locomotive BASIC avec l'extension |SPRITE (RSX) validé par émulateur
+code-c         Code C/C++ : données natives + fonction d'accès (en-tête .h) validé par tests (vecteurs)
+code-rust      Code Rust : données natives + fonction d'accès (module .rs)  validé par tests (vecteurs)
+code-python    Code Python : données natives + fonction d'accès (module .py) validé par tests (vecteurs)
+\end{lstlisting}
+
+\paragraph{3. Exporter.} Dans la fenêtre d'export, choisissez
+\ui{Amstrad CPC : programme Locomotive BASIC avec l'extension |SPRITE
+(RSX)}, ou :
+\begin{lstlisting}
+$ sprite-cli export balle.spr --format cpc-basic-ext --out out
+out/balle.bas (2601 octets)
+out/balle.dsk (194816 octets)
+out/balle.manifest.txt (1259 octets)
+\end{lstlisting}
+\begin{description}
+  \item[\fichier{balle.bas}] le programme, en texte ASCII (fins de ligne
+    CR LF), à lire, à modifier ou à recopier ;
+  \item[\fichier{balle.dsk}] une disquette au format DATA d'AMSDOS
+    (40 pistes de 9 secteurs) qui contient ce même programme sous le nom
+    \fichier{SPRITES.BAS} ; c'est elle que l'on charge
+    (section~\ref{sec:basic-charger}) ;
+  \item[\fichier{balle.manifest.txt}] le manifeste
+    (section~\ref{sec:basic-manifeste}).
+\end{description}
+
+\paragraph{4. Lancer.} \lstinline{cpcec balle.dsk} : cpcec lance seul le
+programme de la disquette ; sur un autre émulateur ou sur la machine,
+tapez \texttt{RUN"SPRITES}. Le programme charge ses \texttt{DATA}, passe
+en mode~1, règle les encres et affiche la balle au centre de l'écran.
+
+\subsection{Le programme produit}
+\label{sec:basic-cpc-programme}
+
+Voici le début de \fichier{balle.bas} (les lignes \texttt{DATA} sont
+abrégées à partir de la ligne~170) :
+\begin{lstlisting}
+10 ' balle - CPC mode 1 (famille B, RSX |SPRITE)
+20 ' Editeur de sprites retro : routine et donnees en &A300 (739 octets)
+30 ' Afficher : |SPRITE,sprite,x,y,frame (x en points du mode, y = ligne)
+40 MEMORY &A2FF
+50 DEFINT c,i,k,l,s,v
+60 a=&A300:RESTORE 150:READ n
+70 FOR l=1 TO n:READ d$,c:s=0:FOR i=1 TO LEN(d$) STEP 2:v=VAL("&"+MID$(d$,i,2)):POKE a,v:a=a+1:s=s+v:NEXT
+80 IF s<>c THEN PRINT"Erreur dans la ligne DATA";150+l*10:END
+90 NEXT
+100 CALL &A300:' installe |SPRITE
+110 MODE 1:BORDER 4:INK 0,4:INK 1,13:INK 2,12:INK 3,15
+120 x=144:y=84:WINDOW #1,19,22,11,15:PAPER #1,0
+130 FOR f=0 TO 0:CLS #1:|SPRITE,0,x,y,f:t!=TIME+38:WHILE TIME<t!:WEND:NEXT
+140 GOTO 130
+150 DATA 24
+160 DATA "C384A3FE04C0FDE5DD7E07DDB6012071DD7E0621DAA3BE3068235F1600EB2929",3903
+…
+380 DATA "00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF",4080
+390 DATA "00FF00",255
+\end{lstlisting}
+Il se lit ainsi :
+\begin{description}
+  \item[Lignes 10 à 30] commentaires (\texttt{'} équivaut à
+    \texttt{REM}) : projet, mode, famille, adresse et taille du bloc, et
+    la forme de l'appel. Ils sont en ASCII sans accents, que le CPC
+    n'affiche pas.
+  \item[Ligne 40] \texttt{MEMORY \&A2FF} abaisse la limite haute du BASIC
+    juste sous le bloc, qui commence en \texttt{\&A300} : le BASIC n'y
+    rangera plus ses chaînes ni ses variables
+    (figure~\ref{fig:basic-cpc}).
+  \item[Ligne 50] les variables du chargeur sont entières
+    (\texttt{DEFINT}), ce qui accélère le chargement.
+  \item[Lignes 60 à 90] le chargeur : la première ligne \texttt{DATA}
+    donne le nombre de lignes (24), puis chaque ligne porte une chaîne
+    hexadécimale (deux caractères par octet, lus par
+    \texttt{VAL("\&"+\ldots)}) et la somme de ses octets. En cas de
+    différence, le programme affiche \enquote{Erreur dans la ligne DATA}
+    suivi du numéro de la ligne fautive, et s'arrête.
+  \item[Ligne 100] (famille~B seulement) installe \texttt{|SPRITE}.
+  \item[Lignes 110 à 140] le programme d'exemple
+    (section~\ref{sec:basic-exemple}).
+  \item[Lignes 150 à 390] les \texttt{DATA} : routine Z80, table des
+    sprites, puis frames.
+\end{description}
+Avec \id{cpc-basic}, la ligne~100 n'existe pas, le commentaire de la
+ligne~30 devient \texttt{' Afficher : CALL \&A303,sprite,x,y,frame
+\ldots} et l'exemple appelle \texttt{CALL \&A303,0,x,y,f}.
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/basic-cpc}}
+  \caption[Mémoire du CPC avec un programme BASIC exporté]{Mémoire du CPC
+    pendant l'exécution du programme de la balle (valeurs réelles de
+    l'export : bloc de 739 octets en \texttt{\&A300}--\texttt{\&A5E2}).
+    Le programme BASIC commence en \texttt{\&0170} ; \texttt{MEMORY}
+    protège le bloc, placé sous \texttt{HIMEM}. À droite, le détail du
+    bloc : points d'entrée, routines, table des sprites et frames.
+    Hauteurs non proportionnelles.}
+  \label{fig:basic-cpc}
+\end{figure}
+
+\subsection{Afficher un sprite : \texttt{|SPRITE} et \texttt{CALL}}
+\label{sec:basic-appel}
+
+\begin{center}
+\begin{tabular}{@{}ll@{}}
+  \toprule
+  Famille A (\id{cpc-basic}) & \texttt{CALL base+3,sprite,x,y,frame} \\
+  Famille B (\id{cpc-basic-ext}) & \texttt{|SPRITE,sprite,x,y,frame}
+    (après \texttt{CALL base}) \\
+  \bottomrule
+\end{tabular}
+\end{center}
+L'adresse \texttt{base} est donnée par les commentaires du programme et
+par le manifeste (\texttt{\&A300} dans l'exemple, donc
+\texttt{CALL \&A303,\ldots}). Les quatre paramètres sont des entiers :
+\begin{description}
+  \item[\texttt{sprite}] numéro du sprite, à partir de~0, dans l'ordre de
+    la liste \texttt{sprite 0}, \texttt{sprite 1}\ldots{} du manifeste ;
+    un export limité à un sprite (\ui{Uniquement le sprite courant},
+    \lstinline{--sprite}) ne contient que le sprite~0 ;
+  \item[\texttt{x}] abscisse du coin supérieur gauche, \textbf{en points
+    du mode} : 0 à 159 en mode~0, 0 à 319 en mode~1, 0 à 639 en mode~2.
+    La routine écrit des octets entiers : $x$ est ramené au multiple
+    inférieur de 2 (mode~0), 4 (mode~1) ou 8 (mode~2) points ;
+  \item[\texttt{y}] ligne du coin supérieur gauche, de 0 (en haut) à 199 ;
+    attention, c'est l'inverse des coordonnées graphiques du BASIC
+    (\texttt{PLOT}, \texttt{MOVE}), dont l'origine est en bas ;
+  \item[\texttt{frame}] numéro de la frame, à partir de~0 parmi les frames
+    exportées (dans l'interface, les frames sont numérotées à partir
+    de~1).
+\end{description}
+
+\begin{attention}[Pas de découpage aux bords]
+Un appel ne dessine \textbf{rien}, sans message d'erreur, si le nombre de
+paramètres n'est pas~4, si le sprite ou la frame n'existe pas, si un
+paramètre est négatif, ou si le sprite sortirait de l'écran
+($x$ + largeur au-delà du bord droit, $y$ + hauteur au-delà de la
+ligne~199). La routine ne découpe pas un sprite à moitié visible : pour
+le faire entrer progressivement par un bord, il faut le préparer en
+plusieurs frames.
+\end{attention}
+
+Par exemple, après le chargement, en mode~1 :
+\begin{lstlisting}
+|SPRITE,0,0,0,0        ' en haut à gauche
+|SPRITE,0,288,168,0    ' en bas à droite (288 + 32 = 320, 168 + 32 = 200)
+|SPRITE,0,289,168,0    ' comme le précédent : x ramené à 288
+|SPRITE,0,292,168,0    ' rien : 292 + 32 > 320
+\end{lstlisting}
+Le sprite est dessiné par-dessus l'écran, masque compris : la routine
+ne sauvegarde pas le décor qu'elle recouvre. Pour déplacer un sprite, il
+faut redessiner (ou effacer) l'endroit qu'il quittait.
+
+\subsection{Le programme d'exemple}
+\label{sec:basic-exemple}
+
+Sauf avec \lstinline{--opt exemple=non}, le programme se termine par un
+exemple qui anime le \textbf{premier sprite} :
+\begin{itemize}
+  \item \texttt{MODE} du projet, \texttt{BORDER} et \texttt{INK} d'après
+    la palette du premier sprite (numéros de couleur du firmware, 0
+    à~26) ;
+  \item position au centre de l'écran, abscisse ramenée à l'octet
+    (\texttt{x=144:y=84} pour la balle) ;
+  \item une fenêtre texte \texttt{\#1} qui couvre le sprite, arrondie aux
+    caractères de 8 points (\texttt{WINDOW \#1,19,22,11,15}) ;
+  \item une boucle sur les frames : \texttt{CLS \#1} efface la frame
+    précédente, l'appel affiche la suivante, puis une attente sur
+    \texttt{TIME} (qui compte des trois-centièmes de seconde) donne la
+    cadence de la première animation du sprite : $300/8 \approx 38$ pour
+    8~images par seconde ;
+  \item \texttt{GOTO} recommence indéfiniment ; \kbd{Échap} deux fois
+    arrête le programme.
+\end{itemize}
+
+\begin{attention}[Effacement provisoire]
+\texttt{CLS \#1} remplit la fenêtre avec l'encre~0 : le décor sous le
+sprite et autour de lui, jusqu'aux limites des caractères, est perdu. La
+sauvegarde et la restauration du fond seront ajoutées dans une prochaine
+version, pour toutes les machines traitées.
+\end{attention}
+
+Un sprite de plusieurs frames donne la même boucle sur toutes ses frames.
+Pour une planche de quatre vues de la balle tournée de 90° (image de
+128×32 points découpée par \lstinline{--cell 32x32}), sortie réelle :
+\begin{lstlisting}
+$ sprite-cli import-png --machine cpc --mode sw-mode1 --cell 32x32 --rebuild-palette balle4.png balle4.spr
+…
+$ sprite-cli export balle4.spr --format cpc-basic --out out4
+out4/balle4.bas (6503 octets)
+out4/balle4.dsk (194816 octets)
+out4/balle4.manifest.txt (1592 octets)
+\end{lstlisting}
+\begin{lstlisting}
+40 MEMORY &9CFF
+…
+100 MODE 1:BORDER 4:INK 0,4:INK 1,13:INK 2,12:INK 3,15
+110 x=144:y=84:WINDOW #1,19,22,11,15:PAPER #1,0
+120 FOR f=0 TO 3:CLS #1:CALL &9D03,0,x,y,f:t!=TIME+38:WHILE TIME<t!:WEND:NEXT
+130 GOTO 120
+140 DATA 72
+\end{lstlisting}
+Le bloc fait maintenant 2275 octets ; il commence donc plus bas, en
+\texttt{\&9D00}.
+
+\subsection{Ajouter son propre programme}
+
+À l'exécution, le BASIC ignore les lignes \texttt{DATA} : après la
+dernière, il passe à la ligne suivante. Le plus simple est donc
+d'exporter \emph{sans} exemple et d'écrire son programme \emph{après}
+les \texttt{DATA}, avec des numéros plus grands :
+\begin{lstlisting}
+$ sprite-cli export balle.spr --format cpc-basic-ext --out jeu --opt exemple=non
+\end{lstlisting}
+puis, par exemple, à partir de la ligne~1000 :
+\begin{lstlisting}
+1000 MODE 1:INK 0,4:INK 1,13:INK 2,12:INK 3,15
+1010 FOR x=0 TO 288 STEP 4:|SPRITE,0,x,84,0:NEXT
+\end{lstlisting}
+(Les \texttt{INK} sont ceux de l'exemple ; on les trouve aussi dans
+le fichier \fichier{<nom>\_palette.bas} que produit l'export
+\id{cpc-linear}.) Cette boucle
+laisse une traînée : le décor n'est pas restauré, et les points
+transparents du sprite n'effacent pas l'image précédente. Deux
+précautions :
+\begin{itemize}
+  \item les variables dont le nom commence par \texttt{c}, \texttt{i},
+    \texttt{k}, \texttt{l}, \texttt{s} ou \texttt{v} sont entières à
+    cause du \texttt{DEFINT} du chargeur ; utilisez un suffixe
+    (\texttt{score!}) pour une variable réelle ;
+  \item ne remontez pas la limite du BASIC dans le bloc (aucun
+    \texttt{MEMORY} plus haut que celui du programme) : le BASIC y
+    rangerait ses chaînes et écraserait la routine ou les frames.
+\end{itemize}
+
+\subsection{Le manifeste}
+\label{sec:basic-manifeste}
+
+La partie \texttt{Contenu} du manifeste résume l'export (sortie réelle de
+l'étape~3) :
+\begin{lstlisting}
+## Contenu
+balle.bas : Locomotive BASIC (CPC 464/664/6128), CALL &A300 installe |SPRITE ; |SPRITE,sprite,x,y,frame ; bloc de 739 octets en &A300–&A5E2 (MEMORY &A2FF) ; DATA en hexadécimal (2562 caractères, 3696 en décimal).
+sprite 0 : « balle », 32×32 points, 1 frame(s), 512 octets par frame (masque, donnée)
+balle.dsk : disquette au format DATA contenant SPRITES.BAS (ASCII) ; RUN"SPRITES lance le programme (cpcec le lance seul).
+exemple à partir de la ligne 110 : premier sprite au centre, frames enchaînées ; la fenêtre #1 (CLS #1) efface la frame précédente.
+\end{lstlisting}
+On y trouve l'appel, l'emplacement du bloc, la forme des \texttt{DATA}
+retenue avec la taille du programme dans les deux formes (sans les CR de
+fin de ligne), la liste des sprites et leurs numéros, et la première
+ligne de l'exemple. Quand des options sont données, une ligne
+\texttt{options} les recopie dans l'en-tête
+(section~\ref{sec:basic-options}).
+
+\section{Options}
+\label{sec:basic-options}
+
+Les options se donnent à \lstinline{sprite-cli export} par
+\lstinline{--opt clé=valeur}, répétable ;
+\lstinline{sprite-cli exporters --options} les liste (section~\ref{sec:cli-export}). Une option inconnue
+est refusée avec la liste des options valides.
+
+\begin{longtable}{@{}p{2.0cm}>{\raggedright\arraybackslash}p{4.2cm}>{\raggedright\arraybackslash}p{9.0cm}@{}}
+  \caption{Options de \id{cpc-basic} et \id{cpc-basic-ext}}
+    \label{tab:basic-options}\\
+  \toprule
+  Option & Défaut & Effet \\
+  \midrule\endfirsthead
+  \toprule
+  Option & Défaut & Effet \\
+  \midrule\endhead
+  \id{adresse} & la plus haute possible sous \texttt{HIMEM}
+      (\texttt{\&A67B}), arrondie à 256 octets &
+    adresse de chargement du bloc, en décimal, \texttt{\&hex},
+    \texttt{\$hex} ou \texttt{0xhex}, de 1024 à 65\,280. Le bloc ne doit ni
+    dépasser \texttt{HIMEM}, ni approcher du programme BASIC (refus,
+    section~\ref{sec:basic-depannage}). \\
+  \id{ligne} & 10 & premier numéro de ligne (1 à 65\,000). \\
+  \id{pas} & 10 & écart entre deux numéros de ligne (1 à 1000) ; le
+    dernier numéro ne doit pas dépasser 65\,535. \\
+  \id{exemple} & \texttt{oui} & \texttt{non} supprime le programme
+    d'exemple ; \texttt{oui}/\texttt{non}, \texttt{1}/\texttt{0},
+    \texttt{true}/\texttt{false} sont acceptés. \\
+  \id{data} & \texttt{auto} & forme des \texttt{DATA} :
+    \texttt{auto} (la plus compacte), \texttt{hex} ou \texttt{decimal}
+    (section~\ref{sec:basic-data}). \\
+  \id{frames} & toutes &
+    frames exportées de chaque sprite, \texttt{a-b} ou \texttt{n},
+    numérotées à partir de~0 ; elles sont renumérotées à partir de~0 dans
+    le programme. \\
+  \bottomrule
+\end{longtable}
+
+\paragraph{Exemple : bloc en \texttt{\&9000}, lignes à partir de 1000 de
+5 en 5, sans exemple, en décimal.} Sortie réelle :
+\begin{lstlisting}
+$ sprite-cli export balle.spr --format cpc-basic --out outa --opt adresse='&9000' --opt ligne=1000 --opt pas=5 --opt exemple=non --opt data=decimal
+outa/balle.bas (3591 octets)
+outa/balle.dsk (194816 octets)
+outa/balle.manifest.txt (1523 octets)
+\end{lstlisting}
+Début du programme :
+\begin{lstlisting}
+1000 ' balle - CPC mode 1 (famille A, CALL)
+1005 ' Editeur de sprites retro : routine et donnees en &9000 (739 octets)
+1010 ' Afficher : CALL &9003,sprite,x,y,frame (x en points du mode, y = ligne)
+1015 MEMORY &8FFF
+1020 DEFINT c,i,k,l,s,v
+1025 a=&9000:RESTORE 1045:READ n
+1030 FOR l=1 TO n:READ k:s=0:FOR i=1 TO k:READ v:POKE a,v:a=a+1:s=s+v:NEXT:READ c
+1035 IF s<>c THEN PRINT"Erreur dans la ligne DATA";1045+l*5:END
+1040 NEXT
+1045 DATA 47
+1050 DATA 16,195,132,144,254,4,192,253,229,221,126,7,221,182,1,32,113,2306
+1055 DATA 16,221,126,6,33,218,144,190,48,104,35,95,22,0,235,41,41,1559
+\end{lstlisting}
+et, dans le manifeste :
+\begin{lstlisting}
+statut      : validé par émulateur
+options     : adresse=&9000, data=decimal, exemple=non, ligne=1000, pas=5
+…
+balle.bas : Locomotive BASIC (CPC 464/664/6128), CALL &9003,sprite,x,y,frame ; bloc de 739 octets en &9000–&92E2 (MEMORY &8FFF) ; DATA en décimal (3534 caractères, 2377 en hexadécimal).
+\end{lstlisting}
+Dans un shell, protégez le \texttt{\&} par des apostrophes, sinon le
+shell l'interprète et l'exporteur reçoit une valeur vide
+(\enquote{option adresse : «  » n'est pas un nombre}) ;
+\texttt{adresse=0x9000} ou \texttt{adresse=36864} évitent la question.
+
+\paragraph{Exemple : deux frames seulement.} Sur la planche de quatre
+vues, \lstinline{--opt frames=1-2} n'exporte que la deuxième et la
+troisième vue, qui deviennent les frames~0 et~1 du programme (le
+manifeste l'indique) :
+\begin{lstlisting}
+$ sprite-cli export balle4.spr --format cpc-basic --out out4b --opt frames=1-2
+out4b/balle4.bas (3879 octets)
+out4b/balle4.dsk (194816 octets)
+out4b/balle4.manifest.txt (1617 octets)
+$ grep -E "options|sprite 0" out4b/balle4.manifest.txt
+options     : frames=1-2
+sprite 0 : « balle4 », 32×32 points, 2 frame(s), 512 octets par frame (masque, donnée)
+\end{lstlisting}
+Un intervalle qui ne contient aucune frame d'un sprite est refusé
+(\enquote{sprite « balle » : aucune frame dans l'intervalle demandé}).
+
+\section{Forme des lignes \texttt{DATA}}
+\label{sec:basic-data}
+
+Les octets du bloc peuvent s'écrire de deux façons :
+\begin{description}
+  \item[Hexadécimal] 32 octets par ligne, dans une chaîne de
+    2~caractères par octet, suivie de la somme des octets :
+    \texttt{DATA "C384A3FE\ldots",3903}. Le chargeur lit la chaîne et
+    convertit chaque paire par \texttt{VAL("\&"+MID\$(d\$,i,2))}.
+  \item[Décimal] 16 octets par ligne, précédés de leur nombre et suivis
+    de la somme : \texttt{DATA 16,195,132,\ldots,2306}.
+\end{description}
+Dans les deux cas, une première ligne \texttt{DATA} donne le nombre de
+lignes qui suivent. Avec \texttt{data=auto} (par défaut), l'exporteur
+construit les deux programmes et garde le plus court ; le manifeste
+donne les deux tailles. L'hexadécimal l'emporte presque toujours, avec
+environ deux caractères par octet contre 3,6 en décimal (balle : 2562
+caractères contre 3696). Le décimal peut se préférer pour recopier un
+listing sur une machine dont le clavier rend les chaînes pénibles, ou par
+goût ; il est imposé par \texttt{data=decimal}.
+
+La \textbf{somme de contrôle} de chaque ligne est la somme de ses octets
+(au plus $32 \times 255 = 8160$). Elle détecte une erreur de frappe ou un
+fichier abîmé : le chargeur s'arrête sur \enquote{Erreur dans la ligne
+DATA} suivi du numéro de la ligne fautive.
+
+\section{Charger le programme}
+\label{sec:basic-charger}
+
+\paragraph{Dans un émulateur.} La disquette \fichier{<nom>.dsk} est une
+image au format \enquote{MV - CPCEMU} standard, lisible par les émulateurs
+de CPC. cpcec, utilisé pour la vérification, lance seul le programme :
+\begin{lstlisting}
+cpcec balle.dsk
+\end{lstlisting}
+Avec un autre émulateur, insérez la disquette dans le lecteur~A, puis
+tapez \texttt{CAT} pour voir \fichier{SPRITES.BAS} et
+\texttt{RUN"SPRITES} pour le lancer. Le nom sur la disquette est
+toujours \fichier{SPRITES.BAS}, quel que soit le nom du projet. Le
+programme y est en ASCII, sans en-tête AMSDOS, terminé par le caractère
+\texttt{\&1A} : AMSDOS le lit comme un programme BASIC en clair. Seul
+cpcec a été employé pour ce manuel.
+
+\paragraph{Sur un vrai CPC.} Deux possibilités, \textbf{non essayées sur
+matériel} par le projet :
+\begin{itemize}
+  \item écrire l'image \fichier{.dsk} sur une disquette 3~pouces, ou la
+    copier sur un émulateur de lecteur, avec les outils habituels de la
+    communauté, puis \texttt{RUN"SPRITES} ;
+  \item recopier le listing \fichier{.bas} au clavier : il ne contient que
+    des caractères ASCII et les sommes de contrôle signalent les fautes de
+    frappe. Le chargement des \texttt{DATA} par le BASIC interprété prend
+    alors du temps, d'autant plus que le bloc est gros (taille annoncée
+    par le manifeste).
+\end{itemize}
+L'adresse par défaut est calculée pour la valeur de \texttt{HIMEM} avec
+AMSDOS (CPC 664, 6128, ou 464 avec lecteur de disquette). Sans AMSDOS, le
+BASIC dispose de plus de mémoire, et le bloc reste donc sous sa limite ;
+ce cas n'a pas été exécuté.
+
+\begin{astuce}[Garder le bloc en binaire]
+Une fois les \texttt{DATA} chargés, la commande standard
+\texttt{SAVE"SPRITES.BIN",B,\&A300,739} du Locomotive BASIC enregistre le
+bloc (adresse et taille données par le manifeste) ; un programme peut
+ensuite le recharger, bien plus vite, par
+\texttt{MEMORY \&A2FF:LOAD"SPRITES.BIN"} (puis \texttt{CALL \&A300} pour
+la famille~B). Ce procédé n'est pas produit par l'export ni vérifié par
+\id{sprite-verify}.
+\end{astuce}
+
+\section{Vérification}
+\label{sec:basic-verif}
+
+\begin{verif}
+\id{cpc-basic} et \id{cpc-basic-ext} sont \textbf{validés par
+émulateur} (28 novembre 2026, cpcec 20241224, disquette lue par AMSDOS). La
+commande \lstinline{cargo run -p sprite-verify -- cpc-basic} exporte,
+pour chaque famille et chaque mode (0, 1, 2), le programme d'un sprite de
+test de deux frames sans exemple, lui ajoute des lignes de vérification
+(mode, encres, fond à motif autour des positions de test, frame~0 puis
+frame~1 en deux positions, et un appel hors de l'écran qui ne doit rien
+dessiner), place le tout sur une disquette et la fait lancer par cpcec ;
+l'écran capturé est comparé point par point au contenu attendu de la
+mémoire écran : \textbf{0 pixel différent dans les six cas}. Le code
+machine du bloc est en outre comparé, par un test, à l'assemblage de son
+source par sjasmplus à une autre adresse. Le programme d'exemple
+lui-même (animation, \texttt{CLS \#1}) n'entre pas dans la comparaison ;
+il a été exécuté dans cpcec pour la balle de ce chapitre. Rien n'a été
+essayé sur un CPC réel.
+\end{verif}
+
+\section{Limites}
+\label{sec:basic-limites}
+
+\begin{itemize}
+  \item \textbf{Une seule machine} : Amstrad CPC 464/664/6128, modes 0,
+    1 et~2. Le \textbf{CPC Plus} n'est pas proposé : ses encres sont
+    celles de l'ASIC, que \texttt{INK} ne sait pas programmer. Familles C
+    et D, et autres machines : prévues.
+  \item \textbf{Pas de découpage} aux bords de l'écran : un sprite qui
+    dépasserait n'est pas dessiné du tout.
+  \item \textbf{Pas de sauvegarde du fond} : le sprite recouvre l'écran,
+    et l'exemple efface la frame précédente par une fenêtre texte ; la
+    sauvegarde et la restauration du fond viendront dans une prochaine
+    version.
+  \item \textbf{Taille du bloc} : le bloc et le programme qui le
+    contient doivent tenir ensemble sous \texttt{HIMEM}. Or le texte des
+    \texttt{DATA} occupe lui-même environ 2,5 caractères par octet du bloc
+    en hexadécimal : le bloc est donc limité, en pratique, à une
+    dizaine de kilo-octets. Essai réel en mode~1 : un sprite de 160×136
+    points (bloc de 11\,107 octets, programme de 28\,376 octets) est
+    accepté, un sprite de 160×144 points (bloc de 11\,747 octets) est
+    refusé. S'y ajoutent au plus 255 sprites et 255 frames par sprite, et
+    au plus 80 octets de large et 200 lignes par sprite.
+  \item La position est arrondie à l'octet (2, 4 ou 8 points selon le
+    mode) : pas de décalage au point près.
+  \item Le chargement par \texttt{DATA} est lent pour un gros bloc
+    (BASIC interprété).
+\end{itemize}
+
+\section{Dépannage}
+\label{sec:basic-depannage}
+
+\begin{description}
+  \item[\enquote{Erreur dans la ligne DATA 160}] La somme des octets de la
+    ligne~160 ne correspond pas : faute de frappe dans un listing recopié,
+    ou fichier modifié. Comparez la ligne avec le \fichier{.bas} exporté,
+    corrigez-la et relancez par \texttt{RUN}. Un fichier non modifié ne
+    produit pas cette erreur ; réexportez au besoin.
+  \item[\enquote{le bloc de N octets en \&xxxx recouvrirait le programme
+    BASIC}] Le bloc et le programme ne tiennent pas ensemble : l'export
+    exige 2~Kio libres entre la fin du programme (qui commence en
+    \texttt{\&0170}) et le bloc. Exportez moins de frames
+    (\lstinline{--opt frames=0-3}), un seul sprite
+    (\lstinline{--sprite 0:0}), des sprites plus petits, ou, si vous aviez
+    imposé \lstinline{--opt adresse}, une adresse plus haute ; sans
+    exemple (\lstinline{--opt exemple=non}), le programme est un peu plus
+    court. Exemple réel :
+\begin{lstlisting}
+$ sprite-cli export balle.spr --format cpc-basic --out outx --opt adresse=0x1000
+erreur : export non pris en charge : le bloc de 739 octets en &1000 recouvrirait le programme BASIC (environ 2527 octets) : réduire le nombre de frames ou de sprites, ou choisir --opt adresse=
+\end{lstlisting}
+  \item[\enquote{le bloc \&xxxx–\&yyyy dépasse HIMEM (\&A67B avec
+    AMSDOS)}] L'adresse imposée est trop haute : choisissez au plus
+    \texttt{\&A67C} moins la taille du bloc, ou supprimez l'option pour
+    laisser l'exporteur choisir. Exemple réel :
+\begin{lstlisting}
+$ sprite-cli export balle.spr --format cpc-basic --out outx --opt 'adresse=&A500'
+erreur : export non pris en charge : le bloc &A500–&A7E2 dépasse HIMEM (&A67B avec AMSDOS)
+\end{lstlisting}
+  \item[\enquote{numéros de ligne au-delà de 65 535}] Diminuez
+    \id{ligne} ou \id{pas}.
+  \item[\enquote{option adresse : «  » n'est pas un nombre}] Le
+    \texttt{\&} n'a pas été protégé dans le shell : écrivez
+    \lstinline{--opt adresse='&9000'} ou \lstinline{--opt adresse=0x9000}.
+  \item[\enquote{option « … » inconnue de « cpc-basic »}] Le nom de
+    l'option est mal orthographié ; la liste des options valides suit le
+    message (voir aussi \lstinline{sprite-cli exporters --options}).
+  \item[\texttt{|SPRITE} provoque \enquote{Unknown command}] La commande
+    RSX n'est pas installée : le programme a été chargé mais pas exécuté
+    jusqu'à la ligne \texttt{CALL base}, la machine a été réinitialisée,
+    ou le programme vient de \id{cpc-basic} (famille~A, qui n'installe
+    rien). Exécutez le programme par \texttt{RUN}, ou utilisez
+    \id{cpc-basic-ext}.
+  \item[Le sprite ne s'affiche pas] Vérifiez les quatre paramètres :
+    numéros de sprite et de frame à partir de~0, $x$ en points du mode et
+    $y$ compté depuis le haut, sprite entièrement dans l'écran
+    (section~\ref{sec:basic-appel}). Un appel invalide ne produit aucun
+    message.
+  \item[Un rectangle uni entoure le sprite dans l'exemple] C'est la
+    fenêtre \texttt{\#1} effacée par \texttt{CLS \#1} à chaque frame
+    (section~\ref{sec:basic-exemple}) ; sans sauvegarde du fond, c'est
+    le moyen retenu pour effacer la frame précédente.
+  \item[Les exporteurs BASIC ne sont pas proposés] Le projet n'est pas
+    un projet Amstrad CPC en mode 0, 1 ou~2 : pour le CPC Plus, ils ne
+    sont pas encore disponibles ; pour une autre machine, ils sont
+    prévus.
+\end{description}

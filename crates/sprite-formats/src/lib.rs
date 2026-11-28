@@ -12,6 +12,7 @@
 
 pub mod asm;
 pub mod atlas;
+pub mod basic;
 pub mod codegen;
 pub mod error;
 pub mod export;

@@ -87,6 +87,8 @@ sprite-cli new --machine zx-spectrum --mode sw-attr8x8 --size 16x16 heros.rsprit
 sprite-cli validate heros.rsprite                 # code de sortie 1 si non conforme
 sprite-cli exporters heros.rsprite
 sprite-cli export heros.rsprite --format zx-linear --out build/
+sprite-cli exporters heros.rsprite --options      # options --opt de chaque exporteur
+sprite-cli export heros.rsprite --format cpc-basic-ext --opt frames=0-3 --opt adresse=&9000 --out build/
 sprite-cli convert heros.rsprite --machine cpc --mode sw-mode0 --repair heros-cpc.rsprite
 sprite-cli import-png perso.png --machine c64 --mode hw-multicolor --rebuild-palette perso.rsprite
 sprite-cli matrix --format markdown --output docs/hardware/support-matrix.md

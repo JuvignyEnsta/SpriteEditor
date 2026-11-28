@@ -341,6 +341,42 @@ distinctes, fond à motif (octet `&5A`), sprite masqué en (ligne, octet)
 l'écran attendu puis comparé au modèle de la VRAM : **0 pixel différent**
 dans les quatre modes (2026-11-23).
 
+### [cpc-basic] Amstrad CPC — programmes Locomotive BASIC (2026-11-28)
+
+| Point | Valeur retenue | Confiance |
+|---|---|---|
+| Appel `CALL adr,p1,…,pn` et commande RSX | à l'entrée : `A` = nombre de paramètres, `IX` → liste de mots de 16 bits, **dernier paramètre en `IX+0`** ; la routine peut détruire `AF`, `BC`, `DE`, `HL`, `IX` ; `IY` est préservé par prudence ; registres auxiliaires et interruptions non touchés (le firmware s'en sert) | haute : *The Amstrad CPC Firmware Guide* (conventions des commandes externes) ; vérifiée (les deux familles affichent les frames demandées) |
+| RSX | `KL LOG EXT` (`&BCD1`) : `BC` = table (mot : adresse des noms, puis un `JP` par commande), `HL` = 4 octets de travail ; noms en majuscules, dernier caractère + `&80`, liste terminée par 0 ; `\|SPRITE,…` appelle le `JP` | haute (Firmware Guide ; vérifiée) |
+| `MEMORY` / `HIMEM` | `HIMEM` = `&A67B` avec AMSDOS ; `MEMORY base-1` protège le bloc ; le programme BASIC commence en `&170` | haute (vérifiée : blocs en `&A300`–`&A6xx`) |
+| Disquette | format DATA (pistes de 9 secteurs `&C1`–`&C9`, blocs de 1 Kio, répertoire dans les blocs 0 et 1) ; un BASIC ASCII terminé par `&1A`, sans en-tête AMSDOS, se charge par `RUN"` ; cpcec lance seul le programme d'un disque passé en paramètre | haute (vérifiée) |
+| `VAL("&hh")` | lit l'hexadécimal (décodage des `DATA` en chaînes) | haute (vérifiée) |
+
+Décision : exporteurs `cpc-basic` (famille A, `CALL base+3,sprite,x,y,frame`)
+et `cpc-basic-ext` (famille B, `CALL base` installe la RSX, puis
+`|SPRITE,sprite,x,y,frame`), modes 0 à 2 du CPC 464/664/6128 ; un même
+binaire Z80 relogeable (préambule `CPCB_STUB`, routines
+`cpc_draw_masked` et `cpc_scr_addr` de `cpc-asm`, table des sprites,
+frames `cpc-linear` masquées), dont les octets sont comparés à
+l'assemblage par sjasmplus (test `blob_matches_sjasmplus`). `x` en points
+du mode, `y` = ligne depuis le haut ; un appel hors table, avec un autre
+nombre de paramètres ou qui sortirait de l'écran ne dessine rien (pas de
+découpage). Lignes `DATA` à somme de contrôle, en hexadécimal ou en
+décimal selon l'empreinte (option `data`, hexadécimal retenu en pratique :
+environ deux fois moins de caractères). Sorties : `.bas` (ASCII, CR LF) et
+`.dsk` (`SPRITES.BAS`). Options : `adresse`, `ligne`, `pas`, `exemple`,
+`data`, `frames` (ADR-050). Le programme d'exemple anime le premier sprite
+au centre ; la fenêtre texte `#1` (`CLS #1`) efface la frame précédente en
+attendant la sauvegarde du fond (seconde tranche). CPC Plus : non proposé
+pour l'instant (encres de l'ASIC).
+
+Vérification (2026-11-28) : `sprite-verify cpc-basic` (cpcec 20241224) :
+pour chaque famille et chaque mode, programme exporté sans exemple,
+complété de lignes de vérification (mode, encres, fond `&5A` autour des
+positions, frame 0 puis frame 1 aux deux positions de `sprite-verify cpc`,
+appel hors de l'écran), placé sur une disquette et lancé par cpcec ;
+capture comparée au modèle de la mémoire écran : **0 pixel différent** dans
+les six cas.
+
 ### [cpc-asic] Amstrad CPC Plus / GX4000 — sprites de l'ASIC (jalon 2)
 
 | Point | Valeur retenue | Confiance |
@@ -1172,6 +1208,7 @@ rapport : `target/verify/<cible>/`. Résultats du **2026-11-22** :
 |---|---|---|---|
 | `zx-linear` + routine `zx_draw_masked` (`zx-asm`) | Fuse 1.6.0 (`fuse-sdl`, machine 48K, ROM libre OpenSE) | programme Z80 assemblé par sjasmplus 1.21 en `.sna`, fond rayé, sprite 24×16 masqué en (ligne 16, colonne 2) et (ligne 101, colonne 20) ; capture de la fenêtre X11 ; comparaison des 256×192 pixels | **0 pixel différent** |
 | `c64-raw` (haute résolution et multicolore) | VICE 3.7.1 (`x64sc`, palette externe Pepto, filtre CRT désactivé) | `.prg` : `SYS 2061`, chargeur 6502 assemblé à la main, bloc en `$2000` ; `-autostartprgmode 1 -limitcycles -exitscreenshot` | **0 écart** dans les deux modes |
+| `cpc-basic` et `cpc-basic-ext` (BASIC, familles A et B), modes 0 à 2 (2026-11-28) | cpcec 20241224 | disquette `.dsk` lancée seule : chargement des `DATA`, fond à motif, frames 0 et 1 en deux positions, appel hors écran | **0 pixel différent** dans les six cas |
 | `cpc-linear` + `cpc_draw_masked` (`cpc-asm`) | cpcec 20241224 | `.sna` (sjasmplus `SAVECPCSNA`) : mode, encres, fond, sprite masqué en deux positions dont une qui franchit une rangée de caractères (`+&C050`) ; capture X11 | **0 pixel différent** en modes 0, 1 et 2 |
 | `cpcplus-asic` + exemple `cpcplus-cpr` | cpcec (`-m3`, CPC 6128 Plus) | cartouche `.cpr` (sjasmplus `SAVECPR`) : déverrouillage ASIC, données en `&4000`, palette `&6422`, positions, agrandissement | **0 pixel différent** à ×1, ×2, ×4 |
 | `msx1-patterns` + exemple `msx1-rom` | msxec 20241224 (`-m0`) **et** openMSX 19.1 (C-BIOS MSX1) | cartouche ROM : Graphic 1, sprites 16×16, trois sprites dont deux superposés (priorité) | **0 pixel différent** dans les deux émulateurs |

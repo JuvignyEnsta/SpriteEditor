@@ -1,0 +1,185 @@
+//! Programmes BASIC générés (voir `docs/requirements/proposition-export-basic.md`).
+//!
+//! Partie commune à toutes les machines : numérotation des lignes, lignes
+//! `DATA` avec **somme de contrôle par ligne**, et choix de leur forme
+//! (hexadécimal en chaînes ou décimal) selon l'empreinte du programme.
+//! Chaque machine a son sous-module (dialecte, appel de la routine,
+//! conteneur chargeable).
+
+pub mod cpc;
+
+use crate::error::FormatError;
+use crate::export::ExportOptions;
+
+/// Forme des lignes `DATA`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DataFormat {
+    /// Octets en hexadécimal dans une chaîne (`DATA "3E01CD…",somme`).
+    Hex,
+    /// Octets en décimal (`DATA n,o1,…,on,somme`).
+    Decimal,
+}
+
+impl DataFormat {
+    /// Libellé français.
+    pub fn label(self) -> &'static str {
+        match self {
+            DataFormat::Hex => "hexadécimal",
+            DataFormat::Decimal => "décimal",
+        }
+    }
+}
+
+/// Choix de la forme des `DATA` demandé par l'option `data` : `auto`
+/// (la plus compacte), `hex` ou `decimal`.
+///
+/// # Erreurs
+/// Valeur inconnue.
+pub fn data_choice(options: &ExportOptions) -> Result<Option<DataFormat>, FormatError> {
+    match options.get("data").map(str::to_lowercase).as_deref() {
+        None | Some("auto") => Ok(None),
+        Some("hex" | "hexa" | "hexadecimal") => Ok(Some(DataFormat::Hex)),
+        Some("decimal" | "dec") => Ok(Some(DataFormat::Decimal)),
+        Some(v) => Err(FormatError::Unsupported(format!(
+            "option data : « {v} » (auto, hex ou decimal attendu)"
+        ))),
+    }
+}
+
+/// Contenu des lignes `DATA` (sans le mot-clé ni le numéro) pour `bytes` :
+/// chaque ligne porte un bloc d'octets suivi de sa somme (entier sur 16
+/// bits, au plus 32 × 255).
+pub fn data_payloads(bytes: &[u8], format: DataFormat) -> Vec<String> {
+    let per_line = match format {
+        DataFormat::Hex => 32,
+        DataFormat::Decimal => 16,
+    };
+    bytes
+        .chunks(per_line)
+        .map(|chunk| {
+            let sum: u32 = chunk.iter().map(|&b| u32::from(b)).sum();
+            match format {
+                DataFormat::Hex => {
+                    let hex: String = chunk.iter().map(|b| format!("{b:02X}")).collect();
+                    format!("\"{hex}\",{sum}")
+                }
+                DataFormat::Decimal => {
+                    let list: Vec<String> = chunk.iter().map(u8::to_string).collect();
+                    format!("{},{},{sum}", chunk.len(), list.join(","))
+                }
+            }
+        })
+        .collect()
+}
+
+/// Programme BASIC en construction : lignes numérotées à partir de `start`,
+/// de `step` en `step`.
+#[derive(Debug, Clone)]
+pub struct Program {
+    lines: Vec<(u32, String)>,
+    next: u32,
+    step: u32,
+}
+
+impl Program {
+    /// Programme vide.
+    pub fn new(start: u32, step: u32) -> Self {
+        Self {
+            lines: Vec::new(),
+            next: start,
+            step: step.max(1),
+        }
+    }
+
+    /// Numéro de la prochaine ligne.
+    pub fn next_number(&self) -> u32 {
+        self.next
+    }
+
+    /// Pas de numérotation.
+    pub fn step(&self) -> u32 {
+        self.step
+    }
+
+    /// Ajoute une ligne ; retourne son numéro.
+    pub fn line(&mut self, text: impl Into<String>) -> u32 {
+        let n = self.next;
+        self.lines.push((n, text.into()));
+        self.next += self.step;
+        n
+    }
+
+    /// Dernier numéro attribué.
+    pub fn last_number(&self) -> Option<u32> {
+        self.lines.last().map(|(n, _)| *n)
+    }
+
+    /// Texte du programme (une ligne par ligne BASIC, fins de ligne `\n`).
+    pub fn text(&self) -> String {
+        self.lines
+            .iter()
+            .map(|(n, t)| format!("{n} {t}\n"))
+            .collect()
+    }
+}
+
+/// Texte ASCII pour un commentaire ou une chaîne BASIC : lettres
+/// accentuées françaises ramenées à leur lettre de base, guillemets
+/// remplacés par `'`, autres caractères non ASCII par `?`.
+pub fn ascii_text(s: &str) -> String {
+    s.chars()
+        .map(|c| match c {
+            'à' | 'â' | 'ä' => 'a',
+            'À' | 'Â' | 'Ä' => 'A',
+            'é' | 'è' | 'ê' | 'ë' => 'e',
+            'É' | 'È' | 'Ê' | 'Ë' => 'E',
+            'î' | 'ï' => 'i',
+            'Î' | 'Ï' => 'I',
+            'ô' | 'ö' => 'o',
+            'Ô' | 'Ö' => 'O',
+            'ù' | 'û' | 'ü' => 'u',
+            'Ù' | 'Û' | 'Ü' => 'U',
+            'ç' => 'c',
+            'Ç' => 'C',
+            '"' => '\'',
+            c if c.is_ascii() && !c.is_ascii_control() => c,
+            _ => '?',
+        })
+        .collect()
+}
+
+/// Options de numérotation communes (`ligne`, `pas`).
+///
+/// # Erreurs
+/// Valeurs hors bornes.
+pub fn numbering(options: &ExportOptions, max_line: u32) -> Result<(u32, u32), FormatError> {
+    Ok((
+        options.number("ligne", 10, 1..=max_line)?,
+        options.number("pas", 10, 1..=1000)?,
+    ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn data_payloads_and_checksums() {
+        let bytes: Vec<u8> = (0..40).collect();
+        let hex = data_payloads(&bytes, DataFormat::Hex);
+        assert_eq!(hex.len(), 2);
+        assert!(hex[0].starts_with("\"000102"));
+        assert!(hex[0].ends_with(&format!(",{}", (0..32).sum::<u32>())));
+        let dec = data_payloads(&bytes, DataFormat::Decimal);
+        assert_eq!(dec.len(), 3);
+        assert_eq!(
+            dec[2],
+            format!("8,32,33,34,35,36,37,38,39,{}", (32..40).sum::<u32>())
+        );
+        let mut p = Program::new(100, 5);
+        assert_eq!(p.line("PRINT 1"), 100);
+        assert_eq!(p.line("END"), 105);
+        assert_eq!(p.text(), "100 PRINT 1\n105 END\n");
+        assert_eq!(ascii_text("Héros « été » \"x\""), "Heros ? ete ? 'x'");
+    }
+}

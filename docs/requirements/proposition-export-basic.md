@@ -1,0 +1,184 @@
+# Proposition — export des sprites sous forme de programmes BASIC
+
+> Statut : **proposition validée dans ses grandes lignes** (2026-11-28,
+> décisions de l'utilisateur au § 7). Rien n'est encore implémenté. Les
+> cases « à vérifier » signalent des points que je n'ai pas confirmés sur
+> une documentation ou un émulateur ; ils le seront avant tout
+> codage, conformément à `CLAUDE.md` (aucune compatibilité supposée).
+> Merci d'annoter directement ce fichier (ajouts, priorités, refus).
+
+## 1. Objectif
+
+Produire, depuis `sprite-cli` (et donc aussi depuis l'application, qui
+partage les exporteurs), un **programme BASIC texte** qui affiche et anime
+les sprites d'un projet, selon trois familles :
+
+| Famille | Principe | Exemple |
+|---|---|---|
+| **A. Routine LM en DATA** | la routine assembleur déjà validée (exports `*-asm`) et les données du sprite sont écrites en lignes `DATA` ; un chargeur les `POKE` en mémoire, puis le BASIC appelle la routine (`CALL`, `USR`, `SYS`, `EXEC`, `CALLM`…) en passant n° de frame et position | `10 FOR I=0 TO 186:READ A:POKE 40000+I,A:NEXT` … `RANDOMIZE USR 40000` |
+| **B. Extension du BASIC** | la routine est installée comme **nouvelle instruction** du BASIC, quand la machine le permet | CPC : `\|SPRITE,x,y,frame` (RSX) |
+| **C. BASIC « moderne »** | source pour un compilateur ou un dialecte récent, avec la routine en assembleur intégré | Boriel ZX Basic : `Asm … End Asm` |
+
+S'y ajoute, là où elle existe, une famille **D. Instructions de sprites du
+BASIC d'origine**. Aucune routine n'est alors nécessaire : le BASIC de la
+machine sait déjà afficher les sprites matériels (MSX : `PUT SPRITE`,
+TI-99/4A : `CALL SPRITE`, Spectrum Next : `SPRITE`…). Je la propose pour les
+modes à sprites matériels, car c'est souvent la forme la plus naturelle.
+
+## 2. Principes communs proposés
+
+1. **Un exporteur par machine et par famille**, dans le registre existant,
+   donc listé par `sprite-cli exporters` et utilisable par `sprite-cli
+   export --format …`. Identifiants proposés : `<machine>-basic` (A),
+   `<machine>-basic-ext` (B), `<machine>-basic-native` (D), et le nom du
+   compilateur pour C (`zx-boriel`, `c64-xcbasic`…).
+2. **Sortie** : un fichier `.bas` en texte ASCII lisible (le livrable
+   demandé), plus, quand c'est utile, la version **chargeable directement**
+   (`.tap` Spectrum ou Oric, `.prg` C64, `.dsk` CPC…). Celle-ci sert à la
+   vérification en émulateur, et c'est celle qu'on charge sur la machine.
+3. **Statut affiché** comme pour les autres exports : `expérimental` tant
+   que le programme n'a pas tourné dans un émulateur, `validé par
+   émulateur` une fois le résultat comparé point par point (même méthode
+   que `sprite-verify`, avec un BASIC chargé au lieu d'une cartouche).
+4. **Interface BASIC uniforme** : chaque programme expose les mêmes
+   notions, adaptées au dialecte : n° de sprite, **n° de frame**, **x**,
+   **y**, et l'appel « afficher ». Le programme d'exemple anime les frames
+   du premier sprite (vitesse en FPS du projet si le BASIC le permet) et
+   le déplace.
+5. **DATA** : une ligne par bloc avec une **somme de contrôle** par ligne
+   (erreur explicite à la frappe ou au chargement). **Hexadécimal en
+   chaînes** (`DATA "3E01CD…"`, 2 caractères par octet) chaque fois qu'il
+   réduit l'empreinte totale (programme + décodeur) ; sinon décimal. En
+   pratique l'hexadécimal l'emporte presque partout : décimal ≈ 3,6
+   caractères par octet, et le Spectrum stocke en plus 6 octets cachés par
+   nombre d'une ligne `DATA`. L'empreinte des deux formes est calculée et
+   annoncée par l'export, qui choisit la plus petite (§ 7).
+6. **Mémoire** : adresse de chargement choisie et documentée par machine
+   (`CLEAR`/`MEMORY`/`HIMEM` pour la protéger), et contrôle de la taille
+   (refus clair si les données ne tiennent pas, comme pour les cartouches).
+7. **Déterminisme et traçabilité** : numérotation des lignes paramétrable
+   (départ, pas), commentaires `REM` en tête (machine, mode, routine,
+   adresse, registres, statut). Chaque export a sa ligne dans
+   `traceability.md` et sa vérification dans `verification.md`.
+
+## 3. Proposition machine par machine
+
+Légende : ✔ proposé ; ◐ possible mais coûteux ou incertain ; — sans objet.
+« Vérif. » indique comment l'émulateur déjà utilisé pourrait exécuter le
+programme.
+
+| Machine | A. LM en DATA | B. Extension BASIC | C. BASIC moderne | D. Instructions natives | Vérif. et outils |
+|---|---|---|---|---|---|
+| **Amstrad CPC / CPC Plus** | ✔ `MEMORY`, `POKE`, `CALL adr,x,y,f` (paramètres reçus dans IX) | ✔ **RSX** `\|SPRITE,x,y,f` (KL LOG EXT `&BCD1`), installée par `CALL` ; CPC Plus : sprites ASIC `\|ASPRITE,n,x,y,f` (déverrouillage par la RSX) | ✔ ugBASIC (cible `cpc`) | — | cpcec : chargement d'un `.dsk` ; **écrivain DSK à ajouter** (en Rust, sans dépendance) ou iDSK à compiler (source dans `~/Logiciels/cpc-dev-tool-chain`) |
+| **ZX Spectrum** | ✔ `CLEAR`, `POKE`, `RANDOMIZE USR` (paramètres par `POKE` dans un bloc lu par un petit préambule Z80) | ◐ pas de mécanisme d'extension dans le BASIC 48K | ✔ **Boriel ZX Basic** (1.18.7 présent dans `~/Logiciels/zxbasic`) : routine en `Asm … End Asm`, `.tap` avec chargeur par `zxbc --tap --BASIC --autorun` ; ✔ ugBASIC (cible `zx`) | — | Fuse : `.tap` ; **tokeniseur Spectrum à écrire** (mots-clés et nombres à 5 octets) pour le `.bas` de la famille A |
+| **ZX Spectrum Next** | ✔ comme le Spectrum (NextBASIC accepte `USR`) | — | ◐ Boriel avec NextBuild (à vérifier) | ✔ **NextBASIC** : `LOAD "x.spr" BANK`, `SPRITE BANK`, `SPRITE n,x,y,motif,attributs` (syntaxe à vérifier) | CSpect : `.bas` NextBASIC tokenisé (outil à identifier) |
+| **MSX1 / MSX2 / MSX2+ / turbo R** | ✔ modes bitmap et SCREEN 10–12 : `DEFUSR=&H…`, `A=USR(0)`, paramètres par `POKE` | ◐ `CALL` étendu réservé aux ROM (cartouche) | ✔ ugBASIC (cible `msx1`) ; turbo R : **MSX-BASIC Kun** intégré (`CALL TURBO ON`) accélère les familles A et D | ✔ sprites matériels : `SPRITE$(n)=…`, `PUT SPRITE n,(x,y),c,p` ; MSX2 : `COLOR SPRITE$(n)=…` pour une couleur par ligne | openMSX : disque monté depuis un répertoire (`-diska rep/`), `LOAD "x.bas",R` en ASCII : **aucun outil à ajouter** |
+| **Commodore 64** | ✔ `POKE`, `SYS` | ◐ mots-clés ajoutés par détournement des vecteurs (`$0308`) : faisable, mais long | ✔ XC=BASIC 3 (compilateur, assembleur intégré ; non installé) ; ✔ ugBASIC (cible `c64`) | ✔ sprites matériels pilotés en BASIC V2 : `POKE` des registres du VIC-II ($D000…), pointeurs en `2040+n`, données en `DATA` | VICE : **petcat installé** (`.bas` → `.prg`) |
+| **Oric-1 / Atmos** | ✔ `POKE`/`DOKE`, `CALL` | ◐ (`!` et `&` du BASIC Atmos, à vérifier) | — | — | Oricutron : `.tap` ; **tokeniseur Oric à écrire** |
+| **Thomson MO5 / TO7 / TO8 / TO9** | ✔ `CLEAR ,adr`, `POKE`, `EXEC adr` | — | ✔ ugBASIC (cibles `mo5`, `to8`) | — | dcmoto : format de chargement du BASIC à vérifier (`.k7` / `.fd`, ASCII ou tokenisé) |
+| **SAM Coupé** | ✔ `POKE`, `CALL adr` (passage de paramètres à vérifier) | ✔ procédure SAM BASIC `DEF PROC sprite x,y,f` qui enveloppe l'appel (pseudo-instruction) | — | — | SimCoupe : disque `.mgt` ou saisie automatique (à vérifier) |
+| **Enterprise 64/128** | ✔ IS-BASIC : `ALLOCATE`, lignes `CODE`, `CALL USR(adr,param)` (syntaxe à vérifier) | ◐ extension EXOS (module système) : lourd | — | — | MAME : saisie automatique (`-autoboot_command`) |
+| **DAI** | ✔ `POKE`, `CALLM adr` | — | — | — | MAME : saisie automatique |
+| **TI-99/4A** | — (pas de LM sans carte d'extension mémoire) | — | — | ✔ **Extended BASIC** : `CALL CHAR` (motifs), `CALL SPRITE`, `CALL MAGNIFY` | non émulé ici (MAME `ti99_4a` + ROM à fournir) |
+| **Apple //e** | ✔ Applesoft : `POKE`, `CALL` (paramètres en page zéro) | ✔ **vecteur `&`** (`$3F5`) : `& SPRITE x,y,f` analysé par la routine | — | — | MAME : saisie automatique, ou tokeniseur Applesoft + disque DOS 3.3 (plus lourd) |
+| **Apple IIGS** | ◐ Applesoft + préambule 8 bits qui passe en mode natif pour `gs_draw_*` (à vérifier) | ◐ `&` comme le //e | ◐ GS BASIC (rare) | — | MAME : saisie automatique |
+| **Sinclair QL** | ✔ SuperBASIC : `a=RESPR(n)`, `LBYTES`, `CALL a,…` (paramètres dans D1–D7, A0–A5) | ✔ **procédure résidente** (BP.INIT) : `SPRITE x,y,f` devient un mot-clé | ◐ compilateurs (Turbo, QLiberator) | — | sQLux : le SuperBASIC se charge en texte (`LOAD`) : **aucun outil à ajouter** |
+| **Acorn Archimedes** | ✔ BBC BASIC V : **assembleur ARM intégré** (`[ … ]`), la routine est assemblée par le BASIC lui-même | ✔ (commandes `*` d'un module, lourd) | — | ✔ sprites **RISC OS** : fichier de sprites (nouvel export à ajouter), `*SLOAD`, `OS_SpriteOp` (affichage masqué) | MAME : saisie automatique ou fichier BASIC tokenisé (à vérifier) |
+| **Atari ST / STE / Falcon** | ◐ GFA BASIC : `INLINE` + `C:` ou `CALL` (format `.GFA` propriétaire : on produit le source `.LST`) | — | ✔ **STOS** (banque de sprites `.MBK`, à étudier) ; ✔ GFA BASIC | — | Hatari : saisie ou disque ; GFA/STOS à fournir |
+| **Amiga OCS / AGA** | ◐ AmigaBASIC : `CALL` d'une routine | — | ✔ **AMOS** (banque `.abk`, `Bob`/`Sprite`) ; ◐ Blitz Basic | ✔ AmigaBASIC : `OBJECT.SHAPE`, `OBJECT.X/Y` (bobs et sprites du système) | FS-UAE : AMOS et AmigaBASIC à fournir |
+| **PC MCGA / VGA** | ✔ QBasic : `DEF SEG`, `POKE`, `CALL ABSOLUTE` | — | ✔ **FreeBASIC** (1.10.1 installé, `~/bin/fbc`) ; ◐ QB64 | ✔ QBasic `SCREEN 13` : `PUT` avec `AND` (masque) puis `OR` (données) : affichage masqué sans LM | DOSBox : QBasic à fournir ; ou QB64/FreeBASIC en natif |
+| **PC moderne** | — | — | ◐ QB64 / FreeBASIC (PNG + atlas) | — | — |
+
+### Remarques
+
+- **Multi-machines** : *ugBASIC* 1.18.2 cible six de nos machines (`cpc`,
+  `zx`, `c64`, `msx1`, `mo5`, `to8`, liste lue dans son `makefile`). Retenu
+  (§ 7) : un générateur commun, décliné par cible ; son modèle de sprites
+  (instructions `SPRITE`, `IMAGE`, `PUT IMAGE`…) sera étudié avant codage.
+- **Effacement** : les routines actuelles affichent un sprite masqué sans
+  sauvegarder le décor. Une animation en BASIC laisse donc une traînée, sauf
+  à redessiner le fond. Je propose d'ajouter, machine par machine, une
+  routine **sauvegarde/restauration du fond** (« save-under ») à côté de la
+  routine d'affichage : seconde tranche, obligatoire (§ 7).
+- **Vitesse** : le chargement par `DATA` d'un gros sprite est lent (des
+  dizaines de secondes en BASIC interprété). Le programme indiquera la
+  taille, et proposera de sauver le bloc chargé en binaire (`SAVE …CODE`,
+  `BSAVE`) pour les chargements suivants.
+
+## 4. Première tranche proposée
+
+Par intérêt, puis par facilité de vérification :
+
+1. **Amstrad CPC** : familles A (`CALL` avec paramètres) et B (RSX
+   `|SPRITE`), modes 0 à 2 ; vérification cpcec après ajout d'un écrivain
+   DSK.
+2. **ZX Spectrum** : familles A (`RANDOMIZE USR`) et C (**Boriel**, déjà
+   installé) ; vérification Fuse après ajout d'un tokeniseur `.tap`.
+3. **MSX** : famille D pour les sprites matériels (MSX1, MSX2 et suivants)
+   et famille A pour les modes bitmap ; vérification openMSX sans outil
+   supplémentaire.
+4. **C64** : famille D (registres du VIC-II en BASIC V2) et A ;
+   vérification VICE avec petcat.
+5. **Sinclair QL** : familles A et B (procédure résidente) ; vérification
+   sQLux sans outil supplémentaire.
+6. **Apple //e** : familles A et B (`&`) ; vérification MAME par saisie
+   automatique.
+
+Viendraient ensuite, à ta demande : Oric, Thomson, SAM, Enterprise, DAI,
+Archimedes (BBC BASIC et sprites RISC OS), PC (QBasic `PUT`, QB64), Next
+(NextBASIC), Atari ST (GFA, STOS), Amiga (AMOS), TI-99/4A (Extended BASIC).
+
+## 5. Outils à installer (au moment voulu)
+
+| Outil | Usage | État |
+|---|---|---|
+| Boriel ZX Basic (`zxbc`) | famille C Spectrum | présent (`~/Logiciels/zxbasic`, 1.18.7, lancé par `python3 zxbc.py`) |
+| petcat (VICE) | tokenisation C64 | installé |
+| iDSK, ou écrivain DSK maison | disque CPC pour cpcec | source iDSK présente, non compilée ; je propose l'écrivain maison (format DSK simple, testable) |
+| ugBASIC 1.18.2 | famille C multi-machines | archive dans `~/Logiciels` sans ses sous-modules git : clonage complet en cours dans `~/Logiciels/ugbasic`, puis compilation |
+| XC=BASIC 3 | famille C C64 | non installé : à demander si retenu |
+| FreeBASIC | PC | 1.10.1 installé (`~/bin/fbc`) |
+| QB64, QBasic | PC | non installés |
+| GFA BASIC, STOS, AMOS, Extended BASIC TI | ST, Amiga, TI | logiciels d'époque à fournir |
+
+## 6. Questions posées (réponses au § 7 ; 1 et 7 restent ouvertes)
+
+1. **Ordre et périmètre** de la première tranche (§ 4) : à valider ou modifier.
+2. **Effacement / sauvegarde du fond** dans les routines exportées : à
+   ajouter dès la première tranche ?
+3. **Format des DATA** : décimal (universel) ou hexadécimal (plus compact,
+   lu par `VAL("&H…")` là où c'est possible) ?
+4. **Paramètres d'export** : faut-il des options en ligne de commande
+   (adresse de chargement, premier n° de ligne, pas, choix des sprites et
+   des frames, avec ou sans programme d'exemple) ? Je propose une option
+   générique `--opt clé=valeur`, valable pour tous les exporteurs.
+5. **ugBASIC** : générateur multi-machines à inclure, ou seulement des
+   BASIC propres à chaque machine ?
+6. **BASIC natifs à sprites** (MSX `PUT SPRITE`, C64 VIC-II, NextBASIC,
+   TI Extended BASIC) : à inclure (famille D) en plus des trois familles
+   demandées ?
+7. **Machines ou dialectes manquants** à ajouter à ta convenance.
+
+## 7. Décisions (2026-11-28)
+
+1. **Effacement / sauvegarde du fond** : pas dans la première tranche, mais
+   **obligatoire dans une seconde tranche**, pour chaque machine traitée.
+2. **ugBASIC** : inclus (famille C), pour ses six cibles.
+3. **Instructions natives de sprites** (famille D) : incluses en plus des
+   familles A, B et C.
+4. **Options d'export** : oui (adresse de chargement, premier n° de ligne,
+   pas, choix des sprites et des frames, avec ou sans programme d'exemple),
+   par une option générique `--opt clé=valeur`.
+5. **Format des DATA** : hexadécimal s'il réduit l'empreinte mémoire totale
+   (programme BASIC + décodeur), décimal sinon ; calcul fait à l'export.
+6. **Logiciels d'époque** (STOS, AMOS, GFA BASIC, Extended BASIC…) : à
+   demander à l'utilisateur au moment de traiter la machine.
+7. **FreeBASIC** : installé par l'utilisateur (`~/bin/fbc`, 1.10.1).
+
+## 8. Avancement
+
+| Date | Machine | Familles | État |
+|---|---|---|---|
+| 2026-11-28 | Amstrad CPC (464/664/6128) | A (`cpc-basic`, `CALL`) et B (`cpc-basic-ext`, RSX `\|SPRITE`) | **validé par émulateur** (cpcec, modes 0 à 2 ; `sprite-verify cpc-basic`) ; ADR-050 |
+| 2026-11-28 | — | C : ugBASIC | compilateur `ugbc.cpc` et chaîne z88dk construits depuis le clone complet `~/Logiciels/ugbasic` (l'archive `ugbasic-1.18.2.tar.gz` n'a pas les sous-modules git) ; un exemple compilé tourne dans cpcec |
+

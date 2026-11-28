@@ -13,7 +13,8 @@ coordonnées, ordre des bits/octets, palettes et masques.
   \centering
   \resizebox{\linewidth}{!}{\input{figures/fig-export-classes.tex}}
   \caption[Interface des exporteurs]{Trait \code{Exporter}, contexte et
-    résultat d'export, générateurs de code (\fichier{crates/sprite-formats/src/export.rs}, \fichier{codegen.rs}).}
+    résultat d'export, options d'export (28~novembre 2026), générateurs de
+    code (\fichier{crates/sprite-formats/src/export.rs}, \fichier{codegen.rs}).}
   \label{fig:export-classes}
 \end{figure}
 
@@ -122,7 +123,11 @@ section~\ref{sec:sprite-verify}) :
     (basse et double basse résolution) ou au rendu par l'algorithme de MAME
     des mémoires auxiliaire et principale attendues (double haute
     résolution) (sections~\ref{sec:exp-a2-lores}, \ref{sec:exp-a2-dhgr},
-    \ref{sec:asm-a2-lores} et~\ref{sec:asm-a2-dhgr}).
+    \ref{sec:asm-a2-lores} et~\ref{sec:asm-a2-dhgr}) ;
+  \item \code{cpc-basic}, \code{cpc-basic-ext} (28~novembre 2026,
+    programmes Locomotive BASIC, hors cahier) : cpcec 20241224, modes 0, 1
+    et~2 du CPC, disquette \code{.dsk} lancée par l'émulateur
+    (sections~\ref{sec:exp-basic} et~\ref{sec:verif-cpc-basic}).
 \end{itemize}
 
 Aucun n'est \code{HardwareVerified}. Un même format peut être vérifié en
@@ -206,14 +211,20 @@ de l'exporteur (et \code{is\_native()} en dépend).
 \begin{figure}[htbp]
   \centering
   \resizebox{!}{0.66\textheight}{\input{figures/fig-export-pipeline.tex}}
-  \caption[Pipeline d'export]{Pipeline de \code{run\_export} : recherche de
-    l'exporteur, compatibilité, validation, refus des exports natifs non
-    conformes, encodage, manifeste.}
+  \caption[Pipeline d'export]{Pipeline de \code{run\_export\_with} (et de
+    \code{run\_export}, options vides) : recherche de l'exporteur,
+    compatibilité, validation, refus des exports natifs non conformes, refus
+    d'une option non déclarée, encodage, manifeste.}
   \label{fig:export-pipeline}
 \end{figure}
 
 Tous les exports, de l'application comme de la CLI, passent par
-\code{run\_export(project, exporter\_id, scope)}. Un exporteur
+\code{run\_export(project, exporter\_id, scope)} ou, depuis le
+28~novembre 2026, par \code{run\_export\_with(project, exporter\_id, scope,
+options)}, dont \code{run\_export} n'est que l'appel avec des options vides
+(\code{ExportOptions::default()}) ; une option que l'exporteur ne déclare pas
+dans \code{Exporter::options()} est refusée avant l'encodage
+(section~\ref{sec:export-options}). Un exporteur
 \emph{natif} (\code{is\_native()}, vrai pour tout statut autre que
 \code{Generic}) refuse un projet comportant une erreur de conformité \emph{des
 données} (\code{Report::data\_errors()}, qui exclut les erreurs de scène) ;
@@ -229,7 +240,9 @@ sur la même ligne, \code{validate\_project(\&p).has\_errors()} vrai,
 
 \subsection{Manifeste}
 
-\code{run\_export} ajoute toujours un fichier \code{<base>.manifest.txt}. Exemple
+\code{run\_export} ajoute toujours un fichier \code{<base>.manifest.txt} ;
+quand des options ont été fournies, une ligne \code{options} les liste
+après le statut (listing~\ref{lst:basic-manifest}). Exemple
 réel produit par \code{sprite-cli export demo.rsprite --format c64-raw} pour un
 projet C64 haute résolution d'une frame (sortie régénérée au jalon~3 ; la ligne
 de format, coupée ici, est la \code{description()} de l'exporteur) :
@@ -287,6 +300,8 @@ compatible (section~\ref{sec:codegen}).
   \code{c64-raw} & \code{c64/hw-hires}, \code{hw-multicolor} & \code{base.spr} (64 octets par frame) ; \code{EmulatorVerified} \\
   \code{cpc-linear} & \code{cpc/sw-mode0..2} ; \code{cpc-plus/sw-mode0..2} (jalon~5) & \code{base\_<sprite>.cpcs} par sprite ; CPC : \code{base\_palette.bas}, \code{base\_palette.txt} ; CPC Plus : \code{base.pal} (encres de l'ASIC, 2 octets chacune), \code{base\_palette.txt} ; \code{EmulatorVerified} (section~\ref{sec:exp-cpcplus-sw} pour le CPC Plus) \\
   \code{cpc-asm} & idem & \code{cpc\_draw.asm}, \code{base\_<sprite>.cpcs} \emph{toujours masqué} par sprite ; CPC : \code{exemple.asm} (→ \code{exemple.sna}) ; CPC Plus : \code{base.pal}, \code{exemple.asm} (→ cartouche \code{exemple.cpr}) ; \code{EmulatorVerified} (jalon~3 ; CPC Plus au jalon~5) \\
+  \code{cpc-basic} & \code{cpc/sw-mode0..2} (28~novembre 2026) & \code{base.bas} (Locomotive BASIC, CR LF : chargeur des \code{DATA}, \code{CALL B+3,s,x,y,f}, exemple), \code{base.dsk} (\code{SPRITES.BAS}) ; options (tableau~\ref{tab:cpc-basic-options}) ; \code{EmulatorVerified} (section~\ref{sec:exp-basic}) \\
+  \code{cpc-basic-}\allowbreak\code{ext} & idem & mêmes fichiers ; \code{CALL B} installe la RSX \code{|SPRITE}, puis \code{|SPRITE,s,x,y,f} ; \code{EmulatorVerified} \\
   \code{sam-linear} & \code{sam-coupe/sw-mode1..4} & \code{base\_<sprite>.sam$n$} par sprite ($n$ = numéro du mode), \code{base.clut} (16 octets, premier sprite) ; \code{EmulatorVerified} (MODE~4 au jalon~3, section~\ref{sec:sam-format} ; MODE~1 à~3 au jalon~5, section~\ref{sec:exp-sam-modes}) \\
   \code{sam-asm} & idem & \code{sam\_draw.asm} (routine du mode), \code{base.sam$n$} (première frame, masquée), \code{base.clut}, \code{exemple.asm} (→ \code{exemple.sbt}) ; \code{EmulatorVerified} (jalons~3 et~5) \\
   \code{atari-planar} & \code{atari-st/*}, \code{atari-ste/*} (\code{sw-low}, \code{sw-med}) & \code{base\_<sprite>.stp} par sprite, \code{base.pal} (16 mots, premier sprite) ; \code{EmulatorVerified} (jalon~4, section~\ref{sec:atari-format}) \\
@@ -7223,6 +7238,8 @@ routine et le programme n'utilisent aucune instruction propre au Z80. Sans
 absent : assemblage non vérifié}}) ; sjasmplus 1.21.0 était installé lors
 de la mesure du chapitre~\ref{chap:tests}.
 
+\input{chapters/07-exports-basic}
+
 \section{Procédure : ajouter un exporteur}
 \label{sec:ajout-exporteur}
 
@@ -7250,7 +7267,11 @@ de la mesure du chapitre~\ref{chap:tests}.
     \code{ExportOutput::records} : pour chaque fichier binaire de plusieurs
     frames, \code{(nom, offsets(tailles des frames))}
     (section~\ref{sec:records}). Sans \code{records}, le générateur de code
-    traitera le fichier comme une seule frame.
+    traitera le fichier comme une seule frame. Si l'exporteur a des paramètres,
+    les déclarer par \code{options()} (tableau statique
+    d'\code{ExportOption}) et les lire dans \code{ctx.options}
+    (\code{get}, \code{number}, \code{flag}) ; \code{run\_export\_with}
+    refuse alors toute autre clé (section~\ref{sec:export-options}).
   \item \textbf{Enregistrer l'exporteur} dans le tableau \code{EXPORTERS}.
     Sa position compte : si c'est le premier exporteur natif du mode,
     \code{codegen::base\_exporter} le choisit et \code{code-c},

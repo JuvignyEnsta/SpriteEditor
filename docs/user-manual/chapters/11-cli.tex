@@ -186,6 +186,8 @@ zx-asm         ZX Spectrum : routine Z80 d'affichage masqué (sjasmplus) + donn�
 c64-raw        C64 : blocs de sprites VIC-II (64 octets)                    validé par émulateur
 cpc-linear     Amstrad CPC et CPC Plus : octets écran linéaires (+ masque) et palette validé par émulateur
 cpc-asm        Amstrad CPC et CPC Plus : routine Z80 d'affichage masqué (sjasmplus) + données + exemple validé par émulateur
+cpc-basic      Amstrad CPC : programme Locomotive BASIC (routine en DATA, CALL) validé par émulateur
+cpc-basic-ext  Amstrad CPC : programme Locomotive BASIC avec l'extension |SPRITE (RSX) validé par émulateur
 sam-linear     SAM Coupé MODE 1 à 4 : sprite masqué (+ attributs en MODE 1/2) et CLUT validé par émulateur
 sam-asm        SAM Coupé : routine Z80 d'affichage masqué MODE 1 à 4 (sjasmplus) + exemple .sbt validé par émulateur
 atari-planar   Atari ST/STE : bitplans entrelacés + masque, palette         validé par émulateur
@@ -270,6 +272,42 @@ $ sprite-cli exporters balle.rsprite
 png-atlas      Planche PNG + métadonnées TXT/JSON                           générique
 cpc-linear     Amstrad CPC et CPC Plus : octets écran linéaires (+ masque) et palette validé par émulateur
 cpc-asm        Amstrad CPC et CPC Plus : routine Z80 d'affichage masqué (sjasmplus) + données + exemple validé par émulateur
+code-c         Code C/C++ : données natives + fonction d'accès (en-tête .h) validé par tests (vecteurs)
+code-rust      Code Rust : données natives + fonction d'accès (module .rs)  validé par tests (vecteurs)
+code-python    Code Python : données natives + fonction d'accès (module .py) validé par tests (vecteurs)
+\end{lstlisting}
+Les deux exporteurs de programmes BASIC, \id{cpc-basic} et
+\id{cpc-basic-ext} (chapitre~\ref{chap:basic}), ne figurent pas dans
+cette liste : ils ne sont proposés que pour l'Amstrad CPC (\id{cpc},
+modes 0, 1 et~2), pas encore pour le CPC Plus.
+
+\paragraph{Options des exporteurs.} Certains exporteurs acceptent des
+options, données à \lstinline{sprite-cli export} par
+\lstinline{--opt clé=valeur} (section~\ref{sec:cli-export}).
+\lstinline{sprite-cli exporters --options} les affiche sous chaque
+exporteur, avec leur description et leur valeur par défaut ; dans cette
+version, seuls \id{cpc-basic} et \id{cpc-basic-ext} en ont. Sortie réelle
+pour la balle de la section~\ref{sec:basic-cpc-pas}, importée en mode~1
+du CPC :
+\begin{lstlisting}
+$ sprite-cli exporters balle.spr --options
+png-atlas      Planche PNG + métadonnées TXT/JSON                           générique
+cpc-linear     Amstrad CPC et CPC Plus : octets écran linéaires (+ masque) et palette validé par émulateur
+cpc-asm        Amstrad CPC et CPC Plus : routine Z80 d'affichage masqué (sjasmplus) + données + exemple validé par émulateur
+cpc-basic      Amstrad CPC : programme Locomotive BASIC (routine en DATA, CALL) validé par émulateur
+    --opt adresse=…  adresse de chargement du bloc (décimal ou &hex) (défaut : la plus haute sous HIMEM (&A67B))
+    --opt ligne=…  premier numéro de ligne (défaut : 10)
+    --opt pas=…  pas de numérotation (défaut : 10)
+    --opt exemple=…  ajouter le programme d'exemple (oui/non) (défaut : oui)
+    --opt data=…  forme des DATA : auto, hex ou decimal (défaut : auto (la plus compacte))
+    --opt frames=…  frames exportées de chaque sprite, « a-b » (numéros à partir de 0) (défaut : toutes)
+cpc-basic-ext  Amstrad CPC : programme Locomotive BASIC avec l'extension |SPRITE (RSX) validé par émulateur
+    --opt adresse=…  adresse de chargement du bloc (décimal ou &hex) (défaut : la plus haute sous HIMEM (&A67B))
+    --opt ligne=…  premier numéro de ligne (défaut : 10)
+    --opt pas=…  pas de numérotation (défaut : 10)
+    --opt exemple=…  ajouter le programme d'exemple (oui/non) (défaut : oui)
+    --opt data=…  forme des DATA : auto, hex ou decimal (défaut : auto (la plus compacte))
+    --opt frames=…  frames exportées de chaque sprite, « a-b » (numéros à partir de 0) (défaut : toutes)
 code-c         Code C/C++ : données natives + fonction d'accès (en-tête .h) validé par tests (vecteurs)
 code-rust      Code Rust : données natives + fonction d'accès (module .rs)  validé par tests (vecteurs)
 code-python    Code Python : données natives + fonction d'accès (module .py) validé par tests (vecteurs)
@@ -549,12 +587,37 @@ non permise par le mode (\enquote{erreur : taille 8×8 non permise par le mode
 (24×21 imposé)}).
 
 \section{Exporter}
+\label{sec:cli-export}
 
 \begin{lstlisting}
 sprite-cli export <projet> --format <exporteur> --out <répertoire> [--sprite planche:index]
+                  [--opt clé=valeur]...
 \end{lstlisting}
 Les fichiers produits sont identiques à ceux de la fenêtre d'export,
-manifeste compris. Un export natif d'un projet non conforme est refusé :
+manifeste compris. \lstinline{--opt} passe une option à l'exporteur ; il
+se répète autant de fois que nécessaire. Les options acceptées sont
+listées par \lstinline{sprite-cli exporters --options}
+(section précédente) ; dans cette version, seuls les exporteurs de
+programmes BASIC du CPC en ont (section~\ref{sec:basic-options}). Une
+option inconnue de l'exporteur, une option sans \texttt{=} ou une valeur
+invalide sont refusées avant toute écriture, et les options employées
+sont recopiées dans la ligne \texttt{options} du manifeste. Sorties
+réelles :
+\begin{lstlisting}
+$ sprite-cli export balle.spr --format cpc-basic --out outx --opt vitesse=2
+erreur : export non pris en charge : option « vitesse » inconnue de « cpc-basic » (options : adresse, ligne, pas, exemple, data, frames)
+$ sprite-cli export balle.spr --format cpc-basic --out outx --opt exemple
+erreur : export non pris en charge : option « exemple » : forme attendue clé=valeur
+$ sprite-cli export balle.spr --format cpc-basic --out outa --opt adresse='&9000' --opt ligne=1000 --opt pas=5 --opt exemple=non --opt data=decimal
+outa/balle.bas (3591 octets)
+outa/balle.dsk (194816 octets)
+outa/balle.manifest.txt (1523 octets)
+\end{lstlisting}
+Dans un shell, le caractère \texttt{\&} doit être protégé par des
+apostrophes (\lstinline{--opt adresse='&9000'}) ; on peut aussi écrire
+\texttt{0x9000}, ou la valeur décimale.
+
+Un export natif d'un projet non conforme est refusé :
 \begin{lstlisting}
 $ sprite-cli export perso-zx.rsprite --format zx-linear --out build
 erreur : export refusé : 4 erreur(s) de conformité, la première : 5 couleurs dans un bloc de 8×8 (maximum 2) : n° 0 noir, n° 2 rouge, n° 4 vert, n° 6 jaune, n° 9 bleu brillant (sprite « perso », animation « défaut », frame 1, zone (8, 16)–(15, 23))
@@ -611,7 +674,8 @@ out/Demo_aocs.pal (64 octets)
 out/Demo_aocs.manifest.txt (1370 octets)
 \end{lstlisting}
 Les formats et routines de chaque machine sont décrits aux
-sections~\ref{sec:sauv-vga} à~\ref{sec:sauv-to9}.
+sections~\ref{sec:sauv-vga} à~\ref{sec:sauv-to9}, et les programmes
+BASIC au chapitre~\ref{chap:basic}.
 
 \section{Convertir}
 

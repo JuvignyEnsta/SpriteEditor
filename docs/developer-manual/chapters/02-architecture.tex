@@ -46,7 +46,7 @@ L'arborescence réelle diffère légèrement de la proposition de
 vide ; le seul test d'intégration est
 \fichier{crates/sprite-formats/tests/workflow.rs}. Les décisions
 d'architecture sont consignées dans
-\fichier{docs/developer/architecture-decisions.md} (ADR-001 à ADR-049) et la
+\fichier{docs/developer/architecture-decisions.md} (ADR-001 à ADR-050) et la
 traçabilité des exigences dans \fichier{docs/requirements/traceability.md}.
 Le répertoire \fichier{examples/} contient trois projets d'exemple
 (\fichier{c64-multicolore.rsprite}, \fichier{msx1-scene.rsprite},
@@ -140,7 +140,11 @@ Trois niveaux strictement séparés (\fichier{crates/sprite-formats/src/lib.rs})
     Rust, Python adossés aux exports natifs) et \code{asm} (routines Z80,
     68000, 6809, 6502, x86 16~bits, ARM2 et, au jalon~5, Intel 8080 et
     68008 du Sinclair QL, puis 65816 de l'Apple IIGS (cc65), programmes
-    d'exemple).
+    d'exemple) ; depuis le 28~novembre 2026, \code{basic} (programmes BASIC :
+    numérotation, lignes \code{DATA} à somme de contrôle, choix
+    hexadécimal/décimal ; sous-module \code{basic::cpc} pour le Locomotive
+    BASIC, binaire Z80 relogeable) et \code{native::cpc\_dsk} (disquette
+    \code{.dsk} du CPC au format DATA), section~\ref{sec:exp-basic}.
 \end{enumerate}
 S'y ajoutent \code{matrix} (génération de la matrice de support en Markdown et
 LaTeX) et \code{error} (\code{FormatError}).
@@ -150,7 +154,10 @@ LaTeX) et \code{error} (\code{FormatError}).
 Binaire \code{sprite-cli} (\fichier{crates/sprite-cli/src/main.rs}, \crate{clap})
 exposant les sous-commandes \code{profiles}, \code{exporters}, \code{new},
 \code{info}, \code{validate}, \code{export}, \code{convert}, \code{import-png}
-et \code{matrix} (section~\ref{sec:cli}).
+et \code{matrix} (section~\ref{sec:cli}) ; depuis le 28~novembre 2026,
+\code{export} accepte des options d'exporteur (\code{-{}-opt clé=valeur},
+répétable) et \code{exporters -{}-options} les liste
+(section~\ref{sec:export-options}).
 
 \subsection{\crate{sprite-app} : application de bureau}
 
@@ -201,7 +208,10 @@ turbo~R), \fichier{enterprise} (cible
 résolution de l'Apple //e dans MAME) et
 \fichier{apple2gs} (cible \code{apple2gs}, super haute résolution 320 de
 l'Apple IIGS dans MAME, palette~0, palette par ligne et mode remplissage, puis
-octets et positions du mode 640) ; le Falcon est une cible de \fichier{atari}) qui exécute
+octets et positions du mode 640), enfin \fichier{cpc\_basic} (cible
+\code{cpc-basic}, 28~novembre 2026 : programmes BASIC exportés pour le CPC,
+chargés depuis une disquette dans cpcec, section~\ref{sec:verif-cpc-basic}) ;
+le Falcon est une cible de \fichier{atari}) qui exécute
 des exports natifs dans quatorze émulateurs : Fuse,
 VICE, cpcec, msxec, openMSX, SimCoupe, FS-UAE (A500 et A1200), Hatari,
 CSpect, dcmoto (sous wine), Oricutron, DOSBox, MAME (Archimedes,
@@ -371,6 +381,19 @@ point et non sur son index, l'export écrivant la position de cette
 couleur dans la sous-palette ; vérification dans MAME limitée à ce qui
 ne dépend pas du désaccord, avec la palette standard, et mesure de
 l'écart sur une palette distincte ; statut des exports \enquote{validé
-par tests} pour ce mode par \code{status\_for}). Aucun crate ni
-dépendance n'a été ajouté au jalon~5 : les \fichier{Cargo.toml} sont
-inchangés, seuls des modules l'ont été.
+par tests} pour ce mode par \code{status\_for}), et ADR-050 (export de
+programmes BASIC, hors cahier : un exporteur par machine et par famille
+dans le registre existant, \code{cpc-basic} et \code{cpc-basic-ext} pour
+commencer, plutôt qu'une commande dédiée ; module \code{basic} commun
+(numérotation, \code{DATA} à somme de contrôle, forme hexadécimale ou
+décimale choisie en comparant la taille des deux programmes) ; options
+d'export génériques déclarées par \code{Exporter::options()}, refusées si
+inconnues par \code{run\_export\_with}, passées par \code{-{}-opt} et
+recopiées dans le manifeste ; binaire Z80 constant assemblé en
+\code{ORG 0} avec sa liste d'opérandes à reloger, comparé par un test à
+l'assemblage de sjasmplus, sans assembleur au moment de l'export ;
+vérification par l'émulateur à partir du conteneur chargeable, disquette
+\code{.dsk} écrite par \code{native::cpc\_dsk} ; sauvegarde du fond
+différée à une seconde tranche obligatoire). Aucun crate ni
+dépendance n'a été ajouté au jalon~5 ni pour l'export BASIC : les
+\fichier{Cargo.toml} sont inchangés, seuls des modules l'ont été.

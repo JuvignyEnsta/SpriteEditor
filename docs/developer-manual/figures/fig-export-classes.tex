@@ -1,4 +1,5 @@
-% Interface des exporteurs (sprite-formats/src/export.rs, codegen.rs, native/mod.rs).
+% Interface des exporteurs (sprite-formats/src/export.rs, codegen.rs, native/mod.rs) ;
+% options d'export (ExportOption, ExportOptions, run_export_with) depuis le 28 novembre 2026.
 \begin{tikzpicture}
   \node[umltrait, text width=6.2cm, anchor=north west] (exp) at (0,0) {%
     {\tiny«trait»}\\\textbf{Exporter : Sync}\nodepart{second}%
@@ -10,6 +11,8 @@
     + description(\&self) -> \&'static str\\
     + supports(\&self, machine: \&str, mode: \&str) -> bool\\
     + is\_native(\&self) -> bool\quad{\tiny// défaut : status() != Generic}\\
+    + options(\&self) -> \&'static [ExportOption]\\
+    \hspace*{2em}{\tiny// défaut : \&[] ; 28 nov. 2026}\\
     + export(\&self, \&ExportContext<'\_>)\\
     \hspace*{2em}-> Result<ExportOutput, FormatError>};
 
@@ -19,7 +22,16 @@
     + machine : \&'static MachineProfile\\
     + mode : \&'static ModeProfile\\
     + sprites : Vec<SpriteRef>\\
-    + base : String\quad{\tiny// nom de base des fichiers}\nodepart{third}{\tiny(construit par run\_export)}};
+    + base : String\quad{\tiny// nom de base des fichiers}\\
+    + options : \&'a ExportOptions\nodepart{third}{\tiny(construit par run\_export\_with)}};
+
+  \node[umlclass, text width=4.6cm, anchor=north west] (opts) at (13.8,0) {%
+    \textbf{ExportOptions}\nodepart{second}%
+    + 0 : BTreeMap<String, String>\nodepart{third}%
+    + parse(items) -> Result\\
+    + get(nom) -> Option<\&str>\\
+    + number(nom, défaut, plage)\\
+    + flag(nom, défaut)};
 
   \node[umlclass, text width=5.4cm, below=0.7cm of ctx.south west, anchor=north west] (out) {%
     \textbf{ExportOutput}\quad{\tiny(Default)}\nodepart{second}%
@@ -31,6 +43,12 @@
     \textbf{OutputFile}\nodepart{second}%
     + name : String\\
     + bytes : Vec<u8>\nodepart{third}{\tiny(Clone, Eq)}};
+
+  \node[umlclass, text width=4.3cm, below=0.5cm of file.south west, anchor=north west] (eopt) {%
+    \textbf{ExportOption}\quad{\tiny(Copy)}\nodepart{second}%
+    + name : \&'static str\\
+    + description : \&'static str\\
+    + default : \&'static str\nodepart{third}{\tiny renvoyé par options()}};
 
   \node[umlenum, text width=3.8cm, below=0.7cm of exp.south west, anchor=north west] (status) {%
     {\tiny«enum», Ord}\\\textbf{ExportStatus}\nodepart{second}%
@@ -50,6 +68,7 @@
     C64Raw ("c64-raw", EmulatorVerified)\quad CpcLinear ("cpc-linear")\\
     Msx1Patterns ("msx1-patterns")\quad Msx2Sprites ("msx2-sprites")\\
     CpcPlusAsic ("cpcplus-asic")\quad AmigaSprites ("amiga-sprite")\\
+    CpcBasic ("cpc-basic")\quad CpcBasicExt ("cpc-basic-ext") {\rmfamily(options)}\\
     CODE\_C, CODE\_RUST, CODE\_PYTHON : CodeExporter\\
     \hspace*{2em}("code-c", "code-rust", "code-python")\\
     {\rmfamily(statut non précisé : TestedByVectors)}};
@@ -69,12 +88,14 @@
     find\_exporter(id) -> Option<\&'static dyn Exporter>\\
     exporters\_for(\&Project) -> Vec<\&'static dyn Exporter>\\
     run\_export(\&Project, exporter\_id, \&ExportScope) -> Result<Vec<OutputFile>, FormatError>\\
+    run\_export\_with(\&Project, exporter\_id, \&ExportScope, \&ExportOptions) -> Result<\dots>\quad{\rmfamily// refuse une option inconnue}\\
     write\_outputs(dir, \&[OutputFile]) -> Result<(), FormatError>\\
     native::scoped\_frames(\&Project, \&[SpriteRef]) -> Vec<ScopedFrame>\\
     offsets(sizes: impl IntoIterator<Item = usize>) -> Vec<usize>\quad{\rmfamily// débuts de frames}};
 
   \draw[uses] (exp.east |- ctx.text) -- node[mult, above]{reçoit} (ctx.west |- ctx.text);
   \draw[uses] (exp.east |- out.text) -- node[mult, above]{produit} (out.west |- out.text);
+  \draw[aggreg] (opts.west |- ctx.text) -- (ctx.east |- ctx.text);
   \draw[compose] (file.west |- out.text) -- node[mult, above]{0..*} (out.east |- out.text);
   \draw[uses] (status.north) -- (status.north |- exp.south);
   \path ($(status.north east)!0.5!(scope.north west)$) coordinate (mid);

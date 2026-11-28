@@ -616,3 +616,14 @@
   urldate = {2026-11-26},
   note    = {\texttt{ca65 V2.18}, paquet Ubuntu \texttt{cc65} 2.19-1, installé à la demande de l'utilisateur pour la routine 65816 de l'Apple {IIGS} (directive \texttt{.p816}, adressage long indirect \texttt{[dp],y}, configuration de \texttt{ld65})}
 }
+@manual{cpc-firmware,
+  title        = {The Amstrad {CPC} Firmware Guide},
+  note         = {Conventions des commandes externes (\texttt{CALL adr,p1,\dots,pn} et RSX : \texttt{A} = nombre de paramètres, \texttt{IX} $\to$ liste, dernier paramètre en \texttt{IX+0}), KL LOG EXT (\texttt{\&BCD1}) ; cité par \texttt{verification.md} ([cpc-basic]) ; AMSDOS et format DATA des disquettes : cité, avec le format CPCEMU, par le commentaire de module de \texttt{native/cpc\_dsk.rs}}
+}
+@online{ugbasic,
+  author  = {Spedaletti, Marco and contributeurs},
+  title   = {ugBASIC -- compilateur {BASIC} isomorphe pour ordinateurs rétro},
+  url     = {https://github.com/spotlessmind1975/ugbasic},
+  urldate = {2026-11-28},
+  note    = {Clone complet avec sous-modules (révision \texttt{404b791} du 2026-11-22, fichier \texttt{VERSION} : 1.18.1) dans \texttt{\textasciitilde/Logiciels/ugbasic}, construit pour la cible \texttt{cpc} (\texttt{ugbc.cpc}, chaîne z88dk) ; famille~C de l'export BASIC, sans exporteur au 28~novembre 2026}
+}

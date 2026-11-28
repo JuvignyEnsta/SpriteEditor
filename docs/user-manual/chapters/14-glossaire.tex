@@ -29,6 +29,10 @@
     (\id{hw-sprite-x1/x2/x4}).
   \item[Alpha] canal d'opacité sur 8 bits (0 = transparent, 255 = opaque).
     Seul le mode PC RGBA 32 bits en dispose. Voir aussi \emph{masque}.
+  \item[AMSDOS] système de disquette de l'Amstrad CPC (ROM du lecteur) :
+    commandes \texttt{CAT}, \texttt{LOAD}, \texttt{RUN"}\ldots{} Il réserve
+    de la mémoire, ce qui abaisse \texttt{HIMEM} à \texttt{\&A67B}
+    (chapitre~\ref{chap:basic}).
   \item[Animation] suite ordonnée de frames d'un sprite, avec une cadence
     (FPS), un mode de répétition et un sens de lecture
     (chapitre~\ref{chap:animation}).
@@ -218,6 +222,11 @@
     programmable affiche une liste d'affichage en RAM. Éditable en modes
     graphiques 352×260, 176×130 et 88×65 (points carrés) et 528×240
     (points 2:3), en 16 ou 4 couleurs (section~\ref{sec:dai}).
+  \item[DATA (ligne)] ligne d'un programme BASIC qui contient des valeurs,
+    lues dans l'ordre par \texttt{READ} et ignorées à l'exécution. Les
+    exports BASIC y écrivent la routine et les sprites, en hexadécimal ou
+    en décimal, avec une somme de contrôle par ligne
+    (section~\ref{sec:basic-data}).
   \item[Dave] circuit de l'Enterprise qui gère le son, les interruptions
     (port \texttt{\&B4}) et la pagination : les ports \texttt{\&B0} à
     \texttt{\&B3} choisissent le segment de 16~Ko vu dans chacune des quatre
@@ -236,6 +245,10 @@
   \item[Diagnostic] problème détecté par le validateur, avec une sévérité
     (erreur, avertissement, information), une localisation, une suggestion et
     un code stable (tableau~\ref{tab:diagnostics}).
+  \item[Disquette \fichier{.dsk} (CPC)] image de disquette au format
+    \enquote{MV - CPCEMU}, lue par les émulateurs de CPC. Les exports BASIC
+    du CPC en produisent une, au format DATA d'AMSDOS, qui contient le
+    programme \fichier{SPRITES.BAS} (section~\ref{sec:basic-charger}).
   \item[DLGR] double basse résolution de l'Apple~//e : 80×48 blocs de
     16 couleurs ; chaque colonne de la page texte montre un octet de la
     mémoire auxiliaire puis un octet de la mémoire principale
@@ -276,6 +289,12 @@
     demi-teintes, calculées par Denise (index 32 à 63) ; mode
     \id{amiga-ocs/sw-ehb} (sections~\ref{sec:amiga-ehb-ham}
     et~\ref{sec:ham-ehb}).
+  \item[Famille (programme BASIC)] manière dont un programme BASIC exporté
+    affiche les sprites : A, routine en \texttt{DATA} appelée par
+    \texttt{CALL} ; B, extension du BASIC (RSX \texttt{|SPRITE} sur CPC) ;
+    C, BASIC moderne compilé ; D, instructions de sprites du BASIC
+    d'origine. Seules A et B existent, pour le CPC
+    (section~\ref{sec:basic-familles}).
   \item[FIXBIAS] registre de Nick (port \texttt{\&80}, valeur 0 à 31) : en
     PIXEL et en LPIXEL 16 couleurs et en ATTRIBUTE, les couleurs 8 à 15 sont les octets de couleur
     $8 \times \text{FIXBIAS}$ à $8 \times \text{FIXBIAS} + 7$, un bloc de
@@ -324,6 +343,10 @@
     (140 points logiques en couleur) × 192 lignes, 40 octets de 7 points
     par ligne en ordre entrelacé, page~1 en
     \texttt{\$2000}--\texttt{\$3FFF} (section~\ref{sec:a2-hgr}).
+  \item[HIMEM] sur CPC, adresse du dernier octet utilisable par le BASIC
+    (\texttt{PRINT HIMEM}) : \texttt{\&A67B} avec AMSDOS. L'instruction
+    \texttt{MEMORY} l'abaisse pour protéger une zone de langage machine
+    (figure~\ref{fig:basic-cpc}).
   \item[HIRES] mode graphique de l'Oric : 240×200 pixels, 40 cellules de
     6 pixels par ligne, couleurs par attributs série.
   \item[Hold-And-Modify (HAM)] mode de l'Amiga où chaque pixel est soit un
@@ -378,6 +401,8 @@
     C'est le seul \enquote{mode vidéo} de la machine ; le programme
     d'exemple de \id{dai-asm} construit la sienne
     (section~\ref{sec:dai-liste}).
+  \item[Locomotive BASIC] BASIC en ROM de l'Amstrad CPC, langage des programmes produits par
+    \id{cpc-basic} et \id{cpc-basic-ext} (chapitre~\ref{chap:basic}).
   \item[LOCT] bit~9 de \texttt{BPLCON3} sur Amiga AGA : à~0, une écriture
     dans un registre de couleur fixe les 4 bits forts de chaque composante ;
     à~1, les 4 bits faibles.
@@ -414,6 +439,10 @@
     (section~\ref{sec:ql-mot}).
   \item[MEMO5, MEMO7] cartouches des Thomson MO5 (en \texttt{\$B000}) et TO
     (en \texttt{\$0000}) ; format du programme d'exemple de \id{thomson-asm}.
+  \item[MEMORY] instruction du Locomotive BASIC qui fixe \texttt{HIMEM} :
+    \texttt{MEMORY \&A2FF} réserve au langage machine la mémoire à partir
+    de \texttt{\&A300}. Les programmes BASIC exportés l'exécutent avant de
+    charger leur bloc (section~\ref{sec:basic-cpc-programme}).
   \item[Median cut] méthode de réduction du nombre de couleurs utilisée par
     l'import PNG et la conversion.
   \item[Mémoire auxiliaire] seconde banque de 64~Ko de l'Apple~//e,
@@ -628,6 +657,12 @@
     (\id{amiga-asm})
     (sections~\ref{sec:zx-asm} et~\ref{sec:exemples},
     chapitres~\ref{chap:tuto-sam} et~\ref{chap:tuto-atari}).\par}
+  \item[RSX] (\emph{Resident System eXtension}) sur CPC, commande ajoutée
+    au BASIC par un programme en langage machine, appelée par une barre
+    verticale : \texttt{|SPRITE,0,x,y,f}. Elle s'enregistre par la
+    fonction \texttt{KL LOG EXT} (\texttt{\&BCD1}) du firmware ;
+    \id{cpc-basic-ext} installe ainsi \texttt{|SPRITE}
+    (section~\ref{sec:basic-appel}).
   \item[\fichier{.sbt}] fichier binaire que SimCoupe charge en
     \texttt{\&8000} et exécute ; produit par sjasmplus à partir de
     l'\fichier{exemple.asm} de l'export \id{sam-asm}.
@@ -672,6 +707,10 @@
     \id{msx2-rom}, \id{msx2-bitmap-asm}, \id{msx2plus-rom}, \id{cpcplus-cpr},
     \id{ep-asm}, \id{next-nex} (option \texttt{-{}-zxnext}) et \id{dai-asm}
     (option \texttt{-{}-i8080} : jeu d'instructions du 8080 seulement).
+  \item[Somme de contrôle] valeur calculée à partir des données et écrite à
+    côté d'elles pour détecter une erreur. Dans les exports BASIC, chaque
+    ligne \texttt{DATA} se termine par la somme de ses octets ; le chargeur
+    la recalcule (\enquote{Erreur dans la ligne DATA} en cas d'écart).
   \item[Sous-palette] en mode 640 de l'Apple IIGS, groupe de 4 entrées
     consécutives de la palette de la ligne (0--3, 4--7, 8--11 ou 12--15)
     dans lequel la valeur de 2~bits d'un point choisit sa couleur. La

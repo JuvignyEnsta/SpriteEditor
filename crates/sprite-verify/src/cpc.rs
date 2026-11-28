@@ -53,7 +53,7 @@ pub(crate) fn screen_addr(y: u32, xb: u32) -> usize {
 }
 
 /// Projet de test pour un mode.
-fn test_project(mode_id: &str, size: Size) -> Result<Project, String> {
+pub(crate) fn test_project(mode_id: &str, size: Size) -> Result<Project, String> {
     let (_, mode) = find_mode("cpc", mode_id).ok_or("profil absent")?;
     let mut p = Project::new("verif-cpc", "cpc", mode_id, default_palette(mode), size, 0)
         .map_err(|e| e.to_string())?;
@@ -71,7 +71,7 @@ fn test_project(mode_id: &str, size: Size) -> Result<Project, String> {
     Ok(p)
 }
 
-fn classify(c: Rgba8) -> u32 {
+pub(crate) fn classify(c: Rgba8) -> u32 {
     PALETTE
         .iter()
         .min_by_key(|p| p.rgb.distance2(c))

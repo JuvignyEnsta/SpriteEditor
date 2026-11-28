@@ -128,6 +128,104 @@ pub struct ExportContext<'a> {
     pub sprites: Vec<SpriteRef>,
     /// Nom de base des fichiers.
     pub base: String,
+    /// Options d'export (`--opt clé=valeur`), déjà vérifiées contre
+    /// [`Exporter::options`].
+    pub options: &'a ExportOptions,
+}
+
+/// Option acceptée par un exporteur : nom, description française, valeur
+/// par défaut (texte affiché).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ExportOption {
+    /// Nom (`clé` de `--opt clé=valeur`).
+    pub name: &'static str,
+    /// Description et valeurs admises.
+    pub description: &'static str,
+    /// Valeur par défaut, telle qu'affichée.
+    pub default: &'static str,
+}
+
+/// Options d'export fournies par l'utilisateur (`clé=valeur`).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ExportOptions(pub std::collections::BTreeMap<String, String>);
+
+impl ExportOptions {
+    /// Lit des options `clé=valeur`.
+    ///
+    /// # Erreurs
+    /// Option sans `=` ou clé vide.
+    pub fn parse<'s>(items: impl IntoIterator<Item = &'s str>) -> Result<Self, FormatError> {
+        let mut map = std::collections::BTreeMap::new();
+        for item in items {
+            let (k, v) = item.split_once('=').ok_or_else(|| {
+                FormatError::Unsupported(format!("option « {item} » : forme attendue clé=valeur"))
+            })?;
+            if k.trim().is_empty() {
+                return Err(FormatError::Unsupported(format!(
+                    "option « {item} » sans clé"
+                )));
+            }
+            map.insert(k.trim().to_owned(), v.trim().to_owned());
+        }
+        Ok(Self(map))
+    }
+
+    /// Valeur texte d'une option.
+    pub fn get(&self, name: &str) -> Option<&str> {
+        self.0.get(name).map(String::as_str)
+    }
+
+    /// Valeur entière d'une option (décimal, `&`/`$`/`0x` hexadécimal),
+    /// ou `default`.
+    ///
+    /// # Erreurs
+    /// Valeur non numérique ou hors de `range`.
+    pub fn number(
+        &self,
+        name: &str,
+        default: u32,
+        range: std::ops::RangeInclusive<u32>,
+    ) -> Result<u32, FormatError> {
+        let Some(text) = self.get(name) else {
+            return Ok(default);
+        };
+        let t = text.trim();
+        let parsed = if let Some(h) = t
+            .strip_prefix('&')
+            .or_else(|| t.strip_prefix('$'))
+            .or_else(|| t.strip_prefix("0x"))
+        {
+            u32::from_str_radix(h, 16)
+        } else {
+            t.parse()
+        };
+        let v = parsed.map_err(|_| {
+            FormatError::Unsupported(format!("option {name} : « {text} » n'est pas un nombre"))
+        })?;
+        if !range.contains(&v) {
+            return Err(FormatError::Unsupported(format!(
+                "option {name} : {v} hors de {}–{}",
+                range.start(),
+                range.end()
+            )));
+        }
+        Ok(v)
+    }
+
+    /// Valeur oui/non d'une option, ou `default`.
+    ///
+    /// # Erreurs
+    /// Valeur autre que oui/non (ou 1/0, true/false).
+    pub fn flag(&self, name: &str, default: bool) -> Result<bool, FormatError> {
+        match self.get(name).map(str::to_lowercase).as_deref() {
+            None => Ok(default),
+            Some("oui" | "1" | "true" | "yes") => Ok(true),
+            Some("non" | "0" | "false" | "no") => Ok(false),
+            Some(v) => Err(FormatError::Unsupported(format!(
+                "option {name} : « {v} » (oui ou non attendu)"
+            ))),
+        }
+    }
 }
 
 /// Contenu produit par un exporteur avant ajout du manifeste.
@@ -177,6 +275,10 @@ pub trait Exporter: Sync {
     fn is_native(&self) -> bool {
         self.status() != ExportStatus::Generic
     }
+    /// Options acceptées (`--opt clé=valeur`) ; aucune par défaut.
+    fn options(&self) -> &'static [ExportOption] {
+        &[]
+    }
     /// Produit les fichiers.
     ///
     /// # Erreurs
@@ -194,6 +296,8 @@ static EXPORTERS: &[&dyn Exporter] = &[
     &C64Raw,
     &CpcLinear,
     &CpcAsm,
+    &CpcBasic,
+    &CpcBasicExt,
     &SamLinear,
     &SamAsm,
     &AtariPlanar,
@@ -272,6 +376,20 @@ pub fn run_export(
     exporter_id: &str,
     scope: &ExportScope,
 ) -> Result<Vec<OutputFile>, FormatError> {
+    run_export_with(project, exporter_id, scope, &ExportOptions::default())
+}
+
+/// Comme [`run_export`], avec des options d'export (`--opt clé=valeur`).
+///
+/// # Erreurs
+/// Celles de [`run_export`] ; option inconnue de l'exporteur ou valeur
+/// invalide.
+pub fn run_export_with(
+    project: &Project,
+    exporter_id: &str,
+    scope: &ExportScope,
+    options: &ExportOptions,
+) -> Result<Vec<OutputFile>, FormatError> {
     let exporter = find_exporter(exporter_id)
         .ok_or_else(|| FormatError::Unsupported(format!("exporteur « {exporter_id} » inconnu")))?;
     let (machine, mode) = find_mode(&project.machine, &project.mode).ok_or_else(|| {
@@ -297,6 +415,22 @@ pub fn run_export(
             first,
         });
     }
+    if let Some(unknown) = options
+        .0
+        .keys()
+        .find(|k| !exporter.options().iter().any(|o| o.name == k.as_str()))
+    {
+        let known: Vec<&str> = exporter.options().iter().map(|o| o.name).collect();
+        return Err(FormatError::Unsupported(format!(
+            "option « {unknown} » inconnue de « {} » (options : {})",
+            exporter.id(),
+            if known.is_empty() {
+                "aucune".to_owned()
+            } else {
+                known.join(", ")
+            }
+        )));
+    }
     let sprites = scope.sprites(project);
     for s in &sprites {
         project.sprite(*s)?;
@@ -307,6 +441,7 @@ pub fn run_export(
         mode,
         sprites,
         base: scope.base_name(project),
+        options,
     };
     let out = exporter.export(&ctx)?;
     let mut files = out.files;
@@ -333,6 +468,10 @@ pub fn run_export(
             "ATTENTION   : {} erreur(s) de conformité ; cet export générique ne garantit pas la compatibilité.",
             report.error_count()
         );
+    }
+    if !options.0.is_empty() {
+        let list: Vec<String> = options.0.iter().map(|(k, v)| format!("{k}={v}")).collect();
+        let _ = writeln!(m, "options     : {}", list.join(", "));
     }
     let _ = writeln!(m, "\n## Format\n{}", exporter.description());
     if !out.manifest.is_empty() {
@@ -4495,6 +4634,264 @@ impl Exporter for AtariAsm {
     }
 }
 
+/// Options des exports BASIC du CPC.
+const CPC_BASIC_OPTIONS: &[ExportOption] = &[
+    ExportOption {
+        name: "adresse",
+        description: "adresse de chargement du bloc (décimal ou &hex)",
+        default: "la plus haute sous HIMEM (&A67B)",
+    },
+    ExportOption {
+        name: "ligne",
+        description: "premier numéro de ligne",
+        default: "10",
+    },
+    ExportOption {
+        name: "pas",
+        description: "pas de numérotation",
+        default: "10",
+    },
+    ExportOption {
+        name: "exemple",
+        description: "ajouter le programme d'exemple (oui/non)",
+        default: "oui",
+    },
+    ExportOption {
+        name: "data",
+        description: "forme des DATA : auto, hex ou decimal",
+        default: "auto (la plus compacte)",
+    },
+    ExportOption {
+        name: "frames",
+        description: "frames exportées de chaque sprite, « a-b » (numéros à partir de 0)",
+        default: "toutes",
+    },
+];
+
+/// Intervalle de frames de l'option `frames` (« a-b » ou « n »).
+fn frame_range(options: &ExportOptions) -> Result<Option<(usize, usize)>, FormatError> {
+    let Some(text) = options.get("frames") else {
+        return Ok(None);
+    };
+    let bad =
+        || FormatError::Unsupported(format!("option frames : « {text} » (forme a-b attendue)"));
+    let (a, b) = text.split_once('-').unwrap_or((text, text));
+    let a: usize = a.trim().parse().map_err(|_| bad())?;
+    let b: usize = b.trim().parse().map_err(|_| bad())?;
+    if a > b {
+        return Err(bad());
+    }
+    Ok(Some((a, b)))
+}
+
+/// Programme Locomotive BASIC (familles A et B) et disque `.dsk`.
+fn cpc_basic_export(
+    ctx: &ExportContext<'_>,
+    family: crate::basic::cpc::Family,
+) -> Result<ExportOutput, FormatError> {
+    use crate::basic::cpc::{Example, Params, SpriteData, program};
+    let mode = cpc::CpcMode::from_profile(ctx.mode.id)
+        .ok_or_else(|| FormatError::Unsupported(ctx.mode.id.into()))?;
+    let (mode_num, shift) = match mode {
+        cpc::CpcMode::Mode0 => (0u8, 1u8),
+        cpc::CpcMode::Mode1 => (1, 2),
+        cpc::CpcMode::Mode2 => (2, 3),
+    };
+    let range = frame_range(ctx.options)?;
+    let mut sprites = Vec::new();
+    let mut manifest = Vec::new();
+    for (n, &sref) in ctx.sprites.iter().enumerate() {
+        let sprite = ctx.project.sprite(sref)?;
+        let frames: Vec<_> = scoped_frames(ctx.project, &[sref])
+            .into_iter()
+            .enumerate()
+            .filter(|(i, _)| range.is_none_or(|(a, b)| (a..=b).contains(i)))
+            .map(|(_, f)| f)
+            .collect();
+        if frames.is_empty() {
+            return Err(FormatError::Unsupported(format!(
+                "sprite « {} » : aucune frame dans l'intervalle demandé",
+                sprite.name
+            )));
+        }
+        let wb = sprite.size.width / mode.pixels_per_byte();
+        if wb > 80 || sprite.size.height > 200 {
+            return Err(FormatError::Unsupported(format!(
+                "sprite « {} » plus grand que l'écran",
+                sprite.name
+            )));
+        }
+        let encoded = frames
+            .iter()
+            .map(|f| cpc::encode_frame(mode, f.frame, true, ctx.mode.transparency))
+            .collect::<Result<Vec<_>, _>>()?;
+        manifest.push(format!(
+            "sprite {n} : « {} », {}×{} points, {} frame(s), {} octets par frame (masque, donnée)",
+            sprite.name,
+            sprite.size.width,
+            sprite.size.height,
+            encoded.len(),
+            encoded[0].len()
+        ));
+        sprites.push(SpriteData {
+            frames: encoded,
+            width_bytes: wb as u8,
+            height: sprite.size.height as u8,
+            shift,
+        });
+    }
+    let first = ctx
+        .sprites
+        .first()
+        .map(|r| ctx.project.sprite(*r))
+        .transpose()?
+        .ok_or_else(|| FormatError::Unsupported("aucun sprite".into()))?;
+    let example = if ctx.options.flag("exemple", true)? {
+        let cc = ColorContext::for_sprite(ctx.mode, ctx.project, first);
+        Some(Example {
+            mode: mode_num,
+            inks: cc.codes.iter().map(|c| c.0).collect(),
+            width: first.size.width,
+            height: first.size.height,
+            frames: sprites[0].frames.len() as u32,
+            fps: first.animations.first().map_or(8.0, |a| a.fps),
+        })
+    } else {
+        None
+    };
+    let (start, step) = crate::basic::numbering(ctx.options, 65000)?;
+    let base = match ctx.options.get("adresse") {
+        Some(_) => Some(ctx.options.number("adresse", 0, 0x0400..=0xFF00)? as u16),
+        None => None,
+    };
+    let title = format!(
+        "{} - CPC mode {mode_num}",
+        crate::basic::ascii_text(&ctx.project.name)
+    );
+    let g = program(&Params {
+        family,
+        base,
+        start,
+        step,
+        data: crate::basic::data_choice(ctx.options)?,
+        example,
+        sprites: &sprites,
+        title: &title,
+    })?;
+    let ascii = crate::native::cpc_dsk::basic_ascii(&g.text);
+    let dsk = crate::native::cpc_dsk::build(&[crate::native::cpc_dsk::DskFile {
+        name: "SPRITES.BAS",
+        bytes: &ascii,
+    }])?;
+    let bas_name = format!("{}.bas", ctx.base);
+    manifest.insert(
+        0,
+        format!(
+            "{bas_name} : Locomotive BASIC (CPC 464/664/6128), {} ; bloc de {} octets en &{:04X}–&{:04X} (MEMORY &{:04X}) ; DATA en {} ({} caractères, {} en {}).",
+            match family {
+                crate::basic::cpc::Family::Call =>
+                    format!("CALL &{:04X},sprite,x,y,frame", g.base.wrapping_add(3)),
+                crate::basic::cpc::Family::Rsx =>
+                    format!("CALL &{:04X} installe |SPRITE ; |SPRITE,sprite,x,y,frame", g.base),
+            },
+            g.blob_len,
+            g.base,
+            g.base as usize + g.blob_len - 1,
+            g.base.wrapping_sub(1),
+            g.data.label(),
+            g.text.len(),
+            g.other_len,
+            match g.data {
+                crate::basic::DataFormat::Hex => "décimal",
+                crate::basic::DataFormat::Decimal => "hexadécimal",
+            }
+        ),
+    );
+    manifest.push(format!(
+        "{}.dsk : disquette au format DATA contenant SPRITES.BAS (ASCII) ; RUN\"SPRITES lance le programme (cpcec le lance seul).",
+        ctx.base
+    ));
+    if let Some(l) = g.example_line {
+        manifest.push(format!(
+            "exemple à partir de la ligne {l} : premier sprite au centre, frames enchaînées ; la fenêtre #1 (CLS #1) efface la frame précédente."
+        ));
+    }
+    Ok(ExportOutput {
+        files: vec![
+            OutputFile {
+                name: bas_name,
+                bytes: ascii[..ascii.len() - 1].to_vec(),
+            },
+            OutputFile {
+                name: format!("{}.dsk", ctx.base),
+                bytes: dsk,
+            },
+        ],
+        manifest,
+        records: Vec::new(),
+    })
+}
+
+/// Amstrad CPC, BASIC famille A : routine en DATA, `CALL`.
+pub struct CpcBasic;
+
+impl Exporter for CpcBasic {
+    fn id(&self) -> &'static str {
+        "cpc-basic"
+    }
+    fn name(&self) -> &'static str {
+        "Amstrad CPC : programme Locomotive BASIC (routine en DATA, CALL)"
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::EmulatorVerified
+    }
+    fn description(&self) -> &'static str {
+        "Programme BASIC texte (.bas, CR LF) et disquette .dsk : chargeur des DATA (somme de contrôle par \
+         ligne, hexadécimal ou décimal selon l'empreinte), MEMORY, puis CALL base+3,sprite,x,y,frame (x en \
+         points du mode, y = ligne 0–199 depuis le haut). Binaire Z80 relogé : préambule, cpc_draw_masked, \
+         cpc_scr_addr, table des sprites et frames cpc-linear masquées. Un sprite qui sortirait de \
+         l'écran n'est pas dessiné. Exemple : mode, encres, animation du premier sprite au centre. \
+         Vérifié dans cpcec (sprite-verify cpc-basic, modes 0 à 2)."
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        machine == "cpc" && cpc::CpcMode::from_profile(mode).is_some()
+    }
+    fn options(&self) -> &'static [ExportOption] {
+        CPC_BASIC_OPTIONS
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        cpc_basic_export(ctx, crate::basic::cpc::Family::Call)
+    }
+}
+
+/// Amstrad CPC, BASIC famille B : RSX `|SPRITE`.
+pub struct CpcBasicExt;
+
+impl Exporter for CpcBasicExt {
+    fn id(&self) -> &'static str {
+        "cpc-basic-ext"
+    }
+    fn name(&self) -> &'static str {
+        "Amstrad CPC : programme Locomotive BASIC avec l'extension |SPRITE (RSX)"
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::EmulatorVerified
+    }
+    fn description(&self) -> &'static str {
+        "Comme cpc-basic, mais CALL base installe la commande RSX |SPRITE (KL LOG EXT, &BCD1) : \
+         |SPRITE,sprite,x,y,frame affiche la frame (même binaire, même convention de paramètres)."
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        CpcBasic.supports(machine, mode)
+    }
+    fn options(&self) -> &'static [ExportOption] {
+        CPC_BASIC_OPTIONS
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        cpc_basic_export(ctx, crate::basic::cpc::Family::Rsx)
+    }
+}
+
 /// SAM Coupé MODE 1 à 4 : sprite masqué (+ attributs en MODE 1/2) et CLUT.
 pub struct SamLinear;
 
@@ -6150,6 +6547,74 @@ mod tests {
         let bin = std::fs::read(dir.join("exemple.bin")).unwrap();
         assert_eq!(&bin[..3], &[0x78, 0x18, 0xFB]);
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// CPC BASIC : programme et disquette produits, options vérifiées
+    /// (frames, data, adresse, option inconnue refusée).
+    #[test]
+    fn cpc_basic_exports_and_options() {
+        let mut p = project("cpc", "sw-mode1");
+        let size = p.sheets[0].sprites[0].size;
+        let f = p.frame_mut(SpriteRef::new(0, 0).anim(0).frame(0)).unwrap();
+        for q in size.rect().points() {
+            f.paint(
+                q,
+                Ink::Color((q.x as u32 + q.y as u32) % 4),
+                Transparency::Mask,
+            );
+        }
+        for id in ["cpc-basic", "cpc-basic-ext"] {
+            let files = run_export(&p, id, &ExportScope::Project).unwrap();
+            let bas = files.iter().find(|f| f.name.ends_with(".bas")).unwrap();
+            let text = String::from_utf8_lossy(&bas.bytes);
+            assert!(text.contains("MEMORY &"), "{id}");
+            assert!(text.contains("\r\n"), "{id} : fins de ligne CR LF");
+            if id == "cpc-basic-ext" {
+                assert!(text.contains("|SPRITE,0,x,y,f"));
+            } else {
+                assert!(text.contains("CALL &"));
+            }
+            let dsk = files.iter().find(|f| f.name.ends_with(".dsk")).unwrap();
+            assert_eq!(dsk.bytes.len(), 256 + 40 * 0x1300);
+            assert_eq!(&dsk.bytes[256 + 256 + 1..256 + 256 + 12], b"SPRITES BAS");
+        }
+        let opts = |list: &[&str]| ExportOptions::parse(list.iter().copied()).unwrap();
+        let files = run_export_with(
+            &p,
+            "cpc-basic",
+            &ExportScope::Project,
+            &opts(&[
+                "data=decimal",
+                "adresse=&9000",
+                "ligne=100",
+                "pas=5",
+                "exemple=non",
+            ]),
+        )
+        .unwrap();
+        let text = String::from_utf8_lossy(&files[0].bytes).into_owned();
+        assert!(text.starts_with("100 "));
+        assert!(text.contains("MEMORY &8FFF"));
+        assert!(!text.contains("MODE 1"));
+        assert!(!text.contains("DATA \""));
+        assert!(
+            run_export_with(
+                &p,
+                "cpc-basic",
+                &ExportScope::Project,
+                &opts(&["inconnue=1"])
+            )
+            .is_err()
+        );
+        assert!(
+            run_export_with(
+                &p,
+                "cpc-basic",
+                &ExportScope::Project,
+                &opts(&["frames=5-6"])
+            )
+            .is_err()
+        );
     }
 
     /// Apple IIGS en mode 640 : octet de ligne $80, 4 points par octet,

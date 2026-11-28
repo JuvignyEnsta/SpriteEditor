@@ -45,7 +45,8 @@ crates/
                                 msx2_bitmap,msx2plus,cpcplus,amiga,
                                 amiga_planar,sam,atari,next,thomson,oric,
                                 archimedes,enterprise,dai,ql,apple2,
-                                apple2gs}.rs
+                                apple2gs,cpc_dsk}.rs
+                        basic/{mod,cpc}.rs
   sprite-formats/tests/ workflow.rs
   sprite-cli/src/       main.rs
   sprite-app/src/       main.rs app.rs document.rs canvas.rs panels.rs
@@ -56,7 +57,7 @@ crates/
                         msx2plus_yae.rs sam.rs
                         amiga.rs aga.rs amiga_sw.rs atari.rs next.rs
                         oric.rs thomson.rs vga.rs archimedes.rs enterprise.rs
-                        dai.rs ql.rs apple2.rs apple2gs.rs
+                        dai.rs ql.rs apple2.rs apple2gs.rs cpc_basic.rs
 docs/
   developer/            architecture-decisions.md
   requirements/         traceability.md
@@ -185,6 +186,10 @@ docs/
     ordre et produit un fichier \code{.iff} par frame.
   \item[Identifiant stable] \code{Sprite::id}, qui ne change pas quand on
     ajoute ou supprime d'autres sprites ; référencé par les placements.
+  \item[Ligne \code{DATA}] ligne d'un programme BASIC dont les valeurs sont
+    lues par \code{READ} ; dans les exports BASIC, un bloc d'octets (en
+    hexadécimal ou en décimal) suivi de sa somme de contrôle
+    (section~\ref{sec:basic-data}).
   \item[Liste d'affichage (DAI)] description de l'écran en RAM, lue par le
     générateur graphique à adresses décroissantes depuis \hex{\&BFFF} :
     par ligne, octet de mode, octet de contrôle de couleur (un registre
@@ -236,10 +241,17 @@ docs/
   \item[Placement] frame d'un sprite positionnée dans une scène
     (\code{Placement}) ; l'indice donne la priorité (0 = devant).
   \item[Planche] regroupement de sprites (\code{Sheet}).
+  \item[Relogement] ajout de l'adresse de chargement aux opérandes absolus
+    d'un binaire assemblé en \code{ORG 0} (\code{CPCB\_RELOC} pour le bloc
+    chargé par les programmes BASIC du CPC, section~\ref{sec:basic-cpc-blob}).
   \item[Remplissage (IIGS)] mode du VGC (bit~5 du SCB, mode 320) où un
     point de valeur~0 répète la couleur du point de gauche ; mode
     \code{sw-shr320-fill}, contrainte \code{Constraint::FillMode}, module
     \code{sprite\_hardware::fill} (ADR-048).
+  \item[RSX] \emph{Resident System Extension} du CPC : commande ajoutée au
+    BASIC par KL LOG EXT (\hex{\&BCD1}) et appelée par \code{|NOM,p1,…};
+    \code{|SPRITE} de l'export \code{cpc-basic-ext}
+    (section~\ref{sec:basic-cpc-blob}).
   \item[Révision] compteur \code{Document::revision}, clé des caches de rendu
     et de validation.
   \item[SCB (IIGS)] octet de contrôle de ligne de la super haute
