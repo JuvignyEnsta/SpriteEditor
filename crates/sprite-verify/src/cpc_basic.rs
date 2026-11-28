@@ -4,7 +4,9 @@
 //! Le programme exporté (sans exemple, `--opt exemple=non`) est complété de
 //! lignes de vérification : `MODE` et encres, fond à motif (`&5A`) autour
 //! des positions de test, affichage de la frame 0 puis de la frame 1 du
-//! sprite de test, et un appel hors de l'écran qui ne doit rien dessiner.
+//! sprite de test, un appel hors de l'écran qui ne doit rien dessiner, et
+//! un test des tampons de fond : affichage sauvegardé par-dessus un autre
+//! sprite, restauré (deux fois), puis affichage sauvegardé laissé.
 //! Le tout est placé sur une disquette (`cpc_dsk`), que cpcec lance seul ;
 //! la fenêtre est capturée et comparée **point par point** au modèle de la
 //! mémoire écran (mêmes conventions que `sprite-verify cpc`).
@@ -23,6 +25,10 @@ use std::process::Command;
 
 /// Octet de fond autour des positions de test.
 const FILL: u8 = 0x5A;
+/// Zone du test de sauvegarde du fond (ligne, colonne d'octet) et écart
+/// vertical entre ses deux affichages conservés.
+const BG: (u8, u8) = (150, 20);
+const BG_SPAN: u32 = 20;
 
 fn run_case(
     dir: &Path,
@@ -76,12 +82,21 @@ fn run_case(
         "cpc-basic-ext" => format!("|SPRITE,0,{x},{y},{f}"),
         _ => format!("CALL &{:04X},0,{x},{y},{f}", base + 3),
     };
+    // Affichage avec sauvegarde du fond dans le tampon 0, et restauration.
+    let show_save = |x: u32, y: u32, f: u32| match exporter {
+        "cpc-basic-ext" => format!("|SPRITE,0,0,{x},{y},{f}"),
+        _ => format!("CALL &{:04X},0,0,{x},{y},{f}", base + 3),
+    };
+    let restore = match exporter {
+        "cpc-basic-ext" => "|EFFACE,0".to_owned(),
+        _ => format!("CALL &{:04X},0", base + 6),
+    };
     let mut extra = vec![format!("30000 MODE {mode_num}:BORDER 0:{}", inks.join(":"))];
     let mut line = 30010;
-    for &(y0, c0) in &POSITIONS {
+    for &(y0, c0) in POSITIONS.iter().chain([&BG]) {
         let (r0, r1) = (
             u32::from(y0).saturating_sub(2),
-            (u32::from(y0) + size.height + 1).min(199),
+            (u32::from(y0) + BG_SPAN + size.height + 1).min(199),
         );
         let (k0, k1) = (
             u32::from(c0).saturating_sub(1),
@@ -103,6 +118,20 @@ fn run_case(
     // rien ne doit être dessiné.
     extra.push(format!("{line} {}", show(640 - ppb, 195, 0)));
     line += 10;
+    // Fond : frame 0 en BG ; frame 1 sauvée par-dessus (4 lignes plus bas),
+    // puis restaurée (deux fois : la seconde ne fait rien) ; frame 1 sauvée
+    // en BG + BG_SPAN, laissée.
+    let (by, bx) = (u32::from(BG.0), u32::from(BG.1) * ppb);
+    for cmd in [
+        show(bx, by, 0),
+        show_save(bx, by + 4, 1),
+        restore.clone(),
+        restore.clone(),
+        show_save(bx, by + BG_SPAN, 1),
+    ] {
+        extra.push(format!("{line} {cmd}"));
+        line += 10;
+    }
     extra.push(format!("{line} GOTO {line}"));
     let program = format!("{text}{}\n", extra.join("\n"));
     std::fs::write(dir.join(format!("{exporter}-mode{mode_num}.bas")), &program)
@@ -124,19 +153,27 @@ fn run_case(
         .collect::<Result<_, _>>()
         .map_err(|e| e.to_string())?;
     let mut mem = vec![0u8; 0x4000];
-    for &(y0, c0) in &POSITIONS {
-        for y in u32::from(y0).saturating_sub(2)..=(u32::from(y0) + size.height + 1).min(199) {
+    for &(y0, c0) in POSITIONS.iter().chain([&BG]) {
+        for y in
+            u32::from(y0).saturating_sub(2)..=(u32::from(y0) + BG_SPAN + size.height + 1).min(199)
+        {
             for x in u32::from(c0).saturating_sub(1)..=(u32::from(c0) + wb).min(79) {
                 mem[screen_addr(y, x)] = FILL;
             }
         }
     }
-    for (n, &(y0, c0)) in POSITIONS.iter().enumerate() {
+    let placed = [
+        (u32::from(POSITIONS[0].0), u32::from(POSITIONS[0].1), 0usize),
+        (u32::from(POSITIONS[1].0), u32::from(POSITIONS[1].1), 1),
+        (u32::from(BG.0), u32::from(BG.1), 0),
+        (u32::from(BG.0) + BG_SPAN, u32::from(BG.1), 1),
+    ];
+    for &(y0, c0, n) in &placed {
         let data = &frames[n];
         let mut i = 0;
         for row in 0..size.height {
             for c in 0..wb {
-                let a = screen_addr(u32::from(y0) + row, u32::from(c0) + c);
+                let a = screen_addr(y0 + row, c0 + c);
                 mem[a] = (mem[a] & data[i]) | data[i + 1];
                 i += 2;
             }
@@ -176,7 +213,7 @@ fn run_case(
     }
     let mut details = vec![
         format!(
-            "{exporter}, mode {mode_num} : sprite {}×{}, frames 0 et 1 aux positions (ligne, octet) {POSITIONS:?}, bloc en &{base:04X}, appel hors écran ignoré",
+            "{exporter}, mode {mode_num} : sprite {}×{}, frames 0 et 1 aux positions (ligne, octet) {POSITIONS:?}, bloc en &{base:04X}, appel hors écran ignoré ; fond sauvé puis restauré en {BG:?}",
             size.width, size.height
         ),
         format!("  écran cpcec ↔ attendu ({width_px}×200) : {mismatches} pixel(s) différent(s)"),

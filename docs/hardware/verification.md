@@ -582,6 +582,25 @@ six cas (familles A et B, HGR, LGR, DLGR). Programmes d'exemple lancés
 de la même façon : HGR et LGR animés, deux frames disjointes jamais
 visibles ensemble (effacement correct) ; DLGR, frames côte à côte.
 
+**Sauvegarde du fond (seconde tranche, 2026-11-28).** Option `fonds`
+(0 à 16 tampons, 1 par défaut). Famille A : `CALL base+3,fond,s,x,y,f`
+(5 paramètres) sauve la zone d'écran recouverte dans le tampon `fond`
+puis affiche ; `CALL base+6,fond` la restaure et libère le tampon ;
+`CALL base+3,s,x,y,f` (4 paramètres) affiche sans sauvegarder. Famille
+B : `|SPRITE,fond,s,x,y,f` et nouvelle RSX `|EFFACE,fond`. Fiche d'un
+tampon : indicateur, adresse écran, largeur, hauteur, octets (5 + plus
+grande largeur × plus grande hauteur) ; tampons en fin de bloc, non
+chargés par les `DATA` (le programme remet leurs indicateurs à 0) ;
+en-tête (adresse, taille, nombre) écrit dans le préambule à l'export.
+Copie ligne par ligne avec le pas de l'écran (+`&800`, `+&C050` en fin de
+rangée). L'exemple utilise `|EFFACE,0:|SPRITE,0,0,x,y,f` au lieu de la
+fenêtre `CLS #1`. Vérification : `sprite-verify cpc-basic` ajoute une zone
+(ligne 150, octet 20) où la frame 0 est affichée, la frame 1 sauvée
+par-dessus (4 lignes plus bas) puis restaurée deux fois (la seconde ne
+fait rien), puis la frame 1 sauvée 20 lignes plus bas et laissée :
+**0 pixel différent** dans les six cas ; exemple (sprite à deux frames
+disjointes) : jamais les deux moitiés à l'écran.
+
 ### [cpc-asic] Amstrad CPC Plus / GX4000 — sprites de l'ASIC (jalon 2)
 
 | Point | Valeur retenue | Confiance |

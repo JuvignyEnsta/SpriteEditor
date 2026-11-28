@@ -6099,6 +6099,11 @@ const CPC_BASIC_OPTIONS: &[ExportOption] = &[
         description: "frames exportées de chaque sprite, « a-b » (numéros à partir de 0)",
         default: "toutes",
     },
+    ExportOption {
+        name: "fonds",
+        description: "tampons de fond (0 à 16) : sauvegarde de ce que recouvre un affichage, pour l'effacer",
+        default: "1",
+    },
 ];
 
 /// Intervalle de frames de l'option `frames` (« a-b » ou « n »).
@@ -6208,6 +6213,7 @@ fn cpc_basic_export(
         step,
         data: crate::basic::data_choice(ctx.options)?,
         example,
+        slots: crate::basic::slots(ctx.options)?,
         sprites: &sprites,
         title: &title,
     })?;
@@ -6244,9 +6250,30 @@ fn cpc_basic_export(
         "{}.dsk : disquette au format DATA contenant SPRITES.BAS (ASCII) ; RUN\"SPRITES lance le programme (cpcec le lance seul).",
         ctx.base
     ));
+    if let Some((at, size)) = g.slots_at {
+        manifest.push(format!(
+            "fonds : {} tampon(s) de {size} octets en &{at:04X} ; {}.",
+            crate::basic::slots(ctx.options)?,
+            match family {
+                crate::basic::cpc::Family::Call => format!(
+                    "CALL &{:04X},fond,sprite,x,y,frame sauve le fond puis affiche, CALL &{:04X},fond le restaure",
+                    g.base.wrapping_add(3),
+                    g.base.wrapping_add(6)
+                ),
+                crate::basic::cpc::Family::Rsx => {
+                    "|SPRITE,fond,sprite,x,y,frame sauve le fond puis affiche, |EFFACE,fond le restaure".to_owned()
+                }
+            }
+        ));
+    }
     if let Some(l) = g.example_line {
         manifest.push(format!(
-            "exemple à partir de la ligne {l} : premier sprite au centre, frames enchaînées ; la fenêtre #1 (CLS #1) efface la frame précédente."
+            "exemple à partir de la ligne {l} : premier sprite au centre, frames enchaînées ; {}.",
+            if g.slots_at.is_some() {
+                "le tampon de fond 0 restaure ce que la frame précédente recouvrait"
+            } else {
+                "la fenêtre #1 (CLS #1) efface la frame précédente"
+            }
         ));
     }
     Ok(ExportOutput {
@@ -8009,10 +8036,30 @@ mod tests {
             assert!(text.contains("MEMORY &"), "{id}");
             assert!(text.contains("\r\n"), "{id} : fins de ligne CR LF");
             if id == "cpc-basic-ext" {
-                assert!(text.contains("|SPRITE,0,x,y,f"));
+                // Fond sauvegardé par défaut (un tampon).
+                assert!(text.contains("|EFFACE,0:|SPRITE,0,0,x,y,f"));
             } else {
                 assert!(text.contains("CALL &"));
             }
+            let files0 = run_export_with(
+                &p,
+                id,
+                &ExportScope::Project,
+                &ExportOptions::parse(["fonds=0"]).unwrap(),
+            )
+            .unwrap();
+            let text0 = String::from_utf8_lossy(&files0[0].bytes).into_owned();
+            assert!(text0.contains("CLS #1"), "{id} sans tampon");
+            assert!(!text0.contains("tampons de fond"), "{id}");
+            assert!(
+                run_export_with(
+                    &p,
+                    id,
+                    &ExportScope::Project,
+                    &ExportOptions::parse(["fonds=17"]).unwrap()
+                )
+                .is_err()
+            );
             let dsk = files.iter().find(|f| f.name.ends_with(".dsk")).unwrap();
             assert_eq!(dsk.bytes.len(), 256 + 40 * 0x1300);
             assert_eq!(&dsk.bytes[256 + 256 + 1..256 + 256 + 12], b"SPRITES BAS");

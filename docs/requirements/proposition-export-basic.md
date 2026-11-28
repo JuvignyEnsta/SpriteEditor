@@ -197,3 +197,18 @@ Archimedes (BBC BASIC et sprites RISC OS), PC (QBasic `PUT`, QB64), Next
 | 2026-11-28 | Apple //e | A (`a2-basic` : `CALL 24576`) et B (`a2-basic-ext` : vecteur `&`) ; bloc en `$6000` (`HIMEM: 24576`) ; HGR, LGR, DLGR | **validé par émulateur** (MAME apple2e, saisie touche par touche ; `sprite-verify a2-basic`) |
 | 2026-11-28 | — | C : ugBASIC | compilateur `ugbc.cpc` et chaîne z88dk construits depuis le clone complet `~/Logiciels/ugbasic` (l'archive `ugbasic-1.18.2.tar.gz` n'a pas les sous-modules git) ; un exemple compilé tourne dans cpcec |
 
+## 9. Seconde tranche : sauvegarde du fond
+
+Conception commune (2026-11-28) : option `fonds` (0 à 16 tampons, 1 par
+défaut ; 0 garde le comportement de la première tranche). Un affichage
+avec un numéro de tampon sauve la zone d'écran qu'il recouvre, puis
+dessine ; une restauration remet cette zone et libère le tampon (sans
+effet si rien n'est sauvé). Boucle d'animation : restaurer, puis afficher
+en sauvant. Concerne les sprites logiciels : CPC, ZX Spectrum, MSX
+(modes bitmap), Sinclair QL, Apple //e ; les sprites matériels (MSX
+famille D, C64) ne touchent pas l'écran.
+
+| Date | Machine | État |
+|---|---|---|
+| 2026-11-28 | Amstrad CPC (A et B) | **validé par émulateur** (cpcec, modes 0 à 2 ; `sprite-verify cpc-basic`) ; RSX `\|EFFACE` |
+

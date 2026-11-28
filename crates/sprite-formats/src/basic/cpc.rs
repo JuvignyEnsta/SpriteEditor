@@ -33,12 +33,50 @@ use crate::error::FormatError;
 
 /// Source sjasmplus du préambule (à assembler avant
 /// [`crate::asm::CPC_DRAW_MASKED`], puis l'étiquette `cpcb_table`).
-pub const CPCB_STUB: &str = r#"; cpcb : point d'entrée BASIC des sprites CPC (familles A et B).
-cpcb_install:                   ; +0 : CALL base : installe la RSX |SPRITE
+pub const CPCB_STUB: &str = r#"; cpcb : point d'entrée BASIC des sprites CPC (familles A et B), avec
+;   sauvegarde et restauration du fond (tampons).
+cpcb_install:                   ; +0 : CALL base : installe |SPRITE et |EFFACE
         jp cpcb_do_install
-cpcb_call:                      ; +3 : CALL base+3,s,x,y,f (ou |SPRITE,s,x,y,f)
-        cp 4                    ; A = nombre de paramètres
+cpcb_call:                      ; +3 : CALL base+3,[fond,]s,x,y,f
+        jp cpcb_draw
+cpcb_erase:                     ; +6 : CALL base+6,fond (ou |EFFACE,fond)
+        cp 1                    ; A = nombre de paramètres
         ret nz
+        ld a,(ix+1)
+        or a
+        ret nz
+        ld a,(ix+0)             ; n° de tampon
+        call cpcb_slot
+        ret c
+        ld a,(hl)
+        or a
+        ret z                   ; rien de sauvegardé
+        ld (hl),0
+        inc hl
+        ld e,(hl)
+        inc hl
+        ld d,(hl)               ; adresse écran
+        inc hl
+        ld c,(hl)               ; largeur
+        inc hl
+        ld b,(hl)               ; hauteur
+        inc hl
+        ex de,hl                ; HL = écran, DE = octets sauvegardés
+        jp cpcb_put
+cpcb_draw:
+        cp 4
+        jr z,.sans
+        cp 5                    ; 5 paramètres : tampon en tête
+        ret nz
+        ld a,(ix+9)
+        or a
+        ret nz
+        ld a,(ix+8)
+        call cpcb_slot
+        ret c
+        jr .suite
+.sans:  ld hl,0
+.suite: ld (cpcb_cur),hl        ; fiche du tampon (0 : pas de sauvegarde)
         push iy
         ld a,(ix+7)             ; octets forts de s et de f : 0
         or (ix+1)
@@ -96,10 +134,77 @@ cpcb_call:                      ; +3 : CALL base+3,s,x,y,f (ou |SPRITE,s,x,y,f)
         ld b,(iy+6)
         ld c,(iy+5)
         pop ix
+        ld de,(cpcb_cur)
+        ld a,d
+        or e
+        call nz,cpcb_save       ; fond sous le sprite -> tampon
         call cpc_draw_masked
         jr .fin
 .rejet: pop hl
 .fin:   pop iy
+        ret
+; cpcb_slot : A = n° de tampon -> HL = sa fiche ; retenue si n° >= nombre.
+cpcb_slot:
+        ld hl,cpcb_nslots
+        cp (hl)
+        ccf
+        ret c
+        ld hl,(cpcb_slots)
+        or a
+        ret z
+        ld de,(cpcb_slotsize)
+        ld b,a
+.m:     add hl,de
+        djnz .m
+        or a
+        ret
+; cpcb_save : DE = fiche, HL = écran, B = hauteur, C = largeur (préservés).
+cpcb_save:
+        push hl
+        push bc
+        ex de,hl
+        ld (hl),1               ; fond sauvegardé
+        inc hl
+        ld (hl),e
+        inc hl
+        ld (hl),d
+        inc hl
+        ld (hl),c
+        inc hl
+        ld (hl),b
+        inc hl
+        ex de,hl                ; HL = écran, DE = tampon
+.ligne: push bc
+        push hl
+        ld b,0
+        ldir                    ; écran -> tampon
+        pop hl
+        call cpcb_next
+        pop bc
+        djnz .ligne
+        pop bc
+        pop hl
+        ret
+; cpcb_put : DE = tampon -> écran HL, B lignes de C octets.
+cpcb_put:
+.ligne: push bc
+        push hl
+        ld b,0
+        ex de,hl
+        ldir                    ; tampon -> écran
+        ex de,hl
+        pop hl
+        call cpcb_next
+        pop bc
+        djnz .ligne
+        ret
+cpcb_next:                      ; HL = début de la ligne suivante
+        ld a,h
+        add a,8
+        ld h,a
+        ret nc
+        ld bc,0xC050
+        add hl,bc
         ret
 cpcb_do_install:
         ld bc,cpcb_rsx
@@ -108,36 +213,65 @@ cpcb_do_install:
 cpcb_rsx:
         dw cpcb_names
         jp cpcb_call
+        jp cpcb_erase
 cpcb_names:
-        db "SPRIT","E"+0x80,0
+        db "SPRIT","E"+0x80
+        db "EFFAC","E"+0x80
+        db 0
 cpcb_work:
         ds 4
+cpcb_cur:
+        dw 0
+cpcb_slots:                     ; adresse des tampons (écrite à l'export)
+        dw 0
+cpcb_slotsize:                  ; taille d'une fiche : 5 + largeur × hauteur maximales
+        dw 0
+cpcb_nslots:                    ; nombre de tampons
+        db 0
 "#;
 
 /// Octets du binaire assemblé en `ORG 0` (préambule et routines), sans la
 /// table : sjasmplus 1.21, source [`CPCB_STUB`] + `CPC_DRAW_MASKED`.
-pub const CPCB_CODE: [u8; 218] = [
-    0xC3, 0x84, 0x00, 0xFE, 0x04, 0xC0, 0xFD, 0xE5, 0xDD, 0x7E, 0x07, 0xDD, 0xB6, 0x01, 0x20, 0x71,
-    0xDD, 0x7E, 0x06, 0x21, 0xDA, 0x00, 0xBE, 0x30, 0x68, 0x23, 0x5F, 0x16, 0x00, 0xEB, 0x29, 0x29,
-    0x29, 0x19, 0xE5, 0xFD, 0xE1, 0xDD, 0x7E, 0x00, 0xFD, 0xBE, 0x04, 0x30, 0x54, 0xFD, 0x6E, 0x00,
-    0xFD, 0x66, 0x01, 0xB7, 0x28, 0x0A, 0xFD, 0x5E, 0x02, 0xFD, 0x56, 0x03, 0x47, 0x19, 0x10, 0xFD,
-    0xE5, 0xDD, 0x6E, 0x04, 0xDD, 0x66, 0x05, 0xFD, 0x46, 0x07, 0xCB, 0x3C, 0xCB, 0x1D, 0x10, 0xFA,
-    0x7C, 0xDD, 0xB6, 0x03, 0x20, 0x2A, 0x7D, 0xFD, 0x86, 0x05, 0x38, 0x24, 0xFE, 0x51, 0x30, 0x20,
-    0xDD, 0x7E, 0x02, 0xFD, 0x86, 0x06, 0x38, 0x18, 0xFE, 0xC9, 0x30, 0x14, 0x5D, 0xDD, 0x56, 0x02,
-    0xCD, 0xBE, 0x00, 0xFD, 0x46, 0x06, 0xFD, 0x4E, 0x05, 0xDD, 0xE1, 0xCD, 0x9D, 0x00, 0x18, 0x01,
-    0xE1, 0xFD, 0xE1, 0xC9, 0x01, 0x8D, 0x00, 0x21, 0x99, 0x00, 0xC3, 0xD1, 0xBC, 0x92, 0x00, 0xC3,
-    0x03, 0x00, 0x53, 0x50, 0x52, 0x49, 0x54, 0xC5, 0x00, 0x00, 0x00, 0x00, 0x00, 0xC5, 0xE5, 0x41,
-    0x7E, 0xDD, 0xA6, 0x00, 0xDD, 0xB6, 0x01, 0x77, 0xDD, 0x23, 0xDD, 0x23, 0x23, 0x10, 0xF1, 0xE1,
-    0x7C, 0xC6, 0x08, 0x67, 0x30, 0x04, 0x11, 0x50, 0xC0, 0x19, 0xC1, 0x10, 0xE0, 0xC9, 0x7A, 0xE6,
-    0xF8, 0x6F, 0x26, 0x00, 0x29, 0x44, 0x4D, 0x29, 0x29, 0x09, 0x7A, 0xE6, 0x07, 0x87, 0x87, 0x87,
-    0xF6, 0xC0, 0x84, 0x67, 0x7D, 0x83, 0x6F, 0xD0, 0x24, 0xC9,
+pub const CPCB_CODE: [u8; 381] = [
+    0xC3, 0x17, 0x01, 0xC3, 0x27, 0x00, 0xFE, 0x01, 0xC0, 0xDD, 0x7E, 0x01, 0xB7, 0xC0, 0xDD, 0x7E,
+    0x00, 0xCD, 0xC9, 0x00, 0xD8, 0x7E, 0xB7, 0xC8, 0x36, 0x00, 0x23, 0x5E, 0x23, 0x56, 0x23, 0x4E,
+    0x23, 0x46, 0x23, 0xEB, 0xC3, 0xFD, 0x00, 0xFE, 0x04, 0x28, 0x11, 0xFE, 0x05, 0xC0, 0xDD, 0x7E,
+    0x09, 0xB7, 0xC0, 0xDD, 0x7E, 0x08, 0xCD, 0xC9, 0x00, 0xD8, 0x18, 0x03, 0x21, 0x00, 0x00, 0x22,
+    0x39, 0x01, 0xFD, 0xE5, 0xDD, 0x7E, 0x07, 0xDD, 0xB6, 0x01, 0x20, 0x7A, 0xDD, 0x7E, 0x06, 0x21,
+    0x7D, 0x01, 0xBE, 0x30, 0x71, 0x23, 0x5F, 0x16, 0x00, 0xEB, 0x29, 0x29, 0x29, 0x19, 0xE5, 0xFD,
+    0xE1, 0xDD, 0x7E, 0x00, 0xFD, 0xBE, 0x04, 0x30, 0x5D, 0xFD, 0x6E, 0x00, 0xFD, 0x66, 0x01, 0xB7,
+    0x28, 0x0A, 0xFD, 0x5E, 0x02, 0xFD, 0x56, 0x03, 0x47, 0x19, 0x10, 0xFD, 0xE5, 0xDD, 0x6E, 0x04,
+    0xDD, 0x66, 0x05, 0xFD, 0x46, 0x07, 0xCB, 0x3C, 0xCB, 0x1D, 0x10, 0xFA, 0x7C, 0xDD, 0xB6, 0x03,
+    0x20, 0x33, 0x7D, 0xFD, 0x86, 0x05, 0x38, 0x2D, 0xFE, 0x51, 0x30, 0x29, 0xDD, 0x7E, 0x02, 0xFD,
+    0x86, 0x06, 0x38, 0x21, 0xFE, 0xC9, 0x30, 0x1D, 0x5D, 0xDD, 0x56, 0x02, 0xCD, 0x61, 0x01, 0xFD,
+    0x46, 0x06, 0xFD, 0x4E, 0x05, 0xDD, 0xE1, 0xED, 0x5B, 0x39, 0x01, 0x7A, 0xB3, 0xC4, 0xDE, 0x00,
+    0xCD, 0x40, 0x01, 0x18, 0x01, 0xE1, 0xFD, 0xE1, 0xC9, 0x21, 0x3F, 0x01, 0xBE, 0x3F, 0xD8, 0x2A,
+    0x3B, 0x01, 0xB7, 0xC8, 0xED, 0x5B, 0x3D, 0x01, 0x47, 0x19, 0x10, 0xFD, 0xB7, 0xC9, 0xE5, 0xC5,
+    0xEB, 0x36, 0x01, 0x23, 0x73, 0x23, 0x72, 0x23, 0x71, 0x23, 0x70, 0x23, 0xEB, 0xC5, 0xE5, 0x06,
+    0x00, 0xED, 0xB0, 0xE1, 0xCD, 0x0D, 0x01, 0xC1, 0x10, 0xF3, 0xC1, 0xE1, 0xC9, 0xC5, 0xE5, 0x06,
+    0x00, 0xEB, 0xED, 0xB0, 0xEB, 0xE1, 0xCD, 0x0D, 0x01, 0xC1, 0x10, 0xF1, 0xC9, 0x7C, 0xC6, 0x08,
+    0x67, 0xD0, 0x01, 0x50, 0xC0, 0x09, 0xC9, 0x01, 0x20, 0x01, 0x21, 0x35, 0x01, 0xC3, 0xD1, 0xBC,
+    0x28, 0x01, 0xC3, 0x03, 0x00, 0xC3, 0x06, 0x00, 0x53, 0x50, 0x52, 0x49, 0x54, 0xC5, 0x45, 0x46,
+    0x46, 0x41, 0x43, 0xC5, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0xC5, 0xE5, 0x41, 0x7E, 0xDD, 0xA6, 0x00, 0xDD, 0xB6, 0x01, 0x77, 0xDD, 0x23, 0xDD, 0x23, 0x23,
+    0x10, 0xF1, 0xE1, 0x7C, 0xC6, 0x08, 0x67, 0x30, 0x04, 0x11, 0x50, 0xC0, 0x19, 0xC1, 0x10, 0xE0,
+    0xC9, 0x7A, 0xE6, 0xF8, 0x6F, 0x26, 0x00, 0x29, 0x44, 0x4D, 0x29, 0x29, 0x09, 0x7A, 0xE6, 0x07,
+    0x87, 0x87, 0x87, 0xF6, 0xC0, 0x84, 0x67, 0x7D, 0x83, 0x6F, 0xD0, 0x24, 0xC9,
 ];
 
 /// Positions des opérandes absolus (mots petit-boutistes) de [`CPCB_CODE`]
-/// auxquels ajouter l'adresse de base : `JP` d'installation, adresse de la
-/// table, `CALL cpc_scr_addr`, `CALL cpc_draw_masked`, `LD BC`/`LD HL` de
-/// l'installation, mot du nom de la RSX, `JP` de la RSX.
-pub const CPCB_RELOC: [usize; 8] = [1, 20, 113, 124, 133, 136, 141, 144];
+/// auxquels ajouter l'adresse de base (obtenues en assemblant en `ORG 0`
+/// et en `ORG 4660`) : sauts, appels, adresses de la table et des
+/// variables du préambule, mots de la RSX.
+pub const CPCB_RELOC: [usize; 21] = [
+    1, 4, 18, 37, 55, 64, 80, 173, 185, 190, 193, 202, 208, 214, 245, 263, 280, 283, 288, 291, 294,
+];
+
+/// Position, dans [`CPCB_CODE`], de l'en-tête des tampons de fond écrit à
+/// l'export : adresse des tampons (mot), taille d'une fiche (mot), nombre
+/// de tampons (octet). Fiche : indicateur (1 = fond sauvegardé), adresse
+/// écran (mot), largeur, hauteur, puis les octets de l'écran.
+pub const CPCB_SLOTS_AT: usize = 315;
 
 /// Adresse limite haute (exclue) du bloc : `HIMEM` du firmware avec AMSDOS
 /// (`&A67B`, inclus).
@@ -156,8 +290,25 @@ pub struct SpriteData {
     pub shift: u8,
 }
 
-/// Taille du binaire complet (code, table, frames).
-pub fn blob_len(sprites: &[SpriteData]) -> usize {
+/// Taille d'une fiche de tampon de fond : 5 octets d'en-tête et la plus
+/// grande largeur par la plus grande hauteur des sprites.
+pub fn slot_size(sprites: &[SpriteData]) -> usize {
+    let w = sprites
+        .iter()
+        .map(|s| usize::from(s.width_bytes))
+        .max()
+        .unwrap_or(0);
+    let h = sprites
+        .iter()
+        .map(|s| usize::from(s.height))
+        .max()
+        .unwrap_or(0);
+    5 + w * h
+}
+
+/// Taille du binaire complet (code, table, frames, puis `slots` tampons
+/// de fond).
+pub fn blob_len(sprites: &[SpriteData], slots: u8) -> usize {
     CPCB_CODE.len()
         + 1
         + 8 * sprites.len()
@@ -165,20 +316,23 @@ pub fn blob_len(sprites: &[SpriteData]) -> usize {
             .iter()
             .map(|s| s.frames.iter().map(Vec::len).sum::<usize>())
             .sum::<usize>()
+        + usize::from(slots) * slot_size(sprites)
 }
 
-/// Binaire complet relogé en `base`.
+/// Binaire complet relogé en `base`, avec `slots` tampons de fond (mis
+/// à zéro, en fin de bloc : le programme ne les charge pas, il remet leurs
+/// indicateurs à 0).
 ///
 /// # Erreurs
 /// Plus de 255 sprites ou frames, frame de plus de 65 535 octets, bloc qui
 /// dépasse 64 Kio.
-pub fn blob(base: u16, sprites: &[SpriteData]) -> Result<Vec<u8>, FormatError> {
+pub fn blob(base: u16, sprites: &[SpriteData], slots: u8) -> Result<Vec<u8>, FormatError> {
     if sprites.len() > 255 || sprites.iter().any(|s| s.frames.len() > 255) {
         return Err(FormatError::Unsupported(
             "plus de 255 sprites ou de 255 frames par sprite".into(),
         ));
     }
-    let len = blob_len(sprites);
+    let len = blob_len(sprites, slots);
     if usize::from(base) + len > 0x1_0000 {
         return Err(FormatError::Unsupported(format!(
             "bloc de {len} octets en &{base:04X} : dépasse 64 Kio"
@@ -205,6 +359,14 @@ pub fn blob(base: u16, sprites: &[SpriteData]) -> Result<Vec<u8>, FormatError> {
         for f in &s.frames {
             out.extend_from_slice(f);
         }
+    }
+    if slots > 0 {
+        let size = slot_size(sprites);
+        let at = (usize::from(base) + out.len()) as u16;
+        out[CPCB_SLOTS_AT..CPCB_SLOTS_AT + 2].copy_from_slice(&at.to_le_bytes());
+        out[CPCB_SLOTS_AT + 2..CPCB_SLOTS_AT + 4].copy_from_slice(&(size as u16).to_le_bytes());
+        out[CPCB_SLOTS_AT + 4] = slots;
+        out.resize(out.len() + usize::from(slots) * size, 0);
     }
     Ok(out)
 }
@@ -250,6 +412,8 @@ pub struct Params<'a> {
     pub data: Option<DataFormat>,
     /// Exemple d'animation (sinon chargement seul).
     pub example: Option<Example>,
+    /// Nombre de tampons de fond (0 : pas de sauvegarde du fond).
+    pub slots: u8,
     /// Sprites.
     pub sprites: &'a [SpriteData],
     /// Commentaire de tête (projet, mode).
@@ -267,8 +431,10 @@ pub struct Generated {
     pub other_len: usize,
     /// Adresse de base.
     pub base: u16,
-    /// Taille du binaire chargé.
+    /// Taille du bloc réservé (code, table, frames et tampons de fond).
     pub blob_len: usize,
+    /// Adresse et taille d'une fiche des tampons de fond (si `slots` > 0).
+    pub slots_at: Option<(u16, usize)>,
     /// Premier numéro de ligne du programme d'exemple (s'il y en a un).
     pub example_line: Option<u32>,
 }
@@ -279,7 +445,7 @@ pub struct Generated {
 /// Bloc trop gros pour tenir entre le programme et `HIMEM`, adresse
 /// imposée qui recouvre le programme, numéros de ligne au-delà de 65 535.
 pub fn program(p: &Params<'_>) -> Result<Generated, FormatError> {
-    let len = blob_len(p.sprites) as u32;
+    let len = blob_len(p.sprites, p.slots) as u32;
     let base = match p.base {
         Some(b) => u32::from(b),
         None => {
@@ -290,9 +456,15 @@ pub fn program(p: &Params<'_>) -> Result<Generated, FormatError> {
     };
     let base16 = u16::try_from(base)
         .map_err(|_| FormatError::Unsupported(format!("adresse &{base:X} hors mémoire")))?;
-    let bytes = blob(base16, p.sprites)?;
+    let full = blob(base16, p.sprites, p.slots)?;
+    // Les tampons de fond (fin du bloc) ne sont pas chargés : le programme
+    // remet seulement leurs indicateurs à 0.
+    let slot_size = slot_size(p.sprites);
+    let loaded = full.len() - usize::from(p.slots) * slot_size;
+    let bytes = &full[..loaded];
+    let slots_at = (p.slots > 0).then(|| ((u32::from(base16) + loaded as u32) as u16, slot_size));
     let build = |format: DataFormat| -> Result<(String, Option<u32>), FormatError> {
-        text(p, base16, &bytes, format)
+        text(p, base16, bytes, slots_at, format)
     };
     let (hex, hex_ex) = build(DataFormat::Hex)?;
     let (dec, dec_ex) = build(DataFormat::Decimal)?;
@@ -326,6 +498,7 @@ pub fn program(p: &Params<'_>) -> Result<Generated, FormatError> {
         other_len,
         base: base16,
         blob_len: len as usize,
+        slots_at,
         example_line,
     })
 }
@@ -335,6 +508,7 @@ fn text(
     p: &Params<'_>,
     base: u16,
     bytes: &[u8],
+    slots_at: Option<(u16, usize)>,
     format: DataFormat,
 ) -> Result<(String, Option<u32>), FormatError> {
     let mut prog = Program::new(p.start, p.step);
@@ -356,6 +530,18 @@ fn text(
             "' Afficher : |SPRITE,sprite,x,y,frame (x en points du mode, y = ligne)".to_owned(),
         ),
     };
+    if slots_at.is_some() {
+        match p.family {
+            Family::Call => prog.line(format!(
+                "' Fond : CALL &{:04X},fond,sprite,x,y,frame le sauve puis affiche ; CALL &{:04X},fond le restaure",
+                base.wrapping_add(3),
+                base.wrapping_add(6)
+            )),
+            Family::Rsx => prog.line(
+                "' Fond : |SPRITE,fond,sprite,x,y,frame le sauve puis affiche ; |EFFACE,fond le restaure".to_owned(),
+            ),
+        };
+    }
     prog.line(format!("MEMORY &{:04X}", base.wrapping_sub(1)));
     prog.line("DEFINT c,i,k,l,s,v");
     let payloads = data_payloads(bytes, format);
@@ -372,7 +558,13 @@ fn text(
     let check_at = prog.line(String::new());
     prog.line("NEXT");
     if p.family == Family::Rsx {
-        prog.line(format!("CALL &{base:04X}:' installe |SPRITE"));
+        prog.line(format!("CALL &{base:04X}:' installe |SPRITE et |EFFACE"));
+    }
+    if let Some((at, size)) = slots_at {
+        prog.line(format!(
+            "FOR i=0 TO {}:POKE &{at:04X}+i*{size},0:NEXT:' tampons de fond vides",
+            p.slots - 1
+        ));
     }
     let mut example_line = None;
     if let Some(ex) = &p.example {
@@ -399,17 +591,33 @@ fn text(
             ex.inks.first().copied().unwrap_or(0),
             inks.join(":")
         )));
-        prog.line(format!(
-            "x={x}:y={y}:WINDOW #1,{left},{right},{top},{bottom}:PAPER #1,0"
-        ));
         let delay = (300.0 / ex.fps.max(0.5)).round() as u32;
-        let show = match p.family {
-            Family::Call => format!("CALL &{:04X},0,x,y,f", base.wrapping_add(3)),
-            Family::Rsx => "|SPRITE,0,x,y,f".to_owned(),
+        let (erase, show) = if slots_at.is_some() {
+            // Fond sauvegardé : le tampon 0 restaure ce que la frame
+            // précédente recouvrait.
+            prog.line(format!("x={x}:y={y}"));
+            match p.family {
+                Family::Call => (
+                    format!("CALL &{:04X},0", base.wrapping_add(6)),
+                    format!("CALL &{:04X},0,0,x,y,f", base.wrapping_add(3)),
+                ),
+                Family::Rsx => ("|EFFACE,0".to_owned(), "|SPRITE,0,0,x,y,f".to_owned()),
+            }
+        } else {
+            prog.line(format!(
+                "x={x}:y={y}:WINDOW #1,{left},{right},{top},{bottom}:PAPER #1,0"
+            ));
+            (
+                "CLS #1".to_owned(),
+                match p.family {
+                    Family::Call => format!("CALL &{:04X},0,x,y,f", base.wrapping_add(3)),
+                    Family::Rsx => "|SPRITE,0,x,y,f".to_owned(),
+                },
+            )
         };
         let loop_at = prog.next_number();
         prog.line(format!(
-            "FOR f=0 TO {}:CLS #1:{show}:t!=TIME+{delay}:WHILE TIME<t!:WEND:NEXT",
+            "FOR f=0 TO {}:{erase}:{show}:t!=TIME+{delay}:WHILE TIME<t!:WEND:NEXT",
             ex.frames.saturating_sub(1)
         ));
         prog.line(format!("GOTO {loop_at}"));
@@ -457,17 +665,27 @@ mod tests {
     #[test]
     fn blob_layout_and_relocation() {
         let s = [sprite()];
-        let b = blob(0x9000, &s).unwrap();
-        assert_eq!(b.len(), 218 + 1 + 8 + 8);
-        // JP installation relogé : &9000 + &84.
-        assert_eq!(&b[0..3], &[0xC3, 0x84, 0x90]);
-        // LD HL,table = &9000 + 218.
-        assert_eq!(&b[20..22], &(0x9000u16 + 218).to_le_bytes());
-        // Table : 1 sprite, frame 0 en &9000 + 227, 4 octets, 2 frames, 1, 2, 2.
-        assert_eq!(b[218], 1);
-        assert_eq!(&b[219..221], &(0x9000u16 + 227).to_le_bytes());
-        assert_eq!(&b[221..227], &[4, 0, 2, 1, 2, 2]);
-        assert_eq!(&b[227..231], &[0x00, 0x88, 0x0F, 0x40]);
+        let b = blob(0x9000, &s, 0).unwrap();
+        let t = CPCB_CODE.len();
+        assert_eq!(b.len(), t + 1 + 8 + 8);
+        // JP installation relogé : &9000 + &117.
+        assert_eq!(&b[0..3], &[0xC3, 0x17, 0x91]);
+        // Table : 1 sprite, frame 0 en &9000 + t + 9, 4 octets, 2 frames, 1, 2, 2.
+        assert_eq!(b[t], 1);
+        assert_eq!(&b[t + 1..t + 3], &(0x9000u16 + t as u16 + 9).to_le_bytes());
+        assert_eq!(&b[t + 3..t + 9], &[4, 0, 2, 1, 2, 2]);
+        assert_eq!(&b[t + 9..t + 13], &[0x00, 0x88, 0x0F, 0x40]);
+        // Sans tampon : en-tête des tampons nul.
+        assert_eq!(&b[CPCB_SLOTS_AT..CPCB_SLOTS_AT + 5], &[0; 5]);
+        // Deux tampons : fiches de 5 + 1 × 2 octets après les frames.
+        let b = blob(0x9000, &s, 2).unwrap();
+        assert_eq!(b.len(), t + 1 + 8 + 8 + 2 * 7);
+        let at = 0x9000u16 + (t + 17) as u16;
+        assert_eq!(
+            &b[CPCB_SLOTS_AT..CPCB_SLOTS_AT + 5],
+            &[at as u8, (at >> 8) as u8, 7, 0, 2]
+        );
+        assert!(b[t + 17..].iter().all(|&v| v == 0));
     }
 
     #[test]
@@ -488,6 +706,7 @@ mod tests {
             step: 10,
             data: None,
             example: Some(ex),
+            slots: 1,
             sprites: &s,
             title: "test",
         })
@@ -496,11 +715,14 @@ mod tests {
         assert_eq!(g.data, DataFormat::Hex);
         assert!(g.text.len() < g.other_len);
         assert!(g.text.contains(&format!("MEMORY &{:04X}", g.base - 1)));
-        assert!(
-            g.text
-                .contains(&format!("CALL &{:04X}:' installe |SPRITE", g.base))
-        );
-        assert!(g.text.contains("|SPRITE,0,x,y,f"));
+        assert!(g.text.contains(&format!(
+            "CALL &{:04X}:' installe |SPRITE et |EFFACE",
+            g.base
+        )));
+        assert!(g.text.contains("|EFFACE,0:|SPRITE,0,0,x,y,f"));
+        let (at, size) = g.slots_at.unwrap();
+        assert_eq!(size, 5 + 2);
+        assert!(g.text.contains(&format!("POKE &{at:04X}+i*7,0")));
         assert!(g.text.contains("RESTORE "));
         assert!(!g.text.contains("\n \n"));
         // Adresse imposée qui recouvre le programme : refus.
@@ -511,6 +733,7 @@ mod tests {
             step: 10,
             data: Some(DataFormat::Decimal),
             example: None,
+            slots: 0,
             sprites: &s,
             title: "t",
         });
@@ -543,7 +766,7 @@ mod tests {
             .unwrap();
         assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stdout));
         let assembled = std::fs::read(dir.join("b.bin")).unwrap();
-        let ours = blob(0x8765, &[]).unwrap();
+        let ours = blob(0x8765, &[], 0).unwrap();
         assert_eq!(&ours[..CPCB_CODE.len()], &assembled[..]);
         std::fs::remove_dir_all(&dir).unwrap();
     }

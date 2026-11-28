@@ -163,6 +163,16 @@ pub fn ascii_text(s: &str) -> String {
         .collect()
 }
 
+/// Nombre de tampons de fond demandé par l'option `fonds` (0 à 16, 1 par
+/// défaut) : chaque tampon garde ce qu'un affichage a recouvert, pour le
+/// restaurer ensuite.
+///
+/// # Erreurs
+/// Valeur hors de 0–16.
+pub fn slots(options: &ExportOptions) -> Result<u8, FormatError> {
+    Ok(options.number("fonds", 1, 0..=16)? as u8)
+}
+
 /// Options de numérotation communes (`ligne`, `pas`).
 ///
 /// # Erreurs
