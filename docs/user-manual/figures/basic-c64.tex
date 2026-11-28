@@ -1,0 +1,135 @@
+% Commodore 64 : disposition en mémoire d'un programme exporté par
+% c64-basic-sprites / c64-basic, et registres du VIC-II employés
+% (crates/sprite-formats/src/basic/c64.rs, docs/hardware/verification.md,
+% section [c64-basic]).
+%
+% Valeurs RÉELLES : export de examples/c64-multicolore.rsprite (« c64 »,
+% multicolore 12×21, une frame), sprite-cli export … --format c64-basic-sprites :
+%   programme de 919 octets tokenisés chargé en $0801 (fichier .prg de 921
+%   octets, adresse de chargement comprise) ;
+%   blocs en $3F00–$3FFF (POKE 52,63 : POKE 56,63 : CLR), bloc 252 ;
+%   c64-basic : routine c64b (108 octets) + table (1 + 4 octets) en $C000.
+% Hauteurs des zones non proportionnelles aux tailles.
+\begin{tikzpicture}[font=\footnotesize\sffamily,x=1cm,y=1cm]
+  % Zone de la carte mémoire : #1 bas, #2 haut, #3 couleur, #4 texte.
+  \newcommand{\zone}[4]{%
+    \fill[#3] (0,#1) rectangle (4.2,#2);
+    \draw[gray!70!black] (0,#1) rectangle (4.2,#2);
+    \node[align=center,font=\scriptsize\sffamily,text width=3.9cm]
+      at (2.1,{(#1+#2)/2}) {#4};
+  }
+  % Adresse à gauche d'une limite : #1 y, #2 texte.
+  \newcommand{\adr}[2]{%
+    \node[anchor=east,font=\scriptsize\ttfamily,fill=white,inner sep=1.5pt]
+      at (-0.1,#1) {#2};
+  }
+  % Registre : #1 bas, #2 haut, #3 couleur, #4 adresse, #5 forme BASIC,
+  % #6 rôle.
+  \newcommand{\reg}[6]{%
+    \fill[#3] (7.6,#1) rectangle (9.4,#2);
+    \draw[gray!70!black] (7.6,#1) rectangle (9.4,#2);
+    \node[font=\scriptsize\ttfamily,align=center] at (8.5,{(#1+#2)/2})
+      {#4\\#5};
+    \node[anchor=west,align=left,font=\scriptsize\sffamily,text width=5.6cm]
+      at (9.55,{(#1+#2)/2}) {#6};
+  }
+
+  \node[anchor=south,font=\small\sffamily\bfseries] at (2.1,12.35)
+    {Mémoire du Commodore~64 (64 Kio)};
+  \node[anchor=south,font=\small\sffamily\bfseries] at (11.6,12.35)
+    {Registres employés (\texttt{v=53248} = \texttt{\$D000})};
+
+  % --- Carte mémoire (adresses croissantes vers le haut) -------------------
+  \zone{0.0}{0.7}{gray!25}{page zéro, pile, variables système}
+  \zone{0.7}{1.5}{green!12}{mémoire écran (texte, 1000 octets)}
+  \zone{1.5}{1.9}{red!15}{pointeurs des sprites (8 octets)}
+  \zone{1.9}{3.3}{blue!15}{programme BASIC (\texttt{REM}, réglages,
+    exemple, sous-programmes, chargeur, \texttt{DATA}) : 919 octets
+    tokenisés}
+  \zone{3.3}{4.0}{blue!6}{variables (au moins 1024 octets exigés)}
+  \zone{4.0}{5.4}{gray!10}{RAM du BASIC ; le VIC-II y voit la
+    \textbf{ROM des caractères} : aucun bloc possible}
+  \zone{5.4}{6.4}{white}{libre (blocs d'un export de plus de frames)}
+  \zone{6.4}{7.4}{orange!25}{\textbf{blocs de 64 octets}\\(frames ;
+    ici le bloc 252)}
+  \zone{7.4}{8.3}{white}{RAM inutilisée (au-dessus de la fin abaissée du
+    BASIC)}
+  \zone{8.3}{9.1}{gray!25}{ROM du BASIC V2}
+  \zone{9.1}{10.1}{yellow!30}{RAM libre : routine \texttt{c64b} et table
+    (famille~A seulement)}
+  \zone{10.1}{11.0}{red!8}{entrées-sorties :\\registres du VIC-II}
+  \zone{11.0}{11.8}{gray!25}{ROM du KERNAL}
+
+  % Fin du BASIC (POKE 52/56) et chargement.
+  \draw[red!70!black,very thick,dashed] (-1.35,6.4) -- (4.2,6.4);
+  \node[anchor=east,text=red!70!black,font=\scriptsize\sffamily,align=right]
+    at (-1.4,6.4) {\texttt{poke 52,63:poke 56,63:clr}\\nouvelle fin du
+    BASIC (63 × 256)};
+  \node[anchor=east,font=\scriptsize\sffamily,align=right,text=blue!50!black]
+    at (-1.4,2.6) {\texttt{LOAD"*",8} ou \texttt{-autostart}\\charge le
+    \fichier{.prg} ici};
+  \node[anchor=east,font=\scriptsize\sffamily,align=right,text=yellow!40!black]
+    at (-1.4,9.6) {\texttt{sys 49152}};
+
+  \adr{0.0}{\$0000}
+  \adr{0.7}{\$0400}
+  \adr{1.5}{\$07F8}
+  \adr{1.9}{\$0801}
+  \adr{3.3}{\$0B98}
+  \adr{4.0}{\$1000}
+  \adr{5.4}{\$2000}
+  \adr{6.4}{\$3F00}
+  \adr{7.4}{\$4000}
+  \adr{8.3}{\$A000}
+  \adr{9.1}{\$C000}
+  \adr{10.1}{\$D000}
+  \adr{11.0}{\$E000}
+  \adr{11.8}{\$FFFF}
+
+  % Banque VIC 0 : ce que voit le VIC-II.
+  \draw[decorate,decoration={brace,amplitude=5pt},thick,green!40!black]
+    (4.35,7.4) -- (4.35,0.0);
+  \node[rotate=-90,font=\scriptsize\sffamily,text=green!40!black]
+    at (4.85,3.7) {banque VIC 0};
+
+  % --- Registres ------------------------------------------------------------
+  \reg{10.1}{11.8}{yellow!30}{\$C003--\$C008}{49155--49160}%
+    {famille~A : paramètres de \texttt{c64b} (sprite matériel, sprite du
+    projet, $x$ bas, $x$ haut, $y$, frame), puis \texttt{sys 49152}}
+  \reg{9.15}{10.1}{red!8}{\$D020, \$D021}{53280, 53281}%
+    {bordure et fond (0, noir, dans l'exemple)}
+  \reg{8.2}{9.15}{red!8}{\$D027+h}{v+39+h}%
+    {couleur propre du sprite~$h$ (paramètre \texttt{c})}
+  \reg{7.25}{8.2}{red!8}{\$D025, \$D026}{v+37, v+38}%
+    {couleurs partagées (index 1 et~3 du premier sprite)}
+  \reg{6.3}{7.25}{red!8}{\$D01C}{v+28}%
+    {multicolore : 255 (tous) ou 0}
+  \reg{5.35}{6.3}{red!8}{\$D017, \$D01D}{v+23, v+29}%
+    {agrandissement vertical, horizontal (option \id{agrandi})}
+  \reg{4.4}{5.35}{red!8}{\$D015}{v+21}%
+    {bit~$h$ à~1 : sprite~$h$ affiché}
+  \reg{3.45}{4.4}{red!8}{\$D010}{v+16}%
+    {bit~$h$ = bit~8 de X ; pour $x = 300$ : 44 en \texttt{\$D000+2h},
+    bit~$h$ à~1}
+  \reg{2.5}{3.45}{red!8}{\$D001+2h}{v+1+2*h}%
+    {Y ; registre 50 = première ligne de l'écran}
+  \reg{1.55}{2.5}{red!8}{\$D000+2h}{v+2*h}%
+    {X, bits 7 à 0 (\texttt{x and 255}) ; registre 24 = bord gauche de
+    l'écran}
+  \reg{0.0}{1.4}{red!15}{\$07F8+h}{2040+h}%
+    {pointeur du sprite~$h$ : numéro de bloc, adresse / 64
+    (252 → \texttt{\$3F00})}
+
+  % Registres du VIC-II regroupés.
+  \draw[decorate,decoration={brace,amplitude=5pt},thick,red!60!black]
+    (7.45,1.55) -- (7.45,10.1);
+  \node[rotate=90,font=\scriptsize\sffamily,text=red!60!black]
+    at (6.95,3.6) {registres du VIC-II};
+
+  % Liaisons carte ↔ registres.
+  \draw[red!60!black,dashed] (4.2,1.7) -- (7.6,0.7);
+  \draw[red!60!black,dashed] (4.2,10.55) .. controls (5.6,10.55) and (6.4,6.0)
+    .. (7.25,5.8);
+  \draw[yellow!40!black,dashed] (4.2,9.6) .. controls (5.5,9.6) and (6.5,10.95)
+    .. (7.6,10.95);
+\end{tikzpicture}

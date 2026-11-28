@@ -6,6 +6,7 @@
 //! Chaque machine a son sous-module (dialecte, appel de la routine,
 //! conteneur chargeable).
 
+pub mod c64;
 pub mod cpc;
 pub mod msx;
 pub mod msx_bmp;
@@ -58,6 +59,14 @@ pub fn data_payloads(bytes: &[u8], format: DataFormat) -> Vec<String> {
         DataFormat::Hex => 32,
         DataFormat::Decimal => 16,
     };
+    data_payloads_per_line(bytes, format, per_line)
+}
+
+/// Comme [`data_payloads`], avec `per_line` octets par ligne (lignes plus
+/// courtes pour un éditeur d'écran limité, comme les 80 caractères du
+/// C64).
+pub fn data_payloads_per_line(bytes: &[u8], format: DataFormat, per_line: usize) -> Vec<String> {
+    let per_line = per_line.max(1);
     bytes
         .chunks(per_line)
         .map(|chunk| {

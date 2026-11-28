@@ -471,6 +471,40 @@ affichent le sprite centré. SCREEN 10 et 12 n'ont pas été exécutés sur
 la ROM MSX2+ de msxec (couleurs YJK trop proches pour une capture) : ils
 le sont sur le turbo R.
 
+### [c64-basic] Commodore 64 — programmes BASIC V2 (2026-11-28)
+
+| Point | Valeur retenue | Confiance |
+|---|---|---|
+| Tokenisation | lignes : lien (2 octets), numéro (2), texte, `&00` ; fin `&00 &00` ; `.prg` chargé en `$0801` ; mots-clés `&80` END à `&CB` GO remplacés sans contrôle de limite de mot (premier de la table qui commence à la position), espaces et nombres en ASCII, texte après `DATA` copié jusqu'au `:` suivant, après `REM` jusqu'à la fin | haute : *Programmer's Reference Guide* ; **identique octet par octet à petcat** (VICE 3.7.1) sur un échantillon et sur les programmes exportés |
+| Texte | convention petcat : minuscules ASCII → majuscules PETSCII ; les chiffres hexadécimaux des `DATA` sont donc en minuscules (codes 65–70 à l'exécution) ; lignes de 80 caractères au plus (éditeur d'écran) | vérifiée (décodage correct dans VICE) |
+| Blocs | 64 octets (format `c64-raw`), banque VIC 0 ; `$1000–$1FFF` exclu (le VIC y voit la ROM des caractères) : haut de `$2000–$3FFF`, 128 frames au plus ; pointeur `adresse / 64` en `2040+n` ; fin du BASIC abaissée par `POKE 52` et `POKE 56` puis `CLR` | haute (Reference Guide, chap. 3) ; vérifiée |
+| Registres | X : `$D000+2n` (bits 7–0) et bit `n` de `$D010` (bit 8) ; Y : `$D001+2n` ; couleur propre `$D027+n` ; multicolore `$D01C`, couleurs partagées `$D025`/`$D026` ; agrandissement `$D017` (Y) et `$D01D` (X) ; activation `$D015` ; registre X 24 / Y 50 = coin supérieur gauche de l'écran | vérifiée (x = 300, sprites agrandis) |
+| `2^h` | la puissance du BASIC V2 n'est pas toujours exacte : `int(2^h+.5)` | prudence (masque de bit) |
+| Routine famille A | `$C000–$CFFF` est de la RAM libre, hors de la mémoire du BASIC : routine `c64b` assemblée une fois en `$C000` (vasm6502_oldstyle), sans relogement | test `routine_matches_vasm` ; vérifiée |
+
+Décision : exporteurs `c64-basic-sprites` (famille D : sous-programme
+d'affichage `GOSUB` avec `h`, `b`, `c`, `x`, `y`) et `c64-basic`
+(famille A : `POKE 49155`–`49160` puis `SYS 49152`), modes `hw-hires` et
+`hw-multicolor`. Sorties : `.bas` (texte petcat) et `.prg` (tokeniseur de
+l'éditeur). Options : `agrandi`, `ligne`, `pas`, `exemple`, `data`
+(hexadécimal ou décimal, le plus court une fois tokenisé), `frames`.
+Couleurs partagées : celles du premier sprite ; un sprite multicolore qui
+en demanderait d'autres est refusé (registres communs).
+
+Vérification (2026-11-28) : `sprite-verify c64-basic` (VICE 3.7.1,
+`x64sc`, palette Pepto sans filtre) : programme exporté sans exemple, dont
+le `end` est remplacé par un saut vers des lignes ajoutées (effacement,
+bordure 14, fond 6, quatre sprites matériels dont un en x = 300 et deux
+qui se chevauchent, frame 1) ; `.prg` lancé par `-autostart` ; écran
+320×200 comparé au modèle : **0 pixel différent** dans les cinq cas
+(familles D et A, haute résolution et multicolore ; famille A avec
+sprites agrandis et trois appels hors limites — sprite matériel 8,
+frame 9, sprite du projet 7 — qui ne dessinent rien ; famille D agrandie
+avec `DATA` décimales). Contrôlé à la main, hors de la cible : les
+programmes d'exemple des deux familles affichent le sprite centré, et
+les `.prg` exportés sont identiques à ceux que petcat produit à partir
+des `.bas` (`cmp`).
+
 ### [cpc-asic] Amstrad CPC Plus / GX4000 — sprites de l'ASIC (jalon 2)
 
 | Point | Valeur retenue | Confiance |
@@ -1302,6 +1336,7 @@ rapport : `target/verify/<cible>/`. Résultats du **2026-11-22** :
 |---|---|---|---|
 | `zx-linear` + routine `zx_draw_masked` (`zx-asm`) | Fuse 1.6.0 (`fuse-sdl`, machine 48K, ROM libre OpenSE) | programme Z80 assemblé par sjasmplus 1.21 en `.sna`, fond rayé, sprite 24×16 masqué en (ligne 16, colonne 2) et (ligne 101, colonne 20) ; capture de la fenêtre X11 ; comparaison des 256×192 pixels | **0 pixel différent** |
 | `c64-raw` (haute résolution et multicolore) | VICE 3.7.1 (`x64sc`, palette externe Pepto, filtre CRT désactivé) | `.prg` : `SYS 2061`, chargeur 6502 assemblé à la main, bloc en `$2000` ; `-autostartprgmode 1 -limitcycles -exitscreenshot` | **0 écart** dans les deux modes |
+| `c64-basic-sprites` (famille D) et `c64-basic` (famille A), haute résolution et multicolore (2026-11-28) | VICE 3.7.1 (`x64sc`, palette Pepto) | `.prg` de l'export (tokenisation identique à petcat) : chargement des `DATA`, quatre sprites matériels (x > 255, chevauchement, frame 1), agrandissement, `DATA` décimales, appels hors limites | **0 pixel différent** dans les cinq cas |
 | `msx-basic` (famille A), SCREEN 5–8, 10, 12 (2026-11-28) | msxec 20241224 (ROM MSX2 et MSX2+ de Microsoft, Disk BASIC 1.0) ; openMSX 19.1 (FS-A1GT) | disquette `.dsk` : chargement et relogement du bloc sous `HIMEM`, fond `&5A`, frames 0 et 1, appels hors écran ; capture (msxec) ou VRAM relue (openMSX) | **0 écart** dans les 11 cas |
 | `msx-basic-sprites` (famille D), MSX1, MSX2, MSX2+, turbo R (2026-11-28) | msxec 20241224 (ROM MSX BASIC 1983/1985/1988, Disk BASIC 1.0) ; openMSX 19.1 (FS-A1GT) | disquette `.dsk` lancée par `AUTOEXEC.BAS` : chargement des `DATA`, trois plans dont deux qui se chevauchent | **0 pixel différent** dans les quatre cas |
 | `zx-basic` (famille A) et `zx-boriel` (famille C, Boriel 1.18.7), ZX Spectrum 48K (2026-11-28) | ZXSEC 20241224 (ROM 48K de Sinclair) | cassette `.tap` lancée seule : chargement, fond à motif, frames 0 et 1 en deux positions, appel hors écran | **0 point différent** dans les deux cas |

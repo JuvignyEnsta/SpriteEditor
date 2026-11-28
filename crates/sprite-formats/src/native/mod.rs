@@ -21,6 +21,7 @@ pub mod apple2gs;
 pub mod archimedes;
 pub mod atari;
 pub mod c64;
+pub mod c64_prg;
 pub mod cpc;
 pub mod cpc_dsk;
 pub mod cpcplus;

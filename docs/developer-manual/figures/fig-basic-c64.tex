@@ -1,0 +1,103 @@
+% Export BASIC du Commodore 64 (familles D et A) : chaîne d'export et carte
+% de la mémoire. Sources : crates/sprite-formats/src/export.rs
+% (C64BasicSprites, C64Basic, c64_basic_export), basic/c64.rs (program,
+% text, routine_table, C64B_CODE, BLOCKS_END, BLOCKS_MIN, VARIABLES),
+% native/c64_prg.rs (tokenize, BASIC_START), native/c64.rs (encode_sprite).
+% Exemple chiffré : programmes réels de la cible c64-basic
+% (target/verify/c64-basic/verif-d-hires.prg, 1 371 octets, et
+% verif-a-hires.bas, 28 novembre 2026) : deux sprites, trois frames, blocs
+% en $3F00 (252, 253 ; 254), table [2, 252, 2, 5, 0, 254, 1, 10, 0]
+% (celle du test sys_program_and_errors). Rangée « VIC » à l'échelle
+% (0,85 unité par Kio de la banque 0) ; rangée « processeur » à la même
+% échelle jusqu'à $4000, puis $C000 et $D000 hors échelle.
+\begin{tikzpicture}[
+    step/.style={draw, rounded corners=2pt, fill=classhead, align=center,
+      font=\scriptsize, text width=#1, minimum height=1.1cm},
+    step/.default=2.9cm,
+    outf/.style={draw, rounded corners=2pt, fill=traithead, align=center,
+      font=\scriptsize, text width=3.6cm, minimum height=0.5cm},
+    arr/.style={-{Stealth[length=4pt]}, thick},
+    seg/.style={draw, font=\tiny, align=center, minimum height=0.8cm,
+      inner sep=1pt, anchor=south west},
+    lab/.style={font=\scriptsize\bfseries, anchor=east, inner sep=2pt, align=right},
+    adr/.style={font=\tiny\ttfamily, anchor=north, inner sep=1pt},
+    pin/.style={-{Stealth[length=3pt]}, thin}]
+
+  % ---------------------------------------------------------------- chaîne
+  \node[step=2.4cm] (p0) at (1.2,5.0) {projet conforme\\\texttt{run\_export\_with}\\(options vérifiées)};
+  \node[step=3.5cm] (p1) at (4.7,5.0) {\texttt{c64\_basic\_export}\\\texttt{c64::encode\_sprite} (blocs\\de \texttt{c64-raw}), couleurs,\\\$D025/\$D026 communes};
+  \node[step=4.0cm] (p2) at (9.0,5.0) {\texttt{basic::c64::program}\\blocs sous \$4000 ; \texttt{text} en hex.\\et en déc. ; \texttt{c64\_prg::tokenize}\\$\to$ le plus court ; mémoire};
+  \node[outf] (o1) at (14.6,5.75) {\texttt{<base>.bas} (texte petcat)};
+  \node[outf] (o2) at (14.6,5.0) {\texttt{<base>.prg} (\$0801, tokenisé)};
+  \node[outf] (o3) at (14.6,4.25) {manifeste (blocs, couleurs)};
+  \draw[arr] (p0) -- (p1);
+  \draw[arr] (p1) -- (p2);
+  \draw[arr] (p2.east) -- (o1.west);
+  \draw[arr] (p2.east) -- (o2.west);
+  \draw[arr] (p2.east) -- (o3.west);
+
+  % ------------------------------------------------- rangée « processeur »
+  \node[lab] at (0,2.4) {processeur};
+  \node[seg, minimum width=1.70cm, fill=black!8] at (0,2.0) {système\\écran};
+  \node[seg, minimum width=1.14cm, fill=classhead] at (1.70,2.0) {\texttt{.prg}\\1\,369 o};
+  \node[seg, minimum width=0.85cm, fill=enumhead] at (2.84,2.0) {marge\\1\,024};
+  \node[seg, minimum width=9.70cm, fill=white] at (3.69,2.0) {libre : variables, tableaux $\rightarrow$ \hspace{1.2cm} $\leftarrow$ chaînes, sous la fin du BASIC};
+  \node[seg, minimum width=0.21cm, fill=traithead] (cpublk) at (13.39,2.0) {};
+  \node[seg, minimum width=1.30cm, fill=traithead] (cpuc0) at (14.20,2.0) {\$C000\\\texttt{c64b}};
+  \node[seg, minimum width=1.30cm, fill=appnode] at (15.50,2.0) {\$D000\\VIC-II};
+  \node[font=\tiny] at (13.9,2.4) {\dots};
+  \foreach \x/\t in {0/\$0000, 1.70/\$0801, 2.84/\$0D5A, 3.69/\$115A, 13.39/\$3F00} {
+    \node[adr] at (\x,2.0) {\t};
+  }
+  \draw[pin] (12.3,3.25) node[font=\tiny, anchor=east, align=right] {fin du BASIC : \texttt{POKE 52,63:POKE 56,63:CLR}} -- (13.39,2.82);
+
+  % --------------------------------------------------------- rangée « VIC »
+  \node[lab] at (0,0.4) {VIC-II\\(banque 0)};
+  \node[seg, minimum width=0.85cm, fill=white] at (0,0) {RAM};
+  \node[seg, minimum width=0.85cm, fill=enumhead] at (0.85,0) {écran\\\$0400};
+  \node[seg, minimum width=1.70cm, fill=white] at (1.70,0) {RAM};
+  \node[seg, minimum width=3.40cm, fill=black!15] at (3.40,0) {image de la ROM\\des caractères\\(VIC seul : pas de blocs)};
+  \node[seg, minimum width=6.59cm, fill=traithead!50] at (6.80,0) {zone des blocs \$2000--\$3FFF (\texttt{BLOCKS\_MIN} -- \texttt{BLOCKS\_END})\\128~frames au plus ; blocs \emph{en haut}};
+  \node[seg, minimum width=0.21cm, fill=traithead] (vicblk) at (13.39,0) {};
+  \foreach \x/\t in {0/\$0000, 0.85/\$0400, 3.40/\$1000, 6.80/\$2000, 13.6/\$4000} {
+    \node[adr] at (\x,0) {\t};
+  }
+  \draw[densely dotted] (13.39,0.8) -- (13.39,2.0);
+  \draw[densely dotted] (13.6,0.8) -- (13.6,2.0);
+  \draw[pin] (0.4,-0.75) node[font=\tiny, anchor=north west, align=left, text width=4.4cm]
+    {pointeurs \texttt{2040+h} (\$07F8--\$07FF) : bloc = adresse / 64} -- (1.6,0);
+
+  % ---------------------------------------------- détail des blocs en $3F00
+  \foreach \i/\t/\f in {0/{bloc 252 : sprite 0, frame 0}/traithead,
+                        1/{bloc 253 : sprite 0, frame 1}/traithead,
+                        2/{bloc 254 : sprite 1, frame 0}/traithead,
+                        3/{bloc 255 : inutilisé}/white} {
+    \node[draw, fill=\f, font=\tiny, minimum width=2.6cm, minimum height=0.32cm,
+          anchor=north west, inner sep=1pt] (b\i) at (14.2,0.95-0.32*\i) {\t};
+  }
+  \node[font=\tiny\ttfamily, anchor=south west] at (14.2,0.95) {\$3F00 = 16128 (\texttt{a=16128})};
+  \draw[pin] (vicblk.east) -- (b0.west);
+
+  % ------------------------------------------------- routine et table en $C000
+  \foreach \i/\t/\f in {0/{\$C000 \texttt{JMP \$C009}}/classhead,
+                        1/{\$C003--\$C008 : 49155--49160}/enumhead,
+                        2/{\$C009 code (91 o)}/classhead,
+                        3/{\$C064 bits 1, 2, 4, \dots, 128}/classhead,
+                        4/{\$C06C table : 2, 252,2,5,0, 254,1,10,0}/traithead} {
+    \node[draw, fill=\f, font=\tiny, minimum width=3.6cm, minimum height=0.32cm,
+          anchor=north west, inner sep=1pt] (r\i) at (13.2,-0.75-0.32*\i) {\t};
+  }
+  \draw[pin] (cpuc0.south) .. controls (15.6,1.2) and (17.2,0) .. (r0.east);
+
+  % ----------------------------------------------------------- flux DATA
+  \node[draw, rounded corners=2pt, fill=white, font=\tiny, align=left,
+        text width=6.4cm, anchor=north west] (dA) at (5.9,-0.75)
+    {famille~A : \texttt{a=49152:z=150:gosub 100} ; \texttt{data 5} puis 5~lignes : 117~octets = \texttt{C64B\_CODE} (108) + \texttt{routine\_table} (9)};
+  \node[draw, rounded corners=2pt, fill=white, font=\tiny, align=left,
+        text width=6.4cm, anchor=north west] (dD) at (5.9,-1.75)
+    {familles~D et~A : \texttt{a=16128:z=…} ; \texttt{data 8} puis 8~lignes : 192~octets (3~blocs de 64), 24~octets et une somme par ligne};
+  \draw[pin] (dA.east) -- (r0.west);
+  \draw[pin] (dD.east) .. controls (13.0,-1.9) and (13.3,-0.2) .. (13.49,0);
+  \node[font=\tiny, align=left, anchor=north west, text width=12.4cm] at (0,-2.75)
+    {Le chargeur commun lit \texttt{n}, puis pour chaque ligne une chaîne hexadécimale et sa somme (ou, en décimal, le nombre d'octets, les octets et la somme), écrit par \texttt{POKE a,q} et compare la somme : \texttt{erreur data ligne} suivi de $z + l \times \mathit{pas}$. Rangées à l'échelle jusqu'à \$4000 (exemple : \texttt{verif-d-hires.prg} de la cible \texttt{c64-basic}) ; \$C000 et \$D000 hors échelle.};
+\end{tikzpicture}

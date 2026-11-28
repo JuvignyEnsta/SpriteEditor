@@ -35,6 +35,55 @@
   note    = {Clé de profil \texttt{c64-vic}}
 }
 
+@online{c64-prg,
+  title   = {Commodore 64 Programmer's Reference Guide},
+  organization = {Commodore Business Machines ; copie Internet Archive},
+  date    = {1982},
+  url     = {https://archive.org/details/c64-programmer-ref},
+  urldate = {2026-11-28},
+  note    = {Chapitre~3 (sprites, registres du VIC-II) et annexe des jetons du BASIC~V2, cités par \texttt{basic/c64.rs} et \texttt{native/c64\_prg.rs} ; \texttt{[c64-basic]}}
+}
+
+@online{c64wiki-token,
+  title   = {{BASIC} token},
+  organization = {C64-Wiki},
+  url     = {https://www.c64-wiki.com/wiki/BASIC_token},
+  urldate = {2026-11-28},
+  note    = {Jetons \texttt{\$80}--\texttt{\$CB} du BASIC~V2 (\texttt{native::c64\_prg})}
+}
+
+@online{c64wiki-memmap,
+  title   = {Memory Map},
+  organization = {C64-Wiki},
+  url     = {https://www.c64-wiki.com/wiki/Memory_Map},
+  urldate = {2026-11-28},
+  note    = {RAM libre \texttt{\$C000}--\texttt{\$CFFF} (\texttt{basic::c64}, routine \texttt{c64b})}
+}
+
+@online{c64wiki-zeropage,
+  title   = {Zeropage},
+  organization = {C64-Wiki},
+  url     = {https://www.c64-wiki.com/wiki/Zeropage},
+  urldate = {2026-11-28},
+  note    = {Pointeurs \texttt{FRETOP} (51--52) et \texttt{MEMSIZ} (55--56) modifiés par \texttt{POKE 52} et \texttt{POKE 56} (\texttt{basic::c64})}
+}
+
+@online{c64wiki-petscii,
+  title   = {{PETSCII}},
+  organization = {C64-Wiki},
+  url     = {https://www.c64-wiki.com/wiki/PETSCII},
+  urldate = {2026-11-28},
+  note    = {Jeu de caractères du C64 (glossaire)}
+}
+
+@online{vice-petcat,
+  title   = {{VICE} Manual -- 16 petcat},
+  organization = {The VICE Team},
+  url     = {https://vice-emu.sourceforge.io/vice_16.html},
+  urldate = {2026-11-28},
+  note    = {Outil de conversion texte/\texttt{.prg} ; version 3.7.1 (\texttt{petcat -w2}) utilisée par \texttt{native::c64\_prg::tests} ; numéro de chapitre de l'édition en ligne}
+}
+
 @online{cpcwiki-display,
   title   = {Amstrad Whole Memory Guide -- The display system},
   organization = {CPCWiki (oldwiki)},

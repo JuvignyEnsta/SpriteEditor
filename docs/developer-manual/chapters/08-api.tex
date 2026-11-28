@@ -865,6 +865,32 @@ Points d'attention :
         \code{msx2\_sw::rgb333} et \code{msx2plus::test\_project\_for}
         deviennent \code{pub(crate)}.
     \end{itemize}
+    Export BASIC du Commodore~64, familles~D et~A (28~novembre 2026,
+    ADR-050, hors cahier, section~\ref{sec:basic-c64-archi},
+    listing~\ref{lst:basic-c64-api}), sans rupture d'API :
+    \begin{itemize}
+      \item \code{sprite\_formats::export} : exporteurs
+        \code{C64BasicSprites} (\code{c64-basic-sprites}) et
+        \code{C64Basic} (\code{c64-basic}), placés après \code{C64Raw},
+        63~exporteurs au registre (entrées de \code{EXPORTERS},
+        générateurs de code compris) ; \code{is\_basic\_program()} vaut
+        \code{true} pour les huit exports BASIC ;
+      \item \code{sprite\_formats::basic} : nouvelle fonction
+        \code{data\_payloads\_per\_line(bytes, format, per\_line)}, que
+        \code{data\_payloads} appelle désormais (résultat inchangé) ;
+      \item \code{sprite\_formats::basic::c64} (module nouveau) :
+        \code{C64B\_ROUTINE}, \code{C64B\_CODE}, \code{ROUTINE\_ADDR},
+        \code{Family}, \code{SpriteData}, \code{Example}, \code{Params},
+        \code{Generated}, \code{routine\_table}, \code{program}
+        (tableau~\ref{tab:basic-c64-api}) ;
+      \item \code{sprite\_formats::native::c64\_prg} (module nouveau) :
+        \code{BASIC\_START}, \code{tokenize} ;
+      \item côté \crate{sprite-verify} (API interne) : module
+        \code{c64\_basic} (cible \code{c64-basic}, fonction \code{run} et
+        privées \code{project}, \code{run\_case}) ; il réutilise
+        \code{c64::test\_project}, déjà public, et
+        \code{capture::on\_display}.
+    \end{itemize}
     L'extrait du listing~\ref{lst:scene-api} (chapitre~\ref{chap:modele})
     montre la création, la validation et le rendu d'une scène.
 \end{itemize}
@@ -2616,7 +2642,12 @@ d'extrait compilé hors dépôt non plus) ; pour les modes bitmap du MSX,
 \code{basic::msx\_bmp::blob} rend le bloc assemblé pour l'adresse~0 et
 la liste des mots à reloger, et \code{basic::msx\_bmp::program} le
 programme qui le place sous \code{HIMEM} et le reloge à l'exécution
-(listing~\ref{lst:basic-msx-a-api} ; pas d'extrait compilé hors dépôt).
+(listing~\ref{lst:basic-msx-a-api} ; pas d'extrait compilé hors dépôt) ;
+pour le C64, \code{native::c64\_prg::tokenize} tokenise un programme
+BASIC~V2 écrit en minuscules (convention petcat) et rend le \code{.prg},
+et \code{basic::c64::program} engendre les programmes des familles~D et~A
+à partir de blocs de 64~octets (listing~\ref{lst:basic-c64-api} ; pas
+d'extrait compilé hors dépôt).
 L'extrait suivant a été
 compilé et exécuté le 28~novembre 2026 dans un crate de même structure que
 celui du listing~\ref{lst:snippet-crate} (sans \crate{sprite-render} ni
@@ -3009,7 +3040,7 @@ d'erreur, préfixé \enquote{erreur :}).
   \code{new} & \code{--machine --mode [--size LxH] [--name] sortie} & \code{find\_mode}, \code{is\_editable}, \code{size\_rule.accepts} (taille refusée si non permise par le mode), \code{default\_palette}, \code{default\_fill}, \code{Project::new}, \code{save\_project} \\
   \code{info} & \code{projet} & \code{load\_project}, \code{Project::sprites}, \code{Project::scenes} (nom, taille, nombre de placements) \\
   \code{validate} & \code{projet} & \code{validate\_project}, \code{Location::describe} \\
-  \code{export} & \code{projet --format ID --out DIR [--sprite planche:index] [--opt clé=valeur]\dots} & \code{ExportOptions::parse}, \code{run\_export\_with}, \code{write\_outputs} ; \code{ID} parmi les 61 exporteurs (entrées du registre \code{EXPORTERS} au 28~novembre 2026, après l'ajout de \code{msx-basic} ; liste : \code{sprite-cli exporters}), dont \code{zx-asm}, \code{cpc-basic}, \code{zx-basic}, \code{msx-basic-sprites}, \code{msx-basic} et \code{code-c|code-rust|code-python} ; option non déclarée par l'exporteur : erreur \\
+  \code{export} & \code{projet --format ID --out DIR [--sprite planche:index] [--opt clé=valeur]\dots} & \code{ExportOptions::parse}, \code{run\_export\_with}, \code{write\_outputs} ; \code{ID} parmi les 63 exporteurs (entrées du registre \code{EXPORTERS} au 28~novembre 2026, après l'ajout de \code{c64-basic-sprites} et \code{c64-basic} ; liste : \code{sprite-cli exporters}), dont \code{zx-asm}, \code{cpc-basic}, \code{zx-basic}, \code{msx-basic-sprites}, \code{msx-basic}, \code{c64-basic} et \code{code-c|code-rust|code-python} ; option non déclarée par l'exporteur : erreur \\
   \code{convert} & \code{projet --machine --mode [--repair] sortie} & \code{convert\_project}, \code{save\_project} \\
   \code{import-png} & \code{png --machine --mode [--cell LxH] [--rebuild-palette] sortie} & \code{import\_png}, \code{validate\_project}, \code{save\_project} \\
   \code{matrix} & \code{[--format markdown|latex] [--output FICHIER]} & \code{matrix::markdown}, \code{matrix::latex} \\

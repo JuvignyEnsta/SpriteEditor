@@ -1,7 +1,7 @@
 % Interface des exporteurs (sprite-formats/src/export.rs, codegen.rs, native/mod.rs) ;
 % options d'export (ExportOption, ExportOptions, run_export_with) depuis le 28 novembre 2026 ;
-% exporteurs BASIC ZxBasic, ZxBoriel, CpcBasic, CpcBasicExt, MsxBasicSprites, MsxBasic
-% (même jour) ; méthode is_basic_program (défaut false, écartée par base_exporter).
+% exporteurs BASIC ZxBasic, ZxBoriel, CpcBasic, CpcBasicExt, MsxBasicSprites, MsxBasic,
+% C64BasicSprites, C64Basic (même jour ; 63 entrées dans EXPORTERS) ; méthode is_basic_program (défaut false, écartée par base_exporter).
 \begin{tikzpicture}
   \node[umltrait, text width=6.2cm, anchor=north west] (exp) at (0,0) {%
     {\tiny«trait»}\\\textbf{Exporter : Sync}\nodepart{second}%
@@ -70,6 +70,7 @@
     SpectrumAsm ("zx-asm", EmulatorVerified)\\
     ZxBasic ("zx-basic")\quad ZxBoriel ("zx-boriel") {\rmfamily(options)}\\
     C64Raw ("c64-raw", EmulatorVerified)\quad CpcLinear ("cpc-linear")\\
+    C64BasicSprites ("c64-basic-sprites")\quad C64Basic ("c64-basic") {\rmfamily(options ; après C64Raw)}\\
     Msx1Patterns ("msx1-patterns")\quad Msx2Sprites ("msx2-sprites")\\
     CpcPlusAsic ("cpcplus-asic")\quad AmigaSprites ("amiga-sprite")\\
     CpcBasic ("cpc-basic")\quad CpcBasicExt ("cpc-basic-ext") {\rmfamily(options)}\\

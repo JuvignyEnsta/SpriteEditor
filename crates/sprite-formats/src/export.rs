@@ -301,6 +301,8 @@ static EXPORTERS: &[&dyn Exporter] = &[
     &ZxBasic,
     &ZxBoriel,
     &C64Raw,
+    &C64BasicSprites,
+    &C64Basic,
     &CpcLinear,
     &CpcAsm,
     &CpcBasic,
@@ -5386,6 +5388,239 @@ impl Exporter for MsxBasicSprites {
     }
 }
 
+/// Options des exports BASIC du C64.
+const C64_BASIC_OPTIONS: &[ExportOption] = &[
+    ExportOption {
+        name: "agrandi",
+        description: "sprites agrandis ×2 en largeur et en hauteur (oui/non)",
+        default: "non",
+    },
+    ExportOption {
+        name: "ligne",
+        description: "premier numéro de ligne",
+        default: "10",
+    },
+    ExportOption {
+        name: "pas",
+        description: "pas de numérotation",
+        default: "10",
+    },
+    ExportOption {
+        name: "exemple",
+        description: "ajouter le programme d'exemple (oui/non)",
+        default: "oui",
+    },
+    ExportOption {
+        name: "data",
+        description: "forme des DATA : auto, hex ou decimal",
+        default: "auto (la plus compacte une fois tokenisée)",
+    },
+    ExportOption {
+        name: "frames",
+        description: "frames exportées de chaque sprite, « a-b » (numéros à partir de 0)",
+        default: "toutes",
+    },
+];
+
+/// Export BASIC V2 du C64 pour une famille.
+fn c64_basic_export(
+    ctx: &ExportContext<'_>,
+    family: crate::basic::c64::Family,
+) -> Result<ExportOutput, FormatError> {
+    use crate::basic::c64::{Example, Family, Params, SpriteData, program};
+    let multicolor = ctx.mode.id == "hw-multicolor";
+    let range = frame_range(ctx.options)?;
+    let mut sprites = Vec::new();
+    let mut shared: Option<(u8, u8)> = None;
+    for &sref in &ctx.sprites {
+        let sprite = ctx.project.sprite(sref)?;
+        let cc = ColorContext::for_sprite(ctx.mode, ctx.project, sprite);
+        let code = |i: usize| cc.codes.get(i).map_or(0, |c| c.0 as u8);
+        if multicolor {
+            let pair = (code(1), code(3));
+            if *shared.get_or_insert(pair) != pair {
+                return Err(FormatError::Unsupported(format!(
+                    "sprite « {} » : couleurs partagées $D025/$D026 différentes de celles du premier sprite (registres communs à tous les sprites)",
+                    sprite.name
+                )));
+            }
+        }
+        let frames: Vec<_> = scoped_frames(ctx.project, &[sref])
+            .into_iter()
+            .enumerate()
+            .filter(|(i, _)| range.is_none_or(|(a, b)| (a..=b).contains(i)))
+            .map(|(_, f)| f)
+            .collect();
+        if frames.is_empty() {
+            return Err(FormatError::Unsupported(format!(
+                "sprite « {} » : aucune frame dans l'intervalle demandé",
+                sprite.name
+            )));
+        }
+        sprites.push(SpriteData {
+            name: crate::basic::c64::c64_text(&sprite.name, 30),
+            frames: frames
+                .iter()
+                .map(|f| c64::encode_sprite(f.frame, multicolor))
+                .collect::<Result<_, _>>()?,
+            color: code(if multicolor { 2 } else { 1 }),
+        });
+    }
+    let first = ctx
+        .sprites
+        .first()
+        .map(|r| ctx.project.sprite(*r))
+        .transpose()?
+        .ok_or_else(|| FormatError::Unsupported("aucun sprite".into()))?;
+    let (start, step) = crate::basic::numbering(ctx.options, 63999)?;
+    let title = format!(
+        "{} - commodore 64",
+        crate::basic::c64::c64_text(&ctx.project.name, 24)
+    );
+    let g = program(&Params {
+        family,
+        start,
+        step,
+        data: crate::basic::data_choice(ctx.options)?,
+        multicolor,
+        shared: shared.unwrap_or((0, 0)),
+        expand: ctx.options.flag("agrandi", false)?,
+        example: if ctx.options.flag("exemple", true)? {
+            Some(Example {
+                fps: first.animations.first().map_or(8.0, |a| a.fps),
+            })
+        } else {
+            None
+        },
+        sprites: &sprites,
+        title: &title,
+    })?;
+    let mut manifest = vec![format!(
+        "{}.bas : BASIC V2 (texte petcat, minuscules) ; {} ; blocs en ${:04X}–$3FFF (fin du BASIC abaissée par POKE 52/56) ; DATA en {} ({} octets tokenisés, {} en {}).",
+        ctx.base,
+        match family {
+            Family::Vic => format!(
+                "h=sprite matériel, b=bloc, c=couleur, x, y puis GOSUB {}",
+                g.show_line.unwrap_or(0)
+            ),
+            Family::Sys => "routine en $C000 : POKE 49155 sprite matériel, 49156 sprite, 49157/49158 x, 49159 y, 49160 frame, puis SYS 49152".to_owned(),
+        },
+        g.blocks,
+        g.data.label(),
+        g.prg.len() - 2,
+        g.other_len - 2,
+        match g.data {
+            crate::basic::DataFormat::Hex => "décimal",
+            crate::basic::DataFormat::Decimal => "hexadécimal",
+        }
+    )];
+    for (n, s) in sprites.iter().enumerate() {
+        manifest.push(format!(
+            "sprite {n} : « {} », blocs (pointeurs VIC) {} à {}, couleur propre {}",
+            s.name,
+            g.first_blocks[n],
+            u32::from(g.first_blocks[n]) + s.frames.len() as u32 - 1,
+            s.color
+        ));
+    }
+    if multicolor {
+        let (a, b) = shared.unwrap_or((0, 0));
+        manifest.push(format!("couleurs partagées : $D025 = {a}, $D026 = {b}."));
+    }
+    manifest.push(format!(
+        "{}.prg : programme tokenisé (chargé en $0801) ; LOAD\"*\",8 puis RUN, ou x64sc -autostart.",
+        ctx.base
+    ));
+    if let Some(l) = g.example_line {
+        manifest.push(format!(
+            "exemple à partir de la ligne {l} : premier sprite (sprite matériel 0) au centre, frames enchaînées (TI)."
+        ));
+    }
+    Ok(ExportOutput {
+        files: vec![
+            OutputFile {
+                name: format!("{}.bas", ctx.base),
+                bytes: g.text.into_bytes(),
+            },
+            OutputFile {
+                name: format!("{}.prg", ctx.base),
+                bytes: g.prg,
+            },
+        ],
+        manifest,
+        records: Vec::new(),
+    })
+}
+
+/// C64, BASIC famille D : registres du VIC-II pilotés en BASIC V2.
+pub struct C64BasicSprites;
+
+impl Exporter for C64BasicSprites {
+    fn is_basic_program(&self) -> bool {
+        true
+    }
+    fn id(&self) -> &'static str {
+        "c64-basic-sprites"
+    }
+    fn name(&self) -> &'static str {
+        "Commodore 64 : programme BASIC V2 pilotant les sprites du VIC-II (POKE, GOSUB)"
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::EmulatorVerified
+    }
+    fn description(&self) -> &'static str {
+        "Programme BASIC V2 (.bas au format petcat, en minuscules) et .prg tokenisé. Les frames (blocs de \
+         64 octets de c64-raw) sont chargées depuis des DATA à somme de contrôle dans le haut de $2000–$3FFF \
+         (banque VIC 0), sous la fin du BASIC abaissée par POKE 52/56 ; registres communs (multicolore \
+         $D01C, couleurs partagées $D025/$D026, agrandissement $D017/$D01D) ; sous-programme d'affichage : \
+         h = sprite matériel 0–7, b = bloc, c = couleur, x = 0–511 (bit 8 dans $D010), y, puis GOSUB. \
+         Exemple : premier sprite au centre, frames enchaînées. Vérifié dans VICE (x64sc) : sprite-verify c64-basic."
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        machine == "c64" && matches!(mode, "hw-hires" | "hw-multicolor")
+    }
+    fn options(&self) -> &'static [ExportOption] {
+        C64_BASIC_OPTIONS
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        c64_basic_export(ctx, crate::basic::c64::Family::Vic)
+    }
+}
+
+/// C64, BASIC famille A : routine 6502 en `$C000`, `SYS 49152`.
+pub struct C64Basic;
+
+impl Exporter for C64Basic {
+    fn is_basic_program(&self) -> bool {
+        true
+    }
+    fn id(&self) -> &'static str {
+        "c64-basic"
+    }
+    fn name(&self) -> &'static str {
+        "Commodore 64 : programme BASIC V2 avec routine en DATA (SYS 49152)"
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::EmulatorVerified
+    }
+    fn description(&self) -> &'static str {
+        "Comme c64-basic-sprites (.bas petcat, .prg, blocs dans $2000–$3FFF), plus la routine 6502 c64b \
+         (vasm6502_oldstyle) chargée en $C000 avec la table des sprites (premier bloc, frames, couleur) : \
+         POKE 49155 sprite matériel, 49156 sprite du projet, 49157/49158 x, 49159 y, 49160 frame, puis \
+         SYS 49152 (pointeur, couleur, X avec son bit 8, Y, activation ; paramètre hors limites ignoré). \
+         Vérifié dans VICE (x64sc) : sprite-verify c64-basic."
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        C64BasicSprites.supports(machine, mode)
+    }
+    fn options(&self) -> &'static [ExportOption] {
+        C64_BASIC_OPTIONS
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        c64_basic_export(ctx, crate::basic::c64::Family::Sys)
+    }
+}
+
 /// Options des exports BASIC du CPC.
 const CPC_BASIC_OPTIONS: &[ExportOption] = &[
     ExportOption {
@@ -7373,6 +7608,86 @@ mod tests {
             )
             .is_err()
         );
+    }
+
+    /// Exports BASIC du C64 : familles D et A, .prg, options, refus.
+    #[test]
+    fn c64_basic_exports() {
+        let opts = |list: &[&str]| ExportOptions::parse(list.iter().copied()).unwrap();
+        for mode in ["hw-hires", "hw-multicolor"] {
+            let p = project("c64", mode);
+            for (id, needle) in [
+                ("c64-basic-sprites", "poke 2040+h,b"),
+                ("c64-basic", "sys 49152"),
+            ] {
+                let files = run_export(&p, id, &ExportScope::Project).unwrap();
+                let text = String::from_utf8_lossy(&files[0].bytes).into_owned();
+                assert!(text.contains(needle), "{id} {mode}");
+                assert!(text.contains("poke 52,"), "{id}");
+                assert_eq!(
+                    text,
+                    text.to_lowercase(),
+                    "{id} : texte petcat en minuscules"
+                );
+                let prg = files.iter().find(|f| f.name.ends_with(".prg")).unwrap();
+                assert_eq!(
+                    prg.bytes,
+                    crate::native::c64_prg::tokenize(&text).unwrap(),
+                    "{id}"
+                );
+                assert_eq!(
+                    text.contains("poke v+28,255"),
+                    mode == "hw-multicolor",
+                    "{id} {mode}"
+                );
+            }
+        }
+        let p = project("c64", "hw-hires");
+        let files = run_export_with(
+            &p,
+            "c64-basic",
+            &ExportScope::Project,
+            &opts(&[
+                "agrandi=oui",
+                "ligne=100",
+                "pas=5",
+                "exemple=non",
+                "data=decimal",
+            ]),
+        )
+        .unwrap();
+        let text = String::from_utf8_lossy(&files[0].bytes).into_owned();
+        assert!(text.starts_with("100 "));
+        assert!(text.contains("poke v+23,255:poke v+29,255"));
+        assert!(!text.contains("ti-t"));
+        assert!(!text.contains("data \""));
+        for bad in ["adresse=49152", "frames=3-4", "agrandi=2"] {
+            assert!(
+                run_export_with(
+                    &p,
+                    "c64-basic-sprites",
+                    &ExportScope::Project,
+                    &opts(&[bad])
+                )
+                .is_err(),
+                "{bad}"
+            );
+        }
+        // Multicolore : un second sprite qui demande une autre couleur
+        // partagée ($D025) est refusé.
+        let mut m = project("c64", "hw-multicolor");
+        let mut b = m.sheets[0].sprites[0].clone();
+        b.id = m.next_sprite_id();
+        b.name = "autre".into();
+        b.own_colors.insert(1, sprite_core::HwColor(9));
+        m.sheets[0].sprites.push(b);
+        let err = run_export(&m, "c64-basic", &ExportScope::Project).unwrap_err();
+        assert!(err.to_string().contains("partagées"), "{err}");
+        // Nom de projet sans équivalent PETSCII direct : remplacé.
+        let mut n = project("c64", "hw-hires");
+        n.name = "mon_jeu{1}".into();
+        let files = run_export(&n, "c64-basic-sprites", &ExportScope::Project).unwrap();
+        assert!(String::from_utf8_lossy(&files[0].bytes).contains("rem mon-jeu-1-"));
     }
 
     /// Export MSX-BASIC des modes bitmap : modes, options, refus.

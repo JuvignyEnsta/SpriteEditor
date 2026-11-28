@@ -123,6 +123,7 @@ Un seul mode, \id{sw-attr8x8} : sprite \textbf{logiciel} sur l'écran ULA de
 \end{itemize}
 
 \subsection{Commodore 64 (\id{c64}) --- VIC-II 6567/6569, C64C 8562/8565}
+\label{sec:machine-c64}
 
 Sprites \textbf{matériels} du VIC-II \cite{c64wiki-sprite,c64wiki-vic} ;
 palette physique de 16 couleurs (valeurs d'affichage \enquote{Pepto}).
@@ -138,7 +139,12 @@ palette physique de 16 couleurs (valeurs d'affichage \enquote{Pepto}).
     logiciel n'est pas simulé). Agrandissement ×2 horizontal et vertical
     indépendants (\texttt{\$D01D}/\texttt{\$D017}) : information.
   \item Exports : \id{png-atlas}, \id{c64-raw} (validé par émulateur),
-    générateurs de code.
+    générateurs de code ; programmes BASIC V2 \id{c64-basic-sprites}
+    (registres du VIC-II pilotés en BASIC, sous-programme \texttt{GOSUB})
+    et \id{c64-basic} (routine 6502 en \texttt{DATA} chargée en
+    \texttt{\$C000}, \texttt{SYS 49152}), avec un \fichier{.prg}
+    tokenisé, validés par émulateur (VICE 3.7.1, haute résolution et
+    multicolore, 28 novembre 2026 ; section~\ref{sec:basic-c64}).
   \item Prévu : sprites logiciels en modes bitmap/caractères.
 \end{itemize}
 

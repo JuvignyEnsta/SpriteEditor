@@ -159,7 +159,10 @@ mémoire n'est connue qu'à l'exécution, celui de la famille~A du MSX (bloc
 assemblé en \code{ORG 0}, placé sous \code{HIMEM} et relogé par le
 BASIC, section~\ref{sec:basic-msx-a-tests}), pour lequel l'étape~3
 produit une liste d'offsets écrite en \code{DATA} au lieu d'un bloc
-relogé à l'export. La
+relogé à l'export ; quand la machine a une zone de RAM fixe hors du BASIC
+et charge un programme tokenisé, celui du C64 (routine assemblée une fois
+à adresse fixe, sans relogement ; tokeniseur de l'éditeur comparé à
+l'outil de référence ; section~\ref{sec:basic-c64-tests}). La
 machine suivante se choisit dans la première tranche de la proposition
 (\fichier{docs/requirements/proposition-export-basic.md}, §~4) ; la
 procédure générale de la section~\ref{sec:ajout-exporteur} s'applique en
@@ -205,9 +208,11 @@ plus de ce qui suit.
     \code{native} (modèle \code{native::cpc\_dsk}, avec un test qui relit
     l'image par un lecteur indépendant, ou \code{native::zx\_tap} pour un
     programme tokenisé, avec des lignes de référence tirées du manuel et un
-    test des sommes de contrôle) ou outil externe documenté (par
-    exemple \code{petcat} pour le C64), absent d'un test qui ne peut pas le
-    lancer.
+    test des sommes de contrôle, ou \code{native::c64\_prg}, comparé à
+    une sortie stockée de l'outil de référence, petcat, et à l'outil
+    lui-même s'il est installé) plutôt qu'un outil externe appelé à
+    l'export ; un test qui dépend d'un outil absent doit le dire sur la
+    sortie d'erreur et ne rien vérifier.
   \item \textbf{Déclarer l'exporteur} dans \fichier{export.rs} :
     identifiant \code{<machine>-basic}, \code{-basic-ext} ou, pour la
     famille~D, \code{<famille>-basic-sprites} ; \code{options()} renvoyant un tableau statique
@@ -535,7 +540,19 @@ plus de ce qui suit.
     de la famille~A non exécuté par \crate{sprite-verify} (seuls le
     chargeur et les appels le sont ; l'exemple Boriel a été compilé et
     lancé hors de la cible, \code{[zx-basic]}) ; famille~C hors Spectrum : ugBASIC construit, sans
-    exporteur ;
+    exporteur ; sur le C64 (familles~D et~A), couleurs partagées
+    \hex{\$D025}/\hex{\$D026} du premier sprite pour tous, mode
+    multicolore et agrandissement réglés pour les huit sprites à la fois,
+    écran et banque du VIC-II supposés à leur place par défaut, blocs dans
+    \hex{\$2000}--\hex{\$3FFF} seulement (une cinquantaine de frames en
+    pratique, la place du texte limitant avant les 128~blocs, estimation),
+    63~sprites au plus, sous-programme de la famille~D sans contrôle de ses
+    paramètres, exemple cadencé sur \code{TI} et non mesuré, tokeniseur
+    limité aux programmes de l'éditeur (pas de codes de contrôle petcat ;
+    un nom contenant \code{\_}, \code{\textbackslash}, \code{\^{}},
+    \code{`}, \code{\{}, \code{|}, \code{\}} ou \code{\textasciitilde}
+    fait échouer l'export), lignes de plus de 80~caractères possibles avec
+    un nom long (section~\ref{sec:basic-c64-program}) ;
   \item interface uniquement en français, chaînes écrites en dur dans le code
     (pas de mécanisme d'internationalisation) ;
   \item pas d'intégration continue (section~\ref{sec:ci}).
@@ -784,6 +801,34 @@ octets produits) :
     dessineraient (fin des lignes~48 et suivantes, début de ces lignes,
     lignes~208 à~211) et comparées : 0~écart dans les onze cas
     (section~\ref{sec:basic-msx-a-verif}).
+\end{itemize}
+
+Constatés pendant la rédaction de la partie C64 de l'export BASIC
+(28~novembre 2026) et \textbf{corrigés} le même jour :
+\begin{itemize}
+  \item \textbf{caractères sans équivalent PETSCII} (\code{\_},
+    \code{\textbackslash}, \code{\^{}}, \code{`}, \code{\{}, \code{|},
+    \code{\}}, \code{\textasciitilde}) dans les noms : ils empêchaient
+    l'export ; \code{basic::c64::c64\_text} les remplace par \code{-}
+    (tests \code{sys\_program\_and\_errors}, \code{c64\_basic\_exports}) ;
+  \item \textbf{lignes de 80~caractères} : titre et noms de sprites
+    tronqués dans les commentaires (40 et 30~caractères ; titre de
+    l'exporteur à 24), vérifié avec des noms longs ;
+  \item \textbf{limite de frames} : la rustdoc précise que le contrôle de
+    la mémoire refuse vers une cinquantaine de frames, avant les 128 de la
+    zone ; un test atteint ce refus (60~frames) ;
+  \item \textbf{cas non couverts} : tests ajoutés pour plus de 63~sprites,
+    les numéros de ligne au-delà de 63\,999 et des couleurs partagées
+    différentes ; cible VICE étendue à la famille~D agrandie avec des
+    \code{DATA} décimales et aux appels hors limites de la routine ;
+  \item \textbf{vasm} : \code{routine\_matches\_vasm} cherche
+    \code{VASM6502}, puis le \code{PATH}, puis
+    \fichier{\textasciitilde/Logiciels/vbcc/bin} ;
+  \item \textbf{documentation} : le commentaire de module de
+    \fichier{sprite-verify/src/main.rs} cite les cibles BASIC ;
+    \code{[c64-basic]} distingue ce que la cible vérifie de ce qui a été
+    contrôlé à la main (programmes d'exemple, identité des \code{.prg}
+    exportés avec petcat).
 \end{itemize}
 
 \section{Feuille de route}
@@ -1143,7 +1188,23 @@ un serveur Xephyr commun) et, du \textbf{jalon~5} (en cours d'après le
     fonction \code{msxemu::openmsx\_disk\_vram}) avec 0~écart dans onze
     cas ; 61~exporteurs ; 4~tests de plus, 346 au total, exécutés le
     28~novembre 2026 (sections~\ref{sec:basic-msx-a-archi},
-    \ref{sec:basic-msx-a-tests} et~\ref{sec:basic-msx-a-verif}).
+    \ref{sec:basic-msx-a-tests} et~\ref{sec:basic-msx-a-verif}) ;
+  \item export BASIC du Commodore~64 (28~novembre 2026, ADR-050, hors
+    cahier) : famille~D (\code{c64-basic-sprites} : sous-programme
+    \code{GOSUB} qui écrit les registres du VIC-II) et famille~A
+    (\code{c64-basic} : routine 6502 \code{c64b} de 108~octets assemblée
+    une fois en \hex{\$C000} par vasm et comparée à vasm, table des
+    sprites, \code{POKE 49155..49160} puis \code{SYS 49152}), modes
+    \code{hw-hires} et \code{hw-multicolor} ; blocs de \code{c64-raw}
+    placés en haut de \hex{\$2000}--\hex{\$3FFF} sous la fin du BASIC
+    abaissée par \code{POKE 52/56} ; \code{.bas} au format petcat et
+    \code{.prg} écrit par le nouveau tokeniseur \code{native::c64\_prg},
+    identique à petcat ; \code{DATA} choisies sur la taille tokenisée,
+    24 ou 12~octets par ligne (\code{basic::data\_payloads\_per\_line}) ;
+    vérifiés dans VICE 3.7.1 avec 0~pixel différent dans cinq cas ;
+    63~exporteurs ; 6~tests de plus, 352 au total, exécutés le
+    28~novembre 2026 (sections~\ref{sec:basic-c64-archi},
+    \ref{sec:basic-c64-tests} et~\ref{sec:basic-c64-verif}).
 \end{itemize}
 
 Restent pour le jalon~5, d'après le \fichier{README.md} et l'état réel du
@@ -1227,11 +1288,11 @@ code :
     \code{ilbmtoppm} corrigé) ; instantanés
     pour vérification manuelle dans Retro Virtual Machine.
   \item[Exports BASIC] suite de la première tranche de la proposition
-    (§~4), après le CPC, le ZX Spectrum et le MSX (familles~D et~A, faits
-    le 28~novembre 2026) : d'abord le C64 (D, registres du VIC-II, et~A ;
-    petcat et VICE), puis plans combinés par OU des scènes MSX2 dans la
-    famille~D ;
-    Sinclair QL (A et~B, procédure résidente ; sQLux), Apple //e (A et~B,
+    (§~4), après le CPC, le ZX Spectrum, le MSX (familles~D et~A) et le
+    C64 (familles~D et~A), faits le 28~novembre 2026 : d'abord le
+    Sinclair QL (A et~B, procédure résidente du SuperBASIC ; sQLux, sans
+    outil supplémentaire), puis plans combinés par OU des scènes MSX2 dans
+    la famille~D ; Apple //e (A et~B,
     vecteur \code{\&} ; MAME) ; puis, à la demande, Oric, Thomson, SAM,
     Enterprise, DAI, Archimedes, PC, Next, Atari ST, Amiga et TI-99/4A ;
     famille~C par ugBASIC pour ses cibles ; CPC Plus (sprites de l'ASIC) ;

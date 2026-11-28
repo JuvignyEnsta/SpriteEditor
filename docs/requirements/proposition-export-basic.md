@@ -124,7 +124,8 @@ Par intérêt, puis par facilité de vérification :
    supplémentaire~~ msxec (ROM MSX BASIC de Microsoft et Disk BASIC) et
    openMSX (turbo R) avec un écrivain de disquettes FAT12 (familles D et A
    faites le 2026-11-28).
-4. **C64** : famille D (registres du VIC-II en BASIC V2) et A ;
+4. **C64** : famille D (registres du VIC-II en BASIC V2) et A (faites le
+   2026-11-28 ; tokeniseur de l'éditeur, identique à petcat) ;
    vérification VICE avec petcat.
 5. **Sinclair QL** : familles A et B (procédure résidente) ; vérification
    sQLux sans outil supplémentaire.
@@ -190,5 +191,6 @@ Archimedes (BBC BASIC et sprites RISC OS), PC (QBasic `PUT`, QB64), Next
 | 2026-11-28 | ZX Spectrum 48K | A (`zx-basic`, `RANDOMIZE USR`, `.bas` + `.tap` tokenisé) et C (`zx-boriel`, Boriel ZX Basic 1.18.7) | **validé par émulateur** (ZXSEC, ROM 48K de Sinclair ; `sprite-verify zx-basic`, `sprite-verify zx-boriel`) ; ADR-050 |
 | 2026-11-28 | MSX1, MSX2, MSX2+, turbo R | D (`msx-basic-sprites` : `SPRITE$`, `PUT SPRITE`, `COLOR SPRITE$`, `.dsk` avec `AUTOEXEC.BAS`) | **validé par émulateur** (msxec, ROM de Microsoft ; openMSX FS-A1GT ; `sprite-verify msx-basic`) |
 | 2026-11-28 | MSX2, MSX2+, turbo R | A (`msx-basic` : SCREEN 5–8, 10, 12 ; bloc placé sous `HIMEM` et relogé par le BASIC, `DEFUSR`/`USR`) | **validé par émulateur** (msxec, ROM de Microsoft ; openMSX FS-A1GT, VRAM relue ; `sprite-verify msx-basic-bitmap`) |
+| 2026-11-28 | Commodore 64 | D (`c64-basic-sprites` : sous-programme `GOSUB` sur les registres du VIC-II) et A (`c64-basic` : routine 6502 en `$C000`, `SYS 49152`) ; `.bas` petcat + `.prg` | **validé par émulateur** (VICE 3.7.1 ; `sprite-verify c64-basic`) |
 | 2026-11-28 | — | C : ugBASIC | compilateur `ugbc.cpc` et chaîne z88dk construits depuis le clone complet `~/Logiciels/ugbasic` (l'archive `ugbasic-1.18.2.tar.gz` n'a pas les sous-modules git) ; un exemple compilé tourne dans cpcec |
 

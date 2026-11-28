@@ -1,0 +1,56 @@
+% Programme BASIC V2 tokenisé (native::c64_prg::tokenize) : disposition du
+% fichier .prg et de deux lignes. Octets copiés de la constante PETCAT du
+% test native::c64_prg::tests::matches_petcat_reference (sortie de
+% « petcat -w2 », VICE 3.7.1, pour le texte SAMPLE du même test), que le
+% test compare à tokenize(SAMPLE).
+\begin{tikzpicture}[
+    by/.style={draw, font=\tiny\ttfamily, minimum width=0.5cm, minimum height=0.45cm,
+      inner sep=0pt, anchor=north west},
+    byl/.style={by, fill=enumhead},
+    byt/.style={by, fill=classhead, font=\tiny\ttfamily\bfseries},
+    byc/.style={by, fill=white},
+    byz/.style={by, fill=black!12},
+    brace/.style={decorate, decoration={brace, amplitude=3pt, mirror}, thin},
+    blab/.style={font=\tiny, anchor=north, align=center, inner sep=1pt},
+    seg/.style={draw, font=\tiny, minimum height=0.45cm, inner sep=1pt, anchor=north west, align=center},
+    hdr/.style={font=\scriptsize\bfseries, anchor=south west, inner sep=1pt}]
+
+  % ------------------------------------------------------------ fichier
+  \node[hdr] at (0,0.05) {Fichier \texttt{.prg} de 129~octets (positions dans le fichier)};
+  \node[seg, minimum width=1.0cm, fill=enumhead] at (0,0) {01 08};
+  \node[seg, minimum width=4.35cm, fill=white] at (1.0,0) {ligne 10 (29~o, 2--30)};
+  \node[seg, minimum width=4.95cm, fill=white] at (5.35,0) {ligne 20 (33~o, 31--63)};
+  \node[seg, minimum width=3.4cm, fill=white] at (10.3,0) {ligne 30 (37~o)};
+  \node[seg, minimum width=2.4cm, fill=white] at (13.7,0) {ligne 40 (26~o)};
+  \node[seg, minimum width=1.0cm, fill=black!12] at (16.1,0) {00 00};
+  \node[font=\tiny, anchor=north west, align=left] at (0,-0.5)
+    {adresse de chargement \$0801 (petit-boutiste), puis les lignes telles qu'en mémoire, puis le lien nul de fin (\texttt{BASIC\_START} = \$0801)};
+
+  % ------------------------------------------------------------ ligne 10
+  \node[hdr] at (0,-1.15) {\texttt{10 print "hello";a\$:rem toto goto} \quad (en mémoire de \$0801 à \$081D)};
+  \foreach \v/\s [count=\i from 0] in {1E/byl,08/byl,0A/byl,00/byl,99/byt,20/byc,22/byc,48/byc,45/byc,4C/byc,4C/byc,4F/byc,22/byc,3B/byc,41/byc,24/byc,3A/byc,8F/byt,20/byc,54/byc,4F/byc,54/byc,4F/byc,20/byc,47/byc,4F/byc,54/byc,4F/byc,00/byz}
+    \node[\s] at ({0.5*\i},-1.2) {\v};
+  \foreach \a/\b/\t in {0/1/{lien\\\$081E}, 2/3/{n\textsuperscript{o}\\10}, 4/4/{PRINT}, 6/12/{\texttt{"HELLO"}}, 13/13/{;}, 14/15/{A\$}, 16/16/{:}, 17/17/{REM}, 18/27/{reste de la ligne copié tel quel\\(\texttt{GOTO} n'est pas tokenisé)}, 28/28/{fin}} {
+    \draw[brace] ({0.5*\a+0.03},-1.72) -- ({0.5*\b+0.47},-1.72);
+    \node[blab] at ({0.25*(\a+\b)+0.25},-1.82) {\t};
+  }
+
+  % ------------------------------------------------------------ ligne 20
+  \node[hdr] at (0,-3.05) {\texttt{20 data 1,2,"ab",toto:for i=1 to 10:next} \quad (de \$081E à \$083E)};
+  \foreach \v/\s [count=\i from 0] in {3F/byl,08/byl,14/byl,00/byl,83/byt,20/byc,31/byc,2C/byc,32/byc,2C/byc,22/byc,41/byc,42/byc,22/byc,2C/byc,54/byc,4F/byc,54/byc,4F/byc,3A/byc,81/byt,20/byc,49/byc,B2/byt,31/byc,20/byc,A4/byt,20/byc,31/byc,30/byc,3A/byc,82/byt,00/byz}
+    \node[\s] at ({0.5*\i},-3.1) {\v};
+  \foreach \a/\b/\t in {0/1/{lien\\\$083F}, 2/3/{n\textsuperscript{o}\\20}, 4/4/{DATA}, 5/18/{copié jusqu'au \texttt{:} hors chaîne\\(\texttt{toto} reste en clair)}, 19/19/{:}, 20/20/{FOR}, 23/23/{=}, 26/26/{TO}, 27/29/{nombre\\en ASCII}, 31/31/{NEXT}, 32/32/{fin}} {
+    \draw[brace] ({0.5*\a+0.03},-3.62) -- ({0.5*\b+0.47},-3.62);
+    \node[blab] at ({0.25*(\a+\b)+0.25},-3.72) {\t};
+  }
+
+  % ------------------------------------------------------------ légende
+  \node[byl, minimum width=0.5cm] at (0,-4.75) {};
+  \node[font=\tiny, anchor=west] at (0.55,-4.98) {lien et numéro de ligne (2 + 2~octets, petit-boutistes)};
+  \node[byt, minimum width=0.5cm] at (7.4,-4.75) {};
+  \node[font=\tiny, anchor=west] at (7.95,-4.98) {jeton (\hex{\&80}--\hex{\&CB}, premier mot-clé de la table)};
+  \node[byz, minimum width=0.5cm] at (13.6,-4.75) {};
+  \node[font=\tiny, anchor=west] at (14.15,-4.98) {fin de ligne \hex{\&00}};
+  \node[font=\tiny, anchor=north west, align=left, text width=17cm] at (0,-5.35)
+    {Les minuscules du texte deviennent les codes PETSCII \hex{\&41}--\hex{\&5A} (majuscules du jeu par défaut) ; les espaces restent (\hex{\&20}). Les lignes~30 et~40 du même test vérifient \texttt{THEN}, \texttt{PEEK}, \texttt{OR}, \texttt{INT}, \texttt{\^{}} et \texttt{INPUT\#} (\hex{\&84}, avant \texttt{INPUT} dans la table).};
+\end{tikzpicture}

@@ -186,6 +186,8 @@ zx-asm         ZX Spectrum : routine Z80 d'affichage masqué (sjasmplus) + donn�
 zx-basic       ZX Spectrum : programme Sinclair BASIC (routine en DATA, RANDOMIZE USR) validé par émulateur
 zx-boriel      ZX Spectrum : source Boriel ZX Basic (SUB SpriteShow, routine en ASM intégré) validé par émulateur
 c64-raw        C64 : blocs de sprites VIC-II (64 octets)                    validé par émulateur
+c64-basic-sprites Commodore 64 : programme BASIC V2 pilotant les sprites du VIC-II (POKE, GOSUB) validé par émulateur
+c64-basic      Commodore 64 : programme BASIC V2 avec routine en DATA (SYS 49152) validé par émulateur
 cpc-linear     Amstrad CPC et CPC Plus : octets écran linéaires (+ masque) et palette validé par émulateur
 cpc-asm        Amstrad CPC et CPC Plus : routine Z80 d'affichage masqué (sjasmplus) + données + exemple validé par émulateur
 cpc-basic      Amstrad CPC : programme Locomotive BASIC (routine en DATA, CALL) validé par émulateur
@@ -291,7 +293,9 @@ sprites matériels (\id{msx1/hw-sprite}, et \id{hw-sprite-m2} du MSX2, du
 MSX2+ et du turbo~R ; section~\ref{sec:basic-msx}) et \id{msx-basic} pour
 les modes bitmap du MSX2, du MSX2+ et du turbo~R (\id{sw-screen5} à
 \id{sw-screen8}, \id{sw-yae}, \id{sw-yjk} ;
-section~\ref{sec:basic-msx-bmp}).
+section~\ref{sec:basic-msx-bmp}). Le Commodore~64 en a deux aussi,
+\id{c64-basic-sprites} et \id{c64-basic}, proposés pour ses deux modes
+\id{hw-hires} et \id{hw-multicolor} (section~\ref{sec:basic-c64}).
 
 \paragraph{Options des exporteurs.} Certains exporteurs acceptent des
 options, données à \lstinline{sprite-cli export} par
@@ -303,9 +307,11 @@ version, seuls les exporteurs de programmes BASIC en ont : \id{cpc-basic},
 (section~\ref{sec:basic-zx-options} pour ces deux derniers) et
 \id{msx-basic-sprites} (\id{screen}, \id{agrandi}, \id{ligne}, \id{pas},
 \id{exemple}, \id{data}, \id{frames} ;
-section~\ref{sec:basic-msx-options}) et \id{msx-basic} (\id{ligne},
+section~\ref{sec:basic-msx-options}), \id{msx-basic} (\id{ligne},
 \id{pas}, \id{exemple}, \id{data}, \id{frames} ;
-section~\ref{sec:basic-msx-bmp-options}). Sortie réelle
+section~\ref{sec:basic-msx-bmp-options}), \id{c64-basic-sprites} et
+\id{c64-basic} (\id{agrandi}, \id{ligne}, \id{pas}, \id{exemple},
+\id{data}, \id{frames} ; section~\ref{sec:basic-c64-options}). Sortie réelle
 pour la balle de la section~\ref{sec:basic-cpc-pas}, importée en mode~1
 du CPC :
 \begin{lstlisting}
@@ -371,7 +377,6 @@ $ sprite-cli exporters s5.rsprite
 png-atlas      Planche PNG + métadonnées TXT/JSON                           générique
 msx2-bitmap    MSX2 : sprite logiciel masqué en mode bitmap (SCREEN 5 à 8) et palette validé par émulateur
 msx2-bitmap-asm MSX2 : routine Z80 d'affichage masqué en mode bitmap (sjasmplus) + cartouche d'exemple validé par émulateur
-
 msx-basic      MSX2 et suivants : programme MSX-BASIC des modes bitmap (routine en DATA, DEFUSR/USR) validé par émulateur
 code-c         Code C/C++ : données natives + fonction d'accès (en-tête .h) validé par tests (vecteurs)
 code-rust      Code Rust : données natives + fonction d'accès (module .rs)  validé par tests (vecteurs)

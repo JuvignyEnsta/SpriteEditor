@@ -105,6 +105,20 @@
     (forme) et un octet par groupe de 8×1 pixels (couleurs de forme et de
     fond) ; on passe de l'une à l'autre par \texttt{\$A7C0} (MO5) ou
     \texttt{\$E7C3} (TO) (figure~\ref{fig:thomson-octets}).
+  \item[Banque VIC] sur Commodore~64, zone de 16~Kio de la mémoire que
+    voit le VIC-II (banque~0, \texttt{\$0000}--\texttt{\$3FFF}, au
+    démarrage) : les blocs des sprites doivent s'y trouver. En
+    \texttt{\$1000}--\texttt{\$1FFF}, le VIC-II voit la ROM des caractères
+    au lieu de la RAM : les exports BASIC placent donc les blocs dans le
+    haut de \texttt{\$2000}--\texttt{\$3FFF}
+    (figure~\ref{fig:basic-c64}).
+  \item[BASIC V2] BASIC en ROM du Commodore~64 (Commodore, d'après
+    Microsoft) : pas d'instruction graphique ni de sprite, tout passe par
+    \texttt{POKE} dans les registres du VIC-II ; numéros de ligne jusqu'à
+    63\,999 ; une comparaison vraie vaut $-1$. Les exports
+    \id{c64-basic-sprites} et \id{c64-basic} abaissent la fin de sa
+    mémoire par \texttt{poke 52} et \texttt{poke 56} suivis de
+    \texttt{clr}, pour protéger les blocs (section~\ref{sec:basic-c64}).
   \item[Bit 7 (Apple~//e)] bit de poids fort d'un octet de la haute
     résolution : il n'est pas affiché, mais retarde les 7 points de l'octet
     d'un demi-point, ce qui fait passer leurs couleurs du groupe
@@ -143,6 +157,11 @@
     \emph{et} le papier d'un bloc. Sur le SAM Coupé, le même bit choisit la
     moitié de la CLUT (entrées 0--7 ou 8--15) où sont prises l'encre et le
     papier.
+  \item[c1541] outil de VICE qui crée et modifie des images de disquette
+    du lecteur Commodore 1541 : \texttt{c1541 -format sprites,01 d64
+    disque.d64 -write c64.prg sprites} met le programme d'un export BASIC
+    du C64 sur une disquette \fichier{.d64}
+    (section~\ref{sec:basic-c64-charger}).
   \item[Carte 80 colonnes étendue] carte de l'Apple~//e qui ajoute
     64~Ko de mémoire auxiliaire et l'affichage 80 colonnes ; nécessaire à la
     double basse et à la double haute résolution
@@ -283,6 +302,10 @@
     d'\fichier{AUTOEXEC.BAS} au démarrage. La vérification de
     \id{msx-basic-sprites} et de \id{msx-basic} a employé la version~1.0
     (section~\ref{sec:basic-msx-charger}).
+  \item[Disquette \fichier{.d64}] image d'une disquette du lecteur
+    Commodore 1541 (35 pistes), lisible par VICE ; les exports BASIC du C64
+    n'en produisent pas, mais \texttt{c1541} en crée une à partir du
+    \fichier{.prg}.
   \item[Disquette \fichier{.dsk} (CPC)] image de disquette au format
     \enquote{MV - CPCEMU}, lue par les émulateurs de CPC. Les exports BASIC
     du CPC en produisent une, au format DATA d'AMSDOS, qui contient le
@@ -337,8 +360,9 @@
     \texttt{CALL}, \texttt{RANDOMIZE USR} ou \texttt{USR} ; B, extension
     du BASIC (RSX \texttt{|SPRITE} sur CPC) ; C, BASIC moderne compilé
     (Boriel ZX Basic sur Spectrum) ; D, instructions de sprites du BASIC
-    d'origine. A et B existent pour le CPC, A et C pour le Spectrum, D
-    (sprites matériels) et A (modes bitmap) pour le MSX
+    d'origine ou de ses registres. A et B existent pour le CPC, A et C
+    pour le Spectrum, D (sprites matériels) et A (modes bitmap) pour le
+    MSX, D (registres du VIC-II) et A (\texttt{SYS}) pour le Commodore~64
     (section~\ref{sec:basic-familles}).
   \item[FAT12] système de fichiers du MSX-DOS et des disquettes de PC, à
     table d'allocation de 12~bits par grappe ; format des disquettes
@@ -641,6 +665,16 @@
   \item[Palette physique] ensemble des couleurs que la machine sait produire.
   \item[Papier] sur Spectrum, couleur des bits à 0 d'un bloc ; sur Oric,
     couleur des bits à 0 d'une cellule (index~0 d'un sprite \id{oric}).
+  \item[petcat] outil de VICE qui convertit un programme BASIC du
+    Commodore entre texte et forme tokenisée (\texttt{petcat -w2 -o x.prg
+    -- x.bas} pour le BASIC V2, \texttt{petcat -2 -- x.prg} pour relire).
+    Sa convention de texte (minuscules ASCII pour les majuscules du C64)
+    est celle des \fichier{.bas} des exports du C64, dont le
+    \fichier{.prg} est identique au sien (section~\ref{sec:basic-c64-charger}).
+  \item[PETSCII] jeu de caractères des Commodore. Dans le jeu affiché au
+    démarrage du C64, les codes 65 à~90 sont les majuscules, les codes
+    \texttt{\$C1} à \texttt{\$DA} des caractères graphiques : petcat
+    écrit donc les majuscules du C64 en minuscules ASCII.
   \item[Ping-pong] mode de répétition aller-retour, sans répéter les
     extrémités.
   \item[PIXEL (mode)] mode graphique de Nick où chaque octet de la mémoire
@@ -667,6 +701,16 @@
     double haute résolution, quatre points de l'écran alignés dont le motif
     donne l'une des 16 couleurs ; 140 par ligne, 7 pour 2 colonnes
     (section~\ref{sec:a2-lores}, figure~\ref{fig:a2-dhgr}).
+  \item[Pointeur de sprite] sur Commodore~64, octet qui désigne au
+    VIC-II le bloc de 64~octets affiché par un sprite matériel : adresse du
+    bloc divisée par~64 (252 pour \texttt{\$3F00}), rangé dans les
+    8~derniers octets de la mémoire écran (\texttt{\$07F8}+$n$, soit
+    \texttt{2040+n}, avec l'écran en \texttt{\$0400}). Changer de pointeur
+    change de frame.
+  \item[\fichier{.prg}] fichier de programme du Commodore~64 : adresse de
+    chargement sur deux octets (\texttt{\$0801} pour un programme BASIC),
+    puis le contenu de la mémoire. Celui des exports BASIC du C64 contient
+    le programme tokenisé ; \lstinline{x64sc -autostart} le lance.
   \item[Priorité] ordre d'affichage des sprites qui se recouvrent : le
     placement~1 est devant, comme le sprite matériel~0 des VDP et du VIC-II.
     Au-delà d'une limite par ligne, ce sont les sprites de plus faible
@@ -855,6 +899,10 @@
     émulateur, validé sur matériel.
   \item[Statut de prise en charge] état d'un mode dans le logiciel : prévue,
     spécifiée, édition fonctionnelle, export natif testé.
+  \item[SYS] instruction du BASIC V2 qui exécute une routine en langage
+    machine à l'adresse donnée : \texttt{SYS 49152} appelle la routine
+    \texttt{c64b} de \id{c64-basic}, dont les paramètres sont écrits par
+    \texttt{POKE} en 49\,155 à 49\,160 (section~\ref{sec:basic-c64-sys}).
   \item[Table lumineuse] (\emph{onion skin}) affichage en transparence des
     frames voisines (section~\ref{sec:onion}).
   \item[Tampon de ligne] zone de RAM où la routine \id{msx2\_bmp\_draw}
@@ -862,12 +910,18 @@
     définit (\id{msx2\_bmp\_buffer}, autant d'octets que la largeur du
     sprite en octets). Le programme de \id{msx-basic} lui réserve
     256~octets juste sous le bloc (figure~\ref{fig:basic-msx-bitmap}).
+  \item[TI] variable du BASIC V2 : horloge du système, augmentée de~1
+    tous les soixantièmes de seconde ; les exemples des exports BASIC du
+    C64 l'emploient pour cadencer l'animation.
   \item[Tokenisé (programme)] programme BASIC sous la forme que la machine
     garde en mémoire : sur Spectrum, chaque mot-clé tient en un octet
     (\texttt{\&A5} à \texttt{\&FF}) et chaque nombre est suivi de
     \texttt{\&0E} et de sa forme binaire sur 5~octets. La cassette de
     \id{zx-basic} contient le programme tokenisé, le fichier \fichier{.bas}
-    sa forme texte (section~\ref{sec:basic-zx-data}).
+    sa forme texte (section~\ref{sec:basic-zx-data}). Sur Commodore~64,
+    chaque mot-clé tient en un octet (\texttt{\$80} à \texttt{\$CB}), mais
+    les nombres restent en clair ; le \fichier{.prg} des exports BASIC du
+    C64 contient le programme tokenisé (section~\ref{sec:basic-c64}).
   \item[Tramage] (\emph{dithering}) alternance de points de couleurs
     différentes que l'œil mélange ; en mode 640 de l'Apple IIGS, seul
     moyen d'obtenir une teinte unie autre que le noir ou le blanc avec la
@@ -902,7 +956,14 @@
     \id{archimedes-sprite} en contient les valeurs.
   \item[Vecteur de référence] données binaires attendues, calculées à la main
     d'après la documentation, auxquelles un encodeur est comparé bit à bit.
-  \item[VIC-II] processeur vidéo du Commodore~64.
+  \item[VIC-II] processeur vidéo du Commodore~64 : 8 sprites matériels
+    de 24×21 points, registres en \texttt{\$D000}--\texttt{\$D02E}
+    (position X et Y de chaque sprite, 9\textsuperscript{e} bit de X dans
+    \texttt{\$D010}, activation \texttt{\$D015}, agrandissement
+    \texttt{\$D017}/\texttt{\$D01D}, multicolore \texttt{\$D01C},
+    couleurs partagées \texttt{\$D025}/\texttt{\$D026}, couleurs propres
+    \texttt{\$D027}+$n$), écrits par \texttt{POKE} dans les exports BASIC
+    du C64 (figure~\ref{fig:basic-c64}).
   \item[VIDC] (\emph{Video Controller}) circuit vidéo de l'Acorn
     Archimedes ; le VIDC1 a 16 registres de couleur de 12~bits ; en
     256 couleurs, une partie de la couleur vient directement des bits du

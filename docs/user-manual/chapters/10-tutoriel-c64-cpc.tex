@@ -115,6 +115,13 @@ Pour inclure le bloc directement dans un programme écrit en C, Rust ou Python
 code (section~\ref{sec:codegen}) : pour un projet nommé \texttt{c64}, \id{code-c} produit
 \fichier{c64\_spr.h} avec \texttt{C64\_SPR\_DATA} et
 \texttt{c64\_spr\_frame()}.
+Pour afficher le sprite depuis le BASIC V2 du C64, sans assembleur, les
+exporteurs \id{c64-basic-sprites} (registres du VIC-II écrits par le
+BASIC) et \id{c64-basic} (routine appelée par \texttt{SYS 49152})
+produisent un programme complet, avec son \fichier{.prg} prêt à lancer
+dans VICE (section~\ref{sec:basic-c64}, qui part du projet
+multicolore \fichier{examples/c64-multicolore.rsprite} fourni avec
+l'éditeur).
 
 \section{Amstrad CPC : sprite logiciel en mode 0}
 

@@ -152,7 +152,7 @@ l'image à la bonne taille avant l'import.
     ou la raison du refus ; la fenêtre reste ouverte jusqu'à \ui{Fermer}.
 \end{itemize}
 Les exporteurs qui acceptent des options (dans cette version, les
-programmes BASIC du CPC, du Spectrum et du MSX, chapitre~\ref{chap:basic})
+programmes BASIC du CPC, du Spectrum, du MSX et du C64, chapitre~\ref{chap:basic})
 sont employés ici avec
 leurs options par défaut : la fenêtre ne permet pas encore de les
 modifier ; utilisez \lstinline{sprite-cli export --opt}
@@ -204,7 +204,7 @@ programmes d'exemple, sections~\ref{sec:zx-asm} et~\ref{sec:exemples}),
 les générateurs de code (section~\ref{sec:codegen}) et les programmes
 BASIC (\id{cpc-basic}, \id{cpc-basic-ext}, \id{zx-basic},
 \id{zx-boriel}, \id{msx-basic-sprites}, \id{msx-basic},
-chapitre~\ref{chap:basic})
+\id{c64-basic-sprites}, \id{c64-basic}, chapitre~\ref{chap:basic})
 produisent du code source.
 
 \subsection{Le manifeste}
@@ -618,7 +618,8 @@ sections~\ref{sec:sauv-vga} à~\ref{sec:sauv-to9}.
     Seules les images \fichier{.iff} de \id{amiga-planar} suivent un format
     de fichier standard (IFF ILBM), lisible par les logiciels de dessin de
     l'Amiga. Hormis les disquettes \fichier{.dsk} des programmes BASIC
-    du CPC et du MSX et la cassette \fichier{.tap} de \id{zx-basic}
+    du CPC et du MSX, la cassette \fichier{.tap} de \id{zx-basic} et le
+    programme \fichier{.prg} des exports BASIC du C64
     (chapitre~\ref{chap:basic}), les seuls fichiers directement
     exécutables sont ceux que l'assembleur produit à partir des programmes d'exemple (\fichier{.sna},
     \fichier{.cpr}, \fichier{.rom}, \fichier{.sbt}, \fichier{.nex} et
@@ -4307,6 +4308,7 @@ Du moins au plus sûr :
   \id{zx-basic}, \id{zx-boriel} & validé par émulateur & ZXSEC 20241224 avec la ROM 48K de Sinclair (28 novembre 2026), familles A (\texttt{RANDOMIZE USR}) et C (Boriel ZX Basic 1.18.7) : cassette \fichier{.tap} lancée seule, frames 0 et 1 en deux positions sur un fond à motif et appel hors de l'écran ; 0 point différent dans les deux cas (section~\ref{sec:basic-zx}) \\
   \id{msx-basic-}\allowbreak\id{sprites} & validé par émulateur & msxec 20241224 avec les ROM MSX BASIC de Microsoft (MSX, MSX2, MSX2+) et le Disk BASIC~1.0, et openMSX 19.1 (Panasonic FS-A1GT, turbo~R), 28 novembre 2026 : programme exporté complété de trois plans, disquette \fichier{.dsk} démarrée par le Disk BASIC ; 0 pixel différent dans les quatre cas (section~\ref{sec:basic-msx}) \\
   \id{msx-basic} & validé par émulateur & 28 novembre 2026, programme exporté sans exemple complété d'un fond à motif, des frames 0 et~1 en deux positions et de deux appels hors de l'écran, disquette \fichier{.dsk} démarrée par le Disk BASIC ; msxec 20241224 avec les ROM MSX BASIC de Microsoft (MSX2 de 1985 : SCREEN~5 à~8 ; MSX2+ de 1988 : SCREEN~5), capture comparée point par point ; openMSX 19.1 (Panasonic FS-A1GT, turbo~R) : SCREEN~5 à~8, 10 et~12, VRAM relue et comparée octet par octet ; 0 différence dans les onze cas (section~\ref{sec:basic-msx-bmp}) \\
+  \id{c64-basic-}\allowbreak\id{sprites}, \id{c64-basic} & validé par émulateur & VICE 3.7.1 (\texttt{x64sc}, 28 novembre 2026), familles D (registres du VIC-II, \texttt{GOSUB}) et A (\texttt{SYS 49152}, sprites agrandis), haute résolution et multicolore : \fichier{.prg} de l'export (tokenisation identique à petcat) complété de quatre sprites matériels, dont un en $x = 300$ et deux qui se chevauchent, plus un cas agrandi à \texttt{DATA} décimales et des appels hors limites (famille~A) ; 0 pixel différent sur l'écran 320×200 dans les cinq cas (section~\ref{sec:basic-c64}) \\
   \id{cpcplus-asic}, \id{cpcplus-cpr} & validé par émulateur & cpcec (CPC 6128 Plus), agrandissements ×1, ×2, ×4 \\
   \id{msx1-patterns}, \id{msx1-rom} & validé par émulateur & msxec 20241224 \emph{et} openMSX 19.1 (C-BIOS MSX1) ; le TI-99/4A, qui utilise le même export, n'a pas été émulé \\
   \id{msx2-sprites}, \id{msx2-rom} & validé par émulateur & msxec \emph{et} openMSX 19.1 (C-BIOS MSX2) ; combinaison OU arbitrée par openMSX (section~\ref{sec:scene-ou}) ; sur MSX2+ (C-BIOS MSX2+) et turbo~R (FS-A1GT, en Z80), openMSX 19.1 seul, sprites et combinaison OU, 26 novembre 2026 \\
@@ -4381,6 +4383,7 @@ encodeurs, ou à reproduire les résultats annoncés.
 \begin{lstlisting}[language=bash]
 cargo run -p sprite-verify -- spectrum   # zx-linear + zx_draw_masked dans Fuse
 cargo run -p sprite-verify -- c64        # c64-raw dans VICE
+cargo run -p sprite-verify -- c64-basic  # c64-basic-sprites + c64-basic (.prg) dans VICE (x64sc)
 cargo run -p sprite-verify -- cpc        # cpc-linear + cpc-asm dans cpcec (modes 0, 1, 2)
 cargo run -p sprite-verify -- cpc-basic  # cpc-basic + cpc-basic-ext (disquette .dsk) dans cpcec (modes 0, 1, 2)
 cargo run -p sprite-verify -- zx-basic   # zx-basic (cassette .tap) dans ZXSEC

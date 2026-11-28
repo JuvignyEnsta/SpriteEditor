@@ -6,14 +6,15 @@ un assembleur et un programme écrit en langage machine. Beaucoup de
 programmes de l'époque étaient pourtant écrits en BASIC, et les magazines
 publiaient des listings à recopier. Les exports \textbf{BASIC} produisent
 un programme complet, en texte lisible, qui met les sprites en mémoire et
-offre au BASIC de la machine un moyen simple de les afficher (ou, quand ce
-BASIC sait déjà afficher des sprites matériels, comme celui du MSX,
-emploie ses propres instructions) : on peut le
+offre au BASIC de la machine un moyen simple de les afficher (ou, quand la
+machine a des sprites matériels, comme le MSX et le Commodore~64, les
+affiche par les instructions de son BASIC ou en écrivant dans les
+registres de son processeur vidéo) : on peut le
 charger tel quel dans un émulateur ou sur la machine, le recopier au
 clavier, ou y ajouter son propre programme.
 
 \begin{verif}[État au 28 novembre 2026]
-Trois machines sont traitées pour l'instant, avec six exporteurs
+Quatre machines sont traitées pour l'instant, avec huit exporteurs
 \textbf{validés par émulateur}
 (section~\ref{sec:basic-verif}) :
 \begin{itemize}
@@ -31,7 +32,13 @@ Trois machines sont traitées pour l'instant, avec six exporteurs
     section~\ref{sec:basic-msx}) ; pour les modes bitmap du MSX2, du MSX2+
     et du turbo~R (SCREEN~5 à~8, 10 et~12), \id{msx-basic}, routine en
     \texttt{DATA} appelée par \texttt{DEFUSR} et \texttt{USR}
-    (famille~A ; msxec et openMSX, section~\ref{sec:basic-msx-bmp}).
+    (famille~A ; msxec et openMSX, section~\ref{sec:basic-msx-bmp}) ;
+  \item le \textbf{Commodore~64} (sprites matériels, haute résolution et
+    multicolore, BASIC V2) : \id{c64-basic-sprites}, programme qui écrit
+    lui-même dans les registres du VIC-II par \texttt{POKE}, avec un
+    sous-programme d'affichage appelé par \texttt{GOSUB} (famille~D), et
+    \id{c64-basic}, routine 6502 en \texttt{DATA} appelée par
+    \texttt{SYS 49152} (famille~A) ; VICE, section~\ref{sec:basic-c64}.
 \end{itemize}
 Le CPC Plus n'est pas encore proposé. Les autres machines décrites
 ci-dessous sont \textbf{prévues}, pas disponibles.
@@ -57,7 +64,8 @@ de quatre façons, appelées \emph{familles} dans la suite
       puis le BASIC appelle la routine (\texttt{CALL}, \texttt{USR},
       \texttt{SYS}\ldots) en lui passant sprite, position et frame &
       CPC : \id{cpc-basic} ; Spectrum : \id{zx-basic} ; MSX (modes
-      bitmap) : \id{msx-basic} ; validés par émulateur \\
+      bitmap) : \id{msx-basic} ; C64 : \id{c64-basic} ; validés par
+      émulateur \\
     \textbf{B.} Extension du BASIC & même chargeur, mais la routine
       devient une \textbf{nouvelle instruction} du BASIC, quand la machine
       le permet (CPC : commande RSX \texttt{|SPRITE}) & CPC :
@@ -70,14 +78,14 @@ de quatre façons, appelées \emph{familles} dans la suite
       d'origine sait déjà afficher les sprites matériels (MSX :
       \texttt{PUT SPRITE}, TI-99/4A : \texttt{CALL SPRITE}, C64 : registres
       du VIC-II par \texttt{POKE}\ldots) & MSX :
-      \id{msx-basic-sprites}, validé par émulateur ; C64 et TI-99/4A
-      prévus \\
+      \id{msx-basic-sprites} ; C64 : \id{c64-basic-sprites} ; validés
+      par émulateur ; TI-99/4A prévu \\
     \bottomrule
   \end{tabularx}
 \end{table}
 
-Les machines suivantes sont envisagées, dans cet ordre (le MSX étant fait,
-en familles~D et~A) : Commodore~64 (D et A), Sinclair QL (A et B,
+Les machines suivantes sont envisagées, dans cet ordre (le MSX et le
+Commodore~64 étant faits, en familles~D et~A) : Sinclair QL (A et B,
 procédure résidente du SuperBASIC), Apple~//e (A et B, vecteur
 \texttt{\&} d'Applesoft), puis, plus tard, les autres machines de
 l'éditeur. Rien de cela n'est disponible dans cette version.
@@ -93,21 +101,27 @@ Tous les exports BASIC suivent les mêmes principes :
   \item deux fichiers : le programme en \textbf{texte ASCII} lisible
     (\fichier{.bas}) et une version \textbf{chargeable directement}
     (disquette \fichier{.dsk} pour le CPC et le MSX, cassette
-    \fichier{.tap} pour le Spectrum) ; la famille~C ne produit que le
+    \fichier{.tap} pour le Spectrum, programme tokenisé \fichier{.prg}
+    pour le C64) ; la famille~C ne produit que le
     source, que le compilateur transforme lui-même en fichier chargeable ;
   \item pour les familles A, B et~C, une même interface pour
     l'utilisateur du BASIC : numéro de sprite, abscisse, ordonnée, numéro
-    de frame ; la famille~D emploie les instructions de la machine, avec
-    ses propres paramètres (plan, position, motif) ;
+    de frame (sur C64, la famille~A demande en plus le numéro du sprite
+    matériel, 0 à~7) ; la famille~D emploie les instructions ou les
+    registres de la machine, avec leurs propres paramètres (plan, position,
+    motif sur MSX ; sprite matériel, bloc, couleur, position sur C64) ;
   \item pour les familles A, B et~D, des lignes \texttt{DATA} vérifiées par
     une \textbf{somme de contrôle par ligne}, en hexadécimal ou en décimal
     selon ce qui donne le programme le plus court
     (section~\ref{sec:basic-data}) ;
-  \item pour les familles A et~B, une zone de mémoire protégée du BASIC
-    (\texttt{MEMORY} sur CPC, \texttt{CLEAR} sur Spectrum et sur MSX), et
-    un refus clair si le bloc ne tient pas ;
+  \item pour les familles A et~B, et pour les deux programmes du C64 dont
+    les frames sont en mémoire centrale, une zone de mémoire protégée du
+    BASIC (\texttt{MEMORY} sur CPC, \texttt{CLEAR} sur Spectrum et sur
+    MSX, \texttt{POKE 52} et \texttt{POKE 56} sur C64), et un refus clair
+    si le bloc ne tient pas ;
   \item des options (adresse, numérotation, exemple, forme des
-    \texttt{DATA}, frames et, sur MSX, mode d'écran et agrandissement)
+    \texttt{DATA}, frames et, sur MSX et C64, agrandissement, plus le mode
+    d'écran sur MSX)
     données par \lstinline{--opt clé=valeur}.
 \end{itemize}
 
@@ -426,7 +440,8 @@ est refusée avec la liste des options valides. Cette section décrit
 celles du CPC ; celles du Spectrum, presque identiques, sont à la
 section~\ref{sec:basic-zx-options}, celles du MSX aux
 sections~\ref{sec:basic-msx-options} (\id{msx-basic-sprites})
-et~\ref{sec:basic-msx-bmp-options} (\id{msx-basic}).
+et~\ref{sec:basic-msx-bmp-options} (\id{msx-basic}), celles du C64 à la
+section~\ref{sec:basic-c64-options}.
 
 \begin{longtable}{@{}p{2.0cm}>{\raggedright\arraybackslash}p{4.2cm}>{\raggedright\arraybackslash}p{9.0cm}@{}}
   \caption{Options de \id{cpc-basic} et \id{cpc-basic-ext}}
@@ -540,7 +555,9 @@ Les exemples de cette section sont ceux du CPC. Le Spectrum emploie les
 mêmes lignes \texttt{DATA}, avec un autre décodage de l'hexadécimal et
 un autre critère de choix (section~\ref{sec:basic-zx-data}) ; le MSX
 aussi, avec le même critère que le CPC (sections~\ref{sec:basic-msx-options}
-et~\ref{sec:basic-msx-bmp-options}).
+et~\ref{sec:basic-msx-bmp-options}) ; le C64 avec 24~octets par ligne en
+hexadécimal et 12 en décimal, et le critère du Spectrum
+(section~\ref{sec:basic-c64-options}).
 
 \section{Charger le programme sur CPC}
 \label{sec:basic-charger}
@@ -2173,6 +2190,669 @@ première ligne de l'exemple. L'en-tête indique le statut \enquote{validé
 par émulateur} et, s'il y en a, les options. L'adresse du bloc n'y figure
 pas : elle n'est connue qu'à l'exécution.
 
+\section{Commodore 64 : \id{c64-basic-sprites} et \id{c64-basic}}
+\label{sec:basic-c64}
+
+Le Commodore~64 n'a que des sprites \textbf{matériels} : le processeur
+vidéo VIC-II affiche jusqu'à 8~sprites de 24×21 points par-dessus l'écran
+(section~\ref{sec:machine-c64}). Son BASIC, le \textbf{BASIC V2} de
+Commodore, n'a pourtant aucune instruction de sprite : tout se fait en
+écrivant dans les \textbf{registres du VIC-II} par \texttt{POKE}, d'après
+le \emph{Commodore~64 Programmer's Reference Guide} \cite{c64-prg}
+(chapitre~3). L'éditeur propose deux exporteurs, qui produisent le même
+programme au détail de l'affichage près :
+\begin{description}
+  \item[\id{c64-basic-sprites} (famille D)] le BASIC pilote lui-même les
+    registres du VIC-II : un sous-programme de trois lignes, appelé par
+    \texttt{GOSUB}, place le sprite matériel~\texttt{h} avec le
+    bloc~\texttt{b}, la couleur~\texttt{c} et la position
+    \texttt{(x,y)}. Aucun langage machine.
+  \item[\id{c64-basic} (famille A)] une petite routine 6502,
+    \texttt{c64b}, est chargée depuis les \texttt{DATA} en
+    \texttt{\$C000} (49\,152) avec une table des sprites ; on écrit le
+    numéro du sprite matériel, le numéro du sprite du projet, la position
+    et la frame par \texttt{POKE} en 49\,155 à 49\,160, puis
+    \texttt{SYS 49152} fait le reste.
+\end{description}
+Ils sont proposés pour les projets \id{c64} dans les deux modes,
+\id{hw-hires} et \id{hw-multicolor}, depuis la fenêtre d'export comme
+depuis \id{sprite-cli}. Ce sont des exports natifs : un projet non
+conforme est refusé. Les frames sont écrites en \textbf{blocs de 64
+octets}, au format de l'export \id{c64-raw} (21 lignes de 3~octets, puis
+un octet inutilisé), dans le haut de la zone \texttt{\$2000}--\texttt{\$3FFF}
+de la mémoire, et chaque bloc est désigné au VIC-II par son
+\textbf{pointeur}, son adresse divisée par~64
+(figure~\ref{fig:basic-c64}). Comme sur MSX, le sprite ne modifie pas
+l'écran : le VIC-II le superpose à l'image, et le déplacer ne laisse aucune
+trace. La fenêtre d'export emploie les options par défaut ; pour les
+changer, utilisez \lstinline{sprite-cli export --opt}
+(section~\ref{sec:basic-c64-options}).
+
+\subsection{Pas à pas avec \id{c64-basic-sprites}}
+\label{sec:basic-c64-pas}
+
+L'exemple part du projet \fichier{examples/c64-multicolore.rsprite}
+fourni avec l'éditeur : un sprite multicolore de 12×21 points doubles
+(mode du tutoriel du chapitre~\ref{chap:tuto-c64-cpc}), en bleu, rouge et
+jaune, une frame. Toutes les sorties sont réelles.
+
+\paragraph{1. Ouvrir le projet.} \menu{Fichier}{Ouvrir…} dans
+l'interface, ou, pour vérifier son contenu :
+\begin{lstlisting}
+$ sprite-cli info c64-multicolore.rsprite
+projet  : c64
+cible   : c64/hw-multicolor
+palettes: 1
+  [0:0] c64 12×21 palette 0 — 1 animation(s), 1 frame(s)
+      « défaut » : 1 frame(s), 8 fps, boucle
+\end{lstlisting}
+
+\paragraph{2. Choisir l'exporteur.} Les deux exporteurs figurent dans la
+liste des exporteurs compatibles :
+\begin{lstlisting}
+$ sprite-cli exporters c64-multicolore.rsprite
+png-atlas      Planche PNG + métadonnées TXT/JSON                           générique
+c64-raw        C64 : blocs de sprites VIC-II (64 octets)                    validé par émulateur
+c64-basic-sprites Commodore 64 : programme BASIC V2 pilotant les sprites du VIC-II (POKE, GOSUB) validé par émulateur
+c64-basic      Commodore 64 : programme BASIC V2 avec routine en DATA (SYS 49152) validé par émulateur
+code-c         Code C/C++ : données natives + fonction d'accès (en-tête .h) validé par tests (vecteurs)
+code-rust      Code Rust : données natives + fonction d'accès (module .rs)  validé par tests (vecteurs)
+code-python    Code Python : données natives + fonction d'accès (module .py) validé par tests (vecteurs)
+\end{lstlisting}
+
+\paragraph{3. Exporter.} Dans la fenêtre d'export, choisissez
+\ui{Commodore 64 : programme BASIC V2 pilotant les sprites du VIC-II
+(POKE, GOSUB)}, ou :
+\begin{lstlisting}
+$ sprite-cli export c64-multicolore.rsprite --format c64-basic-sprites --out out64
+out64/c64.bas (1073 octets)
+out64/c64.prg (921 octets)
+out64/c64.manifest.txt (1717 octets)
+\end{lstlisting}
+\begin{description}
+  \item[\fichier{c64.bas}] le programme, en texte ASCII (fins de ligne
+    LF), à lire, à modifier ou à recopier. Il suit la convention de
+    \textbf{petcat}, l'outil de conversion de VICE \cite{vice} : le texte
+    est en \textbf{minuscules}, qui deviennent les majuscules du jeu de
+    caractères par défaut du C64 (section~\ref{sec:basic-c64-charger}) ;
+  \item[\fichier{c64.prg}] le même programme \textbf{tokenisé}, sous la
+    forme que le BASIC V2 garde en mémoire (mots-clés en un octet), précédé
+    de son adresse de chargement \texttt{\$0801} : c'est lui que l'on
+    charge. Il est produit par l'éditeur lui-même et identique, octet par
+    octet, à celui que donne \lstinline{petcat -w2} à partir du
+    \fichier{.bas} ;
+  \item[\fichier{c64.manifest.txt}] le manifeste
+    (section~\ref{sec:basic-c64-manifeste}).
+\end{description}
+
+\paragraph{4. Lancer.} Dans VICE \cite{vice} :
+\begin{lstlisting}
+x64sc -autostart c64.prg
+\end{lstlisting}
+VICE démarre le C64, charge le programme et l'exécute. Le programme charge
+ses \texttt{DATA} (un instant), efface l'écran, passe la bordure et le
+fond en noir et affiche le sprite au centre. Pour une disquette, ou sur
+une autre installation, voir la section~\ref{sec:basic-c64-charger}.
+
+\subsection{Le programme produit (famille D)}
+\label{sec:basic-c64-programme}
+
+Voici \fichier{c64.bas} en entier :
+\begin{lstlisting}
+10 rem c64 - commodore 64 (famille d, registres du vic-ii)
+20 rem afficher : h=sprite mat. 0-7, b=bloc, c=couleur, x, y : gosub 120
+30 rem sprite 0 c64 : blocs 252 a 252, couleur 2
+40 poke 52,63:poke 56,63:clr:v=53248
+50 a=16128:z=200:gosub 150
+60 poke v+28,255:poke v+37,6:poke v+38,7:poke v+23,0:poke v+29,0
+70 print chr$(147):poke 53280,0:poke 53281,0
+80 for f=0 to 0:h=0:c=2:x=172:y=139:b=252+f:gosub 120:t=ti
+90 if ti-t<8 then 90
+100 next f:goto 80
+110 end
+120 poke 2040+h,b:poke v+39+h,c:poke v+2*h,x and 255:poke v+1+2*h,y
+130 m=int(2^h+.5):poke v+16,(peek(v+16)and(255-m))or(-(x>255)*m)
+140 poke v+21,peek(v+21)or m:return
+150 read n:for l=1 to n:read d$,k:s=0:for i=1 to len(d$) step 2
+160 u=asc(mid$(d$,i,1))-48:u=u+7*(u>9):w=asc(mid$(d$,i+1,1))-48:w=w+7*(w>9)
+170 q=16*u+w:poke a,q:a=a+1:s=s+q:next i
+180 if s<>k then print "erreur data ligne";z+l*10:end
+190 next l:return
+200 data 3
+210 data "00ff0003ffc00f7df00f7df00ffff00faaf003ffc000ff00",3105
+220 data "003c000155400555501455141455143c553c00aa00008200",1135
+230 data "0082000082000282800a82a000000000",820
+\end{lstlisting}
+Il se lit ainsi :
+\begin{description}
+  \item[Lignes 10 à 30] commentaires (\texttt{rem}) : projet et famille,
+    forme de l'appel et numéro de la ligne du sous-programme, puis, pour
+    chaque sprite, ses blocs (pointeurs du VIC-II) et sa couleur propre.
+    Ils sont en ASCII sans accents.
+  \item[Ligne 40] \texttt{poke 52,63:poke 56,63} abaisse la fin de la
+    mémoire du BASIC à $63 \times 256 = 16\,128$ (\texttt{\$3F00}), début
+    du premier bloc : les adresses 51--52 et 55--56 de la page zéro
+    gardent le bas de la zone des chaînes et la fin de la mémoire du BASIC
+    \cite{c64-prg}, et \texttt{clr} fait prendre en compte la nouvelle
+    limite (en effaçant les variables, d'où sa place en tête). Le BASIC ne
+    rangera plus ni chaînes ni variables dans les blocs
+    (figure~\ref{fig:basic-c64}). \texttt{v=53248} est l'adresse des
+    registres du VIC-II (\texttt{\$D000}), base de tous les \texttt{POKE}
+    qui suivent.
+  \item[Ligne 50] \texttt{a} reçoit l'adresse où écrire (16\,128), et
+    \texttt{z} le numéro de la première ligne \texttt{DATA} du flux (200),
+    pour les messages d'erreur ; \texttt{gosub 150} appelle le chargeur.
+  \item[Ligne 60] les registres \textbf{communs à tous les sprites} :
+    \texttt{v+28} (\texttt{\$D01C}) à 255 met les huit sprites en
+    multicolore (0 pour un projet en haute résolution) ; \texttt{v+37} et
+    \texttt{v+38} (\texttt{\$D025}, \texttt{\$D026}) reçoivent les deux
+    couleurs partagées, index~1 et~3 du sprite (6, bleu, et 7, jaune) ;
+    \texttt{v+23} et \texttt{v+29} (\texttt{\$D017}, \texttt{\$D01D})
+    règlent l'agrandissement vertical et horizontal, ici absent (option
+    \id{agrandi}, section~\ref{sec:basic-c64-options}).
+  \item[Lignes 70 à 100] le programme d'exemple
+    (section~\ref{sec:basic-c64-exemple}).
+  \item[Ligne 110] \texttt{end} arrête le programme \textbf{avant} les
+    sous-programmes, qui ne doivent être atteints que par \texttt{gosub}.
+  \item[Lignes 120 à 140] le sous-programme d'affichage
+    (section~\ref{sec:basic-c64-appel}).
+  \item[Lignes 150 à 190] le chargeur. La première ligne \texttt{DATA} du
+    flux donne le nombre de lignes (3), puis chaque ligne porte une chaîne
+    hexadécimale (deux caractères par octet) et la somme de ses octets. Le
+    BASIC V2 n'ayant pas de notation hexadécimale, chaque chiffre est
+    converti par \texttt{asc} : code du caractère moins 48, puis moins~7
+    pour les lettres \texttt{a} à \texttt{f} (une comparaison vraie vaut
+    $-1$ en BASIC V2, d'où \texttt{u=u+7*(u>9)}). En cas de différence, le
+    programme affiche \enquote{erreur data ligne} suivi du numéro de la
+    ligne fautive, et s'arrête.
+  \item[Lignes 200 à 230] les \texttt{DATA} : nombre de lignes, puis les
+    blocs, à la suite, dans l'ordre des sprites et des frames ; ici un
+    seul bloc de 64~octets.
+\end{description}
+Toutes les lignes ont \textbf{80 caractères au plus}, la longueur d'une
+ligne logique de l'éditeur d'écran du C64 (deux lignes de 40 colonnes) :
+le listing peut donc être recopié au clavier.
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/basic-c64}}
+  \caption[Mémoire du C64 et registres du VIC-II pour un programme
+    BASIC exporté]{Mémoire du Commodore~64 pendant l'exécution du
+    programme du sprite multicolore (valeurs réelles de l'export
+    \id{c64-basic-sprites} : programme de 919~octets tokenisés chargé en
+    \texttt{\$0801}, bloc~252 en \texttt{\$3F00}). La fin du BASIC est
+    abaissée sous les blocs ; le VIC-II ne voit que la banque~0
+    (\texttt{\$0000}--\texttt{\$3FFF}), où \texttt{\$1000}--\texttt{\$1FFF}
+    lui montre la ROM des caractères : les blocs vont donc dans le haut de
+    \texttt{\$2000}--\texttt{\$3FFF}. La routine de la famille~A occupe
+    \texttt{\$C000}, hors de la mémoire du BASIC. À droite, les registres
+    écrits par le programme, avec leur forme en BASIC. Hauteurs non
+    proportionnelles.}
+  \label{fig:basic-c64}
+\end{figure}
+
+\subsection{Afficher un sprite : le sous-programme \texttt{GOSUB}}
+\label{sec:basic-c64-appel}
+
+Après le chargement, un sprite s'affiche en donnant cinq variables, puis
+en appelant le sous-programme dont le numéro de ligne est rappelé par la
+ligne~20 du programme et par le manifeste (120 dans l'exemple) :
+\begin{lstlisting}
+h=sprite matériel:b=bloc:c=couleur:x=abscisse:y=ordonnée:gosub 120
+\end{lstlisting}
+\begin{description}
+  \item[\texttt{h}] numéro du \textbf{sprite matériel}, de 0 à~7 ; un
+    numéro plus petit passe devant les autres (règle vérifiée en
+    émulateur) ;
+  \item[\texttt{b}] numéro du \textbf{bloc} : pour la frame~$f$ (à partir
+    de~0) d'un sprite dont le premier bloc est~$p$, $b = p+f$. Les blocs de
+    chaque sprite sont donnés par les commentaires (\texttt{rem sprite 0
+    c64 : blocs 252 a 252, couleur 2}) et par le manifeste ;
+  \item[\texttt{c}] couleur propre, code de 0 à~15 ; celle du projet est
+    rappelée en commentaire, mais vous pouvez en donner une autre ;
+  \item[\texttt{x}] abscisse, de 0 à~511, en \textbf{coordonnées du
+    VIC-II} : la colonne de gauche de l'écran correspond à $x = 24$, et un
+    sprite de 24~points de large est entièrement visible jusqu'à
+    $x = 320$ ;
+  \item[\texttt{y}] ordonnée, de 0 à~255, comptée depuis le haut, elle
+    aussi en coordonnées du VIC-II : la première ligne de l'écran
+    correspond à $y = 50$, et un sprite de 21~lignes est entièrement
+    visible jusqu'à $y = 229$.
+\end{description}
+Les deux origines (24 et~50) ont été vérifiées en émulateur ; un sprite
+agrandi occupe 48×42 points. Le sous-programme fait, dans l'ordre
+(figure~\ref{fig:basic-c64}, à droite) :
+\begin{itemize}
+  \item \texttt{poke 2040+h,b} : écrit le pointeur du sprite matériel, dans
+    les 8~derniers octets de la mémoire écran (\texttt{\$07F8}+$h$, écran
+    en \texttt{\$0400}, valeur par défaut) ;
+  \item \texttt{poke v+39+h,c} : sa couleur propre (\texttt{\$D027}+$h$) ;
+  \item \texttt{poke v+2*h,x and 255} et \texttt{poke v+1+2*h,y} : les 8
+    bits de poids faible de~$x$, puis~$y$ ;
+  \item \texttt{m=int(2\textasciicircum{}h+.5)} : le bit du sprite, $2^h$. La puissance du
+    BASIC V2 est calculée par logarithme et exponentielle, et n'est pas
+    toujours un entier exact : \texttt{int(\ldots+.5)} l'arrondit ;
+  \item \texttt{poke v+16,\ldots} : met à~1 le bit~$h$ du registre
+    \texttt{\$D010}, qui porte le \textbf{9\textsuperscript{e} bit} de
+    l'abscisse, si $x > 255$, et à~0 sinon ;
+  \item \texttt{poke v+21,peek(v+21)or m} : allume le sprite
+    (\texttt{\$D015}).
+\end{itemize}
+Par exemple, après les réglages du programme (avec le sprite
+multicolore) :
+\begin{lstlisting}
+h=1:b=252:c=2:x=24:y=50:gosub 120     : rem en haut à gauche de l'écran
+h=2:x=300:y=200:gosub 120             : rem bas de l'écran, x > 255 ($d010)
+h=1:x=40:gosub 120                    : rem déplace le sprite matériel 1
+\end{lstlisting}
+(lignes illustratives, non exécutées telles quelles par le projet, dont
+la vérification place des sprites en $x = 300$ et en chevauchement,
+section~\ref{sec:basic-verif}). Les variables gardent leur valeur d'un
+appel à l'autre : il suffit de changer celles qui diffèrent. Le programme
+n'offre pas d'appel pour \textbf{éteindre} un sprite ; en BASIC V2,
+\texttt{poke v+21,peek(v+21)and(255-m)} remet à~0 son bit dans
+\texttt{\$D015} (instruction standard, non produite par l'export).
+
+D'après la documentation \cite{c64-prg}, que le projet n'a pas vérifiée
+sur ce point, un sprite peut sortir en partie de l'écran : la bordure
+cache la partie extérieure. Contrairement aux familles A du CPC, du
+Spectrum et du MSX, il n'y a donc ni arrondi de l'abscisse, ni refus d'un
+sprite au bord.
+
+\subsection{Le programme d'exemple}
+\label{sec:basic-c64-exemple}
+
+Sauf avec \lstinline{--opt exemple=non}, le programme comprend un exemple
+qui anime le \textbf{premier sprite} sur le sprite matériel~0 :
+\begin{itemize}
+  \item \texttt{print chr\$(147)} efface l'écran ; \texttt{poke 53280,0}
+    et \texttt{poke 53281,0} mettent la bordure et le fond en noir
+    (\texttt{\$D020}, \texttt{\$D021}) ;
+  \item position au centre de l'écran : $x = 24 + (320-24)/2 = 172$ et
+    $y = 50 + (200-21)/2 = 139$ (division entière) ; avec
+    \lstinline{--opt agrandi=oui}, $x = 160$ et $y = 129$ ;
+  \item une boucle sur les frames du sprite (\texttt{for f=0 to 0} pour
+    une frame, \texttt{for f=0 to 3} pour quatre) : \texttt{b=252+f} choisit
+    le bloc de la frame, \texttt{gosub 120} l'affiche ;
+  \item une attente sur \texttt{ti}, horloge du système qui augmente de~1
+    tous les soixantièmes de seconde \cite{c64-prg} : $60/8 = 7{,}5$,
+    arrondi à~8 pour la cadence de 8~images par seconde de la première
+    animation ;
+  \item \texttt{goto} recommence indéfiniment ; \kbd{Run/Stop} arrête le
+    programme, et le sprite reste affiché.
+\end{itemize}
+Aucun effacement n'est nécessaire : le changement de pointeur remplace la
+frame précédente. L'exemple se termine par le \texttt{end} de la
+ligne~110, que la boucle n'atteint jamais.
+
+\subsection{Famille A : \id{c64-basic} et \texttt{SYS 49152}}
+\label{sec:basic-c64-sys}
+
+Avec le même projet (sortie réelle) :
+\begin{lstlisting}
+$ sprite-cli export c64-multicolore.rsprite --format c64-basic --out out64a
+out64a/c64.bas (1379 octets)
+out64a/c64.prg (1224 octets)
+out64a/c64.manifest.txt (1590 octets)
+\end{lstlisting}
+Début de \fichier{c64.bas} (les lignes \texttt{DATA} sont abrégées à
+partir de la ligne~210) :
+\begin{lstlisting}
+10 rem c64 - commodore 64 (famille a, routine en $c000)
+20 rem poke 49155,h:poke 49156,s:poke 49157,x and 255:poke 49158,-(x>255)
+30 rem poke 49159,y:poke 49160,f:sys 49152 (h=sprite mat. 0-7, f=frame)
+40 rem sprite 0 c64 : blocs 252 a 252, couleur 2
+50 poke 52,63:poke 56,63:clr:v=53248
+60 a=49152:z=190:gosub 140:a=16128:z=250:gosub 140
+70 poke v+28,255:poke v+37,6:poke v+38,7:poke v+23,0:poke v+29,0
+80 print chr$(147):poke 53280,0:poke 53281,0
+90 poke 49155,0:poke 49156,0:poke 49157,172:poke 49158,0:poke 49159,139
+100 for f=0 to 0:poke 49160,f:sys 49152:t=ti
+110 if ti-t<8 then 110
+120 next f:goto 90
+130 end
+140 read n:for l=1 to n:read d$,k:s=0:for i=1 to len(d$) step 2
+…
+190 data 5
+200 data "4c09c0000000000000ad04c0cd6cc0b0520a0aaaad08c0dd",2193
+…
+240 data "8d10d060010204081020408001fc010200",972
+250 data 3
+260 data "00ff0003ffc00f7df00f7df00ffff00faaf003ffc000ff00",3105
+…
+\end{lstlisting}
+Les différences avec la famille~D :
+\begin{description}
+  \item[Lignes 20 et 30] la forme de l'appel, sur deux lignes de
+    commentaire.
+  \item[Ligne 60] le chargeur est appelé deux fois : pour la
+    \textbf{routine}, en 49\,152 (\texttt{\$C000}, \texttt{DATA} à partir
+    de la ligne~190), puis pour les blocs, en 16\,128 (ligne~250). La zone
+    \texttt{\$C000}--\texttt{\$CFFF} est de la RAM libre, hors de la
+    mémoire du BASIC : la routine y est toujours chargée à la même adresse
+    et n'a pas à être relogée, contrairement à celle du MSX.
+  \item[Lignes 90 à 120] l'exemple écrit une fois le sprite matériel, le
+    sprite du projet et la position, puis seulement la frame avant chaque
+    \texttt{sys 49152}.
+  \item[Pas de sous-programme d'affichage] la routine le remplace.
+  \item[Lignes 190 à 240] les 113~octets de la routine : 108~octets de
+    code (le source, assemblé par l'assembleur
+    \texttt{vasm6502\_oldstyle}, est comparé par un test au contenu des
+    \texttt{DATA}), puis la \textbf{table des sprites}, à la
+    fin de la ligne~240 : \texttt{01} (un sprite), puis, pour chaque
+    sprite, \texttt{fc} (premier bloc, 252), \texttt{01} (nombre de
+    frames), \texttt{02} (couleur propre) et \texttt{00}.
+\end{description}
+
+Les paramètres de la routine se donnent par \texttt{POKE} :
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+  \toprule
+  Adresse & Contenu & Valeurs \\
+  \midrule
+  49155 (\texttt{\$C003}) & sprite matériel~$h$ & 0 à 7 \\
+  49156 (\texttt{\$C004}) & sprite du projet~$s$ & à partir de 0 \\
+  49157 (\texttt{\$C005}) & \texttt{x and 255} & bits 7 à 0 de $x$ \\
+  49158 (\texttt{\$C006}) & \texttt{-(x>255)} & 1 si $x > 255$, sinon 0 \\
+  49159 (\texttt{\$C007}) & $y$ & 0 à 255 \\
+  49160 (\texttt{\$C008}) & frame~$f$ & à partir de 0 \\
+  \bottomrule
+\end{tabular}
+\end{center}
+puis \texttt{sys 49152}. $x$ et $y$ sont en coordonnées du VIC-II, comme
+pour la famille~D ($x = 24$, $y = 50$ au coin supérieur gauche de
+l'écran). La routine vérifie que le sprite du projet et la frame existent
+et que $h$ est inférieur à~8 ; sinon, elle ne modifie \textbf{rien}, sans
+message. Elle écrit ensuite le pointeur (premier bloc du sprite + frame)
+en \texttt{\$07F8}+$h$, la couleur propre lue dans la table en
+\texttt{\$D027}+$h$, l'abscisse (avec son 9\textsuperscript{e} bit dans
+\texttt{\$D010}) et l'ordonnée, puis allume le sprite dans
+\texttt{\$D015}. Les registres communs (multicolore, couleurs partagées,
+agrandissement) sont réglés une fois par la ligne~70. Les paramètres
+restent en mémoire d'un appel à l'autre. Par exemple, pour déplacer le
+sprite matériel~0 au-delà de $x = 255$ :
+\begin{lstlisting}
+poke 49157,300 and 255:poke 49158,1:sys 49152
+\end{lstlisting}
+(ligne illustrative, non exécutée telle quelle par le projet). Par
+rapport à la famille~D, on donne le numéro du sprite du projet au lieu du
+bloc et de la couleur, et l'affichage se fait en langage machine, au lieu
+de six \texttt{POKE} et d'un calcul de puissance en BASIC.
+
+\subsection{Plusieurs frames}
+\label{sec:basic-c64-frames}
+
+Pour une balle jaune en haute résolution qui s'écrase en quatre vues
+(image de 96×21 points découpée par \lstinline{--cell 24x21}), sorties
+réelles :
+\begin{lstlisting}
+$ sprite-cli import-png --machine c64 --mode hw-hires --cell 24x21 --rebuild-palette balle-c64.png balle-c64.rsprite
+note : 1216 pixel(s) ramenés à la couleur autorisée la plus proche
+0 erreur(s) de conformité après import
+projet créé : balle-c64.rsprite
+$ sprite-cli export balle-c64.rsprite --format c64-basic-sprites --out outb64
+outb64/balle-c64.bas (1604 octets)
+outb64/balle-c64.prg (1428 octets)
+outb64/balle-c64.manifest.txt (1683 octets)
+\end{lstlisting}
+\begin{lstlisting}
+30 rem sprite 0 balle-c64 : blocs 252 a 255, couleur 7
+40 poke 52,63:poke 56,63:clr:v=53248
+50 a=16128:z=200:gosub 150
+60 poke v+28,0:poke v+37,0:poke v+38,0:poke v+23,0:poke v+29,0
+…
+80 for f=0 to 3:h=0:c=7:x=172:y=139:b=252+f:gosub 120:t=ti
+…
+200 data 11
+\end{lstlisting}
+Les quatre frames occupent les blocs 252 à~255 (\texttt{\$3F00} à
+\texttt{\$3FFF}) ; en haute résolution, \texttt{v+28} vaut~0 et les
+couleurs partagées, inutiles, sont mises à~0. Un second sprite
+commencerait au bloc suivant ; les blocs sont placés aussi haut que
+possible sous \texttt{\$4000}, l'adresse du premier étant arrondie à
+256~octets (\texttt{poke 52} et \texttt{poke 56} ne règlent que l'octet de
+poids fort).
+
+La zone des blocs, \texttt{\$2000}--\texttt{\$3FFF}, contient au plus
+\textbf{128 blocs} : c'est la limite théorique du nombre total de frames,
+tous sprites confondus. En pratique, le programme, qui contient les
+\texttt{DATA} de toutes les frames, et ses variables (1024~octets exigés)
+doivent tenir \textbf{sous} les blocs, depuis \texttt{\$0801} : la limite
+réelle est bien plus basse. Essai réel avec des sprites de 24×21 points :
+54~frames sont acceptées par \id{c64-basic-sprites} et 52 par
+\id{c64-basic}, 55 et~53 sont refusées
+(section~\ref{sec:basic-c64-depannage}).
+
+\subsection{Ajouter son propre programme}
+\label{sec:basic-c64-ajout}
+
+Exportez \emph{sans} exemple :
+\begin{lstlisting}
+$ sprite-cli export balle-c64.rsprite --format c64-basic-sprites --out jeu --opt exemple=non
+\end{lstlisting}
+Le programme règle la mémoire, charge les blocs, règle les registres
+communs, puis s'arrête sur le \texttt{end} qui précède les
+sous-programmes :
+\begin{lstlisting}
+60 poke v+28,0:poke v+37,0:poke v+38,0:poke v+23,0:poke v+29,0
+70 end
+80 poke 2040+h,b:poke v+39+h,c:poke v+2*h,x and 255:poke v+1+2*h,y
+\end{lstlisting}
+Votre programme doit s'exécuter \textbf{avant} ce \texttt{end}. Pour
+quelques lignes, numérotez-les entre la dernière ligne de réglage et le
+\texttt{end} (ici de 61 à~69) ; pour un programme plus long, remplacez
+la ligne du \texttt{end} par un saut, par exemple \texttt{70 goto 1000},
+écrivez votre programme après les \texttt{DATA} à partir de la
+ligne~1000, et terminez-le par \texttt{end}, pour qu'il ne retombe pas
+dans les sous-programmes. Par exemple :
+\begin{lstlisting}
+61 print chr$(147):poke 53280,0:poke 53281,0
+62 h=0:c=7:y=139:for x=24 to 320:b=252+(x and 3):gosub 80:next
+\end{lstlisting}
+(syntaxe illustrative, non exécutée par le projet). La balle traverse
+l'écran en changeant de vue à chaque point, sans laisser de trace ; avec
+\id{c64-basic}, la ligne~62 deviendrait
+\texttt{62 poke 49155,0:poke 49156,0:poke 49159,139:for x=24 to 320:\ldots},
+avec les \texttt{POKE} de $x$ et de la frame puis \texttt{sys 49152}
+dans la boucle. On peut taper ces lignes dans VICE après le chargement
+(le texte s'affiche en majuscules), ou les ajouter au \fichier{.bas} sur
+l'ordinateur et refaire le \fichier{.prg} par petcat
+(section~\ref{sec:basic-c64-charger}). Trois précautions :
+\begin{itemize}
+  \item n'exécutez ni \texttt{clr}, ni \texttt{poke 52}/\texttt{poke 56}
+    avec une autre valeur : \texttt{clr} efface la variable~\texttt{v}
+    dont dépend le sous-programme (\texttt{v=53248} la rétablit), et une
+    fin du BASIC plus haute laisserait le BASIC écrire ses chaînes dans
+    les blocs ;
+  \item gardez \texttt{v} et ne réutilisez pas \texttt{m} pour autre
+    chose entre deux appels ; les variables du chargeur (\texttt{a},
+    \texttt{z}, \texttt{n}, \texttt{l}, \texttt{k}, \texttt{s},
+    \texttt{i}, \texttt{u}, \texttt{w}, \texttt{q}, \texttt{d\$},
+    \texttt{e}) sont libres après le chargement ;
+  \item avec \id{c64-basic}, ne modifiez pas la routine et la table, à
+    partir de \texttt{\$C000} (108~octets de code, puis 1~octet et
+    4~octets par sprite) ; le programme lui-même ne doit pas dépasser la
+    taille que l'exporteur a contrôlée, à 1024~octets près pour les
+    variables : un programme beaucoup plus long atteindrait les blocs.
+\end{itemize}
+
+\subsection{Options de \id{c64-basic-sprites} et \id{c64-basic}}
+\label{sec:basic-c64-options}
+
+Les options se donnent comme pour le CPC (\lstinline{--opt clé=valeur},
+section~\ref{sec:basic-options}). Il n'y a pas d'option \id{adresse} :
+les blocs ont leur place, dans le haut de \texttt{\$2000}--\texttt{\$3FFF},
+et la routine de la famille~A est toujours en \texttt{\$C000}.
+\lstinline{sprite-cli exporters --options} les affiche (extrait, sortie
+réelle ; la même liste suit \id{c64-basic}) :
+\begin{lstlisting}
+$ sprite-cli exporters c64-multicolore.rsprite --options
+…
+c64-basic-sprites Commodore 64 : programme BASIC V2 pilotant les sprites du VIC-II (POKE, GOSUB) validé par émulateur
+    --opt agrandi=…  sprites agrandis ×2 en largeur et en hauteur (oui/non) (défaut : non)
+    --opt ligne=…  premier numéro de ligne (défaut : 10)
+    --opt pas=…  pas de numérotation (défaut : 10)
+    --opt exemple=…  ajouter le programme d'exemple (oui/non) (défaut : oui)
+    --opt data=…  forme des DATA : auto, hex ou decimal (défaut : auto (la plus compacte une fois tokenisée))
+    --opt frames=…  frames exportées de chaque sprite, « a-b » (numéros à partir de 0) (défaut : toutes)
+…
+\end{lstlisting}
+
+\begin{longtable}{@{}p{2.0cm}>{\raggedright\arraybackslash}p{4.2cm}>{\raggedright\arraybackslash}p{9.0cm}@{}}
+  \caption{Options de \id{c64-basic-sprites} et \id{c64-basic}}
+    \label{tab:basic-c64-options}\\
+  \toprule
+  Option & Défaut & Effet \\
+  \midrule\endfirsthead
+  \toprule
+  Option & Défaut & Effet \\
+  \midrule\endhead
+  \id{agrandi} & \texttt{non} & \texttt{oui} : sprites agrandis ×2 en
+    largeur et en hauteur (\texttt{\$D01D} et \texttt{\$D017} à 255), pour
+    tous les sprites ; l'exemple est recentré. \\
+  \id{ligne} & 10 & premier numéro de ligne (1 à 63\,999). \\
+  \id{pas} & 10 & écart entre deux numéros de ligne (1 à 1000) ; le
+    dernier numéro ne doit pas dépasser 63\,999, limite du BASIC V2. \\
+  \id{exemple} & \texttt{oui} & \texttt{non} supprime le programme
+    d'exemple. \\
+  \id{data} & \texttt{auto} & forme des \texttt{DATA}, \texttt{auto} (la
+    plus compacte une fois tokenisée), \texttt{hex} ou \texttt{decimal}. \\
+  \id{frames} & toutes &
+    frames exportées de chaque sprite, \texttt{a-b} ou \texttt{n},
+    numérotées à partir de~0 ; les blocs sont attribués aux frames
+    retenues. \\
+  \bottomrule
+\end{longtable}
+
+\paragraph{Exemple : lignes à partir de 1000 de 5 en 5, sans exemple, en
+décimal, frames 1 et~2.} Sortie réelle :
+\begin{lstlisting}
+$ sprite-cli export balle-c64.rsprite --format c64-basic-sprites --out outo64 --opt ligne=1000 --opt pas=5 --opt exemple=non --opt data=decimal --opt frames=1-2
+outo64/balle-c64.bas (1301 octets)
+outo64/balle-c64.prg (1129 octets)
+outo64/balle-c64.manifest.txt (1646 octets)
+\end{lstlisting}
+Début du programme :
+\begin{lstlisting}
+1000 rem balle-c64 - commodore 64 (famille d, registres du vic-ii)
+1005 rem afficher : h=sprite mat. 0-7, b=bloc, c=couleur, x, y : gosub 1035
+1010 rem sprite 0 balle-c64 : blocs 252 a 253, couleur 7
+1015 poke 52,63:poke 56,63:clr:v=53248
+1020 a=16128:z=1070:gosub 1050
+1025 poke v+28,0:poke v+37,0:poke v+38,0:poke v+23,0:poke v+29,0
+1030 end
+1035 poke 2040+h,b:poke v+39+h,c:poke v+2*h,x and 255:poke v+1+2*h,y
+1040 m=int(2^h+.5):poke v+16,(peek(v+16)and(255-m))or(-(x>255)*m)
+1045 poke v+21,peek(v+21)or m:return
+1050 read n:for l=1 to n:read e:s=0:for i=1 to e:read q:poke a,q:a=a+1:s=s+q:next i
+1055 read k
+1060 if s<>k then print "erreur data ligne";z+l*5:end
+1065 next l:return
+1070 data 11
+1075 data 12,0,0,0,0,0,0,0,255,0,3,255,192,705
+\end{lstlisting}
+Les deuxième et troisième vues deviennent les blocs 252 et~253. En
+décimal, chaque ligne porte 12~octets, précédés de leur nombre et suivis
+de leur somme. Le manifeste recopie les options :
+\begin{lstlisting}
+options     : data=decimal, exemple=non, frames=1-2, ligne=1000, pas=5
+…
+balle-c64.bas : BASIC V2 (texte petcat, minuscules) ; h=sprite matériel, b=bloc, c=couleur, x, y puis GOSUB 1035 ; blocs en $3F00–$3FFF (fin du BASIC abaissée par POKE 52/56) ; DATA en décimal (1127 octets tokenisés, 984 en hexadécimal).
+\end{lstlisting}
+Avec \lstinline{--opt agrandi=oui} (famille~A, balle de quatre frames,
+sortie réelle), la ligne des registres devient
+\texttt{70 poke v+28,0:poke v+37,0:poke v+38,0:poke v+23,255:poke v+29,255}
+et l'exemple se place en \texttt{poke 49157,160\ldots{}poke 49159,129}.
+
+\paragraph{Forme des \texttt{DATA}.} En hexadécimal, chaque ligne porte
+\textbf{24~octets} (48~chiffres) suivis de leur somme ; en décimal,
+12~octets précédés de leur nombre et suivis de leur somme : moins que sur
+CPC, pour que chaque ligne tienne en 80~caractères. Les chiffres
+hexadécimaux sont en minuscules dans le \fichier{.bas}, donc des
+majuscules \texttt{A} à \texttt{F} (codes 65 à~70) pour le C64, ce que le
+chargeur attend. Comme sur Spectrum, le choix automatique compare la
+taille des deux programmes \textbf{tokenisés} ; mais le BASIC V2 garde
+le texte des \texttt{DATA} tel quel, sans forme binaire des nombres :
+l'écart est faible quand les blocs contiennent beaucoup de zéros, qui ne
+coûtent que deux caractères en décimal (\texttt{0,}). Sorties réelles :
+919~octets tokenisés contre 940 en décimal pour le sprite multicolore,
+1426 contre 1827 pour la balle.
+
+\subsection{Charger le programme}
+\label{sec:basic-c64-charger}
+
+\paragraph{Dans VICE.} Le \fichier{.prg} se donne directement à
+\texttt{x64sc}, l'émulateur du C64 de VICE \cite{vice} (version 3.7.1
+employée pour la vérification) :
+\begin{lstlisting}
+x64sc -autostart c64.prg
+\end{lstlisting}
+VICE charge le programme en \texttt{\$0801} et l'exécute.
+\id{sprite-verify} emploie en outre \texttt{-autostartprgmode 1}, qui
+copie le programme directement en mémoire.
+
+\paragraph{Sur une disquette \fichier{.d64}.} L'export ne produit pas
+d'image de disquette, mais l'outil \texttt{c1541} de VICE en crée une
+qui contient le programme (commande essayée pour ce manuel, VICE 3.7.1) :
+\begin{lstlisting}
+$ c1541 -format sprites,01 d64 disque.d64 -write c64.prg sprites
+formatting in unit 8 ...
+writing file `C64.PRG' as `SPRITES' to unit 8
+$ c1541 -attach disque.d64 -list
+0 "sprites         " 01 2a
+4    "sprites"          prg
+660 blocks free.
+\end{lstlisting}
+\texttt{-format nom,id d64 fichier} crée une disquette vierge (nom
+\texttt{sprites}, identifiant \texttt{01}) et \texttt{-write source nom}
+y copie le programme. Sur le C64, disquette dans le lecteur~8, tapez
+\texttt{LOAD"*",8} (premier programme de la disquette) ou
+\texttt{LOAD"SPRITES",8}, puis \texttt{RUN} ; dans VICE,
+\lstinline{x64sc -autostart disque.d64} fait de même. Ces chargements
+depuis la disquette sont des procédés standard du C64, non essayés par le
+projet.
+
+\paragraph{Texte et petcat.} Le \fichier{.bas} suit la convention de
+petcat : ses lettres \textbf{minuscules} deviennent les majuscules du jeu
+de caractères affiché au démarrage du C64 ; une majuscule du fichier
+deviendrait un caractère graphique. Pour modifier le programme sur
+l'ordinateur, éditez le \fichier{.bas}, puis refaites le \fichier{.prg}
+par petcat ; à partir du \fichier{.bas} exporté, le résultat est
+identique au \fichier{.prg} de l'éditeur (vérifié avec \texttt{cmp} pour
+les exemples de cette section) :
+\begin{lstlisting}
+petcat -w2 -o c64.prg -- c64.bas     # texte -> programme tokenisé (BASIC V2)
+petcat -2 -- c64.prg                 # programme tokenisé -> texte
+\end{lstlisting}
+
+\paragraph{Sur un vrai C64.} \textbf{Non essayé sur matériel} par le
+projet. Il faut copier le \fichier{.prg} (ou l'image \fichier{.d64}) sur
+une disquette ou un périphérique de stockage moderne avec les outils
+habituels de la communauté, puis \texttt{LOAD} et \texttt{RUN}. On peut
+aussi recopier le listing au clavier : chaque ligne tient sur deux lignes
+de l'écran, les minuscules du fichier se tapent sans \kbd{Shift}, et les
+sommes de contrôle signalent les fautes de frappe dans les \texttt{DATA}.
+
+\subsection{Le manifeste}
+\label{sec:basic-c64-manifeste}
+
+Partie \texttt{Contenu} du manifeste de l'étape~3 (sortie réelle) :
+\begin{lstlisting}
+## Contenu
+c64.bas : BASIC V2 (texte petcat, minuscules) ; h=sprite matériel, b=bloc, c=couleur, x, y puis GOSUB 120 ; blocs en $3F00–$3FFF (fin du BASIC abaissée par POKE 52/56) ; DATA en hexadécimal (919 octets tokenisés, 940 en décimal).
+sprite 0 : « c64 », blocs (pointeurs VIC) 252 à 252, couleur propre 2
+couleurs partagées : $D025 = 6, $D026 = 7.
+c64.prg : programme tokenisé (chargé en $0801) ; LOAD"*",8 puis RUN, ou x64sc -autostart.
+exemple à partir de la ligne 80 : premier sprite (sprite matériel 0) au centre, frames enchaînées (TI).
+\end{lstlisting}
+On y trouve l'appel (avec la ligne du sous-programme pour la famille~D,
+les adresses des \texttt{POKE} pour la famille~A), l'emplacement des
+blocs, la forme des \texttt{DATA} retenue avec les tailles tokenisées
+dans les deux formes, les blocs et la couleur propre de chaque sprite, les
+couleurs partagées (en multicolore), le chargement du \fichier{.prg} et
+la première ligne de l'exemple. L'en-tête indique le statut
+\enquote{validé par émulateur} et, s'il y en a, les options.
+
 \section{Vérification}
 \label{sec:basic-verif}
 
@@ -2263,17 +2943,49 @@ YJK trop proches pour une capture), mais sur le turbo~R. Rien n'a été
 essayé sur un MSX réel.
 \end{verif}
 
+\begin{verif}
+\id{c64-basic-sprites} et \id{c64-basic} sont \textbf{validés par
+émulateur} (28 novembre 2026, VICE 3.7.1 \cite{vice}, \texttt{x64sc},
+palette \enquote{Pepto} sans filtre). La commande
+\lstinline{cargo run -p sprite-verify -- c64-basic} exporte sans exemple,
+pour chaque famille et chaque mode, un projet de test de deux sprites de
+couleurs propres différentes (le premier avec deux frames), remplace le
+\texttt{end} du programme par un saut vers des lignes ajoutées qui
+effacent l'écran, règlent la bordure (14) et le fond (6) et placent
+\textbf{quatre sprites matériels} : le sprite~0, le sprite~1 en
+$x = 300$ (9\textsuperscript{e} bit dans \texttt{\$D010}), la frame~1 du
+sprite~0, et le sprite~1 qui chevauche le sprite matériel~0 (le plus petit
+numéro devant), par le sous-programme \texttt{GOSUB} (famille~D) ou par
+\texttt{POKE} et \texttt{SYS 49152} avec sprites agrandis (famille~A,
+\lstinline{--opt agrandi=oui}). Le \fichier{.prg} produit par l'éditeur
+est lancé par \texttt{-autostart} ; l'écran capturé, 320×200 points, est
+comparé point par point au modèle (sprite matériel en registre $(X, Y)$
+affiché au point $(X-24, Y-50)$ de l'écran) : \textbf{0 pixel différent
+dans les cinq cas} (familles D et~A, haute résolution et multicolore ;
+un cinquième cas en famille~D avec sprites agrandis et \texttt{DATA} en
+décimal ; en famille~A, trois appels aux paramètres hors limites
+--- sprite matériel~8, frame~9, sprite~7 --- ne dessinent rien).
+La tokenisation est identique octet par octet à celle de petcat (VICE
+3.7.1), et la routine \texttt{c64b} à son assemblage par
+\texttt{vasm6502\_oldstyle} (tests). Les programmes d'exemple des deux
+familles ont été lancés à la main (sprite centré), sans comparaison
+point par point, et leurs \fichier{.prg} comparés à la main à ceux de
+petcat (identiques). Rien n'a
+été essayé sur un C64 réel, ni sur un modèle NTSC.
+\end{verif}
+
 \section{Limites}
 \label{sec:basic-limites}
 
 \begin{itemize}
-  \item \textbf{Trois machines} : Amstrad CPC 464/664/6128, modes 0,
-    1 et~2, ZX Spectrum 48K (128K en mode~48), et MSX (sprites matériels
+  \item \textbf{Quatre machines} : Amstrad CPC 464/664/6128, modes 0,
+    1 et~2, ZX Spectrum 48K (128K en mode~48), MSX (sprites matériels
     du MSX1, du MSX2, du MSX2+ et du turbo~R ; modes bitmap SCREEN~5 à~8,
-    10 et~12 du MSX2, du MSX2+ et du turbo~R). Le \textbf{CPC Plus}
+    10 et~12 du MSX2, du MSX2+ et du turbo~R) et Commodore~64 (sprites
+    matériels, haute résolution et multicolore). Le \textbf{CPC Plus}
     n'est pas proposé : ses encres sont celles de l'ASIC, que \texttt{INK}
-    ne sait pas programmer. Famille~C hors Spectrum, famille~D hors MSX,
-    et autres machines : prévus.
+    ne sait pas programmer. Famille~C hors Spectrum, famille~D hors MSX et
+    C64, et autres machines : prévus.
   \item \textbf{Pas de découpage} aux bords de l'écran : un sprite qui
     dépasserait n'est pas dessiné du tout.
   \item \textbf{Pas de sauvegarde du fond} : le sprite recouvre l'écran,
@@ -2330,6 +3042,22 @@ essayé sur un MSX réel.
     sprite, 255~octets de large et 212 lignes par sprite. SCREEN~11 n'est
     pas employé (le programme de \id{sw-yae} passe en SCREEN~10). Le délai
     de l'exemple suppose une machine à 60~Hz.
+  \item \textbf{Commodore~64} (\id{c64-basic-sprites}, \id{c64-basic}) :
+    au plus 128~frames en tout (blocs dans \texttt{\$2000}--\texttt{\$3FFF}
+    de la banque VIC~0), et, en pratique, une cinquantaine, car le
+    programme et ses variables doivent tenir sous les blocs (54 frames de
+    24×21 points acceptées en famille~D, 52 en famille~A) ; au plus
+    63~sprites ; couleurs partagées \texttt{\$D025}/\texttt{\$D026} et
+    agrandissement communs à tous les sprites (un sprite multicolore qui
+    demanderait d'autres couleurs partagées que le premier est refusé) ;
+    mémoire écran supposée en \texttt{\$0400} (pointeurs en
+    \texttt{\$07F8}) et banque VIC~0, celles du démarrage. Le programme
+    place les sprites mais ne gère ni le \textbf{multiplexage} (plus de
+    8~sprites), ni la priorité par rapport au décor (\texttt{\$D01B}), ni
+    les collisions ; les \textbf{scènes} ne sont pas exportées. Les
+    sprites matériels ne modifiant pas l'écran, la sauvegarde du fond
+    prévue pour les familles A et~B ne concerne pas ces exporteurs. Rien
+    n'a été essayé sur un modèle NTSC ni sur un C64 réel.
 \end{itemize}
 
 \section{Dépannage}
@@ -2391,8 +3119,9 @@ erreur : export non pris en charge : le bloc &A500–&A7E2 dépasse HIMEM (&A67B
     un projet MSX en sprites matériels (\id{msx1/hw-sprite},
     \id{hw-sprite-m2} du MSX2, du MSX2+ ou du turbo~R), ni un projet MSX2,
     MSX2+ ou turbo~R dans un mode bitmap (\id{sw-screen5} à
-    \id{sw-screen8}, \id{sw-yae}, \id{sw-yjk}) : pour le CPC Plus, ils ne
-    sont pas encore disponibles ; pour une autre machine, ils sont
+    \id{sw-screen8}, \id{sw-yae}, \id{sw-yjk}), ni un projet
+    Commodore~64 (\id{hw-hires}, \id{hw-multicolor}) : pour le CPC Plus,
+    ils ne sont pas encore disponibles ; pour une autre machine, ils sont
     prévus.
 \end{description}
 
@@ -2561,4 +3290,76 @@ erreur : export non pris en charge : option « adresse » inconnue de « msx-bas
     écraser le bloc ou appeler une mauvaise adresse ; relancez par
     \texttt{RUN} et gardez \texttt{B} et le \texttt{CLEAR} du programme
     (section~\ref{sec:basic-msx-bmp-programme}).
+\end{description}
+
+\paragraph{Spécifique au Commodore~64.}
+\label{sec:basic-c64-depannage}
+\begin{description}
+  \item[\enquote{le programme (N octets tokenisés) et ses variables
+    atteindraient les blocs}] Le programme, qui contient les
+    \texttt{DATA} de toutes les frames, et 1024~octets de variables ne
+    tiennent pas entre \texttt{\$0801} et le premier bloc
+    (section~\ref{sec:basic-c64-frames}). Exportez moins de frames
+    (\lstinline{--opt frames=0-49}), un seul sprite (\lstinline{--sprite}),
+    ou sans exemple ; avec \id{c64-basic}, la routine prend un peu plus de
+    place. Exemple réel, projet de 55~frames de 24×21 points :
+\begin{lstlisting}
+$ sprite-cli export n55.rsprite --format c64-basic-sprites --out on55
+erreur : export non pris en charge : le programme (9849 octets tokenisés) et ses variables atteindraient les blocs en $3200 : réduire le nombre de frames (--opt frames=) ou de sprites
+\end{lstlisting}
+  \item[\enquote{129 frames : la zone \$2000–\$3FFF de la banque VIC 0 en
+    contient 128 au plus}] Trop de frames pour la zone des blocs ;
+    exportez-en moins (\lstinline{--opt frames=}) ou un seul sprite.
+  \item[\enquote{\ldots{} couleurs partagées \$D025/\$D026
+    différentes\ldots}] En multicolore, les index~1
+    et~3 sont des registres communs à tous les sprites : donnez la même
+    palette à tous les sprites (le diagnostic
+    \id{project.multiple-palettes} signale déjà le cas), ou exportez-les
+    séparément (\lstinline{--sprite}). Sortie réelle, projet de deux
+    sprites de palettes différentes :
+\begin{lstlisting}
+$ sprite-cli export deux.rsprite --format c64-basic-sprites --out od
+erreur : export non pris en charge : sprite « bis » : couleurs partagées $D025/$D026 différentes de celles du premier sprite (registres communs à tous les sprites)
+\end{lstlisting}
+  \item[\enquote{option « adresse » inconnue de « c64-basic »}] C'est
+    normal : les blocs et la routine ont une place fixe ; la liste des
+    options valides suit le message (\texttt{agrandi, ligne, pas, exemple,
+    data, frames}).
+  \item[\enquote{numéros de ligne au-delà de 63 999}] Diminuez \id{ligne}
+    ou \id{pas} : le BASIC V2 s'arrête à 63\,999.
+  \item[\enquote{erreur data ligne 210}] La somme des octets de la
+    ligne~210 ne correspond pas (listing mal recopié ou fichier modifié) ;
+    corrigez la ligne d'après le \fichier{.bas} exporté, puis
+    \texttt{RUN}. Les chiffres hexadécimaux doivent être tapés
+    \emph{sans} \kbd{Shift} (ils s'affichent en majuscules).
+  \item[\texttt{?SYNTAX ERROR} après une conversion du \fichier{.bas}]
+    Le texte doit rester en minuscules pour petcat : une majuscule du
+    fichier devient un caractère graphique, et le BASIC ne reconnaît plus
+    les mots-clés. Reprenez le \fichier{.bas} exporté, ou utilisez
+    directement le \fichier{.prg} (section~\ref{sec:basic-c64-charger}).
+  \item[Le programme ne démarre pas depuis une disquette] Le programme
+    se charge sur le C64 par \texttt{LOAD"*",8} (ou par
+    \texttt{LOAD"SPRITES",8}), puis se lance par \texttt{RUN}. Dans VICE,
+    on peut aussi donner le \fichier{.prg} lui-même à
+    \lstinline{x64sc -autostart}.
+  \item[Le sprite ne s'affiche pas] Vérifiez $h$ (0 à~7), le bloc
+    (premier bloc du sprite + frame, en famille~D) ou les numéros de
+    sprite et de frame (famille~A, où un paramètre hors limites ne fait
+    rien), et la position, en coordonnées du VIC-II : l'écran va de
+    $x = 24$ à~343 et de $y = 50$ à~249, et ce qui sort de ces limites est
+    caché par la bordure (section~\ref{sec:basic-c64-appel}).
+  \item[Le sprite est décalé] $x$ et $y$ sont des coordonnées du VIC-II :
+    ajoutez 24 et~50 aux coordonnées de l'écran. Au-delà de $x = 255$, le
+    9\textsuperscript{e} bit (\texttt{\$D010}) doit être écrit : le
+    sous-programme le fait ; en famille~A, écrivez~1 en 49\,158.
+  \item[Un sprite multicolore change de couleurs] Les couleurs partagées
+    (\texttt{\$D025}, \texttt{\$D026}) sont communes à tous les sprites ;
+    seule la couleur propre (\texttt{c}, ou la table de la famille~A) est
+    individuelle.
+  \item[Sprite brouillé ou plantage après une modification du
+    programme] Un \texttt{clr}, un \texttt{poke 52}/\texttt{poke 56}
+    différent, ou un programme devenu trop long a laissé le BASIC écrire
+    dans les blocs ; relancez par \texttt{RUN} et gardez la ligne
+    \texttt{poke 52,\ldots:clr:v=53248} du programme
+    (section~\ref{sec:basic-c64-ajout}).
 \end{description}

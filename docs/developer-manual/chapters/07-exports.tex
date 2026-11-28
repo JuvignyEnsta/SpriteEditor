@@ -142,7 +142,12 @@ section~\ref{sec:sprite-verify}) :
     MSX2+ de 1988, Disk BASIC~1.0 ; SCREEN~5 à~8, capture) et openMSX 19.1
     (FS-A1GT ; SCREEN~5 à~8, 10 et~12, VRAM relue par le débogueur),
     disquette \code{.dsk} lancée par \code{AUTOEXEC.BAS}
-    (section~\ref{sec:basic-msx-a-verif}).
+    (section~\ref{sec:basic-msx-a-verif}) ;
+  \item \code{c64-basic-sprites}, \code{c64-basic} (28~novembre 2026,
+    programmes BASIC~V2 du Commodore~64, familles~D et~A, hors cahier) :
+    VICE 3.7.1 (\code{x64sc}, palette Pepto), \code{.prg} tokenisé par
+    l'éditeur lancé par \code{-autostart}, haute résolution et
+    multicolore (section~\ref{sec:basic-c64-verif}).
 \end{itemize}
 
 Aucun n'est \code{HardwareVerified}. Un même format peut être vérifié en
@@ -315,6 +320,8 @@ compatible (section~\ref{sec:codegen}).
   \code{zx-basic} & \code{zx-spectrum/sw-attr8x8} (28~novembre 2026) & \code{base.bas} (Sinclair BASIC : \code{CLEAR}, chargeur des \code{DATA}, \code{POKE B+84..87} puis \code{RANDOMIZE USR B}, exemple), \code{base.tap} (programme tokenisé, en-tête \code{SPRITES}, lancé à la première ligne) ; options (tableau~\ref{tab:zx-basic-options}) ; \code{EmulatorVerified} (section~\ref{sec:basic-zx-program}) \\
   \code{zx-boriel} & idem & \code{base.bas} (source Boriel ZX Basic : \code{SUB SpriteShow}, bloc \code{ASM}, à compiler par \code{zxbc -f tap -B -a}) ; options \code{exemple}, \code{frames} ; \code{EmulatorVerified} (section~\ref{sec:basic-zx-boriel}) \\
   \code{c64-raw} & \code{c64/hw-hires}, \code{hw-multicolor} & \code{base.spr} (64 octets par frame) ; \code{EmulatorVerified} \\
+  \code{c64-basic-}\allowbreak\code{sprites} & idem (28~novembre 2026) & \code{base.bas} (BASIC~V2, texte petcat en minuscules : \code{POKE 52/56}, chargeur des \code{DATA} vers les blocs du haut de \code{\$2000}--\code{\$3FFF}, registres communs, sous-programme d'affichage \code{GOSUB}, exemple), \code{base.prg} (tokenisé, chargé en \code{\$0801}) ; options (tableau~\ref{tab:c64-basic-options}) ; \code{EmulatorVerified} (section~\ref{sec:basic-c64-archi}) \\
+  \code{c64-basic} & idem (28~novembre 2026) & mêmes fichiers ; routine \code{c64b} et sa table chargées en \code{\$C000}, \code{POKE 49155..49160} puis \code{SYS 49152} ; \code{EmulatorVerified} (section~\ref{sec:basic-c64-routine}) \\
   \code{cpc-linear} & \code{cpc/sw-mode0..2} ; \code{cpc-plus/sw-mode0..2} (jalon~5) & \code{base\_<sprite>.cpcs} par sprite ; CPC : \code{base\_palette.bas}, \code{base\_palette.txt} ; CPC Plus : \code{base.pal} (encres de l'ASIC, 2 octets chacune), \code{base\_palette.txt} ; \code{EmulatorVerified} (section~\ref{sec:exp-cpcplus-sw} pour le CPC Plus) \\
   \code{cpc-asm} & idem & \code{cpc\_draw.asm}, \code{base\_<sprite>.cpcs} \emph{toujours masqué} par sprite ; CPC : \code{exemple.asm} (→ \code{exemple.sna}) ; CPC Plus : \code{base.pal}, \code{exemple.asm} (→ cartouche \code{exemple.cpr}) ; \code{EmulatorVerified} (jalon~3 ; CPC Plus au jalon~5) \\
   \code{cpc-basic} & \code{cpc/sw-mode0..2} (28~novembre 2026) & \code{base.bas} (Locomotive BASIC, CR LF : chargeur des \code{DATA}, \code{CALL B+3,s,x,y,f}, exemple), \code{base.dsk} (\code{SPRITES.BAS}) ; options (tableau~\ref{tab:cpc-basic-options}) ; \code{EmulatorVerified} (section~\ref{sec:exp-basic}) \\
@@ -571,6 +578,8 @@ manifeste.
 \code{decode\_sprite} est le décodeur inverse ; le test de propriété
 \code{roundtrip} vérifie l'aller-retour pour les deux modes. Le test
 \code{c64\_export\_size} vérifie qu'un sprite de deux frames donne 128 octets.
+Les exports BASIC du C64 (\code{c64-basic-sprites}, \code{c64-basic})
+chargent ces mêmes blocs (section~\ref{sec:basic-c64-archi}).
 
 \subsection{Amstrad CPC : octets écran \code{.cpcs}}
 \label{sec:cpc-format}

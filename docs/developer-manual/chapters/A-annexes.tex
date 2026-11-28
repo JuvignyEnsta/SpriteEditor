@@ -45,8 +45,9 @@ crates/
                                 msx2_bitmap,msx2plus,cpcplus,amiga,
                                 amiga_planar,sam,atari,next,thomson,oric,
                                 archimedes,enterprise,dai,ql,apple2,
-                                apple2gs,cpc_dsk,zx_tap,msx_dsk}.rs
-                        basic/{mod,cpc,zx,zx_boriel,msx,msx_bmp}.rs
+                                apple2gs,cpc_dsk,zx_tap,msx_dsk,
+                                c64_prg}.rs
+                        basic/{mod,cpc,zx,zx_boriel,msx,msx_bmp,c64}.rs
   sprite-formats/tests/ workflow.rs
   sprite-cli/src/       main.rs
   sprite-app/src/       main.rs app.rs document.rs canvas.rs panels.rs
@@ -58,7 +59,7 @@ crates/
                         amiga.rs aga.rs amiga_sw.rs atari.rs next.rs
                         oric.rs thomson.rs vga.rs archimedes.rs enterprise.rs
                         dai.rs ql.rs apple2.rs apple2gs.rs cpc_basic.rs
-                        zx_basic.rs msx_basic.rs
+                        zx_basic.rs msx_basic.rs c64_basic.rs
 docs/
   developer/            architecture-decisions.md
   requirements/         traceability.md
@@ -256,6 +257,17 @@ docs/
   \item[Palette logique] entrées utilisables simultanément (\code{Palette}).
   \item[Palette physique] couleurs que le matériel sait produire
     (\code{PhysicalPalette}).
+  \item[petcat] outil de VICE qui convertit un texte BASIC en \code{.prg}
+    tokenisé et inversement~\cite{vice-petcat} ; sa convention (texte en
+    minuscules ASCII) est celle des exports \code{c64-basic-sprites} et
+    \code{c64-basic}, dont le tokeniseur est comparé à petcat par les tests
+    (section~\ref{sec:c64-prg}).
+  \item[PETSCII] jeu de caractères des Commodore~8~bits~\cite{c64wiki-petscii} ;
+    dans le jeu par défaut du C64, les codes \hex{\&41}--\hex{\&5A} sont des
+    majuscules et \hex{\&C1}--\hex{\&DA} des caractères graphiques : une
+    minuscule ASCII du texte petcat devient une majuscule PETSCII, d'où
+    les chiffres hexadécimaux en minuscules des \code{DATA} du C64
+    (section~\ref{sec:basic-c64-program}).
   \item[Point logique (Apple //e)] unité de l'éditeur en haute
     résolution : 2~points de l'écran (colonnes $2x$ et $2x + 1$), 140 par
     ligne ; 7~points logiques = 2~octets. En double haute résolution :
@@ -270,6 +282,15 @@ docs/
     \code{PUT SPRITE plan,(x,y),\dots} en BASIC, ligne du haut affichée en
     $y + 1$ (section~\ref{sec:basic-msx-y}).
   \item[Planche] regroupement de sprites (\code{Sheet}).
+  \item[Pointeur de sprite (C64)] octet \code{2040+h} (\hex{\$07F8}--\hex{\$07FF},
+    fin de l'écran texte par défaut) : numéro du bloc de 64~octets affiché
+    par le sprite matériel~$h$, adresse du bloc divisée par~64 dans la
+    banque du VIC-II (section~\ref{sec:basic-c64-memory}).
+  \item[\code{.prg} (C64)] fichier programme des Commodore : adresse de
+    chargement sur 2~octets petit-boutistes (\hex{\$0801} pour un programme
+    BASIC), puis les octets tels qu'en mémoire ; écrit par
+    \code{native::c64\_prg::tokenize}, lancé par \code{x64sc -autostart}
+    ou \code{LOAD"*",8} puis \code{RUN} (section~\ref{sec:c64-prg}).
   \item[Relogement] ajout de l'adresse de chargement aux opérandes absolus
     d'un binaire assemblé en \code{ORG 0} (\code{CPCB\_RELOC} pour le bloc
     chargé par les programmes BASIC du CPC, section~\ref{sec:basic-cpc-blob} ;
@@ -312,7 +333,10 @@ docs/
   \item[Tokenisation] forme d'un programme BASIC en mémoire : mots-clés
     codés sur un octet, numéro et longueur de ligne binaires ; sur le
     Spectrum, nombres suivis de \hex{\&0E} et d'une forme cachée de
-    5~octets (\code{native::zx\_tap}, section~\ref{sec:zx-tap}).
+    5~octets (\code{native::zx\_tap}, section~\ref{sec:zx-tap}) ; sur le
+    C64, nombres et espaces en ASCII, lien vers la ligne suivante et numéro
+    sur 2~octets petit-boutistes (\code{native::c64\_prg},
+    section~\ref{sec:c64-prg}).
   \item[Vecteur de référence] entrée minimale et sortie binaire attendue,
     calculée à la main depuis la documentation matérielle.
   \item[Vérification en émulateur] exécution d'un export dans un émulateur et

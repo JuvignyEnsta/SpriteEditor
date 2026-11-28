@@ -34,7 +34,12 @@
 //!   résolution 320×200) ;
 //! - `ql` : `ql-linear`/`ql-asm`, sQLux (MODE 4 et MODE 8, ROM Minerva) ;
 //! - `thomson` : `thomson-linear`/`thomson-asm`, dcmoto sous wine ;
-//! - `vga` : `vga-linear`/`vga-asm`, DOSBox (mode 13h).
+//! - `vga` : `vga-linear`/`vga-asm`, DOSBox (mode 13h) ;
+//! - exports BASIC (programme exporté complété de lignes de vérification) :
+//!   `cpc-basic` (cpcec, disquette `.dsk`), `zx-basic` et `zx-boriel` (ZXSEC,
+//!   cassette `.tap`), `msx-basic` et `msx-basic-bitmap` (msxec avec les ROM
+//!   de Microsoft, openMSX turbo R ; disquette `.dsk`), `c64-basic` (VICE,
+//!   `.prg`).
 //!
 //! Tous les émulateurs à fenêtre tournent dans un serveur Xephyr dédié
 //! ([`capture::display`]) : rien n'apparaît ni n'est capturé sur le bureau
@@ -54,6 +59,7 @@ mod apple2gs;
 mod archimedes;
 mod atari;
 mod c64;
+mod c64_basic;
 mod capture;
 mod cpc;
 mod cpc_basic;
@@ -163,6 +169,13 @@ fn main() -> ExitCode {
     if what == "msx-basic-bitmap" || what == "all" {
         results.push(msx_basic::bitmap::run().unwrap_or_else(|e| Outcome {
             name: "msx-basic-bitmap",
+            ok: false,
+            details: vec![e],
+        }));
+    }
+    if what == "c64-basic" || what == "all" {
+        results.push(c64_basic::run().unwrap_or_else(|e| Outcome {
+            name: "c64-basic",
             ok: false,
             details: vec![e],
         }));
@@ -324,7 +337,7 @@ fn main() -> ExitCode {
     capture::shutdown();
     if results.is_empty() {
         eprintln!(
-            "usage : sprite-verify [spectrum|zx-basic|zx-boriel|c64|cpc|cpc-basic|cpcplus|msx1|msx-basic|msx-basic-bitmap|msx2|msx2-or|msx2-sw|msx2plus|turbor|sam|amiga|aga|amiga-sw|apple2|apple2gs|archimedes|dai|enterprise|atari|next|oric|ql|thomson|vga|all]"
+            "usage : sprite-verify [spectrum|zx-basic|zx-boriel|c64|c64-basic|cpc|cpc-basic|cpcplus|msx1|msx-basic|msx-basic-bitmap|msx2|msx2-or|msx2-sw|msx2plus|turbor|sam|amiga|aga|amiga-sw|apple2|apple2gs|archimedes|dai|enterprise|atari|next|oric|ql|thomson|vga|all]"
         );
         return ExitCode::from(2);
     }

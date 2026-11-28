@@ -150,6 +150,27 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
   \item[Programme BASIC du MSX : sprite une ligne trop bas]
     Le VDP affiche le haut du sprite à la ligne $y+1$ : donnez $y-1$
     (section~\ref{sec:basic-msx-appel}).
+  \item[Programme BASIC du C64 : \enquote{\ldots{} atteindraient les
+    blocs}]
+    Le programme (qui contient les \texttt{DATA} de toutes les frames) et
+    ses variables doivent tenir sous les blocs, en \texttt{\$2000} au plus
+    bas : une cinquantaine de frames au plus en pratique. Exportez moins de
+    frames (\lstinline{--opt frames=a-b}) ou un seul sprite
+    (section~\ref{sec:basic-c64-depannage}).
+  \item[Programme BASIC du C64 : \enquote{couleurs partagées \ldots{}
+    différentes}]
+    En multicolore, les index~1 et~3 sont communs à tous les sprites :
+    donnez la même palette à tous les sprites, ou exportez-les séparément
+    (section~\ref{sec:basic-c64-depannage}).
+  \item[Programme BASIC du C64 : sprite décalé ou invisible]
+    Les positions sont en coordonnées du VIC-II : le coin supérieur gauche
+    de l'écran est en $x = 24$, $y = 50$ ; le numéro de sprite matériel va
+    de 0 à~7 et, en famille~D, le bloc vaut premier bloc + frame
+    (section~\ref{sec:basic-c64-appel}).
+  \item[Programme BASIC du C64 : \texttt{?SYNTAX ERROR} après
+    conversion] Le \fichier{.bas} doit rester en minuscules (convention de
+    petcat) ; chargez plutôt le \fichier{.prg} exporté par
+    \lstinline{x64sc -autostart} (section~\ref{sec:basic-c64-charger}).
   \item[Programme BASIC du CPC : \enquote{Erreur dans la ligne DATA \ldots}]
     La somme des octets de la ligne indiquée est fausse : faute de frappe
     dans un listing recopié ou fichier modifié. Corrigez la ligne d'après
@@ -1216,15 +1237,20 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
   \item \textbf{Programmes BASIC} : seulement pour l'Amstrad CPC
     464/664/6128 en modes 0, 1 et~2 (\id{cpc-basic}, \id{cpc-basic-ext}),
     le ZX Spectrum 48K (\id{zx-basic}, \id{zx-boriel}) et les sprites
-    matériels du MSX (\id{msx-basic-sprites}) et les modes bitmap du
-    MSX2, du MSX2+ et du turbo~R (\id{msx-basic}) ; pas encore pour le CPC
+    matériels du MSX (\id{msx-basic-sprites}), les modes bitmap du
+    MSX2, du MSX2+ et du turbo~R (\id{msx-basic}) et les sprites
+    matériels du Commodore~64 (\id{c64-basic-sprites},
+    \id{c64-basic}) ; pas encore pour le CPC
     Plus ni les autres machines, ni pour ugBASIC. Familles A et~B : pas de
     découpage aux bords, pas de sauvegarde du fond (l'exemple efface par
     \texttt{CLS \#1} sur CPC, par \texttt{LINE \ldots,BF} sur MSX),
     position arrondie à l'octet, bloc limité en pratique à une dizaine de
     kilo-octets (environ 20\,000~octets pour le programme et le bloc
     réunis sur MSX). Sprites matériels du MSX : sprites de même taille,
-    64 ou 256 frames au plus, scènes non exportées. Options modifiables
+    64 ou 256 frames au plus, scènes non exportées. Commodore~64 : 128
+    frames au plus en théorie, une cinquantaine en pratique (programme et
+    blocs en mémoire), couleurs partagées et agrandissement communs à tous
+    les sprites, pas de multiplexage. Options modifiables
     seulement en ligne de commande ; rien n'a été essayé sur une machine
     réelle (section~\ref{sec:basic-limites}).
   \item \textbf{Scènes} : vérification seulement ; elles ne sont pas
