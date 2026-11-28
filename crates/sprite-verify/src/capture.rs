@@ -68,10 +68,28 @@ pub fn display() -> Result<&'static str, String> {
 }
 
 /// Arrête le serveur Xephyr s'il a été démarré (fin de `sprite-verify`).
+///
+/// Le serveur reçoit d'abord `SIGTERM`, qui lui laisse effacer son verrou
+/// (`/tmp/.X<n>-lock`) et sa prise (`/tmp/.X11-unix/X<n>`) : tués par
+/// `SIGKILL`, ces fichiers restaient et chaque exécution occupait un numéro
+/// d'affichage de plus, jusqu'à épuiser les 30 numéros essayés. `SIGKILL`
+/// ne sert que si le serveur ne s'est pas arrêté au bout de 5 s.
 pub fn shutdown() {
     if let Ok(mut slot) = XEPHYR.lock()
         && let Some(mut child) = slot.take()
     {
+        let terminated = Command::new("kill")
+            .args(["-TERM", &child.id().to_string()])
+            .status()
+            .is_ok_and(|s| s.success());
+        if terminated {
+            for _ in 0..50 {
+                if matches!(child.try_wait(), Ok(Some(_))) {
+                    return;
+                }
+                sleep(Duration::from_millis(100));
+            }
+        }
         // Le serveur peut déjà être terminé : erreur sans conséquence.
         let _ = child.kill();
         let _ = child.wait();

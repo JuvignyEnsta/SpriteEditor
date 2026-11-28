@@ -27,6 +27,10 @@ use std::time::Duration;
 
 /// Positions (ligne, colonne de mot) des frames 0 et 1.
 const POSITIONS: [(u32, u32); 2] = [(20, 3), (101, 37)];
+/// Zone du test des tampons de fond (ligne, colonne de mot) et écart
+/// vertical entre ses deux affichages conservés.
+const BG: (u32, u32) = (150, 45);
+const BG_SPAN: u32 = 20;
 
 /// Mot de fond (en MODE 8, sans bit de clignotement ; inférieur à 32 768
 /// pour `POKE_W`).
@@ -97,6 +101,8 @@ fn run_case(
     // Témoin des appels hors table (sprite 5, frame 7) en ligne 180,
     // colonne de mot 20.
     rects.push((178, 180 + h + 1, 19, 20 + words));
+    // Zone du test des tampons de fond.
+    rects.push((BG.0 - 2, BG.0 + BG_SPAN + h + 1, BG.1 - 1, BG.1 + words));
     let fw = fill(mode8);
     let mut extra = Vec::new();
     let mut line = last + 10;
@@ -144,6 +150,26 @@ fn run_case(
             format!("SPRITE 0,-8,{ys},0:SPRITE 0,{xs},-5,0")
         },
     );
+    // Fond : frame 0 en BG, frame 1 sauvée par-dessus (4 lignes plus bas)
+    // puis restaurée deux fois, frame 1 sauvée BG_SPAN plus bas.
+    let (by, bx) = (BG.0, BG.1 * per);
+    let save = |x: u32, y: u32, f: u32| {
+        if id == "ql-basic" {
+            format!("CALL a+8,0,0,{x},{y},{f}")
+        } else {
+            format!("SPRITE 0,0,{x},{y},{f}")
+        }
+    };
+    let restore = if id == "ql-basic" {
+        "CALL a+12,0"
+    } else {
+        "EFFACE 0"
+    };
+    push(&mut extra, show(bx, by, 0));
+    push(&mut extra, save(bx, by + 4, 1));
+    push(&mut extra, restore.to_owned());
+    push(&mut extra, restore.to_owned());
+    push(&mut extra, save(bx, by + BG_SPAN, 1));
     push(&mut extra, "REPeat attente:END REPeat attente".into());
     let program = format!("{text}{}\n", extra.join("\n"));
     let mdv = std::path::absolute(dir.join(format!("mdv1-{tag}"))).map_err(|e| e.to_string())?;
@@ -169,7 +195,13 @@ fn run_case(
             }
         }
     }
-    for (f, &(y0, c0)) in POSITIONS.iter().enumerate() {
+    let placed = [
+        (POSITIONS[0].0, POSITIONS[0].1, 0usize),
+        (POSITIONS[1].0, POSITIONS[1].1, 1),
+        (BG.0, BG.1, 0),
+        (BG.0 + BG_SPAN, BG.1, 1),
+    ];
+    for &(y0, c0, f) in &placed {
         for (i, w) in frames[f].chunks_exact(4).enumerate() {
             let (row, c) = (i as u32 / words, i as u32 % words);
             let a = ((y0 + row) * 128 + (c0 + c) * 2) as usize;
@@ -248,7 +280,7 @@ fn run_case(
         }
     }
     let mut details = vec![format!(
-        "{id} {mode_id}{} : frames 0 et 1 en (ligne, mot) {POSITIONS:?}, fond ${fw:04X}, appels hors écran, hors table et négatifs ; écran ↔ modèle (rectangles) : {mismatches} point(s) différent(s)",
+        "{id} {mode_id}{} : frames 0 et 1 en (ligne, mot) {POSITIONS:?}, fond ${fw:04X}, appels hors écran, hors table et négatifs, fond sauvé puis restauré en {BG:?} ; écran ↔ modèle (rectangles) : {mismatches} point(s) différent(s)",
         if decimal { " (DATA décimales)" } else { "" }
     )];
     if let Some(f) = first {

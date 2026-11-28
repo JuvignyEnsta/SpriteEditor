@@ -576,6 +576,23 @@ couleurs. Limite à l'export : programme et bloc de 60 000 octets au plus
 lancés à la main dans les quatre configurations : sprite centré, effacé
 correctement entre les frames.
 
+**Sauvegarde du fond (seconde tranche, 2026-11-28).** Option `fonds`
+(0 à 16, 1 par défaut). Famille A : `CALL a+8,tampon,sprite,x,y,frame`
+sauve la zone recouverte puis affiche, `CALL a+12,tampon` la restaure
+(`CALL a+4,…` affiche sans sauvegarder). Famille B : `SPRITE` accepte 4
+paramètres (sans sauvegarde) ou 5 (tampon en tête), et une seconde
+procédure `EFFACE tampon` est reliée par le même `BP.INIT`. En-tête de la
+table porté à 12 octets (tampons : déplacement, taille d'une fiche,
+nombre) ; fiche : indicateur (mot), adresse écran (long), largeur et
+hauteur (mots), puis les mots de l'écran ; tampons en fin de zone
+`RESPR`, non chargés, indicateurs remis à 0 par `POKE_W` (la mémoire de
+`RESPR` n'est pas effacée). Bloc réassemblé (490 octets, comparé à vasm).
+Vérification : `sprite-verify ql-basic` ajoute une zone (ligne 150, mot
+45) : frame 0, frame 1 sauvée par-dessus puis restaurée deux fois, frame
+1 sauvée 20 lignes plus bas et laissée ; **0 point différent** dans les
+quatre cas ; exemples (deux frames disjointes) : jamais les deux moitiés
+ensemble.
+
 ### [a2-basic] Apple //e — programmes Applesoft (2026-11-28)
 
 | Point | Valeur retenue | Confiance |

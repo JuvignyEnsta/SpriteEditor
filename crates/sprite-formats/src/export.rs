@@ -5686,6 +5686,11 @@ const QL_BASIC_OPTIONS: &[ExportOption] = &[
         description: "frames exportées de chaque sprite, « a-b » (numéros à partir de 0)",
         default: "toutes",
     },
+    ExportOption {
+        name: "fonds",
+        description: "tampons de fond (0 à 16) : sauvegarde de ce que recouvre un affichage, pour l'effacer",
+        default: "1",
+    },
 ];
 
 /// Export SuperBASIC du QL pour une famille.
@@ -5750,6 +5755,7 @@ fn ql_basic_export(
         start,
         step,
         data: crate::basic::data_choice(ctx.options)?,
+        slots: crate::basic::slots(ctx.options)?,
         example: if ctx.options.flag("exemple", true)? {
             Some(Example {
                 width: first.size.width,
@@ -8180,7 +8186,10 @@ mod tests {
         let opts = |list: &[&str]| ExportOptions::parse(list.iter().copied()).unwrap();
         for mode in ["sw-mode4", "sw-mode8"] {
             let p = project("sinclair-ql", mode);
-            for (id, needle) in [("ql-basic", "CALL a+4,0,"), ("ql-basic-ext", "SPRITE 0,")] {
+            for (id, needle) in [
+                ("ql-basic", "CALL a+8,0,0,"),
+                ("ql-basic-ext", "SPRITE 0,0,"),
+            ] {
                 let files = run_export(&p, id, &ExportScope::Project).unwrap();
                 let bas = files.iter().find(|f| f.name.ends_with("_bas")).unwrap();
                 let text = String::from_utf8_lossy(&bas.bytes).into_owned();
