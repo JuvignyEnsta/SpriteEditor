@@ -27,7 +27,7 @@
 | Atari ST / STE | logiciel basse (320×200) et moyenne (640×200) résolution | 16 ou 4 couleurs parmi 512 (ST) ou 4096 (STE), largeur multiple de 16 | `atari-planar` (bitplans + masque, palette), `atari-asm` (routine 68000 + `.prg`) | **validé par émulateur** (Hatari 2.4.1, ST et STE) |
 | ZX Spectrum Next | sprites matériels 16×16 en 8 bits et 4 bits | 256 ou 16 entrées parmi 512 couleurs, index transparent $E3 / 3, 128 sprites, ≥ 100 par ligne (scène) | `next-sprites` (motifs, palette `.nxp`), `next-nex` (programme d'exemple) | **validé par émulateur** (CSpect 4.5.1) |
 | PC MCGA / VGA | logiciel mode 13h (320×200) | 256 couleurs parmi 262 144 (DAC 6 bits) | `vga-linear` (masque + couleur, palette `.pal`), `vga-asm` (routine x86 + `.COM`) | **validé par émulateur** (DOSBox 0.74-3) |
-| Oric-1 / Atmos | logiciel HIRES 240×200 | encre/papier des attributs de la ligne, 8 couleurs, largeur multiple de 6 | `oric-hires` (masque + données), `oric-asm` (routine 6502 + cassette `.tap`) | **validé par émulateur** (Oricutron, Atmos) |
+| Oric-1 / Atmos | logiciel HIRES 240×200 | encre/papier des attributs de la ligne, 8 couleurs, largeur multiple de 6 | `oric-hires` (masque + données), `oric-asm` (routine 6502 + cassette `.tap`), `oric-basic`/`oric-basic-ext` (BASIC + cassette `.tap`, `CALL` ou `!`) | **validé par émulateur** (Oricutron, Atmos) |
 | Thomson MO5, TO7, TO7/70, TO8, TO9 | logiciel 320×200 attributs 8×1 ; TO8 : aussi bitmap 4 (320×200) et bitmap 16 (160×200) | 2 couleurs par groupe 8×1 parmi 16 (8 sur TO7) ; TO8 : 4 ou 16 couleurs parmi 4096 (EF9369) | `thomson-linear` (banques forme/couleur + masque, palette TO8), `thomson-asm` (routine 6809 + cartouche) | **validé par émulateur** (dcmoto 2026.01.14) sauf TO7 8 couleurs (vecteurs) |
 | DAI Personal Computer | logiciel 352×260, 176×130, 88×65 | 16 couleurs (2 par champ 8×1, masque par champ) ou 4 registres parmi 16 | `dai-linear` (+ masque, registres `.pal`), `dai-asm` (routine 8080 + programme pour &1000) | **validé par émulateur** (MAME 0.264, dai) |
 | Enterprise 64/128 (Nick) | logiciel mode PIXEL 640/320/160/80 × 256 | 2, 4 ou 16 couleurs parmi 256 (couleurs 8–15 = bloc FIXBIAS commun), ou 256 couleurs directes | `ep-linear` (+ masque, palette de LPT), `ep-asm` (routine Z80 + application EXOS de type 5) | **validé par émulateur** (MAME 0.264, ep128) |
@@ -95,6 +95,7 @@ sprite-cli export decor.rsprite --format msx-basic --opt frames=0-1 --out build/
 sprite-cli export ballon.rsprite --format c64-basic-sprites --out build/   # .bas (petcat) + .prg
 sprite-cli export lutin.rsprite --format ql-basic-ext --out build/   # SuperBASIC : SPRITE n,x,y,f
 sprite-cli export pomme.rsprite --format a2-basic-ext --out build/   # Applesoft : & n,x,y,f
+sprite-cli export oric.rsprite --format oric-basic-ext --out build/   # BASIC Atmos : ! n,x,y,f
 sprite-cli convert heros.rsprite --machine cpc --mode sw-mode0 --repair heros-cpc.rsprite
 sprite-cli import-png perso.png --machine c64 --mode hw-multicolor --rebuild-palette perso.rsprite
 sprite-cli matrix --format markdown --output docs/hardware/support-matrix.md

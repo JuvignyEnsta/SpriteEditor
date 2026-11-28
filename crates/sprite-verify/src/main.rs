@@ -28,6 +28,8 @@
 //!   console `hconsole`) ;
 //! - `next` : `next-sprites`/`next-nex`, CSpect sous mono ;
 //! - `oric` : `oric-hires`/`oric-asm`, Oricutron (copie privée, cassette) ;
+//! - `oric-basic` : `oric-basic`/`oric-basic-ext`, Oricutron (cassette BASIC
+//!   tokenisée par l'éditeur) ;
 //! - `apple2` : `a2-hgr`/`a2-asm`, MAME (apple2e, haute résolution, rendu NTSC
 //!   de MAME reproduit) ;
 //! - `apple2gs` : `gs-shr`/`gs-asm`, MAME (apple2gs et apple2gsr1, super haute
@@ -76,6 +78,7 @@ mod msx_basic;
 mod msxemu;
 mod next;
 mod oric;
+mod oric_basic;
 mod ql;
 mod ql_basic;
 mod sam;
@@ -302,6 +305,13 @@ fn main() -> ExitCode {
             details: vec![format!("erreur : {e}")],
         }));
     }
+    if what == "oric-basic" || what == "all" {
+        results.push(oric_basic::run().unwrap_or_else(|e| Outcome {
+            name: "oric-basic",
+            ok: false,
+            details: vec![e],
+        }));
+    }
     if what == "oric" || what == "all" {
         results.push(oric::run().unwrap_or_else(|e| Outcome {
             name: "oric",
@@ -354,7 +364,7 @@ fn main() -> ExitCode {
     capture::shutdown();
     if results.is_empty() {
         eprintln!(
-            "usage : sprite-verify [spectrum|zx-basic|zx-boriel|c64|c64-basic|cpc|cpc-basic|cpcplus|msx1|msx-basic|msx-basic-bitmap|msx2|msx2-or|msx2-sw|msx2plus|turbor|sam|amiga|aga|amiga-sw|apple2|a2-basic|apple2gs|archimedes|dai|enterprise|atari|next|oric|ql|ql-basic|thomson|vga|all]"
+            "usage : sprite-verify [spectrum|zx-basic|zx-boriel|c64|c64-basic|cpc|cpc-basic|cpcplus|msx1|msx-basic|msx-basic-bitmap|msx2|msx2-or|msx2-sw|msx2plus|turbor|sam|amiga|aga|amiga-sw|apple2|a2-basic|apple2gs|archimedes|dai|enterprise|atari|next|oric|oric-basic|ql|ql-basic|thomson|vga|all]"
         );
         return ExitCode::from(2);
     }

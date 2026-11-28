@@ -327,6 +327,8 @@ static EXPORTERS: &[&dyn Exporter] = &[
     &ThomsonAsm,
     &OricHires,
     &OricAsm,
+    &OricBasic,
+    &OricBasicExt,
     &VgaLinear,
     &VgaAsm,
     &Msx1Patterns,
@@ -6129,6 +6131,211 @@ impl Exporter for A2BasicExt {
     }
 }
 
+/// Export BASIC de l'Oric Atmos pour une famille.
+fn oric_basic_export(
+    ctx: &ExportContext<'_>,
+    family: crate::basic::oric::Family,
+) -> Result<ExportOutput, FormatError> {
+    use crate::basic::oric::{Example, Family, Params, SpriteData, program};
+    let range = frame_range(ctx.options)?;
+    let mut sprites = Vec::new();
+    let mut manifest = Vec::new();
+    for (n, &sref) in ctx.sprites.iter().enumerate() {
+        let sprite = ctx.project.sprite(sref)?;
+        let frames: Vec<_> = scoped_frames(ctx.project, &[sref])
+            .into_iter()
+            .enumerate()
+            .filter(|(i, _)| range.is_none_or(|(a, b)| (a..=b).contains(i)))
+            .map(|(_, f)| f)
+            .collect();
+        if frames.is_empty() {
+            return Err(FormatError::Unsupported(format!(
+                "sprite « {} » : aucune frame dans l'intervalle demandé",
+                sprite.name
+            )));
+        }
+        let encoded = frames
+            .iter()
+            .map(|f| oric::encode_frame(f.frame, ctx.mode.transparency))
+            .collect::<Result<Vec<_>, _>>()?;
+        let too_big = |v: u32| {
+            u8::try_from(v).map_err(|_| {
+                FormatError::Unsupported(format!("sprite « {} » trop grand", sprite.name))
+            })
+        };
+        let cells = sprite.size.width / 6;
+        manifest.push(format!(
+            "sprite {n} : « {} », {}×{}, {cells} cellule(s), {} frame(s), {} octets par frame",
+            sprite.name,
+            sprite.size.width,
+            sprite.size.height,
+            encoded.len(),
+            encoded[0].len()
+        ));
+        sprites.push(SpriteData {
+            frames: encoded,
+            cells: too_big(cells)?,
+            height: too_big(sprite.size.height)?,
+        });
+    }
+    let first = ctx
+        .sprites
+        .first()
+        .map(|r| ctx.project.sprite(*r))
+        .transpose()?
+        .ok_or_else(|| FormatError::Unsupported("aucun sprite".into()))?;
+    let (start, step) = crate::basic::numbering(ctx.options, crate::native::oric_tap::MAX_LINE)?;
+    let slots = crate::basic::slots(ctx.options)?;
+    let title = format!("{} - Oric", crate::basic::ascii_text(&ctx.project.name));
+    let g = program(&Params {
+        family,
+        start,
+        step,
+        data: crate::basic::data_choice(ctx.options)?,
+        example: if ctx.options.flag("exemple", true)? {
+            Some(Example {
+                width: first.size.width,
+                height: first.size.height,
+                frames: sprites[0].frames.len() as u32,
+                fps: first.animations.first().map_or(8.0, |a| a.fps),
+            })
+        } else {
+            None
+        },
+        sprites: &sprites,
+        title: &title,
+        slots,
+    })?;
+    manifest.insert(
+        0,
+        format!(
+            "{}.bas et {}.tap : BASIC de l'Oric ; bloc de {} octets en {} (#{:04X}, sous HIMEM, avant $9800) ; {} ; DATA en {} ({} octets tokenisés, {} en {}).",
+            ctx.base,
+            ctx.base,
+            g.blob_len,
+            g.base,
+            g.base,
+            match family {
+                Family::Call => "POKE B+6 sprite, B+7 x, B+8 y, B+9 frame, B+10 tampon (255 : aucun), puis CALL B",
+                Family::Bang => "DOKE 757,B+11 (vecteur !) ; ! sprite,x,y,frame (Atmos, BASIC 1.1)",
+            },
+            g.data.label(),
+            g.program_len,
+            g.other_len,
+            match g.data {
+                crate::basic::DataFormat::Hex => "décimal",
+                crate::basic::DataFormat::Decimal => "hexadécimal",
+            }
+        ),
+    );
+    if let Some((at, size)) = g.slots_at {
+        manifest.push(format!(
+            "fonds : {slots} tampon(s) de {size} octets en {at} ; {}.",
+            match family {
+                Family::Call => "POKE B+10,tampon avant CALL B sauve le fond puis affiche, POKE B+10,tampon : CALL B+3 le restaure",
+                Family::Bang => "! sprite,x,y,frame,tampon sauve le fond puis affiche, ! tampon le restaure",
+            }
+        ));
+    }
+    manifest.push(format!(
+        "chargement : CLOAD \"\" de {}.tap (lancement automatique) ; le .bas se saisit tel quel (lignes de 78 caractères au plus).",
+        ctx.base
+    ));
+    if let Some(l) = g.example_line {
+        manifest.push(format!(
+            "exemple à partir de la ligne {l} : premier sprite au centre, frames enchaînées{}.",
+            if g.slots_at.is_some() {
+                " ; le tampon de fond 0 restaure ce que la frame précédente recouvrait"
+            } else {
+                ", effacées par CURSET et FILL (octets $40, papier)"
+            }
+        ));
+    }
+    Ok(ExportOutput {
+        files: vec![
+            OutputFile {
+                name: format!("{}.bas", ctx.base),
+                bytes: g.text.into_bytes(),
+            },
+            OutputFile {
+                name: format!("{}.tap", ctx.base),
+                bytes: g.tap,
+            },
+        ],
+        manifest,
+        records: Vec::new(),
+    })
+}
+
+/// Oric, BASIC famille A : `CALL B`.
+pub struct OricBasic;
+
+impl Exporter for OricBasic {
+    fn is_basic_program(&self) -> bool {
+        true
+    }
+    fn id(&self) -> &'static str {
+        "oric-basic"
+    }
+    fn name(&self) -> &'static str {
+        "Oric-1/Atmos : programme BASIC (routine en DATA, CALL) + cassette .tap"
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::EmulatorVerified
+    }
+    fn description(&self) -> &'static str {
+        "Programme BASIC texte (.bas, majuscules, lignes de 78 caractères au plus) et cassette .tap \
+         tokenisée à lancement automatique : HIMEM sous le bloc (aligné sur une page, juste sous $9800), \
+         HIRES, chargeur des DATA (somme de contrôle par ligne) qui copie le préambule ob relogé, la \
+         routine oric_draw_masked, la table et les frames oric-hires ; POKE B+6 sprite, B+7 x (0-239, \
+         par 6), B+8 y, B+9 frame, B+10 tampon de fond (255 : aucun), puis CALL B ; CALL B+3 restaure \
+         le fond. Vérifié dans Oricutron (Atmos, ROM 1.1b) : sprite-verify oric-basic ; Oric-1 \
+         (ROM 1.0) non vérifié."
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        machine == "oric" && mode == "sw-hires"
+    }
+    fn options(&self) -> &'static [ExportOption] {
+        A2_BASIC_OPTIONS
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        oric_basic_export(ctx, crate::basic::oric::Family::Call)
+    }
+}
+
+/// Oric Atmos, BASIC famille B : instruction `!`.
+pub struct OricBasicExt;
+
+impl Exporter for OricBasicExt {
+    fn is_basic_program(&self) -> bool {
+        true
+    }
+    fn id(&self) -> &'static str {
+        "oric-basic-ext"
+    }
+    fn name(&self) -> &'static str {
+        "Oric Atmos : programme BASIC avec l'instruction ! (! sprite,x,y,frame) + cassette .tap"
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::EmulatorVerified
+    }
+    fn description(&self) -> &'static str {
+        "Comme oric-basic, puis DOKE 757,B+11 dirige le vecteur de l'instruction ! ($02F5) vers le \
+         préambule ; ! sprite,x,y,frame affiche, ! sprite,x,y,frame,tampon sauve le fond puis affiche, \
+         ! tampon le restaure ; paramètres lus par les sous-programmes de la ROM BASIC 1.1 ($D8C8, \
+         $D065) : Atmos seulement. Vérifié dans Oricutron : sprite-verify oric-basic."
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        OricBasic.supports(machine, mode)
+    }
+    fn options(&self) -> &'static [ExportOption] {
+        A2_BASIC_OPTIONS
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        oric_basic_export(ctx, crate::basic::oric::Family::Bang)
+    }
+}
+
 /// Options des exports BASIC du CPC.
 const CPC_BASIC_OPTIONS: &[ExportOption] = &[
     ExportOption {
@@ -8220,6 +8427,57 @@ mod tests {
         for bad in ["adresse=24576", "frames=2-3", "exemple=parfois", "fonds=17"] {
             assert!(
                 run_export_with(&p, "a2-basic-ext", &ExportScope::Project, &opts(&[bad])).is_err(),
+                "{bad}"
+            );
+        }
+    }
+
+    /// Exports BASIC de l'Oric : familles A et B, cassette, options, refus.
+    #[test]
+    fn oric_basic_exports() {
+        let opts = |list: &[&str]| ExportOptions::parse(list.iter().copied()).unwrap();
+        let p = project("oric", "sw-hires");
+        for (id, needle) in [("oric-basic", "CALL B+3"), ("oric-basic-ext", ":! 0\n")] {
+            let files = run_export(&p, id, &ExportScope::Project).unwrap();
+            let bas = files.iter().find(|f| f.name.ends_with(".bas")).unwrap();
+            let tap = files.iter().find(|f| f.name.ends_with(".tap")).unwrap();
+            let text = String::from_utf8_lossy(&bas.bytes).into_owned();
+            assert!(text.contains(needle), "{id}");
+            assert!(text.contains("HIMEM "), "{id}");
+            assert!(
+                text.contains("\n") && text.lines().all(|l| l.len() <= 78),
+                "{id}"
+            );
+            assert_eq!(text.contains("DOKE 757,B+11"), id == "oric-basic-ext");
+            assert_eq!(text, text.to_uppercase(), "{id}");
+            // La cassette porte le programme tokenisé du texte.
+            let tokens = crate::native::oric_tap::tokenize(&text).unwrap();
+            assert_eq!(
+                &tap.bytes[tap.bytes.len() - 1 - tokens.len()..tap.bytes.len() - 1],
+                &tokens[..]
+            );
+        }
+        assert!(!OricBasic.supports("oric", "sw-text"));
+        let text0 = |o: &[&str]| {
+            let files = run_export_with(&p, "oric-basic", &ExportScope::Project, &opts(o)).unwrap();
+            String::from_utf8_lossy(&files[0].bytes).into_owned()
+        };
+        assert!(text0(&["fonds=0"]).contains("FILL "));
+        assert!(!text0(&["fonds=0"]).contains("CALL B+3"));
+        let t = text0(&["ligne=1000", "pas=5", "exemple=non", "data=decimal"]);
+        assert!(t.starts_with("1000 "));
+        assert!(!t.contains("WAIT"));
+        assert!(t.contains("READ K:S=0"));
+        for bad in [
+            "adresse=24576",
+            "frames=2-3",
+            "exemple=parfois",
+            "fonds=17",
+            "ligne=64000",
+        ] {
+            assert!(
+                run_export_with(&p, "oric-basic-ext", &ExportScope::Project, &opts(&[bad]))
+                    .is_err(),
                 "{bad}"
             );
         }

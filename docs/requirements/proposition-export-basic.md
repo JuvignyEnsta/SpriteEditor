@@ -78,7 +78,7 @@ programme.
 | **ZX Spectrum Next** | ✔ comme le Spectrum (NextBASIC accepte `USR`) | — | ◐ Boriel avec NextBuild (à vérifier) | ✔ **NextBASIC** : `LOAD "x.spr" BANK`, `SPRITE BANK`, `SPRITE n,x,y,motif,attributs` (syntaxe à vérifier) | CSpect : `.bas` NextBASIC tokenisé (outil à identifier) |
 | **MSX1 / MSX2 / MSX2+ / turbo R** | ✔ modes bitmap et SCREEN 10–12 : `DEFUSR=&H…`, `A=USR(0)`, paramètres par `POKE` | ◐ `CALL` étendu réservé aux ROM (cartouche) | ✔ ugBASIC (cible `msx1`) ; turbo R : **MSX-BASIC Kun** intégré (`CALL TURBO ON`) accélère les familles A et D | ✔ sprites matériels : `SPRITE$(n)=…`, `PUT SPRITE n,(x,y),c,p` ; MSX2 : `COLOR SPRITE$(n)=…` pour une couleur par ligne | openMSX : disque monté depuis un répertoire (`-diska rep/`), `LOAD "x.bas",R` en ASCII : **aucun outil à ajouter** |
 | **Commodore 64** | ✔ `POKE`, `SYS` | ◐ mots-clés ajoutés par détournement des vecteurs (`$0308`) : faisable, mais long | ✔ XC=BASIC 3 (compilateur, assembleur intégré ; non installé) ; ✔ ugBASIC (cible `c64`) | ✔ sprites matériels pilotés en BASIC V2 : `POKE` des registres du VIC-II ($D000…), pointeurs en `2040+n`, données en `DATA` | VICE : **petcat installé** (`.bas` → `.prg`) |
-| **Oric-1 / Atmos** | ✔ `POKE`/`DOKE`, `CALL` | ◐ (`!` et `&` du BASIC Atmos, à vérifier) | — | — | Oricutron : `.tap` ; **tokeniseur Oric à écrire** |
+| **Oric-1 / Atmos** | ✔ `POKE`/`DOKE`, `CALL` (fait : `oric-basic`) | ✔ instruction `!` (vecteur `$02F5`, Atmos ; fait : `oric-basic-ext`) ; `&` est une fonction | — | — | Oricutron : `.tap` ; tokeniseur Oric écrit (`native::oric_tap`, table comparée à la ROM) |
 | **Thomson MO5 / TO7 / TO8 / TO9** | ✔ `CLEAR ,adr`, `POKE`, `EXEC adr` | — | ✔ ugBASIC (cibles `mo5`, `to8`) | — | dcmoto : format de chargement du BASIC à vérifier (`.k7` / `.fd`, ASCII ou tokenisé) |
 | **SAM Coupé** | ✔ `POKE`, `CALL adr` (passage de paramètres à vérifier) | ✔ procédure SAM BASIC `DEF PROC sprite x,y,f` qui enveloppe l'appel (pseudo-instruction) | — | — | SimCoupe : disque `.mgt` ou saisie automatique (à vérifier) |
 | **Enterprise 64/128** | ✔ IS-BASIC : `ALLOCATE`, lignes `CODE`, `CALL USR(adr,param)` (syntaxe à vérifier) | ◐ extension EXOS (module système) : lourd | — | — | MAME : saisie automatique (`-autoboot_command`) |
@@ -133,7 +133,15 @@ Par intérêt, puis par facilité de vérification :
    automatique (faites le 2026-11-28 pour HGR, LGR et DLGR ; double haute
    résolution non proposée).
 
-Viendraient ensuite, à ta demande : Oric, Thomson, SAM, Enterprise, DAI,
+Ensuite, à la demande :
+
+7. **Oric Atmos** : familles A (`CALL` et `POKE`) et B (instruction `!`,
+   vecteur `$02F5` ; le `&` de l'Atmos est une fonction, pas une
+   instruction), avec la sauvegarde du fond dès le départ ; tokeniseur et
+   cassette `.tap` BASIC de l'éditeur (`native::oric_tap`) ; vérification
+   Oricutron (2026-11-28 ; Oric-1 non vérifié, faute de ROM 1.0).
+
+Viendraient ensuite, à ta demande : Thomson, SAM, Enterprise, DAI,
 Archimedes (BBC BASIC et sprites RISC OS), PC (QBasic `PUT`, QB64), Next
 (NextBASIC), Atari ST (GFA, STOS), Amiga (AMOS), TI-99/4A (Extended BASIC).
 
@@ -215,3 +223,4 @@ famille D, C64) ne touchent pas l'écran.
 | 2026-11-28 | MSX2, MSX2+, turbo R (A, modes bitmap) | **validé par émulateur** (msxec, openMSX ; `sprite-verify msx-basic-bitmap`) ; `DEFUSR1=B+3`, `U=USR1(0)` |
 | 2026-11-28 | Sinclair QL (A et B) | **validé par émulateur** (sQLux, Minerva ; `sprite-verify ql-basic`) ; `CALL a+8`/`a+12`, procédure `EFFACE` |
 | 2026-11-28 | Apple //e (A et B, HGR, LGR, DLGR) | **validé par émulateur** (MAME 0.264 ; `sprite-verify a2-basic`) ; `POKE 24587,tampon` + `CALL 24576`/`CALL 24579`, `& s,x,y,f,tampon` et `& tampon` |
+| 2026-11-28 | Oric Atmos (A et B) | **validé par émulateur** (Oricutron ; `sprite-verify oric-basic`) ; prévu dès la première tranche : `POKE B+10,tampon` + `CALL B`/`CALL B+3`, `! s,x,y,f,tampon` et `! tampon` |

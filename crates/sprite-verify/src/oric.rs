@@ -38,7 +38,7 @@ const POSITIONS: [(u8, u8); 3] = [(0, 2), (77, 17), (184, 37)];
 const SIZE: Size = Size::new(18, 16);
 
 /// Oricutron : variable `ORICUTRON`, sinon `~/Emulations/Oric/oricutron/oricutron`.
-fn find_oricutron() -> Option<PathBuf> {
+pub(crate) fn find_oricutron() -> Option<PathBuf> {
     if let Ok(p) = std::env::var("ORICUTRON") {
         return Some(PathBuf::from(p));
     }
@@ -60,7 +60,7 @@ fn find_vasm6502() -> Option<String> {
 
 /// Prépare la copie privée d'Oricutron (exécutable, `images/`, `roms/`
 /// avec `basic11b.rom`).
-fn prepare(exe: &Path, cache: &Path) -> Result<PathBuf, String> {
+pub(crate) fn prepare(exe: &Path, cache: &Path) -> Result<PathBuf, String> {
     let roms = cache.join("roms");
     std::fs::create_dir_all(&roms).map_err(|e| e.to_string())?;
     let src = exe.parent().ok_or("répertoire d'Oricutron")?;
@@ -106,7 +106,7 @@ fn prepare(exe: &Path, cache: &Path) -> Result<PathBuf, String> {
 }
 
 /// Projet de test : encre, papier et pixels transparents.
-fn test_project() -> Result<Project, String> {
+pub(crate) fn test_project() -> Result<Project, String> {
     let (_, mode) = find_mode("oric", "sw-hires").ok_or("profil absent")?;
     let mut p = Project::new(
         "verif-oric",

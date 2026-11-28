@@ -680,6 +680,58 @@ différent** dans les six cas. Exemples (deux frames disjointes) saisis
 dans MAME, HGR et DLGR en famille A, LGR et DLGR en famille B, huit
 captures chacun : jamais les deux moitiés ensemble, aucune trace.
 
+### [oric-basic] Oric Atmos — programmes BASIC (2026-11-28)
+
+| Point | Valeur retenue | Confiance |
+|---|---|---|
+| Bloc | sous `$9800` (en HIRES, le jeu de caractères occupe `$9800–$9FFF`), adresse alignée sur une page choisie à l'export ; `HIMEM base−1` en première instruction (`HIMEM`, `$EBCE`, vérifie l'adresse contre `VARTAB` et le haut de la mémoire, `$EB89`, puis exécute `CLEAR`, `$C70F`) | haute (ROM 1.1 désassemblée) ; vérifiée |
+| `CALL` | évalue l'adresse (`$E853`) puis `JMP ($33)` : aucun paramètre, d'où les `POKE` en B+6–B+10 | haute (ROM `$E946`) ; vérifiée |
+| `!` | jeton `$C0`, traité par `JMP ($02F5)` (`$CD13`) ; le distributeur (`$C915`) empile l'adresse puis appelle `CHRGET` : la routine reçoit le premier caractère après `!` ; `DOKE 757,adresse` installe le vecteur | haute (ROM) ; vérifiée |
+| Sous-programmes | `$D8C8` : évalue une expression, erreur au-delà de 255, octet dans X, puis `CHRGOT` (A = caractère suivant) ; `$D065` : virgule obligatoire (erreur de syntaxe sinon) puis `CHRGET` ; `CHRGET` `$E2`, `CHRGOT` `$E8`, `TXTPTR` `$E9/$EA` | haute (ROM, symboles d'Oricutron `basic11b.sym`) ; vérifiée |
+| Tokenisation | table de 119 mots-clés en `$C0EA` (jetons `$80–$F6`) ; `TokeniseLine` (`$C5FA`) : premier mot-clé qui correspond, espaces conservés, `?` → `PRINT`, chaînes, `DATA` jusqu'au `:` et `REM` jusqu'à la fin recopiés | haute (ROM ; table comparée à la ROM par `keywords_match_rom`) ; vérifiée |
+| Cassette BASIC | `$16`×4, `$24`, en-tête de 9 octets écrit de `$02B0` à `$02A8` (`$E607`) : `00 00`, type `00`, démarrage automatique (non nul ; `CSAVE "X",AUTO` écrit `$C7`), dernière adresse = `VARTAB` (`CSAVE`, `$E909`), première `$0501`, `00`, nom, `00`, données jusqu'à la dernière adresse incluse ; `CLOAD` remet `VARTAB`, relie les lignes et lance `RUN` (`$E8E9–$E900`) | haute (ROM) ; vérifiée |
+| Saisie | tampon de 79 caractères en `$35` (`$C5C4` refuse le 79ᵉ) : lignes de 78 caractères au plus, numéro compris | haute (ROM) |
+| Comparaisons | `TRUE` vaut −1 (`$DF0F`) : le chargeur écrit `H-7*ABS(H>9)` | haute (ROM) ; vérifiée |
+| `FILL` | `FILL lignes,cellules,octet` à partir du curseur (`CURSET`), refusé au-delà de la cellule 40 ou de la ligne 200 (`$F268`) ; effacement de l'exemple sans tampon (`fonds=0`) | haute (ROM) |
+| `WAIT` | attente en centièmes de seconde (minuterie de la ROM) ; exemple : `WAIT 100/fps` | moyenne (manuel de l'Atmos) |
+| Oric-1 | ROM 1.0 non disponible ici : famille A et cassette non vérifiées sur Oric-1 ; famille B réservée à l'Atmos (adresses de la ROM 1.1) | — |
+
+Décision : exporteurs `oric-basic` (famille A, `POKE B+6,sprite : POKE
+B+7,x : POKE B+8,y : POKE B+9,frame : POKE B+10,tampon : CALL B`) et
+`oric-basic-ext` (famille B, `! sprite,x,y,frame[,tampon]`, `! tampon`),
+mode HIRES, avec la sauvegarde du fond dès la première tranche (option
+`fonds`, 0 à 16, 1 par défaut ; `CALL B+3` ou `! tampon` restaure). Bloc :
+préambule `ob` (590 octets avec `oric_draw_masked` de `oric-asm`,
+assemblé en `$8000`, 57 octets de poids fort relogés à l'export, comparés
+à vasm à deux adresses), table, frames `oric-hires`, tampons (fiche :
+indicateur, adresse écran, largeur, hauteur, octets ; non chargés,
+indicateurs remis à 0). x en points 0–239 ramené à la cellule (÷ 6),
+y en lignes ; un sprite qui sortirait de l'écran, ou hors table, n'est
+pas dessiné. Interruptions masquées et page zéro `$F0–$FB` sauvegardée
+pendant l'appel. Livrables : `.bas` (texte en majuscules, lignes de 78
+caractères au plus) et `.tap` tokenisé par l'éditeur
+(`native::oric_tap`), lancé seul après `CLOAD ""`. Options : `ligne`,
+`pas`, `exemple`, `data`, `frames`, `fonds`.
+
+Vérification (2026-11-28) : `sprite-verify oric-basic` (Oricutron, Atmos,
+ROM 1.1b) : programme exporté sans exemple, dont le `END` devient un saut
+vers des lignes ajoutées (fond à motif autour des zones par `POKE`,
+frames 0 et 1 en (ligne 20, cellule 4) et (101, 20), appels hors de
+l'écran à droite, en bas et à x = 246, appels hors table — sprite 5,
+frame 7 —, chacun avec sa zone témoin, puis zone du fond en (120, 28) :
+frame 0, frame 1 sauvée 4 lignes plus bas, deux restaurations, frame 1
+sauvée 22 lignes plus bas et laissée), **tokenisé par l'éditeur** et
+chargé en cassette (`CLOAD""`, lancement automatique) ; capture toutes
+les 5 s comparée au modèle (mémoire HIRES décodée par `decode_cell`) :
+**0 point différent** pour `oric-basic`, `oric-basic-ext` et
+`oric-basic-ext` en `DATA` décimales (60 à 95 s de chargement et
+d'exécution). Exemples (sprite 24×16 à deux frames disjointes) lancés en
+cassette, familles A et B avec tampon et famille A avec `fonds=0`
+(effacement par `CURSET`/`FILL`), huit captures chacun : jamais les deux
+moitiés ensemble, aucune trace. Constat : les trois lignes de texte sous
+l'écran HIRES restent en papier blanc (réglage du mode texte), hors du
+modèle comparé.
+
 ### [cpc-asic] Amstrad CPC Plus / GX4000 — sprites de l'ASIC (jalon 2)
 
 | Point | Valeur retenue | Confiance |
@@ -1512,6 +1564,7 @@ rapport : `target/verify/<cible>/`. Résultats du **2026-11-22** :
 | `zx-linear` + routine `zx_draw_masked` (`zx-asm`) | Fuse 1.6.0 (`fuse-sdl`, machine 48K, ROM libre OpenSE) | programme Z80 assemblé par sjasmplus 1.21 en `.sna`, fond rayé, sprite 24×16 masqué en (ligne 16, colonne 2) et (ligne 101, colonne 20) ; capture de la fenêtre X11 ; comparaison des 256×192 pixels | **0 pixel différent** |
 | `c64-raw` (haute résolution et multicolore) | VICE 3.7.1 (`x64sc`, palette externe Pepto, filtre CRT désactivé) | `.prg` : `SYS 2061`, chargeur 6502 assemblé à la main, bloc en `$2000` ; `-autostartprgmode 1 -limitcycles -exitscreenshot` | **0 écart** dans les deux modes |
 | `a2-basic` (famille A) et `a2-basic-ext` (famille B), HGR, LGR, DLGR (2026-11-28) | MAME 0.264 (apple2e, slots 4 et 6 vides) | programme saisi touche par touche par le clavier naturel : chargement des `DATA`, `CALL 24576` ou `&`, fond, frames 0 et 1, appels hors écran (zones témoins), sauvegarde et restauration du fond ; capture 560×192 | **0 point différent** dans les six cas |
+| `oric-basic` (famille A) et `oric-basic-ext` (famille B), HIRES (2026-11-28) | Oricutron (Atmos, ROM 1.1b) | cassette BASIC tokenisée par l'éditeur, lancement automatique : chargement des `DATA`, `CALL B` ou `!`, fond, frames 0 et 1, appels hors écran et hors table (zones témoins), sauvegarde et restauration du fond | **0 point différent** dans les trois cas |
 | `ql-basic` (famille A) et `ql-basic-ext` (famille B), MODE 4 et MODE 8 (2026-11-28) | sQLux (ROM Minerva 1.98) | programme dans `MDV1`, `LRUN` : `RESPR`, chargement des `DATA`, `CALL` ou procédure `SPRITE`, fond, frames 0 et 1, appels hors écran (zones témoins) | **0 point différent** dans les quatre cas |
 | `c64-basic-sprites` (famille D) et `c64-basic` (famille A), haute résolution et multicolore (2026-11-28) | VICE 3.7.1 (`x64sc`, palette Pepto) | `.prg` de l'export (tokenisation identique à petcat) : chargement des `DATA`, quatre sprites matériels (x > 255, chevauchement, frame 1), agrandissement, `DATA` décimales, appels hors limites | **0 pixel différent** dans les cinq cas |
 | `msx-basic` (famille A), SCREEN 5–8, 10, 12 (2026-11-28) | msxec 20241224 (ROM MSX2 et MSX2+ de Microsoft, Disk BASIC 1.0) ; openMSX 19.1 (FS-A1GT) | disquette `.dsk` : chargement et relogement du bloc sous `HIMEM`, fond `&5A`, frames 0 et 1, appels hors écran ; capture (msxec) ou VRAM relue (openMSX) | **0 écart** dans les 11 cas |

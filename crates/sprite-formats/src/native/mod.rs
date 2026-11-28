@@ -34,6 +34,7 @@ pub mod msx2plus;
 pub mod msx_dsk;
 pub mod next;
 pub mod oric;
+pub mod oric_tap;
 pub mod pc;
 pub mod ql;
 pub mod sam;

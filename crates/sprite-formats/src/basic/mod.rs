@@ -11,6 +11,7 @@ pub mod c64;
 pub mod cpc;
 pub mod msx;
 pub mod msx_bmp;
+pub mod oric;
 pub mod ql;
 pub mod zx;
 pub mod zx_boriel;
