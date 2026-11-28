@@ -235,6 +235,19 @@ modifiable. Un fichier projet modifié à la main est signalé par le diagnostic
 et a été modifiée}).
 \end{attention}
 
+\paragraph{Apple IIGS en mode remplissage.} En \id{apple2gs/sw-shr320-fill}
+(section~\ref{sec:iigs-fill}), la palette est libre (16 entrées parmi
+4096), mais l'\textbf{entrée~0} n'est pas une couleur : un point
+d'index~0 est un \textbf{point de remplissage}, affiché avec la couleur de
+son voisin de gauche. L'infobulle de la pastille~0 l'indique
+(\enquote{index 0 (remplissage : répète le point de gauche)}), comme la
+barre d'état au-dessus d'un tel point (\enquote{index 0 (remplissage)}).
+Pour tracer un aplat, peignez son premier point avec une couleur (1
+à~15), puis le reste avec l'index~0 ; un~0 en tête de suite, sans voisin
+opaque à sa gauche, est affiché en magenta et signalé par \id{fill.start}
+(section~\ref{sec:fill-start}). Une frame neuve est remplie de
+l'index~1.
+
 \section{Les outils de dessin}
 \label{sec:outils}
 

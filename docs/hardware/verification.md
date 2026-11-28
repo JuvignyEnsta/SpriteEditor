@@ -646,7 +646,7 @@ palette libre, une palette pour l'écran, transparence par masque, largeur
 paire, position à l'octet près) ; exporteurs `gs-shr` (masque puis données
 par octet, `.pal` de 16 mots) et `gs-asm` (routine 65816 `gs_draw_masked`,
 cc65 `ca65`/`ld65`) (ADR-042). Palettes par ligne : section [iigs-scb].
-Restent prévus : mode 640, mode remplissage.
+Remplissage : section [iigs-fill]. Reste prévu : mode 640.
 
 Vérification : `sprite-verify apple2gs` (MAME 0.264, pilotes `apple2gs`
 — ROM 03 — et `apple2gsr1` — ROM 01 —, romset `apple2gs.zip` et
@@ -691,6 +691,43 @@ trois positions ; le modèle comprend les 200 SCB et les 256 couleurs :
 `native::apple2gs::tests::scb_reference_vectors`,
 `export::tests::gs_scb_roundtrip_and_example_assembles`,
 `convert::tests::rgba_to_iigs_line_palettes_is_compliant`.
+
+### [iigs-fill] Apple IIGS — mode remplissage (2026-11-28)
+
+| Point | Valeur retenue | Confiance |
+|---|---|---|
+| Règle | SCB bit 5 (mode 320 seulement) : un point de valeur **0** affiche le dernier quartet non nul de la ligne (aplats : seul le bord gauche est écrit) ; le test porte sur le quartet brut, avant l'ajout du numéro de palette | haute : *Apple IIGS Hardware Reference* ; MAME 0.264 `screen_update_GS` ; vérifiée |
+| Début de ligne | un 0 en tête de ligne prend `fillmode_init[SCB & $1F]` : couleur `n` pour la palette `n`, mais **couleur 2 pour la palette 0** (table de MAME, établie par des tests sur matériel d'après son commentaire, attribués à John Brooks) | haute pour MAME (mesuré : point `$1BB` = entrée 2 en tête des lignes de remplissage, ROM 03 et ROM 01) ; non vérifié sur matériel par nous |
+| Mode 640 | pas de remplissage (MAME l'ignore) | haute (code de MAME) |
+
+Sources : *Apple IIGS Hardware Reference* (Apple, 1987) ; code de MAME 0.264
+(`src/mame/apple/apple2video.cpp`, `screen_update_GS`, table
+`fillmode_init`), lu le 2026-11-28.
+
+Décision : mode `apple2gs/sw-shr320-fill` (16 couleurs, palette 0),
+contrainte `Constraint::FillMode` : l'index 0 d'un sprite est un point de
+remplissage, affiché (`fill::display_colors`, utilisé par `render_frame`
+et la conversion) avec la couleur du point de gauche ; le premier point
+opaque d'une suite ne peut pas valoir 0 (diagnostic `fill.start` : son
+voisin serait le décor ; réparation : couleur de l'aplat). Une frame
+neuve est remplie de l'index 1 ; conversion et import n'emploient jamais
+l'index 0 (entrée 0 réservée). Export : format `.gsc` des palettes par
+ligne avec l'octet de ligne `$20` (remplissage, palette 0), routine
+`gs_draw_scb` (ADR-048). Le SCB valant pour toute la ligne, les points 0
+du décor de ces lignes répètent aussi leur voisin (signalé par le
+manifeste). Le remplissage combiné aux palettes par ligne n'est pas
+proposé.
+
+Vérification (2026-11-28) : `sprite-verify apple2gs` (MAME 0.264, ROM 03
+et ROM 01) : sprite 24×16 riche en points 0, ligne 7 vide, sur un fond
+dont le premier point de chaque ligne vaut 0 (`$3C05`) ; le modèle
+applique la règle de MAME, début de ligne compris : **0 point différent**
+avec les deux ROM (45 écarts, tous en tête de ligne, avant la prise en
+compte de `fillmode_init`). Tests : `fill::tests::fill_propagates_left_colour`,
+`validate::tests::fill_mode_positive_and_negative`,
+`native::apple2gs::tests::scb_reference_vectors` (remplissage),
+`convert::tests::rgba_to_iigs_fill_never_uses_index_0`,
+`export::tests::gs_fill_export_and_example_assembles`.
 
 ### [apple2-hgr] Apple //e — haute résolution (ajout de l'utilisateur, 2026-11-26)
 
@@ -1116,6 +1153,7 @@ rapport : `target/verify/<cible>/`. Résultats du **2026-11-22** :
 | `ql-linear` + routine 68008 (`ql-asm`), MODE 4 et MODE 8 (2026-11-26) | sQLux (ROM Minerva 1.98) | programme relogeable en `MDV1`, lancé par la commande de démarrage du BASIC (`RESPR`, `LBYTES`, `CALL`) ; superviseur, interruptions masquées, fond, sprite masqué en trois positions ; fenêtre 512×256 capturée dans Xephyr | **0 point différent** dans les deux modes |
 | `gs-shr` + routine 65816 (`gs-asm`), super haute résolution 320×200 (2026-11-26) | MAME 0.264 (`apple2gs` ROM 03, `apple2gsr1` ROM 01) | binaire brut injecté par Lua en `$00:2000` (PB = 0) ; NEWVIDEO avant l'image, SCB à 0, palette 0 de test, sprite en trois positions ; capture 704×231 | **0 point différent** avec les deux ROM |
 | `gs-shr` + `gs-asm`, palette par ligne `sw-shr320-scb` (2026-11-28) | MAME 0.264 (`apple2gs` ROM 03, `apple2gsr1` ROM 01) | sprite dont chaque ligne a sa palette, ligne vide, 16 palettes ; modèle avec les 200 SCB | **0 point différent** avec les deux ROM |
+| `gs-shr` + `gs-asm`, remplissage `sw-shr320-fill` (2026-11-28) | MAME 0.264 (`apple2gs` ROM 03, `apple2gsr1` ROM 01) | points 0 nombreux, fond à 0 en tête de ligne ; règle `fillmode_init` de MAME | **0 point différent** avec les deux ROM |
 | `a2-hgr` + routine 6502 (`a2-asm`), haute résolution (2026-11-26) | MAME 0.264 (`apple2e`, slots 4 et 6 vides) | binaire injecté par Lua en `$6000` ; fond à bit 7 levé, sprite des 6 couleurs en trois positions ; capture 560×192 comparée au modèle rendu par l'algorithme de MAME | **0 colonne différente** |
 | `a2-lores` + routine 6502 (`a2-asm`), basse et double basse résolution (2026-11-26) | MAME 0.264 (`apple2e`, slots 4 et 6 vides) | binaire injecté par Lua en `$6000` ; pages texte principale et auxiliaire remplies, sprite des 16 couleurs en trois positions ; capture 560×192 comparée aux blocs attendus | **0 point différent** (LGR et DLGR) |
 | `a2-dhgr` + routine 6502 (`a2-asm`), double haute résolution (2026-11-26) | MAME 0.264 (`apple2e`, slots 4 et 6 vides) | binaire injecté par Lua en `$6000` ; pages haute résolution des deux mémoires remplies, sprite des 16 couleurs en trois positions ; capture 560×192 comparée au modèle rendu par l'algorithme de MAME | **0 colonne différente** |

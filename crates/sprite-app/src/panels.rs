@@ -210,6 +210,12 @@ impl EditorApp {
                                 v % u32::from(b)
                             )
                         });
+                        // Mode remplissage : l'index 0 n'affiche pas sa couleur.
+                        let bank = if mode.fill_mode() && v == 0 {
+                            " (remplissage)".to_owned()
+                        } else {
+                            bank
+                        };
                         format!("index {v}{bank} = {}", mode.color.physical().describe(code))
                     };
                     ui.label(if opaque {
@@ -618,6 +624,12 @@ impl EditorApp {
                                 i % usize::from(b)
                             )
                         });
+                        // Mode remplissage : l'index 0 n'affiche pas sa couleur.
+                        let bank = if mode.fill_mode() && i == 0 {
+                            " (remplissage : répète le point de gauche)".to_owned()
+                        } else {
+                            bank
+                        };
                         let tip = format!(
                             "index {i}{bank} — {}{}",
                             physical.describe(code),

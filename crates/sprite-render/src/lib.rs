@@ -193,6 +193,17 @@ impl Default for ViewOptions {
 pub fn render_frame(frame: &Frame, ctx: &ColorContext, transparency: Transparency) -> Image {
     let size = frame.size();
     let mut img = Image::new(size, Rgba8::TRANSPARENT);
+    // Mode remplissage (Apple IIGS) : l'index 0 répète la couleur du point
+    // de gauche, calculée de gauche à droite.
+    if ctx.mode.fill_mode() {
+        let colours = sprite_hardware::fill::display_colors(frame, ctx, transparency);
+        for (i, c) in colours.into_iter().enumerate() {
+            if let Some(c) = c {
+                img.set(i as u32 % size.width, i as u32 / size.width, c);
+            }
+        }
+        return img;
+    }
     for p in size.rect().points() {
         if !frame.is_opaque(p, transparency) {
             continue;

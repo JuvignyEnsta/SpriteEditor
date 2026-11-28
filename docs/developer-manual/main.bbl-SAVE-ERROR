@@ -19,9 +19,547 @@
 
 \refsection{0}
   \datalist[entry]{none/global//global/global}
-    \entry{serde}{online}{}
+    \entry{sjasmplus}{online}{}
+      \name{author}{2}{}{%
+        {{hash=d177dd12f7db659d2b524d7e87bd71fa}{%
+           family={z00m128},
+           familyi={z\bibinitperiod}}}%
+        {{hash=174bdcb7d9576a52295a4675011063bb}{%
+           family={contributeurs},
+           familyi={c\bibinitperiod}}}%
+      }
+      \strng{namehash}{a3f864f86a74cbe2899c7a105f5f2779}
+      \strng{fullhash}{a3f864f86a74cbe2899c7a105f5f2779}
+      \strng{bibnamehash}{a3f864f86a74cbe2899c7a105f5f2779}
+      \strng{authorbibnamehash}{a3f864f86a74cbe2899c7a105f5f2779}
+      \strng{authornamehash}{a3f864f86a74cbe2899c7a105f5f2779}
+      \strng{authorfullhash}{a3f864f86a74cbe2899c7a105f5f2779}
+      \field{sortinit}{1}
+      \field{sortinithash}{4f6aaa89bab872aa0999fec09ff8e98a}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{note}{Version 1.21.0}
+      \field{title}{{SjASMPlus} -- {Z80} cross-assembler}
+      \field{urlday}{22}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://github.com/z00m128/sjasmplus
+      \endverb
+      \verb{url}
+      \verb https://github.com/z00m128/sjasmplus
+      \endverb
+    \endentry
+    \entry{fuse}{online}{}
+      \field{sortinit}{2}
+      \field{sortinithash}{8b555b3791beccb63322c22f3320aa9a}
+      \field{labeltitlesource}{title}
+      \field{note}{Version 1.6.0 (\texttt{fuse-sdl}) utilisée par \texttt{sprite-verify}}
+      \field{title}{Fuse -- the Free Unix Spectrum Emulator}
+      \field{urlday}{22}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://fuse-emulator.sourceforge.net/
+      \endverb
+      \verb{url}
+      \verb https://fuse-emulator.sourceforge.net/
+      \endverb
+    \endentry
+    \entry{vice}{online}{}
+      \field{sortinit}{3}
+      \field{sortinithash}{ad6fe7482ffbd7b9f99c9e8b5dccd3d7}
+      \field{labeltitlesource}{title}
+      \field{note}{Version 3.7.1 (\texttt{x64sc}) utilisée par \texttt{sprite-verify}}
+      \field{title}{{VICE} -- the Versatile Commodore Emulator}
+      \field{urlday}{22}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://vice-emu.sourceforge.io/
+      \endverb
+      \verb{url}
+      \verb https://vice-emu.sourceforge.io/
+      \endverb
+    \endentry
+    \entry{cpcec}{online}{}
+      \name{author}{1}{}{%
+        {{hash=4829ec4154e2e5c362feb850ed4bac89}{%
+           family={{CNGSoft}},
+           familyi={C\bibinitperiod}}}%
+      }
+      \strng{namehash}{4829ec4154e2e5c362feb850ed4bac89}
+      \strng{fullhash}{4829ec4154e2e5c362feb850ed4bac89}
+      \strng{bibnamehash}{4829ec4154e2e5c362feb850ed4bac89}
+      \strng{authorbibnamehash}{4829ec4154e2e5c362feb850ed4bac89}
+      \strng{authornamehash}{4829ec4154e2e5c362feb850ed4bac89}
+      \strng{authorfullhash}{4829ec4154e2e5c362feb850ed4bac89}
+      \field{sortinit}{4}
+      \field{sortinithash}{9381316451d1b9788675a07e972a12a7}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{note}{Version 20241224 (\texttt{cpcec}, \texttt{msxec}) utilisée par \texttt{sprite-verify}}
+      \field{title}{{CPCEC} -- Amstrad {CPC} emulator (avec {MSXEC})}
+      \field{urlday}{22}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb http://cngsoft.no-ip.org/cpcec.htm
+      \endverb
+      \verb{url}
+      \verb http://cngsoft.no-ip.org/cpcec.htm
+      \endverb
+    \endentry
+    \entry{openmsx}{online}{}
+      \list{organization}{1}{%
+        {openMSX team}%
+      }
+      \field{sortinit}{5}
+      \field{sortinithash}{20e9b4b0b173788c5dace24730f47d8c}
+      \field{labeltitlesource}{title}
+      \field{note}{Source \texttt{SpriteConverter.hh} consultée (table de couleurs des sprites 8×8)}
+      \field{title}{openMSX -- the {MSX} emulator that aims for perfection}
+      \field{urlday}{22}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://openmsx.org/
+      \endverb
+      \verb{url}
+      \verb https://openmsx.org/
+      \endverb
+    \endentry
+    \entry{simcoupe}{online}{}
+      \name{author}{2}{}{%
+        {{hash=5023466eb2793bc7618258fef5d357fa}{%
+           family={Owen},
+           familyi={O\bibinitperiod},
+           given={Simon},
+           giveni={S\bibinitperiod}}}%
+        {{hash=174bdcb7d9576a52295a4675011063bb}{%
+           family={contributeurs},
+           familyi={c\bibinitperiod}}}%
+      }
+      \strng{namehash}{d069ed4614a047477b78f1d01f9c17ae}
+      \strng{fullhash}{d069ed4614a047477b78f1d01f9c17ae}
+      \strng{bibnamehash}{d069ed4614a047477b78f1d01f9c17ae}
+      \strng{authorbibnamehash}{d069ed4614a047477b78f1d01f9c17ae}
+      \strng{authornamehash}{d069ed4614a047477b78f1d01f9c17ae}
+      \strng{authorfullhash}{d069ed4614a047477b78f1d01f9c17ae}
+      \field{sortinit}{6}
+      \field{sortinithash}{b33bc299efb3c36abec520a4c896a66d}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{note}{Version 1.2.15 ; niveaux de couleur et format \texttt{SaveSSX} utilisés par \texttt{sprite-verify}}
+      \field{title}{{SimCoupe} -- {SAM} Coupé emulator}
+      \field{urlday}{22}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://github.com/simonowen/simcoupe
+      \endverb
+      \verb{url}
+      \verb https://github.com/simonowen/simcoupe
+      \endverb
+    \endentry
+    \entry{fsuae}{online}{}
       \field{sortinit}{7}
       \field{sortinithash}{108d0be1b1bee9773a1173443802c0a3}
+      \field{labeltitlesource}{title}
+      \field{note}{Version 3.0.3 (paquet snap \texttt{fsuae}) utilisée par \texttt{sprite-verify}}
+      \field{title}{{FS-UAE} -- Amiga emulator}
+      \field{urlday}{22}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://fs-uae.net/
+      \endverb
+      \verb{url}
+      \verb https://fs-uae.net/
+      \endverb
+    \endentry
+    \entry{amiga-netpbm}{online}{}
+      \name{author}{1}{}{%
+        {{hash=e88e5a8fa2ab7044785f17c0b5b355a1}{%
+           family={{Projet Netpbm}},
+           familyi={P\bibinitperiod}}}%
+      }
+      \strng{namehash}{e88e5a8fa2ab7044785f17c0b5b355a1}
+      \strng{fullhash}{e88e5a8fa2ab7044785f17c0b5b355a1}
+      \strng{bibnamehash}{e88e5a8fa2ab7044785f17c0b5b355a1}
+      \strng{authorbibnamehash}{e88e5a8fa2ab7044785f17c0b5b355a1}
+      \strng{authornamehash}{e88e5a8fa2ab7044785f17c0b5b355a1}
+      \strng{authorfullhash}{e88e5a8fa2ab7044785f17c0b5b355a1}
+      \field{sortinit}{8}
+      \field{sortinithash}{a231b008ebf0ecbe0b4d96dcc159445f}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{note}{Netpbm 11.5.2 ; décodeur indépendant des fichiers IFF ILBM exportés (\texttt{sprite-verify amiga-sw})}
+      \field{title}{Netpbm -- ilbmtoppm}
+      \field{urlday}{23}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://netpbm.sourceforge.net/doc/ilbmtoppm.html
+      \endverb
+      \verb{url}
+      \verb https://netpbm.sourceforge.net/doc/ilbmtoppm.html
+      \endverb
+    \endentry
+    \entry{vasm}{online}{}
+      \name{author}{2}{}{%
+        {{hash=69d6c890ca21d9432bafbedee94a151e}{%
+           family={Wille},
+           familyi={W\bibinitperiod},
+           given={Frank},
+           giveni={F\bibinitperiod}}}%
+        {{hash=43ada668475c4133c15f2467be6a7c9a}{%
+           family={Barthelmann},
+           familyi={B\bibinitperiod},
+           given={Volker},
+           giveni={V\bibinitperiod}}}%
+      }
+      \strng{namehash}{f5bd1dd377b7d473e75a128b24cf7983}
+      \strng{fullhash}{f5bd1dd377b7d473e75a128b24cf7983}
+      \strng{bibnamehash}{f5bd1dd377b7d473e75a128b24cf7983}
+      \strng{authorbibnamehash}{f5bd1dd377b7d473e75a128b24cf7983}
+      \strng{authornamehash}{f5bd1dd377b7d473e75a128b24cf7983}
+      \strng{authorfullhash}{f5bd1dd377b7d473e75a128b24cf7983}
+      \field{sortinit}{9}
+      \field{sortinithash}{0a5ebc79d83c96b6579069544c73c7d4}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{note}{Version 1.9a : \texttt{vasmm68k\_mot} (syntaxe Motorola ; blocs d'amorçage Amiga OCS et AGA, programmes Atari ST), \texttt{vasm6809\_oldstyle} (cartouches Thomson) et \texttt{vasm6502\_oldstyle} (cassettes Oric)}
+      \field{title}{vasm -- portable and retargetable assembler}
+      \field{urlday}{22}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb http://sun.hasenbraten.de/vasm/
+      \endverb
+      \verb{url}
+      \verb http://sun.hasenbraten.de/vasm/
+      \endverb
+    \endentry
+    \entry{cc65}{online}{}
+      \name{author}{1}{}{%
+        {{hash=90fa00445a9eec21489bc1e871f888c1}{%
+           family={{Projet cc65}},
+           familyi={P\bibinitperiod}}}%
+      }
+      \strng{namehash}{90fa00445a9eec21489bc1e871f888c1}
+      \strng{fullhash}{90fa00445a9eec21489bc1e871f888c1}
+      \strng{bibnamehash}{90fa00445a9eec21489bc1e871f888c1}
+      \strng{authorbibnamehash}{90fa00445a9eec21489bc1e871f888c1}
+      \strng{authornamehash}{90fa00445a9eec21489bc1e871f888c1}
+      \strng{authorfullhash}{90fa00445a9eec21489bc1e871f888c1}
+      \field{sortinit}{1}
+      \field{sortinithash}{4f6aaa89bab872aa0999fec09ff8e98a}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{note}{\texttt{ca65 V2.18}, paquet Ubuntu \texttt{cc65} 2.19-1, installé à la demande de l'utilisateur pour la routine 65816 de l'Apple {IIGS} (directive \texttt{.p816}, adressage long indirect \texttt{[dp],y}, configuration de \texttt{ld65})}
+      \field{title}{cc65 -- compilateur C et outils pour les 6502 et 65816 (\texttt{ca65}, \texttt{ld65})}
+      \field{urlday}{26}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://cc65.github.io/
+      \endverb
+      \verb{url}
+      \verb https://cc65.github.io/
+      \endverb
+    \endentry
+    \entry{hatari}{online}{}
+      \field{sortinit}{1}
+      \field{sortinithash}{4f6aaa89bab872aa0999fec09ff8e98a}
+      \field{labeltitlesource}{title}
+      \field{note}{Version 2.4.1 et sa console \texttt{hconsole}, utilisées par \texttt{sprite-verify atari}}
+      \field{title}{Hatari -- Atari {ST/STE/TT/Falcon} emulator}
+      \field{urlday}{22}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://hatari.tuxfamily.org/
+      \endverb
+      \verb{url}
+      \verb https://hatari.tuxfamily.org/
+      \endverb
+    \endentry
+    \entry{vga-dosbox}{online}{}
+      \name{author}{1}{}{%
+        {{hash=29e4abe005c1750ed139dc0c49ea9a7e}{%
+           family={{DOSBox Team}},
+           familyi={D\bibinitperiod}}}%
+      }
+      \strng{namehash}{29e4abe005c1750ed139dc0c49ea9a7e}
+      \strng{fullhash}{29e4abe005c1750ed139dc0c49ea9a7e}
+      \strng{bibnamehash}{29e4abe005c1750ed139dc0c49ea9a7e}
+      \strng{authorbibnamehash}{29e4abe005c1750ed139dc0c49ea9a7e}
+      \strng{authornamehash}{29e4abe005c1750ed139dc0c49ea9a7e}
+      \strng{authorfullhash}{29e4abe005c1750ed139dc0c49ea9a7e}
+      \field{sortinit}{1}
+      \field{sortinithash}{4f6aaa89bab872aa0999fec09ff8e98a}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{note}{Version 0.74-3 utilisée par \texttt{sprite-verify vga} (machine svga\_s3)}
+      \field{title}{DOSBox}
+      \field{urlday}{23}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://www.dosbox.com/
+      \endverb
+      \verb{url}
+      \verb https://www.dosbox.com/
+      \endverb
+    \endentry
+    \entry{archimedes-mame}{online}{}
+      \name{author}{1}{}{%
+        {{hash=b654261225f2c4882aae432aabcda411}{%
+           family={{Projet MAME}},
+           familyi={P\bibinitperiod}}}%
+      }
+      \strng{namehash}{b654261225f2c4882aae432aabcda411}
+      \strng{fullhash}{b654261225f2c4882aae432aabcda411}
+      \strng{bibnamehash}{b654261225f2c4882aae432aabcda411}
+      \strng{authorbibnamehash}{b654261225f2c4882aae432aabcda411}
+      \strng{authornamehash}{b654261225f2c4882aae432aabcda411}
+      \strng{authorfullhash}{b654261225f2c4882aae432aabcda411}
+      \field{extraname}{1}
+      \field{sortinit}{1}
+      \field{sortinithash}{4f6aaa89bab872aa0999fec09ff8e98a}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{note}{Version 0.264 utilisée par \texttt{sprite-verify archimedes} (machine aa310, RISC OS 3.10)}
+      \field{title}{MAME}
+      \field{urlday}{23}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://www.mamedev.org/
+      \endverb
+      \verb{url}
+      \verb https://www.mamedev.org/
+      \endverb
+    \endentry
+    \entry{ep-mame-nick}{online}{}
+      \name{author}{1}{}{%
+        {{hash=b654261225f2c4882aae432aabcda411}{%
+           family={{Projet MAME}},
+           familyi={P\bibinitperiod}}}%
+      }
+      \strng{namehash}{b654261225f2c4882aae432aabcda411}
+      \strng{fullhash}{b654261225f2c4882aae432aabcda411}
+      \strng{bibnamehash}{b654261225f2c4882aae432aabcda411}
+      \strng{authorbibnamehash}{b654261225f2c4882aae432aabcda411}
+      \strng{authornamehash}{b654261225f2c4882aae432aabcda411}
+      \strng{authorfullhash}{b654261225f2c4882aae432aabcda411}
+      \field{extraname}{2}
+      \field{sortinit}{1}
+      \field{sortinithash}{4f6aaa89bab872aa0999fec09ff8e98a}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{note}{Version 0.264 (pilote \texttt{ep128}) utilisée par \texttt{sprite-verify enterprise} ; table des couleurs (réseau de résistances), traitement de la LPT ; \texttt{src/devices/sound/dave.cpp} pour Dave}
+      \field{title}{{MAME} -- pilote Enterprise 64/128 (\texttt{nick.cpp}, \texttt{ep64.cpp}) et \texttt{dave.cpp}}
+      \field{urlday}{23}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://github.com/mamedev/mame/tree/master/src/mame/enterprise
+      \endverb
+      \verb{url}
+      \verb https://github.com/mamedev/mame/tree/master/src/mame/enterprise
+      \endverb
+    \endentry
+    \entry{dai-mame}{online}{}
+      \name{author}{1}{}{%
+        {{hash=b654261225f2c4882aae432aabcda411}{%
+           family={{Projet MAME}},
+           familyi={P\bibinitperiod}}}%
+      }
+      \strng{namehash}{b654261225f2c4882aae432aabcda411}
+      \strng{fullhash}{b654261225f2c4882aae432aabcda411}
+      \strng{bibnamehash}{b654261225f2c4882aae432aabcda411}
+      \strng{authorbibnamehash}{b654261225f2c4882aae432aabcda411}
+      \strng{authornamehash}{b654261225f2c4882aae432aabcda411}
+      \strng{authorfullhash}{b654261225f2c4882aae432aabcda411}
+      \field{extraname}{3}
+      \field{sortinit}{1}
+      \field{sortinithash}{4f6aaa89bab872aa0999fec09ff8e98a}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{note}{Version 0.264 (pilote \texttt{dai}) utilisée par \texttt{sprite-verify dai} ; lecture de la liste d'affichage sur 604~balayages, vue de 1056×302, palette \texttt{s\_palette}}
+      \field{title}{{MAME} -- pilote DAI Personal Computer (\texttt{dai.cpp}, \texttt{dai\_v.cpp}, \texttt{dai\_m.cpp})}
+      \field{urlday}{23}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://github.com/mamedev/mame/tree/master/src/mame/dai
+      \endverb
+      \verb{url}
+      \verb https://github.com/mamedev/mame/tree/master/src/mame/dai
+      \endverb
+    \endentry
+    \entry{a2-mame}{online}{}
+      \name{author}{1}{}{%
+        {{hash=b654261225f2c4882aae432aabcda411}{%
+           family={{Projet MAME}},
+           familyi={P\bibinitperiod}}}%
+      }
+      \strng{namehash}{b654261225f2c4882aae432aabcda411}
+      \strng{fullhash}{b654261225f2c4882aae432aabcda411}
+      \strng{bibnamehash}{b654261225f2c4882aae432aabcda411}
+      \strng{authorbibnamehash}{b654261225f2c4882aae432aabcda411}
+      \strng{authornamehash}{b654261225f2c4882aae432aabcda411}
+      \strng{authorfullhash}{b654261225f2c4882aae432aabcda411}
+      \field{extraname}{4}
+      \field{sortinit}{1}
+      \field{sortinithash}{4f6aaa89bab872aa0999fec09ff8e98a}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{note}{Version 0.264 utilisée par \texttt{sprite-verify apple2} (pilote \texttt{apple2e}) et \texttt{sprite-verify apple2gs} (pilotes \texttt{apple2gs}, ROM~03, et \texttt{apple2gsr1}, ROM~01) ; code lu le 26~novembre 2026 : \texttt{screen\_update\_GS} (super haute résolution), \texttt{auxram0000\_w} (rangement de la mémoire selon NEWVIDEO), \texttt{hgr\_update}, \texttt{double\_7\_bits}, \texttt{render\_line\_artifact\_color}, \texttt{artifact\_color\_lut} et \texttt{apple2\_palette} (haute résolution), \texttt{lores\_update}, \texttt{dlores\_update} (basse et double basse résolution) et \texttt{dhgr\_update} (double haute résolution)}
+      \field{title}{{MAME} -- pilotes Apple {II} (\texttt{apple2e.cpp}, \texttt{apple2gs.cpp}, \texttt{apple2video.cpp})}
+      \field{urlday}{26}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://github.com/mamedev/mame/tree/master/src/mame/apple
+      \endverb
+      \verb{url}
+      \verb https://github.com/mamedev/mame/tree/master/src/mame/apple
+      \endverb
+    \endentry
+    \entry{ql-sqlux}{online}{}
+      \name{author}{1}{}{%
+        {{hash=649050de0553b487179b2774eaa34717}{%
+           family={{Projet sQLux}},
+           familyi={P\bibinitperiod}}}%
+      }
+      \strng{namehash}{649050de0553b487179b2774eaa34717}
+      \strng{fullhash}{649050de0553b487179b2774eaa34717}
+      \strng{bibnamehash}{649050de0553b487179b2774eaa34717}
+      \strng{authorbibnamehash}{649050de0553b487179b2774eaa34717}
+      \strng{authornamehash}{649050de0553b487179b2774eaa34717}
+      \strng{authorfullhash}{649050de0553b487179b2774eaa34717}
+      \field{sortinit}{1}
+      \field{sortinithash}{4f6aaa89bab872aa0999fec09ff8e98a}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{note}{Binaire v1.1.2 (2026-03-26) utilisé par \texttt{sprite-verify ql} avec la ROM Minerva~1.98 fournie ; source lu dans le dépôt local (révision \texttt{6cf40e5} du 2026-03-26) : décodage de l'écran \texttt{emulatorUpdatePixelBufferQL} et couleurs \texttt{QLcolors} (\texttt{src/SDL2screen.c}), \texttt{SetDisplay} (\texttt{QL\_hardware.c}), périphérique \texttt{BOOT} de \texttt{-{}-boot\_cmd} (\texttt{QL\_boot.c})}
+      \field{title}{{sQLux} -- émulateur du Sinclair {QL}}
+      \field{urlday}{26}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://github.com/SinclairQL/sQLux
+      \endverb
+      \verb{url}
+      \verb https://github.com/SinclairQL/sQLux
+      \endverb
+    \endentry
+    \entry{cspect}{online}{}
+      \field{sortinit}{1}
+      \field{sortinithash}{4f6aaa89bab872aa0999fec09ff8e98a}
+      \field{labeltitlesource}{title}
+      \field{note}{Version 4.5.1 (sous mono) utilisée par \texttt{sprite-verify next}}
+      \field{title}{{CSpect} -- {ZX} Spectrum Next emulator}
+      \field{urlday}{22}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb http://www.cspect.org/
+      \endverb
+      \verb{url}
+      \verb http://www.cspect.org/
+      \endverb
+    \endentry
+    \entry{dcmoto}{online}{}
+      \name{author}{1}{}{%
+        {{hash=f457f74b8e0cd6b39f40c166aa29a05e}{%
+           family={Coulom},
+           familyi={C\bibinitperiod},
+           given={Daniel},
+           giveni={D\bibinitperiod}}}%
+      }
+      \strng{namehash}{f457f74b8e0cd6b39f40c166aa29a05e}
+      \strng{fullhash}{f457f74b8e0cd6b39f40c166aa29a05e}
+      \strng{bibnamehash}{f457f74b8e0cd6b39f40c166aa29a05e}
+      \strng{authorbibnamehash}{f457f74b8e0cd6b39f40c166aa29a05e}
+      \strng{authornamehash}{f457f74b8e0cd6b39f40c166aa29a05e}
+      \strng{authorfullhash}{f457f74b8e0cd6b39f40c166aa29a05e}
+      \field{sortinit}{2}
+      \field{sortinithash}{8b555b3791beccb63322c22f3320aa9a}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{note}{Version 2026.01.14 (Windows, sous wine) utilisée par \texttt{sprite-verify thomson}}
+      \field{title}{{DCMOTO} -- émulateur des ordinateurs Thomson}
+      \field{urlday}{22}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb http://dcmoto.free.fr/
+      \endverb
+      \verb{url}
+      \verb http://dcmoto.free.fr/
+      \endverb
+    \endentry
+    \entry{oricutron}{online}{}
+      \name{author}{2}{}{%
+        {{hash=015da28e9ddcb45740f88a2df27a5a81}{%
+           family={Gordon},
+           familyi={G\bibinitperiod},
+           given={Peter},
+           giveni={P\bibinitperiod}}}%
+        {{hash=a8b2e39951bba535f313f563f6abaef6}{%
+           family={contributors},
+           familyi={c\bibinitperiod}}}%
+      }
+      \strng{namehash}{910d0a9cf1d5155d0ac6f5a0a3b857fe}
+      \strng{fullhash}{910d0a9cf1d5155d0ac6f5a0a3b857fe}
+      \strng{bibnamehash}{910d0a9cf1d5155d0ac6f5a0a3b857fe}
+      \strng{authorbibnamehash}{910d0a9cf1d5155d0ac6f5a0a3b857fe}
+      \strng{authornamehash}{910d0a9cf1d5155d0ac6f5a0a3b857fe}
+      \strng{authorfullhash}{910d0a9cf1d5155d0ac6f5a0a3b857fe}
+      \field{sortinit}{2}
+      \field{sortinithash}{8b555b3791beccb63322c22f3320aa9a}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{note}{Version utilisée : Oricutron 1.2 (git 002279f), ROM Atmos 1.1b, rendu logiciel, dans un serveur Xephyr}
+      \field{title}{Oricutron -- émulateur Oric-1, Atmos, Telestrat et Pravetz}
+      \field{urlday}{22}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{version}{1.2}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://github.com/pete-gordon/oricutron
+      \endverb
+      \verb{url}
+      \verb https://github.com/pete-gordon/oricutron
+      \endverb
+    \endentry
+    \entry{serde}{online}{}
+      \field{sortinit}{2}
+      \field{sortinithash}{8b555b3791beccb63322c22f3320aa9a}
       \field{labeltitlesource}{title}
       \field{title}{Serde : serialization framework for Rust}
       \field{urlday}{22}
@@ -49,8 +587,8 @@
       \strng{authorbibnamehash}{44e0a472c94c129182f89307a4a031cf}
       \strng{authornamehash}{44e0a472c94c129182f89307a4a031cf}
       \strng{authorfullhash}{44e0a472c94c129182f89307a4a031cf}
-      \field{sortinit}{8}
-      \field{sortinithash}{a231b008ebf0ecbe0b4d96dcc159445f}
+      \field{sortinit}{2}
+      \field{sortinithash}{8b555b3791beccb63322c22f3320aa9a}
       \field{labelnamesource}{author}
       \field{labeltitlesource}{title}
       \field{note}{Crates \texttt{egui} et \texttt{eframe} 0.33}
@@ -67,8 +605,8 @@
       \endverb
     \endentry
     \entry{proptest}{online}{}
-      \field{sortinit}{9}
-      \field{sortinithash}{0a5ebc79d83c96b6579069544c73c7d4}
+      \field{sortinit}{3}
+      \field{sortinithash}{ad6fe7482ffbd7b9f99c9e8b5dccd3d7}
       \field{labeltitlesource}{title}
       \field{title}{Proptest -- property testing for Rust}
       \field{urlday}{22}
@@ -86,8 +624,8 @@
       \list{organization}{1}{%
         {The Rust Project}%
       }
-      \field{sortinit}{1}
-      \field{sortinithash}{4f6aaa89bab872aa0999fec09ff8e98a}
+      \field{sortinit}{3}
+      \field{sortinithash}{ad6fe7482ffbd7b9f99c9e8b5dccd3d7}
       \field{labeltitlesource}{title}
       \field{title}{The Cargo Book -- Workspaces}
       \field{urlday}{22}
@@ -105,8 +643,8 @@
       \list{organization}{1}{%
         {C64-Wiki}%
       }
-      \field{sortinit}{1}
-      \field{sortinithash}{4f6aaa89bab872aa0999fec09ff8e98a}
+      \field{sortinit}{3}
+      \field{sortinithash}{ad6fe7482ffbd7b9f99c9e8b5dccd3d7}
       \field{labeltitlesource}{title}
       \field{note}{Clé de profil \texttt{c64-vic}}
       \field{title}{Sprite}
@@ -121,12 +659,891 @@
       \verb https://www.c64-wiki.com/wiki/Sprite
       \endverb
     \endentry
+    \entry{sam-techman}{online}{}
+      \field{sortinit}{3}
+      \field{sortinithash}{ad6fe7482ffbd7b9f99c9e8b5dccd3d7}
+      \field{labeltitlesource}{title}
+      \field{note}{Référence \texttt{[sam-tech]} : MODE~4 implémenté au jalon~3, MODE~1 à~3 prévus}
+      \field{title}{{SAM} Coupé Technical Manual v3.0}
+      \field{urlday}{22}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://sam.speccy.cz/systech/sam-coupe_tech-man_v3-0.txt
+      \endverb
+      \verb{url}
+      \verb https://sam.speccy.cz/systech/sam-coupe_tech-man_v3-0.txt
+      \endverb
+    \endentry
+    \entry{atari-st-internals}{book}{}
+      \list{publisher}{1}{%
+        {Data Becker / Abacus Software}%
+      }
+      \field{sortinit}{3}
+      \field{sortinithash}{ad6fe7482ffbd7b9f99c9e8b5dccd3d7}
+      \field{labeltitlesource}{title}
+      \field{note}{Référence \texttt{[atari-st]} ; non relue pendant la passe du jalon~4}
+      \field{title}{Atari {ST} Internals}
+      \field{year}{1985}
+    \endentry
+    \entry{atari-xbios}{online}{}
+      \list{organization}{1}{%
+        {FreeMiNT project, tos.hyp}%
+      }
+      \field{sortinit}{3}
+      \field{sortinithash}{ad6fe7482ffbd7b9f99c9e8b5dccd3d7}
+      \field{labeltitlesource}{title}
+      \field{note}{\texttt{Physbase}, \texttt{Getrez}, \texttt{Setscreen}, \texttt{Setpalette}, \texttt{Setcolor}}
+      \field{title}{{TOS} {XBIOS} -- screen functions}
+      \field{urlday}{22}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://freemint.github.io/tos.hyp/en/xbios_screen.html
+      \endverb
+      \verb{url}
+      \verb https://freemint.github.io/tos.hyp/en/xbios_screen.html
+      \endverb
+    \endentry
+    \entry{atari-hwregs}{online}{}
+      \list{organization}{1}{%
+        {Atari-Forum Wiki}%
+      }
+      \field{sortinit}{3}
+      \field{sortinithash}{ad6fe7482ffbd7b9f99c9e8b5dccd3d7}
+      \field{labeltitlesource}{title}
+      \field{note}{Registres vidéo et palette ST/STE}
+      \field{title}{Hardware registers listing}
+      \field{urlday}{22}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://www.atari-forum.com/wiki/index.php?title=Hardware_registers_listing
+      \endverb
+      \verb{url}
+      \verb https://www.atari-forum.com/wiki/index.php?title=Hardware_registers_listing
+      \endverb
+    \endentry
+    \entry{specnext-sprites}{online}{}
+      \list{organization}{1}{%
+        {ZX Spectrum Next Wiki}%
+      }
+      \field{sortinit}{3}
+      \field{sortinithash}{ad6fe7482ffbd7b9f99c9e8b5dccd3d7}
+      \field{labeltitlesource}{title}
+      \field{note}{Référence \texttt{[next-sprites]} : sprites matériels implémentés au jalon~4}
+      \field{title}{Sprites}
+      \field{urlday}{22}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://wiki.specnext.dev/Sprites
+      \endverb
+      \verb{url}
+      \verb https://wiki.specnext.dev/Sprites
+      \endverb
+    \endentry
+    \entry{specnext-palettes}{online}{}
+      \list{organization}{1}{%
+        {ZX Spectrum Next Wiki}%
+      }
+      \field{sortinit}{3}
+      \field{sortinithash}{ad6fe7482ffbd7b9f99c9e8b5dccd3d7}
+      \field{labeltitlesource}{title}
+      \field{note}{NextReg \texttt{\$40}, \texttt{\$41}, \texttt{\$43}, \texttt{\$44}}
+      \field{title}{Palettes}
+      \field{urlday}{22}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://wiki.specnext.dev/Palettes
+      \endverb
+      \verb{url}
+      \verb https://wiki.specnext.dev/Palettes
+      \endverb
+    \endentry
+    \entry{specnext-vhdl}{online}{}
+      \list{organization}{1}{%
+        {SpectrumNext}%
+      }
+      \field{sortinit}{3}
+      \field{sortinithash}{ad6fe7482ffbd7b9f99c9e8b5dccd3d7}
+      \field{labeltitlesource}{title}
+      \field{note}{\texttt{cores/zxnext/src/video/sprites.vhd}, \texttt{nextreg.txt}, \texttt{ports.txt} ; arbitre le bit T}
+      \field{title}{{ZX} Spectrum Next {FPGA} -- \texttt{sprites.vhd}}
+      \field{urlday}{22}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://gitlab.com/SpectrumNext/ZX_Spectrum_Next_FPGA
+      \endverb
+      \verb{url}
+      \verb https://gitlab.com/SpectrumNext/ZX_Spectrum_Next_FPGA
+      \endverb
+    \endentry
+    \entry{mame-thomson}{online}{}
+      \list{organization}{1}{%
+        {MAMEdev}%
+      }
+      \field{sortinit}{3}
+      \field{sortinithash}{ad6fe7482ffbd7b9f99c9e8b5dccd3d7}
+      \field{labeltitlesource}{title}
+      \field{note}{Référence \texttt{[thomson-video]} ; désaccords avec dcmoto documentés}
+      \field{title}{{MAME} -- pilotes Thomson (\texttt{to\_video.cpp}, \texttt{thomson.cpp}, \texttt{thomson\_m.cpp})}
+      \field{urlday}{22}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://github.com/mamedev/mame/tree/master/src/mame/thomson
+      \endverb
+      \verb{url}
+      \verb https://github.com/mamedev/mame/tree/master/src/mame/thomson
+      \endverb
+    \endentry
+    \entry{theodore}{online}{}
+      \name{author}{1}{}{%
+        {{hash=beb047111a216762ca4931a66fe8db4a}{%
+           family={Zlika},
+           familyi={Z\bibinitperiod}}}%
+      }
+      \strng{namehash}{beb047111a216762ca4931a66fe8db4a}
+      \strng{fullhash}{beb047111a216762ca4931a66fe8db4a}
+      \strng{bibnamehash}{beb047111a216762ca4931a66fe8db4a}
+      \strng{authorbibnamehash}{beb047111a216762ca4931a66fe8db4a}
+      \strng{authornamehash}{beb047111a216762ca4931a66fe8db4a}
+      \strng{authorfullhash}{beb047111a216762ca4931a66fe8db4a}
+      \field{sortinit}{3}
+      \field{sortinithash}{ad6fe7482ffbd7b9f99c9e8b5dccd3d7}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{note}{\texttt{src/video.c}}
+      \field{title}{theodore -- Thomson {TO8/TO8D/TO9+/MO5/MO6} emulator}
+      \field{urlday}{22}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://github.com/Zlika/theodore
+      \endverb
+      \verb{url}
+      \verb https://github.com/Zlika/theodore
+      \endverb
+    \endentry
+    \entry{aga-spec}{manual}{}
+      \name{author}{1}{}{%
+        {{hash=fb5e1ee48a0e49fd4bb123d449836484}{%
+           family={{Commodore-Amiga}},
+           familyi={C\bibinitperiod}}}%
+      }
+      \strng{namehash}{fb5e1ee48a0e49fd4bb123d449836484}
+      \strng{fullhash}{fb5e1ee48a0e49fd4bb123d449836484}
+      \strng{bibnamehash}{fb5e1ee48a0e49fd4bb123d449836484}
+      \strng{authorbibnamehash}{fb5e1ee48a0e49fd4bb123d449836484}
+      \strng{authornamehash}{fb5e1ee48a0e49fd4bb123d449836484}
+      \strng{authorfullhash}{fb5e1ee48a0e49fd4bb123d449836484}
+      \field{sortinit}{3}
+      \field{sortinithash}{ad6fe7482ffbd7b9f99c9e8b5dccd3d7}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{note}{Document retapé ; registres FMODE, BPLCON3, BPLCON4, SPRxPOS/CTL}
+      \field{title}{Specification for the Advanced Amiga (AA) Chip Set}
+      \field{urlday}{22}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://github.com/rkrajnc/minimig-mist/tree/master/doc/amiga/aga
+      \endverb
+      \verb{url}
+      \verb https://github.com/rkrajnc/minimig-mist/tree/master/doc/amiga/aga
+      \endverb
+    \endentry
+    \entry{winuae}{online}{}
+      \name{author}{1}{}{%
+        {{hash=d3eae661355f26572515719cf6c529c0}{%
+           family={Wilen},
+           familyi={W\bibinitperiod},
+           given={Toni},
+           giveni={T\bibinitperiod}}}%
+      }
+      \strng{namehash}{d3eae661355f26572515719cf6c529c0}
+      \strng{fullhash}{d3eae661355f26572515719cf6c529c0}
+      \strng{bibnamehash}{d3eae661355f26572515719cf6c529c0}
+      \strng{authorbibnamehash}{d3eae661355f26572515719cf6c529c0}
+      \strng{authornamehash}{d3eae661355f26572515719cf6c529c0}
+      \strng{authorfullhash}{d3eae661355f26572515719cf6c529c0}
+      \field{sortinit}{3}
+      \field{sortinithash}{ad6fe7482ffbd7b9f99c9e8b5dccd3d7}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{note}{Référence d'émulation pour les sprites AGA (FMODE, ligne de contrôle)}
+      \field{title}{WinUAE -- code source (custom.cpp, drawing.cpp)}
+      \field{urlday}{22}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://github.com/tonioni/WinUAE
+      \endverb
+      \verb{url}
+      \verb https://github.com/tonioni/WinUAE
+      \endverb
+    \endentry
+    \entry{oric-atmos-manual}{manual}{}
+      \name{author}{1}{}{%
+        {{hash=4f147203dc8e68c299370543df356a62}{%
+           family={{Oric Products International}},
+           familyi={O\bibinitperiod}}}%
+      }
+      \strng{namehash}{4f147203dc8e68c299370543df356a62}
+      \strng{fullhash}{4f147203dc8e68c299370543df356a62}
+      \strng{bibnamehash}{4f147203dc8e68c299370543df356a62}
+      \strng{authorbibnamehash}{4f147203dc8e68c299370543df356a62}
+      \strng{authornamehash}{4f147203dc8e68c299370543df356a62}
+      \strng{authorfullhash}{4f147203dc8e68c299370543df356a62}
+      \field{sortinit}{4}
+      \field{sortinithash}{9381316451d1b9788675a07e972a12a7}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{note}{Page 84 : l'ordre des pixels (bit 0 = gauche) y est faux ; c'est le bit 5 (ROM, Oricutron, vérification)}
+      \field{title}{Oric Atmos -- manuel de l'utilisateur}
+      \field{urlday}{22}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{year}{1984}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://www.defence-force.org/computing/oric/library/lib_manual_oric/files/manual_atmos.pdf
+      \endverb
+      \verb{url}
+      \verb https://www.defence-force.org/computing/oric/library/lib_manual_oric/files/manual_atmos.pdf
+      \endverb
+    \endentry
+    \entry{oric-defence}{online}{}
+      \name{author}{1}{}{%
+        {{hash=d4854ef8390a6ff1a4e9373d7d6564f5}{%
+           family={{Defence Force}},
+           familyi={D\bibinitperiod}}}%
+      }
+      \strng{namehash}{d4854ef8390a6ff1a4e9373d7d6564f5}
+      \strng{fullhash}{d4854ef8390a6ff1a4e9373d7d6564f5}
+      \strng{bibnamehash}{d4854ef8390a6ff1a4e9373d7d6564f5}
+      \strng{authorbibnamehash}{d4854ef8390a6ff1a4e9373d7d6564f5}
+      \strng{authornamehash}{d4854ef8390a6ff1a4e9373d7d6564f5}
+      \strng{authorfullhash}{d4854ef8390a6ff1a4e9373d7d6564f5}
+      \field{sortinit}{4}
+      \field{sortinithash}{9381316451d1b9788675a07e972a12a7}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{title}{Oric coding, part 7 (HIRES et attributs série)}
+      \field{urlday}{22}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://www.defence-force.org/computing/oric/coding/part_7/index.htm
+      \endverb
+      \verb{url}
+      \verb https://www.defence-force.org/computing/oric/coding/part_7/index.htm
+      \endverb
+    \endentry
+    \entry{vga-freevga}{online}{}
+      \name{author}{1}{}{%
+        {{hash=153fe1e87b6b11fe884dc9b7ea7f3b78}{%
+           family={{Projet FreeVGA}},
+           familyi={P\bibinitperiod}}}%
+      }
+      \strng{namehash}{153fe1e87b6b11fe884dc9b7ea7f3b78}
+      \strng{fullhash}{153fe1e87b6b11fe884dc9b7ea7f3b78}
+      \strng{bibnamehash}{153fe1e87b6b11fe884dc9b7ea7f3b78}
+      \strng{authorbibnamehash}{153fe1e87b6b11fe884dc9b7ea7f3b78}
+      \strng{authornamehash}{153fe1e87b6b11fe884dc9b7ea7f3b78}
+      \strng{authorfullhash}{153fe1e87b6b11fe884dc9b7ea7f3b78}
+      \field{sortinit}{4}
+      \field{sortinithash}{9381316451d1b9788675a07e972a12a7}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{note}{Référence citée par verification.md [pc-vga] ; règles confirmées par l'exécution dans DOSBox 0.74-3}
+      \field{title}{FreeVGA -- VGA Color Registers (DAC)}
+      \field{urlday}{23}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb http://www.osdever.net/FreeVGA/vga/colorreg.htm
+      \endverb
+      \verb{url}
+      \verb http://www.osdever.net/FreeVGA/vga/colorreg.htm
+      \endverb
+    \endentry
+    \entry{falcon-xbios}{online}{}
+      \name{author}{1}{}{%
+        {{hash=d4c55f2e94579e78a03e74371c290875}{%
+           family={{Projet FreeMiNT}},
+           familyi={P\bibinitperiod}}}%
+      }
+      \strng{namehash}{d4c55f2e94579e78a03e74371c290875}
+      \strng{fullhash}{d4c55f2e94579e78a03e74371c290875}
+      \strng{bibnamehash}{d4c55f2e94579e78a03e74371c290875}
+      \strng{authorbibnamehash}{d4c55f2e94579e78a03e74371c290875}
+      \strng{authornamehash}{d4c55f2e94579e78a03e74371c290875}
+      \strng{authorfullhash}{d4c55f2e94579e78a03e74371c290875}
+      \field{sortinit}{4}
+      \field{sortinithash}{9381316451d1b9788675a07e972a12a7}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{note}{Référence citée par verification.md [atari-falcon] ; formats vérifiés dans Hatari 2.4.1}
+      \field{title}{TOS.HYP -- XBIOS : fonctions vidéo du Falcon (VsetMode, VsetScreen, VsetRGB)}
+      \field{urlday}{23}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://freemint.github.io/tos.hyp/en/xbios_video.html
+      \endverb
+      \verb{url}
+      \verb https://freemint.github.io/tos.hyp/en/xbios_video.html
+      \endverb
+    \endentry
+    \entry{archimedes-vidc}{manual}{}
+      \name{author}{1}{}{%
+        {{hash=d2de9be75ad25c3eaf190954c9b7d5ac}{%
+           family={{Acorn Computers}},
+           familyi={A\bibinitperiod}}}%
+      }
+      \list{organization}{1}{%
+        {Acorn Computers Ltd}%
+      }
+      \strng{namehash}{d2de9be75ad25c3eaf190954c9b7d5ac}
+      \strng{fullhash}{d2de9be75ad25c3eaf190954c9b7d5ac}
+      \strng{bibnamehash}{d2de9be75ad25c3eaf190954c9b7d5ac}
+      \strng{authorbibnamehash}{d2de9be75ad25c3eaf190954c9b7d5ac}
+      \strng{authornamehash}{d2de9be75ad25c3eaf190954c9b7d5ac}
+      \strng{authorfullhash}{d2de9be75ad25c3eaf190954c9b7d5ac}
+      \field{extraname}{1}
+      \field{sortinit}{4}
+      \field{sortinithash}{9381316451d1b9788675a07e972a12a7}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{title}{VIDC -- Video Controller Data Sheet}
+      \field{urlday}{23}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{year}{1986}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://archive.computerhistory.org/resources/text/Acorn/Acorn_VIDCdatasheet.pdf
+      \endverb
+      \verb{url}
+      \verb https://archive.computerhistory.org/resources/text/Acorn/Acorn_VIDCdatasheet.pdf
+      \endverb
+    \endentry
+    \entry{archimedes-prm}{manual}{}
+      \name{author}{1}{}{%
+        {{hash=d2de9be75ad25c3eaf190954c9b7d5ac}{%
+           family={{Acorn Computers}},
+           familyi={A\bibinitperiod}}}%
+      }
+      \list{organization}{1}{%
+        {Acorn Computers Ltd}%
+      }
+      \strng{namehash}{d2de9be75ad25c3eaf190954c9b7d5ac}
+      \strng{fullhash}{d2de9be75ad25c3eaf190954c9b7d5ac}
+      \strng{bibnamehash}{d2de9be75ad25c3eaf190954c9b7d5ac}
+      \strng{authorbibnamehash}{d2de9be75ad25c3eaf190954c9b7d5ac}
+      \strng{authornamehash}{d2de9be75ad25c3eaf190954c9b7d5ac}
+      \strng{authorfullhash}{d2de9be75ad25c3eaf190954c9b7d5ac}
+      \field{extraname}{2}
+      \field{sortinit}{4}
+      \field{sortinithash}{9381316451d1b9788675a07e972a12a7}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{note}{Chapitre VDU (OS\_ReadVduVariables, VDU 19) ; référence citée par verification.md [archimedes-vidc]}
+      \field{title}{RISC OS Programmer's Reference Manual}
+    \endentry
+    \entry{archimedes-mame-vidc}{online}{}
+      \name{author}{1}{}{%
+        {{hash=b654261225f2c4882aae432aabcda411}{%
+           family={{Projet MAME}},
+           familyi={P\bibinitperiod}}}%
+      }
+      \strng{namehash}{b654261225f2c4882aae432aabcda411}
+      \strng{fullhash}{b654261225f2c4882aae432aabcda411}
+      \strng{bibnamehash}{b654261225f2c4882aae432aabcda411}
+      \strng{authorbibnamehash}{b654261225f2c4882aae432aabcda411}
+      \strng{authornamehash}{b654261225f2c4882aae432aabcda411}
+      \strng{authorfullhash}{b654261225f2c4882aae432aabcda411}
+      \field{extraname}{5}
+      \field{sortinit}{4}
+      \field{sortinithash}{9381316451d1b9788675a07e972a12a7}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{title}{acorn\_vidc.cpp -- émulation du VIDC1 (Acorn Archimedes)}
+      \field{urlday}{23}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://github.com/mamedev/mame/blob/master/src/devices/machine/acorn_vidc.cpp
+      \endverb
+      \verb{url}
+      \verb https://github.com/mamedev/mame/blob/master/src/devices/machine/acorn_vidc.cpp
+      \endverb
+    \endentry
+    \entry{grauw-yjk}{online}{}
+      \list{organization}{1}{%
+        {MSX Assembly Page (Grauw)}%
+      }
+      \field{sortinit}{4}
+      \field{sortinithash}{9381316451d1b9788675a07e972a12a7}
+      \field{labeltitlesource}{title}
+      \field{note}{Famille prévue (MSX2+), non implémentée}
+      \field{title}{{YJK} colour mode}
+      \field{urlday}{22}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://map.grauw.nl/articles/yjk/
+      \endverb
+      \verb{url}
+      \verb https://map.grauw.nl/articles/yjk/
+      \endverb
+    \endentry
+    \entry{msx2plus-openmsx-yjk}{online}{}
+      \name{author}{1}{}{%
+        {{hash=f1aa76d321d371e262316f8724abfbfe}{%
+           family={{Projet openMSX}},
+           familyi={P\bibinitperiod}}}%
+      }
+      \strng{namehash}{f1aa76d321d371e262316f8724abfbfe}
+      \strng{fullhash}{f1aa76d321d371e262316f8724abfbfe}
+      \strng{bibnamehash}{f1aa76d321d371e262316f8724abfbfe}
+      \strng{authorbibnamehash}{f1aa76d321d371e262316f8724abfbfe}
+      \strng{authornamehash}{f1aa76d321d371e262316f8724abfbfe}
+      \strng{authorfullhash}{f1aa76d321d371e262316f8724abfbfe}
+      \field{extraname}{1}
+      \field{sortinit}{4}
+      \field{sortinithash}{9381316451d1b9788675a07e972a12a7}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{note}{Formule du bleu avec arrondi « + 2 » retenue par [msx2plus-yjk]}
+      \field{title}{BitmapConverter.cc -- conversion YJK vers RGB (yjk2rgb)}
+      \field{urlday}{23}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://github.com/openMSX/openMSX/blob/master/src/video/BitmapConverter.cc
+      \endverb
+      \verb{url}
+      \verb https://github.com/openMSX/openMSX/blob/master/src/video/BitmapConverter.cc
+      \endverb
+    \endentry
+    \entry{msx2plus-openmsx-1394}{online}{}
+      \name{author}{1}{}{%
+        {{hash=f1aa76d321d371e262316f8724abfbfe}{%
+           family={{Projet openMSX}},
+           familyi={P\bibinitperiod}}}%
+      }
+      \strng{namehash}{f1aa76d321d371e262316f8724abfbfe}
+      \strng{fullhash}{f1aa76d321d371e262316f8724abfbfe}
+      \strng{bibnamehash}{f1aa76d321d371e262316f8724abfbfe}
+      \strng{authorbibnamehash}{f1aa76d321d371e262316f8724abfbfe}
+      \strng{authornamehash}{f1aa76d321d371e262316f8724abfbfe}
+      \strng{authorfullhash}{f1aa76d321d371e262316f8724abfbfe}
+      \field{extraname}{2}
+      \field{sortinit}{4}
+      \field{sortinithash}{9381316451d1b9788675a07e972a12a7}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{note}{Confirmation de l'arrondi sur turbo R, citée par verification.md [msx2plus-yjk]}
+      \field{title}{Issue n\textsuperscript{o} 1394 -- arrondi de la conversion YJK}
+      \field{urlday}{23}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://github.com/openMSX/openMSX/issues/1394
+      \endverb
+      \verb{url}
+      \verb https://github.com/openMSX/openMSX/issues/1394
+      \endverb
+    \endentry
+    \entry{amiga-hrm}{online}{}
+      \list{organization}{1}{%
+        {Commodore-Amiga ; copie amigadev.grimore.org}%
+      }
+      \field{sortinit}{4}
+      \field{sortinithash}{9381316451d1b9788675a07e972a12a7}
+      \field{labeltitlesource}{title}
+      \field{note}{Clé de profil \texttt{amiga-hrm} (nœuds 00B9 à 00BC, 00C8)}
+      \field{title}{Amiga Hardware Reference Manual -- Sprites}
+      \field{urlday}{22}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://amigadev.grimore.org/Hardware_Manual_guide/node00BA.html
+      \endverb
+      \verb{url}
+      \verb https://amigadev.grimore.org/Hardware_Manual_guide/node00BA.html
+      \endverb
+    \endentry
+    \entry{amiga-ilbm}{online}{}
+      \name{author}{1}{}{%
+        {{hash=2edc7dbb1a7e69555350e7c248384cae}{%
+           family={{Electronic Arts}},
+           familyi={E\bibinitperiod}}}%
+      }
+      \strng{namehash}{2edc7dbb1a7e69555350e7c248384cae}
+      \strng{fullhash}{2edc7dbb1a7e69555350e7c248384cae}
+      \strng{bibnamehash}{2edc7dbb1a7e69555350e7c248384cae}
+      \strng{authorbibnamehash}{2edc7dbb1a7e69555350e7c248384cae}
+      \strng{authornamehash}{2edc7dbb1a7e69555350e7c248384cae}
+      \strng{authorfullhash}{2edc7dbb1a7e69555350e7c248384cae}
+      \field{sortinit}{4}
+      \field{sortinithash}{9381316451d1b9788675a07e972a12a7}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{note}{Spécification « EA IFF 85 » et ILBM, reproduite sur le wiki AmigaOS}
+      \field{title}{ILBM IFF Interleaved Bitmap}
+      \field{urlday}{23}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{year}{1986}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://wiki.amigaos.net/wiki/ILBM_IFF_Interleaved_Bitmap
+      \endverb
+      \verb{url}
+      \verb https://wiki.amigaos.net/wiki/ILBM_IFF_Interleaved_Bitmap
+      \endverb
+    \endentry
+    \entry{arnold-v}{online}{}
+      \list{organization}{1}{%
+        {CPCWiki (oldwiki)}%
+      }
+      \field{sortinit}{5}
+      \field{sortinithash}{20e9b4b0b173788c5dace24730f47d8c}
+      \field{labeltitlesource}{title}
+      \field{note}{Clé de profil \texttt{cpc-asic} (jalon 2)}
+      \field{title}{Arnold {V} Specs Revised (ASIC du {CPC} Plus)}
+      \field{urlday}{22}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://oldwiki.cpcwiki.eu/index.php/Arnold_V_Specs_Revised
+      \endverb
+      \verb{url}
+      \verb https://oldwiki.cpcwiki.eu/index.php/Arnold_V_Specs_Revised
+      \endverb
+    \endentry
+    \entry{grauw-v9938}{online}{}
+      \list{organization}{1}{%
+        {MSX Assembly Page (Grauw)}%
+      }
+      \field{sortinit}{5}
+      \field{sortinithash}{20e9b4b0b173788c5dace24730f47d8c}
+      \field{labeltitlesource}{title}
+      \field{note}{Clé de profil \texttt{v9938} (jalon 2)}
+      \field{title}{{V9938} Technical Data Book}
+      \field{urlday}{22}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://map.grauw.nl/resources/video/v9938/v9938.xhtml
+      \endverb
+      \verb{url}
+      \verb https://map.grauw.nl/resources/video/v9938/v9938.xhtml
+      \endverb
+    \endentry
+    \entry{msx2-th}{online}{}
+      \list{organization}{1}{%
+        {ASCII Corporation ; transcription Markdown de Konamiman}%
+      }
+      \field{sortinit}{5}
+      \field{sortinithash}{20e9b4b0b173788c5dace24730f47d8c}
+      \field{labeltitlesource}{title}
+      \field{note}{Clé de profil \texttt{v9938} (palette par défaut)}
+      \field{title}{{MSX2} Technical Handbook, chapitre 4 : {VDP}}
+      \field{urlday}{22}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://raw.githubusercontent.com/Konamiman/MSX2-Technical-Handbook/master/md/Chapter4a.md
+      \endverb
+      \verb{url}
+      \verb https://raw.githubusercontent.com/Konamiman/MSX2-Technical-Handbook/master/md/Chapter4a.md
+      \endverb
+    \endentry
+    \entry{ep-nick-guide}{online}{}
+      \name{author}{1}{}{%
+        {{hash=ac758f7c3f2ca4a91f4c3f501811c863}{%
+           family={Bouman},
+           familyi={B\bibinitperiod},
+           given={D.},
+           giveni={D\bibinitperiod}}}%
+      }
+      \strng{namehash}{ac758f7c3f2ca4a91f4c3f501811c863}
+      \strng{fullhash}{ac758f7c3f2ca4a91f4c3f501811c863}
+      \strng{bibnamehash}{ac758f7c3f2ca4a91f4c3f501811c863}
+      \strng{authorbibnamehash}{ac758f7c3f2ca4a91f4c3f501811c863}
+      \strng{authornamehash}{ac758f7c3f2ca4a91f4c3f501811c863}
+      \strng{authorfullhash}{ac758f7c3f2ca4a91f4c3f501811c863}
+      \field{sortinit}{5}
+      \field{sortinithash}{20e9b4b0b173788c5dace24730f47d8c}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{note}{Transcription (EXOS 2.1 technical information) ; référence \texttt{[enterprise-nick]} : LPT, octet de mode, pixels, couleurs, FIXBIAS}
+      \field{title}{Nick Chip Programmers Guide}
+      \field{urlday}{23}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb http://ep.homeserver.hu/Dokumentacio/Konyvek/EXOS_2.1_technikal_information/hardware/Nick.html
+      \endverb
+      \verb{url}
+      \verb http://ep.homeserver.hu/Dokumentacio/Konyvek/EXOS_2.1_technikal_information/hardware/Nick.html
+      \endverb
+    \endentry
+    \entry{ep-dave}{online}{}
+      \field{sortinit}{5}
+      \field{sortinithash}{20e9b4b0b173788c5dace24730f47d8c}
+      \field{labeltitlesource}{title}
+      \field{note}{Pagination (ports \texttt{\&B0--\&B3}), interruptions (\texttt{\&B4}) ; référence \texttt{[enterprise-nick]}}
+      \field{title}{Dave -- {EXOS} 2.1 technical information}
+      \field{urlday}{23}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb http://ep.homeserver.hu/Dokumentacio/Konyvek/EXOS_2.1_technikal_information/hardware/Dave.html
+      \endverb
+      \verb{url}
+      \verb http://ep.homeserver.hu/Dokumentacio/Konyvek/EXOS_2.1_technikal_information/hardware/Dave.html
+      \endverb
+    \endentry
+    \entry{ep-nick-translation}{online}{}
+      \name{author}{1}{}{%
+        {{hash=07f1c50acb3a92798cd1f514a8c6aa41}{%
+           family={Harte},
+           familyi={H\bibinitperiod},
+           given={Thomas},
+           giveni={T\bibinitperiod}}}%
+      }
+      \strng{namehash}{07f1c50acb3a92798cd1f514a8c6aa41}
+      \strng{fullhash}{07f1c50acb3a92798cd1f514a8c6aa41}
+      \strng{bibnamehash}{07f1c50acb3a92798cd1f514a8c6aa41}
+      \strng{authorbibnamehash}{07f1c50acb3a92798cd1f514a8c6aa41}
+      \strng{authornamehash}{07f1c50acb3a92798cd1f514a8c6aa41}
+      \strng{authorfullhash}{07f1c50acb3a92798cd1f514a8c6aa41}
+      \field{sortinit}{6}
+      \field{sortinithash}{b33bc299efb3c36abec520a4c896a66d}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{note}{Moins fiable : erreurs de traduction ; référence \texttt{[enterprise-nick]}}
+      \field{title}{Documentation de Nick (traduction)}
+      \field{urlday}{23}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://gist.github.com/TomHarte/561f5bc2459fa546e550a705715c76cb
+      \endverb
+      \verb{url}
+      \verb https://gist.github.com/TomHarte/561f5bc2459fa546e550a705715c76cb
+      \endverb
+    \endentry
+    \entry{dai-pcrm}{online}{}
+      \name{author}{1}{}{%
+        {{hash=857d6390fc32d2f893551ea9bf279e4a}{%
+           family={{Data Applications International}},
+           familyi={D\bibinitperiod}}}%
+      }
+      \strng{namehash}{857d6390fc32d2f893551ea9bf279e4a}
+      \strng{fullhash}{857d6390fc32d2f893551ea9bf279e4a}
+      \strng{bibnamehash}{857d6390fc32d2f893551ea9bf279e4a}
+      \strng{authorbibnamehash}{857d6390fc32d2f893551ea9bf279e4a}
+      \strng{authornamehash}{857d6390fc32d2f893551ea9bf279e4a}
+      \strng{authorfullhash}{857d6390fc32d2f893551ea9bf279e4a}
+      \field{sortinit}{6}
+      \field{sortinithash}{b33bc299efb3c36abec520a4c896a66d}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{note}{Chapitre 3 : générateur graphique programmable (liste d'affichage, octets de mode et de contrôle de couleur, modes 4 et 16~couleurs, noms des 16~couleurs) ; voir aussi \texttt{PCRM\_c02.html} et \texttt{doc/PCRM6.pdf} (chapitre~6, \texttt{COLORG} du BASIC)}
+      \field{title}{DAI Personal Computer Reference Manual, chapitres 1 à 3 et 6}
+      \field{urlday}{23}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://electrickery.nl/comp/dai/PCRM/PCRM_c03.html
+      \endverb
+      \verb{url}
+      \verb https://electrickery.nl/comp/dai/PCRM/PCRM_c03.html
+      \endverb
+    \endentry
+    \entry{dai-pgg-info}{online}{}
+      \name{author}{1}{}{%
+        {{hash=12307f2fda3de499e1d054d592aebafc}{%
+           family={{electrickery.nl}},
+           familyi={e\bibinitperiod}}}%
+      }
+      \strng{namehash}{12307f2fda3de499e1d054d592aebafc}
+      \strng{fullhash}{12307f2fda3de499e1d054d592aebafc}
+      \strng{bibnamehash}{12307f2fda3de499e1d054d592aebafc}
+      \strng{authorbibnamehash}{12307f2fda3de499e1d054d592aebafc}
+      \strng{authornamehash}{12307f2fda3de499e1d054d592aebafc}
+      \strng{authorfullhash}{12307f2fda3de499e1d054d592aebafc}
+      \field{sortinit}{6}
+      \field{sortinithash}{b33bc299efb3c36abec520a4c896a66d}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{note}{Résumé du fonctionnement du générateur graphique (liste d'affichage, modes graphiques et caractères), cité par \texttt{verification.md} ([dai-pgg])}
+      \field{title}{Some info on the DAI Programmable Graphics Generator}
+      \field{urlday}{23}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://electrickery.nl/comp/dai/progGraphGen.html
+      \endverb
+      \verb{url}
+      \verb https://electrickery.nl/comp/dai/progGraphGen.html
+      \endverb
+    \endentry
+    \entry{ql-techguide}{manual}{}
+      \name{author}{1}{}{%
+        {{hash=fbd4a98f5cf031f27350ba89747c131c}{%
+           family={{Sinclair Research}},
+           familyi={S\bibinitperiod}}}%
+      }
+      \strng{namehash}{fbd4a98f5cf031f27350ba89747c131c}
+      \strng{fullhash}{fbd4a98f5cf031f27350ba89747c131c}
+      \strng{bibnamehash}{fbd4a98f5cf031f27350ba89747c131c}
+      \strng{authorbibnamehash}{fbd4a98f5cf031f27350ba89747c131c}
+      \strng{authornamehash}{fbd4a98f5cf031f27350ba89747c131c}
+      \strng{authorfullhash}{fbd4a98f5cf031f27350ba89747c131c}
+      \field{sortinit}{6}
+      \field{sortinithash}{b33bc299efb3c36abec520a4c896a66d}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{note}{Écran du ZX8301 (32~Ko en \texttt{\$20000}, MODE~4 et MODE~8), registre \texttt{MC\_STAT} (\texttt{\$18063}) ; cité par \texttt{verification.md} ([ql-screen]), machine ajoutée hors cahier le 26~novembre 2026}
+      \field{title}{{QL} Technical Guide}
+      \field{year}{1984}
+    \endentry
+    \entry{iigs-hwref}{manual}{}
+      \name{author}{1}{}{%
+        {{hash=1a5a9f87d683924eada467830ffa3dff}{%
+           family={{Apple Computer}},
+           familyi={A\bibinitperiod}}}%
+      }
+      \list{publisher}{1}{%
+        {Addison-Wesley}%
+      }
+      \strng{namehash}{1a5a9f87d683924eada467830ffa3dff}
+      \strng{fullhash}{1a5a9f87d683924eada467830ffa3dff}
+      \strng{bibnamehash}{1a5a9f87d683924eada467830ffa3dff}
+      \strng{authorbibnamehash}{1a5a9f87d683924eada467830ffa3dff}
+      \strng{authornamehash}{1a5a9f87d683924eada467830ffa3dff}
+      \strng{authorfullhash}{1a5a9f87d683924eada467830ffa3dff}
+      \field{extraname}{1}
+      \field{sortinit}{6}
+      \field{sortinithash}{b33bc299efb3c36abec520a4c896a66d}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{note}{Super haute résolution : image en \texttt{\$E1:2000}, octets de contrôle de ligne (SCB) en \texttt{\$E1:9D00}, palettes en \texttt{\$E1:9E00}, registre NEWVIDEO (\texttt{\$C029}) ; cité par \texttt{verification.md} ([iigs-shr]), machine ajoutée hors cahier le 26~novembre 2026}
+      \field{title}{Apple {IIGS} Hardware Reference}
+      \field{year}{1987}
+    \endentry
+    \entry{a2e-techref}{manual}{}
+      \name{author}{1}{}{%
+        {{hash=1a5a9f87d683924eada467830ffa3dff}{%
+           family={{Apple Computer}},
+           familyi={A\bibinitperiod}}}%
+      }
+      \list{publisher}{1}{%
+        {Addison-Wesley}%
+      }
+      \strng{namehash}{1a5a9f87d683924eada467830ffa3dff}
+      \strng{fullhash}{1a5a9f87d683924eada467830ffa3dff}
+      \strng{bibnamehash}{1a5a9f87d683924eada467830ffa3dff}
+      \strng{authorbibnamehash}{1a5a9f87d683924eada467830ffa3dff}
+      \strng{authornamehash}{1a5a9f87d683924eada467830ffa3dff}
+      \strng{authorfullhash}{1a5a9f87d683924eada467830ffa3dff}
+      \field{extraname}{2}
+      \field{sortinit}{6}
+      \field{sortinithash}{b33bc299efb3c36abec520a4c896a66d}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{note}{Haute résolution : page~1 en \texttt{\$2000}, adresses entrelacées des lignes, 7~points par octet, commutateurs \texttt{\$C050}--\texttt{\$C057}, 80STORE, 80~colonnes, AN3 ; cité par \texttt{verification.md} ([apple2-hgr])}
+      \field{title}{Apple {IIe} Technical Reference Manual}
+      \field{year}{1985}
+    \endentry
+    \entry{a2e-sather}{book}{}
+      \name{author}{1}{}{%
+        {{hash=a2fe463ad6cdd61ad05ebf96a3c9ed20}{%
+           family={Sather},
+           familyi={S\bibinitperiod},
+           given={Jim},
+           giveni={J\bibinitperiod}}}%
+      }
+      \list{publisher}{1}{%
+        {Quality Software}%
+      }
+      \strng{namehash}{a2fe463ad6cdd61ad05ebf96a3c9ed20}
+      \strng{fullhash}{a2fe463ad6cdd61ad05ebf96a3c9ed20}
+      \strng{bibnamehash}{a2fe463ad6cdd61ad05ebf96a3c9ed20}
+      \strng{authorbibnamehash}{a2fe463ad6cdd61ad05ebf96a3c9ed20}
+      \strng{authornamehash}{a2fe463ad6cdd61ad05ebf96a3c9ed20}
+      \strng{authorfullhash}{a2fe463ad6cdd61ad05ebf96a3c9ed20}
+      \field{sortinit}{6}
+      \field{sortinithash}{b33bc299efb3c36abec520a4c896a66d}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{note}{Génération des couleurs NTSC de la haute résolution (retard d'un demi-point par le bit~7) ; cité par \texttt{verification.md} ([apple2-hgr])}
+      \field{title}{Understanding the Apple {IIe}}
+      \field{year}{1985}
+    \endentry
+    \entry{a2e-tn3}{manual}{}
+      \name{author}{1}{}{%
+        {{hash=1a5a9f87d683924eada467830ffa3dff}{%
+           family={{Apple Computer}},
+           familyi={A\bibinitperiod}}}%
+      }
+      \strng{namehash}{1a5a9f87d683924eada467830ffa3dff}
+      \strng{fullhash}{1a5a9f87d683924eada467830ffa3dff}
+      \strng{bibnamehash}{1a5a9f87d683924eada467830ffa3dff}
+      \strng{authorbibnamehash}{1a5a9f87d683924eada467830ffa3dff}
+      \strng{authornamehash}{1a5a9f87d683924eada467830ffa3dff}
+      \strng{authorfullhash}{1a5a9f87d683924eada467830ffa3dff}
+      \field{extraname}{3}
+      \field{sortinit}{6}
+      \field{sortinithash}{b33bc299efb3c36abec520a4c896a66d}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{note}{Double haute résolution : page~1 des mémoires auxiliaire et principale, octet auxiliaire puis principal par colonne, 80STORE, PAGE2, HIRES, AN3 ; cité par \texttt{verification.md} ([apple2-dhgr])}
+      \field{title}{Apple {IIe} Technical Note \#3 : Double High-Resolution Graphics}
+      \field{year}{1984}
+    \endentry
     \entry{wos48k}{online}{}
       \list{organization}{1}{%
         {World of Spectrum}%
       }
-      \field{sortinit}{3}
-      \field{sortinithash}{ad6fe7482ffbd7b9f99c9e8b5dccd3d7}
+      \field{sortinit}{7}
+      \field{sortinithash}{108d0be1b1bee9773a1173443802c0a3}
       \field{labeltitlesource}{title}
       \field{note}{Clé de profil \texttt{zx-ula}}
       \field{title}{{ZX Spectrum 48K} Technical Reference}
@@ -145,8 +1562,8 @@
       \list{organization}{1}{%
         {Wikipedia}%
       }
-      \field{sortinit}{3}
-      \field{sortinithash}{ad6fe7482ffbd7b9f99c9e8b5dccd3d7}
+      \field{sortinit}{7}
+      \field{sortinithash}{108d0be1b1bee9773a1173443802c0a3}
       \field{labeltitlesource}{title}
       \field{note}{Clé de profil \texttt{zx-ula}}
       \field{title}{{ZX Spectrum} graphic modes}
@@ -165,8 +1582,8 @@
       \list{organization}{1}{%
         {C64-Wiki}%
       }
-      \field{sortinit}{3}
-      \field{sortinithash}{ad6fe7482ffbd7b9f99c9e8b5dccd3d7}
+      \field{sortinit}{7}
+      \field{sortinithash}{108d0be1b1bee9773a1173443802c0a3}
       \field{labeltitlesource}{title}
       \field{note}{Clé de profil \texttt{c64-vic}}
       \field{title}{{VIC}}
@@ -185,8 +1602,8 @@
       \list{organization}{1}{%
         {CPCWiki (oldwiki)}%
       }
-      \field{sortinit}{3}
-      \field{sortinithash}{ad6fe7482ffbd7b9f99c9e8b5dccd3d7}
+      \field{sortinit}{7}
+      \field{sortinithash}{108d0be1b1bee9773a1173443802c0a3}
       \field{labeltitlesource}{title}
       \field{note}{Clé de profil \texttt{cpc-ga}}
       \field{title}{Amstrad Whole Memory Guide -- The display system}
@@ -205,8 +1622,8 @@
       \list{organization}{1}{%
         {CPCWiki (oldwiki)}%
       }
-      \field{sortinit}{3}
-      \field{sortinithash}{ad6fe7482ffbd7b9f99c9e8b5dccd3d7}
+      \field{sortinit}{7}
+      \field{sortinithash}{108d0be1b1bee9773a1173443802c0a3}
       \field{labeltitlesource}{title}
       \field{note}{Clé de profil \texttt{cpc-ga}}
       \field{title}{{CPC} Palette}
@@ -225,8 +1642,8 @@
       \list{organization}{1}{%
         {Wikipedia}%
       }
-      \field{sortinit}{3}
-      \field{sortinithash}{ad6fe7482ffbd7b9f99c9e8b5dccd3d7}
+      \field{sortinit}{7}
+      \field{sortinithash}{108d0be1b1bee9773a1173443802c0a3}
       \field{labeltitlesource}{title}
       \field{note}{Clé de profil \texttt{cpc-ga}}
       \field{title}{Amstrad {CPC}}
@@ -245,8 +1662,8 @@
       \list{organization}{1}{%
         {Copie publiée dans le paquet npm @nataliapc/mcp-openmsx 1.2.13}%
       }
-      \field{sortinit}{3}
-      \field{sortinithash}{ad6fe7482ffbd7b9f99c9e8b5dccd3d7}
+      \field{sortinit}{7}
+      \field{sortinithash}{108d0be1b1bee9773a1173443802c0a3}
       \field{labeltitlesource}{title}
       \field{note}{Clé de profil \texttt{tms9918}}
       \field{title}{The {MSX} Red Book, chapitre 2 : Video Display Processor}
@@ -265,8 +1682,8 @@
       \list{organization}{1}{%
         {MSX Resource Center Wiki}%
       }
-      \field{sortinit}{3}
-      \field{sortinithash}{ad6fe7482ffbd7b9f99c9e8b5dccd3d7}
+      \field{sortinit}{7}
+      \field{sortinithash}{108d0be1b1bee9773a1173443802c0a3}
       \field{labeltitlesource}{title}
       \field{note}{Clé de profil \texttt{tms9918}}
       \field{title}{{SCREEN}}
@@ -285,8 +1702,8 @@
       \list{organization}{1}{%
         {Wikipedia}%
       }
-      \field{sortinit}{3}
-      \field{sortinithash}{ad6fe7482ffbd7b9f99c9e8b5dccd3d7}
+      \field{sortinit}{7}
+      \field{sortinithash}{108d0be1b1bee9773a1173443802c0a3}
       \field{labeltitlesource}{title}
       \field{note}{Clé de profil \texttt{tms9918}}
       \field{title}{{TMS9918}}
@@ -301,111 +1718,34 @@
       \verb https://en.wikipedia.org/wiki/TMS9918
       \endverb
     \endentry
-    \entry{arnold-v}{online}{}
+    \entry{ti-vdp}{online}{}
       \list{organization}{1}{%
-        {CPCWiki (oldwiki)}%
+        {Texas Instruments ; copie MSX Assembly Page (Grauw)}%
       }
-      \field{sortinit}{3}
-      \field{sortinithash}{ad6fe7482ffbd7b9f99c9e8b5dccd3d7}
+      \field{sortinit}{7}
+      \field{sortinithash}{108d0be1b1bee9773a1173443802c0a3}
       \field{labeltitlesource}{title}
-      \field{note}{Famille prévue, non implémentée}
-      \field{title}{Arnold {V} Specs Revised (ASIC du {CPC} Plus)}
+      \field{note}{Clé de profil \texttt{tms9918} (TI-99/4A), §7 et §9}
+      \field{title}{{TI} Video Display Processors -- Programmer's Guide}
       \field{urlday}{22}
       \field{urlmonth}{11}
       \field{urlyear}{2026}
       \field{urldateera}{ce}
       \verb{urlraw}
-      \verb https://oldwiki.cpcwiki.eu/index.php/Arnold_V_Specs_Revised
+      \verb https://map.grauw.nl/resources/video/ti-vdp-programmers-guide.pdf
       \endverb
       \verb{url}
-      \verb https://oldwiki.cpcwiki.eu/index.php/Arnold_V_Specs_Revised
-      \endverb
-    \endentry
-    \entry{specnext-sprites}{online}{}
-      \list{organization}{1}{%
-        {ZX Spectrum Next Wiki}%
-      }
-      \field{sortinit}{3}
-      \field{sortinithash}{ad6fe7482ffbd7b9f99c9e8b5dccd3d7}
-      \field{labeltitlesource}{title}
-      \field{note}{Famille prévue, non implémentée}
-      \field{title}{Sprites}
-      \field{urlday}{22}
-      \field{urlmonth}{11}
-      \field{urlyear}{2026}
-      \field{urldateera}{ce}
-      \verb{urlraw}
-      \verb https://wiki.specnext.dev/Sprites
-      \endverb
-      \verb{url}
-      \verb https://wiki.specnext.dev/Sprites
-      \endverb
-    \endentry
-    \entry{sam-techman}{online}{}
-      \field{sortinit}{3}
-      \field{sortinithash}{ad6fe7482ffbd7b9f99c9e8b5dccd3d7}
-      \field{labeltitlesource}{title}
-      \field{note}{Famille prévue, non implémentée}
-      \field{title}{{SAM} Coupé Technical Manual v3.0}
-      \field{urlday}{22}
-      \field{urlmonth}{11}
-      \field{urlyear}{2026}
-      \field{urldateera}{ce}
-      \verb{urlraw}
-      \verb https://sam.speccy.cz/systech/sam-coupe_tech-man_v3-0.txt
-      \endverb
-      \verb{url}
-      \verb https://sam.speccy.cz/systech/sam-coupe_tech-man_v3-0.txt
-      \endverb
-    \endentry
-    \entry{grauw-v9938}{online}{}
-      \list{organization}{1}{%
-        {MSX Assembly Page (Grauw)}%
-      }
-      \field{sortinit}{3}
-      \field{sortinithash}{ad6fe7482ffbd7b9f99c9e8b5dccd3d7}
-      \field{labeltitlesource}{title}
-      \field{note}{Famille prévue (MSX2), non implémentée}
-      \field{title}{{V9938} Technical Data Book}
-      \field{urlday}{22}
-      \field{urlmonth}{11}
-      \field{urlyear}{2026}
-      \field{urldateera}{ce}
-      \verb{urlraw}
-      \verb https://map.grauw.nl/resources/video/v9938/v9938.xhtml
-      \endverb
-      \verb{url}
-      \verb https://map.grauw.nl/resources/video/v9938/v9938.xhtml
-      \endverb
-    \endentry
-    \entry{grauw-yjk}{online}{}
-      \list{organization}{1}{%
-        {MSX Assembly Page (Grauw)}%
-      }
-      \field{sortinit}{3}
-      \field{sortinithash}{ad6fe7482ffbd7b9f99c9e8b5dccd3d7}
-      \field{labeltitlesource}{title}
-      \field{note}{Famille prévue (MSX2+), non implémentée}
-      \field{title}{{YJK} colour mode}
-      \field{urlday}{22}
-      \field{urlmonth}{11}
-      \field{urlyear}{2026}
-      \field{urldateera}{ce}
-      \verb{urlraw}
-      \verb https://map.grauw.nl/articles/yjk/
-      \endverb
-      \verb{url}
-      \verb https://map.grauw.nl/articles/yjk/
+      \verb https://map.grauw.nl/resources/video/ti-vdp-programmers-guide.pdf
       \endverb
     \endentry
     \entry{amiga-hwsprites}{online}{}
       \list{organization}{1}{%
         {AmigaOS Documentation Wiki}%
       }
-      \field{sortinit}{3}
-      \field{sortinithash}{ad6fe7482ffbd7b9f99c9e8b5dccd3d7}
+      \field{sortinit}{8}
+      \field{sortinithash}{a231b008ebf0ecbe0b4d96dcc159445f}
       \field{labeltitlesource}{title}
-      \field{note}{Famille prévue, non implémentée}
+      \field{note}{Clé de profil \texttt{amiga-hrm} (jalon 2)}
       \field{title}{Hardware Sprites}
       \field{urlday}{22}
       \field{urlmonth}{11}
@@ -416,6 +1756,154 @@
       \endverb
       \verb{url}
       \verb https://wiki.amigaos.net/wiki/Hardware_Sprites
+      \endverb
+    \endentry
+    \entry{worldofsam}{online}{}
+      \field{sortinit}{9}
+      \field{sortinithash}{0a5ebc79d83c96b6579069544c73c7d4}
+      \field{labeltitlesource}{title}
+      \field{title}{World of {SAM} -- {SAM} Coupé archive}
+      \field{urlday}{22}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://www.worldofsam.org/
+      \endverb
+      \verb{url}
+      \verb https://www.worldofsam.org/
+      \endverb
+    \endentry
+    \entry{ep-exos}{online}{}
+      \field{sortinit}{1}
+      \field{sortinithash}{4f6aaa89bab872aa0999fec09ff8e98a}
+      \field{labeltitlesource}{title}
+      \field{note}{En-tête de 16 octets, chargement et lancement en \texttt{\&0100} ; référence \texttt{[enterprise-nick]}}
+      \field{title}{{EXOS} 2.1 -- spécification du noyau, chapitre 10 (modules, application de type 5)}
+      \field{urlday}{23}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb http://ep.homeserver.hu/Dokumentacio/Konyvek/EXOS_2.1_technikal_information/exos/kernel/Ch10.html
+      \endverb
+      \verb{url}
+      \verb http://ep.homeserver.hu/Dokumentacio/Konyvek/EXOS_2.1_technikal_information/exos/kernel/Ch10.html
+      \endverb
+    \endentry
+    \entry{rustdoc-book}{online}{}
+      \list{organization}{1}{%
+        {The Rust Project}%
+      }
+      \field{sortinit}{2}
+      \field{sortinithash}{8b555b3791beccb63322c22f3320aa9a}
+      \field{labeltitlesource}{title}
+      \field{title}{The rustdoc book -- Documentation tests}
+      \field{urlday}{22}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://doc.rust-lang.org/rustdoc/write-documentation/documentation-tests.html
+      \endverb
+      \verb{url}
+      \verb https://doc.rust-lang.org/rustdoc/write-documentation/documentation-tests.html
+      \endverb
+    \endentry
+    \entry{gh-actions-rust}{online}{}
+      \list{organization}{1}{%
+        {GitHub Docs}%
+      }
+      \field{sortinit}{2}
+      \field{sortinithash}{8b555b3791beccb63322c22f3320aa9a}
+      \field{labeltitlesource}{title}
+      \field{title}{Building and testing Rust}
+      \field{urlday}{22}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://docs.github.com/en/actions/use-cases-and-examples/building-and-testing/building-and-testing-rust
+      \endverb
+      \verb{url}
+      \verb https://docs.github.com/en/actions/use-cases-and-examples/building-and-testing/building-and-testing-rust
+      \endverb
+    \endentry
+    \entry{rust-api-guidelines}{online}{}
+      \list{organization}{1}{%
+        {The Rust Library Team}%
+      }
+      \field{sortinit}{2}
+      \field{sortinithash}{8b555b3791beccb63322c22f3320aa9a}
+      \field{labeltitlesource}{title}
+      \field{title}{Rust {API} Guidelines}
+      \field{urlday}{22}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://rust-lang.github.io/api-guidelines/
+      \endverb
+      \verb{url}
+      \verb https://rust-lang.github.io/api-guidelines/
+      \endverb
+    \endentry
+    \entry{rust-book}{book}{}
+      \name{author}{2}{}{%
+        {{hash=a41f7649d631481ec7b8c9984f13ca74}{%
+           family={Klabnik},
+           familyi={K\bibinitperiod},
+           given={Steve},
+           giveni={S\bibinitperiod}}}%
+        {{hash=dddb7b905682bcd4ef905d1f964c7ae8}{%
+           family={Nichols},
+           familyi={N\bibinitperiod},
+           given={Carol},
+           giveni={C\bibinitperiod}}}%
+      }
+      \list{publisher}{1}{%
+        {No Starch Press}%
+      }
+      \strng{namehash}{e2d6cc0cf49d363084c5ab92add7b56f}
+      \strng{fullhash}{e2d6cc0cf49d363084c5ab92add7b56f}
+      \strng{bibnamehash}{e2d6cc0cf49d363084c5ab92add7b56f}
+      \strng{authorbibnamehash}{e2d6cc0cf49d363084c5ab92add7b56f}
+      \strng{authornamehash}{e2d6cc0cf49d363084c5ab92add7b56f}
+      \strng{authorfullhash}{e2d6cc0cf49d363084c5ab92add7b56f}
+      \field{sortinit}{2}
+      \field{sortinithash}{8b555b3791beccb63322c22f3320aa9a}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{note}{Édition en ligne}
+      \field{title}{The Rust Programming Language}
+      \field{urlday}{22}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://doc.rust-lang.org/book/
+      \endverb
+      \verb{url}
+      \verb https://doc.rust-lang.org/book/
+      \endverb
+    \endentry
+    \entry{clippy-book}{online}{}
+      \list{organization}{1}{%
+        {The Rust Project}%
+      }
+      \field{sortinit}{2}
+      \field{sortinithash}{8b555b3791beccb63322c22f3320aa9a}
+      \field{labeltitlesource}{title}
+      \field{title}{The Clippy Book}
+      \field{urlday}{22}
+      \field{urlmonth}{11}
+      \field{urlyear}{2026}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://doc.rust-lang.org/clippy/
+      \endverb
+      \verb{url}
+      \verb https://doc.rust-lang.org/clippy/
       \endverb
     \endentry
   \enddatalist

@@ -384,7 +384,16 @@ d'une seule entrée d'historique.
 \begin{itemize}
   \item \code{render\_frame(frame, ctx, transparency)} produit une
     \code{Image} RGBA : les pixels transparents ont un alpha nul ; hors mode
-    \code{Alpha}, les pixels opaques sont forcés à $\alpha = 255$ ;
+    \code{Alpha}, les pixels opaques sont forcés à $\alpha = 255$. Depuis
+    le 28~novembre 2026, un mode de remplissage
+    (\code{ctx.mode.fill\_mode()}, Apple IIGS \code{sw-shr320-fill}) a sa
+    propre branche : les couleurs viennent de
+    \code{sprite\_hardware::fill::display\_colors}, qui donne à chaque
+    pixel d'index~0 la couleur du pixel opaque de gauche (magenta
+    \code{INVALID\_COLOR} en début de suite), si bien que la vue, la table
+    lumineuse, les vignettes, les scènes et l'atlas montrent l'image
+    affichée par le VGC et non l'entrée~0 de la palette
+    (section~\ref{sec:mat-iigs-fill}) ;
   \item \code{render\_view(project, mode, sprite\_ref, anim, frame, options)}
     compose le fond (\code{Background::Transparent}, \code{Solid} ou
     \code{Checker}, damier gris par défaut \code{Background::CHECKER} de

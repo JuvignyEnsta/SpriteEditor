@@ -86,7 +86,15 @@ struct Rendered {
 
 fn render(frame: &Frame, ctx: &ColorContext, t: Transparency) -> Result<Rendered, ConvertError> {
     let size = frame.size();
+    // Mode remplissage (IIGS) : couleur affichée, propagée de gauche à droite.
+    let filled = ctx
+        .mode
+        .fill_mode()
+        .then(|| crate::fill::resolved_colors(frame, ctx, t));
     let rgba = Raster::from_fn(size, |p| {
+        if let Some(d) = &filled {
+            return d[(p.y as u32 * size.width + p.x as u32) as usize].unwrap_or(Rgba8::BLACK);
+        }
         frame.pixels.get(p).map_or(Rgba8::BLACK, |v| ctx.rgba(v))
     })?;
     let opaque = Raster::from_fn(size, |p| frame.is_opaque(p, t))?;
@@ -431,6 +439,14 @@ fn build_palette(
                             .get(t as usize)
                             .map_or(HwColor(0), |&c| HwColor(c)),
                     )),
+                    // Remplissage (IIGS) : l'entrée 0 n'est jamais affichée
+                    // (index 0 = répéter le point de gauche) ; réservée.
+                    _ if mode.fill_mode() => Some((
+                        0,
+                        mode.default_palette
+                            .first()
+                            .map_or(HwColor(0), |&c| HwColor(c)),
+                    )),
                     _ => None,
                 };
                 let room = max_entries - usize::from(transparent.is_some());
@@ -468,8 +484,13 @@ fn convert_frame(
         let c = r.rgba.get(p).unwrap_or(Rgba8::BLACK);
         let opaque = r.opaque.get(p).unwrap_or(true);
         // Couleur directe : arrondi à la grille du mode (ou couleur de la
-        // palette égale, en SCREEN 10/11) ; indexé : entrée la plus proche.
-        let v: Px = ctx.quantize(c);
+        // palette égale, en SCREEN 10/11) ; indexé : entrée la plus proche
+        // (en remplissage, hors de l'index 0, qui répète le point de gauche).
+        let v: Px = if mode.fill_mode() {
+            crate::fill::quantize_explicit(ctx, c)
+        } else {
+            ctx.quantize(c)
+        };
         if opaque {
             if ctx.rgba(v).to_rgb24() != c.to_rgb24() {
                 changed += 1;
@@ -733,6 +754,28 @@ mod tests {
         // rouge → index 10 (rouge brillant), bleu → 9 (bleu brillant)
         assert_eq!(f.pixels.get(Point::new(1, 0)), Some(10));
         assert_eq!(f.pixels.get(Point::new(9, 0)), Some(9));
+    }
+
+    #[test]
+    fn rgba_to_iigs_fill_never_uses_index_0() {
+        // L'index 0 signifie « répéter le point de gauche » : la conversion
+        // ne l'emploie pas et réserve l'entrée 0 de la palette.
+        let c = convert_project(
+            &rgba_project(),
+            "apple2gs",
+            "sw-shr320-fill",
+            ConversionOptions::default(),
+        )
+        .unwrap();
+        assert!(!c.report.has_errors(), "{:?}", c.report.diagnostics);
+        let f = c.project.frame(fr()).unwrap();
+        assert!(
+            f.size()
+                .rect()
+                .points()
+                .filter(|&p| f.is_opaque(p, Transparency::Mask))
+                .all(|p| f.pixels.get(p) != Some(0))
+        );
     }
 
     #[test]

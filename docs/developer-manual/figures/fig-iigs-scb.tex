@@ -56,7 +56,7 @@
   \node[mem, fill=white] (img) at (9.4,0.25) {\texttt{\$E1:2000} image : 200 lignes de
     160 octets ; écran = (écran AND masque) OR données};
   \node[mem, fill=enumhead] (scb) at (9.4,-0.75) {\texttt{\$E1:9D00} + ligne : SCB ;
-    \texttt{sta [GS\_SCB]} (palette, mode 320, ni remplissage ni interruption)};
+    \texttt{sta [GS\_SCB]} (octet de ligne tel quel : ici palette, mode 320)};
   \node[mem, fill=traithead] (pal) at (9.4,-1.75) {\texttt{\$E1:9E00} + 32 $n$ : palette $n$,
     16 mots \texttt{\$0RGB} petit-boutistes (\texttt{.pal} de 512 octets,
     \texttt{encode\_palettes}) ; entrée 17 → octets 34--35};

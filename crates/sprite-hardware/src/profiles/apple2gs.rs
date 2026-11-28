@@ -22,10 +22,14 @@
 //! (`palette × 16 + couleur`) et chaque ligne n'emploie qu'une palette
 //! (contrainte [`Constraint::LinePalette`], module
 //! [`crate::line_palette`]) ; l'export écrit le SCB des lignes du sprite.
-//! Ni l'un ni l'autre n'emploie le remplissage. Les images « 3200
+//! `sw-shr320-fill` (référence `iigs-fill`) : **mode remplissage** (bit 5
+//! du SCB), palette 0 ; l'index 0 affiche la couleur du point de gauche
+//! (contrainte [`Constraint::FillMode`], module [`crate::fill`]) ; l'export
+//! écrit `SCB = $20` sur les lignes du sprite. Les images « 3200
 //! couleurs », qui rechargent les palettes pendant le balayage, relèvent
 //! d'une routine synchronisée sur le faisceau et ne sont pas modélisées.
-//! Le mode 640 (4 couleurs par colonne de point) reste prévu.
+//! Le mode 640 (4 couleurs par colonne de point) reste prévu ; le
+//! remplissage combiné aux palettes par ligne n'est pas proposé.
 //!
 //! Sources : *Apple IIGS Hardware Reference* (Apple, 1987), code de MAME
 //! 0.264 (`src/mame/apple/apple2video.cpp`, `screen_update_GS` ;
@@ -63,7 +67,22 @@ const SHR320_SCB_DEFAULT: [u32; 256] = {
 };
 
 /// Modes de l'Apple IIGS.
-pub const MODES: &[ModeProfile] = &[SHR320, SHR320_SCB];
+pub const MODES: &[ModeProfile] = &[SHR320, SHR320_SCB, SHR320_FILL];
+
+/// Super haute résolution 320×200 en mode remplissage (palette 0).
+const SHR320_FILL: ModeProfile = ModeProfile {
+    id: "sw-shr320-fill",
+    name: "Logiciel, super haute résolution 320×200, mode remplissage (index 0 = point de gauche)",
+    constraints: &[Constraint::FillMode],
+    notes: "Mode remplissage (SCB bit 5) : un point d'index 0 affiche la couleur du point de gauche, \
+            les aplats ne coûtent que leur bord gauche ; l'entrée 0 de la palette n'est jamais \
+            affichée. Le premier point opaque de chaque suite doit avoir une couleur (1 à 15). \
+            L'export écrit SCB = $20 (remplissage, palette 0) sur les lignes du sprite : le décor de \
+            ces lignes passe aussi en remplissage. 2 points par octet, 160 octets par ligne en \
+            $E1:2000. Ratio de pixel approché.",
+    references: &["iigs-fill", "iigs-shr"],
+    ..SHR320
+};
 
 /// Super haute résolution 320×200, une palette par ligne (SCB).
 const SHR320_SCB: ModeProfile = ModeProfile {
@@ -115,7 +134,7 @@ const SHR320: ModeProfile = ModeProfile {
 
 /// Points par octet d'un mode du IIGS, `None` hors de ses modes.
 pub fn pixels_per_byte(mode_id: &str) -> Option<u32> {
-    matches!(mode_id, "sw-shr320" | "sw-shr320-scb").then_some(2)
+    matches!(mode_id, "sw-shr320" | "sw-shr320-scb" | "sw-shr320-fill").then_some(2)
 }
 
 #[cfg(test)]

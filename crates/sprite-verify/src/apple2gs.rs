@@ -134,6 +134,15 @@ fn test_project() -> Result<Project, String> {
     Ok(p)
 }
 
+/// Quartet de départ du remplissage pour chaque valeur de `SCB & $1F`
+/// (MAME 0.264, `screen_update_GS`, table `fillmode_init`, établie par des
+/// tests sur matériel d'après son commentaire) : la palette `n` démarre à
+/// la couleur `n`, sauf la palette 0, qui démarre à la couleur 2.
+const FILL_INIT: [u8; 32] = [
+    2, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
+    13, 14, 15,
+];
+
 /// Couleur affichée par MAME pour un code `$0RGB` (4 bits × 17).
 fn mame_rgb(code: u32) -> Rgba8 {
     let c = |s: u32| ((code >> s & 15) * 17) as u8;
@@ -244,10 +253,19 @@ fn run_driver(
     }
     let (mut mismatches, mut first) = (0, None);
     for y in 0..200u32 {
+        let scb = want.scb[y as usize];
+        // Remplissage (SCB bit 5) : un point 0 prend le dernier quartet non
+        // nul de la ligne ; en début de ligne, `FILL_INIT[SCB & $1F]`.
+        let mut last = FILL_INIT[usize::from(scb & 0x1F)];
         for x in 0..320u32 {
             let b = want.screen[(y * 160 + x / 2) as usize];
-            let pixel = if x % 2 == 0 { b >> 4 } else { b & 15 };
-            let index = u32::from(want.scb[y as usize] & 15) * 16 + u32::from(pixel);
+            let mut pixel = if x % 2 == 0 { b >> 4 } else { b & 15 };
+            if scb & 0x20 != 0 && pixel == 0 {
+                pixel = last;
+            } else {
+                last = pixel;
+            }
+            let index = u32::from(scb & 15) * 16 + u32::from(pixel);
             let colour = mame_rgb(want.codes.get(index as usize).copied().unwrap_or(0));
             let bad = (0..2).any(|k| {
                 img.get(ORIGIN.0 + 2 * x + k, ORIGIN.1 + y)
@@ -416,9 +434,72 @@ fn assemble(dir: &Path, src: &str, stem: &str) -> Result<PathBuf, String> {
     std::path::absolute(dir.join(b)).map_err(|e| e.to_string())
 }
 
-/// Second cas : palette par ligne (`sw-shr320-scb`, `gs_draw_scb`).
+/// Projet de test en mode remplissage : nombreux points 0 (remplissage),
+/// premier point de chaque suite coloré, ligne 7 vide.
+fn test_project_fill() -> Result<Project, String> {
+    let (_, mode) = find_mode("apple2gs", "sw-shr320-fill").ok_or("profil absent")?;
+    let mut pal = default_palette(mode);
+    for (i, e) in pal.entries.iter_mut().enumerate() {
+        let k = i as u32;
+        *e = HwColor(((k * 7 + 3) % 16) << 8 | ((k * 11 + 5) % 16) << 4 | ((k * 13 + 1) % 16));
+    }
+    let mut p = Project::new(
+        "verif-iigs-fill",
+        "apple2gs",
+        "sw-shr320-fill",
+        pal,
+        SIZE,
+        0,
+    )
+    .map_err(|e| e.to_string())?;
+    let f = p
+        .frame_mut(SpriteRef::new(0, 0).anim(0).frame(0))
+        .map_err(|e| e.to_string())?;
+    let t = Transparency::Mask;
+    for y in 0..SIZE.height as i32 {
+        let mut previous_opaque = false;
+        for x in 0..SIZE.width as i32 {
+            let pt = sprite_core::Point::new(x, y);
+            let transparent = y == 7 || (x + 2 * y) % 7 == 0;
+            let mut v = if (x + y) % 3 == 0 {
+                0
+            } else {
+                ((x * 3 + y * 5) % 15 + 1) as u32
+            };
+            if !previous_opaque && v == 0 {
+                v = 1 + (y as u32 % 15);
+            }
+            f.paint(pt, Ink::Color(v), t);
+            if transparent {
+                f.paint(pt, Ink::Erase, t);
+            }
+            previous_opaque = !transparent;
+        }
+    }
+    Ok(p)
+}
+
+/// Mot de fond du cas « remplissage » (octets `$05`, `$3C` : index 0, 5, 3,
+/// 12) : le premier point de chaque ligne vaut 0.
+const FILL_FILL: u16 = 0x3C05;
+
+/// Second et troisième cas : palette par ligne (`sw-shr320-scb`) et
+/// remplissage (`sw-shr320-fill`), même format et même routine
+/// `gs_draw_scb`.
 fn run_scb(dir: &Path, roms: &Path) -> Result<(bool, Vec<String>), String> {
-    let project = test_project_scb()?;
+    let (good, mut details) = run_scb_case(dir, roms, test_project_scb()?, "scb", FILL)?;
+    let (good2, d) = run_scb_case(dir, roms, test_project_fill()?, "fill", FILL_FILL)?;
+    details.extend(d);
+    Ok((good && good2, details))
+}
+
+fn run_scb_case(
+    dir: &Path,
+    roms: &Path,
+    project: Project,
+    tag: &str,
+    fill: u16,
+) -> Result<(bool, Vec<String>), String> {
     let files = run_export(&project, "gs-shr", &ExportScope::Project).map_err(|e| e.to_string())?;
     let get = |ext: &str| {
         files
@@ -428,27 +509,28 @@ fn run_scb(dir: &Path, roms: &Path) -> Result<(bool, Vec<String>), String> {
             .ok_or(format!("pas de {ext}"))
     };
     let (data, pal) = (get(".gsc")?, get(".pal")?);
-    std::fs::write(dir.join("sprite.gsc"), &data).map_err(|e| e.to_string())?;
-    std::fs::write(dir.join("sprite-scb.pal"), &pal).map_err(|e| e.to_string())?;
+    let (data_name, pal_name) = (format!("sprite-{tag}.gsc"), format!("sprite-{tag}.pal"));
+    std::fs::write(dir.join(&data_name), &data).map_err(|e| e.to_string())?;
+    std::fs::write(dir.join(&pal_name), &pal).map_err(|e| e.to_string())?;
     let wb = SIZE.width / 2;
     let example = GsExample {
-        data: "sprite.gsc",
-        palette: "sprite-scb.pal",
-        fill: FILL,
+        data: &data_name,
+        palette: &pal_name,
+        fill,
         width_bytes: wb as u16,
         height: SIZE.height as u16,
         positions: &POSITIONS,
         scb: true,
     };
     let frame_len = example.frame_len() as usize;
-    let bin = assemble(dir, &gs_example(&example), "verif-scb")?;
+    let bin = assemble(dir, &gs_example(&example), &format!("verif-{tag}"))?;
     // Modèle : image, SCB, 16 palettes.
     let mut screen: Vec<u8> = (0..32000)
         .map(|i| {
             if i % 2 == 0 {
-                FILL as u8
+                fill as u8
             } else {
-                (FILL >> 8) as u8
+                (fill >> 8) as u8
             }
         })
         .collect();
@@ -478,14 +560,15 @@ fn run_scb(dir: &Path, roms: &Path) -> Result<(bool, Vec<String>), String> {
     };
     let used: std::collections::BTreeSet<u8> = scb.iter().copied().collect();
     let mut details = vec![format!(
-        "sw-shr320-scb : sprite {}×{} à palette par ligne (16 palettes, ligne 7 vide), positions {POSITIONS:?}, {} palette(s) distincte(s) dans les SCB",
+        "{} : sprite {}×{} (ligne 7 vide), positions {POSITIONS:?}, fond ${fill:04X}, {} valeur(s) de SCB distincte(s)",
+        project.mode,
         SIZE.width,
         SIZE.height,
         used.len()
     )];
     let mut ok = true;
     for driver in DRIVERS {
-        let (good, d) = run_driver(dir, roms, driver, "scb", &bin, &want)?;
+        let (good, d) = run_driver(dir, roms, driver, tag, &bin, &want)?;
         ok &= good;
         details.extend(d);
     }
@@ -500,9 +583,10 @@ mod tests {
     fn test_project_is_compliant() {
         let p = test_project().unwrap();
         assert!(!sprite_hardware::validate::validate_project(&p).has_errors());
-        let p = test_project_scb().unwrap();
-        let r = sprite_hardware::validate::validate_project(&p);
-        assert!(!r.has_errors(), "{r:?}");
+        for p in [test_project_scb().unwrap(), test_project_fill().unwrap()] {
+            let r = sprite_hardware::validate::validate_project(&p);
+            assert!(!r.has_errors(), "{r:?}");
+        }
     }
 
     #[test]

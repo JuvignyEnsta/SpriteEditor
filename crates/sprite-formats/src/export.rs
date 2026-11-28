@@ -1866,9 +1866,13 @@ struct GsData {
 fn gs_data(ctx: &ExportContext<'_>) -> Result<GsData, FormatError> {
     sprite_hardware::profiles::apple2gs::pixels_per_byte(ctx.mode.id)
         .ok_or_else(|| FormatError::Unsupported(ctx.mode.id.into()))?;
-    let scb = ctx.mode.line_palette().is_some();
+    // Palette par ligne ou remplissage : un octet de SCB par ligne.
+    let fill = ctx.mode.fill_mode();
+    let scb = ctx.mode.line_palette().is_some() || fill;
     let mut out = ExportOutput::default();
-    out.manifest.push(if scb {
+    out.manifest.push(if fill {
+        "Écran : super haute résolution en $E1:2000, 160 octets par ligne, adresse = $E1:2000 + 160 × y + x / 2 ; NEWVIDEO ($C029) = $C1 à écrire avant l'image ; mode remplissage : SCB ($E1:9D00 + ligne) = $20 (remplissage, palette 0) sur les lignes du sprite, un point d'index 0 affiche la couleur du point de gauche ; le SCB vaut pour toute la ligne : les points 0 du décor de ces lignes répètent aussi leur voisin.".into()
+    } else if scb {
         "Écran : super haute résolution en $E1:2000, 160 octets par ligne, adresse = $E1:2000 + 160 × y + x / 2 ; NEWVIDEO ($C029) = $C1 à écrire avant l'image ; une palette par ligne : SCB ($E1:9D00 + ligne) = numéro de palette (mode 320, sans remplissage), 16 palettes en $E1:9E00 ; le SCB vaut pour toute la ligne : le décor des lignes du sprite prend sa palette.".into()
     } else {
         "Écran : super haute résolution en $E1:2000, 160 octets par ligne, adresse = $E1:2000 + 160 × y + x / 2 ; NEWVIDEO ($C029) = $C1 à écrire avant l'image ; SCB ($E1:9D00) à 0 (palette 0, mode 320).".into()
@@ -1881,7 +1885,9 @@ fn gs_data(ctx: &ExportContext<'_>) -> Result<GsData, FormatError> {
         let per_frame = ((2 * wb + u32::from(scb)) * sprite.size.height) as usize;
         let mut bytes = Vec::with_capacity(per_frame * frames.len());
         for f in &frames {
-            bytes.extend(if scb {
+            bytes.extend(if fill {
+                apple2gs::encode_frame_fill(f.frame, ctx.mode.transparency)?
+            } else if scb {
                 apple2gs::encode_frame_scb(f.frame, ctx.mode.transparency)?
             } else {
                 apple2gs::encode_frame(f.frame, ctx.mode.transparency)?
@@ -1960,7 +1966,8 @@ impl Exporter for GsShr {
          Écran en $E1:2000, 160 octets par ligne. Fichier .pal : 16 mots $0RGB petit-boutistes (octet bas \
          G<<4|B, octet haut R) pour la palette 0 ($E1:9E00). Palette par ligne (sw-shr320-scb) : fichier .gsc, \
          chaque ligne commence par son numéro de palette (SCB, $FF = ligne vide), données = index & 15 ; .pal = \
-         16 palettes (512 octets). Vérifié dans MAME 0.264 (apple2gs ROM 03 et apple2gsr1 ROM 01, sprite-verify apple2gs)."
+         16 palettes (512 octets). Remplissage (sw-shr320-fill) : même format, octet de ligne $20, index 0 = point de \
+         gauche. Vérifié dans MAME 0.264 (apple2gs ROM 03 et apple2gsr1 ROM 01, sprite-verify apple2gs)."
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
         machine == "apple2gs"
@@ -1991,7 +1998,7 @@ impl Exporter for GsAsm {
          Positionnement à l'octet près (2 points). exemple.s + exemple.cfg : ca65 exemple.s && ld65 -C \
          exemple.cfg -o exemple.bin exemple.o (binaire brut pour $00:2000) ; mode natif, NEWVIDEO = $C1 \
          avant l'image, fond, SCB à 0, palette 0, première frame, boucle sans fin. Palette par ligne \
-         (sw-shr320-scb) : en plus gs_draw_scb (GS_SCB = SCB de la première ligne, voir gs_scb_addr ; écrit le \
+         (sw-shr320-scb) et remplissage (sw-shr320-fill, octet de ligne $20) : en plus gs_draw_scb (GS_SCB = SCB de la première ligne, voir gs_scb_addr ; écrit le \
          SCB de chaque ligne non vide) et les 16 palettes copiées. Vérifié dans MAME 0.264 (apple2gs, apple2gsr1)."
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
@@ -6106,6 +6113,60 @@ mod tests {
         // SEI, CLC, XCE en tête.
         let bin = std::fs::read(dir.join("exemple.bin")).unwrap();
         assert_eq!(&bin[..3], &[0x78, 0x18, 0xFB]);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Apple IIGS en remplissage : octet de ligne $20, index 0 conservé,
+    /// programme d'exemple assemblé.
+    #[test]
+    fn gs_fill_export_and_example_assembles() {
+        let mut p = project("apple2gs", "sw-shr320-fill");
+        let size = p.sheets[0].sprites[0].size;
+        let f = p.frame_mut(SpriteRef::new(0, 0).anim(0).frame(0)).unwrap();
+        for q in size.rect().points() {
+            let v = if q.x == 0 || q.x % 3 != 0 { 5 } else { 0 };
+            f.paint(q, Ink::Color(v), Transparency::Mask);
+        }
+        let files = run_export(&p, "gs-asm", &ExportScope::Project).unwrap();
+        let data = files.iter().find(|f| f.name.ends_with(".gsc")).unwrap();
+        let per_line = size.width as usize + 1;
+        assert!(data.bytes.chunks_exact(per_line).all(|l| l[0] == 0x20));
+        let decoded = apple2gs::decode_frame_scb(
+            &data.bytes[..per_line * size.height as usize],
+            size.width,
+            size.height,
+        )
+        .unwrap();
+        assert_eq!(decoded[3], Some(0));
+        assert_eq!(decoded[0], Some(5));
+        if std::process::Command::new("ca65")
+            .arg("--version")
+            .output()
+            .is_err()
+        {
+            eprintln!("ca65 absent : assemblage non vérifié");
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!("ex-gs-fill-{}", std::process::id()));
+        write_outputs(&dir, &files).unwrap();
+        for (tool, args) in [
+            ("ca65", vec!["-o", "exemple.o", "exemple.s"]),
+            (
+                "ld65",
+                vec!["-C", "exemple.cfg", "-o", "exemple.bin", "exemple.o"],
+            ),
+        ] {
+            let r = std::process::Command::new(tool)
+                .args(&args)
+                .current_dir(&dir)
+                .output()
+                .unwrap();
+            assert!(
+                r.status.success(),
+                "{tool}: {}",
+                String::from_utf8_lossy(&r.stderr)
+            );
+        }
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

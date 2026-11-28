@@ -1401,6 +1401,9 @@ fn mode_info(app: &EditorApp, ui: &mut egui::Ui) {
                     Constraint::YjkGroups => {
                         "groupes YJK de 4×1 (chrominance commune, masque par groupe)".into()
                     }
+                    Constraint::FillMode => {
+                        "remplissage : l'index 0 répète la couleur du point de gauche ; le premier point de chaque suite a une couleur".into()
+                    }
                     Constraint::LinePalette { bank } => format!(
                         "une palette de {bank} couleurs par ligne (SCB), dans le sprite comme à l'écran"
                     ),

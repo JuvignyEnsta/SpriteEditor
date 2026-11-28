@@ -204,7 +204,7 @@ partager une ligne, simples ou attachés). Pour le CPC, les modes logiciels
 du CPC Plus, les modes bitmap du MSX2, du MSX2+ et du turbo~R (SCREEN~5
 à~8), le SAM Coupé,
 l'Atari ST/STE, les modes bitmap du TO8, l'Enterprise en modes PIXEL et
-LPIXEL, les modes 4 couleurs du DAI, le Sinclair QL, l'Apple IIGS en palette unique (\id{sw-shr320}) et le PC moderne, qui n'ont pas de
+LPIXEL, les modes 4 couleurs du DAI, le Sinclair QL, l'Apple IIGS en palette unique (\id{sw-shr320}) ou en mode remplissage (\id{sw-shr320-fill}), et le PC moderne, qui n'ont pas de
 sprites matériels ni d'attributs, seules les références des placements sont
 vérifiées, de même que pour l'Apple~//e, dont la scène ne contrôle ni
 l'alignement des placements (7 points logiques, rangée de texte) ni les
@@ -213,7 +213,12 @@ DAI et le mode ATTRIBUTE de l'Enterprise s'y ajoutent l'alignement
 (abscisse multiple de 8) et le color clash 8×1 de l'image assemblée (deux
 couleurs au plus par champ ou par cellule). Le masque par champ ou par
 cellule entière du DAI et de l'Enterprise n'est vérifié que sur chaque
-sprite, pas sur l'image assemblée.
+sprite, pas sur l'image assemblée. En mode remplissage de l'Apple IIGS, chaque
+sprite est dessiné avec ses couleurs propagées, calculées sprite par
+sprite : la scène ne simule pas l'effet d'un sprite qui en recouvre un
+autre. Sur la machine, les points~0 du sprite recouvert qui suivent
+immédiatement le sprite du dessus répéteraient la dernière couleur de
+celui-ci (section~\ref{sec:iigs-fill}).
 
 \begin{attention}[Apple IIGS : une palette par ligne de l'écran]
 En palette par ligne (\id{apple2gs/sw-shr320-scb}), le SCB d'une ligne

@@ -57,7 +57,7 @@ Concrètement, l'éditeur :
   \item \textbf{Les vingt-deux familles de machines du cahier d'inception
     sont éditables}, ainsi que trois machines ajoutées à la demande de
     l'utilisateur (Sinclair QL, Apple~//e, Apple IIGS), soit
-    29 profils de machine et \textbf{101 modes}, tous au statut
+    29 profils de machine et \textbf{102 modes}, tous au statut
     \enquote{export natif testé} : PC moderne (4 modes), ZX Spectrum
     (1 mode), Commodore~64 (2 modes de sprites matériels), Amstrad CPC
     (modes 0, 1 et 2), MSX1 et TI-99/4A (sprites matériels), MSX2 (sprites
@@ -149,7 +149,10 @@ Concrètement, l'éditeur :
         28 novembre 2026, \textbf{une palette par ligne} (16 palettes de
         16 couleurs choisies par les SCB, 256 couleurs à l'écran), avec
         construction des palettes à partir des lignes de l'image
-        (section~\ref{sec:iigs-scb}).
+        (section~\ref{sec:iigs-scb}), et le \textbf{mode remplissage}
+        (l'index~0 répète la couleur du point de gauche, octet de ligne
+        \texttt{\$20}, section~\ref{sec:iigs-fill}), vérifiés dans MAME
+        avec les ROM~01 et~03.
     \end{itemize}
   \item Les scènes MSX2, MSX2+ et turbo~R simulent la \textbf{combinaison
     OU} des couleurs de deux sprites superposés (bit CC du V9938,
@@ -163,8 +166,8 @@ Concrètement, l'éditeur :
     bitmap du TO9, écran entrelacé et palettes
     par bande de lignes de l'Enterprise, modes caractères et
     changement de registre de couleur par ligne du DAI, second écran et
-    clignotement du Sinclair QL, super haute résolution 640×200 et mode
-    remplissage de l'Apple IIGS), sont seulement
+    clignotement du Sinclair QL, super haute résolution 640×200 de
+    l'Apple IIGS), sont seulement
     \textbf{\enquote{prévus}} : ils
     apparaissent dans les listes, grisés,
     mais ne sont ni éditables ni exportables.

@@ -1,0 +1,135 @@
+% Apple IIGS, mode remplissage (mode apple2gs/sw-shr320-fill, SCB bit 5) :
+% (a) une ligne de l'écran en remplissage, quartets en mémoire et couleurs
+%     affichées, début de ligne compris ;
+% (b) le modèle de l'éditeur : la règle fill.start et la réparation assistée.
+% Références : [iigs-fill] de docs/hardware/verification.md, ADR-048.
+%
+% Couleurs : palette initiale du mode (QuickDraw II), composantes × 17 comme
+% MAME : 1 = $777, 2 = $841, 4 = $00F, 6 = $F70, 7 = $D00, 9 = $FF0,
+% 15 = $FFF. Magenta (#FF00FF) = couleur « invalide » de l'éditeur.
+%
+% (a) Rendu SELON LA RÈGLE de MAME 0.264 (screen_update_GS) vérifiée par
+%     sprite-verify apple2gs le 28/11/2026 : un 0 prend le dernier quartet
+%     non nul de la ligne ; en tête de ligne, fillmode_init[SCB & $1F]
+%     = 2 pour SCB = $20. Le sprite est la ligne 0 du projet « barre »
+%     ci-dessous ; la disposition du décor est un schéma.
+% (b) Valeurs RÉELLES : projet « barre » (8×4, sw-shr320-fill) créé le
+%     28/11/2026 ; sprite-cli validate signale 3 erreurs fill.start (lignes
+%     1, 2, 3 ; 1, 1 et 2 points) ; après la réparation (repair_frame,
+%     « 4 point(s) de remplissage en début de suite remplacés par la couleur
+%     de leur aplat »), le fichier .gsc exporté par gs-shr vaut :
+%       20 0070 0000 0090 0000
+%       20 0060 0060 0000 000F
+%       20 0070 0F00 0090 0090
+%       20 F004 0000 0040 F001
+\begin{tikzpicture}[font=\footnotesize\sffamily,x=0.7cm,y=0.7cm]
+  \definecolor{gsF1}{RGB}{119,119,119}  % $777
+  \definecolor{gsF2}{RGB}{136,68,17}    % $841
+  \definecolor{gsF4}{RGB}{0,0,255}      % $00F
+  \definecolor{gsF6}{RGB}{255,119,0}    % $F70
+  \definecolor{gsF7}{RGB}{221,0,0}      % $D00
+  \definecolor{gsF9}{RGB}{255,255,0}    % $FF0
+  \definecolor{gsF15}{RGB}{255,255,255} % $FFF
+  \definecolor{gsFM}{RGB}{255,0,255}    % couleur invalide de l'éditeur
+
+  % Case : #1 colonne, #2 rangée (0 = haut), #3 couleur (suffixe ou « T »
+  % pour transparent), #4 texte, #5 couleur du texte.
+  \newcommand{\fcell}[5]{%
+    \ifnum\pdfstrcmp{#3}{T}=0
+      \fill[gray!12] (#1,-#2) rectangle ++(1,-1);
+      \fill[gray!35] (#1,-#2) rectangle ++(0.5,-0.5);
+      \fill[gray!35] (#1+0.5,-#2-0.5) rectangle ++(0.5,-0.5);
+    \else
+      \fill[gsF#3] (#1,-#2) rectangle ++(1,-1);
+    \fi
+    \draw[gray!70] (#1,-#2) rectangle ++(1,-1);
+    \node[text=#5,font=\footnotesize\ttfamily] at (#1+0.5,-#2-0.5) {#4};
+  }
+
+  % ===== (a) Une ligne de l'écran en remplissage ===============================
+  \node[anchor=west,font=\small\sffamily\bfseries] at (-4.2,1.9)
+    {(a) Une ligne de l'écran en remplissage (SCB = \texttt{\$20})};
+  \node[anchor=east] at (-0.15,-0.5) {quartets en mémoire};
+  \node[anchor=east] at (-0.15,-2.0) {couleur affichée};
+  % Quartets : décor 0 0 0 | sprite 7 0 0 0 9 0 0 0 | décor 0 0 1 0 0.
+  \foreach \x/\v in {0/0,1/0,2/0,3/7,4/0,5/0,6/0,7/9,8/0,9/0,10/0,11/0,12/0,13/1,14/0,15/0} {
+    \draw[gray!70] (\x,0) rectangle ++(1,-1);
+    \node[font=\footnotesize\ttfamily] at (\x+0.5,-0.5) {\v};
+  }
+  % Couleurs affichées.
+  \foreach \x/\c/\t/\tc in {0/2/2/white,1/2/2/white,2/2/2/white,
+      3/7/7/white,4/7/7/white,5/7/7/white,6/7/7/white,
+      7/9/9/black,8/9/9/black,9/9/9/black,10/9/9/black,
+      11/9/9/black,12/9/9/black,13/1/1/white,14/1/1/white,15/1/1/white} {
+    \fcell{\x}{1.5}{\c}{\t}{\tc}
+  }
+  % Flèches de propagation (un 0 reprend la couleur de gauche).
+  \foreach \x in {1,2,4,5,6,8,9,10,11,12,14,15} {
+    \draw[-{Stealth[length=1.6mm]},gray!50!black] (\x-0.35,-1.25) to[bend left=50] (\x+0.35,-1.25);
+  }
+  % Repères.
+  \draw[decorate,decoration={brace,amplitude=4pt},thick] (3,0.12) -- (11,0.12)
+    node[midway,above=4pt,align=center,font=\scriptsize\sffamily]
+    {sprite : ligne 0 de « barre »\\ (seul le bord gauche des aplats est écrit)};
+  \draw[decorate,decoration={brace,amplitude=4pt},thick] (0,0.12) -- (3,0.12)
+    node[midway,above=4pt,font=\scriptsize\sffamily] {décor};
+  \draw[decorate,decoration={brace,amplitude=4pt},thick] (11,0.12) -- (16,0.12)
+    node[midway,above=4pt,font=\scriptsize\sffamily] {décor};
+  \draw[decorate,decoration={brace,amplitude=4pt,mirror},thick] (0,-2.62) -- (3,-2.62)
+    node[midway,below=4pt,align=center,font=\scriptsize\sffamily]
+    {début de ligne : entrée 2\\ (table \texttt{fillmode\_init} de MAME)};
+  \draw[decorate,decoration={brace,amplitude=4pt,mirror},thick] (11,-2.62) -- (13,-2.62)
+    node[midway,below=4pt,xshift=-0.2cm,align=center,font=\scriptsize\sffamily]
+    {les 0 du décor\\ répètent la dernière\\ couleur du sprite};
+  \draw[decorate,decoration={brace,amplitude=4pt,mirror},thick] (13,-2.62) -- (16,-2.62)
+    node[midway,below=4pt,xshift=0.45cm,align=center,font=\scriptsize\sffamily]
+    {nouvelle\\ couleur (1)};
+
+  % ===== (b) Le modèle de l'éditeur ===========================================
+  \begin{scope}[yshift=-4.9cm]
+    \node[anchor=west,font=\small\sffamily\bfseries] at (-4.2,1.1)
+      {(b) Dans l'éditeur : règle \texttt{fill.start} et réparation assistée (projet « barre », 8×4)};
+    \foreach \r in {0,...,3} { \node[anchor=east,font=\scriptsize\sffamily] at (-0.15,-\r-0.5) {ligne \r}; }
+    % Avant réparation : index et couleur affichée (M = magenta, T = transparent).
+    \foreach \r/\row in {0/{7/7,0/7,0/7,0/7,9/9,0/9,0/9,0/9},
+                         1/{0/M,0/M,6/6,0/6,0/6,0/6,0/6,15/15},
+                         2/{7/7,0/7,0/7,-/T,0/M,0/M,9/9,0/9},
+                         3/{-/T,0/M,0/M,0/M,4/4,0/4,-/T,0/M}} {
+      \foreach \v/\c [count=\x from 0] in \row {
+        \ifnum\pdfstrcmp{\c}{9}=0 \def\tc{black}\else
+          \ifnum\pdfstrcmp{\c}{6}=0 \def\tc{black}\else
+            \ifnum\pdfstrcmp{\c}{15}=0 \def\tc{black}\else
+              \ifnum\pdfstrcmp{\c}{T}=0 \def\tc{gray}\else \def\tc{white}\fi\fi\fi\fi
+        \ifnum\pdfstrcmp{\v}{-}=0 \def\vv{}\else \def\vv{\v}\fi
+        \fcell{\x}{\r}{\c}{\vv}{\tc}
+      }
+    }
+    \node[anchor=north,align=center,font=\scriptsize\sffamily] at (4,-4.15)
+      {avant : 3 erreurs \texttt{fill.start} (lignes 1 à 3) ;\\
+       un 0 en tête de suite est affiché en magenta};
+    \draw[-{Stealth[length=3mm]},very thick,gray!60!black] (8.4,-2) -- (10.1,-2)
+      node[midway,above,font=\scriptsize\sffamily] {réparation};
+    \begin{scope}[xshift=7.7cm]
+      \foreach \r/\row in {0/{7/7,0/7,0/7,0/7,9/9,0/9,0/9,0/9},
+                           1/{6/6,0/6,6/6,0/6,0/6,0/6,0/6,15/15},
+                           2/{7/7,0/7,0/7,-/T,9/9,0/9,9/9,0/9},
+                           3/{-/T,4/4,0/4,0/4,4/4,0/4,-/T,1/1}} {
+        \foreach \v/\c [count=\x from 0] in \row {
+          \ifnum\pdfstrcmp{\c}{9}=0 \def\tc{black}\else
+            \ifnum\pdfstrcmp{\c}{6}=0 \def\tc{black}\else
+              \ifnum\pdfstrcmp{\c}{15}=0 \def\tc{black}\else
+                \ifnum\pdfstrcmp{\c}{T}=0 \def\tc{gray}\else \def\tc{white}\fi\fi\fi\fi
+          \ifnum\pdfstrcmp{\v}{-}=0 \def\vv{}\else \def\vv{\v}\fi
+          \fcell{\x}{\r}{\c}{\vv}{\tc}
+        }
+      }
+      % Points modifiés par la réparation.
+      \foreach \x/\r in {0/1,4/2,1/3,7/3} {
+        \draw[ultra thick,green!50!black] (\x+0.06,-\r-0.06) rectangle ++(0.88,-0.88);
+      }
+      \node[anchor=north,align=center,font=\scriptsize\sffamily] at (4,-4.15)
+        {après : 4 points remplacés (cadres verts) par\\
+         le premier index non nul à leur droite, sinon 1};
+    \end{scope}
+  \end{scope}
+\end{tikzpicture}

@@ -61,7 +61,9 @@ Le validateur contrôle, pour le mode du projet :
     octet de 7 points de l'écran (section~\ref{sec:a2-groupes} ; la basse,
     la double basse et la double haute résolution n'ont pas de contrainte
     locale) ; sur l'Apple IIGS en palette par ligne, une seule palette par
-    ligne (section~\ref{sec:line-palettes}).
+    ligne (section~\ref{sec:line-palettes}) et, en mode remplissage, pas de
+    point de remplissage (index~0) en tête d'une suite de points opaques
+    (section~\ref{sec:fill-start}).
 \end{itemize}
 
 Les limites qui dépendent de l'\emph{affichage simultané} de plusieurs
@@ -587,6 +589,86 @@ de plusieurs palettes produit l'erreur \id{scene.attr-clash}
 chapitre~\ref{chap:scenes}). Le décor, absent des scènes, n'est pas
 vérifié.
 
+\section{Le mode remplissage (Apple IIGS)}
+\label{sec:fill-start}
+
+En mode remplissage (\id{apple2gs/sw-shr320-fill},
+section~\ref{sec:iigs-fill}), l'index~0 d'un sprite est un point de
+remplissage : il affiche la couleur de son voisin de gauche
+\cite{iigs-hwref,apple2-mame}. L'éditeur vérifie, pour chaque ligne de
+chaque frame, que le \textbf{premier point opaque de chaque suite} (bord
+gauche du sprite, ou point qui suit un point transparent) n'est pas un~0 :
+son voisin de gauche serait le décor, inconnu, et sa couleur
+imprévisible. Sinon : erreur \id{fill.start}, dont la zone couvre toute la
+ligne et dont le message donne le nombre de points fautifs de la ligne ;
+sur le canevas, ces points et les~0 qui les suivent sont affichés en
+\textbf{magenta}. Les autres points~0 sont permis partout, et aucune
+autre contrainte locale ne s'applique (16 entrées, palette~0, masque au
+point près).
+
+Exemple réel : le projet \enquote{barre} de 8×4 points de la
+figure~\ref{fig:iigs-fill}~b, dont la ligne~0 est conforme
+(\texttt{7 0 0 0 9 0 0 0}) mais dont la ligne~1 commence par
+\texttt{0 0 6}, la ligne~2 reprend par un~0 après le point transparent
+(3,~2), et la ligne~3 commence, après un point transparent, par un~0 en
+(1,~3) et finit par un~0 isolé en (7,~3) :
+\begin{lstlisting}
+$ sprite-cli validate barre-0.rsprite
+[erreur] ligne 1 : 1 point(s) de remplissage (index 0) au début d'une suite ; leur couleur serait celle du décor à gauche du sprite — donner une couleur (index 1 à 15) au premier point de chaque suite (réparation assistée : couleur de l'aplat) [fill.start] sprite « barre », animation « défaut », frame 1, zone (0, 1)–(7, 1)
+[erreur] ligne 2 : 1 point(s) de remplissage (index 0) au début d'une suite ; leur couleur serait celle du décor à gauche du sprite — donner une couleur (index 1 à 15) au premier point de chaque suite (réparation assistée : couleur de l'aplat) [fill.start] sprite « barre », animation « défaut », frame 1, zone (0, 2)–(7, 2)
+[erreur] ligne 3 : 2 point(s) de remplissage (index 0) au début d'une suite ; leur couleur serait celle du décor à gauche du sprite — donner une couleur (index 1 à 15) au premier point de chaque suite (réparation assistée : couleur de l'aplat) [fill.start] sprite « barre », animation « défaut », frame 1, zone (0, 3)–(7, 3)
+3 erreur(s), 0 avertissement(s)
+\end{lstlisting}
+Seul le premier point de chaque suite compte : sur la ligne~1, le point
+(1,~1), qui suit un~0, n'est pas signalé, bien qu'il soit lui aussi
+magenta. Tant que l'erreur demeure, les exports \id{gs-shr} et
+\id{gs-asm} sont refusés (\enquote{export refusé : 3 erreur(s) de
+conformité, la première : ligne 1 : 1 point(s) de remplissage (index 0) au
+début d'une suite ; leur couleur serait celle du décor à gauche du sprite
+(sprite « barre », \ldots)}).
+
+\paragraph{Mode strict et mode assisté.} En \textbf{mode strict}, un trait
+qui place un~0 en tête d'une suite (ou qui efface le point qui précédait
+un~0) est refusé ; en \textbf{mode assisté}, il est gardé, la ligne est
+encadrée en rouge et le diagnostic apparaît
+(section~\ref{sec:strict-assiste}). Pour dessiner sans erreur, commencez
+chaque aplat par sa couleur (index 1 à~15), puis prolongez-le avec
+l'index~0.
+
+\paragraph{Réparation.} La réparation assistée
+(section~\ref{sec:reparation}) remplace chaque point fautif par le
+\textbf{premier index non nul à sa droite dans la même suite} --- l'aplat
+garde ainsi la couleur qu'il prenait ensuite --- ou par l'\textbf{index~1}
+si la suite ne contient que des~0. Sur la barre, elle annonce
+\enquote{4 point(s) de remplissage en début de suite remplacés par la
+couleur de leur aplat} : (0,~1) prend l'index~6, (4,~2) l'index~9, (1,~3)
+l'index~4, et (7,~3), seul dans sa suite, l'index~1
+(figure~\ref{fig:iigs-fill}~b). Le projet réparé valide sans erreur ; ses
+autres points~0 sont gardés et exportés tels quels
+(section~\ref{sec:sauv-iigs-fill}).
+
+\paragraph{En ligne de commande.} \lstinline{sprite-cli} n'a pas de
+commande de réparation seule. La conversion vers le même mode
+(\lstinline{sprite-cli convert}, avec ou sans \lstinline{--repair}) rend
+aussi le projet conforme, mais autrement : elle part des couleurs
+affichées, où chaque point fautif reçoit la couleur que lui donnerait la
+réparation (premier index non nul à sa droite dans la suite, sinon
+index~1), puis n'emploie jamais l'index~0. Sortie réelle sur la barre :
+\begin{lstlisting}
+$ sprite-cli convert --machine apple2gs --mode sw-shr320-fill --repair barre-0.rsprite barre-r.rsprite
+projet converti : barre-r.rsprite
+$ sprite-cli validate barre-r.rsprite
+0 erreur(s), 0 avertissement(s)
+\end{lstlisting}
+Les couleurs affichées sont celles de la réparation assistée, mais la
+palette est reconstruite à partir des 6 couleurs employées (entrée~0
+réservée, puis \texttt{\$00F}, \texttt{\$777}, \texttt{\$D00},
+\texttt{\$F70}, \texttt{\$FF0}, \texttt{\$FFF}) et \textbf{tous les
+points de remplissage deviennent des couleurs explicites} : le projet ne
+contient plus aucun~0. Pour garder les aplats, réparez dans l'éditeur
+(bouton \ui{Réparer la frame…} de la section \ui{Diagnostics}, ou
+\menu{Image}{Réparer la frame (mode assisté)…}).
+
 \section{Hold-And-Modify et Extra Half-Brite (Amiga OCS/ECS et AGA)}
 \label{sec:ham-ehb}
 
@@ -890,7 +972,10 @@ références des placements (sprite logiciel, sans limite de nombre).
     près \cite{iigs-hwref}. Aucune couleur n'est transparente : l'index~0
     est une couleur comme les autres. En palette par ligne
     (\id{sw-shr320-scb}), 256 entrées (16 palettes de 16) et une seule
-    palette par ligne (section~\ref{sec:line-palettes}).
+    palette par ligne (section~\ref{sec:line-palettes}). En mode
+    remplissage (\id{sw-shr320-fill}), l'index~0 n'est pas une couleur
+    mais un point de remplissage, qui répète la couleur de son voisin de
+    gauche ; il ne peut pas commencer une suite (section~\ref{sec:fill-start}).
   \item[PC MCGA/VGA (mode 13h)] sprite logiciel, sans contrainte locale de
     couleur ; 256 couleurs parmi 262\,144 (DAC de 6~bits par composante) ;
     taille libre jusqu'à 320×200 ; transparence par masque binaire
@@ -979,6 +1064,7 @@ la fenêtre des scènes (\kbd{Ctrl+E}).
   \id{ham.unreachable} & erreur & Amiga en HAM6 ou HAM8 : pixels d'une ligne inaccessibles (ni couleur de base, ni une seule composante changée par rapport au pixel de gauche, en gardant ses 2 bits faibles en HAM8 ; couleur de base obligatoire en début de ligne et après un pixel transparent) ; message \enquote{ligne $y$ : $N$ pixel(s) Hold-And-Modify inaccessibles à partir de x = $x$} ; section~\ref{sec:ham-ehb}. \\
   \id{a2.hgr.groups} & erreur & Apple~//e en haute résolution : un octet de 7 points de l'écran reçoit à la fois du violet ou du vert et du bleu ou de l'orange (le bit~7 de l'octet ne choisit qu'un groupe) ; message \enquote{ligne $y$, octet $n$ de la ligne (points $a$ à $b$) : violet ou vert et bleu ou orange dans le même octet ; \ldots} ; section~\ref{sec:a2-groupes}. \\
   \id{line.palettes} & erreur & Apple IIGS en palette par ligne (\id{sw-shr320-scb}) : les points opaques d'une ligne emploient plusieurs palettes (index $\lfloor i/16 \rfloor$ différents), alors qu'un seul SCB par ligne n'en désigne qu'une ; message \enquote{ligne $y$ : $N$ palettes ($p$, $q$) ; un seul SCB par ligne, donc une seule palette} ; section~\ref{sec:line-palettes}. \\
+  \id{fill.start} & erreur & Apple IIGS en mode remplissage (\id{sw-shr320-fill}) : un point de remplissage (index~0) commence une suite de points opaques (bord gauche du sprite ou après un point transparent) ; sa couleur serait celle du décor ; message \enquote{ligne $y$ : $N$ point(s) de remplissage (index 0) au début d'une suite ; \ldots} ; section~\ref{sec:fill-start}. \\
   \id{scene.*} & --- & diagnostics des scènes (tableau~\ref{tab:diag-scenes}). \\
   \bottomrule
 \end{longtable}
@@ -1091,7 +1177,13 @@ Réparations disponibles :
     résolution) → groupe le plus
     représenté dans l'octet gardé (violet/vert en cas d'égalité), points de
     l'autre groupe remplacés par la plus proche des couleurs noir, blanc et
-    des deux couleurs du groupe gardé (section~\ref{sec:a2-groupes}).
+    des deux couleurs du groupe gardé (section~\ref{sec:a2-groupes}) ;
+  \item plusieurs palettes sur une ligne (Apple IIGS en palette par ligne)
+    → palette majoritaire de la ligne gardée, autres points ramenés à sa
+    couleur la plus proche (section~\ref{sec:line-palettes}) ;
+  \item point de remplissage en tête de suite (Apple IIGS en mode
+    remplissage) → premier index non nul à sa droite dans la suite, sinon
+    index~1 (section~\ref{sec:fill-start}).
 \end{itemize}
 Les erreurs de palette (\id{palette.fixed}, \id{palette.roles},
 \id{palette.fixbias}, \id{palette.half-brite}, \id{palette.ham-base}\ldots) ne sont pas réparées par cette fenêtre, qui ne

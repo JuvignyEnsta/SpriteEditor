@@ -158,6 +158,8 @@ pub fn import_image(
                 Transparency::Index(t) => {
                     Some((t as usize, current.get(t as usize).unwrap_or(HwColor(0))))
                 }
+                // Remplissage (IIGS) : l'entrée 0 n'est jamais affichée.
+                _ if mode.fill_mode() => Some((0, current.get(0).unwrap_or(HwColor(0)))),
                 _ => None,
             };
             let room = max_entries - usize::from(transparent.is_some());
@@ -324,7 +326,12 @@ pub fn import_image(
                     .unwrap_or(Rgba8::TRANSPARENT);
                 // Couleur directe : grille du mode (ou couleur de palette
                 // égale en SCREEN 10/11) ; indexé : entrée la plus proche.
-                let v = ctx.quantize(src);
+                let v = if mode.fill_mode() {
+                    // L'index 0 signifierait « répéter le point de gauche ».
+                    sprite_hardware::fill::quantize_explicit(&ctx, src)
+                } else {
+                    ctx.quantize(src)
+                };
                 if src.a < opts.alpha_threshold
                     && mode.transparency != sprite_core::Transparency::Alpha
                 {

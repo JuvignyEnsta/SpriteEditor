@@ -25,6 +25,7 @@ pub mod catalog;
 pub mod clash;
 pub mod context;
 pub mod convert;
+pub mod fill;
 pub mod ham;
 pub mod line_palette;
 pub mod model;

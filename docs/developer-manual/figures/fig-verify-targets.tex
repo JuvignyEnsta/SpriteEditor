@@ -20,7 +20,9 @@
 % capture brute 320×240, tables de niveaux de palette et YJK lues sur la
 % ligne d'étalonnage, en Z80 sur le turbo R). Depuis le 28 novembre 2026
 % (ADR-047), la cible apple2gs exécute aussi un second cas, palette par
-% ligne (gs_draw_scb, modèle avec les 200 SCB).
+% ligne (gs_draw_scb, modèle avec les 200 SCB), puis un troisième, mode
+% remplissage (même routine, modèle avec la règle de MAME et sa table
+% fillmode_init de tête de ligne, ADR-048).
 \begin{tikzpicture}[
     cell/.style={draw, rounded corners=1.5pt, font=\scriptsize, align=center, inner sep=2pt,
       minimum height=0.95cm, text width=#1},
@@ -65,7 +67,7 @@
     amigasw/amiga-sw/{\texttt{amiga\_example} (\texttt{-Fbin})\\+ bloc d'amorçage}/{vasm 68000\\ADF}/{FS-UAE 3.0.3\\A500 et A1200}/x11/{fenêtre X11 ;\\repères ; \texttt{xkill}}/{320/640 × 256\\+ \texttt{.bob}, \texttt{.iff}},
     vga/vga/{\texttt{vga\_example\_com}\\(+ \texttt{vga\_draw\_masked})}/{vasm x86\\\texttt{.COM}}/{DOSBox 0.74-3\\\texttt{svga\_s3}}/x11/{fenêtre X11\\320×200 (1:1)}/{320×200 pixels\\RVB (± 4)},
     ql/ql/{\texttt{ql\_example}\\(+ \texttt{ql\_draw\_masked})}/{vasm \texttt{-m68008}\\\texttt{-Fbin}, MDV1}/{sQLux v1.1.2, Minerva\\\texttt{-{}-boot\_cmd}}/x11/{fenêtre X11\\512×256 (1:1)}/{512/256 × 256\\couleurs exactes},
-    apple2gs/apple2gs/{\texttt{gs\_example}\\(+ \texttt{gs\_draw\_masked},\\\texttt{gs\_draw\_scb})}/{ca65 + ld65\\binaire, \$00:2000}/{MAME 0.264, apple2gs\\et apple2gsr1}/nat/{Lua : \texttt{PB}, \texttt{PC} ;\\\texttt{snapshot} 704×231}/{320×200, 2 cas × 2 ROM\\(SCB compris)\\couleurs exactes},
+    apple2gs/apple2gs/{\texttt{gs\_example}\\(+ \texttt{gs\_draw\_masked},\\\texttt{gs\_draw\_scb})}/{ca65 + ld65\\binaire, \$00:2000}/{MAME 0.264, apple2gs\\et apple2gsr1}/nat/{Lua : \texttt{PB}, \texttt{PC} ;\\\texttt{snapshot} 704×231}/{320×200, 3 cas × 2 ROM\\(SCB, remplissage)\\couleurs exactes},
     apple2/apple2/{\texttt{a2\_example}\\\texttt{a2\_lores\_example}\\\texttt{a2\_dhgr\_example}}/{vasm 6502\\binaire, \$6000}/{MAME 0.264, apple2e\\slots 4 et 6 vides}/nat/{Lua : \texttt{snapshot}\\560×192, 4 modes}/{HGR, DHGR : rendu\\NTSC de MAME ;\\LGR, DLGR : blocs}} {
     \pgfmathsetmacro{\y}{-\k*1.2}
     \node[tgt] (t\vR) at ({\colx[0]},\y) {\vT};

@@ -150,15 +150,15 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
 \begin{itemize}
   \item vingt-neuf machines éditables (les vingt-deux familles du cahier,
     plus le Sinclair QL, l'Apple //e et l'Apple IIGS ajoutés hors cahier),
-    101 modes (au
+    102 modes (au
     compte de \fichier{support-matrix.md} et de \code{cargo run -q -p
     sprite-cli -{}- profiles} du 28 novembre 2026, après l'ouverture des
     sprites matériels, puis des modes bitmap SCREEN~5 à~8 et de
-    SCREEN~10/11, sur MSX2+ et turbo~R, et de la palette par ligne de
-    l'Apple IIGS, dont
+    SCREEN~10/11, sur MSX2+ et turbo~R, puis de la palette par ligne et du
+    mode remplissage de l'Apple IIGS, dont
     \code{sw-ehb} et \code{sw-ham6} de l'Amiga OCS, \code{sw-ham8} de
     l'AGA, les cinq modes LPIXEL et ATTRIBUTE de l'Enterprise, les deux
-    modes 528~points du DAI, les deux modes du QL, les deux modes de l'Apple IIGS,
+    modes 528~points du DAI, les deux modes du QL, les trois modes de l'Apple IIGS,
     les quatre modes de l'Apple //e, et les modes \code{sw-yae},
     \code{hw-sprite-m2} et \code{sw-screen5} à \code{sw-screen8} du MSX2+
     et du turbo~R) : PC moderne ; PC MCGA/VGA mode~13h ; ZX Spectrum ;
@@ -201,7 +201,9 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
     avec une seule palette pour l'écran (16~couleurs parmi 4\,096, SCB
     à~0, ADR-042), soit avec une palette par ligne (16~palettes de
     16~couleurs, 256~entrées, une seule palette par ligne du sprite et de
-    l'écran, SCB écrit par la routine, ADR-047).
+    l'écran, SCB écrit par la routine, ADR-047), soit en mode remplissage
+    (16~couleurs, l'index~0 répétant le point de gauche, SCB \hex{\$20},
+    ADR-048).
     Plus aucune famille du catalogue n'est seulement \enquote{prévue}
     (\code{planned::MACHINES} est vide) ; restent non éditables les modes de
     \code{planned::} : modes
@@ -215,8 +217,7 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
     640×512 de l'Archimedes, mode~12h et mode~X du VGA,
     entrelacé 640×512 et palettes par bande de lignes de l'Enterprise, modes caractères et
     changement de registre par ligne du DAI, second écran (\hex{\$28000})
-    et clignotement du MODE~8 du QL, 640×200 et mode remplissage de
-    l'Apple IIGS ;
+    et clignotement du MODE~8 du QL, 640×200 de l'Apple IIGS ;
   \item scènes : pas de décor (donc pas de color clash avec un décor), pas de
     multiplexage, partage des registres de couleur contrôlé seulement par
     l'avertissement global \code{project.multiple-palettes} (pas de répartition
@@ -255,6 +256,20 @@ Ces règles reprennent \fichier{CLAUDE.md} §4 et les références
     couleurs}, qui rechargent les palettes pendant le balayage, ne sont
     pas modélisées. La règle n'est vérifiée dans les scènes que depuis le
     28~novembre 2026 au soir (\code{iigs\_one\_palette\_per\_screen\_line}) ;
+  \item Apple IIGS en mode remplissage (\code{sw-shr320-fill}, ADR-048) :
+    l'export passe le SCB de chaque ligne non vide du sprite à \hex{\$20},
+    si bien que les points~0 du \emph{décor} de ces lignes répètent aussi
+    leur voisin (matériel, signalé par le manifeste) : d'après la règle de
+    MAME, le fond nul du programme d'exemple y montre la couleur~2 à gauche
+    du sprite et prolonge sa dernière couleur à droite ; le décor n'étant
+    pas modélisé, rien ne le vérifie, et la règle n'est pas contrôlée dans
+    les scènes (contrainte du sprite, hors \code{screen\_constraint}). Le
+    départ du remplissage en tête de ligne (\code{fillmode\_init} :
+    couleur~2 pour la palette~0) vient de MAME, vérifié dans MAME
+    seulement ; l'éditeur l'évite en refusant un~0 en tête de suite. La
+    conversion et l'import n'emploient jamais l'index~0, donc ne
+    compressent pas les aplats ; le remplissage combiné aux palettes par
+    ligne n'est pas proposé ;
   \item DAI en 16~couleurs : la validation de scène ne contrôle que la
     contrainte de couleurs (\code{ColorsPerBlock}, deux couleurs par champ
     de l'image assemblée) et l'alignement sur 8~points ;
@@ -800,6 +815,25 @@ un serveur Xephyr commun) et, du \textbf{jalon~5} (en cours d'après le
     Ruptures d'API : champ \code{scb} de \code{GsExample}, variantes
     nouvelles de \code{Constraint} et de \code{BlockProblem} ; rupture
     interne de \code{run\_driver} dans \crate{sprite-verify} ;
+  \item Apple IIGS, mode remplissage (28~novembre 2026, ADR-048, hors
+    cahier) : mode \code{sw-shr320-fill} (16~couleurs, palette~0) sous la
+    nouvelle contrainte du sprite \code{Constraint::FillMode} (diagnostic
+    \code{fill.start}, réparation par la couleur de l'aplat), module
+    \code{sprite\_hardware::fill} (\code{display\_colors}, employé par
+    \code{render\_frame} ; \code{resolved\_colors}, par la conversion),
+    \code{ModeProfile::fill\_mode},
+    frame neuve à l'index~1, conversion et import sans index~0 ; format
+    \code{.gsc} à octet de ligne \hex{\$20} (\code{encode\_frame\_fill}),
+    même routine \code{gs\_draw\_scb} ; vérifiés dans MAME (ROM~03 et~01)
+    avec 0~point différent, après prise en compte de la table
+    \code{fillmode\_init} de tête de ligne de MAME ;
+    \code{planned::APPLE2GS} réduit au 640×200 ; 102~modes,
+    55~exporteurs ; 4~tests de plus, 320 au total
+    (sections~\ref{sec:mat-iigs-fill}, \ref{sec:exp-iigs},
+    \ref{sec:asm-iigs}, \ref{sec:api-apple} et~\ref{sec:verif-iigs}).
+    Ruptures d'API : variantes nouvelles de \code{Constraint} et de
+    \code{BlockProblem} ; comportements nouveaux de \code{default\_fill}
+    et de \code{render\_frame} pour ce mode ;
   \item Amiga OCS/ECS, Extra Half-Brite et HAM6 (24~novembre 2026) :
     nouvelle règle de palette \code{PaletteRule::HalfBrite} (demi-teintes
     imposées, diagnostic \code{palette.half-brite}), HAM6 en couleur directe
@@ -880,11 +914,12 @@ code :
     (\code{planned::APPLE2GS}) : le mode 640×200, une fois tranché le
     désaccord entre MAME et la documentation d'Apple sur la répartition
     des sous-palettes (MAME donne au point~0 d'un octet les couleurs
-    0--3, la documentation d'Apple les couleurs 8--11), et le mode
-    remplissage (bit~5 du SCB : la couleur~0 répète le point précédent),
-    qui rendrait la couleur d'un point dépendante de son voisin et
-    demanderait une contrainte propre ; les palettes par ligne sont
-    faites depuis le 28~novembre 2026 (ADR-047).
+    0--3, la documentation d'Apple les couleurs 8--11) ; les palettes par
+    ligne et le mode remplissage sont faits depuis le 28~novembre 2026
+    (ADR-047 et ADR-048). Restent possibles, sans demande à ce jour : le
+    remplissage combiné aux palettes par ligne (un SCB \hex{\$2n}), une
+    conversion qui compresserait les aplats en points de remplissage, et
+    la vérification sur IIGS réel de la table de tête de ligne de MAME.
   \item[Exports] copies prédécalées pour l'Oric (position au pixel) ;
     découpage aux bords de l'écran dans les routines ; programme Enterprise
     qui rende la main à EXOS (l'exemple actuel coupe le système et

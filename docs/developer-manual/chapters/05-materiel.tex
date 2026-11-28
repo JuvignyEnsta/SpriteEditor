@@ -171,6 +171,15 @@ section~\ref{sec:mat-msx2-yae}).
     ligne (code \code{line.palettes}). Règle évaluée ligne par ligne
     comme \code{HoldAndModify}, mais qui vaut aussi pour les lignes de
     l'écran : \code{screen\_constraint()} la renvoie ;
+  \item \code{Constraint::FillMode} (28~novembre 2026, hors cahier,
+    ADR-048) : mode remplissage de l'Apple IIGS
+    (\code{apple2gs/sw-shr320-fill}, section~\ref{sec:mat-iigs-fill}).
+    Variante sans paramètre : un pixel d'index~0 affiche la couleur du
+    pixel opaque de gauche (\code{fill::display\_colors}) ; le premier
+    pixel opaque d'une suite ne peut pas valoir~0 (code \code{fill.start}).
+    Règle \emph{du sprite}, évaluée ligne par ligne comme
+    \code{HoldAndModify} : \code{screen\_constraint()} l'exclut et
+    \code{attribute\_block()} renvoie \code{None} ;
   \item \code{Constraint::UniformBlockMask \{block\}} (jalon~5, ADR-035) :
     contrainte générique sur le \emph{masque} seul. Chaque bloc
     \code{block}, aligné sur l'origine du sprite, est entièrement opaque ou
@@ -242,20 +251,24 @@ contrainte de blocs de l'écran (\code{SpectrumAttributes} : 8×8 ;
 \code{ColorsPerSpriteLine}, ni \code{HoldAndModify}, ni
 \code{AppleHgrGroups}, ni \code{YjkPalette} (règle qui dépend de la
 palette de chaque sprite, que les scènes ne vérifient donc pas,
-section~\ref{sec:mat-msx2-yae}) ; \code{LinePalette} n'a pas de bloc
+section~\ref{sec:mat-msx2-yae}), ni \code{FillMode} (règle du sprite,
+section~\ref{sec:mat-iigs-fill}) ; \code{LinePalette} n'a pas de bloc
 (\code{attribute\_block()} renvoie \code{None}) mais \emph{est} une
 contrainte de l'écran, le SCB valant pour toute la ligne
 (section~\ref{sec:mat-iigs-scb}) : la règle HAM porte sur le voisin de gauche de chaque
 pixel, à l'intérieur du sprite, et ne produit ni grille de blocs ni clash
 de scène ; il en va de même des groupes de l'Apple //e, comptés en octets
 depuis le bord du sprite (\code{attribute\_block()} renvoie \code{None}
-pour ces trois variantes et pour \code{LinePalette}, si bien que \code{apple2e/sw-hgr} n'a pas de
+pour ces trois variantes, pour \code{LinePalette} et pour
+\code{FillMode}, si bien que \code{apple2e/sw-hgr} n'a pas de
 damier de blocs : sa grille 7×8 vient du champ \code{grid}) ;
 \code{ModeProfile::ham() -> Option<HamMode>} renvoie la
 variante HAM du mode, s'il en a une, et \code{ModeProfile::base\_palette()
 -> Option<(PhysicalPalette, usize)>} (28~novembre 2026) la palette
 physique et le nombre maximal des entrées de palette d'un mode direct
-(HAM ou SCREEN~10/11, listing~\ref{lst:base-palette}). Les autres
+(HAM ou SCREEN~10/11, listing~\ref{lst:base-palette}) ;
+\code{ModeProfile::fill\_mode() -> bool} (28~novembre 2026) dit si le
+mode porte \code{FillMode}. Les autres
 contraintes du jalon~5 sont donc traitées comme des contraintes \emph{de
 l'écran} : grille et damier de l'éditeur, avertissement
 \code{scene.unaligned} et clash composite des scènes (voir toutefois la
@@ -281,7 +294,10 @@ modes.
 
 \code{default\_fill(mode)} donne la valeur d'un pixel neuf : l'index
 transparent si le mode en a un, \code{Rgba8::TRANSPARENT} en direct avec alpha,
-noir opaque en direct sans alpha, index 0 sinon. \code{default\_palette(mode)}
+noir opaque en direct sans alpha, index~1 dans un mode de remplissage
+(depuis le 28~novembre 2026 : l'index~0 y répète le point de gauche et ne
+peut pas commencer une ligne, section~\ref{sec:mat-iigs-fill}), index 0
+sinon. \code{default\_palette(mode)}
 construit la palette \enquote{Palette 1} à partir de
 \code{mode.default\_palette}.
 
@@ -326,11 +342,12 @@ par \code{sw-lgr}, \code{sw-dlgr} et \code{sw-dhgr},
 section~\ref{sec:mat-a2}) puis l'Apple IIGS \code{apple2gs} (même
 famille, modèles \enquote{Apple IIGS (ROM 01)} et \enquote{Apple IIGS (ROM
 03)}, mode \code{sw-shr320}, rejoint le 28~novembre par
-\code{sw-shr320-scb}, section~\ref{sec:mat-iigs}) sont ajoutés en
+\code{sw-shr320-scb} puis \code{sw-shr320-fill},
+section~\ref{sec:mat-iigs}) sont ajoutés en
 fin de tableau, après le Falcon. Le
 tableau compte désormais \textbf{29~machines (les 22~familles du cahier,
 plus le Sinclair QL, l'Apple //e et l'Apple IIGS) et
-101~modes} (71 au décompte de \code{sprite-cli profiles} du 23~novembre
+102~modes} (71 au décompte de \code{sprite-cli profiles} du 23~novembre
 2026, après l'ajout des six modes graphiques du DAI ; puis \code{sw-ehb} et
 \code{sw-ham6} de l'Amiga OCS/ECS le 24, \code{sw-ham8} de l'AGA et les
 cinq modes LPIXEL et ATTRIBUTE de l'Enterprise le 25, puis les deux modes
@@ -339,9 +356,11 @@ et enfin la basse, la double basse et la double haute résolution de
 l'Apple //e le 26 ; 88 modes le 26~novembre au soir, puis 90 avec les
 sprites matériels du MSX2+ et du turbo~R, puis 98 le 28~novembre avec
 leurs modes bitmap SCREEN~5 à~8, 100 le même jour avec SCREEN~10/11,
-puis 101 avec le mode à palette par ligne de l'Apple IIGS :
-101 modes au décompte de \code{cargo run -q -p sprite-cli -{}- profiles}
-et 101 lignes dans \fichier{support-matrix.md}),
+puis 101 avec le mode à palette par ligne de l'Apple IIGS et 102 avec
+son mode remplissage :
+102 modes au décompte de \code{cargo run -q -p sprite-cli -{}- profiles}
+du 28~novembre 2026 et 102 lignes \enquote{export natif testé} dans
+\fichier{support-matrix.md}),
 les modes \code{sw-yjk}, \code{sw-yae}, \code{hw-sprite-m2} et
 \code{sw-screen5} à \code{sw-screen8} étant comptés pour chaque machine
 qui les partage
@@ -496,6 +515,7 @@ machine : Sinclair QL (tableau~\ref{tab:ql-modes}), Apple IIGS
 (\code{apple2gs/sw-shr320} : 16 \code{Free} parmi 4\,096, \code{Mask},
 \code{Aligned} 2, 320×200 ; \code{sw-shr320-scb} : 256 \code{Free}
 parmi 4\,096, mêmes champs, \code{LinePalette \{bank: 16\}} ;
+\code{sw-shr320-fill} : champs de \code{sw-shr320}, \code{FillMode} ;
 tableau~\ref{tab:iigs-modes}) et Apple //e
 (\code{apple2e/sw-hgr} : 6 \code{Fixed}, \code{Mask}, \code{Aligned} 7,
 140×192 points logiques, pixel 2:1, \code{AppleHgrGroups} ;
@@ -949,7 +969,13 @@ base d'un mode direct. Le même jour, la palette par ligne de l'Apple IIGS
 demandé la dixième, \code{LinePalette \{bank\}} : aucune contrainte ne
 liait les index d'une ligne entière à un même groupe d'entrées ; le module
 \code{sprite\_hardware::line\_palette} et
-\code{ModeProfile::line\_palette} l'accompagnent. La
+\code{ModeProfile::line\_palette} l'accompagnent. Son mode remplissage
+(\code{sw-shr320-fill}, ADR-048, section~\ref{sec:mat-iigs-fill}) a
+demandé la onzième, \code{FillMode}, sans paramètre : aucune règle ne
+donnait à un index la couleur de son voisin de gauche (\code{HoldAndModify}
+le fait pour une couleur directe modifiée, pas pour un index qui répète) ;
+le module \code{sprite\_hardware::fill} et
+\code{ModeProfile::fill\_mode} l'accompagnent. La
 figure~\ref{fig:jalon5-classes} rassemble les éléments publics ajoutés et
 leurs liens avec \crate{sprite-formats} ; sa quatrième colonne regroupe
 ceux du QL puis, en dessous, ceux de l'Apple //e et de l'Apple IIGS.
@@ -968,7 +994,7 @@ ceux du QL puis, en dessous, ceux de l'Apple //e et de l'Apple IIGS.
     machines ajoutées hors cahier : Sinclair QL (\fichier{profiles/ql.rs},
     \fichier{native/ql.rs}, \fichier{asm.rs}), Apple //e et Apple IIGS
     (\fichier{profiles/apple2.rs}, \fichier{profiles/apple2gs.rs},
-    \fichier{line\_palette.rs}, \fichier{native/apple2.rs},
+    \fichier{line\_palette.rs}, \fichier{fill.rs}, \fichier{native/apple2.rs},
     \fichier{native/apple2gs.rs}, \fichier{asm.rs}).}
   \label{fig:jalon5-classes}
 \end{figure}
@@ -2961,12 +2987,14 @@ et~03 (exigence M25 de \fichier{traceability.md}, ADR-042). Le profil
 \code{apple2gs} (\fichier{profiles/apple2gs.rs}, famille
 \enquote{Apple}, modèles \enquote{Apple IIGS (ROM 01)} et \enquote{Apple
 IIGS (ROM 03)}) ouvre la super haute résolution (SHR) en 320~points, en
-sprites \emph{logiciels} masqués, sous deux modes : \code{sw-shr320},
+sprites \emph{logiciels} masqués, sous trois modes : \code{sw-shr320},
 palette~0 pour tout l'écran (référence \code{[iigs-shr]}
 \cite{iigs-hwref,a2-mame}), et, depuis le 28~novembre 2026,
 \code{sw-shr320-scb}, \textbf{une palette par ligne} (référence
 \code{[iigs-scb]}, exigence M25b, ADR-047,
-section~\ref{sec:mat-iigs-scb}). Le matériel est le même :
+section~\ref{sec:mat-iigs-scb}), puis \code{sw-shr320-fill}, le
+\textbf{mode remplissage} (référence \code{[iigs-fill]}, exigence M25c,
+ADR-048, section~\ref{sec:mat-iigs-fill}). Le matériel est le même :
 
 \begin{itemize}
   \item \textbf{image} : \hex{\$E1:2000}, 200~lignes de
@@ -2984,7 +3012,8 @@ section~\ref{sec:mat-iigs-scb}). Le matériel est le même :
     \code{sw-shr320} les met \textbf{tous à~0} (palette~0 et mode 320 sur
     tout l'écran), \code{sw-shr320-scb} écrit dans celui de chaque ligne
     non vide du sprite son numéro de palette, bits 7 à~4 nuls (mode 320,
-    ni interruption ni remplissage) ;
+    ni interruption ni remplissage), et \code{sw-shr320-fill} y écrit
+    \hex{\$20} (remplissage, palette~0) ;
   \item \textbf{palettes} : 16 palettes de 16~mots en \hex{\$E1:9E00}
     (32~octets par palette, palette~$n$ en $\hex{\$E1:9E00} + 32n$, soit
     256~couleurs au plus à l'écran) ; une couleur est un mot \hex{\$0RGB} en
@@ -3005,9 +3034,10 @@ section~\ref{sec:mat-iigs-scb}). Le matériel est le même :
   \centering
   \footnotesize
   \caption[Modes de l'Apple IIGS]{Modes de l'Apple IIGS
-    (\code{profiles::apple2gs::MODES = \&[SHR320, SHR320\_SCB]},
-    constantes privées ; \code{SHR320\_SCB} reprend les champs de
-    \code{SHR320} par \code{..SHR320}).}
+    (\code{profiles::apple2gs::MODES = \&[SHR320, SHR320\_SCB,
+    SHR320\_FILL]}, constantes privées ; \code{SHR320\_SCB} et
+    \code{SHR320\_FILL} reprennent les champs de \code{SHR320} par
+    \code{..SHR320}).}
   \label{tab:iigs-modes}
   \begin{tabularx}{\linewidth}{@{}lX@{}}
     \toprule
@@ -3029,13 +3059,19 @@ section~\ref{sec:mat-iigs-scb}). Le matériel est le même :
     \code{constraints} & \code{\&[Constraint::LinePalette \{ bank: 16 \}]} \\
     \code{default\_palette} & \code{\&SHR320\_SCB\_DEFAULT} (\code{[u32; 256]}) : \code{SHR320\_DEFAULT} répétée dans les 16~palettes, calculée à la compilation par une boucle \code{while} dans un bloc \code{const} \\
     \code{references} & \code{["iigs-scb", "iigs-shr"]} \\
+    \midrule
+    \multicolumn{2}{@{}l}{\emph{\code{SHR320\_FILL} (champs différents ; les autres sont ceux de \code{SHR320})}} \\
+    \code{id}, \code{name} & \code{sw-shr320-fill}, \enquote{Logiciel, super haute résolution 320×200, mode remplissage (index 0 = point de gauche)} \\
+    \code{constraints} & \code{\&[Constraint::FillMode]} \\
+    \code{references} & \code{["iigs-fill", "iigs-shr"]} \\
     \bottomrule
   \end{tabularx}
 \end{table}
 
 \paragraph{Fonction publique.} \code{pixels\_per\_byte(mode\_id: \&str) ->
-Option<u32>} renvoie \code{Some(2)} pour \code{sw-shr320} et
-\code{sw-shr320-scb} (\code{matches!}) et \code{None} sinon : c'est le
+Option<u32>} renvoie \code{Some(2)} pour \code{sw-shr320},
+\code{sw-shr320-scb} et \code{sw-shr320-fill} (\code{matches!}) et
+\code{None} sinon : c'est le
 seul test d'appartenance au IIGS des exporteurs \code{gs-shr} et
 \code{gs-asm} (section~\ref{sec:exp-iigs}). Le test \code{shr320\_mode}
 vérifie, pour \code{MODES[0]}, l'écran 320×200, les 16~entrées de la
@@ -3046,7 +3082,9 @@ palette par défaut et l'invariant $320 / \mathit{points\_par\_octet} =
 palette} pour l'écran (SCB à~0) : 16~couleurs parmi 4\,096, exactement
 comme les autres modes indexés libres, sans rien changer au modèle. Le
 \textbf{mode remplissage} (la couleur~0 répète le point précédent)
-rendrait la couleur d'un point dépendante de son voisin : il reste prévu.
+rendait la couleur d'un point dépendante de son voisin : d'abord prévu,
+il a été ouvert le 28~novembre 2026 sous son propre mode
+(section~\ref{sec:mat-iigs-fill}).
 Le \textbf{mode 640} n'est pas exposé : MAME attribue au point~0 d'un
 octet les couleurs 0--3 de la palette, au point~1 les couleurs 4--7, au
 point~2 les couleurs 8--11 et au point~3 les couleurs 12--15, alors que la
@@ -3273,16 +3311,257 @@ ces lignes s'affiche avec la palette du sprite. C'est le comportement du
 matériel, que le manifeste et les manuels signalent (ADR-047).
 Vérification dans MAME, ROM~03 et~01 : section~\ref{sec:verif-iigs}.
 
-\paragraph{Modes prévus.} \code{planned::APPLE2GS} garde deux entrées :
-\enquote{Super haute résolution 640×200} (\enquote{640×200, 4 couleurs
-par point selon sa colonne (sous-palettes de 4).}, note \enquote{MAME et
-la documentation d'Apple ne répartissent pas les sous-palettes de la même
-façon : à vérifier.}) et \enquote{Mode remplissage} (\enquote{SCB bit 5 :
-la couleur 0 répète le point précédent (fill mode).}, note \enquote{Les
-palettes par ligne sont éditables (sw-shr320-scb) ; les images « 3200
-couleurs » (palettes rechargées pendant le balayage) ne sont pas un mode
-matériel.}). L'entrée \enquote{Palettes par ligne, mode remplissage} du
-26~novembre 2026 a été réduite au seul remplissage le 28~novembre.
+\subsubsection{Mode remplissage : \code{sw-shr320-fill} (ADR-048)}
+\label{sec:mat-iigs-fill}
+
+Référence \code{[iigs-fill]} de \fichier{verification.md} (\emph{Apple
+IIGS Hardware Reference} \cite{iigs-hwref}, MAME~0.264
+\code{screen\_update\_GS} et table \code{fillmode\_init} \cite{a2-mame},
+code lu le 28~novembre 2026), exigence M25c, vérifiée le même jour.
+
+\paragraph{Règle du VGC.} Sur une ligne dont le SCB a le bit~5 (mode 320
+seulement : MAME ignore ce bit en mode 640), un point de valeur~\textbf{0}
+n'affiche pas l'entrée~0 de la palette mais \textbf{le dernier quartet
+non nul de la ligne} : un aplat ne coûte que son bord gauche, les points
+suivants restant à~0 en mémoire. Le test porte sur le quartet
+\emph{brut}, avant l'ajout du numéro de palette ($16 \times
+(\mathrm{SCB} \mathbin{\&} 15)$), et c'est ce quartet que MAME retient
+(\code{last\_pixel}). En tête de ligne, faute de point précédent, MAME
+remplit avec \code{fillmode\_init[SCB \& \$1F]} : la couleur~$n$ pour la
+palette~$n$, \textbf{sauf la palette~0, qui démarre à la couleur~2}
+(tableau~\ref{tab:iigs-fill-init}). Le commentaire de MAME attribue
+cette table à des tests sur matériel ; nous l'avons mesurée dans MAME
+(point \hex{\$1BB}, entrée~2 de la palette de test, en tête des lignes
+de remplissage, ROM~03 et~01), pas sur un IIGS réel.
+
+\begin{table}[htbp]
+  \centering
+  \footnotesize
+  \caption[Apple IIGS : départ du remplissage en tête de ligne]{Quartet
+    de départ du remplissage selon \code{SCB \& \$1F} (MAME~0.264,
+    \code{fillmode\_init} ; constante \code{FILL\_INIT: [u8; 32]} de
+    \fichier{crates/sprite-verify/src/apple2gs.rs}).}
+  \label{tab:iigs-fill-init}
+  \begin{tabular}{@{}lccccccc@{}}
+    \toprule
+    \code{SCB \& \$1F} & 0 & 1 & 2 & \dots & 15 & 16--31 \\
+    \midrule
+    quartet de départ & \textbf{2} & 1 & 2 & \dots & 15 & 0--15 (= valeur $-$ 16) \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Modèle de l'éditeur.} Le mode garde le modèle indexé de
+\code{sw-shr320} (16~couleurs, palette~0) ; l'index~\textbf{0} d'un
+sprite y est un \textbf{point de remplissage}, exactement comme dans la
+mémoire vidéo, et sa couleur affichée se calcule de gauche à droite sur
+la ligne. Les outils de dessin ne changent pas : peindre l'index~0 crée
+un aplat qui prolonge la couleur de gauche. Le premier point opaque d'une
+\emph{suite} (bord gauche du sprite, ou point qui suit un point
+transparent) ne peut pas valoir~0 : son voisin de gauche serait le décor,
+inconnu de l'éditeur. Grâce à cette règle, l'éditeur ne dépend pas de la
+table de tête de ligne, qui ne concerne que les points du décor (ADR-048).
+La contrainte est une nouvelle variante sans paramètre, la onzième :
+
+\begin{lstlisting}[language=Rust,caption={[Mode \code{sw-shr320-fill}]Constante
+  \code{SHR320\_FILL} (\fichier{crates/sprite-hardware/src/profiles/apple2gs.rs},
+  copie exacte).},label={lst:shr320-fill}]
+/// Super haute résolution 320×200 en mode remplissage (palette 0).
+const SHR320_FILL: ModeProfile = ModeProfile {
+    id: "sw-shr320-fill",
+    name: "Logiciel, super haute résolution 320×200, mode remplissage (index 0 = point de gauche)",
+    constraints: &[Constraint::FillMode],
+    notes: "Mode remplissage (SCB bit 5) : un point d'index 0 affiche la couleur du point de gauche, \
+            les aplats ne coûtent que leur bord gauche ; l'entrée 0 de la palette n'est jamais \
+            affichée. Le premier point opaque de chaque suite doit avoir une couleur (1 à 15). \
+            L'export écrit SCB = $20 (remplissage, palette 0) sur les lignes du sprite : le décor de \
+            ces lignes passe aussi en remplissage. 2 points par octet, 160 octets par ligne en \
+            $E1:2000. Ratio de pixel approché.",
+    references: &["iigs-fill", "iigs-shr"],
+    ..SHR320
+};
+\end{lstlisting}
+
+\begin{itemize}
+  \item \code{Constraint::FillMode} : règle \emph{du sprite}, comme
+    \code{HoldAndModify} ; \code{attribute\_block()} renvoie \code{None}
+    et \code{screen\_constraint()} l'exclut (pas de damier, pas de
+    contrôle de scène) ;
+  \item \code{ModeProfile::fill\_mode() -> bool}, vrai si
+    \code{constraints} contient \code{Constraint::FillMode}, est le seul test qu'emploient le rendu, la conversion, l'import,
+    l'exporteur et l'interface (survol et palette :
+    \enquote{\texttt{index 0 (remplissage)}} et \enquote{\texttt{index 0
+    (remplissage : répète le point de gauche)}} ; dialogue d'informations
+    du mode : \enquote{\texttt{remplissage : l'index 0 répète la couleur du
+    point de gauche ; le premier point de chaque suite a une couleur}}) ;
+  \item \code{model::default\_fill} renvoie \textbf{1} pour un mode de
+    remplissage (bras \code{(ColorModel::Indexed \{ .. \}, \_) if
+    mode.fill\_mode() => 1}, placé avant le bras général qui renvoie~0) :
+    une frame neuve remplie de~0 commencerait chaque ligne par un point de
+    remplissage et serait aussitôt non conforme.
+\end{itemize}
+
+\paragraph{Module \code{fill}.} \fichier{crates/sprite-hardware/src/fill.rs}
+réunit la règle, partagée par le rendu, le validateur, la réparation et
+la conversion : la constante \code{FILL: Px = 0},
+\code{display\_colors} et \code{resolved\_colors}
+(listing~\ref{lst:fill-display}),
+\code{start\_points(frame, t, y) -> Vec<Point>} (points~0 en début de
+suite sur la ligne~$y$ : opaques, de voisin de gauche transparent ou hors
+du sprite), \code{replacement(frame, t, p) -> Px} (premier index non nul
+à droite de~$p$ dans la même suite, sinon~1) et
+\code{quantize\_explicit(ctx, c) -> Px} (entrée la plus proche de~$c$
+parmi les index 1 à~15, jamais le remplissage ; écart quadratique RVB,
+\code{min\_by\_key} donc plus petit index à égalité). Le test
+\code{fill\_propagates\_left\_colour} vérifie la ligne de la
+figure~\ref{fig:iigs-fill}, y compris les couleurs résolues.
+
+\begin{lstlisting}[language=Rust,caption={[\code{fill::display\_colors} et
+  \code{resolved\_colors}]Fonctions \code{display\_colors},
+  \code{resolved\_colors} et \code{colors} (privée)
+  (\fichier{crates/sprite-hardware/src/fill.rs}, copie exacte).},label={lst:fill-display}]
+/// Couleurs affichées d'une frame en mode remplissage, ligne par ligne
+/// (`None` = point transparent) ; un point 0 en début de suite, dont la
+/// couleur dépend du décor, est rendu en [`INVALID_COLOR`].
+pub fn display_colors(frame: &Frame, ctx: &ColorContext, t: Transparency) -> Vec<Option<Rgba8>> {
+    colors(frame, ctx, t, false)
+}
+
+/// Comme [`display_colors`], mais un point 0 en début de suite prend la
+/// couleur que lui donnerait la réparation ([`replacement`]) : couleurs de
+/// départ d'une conversion, qui ne doit pas propager une couleur invalide.
+pub fn resolved_colors(frame: &Frame, ctx: &ColorContext, t: Transparency) -> Vec<Option<Rgba8>> {
+    colors(frame, ctx, t, true)
+}
+
+fn colors(frame: &Frame, ctx: &ColorContext, t: Transparency, resolve: bool) -> Vec<Option<Rgba8>> {
+    let size = frame.size();
+    let mut out = Vec::with_capacity((size.width * size.height) as usize);
+    for y in 0..size.height as i32 {
+        let mut last: Option<Rgba8> = None;
+        for x in 0..size.width as i32 {
+            let p = Point::new(x, y);
+            if !frame.is_opaque(p, t) {
+                last = None;
+                out.push(None);
+                continue;
+            }
+            let v = frame.pixels.get(p).unwrap_or(0);
+            let c = if v == FILL {
+                last.unwrap_or_else(|| {
+                    if resolve {
+                        ctx.rgba(replacement(frame, t, p))
+                    } else {
+                        INVALID_COLOR
+                    }
+                })
+            } else {
+                ctx.rgba(v)
+            };
+            last = Some(c);
+            out.push(Some(c));
+        }
+    }
+    out
+}
+\end{lstlisting}
+
+\noindent Les deux fonctions publiques délèguent à la fonction privée
+\code{colors}, dont le paramètre \code{resolve} ne change que le sort
+d'un point~0 en début de suite. Le résultat est rangé ligne par ligne
+($y \times w + x$). Un point transparent remet \code{last} à
+\code{None} : le décor visible à travers le masque n'est pas connu, et
+la suite suivante repart sans couleur. Pour l'affichage
+(\code{display\_colors}), \code{INVALID\_COLOR} (magenta,
+\fichier{context.rs}) rend visible le point fautif que signale
+\code{fill.start}. Pour une conversion (\code{resolved\_colors}), ce
+point prend la couleur que lui donnerait la réparation
+(\code{replacement}), et l'aplat qui le suit avec lui : propager le
+magenta ferait de \hex{\$F0F} une couleur du dessin, que la conversion
+ajouterait à la palette (défaut relevé le 28~novembre 2026, avant la
+création de \code{resolved\_colors}, sur \code{convert -{}-repair}).
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/fig-iigs-fill.tex}}
+  \caption[Apple IIGS : mode remplissage]{Apple IIGS, mode remplissage
+    (\code{sw-shr320-fill}) : en haut, \code{fill::display\_colors} sur la
+    ligne du test \code{fill\_propagates\_left\_colour}, puis diagnostic
+    \code{fill.start} et réparation ; en bas, règle de MAME en tête de
+    ligne (\code{fillmode\_init}), appliquée par le modèle de
+    \crate{sprite-verify} au fond \hex{\$3C05} (\fichier{fill.rs},
+    \fichier{validate.rs}, \fichier{repair.rs},
+    \fichier{sprite-verify/src/apple2gs.rs}).}
+  \label{fig:iigs-fill}
+\end{figure}
+
+\paragraph{Rendu.} \code{sprite\_render::render\_frame} a une branche
+propre : si \code{ctx.mode.fill\_mode()}, elle copie le résultat de
+\code{display\_colors} dans l'image (\code{None} laissé transparent) et
+s'arrête là. Comme la vue, la table lumineuse, les vignettes, les scènes
+et l'atlas PNG passent par \code{render\_frame}, tous montrent les
+couleurs propagées et non l'entrée~0 de la palette
+(section~\ref{sec:rendu}).
+
+\paragraph{Validation.} \code{block\_issues} prend des blocs d'une ligne
+de la largeur de la frame et compte les \code{start\_points} de chaque
+ligne : s'il y en a, un diagnostic \code{fill.start}, de sévérité
+erreur, avec \code{BlockProblem::FillStart \{ pixels \}}. Message :
+\enquote{\texttt{ligne $y$ : $n$ point(s) de remplissage (index 0) au
+début d'une suite ; leur couleur serait celle du décor à gauche du
+sprite}} ; suggestion : \enquote{\texttt{donner une couleur (index 1 à
+15) au premier point de chaque suite (réparation assistée : couleur de
+l'aplat)}}. Le test \code{fill\_mode\_positive\_and\_negative}
+(\fichier{validate.rs}) peint 7, 0, 0, 9, 0, 0, 0, 3 sur un sprite 8×1
+(conforme), puis~0 au point (0, 0) et efface le point (3, 0) : seul
+\code{fill.start} est produit, avec \enquote{\texttt{2 point(s) de
+remplissage}} dans le message.
+
+\paragraph{Réparation.} \code{repair\_frame} a une branche
+\code{FillMode} : pour chaque ligne signalée, chaque point de
+\code{start\_points} prend la valeur de \code{replacement}, si bien que
+l'aplat garde sa couleur ; action \enquote{\texttt{$n$ point(s) de
+remplissage en début de suite remplacés par la couleur de leur aplat}} ;
+\code{choose\_kept} ne retire rien (\code{usize::MAX}). Dans le test
+ci-dessus, le point (0, 0), suivi de deux~0 puis du point transparent,
+devient~1, et le point (4, 0) prend le~3 de la fin de sa suite.
+
+\paragraph{Conversion et import.} Une source en mode remplissage est
+rendue par \code{resolved\_colors} (fonction privée \code{render} de
+\fichier{convert.rs}) : la conversion vers un autre mode part donc des
+couleurs vraiment affichées, un point~0 en tête de suite recevant la
+couleur de sa réparation au lieu du magenta. Vers \code{sw-shr320-fill},
+\code{convert\_frame} quantifie chaque pixel par
+\code{fill::quantize\_explicit} au lieu de \code{ctx.quantize}, et la
+construction d'une palette libre (\code{build\_palette}) réserve
+l'entrée~0, conservée à la valeur de la palette par défaut, comme
+l'entrée transparente d'un mode à index transparent : l'entrée~0 n'est
+jamais affichée. Le test \code{rgba\_to\_iigs\_fill\_never\_uses\_index\_0}
+convertit le projet RGBA de test sans erreur et vérifie qu'aucun pixel
+opaque ne vaut~0. \code{import\_image} (\fichier{import.rs}) fait de
+même : entrée~0 réservée lors de la reconstruction de la palette,
+\code{quantize\_explicit} pour chaque pixel. La conversion n'emploie donc
+jamais le remplissage pour compresser un aplat : elle donne une image
+conforme, que l'utilisateur peut ensuite alléger en peignant des~0.
+
+\paragraph{Export.} \code{gs-shr} et \code{gs-asm} reprennent le format
+\code{.gsc} et la routine \code{gs\_draw\_scb} de la palette par ligne,
+avec l'octet de ligne \hex{\$20} (remplissage, palette~0)
+(sections~\ref{sec:exp-iigs} et~\ref{sec:asm-iigs}) : aucune nouvelle
+routine. Le SCB valant pour toute la ligne, les points~0 du \emph{décor}
+de ces lignes répètent aussi leur voisin, ce que dit le manifeste. Le
+remplissage combiné aux palettes par ligne n'est pas proposé (un mode de
+plus, sans demande, ADR-048). Vérification dans MAME, ROM~03 et~01,
+0~point différent : section~\ref{sec:verif-iigs}.
+
+\paragraph{Modes prévus.} \code{planned::APPLE2GS} ne garde qu'une
+entrée : \enquote{Super haute résolution 640×200} (\enquote{640×200, 4
+couleurs par point selon sa colonne (sous-palettes de 4).}, note
+\enquote{MAME et la documentation d'Apple ne répartissent pas les
+sous-palettes de la même façon : à vérifier.}). L'entrée
+\enquote{Palettes par ligne, mode remplissage} du 26~novembre 2026 a été
+réduite au seul remplissage le 28~novembre, puis retirée le même jour à
+l'ouverture de \code{sw-shr320-fill}.
 
 \subsection{Apple //e : haute, basse et double résolutions (ajout hors cahier)}
 \label{sec:mat-a2}
@@ -3774,6 +4053,7 @@ couvertes par aucune erreur de \code{before}. C'est la règle du mode strict
   \code{ham.unreachable} & erreur & pixels d'une ligne inaccessibles en Hold-And-Modify : ni couleur de base, ni une seule composante changée par rapport au pixel de gauche, ou \enquote{modifier} en début de segment ; en HAM8, aussi une composante dont les 2~bits faibles diffèrent (\code{BlockProblem::HamUnreachable}, Amiga HAM6 et HAM8 ; un diagnostic par ligne ; jalon~5) \\
   \code{a2.hgr.groups} & erreur & Apple //e, haute résolution (\code{AppleHgrGroups}, \code{BlockProblem::HgrGroups \{byte\}}) : violet ou vert et bleu ou orange dont les points allumés tombent dans le même octet de 7~points de l'écran ; un diagnostic par octet fautif, région = points logiques qui touchent l'octet (hors cahier, 26~novembre 2026) \\
   \code{line.palettes} & erreur & Apple IIGS à palette par ligne (\code{LinePalette}, \code{BlockProblem::LinePalettes \{count\}}) : pixels opaques d'une même ligne du sprite dans plusieurs palettes (\code{index / 16} différents) ; un diagnostic par ligne, message qui énumère les palettes (hors cahier, 28~novembre 2026) \\
+  \code{fill.start} & erreur & Apple IIGS en mode remplissage (\code{FillMode}, \code{BlockProblem::FillStart \{pixels\}}) : points d'index~0 au début d'une suite (bord gauche du sprite ou après un point transparent), dont la couleur serait celle du décor ; un diagnostic par ligne (hors cahier, 28~novembre 2026) \\
   \midrule
   \multicolumn{3}{@{}l}{\emph{Codes de scène} (\fichier{scene.rs}, \code{location.scene} renseigné)} \\
   \code{scene.missing-sprite} & erreur & aucun sprite ne porte l'identifiant du placement \\
@@ -3842,7 +4122,11 @@ règle de comptage :
     blocs d'une ligne ; elle compte les palettes distinctes des index de
     \code{usage} (\code{line\_palette::banks}) et produit un
     \code{line.palettes} (\code{BlockProblem::LinePalettes \{count\}}) dès
-    qu'il y en a plus d'une (section~\ref{sec:mat-iigs-scb}).
+    qu'il y en a plus d'une (section~\ref{sec:mat-iigs-scb}) ;
+  \item \code{FillMode} (hors cahier, ADR-048) prend les mêmes blocs
+    d'une ligne et compte les points de \code{fill::start\_points} ; s'il
+    y en a, un \code{fill.start} (\code{BlockProblem::FillStart
+    \{pixels\}}) par ligne (section~\ref{sec:mat-iigs-fill}).
 \end{itemize}
 
 Comme pour les autres contraintes, une largeur de sprite non multiple du bloc
@@ -4013,7 +4297,7 @@ CPC Plus) ne sont pas rendues : \code{render\_scene} dessine seulement les
 sprites sur un fond.
 
 \code{BrightHalves} et \code{YjkGroups} sont vérifiées en scène depuis le
-23~novembre 2026, \code{LinePalette} (Apple IIGS) depuis le 28~novembre ; \code{UniformBlockMask} ne l'est pas, faute d'être la
+23~novembre 2026, \code{LinePalette} (Apple IIGS) depuis le 28~novembre ; \code{FillMode} (Apple IIGS), règle du sprite, ne l'est pas : une scène en \code{sw-shr320-fill} montre les couleurs propagées de chaque sprite (\code{render\_frame}), mais ni les points~0 du décor ni l'effet d'un sprite sur le reste de sa ligne d'écran ne sont modélisés ; \code{UniformBlockMask} ne l'est pas, faute d'être la
 contrainte d'écran du mode (section~\ref{sec:mat-dai}) : sur une scène DAI
 en 16~couleurs, seules les deux couleurs par champ de l'image assemblée et
 l'alignement sur 8~points sont contrôlés. Auparavant, l'image assemblée numérotait les codes par
@@ -4186,12 +4470,21 @@ silencieusement. Réparations disponibles :
     pixel(s) recolorés)}} ; \code{choose\_kept} ne retire rien
     (\code{usize::MAX}) ; test
     \code{validate::tests::line\_palette\_positive\_and\_negative}
-    (section~\ref{sec:mat-iigs-scb}).
+    (section~\ref{sec:mat-iigs-scb}) ;
+  \item \code{FillMode} (Apple IIGS, hors cahier, ADR-048) → branche
+    propre de \code{repair\_frame} : pour chaque ligne signalée, chaque
+    point de \code{fill::start\_points} prend la valeur de
+    \code{fill::replacement} (premier index non nul à sa droite dans la
+    suite, sinon~1) ; action \enquote{\texttt{n point(s) de remplissage en
+    début de suite remplacés par la couleur de leur aplat}} ;
+    \code{choose\_kept} ne retire rien (\code{usize::MAX}) ; test
+    \code{validate::tests::fill\_mode\_positive\_and\_negative}
+    (section~\ref{sec:mat-iigs-fill}).
 \end{itemize}
 
 Le commentaire de module \code{//!} de \fichier{repair.rs} énumère toutes
-ces réparations, y compris celles des groupes HGR de l'Apple //e et de la
-palette par ligne du IIGS ; \code{repair\_yjk}, \code{repair\_yae},
+ces réparations, y compris celles des groupes HGR de l'Apple //e, de la
+palette par ligne et du mode remplissage du IIGS ; \code{repair\_yjk}, \code{repair\_yae},
 \code{repair\_uniform\_mask} et \code{repair\_line\_palette} ont chacune
 leur commentaire \code{///}.
 
@@ -4334,6 +4627,17 @@ Points à connaître :
     \code{repair\_blocks} (test
     \code{rgba\_to\_iigs\_line\_palettes\_is\_compliant},
     section~\ref{sec:mat-iigs-scb}) ;
+  \item vers l'Apple IIGS en mode remplissage (\code{apple2gs/sw-shr320-fill},
+    \code{FillMode}, 28~novembre 2026), \code{build\_palette} réserve
+    l'entrée~0 (gardée à la valeur de la palette par défaut, comme une
+    entrée transparente) et chaque pixel prend l'entrée la plus proche
+    parmi les index 1 à~15 (\code{fill::quantize\_explicit}) : la
+    conversion n'emploie jamais le remplissage et ne produit donc aucun
+    \code{fill.start} (test \code{rgba\_to\_iigs\_fill\_never\_uses\_index\_0}) ;
+    à l'inverse, une \emph{source} en mode remplissage est rendue par
+    \code{fill::resolved\_colors} (fonction privée \code{render}), avec
+    ses couleurs propagées et, pour un~0 en tête de suite, la couleur de
+    sa réparation (section~\ref{sec:mat-iigs-fill}) ;
   \item la réparation des blocs n'est appliquée que si
     \code{ConversionOptions::repair\_blocks} est vrai et que le mode cible a des
     contraintes ;
@@ -4457,8 +4761,9 @@ ADR-034, et enfin le DAI avec ses modes graphiques, ADR-035, complétés
 par le 528~points, ADR-040). Les modes prévus des machines ajoutées hors
 cahier --- Sinclair QL (\code{planned::QL} : second écran et
 clignotement) et Apple IIGS
-(\code{planned::APPLE2GS} : 640×200 et mode remplissage ; les
-palettes par ligne sont éditables depuis le 28~novembre 2026, ADR-047) ; l'Apple //e n'en a plus depuis l'ouverture de ses trois
+(\code{planned::APPLE2GS} : 640×200 seulement ; les
+palettes par ligne et le mode remplissage sont éditables depuis le
+28~novembre 2026, ADR-047 et ADR-048) ; l'Apple //e n'en a plus depuis l'ouverture de ses trois
 modes à 16~couleurs, ADR-044 ---, les modes
 prévus du DAI (\code{planned::DAI} : modes caractères,
 changement de registre par ligne), ceux de
@@ -4632,7 +4937,9 @@ pas diverger du code.
     ADR-029 et ADR-035 ; \code{YjkPalette}, ADR-046, exclue de
     \code{screen\_constraint} parce qu'elle dépend de la palette de chaque
     sprite ; \code{LinePalette}, ADR-047, incluse parce que le SCB vaut
-    pour toute la ligne de l'écran). Une contrainte d'écran est vérifiée
+    pour toute la ligne de l'écran ; \code{FillMode}, ADR-048, exclue
+    parce que l'éditeur n'en contrôle que la conséquence \emph{dans} le
+    sprite). Une contrainte d'écran est vérifiée
     sur l'image assemblée de la scène (\code{composite\_clash},
     \fichier{scene.rs}), dont \code{CompositeKind::for\_mode} choisit ce
     que garde chaque pixel : rang du code matériel (\code{Codes}, par

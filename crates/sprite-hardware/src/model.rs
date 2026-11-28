@@ -439,6 +439,10 @@ pub enum Constraint {
         /// Entrées par palette (16 sur le IIGS).
         bank: u8,
     },
+    /// Mode remplissage de l'Apple IIGS (voir [`crate::fill`]) : un point
+    /// d'index 0 affiche la couleur du point de gauche ; le premier point
+    /// opaque d'une suite ne peut pas valoir 0 (son voisin est le décor).
+    FillMode,
     /// Chaque bloc `block` est **entièrement opaque ou entièrement
     /// transparent** (ex. champs 8×1 du DAI en 16 couleurs : la routine
     /// écrit le champ entier, avant-plan et fond, ou le saute ; un masque
@@ -558,8 +562,14 @@ impl ModeProfile {
             Constraint::ColorsPerSpriteLine { .. }
             | Constraint::HoldAndModify(_)
             | Constraint::AppleHgrGroups
-            | Constraint::LinePalette { .. } => None,
+            | Constraint::LinePalette { .. }
+            | Constraint::FillMode => None,
         })
+    }
+
+    /// Vrai pour le mode remplissage de l'Apple IIGS.
+    pub fn fill_mode(&self) -> bool {
+        self.constraints.contains(&Constraint::FillMode)
     }
 
     /// Entrées par palette d'un mode à palette par ligne (Apple IIGS).
@@ -611,6 +621,7 @@ impl ModeProfile {
                     | Constraint::HoldAndModify(_)
                     | Constraint::AppleHgrGroups
                     | Constraint::YjkPalette
+                    | Constraint::FillMode
             )
         })
     }
@@ -663,12 +674,16 @@ impl MachineProfile {
 }
 
 /// Valeur de pixel d'un sprite neuf : transparent si le mode le permet
-/// (index transparent, alpha nul), sinon index 0 ou noir opaque.
+/// (index transparent, alpha nul), sinon index 0 (1 en mode remplissage)
+/// ou noir opaque.
 pub fn default_fill(mode: &ModeProfile) -> sprite_core::Px {
     match (mode.color, mode.transparency) {
         (_, Transparency::Index(t)) => t,
         (ColorModel::Direct { .. }, Transparency::Alpha) => Rgba8::TRANSPARENT.to_u32(),
         (ColorModel::Direct { .. }, _) => Rgba8::BLACK.to_u32(),
+        // Remplissage (IIGS) : l'index 0 répète le point de gauche, il ne
+        // peut pas commencer une ligne ; une frame neuve prend l'index 1.
+        (ColorModel::Indexed { .. }, _) if mode.fill_mode() => 1,
         (ColorModel::Indexed { .. }, _) => 0,
     }
 }

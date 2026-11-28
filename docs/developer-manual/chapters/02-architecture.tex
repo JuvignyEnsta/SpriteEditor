@@ -46,7 +46,7 @@ L'arborescence réelle diffère légèrement de la proposition de
 vide ; le seul test d'intégration est
 \fichier{crates/sprite-formats/tests/workflow.rs}. Les décisions
 d'architecture sont consignées dans
-\fichier{docs/developer/architecture-decisions.md} (ADR-001 à ADR-047) et la
+\fichier{docs/developer/architecture-decisions.md} (ADR-001 à ADR-048) et la
 traçabilité des exigences dans \fichier{docs/requirements/traceability.md}.
 Le répertoire \fichier{examples/} contient trois projets d'exemple
 (\fichier{c64-multicolore.rsprite}, \fichier{msx1-scene.rsprite},
@@ -97,13 +97,14 @@ respecte (\fichier{crates/sprite-hardware/src/lib.rs}).
     \midrule
     \code{model} & types descriptifs : \code{SupportLevel}, \code{SpriteKind}, \code{PaletteColor}, \code{PhysicalPalette}, \code{SlotRole}, \code{PaletteRule}, \code{ColorModel}, \code{SizeRule}, \code{Constraint}, \code{HardwareLimits}, \code{PixelAspect}, \code{ModeProfile}, \code{PlannedMode}, \code{MachineProfile} ; fonctions \code{default\_fill}, \code{default\_palette}, \code{expand\_level}, \code{reduce\_level} \\
     \code{catalog} & tableau \code{IMPLEMENTED}, \code{machines()}, \code{find\_machine}, \code{find\_mode} \\
-    \code{profiles} & \code{pc}, \code{spectrum}, \code{c64}, \code{cpc}, \code{msx1}, \code{ti99}, \code{msx2}, \code{cpcplus} (avec \code{magnification\_register}), \code{amiga} (\code{aga}, \code{planes}, \code{is\_hires}, \code{palette\_registers}, \code{half\_brite}), \code{sam}, \code{atari} (\code{hardware\_word}, \code{FALCON\_MODES}, \code{falcon\_vsetrgb}), \code{next} (\code{palette\_bytes}), \code{thomson} (\code{EF9369}, \code{ef9369\_bytes}, \code{rgb4}, \code{TO9\_MODES}), \code{oric} (\code{decode\_cell}) ; au jalon~5 \code{vga} (\code{dac\_bytes}), \code{archimedes} (\code{MODE13\_PALETTE}, \code{mode13\_rgb4}, \code{vdu19\_rgb}), \code{msx2plus}, \code{enterprise} (\code{NickDisplay}, \code{NickLayout}, \code{layout}, \code{pixels\_per\_byte}, \code{nick\_color}, \code{code\_of\_nick}, \code{fixbias}), \code{dai} (\code{PALETTE}, \code{DaiLayout}, \code{layout}), \code{ql} (Sinclair QL, ajouté hors cahier : \code{PALETTE}, \code{MODES}, \code{pixels\_per\_word}, \code{mc\_stat}), \code{apple2} (Apple //e, hors cahier : \code{PALETTE}, \code{LORES\_PALETTE}, \code{MODES}, \code{hgr\_group}, \code{hgr\_byte\_of}, \code{hgr\_line\_address}, \code{text\_row\_address}, \code{dhgr\_pattern}, rendu NTSC de MAME et \code{ntsc\_preview}), \code{apple2gs} (Apple IIGS, hors cahier : \code{MODES}, deux modes dont la palette par ligne, \code{pixels\_per\_byte}) ; \code{planned} (dont \code{ENTERPRISE}, \code{DAI}, \code{QL} et \code{APPLE2GS} ; \code{planned::MACHINES} vide) \\
+    \code{profiles} & \code{pc}, \code{spectrum}, \code{c64}, \code{cpc}, \code{msx1}, \code{ti99}, \code{msx2}, \code{cpcplus} (avec \code{magnification\_register}), \code{amiga} (\code{aga}, \code{planes}, \code{is\_hires}, \code{palette\_registers}, \code{half\_brite}), \code{sam}, \code{atari} (\code{hardware\_word}, \code{FALCON\_MODES}, \code{falcon\_vsetrgb}), \code{next} (\code{palette\_bytes}), \code{thomson} (\code{EF9369}, \code{ef9369\_bytes}, \code{rgb4}, \code{TO9\_MODES}), \code{oric} (\code{decode\_cell}) ; au jalon~5 \code{vga} (\code{dac\_bytes}), \code{archimedes} (\code{MODE13\_PALETTE}, \code{mode13\_rgb4}, \code{vdu19\_rgb}), \code{msx2plus}, \code{enterprise} (\code{NickDisplay}, \code{NickLayout}, \code{layout}, \code{pixels\_per\_byte}, \code{nick\_color}, \code{code\_of\_nick}, \code{fixbias}), \code{dai} (\code{PALETTE}, \code{DaiLayout}, \code{layout}), \code{ql} (Sinclair QL, ajouté hors cahier : \code{PALETTE}, \code{MODES}, \code{pixels\_per\_word}, \code{mc\_stat}), \code{apple2} (Apple //e, hors cahier : \code{PALETTE}, \code{LORES\_PALETTE}, \code{MODES}, \code{hgr\_group}, \code{hgr\_byte\_of}, \code{hgr\_line\_address}, \code{text\_row\_address}, \code{dhgr\_pattern}, rendu NTSC de MAME et \code{ntsc\_preview}), \code{apple2gs} (Apple IIGS, hors cahier : \code{MODES}, trois modes dont la palette par ligne et le mode remplissage, \code{pixels\_per\_byte}) ; \code{planned} (dont \code{ENTERPRISE}, \code{DAI}, \code{QL} et \code{APPLE2GS} ; \code{planned::MACHINES} vide) \\
     \code{context} & \code{ColorContext} (dont \code{direct\_palette}, couleurs de palette admises comme pixels en SCREEN~10/11), \code{snap\_direct}, \code{INVALID\_COLOR} \\
     \code{validate} & \code{Severity}, \code{Location}, \code{Diagnostic} (avec \code{covered\_by}, ADR-038), \code{Report}, \code{validate\_project}, \code{validate\_palette}, \code{validate\_sprite}, \code{validate\_frame}, \code{new\_errors} (règle du mode strict), \code{block\_issues}, \code{BlockIssue}, \code{BlockProblem} \\
     \code{yjk} & codage YJK du V9958 (jalon~5) : \code{Group}, \code{to\_rgb5}, \code{solve}, \code{best}, \code{encode}, \code{decode} ; pour SCREEN~10/11 (28~novembre 2026), \code{Luma} (\code{Full}, \code{Even}), \code{solve\_luma}, \code{best\_luma}, \code{YaePixel}, \code{yae\_byte}, \code{decode\_yae} (section~\ref{sec:mat-msx2plus}) \\
     \code{yae} & SCREEN~10/11 du V9958, YJK + palette (28~novembre 2026, ADR-046) : \code{PALETTE\_PHYSICAL}, \code{palette\_rgba}, \code{palette\_rgba\_of}, \code{palette\_index}, \code{rgba5}, \code{GroupProblem}, \code{group\_problem}, \code{encode\_group}, \code{approximate\_group}, \code{recolor} (section~\ref{sec:mat-msx2-yae}) \\
     \code{ham} & Hold-And-Modify de l'Amiga, HAM6 et HAM8 (jalon~5, ADR-036 et ADR-037) : \code{HamMode} (\code{Ham6}, \code{Ham8}), \code{HamOp}, \code{code\_of}, \code{rgba\_of}, \code{base\_codes}, \code{frame\_row}, \code{op\_for}, \code{encode\_row}, \code{decode\_row}, \code{approximate\_row}, \code{approximate\_frame\_row} ; toutes paramétrées par \code{HamMode}, codes couleur \code{u32} (section~\ref{sec:mat-amiga-ham}) \\
     \code{line\_palette} & palette par ligne de l'Apple IIGS (28~novembre 2026, ADR-047) : \code{bank\_of}, \code{banks}, \code{nearest\_in\_bank}, \code{best\_bank}, \code{build\_banks} (section~\ref{sec:mat-iigs-scb}) \\
+    \code{fill} & mode remplissage de l'Apple IIGS (28~novembre 2026, ADR-048) : \code{FILL}, \code{display\_colors} (couleurs affichées, utilisées par \code{render\_frame}), \code{resolved\_colors} (même calcul, point~0 de tête résolu ; source d'une conversion), \code{start\_points}, \code{replacement}, \code{quantize\_explicit} (section~\ref{sec:mat-iigs-fill}) \\
     \code{scene} & \code{validate\_scene} : limites matérielles en contexte (jalon~2) \\
     \code{repair} & \code{RepairOutcome}, \code{repair\_frame} \\
     \code{clash} & \code{resolve\_attribute\_clash}, \code{supports\_clash} (mode attributs) \\
@@ -199,7 +200,7 @@ turbo~R), \fichier{enterprise} (cible
 (cible \code{apple2}, haute, basse, double basse et double haute
 résolution de l'Apple //e dans MAME) et
 \fichier{apple2gs} (cible \code{apple2gs}, super haute résolution 320 de
-l'Apple IIGS dans MAME, palette~0 et palette par ligne) ; le Falcon est une cible de \fichier{atari}) qui exécute
+l'Apple IIGS dans MAME, palette~0, palette par ligne et mode remplissage) ; le Falcon est une cible de \fichier{atari}) qui exécute
 des exports natifs dans quatorze émulateurs : Fuse,
 VICE, cpcec, msxec, openMSX, SimCoupe, FS-UAE (A500 et A1200), Hatari,
 CSpect, dcmoto (sous wine), Oricutron, DOSBox, MAME (Archimedes,
@@ -341,13 +342,24 @@ opaque, groupe de pixels de palette masqué pixel par pixel par
 \hex{\&07}, qui garde la chrominance du décor ; modifier une entrée
 recolore les pixels de cette couleur en une seule édition annulable ;
 modèle indexé étendu écarté ; règle des groupes non vérifiée dans les
-scènes), enfin ADR-047 (Apple IIGS, une palette par ligne : mode
+scènes), puis ADR-047 (Apple IIGS, une palette par ligne : mode
 \code{sw-shr320-scb} indexé à 256~entrées, entrée = palette × 16 +
 couleur, sous la contrainte \code{Constraint::LinePalette \{bank: 16\}},
 qui est aussi une contrainte d'écran puisque le SCB vaut pour toute la
 ligne ; export avec un octet de palette par ligne, \hex{\$FF} pour une
 ligne vide, et routine \code{gs\_draw\_scb} qui écrit le SCB ; 16~palettes
 construites à partir des lignes en conversion et à l'import ; images
-\enquote{3200 couleurs} écartées). Aucun crate ni
+\enquote{3200 couleurs} écartées) et ADR-048 (Apple IIGS, mode
+remplissage : mode \code{sw-shr320-fill} indexé à 16~couleurs, l'index~0
+y étant un point de remplissage comme dans la mémoire vidéo ; couleur
+affichée calculée de gauche à droite par \code{fill::display\_colors},
+employée par le rendu, et par \code{fill::resolved\_colors} pour la
+conversion ; contrainte du sprite
+\code{Constraint::FillMode}, hors \code{screen\_constraint}, qui interdit
+un~0 en tête de suite ; frame neuve à l'index~1 ; conversion et import
+sans index~0 ; export au format \code{.gsc} des palettes par ligne avec
+l'octet de ligne \hex{\$20}, sans nouvelle routine ; règle de tête de
+ligne de MAME constatée, dont l'éditeur ne dépend pas ; remplissage
+combiné aux palettes par ligne non proposé). Aucun crate ni
 dépendance n'a été ajouté au jalon~5 : les \fichier{Cargo.toml} sont
 inchangés, seuls des modules l'ont été.

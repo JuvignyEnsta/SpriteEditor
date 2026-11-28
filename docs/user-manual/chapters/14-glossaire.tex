@@ -40,8 +40,10 @@
   \item[Apple IIGS] ordinateur d'Apple (1986), processeur 65816, ajouté à
     la demande de l'utilisateur ; l'éditeur en gère la super haute
     résolution 320×200, avec une palette pour tout l'écran
-    (\id{apple2gs/sw-shr320}, section~\ref{sec:apple2gs}) ou une palette
-    par ligne (\id{apple2gs/sw-shr320-scb}, section~\ref{sec:iigs-scb}).
+    (\id{apple2gs/sw-shr320}, section~\ref{sec:apple2gs}), une palette
+    par ligne (\id{apple2gs/sw-shr320-scb}, section~\ref{sec:iigs-scb})
+    ou en mode remplissage (\id{apple2gs/sw-shr320-fill},
+    section~\ref{sec:iigs-fill}).
   \item[Application de type 5] format de programme chargeable de l'EXOS
     de l'Enterprise : un en-tête de 16 octets (\texttt{00 05}, longueur du
     programme, 12 zéros) suivi du code, qu'EXOS copie en \texttt{\&0100} et
@@ -449,6 +451,17 @@
     (résolution, couleurs, transparence, taille, contraintes).
   \item[Mode assisté] mode d'édition qui accepte une opération non conforme,
     avertit et propose une réparation.
+  \item[Mode remplissage] (\emph{fill mode}) sur l'Apple IIGS, mode
+    d'une ligne de la super haute résolution 320 (bit~5 de son SCB) où un
+    point de valeur~0 affiche la couleur du point de gauche (le dernier
+    quartet non nul de la ligne ; en tête de ligne, la couleur~2 pour la
+    palette~0 selon MAME). Mode \id{apple2gs/sw-shr320-fill} de
+    l'éditeur : l'index~0 y est un point de remplissage, qui ne peut pas
+    commencer une suite de points opaques (\id{fill.start}) ; octet de
+    ligne \texttt{\$20} à l'export (sections~\ref{sec:iigs-fill},
+    \ref{sec:fill-start} et~\ref{sec:sauv-iigs-fill},
+    figure~\ref{fig:iigs-fill}). Sans rapport avec l'outil
+    \ui{Remplissage} (\kbd{F}), qui remplit une zone de même index.
   \item[Mode strict] mode d'édition qui refuse toute opération ajoutant une
     erreur de conformité.
   \item[Moitié de CLUT] sur le SAM Coupé en MODE~1 et~2, entrées 0--7
@@ -530,6 +543,10 @@
   \item[Placement] dans une scène, une frame d'un sprite posée à une position
     (x, y) ; le numéro du placement est sa priorité.
   \item[Planche] groupe nommé de sprites d'un projet.
+  \item[Point de remplissage] en mode remplissage de l'Apple IIGS, point
+    d'index~0, affiché avec la couleur de son voisin de gauche ; dans
+    l'éditeur, un point de remplissage en tête de suite est affiché en
+    magenta (voir \emph{Mode remplissage}).
   \item[Point logique (Apple~//e)] unité de l'éditeur en haute
     résolution : deux points de l'écran voisins, pair et impair, dont l'état
     (éteint, allumé) donne l'une des 6 couleurs ; 140 par ligne, 7 pour
@@ -608,7 +625,9 @@
     contrôle de chaque ligne de la super haute résolution, en
     \texttt{\$E1:9D00} + $y$ : mode 640, interruption, remplissage et
     numéro de palette (bits 3--0). En \id{sw-shr320}, l'export suppose les
-    200 SCB à~0 (section~\ref{sec:iigs-shr}) ; en palette par ligne
+    200 SCB à~0 (section~\ref{sec:iigs-shr}) ; en mode remplissage
+    (\id{sw-shr320-fill}), l'octet de ligne du fichier \fichier{.gsc} vaut
+    \texttt{\$20} (section~\ref{sec:sauv-iigs-fill}) ; en palette par ligne
     (\id{sw-shr320-scb}), chaque ligne du fichier \fichier{.gsc} commence
     par la valeur de son SCB (\texttt{\$FF} : ligne vide, SCB inchangé),
     que la routine \id{gs\_draw\_scb} écrit en \texttt{\$E1:9D00} + $y$

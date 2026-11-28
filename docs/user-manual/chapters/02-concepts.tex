@@ -28,7 +28,7 @@ tableau~\ref{tab:support} :
   \item[spécifiée] règles décrites mais pas encore éditables ;
   \item[édition fonctionnelle] éditable, sans export natif testé ;
   \item[export natif testé] éditable et doté d'au moins un export natif
-    validé par vecteurs de référence. C'est le cas des 101 modes disponibles.
+    validé par vecteurs de référence. C'est le cas des 102 modes disponibles.
 \end{description}
 
 \section{Sprite matériel, sprite logiciel, mode générique}
@@ -1441,7 +1441,7 @@ fait le programme d'exemple de l'export \id{gs-asm}
 Avec des SCB différents, une image peut montrer les 16 palettes
 (256 couleurs ; les images \enquote{3200 couleurs} changent en plus les
 palettes en cours d'image, par une routine synchronisée sur le faisceau
-que l'éditeur ne modélise pas). L'éditeur propose deux modes. Le mode
+que l'éditeur ne modélise pas). L'éditeur propose trois modes. Le mode
 \id{apple2gs/sw-shr320} retient \textbf{une seule palette pour tout
 l'écran} : les 200 SCB sont mis à~0 (palette~0, mode 320, sans
 remplissage), d'où 16 couleurs libres parmi 4096, comme les autres modes
@@ -1450,9 +1450,11 @@ locale} de couleur, une largeur \textbf{paire} et une position \textbf{à
 l'octet près} (2 points). Le mode \id{apple2gs/sw-shr320-scb} expose
 \textbf{une palette par ligne} : 256 entrées (16 palettes de 16), une
 seule palette par ligne (section~\ref{sec:iigs-scb},
-figure~\ref{fig:iigs-scb}). Le mode remplissage et le mode 640 (où chaque
-point n'a que 4 couleurs, selon sa colonne) restent prévus : pour le mode
-640, MAME et la documentation d'Apple n'attribuent pas les sous-palettes
+figure~\ref{fig:iigs-scb}). Le mode \id{apple2gs/sw-shr320-fill} expose le
+\textbf{mode remplissage} (bit~5 du SCB) : l'index~0 y répète la couleur
+du point de gauche (section~\ref{sec:iigs-fill},
+figure~\ref{fig:iigs-fill}). Le mode 640 (où chaque
+point n'a que 4 couleurs, selon sa colonne) reste prévu : pour ce mode, MAME et la documentation d'Apple n'attribuent pas les sous-palettes
 aux mêmes colonnes, et ce désaccord n'est pas tranché.
 
 \begin{figure}[htbp]

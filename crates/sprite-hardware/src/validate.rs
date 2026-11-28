@@ -766,6 +766,12 @@ pub enum BlockProblem {
     PartialMask,
     /// Couleurs d'un groupe YJK sans chrominance commune.
     YjkColors,
+    /// Mode remplissage (Apple IIGS) : points 0 en début de suite, dont la
+    /// couleur serait celle du décor.
+    FillStart {
+        /// Nombre de points fautifs sur la ligne.
+        pixels: u32,
+    },
     /// Plusieurs palettes sur une même ligne (Apple IIGS, un SCB par ligne).
     LinePalettes {
         /// Nombre de palettes différentes sur la ligne.
@@ -877,6 +883,13 @@ impl BlockIssue {
                     names.join(", ")
                 ),
                 "quantifier le groupe en YJK (réparation assistée)",
+            ),
+            BlockProblem::FillStart { pixels } => (
+                format!(
+                    "ligne {} : {pixels} point(s) de remplissage (index 0) au début d'une suite ; leur couleur serait celle du décor à gauche du sprite",
+                    self.rect.y
+                ),
+                "donner une couleur (index 1 à 15) au premier point de chaque suite (réparation assistée : couleur de l'aplat)",
             ),
             BlockProblem::LinePalettes { count } => {
                 let bank = ctx.mode.line_palette().unwrap_or(16);
@@ -993,7 +1006,8 @@ pub fn block_issues(
         Constraint::ColorsPerSpriteLine { .. }
         | Constraint::HoldAndModify(_)
         | Constraint::AppleHgrGroups
-        | Constraint::LinePalette { .. } => Size::new(frame.size().width, 1),
+        | Constraint::LinePalette { .. }
+        | Constraint::FillMode => Size::new(frame.size().width, 1),
     };
     let size = frame.size();
     let mut out = Vec::new();
@@ -1017,6 +1031,18 @@ pub fn block_issues(
             }
             if constraint == Constraint::AppleHgrGroups {
                 out.extend(hgr_row_issues(ctx, frame, transparency, rect.y));
+                continue;
+            }
+            if constraint == Constraint::FillMode {
+                let n = crate::fill::start_points(frame, transparency, rect.y).len();
+                if n > 0 {
+                    out.push(BlockIssue {
+                        code: "fill.start",
+                        rect,
+                        problem: BlockProblem::FillStart { pixels: n as u32 },
+                        usage,
+                    });
+                }
                 continue;
             }
             if let Constraint::LinePalette { bank } = constraint {
@@ -1129,7 +1155,8 @@ pub fn block_issues(
                 Constraint::HoldAndModify(_)
                 | Constraint::AppleHgrGroups
                 | Constraint::YjkPalette
-                | Constraint::LinePalette { .. } => {}
+                | Constraint::LinePalette { .. }
+                | Constraint::FillMode => {}
                 Constraint::BrightHalves { .. } => {
                     // Index distincts (la moitié de la CLUT dépend de l'index).
                     let halves: Vec<Px> = usage.iter().map(|&(i, _)| i / 8).collect();
@@ -1328,6 +1355,49 @@ mod tests {
         let fixed = crate::repair::repair_frame(mode, &ctx, p.frame(fr()).unwrap()).unwrap();
         *p.frame_mut(fr()).unwrap() = fixed.frame;
         assert!(!validate_project(&p).has_errors(), "{:?}", codes(&p));
+    }
+
+    #[test]
+    fn fill_mode_positive_and_negative() {
+        // Apple IIGS en remplissage : un point 0 ne peut pas commencer une
+        // suite (son voisin de gauche serait le décor).
+        let (_, mode) = find_mode("apple2gs", "sw-shr320-fill").unwrap();
+        let mut p = Project::new(
+            "t",
+            "apple2gs",
+            "sw-shr320-fill",
+            default_palette(mode),
+            Size::new(8, 1),
+            0,
+        )
+        .unwrap();
+        for (x, v) in [7u32, 0, 0, 9, 0, 0, 0, 3].iter().enumerate() {
+            paint(&mut p, x as i32, 0, *v);
+        }
+        let codes = |p: &Project| {
+            validate_project(p)
+                .diagnostics
+                .iter()
+                .map(|d| d.code)
+                .collect::<Vec<_>>()
+        };
+        assert!(!validate_project(&p).has_errors(), "{:?}", codes(&p));
+        // Négatif : point 0 au bord gauche, puis après un point transparent.
+        paint(&mut p, 0, 0, 0);
+        p.frame_mut(fr())
+            .unwrap()
+            .paint(Point::new(3, 0), Ink::Erase, Transparency::Mask);
+        assert_eq!(codes(&p), vec!["fill.start"]);
+        let msg = validate_project(&p).diagnostics[0].message.clone();
+        assert!(msg.contains("2 point(s) de remplissage"), "{msg}");
+        // Réparation : couleur de l'aplat (index non nul à droite), sinon 1.
+        let ctx = crate::ColorContext::for_sprite(mode, &p, &p.sheets[0].sprites[0]);
+        let fixed = crate::repair::repair_frame(mode, &ctx, p.frame(fr()).unwrap()).unwrap();
+        *p.frame_mut(fr()).unwrap() = fixed.frame;
+        assert!(!validate_project(&p).has_errors(), "{:?}", codes(&p));
+        let f = p.frame(fr()).unwrap();
+        assert_eq!(f.pixels.get(Point::new(0, 0)), Some(1));
+        assert_eq!(f.pixels.get(Point::new(4, 0)), Some(3));
     }
 
     #[test]

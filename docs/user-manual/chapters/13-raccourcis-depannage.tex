@@ -415,6 +415,31 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     rangée (l'infobulle et la barre d'état donnent la palette de chaque
     index), ou utilisez la réparation assistée, qui garde la palette
     majoritaire de la ligne (section~\ref{sec:line-palettes}).
+  \item[Apple IIGS (remplissage) : des points magenta, erreur \id{fill.start}]
+    En \id{sw-shr320-fill}, l'index~0 répète la couleur du point de
+    gauche ; au bord gauche du sprite ou après un point transparent, ce
+    voisin serait le décor, inconnu : l'éditeur affiche le point (et les~0
+    qui le suivent) en magenta et signale \id{fill.start}
+    (section~\ref{sec:fill-start}). Commencez chaque aplat par sa couleur
+    (index 1 à~15), ou utilisez la réparation assistée, qui donne à ces
+    points le premier index non nul à leur droite. La conversion vers le
+    même mode (\lstinline{sprite-cli convert}) donne les mêmes couleurs,
+    mais remplace aussi tous les points~0 par des couleurs explicites
+    (section~\ref{sec:fill-start}).
+  \item[Apple IIGS (remplissage) : la couleur du sprite déborde sur le décor, à droite]
+    C'est le matériel : le SCB à \texttt{\$20} vaut pour toute la ligne de
+    l'écran, et les points~0 du décor de ces lignes répètent aussi leur
+    voisin de gauche, donc la dernière couleur du sprite, jusqu'au prochain
+    point non nul ; à gauche du sprite, un~0 en tête de ligne prend la
+    couleur~2 (MAME) (section~\ref{sec:iigs-fill},
+    figure~\ref{fig:iigs-fill}). N'employez pas l'index~0 dans le décor des
+    lignes du sprite. Le programme d'exemple de \id{gs-asm}, dont le fond
+    est d'index~0, montre ces bandes (section~\ref{sec:sauv-iigs-fill}).
+  \item[Apple IIGS (remplissage) : la pastille~0 n'a aucun effet visible]
+    L'entrée~0 de la palette n'est jamais affichée en remplissage : un
+    point d'index~0 prend la couleur de son voisin de gauche. Modifier sa
+    couleur ne change rien à l'écran ; la conversion et l'import la
+    réservent.
   \item[Apple IIGS : \texttt{ca65} affiche \enquote{Didn't use zeropage addressing}]
     Votre code utilise une variable de page directe (\texttt{GS\_LARGEUR},
     \texttt{GS\_HAUTEUR}\ldots) avant sa définition : l'avertissement est
@@ -896,7 +921,7 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
 \begin{itemize}
   \item \textbf{Les vingt-deux familles du cahier sont éditables}, ainsi
     que le Sinclair QL, l'Apple~//e et l'Apple IIGS, ajoutés hors cahier
-    (29 profils, 101 modes) : PC
+    (29 profils, 102 modes) : PC
     moderne, PC MCGA/VGA (mode 13h), ZX Spectrum, ZX Spectrum Next (sprites
     matériels), Commodore~64 (sprites matériels), Amstrad CPC (modes 0, 1,
     2), MSX1, TI-99/4A, MSX2 (sprites matériels et SCREEN~5 à~8), MSX2+ et
@@ -908,7 +933,7 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     et 13), Oric-1/Atmos (HIRES), Thomson (MO5, TO7, TO7/70, TO8, TO9) et
     Enterprise 64/128 (modes PIXEL, LPIXEL et ATTRIBUTE) et DAI (modes graphiques 528, 352, 176 et
     88 points) ; Sinclair QL (MODE~4 et MODE~8) ; Apple~//e (haute, basse, double basse
-    et double haute résolution) ; Apple IIGS (super haute résolution 320×200, palette unique ou une palette par ligne). Aucune famille n'a plus le statut \enquote{prévue}.
+    et double haute résolution) ; Apple IIGS (super haute résolution 320×200, palette unique, une palette par ligne ou mode remplissage). Aucune famille n'a plus le statut \enquote{prévue}.
   \item \textbf{Modes non éditables des machines prises en charge}
     (statut \enquote{prévu}) : VGA 12h et mode~X ; sprites logiciels du
     C64 ; overscan du CPC et du CPC Plus ; SCREEN~2 du MSX1 ; SCREEN~2
@@ -924,8 +949,7 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     palettes par bande de lignes de l'Enterprise ; modes
     caractères et changement de registre de couleur par ligne du DAI ;
     second écran et clignotement du Sinclair QL ; super haute
-    résolution 640×200 et mode remplissage de l'Apple
-    IIGS.
+    résolution 640×200 de l'Apple IIGS.
   \item \textbf{Spectrum Next} : sprites relatifs (composites, unifiés),
     rotation, miroirs et agrandissement d'affichage non gérés ; la scène
     couvre l'écran ULA 256×192, pas la surface de 320×256 pixels des
@@ -1020,9 +1044,13 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     seule palette pour tout l'écran (SCB à~0) ou une palette par ligne
     (16 palettes, une par ligne : le décor des lignes d'un sprite prend sa
     palette ; décor non vérifié dans les scènes ; palettes du
-    premier sprite seulement ; SCB non restaurés par la routine) ; ni
+    premier sprite seulement ; SCB non restaurés par la routine) ou le mode
+    remplissage (palette~0 ; un point~0 ne commence pas une suite ; les
+    points~0 du décor des lignes du sprite répètent aussi leur voisin ;
+    scènes calculées sprite par sprite, sans l'effet d'un sprite qui en
+    recouvre un autre) ; ni
     images \enquote{3200 couleurs} (palettes rechargées pendant le
-    balayage), ni mode remplissage, ni mode 640 (désaccord entre MAME et la documentation
+    balayage), ni remplissage combiné aux palettes par ligne, ni mode 640 (désaccord entre MAME et la documentation
     d'Apple sur ses sous-palettes) ; position à l'octet près (2 points),
     sans découpage aux bords ; l'exemple n'affiche que la première frame,
     remplit le fond de l'index~0, ne rend pas la main, et son chargement

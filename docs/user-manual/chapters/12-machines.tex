@@ -1788,10 +1788,12 @@ Sprites \textbf{logiciels} masqués dans la \textbf{super haute résolution}
 Machine \textbf{absente du cahier d'inception}, ajoutée le 26 novembre 2026
 à la demande de l'utilisateur. L'écran est fait d'octets de 2 points, d'un
 octet de contrôle (SCB) par ligne et de 16 palettes
-(section~\ref{sec:iigs-shr}, figure~\ref{fig:iigs-shr}). Deux modes sont
-éditables : \id{sw-shr320}, une seule palette pour tout l'écran, et
+(section~\ref{sec:iigs-shr}, figure~\ref{fig:iigs-shr}). Trois modes sont
+éditables : \id{sw-shr320}, une seule palette pour tout l'écran,
 \id{sw-shr320-scb} (28 novembre 2026), \textbf{une palette par ligne}
-(section~\ref{sec:iigs-scb}).
+(section~\ref{sec:iigs-scb}), et \id{sw-shr320-fill} (28 novembre 2026),
+le \textbf{mode remplissage}, où l'index~0 répète le point de gauche
+(section~\ref{sec:iigs-fill}).
 \begin{center}
 \small
 \begin{tabular}{@{}llllll@{}}
@@ -1800,6 +1802,7 @@ octet de contrôle (SCB) par ligne et de 16 palettes
   \midrule
   \id{sw-shr320} & 320×200 & 1:1 (approché) & 16 libres parmi 4096 & 2 & 16×16 \\
   \id{sw-shr320-scb} & 320×200 & 1:1 (approché) & 256 (16 par ligne) parmi 4096 & 2 & 16×16 \\
+  \id{sw-shr320-fill} & 320×200 & 1:1 (approché) & 15 parmi 4096 + remplissage & 2 & 16×16 \\
   \bottomrule
 \end{tabular}
 \end{center}
@@ -1824,22 +1827,23 @@ octet de contrôle (SCB) par ligne et de 16 palettes
   \item \textbf{Exports} : \id{png-atlas}, \id{gs-shr} (par octet :
     masque puis données ; palette \fichier{.pal} de 16 mots ; en
     \id{sw-shr320-scb}, un octet de palette en tête de chaque ligne et
-    16 palettes) et \id{gs-asm}
+    16 palettes ; en \id{sw-shr320-fill}, le même format avec l'octet de
+    ligne \texttt{\$20}) et \id{gs-asm}
     (routines 65816 \id{gs\_draw\_masked} et \id{gs\_scr\_addr} pour
     \textbf{cc65} (\texttt{ca65}, \texttt{ld65}) et programme d'exemple,
     binaire brut pour \texttt{\$00:2000}), générateurs de code
     (section~\ref{sec:sauv-iigs}). Les deux exporteurs sont
-    \textbf{validés par émulateur} dans les deux modes : MAME 0.264,
+    \textbf{validés par émulateur} dans les trois modes : MAME 0.264,
     pilotes \texttt{apple2gs} (ROM~03) et \texttt{apple2gsr1} (ROM~01),
     0 point différent avec les deux ROM (26 novembre 2026 ; 28 novembre
-    pour la palette par ligne). Le programme d'exemple a été écrit
+    pour la palette par ligne et le remplissage). Le programme d'exemple a été écrit
     directement en mémoire ; aucun essai sur une machine réelle.
   \item \textbf{Non géré, prévu} (listé par
     \lstinline{sprite-cli profiles --all}) : la super haute résolution
     \textbf{640×200} (4 couleurs par point, selon sa colonne : MAME et la
     documentation d'Apple ne répartissent pas les sous-palettes de la même
-    façon, désaccord à trancher avant d'exposer ce mode) et le
-    \textbf{mode remplissage} (bit~5 du SCB). Les images
+    façon, désaccord à trancher avant d'exposer ce mode). Le remplissage
+    combiné aux palettes par ligne n'est pas proposé. Les images
     \enquote{3200 couleurs}, qui rechargent les palettes pendant le
     balayage, ne sont pas un mode du circuit vidéo mais une astuce de
     programmation synchronisée sur le faisceau : elles ne sont pas
@@ -1973,11 +1977,137 @@ une autre palette (ligne~7 vide), 16 palettes de test distinctes et trois
 positions ; l'image attendue tient compte des 200 SCB : 0 point différent
 avec les deux ROM (28 novembre 2026).
 
-\paragraph{Limitations.} Ni mode remplissage ni mode 640 ; pas d'image
+\paragraph{Limitations.} Ni remplissage (il a son propre mode,
+section~\ref{sec:iigs-fill}, avec la palette~0 seulement) ni mode 640 ; pas d'image
 \enquote{3200 couleurs} (palettes rechargées pendant le balayage) ; décor
 absent des scènes (sa palette n'est pas contrôlée) ; le fichier \fichier{.pal} contient
 les palettes du \textbf{premier sprite} ; la routine écrit les SCB mais ne
 les restaure pas.
+
+\subsubsection{Mode remplissage (\id{sw-shr320-fill})}
+\label{sec:iigs-fill}
+
+\paragraph{Le matériel.} Le bit~5 du SCB d'une ligne, en mode 320
+seulement, met la ligne en \textbf{remplissage} (\emph{fill mode}) : un
+point de valeur~\textbf{0} n'affiche pas l'entrée~0 de la palette, mais
+\textbf{le dernier quartet non nul de la ligne}, c'est-à-dire la couleur
+du point de gauche (qui peut lui-même être un point~0)
+\cite{iigs-hwref,apple2-mame}. Pour tracer un aplat, il suffit donc
+d'écrire son bord gauche : les points suivants, laissés à~0, en
+prolongent la couleur jusqu'au prochain point non nul
+(figure~\ref{fig:iigs-fill}~a). L'entrée~0 de la palette n'est jamais
+affichée sur une telle ligne. Le mode 640 n'a pas de remplissage.
+
+\paragraph{Le début de ligne.} Un 0 placé tout au début d'une ligne n'a
+pas de point à sa gauche. MAME~0.264 lui donne la couleur
+\texttt{fillmode\_init[SCB \& \$1F]} : la couleur~$n$ pour la
+palette~$n$, mais la \textbf{couleur~2 pour la palette~0} ; selon le
+commentaire de MAME, cette table vient de tests sur matériel (attribués à
+John Brooks). Nous l'avons mesurée dans MAME, avec la ROM~03 comme avec la
+ROM~01 (premier point d'une ligne en remplissage = entrée~2 de la
+palette~0), mais pas sur une machine réelle. L'éditeur n'en dépend pas,
+puisqu'un sprite ne peut pas commencer une suite par un~0 (ci-dessous) ;
+elle ne concerne que le décor.
+
+\paragraph{Le modèle de l'éditeur.} Le mode \id{apple2gs/sw-shr320-fill}
+garde le modèle indexé du mode \id{sw-shr320} : 16 entrées libres parmi
+4096 (mots \texttt{\$0RGB}), \textbf{palette~0} seulement, masque au point
+près, largeur paire, position à l'octet près, grille de 2×8. L'index~0
+d'un sprite y est un \textbf{point de remplissage}, comme dans la mémoire
+vidéo : il est affiché avec la couleur de son voisin de gauche, calculée
+de gauche à droite sur chaque ligne. Le canevas, la table lumineuse
+(onion skin), les scènes et la planche PNG (\id{png-atlas}) montrent tous
+cette couleur propagée. Les outils ne changent pas et travaillent sur
+les index : peindre l'index~0 (pinceau, ligne, rectangle plein\ldots)
+prolonge la couleur de gauche, et peindre une couleur au milieu d'un aplat
+change aussi les points~0 qui la suivent ; la pipette relève l'index~0
+sur un point de remplissage, et l'outil \ui{Remplissage} (\kbd{F}), sans
+rapport avec ce mode, ne remplit que des points de même index (un aplat,
+fait d'une couleur suivie de~0, n'est pas une zone de même index). Dans le panneau \ui{Palette},
+l'infobulle de l'entrée~0 précise \enquote{index 0 (remplissage : répète
+le point de gauche)}, et la barre d'état, au-dessus d'un tel point,
+\enquote{index 0 (remplissage) = \ldots} ; la fenêtre
+\menu{Machine}{Informations sur le mode} rappelle la règle :
+\enquote{remplissage : l'index 0 répète la couleur du point de gauche ; le
+premier point de chaque suite a une couleur}. Une \textbf{frame neuve}
+(nouveau projet, nouvelle frame) est remplie de l'\textbf{index~1}, et non
+de l'index~0 comme dans les autres modes indexés.
+
+\paragraph{La règle \id{fill.start}.} Le premier point opaque d'une
+\textbf{suite} --- au bord gauche du sprite, ou juste après un point
+transparent --- ne peut pas valoir~0 : son voisin de gauche, sur l'écran,
+serait le décor, que l'éditeur ne connaît pas. Un tel point est affiché en
+\textbf{magenta} (couleur invalide, \texttt{\#FF00FF}), de même que les
+points~0 qui le suivent, et la ligne reçoit l'erreur \id{fill.start}
+(section~\ref{sec:fill-start}, figure~\ref{fig:iigs-fill}~b). La
+réparation assistée remplace chacun de ces points par le \textbf{premier
+index non nul à sa droite dans la même suite}, ce qui rend à l'aplat la
+couleur qu'il affichait ensuite, ou par l'index~1 si la suite ne contient
+que des~0.
+
+\paragraph{Palette, conversion, import.} L'entrée~0 de la palette n'est
+jamais affichée : la conversion vers ce mode et l'import d'un PNG la
+\textbf{réservent} et n'emploient \textbf{jamais l'index~0} ; chaque point
+reçoit l'entrée la plus proche parmi les entrées 1 à~15
+(section~\ref{sec:conv-iigs-fill}). Le projet obtenu est conforme d'emblée,
+mais ne contient aucun point de remplissage : les aplats s'obtiennent en
+peignant l'index~0. Le fichier exporté a la même taille avec ou sans points
+de remplissage (un octet pour 2 points) ; le remplissage ne comprime pas le
+sprite, il permet de l'afficher sur un écran dont les lignes sont en
+remplissage.
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/iigs-fill}}
+  \caption[Le mode remplissage de l'Apple IIGS]{Mode remplissage
+    (\id{apple2gs/sw-shr320-fill}). (a) Une ligne de l'écran dont le SCB
+    vaut \texttt{\$20} : chaque 0 affiche le dernier quartet non nul de la
+    ligne ; en tête de ligne, la couleur~2 (table de MAME~0.264) ; à droite
+    du sprite, les~0 du décor prolongent sa dernière couleur. Rendu selon la
+    règle de MAME, vérifiée le 28 novembre 2026 ; disposition du décor
+    schématique. (b) Le projet réel \enquote{barre} (8×4) : avant
+    réparation, trois lignes commencent une suite par un~0, affiché en
+    magenta (\id{fill.start}) ; après la réparation assistée, 4 points ont
+    reçu la couleur de leur aplat. Couleurs de la palette initiale.}
+  \label{fig:iigs-fill}
+\end{figure}
+
+\begin{attention}[Les points 0 du décor suivent aussi la règle]
+Le SCB vaut pour \textbf{toute la ligne de l'écran} : en écrivant
+\texttt{\$20} dans le SCB des lignes qu'il occupe, un sprite met en
+remplissage les 320 points de ces lignes. Les points~0 du \textbf{décor}
+y répètent alors leur voisin de gauche : à gauche du sprite, la couleur~2
+en tête de ligne ou la dernière couleur non nulle du décor ; à droite du
+sprite, sa dernière couleur, jusqu'au prochain point non nul du décor ; de
+même dans les trous transparents du sprite (figure~\ref{fig:iigs-fill}~a).
+Le manifeste d'export le rappelle (\enquote{le SCB vaut pour toute la
+ligne : les points 0 du décor de ces lignes répètent aussi leur voisin}).
+Pour un décor inchangé, n'employez pas l'index~0 dans le décor des lignes
+du sprite. Le programme d'exemple de \id{gs-asm}, qui remplit le fond de
+l'index~0, montre l'effet (section~\ref{sec:sauv-iigs-fill}).
+\end{attention}
+
+\paragraph{Exports et vérification.} \id{gs-shr} et \id{gs-asm} gèrent ce
+mode avec le format \fichier{.gsc} et la routine \id{gs\_draw\_scb} de la
+palette par ligne : l'octet de ligne vaut \texttt{\$20} (remplissage,
+palette~0), \texttt{\$FF} pour une ligne vide, et l'index~0 est écrit tel
+quel (section~\ref{sec:sauv-iigs-fill}). Ils sont \textbf{validés par
+émulateur} : \lstinline{sprite-verify apple2gs} exécute, dans MAME~0.264
+avec la ROM~03 et la ROM~01, un sprite de 24×16 points riche en points~0
+(ligne~7 vide), sur un fond dont le premier point de chaque ligne vaut~0,
+aux trois positions habituelles ; l'image attendue applique la règle de
+MAME, début de ligne compris : 0 point différent avec les deux ROM
+(28 novembre 2026). Sans la table de début de ligne, le modèle donnait
+45 écarts, tous en tête de ligne.
+
+\paragraph{Limitations.} Palette~0 seulement : le remplissage combiné aux
+palettes par ligne n'est pas proposé ; un sprite ne peut pas prolonger la
+couleur du décor (règle \id{fill.start}) ; le décor, absent des scènes,
+n'est pas contrôlé, et les scènes calculent les couleurs de chaque sprite
+séparément, sans l'effet d'un sprite qui en recouvre un autre (les
+points~0 du sprite recouvert qui le suivent répéteraient sa dernière
+couleur) ; la routine écrit les SCB mais ne les restaure pas ;
+aucun essai sur une machine réelle.
 
 \section{Familles du cahier d'inception et modes prévus}
 
@@ -2002,9 +2132,10 @@ l'Apple~//e (section~\ref{sec:apple2e}) et l'Apple IIGS
 (section~\ref{sec:apple2gs}), éditables depuis le 26 novembre 2026, ne
 figurent pas dans le tableau~\ref{tab:prevues} : ils ne sont pas cités par
 le cahier et ont été ajoutés à la demande de l'utilisateur ; restent
-prévus le second écran et le clignotement du QL, la super haute
-résolution 640×200 et le mode remplissage du
-IIGS (les quatre modes graphiques de l'Apple~//e sont éditables). Les
+prévus le second écran et le clignotement du QL et la super haute
+résolution 640×200 du IIGS (les quatre modes graphiques de l'Apple~//e
+sont éditables ; le mode remplissage du IIGS l'est depuis le 28 novembre
+2026). Les
 informations recueillies pour les préparer, et les corrections apportées au
 cahier (tableau~\ref{tab:corrections}), sont consignées dans
 \fichier{docs/hardware/verification.md}.

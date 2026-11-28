@@ -2,7 +2,9 @@
 % contexte de couleur (sprite-hardware/src/context.rs). SCREEN 10/11 (28 novembre
 % 2026, ADR-046) : Constraint::YjkPalette, ModeProfile::base_palette,
 % ColorContext::direct_palette. Palette par ligne de l'Apple IIGS (28 novembre
-% 2026, ADR-047) : Constraint::LinePalette, ModeProfile::line_palette.
+% 2026, ADR-047) : Constraint::LinePalette, ModeProfile::line_palette. Mode
+% remplissage de l'Apple IIGS (28 novembre 2026, ADR-048) : Constraint::FillMode,
+% ModeProfile::fill_mode ; default_fill vaut 1 dans ce mode.
 \begin{tikzpicture}
   % ---------------- Colonne A ----------------
   \node[umlclass, text width=5.2cm, anchor=north west] (machine) at (0,0) {%
@@ -58,8 +60,9 @@
     + base\_palette()\quad{\tiny// HAM, SCREEN 10/11}\\
     \hspace*{2em}-> Option<(PhysicalPalette, usize)>\\
     + line\_palette() -> Option<u8>\quad{\tiny// IIGS}\\
+    + fill\_mode() -> bool\quad{\tiny// IIGS, remplissage}\\
     {\tiny fonctions libres du module :}\\
-    default\_fill(\&ModeProfile) -> Px\\
+    default\_fill(\&ModeProfile) -> Px\quad{\tiny// 1 si remplissage}\\
     default\_palette(\&ModeProfile)\\
     \hspace*{2em}-> Palette};
 
@@ -76,7 +79,8 @@
     HoldAndModify(HamMode)\quad{\tiny// ham.rs : Ham6, Ham8}\\
     {\tiny hors cahier :} AppleHgrGroups\quad{\tiny// Apple //e, HGR}\\
     YjkPalette\quad{\tiny// yae.rs, SCREEN 10/11 (MSX2+)}\\
-    LinePalette \{ bank: u8 \}\quad{\tiny// line\_palette.rs, IIGS}};
+    LinePalette \{ bank: u8 \}\quad{\tiny// line\_palette.rs, IIGS}\\
+    FillMode\quad{\tiny// fill.rs, IIGS (remplissage)}};
 
   \node[umlclass, text width=5.0cm, below=0.4cm of constraint.south west, anchor=north west] (limits) {%
     \textbf{HardwareLimits}\nodepart{second}%

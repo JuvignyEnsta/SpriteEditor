@@ -129,18 +129,11 @@ pub const ATARI_FALCON: &[PlannedMode] = &[p(
 )];
 
 /// Apple IIGS : modes encore prévus (super haute résolution 320 éditable).
-pub const APPLE2GS: &[PlannedMode] = &[
-    p(
-        "Super haute résolution 640×200",
-        "640×200, 4 couleurs par point selon sa colonne (sous-palettes de 4).",
-        "MAME et la documentation d'Apple ne répartissent pas les sous-palettes de la même façon : à vérifier.",
-    ),
-    p(
-        "Mode remplissage",
-        "SCB bit 5 : la couleur 0 répète le point précédent (fill mode).",
-        "Les palettes par ligne sont éditables (sw-shr320-scb) ; les images « 3200 couleurs » (palettes rechargées pendant le balayage) ne sont pas un mode matériel.",
-    ),
-];
+pub const APPLE2GS: &[PlannedMode] = &[p(
+    "Super haute résolution 640×200",
+    "640×200, 4 couleurs par point selon sa colonne (sous-palettes de 4).",
+    "MAME et la documentation d'Apple ne répartissent pas les sous-palettes de la même façon : à vérifier.",
+)];
 
 /// Sinclair QL : modes encore prévus (MODE 4 et MODE 8 sont éditables).
 pub const QL: &[PlannedMode] = &[p(

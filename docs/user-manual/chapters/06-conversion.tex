@@ -632,6 +632,67 @@ Lecture :
     fautives, préférez la réparation assistée.
 \end{itemize}
 
+\paragraph{Vers l'Apple IIGS en mode remplissage, et depuis ce mode.}
+\label{sec:conv-iigs-fill}
+Vers le mode remplissage (\id{apple2gs/sw-shr320-fill},
+section~\ref{sec:iigs-fill}), la conversion procède comme vers
+\id{sw-shr320} (couleurs arrondies à
+4~bits par composante, largeur paire), à une différence près : l'entrée~0
+de la palette est \textbf{réservée} (elle n'est jamais affichée en
+remplissage) et \textbf{aucun point ne reçoit l'index~0} ; les couleurs
+sont réduites à \textbf{15} et chaque point prend l'entrée la plus proche
+parmi les entrées 1 à~15. Le projet obtenu respecte d'emblée la règle
+\id{fill.start}, mais ne contient aucun point de remplissage. L'import
+d'un PNG fait de même, avec ou sans \lstinline{--rebuild-palette}. Exemple
+réel avec la balle ombrée de 32×32 points du paragraphe précédent :
+\begin{lstlisting}
+$ sprite-cli import-png --machine apple2gs --mode sw-shr320-fill --rebuild-palette balle.png balle.spr
+note : 122 couleurs réduites à 15
+note : 616 pixel(s) ramenés à la couleur autorisée la plus proche
+0 erreur(s) de conformité après import
+projet créé : balle.spr
+$ sprite-cli validate balle.spr
+0 erreur(s), 0 avertissement(s)
+$ sprite-cli convert balle-pc.rsprite --machine apple2gs --mode sw-shr320-fill balle-gsf.rsprite
+perte : palette « Palette 1 » : 21 couleurs réduites à 15
+perte : 616 pixel(s) ont changé de couleur (couleur cible la plus proche)
+projet converti : balle-gsf.rsprite
+$ sprite-cli validate balle-gsf.rsprite
+0 erreur(s), 0 avertissement(s)
+\end{lstlisting}
+Lecture : la limite est de 15 couleurs, et non de 16 comme vers
+\id{sw-shr320} (\enquote{21 couleurs réduites à 16} plus haut), parce que
+l'entrée~0 est réservée ; elle garde la couleur \texttt{\$000}. L'import
+et la conversion ne choisissent pas tout à fait les mêmes couleurs : la
+palette importée a 13 couleurs utiles (entrées 1 à~13), la palette
+convertie 15. Aucun des 616 points ne vaut~0 : le sprite s'afficherait
+de la même façon sans remplissage, et ses aplats ne profitent du mode
+qu'une fois repeints avec l'index~0.
+
+\textbf{Depuis} le mode remplissage, la conversion part des
+\textbf{couleurs affichées} : chaque point~0 reçoit la couleur de son
+aplat, que la cible représente alors explicitement. Exemple réel avec la
+barre réparée de la figure~\ref{fig:iigs-fill}~b, convertie vers la
+palette unique du IIGS :
+\begin{lstlisting}
+$ sprite-cli convert barre.rsprite --machine apple2gs --mode sw-shr320 barre-1.rsprite
+projet converti : barre-1.rsprite
+$ sprite-cli validate barre-1.rsprite
+0 erreur(s), 0 avertissement(s)
+\end{lstlisting}
+Aucune perte n'est signalée : les couleurs affichées sont toutes
+conservées. La palette convertie ne garde que les 6 couleurs employées
+(\texttt{\$00F}, \texttt{\$777}, \texttt{\$D00}, \texttt{\$F70},
+\texttt{\$FF0}, \texttt{\$FFF}), et la ligne~3 de la barre, \texttt{4 0 0
+0 4 0} entre ses deux points transparents, devient cinq points d'index~0,
+le bleu \texttt{\$00F}, qui est ici une couleur comme les autres. Un
+point signalé par \id{fill.start}, affiché en magenta sur le canevas,
+n'est pas converti en magenta : il reçoit la couleur que lui donnerait la
+réparation assistée (premier index non nul à sa droite dans la suite,
+sinon index~1 ; section~\ref{sec:fill-start}). Le projet \enquote{barre}
+non réparé se convertit ainsi vers \id{sw-shr320} sans erreur, avec la
+même palette de 6 couleurs.
+
 \paragraph{Vers le YJK du MSX2+ et du turbo~R.} La conversion se contente
 d'arrondir chaque couleur à 5~bits par composante et de traduire la
 transparence en masque : elle \textbf{ne résout pas} les groupes de

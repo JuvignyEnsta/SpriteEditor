@@ -27,6 +27,8 @@
 //! - plusieurs palettes sur une ligne (`LinePalette`, Apple IIGS) →
 //!   palette majoritaire de la ligne (en pixels, égalité : plus petit
 //!   numéro), autres pixels ramenés à sa couleur la plus proche ;
+//! - point de remplissage en début de suite (`FillMode`, Apple IIGS) →
+//!   premier index non nul à sa droite dans la suite, sinon l'index 1 ;
 //! - groupes de couleurs de la haute résolution Apple II (`AppleHgrGroups`)
 //!   → groupe majoritaire de l'octet, passes répétées jusqu'à conformité ;
 //! - pixels Hold-And-Modify inaccessibles (`HoldAndModify`) → approximation
@@ -137,6 +139,21 @@ pub fn repair_frame(
         }
         if let Constraint::LinePalette { bank } = c {
             actions.push(repair_line_palette(&mut out, &issues, ctx, mode, bank));
+            continue;
+        }
+        if c == Constraint::FillMode {
+            let t = mode.transparency;
+            let mut pixels = 0;
+            for issue in &issues {
+                for p in crate::fill::start_points(&out, t, issue.rect.y) {
+                    let v = crate::fill::replacement(&out, t, p);
+                    out.paint(p, Ink::Color(v), t);
+                    pixels += 1;
+                }
+            }
+            actions.push(format!(
+                "{pixels} point(s) de remplissage en début de suite remplacés par la couleur de leur aplat"
+            ));
             continue;
         }
         if let Constraint::HoldAndModify(ham) = c {
@@ -530,7 +547,8 @@ fn choose_kept(c: Constraint, ctx: &ColorContext, usage: &[(Px, usize)]) -> Vec<
         | Constraint::HoldAndModify(_)
         | Constraint::AppleHgrGroups
         | Constraint::YjkPalette
-        | Constraint::LinePalette { .. } => usize::MAX,
+        | Constraint::LinePalette { .. }
+        | Constraint::FillMode => usize::MAX,
     };
     let mut candidates: Vec<(HwColor, usize, Px)> = by_code
         .into_iter()

@@ -432,7 +432,10 @@ sections~\ref{sec:sauv-vga} à~\ref{sec:sauv-to9}.
     ligne (\id{sw-shr320-scb}) : fichier \fichier{<nom>\_<sprite>.gsc}, dont
     chaque ligne commence par son numéro de palette (\texttt{\$FF} = ligne
     vide), et \fichier{<nom>.pal} de 16 palettes, 512 octets
-    (section~\ref{sec:sauv-iigs-scb}). \\
+    (section~\ref{sec:sauv-iigs-scb}). En mode remplissage
+    (\id{sw-shr320-fill}) : même format, octet de ligne \texttt{\$20}
+    (remplissage, palette~0), index~0 écrit tel quel
+    (section~\ref{sec:sauv-iigs-fill}). \\
   \id{cpcplus-asic} & CPC Plus (3 modes de sprites) &
     \fichier{<nom>.asp} : 256 octets par frame, un pixel par octet (quartet
     bas), 16 octets par ligne, à copier en \texttt{\&4000 + \&100·n} ;
@@ -906,7 +909,9 @@ commandes du tableau.
     machine réelle non fourni (section~\ref{sec:sauv-iigs}). En palette
     par ligne, copie les 16 palettes et affiche la frame par
     \id{gs\_draw\_scb}, qui écrit le SCB de ses lignes non vides
-    (section~\ref{sec:sauv-iigs-scb}). Vérifié dans
+    (section~\ref{sec:sauv-iigs-scb}) ; de même en mode remplissage, avec
+    des SCB à \texttt{\$20} : les points~0 du fond de ces lignes répètent
+    alors leur voisin (section~\ref{sec:sauv-iigs-fill}). Vérifié dans
     MAME 0.264 (\texttt{apple2gs}, ROM~03, et \texttt{apple2gsr1},
     ROM~01). \\
   \id{atari-asm} (Atari ST, STE) & \fichier{st\_draw.s}, \fichier{<nom>.stp}
@@ -3505,7 +3510,9 @@ ROM (26 novembre 2026, section~\ref{sec:verif-emulateur}). Ils supposent
 l'écran décrit à la section~\ref{sec:iigs-shr} : image en
 \texttt{\$E1:2000}, 160 octets par ligne, SCB à~0 (palette~0, mode 320) et
 NEWVIDEO à \texttt{\$C1} \cite{iigs-hwref}. Le mode à palette par ligne,
-\id{sw-shr320-scb}, a ses propres fichiers (section~\ref{sec:sauv-iigs-scb}).
+\id{sw-shr320-scb}, a ses propres fichiers (section~\ref{sec:sauv-iigs-scb}),
+que le mode remplissage, \id{sw-shr320-fill}, reprend
+(section~\ref{sec:sauv-iigs-fill}).
 
 \paragraph{\ui{Apple IIGS : sprite logiciel masqué en super haute
 résolution 320×200, palette} (\id{gs-shr}).} Un fichier
@@ -3800,12 +3807,12 @@ en \texttt{\$E1:9E00} et affiche la première frame par
 section~\ref{sec:conv-iigs-scb} :
 \begin{lstlisting}
 $ sprite-cli export balle.spr --format gs-asm --out gsa
-gsa/gs_draw.s (4135 octets)
+gsa/gs_draw.s (4176 octets)
 gsa/balle_balle.gsc (1056 octets)
 gsa/balle.pal (512 octets)
-gsa/exemple.s (5615 octets)
+gsa/exemple.s (5656 octets)
 gsa/exemple.cfg (98 octets)
-gsa/balle.manifest.txt (2333 octets)
+gsa/balle.manifest.txt (2385 octets)
 $ cd gsa && ca65 exemple.s && ld65 -C exemple.cfg -o exemple.bin exemple.o
 \end{lstlisting}
 L'assemblage ne produit ni erreur ni avertissement ;
@@ -3868,6 +3875,108 @@ Copiez auparavant les 16 palettes de \fichier{losange.pal} en
 ni les SCB : pour effacer le sprite, rétablissez aussi le SCB d'origine
 de ses lignes.
 \end{astuce}
+
+\subsection{Apple IIGS, mode remplissage (\id{gs-shr}, \id{gs-asm})}
+\label{sec:sauv-iigs-fill}
+
+En mode remplissage (\id{apple2gs/sw-shr320-fill},
+section~\ref{sec:iigs-fill}), les deux exporteurs du IIGS reprennent le
+format \fichier{.gsc} et la routine \id{gs\_draw\_scb} de la palette par
+ligne (section~\ref{sec:sauv-iigs-scb}), sans nouvelle routine. Ils
+restent \enquote{validés par émulateur} : MAME~0.264, ROM~03
+(\texttt{apple2gs}) et ROM~01 (\texttt{apple2gsr1}), 0 point différent
+avec les deux ROM, sur une image attendue qui applique la règle du
+remplissage, début de ligne compris (28 novembre 2026,
+section~\ref{sec:verif-emulateur}). L'export refuse un sprite dont une
+suite commence par un point~0 (\id{fill.start},
+section~\ref{sec:fill-start}).
+
+\paragraph{\id{gs-shr} : fichiers \fichier{.gsc} et \fichier{.pal}.} Le
+fichier \fichier{<nom>\_<sprite>.gsc} a la disposition décrite à la
+section~\ref{sec:sauv-iigs-scb} --- par ligne, un octet de ligne puis un
+couple masque/données par octet de 2 points ---, avec deux différences :
+\begin{itemize}
+  \item l'octet de ligne vaut \texttt{\$20} (bit~5 : remplissage, bits
+    3--0 : palette~0), valeur à écrire dans le SCB de la ligne, ou
+    \texttt{\$FF} pour une ligne entièrement transparente, dont le SCB ne
+    doit pas être modifié ;
+  \item les données portent l'index tel quel, \textbf{0 compris} : un point
+    de remplissage est écrit 0, et c'est le circuit vidéo qui lui donne la
+    couleur de son voisin.
+\end{itemize}
+Une frame de $L \times H$ points occupe toujours $H \times (1 + L)$
+octets. Le fichier \fichier{<nom>.pal} a 512 octets, comme en palette par
+ligne ; seule la palette~0 (les 32 premiers octets) sert, et les
+15 autres sont nulles.
+
+\paragraph{Exemple réel.} La barre de 8×4 points de la
+figure~\ref{fig:iigs-fill}~b, après la réparation assistée
+(section~\ref{sec:fill-start}) :
+\begin{lstlisting}
+$ sprite-cli export barre.rsprite --format gs-shr --out gsf
+gsf/barre_barre.gsc (36 octets)
+gsf/barre.pal (512 octets)
+gsf/barre.manifest.txt (2082 octets)
+$ xxd -c 9 gsf/barre_barre.gsc
+00000000: 2000 7000 0000 9000 00   .p......
+00000009: 2000 6000 6000 0000 0f   .`.`....
+00000012: 2000 700f 0000 9000 90   .p......
+0000001b: 20f0 0400 0000 40f0 01   .....@..
+\end{lstlisting}
+Chaque ligne fait $1 + 8 = 9$ octets et commence par \texttt{20}. La
+ligne~0 (\texttt{7 0 0 0 9 0 0 0}) donne \texttt{00 70}, \texttt{00 00},
+\texttt{00 90}, \texttt{00 00} : seuls les bords gauches des deux aplats,
+rouge (7) et jaune (9), sont non nuls. Sur la ligne~2, \texttt{0F 00}
+code les points (2,~2), de remplissage, et (3,~2), transparent (quartet
+de masque \texttt{F}) ; la ligne~3 commence par \texttt{F0 04} (point
+transparent, puis le bleu~4 qui ouvre la suite) et finit par
+\texttt{F0 01} (point transparent, puis le gris~1 que la réparation a
+donné au point isolé). Extrait réel du manifeste :
+\begin{lstlisting}
+Écran : super haute résolution en $E1:2000, 160 octets par ligne, adresse = $E1:2000 + 160 × y + x / 2 ; NEWVIDEO ($C029) = $C1 à écrire avant l'image ; mode remplissage : SCB ($E1:9D00 + ligne) = $20 (remplissage, palette 0) sur les lignes du sprite, un point d'index 0 affiche la couleur du point de gauche ; le SCB vaut pour toute la ligne : les points 0 du décor de ces lignes répètent aussi leur voisin.
+barre_barre.gsc : 8×4 points, 4 octet(s) par ligne ; par ligne, octet de palette ($FF = ligne vide) puis (masque, données) par octet ; 36 octets par frame
+\end{lstlisting}
+
+\paragraph{\id{gs-asm}.} Les fichiers et la routine sont ceux de la
+palette par ligne (\fichier{gs\_draw.s} avec \id{gs\_draw\_masked},
+\id{gs\_scr\_addr}, \id{gs\_draw\_scb} et \id{gs\_scb\_addr},
+section~\ref{sec:sauv-iigs-scb}) : \id{gs\_draw\_scb} écrit dans le
+SCB de chaque ligne non vide l'octet de ligne lu dans le fichier,
+\texttt{\$20} (commentaire de la routine : \enquote{SCB = octet de
+ligne : palette, ou \$20 = remplissage}), puis les points. Le programme d'exemple procède comme en
+palette par ligne (NEWVIDEO, fond d'index~0, 200 SCB à~0, 512 octets de
+palettes, première frame en ligne~90, octet~60). Exemple réel avec la
+balle de la section~\ref{sec:conv-iigs-fill} :
+\begin{lstlisting}
+$ sprite-cli export balle.spr --format gs-asm --out gsa
+gsa/gs_draw.s (4176 octets)
+gsa/balle_balle.gsc (1056 octets)
+gsa/balle.pal (512 octets)
+gsa/exemple.s (5656 octets)
+gsa/exemple.cfg (98 octets)
+gsa/balle.manifest.txt (2433 octets)
+$ cd gsa && ca65 exemple.s && ld65 -C exemple.cfg -o exemple.bin exemple.o
+\end{lstlisting}
+L'assemblage ne produit ni erreur ni avertissement ; \fichier{exemple.bin}
+fait 1834 octets. Le fichier \fichier{.gsc} fait $32 \times (1 + 32) =
+1056$ octets ; ses lignes 0, 1, 30 et~31 commencent par \texttt{FF}
+(vides), les lignes 2 à~29 par \texttt{20}. La balle importée ne contient
+aucun point~0 (l'import n'en crée pas) : ce fichier s'afficherait de la
+même façon sans remplissage.
+
+\begin{attention}[Le fond de l'exemple sur les lignes de la balle]
+Le programme remplit l'écran de l'index~0 : hors des lignes de la balle
+(SCB à~0), le fond est l'entrée~0 de la palette~0 (\texttt{\$000}, noir).
+Sur les lignes 92 à~119, \id{gs\_draw\_scb} écrit \texttt{\$20} : ces
+lignes passent en remplissage, et leurs points~0 de fond répètent leur
+voisin de gauche. D'après la règle vérifiée dans MAME
+(figure~\ref{fig:iigs-fill}~a), le fond y prend, à gauche de la balle, la
+couleur~2 de début de ligne (\texttt{\$537} pour la balle importée) et, à
+droite, la dernière couleur de la balle sur la ligne, jusqu'au bord de
+l'écran : d'où des bandes horizontales. C'est le comportement du matériel ;
+dans votre programme, n'employez pas l'index~0 dans le décor des lignes du
+sprite.
+\end{attention}
 
 \subsection{Thomson TO9 (\id{thomson-linear}, \id{thomson-asm})}
 \label{sec:sauv-to9}
@@ -4066,7 +4175,7 @@ Du moins au plus sûr :
   \id{ql-linear}, \id{ql-asm} & validé par émulateur & sQLux 1.1.2 \cite{sqlux} (ROM Minerva 1.98 fournie avec l'émulateur, 26 novembre 2026), MODE~4 et MODE~8, via la routine \id{ql\_draw\_masked} ; programme d'exemple chargé par le BASIC (\texttt{RESPR}, \texttt{LBYTES}, \texttt{CALL}) depuis un répertoire présenté comme Microdrive~1 ; comparaison exacte des couleurs ; non essayé sur un QL réel ni avec une autre ROM \\
   \id{a2-hgr}, \id{a2-asm} & validé par émulateur & MAME 0.264 \cite{apple2-mame} (pilote \texttt{apple2e}, ROM \fichier{apple2e.zip} fournie par l'utilisateur, slots 4 et 6 vides, 26 novembre 2026), via la routine \id{a2\_draw\_masked} ; la capture est comparée exactement au rendu de la mémoire attendue par une copie de l'algorithme de MAME (couleurs NTSC, franges comprises), et non aux couleurs de l'éditeur ; programme écrit directement en mémoire (\texttt{\$6000}), chargement sur la machine non exercé \\
   \id{a2-lores}, \id{a2-dhgr}, \id{a2-asm} (basse, double basse et double haute résolution) & validé par émulateur & MAME 0.264 (pilote \texttt{apple2e}, mêmes conditions, 26 novembre 2026), via les routines \id{a2\_lores\_draw} (LGR, DLGR) et \id{a2\_dhgr\_draw} (DHGR), trois positions par mode ; basse et double basse résolution : 0 point différent avec les blocs attendus (MAME affiche des blocs nets) ; double haute résolution : 0 colonne différente avec le rendu de la mémoire attendue par l'algorithme de MAME ; programmes écrits directement en mémoire, chargement sur la machine non exercé \\
-  \id{gs-shr}, \id{gs-asm} & validé par émulateur & MAME 0.264 (pilotes \texttt{apple2gs}, ROM~03, et \texttt{apple2gsr1}, ROM~01 ; \fichier{apple2gs.zip} et \fichier{apple2gs.chr} fournis par l'utilisateur, 26 novembre 2026), via la routine \id{gs\_draw\_masked} ; palette par ligne (\id{sw-shr320-scb}, 28 novembre 2026) via \id{gs\_draw\_scb}, image attendue calculée avec les 200 SCB ; comparaison exacte des couleurs (composantes de 4~bits $\times\,17$) ; programme écrit directement en mémoire (\texttt{\$00:2000}), chargement sur la machine non exercé \\
+  \id{gs-shr}, \id{gs-asm} & validé par émulateur & MAME 0.264 (pilotes \texttt{apple2gs}, ROM~03, et \texttt{apple2gsr1}, ROM~01 ; \fichier{apple2gs.zip} et \fichier{apple2gs.chr} fournis par l'utilisateur, 26 novembre 2026), via la routine \id{gs\_draw\_masked} ; palette par ligne (\id{sw-shr320-scb}, 28 novembre 2026) via \id{gs\_draw\_scb}, image attendue calculée avec les 200 SCB ; mode remplissage (\id{sw-shr320-fill}, 28 novembre 2026), même routine, sprite riche en points~0 sur un fond dont le premier point de chaque ligne vaut~0, image attendue calculée selon la règle de MAME (début de ligne : table \texttt{fillmode\_init}, couleur~2 pour la palette~0) ; comparaison exacte des couleurs (composantes de 4~bits $\times\,17$) ; programme écrit directement en mémoire (\texttt{\$00:2000}), chargement sur la machine non exercé \\
   \id{sam-linear}, \id{sam-asm} & validé par émulateur & SimCoupe 1.2.15 \cite{simcoupe}, comparaison octet par octet de la mémoire écran (MODE~1 à~4) et pixel par pixel de l'écran rendu (MODE~1 à~3) \\
   \id{amiga-sprite} & validé par émulateur & FS-UAE 3.0.3 \cite{fsuae} (A500, Kickstart 1.3), sprites simples et attachés \\
   \id{amiga-aga-sprite} & validé par émulateur & FS-UAE 3.0.3 (A1200, Kickstart 40.063 fournie par l'utilisateur) : 16, 32 et 64 pixels, attaché 64, \texttt{BPLCON4} \texttt{\$0011}, \texttt{\$0033}, \texttt{\$0022}, couleurs 24 bits (banques 0 et 1) ; comparaison RVB à $\pm 3$ \\
@@ -4148,7 +4257,7 @@ cargo run -p sprite-verify -- amiga      # amiga-sprite simple et attaché dans 
 cargo run -p sprite-verify -- aga        # amiga-aga-sprite 16/32/64 px dans FS-UAE (A1200)
 cargo run -p sprite-verify -- amiga-sw   # amiga-planar + amiga-asm (7 modes x 2 routines) dans FS-UAE
 cargo run -p sprite-verify -- apple2     # a2-hgr, a2-lores, a2-dhgr + routines 6502 dans MAME (apple2e, HGR, LGR, DLGR, DHGR)
-cargo run -p sprite-verify -- apple2gs   # gs-shr + gs_draw_masked, puis palette par ligne + gs_draw_scb
+cargo run -p sprite-verify -- apple2gs   # gs-shr + gs_draw_masked, puis palette par ligne et remplissage + gs_draw_scb
                                          # (65816) dans MAME (ROM 03 et ROM 01)
 cargo run -p sprite-verify -- archimedes # archimedes-sprite + archimedes-asm dans MAME (modes 9, 12, 13)
 cargo run -p sprite-verify -- atari      # atari-planar + atari-asm (ST, STE), falcon-sprite + falcon-asm
@@ -4464,7 +4573,10 @@ en 16 couleurs de test bien distinctes, un fond à motif (octets
 ligne~95, octet~70 ; ligne~184, octet~148, contre le bord droit), puis,
 en palette par ligne, un sprite de 24×16 points dont chaque ligne emploie
 une autre palette (ligne~7 entièrement transparente), avec 16 palettes de
-test distinctes, aux mêmes positions. Les fichiers de travail (sources,
+test distinctes, aux mêmes positions, et enfin, en mode remplissage, un
+sprite de 24×16 points riche en points~0 (ligne~7 vide) sur un fond
+\texttt{\$3C05} dont le premier point de chaque ligne vaut~0, aux mêmes
+positions. Les fichiers de travail (sources,
 binaires, captures, image attendue, différences, \fichier{rapport.txt}) sont
 écrits dans \fichier{target/verify/<cible>/}. L'outil affiche
 \enquote{RÉUSSI} ou \enquote{ÉCHEC} pour chaque cible, suivi du détail ; son
@@ -4541,7 +4653,12 @@ affiché en \texttt{GGGRRRBB} sans écriture de R\#25. Le même jour, elles
 ont exécuté la cartouche SCREEN~10/11 (section~\ref{sec:sauv-yae}) :
 0 pixel différent sur les deux machines, comparaison exacte grâce aux
 tables de niveaux lues sur la ligne d'étalonnage du sprite (niveaux de
-palette et niveaux YJK d'openMSX). openMSX convertissant les niveaux de
+palette et niveaux YJK d'openMSX). Toujours le 28 novembre 2026, la cible
+\id{apple2gs}, étendue à la palette par ligne puis au mode remplissage, a
+donné 0 point différent dans MAME~0.264 avec les deux ROM ; en
+remplissage, le modèle donnait d'abord 45 écarts, tous en tête de ligne,
+jusqu'à la prise en compte de la table \texttt{fillmode\_init} de MAME
+(un~0 en tête de ligne prend la couleur~2 pour la palette~0). openMSX convertissant les niveaux de
 couleur de façon non linéaire (niveau 3 sur 7 affiché 118 sur 255), chaque
 pixel capturé est d'abord rattaché à la plus proche des couleurs présentes
 à l'écran attendu. Seule exception, attendue : sur

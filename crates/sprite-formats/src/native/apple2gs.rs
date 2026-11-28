@@ -20,6 +20,11 @@
 //! couples (masque, données) comme ci-dessus, données = `index & 15`. Les
 //! 16 palettes (`.pal`, [`encode_palettes`]) : 512 octets à copier en
 //! `$E1:9E00`, palette `n` en `$E1:9E00 + 32 n`.
+//!
+//! **Mode remplissage** (`sw-shr320-fill`, référence `[iigs-fill]`,
+//! [`encode_frame_fill`]) : même disposition, octet de ligne `$20`
+//! (bit 5 = remplissage, palette 0) ou `$FF` ; l'index 0 est écrit tel
+//! quel et le VGC affiche la couleur du point de gauche.
 
 use crate::error::FormatError;
 use sprite_core::{Frame, HwColor, Point, Transparency};
@@ -143,6 +148,34 @@ pub fn encode_frame_scb(frame: &Frame, t: Transparency) -> Result<Vec<u8>, Forma
     Ok(out)
 }
 
+/// Encode une frame en mode remplissage : comme [`encode_frame_scb`] (index
+/// 0 à 15), octet de ligne `$20` (remplissage, palette 0) au lieu du numéro
+/// de palette.
+///
+/// # Erreurs
+/// Largeur impaire, index ≥ 16.
+pub fn encode_frame_fill(frame: &Frame, t: Transparency) -> Result<Vec<u8>, FormatError> {
+    let size = frame.size();
+    if let Some(p) = size
+        .rect()
+        .points()
+        .find(|&p| frame.is_opaque(p, t) && frame.pixels.get(p).is_some_and(|v| v >= 16))
+    {
+        return Err(FormatError::NotCompliant {
+            count: 1,
+            first: format!("point ({}, {}) : index ≥ 16", p.x, p.y),
+        });
+    }
+    let mut out = encode_frame_scb(frame, t)?;
+    let per_line = size.width as usize + 1;
+    for line in out.chunks_exact_mut(per_line) {
+        if line[0] != 0xFF {
+            line[0] = 0x20;
+        }
+    }
+    Ok(out)
+}
+
 /// Décodeur inverse d'[`encode_frame_scb`] : `None` = transparent, sinon
 /// index global (`palette × 16 + couleur`).
 ///
@@ -252,6 +285,19 @@ mod tests {
         assert_eq!(decode_frame_scb(&b, 4, 3).unwrap(), flat);
         f.paint(Point::new(1, 0), Ink::Color(0x35), t);
         assert!(encode_frame_scb(&f, t).is_err());
+        // Remplissage : octet de ligne $20, index 0 conservé.
+        let mut g = Frame::new(Size::new(4, 2), 0).unwrap();
+        g.ensure_mask();
+        for (x, v) in [Some(7), Some(0), Some(0), Some(9)].iter().enumerate() {
+            g.paint(Point::new(x as i32, 0), v.map_or(Ink::Erase, Ink::Color), t);
+            g.paint(Point::new(x as i32, 1), Ink::Erase, t);
+        }
+        assert_eq!(
+            encode_frame_fill(&g, t).unwrap(),
+            vec![0x20, 0x00, 0x70, 0x00, 0x09, 0xFF, 0xFF, 0x00, 0xFF, 0x00]
+        );
+        g.paint(Point::new(0, 0), Ink::Color(0x17), t);
+        assert!(encode_frame_fill(&g, t).is_err());
         // Palettes : entrée 17 (palette 1, couleur 1) aux octets 34–35.
         let mut codes = vec![HwColor(0); 18];
         codes[17] = HwColor(0xF70);

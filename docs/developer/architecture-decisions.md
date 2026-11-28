@@ -263,6 +263,14 @@ Format court : contexte, décision, conséquences. Les décisions sont réversib
 - **Décision (conversion)** : les 16 palettes sont construites à partir des lignes (classes de lignes consécutives, coupe médiane par classe, réaffectation de chaque ligne à sa palette la plus fidèle, quatre itérations au plus) ; chaque ligne convertie prend sa palette la plus fidèle (`line_palette::best_bank`).
 - **Écarté** : les images « 3200 couleurs » (palettes rechargées pendant le balayage) ; elles dépendent d'une routine synchronisée sur le faisceau et non d'un mode du VGC.
 
+## ADR-048 — Apple IIGS : mode remplissage, l'index 0 comme point de remplissage
+
+- **Décision** : le mode `sw-shr320-fill` garde le modèle indexé (16 couleurs, palette 0) ; l'index **0** y est un point de remplissage, comme dans la mémoire vidéo : `fill::display_colors` calcule la couleur affichée de gauche à droite, et `render_frame` (vue, onion skin, scènes, atlas) comme la conversion l'emploient. Les outils de dessin ne changent pas : peindre l'index 0 crée un aplat qui prolonge la couleur de gauche.
+- **Décision (règle)** : contrainte propre au sprite `Constraint::FillMode` (comme Hold-And-Modify, hors `screen_constraint`) : le premier point opaque d'une suite ne vaut pas 0 (`fill.start`), son voisin de gauche étant le décor ; réparation : premier index non nul à sa droite dans la suite (l'aplat garde sa couleur), sinon 1. Une frame neuve est remplie de l'index 1 (`default_fill`) ; conversion et import réservent l'entrée 0 et n'emploient pas l'index 0 (`fill::quantize_explicit`).
+- **Décision (export)** : format `.gsc` et routine `gs_draw_scb` des palettes par ligne (ADR-047), octet de ligne `$20` : aucune nouvelle routine.
+- **Constat** : en tête de ligne, MAME 0.264 remplit avec `fillmode_init[SCB & $1F]` (couleur 2 pour la palette 0, couleur `n` sinon), règle issue de tests sur matériel selon son commentaire ; la vérification l'applique au fond, l'éditeur n'en dépend pas puisqu'il interdit un 0 en tête de suite.
+- **Non proposé** : remplissage combiné aux palettes par ligne (un mode de plus, sans demande).
+
 ## ADR-012 — Chaînes de l'interface
 
 - **Décision provisoire** : les chaînes sont en français, directement dans le code de l'application et des diagnostics. L'extraction vers un catalogue de traduction (par exemple Fluent) est inscrite dans la feuille de route. Les identifiants de code et les codes de diagnostic (`spectrum.attr.colors`…) sont stables et en anglais.

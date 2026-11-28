@@ -584,7 +584,8 @@ Points d'attention :
         compte deux modes (constantes privées \code{SHR320} et
         \code{SHR320\_SCB}) ; \code{pixels\_per\_byte} accepte
         \code{sw-shr320-scb} ; \code{planned::APPLE2GS} garde le
-        640×200 et le seul mode remplissage ;
+        640×200 et le seul mode remplissage (retiré le même jour, voir
+        ci-dessous) ;
       \item \code{sprite\_formats::native::apple2gs} :
         \code{encode\_frame\_scb}, \code{decode\_frame\_scb},
         \code{encode\_palettes} ;
@@ -615,6 +616,69 @@ Points d'attention :
         privée \code{Expected \{ screen, scb, codes \}} et fonctions
         privées \code{test\_project\_scb}, \code{assemble},
         \code{run\_scb} (section~\ref{sec:verif-iigs}).
+    \end{itemize}
+    Mode remplissage de l'Apple IIGS (28~novembre 2026, ADR-048,
+    sections~\ref{sec:mat-iigs-fill}, \ref{sec:exp-iigs},
+    \ref{sec:asm-iigs} et~\ref{sec:api-apple},
+    listing~\ref{lst:iigs-fill-api}) :
+    \begin{itemize}
+      \item \code{sprite\_hardware::fill} (module nouveau) : constante
+        \code{FILL: Px} (= 0), \code{display\_colors(frame: \&Frame, ctx:
+        \&ColorContext, t: Transparency) -> Vec<Option<Rgba8>{}>},
+        \code{resolved\_colors} (même signature ; un~0 de tête de suite y
+        prend la couleur de \code{replacement}),
+        \code{start\_points(frame: \&Frame, t: Transparency, y: i32) ->
+        Vec<Point>}, \code{replacement(frame: \&Frame, t: Transparency,
+        p: Point) -> Px} et \code{quantize\_explicit(ctx: \&ColorContext,
+        c: Rgba8) -> Px} ;
+      \item \code{sprite\_hardware::model} : variante
+        \code{Constraint::FillMode} (un \code{match} exhaustif sur
+        \code{Constraint} écrit hors du crate doit la traiter) ; méthode
+        \code{ModeProfile::fill\_mode() -> bool} ;
+        \code{attribute\_block()} vaut \code{None} pour elle et
+        \code{screen\_constraint()} l'exclut ; \textbf{comportement
+        nouveau} de \code{default\_fill} : 1, et non plus~0, pour un mode
+        indexé de remplissage ;
+      \item \code{sprite\_hardware::validate} : variante
+        \code{BlockProblem::FillStart \{ pixels: u32 \}} (même remarque),
+        code \code{fill.start} ; \code{repair\_frame} la traite (branche
+        \code{FillMode}) ; \code{convert\_project} rend une source de
+        remplissage par \code{resolved\_colors} et, vers ce mode, réserve
+        l'entrée~0 et quantifie par \code{quantize\_explicit} ;
+      \item \code{sprite\_hardware::profiles::apple2gs} : \code{MODES}
+        compte trois modes (constante privée \code{SHR320\_FILL} en plus) ;
+        \code{pixels\_per\_byte} accepte \code{sw-shr320-fill} ;
+        \code{planned::APPLE2GS} ne garde que le 640×200 ;
+      \item \crate{sprite-render} : \textbf{comportement nouveau} de
+        \code{render\_frame}, qui, pour un mode de remplissage, colore
+        chaque pixel par \code{display\_colors} (index~0 = couleur du
+        pixel de gauche, \code{INVALID\_COLOR} en tête de suite) ;
+        \code{render\_view}, \code{render\_scene} et l'atlas PNG en
+        héritent ;
+      \item \code{sprite\_formats::native::apple2gs} :
+        \code{encode\_frame\_fill} ; \code{sprite\_formats::export} :
+        aucun exporteur nouveau (55), \code{gs-shr} et \code{gs-asm}
+        acceptent \code{sw-shr320-fill} (\code{.gsc} à octet de ligne
+        \hex{\$20}, même programme qu'en \code{sw-shr320-scb}) ;
+        \code{import\_image} réserve l'entrée~0 et quantifie par
+        \code{quantize\_explicit} ; \code{matrix.rs} décrit la contrainte
+        (\enquote{\texttt{remplissage : index 0 = point de gauche}}) ;
+      \item côté \crate{sprite-app} (binaire, API interne) : infobulles
+        \enquote{\texttt{(remplissage)}} du survol et
+        \enquote{\texttt{(remplissage : répète le point de gauche)}} de la
+        palette pour l'index~0, description de la contrainte dans le
+        dialogue d'informations du mode ;
+      \item côté \crate{sprite-verify} (API interne) : le modèle de
+        \code{apple2gs::run\_driver} (signature inchangée) applique le
+        remplissage (SCB bit~5 : un point~0 prend le dernier quartet non
+        nul de la ligne, en tête de ligne \code{FILL\_INIT[SCB \& \$1F]}) ;
+        constantes privées \code{FILL\_INIT: [u8; 32]} et
+        \code{FILL\_FILL: u16}, fonctions privées
+        \code{test\_project\_fill} et \code{run\_scb\_case(dir, roms,
+        project, tag, fill)}, que \code{run\_scb} appelle pour les cas
+        \code{scb} et \code{fill} ; fichiers de travail renommés
+        \fichier{sprite-<cas>.gsc} et \fichier{sprite-<cas>.pal}
+        (section~\ref{sec:verif-iigs}).
     \end{itemize}
     L'extrait du listing~\ref{lst:scene-api} (chapitre~\ref{chap:modele})
     montre la création, la validation et le rendu d'une scène.
@@ -1531,15 +1595,21 @@ puis \ref{sec:mat-a2}, \ref{sec:exp-a2} à~\ref{sec:exp-a2-dhgr} et
 
 \begin{itemize}
   \item \code{sprite\_hardware::profiles::apple2gs} : \code{MODES:
-    \&[ModeProfile]} (\code{sw-shr320}, puis \code{sw-shr320-scb} depuis le
-    28~novembre 2026) et \code{pixels\_per\_byte(mode\_id: \&str) ->
-    Option<u32>} (2 pour les deux modes, ou \code{None} hors du IIGS) ;
+    \&[ModeProfile]} (\code{sw-shr320}, puis \code{sw-shr320-scb} et
+    \code{sw-shr320-fill} depuis le 28~novembre 2026) et
+    \code{pixels\_per\_byte(mode\_id: \&str) -> Option<u32>} (2 pour les
+    trois modes, ou \code{None} hors du IIGS) ;
     \code{profiles::planned::APPLE2GS} ; pour la palette par ligne, le
     module \code{sprite\_hardware::line\_palette} (\code{bank\_of},
     \code{banks}, \code{nearest\_in\_bank}, \code{best\_bank},
     \code{build\_banks}), \code{Constraint::LinePalette \{bank: u8\}},
     \code{ModeProfile::line\_palette() -> Option<u8>} et
-    \code{BlockProblem::LinePalettes \{count: u32\}} ;
+    \code{BlockProblem::LinePalettes \{count: u32\}} ; pour le mode
+    remplissage, le module \code{sprite\_hardware::fill} (\code{FILL},
+    \code{display\_colors}, \code{resolved\_colors}, \code{start\_points}, \code{replacement},
+    \code{quantize\_explicit}), \code{Constraint::FillMode},
+    \code{ModeProfile::fill\_mode() -> bool} et
+    \code{BlockProblem::FillStart \{pixels: u32\}} ;
   \item \code{sprite\_hardware::profiles::apple2} : \code{PALETTE:
     \&[PaletteColor]} (6~couleurs, valeurs RVB de MAME), \code{MODES}
     (\code{sw-hgr}), \code{hgr\_group(code: u32) -> Option<(bool, bool)>}
@@ -1568,7 +1638,9 @@ puis \ref{sec:mat-a2}, \ref{sec:exp-a2} à~\ref{sec:exp-a2-dhgr} et
     Result<Vec<u8>, FormatError>}, \code{decode\_frame\_scb(bytes: \&[u8],
     width: u32, height: u32) -> Result<Vec<Option<u32>{}>, FormatError>}
     (index globaux) et \code{encode\_palettes(codes: \&[HwColor]) ->
-    Vec<u8>} (512~octets) ;
+    Vec<u8>} (512~octets) ; en mode remplissage,
+    \code{encode\_frame\_fill(frame: \&Frame, t: Transparency) ->
+    Result<Vec<u8>, FormatError>} (même format, octet de ligne \hex{\$20}) ;
   \item \code{sprite\_formats::native::apple2} : \code{encode\_frame(frame:
     \&Frame, codes: \&[HwColor], t: Transparency) -> Result<Vec<u8>,
     FormatError>} et \code{decode\_frame(bytes: \&[u8], width: u32, height:
@@ -2026,6 +2098,142 @@ couleur absente, (250, 10, 0), ne trouve qu'une approximation. Enfin
 pour deux lignes, et le programme appelle \code{gs\_scb\_addr} et copie
 les 512~octets de palettes.
 
+\paragraph{Mode remplissage de l'Apple IIGS (28~novembre 2026,
+ADR-048).} Le mode \code{sw-shr320-fill} ajoute le module
+\code{sprite\_hardware::fill}, une variante de \code{Constraint} et de
+\code{BlockProblem}, une méthode de \code{ModeProfile}, une fonction
+d'encodage et deux changements de comportement, \code{default\_fill} et
+\code{render\_frame} (sections~\ref{sec:mat-iigs-fill},
+\ref{sec:exp-iigs} et~\ref{sec:asm-iigs}). L'extrait suivant a été
+compilé et exécuté le 28~novembre 2026 dans un crate de vérification hors
+dépôt (structure du listing~\ref{lst:snippet-crate}, sans
+\code{serde\_json}), contre les sources courantes : toutes les assertions
+passent, \code{cargo clippy -{}- -D warnings} et \code{rustfmt -{}-check}
+(édition 2024) sans remarque. Il parcourt le profil, les couleurs
+affichées et leur rendu, la validation et la réparation, le vecteur de
+\code{encode\_frame\_fill} et l'export.
+
+\begin{lstlisting}[language=Rust,caption={[Apple IIGS : mode
+  remplissage]Mode \code{sw-shr320-fill} : contrainte \code{FillMode},
+  \code{default\_fill}, \code{fill::display\_colors} et
+  \code{render\_frame}, diagnostic \code{fill.start} et réparation,
+  données \code{.gsc} à octet de ligne \hex{\$20} (extrait vérifié par
+  compilation et exécution hors dépôt).},label={lst:iigs-fill-api}]
+use sprite_core::{Frame, Ink, Point, Project, Rgba8, Size, SpriteRef, Transparency};
+use sprite_formats::native::apple2gs;
+use sprite_formats::{ExportScope, run_export};
+use sprite_hardware::context::INVALID_COLOR;
+use sprite_hardware::fill::{
+    FILL, display_colors, quantize_explicit, replacement, resolved_colors, start_points,
+};
+use sprite_hardware::model::{Constraint, default_fill, default_palette};
+use sprite_hardware::repair::repair_frame;
+use sprite_hardware::validate::validate_project;
+use sprite_hardware::{ColorContext, find_mode};
+use sprite_render::render_frame;
+
+fn main() {
+    // Profil : 16 couleurs (palette 0), contrainte propre au sprite.
+    let (_, mode) = find_mode("apple2gs", "sw-shr320-fill").expect("mode du IIGS");
+    assert!(mode.fill_mode());
+    assert_eq!(mode.constraints, &[Constraint::FillMode][..]);
+    assert_eq!(
+        (mode.attribute_block(), mode.screen_constraint()),
+        (None, None)
+    );
+    assert_eq!(default_fill(mode), 1); // une frame neuve ne commence pas par 0
+    let pal = default_palette(mode);
+    let ctx = ColorContext::new(mode, &pal, None);
+    assert_eq!(quantize_explicit(&ctx, Rgba8::BLACK), 5); // jamais FILL
+
+    // Couleurs affichées de la ligne 0, 7, 0, 0, ·, 0 (· = transparent).
+    let t = Transparency::Mask;
+    let mut f = Frame::new(Size::new(6, 1), 0).expect("taille valide");
+    f.ensure_mask();
+    let z = Some(FILL);
+    let row = [z, Some(7), z, z, None, z];
+    for (x, v) in row.iter().enumerate() {
+        f.paint(Point::new(x as i32, 0), v.map_or(Ink::Erase, Ink::Color), t);
+    }
+    let red = ctx.rgba(7);
+    let shown = display_colors(&f, &ctx, t);
+    assert_eq!(
+        shown[..4],
+        [Some(INVALID_COLOR), Some(red), Some(red), Some(red)]
+    );
+    assert_eq!(shown[4..], [None, Some(INVALID_COLOR)]);
+    assert_eq!(start_points(&f, t, 0), [Point::new(0, 0), Point::new(5, 0)]);
+    assert_eq!(replacement(&f, t, Point::new(0, 0)), 7);
+    let resolved = resolved_colors(&f, &ctx, t); // départ d'une conversion
+    assert_eq!((resolved[0], resolved[5]), (Some(red), Some(ctx.rgba(1))));
+    let img = render_frame(&f, &ctx, t); // vue, table lumineuse, scènes, atlas
+    assert_eq!(
+        (img.get(3, 0), img.get(4, 0).map(|c| c.a)),
+        (Some(red), Some(0))
+    );
+
+    // Validation (fill.start) et réparation (couleur de l'aplat, sinon 1).
+    let mut p =
+        Project::new("t", "apple2gs", "sw-shr320-fill", pal, Size::new(8, 1), 0).expect("projet");
+    let fr = SpriteRef::new(0, 0).anim(0).frame(0);
+    let frame = p.frame_mut(fr).expect("frame");
+    for (x, v) in [0, 0, 0, 9, 0, 0, 0, 3].into_iter().enumerate() {
+        frame.paint(Point::new(x as i32, 0), Ink::Color(v), t);
+    }
+    frame.paint(Point::new(3, 0), Ink::Erase, t);
+    let report = validate_project(&p);
+    let d = &report.diagnostics[0];
+    assert_eq!((report.diagnostics.len(), d.code), (1, "fill.start"));
+    assert!(d.message.contains("2 point(s) de remplissage"));
+    let ctx = ColorContext::for_sprite(mode, &p, &p.sheets[0].sprites[0]);
+    let out = repair_frame(mode, &ctx, p.frame(fr).expect("frame")).expect("réparation");
+    let fixed = |x| out.frame.pixels.get(Point::new(x, 0));
+    assert_eq!(
+        (fixed(0), fixed(1), fixed(4), fixed(5)),
+        (Some(1), Some(0), Some(3), Some(0))
+    );
+    *p.frame_mut(fr).expect("frame") = out.frame;
+    assert!(!validate_project(&p).has_errors());
+
+    // Données : format .gsc, octet de ligne $20 (remplissage, palette 0).
+    let mut g = Frame::new(Size::new(4, 2), 0).expect("taille valide");
+    g.ensure_mask();
+    for (x, v) in [Some(7), z, z, Some(9)].iter().enumerate() {
+        g.paint(Point::new(x as i32, 0), v.map_or(Ink::Erase, Ink::Color), t);
+        g.paint(Point::new(x as i32, 1), Ink::Erase, t);
+    }
+    let bytes = apple2gs::encode_frame_fill(&g, t).expect("conforme");
+    assert_eq!(
+        bytes,
+        [0x20, 0x00, 0x70, 0x00, 0x09, 0xFF, 0xFF, 0x00, 0xFF, 0x00]
+    );
+    let files = run_export(&p, "gs-shr", &ExportScope::Project).expect("projet conforme");
+    let gsc = files
+        .iter()
+        .find(|f| f.name.ends_with(".gsc"))
+        .expect(".gsc");
+    assert_eq!(gsc.bytes[..5], [0x20, 0x00, 0x10, 0x0F, 0x00]);
+}
+\end{lstlisting}
+
+\noindent La contrainte n'est ni une contrainte de blocs ni une
+contrainte d'écran (\code{(None, None)}). Une frame neuve vaut~1 ; le
+noir, absent des index 1 à~15 de la palette par défaut, est approché par
+l'index~5, vert foncé \hex{\$080}, plus proche que le gris \hex{\$777}
+ou le brun \hex{\$841} en distance RVB. Sur la ligne 0, 7, 0, 0, ·, 0,
+les deux~0 qui suivent le~7 en prennent le rouge, le point transparent
+coupe la suite et le dernier~0, sans voisin opaque, reçoit
+\code{INVALID\_COLOR}, alors que \code{resolved\_colors}, source d'une
+conversion, donne au premier point le rouge de son aplat et au dernier
+la couleur de l'index~1 ; \code{render\_frame} rend comme
+\code{display\_colors} (point transparent d'alpha nul). Dans le projet 8×1, le point (0, 0) ouvre une
+suite de trois~0 que coupe le point (3, 0) effacé : faute d'index non nul
+dans la suite, la réparation lui donne~1 ; le point (4, 0) prend le~3 qui
+termine la sienne, et les~0 intérieurs restent des points de
+remplissage. Le \code{.gsc} de ce projet commence donc par \hex{20}
+(remplissage, palette~0), puis \hex{00 10} (points 1 et~0) et \hex{0F
+00} (point~0, puis point transparent).
+
 Côté \crate{sprite-verify}, binaire et non bibliothèque, les modules
 \code{apple2} et \code{apple2gs} exportent chacun \code{run() ->
 Result<Outcome, String>} ; \code{apple2gs} exporte en plus
@@ -2037,7 +2245,14 @@ ligne, 28~novembre 2026) a changé la signature de la fonction privée
 \code{run\_driver(dir, roms, driver, tag, bin, want: \&Expected<'\_>)}
 (paramètre \code{tag} ajouté, \code{screen} et \code{codes} regroupés
 avec les SCB dans la structure privée \code{Expected}) et ajouté
-\code{test\_project\_scb}, \code{assemble} et \code{run\_scb}.
+\code{test\_project\_scb}, \code{assemble} et \code{run\_scb} ; le
+troisième cas (mode remplissage, même jour) n'a pas changé cette
+signature, mais le modèle que construit \code{run\_driver} applique
+désormais le remplissage (constante \code{FILL\_INIT}), et
+\code{run\_scb} délègue à \code{run\_scb\_case(dir, roms, project,
+tag, fill)}, appelée pour \code{test\_project\_scb} (fond
+\code{FILL}) puis pour \code{test\_project\_fill} (fond
+\code{FILL\_FILL} = \hex{\$3C05}).
 
 \section{Hold-And-Modify généralisé et mode strict : ruptures d'API (jalon~5)}
 \label{sec:api-ruptures-ham}
@@ -2427,7 +2642,8 @@ le listing~\ref{lst:apple-api}, complété de \code{scb: false}, et
 l'extrait de la palette par ligne de l'Apple IIGS
 (listing~\ref{lst:iigs-scb-api}) ont été compilés et exécutés dans un
 crate de même structure, puis vérifiés par \code{cargo clippy -{}- -D
-warnings} et \code{rustfmt -{}-check} ; l'extrait de l'Enterprise a été réécrit le 25~novembre 2026
+warnings} et \code{rustfmt -{}-check}, de même que, le même jour,
+l'extrait du mode remplissage (listing~\ref{lst:iigs-fill-api}) ; l'extrait de l'Enterprise a été réécrit le 25~novembre 2026
 pour la nouvelle API (\code{EpExample::layout}) et revérifié par
 \code{rustc}, \code{clippy-driver} et \code{rustfmt}, sans \code{cargo}
 (section~\ref{sec:api-enterprise}). Les octets complets

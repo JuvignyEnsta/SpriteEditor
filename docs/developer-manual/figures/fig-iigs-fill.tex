@@ -1,0 +1,106 @@
+% Apple IIGS, mode remplissage (mode sw-shr320-fill, 28 novembre 2026,
+% ADR-048, référence [iigs-fill]).
+% En haut : fill::display_colors sur la ligne du test
+% fill::tests::fill_propagates_left_colour (0, 7, 0, 0, transparent, 0) :
+% propagation de gauche à droite, INVALID_COLOR (magenta) pour un point 0
+% en début de suite, transparence qui coupe la suite ; diagnostic
+% fill.start (start_points) et réparation (replacement : premier index non
+% nul à droite dans la suite, sinon 1).
+% En bas : règle de MAME 0.264 (screen_update_GS, table fillmode_init) en
+% tête de ligne, appliquée par le modèle de sprite-verify (run_driver,
+% FILL_INIT) au fond $3C05 du cas « remplissage ».
+% Sources : crates/sprite-hardware/src/fill.rs, validate.rs, repair.rs,
+% crates/sprite-verify/src/apple2gs.rs.
+\begin{tikzpicture}[
+    px/.style={draw, minimum width=0.62cm, minimum height=0.5cm, font=\scriptsize\ttfamily, inner sep=0pt},
+    lbl/.style={font=\scriptsize, anchor=west, align=left},
+    note/.style={font=\tiny, anchor=north west, align=left, text width=#1},
+    note/.default=4.0cm,
+    ttl/.style={font=\footnotesize\bfseries, anchor=south west},
+    prop/.style={-{Stealth[length=3pt]}, semithick, bend left=50}]
+  \definecolor{gsred}{RGB}{221,0,0}       % entrée 7, $D00 (palette par défaut)
+  \definecolor{gsgrey}{RGB}{119,119,119}  % entrée 1, $777
+  \definecolor{invalid}{RGB}{255,0,255}   % INVALID_COLOR
+
+  % --- Mémoire du sprite : index (0 = FILL) ------------------------------------
+  \node[ttl] at (-0.31,0.55) {Sprite : index (\texttt{FILL} = 0)};
+  \foreach \v/\f [count=\i from 0] in {0/enumhead, 7/white, 0/enumhead, 0/enumhead, ·/white, 0/enumhead}
+    \node[px, fill=\f] (m\i) at (\i*0.62,0) {\v};
+  \node[note=3.6cm] at (-0.31,-0.35)
+    {\texttt{·} = transparent (masque) ; fond orangé : point de remplissage.};
+
+  % --- display_colors -----------------------------------------------------------
+  \node[ttl] at (4.39,0.55) {\texttt{fill::display\_colors}};
+  \foreach \f/\t/\c [count=\i from 0] in {invalid/?/white, gsred/7/white, gsred/7/white, gsred/7/white, white/·/black, invalid/?/white}
+    \node[px, fill=\f, text=\c] (d\i) at (4.7+\i*0.62,0) {\t};
+  \foreach \a/\b in {1/2, 2/3}
+    \draw[prop] (d\a.north) to (d\b.north);
+  \draw[-{Stealth[length=5pt]}, thick] (3.45,0) -- (4.3,0);
+  \node[note] at (4.39,-0.35)
+    {de gauche à droite : \texttt{last} = couleur du point opaque précédent ;
+    un point transparent remet \texttt{last} à \texttt{None} ;
+    0 sans \texttt{last} → \texttt{INVALID\_COLOR} (magenta).};
+  \node[note=3.4cm] at (8.7,0.25)
+    {utilisée par \texttt{render\_frame} (vue, table lumineuse, scènes,
+    atlas) ; la conversion emploie \texttt{resolved\_colors} : « ? » y
+    prend la couleur de la réparation.};
+
+  % --- Validation et réparation -------------------------------------------------
+  \begin{scope}[yshift=-2.7cm]
+    \node[ttl] at (-0.31,0.55) {\texttt{fill.start} (\texttt{start\_points})};
+    \foreach \v/\f [count=\i from 0] in {0/enumhead, 7/white, 0/enumhead, 0/enumhead, ·/white, 0/enumhead}
+      \node[px, fill=\f] (s\i) at (\i*0.62,0) {\v};
+    \foreach \i in {0,5}
+      \draw[very thick, gsred] (s\i.south west) rectangle (s\i.north east);
+    \node[note=3.6cm] at (-0.31,-0.35)
+      {points 0 dont le voisin de gauche est transparent ou hors du sprite :
+      leur couleur serait celle du décor (erreur).};
+    \node[ttl] at (4.39,0.55) {réparation (\texttt{replacement})};
+    \foreach \v/\f [count=\i from 0] in {7/white, 7/white, 0/enumhead, 0/enumhead, ·/white, 1/white}
+      \node[px, fill=\f] (r\i) at (4.7+\i*0.62,0) {\v};
+    \draw[-{Stealth[length=5pt]}, thick] (3.45,0) -- (4.3,0);
+    \node[note] at (4.39,-0.35)
+      {point (0, 0) : premier index non nul à sa droite dans la suite (7,
+      l'aplat garde sa couleur) ; point (5, 0) : aucun → index~1.};
+    \node[note=3.4cm] at (8.7,0.25)
+      {frame neuve : \texttt{default\_fill} = 1 ; conversion et import :
+      \texttt{quantize\_explicit} (index 1 à 15), entrée~0 réservée.};
+  \end{scope}
+
+  % --- Règle de MAME en tête de ligne -------------------------------------------
+  \begin{scope}[yshift=-5.6cm]
+    \node[ttl] at (-0.31,0.55) {Écran : ligne en remplissage};
+    \foreach \v/\f [count=\i from 0] in {0/enumhead, 5/white, 3/white, C/white, 0/enumhead, 5/white, 3/white, C/white}
+      \node[px, fill=\f] (q\i) at (\i*0.62,0) {\v};
+    \node[font=\tiny] at (-0.62,0) {mém.};
+    \foreach \v/\f [count=\i from 0] in {2/enumhead, 5/white, 3/white, C/white, C/enumhead, 5/white, 3/white, C/white}
+      \node[px, fill=\f] (a\i) at (\i*0.62,-0.75) {\v};
+    \node[font=\tiny] at (-0.62,-0.75) {aff.};
+    \foreach \i in {0,4}
+      \draw[-{Stealth[length=3pt]}] (q\i.south) -- (a\i.north);
+    \draw[prop] (a3.south) to[bend right=50] (a4.south);
+    \node[note=4.6cm] at (-0.31,-1.15)
+      {SCB \texttt{\$20}, fond \texttt{\$3C05} (octets \texttt{\$05}, \texttt{\$3C} :
+      quartets 0, 5, 3, C) ; un 0 prend le
+      dernier quartet non nul de la ligne (test sur le quartet \emph{brut},
+      avant l'ajout de 16 × palette) ; en tête de ligne,
+      \texttt{fillmode\_init[SCB \& \$1F]}.};
+
+    \node[ttl] at (5.3,0.55) {\texttt{FILL\_INIT} (MAME \texttt{fillmode\_init})};
+    \node[draw, rounded corners=1pt, font=\scriptsize, align=left, anchor=north west,
+      text width=6.4cm, fill=white] at (5.3,0.3)
+      {\texttt{SCB \& \$1F}\quad 0 \quad 1 \quad 2 \quad … \quad 15 \quad\textbar\quad 16 … 31\\
+      départ\hspace{1.95em} \textbf{2} \quad 1 \quad 2 \quad … \quad 15 \quad\textbar\quad 0 … 15\\[2pt]
+      {\tiny palette $n$ → couleur $n$, sauf la palette~0 → couleur~2 (table établie
+      sur matériel selon le commentaire de MAME) ; mesuré : \texttt{\$1BB} =
+      entrée~2 en tête des lignes, ROM~03 et~01}};
+    \node[draw, rounded corners=1pt, font=\tiny\ttfamily, align=left, anchor=north west,
+      text width=6.4cm, fill=codebg] at (5.3,-1.75)
+      {let mut last = FILL\_INIT[usize::from(scb \& 0x1F)];\\
+      if scb \& 0x20 != 0 \&\& pixel == 0 \{ pixel = last; \}\\
+      else \{ last = pixel; \}\quad{\rmfamily// run\_driver (sprite-verify)}};
+    \node[note=6.4cm] at (5.3,-2.75)
+      {l'éditeur ne dépend pas de cette table : un 0 en tête de suite est
+      refusé (\texttt{fill.start}) ; la vérification l'applique au fond.};
+  \end{scope}
+\end{tikzpicture}
