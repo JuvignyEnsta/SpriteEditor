@@ -680,6 +680,55 @@ différent** dans les six cas. Exemples (deux frames disjointes) saisis
 dans MAME, HGR et DLGR en famille A, LGR et DLGR en famille B, huit
 captures chacun : jamais les deux moitiés ensemble, aucune trace.
 
+### [thomson-basic] Thomson — programmes BASIC 1.0 (2026-11-28)
+
+| Point | Valeur retenue | Confiance |
+|---|---|---|
+| BASIC | MO5 : BASIC 1.0 en ROM, au démarrage ; TO8 : BASIC 1.0 (compatible TO7/70) par la touche 2 du menu (1 = BASIC 512) ; TO9 : BASIC 1.0 par la touche 4 (3 = BASIC 128) ; TO7/70 : BASIC 1.0 sur cartouche MEMO7, **absente de dcmoto** | constaté dans dcmoto 2026.01.14 (écrans lus) |
+| Haut de la mémoire | `CLEAR 300,adresse` ; adresse la plus haute acceptée : `&H9FFF` sur MO5 (`&HA000` : « Error 7 »), `&HDFFF` sur TO8 et TO9 en BASIC 1.0 (`&HE000` : « ?OM Error ») ; `FRE(0)` au démarrage : 31 008 (MO5), 30 883 (TO8), 30 869 (TO9) | constaté |
+| Appel | `EXEC adresse` (sans paramètre) ; `POKE`, `PEEK`, `VAL("&H"+…)` et les constantes `&H…` fonctionnent ; `HEX$` n'existe pas en BASIC 1.0 (« Error 2 ») | constaté |
+| Messages | MO5 : « Error n » ; TO8, TO9 : « ?SN Error », « ?OM Error » | constaté |
+| Code | 6809 **indépendant de la position** : variables, table et tampons adressés relativement au PC (`leax …,pcr`, `lbsr`), table et tampons repérés par des décalages ; le bloc est placé juste sous le haut de la mémoire, sans relogement | vérifié (assemblage à deux origines identique) |
+| Interruptions | masquées pendant l'appel : le curseur du BASIC utilise la même banque vidéo (`$A7C0` / `$E7C3` bit 0) | décision de sûreté |
+| Saisie automatique | dcmoto, Fichier, « Simuler le clavier » depuis le presse-papiers : mode « après chaque ligne » fiable pour un programme ; un caractère peut être perdu en tête de la ligne qui suit une commande ayant affiché un résultat (le programme exporté n'en contient pas) ; le menu du TO9 n'accepte la touche qu'en mode « après chaque caractère », et peut perdre la dernière frappe ; tant qu'une frappe n'est pas lue, la boîte de simulation reste ouverte | constaté |
+
+Décision : exporteur `thomson-basic` (famille A seulement : le BASIC 1.0
+n'a pas de mécanisme d'extension), MO5, TO7/70, TO8 (attributs, bitmap 4,
+bitmap 16) et TO9 (attributs) ; TO7 d'origine (8 couleurs, mémoire
+différente) non proposé. `POKE b+4,sprite : POKE b+5,INT(x/256) : POKE
+b+6,x AND 255 : POKE b+7,y : POKE b+8,frame : POKE b+9,tampon : EXEC b`,
+`EXEC b+2` restaure le fond (option `fonds`, 0 à 16, 1 par défaut).
+Préambule `ts` (quatre variantes : MO5 attributs, TO attributs, TO
+bitmap 4, TO bitmap 16, 457 à 465 octets avec la routine de
+`thomson-asm`, comparées à vasm à deux origines) ; fiche de fond :
+indicateur, adresse écran, largeur, hauteur, puis les octets des banques
+forme et couleur. TO8 et TO9 : le programme écrit la palette EF9369
+(`$E7DB`, `$E7DA`) et le mode (`$E7DC`). Livrable : texte `.bas` à saisir
+ou à faire taper par dcmoto. TO7/70 : même programme que le TO8 en
+BASIC 1.0, statut « expérimental » faute de cartouche BASIC dans dcmoto.
+
+Vérification (2026-11-28) : `sprite-verify thomson-basic` (dcmoto
+2026.01.14 sous wine, Xephyr isolé) : programme exporté sans exemple, dont
+le `END` devient un saut vers des lignes ajoutées qui remplissent tout
+l'écran d'un fond connu (16 000 `POKE`, banques forme puis couleur),
+affichent les frames 0 et 1 en (ligne 20, unité 2) et (101, 20),
+appellent la routine hors de l'écran à droite, en bas et à x démesuré,
+hors table (sprite 5, frame 7), puis sauvent et restaurent le fond en
+(40, 28) (frame 0, frame 1 sauvée 4 lignes plus bas, deux restaurations,
+frame 1 sauvée plus bas et laissée) ; texte **tapé par dcmoto** (Fichier,
+Simuler le clavier, depuis le presse-papiers ; touche du menu envoyée deux
+fois en mode caractère par caractère sur TO8 et TO9 ; sur TO9, Entrée
+doublée après `RUN`, la dernière frappe étant parfois perdue ; sur MO5, une
+frappe en trop n'est jamais lue pendant l'exécution et la boîte de
+simulation reste ouverte : elle est fermée avant les captures) ; écran capturé toutes
+les 10 s et comparé au modèle sur tout l'écran : **0 pixel différent**
+sur MO5 (`DATA` hexadécimales et décimales), TO8 en attributs, bitmap 4 et
+bitmap 16, et TO9 (110 à 160 s de frappe, chargement et exécution).
+Exemples (sprite 24×16 à deux frames disjointes) tapés de la même façon
+sur MO5 (avec tampon et avec `fonds=0`, effacement par `CLS`) et TO8,
+huit captures chacun : jamais les deux moitiés ensemble, aucune trace.
+TO7/70 non vérifié (cartouche BASIC absente de dcmoto).
+
 ### [sam-basic] SAM Coupé — programmes SAM BASIC (2026-11-28)
 
 | Point | Valeur retenue | Confiance |
@@ -1625,6 +1674,7 @@ rapport : `target/verify/<cible>/`. Résultats du **2026-11-22** :
 | `zx-linear` + routine `zx_draw_masked` (`zx-asm`) | Fuse 1.6.0 (`fuse-sdl`, machine 48K, ROM libre OpenSE) | programme Z80 assemblé par sjasmplus 1.21 en `.sna`, fond rayé, sprite 24×16 masqué en (ligne 16, colonne 2) et (ligne 101, colonne 20) ; capture de la fenêtre X11 ; comparaison des 256×192 pixels | **0 pixel différent** |
 | `c64-raw` (haute résolution et multicolore) | VICE 3.7.1 (`x64sc`, palette externe Pepto, filtre CRT désactivé) | `.prg` : `SYS 2061`, chargeur 6502 assemblé à la main, bloc en `$2000` ; `-autostartprgmode 1 -limitcycles -exitscreenshot` | **0 écart** dans les deux modes |
 | `a2-basic` (famille A) et `a2-basic-ext` (famille B), HGR, LGR, DLGR (2026-11-28) | MAME 0.264 (apple2e, slots 4 et 6 vides) | programme saisi touche par touche par le clavier naturel : chargement des `DATA`, `CALL 24576` ou `&`, fond, frames 0 et 1, appels hors écran (zones témoins), sauvegarde et restauration du fond ; capture 560×192 | **0 point différent** dans les six cas |
+| `thomson-basic` (famille A), MO5, TO8 (attributs, bitmap 4, bitmap 16), TO9 (2026-11-28) | dcmoto 2026.01.14 (wine, Xephyr) | programme tapé par la simulation du clavier (presse-papiers) : chargement des `DATA`, `EXEC`, fond plein écran, frames 0 et 1, appels hors écran et hors table, sauvegarde et restauration du fond ; capture comparée au modèle | **0 pixel différent** dans les six cas ; TO7/70 non vérifié |
 | `sam-basic` (famille A) et `sam-basic-ext` (famille B), MODE 1 à 4 (2026-11-28) | SimCoupe (ROM 3.0, SAMDOS intégré) | disquette `.mgt` tokenisée par l'éditeur, `BOOT` : chargement des `DATA`, `CALL` ou procédures, fond, frames 0 et 1, appels hors écran et hors table (zones témoins), sauvegarde et restauration du fond ; mémoire écran brute (`SaveSSX`) | **0 octet différent** dans les six cas |
 | `oric-basic` (famille A) et `oric-basic-ext` (famille B), HIRES (2026-11-28) | Oricutron (Atmos, ROM 1.1b) | cassette BASIC tokenisée par l'éditeur, lancement automatique : chargement des `DATA`, `CALL B` ou `!`, fond, frames 0 et 1, appels hors écran et hors table (zones témoins), sauvegarde et restauration du fond | **0 point différent** dans les trois cas |
 | `ql-basic` (famille A) et `ql-basic-ext` (famille B), MODE 4 et MODE 8 (2026-11-28) | sQLux (ROM Minerva 1.98) | programme dans `MDV1`, `LRUN` : `RESPR`, chargement des `DATA`, `CALL` ou procédure `SPRITE`, fond, frames 0 et 1, appels hors écran (zones témoins) | **0 point différent** dans les quatre cas |

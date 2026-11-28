@@ -327,6 +327,7 @@ static EXPORTERS: &[&dyn Exporter] = &[
     &NextNex,
     &ThomsonLinear,
     &ThomsonAsm,
+    &ThomsonBasic,
     &OricHires,
     &OricAsm,
     &OricBasic,
@@ -6608,6 +6609,206 @@ impl Exporter for SamBasicExt {
     }
 }
 
+/// Export BASIC 1.0 Thomson.
+fn thomson_basic_export(ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+    use crate::basic::thomson::{Example, Params, SpriteData, Variant, program};
+    let (format, target, to8) = thomson_basic_setup(ctx.machine.id, ctx.mode.id)
+        .ok_or_else(|| FormatError::Unsupported(ctx.mode.id.into()))?;
+    let variant = Variant::of(format, target);
+    let top: u16 = if ctx.machine.id == "thomson-mo5" {
+        0x9FFF
+    } else {
+        0xDFFF
+    };
+    let range = frame_range(ctx.options)?;
+    let mut sprites = Vec::new();
+    let mut manifest = Vec::new();
+    for (n, &sref) in ctx.sprites.iter().enumerate() {
+        let sprite = ctx.project.sprite(sref)?;
+        let frames: Vec<_> = scoped_frames(ctx.project, &[sref])
+            .into_iter()
+            .enumerate()
+            .filter(|(i, _)| range.is_none_or(|(a, b)| (a..=b).contains(i)))
+            .map(|(_, f)| f)
+            .collect();
+        if frames.is_empty() {
+            return Err(FormatError::Unsupported(format!(
+                "sprite « {} » : aucune frame dans l'intervalle demandé",
+                sprite.name
+            )));
+        }
+        let encoded = frames
+            .iter()
+            .map(|f| thomson::encode_frame(f.frame, format, ctx.mode.transparency))
+            .collect::<Result<Vec<_>, _>>()?;
+        let units = sprite.size.width / format.pixels_per_unit();
+        let too_big = |v: u32| {
+            u8::try_from(v).map_err(|_| {
+                FormatError::Unsupported(format!("sprite « {} » trop grand", sprite.name))
+            })
+        };
+        manifest.push(format!(
+            "sprite {n} : « {} », {}×{}, {units} unité(s) de {} points, {} frame(s), {} octets par frame",
+            sprite.name,
+            sprite.size.width,
+            sprite.size.height,
+            format.pixels_per_unit(),
+            encoded.len(),
+            encoded[0].len()
+        ));
+        sprites.push(SpriteData {
+            frames: encoded,
+            units: too_big(units)?,
+            height: too_big(sprite.size.height)?,
+        });
+    }
+    let first = ctx
+        .sprites
+        .first()
+        .map(|r| ctx.project.sprite(*r))
+        .transpose()?
+        .ok_or_else(|| FormatError::Unsupported("aucun sprite".into()))?;
+    let palette =
+        to8.map(|_| ef9369_palette(&ColorContext::for_sprite(ctx.mode, ctx.project, first).codes));
+    let (start, step) = crate::basic::numbering(ctx.options, 63_999)?;
+    let slots = crate::basic::slots(ctx.options)?;
+    let title = format!(
+        "{} - {}",
+        crate::basic::ascii_text(&ctx.project.name),
+        crate::basic::ascii_text(ctx.machine.name)
+    );
+    let g = program(&Params {
+        variant,
+        top,
+        to8: to8.zip(palette.as_deref()),
+        start,
+        step,
+        data: crate::basic::data_choice(ctx.options)?,
+        example: if ctx.options.flag("exemple", true)? {
+            Some(Example {
+                width: first.size.width,
+                height: first.size.height,
+                frames: sprites[0].frames.len() as u32,
+                fps: first.animations.first().map_or(8.0, |a| a.fps),
+            })
+        } else {
+            None
+        },
+        sprites: &sprites,
+        title: &title,
+        slots,
+    })?;
+    manifest.insert(
+        0,
+        format!(
+            "{}.bas : BASIC 1.0 ; bloc de {} octets (indépendant de la position) en {} (CLEAR 300,{}) ; POKE B+4 sprite, B+5/B+6 x (fort, faible), B+7 y, B+8 frame, B+9 tampon (255 : aucun), puis EXEC B{} ; DATA en {} ({} caractères, {} en {}).",
+            ctx.base,
+            g.blob_len,
+            g.base,
+            g.base - 1,
+            match to8 {
+                Some(mode) => format!(" ; palette ($E7DB, $E7DA) et mode ($E7DC = {mode}) écrits par le programme"),
+                None => String::new(),
+            },
+            g.data.label(),
+            g.text.len(),
+            g.other_len,
+            match g.data {
+                crate::basic::DataFormat::Hex => "décimal",
+                crate::basic::DataFormat::Decimal => "hexadécimal",
+            }
+        ),
+    );
+    if let Some((at, size)) = g.slots_at {
+        manifest.push(format!(
+            "fonds : {slots} tampon(s) de {size} octets en {at} ; POKE B+9,tampon avant EXEC B sauve le fond puis affiche, POKE B+9,tampon : EXEC B+2 le restaure."
+        ));
+    }
+    manifest.push(format!(
+        "chargement : {} ; taper le texte, ou le faire taper par dcmoto (Fichier, Simuler le clavier), puis RUN.",
+        match ctx.machine.id {
+            "thomson-mo5" => "MO5, BASIC 1.0 au démarrage",
+            "thomson-to8" => "TO8, BASIC 1.0 (touche 2 du menu)",
+            "thomson-to9" => "TO9, BASIC 1.0 (touche 4 du menu)",
+            _ => "TO7/70, cartouche BASIC 1.0",
+        }
+    ));
+    if let Some(l) = g.example_line {
+        manifest.push(format!(
+            "exemple à partir de la ligne {l} : premier sprite au centre, frames enchaînées{}.",
+            if g.slots_at.is_some() {
+                " ; le tampon de fond 0 restaure ce que la frame précédente recouvrait"
+            } else {
+                ", écran effacé par CLS"
+            }
+        ));
+    }
+    Ok(ExportOutput {
+        files: vec![OutputFile {
+            name: format!("{}.bas", ctx.base),
+            bytes: g.text.into_bytes(),
+        }],
+        manifest,
+        records: Vec::new(),
+    })
+}
+
+/// Machines et modes du BASIC 1.0 Thomson : comme `thomson-linear`, sans le
+/// TO7 d'origine (8 couleurs, mémoire différente, non vérifiable).
+fn thomson_basic_setup(
+    machine: &str,
+    mode: &str,
+) -> Option<(thomson::Format, crate::asm::ThomsonTarget, Option<u8>)> {
+    (mode != "sw-attr8x1-to7")
+        .then(|| thomson_setup(machine, mode))
+        .flatten()
+}
+
+/// Thomson, BASIC 1.0 : `EXEC` et paramètres par `POKE`.
+pub struct ThomsonBasic;
+
+impl Exporter for ThomsonBasic {
+    fn is_basic_program(&self) -> bool {
+        true
+    }
+    fn id(&self) -> &'static str {
+        "thomson-basic"
+    }
+    fn name(&self) -> &'static str {
+        "Thomson MO5/TO7/70/TO8/TO9 : programme BASIC 1.0 (routine en DATA, EXEC)"
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::EmulatorVerified
+    }
+    fn status_for(&self, machine: &str, _mode: &str) -> ExportStatus {
+        // TO7/70 : BASIC sur cartouche, absente de dcmoto ; même programme
+        // que le TO8 en BASIC 1.0, vérifié sur TO8.
+        if machine == "thomson-to7" {
+            ExportStatus::Experimental
+        } else {
+            ExportStatus::EmulatorVerified
+        }
+    }
+    fn description(&self) -> &'static str {
+        "Programme BASIC 1.0 texte (.bas, majuscules) à saisir ou à faire taper par dcmoto : CLEAR sous le \
+         bloc (juste sous &H9FFF sur MO5, &HDFFF sur TO7/70, TO8 et TO9), CLS, TO8/TO9 : palette et mode \
+         vidéo, chargeur des DATA (somme de contrôle par ligne) qui copie le préambule ts (6809, \
+         indépendant de la position), la routine de thomson-asm, la table et les frames thomson-linear ; \
+         POKE B+4 sprite, B+5/B+6 x en points, B+7 y, B+8 frame, B+9 tampon de fond (255 : aucun), puis \
+         EXEC B ; EXEC B+2 restaure le fond. Vérifié dans dcmoto 2026.01.14 (MO5, TO8 en attributs, \
+         bitmap 4 et bitmap 16, TO9) : sprite-verify thomson-basic ; TO7/70 non vérifié (cartouche BASIC)."
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        thomson_basic_setup(machine, mode).is_some()
+    }
+    fn options(&self) -> &'static [ExportOption] {
+        A2_BASIC_OPTIONS
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        thomson_basic_export(ctx)
+    }
+}
+
 /// Options des exports BASIC du CPC.
 const CPC_BASIC_OPTIONS: &[ExportOption] = &[
     ExportOption {
@@ -8701,6 +8902,60 @@ mod tests {
         for bad in ["adresse=24576", "frames=2-3", "exemple=parfois", "fonds=17"] {
             assert!(
                 run_export_with(&p, "a2-basic-ext", &ExportScope::Project, &opts(&[bad])).is_err(),
+                "{bad}"
+            );
+        }
+    }
+
+    /// Export BASIC 1.0 Thomson : machines, modes, palette et mode TO8,
+    /// options, refus.
+    #[test]
+    fn thomson_basic_exports() {
+        let opts = |list: &[&str]| ExportOptions::parse(list.iter().copied()).unwrap();
+        for (machine, mode, top) in [
+            ("thomson-mo5", "sw-attr8x1", "CLEAR 300,"),
+            ("thomson-to7", "sw-attr8x1-to770", "CLEAR 300,"),
+            ("thomson-to8", "sw-attr8x1", "POKE &HE7DC,0"),
+            ("thomson-to8", "sw-bitmap4", "POKE &HE7DC,33"),
+            ("thomson-to8", "sw-bitmap16", "POKE &HE7DC,123"),
+            ("thomson-to9", "sw-attr8x1", "POKE &HE7DC,0"),
+        ] {
+            let p = project(machine, mode);
+            let files = run_export(&p, "thomson-basic", &ExportScope::Project).unwrap();
+            let text = String::from_utf8_lossy(&files[0].bytes).into_owned();
+            assert!(text.contains(top), "{machine} {mode}");
+            assert!(text.contains("POKE B+9,0:EXEC B+2\n"), "{machine} {mode}");
+            assert_eq!(text, text.to_uppercase(), "{machine} {mode}");
+            assert_eq!(
+                text.contains("E7DB"),
+                machine == "thomson-to8" || machine == "thomson-to9"
+            );
+        }
+        assert!(!ThomsonBasic.supports("thomson-to7", "sw-attr8x1-to7"));
+        assert_eq!(
+            ThomsonBasic.status_for("thomson-to7", "sw-attr8x1-to770"),
+            ExportStatus::Experimental
+        );
+        let p = project("thomson-mo5", "sw-attr8x1");
+        let text0 = |o: &[&str]| {
+            let files =
+                run_export_with(&p, "thomson-basic", &ExportScope::Project, &opts(o)).unwrap();
+            String::from_utf8_lossy(&files[0].bytes).into_owned()
+        };
+        assert!(text0(&["fonds=0"]).contains(":CLS\n"));
+        assert!(!text0(&["fonds=0"]).contains("EXEC B+2"));
+        let t = text0(&["ligne=1000", "pas=5", "exemple=non", "data=decimal"]);
+        assert!(t.starts_with("1000 "));
+        assert!(t.contains("READ K:S=0"));
+        for bad in [
+            "adresse=1000",
+            "frames=2-3",
+            "exemple=parfois",
+            "fonds=17",
+            "ligne=64000",
+        ] {
+            assert!(
+                run_export_with(&p, "thomson-basic", &ExportScope::Project, &opts(&[bad])).is_err(),
                 "{bad}"
             );
         }

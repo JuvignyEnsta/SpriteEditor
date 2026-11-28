@@ -79,7 +79,7 @@ programme.
 | **MSX1 / MSX2 / MSX2+ / turbo R** | ✔ modes bitmap et SCREEN 10–12 : `DEFUSR=&H…`, `A=USR(0)`, paramètres par `POKE` | ◐ `CALL` étendu réservé aux ROM (cartouche) | ✔ ugBASIC (cible `msx1`) ; turbo R : **MSX-BASIC Kun** intégré (`CALL TURBO ON`) accélère les familles A et D | ✔ sprites matériels : `SPRITE$(n)=…`, `PUT SPRITE n,(x,y),c,p` ; MSX2 : `COLOR SPRITE$(n)=…` pour une couleur par ligne | openMSX : disque monté depuis un répertoire (`-diska rep/`), `LOAD "x.bas",R` en ASCII : **aucun outil à ajouter** |
 | **Commodore 64** | ✔ `POKE`, `SYS` | ◐ mots-clés ajoutés par détournement des vecteurs (`$0308`) : faisable, mais long | ✔ XC=BASIC 3 (compilateur, assembleur intégré ; non installé) ; ✔ ugBASIC (cible `c64`) | ✔ sprites matériels pilotés en BASIC V2 : `POKE` des registres du VIC-II ($D000…), pointeurs en `2040+n`, données en `DATA` | VICE : **petcat installé** (`.bas` → `.prg`) |
 | **Oric-1 / Atmos** | ✔ `POKE`/`DOKE`, `CALL` (fait : `oric-basic`) | ✔ instruction `!` (vecteur `$02F5`, Atmos ; fait : `oric-basic-ext`) ; `&` est une fonction | — | — | Oricutron : `.tap` ; tokeniseur Oric écrit (`native::oric_tap`, table comparée à la ROM) |
-| **Thomson MO5 / TO7 / TO8 / TO9** | ✔ `CLEAR ,adr`, `POKE`, `EXEC adr` | — | ✔ ugBASIC (cibles `mo5`, `to8`) | — | dcmoto : format de chargement du BASIC à vérifier (`.k7` / `.fd`, ASCII ou tokenisé) |
+| **Thomson MO5 / TO7 / TO8 / TO9** | ✔ `CLEAR 300,adr`, `POKE`, `EXEC adr` (fait : `thomson-basic`) | — | ✔ ugBASIC (cibles `mo5`, `to8`) | — | dcmoto : texte tapé par « Simuler le clavier » (presse-papiers) |
 | **SAM Coupé** | ✔ `CALL adr,params` (pile du calculateur, `JGETINT` ; fait : `sam-basic`) | ✔ procédures `DEF PROC` (fait : `sam-basic-ext`) | — | — | SimCoupe : disquette `.mgt` (écrivain et tokeniseur de l'éditeur, SAMDOS fourni par SimCoupe) |
 | **Enterprise 64/128** | ✔ IS-BASIC : `ALLOCATE`, lignes `CODE`, `CALL USR(adr,param)` (syntaxe à vérifier) | ◐ extension EXOS (module système) : lourd | — | — | MAME : saisie automatique (`-autoboot_command`) |
 | **DAI** | ✔ `POKE`, `CALLM adr` | — | — | — | MAME : saisie automatique |
@@ -147,7 +147,13 @@ Ensuite, à la demande :
    des fichiers enregistrés par la ROM ; vérification SimCoupe
    (2026-11-28).
 
-Viendraient ensuite, à ta demande : Thomson, Enterprise, DAI,
+9. **Thomson** : famille A (BASIC 1.0, `POKE` et `EXEC`), MO5, TO7/70,
+   TO8 (attributs, bitmap 4, bitmap 16) et TO9, sauvegarde du fond ; code
+   6809 indépendant de la position ; vérification dcmoto par la
+   simulation du clavier (2026-11-28 ; TO7/70 non vérifié, cartouche
+   BASIC absente).
+
+Viendraient ensuite, à ta demande : Enterprise, DAI,
 Archimedes (BBC BASIC et sprites RISC OS), PC (QBasic `PUT`, QB64), Next
 (NextBASIC), Atari ST (GFA, STOS), Amiga (AMOS), TI-99/4A (Extended BASIC).
 
@@ -231,3 +237,4 @@ famille D, C64) ne touchent pas l'écran.
 | 2026-11-28 | Apple //e (A et B, HGR, LGR, DLGR) | **validé par émulateur** (MAME 0.264 ; `sprite-verify a2-basic`) ; `POKE 24587,tampon` + `CALL 24576`/`CALL 24579`, `& s,x,y,f,tampon` et `& tampon` |
 | 2026-11-28 | Oric Atmos (A et B) | **validé par émulateur** (Oricutron ; `sprite-verify oric-basic`) ; prévu dès la première tranche : `POKE B+10,tampon` + `CALL B`/`CALL B+3`, `! s,x,y,f,tampon` et `! tampon` |
 | 2026-11-28 | SAM Coupé (A et B, MODE 1 à 4) | **validé par émulateur** (SimCoupe ; `sprite-verify sam-basic`) ; prévu dès la première tranche : `CALL b,…,tampon` et `CALL b,tampon`, procédures `spritef` et `efface` |
+| 2026-11-28 | Thomson MO5, TO8, TO9 (A) | **validé par émulateur** (dcmoto ; `sprite-verify thomson-basic`) ; prévu dès la première tranche : `POKE b+9,tampon` + `EXEC b`/`EXEC b+2` ; TO7/70 expérimental |

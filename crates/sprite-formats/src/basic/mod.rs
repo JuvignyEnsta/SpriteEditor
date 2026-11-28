@@ -14,6 +14,7 @@ pub mod msx_bmp;
 pub mod oric;
 pub mod ql;
 pub mod sam;
+pub mod thomson;
 pub mod zx;
 pub mod zx_boriel;
 

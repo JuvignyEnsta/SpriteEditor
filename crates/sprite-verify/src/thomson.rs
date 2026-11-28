@@ -37,10 +37,11 @@ use std::thread::sleep;
 use std::time::Duration;
 
 /// Pilote souris de dcmoto (Python, ctypes, XTest), sur `$DISPLAY`.
-const DRIVER_PY: &str = r#""""Pilotage de dcmoto (wine) à la souris seule, sur l'affichage $DISPLAY
+pub(crate) const DRIVER_PY: &str = r#""""Pilotage de dcmoto (wine) à la souris seule, sur l'affichage $DISPLAY
 (serveur Xephyr isolé : aucun événement n'atteint le bureau de l'utilisateur).
 
 Usage : dcm_mouse.py wait | machine <mo5|to770|to8|to9> | cart | coldboot | menu-close
+        | simkb <fast|slow>  (Fichier, Simuler le clavier : presse-papiers) | simclose
 """
 import ctypes, re, subprocess, sys, time
 
@@ -140,6 +141,16 @@ def coldboot():
         time.sleep(1.0)
 
 
+def simkb(mode):
+    # Fichier -> Simuler le clavier : tape le contenu du presse-papiers,
+    # « après chaque ligne » (fast) ou « après chaque caractère » (slow).
+    click(MAIN, 22, 12)
+    click(MAIN, 38, 82)
+    find('simulation du clavier')
+    click('simulation du clavier', 28 if mode == 'slow' else 305, 123)
+    click('simulation du clavier', 267, 159)   # Simuler avec le presse-papier
+
+
 cmd = sys.argv[1]
 if cmd == 'wait':
     find(MAIN, 30.0)
@@ -151,6 +162,12 @@ elif cmd == 'coldboot':
     coldboot()
 elif cmd == 'menu-close':
     click(MAIN, 20, 11)
+elif cmd == 'simkb':
+    simkb(sys.argv[2])
+elif cmd == 'simclose':
+    # Boîte de simulation encore ouverte (frappe non consommée) : Abandonner.
+    if exists('simulation du clavier'):
+        click('simulation du clavier', 90, 159)
 "#;
 
 /// Positions (ligne, colonne en unités) : coin, milieu, coin inférieur
@@ -170,7 +187,7 @@ const CASES: [(&str, &str, &str); 6] = [
 ];
 
 /// dcmoto : variable `DCMOTO`, sinon `~/Logiciels/Thomson/dcmoto-64/`.
-fn find_dcmoto() -> Option<PathBuf> {
+pub(crate) fn find_dcmoto() -> Option<PathBuf> {
     if let Ok(p) = std::env::var("DCMOTO") {
         return Some(PathBuf::from(p));
     }
@@ -196,7 +213,7 @@ fn find_vasm6809() -> Option<String> {
 }
 
 /// Format et cible d'un cas.
-fn setup(machine: &str, mode: &str) -> (Format, ThomsonTarget, Option<u8>) {
+pub(crate) fn setup(machine: &str, mode: &str) -> (Format, ThomsonTarget, Option<u8>) {
     match (machine, mode) {
         ("thomson-mo5", _) => (Format::Attr(AttrLayout::Mo5), ThomsonTarget::Mo5, None),
         ("thomson-to7", _) => (Format::Attr(AttrLayout::To770), ThomsonTarget::To, None),
@@ -212,7 +229,7 @@ fn setup(machine: &str, mode: &str) -> (Format, ThomsonTarget, Option<u8>) {
 
 /// Projet de test : sprite 24×12 (16×12 en bitmap 16), au plus deux
 /// couleurs par groupe 8×1, pixels transparents ; palette TO8 modifiée.
-fn test_project(machine: &str, mode_id: &str) -> Result<Project, String> {
+pub(crate) fn test_project(machine: &str, mode_id: &str) -> Result<Project, String> {
     let (_, mode) = find_mode(machine, mode_id).ok_or("profil absent")?;
     let mut pal = default_palette(mode);
     let n = pal.entries.len() as u32;
@@ -250,7 +267,7 @@ fn test_project(machine: &str, mode_id: &str) -> Result<Project, String> {
 }
 
 /// Octets de fond (forme, couleur) d'un cas.
-fn fill(format: Format) -> (u8, u8) {
+pub(crate) fn fill(format: Format) -> (u8, u8) {
     match format {
         Format::Attr(l) => (0x55, l.byte(3, 12)),
         Format::Bitmap4 => (0x0F, 0x33),
@@ -259,7 +276,7 @@ fn fill(format: Format) -> (u8, u8) {
 }
 
 /// Applique les données d'une frame aux banques modélisées.
-fn draw(
+pub(crate) fn draw(
     form: &mut [u8],
     colour: &mut [u8],
     data: &[u8],
@@ -294,7 +311,7 @@ fn draw(
 }
 
 /// Index de couleur du pixel (x, y) (x < 320, ou < 160 en bitmap 16).
-fn pixel(form: &[u8], colour: &[u8], format: Format, x: usize, y: usize) -> u32 {
+pub(crate) fn pixel(form: &[u8], colour: &[u8], format: Format, x: usize, y: usize) -> u32 {
     match format {
         Format::Attr(l) => {
             let a = y * 40 + x / 8;
@@ -318,16 +335,16 @@ fn pixel(form: &[u8], colour: &[u8], format: Format, x: usize, y: usize) -> u32 
     }
 }
 
-struct Env {
-    display: &'static str,
-    prefix: PathBuf,
-    emu: PathBuf,
-    exe: String,
-    driver: PathBuf,
+pub(crate) struct Env {
+    pub(crate) display: &'static str,
+    pub(crate) prefix: PathBuf,
+    pub(crate) emu: PathBuf,
+    pub(crate) exe: String,
+    pub(crate) driver: PathBuf,
 }
 
 impl Env {
-    fn wine(&self, program: &str) -> Command {
+    pub(crate) fn wine(&self, program: &str) -> Command {
         let mut c = Command::new(program);
         c.env("DISPLAY", self.display)
             .env("WINEPREFIX", &self.prefix)
@@ -339,7 +356,7 @@ impl Env {
         c
     }
 
-    fn drive(&self, args: &[&str]) -> Result<(), String> {
+    pub(crate) fn drive(&self, args: &[&str]) -> Result<(), String> {
         let out = Command::new("python3")
             .arg("-I")
             .arg(&self.driver)
@@ -358,7 +375,7 @@ impl Env {
         }
     }
 
-    fn kill(&self) {
+    pub(crate) fn kill(&self) {
         // Fin de tous les processus du préfixe jetable.
         let _ = self.wine("wineserver").arg("-k").status();
     }
