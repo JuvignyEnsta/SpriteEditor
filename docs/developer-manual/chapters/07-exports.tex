@@ -126,12 +126,14 @@ section~\ref{sec:sprite-verify}) :
     \ref{sec:asm-a2-lores} et~\ref{sec:asm-a2-dhgr}) ;
   \item \code{cpc-basic}, \code{cpc-basic-ext} (28~novembre 2026,
     programmes Locomotive BASIC, hors cahier) : cpcec 20241224, modes 0, 1
-    et~2 du CPC, disquette \code{.dsk} lancée par l'émulateur
-    (sections~\ref{sec:exp-basic} et~\ref{sec:verif-cpc-basic}) ;
+    et~2 du CPC, disquette \code{.dsk} lancée par l'émulateur, sauvegarde
+    et restauration du fond comprises (seconde tranche,
+    sections~\ref{sec:exp-basic} et~\ref{sec:verif-cpc-basic}) ;
   \item \code{zx-basic}, \code{zx-boriel} (28~novembre 2026, programmes
     Sinclair BASIC et Boriel ZX Basic, hors cahier) : ZXSEC 20241224, ROM
-    48K de Sinclair, cassette \code{.tap} lancée par l'émulateur
-    (section~\ref{sec:basic-zx-verif}) ;
+    48K de Sinclair, cassette \code{.tap} lancée par l'émulateur, zone de
+    sauvegarde et de restauration du fond comprise (seconde tranche,
+    section~\ref{sec:basic-zx-verif}) ;
   \item \code{msx-basic-sprites} (28~novembre 2026, programme MSX-BASIC
     à sprites matériels, famille~D, hors cahier) : msxec 20241224 (ROM
     MSX BASIC de 1983, 1985 et 1988, Disk BASIC~1.0) et openMSX 19.1
@@ -141,7 +143,8 @@ section~\ref{sec:sprite-verify}) :
     bitmap, famille~A, hors cahier) : msxec 20241224 (ROM MSX2 de 1985 et
     MSX2+ de 1988, Disk BASIC~1.0 ; SCREEN~5 à~8, capture) et openMSX 19.1
     (FS-A1GT ; SCREEN~5 à~8, 10 et~12, VRAM relue par le débogueur),
-    disquette \code{.dsk} lancée par \code{AUTOEXEC.BAS}
+    disquette \code{.dsk} lancée par \code{AUTOEXEC.BAS}, zone de
+    sauvegarde et de restauration du fond comprise (seconde tranche)
     (section~\ref{sec:basic-msx-a-verif}) ;
   \item \code{c64-basic-sprites}, \code{c64-basic} (28~novembre 2026,
     programmes BASIC~V2 du Commodore~64, familles~D et~A, hors cahier) :
@@ -151,14 +154,20 @@ section~\ref{sec:sprite-verify}) :
   \item \code{ql-basic}, \code{ql-basic-ext} (28~novembre 2026,
     programmes SuperBASIC du Sinclair QL, familles~A et~B, hors cahier) :
     sQLux v1.1.2 (ROM Minerva~1.98), programme placé dans le répertoire
-    monté comme \code{MDV1} et lancé par \code{LRUN}, MODE~4 et MODE~8
-    (section~\ref{sec:basic-ql-verif}) ;
+    monté comme \code{MDV1} et lancé par \code{LRUN}, MODE~4 et MODE~8,
+    sauvegarde et restauration du fond comprises (seconde tranche,
+    section~\ref{sec:basic-ql-verif}) ;
   \item \code{a2-basic}, \code{a2-basic-ext} (28~novembre 2026,
     programmes Applesoft de l'Apple //e, familles~A et~B, hors cahier) :
     MAME 0.264 (paquet \code{0.264+dfsg.1-1}, pilote \code{apple2e}, slots 4 et~6 vides), programme
     \emph{saisi touche par touche} par le clavier naturel puis \code{RUN},
-    haute résolution, basse et double basse résolution
-    (section~\ref{sec:basic-a2-verif}).
+    haute résolution, basse et double basse résolution, sauvegarde et
+    restauration du fond comprises (section~\ref{sec:basic-a2-verif}) ;
+  \item \code{oric-basic}, \code{oric-basic-ext} (28~novembre 2026,
+    programmes BASIC de l'Oric Atmos en texte et en cassette \code{.tap}
+    tokenisée, familles~A et~B, sauvegarde du fond) : Oricutron (Atmos,
+    ROM~1.1b), cassette chargée par \code{CLOAD""}
+    (section~\ref{sec:basic-oric-verif}).
 \end{itemize}
 
 Aucun n'est \code{HardwareVerified}. Un même format peut être vérifié en
@@ -328,15 +337,15 @@ compatible (section~\ref{sec:codegen}).
   \code{zx-linear} & \code{zx-spectrum/sw-attr8x8} & \code{base\_<sprite>.zxs} par sprite ; \code{EmulatorVerified} \\
   \code{zx-scr} & \code{zx-spectrum/sw-attr8x8} & \code{base\_<sprite>\_<anim>\_<frame>.scr} par frame (6912 octets) ; \code{TestedByVectors} \\
   \code{zx-asm} & \code{zx-spectrum/sw-attr8x8} & \code{zx\_draw.asm} (routine), \code{base\_<sprite>.zxs} \emph{toujours masqué} par sprite, \code{exemple.asm} ; \code{EmulatorVerified} (section~\ref{sec:asm}) \\
-  \code{zx-basic} & \code{zx-spectrum/sw-attr8x8} (28~novembre 2026) & \code{base.bas} (Sinclair BASIC : \code{CLEAR}, chargeur des \code{DATA}, \code{POKE B+84..87} puis \code{RANDOMIZE USR B}, exemple), \code{base.tap} (programme tokenisé, en-tête \code{SPRITES}, lancé à la première ligne) ; options (tableau~\ref{tab:zx-basic-options}) ; \code{EmulatorVerified} (section~\ref{sec:basic-zx-program}) \\
-  \code{zx-boriel} & idem & \code{base.bas} (source Boriel ZX Basic : \code{SUB SpriteShow}, bloc \code{ASM}, à compiler par \code{zxbc -f tap -B -a}) ; options \code{exemple}, \code{frames} ; \code{EmulatorVerified} (section~\ref{sec:basic-zx-boriel}) \\
+  \code{zx-basic} & \code{zx-spectrum/sw-attr8x8} (28~novembre 2026) & \code{base.bas} (Sinclair BASIC : \code{CLEAR}, chargeur des \code{DATA}, \code{POKE B+6..B+10} (sprite, $x$, $y$, frame, tampon de fond) puis \code{RANDOMIZE USR B}, \code{RANDOMIZE USR B+3} pour restaurer le fond, exemple), \code{base.tap} (programme tokenisé, en-tête \code{SPRITES}, lancé à la première ligne) ; options (tableau~\ref{tab:zx-basic-options}) ; \code{EmulatorVerified} (section~\ref{sec:basic-zx-program}) \\
+  \code{zx-boriel} & idem & \code{base.bas} (source Boriel ZX Basic : \code{SUB SpriteShow}, \code{SpriteShowSave} et \code{SpriteRestore} avec des tampons, bloc \code{ASM}, à compiler par \code{zxbc -f tap -B -a}) ; options \code{exemple}, \code{frames}, \code{fonds} ; \code{EmulatorVerified} (section~\ref{sec:basic-zx-boriel}) \\
   \code{c64-raw} & \code{c64/hw-hires}, \code{hw-multicolor} & \code{base.spr} (64 octets par frame) ; \code{EmulatorVerified} \\
   \code{c64-basic-}\allowbreak\code{sprites} & idem (28~novembre 2026) & \code{base.bas} (BASIC~V2, texte petcat en minuscules : \code{POKE 52/56}, chargeur des \code{DATA} vers les blocs du haut de \code{\$2000}--\code{\$3FFF}, registres communs, sous-programme d'affichage \code{GOSUB}, exemple), \code{base.prg} (tokenisé, chargé en \code{\$0801}) ; options (tableau~\ref{tab:c64-basic-options}) ; \code{EmulatorVerified} (section~\ref{sec:basic-c64-archi}) \\
   \code{c64-basic} & idem (28~novembre 2026) & mêmes fichiers ; routine \code{c64b} et sa table chargées en \code{\$C000}, \code{POKE 49155..49160} puis \code{SYS 49152} ; \code{EmulatorVerified} (section~\ref{sec:basic-c64-routine}) \\
   \code{cpc-linear} & \code{cpc/sw-mode0..2} ; \code{cpc-plus/sw-mode0..2} (jalon~5) & \code{base\_<sprite>.cpcs} par sprite ; CPC : \code{base\_palette.bas}, \code{base\_palette.txt} ; CPC Plus : \code{base.pal} (encres de l'ASIC, 2 octets chacune), \code{base\_palette.txt} ; \code{EmulatorVerified} (section~\ref{sec:exp-cpcplus-sw} pour le CPC Plus) \\
   \code{cpc-asm} & idem & \code{cpc\_draw.asm}, \code{base\_<sprite>.cpcs} \emph{toujours masqué} par sprite ; CPC : \code{exemple.asm} (→ \code{exemple.sna}) ; CPC Plus : \code{base.pal}, \code{exemple.asm} (→ cartouche \code{exemple.cpr}) ; \code{EmulatorVerified} (jalon~3 ; CPC Plus au jalon~5) \\
-  \code{cpc-basic} & \code{cpc/sw-mode0..2} (28~novembre 2026) & \code{base.bas} (Locomotive BASIC, CR LF : chargeur des \code{DATA}, \code{CALL B+3,s,x,y,f}, exemple), \code{base.dsk} (\code{SPRITES.BAS}) ; options (tableau~\ref{tab:cpc-basic-options}) ; \code{EmulatorVerified} (section~\ref{sec:exp-basic}) \\
-  \code{cpc-basic-}\allowbreak\code{ext} & idem & mêmes fichiers ; \code{CALL B} installe la RSX \code{|SPRITE}, puis \code{|SPRITE,s,x,y,f} ; \code{EmulatorVerified} \\
+  \code{cpc-basic} & \code{cpc/sw-mode0..2} (28~novembre 2026) & \code{base.bas} (Locomotive BASIC, CR LF : chargeur des \code{DATA}, \code{CALL B+3,s,x,y,f} ou \code{CALL B+3,t,s,x,y,f} avec sauvegarde du fond, \code{CALL B+6,t} pour le restaurer, exemple), \code{base.dsk} (\code{SPRITES.BAS}) ; options (tableau~\ref{tab:cpc-basic-options}) ; \code{EmulatorVerified} (section~\ref{sec:exp-basic}) \\
+  \code{cpc-basic-}\allowbreak\code{ext} & idem & mêmes fichiers ; \code{CALL B} installe les RSX \code{|SPRITE} et \code{|EFFACE}, puis \code{|SPRITE,[t,]s,x,y,f} et \code{|EFFACE,t} ; \code{EmulatorVerified} \\
   \code{sam-linear} & \code{sam-coupe/sw-mode1..4} & \code{base\_<sprite>.sam$n$} par sprite ($n$ = numéro du mode), \code{base.clut} (16 octets, premier sprite) ; \code{EmulatorVerified} (MODE~4 au jalon~3, section~\ref{sec:sam-format} ; MODE~1 à~3 au jalon~5, section~\ref{sec:exp-sam-modes}) \\
   \code{sam-asm} & idem & \code{sam\_draw.asm} (routine du mode), \code{base.sam$n$} (première frame, masquée), \code{base.clut}, \code{exemple.asm} (→ \code{exemple.sbt}) ; \code{EmulatorVerified} (jalons~3 et~5) \\
   \code{atari-planar} & \code{atari-st/*}, \code{atari-ste/*} (\code{sw-low}, \code{sw-med}) & \code{base\_<sprite>.stp} par sprite, \code{base.pal} (16 mots, premier sprite) ; \code{EmulatorVerified} (jalon~4, section~\ref{sec:atari-format}) \\
@@ -366,21 +375,23 @@ compatible (section~\ref{sec:codegen}).
   \code{msx-basic-}\allowbreak\code{sprites} & \code{msx1/hw-sprite} ; \code{hw-sprite-m2} du MSX2, du MSX2+ et du turbo~R (28~novembre 2026) & \code{base.bas} (MSX-BASIC : \code{SCREEN m,t}, chargeur des \code{DATA} vers \code{SPRITE\$(motif)} et, en mode~2, \code{C\$(motif)} ; palette par \code{COLOR=} ; exemple), \code{base.dsk} (720~Ko FAT12 : \code{AUTOEXEC.BAS}, \code{SPRITES.BAS}) ; options (tableau~\ref{tab:msx-basic-options}) ; \code{EmulatorVerified} (section~\ref{sec:basic-msx-archi}) \\
   \code{msx2-bitmap} & \code{msx2/sw-screen5..8} (jalon~5) ; mêmes modes sur \code{msx2plus} et \code{msx-turbo-r} (28~novembre 2026) & \code{base\_<sprite>.m2b} par sprite (toutes les frames, \emph{toujours masqué}) ; \code{base.pal} (2 octets par entrée, premier sprite) sauf en SCREEN~8 ; mêmes octets sur les trois machines ; \code{EmulatorVerified} (MSX2, MSX2+ et turbo~R ; section~\ref{sec:exp-msx2-sw}) \\
   \code{msx2-bitmap-}\allowbreak\code{asm} & idem & \code{msx2\_bmp.asm} (routines Z80), fichiers de \code{msx2-bitmap}, \code{exemple.asm} (→ \code{exemple.rom}, 16~Ko) si la première frame tient dans la cartouche ; \code{EmulatorVerified} (section~\ref{sec:asm-msx2-sw}) \\
-  \code{msx-basic} & \code{sw-screen5..8} du MSX2, du MSX2+ et du turbo~R ; \code{sw-yae}, \code{sw-yjk} des deux derniers (28~novembre 2026) & \code{base.bas} (MSX-BASIC : \code{SCREEN}, palette par \code{COLOR=} en SCREEN~5, 6, 7 et~10, \code{CLEAR} sous \code{HIMEM}, chargeur des \code{DATA}, relogement du bloc par le BASIC, \code{DEFUSR=B}, \code{POKE B+3..B+7} puis \code{U=USR(0)}, exemple), \code{base.dsk} (720~Ko FAT12 : \code{AUTOEXEC.BAS}, \code{SPRITES.BAS}) ; options (tableau~\ref{tab:msx-basic-a-options}) ; \code{EmulatorVerified} (section~\ref{sec:basic-msx-a-archi}) \\
+  \code{msx-basic} & \code{sw-screen5..8} du MSX2, du MSX2+ et du turbo~R ; \code{sw-yae}, \code{sw-yjk} des deux derniers (28~novembre 2026) & \code{base.bas} (MSX-BASIC : \code{SCREEN}, palette par \code{COLOR=} en SCREEN~5, 6, 7 et~10, \code{CLEAR} sous \code{HIMEM}, chargeur des \code{DATA}, relogement du bloc par le BASIC, \code{DEFUSR=B}, \code{POKE B+6..B+11} puis \code{U=USR(0)}, \code{DEFUSR1=B+3} et \code{U=USR1(0)} pour restaurer le fond (option \code{fonds}), exemple), \code{base.dsk} (720~Ko FAT12 : \code{AUTOEXEC.BAS}, \code{SPRITES.BAS}) ; options (tableau~\ref{tab:msx-basic-a-options}) ; \code{EmulatorVerified} (section~\ref{sec:basic-msx-a-archi}) \\
   \code{ep-linear} & \code{enterprise/sw-pixel2} à \code{sw-pixel256}, \code{sw-lpixel2} à \code{sw-lpixel256}, \code{sw-attr} (jalon~5) & \code{base\_<sprite>.eps} par sprite (toutes les frames, \emph{toujours masqué} : masque et donnée par octet, ou masque, attribut et motif par cellule en ATTRIBUTE) ; \code{base.pal} (8~octets COL0--COL7, premier sprite ; nuls en 256~couleurs) ; FIXBIAS dans le manifeste en 16~couleurs et en ATTRIBUTE ; \code{EmulatorVerified} (section~\ref{sec:exp-enterprise}) \\
   \code{ep-asm} & idem & \code{ep\_draw.asm} (routines Z80, plus \code{ep\_draw\_attr} en ATTRIBUTE), fichiers d'\code{ep-linear}, \code{exemple.asm} (→ \code{exemple.com}, application EXOS de type~5) si la première frame tient dans la page~0 ; \code{EmulatorVerified} (section~\ref{sec:asm-enterprise}) \\
   \code{dai-linear} & \code{dai/sw-528-16}, \code{sw-528-4}, \code{sw-352-16}, \code{sw-352-4}, \code{sw-176-16}, \code{sw-176-4}, \code{sw-88-16}, \code{sw-88-4} (jalon~5) & \code{base\_<sprite>.dai} par sprite (toutes les frames, 3~octets par champ : masque, haut, bas) ; en 4~couleurs seulement, \code{base.pal} (4~octets : numéros de couleur des registres 0 à~3, premier sprite) ; \code{EmulatorVerified} (section~\ref{sec:exp-dai}) \\
   \code{dai-asm} & idem & \code{dai\_draw.asm} (routines Intel 8080, propres au mode), fichiers de \code{dai-linear}, \code{exemple.asm} (→ \code{exemple.bin}, binaire brut pour \hex{\&1000}) si la première frame tient dans la banque~A ; \code{EmulatorVerified} (section~\ref{sec:asm-dai}) \\
   \code{ql-linear} & \code{sinclair-ql/sw-mode4}, \code{sw-mode8} (hors cahier) & \code{base\_<sprite>.qls} par sprite (toutes les frames ; par mot de 16~bits, un mot de masque puis un mot de données, gros-boutistes) ; pas de \code{.pal} (palettes fixes) ; \code{EmulatorVerified} (section~\ref{sec:exp-ql}) \\
   \code{ql-asm} & idem & \code{ql\_draw.s} (routines 68008), fichiers de \code{ql-linear}, \code{exemple.s} (→ \code{exemple\_bin}, code relogeable chargé par le BASIC) ; \code{EmulatorVerified} (section~\ref{sec:asm-ql}) \\
-  \code{ql-basic} & idem (28~novembre 2026) & \code{base\_bas} (SuperBASIC en texte, fins de ligne LF : \code{MODE}, \code{a=RESPR(n)}, chargeur des \code{DATA} à somme de contrôle, bloc 68008 indépendant de la position, \code{CALL a+4,s,x,y,f}, exemple) ; options (tableau~\ref{tab:ql-basic-options}) ; \code{EmulatorVerified} (section~\ref{sec:basic-ql-archi}) \\
-  \code{ql-basic-}\allowbreak\code{ext} & idem & même fichier ; \code{CALL a} relie la procédure résidente \code{SPRITE} (\code{BP.INIT}), puis \code{SPRITE s,x,y,f} ; \code{EmulatorVerified} (section~\ref{sec:basic-ql-blob}) \\
+  \code{ql-basic} & idem (28~novembre 2026) & \code{base\_bas} (SuperBASIC en texte, fins de ligne LF : \code{MODE}, \code{a=RESPR(n)}, chargeur des \code{DATA} à somme de contrôle, bloc 68008 indépendant de la position, \code{CALL a+4,s,x,y,f} ; fond : \code{CALL a+8,b,s,x,y,f} sauve puis affiche, \code{CALL a+12,b} restaure ; exemple) ; options, dont \code{fonds} (tableau~\ref{tab:ql-basic-options}) ; \code{EmulatorVerified} (section~\ref{sec:basic-ql-archi}) \\
+  \code{ql-basic-}\allowbreak\code{ext} & idem & même fichier ; \code{CALL a} relie les procédures résidentes \code{SPRITE} et \code{EFFACE} (\code{BP.INIT}), puis \code{SPRITE s,x,y,f}, \code{SPRITE b,s,x,y,f} (sauve le fond) et \code{EFFACE b} ; \code{EmulatorVerified} (section~\ref{sec:basic-ql-blob}) \\
   \code{a2-hgr} & \code{apple2e/sw-hgr} (hors cahier) & \code{base\_<sprite>.a2h} par sprite (toutes les frames ; par ligne, $n$~octets de masque puis $n$~octets de données, $n = 2w/7$) ; pas de \code{.pal} (6~couleurs fixes) ; \code{EmulatorVerified} (section~\ref{sec:exp-a2}) \\
   \code{a2-lores} & \code{apple2e/sw-lgr}, \code{sw-dlgr} (hors cahier) & \code{base\_<sprite>.a2l} par sprite (toutes les frames ; par rangée de texte, $n$~masques puis $n$~données, en DLGR plan auxiliaire puis principal) ; pas de \code{.pal} ; \code{EmulatorVerified} (section~\ref{sec:exp-a2-lores}) \\
   \code{a2-dhgr} & \code{apple2e/sw-dhgr} (hors cahier) & \code{base\_<sprite>.a2d} par sprite (toutes les frames ; par ligne, masques et données auxiliaires puis principaux, $n = 2w/7$ colonnes) ; pas de \code{.pal} ; \code{EmulatorVerified} (section~\ref{sec:exp-a2-dhgr}) \\
   \code{a2-asm} & \code{apple2e/sw-hgr}, \code{sw-lgr}, \code{sw-dlgr}, \code{sw-dhgr} & selon le mode : \code{a2\_draw.s} (routine 6502 et table des 192~lignes) et fichiers d'\code{a2-hgr}, \code{a2\_lores.s} (table des 24~rangées) et fichiers d'\code{a2-lores}, ou \code{a2\_dhgr.s} (table des 192~lignes) et fichiers d'\code{a2-dhgr} ; \code{exemple.s} (→ \code{exemple.bin}, binaire brut pour \hex{\$6000}) ; \code{EmulatorVerified} (sections~\ref{sec:asm-a2}, \ref{sec:asm-a2-lores} et~\ref{sec:asm-a2-dhgr}) \\
-  \code{a2-basic} & \code{apple2e/sw-hgr}, \code{sw-lgr}, \code{sw-dlgr} (28~novembre 2026 ; pas \code{sw-dhgr}) & \code{base.bas} (Applesoft en texte, majuscules, fins de ligne LF : \code{HIMEM: 24576}, mise en place de l'écran, chargeur des \code{DATA} à somme de contrôle, bloc à adresse fixe \hex{\$6000}, \code{POKE 24579..24583} puis \code{CALL 24576}, exemple) ; options (tableau~\ref{tab:a2-basic-options}) ; \code{EmulatorVerified} (section~\ref{sec:basic-a2-archi}) \\
-  \code{a2-basic-}\allowbreak\code{ext} & idem & même fichier ; \code{POKE 1013,76 : POKE 1014,8 : POKE 1015,96} dirige le vecteur \code{\&} vers \hex{\$6008}, puis \code{\& s,x,y,f} ; \code{EmulatorVerified} (section~\ref{sec:basic-a2-stub}) \\
+  \code{a2-basic} & \code{apple2e/sw-hgr}, \code{sw-lgr}, \code{sw-dlgr} (28~novembre 2026 ; pas \code{sw-dhgr}) & \code{base.bas} (Applesoft en texte, majuscules, fins de ligne LF : \code{HIMEM: 24576}, mise en place de l'écran, chargeur des \code{DATA} à somme de contrôle, bloc à adresse fixe \hex{\$6000}, \code{POKE 24582..24587} puis \code{CALL 24576} (le dernier \code{POKE} : tampon de fond, 255 sans sauvegarde), \code{CALL 24579} restaure le fond, exemple) ; options (tableau~\ref{tab:a2-basic-options}) ; \code{EmulatorVerified} (section~\ref{sec:basic-a2-archi}) \\
+  \code{a2-basic-}\allowbreak\code{ext} & idem & même fichier ; \code{POKE 1013,76 : POKE 1014,12 : POKE 1015,96} dirige le vecteur \code{\&} vers \hex{\$600C}, puis \code{\& s,x,y,f}, \code{\& s,x,y,f,tampon} (sauvegarde du fond) et \code{\& tampon} (restauration) ; \code{EmulatorVerified} (section~\ref{sec:basic-a2-stub}) \\
+  \code{oric-basic} & \code{oric/sw-hires} (28~novembre 2026) & \code{base.bas} (BASIC de l'Oric en texte, majuscules, lignes de 78~caractères au plus : \code{HIMEM B-1}, \code{HIRES}, chargeur des \code{DATA}, \code{POKE B+6..B+10} puis \code{CALL B}, \code{CALL B+3} restaure le fond) et \code{base.tap} (programme tokenisé, lancement automatique après \code{CLOAD ""}) ; bloc juste sous \hex{\$9800}, aligné sur une page, relogé à l'export ; options \code{ligne}, \code{pas}, \code{exemple}, \code{data}, \code{frames}, \code{fonds} ; \code{EmulatorVerified} (Atmos ; Oric-1 non vérifié ; section~\ref{sec:basic-oric-archi}) \\
+  \code{oric-basic-}\allowbreak\code{ext} & idem & mêmes fichiers ; \code{DOKE 757,B+11} dirige le vecteur de \code{!} (\hex{\$02F5}) vers $B+11$, puis \code{! s,x,y,f[,t]} et \code{! t} ; Atmos seulement (ROM~1.1) ; \code{EmulatorVerified} \\
   \code{gs-shr} & \code{apple2gs/sw-shr320}, \code{sw-shr320-scb}, \code{sw-shr320-fill}, \code{sw-shr640} (hors cahier) & \code{sw-shr320} : \code{base\_<sprite>.gss} par sprite (toutes les frames ; par octet, masque puis données), \code{base.pal} (32~octets, palette~0 du premier sprite) ; \code{sw-shr320-scb} : \code{base\_<sprite>.gsc} (par ligne, octet de palette puis masque et données par octet), \code{base.pal} (512~octets, 16~palettes) ; \code{sw-shr320-fill} : même format, octet de ligne \hex{\$20} ; \code{sw-shr640} : même format, octet de ligne \hex{\$80}, 4~points par octet ; \code{EmulatorVerified}, sauf \code{sw-shr640} : \code{TestedByVectors} (\code{status\_for}, section~\ref{sec:exp-iigs}) \\
   \code{gs-asm} & idem & \code{gs\_draw.s} (routines 65816, ca65 ; \code{gs\_draw\_scb} et \code{gs\_scb\_addr} en plus pour \code{sw-shr320-scb}, \code{sw-shr320-fill} et \code{sw-shr640}), fichiers de \code{gs-shr}, \code{exemple.s} et \code{exemple.cfg} (→ \code{exemple.bin}, binaire brut pour \hex{\$00:2000}) ; \code{EmulatorVerified}, sauf \code{sw-shr640} : \code{TestedByVectors} (section~\ref{sec:asm-iigs}) \\
   \code{cpcplus-asic} & \code{cpc-plus/hw-sprite-x1}, \code{x2}, \code{x4} & \code{base.asp} (256 octets par frame), \code{base.pal} (30 octets : couleurs 1 à 15 du premier sprite) ; \code{EmulatorVerified} \\

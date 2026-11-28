@@ -1,0 +1,121 @@
+% Oric Atmos : disposition en mémoire d'un programme exporté par oric-basic
+% ou oric-basic-ext (crates/sprite-formats/src/basic/oric.rs, OB_STUB ;
+% ADR-050 ; docs/hardware/verification.md, section [oric-basic]).
+%
+% Valeurs RÉELLES : sprite « demi » de 24×16 points (4 cellules), deux
+% frames de 128 octets, option fonds par défaut (1 tampon),
+% sprite-cli export demi.rsprite --format oric-basic-ext :
+%   bloc de 924 octets en 37888 ($9400), HIMEM 37887 ; 855 octets chargés ;
+%   +0   $9400 JMP ob_call (4C 45 94)    ← CALL B
+%   +3   $9403 JMP ob_erase (4C 50 94)   ← CALL B+3
+%   +6   $9406 paramètres : sprite, x, y, frame, tampon (255 : sans)
+%   +11  $940B ob_bang ← vecteur ! ($02F5, DOKE 757,B+11)
+%   +69  $9445 ob_call ; +80 ob_erase ; +128 ob_show ; +350 ob_bsave ;
+%   +391 ob_restore ; +522 $960A en-tête des tampons (adresse, taille,
+%   nombre) ; +527 $960F oric_draw_masked
+%   +590 $964E table (1 sprite, puis 8 octets) ; +599 $9657 frames
+%   (2 × 128 octets) ; +855 $9757 (38743) tampon 0 (5 + 4 × 16 = 69 octets),
+%   fin en $979B, sous le jeu de caractères HIRES ($9800).
+% (Symboles relevés par vasm6502_oldstyle sur OB_STUB + ORIC_DRAW_MASKED
+% assemblés en $9400.)
+% Hauteurs des zones non proportionnelles aux tailles.
+\begin{tikzpicture}[font=\footnotesize\sffamily,x=1cm,y=1cm]
+  % Zone de la carte mémoire : #1 bas, #2 haut, #3 couleur, #4 texte.
+  \newcommand{\zone}[4]{%
+    \fill[#3] (0,#1) rectangle (4.2,#2);
+    \draw[gray!70!black] (0,#1) rectangle (4.2,#2);
+    \node[align=center,font=\scriptsize\sffamily,text width=3.9cm]
+      at (2.1,{(#1+#2)/2}) {#4};
+  }
+  % Adresse à gauche d'une limite : #1 y, #2 texte.
+  \newcommand{\adr}[2]{%
+    \node[anchor=east,font=\scriptsize\ttfamily,fill=white,inner sep=1.5pt]
+      at (-0.1,#1) {#2};
+  }
+  % Case du bloc détaillé : #1 bas, #2 haut, #3 couleur, #4 décalage,
+  % #5 adresse, #6 texte.
+  \newcommand{\case}[6]{%
+    \fill[#3] (8.0,#1) rectangle (9.6,#2);
+    \draw[gray!70!black] (8.0,#1) rectangle (9.6,#2);
+    \node[font=\scriptsize\ttfamily,align=center] at (8.8,{(#1+#2)/2})
+      {#4\\#5};
+    \node[anchor=west,align=left,font=\scriptsize\sffamily,text width=5.4cm]
+      at (9.75,{(#1+#2)/2}) {#6};
+  }
+
+  \node[anchor=south,font=\small\sffamily\bfseries] at (2.1,12.35)
+    {Mémoire de l'Oric Atmos (48 Kio)};
+  \node[anchor=south,font=\small\sffamily\bfseries] at (11.2,12.35)
+    {Bloc de l'export (924 octets, dont 855 chargés)};
+
+  % --- Carte mémoire (adresses croissantes vers le haut) -------------------
+  \zone{0.0}{1.0}{gray!25}{page zéro, pile ; page~2 : vecteur de
+    \texttt{!} en \texttt{\$02F5}}
+  \zone{1.0}{2.8}{blue!15}{programme BASIC (\texttt{REM}, \texttt{HIMEM},
+    chargeur, exemple, \texttt{DATA}), tokenisé}
+  \zone{2.8}{3.6}{blue!6}{variables (marge de 512~octets exigée par
+    l'export)}
+  \zone{3.6}{5.6}{white}{mémoire libre ; chaînes sous \texttt{HIMEM}}
+  \zone{5.6}{7.0}{orange!25}{\textbf{bloc de l'export}\\routine, table,
+    frames}
+  \zone{7.0}{7.5}{cyan!15}{tampon(s) de fond}
+  \zone{7.5}{7.8}{white}{}
+  \zone{7.8}{8.8}{gray!25}{jeux de caractères du mode HIRES}
+  \zone{8.8}{10.2}{green!12}{écran HIRES (240×200) et trois lignes de
+    texte}
+  \zone{10.2}{11.8}{gray!25}{ROM : BASIC 1.1 et système}
+  % HIMEM et limite.
+  \draw[red!70!black,very thick,dashed] (-1.35,5.6) -- (4.2,5.6);
+  \node[anchor=east,text=red!70!black,font=\scriptsize\sffamily,align=right]
+    at (-1.4,5.6) {\texttt{HIMEM 37887} (base $-$ 1)\\nouvelle limite du
+    BASIC};
+  \draw[red!70!black,very thick] (-1.35,7.8) -- (4.2,7.8);
+  \node[anchor=east,text=red!70!black,font=\scriptsize\sffamily,align=right]
+    at (-1.4,7.8) {\texttt{\$9800} : fin permise du bloc\\(base alignée sur
+    256 octets)};
+  \node[anchor=east,font=\scriptsize\sffamily,align=right,text=blue!50!black]
+    at (-1.4,1.9) {\texttt{CLOAD ""} charge le programme ici\\et le lance
+    seul};
+
+  \adr{0.0}{\$0000}
+  \adr{1.0}{\$0501}
+  \adr{5.6}{\$9400}
+  \adr{7.5}{\$979C}
+  \adr{7.8}{\$9800}
+  \adr{8.8}{\$A000}
+  \adr{10.2}{\$C000}
+  \adr{11.8}{\$FFFF}
+
+  % --- Détail du bloc --------------------------------------------------------
+  \case{0.0}{1.0}{orange!45}{+0, +3}{\$9400}%
+    {\texttt{JMP} vers l'affichage (\texttt{CALL B}) et vers la
+    restauration du fond (\texttt{CALL B+3})}
+  \case{1.0}{2.3}{red!15}{+6}{\$9406}%
+    {paramètres, un octet chacun, écrits par \texttt{POKE} (famille~A) ou
+    par l'entrée~+11 : sprite, $x$, $y$, frame, tampon (\texttt{B+10} ;
+    255 : sans sauvegarde)}
+  \case{2.3}{3.5}{orange!45}{+11}{\$940B}%
+    {entrée de l'instruction \texttt{!} (famille~B, \texttt{DOKE
+    757,B+11}) : \texttt{! tampon} restaure, \texttt{! s,x,y,f[,tampon]}
+    affiche}
+  \case{3.5}{4.9}{orange!25}{+69}{\$9445}%
+    {interruptions masquées, page zéro \texttt{\$F0}--\texttt{\$FB}
+    sauvegardée ; contrôles, sauvegarde du fond (+350), restauration
+    (+391) ; en +522, en-tête des tampons}
+  \case{4.9}{5.9}{orange!25}{+527}{\$960F}%
+    {\texttt{oric\_draw\_masked} (routine d'\id{oric-asm})}
+  \case{5.9}{7.0}{yellow!30}{+590}{\$964E}%
+    {table : nombre de sprites, puis 8 octets par sprite (frame~0,
+    taille d'une frame, frames, largeur en cellules, hauteur)}
+  \case{7.0}{9.8}{green!18}{+599}{\$9657}%
+    {frames au format \id{oric-hires} masqué ; ici deux frames de
+    128~octets, jusqu'à \texttt{\$9756}}
+  \case{9.8}{11.8}{cyan!15}{+855}{\$9757}%
+    {\textbf{tampon de fond}~0, non chargé (indicateur remis à~0 par le
+    programme) : indicateur, adresse écran, largeur, hauteur, octets ;
+    69~octets, jusqu'à \texttt{\$979B}}
+
+  % Liaison carte ↔ détail.
+  \draw[orange!70!black,dashed] (4.2,5.6) -- (8.0,0.0);
+  \draw[orange!70!black,dashed] (4.2,7.5) -- (8.0,11.8);
+\end{tikzpicture}

@@ -134,7 +134,7 @@ docs/
     y est rangé est l'adresse d'une routine de la ROM qui ajoute au
     SuperBASIC les procédures et fonctions d'une table (A1 = table :
     nombre, puis décalage, longueur et nom de chacune) ; \code{CALL a} de
-    l'export \code{ql-basic-ext} y relie \code{SPRITE}
+    l'export \code{ql-basic-ext} y relie \code{SPRITE} et \code{EFFACE}
     (section~\ref{sec:basic-ql-blob}).
   \item[\code{BPLCON4}, \code{FMODE}, LOCT] registres AGA : banques de
     couleurs des sprites pairs/impairs (ESPRM, OSPRM), largeur des sprites
@@ -182,8 +182,9 @@ docs/
     d'une routine en langage machine, que la fonction \code{USR(arg)}
     appelle ; la routine rend la main par \code{RET}. L'export
     \code{msx-basic} passe ses paramètres par \code{POKE} dans le bloc,
-    \code{USR(0)} n'en transmettant qu'un
-    (section~\ref{sec:basic-msx-a-blob}).
+    \code{USR(0)} n'en transmettant qu'un ; il définit aussi une seconde
+    routine, \code{DEFUSR1=B+3}, que \code{USR1(0)} appelle pour restaurer
+    le fond (section~\ref{sec:basic-msx-a-blob}).
   \item[Delta creux] \code{FrameDelta::Sparse} : liste des seuls pixels
     modifiés.
   \item[Diagnostic] résultat localisé du validateur (\code{Diagnostic}).
@@ -242,6 +243,11 @@ docs/
     \code{HIMEM: 24576} protège le bloc des exports \code{a2-basic} en
     \hex{\$6000}, sous la limite \hex{\$9600} laissée par le DOS~3.3
     (section~\ref{sec:basic-a2-memory}).
+  \item[Instruction \code{!} (Oric Atmos)] jeton \hex{\$C0} du BASIC~1.1,
+    traité par un saut indirect par \hex{\$02F5} ; \code{DOKE 757,adresse}
+    le dirige vers une routine de l'utilisateur, qui lit ses paramètres par
+    les sous-programmes de la ROM (\hex{\$D8C8}, \hex{\$D065}) ; famille~B
+    de l'export \code{oric-basic-ext} (section~\ref{sec:basic-oric-stub}).
   \item[IFF ILBM] format d'image de l'Amiga (Electronic Arts, 1985--1986) :
     en-tête \code{BMHD}, palette \code{CMAP}, données \code{BODY} ligne par
     ligne, plans puis masque ; l'export \code{amiga-planar} reprend cet
@@ -335,8 +341,9 @@ docs/
     ou \code{LOAD"*",8} puis \code{RUN} (section~\ref{sec:c64-prg}).
   \item[Procédure résidente (QL)] mot-clé ajouté au SuperBASIC par du code
     machine chargé en mémoire et relié par \code{BP.INIT} ; il s'emploie
-    ensuite comme une instruction du langage (\code{SPRITE n,x,y,f} de
-    l'export \code{ql-basic-ext}, section~\ref{sec:basic-ql-archi}).
+    ensuite comme une instruction du langage (\code{SPRITE n,x,y,f} et
+    \code{EFFACE b} de l'export \code{ql-basic-ext},
+    section~\ref{sec:basic-ql-archi}).
   \item[Relogement] ajout de l'adresse de chargement aux opérandes absolus
     d'un binaire assemblé en \code{ORG 0} (\code{CPCB\_RELOC} pour le bloc
     chargé par les programmes BASIC du CPC, section~\ref{sec:basic-cpc-blob} ;
@@ -355,11 +362,13 @@ docs/
   \item[\code{RESPR} (QL)] fonction du SuperBASIC : \code{RESPR(n)}
     réserve $n$~octets dans la zone des procédures résidentes et rend leur
     adresse ; la zone n'est jamais rendue (un second \code{RUN} en
-    réserve une autre). Les exports \code{ql-asm}, \code{ql-basic} et
-    \code{ql-basic-ext} y placent leur code (section~\ref{sec:basic-ql-archi}).
+    réserve une autre) ni effacée. Les exports \code{ql-asm}, \code{ql-basic} et
+    \code{ql-basic-ext} y placent leur code ; les deux derniers y gardent
+    aussi leurs tampons de fond, dont le programme remet les indicateurs à
+    zéro (section~\ref{sec:basic-ql-archi}).
   \item[RSX] \emph{Resident System Extension} du CPC : commande ajoutée au
     BASIC par KL LOG EXT (\hex{\&BCD1}) et appelée par \code{|NOM,p1,…};
-    \code{|SPRITE} de l'export \code{cpc-basic-ext}
+    \code{|SPRITE} et \code{|EFFACE} de l'export \code{cpc-basic-ext}
     (section~\ref{sec:basic-cpc-blob}).
   \item[Révision] compteur \code{Document::revision}, clé des caches de rendu
     et de validation.
@@ -386,6 +395,11 @@ docs/
     tokeniseur dans l'export (section~\ref{sec:basic-ql-program}).
   \item[Table lumineuse] affichage des frames voisines en transparence
     (\code{OnionSkin}).
+  \item[Tampon de fond] fiche réservée en fin de bloc par les exports BASIC
+    à sprites logiciels (option \code{fonds}) : indicateur, position,
+    dimensions et octets d'écran recouverts par un affichage, remis à
+    l'écran par la restauration, qui libère le tampon
+    (section~\ref{sec:basic-fonds}).
   \item[Tokenisation] forme d'un programme BASIC en mémoire : mots-clés
     codés sur un octet, numéro et longueur de ligne binaires ; sur le
     Spectrum, nombres suivis de \hex{\&0E} et d'une forme cachée de
@@ -393,11 +407,14 @@ docs/
     C64, nombres et espaces en ASCII, lien vers la ligne suivante et numéro
     sur 2~octets petit-boutistes (\code{native::c64\_prg},
     section~\ref{sec:c64-prg}).
+  \item[\code{TokeniseLine} (Oric Atmos)] routine de la ROM BASIC~1.1
+    (\hex{\$C5FA}) qui remplace les mots-clés par leurs jetons ; copiée par
+    \code{native::oric\_tap::tokenize} (section~\ref{sec:oric-tap}).
   \item[Vecteur \code{\&} (Apple //e)] trois octets en \hex{\$3F5}--\hex{\$3F7}
     où l'Applesoft saute quand il rencontre le jeton \code{\&} ; un
     \code{JMP} vers une routine y ajoute une instruction ; l'export
-    \code{a2-basic-ext} y écrit \code{JMP \$6008} (\code{POKE 1013,76 :
-    POKE 1014,8 : POKE 1015,96}, section~\ref{sec:basic-a2-stub}).
+    \code{a2-basic-ext} y écrit \code{JMP \$600C} (\code{POKE 1013,76 :
+    POKE 1014,12 : POKE 1015,96}, section~\ref{sec:basic-a2-stub}).
   \item[Vecteur de référence] entrée minimale et sortie binaire attendue,
     calculée à la main depuis la documentation matérielle.
   \item[Vérification en émulateur] exécution d'un export dans un émulateur et

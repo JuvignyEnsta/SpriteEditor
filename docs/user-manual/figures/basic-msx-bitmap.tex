@@ -3,19 +3,26 @@
 % ADR-050, docs/hardware/verification.md, section [msx-basic], famille A).
 %
 % Valeurs RÉELLES : export de la gemme de 16×16 points en SCREEN 5 (un
-% sprite, deux frames de 256 octets),
+% sprite, deux frames de 256 octets), option fonds par défaut (1 tampon),
 % sprite-cli export gemme.rsprite --format msx-basic :
-%   bloc de 752 octets ; CLEAR 200,HIMEM-1024 (752 + 256 + 16) ;
-%   B = nouveau HIMEM + 258 = H - 766 (H : HIMEM au lancement) ;
+%   bloc de 1047 octets (914 chargés + tampon de fond de 133 octets) ;
+%   CLEAR 200,HIMEM-1319 (1047 + 256 + 16) ;
+%   B = nouveau HIMEM + 258 = H - 1061 (H : HIMEM au lancement) ;
 %   tampon de ligne en B-256…B-1 ;
-%   +0   JP +8 (C3 08 00)          point d'entrée de USR (DEFUSR=B)
-%   +3   paramètres : sprite, x (bas, haut), y, frame
-%   +8   msxb_go / msxb_main (préambule MSXB_STUB)
-%   +149 msx2_bmp_draw (CD 95 00 dans le préambule)
-%   +226 en-tête de la table : 01 01 FF 00 80 00
-%   +232 fiche du sprite 0 : F0 00 | 00 01 | 02 | 08 | 10 | 00
-%   +240 frames (2 × 256 octets : masque, octet VRAM), jusqu'à +751.
-%   Mots relogés (DATA 18,1,11,17,…) : 17 dans le code, +232 dans la table.
+%   +0   JP +12 (C3 0C 00)          point d'entrée de USR (DEFUSR=B)
+%   +3   JP +20 (C3 14 00)          restauration (DEFUSR1=B+3, USR1)
+%   +6   paramètres : sprite, x (bas, haut), y, frame, tampon (255 : sans)
+%   +12  msxb_go ; +20 msxb_erase ; +28 msxb_main ; +185 msxb_slot ;
+%   +206 msxb_save ; +254 msxb_restore ; +306 en-tête des tampons
+%   (92 03 85 00 01 après relogement de +306 : B+914, 133 octets, 1)
+%   +311 msx2_bmp_draw ; +364 msx2_vram_addr
+%   +388 en-tête de la table : 01 01 FF 00 80 00
+%   +394 fiche du sprite 0 : 92 01 | 00 01 | 02 | 08 | 10 | 00
+%   +402 frames (2 × 256 octets : masque, octet VRAM), jusqu'à +913
+%   +914 tampon de fond 0 (5 + 8 × 16 = 133 octets), jusqu'à +1046.
+%   Mots relogés (DATA 36,1,4,15,…,394,306) : 34 dans le code, +394 dans
+%   la table, +306 (adresse des tampons).
+% (Symboles relevés par sjasmplus 1.21 sur MSXB_STUB + MSX2_BMP_DRAW.)
 % HIMEM au lancement non mesuré : ≈ &DE00 avec un lecteur (hypothèse de
 % l'exporteur, MEMORY_MAX). Hauteurs des zones non proportionnelles.
 \begin{tikzpicture}[font=\footnotesize\sffamily,x=1cm,y=1cm]
@@ -50,7 +57,7 @@
   \node[anchor=south,font=\small\sffamily\bfseries] at (2.1,12.35)
     {Mémoire du MSX (64 Kio visibles)};
   \node[anchor=south,font=\small\sffamily\bfseries] at (11.2,12.35)
-    {Bloc chargé par les \texttt{DATA} (752 octets)};
+    {Bloc de l'export (1047 octets, dont 914 chargés)};
 
   % --- Carte mémoire (adresses croissantes vers le haut) -------------------
   \zone{0.0}{1.2}{gray!25}{ROM : BIOS et MSX-BASIC}
@@ -62,16 +69,17 @@
     (\texttt{CLEAR 200})}
   \zone{5.8}{6.2}{white}{}
   \zone{6.2}{7.2}{cyan!15}{tampon de ligne (256~octets)}
-  \zone{7.2}{9.2}{orange!25}{\textbf{bloc de l'export}\\routines, table,
+  \zone{7.2}{8.6}{orange!25}{\textbf{bloc de l'export}\\routines, table,
     frames}
+  \zone{8.6}{9.2}{cyan!15}{tampon(s) de fond}
   \zone{9.2}{9.6}{white}{}
   \zone{9.6}{11.8}{gray!25}{zone de travail du Disk BASIC et variables
     système (dont \texttt{HIMEM} en \texttt{\&HFC4A})}
   % Nouveau HIMEM et HIMEM au lancement.
   \draw[red!70!black,very thick,dashed] (-1.35,5.8) -- (4.2,5.8);
   \node[anchor=east,text=red!70!black,font=\scriptsize\sffamily,align=right]
-    at (-1.4,5.8) {\texttt{CLEAR 200,}$H-1024$ (ligne~60)\\nouveau
-    \texttt{HIMEM}, relu par la ligne~70};
+    at (-1.4,5.8) {\texttt{CLEAR 200,}$H-1319$ (ligne~70)\\nouveau
+    \texttt{HIMEM}, relu par la ligne~80};
   \draw[red!70!black,very thick] (-1.35,9.6) -- (4.2,9.6);
   \node[anchor=east,text=red!70!black,font=\scriptsize\sffamily,align=right]
     at (-1.4,9.6) {\texttt{HIMEM} au lancement : $H$\\(selon lecteurs
@@ -82,54 +90,60 @@
 
   \adr{0.0}{\&0000}
   \adr{1.2}{\&8000}
-  \adr{5.8}{$H-1024$}
-  \adr{6.2}{$H-1022$}
-  \adr{7.2}{$H-766$}
+  \adr{5.8}{$H-1319$}
+  \adr{6.2}{$H-1317$}
+  \adr{7.2}{$H-1061$}
   \adr{9.2}{$H-14$}
   \adr{9.6}{$H$}
   \adr{11.8}{\&FFFF}
   \rel{6.45}{B$-$256}
   \rel{7.45}{B : DEFUSR=B}
-  \rel{8.95}{B+752}
+  \rel{8.95}{B+1047}
 
   % --- Détail du bloc --------------------------------------------------------
-  \case{0.0}{1.0}{orange!45}{+0}{\&00}%
-    {\texttt{JP +8} : point d'entrée, \texttt{DEFUSR=B} puis
+  \case{0.0}{0.8}{orange!45}{+0}{\&00}%
+    {\texttt{JP +12} : affichage, \texttt{DEFUSR=B} puis
     \texttt{U=USR(0)}}
-  \case{1.0}{2.6}{yellow!35}{+3}{\&03}%
-    {paramètres écrits par \texttt{POKE} : \texttt{+3} n° de sprite,
-    \texttt{+4}/\texttt{+5} $x$ (octet bas, octet haut), \texttt{+6} $y$,
-    \texttt{+7} n° de frame}
-  \case{2.6}{4.4}{orange!25}{+8}{\&08}%
-    {préambule : sauve \texttt{IX}, contrôle les numéros et les bords de
-    l'écran, colonne d'octet = $x$ décalé puis aligné, adresse VRAM =
-    $y$ × octets par ligne + colonne}
-  \case{4.4}{6.0}{orange!25}{+149}{\&95}%
-    {\texttt{msx2\_bmp\_draw} (routine de \id{msx2-bitmap-asm}) : par
-    ligne, lecture de la VRAM dans le tampon, \texttt{AND} masque,
+  \case{0.8}{1.6}{orange!45}{+3}{\&03}%
+    {\texttt{JP +20} : restauration du fond, \texttt{DEFUSR1=B+3} puis
+    \texttt{U=USR1(0)}}
+  \case{1.6}{3.0}{yellow!35}{+6}{\&06}%
+    {paramètres écrits par \texttt{POKE} : \texttt{+6} n° de sprite,
+    \texttt{+7}/\texttt{+8} $x$ (octet bas, octet haut), \texttt{+9} $y$,
+    \texttt{+10} n° de frame, \texttt{+11} tampon de fond (255 : sans)}
+  \case{3.0}{4.4}{orange!25}{+12}{\&0C}%
+    {préambule : sauve \texttt{IX}, contrôle les numéros et les bords,
+    calcule l'adresse VRAM, sauve le fond (+206) ou le restaure (+254) ;
+    en +306, en-tête des tampons}
+  \case{4.4}{5.6}{orange!25}{+311}{\&137}%
+    {\texttt{msx2\_bmp\_draw} (de \id{msx2-bitmap-asm}) : par ligne,
+    lecture de la VRAM dans le tampon de ligne, \texttt{AND} masque,
     \texttt{OR} donnée, écriture ; interruptions masquées}
-  \case{6.0}{7.0}{yellow!30}{+226}{\&E2}%
+  \case{5.6}{6.4}{yellow!30}{+388}{\&184}%
     {en-tête de la table : \texttt{01 01 FF 00 80 00} (1 sprite, $x/2$,
     sans alignement, 128 octets par ligne)}
-  \case{7.0}{8.2}{yellow!30}{+232}{\&E8}%
-    {fiche du sprite~0 : \texttt{F0 00 | 00 01 | 02 | 08 | 10 | 00}
-    (frames en +240, 256 octets par frame, 2 frames, 8 octets de large,
+  \case{6.4}{7.4}{yellow!30}{+394}{\&18A}%
+    {fiche du sprite~0 : \texttt{92 01 | 00 01 | 02 | 08 | 10 | 00}
+    (frames en +402, 256 octets par frame, 2 frames, 8 octets de large,
     16 lignes)}
-  \case{8.2}{11.8}{green!18}{+240}{\&F0}%
-    {frames, à la suite : pour chaque octet d'écran, un octet de
-    \textbf{masque} puis un octet de \textbf{VRAM} (format
-    \id{msx2-bitmap}) ; ici deux frames de 256 octets, jusqu'à
-    \texttt{B+751}}
+  \case{7.4}{10.0}{green!18}{+402}{\&192}%
+    {frames : pour chaque octet d'écran, un octet de \textbf{masque} puis
+    un octet de \textbf{VRAM} (format \id{msx2-bitmap}) ; ici deux frames
+    de 256 octets, jusqu'à \texttt{B+913}}
+  \case{10.0}{11.8}{cyan!15}{+914}{\&392}%
+    {\textbf{tampon de fond}~0, non chargé (indicateur remis à~0 par la
+    ligne~150) : indicateur, adresse VRAM, largeur, hauteur, puis
+    128~octets lus en VRAM ; 133~octets, jusqu'à \texttt{B+1046}}
 
-  % Mots relogés.
   \node[anchor=north west,align=left,font=\scriptsize\sffamily,
     text width=7.1cm,draw=gray!70!black,fill=gray!8,inner sep=3pt]
-    at (8.0,-0.3) {\textbf{Relogement} (lignes 120--130) : le bloc est
-    assemblé pour l'adresse~0 ; le BASIC ajoute \texttt{B} aux 18 mots
-    désignés par les dernières lignes \texttt{DATA} : 17 dans le code
-    (\texttt{+1}, \texttt{+11}, \texttt{+17}\ldots{} \texttt{+176}, dont
-    l'adresse du tampon, notée \texttt{\&FF00} soit $-256$) et
-    \texttt{+232}, adresse des frames du sprite~0.};
+    at (8.0,-0.3) {\textbf{Relogement} (lignes 130--140) : le bloc est
+    assemblé pour l'adresse~0 ; le BASIC ajoute \texttt{B} aux 36 mots
+    désignés par les dernières lignes \texttt{DATA} : 34 dans le code
+    (\texttt{+1}, \texttt{+4}, \texttt{+15}\ldots{} \texttt{+338}, dont
+    l'adresse du tampon de ligne, notée \texttt{\&FF00} soit $-256$),
+    \texttt{+394}, adresse des frames du sprite~0, et \texttt{+306},
+    adresse des tampons de fond.};
 
   % Liaison carte ↔ détail.
   \draw[orange!70!black,dashed] (4.2,7.2) -- (8.0,0.0);

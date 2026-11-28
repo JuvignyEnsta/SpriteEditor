@@ -1,0 +1,96 @@
+% Sauvegarde et restauration du fond dans les exports BASIC (seconde
+% tranche, option « fonds ») : principe commun aux sprites logiciels du CPC,
+% du ZX Spectrum, du MSX (modes bitmap), du Sinclair QL et de l'Apple //e
+% (docs/requirements/proposition-export-basic.md §9 ; ADR-050 ;
+% docs/hardware/verification.md, paragraphes « Sauvegarde du fond »).
+%
+% Une fiche de tampon = indicateur (1 = fond sauvé), position à l'écran,
+% largeur, hauteur, puis les octets (ou mots, sur QL) recouverts ; taille
+% calculée sur la plus grande largeur et la plus grande hauteur des
+% sprites exportés. Les tampons sont en fin de bloc, non chargés par les
+% DATA (le programme remet leurs indicateurs à 0).
+% Schéma de principe : les motifs ne représentent pas des pixels réels.
+\begin{tikzpicture}[font=\footnotesize\sffamily,x=1cm,y=1cm,
+    fl/.style={-{Stealth[length=2.2mm]},thick},
+    sv/.style={fl,blue!60!black},
+    rs/.style={fl,green!45!black}]
+  % Écran : #1 abscisse du coin gauche, #2 titre.
+  \newcommand{\ecran}[2]{%
+    \fill[yellow!12] (#1,0) rectangle ++(3.8,2.6);
+    \fill[pattern=north east lines,pattern color=gray!55] (#1,0)
+      rectangle ++(3.8,2.6);
+    \draw[gray!70!black,thick] (#1,0) rectangle ++(3.8,2.6);
+    \node[anchor=south,align=center,font=\footnotesize\sffamily\bfseries,
+      text width=4.4cm] at (#1+1.9,2.7) {#2};
+  }
+  % Zone recouverte : #1 x, #2 y (coin bas gauche).
+  \newcommand{\zone}[2]{%
+    \draw[red!70!black,dashed,thick] (#1,#2) rectangle ++(1.0,1.0);
+  }
+  % Sprite (balle) : #1 x, #2 y du coin bas gauche, #3 couleur.
+  \newcommand{\balle}[3]{%
+    \fill[#3] (#1+0.5,#2+0.5) circle (0.42);
+    \draw[white,thick] (#1+0.5,#2+0.5) circle (0.42);
+    \fill[white] (#1+0.36,#2+0.66) circle (0.07);
+  }
+  % Fiche du tampon 0 : #1 x, #2 indicateur, #3 contenu.
+  \newcommand{\fiche}[3]{%
+    \foreach \i/\t in {0/{#2},1/{pos.},2/{l, h}} {
+      \fill[cyan!10] (#1+0.75*\i,-2.3) rectangle ++(0.75,0.6);
+      \draw[gray!70!black] (#1+0.75*\i,-2.3) rectangle ++(0.75,0.6);
+      \node[font=\scriptsize\ttfamily] at (#1+0.75*\i+0.375,-2.0) {\t};
+    }
+    \fill[cyan!10] (#1,-3.1) rectangle ++(3.0,0.8);
+    \draw[gray!70!black] (#1,-3.1) rectangle ++(3.0,0.8);
+    \node[font=\scriptsize\sffamily,align=center,text width=2.9cm]
+      at (#1+1.5,-2.7) {#3};
+    \node[anchor=north,font=\scriptsize\sffamily] at (#1+1.5,-3.15)
+      {tampon~0};
+  }
+
+  % --- 1. Afficher en sauvant --------------------------------------------
+  \ecran{0}{1. Afficher en sauvant\\(tampon~0, frame~0)}
+  \zone{1.0}{0.8}
+  \balle{1.0}{0.8}{orange!85!black}
+  \fiche{0.4}{1}{octets du décor\\recouvert}
+  \draw[sv] (1.5,0.75) -- (1.5,-1.65)
+    node[pos=0.5,left,font=\scriptsize\sffamily,align=right] {copie\\d'abord};
+  \node[anchor=west,font=\scriptsize\sffamily,align=left,fill=white,
+    inner sep=1.5pt] at (2.15,1.3) {puis dessin\\masqué};
+
+  % --- 2. Restaurer --------------------------------------------------------
+  \ecran{5.2}{2. Restaurer\\(tampon~0)}
+  \zone{6.2}{0.8}
+  \fiche{5.6}{0}{(contenu inutile ;\\fiche libre)}
+  \draw[rs] (6.7,-1.65) -- (6.7,0.75)
+    node[pos=0.5,left,font=\scriptsize\sffamily,align=right] {remet\\le décor};
+  \node[anchor=west,font=\scriptsize\sffamily,align=left]
+    at (8.7,-2.0) {indicateur\\remis à 0};
+
+  % --- 3. Afficher la frame suivante en sauvant ---------------------------
+  \ecran{10.4}{3. Afficher en sauvant\\(tampon~0, frame~1, ailleurs)}
+  \zone{12.0}{1.2}
+  \balle{12.0}{1.2}{green!55!black}
+  \fiche{10.8}{1}{octets du décor\\de la nouvelle zone}
+  \draw[sv] (12.5,1.15) -- (12.5,-1.65);
+
+  % --- Enchaînement --------------------------------------------------------
+  \draw[fl,gray!60!black] (3.9,1.3) -- (5.1,1.3);
+  \draw[fl,gray!60!black] (9.1,1.3) -- (10.3,1.3);
+  \draw[fl,gray!60!black,rounded corners=8pt]
+    (12.2,3.55) -- (12.2,3.9) -- (7.1,3.9) -- (7.1,3.55);
+  \node[anchor=south,font=\scriptsize\sffamily,text=gray!40!black]
+    at (9.65,3.9) {boucle d'animation : restaurer, puis afficher en sauvant};
+  \node[anchor=north west,align=left,font=\scriptsize\sffamily,
+    text width=6.4cm,draw=gray!70!black,fill=gray!8,inner sep=3pt]
+    at (0,-3.6) {Restaurer un tampon vide (indicateur à~0, par exemple au
+    premier tour de la boucle) ne fait rien. Sauver dans un tampon déjà
+    plein l'écrase : l'ancien décor est perdu.};
+  \node[anchor=north west,align=left,font=\scriptsize\sffamily,
+    text width=6.8cm,draw=gray!70!black,fill=gray!8,inner sep=3pt]
+    at (7.4,-3.6) {Taille d'une fiche : un petit en-tête (5~octets ; 10
+    sur QL) plus la plus grande largeur par la plus grande hauteur des
+    sprites exportés (sur Spectrum, plus les rangées d'attributs ; en
+    double basse résolution, ×\,2). \id{fonds} donne le nombre de
+    fiches.};
+\end{tikzpicture}

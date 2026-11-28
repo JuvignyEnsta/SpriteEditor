@@ -1,0 +1,130 @@
+% Export BASIC de l'Oric Atmos (familles A et B) : chaîne d'export, carte de
+% la mémoire, bloc relogé et flux d'appel. Sources :
+% crates/sprite-formats/src/export.rs (OricBasic, OricBasicExt,
+% oric_basic_export), basic/oric.rs (OB_STUB, OB_CODE, OB_RELOC, CODE_ORG,
+% OB_SLOTS_AT, OB_BANG, BLOCK_END, BANG_VECTOR, blob, program),
+% native/oric_tap.rs (tokenize, basic_tap, BASIC_START), asm.rs
+% (ORIC_DRAW_MASKED). Décalages des étiquettes : listing de
+% vasm6502_oldstyle -L de « org $8000 », OB_STUB, ORIC_DRAW_MASKED,
+% « ob_table: » (binaire identique à OB_CODE ; assemblé aussi en $9300 :
+% les octets qui diffèrent sont exactement OB_RELOC, augmentés de $13).
+% Exemple chiffré : export réel de oric-basic sur le projet d'essai
+% demi.rsprite (24×16, deux frames) : bloc de 924 octets en $9400, 855
+% chargés, un tampon de 69 octets en $9757. Mémoire hors échelle.
+\begin{tikzpicture}[
+    step/.style={draw, rounded corners=2pt, fill=classhead, align=center,
+      font=\scriptsize, text width=#1, minimum height=1.1cm},
+    step/.default=2.9cm,
+    outf/.style={draw, rounded corners=2pt, fill=traithead, align=center,
+      font=\scriptsize, text width=3.6cm, minimum height=0.5cm},
+    arr/.style={-{Stealth[length=4pt]}, thick},
+    mem/.style={draw, font=\tiny, align=center, minimum height=0.9cm,
+      inner sep=1pt, anchor=south west},
+    adr/.style={font=\tiny\ttfamily, anchor=north, inner sep=1pt},
+    blk/.style={draw, font=\tiny, align=center, minimum height=0.95cm,
+      inner sep=1pt, anchor=south west},
+    flow/.style={draw, rounded corners=2pt, align=center, font=\scriptsize,
+      text width=#1, minimum height=0.8cm},
+    flow/.default=3.0cm,
+    note/.style={font=\tiny, align=left, inner sep=1pt}]
+
+  % ---------------------------------------------------------------- chaîne
+  \node[step=2.4cm] (p0) at (1.3,12.6) {projet conforme\\\texttt{run\_export\_with}\\(options vérifiées)};
+  \node[step=3.6cm] (p1) at (5.0,12.6) {\texttt{oric\_basic\_export}\\\texttt{oric::encode\_frame}\\(\texttt{oric-hires} masqué) ;\\cellules, lignes};
+  \node[step=4.4cm] (p2) at (9.6,12.6) {\texttt{basic::oric::program}\\\texttt{blob} : base sous \$9800, code relogé,\\table, frames, tampons ; \texttt{text}\\en hex. et en déc., tokenisés $\to$ le plus court};
+  \node[outf] (o1) at (15.0,13.25) {\texttt{<base>.bas} ($\leq 78$ car.)};
+  \node[outf] (o2) at (15.0,12.6) {\texttt{basic\_tap} $\to$ \texttt{<base>.tap}};
+  \node[outf] (o3) at (15.0,11.95) {manifeste (appel, bloc, tampons)};
+  \draw[arr] (p0) -- (p1);
+  \draw[arr] (p1) -- (p2);
+  \foreach \o in {o1,o2,o3} \draw[arr] (p2.east) -- (\o.west);
+
+  % ------------------------------------------------- mémoire (hors échelle)
+  \node[font=\footnotesize\bfseries, anchor=south west] at (0,10.75)
+    {Mémoire de l'Oric Atmos en HIRES (hors échelle)};
+  \foreach \x/\w/\t/\f in {
+      0.00/1.30/{page zéro\\(\$F0--\$FB\\sauvés)}/warnbg,
+      1.30/1.20/{pile,\\système}/white,
+      2.50/2.60/{programme BASIC\\+ variables\\(marge 512~octets)}/traithead,
+      5.10/1.70/{libre ;\\chaînes}/white,
+      6.80/2.70/{\textbf{bloc}\\(code, table, frames,\\tampons)}/classhead,
+      9.50/0.50/{}/white,
+      10.00/1.70/{jeu de\\caractères\\HIRES}/enumhead,
+      11.70/2.20/{écran HIRES\\200 lignes\\de 40 octets}/appnode,
+      13.90/1.10/{E/S,\\texte}/warnbg,
+      15.00/2.00/{ROM\\BASIC~1.1}/notebg} {
+    \pgfmathsetmacro{\tw}{\w-0.04}
+    \node[mem, minimum width=\w cm, text width=\tw cm, fill=\f] at (\x,9.75) {\t};
+  }
+  \node[adr] at (0.00,9.75) {\$0000};
+  \node[adr] at (2.50,9.75) {\$0501};
+  \node[adr, text width=1.6cm, align=center] at (6.80,9.75) {$B$\\(\texttt{HIMEM} $B-1$)};
+  \node[adr] at (10.00,9.75) {\$9800};
+  \node[adr] at (11.70,9.75) {\$A000};
+  \node[adr] at (15.00,9.75) {\$C000};
+  \node[note, anchor=north west, text width=3.6cm] at (2.5,9.25) {\texttt{program} exige \$0501 + programme tokenisé + 512 $\leq B$};
+  \node[note, anchor=north west, text width=3.2cm] at (7.6,9.25) {$B = (\$9800 - \mathit{taille}) \mathbin{\&} \lnot\$FF$ : multiple de 256};
+
+  % --------------------------------------------------- détail du bloc
+  \node[font=\footnotesize\bfseries, anchor=south west] at (0,7.55)
+    {Bloc en $B$ : préambule \texttt{ob} et routine (590~octets assemblés en \$8000), décalages en hexadécimal};
+  \foreach \x/\w/\o/\t/\f in {
+      0.00/1.15/000/{\texttt{jmp ob\_call}\\\texttt{CALL} $B$}/classhead,
+      1.15/1.15/003/{\texttt{jmp ob\_erase}\\\texttt{CALL} $B$+3}/classhead,
+      2.30/1.15/006/{\texttt{ob\_par}\\5 octets\\$B$+6 à +10}/notebg,
+      3.45/1.25/00B/{\texttt{ob\_bang}\\entrée de \texttt{!}\\($B$+11)}/classhead,
+      4.70/1.40/045/{\texttt{ob\_call},\\\texttt{ob\_erase},\\\texttt{ob\_end}}/classhead,
+      6.10/1.30/05D/{\texttt{ob\_zsave},\\\texttt{ob\_zrest},\\\texttt{ob\_save}}/classhead,
+      7.40/1.10/080/{\texttt{ob\_show}}/classhead,
+      8.50/1.40/136/{\texttt{ob\_slot},\\\texttt{ob\_bsave},\\\texttt{ob\_restore}}/classhead,
+      9.90/1.00/1B3/{\texttt{ob\_copy}}/classhead,
+      10.90/1.10/205/{variables\\\texttt{ob\_cur}\dots}/notebg,
+      12.00/1.05/20A/{en-tête\\tampons}/appnode,
+      13.05/1.30/20F/{\texttt{oric\_draw\_}\\\texttt{masked}}/traithead,
+      14.35/0.85/24E/{table}/enumhead,
+      15.20/0.90/{}/{frames}/traithead} {
+    \pgfmathsetmacro{\tw}{\w-0.04}
+    \node[blk, minimum width=\w cm, text width=\tw cm, fill=\f] at (\x,6.5) {\t};
+    \node[adr] at (\x,6.5) {\o};
+  }
+  \node[blk, minimum width=0.95cm, text width=0.91cm, fill=white, dashed] at (16.10,6.5) {tam-\\pons};
+  \node[note, anchor=north west, text width=4.4cm] at (12.0,6.1) {en-tête (\texttt{OB\_SLOTS\_AT} = \$20A) : adresse des tampons, taille d'une fiche (mots), nombre ; tampons non chargés};
+
+  % ----------------------------------------------------- relogement
+  \node[font=\footnotesize\bfseries, anchor=south west] at (0,4.85)
+    {Relogement à l'export : 57~octets de poids fort (\texttt{OB\_RELOC})};
+  \node[draw, fill=white, font=\tiny\ttfamily, anchor=north west, align=left, inner sep=3pt] (r0) at (0,4.75)
+    {assemblé en \$8000 :\ \ 4C 45 \textbf{80}\ \ \ \ \textrm{\itshape(jmp ob\_call)}\\
+     relogé en \$9400 :\ \ \ 4C 45 \textbf{94}\ \ \ \ \textrm{\itshape(+ (B $-$ \$8000) / 256 = \$14)}};
+  \node[note, anchor=north west, text width=9.4cm] at (7.6,4.75)
+    {$B$ multiple de 256 : les poids faibles ne changent pas. Les 57~positions
+     désignent 16~sauts et appels internes, 14~accès à \texttt{ob\_par},
+     10~à la table et 17~aux variables (\texttt{ob\_save}, \texttt{ob\_use},
+     \texttt{ob\_cur}, en-tête des tampons, \texttt{ob\_dir}, \texttt{ob\_cnt}) ;
+     \texttt{oric\_draw\_masked} n'a que des adresses de page zéro et ne
+     contient aucun octet relogé. Liste vérifiée par \texttt{code\_matches\_vasm}
+     (assemblage en \$8000 et en \$9300).};
+
+  % --------------------------------------------------------- flux d'appel
+  \node[font=\footnotesize\bfseries, anchor=south west] at (0,2.75) {Appels};
+  \node[flow=3.4cm, fill=traithead] (a1) at (1.9,2.0) {\texttt{POKE B+6..B+10}\\puis \texttt{CALL B}\\(famille~A)};
+  \node[flow=3.4cm, fill=traithead] (a2) at (1.9,0.8) {\texttt{POKE B+10,t :}\\\texttt{CALL B+3}\\(famille~A)};
+  \node[flow=3.4cm, fill=traithead] (b0) at (1.9,-0.4) {\texttt{DOKE 757,B+11}\\(une fois, famille~B)};
+  \node[flow=3.4cm, fill=traithead] (b1) at (5.8,-0.4) {\texttt{! n,x,y,f[,t]}\\ou \texttt{! t}\\$\to$ \texttt{JMP (\$02F5)}};
+  \node[flow=2.9cm, fill=classhead] (bg) at (5.8,1.4) {\texttt{ob\_bang} :\\\texttt{\$D8C8} (octet),\\\texttt{\$D065} (virgule)};
+  \node[flow=3.0cm, fill=classhead] (c1) at (9.6,2.0) {\texttt{ob\_call} : \texttt{php}, \texttt{sei},\\\texttt{ob\_zsave}, \texttt{ob\_show}};
+  \node[flow=3.0cm, fill=classhead] (c2) at (9.6,0.8) {\texttt{ob\_erase} : \texttt{php}, \texttt{sei},\\\texttt{ob\_zsave}, \texttt{ob\_restore}};
+  \node[flow=3.1cm, fill=enumhead] (d1) at (13.4,2.0) {contrôles, \texttt{ob\_bsave}\\si tampon valide, puis\\\texttt{oric\_draw\_masked}};
+  \node[flow=3.1cm, fill=enumhead] (d2) at (13.4,0.8) {fiche pleine : \texttt{ob\_copy}\\vers l'écran, indicateur 0 ;\\sinon rien};
+  \node[flow=3.0cm, fill=notebg] (e) at (13.4,-0.4) {\texttt{ob\_end} : \texttt{ob\_zrest},\\\texttt{plp}, \texttt{rts} (BASIC)};
+  \draw[arr] (a1) -- (c1);
+  \draw[arr] (a2) -- (c2);
+  \draw[arr] (b0) -- (b1);
+  \draw[arr] (b1) -- (bg);
+  \draw[arr] (bg.east) -- node[note, above, sloped] {\texttt{n,x,y,f}} (c1.west);
+  \draw[arr] (bg.east) -- node[note, below, sloped] {\texttt{t}} (c2.west);
+  \draw[arr] (c1) -- (d1);
+  \draw[arr] (c2) -- (d2);
+  \draw[arr] (d1.east) -- ++(0.35,0) |- (e.east);
+  \draw[arr] (d2.east) -- ++(0.35,0) |- (e.east);
+\end{tikzpicture}

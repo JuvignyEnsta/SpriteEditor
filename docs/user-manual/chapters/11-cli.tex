@@ -212,6 +212,8 @@ thomson-linear Thomson MO5/TO7/TO8/TO9 : sprite masqué (forme + couleur), palet
 thomson-asm    Thomson MO5/TO7/TO8/TO9 : routine 6809 d'affichage masqué (vasm) + cartouche d'exemple validé par émulateur
 oric-hires     Oric-1/Atmos : sprite HIRES masqué (cellules de 6 pixels)    validé par émulateur
 oric-asm       Oric-1/Atmos : routine 6502 d'affichage masqué (vasm) + cassette .tap d'exemple validé par émulateur
+oric-basic     Oric Atmos (Oric-1 non vérifié) : programme BASIC (routine en DATA, CALL) + cassette .tap validé par émulateur
+oric-basic-ext Oric Atmos : programme BASIC avec l'instruction ! (! sprite,x,y,frame) + cassette .tap validé par émulateur
 vga-linear     PC VGA mode 13h : sprite masqué (masque + couleur par pixel), palette DAC validé par émulateur
 vga-asm        PC VGA : routine x86 d'affichage masqué (vasm, AT&T) + exemple .COM validé par émulateur
 msx1-patterns  TMS9918 (MSX1, TI-99/4A) : motifs de sprites (table des générateurs) validé par émulateur
@@ -303,7 +305,8 @@ section~\ref{sec:basic-msx-bmp}). Le Commodore~64 en a deux aussi,
 le Sinclair QL, \id{ql-basic} et \id{ql-basic-ext}, pour \id{sw-mode4} et
 \id{sw-mode8} (section~\ref{sec:basic-ql}), et l'Apple~//e, \id{a2-basic}
 et \id{a2-basic-ext}, pour \id{sw-hgr}, \id{sw-lgr} et \id{sw-dlgr}
-(section~\ref{sec:basic-a2}).
+(section~\ref{sec:basic-a2}), et l'Oric, \id{oric-basic} et
+\id{oric-basic-ext}, pour \id{sw-hires} (section~\ref{sec:basic-oric}).
 
 \paragraph{Options des exporteurs.} Certains exporteurs acceptent des
 options, données à \lstinline{sprite-cli export} par
@@ -316,14 +319,17 @@ version, seuls les exporteurs de programmes BASIC en ont : \id{cpc-basic},
 \id{msx-basic-sprites} (\id{screen}, \id{agrandi}, \id{ligne}, \id{pas},
 \id{exemple}, \id{data}, \id{frames} ;
 section~\ref{sec:basic-msx-options}), \id{msx-basic} (\id{ligne},
-\id{pas}, \id{exemple}, \id{data}, \id{frames} ;
+\id{pas}, \id{exemple}, \id{data}, \id{frames}, \id{fonds} ;
 section~\ref{sec:basic-msx-bmp-options}), \id{c64-basic-sprites} et
 \id{c64-basic} (\id{agrandi}, \id{ligne}, \id{pas}, \id{exemple},
 \id{data}, \id{frames} ; section~\ref{sec:basic-c64-options}),
 \id{ql-basic} et \id{ql-basic-ext} (\id{ligne}, \id{pas}, \id{exemple},
-\id{data}, \id{frames} ; section~\ref{sec:basic-ql-options}),
+\id{data}, \id{frames}, \id{fonds} ; section~\ref{sec:basic-ql-options}),
 \id{a2-basic} et \id{a2-basic-ext} (mêmes options ;
-section~\ref{sec:basic-a2-options}). Sortie réelle
+section~\ref{sec:basic-a2-options}), \id{oric-basic} et
+\id{oric-basic-ext} (mêmes options ; section~\ref{sec:basic-oric-options}). L'option \id{fonds}, nombre de
+tampons de fond des sprites logiciels, est décrite à la
+section~\ref{sec:basic-fond}. Sortie réelle
 pour la balle de la section~\ref{sec:basic-cpc-pas}, importée en mode~1
 du CPC :
 \begin{lstlisting}
@@ -338,6 +344,7 @@ cpc-basic      Amstrad CPC : programme Locomotive BASIC (routine en DATA, CALL) 
     --opt exemple=…  ajouter le programme d'exemple (oui/non) (défaut : oui)
     --opt data=…  forme des DATA : auto, hex ou decimal (défaut : auto (la plus compacte))
     --opt frames=…  frames exportées de chaque sprite, « a-b » (numéros à partir de 0) (défaut : toutes)
+    --opt fonds=…  tampons de fond (0 à 16) : sauvegarde de ce que recouvre un affichage, pour l'effacer (défaut : 1)
 cpc-basic-ext  Amstrad CPC : programme Locomotive BASIC avec l'extension |SPRITE (RSX) validé par émulateur
     --opt adresse=…  adresse de chargement du bloc (décimal ou &hex) (défaut : la plus haute sous HIMEM (&A67B))
     --opt ligne=…  premier numéro de ligne (défaut : 10)
@@ -345,6 +352,7 @@ cpc-basic-ext  Amstrad CPC : programme Locomotive BASIC avec l'extension |SPRITE
     --opt exemple=…  ajouter le programme d'exemple (oui/non) (défaut : oui)
     --opt data=…  forme des DATA : auto, hex ou decimal (défaut : auto (la plus compacte))
     --opt frames=…  frames exportées de chaque sprite, « a-b » (numéros à partir de 0) (défaut : toutes)
+    --opt fonds=…  tampons de fond (0 à 16) : sauvegarde de ce que recouvre un affichage, pour l'effacer (défaut : 1)
 code-c         Code C/C++ : données natives + fonction d'accès (en-tête .h) validé par tests (vecteurs)
 code-rust      Code Rust : données natives + fonction d'accès (module .rs)  validé par tests (vecteurs)
 code-python    Code Python : données natives + fonction d'accès (module .py) validé par tests (vecteurs)

@@ -427,7 +427,8 @@ recopiées dans le manifeste ; binaire Z80 constant assemblé en
 l'assemblage de sjasmplus, sans assembleur au moment de l'export ;
 vérification par l'émulateur à partir du conteneur chargeable, disquette
 \code{.dsk} écrite par \code{native::cpc\_dsk} ; sauvegarde du fond
-différée à une seconde tranche obligatoire ; puis, le même jour, le ZX
+différée à une seconde tranche obligatoire (faite le même jour,
+section~\ref{sec:basic-fonds}) ; puis, le même jour, le ZX
 Spectrum : \code{zx-basic}, paramètres écrits par \code{POKE} avant
 \code{RANDOMIZE USR}, programme tokenisé par \code{native::zx\_tap} et
 choix des \code{DATA} sur la taille tokenisée, et \code{zx-boriel}, source
@@ -455,6 +456,11 @@ texte sans tokeniseur ; vérification dans sQLux ; enfin l'Apple //e :
 \code{a2-basic-ext} (vecteur \code{\&} lu par les sous-programmes de
 l'Applesoft), un bloc 6502 assemblé une fois pour \hex{\$6000}, protégé
 par \code{HIMEM: 24576}, sans relogement, programme en texte à saisir ;
-vérification dans MAME par saisie au clavier). Aucun crate ni
+vérification dans MAME par saisie au clavier ; puis la seconde tranche :
+tampons de fond en fin de bloc, non chargés, sur ces cinq machines à
+sprites logiciels ; enfin l'Oric Atmos : \code{oric-basic} et
+\code{oric-basic-ext} (instruction \code{!}), bloc 6502 relogé à l'export
+par ses octets de poids fort, cassette tokenisée par
+\code{native::oric\_tap}, vérification dans Oricutron). Aucun crate ni
 dépendance n'a été ajouté au jalon~5 ni pour l'export BASIC : les
 \fichier{Cargo.toml} sont inchangés, seuls des modules l'ont été.

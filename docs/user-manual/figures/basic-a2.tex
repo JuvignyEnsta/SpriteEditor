@@ -4,18 +4,23 @@
 % ADR-050 ; docs/hardware/verification.md, section [a2-basic]).
 %
 % Valeurs RÉELLES : balle de 14×12 points logiques en haute résolution,
-% deux frames, sprite-cli export balle.rsprite --format a2-basic-ext :
-%   bloc de 902 octets en $6000 = 694 octets de code + 8 d'en-tête de table
-%   + 8 par sprite + 2 × 96 octets de frames ;
-%   $6000 JMP $602D (4C 2D 60)             ← CALL 24576
-%   $6003–$6007 sprite, x bas, x haut, y, frame (POKE 24579–24583)
-%   $6008 a2b_amp (20 F8 E6 = JSR GETBYT)  ← vecteur & ($3F5 : JMP $6008)
-%   $602D a2b_call ; $6045 a2b_save (12 octets) ; $6052 a2b_show ;
-%   $60F1 a2_draw_masked ; $6136 et $61F6 octets bas et hauts des adresses
-%   des 192 lignes ; $62B6 table (01 07 02 01 00 28 C0 00 | C6 62 60 00 02
-%   04 0C 00) ; $62C6 frame 0 ; $6326 frame 1 ; fin en $6385.
-%   (Préambule de 241 octets depuis le « bcs a2b_out » ajouté le 28 novembre
-%   2026 après le « asl » du pas ; export refait avec ce code.)
+% deux frames, option fonds par défaut (1 tampon),
+% sprite-cli export balle.rsprite --format a2-basic-ext :
+%   bloc de 1282 octets en $6000 = 1021 octets de code + 8 d'en-tête de
+%   table + 8 par sprite + 2 × 96 octets de frames + tampon de 53 octets
+%   (5 + 4 × 12, non chargé) ;
+%   $6000 JMP $604D (4C 4D 60) a2b_call   ← CALL 24576
+%   $6003 JMP $6056 (4C 56 60) a2b_erase  ← CALL 24579
+%   $6006–$600B sprite, x bas, x haut, y, frame, tampon (POKE 24582–24587 ;
+%   tampon à 255 au chargement : sans sauvegarde)
+%   $600C a2b_amp (20 F8 E6 = JSR GETBYT)  ← vecteur & ($3F5 : JMP $600C)
+%   $604D a2b_call ; $6056 a2b_erase ; $6075 a2b_save (12 octets) ;
+%   $6082 a2b_show ; $616A a2b_bsave ; $6193 a2b_restore ;
+%   $6233 en-tête des tampons (adresse CD 64, taille 35 00, nombre 01) ;
+%   $6238 a2_draw_masked ; $627D et $633D octets bas et hauts des adresses
+%   des 192 lignes ; $63FD table (01 07 02 01 00 28 C0 00 | 0D 64 60 00 02
+%   04 0C 00) ; $640D frame 0 ; $646D frame 1 ; $64CD tampon 0 ; fin en $6501.
+% (Symboles relevés par vasm6502_oldstyle sur A2B_STUB + a2_draw_masked.)
 % Hauteurs des zones non proportionnelles aux tailles.
 \begin{tikzpicture}[font=\footnotesize\sffamily,x=1cm,y=1cm,
     fl/.style={-{Stealth[length=2mm]},thick,blue!55!black}]
@@ -45,7 +50,7 @@
   \node[anchor=south,font=\small\sffamily\bfseries] at (2.1,10.55)
     {Mémoire principale de l'Apple~//e};
   \node[anchor=south,font=\small\sffamily\bfseries] at (11.9,10.55)
-    {Bloc chargé en \texttt{\$6000} (balle en HGR, 902 octets)};
+    {Bloc chargé en \texttt{\$6000} (balle en HGR, 1282 octets)};
 
   % --- Carte mémoire (adresses croissantes vers le haut) -------------------
   \zone{0.0}{0.8}{yellow!25}{page zéro (\texttt{\$F0}--\texttt{\$FB}
@@ -61,8 +66,9 @@
     (HGR)}
   \zone{4.8}{5.8}{white}{libre ; chaînes de caractères (sous
     \texttt{HIMEM})}
-  \zone{5.8}{7.2}{orange!25}{\textbf{bloc a2b} : code, table et frames
+  \zone{5.8}{6.8}{orange!25}{\textbf{bloc a2b} : code, table et frames
     (chargés par le programme)}
+  \zone{6.8}{7.2}{cyan!15}{tampon(s) de fond}
   \zone{7.2}{8.2}{white}{libre (bloc d'un export plus gros)}
   \zone{8.2}{8.9}{gray!25}{DOS~3.3, s'il est chargé}
   \zone{8.9}{9.6}{red!8}{entrées-sorties : commutateurs vidéo}
@@ -93,28 +99,33 @@
   \adr{10.4}{\$FFFF}
 
   % --- Détail du bloc -----------------------------------------------------
-  \blk{0.0}{0.9}{orange!35}{\$6000}{+0}%
-    {\texttt{JMP \$602D} : entrée de \texttt{CALL 24576} (famille~A)}
-  \blk{0.9}{2.3}{yellow!30}{\$6003--\$6007}{24579--24583}%
-    {paramètres : sprite, $x$ bas, $x$ haut, $y$, frame ; écrits par
-    \texttt{POKE} (famille~A) ou par l'entrée~+8}
-  \blk{2.3}{3.5}{orange!35}{\$6008}{+8}%
-    {entrée du vecteur \texttt{\&} (famille~B) : lit
-    \texttt{sprite,x,y,frame} par \texttt{GETBYT}, \texttt{CHKCOM},
-    \texttt{FRMNUM}, \texttt{GETADR}, \texttt{COMBYTE}}
-  \blk{3.5}{4.6}{orange!35}{\$602D}{a2b\_call}%
-    {sauvegarde \texttt{\$F0}--\texttt{\$FB}, contrôle et position
-    (\texttt{a2b\_show}), dessin, restauration}
-  \blk{4.6}{6.0}{orange!20}{\$60F1}{routine}%
+  \blk{0.0}{1.0}{orange!35}{\$6000}{+0, +3}%
+    {\texttt{JMP} vers l'affichage (\texttt{CALL 24576}) et vers la
+    restauration du fond (\texttt{CALL 24579})}
+  \blk{1.0}{2.2}{yellow!30}{\$6006--\$600B}{24582--24587}%
+    {paramètres : sprite, $x$ bas, $x$ haut, $y$, frame, tampon (255 :
+    sans sauvegarde) ; écrits par \texttt{POKE} (famille~A) ou par
+    l'entrée~+12}
+  \blk{2.2}{3.4}{orange!35}{\$600C}{+12}%
+    {entrée du vecteur \texttt{\&} (famille~B) : \texttt{\& tampon}
+    (restaure) ou \texttt{\& sprite,x,y,frame[,tampon]}, lus par
+    \texttt{GETBYT}, \texttt{CHRGOT}, \texttt{COMBYTE}\ldots}
+  \blk{3.4}{4.6}{orange!35}{\$604D}{a2b\_call}%
+    {sauvegarde de \texttt{\$F0}--\texttt{\$FB}, contrôles, sauvegarde du
+    fond, dessin ou restauration ; en \texttt{\$6233}, en-tête des
+    tampons}
+  \blk{4.6}{5.8}{orange!20}{\$6238}{routine}%
     {\texttt{a2\_draw\_masked} (de \id{a2-asm}), puis adresses des
-    192~lignes (octets bas en \texttt{\$6136}, hauts en \texttt{\$61F6})}
-  \blk{6.0}{7.3}{blue!12}{\$62B6}{table}%
+    192~lignes (octets bas en \texttt{\$627D}, hauts en \texttt{\$633D})}
+  \blk{5.8}{6.9}{blue!12}{\$63FD}{table}%
     {1~sprite ; $x$ par 7 points, 2~colonnes par pas ; $y$ par ligne ;
-    40~colonnes, 192~lignes ; sprite~0 : données en \texttt{\$62C6},
+    40~colonnes, 192~lignes ; sprite~0 : données en \texttt{\$640D},
     96~octets par frame, 2~frames, 4~colonnes, 12~lignes}
-  \blk{7.3}{8.8}{green!15}{\$62C6}{frames}%
+  \blk{6.9}{8.0}{green!15}{\$640D}{frames}%
     {frames masquées (format \id{a2-hgr}, masques et données par ligne) :
-    2 × 96~octets, jusqu'à \texttt{\$6385}}
+    2 × 96~octets, jusqu'à \texttt{\$64CC}}
+  \blk{8.0}{8.8}{cyan!15}{\$64CD}{tampon}%
+    {tampon de fond~0, non chargé : 53~octets, jusqu'à \texttt{\$6501}}
 
   % Préambule commun aux deux familles.
   \draw[decorate,decoration={brace,amplitude=5pt,mirror},thick,
@@ -125,10 +136,10 @@
   % Liaisons carte ↔ détail.
   \draw[gray!60!black,dashed] (4.2,5.8) -- (6.6,0.0) -- (7.6,0.0);
   \draw[gray!60!black,dashed] (4.2,7.2) -- (6.6,8.8) -- (7.6,8.8);
-  % Vecteur & : $3F5 → $6008.
+  % Vecteur & : $3F5 → $600C.
   \draw[fl] (4.2,1.2) .. controls (5.6,1.2) and (6.2,2.9) .. (7.6,2.9);
   \node[anchor=north west,font=\scriptsize\ttfamily,align=left,
-    text=blue!55!black,inner sep=1pt] at (4.3,1.1) {\$3F5 :\\JMP \$6008};
+    text=blue!55!black,inner sep=1pt] at (4.3,1.1) {\$3F5 :\\JMP \$600C};
   % Dessin dans l'écran.
   \draw[fl,green!40!black] (7.6,5.3) .. controls (6.0,5.3) and (5.6,4.0)
     .. (4.2,4.3) node[pos=0.35,above,font=\scriptsize\sffamily,

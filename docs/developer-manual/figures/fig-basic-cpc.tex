@@ -1,10 +1,12 @@
-% Export BASIC du CPC : chaîne d'export et disposition en mémoire.
+% Export BASIC du CPC : chaîne d'export et disposition en mémoire
+% (seconde tranche : tampons de fond).
 % Sources : crates/sprite-formats/src/export.rs (cpc_basic_export),
-% basic/cpc.rs (CPCB_STUB, CPCB_CODE, CPCB_RELOC, HIMEM, blob, program),
-% native/cpc_dsk.rs (build, basic_ascii). Décalages du bloc tirés de
-% l'assemblage de CPCB_STUB + CPC_DRAW_MASKED en ORG 0 (CPCB_CODE) ;
-% opérandes relogés : 1, 20, 113, 124, 133, 136, 141, 144 (décimal), soit
-% +01, +14, +71, +7C, +85, +88, +8D, +90 (hexadécimal).
+% basic/cpc.rs (CPCB_STUB, CPCB_CODE, CPCB_RELOC, CPCB_SLOTS_AT, HIMEM,
+% slot_size, blob, program), native/cpc_dsk.rs (build, basic_ascii).
+% Décalages du bloc tirés de l'assemblage (sjasmplus --sym) de
+% CPCB_STUB + CPC_DRAW_MASKED en ORG 0 ; opérandes relogés : 1, 4, 18, 37,
+% 55, 64, 80, 173, 185, 190, 193, 202, 208, 214, 245, 263, 280, 283, 288,
+% 291, 294 (décimal).
 \begin{tikzpicture}[
     step/.style={draw, rounded corners=2pt, fill=classhead, align=center,
       font=\scriptsize, text width=#1, minimum height=1.1cm},
@@ -16,17 +18,17 @@
       inner sep=1pt},
     adr/.style={font=\tiny\ttfamily, anchor=east, inner sep=1pt},
     blk/.style={draw, font=\scriptsize, anchor=north west, align=left,
-      text width=4.75cm, minimum height=0.52cm, inner sep=2pt},
+      text width=4.75cm, minimum height=0.6cm, inner sep=2pt},
     off/.style={font=\tiny\ttfamily, anchor=east, inner sep=1pt},
     cell/.style={draw, font=\tiny, align=center, minimum height=0.75cm,
       inner sep=1pt},
-    star/.style={font=\tiny, text=red!60!black}]
+    star/.style={font=\fontsize{4.5}{5}\selectfont, text=red!60!black, text width=1.7cm, align=left, inner sep=1pt}]
 
   % ---------------------------------------------------------------- chaîne
   \node[step] (p0) at (0.9,2.6) {projet conforme\\\texttt{run\_export\_with}\\(options vérifiées)};
   \node[step] (p1) at (4.25,2.6) {\texttt{cpc::encode\_frame}\\frames \texttt{cpc-linear}\\masquées};
   \node[step] (p2) at (7.6,2.6) {\texttt{SpriteData}\\frames, largeur,\\hauteur, décalage};
-  \node[step=3.4cm] (p3) at (11.25,2.6) {\texttt{basic::cpc::program}\\\texttt{blob(base)} relogé ;\\\texttt{text} en hex. et en déc.\\$\to$ le plus court};
+  \node[step=3.4cm] (p3) at (11.25,2.6) {\texttt{basic::cpc::program}\\\texttt{blob(base, …, slots)} ;\\\texttt{text} en hex. et en déc.\\$\to$ le plus court};
   \node[outf] (o1) at (15.45,3.25) {\texttt{<base>.bas} (CR LF)};
   \node[outf] (o2) at (15.45,2.6) {\texttt{cpc\_dsk::build} $\to$ \texttt{<base>.dsk}};
   \node[outf] (o3) at (15.45,1.95) {manifeste (syntaxe, adresse)};
@@ -42,7 +44,7 @@
   \node[mem, minimum height=0.8cm, below=0pt of m0, fill=appnode] (m1) {programme BASIC\\(\texttt{RUN"SPRITES})};
   \node[mem, minimum height=0.8cm, below=0pt of m1, fill=white] (m2) {variables, pile\\(marge de 2~Kio exigée)};
   \node[mem, minimum height=0.9cm, below=0pt of m2, fill=white] (m3) {libre};
-  \node[mem, minimum height=1.6cm, below=0pt of m3, fill=enumhead] (m4) {\textbf{bloc chargé}\\par les \texttt{DATA}\\(code, table, frames)};
+  \node[mem, minimum height=1.6cm, below=0pt of m3, fill=enumhead] (m4) {\textbf{bloc réservé}\\code, table, frames\\(\texttt{DATA}),\\puis tampons};
   \node[mem, minimum height=0.4cm, below=0pt of m4, fill=white] (m5) {libre};
   \node[mem, minimum height=0.8cm, below=0pt of m5, fill=notebg] (m6) {AMSDOS,\\micrologiciel};
   \node[mem, minimum height=0.8cm, below=0pt of m6, fill=traithead] (m7) {écran\\(\texttt{cpc\_scr\_addr})};
@@ -59,27 +61,31 @@
   \node[font=\footnotesize\bfseries, anchor=south west] at (4.6,0.45) {Bloc (\texttt{blob}), adresse de base $B$};
   \def\rows{%
     {00}/{\texttt{JP cpcb\_do\_install} : \texttt{CALL} $B$}/{$\star$+01}/white,
-    {03}/{\texttt{cpcb\_call} : contrôles, frame, appels}/{$\star$+14 +71 +7C}/white,
-    {84}/{\texttt{cpcb\_do\_install} : \texttt{BC}, \texttt{HL}, \texttt{JP \&BCD1}}/{$\star$+85 +88}/white,
-    {8D}/{table RSX : noms, \texttt{JP cpcb\_call}}/{$\star$+8D +90}/white,
-    {92}/{nom \texttt{"SPRIT","E"+\&80}, 0}/{}/white,
-    {99}/{4~octets de travail (KL LOG EXT)}/{}/white,
-    {9D}/{\texttt{cpc\_draw\_masked} (de \texttt{cpc-asm})}/{}/classhead,
-    {BE}/{\texttt{cpc\_scr\_addr} (de \texttt{cpc-asm})}/{}/classhead,
-    {DA}/{table : nombre de sprites (1~octet)}/{}/enumhead,
-    {DB}/{fiches : 8~octets par sprite}/{}/enumhead,
-    {}/{frames de tous les sprites}/{}/traithead}
+    {03}/{\texttt{JP cpcb\_draw} : \texttt{CALL} $B+3$, \texttt{|SPRITE}}/{$\star$+04}/white,
+    {06}/{\texttt{cpcb\_erase} : \texttt{CALL} $B+6$,t, \texttt{|EFFACE}}/{$\star$+12 +25}/white,
+    {27}/{\texttt{cpcb\_draw} : tampon, contrôles}/{$\star$+37 +40 +50 +AD +B9 +BE +C1}/white,
+    {C9}/{\texttt{cpcb\_slot}, \texttt{\_save}, \texttt{\_put}, \texttt{\_next}}/{$\star$+CA +D0 +D6 +F5 +107}/white,
+    {117}/{\texttt{cpcb\_do\_install} : \texttt{BC}, \texttt{HL}, \texttt{JP \&BCD1}}/{$\star$+118 +11B}/white,
+    {120}/{table des RSX : noms, deux \texttt{JP}}/{$\star$+120 +123 +126}/white,
+    {128}/{\texttt{SPRITE}, \texttt{EFFACE} ; travail (\texttt{135})}/{}/white,
+    {139}/{\texttt{cpcb\_cur} ; en-tête (\texttt{13B})}/{écrit par \texttt{blob}}/notebg,
+    {140}/{\texttt{cpc\_draw\_masked} ; \texttt{\_scr\_addr} (\texttt{161})}/{}/classhead,
+    {17D}/{table : nombre de sprites (1~octet)}/{}/enumhead,
+    {17E}/{fiches : 8~octets par sprite}/{}/enumhead,
+    {}/{frames de tous les sprites}/{}/traithead,
+    {}/{tampons de fond (non chargés)}/{}/white}
   \foreach \o/\t/\r/\c [count=\k from 0] in \rows {
-    \node[blk, fill=\c] (b\k) at (4.6,{0.4-\k*0.52}) {\t};
+    \node[blk, fill=\c] (b\k) at (4.6,{0.4-\k*0.6}) {\t};
     \node[off] at (b\k.west) {\o};
     \node[star, anchor=west] at (b\k.east) {\r};
   }
-  \node[font=\tiny, anchor=north west, text width=5.6cm, align=left] at (4.6,-5.4)
-    {$\star$ opérande absolu relogé (\texttt{CPCB\_RELOC}, position dans le bloc) ;\\
-     \texttt{CPCB\_CODE} : décalages \&00 à \&D9, soit 218~octets.};
+  \draw[dashed] (b13.north west) rectangle (b13.south east);
+  \node[font=\tiny, anchor=north west, text width=5.6cm, align=left] at (4.6,-8.05)
+    {$\star$ opérande absolu relogé (\texttt{CPCB\_RELOC}, 21~positions dans le bloc) ;\\
+     \texttt{CPCB\_CODE} : décalages \&00 à \&17C, soit 381~octets ; en-tête des tampons en \&13B (\texttt{CPCB\_SLOTS\_AT} = 315).};
   % loupe
   \draw[densely dashed, gray] (m4.north east) -- (b0.north west);
-  \draw[densely dashed, gray] (m4.south east) -- (b10.south west);
+  \draw[densely dashed, gray] (m4.south east) -- (b13.south west);
 
   % --------------------------------------------- fiche et paramètres
   \node[font=\footnotesize\bfseries, anchor=south west] at (11.3,0.45) {Fiche d'un sprite (8~octets)};
@@ -92,13 +98,22 @@
   \foreach \i/\o in {0/+0, 1/+2, 2/+4, 3/+5, 4/+6, 5/+7}
     \node[font=\tiny\ttfamily, anchor=north] at (f\i.south) {\o};
 
-  \node[font=\footnotesize\bfseries, anchor=south west] at (11.3,-1.35) {Paramètres de \texttt{CALL} $B+3$,s,x,y,f};
-  \foreach \t/\o [count=\i from 0] in {{f (frame)}/IX+0, {y (ligne)}/IX+2, {x (points)}/IX+4, {s (sprite)}/IX+6} {
-    \node[cell, minimum width=1.45cm, anchor=north west, fill=notebg] (q\i) at ({11.3+\i*1.45},-1.4) {\t\\[1pt]mot};
+  \node[font=\footnotesize\bfseries, anchor=south west] at (11.3,-1.35) {Paramètres de \texttt{CALL} $B+3$,[t,]s,x,y,f};
+  \foreach \t/\o [count=\i from 0] in {{f (frame)}/IX+0, {y (ligne)}/IX+2, {x (points)}/IX+4, {s (sprite)}/IX+6, {t (tampon)}/IX+8} {
+    \node[cell, minimum width=1.16cm, anchor=north west, fill=notebg] (q\i) at ({11.3+\i*1.16},-1.4) {\t\\[1pt]mot};
     \node[font=\tiny\ttfamily, anchor=north] at (q\i.south) {\o};
   }
   \node[font=\tiny, anchor=north west, text width=5.8cm, align=left] (n1) at (11.3,-2.55)
-    {\texttt{A} = nombre de paramètres (4 exigé) ; dernier paramètre en \texttt{IX+0}, octet faible d'abord. Rien n'est dessiné si $s$ ou $f$ sort de la table, si la colonne $x \gg$ décalage ou $y$ dépasse 255, si colonne $+$ largeur $> 80$ ou $y +$ hauteur $> 200$ (pas de découpage). \texttt{IY} préservé.};
-  \node[font=\tiny, anchor=north west, text width=5.8cm, align=left] at ([yshift=-3pt]n1.south west)
-    {Adresse de la frame $=$ adresse de la frame~0 $+ f \times$ taille ; \texttt{cpc\_scr\_addr} : \texttt{D} = ligne, \texttt{E} = colonne ; \texttt{cpc\_draw\_masked} : \texttt{IX} = données, \texttt{B} = hauteur, \texttt{C} = largeur ; écran $\leftarrow$ (écran AND masque) OR donnée.};
+    {\texttt{A} = nombre de paramètres : 4 (sans sauvegarde) ou 5 (tampon $t$ en tête, en \texttt{IX+8} ; $t \geq$ nombre de tampons : rien n'est dessiné) ; dernier paramètre en \texttt{IX+0}, octet faible d'abord. Rien n'est dessiné si $s$ ou $f$ sort de la table, si la colonne $x \gg$ décalage ou $y$ dépasse 255, si colonne $+$ largeur $> 80$ ou $y +$ hauteur $> 200$ (pas de découpage). \texttt{IY} préservé.};
+  \node[font=\tiny, anchor=north west, text width=5.8cm, align=left] (n2) at ([yshift=-3pt]n1.south west)
+    {Adresse de la frame $=$ adresse de la frame~0 $+ f \times$ taille ; \texttt{cpc\_scr\_addr} : \texttt{D} = ligne, \texttt{E} = colonne ; avec tampon, \texttt{cpcb\_save} copie le rectangle (pas \texttt{+\&800}, \texttt{+\&C050}) ; \texttt{cpc\_draw\_masked} : \texttt{IX} = données, \texttt{B} = hauteur, \texttt{C} = largeur ; écran $\leftarrow$ (écran AND masque) OR donnée.};
+  \node[font=\footnotesize\bfseries, anchor=north west] (fh) at ([yshift=-6pt]n2.south west) {Fiche d'un tampon ($5 + w h$ octets)};
+  \foreach \w/\t [count=\i from 0] in {1.0/{indicateur\\0 / 1}, 1.2/{adresse\\écran (2)}, 0.9/{largeur}, 0.9/{hauteur}, 1.8/{octets de l'écran\\ligne par ligne}} {
+    \ifnum\i=0 \node[cell, minimum width=\w cm, anchor=north west, fill=appnode] (z\i) at ([yshift=-2pt]fh.south west) {\t};
+    \else \pgfmathtruncatemacro{\j}{\i-1}
+      \node[cell, minimum width=\w cm, anchor=north west, fill=appnode] (z\i) at (z\j.north east) {\t};
+    \fi
+  }
+  \node[font=\tiny, anchor=north west, text width=5.8cm, align=left] at ([yshift=-2pt]z0.south west)
+    {\texttt{CALL} $B+6$,t (\texttt{|EFFACE,t}) : fiche vide ou $t$ invalide : sans effet ; sinon octets $\to$ écran, indicateur $\leftarrow 0$.};
 \end{tikzpicture}

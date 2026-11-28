@@ -3,10 +3,17 @@
 % (zx_basic_sprites, ZxBasic, ZxBoriel), basic/zx.rs (ZXB_STUB, ZXB_CODE,
 % ZXB_RELOC, ZXB_PARAMS, PROG, UDG, blob, program), basic/zx_boriel.rs
 % (to_zxbasm, program), native/zx_tap.rs (tokenize, program_tap).
-% Décalages tirés de ZXB_CODE (assemblé en ORG 0) : paramètres en 84 (&54),
-% zx_draw_masked en 88 (&58), zx_scr_addr en 169 (&A9), table en 191 (&BF) ;
-% opérandes relogés (ZXB_RELOC) : 1, 4, 21, 47, 62, 82, 93 (décimal), soit
-% +01, +04, +15, +2F, +3E, +52, +5D (hexadécimal).
+% Seconde tranche (sauvegarde du fond, 28 novembre 2026) : décalages tirés
+% de la liste d'assemblage de ZXB_STUB + ZX_DRAW_MASKED par sjasmplus 1.21
+% en ORG 0 (ZXB_CODE, 389 octets) : JP d'entrée en 0 et 3, paramètres en 6
+% (ZXB_PARAMS), zxb_draw &0B, zxb_erase &75, zxb_slot &8F, zxb_save &A4,
+% zxb_copy &BA, zxb_move &108, zxb_dir &116, zxb_cur &117, en-tête des
+% tampons &119 (ZXB_SLOTS_AT = 281), zx_draw_masked &11E, zx_scr_addr &16F,
+% table &185 (389) ; opérandes relogés (ZXB_RELOC, 26) : 1, 4, 12, 15, 23,
+% 26, 29, 46, 72, 87, 107, 112, 115, 118, 121, 141, 144, 150, 156, 181, 187,
+% 197, 203, 250, 265, 291 (décimal), soit +01, +04, +0C, +0F, +17, +1A, +1D,
+% +2E, +48, +57, +6B, +70, +73, +76, +79, +8D, +90, +96, +9C, +B5, +BB,
+% +C5, +CB, +FA, +109, +123.
 \begin{tikzpicture}[
     step/.style={draw, rounded corners=2pt, fill=classhead, align=center,
       font=\scriptsize, text width=#1, minimum height=1.1cm},
@@ -21,11 +28,11 @@
       inner sep=1pt},
     adr/.style={font=\tiny\ttfamily, anchor=east, inner sep=1pt},
     blk/.style={draw, font=\scriptsize, anchor=north west, align=left,
-      text width=4.75cm, minimum height=0.52cm, inner sep=2pt},
+      text width=4.75cm, minimum height=0.5cm, inner sep=1.5pt},
     off/.style={font=\tiny\ttfamily, anchor=east, inner sep=1pt},
     cell/.style={draw, font=\tiny, align=center, minimum height=0.75cm,
       inner sep=1pt},
-    star/.style={font=\tiny, text=red!60!black}]
+    star/.style={font=\tiny, text=red!60!black, align=left, inner sep=1pt}]
 
   % ---------------------------------------------------------------- chaînes
   \node[step] (p0) at (0.9,3.0) {projet conforme\\\texttt{run\_export\_with}\\(options vérifiées)};
@@ -61,7 +68,8 @@
   \node[mem, minimum height=0.8cm, below=0pt of m4, fill=white] (m5) {variables, piles\\(marge de 2~Kio exigée)};
   \node[mem, minimum height=0.5cm, below=0pt of m5, fill=white] (m6) {libre};
   \node[mem, minimum height=1.6cm, below=0pt of m6, fill=enumhead] (m7) {\textbf{bloc chargé}\\par les \texttt{DATA}\\(code, paramètres,\\table, frames)};
-  \node[mem, minimum height=0.4cm, below=0pt of m7, fill=white] (m8) {libre};
+  \node[mem, minimum height=0.6cm, below=0pt of m7, fill=notebg] (m7b) {tampons de fond\\(non chargés)};
+  \node[mem, minimum height=0.4cm, below=0pt of m7b, fill=white] (m8) {libre};
   \node[mem, minimum height=0.5cm, below=0pt of m8, fill=notebg] (m9) {UDG};
   \node[adr] at (m0.north west) {0};
   \node[adr] at (m1.north west) {16384};
@@ -71,39 +79,46 @@
   \node[adr] at (m7.north west) {$B$ (\texttt{CLEAR} $B-1$)};
   \node[adr] at (m9.north west) {65368};
   \node[adr] at (m9.south west) {65535};
-  \node[font=\tiny, align=center, anchor=north, text width=5.2cm] at ([yshift=-8pt]m9.south) {conditions vérifiées par \texttt{program} :\\\mbox{$B \geq 23755 +{}$ taille tokenisée ${}+ 2048$} ;\\\mbox{$B +{}$ taille du bloc ${}\leq 65368$}};
+  \node[adr] at (m7b.north west) {$B +{}$partie chargée};
+  \node[font=\tiny, align=center, anchor=north, text width=5.2cm] at ([yshift=-8pt]m9.south) {conditions vérifiées par \texttt{program} :\\\mbox{$B \geq 23755 +{}$ taille tokenisée ${}+ 2048$} ;\\\mbox{$B +{}$ taille (tampons compris) ${}\leq 65368$}};
 
   % --------------------------------------------------- détail du bloc
   \node[font=\footnotesize\bfseries, anchor=south west] at (4.6,0.45) {Bloc (\texttt{blob}), adresse de base $B$};
   \def\rows{%
-    {00}/{\texttt{LD A,(B+84)} ; \texttt{LD HL,zxb\_table}}/{$\star$+01 +04}/white,
-    {06}/{contrôles ; \texttt{LD A,(B+87)} (frame)}/{$\star$+15}/white,
-    {2E}/{lit $x$ (\texttt{B+85}) puis $y$ (\texttt{B+86})}/{$\star$+2F +3E}/white,
-    {51}/{\texttt{JP zx\_draw\_masked}}/{$\star$+52}/white,
-    {54}/{paramètres : sprite, $x$, $y$, frame}/{}/notebg,
-    {58}/{\texttt{zx\_draw\_masked} (de \texttt{zx-asm})}/{$\star$+5D}/classhead,
-    {A9}/{\texttt{zx\_scr\_addr} (de \texttt{zx-asm})}/{}/classhead,
-    {BF}/{table : nombre de sprites (1~octet)}/{}/enumhead,
-    {C0}/{fiches : 8~octets par sprite}/{}/enumhead,
-    {}/{frames de tous les sprites}/{}/traithead}
+    {00}/{\texttt{JP zxb\_draw} ; \texttt{JP zxb\_erase}}/{$\star$+01 +04}/white,
+    {06}/{paramètres (5~octets, ci-contre)}/{}/notebg,
+    {0B}/{\texttt{zxb\_draw} : tampon, contrôles, frame}/{$\star$+0C +0F +17 +1A\\+1D +2E +48 +57}/white,
+    {6A}/{sauvegarde ; \texttt{JP zx\_draw\_masked}}/{$\star$+6B +70 +73}/white,
+    {75}/{\texttt{zxb\_erase} : fiche $\to$ écran}/{$\star$+76 +79 +8D}/white,
+    {8F}/{\texttt{zxb\_slot} : n° $\to$ fiche}/{$\star$+90 +96 +9C}/white,
+    {A4}/{\texttt{zxb\_save} : écran $\to$ fiche}/{$\star$+B5}/white,
+    {BA}/{\texttt{zxb\_copy} : lignes, attributs}/{$\star$+BB +C5 +CB +FA}/white,
+    {108}/{\texttt{zxb\_move} : \texttt{LDIR} (deux sens)}/{$\star$+109}/white,
+    {116}/{\texttt{zxb\_dir} (octet), \texttt{zxb\_cur} (mot)}/{}/white,
+    {119}/{en-tête des tampons (export)}/{}/notebg,
+    {11E}/{\texttt{zx\_draw\_masked} (de \texttt{zx-asm})}/{$\star$+123}/classhead,
+    {16F}/{\texttt{zx\_scr\_addr} (de \texttt{zx-asm})}/{}/classhead,
+    {185}/{table : nombre de sprites (1~octet)}/{}/enumhead,
+    {186}/{fiches : 8~octets par sprite}/{}/enumhead,
+    {}/{frames de tous les sprites}/{}/traithead,
+    {}/{fiches de tampon (non chargées)}/{}/notebg}
   \foreach \o/\t/\r/\c [count=\k from 0] in \rows {
-    \node[blk, fill=\c] (b\k) at (4.6,{0.4-\k*0.52}) {\t};
+    \node[blk, fill=\c] (b\k) at (4.6,{0.4-\k*0.5}) {\t};
     \node[off] at (b\k.west) {\o};
     \node[star, anchor=west] at (b\k.east) {\r};
   }
-  \node[font=\tiny, anchor=north west, text width=5.6cm, align=left] at (4.6,-4.85)
-    {$\star$ opérande absolu relogé (\texttt{ZXB\_RELOC}, position dans le bloc) ;\\
-     \texttt{ZXB\_CODE} : décalages \&00 à \&BE, soit 191~octets ;\\
-     famille~C : mêmes routines, paramètres en tête (\texttt{@zxbblob}),
-     adresses résolues par zxbasm, code en 32\,768 par défaut.};
+  \node[font=\tiny, anchor=north west, text width=5.6cm, align=left] at (4.6,-8.2)
+    {$\star$ opérande absolu relogé (\texttt{ZXB\_RELOC}, 26~positions dans le bloc) ;\\
+     \texttt{ZXB\_CODE} : décalages \&00 à \&184, soit 389~octets ; l'en-tête des tampons (\texttt{ZXB\_SLOTS\_AT} = 281) est écrit par \texttt{blob} ;\\
+     famille~C : même source, entrées en \texttt{@zxbblob} et \texttt{@zxbblob+3}, paramètres en \texttt{@zxbblob+6}, adresses résolues par zxbasm, tampons en \texttt{DEFS}, code en 32\,768 par défaut.};
   % loupe
   \draw[densely dashed, gray] (m7.north east) -- (b0.north west);
-  \draw[densely dashed, gray] (m7.south east) -- (b9.south west);
+  \draw[densely dashed, gray] (m7b.south east) -- (b16.south west);
 
   % --------------------------------------------- fiche et paramètres
-  \node[font=\footnotesize\bfseries, anchor=south west] at (11.3,0.45) {Fiche d'un sprite (8~octets)};
+  \node[font=\footnotesize\bfseries, anchor=south west] at (12.3,0.45) {Fiche d'un sprite (8~octets)};
   \foreach \w/\t [count=\i from 0] in {1.2/{adresse\\frame 0\\(2)}, 1.2/{taille\\d'une frame\\(2)}, 0.85/{frames}, 0.85/{largeur\\(octets)}, 0.85/{hauteur}, 0.95/{0\\(inutilisé)}} {
-    \ifnum\i=0 \node[cell, minimum width=\w cm, anchor=north west, fill=enumhead] (f\i) at (11.3,0.4) {\t};
+    \ifnum\i=0 \node[cell, minimum width=\w cm, anchor=north west, fill=enumhead] (f\i) at (12.3,0.4) {\t};
     \else \pgfmathtruncatemacro{\j}{\i-1}
       \node[cell, minimum width=\w cm, anchor=north west, fill=enumhead] (f\i) at (f\j.north east) {\t};
     \fi
@@ -111,13 +126,23 @@
   \foreach \i/\o in {0/+0, 1/+2, 2/+4, 3/+5, 4/+6, 5/+7}
     \node[font=\tiny\ttfamily, anchor=north] at (f\i.south) {\o};
 
-  \node[font=\footnotesize\bfseries, anchor=south west] at (11.3,-1.35) {Paramètres de \texttt{RANDOMIZE USR} $B$};
-  \foreach \t/\o [count=\i from 0] in {{sprite}/B+84, {$x$ (points)}/B+85, {$y$ (ligne)}/B+86, {frame}/B+87} {
-    \node[cell, minimum width=1.45cm, anchor=north west, fill=notebg] (q\i) at ({11.3+\i*1.45},-1.4) {\t\\[1pt]octet};
+  \node[font=\footnotesize\bfseries, anchor=south west] at (12.3,-1.35) {Paramètres de \texttt{RANDOMIZE USR} $B$ et $B+3$};
+  \foreach \t/\o [count=\i from 0] in {{sprite}/B+6, {$x$ (points)}/B+7, {$y$ (ligne)}/B+8, {frame}/B+9, {tampon}/B+10} {
+    \node[cell, minimum width=1.16cm, anchor=north west, fill=notebg] (q\i) at ({12.3+\i*1.16},-1.4) {\t\\[1pt]octet};
     \node[font=\tiny\ttfamily, anchor=north] at (q\i.south) {\o};
   }
-  \node[font=\tiny, anchor=north west, text width=5.8cm, align=left] (n1) at (11.3,-2.55)
-    {\texttt{USR} ne passe aucun paramètre : le BASIC écrit les quatre octets par \texttt{POKE} avant l'appel. Colonne $= x \gg 3$ (arrondi à l'octet). Rien n'est dessiné si le sprite ou la frame sort de la table, si colonne $+$ largeur $> 32$ ou $y +$ hauteur $> 192$ (pas de découpage). \texttt{IY} et \texttt{HL'} préservés (ROM, pile du calculateur).};
-  \node[font=\tiny, anchor=north west, text width=5.8cm, align=left] at ([yshift=-3pt]n1.south west)
-    {Adresse de la frame $=$ adresse de la frame~0 $+ f \times$ taille ; \texttt{zx\_scr\_addr} : \texttt{D} = ligne, \texttt{E} = colonne ; \texttt{zx\_draw\_masked}, atteinte par \texttt{JP} (son \texttt{RET} rend la main au BASIC) : \texttt{IX} = données, \texttt{B} = hauteur, \texttt{C} = largeur ; écran $\leftarrow$ (écran AND masque) OR graphique, puis attributs.};
+  \node[font=\tiny, anchor=north west, text width=5.8cm, align=left] (n1) at (12.3,-2.55)
+    {\texttt{USR} ne passe aucun paramètre : le BASIC écrit les octets par \texttt{POKE} avant l'appel. \texttt{RANDOMIZE USR} $B$ affiche, en sauvant d'abord la zone recouverte si le tampon est valide (255, ou tout n° $\geq$ nombre de tampons : sans sauvegarde) ; \texttt{RANDOMIZE USR} $B+3$ restaure le tampon $B+10$ et le libère (sans effet s'il est vide). Colonne $= x \gg 3$ ; rien n'est dessiné (ni sauvé) si le sprite sort de la table ou de l'écran. \texttt{IY} et \texttt{HL'} préservés.};
+
+  \node[font=\footnotesize\bfseries, anchor=south west] at (12.3,-5.5) {Fiche d'un tampon de fond (\texttt{slot\_size})};
+  \foreach \w/\t [count=\i from 0] in {0.75/{indic.\\(1 = plein)}, 0.65/{ligne}, 0.75/{colonne}, 0.75/{largeur\\$w$}, 0.75/{hauteur\\$h$}, 1.2/{$h \times w$\\octets\\d'écran}, 1.1/{$\lceil h/8\rceil \times w$\\attributs}} {
+    \ifnum\i=0 \node[cell, minimum width=\w cm, anchor=north west, fill=notebg] (t\i) at (12.3,-5.55) {\t};
+    \else \pgfmathtruncatemacro{\j}{\i-1}
+      \node[cell, minimum width=\w cm, anchor=north west, fill=notebg] (t\i) at (t\j.north east) {\t};
+    \fi
+  }
+  \foreach \i/\o in {0/+0, 1/+1, 2/+2, 3/+3, 4/+4, 5/+5}
+    \node[font=\tiny\ttfamily, anchor=north] at (t\i.south) {\o};
+  \node[font=\tiny, anchor=north west, text width=5.8cm, align=left] at (12.3,-6.8)
+    {Taille réservée : $5 + w_{\max} \times (h_{\max} + \lceil h_{\max}/8\rceil + 1)$ (une rangée d'attributs de marge, inutilisée). Programme : \texttt{FOR i=0 TO n-1: POKE a+i*t,0} remet les indicateurs à~0 (Boriel : \texttt{DEFS}, déjà nul). Adresse de la frame $=$ frame~0 $+ f \times$ taille ; \texttt{zx\_draw\_masked}, atteinte par \texttt{JP} : \texttt{IX} = données, \texttt{D} = ligne, \texttt{E} = colonne, \texttt{B} = hauteur, \texttt{C} = largeur.};
 \end{tikzpicture}

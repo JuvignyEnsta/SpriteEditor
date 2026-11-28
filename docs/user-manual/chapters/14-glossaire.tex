@@ -984,6 +984,12 @@
     \texttt{POKE} en 49\,155 à 49\,160 (section~\ref{sec:basic-c64-sys}).
   \item[Table lumineuse] (\emph{onion skin}) affichage en transparence des
     frames voisines (section~\ref{sec:onion}).
+  \item[Tampon de fond] dans les exports BASIC de sprites logiciels,
+    zone de la fin du bloc où un affichage \enquote{en sauvant} copie la
+    partie de l'écran que le sprite va recouvrir (fiche : indicateur,
+    position, dimensions, octets), pour qu'une restauration la remette
+    ensuite ; leur nombre est donné par l'option \id{fonds}
+    (section~\ref{sec:basic-fond}, figure~\ref{fig:basic-fond}).
   \item[Tampon de ligne] zone de RAM où la routine \id{msx2\_bmp\_draw}
     recopie une ligne de VRAM avant de la réécrire masquée ; l'appelant la
     définit (\id{msx2\_bmp\_buffer}, autant d'octets que la largeur du
@@ -1038,9 +1044,11 @@
   \item[Vecteur \texttt{\&}] sur l'Apple~//e, saut de trois octets en
     \texttt{\$3F5}--\texttt{\$3F7} (1013 à 1015) que l'Applesoft exécute
     quand il rencontre l'instruction \texttt{\&}. \id{a2-basic-ext} y écrit
-    \texttt{JMP \$6008} (\texttt{POKE 1013,76 : POKE 1014,8 :
-    POKE 1015,96}) : \texttt{\& sprite,x,y,frame} affiche alors un sprite
-    (section~\ref{sec:basic-a2-appel}, figure~\ref{fig:basic-a2}).
+    \texttt{JMP \$600C} (\texttt{POKE 1013,76 : POKE 1014,12 :
+    POKE 1015,96}) : \texttt{\& sprite,x,y,frame[,tampon]} affiche alors
+    un sprite, en sauvant le fond si un tampon est donné, et
+    \texttt{\& tampon} restaure ce fond (section~\ref{sec:basic-a2-appel},
+    figure~\ref{fig:basic-a2}).
   \item[Vecteur de référence] données binaires attendues, calculées à la main
     d'après la documentation, auxquelles un encodeur est comparé bit à bit.
   \item[VIC-II] processeur vidéo du Commodore~64 : 8 sprites matériels

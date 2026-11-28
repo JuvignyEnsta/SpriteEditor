@@ -1308,16 +1308,20 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     \id{c64-basic}), le Sinclair QL en MODE~4 et MODE~8
     (\id{ql-basic}, \id{ql-basic-ext}) et l'Apple~//e en haute, basse et
     double basse résolution (\id{a2-basic}, \id{a2-basic-ext}, texte
-    seulement, à taper ou à coller) ; pas encore pour le CPC Plus, la
+    seulement, à taper ou à coller) et l'Oric Atmos en HIRES
+    (\id{oric-basic}, \id{oric-basic-ext} ; Oric-1 non vérifié ; chargement
+    des \texttt{DATA} lent, de 10 à 15~octets par seconde) ; pas encore pour le CPC Plus, la
     double haute résolution de l'Apple~//e ni les autres machines, ni pour
-    ugBASIC. Familles A et~B : pas de
-    découpage aux bords, pas de sauvegarde du fond (l'exemple efface par
-    \texttt{CLS \#1} sur CPC, par \texttt{LINE \ldots,BF} sur MSX, par
-    \texttt{BLOCK} sur QL, par \texttt{HPLOT} ou \texttt{HLIN} sur
-    Apple~//e),
+    ugBASIC. Familles A, B et~C : pas de
+    découpage aux bords ; sauvegarde du fond par 0 à 16 tampons (option
+    \id{fonds}), chacun taillé pour le plus grand sprite et ajouté au
+    bloc, un seul exercé par la vérification ;
     position arrondie à l'octet (au mot sur QL), bloc limité en pratique à une dizaine de
-    kilo-octets (environ 20\,000~octets pour le programme et le bloc
-    réunis sur MSX). Sprites matériels du MSX : sprites de même taille,
+    kilo-octets, tampons compris (environ 20\,000~octets pour le
+    programme et le bloc réunis sur MSX) ; sur Apple~//e en haute
+    résolution, \texttt{DATA} décimales refusées dès que le programme
+    approche de \texttt{\$2000} (la balle du chapitre~\ref{chap:basic}
+    n'en admet plus). Sprites matériels du MSX : sprites de même taille,
     64 ou 256 frames au plus, scènes non exportées. Commodore~64 : 128
     frames au plus en théorie, une cinquantaine en pratique (programme et
     blocs en mémoire), couleurs partagées et agrandissement communs à tous

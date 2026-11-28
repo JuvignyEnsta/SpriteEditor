@@ -938,6 +938,64 @@ Points d'attention :
         \code{apple2::lores\_project} et \code{apple2::prepare\_roms}
         deviennent \code{pub(crate)}.
     \end{itemize}
+    Seconde tranche des exports BASIC, sauvegarde du fond (28~novembre
+    2026, ADR-050, section~\ref{sec:basic-fonds}) : \textbf{rupture
+    d'API} pour les appelants des modules \code{basic::*} (aucun hors du
+    dépôt connu ; les exporteurs, eux, gardent leur interface et gagnent
+    l'option \code{fonds}) :
+    \begin{itemize}
+      \item \code{basic::slots(options) -> Result<u8, FormatError>}
+        (nouvelle) : option \code{fonds}, 0 à~16, 1 par défaut ;
+      \item \code{blob} reçoit un dernier argument \code{slots: u8} :
+        \code{cpc::blob(base, sprites, slots)},
+        \code{cpc::blob\_len(sprites, slots)},
+        \code{zx::blob(base, sprites, slots)},
+        \code{zx::blob\_len(sprites, slots)},
+        \code{msx\_bmp::blob(mode, sprites, slots)},
+        \code{ql::blob(mode8, sprites, slots)},
+        \code{apple2::blob(mode, sprites, slots)} ; passer~0 redonne le
+        bloc sans tampon (mais le préambule, réassemblé, a changé de taille
+        et de points d'entrée) ;
+      \item \code{zx\_boriel::program(sprites, example, slots, title)} ;
+      \item champ \code{slots: u8} ajouté aux \code{Params} des cinq
+        modules (un littéral écrit hors du crate doit le renseigner) ;
+        champ \code{slots\_at: Option<(u16, usize)>} (adresse et taille
+        d'une fiche) ajouté aux \code{Generated} de \code{cpc} et
+        \code{zx} ;
+      \item nouvelles fonctions \code{slot\_size} (\code{cpc}, \code{zx},
+        \code{msx\_bmp}, \code{ql} ; \code{apple2::slot\_size(mode,
+        sprites)}) et constantes \code{CPCB\_SLOTS\_AT} (315),
+        \code{ZXB\_SLOTS\_AT} (281), \code{MSXB\_SLOTS\_AT} (306),
+        \code{A2B\_SLOTS\_AT} (\hex{0x233}) ; constantes de code
+        réassemblées (\code{CPCB\_CODE} de 381~octets et 21~relogements,
+        \code{ZXB\_CODE} de 389 et~26, \code{ZXB\_PARAMS} = 6,
+        \code{MSXB\_CODE} de 388 et~34, \code{QLB\_CODE} de 490,
+        \code{A2B\_HGR} de 1\,021 et \code{A2B\_LORES} de 705~octets) ;
+      \item côté \crate{sprite-verify} : zone de fond dans les cibles
+        BASIC ; \code{capture} arrête Xephyr par \code{SIGTERM} (puis
+        \code{SIGKILL}), pour que ses verrous \fichier{/tmp/.X<n>-lock}
+        soient retirés.
+    \end{itemize}
+    Export BASIC de l'Oric Atmos, familles~A et~B (28~novembre 2026,
+    commit \code{b0239ff}, ADR-050, section~\ref{sec:basic-oric-archi}),
+    sans rupture d'API :
+    \begin{itemize}
+      \item \code{sprite\_formats::export} : exporteurs \code{OricBasic}
+        (\code{oric-basic}) et \code{OricBasicExt} (\code{oric-basic-ext}) ;
+      \item \code{sprite\_formats::basic::oric} (module nouveau) :
+        \code{OB\_STUB}, \code{CODE\_ORG}, \code{OB\_CODE},
+        \code{OB\_RELOC}, \code{OB\_SLOTS\_AT}, \code{OB\_BANG},
+        \code{BLOCK\_END}, \code{BANG\_VECTOR}, \code{Family},
+        \code{SpriteData}, \code{slot\_size}, \code{blob(sprites, slots)
+        -> Result<(u16, Vec<u8>), FormatError>} (base choisie et bloc),
+        \code{Example}, \code{Params}, \code{Generated},
+        \code{MAX\_LINE\_LEN}, \code{program} ;
+      \item \code{sprite\_formats::native::oric\_tap} (module nouveau) :
+        \code{KEYWORDS}, \code{BASIC\_START}, \code{MAX\_LINE},
+        \code{tokenize}, \code{basic\_tap} ;
+      \item côté \crate{sprite-verify} : module \code{oric\_basic} (cible
+        \code{oric-basic}).
+    \end{itemize}
     L'extrait du listing~\ref{lst:scene-api} (chapitre~\ref{chap:modele})
     montre la création, la validation et le rendu d'une scène.
 \end{itemize}
@@ -2703,7 +2761,8 @@ pour l'Apple //e, \code{basic::apple2::blob} rend le bloc assemblé pour
 \code{basic::apple2::program} le programme Applesoft des familles~A et~B
 (listing~\ref{lst:basic-a2-api} ; pas d'extrait compilé hors dépôt).
 L'extrait suivant a été
-compilé et exécuté le 28~novembre 2026 dans un crate de même structure que
+compilé et exécuté le 28~novembre 2026 (repris pour la seconde tranche :
+\code{blob(base, sprites, slots)}, tampons de fond) dans un crate de même structure que
 celui du listing~\ref{lst:snippet-crate} (sans \crate{sprite-render} ni
 \code{serde\_json}), avec \code{rustc 1.93.0}, puis vérifié par
 \code{cargo clippy -{}- -D warnings} et \code{cargo fmt -{}-check} ; son
@@ -2714,7 +2773,7 @@ texte de retour est le programme du listing~\ref{lst:basic-cpc-program}.
   et exécution hors dépôt).},label={lst:basic-api}]
 use sprite_core::tools::paint_points;
 use sprite_core::{Ink, Point, Project, Size, SpriteRef};
-use sprite_formats::basic::cpc::{CPCB_CODE, SpriteData, blob};
+use sprite_formats::basic::cpc::{CPCB_CODE, CPCB_SLOTS_AT, SpriteData, blob, slot_size};
 use sprite_formats::basic::{DataFormat, data_payloads};
 use sprite_formats::export::{ExportOptions, ExportScope, find_exporter, run_export_with};
 use sprite_hardware::find_mode;
@@ -2737,7 +2796,7 @@ pub fn basic_cpc() -> Result<String, Box<dyn std::error::Error>> {
 
     // Options déclarées par l'exporteur (sprite-cli exporters --options).
     let exporter = find_exporter("cpc-basic-ext").ok_or("exporteur absent")?;
-    assert!(exporter.options().iter().any(|o| o.name == "adresse"));
+    assert!(exporter.options().iter().any(|o| o.name == "fonds"));
 
     let options = ExportOptions::parse(["adresse=&9000", "ligne=100", "pas=5"])?;
     let files = run_export_with(&p, "cpc-basic-ext", &ExportScope::Project, &options)?;
@@ -2748,7 +2807,9 @@ pub fn basic_cpc() -> Result<String, Box<dyn std::error::Error>> {
     let text = String::from_utf8_lossy(&bas.bytes).into_owned();
     assert!(text.starts_with("100 "));
     assert!(text.contains("MEMORY &8FFF"));
-    assert!(text.contains("CALL &9000:' installe |SPRITE"));
+    assert!(text.contains("CALL &9000:' installe |SPRITE et |EFFACE"));
+    // Un tampon de fond par défaut : l'exemple restaure puis affiche.
+    assert!(text.contains("|EFFACE,0:|SPRITE,0,0,x,y,f"));
     // Une option inconnue de l'exporteur est refusée.
     let bad = ExportOptions::parse(["vitesse=2"])?;
     assert!(run_export_with(&p, "cpc-basic-ext", &ExportScope::Project, &bad).is_err());
@@ -2760,11 +2821,20 @@ pub fn basic_cpc() -> Result<String, Box<dyn std::error::Error>> {
         height: 2,
         shift: 2,
     };
-    let bytes = blob(0x9000, &[s])?;
+    let sprites = [s];
+    let bytes = blob(0x9000, &sprites, 0)?;
     assert_eq!(bytes.len(), CPCB_CODE.len() + 1 + 8 + 4);
-    assert_eq!(&bytes[0..3], &[0xC3, 0x84, 0x90]); // JP &9084, relogé
+    assert_eq!(&bytes[0..3], &[0xC3, 0x17, 0x91]); // JP &9117, relogé
     let data = data_payloads(&bytes, DataFormat::Hex);
-    assert!(data[0].starts_with("\"C38490FE04C0"));
+    assert!(data[0].starts_with("\"C31791C32790"));
+    // Deux tampons de fond : fiches de 5 + 1 × 2 octets en fin de bloc,
+    // en-tête (adresse, taille, nombre) écrit dans le préambule.
+    let with = blob(0x9000, &sprites, 2)?;
+    assert_eq!(slot_size(&sprites), 7);
+    assert_eq!(with.len(), bytes.len() + 2 * 7);
+    let at = 0x9000 + bytes.len() as u16;
+    let header = [at as u8, (at >> 8) as u8, 7, 0, 2];
+    assert_eq!(&with[CPCB_SLOTS_AT..CPCB_SLOTS_AT + 5], &header);
     Ok(text)
 }
 \end{lstlisting}

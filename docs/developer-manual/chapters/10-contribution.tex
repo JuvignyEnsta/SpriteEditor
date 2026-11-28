@@ -254,6 +254,69 @@ plus de ce qui suit.
     utilisateur.
 \end{enumerate}
 
+Pour des sprites logiciels, la sauvegarde du fond fait partie de
+l'export dès sa première version (décision de la seconde tranche,
+ADR-050) : suivre aussi la section~\ref{sec:ajout-basic-fonds}.
+
+\section{Procédure : ajouter la sauvegarde du fond à un export BASIC}
+\label{sec:ajout-basic-fonds}
+
+Conception commune : section~\ref{sec:basic-fonds} ; modèles : le CPC
+(\fichier{basic/cpc.rs}, le plus simple) et, pour un bloc relogé à
+l'exécution, le MSX (\fichier{basic/msx\_bmp.rs}). Ne concerne que les
+sprites logiciels : un sprite matériel ne touche pas l'écran.
+
+\begin{enumerate}
+  \item \textbf{Option} : ajouter à la table d'options de l'exporteur
+    l'entrée \code{fonds} (même description, défaut \code{"1"}) et lire sa
+    valeur par \code{crate::basic::slots(ctx.options)?}, qui borne à
+    0--16 ; la passer au module par un champ \code{slots: u8} des
+    paramètres (\code{Params}).
+  \item \textbf{Fiche} : écrire \code{slot\_size(sprites)} = taille de
+    l'en-tête de fiche (indicateur, position, largeur, hauteur) plus les
+    octets d'écran d'un rectangle de la \emph{plus grande} largeur et de la
+    \emph{plus grande} hauteur (avec les attributs ou la seconde page si
+    la routine en écrit, comme au Spectrum ou en double basse résolution
+    de l'Apple //e). L'indicateur vient en premier : c'est le seul octet
+    que le programme initialise.
+  \item \textbf{En-tête} : réserver dans le préambule trois champs
+    (adresse des tampons, taille d'une fiche, nombre), à une position fixe
+    exportée par une constante \code{<X>\_SLOTS\_AT} ; \code{blob(…, slots)}
+    y écrit les valeurs \emph{après} le relogement et ajoute les fiches
+    nulles en fin de bloc ; \code{blob\_len} les compte. Si la base n'est
+    connue qu'à l'exécution, écrire un déplacement et ajouter la position
+    à la liste des mots relogés par le BASIC (MSX) ; si le code est
+    indépendant de la position, un déplacement relatif à la table (QL).
+  \item \textbf{Entrées} : un affichage qui accepte un numéro de tampon
+    (paramètre de plus, ou octet de paramètre par \code{POKE} avec 255 pour
+    \enquote{sans sauvegarde}) et sauve \emph{après} les contrôles, juste
+    avant le dessin ; une restauration (nouveau point d'entrée ou nouvelle
+    instruction de l'extension) sans effet sur un tampon vide ou invalide,
+    qui remet l'indicateur à~0. Copier avec le même pas de ligne que la
+    routine de dessin. Réassembler le préambule, mettre à jour le code
+    assemblé, sa liste de relogement et le test de comparaison à
+    l'assembleur.
+  \item \textbf{Programme} : ne charger que la partie avant les tampons
+    (\code{program} coupe le bloc), ajouter après le chargeur la boucle de
+    remise à zéro des indicateurs et le commentaire de syntaxe, faire
+    restaurer puis afficher en sauvant l'exemple (garder l'ancien
+    effacement pour \code{fonds=0}) ; compter les tampons dans la taille
+    réservée et le placement du bloc ; annoncer tampons et syntaxe dans le
+    manifeste.
+  \item \textbf{Test unitaire} : étendre le test de disposition du bloc
+    (en-tête nul sans tampon ; avec deux tampons : longueur, en-tête
+    exact, fiches nulles) et celui du programme (exemple avec restauration,
+    ligne de remise à zéro, \code{slots\_at}) ; dans le test d'export,
+    vérifier \code{fonds=0} et le refus de \code{fonds=17}.
+  \item \textbf{Zone de vérification} : dans la cible de
+    \crate{sprite-verify}, ajouter une zone à motif où la frame~0 est
+    affichée sans sauvegarde, la frame~1 sauvée par-dessus quelques lignes
+    plus bas, restaurée deux fois, puis sauvée plus loin et laissée ; le
+    modèle attendu ne contient que les affichages laissés. Exiger
+    0~écart, puis consigner le résultat dans \fichier{verification.md}
+    (paragraphe \enquote{Sauvegarde du fond}) et la proposition (§~9).
+\end{enumerate}
+
 \section{Limitations connues}
 \label{sec:limitations}
 
@@ -522,8 +585,8 @@ plus de ce qui suit.
     128K en mode~48), familles~A et~C, et le MSX (MSX1, MSX2, MSX2+,
     turbo~R), famille~D en sprites matériels et famille~A dans les modes
     bitmap (SCREEN~5 à~8, 10 et~12 ; \code{sw-yae} exporté en
-    \code{SCREEN 10}), le Commodore~64, familles~D et~A, le Sinclair QL et
-    l'Apple //e, familles~A et~B ; ni le CPC Plus ni les autres machines
+    \code{SCREEN 10}), le Commodore~64, familles~D et~A, le Sinclair QL,
+    l'Apple //e et l'Oric Atmos, familles~A et~B ; ni le CPC Plus ni les autres machines
     (proposition, §~4) ; sur le MSX, pas de plans combinés par OU (bit
     CC) des scènes, palette du premier sprite seulement, sprites tous de
     même taille, exemple centré sur 192~lignes et cadencé pour 60~Hz
@@ -531,15 +594,16 @@ plus de ce qui suit.
     l'octet (au groupe de 4~pixels en SCREEN~10 et~12), taille du
     programme bornée par \code{MEMORY\_MAX} (20\,000~octets, borne prudente
     et non mesure de la place réelle), exemple qui efface par
-    \code{LINE …,BF}, vérification limitée aux rectangles autour des
+    \code{LINE …,BF} avec \code{fonds=0}, vérification limitée aux rectangles autour des
     sprites (l'effet des appels hors de l'écran n'y est pas contrôlé,
     section~\ref{sec:basic-msx-a-verif}) ; la routine ne découpe pas un
     sprite au bord de l'écran, elle ne le dessine pas ; sur le Spectrum,
-    $x$ est arrondi à la colonne (routine alignée sur l'octet) ; pas de
-    sauvegarde ni de restauration du fond (seconde tranche, obligatoire) :
-    l'exemple du CPC efface la frame précédente par \code{CLS \#1} d'une
-    fenêtre texte, celui du Spectrum par \code{PRINT AT} d'espaces, ce qui
-    efface aussi le décor ; tokeniseur du Spectrum limité aux programmes de
+    $x$ est arrondi à la colonne (routine alignée sur l'octet) ;
+    sauvegarde du fond (seconde tranche, faite le 28~novembre 2026) limitée
+    à 16~tampons, de taille fixe (plus grande largeur et plus grande
+    hauteur), à restaurer dans l'ordre inverse des affichages quand des
+    sprites se chevauchent ; au CPC, un numéro de tampon invalide dans la
+    forme à 5~paramètres ne dessine rien ; tokeniseur du Spectrum limité aux programmes de
     l'éditeur (nombres entiers 0 à 65\,535 seulement) ; \code{zx-boriel}
     livre un source, compilé par l'utilisateur (pas de \code{.tap}) ; pas de sauvegarde binaire du bloc chargé
     (\code{SAVE}) pour accélérer les chargements suivants, que suggérait la
@@ -1239,7 +1303,8 @@ un serveur Xephyr commun) et, du \textbf{jalon~5} (en cours d'après le
     \code{basic::msx\_bmp} (préambule \code{MSXB\_STUB} et routine
     \code{msx2\_bmp\_draw} de \code{msx2-bitmap-asm}, binaire de
     226~octets assemblé en \code{ORG 0} et comparé à sjasmplus, 17~mots
-    à reloger plus l'adresse de chaque fiche) ; le programme abaisse
+    à reloger plus l'adresse de chaque fiche ; 388~octets et 34~mots depuis
+    la seconde tranche) ; le programme abaisse
     \code{HIMEM} par \code{CLEAR}, place le bloc au-dessus et le
     \textbf{reloge lui-même} à l'exécution (pas d'option \code{adresse}) ;
     \code{DEFUSR=B}, paramètres par \code{POKE}, \code{U=USR(0)} ;
@@ -1282,8 +1347,9 @@ un serveur Xephyr commun) et, du \textbf{jalon~5} (en cours d'après le
     \ref{sec:basic-ql-tests} et~\ref{sec:basic-ql-verif}) ;
   \item export Applesoft de l'Apple //e (28~novembre 2026, ADR-050, hors
     cahier) : famille~A (\code{a2-basic} : \code{POKE 24579..24583} puis
-    \code{CALL 24576}) et famille~B (\code{a2-basic-ext} : vecteur
-    \code{\&} dirigé vers \hex{\$6008}, paramètres lus par \code{GETBYT},
+    \code{CALL 24576} ; \code{POKE 24582..24587} depuis la seconde tranche)
+    et famille~B (\code{a2-basic-ext} : vecteur \code{\&} dirigé vers
+    \hex{\$6008}, \hex{\$600C} depuis la seconde tranche, paramètres lus par \code{GETBYT},
     \code{CHKCOM}, \code{FRMNUM}, \code{GETADR} et \code{COMBYTE}), modes
     \code{sw-hgr}, \code{sw-lgr} et \code{sw-dlgr} (pas \code{sw-dhgr}) ;
     module \code{basic::apple2} : bloc à \textbf{adresse fixe}
@@ -1301,7 +1367,25 @@ un serveur Xephyr commun) et, du \textbf{jalon~5} (en cours d'après le
     depuis par un \code{bcs} après le doublement du quotient (préambule de
     241~octets), correction vérifiée dans MAME avec les appels hors table
     et les \code{DATA} décimales ajoutés à la cible
-    (section~\ref{sec:basic-a2-stub}).
+    (section~\ref{sec:basic-a2-stub}) ;
+  \item seconde tranche des exports BASIC (28~novembre 2026, ADR-050,
+    proposition §~9) : option \code{fonds} (0 à~16 tampons, 1 par défaut)
+    et sauvegarde/restauration du fond sur le CPC (\code{CALL B+6},
+    \code{|EFFACE}), le Spectrum (\code{RANDOMIZE USR B+3},
+    \code{SpriteShowSave}/\code{SpriteRestore} en Boriel), le MSX en modes
+    bitmap (\code{DEFUSR1=B+3}), le QL (\code{CALL a+12}, \code{EFFACE}) et
+    l'Apple //e (\code{CALL 24579}, \code{\& t}) ; préambules réassemblés
+    et comparés aux assembleurs ; zone de fond ajoutée à chaque cible de
+    \crate{sprite-verify}, 0~écart partout ; aucun test de plus
+    (section~\ref{sec:basic-fonds}) ;
+  \item export BASIC de l'Oric Atmos (28~novembre 2026, commit
+    \code{b0239ff}, ADR-050) : \code{oric-basic} (\code{CALL}) et
+    \code{oric-basic-ext} (instruction \code{!}), sauvegarde du fond
+    comprise, bloc relogé à l'export sous \hex{\$9800}, cassette
+    tokenisée par \code{native::oric\_tap} ; vérifiés dans Oricutron ;
+    7~tests de plus, 367 au total, exécution complète du 28~novembre 2026
+    (sections~\ref{sec:basic-oric-archi}, \ref{sec:basic-oric-tests}
+    et~\ref{sec:basic-oric-verif}).
 \end{itemize}
 
 Restent pour le jalon~5, d'après le \fichier{README.md} et l'état réel du
@@ -1389,15 +1473,17 @@ code :
     MSX (familles~D et~A), C64 (familles~D et~A), Sinclair QL et, en
     dernier, Apple //e (familles~A et~B, HGR, LGR et DLGR ;
     section~\ref{sec:basic-a2-archi}) ; n'en restent que la famille~C par
-    ugBASIC et les machines retenues seulement à la demande. Prochaine
-    étape : la \textbf{seconde tranche}, sauvegarde et restauration du fond
-    pour chaque machine traitée (obligatoire selon l'utilisateur, décision
-    n\textsuperscript{o}~1) ; puis double haute
+    ugBASIC et les machines retenues seulement à la demande. La
+    \textbf{seconde tranche}, sauvegarde et restauration du fond
+    (obligatoire selon l'utilisateur), est faite le même jour pour les cinq
+    machines à sprites logiciels (section~\ref{sec:basic-fonds}), et
+    l'Oric Atmos a suivi (familles~A et~B, section~\ref{sec:basic-oric-archi}).
+    Restent la double haute
     résolution de l'Apple //e en BASIC (effacement de la page auxiliaire
     par une routine du bloc), plans combinés par OU des scènes MSX2 dans la
     famille~D, vérification du QL sous la ROM JS de Sinclair (seule Minerva
     l'a été) et de l'Apple //e avec le DOS~3.3 chargé ; puis, à la
-    demande, Oric, Thomson, SAM, Enterprise, DAI, Archimedes, PC, Next,
+    demande, Thomson, SAM, Enterprise, DAI, Archimedes, PC, Next,
     Atari ST, Amiga et TI-99/4A ; famille~C par ugBASIC pour ses cibles ;
     CPC Plus (sprites de l'ASIC) ;
     saisie des options dans la boîte d'export de l'application ;

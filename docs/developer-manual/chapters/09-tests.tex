@@ -18,8 +18,9 @@ doctests (exemples de la documentation rustdoc exécutés par
     Apple //e avec ses quatre modes, Apple IIGS avec sa palette par ligne,
     son mode remplissage et son mode 640, sprites matériels, modes bitmap et
     SCREEN~10/11 du MSX2+ et du turbo~R, exports BASIC du CPC, du Spectrum,
-    du MSX (familles~D et~A), du C64 (familles~D et~A), du Sinclair QL
-    et de l'Apple //e (familles~A et~B) compris).}
+    du MSX (familles~D et~A), du C64 (familles~D et~A), du Sinclair QL,
+    de l'Apple //e et de l'Oric Atmos (familles~A et~B), sauvegarde du
+    fond comprise).}
   \label{tab:test-counts}
   \begin{tabular}{@{}lrr@{}}
     \toprule
@@ -28,7 +29,7 @@ doctests (exemples de la documentation rustdoc exécutés par
     \crate{sprite-core} (unitaires) & 57 & ok \\
     \crate{sprite-hardware} (unitaires) & 103 & ok \\
     \crate{sprite-render} (unitaires) & 7 & ok \\
-    \crate{sprite-formats} (unitaires) & 143 & ok \\
+    \crate{sprite-formats} (unitaires) & 150 & ok \\
     \crate{sprite-formats} (intégration \fichier{workflow.rs}) & 3 & ok \\
     \crate{sprite-app} (binaire \code{sprite-editor}) & 7 & ok \\
     \crate{sprite-cli} & 0 & --- \\
@@ -37,7 +38,7 @@ doctests (exemples de la documentation rustdoc exécutés par
     doctests \crate{sprite-formats} & 1 & ok \\
     doctests \crate{sprite-hardware}, \crate{sprite-render} & 0 & --- \\
     \midrule
-    Total & 360 & 0 échec \\
+    Total & 367 & 0 échec \\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -283,6 +284,19 @@ dans \crate{sprite-formats} (\code{basic::apple2::tests::blob\_layout},
 \code{basic::apple2::tests::code\_matches\_vasm},
 \code{export::tests::a2\_basic\_exports},
 section~\ref{sec:basic-a2-tests}), la cible \code{a2-basic} de
+\crate{sprite-verify} n'ayant pas de test unitaire ; seconde tranche des
+exports BASIC (sauvegarde du fond, 28~novembre 2026) : aucun test de
+plus, les tests existants de chaque machine étant étendus aux tampons
+(section~\ref{sec:basic-fonds}) ; export BASIC de l'Oric Atmos
+(28~novembre 2026, ADR-050, hors cahier) : sept tests de plus dans
+\crate{sprite-formats} (\code{basic::oric::tests::blob\_layout\_and\_relocation},
+\code{basic::oric::tests::programs},
+\code{basic::oric::tests::code\_matches\_vasm},
+\code{native::oric\_tap::tests::reference\_lines},
+\code{native::oric\_tap::tests::tape\_header},
+\code{native::oric\_tap::tests::keywords\_match\_rom},
+\code{export::tests::oric\_basic\_exports},
+section~\ref{sec:basic-oric-tests}), la cible \code{oric-basic} de
 \crate{sprite-verify} n'ayant pas de test unitaire ;
 totaux obtenus en additionnant les lignes \code{test result} de
 \code{cargo test -{}-workspace}, mesure refaite le 25 novembre 2026 avec
@@ -344,7 +358,14 @@ enfin 360, exécution complète de \code{cargo test -{}-workspace} le
 5~doctests, \code{vasm6502\_oldstyle} étant dans le \code{PATH},
 résultat rapporté pour cette rédaction et non relancé ; le décompte des
 attributs \code{\#[test]} dans le source, refait pour cette rédaction,
-donne bien 143 pour \fichier{crates/sprite-formats/src}) ; le nombre d'attributs \code{\#[test]} par crate
+donne bien 143 pour \fichier{crates/sprite-formats/src} ; enfin 367,
+exécution complète de \code{cargo test -{}-workspace} le 28~novembre 2026
+pour cette rédaction, après la seconde tranche des exports BASIC
+(sauvegarde du fond, sans test nouveau) et l'export BASIC de l'Oric Atmos
+(commit \code{b0239ff}, sept tests), 0~échec, avec 57, 103, 7, 150, 3, 7
+et~35 tests par crate, plus 5~doctests, sjasmplus et les vasm étant dans
+le \code{PATH} ; 150~attributs \code{\#[test]} dans
+\fichier{crates/sprite-formats/src}) ; le nombre d'attributs \code{\#[test]} par crate
 concorde avec le tableau~\ref{tab:test-counts}),
 avec \code{cc}, \code{c++}, \code{rustc}, \code{python3}, \code{sjasmplus},
 \code{vasmm68k\_mot}, \code{vasm6809\_oldstyle}, \code{vasm6502\_oldstyle},
@@ -587,21 +608,21 @@ lors de la rédaction ; ligne M17d de \fichier{traceability.md}, total de
   \midrule
   \multicolumn{2}{@{}l}{\emph{28~novembre 2026 : export BASIC du CPC (ADR-050, hors cahier)}} \\
   \code{data\_payloads\_and\_checksums} (\fichier{basic/mod.rs}) & 40~octets $0, \dots, 39$ : 2~lignes hexadécimales (la première commence par \code{"000102} et finit par la somme 496), 3~lignes décimales, la dernière \code{8,32,\dots,39,284} ; \code{Program::new(100, 5)} numérote 100, 105 et produit \code{"100 PRINT 1\textbackslash n105 END\textbackslash n"} \\
-  \code{blob\_layout\_and\_relocation} (\fichier{basic/cpc.rs}) & vecteur du tableau~\ref{tab:vec-cpcb} : bloc de 235~octets en \hex{\&9000}, \code{JP} relogé \hex{C3 84 90}, adresse de table \hex{\&90DA}, fiche \hex{E3 90 04 00 02 01 02 02}, frame~0 \\
-  \code{program\_loader\_and\_example} (\fichier{basic/cpc.rs}) & famille~B avec exemple : base $= (\code{HIMEM} - \mathit{taille}) \mathbin{\&} \lnot\hex{\&FF}$, \code{DATA} hexadécimales et plus courtes que l'autre forme, \code{MEMORY}, \code{CALL} d'installation, \code{|SPRITE,0,x,y,f}, \code{RESTORE}, aucune ligne réservée vide ; famille~A en \hex{\&0400} (recouvre le programme) : refus \\
-  \code{blob\_matches\_sjasmplus} (\fichier{basic/cpc.rs}) & \code{CPCB\_STUB} + \code{CPC\_DRAW\_MASKED} + \code{cpcb\_table:} assemblés par sjasmplus en \code{ORG 0x8765} = 218~premiers octets de \code{blob(0x8765, \&[])} ; rien n'est vérifié si sjasmplus est absent \\
+  \code{blob\_layout\_and\_relocation} (\fichier{basic/cpc.rs}) & vecteur du tableau~\ref{tab:vec-cpcb} : bloc de 398~octets en \hex{\&9000}, \code{JP} relogé \hex{C3 17 91}, table en $+381$, fiche \hex{86 91 04 00 02 01 02 02}, frame~0, en-tête des tampons nul ; avec deux tampons (seconde tranche) : 412~octets, en-tête \hex{8E 91 07 00 02} en \code{CPCB\_SLOTS\_AT}, fiches nulles \\
+  \code{program\_loader\_and\_example} (\fichier{basic/cpc.rs}) & famille~B avec exemple : base $= (\code{HIMEM} - \mathit{taille}) \mathbin{\&} \lnot\hex{\&FF}$, \code{DATA} hexadécimales et plus courtes que l'autre forme, \code{MEMORY}, installation de \code{|SPRITE et |EFFACE}, un tampon : exemple \code{|EFFACE,0:|SPRITE,0,0,x,y,f}, \code{slots\_at} de taille~7 et ligne \code{POKE \&…+i*7,0}, \code{RESTORE}, aucune ligne réservée vide ; famille~A en \hex{\&0400} (recouvre le programme) : refus \\
+  \code{blob\_matches\_sjasmplus} (\fichier{basic/cpc.rs}) & \code{CPCB\_STUB} + \code{CPC\_DRAW\_MASKED} + \code{cpcb\_table:} assemblés par sjasmplus en \code{ORG 0x8765} = 381~premiers octets de \code{blob(0x8765, \&[], 0)} ; rien n'est vérifié si sjasmplus est absent \\
   \code{image\_layout\_and\_read\_back} (\fichier{native/cpc\_dsk.rs}) & image de $256 + 40 \times \hex{0x1300}$~octets, signature, taille de piste \hex{00 13}, identifiants \hex{\&C1} et \hex{\&C9} ; relecture par un lecteur indépendant d'un texte BASIC et d'un fichier de 20\,000~octets (deux extensions) ; nom trop long refusé \\
-  \code{cpc\_basic\_exports\_and\_options} (\fichier{export.rs}) & \code{cpc-basic} et \code{cpc-basic-ext} sur un projet \code{sw-mode1} : \code{MEMORY}, CR LF, appel propre à la famille, \code{.dsk} de 194\,816~octets avec \code{SPRITES BAS} au répertoire ; options \code{data=decimal}, \code{adresse=\&9000}, \code{ligne=100}, \code{pas=5}, \code{exemple=non} (\code{MEMORY \&8FFF}, pas de \code{MODE 1}, pas de \code{DATA "}) ; refus de \code{inconnue=1} et de \code{frames=5-6} \\
+  \code{cpc\_basic\_exports\_and\_options} (\fichier{export.rs}) & \code{cpc-basic} et \code{cpc-basic-ext} sur un projet \code{sw-mode1} : \code{MEMORY}, CR LF, appel propre à la famille, \code{.dsk} de 194\,816~octets avec \code{SPRITES BAS} au répertoire ; options \code{data=decimal}, \code{adresse=\&9000}, \code{ligne=100}, \code{pas=5}, \code{exemple=non} (\code{MEMORY \&8FFF}, pas de \code{MODE 1}, pas de \code{DATA "}) ; exemple par défaut \code{|EFFACE,0:|SPRITE,0,0,x,y,f} (famille~B), \code{fonds=0} : \code{CLS \#1} et plus de tampons ; refus de \code{inconnue=1}, de \code{fonds=17} et de \code{frames=5-6} \\
   \midrule
   \multicolumn{2}{@{}l}{\emph{28~novembre 2026 : export BASIC du ZX Spectrum (ADR-050, hors cahier)}} \\
-  \code{blob\_layout\_and\_program} (\fichier{basic/zx.rs}) & vecteur du tableau~\ref{tab:vec-zxb} : bloc de 206~octets en 60\,000, \code{LD A,(60084)} relogé \hex{3A B4 EA}, fiche \hex{28 EB 03 00 02 01 01 00} ; programme avec exemple : \code{DATA} hexadécimales plus courtes une fois tokenisées, \code{CLEAR}, \code{RANDOMIZE USR}, \code{tokens} = \code{tokenize(text)} \\
-  \code{blob\_matches\_sjasmplus} (\fichier{basic/zx.rs}) & \code{ZXB\_STUB} + \code{ZX\_DRAW\_MASKED} + \code{zxb\_table:} assemblés par sjasmplus en \code{ORG 0xE123} = 191~premiers octets de \code{blob(0xE123, \&[])} ; rien n'est vérifié si sjasmplus est absent \\
-  \code{zxbasm\_conversion} (\fichier{basic/zx\_boriel.rs}) & vecteur du tableau~\ref{tab:vec-zxbasm} : étiquette locale, \code{0x}, \code{db}, commentaire intact \\
-  \code{boriel\_source\_layout} (\fichier{basic/zx\_boriel.rs}) & \code{SpriteShow}, \code{RANDOMIZE USR (@zxbblob + 4)}, \code{zxbblob:} avant \code{ASM}, \code{DEFW zxb\_s0}, \code{DEFB \$0F,\$A0,\$47}, aucun \code{0x} hors commentaire, fin \code{END ASM} \\
-  \code{boriel\_compiles} (\fichier{basic/zx\_boriel.rs}) & compilation par \code{zxbc -f tap -B -a} (\code{ZXBC} ou \fichier{\textasciitilde/Logiciels/zxbasic/zxbc.py}) ; rien n'est vérifié si le compilateur est absent \\
+  \code{blob\_layout\_and\_program} (\fichier{basic/zx.rs}) & vecteur du tableau~\ref{tab:vec-zxb} : bloc de 404~octets en 60\,000, paramètres \hex{00 00 00 00 FF} en 6--10, fiche \hex{EE EB 03 00 02 01 01 00} ; avec deux tampons, \code{slot\_size} = 8, en-tête \hex{F4 EB 08 00 02} en \code{ZXB\_SLOTS\_AT} (281), 420~octets ; programme avec exemple et un tampon : \code{DATA} hexadécimales plus courtes une fois tokenisées, \code{POKE B+10,0: RANDOMIZE USR B+3}, \code{slots\_at}, \code{CLEAR}, \code{RANDOMIZE USR}, \code{tokens} = \code{tokenize(text)} \\
+  \code{blob\_matches\_sjasmplus} (\fichier{basic/zx.rs}) & \code{ZXB\_STUB} + \code{ZX\_DRAW\_MASKED} + \code{zxb\_table:} assemblés par sjasmplus en \code{ORG 0xE123} = 389~premiers octets de \code{blob(0xE123, \&[], 0)} ; rien n'est vérifié si sjasmplus est absent \\
+  \code{zxbasm\_conversion} (\fichier{basic/zx\_boriel.rs}) & vecteur du tableau~\ref{tab:vec-zxbasm} : étiquette locale, \code{0x}, \code{db}, commentaire intact (la conversion de \code{ds} en \code{DEFS} n'est contrôlée que par \code{boriel\_source\_layout}) \\
+  \code{boriel\_source\_layout} (\fichier{basic/zx\_boriel.rs}) & sans tampon : \code{SpriteShow}, \code{RANDOMIZE USR (@zxbblob)}, ni \code{SpriteRestore} ni \code{zxb\_fonds}, \code{zxbblob:} avant \code{ASM}, \code{DEFW zxb\_s0}, \code{DEFB \$0F,\$A0,\$47}, aucun \code{0x} hors commentaire, fin \code{END ASM} ; avec deux tampons : \code{SUB SpriteRestore}, \code{DEFW zxb\_fonds}, \code{DEFS} $2 \times \code{slot\_size}$ \\
+  \code{boriel\_compiles} (\fichier{basic/zx\_boriel.rs}) & compilation par \code{zxbc -f tap -B -a} (\code{ZXBC} ou \fichier{\textasciitilde/Logiciels/zxbasic/zxbc.py}) d'un source avec exemple et un tampon ; rien n'est vérifié si le compilateur est absent \\
   \code{tokenizer\_reference\_lines} (\fichier{native/zx\_tap.rs}) & vecteurs du tableau~\ref{tab:vec-zx-tokens} : \code{10 PRINT "A";x}, \code{20 GO TO 10}, isolement des mots-clés, \code{REM} ; refus de \code{10000 STOP} et de \code{1.5} \\
   \code{tap\_blocks\_and\_checksums} (\fichier{native/zx\_tap.rs}) & vecteur du tableau~\ref{tab:vec-zx-tap} : longueur 19, indicateurs \hex{\&00}/\hex{\&FF}, nom \code{SPRITES}, lancement en ligne~10, contrôle de l'en-tête \\
-  \code{zx\_basic\_exports\_and\_options} (\fichier{export.rs}) & \code{zx-basic} : \code{.bas} et \code{.tap} ; options \code{adresse=40000}, \code{ligne=100}, \code{pas=5}, \code{exemple=non}, \code{data=decimal} ; refus de \code{adresse=20000}, \code{ligne=10000}, d'une option inconnue et de \code{frames=3-4} ; \code{zx-boriel} : pas de \code{.tap}, exemple présent puis absent, refus de \code{adresse} \\
+  \code{zx\_basic\_exports\_and\_options} (\fichier{export.rs}) & \code{zx-basic} : \code{.bas} et \code{.tap} ; options \code{adresse=40000}, \code{ligne=100}, \code{pas=5}, \code{exemple=non}, \code{data=decimal} ; \code{PRINT AT} seulement avec \code{fonds=0} ; refus de \code{adresse=20000}, \code{ligne=10000}, d'une option inconnue, de \code{frames=3-4} et de \code{fonds=17} ; \code{zx-boriel} : pas de \code{.tap}, \code{SpriteShowSave(0, 0, } (un tampon par défaut), absent avec \code{fonds=0}, exemple présent puis absent, refus de \code{adresse} \\
   \midrule
   \multicolumn{2}{@{}l}{\emph{28~novembre 2026 : export BASIC du MSX, famille~D (ADR-050, hors cahier)}} \\
   \code{mode1\_program} (\fichier{basic/msx.rs}) & mode~1, \code{SCREEN 2}, trois frames 16×16 : premiers motifs 0 et~2, \code{DATA} hexadécimales plus courtes, \code{SCREEN 2,2:COLOR 15,1,1}, \code{SPRITE\$(P)=S\$}, \code{PUT SPRITE 0,(120,87),8,F} (ligne du haut en $y + 1$), \code{DATA 3}, \code{DATA "FF…FF",8160} \\
@@ -611,10 +632,10 @@ lors de la rédaction ; ligne M17d de \fichier{traceability.md}, total de
   \code{msx\_basic\_sprites\_export} (\fichier{export.rs}) & MSX1 et MSX2 : \code{.bas} et \code{.dsk} (\code{AUTOEXECBAS}, \code{SPRITES BAS} au répertoire) ; options \code{screen=1}, \code{agrandi=oui}, \code{ligne=1000}, \code{pas=5}, \code{exemple=non}, \code{data=decimal} ; refus de \code{screen=5} (MSX1), \code{screen=2} (MSX2), d'une option inconnue, de \code{frames=4-5} et de \code{agrandi=peut-etre} \\
   \midrule
   \multicolumn{2}{@{}l}{\emph{28~novembre 2026 : export BASIC du MSX, famille~A, modes bitmap (ADR-050, hors cahier)}} \\
-  \code{blob\_layout\_and\_relocations} (\fichier{basic/msx\_bmp.rs}) & géométrie de \code{sw-screen5} (1, \hex{0xFF}, 128) et \code{sw-yjk} (12, 0, \hex{0xFC}) ; vecteur du tableau~\ref{tab:vec-msxb} : en-tête \hex{01 01 FF 00 80 00}, fiche \hex{F0 00 04 00 02 02 01 00} (frame~0 relative), $17 + 1$ positions dont la dernière (232) est le mot \enquote{frame~0}, frames recopiées \\
-  \code{program\_loader\_relocation\_and\_example} (\fichier{basic/msx\_bmp.rs}) & SCREEN~5 avec exemple : \code{DATA} hexadécimales, \code{SCREEN 5:COLOR 15,0,0:CLS}, \code{COLOR=(1,7,0,0)}, \code{CLEAR 200,PEEK(\&HFC4A)+…}, \code{+258:DEFUSR=B}, ligne de relogement, \code{U=USR(0)}, \code{DATA 18,1,11,17,} ; sans exemple et en décimal ; largeur nulle refusée \\
+  \code{blob\_layout\_and\_relocations} (\fichier{basic/msx\_bmp.rs}) & géométrie de \code{sw-screen5} (1, \hex{0xFF}, 128) et \code{sw-yjk} (12, 0, \hex{0xFC}) ; vecteur du tableau~\ref{tab:vec-msxb} : en-tête \hex{01 01 FF 00 80 00}, fiche \hex{92 01 04 00 02 02 01 00} (frame~0 relative), $34 + 1$ positions dont la dernière (394) est le mot \enquote{frame~0}, frames recopiées ; avec deux tampons de fond : en-tête \code{MSXB\_SLOTS\_AT} \hex{9A 01 07 00 02}, dernière position 306, longueur 424 \\
+  \code{program\_loader\_relocation\_and\_example} (\fichier{basic/msx\_bmp.rs}) & SCREEN~5 avec exemple et un tampon de fond : \code{DATA} hexadécimales, \code{SCREEN 5:COLOR 15,0,0:CLS}, \code{COLOR=(1,7,0,0)}, \code{CLEAR 200,PEEK(\&HFC4A)+…}, \code{+258:DEFUSR=B:DEFUSR1=B+3}, \code{POKE B+11,0:U=USR1(0):POKE B+6,0}, \code{,0:NEXT I}, ligne de relogement, \code{U=USR(0)}, \code{DATA 36,1,4,15,} ; sans exemple et en décimal ; largeur nulle refusée \\
   \code{code\_matches\_sjasmplus} (\fichier{basic/msx\_bmp.rs}) & \code{MSXB\_STUB} + \code{MSX2\_BMP\_DRAW} + \code{msxb\_table:} assemblés par sjasmplus en \code{ORG 0xC123} = \code{MSXB\_CODE} relogé selon \code{MSXB\_RELOC} ; rien n'est vérifié si sjasmplus est absent \\
-  \code{msx\_basic\_bitmap\_export} (\fichier{export.rs}) & \code{msx2/sw-screen5}, \code{sw-screen8}, \code{msx2plus/sw-yjk}, \code{msx-turbo-r/sw-yae} : \code{SCREEN} attendu, \code{DEFUSR=B}, \code{U=USR(0)}, \code{COLOR=(} seulement avec palette, \code{.dsk} ; \code{sw-screen7} avec \code{ligne=500}, \code{pas=2}, \code{exemple=non}, \code{data=decimal} ; refus de \code{adresse=40000}, \code{frames=2-3}, \code{data=octal} et d'un sprite 128×64 à trois frames en SCREEN~8 (mémoire) \\
+  \code{msx\_basic\_bitmap\_export} (\fichier{export.rs}) & \code{msx2/sw-screen5}, \code{sw-screen8}, \code{msx2plus/sw-yjk}, \code{msx-turbo-r/sw-yae} : \code{SCREEN} attendu, \code{DEFUSR=B}, \code{U=USR(0)}, \code{DEFUSR1=B+3} et \code{U=USR1(0)} (fond sauvé par défaut), \code{COLOR=(} seulement avec palette, \code{.dsk} ; \code{sw-screen7} avec \code{ligne=500}, \code{pas=2}, \code{exemple=non}, \code{data=decimal} ; refus de \code{adresse=40000}, \code{frames=2-3}, \code{data=octal}, \code{fonds=17} et d'un sprite 128×64 à trois frames en SCREEN~8 (mémoire) \\
   \midrule
   \multicolumn{2}{@{}l}{\emph{28~novembre 2026 : export BASIC du C64, familles~D et~A (ADR-050, hors cahier)}} \\
   \code{vic\_program} (\fichier{basic/c64.rs}) & famille~D, trois frames : blocs en \hex{0x3F00}, premiers blocs 252 et~254 (tableau~\ref{tab:vec-c64-blocks}), \code{poke 52,63:poke 56,63:clr:v=53248}, \code{a=16128:z=}, \code{data "ff…ff",6120}, \code{poke 2040+h,b:poke v+39+h,c}, exemple \code{h=0:c=5:x=172:y=139:b=252+f:gosub}, \code{.prg} commençant par \hex{01 08} et plus court que l'autre forme, lignes $\leq 80$~caractères \\
@@ -625,16 +646,25 @@ lors de la rédaction ; ligne M17d de \fichier{traceability.md}, total de
   \code{c64\_basic\_exports} (\fichier{export.rs}) & deux exporteurs × deux modes : appel de la famille, \code{poke 52,}, minuscules, \code{.prg} = \code{tokenize(text)}, \code{poke v+28,255} en multicolore seulement ; options \code{agrandi=oui}, \code{ligne=100}, \code{pas=5}, \code{exemple=non}, \code{data=decimal} ; refus de \code{adresse=49152}, \code{frames=3-4}, \code{agrandi=2} \\
   \midrule
   \multicolumn{2}{@{}l}{\emph{28~novembre 2026 : export SuperBASIC du QL, familles~A et~B (ADR-050, hors cahier)}} \\
-  \code{blob\_layout} (\fichier{basic/ql.rs}) & vecteur du tableau~\ref{tab:vec-qlb-table} : en-tête \code{[0, 1, 0, 3]} (décalage~2 en MODE~8), fiche \code{[0, 0, 0, 16, 0, 4, 0, 2, 0, 1, 0, 1]}, frames recopiées \\
-  \code{programs} (\fichier{basic/ql.rs}) & famille~A, MODE~4 : \code{DATA} hexadécimales, \code{a=RESPR(284)}, \code{CALL a+4,0,248,127,f}, \code{BLOCK \#1,8,1,248,127,0}, pas de \code{CALL a:} ; famille~B, MODE~8, décimal : \code{CALL a:REMark installe SPRITE}, \code{SPRITE 0,124,127,f}, \code{BLOCK \#1,16,1,248,127,0} ; premier numéro 32\,760 refusé \\
-  \code{code\_matches\_vasm} (\fichier{basic/ql.rs}) & \code{QLB\_SOURCE} + \code{QL\_DRAW\_MASKED} + \code{qlb\_table:} assemblés par \code{vasmm68k\_mot -m68008} = \code{QLB\_CODE} (260~octets, table de \code{BP.INIT} comprise) ; rien n'est vérifié si vasm est absent (\code{VASM}, \code{PATH}, \fichier{\textasciitilde/Logiciels/vbcc/bin/}) \\
-  \code{ql\_basic\_exports} (\fichier{export.rs}) & deux exporteurs × deux modes : appel de la famille, \code{a=RESPR(}, \code{MODE 4}/\code{MODE 8}, \code{CALL a:REMark} en famille~B seulement ; \code{ligne=100}, \code{pas=5}, \code{exemple=non}, \code{data=decimal} ; refus de \code{adresse=1000}, \code{ligne=40000}, \code{frames=2-3} \\
+  \code{blob\_layout} (\fichier{basic/ql.rs}) & vecteur du tableau~\ref{tab:vec-qlb-table} : en-tête de 12~octets \code{[0, 1, 0, 3, 0, 0, 0, 32, 0, 12, 0, 0]} (décalage~2 en MODE~8 ; tampons à 32~octets de la table, fiches de 12~octets), fiche \code{[0, 0, 0, 24, 0, 4, 0, 2, 0, 1, 0, 1]}, frames recopiées ; seconde tranche : avec deux tampons, nombre \code{[0, 2]}, fiches à zéro après les frames \\
+  \code{programs} (\fichier{basic/ql.rs}) & sans tampon, famille~A, MODE~4 : \code{DATA} hexadécimales, \code{a=RESPR(522)}, \code{CALL a+4,0,248,127,f}, \code{BLOCK \#1,8,1,248,127,0}, pas de \code{CALL a:} ; famille~B, MODE~8, décimal : \code{CALL a:REMark installe SPRITE et EFFACE}, \code{SPRITE 0,124,127,f}, \code{BLOCK \#1,16,1,248,127,0} ; seconde tranche, avec un tampon : \code{EFFACE 0}, \code{SPRITE 0,0,124,127,f}, \code{POKE\_W a+522+i*12,0}, \code{CALL a+12,0} et \code{CALL a+8,0,0,124,127,f} en famille~A ; premier numéro 32\,760 refusé ; refus \enquote{mémoire} \\
+  \code{code\_matches\_vasm} (\fichier{basic/ql.rs}) & \code{QLB\_SOURCE} + \code{QL\_DRAW\_MASKED} + \code{qlb\_table:} assemblés par \code{vasmm68k\_mot -m68008} = \code{QLB\_CODE} (490~octets depuis la seconde tranche, table de \code{BP.INIT} à deux procédures comprise) ; rien n'est vérifié si vasm est absent (\code{VASM}, \code{PATH}, \fichier{\textasciitilde/Logiciels/vbcc/bin/}) \\
+  \code{ql\_basic\_exports} (\fichier{export.rs}) & deux exporteurs × deux modes, options par défaut : appel de l'exemple avec sauvegarde (\code{CALL a+8,0,0,} ou \code{SPRITE 0,0,}), \code{a=RESPR(}, \code{MODE 4}/\code{MODE 8}, \code{CALL a:REMark} en famille~B seulement ; \code{ligne=100}, \code{pas=5}, \code{exemple=non}, \code{data=decimal} ; \code{ql-basic-ext} avec \code{fonds=0} : \code{BLOCK}, sans \code{EFFACE 0} ; refus de \code{adresse=1000}, \code{ligne=40000}, \code{frames=2-3}, \code{fonds=17} \\
   \midrule
   \multicolumn{2}{@{}l}{\emph{28~novembre 2026 : export Applesoft de l'Apple //e, familles~A et~B (ADR-050, hors cahier)}} \\
-  \code{blob\_layout} (\fichier{basic/apple2.rs}) & vecteur du tableau~\ref{tab:vec-a2b-table} : en-tête HGR \code{[1, 7, 2, 1, 0, 40, 192, 0]}, fiche à adresse absolue ($\hex{0x6000} + 694 + 16$), frames recopiées, en-tête DLGR \code{[1, 2, 1, 2, 1, 40, 24, 0]} \\
-  \code{programs} (\fichier{basic/apple2.rs}) & famille~A, HGR : \code{HIMEM: 24576}, \code{HGR : POKE 49234,0}, \code{POKE 24583,F : CALL 24576}, \code{HPLOT 126,Z TO 139,Z}, lignes $< 239$~caractères, majuscules ; famille~B, LGR, décimal : \code{POKE 1013,76 : \dots}, \code{\& 0,16,22,F}, \code{HLIN 16,22 AT Z} ; DLGR : \code{POKE 49165,0 : POKE 49246,0} ; programme trop long refusé en HGR \\
-  \code{code\_matches\_vasm} (\fichier{basic/apple2.rs}) & \code{A2B\_STUB} + routine du mode + \code{a2b\_table:} assemblés en \hex{\$6000} par \code{vasm6502\_oldstyle} = \code{A2B\_HGR} (694~octets) et \code{A2B\_LORES} (378) ; rien n'est vérifié si vasm est absent \\
-  \code{a2\_basic\_exports} (\fichier{export.rs}) & deux exporteurs × trois modes : appel de la famille, \code{HIMEM: 24576}, \code{POKE 1013,76} en famille~B seulement, majuscules ; \code{sw-dhgr} non supporté ; \code{ligne=1000}, \code{pas=5}, \code{exemple=non}, \code{data=decimal} ; refus de \code{adresse=24576}, \code{frames=2-3}, \code{exemple=parfois} \\
+  \code{blob\_layout} (\fichier{basic/apple2.rs}) & vecteur du tableau~\ref{tab:vec-a2b-table} : en-tête HGR \code{[1, 7, 2, 1, 0, 40, 192, 0]}, fiche à adresse absolue ($\hex{0x6000} + 1\,021 + 16$), frames recopiées, en-tête DLGR \code{[1, 2, 1, 2, 1, 40, 24, 0]} ; depuis la sauvegarde du fond, \textbf{tampons} : \code{slot\_size} ($5 + 2$ en HGR, $5 + 4$ en DLGR), trois fiches nulles ajoutées et en-tête \code{[lo, hi, 9, 0, 3]} en \code{A2B\_SLOTS\_AT}, en-tête nul sans tampon \\
+  \code{programs} (\fichier{basic/apple2.rs}) & sans tampon : famille~A, HGR : \code{HIMEM: 24576}, \code{HGR : POKE 49234,0}, \code{POKE 24586,F : POKE 24587,255 : CALL 24576}, \code{HPLOT 126,Z TO 139,Z}, lignes $< 239$~caractères, majuscules ; famille~B, LGR, décimal : \code{POKE 1013,76 : POKE 1014,12 : \dots}, \code{\& 0,16,22,F}, \code{HLIN 16,22 AT Z} ; DLGR : \code{POKE 49165,0 : POKE 49246,0} ; \textbf{exemples avec fond} (deux tampons) : DLGR famille~B, \code{FOR I = 0 TO 1 : POKE}, \code{\& 0}, \code{\& 0,36,22,F,0} ; HGR famille~A, \code{POKE 24587,0 : CALL 24579}, \code{POKE 24587,0 : CALL 24576}, sans \code{HPLOT} ; programme trop long refusé en HGR \\
+  \code{code\_matches\_vasm} (\fichier{basic/apple2.rs}) & \code{A2B\_STUB} + \code{equ} de la routine et des tables de lignes + routine du mode + \code{a2b\_table:} assemblés en \hex{\$6000} par \code{vasm6502\_oldstyle} = \code{A2B\_HGR} (1\,021~octets) et \code{A2B\_LORES} (705) ; rien n'est vérifié si vasm est absent \\
+  \code{a2\_basic\_exports} (\fichier{export.rs}) & deux exporteurs × trois modes : appel de la famille, \code{HIMEM: 24576}, \code{POKE 1013,76} en famille~B seulement, majuscules ; \code{sw-dhgr} non supporté ; HGR : restauration \code{POKE 24587,0 : CALL 24579} par défaut, \code{HPLOT} avec \code{fonds=0}, \code{data=decimal} refusé ; LGR : \code{ligne=1000}, \code{pas=5}, \code{exemple=non}, \code{data=decimal} ; refus de \code{adresse=24576}, \code{frames=2-3}, \code{exemple=parfois}, \code{fonds=17} \\
+  \midrule
+  \multicolumn{2}{@{}l}{\emph{28~novembre 2026 : export BASIC de l'Oric Atmos, familles~A et~B (ADR-050, hors cahier)}} \\
+  \code{blob\_layout\_and\_relocation} (\fichier{basic/oric.rs}) & vecteur du tableau~\ref{tab:vec-ob} : bloc de 607~octets en \hex{\$9500} (aligné sur une page, sous \hex{\$9800}), table \hex{01 57 97 04 00 02 02 01 00}, frames recopiées, \code{jmp ob\_call} au poids fort relogé de \hex{\$80} à \hex{\$95} et poids faible inchangé ; bloc de 8\,604~octets placé en \hex{\$7600}, sous \code{CODE\_ORG}, poids fort diminué de \hex{\$0A} (relogement modulo 256, commit \code{8647abd}) ; trois tampons : fiches de 7~octets à zéro, en-tête en \code{OB\_SLOTS\_AT} ; refus (aucun sprite, frame incohérente, 41~cellules, bloc trop gros) \\
+  \code{programs} (\fichier{basic/oric.rs}) & famille~A sans tampon : \code{10 REM ESSAI E}, \code{HIMEM B-1}, \code{HIRES}, \code{CURSET 114,99,3:FILL 1,2,64}, \code{POKE B+10,255:CALL B}, \code{WAIT 10}, lignes $\leq 78$~caractères, majuscules, cassette (\hex{16 16 16 16 24}, \hex{C7}) ; famille~B, \code{DATA} décimales, deux tampons : \code{DOKE 757,B+11}, \code{FOR I=0 TO 1:POKE}, \code{! 0}, \code{! 0,114,99,F,0} ; famille~A avec tampons : \code{POKE B+10,0:CALL B+3} ; refus au-delà de la ligne 63\,999 \\
+  \code{code\_matches\_vasm} (\fichier{basic/oric.rs}) & \code{OB\_STUB} + \code{ORIC\_DRAW\_MASKED} + \code{ob\_table:} assemblés par \code{vasm6502\_oldstyle} en \hex{\$8000} = \code{OB\_CODE} (590~octets) ; en \hex{\$9300}, octets différents = \code{OB\_RELOC} (57), chacun $+ \hex{\$13}$ ; sans vasm, rien n'est comparé \\
+  \code{reference\_lines} (\fichier{native/oric\_tap.rs}) & vecteurs du tableau~\ref{tab:vec-oric-tokens} (\code{?}, chaîne, \code{DATA}, \code{REM}, \code{THEN}, \code{!}, \code{DOKE}) ; refus de \code{64000 END}, d'un caractère non ASCII, d'une ligne sans numéro \\
+  \code{tape\_header} (\fichier{native/oric\_tap.rs}) & vecteur du tableau~\ref{tab:vec-oric-tap} : synchronisation, type~0, \hex{C7}, dernière adresse \hex{\$0509} incluse, première \hex{\$0501}, nom, programme et octet final ; \hex{00} sans démarrage automatique \\
+  \code{keywords\_match\_rom} (\fichier{native/oric\_tap.rs}) & table de 119~mots-clés lue dans \fichier{basic11b.rom} en \hex{\$C0EA} = \code{KEYWORDS} ; sans ROM (\code{ORIC\_ROM} ou cache de \code{sprite-verify oric}), rien n'est comparé \\
+  \code{oric\_basic\_exports} (\fichier{export.rs}) & deux exporteurs : \code{CALL B+3} ou \code{:! 0}, \code{HIMEM}, lignes $\leq 78$, \code{DOKE 757,B+11} en famille~B seulement, majuscules, cassette = tokenisation du texte ; \code{sw-text} refusé ; \code{fonds=0} (\code{FILL}, pas de \code{CALL B+3}) ; \code{ligne=1000}, \code{pas=5}, \code{exemple=non}, \code{data=decimal} ; refus de \code{adresse=24576}, \code{frames=2-3}, \code{exemple=parfois}, \code{fonds=17}, \code{ligne=64000} \\
   \bottomrule
 \end{longtable}
 
@@ -762,6 +792,7 @@ cargo run -p sprite-verify -- msx-basic-bitmap # msxec -m1/-m2 et openMSX (FS-A1
 cargo run -p sprite-verify -- c64-basic  # VICE (x64sc), .prg BASIC V2, familles D et A, hires et multicolore
 cargo run -p sprite-verify -- ql-basic   # sQLux (ROM Minerva), SuperBASIC dans MDV1, familles A et B, MODE 4 et 8
 cargo run -p sprite-verify -- a2-basic   # MAME (apple2e), Applesoft saisi au clavier, familles A et B, HGR, LGR, DLGR
+cargo run -p sprite-verify -- oric-basic # Oricutron, cassette tokenisée par l'éditeur, familles A et B
 cargo run -p sprite-verify -- cpcplus    # cpcec -m3, ×1, ×2, ×4, modes 0, 1, 2
 cargo run -p sprite-verify -- msx1       # msxec et openMSX
 cargo run -p sprite-verify -- msx2       # msxec et openMSX
@@ -1239,7 +1270,15 @@ et~2 (fonction privée \code{run\_case}) :
     la première position et frame~1 à la seconde, par
     \code{CALL \&B+3,0,x,y,f} ou \code{|SPRITE,0,x,y,f}, avec $x$ = octet ×
     points par octet ; un appel hors de l'écran (\code{x} = 640 $-$ points
-    par octet, ligne~195), qui ne doit rien dessiner ; boucle d'attente ;
+    par octet, ligne~195), qui ne doit rien dessiner ; puis la
+    \textbf{zone de fond} (seconde tranche, constantes \code{BG} = (ligne~150,
+    octet~20) et \code{BG\_SPAN} = 20) : frame~0 en \code{BG} sans
+    sauvegarde, frame~1 affichée en sauvant dans le tampon~0 quatre lignes
+    plus bas (\code{CALL \&B+3,0,0,x,y,1} ou \code{|SPRITE,0,0,x,y,1}),
+    deux restaurations (\code{CALL \&B+6,0} ou \code{|EFFACE,0} ; la
+    seconde ne fait rien), frame~1 sauvée en \code{BG} + 20~lignes et
+    laissée ; boucle d'attente. Le fond à motif couvre chaque zone sur
+    \code{BG\_SPAN} lignes de plus ;
   \item programme écrit dans \fichier{target/verify/cpc-basic/}, placé sur
     une disquette (\code{basic\_ascii}, \code{cpc\_dsk::build},
     \code{SPRITES.BAS}), lancé par \code{cpcec -O -S -+ <disquette>}
@@ -1248,7 +1287,9 @@ et~2 (fonction privée \code{run\_case}) :
   \item modèle indépendant de la routine Z80 : mémoire écran de 16~Kio à
     zéro, fond \hex{0x5A}, puis \code{(écran AND masque) OR donnée} pour
     chaque frame encodée par \code{encode\_frame}, aux adresses
-    \code{screen\_addr} ; chaque point est décodé par \code{decode\_byte}
+    \code{screen\_addr}, pour les quatre affichages qui doivent rester
+    visibles (frames 0 et~1 aux deux positions, frame~0 en \code{BG},
+    frame~1 en \code{BG} + 20 ; la frame~1 restaurée n'y figure pas) ; chaque point est décodé par \code{decode\_byte}
     et traduit en couleur par les codes d'encres du sprite ;
   \item comparaison de l'écran entier (160, 320 ou 640 × 200) : point
     échantillonné en \code{ORIGIN} + ($x \cdot p + p/2$, $2y$), $p$ étant
@@ -1265,8 +1306,17 @@ rapporté (colonne, ligne, couleur attendue, capturée). Résultat consigné le
 relogement du bloc (blocs en \hex{\&A300}--\hex{\&A6xx}), l'installation
 de la RSX, la convention de paramètres (\code{IX+0} = dernier paramètre),
 le calcul de l'adresse de la frame~1 et le refus d'un sprite qui sortirait
-de l'écran. Le programme d'exemple (option \code{exemple}, par défaut) n'est
-pas exécuté par cette cible.
+de l'écran. Le rapport de la seconde tranche (28~novembre 2026, 14~h~10,
+\fichier{target/verify/cpc-basic/rapport.txt} : \enquote{fond sauvé puis
+restauré en (150, 20)}, blocs en \hex{\&A200} en mode~0 et \hex{\&A300}
+en modes 1 et~2) donne encore \textbf{0~pixel différent} dans les six cas :
+il vérifie en plus la sauvegarde par-dessus un sprite, le pas des lignes
+de la copie, la restauration exacte, la libération du tampon (seconde
+restauration sans effet) et un affichage sauvé laissé à l'écran. Le
+programme d'exemple (option \code{exemple}, par défaut) n'est pas exécuté
+par cette cible ; celui d'un sprite à deux frames disjointes a été lancé à
+la main dans cpcec (jamais les deux moitiés à l'écran,
+\code{[cpc-basic]} de \fichier{verification.md}).
 
 \subsection{Programmes BASIC du Spectrum dans ZXSEC (hors cahier)}
 \label{sec:verif-zx-basic}
@@ -1284,7 +1334,14 @@ procédure détaillée est section~\ref{sec:basic-zx-verif}. Résultat
 consigné le 28~novembre 2026 dans \fichier{verification.md} (ZXSEC
 20241224, ROM 48K de Sinclair) : \textbf{0~point différent} pour les deux
 cibles, appel hors de l'écran ignoré. Fuse~1.6.0 ne lançant pas la
-cassette seule, ces cibles utilisent ZXSEC.
+cassette seule, ces cibles utilisent ZXSEC. Depuis la seconde tranche
+(sauvegarde du fond), les deux cibles ajoutent une zone de fond en
+(ligne~150, colonne~10) : frame~0 sans sauvegarde, frame~1 sauvée
+par-dessus 4~lignes plus bas, deux restaurations (la seconde sans
+effet), frame~1 sauvée 20~lignes plus bas et laissée ; le modèle ne
+contient que les frames laissées. Résultat du 28~novembre 2026 :
+\textbf{0~point différent}, bitmap et attributs, pour les deux cibles
+(bloc en 64\,512 pour \code{zx-basic}).
 
 \subsection{Programmes MSX-BASIC dans msxec et openMSX (hors cahier)}
 \label{sec:verif-msx-basic}
@@ -1311,7 +1368,11 @@ Le sous-module \code{msx\_basic::bitmap} (cible \code{msx-basic-bitmap},
 tel que l'utilisateur le reçoit : programme exporté sans exemple, complété
 d'un fond \hex{\&5A} écrit par \code{VPOKE} dans un rectangle autour de
 chacune des deux positions (ligne, colonne d'octet) \code{(20, 8)} et
-\code{(101, 36)}, des frames~0 et~1 et de deux appels hors de l'écran ;
+\code{(101, 36)}, des frames~0 et~1, de deux appels hors de l'écran et,
+depuis la seconde tranche, d'une zone du fond en ligne~140, octet~8
+(frame~0 affichée, frame~1 sauvée par-dessus dans le tampon~0 puis
+restaurée deux fois par \code{U=USR1(0)}, frame~1 sauvée 20~lignes plus
+bas et laissée ; le modèle n'y pose que les deux affichages conservés) ;
 disquette écrite par \code{native::msx\_dsk} et lancée par
 \code{AUTOEXEC.BAS}. Onze cas : SCREEN~5 à~8 du MSX2 dans
 \code{msxec -m1 -R -O -S -+} et SCREEN~5 du MSX2+ dans \code{msxec -m2},
@@ -1323,7 +1384,8 @@ octet dans les rectangles au modèle \code{(fond AND masque) OR donnée}.
 La procédure détaillée, dont le constat sur l'ordre logique du débogable
 \code{VRAM}, est section~\ref{sec:basic-msx-a-verif}. Résultat consigné le
 28~novembre 2026 dans \fichier{verification.md} (msxec 20241224,
-openMSX 19.1) : \textbf{0~écart} dans les onze cas. Trois zones témoins,
+openMSX 19.1) : \textbf{0~écart} dans les onze cas, zone du fond comprise
+(rapport de 14~h~26). Trois zones témoins,
 remplies du fond là où les deux appels hors de l'écran dessineraient,
 sont comparées aussi et restent inchangées.
 
@@ -1350,12 +1412,17 @@ Pepto) : \textbf{0~pixel différent} dans les cinq cas.
 
 \fichier{ql\_basic.rs} (cible \code{ql-basic}, 28~novembre 2026,
 ADR-050) vérifie les exports \code{ql-basic} (famille~A,
-\code{CALL a+4}) et \code{ql-basic-ext} (famille~B, procédure résidente
-\code{SPRITE}) en MODE~4 et en MODE~8 : programme exporté sans exemple,
-complété de lignes qui remplissent d'un mot de fond (\code{POKE\_W})
-cinq rectangles --- autour des deux positions et trois zones témoins là où
-dessineraient deux appels hors de l'écran --- puis affichent la frame~0 et
-la frame~1 et font ces deux appels ; le texte est placé dans un répertoire
+\code{CALL a+4}, \code{a+8} et \code{a+12}) et \code{ql-basic-ext}
+(famille~B, procédures résidentes \code{SPRITE} et \code{EFFACE}) en
+MODE~4 et en MODE~8 : programme exporté sans exemple, complété de lignes
+qui remplissent d'un mot de fond (\code{POKE\_W}) sept rectangles ---
+autour des deux positions, trois zones témoins là où dessineraient deux
+appels hors de l'écran, une zone témoin des appels hors table et, depuis
+la seconde tranche, la zone de fond en (ligne~150, mot~45) --- puis
+affichent la frame~0 et la frame~1, font les appels refusés et, dans la
+zone de fond, affichent la frame~0, sauvent le fond sous la frame~1
+4~lignes plus bas, le restaurent deux fois (la seconde fois sans effet) et
+laissent la frame~1 sauvée 20~lignes plus bas ; le texte est placé dans un répertoire
 monté comme \code{MDV1} (\code{qdos-like}) et lancé par
 \code{-{}-boot\_cmd "LRUN mdv1\_verif\_bas"} (ROM Minerva~1.98) ; la
 fenêtre 512×256 est capturée après 20~s et comparée \emph{exactement},
@@ -1363,24 +1430,31 @@ dans les rectangles, au modèle $(\mathit{fond} \wedge \mathit{masque})
 \vee \textit{données}$ décodé comme l'écran du mode. La procédure
 détaillée est section~\ref{sec:basic-ql-verif}. Résultat consigné le
 28~novembre 2026 dans \fichier{verification.md} : \textbf{0~point
-différent} dans les quatre cas.
+différent} dans les quatre cas, zone de fond comprise (cible relancée pour
+la seconde tranche).
 
 \subsection{Programmes Applesoft de l'Apple //e dans MAME (hors cahier)}
 \label{sec:verif-a2-basic}
 
 \fichier{a2\_basic.rs} (cible \code{a2-basic}, 28~novembre 2026,
 ADR-050) vérifie les exports \code{a2-basic} (famille~A, \code{POKE} puis
-\code{CALL 24576}) et \code{a2-basic-ext} (famille~B, vecteur \code{\&})
-en haute résolution, basse et double basse résolution : programme exporté
-sans exemple (en \code{DATA} décimales dans le cas \code{a2-basic-ext}
-+ \code{sw-dlgr}), dont le \code{END} devient un saut vers des lignes
-ajoutées qui remplissent de fond (\code{POKE}) six rectangles --- autour
-des deux positions et quatre zones témoins là où dessineraient les appels
-refusés ---, affichent la frame~0 et la frame~1, appellent la routine
-deux fois hors de l'écran, deux fois hors table (sprite~5, frame~7) et
-une fois avec un $x$ démesuré (896 en HGR, valeur que le préambule
-dessinait en colonne~0 avant sa correction du 28~novembre 2026 ; 300 en
-LGR et DLGR), puis écrivent un témoin de fin en \hex{\$0300} ; le texte est
+\code{CALL 24576} ou \code{CALL 24579}) et \code{a2-basic-ext} (famille~B,
+vecteur \code{\&}) en haute résolution, basse et double basse résolution :
+programme exporté sans exemple, avec un tampon de fond (option
+\code{fonds} par défaut ; en \code{DATA} décimales dans le cas
+\code{a2-basic-ext} + \code{sw-dlgr}), dont le \code{END} devient un saut
+vers des lignes ajoutées qui remplissent de fond (\code{POKE}) sept
+rectangles --- autour des deux positions, quatre zones témoins là où
+dessineraient les appels refusés et la zone de fond ---, affichent la
+frame~0 et la frame~1 sans sauvegarde, appellent la routine deux fois hors
+de l'écran, deux fois hors table (sprite~5, frame~7) et une fois avec un
+$x$ démesuré (896 en HGR, valeur que le préambule dessinait en colonne~0
+avant sa correction du 28~novembre 2026 ; 300 en LGR et DLGR) ; puis,
+dans la zone de fond (ligne~120, colonne~28 en HGR ; rangée~2,
+colonne~14 sinon), la séquence de la seconde tranche : frame~0, frame~1
+sauvée par-dessus un peu plus bas, deux restaurations (la seconde ne
+fait rien), frame~1 sauvée plus bas et laissée ; enfin un témoin de fin
+en \hex{\$0300}. Le texte est
 \emph{saisi touche par touche} par le clavier naturel de MAME (pilote
 \code{apple2e}, slots 4 et~6 vides, sans fenêtre), chaque touche n'étant
 envoyée qu'après la lecture de la précédente (bit~7 de \hex{\$C000}),
@@ -1388,9 +1462,38 @@ puis \code{RUN} ; la capture native 560×192 est comparée
 \emph{exactement}, sur tout l'écran, au modèle rendu par
 \code{ntsc\_render\_row} (HGR) ou par blocs (LGR, DLGR). La procédure
 détaillée est section~\ref{sec:basic-a2-verif}. Résultat consigné le
-28~novembre 2026 dans \fichier{verification.md} (exécution de 13~h~46,
-MAME 0.264, après la correction) : \textbf{0~point différent} dans les
-six cas.
+28~novembre 2026 dans \fichier{verification.md} (exécution de 14~h~41 à
+14~h~42, MAME 0.264, code de la seconde tranche) : \textbf{0~point
+différent} dans les six cas.
+
+\subsection{Programmes BASIC de l'Oric dans Oricutron (hors cahier)}
+\label{sec:verif-oric-basic}
+
+\fichier{oric\_basic.rs} (cible \code{oric-basic}, 28~novembre 2026,
+ADR-050) vérifie les exports \code{oric-basic} (famille~A, \code{POKE}
+puis \code{CALL B}) et \code{oric-basic-ext} (famille~B, instruction
+\code{!}), ce dernier aussi en \code{DATA} décimales : programme exporté
+sans exemple, dont le \code{END} devient un saut vers des lignes ajoutées
+qui remplissent de fond (\code{POKE}) sept rectangles --- autour des deux
+positions, quatre zones témoins là où dessineraient les appels refusés
+(hors de l'écran à droite, en bas, à $x = 246$ ; hors table, sprite~5 et
+frame~7) et la zone de fond ---, affichent la frame~0 et la frame~1,
+font les appels refusés, puis sauvent et restaurent le fond (frame~0,
+frame~1 sauvée 4~lignes plus bas, deux restaurations, frame~1 sauvée
+22~lignes plus bas et laissée). Le programme est \emph{tokenisé par
+l'éditeur} (\code{native::oric\_tap}) et passé en cassette à Oricutron
+(Atmos, ROM~1.1b, copie privée de la section~\ref{sec:verify-oric}), qui
+le charge et le lance seul ; l'écran est capturé toutes les 5~s et
+comparé au modèle (mémoire HIRES décodée par \code{decode\_cell}) jusqu'à
+l'égalité ou 300~s, la dernière instruction dessinée étant celle de la
+zone de fond. La procédure détaillée est
+section~\ref{sec:basic-oric-verif}. Résultat consigné le 28~novembre 2026
+dans \fichier{verification.md} : \textbf{0~point différent} dans les trois
+cas (95, 95 et 60~s). Un contrôle à la main, après la correction du
+relogement (commit \code{8647abd}), a chargé et animé un sprite 120×96 à
+deux frames dont le bloc de 10\,204~octets commence en \hex{\$7000}, sous
+\code{CODE\_ORG} (chargement de 9 à 10~minutes). L'Oric-1 (ROM~1.0) n'est
+pas vérifié.
 
 \subsection{MSX1, MSX2 et combinaison OU : msxec et openMSX (jalon~3)}
 \label{sec:verify-msx}

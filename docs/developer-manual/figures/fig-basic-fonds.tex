@@ -1,0 +1,66 @@
+% Sauvegarde et restauration du fond (seconde tranche des exports BASIC,
+% 28 novembre 2026). Sources : crates/sprite-formats/src/basic/mod.rs
+% (slots), basic/cpc.rs (CPCB_SLOTS_AT, slot_size, blob, program),
+% basic/zx.rs, msx_bmp.rs, ql.rs, apple2.rs (mêmes éléments), ADR-050.
+% En haut : disposition commune du bloc (le bloc réservé dépasse la partie
+% chargée par les DATA). En bas : séquence d'une boucle d'animation avec le
+% tampon 0 (restaurer, puis afficher en sauvant).
+\begin{tikzpicture}[
+    blk/.style={draw, font=\scriptsize, align=center, minimum height=1.0cm,
+      inner sep=2pt},
+    fld/.style={draw, font=\tiny, align=center, minimum height=0.62cm,
+      inner sep=1pt, fill=notebg},
+    lbl/.style={font=\tiny, align=center},
+    arr/.style={-{Stealth[length=4pt]}, thick},
+    act/.style={draw, rounded corners=2pt, font=\scriptsize, align=center,
+      text width=3.05cm, minimum height=1.25cm, inner sep=2pt},
+    scr/.style={draw, font=\tiny, align=center, minimum width=1.35cm,
+      minimum height=0.9cm, inner sep=1pt}]
+
+  % ------------------------------------------------------------ bloc
+  \node[font=\footnotesize\bfseries, anchor=west] at (0,3.55) {Bloc réservé sous la limite haute (\texttt{blob(\dots, slots)})};
+  \node[blk, anchor=north west, minimum width=3.9cm, fill=classhead] (pre) at (0,2.7) {préambule et routine\\(points d'entrée, paramètres)};
+  \node[blk, anchor=north west, minimum width=2.1cm, fill=enumhead] (tab) at (pre.north east) {table des\\sprites};
+  \node[blk, anchor=north west, minimum width=2.6cm, fill=traithead] (frm) at (tab.north east) {frames\\masquées};
+  \node[blk, anchor=north west, minimum width=2.0cm, fill=white, dashed] (t0) at (frm.north east) {fiche~0};
+  \node[blk, anchor=north west, minimum width=1.2cm, fill=white, dashed] (t1) at (t0.north east) {\dots};
+  \node[blk, anchor=north west, minimum width=2.0cm, fill=white, dashed] (tn) at (t1.north east) {fiche~$n-1$};
+  % en-tête dans le préambule
+  \node[fld, anchor=north west, minimum width=1.35cm] (h1) at ([xshift=0.25cm, yshift=-0.55cm]pre.south west) {adresse\\des tampons};
+  \node[fld, anchor=north west, minimum width=1.1cm] (h2) at (h1.north east) {taille\\d'une fiche};
+  \node[fld, anchor=north west, minimum width=0.9cm] (h3) at (h2.north east) {nombre\\$n$};
+  \node[lbl, anchor=west, align=left] at ([xshift=2pt]h3.east) {en-tête écrit par \texttt{blob}\\(\texttt{*\_SLOTS\_AT} ; QL : table)};
+  \draw[densely dotted] ([xshift=0.25cm]pre.south west) -- (h1.north west);
+  \draw[densely dotted] ([xshift=1.4cm]pre.south west) -- (h3.north east);
+  \draw[arr, red!60!black] (h1.south) .. controls +(0,-1.15) and +(0,-1.6) .. (t0.south west);
+  % accolades : partie chargée / tampons
+  \draw[decorate, decoration={brace, amplitude=5pt}] ([yshift=3pt]pre.north west) -- node[lbl, above=5pt] {chargé par les \texttt{DATA} (sommes de contrôle)} ([yshift=3pt]frm.north east);
+  \draw[decorate, decoration={brace, amplitude=5pt}] ([yshift=3pt]t0.north west) -- node[lbl, above=5pt] {tampons : non chargés} ([yshift=3pt]tn.north east);
+  % détail d'une fiche
+  \node[fld, anchor=north west, minimum width=1.05cm, fill=appnode] (g0) at ([xshift=0.4cm, yshift=-0.55cm]t0.south west) {indicateur\\0 / 1};
+  \node[fld, anchor=north west, minimum width=1.15cm, fill=appnode] (g1) at (g0.north east) {position\\(écran)};
+  \node[fld, anchor=north west, minimum width=1.25cm, fill=appnode] (g2) at (g1.north east) {largeur,\\hauteur};
+  \node[fld, anchor=north west, minimum width=2.15cm, fill=appnode] (g3) at (g2.north east) {octets recouverts\\(\,$w_{\max} \times h_{\max}$ au plus)};
+  \draw[densely dotted] (t0.south west) -- (g0.north west);
+  \draw[densely dotted] (t0.south east) -- (g3.north east);
+  \node[lbl, anchor=north west, text width=5.6cm, align=left] at ([yshift=-2pt]g0.south west) {le programme remet seulement les indicateurs à~0 (boucle de \texttt{POKE}) ; tailles et formats exacts : tableau~\ref{tab:basic-fonds-fiches}};
+
+  % ------------------------------------------------------- séquence
+  \node[font=\footnotesize\bfseries, anchor=west] at (0,-1.3) {Boucle d'animation de l'exemple (tampon~0)};
+  \node[act, fill=white, anchor=north west] (a0) at (0,-1.85) {remise à zéro\\des indicateurs\\(une fois)};
+  \node[act, fill=enumhead, right=0.55cm of a0] (a1) {\textbf{restaurer 0}\\fiche vide : sans effet ;\\sinon octets $\to$ écran,\\indicateur $\leftarrow 0$};
+  \node[act, fill=traithead, right=0.55cm of a1] (a2) {\textbf{afficher en sauvant}\\contrôles, puis\\écran $\to$ fiche~0\\(indicateur $\leftarrow 1$)};
+  \node[act, fill=classhead, right=0.55cm of a2] (a3) {dessin masqué\\de la frame $f$\\puis attente};
+  \draw[arr] (a0) -- (a1);
+  \draw[arr] (a1) -- (a2);
+  \draw[arr] (a2) -- (a3);
+  \draw[arr] (a3.north) -- ++(0,0.28) -| node[lbl, pos=0.25, above] {frame suivante} (a1.north);
+  % écrans
+  \node[scr, fill=notebg, anchor=north] (e0) at ([yshift=-0.95cm]a1.south) {fond seul};
+  \node[scr, fill=notebg, anchor=north] (e1) at ([yshift=-0.95cm]a2.south) {fond (copié)};
+  \node[scr, fill=notebg, anchor=north] (e2) at ([yshift=-0.95cm]a3.south) {fond + frame $f$};
+  \draw[densely dashed, gray] (a1.south) -- (e0.north);
+  \draw[densely dashed, gray] (a2.south) -- (e1.north);
+  \draw[densely dashed, gray] (a3.south) -- (e2.north);
+  \node[lbl, anchor=west, text width=4.0cm, align=left] at ([xshift=0.25cm]e2.east) {écran vu après chaque étape ; jamais deux frames à la fois};
+\end{tikzpicture}

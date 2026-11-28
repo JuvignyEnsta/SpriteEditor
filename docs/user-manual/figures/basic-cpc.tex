@@ -3,14 +3,20 @@
 % docs/hardware/verification.md, section [cpc-basic]).
 %
 % Valeurs RÉELLES : export de la balle de 32×32 points en mode 1 (un sprite,
-% une frame de 512 octets), sprite-cli export balle.spr --format cpc-basic-ext :
-%   bloc de 739 octets en &A300–&A5E2, MEMORY &A2FF ;
-%   +0   &A300 JP installation (octets C3 84 A3)
-%   +3   &A303 point d'entrée de CALL et de |SPRITE
-%   +132 &A384 installation de la RSX (KL LOG EXT, &BCD1)
-%   +157 &A39D cpc_draw_masked ; +190 &A3BE cpc_scr_addr
-%   +218 &A3DA table (1 sprite : 01 E3A3 0002 01 08 20 02)
-%   +227 &A3E3 frame 0 (512 octets, masque puis donnée par octet).
+% une frame de 512 octets), sprite-cli export balle.spr --format cpc-basic-ext
+% (option fonds par défaut : 1 tampon) :
+%   bloc de 1163 octets en &A100–&A58A, MEMORY &A0FF ; 902 octets chargés ;
+%   +0   &A100 JP installation (octets C3 17 A2)
+%   +3   &A103 JP cpcb_draw : CALL base+3 et |SPRITE (4 ou 5 paramètres)
+%   +6   &A106 cpcb_erase : CALL base+6 et |EFFACE (1 paramètre)
+%   +39  &A127 cpcb_draw ; +201 cpcb_slot ; +222 cpcb_save ; +253 cpcb_put ;
+%   +269 cpcb_next ; +279 &A217 installation des RSX (KL LOG EXT, &BCD1) ;
+%   +296 noms SPRITE, EFFACE ; +315 &A23B en-tête des tampons (86 A4 05 01 01)
+%   +320 &A240 cpc_draw_masked ; +353 &A261 cpc_scr_addr
+%   +381 &A27D table (1 sprite : 01 86A2 0002 01 08 20 02)
+%   +390 &A286 frame 0 (512 octets, masque puis donnée par octet)
+%   +902 &A486 tampon 0 (fiche de 5 + 8 × 32 = 261 octets), jusqu'à &A58A.
+% (Symboles relevés par sjasmplus 1.21 sur CPCB_STUB + CPC_DRAW_MASKED.)
 % Hauteurs des zones non proportionnelles aux tailles.
 \begin{tikzpicture}[font=\footnotesize\sffamily,x=1cm,y=1cm]
   % Zone de la carte mémoire : #1 bas, #2 haut, #3 couleur, #4 texte.
@@ -39,7 +45,7 @@
   \node[anchor=south,font=\small\sffamily\bfseries] at (2.1,12.35)
     {Mémoire du CPC (64 Kio)};
   \node[anchor=south,font=\small\sffamily\bfseries] at (11.2,12.35)
-    {Bloc chargé par les \texttt{DATA} (739 octets)};
+    {Bloc de l'export (1163 octets, dont 902 chargés)};
 
   % --- Carte mémoire (adresses croissantes vers le haut) -------------------
   \zone{0.0}{0.8}{gray!25}{zone basse (firmware, BASIC)}
@@ -48,15 +54,16 @@
   \zone{2.6}{3.8}{blue!6}{variables et pile du BASIC\\(marge de 2~Kio
     exigée par l'export)}
   \zone{3.8}{6.0}{white}{mémoire libre}
-  \zone{6.0}{8.2}{orange!25}{\textbf{bloc de l'export}\\routine,
+  \zone{6.0}{7.5}{orange!25}{\textbf{bloc de l'export}\\routine,
     table, frames}
+  \zone{7.5}{8.2}{cyan!15}{tampon(s) de fond}
   \zone{8.2}{8.75}{white}{}
   \zone{8.75}{10.0}{gray!25}{zone réservée\\(AMSDOS, firmware)}
   \zone{10.0}{11.8}{green!12}{mémoire écran (16~Kio)}
   % MEMORY et HIMEM (libellés à gauche, hors des liaisons vers le détail).
   \draw[red!70!black,very thick,dashed] (-1.35,6.0) -- (4.2,6.0);
   \node[anchor=east,text=red!70!black,font=\scriptsize\sffamily,align=right]
-    at (-1.4,6.0) {\texttt{MEMORY \&A2FF} (base $-$ 1)\\nouvelle limite du BASIC};
+    at (-1.4,6.0) {\texttt{MEMORY \&A0FF} (base $-$ 1)\\nouvelle limite du BASIC};
   \draw[red!70!black,very thick] (-1.35,8.75) -- (4.2,8.75);
   \node[anchor=east,text=red!70!black,font=\scriptsize\sffamily,align=right]
     at (-1.4,8.75) {\texttt{HIMEM} = \texttt{\&A67B} avec AMSDOS\\(dernier octet du BASIC)};
@@ -65,36 +72,43 @@
 
   \adr{0.0}{\&0000}
   \adr{0.8}{\&0170}
-  \adr{6.0}{\&A300}
-  \adr{8.2}{\&A5E3}
+  \adr{6.0}{\&A100}
+  \adr{8.2}{\&A58B}
   \adr{8.75}{\&A67C}
   \adr{10.0}{\&C000}
   \adr{11.8}{\&FFFF}
 
   % --- Détail du bloc --------------------------------------------------------
-  \case{0.0}{1.0}{orange!45}{+0}{\&A300}%
-    {\texttt{JP} installation : \texttt{CALL \&A300} installe
-    \texttt{|SPRITE} (famille~B)}
-  \case{1.0}{3.0}{orange!35}{+3}{\&A303}%
-    {point d'entrée : \texttt{CALL \&A303,s,x,y,f} (famille~A) ; même
-    code pour \texttt{|SPRITE,s,x,y,f} ; contrôle du nombre de paramètres,
-    des numéros et des bords de l'écran}
-  \case{3.0}{4.4}{orange!25}{+132}{\&A384}%
-    {installation de la RSX (\texttt{KL LOG EXT}, \texttt{\&BCD1}), table
-    et nom \texttt{SPRITE} de la commande, 4 octets de travail}
-  \case{4.4}{5.2}{orange!25}{+157}{\&A39D}%
-    {\texttt{cpc\_draw\_masked} (routine de \id{cpc-asm})}
-  \case{5.2}{6.2}{orange!25}{+190}{\&A3BE}%
-    {\texttt{cpc\_scr\_addr} (adresse écran d'une colonne et d'une ligne)}
-  \case{6.2}{8.6}{yellow!30}{+218}{\&A3DA}%
-    {table des sprites : nombre de sprites, puis 8 octets par sprite
-    (adresse de la frame~0, taille d'une frame, nombre de frames, largeur
-    en octets, hauteur, décalage points → octets)}
-  \case{8.6}{11.8}{green!18}{+227}{\&A3E3}%
-    {frames, à la suite : pour chaque ligne, chaque octet de
-    \textbf{masque} suivi de son octet de \textbf{donnée} (format
-    \id{cpc-linear} masqué) ; ici une frame de 512 octets, jusqu'à
-    \texttt{\&A5E2}}
+  \case{0.0}{0.8}{orange!45}{+0}{\&A100}%
+    {\texttt{JP} installation : \texttt{CALL \&A100} installe
+    \texttt{|SPRITE} et \texttt{|EFFACE} (famille~B)}
+  \case{0.8}{1.9}{orange!45}{+3}{\&A103}%
+    {affichage : \texttt{CALL \&A103,[fond,]s,x,y,f} (famille~A) ; même
+    entrée pour \texttt{|SPRITE}}
+  \case{1.9}{2.9}{orange!45}{+6}{\&A106}%
+    {restauration : \texttt{CALL \&A106,fond} ; même entrée pour
+    \texttt{|EFFACE}}
+  \case{2.9}{4.3}{orange!25}{+39}{\&A127}%
+    {nombre de paramètres (4 ou 5), numéros et bords de l'écran ; recherche
+    de la fiche, sauvegarde (+222) puis dessin ; copie inverse (+253)}
+  \case{4.3}{5.3}{orange!25}{+279}{\&A217}%
+    {installation des RSX (\texttt{KL LOG EXT}, \texttt{\&BCD1}), noms ;
+    en +315, en-tête des tampons (adresse, taille, nombre)}
+  \case{5.3}{6.2}{orange!25}{+320}{\&A240}%
+    {\texttt{cpc\_draw\_masked} et, en +353, \texttt{cpc\_scr\_addr}
+    (routines de \id{cpc-asm})}
+  \case{6.2}{7.6}{yellow!30}{+381}{\&A27D}%
+    {table des sprites : nombre, puis 8 octets par sprite (frame~0,
+    taille d'une frame, nombre de frames, largeur en octets, hauteur,
+    décalage points → octets)}
+  \case{7.6}{10.0}{green!18}{+390}{\&A286}%
+    {frames : pour chaque ligne, chaque octet de \textbf{masque} suivi de
+    son octet de \textbf{donnée} (format \id{cpc-linear} masqué) ; ici
+    une frame de 512 octets, jusqu'à \texttt{\&A485}}
+  \case{10.0}{11.8}{cyan!15}{+902}{\&A486}%
+    {\textbf{tampon de fond}~0, non chargé (indicateur remis à~0 par le
+    programme) : indicateur, adresse écran, largeur, hauteur, puis
+    256~octets d'écran ; 261~octets, jusqu'à \texttt{\&A58A}}
 
   % Liaison carte ↔ détail.
   \draw[orange!70!black,dashed] (4.2,6.0) -- (8.0,0.0);

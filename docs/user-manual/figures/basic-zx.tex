@@ -3,14 +3,20 @@
 % section [zx-basic]).
 %
 % Valeurs RÉELLES : export de examples/spectrum-perso.rsprite (« perso »,
-% 32×32 points, une frame de 272 octets), sprite-cli export … --format zx-basic :
-%   programme de 2064 octets tokenisés en PROG = 23755 (jusqu'à 25818) ;
-%   bloc de 472 octets en 64768–65239, CLEAR 64767 ;
-%   +0   64768 point d'entrée (RANDOMIZE USR 64768), préambule ZXB_STUB
-%   +84  64852 paramètres : sprite, x, y, frame (POKE 64852…64855)
-%   +88  64856 zx_draw_masked ; +169 64937 zx_scr_addr
-%   +191 64959 table (1 sprite : 01 C8FD 1001 01 04 20 00)
-%   +200 64968 frame 0 (272 octets : masque/graphique par octet, attributs).
+% 32×32 points, une frame de 272 octets), sprite-cli export … --format
+% zx-basic (option fonds par défaut : 1 tampon) :
+%   programme de 2675 octets tokenisés en PROG = 23755 (jusqu'à 26429) ;
+%   bloc de 823 octets en 64512–65334, CLEAR 64511 ; 670 octets chargés ;
+%   +0   64512 JP zxb_draw (RANDOMIZE USR 64512)
+%   +3   64515 JP zxb_erase (RANDOMIZE USR 64515)
+%   +6   64518 paramètres : sprite, x, y, frame, tampon (255 : sans)
+%   +11  64523 zxb_draw ; +117 zxb_erase ; +143 zxb_slot ; +164 zxb_save ;
+%   +186 zxb_copy ; +281 64793 en-tête des tampons (9E FE 99 00 01)
+%   +286 64798 zx_draw_masked ; +367 64879 zx_scr_addr
+%   +389 64901 table (1 sprite : 01 8EFD 1001 01 04 20 00)
+%   +398 64910 frame 0 (272 octets : masque/graphique par octet, attributs)
+%   +670 65182 tampon 0 (5 + 4 × (32 + 4 + 1) = 153 octets), jusqu'à 65334.
+% (Symboles relevés par sjasmplus 1.21 sur ZXB_STUB + ZX_DRAW_MASKED.)
 % Hauteurs des zones non proportionnelles aux tailles.
 \begin{tikzpicture}[font=\footnotesize\sffamily,x=1cm,y=1cm]
   % Zone de la carte mémoire : #1 bas, #2 haut, #3 couleur, #4 texte.
@@ -39,7 +45,7 @@
   \node[anchor=south,font=\small\sffamily\bfseries] at (2.1,12.35)
     {Mémoire du Spectrum 48K (64 Kio)};
   \node[anchor=south,font=\small\sffamily\bfseries] at (11.2,12.35)
-    {Bloc chargé par les \texttt{DATA} (472 octets)};
+    {Bloc de l'export (823 octets, dont 670 chargés)};
 
   % --- Carte mémoire (adresses croissantes vers le haut) -------------------
   \zone{0.0}{1.2}{gray!25}{ROM de Sinclair\\(BASIC, 16~Kio)}
@@ -47,19 +53,20 @@
     attributs (768 octets)}
   \zone{2.6}{3.3}{gray!25}{tampon d'imprimante,\\variables système, canaux}
   \zone{3.3}{4.9}{blue!15}{programme BASIC (\texttt{REM}, \texttt{CLEAR},
-    chargeur, exemple, \texttt{DATA}) : 2064 octets tokenisés}
+    chargeur, exemple, \texttt{DATA}) : 2675 octets tokenisés}
   \zone{4.9}{6.0}{blue!6}{variables, espace de travail,\\pile du
     calculateur}
   \zone{6.0}{7.0}{white}{mémoire libre}
   \zone{7.0}{7.8}{blue!6}{pile machine et pile des \texttt{GO SUB}}
-  \zone{7.8}{9.6}{orange!25}{\textbf{bloc de l'export}\\routine,
+  \zone{7.8}{9.0}{orange!25}{\textbf{bloc de l'export}\\routine,
     table, frames}
+  \zone{9.0}{9.6}{cyan!15}{tampon(s) de fond}
   \zone{9.6}{10.0}{white}{}
   \zone{10.0}{11.8}{gray!25}{UDG : caractères définis\\par l'utilisateur (168 octets)}
   % CLEAR et UDG (libellés à gauche, hors des liaisons vers le détail).
   \draw[red!70!black,very thick,dashed] (-1.35,7.8) -- (4.2,7.8);
   \node[anchor=east,text=red!70!black,font=\scriptsize\sffamily,align=right]
-    at (-1.4,7.8) {\texttt{CLEAR 64767} (base $-$ 1)\\\texttt{RAMTOP} :
+    at (-1.4,7.8) {\texttt{CLEAR 64511} (base $-$ 1)\\\texttt{RAMTOP} :
     nouvelle limite du BASIC};
   \draw[red!70!black,very thick] (-1.35,10.0) -- (4.2,10.0);
   \node[anchor=east,text=red!70!black,font=\scriptsize\sffamily,align=right]
@@ -72,34 +79,40 @@
   \adr{1.2}{16384}
   \adr{2.6}{23296}
   \adr{3.3}{23755}
-  \adr{4.9}{25819}
-  \adr{7.8}{64768}
-  \adr{9.6}{65240}
+  \adr{4.9}{26430}
+  \adr{7.8}{64512}
+  \adr{9.6}{65335}
   \adr{10.0}{65368}
   \adr{11.8}{65535}
 
   % --- Détail du bloc --------------------------------------------------------
-  \case{0.0}{2.4}{orange!35}{+0}{64768}%
-    {point d'entrée : \texttt{RANDOMIZE USR 64768} ; le préambule lit les
-    paramètres, contrôle les numéros de sprite et de frame et les bords de
-    l'écran, puis appelle la routine}
-  \case{2.4}{3.6}{red!15}{+84}{64852}%
+  \case{0.0}{1.0}{orange!45}{+0}{64512}%
+    {entrée de l'affichage : \texttt{RANDOMIZE USR 64512}}
+  \case{1.0}{2.0}{orange!45}{+3}{64515}%
+    {entrée de la restauration du fond : \texttt{RANDOMIZE USR 64515}}
+  \case{2.0}{3.4}{red!15}{+6}{64518}%
     {paramètres, un octet chacun, écrits par \texttt{POKE} : sprite
-    (64852), $x$ (64853), $y$ (64854), frame (64855)}
-  \case{3.6}{5.2}{orange!25}{+88}{64856}%
-    {\texttt{zx\_draw\_masked} (routine de \id{zx-asm}) : points masqués,
-    puis attributs}
-  \case{5.2}{6.2}{orange!25}{+169}{64937}%
-    {\texttt{zx\_scr\_addr} (adresse écran d'une ligne et d'une colonne)}
-  \case{6.2}{8.2}{yellow!30}{+191}{64959}%
+    (64518), $x$, $y$, frame (64521), tampon de fond (64522 ; 255 : sans
+    sauvegarde)}
+  \case{3.4}{4.8}{orange!25}{+11}{64523}%
+    {préambule : contrôle des numéros et des bords, recherche de la fiche,
+    sauvegarde des lignes et des attributs (+164), restauration (+117) ;
+    en +281, en-tête des tampons}
+  \case{4.8}{5.8}{orange!25}{+286}{64798}%
+    {\texttt{zx\_draw\_masked} (de \id{zx-asm}) : points masqués, puis
+    attributs ; en +367, \texttt{zx\_scr\_addr}}
+  \case{5.8}{7.2}{yellow!30}{+389}{64901}%
     {table des sprites : nombre de sprites, puis 8 octets par sprite
     (adresse de la frame~0, taille d'une frame, nombre de frames, largeur
     en octets, hauteur, octet inutilisé)}
-  \case{8.2}{11.8}{green!18}{+200}{64968}%
-    {frames, à la suite, au format \id{zx-linear} masqué : pour chaque
-    ligne, chaque octet de \textbf{masque} suivi de son octet
-    \textbf{graphique}, puis les \textbf{attributs} ; ici une frame de 272
-    octets, jusqu'à 65239}
+  \case{7.2}{9.8}{green!18}{+398}{64910}%
+    {frames au format \id{zx-linear} masqué : pour chaque ligne, chaque
+    octet de \textbf{masque} suivi de son octet \textbf{graphique}, puis
+    les \textbf{attributs} ; ici une frame de 272 octets, jusqu'à 65181}
+  \case{9.8}{11.8}{cyan!15}{+670}{65182}%
+    {\textbf{tampon de fond}~0, non chargé (indicateur remis à~0 par la
+    ligne~100) : indicateur, ligne, colonne, largeur, hauteur, lignes de
+    l'écran puis attributs ; 153~octets, jusqu'à 65334}
 
   % Liaison carte ↔ détail.
   \draw[orange!70!black,dashed] (4.2,7.8) -- (8.0,0.0);
