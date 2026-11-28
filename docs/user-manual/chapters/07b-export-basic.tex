@@ -14,7 +14,7 @@ charger tel quel dans un émulateur ou sur la machine, le recopier au
 clavier, ou y ajouter son propre programme.
 
 \begin{verif}[État au 28 novembre 2026]
-Quatre machines sont traitées pour l'instant, avec huit exporteurs
+Cinq machines sont traitées pour l'instant, avec dix exporteurs
 \textbf{validés par émulateur}
 (section~\ref{sec:basic-verif}) :
 \begin{itemize}
@@ -38,7 +38,12 @@ Quatre machines sont traitées pour l'instant, avec huit exporteurs
     lui-même dans les registres du VIC-II par \texttt{POKE}, avec un
     sous-programme d'affichage appelé par \texttt{GOSUB} (famille~D), et
     \id{c64-basic}, routine 6502 en \texttt{DATA} appelée par
-    \texttt{SYS 49152} (famille~A) ; VICE, section~\ref{sec:basic-c64}.
+    \texttt{SYS 49152} (famille~A) ; VICE, section~\ref{sec:basic-c64} ;
+  \item le \textbf{Sinclair QL} (MODE~4 et MODE~8, SuperBASIC) :
+    \id{ql-basic}, routine 68008 en \texttt{DATA} appelée par
+    \texttt{CALL a+4} (famille~A), et \id{ql-basic-ext}, qui en fait la
+    procédure résidente \texttt{SPRITE} du SuperBASIC (famille~B) ;
+    sQLux avec la ROM Minerva, section~\ref{sec:basic-ql}.
 \end{itemize}
 Le CPC Plus n'est pas encore proposé. Les autres machines décrites
 ci-dessous sont \textbf{prévues}, pas disponibles.
@@ -64,12 +69,14 @@ de quatre façons, appelées \emph{familles} dans la suite
       puis le BASIC appelle la routine (\texttt{CALL}, \texttt{USR},
       \texttt{SYS}\ldots) en lui passant sprite, position et frame &
       CPC : \id{cpc-basic} ; Spectrum : \id{zx-basic} ; MSX (modes
-      bitmap) : \id{msx-basic} ; C64 : \id{c64-basic} ; validés par
-      émulateur \\
+      bitmap) : \id{msx-basic} ; C64 : \id{c64-basic} ; QL :
+      \id{ql-basic} ; validés par émulateur \\
     \textbf{B.} Extension du BASIC & même chargeur, mais la routine
       devient une \textbf{nouvelle instruction} du BASIC, quand la machine
-      le permet (CPC : commande RSX \texttt{|SPRITE}) & CPC :
-      \id{cpc-basic-ext}, validé par émulateur \\
+      le permet (CPC : commande RSX \texttt{|SPRITE} ; QL : procédure
+      résidente \texttt{SPRITE} du SuperBASIC) & CPC :
+      \id{cpc-basic-ext} ; QL : \id{ql-basic-ext} ; validés par
+      émulateur \\
     \textbf{C.} BASIC \enquote{moderne} & source pour un compilateur
       BASIC récent (Boriel ZX Basic, ugBASIC\ldots), la routine étant
       intégrée en assembleur & Spectrum : \id{zx-boriel} (Boriel ZX
@@ -85,10 +92,10 @@ de quatre façons, appelées \emph{familles} dans la suite
 \end{table}
 
 Les machines suivantes sont envisagées, dans cet ordre (le MSX et le
-Commodore~64 étant faits, en familles~D et~A) : Sinclair QL (A et B,
-procédure résidente du SuperBASIC), Apple~//e (A et B, vecteur
-\texttt{\&} d'Applesoft), puis, plus tard, les autres machines de
-l'éditeur. Rien de cela n'est disponible dans cette version.
+Commodore~64 étant faits, en familles~D et~A, et le Sinclair QL en
+familles~A et~B) : Apple~//e (A et B, vecteur \texttt{\&} d'Applesoft),
+puis, plus tard, les autres machines de l'éditeur. Rien de cela n'est
+disponible dans cette version.
 
 Tous les exports BASIC suivent les mêmes principes :
 \begin{itemize}
@@ -103,7 +110,9 @@ Tous les exports BASIC suivent les mêmes principes :
     (disquette \fichier{.dsk} pour le CPC et le MSX, cassette
     \fichier{.tap} pour le Spectrum, programme tokenisé \fichier{.prg}
     pour le C64) ; la famille~C ne produit que le
-    source, que le compilateur transforme lui-même en fichier chargeable ;
+    source, que le compilateur transforme lui-même en fichier chargeable,
+    et le QL que le texte, que le SuperBASIC charge directement
+    (\texttt{LRUN}) ;
   \item pour les familles A, B et~C, une même interface pour
     l'utilisateur du BASIC : numéro de sprite, abscisse, ordonnée, numéro
     de frame (sur C64, la famille~A demande en plus le numéro du sprite
@@ -117,8 +126,9 @@ Tous les exports BASIC suivent les mêmes principes :
   \item pour les familles A et~B, et pour les deux programmes du C64 dont
     les frames sont en mémoire centrale, une zone de mémoire protégée du
     BASIC (\texttt{MEMORY} sur CPC, \texttt{CLEAR} sur Spectrum et sur
-    MSX, \texttt{POKE 52} et \texttt{POKE 56} sur C64), et un refus clair
-    si le bloc ne tient pas ;
+    MSX, \texttt{POKE 52} et \texttt{POKE 56} sur C64, \texttt{RESPR} sur
+    QL), et un refus clair si le bloc ne tient pas (sur QL, c'est
+    \texttt{RESPR} qui choisit l'adresse, à l'exécution) ;
   \item des options (adresse, numérotation, exemple, forme des
     \texttt{DATA}, frames et, sur MSX et C64, agrandissement, plus le mode
     d'écran sur MSX)
@@ -557,7 +567,9 @@ un autre critère de choix (section~\ref{sec:basic-zx-data}) ; le MSX
 aussi, avec le même critère que le CPC (sections~\ref{sec:basic-msx-options}
 et~\ref{sec:basic-msx-bmp-options}) ; le C64 avec 24~octets par ligne en
 hexadécimal et 12 en décimal, et le critère du Spectrum
-(section~\ref{sec:basic-c64-options}).
+(section~\ref{sec:basic-c64-options}) ; le QL avec les mêmes lignes et le
+même critère que le CPC, mais un décodage de l'hexadécimal par
+\texttt{CODE} (section~\ref{sec:basic-ql-options}).
 
 \section{Charger le programme sur CPC}
 \label{sec:basic-charger}
@@ -2853,6 +2865,544 @@ couleurs partagées (en multicolore), le chargement du \fichier{.prg} et
 la première ligne de l'exemple. L'en-tête indique le statut
 \enquote{validé par émulateur} et, s'il y en a, les options.
 
+\section{Sinclair QL : \id{ql-basic} et \id{ql-basic-ext}}
+\label{sec:basic-ql}
+
+Le Sinclair QL n'a pas de sprites matériels : un sprite est recopié dans
+l'écran, mot de 16~bits par mot, par une routine du programme
+(section~\ref{sec:ql-mot}). Son BASIC, le \textbf{SuperBASIC}, sait
+réserver de la mémoire pour du code machine (\texttt{RESPR}), l'appeler
+avec des paramètres (\texttt{CALL}) et accueillir de nouvelles
+instructions écrites en langage machine, les \textbf{procédures
+résidentes}, d'après le \emph{QL Technical Guide} \cite{ql-techguide}.
+L'éditeur propose deux exporteurs, qui produisent le même programme au
+détail de l'appel près :
+\begin{description}
+  \item[\id{ql-basic} (famille A)] le sprite s'affiche par
+    \texttt{CALL a+4,sprite,x,y,frame}, où \texttt{a} est l'adresse
+    rendue par \texttt{RESPR} ;
+  \item[\id{ql-basic-ext} (famille B)] le programme exécute une fois
+    \texttt{CALL a}, qui relie au SuperBASIC une nouvelle procédure,
+    \texttt{SPRITE} ; on écrit ensuite \texttt{SPRITE sprite,x,y,frame},
+    comme une instruction du langage.
+\end{description}
+Ils sont proposés pour les projets \id{sinclair-ql} en \id{sw-mode4} et
+\id{sw-mode8}, depuis la fenêtre d'export comme depuis \id{sprite-cli}.
+Ce sont des exports natifs : un projet non conforme est refusé. Les
+sprites sont toujours exportés \textbf{masqués}, au format
+\id{ql-linear} (section~\ref{sec:sauv-ql}), et dessinés par la routine
+\texttt{ql\_draw\_masked} de l'export \id{ql-asm}. Le bloc chargé en
+mémoire est du code 68008 \textbf{indépendant de la position} : il ne
+contient que des branchements et des adressages relatifs au compteur
+ordinal, et fonctionne donc à l'adresse, quelle qu'elle soit, que
+\texttt{RESPR} lui attribue, sans relogement (contrairement à celui du
+MSX, section~\ref{sec:basic-msx-bmp}). La
+fenêtre d'export emploie les options par défaut ; pour les changer,
+utilisez \lstinline{sprite-cli export --opt}
+(section~\ref{sec:basic-ql-options}).
+
+\subsection{Pas à pas}
+\label{sec:basic-ql-pas}
+
+L'exemple part d'une image de balle de 48×12 points en deux vues de
+24×12 (rouge puis verte, contour et reflet blancs, coins transparents),
+importée en MODE~4. 24~points font 3~mots du MODE~4 ; les points du
+MODE~4 étant deux fois plus hauts que larges, la balle paraît ronde à
+l'écran. Toutes les sorties sont réelles.
+
+\paragraph{1. Créer le projet.} \menu{Fichier}{Importer un PNG…}
+(section~\ref{sec:import}), machine \ui{Sinclair QL}, mode \ui{Logiciel,
+MODE 4 (512×256, 4 couleurs)}, cellules de 24×12 ; ou :
+\begin{lstlisting}
+$ sprite-cli import-png --machine sinclair-ql --mode sw-mode4 --cell 24x12 balle.png balle.rsprite
+0 erreur(s) de conformité après import
+projet créé : balle.rsprite
+$ sprite-cli info balle.rsprite
+projet  : balle
+cible   : sinclair-ql/sw-mode4
+palettes: 1
+  [0:0] balle 24×12 palette 0 — 1 animation(s), 2 frame(s)
+      « défaut » : 2 frame(s), 8 fps, boucle
+\end{lstlisting}
+
+\paragraph{2. Choisir l'exporteur.} Les deux exporteurs figurent dans la
+liste des exporteurs compatibles :
+\begin{lstlisting}
+$ sprite-cli exporters balle.rsprite
+png-atlas      Planche PNG + métadonnées TXT/JSON                           générique
+ql-linear      Sinclair QL : sprite logiciel masqué en MODE 4 ou MODE 8     validé par émulateur
+ql-asm         Sinclair QL : routine 68008 d'affichage masqué (vasm) + programme d'exemple validé par émulateur
+ql-basic       Sinclair QL : programme SuperBASIC (routine en DATA, CALL)   validé par émulateur
+ql-basic-ext   Sinclair QL : programme SuperBASIC avec la procédure résidente SPRITE validé par émulateur
+code-c         Code C/C++ : données natives + fonction d'accès (en-tête .h) validé par tests (vecteurs)
+code-rust      Code Rust : données natives + fonction d'accès (module .rs)  validé par tests (vecteurs)
+code-python    Code Python : données natives + fonction d'accès (module .py) validé par tests (vecteurs)
+\end{lstlisting}
+
+\paragraph{3. Exporter.} Dans la fenêtre d'export, choisissez
+\ui{Sinclair QL : programme SuperBASIC avec la procédure résidente
+SPRITE}, ou :
+\begin{lstlisting}
+$ sprite-cli export balle.rsprite --format ql-basic-ext --out out
+out/balle_bas (2169 octets)
+out/balle.manifest.txt (1464 octets)
+\end{lstlisting}
+\begin{description}
+  \item[\fichier{balle\_bas}] le programme, en texte ASCII avec des fins
+    de ligne LF, comme le QL les écrit. Le nom suit l'usage de QDOS, le
+    système du QL : pas de point, le caractère \texttt{\_} sépare les
+    parties du nom (\fichier{mdv1\_balle\_bas} est le fichier
+    \fichier{balle\_bas} du Microdrive~1). Le SuperBASIC charge
+    directement un programme en texte : il n'y a ni version tokenisée,
+    ni image de disquette ou de cartouche ;
+  \item[\fichier{balle.manifest.txt}] le manifeste
+    (section~\ref{sec:basic-ql-manifeste}).
+\end{description}
+
+\paragraph{4. Lancer.} Le fichier doit se trouver sur un périphérique
+que QDOS sait lire ; avec sQLux \cite{sqlux}, un répertoire de
+l'ordinateur présenté comme Microdrive~1 suffit
+(section~\ref{sec:basic-ql-charger}). On tape alors :
+\begin{lstlisting}
+LRUN mdv1_balle_bas
+\end{lstlisting}
+\texttt{LRUN} charge le programme et l'exécute. Le programme passe en
+MODE~4, réserve la mémoire, charge ses \texttt{DATA},
+installe \texttt{SPRITE}, efface l'écran en noir et anime la balle au
+centre, en alternant ses deux vues. Cette exécution n'a pas été refaite
+pour ce manuel avec la balle ; les programmes d'exemple ont été lancés
+à la main dans sQLux avec un autre sprite à deux frames
+(section~\ref{sec:basic-verif}).
+
+\subsection{Le programme produit}
+\label{sec:basic-ql-programme}
+
+Voici \fichier{balle\_bas} (les lignes \texttt{DATA} sont abrégées
+de la ligne~260 à la ligne~410) :
+\begin{lstlisting}
+10 REMark balle - Sinclair QL (famille B, procedure SPRITE)
+20 REMark Bloc de 564 octets en a (RESPR) ; x en points du MODE 4, y = ligne
+30 REMark Afficher : SPRITE sprite,x,y,frame
+40 MODE 4
+50 a=RESPR(564)
+60 RESTORE 240:READ n:p=a
+70 FOR l=1 TO n
+80   READ d$,c:s=0
+90   FOR i=1 TO LEN(d$) STEP 2
+100     v=16*(CODE(d$(i))-48-7*(d$(i)>"9"))+CODE(d$(i+1))-48-7*(d$(i+1)>"9")
+110     POKE p,v:p=p+1:s=s+v
+120   END FOR i
+130   IF s<>c THEN PRINT "Erreur ligne DATA ";240+l*10:STOP
+140 END FOR l
+150 CALL a:REMark installe SPRITE
+160 WINDOW #1,512,256,0,0:PAPER #1,0:CLS #1
+170 REPeat anime
+180   FOR f=0 TO 1
+190     BLOCK #1,24,12,240,122,0
+200     SPRITE 0,240,122,f
+210     PAUSE 6
+220   END FOR f
+230 END REPeat anime
+240 DATA 18
+250 DATA "600000066000004C43FA000C347801104E9270004E7500010010065350524954",1748
+…
+420 DATA "0000FF000F0FF070FEFE01010000FFFF7F7F8080",2167
+\end{lstlisting}
+Il se lit ainsi :
+\begin{description}
+  \item[Lignes 10 à 30] commentaires (\texttt{REMark}) : projet et famille, taille du bloc,
+    unités des coordonnées et forme de l'appel. Ils sont en ASCII sans
+    accents.
+  \item[Ligne 40] \texttt{MODE 4} (\texttt{MODE 8} pour un projet en
+    MODE~8) : le programme choisit lui-même le mode du projet.
+  \item[Ligne 50] \texttt{a=RESPR(564)} réserve 564~octets dans la
+    \textbf{zone des procédures résidentes} et rend leur adresse dans
+    \texttt{a}. Cette zone n'est \textbf{jamais rendue} : elle reste
+    réservée jusqu'à la réinitialisation de la machine, et chaque
+    exécution du programme en réserve une nouvelle
+    (section~\ref{sec:basic-ql-ajout}). L'adresse dépend de la mémoire
+    de la machine ; le programme ne la suppose pas, puisque le bloc
+    fonctionne à toute adresse.
+  \item[Lignes 60 à 140] le chargeur. \texttt{RESTORE 240} se place sur
+    la première ligne \texttt{DATA}, qui donne le nombre de lignes (18) ;
+    \texttt{p} parcourt le bloc à partir de \texttt{a}. Chaque ligne
+    porte une chaîne hexadécimale et la somme de ses octets. Le
+    SuperBASIC n'ayant pas de conversion hexadécimale, chaque chiffre est
+    décodé par \texttt{CODE} (code ASCII) : moins 48, puis moins~7 pour
+    les lettres \texttt{A} à \texttt{F} ; \texttt{d\$(i)} est le
+    \textbf{caractère} de rang~\texttt{i} de la chaîne, et la comparaison
+    \texttt{d\$(i)>"9"} vaut~1 quand elle est vraie (et non $-1$ comme en
+    BASIC V2 du C64). En cas de différence, le programme affiche
+    \enquote{Erreur ligne DATA} suivi du numéro de la ligne fautive, et
+    s'arrête par \texttt{STOP}. Les boucles se ferment par
+    \texttt{END FOR}, forme structurée du SuperBASIC.
+  \item[Ligne 150] (famille~B seulement) \texttt{CALL a} relie la
+    procédure \texttt{SPRITE} au SuperBASIC
+    (section~\ref{sec:basic-ql-appel}).
+  \item[Lignes 160 à 230] le programme d'exemple
+    (section~\ref{sec:basic-ql-exemple}).
+  \item[Lignes 240 à 420] les \texttt{DATA} : nombre de lignes, puis le
+    bloc, 32~octets par ligne. Le bloc
+    (figure~\ref{fig:basic-ql}) commence par les 260~octets de code
+    (\texttt{6000 0006} est le \texttt{bra.w} de l'entrée~+0 ; on
+    reconnaît le nom \texttt{SPRITE}, \texttt{5350524954 45}, à la fin de
+    la ligne~250), puis vient la table des sprites (\texttt{0001 0003},
+    un sprite et un décalage de~3, ligne~330) et les deux frames de
+    144~octets.
+\end{description}
+Les lignes \texttt{DATA}, à la fin, ne sont lues que par \texttt{READ} :
+l'exécution passe dessus, ce qui permet d'écrire son propre programme
+après elles (section~\ref{sec:basic-ql-ajout}).
+
+Avec \id{ql-basic} (famille~A), la ligne~150 n'existe pas (les numéros
+suivants diminuent de~10), la ligne~30 devient
+\texttt{30 REMark Afficher : CALL a+4,sprite,x,y,frame}, et l'exemple
+appelle \texttt{CALL a+4,0,240,122,f} au lieu de
+\texttt{SPRITE 0,240,122,f}. Le bloc est identique : les deux points
+d'entrée y figurent toujours.
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/basic-ql}}
+  \caption[Programme SuperBASIC et bloc chargé par \texttt{RESPR} sur le
+    QL]{Programme \id{ql-basic-ext} de la balle et bloc qu'il charge
+    (valeurs réelles de l'export : bloc de 564~octets, dont 260 de code,
+    16 de table et deux frames de 144~octets). \texttt{RESPR} rend
+    l'adresse~\texttt{a} ; le chargeur y écrit les \texttt{DATA}.
+    \texttt{CALL a} (famille~B) relie \texttt{SPRITE} au SuperBASIC par
+    le vecteur \texttt{BP.INIT} ; \texttt{SPRITE} entre ensuite en
+    \texttt{a+40}, tandis que \texttt{CALL a+4} (famille~A) entre en
+    \texttt{a+82}. Les deux chemins aboutissent à \texttt{qlb\_show}, qui
+    dessine dans l'écran en \texttt{\$20000}. Hauteurs non
+    proportionnelles.}
+  \label{fig:basic-ql}
+\end{figure}
+
+\subsection{Afficher un sprite : \texttt{SPRITE} et \texttt{CALL}}
+\label{sec:basic-ql-appel}
+
+\begin{center}
+\begin{tabular}{@{}ll@{}}
+  \toprule
+  Famille A (\id{ql-basic}) & \texttt{CALL a+4,sprite,x,y,frame} \\
+  Famille B (\id{ql-basic-ext}) & \texttt{SPRITE sprite,x,y,frame}
+    (après \texttt{CALL a}) \\
+  \bottomrule
+\end{tabular}
+\end{center}
+\texttt{a} est la variable du programme qui a reçu le résultat de
+\texttt{RESPR}. Les quatre paramètres sont des entiers :
+\begin{description}
+  \item[\texttt{sprite}] numéro du sprite, à partir de~0, dans l'ordre de
+    la liste \texttt{sprite 0}, \texttt{sprite 1}\ldots{} du manifeste ;
+    un export limité à un sprite (\ui{Uniquement le sprite courant},
+    \lstinline{--sprite}) ne contient que le sprite~0 ;
+  \item[\texttt{x}] abscisse du coin supérieur gauche, \textbf{en points
+    du mode} : 0 à 511 en MODE~4, 0 à 255 en MODE~8. La routine écrit
+    des mots entiers : $x$ est ramené au multiple inférieur de 8 (MODE~4)
+    ou de 4 (MODE~8) points ;
+  \item[\texttt{y}] ligne du coin supérieur gauche, de 0 (en haut)
+    à~255 ;
+  \item[\texttt{frame}] numéro de la frame, à partir de~0 parmi les frames
+    exportées (dans l'interface, les frames sont numérotées à partir
+    de~1).
+\end{description}
+
+\paragraph{Famille A.} \texttt{CALL adresse,p1,p2\ldots} du SuperBASIC
+passe ses paramètres entiers au code machine dans les registres D1 à D7
+(puis A0 à~A5) \cite{ql-techguide} : \texttt{CALL a+4,0,240,122,f} donne
+D1~=~sprite, D2~=~$x$, D3~=~$y$, D4~=~frame. L'entrée~+4 ne vérifie pas
+le nombre de paramètres : donnez-en toujours quatre.
+
+\paragraph{Famille B.} \texttt{CALL a} entre en~+0 ; le code y appelle le
+vecteur \texttt{BP.INIT} de QDOS (adresse \texttt{\$110}) avec une table
+qui décrit une procédure, \texttt{SPRITE}, et la position de son code
+(figure~\ref{fig:basic-ql}). Le SuperBASIC ajoute alors \texttt{SPRITE}
+à ses noms : la procédure s'écrit et s'exécute comme une instruction du
+langage, et l'adresse du bloc n'a plus à être connue. À chaque appel,
+elle lit ses paramètres par le vecteur \texttt{CA.GTINT}
+(\texttt{\$112}), qui les convertit en entiers ; s'il n'y en a pas
+exactement quatre, elle rend l'erreur \texttt{ERR.BP} de QDOS, que le
+SuperBASIC affiche \textbf{\enquote{bad parameter}} en arrêtant le
+programme.
+
+\begin{attention}[Pas de découpage aux bords]
+Un appel ne dessine \textbf{rien}, sans message d'erreur, si le sprite ou
+la frame n'existe pas, si un paramètre est négatif, ou si le sprite
+sortirait de l'écran (colonne de mot + largeur en mots au-delà de~64,
+$y$ + hauteur au-delà de la ligne~255). La routine ne découpe pas un
+sprite à moitié visible.
+\end{attention}
+
+Par exemple, après le chargement, avec la balle (3~mots, 12~lignes) en
+MODE~4 :
+\begin{lstlisting}
+SPRITE 0,0,0,0        : REMark en haut à gauche
+SPRITE 0,488,244,1    : REMark en bas à droite (488 + 24 = 512, 244 + 12 = 256)
+SPRITE 0,495,244,1    : REMark comme le précédent : x ramené à 488
+SPRITE 0,496,244,1    : REMark rien : mot 62 + 3 mots > 64
+\end{lstlisting}
+(lignes illustratives, non exécutées telles quelles par le projet ; la
+vérification place des frames en deux positions et fait deux appels hors
+de l'écran, section~\ref{sec:basic-verif}). Le sprite est dessiné
+par-dessus l'écran, masque compris : la routine ne sauvegarde pas le
+décor qu'elle recouvre.
+
+\subsection{Le programme d'exemple}
+\label{sec:basic-ql-exemple}
+
+Sauf avec \lstinline{--opt exemple=non}, le programme se termine par un
+exemple qui anime le \textbf{premier sprite} :
+\begin{itemize}
+  \item \texttt{WINDOW \#1,512,256,0,0} agrandit la fenêtre~\texttt{\#1}
+    du SuperBASIC à tout l'écran, \texttt{PAPER \#1,0} lui donne un fond
+    noir et \texttt{CLS \#1} l'efface ;
+  \item position au centre de l'écran, abscisse ramenée au mot :
+    $x = (512-24)/2 = 244$, ramené à~240, et $y = (256-12)/2 = 122$ ;
+  \item une boucle \texttt{REPeat anime} \ldots{} \texttt{END REPeat
+    anime}, sans fin, autour d'une boucle sur les frames
+    (\texttt{FOR f=0 TO 1}) ;
+  \item \texttt{BLOCK \#1,24,12,240,122,0} remplit de noir (couleur~0) le
+    rectangle du sprite, ce qui efface la frame précédente ; l'appel
+    affiche ensuite la frame~\texttt{f} ;
+  \item \texttt{PAUSE 6} attend 6~cinquantièmes de seconde : $50/8$,
+    arrondi, pour la cadence de 8~images par seconde de la première
+    animation (QL européen, à 50~Hz) ;
+  \item \kbd{Ctrl}+\kbd{Espace}, la touche d'interruption du QL, arrête le
+    programme.
+\end{itemize}
+
+\begin{attention}[Fenêtres en points du MODE~4]
+Les fenêtres et les rectangles du SuperBASIC (\texttt{WINDOW},
+\texttt{BLOCK}) se décrivent toujours en points du MODE~4, sur 512 de
+large, même en MODE~8 ; les paramètres de \texttt{SPRITE} et de
+\texttt{CALL a+4}, eux, sont en points du mode. En MODE~8, l'exemple
+double donc l'abscisse et la largeur de \texttt{BLOCK}. Sortie réelle
+pour la balle convertie en MODE~8 (\menu{Machine}{Convertir…}) et
+exportée par \id{ql-basic} :
+\begin{lstlisting}
+40 MODE 8
+50 a=RESPR(852)
+…
+180     BLOCK #1,48,12,232,122,0
+190     CALL a+4,0,116,122,f
+\end{lstlisting}
+La balle de 24~points du MODE~8 fait 6~mots par ligne (frames de
+288~octets, bloc de 852~octets) ; elle est centrée en $x = 116$
+($(256-24)/2$, multiple de~4), soit 232 en points du MODE~4. Cette règle
+a été vérifiée en exécutant les programmes d'exemple : avec un sprite
+dont les deux frames occupent des moitiés différentes, les deux moitiés
+ne sont jamais affichées ensemble.
+\end{attention}
+
+\begin{attention}[Effacement provisoire]
+\texttt{BLOCK} remplit le rectangle de noir : le décor sous le sprite est
+perdu. La sauvegarde et la restauration du fond seront ajoutées dans une
+prochaine version, pour toutes les machines traitées.
+\end{attention}
+
+\subsection{Ajouter son propre programme}
+\label{sec:basic-ql-ajout}
+
+Exportez \emph{sans} exemple :
+\begin{lstlisting}
+$ sprite-cli export balle.rsprite --format ql-basic-ext --out jeu --opt exemple=non
+\end{lstlisting}
+Le programme s'arrête alors après le chargement (et le \texttt{CALL a} de
+la famille~B), en passant sur les \texttt{DATA}. Écrivez votre programme
+\emph{après} les \texttt{DATA}, avec des numéros plus grands : c'est
+ainsi que la vérification ajoute ses propres lignes
+(section~\ref{sec:basic-verif}). Par exemple, à la suite du programme
+exporté :
+\begin{lstlisting}
+1000 WINDOW #1,512,256,0,0:PAPER #1,0:CLS #1
+1010 FOR x=0 TO 488 STEP 8
+1020   SPRITE 0,x,122,(x DIV 8) MOD 2
+1030   PAUSE 2
+1040   BLOCK #1,24,12,x,122,0
+1050 END FOR x
+\end{lstlisting}
+(syntaxe illustrative, non exécutée par le projet). La balle traverse
+l'écran en changeant de vue à chaque mot, et \texttt{BLOCK} efface
+chaque position avant la suivante ; en MODE~8, il faudrait écrire
+\texttt{BLOCK \#1,48,12,2*x,122,0}. Avec \id{ql-basic}, la ligne~1020
+deviendrait \texttt{1020 CALL a+4,0,x,122,(x DIV 8) MOD 2}. Trois
+précautions :
+\begin{itemize}
+  \item \textbf{n'exécutez le programme qu'une fois par session}
+    (\texttt{RUN} ou \texttt{LRUN}) : chaque exécution refait
+    \texttt{a=RESPR(\ldots)}, qui réserve une nouvelle zone sans rendre
+    l'ancienne, et la mémoire libre diminue jusqu'à la réinitialisation
+    de la machine. Pour relancer votre partie sans recharger les
+    \texttt{DATA}, tapez \texttt{GOTO 1000} (numéro de sa première
+    ligne ; procédé standard, non essayé) ;
+  \item gardez la variable~\texttt{a} (famille~A) : elle seule donne
+    l'adresse du bloc ; les variables du chargeur (\texttt{n},
+    \texttt{p}, \texttt{l}, \texttt{d\$}, \texttt{c}, \texttt{s},
+    \texttt{i}, \texttt{v}, et \texttt{k} en décimal) sont libres
+    ensuite ;
+  \item ne donnez pas le nom \texttt{SPRITE} à une procédure ou à une
+    variable de votre programme (famille~B), et n'écrivez pas dans la
+    zone du bloc (\texttt{POKE} entre \texttt{a} et \texttt{a} + taille
+    du bloc $-$~1).
+\end{itemize}
+
+\subsection{Options de \id{ql-basic} et \id{ql-basic-ext}}
+\label{sec:basic-ql-options}
+
+Les options se donnent comme pour le CPC (\lstinline{--opt clé=valeur},
+section~\ref{sec:basic-options}). Il n'y a pas d'option \id{adresse} :
+c'est \texttt{RESPR} qui choisit l'adresse du bloc, à l'exécution.
+\lstinline{sprite-cli exporters --options} les affiche (extrait, sortie
+réelle ; la même liste suit \id{ql-basic-ext}) :
+\begin{lstlisting}
+$ sprite-cli exporters balle.rsprite --options
+…
+ql-basic       Sinclair QL : programme SuperBASIC (routine en DATA, CALL)   validé par émulateur
+    --opt ligne=…  premier numéro de ligne (32 767 au plus) (défaut : 10)
+    --opt pas=…  pas de numérotation (défaut : 10)
+    --opt exemple=…  ajouter le programme d'exemple (oui/non) (défaut : oui)
+    --opt data=…  forme des DATA : auto, hex ou decimal (défaut : auto (la plus courte))
+    --opt frames=…  frames exportées de chaque sprite, « a-b » (numéros à partir de 0) (défaut : toutes)
+…
+\end{lstlisting}
+
+\begin{longtable}{@{}p{2.0cm}>{\raggedright\arraybackslash}p{4.2cm}>{\raggedright\arraybackslash}p{9.0cm}@{}}
+  \caption{Options de \id{ql-basic} et \id{ql-basic-ext}}
+    \label{tab:basic-ql-options}\\
+  \toprule
+  Option & Défaut & Effet \\
+  \midrule\endfirsthead
+  \toprule
+  Option & Défaut & Effet \\
+  \midrule\endhead
+  \id{ligne} & 10 & premier numéro de ligne (1 à 32\,767). \\
+  \id{pas} & 10 & écart entre deux numéros de ligne (1 à 1000) ; le
+    dernier numéro ne doit pas dépasser 32\,767, limite du SuperBASIC. \\
+  \id{exemple} & \texttt{oui} & \texttt{non} supprime le programme
+    d'exemple. \\
+  \id{data} & \texttt{auto} & forme des \texttt{DATA}, \texttt{auto} (le
+    texte le plus court), \texttt{hex} ou \texttt{decimal}. \\
+  \id{frames} & toutes &
+    frames exportées de chaque sprite, \texttt{a-b} ou \texttt{n},
+    numérotées à partir de~0. \\
+  \bottomrule
+\end{longtable}
+
+\paragraph{Exemple : lignes à partir de 1000 de 5 en 5, sans exemple, en
+décimal, frame~1 seulement.} Sortie réelle :
+\begin{lstlisting}
+$ sprite-cli export balle.rsprite --format ql-basic-ext --out outo --opt ligne=1000 --opt pas=5 --opt exemple=non --opt data=decimal --opt frames=1
+outo/balle_bas (2230 octets)
+outo/balle.manifest.txt (1421 octets)
+\end{lstlisting}
+Début du programme :
+\begin{lstlisting}
+1000 REMark balle - Sinclair QL (famille B, procedure SPRITE)
+1005 REMark Bloc de 420 octets en a (RESPR) ; x en points du MODE 4, y = ligne
+1010 REMark Afficher : SPRITE sprite,x,y,frame
+1015 MODE 4
+1020 a=RESPR(420)
+1025 RESTORE 1075:READ n:p=a
+1030 FOR l=1 TO n
+1035   READ k:s=0
+1040   FOR i=1 TO k
+1045     READ v:POKE p,v:p=p+1:s=s+v
+1050   END FOR i
+1055   READ c
+1060   IF s<>c THEN PRINT "Erreur ligne DATA ";1075+l*5:STOP
+1065 END FOR l
+1070 CALL a:REMark installe SPRITE
+1075 DATA 27
+1080 DATA 16,96,0,0,6,96,0,0,76,67,250,0,12,52,120,1,16,792
+\end{lstlisting}
+La vue verte devient la frame~0, seule exportée : le bloc perd
+144~octets (420 au lieu de 564). En décimal, chaque ligne porte
+16~octets, précédés de leur nombre et suivis de leur somme, comme sur
+CPC. Le manifeste recopie les options :
+\begin{lstlisting}
+options     : data=decimal, exemple=non, frames=1, ligne=1000, pas=5
+…
+balle_bas : SuperBASIC (QL, MODE 4) ; bloc de 420 octets (code 68008 indépendant de la position) en a=RESPR(420) ; CALL a installe la procédure ; SPRITE sprite,x,y,frame ; DATA en décimal (2230 caractères, 1659 en hexadécimal).
+\end{lstlisting}
+
+\paragraph{Forme des \texttt{DATA}.} Comme sur CPC
+(section~\ref{sec:basic-data}) : 32~octets par ligne en hexadécimal,
+16 en décimal, et, avec \texttt{data=auto}, le texte le plus court
+(le SuperBASIC garde le programme sous une forme interne, mais le
+fichier chargé est du texte : c'est sa taille qui est comparée). Sorties
+réelles pour la balle : 2169~caractères en hexadécimal contre 2953 en
+décimal avec \id{ql-basic-ext}, 2127 contre 2911 avec \id{ql-basic}.
+Chaque ligne \texttt{DATA} hexadécimale tient en 80~caractères environ.
+
+\subsection{Charger le programme}
+\label{sec:basic-ql-charger}
+
+\paragraph{Dans sQLux.} sQLux \cite{sqlux}, employé pour la
+vérification, présente un répertoire de l'ordinateur comme un
+Microdrive (option \texttt{-{}-device}, mode \texttt{qdos-like}, où le
+nom du fichier sur l'ordinateur est le nom QDOS sans le périphérique) et
+sait taper une ligne de SuperBASIC au démarrage
+(\texttt{-{}-boot\_cmd}). Depuis le répertoire d'export
+(\fichier{<sqlux>} désigne le répertoire où sQLux est installé, avec son
+sous-répertoire \fichier{roms/}) :
+\begin{lstlisting}
+$ mkdir mdv1 && cp out/balle_bas mdv1/
+$ <sqlux>/sqlux --romdir <sqlux>/roms --sysrom Minerva_1.98a1.bin \
+    --device "MDV1,$PWD/mdv1/,qdos-like" --boot_cmd "LRUN mdv1_balle_bas"
+\end{lstlisting}
+C'est la commande de \id{sprite-verify}, sans ses options de capture
+(\texttt{-w 1x -{}-fixaspect 0 -{}-filter 0 -{}-skip\_boot 1 -{}-sound 0
+-{}-fast\_startup 1}) ; elle n'a pas été exécutée telle quelle pour ce
+manuel. On peut aussi démarrer sQLux normalement, après avoir déclaré le
+répertoire comme \texttt{MDV1} dans son fichier \fichier{sqlux.ini}, et
+taper \texttt{LRUN mdv1\_balle\_bas} au clavier. Seule la ROM
+\textbf{Minerva}~1.98, fournie avec sQLux, a été employée ; la ROM
+d'origine de Sinclair (version JS) n'a pas été essayée.
+
+\paragraph{Autres émulateurs et vrai QL.} Le programme est un simple
+fichier texte : il suffit de le copier sur un support que QDOS sait lire
+(cartouche Microdrive, disquette, disque dur ou carte mémoire selon les
+extensions de la machine ; répertoire de l'ordinateur pour un émulateur)
+sous le nom QDOS \fichier{balle\_bas}, puis de taper \texttt{LRUN} suivi
+du nom complet : \texttt{LRUN mdv1\_balle\_bas},
+\texttt{LRUN flp1\_balle\_bas} pour le premier lecteur de disquette,
+\texttt{LRUN win1\_balle\_bas} pour le premier disque dur. Les fins de
+ligne doivent rester des LF. Ces chargements sont des procédés standard
+du QL, \textbf{non essayés} par le projet, ni sur matériel ni dans un
+autre émulateur que sQLux. On peut enfin recopier le listing au clavier :
+il ne contient que des caractères ASCII, et les sommes de contrôle
+signalent les fautes de frappe dans les \texttt{DATA}.
+
+\begin{astuce}[Garder le bloc en binaire]
+Une fois les \texttt{DATA} chargés, la commande standard
+\texttt{SBYTES mdv1\_sprites\_bin,a,564} du SuperBASIC enregistre le bloc
+(taille donnée par le manifeste) ; un programme peut ensuite le recharger,
+bien plus vite, par \texttt{a=RESPR(564):LBYTES mdv1\_sprites\_bin,a}
+(puis \texttt{CALL a} pour la famille~B). Comme le bloc est indépendant
+de la position, la nouvelle adresse rendue par \texttt{RESPR} lui
+convient. Ce procédé n'est pas produit par l'export ni vérifié par
+\id{sprite-verify}.
+\end{astuce}
+
+\subsection{Le manifeste}
+\label{sec:basic-ql-manifeste}
+
+Partie \texttt{Contenu} du manifeste de l'étape~3 (sortie réelle) :
+\begin{lstlisting}
+## Contenu
+balle_bas : SuperBASIC (QL, MODE 4) ; bloc de 564 octets (code 68008 indépendant de la position) en a=RESPR(564) ; CALL a installe la procédure ; SPRITE sprite,x,y,frame ; DATA en hexadécimal (2169 caractères, 2953 en décimal).
+sprite 0 : « balle », 24×12 points, 3 mot(s) par ligne, 2 frame(s), 144 octets par frame (masque, données)
+chargement : copier le fichier sur un microdrive ou une disquette (nom QDOS en _bas), puis LRUN mdv1_<nom>_bas ; RESPR réserve la mémoire jusqu'à la réinitialisation (RUN une seule fois par session).
+exemple à partir de la ligne 160 : premier sprite au centre, frames enchaînées (PAUSE), effacées par BLOCK.
+\end{lstlisting}
+On y trouve le mode, la taille du bloc et la ligne \texttt{RESPR},
+l'appel, la forme des \texttt{DATA} retenue avec la taille du programme
+dans les deux formes, la liste des sprites (taille, mots par ligne,
+frames, octets par frame), le chargement et la première ligne de
+l'exemple. L'en-tête indique le statut \enquote{validé par émulateur}
+et, s'il y en a, les options.
+
 \section{Vérification}
 \label{sec:basic-verif}
 
@@ -2974,18 +3524,50 @@ petcat (identiques). Rien n'a
 été essayé sur un C64 réel, ni sur un modèle NTSC.
 \end{verif}
 
+\begin{verif}
+\id{ql-basic} et \id{ql-basic-ext} sont \textbf{validés par émulateur}
+(28 novembre 2026, sQLux \cite{sqlux} avec la ROM Minerva~1.98 ; la ROM
+d'origine de Sinclair, version JS, n'est pas installée et n'a donc pas
+été essayée). La commande \lstinline{cargo run -p sprite-verify -- ql-basic}
+exporte sans exemple, pour chaque famille et chaque mode, le sprite de
+test de la vérification du QL avec une seconde frame (des points rendus
+transparents en plus), complète le programme par des lignes qui
+remplissent d'un mot de fond (\texttt{POKE\_W}) un rectangle autour de
+deux positions, affichent la frame~0 puis la frame~1
+(\texttt{CALL a+4,\ldots} ou \texttt{SPRITE \ldots}) et appellent la
+routine hors de l'écran (au bord droit et en bas), hors table (sprite~5,
+frame~7) et avec des coordonnées négatives (zones témoins remplies là où
+elle dessinerait) ; le programme est placé dans le
+répertoire monté comme \texttt{MDV1} et lancé par
+\texttt{LRUN mdv1\_verif\_bas}. La fenêtre de sQLux (512×256, échelle~1)
+est comparée exactement, dans les rectangles, au modèle
+\enquote{(fond AND masque) OR données} : \textbf{0 point différent dans
+les quatre cas} (familles A et~B, MODE~4 et MODE~8 ; le dernier avec des
+\texttt{DATA} en décimal). Le message \enquote{bad parameter} de
+\texttt{SPRITE} n'est pas exercé, et seule la ROM Minerva a été
+essayée. Le code du bloc est
+en outre comparé, par un test, à son assemblage par
+\texttt{vasmm68k\_mot -m68008}. Les programmes d'exemple ont été lancés à
+la main dans les quatre configurations avec un sprite à deux frames
+(moitié gauche, puis moitié droite) : sprite centré, et jamais les deux
+moitiés à la fois, ce qui montre que l'effacement par \texttt{BLOCK}
+couvre bien le sprite, en MODE~8 comme en MODE~4. Rien n'a été essayé sur
+un QL réel, ni dans un autre émulateur.
+\end{verif}
+
 \section{Limites}
 \label{sec:basic-limites}
 
 \begin{itemize}
-  \item \textbf{Quatre machines} : Amstrad CPC 464/664/6128, modes 0,
+  \item \textbf{Cinq machines} : Amstrad CPC 464/664/6128, modes 0,
     1 et~2, ZX Spectrum 48K (128K en mode~48), MSX (sprites matériels
     du MSX1, du MSX2, du MSX2+ et du turbo~R ; modes bitmap SCREEN~5 à~8,
-    10 et~12 du MSX2, du MSX2+ et du turbo~R) et Commodore~64 (sprites
-    matériels, haute résolution et multicolore). Le \textbf{CPC Plus}
+    10 et~12 du MSX2, du MSX2+ et du turbo~R), Commodore~64 (sprites
+    matériels, haute résolution et multicolore) et Sinclair QL (MODE~4 et
+    MODE~8). Le \textbf{CPC Plus}
     n'est pas proposé : ses encres sont celles de l'ASIC, que \texttt{INK}
-    ne sait pas programmer. Famille~C hors Spectrum, famille~D hors MSX et
-    C64, et autres machines : prévus.
+    ne sait pas programmer. Famille~B hors CPC et QL, famille~C hors
+    Spectrum, famille~D hors MSX et C64, et autres machines : prévus.
   \item \textbf{Pas de découpage} aux bords de l'écran : un sprite qui
     dépasserait n'est pas dessiné du tout.
   \item \textbf{Pas de sauvegarde du fond} : le sprite recouvre l'écran,
@@ -3011,7 +3593,8 @@ petcat (identiques). Rien n'a
     par sprite. Pour \id{zx-boriel}, la limite dépend du compilateur et n'a
     pas été mesurée.
   \item La position est arrondie à l'octet (2, 4 ou 8 points selon le
-    mode du CPC, 8 points sur Spectrum) : pas de décalage au point près.
+    mode du CPC, 8 points sur Spectrum), ou au mot de 16~bits sur QL
+    (8~points en MODE~4, 4 en MODE~8) : pas de décalage au point près.
   \item Sur Spectrum, la routine écrit les \textbf{attributs} de tous les
     blocs que couvre le sprite, y compris ceux de ses parties
     transparentes : le décor y prend les couleurs du sprite, et ces blocs
@@ -3058,6 +3641,16 @@ petcat (identiques). Rien n'a
     sprites matériels ne modifiant pas l'écran, la sauvegarde du fond
     prévue pour les familles A et~B ne concerne pas ces exporteurs. Rien
     n'a été essayé sur un modèle NTSC ni sur un C64 réel.
+  \item \textbf{Sinclair QL} (\id{ql-basic}, \id{ql-basic-ext}) : la
+    zone réservée par \texttt{RESPR} n'est jamais rendue (une exécution
+    par session) ; pas de découpage aux bords, pas de sauvegarde du fond
+    (l'exemple efface par \texttt{BLOCK}, en noir) ; écran en
+    \texttt{\$20000} seulement (le second écran et le bit de clignotement
+    du MODE~8 ne sont pas gérés) ; au plus 65\,535 sprites, frames par
+    sprite et octets par frame, et des sprites de 64~mots × 256~lignes au
+    plus ; la taille maximale du bloc, qui dépend de la mémoire de la
+    machine, n'a pas été mesurée. Le délai de l'exemple suppose un QL à
+    50~Hz. Seule la ROM Minerva~1.98 a été essayée (dans sQLux).
 \end{itemize}
 
 \section{Dépannage}
@@ -3120,7 +3713,8 @@ erreur : export non pris en charge : le bloc &A500–&A7E2 dépasse HIMEM (&A67B
     \id{hw-sprite-m2} du MSX2, du MSX2+ ou du turbo~R), ni un projet MSX2,
     MSX2+ ou turbo~R dans un mode bitmap (\id{sw-screen5} à
     \id{sw-screen8}, \id{sw-yae}, \id{sw-yjk}), ni un projet
-    Commodore~64 (\id{hw-hires}, \id{hw-multicolor}) : pour le CPC Plus,
+    Commodore~64 (\id{hw-hires}, \id{hw-multicolor}), ni un projet
+    Sinclair QL (\id{sw-mode4}, \id{sw-mode8}) : pour le CPC Plus,
     ils ne sont pas encore disponibles ; pour une autre machine, ils sont
     prévus.
 \end{description}
@@ -3362,4 +3956,83 @@ erreur : export non pris en charge : sprite « bis » : couleurs partagées $D02
     dans les blocs ; relancez par \texttt{RUN} et gardez la ligne
     \texttt{poke 52,\ldots:clr:v=53248} du programme
     (section~\ref{sec:basic-c64-ajout}).
+\end{description}
+
+\paragraph{Spécifique au Sinclair QL.}
+\label{sec:basic-ql-depannage}
+\begin{description}
+  \item[\enquote{dépassent la mémoire d'un QL de base}] Le programme et
+    le bloc réunis dépassent 60\,000~octets, place que l'export garde pour
+    un QL de 128~Kio (écran et système compris). Message réel, pour quatre
+    frames de 512×64 points exportées avec \lstinline{--opt pas=1} :
+    \enquote{\texttt{programme (168292 octets) et bloc (65812 octets)
+    dépassent la mémoire d'un QL de base (environ 60000 octets) : réduire
+    le nombre de frames (-{}-opt frames=) ou de sprites}}. Sans
+    \lstinline{--opt pas=1}, ce projet est refusé plus tôt : ses lignes
+    dépasseraient le numéro 32\,767.
+  \item[\enquote{Erreur ligne DATA 260}] La somme des octets de la
+    ligne~260 ne correspond pas (listing mal recopié ou fichier modifié) ;
+    le programme s'arrête par \texttt{STOP}. Corrigez la ligne d'après le
+    fichier exporté. Avant de relancer par \texttt{RUN}, pensez que la
+    première exécution a déjà réservé une zone par \texttt{RESPR}, qui ne
+    sera pas rendue (voir ci-dessous).
+  \item[\enquote{bad parameter} sur \texttt{SPRITE}] La procédure n'a pas
+    reçu exactement quatre paramètres : \texttt{SPRITE sprite,x,y,frame}
+    (section~\ref{sec:basic-ql-appel}).
+  \item[\texttt{SPRITE} n'est pas reconnu] La procédure n'est pas
+    reliée : le programme vient de \id{ql-basic} (famille~A, qui ne relie
+    rien ; utilisez \texttt{CALL a+4,\ldots}), ou il n'a pas été exécuté
+    jusqu'à la ligne \texttt{CALL a}, ou la machine a été réinitialisée.
+    Exécutez le programme, ou utilisez \id{ql-basic-ext}.
+  \item[La mémoire libre diminue à chaque \texttt{RUN}] C'est
+    \texttt{RESPR} : chaque exécution réserve une nouvelle zone, jamais
+    rendue. N'exécutez le programme qu'une fois par session ; pour
+    relancer votre propre partie, faites un \texttt{GOTO} vers sa
+    première ligne ; pour tout récupérer, réinitialisez la machine
+    (section~\ref{sec:basic-ql-ajout}).
+  \item[\texttt{LRUN} ne trouve pas le fichier] Le nom QDOS est celui de
+    l'export, \fichier{<nom>\_bas}, précédé du périphérique :
+    \texttt{LRUN mdv1\_balle\_bas}. Dans sQLux, le fichier doit être dans
+    le répertoire déclaré par \texttt{-{}-device MDV1,\ldots/,qdos-like}
+    (ou dans \fichier{sqlux.ini}), sous ce même nom, sans extension
+    (section~\ref{sec:basic-ql-charger}).
+  \item[\enquote{numéros de ligne au-delà de 32 767}] Le SuperBASIC s'arrête à 32\,767 : diminuez \id{ligne}
+    ou \id{pas}. Une valeur de \id{ligne} trop grande est refusée dès
+    l'option (sorties réelles) :
+\begin{lstlisting}
+$ sprite-cli export balle.rsprite --format ql-basic --out x --opt ligne=40000
+erreur : export non pris en charge : option ligne : 40000 hors de 1–32767
+$ sprite-cli export balle.rsprite --format ql-basic --out x --opt ligne=32760
+erreur : export non pris en charge : numéros de ligne au-delà de 32 767 : réduire --opt pas ou --opt ligne
+\end{lstlisting}
+  \item[\enquote{option « adresse » inconnue de « ql-basic »}] C'est
+    normal : \texttt{RESPR} choisit l'adresse à l'exécution ; la liste des
+    options valides suit le message. Sortie réelle :
+\begin{lstlisting}
+$ sprite-cli export balle.rsprite --format ql-basic --out x --opt adresse=1000
+erreur : export non pris en charge : option « adresse » inconnue de « ql-basic » (options : ligne, pas, exemple, data, frames)
+\end{lstlisting}
+  \item[\enquote{sprite « balle » : aucune frame dans l'intervalle
+    demandé}] L'intervalle de \lstinline{--opt frames=} ne contient
+    aucune frame de ce sprite (ici \lstinline{--opt frames=2-3} pour un
+    sprite de deux frames, numérotées 0 et~1).
+  \item[Le sprite ne s'affiche pas] Vérifiez les paramètres : numéros de
+    sprite et de frame à partir de~0, $x$ en points du mode (0 à~511 en
+    MODE~4, 0 à~255 en MODE~8), $y$ de 0 à~255 compté depuis le haut,
+    sprite entièrement dans l'écran ; avec \texttt{CALL a+4}, quatre
+    paramètres, et la variable~\texttt{a} du programme
+    (section~\ref{sec:basic-ql-appel}). Un appel invalide ne produit aucun
+    message.
+  \item[Le sprite est décalé de quelques points] $x$ est ramené au mot :
+    multiple de 8~points en MODE~4, de 4 en MODE~8.
+  \item[En MODE~8, \texttt{BLOCK} n'efface que la moitié du sprite, ou à
+    côté] Les fenêtres et rectangles se décrivent en points du MODE~4 :
+    doublez l'abscisse et la largeur de \texttt{BLOCK}, pas celles de
+    \texttt{SPRITE} (section~\ref{sec:basic-ql-exemple}).
+  \item[Un rectangle noir entoure le sprite dans l'exemple] C'est le
+    \texttt{BLOCK} qui efface la frame précédente ; sans sauvegarde du
+    fond, c'est le moyen retenu.
+  \item[Le sprite laisse une traînée] La routine ne sauvegarde pas le
+    fond : effacez l'ancienne position (\texttt{BLOCK}, ou redessin du
+    décor) avant d'afficher la nouvelle.
 \end{description}

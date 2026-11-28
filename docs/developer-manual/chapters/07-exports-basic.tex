@@ -13,7 +13,10 @@
 % [msx-basic] ; C64 : basic/c64.rs, native/c64_prg.rs,
 % basic::data_payloads_per_line, export.rs (C64BasicSprites, C64Basic,
 % c64_basic_export, C64_BASIC_OPTIONS), sprite-verify/src/c64_basic.rs,
-% [c64-basic] de verification.md ;
+% [c64-basic] de verification.md ; Sinclair QL : basic/ql.rs (QLB_SOURCE,
+% QLB_CODE, blob, program), asm.rs (QL_DRAW_MASKED), export.rs (QlBasic,
+% QlBasicExt, ql_basic_export, QL_BASIC_OPTIONS),
+% sprite-verify/src/ql_basic.rs, [ql-basic] de verification.md ;
 % décisions : ADR-050, docs/requirements/proposition-export-basic.md.
 \section{Programmes BASIC (hors cahier, 28~novembre 2026)}
 \label{sec:exp-basic}
@@ -25,8 +28,8 @@ décisions de l'utilisateur et l'avancement sont tenus dans
 \fichier{docs/requirements/proposition-export-basic.md} (§§~7 et~8) ; la
 décision d'architecture est ADR-050 ; l'exigence est la ligne F34 de
 \fichier{traceability.md} ; la vérification est consignée sous
-\code{[cpc-basic]}, \code{[zx-basic]}, \code{[msx-basic]} et
-\code{[c64-basic]} dans \fichier{verification.md}. La
+\code{[cpc-basic]}, \code{[zx-basic]}, \code{[msx-basic]},
+\code{[c64-basic]} et \code{[ql-basic]} dans \fichier{verification.md}. La
 proposition distingue quatre familles de programmes
 (tableau~\ref{tab:basic-families}) ; la première machine traitée est
 l'Amstrad CPC (464, 664, 6128), dans les familles~A et~B, en modes 0, 1
@@ -36,12 +39,15 @@ familles~A et~C (section~\ref{sec:basic-zx-archi}), la troisième le MSX
 (section~\ref{sec:basic-msx-archi}) puis, pour les modes bitmap du MSX2
 et de ses successeurs, dans la famille~A
 (section~\ref{sec:basic-msx-a-archi}), la quatrième le Commodore~64,
-dans les familles~D et~A (section~\ref{sec:basic-c64-archi}), toutes
-quatre avec le statut \enquote{validé par émulateur} (cpcec,
+dans les familles~D et~A (section~\ref{sec:basic-c64-archi}), la
+cinquième le Sinclair QL, dans les familles~A et~B
+(section~\ref{sec:basic-ql-archi}), toutes cinq avec le statut
+\enquote{validé par émulateur} (cpcec,
 section~\ref{sec:verif-cpc-basic} ; ZXSEC,
 section~\ref{sec:basic-zx-verif} ; msxec et openMSX,
 sections~\ref{sec:basic-msx-verif} et~\ref{sec:basic-msx-a-verif} ;
-VICE, section~\ref{sec:basic-c64-verif}).
+VICE, section~\ref{sec:basic-c64-verif} ; sQLux,
+section~\ref{sec:basic-ql-verif}).
 
 \begin{table}[htbp]
   \centering
@@ -52,8 +58,8 @@ VICE, section~\ref{sec:basic-c64-verif}).
     \toprule
     Famille & Principe & État \\
     \midrule
-    A.~Routine en \code{DATA} & la routine assembleur déjà validée et les données des sprites sont écrites en lignes \code{DATA} ; un chargeur les place en mémoire par \code{POKE}, puis le BASIC appelle la routine (\code{CALL}, \code{USR}, \code{SYS}\dots) avec n° de sprite, position et n° de frame & CPC : \code{cpc-basic} ; Spectrum : \code{zx-basic} ; MSX2 et suivants, modes bitmap : \code{msx-basic} (\code{DEFUSR}, \code{USR}) ; C64 : \code{c64-basic} (\code{SYS 49152}) \\
-    B.~Extension du BASIC & la routine devient une nouvelle instruction, quand la machine le permet & CPC : \code{cpc-basic-ext} (RSX \code{|SPRITE}) \\
+    A.~Routine en \code{DATA} & la routine assembleur déjà validée et les données des sprites sont écrites en lignes \code{DATA} ; un chargeur les place en mémoire par \code{POKE}, puis le BASIC appelle la routine (\code{CALL}, \code{USR}, \code{SYS}\dots) avec n° de sprite, position et n° de frame & CPC : \code{cpc-basic} ; Spectrum : \code{zx-basic} ; MSX2 et suivants, modes bitmap : \code{msx-basic} (\code{DEFUSR}, \code{USR}) ; C64 : \code{c64-basic} (\code{SYS 49152}) ; QL : \code{ql-basic} (\code{CALL a+4}) \\
+    B.~Extension du BASIC & la routine devient une nouvelle instruction, quand la machine le permet & CPC : \code{cpc-basic-ext} (RSX \code{|SPRITE}) ; QL : \code{ql-basic-ext} (procédure résidente \code{SPRITE}) \\
     C.~BASIC \enquote{moderne} & source pour un compilateur (ugBASIC, Boriel ZX Basic\dots) & Spectrum : \code{zx-boriel} (Boriel ZX Basic) ; ugBASIC compilé pour la cible \code{cpc}, sans exporteur \\
     D.~Instructions natives & instructions de sprites du BASIC d'origine (MSX \code{PUT SPRITE}, TI \code{CALL SPRITE}\dots), sans routine & MSX : \code{msx-basic-sprites} (\code{SPRITE\$}, \code{PUT SPRITE}, \code{COLOR SPRITE\$}) ; C64 : \code{c64-basic-sprites} (registres du VIC-II écrits par \code{POKE}, sous-programme \code{GOSUB}) \\
     \bottomrule
@@ -4134,12 +4140,13 @@ de \code{c64/hw-multicolor} et exige un manifeste et des fichiers
 identiques (déterminisme) ; \code{base\_exporter\_skips\_basic\_programs}
 vérifie qu'aucun mode n'a un export BASIC pour source des exports de code
 (pour le C64, \code{c64-raw} reste la source, \code{C64Raw} précédant les
-deux exporteurs dans \code{EXPORTERS}). Ne sont couverts par aucun test :
-le refus d'un programme qui atteindrait les blocs, celui de plus de
-63~sprites et des numéros au-delà de 63\,999, le refus de couleurs
-partagées différentes entre deux sprites multicolores, et le refus d'un
-nom contenant un caractère sans équivalent PETSCII
-(section~\ref{sec:c64-prg}). La cible \code{c64-basic} de
+deux exporteurs dans \code{EXPORTERS}). Depuis la relecture du
+28~novembre 2026, \code{sys\_program\_and\_errors} couvre aussi le refus
+de plus de 63~sprites, des numéros au-delà de 63\,999 et d'un programme
+qui atteindrait les blocs (60~frames), ainsi que les noms longs ou sans
+équivalent PETSCII (\code{c64\_text}) ; \code{c64\_basic\_exports}
+couvre le refus de couleurs partagées différentes et le remplacement des
+caractères d'un nom de projet (section~\ref{sec:c64-prg}). La cible \code{c64-basic} de
 \crate{sprite-verify} n'a pas de test unitaire ; elle demande
 \code{x64sc} (VICE, ROM du C64 et palette \fichier{pepto-pal.vpl}
 fournies avec VICE) et le serveur Xephyr, mais ni petcat, ni vasm, ni
@@ -4150,7 +4157,7 @@ tableau~\ref{tab:test-counts}), petcat 3.7.1 et
 \code{matches\_petcat\_tool} et \code{routine\_matches\_vasm} ont pu
 comparer réellement (leur exécution effective n'est pas distinguable dans
 le décompte, un test sans outil réussissant aussi) ; la cible a donné
-0~pixel différent dans les quatre cas.
+0~pixel différent dans les cinq cas.
 
 \paragraph{Réutiliser la tranche C64.}
 \begin{itemize}
@@ -4173,6 +4180,916 @@ le décompte, un test sans outil réussissant aussi) ; la cible a donné
 \end{itemize}
 
 % ---------------------------------------------------------------------------
+\subsection{Sinclair QL : architecture de la tranche (familles~A et~B)}
+\label{sec:basic-ql-archi}
+
+La cinquième machine traitée (28~novembre 2026, ADR-050, section
+\code{[ql-basic]} de \fichier{verification.md}) est le Sinclair QL, ajouté
+hors cahier avec ses deux modes logiciels \code{sinclair-ql/sw-mode4}
+(512×256, 4~couleurs) et \code{sw-mode8} (256×256, 8~couleurs ;
+sections~\ref{sec:mat-ql} et~\ref{sec:exp-ql}). Le SuperBASIC n'a aucune
+instruction de sprite, mais il sait réserver de la mémoire
+(\code{RESPR}), appeler du code machine avec des paramètres (\code{CALL})
+et accueillir de nouveaux mots-clés, les \textbf{procédures résidentes}.
+ADR-050 en tire deux exporteurs, tous deux au statut
+\code{EmulatorVerified} (section~\ref{sec:basic-ql-verif}), qui chargent
+\emph{le même bloc} :
+
+\begin{itemize}
+  \item \code{ql-basic} (\textbf{famille~A}) :
+    \code{CALL a+4,sprite,x,y,frame}, \code{CALL} passant ses quatre
+    paramètres entiers dans D1 à~D4 ;
+  \item \code{ql-basic-ext} (\textbf{famille~B}) : \code{CALL a} relie au
+    SuperBASIC la procédure \code{SPRITE} (vecteur \code{BP.INIT},
+    \hex{\$110}) ; \code{SPRITE sprite,x,y,frame} lit ensuite ses quatre
+    entiers par \code{CA.GTINT} (\hex{\$112}) et refuse un autre nombre de
+    paramètres.
+\end{itemize}
+
+Deux choix distinguent cette tranche des précédentes (ADR-050, puce
+\enquote{Sinclair QL}). Le 68008 permet un code \textbf{indépendant de la
+position} (branchements et adressage relatifs au compteur ordinal) : le
+bloc est copié tel quel à l'adresse que rend \code{RESPR}, sans liste de
+relogement, ni à l'export (CPC, Spectrum) ni à l'exécution (MSX,
+famille~A) ; la section~\ref{sec:basic-ql-blob} montre pourquoi. Le
+SuperBASIC se charge en \textbf{texte} (\code{LRUN} d'un fichier ASCII à
+fins de ligne LF) : ni tokeniseur, ni conteneur. Références :
+\emph{QL Technical Guide}~\cite{ql-techguide} (\code{RESPR}, \code{CALL},
+vecteurs \code{BP.INIT} et \code{CA.GTINT}), cité par le commentaire de
+module, et les lignes de \code{[ql-basic]} ; sQLux~\cite{ql-sqlux} pour la
+vérification.
+
+Le code se répartit ainsi (figure~\ref{fig:basic-ql},
+tableau~\ref{tab:basic-ql-api}) :
+
+\begin{itemize}
+  \item \fichier{basic/ql.rs} (\code{basic::ql}, module nouveau) : source
+    du préambule (\code{QLB\_SOURCE}) et octets du préambule suivi des
+    routines (\code{QLB\_CODE}, 260~octets), famille (\code{Family}),
+    données d'un sprite (\code{SpriteData}), bloc complet (\code{blob}),
+    exemple, paramètres et programme produit (\code{Example},
+    \code{Params}, \code{Generated}), génération (\code{program}, fonction
+    privée \code{text}) ;
+  \item \fichier{basic/mod.rs} : déclaration \code{pub mod ql} ; les
+    fonctions communes (\code{Program}, \code{data\_payloads},
+    \code{data\_choice}, \code{numbering}, \code{ascii\_text}) servent
+    telles quelles, avec 32~octets par ligne \code{DATA} en hexadécimal et
+    16 en décimal ;
+  \item \fichier{asm.rs} : \code{QL\_DRAW\_MASKED} (routines
+    \code{ql\_draw\_masked} et \code{ql\_scr\_addr} de \code{ql-asm},
+    listing~\ref{lst:ql-draw}), réutilisée sans modification et
+    assemblée à la suite du préambule ;
+  \item \fichier{export.rs} : exporteurs \code{QlBasic} et
+    \code{QlBasicExt}, placés après \code{QlAsm} dans \code{EXPORTERS}, qui
+    déclarent \code{is\_basic\_program()} et partagent les options
+    (constante privée \code{QL\_BASIC\_OPTIONS}) et la fonction privée
+    \code{ql\_basic\_export(ctx, family)}.
+\end{itemize}
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/fig-basic-ql.tex}}
+  \caption[Export SuperBASIC du QL : chaîne, bloc et appels]{Export
+    SuperBASIC du Sinclair QL. En haut, la chaîne d'export
+    (\code{ql\_basic\_export}, \code{basic::ql::program}). Au milieu, le
+    bloc copié en \code{a} pour le programme réel de la cible
+    \code{ql-basic} (listing~\ref{lst:basic-ql-program} ; un sprite de
+    4~mots sur 16~lignes, deux frames) : code à l'échelle avec ses deux
+    points d'entrée (\code{+0}, \code{+4}), décalages des étiquettes relevés
+    dans le listing de vasm, liens internes tous relatifs au compteur
+    ordinal ; table et frames hors échelle, octets du programme réel. En
+    bas, les appels des familles~A et~B jusqu'à la routine de
+    \code{ql-asm}.}
+  \label{fig:basic-ql}
+\end{figure}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Éléments publics du module \code{basic::ql}.}
+  \label{tab:basic-ql-api}
+  \begin{tabularx}{\linewidth}{@{}p{4.6cm}X@{}}
+    \toprule
+    Élément & Rôle \\
+    \midrule
+    \code{basic::ql::QLB\_SOURCE} & source vasm (\code{vasmm68k\_mot -m68008}) du préambule \code{qlb}, à assembler avant \code{QL\_DRAW\_MASKED}, puis \code{even} et l'étiquette \code{qlb\_table} (listing~\ref{lst:qlb-source}) \\
+    \code{basic::ql::QLB\_CODE} & \code{[u8; 260]} : octets assemblés du préambule et des deux routines, sans la table ; identiques à toute adresse \\
+    \code{basic::ql::Family} & \code{Call} (\code{CALL a+4,sprite,x,y,frame}, famille~A), \code{Procedure} (procédure résidente \code{SPRITE}, famille~B) \\
+    \code{basic::ql::SpriteData} & frames \code{ql-linear} masquées (mot de masque, mot de données\dots), largeur en mots (1--64), hauteur en lignes (1--256) \\
+    \code{basic::ql::blob} & bloc complet, gros-boutiste : \code{QLB\_CODE}, table, frames (tableau~\ref{tab:vec-qlb-table}) ; refuse plus de 65\,535~sprites ou frames et une frame de plus de 65\,535~octets \\
+    \code{basic::ql::Example} & exemple : largeur en points du mode, hauteur, frames du premier sprite, images par seconde \\
+    \code{basic::ql::Params} & famille, MODE~8 (sinon MODE~4), premier numéro, pas, forme des \code{DATA} imposée, exemple, sprites, titre ASCII \\
+    \code{basic::ql::Generated} & texte (fins de ligne \code{\textbackslash n}), forme retenue, taille du texte dans l'autre forme, taille du bloc, première ligne de l'exemple \\
+    \code{basic::ql::program} & engendre le programme ; refuse un sprite de 0 ou plus de 64~mots, de 0 ou plus de 256~lignes, les refus de \code{blob}, des numéros au-delà de 32\,767 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{lstlisting}[language=Rust,caption={Interface de \code{basic::ql}
+  (structures et signatures copiées du source, corps omis, constantes
+  abrégées).},label={lst:basic-ql-api}]
+pub const QLB_SOURCE: &str = r#"; qlb : … "#;
+pub const QLB_CODE: [u8; 260] = [0x60, 0x00, 0x00, 0x06, /* … */ 0x4E, 0x75];
+
+/// Famille du programme.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Family {
+    /// `CALL a+4,sprite,x,y,frame`.
+    Call,
+    /// Procédure résidente `SPRITE sprite,x,y,frame`.
+    Procedure,
+}
+
+/// Sprite exporté.
+#[derive(Debug, Clone)]
+pub struct SpriteData {
+    /// Frames `ql-linear` masquées (mot de masque, mot de données…).
+    pub frames: Vec<Vec<u8>>,
+    /// Largeur en mots (1–64).
+    pub words: u16,
+    /// Hauteur en lignes (1–256).
+    pub height: u16,
+}
+
+/// Exemple : premier sprite animé au centre.
+#[derive(Debug, Clone)]
+pub struct Example {
+    /// Largeur en points du mode.
+    pub width: u32,
+    /// Hauteur.
+    pub height: u32,
+    /// Frames du premier sprite.
+    pub frames: u32,
+    /// Images par seconde.
+    pub fps: f32,
+}
+
+/// Paramètres de génération.
+#[derive(Debug, Clone)]
+pub struct Params<'a> {
+    /// Famille.
+    pub family: Family,
+    /// MODE 8 (sinon MODE 4).
+    pub mode8: bool,
+    /// Premier numéro de ligne.
+    pub start: u32,
+    /// Pas de numérotation.
+    pub step: u32,
+    /// Forme des `DATA` (sinon la plus courte).
+    pub data: Option<DataFormat>,
+    /// Exemple éventuel.
+    pub example: Option<Example>,
+    /// Sprites.
+    pub sprites: &'a [SpriteData],
+    /// Titre (ASCII).
+    pub title: &'a str,
+}
+
+/// Programme engendré.
+#[derive(Debug, Clone)]
+pub struct Generated {
+    /// Texte SuperBASIC (fins de ligne `\n`, comme le QL).
+    pub text: String,
+    /// Forme des `DATA` retenue.
+    pub data: DataFormat,
+    /// Taille du texte avec l'autre forme.
+    pub other_len: usize,
+    /// Taille du bloc.
+    pub blob_len: usize,
+    /// Première ligne de l'exemple.
+    pub example_line: Option<u32>,
+}
+
+pub fn blob(mode8: bool, sprites: &[SpriteData]) -> Result<Vec<u8>, FormatError>
+pub fn program(p: &Params<'_>) -> Result<Generated, FormatError>
+\end{lstlisting}
+
+\paragraph{Contrôles de l'exporteur.} \code{ql\_basic\_export} tient le
+mode pour le MODE~8 si son identifiant est \code{sw-mode8} (4~points par
+mot, sinon~8). Pour chaque sprite de la portée, il lit les codes matériels
+(\code{ColorContext::for\_sprite}), retient les frames de
+\code{scoped\_frames} (toutes les animations du sprite, dans l'ordre) dont
+le rang est dans l'intervalle de l'option \code{frames}
+(\code{frame\_range}), refuse un sprite sans frame dans l'intervalle en le
+nommant (\enquote{\texttt{sprite « … » : aucune frame dans l'intervalle
+demandé}}) et encode chaque frame par \code{ql::encode\_frame}, l'encodeur
+de \code{ql-linear} (mot de masque puis mot de données, tableau~\ref{tab:ql-word}) ;
+la largeur en mots est $\mathit{largeur} / 8$ ou $/ 4$, exacte puisque le
+profil impose une largeur multiple du mot. L'exemple reprend la taille du
+premier sprite, son nombre de frames retenues et le \code{fps} de sa
+première animation (8 à défaut). Le titre est
+\enquote{\code{<projet> - Sinclair QL}} (\code{basic::ascii\_text}). La
+sortie est un fichier unique, \fichier{<base>\_bas} : le souligné tient
+lieu de point dans les noms QDOS. Comme tout export natif, l'exporteur
+n'est atteint qu'avec un projet conforme (section~\ref{sec:run-export}).
+
+Le manifeste donne : le fichier, le MODE, la taille du bloc et
+\code{a=RESPR(n)}, la syntaxe d'appel (\enquote{\code{CALL
+a+4,sprite,x,y,frame}} ou \enquote{\code{CALL a installe la procédure ;
+SPRITE sprite,x,y,frame}}), la forme des \code{DATA} et les longueurs du
+texte dans les deux formes ; pour chaque sprite, sa taille, ses mots par
+ligne, ses frames et ses octets par frame ; le chargement (copie sur un
+microdrive ou une disquette, puis \code{LRUN mdv1\_<nom>\_bas} ;
+\code{RESPR} réserve la mémoire jusqu'à la réinitialisation, d'où
+\enquote{RUN une seule fois par session}) et la ligne de l'exemple.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Options des exports \code{ql-basic} et \code{ql-basic-ext}
+    (constante privée \code{QL\_BASIC\_OPTIONS}).}
+  \label{tab:ql-basic-options}
+  \begin{tabularx}{\linewidth}{@{}lp{3.0cm}X@{}}
+    \toprule
+    Option & Défaut & Valeurs et contrôle \\
+    \midrule
+    \code{ligne} & 10 & premier numéro, 1 à 32\,767 (\code{numbering(options, 32767)}) \\
+    \code{pas} & 10 & 1 à 1\,000 ; le dernier numéro doit rester $\leq 32\,767$ (\enquote{\texttt{numéros de ligne au-delà de 32 767 : réduire -{}-opt pas ou -{}-opt ligne}}) \\
+    \code{exemple} & oui & \code{flag} : avec ou sans programme d'exemple \\
+    \code{data} & auto & \code{data\_choice} : \code{auto} (texte le plus court), \code{hex}, \code{decimal} \\
+    \code{frames} & toutes & \enquote{\code{a-b}} ou \enquote{\code{n}} (\code{frame\_range}) ; un sprite sans frame dans l'intervalle est refusé \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Il n'y a pas d'option \code{adresse} : l'adresse est celle que rend
+\code{RESPR} à l'exécution ; \code{adresse=1000} est refusée comme option
+inconnue (test \code{ql\_basic\_exports}).
+
+% ---------------------------------------------------------------------------
+\subsection{Bloc 68008 indépendant de la position}
+\label{sec:basic-ql-blob}
+
+Le bloc copié en \code{a} se compose, dans l'ordre, du préambule
+\code{qlb} (\code{QLB\_SOURCE}, listing~\ref{lst:qlb-source}), des deux
+routines de \code{QL\_DRAW\_MASKED} (listing~\ref{lst:ql-draw}), d'un
+\code{even}, de la table des sprites (étiquette \code{qlb\_table}) et des
+frames. Les 260~premiers octets ne dépendent pas des sprites : c'est
+\code{QLB\_CODE}, sortie de \code{vasmm68k\_mot -m68008 -Fbin} pour
+\code{QLB\_SOURCE}, \code{QL\_DRAW\_MASKED}, \code{even} et
+\code{qlb\_table:}, que le test \code{code\_matches\_vasm} compare à
+l'assembleur (section~\ref{sec:basic-ql-tests}) ; \code{blob} y ajoute la
+table et les frames.
+
+\begin{lstlisting}[language={},caption={Préambule \code{QLB\_SOURCE}
+  (vasmm68k\_mot -m68008, syntaxe Motorola ; copie exacte de
+  \fichier{basic/ql.rs}).},label={lst:qlb-source}]
+; qlb : sprites du Sinclair QL depuis le SuperBASIC (code indépendant de
+;   la position, chargé à l'adresse rendue par RESPR).
+;   CPU 68008, vasmm68k_mot -m68008 (syntaxe Motorola).
+;   +0 : CALL a           installe la procédure SPRITE (BP.INIT, $110)
+;   +4 : CALL a+4,n,x,y,f affiche (paramètres dans D1-D4)
+;   SPRITE n,x,y,f        procédure : 4 entiers (CA.GTINT, $112)
+;   n = sprite, x en points du mode, y = ligne 0-255, f = frame ; un sprite
+;   hors table ou qui sortirait de l'écran n'est pas dessiné.
+;   Table (qlb_table) : nombre de sprites (mot), décalage x → mot (mot),
+;   puis 12 octets par sprite : données (long, depuis qlb_table), taille
+;   d'une frame (mot), frames (mot), largeur en mots, hauteur.
+qlb_base:
+        bra.w   qlb_init
+        bra.w   qlb_call
+qlb_init:
+        lea     qlb_procs(pc),a1
+        movea.w $110,a2         ; BP.INIT
+        jsr     (a2)
+        moveq   #0,d0
+        rts
+qlb_procs:
+        dc.w    1               ; procédures
+        dc.w    qlb_proc-*
+        dc.b    6,'SPRITE'
+        even
+        dc.w    0               ; fin des procédures
+        dc.w    0               ; fonctions
+        dc.w    0               ; fin des fonctions
+qlb_proc:
+        movea.w $112,a2         ; CA.GTINT : D3.W = nombre, entiers en (A6,A1.L)
+        jsr     (a2)
+        tst.l   d0
+        bne.s   .fin
+        cmpi.w  #4,d3
+        bne.s   .param
+        move.w  0(a6,a1.l),d1
+        move.w  2(a6,a1.l),d2
+        move.w  6(a6,a1.l),d4
+        move.w  4(a6,a1.l),d3
+        bsr.s   qlb_show
+        moveq   #0,d0
+.fin:   rts
+.param: moveq   #-15,d0         ; ERR.BP : mauvais paramètre
+        rts
+qlb_call:
+        bsr.s   qlb_show
+        moveq   #0,d0
+        rts
+; qlb_show : D1.W = sprite, D2.W = x, D3.W = y, D4.W = frame ; registres préservés.
+qlb_show:
+        movem.l d0-d7/a0-a3,-(sp)
+        lea     qlb_table(pc),a0
+        cmp.w   (a0),d1
+        bcc.s   .hors
+        mulu.w  #12,d1
+        lea     4(a0,d1.l),a3   ; fiche du sprite
+        cmp.w   6(a3),d4
+        bcc.s   .hors
+        movea.l a0,a2
+        adda.l  (a3),a2         ; frame 0
+        move.w  4(a3),d0
+        mulu.w  d4,d0
+        adda.l  d0,a2           ; frame demandée
+        move.w  2(a0),d0
+        lsr.w   d0,d2           ; colonne de mot
+        move.w  8(a3),d6        ; largeur en mots
+        move.w  d2,d0
+        add.w   d6,d0
+        cmpi.w  #64,d0
+        bhi.s   .hors
+        cmpi.w  #256,d3
+        bcc.s   .hors
+        move.w  10(a3),d7       ; hauteur
+        move.w  d3,d0
+        add.w   d7,d0
+        cmpi.w  #256,d0
+        bhi.s   .hors
+        move.w  d3,d0
+        move.w  d2,d1
+        bsr     ql_scr_addr
+        movea.l a2,a0
+        move.w  d6,d2
+        move.w  d7,d3
+        bsr     ql_draw_masked
+.hors:  movem.l (sp)+,d0-d7/a0-a3
+        rts
+\end{lstlisting}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Étiquettes du bloc (décalages depuis \code{a}) : listing de
+    \code{vasmm68k\_mot -quiet -m68008 -Fbin -L} produit pour cette
+    rédaction (28~novembre 2026) à partir des constantes du dépôt, dont le
+    binaire est identique (\code{cmp}) à \code{QLB\_CODE}.}
+  \label{tab:qlb-labels}
+  \small
+  \begin{tabularx}{\linewidth}{@{}lp{2.9cm}p{4.1cm}X@{}}
+    \toprule
+    Décalage & Étiquette & Premiers octets & Rôle \\
+    \midrule
+    \hex{\$000} & \code{qlb\_base} & \hex{60 00 00 06} & \code{bra.w qlb\_init} : point d'entrée de \code{CALL a} \\
+    \hex{\$004} & --- & \hex{60 00 00 4C} & \code{bra.w qlb\_call} : point d'entrée de \code{CALL a+4} \\
+    \hex{\$008} & \code{qlb\_init} & \hex{43 FA 00 0C 34 78 01 10 4E 92} & \code{lea qlb\_procs(pc),a1}, \code{movea.w \$110,a2}, \code{jsr (a2)} \\
+    \hex{\$016} & \code{qlb\_procs} & \hex{00 01 00 10 06 53 \dots} & table des procédures (tableau~\ref{tab:qlb-procs}) \\
+    \hex{\$028} & \code{qlb\_proc} & \hex{34 78 01 12 4E 92 4A 80} & \code{movea.w \$112,a2}, \code{jsr (a2)}, \code{tst.l d0} \\
+    \hex{\$052} & \code{qlb\_call} & \hex{61 04 70 00 4E 75} & \code{bsr.s qlb\_show}, \code{moveq \#0,d0}, \code{rts} \\
+    \hex{\$058} & \code{qlb\_show} & \hex{48 E7 FF F0 41 FA 00 A6} & \code{movem.l}, \code{lea qlb\_table(pc),a0} \\
+    \hex{\$0BA} & \code{ql\_draw\_masked} & \hex{48 E7 98 E0} & routine de \code{ql-asm} \\
+    \hex{\$0E0} & \code{ql\_scr\_addr} & \hex{48 E7 C0 00} & routine de \code{ql-asm} ; \code{lea \$20000,a1} en \hex{\$0F6} (\hex{43 F9 00 02 00 00}) \\
+    \hex{\$104} & \code{qlb\_table} & (table) & premier octet après \code{QLB\_CODE} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Pourquoi aucun relogement.} Toute référence à une étiquette du
+bloc y est \textbf{relative au compteur ordinal}, si bien que les octets
+assemblés ne dépendent pas de l'adresse de chargement :
+\begin{itemize}
+  \item \code{lea qlb\_procs(pc),a1} (\hex{43 FA 00 0C}) : déplacement
+    \hex{\$000C} ajouté à l'adresse du mot d'extension, \hex{\$00A}, soit
+    \hex{\$016} ; \code{lea qlb\_table(pc),a0} (\hex{41 FA 00 A6}) :
+    $\hex{\$05E} + \hex{\$A6} = \hex{\$104}$ ;
+  \item les branchements : \code{bra.w} des deux points d'entrée
+    (\hex{60 00 00 06} vers \hex{\$008}, \hex{60 00 00 4C} vers
+    \hex{\$052}), \code{bsr.s qlb\_show} (\hex{61 0E} en \hex{\$048},
+    \hex{61 04} en \hex{\$052}), \code{bsr ql\_scr\_addr} et
+    \code{bsr ql\_draw\_masked}, que vasm assemble sous la forme courte
+    (\hex{61 34} en \hex{\$0AA}, \hex{61 06} en \hex{\$0B2}) puisque la
+    cible est à moins de 128~octets, enfin les \code{bne.s}, \code{bcc.s},
+    \code{bhi.s} et les \code{dbf} des routines ;
+  \item le mot \code{dc.w qlb\_proc-*} de la table des procédures est une
+    \emph{différence} entre deux points du bloc ($\hex{\$028} - \hex{\$018}
+    = \hex{\$10}$), invariante ; les décalages des données dans la table des
+    sprites sont comptés depuis \code{qlb\_table}, pas depuis zéro.
+\end{itemize}
+Restent trois opérandes absolus, qui ne sont \emph{pas} des étiquettes du
+bloc mais des constantes de la machine, les mêmes où que soit le bloc :
+\code{movea.w \$110,a2} et \code{movea.w \$112,a2} (adressage absolu court
+des vecteurs de QDOS, \hex{34 78 01 10} et \hex{34 78 01 12}) et
+\code{lea \$20000,a1} de \code{ql\_scr\_addr} (début de l'écran,
+\hex{43 F9 00 02 00 00}). Le programme d'exemple de \code{ql-asm} est
+relogeable pour la même raison (section~\ref{sec:asm-ql}).
+
+\paragraph{Table des procédures et \code{BP.INIT}.} \code{qlb\_init}
+charge l'adresse de la table dans A1 (relative au PC), lit le mot du
+vecteur \code{BP.INIT} en \hex{\$110} dans A2 (\code{movea.w}, extension de
+signe) et l'appelle par \code{jsr (a2)}, puis rend D0~=~0 : \code{CALL a}
+revient sans erreur. \code{BP.INIT} ajoute les noms de la table à ceux du
+SuperBASIC ; \code{SPRITE} devient un mot-clé, dont la routine est à
+l'adresse du mot de décalage plus ce décalage. La disposition retenue
+(\code{[ql-basic]}, ligne \enquote{\code{BP.INIT}}, confiance haute,
+Technical Guide) est donnée au tableau~\ref{tab:qlb-procs}.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Table des procédures (\code{qlb\_procs}), octets \hex{0x16}
+    à~\hex{0x27} de \code{QLB\_CODE} : \hex{00 01 00 10 06} \code{'SPRITE'}
+    \hex{00 00 00 00 00 00 00}.}
+  \label{tab:qlb-procs}
+  \begin{tabularx}{\linewidth}{@{}p{2.1cm}p{3.6cm}p{2.9cm}X@{}}
+    \toprule
+    Décalage & Octets & Source & Rôle \\
+    \midrule
+    \hex{\$016}--\hex{\$017} & \hex{00 01} & \code{dc.w 1} & nombre de procédures \\
+    \hex{\$018}--\hex{\$019} & \hex{00 10} & \code{dc.w qlb\_proc-*} & décalage de la routine depuis ce mot : $\hex{\$018} + \hex{\$10} = \hex{\$028}$, \code{qlb\_proc} \\
+    \hex{\$01A} & \hex{06} & \code{dc.b 6} & longueur du nom \\
+    \hex{\$01B}--\hex{\$020} & \hex{53 50 52 49 54 45} & \code{'SPRITE'} & nom \\
+    \hex{\$021} & \hex{00} & \code{even} & alignement pair \\
+    \hex{\$022}--\hex{\$023} & \hex{00 00} & \code{dc.w 0} & fin des procédures \\
+    \hex{\$024}--\hex{\$025} & \hex{00 00} & \code{dc.w 0} & nombre de fonctions \\
+    \hex{\$026}--\hex{\$027} & \hex{00 00} & \code{dc.w 0} & fin des fonctions \\
+    \bottomrule
+  \end{tabularx}
+
+  \smallskip
+  {\footnotesize Ces octets font partie de \code{QLB\_CODE}, que
+    \code{code\_matches\_vasm} compare à la sortie de vasm : la table est
+    donc vérifiée telle que l'assembleur la produit (alignement compris),
+    et sQLux reconnaît \code{SPRITE} après \code{CALL a}
+    (section~\ref{sec:basic-ql-verif}).}
+\end{table}
+
+\paragraph{Paramètres de \code{SPRITE} : \code{CA.GTINT}.}
+\code{qlb\_proc} appelle d'abord \code{CA.GTINT} (vecteur \hex{\$112},
+même idiome \code{movea.w}/\code{jsr}), sans toucher auparavant aux
+registres que le SuperBASIC lui passe (selon la convention du Technical
+Guide, A3 et A5 y délimitent les paramètres de la procédure ; ce point
+n'est pas repris dans \code{[ql-basic]}). La routine évalue les paramètres
+comme entiers, rend leur nombre dans D3.W et les range sur la pile
+arithmétique, le premier en \code{0(A6,A1.L)} (\code{[ql-basic]},
+confiance haute) ; le code les lit comme mots de 16~bits, de 2 en
+2~octets. Une erreur d'évaluation (D0 non nul) est rendue telle
+quelle au SuperBASIC (\code{bne.s .fin}) ; un nombre de paramètres autre
+que~4 rend \code{ERR.BP} ($-15$, \enquote{bad parameter}). Les quatre
+mots sont lus en D1 (sprite), D2 ($x$), D4 (frame) puis D3 ($y$), D3 étant
+lu en dernier puisqu'il portait le nombre ; \code{bsr.s qlb\_show}, puis
+D0~=~0. La famille~A n'a pas cette étape : \code{CALL a+4,n,x,y,f} remplit
+D1 à~D4 et \code{qlb\_call} saute directement à \code{qlb\_show}.
+
+\paragraph{Algorithme de \code{qlb\_show}.} Entrée : D1.W = sprite, D2.W =
+$x$ en points du mode, D3.W = $y$, D4.W = frame ; tous les registres
+utilisés (D0--D7, A0--A3) sont sauvés et restaurés. Les comparaisons sont
+\textbf{non signées} (\code{bcc}, \code{bhi}) : une valeur négative,
+\hex{\$8000} à \hex{\$FFFF} sur 16~bits, passe pour très grande et est
+refusée comme hors limites. Dans l'ordre :
+\begin{enumerate}
+  \item A0 $\leftarrow$ \code{qlb\_table} ; sprite $\geq$ nombre de
+    sprites (\code{cmp.w (a0),d1}) : rien n'est dessiné ;
+  \item A3 $\leftarrow$ fiche, $\code{qlb\_table} + 4 + 12 \times
+    \mathit{sprite}$ (\code{mulu.w \#12}) ; frame $\geq$ nombre de frames
+    de la fiche : rien ;
+  \item A2 $\leftarrow \code{qlb\_table} + \textit{données} +
+    \mathit{octets~par~frame} \times \mathit{frame}$ (\code{adda.l (a3)},
+    \code{mulu.w d4,d0}, produit sur 32~bits) ;
+  \item colonne de mot $c = x \gg \textit{décalage}$ (\code{lsr.w}, 3 en
+    MODE~4, 2 en MODE~8, lu dans l'en-tête) : $x$ est arrondi \emph{vers le
+    bas} au mot ; $c + \mathit{mots} > 64$ : rien (pas de découpage au bord
+    droit, ni de débordement sur la ligne suivante) ;
+  \item $y \geq 256$ ou $y + \mathit{lignes} > 256$ : rien ;
+  \item D0 = $y$, D1 = $c$, \code{bsr ql\_scr\_addr} (A1 =
+    $\hex{\$20000} + 128y + 2c$), puis A0 = frame, D2 = mots, D3 = lignes,
+    \code{bsr ql\_draw\_masked} : $(\textit{écran} \wedge
+    \mathit{masque}) \vee \textit{données}$, mot par mot.
+\end{enumerate}
+Les contrôles précèdent toute écriture : un appel refusé ne modifie pas
+l'écran, et \code{qlb\_show} restaure tous ses registres. Le décalage $x \to$ mot est celui du mode
+\emph{de l'export}, écrit dans la table : après un changement de
+\code{MODE} par l'utilisateur, les positions et les couleurs seraient
+fausses. En famille~A, \code{CALL} passe des entiers longs, dont
+\code{qlb\_show} ne lit que les 16~bits de poids faible : \code{CALL
+a+4,0,65560,20,0} dessinerait en $x = 24$ (constat de lecture du code, non
+testé) ; en famille~B, les valeurs sont celles, sur 16~bits, que rend
+\code{CA.GTINT}.
+
+\paragraph{Table des sprites.} \code{blob} écrit, après \code{QLB\_CODE}
+et en \textbf{gros-boutiste} (ordre du 68008) : un en-tête de deux mots
+--- nombre de sprites, décalage $x \to$ mot (3 en MODE~4, 8~points par mot ;
+2 en MODE~8, 4~points) --- puis une fiche de 12~octets par sprite :
+décalage des données de sa frame~0 \emph{depuis \code{qlb\_table}} (long),
+octets par frame (mot, ceux de la première frame), nombre de frames, largeur
+en mots, hauteur ; enfin les frames de tous les sprites, à la suite.
+Le premier décalage vaut $4 + 12n$ pour $n$ sprites, et chaque sprite
+avance le suivant de $\mathit{octets~par~frame} \times \mathit{frames}$.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Vecteur du test \code{basic::ql::tests::blob\_layout}
+    (\fichier{basic/ql.rs}) : un sprite d'un mot sur une ligne, deux frames
+    de 4~octets \hex{FF 00 00 12} et \hex{00 FF 34 00}, MODE~4 ; $t =
+    \code{QLB\_CODE.len()} = 260$. Valeurs \code{assert}ées par le test,
+    puis celles du programme réel du listing~\ref{lst:basic-ql-program}.}
+  \label{tab:vec-qlb-table}
+  \begin{tabularx}{\linewidth}{@{}p{2.9cm}p{4.4cm}X@{}}
+    \toprule
+    Octets & Valeur & Signification \\
+    \midrule
+    \code{b[t..t+4]} & \code{[0, 1, 0, 3]} & 1~sprite ; décalage 3 (8~points par mot) ; en MODE~8, \code{b[t+3] == 2} \\
+    \code{b[t+4..t+8]} & \code{[0, 0, 0, 16]} & données à 16~octets de \code{qlb\_table} ($4 + 12 \times 1$) \\
+    \code{b[t+8..t+10]} & \code{[0, 4]} & 4~octets par frame (un mot de masque, un mot de données) \\
+    \code{b[t+10..t+12]} & \code{[0, 2]} & 2~frames \\
+    \code{b[t+12..t+14]} & \code{[0, 1]} & 1~mot de large \\
+    \code{b[t+14..t+16]} & \code{[0, 1]} & 1~ligne \\
+    \code{b[t+16..]} & \code{[0xFF, 0, 0, 0x12, 0, 0xFF, 0x34, 0]} & frames~0 et~1, recopiées \\
+    \midrule
+    programme réel (MODE~4) & \hex{00 01 00 03}, puis \hex{00 00 00 10 01 00 00 02 00 04 00 10} & un sprite de 4~mots sur 16~lignes, 256~octets par frame, 2~frames ; bloc de $260 + 16 + 512 = 788$~octets (\code{a=RESPR(788)}) ; en MODE~8, \hex{00 01 00 02} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Limites du bloc.} Les mots de la fiche bornent un sprite à
+65\,535~octets par frame et à 65\,535~frames, et la table à 65\,535~sprites
+(refus de \code{blob}). Un sprite qui couvre tout l'écran (64~mots sur
+256~lignes, soit 512×256 en MODE~4 ou 256×256 en MODE~8) donne une frame de
+$64 \times 256 \times 4 = 65\,536$~octets : il est refusé
+(\enquote{\texttt{frame de 65536 octets (65 535 au plus)}} ; calcul fait à
+la main pour cette rédaction, non couvert par un test). Depuis la
+relecture, \code{program} refuse un programme et un bloc qui dépasseraient
+ensemble \code{MEMORY\_MAX} = 60\,000~octets (QL de 128~Kio, écran et
+système compris), avec un message qui propose \code{-{}-opt frames=} ;
+le test \code{basic::ql::tests::programs} atteint ce refus. Sur un QL
+étendu, la limite est prudente ; la mémoire réellement libre n'est connue
+qu'à l'exécution de \code{RESPR}.
+
+% ---------------------------------------------------------------------------
+\subsection{Programme SuperBASIC engendré}
+\label{sec:basic-ql-program}
+
+La fonction privée \code{text} écrit le programme avec
+\code{basic::Program} ; \code{program} l'appelle deux fois, en
+hexadécimal et en décimal, et garde le \textbf{texte le plus court}
+(option \code{data} sinon) : le SuperBASIC est chargé en texte, c'est sa
+longueur qui compte. Le programme suit l'ordre du
+tableau~\ref{tab:ql-program-layout}. Deux lignes sont réservées vides
+pendant la génération et remplies à la fin, quand le numéro de la première
+ligne \code{DATA} est connu : le \code{RESTORE} et le contrôle de la somme.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Structure du programme produit par \code{basic::ql::text}
+    (numéros du listing~\ref{lst:basic-ql-program}, famille~A,
+    \code{exemple=non}).}
+  \label{tab:ql-program-layout}
+  \begin{tabularx}{\linewidth}{@{}p{3.0cm}X@{}}
+    \toprule
+    Lignes & Contenu \\
+    \midrule
+    commentaires (10--30) & \code{REMark <titre> (famille A, CALL)} ou \code{(famille B, procedure SPRITE)} (ASCII sans accent) ; \code{REMark Bloc de n octets en a (RESPR) ; x en points du MODE m, y = ligne} ; \code{REMark Afficher : CALL a+4,sprite,x,y,frame} ou \code{SPRITE sprite,x,y,frame} \\
+    mode et mémoire (40--50) & \code{MODE 4} ou \code{MODE 8} ; \code{a=RESPR(n)}, $n$ = taille du bloc \\
+    début (60) & ligne réservée, remplie à la fin : \code{RESTORE <première DATA>:READ n:p=a} \\
+    chargeur (70--140) & hexadécimal : \code{FOR l=1 TO n}, \code{READ d\$,c:s=0}, décodage par paires, \code{POKE p,v:p=p+1:s=s+v}, \code{END FOR i} ; décimal : \code{READ k:s=0}, $k$ fois \code{READ v:POKE p,v:\dots}, \code{READ c} ; ligne réservée : \code{IF s<>c THEN PRINT "Erreur ligne DATA ";z+l*pas:STOP} ; \code{END FOR l} \\
+    famille~B & \code{CALL a:REMark installe SPRITE} (absente en famille~A, test \code{programs}) \\
+    exemple (facultatif) & \code{WINDOW \#1,512,256,0,0:PAPER \#1,0:CLS \#1}, \code{REPeat anime}, \code{FOR f=0 TO n-1}, \code{BLOCK \#1,w·k,h,x·k,y,0}, \code{CALL a+4,0,x,y,f} ou \code{SPRITE 0,x,y,f}, \code{PAUSE d}, \code{END FOR f}, \code{END REPeat anime} \\
+    \code{DATA} (150--400) & \code{DATA n}, puis $n$ lignes de 32~octets (64~chiffres hexadécimaux entre guillemets) suivis de leur somme, ou de $k \leq 16$~octets décimaux précédés de $k$ et suivis de la somme \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Chargeur.} Les lignes \code{DATA} et leurs sommes sont celles de
+\code{data\_payloads}, communes à toutes les machines
+(section~\ref{sec:basic-data}) ; \code{p} part de \code{a} et avance d'un
+octet par \code{POKE}. Le décodage hexadécimal tient en une ligne :
+\code{v=16*(CODE(d\$(i))-48-7*(d\$(i)>"9"))+CODE(d\$(i+1))-48-7*(d\$(i+1)>"9")}.
+\code{CODE} rend le code ASCII du premier caractère de la tranche
+\code{d\$(i)} ; la comparaison \code{d\$(i)>"9"} vaut~1 pour une lettre
+\code{A}--\code{F} (codes 65--70), qui donne alors $65 - 48 - 7 = 10$
+à~15, et 0 pour un chiffre. Le décodeur suppose donc qu'une comparaison
+vraie vaut~1 en SuperBASIC, et non $-1$ comme en BASIC~V2
+(section~\ref{sec:basic-c64-program}) : si ce n'était pas le cas, la somme
+de contrôle de la première ligne échouerait et le programme s'arrêterait
+sur son message, ce que l'exécution dans sQLux exclut. Le message d'erreur
+nomme la ligne fautive : $z + l \times \mathit{pas}$, $z$ étant le numéro
+de la ligne \code{DATA n} (\code{150+l*10} dans le listing). Le SuperBASIC
+ignore les lignes \code{DATA} rencontrées à l'exécution : sans exemple, le
+programme se termine après le chargement (famille~A) ou après \code{CALL
+a} (famille~B).
+
+\paragraph{Exemple et coordonnées des fenêtres.} L'exemple anime le premier
+sprite au centre : $x = \lfloor (L - \min(w, L)) / 2 / u \rfloor \times u$
+et $y = \lfloor (256 - \min(h, 256)) / 2 \rfloor$, avec $L$ = 512 et $u$
+= 8 en MODE~4, $L$ = 256 et $u$ = 4 en MODE~8 ($x$ arrondi au mot) ; le
+test \code{programs} vérifie \code{CALL a+4,0,248,127,f} pour un sprite
+de 8×1 en MODE~4 et \code{SPRITE 0,124,127,f} en MODE~8. Entre deux
+frames, \code{BLOCK} efface le rectangle du sprite. Les fenêtres et
+\code{BLOCK} se décrivent toujours en \textbf{points du MODE~4} (512 de
+large), même en MODE~8 : le programme multiplie donc $x$ et la largeur par
+$k = 2$ en MODE~8 (commentaire de \code{text}) ; d'où
+\code{BLOCK \#1,16,1,248,127,0} pour le même sprite de 8~points en MODE~8
+(test \code{programs}), contre \code{BLOCK \#1,8,1,248,127,0} en MODE~4.
+Cette règle figure dans \code{[ql-basic]} (ligne \enquote{Fenêtres}) comme
+\emph{vérifiée à l'exécution de l'exemple} : un sprite dont les deux
+frames n'ont aucun point opaque en commun a été animé à la main dans sQLux ;
+si \code{BLOCK} ne couvrait que la moitié du sprite (coordonnées prises en
+points du MODE~8), les points de la frame précédente resteraient dans
+l'autre moitié et les deux frames seraient visibles ensemble ; ce ne fut
+jamais le cas. Ce contrôle est manuel : la cible \code{ql-basic} exporte
+sans exemple, et ni le projet ni une capture de cet essai ne sont conservés
+dans le dépôt. Le délai est $d = \mathrm{round}(50 / \max(\mathit{fps},
+0{,}5))$, au moins~1, passé à \code{PAUSE} : le code suppose 50~trames
+par seconde (QL européen) ; la cadence n'a pas été mesurée.
+
+\begin{lstlisting}[language={},caption={Programme \code{ql-basic}
+  (famille~A, MODE~4) du projet de test de \crate{sprite-verify} : sortie
+  réelle, \fichier{target/verify/ql-basic/mdv1-a-mode4/verif\_bas}, écrite
+  le 28~novembre 2026 à 12~h~02. Lignes 10 à~400 : programme exporté
+  (\code{exemple=non}) ; lignes 410 à~700 : lignes de vérification
+  (fond, frames~0 et~1, deux appels hors de l'écran, attente).},label={lst:basic-ql-program}]
+10 REMark verif-ql - Sinclair QL (famille A, CALL)
+20 REMark Bloc de 788 octets en a (RESPR) ; x en points du MODE 4, y = ligne
+30 REMark Afficher : CALL a+4,sprite,x,y,frame
+40 MODE 4
+50 a=RESPR(788)
+60 RESTORE 150:READ n:p=a
+70 FOR l=1 TO n
+80   READ d$,c:s=0
+90   FOR i=1 TO LEN(d$) STEP 2
+100     v=16*(CODE(d$(i))-48-7*(d$(i)>"9"))+CODE(d$(i+1))-48-7*(d$(i+1)>"9")
+110     POKE p,v:p=p+1:s=s+v
+120   END FOR i
+130   IF s<>c THEN PRINT "Erreur ligne DATA ";150+l*10:STOP
+140 END FOR l
+150 DATA 25
+160 DATA "600000066000004C43FA000C347801104E9270004E7500010010065350524954",1748
+170 DATA "4500000000000000347801124E924A80661A0C43000466163236980034369802",1537
+180 DATA "3836980636369804610E70004E7570F14E75610470004E7548E7FFF041FA00A6",3185
+190 DATA "B2506450C2FC000C47F01804B86B000664422448D5D3302B0004C0C4D5C03028",3206
+200 DATA "0002E06A3C2B00083002D0460C40004062220C430100641C3E2B000A3003D047",1696
+210 DATA "0C400100620E300332026134204A3406360761064CDF0FFF4E7548E798E05343",2362
+220 DATA "2449380253443011C058805832C051CCFFF643EA008051CBFFE84CDF07194E75",3633
+230 DATA "48E7C000C0BC000000FFEF88C2BC0000003FD281D08143F900020000D3C04CDF",3646
+240 DATA "00034E7500010003000000100100000200040010848462512121465408086655",1107
+250 DATA "42422415101023AA8484332A2121128A080833A2424299151010894584841951",2148
+260 DATA "212198540808C4A242428CA81010CCAA8484482A212146540808665542422415",2512
+270 DATA "101066458484332A2121128A080833A2424231A8101089458484195121219854",2270
+280 DATA "0808915542428CA81010CCAA8484482A2121CC8A080866554242241510106645",2473
+290 DATA "848462512121128A080833A2424231A8101023AA848419512121985408089155",2398
+300 DATA "424299151010CCAA8484482A2121CC8A0808C4A2424224151010664584846251",2707
+310 DATA "21214654080833A2424231A8101023AA8484332A212198540808915542429915",2246
+320 DATA "101089458484482A2121CC8A0808C4A242428CA896966041696906142C2C4251",2770
+330 DATA "D2D224053434038A96962128696912822C2C13824B4B90143434894196960941",2668
+340 DATA "696990149A9A44204B4B84A03434C88A96964828252542509A9A64454B4B2414",2981
+350 DATA "34344241CDCD32222525128A9A9A21204B4B30A092920945CDCD101025259850",2808
+360 DATA "9A9A01456666888892924C28CDCD00222525C88A494926146666001192926445",3004
+370 DATA "CDCD2210B3B30008494932A26666118892922128A4A41951B3B3084449499014",3084
+380 DATA "66669911595984A2A4A4480AB3B34C08494984A2D2D2240559592604A4A44251",3294
+390 DATA "B3B344442C2C1382D2D22128595922A2A4A4130A696990142C2C9151D2D20905",3077
+400 DATA "5959800496964828696984822C2CC082D2D20C28",2076
+410 FOR y=18 TO 37
+420   FOR x=2 TO 7
+430     POKE_W 131072+128*y+2*x,23100
+440   END FOR x
+450 END FOR y
+460 FOR y=99 TO 118
+470   FOR x=36 TO 41
+480     POKE_W 131072+128*y+2*x,23100
+490   END FOR x
+500 END FOR y
+510 FOR y=58 TO 77
+520   FOR x=56 TO 63
+530     POKE_W 131072+128*y+2*x,23100
+540   END FOR x
+550 END FOR y
+560 FOR y=58 TO 77
+570   FOR x=0 TO 3
+580     POKE_W 131072+128*y+2*x,23100
+590   END FOR x
+600 END FOR y
+610 FOR y=246 TO 255
+620   FOR x=0 TO 7
+630     POKE_W 131072+128*y+2*x,23100
+640   END FOR x
+650 END FOR y
+660 CALL a+4,0,24,20,0
+670 CALL a+4,0,296,101,1
+680 CALL a+4,0,496,60,0
+690 CALL a+4,0,0,250,0
+700 REPeat attente:END REPeat attente
+\end{lstlisting}
+
+\begin{lstlisting}[language={},caption={Lignes propres à la famille~B
+  (\code{ql-basic-ext}) dans le même projet : extraits réels de
+  \fichier{target/verify/ql-basic/mdv1-b-mode4/verif\_bas} (28~novembre
+  2026, 12~h~02) ; les lignes \code{DATA} (160 à~410) sont identiques à
+  celles de la famille~A, décalées de 10.},label={lst:basic-ql-program-b}]
+10 REMark verif-ql - Sinclair QL (famille B, procedure SPRITE)
+30 REMark Afficher : SPRITE sprite,x,y,frame
+60 RESTORE 160:READ n:p=a
+130   IF s<>c THEN PRINT "Erreur ligne DATA ";160+l*10:STOP
+150 CALL a:REMark installe SPRITE
+670 SPRITE 0,24,20,0
+680 SPRITE 0,296,101,1
+690 SPRITE 0,496,60,0
+700 SPRITE 0,0,250,0
+\end{lstlisting}
+
+Ces listings sont des sorties réelles, écrites par la cible à 12~h~02 ;
+\fichier{basic/ql.rs} (11~h~59) et \fichier{sprite-verify/src/ql\_basic.rs}
+(12~h~02, avant l'écriture) n'ont pas changé depuis, mais \fichier{export.rs}
+a été modifié ensuite (12~h~05) et la cible n'a pas été relancée pour cette
+rédaction. À la lecture, les listings concordent avec la fonction
+\code{text} et avec le titre et les options de l'exporteur actuels. Pour
+cette rédaction, les sommes des 25~lignes \code{DATA} des quatre programmes
+(familles~A et~B, MODE~4 et~8) ont été recalculées (aucun écart), les
+260~premiers octets chargés comparés à \code{QLB\_CODE} (identiques) et
+l'en-tête et la fiche de la table relevés (tableau~\ref{tab:vec-qlb-table}).
+Entre MODE~4 et MODE~8, seuls changent le commentaire et la ligne
+\code{MODE}, l'octet de décalage (\hex{03} ou \hex{02}) et les frames
+(lignes 240 à~400), le fond (\code{23100} = \hex{\$5A3C} ou \code{10450} =
+\hex{\$28D2}) et les $x$ des appels, en points du mode (24, 296, 496 et~0
+en MODE~4 ; 12, 148, 248 et~0 en MODE~8).
+
+% ---------------------------------------------------------------------------
+\subsection{Vérification du QL dans sQLux}
+\label{sec:basic-ql-verif}
+
+Le module \fichier{crates/sprite-verify/src/ql\_basic.rs} fournit la
+cible \code{ql-basic} (fonction \code{run}, fonctions privées
+\code{fill} et \code{run\_case}). Il exécute dans sQLux le programme
+\emph{tel que l'export le produit}, complété de lignes de vérification, en
+quatre cas : \code{ql-basic} puis \code{ql-basic-ext}, chacun en
+\code{sw-mode4} puis \code{sw-mode8}, le dernier avec des \code{DATA} en
+décimal (\code{data=decimal}) (tableau~\ref{tab:ql-basic-cases}).
+
+\begin{enumerate}
+  \item \code{run} cherche sQLux par \code{ql::find\_sqlux} (variable
+    \code{SQLUX}, \code{PATH}, puis
+    \fichier{\textasciitilde/Emulations/sqlux-x86\_64-ubuntu-/sqlux} ;
+    \enquote{\texttt{sQLux introuvable (variable SQLUX)}} sinon) et exige
+    \code{xkill}, \code{xwininfo} et \code{import}
+    (\enquote{\texttt{outil manquant : \dots}}) ; vasm n'est pas
+    nécessaire, le code chargé étant \code{QLB\_CODE}. Les fichiers vont
+    dans \fichier{target/verify/ql-basic/}, vidé à chaque exécution ;
+  \item projet : celui de la cible \code{ql}, \code{ql::test\_project(mode)}
+    (sprite de 4~mots sur 16~lignes, toutes les couleurs du mode, points
+    transparents ; section~\ref{sec:verif-ql}), dont le sprite reçoit une
+    frame~1, copie de la frame~0 où les points tels que $(x + y) \bmod 3
+    = 0$ sont effacés ;
+  \item export par \code{run\_export\_with} avec \code{exemple=non} ; le
+    texte \fichier{\_bas} est relu, ainsi que son dernier numéro de ligne ;
+  \item lignes ajoutées de 10 en~10 : cinq rectangles remplis d'un mot de
+    fond par \code{POKE\_W 131072+128*y+2*x,<fond>} --- autour des deux
+    positions (lignes $y - 2$ à $y + h + 1$, colonnes de mot $c - 1$ à $c
+    + \mathit{mots}$), puis trois \textbf{zones témoins} là où les appels
+    hors de l'écran dessineraient : colonnes 56 à~63 et 0 à~3 des lignes
+    58 à $60 + h + 1$ (débordement à droite et sur la ligne suivante),
+    colonnes 0 à $\mathit{mots} + 3$ des lignes 246 à~255 ; le fond est
+    \hex{\$5A3C} en MODE~4 et \hex{\$28D2} en MODE~8 (sans bit de
+    clignotement, et inférieur à 32\,768 pour \code{POKE\_W}, commentaire
+    de \code{fill}) ; puis la frame~0 en (ligne~20, mot~3) et la frame~1 en
+    (ligne~101, mot~37) (constante \code{POSITIONS}), par \code{CALL a+4,0,x,y,f}
+    ou \code{SPRITE 0,x,y,f} avec $x = c \times \mathit{points~par~mot}$ ;
+    deux appels hors de l'écran, en $x = (64 - \mathit{mots} + 2) \times
+    \mathit{points~par~mot}$ (colonne~62), ligne~60, et en (0, 250), qui
+    sortiraient à droite et en bas ; deux appels hors table en (ligne~180,
+    mot~20) --- sprite~5, puis frame~7 --- et deux appels à coordonnées
+    négatives ($x = -8$, puis $y = -5$), qui ne doivent rien dessiner ni
+    arrêter le programme (une zone témoin couvre l'endroit des appels hors
+    table) ; enfin \code{REPeat attente:END REPeat attente} ;
+  \item le programme est écrit sous le nom \fichier{verif\_bas} dans
+    \fichier{mdv1-<a|b>-<mode4|mode8>/}, répertoire monté comme
+    microdrive~1 ;
+  \item modèle de l'écran sans l'émulateur : 32~Kio à zéro, rectangles
+    remplis du fond, frames encodées par \code{ql::encode\_frame} et
+    appliquées en $(\textit{écran} \wedge \mathit{masque}) \vee
+    \textit{données}$ aux deux positions, puis décodées par
+    \code{ql::decode\_screen} ;
+  \item exécution : sQLux dans le serveur Xephyr de la vérification
+    (\code{capture::on\_display}), avec \code{-{}-romdir <sqlux>/roms
+    -{}-sysrom Minerva\_1.98a1.bin -w 1x -{}-fixaspect 0 -{}-filter 0
+    -{}-skip\_boot 1 -{}-sound 0 -{}-fast\_startup 1 -{}-device
+    MDV1,<chemin>/,qdos-like -{}-boot\_cmd "LRUN mdv1\_verif\_bas"} ;
+    capture de la fenêtre après 20~s (\fichier{capture-sqlux-<cas>.png}),
+    fermeture, arrêt du processus (erreur ignorée volontairement s'il
+    s'est déjà terminé avec sa fenêtre) ;
+  \item comparaison : la capture doit mesurer 512×256 ; dans les
+    rectangles seulement, chaque point du mode (2~colonnes de la capture en
+    MODE~8) doit avoir \emph{exactement} la couleur
+    \code{profiles::ql::PALETTE} du modèle.
+\end{enumerate}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Cas de la cible \code{ql-basic} et résultat consigné le
+    28~novembre 2026 (\fichier{target/verify/ql-basic/rapport.txt}, sQLux,
+    ROM Minerva~1.98, cible relancée après la relecture : appels hors table
+    et négatifs, cas décimal).}
+  \label{tab:ql-basic-cases}
+  \begin{tabularx}{\linewidth}{@{}p{3.0cm}p{2.0cm}Xc@{}}
+    \toprule
+    Exporteur & Mode & Appel, fond & Écart \\
+    \midrule
+    \code{ql-basic} & \code{sw-mode4} & \code{CALL a+4,…}, \hex{\$5A3C} & 0 \\
+    \code{ql-basic} & \code{sw-mode8} & \code{CALL a+4,…}, \hex{\$28D2} & 0 \\
+    \code{ql-basic-ext} & \code{sw-mode4} & \code{CALL a} puis \code{SPRITE …}, \hex{\$5A3C} & 0 \\
+    \code{ql-basic-ext} & \code{sw-mode8} & \code{CALL a} puis \code{SPRITE …}, \hex{\$28D2}, \code{DATA} décimales & 0 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Résultat et portée.} Consigné le 28~novembre 2026 dans
+\fichier{verification.md} et dans \fichier{rapport.txt} :
+\textbf{0~point différent} dans les quatre cas. Cela vérifie, sur la ROM
+Minerva, \code{RESPR}, le chargeur hexadécimal et ses sommes (donc la
+valeur~1 d'une comparaison vraie), la copie du bloc à l'adresse rendue par
+\code{RESPR}, inconnue à l'export (donc l'indépendance de la position), les deux
+points d'entrée, \code{CALL} et ses registres, \code{BP.INIT} et la table
+des procédures, \code{CA.GTINT} et l'ordre des paramètres (un échange de deux d'entre
+eux déplacerait ou supprimerait un dessin), la table des sprites, le choix de la frame, le
+décalage $x \to$ mot des deux modes, le masque, et le refus des sprites qui
+sortiraient de l'écran, hors table ou à coordonnées négatives (zones
+témoins intactes, programme mené jusqu'à sa boucle finale), et la forme
+décimale des \code{DATA} (dernier cas). La frame~1 étant à une
+autre position que la frame~0, un mauvais choix de frame ou de position
+apparaîtrait dans les rectangles. Le modèle part des octets de
+\code{ql::encode\_frame}, comme l'export : la cible ne vérifie pas
+l'encodage des couleurs, établi par la cible \code{ql}, les vecteurs du
+tableau~\ref{tab:vec-ql} et l'aller-retour \code{encode\_frame} /
+\code{decode\_screen}, ce dernier étant comparé ici même à l'affichage de
+sQLux.
+
+Ne sont pas exécutés par la cible : les programmes d'exemple (lancés à la
+main dans les quatre configurations le 28~novembre 2026 : sprite centré,
+effacé correctement entre les frames, \code{[ql-basic]}), le message
+d'erreur du chargeur, le refus de \code{SPRITE} avec un autre nombre de
+paramètres (\code{ERR.BP}), un second sprite et la ROM JS de Sinclair,
+non installée. L'effet d'un appel à coordonnées négatives qui serait
+accepté par erreur ne serait vu que s'il tombait dans un rectangle : la
+lecture du préambule (comparaisons non signées) garantit leur refus. Sur ce dernier point, une réserve : le programme
+de vérification contient les lignes \code{SPRITE} dès son chargement par
+\code{LRUN}, \emph{avant} que \code{CALL a} n'ait relié la procédure ;
+qu'elles s'exécutent correctement est constaté sous Minerva, pas établi
+pour les autres ROM. Comme pour les autres cibles, une erreur d'un cas est
+rapportée comme \enquote{\texttt{<id> <mode> : erreur : …}} sans empêcher
+les suivants.
+
+% ---------------------------------------------------------------------------
+\subsection{Tests de la tranche QL}
+\label{sec:basic-ql-tests}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Tests ajoutés avec les exports SuperBASIC du QL (quatre
+    attributs \code{\#[test]} de \crate{sprite-formats}).}
+  \label{tab:basic-ql-tests}
+  \begin{tabularx}{\linewidth}{@{}p{5.4cm}X@{}}
+    \toprule
+    Test (fichier) & Vérifie \\
+    \midrule
+    \code{basic::ql::tests::blob\_layout} (\fichier{basic/ql.rs}) & vecteur du tableau~\ref{tab:vec-qlb-table} : en-tête \code{[0, 1, 0, 3]}, fiche \code{[0, 0, 0, 16, 0, 4, 0, 2, 0, 1, 0, 1]}, frames recopiées, décalage~2 en MODE~8 \\
+    \code{basic::ql::tests::programs} (\fichier{basic/ql.rs}) & famille~A, MODE~4, exemple 8×1 à deux frames : \code{DATA} hexadécimales, \code{a=RESPR(284)} ($260 + 16 + 8$), \code{RESTORE }, \code{CALL a+4,0,248,127,f}, \code{BLOCK \#1,8,1,248,127,0}, pas de \code{CALL a:} ; famille~B, MODE~8, décimal : \code{MODE 8}, \code{CALL a:REMark installe SPRITE}, \code{SPRITE 0,124,127,f}, \code{BLOCK \#1,16,1,248,127,0} (coordonnées du MODE~4), \code{READ k:s=0} ; premier numéro 32\,760 refusé \\
+    \code{basic::ql::tests::code\_matches\_vasm} (\fichier{basic/ql.rs}) & \code{QLB\_SOURCE}, \code{QL\_DRAW\_MASKED}, \code{even} et \code{qlb\_table:} assemblés par vasm (\code{-quiet -m68008 -Fbin}) = \code{QLB\_CODE}, table des procédures comprise ; vasm cherché par la variable \code{VASM}, le \code{PATH} (\code{vasmm68k\_mot -v} se lance), puis \fichier{\textasciitilde/Logiciels/vbcc/bin/vasmm68k\_mot} ; s'il est absent, le test écrit \enquote{\texttt{vasmm68k\_mot absent : bloc non comparé}} et ne vérifie rien \\
+    \code{export::tests::ql\_basic\_exports} (\fichier{export.rs}) & deux exporteurs × deux modes : appel de la famille (\code{CALL a+4,0,} ou \code{SPRITE 0,}), \code{a=RESPR(}, \code{MODE 4} ou \code{MODE 8}, \code{CALL a:REMark} si et seulement si famille~B ; \code{ql-basic} avec \code{ligne=100}, \code{pas=5}, \code{exemple=non}, \code{data=decimal} (programme commençant par \code{100 }, sans \code{REPeat anime}, avec \code{READ k:s=0}) ; refus, pour \code{ql-basic-ext}, de \code{adresse=1000}, \code{ligne=40000} et \code{frames=2-3} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+S'y ajoute la couverture générique :
+\code{every\_editable\_mode\_has\_png\_and\_a\_native\_exporter} exécute
+deux fois les deux exports sur le projet de test de \code{sw-mode4} et de
+\code{sw-mode8} et exige des sorties identiques (déterminisme) ;
+\code{base\_exporter\_skips\_basic\_programs} vérifie qu'aucun mode n'a un
+export BASIC pour source des exports de code (\code{QlLinear} précède
+d'ailleurs les deux exporteurs dans \code{EXPORTERS}). Ne sont couverts par
+aucun test : le refus d'un sprite de plus de 64~mots ou de 256~lignes
+(inatteignable depuis l'exporteur, le profil bornant déjà la taille), celui
+d'une frame de 65\,536~octets, de plus de 65\,535~sprites ou frames, et le
+comportement du code 68008 lui-même, vérifié seulement dans l'émulateur.
+La cible \code{ql-basic} de \crate{sprite-verify} n'a pas de test
+unitaire ; elle réutilise \code{ql::find\_sqlux} et
+\code{ql::test\_project}, devenues \code{pub(crate)}. Ces tests font partie
+de l'exécution complète de \code{cargo test -{}-workspace} du 28~novembre
+2026 (356~tests, 0~échec, tableau~\ref{tab:test-counts}), non relancée pour
+cette rédaction ; \code{vasmm68k\_mot} est dans le \code{PATH} de
+l'environnement (\fichier{\textasciitilde/Logiciels/vbcc/bin}), si bien
+que \code{code\_matches\_vasm} a pu comparer réellement (ce que le décompte
+ne distingue pas, un test sans outil réussissant aussi) ; l'assemblage
+refait pour cette rédaction (tableau~\ref{tab:qlb-labels}) donne aussi un
+binaire identique à \code{QLB\_CODE}.
+
+\paragraph{Réutiliser la tranche QL.}
+\begin{itemize}
+  \item \textbf{code indépendant de la position} : quand le processeur
+    l'autorise (68000, 68008, 6809\dots), n'adresser les étiquettes du bloc
+    que relativement au PC et ne garder d'absolu que des constantes de la
+    machine ; le bloc se charge alors à l'adresse que donne le BASIC, sans
+    relogement, et un seul test (\code{code\_matches\_vasm}) suffit ;
+  \item \textbf{un bloc, deux familles} : deux \code{bra.w} en tête donnent
+    des points d'entrée à décalage fixe (\code{+0} installe l'extension,
+    \code{+4} affiche), quelle que soit la longueur du code ;
+  \item \textbf{tables du système dans les octets comparés} : la table
+    de \code{BP.INIT} fait partie de \code{QLB\_CODE}, donc de la
+    comparaison à l'assembleur ; son interprétation reste à établir dans
+    l'émulateur (mot-clé reconnu) ;
+  \item \textbf{zones témoins} : remplir du fond l'endroit où dessinerait
+    un appel refusé, y compris le débordement sur la ligne suivante, et le
+    comparer (méthode reprise de la famille~A du MSX).
+\end{itemize}
+
+% ---------------------------------------------------------------------------
 \subsection{Suite}
 \label{sec:basic-next}
 
@@ -4187,12 +5104,17 @@ et famille~A (\code{msx-basic}, SCREEN~5 à~8, 10 et~12 ; le mode
 \code{SCREEN 10}). Le Commodore~64 l'est aussi : famille~D
 (\code{c64-basic-sprites}) et famille~A (\code{c64-basic}), vérifiées
 dans VICE, le \code{.prg} venant du tokeniseur de l'éditeur, identique à
-petcat (section~\ref{sec:basic-c64-archi}). La machine suivante de la
-proposition (§~4) est le Sinclair QL : familles~A et~B (procédure résidente
-du SuperBASIC), à vérifier dans sQLux sans outil supplémentaire. Les
+petcat (section~\ref{sec:basic-c64-archi}). De même le Sinclair QL :
+famille~A (\code{ql-basic}) et famille~B (\code{ql-basic-ext},
+procédure résidente \code{SPRITE}), un seul bloc 68008 indépendant de la
+position, vérifiées dans sQLux sans outil supplémentaire
+(section~\ref{sec:basic-ql-archi}). La machine suivante de la proposition
+(§~4) est l'Apple //e : familles~A (Applesoft, \code{POKE} et
+\code{CALL}) et~B (vecteur \code{\&}), à vérifier dans MAME. Les
 machines suivantes de la première tranche, la sauvegarde du fond
 et les autres limites sont recensées section~\ref{sec:limitations} et dans
 la feuille de route (section~\ref{sec:roadmap}) ; la procédure d'ajout d'un
 exporteur BASIC est section~\ref{sec:ajout-basic}, complétée par les
 sections~\ref{sec:basic-zx-reuse}, \ref{sec:basic-msx-reuse},
-\ref{sec:basic-msx-a-tests} et~\ref{sec:basic-c64-tests}.
+\ref{sec:basic-msx-a-tests}, \ref{sec:basic-c64-tests}
+et~\ref{sec:basic-ql-tests}.

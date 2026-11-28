@@ -47,7 +47,7 @@ crates/
                                 archimedes,enterprise,dai,ql,apple2,
                                 apple2gs,cpc_dsk,zx_tap,msx_dsk,
                                 c64_prg}.rs
-                        basic/{mod,cpc,zx,zx_boriel,msx,msx_bmp,c64}.rs
+                        basic/{mod,cpc,zx,zx_boriel,msx,msx_bmp,c64,ql}.rs
   sprite-formats/tests/ workflow.rs
   sprite-cli/src/       main.rs
   sprite-app/src/       main.rs app.rs document.rs canvas.rs panels.rs
@@ -59,7 +59,7 @@ crates/
                         amiga.rs aga.rs amiga_sw.rs atari.rs next.rs
                         oric.rs thomson.rs vga.rs archimedes.rs enterprise.rs
                         dai.rs ql.rs apple2.rs apple2gs.rs cpc_basic.rs
-                        zx_basic.rs msx_basic.rs c64_basic.rs
+                        zx_basic.rs msx_basic.rs c64_basic.rs ql_basic.rs
 docs/
   developer/            architecture-decisions.md
   requirements/         traceability.md
@@ -120,10 +120,21 @@ docs/
   \item[Bloc d'amorçage] secteurs 0--1 (1\,024~octets) d'une disquette
     Amiga, chargés et exécutés par le Kickstart ; la cible \code{aga} y lit
     la suite de la disquette par \code{DoIO} (\code{CMD\_READ}).
+  \item[\code{BP.INIT} (QL)] vecteur de QDOS en \hex{\$110} : le mot qui
+    y est rangé est l'adresse d'une routine de la ROM qui ajoute au
+    SuperBASIC les procédures et fonctions d'une table (A1 = table :
+    nombre, puis décalage, longueur et nom de chacune) ; \code{CALL a} de
+    l'export \code{ql-basic-ext} y relie \code{SPRITE}
+    (section~\ref{sec:basic-ql-blob}).
   \item[\code{BPLCON4}, \code{FMODE}, LOCT] registres AGA : banques de
     couleurs des sprites pairs/impairs (ESPRM, OSPRM), largeur des sprites
     (bits 3--2 : 16, 32, 64~pixels), bit de \code{BPLCON3} choisissant les
     4~bits forts ou faibles d'une écriture de couleur 24~bits.
+  \item[\code{CA.GTINT} (QL)] vecteur de QDOS en \hex{\$112} : routine
+    qui évalue les paramètres d'une procédure résidente comme entiers et
+    les range sur la pile arithmétique (D3.W = nombre, premier en
+    \code{0(A6,A1.L)}) ; utilisée par la procédure \code{SPRITE}
+    (section~\ref{sec:basic-ql-blob}).
   \item[Champ (DAI)] groupe de 8~points d'une ligne de la liste d'affichage
     du DAI, codé sur 2~octets (haut, bas) ; en 16~couleurs, motif et paire
     avant-plan/fond, d'où au plus deux couleurs et un masque entier par champ
@@ -142,6 +153,12 @@ docs/
     16~registres de 7~bits parmi 128 couleurs.
   \item[Code matériel] valeur \code{HwColor} interprétée par la palette
     physique d'une machine.
+  \item[Code indépendant de la position] code machine dont les octets ne
+    dépendent pas de l'adresse de chargement : les étiquettes y sont
+    atteintes relativement au compteur ordinal (\code{lea …(pc)},
+    \code{bra}, \code{bsr} du 68000) ; le bloc des exports SuperBASIC du
+    QL l'est, d'où l'absence de relogement
+    (section~\ref{sec:basic-ql-blob}).
   \item[Composite (sprite)] objet formé de plusieurs sprites matériels placés
     à positions relatives ; représenté par une scène.
   \item[DAC] convertisseur numérique-analogique de la palette VGA :
@@ -291,6 +308,10 @@ docs/
     BASIC), puis les octets tels qu'en mémoire ; écrit par
     \code{native::c64\_prg::tokenize}, lancé par \code{x64sc -autostart}
     ou \code{LOAD"*",8} puis \code{RUN} (section~\ref{sec:c64-prg}).
+  \item[Procédure résidente (QL)] mot-clé ajouté au SuperBASIC par du code
+    machine chargé en mémoire et relié par \code{BP.INIT} ; il s'emploie
+    ensuite comme une instruction du langage (\code{SPRITE n,x,y,f} de
+    l'export \code{ql-basic-ext}, section~\ref{sec:basic-ql-archi}).
   \item[Relogement] ajout de l'adresse de chargement aux opérandes absolus
     d'un binaire assemblé en \code{ORG 0} (\code{CPCB\_RELOC} pour le bloc
     chargé par les programmes BASIC du CPC, section~\ref{sec:basic-cpc-blob} ;
@@ -306,6 +327,11 @@ docs/
     point de valeur~0 répète la couleur du point de gauche ; mode
     \code{sw-shr320-fill}, contrainte \code{Constraint::FillMode}, module
     \code{sprite\_hardware::fill} (ADR-048).
+  \item[\code{RESPR} (QL)] fonction du SuperBASIC : \code{RESPR(n)}
+    réserve $n$~octets dans la zone des procédures résidentes et rend leur
+    adresse ; la zone n'est jamais rendue (un second \code{RUN} en
+    réserve une autre). Les exports \code{ql-asm}, \code{ql-basic} et
+    \code{ql-basic-ext} y placent leur code (section~\ref{sec:basic-ql-archi}).
   \item[RSX] \emph{Resident System Extension} du CPC : commande ajoutée au
     BASIC par KL LOG EXT (\hex{\&BCD1}) et appelée par \code{|NOM,p1,…};
     \code{|SPRITE} de l'export \code{cpc-basic-ext}
@@ -328,6 +354,11 @@ docs/
     être \enquote{validé par émulateur} pour une machine et non pour une
     autre (MSX1 et TI-99/4A pour \code{msx1-patterns} ; MSX2+ et turbo~R
     jusqu'au 26~novembre 2026).
+  \item[SuperBASIC] BASIC du Sinclair QL, en ROM : procédures et
+    structures (\code{REPeat}, \code{END FOR}), \code{RESPR},
+    \code{CALL}, extensible par procédures résidentes ; un programme se
+    charge en texte (\code{LRUN mdv1\_<nom>\_bas}), d'où l'absence de
+    tokeniseur dans l'export (section~\ref{sec:basic-ql-program}).
   \item[Table lumineuse] affichage des frames voisines en transparence
     (\code{OnionSkin}).
   \item[Tokenisation] forme d'un programme BASIC en mémoire : mots-clés

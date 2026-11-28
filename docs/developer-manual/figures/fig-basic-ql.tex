@@ -1,0 +1,119 @@
+% Export SuperBASIC du Sinclair QL (familles A et B) : chaîne d'export,
+% disposition du bloc en mémoire et flux d'appel. Sources :
+% crates/sprite-formats/src/export.rs (QlBasic, QlBasicExt, ql_basic_export),
+% basic/ql.rs (QLB_SOURCE, QLB_CODE, blob, program, text), asm.rs
+% (QL_DRAW_MASKED). Décalages des étiquettes : listing de vasmm68k_mot
+% -m68008 -L pour QLB_SOURCE + QL_DRAW_MASKED + even + qlb_table:, dont le
+% binaire est identique à QLB_CODE (relevé du 28 novembre 2026). Exemple
+% chiffré : programme réel de la cible ql-basic
+% (target/verify/ql-basic/mdv1-a-mode4/verif_bas, 28 novembre 2026) :
+% a=RESPR(788), un sprite de 4 mots × 16 lignes, deux frames de 256 octets,
+% en-tête 00 01 00 03, fiche 00 00 00 10 01 00 00 02 00 04 00 10.
+% Rangée « code » à l'échelle (0,06 cm par octet) ; rangée « table et
+% frames » hors échelle.
+\begin{tikzpicture}[
+    step/.style={draw, rounded corners=2pt, fill=classhead, align=center,
+      font=\scriptsize, text width=#1, minimum height=1.1cm},
+    step/.default=2.9cm,
+    outf/.style={draw, rounded corners=2pt, fill=traithead, align=center,
+      font=\scriptsize, text width=3.4cm, minimum height=0.5cm},
+    arr/.style={-{Stealth[length=4pt]}, thick},
+    seg/.style={draw, font=\tiny, align=center, minimum height=0.8cm,
+      inner sep=0.5pt, anchor=south west},
+    lab/.style={font=\scriptsize\bfseries, anchor=east, inner sep=2pt, align=right},
+    adr/.style={font=\tiny\ttfamily, anchor=north, inner sep=1pt},
+    pin/.style={-{Stealth[length=3pt]}, thin},
+    flow/.style={draw, rounded corners=2pt, align=center, font=\scriptsize,
+      text width=#1, minimum height=0.8cm},
+    flow/.default=3.2cm]
+
+  % ---------------------------------------------------------------- chaîne
+  \node[step=2.4cm] (p0) at (2.2,8.0) {projet conforme\\\texttt{run\_export\_with}\\(options vérifiées)};
+  \node[step=3.7cm] (p1) at (6.0,8.0) {\texttt{ql\_basic\_export}\\\texttt{ql::encode\_frame} (frames\\de \texttt{ql-linear} masquées) ;\\mots = largeur / 8 ou 4};
+  \node[step=3.9cm] (p2) at (10.4,8.0) {\texttt{basic::ql::program}\\\texttt{blob} : \texttt{QLB\_CODE}, table,\\frames ; \texttt{text} en hex. et\\en déc. $\to$ le plus court};
+  \node[outf] (o1) at (15.9,8.45) {\texttt{<base>\_bas} (texte, LF)};
+  \node[outf] (o2) at (15.9,7.55) {manifeste (appel, taille)};
+  \draw[arr] (p0) -- (p1);
+  \draw[arr] (p1) -- (p2);
+  \draw[arr] (p2.east) -- (o1.west);
+  \draw[arr] (p2.east) -- (o2.west);
+
+  % ------------------------------------------------- bloc en mémoire (code)
+  \node[font=\footnotesize\bfseries, anchor=south west] at (2.0,6.3)
+    {Bloc copié en \texttt{a=RESPR(788)} par le chargeur (programme de vérification, MODE~4) : code à l'échelle};
+  \foreach \x/\w/\t/\f in {
+      2.00/0.48/{+0\\+4}/traithead,
+      2.48/0.84/{qlb\_\\init}/traithead,
+      3.32/1.08/{qlb\_\\procs}/enumhead,
+      4.40/2.52/{qlb\_proc\\(\texttt{CA.GTINT})}/traithead,
+      6.92/0.36/{\rotatebox{90}{call}}/traithead,
+      7.28/5.88/{qlb\_show\\bornes, adresse de la frame}/classhead,
+      13.16/2.28/{ql\_draw\_\\masked}/appnode,
+      15.44/2.16/{ql\_scr\_addr}/appnode} {
+    \pgfmathsetmacro{\tw}{\w-0.08}
+    \node[seg, minimum width=\w cm, text width=\tw cm, fill=\f] at (\x,4.0) {\t};
+  }
+  \node[lab] at (1.95,4.4) {code\\{\tiny\mdseries\texttt{QLB\_CODE}, 260~o}};
+  \foreach \x/\a [count=\i] in {2.00/000, 2.48/008, 3.32/016, 4.40/028, 6.92/052,
+                                7.28/058, 13.16/0BA, 15.44/0E0, 17.60/104} {
+    \pgfmathsetmacro{\yy}{(mod(\i,2) == 1) ? 3.98 : 3.70}
+    \node[adr] at (\x,\yy) {\$\a};
+  }
+  % liens internes, tous relatifs au compteur ordinal
+  \draw[pin] (2.24,4.8) to[out=90, in=90, looseness=1.6] (2.90,4.8);
+  \node[font=\tiny, anchor=south east] at (2.20,5.10) {\texttt{bra.w} $\to$ \$008, \$052};
+  \draw[pin] (2.90,4.8) to[out=70, in=110] (3.86,4.8);
+  \node[font=\tiny\ttfamily, anchor=south] at (3.38,5.12) {lea qlb\_procs(pc)};
+  \draw[pin] (3.86,4.8) to[out=60, in=120] (5.66,4.8);
+  \node[font=\tiny\ttfamily, anchor=south] at (4.76,5.52) {dc.w qlb\_proc-* = \$10};
+  \draw[pin] (5.66,4.8) to[out=40, in=140] node[font=\tiny\ttfamily, above] {bsr.s} (10.22,4.8);
+  \draw[pin] (7.10,4.8) to[out=50, in=130] (10.00,4.8);
+  \draw[pin] (12.6,4.8) to[out=50, in=130] node[font=\tiny\ttfamily, above] {bsr (assemblé bsr.s)} (16.52,4.8);
+  \draw[pin] (12.9,4.8) to[out=50, in=130] (14.30,4.8);
+  \node[font=\tiny, anchor=north west, align=left, text width=4.6cm] at (13.16,3.36)
+    {\texttt{lea \$20000,a1} (\$0F6) : adresse absolue, mais \emph{constante} (écran), comme les vecteurs \texttt{\$110} et \texttt{\$112}};
+
+  % --------------------------------------------- bloc en mémoire (données)
+  \foreach \x/\w/\t/\f in {
+      2.00/1.90/{en-tête\\\texttt{00 01} | \texttt{00 03}}/enumhead,
+      3.90/4.30/{fiche du sprite 0 (12~o)\\\texttt{00 00 00 10} | \texttt{01 00} | \texttt{00 02} | \texttt{00 04} | \texttt{00 10}}/enumhead,
+      8.20/4.70/{frame 0 : 256~o\\(masque, données) × 4 mots × 16 lignes}/notebg,
+      12.90/4.70/{frame 1 : 256~o\\même disposition}/notebg} {
+    \pgfmathsetmacro{\tw}{\w-0.08}
+    \node[seg, minimum width=\w cm, text width=\tw cm, fill=\f] at (\x,1.6) {\t};
+  }
+  \node[lab] at (1.95,2.18) {table\\et frames\\{\tiny\mdseries hors échelle}};
+  \foreach \x/\a in {2.00/104, 3.90/108, 8.20/114, 12.90/214, 17.60/314} {
+    \node[adr] at (\x,1.58) {\$\a};
+  }
+  \node[font=\tiny, anchor=north, align=center, text width=1.85cm] at (2.95,1.25)
+    {nombre de sprites ; décalage $x \to$ mot (3 en MODE~4, 2 en MODE~8)};
+  \node[font=\tiny, anchor=north, align=center, text width=4.2cm] at (6.05,1.25)
+    {données (long, depuis \texttt{qlb\_table}), octets par frame, frames, mots, lignes};
+  \draw[pin] (6.05,2.4) to[out=40, in=140] node[font=\tiny, above] {\texttt{qlb\_table} + \$10 = \$114} (8.6,2.4);
+  \draw[pin] (9.6,4.0) -- node[font=\tiny\ttfamily, right, pos=0.2] {lea qlb\_table(pc),a0 : \$05E + \$A6} (2.95,2.4);
+  \node[font=\tiny, anchor=north east, align=right] at (17.6,1.25)
+    {fin du bloc : \$314 = 788 = $260 + 4 + 12 + 2 \times 256$};
+
+  % ------------------------------------------------------------ flux d'appel
+  \node[font=\footnotesize\bfseries, anchor=south west] at (0,0.0) {Appels};
+  \node[flow=3.0cm, fill=traithead] (a1) at (1.7,-0.6) {\texttt{CALL a+4,n,x,y,f}\\(D1--D4 ; famille~A)};
+  \node[flow=3.2cm] (a2) at (5.7,-0.6) {\texttt{+4} : \texttt{bra.w qlb\_call}\\\texttt{bsr.s qlb\_show} ; D0 = 0};
+  \node[flow=3.0cm, fill=traithead] (b1) at (1.7,-1.8) {\texttt{CALL a} (une fois,\\famille~B)};
+  \node[flow=3.2cm] (b2) at (5.7,-1.8) {\texttt{+0} : \texttt{qlb\_init}\\\texttt{BP.INIT} (\$110), A1 = table};
+  \node[flow=3.0cm, fill=enumhead] (b3) at (9.7,-1.8) {table des noms du\\SuperBASIC : \texttt{SPRITE}};
+  \node[flow=3.0cm, fill=traithead] (c1) at (1.7,-3.0) {\texttt{SPRITE n,x,y,f}\\(famille~B)};
+  \node[flow=3.2cm] (c2) at (5.7,-3.0) {\texttt{qlb\_proc} : \texttt{CA.GTINT}\\(\$112) ; D3 = 4 ?};
+  \node[flow=3.0cm, fill=warnbg] (c3) at (9.7,-3.0) {sinon \texttt{ERR.BP} ($-15$)\\ou erreur de \texttt{CA.GTINT}};
+  \node[flow=3.0cm, fill=classhead, minimum height=1.6cm] (s) at (13.4,-1.2) {\texttt{qlb\_show}\\sprite, frame, $x$, $y$\\dans les bornes ?\\sinon rien};
+  \node[flow=2.4cm, fill=appnode, minimum height=1.6cm] (e) at (16.6,-1.2) {\texttt{ql\_scr\_addr}\\\texttt{ql\_draw\_masked}\\écran \$20000};
+  \draw[arr] (a1) -- (a2);
+  \draw[arr] (b1) -- (b2);
+  \draw[arr] (b2) -- (b3);
+  \draw[arr] (c1) -- (c2);
+  \draw[arr] (c2) -- (c3);
+  \draw[arr, dashed] (b3.south west) -- node[font=\tiny, right, pos=0.4] {nom résolu} (c1.north east);
+  \draw[arr] (a2.east) -- (s.west |- a2.east);
+  \draw[arr] (c2.south) |- ++(0,-0.5) -| node[font=\tiny, pos=0.25, below] {4 entiers : 0, 2, 4, 6(A6,A1.L) $\to$ D1, D2, D3, D4} (s.south);
+  \draw[arr] (s) -- (e);
+\end{tikzpicture}

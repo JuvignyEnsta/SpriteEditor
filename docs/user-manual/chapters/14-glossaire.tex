@@ -14,7 +14,9 @@
   \item[68008 (Motorola)] processeur du Sinclair QL : le jeu
     d'instructions du 68000 avec un bus de données de 8~bits. La routine de
     \id{ql-asm} s'assemble avec \texttt{vasmm68k\_mot -m68008}
-    (section~\ref{sec:sauv-ql}).
+    (section~\ref{sec:sauv-ql}) ; le bloc chargé par les programmes
+    \id{ql-basic} et \id{ql-basic-ext} est du code 68008 indépendant de la
+    position (section~\ref{sec:basic-ql}).
   \item[8080 (Intel)] processeur 8 bits du DAI, prédécesseur du Z80 : pas
     de registres \texttt{IX}/\texttt{IY}, ni de \texttt{DJNZ} ou de sauts
     relatifs. La routine de \id{dai-asm} s'écrit en syntaxe Z80 et
@@ -153,6 +155,13 @@
     (\texttt{zxbc}, version 1.18.7 essayée) \cite{boriel}, qui accepte de
     l'assembleur intégré (\texttt{ASM}\ldots\texttt{END ASM}) ; langage du
     source produit par \id{zx-boriel} (section~\ref{sec:basic-zx-boriel}).
+  \item[BP.INIT, CA.GTINT] vecteurs de QDOS, aux adresses \texttt{\$110}
+    et \texttt{\$112}, qui donnent l'adresse de routines du SuperBASIC
+    \cite{ql-techguide} : \texttt{BP.INIT} relie au SuperBASIC les
+    procédures décrites par une table (nom et position du code),
+    \texttt{CA.GTINT} lit les paramètres d'une procédure sous forme
+    d'entiers. Le bloc de \id{ql-basic-ext} les emploie pour la procédure
+    \texttt{SPRITE} (section~\ref{sec:basic-ql-appel}).
   \item[BRIGHT] bit d'attribut Spectrum qui rend plus lumineuses l'encre
     \emph{et} le papier d'un bloc. Sur le SAM Coupé, le même bit choisit la
     moitié de la CLUT (entrées 0--7 ou 8--15) où sont prises l'encre et le
@@ -216,6 +225,12 @@
     MODE~3 un des registres 0 à 3 ; en MODE~1 et~2, l'attribut d'un bloc
     désigne deux registres de la même moitié. L'export \id{sam-linear}
     l'écrit dans un fichier \fichier{.clut} (chapitre~\ref{chap:tuto-sam}).
+  \item[Code indépendant de la position] code machine qui fonctionne à
+    n'importe quelle adresse, sans relogement, parce qu'il n'emploie que
+    des branchements et des adressages relatifs au compteur ordinal.
+    C'est le cas du bloc des programmes SuperBASIC du QL, chargé à
+    l'adresse que choisit \texttt{RESPR} (section~\ref{sec:basic-ql}) ;
+    voir aussi \emph{relogement}.
   \item[Color clash] débordement de couleurs lorsqu'un bloc d'attributs
     devrait afficher plus de couleurs que le matériel ne le permet
     (section~\ref{sec:clash}).
@@ -358,12 +373,13 @@
   \item[Famille (programme BASIC)] manière dont un programme BASIC exporté
     affiche les sprites : A, routine en \texttt{DATA} appelée par
     \texttt{CALL}, \texttt{RANDOMIZE USR} ou \texttt{USR} ; B, extension
-    du BASIC (RSX \texttt{|SPRITE} sur CPC) ; C, BASIC moderne compilé
+    du BASIC (RSX \texttt{|SPRITE} sur CPC, procédure résidente
+    \texttt{SPRITE} sur QL) ; C, BASIC moderne compilé
     (Boriel ZX Basic sur Spectrum) ; D, instructions de sprites du BASIC
     d'origine ou de ses registres. A et B existent pour le CPC, A et C
     pour le Spectrum, D (sprites matériels) et A (modes bitmap) pour le
-    MSX, D (registres du VIC-II) et A (\texttt{SYS}) pour le Commodore~64
-    (section~\ref{sec:basic-familles}).
+    MSX, D (registres du VIC-II) et A (\texttt{SYS}) pour le Commodore~64,
+    A et B pour le Sinclair QL (section~\ref{sec:basic-familles}).
   \item[FAT12] système de fichiers du MSX-DOS et des disquettes de PC, à
     table d'allocation de 12~bits par grappe ; format des disquettes
     \fichier{.dsk} de \id{msx-basic-sprites} et de \id{msx-basic}
@@ -496,6 +512,10 @@
     de 256 lignes en mode PIXEL ou LPIXEL, ou 256 entrées d'une ligne en
     mode ATTRIBUTE (sections~\ref{sec:nick-octets}
     et~\ref{sec:nick-attr}).
+  \item[LRUN] instruction du SuperBASIC qui charge un programme et
+    l'exécute : \texttt{LRUN mdv1\_balle\_bas} lance le programme exporté
+    par \id{ql-basic} ou \id{ql-basic-ext}, enregistré sous le nom QDOS
+    \fichier{balle\_bas} sur le Microdrive~1 (section~\ref{sec:basic-ql-charger}).
   \item[Manifeste] fichier texte produit par chaque export, qui décrit la
     machine, le mode, le format, le statut de vérification et le contenu.
   \item[Masque binaire] information opaque/transparent par pixel,
@@ -536,10 +556,13 @@
     Sinclair QL ; \texttt{mdv1\_} désigne le premier. Dans sQLux, un
     répertoire de l'ordinateur peut être présenté comme Microdrive
     (\texttt{-{}-device MDV1,<répertoire>/,qdos-like}) : c'est ainsi que
-    \fichier{exemple\_bin} est chargé (chapitre~\ref{chap:tuto-ql}).
+    \fichier{exemple\_bin} est chargé (chapitre~\ref{chap:tuto-ql}), et
+    que les programmes SuperBASIC exportés sont lancés par
+    \texttt{LRUN mdv1\_<nom>\_bas} (section~\ref{sec:basic-ql-charger}).
   \item[Minerva] système (ROM) de remplacement du Sinclair QL, compatible
     avec QDOS ; la version 1.98, fournie avec sQLux, est celle qui a servi
-    à vérifier les exports du QL.
+    à vérifier les exports du QL, programmes SuperBASIC compris. La ROM
+    d'origine de Sinclair (version JS) n'a pas été essayée.
   \item[MODE 1 à 4] modes graphiques du SAM Coupé, tous éditables : MODE~1
     (disposition et attributs 8×8 du Spectrum), MODE~2 (bitmap linéaire,
     attributs 8×1), MODE~3 (512×192, 2 bits par pixel, 4 couleurs) et
@@ -715,6 +738,13 @@
     placement~1 est devant, comme le sprite matériel~0 des VDP et du VIC-II.
     Au-delà d'une limite par ligne, ce sont les sprites de plus faible
     priorité qui ne sont pas affichés.
+  \item[Procédure résidente] sur le Sinclair QL, nouvelle instruction du
+    SuperBASIC écrite en langage machine, chargée dans la zone réservée par
+    \texttt{RESPR} et reliée au SuperBASIC par \texttt{BP.INIT} ; elle
+    s'emploie ensuite comme une instruction du langage. \id{ql-basic-ext}
+    ajoute ainsi \texttt{SPRITE sprite,x,y,frame}
+    (section~\ref{sec:basic-ql-appel}) ; c'est l'équivalent d'une RSX du
+    CPC.
   \item[PUT SPRITE] instruction du MSX-BASIC :
     \texttt{PUT SPRITE plan,(x,y),couleur,motif} place un plan de sprite ;
     le VDP en affiche la ligne du haut à la ligne $y+1$
@@ -722,7 +752,9 @@
   \item[QDOS] système d'exploitation du Sinclair QL, en ROM, avec son
     BASIC (SuperBASIC). Le programme d'exemple de \id{ql-asm} utilise son
     appel \texttt{TRAP~\#0} (passage en mode superviseur) puis masque les
-    interruptions pour que QDOS ne redessine plus l'écran.
+    interruptions pour que QDOS ne redessine plus l'écran. Ses noms de
+    fichiers n'ont pas de point : le caractère \texttt{\_} sépare le
+    périphérique et les parties du nom (\texttt{mdv1\_balle\_bas}).
   \item[QL (Sinclair)] ordinateur de Sinclair Research (1984), processeur
     68008, circuit vidéo ZX8301, écran de 32~Ko en \texttt{\$20000} ;
     ajouté à l'éditeur à la demande de l'utilisateur, hors cahier
@@ -767,9 +799,13 @@
     application et annulable (section~\ref{sec:reparation}).
   \item[RESPR, LBYTES, CALL] instructions du BASIC du Sinclair QL :
     \texttt{RESPR(n)} réserve $n$ octets dans la zone des procédures
-    résidentes et renvoie leur adresse, \texttt{LBYTES} y charge un
-    fichier, \texttt{CALL} y saute. Le manifeste de \id{ql-asm} donne la
-    ligne complète (section~\ref{sec:sauv-ql}).
+    résidentes et renvoie leur adresse (zone jamais rendue : chaque appel
+    en réserve une nouvelle), \texttt{LBYTES} y charge un fichier,
+    \texttt{CALL} y saute, en passant ses paramètres entiers dans les
+    registres D1 à~D7 puis A0 à~A5. Le manifeste de \id{ql-asm} donne la
+    ligne complète (section~\ref{sec:sauv-ql}) ; les programmes
+    \id{ql-basic} et \id{ql-basic-ext} emploient \texttt{RESPR} et
+    \texttt{CALL} (section~\ref{sec:basic-ql}).
   \item[RMR2] sur CPC Plus, registre écrit comme ceux du Gate Array (port
     \texttt{\&7Fxx}) qui, une fois l'ASIC déverrouillé, connecte la page de
     ses registres ; la valeur \texttt{\&B8} les place en
@@ -893,12 +929,20 @@
     \id{atari} ; il n'y a pas de cible \id{falcon}.
   \item[sQLux] émulateur libre du Sinclair QL \cite{sqlux} ; la version
     1.1.2, avec la ROM Minerva 1.98, a servi à vérifier \id{ql-linear} et
-    \id{ql-asm} (cible \id{ql} de \id{sprite-verify}).
+    \id{ql-asm} (cible \id{ql} de \id{sprite-verify}) ; sQLux avec la même
+    ROM a servi à vérifier \id{ql-basic} et \id{ql-basic-ext} (cible
+    \id{ql-basic}).
   \item[Statut de vérification] niveau de confiance d'un export :
     générique, expérimental, validé par tests (vecteurs), validé par
     émulateur, validé sur matériel.
   \item[Statut de prise en charge] état d'un mode dans le logiciel : prévue,
     spécifiée, édition fonctionnelle, export natif testé.
+  \item[SuperBASIC] BASIC en ROM du Sinclair QL, structuré (\texttt{REPeat},
+    \texttt{END FOR}, procédures). Il charge les programmes en texte (\texttt{LRUN}), numéros de ligne
+    de 1 à 32\,767, et n'a pas de conversion hexadécimale : le chargeur de
+    \id{ql-basic} décode les chiffres par \texttt{CODE}. Langage des
+    programmes produits par \id{ql-basic} et \id{ql-basic-ext}
+    (section~\ref{sec:basic-ql}).
   \item[SYS] instruction du BASIC V2 qui exécute une routine en langage
     machine à l'adresse donnée : \texttt{SYS 49152} appelle la routine
     \texttt{c64b} de \id{c64-basic}, dont les paramètres sont écrits par
@@ -921,7 +965,9 @@
     sa forme texte (section~\ref{sec:basic-zx-data}). Sur Commodore~64,
     chaque mot-clé tient en un octet (\texttt{\$80} à \texttt{\$CB}), mais
     les nombres restent en clair ; le \fichier{.prg} des exports BASIC du
-    C64 contient le programme tokenisé (section~\ref{sec:basic-c64}).
+    C64 contient le programme tokenisé (section~\ref{sec:basic-c64}). Le
+    SuperBASIC du QL tokenise lui-même le texte qu'il charge : les exports
+    du QL ne produisent que le texte.
   \item[Tramage] (\emph{dithering}) alternance de points de couleurs
     différentes que l'œil mélange ; en mode 640 de l'Apple IIGS, seul
     moyen d'obtenir une teinte unie autre que le noir ou le blanc avec la

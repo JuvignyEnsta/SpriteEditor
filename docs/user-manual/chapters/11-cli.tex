@@ -228,6 +228,8 @@ dai-linear     DAI : sprite logiciel masqué par champs de 8 points (générateu
 dai-asm        DAI : routine 8080 d'affichage masqué (sjasmplus --i8080) + programme d'exemple validé par émulateur
 ql-linear      Sinclair QL : sprite logiciel masqué en MODE 4 ou MODE 8     validé par émulateur
 ql-asm         Sinclair QL : routine 68008 d'affichage masqué (vasm) + programme d'exemple validé par émulateur
+ql-basic       Sinclair QL : programme SuperBASIC (routine en DATA, CALL)   validé par émulateur
+ql-basic-ext   Sinclair QL : programme SuperBASIC avec la procédure résidente SPRITE validé par émulateur
 a2-hgr         Apple //e : sprite logiciel masqué en haute résolution (6 couleurs) validé par émulateur
 a2-lores       Apple //e : sprite logiciel masqué en basse ou double basse résolution (16 couleurs) validé par émulateur
 a2-dhgr        Apple //e : sprite logiciel masqué en double haute résolution (16 couleurs) validé par émulateur
@@ -295,7 +297,9 @@ les modes bitmap du MSX2, du MSX2+ et du turbo~R (\id{sw-screen5} à
 \id{sw-screen8}, \id{sw-yae}, \id{sw-yjk} ;
 section~\ref{sec:basic-msx-bmp}). Le Commodore~64 en a deux aussi,
 \id{c64-basic-sprites} et \id{c64-basic}, proposés pour ses deux modes
-\id{hw-hires} et \id{hw-multicolor} (section~\ref{sec:basic-c64}).
+\id{hw-hires} et \id{hw-multicolor} (section~\ref{sec:basic-c64}), comme
+le Sinclair QL, \id{ql-basic} et \id{ql-basic-ext}, pour \id{sw-mode4} et
+\id{sw-mode8} (section~\ref{sec:basic-ql}).
 
 \paragraph{Options des exporteurs.} Certains exporteurs acceptent des
 options, données à \lstinline{sprite-cli export} par
@@ -311,7 +315,9 @@ section~\ref{sec:basic-msx-options}), \id{msx-basic} (\id{ligne},
 \id{pas}, \id{exemple}, \id{data}, \id{frames} ;
 section~\ref{sec:basic-msx-bmp-options}), \id{c64-basic-sprites} et
 \id{c64-basic} (\id{agrandi}, \id{ligne}, \id{pas}, \id{exemple},
-\id{data}, \id{frames} ; section~\ref{sec:basic-c64-options}). Sortie réelle
+\id{data}, \id{frames} ; section~\ref{sec:basic-c64-options}),
+\id{ql-basic} et \id{ql-basic-ext} (\id{ligne}, \id{pas}, \id{exemple},
+\id{data}, \id{frames} ; section~\ref{sec:basic-ql-options}). Sortie réelle
 pour la balle de la section~\ref{sec:basic-cpc-pas}, importée en mode~1
 du CPC :
 \begin{lstlisting}
@@ -425,8 +431,10 @@ DAI Imagination Machine [dai] — export natif testé
     (prévu)          4 couleurs avec changement de registre par ligne
 \end{lstlisting}
 
-Le Sinclair QL a ses deux exporteurs, \id{ql-linear} et \id{ql-asm},
-communs au MODE~4 et au MODE~8 (section~\ref{sec:sauv-ql}). Sortie réelle
+Le Sinclair QL a quatre exporteurs, communs au MODE~4 et au MODE~8 :
+\id{ql-linear} et \id{ql-asm} (section~\ref{sec:sauv-ql}), et les
+programmes SuperBASIC \id{ql-basic} et \id{ql-basic-ext}
+(section~\ref{sec:basic-ql}). Sortie réelle
 pour un projet en MODE~4 (la même liste est donnée en MODE~8) :
 \begin{lstlisting}
 $ sprite-cli new --machine sinclair-ql --mode sw-mode4 --name balle q4.rsprite
@@ -435,6 +443,8 @@ $ sprite-cli exporters q4.rsprite
 png-atlas      Planche PNG + métadonnées TXT/JSON                           générique
 ql-linear      Sinclair QL : sprite logiciel masqué en MODE 4 ou MODE 8     validé par émulateur
 ql-asm         Sinclair QL : routine 68008 d'affichage masqué (vasm) + programme d'exemple validé par émulateur
+ql-basic       Sinclair QL : programme SuperBASIC (routine en DATA, CALL)   validé par émulateur
+ql-basic-ext   Sinclair QL : programme SuperBASIC avec la procédure résidente SPRITE validé par émulateur
 code-c         Code C/C++ : données natives + fonction d'accès (en-tête .h) validé par tests (vecteurs)
 code-rust      Code Rust : données natives + fonction d'accès (module .rs)  validé par tests (vecteurs)
 code-python    Code Python : données natives + fonction d'accès (module .py) validé par tests (vecteurs)
@@ -628,8 +638,9 @@ se répète autant de fois que nécessaire. Les options acceptées sont
 listées par \lstinline{sprite-cli exporters --options}
 (section précédente) ; dans cette version, seuls les exporteurs de
 programmes BASIC en ont (sections~\ref{sec:basic-options},
-\ref{sec:basic-zx-options}, \ref{sec:basic-msx-options}
-et~\ref{sec:basic-msx-bmp-options}). Une
+\ref{sec:basic-zx-options}, \ref{sec:basic-msx-options},
+\ref{sec:basic-msx-bmp-options}, \ref{sec:basic-c64-options}
+et~\ref{sec:basic-ql-options}). Une
 option inconnue de l'exporteur, une option sans \texttt{=} ou une valeur
 invalide sont refusées avant toute écriture, et les options employées
 sont recopiées dans la ligne \texttt{options} du manifeste. Sorties

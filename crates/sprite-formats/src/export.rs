@@ -343,6 +343,8 @@ static EXPORTERS: &[&dyn Exporter] = &[
     &DaiAsm,
     &QlLinear,
     &QlAsm,
+    &QlBasic,
+    &QlBasicExt,
     &A2Hgr,
     &A2Lores,
     &A2Dhgr,
@@ -5621,6 +5623,216 @@ impl Exporter for C64Basic {
     }
 }
 
+/// Options des exports SuperBASIC du QL.
+const QL_BASIC_OPTIONS: &[ExportOption] = &[
+    ExportOption {
+        name: "ligne",
+        description: "premier numéro de ligne (32 767 au plus)",
+        default: "10",
+    },
+    ExportOption {
+        name: "pas",
+        description: "pas de numérotation",
+        default: "10",
+    },
+    ExportOption {
+        name: "exemple",
+        description: "ajouter le programme d'exemple (oui/non)",
+        default: "oui",
+    },
+    ExportOption {
+        name: "data",
+        description: "forme des DATA : auto, hex ou decimal",
+        default: "auto (la plus courte)",
+    },
+    ExportOption {
+        name: "frames",
+        description: "frames exportées de chaque sprite, « a-b » (numéros à partir de 0)",
+        default: "toutes",
+    },
+];
+
+/// Export SuperBASIC du QL pour une famille.
+fn ql_basic_export(
+    ctx: &ExportContext<'_>,
+    family: crate::basic::ql::Family,
+) -> Result<ExportOutput, FormatError> {
+    use crate::basic::ql::{Example, Family, Params, SpriteData, program};
+    let mode8 = ctx.mode.id == "sw-mode8";
+    let per = if mode8 { 4 } else { 8 };
+    let range = frame_range(ctx.options)?;
+    let mut sprites = Vec::new();
+    let mut manifest = Vec::new();
+    for (n, &sref) in ctx.sprites.iter().enumerate() {
+        let sprite = ctx.project.sprite(sref)?;
+        let codes = ColorContext::for_sprite(ctx.mode, ctx.project, sprite).codes;
+        let frames: Vec<_> = scoped_frames(ctx.project, &[sref])
+            .into_iter()
+            .enumerate()
+            .filter(|(i, _)| range.is_none_or(|(a, b)| (a..=b).contains(i)))
+            .map(|(_, f)| f)
+            .collect();
+        if frames.is_empty() {
+            return Err(FormatError::Unsupported(format!(
+                "sprite « {} » : aucune frame dans l'intervalle demandé",
+                sprite.name
+            )));
+        }
+        let encoded = frames
+            .iter()
+            .map(|f| ql::encode_frame(f.frame, mode8, &codes, ctx.mode.transparency))
+            .collect::<Result<Vec<_>, _>>()?;
+        let words = sprite.size.width / per;
+        manifest.push(format!(
+            "sprite {n} : « {} », {}×{} points, {words} mot(s) par ligne, {} frame(s), {} octets par frame (masque, données)",
+            sprite.name,
+            sprite.size.width,
+            sprite.size.height,
+            encoded.len(),
+            encoded[0].len()
+        ));
+        sprites.push(SpriteData {
+            frames: encoded,
+            words: words as u16,
+            height: sprite.size.height as u16,
+        });
+    }
+    let first = ctx
+        .sprites
+        .first()
+        .map(|r| ctx.project.sprite(*r))
+        .transpose()?
+        .ok_or_else(|| FormatError::Unsupported("aucun sprite".into()))?;
+    let (start, step) = crate::basic::numbering(ctx.options, 32767)?;
+    let title = format!(
+        "{} - Sinclair QL",
+        crate::basic::ascii_text(&ctx.project.name)
+    );
+    let g = program(&Params {
+        family,
+        mode8,
+        start,
+        step,
+        data: crate::basic::data_choice(ctx.options)?,
+        example: if ctx.options.flag("exemple", true)? {
+            Some(Example {
+                width: first.size.width,
+                height: first.size.height,
+                frames: sprites[0].frames.len() as u32,
+                fps: first.animations.first().map_or(8.0, |a| a.fps),
+            })
+        } else {
+            None
+        },
+        sprites: &sprites,
+        title: &title,
+    })?;
+    manifest.insert(
+        0,
+        format!(
+            "{}_bas : SuperBASIC (QL, MODE {}) ; bloc de {} octets (code 68008 indépendant de la position) en a=RESPR({}) ; {} ; DATA en {} ({} caractères, {} en {}).",
+            ctx.base,
+            if mode8 { 8 } else { 4 },
+            g.blob_len,
+            g.blob_len,
+            match family {
+                Family::Call => "CALL a+4,sprite,x,y,frame",
+                Family::Procedure => "CALL a installe la procédure ; SPRITE sprite,x,y,frame",
+            },
+            g.data.label(),
+            g.text.len(),
+            g.other_len,
+            match g.data {
+                crate::basic::DataFormat::Hex => "décimal",
+                crate::basic::DataFormat::Decimal => "hexadécimal",
+            }
+        ),
+    );
+    manifest.push(
+        "chargement : copier le fichier sur un microdrive ou une disquette (nom QDOS en _bas), puis LRUN mdv1_<nom>_bas ; RESPR réserve la mémoire jusqu'à la réinitialisation (RUN une seule fois par session).".into(),
+    );
+    if let Some(l) = g.example_line {
+        manifest.push(format!(
+            "exemple à partir de la ligne {l} : premier sprite au centre, frames enchaînées (PAUSE), effacées par BLOCK."
+        ));
+    }
+    Ok(ExportOutput {
+        files: vec![OutputFile {
+            name: format!("{}_bas", ctx.base),
+            bytes: g.text.into_bytes(),
+        }],
+        manifest,
+        records: Vec::new(),
+    })
+}
+
+/// Sinclair QL, SuperBASIC famille A : `CALL a+4,sprite,x,y,frame`.
+pub struct QlBasic;
+
+impl Exporter for QlBasic {
+    fn is_basic_program(&self) -> bool {
+        true
+    }
+    fn id(&self) -> &'static str {
+        "ql-basic"
+    }
+    fn name(&self) -> &'static str {
+        "Sinclair QL : programme SuperBASIC (routine en DATA, CALL)"
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::EmulatorVerified
+    }
+    fn description(&self) -> &'static str {
+        "Programme SuperBASIC (fichier texte <nom>_bas, fins de ligne LF) : MODE 4 ou 8, a=RESPR(n), \
+         chargeur des DATA (somme de contrôle par ligne, hexadécimal ou décimal), bloc 68008 indépendant \
+         de la position (préambule qlb, ql_draw_masked, table des sprites, frames ql-linear masquées) ; \
+         CALL a+4,sprite,x,y,frame (D1–D4), x en points du mode arrondi au mot, y = ligne ; un sprite qui \
+         sortirait de l'écran n'est pas dessiné. Exemple : premier sprite au centre, effacé par BLOCK. \
+         Vérifié dans sQLux (ROM Minerva 1.98) : sprite-verify ql-basic."
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        machine == "sinclair-ql" && matches!(mode, "sw-mode4" | "sw-mode8")
+    }
+    fn options(&self) -> &'static [ExportOption] {
+        QL_BASIC_OPTIONS
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        ql_basic_export(ctx, crate::basic::ql::Family::Call)
+    }
+}
+
+/// Sinclair QL, SuperBASIC famille B : procédure résidente `SPRITE`.
+pub struct QlBasicExt;
+
+impl Exporter for QlBasicExt {
+    fn is_basic_program(&self) -> bool {
+        true
+    }
+    fn id(&self) -> &'static str {
+        "ql-basic-ext"
+    }
+    fn name(&self) -> &'static str {
+        "Sinclair QL : programme SuperBASIC avec la procédure résidente SPRITE"
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::EmulatorVerified
+    }
+    fn description(&self) -> &'static str {
+        "Comme ql-basic, puis CALL a relie au SuperBASIC la procédure SPRITE (vecteur BP.INIT, $110) ; \
+         SPRITE sprite,x,y,frame lit ses quatre entiers par CA.GTINT ($112) et refuse un autre nombre de \
+         paramètres (erreur « bad parameter »). Vérifié dans sQLux (ROM Minerva 1.98) : sprite-verify ql-basic."
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        QlBasic.supports(machine, mode)
+    }
+    fn options(&self) -> &'static [ExportOption] {
+        QL_BASIC_OPTIONS
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        ql_basic_export(ctx, crate::basic::ql::Family::Procedure)
+    }
+}
+
 /// Options des exports BASIC du CPC.
 const CPC_BASIC_OPTIONS: &[ExportOption] = &[
     ExportOption {
@@ -7608,6 +7820,49 @@ mod tests {
             )
             .is_err()
         );
+    }
+
+    /// Exports SuperBASIC du QL : familles A et B, modes, options, refus.
+    #[test]
+    fn ql_basic_exports() {
+        let opts = |list: &[&str]| ExportOptions::parse(list.iter().copied()).unwrap();
+        for mode in ["sw-mode4", "sw-mode8"] {
+            let p = project("sinclair-ql", mode);
+            for (id, needle) in [("ql-basic", "CALL a+4,0,"), ("ql-basic-ext", "SPRITE 0,")] {
+                let files = run_export(&p, id, &ExportScope::Project).unwrap();
+                let bas = files.iter().find(|f| f.name.ends_with("_bas")).unwrap();
+                let text = String::from_utf8_lossy(&bas.bytes).into_owned();
+                assert!(text.contains(needle), "{id} {mode}");
+                assert!(text.contains("a=RESPR("), "{id}");
+                assert!(
+                    text.contains(if mode == "sw-mode8" {
+                        "MODE 8"
+                    } else {
+                        "MODE 4"
+                    }),
+                    "{id} {mode}"
+                );
+                assert_eq!(text.contains("CALL a:REMark"), id == "ql-basic-ext");
+            }
+        }
+        let p = project("sinclair-ql", "sw-mode4");
+        let files = run_export_with(
+            &p,
+            "ql-basic",
+            &ExportScope::Project,
+            &opts(&["ligne=100", "pas=5", "exemple=non", "data=decimal"]),
+        )
+        .unwrap();
+        let text = String::from_utf8_lossy(&files[0].bytes).into_owned();
+        assert!(text.starts_with("100 "));
+        assert!(!text.contains("REPeat anime"));
+        assert!(text.contains("READ k:s=0"));
+        for bad in ["adresse=1000", "ligne=40000", "frames=2-3"] {
+            assert!(
+                run_export_with(&p, "ql-basic-ext", &ExportScope::Project, &opts(&[bad])).is_err(),
+                "{bad}"
+            );
+        }
     }
 
     /// Exports BASIC du C64 : familles D et A, .prg, options, refus.

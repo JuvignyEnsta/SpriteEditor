@@ -162,7 +162,11 @@ produit une liste d'offsets écrite en \code{DATA} au lieu d'un bloc
 relogé à l'export ; quand la machine a une zone de RAM fixe hors du BASIC
 et charge un programme tokenisé, celui du C64 (routine assemblée une fois
 à adresse fixe, sans relogement ; tokeniseur de l'éditeur comparé à
-l'outil de référence ; section~\ref{sec:basic-c64-tests}). La
+l'outil de référence ; section~\ref{sec:basic-c64-tests}) ; quand le
+processeur permet un code indépendant de la position et que le BASIC rend
+l'adresse de la mémoire réservée, celui du QL (bloc chargé sans relogement,
+un bloc pour les familles~A et~B, programme en texte ;
+section~\ref{sec:basic-ql-tests}). La
 machine suivante se choisit dans la première tranche de la proposition
 (\fichier{docs/requirements/proposition-export-basic.md}, §~4) ; la
 procédure générale de la section~\ref{sec:ajout-exporteur} s'applique en
@@ -186,7 +190,9 @@ plus de ce qui suit.
     vérifiée} de \fichier{asm.rs}, réutilisée telle quelle. La famille~B
     (extension du BASIC) installe le même point d'entrée comme nouvelle
     instruction.
-  \item \textbf{Produire le binaire et sa liste de relogement} : assembler
+  \item \textbf{Produire le binaire et sa liste de relogement} (sans
+    objet pour un code indépendant de la position, comme celui du QL : un
+    test du modèle \code{code\_matches\_vasm} suffit) : assembler
     préambule et routine en \code{ORG 0}, puis à une autre adresse,
     comparer les deux binaires ; les mots qui diffèrent sont les opérandes à
     reloger (\code{<M>B\_RELOC}), les octets en \code{ORG 0} forment
@@ -510,7 +516,8 @@ plus de ce qui suit.
     128K en mode~48), familles~A et~C, et le MSX (MSX1, MSX2, MSX2+,
     turbo~R), famille~D en sprites matériels et famille~A dans les modes
     bitmap (SCREEN~5 à~8, 10 et~12 ; \code{sw-yae} exporté en
-    \code{SCREEN 10}) ; ni le CPC Plus ni les autres machines
+    \code{SCREEN 10}), le Commodore~64, familles~D et~A, et le Sinclair QL,
+    familles~A et~B ; ni le CPC Plus ni les autres machines
     (proposition, §~4) ; sur le MSX, pas de plans combinés par OU (bit
     CC) des scènes, palette du premier sprite seulement, sprites tous de
     même taille, exemple centré sur 192~lignes et cadencé pour 60~Hz
@@ -552,7 +559,18 @@ plus de ce qui suit.
     un nom contenant \code{\_}, \code{\textbackslash}, \code{\^{}},
     \code{`}, \code{\{}, \code{|}, \code{\}} ou \code{\textasciitilde}
     fait échouer l'export), lignes de plus de 80~caractères possibles avec
-    un nom long (section~\ref{sec:basic-c64-program}) ;
+    un nom long (section~\ref{sec:basic-c64-program}) ; sur le QL
+    (familles~A et~B), vérification sous la seule ROM Minerva (ROM JS non
+    installée ; les lignes \code{SPRITE} chargées avant \code{CALL a}
+    fonctionnent sous Minerva, pas établi ailleurs), $x$ arrondi au mot
+    (8~points en MODE~4, 4 en MODE~8), décalage $x \to$ mot fixé par le
+    mode de l'export (faux après un changement de \code{MODE}), sprite plein
+    écran refusé (frame de 65\,536~octets), mémoire libre non contrôlée à
+    l'export (\code{RESPR} échouerait à l'exécution), en famille~A
+    paramètres de \code{CALL} réduits à leurs 16~bits de poids faible,
+    \code{RESPR} jamais rendu (un second \code{RUN} réserve un autre bloc),
+    exemple cadencé par \code{PAUSE} et non mesuré
+    (sections~\ref{sec:basic-ql-blob} et~\ref{sec:basic-ql-verif}) ;
   \item interface uniquement en français, chaînes écrites en dur dans le code
     (pas de mécanisme d'internationalisation) ;
   \item pas d'intégration continue (section~\ref{sec:ci}).
@@ -1204,7 +1222,22 @@ un serveur Xephyr commun) et, du \textbf{jalon~5} (en cours d'après le
     vérifiés dans VICE 3.7.1 avec 0~pixel différent dans cinq cas ;
     63~exporteurs ; 6~tests de plus, 352 au total, exécutés le
     28~novembre 2026 (sections~\ref{sec:basic-c64-archi},
-    \ref{sec:basic-c64-tests} et~\ref{sec:basic-c64-verif}).
+    \ref{sec:basic-c64-tests} et~\ref{sec:basic-c64-verif}) ;
+  \item export SuperBASIC du Sinclair QL (28~novembre 2026, ADR-050, hors
+    cahier) : famille~A (\code{ql-basic} : \code{CALL a+4,s,x,y,f},
+    paramètres dans D1--D4) et famille~B (\code{ql-basic-ext} :
+    \code{CALL a} relie la procédure résidente \code{SPRITE} par
+    \code{BP.INIT}, paramètres lus par \code{CA.GTINT}), MODE~4 et
+    MODE~8 ; module \code{basic::ql} : un seul bloc 68008
+    \textbf{indépendant de la position} (préambule \code{qlb} et routines
+    de \code{ql-asm}, 260~octets comparés à vasm, table des sprites
+    gros-boutiste, frames \code{ql-linear}), copié à l'adresse rendue par
+    \code{RESPR} sans relogement ; programme en texte (\code{<base>\_bas},
+    \code{LRUN}), \code{BLOCK} de l'exemple en coordonnées du MODE~4 ;
+    vérifiés dans sQLux (ROM Minerva~1.98) avec 0~point différent dans
+    quatre cas ; 65~exporteurs ; 4~tests de plus, 356 au total, exécution
+    complète du 28~novembre 2026 (sections~\ref{sec:basic-ql-archi},
+    \ref{sec:basic-ql-tests} et~\ref{sec:basic-ql-verif}).
 \end{itemize}
 
 Restent pour le jalon~5, d'après le \fichier{README.md} et l'état réel du
@@ -1288,12 +1321,13 @@ code :
     \code{ilbmtoppm} corrigé) ; instantanés
     pour vérification manuelle dans Retro Virtual Machine.
   \item[Exports BASIC] suite de la première tranche de la proposition
-    (§~4), après le CPC, le ZX Spectrum, le MSX (familles~D et~A) et le
-    C64 (familles~D et~A), faits le 28~novembre 2026 : d'abord le
-    Sinclair QL (A et~B, procédure résidente du SuperBASIC ; sQLux, sans
-    outil supplémentaire), puis plans combinés par OU des scènes MSX2 dans
-    la famille~D ; Apple //e (A et~B,
-    vecteur \code{\&} ; MAME) ; puis, à la demande, Oric, Thomson, SAM,
+    (§~4), après le CPC, le ZX Spectrum, le MSX (familles~D et~A), le
+    C64 (familles~D et~A) et le Sinclair QL (familles~A et~B), faits le
+    28~novembre 2026 : d'abord l'Apple //e (familles~A, Applesoft
+    \code{POKE} et \code{CALL}, et~B, vecteur \code{\&} ; MAME), puis
+    plans combinés par OU des scènes MSX2 dans la famille~D, vérification
+    du QL sous la ROM JS de Sinclair (seule Minerva l'a été) ; puis, à la
+    demande, Oric, Thomson, SAM,
     Enterprise, DAI, Archimedes, PC, Next, Atari ST, Amiga et TI-99/4A ;
     famille~C par ugBASIC pour ses cibles ; CPC Plus (sprites de l'ASIC) ;
     sauvegarde et restauration du fond pour chaque machine traitée

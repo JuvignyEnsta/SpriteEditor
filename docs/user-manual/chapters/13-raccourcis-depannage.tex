@@ -129,6 +129,33 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     Les programmes BASIC ne sont disponibles que pour les projets Amstrad
     CPC (\id{cpc}) en mode 0, 1 ou~2 ; pas encore pour le CPC Plus, même en
     mode logiciel (chapitre~\ref{chap:basic}).
+  \item[\id{ql-basic} ou \id{ql-basic-ext} n'est pas proposé]
+    Les programmes SuperBASIC ne sont proposés que pour les projets
+    Sinclair QL (\id{sinclair-ql}) en \id{sw-mode4} ou \id{sw-mode8}
+    (section~\ref{sec:basic-ql}).
+  \item[Programme SuperBASIC du QL : \enquote{bad parameter}, ou
+    \texttt{SPRITE} inconnu]
+    \texttt{SPRITE} attend exactement quatre paramètres (sprite, $x$, $y$,
+    frame). Elle n'existe qu'après l'exécution de la ligne \texttt{CALL a}
+    du programme de \id{ql-basic-ext} ; avec \id{ql-basic}, appelez
+    \texttt{CALL a+4,sprite,x,y,frame} (section~\ref{sec:basic-ql-appel}).
+  \item[Programme SuperBASIC du QL : la mémoire libre diminue à chaque
+    \texttt{RUN}]
+    \texttt{RESPR} réserve une nouvelle zone à chaque exécution et ne la
+    rend jamais : exécutez le programme une fois par session, relancez
+    votre partie par \texttt{GOTO}, ou réinitialisez la machine
+    (section~\ref{sec:basic-ql-ajout}).
+  \item[Programme SuperBASIC du QL : \texttt{LRUN} ne trouve pas le
+    fichier]
+    Le nom QDOS est \fichier{<nom>\_bas}, sans point, précédé du
+    périphérique (\texttt{LRUN mdv1\_balle\_bas}) ; dans sQLux, le fichier
+    doit être dans le répertoire déclaré comme \texttt{MDV1}
+    (section~\ref{sec:basic-ql-charger}).
+  \item[Programme SuperBASIC du QL, MODE~8 : \texttt{BLOCK} efface à côté
+    du sprite]
+    \texttt{WINDOW} et \texttt{BLOCK} sont en points du MODE~4 : doublez
+    leur abscisse et leur largeur, pas celles de \texttt{SPRITE}
+    (section~\ref{sec:basic-ql-exemple}).
   \item[\id{msx-basic-sprites} ou \id{msx-basic} n'est pas proposé]
     \id{msx-basic-sprites} ne sert qu'aux sprites matériels :
     \id{msx1/hw-sprite} et \id{hw-sprite-m2} du MSX2, du MSX2+ ou du
@@ -727,6 +754,15 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     travail (votre \fichier{sqlux.ini} n'est pas lu) ; une version de sQLux
     qui ignorerait ces options produirait une autre taille. Les fichiers de
     travail (programmes, captures) sont dans \fichier{target/verify/ql/}.
+  \item[\id{sprite-verify ql-basic} : \enquote{outil manquant : …}]
+    La cible \id{ql-basic} trouve sQLux comme la cible \id{ql} (variable
+    \texttt{SQLUX}, ROM \fichier{Minerva\_1.98a1.bin} dans
+    \fichier{roms/}) et capture sa fenêtre avec \texttt{xwininfo},
+    \texttt{import} (ImageMagick) et \texttt{xkill} : installez celui qui
+    manque. Elle n'a pas besoin de vasm. Chaque cas attend 20~secondes que
+    le programme ait chargé ses \texttt{DATA} ; les programmes
+    (\fichier{mdv1-a-mode4/verif\_bas}\ldots) et les captures sont dans
+    \fichier{target/verify/ql-basic/}.
   \item[\id{sprite-verify apple2} ou \id{apple2gs} : ROM introuvables]
     Message \enquote{apple2e.zip introuvable (variable APPLE\_ROMPATH)}
     (ou \enquote{apple2gs.zip introuvable\ldots}) : MAME ne fournit pas les
@@ -1240,11 +1276,13 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     matériels du MSX (\id{msx-basic-sprites}), les modes bitmap du
     MSX2, du MSX2+ et du turbo~R (\id{msx-basic}) et les sprites
     matériels du Commodore~64 (\id{c64-basic-sprites},
-    \id{c64-basic}) ; pas encore pour le CPC
+    \id{c64-basic}), et le Sinclair QL en MODE~4 et MODE~8
+    (\id{ql-basic}, \id{ql-basic-ext}) ; pas encore pour le CPC
     Plus ni les autres machines, ni pour ugBASIC. Familles A et~B : pas de
     découpage aux bords, pas de sauvegarde du fond (l'exemple efface par
-    \texttt{CLS \#1} sur CPC, par \texttt{LINE \ldots,BF} sur MSX),
-    position arrondie à l'octet, bloc limité en pratique à une dizaine de
+    \texttt{CLS \#1} sur CPC, par \texttt{LINE \ldots,BF} sur MSX, par
+    \texttt{BLOCK} sur QL),
+    position arrondie à l'octet (au mot sur QL), bloc limité en pratique à une dizaine de
     kilo-octets (environ 20\,000~octets pour le programme et le bloc
     réunis sur MSX). Sprites matériels du MSX : sprites de même taille,
     64 ou 256 frames au plus, scènes non exportées. Commodore~64 : 128

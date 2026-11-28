@@ -1601,6 +1601,15 @@ exigences que les autres (référence technique, tests, vérification en
     0 point différent en MODE~4 et en MODE~8 (26 novembre 2026). Le
     programme d'exemple a été chargé par le BASIC de l'émulateur, depuis
     un répertoire présenté comme Microdrive ; aucun essai sur un QL réel.
+    Programmes SuperBASIC \id{ql-basic} (routine 68008 en \texttt{DATA},
+    chargée par \texttt{RESPR} et appelée par
+    \texttt{CALL a+4,sprite,x,y,frame}, famille~A) et \id{ql-basic-ext}
+    (procédure résidente \texttt{SPRITE sprite,x,y,frame} reliée par
+    \texttt{CALL a}, famille~B), MODE~4 et MODE~8 : fichier texte
+    \fichier{<nom>\_bas} lancé par \texttt{LRUN mdv1\_<nom>\_bas},
+    \textbf{validés par émulateur} (sQLux, ROM Minerva 1.98, 0 point
+    différent dans les quatre cas, 28 novembre 2026 ;
+    section~\ref{sec:basic-ql}).
   \item \textbf{Non géré, prévu} (listé par
     \lstinline{sprite-cli profiles --all}) : le \textbf{second écran}
     (\texttt{\$28000}, bit~7 de \texttt{MC\_STAT}), qui recouvre les

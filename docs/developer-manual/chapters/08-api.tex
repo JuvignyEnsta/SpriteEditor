@@ -891,6 +891,28 @@ Points d'attention :
         \code{c64::test\_project}, déjà public, et
         \code{capture::on\_display}.
     \end{itemize}
+    Export SuperBASIC du Sinclair QL, familles~A et~B (28~novembre 2026,
+    ADR-050, hors cahier, section~\ref{sec:basic-ql-archi},
+    listing~\ref{lst:basic-ql-api}), sans rupture d'API :
+    \begin{itemize}
+      \item \code{sprite\_formats::export} : exporteurs \code{QlBasic}
+        (\code{ql-basic}) et \code{QlBasicExt} (\code{ql-basic-ext}),
+        placés après \code{QlAsm}, 65~exporteurs au registre (entrées de
+        \code{EXPORTERS}, générateurs de code compris) ;
+        \code{is\_basic\_program()} vaut \code{true} pour les dix
+        exports BASIC ;
+      \item \code{sprite\_formats::basic::ql} (module nouveau) :
+        \code{QLB\_SOURCE}, \code{QLB\_CODE}, \code{Family},
+        \code{SpriteData}, \code{blob}, \code{Example}, \code{Params},
+        \code{Generated}, \code{program}
+        (tableau~\ref{tab:basic-ql-api}) ; \code{asm::QL\_DRAW\_MASKED}
+        est réutilisée sans changement ;
+      \item côté \crate{sprite-verify} (API interne) : module
+        \code{ql\_basic} (cible \code{ql-basic}, fonction \code{run} et
+        privées \code{fill}, \code{run\_case}) ;
+        \code{ql::find\_sqlux} et \code{ql::test\_project} deviennent
+        \code{pub(crate)}.
+    \end{itemize}
     L'extrait du listing~\ref{lst:scene-api} (chapitre~\ref{chap:modele})
     montre la création, la validation et le rendu d'une scène.
 \end{itemize}
@@ -2647,7 +2669,10 @@ pour le C64, \code{native::c64\_prg::tokenize} tokenise un programme
 BASIC~V2 écrit en minuscules (convention petcat) et rend le \code{.prg},
 et \code{basic::c64::program} engendre les programmes des familles~D et~A
 à partir de blocs de 64~octets (listing~\ref{lst:basic-c64-api} ; pas
-d'extrait compilé hors dépôt).
+d'extrait compilé hors dépôt) ; pour le QL, \code{basic::ql::blob} rend le bloc
+68008 indépendant de la position (\code{QLB\_CODE}, table, frames) et
+\code{basic::ql::program} le programme SuperBASIC des familles~A et~B
+(listing~\ref{lst:basic-ql-api} ; pas d'extrait compilé hors dépôt).
 L'extrait suivant a été
 compilé et exécuté le 28~novembre 2026 dans un crate de même structure que
 celui du listing~\ref{lst:snippet-crate} (sans \crate{sprite-render} ni
@@ -3040,7 +3065,7 @@ d'erreur, préfixé \enquote{erreur :}).
   \code{new} & \code{--machine --mode [--size LxH] [--name] sortie} & \code{find\_mode}, \code{is\_editable}, \code{size\_rule.accepts} (taille refusée si non permise par le mode), \code{default\_palette}, \code{default\_fill}, \code{Project::new}, \code{save\_project} \\
   \code{info} & \code{projet} & \code{load\_project}, \code{Project::sprites}, \code{Project::scenes} (nom, taille, nombre de placements) \\
   \code{validate} & \code{projet} & \code{validate\_project}, \code{Location::describe} \\
-  \code{export} & \code{projet --format ID --out DIR [--sprite planche:index] [--opt clé=valeur]\dots} & \code{ExportOptions::parse}, \code{run\_export\_with}, \code{write\_outputs} ; \code{ID} parmi les 63 exporteurs (entrées du registre \code{EXPORTERS} au 28~novembre 2026, après l'ajout de \code{c64-basic-sprites} et \code{c64-basic} ; liste : \code{sprite-cli exporters}), dont \code{zx-asm}, \code{cpc-basic}, \code{zx-basic}, \code{msx-basic-sprites}, \code{msx-basic}, \code{c64-basic} et \code{code-c|code-rust|code-python} ; option non déclarée par l'exporteur : erreur \\
+  \code{export} & \code{projet --format ID --out DIR [--sprite planche:index] [--opt clé=valeur]\dots} & \code{ExportOptions::parse}, \code{run\_export\_with}, \code{write\_outputs} ; \code{ID} parmi les 65 exporteurs (entrées du registre \code{EXPORTERS} au 28~novembre 2026, après l'ajout de \code{ql-basic} et \code{ql-basic-ext} ; liste : \code{sprite-cli exporters}), dont \code{zx-asm}, \code{cpc-basic}, \code{zx-basic}, \code{msx-basic-sprites}, \code{msx-basic}, \code{c64-basic}, \code{ql-basic} et \code{code-c|code-rust|code-python} ; option non déclarée par l'exporteur : erreur \\
   \code{convert} & \code{projet --machine --mode [--repair] sortie} & \code{convert\_project}, \code{save\_project} \\
   \code{import-png} & \code{png --machine --mode [--cell LxH] [--rebuild-palette] sortie} & \code{import\_png}, \code{validate\_project}, \code{save\_project} \\
   \code{matrix} & \code{[--format markdown|latex] [--output FICHIER]} & \code{matrix::markdown}, \code{matrix::latex} \\

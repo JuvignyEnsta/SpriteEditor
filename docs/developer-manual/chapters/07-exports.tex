@@ -147,7 +147,12 @@ section~\ref{sec:sprite-verify}) :
     programmes BASIC~V2 du Commodore~64, familles~D et~A, hors cahier) :
     VICE 3.7.1 (\code{x64sc}, palette Pepto), \code{.prg} tokenisé par
     l'éditeur lancé par \code{-autostart}, haute résolution et
-    multicolore (section~\ref{sec:basic-c64-verif}).
+    multicolore (section~\ref{sec:basic-c64-verif}) ;
+  \item \code{ql-basic}, \code{ql-basic-ext} (28~novembre 2026,
+    programmes SuperBASIC du Sinclair QL, familles~A et~B, hors cahier) :
+    sQLux v1.1.2 (ROM Minerva~1.98), programme placé dans le répertoire
+    monté comme \code{MDV1} et lancé par \code{LRUN}, MODE~4 et MODE~8
+    (section~\ref{sec:basic-ql-verif}).
 \end{itemize}
 
 Aucun n'est \code{HardwareVerified}. Un même format peut être vérifié en
@@ -362,6 +367,8 @@ compatible (section~\ref{sec:codegen}).
   \code{dai-asm} & idem & \code{dai\_draw.asm} (routines Intel 8080, propres au mode), fichiers de \code{dai-linear}, \code{exemple.asm} (→ \code{exemple.bin}, binaire brut pour \hex{\&1000}) si la première frame tient dans la banque~A ; \code{EmulatorVerified} (section~\ref{sec:asm-dai}) \\
   \code{ql-linear} & \code{sinclair-ql/sw-mode4}, \code{sw-mode8} (hors cahier) & \code{base\_<sprite>.qls} par sprite (toutes les frames ; par mot de 16~bits, un mot de masque puis un mot de données, gros-boutistes) ; pas de \code{.pal} (palettes fixes) ; \code{EmulatorVerified} (section~\ref{sec:exp-ql}) \\
   \code{ql-asm} & idem & \code{ql\_draw.s} (routines 68008), fichiers de \code{ql-linear}, \code{exemple.s} (→ \code{exemple\_bin}, code relogeable chargé par le BASIC) ; \code{EmulatorVerified} (section~\ref{sec:asm-ql}) \\
+  \code{ql-basic} & idem (28~novembre 2026) & \code{base\_bas} (SuperBASIC en texte, fins de ligne LF : \code{MODE}, \code{a=RESPR(n)}, chargeur des \code{DATA} à somme de contrôle, bloc 68008 indépendant de la position, \code{CALL a+4,s,x,y,f}, exemple) ; options (tableau~\ref{tab:ql-basic-options}) ; \code{EmulatorVerified} (section~\ref{sec:basic-ql-archi}) \\
+  \code{ql-basic-}\allowbreak\code{ext} & idem & même fichier ; \code{CALL a} relie la procédure résidente \code{SPRITE} (\code{BP.INIT}), puis \code{SPRITE s,x,y,f} ; \code{EmulatorVerified} (section~\ref{sec:basic-ql-blob}) \\
   \code{a2-hgr} & \code{apple2e/sw-hgr} (hors cahier) & \code{base\_<sprite>.a2h} par sprite (toutes les frames ; par ligne, $n$~octets de masque puis $n$~octets de données, $n = 2w/7$) ; pas de \code{.pal} (6~couleurs fixes) ; \code{EmulatorVerified} (section~\ref{sec:exp-a2}) \\
   \code{a2-lores} & \code{apple2e/sw-lgr}, \code{sw-dlgr} (hors cahier) & \code{base\_<sprite>.a2l} par sprite (toutes les frames ; par rangée de texte, $n$~masques puis $n$~données, en DLGR plan auxiliaire puis principal) ; pas de \code{.pal} ; \code{EmulatorVerified} (section~\ref{sec:exp-a2-lores}) \\
   \code{a2-dhgr} & \code{apple2e/sw-dhgr} (hors cahier) & \code{base\_<sprite>.a2d} par sprite (toutes les frames ; par ligne, masques et données auxiliaires puis principaux, $n = 2w/7$ colonnes) ; pas de \code{.pal} ; \code{EmulatorVerified} (section~\ref{sec:exp-a2-dhgr}) \\
@@ -3151,7 +3158,10 @@ octets nuls (masque nul, données nulles) ; \code{ql-asm} ajoute en tête
 \fichier{ql\_draw.s} (1\,457~octets, le texte de \code{QL\_DRAW\_MASKED})
 et en fin \fichier{exemple.s} (2\,324~octets dans les deux modes).
 Statut : \code{EmulatorVerified} pour les deux exporteurs (cible
-\code{ql}, section~\ref{sec:verif-ql}).
+\code{ql}, section~\ref{sec:verif-ql}). Les exports SuperBASIC
+\code{ql-basic} et \code{ql-basic-ext} chargent les mêmes frames,
+précédées des routines de \code{ql-asm} et d'une table
+(section~\ref{sec:basic-ql-archi}).
 
 \subsection{Apple IIGS : format \code{gs-shr} (hors cahier)}
 \label{sec:exp-iigs}
@@ -4294,7 +4304,7 @@ l'utilisateur reçoit est exactement ce qui a été vérifié.
     \code{DAI\_BIN\_FRAME\_MAX: usize} & 11\,500 (octets de frame, masque compris) & \code{dai-asm} \\
     \midrule
     \multicolumn{3}{@{}l}{\emph{Hors cahier : Sinclair QL (26~novembre 2026, ADR-041)}} \\
-    \code{QL\_DRAW\_MASKED: \&str} & \code{ql\_draw\_masked}, \code{ql\_scr\_addr} (68008, \code{vasmm68k\_mot -m68008}) & \code{ql-asm} \\
+    \code{QL\_DRAW\_MASKED: \&str} & \code{ql\_draw\_masked}, \code{ql\_scr\_addr} (68008, \code{vasmm68k\_mot -m68008}) & \code{ql-asm} ; \code{ql-basic}, \code{ql-basic-ext} (après \code{QLB\_SOURCE}, 28~novembre 2026) \\
     \code{ql\_example(e: \&QlExample<'\_>) -> String} & binaire relogeable (\code{-Fbin}) chargé par \code{RESPR}/\code{LBYTES}/\code{CALL} & \code{ql-asm} \\
     \midrule
     \multicolumn{3}{@{}l}{\emph{Hors cahier : Apple IIGS (26~novembre 2026, ADR-042)}} \\

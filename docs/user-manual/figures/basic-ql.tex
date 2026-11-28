@@ -1,0 +1,119 @@
+% Sinclair QL : programme SuperBASIC exporté par ql-basic ou ql-basic-ext
+% et bloc chargé dans la zone des procédures résidentes (RESPR)
+% (crates/sprite-formats/src/basic/ql.rs, QLB_SOURCE et QLB_CODE ; ADR-050 ;
+% docs/hardware/verification.md, section [ql-basic]).
+%
+% Valeurs RÉELLES : balle de 24×12 points en MODE 4, deux frames,
+% sprite-cli export balle.rsprite --format ql-basic-ext :
+%   a=RESPR(564) ; bloc de 564 octets = 260 octets de code + 4 + 12 de
+%   table + 2 × 144 octets de frames ;
+%   +0   bra.w qlb_init      (60 00 00 06)
+%   +4   bra.w qlb_call      (60 00 00 4C)
+%   +8   qlb_init (lea qlb_procs(pc),a1 ; movea.w $110,a2 ; jsr (a2))
+%   +22  qlb_procs (00 01, 00 10, 06 'SPRITE', 0, 0, 0)
+%   +40  qlb_proc (CA.GTINT, $112) ; +82 qlb_call ; +88 qlb_show
+%   +186 ql_draw_masked ; +224 ql_scr_addr ($20000 + 128·y + 2·colonne)
+%   +260 qlb_table (00 01 00 03 | 00000010 0090 0002 0003 000C)
+%   +276 frame 0 ; +420 frame 1 (jusqu'à +563).
+% Hauteurs des zones non proportionnelles aux tailles.
+\begin{tikzpicture}[font=\footnotesize\sffamily,x=1cm,y=1cm,
+    fl/.style={-{Stealth[length=2mm]},thick,blue!55!black},
+    ap/.style={-{Stealth[length=2mm]},thick,orange!75!black}]
+  % Ligne(s) du programme : #1 haut, #2 bas, #3 couleur, #4 texte.
+  \newcommand{\prog}[4]{%
+    \fill[#3] (0,#2) rectangle (4.6,#1);
+    \draw[gray!70!black] (0,#2) rectangle (4.6,#1);
+    \node[align=left,anchor=north west,font=\scriptsize\sffamily,
+      text width=4.3cm] at (0.08,{#1-0.06}) {#4};
+  }
+  % Case du bloc : #1 haut, #2 bas, #3 couleur, #4 décalage, #5 texte.
+  \newcommand{\case}[5]{%
+    \fill[#3] (7.0,#2) rectangle (8.0,#1);
+    \draw[gray!70!black] (7.0,#2) rectangle (8.0,#1);
+    \node[font=\scriptsize\ttfamily] at (7.5,{(#1+#2)/2}) {#4};
+    \node[anchor=west,align=left,font=\scriptsize\sffamily,text width=4.3cm]
+      at (8.1,{(#1+#2)/2}) {#5};
+  }
+
+  \node[anchor=south,font=\small\sffamily\bfseries] at (2.3,12.1)
+    {Programme \texttt{balle\_bas}};
+  \node[anchor=south,font=\small\sffamily\bfseries] at (9.6,12.1)
+    {Bloc en \texttt{a} (\texttt{RESPR}, 564 octets)};
+  \node[anchor=south,font=\small\sffamily\bfseries] at (14.9,12.1)
+    {QDOS et écran};
+
+  % --- Programme SuperBASIC ------------------------------------------------
+  \prog{12.0}{11.3}{blue!6}{\texttt{10--30 REMark} : titre, taille du
+    bloc, forme de l'appel}
+  \prog{11.3}{10.4}{blue!15}{\texttt{40 MODE 4}\\\texttt{50 a=RESPR(564)}}
+  \prog{10.4}{8.9}{blue!10}{\texttt{60--140} chargeur : \texttt{READ d\$,c},
+    chiffres décodés par \texttt{CODE}, \texttt{POKE p,v}, somme de
+    contrôle par ligne}
+  \prog{8.9}{8.1}{orange!20}{\texttt{150 CALL a} (famille~B seulement)}
+  \prog{8.1}{5.6}{blue!15}{\texttt{160--230} exemple : \texttt{WINDOW},
+    \texttt{PAPER}, \texttt{CLS}, \texttt{REPeat}, \texttt{BLOCK}
+    (efface), appel, \texttt{PAUSE 6}}
+  \node[anchor=east,font=\scriptsize\ttfamily] at (4.5,6.6)
+    {A : CALL a+4,0,240,122,f};
+  \node[anchor=east,font=\scriptsize\ttfamily] at (4.5,5.95)
+    {B : SPRITE 0,240,122,f};
+  \prog{3.0}{0.0}{green!10}{\texttt{240--420 DATA} : nombre de lignes
+    (18), puis 32 octets par ligne en hexadécimal et leur somme}
+  \node[align=center,font=\scriptsize\sffamily,text=red!70!black,
+    text width=4.4cm] at (2.3,4.3) {\texttt{RESPR} ne rend jamais la
+    mémoire : un second \texttt{RUN} réserve une nouvelle zone};
+
+  % --- Bloc ----------------------------------------------------------------
+  \case{12.0}{11.3}{orange!45}{+0}{\texttt{bra.w qlb\_init} : point
+    d'entrée de \texttt{CALL a}}
+  \case{11.3}{10.4}{orange!45}{+4}{\texttt{bra.w qlb\_call} : point
+    d'entrée de \texttt{CALL a+4} (paramètres dans D1--D4)}
+  \case{10.4}{9.6}{orange!30}{+8}{\texttt{qlb\_init} : relie les
+    procédures par \texttt{BP.INIT} (\texttt{\$110})}
+  \case{9.6}{8.5}{orange!20}{+22}{\texttt{qlb\_procs} : 1 procédure,
+    décalage, nom \texttt{SPRITE} ; 0 fonction}
+  \case{8.5}{7.5}{orange!30}{+40}{\texttt{qlb\_proc} : 4 entiers par
+    \texttt{CA.GTINT} (\texttt{\$112}), sinon \enquote{bad parameter}}
+  \case{7.5}{6.9}{orange!30}{+82}{\texttt{qlb\_call}}
+  \case{6.9}{5.8}{orange!20}{+88}{\texttt{qlb\_show} : contrôle du
+    sprite, de la frame et des bords, adresse de la frame}
+  \case{5.8}{4.9}{orange!20}{+186}{\texttt{ql\_draw\_masked}
+    (\id{ql-asm}) : (écran AND masque) OR données}
+  \case{4.9}{4.1}{orange!20}{+224}{\texttt{ql\_scr\_addr} : adresse
+    d'un mot de l'écran}
+  \case{4.1}{2.9}{yellow!30}{+260}{table : 1 sprite, décalage
+    $x \rightarrow$ mot (3 en MODE~4, 2 en MODE~8), 12 octets par sprite}
+  \case{2.9}{1.5}{green!18}{+276}{frame 0 : 144 octets (par mot : masque
+    puis données, \id{ql-linear})}
+  \case{1.5}{0.0}{green!18}{+420}{frame 1 : 144 octets, jusqu'à
+    \texttt{a+563}}
+
+  % --- QDOS et écran ---------------------------------------------------------
+  \fill[gray!15] (13.3,9.1) rectangle (16.5,10.7);
+  \draw[gray!70!black] (13.3,9.1) rectangle (16.5,10.7);
+  \node[align=center,font=\scriptsize\sffamily,text width=3.0cm]
+    at (14.9,9.9) {table des noms du SuperBASIC :\\\texttt{SPRITE}
+    $\rightarrow$ \texttt{a+40}};
+  \fill[black] (13.3,3.0) rectangle (16.5,6.6);
+  \draw[gray!70!black] (13.3,3.0) rectangle (16.5,6.6);
+  \fill[red!80!black] (14.6,4.6) rectangle (15.2,5.0);
+  \node[align=center,font=\scriptsize\sffamily,text=white,
+    text width=3.0cm] at (14.9,5.9) {écran \texttt{\$20000}--\texttt{\$27FFF}\\
+    256 lignes de 128 octets};
+  \node[align=center,font=\scriptsize\sffamily,text=white,
+    text width=3.0cm] at (14.9,3.7) {MODE~4 : mot en \texttt{\$20000}\\
+    $+\,128y + 2\lfloor x/8 \rfloor$};
+
+  % --- Liaisons --------------------------------------------------------------
+  \draw[fl] (4.6,10.85) -- node[above,sloped,font=\scriptsize\sffamily]
+    {adresse \texttt{a}} (7.0,12.0);
+  \draw[ap] (4.6,8.5) -- (7.0,11.65);
+  \draw[ap] (4.6,6.6) -- (7.0,10.85);
+  \draw[ap] (4.6,5.95) -- (7.0,8.0);
+  \draw[fl] (4.6,1.5) -- node[above,font=\scriptsize\sffamily]
+    {chargeur} node[below,font=\scriptsize\ttfamily] {POKE} (7.0,1.5);
+  \draw[ap] (12.4,10.0) -- node[above,font=\scriptsize\ttfamily]
+    {BP.INIT} (13.3,10.0);
+  \draw[ap,dashed] (14.9,9.1) |- (12.4,8.0);
+  \draw[ap] (12.4,5.35) -- (13.3,5.35);
+\end{tikzpicture}

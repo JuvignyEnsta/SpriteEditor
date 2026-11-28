@@ -505,6 +505,45 @@ programmes d'exemple des deux familles affichent le sprite centré, et
 les `.prg` exportés sont identiques à ceux que petcat produit à partir
 des `.bas` (`cmp`).
 
+### [ql-basic] Sinclair QL — programmes SuperBASIC (2026-11-28)
+
+| Point | Valeur retenue | Confiance |
+|---|---|---|
+| `RESPR(n)` | réserve `n` octets dans la zone des procédures résidentes et rend leur adresse ; zone jamais rendue (un second `RUN` en réserve une autre) | haute : *QL Technical Guide* ; vérifiée (Minerva) |
+| `CALL adr,p1,…` | paramètres entiers dans D1–D7 puis A0–A5 ; retour par `RTS` avec D0 = 0 | haute (Technical Guide) ; vérifiée : `CALL a+4,sprite,x,y,frame` |
+| Code indépendant de la position | branchements et `lea …(pc)` seulement : les octets assemblés sont les mêmes à toute adresse, aucun relogement | test `code_matches_vasm` ; vérifiée |
+| `BP.INIT` (`$110`) | A1 → table : nombre de procédures, puis par procédure un mot (décalage de la routine depuis ce mot), longueur et nom, alignement pair ; 0 ; même chose pour les fonctions | haute (Technical Guide) ; vérifiée : `SPRITE` est reconnu après `CALL a` |
+| `CA.GTINT` (`$112`) | lit les paramètres comme entiers : D3.W = nombre, valeurs en `0(A6,A1.L)`… ; D0 = erreur | haute (Technical Guide) ; vérifiée |
+| Fenêtres | `WINDOW`/`BLOCK` en points du MODE 4 (512 de large) même en MODE 8 : l'exemple double x et la largeur en MODE 8 | vérifiée à l'exécution de l'exemple (sprite à deux frames disjointes : jamais les deux à l'écran) |
+| Écran | `$20000`, 128 octets par ligne ; mot = 8 points (MODE 4) ou 4 points (MODE 8) | `[ql-screen]` |
+
+Décision : exporteurs `ql-basic` (famille A, `CALL a+4,…`) et
+`ql-basic-ext` (famille B, `CALL a` puis `SPRITE sprite,x,y,frame`),
+MODE 4 et MODE 8, même bloc (préambule `qlb`, `ql_draw_masked` de
+`ql-asm`, table des sprites en gros-boutiste, frames `ql-linear`
+masquées). Sortie : texte SuperBASIC `<nom>_bas` (fins de ligne LF),
+chargé par `LRUN mdv1_<nom>_bas`. Options : `ligne` (32 767 au plus),
+`pas`, `exemple`, `data`, `frames`. x en points du mode arrondi au mot,
+y = ligne ; un sprite qui sortirait de l'écran n'est pas dessiné ;
+`SPRITE` avec un autre nombre de paramètres rend « bad parameter ».
+
+Vérification (2026-11-28) : `sprite-verify ql-basic` (sQLux, ROM Minerva
+1.98 ; la ROM JS de Sinclair n'est pas installée) : programme exporté
+sans exemple, complété d'un fond (`POKE_W`) autour des deux positions,
+des frames 0 et 1, de deux appels hors de l'écran, de deux appels hors
+table (sprite 5, frame 7) et de deux appels à coordonnées négatives
+(zones témoins là où ils dessineraient), placé dans le répertoire `MDV1`
+et lancé par `LRUN` ; capture comparée exactement au modèle dans les
+rectangles : **0 point différent** dans les quatre cas (familles A et B,
+MODE 4 et MODE 8 ; le dernier avec des `DATA` en décimal). Non exercés :
+le refus de `SPRITE` avec un autre nombre de paramètres (`ERR.BP`, lu dans
+le code) et la ROM JS de Sinclair (non installée). Le programme fixe le
+MODE de l'export : changer de MODE ensuite fausserait positions et
+couleurs. Limite à l'export : programme et bloc de 60 000 octets au plus
+(QL de 128 Kio). Programmes d'exemple
+lancés à la main dans les quatre configurations : sprite centré, effacé
+correctement entre les frames.
+
 ### [cpc-asic] Amstrad CPC Plus / GX4000 — sprites de l'ASIC (jalon 2)
 
 | Point | Valeur retenue | Confiance |
@@ -1336,6 +1375,7 @@ rapport : `target/verify/<cible>/`. Résultats du **2026-11-22** :
 |---|---|---|---|
 | `zx-linear` + routine `zx_draw_masked` (`zx-asm`) | Fuse 1.6.0 (`fuse-sdl`, machine 48K, ROM libre OpenSE) | programme Z80 assemblé par sjasmplus 1.21 en `.sna`, fond rayé, sprite 24×16 masqué en (ligne 16, colonne 2) et (ligne 101, colonne 20) ; capture de la fenêtre X11 ; comparaison des 256×192 pixels | **0 pixel différent** |
 | `c64-raw` (haute résolution et multicolore) | VICE 3.7.1 (`x64sc`, palette externe Pepto, filtre CRT désactivé) | `.prg` : `SYS 2061`, chargeur 6502 assemblé à la main, bloc en `$2000` ; `-autostartprgmode 1 -limitcycles -exitscreenshot` | **0 écart** dans les deux modes |
+| `ql-basic` (famille A) et `ql-basic-ext` (famille B), MODE 4 et MODE 8 (2026-11-28) | sQLux (ROM Minerva 1.98) | programme dans `MDV1`, `LRUN` : `RESPR`, chargement des `DATA`, `CALL` ou procédure `SPRITE`, fond, frames 0 et 1, appels hors écran (zones témoins) | **0 point différent** dans les quatre cas |
 | `c64-basic-sprites` (famille D) et `c64-basic` (famille A), haute résolution et multicolore (2026-11-28) | VICE 3.7.1 (`x64sc`, palette Pepto) | `.prg` de l'export (tokenisation identique à petcat) : chargement des `DATA`, quatre sprites matériels (x > 255, chevauchement, frame 1), agrandissement, `DATA` décimales, appels hors limites | **0 pixel différent** dans les cinq cas |
 | `msx-basic` (famille A), SCREEN 5–8, 10, 12 (2026-11-28) | msxec 20241224 (ROM MSX2 et MSX2+ de Microsoft, Disk BASIC 1.0) ; openMSX 19.1 (FS-A1GT) | disquette `.dsk` : chargement et relogement du bloc sous `HIMEM`, fond `&5A`, frames 0 et 1, appels hors écran ; capture (msxec) ou VRAM relue (openMSX) | **0 écart** dans les 11 cas |
 | `msx-basic-sprites` (famille D), MSX1, MSX2, MSX2+, turbo R (2026-11-28) | msxec 20241224 (ROM MSX BASIC 1983/1985/1988, Disk BASIC 1.0) ; openMSX 19.1 (FS-A1GT) | disquette `.dsk` lancée par `AUTOEXEC.BAS` : chargement des `DATA`, trois plans dont deux qui se chevauchent | **0 pixel différent** dans les quatre cas |

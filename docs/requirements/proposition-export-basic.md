@@ -128,7 +128,7 @@ Par intérêt, puis par facilité de vérification :
    2026-11-28 ; tokeniseur de l'éditeur, identique à petcat) ;
    vérification VICE avec petcat.
 5. **Sinclair QL** : familles A et B (procédure résidente) ; vérification
-   sQLux sans outil supplémentaire.
+   sQLux sans outil supplémentaire (faites le 2026-11-28).
 6. **Apple //e** : familles A et B (`&`) ; vérification MAME par saisie
    automatique.
 
@@ -192,5 +192,6 @@ Archimedes (BBC BASIC et sprites RISC OS), PC (QBasic `PUT`, QB64), Next
 | 2026-11-28 | MSX1, MSX2, MSX2+, turbo R | D (`msx-basic-sprites` : `SPRITE$`, `PUT SPRITE`, `COLOR SPRITE$`, `.dsk` avec `AUTOEXEC.BAS`) | **validé par émulateur** (msxec, ROM de Microsoft ; openMSX FS-A1GT ; `sprite-verify msx-basic`) |
 | 2026-11-28 | MSX2, MSX2+, turbo R | A (`msx-basic` : SCREEN 5–8, 10, 12 ; bloc placé sous `HIMEM` et relogé par le BASIC, `DEFUSR`/`USR`) | **validé par émulateur** (msxec, ROM de Microsoft ; openMSX FS-A1GT, VRAM relue ; `sprite-verify msx-basic-bitmap`) |
 | 2026-11-28 | Commodore 64 | D (`c64-basic-sprites` : sous-programme `GOSUB` sur les registres du VIC-II) et A (`c64-basic` : routine 6502 en `$C000`, `SYS 49152`) ; `.bas` petcat + `.prg` | **validé par émulateur** (VICE 3.7.1 ; `sprite-verify c64-basic`) |
+| 2026-11-28 | Sinclair QL | A (`ql-basic` : `CALL a+4,…`) et B (`ql-basic-ext` : procédure résidente `SPRITE`, `BP.INIT`) ; code 68008 indépendant de la position dans `RESPR` | **validé par émulateur** (sQLux, ROM Minerva 1.98 ; `sprite-verify ql-basic`) |
 | 2026-11-28 | — | C : ugBASIC | compilateur `ugbc.cpc` et chaîne z88dk construits depuis le clone complet `~/Logiciels/ugbasic` (l'archive `ugbasic-1.18.2.tar.gz` n'a pas les sous-modules git) ; un exemple compilé tourne dans cpcec |
 

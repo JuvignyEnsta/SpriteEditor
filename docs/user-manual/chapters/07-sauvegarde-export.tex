@@ -204,8 +204,8 @@ programmes d'exemple, sections~\ref{sec:zx-asm} et~\ref{sec:exemples}),
 les générateurs de code (section~\ref{sec:codegen}) et les programmes
 BASIC (\id{cpc-basic}, \id{cpc-basic-ext}, \id{zx-basic},
 \id{zx-boriel}, \id{msx-basic-sprites}, \id{msx-basic},
-\id{c64-basic-sprites}, \id{c64-basic}, chapitre~\ref{chap:basic})
-produisent du code source.
+\id{c64-basic-sprites}, \id{c64-basic}, \id{ql-basic},
+\id{ql-basic-ext}, chapitre~\ref{chap:basic}) produisent du code source.
 
 \subsection{Le manifeste}
 
@@ -4309,6 +4309,7 @@ Du moins au plus sûr :
   \id{msx-basic-}\allowbreak\id{sprites} & validé par émulateur & msxec 20241224 avec les ROM MSX BASIC de Microsoft (MSX, MSX2, MSX2+) et le Disk BASIC~1.0, et openMSX 19.1 (Panasonic FS-A1GT, turbo~R), 28 novembre 2026 : programme exporté complété de trois plans, disquette \fichier{.dsk} démarrée par le Disk BASIC ; 0 pixel différent dans les quatre cas (section~\ref{sec:basic-msx}) \\
   \id{msx-basic} & validé par émulateur & 28 novembre 2026, programme exporté sans exemple complété d'un fond à motif, des frames 0 et~1 en deux positions et de deux appels hors de l'écran, disquette \fichier{.dsk} démarrée par le Disk BASIC ; msxec 20241224 avec les ROM MSX BASIC de Microsoft (MSX2 de 1985 : SCREEN~5 à~8 ; MSX2+ de 1988 : SCREEN~5), capture comparée point par point ; openMSX 19.1 (Panasonic FS-A1GT, turbo~R) : SCREEN~5 à~8, 10 et~12, VRAM relue et comparée octet par octet ; 0 différence dans les onze cas (section~\ref{sec:basic-msx-bmp}) \\
   \id{c64-basic-}\allowbreak\id{sprites}, \id{c64-basic} & validé par émulateur & VICE 3.7.1 (\texttt{x64sc}, 28 novembre 2026), familles D (registres du VIC-II, \texttt{GOSUB}) et A (\texttt{SYS 49152}, sprites agrandis), haute résolution et multicolore : \fichier{.prg} de l'export (tokenisation identique à petcat) complété de quatre sprites matériels, dont un en $x = 300$ et deux qui se chevauchent, plus un cas agrandi à \texttt{DATA} décimales et des appels hors limites (famille~A) ; 0 pixel différent sur l'écran 320×200 dans les cinq cas (section~\ref{sec:basic-c64}) \\
+  \id{ql-basic}, \id{ql-basic-ext} & validé par émulateur & sQLux \cite{sqlux} avec la ROM Minerva 1.98 (28 novembre 2026 ; ROM JS de Sinclair non essayée), familles A (\texttt{CALL a+4}) et B (procédure résidente \texttt{SPRITE}), MODE~4 et MODE~8 : programme exporté placé dans le répertoire présenté comme \texttt{MDV1} et lancé par \texttt{LRUN}, complété d'un fond (\texttt{POKE\_W}), des frames 0 et~1 en deux positions et de deux appels hors de l'écran (zones témoins) ; 0 point différent dans les rectangles comparés, dans les quatre cas ; programmes d'exemple lancés à la main (section~\ref{sec:basic-ql}) \\
   \id{cpcplus-asic}, \id{cpcplus-cpr} & validé par émulateur & cpcec (CPC 6128 Plus), agrandissements ×1, ×2, ×4 \\
   \id{msx1-patterns}, \id{msx1-rom} & validé par émulateur & msxec 20241224 \emph{et} openMSX 19.1 (C-BIOS MSX1) ; le TI-99/4A, qui utilise le même export, n'a pas été émulé \\
   \id{msx2-sprites}, \id{msx2-rom} & validé par émulateur & msxec \emph{et} openMSX 19.1 (C-BIOS MSX2) ; combinaison OU arbitrée par openMSX (section~\ref{sec:scene-ou}) ; sur MSX2+ (C-BIOS MSX2+) et turbo~R (FS-A1GT, en Z80), openMSX 19.1 seul, sprites et combinaison OU, 26 novembre 2026 \\
@@ -4418,6 +4419,7 @@ cargo run -p sprite-verify -- enterprise # ep-linear + ep_draw_masked/ep_draw_at
 cargo run -p sprite-verify -- next       # next-sprites + next-nex dans CSpect (8 et 4 bits)
 cargo run -p sprite-verify -- oric       # oric-hires + oric-asm dans Oricutron (Atmos)
 cargo run -p sprite-verify -- ql         # ql-linear + ql_draw_masked (68008) dans sQLux (MODE 4 et 8)
+cargo run -p sprite-verify -- ql-basic   # ql-basic + ql-basic-ext (LRUN depuis MDV1) dans sQLux (MODE 4 et 8)
 cargo run -p sprite-verify -- thomson    # thomson-linear + thomson-asm dans dcmoto (TO9 compris)
 cargo run -p sprite-verify -- vga        # vga-linear + vga-asm dans DOSBox (mode 13h)
 cargo run -p sprite-verify -- all        # toutes les cibles (par défaut)

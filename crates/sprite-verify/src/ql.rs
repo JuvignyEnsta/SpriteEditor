@@ -41,7 +41,7 @@ fn fill(mode8: bool) -> u16 {
 
 /// sQLux : variable `SQLUX`, `PATH`, puis
 /// `~/Emulations/sqlux-x86_64-ubuntu-/sqlux`.
-fn find_sqlux() -> Option<PathBuf> {
+pub(crate) fn find_sqlux() -> Option<PathBuf> {
     if let Ok(p) = std::env::var("SQLUX") {
         return Some(PathBuf::from(p));
     }
@@ -53,7 +53,7 @@ fn find_sqlux() -> Option<PathBuf> {
 }
 
 /// Projet de test : toutes les couleurs du mode, points transparents.
-fn test_project(mode_id: &str) -> Result<Project, String> {
+pub(crate) fn test_project(mode_id: &str) -> Result<Project, String> {
     let (_, mode) = find_mode("sinclair-ql", mode_id).ok_or("profil absent")?;
     let per = pixels_per_word(mode_id).ok_or("mode inconnu")?;
     let size = Size::new(4 * per, 16);

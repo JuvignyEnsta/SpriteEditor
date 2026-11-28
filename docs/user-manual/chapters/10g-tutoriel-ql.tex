@@ -159,10 +159,19 @@ $ sprite-cli exporters vaisseau.rsprite
 png-atlas      Planche PNG + métadonnées TXT/JSON                           générique
 ql-linear      Sinclair QL : sprite logiciel masqué en MODE 4 ou MODE 8     validé par émulateur
 ql-asm         Sinclair QL : routine 68008 d'affichage masqué (vasm) + programme d'exemple validé par émulateur
+ql-basic       Sinclair QL : programme SuperBASIC (routine en DATA, CALL)   validé par émulateur
+ql-basic-ext   Sinclair QL : programme SuperBASIC avec la procédure résidente SPRITE validé par émulateur
 code-c         Code C/C++ : données natives + fonction d'accès (en-tête .h) validé par tests (vecteurs)
 code-rust      Code Rust : données natives + fonction d'accès (module .rs)  validé par tests (vecteurs)
 code-python    Code Python : données natives + fonction d'accès (module .py) validé par tests (vecteurs)
 \end{lstlisting}
+
+Ce tutoriel emploie \id{ql-linear} et \id{ql-asm}. Les deux exporteurs
+suivants, \id{ql-basic} et \id{ql-basic-ext}, produisent un programme
+SuperBASIC complet, chargé par \texttt{LRUN}, qui affiche les sprites par
+\texttt{CALL a+4,sprite,x,y,frame} ou par une nouvelle instruction,
+\texttt{SPRITE sprite,x,y,frame} ; ils sont décrits avec un exemple au
+chapitre~\ref{chap:basic} (section~\ref{sec:basic-ql}).
 
 \section{Exporter les données (\id{ql-linear})}
 
@@ -344,3 +353,9 @@ le mot~20 commence au point~160.
     gérés : le bit de clignotement est toujours écrit à 0, et les routines
     écrivent dans l'écran en \texttt{\$20000}.
 \end{itemize}
+
+Pour afficher le vaisseau depuis un programme SuperBASIC, sans
+assembleur, exportez le projet par \id{ql-basic-ext} : le programme
+produit charge la routine et les frames par des lignes \texttt{DATA},
+puis \texttt{SPRITE 0,x,y,0} dessine le vaisseau (section~\ref{sec:basic-ql}).
+Les règles de position et de bord sont les mêmes qu'ici.

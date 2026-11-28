@@ -1,0 +1,509 @@
+//! Sinclair QL : programmes SuperBASIC — famille A (`CALL a+4,…`) et
+//! famille B (procédure résidente `SPRITE n,x,y,f`).
+//!
+//! Le programme réserve de la mémoire par `a=RESPR(n)` (zone des
+//! procédures résidentes, jamais rendue), y copie depuis des `DATA` à
+//! somme de contrôle le bloc [`QLB_SOURCE`] (code 68008 **indépendant de
+//! la position** : seuls des branchements et des adressages relatifs au
+//! PC, d'où l'absence de relogement), la table des sprites et les frames
+//! `ql-linear` masquées, puis :
+//!
+//! - famille A : `CALL a+4,sprite,x,y,frame` (`CALL` passe ses paramètres
+//!   dans D1 à D4) ;
+//! - famille B : `CALL a` relie la procédure `SPRITE` au SuperBASIC
+//!   (vecteur `BP.INIT`, `$110`) ; `SPRITE sprite,x,y,frame` lit ensuite
+//!   ses quatre entiers par `CA.GTINT` (`$112`).
+//!
+//! x est en points du mode (0–511 en MODE 4, 0–255 en MODE 8), arrondi au
+//! mot de 8 ou 4 points ; y = ligne 0–255. Un sprite hors table ou qui
+//! sortirait de l'écran n'est pas dessiné. Références : *QL Technical
+//! Guide* (Sinclair, 1984 : `RESPR`, `CALL`, vecteurs `BP.INIT` et
+//! `CA.GTINT`) ; vérification dans sQLux (`sprite-verify ql-basic`).
+
+use super::{DataFormat, Program, data_payloads};
+use crate::error::FormatError;
+
+/// Source vasm (`vasmm68k_mot -m68008`) du bloc, à assembler avant
+/// [`crate::asm::QL_DRAW_MASKED`], puis `even` et l'étiquette `qlb_table`.
+pub const QLB_SOURCE: &str = r#"; qlb : sprites du Sinclair QL depuis le SuperBASIC (code indépendant de
+;   la position, chargé à l'adresse rendue par RESPR).
+;   CPU 68008, vasmm68k_mot -m68008 (syntaxe Motorola).
+;   +0 : CALL a           installe la procédure SPRITE (BP.INIT, $110)
+;   +4 : CALL a+4,n,x,y,f affiche (paramètres dans D1-D4)
+;   SPRITE n,x,y,f        procédure : 4 entiers (CA.GTINT, $112)
+;   n = sprite, x en points du mode, y = ligne 0-255, f = frame ; un sprite
+;   hors table ou qui sortirait de l'écran n'est pas dessiné.
+;   Table (qlb_table) : nombre de sprites (mot), décalage x → mot (mot),
+;   puis 12 octets par sprite : données (long, depuis qlb_table), taille
+;   d'une frame (mot), frames (mot), largeur en mots, hauteur.
+qlb_base:
+        bra.w   qlb_init
+        bra.w   qlb_call
+qlb_init:
+        lea     qlb_procs(pc),a1
+        movea.w $110,a2         ; BP.INIT
+        jsr     (a2)
+        moveq   #0,d0
+        rts
+qlb_procs:
+        dc.w    1               ; procédures
+        dc.w    qlb_proc-*
+        dc.b    6,'SPRITE'
+        even
+        dc.w    0               ; fin des procédures
+        dc.w    0               ; fonctions
+        dc.w    0               ; fin des fonctions
+qlb_proc:
+        movea.w $112,a2         ; CA.GTINT : D3.W = nombre, entiers en (A6,A1.L)
+        jsr     (a2)
+        tst.l   d0
+        bne.s   .fin
+        cmpi.w  #4,d3
+        bne.s   .param
+        move.w  0(a6,a1.l),d1
+        move.w  2(a6,a1.l),d2
+        move.w  6(a6,a1.l),d4
+        move.w  4(a6,a1.l),d3
+        bsr.s   qlb_show
+        moveq   #0,d0
+.fin:   rts
+.param: moveq   #-15,d0         ; ERR.BP : mauvais paramètre
+        rts
+qlb_call:
+        bsr.s   qlb_show
+        moveq   #0,d0
+        rts
+; qlb_show : D1.W = sprite, D2.W = x, D3.W = y, D4.W = frame ; registres préservés.
+qlb_show:
+        movem.l d0-d7/a0-a3,-(sp)
+        lea     qlb_table(pc),a0
+        cmp.w   (a0),d1
+        bcc.s   .hors
+        mulu.w  #12,d1
+        lea     4(a0,d1.l),a3   ; fiche du sprite
+        cmp.w   6(a3),d4
+        bcc.s   .hors
+        movea.l a0,a2
+        adda.l  (a3),a2         ; frame 0
+        move.w  4(a3),d0
+        mulu.w  d4,d0
+        adda.l  d0,a2           ; frame demandée
+        move.w  2(a0),d0
+        lsr.w   d0,d2           ; colonne de mot
+        move.w  8(a3),d6        ; largeur en mots
+        move.w  d2,d0
+        add.w   d6,d0
+        cmpi.w  #64,d0
+        bhi.s   .hors
+        cmpi.w  #256,d3
+        bcc.s   .hors
+        move.w  10(a3),d7       ; hauteur
+        move.w  d3,d0
+        add.w   d7,d0
+        cmpi.w  #256,d0
+        bhi.s   .hors
+        move.w  d3,d0
+        move.w  d2,d1
+        bsr     ql_scr_addr
+        movea.l a2,a0
+        move.w  d6,d2
+        move.w  d7,d3
+        bsr     ql_draw_masked
+.hors:  movem.l (sp)+,d0-d7/a0-a3
+        rts
+"#;
+
+/// Octets de [`QLB_SOURCE`] et de `QL_DRAW_MASKED` assemblés
+/// (vasmm68k_mot -m68008 -Fbin), sans la table : identiques à toute
+/// adresse.
+pub const QLB_CODE: [u8; 260] = [
+    0x60, 0x00, 0x00, 0x06, 0x60, 0x00, 0x00, 0x4C, 0x43, 0xFA, 0x00, 0x0C, 0x34, 0x78, 0x01, 0x10,
+    0x4E, 0x92, 0x70, 0x00, 0x4E, 0x75, 0x00, 0x01, 0x00, 0x10, 0x06, 0x53, 0x50, 0x52, 0x49, 0x54,
+    0x45, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x34, 0x78, 0x01, 0x12, 0x4E, 0x92, 0x4A, 0x80,
+    0x66, 0x1A, 0x0C, 0x43, 0x00, 0x04, 0x66, 0x16, 0x32, 0x36, 0x98, 0x00, 0x34, 0x36, 0x98, 0x02,
+    0x38, 0x36, 0x98, 0x06, 0x36, 0x36, 0x98, 0x04, 0x61, 0x0E, 0x70, 0x00, 0x4E, 0x75, 0x70, 0xF1,
+    0x4E, 0x75, 0x61, 0x04, 0x70, 0x00, 0x4E, 0x75, 0x48, 0xE7, 0xFF, 0xF0, 0x41, 0xFA, 0x00, 0xA6,
+    0xB2, 0x50, 0x64, 0x50, 0xC2, 0xFC, 0x00, 0x0C, 0x47, 0xF0, 0x18, 0x04, 0xB8, 0x6B, 0x00, 0x06,
+    0x64, 0x42, 0x24, 0x48, 0xD5, 0xD3, 0x30, 0x2B, 0x00, 0x04, 0xC0, 0xC4, 0xD5, 0xC0, 0x30, 0x28,
+    0x00, 0x02, 0xE0, 0x6A, 0x3C, 0x2B, 0x00, 0x08, 0x30, 0x02, 0xD0, 0x46, 0x0C, 0x40, 0x00, 0x40,
+    0x62, 0x22, 0x0C, 0x43, 0x01, 0x00, 0x64, 0x1C, 0x3E, 0x2B, 0x00, 0x0A, 0x30, 0x03, 0xD0, 0x47,
+    0x0C, 0x40, 0x01, 0x00, 0x62, 0x0E, 0x30, 0x03, 0x32, 0x02, 0x61, 0x34, 0x20, 0x4A, 0x34, 0x06,
+    0x36, 0x07, 0x61, 0x06, 0x4C, 0xDF, 0x0F, 0xFF, 0x4E, 0x75, 0x48, 0xE7, 0x98, 0xE0, 0x53, 0x43,
+    0x24, 0x49, 0x38, 0x02, 0x53, 0x44, 0x30, 0x11, 0xC0, 0x58, 0x80, 0x58, 0x32, 0xC0, 0x51, 0xCC,
+    0xFF, 0xF6, 0x43, 0xEA, 0x00, 0x80, 0x51, 0xCB, 0xFF, 0xE8, 0x4C, 0xDF, 0x07, 0x19, 0x4E, 0x75,
+    0x48, 0xE7, 0xC0, 0x00, 0xC0, 0xBC, 0x00, 0x00, 0x00, 0xFF, 0xEF, 0x88, 0xC2, 0xBC, 0x00, 0x00,
+    0x00, 0x3F, 0xD2, 0x81, 0xD0, 0x81, 0x43, 0xF9, 0x00, 0x02, 0x00, 0x00, 0xD3, 0xC0, 0x4C, 0xDF,
+    0x00, 0x03, 0x4E, 0x75,
+];
+
+/// Famille du programme.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Family {
+    /// `CALL a+4,sprite,x,y,frame`.
+    Call,
+    /// Procédure résidente `SPRITE sprite,x,y,frame`.
+    Procedure,
+}
+
+/// Sprite exporté.
+#[derive(Debug, Clone)]
+pub struct SpriteData {
+    /// Frames `ql-linear` masquées (mot de masque, mot de données…).
+    pub frames: Vec<Vec<u8>>,
+    /// Largeur en mots (1–64).
+    pub words: u16,
+    /// Hauteur en lignes (1–256).
+    pub height: u16,
+}
+
+/// Bloc complet : code, table, frames (gros-boutiste, comme le 68008).
+///
+/// # Erreurs
+/// Plus de 65 535 sprites ou frames, frame de plus de 65 535 octets.
+pub fn blob(mode8: bool, sprites: &[SpriteData]) -> Result<Vec<u8>, FormatError> {
+    let too_many = |n: usize| u16::try_from(n).is_err();
+    if too_many(sprites.len()) || sprites.iter().any(|s| too_many(s.frames.len())) {
+        return Err(FormatError::Unsupported(
+            "trop de sprites ou de frames".into(),
+        ));
+    }
+    let mut out = QLB_CODE.to_vec();
+    let shift: u16 = if mode8 { 2 } else { 3 };
+    out.extend((sprites.len() as u16).to_be_bytes());
+    out.extend(shift.to_be_bytes());
+    let mut data_at = 4 + 12 * sprites.len();
+    for s in sprites {
+        let frame_len = s.frames.first().map_or(0, Vec::len);
+        let len16 = u16::try_from(frame_len).map_err(|_| {
+            FormatError::Unsupported(format!("frame de {frame_len} octets (65 535 au plus)"))
+        })?;
+        out.extend((data_at as u32).to_be_bytes());
+        out.extend(len16.to_be_bytes());
+        out.extend((s.frames.len() as u16).to_be_bytes());
+        out.extend(s.words.to_be_bytes());
+        out.extend(s.height.to_be_bytes());
+        data_at += frame_len * s.frames.len();
+    }
+    for s in sprites {
+        for f in &s.frames {
+            out.extend_from_slice(f);
+        }
+    }
+    Ok(out)
+}
+
+/// Exemple : premier sprite animé au centre.
+#[derive(Debug, Clone)]
+pub struct Example {
+    /// Largeur en points du mode.
+    pub width: u32,
+    /// Hauteur.
+    pub height: u32,
+    /// Frames du premier sprite.
+    pub frames: u32,
+    /// Images par seconde.
+    pub fps: f32,
+}
+
+/// Paramètres de génération.
+#[derive(Debug, Clone)]
+pub struct Params<'a> {
+    /// Famille.
+    pub family: Family,
+    /// MODE 8 (sinon MODE 4).
+    pub mode8: bool,
+    /// Premier numéro de ligne.
+    pub start: u32,
+    /// Pas de numérotation.
+    pub step: u32,
+    /// Forme des `DATA` (sinon la plus courte).
+    pub data: Option<DataFormat>,
+    /// Exemple éventuel.
+    pub example: Option<Example>,
+    /// Sprites.
+    pub sprites: &'a [SpriteData],
+    /// Titre (ASCII).
+    pub title: &'a str,
+}
+
+/// Programme engendré.
+#[derive(Debug, Clone)]
+pub struct Generated {
+    /// Texte SuperBASIC (fins de ligne `\n`, comme le QL).
+    pub text: String,
+    /// Forme des `DATA` retenue.
+    pub data: DataFormat,
+    /// Taille du texte avec l'autre forme.
+    pub other_len: usize,
+    /// Taille du bloc.
+    pub blob_len: usize,
+    /// Première ligne de l'exemple.
+    pub example_line: Option<u32>,
+}
+
+/// Taille maximale du programme et du bloc réunis : un QL de base a
+/// 128 Kio, dont 32 Kio d'écran et les zones du système ; on garde de la
+/// place pour le SuperBASIC tokenisé et ses variables.
+pub const MEMORY_MAX: usize = 60_000;
+
+/// Engendre le programme.
+///
+/// # Erreurs
+/// Sprite hors de l'écran (plus de 64 mots ou de 256 lignes), bloc trop
+/// gros, programme et bloc au-delà de [`MEMORY_MAX`], numéros de ligne
+/// au-delà de 32 767.
+pub fn program(p: &Params<'_>) -> Result<Generated, FormatError> {
+    for s in p.sprites {
+        if s.words == 0 || s.words > 64 || s.height == 0 || s.height > 256 {
+            return Err(FormatError::Unsupported(format!(
+                "sprite de {} mots × {} lignes : l'écran en a 64 × 256",
+                s.words, s.height
+            )));
+        }
+    }
+    let bytes = blob(p.mode8, p.sprites)?;
+    let hex = text(p, &bytes, DataFormat::Hex)?;
+    let dec = text(p, &bytes, DataFormat::Decimal)?;
+    let chosen = p.data.unwrap_or(if hex.0.len() <= dec.0.len() {
+        DataFormat::Hex
+    } else {
+        DataFormat::Decimal
+    });
+    let ((text, example_line), other_len) = match chosen {
+        DataFormat::Hex => (hex, dec.0.len()),
+        DataFormat::Decimal => (dec, hex.0.len()),
+    };
+    if text.len() + bytes.len() > MEMORY_MAX {
+        return Err(FormatError::Unsupported(format!(
+            "programme ({} octets) et bloc ({} octets) dépassent la mémoire d'un QL de base (environ {MEMORY_MAX} octets) : réduire le nombre de frames (--opt frames=) ou de sprites",
+            text.len(),
+            bytes.len()
+        )));
+    }
+    Ok(Generated {
+        text,
+        data: chosen,
+        other_len,
+        blob_len: bytes.len(),
+        example_line,
+    })
+}
+
+/// Texte du programme pour une forme de `DATA`.
+fn text(
+    p: &Params<'_>,
+    bytes: &[u8],
+    format: DataFormat,
+) -> Result<(String, Option<u32>), FormatError> {
+    let mut prog = Program::new(p.start, p.step);
+    let family = match p.family {
+        Family::Call => "famille A, CALL",
+        Family::Procedure => "famille B, procedure SPRITE",
+    };
+    prog.line(format!("REMark {} ({family})", p.title));
+    prog.line(format!(
+        "REMark Bloc de {} octets en a (RESPR) ; x en points du MODE {}, y = ligne",
+        bytes.len(),
+        if p.mode8 { 8 } else { 4 }
+    ));
+    match p.family {
+        Family::Call => prog.line("REMark Afficher : CALL a+4,sprite,x,y,frame"),
+        Family::Procedure => prog.line("REMark Afficher : SPRITE sprite,x,y,frame"),
+    };
+    prog.line(format!("MODE {}", if p.mode8 { 8 } else { 4 }));
+    prog.line(format!("a=RESPR({})", bytes.len()));
+    let payloads = data_payloads(bytes, format);
+    let restore_at = prog.line(String::new());
+    prog.line("FOR l=1 TO n");
+    match format {
+        DataFormat::Hex => {
+            prog.line("  READ d$,c:s=0");
+            prog.line("  FOR i=1 TO LEN(d$) STEP 2");
+            prog.line(
+                "    v=16*(CODE(d$(i))-48-7*(d$(i)>\"9\"))+CODE(d$(i+1))-48-7*(d$(i+1)>\"9\")",
+            );
+            prog.line("    POKE p,v:p=p+1:s=s+v");
+            prog.line("  END FOR i");
+        }
+        DataFormat::Decimal => {
+            prog.line("  READ k:s=0");
+            prog.line("  FOR i=1 TO k");
+            prog.line("    READ v:POKE p,v:p=p+1:s=s+v");
+            prog.line("  END FOR i");
+            prog.line("  READ c");
+        }
+    }
+    let check_at = prog.line(String::new());
+    prog.line("END FOR l");
+    if p.family == Family::Procedure {
+        prog.line("CALL a:REMark installe SPRITE");
+    }
+    let mut example_line = None;
+    if let Some(ex) = &p.example {
+        let screen_w = if p.mode8 { 256 } else { 512 };
+        let unit = if p.mode8 { 4 } else { 8 };
+        let x = (screen_w - ex.width.min(screen_w)) / 2 / unit * unit;
+        let y = (256 - ex.height.min(256)) / 2;
+        // Les fenêtres se décrivent en points du MODE 4 (512 de large).
+        let k = if p.mode8 { 2 } else { 1 };
+        let delay = (50.0 / ex.fps.max(0.5)).round().max(1.0) as u32;
+        example_line = Some(prog.line("WINDOW #1,512,256,0,0:PAPER #1,0:CLS #1"));
+        prog.line("REPeat anime");
+        prog.line(format!("  FOR f=0 TO {}", ex.frames.saturating_sub(1)));
+        prog.line(format!(
+            "    BLOCK #1,{},{},{},{y},0",
+            ex.width * k,
+            ex.height,
+            x * k
+        ));
+        match p.family {
+            Family::Call => prog.line(format!("    CALL a+4,0,{x},{y},f")),
+            Family::Procedure => prog.line(format!("    SPRITE 0,{x},{y},f")),
+        };
+        prog.line(format!("    PAUSE {delay}"));
+        prog.line("  END FOR f");
+        prog.line("END REPeat anime");
+    }
+    let data_first = prog.line(format!("DATA {}", payloads.len()));
+    for payload in &payloads {
+        prog.line(format!("DATA {payload}"));
+    }
+    if prog.last_number().unwrap_or(0) > 32767 {
+        return Err(FormatError::Unsupported(
+            "numéros de ligne au-delà de 32 767 : réduire --opt pas ou --opt ligne".into(),
+        ));
+    }
+    let mut text = prog.text();
+    text = text.replacen(
+        &format!("{restore_at} \n"),
+        &format!("{restore_at} RESTORE {data_first}:READ n:p=a\n"),
+        1,
+    );
+    text = text.replacen(
+        &format!("{check_at} \n"),
+        &format!(
+            "{check_at}   IF s<>c THEN PRINT \"Erreur ligne DATA \";{data_first}+l*{}:STOP\n",
+            p.step
+        ),
+        1,
+    );
+    Ok((text, example_line))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sprites() -> Vec<SpriteData> {
+        vec![SpriteData {
+            frames: vec![vec![0xFF, 0x00, 0x00, 0x12], vec![0x00, 0xFF, 0x34, 0x00]],
+            words: 1,
+            height: 1,
+        }]
+    }
+
+    #[test]
+    fn blob_layout() {
+        let b = blob(false, &sprites()).unwrap();
+        let t = QLB_CODE.len();
+        // En-tête : 1 sprite, décalage 3 (8 points par mot en MODE 4).
+        assert_eq!(&b[t..t + 4], &[0, 1, 0, 3]);
+        // Fiche : données à 16 octets de la table, 4 octets par frame,
+        // 2 frames, 1 mot, 1 ligne.
+        assert_eq!(&b[t + 4..t + 16], &[0, 0, 0, 16, 0, 4, 0, 2, 0, 1, 0, 1]);
+        assert_eq!(&b[t + 16..], &[0xFF, 0, 0, 0x12, 0, 0xFF, 0x34, 0]);
+        assert_eq!(blob(true, &sprites()).unwrap()[t + 3], 2);
+    }
+
+    #[test]
+    fn programs() {
+        let s = sprites();
+        let mut p = Params {
+            family: Family::Call,
+            mode8: false,
+            start: 10,
+            step: 10,
+            data: None,
+            example: Some(Example {
+                width: 8,
+                height: 1,
+                frames: 2,
+                fps: 10.0,
+            }),
+            sprites: &s,
+            title: "essai",
+        };
+        let g = program(&p).unwrap();
+        assert_eq!(g.data, DataFormat::Hex);
+        assert!(g.text.contains("a=RESPR(284)"));
+        assert!(g.text.contains("RESTORE "));
+        assert!(g.text.contains("CALL a+4,0,248,127,f"));
+        assert!(g.text.contains("BLOCK #1,8,1,248,127,0"));
+        assert!(!g.text.contains("CALL a:"));
+        p.family = Family::Procedure;
+        p.mode8 = true;
+        p.data = Some(DataFormat::Decimal);
+        let g = program(&p).unwrap();
+        assert!(g.text.contains("MODE 8"));
+        assert!(g.text.contains("CALL a:REMark installe SPRITE"));
+        assert!(g.text.contains("SPRITE 0,124,127,f"));
+        // MODE 8 : fenêtre en points du MODE 4 (×2).
+        assert!(g.text.contains("BLOCK #1,16,1,248,127,0"));
+        assert!(g.text.contains("READ k:s=0"));
+        p.start = 32760;
+        assert!(program(&p).is_err());
+        // Mémoire : 2 frames de 64 mots × 64 lignes (16 Kio chacune).
+        let big = vec![SpriteData {
+            frames: vec![vec![0; 64 * 64 * 4]; 2],
+            words: 64,
+            height: 64,
+        }];
+        p.start = 10;
+        p.sprites = &big;
+        let err = program(&p).unwrap_err().to_string();
+        assert!(err.contains("mémoire"), "{err}");
+    }
+
+    /// Le bloc correspond à vasm (variable `VASM`, `PATH` ou
+    /// `~/Logiciels/vbcc/bin/vasmm68k_mot`).
+    #[test]
+    fn code_matches_vasm() {
+        let vasm = std::env::var_os("VASM")
+            .map(std::path::PathBuf::from)
+            .or_else(|| {
+                std::process::Command::new("vasmm68k_mot")
+                    .arg("-v")
+                    .output()
+                    .ok()
+                    .map(|_| "vasmm68k_mot".into())
+            })
+            .or_else(|| {
+                std::env::var("HOME")
+                    .map(|h| std::path::Path::new(&h).join("Logiciels/vbcc/bin/vasmm68k_mot"))
+                    .ok()
+                    .filter(|p| p.exists())
+            });
+        let Some(vasm) = vasm else {
+            eprintln!("vasmm68k_mot absent : bloc non comparé");
+            return;
+        };
+        let dir = std::env::temp_dir().join(format!("qlb-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("b.s"),
+            format!(
+                "{QLB_SOURCE}{}        even\nqlb_table:\n",
+                crate::asm::QL_DRAW_MASKED
+            ),
+        )
+        .unwrap();
+        let r = std::process::Command::new(vasm)
+            .args(["-quiet", "-m68008", "-Fbin", "-o", "b.bin", "b.s"])
+            .current_dir(&dir)
+            .output()
+            .unwrap();
+        assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr));
+        assert_eq!(std::fs::read(dir.join("b.bin")).unwrap(), QLB_CODE.to_vec());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+}

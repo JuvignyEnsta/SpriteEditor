@@ -54,7 +54,9 @@ Concrètement, l'éditeur :
     disquette \fichier{.dsk} qui démarre seule ; Commodore~64 : registres
     du VIC-II écrits par le BASIC V2, ou routine appelée par
     \texttt{SYS 49152}, avec un programme \fichier{.prg} tokenisé ;
-    chapitre~\ref{chap:basic}) ;
+    Sinclair QL : programme SuperBASIC en texte, lancé par \texttt{LRUN},
+    routine appelée par \texttt{CALL} ou devenue la procédure
+    \texttt{SPRITE} ; chapitre~\ref{chap:basic}) ;
     un export natif est refusé tant que les sprites ne sont pas conformes ;
   \item fournit un outil en ligne de commande, \id{sprite-cli}, qui réutilise
     exactement les mêmes validateurs, convertisseurs et exporteurs
@@ -197,7 +199,12 @@ Concrètement, l'éditeur :
     \id{c64-basic} (routine 6502 en \texttt{DATA} chargée en
     \texttt{\$C000}, \texttt{SYS 49152}), avec un programme
     \fichier{.prg} tokenisé identique à celui de petcat, validés par
-    émulateur (VICE 3.7.1) ; le CPC Plus et
+    émulateur (VICE 3.7.1) ; pour le Sinclair QL (MODE~4 et MODE~8),
+    \id{ql-basic} (routine 68008 en \texttt{DATA}, indépendante de la
+    position, chargée par \texttt{RESPR} et appelée par
+    \texttt{CALL a+4}) et \id{ql-basic-ext} (procédure résidente
+    \texttt{SPRITE} du SuperBASIC), fichier texte lancé par
+    \texttt{LRUN}, validés par émulateur (sQLux, ROM Minerva) ; le CPC Plus et
     les autres machines sont prévus (chapitre~\ref{chap:basic}).
   \item Les scènes MSX2, MSX2+ et turbo~R simulent la \textbf{combinaison
     OU} des couleurs de deux sprites superposés (bit CC du V9938,

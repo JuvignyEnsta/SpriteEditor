@@ -18,7 +18,8 @@ doctests (exemples de la documentation rustdoc exécutés par
     Apple //e avec ses quatre modes, Apple IIGS avec sa palette par ligne,
     son mode remplissage et son mode 640, sprites matériels, modes bitmap et
     SCREEN~10/11 du MSX2+ et du turbo~R, exports BASIC du CPC, du Spectrum,
-    du MSX (familles~D et~A) et du C64 (familles~D et~A) compris).}
+    du MSX (familles~D et~A), du C64 (familles~D et~A) et du Sinclair QL
+    (familles~A et~B) compris).}
   \label{tab:test-counts}
   \begin{tabular}{@{}lrr@{}}
     \toprule
@@ -27,7 +28,7 @@ doctests (exemples de la documentation rustdoc exécutés par
     \crate{sprite-core} (unitaires) & 57 & ok \\
     \crate{sprite-hardware} (unitaires) & 103 & ok \\
     \crate{sprite-render} (unitaires) & 7 & ok \\
-    \crate{sprite-formats} (unitaires) & 135 & ok \\
+    \crate{sprite-formats} (unitaires) & 139 & ok \\
     \crate{sprite-formats} (intégration \fichier{workflow.rs}) & 3 & ok \\
     \crate{sprite-app} (binaire \code{sprite-editor}) & 7 & ok \\
     \crate{sprite-cli} & 0 & --- \\
@@ -36,7 +37,7 @@ doctests (exemples de la documentation rustdoc exécutés par
     doctests \crate{sprite-formats} & 1 & ok \\
     doctests \crate{sprite-hardware}, \crate{sprite-render} & 0 & --- \\
     \midrule
-    Total & 352 & 0 échec \\
+    Total & 356 & 0 échec \\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -268,6 +269,13 @@ C64 (28~novembre 2026, ADR-050, hors cahier) : 6~tests de plus dans
 \code{native::c64\_prg::tests::matches\_petcat\_tool},
 \code{export::tests::c64\_basic\_exports},
 section~\ref{sec:basic-c64-tests}), la cible \code{c64-basic} de
+\crate{sprite-verify} n'ayant pas de test unitaire ; export SuperBASIC du
+Sinclair QL (28~novembre 2026, ADR-050, hors cahier) : 4~tests de plus dans
+\crate{sprite-formats} (\code{basic::ql::tests::blob\_layout},
+\code{basic::ql::tests::programs},
+\code{basic::ql::tests::code\_matches\_vasm},
+\code{export::tests::ql\_basic\_exports},
+section~\ref{sec:basic-ql-tests}), la cible \code{ql-basic} de
 \crate{sprite-verify} n'ayant pas de test unitaire ;
 totaux obtenus en additionnant les lignes \code{test result} de
 \code{cargo test -{}-workspace}, mesure refaite le 25 novembre 2026 avec
@@ -318,7 +326,11 @@ crate, plus 5~doctests ; enfin 352, exécution complète de
 \code{cargo test -{}-workspace} le 28~novembre 2026 après l'ajout des
 exports BASIC du C64, 0~échec, avec 57, 103, 7, 135, 3, 7 et~35 tests par
 crate, plus 5~doctests, petcat (VICE 3.7.1) et \code{vasm6502\_oldstyle}
-étant installés) ; le nombre d'attributs \code{\#[test]} par crate
+étant installés ; enfin 356, exécution complète de
+\code{cargo test -{}-workspace} le 28~novembre 2026 après l'ajout des
+exports SuperBASIC du Sinclair QL, 0~échec, avec 57, 103, 7, 139, 3, 7
+et~35 tests par crate, plus 5~doctests, \code{vasmm68k\_mot} étant dans
+le \code{PATH}, résultat rapporté pour cette rédaction et non relancé) ; le nombre d'attributs \code{\#[test]} par crate
 concorde avec le tableau~\ref{tab:test-counts}),
 avec \code{cc}, \code{c++}, \code{rustc}, \code{python3}, \code{sjasmplus},
 \code{vasmm68k\_mot}, \code{vasm6809\_oldstyle}, \code{vasm6502\_oldstyle},
@@ -597,6 +609,12 @@ lors de la rédaction ; ligne M17d de \fichier{traceability.md}, total de
   \code{matches\_petcat\_reference} (\fichier{native/c64\_prg.rs}) & vecteur du tableau~\ref{tab:vec-c64-prg} : \code{tokenize(SAMPLE)} = 129~octets de petcat stockés ; refus de \code{64000 end} et de \code{é} \\
   \code{matches\_petcat\_tool} (\fichier{native/c64\_prg.rs}) & \code{petcat -w2} et \code{tokenize} donnent le même \code{.prg} pour un programme de quatre lignes ; rien n'est vérifié si petcat est absent \\
   \code{c64\_basic\_exports} (\fichier{export.rs}) & deux exporteurs × deux modes : appel de la famille, \code{poke 52,}, minuscules, \code{.prg} = \code{tokenize(text)}, \code{poke v+28,255} en multicolore seulement ; options \code{agrandi=oui}, \code{ligne=100}, \code{pas=5}, \code{exemple=non}, \code{data=decimal} ; refus de \code{adresse=49152}, \code{frames=3-4}, \code{agrandi=2} \\
+  \midrule
+  \multicolumn{2}{@{}l}{\emph{28~novembre 2026 : export SuperBASIC du QL, familles~A et~B (ADR-050, hors cahier)}} \\
+  \code{blob\_layout} (\fichier{basic/ql.rs}) & vecteur du tableau~\ref{tab:vec-qlb-table} : en-tête \code{[0, 1, 0, 3]} (décalage~2 en MODE~8), fiche \code{[0, 0, 0, 16, 0, 4, 0, 2, 0, 1, 0, 1]}, frames recopiées \\
+  \code{programs} (\fichier{basic/ql.rs}) & famille~A, MODE~4 : \code{DATA} hexadécimales, \code{a=RESPR(284)}, \code{CALL a+4,0,248,127,f}, \code{BLOCK \#1,8,1,248,127,0}, pas de \code{CALL a:} ; famille~B, MODE~8, décimal : \code{CALL a:REMark installe SPRITE}, \code{SPRITE 0,124,127,f}, \code{BLOCK \#1,16,1,248,127,0} ; premier numéro 32\,760 refusé \\
+  \code{code\_matches\_vasm} (\fichier{basic/ql.rs}) & \code{QLB\_SOURCE} + \code{QL\_DRAW\_MASKED} + \code{qlb\_table:} assemblés par \code{vasmm68k\_mot -m68008} = \code{QLB\_CODE} (260~octets, table de \code{BP.INIT} comprise) ; rien n'est vérifié si vasm est absent (\code{VASM}, \code{PATH}, \fichier{\textasciitilde/Logiciels/vbcc/bin/}) \\
+  \code{ql\_basic\_exports} (\fichier{export.rs}) & deux exporteurs × deux modes : appel de la famille, \code{a=RESPR(}, \code{MODE 4}/\code{MODE 8}, \code{CALL a:REMark} en famille~B seulement ; \code{ligne=100}, \code{pas=5}, \code{exemple=non}, \code{data=decimal} ; refus de \code{adresse=1000}, \code{ligne=40000}, \code{frames=2-3} \\
   \bottomrule
 \end{longtable}
 
@@ -722,6 +740,7 @@ cargo run -p sprite-verify -- zx-boriel  # ZXSEC (ROM 48K), Boriel ZX Basic comp
 cargo run -p sprite-verify -- msx-basic  # msxec -m0/-m1/-m2 et openMSX (FS-A1GT), disquette MSX-BASIC, famille D
 cargo run -p sprite-verify -- msx-basic-bitmap # msxec -m1/-m2 et openMSX (FS-A1GT, VRAM relue), famille A
 cargo run -p sprite-verify -- c64-basic  # VICE (x64sc), .prg BASIC V2, familles D et A, hires et multicolore
+cargo run -p sprite-verify -- ql-basic   # sQLux (ROM Minerva), SuperBASIC dans MDV1, familles A et B, MODE 4 et 8
 cargo run -p sprite-verify -- cpcplus    # cpcec -m3, ×1, ×2, ×4, modes 0, 1, 2
 cargo run -p sprite-verify -- msx1       # msxec et openMSX
 cargo run -p sprite-verify -- msx2       # msxec et openMSX
@@ -750,12 +769,13 @@ cargo run -p sprite-verify               # « all » par défaut
 \end{lstlisting}
 
 \code{main} exécute les cibles demandées dans l'ordre de ses blocs
-\code{if} : spectrum, cpc, cpcplus, msx1, zx-basic, zx-boriel, msx-basic, msx-basic-bitmap, c64-basic, cpc-basic, msx2, dai, enterprise, msx2-sw,
+\code{if} : spectrum, cpc, cpcplus, msx1, zx-basic, zx-boriel, msx-basic, msx-basic-bitmap, c64-basic, ql-basic, cpc-basic, msx2, dai, enterprise, msx2-sw,
 amiga-sw, msx2plus, turbor, msx2-or, sam, amiga, aga, archimedes, atari,
-next, oric, thomson, apple2, apple2gs, ql, vga, c64 (trente et une cibles,
+next, oric, thomson, apple2, apple2gs, ql, vga, c64 (trente-deux cibles,
 \code{ql}, \code{apple2} et \code{apple2gs} depuis le 26~novembre 2026,
 \code{cpc-basic}, \code{zx-basic}, \code{zx-boriel}, \code{msx-basic},
-\code{msx-basic-bitmap} et \code{c64-basic} depuis le 28~novembre 2026 ; il n'y a pas de cible \code{falcon} ni \code{to9} : le
+\code{msx-basic-bitmap}, \code{c64-basic} et \code{ql-basic} depuis le
+28~novembre 2026 ; il n'y a pas de cible \code{falcon} ni \code{to9} : le
 Falcon est vérifié par la cible \code{atari}, le TO9 par la cible
 \code{thomson}, et les MODE~1 à~3 du SAM par la cible \code{sam}), puis
 arrête le serveur Xephyr (\code{capture::shutdown}) ; chaque module expose
@@ -772,15 +792,15 @@ une erreur devenant un \code{Outcome} en échec (détail préfixé par
 \enquote{\texttt{erreur :}}, sauf pour \code{dai}, \code{enterprise}, \code{msx2-sw},
 \code{amiga-sw}, \code{msx2plus}, \code{turbor}, \code{cpc-basic},
 \code{zx-basic}, \code{zx-boriel}, \code{msx-basic},
-\code{msx-basic-bitmap} et \code{c64-basic}, dont le message est repris
-tel quel). Le rapport est affiché
+\code{msx-basic-bitmap}, \code{c64-basic} et \code{ql-basic}, dont le
+message est repris tel quel). Le rapport est affiché
 (\enquote{RÉUSSI} / \enquote{ÉCHEC}) et écrit dans \fichier{rapport.txt} ; le
 code de sortie vaut 0 si toutes les vérifications demandées réussissent, 1
-sinon, 2 pour un argument inconnu (le message d'usage liste les trente
-et une cibles et \code{all}, \code{msx2-sw}, \code{dai},
+sinon, 2 pour un argument inconnu (le message d'usage liste les
+trente-deux cibles et \code{all}, \code{msx2-sw}, \code{dai},
 \code{enterprise}, \code{ql}, \code{apple2}, \code{apple2gs},
 \code{cpc-basic}, \code{zx-basic}, \code{zx-boriel}, \code{msx-basic},
-\code{msx-basic-bitmap} et \code{c64-basic} compris). Conséquence : sans les ROM système d'un turbo~R,
+\code{msx-basic-bitmap}, \code{c64-basic} et \code{ql-basic} compris). Conséquence : sans les ROM système d'un turbo~R,
 \code{cargo run -p sprite-verify} (\code{all}) se termine avec le
 code~1, la cible \code{turbor} échouant avant de lancer openMSX
 (section~\ref{sec:verif-msx2plus}) ; avec les ROM du FS-A1GT, fournies par
@@ -868,7 +888,13 @@ pour \code{msx-basic-bitmap}, les mêmes outils, msxec n'utilisant que
 de VICE, comme pour \code{c64}, lancé dans le serveur Xephyr
 (\code{capture::on\_display}), mais ni petcat, ni vasm, ni sjasmplus : le
 \code{.prg} vient du tokeniseur de l'éditeur et la routine de
-\code{C64B\_CODE} (section~\ref{sec:basic-c64-verif}) ; la variable \code{AMIGA\_SW\_MODE} restreint
+\code{C64B\_CODE} (section~\ref{sec:basic-c64-verif}) ; pour
+\code{ql-basic}, sQLux (\code{ql::find\_sqlux}, comme pour \code{ql})
+avec son répertoire \fichier{roms} voisin (ROM
+\fichier{Minerva\_1.98a1.bin}), lancé dans le serveur Xephyr, plus
+\code{xkill}, \code{xwininfo} et \code{import}, mais pas vasm : le bloc
+chargé par le SuperBASIC est \code{QLB\_CODE}
+(section~\ref{sec:basic-ql-verif}) ; la variable \code{AMIGA\_SW\_MODE} restreint
 cette cible à un seul mode et \code{AMIGA\_SW\_ROUTINE} (\code{blitter} ou
 \code{68000}) à une seule routine ; pour \code{enterprise}, \code{mame},
 \code{sjasmplus}, \code{timeout} (coreutils) et la ROM \fichier{ep128.zip}
@@ -923,9 +949,9 @@ d'émulateur.
     les seules sans fenêtre ; les trois dernières lignes (\code{ql},
     \code{apple2gs}, \code{apple2}) : machines ajoutées hors cahier ;
     \code{cpc-basic}, \code{zx-basic}/\code{zx-boriel},
-    \code{msx-basic}, \code{msx-basic-bitmap} et \code{c64-basic}
-    (28~novembre 2026) exécutent un programme BASIC, et non un programme
-    assembleur.}
+    \code{msx-basic}, \code{msx-basic-bitmap}, \code{c64-basic} et
+    \code{ql-basic} (28~novembre 2026) exécutent un programme BASIC, et
+    non un programme assembleur.}
   \label{fig:verify-targets}
 \end{figure}
 
@@ -1290,7 +1316,27 @@ par la couleur de fond, comparé pixel par pixel à un modèle où le sprite
 matériel en $(X, Y)$ apparaît en $(X - 24, Y - 50)$. La procédure
 détaillée est section~\ref{sec:basic-c64-verif}. Résultat consigné le
 28~novembre 2026 dans \fichier{verification.md} (VICE 3.7.1, palette
-Pepto) : \textbf{0~pixel différent} dans les quatre cas.
+Pepto) : \textbf{0~pixel différent} dans les cinq cas.
+
+\subsection{Programmes SuperBASIC du Sinclair QL dans sQLux (hors cahier)}
+\label{sec:verif-ql-basic}
+
+\fichier{ql\_basic.rs} (cible \code{ql-basic}, 28~novembre 2026,
+ADR-050) vérifie les exports \code{ql-basic} (famille~A,
+\code{CALL a+4}) et \code{ql-basic-ext} (famille~B, procédure résidente
+\code{SPRITE}) en MODE~4 et en MODE~8 : programme exporté sans exemple,
+complété de lignes qui remplissent d'un mot de fond (\code{POKE\_W})
+cinq rectangles --- autour des deux positions et trois zones témoins là où
+dessineraient deux appels hors de l'écran --- puis affichent la frame~0 et
+la frame~1 et font ces deux appels ; le texte est placé dans un répertoire
+monté comme \code{MDV1} (\code{qdos-like}) et lancé par
+\code{-{}-boot\_cmd "LRUN mdv1\_verif\_bas"} (ROM Minerva~1.98) ; la
+fenêtre 512×256 est capturée après 20~s et comparée \emph{exactement},
+dans les rectangles, au modèle $(\mathit{fond} \wedge \mathit{masque})
+\vee \textit{données}$ décodé comme l'écran du mode. La procédure
+détaillée est section~\ref{sec:basic-ql-verif}. Résultat consigné le
+28~novembre 2026 dans \fichier{verification.md} : \textbf{0~point
+différent} dans les quatre cas.
 
 \subsection{MSX1, MSX2 et combinaison OU : msxec et openMSX (jalon~3)}
 \label{sec:verify-msx}

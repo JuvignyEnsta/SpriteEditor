@@ -39,7 +39,7 @@
 //!   `cpc-basic` (cpcec, disquette `.dsk`), `zx-basic` et `zx-boriel` (ZXSEC,
 //!   cassette `.tap`), `msx-basic` et `msx-basic-bitmap` (msxec avec les ROM
 //!   de Microsoft, openMSX turbo R ; disquette `.dsk`), `c64-basic` (VICE,
-//!   `.prg`).
+//!   `.prg`), `ql-basic` (sQLux, répertoire `MDV1`).
 //!
 //! Tous les émulateurs à fenêtre tournent dans un serveur Xephyr dédié
 //! ([`capture::display`]) : rien n'apparaît ni n'est capturé sur le bureau
@@ -75,6 +75,7 @@ mod msxemu;
 mod next;
 mod oric;
 mod ql;
+mod ql_basic;
 mod sam;
 mod spectrum;
 mod thomson;
@@ -176,6 +177,13 @@ fn main() -> ExitCode {
     if what == "c64-basic" || what == "all" {
         results.push(c64_basic::run().unwrap_or_else(|e| Outcome {
             name: "c64-basic",
+            ok: false,
+            details: vec![e],
+        }));
+    }
+    if what == "ql-basic" || what == "all" {
+        results.push(ql_basic::run().unwrap_or_else(|e| Outcome {
+            name: "ql-basic",
             ok: false,
             details: vec![e],
         }));
@@ -337,7 +345,7 @@ fn main() -> ExitCode {
     capture::shutdown();
     if results.is_empty() {
         eprintln!(
-            "usage : sprite-verify [spectrum|zx-basic|zx-boriel|c64|c64-basic|cpc|cpc-basic|cpcplus|msx1|msx-basic|msx-basic-bitmap|msx2|msx2-or|msx2-sw|msx2plus|turbor|sam|amiga|aga|amiga-sw|apple2|apple2gs|archimedes|dai|enterprise|atari|next|oric|ql|thomson|vga|all]"
+            "usage : sprite-verify [spectrum|zx-basic|zx-boriel|c64|c64-basic|cpc|cpc-basic|cpcplus|msx1|msx-basic|msx-basic-bitmap|msx2|msx2-or|msx2-sw|msx2plus|turbor|sam|amiga|aga|amiga-sw|apple2|apple2gs|archimedes|dai|enterprise|atari|next|oric|ql|ql-basic|thomson|vga|all]"
         );
         return ExitCode::from(2);
     }
