@@ -6,7 +6,10 @@
 //! saut vers des lignes ajoutées qui remplissent un fond à motif (`POKE`)
 //! autour de deux positions, affichent la frame 0 puis la frame 1
 //! (`CALL 24576` ou `&`), appellent la routine hors de l'écran, hors
-//! table et avec un x démesuré (zones témoins), puis écrivent un témoin de fin en `$0300` et bouclent. Le
+//! table et avec un x démesuré (zones témoins), sauvent et restaurent le
+//! fond (frame 0 affichée, frame 1 sauvée par-dessus, deux restaurations,
+//! frame 1 sauvée plus bas et laissée), puis écrivent un témoin de fin en
+//! `$0300` et bouclent. Le
 //! texte est **saisi** par le clavier naturel de MAME
 //! (`natkeyboard:post`), comme un utilisateur le collerait, suivi de
 //! `RUN` ; le script Lua attend le témoin, prend la capture native
@@ -176,6 +179,20 @@ fn run_case(
     rects.push((r_tab - pad, r_tab + h + pad - 1, c_tab - 2, c_tab + w + 1));
     let r_big = if hgr { 40 } else { 8 };
     rects.push((r_big, r_big + h, 0, w + 1));
+    // Zone du fond : frame 0 affichée en (bg), frame 1 sauvée par-dessus
+    // un peu plus bas, restaurée deux fois (la seconde ne fait rien), puis
+    // frame 1 sauvée `span` plus bas et laissée.
+    let (bg, shift, span) = if hgr {
+        ((120, 28), 4, h + 6)
+    } else {
+        ((2, 14), 1, h + 2)
+    };
+    rects.push((
+        bg.0 - pad,
+        bg.0 + span + h + pad - 1,
+        bg.1 - 2,
+        bg.1 + w + 1,
+    ));
     // Coordonnées des appels : x en points logiques (haute résolution) ou
     // en blocs ; y en lignes ou en blocs.
     let to_x = |c: u32| {
@@ -188,16 +205,27 @@ fn run_case(
         }
     };
     let to_y = |r: u32| if hgr { r } else { 2 * r };
-    let show = |x: u32, y: u32, f: u32| {
+    // Affichage du sprite `n` (tampon 255 : sans sauvegarde du fond).
+    let call = |n: u32, x: u32, y: u32, f: u32, slot: u8| {
         if amp {
-            format!("& 0,{x},{y},{f}")
+            if slot == 255 {
+                format!("& {n},{x},{y},{f}")
+            } else {
+                format!("& {n},{x},{y},{f},{slot}")
+            }
         } else {
             format!(
-                "POKE 24579,0 : POKE 24580,{} : POKE 24581,{} : POKE 24582,{y} : POKE 24583,{f} : CALL 24576",
+                "POKE 24582,{n} : POKE 24583,{} : POKE 24584,{} : POKE 24585,{y} : POKE 24586,{f} : POKE 24587,{slot} : CALL 24576",
                 x % 256,
                 x / 256
             )
         }
+    };
+    let show = |x: u32, y: u32, f: u32| call(0, x, y, f, 255);
+    let restore = if amp {
+        "& 0".to_owned()
+    } else {
+        "POKE 24587,0 : CALL 24579".to_owned()
     };
     let addr = if hgr {
         "B = 8192 + 1024 * (Y - 8 * INT (Y / 8)) + 128 * (INT (Y / 8) - 8 * INT (Y / 64)) + 40 * INT (Y / 64)"
@@ -235,18 +263,14 @@ fn run_case(
     }
     push(show(to_x(right), to_y(r_mid), 0));
     push(show(0, to_y(r_low), 0));
-    let tab = if amp {
-        format!("& 5,{},{},0", to_x(c_tab), to_y(r_tab))
-    } else {
-        format!(
-            "POKE 24579,5 : POKE 24580,{} : POKE 24581,0 : POKE 24582,{} : POKE 24583,0 : CALL 24576",
-            to_x(c_tab),
-            to_y(r_tab)
-        )
-    };
-    push(tab);
+    push(call(5, to_x(c_tab), to_y(r_tab), 0, 255));
     push(show(to_x(c_tab), to_y(r_tab), 7));
     push(show(if hgr { 896 } else { 300 }, to_y(r_big), 0));
+    push(show(to_x(bg.1), to_y(bg.0), 0));
+    push(call(0, to_x(bg.1), to_y(bg.0 + shift), 1, 0));
+    push(restore.clone());
+    push(restore);
+    push(call(0, to_x(bg.1), to_y(bg.0 + span), 1, 0));
     push("POKE 768,123".into());
     extra.push(format!("{line} GOTO {line}"));
     let program = format!("{text}{}\n", extra.join("\n"));
@@ -278,7 +302,13 @@ fn run_case(
             }
         }
     }
-    for (f, &(r0, c0)) in positions.iter().enumerate() {
+    let draws = [
+        (0, positions[0]),
+        (1, positions[1]),
+        (0, bg),
+        (1, (bg.0 + span, bg.1)),
+    ];
+    for &(f, (r0, c0)) in &draws {
         let wu = w as usize;
         let per_row = frames[f].len() / h as usize;
         for (r, row) in frames[f].chunks_exact(per_row).enumerate() {
@@ -387,7 +417,7 @@ fn run_case(
         }
     }
     let mut details = vec![format!(
-        "{id} {mode_id}{} : frames 0 et 1 en (ligne ou rangée, colonne) {positions:?}, appels hors écran, hors table et x démesuré ; écran MAME ↔ modèle (560×192) : {mismatches} point(s) différent(s)",
+        "{id} {mode_id}{} : frames 0 et 1 en (ligne ou rangée, colonne) {positions:?}, appels hors écran, hors table et x démesuré, fond sauvé et restauré deux fois en {bg:?} ; écran MAME ↔ modèle (560×192) : {mismatches} point(s) différent(s)",
         if decimal { " (DATA décimales)" } else { "" }
     )];
     if let Some(f) = first {

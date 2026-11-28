@@ -5902,6 +5902,11 @@ const A2_BASIC_OPTIONS: &[ExportOption] = &[
         description: "frames exportées de chaque sprite, « a-b » (numéros à partir de 0)",
         default: "toutes",
     },
+    ExportOption {
+        name: "fonds",
+        description: "tampons de fond (0 à 16) : sauvegarde de ce que recouvre un affichage, pour l'effacer",
+        default: "1",
+    },
 ];
 
 /// Export Applesoft de l'Apple //e pour une famille.
@@ -5971,6 +5976,7 @@ fn a2_basic_export(
         .transpose()?
         .ok_or_else(|| FormatError::Unsupported("aucun sprite".into()))?;
     let (start, step) = crate::basic::numbering(ctx.options, 63999)?;
+    let slots = crate::basic::slots(ctx.options)?;
     let title = format!(
         "{} - Apple //e",
         crate::basic::ascii_text(&ctx.project.name)
@@ -5993,7 +5999,19 @@ fn a2_basic_export(
         },
         sprites: &sprites,
         title: &title,
+        slots,
     })?;
+    if slots > 0 {
+        let size = crate::basic::apple2::slot_size(mode, &sprites);
+        let at = usize::from(crate::basic::apple2::BASE) + g.blob_len - usize::from(slots) * size;
+        manifest.push(format!(
+            "fonds : {slots} tampon(s) de {size} octets en ${at:04X} ; {}.",
+            match family {
+                Family::Call => "POKE 24587,tampon avant CALL 24576 sauve le fond puis affiche (255 : sans sauvegarde), POKE 24587,tampon : CALL 24579 le restaure",
+                Family::Ampersand => "& sprite,x,y,frame,tampon sauve le fond puis affiche, & tampon le restaure",
+            }
+        ));
+    }
     manifest.insert(
         0,
         format!(
@@ -6001,8 +6019,8 @@ fn a2_basic_export(
             ctx.base,
             g.blob_len,
             match family {
-                Family::Call => "POKE 24579 sprite, 24580/24581 x, 24582 y, 24583 frame, puis CALL 24576",
-                Family::Ampersand => "vecteur & ($3F5 → $6008) ; & sprite,x,y,frame",
+                Family::Call => "POKE 24582 sprite, 24583/24584 x, 24585 y, 24586 frame, 24587 tampon (255 : aucun), puis CALL 24576",
+                Family::Ampersand => "vecteur & ($3F5 → $600C) ; & sprite,x,y,frame",
             },
             g.data.label(),
             g.text.len(),
@@ -6019,12 +6037,15 @@ fn a2_basic_export(
     if let Some(l) = g.example_line {
         manifest.push(format!(
             "exemple à partir de la ligne {l} : premier sprite au centre{}.",
-            match mode {
-                A2Mode::Dlgr => {
+            match (slots > 0, mode) {
+                (true, _) => {
+                    ", frames enchaînées ; le tampon de fond 0 restaure ce que la frame précédente recouvrait"
+                }
+                (false, A2Mode::Dlgr) => {
                     " (frames côte à côte, sans animation : pas de primitive de tracé en double basse résolution)"
                 }
-                A2Mode::Hgr => ", frames enchaînées, effacées par HCOLOR=0 et HPLOT",
-                A2Mode::Lgr => ", frames enchaînées, effacées par COLOR=0 et HLIN",
+                (false, A2Mode::Hgr) => ", frames enchaînées, effacées par HCOLOR=0 et HPLOT",
+                (false, A2Mode::Lgr) => ", frames enchaînées, effacées par COLOR=0 et HLIN",
             }
         ));
     }
@@ -6058,8 +6079,8 @@ impl Exporter for A2Basic {
         "Programme Applesoft texte (.bas, majuscules) : HIMEM: 24576, mise en place de l'écran (HGR, GR ou \
          double basse résolution), chargeur des DATA (somme de contrôle par ligne) qui copie en $6000 le \
          préambule a2b, la routine du mode (a2_draw_masked ou a2_lores_draw), la table des sprites et les \
-         frames masquées ; POKE 24579 sprite, 24580/24581 x, 24582 y, 24583 frame, puis CALL 24576. \
-         Haute résolution : x en points logiques (par 7), y en lignes ; basse et double basse résolution : \
+         frames masquées ; POKE 24582 sprite, 24583/24584 x, 24585 y, 24586 frame, 24587 tampon de fond \
+         (255 : aucun), puis CALL 24576 ; CALL 24579 restaure le fond du tampon 24587. Haute résolution : x en points logiques (par 7), y en lignes ; basse et double basse résolution : \
          x et y en blocs (y par 2). Double haute résolution non proposée. Vérifié dans MAME (apple2e, saisie \
          par le clavier naturel) : sprite-verify a2-basic."
     }
@@ -6091,8 +6112,9 @@ impl Exporter for A2BasicExt {
         ExportStatus::EmulatorVerified
     }
     fn description(&self) -> &'static str {
-        "Comme a2-basic, puis POKE 1013,76 : POKE 1014,8 : POKE 1015,96 dirige le vecteur & ($3F5) vers \
-         $6008 ; & sprite,x,y,frame lit ses paramètres par les routines de l'Applesoft (GETBYT, CHKCOM, \
+        "Comme a2-basic, puis POKE 1013,76 : POKE 1014,12 : POKE 1015,96 dirige le vecteur & ($3F5) vers \
+         $600C ; & sprite,x,y,frame affiche, & sprite,x,y,frame,tampon sauve le fond puis affiche, & tampon \
+         le restaure ; la routine lit ses paramètres par les routines de l'Applesoft (GETBYT, CHKCOM, \
          FRMNUM, GETADR, COMBYTE). Vérifié dans MAME (apple2e, saisie par le clavier naturel) : \
          sprite-verify a2-basic."
     }
@@ -8160,7 +8182,30 @@ mod tests {
             }
         }
         assert!(!A2Basic.supports("apple2e", "sw-dhgr"));
+        // Fond sauvegardé par défaut (un tampon) ; fonds=0 revient aux
+        // effacements par HPLOT.
         let p = project("apple2e", "sw-hgr");
+        let text0 = |o: &[&str]| {
+            let files = run_export_with(&p, "a2-basic", &ExportScope::Project, &opts(o)).unwrap();
+            String::from_utf8_lossy(&files[0].bytes).into_owned()
+        };
+        assert!(text0(&[]).contains("POKE 24587,0 : CALL 24579"));
+        assert!(!text0(&[]).contains("HPLOT"));
+        assert!(text0(&["fonds=0"]).contains("HPLOT"));
+        assert!(!text0(&["fonds=0"]).contains("CALL 24579"));
+        // Le code de la haute résolution laisse peu de place au programme
+        // ($801-$1FFF) : les DATA décimales du projet d'essai sont
+        // refusées proprement, la basse résolution les accepte.
+        assert!(
+            run_export_with(
+                &p,
+                "a2-basic",
+                &ExportScope::Project,
+                &opts(&["data=decimal"])
+            )
+            .is_err()
+        );
+        let p = project("apple2e", "sw-lgr");
         let files = run_export_with(
             &p,
             "a2-basic",
@@ -8170,9 +8215,9 @@ mod tests {
         .unwrap();
         let text = String::from_utf8_lossy(&files[0].bytes).into_owned();
         assert!(text.starts_with("1000 "));
-        assert!(!text.contains("HPLOT"));
+        assert!(!text.contains("HLIN"));
         assert!(text.contains("READ K : S = 0"));
-        for bad in ["adresse=24576", "frames=2-3", "exemple=parfois"] {
+        for bad in ["adresse=24576", "frames=2-3", "exemple=parfois", "fonds=17"] {
             assert!(
                 run_export_with(&p, "a2-basic-ext", &ExportScope::Project, &opts(&[bad])).is_err(),
                 "{bad}"

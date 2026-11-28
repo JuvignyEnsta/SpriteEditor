@@ -377,6 +377,25 @@ appel hors de l'écran), placé sur une disquette et lancé par cpcec ;
 capture comparée au modèle de la mémoire écran : **0 pixel différent** dans
 les six cas.
 
+**Sauvegarde du fond (seconde tranche, 2026-11-28).** Option `fonds`
+(0 à 16 tampons, 1 par défaut). Famille A : `CALL base+3,fond,s,x,y,f`
+(5 paramètres) sauve la zone d'écran recouverte dans le tampon `fond`
+puis affiche ; `CALL base+6,fond` la restaure et libère le tampon ;
+`CALL base+3,s,x,y,f` (4 paramètres) affiche sans sauvegarder. Famille
+B : `|SPRITE,fond,s,x,y,f` et nouvelle RSX `|EFFACE,fond`. Fiche d'un
+tampon : indicateur, adresse écran, largeur, hauteur, octets (5 + plus
+grande largeur × plus grande hauteur) ; tampons en fin de bloc, non
+chargés par les `DATA` (le programme remet leurs indicateurs à 0) ;
+en-tête (adresse, taille, nombre) écrit dans le préambule à l'export.
+Copie ligne par ligne avec le pas de l'écran (+`&800`, `+&C050` en fin de
+rangée). L'exemple utilise `|EFFACE,0:|SPRITE,0,0,x,y,f` au lieu de la
+fenêtre `CLS #1`. Vérification : `sprite-verify cpc-basic` ajoute une zone
+(ligne 150, octet 20) où la frame 0 est affichée, la frame 1 sauvée
+par-dessus (4 lignes plus bas) puis restaurée deux fois (la seconde ne
+fait rien), puis la frame 1 sauvée 20 lignes plus bas et laissée :
+**0 pixel différent** dans les six cas ; exemple (sprite à deux frames
+disjointes) : jamais les deux moitiés à l'écran.
+
 ### [zx-basic] ZX Spectrum — Sinclair BASIC et Boriel ZX Basic (2026-11-28)
 
 | Point | Valeur retenue | Confiance |
@@ -598,8 +617,8 @@ ensemble.
 | Point | Valeur retenue | Confiance |
 |---|---|---|
 | Bloc en `$6000` | `HIMEM: 24576` protège `$6000–$95FF` (HIMEM du DOS 3.3) ; code assemblé une fois pour cette adresse (pas de relogement) ; en haute résolution, le programme BASIC (`$0801…`) et ses variables doivent rester sous la page 1 (`$2000`) | haute (Applesoft Reference Manual) ; vérifiée |
-| `CALL 24576` | appel sans paramètre : paramètres par `POKE` en 24579–24583 | vérifiée |
-| Vecteur `&` | `$3F5–$3F7` reçoit `JMP $6008` (`POKE 1013,76 : POKE 1014,8 : POKE 1015,96`) ; la routine lit `sprite,x,y,frame` par `GETBYT` (`$E6F8`), `CHKCOM` (`$DEBE`), `FRMNUM` (`$DD67`), `GETADR` (`$E752`, résultat dans `LINNUM` `$50/$51`), `COMBYTE` (`$E74C`) | haute (points d'entrée publiés de l'Applesoft, *What's Where in the Apple*) ; vérifiée |
+| `CALL 24576` | appel sans paramètre : paramètres par `POKE` en 24579–24583 (24582–24587 depuis la sauvegarde du fond, tampon compris) | vérifiée |
+| Vecteur `&` | `$3F5–$3F7` reçoit `JMP $6008` (`POKE 1013,76 : POKE 1014,8 : POKE 1015,96`), `JMP $600C` depuis la sauvegarde du fond ; la routine lit `sprite,x,y,frame` par `GETBYT` (`$E6F8`), `CHKCOM` (`$DEBE`), `FRMNUM` (`$DD67`), `GETADR` (`$E752`, résultat dans `LINNUM` `$50/$51`), `COMBYTE` (`$E74C`) | haute (points d'entrée publiés de l'Applesoft, *What's Where in the Apple*) ; vérifiée |
 | Page zéro | les routines utilisent `$F0–$FB` ; l'Applesoft se sert d'une partie (`$F1` vitesse, `$F3` masque d'inversion, `$F9` rotation…) : sauvegarde et restauration autour de l'appel | vérifiée : le programme continue normalement après les appels |
 | Écran | HGR : `HGR : POKE 49234,0` (plein écran) ; LGR : `GR : POKE 49234,0 : CALL -1998` (48 rangées de blocs effacées) ; DLGR : en plus `POKE 49165,0` (`80COL`) et `POKE 49246,0` (`AN3` à 0), page texte auxiliaire mise à 0 par `80STORE` + `PAGE2` | haute (IIe Technical Reference) ; vérifiée |
 | Saisie | texte en majuscules, lignes de moins de 239 caractères ; le clavier ne retient qu'une touche (bit 7 de `$C000` jusqu'à la lecture de `$C010`) : une saisie automatique doit attendre la lecture de chaque touche | constaté dans MAME (touches perdues sinon) |
@@ -632,23 +651,34 @@ de la même façon : HGR et LGR animés, deux frames disjointes jamais
 visibles ensemble (effacement correct) ; DLGR, frames côte à côte.
 
 **Sauvegarde du fond (seconde tranche, 2026-11-28).** Option `fonds`
-(0 à 16 tampons, 1 par défaut). Famille A : `CALL base+3,fond,s,x,y,f`
-(5 paramètres) sauve la zone d'écran recouverte dans le tampon `fond`
-puis affiche ; `CALL base+6,fond` la restaure et libère le tampon ;
-`CALL base+3,s,x,y,f` (4 paramètres) affiche sans sauvegarder. Famille
-B : `|SPRITE,fond,s,x,y,f` et nouvelle RSX `|EFFACE,fond`. Fiche d'un
-tampon : indicateur, adresse écran, largeur, hauteur, octets (5 + plus
-grande largeur × plus grande hauteur) ; tampons en fin de bloc, non
-chargés par les `DATA` (le programme remet leurs indicateurs à 0) ;
-en-tête (adresse, taille, nombre) écrit dans le préambule à l'export.
-Copie ligne par ligne avec le pas de l'écran (+`&800`, `+&C050` en fin de
-rangée). L'exemple utilise `|EFFACE,0:|SPRITE,0,0,x,y,f` au lieu de la
-fenêtre `CLS #1`. Vérification : `sprite-verify cpc-basic` ajoute une zone
-(ligne 150, octet 20) où la frame 0 est affichée, la frame 1 sauvée
-par-dessus (4 lignes plus bas) puis restaurée deux fois (la seconde ne
-fait rien), puis la frame 1 sauvée 20 lignes plus bas et laissée :
-**0 pixel différent** dans les six cas ; exemple (sprite à deux frames
-disjointes) : jamais les deux moitiés à l'écran.
+(0 à 16 tampons, 1 par défaut). Paramètres de la famille A déplacés en
+24582–24587 (sprite, x bas, x haut, y, frame, tampon ; 255 : sans
+sauvegarde) ; `CALL 24576` sauve la zone recouverte dans le tampon
+indiqué puis affiche, `CALL 24579` restaure le tampon `24587` et le
+libère (sans effet s'il est vide). Famille B : vecteur `&` vers `$600C`
+(`POKE 1014,12`) ; `& sprite,x,y,frame,tampon` sauve puis affiche,
+`& tampon` restaure (la virgule est testée par `CHRGOT`, `$B7`). Fiche :
+indicateur, ligne (ou rangée de texte), colonne, largeur, hauteur, puis
+les octets recouverts — en double basse résolution, pour chaque rangée,
+ceux de la mémoire principale puis ceux de la mémoire auxiliaire (sous
+`80STORE`, `$C001`, `PAGE2` `$C055` sélectionne la page texte
+auxiliaire, `$C054` revient à la principale) ; taille 5 + largeur × hauteur (× 2 en double basse
+résolution) ; tampons en fin de bloc, non chargés, indicateurs remis à
+0 par une boucle de `POKE` ; en-tête (adresse, taille, nombre) en
+`$6233`. Blocs réassemblés (1 021 octets en haute résolution, 705 en
+basse résolution) et comparés à vasm. L'exemple, dans les trois modes,
+restaure puis affiche en sauvant (l'exemple DLGR devient animé). Le code
+plus long réduit la place du programme en haute résolution
+(`$0801–$1FFF`) : avec le projet d'essai, les `DATA` décimales sont
+refusées (message clair), les hexadécimales passent.
+Vérification : `sprite-verify a2-basic` ajoute une zone (ligne 120, colonne
+28 en haute résolution ; rangée 2, colonne 14 en basse et double basse
+résolution) : frame 0, frame 1 sauvée par-dessus (4 lignes ou une rangée
+plus bas) puis restaurée deux fois, frame 1 sauvée plus bas et laissée ;
+`POKE 24587,255` pour les affichages sans sauvegarde ; **0 point
+différent** dans les six cas. Exemples (deux frames disjointes) saisis
+dans MAME, HGR et DLGR en famille A, LGR et DLGR en famille B, huit
+captures chacun : jamais les deux moitiés ensemble, aucune trace.
 
 ### [cpc-asic] Amstrad CPC Plus / GX4000 — sprites de l'ASIC (jalon 2)
 
@@ -1481,7 +1511,7 @@ rapport : `target/verify/<cible>/`. Résultats du **2026-11-22** :
 |---|---|---|---|
 | `zx-linear` + routine `zx_draw_masked` (`zx-asm`) | Fuse 1.6.0 (`fuse-sdl`, machine 48K, ROM libre OpenSE) | programme Z80 assemblé par sjasmplus 1.21 en `.sna`, fond rayé, sprite 24×16 masqué en (ligne 16, colonne 2) et (ligne 101, colonne 20) ; capture de la fenêtre X11 ; comparaison des 256×192 pixels | **0 pixel différent** |
 | `c64-raw` (haute résolution et multicolore) | VICE 3.7.1 (`x64sc`, palette externe Pepto, filtre CRT désactivé) | `.prg` : `SYS 2061`, chargeur 6502 assemblé à la main, bloc en `$2000` ; `-autostartprgmode 1 -limitcycles -exitscreenshot` | **0 écart** dans les deux modes |
-| `a2-basic` (famille A) et `a2-basic-ext` (famille B), HGR, LGR, DLGR (2026-11-28) | MAME 0.264 (apple2e, slots 4 et 6 vides) | programme saisi touche par touche par le clavier naturel : chargement des `DATA`, `CALL 24576` ou `&`, fond, frames 0 et 1, appels hors écran (zones témoins) ; capture 560×192 | **0 point différent** dans les six cas |
+| `a2-basic` (famille A) et `a2-basic-ext` (famille B), HGR, LGR, DLGR (2026-11-28) | MAME 0.264 (apple2e, slots 4 et 6 vides) | programme saisi touche par touche par le clavier naturel : chargement des `DATA`, `CALL 24576` ou `&`, fond, frames 0 et 1, appels hors écran (zones témoins), sauvegarde et restauration du fond ; capture 560×192 | **0 point différent** dans les six cas |
 | `ql-basic` (famille A) et `ql-basic-ext` (famille B), MODE 4 et MODE 8 (2026-11-28) | sQLux (ROM Minerva 1.98) | programme dans `MDV1`, `LRUN` : `RESPR`, chargement des `DATA`, `CALL` ou procédure `SPRITE`, fond, frames 0 et 1, appels hors écran (zones témoins) | **0 point différent** dans les quatre cas |
 | `c64-basic-sprites` (famille D) et `c64-basic` (famille A), haute résolution et multicolore (2026-11-28) | VICE 3.7.1 (`x64sc`, palette Pepto) | `.prg` de l'export (tokenisation identique à petcat) : chargement des `DATA`, quatre sprites matériels (x > 255, chevauchement, frame 1), agrandissement, `DATA` décimales, appels hors limites | **0 pixel différent** dans les cinq cas |
 | `msx-basic` (famille A), SCREEN 5–8, 10, 12 (2026-11-28) | msxec 20241224 (ROM MSX2 et MSX2+ de Microsoft, Disk BASIC 1.0) ; openMSX 19.1 (FS-A1GT) | disquette `.dsk` : chargement et relogement du bloc sous `HIMEM`, fond `&5A`, frames 0 et 1, appels hors écran ; capture (msxec) ou VRAM relue (openMSX) | **0 écart** dans les 11 cas |
