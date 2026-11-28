@@ -38,6 +38,7 @@ pub mod oric_tap;
 pub mod pc;
 pub mod ql;
 pub mod sam;
+pub mod sam_basic;
 pub mod spectrum;
 pub mod thomson;
 pub mod vga;

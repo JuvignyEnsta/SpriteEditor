@@ -309,6 +309,8 @@ static EXPORTERS: &[&dyn Exporter] = &[
     &CpcBasicExt,
     &SamLinear,
     &SamAsm,
+    &SamBasic,
+    &SamBasicExt,
     &AtariPlanar,
     &AtariAsm,
     &FalconSprites,
@@ -6381,6 +6383,231 @@ impl Exporter for OricBasicExt {
     }
 }
 
+/// Export SAM BASIC pour une famille.
+fn sam_basic_export(
+    ctx: &ExportContext<'_>,
+    family: crate::basic::sam::Family,
+) -> Result<ExportOutput, FormatError> {
+    use crate::basic::sam::{Example, Family, Params, SpriteData, program};
+    let mode =
+        sam_mode_number(ctx.mode.id).ok_or_else(|| FormatError::Unsupported(ctx.mode.id.into()))?;
+    let range = frame_range(ctx.options)?;
+    let mut sprites = Vec::new();
+    let mut manifest = Vec::new();
+    for (n, &sref) in ctx.sprites.iter().enumerate() {
+        let sprite = ctx.project.sprite(sref)?;
+        let frames: Vec<_> = scoped_frames(ctx.project, &[sref])
+            .into_iter()
+            .enumerate()
+            .filter(|(i, _)| range.is_none_or(|(a, b)| (a..=b).contains(i)))
+            .map(|(_, f)| f)
+            .collect();
+        if frames.is_empty() {
+            return Err(FormatError::Unsupported(format!(
+                "sprite « {} » : aucune frame dans l'intervalle demandé",
+                sprite.name
+            )));
+        }
+        let encoded = frames
+            .iter()
+            .map(|f| {
+                if mode == 4 {
+                    sam::encode_frame(f.frame, true, ctx.mode.transparency)
+                        .map(|b| (b, f.frame.size().width / 2))
+                } else {
+                    sam_encode_mode(f.frame, mode, ctx.mode.transparency)
+                }
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        let too_big = |v: u32| {
+            u8::try_from(v).map_err(|_| {
+                FormatError::Unsupported(format!("sprite « {} » trop grand", sprite.name))
+            })
+        };
+        let width_bytes = encoded[0].1;
+        manifest.push(format!(
+            "sprite {n} : « {} », {}×{}, {width_bytes} octet(s) d'écran par ligne, {} frame(s), {} octets par frame",
+            sprite.name,
+            sprite.size.width,
+            sprite.size.height,
+            encoded.len(),
+            encoded[0].0.len()
+        ));
+        sprites.push(SpriteData {
+            frames: encoded.into_iter().map(|(b, _)| b).collect(),
+            width_bytes: too_big(width_bytes)?,
+            height: too_big(sprite.size.height)?,
+        });
+    }
+    let first = ctx
+        .sprites
+        .first()
+        .map(|r| ctx.project.sprite(*r))
+        .transpose()?
+        .ok_or_else(|| FormatError::Unsupported("aucun sprite".into()))?;
+    let codes = ColorContext::for_sprite(ctx.mode, ctx.project, first).codes;
+    let entries = if mode == 3 { 4 } else { 16 };
+    let palette: Vec<u8> = codes
+        .iter()
+        .take(entries)
+        .map(|c| (c.0 & 0x7F) as u8)
+        .collect();
+    let (start, step) = crate::basic::numbering(ctx.options, crate::native::sam_basic::MAX_LINE)?;
+    let slots = crate::basic::slots(ctx.options)?;
+    let title = format!(
+        "{} - SAM Coupe",
+        crate::basic::ascii_text(&ctx.project.name)
+    );
+    let g = program(&Params {
+        family,
+        mode,
+        start,
+        step,
+        data: crate::basic::data_choice(ctx.options)?,
+        palette: &palette,
+        example: if ctx.options.flag("exemple", true)? {
+            Some(Example {
+                width: first.size.width,
+                height: first.size.height,
+                frames: sprites[0].frames.len() as u32,
+                fps: first.animations.first().map_or(8.0, |a| a.fps),
+            })
+        } else {
+            None
+        },
+        sprites: &sprites,
+        title: &title,
+        slots,
+    })?;
+    manifest.insert(
+        0,
+        format!(
+            "{}.bas et {}.mgt : SAM BASIC, MODE {mode} ; bloc de {} octets en {} (CLEAR {}) ; {} ; DATA en {} ({} octets tokenisés, {} en {}).",
+            ctx.base,
+            ctx.base,
+            g.blob_len,
+            g.base,
+            g.base - 1,
+            match family {
+                Family::Call => "CALL b,sprite,x,y,frame",
+                Family::Procedure => "procédure sprite n,x,y,f (DEF PROC)",
+            },
+            g.data.label(),
+            g.program_len,
+            g.other_len,
+            match g.data {
+                crate::basic::DataFormat::Hex => "décimal",
+                crate::basic::DataFormat::Decimal => "hexadécimal",
+            }
+        ),
+    );
+    if let Some((at, size)) = g.slots_at {
+        manifest.push(format!(
+            "fonds : {slots} tampon(s) de {size} octets en {at} ; {}.",
+            match family {
+                Family::Call => "CALL b,sprite,x,y,frame,tampon sauve le fond puis affiche, CALL b,tampon le restaure",
+                Family::Procedure => "spritef tampon,sprite,x,y,frame sauve le fond puis affiche, efface tampon le restaure",
+            }
+        ));
+    }
+    manifest.push(format!(
+        "chargement : disquette {}.mgt dans le lecteur 1, puis BOOT (ou F9) : SAMDOS charge et lance le fichier « auto » ; sans DOS sur la disquette, SimCoupe fournit le sien.",
+        ctx.base
+    ));
+    if let Some(l) = g.example_line {
+        manifest.push(format!(
+            "exemple à partir de la ligne {l} : premier sprite au centre, frames enchaînées (PAUSE){}.",
+            if g.slots_at.is_some() {
+                " ; le tampon de fond 0 restaure ce que la frame précédente recouvrait"
+            } else {
+                ", écran effacé par CLS"
+            }
+        ));
+    }
+    Ok(ExportOutput {
+        files: vec![
+            OutputFile {
+                name: format!("{}.bas", ctx.base),
+                bytes: g.text.into_bytes(),
+            },
+            OutputFile {
+                name: format!("{}.mgt", ctx.base),
+                bytes: g.mgt,
+            },
+        ],
+        manifest,
+        records: Vec::new(),
+    })
+}
+
+/// SAM Coupé, SAM BASIC famille A : `CALL b,…`.
+pub struct SamBasic;
+
+impl Exporter for SamBasic {
+    fn is_basic_program(&self) -> bool {
+        true
+    }
+    fn id(&self) -> &'static str {
+        "sam-basic"
+    }
+    fn name(&self) -> &'static str {
+        "SAM Coupé : programme SAM BASIC (routine en DATA, CALL avec paramètres) + disquette .mgt"
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::EmulatorVerified
+    }
+    fn description(&self) -> &'static str {
+        "Programme SAM BASIC texte (.bas) et disquette .mgt (fichier « auto » tokenisé, lancé par SAMDOS) : \
+         CLEAR sous le bloc (adresse linéaire 65536, ou 49152 au-delà de 16 Kio), MODE, PALETTE, chargeur \
+         des DATA (somme de contrôle par ligne) qui copie le préambule sb, les routines de sam-asm, la \
+         table et les frames sam-linear ; CALL b,sprite,x,y,frame affiche, CALL b,sprite,x,y,frame,tampon \
+         sauve le fond puis affiche, CALL b,tampon le restaure. MODE 1 à 4 ; x en points (par octet \
+         d'écran), y en lignes. Vérifié dans SimCoupe (ROM 3.0, SAMDOS intégré) : sprite-verify sam-basic."
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        machine == "sam-coupe" && sam_mode_number(mode).is_some()
+    }
+    fn options(&self) -> &'static [ExportOption] {
+        A2_BASIC_OPTIONS
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        sam_basic_export(ctx, crate::basic::sam::Family::Call)
+    }
+}
+
+/// SAM Coupé, SAM BASIC famille B : procédures.
+pub struct SamBasicExt;
+
+impl Exporter for SamBasicExt {
+    fn is_basic_program(&self) -> bool {
+        true
+    }
+    fn id(&self) -> &'static str {
+        "sam-basic-ext"
+    }
+    fn name(&self) -> &'static str {
+        "SAM Coupé : programme SAM BASIC avec les procédures sprite, spritef et efface + disquette .mgt"
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::EmulatorVerified
+    }
+    fn description(&self) -> &'static str {
+        "Comme sam-basic, avec trois procédures (DEF PROC) qui appellent le bloc : sprite n,x,y,f \
+         affiche, spritef t,n,x,y,f sauve le fond puis affiche, efface t le restaure. Les appels de \
+         l'exemple portent le pointeur caché sur leur DEF PROC, calculé pour un programme chargé en \
+         &5CD5 (ROM 3.0). Vérifié dans SimCoupe : sprite-verify sam-basic."
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        SamBasic.supports(machine, mode)
+    }
+    fn options(&self) -> &'static [ExportOption] {
+        A2_BASIC_OPTIONS
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        sam_basic_export(ctx, crate::basic::sam::Family::Procedure)
+    }
+}
+
 /// Options des exports BASIC du CPC.
 const CPC_BASIC_OPTIONS: &[ExportOption] = &[
     ExportOption {
@@ -8474,6 +8701,54 @@ mod tests {
         for bad in ["adresse=24576", "frames=2-3", "exemple=parfois", "fonds=17"] {
             assert!(
                 run_export_with(&p, "a2-basic-ext", &ExportScope::Project, &opts(&[bad])).is_err(),
+                "{bad}"
+            );
+        }
+    }
+
+    /// Exports SAM BASIC : familles A et B, modes, disquette, options, refus.
+    #[test]
+    fn sam_basic_exports() {
+        let opts = |list: &[&str]| ExportOptions::parse(list.iter().copied()).unwrap();
+        for mode in ["sw-mode1", "sw-mode2", "sw-mode3", "sw-mode4"] {
+            let p = project("sam-coupe", mode);
+            for (id, needle) in [("sam-basic", "CALL b,0\n"), ("sam-basic-ext", "efface 0\n")] {
+                let files = run_export(&p, id, &ExportScope::Project).unwrap();
+                let bas = files.iter().find(|f| f.name.ends_with(".bas")).unwrap();
+                let mgt = files.iter().find(|f| f.name.ends_with(".mgt")).unwrap();
+                let text = String::from_utf8_lossy(&bas.bytes).into_owned();
+                assert!(text.contains(needle), "{id} {mode}");
+                assert!(
+                    text.contains(&format!("MODE {}\n", &mode[7..])),
+                    "{id} {mode}"
+                );
+                assert!(text.contains("CLEAR 65535\n"), "{id} {mode}");
+                assert_eq!(text.contains("DEF PROC"), id == "sam-basic-ext");
+                assert_eq!(mgt.bytes.len(), crate::native::sam_basic::MGT_SIZE);
+                assert_eq!(&mgt.bytes[1..11], b"auto      ");
+            }
+        }
+        assert!(!SamBasic.supports("zx-spectrum", "sw-mode4"));
+        let p = project("sam-coupe", "sw-mode4");
+        let text0 = |o: &[&str]| {
+            let files = run_export_with(&p, "sam-basic", &ExportScope::Project, &opts(o)).unwrap();
+            String::from_utf8_lossy(&files[0].bytes).into_owned()
+        };
+        assert!(text0(&["fonds=0"]).contains(": CLS\n"));
+        assert!(!text0(&["fonds=0"]).contains("CALL b,0\n"));
+        let t = text0(&["ligne=1000", "pas=5", "exemple=non", "data=decimal"]);
+        assert!(t.starts_with("1000 "));
+        assert!(!t.contains("PAUSE"));
+        assert!(t.contains("READ k: LET s=0"));
+        for bad in [
+            "adresse=1000",
+            "frames=2-3",
+            "exemple=parfois",
+            "fonds=17",
+            "ligne=65300",
+        ] {
+            assert!(
+                run_export_with(&p, "sam-basic-ext", &ExportScope::Project, &opts(&[bad])).is_err(),
                 "{bad}"
             );
         }

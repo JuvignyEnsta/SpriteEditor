@@ -31,7 +31,7 @@ const SIZE: Size = Size::new(16, 16);
 
 /// Projet de test : motif utilisant les 16 entrées, avec des pixels
 /// transparents.
-fn test_project() -> Result<Project, String> {
+pub(crate) fn test_project() -> Result<Project, String> {
     let (_, mode) = find_mode("sam-coupe", "sw-mode4").ok_or("profil absent")?;
     let mut p = Project::new(
         "verif-sam",
@@ -246,7 +246,7 @@ const MODE_CLUT: [u32; 16] = [
 ];
 
 /// Projet de test d'un MODE 1, 2 ou 3.
-fn mode_project(n: u8) -> Result<Project, String> {
+pub(crate) fn mode_project(n: u8) -> Result<Project, String> {
     let mode_id = format!("sw-mode{n}");
     let (_, mode) = find_mode("sam-coupe", &mode_id).ok_or("profil absent")?;
     let mut pal = default_palette(mode);
@@ -289,7 +289,7 @@ fn mode_project(n: u8) -> Result<Project, String> {
 
 /// Adresse (relative à la page écran) d'un octet de bitmap en MODE 1
 /// (disposition du Spectrum).
-fn mode1_addr(y: usize, xb: usize) -> usize {
+pub(crate) fn mode1_addr(y: usize, xb: usize) -> usize {
     (y & 0xC0) << 5 | (y & 7) << 8 | (y & 0x38) << 2 | xb
 }
 

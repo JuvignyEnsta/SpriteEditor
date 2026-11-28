@@ -680,6 +680,57 @@ différent** dans les six cas. Exemples (deux frames disjointes) saisis
 dans MAME, HGR et DLGR en famille A, LGR et DLGR en famille B, huit
 captures chacun : jamais les deux moitiés ensemble, aucune trace.
 
+### [sam-basic] SAM Coupé — programmes SAM BASIC (2026-11-28)
+
+| Point | Valeur retenue | Confiance |
+|---|---|---|
+| Ligne de programme | numéro sur 2 octets **poids fort d'abord**, longueur (texte + `0D`) poids faible d'abord, texte, `0D` ; `FF` après la dernière ligne | haute (*Technical Manual* v3.0) ; vérifiée sur des fichiers enregistrés par la ROM |
+| Mots-clés | `85`–`FE` sur un octet ; fonctions et opérateurs `FF` + `3B`–`84` (`<>` = `FF 81`) ; pas de mot-clé devant une lettre ; `IF` en forme courte `D8` quand des instructions suivent `THEN` | haute ; vérifiée (vecteurs relus sur disquette) |
+| Nombres | texte puis `0E` et 5 octets : entier `00 00 lo hi 00` jusqu'à 65 535, sinon flottant (65 536 = `91 00 00 00 00`) ; le signe moins reste un caractère | vérifiée |
+| Espaces | retirés par la ROM, sauf après un nom suivi d'un nom ou d'un nombre (appel ou définition de procédure) ; après `REM`, le premier espace est retiré | vérifiée |
+| Appel de procédure | nom, puis `0E FD FD`, page `+$80` et adresse (section C) de la ligne `DEF PROC` ; un pointeur faux donne « 29 Not understood » : la ROM ne le recalcule pas ; `PROG` = `&5CD5` (relevé avec SAMDOS) | constaté dans SimCoupe |
+| Fichier BASIC | type 16 ; programme, zone des variables numériques (92 octets après le démarrage : index A–Z, variables cachées `XOS`, `YOS`, `XRG`, `YRG`), écart de 512 octets nuls ; en-tête de 9 octets (type, longueur MOD 16 Kio, adresse `9CD5`, `FFFF`, pages, page) recopié en 211–219 du répertoire ; longueurs « page » en 221–229 (pages, poids faible, poids fort + `$80`) ; ligne de lancement en 242–244 (`00`, numéro) | haute (manuel) ; octets identiques à un fichier enregistré par la ROM |
+| Disquette `.mgt` | 80 pistes × 2 faces × 10 secteurs de 512 octets (face 0 puis face 1 par piste) ; répertoire sur les pistes 0–3 ; secteur de données : 510 octets puis piste et secteur suivants (face 1 : piste + 128) | haute (manuel, pyz80) ; vérifiée |
+| Démarrage | sans DOS sur la disquette, SimCoupe (`dosboot`) fournit SAMDOS 2.2 au `BOOT` ; SAMDOS charge et lance le premier fichier nommé `auto…` à sa ligne de lancement | constaté |
+| `CALL n,…` | les paramètres sont sur la pile du calculateur, le dernier au sommet, **deux entrées par paramètre** (valeur, puis type, 192 pour un nombre) ; A = nombre de paramètres ; `JGETINT` (`&0121`) dépile un entier (0–65 535) dans HL | haute pour `JGETINT` ; deux entrées constatées (le manuel dit « with information on type ») |
+| Adresse d'appel | `CALL n` place la page `n / 16384 − 1` en section C et exécute `&8000 + n MOD 16384` : un bloc en 65 536 (ou 49 152) s'exécute en `&8000` | vérifiée |
+| Mémoire | `RAMTOP` vaut 81 919 au démarrage (512 Kio, SAMDOS) ; `CLEAR 65535` est accepté | constaté |
+| Écran | `CUSCRNP` (`&5A78`) : page en bits 4–0, mode − 1 en bits 6–5 (`&7E` = MODE 4, page 30) ; projection par LMPR (port 250, bit 5 = RAM en section A), pile et variables système remplacées pendant le dessin : interruptions masquées, pile privée | haute (manuel) ; vérifiée |
+
+Décision : exporteurs `sam-basic` (famille A : `CALL b,sprite,x,y,frame`,
+`CALL b,sprite,x,y,frame,tampon` sauve le fond puis affiche, `CALL
+b,tampon` restaure) et `sam-basic-ext` (famille B : procédures `sprite`,
+`spritef`, `efface` définies par `DEF PROC`), MODE 1 à 4, sauvegarde du
+fond dès la première tranche. Bloc : préambule `sb` (aiguillage sur le
+nombre de paramètres, projection de l'écran selon `CUSCRNP`, copie des
+fiches de fond) et routines de `sam-asm` (`sam_draw_masked`,
+`sam_mode2_draw`, `zx_draw_masked`), 873 octets assemblés en `&8000`
+(comparés à sjasmplus), table, frames `sam-linear` du mode, tampons. Un
+écran d'un autre mode que celui du bloc, un sprite ou une frame hors
+table, un sprite qui sortirait de l'écran : rien n'est dessiné.
+Livrables : `.bas` (mots-clés en majuscules, noms en minuscules) et
+disquette `.mgt` (fichier `auto` tokenisé par l'éditeur,
+`native::sam_basic`). Options : `ligne`, `pas`, `exemple`, `data`,
+`frames`, `fonds`.
+
+Vérification (2026-11-28) : `sprite-verify sam-basic` (SimCoupe, ROM
+3.0, SAMDOS intégré, `HOME` jetable) : programme exporté sans exemple,
+complété de lignes placées après tout le programme (la partie principale
+traverse les `DATA` et, en famille B, les `DEF PROC`, que la ROM saute) :
+fond à motif dans la page écran lue dans `CUSCRNP` (bitmap et
+attributs), frames 0 et 1 en deux positions, appels hors de l'écran à
+droite, en bas et à x démesuré, appels hors table — sprite 5, frame 7 —,
+chacun avec sa zone témoin, puis zone du fond (frame 0, frame 1 sauvée
+plus bas, deux restaurations, frame 1 sauvée plus loin et laissée) ;
+disquette tokenisée par l'éditeur, `BOOT` tapé au démarrage ; mémoire
+écran brute et CLUT (`SaveSSX`) comparées **octet par octet** au modèle :
+**0 octet différent** dans les six cas (familles A et B en MODE 4, famille
+A en MODE 3, 2 et 1, famille B en MODE 1 avec `DATA` décimales ; 36 à 59 s
+de chargement et d'exécution). Exemples (sprite 24×16 à deux frames
+disjointes, MODE 4) : familles A et B avec tampon, famille A avec
+`fonds=0` (effacement par `CLS`), dix captures SSX chacun : jamais les
+deux moitiés ensemble, aucun octet ailleurs.
+
 ### [oric-basic] Oric Atmos — programmes BASIC (2026-11-28)
 
 | Point | Valeur retenue | Confiance |
@@ -1573,6 +1624,7 @@ rapport : `target/verify/<cible>/`. Résultats du **2026-11-22** :
 | `zx-linear` + routine `zx_draw_masked` (`zx-asm`) | Fuse 1.6.0 (`fuse-sdl`, machine 48K, ROM libre OpenSE) | programme Z80 assemblé par sjasmplus 1.21 en `.sna`, fond rayé, sprite 24×16 masqué en (ligne 16, colonne 2) et (ligne 101, colonne 20) ; capture de la fenêtre X11 ; comparaison des 256×192 pixels | **0 pixel différent** |
 | `c64-raw` (haute résolution et multicolore) | VICE 3.7.1 (`x64sc`, palette externe Pepto, filtre CRT désactivé) | `.prg` : `SYS 2061`, chargeur 6502 assemblé à la main, bloc en `$2000` ; `-autostartprgmode 1 -limitcycles -exitscreenshot` | **0 écart** dans les deux modes |
 | `a2-basic` (famille A) et `a2-basic-ext` (famille B), HGR, LGR, DLGR (2026-11-28) | MAME 0.264 (apple2e, slots 4 et 6 vides) | programme saisi touche par touche par le clavier naturel : chargement des `DATA`, `CALL 24576` ou `&`, fond, frames 0 et 1, appels hors écran (zones témoins), sauvegarde et restauration du fond ; capture 560×192 | **0 point différent** dans les six cas |
+| `sam-basic` (famille A) et `sam-basic-ext` (famille B), MODE 1 à 4 (2026-11-28) | SimCoupe (ROM 3.0, SAMDOS intégré) | disquette `.mgt` tokenisée par l'éditeur, `BOOT` : chargement des `DATA`, `CALL` ou procédures, fond, frames 0 et 1, appels hors écran et hors table (zones témoins), sauvegarde et restauration du fond ; mémoire écran brute (`SaveSSX`) | **0 octet différent** dans les six cas |
 | `oric-basic` (famille A) et `oric-basic-ext` (famille B), HIRES (2026-11-28) | Oricutron (Atmos, ROM 1.1b) | cassette BASIC tokenisée par l'éditeur, lancement automatique : chargement des `DATA`, `CALL B` ou `!`, fond, frames 0 et 1, appels hors écran et hors table (zones témoins), sauvegarde et restauration du fond | **0 point différent** dans les trois cas |
 | `ql-basic` (famille A) et `ql-basic-ext` (famille B), MODE 4 et MODE 8 (2026-11-28) | sQLux (ROM Minerva 1.98) | programme dans `MDV1`, `LRUN` : `RESPR`, chargement des `DATA`, `CALL` ou procédure `SPRITE`, fond, frames 0 et 1, appels hors écran (zones témoins) | **0 point différent** dans les quatre cas |
 | `c64-basic-sprites` (famille D) et `c64-basic` (famille A), haute résolution et multicolore (2026-11-28) | VICE 3.7.1 (`x64sc`, palette Pepto) | `.prg` de l'export (tokenisation identique à petcat) : chargement des `DATA`, quatre sprites matériels (x > 255, chevauchement, frame 1), agrandissement, `DATA` décimales, appels hors limites | **0 pixel différent** dans les cinq cas |
