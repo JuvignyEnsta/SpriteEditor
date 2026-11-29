@@ -729,6 +729,53 @@ sur MO5 (avec tampon et avec `fonds=0`, effacement par `CLS`) et TO8,
 huit captures chacun : jamais les deux moitiés ensemble, aucune trace.
 TO7/70 non vérifié (cartouche BASIC absente de dcmoto).
 
+### [dai-basic] DAI — programmes BASIC V1.1 (2026-11-29)
+
+| Point | Valeur retenue | Confiance |
+|---|---|---|
+| BASIC | DAI BASIC V1.1 en ROM, au démarrage (bannière « DAI PERSONAL COMPUTER », « BASIC V1.1 ») ; constantes hexadécimales `#FF` ; `MOD`, `IAND` (pas de `AND` numérique : « TYPE MISMATCH ») ; `HEX$` existe ; `VAL("#FF")` et `DATA #FF` refusés ; chaîne de `DATA` sans guillemets admise ; **`MID$` compte à partir de 0** (`MID$("ABCD",2,2)` = « CD ») ; `READ` refusé en mode direct | constaté dans MAME 0.264 (écran relu dans la liste d'affichage) |
+| Saisie | une touche frappée pendant que le BASIC range une ligne est perdue : il faut attendre après chaque retour chariot (0,7 s ne suffit pas toujours, 1,5 s émulée retenue) ; la première frappe après le démarrage est perdue ; ligne de 102 caractères rangée, de 132 refusée (« LINE TOO COMPLEX ») : lignes générées d'au plus 100 caractères ; numéros jusqu'à 65 535 | constaté |
+| Appel | `CALLM adresse` ; `CALLM adresse,variable` passe dans HL l'adresse de la valeur (4 octets : flottant ou entier 32 bits poids fort d'abord), DE = HL + 4 ; non utilisé : paramètres par `POKE` | constaté |
+| Pointeurs | `&029B` début du tas (`&02EC`, 256 octets), `&029F` début du programme (`&03EC`), `&02A1` fin du programme, `&02A3` fin des variables, `&02A5` bas de la mémoire d'écran | PCRM, constaté |
+| `MODE` (exécution) | 1–6 : n impair 16 couleurs, pair 4 couleurs ; 1–2 : 88 points × 65 lignes (octet de mode `&83`/`&03`), 3–4 : 176 × 130 (`&91`/`&11`), 5–6 : 352 × 256 (`&A0`/`&20`) ; plein écran, sous 4 lignes de registres (4 octets chacune) ; image dès `&BFEF`, lignes de 24, 46 ou 90 octets ; `&02A5` = `&B9C8`, `&A884`, `&65E0` | constaté (liste d'affichage relue) |
+| `MODE nA`, mode direct | mêmes lignes, 53, 106 ou 212 lignes d'image et 4 lignes de texte (`&7A`, 134 octets) ; `&02A5` = `&B7A0`, `&A65C`, `&63B8` ; en mode direct, `MODE n` s'affiche ainsi ; mode texte : 24 lignes, `&02A5` = `&B350` | constaté |
+| `COLORG a b c d` | charge les 4 registres (octets de contrôle des 4 premières lignes : `&80 | n << 4 | couleur`) | constaté |
+| Vitesse | boucle `FOR` vide : environ 2 770 tours/s ; chargement d'un bloc de 508 octets : 27 s en `DATA` hexadécimales (décodage par `ASC`/`MID$`), 9 s en décimales | mesuré (temps émulé) |
+
+Décision : exporteur `dai-basic` (famille A : le BASIC V1.1 n'a pas de
+point d'extension documenté), modes `sw-352-16/4`, `sw-176-16/4`,
+`sw-88-16/4` (pas de 528 points : aucun `MODE` graphique du BASIC).
+Le programme charge le bloc **en mode texte** (messages lisibles), puis
+ouvre l'écran par `MODE n` (et `COLORG` en 4 couleurs) et vérifie
+`&02A5` ; il vérifie aussi, avant le chargement, que les variables
+(`&02A3`) restent 256 octets sous le bloc. Bloc sous la plus basse des
+mémoires d'écran du mode (avec la fenêtre de texte) et sous celle du
+mode texte (`&B350`) : tampons de fond, table, frames `dai-linear`, puis
+le préambule `da` (8080, routines de `dai-asm`) qui finit juste sous
+cette limite : trois variantes assemblées par sjasmplus `--i8080` à
+adresse fixe (`B` = `&B1B8`, `&A4C4`, `&6225`), sans relogement ; la
+table et les tampons sont repérés par l'en-tête écrit à l'export.
+`POKE B+6,sprite : POKE B+7,INT(x/256) : POKE B+8,x MOD 256 : POKE
+B+9,y : POKE B+10,frame : POKE B+11,tampon : CALLM B` ; `CALLM B+3`
+restaure le fond (option `fonds`). Livrable : texte `.bas` à saisir.
+
+Vérification (2026-11-29) : `sprite-verify dai-basic` (MAME 0.264,
+`dai`, sans fenêtre) : programme exporté sans exemple, `END` remplacé par
+un saut vers des lignes qui affichent le sprite (16 × 16) en (ligne 10,
+champ 2) sans sauvegarde, en (13, 3) avec le tampon 0, restaurent deux
+fois, l'affichent au centre (x non multiple de 8), puis l'appellent hors
+de l'image (à droite, en bas), hors table (sprite 5, frame 7), et posent
+un témoin ; texte tapé par `natkeyboard` (script Lua, 1,5 s après chaque
+retour chariot), mémoire vidée au témoin. Comparaison **octet par octet**
+des champs de toute l'image (liste d'affichage) au modèle : **0 champ
+différent** dans les six modes (`DATA` hexadécimales) et en 352 points
+16 couleurs avec des `DATA` décimales ; octets de mode des 65, 130 ou
+256 lignes et registres de `COLORG` conformes ; bloc relu identique aux
+`DATA`. Le programme avec exemple (176 points, 16 couleurs, fond
+sauvegardé) tourne sans erreur, bloc intact, sprite au centre. Le rendu
+des champs par le générateur graphique est vérifié par `sprite-verify
+dai` (même encodage).
+
 ### [sam-basic] SAM Coupé — programmes SAM BASIC (2026-11-28)
 
 | Point | Valeur retenue | Confiance |
@@ -1675,6 +1722,7 @@ rapport : `target/verify/<cible>/`. Résultats du **2026-11-22** :
 | `c64-raw` (haute résolution et multicolore) | VICE 3.7.1 (`x64sc`, palette externe Pepto, filtre CRT désactivé) | `.prg` : `SYS 2061`, chargeur 6502 assemblé à la main, bloc en `$2000` ; `-autostartprgmode 1 -limitcycles -exitscreenshot` | **0 écart** dans les deux modes |
 | `a2-basic` (famille A) et `a2-basic-ext` (famille B), HGR, LGR, DLGR (2026-11-28) | MAME 0.264 (apple2e, slots 4 et 6 vides) | programme saisi touche par touche par le clavier naturel : chargement des `DATA`, `CALL 24576` ou `&`, fond, frames 0 et 1, appels hors écran (zones témoins), sauvegarde et restauration du fond ; capture 560×192 | **0 point différent** dans les six cas |
 | `thomson-basic` (famille A), MO5, TO8 (attributs, bitmap 4, bitmap 16), TO9 (2026-11-28) | dcmoto 2026.01.14 (wine, Xephyr) | programme tapé par la simulation du clavier (presse-papiers) : chargement des `DATA`, `EXEC`, fond plein écran, frames 0 et 1, appels hors écran et hors table, sauvegarde et restauration du fond ; capture comparée au modèle | **0 pixel différent** dans les six cas ; TO7/70 non vérifié |
+| `dai-basic` (famille A), modes 88, 176 et 352 points en 16 et 4 couleurs (2026-11-29) | MAME 0.264 (dai, sans fenêtre) | programme tapé par `natkeyboard` (Lua, attente après chaque retour chariot) : chargement des `DATA` en mode texte, `MODE`, `CALLM`, sauvegarde et restauration du fond, appels hors image et hors table ; mémoire vidée, champs de la liste d'affichage comparés au modèle | **0 champ différent** dans les sept cas ; exemple sans erreur |
 | `sam-basic` (famille A) et `sam-basic-ext` (famille B), MODE 1 à 4 (2026-11-28) | SimCoupe (ROM 3.0, SAMDOS intégré) | disquette `.mgt` tokenisée par l'éditeur, `BOOT` : chargement des `DATA`, `CALL` ou procédures, fond, frames 0 et 1, appels hors écran et hors table (zones témoins), sauvegarde et restauration du fond ; mémoire écran brute (`SaveSSX`) | **0 octet différent** dans les six cas |
 | `oric-basic` (famille A) et `oric-basic-ext` (famille B), HIRES (2026-11-28) | Oricutron (Atmos, ROM 1.1b) | cassette BASIC tokenisée par l'éditeur, lancement automatique : chargement des `DATA`, `CALL B` ou `!`, fond, frames 0 et 1, appels hors écran et hors table (zones témoins), sauvegarde et restauration du fond | **0 point différent** dans les trois cas |
 | `ql-basic` (famille A) et `ql-basic-ext` (famille B), MODE 4 et MODE 8 (2026-11-28) | sQLux (ROM Minerva 1.98) | programme dans `MDV1`, `LRUN` : `RESPR`, chargement des `DATA`, `CALL` ou procédure `SPRITE`, fond, frames 0 et 1, appels hors écran (zones témoins) | **0 point différent** dans les quatre cas |

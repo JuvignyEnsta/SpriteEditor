@@ -57,7 +57,7 @@ const REGISTERS: [u32; 4] = [1, 3, 12, 14];
 /// Recherche de `dai.zip` (variable `DAI_ROMPATH`, `~/.mame/roms`,
 /// `~/mame/roms`, `~/Téléchargements`, `~/Downloads`,
 /// `/media/<utilisateur>/SHARE/bios/mame`) et copie dans le cache.
-fn prepare_roms(cache: &Path) -> Result<PathBuf, String> {
+pub(crate) fn prepare_roms(cache: &Path) -> Result<PathBuf, String> {
     let roms = cache.join("roms");
     std::fs::create_dir_all(&roms).map_err(|e| e.to_string())?;
     if roms.join("dai.zip").exists() {
@@ -99,7 +99,7 @@ const MODES: [&str; 8] = [
 
 /// Projet de test d'un mode : 16 × 16 points, 2 couleurs par champ en
 /// 16 couleurs, champs ou points transparents.
-fn test_project(mode_id: &str) -> Result<Project, String> {
+pub(crate) fn test_project(mode_id: &str) -> Result<Project, String> {
     let (_, mode) = find_mode("dai", mode_id).ok_or("profil absent")?;
     let l = layout(mode_id).ok_or("mode inconnu")?;
     let size = Size::new(16, 16);

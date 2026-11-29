@@ -20,6 +20,8 @@
 //! - `aga` : `amiga-aga-sprite` 16/32/64 pixels, FS-UAE (A1200) ;
 //! - `dai` : `dai-linear` + `dai_draw_masked` (8080), MAME (dai, injection Lua,
 //!   sans fenêtre) ;
+//! - `dai-basic` : `dai-basic`, MAME (dai, programme tapé par `natkeyboard`,
+//!   mémoire relue) ;
 //! - `enterprise` : `ep-linear` + `ep_draw_masked`, MAME (ep128, injection
 //!   Lua, sans fenêtre) ;
 //! - `archimedes` : `archimedes-sprite`/`archimedes-asm`, MAME (aa310,
@@ -73,6 +75,7 @@ mod cpc;
 mod cpc_basic;
 mod cpcplus;
 mod dai;
+mod dai_basic;
 mod enterprise;
 mod msx;
 mod msx2_sw;
@@ -332,6 +335,13 @@ fn main() -> ExitCode {
             details: vec![format!("erreur : {e}")],
         }));
     }
+    if what == "dai-basic" || what == "all" {
+        results.push(dai_basic::run().unwrap_or_else(|e| Outcome {
+            name: "dai-basic",
+            ok: false,
+            details: vec![e],
+        }));
+    }
     if what == "thomson-basic" || what == "all" {
         results.push(thomson_basic::run().unwrap_or_else(|e| Outcome {
             name: "thomson-basic",
@@ -384,7 +394,7 @@ fn main() -> ExitCode {
     capture::shutdown();
     if results.is_empty() {
         eprintln!(
-            "usage : sprite-verify [spectrum|zx-basic|zx-boriel|c64|c64-basic|cpc|cpc-basic|cpcplus|msx1|msx-basic|msx-basic-bitmap|msx2|msx2-or|msx2-sw|msx2plus|turbor|sam|sam-basic|amiga|aga|amiga-sw|apple2|a2-basic|apple2gs|archimedes|dai|enterprise|atari|next|oric|oric-basic|ql|ql-basic|thomson|thomson-basic|vga|all]"
+            "usage : sprite-verify [spectrum|zx-basic|zx-boriel|c64|c64-basic|cpc|cpc-basic|cpcplus|msx1|msx-basic|msx-basic-bitmap|msx2|msx2-or|msx2-sw|msx2plus|turbor|sam|sam-basic|amiga|aga|amiga-sw|apple2|a2-basic|apple2gs|archimedes|dai|dai-basic|enterprise|atari|next|oric|oric-basic|ql|ql-basic|thomson|thomson-basic|vga|all]"
         );
         return ExitCode::from(2);
     }

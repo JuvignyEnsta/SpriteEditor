@@ -346,6 +346,7 @@ static EXPORTERS: &[&dyn Exporter] = &[
     &EpAsm,
     &DaiLinear,
     &DaiAsm,
+    &DaiBasic,
     &QlLinear,
     &QlAsm,
     &QlBasic,
@@ -1507,6 +1508,194 @@ fn dai_data(ctx: &ExportContext<'_>) -> Result<DaiData, FormatError> {
         output: out,
         first,
         registers,
+    })
+}
+
+/// DAI, BASIC V1.1 : `CALLM` et paramètres par `POKE`.
+pub struct DaiBasic;
+
+impl Exporter for DaiBasic {
+    fn is_basic_program(&self) -> bool {
+        true
+    }
+    fn id(&self) -> &'static str {
+        "dai-basic"
+    }
+    fn name(&self) -> &'static str {
+        "DAI : programme BASIC V1.1 (routine en DATA, CALLM)"
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::EmulatorVerified
+    }
+    fn description(&self) -> &'static str {
+        "Programme BASIC V1.1 texte (.bas, majuscules, lignes d'au plus 100 caractères) à saisir : MODE 1 à 6 \
+         (impair : 16 couleurs ; 88, 176 ou 352 points sur 53, 106 ou 212 lignes), COLORG en 4 couleurs, \
+         contrôle de la mémoire, chargeur des DATA (somme de contrôle par ligne) qui copie la table, les \
+         frames dai-linear et le préambule da (8080) avec les routines de dai-asm, juste sous la mémoire \
+         d'écran du mode ; POKE B+6 sprite, B+7/B+8 x en points (fort, faible), B+9 y, B+10 frame, B+11 \
+         tampon de fond (255 : aucun), puis CALLM B ; CALLM B+3 restaure le fond. Pas de mode 528 points \
+         (aucun MODE graphique du BASIC). Vérifié dans MAME 0.264 (dai) : sprite-verify dai-basic."
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        machine == "dai"
+            && sprite_hardware::profiles::dai::layout(mode)
+                .and_then(|l| crate::basic::dai::Resolution::from_fields(l.fields))
+                .is_some()
+    }
+    fn options(&self) -> &'static [ExportOption] {
+        A2_BASIC_OPTIONS
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        dai_basic_export(ctx)
+    }
+}
+
+/// Programme BASIC V1.1 du DAI.
+fn dai_basic_export(ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+    use crate::basic::dai::{Example, Params, Resolution, SpriteData, program};
+    let layout = sprite_hardware::profiles::dai::layout(ctx.mode.id)
+        .ok_or_else(|| FormatError::Unsupported(ctx.mode.id.into()))?;
+    let res = Resolution::from_fields(layout.fields).ok_or_else(|| {
+        FormatError::Unsupported(format!(
+            "{} : aucun MODE graphique du BASIC en {} points",
+            ctx.mode.id,
+            8 * layout.fields
+        ))
+    })?;
+    let range = frame_range(ctx.options)?;
+    let mut sprites = Vec::new();
+    let mut manifest = Vec::new();
+    for (n, &sref) in ctx.sprites.iter().enumerate() {
+        let sprite = ctx.project.sprite(sref)?;
+        let frames: Vec<_> = scoped_frames(ctx.project, &[sref])
+            .into_iter()
+            .enumerate()
+            .filter(|(i, _)| range.is_none_or(|(a, b)| (a..=b).contains(i)))
+            .map(|(_, f)| f)
+            .collect();
+        if frames.is_empty() {
+            return Err(FormatError::Unsupported(format!(
+                "sprite « {} » : aucune frame dans l'intervalle demandé",
+                sprite.name
+            )));
+        }
+        let encoded = frames
+            .iter()
+            .map(|f| dai::encode_frame(f.frame, layout.sixteen, ctx.mode.transparency))
+            .collect::<Result<Vec<_>, _>>()?;
+        let too_big = |v: u32| {
+            u8::try_from(v).map_err(|_| {
+                FormatError::Unsupported(format!("sprite « {} » trop grand", sprite.name))
+            })
+        };
+        manifest.push(format!(
+            "sprite {n} : « {} », {}×{}, {} champ(s) de 8 points, {} frame(s), {} octets par frame (masque, haut, bas)",
+            sprite.name,
+            sprite.size.width,
+            sprite.size.height,
+            sprite.size.width / 8,
+            encoded.len(),
+            encoded[0].len()
+        ));
+        sprites.push(SpriteData {
+            frames: encoded,
+            fields: too_big(sprite.size.width / 8)?,
+            height: too_big(sprite.size.height)?,
+        });
+    }
+    let first = ctx
+        .sprites
+        .first()
+        .map(|r| ctx.project.sprite(*r))
+        .transpose()?
+        .ok_or_else(|| FormatError::Unsupported("aucun sprite".into()))?;
+    let mut registers = [0, 5, 10, 15];
+    if !layout.sixteen {
+        let cc = ColorContext::for_sprite(ctx.mode, ctx.project, first);
+        for (r, v) in registers.iter_mut().zip(dai::encode_registers(&cc.codes)) {
+            *r = v;
+        }
+    }
+    let (start, step) = crate::basic::numbering(ctx.options, crate::basic::dai::MAX_LINE)?;
+    let slots = crate::basic::slots(ctx.options)?;
+    let title = format!(
+        "{} - {}",
+        crate::basic::ascii_text(&ctx.project.name),
+        crate::basic::ascii_text(ctx.machine.name)
+    );
+    let g = program(&Params {
+        res,
+        sixteen: layout.sixteen,
+        registers,
+        start,
+        step,
+        data: crate::basic::data_choice(ctx.options)?,
+        example: if ctx.options.flag("exemple", true)? {
+            Some(Example {
+                width: first.size.width,
+                height: first.size.height,
+                frames: sprites[0].frames.len() as u32,
+                fps: first.animations.first().map_or(8.0, |a| a.fps),
+            })
+        } else {
+            None
+        },
+        sprites: &sprites,
+        title: &title,
+        slots,
+    })?;
+    let mode = res.mode_number(layout.sixteen);
+    manifest.insert(
+        0,
+        format!(
+            "{}.bas : BASIC V1.1, MODE {mode}{} ({} × {} points) ; bloc de {} octets de {} à {} (préambule B = {}, sous la mémoire d'écran) ; POKE B+6 sprite, B+7/B+8 x (fort, faible), B+9 y, B+10 frame, B+11 tampon (255 : aucun), puis CALLM B ; DATA en {} ({} caractères, {} en {}).",
+            ctx.base,
+            if layout.sixteen {
+                String::new()
+            } else {
+                format!(" et COLORG {registers:?}")
+            },
+            8 * res.fields(),
+            res.lines(),
+            g.blob_len,
+            g.slots_at.map_or(g.table_at, |(at, _)| at),
+            res.block_end() - 1,
+            g.base,
+            g.data.label(),
+            g.text.len(),
+            g.other_len,
+            match g.data {
+                crate::basic::DataFormat::Hex => "décimal",
+                crate::basic::DataFormat::Decimal => "hexadécimal",
+            }
+        ),
+    );
+    if let Some((at, size)) = g.slots_at {
+        manifest.push(format!(
+            "fonds : {slots} tampon(s) de {size} octets en {at} ; POKE B+11,tampon avant CALLM B sauve le fond puis affiche, POKE B+11,tampon : CALLM B+3 le restaure."
+        ));
+    }
+    manifest.push(
+        "chargement : taper le texte au clavier du DAI (BASIC V1.1 au démarrage), puis RUN ; la saisie perd les touches frappées pendant que le BASIC range une ligne (attendre après chaque retour chariot si le texte est collé)."
+            .into(),
+    );
+    if let Some(l) = g.example_line {
+        manifest.push(format!(
+            "exemple à partir de la ligne {l} : premier sprite au centre, frames enchaînées{}.",
+            if g.slots_at.is_some() {
+                " ; le tampon de fond 0 restaure ce que la frame précédente recouvrait"
+            } else {
+                ", image effacée par MODE"
+            }
+        ));
+    }
+    Ok(ExportOutput {
+        files: vec![OutputFile {
+            name: format!("{}.bas", ctx.base),
+            bytes: g.text.into_bytes(),
+        }],
+        manifest,
+        records: Vec::new(),
     })
 }
 
@@ -8956,6 +9145,58 @@ mod tests {
         ] {
             assert!(
                 run_export_with(&p, "thomson-basic", &ExportScope::Project, &opts(&[bad])).is_err(),
+                "{bad}"
+            );
+        }
+    }
+
+    /// Export BASIC du DAI : MODE et COLORG par mode, options, refus.
+    #[test]
+    fn dai_basic_exports() {
+        let opts = |list: &[&str]| ExportOptions::parse(list.iter().copied()).unwrap();
+        for (mode, open) in [
+            ("sw-352-16", "MODE 5\n"),
+            ("sw-352-4", "MODE 6:COLORG "),
+            ("sw-176-16", "MODE 3\n"),
+            ("sw-176-4", "MODE 4:COLORG "),
+            ("sw-88-16", "MODE 1\n"),
+            ("sw-88-4", "MODE 2:COLORG "),
+        ] {
+            let p = project("dai", mode);
+            let files = run_export(&p, "dai-basic", &ExportScope::Project).unwrap();
+            assert!(files[0].name.ends_with(".bas"));
+            let text = String::from_utf8_lossy(&files[0].bytes).into_owned();
+            assert!(text.contains(open), "{mode}");
+            assert!(text.contains("POKE B+11,0:CALLM B+3\n"), "{mode}");
+            assert_eq!(text, text.to_uppercase(), "{mode}");
+            assert!(text.lines().all(|l| l.len() <= 100), "{mode}");
+            // Chargement en mode texte, puis ouverture de l'écran graphique.
+            let load = text.find("READ N").unwrap();
+            let first_mode = text.find(" MODE ").unwrap();
+            assert!(load < first_mode, "{mode}");
+        }
+        for mode in ["sw-528-16", "sw-528-4"] {
+            assert!(!DaiBasic.supports("dai", mode));
+        }
+        assert!(!DaiBasic.supports("thomson-mo5", "sw-352-16"));
+        let p = project("dai", "sw-352-16");
+        let text0 = |o: &[&str]| {
+            let files = run_export_with(&p, "dai-basic", &ExportScope::Project, &opts(o)).unwrap();
+            String::from_utf8_lossy(&files[0].bytes).into_owned()
+        };
+        assert!(
+            text0(&["fonds=0"])
+                .lines()
+                .any(|l| l.contains(" FOR F=0 TO ") && l.ends_with(":MODE 5"))
+        );
+        assert!(!text0(&["fonds=0"]).contains("CALLM B+3"));
+        let t = text0(&["ligne=1000", "pas=5", "exemple=non", "data=decimal"]);
+        assert!(t.starts_with("1000 "));
+        assert!(t.contains("READ K:S=0"));
+        assert!(!t.contains("FOR F="));
+        for bad in ["frames=2-3", "exemple=parfois", "fonds=17", "ligne=65536"] {
+            assert!(
+                run_export_with(&p, "dai-basic", &ExportScope::Project, &opts(&[bad])).is_err(),
                 "{bad}"
             );
         }

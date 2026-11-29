@@ -82,7 +82,7 @@ programme.
 | **Thomson MO5 / TO7 / TO8 / TO9** | ✔ `CLEAR 300,adr`, `POKE`, `EXEC adr` (fait : `thomson-basic`) | — | ✔ ugBASIC (cibles `mo5`, `to8`) | — | dcmoto : texte tapé par « Simuler le clavier » (presse-papiers) |
 | **SAM Coupé** | ✔ `CALL adr,params` (pile du calculateur, `JGETINT` ; fait : `sam-basic`) | ✔ procédures `DEF PROC` (fait : `sam-basic-ext`) | — | — | SimCoupe : disquette `.mgt` (écrivain et tokeniseur de l'éditeur, SAMDOS fourni par SimCoupe) |
 | **Enterprise 64/128** | ✔ IS-BASIC : `ALLOCATE`, lignes `CODE`, `CALL USR(adr,param)` (syntaxe à vérifier) | ◐ extension EXOS (module système) : lourd | — | — | MAME : saisie automatique (`-autoboot_command`) |
-| **DAI** | ✔ `POKE`, `CALLM adr` | — | — | — | MAME : saisie automatique |
+| **DAI** | ✔ `POKE`, `CALLM adr` (fait : `dai-basic`) | — | — | — | MAME : texte tapé par `natkeyboard` (Lua) |
 | **TI-99/4A** | — (pas de LM sans carte d'extension mémoire) | — | — | ✔ **Extended BASIC** : `CALL CHAR` (motifs), `CALL SPRITE`, `CALL MAGNIFY` | non émulé ici (MAME `ti99_4a` + ROM à fournir) |
 | **Apple //e** | ✔ Applesoft : `POKE`, `CALL` (paramètres en page zéro) | ✔ **vecteur `&`** (`$3F5`) : `& SPRITE x,y,f` analysé par la routine | — | — | MAME : saisie automatique, ou tokeniseur Applesoft + disque DOS 3.3 (plus lourd) |
 | **Apple IIGS** | ◐ Applesoft + préambule 8 bits qui passe en mode natif pour `gs_draw_*` (à vérifier) | ◐ `&` comme le //e | ◐ GS BASIC (rare) | — | MAME : saisie automatique |
@@ -153,7 +153,12 @@ Ensuite, à la demande :
    simulation du clavier (2026-11-28 ; TO7/70 non vérifié, cartouche
    BASIC absente).
 
-Viendraient ensuite, à ta demande : Enterprise, DAI,
+10. **DAI** : famille A (BASIC V1.1, `POKE` et `CALLM`), modes 88, 176
+    et 352 points en 16 et 4 couleurs, sauvegarde du fond ; faits du
+    BASIC relevés dans MAME ; vérification MAME par saisie au clavier
+    naturel (2026-11-29). Enterprise en attente de la cartouche IS-BASIC.
+
+Viendraient ensuite, à ta demande : Enterprise,
 Archimedes (BBC BASIC et sprites RISC OS), PC (QBasic `PUT`, QB64), Next
 (NextBASIC), Atari ST (GFA, STOS), Amiga (AMOS), TI-99/4A (Extended BASIC).
 
@@ -238,3 +243,4 @@ famille D, C64) ne touchent pas l'écran.
 | 2026-11-28 | Oric Atmos (A et B) | **validé par émulateur** (Oricutron ; `sprite-verify oric-basic`) ; prévu dès la première tranche : `POKE B+10,tampon` + `CALL B`/`CALL B+3`, `! s,x,y,f,tampon` et `! tampon` |
 | 2026-11-28 | SAM Coupé (A et B, MODE 1 à 4) | **validé par émulateur** (SimCoupe ; `sprite-verify sam-basic`) ; prévu dès la première tranche : `CALL b,…,tampon` et `CALL b,tampon`, procédures `spritef` et `efface` |
 | 2026-11-28 | Thomson MO5, TO8, TO9 (A) | **validé par émulateur** (dcmoto ; `sprite-verify thomson-basic`) ; prévu dès la première tranche : `POKE b+9,tampon` + `EXEC b`/`EXEC b+2` ; TO7/70 expérimental |
+| 2026-11-29 | DAI (A, 88/176/352 points) | **validé par émulateur** (MAME 0.264 ; `sprite-verify dai-basic`) ; prévu dès la première tranche : `POKE B+11,tampon` + `CALLM B`/`CALLM B+3` |

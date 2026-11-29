@@ -9,6 +9,7 @@
 pub mod apple2;
 pub mod c64;
 pub mod cpc;
+pub mod dai;
 pub mod msx;
 pub mod msx_bmp;
 pub mod oric;
