@@ -143,6 +143,16 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     Les programmes SAM BASIC ne sont proposés que pour les projets SAM
     Coupé (\id{sam-coupe}) en \id{sw-mode1} à \id{sw-mode4}
     (section~\ref{sec:basic-sam}).
+  \item[\id{thomson-basic} n'est pas proposé]
+    Le programme BASIC~1.0 des Thomson est proposé pour le MO5, le TO8
+    (attributs, bitmap~4 et~16), le TO9 (attributs) et le TO7/70
+    (expérimental), pas pour le TO7 d'origine en 8~couleurs
+    (\id{sw-attr8x1-to7} ; section~\ref{sec:basic-thomson}).
+  \item[Programme BASIC Thomson : \enquote{?OM Error}, menu, caractère
+    perdu] Le programme demande le BASIC~1.0 (touche~2 du menu du TO8,
+    touche~4 du TO9) ; avec la simulation du clavier de dcmoto, un
+    caractère peut se perdre après une commande qui affiche un résultat
+    (section~\ref{sec:basic-thomson-depannage}).
   \item[Programme SAM BASIC : \enquote{29 Not understood}, ou rien ne
     s'affiche]
     \enquote{29 Not understood} à un appel de procédure signale un
@@ -1324,7 +1334,10 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     (\id{oric-basic}, \id{oric-basic-ext} ; Oric-1 non vérifié ; chargement
     des \texttt{DATA} lent, de 10 à 15~octets par seconde) et le SAM Coupé
     en MODE~1 à~4 (\id{sam-basic}, \id{sam-basic-ext} ; disquette
-    \fichier{.mgt} sans DOS, essayée dans SimCoupe seulement) ; pas encore pour le CPC Plus, la
+    \fichier{.mgt} sans DOS, essayée dans SimCoupe seulement) et les Thomson
+    MO5, TO8 et TO9 (\id{thomson-basic} ; BASIC~1.0, texte seulement, à
+    taper ou à faire taper par dcmoto ; TO7/70 expérimental, TO7
+    d'origine non proposé) ; pas encore pour le CPC Plus, la
     double haute résolution de l'Apple~//e ni les autres machines, ni pour
     ugBASIC. Familles A, B et~C : pas de
     découpage aux bords ; sauvegarde du fond par 0 à 16 tampons (option

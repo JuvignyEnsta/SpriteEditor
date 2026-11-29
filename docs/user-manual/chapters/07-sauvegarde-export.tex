@@ -208,7 +208,7 @@ BASIC (\id{cpc-basic}, \id{cpc-basic-ext}, \id{zx-basic},
 \id{c64-basic-sprites}, \id{c64-basic}, \id{ql-basic},
 \id{ql-basic-ext}, \id{a2-basic}, \id{a2-basic-ext}, \id{oric-basic},
 \id{oric-basic-ext}, \id{sam-basic}, \id{sam-basic-ext},
-chapitre~\ref{chap:basic}) produisent du code source.
+\id{thomson-basic}, chapitre~\ref{chap:basic}) produisent du code source.
 
 \subsection{Le manifeste}
 
@@ -4135,7 +4135,9 @@ palette EF9369 dans \fichier{<nom>.pal} (2 octets par registre, à écrire en
 \texttt{\$E7DC = \$00}, même cartouche MEMO7 en \texttt{\$0000} pour
 \id{thomson-asm} (section~\ref{sec:exemples}). Les deux exporteurs sont
 \enquote{validés par émulateur} pour le TO9 : dcmoto 2026.01.14
-\cite{dcmoto}, 0 pixel différent. Le manifeste nomme la machine ;
+\cite{dcmoto}, 0 pixel différent. Le programme BASIC~1.0
+\id{thomson-basic} est aussi proposé pour le TO9 (BASIC~1.0 par la
+touche~4 du menu, section~\ref{sec:basic-thomson}). Le manifeste nomme la machine ;
 extrait réel :
 \begin{lstlisting}
 machine     : Thomson TO9 (thomson-to9)
@@ -4336,6 +4338,7 @@ Du moins au plus sûr :
   \id{oric-hires}, \id{oric-asm} & validé par émulateur & Oricutron 1.2 \cite{oricutron} (Atmos, ROM 1.1b), cassette produite par vasm, attributs d'encre et de papier en début de ligne, sprite masqué en trois positions \\
   \id{atari-planar}, \id{atari-asm} & validé par émulateur & Hatari 2.4.1 \cite{hatari} : ST avec TOS 1.02 (basse et moyenne résolution) et STE avec TOS 2.06 (palette 4096 couleurs à niveaux impairs), via la routine \id{st\_draw\_masked} \\
   \id{next-sprites}, \id{next-nex} & validé par émulateur & CSpect 4.5.1 \cite{cspect} sous mono, sprites 8 et 4 bits, offset de palette, bit X8, priorité \\
+  \id{thomson-basic} & validé par émulateur (TO7/70 : expérimental) & dcmoto 2026.01.14 \cite{dcmoto} sous wine (28 novembre 2026), famille~A (\texttt{POKE}, \texttt{EXEC B}), MO5, TO8 en attributs, bitmap~4 et bitmap~16, TO9 : programme texte \textbf{tapé par la simulation du clavier} de dcmoto puis lancé par \texttt{RUN}, complété d'un fond plein écran, des frames 0 et~1 en deux positions, d'appels hors de l'écran et hors table et de la sauvegarde du fond ; 0 pixel différent dans les six cas ; TO7/70 non essayé (cartouche BASIC absente de dcmoto) ; programmes d'exemple tapés de même (section~\ref{sec:basic-thomson}) \\
   \id{thomson-linear}, \id{thomson-asm} & validé par émulateur (sauf TO7) & dcmoto 2026.01.14 \cite{dcmoto} sous wine : MO5, TO7/70, TO8 en attributs, bitmap~4 et bitmap~16, TO9 en attributs ; le TO7 d'origine (8 couleurs) reste \enquote{validé par tests (vecteurs)} \\
   \id{falcon-sprite}, \id{falcon-asm} & validé par émulateur & Hatari 2.4.1 (machine Falcon, moniteur VGA, TOS 4.04 fournie par l'utilisateur), 256 couleurs et couleur vraie, palette personnalisée, sprite masqué en trois positions \\
   \id{vga-linear}, \id{vga-asm} & validé par émulateur & DOSBox 0.74-3 \cite{vga-dosbox} (\texttt{svga\_s3}), palette DAC personnalisée, sprite masqué en trois positions ; couleurs comparées à $\pm 4$ \\
@@ -4432,6 +4435,8 @@ cargo run -p sprite-verify -- oric       # oric-hires + oric-asm dans Oricutron 
 cargo run -p sprite-verify -- ql         # ql-linear + ql_draw_masked (68008) dans sQLux (MODE 4 et 8)
 cargo run -p sprite-verify -- ql-basic   # ql-basic + ql-basic-ext (LRUN depuis MDV1) dans sQLux (MODE 4 et 8)
 cargo run -p sprite-verify -- thomson    # thomson-linear + thomson-asm dans dcmoto (TO9 compris)
+cargo run -p sprite-verify -- thomson-basic  # thomson-basic tapé par « Simuler le clavier » dans dcmoto
+                                         # (MO5, TO8 en 3 modes, TO9)
 cargo run -p sprite-verify -- vga        # vga-linear + vga-asm dans DOSBox (mode 13h)
 cargo run -p sprite-verify -- all        # toutes les cibles (par défaut)
 \end{lstlisting}

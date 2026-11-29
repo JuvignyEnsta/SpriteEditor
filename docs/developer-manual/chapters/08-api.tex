@@ -1019,6 +1019,29 @@ Points d'attention :
         \code{sam::mode\_project} et \code{sam::mode1\_addr} deviennent
         \code{pub(crate)}.
     \end{itemize}
+    Export BASIC~1.0 des Thomson, famille~A (28~novembre 2026, commit
+    \code{a31642a}, ADR-050, section~\ref{sec:basic-thomson-archi}),
+    sans rupture d'API :
+    \begin{itemize}
+      \item \code{sprite\_formats::export} : exporteur \code{ThomsonBasic}
+        (\code{thomson-basic}) ;
+      \item \code{sprite\_formats::basic::thomson} (module nouveau) :
+        \code{TS\_STUB}, \code{TS\_MO5\_ATTR}, \code{TS\_TO\_ATTR},
+        \code{TS\_TO\_BM4}, \code{TS\_TO\_BM16}, \code{Variant}
+        (\code{of}, \code{code}, \code{slots\_at}, \code{routine},
+        \code{source}), \code{SpriteData}, \code{slot\_size(sprites)},
+        \code{blob(variant, sprites, slots, top) -> Result<(u16,
+        Vec<u8>), FormatError>} (adresse et bloc indépendant de la
+        position), \code{Example}, \code{Params}, \code{Generated},
+        \code{program} ;
+      \item côté \crate{sprite-verify} : module \code{thomson\_basic}
+        (cible \code{thomson-basic}) ; dans \code{thomson},
+        \code{DRIVER\_PY} (commandes \code{simkb} et \code{simclose}
+        ajoutées), \code{find\_dcmoto}, \code{setup},
+        \code{test\_project}, \code{fill}, \code{draw}, \code{pixel} et
+        \code{Env} (champs et méthodes \code{wine}, \code{drive},
+        \code{kill}) deviennent \code{pub(crate)}.
+    \end{itemize}
     L'extrait du listing~\ref{lst:scene-api} (chapitre~\ref{chap:modele})
     montre la création, la validation et le rendu d'une scène.
 \end{itemize}
@@ -2792,7 +2815,12 @@ le bloc exécuté en \hex{\&8000}, \code{native::sam\_basic::tokenize}
 tokenise un programme SAM BASIC, pointeurs cachés des appels de
 procédure compris, et \code{native::sam\_basic::mgt} écrit une
 disquette SAMDOS qui le lance (listing~\ref{lst:basic-sam-api} ; pas
-d'extrait compilé hors dépôt pour ces deux machines).
+d'extrait compilé hors dépôt pour ces deux machines) ; pour les
+Thomson, \code{basic::thomson::blob} rend l'adresse et le bloc
+indépendant de la position qui finit au haut de mémoire donné, et
+\code{basic::thomson::program} le programme BASIC~1.0
+(listing~\ref{lst:basic-thomson-api} ; extrait compilé au
+listing~\ref{lst:basic-thomson-snippet}).
 L'extrait suivant a été
 compilé et exécuté le 28~novembre 2026 (repris pour la seconde tranche :
 \code{blob(base, sprites, slots)}, tampons de fond) dans un crate de même structure que
@@ -2885,6 +2913,61 @@ Points d'attention :
   \item les fichiers produits restent en mémoire (\code{Vec<OutputFile>}) :
     \code{<base>.bas}, \code{<base>.dsk} et le manifeste.
 \end{itemize}
+
+\paragraph{Thomson sans projet.} Le module \code{basic::thomson} se sert
+aussi sans projet ni exporteur, à partir de frames déjà encodées.
+L'extrait suivant a été compilé le 29~novembre 2026 dans un crate hors
+dépôt dépendant du seul \crate{sprite-formats} (chemin local, même
+\fichier{Cargo.lock}), avec \code{rustc 1.93.0}, vérifié par
+\code{cargo clippy -{}-all-targets -{}- -D warnings} et \code{cargo fmt
+-{}-check}, puis exécuté par un exemple qui affiche le texte rendu (ses
+assertions passent ; le programme produit commence par \code{10 REM
+DEMO} et place un bloc de 496~octets en 56\,848).
+
+\begin{lstlisting}[language=Rust,caption={Bloc et programme BASIC~1.0
+  d'un sprite TO8 sans projet (extrait vérifié par compilation et
+  exécution hors dépôt).},label={lst:basic-thomson-snippet}]
+use sprite_formats::basic::DataFormat;
+use sprite_formats::basic::thomson::{Params, SpriteData, Variant, blob, program, slot_size};
+
+/// Bloc et programme BASIC 1.0 d'un sprite TO8 en attributs, sans projet.
+pub fn thomson_basic() -> Result<String, Box<dyn std::error::Error>> {
+    // Une unité (8 points) sur une ligne, deux frames de 4 octets.
+    let sprites = [SpriteData {
+        frames: vec![vec![0x0F, 0xF0, 0x12, 0x00], vec![0xFF, 0x00, 0x00, 0xFF]],
+        units: 1,
+        height: 1,
+    }];
+    let variant = Variant::ToAttr;
+    let (base, bytes) = blob(variant, &sprites, 2, 0xDFFF)?;
+    assert_eq!(usize::from(base) + bytes.len(), 0xE000); // finit en &HDFFF
+    // En-tête des tampons : décalage depuis ts_table (17), fiche (7), nombre.
+    let at = variant.slots_at();
+    assert_eq!(&bytes[at..at + 5], &[0, 17, 0, 7, 2]);
+    assert_eq!(slot_size(&sprites), 7);
+    // TO8 : mode 0 ($E7DC) et deux entrées de palette EF9369.
+    let palette: &[u8] = &[0x00, 0x00, 0x0F, 0x00];
+    let g = program(&Params {
+        variant,
+        top: 0xDFFF,
+        to8: Some((0x00, palette)),
+        start: 10,
+        step: 10,
+        data: Some(DataFormat::Decimal),
+        example: None,
+        sprites: &sprites,
+        title: "demo",
+        slots: 2,
+    })?;
+    assert_eq!(g.base, base);
+    Ok(g.text)
+}
+\end{lstlisting}
+
+Le bloc compte $465 + 9 + 8 + 2 \times 7 = 496$~octets et finit en
+\hex{0xDFFF} : $57\,344 - 496 = 56\,848$ ; les fiches commencent en
+$56\,848 + 482 = 57\,330$, adresse de la ligne \code{FOR I=0 TO
+1:POKE 57330+I*7,0:NEXT I} du programme rendu.
 
 \section{Hold-And-Modify généralisé et mode strict : ruptures d'API (jalon~5)}
 \label{sec:api-ruptures-ham}

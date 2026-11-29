@@ -212,6 +212,7 @@ next-sprites   ZX Spectrum Next : motifs de sprites (8 ou 4 bits) et palette 9 b
 next-nex       ZX Spectrum Next : programme d'exemple .nex (sjasmplus) affichant les sprites validé par émulateur
 thomson-linear Thomson MO5/TO7/TO8/TO9 : sprite masqué (forme + couleur), palette TO8 validé par émulateur
 thomson-asm    Thomson MO5/TO7/TO8/TO9 : routine 6809 d'affichage masqué (vasm) + cartouche d'exemple validé par émulateur
+thomson-basic  Thomson MO5/TO7/70/TO8/TO9 : programme BASIC 1.0 (routine en DATA, EXEC) validé par émulateur
 oric-hires     Oric-1/Atmos : sprite HIRES masqué (cellules de 6 pixels)    validé par émulateur
 oric-asm       Oric-1/Atmos : routine 6502 d'affichage masqué (vasm) + cassette .tap d'exemple validé par émulateur
 oric-basic     Oric Atmos (Oric-1 non vérifié) : programme BASIC (routine en DATA, CALL) + cassette .tap validé par émulateur
@@ -256,7 +257,8 @@ un projet TO7 en 8 couleurs (\id{thomson-to7/sw-attr8x1-to7}), par exemple,
 \id{thomson-linear} et \id{thomson-asm} sont affichés \enquote{validé par
 tests (vecteurs)}, car ce modèle n'a pas été exécuté dans dcmoto ; de
 même, \id{gs-shr} et \id{gs-asm} pour un projet Apple IIGS en mode 640
-(exemple plus bas). Avec un
+(exemple plus bas), et \id{thomson-basic}, \enquote{expérimental} pour un
+projet TO7/70 (exemple plus bas). Avec un
 projet, seuls les exporteurs compatibles avec son mode sont listés ; pour un
 projet MSX turbo~R, dont les exports ont été exécutés sur un turbo~R émulé
 comme sur un MSX2+ (sortie réelle) :
@@ -309,8 +311,12 @@ le Sinclair QL, \id{ql-basic} et \id{ql-basic-ext}, pour \id{sw-mode4} et
 et \id{a2-basic-ext}, pour \id{sw-hgr}, \id{sw-lgr} et \id{sw-dlgr}
 (section~\ref{sec:basic-a2}), l'Oric, \id{oric-basic} et
 \id{oric-basic-ext}, pour \id{sw-hires} (section~\ref{sec:basic-oric}),
-et le SAM Coupé, \id{sam-basic} et \id{sam-basic-ext}, pour
-\id{sw-mode1} à \id{sw-mode4} (section~\ref{sec:basic-sam}).
+le SAM Coupé, \id{sam-basic} et \id{sam-basic-ext}, pour
+\id{sw-mode1} à \id{sw-mode4} (section~\ref{sec:basic-sam}). Les Thomson
+n'en ont qu'un, \id{thomson-basic}, pour le MO5 (\id{sw-attr8x1}), le
+TO7/70 (\id{sw-attr8x1-to770}, expérimental), le TO8 (\id{sw-attr8x1},
+\id{sw-bitmap4}, \id{sw-bitmap16}) et le TO9 (\id{sw-attr8x1}), mais pas
+pour le TO7 d'origine (section~\ref{sec:basic-thomson}).
 
 \paragraph{Options des exporteurs.} Certains exporteurs acceptent des
 options, données à \lstinline{sprite-cli export} par
@@ -333,7 +339,8 @@ section~\ref{sec:basic-msx-bmp-options}), \id{c64-basic-sprites} et
 section~\ref{sec:basic-a2-options}), \id{oric-basic} et
 \id{oric-basic-ext} (mêmes options ; section~\ref{sec:basic-oric-options}),
 \id{sam-basic} et \id{sam-basic-ext} (mêmes options ;
-section~\ref{sec:basic-sam-options}). L'option \id{fonds}, nombre de
+section~\ref{sec:basic-sam-options}), \id{thomson-basic} (mêmes options ;
+section~\ref{sec:basic-thomson-options}). L'option \id{fonds}, nombre de
 tampons de fond des sprites logiciels, est décrite à la
 section~\ref{sec:basic-fond}. Sortie réelle
 pour la balle de la section~\ref{sec:basic-cpc-pas}, importée en mode~1
@@ -387,6 +394,35 @@ code-rust      Code Rust : données natives + fonction d'accès (module .rs)  va
 code-python    Code Python : données natives + fonction d'accès (module .py) validé par tests (vecteurs)
 \end{lstlisting}
 (les options de \id{sam-basic-ext} sont celles de \id{sam-basic}).
+\id{thomson-basic} n'a pas non plus d'option \id{adresse} : son bloc est
+toujours juste sous le haut de la mémoire du BASIC~1.0
+(section~\ref{sec:basic-thomson-options}). Pour un projet TO7/70, son
+statut est \enquote{expérimental}, faute de cartouche BASIC dans dcmoto ;
+sortie réelle pour le sprite \enquote{demi} de la
+section~\ref{sec:basic-thomson-pas}, converti en TO7/70 par
+\lstinline{sprite-cli convert} :
+\begin{lstlisting}
+$ sprite-cli info demi.rsprite
+projet  : demi
+cible   : thomson-to7/sw-attr8x1-to770
+palettes: 1
+  [0:0] demi 24×16 palette 0 — 1 animation(s), 2 frame(s)
+      « défaut » : 2 frame(s), 8 fps, boucle
+$ sprite-cli exporters demi.rsprite --options
+png-atlas      Planche PNG + métadonnées TXT/JSON                           générique
+thomson-linear Thomson MO5/TO7/TO8/TO9 : sprite masqué (forme + couleur), palette TO8 validé par émulateur
+thomson-asm    Thomson MO5/TO7/TO8/TO9 : routine 6809 d'affichage masqué (vasm) + cartouche d'exemple validé par émulateur
+thomson-basic  Thomson MO5/TO7/70/TO8/TO9 : programme BASIC 1.0 (routine en DATA, EXEC) expérimental
+    --opt ligne=…  premier numéro de ligne (défaut : 10)
+    --opt pas=…  pas de numérotation (défaut : 10)
+    --opt exemple=…  ajouter le programme d'exemple (oui/non) (défaut : oui)
+    --opt data=…  forme des DATA : auto, hex ou decimal (défaut : auto (la plus courte))
+    --opt frames=…  frames exportées de chaque sprite, « a-b » (numéros à partir de 0) (défaut : toutes)
+    --opt fonds=…  tampons de fond (0 à 16) : sauvegarde de ce que recouvre un affichage, pour l'effacer (défaut : 1)
+code-c         Code C/C++ : données natives + fonction d'accès (en-tête .h) validé par tests (vecteurs)
+code-rust      Code Rust : données natives + fonction d'accès (module .rs)  validé par tests (vecteurs)
+code-python    Code Python : données natives + fonction d'accès (module .py) validé par tests (vecteurs)
+\end{lstlisting}
 
 De même, le MSX2 a deux familles de modes : \id{msx2-sprites} et
 \id{msx2-rom} pour les sprites matériels (\id{hw-sprite-m2}),

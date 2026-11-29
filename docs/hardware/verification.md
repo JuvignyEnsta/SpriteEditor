@@ -685,7 +685,7 @@ captures chacun : jamais les deux moitiés ensemble, aucune trace.
 | Point | Valeur retenue | Confiance |
 |---|---|---|
 | BASIC | MO5 : BASIC 1.0 en ROM, au démarrage ; TO8 : BASIC 1.0 (compatible TO7/70) par la touche 2 du menu (1 = BASIC 512) ; TO9 : BASIC 1.0 par la touche 4 (3 = BASIC 128) ; TO7/70 : BASIC 1.0 sur cartouche MEMO7, **absente de dcmoto** | constaté dans dcmoto 2026.01.14 (écrans lus) |
-| Haut de la mémoire | `CLEAR 300,adresse` ; adresse la plus haute acceptée : `&H9FFF` sur MO5 (`&HA000` : « Error 7 »), `&HDFFF` sur TO8 et TO9 en BASIC 1.0 (`&HE000` : « ?OM Error ») ; `FRE(0)` au démarrage : 31 008 (MO5), 30 883 (TO8), 30 869 (TO9) | constaté |
+| Haut de la mémoire | `CLEAR 300,adresse` ; adresse la plus haute acceptée : `&H9FFF` sur MO5 (`&HA000` : « Error 7 »), `&HDFFF` sur TO8 et TO9 en BASIC 1.0 (`&HE000` : « ?OM Error ») ; `&HDFFF` supposé sur TO7/70 (non mesuré) ; `FRE(0)` au démarrage : 31 008 (MO5), 30 883 (TO8), 30 869 (TO9) | constaté |
 | Appel | `EXEC adresse` (sans paramètre) ; `POKE`, `PEEK`, `VAL("&H"+…)` et les constantes `&H…` fonctionnent ; `HEX$` n'existe pas en BASIC 1.0 (« Error 2 ») | constaté |
 | Messages | MO5 : « Error n » ; TO8, TO9 : « ?SN Error », « ?OM Error » | constaté |
 | Code | 6809 **indépendant de la position** : variables, table et tampons adressés relativement au PC (`leax …,pcr`, `lbsr`), table et tampons repérés par des décalages ; le bloc est placé juste sous le haut de la mémoire, sans relogement | vérifié (assemblage à deux origines identique) |

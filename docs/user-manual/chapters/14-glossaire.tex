@@ -124,6 +124,15 @@
     au lieu de la RAM : les exports BASIC placent donc les blocs dans le
     haut de \texttt{\$2000}--\texttt{\$3FFF}
     (figure~\ref{fig:basic-c64}).
+  \item[BASIC 1.0 (Thomson)] BASIC commun au MO5 (en ROM, actif au
+    démarrage), au TO7/70 (cartouche), au TO8 (touche~2 du menu) et au
+    TO9 (touche~4) ; langage du programme de \id{thomson-basic}. Il
+    connaît \texttt{CLEAR 300,adresse}, \texttt{POKE}, les constantes
+    \texttt{\&H\ldots} et \texttt{EXEC}, mais pas \texttt{HEX\$}, et n'a
+    pas de mécanisme d'extension ; ses messages d'erreur sont
+    \enquote{Error n} sur MO5, \enquote{?SN Error}, \enquote{?OM
+    Error}\ldots{} sur TO8 et TO9. Les BASIC~512 (TO8) et~128 (TO9) ne
+    sont pas employés (section~\ref{sec:basic-thomson}).
   \item[BASIC V2] BASIC en ROM du Commodore~64 (Commodore, d'après
     Microsoft) : pas d'instruction graphique ni de sprite, tout passe par
     \texttt{POKE} dans les registres du VIC-II ; numéros de ligne jusqu'à
@@ -241,7 +250,11 @@
     \texttt{CLEAR n,adresse} garde $n$~octets pour les chaînes et fixe
     \texttt{HIMEM} à l'adresse donnée ; \id{msx-basic} l'emploie pour
     réserver le bloc sous l'ancien \texttt{HIMEM}
-    (section~\ref{sec:basic-msx-bmp-programme}).
+    (section~\ref{sec:basic-msx-bmp-programme}). En BASIC~1.0 des
+    Thomson, \texttt{CLEAR 300,adresse} garde 300~octets pour les chaînes
+    et fixe le haut de la mémoire du BASIC (au plus \texttt{\&H9FFF} sur
+    MO5, \texttt{\&HDFFF} sur TO8 et TO9) ; \id{thomson-basic} y protège
+    son bloc (section~\ref{sec:basic-thomson-programme}).
   \item[CLUT] (\emph{Colour Look-Up Table}) table de 16 registres de couleur
     du SAM Coupé ; chaque registre contient une valeur de 7 bits choisie
     parmi 128 couleurs. Un pixel du MODE~4 désigne un registre, un pixel du
@@ -252,8 +265,10 @@
     n'importe quelle adresse, sans relogement, parce qu'il n'emploie que
     des branchements et des adressages relatifs au compteur ordinal.
     C'est le cas du bloc des programmes SuperBASIC du QL, chargé à
-    l'adresse que choisit \texttt{RESPR} (section~\ref{sec:basic-ql}) ;
-    voir aussi \emph{relogement}.
+    l'adresse que choisit \texttt{RESPR} (section~\ref{sec:basic-ql}), et
+    du bloc 6809 des programmes BASIC~1.0 des Thomson, placé sous le haut
+    de la mémoire du BASIC (section~\ref{sec:basic-thomson}) ; voir aussi
+    \emph{relogement}.
   \item[Color clash] débordement de couleurs lorsqu'un bloc d'attributs
     devrait afficher plus de couleurs que le matériel ne le permet
     (section~\ref{sec:clash}).
@@ -381,6 +396,12 @@
     27 couleurs ; (4) sur CPC Plus en mode logiciel, la même entrée, dont la
     couleur (12~bits) est fixée par un registre de l'ASIC en
     \texttt{\&6400 + 2n} (section~\ref{sec:cpcplus-sw}).
+  \item[EXEC (Thomson)] instruction du BASIC~1.0 des Thomson qui exécute
+    une routine en langage machine à l'adresse donnée, \textbf{sans
+    paramètre} : \id{thomson-basic} fait écrire les paramètres par
+    \texttt{POKE} dans le bloc (\texttt{B+4} à \texttt{B+9}), puis
+    appelle \texttt{EXEC B} (affichage) ou \texttt{EXEC B+2}
+    (restauration du fond) (section~\ref{sec:basic-thomson-appel}).
   \item[EXOS] système d'exploitation de l'Enterprise 64/128 (\emph{Enterprise
     eXpandible Operating System}) ; il gère sa propre LPT et réécrit FIXBIAS
     et la bordure à chaque interruption vidéo, c'est pourquoi le programme
@@ -409,7 +430,8 @@
     pour le Spectrum, D (sprites matériels) et A (modes bitmap) pour le
     MSX, D (registres du VIC-II) et A (\texttt{SYS}) pour le Commodore~64,
     A et B pour le Sinclair QL et pour l'Apple~//e (\texttt{CALL 24576},
-    vecteur \texttt{\&}) (section~\ref{sec:basic-familles}).
+    vecteur \texttt{\&}), l'Oric Atmos et le SAM Coupé, A seule
+    (\texttt{EXEC}) pour les Thomson (section~\ref{sec:basic-familles}).
   \item[FAT12] système de fichiers du MSX-DOS et des disquettes de PC, à
     table d'allocation de 12~bits par grappe ; format des disquettes
     \fichier{.dsk} de \id{msx-basic-sprites} et de \id{msx-basic}
@@ -936,6 +958,11 @@
     IIGS : 32~Ko en \texttt{\$E1:2000}, 200 lignes de 160 octets, 2 points
     par octet en mode 320, 4 en mode 640, 16 palettes de 16 couleurs parmi 4096
     (section~\ref{sec:iigs-shr}, figure~\ref{fig:iigs-shr}).
+  \item[Simuler le clavier (dcmoto)] commande du menu \ui{Fichier} de
+    l'émulateur dcmoto qui tape un texte (presse-papiers ou fichier) au
+    clavier de la machine émulée ; c'est ainsi que le programme texte de
+    \id{thomson-basic} est saisi, pour la vérification comme pour
+    l'utilisateur (section~\ref{sec:basic-thomson-charger}).
   \item[Sinclair BASIC] BASIC en ROM du ZX Spectrum, langage du programme
     produit par \id{zx-basic} ; numéros de ligne de 1 à 9999, mots-clés
     rangés en un octet (voir \emph{tokenisé}) (section~\ref{sec:basic-zx}).

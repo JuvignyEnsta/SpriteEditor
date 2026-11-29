@@ -28,7 +28,14 @@
 % vecteurs enregistrés par la ROM), export.rs (SamBasic, SamBasicExt,
 % sam_basic_export), sprite-verify/src/sam_basic.rs, [sam-basic] de
 % verification.md, listings réels de target/debug/sprite-cli (projet
-% d'essai demi.rsprite, MODE 4) ;
+% d'essai demi.rsprite, MODE 4) ; Thomson : basic/thomson.rs (TS_STUB,
+% TS_MO5_ATTR, TS_TO_ATTR, TS_TO_BM4, TS_TO_BM16, Variant, blob,
+% slot_size, program, free_memory), asm.rs (thomson_draw_routine),
+% export.rs (ThomsonBasic, thomson_basic_export, thomson_basic_setup),
+% sprite-verify/src/{thomson_basic,thomson}.rs, [thomson-basic] de
+% verification.md, listings de vasm6809_oldstyle -L (deux origines),
+% sorties réelles de target/debug/sprite-cli (projets d'essai
+% demi-mo5.rsprite et demi-to8.rsprite, recréés le 29 novembre 2026) ;
 % décisions : ADR-050, docs/requirements/proposition-export-basic.md.
 \section{Programmes BASIC (hors cahier, 28~novembre 2026)}
 \label{sec:exp-basic}
@@ -42,7 +49,7 @@ décision d'architecture est ADR-050 ; l'exigence est la ligne F34 de
 \fichier{traceability.md} ; la vérification est consignée sous
 \code{[cpc-basic]}, \code{[zx-basic]}, \code{[msx-basic]},
 \code{[c64-basic]}, \code{[ql-basic]}, \code{[a2-basic]},
-\code{[oric-basic]} et \code{[sam-basic]} dans
+\code{[oric-basic]}, \code{[sam-basic]} et \code{[thomson-basic]} dans
 \fichier{verification.md}. La
 proposition distingue quatre familles de programmes
 (tableau~\ref{tab:basic-families}) ; la première machine traitée est
@@ -59,8 +66,10 @@ cinquième le Sinclair QL, dans les familles~A et~B
 familles~A et~B (section~\ref{sec:basic-a2-archi}), la septième l'Oric
 Atmos, dans les familles~A et~B (section~\ref{sec:basic-oric-archi}),
 la huitième le SAM Coupé, dans les familles~A et~B, en MODE~1 à~4
-(section~\ref{sec:basic-sam-archi}),
-toutes huit avec le statut
+(section~\ref{sec:basic-sam-archi}), la neuvième les Thomson (MO5,
+TO7/70, TO8, TO9), dans la famille~A
+(section~\ref{sec:basic-thomson-archi}),
+toutes neuf avec le statut
 \enquote{validé par émulateur} (cpcec,
 section~\ref{sec:verif-cpc-basic} ; ZXSEC,
 section~\ref{sec:basic-zx-verif} ; msxec et openMSX,
@@ -69,14 +78,17 @@ VICE, section~\ref{sec:basic-c64-verif} ; sQLux,
 section~\ref{sec:basic-ql-verif} ; MAME,
 section~\ref{sec:basic-a2-verif} ; Oricutron,
 section~\ref{sec:basic-oric-verif} ; SimCoupe,
-section~\ref{sec:basic-sam-verif}). La \textbf{seconde tranche}
+section~\ref{sec:basic-sam-verif} ; dcmoto,
+section~\ref{sec:basic-thomson-verif}), sauf le TO7/70, resté
+\enquote{expérimental} faute de cartouche BASIC dans dcmoto. La
+\textbf{seconde tranche}
 (28~novembre 2026, proposition §~9, ADR-050) ajoute à tous les exports
 de sprites logiciels --- CPC, Spectrum (familles~A et~C), MSX en modes
 bitmap, QL, Apple //e --- la \textbf{sauvegarde et la restauration du
 fond} recouvert par un affichage (option \code{fonds},
 section~\ref{sec:basic-fonds}) ; elle est validée par émulateur sur les
-cinq machines. L'Oric et le SAM Coupé, traités ensuite, l'ont dès leur
-première version. Les sprites matériels (MSX famille~D, C64) n'en ont pas
+cinq machines. L'Oric, le SAM Coupé et les Thomson, traités ensuite,
+l'ont dès leur première version. Les sprites matériels (MSX famille~D, C64) n'en ont pas
 besoin : ils ne modifient pas l'écran.
 
 \begin{table}[htbp]
@@ -88,7 +100,7 @@ besoin : ils ne modifient pas l'écran.
     \toprule
     Famille & Principe & État \\
     \midrule
-    A.~Routine en \code{DATA} & la routine assembleur déjà validée et les données des sprites sont écrites en lignes \code{DATA} ; un chargeur les place en mémoire par \code{POKE}, puis le BASIC appelle la routine (\code{CALL}, \code{USR}, \code{SYS}\dots) avec n° de sprite, position et n° de frame & CPC : \code{cpc-basic} ; Spectrum : \code{zx-basic} ; MSX2 et suivants, modes bitmap : \code{msx-basic} (\code{DEFUSR}, \code{USR}) ; C64 : \code{c64-basic} (\code{SYS 49152}) ; QL : \code{ql-basic} (\code{CALL a+4}, \code{a+8}, \code{a+12}) ; Apple //e : \code{a2-basic} (\code{CALL 24576}, \code{24579}) ; Oric : \code{oric-basic} (\code{CALL B}, \code{B+3}) ; SAM : \code{sam-basic} (\code{CALL b,…}) \\
+    A.~Routine en \code{DATA} & la routine assembleur déjà validée et les données des sprites sont écrites en lignes \code{DATA} ; un chargeur les place en mémoire par \code{POKE}, puis le BASIC appelle la routine (\code{CALL}, \code{USR}, \code{SYS}\dots) avec n° de sprite, position et n° de frame & CPC : \code{cpc-basic} ; Spectrum : \code{zx-basic} ; MSX2 et suivants, modes bitmap : \code{msx-basic} (\code{DEFUSR}, \code{USR}) ; C64 : \code{c64-basic} (\code{SYS 49152}) ; QL : \code{ql-basic} (\code{CALL a+4}, \code{a+8}, \code{a+12}) ; Apple //e : \code{a2-basic} (\code{CALL 24576}, \code{24579}) ; Oric : \code{oric-basic} (\code{CALL B}, \code{B+3}) ; SAM : \code{sam-basic} (\code{CALL b,…}) ; Thomson : \code{thomson-basic} (\code{POKE}, \code{EXEC B}, \code{EXEC B+2}) \\
     B.~Extension du BASIC & la routine devient une nouvelle instruction, quand la machine le permet & CPC : \code{cpc-basic-ext} (RSX \code{|SPRITE}, \code{|EFFACE}) ; QL : \code{ql-basic-ext} (procédures résidentes \code{SPRITE}, \code{EFFACE}) ; Apple //e : \code{a2-basic-ext} (vecteur \code{\&}) ; Oric Atmos : \code{oric-basic-ext} (instruction \code{!}) ; SAM : \code{sam-basic-ext} (procédures \code{DEF PROC}) \\
     C.~BASIC \enquote{moderne} & source pour un compilateur (ugBASIC, Boriel ZX Basic\dots) & Spectrum : \code{zx-boriel} (Boriel ZX Basic) ; ugBASIC compilé pour la cible \code{cpc}, sans exporteur \\
     D.~Instructions natives & instructions de sprites du BASIC d'origine (MSX \code{PUT SPRITE}, TI \code{CALL SPRITE}\dots), sans routine & MSX : \code{msx-basic-sprites} (\code{SPRITE\$}, \code{PUT SPRITE}, \code{COLOR SPRITE\$}) ; C64 : \code{c64-basic-sprites} (registres du VIC-II écrits par \code{POKE}, sous-programme \code{GOSUB}) \\
@@ -129,7 +141,8 @@ du 28~novembre 2026 : un exporteur pour toute une famille de machines,
     (\code{basic::apple2}, familles~A et~B) pour l'Apple //e,
     \fichier{basic/oric.rs} (\code{basic::oric}, familles~A et~B) pour
     l'Oric Atmos, \fichier{basic/sam.rs} (\code{basic::sam}, familles~A
-    et~B) pour le SAM Coupé : binaire chargé par le programme, dialecte,
+    et~B) pour le SAM Coupé, \fichier{basic/thomson.rs}
+    (\code{basic::thomson}, famille~A) pour les Thomson : binaire chargé par le programme, dialecte,
     appel de la routine ou instructions natives, programme d'exemple ;
   \item le conteneur chargeable, format de la machine réutilisable hors du
     BASIC, dans \code{native} : \fichier{native/cpc\_dsk.rs} pour la
@@ -158,8 +171,10 @@ du 28~novembre 2026 : un exporteur pour toute une famille de machines,
     \code{OricBasicExt} (\code{oric\_basic\_export},
     section~\ref{sec:basic-oric-archi}) ; \code{SamBasic} et
     \code{SamBasicExt} (\code{sam\_basic\_export},
-    section~\ref{sec:basic-sam-archi}). Le QL et l'Apple //e n'ont pas de
-    conteneur : leur programme est un texte.
+    section~\ref{sec:basic-sam-archi}) ; \code{ThomsonBasic}
+    (\code{thomson\_basic\_export},
+    section~\ref{sec:basic-thomson-archi}). Le QL, l'Apple //e et les
+    Thomson n'ont pas de conteneur : leur programme est un texte.
 \end{itemize}
 
 Le BASIC charge des \emph{octets} : aucun assembleur n'est appelé au moment
@@ -408,7 +423,7 @@ obligatoire (proposition, §§~7 et~9) ; la conception retenue est commune
     après \code{cpcb\_slot}) : la forme à 4~paramètres y sert à afficher
     sans sauvegarder. La valeur conventionnelle \enquote{sans sauvegarde}
     est 255 sur les machines à paramètres par \code{POKE} (Spectrum, MSX,
-    Apple //e, Oric) et le reste de toute valeur hors plage ; au SAM
+    Apple //e, Oric, Thomson) et le reste de toute valeur hors plage ; au SAM
     Coupé, la forme à 4~paramètres (\code{CALL b,sprite,x,y,frame} ou
     \code{sprite}) affiche sans sauvegarde, et un tampon hors plage dans
     la forme à 5~paramètres aussi.
@@ -433,7 +448,8 @@ sont placées \textbf{après les frames}, à la fin du bloc réservé
 adresse des tampons, taille d'une fiche, nombre de tampons --- à une
 position fixe du code (\code{CPCB\_SLOTS\_AT}, \code{ZXB\_SLOTS\_AT},
 \code{MSXB\_SLOTS\_AT}, \code{A2B\_SLOTS\_AT}, \code{OB\_SLOTS\_AT},
-\code{SB\_SLOTS\_AT} ; au QL, dans l'en-tête de la table). Le programme BASIC \textbf{ne charge pas} les tampons : ses
+\code{SB\_SLOTS\_AT}, \code{Variant::slots\_at()} pour les Thomson ; au
+QL, dans l'en-tête de la table). Le programme BASIC \textbf{ne charge pas} les tampons : ses
 lignes \code{DATA} s'arrêtent à la fin des frames (\code{program} coupe le
 bloc à \code{full.len() - slots × slot\_size}), et une boucle de
 \code{POKE} remet seulement à~0 l'indicateur de chaque fiche. Les octets
@@ -470,7 +486,12 @@ l'en-tête dépend de la manière dont le bloc est placé :
     son adresse linéaire ; \code{blob} écrit en \hex{\&8275}
     (\code{SB\_SLOTS\_AT}) l'adresse des tampons en section~C, tandis que
     le programme vide les indicateurs à l'adresse linéaire
-    correspondante (section~\ref{sec:basic-sam-memory}).
+    correspondante (section~\ref{sec:basic-sam-memory}) ;
+  \item Thomson : le code est indépendant de la position ; l'en-tête, en
+    \code{Variant::slots\_at()}, donne le déplacement des tampons depuis
+    \code{ts\_table} (poids fort d'abord), tandis que le programme vide
+    les indicateurs à l'adresse absolue $B + \text{partie chargée}$
+    (section~\ref{sec:basic-thomson-pic}).
 \end{itemize}
 
 \paragraph{Taille d'une fiche.} \code{slot\_size} calcule la taille sur la
@@ -503,6 +524,7 @@ donne le format de chaque machine.
     Apple //e (A, B) & \code{POKE 24587,t : CALL 24576} ou \code{\& s,x,y,f,t} ; \code{POKE 24587,t : CALL 24579} ou \code{\& t} & indicateur, ligne ou rangée, colonne, largeur, hauteur, puis les octets recouverts (double basse résolution : pour chaque rangée, mémoire principale puis auxiliaire) & $5 + w h$ ($5 + 2 w h$ en DLGR) & \hex{\$6233} ; adresse absolue \\
     Oric Atmos (A, B) & \code{POKE B+10,t : CALL B} ou \code{! s,x,y,f,t} ; \code{POKE B+10,t : CALL B+3} ou \code{! t} & indicateur, adresse écran (mot), largeur (cellules), hauteur (lignes), puis les octets de l'écran ligne par ligne (pas de 40) & $5 + w h$ & $B + \hex{\$20A}$ ; adresse absolue \\
     SAM Coupé (A, B) & \code{CALL b,s,x,y,f,t} ou \code{spritef t,s,x,y,f} ; \code{CALL b,t} ou \code{efface t} & indicateur, ligne, colonne d'octet, largeur (octets), hauteur, puis les octets de l'écran ligne par ligne (MODE~2 : bitmap puis attributs de chaque ligne ; MODE~1 : lignes, puis $\lceil h/8 \rceil$ rangées d'attributs) & $5 + w h$ (MODE~3, 4) ; $5 + 2wh$ (MODE~2) ; $5 + w(h + \lceil h/8 \rceil)$ (MODE~1) & \hex{\&8275} ; adresse en section~C \\
+    Thomson (A) & \code{POKE B+9,t : EXEC B} ; \code{POKE B+9,t : EXEC B+2} & indicateur, adresse écran (mot), largeur (unités), hauteur (lignes), puis les octets de la banque forme ligne par ligne (pas de 40), puis ceux de la banque couleur & $5 + 2 w h$ (deux banques) & $B + \hex{\$15E}$ (\hex{\$15C} en bitmap~16) ; déplacement depuis \code{ts\_table} \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -537,7 +559,8 @@ sauvegarde du fond depuis le commit \code{4e85aa0}.
 \paragraph{Vérification commune.} Chaque cible de \crate{sprite-verify}
 (\code{cpc-basic}, \code{zx-basic}, \code{zx-boriel},
 \code{msx-basic-bitmap}, \code{ql-basic}, \code{a2-basic} et, pour
-l'Oric et le SAM Coupé, \code{oric-basic} et \code{sam-basic}) ajoute une
+l'Oric, le SAM Coupé et les Thomson, \code{oric-basic}, \code{sam-basic}
+et \code{thomson-basic}) ajoute une
 \textbf{zone de fond} à motif, où elle affiche la frame~0 sans
 sauvegarde, puis la frame~1 \emph{en la sauvant} par-dessus, quelques
 lignes plus bas (le tampon contient donc une partie de la frame~0), la
@@ -547,7 +570,8 @@ basse résolution de l'Apple) et la laisse. Le modèle attendu contient le
 fond, la frame~0 intacte et la dernière frame~1 : toute erreur de
 position, de pas de ligne, de taille de fiche ou de libération du tampon
 se voit à l'écran. Résultat : \textbf{0~écart} sur les cinq machines de
-la seconde tranche, sur l'Oric et sur le SAM Coupé (sections de
+la seconde tranche, sur l'Oric, sur le SAM Coupé et sur les Thomson
+(sections de
 vérification de chaque machine).
 
 \paragraph{Ajouter la sauvegarde à un nouvel export.} La procédure est
@@ -10964,6 +10988,1087 @@ système ; quand aucun outil de référence n'existe pour la tokenisation
 ou le conteneur, établir les règles sur des \textbf{fichiers enregistrés
 par la ROM} elle-même et figer leurs octets comme vecteurs de test.
 
+% ---------------------------------------------------------------------------
+\subsection{Thomson : architecture de la tranche (famille~A)}
+\label{sec:basic-thomson-archi}
+
+La neuvième machine traitée (28~novembre 2026, commit \code{a31642a},
+ADR-050, section \code{[thomson-basic]} de \fichier{verification.md})
+est la famille Thomson, que la proposition ne retenait qu'à la demande de
+l'utilisateur : MO5, TO7/70, TO8 et TO9, dans les modes déjà exportés par
+\code{thomson-linear} et \code{thomson-asm} (sections~\ref{sec:thomson-profile},
+\ref{sec:thomson-format} et~\ref{sec:asm-thomson}), sauf le TO7
+d'origine. Le BASIC~1.0 sait protéger le haut de la mémoire
+(\code{CLEAR 300,adresse}), écrire et lire la mémoire (\code{POKE},
+\code{PEEK}) et appeler du code machine (\code{EXEC adresse}), mais
+\emph{sans paramètre} et sans mécanisme d'extension. ADR-050 (puce
+\enquote{Décision (Thomson, 2026-11-28)}) en tire un seul exporteur,
+\code{thomson-basic}, de la \textbf{famille~A} :
+
+\begin{itemize}
+  \item \code{POKE B+4,sprite : POKE B+5,INT(X/256) : POKE B+6,X AND 255 :
+    POKE B+7,y : POKE B+8,frame : POKE B+9,tampon : EXEC B} affiche le
+    sprite, après avoir sauvé le fond dans le tampon (255 : sans
+    sauvegarde) ;
+  \item \code{POKE B+9,tampon : EXEC B+2} restaure le fond du tampon et le
+    libère.
+\end{itemize}
+
+Quatre choix distinguent cette tranche. D'abord, le BASIC visé est le
+\textbf{BASIC~1.0}, commun aux quatre machines (en ROM au démarrage du
+MO5, par la touche~2 du menu du TO8, par la touche~4 de celui du TO9, sur
+cartouche pour le TO7/70) ; le BASIC~512 du TO8 et le BASIC~128 du TO9
+ne sont pas utilisés (section~\ref{sec:basic-thomson-memory}). Ensuite,
+le 6809 adressant la mémoire \textbf{relativement au PC}, le bloc est
+\textbf{indépendant de la position} : ni relogement, ni adresse fixe ; il
+est placé juste sous le haut de la mémoire du BASIC, relevé dans dcmoto
+sur MO5, TO8 et TO9 et \emph{supposé} identique au TO8 pour le TO7/70
+(section~\ref{sec:basic-thomson-pic}). Puis un même préambule \code{ts},
+modèle à cinq champs, donne \textbf{quatre variantes} assemblées avec
+les routines de \code{thomson-asm}
+(section~\ref{sec:basic-thomson-variants}). Enfin le livrable est un
+\textbf{texte} \fichier{<base>.bas} seulement, comme pour l'Apple //e :
+l'utilisateur le saisit, ou le fait taper par dcmoto (Fichier, Simuler le
+clavier) ; c'est ainsi que la vérification le charge
+(section~\ref{sec:basic-thomson-verif}). La \textbf{sauvegarde du fond}
+(section~\ref{sec:basic-fonds}) est intégrée dès le départ (option
+\code{fonds}, 1~tampon par défaut). Statut : \code{EmulatorVerified},
+sauf le TO7/70, \code{Experimental} (\code{status\_for}), sa cartouche
+BASIC étant absente de dcmoto. Références : mesures consignées dans
+\code{[thomson-basic]}, dcmoto~2026.01.14~\cite{dcmoto} pour la
+vérification, vasm~\cite{vasm} (\code{vasm6809\_oldstyle}) pour le
+contrôle du code.
+
+Le code se répartit ainsi (figure~\ref{fig:basic-thomson},
+tableau~\ref{tab:basic-thomson-api}) :
+
+\begin{itemize}
+  \item \fichier{basic/thomson.rs} (\code{basic::thomson}, module
+    nouveau) : modèle du préambule (\code{TS\_STUB}), octets des quatre
+    variantes (\code{TS\_MO5\_ATTR}, \code{TS\_TO\_ATTR},
+    \code{TS\_TO\_BM4}, \code{TS\_TO\_BM16}), \code{Variant} (\code{of},
+    \code{code}, \code{slots\_at}, \code{routine}, \code{source}), bloc
+    (\code{SpriteData}, \code{slot\_size}, \code{blob}), exemple,
+    paramètres et programme produit (\code{Example}, \code{Params},
+    \code{Generated}, \code{program} ; fonctions privées
+    \code{free\_memory}, \code{show} et \code{text}) ;
+  \item \fichier{asm.rs} : \code{thomson\_draw\_routine(target, format)},
+    la routine de \code{thomson-asm} (section~\ref{sec:asm-thomson}),
+    reprise sans modification et assemblée à la suite du préambule ;
+  \item \fichier{native/thomson.rs} : l'encodeur des frames, inchangé
+    (\code{encode\_frame}, format \code{thomson-linear}) ;
+  \item \fichier{export.rs} : exporteur \code{ThomsonBasic}, qui déclare
+    \code{is\_basic\_program()} et reprend les options de l'Apple //e
+    (constante privée \code{A2\_BASIC\_OPTIONS}) ; fonctions privées
+    \code{thomson\_basic\_export(ctx)} et
+    \code{thomson\_basic\_setup(machine, mode)}, qui renvoie
+    \code{thomson\_setup} sauf pour le mode \code{sw-attr8x1-to7} (TO7
+    d'origine : 8~couleurs, mémoire différente, non vérifiable) ;
+    \code{supports} : \code{thomson\_basic\_setup(machine,
+    mode).is\_some()}.
+\end{itemize}
+
+Aucun conteneur n'est produit (ni cassette, ni disquette) : pas de
+tokeniseur, et pas de module \code{native} nouveau.
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/fig-basic-thomson.tex}}
+  \caption[Export BASIC des Thomson : bloc, indépendance de la position
+    et appel]{Export BASIC~1.0 des Thomson. En haut, la chaîne d'export
+    (\code{thomson\_basic\_export}, \code{basic::thomson::program}). Puis
+    la place du bloc, qui finit au haut de la mémoire du BASIC~1.0. Au
+    milieu, le bloc : décalages relevés dans le listing de vasm
+    (variantes en attributs ; binaire identique à \code{TS\_MO5\_ATTR})
+    et, dessous, le codage relatif au PC qui le rend indépendant de la
+    position. En bas, le chemin des deux appels \code{EXEC}.}
+  \label{fig:basic-thomson}
+\end{figure}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Éléments publics du module \code{basic::thomson}.}
+  \label{tab:basic-thomson-api}
+  \begin{tabularx}{\linewidth}{@{}p{5.0cm}X@{}}
+    \toprule
+    Élément & Rôle \\
+    \midrule
+    \code{TS\_STUB} & source vasm (\code{vasm6809\_oldstyle}) du préambule, modèle à remplir : \code{\{BANK\}}, \code{\{SCREEN\}}, \code{\{SHIFT\}}, \code{\{SHIFTS\}}, \code{\{DRAW\}} (listing~\ref{lst:ts-stub}) \\
+    \code{TS\_MO5\_ATTR}, \code{TS\_TO\_ATTR} & \code{[u8; 465]} : préambule et \code{th\_draw\_attr}, MO5 ; TO7/70, TO8, TO9 \\
+    \code{TS\_TO\_BM4}, \code{TS\_TO\_BM16} & \code{[u8; 459]}, \code{[u8; 457]} : préambule et \code{th\_draw\_bm4}, \code{th\_draw\_bm16} \\
+    \code{Variant} & \code{Mo5Attr}, \code{ToAttr}, \code{ToBitmap4}, \code{ToBitmap16} ; \code{of(format, target)}, \code{code()}, \code{slots\_at()} (\hex{0x15E}, \hex{0x15C} en bitmap~16), \code{routine()} (cible et format de la routine), \code{source()} (préambule rempli, routine, \code{ts\_table:}) \\
+    \code{SpriteData} & frames \code{thomson-linear}, largeur en unités, hauteur en lignes \\
+    \code{slot\_size} & taille d'une fiche de fond : $5 + 2wh$ (tableau~\ref{tab:basic-fonds-fiches}) \\
+    \code{blob(variant, sprites, slots, top)} & adresse et bloc complet (code, table, frames, tampons à zéro), qui finit en \code{top} ; refuse 0 ou plus de 31~sprites, 0 ou plus de 255~frames, une largeur de 0 ou plus de 40~unités, une hauteur de 0 ou plus de 200~lignes, une frame de taille incohérente, un bloc de plus de 16~Kio \\
+    \code{Example}, \code{Params}, \code{Generated}, \code{program} & exemple ; paramètres (variante, haut de la mémoire, mode et palette du TO8, numérotation, forme des \code{DATA}, exemple, sprites, titre, tampons) ; programme produit (texte, forme, taille de l'autre forme, adresse, taille du bloc tampons compris, tampons, première ligne de l'exemple) ; génération \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{lstlisting}[language=Rust,caption={Interface de
+  \code{basic::thomson} (structures et signatures copiées du source,
+  corps et octets abrégés, commentaires \code{///} des champs résumés en
+  fin de ligne).},label={lst:basic-thomson-api}]
+pub const TS_STUB: &str = r#"; ts : sprites Thomson depuis le BASIC 1.0 (EXEC), … "#;
+/// Préambule et routine de tracé : MO5, attributs 8×1.
+pub const TS_MO5_ATTR: [u8; 465] = [0x20, 0x0B, 0x20, 0x06, /* … */ 0x35, 0xB6];
+/// Préambule et routine de tracé : TO7/70, TO8, TO9, attributs 8×1.
+pub const TS_TO_ATTR: [u8; 465] = [/* … */];
+/// Préambule et routine de tracé : TO8, bitmap 4.
+pub const TS_TO_BM4: [u8; 459] = [/* … */];
+/// Préambule et routine de tracé : TO8, bitmap 16.
+pub const TS_TO_BM16: [u8; 457] = [/* … */];
+
+/// Variante du préambule.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Variant {
+    /// MO5, attributs 8×1 (écran en `$0000`, banque `$A7C0`).
+    Mo5Attr,
+    /// TO7/70, TO8, TO9, attributs 8×1 (écran en `$4000`, banque `$E7C3`).
+    ToAttr,
+    /// Bitmap 4 (TO8, seule machine qui le propose ici).
+    ToBitmap4,
+    /// Bitmap 16 (TO8, seule machine qui le propose ici).
+    ToBitmap16,
+}
+
+impl Variant {
+    pub fn of(format: Format, target: ThomsonTarget) -> Self
+    pub fn code(self) -> &'static [u8]
+    pub fn slots_at(self) -> usize
+    pub fn routine(self) -> (ThomsonTarget, Format)
+    pub fn source(self) -> String
+}
+
+/// Données d'un sprite : frames `thomson-linear`, dimensions.
+#[derive(Debug, Clone)]
+pub struct SpriteData {
+    pub frames: Vec<Vec<u8>>, // frames
+    pub units: u8,            // largeur en unités (groupes de 4 points en bitmap 16)
+    pub height: u8,           // hauteur en lignes
+}
+
+pub fn slot_size(sprites: &[SpriteData]) -> usize
+pub fn blob(
+    variant: Variant,
+    sprites: &[SpriteData],
+    slots: u8,
+    top: u16,
+) -> Result<(u16, Vec<u8>), FormatError>
+
+/// Exemple : premier sprite animé au centre de l'écran.
+#[derive(Debug, Clone, Copy)]
+pub struct Example {
+    pub width: u32,  // largeur en points
+    pub height: u32, // hauteur en lignes
+    pub frames: u32, // frames du premier sprite
+    pub fps: f32,    // images par seconde (attente approximative par boucle vide)
+}
+
+/// Paramètres de génération.
+#[derive(Debug, Clone)]
+pub struct Params<'a> {
+    pub variant: Variant,
+    pub top: u16,                    // dernière adresse utilisable (le bloc finit là)
+    pub to8: Option<(u8, &'a [u8])>, // TO8 et TO9 : $E7DC et octets de palette EF9369
+    pub start: u32,
+    pub step: u32,
+    pub data: Option<DataFormat>,    // None : la plus courte
+    pub example: Option<Example>,
+    pub sprites: &'a [SpriteData],
+    pub title: &'a str,
+    pub slots: u8,                   // tampons de fond (0 : pas de sauvegarde)
+}
+
+/// Programme produit.
+#[derive(Debug, Clone)]
+pub struct Generated {
+    pub text: String,                   // majuscules, fins de ligne `\n`
+    pub data: DataFormat,
+    pub other_len: usize,               // taille du texte avec l'autre forme
+    pub base: u16,
+    pub blob_len: usize,                // tampons compris
+    pub slots_at: Option<(u16, usize)>, // adresse et taille d'une fiche
+    pub example_line: Option<u32>,
+}
+
+/// Programme complet.
+pub fn program(p: &Params<'_>) -> Result<Generated, FormatError>
+\end{lstlisting}
+
+\paragraph{Frames et palette.} \code{thomson\_basic\_export} choisit
+format, cible et valeur de \hex{\$E7DC} par
+\code{thomson\_basic\_setup}, la variante par \code{Variant::of}, puis
+encode chaque frame par \code{thomson::encode\_frame(f, format,
+transparence du mode)}, au format \code{thomson-linear} : 4~octets par
+unité en attributs et en bitmap~16, 3 en bitmap~4
+(tableau~\ref{tab:thomson-formats}). La largeur en unités vaut la
+largeur en points divisée par \code{pixels\_per\_unit()} (8, ou 4 en
+bitmap~16) ; un sprite dont la largeur en unités ou la hauteur dépasse
+255 est refusé (\enquote{\texttt{sprite « … » trop grand}}), \code{blob}
+bornant ensuite à 40~unités et 200~lignes. Sur TO8 et TO9, la palette du
+programme est celle du \textbf{premier sprite}
+(\code{ColorContext::for\_sprite}), deux octets EF9369 par entrée
+(fonction privée \code{ef9369\_palette}, comme le \code{.pal} de
+\code{thomson-linear}). Le haut de la mémoire vaut \hex{0x9FFF} pour
+\code{thomson-mo5}, \hex{0xDFFF} sinon.
+
+\paragraph{Options.} Celles de l'Apple //e : \code{ligne} (défaut~10,
+1 à~63\,999), \code{pas} (10), \code{exemple} (oui), \code{data} (auto :
+la plus courte \emph{en caractères}, le texte n'étant pas tokenisé),
+\code{frames} (toutes) et \code{fonds} (1, de 0 à~16). Il n'y a pas
+d'option \code{adresse} : la base découle du haut de la mémoire et de la
+taille du bloc (\code{adresse=1000} est refusée comme option inconnue,
+test \code{thomson\_basic\_exports}).
+
+\paragraph{Manifeste.} Il annonce le fichier, la taille et l'adresse du
+bloc avec le \code{CLEAR}, la syntaxe d'appel, sur TO8 et TO9 l'écriture
+de la palette et du mode, la forme des \code{DATA} avec les deux tailles,
+une ligne par sprite, les tampons, la manière de charger le programme
+selon la machine, et l'exemple :
+
+\begin{lstlisting}[language={},caption={Partie \enquote{Contenu} du
+  manifeste de \code{sprite-cli export demi-mo5.rsprite -{}-format
+  thomson-basic} (projet d'essai 24×16 à deux frames pour le MO5, options
+  par défaut ; sortie réelle du 29~novembre 2026).},label={lst:basic-thomson-manifest}]
+## Contenu
+demi.bas : BASIC 1.0 ; bloc de 959 octets (indépendant de la position) en 40001 (CLEAR 300,40000) ; POKE B+4 sprite, B+5/B+6 x (fort, faible), B+7 y, B+8 frame, B+9 tampon (255 : aucun), puis EXEC B ; DATA en hexadécimal (2893 caractères, 4342 en décimal).
+sprite 0 : « demi », 24×16, 3 unité(s) de 8 points, 2 frame(s), 192 octets par frame
+fonds : 1 tampon(s) de 101 octets en 40859 ; POKE B+9,tampon avant EXEC B sauve le fond puis affiche, POKE B+9,tampon : EXEC B+2 le restaure.
+chargement : MO5, BASIC 1.0 au démarrage ; taper le texte, ou le faire taper par dcmoto (Fichier, Simuler le clavier), puis RUN.
+exemple à partir de la ligne 150 : premier sprite au centre, frames enchaînées ; le tampon de fond 0 restaure ce que la frame précédente recouvrait.
+\end{lstlisting}
+
+Le projet d'essai (\fichier{demi-mo5.rsprite}, et
+\fichier{demi-to8.rsprite} pour le TO8 en \code{sw-attr8x1}) a été
+recréé pour cette rédaction par \code{sprite-cli import-png -{}-cell
+24x16} à partir d'une image de 48×16~points engendrée par un script :
+frame~0, les 12~colonnes de gauche en rouge ; frame~1, les 12~colonnes
+de droite en bleu ; le reste transparent (deux moitiés disjointes, comme
+les exemples de la vérification). Sur TO8, la ligne \enquote{chargement}
+devient \enquote{\texttt{TO8, BASIC 1.0 (touche 2 du menu)}}
+(\enquote{\texttt{touche 4}} sur TO9, \enquote{\texttt{TO7/70,
+cartouche BASIC 1.0}} sur TO7/70) et la première ligne ajoute
+\enquote{\texttt{palette (\$E7DB, \$E7DA) et mode (\$E7DC = 0) écrits
+par le programme}}.
+
+% ---------------------------------------------------------------------------
+\subsection{Bloc 6809 indépendant de la position}
+\label{sec:basic-thomson-pic}
+
+\paragraph{Pourquoi le 6809 le permet.} Les machines précédentes
+relogent leur bloc (CPC, Spectrum, MSX, Oric) ou le chargent à une
+adresse fixe (C64, Apple //e, SAM Coupé), parce que le Z80 et le 6502
+n'ont de mode relatif au PC que pour les sauts. Le 6809, comme le 68008
+du QL (section~\ref{sec:basic-ql-blob}), a un mode \textbf{indexé
+relatif au PC} (\code{,pcr}) pour les instructions qui adressent la
+mémoire, avec un déplacement signé de 8 ou 16~bits, et des branchements
+longs \code{lbra} et \code{lbsr} à déplacement de 16~bits. Le préambule
+\code{ts} n'utilise que ces formes pour désigner ce qui est dans le bloc :
+\code{leau ts\_par,pcr} et \code{leax ts\_table,pcr} pour les paramètres
+et la table, \code{sty ts\_data,pcr}, \code{std ts\_addr,pcr},
+\code{ldd ts\_w,pcr}\dots{} pour ses variables, \code{lbsr ts\_slot},
+\code{lbsr ts\_copy} et \code{lbsr} vers la routine pour les appels
+internes. Extraits du listing de vasm (variante MO5, assemblée en
+\hex{\$0000}) :
+
+\begin{lstlisting}[language={},caption={Codage relatif au PC (listing de
+  \code{vasm6809\_oldstyle -L} pour \code{org \$0000} suivi de
+  \code{Variant::Mo5Attr.source()}, extraits ; adresse, octets,
+  instruction ; commentaires de calcul ajoutés pour la lecture).},label={lst:ts-pcr}]
+0000 200B          bra     ts_draw         ; $0002 + $0B = $000D
+000A 1600B1        lbra    ts_rest         ; $000D + $00B1 = $00BE
+0011 338CF0        leau    ts_par,pcr      ; $0014 - $10 = $0004 (8 bits)
+0014 308D01B9      leax    ts_table,pcr    ; $0018 + $01B9 = $01D1
+0047 10AF8D0109    sty     ts_data,pcr     ; $004C + $0109 = $0155
+0090 170051        lbsr    ts_slot         ; $0093 + $0051 = $00E4
+00B9 1700A7        lbsr    th_draw_attr    ; $00BC + $00A7 = $0163
+\end{lstlisting}
+
+Le déplacement s'ajoute au PC \emph{suivant} l'instruction ; vasm
+choisit la forme courte quand elle suffit (\code{leau ts\_par,pcr},
+postoctet \hex{8C}). La routine de \code{thomson-asm} n'adresse que la
+pile (\code{ldx 2,s}\dots) et les pointeurs reçus. Les seules adresses
+absolues du code sont celles du \textbf{matériel} : le registre de banque
+(\code{lda \$A7C0} ou \code{\$E7C3}, bit~0 : banque forme) et l'octet
+fort de l'écran ajouté par \code{adca \#\$00} (MO5, écran en
+\hex{\$0000}) ou \code{\#\$40} (TO, \hex{\$4000}).
+
+\paragraph{Table à décalages.} Les données qui dépendent des sprites ne
+sont pas des adresses non plus. En \code{ts\_table}, à la fin du code :
+le nombre de sprites, puis 8~octets par sprite --- \textbf{décalage} de
+la frame~0 depuis \code{ts\_table} (16~bits, poids fort d'abord, ordre
+natif du 6809), taille d'une frame (16~bits, poids fort d'abord), nombre
+de frames, largeur en unités, hauteur en lignes, 0 --- puis les frames,
+sprite après sprite, et les tampons. Le préambule ajoute le décalage à
+\code{ts\_table} recalculé par \code{leay ts\_table,pcr} (\code{leay
+d,y}). De même, l'en-tête des tampons, écrit par \code{blob} en
+\code{slots\_at()}, contient le décalage de la première fiche depuis
+\code{ts\_table}, la taille d'une fiche et leur nombre.
+
+\paragraph{Contrôle à deux origines.} Le test
+\code{code\_matches\_vasm\_and\_is\_position\_independent} assemble
+chaque variante (\code{Variant::source()}, précédée de \code{org \$0000}
+puis de \code{org \$1234}) et exige, \emph{pour les deux origines}, des
+octets égaux à \code{Variant::code()} : la constante correspond au
+source, et aucune adresse interne absolue ne s'y cache (\hex{\$1234}
+n'étant pas un multiple de 256, même un octet de poids faible
+changerait). Le test a été rejoué pour cette rédaction avec
+\code{vasm6809\_oldstyle} de \fichier{\textasciitilde/Logiciels/vbcc/bin/}
+(comparaison réelle) ; une reprise à la main du même assemblage à deux
+origines, avec listing, a fourni les décalages des
+tableaux~\ref{tab:ts-labels} et~\ref{tab:basic-thomson-variants}.
+
+\paragraph{Place du bloc.} \code{blob} calcule
+\[
+  \mathit{taille} = |\mathit{code}| + (1 + 8n) + \textstyle\sum
+  \mathit{frames} + \mathit{tampons} \times \mathit{fiche},
+\]
+refuse plus de 16\,384~octets (\enquote{\texttt{bloc de … octets :
+16 Kio au plus (réduire frames, sprites ou tampons)}}), et place le bloc
+en $B = \mathit{top} + 1 - \mathit{taille}$, \textbf{sans alignement}.
+Le programme le protège par \code{CLEAR 300,}$B - 1$
+(section~\ref{sec:basic-thomson-program}).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Vecteur du test \code{blob\_layout} : variante \code{ToAttr},
+    haut \hex{0xDFFF}, un sprite d'une unité sur une ligne, deux frames
+    de 4~octets (\hex{0F F0 12 00} et \hex{FF 00 00 FF}), puis trois
+    tampons.}
+  \label{tab:vec-ts}
+  \begin{tabularx}{\linewidth}{@{}lp{4.4cm}X@{}}
+    \toprule
+    Position & Octets & Signification \\
+    \midrule
+    --- & base $+$ taille $=$ \hex{0xE000} & bloc de $465 + 9 + 8 = 482$~octets, donc en $57\,344 - 482 = 56\,862$ \\
+    465--473 & \hex{01 00 09 00 04 02 01 01 00} & un sprite ; frame~0 au décalage~9 depuis \code{ts\_table} (juste après la table) ; 4~octets par frame, 2~frames, 1~unité, 1~ligne, 0 \\
+    474--481 & \hex{0F F0 12 00 FF 00 00 FF} & frames~0 et~1 \\
+    \hex{15E}--\hex{162} & \hex{00 00 00 00 00} & sans tampon : en-tête nul \\
+    \midrule
+    \hex{15E}--\hex{162} & \hex{00 11 00 07 03} & avec 3~tampons : fiches au décalage $9 + 8 = 17$, fiche de $5 + 2 \times 1 \times 1 = 7$~octets, 3~tampons ; bloc de $482 + 21$~octets, fiches à zéro, toujours fini en \hex{0xDFFF} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Les bases 56\,862 et $56\,862 - 21 = 56\,841$ se déduisent du vecteur
+(le test vérifie que base $+$ taille vaut \hex{0xE000}). Le test vérifie
+aussi qu'avec \code{Mo5Attr} et le haut \hex{0x9FFF} la base reste
+inférieure à \hex{0xA000}, et refuse une liste vide, une frame de
+3~octets et trois frames de $40 \times 200 \times 4 = 32\,000$~octets
+(bloc de plus de 16~Kio). Avec le projet d'essai du MO5 (un sprite de
+3~unités sur 16~lignes, deux frames de 192~octets, un tampon), le bloc
+compte $465 + 9 + 384 + 101 = 959$~octets en $40\,960 - 959 = 40\,001$ ;
+l'en-tête vaut \hex{01 89 00 65 01} (fiches au décalage $9 + 384 = 393$,
+fiche de $5 + 2 \times 3 \times 16 = 101$~octets, un tampon), soit la
+fiche en $40\,001 + 465 + 393 = 40\,859$, l'adresse que le programme
+utilise pour vider son indicateur.
+
+% ---------------------------------------------------------------------------
+\subsection{Préambule 6809 \code{ts}}
+\label{sec:basic-thomson-stub}
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Étiquettes du préambule \code{ts} (listings de
+    \code{vasm6809\_oldstyle} en \hex{\$0000}, binaires identiques aux
+    constantes) ; décalage des variantes en attributs et en bitmap~4,
+    puis, s'il diffère, de la variante bitmap~16.}
+  \label{tab:ts-labels}
+  \begin{tabularx}{\linewidth}{@{}p{2.9cm}p{3.1cm}X@{}}
+    \toprule
+    Décalage & Étiquette & Rôle \\
+    \midrule
+    \hex{000}, \hex{002} & \code{ts\_entry} & \code{bra ts\_draw} (\code{EXEC B}), \code{bra ts\_r0} (\code{EXEC B+2}) \\
+    \hex{004}--\hex{009} & \code{ts\_par} & paramètres : sprite, $x$ poids fort, $x$ poids faible, $y$, frame, tampon (255 à l'assemblage) \\
+    \hex{00A} & \code{ts\_r0} & tremplin \code{lbra ts\_rest} \\
+    \hex{00D} & \code{ts\_draw} & sauvegarde des registres, interruptions masquées, contrôles, adresse de la frame (\code{ts\_dm}, \code{ts\_d1}), unité, bords, adresse écran, fond \\
+    \hex{0AC} / \hex{0AA} & \code{ts\_go} & X = données, Y = adresse, A = largeur, B = hauteur ; \code{lbsr} vers la routine \\
+    \hex{0BC} / \hex{0BA} & \code{ts\_out} & \code{puls cc,d,dp,x,y,u,pc} : retour au BASIC \\
+    \hex{0BE} / \hex{0BC} & \code{ts\_rest} & restauration du tampon \code{ts\_par+5} \\
+    \hex{0E4} / \hex{0E2} & \code{ts\_slot} & n° de tampon (A) $\to$ fiche (X) ; retenue si n° $\geq$ nombre \\
+    \hex{109} / \hex{107} & \code{ts\_copy} & copie de la zone, banque forme puis banque couleur ; laisse la banque forme \\
+    \hex{129} / \hex{127} & \code{ts\_plane} & une banque : \code{ts\_h} lignes de \code{ts\_w} octets, pas de~40 \\
+    \hex{155}--\hex{15D} / \hex{153}--\hex{15B} & \code{ts\_data} \dots{} \code{ts\_cnt} & variables : données (mot), adresse écran (mot), largeur, hauteur, unité, sens, compteur \\
+    \hex{15E}--\hex{162} / \hex{15C}--\hex{160} & \code{ts\_slots}, \code{ts\_slotsize}, \code{ts\_nslots} & en-tête des tampons (\code{slots\_at()}), écrit par \code{blob} \\
+    \hex{163} / \hex{161} & \code{th\_draw\_attr}, \code{\_bm4}, \code{\_bm16} & routine de \code{thomson-asm} (110~octets en attributs, 104 en bitmap) \\
+    \hex{1D1}, \hex{1CB}, \hex{1C9} & \code{ts\_table} & table des sprites (attributs, bitmap~4, bitmap~16) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Deux points d'entrée et un tremplin.} \code{EXEC} n'accepte
+qu'une adresse : les deux fonctions sont donc deux points d'entrée, en
+$B$ et $B + 2$, suivis des six octets de paramètres en $B + 4$ à
+$B + 9$, que le programme écrit par \code{POKE}. Chaque entrée est un
+\code{bra} de 2~octets, pour que les paramètres commencent en $B + 4$ ;
+\code{ts\_rest} (\hex{0BE}) étant hors de portée d'un branchement court
+depuis $B + 2$, \code{bra ts\_r0} saute sur un \textbf{tremplin}
+\code{lbra ts\_rest} placé juste après les paramètres. Le tampon vaut
+255 dans le code assemblé : un \code{EXEC B} sans \code{POKE B+9} se
+fait sans sauvegarde.
+
+\paragraph{Registres et interruptions.} \code{ts\_draw} et
+\code{ts\_rest} commencent par \code{pshs cc,d,dp,x,y,u} et
+\code{orcc \#\$50}, qui masque IRQ et FIRQ ; \code{puls
+cc,d,dp,x,y,u,pc} rétablit le tout, CC compris, et rend la main au
+BASIC. Le masquage est une \textbf{décision de sûreté}
+(\code{[thomson-basic]}, ligne \enquote{Interruptions}) : le curseur du
+BASIC utilise la même banque vidéo, choisie par le bit~0 de
+\hex{\$A7C0} ou \hex{\$E7C3}, que le préambule et la routine basculent.
+
+\paragraph{Contrôles.} \code{ts\_draw} refuse, sans rien dessiner ni
+sauver (\code{lbhs}, \code{lbne}, \code{lbcs}, \code{lbhi} vers
+\code{ts\_out}) : un sprite supérieur ou égal au nombre de la table ; une
+frame supérieure ou égale au nombre de frames du sprite ; une unité
+$x \gg 3$ ($x \gg 2$ en bitmap~16, les \code{lsra}/\code{rorb} de
+\code{\{SHIFTS\}}) qui ne tient pas sur un octet ; unité $+$ largeur avec
+retenue ou supérieure à~40 ; $y$ $+$ hauteur avec retenue ou supérieure
+à~200. $x$ est donc ramené à l'unité inférieure (8~points, 4 en
+bitmap~16). L'entrée du sprite est en \code{ts\_table} $+ 1 + 8s$ :
+\code{ldb \#8 : mul} donne $8s$ dans D. L'adresse de la frame est celle
+de la frame~0 (décalage $+$ \code{ts\_table}) plus $f$ fois la taille
+d'une frame, par additions répétées (\code{ts\_dm}, compteur sur la
+pile), rangée dans \code{ts\_data}.
+
+\paragraph{Adresse écran par \code{MUL}.} Une ligne compte 40~octets
+dans chaque banque. \code{lda \#40 : ldb 3,u : mul} donne $40y$ (au plus
+$40 \times 199 = 7\,960$) dans D ; \code{addb ts\_col,pcr} ajoute
+l'unité et \code{adca \#\$\{SCREEN\}} la retenue \emph{et} l'octet fort
+de l'écran (\hex{\$00} sur MO5, \hex{\$40} sur TO) : l'adresse est
+rangée dans \code{ts\_addr}. La largeur et la hauteur du sprite, lues
+dans la table, vont dans \code{ts\_w} et \code{ts\_h} (\code{std
+ts\_w,pcr}).
+
+\paragraph{Fond sur deux banques.} Une fiche
+(section~\ref{sec:basic-fonds}) contient : indicateur (1~= fond sauvé),
+adresse écran (mot, poids fort d'abord), largeur en unités, hauteur,
+puis les octets recouverts de la \textbf{banque forme}, ligne par ligne,
+puis ceux de la \textbf{banque couleur} ; d'où \code{slot\_size} $= 5 +
+2wh$, sur la plus grande largeur et la plus grande hauteur.
+\code{ts\_slot} rend la fiche $\code{ts\_table} + \code{ts\_slots} + n
+\times \code{ts\_slotsize}$ (additions répétées) et une retenue nulle,
+ou une retenue si $n \geq$ \code{ts\_nslots} --- donc toujours sans
+tampon, et pour la valeur~255. La sauvegarde, après tous les contrôles,
+remplit l'en-tête de la fiche puis appelle \code{ts\_copy} avec A~= 1
+(écran $\to$ fiche). \code{ts\_rest} rend la main si le tampon est
+invalide ou la fiche vide ; sinon il remet l'indicateur à~0, relit
+adresse et dimensions et appelle \code{ts\_copy} avec A~= 0 (fiche
+$\to$ écran). \code{ts\_copy} met le bit~0 du registre de banque à~1
+(banque forme), appelle \code{ts\_plane}, le met à~0 (banque couleur),
+rappelle \code{ts\_plane}, puis rétablit la banque forme, comme la
+routine de tracé. \code{ts\_plane} copie \code{ts\_h} lignes de
+\code{ts\_w} octets, l'adresse écran avançant de~40 par ligne
+(\code{leay 40,y}) et la fiche de façon contiguë (\code{,x+}) ; le sens
+est relu dans \code{ts\_dir} à chaque octet.
+
+\begin{lstlisting}[language={},caption={Préambule \code{TS\_STUB}
+  (vasm6809\_oldstyle ; copie exacte du modèle de
+  \fichier{basic/thomson.rs}, avant remplacement des champs
+  \code{\{…\}}).},label={lst:ts-stub}]
+; ts : sprites Thomson depuis le BASIC 1.0 (EXEC), code indépendant de la
+;   position (6809, vasm6809_oldstyle) : variables, table et tampons sont
+;   adressés relativement au PC, la table porte des décalages.
+;   EXEC b   : affiche ; paramètres POKE b+4 sprite, b+5/b+6 x en points
+;              (poids fort, poids faible), b+7 y (ligne 0-199), b+8 frame,
+;              b+9 tampon de fond (255 : sans sauvegarde) ;
+;   EXEC b+2 : restaure le fond du tampon b+9 et le libère.
+;   Interruptions masquées pendant l'appel (le curseur du BASIC bascule la
+;   même banque vidéo). Écran en ${SCREEN}00, banque par {BANK} bit 0.
+;   Table (ts_table) : nombre de sprites, puis 8 octets par sprite :
+;   décalage des données depuis ts_table (16 bits, poids fort d'abord),
+;   taille d'une frame, frames, largeur en unités, hauteur en lignes, 0.
+ts_entry:
+        bra     ts_draw         ; EXEC b
+        bra     ts_r0           ; EXEC b+2
+ts_par:
+        fcb     0,0,0,0,0,255   ; sprite, x (fort, faible), y, frame, tampon
+ts_r0:  lbra    ts_rest
+ts_draw:
+        pshs    cc,d,dp,x,y,u
+        orcc    #$50
+        leau    ts_par,pcr
+        leax    ts_table,pcr
+        lda     ,u              ; sprite
+        cmpa    ,x
+        lbhs    ts_out
+        ldb     #8
+        mul                     ; D = 8 × sprite
+        leax    d,x
+        leax    1,x             ; entrée du sprite
+        lda     4,u             ; frame
+        cmpa    4,x
+        lbhs    ts_out
+        ldd     ,x              ; données de la frame 0
+        leay    ts_table,pcr
+        leay    d,y
+        ldb     4,u
+        beq     ts_d1
+        pshs    b
+ts_dm:  ldd     2,x             ; + frame × taille
+        leay    d,y
+        dec     ,s
+        bne     ts_dm
+        leas    1,s
+ts_d1:  sty     ts_data,pcr
+        ldd     1,u             ; unité = x >> {SHIFT}
+{SHIFTS}        tsta
+        lbne    ts_out
+        stb     ts_col,pcr
+        addb    5,x             ; + largeur
+        lbcs    ts_out
+        cmpb    #40
+        lbhi    ts_out
+        lda     3,u             ; y + hauteur <= 200
+        adda    6,x
+        lbcs    ts_out
+        cmpa    #200
+        lbhi    ts_out
+        lda     5,x
+        ldb     6,x
+        std     ts_w,pcr        ; largeur, hauteur
+        lda     #40             ; adresse = écran + 40 × y + unité
+        ldb     3,u
+        mul
+        addb    ts_col,pcr
+        adca    #${SCREEN}
+        std     ts_addr,pcr
+        lda     5,u             ; tampon de fond
+        lbsr    ts_slot
+        bcs     ts_go
+        lda     #1              ; fiche : indicateur, adresse, l, h
+        sta     ,x
+        ldd     ts_addr,pcr
+        std     1,x
+        ldd     ts_w,pcr
+        std     3,x
+        leax    5,x
+        lda     #1              ; écran -> tampon
+        lbsr    ts_copy
+ts_go:  ldx     ts_data,pcr
+        ldy     ts_addr,pcr
+        ldd     ts_w,pcr        ; A = largeur, B = hauteur
+        lbsr    {DRAW}
+ts_out: puls    cc,d,dp,x,y,u,pc
+
+; ts_rest : remet le fond du tampon b+9, puis le libère.
+ts_rest:
+        pshs    cc,d,dp,x,y,u
+        orcc    #$50
+        lda     ts_par+5,pcr
+        lbsr    ts_slot
+        bcs     tr_x
+        lda     ,x
+        beq     tr_x            ; rien de sauvegardé
+        clr     ,x
+        ldd     1,x
+        std     ts_addr,pcr
+        ldd     3,x
+        std     ts_w,pcr
+        leax    5,x
+        clra                    ; tampon -> écran
+        lbsr    ts_copy
+tr_x:   puls    cc,d,dp,x,y,u,pc
+
+; ts_slot : A = n° de tampon -> X = sa fiche ; retenue si n° >= nombre.
+ts_slot:
+        cmpa    ts_nslots,pcr
+        bhs     ts_sn
+        pshs    a
+        ldd     ts_slots,pcr    ; décalage depuis ts_table
+        leax    ts_table,pcr
+        leax    d,x
+        tst     ,s
+        beq     ts_sok
+ts_sm:  ldd     ts_slotsize,pcr
+        leax    d,x
+        dec     ,s
+        bne     ts_sm
+ts_sok: puls    a
+        andcc   #$FE
+        rts
+ts_sn:  orcc    #$01
+        rts
+
+; ts_copy : A = sens (1 : écran -> tampon), X = octets de la fiche ;
+;   copie la zone (ts_addr, ts_w, ts_h) des banques forme puis couleur ;
+;   laisse la banque forme active.
+ts_copy:
+        sta     ts_dir,pcr
+        lda     {BANK}
+        ora     #$01
+        sta     {BANK}          ; banque forme
+        bsr     ts_plane
+        lda     {BANK}
+        anda    #$FE
+        sta     {BANK}          ; banque couleur
+        bsr     ts_plane
+        lda     {BANK}
+        ora     #$01
+        sta     {BANK}
+        rts
+ts_plane:                       ; ts_h lignes de ts_w octets, pas de 40
+        ldy     ts_addr,pcr
+        lda     ts_h,pcr
+        sta     ts_cnt,pcr
+tp_l:   ldb     ts_w,pcr
+        pshs    y
+tp_o:   tst     ts_dir,pcr
+        beq     tp_r
+        lda     ,y+
+        sta     ,x+
+        bra     tp_n
+tp_r:   lda     ,x+
+        sta     ,y+
+tp_n:   decb
+        bne     tp_o
+        puls    y
+        leay    40,y
+        dec     ts_cnt,pcr
+        bne     tp_l
+        rts
+
+ts_data:
+        fdb     0
+ts_addr:
+        fdb     0
+ts_w:   fcb     0
+ts_h:   fcb     0
+ts_col: fcb     0
+ts_dir: fcb     0
+ts_cnt: fcb     0
+ts_slots:                       ; décalage des tampons depuis ts_table (export)
+        fdb     0
+ts_slotsize:                    ; taille d'une fiche
+        fdb     0
+ts_nslots:                      ; nombre de tampons
+        fcb     0
+\end{lstlisting}
+
+% ---------------------------------------------------------------------------
+\subsection{Quatre variantes du préambule}
+\label{sec:basic-thomson-variants}
+
+\code{Variant::source()} remplit le modèle --- \code{\{BANK\}} :
+\hex{\$A7C0} (MO5) ou \hex{\$E7C3} (TO) ; \code{\{SCREEN\}} : \code{00}
+ou \code{40} ; \code{\{SHIFT\}} et \code{\{SHIFTS\}} : 3 (ou 2 en
+bitmap~16) paires \code{lsra}/\code{rorb} ; \code{\{DRAW\}} : nom de la
+routine --- puis ajoute \code{thomson\_draw\_routine(cible, format)} et
+l'étiquette \code{ts\_table:}. Les octets assemblés sont des constantes
+du source (aucun assembleur n'est appelé à l'export), une par variante
+(tableau~\ref{tab:basic-thomson-variants}).
+
+\begin{table}[htbp]
+  \centering
+  \footnotesize
+  \caption{Variantes du préambule \code{ts} (\code{Variant}) : machines
+    et modes, routine, registre de banque, écran, décalage de $x$,
+    taille du code et position de l'en-tête des tampons ; $x \gg 3$ : unité de 8~points, $x \gg 2$ : de 4~points.}
+  \label{tab:basic-thomson-variants}
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{1.7cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{1.9cm}lllll@{}}
+    \toprule
+    Variante & Machines et modes & Routine & Banque & Écran & $x \gg$ & Octets & \code{slots\_at} \\
+    \midrule
+    \code{Mo5Attr} & MO5 \code{sw-attr8x1} & \code{th\_draw\_attr} & \hex{\$A7C0} & \hex{\$0000} & 3 & 465 & \hex{0x15E} \\
+    \code{ToAttr} & TO7/70 \code{sw-attr8x1-to770} ; TO8, TO9 \code{sw-attr8x1} & \code{th\_draw\_attr} & \hex{\$E7C3} & \hex{\$4000} & 3 & 465 & \hex{0x15E} \\
+    \code{ToBitmap4} & TO8 \code{sw-bitmap4} & \code{th\_draw\_bm4} & \hex{\$E7C3} & \hex{\$4000} & 3 & 459 & \hex{0x15E} \\
+    \code{ToBitmap16} & TO8 \code{sw-bitmap16} & \code{th\_draw\_bm16} & \hex{\$E7C3} & \hex{\$4000} & 2 & 457 & \hex{0x15C} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Le préambule compte 355~octets (353 en bitmap~16 : une paire
+\code{lsra}/\code{rorb} de moins, d'où les décalages diminués de~2 à
+partir de \hex{04E} et \code{slots\_at()} $=$ \hex{0x15C}) ; la routine,
+110~octets en attributs et 104 en bitmap. \code{TS\_MO5\_ATTR} et
+\code{TS\_TO\_ATTR} diffèrent de 25~octets exactement (comparaison des
+constantes) : l'opérande de \code{adca} (\hex{00} ou \hex{40}) et les
+douze adresses du registre de banque (\hex{A7 C0} ou \hex{E7 C3}), six
+dans \code{ts\_copy} et six dans la routine. La disposition de l'octet
+couleur, propre au MO5 ou au TO (\code{AttrLayout}), ne concerne que
+l'encodage des frames : \code{routine()} rend \code{Attr(Mo5)} ou
+\code{Attr(To770)}, que \code{thomson\_draw\_routine} ne distingue que
+par la cible. \code{Variant::of} associe tout format bitmap à
+\code{ToBitmap4} ou \code{ToBitmap16} quelle que soit la cible ; seuls
+les modes bitmap du TO8 y arrivent, \code{thomson\_setup} n'en proposant
+pas d'autres (la rustdoc des deux variantes le précise).
+
+% ---------------------------------------------------------------------------
+\subsection{Programme BASIC~1.0 engendré}
+\label{sec:basic-thomson-program}
+
+\code{basic::thomson::program} appelle \code{blob}, coupe le bloc à la
+fin des frames (les tampons ne sont pas chargés), engendre le texte dans
+les deux formes de \code{DATA} et garde le plus court, sauf option
+\code{data}. Il contrôle ensuite la place : $|\mathit{texte}| + 1\,024 +
+|\mathit{bloc}| \leq$ \code{free\_memory(top)}, qui rend 31\,008 pour le
+haut \hex{0x9FFF} (MO5) et 30\,869 pour tous les TO : par prudence,
+c'est la valeur du TO9, la plus petite des mesures de \code{FRE(0)}
+(30\,883 sur TO8 ; aucune mesure sur TO7/70 ;
+section~\ref{sec:basic-thomson-memory}). Le source qualifie ce contrôle
+d'\enquote{estimation prudente} : le programme tokenisé est plus court
+que son texte, et le kilo-octet couvre variables et chaînes ; en cas de
+dépassement, le message propose de réduire le nombre de frames
+(\code{-{}-opt frames=}) ou de sprites. Le texte (fonction privée
+\code{text}) comprend, dans l'ordre :
+
+\begin{enumerate}
+  \item des \code{REM} : titre (\enquote{\code{<projet> - <machine>}},
+    ASCII en majuscules, 60~caractères au plus), syntaxe de \code{EXEC B}
+    sur deux lignes, ligne du fond si des tampons existent, plage de $x$
+    (pas de 8, ou de 4 en bitmap~16) et de $y$, taille et adresse du
+    bloc ;
+  \item \code{CLEAR 300,}$B - 1$ et \code{CLS} ;
+  \item sur TO8 et TO9 : \code{POKE \&HE7DB,0}, puis les octets de
+    palette par \code{POKE \&HE7DA,v}, huit par ligne, puis \code{POKE
+    \&HE7DC,mode} (0 en attributs, 33 $=$ \hex{\$21} en bitmap~4, 123 $=$
+    \hex{\$7B} en bitmap~16) ;
+  \item le chargeur : \code{B=<base>:A=B:READ N}, \code{FOR L=1 TO N},
+    décodage (hexadécimal : \code{V=VAL("\&H"+MID\$(D\$,I,2))} ;
+    décimal : \code{READ K} puis \code{K} valeurs, puis la somme),
+    \code{IF S<>C THEN PRINT "ERREUR DATA";L:STOP}, \code{NEXT L} ;
+  \item avec des tampons : \code{FOR I=0 TO n-1:POKE
+    <adresse>+I*<fiche>,0:NEXT I}, qui vide les indicateurs ;
+  \item avec l'option \code{exemple} : boucle sur les frames du premier
+    sprite, centré ($x = \lfloor (L - w)/2/u \rfloor \times u$, $L$ = 320
+    ou~160 points et $u$ = 8 ou~4 ; $y = \lfloor (200 - h)/2 \rfloor$),
+    qui restaure le tampon~0 (\code{POKE B+9,0:EXEC B+2}) puis affiche
+    en le sauvant (fonction privée \code{show}), et attend par une boucle
+    vide \code{FOR T=1 TO} $\max(1, \mathrm{round}(250/\max(\mathit{fps},
+    0{,}5)))$, durée non mesurée ; avec \code{fonds=0}, l'écran est
+    effacé par \code{CLS} et l'affichage se fait avec le tampon~255 ;
+  \item \code{END}, puis \code{DATA <nombre de lignes>} et les lignes de
+    \code{DATA} : 32~octets par ligne en hexadécimal, 16 en décimal
+    (\code{data\_payloads}).
+\end{enumerate}
+
+Le décodage hexadécimal passe par \code{VAL("\&H…")} parce que le
+BASIC~1.0 n'a pas \code{HEX\$} (\enquote{Error 2}, constaté) ; les
+constantes \code{\&H…} et \code{VAL} sur une telle chaîne fonctionnent.
+Les adresses du programme sont écrites en décimal. Tout est en
+majuscules (\code{text == text.to\_uppercase()}, testé), pour une saisie
+telle quelle. Les numéros s'arrêtent à 63\,999 : au-delà, \code{text}
+refuse (\enquote{\texttt{numéros de ligne au-delà de 63999 (réduire
+-{}-opt ligne= ou -{}-opt pas=)}}).
+
+\begin{lstlisting}[language={},caption={Programme \code{thomson-basic} du
+  projet d'essai sur MO5 (sprite 24×16, deux frames, options par défaut) :
+  sortie réelle de \code{sprite-cli} du 29~novembre 2026, lignes
+  \code{DATA} du milieu omises.},label={lst:basic-thomson-program}]
+10 REM DEMI - THOMSON MO5
+20 REM EXEC B : POKE B+4,SPRITE:POKE B+5,INT(X/256):POKE B+6,X AND 255
+30 REM POKE B+7,Y:POKE B+8,FRAME:POKE B+9,TAMPON (255 : SANS FOND)
+40 REM FOND : POKE B+9,TAMPON:EXEC B+2 LE RESTAURE
+50 REM X 0-319 (PAR 8), Y 0-199 ; BLOC DE 959 OCTETS EN 40001
+60 CLEAR 300,40000
+70 CLS
+80 B=40001:A=B:READ N
+90 FOR L=1 TO N
+100 READ D$,C:S=0:FOR I=1 TO LEN(D$) STEP 2
+110 V=VAL("&H"+MID$(D$,I,2)):POKE A,V:A=A+1:S=S+V:NEXT I
+120 IF S<>C THEN PRINT "ERREUR DATA";L:STOP
+130 NEXT L
+140 FOR I=0 TO 0:POKE 40859+I*101,0:NEXT I
+150 FOR F=0 TO 1:POKE B+9,0:EXEC B+2
+160 POKE B+4,0:POKE B+5,0:POKE B+6,144:POKE B+7,92:POKE B+8,F:POKE B+9,0:EXEC B
+170 FOR T=1 TO 31:NEXT T:NEXT F:GOTO 150
+180 END
+190 DATA 27
+200 DATA "200B20060000000000FF1600B1347F1A50338CF0308D01B9A6C4A1841024009C",2489
+[...]
+300 DATA "802004A680A7A05A26EE352031A8286A8C0B26DF390000000000000000000189",2206
+310 DATA "0065013436B6A7C08A01B7A7C0AE6210AE64E66134043420E663A6A4A484AA01",3585
+[...]
+340 DATA "286AE426DE3261B6A7C08A01B7A7C035B601000900C00203100000FF100F0FF0",3002
+[...]
+460 DATA "400FFF0000FFF00F400F00FF400FFF0000FFF00F400F00FF400F",2435
+\end{lstlisting}
+
+La base vaut 40\,001 (section~\ref{sec:basic-thomson-pic}). La
+ligne~200 commence par \hex{20 0B 20 06} (les deux \code{bra}), les six
+paramètres \hex{00 00 00 00 00 FF} et le tremplin \hex{16 00 B1}. Les
+octets 350 à~354, en-tête des tampons, se trouvent à la fin de la
+ligne~300 (octets 320 à~351) et au début de la ligne~310 : \hex{01 89}
+puis \hex{00 65 01}, écrits par \code{blob} ; la routine commence
+aussitôt après (\hex{34 36}, \code{pshs d,x,y}). La ligne~340 (octets
+448 à~479) contient la fin de la routine (\hex{35 B6}, \code{puls
+d,x,y,pc}), la table --- \hex{01} sprite, décalage \hex{00 09},
+\hex{00 C0} $=$ 192~octets par frame, \hex{02} frames, \hex{03} unités,
+\hex{10} $=$ 16~lignes, 0 --- puis le début de la frame~0 :
+\hex{00 FF 10 0F} (unité opaque : masque nul, forme pleine, couleur
+\hex{10}, conserver \hex{0F}), \hex{0F F0 10 0F} (quatre points) et
+\hex{FF 00 00 FF} (unité transparente). Les 27~lignes de \code{DATA}
+portent les $465 + 9 + 384 = 858$~octets chargés ; la ligne~140 vide
+l'indicateur de l'unique tampon, en $40\,859 = 40\,001 + 858$. Le texte
+compte 2\,893~caractères (4\,342 en décimal).
+
+\begin{lstlisting}[language={},caption={Lignes propres au TO8
+  (\fichier{demi-to8.rsprite}, mode \code{sw-attr8x1}, sortie réelle),
+  exemple sans tampon (MO5, \code{-{}-opt fonds=0}, sortie réelle) et
+  chargeur décimal (MO5, \code{-{}-opt data=decimal}, sortie réelle) ;
+  les lignes commençant par \code{\#} séparent les
+  extraits.},label={lst:basic-thomson-to8}]
+# thomson-basic, TO8 (sw-attr8x1)
+[...]
+50 REM X 0-319 (PAR 8), Y 0-199 ; BLOC DE 959 OCTETS EN 56385
+60 CLEAR 300,56384
+70 CLS
+80 POKE &HE7DB,0
+90 POKE &HE7DA,0:POKE &HE7DA,0:POKE &HE7DA,15:POKE &HE7DA,0:POKE &HE7DA,240:POKE &HE7DA,0:POKE &HE7DA,255:POKE &HE7DA,0
+100 POKE &HE7DA,0:POKE &HE7DA,15:POKE &HE7DA,15:POKE &HE7DA,15:POKE &HE7DA,240:POKE &HE7DA,15:POKE &HE7DA,255:POKE &HE7DA,15
+110 POKE &HE7DA,119:POKE &HE7DA,7:POKE &HE7DA,58:POKE &HE7DA,3:POKE &HE7DA,163:POKE &HE7DA,3:POKE &HE7DA,170:POKE &HE7DA,3
+120 POKE &HE7DA,51:POKE &HE7DA,10:POKE &HE7DA,58:POKE &HE7DA,10:POKE &HE7DA,231:POKE &HE7DA,14:POKE &HE7DA,123:POKE &HE7DA,0
+130 POKE &HE7DC,0
+140 B=56385:A=B:READ N
+[...]
+200 FOR I=0 TO 0:POKE 57243+I*101,0:NEXT I
+210 FOR F=0 TO 1:POKE B+9,0:EXEC B+2
+220 POKE B+4,0:POKE B+5,0:POKE B+6,144:POKE B+7,92:POKE B+8,F:POKE B+9,0:EXEC B
+# thomson-basic, MO5, --opt fonds=0
+[...]
+40 REM X 0-319 (PAR 8), Y 0-199 ; BLOC DE 858 OCTETS EN 40102
+50 CLEAR 300,40101
+60 CLS
+70 B=40102:A=B:READ N
+[...]
+120 NEXT L
+130 FOR F=0 TO 1:CLS
+140 POKE B+4,0:POKE B+5,0:POKE B+6,144:POKE B+7,92:POKE B+8,F:POKE B+9,255:EXEC B
+150 FOR T=1 TO 31:NEXT T:NEXT F:GOTO 130
+160 END
+170 DATA 27
+[...]
+# thomson-basic, MO5, --opt data=decimal
+[...]
+80 B=40001:A=B:READ N
+90 FOR L=1 TO N
+100 READ K:S=0:FOR I=1 TO K:READ V:POKE A,V:A=A+1:S=S+V:NEXT I:READ C
+110 IF S<>C THEN PRINT "ERREUR DATA";L:STOP
+120 NEXT L
+130 FOR I=0 TO 0:POKE 40859+I*101,0:NEXT I
+[...]
+170 END
+180 DATA 54
+190 DATA 16,32,11,32,6,0,0,0,0,0,255,22,0,177,52,127,26,740
+[...]
+720 DATA 10,0,255,240,15,64,15,0,255,64,15,923
+\end{lstlisting}
+
+Sur TO8, le bloc est le même (959~octets, \code{ToAttr} ayant la taille
+de \code{Mo5Attr}) mais finit en \hex{\&HDFFF} : base $57\,344 - 959 =
+56\,385$ ; les quatre lignes de palette portent les 32~octets des
+16~entrées. Sans tampon, le bloc tombe à 858~octets, en 40\,102.
+
+% ---------------------------------------------------------------------------
+\subsection{Mémoire, menus et saisie : mesures dans dcmoto}
+\label{sec:basic-thomson-memory}
+
+Aucune documentation n'a été suivie pour la carte mémoire du BASIC~1.0 :
+les valeurs du code ont été \textbf{relevées dans dcmoto~2026.01.14}, en
+lisant l'écran du BASIC, et consignées dans \code{[thomson-basic]} :
+
+\begin{itemize}
+  \item \textbf{Accès au BASIC~1.0} : MO5, en ROM, au démarrage ; TO8,
+    touche~2 du menu (la touche~1 donne le BASIC~512) ; TO9, touche~4 (la
+    touche~3 donne le BASIC~128) ; TO7/70, cartouche MEMO7, absente de
+    dcmoto.
+  \item \textbf{Haut de la mémoire} : l'adresse la plus haute acceptée
+    par \code{CLEAR 300,adresse} est \hex{\&H9FFF} sur MO5
+    (\hex{\&HA000} : \enquote{Error 7}) et \hex{\&HDFFF} sur TO8 et TO9
+    en BASIC~1.0 (\hex{\&HE000} : \enquote{?OM Error}). D'où \code{top}
+    dans \code{thomson\_basic\_export}. Pour le TO7/70, \hex{\&HDFFF} est
+    \textbf{supposé}, faute de cartouche BASIC dans dcmoto : le TO8 en
+    BASIC~1.0 se dit compatible TO7/70, et l'exporteur garde pour lui le
+    statut \code{Experimental}.
+  \item \textbf{Mémoire libre} : \code{FRE(0)} vaut au démarrage
+    31\,008 (MO5), 30\,883 (TO8) et 30\,869 (TO9) ;
+    \code{free\_memory} retient 31\,008 pour le haut \hex{0x9FFF} et, par
+    prudence, la valeur du TO9 (30\,869) pour tous les TO, TO8 et TO7/70
+    compris.
+  \item \textbf{Appel et langage} : \code{EXEC adresse}, sans paramètre ;
+    \code{POKE}, \code{PEEK}, \code{VAL("\&H"+…)} et les constantes
+    \code{\&H…} fonctionnent ; \code{HEX\$} n'existe pas
+    (\enquote{Error 2}). Messages : \enquote{Error $n$} sur MO5,
+    \enquote{?SN Error}, \enquote{?OM Error} sur TO8 et TO9.
+\end{itemize}
+
+\paragraph{BASIC~512 et~128.} ADR-050 retient le BASIC~1.0 parce qu'il
+est \textbf{commun} aux quatre machines : un seul dialecte, un seul
+programme au haut de la mémoire près, et le MO5, qui n'a que lui, est
+couvert. Le BASIC~512 du TO8 et le BASIC~128 du TO9 ne sont pas visés ;
+aucune mesure de leur mémoire, de leur \code{EXEC} ou de leurs messages
+n'est consignée, et ce manuel n'affirme rien à leur sujet.
+
+\paragraph{Saisie automatique.} dcmoto tape le contenu du presse-papiers
+(Fichier, \enquote{Simuler le clavier}) selon deux modes, \enquote{après
+chaque ligne} et \enquote{après chaque caractère}. Constats consignés :
+le mode \enquote{après chaque ligne} est fiable pour un programme ; un
+caractère peut être perdu en tête de la ligne qui suit une commande
+ayant affiché un résultat (le programme exporté n'en contient pas) ; le
+menu du TO9 n'accepte la touche qu'en mode \enquote{après chaque
+caractère}, et la dernière frappe peut se perdre ; tant qu'une frappe
+n'est pas lue, la boîte de simulation reste ouverte. La vérification en
+tient compte (section~\ref{sec:basic-thomson-verif}).
+
+\paragraph{Lecture de l'écran : mise au point seulement.} Pour relever
+ces valeurs et suivre la saisie, l'écran texte du BASIC a été lu
+\textbf{exactement}, en comparant chaque caractère de 8×8~points de la
+capture à des \textbf{motifs appris} sur des écrans connus ; l'OCR
+tesseract, installé par l'utilisateur, a servi à repérer les menus et
+les boîtes de dialogue de dcmoto (ADR-050, message du commit
+\code{a31642a}). Ces deux outils n'ont servi qu'à la \textbf{mise au
+point} et ne sont pas dans le dépôt : la cible \code{thomson-basic} de
+\crate{sprite-verify} ne lit pas l'écran texte, ne dépend pas de
+tesseract, repère les fenêtres de dcmoto par leur titre
+(\code{xwininfo}) et \textbf{compare des pixels} au modèle
+(section~\ref{sec:basic-thomson-verif}).
+
+% ---------------------------------------------------------------------------
+\subsection{Vérification des Thomson dans dcmoto}
+\label{sec:basic-thomson-verif}
+
+La cible \code{thomson-basic} de \crate{sprite-verify}
+(\fichier{crates/sprite-verify/src/thomson\_basic.rs},
+section~\ref{sec:verif-thomson-basic}) exécute le programme \emph{tel
+que l'utilisateur le reçoit}, \textbf{tapé par dcmoto} lui-même, dans
+six cas (\code{CASES}) : MO5, TO8 en attributs, bitmap~4 et bitmap~16,
+TO9 en attributs, et MO5 de nouveau avec \code{data=decimal}. Elle
+réutilise l'infrastructure de la cible \code{thomson}
+(section~\ref{sec:verify-thomson} : Xephyr isolé, préfixe wine jetable,
+pilote souris \code{DRIVER\_PY}, modèle des banques \code{draw},
+\code{pixel}, \code{fill}, projet \code{test\_project}), rendue
+\code{pub(crate)} par ce commit, qui ajoute au pilote les commandes
+\code{simkb} et \code{simclose}.
+
+\begin{enumerate}
+  \item \textbf{Projet et export.} Projet de test de la cible
+    \code{thomson} (sprite 24×12, 16×12 en bitmap~16), complété d'une
+    frame~1 dont les points tels que $(x + y) \bmod 3 = 0$ deviennent
+    transparents ; export par \code{run\_export\_with} avec
+    \code{exemple=non} (et \code{data=decimal} dans le dernier cas).
+  \item \textbf{Lignes ajoutées.} Le \code{END} devient \code{GOTO}
+    \textit{dernier numéro} $+ 10$, et des lignes sont ajoutées après
+    les \code{DATA} : sélection de la banque forme (\code{POKE
+    \&HA7C0,PEEK(\&HA7C0) OR 1}, ou \hex{\&HE7C3}), \code{FOR I=…:POKE
+    I,v:NEXT I} sur les 8\,000~octets de l'écran, de même pour la banque
+    couleur (\code{AND 254}) --- \textbf{tout l'écran} prend un fond
+    connu (octets de \code{fill}), soit 16\,000~\code{POKE} ---, retour
+    à la banque forme, puis les appels : frames~0 et~1 en (ligne, unité)
+    (20,~2) et (101,~20) ; hors de l'écran à droite (unité $41 - w$,
+    ligne~60), en bas (ligne $201 - h$) et à $x$ démesuré (unité~45) ;
+    hors table (sprite~5, puis frame~7) en (140,~10) ; zone de fond en
+    (40,~28) : frame~0 sans sauvegarde, frame~1 sauvée dans le tampon~0
+    4~lignes plus bas, deux restaurations (\code{POKE B+9,0:EXEC B+2}),
+    frame~1 sauvée $h + 6$~lignes plus bas et laissée ; enfin une boucle
+    \code{GOTO} sur elle-même. Le programme complet est écrit dans
+    \fichier{verif-<cas>.bas}.
+  \item \textbf{Démarrage et frappe.} dcmoto (sans cartouche : les
+    \fichier{.rom} de sa copie de travail sont retirés) est lancé sous
+    wine ; le pilote choisit la machine (\code{machine}) et fait un
+    démarrage à froid (\code{coldboot}). Sur TO8 et TO9, la touche du
+    menu (\code{2} ou \code{4}) est envoyée \textbf{deux fois}, en mode
+    caractère par caractère (\code{simkb slow}) : le TO9 ignore une
+    touche trop précoce, et une seconde frappe arrivée dans le BASIC
+    (ligne réduite à un chiffre) est sans effet. Puis le programme, en
+    fins de ligne CR~LF, précédé d'une ligne vide et suivi de
+    \code{RUN}, est tapé en mode \enquote{après chaque ligne}
+    (\code{simkb fast}) ; sur TO9, \textbf{Entrée est doublée} après
+    \code{RUN}, la dernière frappe pouvant se perdre. Le texte passe par
+    le presse-papiers de l'affichage isolé : \code{CLIP\_PY}, script
+    Python (\code{tkinter}) lancé par \code{python3 -I}, le tient 20~s ;
+    la commande \code{simkb} ouvre Fichier, Simuler le clavier, choisit
+    le mode et clique \enquote{Simuler avec le presse-papier}.
+  \item \textbf{Captures.} Toutes les 10~s, \code{import} capture
+    l'écran Xephyr, \code{xwininfo} donne l'origine de la fenêtre
+    principale, et l'écran entier ($320 \times 200$, ou $160 \times 200$
+    en bitmap~16) est comparé \textbf{pixel par pixel} au modèle,
+    échantillonné comme dans la cible \code{thomson} (tolérance 6 par
+    composante), jusqu'à l'égalité ou 600~s. Après 60~s, la commande
+    \code{simclose} ferme une fois la boîte de simulation si elle traîne
+    (bouton Abandonner) : sur MO5, une frappe en trop n'est jamais lue
+    pendant l'exécution, et la boîte recouvrirait l'écran ; son absence
+    n'est pas une erreur.
+  \item \textbf{Modèle.} Deux banques de 8\,000~octets remplies du fond,
+    puis \code{draw} pour les quatre frames qui doivent rester (deux
+    positions, frame~0 de la zone de fond, dernière frame~1), à partir
+    des frames encodées comme dans le bloc ; les appels refusés ne
+    doivent rien changer. Couleurs : \code{PALETTE16} sur MO5,
+    \code{EF9369} et les codes de la palette du projet sur TO8 et TO9.
+\end{enumerate}
+
+La variable \code{THOMSON\_BASIC\_ONLY=<machine dcmoto>} (\code{mo5},
+\code{to8}, \code{to9}) restreint la cible aux cas de cette machine,
+pour la mise au point.
+
+Résultat (28~novembre 2026, consigné dans \code{[thomson-basic]}) :
+\textbf{0~pixel différent} dans les six cas --- MO5 en \code{DATA}
+hexadécimales et décimales, TO8 en attributs, bitmap~4 et bitmap~16,
+TO9 --- après 110 à 160~s de frappe, de chargement et d'exécution. Cela
+vérifie la saisie du texte tel quel, \code{CLEAR} au haut de la mémoire
+relevé, le chargeur et ses sommes dans les deux formes, l'exécution d'un
+bloc indépendant de la position à une adresse non alignée, la palette et
+le mode écrits par le programme sur TO8, les quatre variantes, les refus
+(hors écran, hors table) et la sauvegarde du fond sur deux banques
+(sauvegarde par-dessus un sprite, double restauration, affichage sauvé
+laissé). Les programmes d'exemple (sprite 24×16 à deux frames
+disjointes) ont été tapés de la même façon sur MO5 (avec tampon et avec
+\code{fonds=0}, effacement par \code{CLS}) et sur TO8, huit captures
+chacun : jamais les deux moitiés ensemble, aucune trace.
+
+\paragraph{Ce qui n'est pas vérifié.} Le TO7/70 (cartouche BASIC
+absente de dcmoto ; même programme que le TO8 en BASIC~1.0, haut de la
+mémoire supposé, statut \code{Experimental}) ; le matériel réel ; un
+programme ou un bloc proche des limites (16~Kio, mémoire libre) : le
+contrôle de \code{program} est une estimation, non mesurée ; plusieurs
+sprites qui se chevauchent ; la durée de l'attente de l'exemple. Le
+programme est vérifié tapé, non chargé depuis une cassette ou une
+disquette, l'exporteur n'en produisant pas.
+
+% ---------------------------------------------------------------------------
+\subsection{Tests de la tranche Thomson}
+\label{sec:basic-thomson-tests}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Tests ajoutés avec l'export BASIC des Thomson (quatre
+    attributs \code{\#[test]} de \crate{sprite-formats}).}
+  \label{tab:basic-thomson-tests}
+  \begin{tabularx}{\linewidth}{@{}p{5.6cm}X@{}}
+    \toprule
+    Test (fichier) & Vérifie \\
+    \midrule
+    \code{basic::thomson::tests::}\allowbreak\code{blob\_layout} (\fichier{basic/thomson.rs}) & vecteur du tableau~\ref{tab:vec-ts} : bloc fini en \hex{0xDFFF}, table, frames ; \code{slot\_size} = 7 ; trois tampons (en-tête \hex{00 11 00 07 03}, fiches à zéro) ; en-tête nul sans tampon ; base MO5 sous \hex{0xA000} ; refus (aucun sprite, frame de 3~octets, bloc de plus de 16~Kio) \\
+    \code{basic::thomson::tests::}\allowbreak\code{programs} (\fichier{basic/thomson.rs}) & MO5 sans tampon : \code{10 REM ESSAI E}, \code{CLEAR 300,}$B-1$, \code{FOR F=0 TO 1:CLS}, \code{POKE B+5,0:POKE B+6,152:POKE B+7,99:POKE B+8,F:POKE B+9,255:EXEC B}, pas de \code{E7DC}, tout en majuscules ; TO8 bitmap~16, palette, deux tampons, décimal : \code{POKE \&HE7DB,0}, ligne de palette, \code{POKE \&HE7DC,123}, \code{READ K:S=0}, \code{POKE B+9,0:EXEC B+2}, $x = 76$, tampons en fin de bloc ; refus d'un premier numéro de 63\,990 \\
+    \code{basic::thomson::tests::}\allowbreak\code{code\_matches\_vasm\_and\_}\allowbreak\code{is\_position\_independent} (\fichier{basic/thomson.rs}) & quatre variantes $\times$ deux origines (\hex{\$0000}, \hex{\$1234}) : sortie de vasm = \code{Variant::code()} ; vasm cherché dans \code{VASM6809}, le \code{PATH}, puis \fichier{\textasciitilde/Logiciels/vbcc/bin/vasm6809\_oldstyle} ; sans vasm, rien n'est comparé \\
+    \code{export::tests::}\allowbreak\code{thomson\_basic\_exports} (\fichier{export.rs}) & six couples machine/mode (MO5, TO7/70, TO8 en trois modes, TO9) : \code{CLEAR 300,} ou \code{POKE \&HE7DC,0}, \code{33}, \code{123} ; \code{POKE B+9,0:EXEC B+2} ; majuscules ; \code{E7DB} sur TO8 et TO9 seulement ; TO7 d'origine non pris en charge ; TO7/70 \code{Experimental} ; \code{fonds=0} : \code{:CLS}, sans \code{EXEC B+2} ; \code{ligne=1000}, \code{pas=5}, \code{exemple=non}, \code{data=decimal} ; refus de \code{adresse=1000}, \code{frames=2-3}, \code{exemple=parfois}, \code{fonds=17}, \code{ligne=64000} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Ces quatre tests ont été exécutés le 29~novembre 2026 pour cette
+rédaction (\code{cargo test -p sprite-formats -{}-lib thomson},
+\code{vasm6809\_oldstyle} étant dans le \code{PATH}, donc avec
+comparaison réelle du code ; 7~tests retenus par le filtre, dont les
+trois tests Thomson antérieurs, 0~échec). S'y ajoute la couverture
+générique : \code{every\_editable\_mode\_has\_png\_and\_a\_native\_exporter}
+exécute deux fois chaque exporteur compatible sur le projet de test de
+chaque mode et exige des fichiers identiques. La cible
+\code{thomson-basic} de \crate{sprite-verify} n'a pas de test unitaire ;
+elle demande dcmoto, wine, Xephyr, XTest et Python avec \code{tkinter}.
+
+\paragraph{Réutiliser la tranche Thomson.} Quand le processeur adresse
+la mémoire relativement au PC, écrire un préambule \textbf{indépendant
+de la position} et une table à \textbf{décalages} : le bloc se place
+alors au plus haut sans relogement, et un assemblage à deux origines non
+alignées le prouve ; quand le BASIC n'appelle le code machine que sans
+paramètre, placer les paramètres juste après des points d'entrée de
+taille fixe ; quand l'émulateur sait taper un texte, livrer le programme
+en texte et le faire taper pour la vérification, après avoir relevé ses
+pertes de frappe ; relever le haut de la mémoire et la mémoire libre
+dans l'émulateur plutôt que de les supposer, et dire lesquelles restent
+supposées.
+
 \subsection{Suite}
 \label{sec:basic-next}
 
@@ -11003,10 +12108,16 @@ Coupé l'a suivi, à la demande de l'utilisateur, dans les familles~A
 MODE~1 à~4, avec la sauvegarde du fond dès le départ, un bloc exécuté en
 \hex{\&8000} sans relogement, une disquette \code{.mgt} tokenisée par
 l'éditeur d'après des fichiers enregistrés par la ROM et une
-vérification dans SimCoupe (section~\ref{sec:basic-sam-archi}). Restent
-les machines que la proposition ne retient qu'à la demande de
-l'utilisateur (Thomson, Enterprise, DAI, Archimedes, PC,
-Next\dots) ; la double haute résolution de l'Apple //e viendra plus tard
+vérification dans SimCoupe (section~\ref{sec:basic-sam-archi}). Les
+Thomson ont suivi, à la demande de l'utilisateur, dans la famille~A
+(\code{POKE} puis \code{EXEC}) sur MO5, TO7/70, TO8 et TO9, avec la
+sauvegarde du fond dès le départ, un bloc 6809 indépendant de la
+position placé sous le haut de la mémoire du BASIC~1.0, un programme
+livré en texte et une vérification dans dcmoto, qui le tape lui-même
+(section~\ref{sec:basic-thomson-archi}) ; le TO7/70 reste
+\enquote{expérimental}. Restent les machines que la proposition ne
+retient qu'à la demande de l'utilisateur (Enterprise, DAI, Archimedes,
+PC, Next\dots) ; la double haute résolution de l'Apple //e viendra plus tard
 (section~\ref{sec:basic-a2-tests}). Le défaut $x \geq 896$ du
 préambule \code{a2b}, relevé pendant la rédaction, a été corrigé le même
 jour et sa correction vérifiée dans MAME
@@ -11017,5 +12128,6 @@ exporteur BASIC est section~\ref{sec:ajout-basic}, complétée par les
 sections~\ref{sec:basic-zx-reuse}, \ref{sec:basic-msx-reuse},
 \ref{sec:basic-msx-a-tests}, \ref{sec:basic-c64-tests},
 \ref{sec:basic-ql-tests}, \ref{sec:basic-a2-tests},
-\ref{sec:basic-oric-tests} et~\ref{sec:basic-sam-tests}, et, pour
+\ref{sec:basic-oric-tests}, \ref{sec:basic-sam-tests}
+et~\ref{sec:basic-thomson-tests}, et, pour
 la sauvegarde du fond, par la section~\ref{sec:ajout-basic-fonds}.

@@ -6,8 +6,9 @@
 //! tampons de fond) est **indépendant de la position** : le 6809 adresse
 //! les variables, la table et les tampons relativement au PC, et la table
 //! porte des décalages. L'export le place donc juste sous le haut de la
-//! mémoire du BASIC 1.0 (`&H9FFF` sur MO5, `&HDFFF` sur TO7/70, TO8 et TO9,
-//! relevés dans dcmoto), protégé par `CLEAR`. Quatre variantes assemblées :
+//! mémoire du BASIC 1.0 (`&H9FFF` sur MO5, `&HDFFF` sur TO8 et TO9, relevés
+//! dans dcmoto ; `&HDFFF` supposé sur TO7/70, dont la cartouche BASIC n'est
+//! pas disponible, comme sur le TO8 en BASIC 1.0), protégé par `CLEAR`. Quatre variantes assemblées :
 //! [`Variant`].
 //!
 //! - `EXEC b` affiche : `POKE b+4,sprite : POKE b+5,INT(x/256) : POKE
@@ -353,9 +354,9 @@ pub enum Variant {
     Mo5Attr,
     /// TO7/70, TO8, TO9, attributs 8×1 (écran en `$4000`, banque `$E7C3`).
     ToAttr,
-    /// TO8, bitmap 4.
+    /// Bitmap 4 (TO8, seule machine qui le propose ici).
     ToBitmap4,
-    /// TO8, bitmap 16.
+    /// Bitmap 16 (TO8, seule machine qui le propose ici).
     ToBitmap16,
 }
 
@@ -588,7 +589,8 @@ pub struct Generated {
 
 /// Mémoire libre du BASIC 1.0 au démarrage (`FRE(0)` relevé dans dcmoto :
 /// MO5 31 008, TO8 30 883, TO9 30 869 octets) : borne du programme et du
-/// bloc réunis.
+/// bloc réunis. Par prudence, la plus petite valeur des TO (celle du TO9)
+/// sert pour tous, TO8 et TO7/70 compris.
 fn free_memory(top: u16) -> usize {
     if top == 0x9FFF { 31_008 } else { 30_869 }
 }

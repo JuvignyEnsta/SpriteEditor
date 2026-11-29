@@ -6791,7 +6791,7 @@ impl Exporter for ThomsonBasic {
     }
     fn description(&self) -> &'static str {
         "Programme BASIC 1.0 texte (.bas, majuscules) à saisir ou à faire taper par dcmoto : CLEAR sous le \
-         bloc (juste sous &H9FFF sur MO5, &HDFFF sur TO7/70, TO8 et TO9), CLS, TO8/TO9 : palette et mode \
+         bloc (juste sous &H9FFF sur MO5, &HDFFF sur TO8 et TO9, supposé aussi sur TO7/70), CLS, TO8/TO9 : palette et mode \
          vidéo, chargeur des DATA (somme de contrôle par ligne) qui copie le préambule ts (6809, \
          indépendant de la position), la routine de thomson-asm, la table et les frames thomson-linear ; \
          POKE B+4 sprite, B+5/B+6 x en points, B+7 y, B+8 frame, B+9 tampon de fond (255 : aucun), puis \

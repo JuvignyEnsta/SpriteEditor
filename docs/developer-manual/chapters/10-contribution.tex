@@ -175,8 +175,14 @@ machine projette des pages de mémoire à des adresses fixes et qu'aucun
 outil de référence ne tokenise son BASIC, celui du SAM Coupé (bloc placé
 à une adresse qui s'exécute toujours au même endroit, sans relogement ;
 tokeniseur et disquette établis sur des fichiers enregistrés par la ROM
-et figés en vecteurs ; section~\ref{sec:basic-sam-tests}). La première
-tranche de la proposition
+et figés en vecteurs ; section~\ref{sec:basic-sam-tests}) ; quand le
+processeur adresse la mémoire relativement au PC et que le BASIC
+n'appelle le code machine que sans paramètre, celui des Thomson (bloc
+indépendant de la position, table à décalages, placé sous le haut de la
+mémoire relevé dans l'émulateur ; paramètres posés par \code{POKE}
+après deux points d'entrée ; programme en texte tapé par l'émulateur
+pour la vérification ; section~\ref{sec:basic-thomson-tests}). La
+première tranche de la proposition
 (\fichier{docs/requirements/proposition-export-basic.md}, §~4) étant
 faite, une nouvelle machine se choisit parmi celles que l'utilisateur
 demande ; la
@@ -661,7 +667,19 @@ sprites logiciels : un sprite matériel ne touche pas l'écran.
     programme basse résolution qui se termine, exemple DLGR non animé,
     délai de l'exemple par boucle vide non mesuré
     (sections~\ref{sec:basic-a2-memory}, \ref{sec:basic-a2-stub}
-    et~\ref{sec:basic-a2-verif}) ;
+    et~\ref{sec:basic-a2-verif}) ; sur les Thomson (famille~A seulement,
+    le BASIC~1.0 n'ayant pas d'extension), TO7 d'origine non proposé
+    (8~couleurs, mémoire différente), TO7/70 non vérifié et marqué
+    \enquote{expérimental} (cartouche BASIC absente de dcmoto ; haut de
+    la mémoire \hex{\&HDFFF} supposé comme sur le TO8), modes bitmap sur
+    TO8 seulement, BASIC~512 et~128 non visés, $x$ arrondi à l'unité
+    (8~points, 4 en bitmap~16), aucun découpage aux bords (sprite qui
+    déborde refusé), bloc de 16~Kio au plus, place du programme estimée
+    sur son texte avec la mémoire libre du TO9 pour tous les TO (non
+    mesurée près de la limite), livrable en texte seulement (ni cassette
+    ni disquette), délai de l'exemple par boucle vide non mesuré
+    (sections~\ref{sec:basic-thomson-memory}
+    et~\ref{sec:basic-thomson-verif}) ;
   \item interface uniquement en français, chaînes écrites en dur dans le code
     (pas de mécanisme d'internationalisation) ;
   \item pas d'intégration continue (section~\ref{sec:ci}).
@@ -963,6 +981,31 @@ Constatés pendant la rédaction de la partie Apple //e de l'export BASIC
   \item \textbf{commentaire} de \code{basic::apple2::tests::code\_matches\_vasm} :
     il annonçait \enquote{les trois variantes}, alors que le test en
     assemble deux ; il dit maintenant \enquote{Les deux variantes}.
+\end{itemize}
+
+Constatés pendant la rédaction de la partie Thomson de l'export BASIC
+(29~novembre 2026) et \textbf{corrigés} dans la documentation le même
+jour, sans changement du code exécuté :
+\begin{itemize}
+  \item ADR-050 (puce \enquote{Décision (Thomson)}) présentait la lecture
+    de l'écran du BASIC par motifs 8×8 et tesseract comme une partie de
+    la vérification ; la cible \code{thomson-basic} n'en dépend pas : elle
+    compare des pixels et repère les fenêtres par \code{xwininfo}.
+    L'ADR dit désormais que ces outils n'ont servi qu'à la mise au point
+    (section~\ref{sec:basic-thomson-memory}) ;
+  \item la rustdoc de \code{Variant::ToBitmap4} et \code{ToBitmap16}
+    disait \enquote{TO8}, alors que \code{Variant::of} leur associe tout
+    format bitmap quelle que soit la cible ; elle précise maintenant que
+    le TO8 est la seule machine qui les propose ici
+    (section~\ref{sec:basic-thomson-variants}) ;
+  \item la rustdoc de \code{free\_memory} ne disait pas que la mémoire
+    libre du TO9 (30\,869) sert, par prudence, pour tous les TO, TO8
+    (30\,883) et TO7/70 (non mesuré) compris ; elle le dit
+    (section~\ref{sec:basic-thomson-program}) ;
+  \item le haut de la mémoire \hex{\&HDFFF} du TO7/70 était donné comme
+    relevé dans dcmoto (commentaire de module, description de
+    l'exporteur) ; il y est maintenant \emph{supposé}, comme dans
+    \code{[thomson-basic]} (section~\ref{sec:basic-thomson-memory}).
 \end{itemize}
 
 \section{Feuille de route}
@@ -1408,7 +1451,20 @@ un serveur Xephyr commun) et, du \textbf{jalon~5} (en cours d'après le
     71~exporteurs ; 7~tests de plus, 374 au total (exécution du
     28~novembre 2026 sans \crate{sprite-verify}, dont le nombre de tests
     est inchangé) (sections~\ref{sec:basic-sam-archi},
-    \ref{sec:basic-sam-tests} et~\ref{sec:basic-sam-verif}).
+    \ref{sec:basic-sam-tests} et~\ref{sec:basic-sam-verif}) ;
+  \item export BASIC~1.0 des Thomson (28~novembre 2026, commit
+    \code{a31642a}, ADR-050) : \code{thomson-basic} (\code{POKE B+4}
+    à \code{B+9}, puis \code{EXEC B} ; \code{EXEC B+2} restaure le
+    fond), MO5, TO7/70, TO8 (attributs, bitmap~4, bitmap~16) et TO9,
+    sauvegarde du fond comprise ; préambule 6809 \code{ts} indépendant de
+    la position en quatre variantes, contrôlé par vasm à deux origines ;
+    bloc sous le haut de la mémoire du BASIC~1.0 relevé dans dcmoto ;
+    programme en texte, tapé par dcmoto pour la vérification, 0~pixel
+    différent dans six cas ; TO7/70 \enquote{expérimental} ;
+    72~exporteurs ; 4~tests de plus, 378 au total (exécution du
+    29~novembre 2026 sans \crate{sprite-verify}, dont le nombre de tests
+    est inchangé) (sections~\ref{sec:basic-thomson-archi},
+    \ref{sec:basic-thomson-tests} et~\ref{sec:basic-thomson-verif}).
 \end{itemize}
 
 Restent pour le jalon~5, d'après le \fichier{README.md} et l'état réel du
@@ -1491,7 +1547,10 @@ code :
     disquette au lieu de l'injection Lua ; SAM BASIC : bloc de 16 à
     32~Kio (en 49\,152), autres configurations mémoire et autres DOS
     (\code{RAMTOP}, \code{PROG}), \code{CALL} avec 0, 2 ou
-    3~paramètres, SAM Coupé réel ; décodeur indépendant des \fichier{.iff} HAM8 (ou
+    3~paramètres, SAM Coupé réel ; BASIC~1.0 du TO7/70 (cartouche
+    BASIC dans un émulateur qui la fournit, ou machine réelle ; haut de la
+    mémoire à relever), programme Thomson proche des limites de mémoire,
+    Thomson réels ; décodeur indépendant des \fichier{.iff} HAM8 (ou
     \code{ilbmtoppm} corrigé) ; instantanés
     pour vérification manuelle dans Retro Virtual Machine.
   \item[Exports BASIC] la première tranche de la proposition (§~4) est
@@ -1505,13 +1564,15 @@ code :
     machines à sprites logiciels (section~\ref{sec:basic-fonds}), et
     l'Oric Atmos a suivi (familles~A et~B, section~\ref{sec:basic-oric-archi}),
     puis le SAM Coupé (familles~A et~B, MODE~1 à~4,
-    section~\ref{sec:basic-sam-archi}).
+    section~\ref{sec:basic-sam-archi}), puis les Thomson (famille~A,
+    MO5, TO7/70, TO8 et TO9, section~\ref{sec:basic-thomson-archi} ; le
+    TO7 d'origine n'est pas proposé).
     Restent la double haute
     résolution de l'Apple //e en BASIC (effacement de la page auxiliaire
     par une routine du bloc), plans combinés par OU des scènes MSX2 dans la
     famille~D, vérification du QL sous la ROM JS de Sinclair (seule Minerva
     l'a été) et de l'Apple //e avec le DOS~3.3 chargé ; puis, à la
-    demande, Thomson, Enterprise, DAI, Archimedes, PC, Next,
+    demande, Enterprise, DAI, Archimedes, PC, Next,
     Atari ST, Amiga et TI-99/4A ; famille~C par ugBASIC pour ses cibles ;
     CPC Plus (sprites de l'ASIC) ;
     saisie des options dans la boîte d'export de l'application ;

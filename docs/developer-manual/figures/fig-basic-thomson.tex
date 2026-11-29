@@ -1,0 +1,132 @@
+% Export BASIC 1.0 des Thomson (famille A) : chaîne d'export, place du bloc
+% dans la mémoire du BASIC, disposition du bloc indépendant de la position
+% et chemin d'un appel EXEC. Sources : crates/sprite-formats/src/export.rs
+% (thomson_basic_export, thomson_basic_setup, ThomsonBasic),
+% basic/thomson.rs (TS_STUB, Variant, slots_at, blob, program,
+% free_memory), asm.rs (thomson_draw_routine) ; hauts de mémoire, FRE(0)
+% et messages : section [thomson-basic] de docs/hardware/verification.md
+% (relevés dans dcmoto 2026.01.14). Décalages des étiquettes : listing
+% vasm6809_oldstyle -L de « org $0000 » suivi de Variant::source() pour
+% Mo5Attr (binaire identique à TS_MO5_ATTR ; mêmes décalages pour ToAttr
+% et ToBitmap4 jusqu'à la routine ; ToBitmap16 : 2 octets de moins à
+% partir de $4E). Codage de « leax ts_table,pcr » : même listing, octets
+% identiques assemblés en $0000 et en $1234. Mémoire hors échelle.
+\begin{tikzpicture}[
+    step/.style={draw, rounded corners=2pt, fill=classhead, align=center,
+      font=\scriptsize, text width=#1, minimum height=1.1cm},
+    step/.default=2.9cm,
+    outf/.style={draw, rounded corners=2pt, fill=traithead, align=center,
+      font=\scriptsize, text width=3.6cm, minimum height=0.5cm},
+    arr/.style={-{Stealth[length=4pt]}, thick},
+    mem/.style={draw, font=\tiny, align=center, minimum height=0.9cm,
+      inner sep=1pt, anchor=south west},
+    adr/.style={font=\tiny\ttfamily, anchor=north, inner sep=1pt},
+    blk/.style={draw, font=\tiny, align=center, minimum height=0.95cm,
+      inner sep=1pt, anchor=south west},
+    flow/.style={draw, rounded corners=2pt, align=center, font=\scriptsize,
+      text width=#1, minimum height=0.8cm},
+    flow/.default=3.0cm,
+    note/.style={font=\tiny, align=left, inner sep=1pt}]
+
+  % ---------------------------------------------------------------- chaîne
+  \node[step=2.4cm] (p0) at (1.3,13.6) {projet conforme\\\texttt{run\_export\_with}\\(options vérifiées)};
+  \node[step=3.8cm] (p1) at (5.1,13.6) {\texttt{thomson\_basic\_export}\\\texttt{thomson\_basic\_setup}, \texttt{Variant::of}\\frames \texttt{thomson-linear} ;\\TO8, TO9 : palette EF9369, \texttt{\$E7DC}};
+  \node[step=4.6cm] (p2) at (9.8,13.6) {\texttt{basic::thomson::program}\\\texttt{blob} : base $=$ haut $+ 1 -$ taille ;\\code de la variante, table à décalages,\\frames, tampons ; texte en hex. et en déc.\\$\to$ le plus court (en caractères)};
+  \node[outf] (o1) at (15.2,14.1) {\texttt{<base>.bas} (texte, majuscules)};
+  \node[outf] (o2) at (15.2,13.1) {manifeste (appel, bloc, tampons)};
+  \draw[arr] (p0) -- (p1);
+  \draw[arr] (p1) -- (p2);
+  \foreach \o in {o1,o2} \draw[arr] (p2.east) -- (\o.west);
+
+  % ------------------------------------------------- mémoire (hors échelle)
+  \node[font=\footnotesize\bfseries, anchor=south west] at (0,11.75)
+    {Mémoire du BASIC~1.0 (hors échelle) : le bloc finit au haut de la mémoire};
+  \foreach \x/\w/\t/\f in {
+      0.00/4.20/{programme BASIC, variables,\\chaînes (\texttt{CLEAR 300,\dots})}/traithead,
+      4.20/3.40/{libre}/white,
+      7.60/4.60/{\textbf{bloc} : code, table, frames,\\tampons (indépendant de la position)}/classhead,
+      12.20/4.80/{au-delà : refusé par \texttt{CLEAR}\\(MO5 \enquote{Error 7}, TO \enquote{?OM Error})}/warnbg} {
+    \pgfmathsetmacro{\tw}{\w-0.04}
+    \node[mem, minimum width=\w cm, text width=\tw cm, fill=\f] at (\x,10.75) {\t};
+  }
+  \node[adr, text width=2.4cm, align=center] at (7.60,10.75) {$B$\\(\texttt{CLEAR 300,}$B-1$)};
+  \node[adr, text width=3.4cm, align=center] at (12.20,10.75) {haut $+ 1$ :\\\&HA000 (MO5), \&HE000 (TO)};
+  \node[note, anchor=north west, text width=6.6cm] at (0.0,10.25)
+    {haut de la mémoire relevé dans dcmoto : \&H9FFF sur MO5, \&HDFFF sur
+     TO7/70, TO8 et TO9 (BASIC~1.0) ; \texttt{program} exige texte
+     $+ 1\,024 +$ bloc $\leq$ \texttt{FRE(0)} au démarrage (31\,008 sur MO5,
+     30\,869 retenu pour les TO).};
+  \node[note, anchor=north west, text width=6.2cm] at (12.2,10.25)
+    {$B = \text{haut} + 1 - \text{taille}$, sans alignement : le code ne
+     contient aucune adresse interne absolue ; bloc de 16~Kio au plus.};
+
+  % --------------------------------------------------- détail du bloc
+  \node[font=\footnotesize\bfseries, anchor=south west] at (0,8.20)
+    {Bloc en $B$ : préambule \texttt{ts} et routine (465~octets en attributs), décalages en hexadécimal};
+  \foreach \x/\w/\o/\t/\f in {
+      0.00/1.20/000/{\texttt{bra ts\_draw}\\\texttt{EXEC} $B$}/classhead,
+      1.20/1.20/002/{\texttt{bra ts\_r0}\\\texttt{EXEC} $B$+2}/classhead,
+      2.40/1.30/004/{\texttt{ts\_par}\\6 octets\\$B$+4 à +9}/notebg,
+      3.70/1.15/00A/{\texttt{ts\_r0} :\\\texttt{lbra}\\\texttt{ts\_rest}}/classhead,
+      4.85/1.45/00D/{\texttt{ts\_draw} :\\contrôles, fond,\\appel de la routine}/classhead,
+      6.30/1.15/0BE/{\texttt{ts\_rest}}/classhead,
+      7.45/1.10/0E4/{\texttt{ts\_slot}}/classhead,
+      8.55/1.25/109/{\texttt{ts\_copy},\\\texttt{ts\_plane}}/classhead,
+      9.80/1.15/155/{variables\\\texttt{ts\_data}\dots}/notebg,
+      10.95/1.05/15E/{en-tête\\tampons}/appnode,
+      12.00/1.55/163/{\texttt{th\_draw\_attr}\\(\texttt{thomson-asm})}/traithead,
+      13.55/0.85/1D1/{table}/enumhead,
+      14.40/0.90/{}/{frames}/traithead} {
+    \pgfmathsetmacro{\tw}{\w-0.04}
+    \node[blk, minimum width=\w cm, text width=\tw cm, fill=\f] at (\x,7.2) {\t};
+    \node[adr] at (\x,7.2) {\o};
+  }
+  \node[blk, minimum width=1.7cm, text width=1.66cm, fill=white, dashed] at (15.30,7.2) {tampons\\(non chargés)};
+  \node[note, anchor=north west, text width=5.2cm] at (9.8,6.75)
+    {en-tête (\texttt{slots\_at()} = \$15E, \$15C en bitmap~16) :
+     décalage des tampons depuis \texttt{ts\_table} (mot, poids fort
+     d'abord), taille d'une fiche (mot), nombre (octet), écrits par
+     \texttt{blob}};
+  \node[note, anchor=north west, text width=4.4cm] at (2.4,6.75)
+    {paramètres posés par \texttt{POKE} : sprite, $x$ (poids fort, poids
+     faible), $y$, frame, tampon (255 au chargement : sans fond)};
+
+  % ------------------------------------------- indépendance de la position
+  \node[font=\footnotesize\bfseries, anchor=south west] at (0,5.05)
+    {Indépendance de la position : adresses relatives au PC, décalages dans la table};
+  \node[draw, fill=white, font=\tiny\ttfamily, anchor=north west, align=left, inner sep=3pt] at (0,4.95)
+    {\$014 : 30 8D 01 B9\ \ \ \ \textrm{\itshape leax ts\_table,pcr}\\
+     \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textrm{\itshape PC suivant (\$018) + \$01B9 = \$1D1 = ts\_table}\\
+     \$047 : 10 AF 8D 01 09\ \textrm{\itshape sty ts\_data,pcr\ \ (\$04C + \$0109 = \$155)}\\
+     \$090 : 17 00 51\ \ \ \ \ \ \textrm{\itshape lbsr ts\_slot\ \ (\$093 + \$0051 = \$0E4)}};
+  \node[note, anchor=north west, text width=8.6cm] at (8.2,4.95)
+    {Les mêmes octets conviennent à toute adresse : \texttt{code\_matches\_vasm\_and\_is\_position\_independent}
+     assemble chaque variante en \$0000 et en \$1234 et exige deux fois le
+     code de \texttt{Variant::code()}. La table donne, pour chaque sprite,
+     le décalage de ses frames depuis \texttt{ts\_table} (\texttt{leay
+     ts\_table,pcr} puis \texttt{leay d,y}) ; les seules adresses absolues
+     sont celles du matériel : registre de banque (\$A7C0, \$E7C3) et octet
+     fort de l'écran (\texttt{adca \#\$00} ou \texttt{\#\$40}).};
+
+  % --------------------------------------------------------- flux d'appel
+  \node[font=\footnotesize\bfseries, anchor=south west] at (0,2.75) {Appels};
+  \node[flow=3.3cm, fill=traithead] (a1) at (1.85,2.0) {\texttt{POKE B+4} \dots{} \texttt{B+9}\\puis \texttt{EXEC B}};
+  \node[flow=3.3cm, fill=traithead] (a2) at (1.85,0.6) {\texttt{POKE B+9,t :}\\\texttt{EXEC B+2}};
+  \node[flow=2.6cm, fill=classhead] (e1) at (5.3,2.0) {\texttt{bra ts\_draw}};
+  \node[flow=2.6cm, fill=classhead] (e2) at (5.3,0.6) {\texttt{bra ts\_r0}\\$\to$ \texttt{lbra ts\_rest}};
+  \node[flow=3.2cm, fill=classhead] (c1) at (8.95,2.0) {\texttt{pshs cc,\dots,u},\\\texttt{orcc \#\$50} ; sprite,\\frame, bords ; 40$y$ par \texttt{mul}};
+  \node[flow=3.2cm, fill=classhead] (c2) at (8.95,0.6) {\texttt{pshs}, \texttt{orcc \#\$50} ;\\\texttt{ts\_slot} ; fiche\\pleine ?};
+  \node[flow=3.3cm, fill=enumhead] (d1) at (12.7,2.0) {$t <$ nombre : fiche,\\\texttt{ts\_copy} écran $\to$ fiche ;\\puis \texttt{lbsr th\_draw\_\dots}};
+  \node[flow=3.3cm, fill=enumhead] (d2) at (12.7,0.6) {indicateur à 0,\\\texttt{ts\_copy} fiche $\to$ écran\\(forme puis couleur)};
+  \node[flow=2.3cm, fill=notebg] (k) at (15.9,1.3) {\texttt{puls cc,\dots,u,pc}\\retour au\\BASIC};
+  \draw[arr] (a1) -- (e1);
+  \draw[arr] (a2) -- (e2);
+  \draw[arr] (e1) -- (c1);
+  \draw[arr] (e2) -- (c2);
+  \draw[arr] (c1) -- node[note, above] {admis} (d1);
+  \draw[arr] (c2) -- node[note, above] {oui} (d2);
+  \draw[arr] (d1.east) -- (k);
+  \draw[arr] (d2.east) -- (k);
+  \draw[arr] (c1.north) -- ++(0,0.25) -| node[note, above, pos=0.25] {refusé : rien n'est dessiné ni sauvé} (k.north);
+  \draw[arr] (c2.south) -- ++(0,-0.25) -| node[note, below, pos=0.25] {non, ou $t \geq$ nombre de tampons : rien} (k.south);
+\end{tikzpicture}

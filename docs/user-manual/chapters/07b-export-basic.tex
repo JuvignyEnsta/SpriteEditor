@@ -14,9 +14,9 @@ charger tel quel dans un émulateur ou sur la machine, le recopier au
 clavier, ou y ajouter son propre programme.
 
 \begin{verif}[État au 28 novembre 2026]
-Huit machines sont traitées pour l'instant, avec seize exporteurs
-\textbf{validés par émulateur}
-(section~\ref{sec:basic-verif}) :
+Neuf machines sont traitées pour l'instant, avec dix-sept exporteurs
+\textbf{validés par émulateur} (l'un d'eux restant \enquote{expérimental}
+sur le TO7/70 ; section~\ref{sec:basic-verif}) :
 \begin{itemize}
   \item l'\textbf{Amstrad CPC} (464, 664 et 6128, modes 0, 1 et~2) :
     \id{cpc-basic} et \id{cpc-basic-ext} (cpcec,
@@ -61,7 +61,13 @@ Huit machines sont traitées pour l'instant, avec seize exporteurs
     \texttt{CALL b,sprite,x,y,frame} (famille~A), et \id{sam-basic-ext},
     qui l'enveloppe dans les procédures \texttt{sprite}, \texttt{spritef}
     et \texttt{efface} (famille~B) ; SimCoupe, disquette \fichier{.mgt}
-    tokenisée par l'éditeur ; section~\ref{sec:basic-sam}.
+    tokenisée par l'éditeur ; section~\ref{sec:basic-sam} ;
+  \item les \textbf{Thomson} MO5, TO8 (attributs, bitmap~4 et~16) et TO9
+    (attributs), en BASIC~1.0 : \id{thomson-basic}, routine 6809 en
+    \texttt{DATA} appelée par \texttt{EXEC B}, paramètres par
+    \texttt{POKE} (famille~A) ; dcmoto, programme tapé par la simulation
+    du clavier ; TO7/70 expérimental (non essayé), TO7 d'origine non
+    proposé ; section~\ref{sec:basic-thomson}.
 \end{itemize}
 Depuis la \textbf{seconde tranche} (même date), les exporteurs de sprites
 logiciels (CPC, Spectrum, modes bitmap du MSX, QL, Apple~//e)
@@ -95,8 +101,9 @@ de quatre façons, appelées \emph{familles} dans la suite
       CPC : \id{cpc-basic} ; Spectrum : \id{zx-basic} ; MSX (modes
       bitmap) : \id{msx-basic} ; C64 : \id{c64-basic} ; QL :
       \id{ql-basic} ; Apple~//e : \id{a2-basic} ; Oric :
-      \id{oric-basic} ; SAM Coupé : \id{sam-basic} ; validés par
-      émulateur \\
+      \id{oric-basic} ; SAM Coupé : \id{sam-basic} ; Thomson :
+      \id{thomson-basic} (\texttt{EXEC}) ; validés par émulateur
+      (\id{thomson-basic} expérimental sur TO7/70) \\
     \textbf{B.} Extension du BASIC & même chargeur, mais la routine
       devient une \textbf{nouvelle instruction} du BASIC, quand la machine
       le permet (CPC : commande RSX \texttt{|SPRITE} ; QL : procédure
@@ -121,7 +128,9 @@ de quatre façons, appelées \emph{familles} dans la suite
 \end{table}
 
 Le MSX et le Commodore~64 sont faits, en familles~D et~A, le Sinclair QL,
-l'Apple~//e, l'Oric Atmos et le SAM Coupé en familles~A et~B. Les autres machines de l'éditeur sont
+l'Apple~//e, l'Oric Atmos et le SAM Coupé en familles~A et~B, les Thomson
+en famille~A seulement (leur BASIC~1.0 n'a pas de mécanisme
+d'extension). Les autres machines de l'éditeur sont
 envisagées plus tard ; rien de cela n'est disponible dans cette
 version.
 
@@ -141,8 +150,9 @@ Tous les exports BASIC suivent les mêmes principes :
     \fichier{.mgt} pour le SAM Coupé) ; la famille~C ne produit que le
     source, que le compilateur transforme lui-même en fichier chargeable,
     le QL que le texte, que le SuperBASIC charge directement
-    (\texttt{LRUN}), et l'Apple~//e que le texte, à taper ou à coller
-    dans un émulateur ;
+    (\texttt{LRUN}), l'Apple~//e que le texte, à taper ou à coller
+    dans un émulateur, et les Thomson que le texte, à taper ou à faire
+    taper par dcmoto ;
   \item pour les familles A, B et~C, une même interface pour
     l'utilisateur du BASIC : numéro de sprite, abscisse, ordonnée, numéro
     de frame (sur C64, la famille~A demande en plus le numéro du sprite
@@ -158,7 +168,8 @@ Tous les exports BASIC suivent les mêmes principes :
     BASIC (\texttt{MEMORY} sur CPC, \texttt{CLEAR} sur Spectrum et sur
     MSX, \texttt{POKE 52} et \texttt{POKE 56} sur C64, \texttt{RESPR} sur
     QL, \texttt{HIMEM:} sur Apple~//e, \texttt{HIMEM} sur Oric,
-    \texttt{CLEAR} sur SAM Coupé), et un refus clair si le bloc ou
+    \texttt{CLEAR} sur SAM Coupé, \texttt{CLEAR 300,\ldots} sur
+    Thomson), et un refus clair si le bloc ou
     le programme ne tient pas (sur QL, c'est
     \texttt{RESPR} qui choisit l'adresse, à l'exécution) ;
   \item pour les sprites logiciels (familles A, B et~C), des
@@ -186,9 +197,9 @@ routines gardent ce décor dans des \textbf{tampons de fond}
 (figure~\ref{fig:basic-fond}). Cela concerne \id{cpc-basic},
 \id{cpc-basic-ext}, \id{zx-basic}, \id{zx-boriel}, \id{msx-basic},
 \id{ql-basic}, \id{ql-basic-ext}, \id{a2-basic}, \id{a2-basic-ext},
-\id{oric-basic}, \id{oric-basic-ext}, \id{sam-basic} et
-\id{sam-basic-ext} (ces quatre derniers ont eu la sauvegarde du fond dès
-leur première version) ; les sprites matériels (\id{msx-basic-sprites}, \id{c64-basic-sprites},
+\id{oric-basic}, \id{oric-basic-ext}, \id{sam-basic},
+\id{sam-basic-ext} et \id{thomson-basic} (ces cinq derniers ont eu la
+sauvegarde du fond dès leur première version) ; les sprites matériels (\id{msx-basic-sprites}, \id{c64-basic-sprites},
 \id{c64-basic}) ne modifient pas l'écran et n'en ont pas besoin.
 
 \begin{figure}[htbp]
@@ -263,6 +274,8 @@ et dans la section de chaque machine.
     \id{oric-basic-ext} & \texttt{! s,x,y,f,t} & \texttt{! t} \\
     \id{sam-basic} & \texttt{CALL b,s,x,y,f,t} & \texttt{CALL b,t} \\
     \id{sam-basic-ext} & \texttt{spritef t,s,x,y,f} & \texttt{efface t} \\
+    \id{thomson-basic} & \texttt{POKE B+9,t}, puis les paramètres et
+      \texttt{EXEC B} & \texttt{POKE B+9,t:EXEC B+2} \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -282,7 +295,8 @@ vérification, qui n'emploie qu'un tampon). Deux règles encore :
     réemployer un tampon ;
   \item un numéro de tampon trop grand (au moins égal au nombre de
     tampons, par exemple~255) fait afficher le sprite \textbf{sans
-    sauvegarde} sur Spectrum, MSX, QL, Apple~//e, Oric et SAM Coupé (255
+    sauvegarde} sur Spectrum, MSX, QL, Apple~//e, Oric, SAM Coupé et
+    Thomson (255
     est la valeur \enquote{sans sauvegarde} documentée de ces machines ;
     sur SAM Coupé, c'est celle que prend un affichage à quatre
     paramètres), mais ne fait
@@ -304,7 +318,8 @@ l'en-tête fait 10~octets et l'écran est compté en mots ; en double basse
 résolution de l'Apple~//e, chaque rangée compte ses octets de la mémoire
 principale et de la mémoire auxiliaire ; sur SAM Coupé, s'y ajoutent les
 attributs de chaque ligne en MODE~2 et ceux des rangées de 8~lignes
-couvertes en MODE~1. Valeurs réelles des exemples de
+couvertes en MODE~1 ; sur Thomson, la zone est comptée deux fois,
+banque forme puis banque couleur. Valeurs réelles des exemples de
 ce chapitre :
 \begin{center}
 \small
@@ -328,6 +343,10 @@ ce chapitre :
     \times 16 = 69$ octets \\
   SAM Coupé, MODE~4 & sprite 24×16 (12~octets × 16 lignes) & $5 + 12
     \times 16 = 197$ octets \\
+  MO5, attributs & sprite 24×16 (3~octets × 16 lignes × 2) & $5 + 2
+    \times 3 \times 16 = 101$ octets \\
+  TO8, bitmap~16 & sprite 24×16 (6~unités × 16 lignes × 2) & $5 + 2
+    \times 6 \times 16 = 197$ octets \\
   \bottomrule
 \end{tabular}
 \end{center}
@@ -335,14 +354,15 @@ Une fiche coûte donc à peu près la taille d'une frame sans son masque :
 pour un grand sprite, elle n'est pas négligeable, et chaque tampon
 supplémentaire réduit d'autant la place du bloc (sections \enquote{Limites}
 et \enquote{Dépannage}). Les routines de sauvegarde allongent aussi le
-code du bloc (de 162 à 327~octets selon la machine), même avec
-\id{fonds=0}.
+code du bloc (de 162 à 327~octets selon la machine ; non mesuré sur
+Thomson, dont le préambule les contient dès la première version), même
+avec \id{fonds=0}.
 
 \paragraph{\texttt{fonds=0}.} Sans tampon, le programme a la forme de la
 première version : pas de ligne de remise à zéro, et l'exemple efface
 la frame précédente par un rectangle uni, comme décrit dans la section
-de chaque machine (sur SAM Coupé, par \texttt{CLS}, qui efface tout
-l'écran). Les entrées de sauvegarde et de restauration restent
+de chaque machine (sur SAM Coupé et sur Thomson, par \texttt{CLS}, qui
+efface tout l'écran). Les entrées de sauvegarde et de restauration restent
 dans le bloc, mais ne trouvent aucun tampon (sur CPC, un affichage avec
 numéro de tampon ne dessine alors rien). Les \textbf{adresses des
 paramètres} restent celles de la nouvelle version, qui ont changé sur
@@ -5945,6 +5965,633 @@ b,sprite,x,y,frame}} ; avec \texttt{fonds=0}, la dernière ligne finit par
 \enquote{\texttt{écran effacé par CLS}}. L'en-tête indique le statut
 \enquote{validé par émulateur} et, s'il y en a, les options.
 
+\section{Thomson : \id{thomson-basic}}
+\label{sec:basic-thomson}
+
+Les Thomson n'ont pas de sprites matériels : un sprite est recopié dans
+les deux banques de la mémoire vidéo, \enquote{forme} et
+\enquote{couleur}, par une routine du programme
+(section~\ref{sec:thomson-8x1}, figure~\ref{fig:thomson-octets}). Le
+BASIC~1.0, commun au MO5, au TO7/70 (sur cartouche), au TO8 et au TO9 (par
+leur menu), sait protéger le haut de la mémoire (\texttt{CLEAR
+300,adresse}), écrire des octets (\texttt{POKE}), lire les constantes
+hexadécimales \texttt{\&H\ldots} et appeler du code machine
+(\texttt{EXEC adresse}) ; mais \texttt{EXEC} ne prend \textbf{aucun
+paramètre}, et le BASIC~1.0 n'a pas de mécanisme d'extension
+(\texttt{docs/hardware/verification.md}, section~[thomson-basic]).
+L'éditeur propose donc un seul exporteur, de la famille~A :
+\begin{description}
+  \item[\id{thomson-basic} (famille A)] le programme écrit les paramètres
+    par \texttt{POKE}, puis appelle la routine :
+    \texttt{POKE B+4,sprite:POKE B+5,INT(X/256):POKE B+6,X AND 255:POKE
+    B+7,y:POKE B+8,frame:POKE B+9,tampon:EXEC B} (tampon~255 : sans
+    sauvegarde du fond) ; \texttt{EXEC B+2} restaure le fond du tampon
+    écrit en \texttt{B+9}.
+\end{description}
+\texttt{B} est l'adresse du bloc, choisie à l'export et écrite en clair
+dans le programme. L'exporteur est proposé, depuis la fenêtre d'export
+comme depuis \id{sprite-cli}, pour les projets \id{thomson-mo5} en
+\id{sw-attr8x1}, \id{thomson-to8} en \id{sw-attr8x1}, \id{sw-bitmap4} et
+\id{sw-bitmap16}, \id{thomson-to9} en \id{sw-attr8x1} et
+\id{thomson-to7} en \id{sw-attr8x1-to770} (TO7/70) ; le \textbf{TO7
+d'origine} (\id{sw-attr8x1-to7}, 8~couleurs, mémoire différente) n'est
+pas proposé. C'est un export natif : un projet non conforme est refusé.
+Les sprites sont toujours exportés \textbf{masqués}, au format
+\id{thomson-linear} du mode, et dessinés par les routines de l'export
+\id{thomson-asm} (\id{th\_draw\_attr}, \id{th\_draw\_bm4},
+\id{th\_draw\_bm16}).
+
+Le 6809 sait adresser la mémoire relativement au compteur ordinal : le
+préambule (\enquote{\texttt{ts}}) atteint ses variables, sa table et ses
+tampons par des décalages, si bien que le bloc est \textbf{indépendant de
+la position}. L'export le place, sans relogement, \textbf{juste sous le
+haut de la mémoire du BASIC~1.0} : \texttt{\&H9FFF} sur MO5,
+\texttt{\&HDFFF} sur les TO (adresses les plus hautes que
+\texttt{CLEAR} accepte, relevées dans dcmoto sur MO5, TO8 et TO9 ; sur
+TO7/70, la même valeur que sur TO8 est supposée, non mesurée faute de
+cartouche), et \texttt{CLEAR 300,B-1} le protège. Sur TO8 et TO9, le
+programme écrit aussi la \textbf{palette} du projet (circuit EF9369,
+registres \texttt{\$E7DB} et \texttt{\$E7DA}) et le \textbf{mode}
+d'écran (\texttt{\$E7DC}). La sauvegarde du fond
+(section~\ref{sec:basic-fond}) est présente dès cette première version de
+l'export. Le livrable est un \textbf{texte} seulement, à taper, ou à
+faire taper par l'émulateur dcmoto \cite{dcmoto}
+(section~\ref{sec:basic-thomson-charger}). La fenêtre d'export emploie
+les options par défaut ; pour les changer, utilisez
+\lstinline{sprite-cli export --opt}
+(section~\ref{sec:basic-thomson-options}).
+
+\begin{verif}[TO7/70 expérimental]
+L'exporteur est \textbf{validé par émulateur} sur MO5, sur TO8 dans ses
+trois modes et sur TO9 (dcmoto 2026.01.14, programme tapé par la
+simulation du clavier ; section~\ref{sec:basic-verif}). Le
+\textbf{TO7/70} reçoit le même programme que le TO8 en BASIC~1.0, mais
+sa cartouche BASIC est absente de dcmoto : il n'a \textbf{pas été
+essayé}, et l'export y porte le statut \enquote{expérimental}, affiché
+par \lstinline{sprite-cli exporters} et dans le manifeste. Le haut de sa
+mémoire, \texttt{\&HDFFF}, est \textbf{supposé} (la même valeur que sur
+TO8 en BASIC~1.0) et non mesuré. Rien n'a été essayé sur une machine
+réelle.
+\end{verif}
+
+\subsection{Pas à pas}
+\label{sec:basic-thomson-pas}
+
+L'exemple part d'un projet MO5 de 24×16 points (3~octets d'écran) en
+mode attributs, avec deux frames : la première occupe la moitié gauche du
+sprite (rouge), la seconde la moitié droite (le sprite d'essai des
+programmes d'exemple, qui montre aussitôt une frame mal effacée). Il a
+été créé par \lstinline{sprite-cli import-png --cell 24x16} à partir
+d'une image de 48×16 points. Toutes les sorties sont réelles.
+
+\paragraph{1. Ouvrir le projet.}
+\begin{lstlisting}
+$ sprite-cli info demi.rsprite
+projet  : demi
+cible   : thomson-mo5/sw-attr8x1
+palettes: 1
+  [0:0] demi 24×16 palette 0 — 1 animation(s), 2 frame(s)
+      « défaut » : 2 frame(s), 8 fps, boucle
+\end{lstlisting}
+
+\paragraph{2. Choisir l'exporteur.} \id{thomson-basic} figure dans la
+liste des exporteurs compatibles :
+\begin{lstlisting}
+$ sprite-cli exporters demi.rsprite
+png-atlas      Planche PNG + métadonnées TXT/JSON                           générique
+thomson-linear Thomson MO5/TO7/TO8/TO9 : sprite masqué (forme + couleur), palette TO8 validé par émulateur
+thomson-asm    Thomson MO5/TO7/TO8/TO9 : routine 6809 d'affichage masqué (vasm) + cartouche d'exemple validé par émulateur
+thomson-basic  Thomson MO5/TO7/70/TO8/TO9 : programme BASIC 1.0 (routine en DATA, EXEC) validé par émulateur
+code-c         Code C/C++ : données natives + fonction d'accès (en-tête .h) validé par tests (vecteurs)
+code-rust      Code Rust : données natives + fonction d'accès (module .rs)  validé par tests (vecteurs)
+code-python    Code Python : données natives + fonction d'accès (module .py) validé par tests (vecteurs)
+\end{lstlisting}
+Pour un projet TO7/70, la même ligne se termine par
+\enquote{\texttt{expérimental}} (encadré ci-dessus) ; pour un projet TO7
+en 8~couleurs, elle n'apparaît pas.
+
+\paragraph{3. Exporter.} Dans la fenêtre d'export, choisissez
+\ui{Thomson MO5/TO7/70/TO8/TO9 : programme BASIC 1.0 (routine en DATA,
+EXEC)}, ou :
+\begin{lstlisting}
+$ sprite-cli export demi.rsprite --format thomson-basic --out out
+out/demi.bas (2893 octets)
+out/demi.manifest.txt (1978 octets)
+\end{lstlisting}
+\begin{description}
+  \item[\fichier{demi.bas}] le programme, en texte ASCII \textbf{en
+    majuscules}, sans accents, fins de ligne LF ; on peut le lire, le
+    taper ou le faire taper par dcmoto ;
+  \item[\fichier{demi.manifest.txt}] le manifeste
+    (section~\ref{sec:basic-thomson-manifeste}).
+\end{description}
+Il n'y a ni cassette ni disquette : l'éditeur ne produit pas de
+programme tokenisé pour les Thomson.
+
+\paragraph{4. Lancer.} Dans dcmoto, choisissez le MO5 : il démarre
+directement en BASIC~1.0. Copiez le texte de \fichier{demi.bas} dans le
+presse-papiers, puis faites-le taper par l'émulateur (menu
+\ui{Fichier}, \ui{Simuler le clavier} ;
+section~\ref{sec:basic-thomson-charger}) ; tapez enfin \texttt{RUN}.
+Le programme protège la mémoire, efface l'écran, charge ses
+\texttt{DATA} et anime le sprite au centre de l'écran, en restaurant à
+chaque tour le fond que la frame précédente recouvrait. C'est ce
+programme d'exemple, avec ce sprite, qui a été tapé dans dcmoto pour la
+vérification (section~\ref{sec:basic-verif}). Comptez environ deux
+minutes : les programmes de vérification ont demandé de 110 à
+160~secondes de frappe, de chargement et d'exécution.
+
+\paragraph{5. Sur TO8 et TO9.} Le même sprite dans un projet TO8 en mode
+attributs donne un programme de la même forme (sortie réelle) :
+\begin{lstlisting}
+$ sprite-cli info demi.rsprite
+projet  : demi
+cible   : thomson-to8/sw-attr8x1
+…
+$ sprite-cli export demi.rsprite --format thomson-basic --out out
+out/demi.bas (3423 octets)
+out/demi.manifest.txt (2064 octets)
+\end{lstlisting}
+Le bloc est placé sous \texttt{\&HDFFF}, et six lignes écrivent la
+palette et le mode (section~\ref{sec:basic-thomson-programme}). Au
+démarrage du TO8, choisissez le \textbf{BASIC~1.0} par la touche~\kbd{2}
+du menu (la touche~\kbd{1} lance le BASIC~512) ; sur le TO9, par la
+touche~\kbd{4} (la touche~\kbd{3} lance le BASIC~128). Le programme ne
+fonctionne qu'en BASIC~1.0 : les BASIC 512 et~128 ne sont pas employés.
+Le reste se déroule comme sur MO5.
+
+\subsection{Le programme produit}
+\label{sec:basic-thomson-programme}
+
+Voici \fichier{demi.bas} pour le MO5 (les lignes \texttt{DATA} 230 à~330
+et 360 à~450 sont omises) :
+\begin{lstlisting}
+10 REM DEMI - THOMSON MO5
+20 REM EXEC B : POKE B+4,SPRITE:POKE B+5,INT(X/256):POKE B+6,X AND 255
+30 REM POKE B+7,Y:POKE B+8,FRAME:POKE B+9,TAMPON (255 : SANS FOND)
+40 REM FOND : POKE B+9,TAMPON:EXEC B+2 LE RESTAURE
+50 REM X 0-319 (PAR 8), Y 0-199 ; BLOC DE 959 OCTETS EN 40001
+60 CLEAR 300,40000
+70 CLS
+80 B=40001:A=B:READ N
+90 FOR L=1 TO N
+100 READ D$,C:S=0:FOR I=1 TO LEN(D$) STEP 2
+110 V=VAL("&H"+MID$(D$,I,2)):POKE A,V:A=A+1:S=S+V:NEXT I
+120 IF S<>C THEN PRINT "ERREUR DATA";L:STOP
+130 NEXT L
+140 FOR I=0 TO 0:POKE 40859+I*101,0:NEXT I
+150 FOR F=0 TO 1:POKE B+9,0:EXEC B+2
+160 POKE B+4,0:POKE B+5,0:POKE B+6,144:POKE B+7,92:POKE B+8,F:POKE B+9,0:EXEC B
+170 FOR T=1 TO 31:NEXT T:NEXT F:GOTO 150
+180 END
+190 DATA 27
+200 DATA "200B20060000000000FF1600B1347F1A50338CF0308D01B9A6C4A1841024009C",2489
+210 DATA "C6083D308B3001A644A1041024008DEC84318D019C31ABE644270C3404EC0231",2722
+220 DATA "AB6AE426F8326110AF8D0109EC414456445644564D10260063E78D00FEEB0510",3155
+…
+340 DATA "286AE426DE3261B6A7C08A01B7A7C035B601000900C00203100000FF100F0FF0",3002
+350 DATA "100FFF0000FF00FF100F0FF0100FFF0000FF00FF100F0FF0100FFF0000FF00FF",2960
+…
+460 DATA "400FFF0000FFF00F400F00FF400FFF0000FFF00F400F00FF400F",2435
+\end{lstlisting}
+Il se lit ainsi :
+\begin{description}
+  \item[Lignes 10 à 50] commentaires (\texttt{REM}) : projet et machine,
+    forme des appels, restauration du fond, unités des coordonnées (les
+    abscisses vont \enquote{par~8} : un octet d'écran porte 8~points),
+    taille du bloc (tampon compris) et son adresse. Ils sont en
+    majuscules ASCII, sans accents.
+  \item[Ligne 60] \texttt{CLEAR 300,40000} garde 300~octets pour les
+    chaînes et abaisse le haut de la mémoire du BASIC juste sous le bloc,
+    qui commence en 40\,001 (\texttt{\$9C41}) et se termine, tampon
+    compris, en \texttt{\$9FFF}, la dernière adresse que le BASIC~1.0 du
+    MO5 accepte (figure~\ref{fig:basic-thomson}).
+  \item[Ligne 70] \texttt{CLS} efface l'écran.
+  \item[Ligne 80] \texttt{B} reçoit l'adresse du bloc, \texttt{A} le
+    parcourt, \texttt{N} est le nombre de lignes de données, lu dans la
+    première ligne \texttt{DATA} (27).
+  \item[Lignes 90 à 130] le chargeur. Chaque ligne \texttt{DATA} porte une
+    chaîne hexadécimale de 32~octets (64~chiffres) et la somme de ses
+    octets ; \texttt{VAL("\&H"+MID\$(D\$,I,2))} convertit chaque paire de
+    chiffres, le BASIC~1.0 comprenant la notation \texttt{\&H} (il n'a
+    pas, en revanche, de fonction \texttt{HEX\$}). En cas de différence,
+    le programme affiche \enquote{ERREUR DATA} suivi du \textbf{rang} de
+    la ligne fautive parmi les lignes de données (1 pour la ligne~200,
+    2 pour la ligne~210\ldots), et s'arrête par \texttt{STOP}.
+  \item[Ligne 140] remet à~0 l'indicateur de chaque tampon de fond (un
+    seul ici, de 101~octets, en 40\,859), que les \texttt{DATA} ne
+    chargent pas (section~\ref{sec:basic-fond}).
+  \item[Lignes 150 à 170] le programme d'exemple
+    (section~\ref{sec:basic-thomson-exemple}) ; la ligne~180,
+    \texttt{END}, arrête le programme avant les \texttt{DATA}.
+  \item[Lignes 190 à 460] les \texttt{DATA} : nombre de lignes, puis le
+    bloc (858~octets chargés). Il commence par le préambule \texttt{ts} :
+    \texttt{200B} et \texttt{2006} sont les branchements \texttt{BRA} des
+    entrées +0 (affichage) et +2 (restauration), suivis des six octets des
+    paramètres (\texttt{00} cinq fois, puis \texttt{FF} : tampon~255, sans
+    sauvegarde), puis de \texttt{1600B1} (\texttt{LBRA}, vers la
+    restauration). Viennent ensuite l'affichage et la restauration, la
+    routine \id{th\_draw\_attr} (465~octets de code en tout), la table,
+    ligne~340 (\texttt{01 0009 00C0 02 03 10 00} : un sprite, données
+    9~octets après le début de la table, 192~octets par frame, 2~frames,
+    3~octets de large, 16~lignes), et les deux frames au format
+    \id{thomson-linear} : quatre octets par groupe de 8~points et par
+    ligne, \texttt{masque, forme, couleur, conserver}
+    (figure~\ref{fig:thomson-octets}) ; le premier groupe,
+    \texttt{00FF100F}, est entièrement opaque, en couleur de forme~1
+    (rouge). Le tampon, à la fin du bloc, n'a pas de ligne
+    \texttt{DATA}.
+\end{description}
+
+\paragraph{TO8 et TO9 : palette et mode.} Sur TO8 et TO9, le bloc est
+placé sous \texttt{\&HDFFF} (ici en 56\,385, \texttt{CLEAR 300,56384}),
+et des lignes s'insèrent après le \texttt{CLS} (sortie réelle du
+pas~5, mode attributs ; lignes 100 et~110 omises) :
+\begin{lstlisting}
+80 POKE &HE7DB,0
+90 POKE &HE7DA,0:POKE &HE7DA,0:POKE &HE7DA,15:POKE &HE7DA,0:POKE &HE7DA,240:POKE &HE7DA,0:POKE &HE7DA,255:POKE &HE7DA,0
+…
+120 POKE &HE7DA,51:POKE &HE7DA,10:POKE &HE7DA,58:POKE &HE7DA,10:POKE &HE7DA,231:POKE &HE7DA,14:POKE &HE7DA,123:POKE &HE7DA,0
+130 POKE &HE7DC,0
+\end{lstlisting}
+\texttt{POKE \&HE7DB,0} place le circuit de palette EF9369 sur son
+registre~0 ; chaque couleur de la palette du projet est ensuite écrite
+en deux octets dans \texttt{\$E7DA} (vert et rouge, puis bleu), le
+registre avançant seul, huit octets par ligne : au plus 16~couleurs,
+quatre lignes, moins si la palette du projet en a moins. Ces lignes
+atteignent 124~caractères. \texttt{POKE \&HE7DC,\ldots} choisit le mode :
+0 en mode attributs, 33 (\texttt{\$21}) en bitmap~4, 123 (\texttt{\$7B})
+en bitmap~16 (section~\ref{sec:memoire-video}). Sur TO7/70, dont la
+palette est fixe, ces lignes n'existent pas. Les autres modes du TO8
+donnent, avec le même sprite converti par \lstinline{sprite-cli convert}
+(sorties réelles) : en bitmap~4, \enquote{\texttt{X 0-319 (PAR 8)}},
+144~octets par frame (trois octets par groupe), bloc de 857~octets en
+56\,487 et \texttt{POKE \&HE7DC,33} ; en bitmap~16,
+\enquote{\texttt{X 0-159 (PAR 4)}}, 6~unités de 4~points, 384~octets
+par frame, une fiche de fond de 197~octets, bloc de 1431~octets en
+55\,913, \texttt{POKE \&HE7DC,123} et un exemple en $x = 68$.
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/basic-thomson}}
+  \caption[Mémoire des Thomson avec un programme BASIC exporté]{Mémoire
+    du MO5 et des TO pendant l'exécution du programme du sprite
+    \enquote{demi} (valeurs réelles de l'export \id{thomson-basic} en
+    mode attributs : bloc de 959~octets, dont 465 de code, 9 de table,
+    deux frames de 192~octets et un tampon de fond de 101~octets, non
+    chargé ; en 40\,001 = \texttt{\$9C41} sur MO5, en 56\,385 =
+    \texttt{\$DC41} sur TO8). \texttt{CLEAR 300,B-1} protège le bloc, qui
+    finit au haut de la mémoire du BASIC~1.0. L'écran occupe deux banques
+    de 8000~octets aux mêmes adresses, choisies par le bit~0 de
+    \texttt{\$A7C0} (MO5) ou de \texttt{\$E7C3} (TO). À droite, le détail
+    du bloc : entrées, paramètres \texttt{B+4} à \texttt{B+9}, routines,
+    table, frames et tampon. Hauteurs non proportionnelles ; la place du
+    programme BASIC n'est pas détaillée.}
+  \label{fig:basic-thomson}
+\end{figure}
+
+\subsection{Afficher un sprite : \texttt{POKE} et \texttt{EXEC}}
+\label{sec:basic-thomson-appel}
+
+\begin{center}
+\small
+\begin{tabular}{@{}ll@{}}
+  \toprule
+  Opération & Instructions \\
+  \midrule
+  Afficher & \texttt{POKE B+4\ldots{}B+8}, \texttt{POKE B+9,255:EXEC B} \\
+  Afficher en sauvant & \texttt{POKE B+4\ldots{}B+8},
+    \texttt{POKE B+9,tampon:EXEC B} \\
+  Restaurer & \texttt{POKE B+9,tampon:EXEC B+2} \\
+  \bottomrule
+\end{tabular}
+\end{center}
+Les paramètres sont des octets (0 à~255) :
+\begin{description}
+  \item[\texttt{sprite}] (en \texttt{B+4}) numéro du sprite, à partir
+    de~0, dans l'ordre de la liste \texttt{sprite 0}, \texttt{sprite
+    1}\ldots{} du manifeste ;
+  \item[\texttt{x}] (en \texttt{B+5}, poids fort, et \texttt{B+6}, poids
+    faible) abscisse du coin supérieur gauche, en points : 0 à~319 (0
+    à~159 en bitmap~16). Elle est ramenée à l'octet d'écran : au multiple
+    de~8 inférieur, ou de~4 en bitmap~16. \texttt{POKE
+    B+5,INT(X/256):POKE B+6,X AND 255} découpe une abscisse calculée ;
+  \item[\texttt{y}] (en \texttt{B+7}) ligne du coin supérieur gauche, de
+    0 (en haut) à~199 ;
+  \item[\texttt{frame}] (en \texttt{B+8}) numéro de la frame, à partir
+    de~0 parmi les frames exportées ;
+  \item[\texttt{tampon}] (en \texttt{B+9}) numéro du tampon de fond, de
+    0 à \id{fonds}$-$1 ; 255 (valeur au chargement), ou tout numéro au
+    moins égal à \id{fonds}, affiche sans sauvegarde.
+\end{description}
+
+\texttt{EXEC B} appelle le code en \texttt{B} sans paramètre : ceux-ci
+sont lus en \texttt{B+4} à \texttt{B+9}, où le programme les a écrits par
+\texttt{POKE}. Ils y restent : pour déplacer le même sprite, il suffit
+de réécrire \texttt{B+5}, \texttt{B+6} et \texttt{B+7}. Cela vaut aussi
+pour le tampon : tant que \texttt{B+9} désigne un tampon, chaque
+\texttt{EXEC B} y sauve le fond, et un second affichage sans restauration
+intermédiaire écrase le décor gardé ; \texttt{POKE B+9,255} revient à
+l'affichage simple. \texttt{EXEC B+2} restaure le tampon indiqué en
+\texttt{B+9} (les deux banques, forme et couleur) et le libère ; il ne
+fait rien si ce tampon est vide ou si son numéro est au moins égal à
+\id{fonds}. Attention : \texttt{EXEC B+2} n'affiche jamais le sprite.
+
+Pendant un appel, la routine \textbf{masque les interruptions} : le
+curseur du BASIC bascule la même banque vidéo (bit~0 de \texttt{\$A7C0}
+ou de \texttt{\$E7C3}) ; elle remet la banque forme en sortant. Le
+programme continue normalement après chaque appel (vérifié).
+
+\begin{attention}[Ni découpage aux bords ni message]
+Un appel ne dessine \textbf{rien}, sans message d'erreur, si le sprite ou
+la frame n'existe pas, ou si le sprite sortirait de l'écran (octet de
+départ + largeur au-delà de 40~octets par ligne, $y$ + hauteur au-delà
+de~200). La routine ne découpe pas un sprite à moitié visible. Elle ne
+vérifie pas non plus le mode d'écran : sur TO8 et TO9, ne changez pas
+\texttt{\$E7DC} après le chargement (conséquence du code, non essayée).
+\end{attention}
+
+\paragraph{Mode attributs : la limite des groupes 8×1.} Le sprite est
+toujours posé sur des octets entiers, donc ses groupes de 8~points
+coïncident avec ceux de l'écran. Dans chaque groupe qu'il touche, la
+routine écrit son octet couleur : les points \emph{transparents} de ce
+groupe prennent les couleurs du sprite, sauf dans un groupe à une seule
+couleur opaque, où la couleur de fond de l'écran est conservée
+(section~\ref{sec:thomson-8x1}). C'est une limite du matériel, pas de la
+routine ; une restauration de tampon remet les deux banques, donc aussi
+les couleurs du décor. En bitmap~4 et~16, chaque point a sa couleur et
+cette limite n'existe pas.
+
+Par exemple, avec le sprite de 3~octets et 16~lignes du MO5 :
+\begin{lstlisting}
+POKE B+4,0:POKE B+5,0:POKE B+6,0:POKE B+7,0:POKE B+8,0:POKE B+9,255:EXEC B
+POKE B+5,1:POKE B+6,40:POKE B+7,184:EXEC B   : REM X=296 : OCTET 37 + 3 = 40
+POKE B+6,47:EXEC B                           : REM X=303, RAMENE A 296
+POKE B+5,0:POKE B+6,144:POKE B+7,92:POKE B+9,0:EXEC B
+POKE B+9,0:EXEC B+2                          : REM REMET LE FOND
+\end{lstlisting}
+(lignes illustratives, non exécutées telles quelles par le projet ; la
+vérification place des frames en deux positions, fait des appels hors de
+l'écran et hors table, et exerce la sauvegarde du fond,
+section~\ref{sec:basic-verif}).
+
+\subsection{Le programme d'exemple}
+\label{sec:basic-thomson-exemple}
+
+Sauf avec \lstinline{--opt exemple=non}, le programme se termine par un
+exemple qui anime le \textbf{premier sprite} (lignes 150 à~170
+ci-dessus) :
+\begin{itemize}
+  \item position au centre, abscisse ramenée à l'octet d'écran :
+    $x = (320-24)/2 = 148$, ramené à~144, et $y = (200-16)/2 = 92$ ; en
+    bitmap~16, $x = (160-24)/2 = 68$ ;
+  \item une boucle sur les frames (\texttt{FOR F=0 TO 1}), relancée sans
+    fin par \texttt{GOTO 150} ;
+  \item \texttt{POKE B+9,0:EXEC B+2} restaure le fond que la frame
+    précédente recouvrait (rien au premier tour) ;
+  \item les \texttt{POKE} de la ligne~160 et \texttt{EXEC B} sauvent le
+    fond dans le tampon~0 et affichent la frame~\texttt{F} ;
+  \item \texttt{FOR T=1 TO 31:NEXT T} attend : le nombre de tours vaut
+    $250 / 8$ arrondi, pour la cadence de 8~images par seconde de la
+    première animation. Cette attente par boucle vide est
+    \textbf{approximative} (la durée d'un tour n'a pas été mesurée).
+\end{itemize}
+
+\paragraph{Sans tampon.} Avec \lstinline{--opt fonds=0}, l'exemple
+efface \textbf{tout l'écran} avant chaque frame (sortie réelle, MO5) :
+\begin{lstlisting}
+130 FOR F=0 TO 1:CLS
+140 POKE B+4,0:POKE B+5,0:POKE B+6,144:POKE B+7,92:POKE B+8,F:POKE B+9,255:EXEC B
+150 FOR T=1 TO 31:NEXT T:NEXT F:GOTO 130
+\end{lstlisting}
+Le commentaire sur la restauration et la ligne de remise à zéro des
+tampons disparaissent (d'où les numéros décalés) ; le bloc, sans tampon,
+fait 858~octets et commence en 40\,102 (\texttt{CLEAR 300,40101}). Tout
+décor serait effacé avec la frame précédente. Cet exemple a été tapé et
+exécuté dans dcmoto sur MO5 (section~\ref{sec:basic-verif}).
+
+\subsection{Ajouter son propre programme}
+\label{sec:basic-thomson-ajout}
+
+Exportez \emph{sans} exemple :
+\begin{lstlisting}
+$ sprite-cli export demi.rsprite --format thomson-basic --out jeu --opt exemple=non
+\end{lstlisting}
+Le programme s'arrête alors par \texttt{END} (ligne~150) après le
+chargement et la remise à zéro des tampons. Écrivez votre programme
+\emph{après} les \texttt{DATA}, avec des numéros plus grands (au
+plus~63\,999), et faites du \texttt{END} un saut vers sa première
+ligne : c'est ainsi que la vérification ajoute ses propres lignes. Par
+exemple, après avoir remplacé le \texttt{END} par \texttt{150 GOTO 1000} :
+\begin{lstlisting}
+1000 FOR X=0 TO 296 STEP 8
+1010 POKE B+9,0:EXEC B+2
+1020 POKE B+4,0:POKE B+5,INT(X/256):POKE B+6,X AND 255:POKE B+7,92
+1030 POKE B+8,(X/8) AND 1:POKE B+9,0:EXEC B
+1040 FOR T=1 TO 10:NEXT T:NEXT X
+1050 POKE B+9,0:EXEC B+2:GOTO 1000
+\end{lstlisting}
+(syntaxe illustrative, non exécutée par le projet). Le sprite traverse
+l'écran octet par octet en changeant de frame, et \texttt{EXEC B+2}
+remet à chaque pas le fond là où il était passé ; $x$ s'arrête à
+296~points, la dernière position où ses trois octets tiennent dans la
+ligne. Précautions :
+\begin{itemize}
+  \item gardez la variable \texttt{B} (ou réécrivez son adresse, donnée
+    par le commentaire de la ligne~50 et par le manifeste) ; les autres
+    variables du chargeur (\texttt{A}, \texttt{N}, \texttt{L},
+    \texttt{D\$}, \texttt{C}, \texttt{S}, \texttt{I}, \texttt{V}, et
+    \texttt{K} en décimal) sont libres ensuite ;
+  \item n'exécutez pas de \texttt{CLEAR} plus haut que celui du
+    programme : le BASIC écrirait dans le bloc ; sur TO8 et TO9, ne
+    touchez pas à \texttt{\$E7DC} ;
+  \item le programme et ses variables doivent rester sous le bloc :
+    l'export garde 1~Kio de marge ; des lignes ajoutées en grand nombre
+    peuvent la consommer ;
+  \item tapez ou faites taper vos lignes dans le BASIC~1.0, comme le
+    reste du programme (section~\ref{sec:basic-thomson-charger}).
+\end{itemize}
+
+\subsection{Options de \id{thomson-basic}}
+\label{sec:basic-thomson-options}
+
+Les options se donnent comme pour le CPC (\lstinline{--opt clé=valeur},
+section~\ref{sec:basic-options}). Il n'y a pas d'option \id{adresse} :
+le bloc est toujours placé juste sous \texttt{\&H9FFF} (MO5) ou
+\texttt{\&HDFFF} (TO).
+
+\begin{longtable}{@{}p{2.0cm}>{\raggedright\arraybackslash}p{4.2cm}>{\raggedright\arraybackslash}p{9.0cm}@{}}
+  \caption{Options de \id{thomson-basic}}
+    \label{tab:basic-thomson-options}\\
+  \toprule
+  Option & Défaut & Effet \\
+  \midrule\endfirsthead
+  \toprule
+  Option & Défaut & Effet \\
+  \midrule\endhead
+  \id{ligne} & 10 & premier numéro de ligne (1 à 63\,999). \\
+  \id{pas} & 10 & écart entre deux numéros de ligne ; le dernier numéro
+    ne doit pas dépasser 63\,999. \\
+  \id{exemple} & \texttt{oui} & \texttt{non} supprime le programme
+    d'exemple. \\
+  \id{data} & \texttt{auto} & forme des \texttt{DATA}, \texttt{auto} (le
+    \textbf{texte} le plus court), \texttt{hex} ou \texttt{decimal}. \\
+  \id{frames} & toutes &
+    frames exportées de chaque sprite, \texttt{a-b} ou \texttt{n},
+    numérotées à partir de~0. \\
+  \id{fonds} & 1 & nombre de tampons de fond, de 0 à~16
+    (section~\ref{sec:basic-fond}) ; une fiche de $5 + 2 \times 3 \times
+    16 = 101$~octets pour le sprite d'exemple en mode attributs (les deux
+    banques), à la fin du bloc ; 0 rend l'exemple à effacement par
+    \texttt{CLS}. \\
+  \bottomrule
+\end{longtable}
+
+\paragraph{Exemple : lignes à partir de 1000 de 5 en 5, sans exemple, en
+décimal, frame~1 seulement.} Sortie réelle (MO5) :
+\begin{lstlisting}
+$ sprite-cli export demi.rsprite --format thomson-basic --out oo --opt ligne=1000 --opt pas=5 --opt exemple=non --opt data=decimal --opt frames=1
+oo/demi.bas (3455 octets)
+oo/demi.manifest.txt (1893 octets)
+\end{lstlisting}
+Début du programme :
+\begin{lstlisting}
+1000 REM DEMI - THOMSON MO5
+1005 REM EXEC B : POKE B+4,SPRITE:POKE B+5,INT(X/256):POKE B+6,X AND 255
+1010 REM POKE B+7,Y:POKE B+8,FRAME:POKE B+9,TAMPON (255 : SANS FOND)
+1015 REM FOND : POKE B+9,TAMPON:EXEC B+2 LE RESTAURE
+1020 REM X 0-319 (PAR 8), Y 0-199 ; BLOC DE 767 OCTETS EN 40193
+1025 CLEAR 300,40192
+1030 CLS
+1035 B=40193:A=B:READ N
+1040 FOR L=1 TO N
+1045 READ K:S=0:FOR I=1 TO K:READ V:POKE A,V:A=A+1:S=S+V:NEXT I:READ C
+1050 IF S<>C THEN PRINT "ERREUR DATA";L:STOP
+1055 NEXT L
+1060 FOR I=0 TO 0:POKE 40859+I*101,0:NEXT I
+1065 END
+1070 DATA 42
+1075 DATA 16,32,11,32,6,0,0,0,0,0,255,22,0,177,52,127,26,740
+\end{lstlisting}
+En décimal, chaque ligne porte 16~octets, précédés de leur nombre et
+suivis de leur somme. Le bloc perd une frame de 192~octets (767 au lieu
+de~959) et commence plus haut, puisqu'il finit toujours en
+\texttt{\$9FFF} : le tampon reste en 40\,859. Le manifeste recopie les
+options :
+\begin{lstlisting}
+options     : data=decimal, exemple=non, frames=1, ligne=1000, pas=5
+…
+demi.bas : BASIC 1.0 ; bloc de 767 octets (indépendant de la position) en 40193 (CLEAR 300,40192) ; POKE B+4 sprite, B+5/B+6 x (fort, faible), B+7 y, B+8 frame, B+9 tampon (255 : aucun), puis EXEC B ; DATA en décimal (3455 caractères, 2262 en hexadécimal).
+\end{lstlisting}
+
+\paragraph{Forme des \texttt{DATA}.} Le programme n'étant livré qu'en
+texte, le choix automatique compare la longueur du \textbf{texte} dans
+les deux formes (et non celle d'un programme tokenisé, comme sur Oric
+ou SAM Coupé) : l'hexadécimal l'emporte (2893~caractères contre 4342 en
+décimal pour le sprite d'exemple sur MO5, 3423 contre 4939 sur TO8).
+Moins de caractères, c'est aussi une frappe plus courte.
+
+\paragraph{Taille du programme et du bloc.} Le bloc, tampons compris,
+fait 16~Kio au plus. Le programme et le bloc doivent tenir ensemble dans
+la mémoire libre du BASIC~1.0 au démarrage (\texttt{FRE(0)} relevé dans
+dcmoto : 31\,008~octets sur MO5, 30\,883 sur TO8, 30\,869 sur TO9 ;
+l'export emploie la valeur du TO9 pour tous les TO), avec 1~Kio de marge
+pour les variables et les chaînes ; faute de tokeniseur, l'export compte
+prudemment la longueur du texte, plus grande que celle du programme en
+mémoire. Un programme trop gros est refusé (\enquote{programme de N
+caractères et bloc de M octets : trop gros pour la mémoire du BASIC 1.0 ;
+réduire le nombre de frames (-{}-opt frames=) ou de sprites}). Essais
+réels, avec des projets d'une frame créés par \lstinline{sprite-cli new} :
+\begin{itemize}
+  \item en mode attributs, un sprite de 160×80 points est accepté sur MO5
+    comme sur TO8 (bloc de 10\,079~octets, dont un tampon de 3205 ;
+    texte de 18\,260~caractères sur MO5) ; 160×88 est refusé (texte de
+    19\,900~caractères et bloc de 11\,039~octets sur MO5), mais accepté
+    avec \lstinline{--opt fonds=0} ;
+  \item sans tampon, 160×96 est encore accepté sur MO5, refusé sur TO8
+    (lignes de palette et mémoire plus petite) ;
+  \item un sprite de tout l'écran (320×200) est refusé dès le bloc
+    (\enquote{bloc de 48479 octets : 16 Kio au plus (réduire frames,
+    sprites ou tampons)}).
+\end{itemize}
+En pratique, c'est donc la mémoire du BASIC, et non la limite de
+16~Kio, qui borne la taille. Ces grands programmes \textbf{n'ont pas été
+essayés} dans dcmoto, la vérification n'employant que de petits sprites.
+
+\subsection{Charger le programme}
+\label{sec:basic-thomson-charger}
+
+\paragraph{Le BASIC~1.0.} Le programme ne fonctionne qu'en BASIC~1.0 :
+sur MO5, il est actif dès la mise sous tension ; sur TO8, choisissez-le
+par la touche~\kbd{2} du menu de démarrage (\kbd{1} lance le
+BASIC~512) ; sur TO9, par la touche~\kbd{4} (\kbd{3} lance le
+BASIC~128) ; sur TO7/70, il faut la cartouche BASIC~1.0 (MEMO7), cas
+non essayé. Constaté dans dcmoto 2026.01.14.
+
+\paragraph{Faire taper le texte par dcmoto.} \fichier{<nom>.bas} est un
+texte : il n'y a ni cassette ni disquette à charger. dcmoto sait le
+taper lui-même : copiez le texte dans le presse-papiers (ou gardez-le
+dans un fichier texte), puis choisissez, dans le menu \ui{Fichier},
+\ui{Simuler le clavier}, avec le presse-papiers (ou le fichier) pour
+source ; tapez \texttt{RUN} quand la frappe est finie. La vérification
+a employé le presse-papiers. Constats faits pendant la vérification :
+\begin{itemize}
+  \item le mode de frappe \enquote{après chaque ligne} est fiable pour un
+    programme ;
+  \item un caractère peut être \textbf{perdu en tête de la ligne qui
+    suit une commande ayant affiché un résultat} (\texttt{PRINT
+    FRE(0)}, par exemple). Le programme exporté n'en contient pas ; ne
+    faites pas précéder son texte de telles commandes dans le même
+    envoi ;
+  \item sur TO9, le menu de démarrage n'accepte la touche qu'en mode
+    \enquote{après chaque caractère}, et la dernière frappe peut être
+    perdue : choisissez le BASIC~1.0 d'abord, puis envoyez le programme ;
+  \item tant qu'une frappe n'est pas lue, la boîte de simulation reste
+    ouverte (sur MO5, une frappe en trop n'est jamais lue pendant
+    l'exécution) : fermez-la.
+\end{itemize}
+
+\paragraph{Durée.} La frappe simulée, le chargement des \texttt{DATA}
+par le BASIC interprété et l'exécution ont demandé de 110 à
+160~secondes pour les programmes de vérification (sprites de taille
+voisine de celle du sprite \enquote{demi}, plus 16\,000~\texttt{POKE} de
+fond) ; un bloc plus gros demande plus longtemps (durée non mesurée).
+
+\paragraph{Taper à la main.} \fichier{<nom>.bas} se tape aussi tel quel
+à l'invite du BASIC~1.0, en majuscules, chaque ligne suivie de
+\kbd{Entrée} ; les sommes de contrôle signalent les fautes de frappe
+dans les \texttt{DATA}. Les lignes de palette du TO8 et du TO9 atteignent
+124~caractères. La saisie à la main et l'enregistrement du programme
+tapé (cassette, disquette) n'ont pas été essayés par le projet.
+
+\subsection{Le manifeste}
+\label{sec:basic-thomson-manifeste}
+
+Partie \texttt{Contenu} du manifeste de l'étape~3 (sortie réelle) :
+\begin{lstlisting}
+## Contenu
+demi.bas : BASIC 1.0 ; bloc de 959 octets (indépendant de la position) en 40001 (CLEAR 300,40000) ; POKE B+4 sprite, B+5/B+6 x (fort, faible), B+7 y, B+8 frame, B+9 tampon (255 : aucun), puis EXEC B ; DATA en hexadécimal (2893 caractères, 4342 en décimal).
+sprite 0 : « demi », 24×16, 3 unité(s) de 8 points, 2 frame(s), 192 octets par frame
+fonds : 1 tampon(s) de 101 octets en 40859 ; POKE B+9,tampon avant EXEC B sauve le fond puis affiche, POKE B+9,tampon : EXEC B+2 le restaure.
+chargement : MO5, BASIC 1.0 au démarrage ; taper le texte, ou le faire taper par dcmoto (Fichier, Simuler le clavier), puis RUN.
+exemple à partir de la ligne 150 : premier sprite au centre, frames enchaînées ; le tampon de fond 0 restaure ce que la frame précédente recouvrait.
+\end{lstlisting}
+On y trouve la taille du bloc (tampons compris), son adresse et le
+\texttt{CLEAR} correspondant, les adresses des paramètres, la forme des
+\texttt{DATA} retenue avec la longueur du texte dans les deux formes, la
+liste des sprites (largeur en unités de 8~points, ou de~4 en bitmap~16,
+taille d'une frame), les tampons de fond (ligne absente avec
+\texttt{fonds=0}), le chargement et la première ligne de l'exemple. Sur
+TO8 et TO9, la première ligne ajoute \enquote{\texttt{palette (\$E7DB,
+\$E7DA) et mode (\$E7DC = 0) écrits par le programme}} (33 ou 123 en
+bitmap), et la ligne \texttt{chargement} désigne la touche du menu
+(\enquote{\texttt{TO8, BASIC 1.0 (touche 2 du menu)}}) ; sur TO7/70,
+elle indique \enquote{\texttt{TO7/70, cartouche BASIC 1.0}}. Avec
+\texttt{fonds=0}, la dernière ligne finit par \enquote{\texttt{écran
+effacé par CLS}}. L'en-tête indique le statut, \enquote{validé par
+émulateur} ou, sur TO7/70, \enquote{expérimental}, et, s'il y en a, les
+options.
+
 \section{Vérification}
 \label{sec:basic-verif}
 
@@ -6241,18 +6888,54 @@ ailleurs. Ne sont pas exercés : la saisie du texte au clavier,
 démarrage, une machine réelle.
 \end{verif}
 
+\begin{verif}
+\id{thomson-basic} est \textbf{validé par émulateur} sur MO5, TO8 et TO9
+(28 novembre 2026, dcmoto 2026.01.14 \cite{dcmoto} sous wine, dans un
+serveur X isolé). La commande
+\lstinline{cargo run -p sprite-verify -- thomson-basic} exporte sans exemple un sprite de test de deux frames et
+fait du \texttt{END} du programme un saut vers des lignes ajoutées :
+remplissage de \textbf{tout l'écran} par un fond connu (16\,000
+\texttt{POKE}, banque forme puis banque couleur), frames~0 et~1 en
+(ligne~20, unité~2) et (ligne~101, unité~20), appels hors de l'écran à
+droite, en bas et avec un $x$ démesuré, appels hors table (sprite~5,
+frame~7), puis sauvegarde du fond en (40,~28) : frame~0, frame~1 sauvée
+4~lignes plus bas, deux restaurations, frame~1 sauvée plus bas et
+laissée. Le texte est \textbf{tapé par dcmoto} (\ui{Fichier},
+\ui{Simuler le clavier}, depuis le presse-papiers ; sur TO8 et TO9, la
+touche du menu est envoyée deux fois en mode caractère par caractère ;
+sur TO9, \kbd{Entrée} est doublée après \texttt{RUN}, la dernière frappe
+étant parfois perdue ; sur MO5, la boîte de simulation, restée ouverte
+sur une frappe en trop, est fermée avant les captures). L'écran, capturé
+toutes les 10~secondes, est comparé au modèle sur toute sa surface :
+\textbf{0 pixel différent dans les six cas} (MO5 en \texttt{DATA}
+hexadécimales et décimales, TO8 en attributs, bitmap~4 et bitmap~16, TO9
+en attributs ; 110 à 160~secondes de frappe, de chargement et
+d'exécution). Les quatre variantes du préambule \texttt{ts} avec leur
+routine (457 à 465~octets) sont comparées, par un test, à leur
+assemblage par \texttt{vasm6809\_oldstyle} à deux origines différentes :
+code identique, donc indépendant de la position. Les programmes d'exemple
+(sprite 24×16 à deux frames disjointes) ont été tapés de la même façon
+sur MO5 (avec tampon, et avec \texttt{fonds=0} : effacement par
+\texttt{CLS}) et sur TO8, huit captures chacun : jamais les deux moitiés
+ensemble, aucune trace. Ne sont pas exercés : le \textbf{TO7/70}
+(cartouche BASIC absente de dcmoto ; haut de mémoire \texttt{\&HDFFF}
+supposé, le même que sur TO8), la saisie à la main, les grands
+programmes, une machine réelle.
+\end{verif}
+
 \section{Limites}
 \label{sec:basic-limites}
 
 \begin{itemize}
-  \item \textbf{Huit machines} : Amstrad CPC 464/664/6128, modes 0,
+  \item \textbf{Neuf machines} : Amstrad CPC 464/664/6128, modes 0,
     1 et~2, ZX Spectrum 48K (128K en mode~48), MSX (sprites matériels
     du MSX1, du MSX2, du MSX2+ et du turbo~R ; modes bitmap SCREEN~5 à~8,
     10 et~12 du MSX2, du MSX2+ et du turbo~R), Commodore~64 (sprites
     matériels, haute résolution et multicolore), Sinclair QL (MODE~4 et
     MODE~8), Apple~//e (haute, basse et double basse résolution), Oric
-    Atmos (HIRES) et SAM Coupé (MODE~1 à~4). Le
-    \textbf{CPC Plus}
+    Atmos (HIRES), SAM Coupé (MODE~1 à~4) et Thomson (MO5, TO8 en
+    attributs, bitmap~4 et~16, TO9 en attributs ; TO7/70 expérimental).
+    Le \textbf{CPC Plus}
     n'est pas proposé : ses encres sont celles de l'ASIC, que \texttt{INK}
     ne sait pas programmer ; la double haute résolution de l'Apple~//e non
     plus (page auxiliaire trop longue à effacer en BASIC, aucune
@@ -6393,6 +7076,25 @@ démarrage, une machine réelle.
     \texttt{\&5CD5} (\texttt{MERGE} ailleurs : \enquote{29 Not
     understood}) ; disquette sans DOS (SimCoupe fournit SAMDOS ; machine
     réelle non essayée) ; texte non essayé au clavier.
+  \item \textbf{Thomson} (\id{thomson-basic}) : famille~A seulement (le
+    BASIC~1.0 n'a pas de mécanisme d'extension) ; BASIC~1.0 seulement,
+    les BASIC~512 du TO8 et~128 du TO9 n'étant pas employés ;
+    \textbf{TO7/70} expérimental, non essayé (cartouche BASIC absente de
+    dcmoto ; haut de mémoire \texttt{\&HDFFF} supposé, le même que sur TO8
+    en BASIC~1.0, non mesuré) ; \textbf{TO7 d'origine} non proposé
+    (8~couleurs, mémoire différente) ; bitmap~4 et~16 sur TO8 seulement ;
+    bloc juste sous \texttt{\&H9FFF} (MO5) ou \texttt{\&HDFFF} (TO), 16~Kio
+    au plus, programme et bloc limités ensemble par la mémoire du BASIC
+    (en mode attributs et en une frame, un sprite de 160×80 points
+    accepté, de 160×88 refusé avec un tampon de fond, accepté avec
+    \texttt{fonds=0}) ; au plus 31~sprites et 255~frames par sprite ;
+    abscisse ramenée à l'octet d'écran (8~points, 4 en bitmap~16) ; pas
+    de découpage aux bords ; en mode attributs, les points transparents
+    d'un groupe 8×1 touché par le sprite prennent ses couleurs (limite du
+    matériel) ; mode d'écran non vérifié par la routine ; livré en texte
+    seulement (ni cassette ni disquette), à taper ou à faire taper par
+    dcmoto ; attente de l'exemple approximative (boucle vide) ; saisie à
+    la main et grands programmes non essayés.
 \end{itemize}
 
 \section{Dépannage}
@@ -6479,9 +7181,12 @@ erreur : export non pris en charge : le bloc &A500–&A98A dépasse HIMEM (&A67B
     Commodore~64 (\id{hw-hires}, \id{hw-multicolor}), ni un projet
     Sinclair QL (\id{sw-mode4}, \id{sw-mode8}), ni un projet Apple~//e
     en \id{sw-hgr}, \id{sw-lgr} ou \id{sw-dlgr}, ni un projet Oric en
-    \id{sw-hires} : pour le CPC Plus et
-    la double haute résolution de l'Apple~//e (\id{sw-dhgr}), ils ne
-    sont pas disponibles ; pour une autre machine, ils sont prévus.
+    \id{sw-hires}, ni un projet SAM Coupé en \id{sw-mode1} à
+    \id{sw-mode4}, ni un projet Thomson MO5, TO7/70, TO8 ou TO9 dans un
+    mode de \id{thomson-basic} : pour le CPC Plus, la double haute
+    résolution de l'Apple~//e (\id{sw-dhgr}) et le TO7 d'origine
+    (\id{sw-attr8x1-to7}), ils ne sont pas disponibles ; pour une autre
+    machine, ils sont prévus.
 \end{description}
 
 \paragraph{Spécifique au ZX Spectrum.}
@@ -7124,4 +7829,104 @@ erreur : export non pris en charge : option « adresse » inconnue de « sam-bas
     demandé}] L'intervalle de \lstinline{--opt frames=} ne contient
     aucune frame de ce sprite (ici \lstinline{--opt frames=5} pour un
     sprite de deux frames, numérotées 0 et~1).
+\end{description}
+
+\paragraph{Spécifique aux Thomson.}
+\label{sec:basic-thomson-depannage}
+\begin{description}
+  \item[\enquote{ERREUR DATA 3}] La somme des octets de la
+    \textbf{troisième} ligne de données (et non de la ligne~3 du
+    programme : le nombre affiché est un rang) ne correspond pas ; avec
+    le programme de la section~\ref{sec:basic-thomson-programme}, c'est
+    la ligne~220. Corrigez-la d'après le \fichier{.bas} exporté, puis
+    \texttt{RUN}. Avec la frappe simulée, c'est souvent un caractère
+    perdu (ci-dessous).
+  \item[\enquote{?OM Error} (TO8, TO9) ou \enquote{Error 7} (MO5) à la
+    ligne du \texttt{CLEAR}] Le BASIC refuse le haut de mémoire demandé.
+    Constaté dans dcmoto : \texttt{CLEAR 300,\&HE000} donne
+    \enquote{?OM Error} sur TO8 et TO9 en BASIC~1.0, \texttt{CLEAR
+    300,\&HA000} \enquote{Error 7} sur MO5 ; le programme exporté
+    n'emploie jamais d'adresse au-delà de \texttt{\&HDFFF} ou de
+    \texttt{\&H9FFF}. Vérifiez que la ligne du \texttt{CLEAR} n'a pas été
+    modifiée et que le programme est bien dans le BASIC~1.0 de la
+    machine pour laquelle il a été exporté : un programme exporté pour un
+    TO, tapé sur un MO5, demande une adresse que le MO5 refuse (déduit
+    du refus de \texttt{\&HA000}, non essayé). Le
+    comportement dans les BASIC~512 et~128 n'a pas été essayé.
+  \item[Le menu du TO8 ou du TO9 ne répond pas, ou lance un autre BASIC]
+    Le programme demande le \textbf{BASIC~1.0} : touche~\kbd{2} du menu
+    du TO8, touche~\kbd{4} de celui du TO9 (\kbd{1} et~\kbd{3} lancent
+    les BASIC~512 et~128). Avec la simulation du clavier de dcmoto, le
+    menu du TO9 n'accepte la touche qu'en mode \enquote{après chaque
+    caractère}, et la dernière frappe peut être perdue : renvoyez la
+    touche, puis le programme, en mode \enquote{après chaque ligne}
+    (section~\ref{sec:basic-thomson-charger}).
+  \item[Un caractère manque en tête d'une ligne] Avec la frappe simulée,
+    un caractère peut se perdre au début de la ligne qui suit une
+    commande ayant affiché un résultat. Le BASIC signale alors une erreur
+    de syntaxe (\enquote{?SN Error} sur TO, \enquote{Error n} sur MO5),
+    ou la ligne prend un autre numéro. Envoyez le programme seul, sans
+    commande avant lui ; retapez la ligne abîmée d'après le
+    \fichier{.bas} (\texttt{LIST} montre ce qui a été reçu).
+  \item[La boîte \enquote{Simuler le clavier} reste ouverte] Une frappe
+    n'a pas été lue (sur MO5, une frappe en trop pendant l'exécution
+    n'est jamais lue) : fermez la boîte ; le programme n'en est pas
+    affecté.
+  \item[\enquote{\ldots{} trop gros pour la mémoire du BASIC 1.0}] Le
+    message complet commence par \enquote{programme de N caractères et
+    bloc de M octets}. Le texte, le bloc et 1~Kio
+    de marge ne tiennent pas dans la mémoire libre du BASIC~1.0. Exportez
+    moins de frames (\lstinline{--opt frames=}) ou de sprites, moins de
+    tampons (\lstinline{--opt fonds=}), sans exemple, ou revenez à
+    \texttt{data=auto}. Sortie réelle, sprite de 160×88 points en mode
+    attributs sur MO5 :
+\begin{lstlisting}
+$ sprite-cli export grand.rsprite --format thomson-basic --out o
+erreur : export non pris en charge : programme de 19900 caractères et bloc de 11039 octets : trop gros pour la mémoire du BASIC 1.0 ; réduire le nombre de frames (--opt frames=) ou de sprites
+\end{lstlisting}
+  \item[\enquote{bloc de N octets : 16 Kio au plus}] Le bloc, tampons
+    compris, dépasse 16~Kio (sortie réelle pour un sprite de tout
+    l'écran : \enquote{\texttt{bloc de 48479 octets : 16 Kio au plus
+    (réduire frames, sprites ou tampons)}}).
+  \item[\enquote{option « adresse » inconnue de « thomson-basic »}] C'est
+    normal : le bloc est toujours placé juste sous le haut de la mémoire
+    du BASIC~1.0. Sortie réelle :
+\begin{lstlisting}
+$ sprite-cli export demi.rsprite --format thomson-basic --out x --opt adresse=1000
+erreur : export non pris en charge : option « adresse » inconnue de « thomson-basic » (options : ligne, pas, exemple, data, frames, fonds)
+\end{lstlisting}
+  \item[\enquote{numéros de ligne au-delà de 63999}] Diminuez
+    \id{ligne} ou \id{pas} (sorties réelles :
+    \lstinline{--opt ligne=64000} donne \enquote{option ligne : 64000
+    hors de 1–63999}, \lstinline{--opt ligne=63990} \enquote{numéros de
+    ligne au-delà de 63999 (réduire -{}-opt ligne= ou -{}-opt pas=)}).
+  \item[\id{thomson-basic} n'est pas proposé pour un TO7] Le TO7
+    d'origine (\id{sw-attr8x1-to7}, 8~couleurs) n'est pas pris en charge ;
+    l'export répond \enquote{\texttt{« Thomson MO5/TO7/70/TO8/TO9 :
+    programme BASIC 1.0 (routine en DATA, EXEC) » ne prend pas en charge
+    Thomson TO7 et TO7/70 / TO7 : logiciel, 320×200, 2 couleurs par
+    groupe de 8×1 (8 couleurs)}} (sortie réelle). Un projet TO7/70
+    (\id{sw-attr8x1-to770}) est accepté, avec le statut
+    \enquote{expérimental}.
+  \item[Le sprite ne s'affiche pas, ou décalé] Vérifiez les paramètres
+    (\texttt{B+4} à \texttt{B+9}), les numéros à partir de~0, $x$ de 0
+    à~319 (0 à~159 en bitmap~16) découpé en \texttt{B+5} (poids fort)
+    et \texttt{B+6} (poids faible), et que le sprite tient entièrement
+    dans l'écran (section~\ref{sec:basic-thomson-appel}). Un appel
+    invalide ne produit aucun message. Sur TO8 et TO9, le mode
+    (\texttt{\$E7DC}) doit rester celui que le programme a écrit.
+  \item[Le décor change de couleur autour du sprite] En mode attributs,
+    les points transparents d'un groupe 8×1 touché par le sprite prennent
+    ses couleurs : c'est une limite du matériel
+    (section~\ref{sec:basic-thomson-appel}). Une restauration de tampon
+    remet les couleurs du décor.
+  \item[Le décor disparaît, ou la restauration remet un ancien sprite]
+    L'octet \texttt{B+9} reste d'un appel à l'autre : tant qu'il désigne
+    un tampon, chaque \texttt{EXEC B} y sauve le fond et écrase le décor
+    gardé si l'on n'a pas restauré (\texttt{EXEC B+2}) entre-temps.
+    Remettez \texttt{POKE B+9,255} pour l'affichage simple.
+  \item[L'exemple efface tout l'écran à chaque frame] Le programme a été
+    exporté avec \texttt{fonds=0} : l'exemple efface tout l'écran par
+    \texttt{CLS} à chaque frame (section~\ref{sec:basic-thomson-exemple}).
+    Réexportez sans cette option pour restaurer le fond à la place.
 \end{description}

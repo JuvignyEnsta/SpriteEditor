@@ -465,6 +465,9 @@ par ses octets de poids fort, cassette tokenisée par
 Coupé : \code{sam-basic} (\code{CALL} avec paramètres) et
 \code{sam-basic-ext} (procédures \code{DEF PROC}), bloc Z80 exécuté en
 \hex{\&8000} sans relogement, disquette \code{.mgt} tokenisée par
-\code{native::sam\_basic}, vérification dans SimCoupe). Aucun crate ni
+\code{native::sam\_basic}, vérification dans SimCoupe ; enfin les
+Thomson : \code{thomson-basic} (\code{POKE} puis \code{EXEC}), bloc
+6809 indépendant de la position sous le haut de la mémoire du BASIC~1.0,
+programme en texte tapé par dcmoto pour la vérification). Aucun crate ni
 dépendance n'a été ajouté au jalon~5 ni pour l'export BASIC : les
 \fichier{Cargo.toml} sont inchangés, seuls des modules l'ont été.
