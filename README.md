@@ -65,6 +65,18 @@ Les niveaux de vérification :
 
 Prérequis : Rust stable (testé avec la 1.93) et, sous Linux, un bureau X11 ou Wayland avec OpenGL et `libxkbcommon`. Ces bibliothèques sont chargées dynamiquement à l'exécution et sont présentes sur une installation de bureau standard (vérifié sous Ubuntu 24.04 en X11). Aucun paquet `-dev` n'a été nécessaire pour compiler dans cet environnement.
 
+**Installer sur une autre machine Linux** : `scripts/package-linux.sh`
+produit dans `dist/` une archive prête à installer
+(`sprite-editor-<version>-linux-x86_64.tar.gz` : éditeur, `sprite-cli`,
+manuels PDF, lanceur et icône, `install.sh` qui installe dans `~/.local`
+sans droits administrateur) et l'archive des sources du commit courant,
+avec leurs sommes SHA-256. Le `README.md` de l'archive
+([`packaging/linux/README.md`](packaging/linux/README.md)) liste les paquets
+d'exécution par distribution (Debian/Ubuntu, Fedora, Arch), la glibc
+demandée (2.39 pour l'éditeur compilé sous Ubuntu 24.04, sinon compiler
+depuis les sources) et, à titre facultatif, les assembleurs et émulateurs :
+ils ne servent pas à l'édition ni à l'export.
+
 ## Compilation, exécution, tests
 
 ```bash

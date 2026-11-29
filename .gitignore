@@ -16,3 +16,4 @@ build/
 *.lol
 *~
 *-SAVE-ERROR
+dist/

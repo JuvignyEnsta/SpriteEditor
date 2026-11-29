@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Éditeur de sprites rétro
+GenericName=Éditeur de sprites
+Comment=Éditer, animer et exporter des sprites pour les machines rétro, en respectant leurs contraintes
+Exec=sprite-editor %f
+Icon=sprite-editor
+Terminal=false
+Categories=Graphics;2DGraphics;RasterGraphics;
+Keywords=sprite;pixel;retro;8-bit;animation;
