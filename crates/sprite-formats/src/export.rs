@@ -39,7 +39,7 @@ use crate::atlas::{self, AtlasOptions};
 use crate::error::FormatError;
 use crate::native::{
     ScopedFrame, amiga, amiga_planar, apple2, apple2gs, archimedes, atari, c64, cpc, cpcplus, dai,
-    enterprise, hex, msx1, msx2, msx2_bitmap, msx2plus, next, oric, pc, ql, sam, sanitize,
+    enterprise, hex, msx1, msx2, msx2_bitmap, msx2plus, next, oric, pc, ql, rp6502, sam, sanitize,
     scoped_frames, spectrum, thomson, vga,
 };
 use crate::png_io::encode_png;
@@ -348,6 +348,8 @@ static EXPORTERS: &[&dyn Exporter] = &[
     &DaiLinear,
     &DaiAsm,
     &DaiBasic,
+    &RpXram,
+    &RpAsm,
     &QlLinear,
     &QlAsm,
     &QlBasic,
@@ -1510,6 +1512,307 @@ fn dai_data(ctx: &ExportContext<'_>) -> Result<DaiData, FormatError> {
         first,
         registers,
     })
+}
+
+// ---------------------------------------------------------------------------
+// Picocomputer 6502 (RP6502) : sprites matériels des modes 4 et 5 du VGA
+// ---------------------------------------------------------------------------
+
+/// Disposition de la XRAM d'un export RP6502 : images (frames consécutives
+/// de chaque sprite), palettes (mode 5, une par palette du projet
+/// utilisée), puis le tableau des sprites, chacun à une adresse paire.
+struct RpLayout {
+    /// Images et palettes (le tableau n'y figure pas : le programme
+    /// l'écrit).
+    xram: Vec<u8>,
+    setup: rp6502::RbSetup,
+    sprites: Vec<rp6502::RbSprite>,
+    manifest: Vec<String>,
+    records: Vec<(String, Vec<usize>)>,
+}
+
+/// Machines et modes du RP6502 : profondeur, mode personnalisé.
+fn rp6502_mode(machine: &str, mode: &str) -> Option<(u32, bool)> {
+    (machine == "rp6502")
+        .then(|| sprite_hardware::profiles::rp6502::bits_per_pixel(mode))
+        .flatten()
+        .map(|bpp| (bpp, mode.starts_with("hw-m5c-")))
+}
+
+fn rp6502_layout(ctx: &ExportContext<'_>, xram_name: &str) -> Result<RpLayout, FormatError> {
+    let (bpp, custom) = rp6502_mode(ctx.machine.id, ctx.mode.id)
+        .ok_or_else(|| FormatError::Unsupported(ctx.mode.id.into()))?;
+    let mode4 = bpp == 16;
+    let bpp_code = bpp.trailing_zeros() as u8;
+    let mut xram: Vec<u8> = Vec::new();
+    let align = |x: &mut Vec<u8>| {
+        if x.len() % 2 == 1 {
+            x.push(0);
+        }
+    };
+    let mut manifest = vec![format!(
+        "Mode {} du VGA{} : {}",
+        if mode4 { 4 } else { 5 },
+        if custom { " (personnalisé)" } else { "" },
+        if mode4 {
+            "un mot de 16 bits par pixel, petit-boutiste (rouge bits 0–4, alpha bit 5, vert 6–10, bleu 11–15), lignes de haut en bas".to_owned()
+        } else {
+            format!(
+                "{bpp} bit(s) par pixel, pixel de gauche dans les bits de poids fort, lignes alignées sur l'octet ; palette de {} mots de 16 bits par sprite, entrée 0 sans alpha (transparente)",
+                1u32 << bpp
+            )
+        }
+    )];
+    let mut infos = Vec::new();
+    let mut frame_starts = Vec::new();
+    let mut first_size = None;
+    for &sref in &ctx.sprites {
+        let sprite = ctx.project.sprite(sref)?;
+        let (w, h) = (sprite.size.width, sprite.size.height);
+        let frames = scoped_frames(ctx.project, &[sref]);
+        if frames.is_empty() || frames.len() > 255 {
+            return Err(FormatError::Unsupported(format!(
+                "sprite « {} » : {} frame(s), 1 à 255",
+                sprite.name,
+                frames.len()
+            )));
+        }
+        // Mode 5 standard : taille commune au tableau (OPTIONS) ; le mode 4
+        // porte log_size dans chaque entrée.
+        if !custom && !mode4 {
+            let first = *first_size.get_or_insert((w, h));
+            if first != (w, h) {
+                return Err(FormatError::Unsupported(format!(
+                    "sprite « {} » ({w}×{h}) : tous les sprites du mode ont la taille {}×{} (taille commune du tableau)",
+                    sprite.name, first.0, first.1
+                )));
+            }
+        }
+        align(&mut xram);
+        let base = xram.len();
+        let mut frame_size = 0;
+        for f in &frames {
+            let bytes = if mode4 {
+                rp6502::encode_direct(f.frame, ctx.mode.transparency)?
+            } else {
+                rp6502::encode_indexed(f.frame, bpp, ctx.mode.transparency)?
+            };
+            frame_size = bytes.len();
+            frame_starts.push(xram.len());
+            xram.extend(bytes);
+        }
+        manifest.push(format!(
+            "sprite « {} » : {w}×{h}, {} frame(s) de {frame_size} octets, image de la frame 0 en XRAM ${base:04X}",
+            sprite.name,
+            frames.len()
+        ));
+        manifest.extend(frame_index_lines(&frames, |_| frame_size));
+        infos.push((sref, sprite.palette, w, h, base, frame_size, frames.len()));
+    }
+    // Palettes (mode 5) : une par palette du projet utilisée.
+    let mut palettes: Vec<(usize, usize)> = Vec::new();
+    if !mode4 {
+        for &(sref, pal, ..) in &infos {
+            if palettes.iter().any(|&(p, _)| p == pal) {
+                continue;
+            }
+            let sprite = ctx.project.sprite(sref)?;
+            let codes = ColorContext::for_sprite(ctx.mode, ctx.project, sprite).codes;
+            align(&mut xram);
+            palettes.push((pal, xram.len()));
+            manifest.push(format!(
+                "palette {pal} : {} mots en XRAM ${:04X}",
+                1u32 << bpp,
+                xram.len()
+            ));
+            xram.extend(rp6502::palette_words(&codes, bpp));
+        }
+    }
+    align(&mut xram);
+    let table = xram.len();
+    let entry_size: u8 = if custom { 10 } else { 8 };
+    let total = table + infos.len() * usize::from(entry_size);
+    if total > 0x1_0000 || infos.len() > 255 {
+        return Err(FormatError::Unsupported(format!(
+            "{} sprite(s), {total} octets de XRAM (images, palettes et tableau) : la XRAM en a 65 536 (réduire frames, sprites ou taille)",
+            infos.len()
+        )));
+    }
+    let sizes: Vec<(u32, u32)> = infos.iter().map(|i| (i.2, i.3)).collect();
+    let positions = rp6502::example_positions(&sizes, (320, 240));
+    let mut sprites = Vec::new();
+    for (info, &(x, y)) in infos.iter().zip(&positions) {
+        let &(_, pal, w, h, base, frame_size, frames) = info;
+        let palette_or_log = if mode4 {
+            u16::from(w.trailing_zeros() as u8)
+        } else {
+            palettes
+                .iter()
+                .find(|&&(p, _)| p == pal)
+                .map_or(0, |&(_, at)| at as u16)
+        };
+        sprites.push(rp6502::RbSprite {
+            x,
+            y,
+            frame0: base as u16,
+            palette_or_log,
+            width_height: if custom {
+                ((w / 4 - 1) | (h / 4 - 1) << 4) as u8
+            } else {
+                0
+            },
+            attributes: if custom { bpp_code } else { 0 },
+            frame_size: frame_size as u16,
+            frames: frames as u8,
+        });
+    }
+    let (w0, _) = sizes[0];
+    let options = if mode4 {
+        0
+    } else if custom {
+        0x38
+    } else {
+        bpp_code | ((w0.trailing_zeros() - 3) as u8) << 3
+    };
+    let fps = ctx
+        .sprites
+        .first()
+        .and_then(|r| ctx.project.sprite(*r).ok())
+        .and_then(|s| s.animations.first())
+        .map_or(8.0, |a| a.fps);
+    let delay = (60.0 / fps.max(0.25)).round().clamp(1.0, 255.0) as u8;
+    let setup = rp6502::RbSetup {
+        mode: if mode4 { 4 } else { 5 },
+        options,
+        entry_size,
+        table: table as u16,
+        delay,
+    };
+    manifest.push(format!(
+        "tableau des sprites (écrit par le programme) en XRAM ${table:04X} : {} entrée(s) de {entry_size} octets ; xreg 1, 0, $01, {}, ${options:02X}, ${table:04X}, {}, plan 0",
+        infos.len(),
+        setup.mode,
+        infos.len()
+    ));
+    Ok(RpLayout {
+        xram,
+        setup,
+        sprites,
+        manifest,
+        records: vec![(xram_name.to_owned(), frame_starts)],
+    })
+}
+
+/// Données des sprites RP6502 en XRAM.
+pub struct RpXram;
+
+impl Exporter for RpXram {
+    fn id(&self) -> &'static str {
+        "rp6502-xram"
+    }
+    fn name(&self) -> &'static str {
+        "Picocomputer 6502 : images et palettes des sprites matériels en XRAM (modes 4 et 5)"
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::EmulatorVerified
+    }
+    fn description(&self) -> &'static str {
+        "Image XRAM (.xram, à charger en $10000) : frames consécutives de chaque sprite, chacune à une adresse paire, \
+         puis les palettes du mode 5 ; carte des adresses dans le manifeste. Mode 5 : 1, 2, 4 ou 8 bits par \
+         pixel, pixel de gauche dans les bits de poids fort, lignes alignées sur l'octet ; palette de 2^bpp mots \
+         16 bits petit-boutistes (rouge bits 0–4, alpha bit 5, vert 6–10, bleu 11–15), entrée 0 sans alpha. \
+         Mode 4 : un mot 16 bits par pixel, alpha = masque. Vérifié dans RP6502-EMU v0.44 (sprite-verify rp6502)."
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        rp6502_mode(machine, mode).is_some()
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        let name = format!("{}.xram", ctx.base);
+        let l = rp6502_layout(ctx, &name)?;
+        let mut manifest = vec![format!(
+            "{name} : {} octets à charger en XRAM $0000 (adresse ROM $10000 ; « rp6502.py create … -a 0x10000 {name} »)",
+            l.xram.len()
+        )];
+        manifest.extend(l.manifest);
+        Ok(ExportOutput {
+            files: vec![OutputFile {
+                name,
+                bytes: l.xram,
+            }],
+            manifest,
+            records: l.records,
+        })
+    }
+}
+
+/// Programme 65C02 d'exemple RP6502 (ca65) et ROM `.rp6502`.
+pub struct RpAsm;
+
+impl Exporter for RpAsm {
+    fn id(&self) -> &'static str {
+        "rp6502-asm"
+    }
+    fn name(&self) -> &'static str {
+        "Picocomputer 6502 : programme 65C02 (ca65) des sprites matériels + ROM .rp6502 prête à lancer"
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::EmulatorVerified
+    }
+    fn description(&self) -> &'static str {
+        "exemple.s (ca65 --cpu 65C02, chargé en $0200) : canevas 320×240 (xreg 1, 0, $00), tableau des sprites \
+         écrit en XRAM par le portail 0 (RW0, ADDR0, STEP0), xreg du mode 4 ou 5 (OPTIONS, tableau, nombre, plan \
+         0), puis frame suivante de chaque sprite à chaque échéance de VSYNC ; paramètres en fin de source. \
+         exemple.cfg (ld65), xram.bin (images et palettes pour $10000) et exemple.rp6502 (ROM écrite par \
+         l'éditeur : code, XRAM préchargée, vecteur RESET), lancée par RP6502-EMU ou par le Picocomputer. \
+         Vérifié dans RP6502-EMU v0.44 (sprite-verify rp6502)."
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        rp6502_mode(machine, mode).is_some()
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        let l = rp6502_layout(ctx, "xram.bin")?;
+        let params = rp6502::example_params(&l.setup, &l.sprites)?;
+        let mut source = rp6502::RB_SOURCE.to_owned();
+        for chunk in params.chunks(16) {
+            let bytes: Vec<String> = chunk.iter().map(|b| format!("${b:02X}")).collect();
+            source.push_str(&format!("        .byte {}\n", bytes.join(",")));
+        }
+        let rom = rp6502::example_rom(&l.setup, &l.sprites, &l.xram)?;
+        let mut manifest = vec![
+            format!(
+                "exemple.rp6502 : ROM prête (programme en $0200, {} octets de XRAM préchargés, vecteur RESET) ; « rp6502-emu exemple.rp6502 », ou copie sur la clé USB du Picocomputer puis LOAD.",
+                l.xram.len()
+            ),
+            "exemple.s, exemple.cfg : « ca65 --cpu 65C02 exemple.s && ld65 -C exemple.cfg -o exemple.bin exemple.o », puis « rp6502.py create -a 0x0200 -r 0x0200 -o exemple.rp6502 exemple.bin -a 0x10000 xram.bin » (outil du SDK officiel).".to_owned(),
+            format!(
+                "animation : frame suivante toutes les {} images (60 Hz), positions de gauche à droite depuis (8, 8).",
+                l.setup.delay
+            ),
+        ];
+        manifest.extend(l.manifest);
+        Ok(ExportOutput {
+            files: vec![
+                OutputFile {
+                    name: "exemple.s".into(),
+                    bytes: source.into_bytes(),
+                },
+                OutputFile {
+                    name: "exemple.cfg".into(),
+                    bytes: rp6502::RB_CFG.as_bytes().to_vec(),
+                },
+                OutputFile {
+                    name: "xram.bin".into(),
+                    bytes: l.xram,
+                },
+                OutputFile {
+                    name: "exemple.rp6502".into(),
+                    bytes: rom,
+                },
+            ],
+            manifest,
+            records: l.records,
+        })
+    }
 }
 
 /// DAI, BASIC V1.1 : `CALLM` et paramètres par `POKE`.
@@ -9355,6 +9658,55 @@ mod tests {
                 "{bad}"
             );
         }
+    }
+
+    /// Exports RP6502 : image XRAM, programme ca65, ROM, refus.
+    #[test]
+    fn rp6502_exports() {
+        for mode in [
+            "hw-m5-1bpp",
+            "hw-m5-2bpp",
+            "hw-m5-4bpp",
+            "hw-m5-8bpp",
+            "hw-m5c-4bpp",
+            "hw-m4-16bpp",
+        ] {
+            let p = project("rp6502", mode);
+            let data = run_export(&p, "rp6502-xram", &ExportScope::Project).unwrap();
+            let xram = data.iter().find(|f| f.name.ends_with(".xram")).unwrap();
+            let files = run_export(&p, "rp6502-asm", &ExportScope::Project).unwrap();
+            let names: Vec<&str> = files.iter().map(|f| f.name.as_str()).collect();
+            for n in ["exemple.s", "exemple.cfg", "xram.bin", "exemple.rp6502"] {
+                assert!(names.contains(&n), "{mode} : {n}");
+            }
+            let bin = files.iter().find(|f| f.name == "xram.bin").unwrap();
+            assert_eq!(bin.bytes, xram.bytes, "{mode}");
+            assert_eq!(xram.bytes.len() % 2, 0, "{mode}");
+            let rom = files.iter().find(|f| f.name == "exemple.rp6502").unwrap();
+            assert!(rom.bytes.starts_with(b"#!RP6502\r\n#>$"), "{mode}");
+            let text = String::from_utf8_lossy(&rom.bytes);
+            assert!(text.contains("\r\n$0200 $"), "{mode}");
+            assert!(text.contains("$FFFC $002 "), "{mode}");
+            let src = files.iter().find(|f| f.name == "exemple.s").unwrap();
+            let src = String::from_utf8_lossy(&src.bytes);
+            assert!(src.contains("rb_params:\n        .byte $0"), "{mode}");
+            let mode_byte = if mode.starts_with("hw-m4") {
+                "$04"
+            } else {
+                "$05"
+            };
+            assert!(
+                src.contains(&format!("rb_params:\n        .byte {mode_byte},")),
+                "{mode}"
+            );
+        }
+        // Mode 5 personnalisé : OPTIONS $38, entrées de 10 octets.
+        let p = project("rp6502", "hw-m5c-4bpp");
+        let files = run_export(&p, "rp6502-asm", &ExportScope::Project).unwrap();
+        let src = String::from_utf8_lossy(&files[0].bytes).into_owned();
+        assert!(src.contains("rb_params:\n        .byte $05,$38,$01,$0A,"));
+        assert!(!RpAsm.supports("dai", "hw-m5-4bpp"));
+        assert!(RpXram.supports("rp6502", "hw-m4-16bpp"));
     }
 
     /// Export IS-BASIC de l'Enterprise : GRAPHICS par mode, palette, FIXBIAS,

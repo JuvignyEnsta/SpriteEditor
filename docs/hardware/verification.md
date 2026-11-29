@@ -760,13 +760,44 @@ entrée transparente. Palette par défaut : palette intégrée. Le nombre de
 sprites n'est pas limité (`HardwareLimits::max_sprites = None`) et la
 limite par ligne n'est pas modélisée (modèle de coût du FPGA seulement).
 Sprites affines, tuiles, bitmap et caractères non modélisés. Statut :
-édition fonctionnelle ; exports à venir, vérifiés dans RP6502-EMU v0.44
-(installé avec l'accord de l'utilisateur).
+export natif testé (`rp6502-xram`, `rp6502-asm`, voir `[rp6502-asm]`),
+vérifié dans RP6502-EMU v0.44 (installé avec l'accord de l'utilisateur).
 
 Sources : <https://picocomputer.github.io/vga.html>, `ria.html`, `api.html`,
 `sdk.html`, `port.html`, `emu.html` ; dépôt
 <https://github.com/picocomputer/rp6502> (v0.44 : `src/core/vga/mode/`,
 `src/core/vga/prog.h`, `src/core/term/color.c`).
+
+### [rp6502-asm] Picocomputer 6502 — exports XRAM, programme 65C02 et ROM (2026-11-29)
+
+| Point | Valeur retenue | Confiance |
+|---|---|---|
+| Accès XRAM | portail 0 : `ADDR0` (`$FFE6`–`$FFE7`), `STEP0` (`$FFE5`) = 1, puis chaque écriture dans `RW0` (`$FFE4`) range un octet et avance l'adresse | haute (ria.html, « XRAM Portals ») ; vérifiée |
+| `xreg` | octets du périphérique, du canal et du registre empilés sur `XSTACK` (`$FFEC`), puis chaque valeur 16 bits octet fort en premier ; `OP` (`$FFEF`) = `$01`, `JSR RIA_SPIN` (`$FFF1`) ; canevas : `xreg 1, 0, $00, 1` ; mode : `xreg 1, 0, $01, mode, options, tableau, nombre, plan, début, fin` | haute (api.html, macro `xreg` de `rp6502.inc`) ; vérifiée |
+| Mode 5 personnalisé | `width_height` : largeur = ((n & 15) + 1) × 4, hauteur = ((n >> 4) + 1) × 4 ; attributs bits 0–2 = profondeur ; OPTIONS du mode `$38` | haute (`mode5.c`, `mode5_custom_bytes`) ; vérifiée |
+| ROM `.rp6502` | `#!RP6502`, `#>len crc` (longueur et CRC du groupe, en-têtes de blocs compris), blocs `addr len crc` d'au plus 1 024 octets ; XRAM en `$10000` ; vecteur RESET obligatoire | haute (sdk.html, « ROM File Format ») ; vérifiée (la ROM écrite par l'éditeur démarre) |
+| Couleurs affichées par l'émulateur | composante 8 bits = `(v << 3) | (v >> 2)` (réplication des bits) ; l'éditeur affiche `round(v × 255 / 31)` (écart d'au plus 1) | constaté (captures) |
+| Outils | ca65 2.19 (Ubuntu) sans cible `rp6502` : le programme est assemblé avec `--cpu 65C02` et une configuration ld65 propre (binaire brut en `$0200`) ; la ROM est écrite par l'éditeur | décision |
+
+Décision : exporteurs `rp6502-xram` (image XRAM à charger en `$10000` :
+frames consécutives de chaque sprite à des adresses paires, puis une
+palette par palette du projet utilisée ; carte des adresses dans le
+manifeste) et `rp6502-asm` (`exemple.s` pour ca65 `--cpu 65C02`,
+`exemple.cfg`, `xram.bin`, et `exemple.rp6502` écrite par l'éditeur : code
+précompilé `RB_CODE`, comparé à ca65/ld65, suivi de ses paramètres,
+XRAM préchargée, vecteur RESET). Le programme règle le canevas 320×240,
+écrit le tableau des sprites par le portail 0, appelle `xreg` du mode
+(plan 0) et avance les frames à chaque échéance de VSYNC. Mode 5 standard :
+taille commune exigée (refus sinon) ; mode 4 : `log_size` par sprite.
+
+Vérification (2026-11-29) : `sprite-verify rp6502` (RP6502-EMU v0.44,
+sans fenêtre : `--screenshot`, `--memfill 00`, `--phi2 0`) : huit modes
+(mode 5 en 1, 2, 4 et 8 bits, personnalisé en 1, 4 et 8 bits avec deux
+tailles, mode 4 avec deux tailles), deux sprites à deux frames et deux
+palettes, captures après 100 et 400 images : **0 pixel différent** sur
+320×240 dans les seize captures ; données de `rp6502-xram` identiques à
+l'image XRAM de la ROM. Non vérifiés : la limite de débit par ligne (non
+émulée) et le matériel réel.
 
 ### [dai-basic] DAI — programmes BASIC V1.1 (2026-11-29)
 
@@ -1823,6 +1854,7 @@ rapport : `target/verify/<cible>/`. Résultats du **2026-11-22** :
 | `a2-basic` (famille A) et `a2-basic-ext` (famille B), HGR, LGR, DLGR (2026-11-28) | MAME 0.264 (apple2e, slots 4 et 6 vides) | programme saisi touche par touche par le clavier naturel : chargement des `DATA`, `CALL 24576` ou `&`, fond, frames 0 et 1, appels hors écran (zones témoins), sauvegarde et restauration du fond ; capture 560×192 | **0 point différent** dans les six cas |
 | `thomson-basic` (famille A), MO5, TO8 (attributs, bitmap 4, bitmap 16), TO9 (2026-11-28) | dcmoto 2026.01.14 (wine, Xephyr) | programme tapé par la simulation du clavier (presse-papiers) : chargement des `DATA`, `EXEC`, fond plein écran, frames 0 et 1, appels hors écran et hors table, sauvegarde et restauration du fond ; capture comparée au modèle | **0 pixel différent** dans les six cas ; TO7/70 non vérifié |
 | `dai-basic` (famille A), modes 88, 176 et 352 points en 16 et 4 couleurs (2026-11-29) | MAME 0.264 (dai, sans fenêtre) | programme tapé par `natkeyboard` (Lua, attente après chaque retour chariot) : chargement des `DATA` en mode texte, `MODE`, `CALLM`, sauvegarde et restauration du fond, appels hors image et hors table ; mémoire vidée, champs de la liste d'affichage comparés au modèle | **0 champ différent** dans les sept cas ; exemple sans erreur |
+| `rp6502-xram` et `rp6502-asm`, modes 4 et 5 (2026-11-29) | RP6502-EMU v0.44 (sans fenêtre) | ROM `.rp6502` écrite par l'éditeur (programme 65C02, XRAM préchargée) ; captures après 100 et 400 images | **0 pixel différent** dans les seize captures (huit modes, deux frames) |
 | `ep-basic` (famille A), modes PIXEL et LPIXEL 2, 4, 16 et 256 couleurs (2026-11-29) | MAME 0.264 (ep128, cartouche IS-BASIC 2.1, sans fenêtre) | programme tapé par `natkeyboard` : `ALLOCATE`/`CODE`, chargement des `DATA`, relogement, `GRAPHICS`, `SET PALETTE`/`SET BIAS`, `USR`, sauvegarde et restauration du fond, appels hors page et hors table ; RAM vidéo et LPT relues, capture | **0 octet** et **0 pixel différents** dans les neuf cas ; exemple conforme |
 | `sam-basic` (famille A) et `sam-basic-ext` (famille B), MODE 1 à 4 (2026-11-28) | SimCoupe (ROM 3.0, SAMDOS intégré) | disquette `.mgt` tokenisée par l'éditeur, `BOOT` : chargement des `DATA`, `CALL` ou procédures, fond, frames 0 et 1, appels hors écran et hors table (zones témoins), sauvegarde et restauration du fond ; mémoire écran brute (`SaveSSX`) | **0 octet différent** dans les six cas |
 | `oric-basic` (famille A) et `oric-basic-ext` (famille B), HIRES (2026-11-28) | Oricutron (Atmos, ROM 1.1b) | cassette BASIC tokenisée par l'éditeur, lancement automatique : chargement des `DATA`, `CALL B` ou `!`, fond, frames 0 et 1, appels hors écran et hors table (zones témoins), sauvegarde et restauration du fond | **0 point différent** dans les trois cas |
