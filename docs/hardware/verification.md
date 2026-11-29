@@ -777,7 +777,7 @@ Sources : <https://picocomputer.github.io/vga.html>, `ria.html`, `api.html`,
 | Mode 5 personnalisé | `width_height` : largeur = ((n & 15) + 1) × 4, hauteur = ((n >> 4) + 1) × 4 ; attributs bits 0–2 = profondeur ; OPTIONS du mode `$38` | haute (`mode5.c`, `mode5_custom_bytes`) ; vérifiée |
 | ROM `.rp6502` | `#!RP6502`, `#>len crc` (longueur et CRC du groupe, en-têtes de blocs compris), blocs `addr len crc` d'au plus 1 024 octets ; XRAM en `$10000` ; vecteur RESET obligatoire | haute (sdk.html, « ROM File Format ») ; vérifiée (la ROM écrite par l'éditeur démarre) |
 | Couleurs affichées par l'émulateur | composante 8 bits = `(v << 3) | (v >> 2)` (réplication des bits) ; l'éditeur affiche `round(v × 255 / 31)` (écart d'au plus 1) | constaté (captures) |
-| Outils | ca65 2.19 (Ubuntu) sans cible `rp6502` : le programme est assemblé avec `--cpu 65C02` et une configuration ld65 propre (binaire brut en `$0200`) ; la ROM est écrite par l'éditeur | décision |
+| Outils | ca65 V2.18 (paquet Ubuntu 2.19-1) sans cible `rp6502` : le programme est assemblé avec `--cpu 65C02` et une configuration ld65 propre (binaire brut en `$0200`) ; la ROM est écrite par l'éditeur | décision |
 
 Décision : exporteurs `rp6502-xram` (image XRAM à charger en `$10000` :
 frames consécutives de chaque sprite à des adresses paires, puis une

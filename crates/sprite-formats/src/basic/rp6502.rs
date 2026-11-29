@@ -129,7 +129,7 @@ pub fn program(p: &Params<'_>) -> Result<Generated, FormatError> {
     // pour les variables et les tableaux.
     if text.len() + 2048 > FREE_MEMORY {
         return Err(FormatError::Unsupported(format!(
-            "programme de {} caractères : trop gros pour les {FREE_MEMORY} octets libres du BASIC ; réduire frames ou sprites (--opt frames=)",
+            "programme de {} caractères : trop gros pour les {FREE_MEMORY} octets libres du BASIC ; réduire le nombre de frames ou de sprites du projet, ou leur taille",
             text.len()
         )));
     }

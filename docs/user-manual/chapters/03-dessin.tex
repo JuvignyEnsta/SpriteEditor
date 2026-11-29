@@ -164,11 +164,14 @@ couleur ouvre le nuancier, et la couleur choisie est remplacée par la couleur
 physique la plus proche. C'est le cas du PC indexé et de l'Amiga AGA
 (16,7~millions de couleurs, 8~bits par composante), du PC VGA en mode 13h et
 de l'Atari Falcon en 256 couleurs (262\,144 couleurs, 6~bits par composante :
-chaque composante est arrondie au niveau 6~bits le plus proche). L'infobulle
+chaque composante est arrondie au niveau 6~bits le plus proche), et du
+Picocomputer 6502 en mode~5 (32\,768 couleurs RGB555, 5~bits par
+composante ; section~\ref{sec:rp6502}). L'infobulle
 des pastilles donne alors le code \texttt{\$\ldots} de la couleur (par
 exemple $R \times 4096 + V \times 64 + B$ en VGA, chapitre~\ref{chap:tuto-jalon5}).
 Les modes en \textbf{couleur directe} (PC RGB, MSX2 en SCREEN~8, MSX2+ en
-SCREEN~12, Falcon en couleur vraie, Enterprise en 256 couleurs) n'ont pas de palette du tout : la section \ui{Couleurs}
+SCREEN~12, Falcon en couleur vraie, Enterprise en 256 couleurs,
+Picocomputer 6502 en mode~4) n'ont pas de palette du tout : la section \ui{Couleurs}
 propose deux sélecteurs, \ui{Gauche} et \ui{Droite}, et arrondit la
 couleur choisie à la profondeur du mode. Le HAM6 et le HAM8 de l'Amiga,
 eux aussi en couleur directe, n'ont pour palette que leurs registres de base,

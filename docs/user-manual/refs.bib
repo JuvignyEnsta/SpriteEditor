@@ -764,3 +764,46 @@
   urldate = {2026-11-28},
   note    = {Version 20241224 avec les ROM MSX BASIC de Microsoft (MSX, MSX2, MSX2+) et le Disk BASIC~1.0, utilisée par \texttt{sprite-verify msx-basic} ; référence \texttt{[msx-basic]} de \texttt{verification.md}}
 }
+
+% --- Picocomputer 6502 (RP6502), ajouté le 29 novembre 2026 ------------------
+
+@online{rp6502-vga,
+  author  = {Rumbledethumps},
+  title   = {Picocomputer 6502 : {VGA} (documentation officielle)},
+  url     = {https://picocomputer.github.io/vga.html},
+  urldate = {2026-11-29},
+  note    = {Canevas, plans, couleurs 16~bits (alpha au bit~5), modes~4 et~5 (sprites), alignement des adresses, limites ; dépôt \texttt{picocomputer.github.io} au commit \texttt{2bf262c} ; référence \texttt{[rp6502-vga]} de \texttt{verification.md}}
+}
+
+@online{rp6502-ria,
+  author  = {Rumbledethumps},
+  title   = {Picocomputer 6502 : {RIA} et {API} du système (documentation officielle)},
+  url     = {https://picocomputer.github.io/ria.html},
+  urldate = {2026-11-29},
+  note    = {Registres \texttt{\$FFE0}--\texttt{\$FFFF}, portails de la XRAM (\texttt{RW0}, \texttt{STEP0}, \texttt{ADDR0}), \texttt{VSYNC} ; appel \texttt{xreg} décrit par \url{https://picocomputer.github.io/api.html} ; références \texttt{[rp6502-vga]} et \texttt{[rp6502-asm]} de \texttt{verification.md}}
+}
+
+@online{rp6502-sdk,
+  author  = {Rumbledethumps},
+  title   = {Picocomputer 6502 : {SDK} et format de {ROM} \texttt{.rp6502}},
+  url     = {https://picocomputer.github.io/sdk.html},
+  urldate = {2026-11-29},
+  note    = {Format \enquote{ROM File Format} (\texttt{\#!RP6502}, blocs adresse, longueur, CRC), outil \texttt{rp6502.py} ; référence \texttt{[rp6502-asm]} de \texttt{verification.md}}
+}
+
+@software{rp6502-emu,
+  author  = {Rumbledethumps},
+  title   = {{RP6502} : micrologiciel et émulateur {RP6502-EMU}},
+  version = {0.44},
+  date    = {2026-11-26},
+  url     = {https://github.com/picocomputer/rp6502},
+  note    = {Version figée par l'éditeur ; code des modes dans \texttt{src/core/vga/mode/mode4.c} et \texttt{mode5.c}, palettes intégrées dans \texttt{src/core/term/color.c} ; émulateur employé par \texttt{sprite-verify rp6502} et \texttt{rp6502-basic}}
+}
+
+@software{rp6502-msbasic,
+  author  = {Rumbledethumps},
+  title   = {picocomputer/msbasic : Microsoft {BASIC} pour le Picocomputer 6502},
+  version = {0.1},
+  url     = {https://github.com/picocomputer/msbasic},
+  note    = {Interpréteur \texttt{basic.rp6502} ; référence \texttt{[rp6502-basic]} de \texttt{verification.md}}
+}

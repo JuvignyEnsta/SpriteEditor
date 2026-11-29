@@ -37,7 +37,8 @@ crates/
                         profiles/{mod,pc,vga,spectrum,c64,cpc,msx1,ti99,
                                   msx2,msx2plus,cpcplus,amiga,sam,atari,
                                   next,thomson,oric,archimedes,enterprise,
-                                  dai,ql,apple2,apple2gs,planned}.rs
+                                  dai,ql,apple2,apple2gs,rp6502,
+                                  planned}.rs
   sprite-render/src/    lib.rs
   sprite-formats/src/   lib.rs error.rs project_file.rs png_io.rs atlas.rs
                         import.rs export.rs matrix.rs codegen.rs asm.rs
@@ -45,10 +46,11 @@ crates/
                                 msx2_bitmap,msx2plus,cpcplus,amiga,
                                 amiga_planar,sam,atari,next,thomson,oric,
                                 archimedes,enterprise,dai,ql,apple2,
-                                apple2gs,cpc_dsk,zx_tap,msx_dsk,
-                                c64_prg}.rs
+                                apple2gs,rp6502,cpc_dsk,zx_tap,msx_dsk,
+                                c64_prg,oric_tap,sam_basic}.rs
                         basic/{mod,cpc,zx,zx_boriel,msx,msx_bmp,c64,ql,
-                               apple2}.rs
+                               apple2,oric,sam,thomson,dai,enterprise,
+                               rp6502}.rs
   sprite-formats/tests/ workflow.rs
   sprite-cli/src/       main.rs
   sprite-app/src/       main.rs app.rs document.rs canvas.rs panels.rs
@@ -61,7 +63,9 @@ crates/
                         oric.rs thomson.rs vga.rs archimedes.rs enterprise.rs
                         dai.rs ql.rs apple2.rs apple2gs.rs cpc_basic.rs
                         zx_basic.rs msx_basic.rs c64_basic.rs ql_basic.rs
-                        a2_basic.rs
+                        a2_basic.rs oric_basic.rs sam_basic.rs
+                        thomson_basic.rs dai_basic.rs ep_basic.rs
+                        rp6502.rs rp6502_basic.rs
 docs/
   developer/            architecture-decisions.md
   requirements/         traceability.md
@@ -361,6 +365,15 @@ docs/
     ensuite comme une instruction du langage (\code{SPRITE n,x,y,f} et
     \code{EFFACE b} de l'export \code{ql-basic-ext},
     section~\ref{sec:basic-ql-archi}).
+  \item[RIA (Picocomputer 6502)] \emph{RP6502 Interface Adapter} : Raspberry
+    Pi Pico qui sert d'interface au W65C02S (registres en
+    \hex{\$FFE0}--\hex{\$FFFF} : portails de la XRAM, \code{VSYNC},
+    \code{XSTACK}, \code{OP}) et de système d'exploitation ; appel
+    \code{xreg} vers le VGA (section~\ref{sec:asm-rp6502}).
+  \item[ROM \code{.rp6502}] fichier exécutable du Picocomputer 6502, texte
+    et binaire : \code{\#!RP6502}, longueur et CRC-32 du groupe, blocs
+    \code{\$addr \$len \$crc} suivis de leurs octets ; écrit par
+    \code{native::rp6502::rom} (section~\ref{sec:exp-rp6502}).
   \item[Relogement] ajout de l'adresse de chargement aux opérandes absolus
     d'un binaire assemblé en \code{ORG 0} (\code{CPCB\_RELOC} pour le bloc
     chargé par les programmes BASIC du CPC, section~\ref{sec:basic-cpc-blob} ;
@@ -447,6 +460,13 @@ docs/
     4~bits fournissent directement les bits forts des composantes.
   \item[Videl] circuit vidéo de l'Atari Falcon~030 : 256~registres de
     6~bits par composante ou couleur vraie RGB~565.
+  \item[XRAM (Picocomputer 6502)] mémoire de 64~Ko de la RIA, hors de
+    l'espace du 65C02, atteinte par les portails \code{RW0}/\code{ADDR0}/%
+    \code{STEP0} ; le VGA y lit images, palettes et tableau des sprites ;
+    format \code{rp6502-xram} (section~\ref{sec:exp-rp6502}).
+  \item[\code{xreg} (Picocomputer 6502)] appel système qui écrit un
+    registre étendu d'un périphérique (VGA : périphérique~1) : arguments
+    empilés sur \code{XSTACK}, puis \code{OP} $=$ \hex{\$01}.
   \item[Xephyr] serveur X imbriqué, affiché dans une fenêtre ; d'abord
     utilisé pour piloter dcmoto à la souris, il héberge depuis la fin du
     jalon~4 tous les émulateurs à fenêtre de \crate{sprite-verify}

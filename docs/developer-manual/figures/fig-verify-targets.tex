@@ -3,7 +3,8 @@
 % Sources : crates/sprite-verify/src/{main,capture,spectrum,c64,cpc,cpcplus,
 % msx,msxemu,msx2_sw,sam,amiga,aga,atari,next,oric,thomson,msx2plus,archimedes,
 % amiga_sw,vga,enterprise,dai,ql,apple2gs,apple2,msx2plus_yae,cpc_basic,
-% zx_basic,msx_basic,c64_basic,ql_basic,a2_basic}.rs ; générateurs de crates/sprite-formats/src/asm.rs.
+% zx_basic,msx_basic,c64_basic,ql_basic,a2_basic,rp6502,rp6502_basic}.rs ;
+% Dernière ligne (29 novembre 2026) : rp6502 et rp6502-basic, Picocomputer 6502. générateurs de crates/sprite-formats/src/asm.rs.
 % Trente-trois cibles dans main.rs depuis le 28 novembre 2026 (a2-basic,
 % dixième ligne : programmes Applesoft des familles A et B, texte saisi
 % touche par touche par le clavier naturel de MAME, script Lua, capture
@@ -101,7 +102,8 @@
     vga/vga/{\texttt{vga\_example\_com}\\(+ \texttt{vga\_draw\_masked})}/{vasm x86\\\texttt{.COM}}/{DOSBox 0.74-3\\\texttt{svga\_s3}}/x11/{fenêtre X11\\320×200 (1:1)}/{320×200 pixels\\RVB (± 4)},
     ql/ql/{\texttt{ql\_example}\\(+ \texttt{ql\_draw\_masked})}/{vasm \texttt{-m68008}\\\texttt{-Fbin}, MDV1}/{sQLux v1.1.2, Minerva\\\texttt{-{}-boot\_cmd}}/x11/{fenêtre X11\\512×256 (1:1)}/{512/256 × 256\\couleurs exactes},
     apple2gs/apple2gs/{\texttt{gs\_example}\\(+ \texttt{gs\_draw\_masked},\\\texttt{gs\_draw\_scb})}/{ca65 + ld65\\binaire, \$00:2000}/{MAME 0.264, apple2gs\\et apple2gsr1}/nat/{Lua : \texttt{PB}, \texttt{PC} ;\\\texttt{snapshot} 704×231}/{640 col. × 200, 5 cas\\× 2 ROM (SCB, rempl.,\\640) ; couleurs exactes},
-    apple2/apple2/{\texttt{a2\_example}\\\texttt{a2\_lores\_example}\\\texttt{a2\_dhgr\_example}}/{vasm 6502\\binaire, \$6000}/{MAME 0.264, apple2e\\slots 4 et 6 vides}/nat/{Lua : \texttt{snapshot}\\560×192, 4 modes}/{HGR, DHGR : rendu\\NTSC de MAME ;\\LGR, DLGR : blocs}} {
+    apple2/apple2/{\texttt{a2\_example}\\\texttt{a2\_lores\_example}\\\texttt{a2\_dhgr\_example}}/{vasm 6502\\binaire, \$6000}/{MAME 0.264, apple2e\\slots 4 et 6 vides}/nat/{Lua : \texttt{snapshot}\\560×192, 4 modes}/{HGR, DHGR : rendu\\NTSC de MAME ;\\LGR, DLGR : blocs},
+    rp/{rp6502\\rp6502-basic}/{ROM \texttt{example\_rom}\\(\texttt{RB\_CODE}) ;\\\texttt{.bas} + lignes}/{aucune : ROM\\écrite par l'éditeur}/{RP6502-EMU v0.44\\SDL \texttt{dummy}}/nat/{\texttt{--screenshot}\\ou \texttt{shot} (script)}/{320×240 pixels\\couleurs exactes}} {
     \pgfmathsetmacro{\y}{-\k*1.2}
     \node[tgt] (t\vR) at ({\colx[0]},\y) {\vT};
     \node[gen] (g\vR) at ({\colx[1]},\y) {\vG};
@@ -116,15 +118,15 @@
     \draw[arr] (c\vR) -- (m\vR);
   }
   % Légende
-  \node[x11, text width=2.2cm, minimum height=0.6cm] (lx) at (3.29,-38.8) {capture de fenêtre};
-  \node[font=\scriptsize, anchor=west, text width=5.2cm, align=left] at (4.6,-38.8)
+  \node[x11, text width=2.2cm, minimum height=0.6cm] (lx) at (3.29,-40.0) {capture de fenêtre};
+  \node[font=\scriptsize, anchor=west, text width=5.2cm, align=left] at (4.6,-40.0)
     {\texttt{xwininfo} + \texttt{import -window root -crop} (\texttt{capture.rs}) ; arrêt par \texttt{kill}, ou \texttt{xkill} pour FS-UAE (snap)};
-  \node[nat, text width=2.2cm, minimum height=0.6cm] (ln) at (11.6,-38.8) {capture native};
-  \node[font=\scriptsize, anchor=west, text width=4.6cm, align=left] at (12.9,-38.8)
+  \node[nat, text width=2.2cm, minimum height=0.6cm] (ln) at (11.6,-40.0) {capture native};
+  \node[font=\scriptsize, anchor=west, text width=4.6cm, align=left] at (12.9,-40.0)
     {fichier écrit par l'émulateur, sans dépendre de la mise à l'échelle de la fenêtre};
-  \node[xep, text width=2.2cm, minimum height=0.6cm] (lxe) at (3.29,-40.1) {serveur Xephyr};
-  \node[font=\scriptsize, anchor=west, text width=13.6cm, align=left] at (4.6,-40.1)
+  \node[xep, text width=2.2cm, minimum height=0.6cm] (lxe) at (3.29,-41.3) {serveur Xephyr};
+  \node[font=\scriptsize, anchor=west, text width=13.6cm, align=left] at (4.6,-41.3)
     {capture de l'écran racine du serveur X imbriqué : émulateur piloté à la souris (dcmoto). Depuis la fin du jalon~4,
      \emph{toutes} les cibles à fenêtre tournent dans ce même serveur Xephyr (\texttt{capture::display}) : les captures de fenêtre et
-     les touches XTest y sont faites, jamais sur le bureau ; \texttt{dai}, \texttt{enterprise}, \texttt{apple2gs}, \texttt{apple2} et \texttt{a2-basic} n'ouvrent aucune fenêtre (\texttt{-video none})};
+     les touches XTest y sont faites, jamais sur le bureau ; \texttt{dai}, \texttt{enterprise}, \texttt{apple2gs}, \texttt{apple2} et \texttt{a2-basic} n'ouvrent aucune fenêtre (\texttt{-video none}), ni \texttt{rp6502} et \texttt{rp6502-basic} (SDL sans affichage)};
 \end{tikzpicture}

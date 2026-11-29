@@ -1,0 +1,80 @@
+% Picocomputer 6502 (RP6502), modes 4 et 5 du VGA : mot de couleur 16 bits,
+% empaquetage des pixels du mode 5, paramètres du programme d'exemple
+% (RbSetup, RbSprite) et entrées du tableau des sprites qu'il écrit en XRAM.
+% Sources : crates/sprite-hardware/src/profiles/rp6502.rs (vga_color ;
+% test color_word), crates/sprite-formats/src/native/rp6502.rs
+% (encode_indexed, palette_words, example_params ; tests
+% indexed_packing_msb_first, palette_alpha_and_padding,
+% example_parameters_and_positions), crates/sprite-formats/src/export.rs
+% (rp6502_layout). Valeurs des fiches : export réel rp6502-asm du projet
+% de test hw-m5c-4bpp de sprite-verify rp6502 (target/verify/rp6502/
+% m5c-4bpp/exemple.s, 29 novembre 2026 : sprites 12×20 et 24×8).
+\begin{tikzpicture}[
+    bit/.style={draw, minimum width=0.62cm, minimum height=0.55cm,
+      font=\scriptsize\ttfamily, inner sep=0pt},
+    hdr/.style={font=\tiny\ttfamily, minimum width=0.62cm},
+    ttl/.style={font=\footnotesize\bfseries, anchor=west, align=left},
+    txt/.style={font=\scriptsize, anchor=north west, align=left, text width=#1},
+    txt/.default=7.4cm,
+    byte/.style={draw, minimum width=0.98cm, minimum height=0.95cm,
+      font=\tiny, align=center, inner sep=0.5pt, anchor=south west},
+    off/.style={font=\tiny\ttfamily, anchor=north, inner sep=1pt},
+    arr/.style={-{Stealth[length=4pt]}, thick}]
+
+  % ------------------------------------------------------------ mot de couleur
+  \node[ttl] at (0,9.35) {Mot de couleur du VGA (16~bits, petit-boutiste en XRAM) :
+    \texttt{vga\_color(code, opaque)}};
+  \foreach \b [count=\i from 0] in {15,14,13,12,11,10,9,8,7,6,5,4,3,2,1,0}
+    \node[hdr] at (\i*0.62+0.31, 8.95) {\b};
+  \foreach \i/\t/\f in {0/B4/notebg,1/B3/notebg,2/B2/notebg,3/B1/notebg,4/B0/notebg,
+                        5/G4/traithead,6/G3/traithead,7/G2/traithead,8/G1/traithead,9/G0/traithead,
+                        10/A/warnbg,
+                        11/R4/appnode,12/R3/appnode,13/R2/appnode,14/R1/appnode,15/R0/appnode}
+    \node[bit, fill=\f] at (\i*0.62+0.31, 8.45) {\t};
+  \node[txt=6.4cm] at (10.25,9.05) {code de l'éditeur \texttt{r <{}< 10 | g <{}< 5 | b}
+    (RGB555) ; bit~5 \textbf{alpha} : 1 = opaque. Exemple : rouge ANSI (205,~0,~0)
+    $\to$ $r = 25$ : \hex{\$0039} opaque, \hex{\$0019} sans alpha ; octets
+    \hex{39 00}. Mode~5 : \texttt{palette\_words} écrit l'entrée~0 sans alpha
+    (convention de l'éditeur), les autres avec. Mode~4 : alpha = masque.};
+
+  % ------------------------------------------------------------ empaquetage
+  \node[ttl] at (0,7.45) {Mode~5 : \texttt{encode\_indexed}, pixel de gauche dans les bits de poids fort, ligne alignée sur l'octet};
+  \foreach \v/\c [count=\i from 0] in {1/appnode,2/appnode,3/traithead,15/traithead,0/notebg,7/notebg}
+    \node[bit, minimum width=0.9cm, fill=\c] at (\i*0.95+0.45, 6.85) {\v};
+  \node[font=\tiny, anchor=west] at (5.75,6.85) {4~bits, largeur~3 : $\lceil 3 \times 4 / 8 \rceil = 2$ octets par ligne};
+  \node[bit, minimum width=1.85cm, fill=appnode] at (0.95,6.05) {\hex{12}};
+  \node[bit, minimum width=1.85cm, fill=traithead] at (2.85,6.05) {\hex{30}};
+  \node[bit, minimum width=1.85cm, fill=traithead] at (0.95+1.9*2,6.05) {\hex{F0}};
+  \node[bit, minimum width=1.85cm, fill=notebg] at (0.95+1.9*3,6.05) {\hex{70}};
+  \node[font=\tiny, anchor=west] at (7.75,6.05) {ligne~0 : 1, 2, 3 (dernier quartet à~0) ; ligne~1 : 15, 0, 7};
+  \node[txt=16.4cm] at (0,5.6) {Autres vecteurs du test \texttt{indexed\_packing\_msb\_first} : 1~bit, (1,~0,~0,~0,~0,~0,~0,~1) $\to$ \hex{81} ;
+    2~bits, (3,~2,~1,~0) $\to$ \hex{E4} ; index $> 2^{bpp} - 1$ refusé (\texttt{NotCompliant}). Mode~4 (\texttt{encode\_direct}) :
+    un mot par pixel ; rouge opaque puis transparent $\to$ \hex{3F 00 00 00}. Taille d'une frame : $\lceil w \times bpp / 8 \rceil \times h$ octets,
+    ou $2wh$ en mode~4.};
+
+  % ------------------------------------------------------------ paramètres
+  \node[ttl] at (0,4.55) {Paramètres du programme \texttt{rb} (\texttt{example\_params}) : 8~octets (\texttt{RbSetup}), puis 16 par sprite (\texttt{RbSprite})};
+  \foreach \t/\f [count=\i from 0] in {mode\\\texttt{05}/classhead,options\\\texttt{38}/classhead,nombre\\\texttt{02}/classhead,entrée\\\texttt{0A}/classhead,{tableau\\\texttt{F0}}/classhead,{\\\texttt{01}}/classhead,attente\\\texttt{F0}/classhead,0\\\texttt{00}/classhead}
+    \node[byte, fill=\f] at (\i*1.0, 3.0) {\t};
+  \foreach \o [count=\i from 0] in {+0,+1,+2,+3,+4,+5,+6,+7}
+    \node[off] at (\i*1.0+0.49, 2.98) {\o};
+  \node[txt=8.2cm] at (8.3,4.05) {\texttt{RbSetup} : mode du VGA (4 ou 5), registre OPTIONS
+    (mode~5 : profondeur bits~0--2, taille commune bits~3--5 ; \hex{\$38} =
+    personnalisé ; mode~4 : 0), taille d'une entrée (8, ou~10 en mode~5
+    personnalisé), adresse XRAM \emph{paire} du tableau, images (VSYNC) entre
+    deux frames : $\mathrm{round}(60/\mathit{fps})$ borné à 1--255
+    (\hex{\$F0} = 240 pour 0,25~image/s). Valeurs : projet de test
+    \texttt{hw-m5c-4bpp}, deux sprites.};
+
+  \foreach \t/\f [count=\i from 0] in {x\\\texttt{1C}/appnode,{\\\texttt{00}}/appnode,y\\\texttt{08}/appnode,{\\\texttt{00}}/appnode,image\\\texttt{F0}/appnode,{\\\texttt{00}}/appnode,palette\\\texttt{D0}/appnode,{\\\texttt{01}}/appnode,dim.\\\texttt{15}/warnbg,attr.\\\texttt{02}/warnbg,taille\\\texttt{60}/traithead,{\\\texttt{00}}/traithead,frames\\\texttt{02}/traithead,cour.\\\texttt{00}/traithead,frame~0\\\texttt{F0}/traithead,{\\\texttt{00}}/traithead}
+    \node[byte, fill=\f] at (\i*1.0, 0.75) {\t};
+  \foreach \i in {0,...,15}
+    \node[off] at (\i*1.0+0.49, 0.73) {+\i};
+  \draw[decorate, decoration={brace, amplitude=4pt}] (0,1.8) -- node[above=3pt, font=\tiny] {copiés tels quels dans l'entrée du tableau : 8~octets (\texttt{mode5\_sprite\_t}, mode~4), 10 en mode~5 personnalisé (\texttt{mode5\_csprite\_t})} (9.98,1.8);
+  \draw[decorate, decoration={brace, amplitude=4pt}] (10.0,1.8) -- node[above=3pt, font=\tiny, align=center] {propres au programme} (15.98,1.8);
+  \node[txt=16.4cm] at (0,0.25) {Second sprite (\texttt{b}, 24×8) : $x = 28$, $y = 8$ (\texttt{example\_positions} : depuis (8,~8), 8~points d'écart),
+    image courante = image de la frame~0 en \hex{\$00F0}, palette en \hex{\$01D0} (mode~4 : \texttt{log\_size} et~0),
+    largeur/hauteur \hex{\$15} $= (24/4 - 1) | (8/4 - 1) <{}< 4$, attributs = profondeur ($\log_2 4 = 2$), frame de \hex{\$60} = 96~octets,
+    2~frames, frame courante~0. À chaque échéance, \texttt{rb\_step} avance la frame courante (+13), calcule
+    image = frame~0 (+14) + frame $\times$ taille (+10) et réécrit les octets +4 et +5 de l'entrée par le portail~0.};
+\end{tikzpicture}

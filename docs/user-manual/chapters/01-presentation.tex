@@ -9,7 +9,8 @@ machines anciennes (ZX Spectrum, ZX Spectrum Next, Commodore~64, Amstrad
 CPC et CPC Plus, MSX1, MSX2, MSX2+ et turbo~R, TI-99/4A, SAM Coupé, Amiga
 OCS/ECS et AGA, Atari ST, STE et Falcon 030, Acorn Archimedes, Oric-1 et
 Atmos, Thomson MO5, TO7, TO7/70, TO8 et TO9, PC MCGA/VGA, Enterprise
-64/128, DAI, Sinclair QL, Apple~//e, Apple IIGS) ou à un PC moderne. Sa particularité est de \textbf{respecter les vraies limites
+64/128, DAI, Sinclair QL, Apple~//e, Apple IIGS, et une machine
+moderne, le Picocomputer 6502) ou à un PC moderne. Sa particularité est de \textbf{respecter les vraies limites
 graphiques} de la machine choisie, pendant l'édition comme à l'export :
 nombre de couleurs, palettes imposées ou registres partagés, couleurs par bloc
 d'attributs, taille des sprites matériels, forme de la transparence (masque,
@@ -42,7 +43,8 @@ Concrètement, l'éditeur :
     d'exemple (MSX1, MSX2, MSX2+, CPC Plus, Thomson, programme \fichier{.nex}
     du Spectrum Next, application EXOS de l'Enterprise, binaire brut du
     DAI, de l'Apple~//e et de l'Apple IIGS, code relogeable du Sinclair QL
-    lancé depuis son BASIC),
+    lancé depuis son BASIC, programme 65C02 et ROM \fichier{.rp6502} prête
+    à lancer du Picocomputer 6502),
     vers du code source C/C++, Rust ou Python (chapitre~\ref{chap:export})
     et vers des \textbf{programmes BASIC} prêts à charger (Amstrad CPC :
     routine chargée par des lignes \texttt{DATA}, appelée par
@@ -58,7 +60,9 @@ Concrètement, l'éditeur :
     routine appelée par \texttt{CALL} ou devenue la procédure
     \texttt{SPRITE} ; Apple~//e : programme Applesoft en texte, à taper
     ou à coller, routine appelée par \texttt{CALL 24576} ou par
-    l'instruction \texttt{\&} ; chapitre~\ref{chap:basic}) ;
+    l'instruction \texttt{\&} ; Picocomputer 6502 : programme Microsoft
+    BASIC en texte qui pilote les sprites matériels par \texttt{POKE} ;
+    chapitre~\ref{chap:basic}) ;
     un export natif est refusé tant que les sprites ne sont pas conformes ;
   \item fournit un outil en ligne de commande, \id{sprite-cli}, qui réutilise
     exactement les mêmes validateurs, convertisseurs et exporteurs
@@ -70,9 +74,9 @@ Concrètement, l'éditeur :
 \begin{verif}[État de la version 0.1.0 (jalon 5 en cours)]
 \begin{itemize}[leftmargin=*]
   \item \textbf{Les vingt-deux familles de machines du cahier d'inception
-    sont éditables}, ainsi que trois machines ajoutées à la demande de
-    l'utilisateur (Sinclair QL, Apple~//e, Apple IIGS), soit
-    29 profils de machine et \textbf{103 modes}, tous au statut
+    sont éditables}, ainsi que quatre machines ajoutées à la demande de
+    l'utilisateur (Sinclair QL, Apple~//e, Apple IIGS, Picocomputer 6502),
+    soit 30 profils de machine et \textbf{112 modes}, tous au statut
     \enquote{export natif testé} : PC moderne (4 modes), ZX Spectrum
     (1 mode), Commodore~64 (2 modes de sprites matériels), Amstrad CPC
     (modes 0, 1 et 2), MSX1 et TI-99/4A (sprites matériels), MSX2 (sprites
@@ -172,7 +176,17 @@ Concrètement, l'éditeur :
         sous-palettes, section~\ref{sec:iigs-640}), validée par tests
         seulement : pour ce mode, MAME et la documentation d'Apple ne
         répartissent pas les sous-palettes de la même façon, et l'éditeur
-        suit Apple.
+        suit Apple ;
+      \item \textbf{Picocomputer 6502} (29 novembre 2026, machine moderne
+        hors cahier, à la demande de l'utilisateur) : sprites
+        \textbf{matériels} des modes~4 et~5 de son circuit VGA, en
+        couleurs de 16~bits (RGB555 et un bit d'alpha) ; mode~5 en 1, 2, 4
+        ou 8~bits par point, une palette par sprite, de taille commune
+        (carrés de 8 à 256, ou 512) ou personnalisée (4 à 64 par pas
+        de~4), mode~4 en couleur directe ; images en XRAM, programme 65C02
+        pour ca65 et ROM \fichier{.rp6502} prête à lancer, écrite par
+        l'éditeur, et programme Microsoft BASIC ; vérifiés dans
+        l'émulateur officiel RP6502-EMU (section~\ref{sec:rp6502}).
     \end{itemize}
   \item \textbf{Export de programmes BASIC} (28 novembre 2026) : pour
     l'Amstrad CPC 464/664/6128 en modes 0, 1 et~2, \id{cpc-basic}
@@ -212,7 +226,10 @@ Concrètement, l'éditeur :
     \texttt{HIMEM: 24576}, \texttt{CALL 24576}) et \id{a2-basic-ext}
     (vecteur \texttt{\&} de l'Applesoft, \texttt{\& sprite,x,y,frame}),
     fichier texte à taper ou à coller, validés par émulateur (MAME,
-    programme saisi touche par touche) ; le CPC Plus, la double haute
+    programme saisi touche par touche) ; pour le Picocomputer 6502,
+    \id{rp6502-basic} (Microsoft BASIC qui range les sprites dans la XRAM
+    et règle le VGA par \texttt{POKE}, sans code machine), validé par
+    émulateur (RP6502-EMU, 29 novembre 2026) ; le CPC Plus, la double haute
     résolution de l'Apple~//e et les autres machines ne sont pas encore
     proposés (chapitre~\ref{chap:basic}).
   \item Les scènes MSX2, MSX2+ et turbo~R simulent la \textbf{combinaison
@@ -244,10 +261,12 @@ Concrètement, l'éditeur :
     Sinclair QL (sQLux 1.1.2, ROM Minerva 1.98), Apple~//e et Apple IIGS
     (MAME 0.264 ; ROM~01 et ROM~03 pour le IIGS), PC VGA (DOSBox 0.74-3), Spectrum Next (CSpect
     4.5.1), Oric Atmos (Oricutron 1.2), Thomson MO5, TO7/70, TO8 et TO9
-    (dcmoto 2026.01.14). L'écran émulé est comparé pixel par pixel (et
+    (dcmoto 2026.01.14), Picocomputer 6502 (RP6502-EMU 0.44, émulateur
+    officiel). L'écran émulé est comparé pixel par pixel (et
     octet par octet pour SimCoupe) à l'écran attendu ; les émulateurs
     tournent dans un écran X imbriqué (Xephyr), isolé du bureau, sauf MAME
-    pour l'Enterprise, le DAI et les deux Apple, lancé sans fenêtre. Pour
+    pour l'Enterprise, le DAI et les deux Apple, et RP6502-EMU, lancés
+    sans fenêtre. Pour
     la haute et la double haute résolution de l'Apple~//e, l'écran émulé est
     comparé au rendu de la mémoire attendue par l'algorithme de MAME,
     franges NTSC comprises ; sa basse et sa double basse résolution, que

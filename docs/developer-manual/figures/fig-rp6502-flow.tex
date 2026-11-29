@@ -1,0 +1,101 @@
+% Picocomputer 6502 (RP6502) : chaîne des trois exporteurs, carte de la
+% XRAM et de la ROM .rp6502 d'un export réel, et vérification dans
+% RP6502-EMU. Sources : crates/sprite-formats/src/export.rs (rp6502_layout,
+% RpXram, RpAsm, RpBasic), native/rp6502.rs (example_params, example_rom,
+% rom, RB_CODE), basic/rp6502.rs (program, table_bytes),
+% crates/sprite-verify/src/rp6502.rs et rp6502_basic.rs. Adresses, tailles
+% et en-têtes : export rp6502-asm du projet de test hw-m5c-4bpp de
+% sprite-verify rp6502 (target/verify/rp6502/m5c-4bpp, 29 novembre 2026 :
+% xram.bin de 496 octets, exemple.rp6502 de 951 octets) ; CRC relus dans
+% le fichier. XRAM à l'échelle (1 cm = 64 octets).
+\begin{tikzpicture}[
+    step/.style={draw, rounded corners=2pt, fill=classhead, align=center,
+      font=\scriptsize, text width=#1, minimum height=1.0cm},
+    step/.default=3.0cm,
+    outf/.style={draw, rounded corners=2pt, fill=traithead, align=center,
+      font=\scriptsize, text width=#1, minimum height=0.55cm},
+    outf/.default=3.9cm,
+    arr/.style={-{Stealth[length=4pt]}, thick},
+    mem/.style={draw, font=\tiny, align=center, minimum height=0.9cm,
+      inner sep=1pt, anchor=south west},
+    adr/.style={font=\tiny\ttfamily, anchor=north, inner sep=1pt},
+    rom/.style={draw, font=\tiny\ttfamily, align=left, anchor=north west,
+      text width=#1, inner sep=2pt},
+    rom/.default=7.6cm,
+    note/.style={font=\tiny, align=left, inner sep=1pt}]
+
+  % ---------------------------------------------------------------- chaîne
+  \node[step=2.5cm] (p0) at (1.25,12.2) {projet conforme\\\texttt{run\_export\_with}\\(validation stricte)};
+  \node[step=4.6cm] (p1) at (5.6,12.2) {\texttt{rp6502\_layout} : frames encodées\\(\texttt{encode\_indexed} / \texttt{encode\_direct}),\\palettes (\texttt{palette\_words}), adresses paires ;\\\texttt{RbSetup}, \texttt{RbSprite}, positions, manifeste};
+  \node[outf] (x) at (11.55,13.05) {\texttt{rp6502-xram} : \texttt{<base>.xram}};
+  \node[outf] (a) at (11.55,12.2) {\texttt{rp6502-asm} : \texttt{exemple.s}, \texttt{.cfg},\\\texttt{xram.bin}, \texttt{exemple.rp6502}};
+  \node[outf] (b) at (11.55,11.25) {\texttt{rp6502-basic} : \texttt{<base>.bas}\\(\texttt{DATA} : XRAM \emph{et} tableau)};
+  \draw[arr] (p0) -- (p1);
+  \foreach \o in {x,a,b} \draw[arr] (p1.east) -- (\o.west);
+  \node[step=2.6cm, fill=enumhead] (emu) at (15.6,12.2) {RP6502-EMU v0.44\\sans fenêtre\\(\texttt{--screenshot},\\\texttt{--script})};
+  \draw[arr] (a.east) -- (emu.west);
+  \draw[arr] (b.east) -- (emu.west);
+
+  % ------------------------------------------------------------ carte XRAM
+  \node[font=\footnotesize\bfseries, anchor=south west] at (0,9.95)
+    {XRAM (64~Ko, hors de l'espace du 65C02) : export \texttt{hw-m5c-4bpp}, sprites 12×20 et 24×8, deux frames, deux palettes};
+  \foreach \x/\w/\t/\f in {
+      0.000/1.875/{\texttt{sprite1}\\frame~0\\120~oct.}/appnode,
+      1.875/1.875/{\texttt{sprite1}\\frame~1\\120~oct.}/appnode,
+      3.750/1.500/{\texttt{b}\\frame~0\\96~oct.}/warnbg,
+      5.250/1.500/{\texttt{b}\\frame~1\\96~oct.}/warnbg,
+      6.750/0.500/{pal.\\0}/notebg,
+      7.250/0.500/{pal.\\1}/notebg,
+      7.750/0.3125/{}/enumhead} {
+    \pgfmathsetmacro{\tw}{\w-0.04}
+    \node[mem, minimum width=\w cm, text width=\tw cm, fill=\f] at (\x,8.95) {\t};
+  }
+  \foreach \x/\a in {0.000/\$0000,1.875/\$0078,3.750/\$00F0,5.250/\$0150,6.750/\$01B0,7.250/\$01D0}
+    \node[adr] at (\x+0.05,8.93) {\a};
+  \node[adr, anchor=north west] at (7.70,8.55) {\$01F0};
+  \node[note, anchor=west, text width=8.0cm] at (8.25,9.4)
+    {\hex{\$01F0}--\hex{\$0203} : \textbf{tableau des sprites}, 2~entrées de 10~octets.
+     \texttt{rp6502-xram} et \texttt{xram.bin} s'arrêtent avant (496~octets) :
+     le programme 65C02 écrit le tableau au démarrage. \texttt{rp6502-basic}
+     l'ajoute à ses \texttt{DATA} (\texttt{table\_bytes} : 516~octets).
+     Chaque bloc commence à une adresse paire (\texttt{vga\_xram\_ok}).};
+
+  % ------------------------------------------------------------ ROM
+  \node[font=\footnotesize\bfseries, anchor=south west] at (0,7.45)
+    {ROM \texttt{exemple.rp6502} écrite par \texttt{example\_rom} (951~octets ; lignes terminées par \texttt{\textbackslash r\textbackslash n})};
+  \node[rom] (r) at (0,7.35) {\#!RP6502\\
+    \#>\$00000396 \$F37F290A\hfill{\normalfont longueur et CRC-32 du groupe}\\
+    \$0200 \$161 \$EC8D97CB\hfill{\normalfont 313 + 40 octets}\\
+    \quad\emph{\normalfont \texttt{RB\_CODE} (313~octets) puis paramètres}\\
+    \$10000 \$1F0 \$C6AE5ECE\hfill{\normalfont XRAM \$0000}\\
+    \quad\emph{\normalfont images et palettes (496~octets)}\\
+    \$FFFC \$002 \$AFD773D3\hfill{\normalfont RESET}\\
+    \quad\emph{\normalfont \texttt{00 02} : vecteur vers \$0200}};
+  \node[note, anchor=north west, text width=8.6cm] at (8.0,7.35)
+    {Bloc = \texttt{\$addr \$len \$crc} puis \texttt{len} octets bruts
+     (au plus 1\,024, sans franchir une frontière de 64~Ko) ; l'en-tête
+     \texttt{\#>} compte les en-têtes de blocs. \texttt{rom} refuse une zone
+     vide, une adresse hors de \hex{\$0000--\$FEFF}, \hex{\$FFFA--\$FFFF} et
+     \hex{\$10000--\$1FFFF}, et l'absence du vecteur RESET.\\[2pt]
+     Programme \texttt{rb} en \hex{\$0200} : \texttt{xreg 1, 0, \$00, 1}
+     (canevas 320×240) ; entrées copiées des fiches vers le tableau par
+     \texttt{RW0} (\texttt{ADDR0}, \texttt{STEP0} = 1) ;
+     \texttt{xreg 1, 0, \$01, 5, \$38, \$01F0, 2, 0, 0, 0} ; puis, toutes
+     les 240~images (\texttt{VSYNC}), image suivante de chaque sprite.};
+
+  % ------------------------------------------------------------ vérification
+  \node[font=\footnotesize\bfseries, anchor=south west] at (0,3.75)
+    {Vérification (\texttt{sprite-verify rp6502} et \texttt{rp6502-basic})};
+  \node[step=3.4cm] (v1) at (1.7,2.6) {\texttt{test\_project} : 2~sprites,\\2~frames, 2~palettes\\(mode~5), pixels transparents};
+  \node[step=3.6cm] (v2) at (5.6,2.6) {ROM lancée : \texttt{--memfill 00}\\\texttt{--phi2 0 --frames 100|400}\\\texttt{--screenshot} ; ou BASIC :\\\texttt{--install}, \texttt{RUN ":….bas"}};
+  \node[step=3.0cm] (v3) at (9.55,2.6) {capture PNG\\320×240\\(\texttt{decode\_png})};
+  \node[step=3.6cm, fill=traithead] (v4) at (13.45,2.6) {modèle : canevas noir,\\sprites dans l'ordre du tableau,\\RGB555 étendu par réplication\\$(v <{}< 3) | (v >{}> 2)$};
+  \draw[arr] (v1) -- (v2);
+  \draw[arr] (v2) -- (v3);
+  \draw[arr, <->] (v3) -- node[above, font=\tiny] {pixel} node[below, font=\tiny] {à pixel} (v4);
+  \node[note, anchor=north west, text width=16.6cm] at (0,1.85)
+    {Résultat du 29~novembre 2026 : 0~pixel différent dans les seize captures de \texttt{rp6502} (huit modes, frames~0 et~1) et dans les
+     quatre captures de \texttt{rp6502-basic} (après \texttt{GOSUB} \emph{position} et \emph{image}) ; données de \texttt{rp6502-xram}
+     identiques à l'image XRAM de la ROM. Les environnements \texttt{DISPLAY} et \texttt{WAYLAND\_DISPLAY} sont retirés et SDL reçoit le
+     pilote \texttt{dummy} (\texttt{headless}) : aucune fenêtre ne s'ouvre.};
+\end{tikzpicture}

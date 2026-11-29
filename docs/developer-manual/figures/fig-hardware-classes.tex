@@ -69,7 +69,7 @@
 
   \node[umlenum, text width=5.0cm, below=0.6cm of mode.south east, anchor=north east] (size) {%
     {\tiny«enum»}\\\textbf{SizeRule}\nodepart{second}%
-    Fixed(Size)\\ OneOf(\&'static [Size])\\ Aligned \{ width\_multiple: u32, max: Size \}\\ Any \{ max: Size \}\\[2pt]
+    Fixed(Size)\\ OneOf(\&'static [Size])\\ Aligned \{ width\_multiple: u32, max: Size \}\\ Any \{ max: Size \}\\ Grid \{ step, min, max: u32 \}\\[2pt]
     \textit{+ accepts(Size) / describe()}};
 
   \node[umlenum, text width=5.0cm, below=0.4cm of size.south west, anchor=north west] (constraint) {%
@@ -86,7 +86,7 @@
 
   \node[umlclass, text width=5.0cm, below=0.4cm of constraint.south west, anchor=north west] (limits) {%
     \textbf{HardwareLimits}\nodepart{second}%
-    + max\_sprites : u32\\ + max\_per\_line : Option<u32>\\ + uniform\_size : bool\\ + or\_combine : bool\quad{\tiny// bit CC (MSX2)}\\ + notes : \&'static str\nodepart{third}{\tiny(validé par scene::validate\_scene ;}\\{\tiny uniform\_size aussi au niveau projet ;}\\{\tiny or\_combine lu par render\_scene)}};
+    + max\_sprites : Option<u32>\\ + max\_per\_line : Option<u32>\\ + uniform\_size : bool\\ + or\_combine : bool\quad{\tiny// bit CC (MSX2)}\\ + notes : \&'static str\nodepart{third}{\tiny(validé par scene::validate\_scene ;}\\{\tiny uniform\_size aussi au niveau projet ;}\\{\tiny or\_combine lu par render\_scene)}};
 
   % ---------------- Colonne C ----------------
   \node[umlenum, text width=5.7cm, anchor=north west] (colormodel) at (12.6,0) {%

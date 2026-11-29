@@ -14,6 +14,10 @@
     de 24~bits (banque:adresse, par exemple \texttt{\$E1:2000}). La routine
     de \id{gs-asm} s'assemble avec \texttt{ca65} de cc65
     (section~\ref{sec:sauv-iigs}).
+  \item[65C02 (WDC W65C02S)] version CMOS du 6502, avec des instructions
+    en plus (\texttt{STZ}, \texttt{BRA}, \texttt{PHX}, \texttt{INC A}\ldots) ;
+    processeur du Picocomputer 6502. Le programme de \id{rp6502-asm}
+    s'assemble avec \texttt{ca65 -{}-cpu 65C02} (section~\ref{sec:sauv-rp6502}).
   \item[68008 (Motorola)] processeur du Sinclair QL : le jeu
     d'instructions du 68000 avec un bus de données de 8~bits. La routine de
     \id{ql-asm} s'assemble avec \texttt{vasmm68k\_mot -m68008}
@@ -34,6 +38,11 @@
     (\id{hw-sprite-x1/x2/x4}).
   \item[Alpha] canal d'opacité sur 8 bits (0 = transparent, 255 = opaque).
     Seul le mode PC RGBA 32 bits en dispose. Voir aussi \emph{masque}.
+  \item[Alpha (bit d', Picocomputer)] bit~5 du mot de couleur de 16~bits
+    du VGA du Picocomputer 6502 : 1 = opaque, 0 = transparent ; il n'y a
+    pas d'opacité partielle. L'éditeur le déduit de la transparence du
+    mode : index~0 transparent en mode~5 (convention de l'éditeur), masque
+    binaire en mode~4 (section~\ref{sec:rp6502}).
   \item[ALLOCATE, CODE (IS-BASIC)] instructions de l'IS-BASIC de
     l'Enterprise : \texttt{ALLOCATE n} réserve $n$~octets pour du code
     machine en page~0 du Z80 (11\,000 au plus constatés dans MAME) ;
@@ -220,6 +229,10 @@
     \texttt{B+11}), puis appelle \texttt{CALLM B} (affichage) ou
     \texttt{CALLM B+3} (restauration du fond)
     (section~\ref{sec:basic-dai-appel}).
+  \item[Canevas (Picocomputer)] taille de l'image produite par le VGA du
+    Picocomputer 6502, choisie par \texttt{xreg 1, 0, \$00, n} : 1 =
+    320×240 (celui de l'éditeur et des exports), 2 = 320×180, 3 = 640×480,
+    4 = 640×360, 5 = 320×200, 6 = 640×400.
   \item[Carte 80 colonnes étendue] carte de l'Apple~//e qui ajoute
     64~Ko de mémoire auxiliaire et l'affichage 80 colonnes ; nécessaire à la
     double basse et à la double haute résolution
@@ -245,7 +258,8 @@
     65816 : l'assembleur \texttt{ca65} et l'éditeur de liens \texttt{ld65}
     produisent le programme d'exemple de \id{gs-asm}
     (\texttt{ca65 exemple.s \&\& ld65 -C exemple.cfg -o exemple.bin
-    exemple.o}) \cite{cc65}.
+    exemple.o}) et celui de \id{rp6502-asm} (avec \texttt{-{}-cpu 65C02})
+    \cite{cc65}.
   \item[Cellule] sur Oric, octet de l'écran HIRES et les 6 pixels
     horizontaux qu'il couvre ; deux couleurs au plus par cellule. En mode
     ATTRIBUTE de l'Enterprise, groupe de 8×1 points décrit par un octet de
@@ -670,6 +684,12 @@
     \fichier{exemple\_bin} est chargé (chapitre~\ref{chap:tuto-ql}), et
     que les programmes SuperBASIC exportés sont lancés par
     \texttt{LRUN mdv1\_<nom>\_bas} (section~\ref{sec:basic-ql-charger}).
+  \item[Microsoft BASIC (Picocomputer)] BASIC officiel du Picocomputer
+    6502 (\texttt{picocomputer/msbasic}, version~0.1 essayée), livré comme
+    programme \fichier{basic.rp6502} ; 48\,637~octets libres, ni
+    \texttt{USR} ni \texttt{CALL}, mais \texttt{POKE}, \texttt{PEEK} et
+    \texttt{WAIT} sur toute adresse. Langage du programme de
+    \id{rp6502-basic} (section~\ref{sec:basic-rp6502}).
   \item[Minerva] système (ROM) de remplacement du Sinclair QL, compatible
     avec QDOS ; la version 1.98, fournie avec sQLux, est celle qui a servi
     à vérifier les exports du QL, programmes SuperBASIC compris. La ROM
@@ -694,6 +714,13 @@
     points en 8 couleurs. Modes \id{sinclair-ql/sw-mode4} et
     \id{sw-mode8} (section~\ref{sec:ql}). À ne pas confondre avec le
     MODE~4 du SAM Coupé.
+  \item[Mode 4, mode 5 (VGA du Picocomputer)] les deux modes de sprites
+    du VGA du Picocomputer 6502, réglés par \texttt{xreg 1, 0, \$01,
+    \ldots} : mode~5, sprites indexés de 1, 2, 4 ou 8~bits par point avec
+    une palette par sprite, de taille commune (OPTIONS) ou personnalisée
+    (\texttt{\$38}) ; mode~4, sprites de 16~bits par point (RGB555 et
+    alpha). Modes \id{rp6502/hw-m5-*}, \id{hw-m5c-*} et \id{hw-m4-16bpp}
+    (section~\ref{sec:rp6502}).
   \item[Mode 13h] mode graphique du BIOS du PC (MCGA, VGA) : 320×200 pixels,
     un octet par pixel en \texttt{A000:0000}, 256 couleurs du DAC
     (section~\ref{sec:vga}).
@@ -824,6 +851,11 @@
     démarrage du C64, les codes 65 à~90 sont les majuscules, les codes
     \texttt{\$C1} à \texttt{\$DA} des caractères graphiques : petcat
     écrit donc les majuscules du C64 en minuscules ASCII.
+  \item[Picocomputer 6502 (RP6502)] ordinateur moderne de Rumbledethumps
+    construit autour d'un W65C02S, d'un Raspberry Pi Pico servant
+    d'interface (RIA) et d'un second Pico (ou d'un FPGA) pour la vidéo
+    (VGA) ; ajouté à la demande de l'utilisateur le 29 novembre 2026, profil
+    \id{rp6502} figé sur la version v0.44 (section~\ref{sec:rp6502}).
   \item[Ping-pong] mode de répétition aller-retour, sans répéter les
     extrémités.
   \item[PIXEL (mode)] mode graphique de Nick où chaque octet de la mémoire
@@ -856,6 +888,12 @@
     8~derniers octets de la mémoire écran (\texttt{\$07F8}+$n$, soit
     \texttt{2040+n}, avec l'écran en \texttt{\$0400}). Changer de pointeur
     change de frame.
+  \item[Portail (XRAM)] sur le Picocomputer 6502, moyen d'accéder à la
+    XRAM depuis le 6502 : on écrit l'adresse dans \texttt{ADDR0}
+    (\texttt{\$FFE6}--\texttt{\$FFE7}), le pas dans \texttt{STEP0}
+    (\texttt{\$FFE5}), puis chaque lecture ou écriture de \texttt{RW0}
+    (\texttt{\$FFE4}) atteint l'octet courant et avance ; un second
+    portail (\texttt{RW1}\ldots) existe aussi.
   \item[\fichier{.prg}] fichier de programme du Commodore~64 : adresse de
     chargement sur deux octets (\texttt{\$0801} pour un programme BASIC),
     puis le contenu de la mémoire. Celui des exports BASIC du C64 contient
@@ -863,7 +901,8 @@
   \item[Priorité] ordre d'affichage des sprites qui se recouvrent : le
     placement~1 est devant, comme le sprite matériel~0 des VDP et du VIC-II.
     Au-delà d'une limite par ligne, ce sont les sprites de plus faible
-    priorité qui ne sont pas affichés.
+    priorité qui ne sont pas affichés. Exception : sur le Picocomputer 6502,
+    c'est le sprite \emph{suivant} du tableau qui est devant.
   \item[Procédure (SAM BASIC)] sous-programme nommé, défini par
     \texttt{DEF PROC nom paramètres} \ldots{} \texttt{END PROC} et appelé
     par son nom comme une instruction. Le SAM BASIC range dans chaque appel
@@ -940,11 +979,25 @@
     ligne complète (section~\ref{sec:sauv-ql}) ; les programmes
     \id{ql-basic} et \id{ql-basic-ext} emploient \texttt{RESPR} et
     \texttt{CALL} (section~\ref{sec:basic-ql}).
+  \item[RGB555] codage d'une couleur sur 5~bits de rouge, 5 de vert et 5
+    de bleu (32\,768 couleurs) ; celui du Picocomputer 6502, dont le mot
+    de 16~bits ajoute un bit d'alpha. L'éditeur note une telle couleur
+    $r \times 1024 + v \times 32 + b$.
+  \item[RIA] (\emph{RP6502 Interface Adapter}) Raspberry Pi Pico du
+    Picocomputer 6502 relié au bus du 6502 : registres en
+    \texttt{\$FFE0}--\texttt{\$FFFF}, appels du système d'exploitation
+    (\texttt{OP}, \texttt{XSTACK}), XRAM et ses portails, compteur
+    \texttt{VSYNC}, clé USB.
   \item[RMR2] sur CPC Plus, registre écrit comme ceux du Gate Array (port
     \texttt{\&7Fxx}) qui, une fois l'ASIC déverrouillé, connecte la page de
     ses registres ; la valeur \texttt{\&B8} les place en
     \texttt{\&4000}--\texttt{\&7FFF}. Utilisé par les cartouches d'exemple
     \id{cpcplus-cpr} et \id{cpc-asm}.
+  \item[ROM \fichier{.rp6502}] format de programme du Picocomputer 6502 :
+    ligne \texttt{\#!RP6502}, ligne \texttt{\#>} (longueur et CRC-32),
+    puis blocs \enquote{adresse longueur CRC} suivis de leurs octets ; les
+    adresses \texttt{\$10000} et au-delà désignent la XRAM. \id{rp6502-asm}
+    écrit lui-même \fichier{exemple.rp6502} (section~\ref{sec:sauv-rp6502}).
   \item[Routine d'affichage] {\sloppy code machine qui recopie un sprite dans la
     mémoire écran : \id{zx\_draw\_masked} (\id{zx-asm}),
     \id{cpc\_draw\_masked} (\id{cpc-asm}), \id{sam\_draw\_masked} et
@@ -964,6 +1017,11 @@
     (\id{amiga-asm})
     (sections~\ref{sec:zx-asm} et~\ref{sec:exemples},
     chapitres~\ref{chap:tuto-sam} et~\ref{chap:tuto-atari}).\par}
+  \item[RP6502-EMU] émulateur officiel du Picocomputer 6502
+    \cite{rp6502-emu} ; la version 0.44 a servi aux vérifications, sans
+    fenêtre (\texttt{-{}-screenshot}, \texttt{-{}-script}) ;
+    \texttt{-{}-install} met un fichier sur son disque, où le BASIC le
+    trouve par \texttt{RUN ":nom"}.
   \item[RSX] (\emph{Resident System eXtension}) sur CPC, commande ajoutée
     au BASIC par un programme en langage machine, appelée par une barre
     verticale : \texttt{|SPRITE,0,x,y,f}. Elle s'enregistre par la
@@ -1070,7 +1128,7 @@
   \item[Sprite matériel] objet affiché directement par le circuit vidéo
     (VIC-II du C64, TMS9918 du MSX1 et du TI-99/4A, V9938 du MSX2, ASIC du
     CPC Plus, sprites DMA de l'Amiga OCS/ECS et AGA, sprites du Spectrum
-    Next).
+    Next, modes~4 et~5 du VGA du Picocomputer 6502).
   \item[sprite-verify] outil du dépôt, pour utilisateurs avancés, qui
     exécute les exports dans des émulateurs (cibles \id{spectrum}, \id{c64},
     \id{cpc}, \id{cpcplus}, \id{msx1}, \id{msx2}, \id{msx2-or},
@@ -1104,6 +1162,11 @@
     \texttt{POKE} en 49\,155 à 49\,160 (section~\ref{sec:basic-c64-sys}).
   \item[Table lumineuse] (\emph{onion skin}) affichage en transparence des
     frames voisines (section~\ref{sec:onion}).
+  \item[Tableau des sprites (Picocomputer)] suite d'entrées en XRAM, une
+    par sprite, que le VGA lit pour afficher les sprites du mode~4 ou~5 :
+    position $x$, $y$, adresse de l'image et de la palette (8~octets ;
+    10 en mode~5 personnalisé, avec taille et attributs). Changer une
+    entrée déplace le sprite ou change sa frame (section~\ref{sec:sauv-rp6502}).
   \item[Tampon de fond] dans les exports BASIC de sprites logiciels,
     zone de la fin du bloc où un affichage \enquote{en sauvant} copie la
     partie de l'écran que le sprite va recouvrir (fiche : indicateur,
@@ -1183,6 +1246,10 @@
     figure~\ref{fig:basic-a2}).
   \item[Vecteur de référence] données binaires attendues, calculées à la main
     d'après la documentation, auxquelles un encodeur est comparé bit à bit.
+  \item[VGA (Picocomputer)] circuit vidéo du Picocomputer 6502, second
+    Raspberry Pi Pico (ou FPGA) qui lit la XRAM : canevas, trois plans,
+    modes de texte, de tuiles, bitmap et de sprites (modes~4 et~5), réglés
+    par \texttt{xreg}. Sans rapport avec le VGA du PC.
   \item[VIC-II] processeur vidéo du Commodore~64 : 8 sprites matériels
     de 24×21 points, registres en \texttt{\$D000}--\texttt{\$D02E}
     (position X et Y de chaque sprite, 9\textsuperscript{e} bit de X dans
@@ -1202,6 +1269,14 @@
     V9958) ; le processeur central n'y accède que par les ports du circuit,
     un octet à la fois, après avoir fixé l'adresse
     (section~\ref{sec:msx2-vram}).
+  \item[VSYNC (Picocomputer)] registre de la RIA (\texttt{\$FFE3}, 65507)
+    augmenté à chaque image (60 par seconde) ; attendre qu'il change
+    synchronise un programme sur l'image (\texttt{WAIT 65507,255,V} en
+    BASIC).
+  \item[WAIT (Microsoft BASIC)] \texttt{WAIT a,m,x} attend que
+    $(\texttt{PEEK}(a) \oplus x) \wedge m$ soit non nul ; sur le
+    Picocomputer, \texttt{WAIT 65522,128,128} attend la fin d'un appel
+    \texttt{xreg} (bit~7 de \texttt{BUSY} à~0).
   \item[XBIOS] fonctions du système TOS de l'Atari appelées par
     \texttt{trap \#14} (\texttt{Getrez}, \texttt{Setscreen},
     \texttt{Setpalette}, \texttt{Physbase}\ldots), utilisées par le
@@ -1209,7 +1284,18 @@
     \texttt{VsetScreen} et \texttt{VsetRGB} règlent le mode du Videl et sa
     palette (\id{falcon-asm}).
   \item[Xephyr] serveur X imbriqué, affiché dans une fenêtre ;
-    \id{sprite-verify} y lance tous les émulateurs pour les isoler du bureau.
+    \id{sprite-verify} y lance tous les émulateurs pour les isoler du
+    bureau, sauf MAME pour l'Enterprise, le DAI et les Apple, et RP6502-EMU,
+    lancés sans fenêtre.
+  \item[XRAM] mémoire de 64~Ko de la RIA du Picocomputer 6502, hors de
+    l'espace d'adresses du 6502, lue par le VGA : images, palettes et
+    tableaux de sprites y sont rangés, par les portails (voir
+    \emph{portail}).
+  \item[xreg] appel du système d'exploitation du Picocomputer 6502 qui
+    écrit des registres d'un périphérique (1 = VGA) : les octets sont
+    empilés dans \texttt{XSTACK} (\texttt{\$FFEC}), puis \texttt{OP}
+    (\texttt{\$FFEF}) reçoit~1 ; l'appel est fini quand le bit~7 de
+    \texttt{BUSY} (\texttt{\$FFF2}) retombe.
   \item[YAE] voir \emph{Attribut A (YAE)}.
   \item[YJK] codage des couleurs du V9958 en SCREEN~10 à~12 : une
     luminance $Y$ de 5~bits par pixel (paire en SCREEN~10/11) et une

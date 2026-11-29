@@ -4173,6 +4173,267 @@ Les modes bitmap~4 et bitmap~16 ne sont pas proposés pour le TO9 : avec les
 codes \texttt{\$21} et \texttt{\$7B} du TO8, dcmoto affiche un autre mode, et
 ces deux modes restent \enquote{prévus} pour cette machine.
 
+\subsection{Picocomputer 6502, modes 4 et 5 (\id{rp6502-xram}, \id{rp6502-asm})}
+\label{sec:sauv-rp6502}
+
+Les neuf modes du Picocomputer 6502 (\id{rp6502}, section~\ref{sec:rp6502})
+ont deux exporteurs natifs, tous deux \enquote{validés par émulateur} dans
+l'émulateur officiel RP6502-EMU v0.44 (29 novembre 2026,
+section~\ref{sec:verif-emulateur}) \cite{rp6502-emu}, et un exporteur BASIC,
+\id{rp6502-basic} (section~\ref{sec:basic-rp6502}). Les sprites étant
+matériels, il n'y a ni masque ni routine de tracé : un export range les
+images et les palettes dans la XRAM, et un programme décrit les sprites au
+VGA par un \textbf{tableau} en XRAM, puis par l'appel \texttt{xreg} du
+mode (figure~\ref{fig:rp6502}).
+
+\paragraph{La XRAM d'un export.} Les trois exporteurs disposent la XRAM de
+la même façon, à partir de l'adresse \texttt{\$0000} :
+\begin{enumerate}
+  \item pour chaque sprite exporté, dans l'ordre du projet, toutes ses
+    frames à la suite (première animation), la première à une adresse
+    paire ;
+  \item en mode~5, \textbf{une palette par palette du projet utilisée}
+    ($2^n$ mots de 16~bits, à une adresse paire) ;
+  \item le \textbf{tableau des sprites}, à une adresse paire, une entrée
+    par sprite : 8~octets en mode~5 (x, y, adresse de l'image, adresse de
+    la palette) et en mode~4 (x, y, adresse de l'image,
+    \texttt{log\_size}, 0), 10~octets en mode~5 personnalisé (plus la
+    taille, $(L/4 - 1) + 16 \times (H/4 - 1)$, et les attributs, dont la
+    profondeur aux bits 0--2).
+\end{enumerate}
+Codage des images : en mode~5, $n$ bits par point, \textbf{pixel de gauche
+dans les bits de poids fort}, chaque ligne commençant sur un nouvel octet
+($\lceil L \times n / 8 \rceil$ octets par ligne), lignes de haut en bas ;
+un point transparent vaut~0. En mode~4, un mot de 16~bits par point,
+\textbf{poids faible d'abord}, alpha à~1 pour un point opaque, mot nul
+pour un point transparent. Palettes du mode~5 : $2^n$ mots, poids faible
+d'abord ; l'entrée~0 est écrite \textbf{sans alpha} (transparente), les
+autres avec ; les entrées absentes de la palette du projet valent~0.
+
+L'export refuse proprement :
+\begin{itemize}
+  \item en mode~5 standard, des sprites de tailles différentes
+    (\enquote{tous les sprites du mode ont la taille 16×16 (taille commune
+    du tableau)}) : le validateur bloque d'ailleurs l'export avant
+    (\id{project.uniform-size}) ;
+  \item un sprite sans frame ou de plus de 255~frames, plus de
+    255~sprites ;
+  \item une XRAM trop pleine (sortie réelle, sprite de 256×256 en mode~5
+    8~bits) :
+\begin{lstlisting}
+erreur : export non pris en charge : 1 sprite(s), 66056 octets de XRAM (images, palettes et tableau) : la XRAM en a 65 536 (réduire frames, sprites ou taille)
+\end{lstlisting}
+\end{itemize}
+Les programmes placent les sprites \textbf{de gauche à droite à partir de
+(8,~8)}, avec 8~points d'écart, en passant à la rangée suivante quand le
+canevas de 320~points est plein, et montrent la frame suivante de chaque
+sprite toutes les $\mathrm{round}(60/f)$ images (de 1 à 255), $f$ étant la
+cadence de la première animation du premier sprite (8~images par seconde
+donnent 8~images de 60~Hz).
+
+\paragraph{\ui{Picocomputer 6502 : images et palettes des sprites
+matériels en XRAM (modes 4 et 5)} (\id{rp6502-xram}).} Un seul fichier,
+\fichier{<nom>.xram}, image de la XRAM à charger en \texttt{\$0000} (à
+l'adresse \texttt{\$10000} d'un fichier ROM \fichier{.rp6502}) :
+les images et les palettes, \textbf{sans le tableau}, que le programme
+écrit lui-même. Le manifeste donne la carte des adresses. Exemple réel,
+la balle rouge à reflet blanc de 16×16 points, deux frames (la seconde
+jaune), importée en \id{hw-m5-4bpp} par
+\lstinline{sprite-cli import-png --cell 16x16 --rebuild-palette} :
+\begin{lstlisting}
+$ sprite-cli export balle.rsprite --format rp6502-xram --out x
+x/balle.xram (288 octets)
+x/balle.manifest.txt (1833 octets)
+$ xxd -l 48 x/balle.xram
+00000000: 0000 0000 0000 0000 0000 0111 1110 0000  ................
+00000010: 0001 1111 1111 1000 0011 1111 1111 1100  ................
+00000020: 0011 3331 1111 1100 0111 3331 1111 1110  ..31......31....
+$ xxd -s 256 -l 16 x/balle.xram
+00000100: 0000 3f00 ff07 ffff 0000 0000 0000 0000  ..?.............
+\end{lstlisting}
+En 4~bits, un octet porte 2~points : 8~octets par ligne, 128 par frame.
+La ligne~1 (\texttt{0000 0111 1110 0000}) a 6~points d'index~1 (rouge) au
+milieu ; à la ligne~4, les index~3 sont le reflet blanc. La palette, en
+\texttt{\$0100}, commence par \texttt{0000} (entrée~0, sans alpha), puis
+\texttt{3F00} (mot \texttt{\$003F} : rouge~31, alpha), \texttt{FF07}
+(\texttt{\$07FF} : rouge et vert à~31, jaune) et \texttt{FFFF} (blanc
+opaque). Partie \texttt{Contenu} du manifeste (sortie réelle) :
+\begin{lstlisting}
+balle.xram : 288 octets à charger en XRAM $0000 (adresse ROM $10000 ; « rp6502.py create … -a 0x10000 balle.xram »)
+Mode 5 du VGA : 4 bit(s) par pixel, pixel de gauche dans les bits de poids fort, lignes alignées sur l'octet ; palette de 16 mots de 16 bits par sprite, entrée 0 sans alpha (transparente)
+sprite « balle » : 16×16, 2 frame(s) de 128 octets, image de la frame 0 en XRAM $0000
+  frame #0   balle/défaut/0                   décalage      0 (0x0000), 128 octets
+  frame #1   balle/défaut/1                   décalage    128 (0x0080), 128 octets
+palette 0 : 16 mots en XRAM $0100
+tableau des sprites (écrit par le programme) en XRAM $0120 : 1 entrée(s) de 8 octets ; xreg 1, 0, $01, 5, $0A, $0120, 1, plan 0
+\end{lstlisting}
+La dernière ligne donne l'appel \texttt{xreg} à faire : périphérique~1
+(VGA), canal~0, registre \texttt{\$01}, puis le mode (5), les OPTIONS
+(\texttt{\$0A} : profondeur 2, soit 4~bits, aux bits 0--2, et taille
+$16 = 2^{1+3}$ aux bits 3--5), l'adresse du tableau, le nombre de sprites et
+le plan. En mode~5 personnalisé, les OPTIONS valent \texttt{\$38} ; en
+mode~4, \texttt{\$00}.
+
+\paragraph{\ui{Picocomputer 6502 : programme 65C02 (ca65) des sprites
+matériels + ROM .rp6502 prête à lancer} (\id{rp6502-asm}).} Quatre
+fichiers, plus le manifeste :
+\begin{lstlisting}
+$ sprite-cli export balle.rsprite --format rp6502-asm --out a
+a/exemple.s (5733 octets)
+a/exemple.cfg (98 octets)
+a/xram.bin (288 octets)
+a/exemple.rp6502 (727 octets)
+a/balle.manifest.txt (2275 octets)
+\end{lstlisting}
+\begin{description}
+  \item[\fichier{exemple.rp6502}] la \textbf{ROM prête à lancer}, écrite
+    par l'éditeur lui-même : le programme en \texttt{\$0200}, la XRAM
+    \textbf{préchargée} et le vecteur RESET. Aucun outil n'est nécessaire
+    pour l'essayer ;
+  \item[\fichier{exemple.s}] le source du programme, pour \textbf{ca65}
+    (option \texttt{-{}-cpu 65C02}), suivi de ses paramètres
+    (\texttt{rb\_params}) ;
+  \item[\fichier{exemple.cfg}] la configuration de l'éditeur de liens
+    ld65 : binaire brut chargé en \texttt{\$0200} ;
+  \item[\fichier{xram.bin}] les images et les palettes, identiques au
+    fichier de \id{rp6502-xram}.
+\end{description}
+\begin{center}
+\begin{tabular}{@{}lp{11.5cm}@{}}
+  \toprule
+  Élément & Valeur \\
+  \midrule
+  Processeur, assembleur & W65C02S ; ca65 et ld65 de cc65 (version 2.19
+    d'Ubuntu utilisée), \texttt{ca65 -{}-cpu 65C02 exemple.s \&\& ld65 -C
+    exemple.cfg -o exemple.bin exemple.o} ; la cible \texttt{rp6502} de
+    cc65 n'est pas nécessaire \\
+  Chargement & \texttt{\$0200} (313~octets de code, puis 8~octets de
+    paramètres et 16 par sprite) ; démarrage par le vecteur RESET \\
+  Registres de la RIA & \texttt{RIA\_VSYNC} \texttt{\$FFE3},
+    \texttt{RIA\_RW0} \texttt{\$FFE4}, \texttt{RIA\_STEP0} \texttt{\$FFE5},
+    \texttt{RIA\_ADDR0} \texttt{\$FFE6}, \texttt{RIA\_XSTACK}
+    \texttt{\$FFEC}, \texttt{RIA\_OP} \texttt{\$FFEF}, \texttt{RIA\_SPIN}
+    \texttt{\$FFF1} \\
+  Page zéro & \texttt{\$00}--\texttt{\$07} (pointeur de fiche, adresse
+    XRAM, compteurs) ; pile remise en \texttt{\$01FF}, interruptions
+    masquées \\
+  Paramètres & +0 mode (4 ou 5), +1 OPTIONS, +2 nombre de sprites, +3
+    taille d'une entrée (8 ou 10), +4 adresse du tableau, +6 attente en
+    images ; puis 16~octets par sprite : l'entrée du tableau (10~octets),
+    la taille d'une frame, le nombre de frames, la frame courante et
+    l'image de la frame~0 \\
+  Effet & le programme ne rend pas la main : il anime les sprites
+    indéfiniment \\
+  \bottomrule
+\end{tabular}
+\end{center}
+Le programme :
+\begin{enumerate}
+  \item choisit le canevas 320×240 : \texttt{xreg 1, 0, \$00, 1}
+    (octets empilés dans \texttt{XSTACK}, \texttt{OP} = 1, puis
+    \texttt{JSR RIA\_SPIN}, qui rend la main quand l'appel est fini) ;
+  \item écrit le tableau des sprites en XRAM par le portail~0 :
+    \texttt{ADDR0} = adresse du tableau, \texttt{STEP0} = 1, puis un octet
+    après l'autre dans \texttt{RW0} ;
+  \item active le mode : \texttt{xreg 1, 0, \$01, mode, OPTIONS, tableau,
+    nombre, 0, 0, 0} (plan~0, toutes les lignes) ;
+  \item attend le nombre d'images voulu en surveillant \texttt{VSYNC},
+    puis réécrit dans chaque entrée l'adresse de l'image de la frame
+    suivante, et recommence.
+\end{enumerate}
+Pour la balle, les paramètres à la fin d'\fichier{exemple.s} sont
+(sortie réelle) :
+\begin{lstlisting}
+rb_params:
+        .byte $05,$0A,$01,$08,$20,$01,$08,$00,$08,$00,$08,$00,$00,$00,$00,$01
+        .byte $00,$00,$80,$00,$02,$00,$00,$00
+\end{lstlisting}
+mode~5, OPTIONS \texttt{\$0A}, un sprite, entrées de 8~octets, tableau en
+\texttt{\$0120}, attente de 8~images ; puis la fiche de la balle :
+x = 8, y = 8, image \texttt{\$0000}, palette \texttt{\$0100}, deux octets
+inutilisés en mode~5 standard, frames de 128~octets
+(\texttt{\$0080}), 2~frames, frame courante~0, image de la frame~0 en
+\texttt{\$0000}. Le code est le même pour tous les projets : seuls les
+paramètres changent. Il est fourni précompilé dans la ROM ; un test du
+dépôt le compare à l'assemblage du source par ca65 et ld65. Réassemblé
+pour ce manuel, \fichier{exemple.bin} fait 337~octets, identiques au bloc
+\texttt{\$0200} de la ROM :
+\begin{lstlisting}
+$ cd a && ca65 --cpu 65C02 exemple.s && ld65 -C exemple.cfg -o exemple.bin exemple.o
+$ wc -c exemple.bin
+337 exemple.bin
+\end{lstlisting}
+
+\paragraph{La ROM \fichier{.rp6502}.} C'est le format de programme du
+Picocomputer \cite{rp6502-sdk} : une ligne \texttt{\#!RP6502}, une ligne
+\texttt{\#>} qui donne la longueur et le CRC-32 de tout ce qui suit, puis
+des blocs, chacun annoncé par une ligne \enquote{adresse longueur CRC}
+(en hexadécimal, lignes terminées par CR LF) et suivi de ses octets
+bruts ; un bloc a au plus 1\,024~octets, et les adresses
+\texttt{\$10000} à \texttt{\$1FFFF} désignent la XRAM. En-têtes de la
+ROM de la balle (relus par un petit script) :
+\begin{lstlisting}
+#!RP6502
+#>$000002B6 $356F2C99
+$0200 $151 $3771C973      programme et paramètres (337 octets)
+$10000 $120 $9B0EF94F     XRAM : images et palette (288 octets)
+$FFFC $002 $AFD773D3      vecteur RESET (-> $0200)
+\end{lstlisting}
+(les commentaires de droite ne sont pas dans le fichier). L'éditeur
+refuse d'écrire une ROM sans vecteur RESET, qui ne démarrerait pas.
+
+\paragraph{Lancer la ROM.} Dans l'émulateur officiel :
+\begin{lstlisting}
+$ rp6502-emu exemple.rp6502
+\end{lstlisting}
+La balle apparaît en haut à gauche du canevas noir et alterne entre ses
+deux frames. Pour ce manuel, la ROM a été lancée sans fenêtre
+(\lstinline{rp6502-emu exemple.rp6502 --screenshot balle.png --frames 100},
+avec \texttt{SDL\_VIDEODRIVER=dummy}) et la capture analysée par un
+script : canevas de 320×240, 155~points rouges et 9~blancs dans le
+carré de (9,~9) à (22,~22), le reste noir. Sur un vrai Picocomputer, le
+manifeste conseille de copier le fichier sur la clé USB et de le charger
+par la commande \texttt{LOAD} du moniteur ; ce chargement \textbf{n'a pas
+été essayé}.
+
+\paragraph{Refaire la ROM soi-même.} Le manifeste donne la commande de
+l'outil \texttt{rp6502.py} du SDK officiel :
+\begin{lstlisting}
+rp6502.py create -a 0x0200 -r 0x0200 -o exemple.rp6502 exemple.bin -a 0x10000 xram.bin
+\end{lstlisting}
+Cet outil n'étant pas installé dans l'environnement de développement,
+cette commande \textbf{n'a pas été exécutée} ; elle n'est utile que si
+vous modifiez le programme, la ROM écrite par l'éditeur suffisant pour
+l'essayer.
+
+\paragraph{Mode 4 et mode 5 personnalisé.} Le même projet converti en
+\id{hw-m4-16bpp} donne une XRAM de 1\,024~octets (deux frames de
+16×16~mots de 16~bits ; le premier point rouge d'une ligne vaut
+\texttt{3F 00}), sans palette, et un tableau en \texttt{\$0400} ; dans
+les paramètres, le champ de palette devient \texttt{\$04,\$00}
+(\texttt{log\_size} = 4, soit $2^4 = 16$). Converti en
+\id{hw-m5c-4bpp}, il garde ses 288~octets d'images et de palette, mais
+les OPTIONS valent \texttt{\$38} et l'entrée a 10~octets, dont la taille
+\texttt{\$33} ($(16/4-1) + 16 \times (16/4-1)$) et les attributs
+\texttt{\$02} (4~bits). Manifestes (extraits réels) :
+\begin{lstlisting}
+Mode 4 du VGA : un mot de 16 bits par pixel, petit-boutiste (rouge bits 0–4, alpha bit 5, vert 6–10, bleu 11–15), lignes de haut en bas
+tableau des sprites (écrit par le programme) en XRAM $0400 : 1 entrée(s) de 8 octets ; xreg 1, 0, $01, 4, $00, $0400, 1, plan 0
+…
+tableau des sprites (écrit par le programme) en XRAM $0120 : 1 entrée(s) de 10 octets ; xreg 1, 0, $01, 5, $38, $0120, 1, plan 0
+\end{lstlisting}
+Les deux ROM, lancées de même, affichent la même balle (mêmes nombres de
+points rouges et blancs dans la capture).
+
+\begin{attention}[Version et matériel]
+Le format de la XRAM, les registres de la RIA et le format \fichier{.rp6502}
+sont ceux de la version \textbf{v0.44} du micrologiciel et de
+l'émulateur ; une version ultérieure peut les changer. Aucun export n'a
+été essayé sur un Picocomputer réel, ni sur le RP6502-FPGA ; la limite
+de temps par ligne du matériel n'est pas vérifiée
+(section~\ref{sec:rp6502}).
+\end{attention}
+
 \subsection{Générateurs de code (\id{code-c}, \id{code-rust}, \id{code-python})}
 \label{sec:codegen}
 
@@ -4366,6 +4627,8 @@ Du moins au plus sûr :
   \id{amiga-planar}, \id{amiga-asm} & validé par émulateur & FS-UAE 3.0.3 : OCS 320×256 en 32 et 16 couleurs, 640×256 en 16 couleurs, Extra Half-Brite et HAM6 (A500), AGA 320×256 en 256 couleurs et HAM8 (A1200), chacun avec la routine au blitter et la routine 68000 ; images \fichier{.iff} relues par \texttt{ilbmtoppm}, sauf en HAM8 (convention de Netpbm différente du matériel) \\
   \id{msx2plus-yjk}, \id{msx2plus-rom} & validé par émulateur & openMSX 19.1 : C-BIOS MSX2+ ; MSX turbo~R Panasonic FS-A1GT (ROM système fournies par l'utilisateur), cartouche exécutée en Z80 puis en R800, accès trop rapides au VDP émulés \\
   \id{msx2plus-yae}, \id{msx2plus-yae-asm} & validé par émulateur & openMSX 19.1 (C-BIOS MSX2+ ; Panasonic FS-A1GT, en Z80), 28 novembre 2026 : SCREEN~10/11, sprite de 48×16 à groupes YJK, mixtes, de palette masqués et transparents sur un fond YJK de chrominance non nulle, 0 pixel différent sur les deux machines \\
+  \id{rp6502-xram}, \id{rp6502-asm} & validé par émulateur & RP6502-EMU v0.44 \cite{rp6502-emu} (émulateur officiel, sans fenêtre, 29 novembre 2026), huit modes (mode~5 en 1, 2, 4 et 8~bits, mode~5 personnalisé en 1, 4 et 8~bits avec deux tailles, mode~4 avec deux tailles), deux sprites à deux frames et deux palettes : ROM \fichier{.rp6502} écrite par l'éditeur, captures après 100 et 400~images comparées au modèle, 0~pixel différent dans les seize captures ; données de \id{rp6502-xram} identiques à la XRAM de la ROM ; limite par ligne non émulée \\
+  \id{rp6502-basic} & validé par émulateur & RP6502-EMU v0.44 avec le Microsoft BASIC officiel \texttt{basic.rp6502} v0.1 (29 novembre 2026) : programme installé sur le disque de l'émulateur et lancé par \texttt{RUN ":\ldots"}, complété d'un déplacement et d'un changement de frame par les sous-programmes, capture comparée au modèle : 0~pixel différent dans les quatre cas (mode~5 en 4 et 2~bits, ce dernier en \texttt{DATA} décimales, mode~5 personnalisé en 8~bits, mode~4) ; exemple lancé sans erreur (section~\ref{sec:basic-rp6502}) \\
   \id{pc-raw}, \id{zx-scr} & validé par tests (vecteurs) & pas exécutés dans un émulateur \\
   \id{code-c}, \id{code-rust}, \id{code-python} & validé par tests (vecteurs) & compilation vérifiée ; le niveau de l'exporteur natif utilisé est rappelé dans l'en-tête \\
   \bottomrule
@@ -4404,7 +4667,11 @@ des aplats étant exact (section~\ref{sec:a2-hgr}). Il en va de même en
 double haute résolution (159 points sur 576, sprite à bandes de 2 points
 logiques, section~\ref{sec:a2-lores}) ; la basse et la double basse
 résolution, affichées par MAME en blocs nets, sont comparées directement
-aux blocs attendus.
+aux blocs attendus. Le Picocomputer 6502, ajouté le 29 novembre 2026, est
+vérifié dans son émulateur officiel, RP6502-EMU v0.44, qui lance la ROM
+\fichier{.rp6502} produite par l'export comme le ferait la machine ; cet
+émulateur affiche tous les sprites, sans la limite de temps par ligne du
+matériel, que la vérification n'atteint donc pas.
 \end{verif}
 
 \subsection{L'outil \id{sprite-verify} (utilisateurs avancés)}
@@ -4457,6 +4724,8 @@ cargo run -p sprite-verify -- next       # next-sprites + next-nex dans CSpect (
 cargo run -p sprite-verify -- oric       # oric-hires + oric-asm dans Oricutron (Atmos)
 cargo run -p sprite-verify -- ql         # ql-linear + ql_draw_masked (68008) dans sQLux (MODE 4 et 8)
 cargo run -p sprite-verify -- ql-basic   # ql-basic + ql-basic-ext (LRUN depuis MDV1) dans sQLux (MODE 4 et 8)
+cargo run -p sprite-verify -- rp6502     # rp6502-asm (ROM .rp6502) + rp6502-xram dans RP6502-EMU (8 modes)
+cargo run -p sprite-verify -- rp6502-basic  # rp6502-basic (RUN ":fichier") dans RP6502-EMU + basic.rp6502
 cargo run -p sprite-verify -- thomson    # thomson-linear + thomson-asm dans dcmoto (TO9 compris)
 cargo run -p sprite-verify -- thomson-basic  # thomson-basic tapé par « Simuler le clavier » dans dcmoto
                                          # (MO5, TO8 en 3 modes, TO9)
@@ -4483,7 +4752,8 @@ sortie 1 dans un environnement qui n'en dispose pas.
 
 \paragraph{Affichage isolé.} Tous les émulateurs, sauf MAME pour
 l'Enterprise, le DAI, l'Apple~//e et l'Apple IIGS (lancé sans fenêtre,
-\texttt{-video none}), sont lancés dans
+\texttt{-video none}) et RP6502-EMU pour le Picocomputer 6502 (lancé
+sans fenêtre, par \texttt{-{}-screenshot} ou \texttt{-{}-script}), sont lancés dans
 \textbf{un même serveur X imbriqué Xephyr}, démarré par l'outil au premier
 besoin (écran de 1280×1024 sans gestionnaire de fenêtres) et arrêté à la
 fin. Les fenêtres des émulateurs n'apparaissent donc pas sur votre bureau :
@@ -4496,8 +4766,8 @@ exemple \texttt{:0} pour observer les émulateurs, déconseillé pendant un
 travail sur le bureau).
 
 \paragraph{Prérequis.} Une \textbf{session graphique} X11 (inutile pour
-les seules cibles \id{enterprise}, \id{dai}, \id{apple2} et
-\id{apple2gs}) et le serveur
+les seules cibles \id{enterprise}, \id{dai}, \id{apple2},
+\id{apple2gs}, \id{rp6502} et \id{rp6502-basic}) et le serveur
 \texttt{Xephyr} (paquet \texttt{xserver-xephyr} sur Debian et Ubuntu),
 ImageMagick (\texttt{import}), \texttt{xwininfo}, \texttt{xkill}, Python~3
 (envoi de touches par XTest), \texttt{sjasmplus} \cite{sjasmplus} et, selon
@@ -4708,6 +4978,21 @@ les cibles :
     plus tard, il capture la fenêtre. sQLux étant lancé depuis le
     répertoire de travail, votre fichier \fichier{sqlux.ini} n'est pas
     lu ;
+  \item Picocomputer 6502 (\id{rp6502}, \id{rp6502-basic}) :
+    l'émulateur officiel RP6502-EMU v0.44 \cite{rp6502-emu} (variable
+    \texttt{RP6502\_EMU}, sinon
+    \fichier{\textasciitilde/Logiciels/rp6502-0.44/rp6502-emu}) et, pour
+    \id{rp6502-basic}, l'interpréteur \fichier{basic.rp6502} du Microsoft
+    BASIC officiel \cite{rp6502-msbasic} (variable \texttt{RP6502\_BASIC},
+    sinon à côté de l'émulateur) ; ni ROM système ni assembleur ne sont
+    nécessaires (la ROM d'exemple est écrite par l'éditeur). L'émulateur
+    est lancé sans fenêtre (\texttt{-{}-screenshot} ou
+    \texttt{-{}-script}), avec la mémoire remplie de zéros
+    (\texttt{-{}-memfill 00}), l'horloge non cadencée
+    (\texttt{-{}-phi2 0}), sans son, sous \texttt{timeout} ; à défaut,
+    la cible échoue avec \enquote{rp6502-emu introuvable (variable
+    RP6502\_EMU)} ou \enquote{basic.rp6502 introuvable (variable
+    RP6502\_BASIC)} ;
   \item PC VGA : \texttt{dosbox} \cite{vga-dosbox} et vasm x86
     (\texttt{vasmx86\_std}, variable \texttt{VASMX86}, sinon \texttt{PATH}
     ou \fichier{\textasciitilde/Logiciels/vbcc/bin/}). DOSBox est lancé
@@ -4887,5 +5172,10 @@ la scène \id{msx2-or}, msxec diffère d'openMSX sur les lignes où le sprite
 combiné ne recouvre aucun sprite non combiné (85 pixels), comportement non
 documenté arbitré en faveur d'openMSX (section~\ref{sec:scene-ou}). Le détail
 est consigné dans \fichier{docs/hardware/verification.md}
-\cite{verification}. Relancez \id{sprite-verify} après toute modification
+\cite{verification}. Le 29 novembre 2026, les nouvelles cibles
+\id{rp6502} et \id{rp6502-basic} ont donné 0 pixel différent dans
+RP6502-EMU v0.44, sur le canevas entier de 320×240 (seize captures pour
+\id{rp6502}, quatre pour \id{rp6502-basic}) ; le modèle étend les
+composantes de 5~bits comme l'émulateur, par réplication des bits, la
+comparaison est donc exacte. Relancez \id{sprite-verify} après toute modification
 des encodeurs.

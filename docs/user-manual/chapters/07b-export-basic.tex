@@ -9,12 +9,13 @@ un programme complet, en texte lisible, qui met les sprites en mémoire et
 offre au BASIC de la machine un moyen simple de les afficher (ou, quand la
 machine a des sprites matériels, comme le MSX et le Commodore~64, les
 affiche par les instructions de son BASIC ou en écrivant dans les
-registres de son processeur vidéo) : on peut le
+registres de son processeur vidéo, ou, sur le Picocomputer 6502, dans la
+mémoire de son circuit vidéo) : on peut le
 charger tel quel dans un émulateur ou sur la machine, le recopier au
 clavier, ou y ajouter son propre programme.
 
 \begin{verif}[État au 29 novembre 2026]
-Onze machines sont traitées pour l'instant, avec dix-neuf exporteurs
+Douze machines sont traitées pour l'instant, avec vingt exporteurs
 \textbf{validés par émulateur} (l'un d'eux restant \enquote{expérimental}
 sur le TO7/70 ; section~\ref{sec:basic-verif}) :
 \begin{itemize}
@@ -78,7 +79,14 @@ sur le TO7/70 ; section~\ref{sec:basic-verif}) :
     29 novembre 2026) : \id{ep-basic}, routine Z80 en \texttt{DATA}
     relogée par le programme et appelée par \texttt{USR}, paramètres par
     \texttt{POKE} (famille~A) ; MAME, programme saisi au clavier
-    naturel ; section~\ref{sec:basic-ep}.
+    naturel ; section~\ref{sec:basic-ep} ;
+  \item le \textbf{Picocomputer 6502} (sprites matériels des modes~4
+    et~5 du VGA), en Microsoft BASIC (29 novembre 2026) :
+    \id{rp6502-basic}, qui range images, palettes et tableau des sprites
+    dans la XRAM et appelle \texttt{xreg} par \texttt{POKE} et
+    \texttt{WAIT}, sans code machine (famille~D) ; RP6502-EMU, programme
+    chargé depuis le disque de l'émulateur ;
+    section~\ref{sec:basic-rp6502}.
 \end{itemize}
 Depuis la \textbf{seconde tranche} (même date), les exporteurs de sprites
 logiciels (CPC, Spectrum, modes bitmap du MSX, QL, Apple~//e)
@@ -133,8 +141,10 @@ de quatre façons, appelées \emph{familles} dans la suite
     \textbf{D.} Instructions natives & aucune routine : le BASIC
       d'origine sait déjà afficher les sprites matériels (MSX :
       \texttt{PUT SPRITE}, TI-99/4A : \texttt{CALL SPRITE}, C64 : registres
-      du VIC-II par \texttt{POKE}\ldots) & MSX :
-      \id{msx-basic-sprites} ; C64 : \id{c64-basic-sprites} ; validés
+      du VIC-II par \texttt{POKE}, Picocomputer 6502 : XRAM et
+      \texttt{xreg} par \texttt{POKE}\ldots) & MSX :
+      \id{msx-basic-sprites} ; C64 : \id{c64-basic-sprites} ;
+      Picocomputer 6502 : \id{rp6502-basic} ; validés
       par émulateur ; TI-99/4A prévu \\
     \bottomrule
   \end{tabularx}
@@ -144,7 +154,9 @@ Le MSX et le Commodore~64 sont faits, en familles~D et~A, le Sinclair QL,
 l'Apple~//e, l'Oric Atmos et le SAM Coupé en familles~A et~B, les Thomson
 et le DAI en famille~A seulement (leur BASIC~1.0 n'a pas de mécanisme
 d'extension, le BASIC~V1.1 du DAI pas de point d'extension documenté),
-l'Enterprise aussi, pour l'instant. Les autres machines de l'éditeur sont
+l'Enterprise aussi, pour l'instant, et le Picocomputer 6502 en
+famille~D seulement (son Microsoft BASIC n'a ni \texttt{USR} ni
+\texttt{CALL}). Les autres machines de l'éditeur sont
 envisagées plus tard ; rien de cela n'est disponible dans cette
 version.
 
@@ -167,8 +179,9 @@ Tous les exports BASIC suivent les mêmes principes :
     (\texttt{LRUN}), l'Apple~//e que le texte, à taper ou à coller
     dans un émulateur, les Thomson que le texte, à taper ou à faire
     taper par dcmoto, le DAI que le texte, à taper en attendant
-    après chaque ligne, et l'Enterprise que le texte, à taper dans
-    l'IS-BASIC de la cartouche ;
+    après chaque ligne, l'Enterprise que le texte, à taper dans
+    l'IS-BASIC de la cartouche, et le Picocomputer 6502 que le texte,
+    que son BASIC charge directement (\texttt{RUN "fichier"}) ;
   \item pour les familles A, B et~C, une même interface pour
     l'utilisateur du BASIC : numéro de sprite, abscisse, ordonnée, numéro
     de frame (sur C64, la famille~A demande en plus le numéro du sprite
@@ -185,7 +198,9 @@ Tous les exports BASIC suivent les mêmes principes :
     MSX, \texttt{POKE 52} et \texttt{POKE 56} sur C64, \texttt{RESPR} sur
     QL, \texttt{HIMEM:} sur Apple~//e, \texttt{HIMEM} sur Oric,
     \texttt{CLEAR} sur SAM Coupé, \texttt{CLEAR 300,\ldots} sur
-    Thomson, \texttt{ALLOCATE} sur Enterprise), et un refus clair si le bloc ou
+    Thomson, \texttt{ALLOCATE} sur Enterprise ; rien de tel sur le
+    Picocomputer 6502, dont les données vont dans la XRAM, hors de la
+    mémoire du BASIC), et un refus clair si le bloc ou
     le programme ne tient pas (sur QL, c'est
     \texttt{RESPR} qui choisit l'adresse, à l'exécution ; sur DAI, le
     bloc est placé sous la mémoire d'écran, sans instruction qui le
@@ -8129,6 +8144,475 @@ GRAPHICS}}. Le manifeste précise que seul l'Enterprise~128 a été
 vérifié (dans MAME). L'en-tête indique le statut,
 \enquote{validé par émulateur}, et, s'il y en a, les options.
 
+\section{Picocomputer 6502 : \id{rp6502-basic}}
+\label{sec:basic-rp6502}
+
+Le Picocomputer 6502 a des \textbf{sprites matériels} : le circuit VGA
+les affiche d'après un tableau rangé dans la XRAM, une mémoire de la RIA
+que le 6502 ne voit pas directement (sections~\ref{sec:rp6502}
+et~\ref{sec:sauv-rp6502}, figure~\ref{fig:rp6502}). Son BASIC est le
+\textbf{Microsoft BASIC} officiel, \texttt{picocomputer/msbasic} v0.1
+\cite{rp6502-msbasic}, livré comme un programme \fichier{basic.rp6502} ;
+au lancement, il affiche \enquote{MICROSOFT BASIC} et \enquote{48637 BYTES
+FREE}, puis l'invite \texttt{OK}. Les faits dont dépend l'export ont été
+\textbf{relevés dans l'émulateur officiel} RP6502-EMU v0.44
+(\texttt{docs/hardware/verification.md}, section~[rp6502-basic]) :
+\begin{itemize}
+  \item ce BASIC n'a ni \texttt{USR}, ni \texttt{CALL}, ni instruction
+    graphique, mais \texttt{POKE}, \texttt{PEEK} et \texttt{WAIT}
+    atteignent toute adresse, donc les registres de la RIA ;
+  \item la XRAM s'écrit par le \textbf{portail~0} : \texttt{POKE
+    65510,}poids faible et \texttt{POKE 65511,}poids fort de l'adresse
+    (\texttt{ADDR0}), \texttt{POKE 65509,1} (\texttt{STEP0}), puis chaque
+    \texttt{POKE 65508,v} (\texttt{RW0}) range un octet et avance d'un
+    (constaté en relisant la XRAM) ;
+  \item l'appel système \texttt{xreg} se fait en empilant ses octets par
+    \texttt{POKE 65516} (\texttt{XSTACK}), dans l'ordre de la macro de
+    ca65, puis \texttt{POKE 65519,1} (\texttt{OP}) ; \texttt{WAIT
+    65522,128,128} attend que le bit~7 de \texttt{BUSY} retombe, ce qui
+    remplace le \texttt{JSR RIA\_SPIN} d'un programme en assembleur ;
+  \item \texttt{V=PEEK(65507):WAIT 65507,255,V} attend que le compteur
+    d'images \texttt{VSYNC} change, c'est-à-dire l'image suivante (60 par
+    seconde) ;
+  \item \texttt{RUN ":nom.bas"} charge et lance un fichier texte du disque
+    (dans l'émulateur, le disque des fichiers donnés par
+    \texttt{-{}-install}) ; une ligne de 100~caractères est acceptée.
+\end{itemize}
+L'éditeur propose donc un seul exporteur, de la \textbf{famille~D}
+(instructions natives, section~\ref{sec:basic-familles}), comme ceux des
+sprites du MSX et du C64, et \textbf{sans aucun code machine} :
+\begin{description}
+  \item[\id{rp6502-basic} (famille D)] le programme range les images, les
+    palettes et le tableau des sprites dans la XRAM par \texttt{POKE},
+    règle le canevas 320×240 et le mode du VGA par deux appels
+    \texttt{xreg}, puis offre deux sous-programmes : \textbf{position}
+    (\texttt{N=sprite:X=\ldots:Y=\ldots:GOSUB}) et \textbf{image}
+    (\texttt{N=sprite:F=frame:GOSUB}).
+\end{description}
+L'exporteur est proposé, depuis la fenêtre d'export comme depuis
+\id{sprite-cli}, pour les \textbf{neuf modes} du profil \id{rp6502} (mode~5
+standard et personnalisé, en 1, 2, 4 et 8~bits, et mode~4). C'est un export
+natif : un projet non conforme est refusé, et la XRAM est disposée comme
+pour \id{rp6502-xram} (images, palettes, puis tableau ;
+section~\ref{sec:sauv-rp6502}). Les sprites étant matériels, l'écran n'est
+jamais modifié par un affichage : il n'y a \textbf{pas de tampon de fond}
+(section~\ref{sec:basic-fond}) et pas d'option \id{fonds}. Le livrable est
+un \textbf{texte} seulement. La fenêtre d'export emploie les options par
+défaut ; pour les changer, utilisez \lstinline{sprite-cli export --opt}
+(section~\ref{sec:basic-rp6502-options}).
+
+\begin{verif}[Vérifié dans RP6502-EMU]
+L'exporteur est \textbf{validé par émulateur} (RP6502-EMU v0.44 avec
+\fichier{basic.rp6502} v0.1, sans fenêtre, 29 novembre 2026 ; programme
+installé sur le disque de l'émulateur et lancé par \texttt{RUN}, capture
+comparée au modèle : 0~pixel différent en mode~5 4 et 2~bits, en mode~5
+personnalisé 8~bits et en mode~4 ; section~\ref{sec:basic-verif}). Ni la
+saisie au clavier, ni le chargement depuis la clé USB d'un Picocomputer
+réel, ni le matériel n'ont été essayés.
+\end{verif}
+
+\subsection{Pas à pas}
+\label{sec:basic-rp6502-pas}
+
+L'exemple part de la balle de la section~\ref{sec:sauv-rp6502} : un
+projet Picocomputer de 16×16 points en mode~5, 4~bits par point
+(\id{hw-m5-4bpp}), avec deux frames (une balle rouge à reflet blanc, puis
+la même balle en jaune) sur un fond transparent, créé par
+\lstinline{sprite-cli import-png --cell 16x16 --rebuild-palette} à partir
+d'une image de 32×16 points ; sa palette a pour entrées le noir (entrée~0,
+transparente), le rouge, le jaune et le blanc. Toutes les sorties sont
+réelles.
+
+\paragraph{1. Ouvrir le projet.}
+\begin{lstlisting}
+$ sprite-cli info balle.rsprite
+projet  : balle
+cible   : rp6502/hw-m5-4bpp
+palettes: 1
+  [0:0] balle 16×16 palette 0 — 1 animation(s), 2 frame(s)
+      « défaut » : 2 frame(s), 8 fps, boucle
+\end{lstlisting}
+
+\paragraph{2. Choisir l'exporteur.} \id{rp6502-basic} figure dans la liste
+des exporteurs compatibles :
+\begin{lstlisting}
+$ sprite-cli exporters balle.rsprite
+png-atlas      Planche PNG + métadonnées TXT/JSON                           générique
+rp6502-xram    Picocomputer 6502 : images et palettes des sprites matériels en XRAM (modes 4 et 5) validé par émulateur
+rp6502-asm     Picocomputer 6502 : programme 65C02 (ca65) des sprites matériels + ROM .rp6502 prête à lancer validé par émulateur
+rp6502-basic   Picocomputer 6502 : programme Microsoft BASIC (sprites matériels par POKE, sans code machine) validé par émulateur
+code-c         Code C/C++ : données natives + fonction d'accès (en-tête .h) validé par tests (vecteurs)
+code-rust      Code Rust : données natives + fonction d'accès (module .rs)  validé par tests (vecteurs)
+code-python    Code Python : données natives + fonction d'accès (module .py) validé par tests (vecteurs)
+\end{lstlisting}
+
+\paragraph{3. Exporter.} Dans la fenêtre d'export, choisissez
+\ui{Picocomputer 6502 : programme Microsoft BASIC (sprites matériels par
+POKE, sans code machine)}, ou :
+\begin{lstlisting}
+$ sprite-cli export balle.rsprite --format rp6502-basic --out b
+b/balle.bas (2242 octets)
+b/balle.manifest.txt (2456 octets)
+\end{lstlisting}
+\begin{description}
+  \item[\fichier{balle.bas}] le programme, en texte ASCII \textbf{en
+    majuscules}, sans accents, fins de ligne LF, aucune ligne de plus de
+    100~caractères (80 au plus ici) ;
+  \item[\fichier{balle.manifest.txt}] le manifeste
+    (section~\ref{sec:basic-rp6502-manifeste}).
+\end{description}
+
+\paragraph{4. Lancer.} Dans l'émulateur officiel, donnez l'interpréteur
+comme programme à lancer et le fichier à installer sur son disque :
+\begin{lstlisting}
+$ rp6502-emu basic.rp6502 --install balle.bas
+\end{lstlisting}
+puis, à l'invite \texttt{OK}, tapez \texttt{RUN ":balle.bas"}. Le
+programme charge ses \texttt{DATA} dans la XRAM (à peine plus de
+2~secondes ici : dans un essai sans fenêtre, à l'horloge normale de
+8~MHz, les sprites sont apparus entre 120 et 150~images après la frappe
+de \texttt{RUN}), règle le canevas et le mode, puis la balle traverse
+l'écran en haut, d'un bord à l'autre, en alternant ses deux frames. Sur un
+vrai Picocomputer, voir la section~\ref{sec:basic-rp6502-charger}.
+
+\subsection{Le programme produit}
+\label{sec:basic-rp6502-programme}
+
+Voici \fichier{balle.bas} en entier :
+\begin{lstlisting}
+10 REM BALLE - PICOCOMPUTER 6502 (RP6502)
+20 REM SPRITES MATERIELS DU MODE 5 DU VGA, TABLEAU EN XRAM 288
+30 REM N=SPRITE:X=..:Y=..:GOSUB 280 -> POSITION
+40 REM N=SPRITE:F=FRAME:GOSUB 290 -> IMAGE
+50 REM 296 OCTETS EN XRAM (IMAGES, PALETTES, TABLEAU), 1 SPRITE(S)
+60 T=288:E=8:DIM B(0),Z(0),K(0)
+70 FOR I=0 TO 0:READ B(I),Z(I),K(I):NEXT
+80 POKE 65510,0:POKE 65511,0:POKE 65509,1:READ N
+90 FOR L=1 TO N
+100 READ D$,C:S=0
+110 FOR I=1 TO LEN(D$) STEP 2
+120 H=ASC(MID$(D$,I,1))-48:G=ASC(MID$(D$,I+1,1))-48
+130 H=H-7*INT(H/16):G=G-7*INT(G/16):V=16*H+G
+140 POKE 65508,V:S=S+V:NEXT I
+150 IF S<>C THEN PRINT "ERREUR DATA";L:STOP
+160 NEXT L
+170 REM CANEVAS 320X240, PUIS MODE DES SPRITES
+180 FOR I=1 TO 5:READ V:POKE 65516,V:NEXT:GOSUB 270
+190 FOR I=1 TO 17:READ V:POKE 65516,V:NEXT:GOSUB 270
+200 Q=0:X=8:DX=2:XM=304
+210 FOR N=0 TO 0:F=Q-K(N)*INT(Q/K(N)):GOSUB 290:NEXT N
+220 X=X+DX:IF X<0 OR X>XM THEN DX=-DX:X=X+2*DX
+230 N=0:Y=8:GOSUB 280
+240 FOR W=1 TO 8:V=PEEK(65507):WAIT 65507,255,V:NEXT W
+250 Q=Q+1:GOTO 210
+260 END
+270 POKE 65519,1:WAIT 65522,128,128:RETURN
+280 A=T+N*E:GOSUB 320:P=X:GOSUB 330:P=Y:GOSUB 330:RETURN
+290 A=T+N*E+4:GOSUB 320:P=B(N)+F*Z(N):GOSUB 330:RETURN
+300 REM ADRESSE XRAM A (PORTAIL 0), MOT P EN PETIT-BOUTISTE
+310 REM
+320 POKE 65510,A-256*INT(A/256):POKE 65511,INT(A/256):POKE 65509,1:RETURN
+330 IF P<0 THEN P=P+65536
+340 POKE 65508,P-256*INT(P/256):POKE 65508,INT(P/256):RETURN
+350 DATA 0,128,2
+360 DATA 10
+370 DATA "0000000000000000000001111110000000011111111110000011111111111100",238
+380 DATA "0011333111111100011133311111111001113331111111100111111111111110",657
+390 DATA "0111111111111110011111111111111001111111111111100011111111111100",459
+400 DATA "0011111111111100000111111111100000000111111000000000000000000000",238
+410 DATA "0000000000000000000002222220000000022222222220000022222222222200",476
+420 DATA "0022333222222200022233322222222002223332222222200222222222222220",1017
+430 DATA "0222222222222220022222222222222002222222222222200022222222222200",918
+440 DATA "0022222222222200000222222222200000000222222000000000000000000000",476
+450 DATA "00003F00FF07FFFF000000000000000000000000000000000000000000000000",835
+460 DATA "0800080000000001",17
+470 DATA 1,0,0,0,1
+480 DATA 1,0,1,0,5,0,10,1,32,0,1,0,0,0,0,0,0
+\end{lstlisting}
+\begin{description}
+  \item[Lignes 10 à 50] des commentaires : titre, mode, adresse du tableau
+    (288 = \texttt{\$0120}), lignes des deux sous-programmes et nombre
+    d'octets chargés.
+  \item[Lignes 60 et 70] \texttt{T} est l'adresse du tableau, \texttt{E}
+    la taille d'une entrée (8, ou 10 en mode~5 personnalisé) ; pour chaque
+    sprite, le programme lit dans les tableaux \texttt{B()}, \texttt{Z()}
+    et \texttt{K()} l'adresse XRAM de l'image de la frame~0, la taille
+    d'une frame en octets et le nombre de frames (ligne~350 :
+    \texttt{0,128,2}).
+  \item[Lignes 80 à 160] le chargeur : il place le portail~0 en
+    \texttt{\$0000}, lit le nombre de lignes de données (10), puis, pour
+    chacune, décode les chiffres hexadécimaux par \texttt{ASC} et
+    \texttt{MID\$} (\texttt{H-7*INT(H/16)} ramène les lettres A à~F à 10
+    à~15), range chaque octet par \texttt{POKE 65508}, et compare la somme
+    des octets à celle de la ligne (\enquote{\texttt{ERREUR DATA}} et
+    \texttt{STOP} si elle diffère). Les octets se suivent sans
+    interruption : les deux frames (lignes 370 à~440, 32~octets par
+    ligne), la palette (ligne~450 : \texttt{0000}, \texttt{3F00},
+    \texttt{FF07}, \texttt{FFFF}\ldots, soit l'entrée~0 sans alpha, puis
+    rouge, jaune et blanc opaques) et le tableau (ligne~460 : x = 8,
+    y = 8, image \texttt{\$0000}, palette \texttt{\$0100}, en mots
+    poids faible d'abord).
+  \item[Lignes 170 à 190] les deux appels \texttt{xreg}, chacun
+    empilant ses octets (ligne~470, 5~octets : périphérique~1, canal~0,
+    registre~0, valeur 1 en deux octets, poids fort d'abord, soit le
+    canevas 320×240 ; ligne~480, 17~octets : registre~1, mode~5,
+    OPTIONS~10 (\texttt{\$0A}), tableau en $1 \times 256 + 32 = 288$,
+    1~sprite, plan~0, lignes de début et de fin~0) puis appelant le
+    sous-programme de la ligne~270.
+  \item[Lignes 200 à 250] l'exemple (section~\ref{sec:basic-rp6502-exemple}).
+  \item[Ligne 270] l'appel de l'OS : \texttt{POKE 65519,1} lance
+    \texttt{xreg}, \texttt{WAIT 65522,128,128} attend sa fin.
+  \item[Lignes 280 et 290] les sous-programmes \textbf{position} et
+    \textbf{image} (section~\ref{sec:basic-rp6502-appel}).
+  \item[Lignes 320 à 340] deux utilitaires : placer le portail~0 à
+    l'adresse \texttt{A}, et y écrire le mot de 16~bits \texttt{P}, poids
+    faible d'abord (un \texttt{P} négatif est d'abord ramené à son
+    complément sur 16~bits).
+\end{description}
+En \texttt{DATA} décimales (\lstinline{--opt data=decimal}), chaque ligne
+porte le nombre d'octets, au plus 16~octets, puis leur somme, et le
+chargeur tient en une ligne (sortie réelle) :
+\begin{lstlisting}
+1045 READ M:S=0:FOR I=1 TO M:READ V:POKE 65508,V:S=S+V:NEXT I:READ C
+…
+1130 DATA 16,0,0,0,0,0,0,0,0,0,0,1,17,17,16,0,0,51
+\end{lstlisting}
+
+\subsection{Déplacer et animer : les sous-programmes}
+\label{sec:basic-rp6502-appel}
+
+\begin{center}
+\small
+\begin{tabular}{@{}lll@{}}
+  \toprule
+  Opération & Variables & Appel (balle ci-dessus) \\
+  \midrule
+  Placer le sprite $N$ en $(X, Y)$ & \texttt{N}, \texttt{X}, \texttt{Y}
+    & \texttt{N=0:X=100:Y=50:GOSUB 280} \\
+  Montrer la frame $F$ du sprite $N$ & \texttt{N}, \texttt{F}
+    & \texttt{N=0:F=1:GOSUB 290} \\
+  \bottomrule
+\end{tabular}
+\end{center}
+Les numéros de ligne des deux sous-programmes dépendent de l'export :
+ils sont rappelés dans les commentaires du début du programme et dans le
+manifeste. Les deux sous-programmes ne font que réécrire l'entrée~$N$ du
+tableau en XRAM (adresse $T + N \times E$) : \textbf{position} écrit les
+mots $X$ et $Y$ (octets +0 à +3 de l'entrée), \textbf{image} l'adresse de
+l'image, $B(N) + F \times Z(N)$ (octets +4 et~+5). Le VGA relit le tableau
+à chaque image : le changement est visible à l'image suivante, sans
+effacer quoi que ce soit, et les autres sprites ne sont pas touchés.
+\begin{itemize}
+  \item $X$ et $Y$ sont en points du canevas 320×240, depuis le coin
+    supérieur gauche, au point près. Ils sont \textbf{signés} : une
+    valeur négative, ou supérieure à 320 ou à 240, place le sprite en
+    partie ou entièrement hors de l'écran, sans erreur. Essai pour ce
+    manuel, dans l'émulateur : \texttt{N=0:X=-8:Y=50:GOSUB 280} laisse
+    voir la moitié droite de la balle au bord gauche.
+  \item Les numéros $N$ (sprite) et $F$ (frame) partent de~0, dans
+    l'ordre du projet. Ils \textbf{ne sont pas contrôlés} : un $N$ trop
+    grand écrit au-delà du tableau, et un $F$ au-delà de la dernière frame
+    fait afficher des octets qui suivent les images (frame d'un autre
+    sprite, palette ou tableau). Le nombre de frames du sprite $N$ est
+    dans \texttt{K(N)}.
+  \item Le dernier sprite du tableau est \textbf{devant} les autres.
+\end{itemize}
+Les sous-programmes emploient les variables \texttt{A} et \texttt{P}, et
+déplacent le portail~0 ; le programme n'utilise pas le portail~1.
+
+\subsection{Le programme d'exemple}
+\label{sec:basic-rp6502-exemple}
+
+Sauf avec \lstinline{--opt exemple=non}, le programme se termine par un
+exemple (lignes 200 à~250 ci-dessus) :
+\begin{itemize}
+  \item un compteur d'étapes \texttt{Q} ; à chaque étape, chaque sprite
+    $N$ montre la frame \texttt{Q} modulo \texttt{K(N)} (sous-programme
+    \textbf{image}, ligne~210) ;
+  \item le \textbf{premier sprite} avance de 2~points par étape et
+    rebondit sur les bords (abscisse de 0 à $320 - 16 = 304$, variable
+    \texttt{XM}), à son ordonnée d'origine (sous-programme
+    \textbf{position}, lignes 220 et~230) ; les autres sprites restent à
+    leur place, de gauche à droite depuis (8,~8), comme dans le programme
+    de \id{rp6502-asm} ;
+  \item entre deux étapes, \texttt{FOR W=1 TO 8} attend 8~images au
+    rythme de \texttt{VSYNC} (ligne~240) : $\mathrm{round}(60/8)$ pour la
+    cadence de 8~images par seconde de la première animation. Le temps des
+    lignes BASIC s'y ajoute : la cadence réelle est un peu plus lente.
+\end{itemize}
+L'exemple ne s'arrête pas : il boucle par \texttt{GOTO 210}. Il a tourné sans erreur
+dans l'émulateur : après 1\,200~images (20~secondes), la balle était en
+jaune vers $x = 220$, en haut de l'écran.
+
+\subsection{Ajouter son propre programme}
+\label{sec:basic-rp6502-ajout}
+
+Exportez \emph{sans} exemple :
+\begin{lstlisting}
+$ sprite-cli export balle.rsprite --format rp6502-basic --out j --opt exemple=non
+j/balle.bas (2020 octets)
+j/balle.manifest.txt (2355 octets)
+\end{lstlisting}
+Le programme s'arrête alors par \texttt{END} (ligne~200) une fois les
+sprites affichés ; les sous-programmes deviennent \texttt{GOSUB 220}
+(position) et \texttt{GOSUB 230} (image). Faites du \texttt{END} un saut
+vers votre programme, écrit avec des numéros plus grands que ceux des
+\texttt{DATA}. Par exemple, avec \texttt{200 GOTO 1000} :
+\begin{lstlisting}
+1000 N=0:F=1:GOSUB 230
+1010 FOR X=8 TO 296 STEP 4
+1020 N=0:Y=100:GOSUB 220
+1030 V=PEEK(65507):WAIT 65507,255,V
+1040 NEXT X
+1050 PRINT "FIN"
+\end{lstlisting}
+La balle, en jaune (frame~1), traverse l'écran à mi-hauteur, de 4~points
+à chaque image. Ce programme a été \textbf{exécuté} pour ce manuel dans
+RP6502-EMU : à la fin, la capture montre la balle jaune en
+$x = 296$, $y = 100$ (points colorés de (297,~101) à (310,~114), le tour
+du dessin étant transparent). Précautions :
+\begin{itemize}
+  \item gardez les variables \texttt{T}, \texttt{E} et les tableaux
+    \texttt{B()}, \texttt{Z()}, \texttt{K()}, dont les sous-programmes
+    ont besoin ; \texttt{A} et \texttt{P} sont modifiées par eux ; les
+    autres variables du chargeur (\texttt{N}, \texttt{L}, \texttt{D\$},
+    \texttt{C}, \texttt{S}, \texttt{I}, \texttt{H}, \texttt{G},
+    \texttt{V}, et \texttt{M} en décimal) sont libres ensuite ;
+  \item le canevas et le mode restent en place après \texttt{END} : les
+    sprites restent affichés à l'invite \texttt{OK} ;
+  \item pour ajouter un sprite ou une frame, réexportez le projet : le
+    tableau est construit à l'export, avec un nombre fixe d'entrées (le
+    nombre de sprites de l'appel \texttt{xreg}) ;
+  \item gardez des lignes d'au plus 100~caractères et des numéros d'au
+    plus 63\,999.
+\end{itemize}
+
+\subsection{Options de \id{rp6502-basic}}
+\label{sec:basic-rp6502-options}
+
+Les options se donnent comme pour le CPC (\lstinline{--opt clé=valeur},
+section~\ref{sec:basic-options}). Il n'y a ni \id{adresse} (la XRAM est
+toujours remplie depuis \texttt{\$0000}), ni \id{fonds} (pas de tampon de
+fond), ni \id{frames} (toutes les frames sont exportées) : ces options
+sont refusées (\enquote{option « frames » inconnue de « rp6502-basic »
+(options : ligne, pas, exemple, data)}, sortie réelle).
+
+\begin{longtable}{@{}p{2.0cm}>{\raggedright\arraybackslash}p{4.2cm}>{\raggedright\arraybackslash}p{9.0cm}@{}}
+  \caption{Options de \id{rp6502-basic}}
+    \label{tab:basic-rp6502-options}\\
+  \toprule
+  Option & Défaut & Effet \\
+  \midrule\endfirsthead
+  \toprule
+  Option & Défaut & Effet \\
+  \midrule\endhead
+  \id{ligne} & 10 & premier numéro de ligne (1 à 63\,999). \\
+  \id{pas} & 10 & écart entre deux numéros de ligne ; le dernier numéro
+    ne doit pas dépasser 63\,999. \\
+  \id{exemple} & \texttt{oui} & \texttt{non} supprime le programme
+    d'exemple. \\
+  \id{data} & \texttt{auto} & forme des \texttt{DATA}, \texttt{auto} (le
+    texte le plus court), \texttt{hex} ou \texttt{decimal}. \\
+  \bottomrule
+\end{longtable}
+
+\paragraph{Exemple : lignes à partir de 1000 de 5 en 5, sans exemple, en
+décimal.} Sortie réelle :
+\begin{lstlisting}
+$ sprite-cli export balle.rsprite --format rp6502-basic --out oo --opt ligne=1000 --opt pas=5 --opt exemple=non --opt data=decimal
+oo/balle.bas (2287 octets)
+oo/balle.manifest.txt (2390 octets)
+\end{lstlisting}
+Les sous-programmes sont alors en 1085 (position) et 1090 (image), les
+\texttt{DATA} commencent en~1120 ; le texte compte 2\,287~caractères,
+contre 2\,080 en hexadécimal. Le manifeste recopie les options
+(\texttt{options : data=decimal, exemple=non, ligne=1000, pas=5}).
+
+\paragraph{Taille du programme.} Le BASIC annonce 48\,637~octets libres.
+L'export refuse un texte qui, avec une marge de 2~Kio pour les
+variables, ne tiendrait pas : au plus 46\,589~caractères. Essais réels,
+projets d'une frame créés par \lstinline{sprite-cli new} : un sprite de
+128×128 en mode~5 8~bits (16\,384~octets d'image) donne un texte de
+43\,239~caractères, accepté ; un sprite de 256×256 en mode~5 4~bits
+(32\,768~octets) est refusé :
+\begin{lstlisting}
+erreur : export non pris en charge : programme de 82525 caractères : trop gros pour les 48637 octets libres du BASIC ; réduire le nombre de frames ou de sprites du projet, ou leur taille
+\end{lstlisting}
+Cet exporteur n'a pas d'option \id{frames} : réduisez le nombre de
+frames ou la taille dans le projet, ou exportez un seul sprite
+(\lstinline{--sprite 0:0}). Pour les
+grandes images, \id{rp6502-asm} n'a pas cette limite (seulement celle
+de la XRAM). Le programme de 43\,239~caractères n'a pas été lancé dans
+l'émulateur ; son chargement, octet par octet en BASIC, prendrait
+plusieurs minutes (estimation non mesurée).
+
+\subsection{Charger le programme}
+\label{sec:basic-rp6502-charger}
+
+\paragraph{Dans l'émulateur.} C'est la méthode vérifiée : RP6502-EMU
+lance l'interpréteur \fichier{basic.rp6502} et installe le programme sur
+son disque, où \texttt{RUN ":balle.bas"} le trouve :
+\begin{lstlisting}
+$ rp6502-emu basic.rp6502 --install balle.bas
+\end{lstlisting}
+(\texttt{-{}-install} peut être répété). \fichier{basic.rp6502} est le
+programme du dépôt \texttt{picocomputer/msbasic} (version~0.1 essayée) ;
+l'émulateur ne le fournit pas.
+
+\paragraph{Sur un vrai Picocomputer.} Le manifeste indique la marche
+suivante, \textbf{non essayée} : copier le \fichier{.bas} sur la clé
+USB, lancer le BASIC (\texttt{INSTALL} ou \texttt{LOAD} de
+\fichier{basic.rp6502} depuis le moniteur de la RIA), puis
+\texttt{RUN "balle.bas"} (ou \texttt{LOAD "balle.bas"} puis
+\texttt{RUN}).
+
+\paragraph{Le taper.} Le texte se tape aussi tel quel à l'invite
+\texttt{OK} ; la saisie au clavier n'a pas été essayée. Le chargeur
+contrôle chaque ligne de \texttt{DATA} par sa somme.
+
+\paragraph{Durée.} Le chargement par le BASIC interprété est rapide pour
+un petit sprite (296~octets en un peu plus de 2~secondes, à 8~MHz, dans
+l'émulateur), mais croît avec le nombre d'octets.
+
+\subsection{Le manifeste}
+\label{sec:basic-rp6502-manifeste}
+
+Partie \texttt{Contenu} du manifeste de l'étape~3 (sortie réelle) :
+\begin{lstlisting}
+## Contenu
+balle.bas : Microsoft BASIC du Picocomputer (basic.rp6502) ; 296 octets chargés en XRAM (images, palettes, tableau) ; N=sprite:X=..:Y=..:GOSUB 280 (position) ; N=sprite:F=frame:GOSUB 290 (image) ; DATA en hexadécimal (2242 caractères, 2444 en décimal).
+chargement : copier le .bas sur la clé USB, lancer le BASIC (INSTALL ou LOAD de basic.rp6502), puis RUN "fichier.bas" (ou LOAD puis RUN) ; dans l'émulateur : rp6502-emu basic.rp6502 --install fichier.bas, puis RUN ":fichier.bas".
+exemple à partir de la ligne 210 : frames enchaînées toutes les 8 images (VSYNC), premier sprite déplacé horizontalement.
+Mode 5 du VGA : 4 bit(s) par pixel, pixel de gauche dans les bits de poids fort, lignes alignées sur l'octet ; palette de 16 mots de 16 bits par sprite, entrée 0 sans alpha (transparente)
+sprite « balle » : 16×16, 2 frame(s) de 128 octets, image de la frame 0 en XRAM $0000
+  frame #0   balle/défaut/0                   décalage      0 (0x0000), 128 octets
+  frame #1   balle/défaut/1                   décalage    128 (0x0080), 128 octets
+palette 0 : 16 mots en XRAM $0100
+tableau des sprites (écrit par le programme) en XRAM $0120 : 1 entrée(s) de 8 octets ; xreg 1, 0, $01, 5, $0A, $0120, 1, plan 0
+\end{lstlisting}
+On y trouve le nombre d'octets chargés en XRAM (tableau compris), les
+lignes des deux sous-programmes, la forme des \texttt{DATA} retenue avec
+la longueur du texte dans les deux formes, le chargement, la première
+ligne de l'exemple (absente avec \texttt{exemple=non}), puis la carte de
+la XRAM, comme pour \id{rp6502-xram}. L'en-tête indique le statut,
+\enquote{validé par émulateur}, et, s'il y en a, les options.
+
+\paragraph{Deux sprites en mode~5 personnalisé.} Avec un second sprite
+de 8×8 (une frame) et le projet converti en \id{hw-m5c-4bpp}, le tableau
+passe en \texttt{\$0140} (320), avec des entrées de 10~octets
+(\texttt{T=320:E=10}), et les données des sprites deviennent
+\texttt{DATA 0,128,2,256,32,1} ; la ligne du tableau (sortie réelle)
+\begin{lstlisting}
+470 DATA "0800080000002001330220000800000120011102",195
+\end{lstlisting}
+contient les deux entrées : la balle en (8,~8), image \texttt{\$0000},
+palette \texttt{\$0120}, taille \texttt{\$33} (16×16), attributs
+\texttt{\$02} (4~bits) ; le petit sprite en (32,~8), image
+\texttt{\$0100}, même palette, taille \texttt{\$11} (8×8), attributs
+\texttt{\$02}. L'appel du mode devient
+\texttt{DATA 1,0,1,0,5,0,56,1,64,0,2,0,0,0,0,0,0} (OPTIONS 56 =
+\texttt{\$38}, 2~sprites).
+
 \section{Vérification}
 \label{sec:basic-verif}
 
@@ -8537,11 +9021,35 @@ réelle. Un cas en échec (frappe perdue) est repris une fois, le premier
 échec restant dans le rapport.
 \end{verif}
 
+\begin{verif}
+\id{rp6502-basic} est \textbf{validé par émulateur} (29 novembre 2026,
+RP6502-EMU v0.44 \cite{rp6502-emu}, émulateur officiel, avec le Microsoft
+BASIC officiel \fichier{basic.rp6502} v0.1 \cite{rp6502-msbasic}, sans
+fenêtre). La commande \lstinline{cargo run -p sprite-verify -- rp6502-basic}
+exporte sans exemple un projet de test de deux sprites à deux frames
+(points transparents compris ; deux tailles en mode~5 personnalisé et en
+mode~4) et fait du \texttt{END} un saut vers des lignes ajoutées : le
+second sprite est placé en (150,~100) par le sous-programme
+\textbf{position}, le premier montre sa frame~1 par le sous-programme
+\textbf{image}, puis le programme écrit \texttt{FIN}. Le programme est
+installé sur le disque de l'émulateur (\texttt{-{}-install}) et lancé par
+\texttt{RUN ":\ldots"} ; un script de l'émulateur attend \texttt{FIN} et
+capture le canevas, comparé \textbf{pixel par pixel} au modèle
+(couleurs RGB555 étendues par réplication des bits, comme l'émulateur) :
+\textbf{0~pixel différent} dans les quatre cas, mode~5 en 4~bits
+(\texttt{DATA} hexadécimales) et en 2~bits (\texttt{DATA} décimales),
+mode~5 personnalisé en 8~bits (deux tailles) et mode~4. Le programme
+\textbf{avec} exemple est lancé aussi : aucune erreur du BASIC, sprites
+affichés. Ne sont pas exercés : la saisie au clavier, le chargement depuis
+une clé USB, les grands programmes, le matériel réel (RP6502-PICO ou
+RP6502-FPGA) et sa limite de temps par ligne.
+\end{verif}
+
 \section{Limites}
 \label{sec:basic-limites}
 
 \begin{itemize}
-  \item \textbf{Onze machines} : Amstrad CPC 464/664/6128, modes 0,
+  \item \textbf{Douze machines} : Amstrad CPC 464/664/6128, modes 0,
     1 et~2, ZX Spectrum 48K (128K en mode~48), MSX (sprites matériels
     du MSX1, du MSX2, du MSX2+ et du turbo~R ; modes bitmap SCREEN~5 à~8,
     10 et~12 du MSX2, du MSX2+ et du turbo~R), Commodore~64 (sprites
@@ -8549,18 +9057,20 @@ réelle. Un cas en échec (frappe perdue) est repris une fois, le premier
     MODE~8), Apple~//e (haute, basse et double basse résolution), Oric
     Atmos (HIRES), SAM Coupé (MODE~1 à~4), Thomson (MO5, TO8 en
     attributs, bitmap~4 et~16, TO9 en attributs ; TO7/70 expérimental),
-    DAI (352, 176 et 88~points, 16 et 4~couleurs) et Enterprise (PIXEL
-    et LPIXEL, 2, 4, 16 et 256~couleurs).
+    DAI (352, 176 et 88~points, 16 et 4~couleurs), Enterprise (PIXEL
+    et LPIXEL, 2, 4, 16 et 256~couleurs) et Picocomputer 6502 (modes~4
+    et~5 du VGA, sprites matériels).
     Le \textbf{CPC Plus}
     n'est pas proposé : ses encres sont celles de l'ASIC, que \texttt{INK}
     ne sait pas programmer ; la double haute résolution de l'Apple~//e non
     plus (page auxiliaire trop longue à effacer en BASIC, aucune
     instruction de tracé). Famille~B hors CPC, QL, Apple~//e, Atmos et SAM
     Coupé,
-    famille~C hors Spectrum, famille~D hors MSX et C64, et autres
+    famille~C hors Spectrum, famille~D hors MSX, C64 et Picocomputer 6502, et autres
     machines : prévus.
   \item \textbf{Pas de découpage} aux bords de l'écran : un sprite qui
-    dépasserait n'est pas dessiné du tout.
+    dépasserait n'est pas dessiné du tout (sauf les sprites matériels du
+    Picocomputer 6502, que le VGA découpe lui-même).
   \item \textbf{Sauvegarde du fond} (sprites logiciels) : au plus
     16~tampons ; chaque fiche est taillée pour le plus grand sprite et
     s'ajoute au bloc ; sauver dans un tampon plein l'écrase ; l'ordre des
@@ -8753,6 +9263,19 @@ réelle. Un cas en échec (frappe perdue) est repris une fois, le premier
     81~secondes pour 824~octets en hexadécimal, 23,5 en décimal) ; attente
     de l'exemple approximative ; Enterprise~64, exemple sans tampon,
     saisie à la main, enregistrement et grands programmes non essayés.
+  \item \textbf{Picocomputer 6502} (\id{rp6502-basic}) : famille~D
+    seulement (ni \texttt{USR} ni \texttt{CALL} dans le Microsoft
+    BASIC) ; canevas 320×240 et plan~0 imposés ; texte de
+    46\,589~caractères au plus (48\,637~octets libres, moins 2~Kio), et
+    images, palettes et tableau dans les 65\,536~octets de la XRAM ; au
+    plus 255~sprites et 255~frames par sprite ; ni option \id{frames}
+    (toutes les frames sont exportées), ni \id{adresse}, ni \id{fonds} ;
+    numéros de sprite et de frame non contrôlés par les sous-programmes ;
+    nombre de sprites fixé à l'export ; limite de temps par ligne du
+    matériel non vérifiée ; livré en texte seulement ; attente de
+    l'exemple au rythme de \texttt{VSYNC} allongée par le temps du BASIC ;
+    version~0.1 du BASIC et v0.44 du micrologiciel seulement ; saisie au
+    clavier, clé USB, grands programmes et matériel réel non essayés.
 \end{itemize}
 
 \section{Dépannage}
@@ -8842,7 +9365,8 @@ erreur : export non pris en charge : le bloc &A500–&A98A dépasse HIMEM (&A67B
     \id{sw-hires}, ni un projet SAM Coupé en \id{sw-mode1} à
     \id{sw-mode4}, ni un projet Thomson MO5, TO7/70, TO8 ou TO9 dans un
     mode de \id{thomson-basic}, ni un projet DAI en 352, 176 ou
-    88~points, ni un projet Enterprise en mode PIXEL ou LPIXEL : pour le
+    88~points, ni un projet Enterprise en mode PIXEL ou LPIXEL, ni un
+    projet Picocomputer 6502 : pour le
     CPC Plus, la double haute
     résolution de l'Apple~//e (\id{sw-dhgr}), le TO7 d'origine
     (\id{sw-attr8x1-to7}), les 528~points du DAI (\id{sw-528-16},
@@ -9812,4 +10336,74 @@ erreur : export non pris en charge : option « adresse » inconnue de « ep-basi
     hexadécimales est lent (71 à 81~secondes pour 824~octets) ;
     \lstinline{--opt data=decimal} le divise par trois environ, au prix
     d'un texte plus long (section~\ref{sec:basic-ep-options}).
+\end{description}
+
+\paragraph{Spécifique au Picocomputer 6502.}
+\label{sec:basic-rp6502-depannage}
+\begin{description}
+  \item[\enquote{ERREUR DATA 3}] La somme des octets de la
+    \textbf{troisième} ligne de données (le nombre affiché est un rang,
+    pas un numéro de ligne) ne correspond pas ; avec le programme de la
+    section~\ref{sec:basic-rp6502-programme}, c'est la ligne~390. Le
+    programme s'arrête par \texttt{STOP}. Corrigez la ligne d'après le
+    \fichier{.bas} exporté (ou réexportez si le fichier a été modifié),
+    puis \texttt{RUN}.
+  \item[\texttt{RUN ":balle.bas"} ne trouve pas le fichier] Dans
+    l'émulateur, le fichier doit avoir été donné par
+    \lstinline{--install balle.bas} au lancement, et son nom s'écrit
+    précédé de~\texttt{:} ; l'interpréteur lui-même, \fichier{basic.rp6502},
+    doit être le programme lancé (\texttt{rp6502-emu basic.rp6502
+    -{}-install balle.bas}). Sur un vrai Picocomputer, le fichier est sur la
+    clé USB (\texttt{RUN "balle.bas"}, non essayé).
+  \item[Rien ne s'affiche, l'écran reste en mode texte] Le programme
+    n'est pas arrivé aux appels \texttt{xreg} (lignes 180 et 190 de
+    l'exemple) : chargement interrompu, \texttt{ERREUR DATA}, ou ligne
+    \texttt{DATA} des appels modifiée. Relancez par \texttt{RUN} et
+    attendez la fin du chargement.
+  \item[Le sprite n'apparaît pas, ou apparaît ailleurs] Vérifiez les
+    variables avant le \texttt{GOSUB} : \texttt{N} à partir de~0 et
+    inférieur au nombre de sprites, $X$ et $Y$ dans le canevas 320×240
+    (des valeurs hors de l'écran sont acceptées et cachent le sprite) ;
+    gardez \texttt{T} et \texttt{E}, que les sous-programmes emploient.
+  \item[Une frame montre des débris ou d'autres couleurs] \texttt{F}
+    dépasse la dernière frame du sprite (\texttt{K(N)}~$-$~1) : le
+    sous-programme \textbf{image} ne le vérifie pas et pointe au-delà des
+    images. Gardez $0 \leq F < $ \texttt{K(N)}.
+  \item[La couleur de l'entrée~0 ne s'affiche jamais] C'est voulu : en
+    mode~5, l'entrée~0 de chaque palette est exportée sans alpha, donc
+    transparente (convention de l'éditeur, section~\ref{sec:rp6502}).
+    Utilisez une autre entrée pour un noir opaque.
+  \item[\enquote{tous les sprites doivent avoir la même taille sur ce
+    matériel}] En mode~5 standard, la taille est commune au tableau
+    (sortie réelle, projet d'une balle de 16×16 et d'un sprite de 8×8 en
+    \id{hw-m5-4bpp}) :
+\begin{lstlisting}
+erreur : export refusé : 1 erreur(s) de conformité, la première : tous les sprites doivent avoir la même taille sur ce matériel (réglage global) ; le premier mesure 16×16 ()
+\end{lstlisting}
+    Redimensionnez les sprites à une taille commune, ou convertissez le
+    projet en mode~5 personnalisé (\id{hw-m5c-*}, tailles de 4 à 64 par
+    pas de~4) ou en mode~4, où chaque sprite a sa taille.
+  \item[\enquote{programme de N caractères : trop gros pour les 48637
+    octets libres du BASIC}] Le texte dépasse 46\,589~caractères. Comme
+    l'indique le message, réduisez frames, sprites ou taille dans le projet
+    (\id{rp6502-basic} n'a pas d'option \id{frames}), exportez un
+    seul sprite (\lstinline{--sprite 0:0}), ou employez \id{rp6502-asm},
+    qui n'est limité que par la XRAM
+    (section~\ref{sec:basic-rp6502-options}).
+  \item[\enquote{\ldots{} octets de XRAM (images, palettes et tableau) : la
+    XRAM en a 65 536}] Images, palettes et tableau ne tiennent pas dans
+    la XRAM : réduisez frames, sprites ou taille
+    (section~\ref{sec:sauv-rp6502}).
+  \item[\enquote{option « frames » inconnue de « rp6502-basic »}] C'est
+    normal, comme pour \id{adresse} et \id{fonds} : les options valides
+    sont \id{ligne}, \id{pas}, \id{exemple} et \id{data}. Une valeur
+    invalide est refusée de même (\enquote{option data : « octal » (auto,
+    hex ou decimal attendu)}, sortie réelle).
+  \item[\enquote{numéros de ligne au-delà de 63999}] Diminuez \id{ligne}
+    ou \id{pas} (sortie réelle avec \lstinline{--opt ligne=63900} :
+    \enquote{numéros de ligne au-delà de 63999 (réduire -{}-opt ligne= ou
+    -{}-opt pas=)}).
+  \item[\id{rp6502-basic} n'est pas proposé] Le projet n'est pas un
+    projet \id{rp6502} : l'exporteur est proposé pour ses neuf modes et
+    pour aucune autre machine.
 \end{description}

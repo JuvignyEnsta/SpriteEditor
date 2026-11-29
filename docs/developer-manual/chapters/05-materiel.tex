@@ -123,7 +123,14 @@ section~\ref{sec:mat-msx2-yae}).
     max\}} (Spectrum, CPC : largeur multiple de 8, 2, 4 ou 8 pour un encodage
     aligné octet ; Atari ST : 16, groupes de bitplans ; Thomson : 8, ou 4 en
     bitmap~16) et \code{Any \{max\}} (PC : jusqu'à 4096×4096) ; le Spectrum
-    Next utilise \code{Fixed(16×16)} ;
+    Next utilise \code{Fixed(16×16)}. Depuis le 29~novembre 2026 (hors
+    cahier, ADR-051), \code{Grid \{step, min, max\}} : largeur \emph{et}
+    hauteur, chacune multiple de \code{step} et comprise entre \code{min} et
+    \code{max} (sprites personnalisés du mode~5 du Picocomputer 6502 : 4 à 64
+    par pas de~4, section~\ref{sec:mat-rp6502}) ; \code{describe} donne
+    \enquote{\texttt{largeur et hauteur de 4 à 64 par pas de 4}} et
+    \code{convert::fit\_size} arrondit chaque dimension au multiple
+    supérieur, puis la borne : 10×3 → 12×4, 100×70 → 64×64 ;
   \item \code{Constraint::ColorsPerBlock \{block, max\}} : au plus \code{max}
     couleurs matérielles distinctes parmi les pixels \textbf{opaques} de chaque
     bloc ; \code{Constraint::SpectrumAttributes} : par bloc 8×8, au plus deux
@@ -236,7 +243,12 @@ section~\ref{sec:mat-msx2-yae}).
     scène ;
   \item \code{HardwareLimits \{max\_sprites, max\_per\_line, uniform\_size,
     or\_combine, notes\}} : \code{max\_sprites} (sprites matériels simultanés sans
-    multiplexage) et \code{max\_per\_line} (\code{None} si aucune limite
+    multiplexage, \code{Option<u32>} depuis le 29~novembre 2026 : \code{None}
+    quand le matériel n'en fixe aucun, cas du Picocomputer 6502 dont le
+    tableau de sprites est en mémoire et dont la seule limite est un débit
+    par ligne ; \code{count\_label()} rend \enquote{\texttt{8 sprites}} ou
+    \enquote{\texttt{nombre de sprites non fixé}} pour la matrice et le
+    dialogue d'informations) et \code{max\_per\_line} (\code{None} si aucune limite
     inférieure à \code{max\_sprites}) ne concernent qu'une \emph{scène} ; depuis
     le jalon~2 elles sont \textbf{validées} par \code{validate\_scene}
     (section~\ref{sec:scene-validation}). \code{uniform\_size} (taille commune
@@ -354,10 +366,16 @@ famille, modèles \enquote{Apple IIGS (ROM 01)} et \enquote{Apple IIGS (ROM
 03)}, mode \code{sw-shr320}, rejoint le 28~novembre par
 \code{sw-shr320-scb}, \code{sw-shr320-fill} puis \code{sw-shr640},
 section~\ref{sec:mat-iigs}) sont ajoutés en
-fin de tableau, après le Falcon. Le
-tableau compte désormais \textbf{29~machines (les 22~familles du cahier,
-plus le Sinclair QL, l'Apple //e et l'Apple IIGS) et
-103~modes} (71 au décompte de \code{sprite-cli profiles} du 23~novembre
+fin de tableau, après le Falcon. Le 29~novembre 2026, toujours à la
+demande de l'utilisateur, le Picocomputer 6502 \code{rp6502} (famille
+\enquote{Picocomputer}, modèles RP6502-PICO, RP6502-FPGA et RP6502-EMU,
+neuf modes de sprites matériels, section~\ref{sec:mat-rp6502}) les suit,
+en dernière position. Le
+tableau compte désormais \textbf{30~machines (les 22~familles du cahier,
+plus le Sinclair QL, l'Apple //e, l'Apple IIGS et le Picocomputer 6502) et
+112~modes} (112 au décompte de \code{cargo run -q -p sprite-cli -{}-
+profiles} du 29~novembre 2026, soit les 103 ci-dessous et les neuf modes
+du Picocomputer ; 71 au décompte de \code{sprite-cli profiles} du 23~novembre
 2026, après l'ajout des six modes graphiques du DAI ; puis \code{sw-ehb} et
 \code{sw-ham6} de l'Amiga OCS/ECS le 24, \code{sw-ham8} de l'AGA et les
 cinq modes LPIXEL et ATTRIBUTE de l'Enterprise le 25, puis les deux modes
@@ -535,7 +553,9 @@ tableau~\ref{tab:iigs-modes}) et Apple //e
 \code{Aligned} 1 ou~2, 40 ou 80×48 blocs, sans contrainte ;
 \code{sw-dhgr} : 16 \code{Fixed}, \code{Mask}, \code{Aligned} 7,
 140×192 points logiques de 4~points de l'écran, sans contrainte ;
-section~\ref{sec:mat-a2}, tableau~\ref{tab:a2-lores-modes}). Le mode
+section~\ref{sec:mat-a2}, tableau~\ref{tab:a2-lores-modes}) et
+Picocomputer 6502 (neuf modes de sprites \emph{matériels} en RGB555 ;
+tableau~\ref{tab:rp6502-modes}). Le mode
 SCREEN~10/11 \code{msx2plus/sw-yae} (aussi \code{msx-turbo-r/sw-yae}),
 ajouté le 28~novembre 2026, n'y figure pas non plus : il reprend les champs
 de \code{sw-yjk} (direct 5-5-5, \code{Mask}, \code{Aligned} 4, 256×212,
@@ -576,7 +596,7 @@ dans les registres 16--31 (la même table pour toutes les paires). ADR-019 en
 fait un \textbf{mode distinct}, \code{amiga-ocs/hw-sprite-attached}, plutôt
 qu'une option du mode simple, parce que la palette (16 rôles
 \code{ATTACHED\_ROLES = [Transparent, Shared × 15]}), la validation (index
-jusqu'à 15) et le nombre de canaux (\code{HardwareLimits::max\_sprites = 4} :
+jusqu'à 15) et le nombre de canaux (\code{HardwareLimits::max\_sprites = Some(4)} :
 chaque sprite attaché consomme deux canaux) diffèrent. La palette par défaut
 \code{ATTACHED\_DEFAULT} commence par \hex{0x000}, \hex{0xFFF} et une rampe de
 gris. Le passage simple ↔ attaché utilise la conversion de mode existante
@@ -711,7 +731,7 @@ diffèrent :
   \item taille \code{SizeRule::Fixed(16×16)} : l'agrandissement ×2/×4/×8, les
     miroirs et la rotation sont des attributs de \emph{placement}, pas des
     propriétés du dessin ; ils ne sont pas encore exposés ;
-  \item \code{HardwareLimits \{max\_sprites: 128, max\_per\_line: Some(100),
+  \item \code{HardwareLimits \{max\_sprites: Some(128), max\_per\_line: Some(100),
     uniform\_size: true, or\_combine: false\}} : 128 sprites, au moins
     100 sprites non agrandis par ligne (budget de cycles, valeur basse retenue) ;
     la validation de scène les applique sans code spécifique.
@@ -846,7 +866,7 @@ largeur est fixée par \code{FMODE} (\hex{\$DFF1FC}, bits 3--2) pour
   \item \code{SizeRule::Aligned \{width\_multiple: w, max: w×256\}} : la
     largeur vaut exactement $w$ ; \code{default\_size} $w$×16 ; grille 16×8 ;
     écran des scènes 320×256 ;
-  \item \code{HardwareLimits \{max\_sprites: 8 (4 attachés), max\_per\_line:
+  \item \code{HardwareLimits \{max\_sprites: Some(8) (Some(4) attachés), max\_per\_line:
     None, uniform\_size: true, or\_combine: false\}} ;
   \item \code{layout(mode) -> Option<(u32, bool)>} renvoie la largeur et le
     caractère attaché d'un identifiant (\code{"hw-sprite-attached-32"} →
@@ -4179,6 +4199,206 @@ résolution et double basse résolution}, \enquote{Double haute
 résolution}) ont été retirées, et le champ \code{planned} du profil vaut
 \code{\&[]}. Vérification dans MAME : section~\ref{sec:verif-a2}.
 
+\subsection{Picocomputer 6502 (RP6502) : sprites matériels des modes 4 et~5 du VGA (ajout hors cahier)}
+\label{sec:mat-rp6502}
+
+Le Picocomputer 6502 est absent du cahier d'inception : il a été ajouté
+le 29~novembre 2026 à la demande de l'utilisateur, qui souhaitait un
+\enquote{picocomputer} et a retenu celui de Rumbledethumps (exigence F35
+de \fichier{traceability.md}, ADR-051). C'est une machine \emph{moderne}
+et en évolution rapide : un W65C02S, une \textbf{RIA} (Raspberry Pi
+Pico) qui expose ses registres en \hex{\$FFE0}--\hex{\$FFFF} et gère une
+\textbf{XRAM} de 64~Ko hors de l'espace du processeur, et un \textbf{VGA}
+(second Pico, ou FPGA sur le RP6502-FPGA) configuré par l'appel
+\code{xreg} (périphérique~1). Le profil \code{rp6502}
+(\fichier{profiles/rp6502.rs}, famille \enquote{Picocomputer}, modèles
+RP6502-PICO, RP6502-FPGA et RP6502-EMU) est \textbf{figé sur la version
+v0.44} du micrologiciel et de l'émulateur (publiés le 26~novembre 2026)
+et sur le commit \code{2bf262c} de la documentation : une version
+ultérieure doit être revérifiée (référence \code{[rp6502-vga]}
+\cite{rp6502-doc,rp6502-fw}). Il ouvre les deux modes de
+\textbf{sprites matériels} du VGA, le mode~5 (sprites indexés) et le
+mode~4 (sprites 16~bits) ; les modes de texte, de tuiles et de bitmap, et
+les sprites affines du mode~4, ne sont pas modélisés.
+
+\paragraph{Matériel.} Une couleur est un mot de 16~bits, petit-boutiste
+en XRAM : rouge bits 0--4, \textbf{alpha} bit~5 (1~=~opaque), vert
+bits 6--10, bleu bits 11--15 (macro \code{COLOR\_FROM\_RGBA} du
+micrologiciel) ; c'est la seule source de transparence, aucun index n'est
+transparent par principe. Le canevas (\code{xreg 1, 0, \$00}) vaut
+320×240 (valeur~1), 320×180, 640×480, 640×360, 320×200 ou 640×400 ;
+trois plans superposent chacun une couche de fond puis une couche de
+sprites, et dans un tableau de sprites le suivant recouvre le précédent.
+Le mode~5 lit un tableau d'entrées de 8~octets (\code{mode5\_sprite\_t} :
+$x$, $y$ en entiers signés, adresse de l'image, adresse de la palette) ;
+tous ses sprites ont la profondeur (1, 2, 4 ou 8~bits, OPTIONS bits 0--2)
+et la taille carrée (8 à~256, 512 en 1 et 2~bits seulement, OPTIONS
+bits 3--5) du tableau, et chacun a sa \textbf{propre palette} de
+$2^{bpp}$ mots. En mode \enquote{personnalisé} (OPTIONS \hex{\$38}),
+l'entrée a 10~octets (\code{mode5\_csprite\_t}) et chaque sprite a sa
+largeur et sa hauteur (4 à~64 par pas de~4), sa profondeur, ses miroirs
+et son doublement. Le mode~4 lit des entrées de 8~octets
+(\code{mode4\_sprite\_t}) : images carrées de \code{1 <{}< log\_size}
+(\code{log\_size} de 0 à~7) en 16~bits par pixel, alpha par pixel.
+Configurations, tableaux et palettes sont à des adresses XRAM
+\textbf{paires} (\code{vga\_xram\_ok}). Il n'y a \textbf{aucun nombre
+fixe de sprites} : la limite est un budget de cycles par ligne
+(\fichier{port.html}, \enquote{Sprite Limits}), publié pour le
+RP6502-FPGA seulement et que l'émulateur n'applique pas.
+
+\begin{table}[htbp]
+  \centering
+  \footnotesize
+  \caption[Modes du Picocomputer 6502]{Modes du Picocomputer 6502
+    (\code{profiles::rp6502::MODES} ; fonctions constantes privées
+    \code{mode5(id, name, bpp, sizes, palette)} et \code{mode5c(id, name,
+    bpp, palette)}, mode~4 écrit en entier). Tous :
+    \code{SpriteKind::Hardware}, écran 320×240 (canevas~1),
+    \code{PixelAspect::SQUARE}, \code{constraints: \&[]},
+    \code{default\_size} 16×16, \code{SupportLevel::NativeExport},
+    référence \code{rp6502-vga}.}
+  \label{tab:rp6502-modes}
+  \begin{tabularx}{\linewidth}{@{}lllllX@{}}
+    \toprule
+    Mode & Couleur & Transp. & Taille & Grille & Limites, palette par défaut \\
+    \midrule
+    \code{hw-m5-8bpp} & 256 \code{Free} / RGB555 & \code{Index(0)} & \code{OneOf} 8 à 256 & 8×8 & \code{LIMITS\_UNIFORM} ; \code{ANSI256} \\
+    \code{hw-m5-4bpp} & 16 \code{Free} / RGB555 & \code{Index(0)} & \code{OneOf} 8 à 256 & 8×8 & idem ; 16 premières entrées \\
+    \code{hw-m5-2bpp} & 4 \code{Free} / RGB555 & \code{Index(0)} & \code{OneOf} 8 à 512 & 8×8 & idem ; 4 premières entrées \\
+    \code{hw-m5-1bpp} & 2 \code{Free} / RGB555 & \code{Index(0)} & \code{OneOf} 8 à 512 & 8×8 & idem ; noir et blanc~229 \\
+    \code{hw-m5c-8bpp} & 256 \code{Free} / RGB555 & \code{Index(0)} & \code{Grid} 4 à 64, pas~4 & 4×4 & \code{LIMITS\_FREE} ; \code{ANSI256} \\
+    \code{hw-m5c-4bpp}, \code{-2bpp}, \code{-1bpp} & 16, 4, 2 \code{Free} & \code{Index(0)} & \code{Grid} 4 à 64, pas~4 & 4×4 & idem ; comme le mode~5 \\
+    \code{hw-m4-16bpp} & direct 5-5-5 & \code{Mask} & \code{OneOf} 1 à 128 & 8×8 & \code{LIMITS\_FREE} ; aucune \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Palette physique et palettes par défaut.} La constante privée
+\code{RGB555} vaut \code{PhysicalPalette::Rgb \{r\_bits: 5, g\_bits: 5,
+b\_bits: 5\}} : 32\,768~couleurs, code de l'éditeur \code{r <{}< 10 | g
+<{}< 5 | b}. Les palettes par défaut sont celles que le micrologiciel
+emploie quand l'adresse de palette vaut \hex{\$FFFF}, relues dans
+\fichier{src/core/term/color.c} (v0.44) : \code{ANSI256} (\code{pub
+static}, construite par la \code{const fn} privée \code{ansi256}) donne
+les 16~couleurs ANSI (\code{ANSI16} : rouge 205, bleu \hex{(0, 0, 238)},
+bleu vif \hex{(92, 92, 255)}\dots), le cube $6 \times 6 \times 6$ des
+niveaux 0, 95, 135, 175, 215, 255 (entrées 16--231), puis 24~gris de 8
+à 238 par pas de~10 ; chaque composante est réduite par troncature à
+5~bits (\code{rgb8}, comme \code{SCANVIDEO\_PIXEL\_FROM\_RGB8}). Les
+modes 4 et 2~bits prennent les 16 et 4~premières entrées
+(\code{ANSI16\_CODES}, \code{ANSI4\_CODES}, tranches évaluées à la
+compilation) et le mode 1~bit la palette intégrée \code{COLOR2} (noir et
+blanc ANSI~229). Le test \code{builtin\_palette} confronte quelques
+entrées à \fichier{color.c} (rouge 205, bleu vif, premier et dernier
+gris, entrée~24 du cube).
+
+\paragraph{Transparence : une convention de l'éditeur.} Le matériel
+admettrait n'importe quelle entrée transparente (il suffit d'écrire son
+mot sans alpha). L'éditeur retient \code{Transparency::Index(0)} pour
+les huit modes~5 : \code{native::rp6502::palette\_words} écrit l'entrée~0
+\textbf{sans} alpha et les autres \textbf{avec}, comme les palettes
+intégrées du micrologiciel (entrée~0, noir, sans alpha). Ce n'est donc
+pas \enquote{la couleur~0 transparente par principe} que proscrit
+\fichier{CLAUDE.md} §5, mais une convention documentée dans les notes des
+modes, dans \code{[rp6502-vga]} et dans le manifeste. En mode~4, la
+transparence est \code{Mask} : le masque de l'éditeur devient le bit
+d'alpha de chaque pixel ; le mode est en couleur directe 5-5-5 sans alpha
+(\code{ColorModel::Direct \{alpha: false\}}), l'opacité ne venant que du
+masque.
+
+\paragraph{Limites et taille commune.} Les deux constantes privées
+\code{LIMITS\_UNIFORM} (mode~5 à taille commune) et \code{LIMITS\_FREE}
+(mode~5 personnalisé, mode~4) ont \code{max\_sprites: None},
+\code{max\_per\_line: None} et \code{or\_combine: false} ; seule
+\code{uniform\_size} diffère (\code{true} pour la première, d'où le
+diagnostic \code{project.uniform-size} quand deux sprites d'un projet
+\code{hw-m5-*} n'ont pas la même taille). Le modèle de coût par ligne
+n'étant publié que pour le FPGA et l'émulateur affichant tout,
+l'éditeur ne contrôle aucune limite par ligne, ce que disent les
+\code{notes} (\enquote{\texttt{Aucun nombre fixe : le tableau de sprites
+est en XRAM (8 octets par sprite) ; la limite est un budget de cycles
+par ligne \dots}}). Le mode~4 a une taille \emph{par sprite}
+(\code{log\_size} dans l'entrée), d'où \code{LIMITS\_FREE} malgré ses
+images carrées.
+
+\paragraph{Fonctions publiques.} \code{vga\_color(code: u32, opaque:
+bool) -> u16} convertit un code de l'éditeur en mot du VGA
+(\code{b <{}< 11 | g <{}< 6 | opaque <{}< 5 | r}) : rouge 31 opaque →
+\hex{\$003F}, sans alpha → \hex{\$001F}, vert opaque → \hex{\$07E0},
+bleu sans alpha → \hex{\$F800} (test \code{color\_word}).
+\code{bits\_per\_pixel(mode\_id: \&str) -> Option<u32>} rend 1, 2, 4 ou
+8 pour les modes~5 (taille commune ou personnalisés), 16 pour
+\code{hw-m4-16bpp} et \code{None} ailleurs : c'est le \emph{seul} test
+d'appartenance au RP6502 des exporteurs (fonction privée
+\code{rp6502\_mode} de \fichier{export.rs}) et de \crate{sprite-verify}.
+Le test \code{sizes} vérifie 512×512 accepté en 1~bit et refusé en
+4~bits, 12×64 accepté et 10×16, 68×16 refusés en mode personnalisé,
+1×1 accepté et 256×256 refusé en mode~4.
+
+\paragraph{Changements du modèle (ADR-051).} Deux types ont dû évoluer,
+parce qu'aucune valeur existante n'était exacte :
+
+\begin{lstlisting}[language=Rust,caption={[\code{SizeRule::Grid} et
+  \code{HardwareLimits::count\_label}]Ajouts de \fichier{model.rs} et de
+  \fichier{convert.rs} pour le Picocomputer 6502 (copiés du source,
+  commentaires abrégés).},label={lst:rp6502-model}]
+pub enum SizeRule {
+    // … Fixed, OneOf, Aligned, Any …
+    /// Largeur et hauteur chacune multiple de `step`, entre `min` et `max`.
+    Grid { step: u32, min: u32, max: u32 },
+}
+// SizeRule::accepts
+SizeRule::Grid { step, min, max } => [size.width, size.height]
+    .iter()
+    .all(|&d| d >= min && d <= max && d.is_multiple_of(step.max(1))),
+// convert::fit_size
+SizeRule::Grid { step, min, max } => {
+    let s = step.max(1);
+    let fit = |d: u32| (d.div_ceil(s) * s).clamp(min, max / s * s);
+    Size::new(fit(size.width), fit(size.height))
+}
+
+pub struct HardwareLimits {
+    /// `None` si le matériel n'en fixe aucun (tableau en mémoire : RP6502).
+    pub max_sprites: Option<u32>,
+    // … max_per_line, uniform_size, or_combine, notes …
+}
+impl HardwareLimits {
+    pub fn count_label(&self) -> String {
+        self.max_sprites.map_or_else(
+            || "nombre de sprites non fixé".to_owned(),
+            |n| format!("{n} sprites"),
+        )
+    }
+}
+\end{lstlisting}
+
+\noindent Écrire \code{max\_sprites: u32::MAX} ou un nombre
+\enquote{raisonnable} aurait été une limite inventée : le type
+\code{Option} oblige chaque lecteur à traiter l'absence. Les profils
+existants sont passés à \code{Some(n)} (C64, MSX1, MSX2, CPC Plus,
+Amiga, Next) ; \code{validate\_scene} ne compte les placements que si
+une limite existe ; \code{matrix.rs} (fonction privée \code{limits}) et le
+dialogue d'informations de \fichier{dialogs.rs} affichent
+\code{count\_label()}. Une nouvelle variante de \code{SizeRule} est
+signalée par les \code{match} exhaustifs (\code{accepts},
+\code{describe}, \code{fit\_size}) ; le test
+\code{convert::tests::grid\_rule\_fit\_and\_accept} couvre les trois.
+
+\paragraph{Ce qui n'est pas modélisé.} Sprites affines du mode~4
+(entrées de 20~octets, matrice 8.8 : l'export produit des sprites
+simples), miroirs et doublement du mode~5 personnalisé (attributs écrits
+à la seule profondeur), plans~1 et~2 (l'export utilise le plan~0),
+canevas autres que 320×240, limite de débit par ligne. Les couleurs
+affichées par l'éditeur étendent un niveau de 5~bits par
+\code{expand\_level} (arrondi de $v \times 255 / 31$), l'émulateur par
+réplication des bits $(v <{}< 3) | (v >{}> 2)$ : l'écart est d'au plus~1
+par composante (28 → 231 dans l'émulateur, 230 dans l'éditeur), constaté
+dans les captures et pris en compte par le modèle de
+\crate{sprite-verify} (section~\ref{sec:verif-rp6502}). Les exports sont
+décrits sections~\ref{sec:exp-rp6502}, \ref{sec:asm-rp6502}
+et~\ref{sec:basic-rp6502-archi}.
+
 \section{Résolution des couleurs : \code{ColorContext}}
 \label{sec:colorcontext}
 
@@ -4483,6 +4703,9 @@ placement précis) ; les régions sont en \textbf{coordonnées de la scène}.
     \begin{itemize}
       \item \code{scene.too-many-sprites} si le nombre de placements visibles
         dépasse \code{max\_sprites} (un placement = un sprite matériel) ;
+        aucun contrôle quand \code{max\_sprites} vaut \code{None}
+        (Picocomputer 6502, \code{if let Some(max\_sprites) = \dots{} \&\&}
+        depuis le 29~novembre 2026) ;
       \item \code{scene.per-line} : pour chaque ligne $y$ de la scène, nombre
         de rectangles qui la couvrent. Le matériel compte un sprite sur
         \emph{toutes} les lignes de sa hauteur, pixels transparents compris.
@@ -4956,7 +5179,7 @@ jamais appliqués silencieusement}. Les clés entre crochets (\code{[zx-ula]},
 \code{[msx-turbo-r]}, \code{[msx2plus-sprites]}, \code{[msx2plus-yae]}, \code{[amiga-planar]}, \code{[v9938-bitmap]},
 \code{[enterprise-nick]}, \code{[dai-pgg]}, \code{[amiga-ham-ehb]}\dots{} et,
 hors cahier, \code{[ql-screen]}, \code{[iigs-shr]}, \code{[iigs-scb]},
-\code{[iigs-fill]}, \code{[iigs-640]}, \code{[apple2-hgr]}, \code{[apple2-lores]} et \code{[apple2-dhgr]}) sont
+\code{[iigs-fill]}, \code{[iigs-640]}, \code{[apple2-hgr]}, \code{[apple2-lores]}, \code{[apple2-dhgr]} et \code{[rp6502-vga]}) sont
 celles du champ \code{references} des profils (exception : la machine
 \code{msx-turbo-r} réutilise les modes du MSX2+, dont les champs citent
 \code{msx2plus-yjk}, \code{msx2plus-yae} (SCREEN~10/11) et, pour les modes repris du MSX2,
@@ -5276,7 +5499,14 @@ pas diverger du code.
     le circuit combine réellement les couleurs de sprites superposés. Si une
     variante matérielle change la palette, la validation \emph{ou} le nombre de
     canaux, en faire un mode distinct plutôt qu'une option (ADR-019 : sprites
-    attachés Amiga).
+    attachés Amiga). Quand aucune valeur du modèle n'est exacte, faire
+    évoluer le modèle plutôt que d'approcher : le Picocomputer 6502 a
+    introduit \code{SizeRule::Grid} (rectangles par pas de~4) et rendu
+    \code{max\_sprites} facultatif (\code{Option<u32>}), le matériel
+    n'ayant pas de nombre fixe de sprites (ADR-051,
+    listing~\ref{lst:rp6502-model}) ; le compilateur désigne alors chaque
+    lecteur à adapter (profils, \code{validate\_scene}, \code{matrix.rs},
+    \fichier{dialogs.rs}).
     Si la machine réutilise un circuit déjà décrit, réutiliser son tableau de
     modes (\code{ti99::MODES = msx1::MODES} ; au jalon~5, \code{modes:
     msx2plus::MODES} pour le turbo~R, ou une tranche évaluée à la

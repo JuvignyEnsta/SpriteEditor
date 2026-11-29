@@ -1,0 +1,137 @@
+% Picocomputer 6502 (RP6502) : chemin des données, carte de la XRAM d'un
+% export, entrée du tableau des sprites et mot de couleur du VGA.
+%
+% Sources : crates/sprite-hardware/src/profiles/rp6502.rs (vga_color),
+% crates/sprite-formats/src/native/rp6502.rs (RB_SOURCE : registres de la
+% RIA), crates/sprite-formats/src/export.rs (rp6502_layout),
+% crates/sprite-formats/src/basic/rp6502.rs (table_bytes) ;
+% docs/hardware/verification.md, sections [rp6502-vga], [rp6502-asm],
+% [rp6502-basic].
+%
+% Valeurs RÉELLES : projet « balle » (16×16, 2 frames, mode hw-m5-4bpp,
+% palette rouge, jaune, blanc), sprite-cli export --format rp6502-xram :
+%   $0000 frame 0 (128 octets), $0080 frame 1 (128 octets),
+%   $0100 palette 0 (16 mots : 0000 3F00 FF07 FFFF puis 0000…),
+%   $0120 tableau des sprites (1 entrée de 8 octets, écrite par le
+%   programme : 08 00 08 00 00 00 00 01) ;
+%   xreg 1, 0, $01, 5, $0A, $0120, 1, plan 0.
+\begin{tikzpicture}[font=\footnotesize\sffamily,x=1cm,y=1cm,
+    boite/.style={draw=gray!60!black,rounded corners=2pt,align=center,
+      minimum height=1.1cm,inner sep=3pt},
+    fl/.style={-{Latex[length=2mm]},thick}]
+  % ---------------------------------------------------------------- (a)
+  \node[anchor=west,font=\small\bfseries\sffamily] at (0,9.6)
+    {(a) Chemin des données};
+  \node[boite,fill=blue!8,text width=2.6cm] (cpu) at (1.6,8.3)
+    {W65C02S\\ 64~Ko de RAM\\ programme, BASIC};
+  \node[boite,fill=orange!12,text width=4.4cm] (ria) at (6.3,8.3)
+    {RIA (Raspberry Pi Pico)\\ registres \texttt{\$FFE0}--\texttt{\$FFFF}\\
+     \textbf{XRAM} de 64~Ko (hors de l'espace du 6502)};
+  \node[boite,fill=green!10,text width=2.8cm] (vga) at (11.2,8.3)
+    {VGA\\ (second Pico ou FPGA)\\ modes 4 et 5};
+  \node[boite,fill=gray!12,text width=2.0cm] (ecran) at (14.6,8.3)
+    {canevas\\ 320×240\\ 60~Hz};
+  \draw[fl] (cpu) -- node[above,font=\scriptsize\sffamily,align=center]
+    {\texttt{POKE}/\texttt{STA}} (ria);
+  \draw[fl] (ria) -- node[above,font=\scriptsize\sffamily]{\texttt{xreg}}
+    node[below,font=\scriptsize\sffamily]{XRAM lue} (vga);
+  \draw[fl] (vga) -- (ecran);
+  \node[anchor=north west,align=left,font=\scriptsize\sffamily,
+      text width=15.6cm] at (0,7.45)
+    {Portail~0 : \texttt{ADDR0} (\texttt{\$FFE6}--\texttt{\$FFE7}, 65510--65511)
+     = adresse XRAM, \texttt{STEP0} (\texttt{\$FFE5}, 65509) = 1, puis chaque
+     écriture dans \texttt{RW0} (\texttt{\$FFE4}, 65508) range un octet et
+     avance l'adresse. \texttt{xreg} : octets empilés dans \texttt{XSTACK}
+     (\texttt{\$FFEC}, 65516), \texttt{OP} (\texttt{\$FFEF}, 65519) = 1, fin
+     attendue sur le bit~7 de \texttt{BUSY} (\texttt{\$FFF2}, 65522) ;
+     \texttt{VSYNC} (\texttt{\$FFE3}, 65507) change à chaque image.};
+
+  % ---------------------------------------------------------------- (b)
+  \node[anchor=west,font=\small\bfseries\sffamily] at (0,5.9)
+    {(b) XRAM de l'export (balle 16×16, 2 frames, mode 5 en 4 bits)};
+  % Carte horizontale : 1 cm = 32 octets jusqu'en $0128.
+  \newcommand{\bloc}[4]{%
+    \fill[#3] (#1,4.3) rectangle (#2,5.3);
+    \draw[gray!60!black] (#1,4.3) rectangle (#2,5.3);
+    \node[align=center,font=\scriptsize\sffamily] at ({(#1+#2)/2},4.8) {#4};
+  }
+  \bloc{0}{4}{blue!12}{frame 0\\ 128 octets}
+  \bloc{4}{8}{blue!20}{frame 1\\ 128 octets}
+  \bloc{8}{9}{orange!20}{palette\\ 16 mots}
+  \bloc{9}{9.25}{green!30}{}
+  \fill[gray!8] (9.25,4.3) rectangle (15.8,5.3);
+  \draw[gray!60!black,dashed] (9.25,4.3) -- (15.8,4.3)
+    (9.25,5.3) -- (15.8,5.3);
+  \node[font=\scriptsize\sffamily] at (12.6,4.8)
+    {libre jusqu'en \texttt{\$FFFF}};
+  \foreach \x/\t in {0/\$0000,4/\$0080,8/\$0100,9.25/\$0128}
+    \node[anchor=north,font=\scriptsize\ttfamily] at (\x,4.25) {\t};
+  \node[anchor=south,font=\scriptsize\ttfamily] at (9.12,5.35) {\$0120};
+  \draw[-{Latex[length=1.6mm]}] (9.12,3.55) -- (9.12,4.25);
+  \node[anchor=north,font=\scriptsize\sffamily,align=center] at (9.12,3.55)
+    {tableau des sprites\\ (8 octets par entrée)};
+  \node[anchor=north west,font=\scriptsize\sffamily,align=left,
+      text width=7.4cm] at (0,3.6)
+    {Images, puis palettes (mode~5), puis tableau, chacun à une adresse
+     \textbf{paire}. Le tableau est écrit par le programme (ROM ou BASIC) ;
+     \id{rp6502-xram} ne livre que les images et les palettes.\\
+     \texttt{xreg 1, 0, \$01, 5, \$0A, \$0120, 1, 0, 0, 0} : mode~5,
+     OPTIONS \texttt{\$0A} (4~bits par pixel, sprites de 16×16), tableau en
+     \texttt{\$0120}, 1~sprite, plan~0.};
+
+  \begin{scope}[yshift=-0.7cm]
+  % ---------------------------------------------------------------- (c)
+  \node[anchor=west,font=\small\bfseries\sffamily] at (0,1.5)
+    {(c) Entrée du tableau (octets petit-boutistes)};
+  \foreach \i/\t/\c in {0/{x}/blue!10,1/{y}/blue!10,2/{image}/orange!15,
+      3/{palette}/green!15}
+  {
+    \fill[\c] ({1.9*\i},0.2) rectangle ({1.9*\i+1.9},1.0);
+    \draw[gray!60!black] ({1.9*\i},0.2) rectangle ({1.9*\i+1.9},1.0);
+    \draw[gray!60!black] ({1.9*\i+0.95},0.2) -- ({1.9*\i+0.95},1.0);
+    \node[font=\scriptsize\sffamily] at ({1.9*\i+0.95},0.75) {\t};
+  }
+  \foreach \i/\v in {0/08,1/00,2/08,3/00,4/00,5/00,6/00,7/01}
+    \node[font=\scriptsize\ttfamily] at ({0.95*\i+0.475},0.4) {\v};
+  \foreach \i in {0,2,4,6,8}
+    \node[anchor=south,font=\tiny\sffamily] at ({0.95*\i},1.0) {+\i};
+  \fill[pattern=north east lines,pattern color=gray!50] (7.6,0.2)
+    rectangle (9.5,1.0);
+  \draw[gray!60!black,dashed] (7.6,0.2) rectangle (9.5,1.0);
+  \draw[gray!60!black,dashed] (8.55,0.2) -- (8.55,1.0);
+  \node[font=\tiny\sffamily,fill=white,inner sep=1pt] at (8.075,0.6)
+    {taille};
+  \node[font=\tiny\sffamily,fill=white,inner sep=1pt] at (9.025,0.6)
+    {attr.};
+  \node[anchor=north west,font=\scriptsize\sffamily,align=left,
+      text width=9.6cm] at (0,0.05)
+    {Mode~5 : x, y (signés), adresse de l'image, adresse de la palette
+     (ici 8, 8, \texttt{\$0000}, \texttt{\$0100}). Mode~5 personnalisé :
+     deux octets de plus, largeur/hauteur (\texttt{\$33} = 16×16) et
+     attributs (profondeur). Mode~4 : à la place de la palette,
+     \texttt{log\_size} (4 pour 16×16) puis~0.};
+
+  % ---------------------------------------------------------------- (d)
+  \node[anchor=west,font=\small\bfseries\sffamily] at (10.3,1.5)
+    {(d) Mot de couleur (16 bits)};
+  % Bits 15 (à gauche) à 0 (à droite), 0,34 cm par bit.
+  \fill[blue!15] (10.3,0.2) rectangle (12.0,0.8);
+  \fill[green!15] (12.0,0.2) rectangle (13.7,0.8);
+  \fill[red!35] (13.7,0.2) rectangle (14.04,0.8);
+  \fill[red!10] (14.04,0.2) rectangle (15.74,0.8);
+  \foreach \b in {0,...,15}
+    \draw[gray!60!black] ({10.3+0.34*\b},0.2) rectangle
+      ({10.64+0.34*\b},0.8);
+  \foreach \b/\t in {0/15,5/10,6/9,10/5,11/4,15/0}
+    \node[anchor=south,font=\tiny\sffamily] at ({10.47+0.34*\b},0.8) {\t};
+  \node[font=\scriptsize\sffamily] at (11.15,0.5) {bleu};
+  \node[font=\scriptsize\sffamily] at (12.85,0.5) {vert};
+  \node[font=\scriptsize\bfseries\sffamily] at (13.87,0.5) {A};
+  \node[font=\scriptsize\sffamily] at (14.89,0.5) {rouge};
+  \node[anchor=north west,font=\scriptsize\sffamily,align=left,
+      text width=5.6cm] at (10.3,0.05)
+    {A = alpha (bit~5) : 1 = opaque. Rouge opaque : \texttt{\$003F}, rangé
+     \texttt{3F 00}. Entrée~0 de chaque palette du mode~5 : sans alpha
+     (\texttt{\$0000}, transparente ; convention de l'éditeur).};
+  \end{scope}
+\end{tikzpicture}

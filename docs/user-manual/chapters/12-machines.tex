@@ -39,7 +39,10 @@ les exports du MSX2+, a été émulé avec des ROM système fournies par
 l'utilisateur ; l'Enterprise a été émulé dans sa version 128 seulement ; les programmes
 d'exemple de l'Enterprise, du DAI, de l'Apple~//e et de l'Apple IIGS ont
 été écrits directement dans la mémoire de l'émulateur, sans passer par
-leur chargement normal. Aucun export n'a
+leur chargement normal. Le Picocomputer 6502, machine moderne ajoutée le
+29 novembre 2026, a été vérifié dans son émulateur officiel, RP6502-EMU,
+par la ROM \fichier{.rp6502} que produit l'export et par le programme
+BASIC chargé depuis le disque de l'émulateur. Aucun export n'a
 été vérifié sur matériel réel. Tous les modes acceptent aussi l'export
 générique \id{png-atlas} et, s'ils ont un exporteur natif, les générateurs de
 code \id{code-c}, \id{code-rust} et \id{code-python}
@@ -2356,6 +2359,170 @@ assemblée) ; la conversion ne rééchantillonne pas l'image (les points
 deviennent deux fois plus hauts que larges) ; la routine écrit les SCB
 mais ne les restaure pas ; aucun essai sur une machine réelle.
 
+\subsection{Picocomputer 6502 (\id{rp6502}) --- RP6502-PICO, RP6502-FPGA, RP6502-EMU}
+\label{sec:rp6502}
+
+Sprites \textbf{matériels} des modes~4 et~5 du circuit vidéo du
+\textbf{Picocomputer 6502} de Rumbledethumps
+\cite{rp6502-vga,rp6502-ria,rp6502-emu}. Machine \textbf{absente du cahier
+d'inception}, ajoutée le 29 novembre 2026 à la demande de l'utilisateur
+(décision ADR-051 du dépôt). C'est une machine \textbf{moderne}, construite
+autour d'un vrai processeur W65C02S : un premier Raspberry Pi Pico, la
+\textbf{RIA}, lui sert d'interface (registres en \texttt{\$FFE0} à
+\texttt{\$FFFF}, système d'exploitation, clé USB) et possède une seconde
+mémoire de 64~Ko, la \textbf{XRAM}, que le 6502 ne voit pas directement ;
+un second Pico (ou un FPGA), le \textbf{VGA}, lit la XRAM et produit
+l'image (figure~\ref{fig:rp6502}). Le 6502 range ses images en XRAM par un
+\enquote{portail} de la RIA, puis règle le VGA par l'appel système
+\texttt{xreg}. Le projet évolue vite : le profil est \textbf{figé sur la
+version v0.44} du micrologiciel et de l'émulateur (26 novembre 2026) et
+sur la documentation du 25 novembre 2026 ; une autre version devra être
+revérifiée.
+\begin{center}
+\small
+\begin{tabular}{@{}llll@{}}
+  \toprule
+  Mode & Couleurs & Tailles & Grille \\
+  \midrule
+  \id{hw-m5-8bpp}  & 256 libres parmi 32\,768 & carrés communs : 8 à 256 & 8×8 \\
+  \id{hw-m5-4bpp}  & 16 libres parmi 32\,768  & carrés communs : 8 à 256 & 8×8 \\
+  \id{hw-m5-2bpp}  & 4 libres parmi 32\,768   & carrés communs : 8 à 512 & 8×8 \\
+  \id{hw-m5-1bpp}  & 2 libres parmi 32\,768   & carrés communs : 8 à 512 & 8×8 \\
+  \midrule
+  \id{hw-m5c-8bpp} & 256 libres parmi 32\,768 & 4 à 64 par pas de 4, par sprite & 4×4 \\
+  \id{hw-m5c-4bpp} & 16 libres parmi 32\,768  & 4 à 64 par pas de 4, par sprite & 4×4 \\
+  \id{hw-m5c-2bpp} & 4 libres parmi 32\,768   & 4 à 64 par pas de 4, par sprite & 4×4 \\
+  \id{hw-m5c-1bpp} & 2 libres parmi 32\,768   & 4 à 64 par pas de 4, par sprite & 4×4 \\
+  \midrule
+  \id{hw-m4-16bpp} & couleur directe RGB555   & carrés 1, 2, 4, \ldots, 128, par sprite & 8×8 \\
+  \bottomrule
+\end{tabular}
+\end{center}
+Les \enquote{carrés communs} sont les tailles 8×8, 16×16, 32×32, 64×64,
+128×128 et 256×256 (et 512×512 en 1 et 2~bits par pixel). Tous les modes
+ont un écran de 320×240 points carrés et des sprites de 16×16 par défaut.
+\begin{itemize}
+  \item \textbf{Canevas} : le VGA offre plusieurs canevas (320×240,
+    320×180, 320×200, 640×480, 640×360, 640×400, à 60~Hz) ; le profil et
+    les exports emploient le canevas~1, \textbf{320×240}, que les
+    programmes produits par l'éditeur sélectionnent eux-mêmes.
+  \item \textbf{Couleur de 16 bits} (figure~\ref{fig:rp6502}, d) : rouge
+    aux bits 0--4, \textbf{alpha au bit~5} (1 = opaque), vert aux bits
+    6--10, bleu aux bits 11--15, soit \textbf{32\,768 couleurs} RGB555 ; le
+    mot est rangé en XRAM poids faible d'abord. Dans l'éditeur, une couleur
+    se choisit comme pour toute palette de plus de 4\,096 couleurs : la
+    fenêtre \ui{Couleur de palette} ouvre un nuancier et ramène la couleur
+    au niveau 5~bits le plus proche (section~\ref{sec:edition-palette}) ;
+    l'alpha n'est pas une couleur que l'on choisit, il vient de la
+    transparence du mode (ci-dessous). Les teintes affichées par l'éditeur
+    (composante $\mathrm{round}(v \times 255 / 31)$) et par l'émulateur
+    officiel (réplication des bits, $v \times 8 + \lfloor v/4 \rfloor$)
+    diffèrent d'au plus 1 sur 255.
+  \item \textbf{Mode~5} (sprites indexés) : 1, 2, 4 ou 8~bits par point,
+    pixel de gauche dans les bits de poids fort, chaque ligne commençant
+    sur un nouvel octet ; \textbf{une palette de $2^n$ couleurs par
+    sprite} (chaque entrée du tableau des sprites désigne sa palette en
+    XRAM : deux sprites peuvent avoir des palettes différentes, et
+    l'éditeur exporte une palette par palette du projet utilisée).
+    \textbf{Taille commune} : dans les modes \id{hw-m5-*}, la taille fait
+    partie du réglage du mode (registre OPTIONS) et vaut pour tout le
+    tableau ; un projet dont les sprites n'ont pas tous la même taille
+    produit l'erreur \id{project.uniform-size} (\enquote{tous les sprites
+    doivent avoir la même taille sur ce matériel (réglage global) ; le
+    premier mesure 16×16}) et son export natif est refusé
+    (section~\ref{sec:sauv-rp6502}).
+  \item \textbf{Mode~5 personnalisé} (\id{hw-m5c-*}) : chaque sprite a sa
+    largeur et sa hauteur, de 4 à 64 par pas de~4 (12×20, 64×4\ldots), et
+    sa profondeur ; une entrée du tableau a 10~octets au lieu de 8. Le
+    matériel permet aussi, dans ce mode, des miroirs et un doublement par
+    sprite, que l'éditeur n'emploie pas. Une taille hors de cette grille
+    est refusée à la création (\enquote{taille 10×16 non permise par le
+    mode (largeur et hauteur de 4 à 64 par pas de 4)}, sortie réelle de
+    \lstinline{sprite-cli new}).
+  \item \textbf{Mode~4} (\id{hw-m4-16bpp}) : un mot de couleur de 16~bits
+    par point, sans palette, images carrées de $2^k$ points de côté (1 à
+    128), une taille par sprite. C'est un mode en \textbf{couleur
+    directe} : la section \ui{Couleurs} propose deux sélecteurs,
+    \ui{Gauche} et \ui{Droite}, et arrondit la couleur à 5~bits par
+    composante. Le VGA a aussi des sprites \textbf{affines} (rotation,
+    agrandissement), non modélisés : l'export produit des sprites simples.
+  \item \textbf{Transparence} : sur la machine, seule compte l'alpha de la
+    couleur ; aucun index n'est transparent par principe. L'éditeur
+    l'expose ainsi :
+    \begin{itemize}
+      \item en mode~5, l'\textbf{index~0} est transparent (\enquote{index 0}
+        dans le tableau~\ref{tab:support}) : l'entrée~0 de chaque palette
+        est exportée \textbf{sans} alpha, les autres avec. C'est une
+        \textbf{convention de l'éditeur}, choisie comme les palettes
+        intégrées du micrologiciel (entrée~0, noire, sans alpha) ; le
+        matériel admettrait n'importe quelle entrée transparente, ou
+        aucune. La couleur rangée dans l'entrée~0 ne s'affiche donc
+        jamais ;
+      \item en mode~4, le \textbf{masque} de l'éditeur (masque binaire)
+        donne le bit d'alpha de chaque point : point opaque, alpha à~1 ;
+        point transparent, mot nul. Il n'y a pas d'alpha partiel.
+    \end{itemize}
+  \item \textbf{Palettes par défaut} : les palettes intégrées du micrologiciel
+    (celles qu'il emploie quand l'adresse de palette vaut \texttt{\$FFFF}). En 8~bits, la palette
+    ANSI de 256 couleurs (16 couleurs ANSI, cube $6 \times 6 \times 6$
+    de niveaux 0, 95, 135, 175, 215, 255, puis 24 gris de 8 à 238) ; en
+    4 et 2~bits, ses 16 ou 4 premières entrées ; en 1~bit, noir et blanc
+    (229, 229, 229). Composantes réduites à 5~bits par troncature, comme
+    le micrologiciel. Ces palettes sont des points de départ : chaque
+    entrée est libre.
+  \item \textbf{Plans et ordre} : le VGA a trois plans, chacun fait d'une
+    couche de fond puis d'une couche de sprites ; les exports placent le
+    tableau dans le plan~0. Dans un tableau, \textbf{le sprite suivant
+    recouvre le précédent}.
+  \item \textbf{Nombre de sprites} : le tableau est en XRAM, sans nombre
+    fixe de sprites (\enquote{nombre de sprites non fixé} dans la fenêtre
+    des scènes). La vraie limite est un budget de temps par ligne, dont la
+    documentation ne publie les chiffres que pour le RP6502-FPGA, et que
+    l'émulateur n'applique pas (il affiche tout) : l'éditeur
+    \textbf{ne vérifie aucune limite par ligne} pour cette machine, et un
+    affichage chargé pourrait perdre des sprites sur le matériel sans que
+    l'éditeur le signale. Les exports limitent le tableau à 255~sprites
+    (et à 255~frames par sprite) et l'ensemble images, palettes et tableau
+    aux 65\,536~octets de la XRAM.
+  \item \textbf{Alignement} : tableaux de sprites et palettes doivent être
+    à une adresse XRAM \textbf{paire} ; les exports alignent aussi chaque
+    image.
+  \item \textbf{Scènes} : pas de limite de nombre ni par ligne ; en mode~5
+    standard, une scène vérifie la taille commune (\id{scene.uniform-size}).
+    Attention : la fenêtre des scènes affiche le placement~1 devant, selon
+    la convention générale de l'éditeur, alors que sur le RP6502 le sprite
+    suivant du tableau est devant ; les exports ne reprennent pas les
+    scènes (ils placent les sprites de gauche à droite, dans l'ordre du
+    projet).
+  \item \textbf{Exports} : \id{png-atlas}, \id{rp6502-xram} (images et
+    palettes en XRAM, carte des adresses dans le manifeste),
+    \id{rp6502-asm} (programme 65C02 pour ca65 et \textbf{ROM
+    \fichier{.rp6502} prête à lancer}, écrite par l'éditeur) et
+    \id{rp6502-basic} (programme Microsoft BASIC qui pilote les sprites
+    matériels par \texttt{POKE}, sans code machine), tous trois
+    \textbf{validés par émulateur} dans RP6502-EMU v0.44 (29 novembre
+    2026 ; sections~\ref{sec:sauv-rp6502} et~\ref{sec:basic-rp6502}) ;
+    générateurs de code. Aucun essai sur un Picocomputer réel.
+  \item \textbf{Non géré} : tuiles, bitmap et caractères (modes 1 à~3 du
+    VGA), sprites affines, miroirs et doublement du mode~5 personnalisé,
+    autres canevas, plans~1 et~2, limite de temps par ligne. Ces
+    éléments ne figurent pas non plus parmi les modes \enquote{prévus}.
+\end{itemize}
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/rp6502}}
+  \caption[Picocomputer 6502 : XRAM, tableau des sprites et
+    couleurs]{Picocomputer 6502 : (a) chemin des données, du 6502 au VGA
+    par la RIA et sa XRAM ; (b) XRAM produite par l'export de la balle de
+    16×16 points à deux frames en mode~5, 4~bits par point (valeurs
+    réelles de \id{rp6502-xram} et de l'appel \texttt{xreg} des
+    programmes) ; (c) entrée du tableau des sprites, avec les octets réels
+    de la balle ; (d) mot de couleur de 16~bits, alpha au bit~5. Carte (b)
+    à l'échelle jusqu'en \texttt{\$0128}.}
+  \label{fig:rp6502}
+\end{figure}
+
 \section{Familles du cahier d'inception et modes prévus}
 
 Le tableau~\ref{tab:prevues} reprend toutes les familles citées par le
@@ -2382,7 +2549,9 @@ le cahier et ont été ajoutés à la demande de l'utilisateur ; restent
 prévus le second écran et le clignotement du QL (les quatre modes
 graphiques de l'Apple~//e sont éditables ; le mode remplissage et la
 super haute résolution 640×200 du IIGS le sont depuis le 28 novembre
-2026, et le IIGS n'a plus de mode prévu). Les
+2026, et le IIGS n'a plus de mode prévu). Le Picocomputer 6502
+(section~\ref{sec:rp6502}), ajouté de même le 29 novembre 2026, n'y
+figure pas non plus ; il n'a aucun mode prévu. Les
 informations recueillies pour les préparer, et les corrections apportées au
 cahier (tableau~\ref{tab:corrections}), sont consignées dans
 \fichier{docs/hardware/verification.md}.

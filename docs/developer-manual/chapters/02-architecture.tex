@@ -97,7 +97,7 @@ respecte (\fichier{crates/sprite-hardware/src/lib.rs}).
     \midrule
     \code{model} & types descriptifs : \code{SupportLevel}, \code{SpriteKind}, \code{PaletteColor}, \code{PhysicalPalette}, \code{SlotRole}, \code{PaletteRule}, \code{ColorModel}, \code{SizeRule}, \code{Constraint}, \code{HardwareLimits}, \code{PixelAspect}, \code{ModeProfile}, \code{PlannedMode}, \code{MachineProfile} ; fonctions \code{default\_fill}, \code{default\_palette}, \code{expand\_level}, \code{reduce\_level} \\
     \code{catalog} & tableau \code{IMPLEMENTED}, \code{machines()}, \code{find\_machine}, \code{find\_mode} \\
-    \code{profiles} & \code{pc}, \code{spectrum}, \code{c64}, \code{cpc}, \code{msx1}, \code{ti99}, \code{msx2}, \code{cpcplus} (avec \code{magnification\_register}), \code{amiga} (\code{aga}, \code{planes}, \code{is\_hires}, \code{palette\_registers}, \code{half\_brite}), \code{sam}, \code{atari} (\code{hardware\_word}, \code{FALCON\_MODES}, \code{falcon\_vsetrgb}), \code{next} (\code{palette\_bytes}), \code{thomson} (\code{EF9369}, \code{ef9369\_bytes}, \code{rgb4}, \code{TO9\_MODES}), \code{oric} (\code{decode\_cell}) ; au jalon~5 \code{vga} (\code{dac\_bytes}), \code{archimedes} (\code{MODE13\_PALETTE}, \code{mode13\_rgb4}, \code{vdu19\_rgb}), \code{msx2plus}, \code{enterprise} (\code{NickDisplay}, \code{NickLayout}, \code{layout}, \code{pixels\_per\_byte}, \code{nick\_color}, \code{code\_of\_nick}, \code{fixbias}), \code{dai} (\code{PALETTE}, \code{DaiLayout}, \code{layout}), \code{ql} (Sinclair QL, ajouté hors cahier : \code{PALETTE}, \code{MODES}, \code{pixels\_per\_word}, \code{mc\_stat}), \code{apple2} (Apple //e, hors cahier : \code{PALETTE}, \code{LORES\_PALETTE}, \code{MODES}, \code{hgr\_group}, \code{hgr\_byte\_of}, \code{hgr\_line\_address}, \code{text\_row\_address}, \code{dhgr\_pattern}, rendu NTSC de MAME et \code{ntsc\_preview}), \code{apple2gs} (Apple IIGS, hors cahier : \code{MODES}, trois modes dont la palette par ligne et le mode remplissage, \code{pixels\_per\_byte}) ; \code{planned} (dont \code{ENTERPRISE}, \code{DAI}, \code{QL} et \code{APPLE2GS} ; \code{planned::MACHINES} vide) \\
+    \code{profiles} & \code{pc}, \code{spectrum}, \code{c64}, \code{cpc}, \code{msx1}, \code{ti99}, \code{msx2}, \code{cpcplus} (avec \code{magnification\_register}), \code{amiga} (\code{aga}, \code{planes}, \code{is\_hires}, \code{palette\_registers}, \code{half\_brite}), \code{sam}, \code{atari} (\code{hardware\_word}, \code{FALCON\_MODES}, \code{falcon\_vsetrgb}), \code{next} (\code{palette\_bytes}), \code{thomson} (\code{EF9369}, \code{ef9369\_bytes}, \code{rgb4}, \code{TO9\_MODES}), \code{oric} (\code{decode\_cell}) ; au jalon~5 \code{vga} (\code{dac\_bytes}), \code{archimedes} (\code{MODE13\_PALETTE}, \code{mode13\_rgb4}, \code{vdu19\_rgb}), \code{msx2plus}, \code{enterprise} (\code{NickDisplay}, \code{NickLayout}, \code{layout}, \code{pixels\_per\_byte}, \code{nick\_color}, \code{code\_of\_nick}, \code{fixbias}), \code{dai} (\code{PALETTE}, \code{DaiLayout}, \code{layout}), \code{ql} (Sinclair QL, ajouté hors cahier : \code{PALETTE}, \code{MODES}, \code{pixels\_per\_word}, \code{mc\_stat}), \code{apple2} (Apple //e, hors cahier : \code{PALETTE}, \code{LORES\_PALETTE}, \code{MODES}, \code{hgr\_group}, \code{hgr\_byte\_of}, \code{hgr\_line\_address}, \code{text\_row\_address}, \code{dhgr\_pattern}, rendu NTSC de MAME et \code{ntsc\_preview}), \code{apple2gs} (Apple IIGS, hors cahier : \code{MODES}, trois modes dont la palette par ligne et le mode remplissage, \code{pixels\_per\_byte}), \code{rp6502} (Picocomputer 6502, hors cahier : \code{MODES}, \code{ANSI256}, \code{vga\_color}, \code{bits\_per\_pixel}) ; \code{planned} (dont \code{ENTERPRISE}, \code{DAI}, \code{QL} et \code{APPLE2GS} ; \code{planned::MACHINES} vide) \\
     \code{context} & \code{ColorContext} (dont \code{direct\_palette}, couleurs de palette admises comme pixels en SCREEN~10/11), \code{snap\_direct}, \code{INVALID\_COLOR} \\
     \code{validate} & \code{Severity}, \code{Location}, \code{Diagnostic} (avec \code{covered\_by}, ADR-038), \code{Report}, \code{validate\_project}, \code{validate\_palette}, \code{validate\_sprite}, \code{validate\_frame}, \code{new\_errors} (règle du mode strict), \code{block\_issues}, \code{BlockIssue}, \code{BlockProblem} \\
     \code{yjk} & codage YJK du V9958 (jalon~5) : \code{Group}, \code{to\_rgb5}, \code{solve}, \code{best}, \code{encode}, \code{decode} ; pour SCREEN~10/11 (28~novembre 2026), \code{Luma} (\code{Full}, \code{Even}), \code{solve\_luma}, \code{best\_luma}, \code{YaePixel}, \code{yae\_byte}, \code{decode\_yae} (section~\ref{sec:mat-msx2plus}) \\
@@ -134,7 +134,9 @@ Trois niveaux strictement séparés (\fichier{crates/sprite-formats/src/lib.rs})
     manifeste), \code{native::\{spectrum, c64, cpc, msx1, pc, msx2, cpcplus,
     amiga, sam, atari, next, thomson, oric\}} et, au jalon~5,
     \code{native::\{vga, archimedes, msx2plus, amiga\_planar,
-    msx2\_bitmap, enterprise, dai, ql, apple2, apple2gs\}} (le Falcon
+    msx2\_bitmap, enterprise, dai, ql, apple2, apple2gs\}}, puis
+    \code{native::rp6502} (Picocomputer 6502, hors cahier : image XRAM,
+    écrivain de ROM \code{.rp6502}, programme 65C02 précompilé) (le Falcon
     est traité par \code{native::atari}, les MODE~1 à~3 du SAM par
     \code{native::sam}), \code{codegen} (générateurs C/C++,
     Rust, Python adossés aux exports natifs) et \code{asm} (routines Z80,
@@ -151,7 +153,11 @@ Trois niveaux strictement séparés (\fichier{crates/sprite-formats/src/lib.rs})
     familles~D et~A, routine 6502 à adresse fixe, \code{basic::ql} pour le
     SuperBASIC du Sinclair QL, familles~A et~B, bloc 68008 indépendant de
     la position, \code{basic::apple2} pour l'Applesoft de l'Apple //e,
-    familles~A et~B, bloc 6502 à adresse fixe \hex{\$6000}),
+    familles~A et~B, bloc 6502 à adresse fixe \hex{\$6000}, puis
+    \code{basic::oric}, \code{basic::sam}, \code{basic::thomson},
+    \code{basic::dai}, \code{basic::enterprise} et \code{basic::rp6502},
+    ce dernier pour le Microsoft BASIC du Picocomputer 6502, famille~D, sans code
+    machine),
     \code{native::cpc\_dsk}
     (disquette \code{.dsk} du CPC au format DATA), \code{native::zx\_tap}
     (tokenisation Sinclair BASIC et cassette \code{.tap}),
@@ -243,15 +249,19 @@ Sinclair QL, placés dans le répertoire \code{MDV1} de sQLux et lancés
 par \code{LRUN}, section~\ref{sec:basic-ql-verif}), et \fichier{a2\_basic}
 (cible \code{a2-basic}, même jour : programmes Applesoft exportés pour
 l'Apple //e, saisis touche par touche dans MAME par son clavier naturel,
-section~\ref{sec:basic-a2-verif}) ;
+section~\ref{sec:basic-a2-verif}), et \fichier{rp6502} et
+\fichier{rp6502\_basic} (cibles \code{rp6502} et \code{rp6502-basic},
+29~novembre 2026 : ROM \code{.rp6502} et programme Microsoft BASIC du
+Picocomputer 6502 dans RP6502-EMU, section~\ref{sec:verif-rp6502}) ;
 le Falcon est une cible de \fichier{atari}) qui exécute
-des exports natifs dans quinze émulateurs : Fuse,
+des exports natifs dans seize émulateurs : Fuse,
 VICE, cpcec, ZXSEC (depuis le 28~novembre 2026), msxec, openMSX, SimCoupe, FS-UAE (A500 et A1200), Hatari,
 CSpect, dcmoto (sous wine), Oricutron, DOSBox, MAME (Archimedes,
-Enterprise, DAI, Apple //e et Apple IIGS) et sQLux, tous lancés dans un serveur Xephyr
+Enterprise, DAI, Apple //e et Apple IIGS), sQLux et RP6502-EMU, tous lancés dans un serveur Xephyr
 commun (\code{capture::display}), sauf MAME pour les cibles
 \code{enterprise}, \code{dai}, \code{apple2} et \code{apple2gs}, qui
-tourne sans fenêtre (\code{-video none}), et compare l'écran émulé, pixel par pixel
+tourne sans fenêtre (\code{-video none}), et RP6502-EMU, lancé sans
+affichage (pilote SDL \code{dummy}, \code{-{}-screenshot}), et compare l'écran émulé, pixel par pixel
 ou octet par octet, à un modèle indépendant (section~\ref{sec:sprite-verify},
 ADR-017 et ADR-021). Il utilise les générateurs de programmes de
 \code{sprite\_formats::asm}, donc exécute ce que reçoit l'utilisateur. Il n'est utilisé ni par
@@ -476,6 +486,17 @@ vérification ; enfin l'Enterprise : \code{ep-basic} (\code{POKE} puis
 \code{USR}), bloc Z80 assemblé en~0 et relogé par le programme dans la
 zone d'\code{ALLOCATE}, page graphique relevée par les fonctions
 spéciales d'EXOS, une instruction par ligne, vérification dans MAME avec
-la cartouche IS-BASIC). Aucun crate ni
-dépendance n'a été ajouté au jalon~5 ni pour l'export BASIC : les
+la cartouche IS-BASIC ; enfin le Picocomputer 6502 :
+\code{rp6502-basic}, famille~D, XRAM et \code{xreg} par \code{POKE} et
+\code{WAIT}, sans code machine), et ADR-051 (Picocomputer 6502, hors
+cahier : profil \code{rp6502} figé sur la v0.44, modes~4 et~5 du VGA,
+mode~5 en taille commune et personnalisé, nouvelle règle
+\code{SizeRule::Grid}, \code{HardwareLimits::max\_sprites} facultatif
+(\code{Option<u32>}) et \code{count\_label} ; transparence du mode~5 par
+l'entrée~0 sans alpha, convention de l'éditeur ; ROM \code{.rp6502}
+écrite par l'éditeur avec un programme 65C02 précompilé, comparé à ca65,
+aucun outil du SDK nécessaire ; vérification dans RP6502-EMU sans
+fenêtre). Aucun crate ni
+dépendance n'a été ajouté au jalon~5 ni pour l'export BASIC ni pour le
+Picocomputer 6502 : les
 \fichier{Cargo.toml} sont inchangés, seuls des modules l'ont été.

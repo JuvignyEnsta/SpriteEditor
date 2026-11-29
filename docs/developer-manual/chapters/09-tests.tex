@@ -29,18 +29,18 @@ doctests (exemples de la documentation rustdoc exécutés par
     Cible & Tests & Résultat \\
     \midrule
     \crate{sprite-core} (unitaires) & 57 & ok \\
-    \crate{sprite-hardware} (unitaires) & 103 & ok \\
+    \crate{sprite-hardware} (unitaires) & 107 & ok \\
     \crate{sprite-render} (unitaires) & 7 & ok \\
-    \crate{sprite-formats} (unitaires) & 171 & ok \\
+    \crate{sprite-formats} (unitaires) & 182 & ok \\
     \crate{sprite-formats} (intégration \fichier{workflow.rs}) & 3 & ok \\
     \crate{sprite-app} (binaire \code{sprite-editor}) & 7 & ok \\
     \crate{sprite-cli} & 0 & --- \\
-    \crate{sprite-verify} (binaire, sans émulateur) & 37 & ok \\
+    \crate{sprite-verify} (binaire, sans émulateur) & 38 & ok \\
     doctests \crate{sprite-core} & 4 & ok \\
     doctests \crate{sprite-formats} & 1 & ok \\
     doctests \crate{sprite-hardware}, \crate{sprite-render} & 0 & --- \\
     \midrule
-    Total & 390 & 0 échec \\
+    Total & 406 & 0 échec \\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -431,7 +431,19 @@ d'\code{eb\_map}), 0~échec, avec 57, 103, 7, 171, 3, 7, 0 et~37 tests
 pour \crate{sprite-core}, \crate{sprite-hardware},
 \crate{sprite-render}, \crate{sprite-formats} (unitaires puis
 intégration), \crate{sprite-app}, \crate{sprite-cli} et
-\crate{sprite-verify}, plus 5~doctests,
+\crate{sprite-verify}, plus 5~doctests ; puis 406, exécution complète
+de \code{cargo test -{}-workspace} le 29~novembre 2026 pour cette
+rédaction, sur le commit \code{0b8acec} (Picocomputer 6502 : profil,
+exports XRAM, assembleur et BASIC), 0~échec, avec 57, 107, 7, 182, 3, 7,
+0 et~38 tests pour les mêmes crates, plus 5~doctests, soit 16~tests de
+plus : 4 de \crate{sprite-hardware}
+(\code{profiles::rp6502::tests::builtin\_palette}, \code{color\_word},
+\code{sizes} et \code{convert::tests::grid\_rule\_fit\_and\_accept}), 11 de
+\crate{sprite-formats} (sept de \code{native::rp6502::tests}, deux de
+\code{basic::rp6502::tests}, \code{export::tests::rp6502\_exports} et
+\code{rp6502\_basic\_exports}) et 1 de \crate{sprite-verify}
+(\code{rp6502::tests::test\_projects\_are\_compliant}), \code{ca65} étant
+dans le \code{PATH} (comparaison de \code{RB\_CODE} réellement faite),
 tableau~\ref{tab:test-counts}) ; le nombre d'attributs \code{\#[test]} par crate
 concorde avec le tableau~\ref{tab:test-counts}),
 avec \code{cc}, \code{c++}, \code{rustc}, \code{python3}, \code{sjasmplus},
@@ -469,13 +481,13 @@ passent} sans les avoir exécutés}).
 \code{shr640.column}, réparation par \code{shr640\_nearest} ; mode
 remplissage de l'Apple IIGS : \code{fill\_mode\_positive\_and\_negative}, code \code{fill.start}, réparation par \code{fill::replacement} ; palette par ligne de l'Apple IIGS : \code{line\_palette\_positive\_and\_negative}, code \code{line.palettes}, réparation \code{repair\_line\_palette} ; SCREEN~10/11 : \code{yae\_groups\_positive\_and\_negative}, codes \code{yae.group.mask} et \code{yae.group.colors}, réparation \code{repair\_yae} sans arrondi des couleurs de palette ; hors cahier : \code{apple\_hgr\_groups\_positive\_and\_negative}, code \code{a2.hgr.groups}, réparation \code{repair\_hgr} ; jalon~5 : \code{sam\_bright\_halves}, codes \code{sam.attr.bright} et \code{sam.attr.colors} ; \code{yjk\_groups}, codes \code{yjk.group.mask} et \code{yjk.group.colors} ; \code{enterprise\_fixbias\_block}, code \code{palette.fixbias} ; \code{dai\_fields\_two\_colours\_and\_uniform\_mask}, codes \code{block.mask} et \code{block.colors}, réparation \code{repair\_uniform\_mask}) : \code{spectrum\_two\_colours\_per\_block\_ok}, \code{spectrum\_third\_colour\_is\_located\_in\_its\_block}, \code{spectrum\_bright\_mix\_detected\_but\_black\_is\_neutral}, \code{transparent\_pixels\_do\_not\_count}, \code{index\_out\_of\_range\_detected}, \code{c64\_size\_is\_fixed}, \code{direct\_mode\_rules}, \code{planned\_machine\_is\_rejected}, \code{msx1\_sprite\_size\_is\_global}\dots{} ; \fichier{clash.rs} (7, dont le test de propriété \code{always\_conformant\_and\_idempotent}) \\
   Scènes (jalons~2 et~3) & \fichier{sprite-core/src/scene.rs} : \code{ids\_are\_stable\_and\_unique}, \code{scene\_serde\_roundtrip} ; \fichier{sprite-hardware/src/scene.rs} (9, dont \code{combine\_warnings} et, le 28~novembre 2026, \code{iigs\_one\_palette\_per\_screen\_line}, tableau~\ref{tab:scene-tests}) ; \fichier{sprite-render} : \code{scene\_priority\_first\_placement\_in\_front}, \code{msx2\_or\_combination} (combinaison OU, figure~\ref{fig:msx2-or}) ; \fichier{export.rs} : \code{scene\_errors\_do\_not\_block\_sprite\_export} \\
-  Catalogue et profils & \fichier{catalog.rs} : \code{identifiers\_are\_unique}, \code{every\_inception\_family\_is\_listed}, \code{default\_palettes\_are\_consistent\_with\_modes}, \code{attribute\_blocks} ; \fichier{model.rs}, \fichier{context.rs}, \fichier{profiles/spectrum.rs} ; jalon~3 : \fichier{profiles/sam.rs} : \code{simcoupe\_levels} (palette calculée confrontée à SimCoupe) ; jalon~4 : \fichier{profiles/atari.rs} : \code{palette\_words} (mots ST et STE, niveaux impairs), \fichier{profiles/next.rs} : \code{identity\_palette}, \fichier{profiles/thomson.rs} : \code{palettes} (EF9369, \code{ef9369\_bytes}, palette de démarrage du TO8), \fichier{profiles/amiga.rs} : \code{aga::tests::layouts}, \fichier{profiles/oric.rs} : \code{cells} (\code{decode\_cell} : bit~5 à gauche, attributs, inversion) ; jalon~5 : \fichier{profiles/vga.rs} : \code{palette} (\code{dac\_bytes} de la palette par défaut), \fichier{profiles/archimedes.rs} : \code{mode13\_default\_palette} (palette fixe du mode~13, \code{mode13\_rgb4}, \code{vdu19\_rgb}), \fichier{yjk.rs} : \code{known\_groups} (formule, arrondi du bleu, \code{encode}/\code{decode}/\code{solve}/\code{best}) et \code{yae\_even\_luma\_and\_attribute} (luminance paire, \code{yae\_byte}, \code{decode\_yae}), \fichier{yae.rs} : \code{groups\_positive\_and\_negative} (\code{group\_problem}, \code{encode\_group}, \code{approximate\_group}), \code{recolor\_follows\_a\_palette\_entry}, \fichier{profiles/enterprise.rs} : \code{nick\_color\_bits} (octet de couleur Nick, \code{code\_of\_nick}, \code{fixbias}), \fichier{profiles/dai.rs} : \code{layouts} (octets par ligne, octet de mode, 520~balayages), \fichier{profiles/ql.rs} (hors cahier) : \code{modes\_and\_palette} (palette, \code{pixels\_per\_word}, \code{mc\_stat}, 128~octets par ligne), \fichier{profiles/apple2gs.rs} : \code{shr320\_mode} (écran, palette, 160~octets par ligne), \fichier{line\_palette.rs} : \code{banks\_and\_best\_bank}, \code{build\_banks\_separates\_rows}, \fichier{fill.rs} : \code{fill\_propagates\_left\_colour}, \fichier{profiles/apple2.rs} : \code{hgr\_geometry} (adresses entrelacées, \code{hgr\_byte\_of}, \code{hgr\_group}, \code{text\_row\_address}), \code{dhgr\_patterns\_give\_their\_colour}, \fichier{ham.rs} : \code{ham6\_op\_values\_match\_winuae\_decoding}, \code{ham8\_op\_values\_match\_winuae\_decoding}, \code{encode\_decode\_roundtrip}, \code{ham8\_encode\_keeps\_low\_bits\_rule}, \code{rejects\_unreachable\_pixels}, \code{approximation\_is\_encodable\_and\_keeps\_valid\_rows} ; \fichier{catalog.rs} : bras \code{NickFixBias} et \code{HalfBrite} et cas HAM de \code{default\_palettes\_are\_consistent\_with\_modes} \\
+  Catalogue et profils & \fichier{catalog.rs} : \code{identifiers\_are\_unique}, \code{every\_inception\_family\_is\_listed}, \code{default\_palettes\_are\_consistent\_with\_modes}, \code{attribute\_blocks} ; \fichier{model.rs}, \fichier{context.rs}, \fichier{profiles/spectrum.rs} ; jalon~3 : \fichier{profiles/sam.rs} : \code{simcoupe\_levels} (palette calculée confrontée à SimCoupe) ; jalon~4 : \fichier{profiles/atari.rs} : \code{palette\_words} (mots ST et STE, niveaux impairs), \fichier{profiles/next.rs} : \code{identity\_palette}, \fichier{profiles/thomson.rs} : \code{palettes} (EF9369, \code{ef9369\_bytes}, palette de démarrage du TO8), \fichier{profiles/amiga.rs} : \code{aga::tests::layouts}, \fichier{profiles/oric.rs} : \code{cells} (\code{decode\_cell} : bit~5 à gauche, attributs, inversion) ; jalon~5 : \fichier{profiles/vga.rs} : \code{palette} (\code{dac\_bytes} de la palette par défaut), \fichier{profiles/archimedes.rs} : \code{mode13\_default\_palette} (palette fixe du mode~13, \code{mode13\_rgb4}, \code{vdu19\_rgb}), \fichier{yjk.rs} : \code{known\_groups} (formule, arrondi du bleu, \code{encode}/\code{decode}/\code{solve}/\code{best}) et \code{yae\_even\_luma\_and\_attribute} (luminance paire, \code{yae\_byte}, \code{decode\_yae}), \fichier{yae.rs} : \code{groups\_positive\_and\_negative} (\code{group\_problem}, \code{encode\_group}, \code{approximate\_group}), \code{recolor\_follows\_a\_palette\_entry}, \fichier{profiles/enterprise.rs} : \code{nick\_color\_bits} (octet de couleur Nick, \code{code\_of\_nick}, \code{fixbias}), \fichier{profiles/dai.rs} : \code{layouts} (octets par ligne, octet de mode, 520~balayages), \fichier{profiles/ql.rs} (hors cahier) : \code{modes\_and\_palette} (palette, \code{pixels\_per\_word}, \code{mc\_stat}, 128~octets par ligne), \fichier{profiles/apple2gs.rs} : \code{shr320\_mode} (écran, palette, 160~octets par ligne), \fichier{line\_palette.rs} : \code{banks\_and\_best\_bank}, \code{build\_banks\_separates\_rows}, \fichier{fill.rs} : \code{fill\_propagates\_left\_colour}, \fichier{profiles/apple2.rs} : \code{hgr\_geometry} (adresses entrelacées, \code{hgr\_byte\_of}, \code{hgr\_group}, \code{text\_row\_address}), \code{dhgr\_patterns\_give\_their\_colour}, \fichier{profiles/rp6502.rs} (hors cahier) : \code{builtin\_palette} (palette ANSI de \fichier{color.c}), \code{color\_word} (\code{vga\_color}), \code{sizes} (\code{OneOf} et \code{Grid}, \code{bits\_per\_pixel}), \fichier{convert.rs} : \code{grid\_rule\_fit\_and\_accept} (\code{SizeRule::Grid} : \code{accepts}, \code{describe}, \code{fit\_size}), \fichier{ham.rs} : \code{ham6\_op\_values\_match\_winuae\_decoding}, \code{ham8\_op\_values\_match\_winuae\_decoding}, \code{encode\_decode\_roundtrip}, \code{ham8\_encode\_keeps\_low\_bits\_rule}, \code{rejects\_unreachable\_pixels}, \code{approximation\_is\_encodable\_and\_keeps\_valid\_rows} ; \fichier{catalog.rs} : bras \code{NickFixBias} et \code{HalfBrite} et cas HAM de \code{default\_palettes\_are\_consistent\_with\_modes} \\
   Réparation, quantification, conversion & \fichier{repair.rs} (5), \fichier{quantize.rs} (4, dont \code{transparent\_entry\_is\_reserved}), \fichier{import.rs} : \code{msx2\_rebuild\_keeps\_transparent\_entry}, \code{enterprise\_16\_rebuild\_keeps\_the\_fixbias\_block} (jalon~5), \fichier{convert.rs} : \code{rgba\_to\_spectrum\_keeps\_transparency\_and\_validates}, \code{cpc\_to\_rgba\_roundtrip\_is\_lossless}, \code{repair\_option\_fixes\_clash}, \code{planned\_target\_is\_refused}, \code{rgba\_to\_enterprise\_16\_keeps\_a\_fixbias\_block} (jalon~5), \code{rgba\_to\_screen\_10\_11\_is\_compliant}, \code{rgba\_to\_iigs\_line\_palettes\_is\_compliant}, \code{rgba\_to\_iigs\_fill\_never\_uses\_index\_0} et \code{rgba\_to\_iigs\_640\_respects\_column\_subpalettes} (28~novembre 2026) \\
   Sérialisation, versions, erreurs & \fichier{raster.rs} : propriétés \code{roundtrip\_u32}, \code{roundtrip\_bool}, \code{corrupted\_json\_is\_rejected} ; \fichier{project\_file.rs} : \code{roundtrip\_preserves\_everything}, \code{version\_1\_file\_is\_migrated} (jalon~2), \code{future\_version\_is\_refused\_explicitly}, \code{foreign\_and\_corrupt\_files}, \code{atomic\_save\_and\_load} \\
-  Vecteurs binaires des encodeurs & \fichier{native/spectrum.rs}, \fichier{c64.rs}, \fichier{cpc.rs}, \fichier{msx1.rs}, \fichier{pc.rs} ; jalon~2 : \fichier{msx2.rs} (\code{reference\_vectors}, \code{two\_colours\_on\_a\_line\_refused\_but\_duplicate\_entries\_accepted}), \fichier{cpcplus.rs} (\code{reference\_vectors}, complété au jalon~5 par le vecteur \code{encode\_inks} des encres de l'écran), \fichier{amiga.rs} (\code{reference\_vector}, \code{ninth\_bits\_of\_positions}, \code{roundtrip\_random}) ; jalon~3 : \fichier{amiga.rs} (\code{attached\_pair\_reference\_vector}), \fichier{sam.rs} (\code{reference\_vectors}) ; jalon~4 : \fichier{atari.rs} (\code{reference\_vectors}), \fichier{next.rs} (\code{reference\_vectors}), \fichier{thomson.rs} (\code{attribute\_vectors}, \code{bitmap\_vectors}), \fichier{amiga.rs} (\code{aga\_reference\_vectors}), \fichier{oric.rs} (\code{reference\_vector}) ; jalon~5 : \fichier{vga.rs}, \fichier{archimedes.rs}, \fichier{amiga\_planar.rs} (\code{reference\_vectors}, \code{ham6\_reference\_vector}, \code{ham8\_reference\_vector}, \code{ilbm\_view\_modes}), \fichier{msx2plus.rs} (\code{reference\_vector} et, pour SCREEN~10/11, \code{yae\_reference\_vector}), \fichier{sam.rs} (\code{mode1\_to\_3\_vectors}), \fichier{atari.rs} (couleur vraie et palette Falcon dans \code{reference\_vectors}), \fichier{msx2\_bitmap.rs}, \fichier{enterprise.rs}, \fichier{dai.rs} et, hors cahier, \fichier{ql.rs}, \fichier{apple2gs.rs} et \fichier{apple2.rs} (\code{reference\_vectors}, décodeur inverse compris ; pour l'Apple IIGS, aussi \code{scb\_reference\_vectors} de la palette par ligne, du mode remplissage et du mode 640 ; pour l'Apple //e, aussi \code{lores\_reference\_vectors} et \code{dhgr\_reference\_vectors} ; pour l'Enterprise, aussi \code{attribute\_reference\_vectors} du mode ATTRIBUTE) (chapitre~\ref{chap:exports}) \\
+  Vecteurs binaires des encodeurs & \fichier{native/spectrum.rs}, \fichier{c64.rs}, \fichier{cpc.rs}, \fichier{msx1.rs}, \fichier{pc.rs} ; jalon~2 : \fichier{msx2.rs} (\code{reference\_vectors}, \code{two\_colours\_on\_a\_line\_refused\_but\_duplicate\_entries\_accepted}), \fichier{cpcplus.rs} (\code{reference\_vectors}, complété au jalon~5 par le vecteur \code{encode\_inks} des encres de l'écran), \fichier{amiga.rs} (\code{reference\_vector}, \code{ninth\_bits\_of\_positions}, \code{roundtrip\_random}) ; jalon~3 : \fichier{amiga.rs} (\code{attached\_pair\_reference\_vector}), \fichier{sam.rs} (\code{reference\_vectors}) ; jalon~4 : \fichier{atari.rs} (\code{reference\_vectors}), \fichier{next.rs} (\code{reference\_vectors}), \fichier{thomson.rs} (\code{attribute\_vectors}, \code{bitmap\_vectors}), \fichier{amiga.rs} (\code{aga\_reference\_vectors}), \fichier{oric.rs} (\code{reference\_vector}) ; jalon~5 : \fichier{vga.rs}, \fichier{archimedes.rs}, \fichier{amiga\_planar.rs} (\code{reference\_vectors}, \code{ham6\_reference\_vector}, \code{ham8\_reference\_vector}, \code{ilbm\_view\_modes}), \fichier{msx2plus.rs} (\code{reference\_vector} et, pour SCREEN~10/11, \code{yae\_reference\_vector}), \fichier{sam.rs} (\code{mode1\_to\_3\_vectors}), \fichier{atari.rs} (couleur vraie et palette Falcon dans \code{reference\_vectors}), \fichier{msx2\_bitmap.rs}, \fichier{enterprise.rs}, \fichier{dai.rs} et, hors cahier, \fichier{rp6502.rs} (\code{indexed\_packing\_msb\_first}, \code{palette\_alpha\_and\_padding}, \code{direct\_words}, \code{crc\_reference}, \code{rom\_layout}, \code{example\_parameters\_and\_positions}, \code{example\_code\_matches\_ca65} ; tableau~\ref{tab:vec-rp6502}), \fichier{ql.rs}, \fichier{apple2gs.rs} et \fichier{apple2.rs} (\code{reference\_vectors}, décodeur inverse compris ; pour l'Apple IIGS, aussi \code{scb\_reference\_vectors} de la palette par ligne, du mode remplissage et du mode 640 ; pour l'Apple //e, aussi \code{lores\_reference\_vectors} et \code{dhgr\_reference\_vectors} ; pour l'Enterprise, aussi \code{attribute\_reference\_vectors} du mode ATTRIBUTE) (chapitre~\ref{chap:exports}) \\
   Pipeline d'export & \fichier{export.rs} : \code{every\_editable\_mode\_has\_png\_and\_a\_native\_exporter} (tous les exporteurs compatibles de chaque mode éditable, générateurs de code compris ; déterminisme), \code{native\_export\_refused\_when\_not\_compliant}, \code{incompatible\_exporter\_refused}, \code{c64\_export\_size}, \code{zx\_asm\_export\_assembles}, \code{example\_programs\_assemble} (jalon~3 : programmes d'exemple CPC, CPC Plus, MSX1, MSX2, SAM), \code{cpc\_basic\_exports\_and\_options} (28~novembre 2026 : exports BASIC et options), \code{status\_depends\_on\_the\_verified\_machine} (\code{status\_for} : \code{msx1-patterns} validé par émulateur pour \code{msx1}, par vecteurs pour \code{ti99}) ; jalon~4 : \code{atari\_example\_assembles}, \code{next\_example\_assembles}, \code{thomson\_examples\_assemble}, \code{oric\_example\_assembles} ; jalon~5 : \code{turbo\_r\_shares\_msx2plus\_yjk\_bytes\_with\_its\_own\_status}, \code{vga\_example\_assembles}, \code{archimedes\_examples\_assemble}, \code{amiga\_example\_assembles}, \code{cpc\_plus\_software\_modes\_share\_cpc\_bytes} (mêmes \code{.cpcs} que le CPC, \code{.pal} de l'ASIC, \code{supports}, \code{status\_for}), \code{msx2\_bitmap\_roundtrip\_and\_palette} (\code{.m2b} relu par \code{decode\_frame}, \code{.pal}, \code{supports}), \code{enterprise\_roundtrip\_palette\_and\_fixbias} (\code{.eps} relu par \code{decode\_frame}, \code{.pal} de LPT, FIXBIAS dans le manifeste, statut), \code{dai\_roundtrip\_and\_registers} (\code{.dai} relu par \code{decode\_frame}, \code{.pal} en 4~couleurs seulement), \code{dai\_examples\_assemble\_as\_8080} (\code{sjasmplus -{}-i8080}, six modes), \code{ham6\_export\_refuses\_unreachable\_pixels} (HAM6 : pixel inaccessible refusé par la validation et par l'encodeur), \code{ql\_roundtrip\_and\_example\_assembles} (Sinclair QL : \code{.qls} relu par \code{decode\_frame}, programme assemblé par \code{vasmm68k\_mot -m68008}), \code{gs\_roundtrip\_and\_example\_assembles}, \code{gs\_scb\_roundtrip\_and\_example\_assembles}, \code{gs\_fill\_export\_and\_example\_assembles}, \code{gs\_640\_export\_and\_example\_assembles}, \code{a2\_roundtrip\_and\_example\_assembles}, \code{a2\_lores\_roundtrip\_and\_example\_assembles} et \code{a2\_dhgr\_roundtrip\_and\_example\_assembles} (Apple IIGS et //e : données relues par le décodeur inverse, programmes assemblés par \code{ca65}/\code{ld65} et \code{vasm6502\_oldstyle}), extension de \code{example\_programs\_assemble} (SAM MODE~1 à~3, MSX2+, turbo~R, CPC Plus \code{sw-mode0..2}, MSX2 \code{sw-screen5..8}, Enterprise \code{sw-pixel2..256}, \code{msx2plus-yae-asm} sur MSX2+ et turbo~R) et d'\code{atari\_example\_assembles} (Falcon) (section~\ref{sec:asm-tests}) \\
   Code généré et assembleur (jalon~2) & \fichier{codegen.rs} : \code{c\_and\_cpp\_compile\_and\_return\_native\_bytes}, \code{rust\_compiles\_and\_python\_imports}, \code{identifiers\_are\_valid} ; \fichier{asm.rs} : \code{example\_assembles\_with\_sjasmplus}, \code{cpc\_example\_assembles\_with\_sjasmplus}, \code{msx1\_rom\_assembles\_with\_sjasmplus} (outils externes, section~\ref{sec:outils-externes}) ; jalon~5 : \code{falcon\_routine\_uses\_320\_byte\_lines} (sans outil externe) ; export BASIC (28~novembre 2026) : \fichier{basic/mod.rs} : \code{data\_payloads\_and\_checksums}, \fichier{basic/cpc.rs} : \code{blob\_layout\_and\_relocation}, \code{program\_loader\_and\_example}, \code{blob\_matches\_sjasmplus} (sjasmplus), \fichier{native/cpc\_dsk.rs} : \code{image\_layout\_and\_read\_back} \\
-  Outil d'émulation (sans émulateur) & \fichier{sprite-verify} (35) : \code{test\_project\_is\_compliant} (ou \code{test\_projects\_are\_compliant}) pour \code{spectrum}, \code{c64}, \code{cpc}, \code{msx}, \code{msx::msx2} (MSX2, MSX2+ et turbo~R depuis le 26~novembre 2026), \code{sam}, \code{amiga}, \code{aga}, \code{atari}, \code{next}, \code{oric}, \code{thomson} et, au jalon~5, \code{vga}, \code{archimedes} (trois modes), \code{msx2plus} (MSX2+ et turbo~R), \code{msx2plus\_yae} (SCREEN~10/11, MSX2+ et turbo~R, 28~novembre 2026), \code{amiga\_sw} (quatorze cas : sept modes × deux routines) ; \code{cpcplus::tests::sw\_test\_projects\_are\_compliant} (trois modes logiciels du CPC Plus), \code{msx2\_sw::tests::test\_projects\_are\_compliant} (SCREEN~5 à~8 ; MSX2, MSX2+ et turbo~R depuis le 28~novembre 2026), \code{enterprise::tests::test\_projects\_are\_compliant} (quatre modes PIXEL), \code{enterprise::tests::mame\_colours} (table de couleurs de MAME), \code{dai::tests::test\_projects\_are\_compliant} (huit modes graphiques depuis le 26~novembre 2026), \code{ql::tests::test\_projects\_are\_compliant} (MODE~4 et MODE~8 du Sinclair QL), \code{apple2gs::tests::test\_project\_is\_compliant} et \code{apple2::tests::test\_project\_is\_compliant} (Apple IIGS et //e : cinq projets de test pour les quatre modes du IIGS, le mode 640 en ayant deux, quatre pour les quatre modes du //e) ; \code{apple2gs::tests::mame\_colours} (composantes × 17 de MAME), \code{apple2::tests::test\_project\_is\_compliant} (l'algorithme de rendu de MAME est testé dans \crate{sprite-hardware}) ; \code{aga::tests::registers} (registre de couleur selon \code{BPLCON4}) ; \code{atari::tests::floppy\_layout} (disquette FAT12), \code{atari::tests::background\_pattern}, \code{thomson::tests::model\_decodes\_fill} (modèle des banques) ; \code{spectrum::tests::classify\_fuse\_levels}, \code{c64::tests::prg\_layout}, \code{cpc::tests::screen\_addresses}, \code{sam::tests::positions\_fit\_on\_screen}, \code{amiga::tests::checksum\_makes\_block\_valid} \\
+  Outil d'émulation (sans émulateur) & \fichier{sprite-verify} (38 au 29~novembre 2026) : \code{test\_project\_is\_compliant} (ou \code{test\_projects\_are\_compliant}) pour \code{spectrum}, \code{c64}, \code{cpc}, \code{msx}, \code{msx::msx2} (MSX2, MSX2+ et turbo~R depuis le 26~novembre 2026), \code{sam}, \code{amiga}, \code{aga}, \code{atari}, \code{next}, \code{oric}, \code{thomson} et, au jalon~5, \code{vga}, \code{archimedes} (trois modes), \code{msx2plus} (MSX2+ et turbo~R), \code{msx2plus\_yae} (SCREEN~10/11, MSX2+ et turbo~R, 28~novembre 2026), \code{amiga\_sw} (quatorze cas : sept modes × deux routines) ; \code{cpcplus::tests::sw\_test\_projects\_are\_compliant} (trois modes logiciels du CPC Plus), \code{msx2\_sw::tests::test\_projects\_are\_compliant} (SCREEN~5 à~8 ; MSX2, MSX2+ et turbo~R depuis le 28~novembre 2026), \code{enterprise::tests::test\_projects\_are\_compliant} (quatre modes PIXEL), \code{enterprise::tests::mame\_colours} (table de couleurs de MAME), \code{dai::tests::test\_projects\_are\_compliant} (huit modes graphiques depuis le 26~novembre 2026), \code{ql::tests::test\_projects\_are\_compliant} (MODE~4 et MODE~8 du Sinclair QL), \code{apple2gs::tests::test\_project\_is\_compliant} et \code{apple2::tests::test\_project\_is\_compliant} (Apple IIGS et //e : cinq projets de test pour les quatre modes du IIGS, le mode 640 en ayant deux, quatre pour les quatre modes du //e) ; \code{apple2gs::tests::mame\_colours} (composantes × 17 de MAME), \code{rp6502::tests::test\_projects\_are\_compliant} (huit projets de test du Picocomputer 6502, hors cahier), \code{apple2::tests::test\_project\_is\_compliant} (l'algorithme de rendu de MAME est testé dans \crate{sprite-hardware}) ; \code{aga::tests::registers} (registre de couleur selon \code{BPLCON4}) ; \code{atari::tests::floppy\_layout} (disquette FAT12), \code{atari::tests::background\_pattern}, \code{thomson::tests::model\_decodes\_fill} (modèle des banques) ; \code{spectrum::tests::classify\_fuse\_levels}, \code{c64::tests::prg\_layout}, \code{cpc::tests::screen\_addresses}, \code{sam::tests::positions\_fit\_on\_screen}, \code{amiga::tests::checksum\_makes\_block\_valid} \\
   Génériques & \fichier{atlas.rs} : \code{layout\_is\_stable\_and\_coordinates\_are\_minimal\_corners} ; \fichier{png\_io.rs} (2) ; \fichier{import.rs} (4) ; \fichier{matrix.rs} : \code{matrix\_mentions\_all\_machines} \\
   Modes strict, assisté, attributs & \fichier{sprite-app/src/document.rs} : \code{strict\_mode\_rejects\_clash\_and\_assisted\_accepts}, \code{strict\_mode\_accepts\_partial\_fix\_of\_a\_ham\_row} (jalon~5, ADR-038), \code{clash\_mode\_keeps\_blocks\_conformant}, \code{stroke\_is\_a\_single\_history\_step}, \code{new\_and\_duplicated\_sprites\_get\_fresh\_ids} ; \fichier{sprite-hardware/src/validate.rs} : \code{new\_errors\_ignore\_changes\_inside\_a\_reported\_zone} \\
   Interface (jalon~5) & \fichier{sprite-app/src/dialogs.rs} : \code{large\_physical\_palettes\_fit\_on\_screen} (sélecteur de couleur paginé des palettes de 512 et 4\,096 couleurs) \\
@@ -873,6 +885,8 @@ cargo run -p sprite-verify -- sam-basic  # SimCoupe, disquette .mgt tokenisée p
 cargo run -p sprite-verify -- thomson-basic # dcmoto (wine), BASIC 1.0 tapé par « Simuler le clavier », MO5, TO8, TO9
 cargo run -p sprite-verify -- dai-basic  # MAME (dai), BASIC V1.1 tapé par natkeyboard, MODE 1 à 6, sans fenêtre
 cargo run -p sprite-verify -- ep-basic   # MAME (ep128 + cartouche IS-BASIC 2.1), tapé par natkeyboard, PIXEL et LPIXEL
+cargo run -p sprite-verify -- rp6502     # RP6502-EMU v0.44 sans fenêtre, ROM .rp6502, modes 4 et 5 (hors cahier)
+cargo run -p sprite-verify -- rp6502-basic # RP6502-EMU + Microsoft BASIC v0.1, RUN ":….bas", sans fenêtre
 cargo run -p sprite-verify -- cpcplus    # cpcec -m3, ×1, ×2, ×4, modes 0, 1, 2
 cargo run -p sprite-verify -- msx1       # msxec et openMSX
 cargo run -p sprite-verify -- msx2       # msxec et openMSX
@@ -903,15 +917,16 @@ cargo run -p sprite-verify               # « all » par défaut
 \code{main} exécute les cibles demandées dans l'ordre de ses blocs
 \code{if} : spectrum, cpc, cpcplus, msx1, zx-basic, zx-boriel, msx-basic, msx-basic-bitmap, c64-basic, ql-basic, a2-basic, cpc-basic, msx2, dai, enterprise, msx2-sw,
 amiga-sw, msx2plus, turbor, msx2-or, sam, amiga, aga, archimedes, atari,
-next, sam-basic, oric-basic, oric, ep-basic, dai-basic, thomson-basic,
-thomson, apple2, apple2gs, ql, vga, c64
-(trente-huit cibles,
+next, sam-basic, oric-basic, oric, rp6502, rp6502-basic, ep-basic,
+dai-basic, thomson-basic, thomson, apple2, apple2gs, ql, vga, c64
+(quarante cibles,
 \code{ql}, \code{apple2} et \code{apple2gs} depuis le 26~novembre 2026,
 \code{cpc-basic}, \code{zx-basic}, \code{zx-boriel}, \code{msx-basic},
 \code{msx-basic-bitmap}, \code{c64-basic}, \code{ql-basic},
 \code{a2-basic}, \code{oric-basic}, \code{sam-basic} et
 \code{thomson-basic} depuis le 28~novembre 2026, \code{dai-basic} et
-\code{ep-basic} depuis le 29 ; il n'y a pas de cible \code{falcon} ni \code{to9} : le
+\code{ep-basic} depuis le 29, de même que \code{rp6502} et
+\code{rp6502-basic} ; il n'y a pas de cible \code{falcon} ni \code{to9} : le
 Falcon est vérifié par la cible \code{atari}, le TO9 par la cible
 \code{thomson}, et les MODE~1 à~3 du SAM par la cible \code{sam}), puis
 arrête le serveur Xephyr (\code{capture::shutdown}) ; chaque module expose
@@ -930,17 +945,19 @@ une erreur devenant un \code{Outcome} en échec (détail préfixé par
 \code{zx-basic}, \code{zx-boriel}, \code{msx-basic},
 \code{msx-basic-bitmap}, \code{c64-basic}, \code{ql-basic},
 \code{a2-basic}, \code{oric-basic}, \code{sam-basic},
-\code{thomson-basic}, \code{dai-basic} et \code{ep-basic}, dont le
+\code{thomson-basic}, \code{dai-basic}, \code{ep-basic},
+\code{rp6502} et \code{rp6502-basic}, dont le
 message est repris tel quel). Le rapport est affiché
 (\enquote{RÉUSSI} / \enquote{ÉCHEC}) et écrit dans \fichier{rapport.txt} ; le
 code de sortie vaut 0 si toutes les vérifications demandées réussissent, 1
 sinon, 2 pour un argument inconnu (le message d'usage liste les
-trente-huit cibles et \code{all}, \code{msx2-sw}, \code{dai},
+quarante cibles et \code{all}, \code{msx2-sw}, \code{dai},
 \code{enterprise}, \code{ql}, \code{apple2}, \code{apple2gs},
 \code{cpc-basic}, \code{zx-basic}, \code{zx-boriel}, \code{msx-basic},
 \code{msx-basic-bitmap}, \code{c64-basic}, \code{ql-basic},
 \code{a2-basic}, \code{oric-basic}, \code{sam-basic},
-\code{thomson-basic}, \code{dai-basic} et \code{ep-basic} compris).
+\code{thomson-basic}, \code{dai-basic}, \code{ep-basic},
+\code{rp6502} et \code{rp6502-basic} compris).
 Conséquence : sans les ROM système d'un turbo~R,
 \code{cargo run -p sprite-verify} (\code{all}) se termine avec le
 code~1, la cible \code{turbor} échouant avant de lancer openMSX
@@ -1125,8 +1142,10 @@ d'émulateur.
     (\code{atari}), SAM MODE~1 à~3 (\code{sam}) et TO9
     (\code{thomson}) sont dans la ligne de leur cible ; les cibles
     \code{dai}, \code{enterprise}, \code{apple2}, \code{apple2gs} et
-    \code{a2-basic} sont les seules sans fenêtre ; les trois dernières lignes (\code{ql},
-    \code{apple2gs}, \code{apple2}) : machines ajoutées hors cahier ;
+    \code{a2-basic}, puis \code{rp6502} et \code{rp6502-basic} (SDL sans
+    affichage, dernière ligne), sont les seules sans fenêtre ; les quatre
+    dernières lignes (\code{ql}, \code{apple2gs}, \code{apple2},
+    \code{rp6502}) : machines ajoutées hors cahier ;
     \code{cpc-basic}, \code{zx-basic}/\code{zx-boriel},
     \code{msx-basic}, \code{msx-basic-bitmap}, \code{c64-basic},
     \code{ql-basic} et \code{a2-basic} (28~novembre 2026) exécutent un
@@ -1784,6 +1803,17 @@ cas, au premier essai (71,5 à 80,5~s émulées en hexadécimal, 23,5~s en
 décimal ; environ 5~minutes de temps réel), et l'exemple
 \enquote{sprite affiché}. Un passage antérieur, pendant la mise au point, avait révélé
 par la capture la règle de \code{SET BIAS} (FIXBIAS~$= c/8$).
+
+\subsection{Programmes Microsoft BASIC du Picocomputer 6502 dans RP6502-EMU (hors cahier)}
+\label{sec:verif-rp6502-basic}
+
+\fichier{rp6502\_basic.rs} (cible \code{rp6502-basic}, 29~novembre 2026,
+commit \code{0b8acec}) charge les programmes de \code{rp6502-basic}
+depuis le disque de RP6502-EMU dans le Microsoft BASIC officiel
+(\fichier{basic.rp6502} v0.1), sans fenêtre : quatre cas comparés pixel
+par pixel au modèle de la cible \code{rp6502} et un programme avec
+exemple ; procédure et résultat (0~pixel différent dans les quatre cas)
+section~\ref{sec:basic-rp6502-verif}.
 
 \subsection{MSX1, MSX2 et combinaison OU : msxec et openMSX (jalon~3)}
 \label{sec:verify-msx}
@@ -3558,6 +3588,75 @@ projets de test (\code{test\_project}, \code{dhgr\_project}, et
 \code{lores\_project} pour les deux modes) passent \code{validate\_project}
 sans erreur.
 
+\subsection{Picocomputer 6502 dans RP6502-EMU : sans fenêtre (hors cahier)}
+\label{sec:verif-rp6502}
+
+\fichier{rp6502.rs} (cible \code{rp6502}, 29~novembre 2026, commit
+\code{76c5978}, ADR-051, référence \code{[rp6502-asm]}) vérifie
+\code{rp6502-asm} et \code{rp6502-xram} dans l'émulateur officiel,
+\textbf{RP6502-EMU v0.44} \cite{rp6502-fw} (variable \code{RP6502\_EMU},
+sinon \fichier{\textasciitilde/Logiciels/rp6502-0.44/rp6502-emu},
+installé avec l'accord de l'utilisateur). L'émulateur ouvre normalement
+une fenêtre SDL : il est lancé par \code{headless} (\fichier{main.rs}),
+qui retire \code{DISPLAY} et \code{WAYLAND\_DISPLAY} et impose
+\code{SDL\_VIDEODRIVER=dummy} et \code{SDL\_AUDIODRIVER=dummy}, sous
+\code{timeout -k 5 120} ; ni Xephyr ni X11 ne sont nécessaires
+(figure~\ref{fig:rp6502-flow}).
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/fig-rp6502-flow.tex}}
+  \caption[Picocomputer 6502 : exports, XRAM, ROM et vérification]{Picocomputer
+    6502. En haut, la chaîne des trois exporteurs autour de
+    \code{rp6502\_layout} ; au milieu, la XRAM (à l'échelle) et la ROM
+    \code{exemple.rp6502} de l'export réel \code{hw-m5c-4bpp} de la cible
+    \code{rp6502} (\fichier{target/verify/rp6502/m5c-4bpp}, 29~novembre
+    2026) ; en bas, la vérification dans RP6502-EMU sans fenêtre.}
+  \label{fig:rp6502-flow}
+\end{figure}
+
+\paragraph{Projet et programme.} \code{test\_project(mode\_id, sizes)}
+crée deux sprites à deux frames, chacun avec sa palette en mode~5
+(couleurs \code{colour(seed)} jamais noires, pour distinguer un pixel
+opaque du canevas), de tailles différentes en mode~5 personnalisé et en
+mode~4 (tableau \code{CASES} : 16×16 deux fois en \code{hw-m5-4bpp},
+\code{hw-m5-1bpp} et \code{hw-m5-8bpp}, 32×32 en \code{hw-m5-2bpp} ;
+12×20 et 24×8, 64×4 et 4×64, 20×12 et 8×36 en \code{hw-m5c-4bpp},
+\code{-8bpp} et \code{-1bpp} ; 16×16 et 8×8 en \code{hw-m4-16bpp}). La
+valeur d'un point (\code{value(k, f, p, bpp)}) dépend du sprite, de la
+frame et de la position, l'index~0 (ou, en mode~4, un point sur quatre)
+étant transparent ; en mode~4, un point transparent reçoit d'abord une
+couleur opaque, puis est effacé, le validateur contrôlant les couleurs
+sous le masque. L'animation est à 0,25~image/s, soit 240~images par frame.
+Le projet doit être conforme (\code{validate\_project}) ; il est exporté
+par \code{rp6502-asm} et par \code{rp6502-xram}, dont les octets doivent
+être identiques à \fichier{xram.bin}.
+
+\paragraph{Lancement et comparaison.} La ROM \fichier{exemple.rp6502}
+écrite par l'éditeur est lancée deux fois : \code{-{}-memfill 00
+-{}-phi2 0 -{}-mute -{}-frames 100 -{}-screenshot capture-100.png}
+(frame~0), puis \code{-{}-frames 400} (frame~1) ; \code{-{}-phi2 0}
+supprime la cadence de l'horloge, \code{-{}-memfill 00} fixe la mémoire.
+La capture doit faire 320×240 ; elle est comparée \textbf{pixel par
+pixel} à un modèle indépendant de l'encodeur : canevas noir, sprites aux
+positions de \code{example\_positions}, dans l'ordre du tableau (le
+suivant devant), points opaques à la couleur de la palette du projet ou,
+en mode~4, à leur couleur directe, chaque niveau de 5~bits étendu comme
+l'émulateur par \textbf{réplication des bits} (\code{level8} : $(v <{}< 3)
+| (v >{}> 2)$, constaté : 28 → 231, 3 → 24), et non par l'arrondi de
+l'éditeur ; la cible \code{rp6502-basic} reprend ce modèle
+(section~\ref{sec:basic-rp6502-verif}).
+
+\paragraph{Résultat.} Exécution du 29~novembre 2026, relancée pour cette
+rédaction (\fichier{target/verify/rp6502/rapport.txt}, émulateur
+\enquote{\texttt{Version 0.44}}) : \textbf{0~pixel différent} sur
+320×240 dans les seize captures (huit modes, frames~0 et~1), données de
+\code{rp6502-xram} identiques à l'image XRAM de la ROM dans les huit
+modes. Les modes \code{hw-m5c-2bpp} ne figurent pas dans \code{CASES}
+(même code que les autres profondeurs personnalisées) ; non vérifiés : la
+limite de débit par ligne (non émulée), les canevas autres que 320×240,
+le matériel réel (RP6502-PICO ou RP6502-FPGA).
+
 \subsection{Résultats et enseignements}
 
 {\small
@@ -3615,6 +3714,8 @@ sans erreur.
     \code{a2-hgr} + \code{a2\_draw\_masked} (\code{a2-asm}), haute résolution (26~novembre 2026) & MAME 0.264 (\code{apple2e}, slots 4 et~6 vides, \code{-video none}) ; binaire vasm injecté par Lua en \hex{\$6000} ; fond à bit~7 levé, six couleurs, trois positions ; capture native 560×192 comparée à la mémoire attendue rendue par l'algorithme de MAME & 0 colonne différente ; 179/576 points dans la couleur de l'éditeur (information) \\
     \code{a2-lores} + \code{a2\_lores\_draw} (\code{a2-asm}), basse et double basse résolution (26~novembre 2026) & même installation ; pages texte principale et auxiliaire remplies (\hex{\$5A}/\hex{\$3C}), sprite des 16~couleurs avec blocs transparents en trois positions ; capture 560×192 comparée aux blocs attendus & 0 point différent (LGR et DLGR) \\
     \code{a2-dhgr} + \code{a2\_dhgr\_draw} (\code{a2-asm}), double haute résolution (26~novembre 2026) & même installation ; pages haute résolution des deux mémoires remplies (\hex{\$D5}/\hex{\$2A}), sprite 14×16 des 16~couleurs en trois positions ; capture 560×192 comparée au modèle rendu par l'algorithme de MAME (80~colonnes) & 0 colonne différente ; 159/576 points dans la couleur de l'éditeur (information) \\
+    \code{rp6502-xram} + \code{rp6502-asm} (ROM \code{.rp6502}), modes 4 et~5 (29~novembre 2026, hors cahier) & RP6502-EMU v0.44 \cite{rp6502-fw}, sans fenêtre (SDL \code{dummy}) ; ROM écrite par l'éditeur, \code{-{}-memfill 00 -{}-phi2 0}, \code{-{}-screenshot} après 100 et 400~images ; deux sprites, deux frames, deux palettes ; couleurs par réplication des bits & 0 pixel différent (huit modes × deux frames) \\
+    \code{rp6502-basic} (29~novembre 2026) & même émulateur + Microsoft BASIC v0.1 ; \code{-{}-install}, \code{RUN ":….bas"} par script, capture \code{shot} & 0 pixel différent (quatre cas) ; exemple sans erreur \\
   \bottomrule
 \end{longtable}
 }
@@ -4040,6 +4141,12 @@ Le jalon~5 ajoute les enseignements suivants :
     sélecteur de couleur de \fichier{dialogs.rs}) ; en particulier la fenêtre des scènes
     (\fichier{scene\_view.rs}) n'est pas testée ; \crate{sprite-cli} n'a pas
     de test ;
+  \item Picocomputer 6502 (hors cahier) : ni la limite de débit des
+    sprites par ligne (publiée pour le RP6502-FPGA seulement, non émulée,
+    non contrôlée par l'éditeur), ni les canevas autres que 320×240, ni
+    le matériel réel ; les couleurs affichées par l'éditeur diffèrent
+    d'au plus~1 par composante de celles de l'émulateur (arrondi contre
+    réplication des bits) ;
   \item il n'y a pas de tests de performance ni de benchmarks ;
   \item les valeurs RGB des palettes sont des approximations d'affichage
     (sans effet sur les exports).

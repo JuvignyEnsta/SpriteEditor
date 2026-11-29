@@ -54,6 +54,12 @@
 % 29 novembre 2026, sorties réelles de target/debug/sprite-cli (projets
 % d'essai demi-sw-pixel4.rsprite, demi-sw-lpixel16.rsprite et
 % demi-sw-pixel256.rsprite, créés le 29 novembre 2026) ;
+% Picocomputer 6502 : basic/rp6502.rs (FREE_MEMORY, MAX_LINE_LEN, MAX_LINE,
+% Example, Params, Generated, table_bytes, program), export.rs (RpBasic,
+% RP_BASIC_OPTIONS, rp6502_layout), sprite-verify/src/rp6502_basic.rs,
+% [rp6502-basic] de verification.md, sortie réelle de sprite-cli (projet
+% neuf hw-m5-4bpp, 29 novembre 2026), rapport de sprite-verify
+% rp6502-basic du 29 novembre 2026 ;
 % décisions : ADR-050, docs/requirements/proposition-export-basic.md.
 \section{Programmes BASIC (hors cahier, 28~novembre 2026)}
 \label{sec:exp-basic}
@@ -68,7 +74,7 @@ décision d'architecture est ADR-050 ; l'exigence est la ligne F34 de
 \code{[cpc-basic]}, \code{[zx-basic]}, \code{[msx-basic]},
 \code{[c64-basic]}, \code{[ql-basic]}, \code{[a2-basic]},
 \code{[oric-basic]}, \code{[sam-basic]}, \code{[thomson-basic]},
-\code{[dai-basic]} et \code{[ep-basic]} dans \fichier{verification.md}. La
+\code{[dai-basic]}, \code{[ep-basic]} et \code{[rp6502-basic]} dans \fichier{verification.md}. La
 proposition distingue quatre familles de programmes
 (tableau~\ref{tab:basic-families}) ; la première machine traitée est
 l'Amstrad CPC (464, 664, 6128), dans les familles~A et~B, en modes 0, 1
@@ -89,8 +95,10 @@ TO7/70, TO8, TO9), dans la famille~A
 (section~\ref{sec:basic-thomson-archi}), la dixième le DAI, dans la
 famille~A, en 88, 176 et 352~points (section~\ref{sec:basic-dai-archi}),
 la onzième l'Enterprise 64/128, dans la famille~A, en modes PIXEL et
-LPIXEL (section~\ref{sec:basic-ep-archi}),
-toutes onze avec le statut
+LPIXEL (section~\ref{sec:basic-ep-archi}), la douzième le Picocomputer
+6502, dans la famille~D, sans code machine
+(section~\ref{sec:basic-rp6502-archi}),
+toutes douze avec le statut
 \enquote{validé par émulateur} (cpcec,
 section~\ref{sec:verif-cpc-basic} ; ZXSEC,
 section~\ref{sec:basic-zx-verif} ; msxec et openMSX,
@@ -102,7 +110,8 @@ section~\ref{sec:basic-oric-verif} ; SimCoupe,
 section~\ref{sec:basic-sam-verif} ; dcmoto,
 section~\ref{sec:basic-thomson-verif} ; MAME de nouveau pour le DAI,
 section~\ref{sec:basic-dai-verif}, et pour l'Enterprise,
-section~\ref{sec:basic-ep-verif}), sauf le TO7/70, resté
+section~\ref{sec:basic-ep-verif} ; RP6502-EMU,
+section~\ref{sec:basic-rp6502-verif}), sauf le TO7/70, resté
 \enquote{expérimental} faute de cartouche BASIC dans dcmoto. La
 \textbf{seconde tranche}
 (28~novembre 2026, proposition §~9, ADR-050) ajoute à tous les exports
@@ -112,7 +121,7 @@ fond} recouvert par un affichage (option \code{fonds},
 section~\ref{sec:basic-fonds}) ; elle est validée par émulateur sur les
 cinq machines. L'Oric, le SAM Coupé, les Thomson, le DAI et
 l'Enterprise, traités ensuite, l'ont dès leur première version. Les sprites matériels (MSX famille~D, C64) n'en ont pas
-besoin : ils ne modifient pas l'écran.
+besoin : ils ne modifient pas l'écran (de même le Picocomputer 6502).
 
 \begin{table}[htbp]
   \centering
@@ -127,7 +136,7 @@ besoin : ils ne modifient pas l'écran.
     A.~Routine en \code{DATA} & la routine assembleur déjà validée et les données des sprites sont écrites en lignes \code{DATA} ; un chargeur les place en mémoire par \code{POKE}, puis le BASIC appelle la routine (\code{CALL}, \code{USR}, \code{SYS}\dots) avec n° de sprite, position et n° de frame & CPC : \code{cpc-basic} ; Spectrum : \code{zx-basic} ; MSX2 et suivants, modes bitmap : \code{msx-basic} (\code{DEFUSR}, \code{USR}) ; C64 : \code{c64-basic} (\code{SYS 49152}) ; QL : \code{ql-basic} (\code{CALL a+4}, \code{a+8}, \code{a+12}) ; Apple //e : \code{a2-basic} (\code{CALL 24576}, \code{24579}) ; Oric : \code{oric-basic} (\code{CALL B}, \code{B+3}) ; SAM : \code{sam-basic} (\code{CALL b,…}) ; Thomson : \code{thomson-basic} (\code{EXEC B}, \code{B+2}) ; DAI : \code{dai-basic} (\code{CALLM B}, \code{B+3}) ; Enterprise : \code{ep-basic} (\code{USR(B,0)}, \code{B+3}) \\
     B.~Extension du BASIC & la routine devient une nouvelle instruction, quand la machine le permet & CPC : \code{cpc-basic-ext} (RSX \code{|SPRITE}, \code{|EFFACE}) ; QL : \code{ql-basic-ext} (procédures résidentes \code{SPRITE}, \code{EFFACE}) ; Apple //e : \code{a2-basic-ext} (vecteur \code{\&}) ; Oric Atmos : \code{oric-basic-ext} (instruction \code{!}) ; SAM : \code{sam-basic-ext} (procédures \code{DEF PROC}) \\
     C.~BASIC \enquote{moderne} & source pour un compilateur (ugBASIC, Boriel ZX Basic\dots) & Spectrum : \code{zx-boriel} (Boriel ZX Basic) ; ugBASIC compilé pour la cible \code{cpc}, sans exporteur \\
-    D.~Instructions natives & instructions de sprites du BASIC d'origine (MSX \code{PUT SPRITE}, TI \code{CALL SPRITE}\dots), sans routine & MSX : \code{msx-basic-sprites} (\code{SPRITE\$}, \code{PUT SPRITE}, \code{COLOR SPRITE\$}) ; C64 : \code{c64-basic-sprites} (registres du VIC-II écrits par \code{POKE}, sous-programme \code{GOSUB}) \\
+    D.~Instructions natives & instructions de sprites du BASIC d'origine (MSX \code{PUT SPRITE}, TI \code{CALL SPRITE}\dots), sans routine & MSX : \code{msx-basic-sprites} (\code{SPRITE\$}, \code{PUT SPRITE}, \code{COLOR SPRITE\$}) ; C64 : \code{c64-basic-sprites} (registres du VIC-II écrits par \code{POKE}, sous-programme \code{GOSUB}) ; Picocomputer 6502 : \code{rp6502-basic} (XRAM et \code{xreg} par \code{POKE}, \code{WAIT}) \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -15079,6 +15088,269 @@ séparateur après certaines instructions, n'en employer aucun ; comparer
 à la fois la mémoire (exacte) et une capture (rendu, couleurs) : c'est
 la capture qui a révélé la règle de \code{SET BIAS}.
 
+\subsection{Picocomputer 6502 : architecture de la tranche (famille~D)}
+\label{sec:basic-rp6502-archi}
+
+La douzième machine traitée (29~novembre 2026, ADR-051, section
+\code{[rp6502-basic]} de \fichier{verification.md}) est le Picocomputer
+6502, ajouté le même jour hors cahier (section~\ref{sec:mat-rp6502}). Son
+BASIC officiel, le Microsoft BASIC de \code{picocomputer/msbasic} v0.1
+(\fichier{basic.rp6502}) \cite{rp6502-msbasic}, n'a \textbf{ni
+\code{USR} ni \code{CALL}} ni aucune instruction graphique, mais ses
+\code{POKE}, \code{PEEK} et \code{WAIT} atteignent toute adresse, donc
+les registres de la RIA. Les sprites étant \emph{matériels}, il suffit
+d'écrire la XRAM et d'appeler \code{xreg} : l'exporteur unique
+\code{rp6502-basic} est de la \textbf{famille~D} (comme
+\code{msx-basic-sprites} et \code{c64-basic-sprites}), \emph{sans code
+machine}, au statut \code{EmulatorVerified}
+(section~\ref{sec:basic-rp6502-verif}). Il n'a pas de sauvegarde du fond
+(l'écran n'est pas modifié) ni d'option \code{frames} (toutes les
+frames sont chargées, refus explicite :
+\enquote{\texttt{option frames : non prise en charge par rp6502-basic
+(toutes les frames sont exportées)}}). Le code se répartit ainsi :
+
+\begin{itemize}
+  \item \fichier{basic/rp6502.rs} (\code{basic::rp6502}) : constantes
+    \code{FREE\_MEMORY} (48\,637, \enquote{\texttt{48637 BYTES FREE}}
+    relevé au démarrage dans RP6502-EMU), \code{MAX\_LINE\_LEN} (100,
+    ligne de 100~caractères chargée sans erreur) et \code{MAX\_LINE}
+    (63\,999) ; structures \code{Example} (\code{delay}), \code{Params}
+    et \code{Generated} ; \code{table\_bytes(setup, sprites)} (entrées du
+    tableau, 8 ou 10~octets : $x$, $y$, image de la frame~0, palette ou
+    \code{log\_size}, puis largeur/hauteur et attributs) ;
+    \code{program(p)} ; fonctions privées \code{text} et \code{body} ;
+  \item \fichier{export.rs} : exporteur \code{RpBasic}, placé après
+    \code{RpAsm} dans \code{EXPORTERS}, qui déclare
+    \code{is\_basic\_program()}, reprend \code{rp6502\_layout}
+    (section~\ref{sec:exp-rp6502}) et les structures \code{RbSetup} et
+    \code{RbSprite} du programme assembleur, et déclare les options
+    \code{RP\_BASIC\_OPTIONS} : \code{ligne} (10), \code{pas} (10),
+    \code{exemple} (\code{oui}), \code{data} (\code{auto}).
+\end{itemize}
+
+\noindent \code{program(p: \&Params<'\_>) -> Result<Generated,
+FormatError>} ajoute le tableau (\code{table\_bytes}) aux images et
+palettes de \code{rp6502\_layout}, engendre le texte dans les deux formes
+de \code{DATA} et garde la plus courte en caractères (sauf
+\code{data=hex} ou \code{data=decimal}). Refus : aucun sprite (ou
+\code{widths} de longueur différente), tableau qui ne suit pas
+immédiatement les données (\code{setup.table} doit valoir la longueur de
+\code{xram}), texte de plus de $48\,637 - 2\,048$~caractères
+(\enquote{\texttt{trop gros pour les 48637 octets libres du BASIC ;
+réduire frames ou sprites}} : le programme rangé est plus court que son
+texte, la marge de 2~Kio couvre variables et tableaux), numéro au-delà de
+63\,999, ligne de plus de 100~caractères. Les numéros des
+sous-programmes, placés après le corps, sont calculés en deux passes :
+le corps ne dépend que de leur nombre de chiffres. \code{Generated} rend
+le texte, la forme retenue, la taille dans l'autre forme, le nombre
+d'octets chargés en XRAM (tableau compris), les lignes des
+sous-programmes \emph{position} et \emph{image} et la première ligne de
+l'exemple.
+
+\begin{lstlisting}[language=Rust,caption={Interface de \code{basic::rp6502}
+  (structures et signatures copiées du source, commentaires abrégés, corps
+  omis).},label={lst:basic-rp6502-api}]
+pub const FREE_MEMORY: usize = 48_637;
+pub const MAX_LINE_LEN: usize = 100;
+pub const MAX_LINE: u32 = 63_999;
+
+pub struct Example { pub delay: u8 }      // images (VSYNC) entre deux étapes
+
+pub struct Params<'a> {
+    pub setup: RbSetup,                   // mode, OPTIONS, taille d'entrée, tableau
+    pub sprites: &'a [RbSprite],          // positions, images, palettes
+    pub widths: &'a [u32],                // largeurs (déplacement de l'exemple)
+    pub xram: &'a [u8],                   // images et palettes (sans le tableau)
+    pub start: u32,
+    pub step: u32,
+    pub data: Option<DataFormat>,         // None : la forme la plus courte
+    pub example: Option<Example>,
+    pub title: &'a str,
+}
+
+pub struct Generated {
+    pub text: String,                     // majuscules, fins de ligne `\n`
+    pub data: DataFormat,
+    pub other_len: usize,
+    pub xram_len: usize,                  // tableau compris
+    pub pos_line: u32,
+    pub img_line: u32,
+    pub example_line: Option<u32>,
+}
+
+pub fn table_bytes(setup: &RbSetup, sprites: &[RbSprite]) -> Vec<u8>;
+pub fn program(p: &Params<'_>) -> Result<Generated, FormatError>;
+\end{lstlisting}
+
+\subsection{Programme Microsoft BASIC engendré}
+\label{sec:basic-rp6502-program}
+
+Le programme fait trois choses, toutes par \code{POKE} et \code{WAIT}
+sur les registres de la RIA (tableau~\ref{tab:rp6502-ria}) :
+
+\begin{enumerate}
+  \item \textbf{chargement} : \code{POKE 65510,0 : POKE 65511,0} (\code{ADDR0}
+    $=$ 0), \code{POKE 65509,1} (\code{STEP0}), puis, pour chaque ligne de
+    \code{DATA}, chaque octet est rangé par \code{POKE 65508,V}
+    (\code{RW0}), qui avance l'adresse, et ajouté à une somme comparée à
+    celle de la ligne (\enquote{\texttt{ERREUR DATA}} et \code{STOP} sinon).
+    En hexadécimal, \code{H=ASC(MID\$(D\$,I,1))-48} puis
+    \code{H=H-7*INT(H/16)} ramène \texttt{A}--\texttt{F} (17 à~22) à
+    10--15 sans test ; \code{MID\$} compte à partir de~1. Le bloc contient
+    images, palettes \emph{et} tableau ;
+  \item \textbf{\code{xreg}} : les 5~octets du canevas (\code{DATA
+    1,0,0,0,1} : périphérique~1, canal~0, registre~0, valeur 0,~1), puis
+    les 17~octets du mode (\code{DATA 1,0,1,0,mode,0,options,hi,lo,0,n,0,0,0,0,0,0}),
+    sont empilés par \code{POKE 65516} (\code{XSTACK}) dans l'ordre de la
+    macro ca65 ; le sous-programme \code{POKE 65519,1 : WAIT
+    65522,128,128 : RETURN} lance l'appel (\code{OP}) et attend que le
+    bit~7 de \code{BUSY} retombe (\code{WAIT a,m,x} attend que
+    $(\mathrm{PEEK}(a) \oplus x) \wedge m \neq 0$), à la place du
+    \code{JSR RIA\_SPIN} de l'assembleur ;
+  \item \textbf{sous-programmes} : \emph{position} (\code{N}, \code{X},
+    \code{Y}) écrit les mots +0 et +2 de l'entrée $T + N \times E$ ;
+    \emph{image} (\code{N}, \code{F}) écrit le mot +4,
+    \code{B(N)+F*Z(N)} (image de la frame~0 et taille d'une frame lues
+    dans les premiers \code{DATA}) ; tous deux passent par un
+    sous-programme d'adresse (\code{ADDR0} $=$ \code{A}) et un
+    sous-programme d'écriture d'un mot petit-boutiste (\code{P} négatif
+    ramené dans $[0, 65535]$).
+\end{enumerate}
+
+\noindent L'exemple (option \code{exemple}, par défaut) enchaîne les
+frames de chaque sprite ($F = Q \bmod K(N)$), déplace horizontalement le
+premier sprite entre 0 et $320 - w$, et attend \code{delay} changements
+de \code{VSYNC} par \code{V=PEEK(65507) : WAIT 65507,255,V}. Sortie
+réelle (projet neuf \code{hw-m5-4bpp}, \code{sprite-cli export -{}-format
+rp6502-basic}, 29~novembre 2026) :
+
+\begin{lstlisting}[language={},caption={[Programme \code{rp6502-basic}]Programme
+  Microsoft BASIC d'un export \code{rp6502-basic} en \code{hw-m5-4bpp}
+  (projet neuf, un sprite 16×16 ; sortie réelle de \code{sprite-cli},
+  1\,915~caractères, 1\,923 en décimal).},label={lst:basic-rp6502-program}]
+10 REM ESSAI - PICOCOMPUTER 6502 (RP6502)
+20 REM SPRITES MATERIELS DU MODE 5 DU VGA, TABLEAU EN XRAM 160
+30 REM N=SPRITE:X=..:Y=..:GOSUB 280 -> POSITION
+40 REM N=SPRITE:F=FRAME:GOSUB 290 -> IMAGE
+50 REM 168 OCTETS EN XRAM (IMAGES, PALETTES, TABLEAU), 1 SPRITE(S)
+60 T=160:E=8:DIM B(0),Z(0),K(0)
+70 FOR I=0 TO 0:READ B(I),Z(I),K(I):NEXT
+80 POKE 65510,0:POKE 65511,0:POKE 65509,1:READ N
+90 FOR L=1 TO N
+100 READ D$,C:S=0
+110 FOR I=1 TO LEN(D$) STEP 2
+120 H=ASC(MID$(D$,I,1))-48:G=ASC(MID$(D$,I+1,1))-48
+130 H=H-7*INT(H/16):G=G-7*INT(G/16):V=16*H+G
+140 POKE 65508,V:S=S+V:NEXT I
+150 IF S<>C THEN PRINT "ERREUR DATA";L:STOP
+160 NEXT L
+170 REM CANEVAS 320X240, PUIS MODE DES SPRITES
+180 FOR I=1 TO 5:READ V:POKE 65516,V:NEXT:GOSUB 270
+190 FOR I=1 TO 17:READ V:POKE 65516,V:NEXT:GOSUB 270
+200 Q=0:X=8:DX=2:XM=304
+210 FOR N=0 TO 0:F=Q-K(N)*INT(Q/K(N)):GOSUB 290:NEXT N
+220 X=X+DX:IF X<0 OR X>XM THEN DX=-DX:X=X+2*DX
+230 N=0:Y=8:GOSUB 280
+240 FOR W=1 TO 8:V=PEEK(65507):WAIT 65507,255,V:NEXT W
+250 Q=Q+1:GOTO 210
+260 END
+270 POKE 65519,1:WAIT 65522,128,128:RETURN
+280 A=T+N*E:GOSUB 320:P=X:GOSUB 330:P=Y:GOSUB 330:RETURN
+290 A=T+N*E+4:GOSUB 320:P=B(N)+F*Z(N):GOSUB 330:RETURN
+300 REM ADRESSE XRAM A (PORTAIL 0), MOT P EN PETIT-BOUTISTE
+310 REM
+320 POKE 65510,A-256*INT(A/256):POKE 65511,INT(A/256):POKE 65509,1:RETURN
+330 IF P<0 THEN P=P+65536
+340 POKE 65508,P-256*INT(P/256):POKE 65508,INT(P/256):RETURN
+350 DATA 0,128,1
+360 DATA 6
+370 DATA "0000000000000000000000000000000000000000000000000000000000000000",0
+380 DATA "0000000000000000000000000000000000000000000000000000000000000000",0
+390 DATA "0000000000000000000000000000000000000000000000000000000000000000",0
+400 DATA "0000000000000000000000000000000000000000000000000000000000000000",0
+410 DATA "000039006006790620E839C860CE3CE7EF7B3F00E007FF07EBFA3FF8E0FFFFFF",4103
+420 DATA "0800080000008000",144
+430 DATA 1,0,0,0,1
+440 DATA 1,0,1,0,5,0,10,0,160,0,1,0,0,0,0,0,0
+\end{lstlisting}
+
+\noindent Le manifeste le résume : \enquote{\texttt{essai.bas : Microsoft
+BASIC du Picocomputer (basic.rp6502) ; 168 octets chargés en XRAM
+(images, palettes, tableau) ; N=sprite:X=..:Y=..:GOSUB 280 (position) ;
+N=sprite:F=frame:GOSUB 290 (image) ; DATA en hexadécimal (1915
+caractères, 1923 en décimal).}}, suivi de la ligne de chargement
+(\enquote{\texttt{\dots{} dans l'émulateur : rp6502-emu basic.rp6502
+--install fichier.bas, puis RUN ":fichier.bas".}}), de la ligne de
+l'exemple et de la carte de \code{rp6502\_layout}. Les 168~octets sont
+les 160 de \code{essai.xram} (lignes 370 à~410) et l'entrée de
+8~octets du tableau (ligne~420 : $x = 8$, $y = 8$, image \hex{\$0000},
+palette \hex{\$0080}). En \code{hw-m5c-4bpp}, l'entrée a 10~octets
+(\code{E=10}, OPTIONS 56 $=$ \hex{\$38}) ; en \code{hw-m4-16bpp}, le
+bloc fait 520~octets (\code{DATA 1,0,1,0,4,0,0,2,0,0,1,\dots} : mode~4,
+tableau en 512).
+
+\subsection{Vérification du Picocomputer 6502 dans RP6502-EMU}
+\label{sec:basic-rp6502-verif}
+
+La cible \code{rp6502-basic} de \crate{sprite-verify}
+(\fichier{rp6502\_basic.rs}) lance RP6502-EMU v0.44 avec l'interpréteur
+\fichier{basic.rp6502} (variable \code{RP6502\_BASIC}, sinon à côté de
+l'émulateur), \textbf{sans fenêtre} (\code{headless} : \code{DISPLAY} et
+\code{WAYLAND\_DISPLAY} retirés, \code{SDL\_VIDEODRIVER=dummy}). Pour
+chaque cas, le programme du projet de test de la cible \code{rp6502}
+(\code{test\_project}, deux sprites à deux frames) est exporté
+\emph{sans} exemple ; son \code{END} est remplacé par un saut vers des
+lignes ajoutées : \code{N=1:X=150:Y=100:GOSUB} \emph{position},
+\code{N=0:F=1:GOSUB} \emph{image}, \code{PRINT "FIN"}, \code{END}. Le
+fichier (fins de ligne CR LF) est installé sur le disque de l'émulateur
+(\code{-{}-install}) ; un script de l'émulateur (\code{-{}-script})
+attend \texttt{OK}, tape \code{RUN ":fichier.bas"}, attend \texttt{FIN},
+exécute encore 30~images (\code{run 30}) et capture le canevas (\code{shot}). La capture
+est comparée \textbf{pixel par pixel} au modèle de la cible \code{rp6502}
+(sprite~0 à sa place en frame~1, sprite~1 en (150,~100) en frame~0,
+couleurs étendues par réplication des bits). Un second programme,
+\emph{avec} exemple (\code{hw-m5-4bpp}), reçoit une ligne témoin qui écrit
+\texttt{BOUCLE} au second tour : il doit tourner sans message
+\texttt{ERROR} ni \texttt{ERREUR} et allumer des pixels.
+
+Résultat (29~novembre 2026, relancé pour cette rédaction) :
+\textbf{0~pixel différent} sur 320×240 dans les quatre cas,
+\code{hw-m5-4bpp} et \code{hw-m5c-8bpp} (12×20 et 24×8) et
+\code{hw-m4-16bpp} (16×16 et 8×8) en \code{DATA} hexadécimales,
+\code{hw-m5-2bpp} en \code{DATA} décimales (sous-programmes en 180 et
+190 au lieu de 220 et~230) ; exemple : boucle atteinte, aucune erreur,
+480~pixels allumés. Non vérifiés : le matériel réel et la saisie au
+clavier (le programme est chargé depuis le disque).
+
+\subsection{Tests de la tranche Picocomputer 6502}
+\label{sec:basic-rp6502-tests}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Tests ajoutés avec l'export Microsoft BASIC du Picocomputer
+    6502 (trois attributs \code{\#[test]} de \crate{sprite-formats} ; la
+    cible \code{rp6502-basic} n'en ajoute pas).}
+  \label{tab:basic-rp6502-tests}
+  \begin{tabularx}{\linewidth}{@{}p{5.0cm}X@{}}
+    \toprule
+    Test (fichier) & Vérifie \\
+    \midrule
+    \code{basic::rp6502::}\allowbreak\code{tests::}\allowbreak\code{table\_layout} (\fichier{basic/rp6502.rs}) & entrée de 8~octets \hex{08 00 FD FF 00 00 10 00} pour $(8, -3)$, image~0, palette~16 ; entrée de 10~octets terminée par \hex{34 02} \\
+    \code{basic::rp6502::}\allowbreak\code{tests::}\allowbreak\code{programs} (\fichier{basic/rp6502.rs}) & \code{10 REM ESSAI E} (titre en ASCII majuscule), 28~octets chargés (20 + 8), lignes des sous-programmes annoncées en tête et présentes, \code{POKE 65519,1:WAIT 65522,128,128:RETURN}, \code{DATA 1,0,0,0,1}, \code{DATA 1,0,1,0,5,0,0,0,20,0,1,0,0,0,0,0,0}, \code{DATA 0,8,2}, aucun \code{GOSUB 1} résiduel, \code{WAIT 65507,255,V}, majuscules, lignes $\leq 100$, sous-programme d'adresse à la ligne appelée ; décimal sans exemple (\code{READ M:S=0}) ; refus d'un premier numéro de 63\,990 et d'un tableau qui ne suit pas les données \\
+    \code{export::tests::}\allowbreak\code{rp6502\_basic\_exports} (\fichier{export.rs}) & trois modes (\code{hw-m5-4bpp}, \code{hw-m5c-8bpp}, \code{hw-m4-16bpp}) : \fichier{.bas}, chargeur, \code{xreg}, \code{DATA 1,0,0,0,1}, \emph{position} et \emph{image}, majuscules, lignes $\leq 100$ ; \code{ligne=1000}, \code{pas=5}, \code{exemple=non}, \code{data=decimal} ; refus de \code{fonds=1}, \code{frames=0-0}, \code{exemple=parfois}, \code{ligne=64000} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Réutiliser la tranche.} Quand le BASIC n'a aucun moyen
+d'appeler du code machine, une machine à sprites matériels pilotés par
+mémoire reste accessible par \code{POKE} : charger les données \emph{et}
+les structures que lirait le circuit, remplacer l'attente active de
+l'assembleur par \code{WAIT} sur un bit d'état, et partager avec
+l'exporteur assembleur la disposition de la mémoire
+(\code{rp6502\_layout}), de sorte que la vérification de l'un serve de
+modèle à l'autre.
+
 \subsection{Suite}
 \label{sec:basic-next}
 
@@ -15142,6 +15414,12 @@ livré en texte et une vérification dans MAME, avec la cartouche
 IS-BASIC~2.1, qui le tape par son clavier naturel et compare la RAM
 vidéo et une capture (section~\ref{sec:basic-ep-archi}) ; le mode
 ATTRIBUTE reste à faire.
+Le Picocomputer 6502 a suivi, à la demande de l'utilisateur, le jour même
+de son ajout, dans la famille~D : son Microsoft BASIC n'ayant ni
+\code{USR} ni \code{CALL}, le programme écrit la XRAM et appelle
+\code{xreg} par \code{POKE} et \code{WAIT}, sans code machine, et la
+vérification le charge depuis le disque de RP6502-EMU, sans fenêtre
+(section~\ref{sec:basic-rp6502-archi}).
 Restent les machines que la proposition ne retient qu'à la demande de
 l'utilisateur (Archimedes, PC, Next\dots) ; la double haute résolution de l'Apple //e viendra plus tard
 (section~\ref{sec:basic-a2-tests}). Le défaut $x \geq 896$ du
@@ -15155,5 +15433,5 @@ sections~\ref{sec:basic-zx-reuse}, \ref{sec:basic-msx-reuse},
 \ref{sec:basic-msx-a-tests}, \ref{sec:basic-c64-tests},
 \ref{sec:basic-ql-tests}, \ref{sec:basic-a2-tests},
 \ref{sec:basic-oric-tests}, \ref{sec:basic-sam-tests},
-\ref{sec:basic-thomson-tests}, \ref{sec:basic-dai-tests}
-et~\ref{sec:basic-ep-tests}, et, pour la sauvegarde du fond, par la section~\ref{sec:ajout-basic-fonds}.
+\ref{sec:basic-thomson-tests}, \ref{sec:basic-dai-tests},
+\ref{sec:basic-ep-tests} et~\ref{sec:basic-rp6502-tests}, et, pour la sauvegarde du fond, par la section~\ref{sec:ajout-basic-fonds}.

@@ -172,6 +172,16 @@ Apple IIGS [apple2gs] — export natif testé
     sw-shr320-scb    Logiciel, super haute résolution 320×200, une palette par ligne (16 palettes, 256 couleurs) export natif testé
     sw-shr320-fill   Logiciel, super haute résolution 320×200, mode remplissage (index 0 = point de gauche) export natif testé
     sw-shr640        Logiciel, super haute résolution 640×200 (4 couleurs par colonne, sous-palettes) export natif testé
+Picocomputer 6502 (RP6502) [rp6502] — export natif testé
+    hw-m5-8bpp       Mode 5, sprites 256 couleurs (taille commune, 8 à 256)  export natif testé
+    hw-m5-4bpp       Mode 5, sprites 16 couleurs (taille commune, 8 à 256)   export natif testé
+    hw-m5-2bpp       Mode 5, sprites 4 couleurs (taille commune, 8 à 512)    export natif testé
+    hw-m5-1bpp       Mode 5, sprites 2 couleurs (taille commune, 8 à 512)    export natif testé
+    hw-m5c-8bpp      Mode 5 personnalisé, sprites 256 couleurs (4 à 64 par pas de 4) export natif testé
+    hw-m5c-4bpp      Mode 5 personnalisé, sprites 16 couleurs (4 à 64 par pas de 4) export natif testé
+    hw-m5c-2bpp      Mode 5 personnalisé, sprites 4 couleurs (4 à 64 par pas de 4) export natif testé
+    hw-m5c-1bpp      Mode 5 personnalisé, sprites 2 couleurs (4 à 64 par pas de 4) export natif testé
+    hw-m4-16bpp      Mode 4, sprites 16 bits (RGB555, carrés de 1 à 128)     export natif testé
 \end{lstlisting}
 
 \lstinline{sprite-cli exporters [projet]} liste tous les exporteurs, ou
@@ -233,6 +243,9 @@ ep-basic       Enterprise : programme IS-BASIC (routine en DATA, USR)       vali
 dai-linear     DAI : sprite logiciel masqué par champs de 8 points (générateur graphique) validé par émulateur
 dai-asm        DAI : routine 8080 d'affichage masqué (sjasmplus --i8080) + programme d'exemple validé par émulateur
 dai-basic      DAI : programme BASIC V1.1 (routine en DATA, CALLM)          validé par émulateur
+rp6502-xram    Picocomputer 6502 : images et palettes des sprites matériels en XRAM (modes 4 et 5) validé par émulateur
+rp6502-asm     Picocomputer 6502 : programme 65C02 (ca65) des sprites matériels + ROM .rp6502 prête à lancer validé par émulateur
+rp6502-basic   Picocomputer 6502 : programme Microsoft BASIC (sprites matériels par POKE, sans code machine) validé par émulateur
 ql-linear      Sinclair QL : sprite logiciel masqué en MODE 4 ou MODE 8     validé par émulateur
 ql-asm         Sinclair QL : routine 68008 d'affichage masqué (vasm) + programme d'exemple validé par émulateur
 ql-basic       Sinclair QL : programme SuperBASIC (routine en DATA, CALL)   validé par émulateur
@@ -325,7 +338,10 @@ pour les deux modes de 528~points (section~\ref{sec:basic-dai}).
 L'Enterprise n'en a qu'un également, \id{ep-basic}, pour ses huit modes
 PIXEL et LPIXEL (\id{sw-pixel2} à \id{sw-pixel256}, \id{sw-lpixel2} à
 \id{sw-lpixel256}), mais pas pour le mode ATTRIBUTE
-(section~\ref{sec:basic-ep}).
+(section~\ref{sec:basic-ep}). Le Picocomputer 6502 en a un,
+\id{rp6502-basic}, pour ses neuf modes (section~\ref{sec:basic-rp6502}),
+à côté de ses deux exporteurs natifs, \id{rp6502-xram} et
+\id{rp6502-asm} (section~\ref{sec:sauv-rp6502}).
 
 \paragraph{Options des exporteurs.} Certains exporteurs acceptent des
 options, données à \lstinline{sprite-cli export} par
@@ -351,7 +367,9 @@ section~\ref{sec:basic-a2-options}), \id{oric-basic} et
 section~\ref{sec:basic-sam-options}), \id{thomson-basic} (mêmes options ;
 section~\ref{sec:basic-thomson-options}), \id{dai-basic} (mêmes options ;
 section~\ref{sec:basic-dai-options}), \id{ep-basic} (mêmes options ;
-section~\ref{sec:basic-ep-options}). L'option \id{fonds}, nombre de
+section~\ref{sec:basic-ep-options}), \id{rp6502-basic} (\id{ligne},
+\id{pas}, \id{exemple}, \id{data} seulement ;
+section~\ref{sec:basic-rp6502-options}). L'option \id{fonds}, nombre de
 tampons de fond des sprites logiciels, est décrite à la
 section~\ref{sec:basic-fond}. Sortie réelle
 pour la balle de la section~\ref{sec:basic-cpc-pas}, importée en mode~1
@@ -666,7 +684,12 @@ code-python    Code Python : données natives + fonction d'accès (module .py) v
 \end{lstlisting}
 \lstinline{sprite-cli profiles --all} n'ajoute rien sous l'Apple~//e,
 dont les quatre modes sont éditables, ni, depuis le 28 novembre 2026, sous
-le IIGS, dont les quatre modes le sont aussi (liste ci-dessus).
+le IIGS, dont les quatre modes le sont aussi (liste ci-dessus). Il
+n'ajoute rien non plus sous le Picocomputer 6502 (ajouté le 29 novembre
+2026), dont les neuf modes sont éditables ; un projet de ce profil a trois
+exporteurs propres, \id{rp6502-xram}, \id{rp6502-asm} et
+\id{rp6502-basic}, tous \enquote{validé par émulateur}
+(section~\ref{sec:basic-rp6502-pas}).
 
 \section{Créer et inspecter un projet}
 
@@ -677,10 +700,17 @@ sprite-cli info <projet.rsprite>
 \id{new} crée un projet d'un sprite (taille par défaut du mode si
 \lstinline{--size} est omis ; nom \enquote{Nouveau projet} par défaut). Il
 refuse un mode inconnu ou non éditable. La taille s'écrit \texttt{16x16} (le
-séparateur peut être \texttt{x}, \texttt{X} ou \texttt{×}). Contrairement à
-la fenêtre \ui{Nouveau projet}, \id{new} ne vérifie pas que la taille est
-permise par le mode : une taille interdite (\texttt{32x16} pour l'Amiga, par
-exemple) donne un projet que \id{validate} signale par \id{sprite.size}.
+séparateur peut être \texttt{x}, \texttt{X} ou \texttt{×}). Comme
+la fenêtre \ui{Nouveau projet}, \id{new} refuse une taille que le mode
+ne permet pas (sorties réelles) :
+\begin{lstlisting}
+$ sprite-cli new --machine amiga-ocs --mode hw-sprite --size 32x16 am.rsprite
+erreur : taille 32×16 non permise par le mode (largeur multiple de 16, max 16×256)
+$ sprite-cli new --machine rp6502 --mode hw-m5-4bpp --size 24x24 g.rsprite
+erreur : taille 24×24 non permise par le mode (8×8 ou 16×16 ou 32×32 ou 64×64 ou 128×128 ou 256×256)
+\end{lstlisting}
+Un projet modifié hors de l'éditeur peut encore contenir une taille
+interdite : \id{validate} la signale par \id{sprite.size}.
 
 \begin{lstlisting}
 $ sprite-cli new --machine zx-spectrum --mode sw-attr8x8 --size 16x16 heros.rsprite

@@ -167,7 +167,13 @@ section~\ref{sec:sprite-verify}) :
     programmes BASIC de l'Oric Atmos en texte et en cassette \code{.tap}
     tokenisée, familles~A et~B, sauvegarde du fond) : Oricutron (Atmos,
     ROM~1.1b), cassette chargée par \code{CLOAD""}
-    (section~\ref{sec:basic-oric-verif}).
+    (section~\ref{sec:basic-oric-verif}) ;
+  \item \code{rp6502-xram}, \code{rp6502-asm} et \code{rp6502-basic}
+    (29~novembre 2026, Picocomputer 6502 ajouté hors cahier) :
+    RP6502-EMU v0.44 \cite{rp6502-fw}, sans fenêtre, ROM \code{.rp6502}
+    écrite par l'éditeur ou Microsoft BASIC v0.1 \cite{rp6502-msbasic},
+    huit modes de sprites matériels (sections~\ref{sec:exp-rp6502},
+    \ref{sec:asm-rp6502} et~\ref{sec:basic-rp6502-archi}).
 \end{itemize}
 
 Aucun n'est \code{HardwareVerified}. Un même format peut être vérifié en
@@ -394,6 +400,9 @@ compatible (section~\ref{sec:codegen}).
   \code{oric-basic-}\allowbreak\code{ext} & idem & mêmes fichiers ; \code{DOKE 757,B+11} dirige le vecteur de \code{!} (\hex{\$02F5}) vers $B+11$, puis \code{! s,x,y,f[,t]} et \code{! t} ; Atmos seulement (ROM~1.1) ; \code{EmulatorVerified} \\
   \code{gs-shr} & \code{apple2gs/sw-shr320}, \code{sw-shr320-scb}, \code{sw-shr320-fill}, \code{sw-shr640} (hors cahier) & \code{sw-shr320} : \code{base\_<sprite>.gss} par sprite (toutes les frames ; par octet, masque puis données), \code{base.pal} (32~octets, palette~0 du premier sprite) ; \code{sw-shr320-scb} : \code{base\_<sprite>.gsc} (par ligne, octet de palette puis masque et données par octet), \code{base.pal} (512~octets, 16~palettes) ; \code{sw-shr320-fill} : même format, octet de ligne \hex{\$20} ; \code{sw-shr640} : même format, octet de ligne \hex{\$80}, 4~points par octet ; \code{EmulatorVerified}, sauf \code{sw-shr640} : \code{TestedByVectors} (\code{status\_for}, section~\ref{sec:exp-iigs}) \\
   \code{gs-asm} & idem & \code{gs\_draw.s} (routines 65816, ca65 ; \code{gs\_draw\_scb} et \code{gs\_scb\_addr} en plus pour \code{sw-shr320-scb}, \code{sw-shr320-fill} et \code{sw-shr640}), fichiers de \code{gs-shr}, \code{exemple.s} et \code{exemple.cfg} (→ \code{exemple.bin}, binaire brut pour \hex{\$00:2000}) ; \code{EmulatorVerified}, sauf \code{sw-shr640} : \code{TestedByVectors} (section~\ref{sec:asm-iigs}) \\
+  \code{rp6502-xram} & \code{rp6502/hw-m5-1bpp} à \code{hw-m5-8bpp}, \code{hw-m5c-1bpp} à \code{hw-m5c-8bpp}, \code{hw-m4-16bpp} (hors cahier) & \code{base.xram} (image XRAM pour \hex{\$10000} : frames de chaque sprite, puis une palette du mode~5 par palette du projet utilisée, blocs à adresses paires ; carte dans le manifeste) ; \code{EmulatorVerified} (section~\ref{sec:exp-rp6502}) \\
+  \code{rp6502-asm} & idem & \code{exemple.s} (65C02, ca65 \code{-{}-cpu 65C02}, paramètres en fin de source), \code{exemple.cfg} (ld65), \code{xram.bin} (octets de \code{rp6502-xram}), \code{exemple.rp6502} (ROM écrite par l'éditeur : programme précompilé, XRAM préchargée, vecteur RESET) ; \code{EmulatorVerified} (section~\ref{sec:asm-rp6502}) \\
+  \code{rp6502-basic} & idem (29~novembre 2026) & \code{base.bas} (Microsoft BASIC en texte, majuscules : \code{DATA} chargées en XRAM par \code{POKE 65508}, \code{xreg} par \code{POKE 65516}, \code{POKE 65519,1} et \code{WAIT 65522,128,128}, sous-programmes \emph{position} et \emph{image}, exemple) ; options \code{ligne}, \code{pas}, \code{exemple}, \code{data} ; \code{EmulatorVerified} (section~\ref{sec:basic-rp6502-archi}) \\
   \code{cpcplus-asic} & \code{cpc-plus/hw-sprite-x1}, \code{x2}, \code{x4} & \code{base.asp} (256 octets par frame), \code{base.pal} (30 octets : couleurs 1 à 15 du premier sprite) ; \code{EmulatorVerified} \\
   \code{cpcplus-cpr} & \code{cpc-plus/hw-sprite-x1}, \code{x2}, \code{x4} & \code{base.asp} (première frame), \code{base.pal}, \code{exemple.asm} (→ \code{exemple.cpr}) ; \code{EmulatorVerified} (jalon~3) \\
   \code{amiga-sprite} & \code{amiga-ocs/hw-sprite}, \code{hw-sprite-attached} & \code{base.spr} (une structure DMA par frame, ou une paire pair + impair en mode attaché) ; \code{EmulatorVerified} \\
@@ -3995,6 +4004,193 @@ peint la couleur $(3x + y) \bmod 16$ effacée là où $(x + y) \bmod 5 =
 \fichier{exemple.s} (section~\ref{sec:asm-a2-dhgr}). Statut :
 \code{EmulatorVerified} (cible \code{apple2}, section~\ref{sec:verif-a2}).
 
+\subsection{Picocomputer 6502 : image XRAM \code{rp6502-xram} et ROM \code{.rp6502} (hors cahier)}
+\label{sec:exp-rp6502}
+
+Références \code{[rp6502-vga]} et \code{[rp6502-asm]}
+\cite{rp6502-doc,rp6502-fw} ; ADR-051. Module
+\fichier{native/rp6502.rs} (\code{sprite\_formats::native::rp6502}),
+exporteurs \code{rp6502-xram}, \code{rp6502-asm}
+(section~\ref{sec:asm-rp6502}) et \code{rp6502-basic}
+(section~\ref{sec:basic-rp6502-archi}), dont le \code{supports} est la
+fonction privée \code{rp6502\_mode(machine, mode)} : \code{machine ==
+"rp6502"} et \code{profiles::rp6502::bits\_per\_pixel(mode)} défini, soit
+les neuf modes de la section~\ref{sec:mat-rp6502}. Contrairement aux
+autres machines, le format n'est pas un fichier par sprite mais
+\textbf{une image de la XRAM} : les sprites matériels du VGA lisent
+images, palettes et tableau directement dans cette mémoire de 64~Ko, et
+c'est elle que préchargent la ROM et le programme BASIC
+(figures~\ref{fig:rp6502} et~\ref{fig:rp6502-flow}).
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/fig-rp6502.tex}}
+  \caption[Picocomputer 6502 : couleur, pixels et paramètres]{Picocomputer
+    6502. En haut, le mot de couleur du VGA (\code{vga\_color}) ; au
+    milieu, l'empaquetage du mode~5 (\code{encode\_indexed}, vecteurs du
+    test \code{indexed\_packing\_msb\_first}) ; en bas, les paramètres du
+    programme d'exemple (\code{RbSetup}, \code{RbSprite},
+    \code{example\_params}) et les octets que le programme copie dans le
+    tableau des sprites, avec les valeurs réelles du second sprite du
+    projet de test \code{hw-m5c-4bpp} de \code{sprite-verify rp6502}.}
+  \label{fig:rp6502}
+\end{figure}
+
+\begin{itemize}
+  \item \textbf{mode~5} (\code{encode\_indexed(frame: \&Frame, bpp: u32,
+    t: Transparency) -> Result<Vec<u8>, FormatError>}) : lignes de haut en
+    bas, chacune sur \code{bytes\_per\_line(width, bpp)} $= \lceil w
+    \times bpp / 8 \rceil$ octets ; le pixel~$x$ occupe les bits
+    $8 - bpp - (x \cdot bpp \bmod 8)$ et suivants de l'octet $\lfloor x
+    \cdot bpp / 8 \rfloor$ : \textbf{pixel de gauche dans les bits de
+    poids fort}. Un pixel transparent vaut~0 (index de l'entrée
+    transparente). Refus : profondeur autre que 1, 2, 4 ou~8
+    (\code{Unsupported}, \enquote{\texttt{$n$ bits par pixel (1, 2, 4 ou
+    8)}}) ; index trop grand (\code{NotCompliant}, \enquote{\texttt{point
+    ($x$, $y$) : index $v$ > $2^{bpp}-1$}}) ;
+  \item \code{decode\_indexed(bytes: \&[u8], width: u32, height: u32,
+    bpp: u32) -> Result<Vec<u32>, FormatError>}, inverse du précédent
+    (\code{Corrupt}, \enquote{\texttt{$N$ octets au lieu de $M$}}, si la
+    longueur ne correspond pas) ;
+  \item \textbf{palette} (\code{palette\_words(codes: \&[HwColor], bpp:
+    u32) -> Vec<u8>}) : $2^{bpp}$ mots petit-boutistes
+    \code{vga\_color(code, i != 0)} ; l'entrée~0 est écrite \textbf{sans}
+    alpha (convention de l'éditeur, section~\ref{sec:mat-rp6502}), les
+    entrées absentes de la palette du projet valent~0 ;
+  \item \textbf{mode~4} (\code{encode\_direct(frame: \&Frame, t:
+    Transparency) -> Result<Vec<u8>, FormatError>}) : un mot par pixel,
+    lignes de haut en bas, \code{vga\_color(code, true)} pour un pixel
+    opaque, \hex{\$0000} pour un pixel transparent ; la couleur
+    \code{Rgba8} doit être un niveau exact sur 5~bits par composante
+    (\code{rgb555\_of(c: Rgba8) -> Result<u32, FormatError>} :
+    \code{reduce\_level} puis \code{expand\_level} doit redonner la
+    valeur), sinon \code{NotCompliant} (\enquote{\texttt{point ($x$, $y$)
+    : couleur ($r$, $g$, $b$) non représentable en RGB555}}) ;
+  \item \textbf{CRC} (\code{crc32(data: \&[u8]) -> u32}) : CRC-32 de zlib,
+    polynôme réfléchi \hex{\$EDB88320} ; \code{crc32(b"123456789")} $=$
+    \hex{\$CBF43926} (valeur de référence) ;
+  \item \textbf{ROM} (\code{rom(chunks: \&[(u32, \&[u8])]) -> Result<Vec<u8>,
+    FormatError>}) : format texte et binaire de \fichier{sdk.html}
+    (\enquote{ROM File Format}) : ligne \code{\#!RP6502}, puis
+    \code{\#>\$LLLLLLLL \$CCCCCCCC} (longueur et CRC du \emph{groupe}
+    qui suit, en-têtes de blocs compris), puis pour chaque bloc une ligne
+    \code{\$addr \$len \$crc} (adresse sur au moins 4~chiffres, longueur
+    sur~3) et les \code{len} octets bruts ; lignes terminées par
+    \code{\textbackslash r\textbackslash n}. Chaque zone est découpée en
+    blocs d'au plus 1\,024~octets sans franchir une frontière de 64~Ko.
+    Adresses admises : RAM du 6502 \hex{\$0000}--\hex{\$FEFF}, vecteurs
+    \hex{\$FFFA}--\hex{\$FFFF}, XRAM \hex{\$10000}--\hex{\$1FFFF}. Refus :
+    zone vide, zone hors de ces plages, vecteur RESET (\hex{\$FFFC})
+    absent (\enquote{\texttt{la ROM ne démarrerait pas}}).
+\end{itemize}
+
+\paragraph{Disposition de la XRAM (\code{rp6502\_layout}).} La fonction
+privée \code{rp6502\_layout(ctx, xram\_name)} de \fichier{export.rs}, commune
+aux trois exporteurs, rend une structure privée \code{RpLayout} (octets,
+\code{RbSetup}, \code{RbSprite} par sprite, manifeste, \code{records}).
+Dans l'ordre :
+
+\begin{enumerate}
+  \item pour chaque sprite, à une adresse \textbf{paire} (octet de
+    bourrage au besoin), ses frames consécutives (\code{scoped\_frames}),
+    toutes de même taille ; refus d'un sprite sans frame ou de plus de
+    255~frames ; en mode~5 standard, refus d'un sprite dont la taille
+    diffère de celle du premier (\enquote{\texttt{tous les sprites du mode
+    ont la taille $w$×$h$ (taille commune du tableau)}}), la taille étant
+    un réglage du tableau (OPTIONS) ;
+  \item en mode~5, une \textbf{palette par palette du projet utilisée}
+    (codes de \code{ColorContext::for\_sprite}), à une adresse paire :
+    deux sprites qui partagent une palette du projet partagent ses mots ;
+  \item l'adresse (paire) du \textbf{tableau des sprites}, entrées de
+    8~octets, ou~10 en mode~5 personnalisé ; images, palettes et tableau
+    doivent tenir dans les 65\,536~octets, avec au plus 255~sprites
+    (\enquote{\texttt{\dots{} la XRAM en a 65 536 (réduire frames, sprites
+    ou taille)}}).
+\end{enumerate}
+
+\noindent L'image écrite par \code{rp6502-xram} (\code{base.xram}) et
+\code{xram.bin} s'arrêtent \emph{avant} le tableau : celui-ci dépend des
+positions, que le programme d'exemple écrit au démarrage ; le programme
+BASIC, lui, l'ajoute à ses \code{DATA}. Les fiches \code{RbSprite}
+reçoivent les positions de \code{example\_positions} (canevas 320×240), la
+palette (mode~5) ou \code{log\_size} $= \log_2 w$ (mode~4), et, en mode~5
+personnalisé, \code{width\_height} $= (w/4 - 1) | (h/4 - 1) <{}< 4$ et
+des attributs réduits à la profondeur ($\log_2 bpp$, bits 0--2 ; miroirs
+et doublement à~0). Le registre OPTIONS vaut, en mode~5 standard,
+$\log_2 bpp | (\log_2 w - 3) <{}< 3$ (\hex{\$0A} pour 16×16 en 4~bits),
+\hex{\$38} en mode~5 personnalisé et~0 en mode~4 ; l'attente entre deux
+frames vaut $\mathrm{round}(60 / \mathit{fps})$ bornée à 1--255, d'après
+la première animation du premier sprite (8~images pour 8~images/s).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Vecteurs du Picocomputer 6502 (tests de
+    \fichier{native/rp6502.rs} et de \fichier{profiles/rp6502.rs}).}
+  \label{tab:vec-rp6502}
+  \begin{tabularx}{\linewidth}{@{}Xl@{}}
+    \toprule
+    Entrée & Sortie attendue \\
+    \midrule
+    4~bits, 3×2 : 1, 2, 3 / 15, 0, 7 & \hex{12 30 F0 70} ; relu à l'identique \\
+    1~bit, 8×1 : 1, 0, 0, 0, 0, 0, 0, 1 ; 2~bits, 4×1 : 3, 2, 1, 0 & \hex{81} ; \hex{E4} \\
+    index~4 en 2~bits (et profondeur~3) & \code{Err} \\
+    \code{palette\_words} de \hex{\$7C00}, \hex{\$001F}, \hex{\$03E0} en 2~bits & \hex{1F 00 20 F8 E0 07 00 00} \\
+    mode~4, 2×1 : rouge (255,~0,~0) opaque, transparent ; rouge 100 & \hex{3F 00 00 00} ; \code{Err} \\
+    \code{vga\_color} de rouge, vert, bleu (5~bits pleins) & \hex{\$003F}, \hex{\$07E0} (opaques), \hex{\$F800} (sans alpha) \\
+    \code{crc32("123456789")} ; \code{crc32("")} & \hex{\$CBF43926} ; 0 \\
+    \code{rom} : 3~octets en \hex{\$0200}, 1\,500 en \hex{\$10000}, RESET & blocs \code{\$0200 \$003}, \code{\$10000 \$400}, \code{\$10400 \$1DC}, \code{\$FFFC \$002} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Lecture de la palette : l'entrée~0 (\hex{\$7C00}, rouge plein dans le
+code de l'éditeur) donne \hex{\$001F}, rouge sans alpha ; l'entrée~1
+(bleu) donne \hex{\$F800 | \$20} ; l'entrée~3, absente, vaut~0. Pour un
+projet neuf en \code{hw-m5-4bpp} (sprite 16×16 à l'index~0, palette par
+défaut), les sorties réelles (29~novembre 2026) sont : \code{essai.xram}
+de 160~octets, 128~octets nuls (l'image) puis les 16~premières couleurs
+de \code{ANSI256} :
+
+\begin{lstlisting}[language={},caption={[Palette d'un export \code{rp6502-xram}]Octets
+  \hex{\$80}--\hex{\$9F} de \code{essai.xram} (projet neuf
+  \code{hw-m5-4bpp}, \code{xxd}).},label={lst:rp6502-palette}]
+00000080: 0000 3900 6006 7906 20e8 39c8 60ce 3ce7  ..9.`.y. .9.`.<.
+00000090: ef7b 3f00 e007 ff07 ebfa 3ff8 e0ff ffff  .{?.......?.....
+\end{lstlisting}
+
+\noindent soit noir sans alpha, puis rouge 205 ($r = 25$ : \hex{\$0039}),
+vert 205 (\hex{\$0660}), jaune, bleu 238 (\hex{\$E820}), magenta, cyan,
+gris 229 (\hex{\$E73C}), gris 127 (\hex{\$7BEF})\dots{} jusqu'au blanc
+(\hex{\$FFFF}). En \code{hw-m5c-4bpp}, le fichier est identique ; en
+\code{hw-m4-16bpp}, il fait 512~octets, 256~mots \hex{20 00} : un pixel
+neuf du mode~4 est noir \emph{opaque} (\code{default\_fill}, couleur
+directe sans alpha), donc alpha à~1. Le manifeste donne la carte des
+adresses ; extrait réel (même projet, \code{sprite-cli export -{}-format
+rp6502-xram}) :
+
+\begin{lstlisting}[language={},caption={[Contenu du manifeste \code{rp6502-xram}]Section
+  \enquote{Contenu} du manifeste d'un export \code{rp6502-xram} en
+  \code{hw-m5-4bpp} (sortie réelle de \code{sprite-cli}).},label={lst:manifest-rp6502}]
+essai.xram : 160 octets à charger en XRAM $0000 (adresse ROM $10000 ; « rp6502.py create … -a 0x10000 essai.xram »)
+Mode 5 du VGA : 4 bit(s) par pixel, pixel de gauche dans les bits de poids fort, lignes alignées sur l'octet ; palette de 16 mots de 16 bits par sprite, entrée 0 sans alpha (transparente)
+sprite « sprite1 » : 16×16, 1 frame(s) de 128 octets, image de la frame 0 en XRAM $0000
+  frame #0   sprite1/défaut/0                 décalage      0 (0x0000), 128 octets
+palette 0 : 16 mots en XRAM $0080
+tableau des sprites (écrit par le programme) en XRAM $00A0 : 1 entrée(s) de 8 octets ; xreg 1, 0, $01, 5, $0A, $00A0, 1, plan 0
+\end{lstlisting}
+
+\noindent En mode~5 personnalisé, la première ligne de format devient
+\enquote{\texttt{Mode 5 du VGA (personnalisé) : \dots}} et le tableau a
+des entrées de 10~octets (\texttt{xreg 1, 0, \$01, 5, \$38, \dots}) ; en
+mode~4, \enquote{\texttt{Mode 4 du VGA : un mot de 16 bits par pixel,
+petit-boutiste (rouge bits 0–4, alpha bit 5, vert 6–10, bleu 11–15),
+lignes de haut en bas}}, sans ligne de palette, et le tableau suit
+l'image en \hex{\$0200}. \code{records} donne le début de chaque frame
+dans le fichier ; les générateurs de code (\code{code-c},
+\code{code-rust}, \code{code-python}) s'appuient sur \code{rp6502-xram},
+premier exporteur natif des modes. Statut : \code{EmulatorVerified}
+(cible \code{rp6502}, section~\ref{sec:verif-rp6502}).
+
 \subsection{PC moderne : données brutes}
 \label{sec:pc-format}
 
@@ -7143,6 +7339,145 @@ octets.}}) : c'est le cas des très grands sprites, un écran entier
 \hex{78 8D 01 C0 AD 57 C0} (\code{sei}, \code{sta \$C001}, \code{lda
 \$C057}) (mesure du 26~novembre 2026).
 
+\subsection{Picocomputer 6502 : programme 65C02 \code{rb} et ROM \code{exemple.rp6502} (hors cahier)}
+\label{sec:asm-rp6502}
+
+Exporteur \code{rp6502-asm} (ADR-051, référence \code{[rp6502-asm]}). Il
+n'y a pas de routine de tracé : les sprites sont \emph{matériels}, et le
+programme se borne à configurer le VGA et à réécrire, à chaque
+échéance, le pointeur d'image de chaque entrée du tableau. Processeur
+\textbf{W65C02S} (instructions 65C02 : \code{STZ}, \code{BRA},
+\code{PHX}/\code{PLX}, \code{PHY}/\code{PLY}, \code{INC A}), assembleur
+\textbf{ca65} (cc65, \code{-{}-cpu 65C02}) et éditeur de liens
+\textbf{ld65} avec la configuration \code{RB\_CFG} (binaire brut chargé
+en \code{RB\_ORG} $=$ \hex{\$0200}). Le ca65~2.19 d'Ubuntu n'a pas la
+cible \code{rp6502} du SDK officiel, d'où cette configuration propre
+(décision consignée dans \code{[rp6502-asm]}). Surtout, l'export
+\textbf{n'appelle aucun outil} : la source \code{RB\_SOURCE} est assemblée
+une fois pour toutes en \code{RB\_CODE} (313~octets), comparé à
+l'assemblage de ca65 et ld65 par le test
+\code{example\_code\_matches\_ca65} (section~\ref{sec:asm-tests}), et la
+ROM est écrite par l'éditeur (\code{example\_rom}). Fichiers produits :
+
+\begin{itemize}
+  \item \fichier{exemple.s} : \code{RB\_SOURCE} suivie des paramètres en
+    directives \code{.byte} (16 par ligne), après l'étiquette
+    \code{rb\_params:} ; l'assembler donne exactement le bloc de
+    programme de la ROM (constaté le 29~novembre 2026 sur l'export de
+    test \code{hw-m5c-4bpp} : 353~octets identiques) ;
+  \item \fichier{exemple.cfg} : \code{RB\_CFG} ;
+  \item \fichier{xram.bin} : les octets de \code{rp6502-xram} (le test
+    \code{rp6502\_exports} exige l'identité) ;
+  \item \fichier{exemple.rp6502} : \code{example\_rom(setup, sprites,
+    xram)}, soit \code{rom} sur trois zones : \code{RB\_CODE} suivi de
+    \code{example\_params} en \hex{\$0200}, l'image XRAM en
+    \hex{\$10000} (XRAM \hex{\$0000}), et le vecteur RESET \hex{00 02}
+    en \hex{\$FFFC}. Elle se lance par \code{rp6502-emu exemple.rp6502},
+    ou par \code{LOAD} sur le Picocomputer depuis la clé USB ; le
+    manifeste donne aussi la commande équivalente du SDK officiel
+    (\code{rp6502.py create -a 0x0200 -r 0x0200 -o exemple.rp6502
+    exemple.bin -a 0x10000 xram.bin}), non employée par l'éditeur.
+\end{itemize}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Registres de la RIA employés par \code{rb} (constantes de
+    \code{RB\_SOURCE}, \fichier{ria.html} et \fichier{api.html}) et leurs
+    adresses décimales pour le programme BASIC.}
+  \label{tab:rp6502-ria}
+  \begin{tabularx}{\linewidth}{@{}llX@{}}
+    \toprule
+    Registre & Adresse & Rôle \\
+    \midrule
+    \code{RIA\_VSYNC} & \hex{\$FFE3} (65507) & compteur de trames, incrémenté à chaque image (60~Hz) \\
+    \code{RIA\_RW0} & \hex{\$FFE4} (65508) & lecture ou écriture d'un octet de XRAM à \code{ADDR0}, puis \code{ADDR0 += STEP0} \\
+    \code{RIA\_STEP0} & \hex{\$FFE5} (65509) & pas du portail~0 (signé ; ici~1) \\
+    \code{RIA\_ADDR0} & \hex{\$FFE6}--\hex{\$FFE7} (65510--65511) & adresse XRAM du portail~0, octet faible d'abord \\
+    \code{RIA\_XSTACK} & \hex{\$FFEC} (65516) & pile des arguments de l'appel système \\
+    \code{RIA\_OP} & \hex{\$FFEF} (65519) & numéro de l'appel (\code{RIA\_OP\_XREG} $=$ \hex{\$01}) ; l'écriture le lance \\
+    \code{RIA\_SPIN} & \hex{\$FFF1} & attente de la fin de l'appel (\code{JSR}/\code{JMP}) ; en BASIC, bit~7 de \code{BUSY} (\hex{\$FFF2}, 65522) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Déroulement.} Les variables sont en page zéro (\code{rb\_ptr}
+\hex{\$00} : fiche courante ; \code{rb\_xa} \hex{\$02} : adresse XRAM
+dans le tableau ; \code{rb\_n} \hex{\$04} : compteur et temporaire ;
+\code{rb\_wait} \hex{\$06} : attente). Le programme :
+
+\begin{enumerate}
+  \item \code{SEI}, \code{CLD}, pile en \hex{\$01FF} ;
+  \item \textbf{canevas} : \code{xreg 1, 0, \$00, 1} (320×240) ; les octets
+    du périphérique (1), du canal (0) et du registre (\hex{\$00}) sont
+    empilés sur \code{XSTACK}, puis la valeur sur 16~bits \emph{octet fort
+    d'abord}, comme la macro \code{xreg} de \fichier{rp6502.inc} ;
+    \code{rb\_xreg} écrit \code{RIA\_OP\_XREG} dans \code{RIA\_OP} et
+    saute à \code{RIA\_SPIN}, qui revient à l'appelant ;
+  \item \textbf{tableau} : \code{ADDR0} $=$ adresse du tableau
+    (\code{rb\_params+4}), \code{STEP0} $= 1$ ; pour chaque fiche, ses
+    \code{rb\_params+3} premiers octets (8 ou~10) sont écrits dans
+    \code{RW0} : l'entrée du tableau \emph{est} le début de la fiche
+    (figure~\ref{fig:rp6502}) ;
+  \item \textbf{mode} : \code{xreg 1, 0, \$01, mode, options, tableau,
+    nombre, plan, début, fin}, chaque valeur sur 16~bits ; plan, début
+    et fin à~0 (plan~0, sprites sur toute la hauteur) ;
+  \item \textbf{animation} : boucle sans fin ; \code{rb\_params+6}
+    changements de \code{RIA\_VSYNC} sont attendus, puis \code{rb\_step}
+    avance la frame courante de chaque fiche (+13, ramenée à~0 au-delà du
+    nombre de frames +12), calcule image $=$ frame~0 (+14) $+$ frame
+    $\times$ taille (+10) par additions successives, la range en +4/+5 et
+    l'écrit dans les octets +4 et +5 de l'entrée par le portail~0
+    (\code{rb\_xa} avance de la taille d'entrée à chaque sprite).
+\end{enumerate}
+
+\noindent Registres altérés : A, X, Y, P, la pile et les octets
+\hex{\$00}--\hex{\$06} de la page zéro ; il n'y a pas de convention
+d'appel, le programme prenant la machine au RESET et ne rendant pas la
+main. Positionnement au point près (coordonnées signées sur 16~bits du
+canevas, \code{example\_positions} depuis (8,~8)), sans masque logiciel :
+la transparence est l'alpha des couleurs. Les fiches et l'en-tête sont
+produits par \code{example\_params(setup: \&RbSetup, sprites:
+\&[RbSprite]) -> Result<Vec<u8>, FormatError>} : 8~octets puis 16 par
+sprite, refus d'un tableau vide ou de plus de 255~sprites, d'une adresse
+de tableau impaire, d'une taille d'entrée autre que 8 ou~10, d'un
+sprite sans frame ; l'attente est portée à au moins~1. Le test
+\code{example\_parameters\_and\_positions} en fixe le vecteur : pour
+\code{RbSetup \{mode: 5, options: 0x0A, entry\_size: 8, table: 0x0120,
+delay: 30\}} et un sprite en $(40, -2)$, image \hex{\$0080}, palette
+\hex{\$0100}, 128~octets par frame, 2~frames, l'en-tête vaut
+\hex{05 0A 01 08 20 01 1E 00} et la fiche \hex{28 00 FE FF 80 00 00 01
+00 00 80 00 02 00 80 00} ; \code{example\_positions([(16,16), (300,20),
+(16,32)], (320, 240))} rend (8,~8), (8,~32), (8,~60) (passage à la ligne
+quand la largeur est atteinte, ligne de la hauteur de son plus grand
+sprite).
+
+\paragraph{Exemple réel.} Pour le projet de test \code{hw-m5c-4bpp} de
+\code{sprite-verify rp6502} (sprites 12×20 et 24×8, deux frames, deux
+palettes, 0,25~image/s), \fichier{exemple.s} se termine par
+
+\begin{lstlisting}[language={},caption={[Paramètres d'un export \code{rp6502-asm}]Fin de
+  \fichier{exemple.s} d'un export \code{rp6502-asm} en \code{hw-m5c-4bpp}
+  (\fichier{target/verify/rp6502/m5c-4bpp}, 29~novembre 2026).},label={lst:rp6502-params}]
+rb_params:
+        .byte $05,$38,$02,$0A,$F0,$01,$F0,$00,$08,$00,$08,$00,$00,$00,$B0,$01
+        .byte $42,$02,$78,$00,$02,$00,$00,$00,$1C,$00,$08,$00,$F0,$00,$D0,$01
+        .byte $15,$02,$60,$00,$02,$00,$F0,$00
+\end{lstlisting}
+
+\noindent soit mode~5, OPTIONS \hex{\$38}, 2~sprites, entrées de
+10~octets, tableau en \hex{\$01F0}, attente 240~images ; premier sprite
+en (8,~8), image \hex{\$0000}, palette \hex{\$01B0}, \hex{\$42} = 12×20,
+profondeur~2 (4~bits), 120~octets par frame, 2~frames ; second sprite
+décrit à la figure~\ref{fig:rp6502}. La ROM (951~octets) a les blocs
+\code{\$0200 \$161} (313 + 40~octets), \code{\$10000 \$1F0} (496~octets
+de XRAM) et \code{\$FFFC \$002} (figure~\ref{fig:rp6502-flow}). Pour un
+projet neuf (un sprite), le bloc de programme fait \hex{\$151}
+$= 313 + 24$~octets et la ROM 599~octets en \code{hw-m5-4bpp} et en
+\code{hw-m5c-4bpp} (160~octets de XRAM), 951 en \code{hw-m4-16bpp}
+(512~octets de XRAM, paramètres \hex{04 00 01 08 00 02 08 00} : mode~4,
+OPTIONS~0, tableau en \hex{\$0200}). Statut : \code{EmulatorVerified}
+(cible \code{rp6502}, section~\ref{sec:verif-rp6502}).
+
 \subsection{Assemblage vérifié par les tests}
 \label{sec:asm-tests}
 
@@ -7300,6 +7635,23 @@ routine et le programme n'utilisent aucune instruction propre au Z80. Sans
 \code{sjasmplus}, il réussit sans rien vérifier (\enquote{\texttt{sjasmplus
 absent : assemblage non vérifié}}) ; sjasmplus 1.21.0 était installé lors
 de la mesure du chapitre~\ref{chap:tests}.
+
+Le programme du Picocomputer 6502 (hors cahier, 29~novembre 2026) n'est
+pas assemblé à l'export : \code{example\_code\_matches\_ca65}
+(\fichier{native/rp6502.rs}) écrit \code{RB\_SOURCE} et \code{RB\_CFG}
+dans un répertoire temporaire, lance \code{ca65 -{}-cpu 65C02 -o rb.o
+rb.s} puis \code{ld65 -C rb.cfg -o rb.bin rb.o} (codes de sortie nuls
+exigés) et exige \fichier{rb.bin} \emph{identique} à \code{RB\_CODE} ;
+\code{ca65} est cherché dans le \code{PATH} seulement, et son absence
+saute la comparaison (\enquote{\texttt{ca65 absent : code non
+comparé}}). \code{export::tests::rp6502\_exports} vérifie, pour six
+modes, les quatre fichiers, l'identité de \fichier{xram.bin} et du
+\code{.xram}, une longueur paire, l'en-tête \code{\#!RP6502} suivi de
+\code{\#>\$}, les blocs \code{\$0200} et \code{\$FFFC \$002}, et le
+premier octet des paramètres (\hex{\$04} ou \hex{\$05}) ; en mode~5
+personnalisé, \hex{\$05,\$38,\$01,\$0A}. Lors de la mesure du
+29~novembre 2026, \code{ca65 V2.18} (paquet Ubuntu 2.19-1) était
+installé : la comparaison a eu lieu.
 
 \input{chapters/07-exports-basic}
 

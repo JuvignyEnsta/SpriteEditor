@@ -52,7 +52,8 @@ modifications des sprites.
     512×256 ou 256×256 pour le Sinclair QL en MODE~4 ou MODE~8 ;
     140×192 points logiques pour l'Apple~//e en haute et double haute
     résolution, 40×48 ou 80×48 blocs en basse ou double basse résolution,
-    et 320×200 ou 640×200 (mode 640) pour l'Apple IIGS ;
+    et 320×200 ou 640×200 (mode 640) pour l'Apple IIGS ; 320×240 pour le
+    Picocomputer 6502 ;
     320×200 pour le PC moderne, qui n'a pas d'écran
     défini).
     Elle n'est pas modifiable.
@@ -66,7 +67,13 @@ Sous ces commandes, une ligne rappelle les limites du mode, par exemple
 devant (priorité la plus haute).} Pour le Spectrum et les Thomson en mode
 attributs, elle indique \enquote{Écran à attributs : le color clash est
 vérifié sur l'image assemblée.} Pour le Spectrum Next : \enquote{Limites :
-128 sprites, 100 par ligne, taille commune.}
+128 sprites, 100 par ligne, taille commune.} Pour le Picocomputer 6502 en
+mode~5 standard : \enquote{Limites : nombre de sprites non fixé, taille
+commune. Le placement 1 est devant (priorité la plus haute).} (sans
+\enquote{taille commune} en mode~5 personnalisé et en mode~4). Sur cette
+machine, cette phrase sur le placement~1 ne
+correspond pas au matériel, où le sprite suivant du tableau est devant
+(section~\ref{sec:rp6502}).
 
 \subsection{La liste des placements}
 
@@ -198,7 +205,10 @@ entièrement hors de l'écran est ignoré par les règles de limites.
 \end{longtable}
 
 Aucune limite par ligne n'est appliquée au C64 (ses 8 sprites peuvent partager
-une ligne), au CPC Plus (aucune limite documentée par la spécification de
+une ligne), au Picocomputer 6502 (ni nombre de sprites ni limite par
+ligne : seul le matériel a un budget de temps par ligne, non modélisé ;
+en mode~5 standard, la scène vérifie la taille commune,
+\id{scene.uniform-size}), au CPC Plus (aucune limite documentée par la spécification de
 l'ASIC \cite{cpcplus-arnold}) ni à l'Amiga (les 8 canaux de sprites peuvent
 partager une ligne, simples ou attachés). Pour le CPC, les modes logiciels
 du CPC Plus, les modes bitmap du MSX2, du MSX2+ et du turbo~R (SCREEN~5

@@ -6,7 +6,7 @@
   \node[flowstep=7.0cm, below=of d0] (s1) {\textbf{1. Références} : pour chaque placement $i$\\\texttt{sprite\_by\_id(pl.sprite)}, puis \texttt{animations[anim].frames[frame]}};
   \node[flowstep=7.0cm, below=of s1] (s2) {\texttt{rect = (at, taille du sprite)} ;\\retenu (\texttt{placed}) si \texttt{rect} coupe la scène};
   \node[flowdec, below=of s2] (d1) {\texttt{mode.limits}\\présent ?};
-  \node[flowstep=7.0cm, below=of d1] (s3) {\textbf{2. Limites} : \texttt{placed.len() > max\_sprites} ?\\\texttt{per\_line} : pour chaque ligne $y$, nombre de rectangles\\qui la couvrent (\emph{toute} la hauteur, pixels transparents compris)\\\texttt{uniform\_size} : premier placement de taille différente};
+  \node[flowstep=7.0cm, below=of d1] (s3) {\textbf{2. Limites} : \texttt{Some(max\_sprites)} et \texttt{placed.len() > max\_sprites} ?\\\texttt{per\_line} : pour chaque ligne $y$, nombre de rectangles\\qui la couvrent (\emph{toute} la hauteur, pixels transparents compris)\\\texttt{uniform\_size} : premier placement de taille différente};
   \node[flowdec, below=of s3] (d2) {\texttt{attribute\_block()}\\présent ?};
   \node[flowstep=7.0cm, below=of d2] (s4) {\textbf{3. Attributs} : $x$ ou $y$ non multiple du bloc ?};
   \node[flowstep=7.0cm, below=of s4] (s5) {\texttt{composite\_clash} : image assemblée (placements du dernier\\au premier, le premier peint en dernier = devant), palette\\des codes rencontrés, \texttt{block\_issues(screen\_constraint, …)}};

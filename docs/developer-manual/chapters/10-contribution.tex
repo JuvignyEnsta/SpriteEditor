@@ -346,9 +346,11 @@ sprites logiciels : un sprite matériel ne touche pas l'écran.
 \label{sec:limitations}
 
 \begin{itemize}
-  \item vingt-neuf machines éditables (les vingt-deux familles du cahier,
-    plus le Sinclair QL, l'Apple //e et l'Apple IIGS ajoutés hors cahier),
-    103 modes (au
+  \item trente machines éditables (les vingt-deux familles du cahier,
+    plus le Sinclair QL, l'Apple //e, l'Apple IIGS et le Picocomputer 6502
+    ajoutés hors cahier), 112 modes au décompte de \code{cargo run -q -p
+    sprite-cli -{}- profiles} du 29~novembre 2026, soit les 103 suivants et
+    les neuf du Picocomputer (103 au
     compte de \fichier{support-matrix.md} et de \code{cargo run -q -p
     sprite-cli -{}- profiles} du 28 novembre 2026, après l'ouverture des
     sprites matériels, puis des modes bitmap SCREEN~5 à~8 et de
@@ -404,7 +406,17 @@ sprites logiciels : un sprite matériel ne touche pas l'écran.
     ADR-048), et en super haute résolution 640×200 (16~entrées, 4~couleurs
     par colonne selon sa sous-palette, répartition d'Apple, largeurs et
     positions par 4~points, SCB \hex{\$80}, export validé par tests,
-    ADR-049).
+    ADR-049) ; Picocomputer 6502, hors cahier, sprites matériels des
+    modes~5 (1, 2, 4 ou 8~bits, taille commune carrée de 8 à 512, ou
+    rectangles personnalisés de 4 à 64 par pas de~4, une palette RGB555 par
+    sprite, entrée~0 transparente par convention de l'éditeur) et~4
+    (RGB555 par pixel, masque = alpha, carrés de 1 à~128) du VGA, figé sur
+    la version v0.44, canevas 320×240 et plan~0 seulement, sans sprites
+    affines, miroirs ni doublement, sans tuiles, bitmap ni texte, sans
+    contrôle de la limite de débit par ligne (publiée pour le FPGA
+    seulement, non émulée), couleurs affichées par arrondi et non par la
+    réplication des bits de l'émulateur (écart d'au plus~1 par composante,
+    ADR-051).
     Plus aucune famille du catalogue n'est seulement \enquote{prévue}
     (\code{planned::MACHINES} est vide) ; restent non éditables les modes de
     \code{planned::} : modes
@@ -1606,9 +1618,22 @@ un serveur Xephyr commun) et, du \textbf{jalon~5} (en cours d'après le
     dans \crate{sprite-formats}, deux dans \crate{sprite-verify}), soit
     390 au total ($383 + 7$ ; exécution complète de \code{cargo test
     -{}-workspace} le 29~novembre 2026, après le correctif
-    d'\code{eb\_map}, 0~échec, tableau~\ref{tab:test-counts})
+    d'\code{eb\_map}, 0~échec)
     (sections~\ref{sec:basic-ep-archi}, \ref{sec:basic-ep-tests}
-    et~\ref{sec:basic-ep-verif}).
+    et~\ref{sec:basic-ep-verif}) ;
+  \item Picocomputer 6502, hors cahier (29~novembre 2026, commits
+    \code{721daa2}, \code{76c5978} et \code{0b8acec}, ADR-051) : profil
+    \code{rp6502} à neuf modes, \code{SizeRule::Grid},
+    \code{HardwareLimits::max\_sprites} facultatif ; exports
+    \code{rp6502-xram}, \code{rp6502-asm} (programme 65C02 précompilé
+    comparé à ca65, ROM \code{.rp6502} écrite par l'éditeur) et
+    \code{rp6502-basic} (famille~D, sans code machine), vérifiés dans
+    RP6502-EMU v0.44 sans fenêtre, 0~pixel différent ; 77~exporteurs ;
+    16~tests de plus, soit 406 au total (exécution complète de
+    \code{cargo test -{}-workspace} le 29~novembre 2026, 0~échec,
+    tableau~\ref{tab:test-counts}) (sections~\ref{sec:mat-rp6502},
+    \ref{sec:exp-rp6502}, \ref{sec:asm-rp6502},
+    \ref{sec:basic-rp6502-archi} et~\ref{sec:verif-rp6502}).
 \end{itemize}
 
 Restent pour le jalon~5, d'après le \fichier{README.md} et l'état réel du
@@ -1671,7 +1696,12 @@ code :
     verts et rouges, ou des paires du MODE~8, dans chaque mot ; ADR-041
     l'a écartée pour l'instant), programme QL qui rende la main au BASIC ;
     programmes Apple IIGS et //e qui rendent la main au moniteur ;
-    réexamen de l'octet voisin dans \code{repair\_hgr}.
+    réexamen de l'octet voisin dans \code{repair\_hgr} ; Picocomputer
+    6502 : sprites affines du mode~4 (matrice 8.8), miroirs et doublement
+    du mode~5 personnalisé, choix du plan et du canevas, modes de tuiles,
+    de bitmap et de texte du VGA, choix de l'entrée transparente du mode~5
+    (aujourd'hui l'entrée~0), exports de scène (positions du tableau tirées
+    d'une scène plutôt que d'\code{example\_positions}).
   \item[Vérification] niveaux de la palette de SCREEN~10/11 (règle
     $v \ll 2 \mid v \gg 1$ mesurée dans openMSX seulement) et cartouches
     YJK, SCREEN~10/11 et de sprites sur un MSX2+ ou un turbo~R
@@ -1699,7 +1729,11 @@ code :
     automatique plus robuste (attente sur l'état du BASIC plutôt qu'un
     délai fixe) ; programme IS-BASIC sur Enterprise~64 ou sous une autre
     version d'EXOS (autre adresse de \code{CODE}), documentation de
-    \code{@@ADDR}, Enterprise réel ; décodeur indépendant des \fichier{.iff} HAM8 (ou
+    \code{@@ADDR}, Enterprise réel ; Picocomputer 6502 réel
+    (RP6502-PICO, RP6502-FPGA), limite de débit des sprites par ligne,
+    nouvelle version du micrologiciel (le profil est figé sur la v0.44) ;
+    affichage des couleurs du RP6502 par réplication des bits dans
+    l'éditeur, comme l'émulateur ; décodeur indépendant des \fichier{.iff} HAM8 (ou
     \code{ilbmtoppm} corrigé) ; instantanés
     pour vérification manuelle dans Retro Virtual Machine.
   \item[Exports BASIC] la première tranche de la proposition (§~4) est
@@ -1717,7 +1751,9 @@ code :
     MO5, TO7/70, TO8 et TO9, section~\ref{sec:basic-thomson-archi} ; le
     TO7 d'origine n'est pas proposé), puis le DAI (famille~A, \code{MODE
     1} à~6, section~\ref{sec:basic-dai-archi}), puis l'Enterprise
-    (famille~A, PIXEL et LPIXEL, section~\ref{sec:basic-ep-archi}).
+    (famille~A, PIXEL et LPIXEL, section~\ref{sec:basic-ep-archi}), puis
+    le Picocomputer 6502 (famille~D, sans code machine,
+    section~\ref{sec:basic-rp6502-archi}).
     Restent la double haute
     résolution de l'Apple //e en BASIC (effacement de la page auxiliaire
     par une routine du bloc), plans combinés par OU des scènes MSX2 dans la

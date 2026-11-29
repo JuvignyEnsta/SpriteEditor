@@ -158,6 +158,13 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     PIXEL et LPIXEL (2, 4, 16 et 256~couleurs), pas pour le mode ATTRIBUTE
     (\id{sw-attr}), pour lequel aucune instruction \texttt{GRAPHICS} n'a
     été essayée (section~\ref{sec:basic-ep}).
+  \item[Programme BASIC du Picocomputer 6502 : fichier introuvable, rien
+    ne s'affiche] Dans l'émulateur, lancez l'interpréteur avec le
+    programme installé, \texttt{rp6502-emu basic.rp6502 -{}-install
+    balle.bas}, puis \texttt{RUN ":balle.bas"} (avec le
+    \texttt{:}) ; l'écran ne passe aux sprites qu'après le chargement des
+    \texttt{DATA}. Les numéros de sprite et de frame ne sont pas contrôlés
+    par les sous-programmes (section~\ref{sec:basic-rp6502-depannage}).
   \item[Programme BASIC Thomson : \enquote{?OM Error}, menu, caractère
     perdu] Le programme demande le BASIC~1.0 (touche~2 du menu du TO8,
     touche~4 du TO9) ; avec la simulation du clavier de dcmoto, un
@@ -438,6 +445,30 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     d'affichage (\texttt{\&BF9F} dans le programme d'exemple, quel que
     soit le mode, sous ses 4 lignes de service de 24 octets), et \texttt{C} la largeur en \emph{champs}, pas en points
     (section~\ref{sec:sauv-dai}).
+  \item[Picocomputer 6502 : l'entrée~0 de la palette ne s'affiche pas]
+    C'est voulu : en mode~5, l'entrée~0 de chaque palette est exportée
+    sans alpha, donc transparente (convention de l'éditeur, comme les
+    palettes intégrées du micrologiciel ; section~\ref{sec:rp6502}).
+    Mettez le noir opaque dans une autre entrée.
+  \item[Picocomputer 6502 : \id{project.uniform-size}, export refusé]
+    En mode~5 standard (\id{hw-m5-*}), tous les sprites ont la taille du
+    tableau. Donnez-leur une taille commune, ou convertissez le projet en
+    mode~5 personnalisé (\id{hw-m5c-*}) ou en mode~4, où chaque sprite a
+    sa taille (section~\ref{sec:rp6502}).
+  \item[Picocomputer 6502 : comment lancer \fichier{exemple.rp6502} ?]
+    Dans l'émulateur officiel : \lstinline{rp6502-emu exemple.rp6502}. La
+    ROM contient le programme et la XRAM ; aucun assembleur n'est
+    nécessaire. Sur un vrai Picocomputer, copiez-la sur la clé USB et
+    chargez-la par \texttt{LOAD} (non essayé ; section~\ref{sec:sauv-rp6502}).
+  \item[Picocomputer 6502 : des sprites manquent sur le matériel réel]
+    Cas non essayé, mais possible : l'émulateur affiche tous les sprites,
+    alors que le matériel a un budget de temps par ligne que l'éditeur ne
+    vérifie pas (section~\ref{sec:rp6502}). Réduisez le nombre ou la
+    taille des sprites qui partagent les mêmes lignes.
+  \item[Picocomputer 6502 : \enquote{taille \ldots{} non permise par le
+    mode}] Mode~5 standard : carrés de 8 à 256 (512 en 1 et 2~bits) ;
+    mode~5 personnalisé : largeur et hauteur de 4 à 64 par pas de~4 ;
+    mode~4 : carrés de 1 à 128 (puissances de~2).
   \item[Sinclair QL : la palette ne se modifie pas]
     C'est voulu : les deux modes du QL ont une palette imposée, les
     4 couleurs du MODE~4 (noir, rouge, vert, blanc) ou les 8 du MODE~8
@@ -1141,8 +1172,8 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
 
 \begin{itemize}
   \item \textbf{Les vingt-deux familles du cahier sont éditables}, ainsi
-    que le Sinclair QL, l'Apple~//e et l'Apple IIGS, ajoutés hors cahier
-    (29 profils, 103 modes) : PC
+    que le Sinclair QL, l'Apple~//e, l'Apple IIGS et le Picocomputer 6502,
+    ajoutés hors cahier (30 profils, 112 modes) : PC
     moderne, PC MCGA/VGA (mode 13h), ZX Spectrum, ZX Spectrum Next (sprites
     matériels), Commodore~64 (sprites matériels), Amstrad CPC (modes 0, 1,
     2), MSX1, TI-99/4A, MSX2 (sprites matériels et SCREEN~5 à~8), MSX2+ et
@@ -1154,7 +1185,7 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     et 13), Oric-1/Atmos (HIRES), Thomson (MO5, TO7, TO7/70, TO8, TO9) et
     Enterprise 64/128 (modes PIXEL, LPIXEL et ATTRIBUTE) et DAI (modes graphiques 528, 352, 176 et
     88 points) ; Sinclair QL (MODE~4 et MODE~8) ; Apple~//e (haute, basse, double basse
-    et double haute résolution) ; Apple IIGS (super haute résolution 320×200, palette unique, une palette par ligne ou mode remplissage, et 640×200). Aucune famille n'a plus le statut \enquote{prévue}.
+    et double haute résolution) ; Apple IIGS (super haute résolution 320×200, palette unique, une palette par ligne ou mode remplissage, et 640×200) ; Picocomputer 6502 (sprites matériels des modes~4 et~5 du VGA). Aucune famille n'a plus le statut \enquote{prévue}.
   \item \textbf{Modes non éditables des machines prises en charge}
     (statut \enquote{prévu}) : VGA 12h et mode~X ; sprites logiciels du
     C64 ; overscan du CPC et du CPC Plus ; SCREEN~2 du MSX1 ; SCREEN~2
@@ -1282,6 +1313,19 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     (binaire brut pour \texttt{\$00:2000}) n'est ni fourni ni vérifié ;
     vérifié dans MAME seulement (ROM~01 et ROM~03, code écrit directement
     en mémoire).
+  \item \textbf{Picocomputer 6502} : profil figé sur la version v0.44 du
+    micrologiciel et de l'émulateur ; modes~4 et~5 du VGA seulement (ni
+    tuiles, ni bitmap, ni caractères, ni sprites affines, ni miroirs ou
+    doublement du mode~5 personnalisé) ; canevas 320×240 et plan~0
+    seulement dans les exports ; transparence du mode~5 par l'entrée~0 de
+    chaque palette (convention de l'éditeur, alors que le matériel
+    admettrait toute entrée) ; aucune limite par ligne vérifiée
+    (l'émulateur affiche tout) ; la fenêtre des scènes montre le
+    placement~1 devant, alors que sur la machine le sprite suivant du
+    tableau est devant, et les exports ignorent les scènes ; programmes
+    d'exemple qui ne rendent pas la main (ROM) ; vérifié dans RP6502-EMU
+    seulement (ROM écrite par l'éditeur ; programme BASIC installé sur le
+    disque de l'émulateur), ni sur RP6502-PICO, ni sur RP6502-FPGA.
   \item \textbf{Amiga} : pas de réutilisation verticale d'un canal, ni de
     sprites superhires (ECS) ou haute résolution (SPRES de l'AGA), ni de
     doublement de ligne (SSCAN2). L'éditeur ne sait pas quelle paire de

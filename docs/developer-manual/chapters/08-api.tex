@@ -2826,6 +2826,163 @@ de remplissage étant conservée pour les lignes 320), et donne à
 \code{run\_scb} enchaîne quatre cas, dont \code{test\_project\_640(false)}
 et \code{test\_project\_640(true)} (section~\ref{sec:verif-iigs}).
 
+\section{Picocomputer 6502, modes 4 et~5 du VGA (hors cahier)}
+\label{sec:api-rp6502}
+
+Le Picocomputer 6502, ajouté le 29~novembre 2026 à la demande de
+l'utilisateur (ADR-051), expose quatre briques
+(sections~\ref{sec:mat-rp6502}, \ref{sec:exp-rp6502},
+\ref{sec:asm-rp6502} et~\ref{sec:basic-rp6502-archi}) :
+
+\begin{itemize}
+  \item \code{sprite\_hardware::profiles::rp6502} : \code{MODES:
+    \&[ModeProfile]} (neuf modes), \code{ANSI256: [u32; 256]} (palette
+    intégrée, codes de l'éditeur), \code{vga\_color(code: u32, opaque:
+    bool) -> u16} et \code{bits\_per\_pixel(mode\_id: \&str) ->
+    Option<u32>} (1, 2, 4, 8, 16 ou \code{None} hors du RP6502) ; dans
+    \code{sprite\_hardware::model}, la variante \code{SizeRule::Grid
+    \{step, min, max\}}, le champ \code{HardwareLimits::max\_sprites:
+    Option<u32>} et la méthode \code{HardwareLimits::count\_label() ->
+    String} ; \code{convert::fit\_size} traite \code{Grid} ;
+  \item \code{sprite\_formats::native::rp6502} : \code{bytes\_per\_line},
+    \code{encode\_indexed}, \code{decode\_indexed},
+    \code{palette\_words}, \code{rgb555\_of}, \code{encode\_direct},
+    \code{crc32}, \code{rom} ; programme d'exemple : \code{RB\_SOURCE},
+    \code{RB\_CFG}, \code{RB\_ORG}, \code{RB\_CODE: [u8; 313]}, les
+    structures \code{RbSprite} et \code{RbSetup}, \code{example\_params},
+    \code{example\_positions(sizes: \&[(u32, u32)], canvas: (u32, u32))
+    -> Vec<(i16, i16)>} et \code{example\_rom(setup: \&RbSetup, sprites:
+    \&[RbSprite], xram: \&[u8]) -> Result<Vec<u8>, FormatError>} ;
+  \item \code{sprite\_formats::basic::rp6502} : \code{FREE\_MEMORY},
+    \code{MAX\_LINE\_LEN}, \code{MAX\_LINE}, \code{Example},
+    \code{Params}, \code{Generated}, \code{table\_bytes}, \code{program}
+    (listing~\ref{lst:basic-rp6502-api}) ;
+  \item \code{sprite\_formats::export} : \code{RpXram}, \code{RpAsm},
+    \code{RpBasic}.
+\end{itemize}
+
+\noindent La modification de \code{HardwareLimits} est une \textbf{rupture
+d'API} : un code qui lisait \code{limits.max\_sprites} comme un
+\code{u32} doit traiter \code{None} (par exemple \code{if let
+Some(n) = limits.max\_sprites}), et un profil externe doit écrire
+\code{max\_sprites: Some(n)} ; de même, un \code{match} exhaustif sur
+\code{SizeRule} hors du dépôt doit traiter \code{Grid}.
+
+L'extrait suivant a été compilé et exécuté le 29~novembre 2026 dans un
+crate hors dépôt de même structure que celui du
+listing~\ref{lst:snippet-crate} (sans \crate{sprite-render} ni
+\code{serde\_json}), avec \code{rustc}~1.93.0 (édition 2024) : toutes les
+assertions passent ; \code{cargo clippy -{}- -D warnings} et \code{cargo
+fmt -{}-check} sans remarque. Il parcourt le profil, encode une image et
+sa palette du mode~5, une image du mode~4, puis écrit la ROM du
+programme d'exemple. Une variante qui écrit en plus cette ROM sur disque
+a été lancée dans RP6502-EMU sans affichage (\code{-{}-frames 100
+-{}-screenshot}) : la capture montre les 9~pixels opaques du sprite en
+(8,~8)--(11,~11), le rouge 205 (niveau~25) affiché 206 par réplication
+des bits.
+
+\begin{lstlisting}[language=Rust,caption={[Sprite du Picocomputer 6502 et ROM]Profil,
+  données des modes~5 et~4 et ROM \code{.rp6502} du Picocomputer 6502
+  (extrait vérifié par compilation et exécution hors dépôt).},label={lst:rp6502-api}]
+use sprite_core::{Frame, HwColor, Ink, Point, Rgba8, Size, Transparency};
+use sprite_formats::native::rp6502::{
+    RbSetup, RbSprite, crc32, decode_indexed, encode_direct, encode_indexed, example_rom,
+    palette_words, rom,
+};
+use sprite_hardware::convert::fit_size;
+use sprite_hardware::find_mode;
+use sprite_hardware::model::SizeRule;
+use sprite_hardware::profiles::rp6502::{ANSI256, bits_per_pixel, vga_color};
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    // Profil : règle des sprites personnalisés, nombre de sprites non fixé.
+    let (_, m5c) = find_mode("rp6502", "hw-m5c-4bpp").ok_or("mode absent")?;
+    assert_eq!(
+        m5c.size_rule,
+        SizeRule::Grid {
+            step: 4,
+            min: 4,
+            max: 64
+        }
+    );
+    assert_eq!(
+        fit_size(m5c.size_rule, Size::new(10, 70)),
+        Size::new(12, 64)
+    );
+    let limits = m5c.limits.ok_or("limites absentes")?;
+    assert_eq!(limits.max_sprites, None);
+    assert_eq!(limits.count_label(), "nombre de sprites non fixé");
+    assert_eq!(bits_per_pixel("hw-m4-16bpp"), Some(16));
+
+    // Mode 5, 4 bits : pixel de gauche dans le quartet fort.
+    let t = Transparency::Index(0);
+    let values = [1u32, 2, 0, 15, 9, 0, 0, 12, 0, 0, 0, 0, 3, 3, 3, 3];
+    let mut f = Frame::new(Size::new(4, 4), 0)?;
+    for (i, v) in values.into_iter().enumerate() {
+        let p = Point::new(i as i32 % 4, i as i32 / 4);
+        f.paint(p, Ink::Color(v), t);
+    }
+    let image = encode_indexed(&f, 4, t)?;
+    assert_eq!(image, [0x12, 0x0F, 0x90, 0x0C, 0x00, 0x00, 0x33, 0x33]);
+    assert_eq!(decode_indexed(&image, 4, 4, 4)?, values);
+
+    // Palette : 16 mots, entrée 0 sans alpha, les autres avec (bit 5).
+    let codes: Vec<HwColor> = ANSI256[..16].iter().map(|&c| HwColor(c)).collect();
+    let pal = palette_words(&codes, 4);
+    assert_eq!(pal.len(), 32);
+    assert_eq!(&pal[..4], &[0x00, 0x00, 0x39, 0x00]); // noir ; rouge 205 → 25 | alpha
+    assert_eq!(vga_color(ANSI256[15], true), 0xFFFF);
+
+    // Mode 4 : un mot par pixel, alpha = masque.
+    let mut d = Frame::new(Size::new(2, 1), 0)?;
+    d.ensure_mask();
+    let blue = Rgba8::new(0, 0, 255, 255).to_u32();
+    d.paint(Point::new(0, 0), Ink::Color(blue), Transparency::Mask);
+    d.paint(Point::new(1, 0), Ink::Erase, Transparency::Mask);
+    assert_eq!(
+        encode_direct(&d, Transparency::Mask)?,
+        [0x20, 0xF8, 0x00, 0x00]
+    );
+
+    // ROM : programme d'exemple, image XRAM en $10000, vecteur RESET.
+    let mut xram = image.clone();
+    xram.extend(&pal); // image en $0000, palette en $0008
+    let setup = RbSetup {
+        mode: 5,
+        options: 0x38,
+        entry_size: 10,
+        table: 0x0028,
+        delay: 30,
+    };
+    let sprite = RbSprite {
+        x: 8,
+        y: 8,
+        frame0: 0x0000,
+        palette_or_log: 0x0008,
+        width_height: 0x00, // 4×4 : ((4/4 − 1) | (4/4 − 1) << 4)
+        attributes: 2,      // 4 bits par pixel (log2)
+        frame_size: 8,
+        frames: 1,
+    };
+    let bytes = example_rom(&setup, &[sprite], &xram)?;
+    assert!(bytes.starts_with(b"#!RP6502\r\n#>$"));
+    let text = String::from_utf8_lossy(&bytes);
+    assert!(text.contains(&format!("$10000 $028 ${:08X}\r\n", crc32(&xram))));
+    // Une zone hors de la RAM, des vecteurs et de la XRAM est refusée.
+    assert!(rom(&[(0xFF00, &[0xEA]), (0xFFFC, &[0x00, 0x02])]).is_err());
+    println!("{} octets", bytes.len());
+    Ok(())
+}
+\end{lstlisting}
+
+\noindent La ROM fait 479~octets : programme et paramètres (313 + 24) en
+\hex{\$0200}, 40~octets de XRAM (image de 8~octets puis palette de
+32~octets) en \hex{\$10000}, vecteur RESET. Dans un vrai export, la
+disposition de la XRAM, les fiches et les positions viennent de la
+fonction privée \code{rp6502\_layout} (section~\ref{sec:exp-rp6502}) ;
+l'extrait les construit à la main pour montrer le contrat des fonctions
+publiques.
+
 \section{Options d'export et programmes BASIC (hors cahier)}
 \label{sec:api-basic}
 
@@ -3588,7 +3745,11 @@ celui du mode 640 (listing~\ref{lst:iigs-640-api}, contrôlé par
 \code{cargo clippy -{}- -D warnings} et \code{cargo fmt -{}-check} ; l'extrait de l'Enterprise a été réécrit le 25~novembre 2026
 pour la nouvelle API (\code{EpExample::layout}) et revérifié par
 \code{rustc}, \code{clippy-driver} et \code{rustfmt}, sans \code{cargo}
-(section~\ref{sec:api-enterprise}). Les octets complets
+(section~\ref{sec:api-enterprise}) ; l'extrait du Picocomputer 6502
+(listing~\ref{lst:rp6502-api}) a été compilé et exécuté le 29~novembre
+2026 dans un crate de même structure, puis vérifié par \code{cargo clippy
+-{}- -D warnings} et \code{cargo fmt -{}-check}, et la ROM qu'il construit
+lancée dans RP6502-EMU sans affichage (section~\ref{sec:api-rp6502}). Les octets complets
 des paires attachées Amiga cités au chapitre~\ref{chap:exports} ont été
 produits dans le même crate, dont voici le manifeste :
 
