@@ -187,7 +187,13 @@ ne dépend que du mode, celui du DAI (préambule assemblé à une adresse
 fixe par résolution, données placées dessous et repérées par un
 en-tête, sans relogement ; faits du BASIC relevés dans l'émulateur par
 vidage de la mémoire ; chargement en mode texte avant l'écran graphique
-plein écran ; section~\ref{sec:basic-dai-tests}). La
+plein écran ; section~\ref{sec:basic-dai-tests}) ; quand la zone du
+code et l'écran ne sont connus qu'à l'exécution, celui de l'Enterprise
+(bloc assemblé en~0 et relogé par le programme, liste des mots contrôlée
+par l'assembleur à l'adresse relevée dans l'émulateur ; adresse de la
+page demandée au système et recoupée par la vérification ; mémoire
+vidéo projetée interruptions masquées ; une instruction par ligne ;
+section~\ref{sec:basic-ep-tests}). La
 première tranche de la proposition
 (\fichier{docs/requirements/proposition-export-basic.md}, §~4) étant
 faite, une nouvelle machine se choisit parmi celles que l'utilisateur
@@ -701,7 +707,24 @@ sprites logiciels : un sprite matériel ne touche pas l'écran.
     seulement (ni cassette ni disquette), délai de l'exemple calculé sur
     la vitesse d'une boucle vide, sans le temps d'affichage
     (sections~\ref{sec:basic-dai-memory}, \ref{sec:basic-dai-mame}
-    et~\ref{sec:basic-dai-verif}) ;
+    et~\ref{sec:basic-dai-verif}) ; sur l'Enterprise (famille~A
+    seulement), pas de mode ATTRIBUTE, page de \code{GRAPHICS} de
+    180~lignes seulement (sprite plus haut refusé, l'éditeur en admettant
+    256), $x$ arrondi à l'octet (8, 4, 2 ou 1~pixel(s)), aucun découpage
+    aux bords (sprite qui déborde refusé, \code{Z}~= 1), bloc de
+    11\,000~octets au plus et numéros de ligne jusqu'à 9\,999, plus vite
+    atteints avec une instruction par ligne, taille du texte non
+    contrôlée, préambule qui embarque \code{ep\_scr\_addr} et
+    \code{ep\_scr\_addr40} sans les appeler (49~octets), page qui doit
+    être relevée de nouveau (\code{Z=USR(B+6,101)}) après tout
+    \code{GRAPHICS}, résultat de \code{@@ADDR} (fin de la page) constaté
+    dans MAME mais non lu dans la documentation d'EXOS, relecture d'IFF2
+    (défaut du Z80 NMOS) non provoquée par la vérification, vérification sur
+    l'\code{ep128} de MAME seulement (EXOS~2.1, IS-BASIC~2.1, un seul $B$),
+    chargement hexadécimal trois fois plus lent que le décimal, livrable en
+    texte seulement, délai de l'exemple calculé sur la vitesse d'une
+    boucle vide (sections~\ref{sec:basic-ep-memory},
+    \ref{sec:basic-ep-stub} et~\ref{sec:basic-ep-verif}) ;
   \item interface uniquement en français, chaînes écrites en dur dans le code
     (pas de mécanisme d'internationalisation) ;
   \item pas d'intégration continue (section~\ref{sec:ci}).
@@ -1067,6 +1090,33 @@ Constatés pendant la rédaction de la partie DAI de l'export BASIC
     \hex{\&02A1} pour celui de sa fin (qui coïncident après
     \code{NEW}) ; elle cite maintenant le pointeur \hex{\&029F} (la
     valeur \hex{\&03EC} n'était pas en cause).
+\end{itemize}
+
+Constatés pendant la rédaction de la partie Enterprise de l'export BASIC
+(29~novembre 2026) et \textbf{corrigés} dans le code le même jour :
+\begin{itemize}
+  \item le commentaire d'en-tête d'\code{EB\_STUB} décrivait le deuxième
+    octet de la table comme un \enquote{décalage (bits par pixel : 3, 2,
+    1, 0 pour 8, 4, 2, 1 pixels par octet)}, alors que les valeurs 3, 2,
+    1, 0 sont le logarithme en base~2 des \emph{pixels par octet}, comme
+    le dit la rustdoc de \code{GraphicsMode::shift} (les bits par pixel
+    valent 1, 2, 4 et~8) ; il dit maintenant \enquote{décalage (log2 des
+    pixels par octet : 3, 2, 1, 0 pour 8, 4, 2, 1 pixels)}, sans effet sur
+    les octets (listing~\ref{lst:eb-stub}) ;
+  \item dans \fichier{sprite-verify/src/ep\_basic.rs}, l'octet de mode
+    cherché dans la LPT était \code{l.mode\_byte() | 0x10} : le
+    \code{| 0x10} (VRES) était redondant,
+    \code{NickLayout::mode\_byte()} contenant déjà ce bit ; c'est
+    maintenant \code{l.mode\_byte()}, sans effet sur la comparaison ;
+  \item \code{eb\_map} lisait IFF2 par un seul \code{ld a,i} : sur le
+    Z80 NMOS, une interruption acceptée pendant l'instruction rend
+    P/V~= 0 et \code{eb\_unmap} aurait laissé les interruptions masquées
+    au retour dans le BASIC (limitation signalée par la première version
+    de cette rédaction) ; \code{ld a,i} est maintenant relu une seconde
+    fois s'il indique des interruptions masquées (\code{jp pe,.ie}),
+    ce qui allonge \code{EB\_CODE} de 5~octets (620) et ajoute un mot
+    à \code{EB\_RELOC} (86) ; tests et vérification complète dans MAME
+    relancés ensuite, sans écart (section~\ref{sec:basic-ep-stub}).
 \end{itemize}
 
 \section{Feuille de route}
@@ -1539,7 +1589,26 @@ un serveur Xephyr commun) et, du \textbf{jalon~5} (en cours d'après le
     383 au total ($378 + 5$ ; tests DAI exécutés le 29~novembre 2026,
     pas de nouvelle exécution complète sur ce seul commit)
     (sections~\ref{sec:basic-dai-archi}, \ref{sec:basic-dai-tests}
-    et~\ref{sec:basic-dai-verif}).
+    et~\ref{sec:basic-dai-verif}) ;
+  \item export IS-BASIC de l'Enterprise (29~novembre 2026, commit
+    \code{335856b}, ADR-050) : \code{ep-basic} (\code{POKE B+9} à
+    \code{B+14}, puis \code{Z=USR(B,0)} ; \code{Z=USR(B+3,0)} restaure le
+    fond ; \code{Z=USR(B+6,101)} relève la page), \code{GRAPHICS HIRES}
+    et \code{LORES} en 2, 4, 16 et 256~couleurs, \code{SET PALETTE},
+    \code{SET BIAS}, sauvegarde du fond comprise ; préambule Z80
+    \code{eb} assemblé en~0, relogé par le programme (85~mots au
+    commit, 86 depuis la relecture d'IFF2 dans \code{eb\_map}, plus la
+    table et l'en-tête), contrôlé par sjasmplus ; page relevée par les
+    fonctions spéciales d'EXOS ; une instruction par ligne ; faits de
+    l'IS-BASIC~2.1 relevés dans MAME ; programme en texte, tapé par
+    \code{natkeyboard} pour la vérification, 0~octet et 0~pixel
+    différents dans neuf cas ; 74~exporteurs ; 7~tests de plus (cinq
+    dans \crate{sprite-formats}, deux dans \crate{sprite-verify}), soit
+    390 au total ($383 + 7$ ; exécution complète de \code{cargo test
+    -{}-workspace} le 29~novembre 2026, après le correctif
+    d'\code{eb\_map}, 0~échec, tableau~\ref{tab:test-counts})
+    (sections~\ref{sec:basic-ep-archi}, \ref{sec:basic-ep-tests}
+    et~\ref{sec:basic-ep-verif}).
 \end{itemize}
 
 Restent pour le jalon~5, d'après le \fichier{README.md} et l'état réel du
@@ -1628,7 +1697,9 @@ code :
     Thomson réels ; programme BASIC du DAI chargé depuis une cassette
     émulée, proche des limites de mémoire, ou sur DAI réel, saisie
     automatique plus robuste (attente sur l'état du BASIC plutôt qu'un
-    délai fixe) ; décodeur indépendant des \fichier{.iff} HAM8 (ou
+    délai fixe) ; programme IS-BASIC sur Enterprise~64 ou sous une autre
+    version d'EXOS (autre adresse de \code{CODE}), documentation de
+    \code{@@ADDR}, Enterprise réel ; décodeur indépendant des \fichier{.iff} HAM8 (ou
     \code{ilbmtoppm} corrigé) ; instantanés
     pour vérification manuelle dans Retro Virtual Machine.
   \item[Exports BASIC] la première tranche de la proposition (§~4) est
@@ -1645,13 +1716,14 @@ code :
     section~\ref{sec:basic-sam-archi}), puis les Thomson (famille~A,
     MO5, TO7/70, TO8 et TO9, section~\ref{sec:basic-thomson-archi} ; le
     TO7 d'origine n'est pas proposé), puis le DAI (famille~A, \code{MODE
-    1} à~6, section~\ref{sec:basic-dai-archi}).
+    1} à~6, section~\ref{sec:basic-dai-archi}), puis l'Enterprise
+    (famille~A, PIXEL et LPIXEL, section~\ref{sec:basic-ep-archi}).
     Restent la double haute
     résolution de l'Apple //e en BASIC (effacement de la page auxiliaire
     par une routine du bloc), plans combinés par OU des scènes MSX2 dans la
     famille~D, vérification du QL sous la ROM JS de Sinclair (seule Minerva
     l'a été) et de l'Apple //e avec le DOS~3.3 chargé ; puis, à la
-    demande, Enterprise, Archimedes, PC, Next,
+    demande, mode ATTRIBUTE de l'Enterprise, Archimedes, PC, Next,
     Atari ST, Amiga et TI-99/4A ; famille~C par ugBASIC pour ses cibles ;
     CPC Plus (sprites de l'ASIC) ;
     saisie des options dans la boîte d'export de l'application ;

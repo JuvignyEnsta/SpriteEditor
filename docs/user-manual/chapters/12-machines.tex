@@ -1379,6 +1379,12 @@ pas libres (règle FIXBIAS).
     0 pixel différent dans les quatre modes PIXEL (23 novembre 2026), puis
     dans les neuf modes (25 novembre 2026). Le chargement de l'application
     par EXOS et l'Enterprise~64 n'ont pas été vérifiés en émulateur.
+    Programme IS-BASIC \id{ep-basic} (cartouche IS-BASIC ; routine Z80 en
+    \texttt{DATA} relogée dans la zone d'\texttt{ALLOCATE}, \texttt{USR},
+    sauvegarde du fond) pour les huit modes PIXEL et LPIXEL, validé par
+    émulateur (MAME 0.264, 29 novembre 2026 ;
+    section~\ref{sec:basic-ep}) ; pas pour le mode ATTRIBUTE, et page de
+    \texttt{GRAPHICS} de 180~lignes au lieu de 256.
   \item \textbf{Désaccords entre sources} (consignés dans
     \fichier{verification.md}) : les bits de poids fort des marges de la
     LPT (MSBALT, LSBALT, ALTIND), décrits différemment par le guide de

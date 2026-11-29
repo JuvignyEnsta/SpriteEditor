@@ -229,6 +229,7 @@ msx2-bitmap-asm MSX2 : routine Z80 d'affichage masqué en mode bitmap (sjasmplus
 msx-basic      MSX2 et suivants : programme MSX-BASIC des modes bitmap (routine en DATA, DEFUSR/USR) validé par émulateur
 ep-linear      Enterprise : sprite logiciel masqué en modes PIXEL, LPIXEL et ATTRIBUTE (Nick), palette de LPT validé par émulateur
 ep-asm         Enterprise : routines Z80 d'affichage masqué (sjasmplus) + programme d'exemple EXOS (type 5) validé par émulateur
+ep-basic       Enterprise : programme IS-BASIC (routine en DATA, USR)       validé par émulateur
 dai-linear     DAI : sprite logiciel masqué par champs de 8 points (générateur graphique) validé par émulateur
 dai-asm        DAI : routine 8080 d'affichage masqué (sjasmplus --i8080) + programme d'exemple validé par émulateur
 dai-basic      DAI : programme BASIC V1.1 (routine en DATA, CALLM)          validé par émulateur
@@ -321,6 +322,10 @@ pour le TO7 d'origine (section~\ref{sec:basic-thomson}). Le DAI n'en a
 qu'un aussi, \id{dai-basic}, pour \id{sw-352-16}, \id{sw-352-4},
 \id{sw-176-16}, \id{sw-176-4}, \id{sw-88-16} et \id{sw-88-4}, mais pas
 pour les deux modes de 528~points (section~\ref{sec:basic-dai}).
+L'Enterprise n'en a qu'un également, \id{ep-basic}, pour ses huit modes
+PIXEL et LPIXEL (\id{sw-pixel2} à \id{sw-pixel256}, \id{sw-lpixel2} à
+\id{sw-lpixel256}), mais pas pour le mode ATTRIBUTE
+(section~\ref{sec:basic-ep}).
 
 \paragraph{Options des exporteurs.} Certains exporteurs acceptent des
 options, données à \lstinline{sprite-cli export} par
@@ -345,7 +350,8 @@ section~\ref{sec:basic-a2-options}), \id{oric-basic} et
 \id{sam-basic} et \id{sam-basic-ext} (mêmes options ;
 section~\ref{sec:basic-sam-options}), \id{thomson-basic} (mêmes options ;
 section~\ref{sec:basic-thomson-options}), \id{dai-basic} (mêmes options ;
-section~\ref{sec:basic-dai-options}). L'option \id{fonds}, nombre de
+section~\ref{sec:basic-dai-options}), \id{ep-basic} (mêmes options ;
+section~\ref{sec:basic-ep-options}). L'option \id{fonds}, nombre de
 tampons de fond des sprites logiciels, est décrite à la
 section~\ref{sec:basic-fond}. Sortie réelle
 pour la balle de la section~\ref{sec:basic-cpc-pas}, importée en mode~1
@@ -431,7 +437,10 @@ code-python    Code Python : données natives + fonction d'accès (module .py) v
 \id{dai-basic} n'a pas non plus d'option \id{adresse} : son bloc finit
 à une adresse fixée par la résolution du mode, juste sous la mémoire
 d'écran (section~\ref{sec:basic-dai-options}) ; ses options sont celles
-de \id{thomson-basic}.
+de \id{thomson-basic}. \id{ep-basic} non plus : l'IS-BASIC donne
+l'adresse du bloc à l'exécution (\texttt{ALLOCATE}, \texttt{CODE} ;
+section~\ref{sec:basic-ep-options}) ; ses options sont les mêmes, avec
+des numéros de ligne de 1 à~9\,999.
 
 De même, le MSX2 a deux familles de modes : \id{msx2-sprites} et
 \id{msx2-rom} pour les sprites matériels (\id{hw-sprite-m2}),
@@ -480,8 +489,11 @@ code-python    Code Python : données natives + fonction d'accès (module .py) v
 
 L'Enterprise a ses deux exporteurs propres, \id{ep-linear} et \id{ep-asm},
 communs à ses neuf modes PIXEL, LPIXEL et ATTRIBUTE
-(section~\ref{sec:sauv-enterprise}). Sortie réelle pour un projet en mode
-ATTRIBUTE (la même liste est donnée pour les huit autres modes) :
+(section~\ref{sec:sauv-enterprise}), plus le programme IS-BASIC
+\id{ep-basic} pour les huit modes PIXEL et LPIXEL
+(section~\ref{sec:basic-ep}). Sortie réelle pour un projet en mode
+ATTRIBUTE (pour les huit autres modes, la ligne \id{ep-basic} s'ajoute
+après \id{ep-asm}) :
 \begin{lstlisting}
 $ sprite-cli new --machine enterprise --mode sw-attr --name balle ea.rsprite
 projet créé : ea.rsprite

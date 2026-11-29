@@ -208,7 +208,8 @@ BASIC (\id{cpc-basic}, \id{cpc-basic-ext}, \id{zx-basic},
 \id{c64-basic-sprites}, \id{c64-basic}, \id{ql-basic},
 \id{ql-basic-ext}, \id{a2-basic}, \id{a2-basic-ext}, \id{oric-basic},
 \id{oric-basic-ext}, \id{sam-basic}, \id{sam-basic-ext},
-\id{thomson-basic}, \id{dai-basic}, chapitre~\ref{chap:basic}) produisent
+\id{thomson-basic}, \id{dai-basic}, \id{ep-basic},
+chapitre~\ref{chap:basic}) produisent
 du code source.
 
 \subsection{Le manifeste}
@@ -2596,6 +2597,15 @@ d'écran (en ATTRIBUTE, les motifs \emph{et} les attributs) avant
 l'affichage ou redessinez le fond.
 \end{astuce}
 
+\paragraph{Depuis le BASIC.} Pour afficher les sprites depuis l'IS-BASIC
+de l'Enterprise (cartouche), sans assembleur, l'exporteur \id{ep-basic}
+produit un programme à taper qui charge les frames \id{ep-linear} et
+la routine \id{ep\_draw\_masked} dans la zone d'\texttt{ALLOCATE}, les
+reloge, ouvre la page par \texttt{GRAPHICS}, en relève l'adresse et
+appelle la routine par \texttt{USR}, avec la sauvegarde du fond ; il est
+proposé pour les modes PIXEL et LPIXEL, pas pour le mode ATTRIBUTE, et la
+page du BASIC n'a que 180~lignes (section~\ref{sec:basic-ep}).
+
 \subsection{DAI Personal Computer, modes graphiques (\id{dai-linear}, \id{dai-asm})}
 \label{sec:sauv-dai}
 
@@ -4348,6 +4358,7 @@ Du moins au plus sûr :
   \id{next-sprites}, \id{next-nex} & validé par émulateur & CSpect 4.5.1 \cite{cspect} sous mono, sprites 8 et 4 bits, offset de palette, bit X8, priorité \\
   \id{thomson-basic} & validé par émulateur (TO7/70 : expérimental) & dcmoto 2026.01.14 \cite{dcmoto} sous wine (28 novembre 2026), famille~A (\texttt{POKE}, \texttt{EXEC B}), MO5, TO8 en attributs, bitmap~4 et bitmap~16, TO9 : programme texte \textbf{tapé par la simulation du clavier} de dcmoto puis lancé par \texttt{RUN}, complété d'un fond plein écran, des frames 0 et~1 en deux positions, d'appels hors de l'écran et hors table et de la sauvegarde du fond ; 0 pixel différent dans les six cas ; TO7/70 non essayé (cartouche BASIC absente de dcmoto) ; programmes d'exemple tapés de même (section~\ref{sec:basic-thomson}) \\
   \id{dai-basic} & validé par émulateur & MAME 0.264 \cite{dai-mame} (pilote \texttt{dai}, ROM fournie par l'utilisateur, 29 novembre 2026), famille~A (\texttt{POKE}, \texttt{CALLM B}), \texttt{MODE} 1 à~6 (352, 176 et 88~points, 16 et 4~couleurs) : programme texte \textbf{tapé par le clavier naturel} de MAME (1,5~seconde après chaque retour chariot, 0,05~seconde après chaque autre caractère) puis lancé par \texttt{RUN}, complété d'affichages en trois positions, de la sauvegarde du fond et d'appels hors de l'image et hors table ; liste d'affichage comparée octet par octet : 0 champ différent dans les sept cas (six modes, et \texttt{DATA} décimales) ; exemple avec tampon lancé de même ; pas de 528~points (section~\ref{sec:basic-dai}) \\
+  \id{ep-basic} & validé par émulateur & MAME 0.264 \cite{ep-mame-nick} (pilote \texttt{ep128} avec la cartouche IS-BASIC~2.1, ROM fournies par l'utilisateur, 29 novembre 2026), famille~A (\texttt{POKE}, \texttt{USR}), \texttt{GRAPHICS HIRES} et \texttt{LORES} 2, 4, 16 et 256 (modes PIXEL et LPIXEL) : programme texte \textbf{tapé par le clavier naturel} de MAME (1,5~seconde après chaque retour chariot, 0,05~seconde après chaque autre caractère) puis lancé par \texttt{RUN}, complété d'affichages en plusieurs positions, de la sauvegarde du fond et d'appels hors de la page et hors table (valeur rendue par \texttt{USR} contrôlée) ; adresse de la page relevée comparée à la LPT d'EXOS, page comparée octet par octet et capture pixel par pixel : 0 différence dans les neuf cas (huit modes, et \texttt{DATA} décimales) ; exemple avec tampon lancé de même ; pas de mode ATTRIBUTE ; Enterprise~64 non essayé (section~\ref{sec:basic-ep}) \\
   \id{thomson-linear}, \id{thomson-asm} & validé par émulateur (sauf TO7) & dcmoto 2026.01.14 \cite{dcmoto} sous wine : MO5, TO7/70, TO8 en attributs, bitmap~4 et bitmap~16, TO9 en attributs ; le TO7 d'origine (8 couleurs) reste \enquote{validé par tests (vecteurs)} \\
   \id{falcon-sprite}, \id{falcon-asm} & validé par émulateur & Hatari 2.4.1 (machine Falcon, moniteur VGA, TOS 4.04 fournie par l'utilisateur), 256 couleurs et couleur vraie, palette personnalisée, sprite masqué en trois positions \\
   \id{vga-linear}, \id{vga-asm} & validé par émulateur & DOSBox 0.74-3 \cite{vga-dosbox} (\texttt{svga\_s3}), palette DAC personnalisée, sprite masqué en trois positions ; couleurs comparées à $\pm 4$ \\
@@ -4440,6 +4451,8 @@ cargo run -p sprite-verify -- atari      # atari-planar + atari-asm (ST, STE), f
 cargo run -p sprite-verify -- dai        # dai-linear + dai_draw_masked (8080) dans MAME (8 modes)
 cargo run -p sprite-verify -- dai-basic  # dai-basic tapé au clavier naturel de MAME (dai, MODE 1 à 6)
 cargo run -p sprite-verify -- enterprise # ep-linear + ep_draw_masked/ep_draw_attr dans MAME (ep128, PIXEL, LPIXEL, ATTRIBUTE)
+cargo run -p sprite-verify -- ep-basic   # ep-basic tapé au clavier naturel de MAME (ep128 + cartouche IS-BASIC,
+                                         # GRAPHICS HIRES et LORES 2, 4, 16, 256)
 cargo run -p sprite-verify -- next       # next-sprites + next-nex dans CSpect (8 et 4 bits)
 cargo run -p sprite-verify -- oric       # oric-hires + oric-asm dans Oricutron (Atmos)
 cargo run -p sprite-verify -- ql         # ql-linear + ql_draw_masked (68008) dans sQLux (MODE 4 et 8)
@@ -4561,6 +4574,25 @@ les cibles :
     avant la vérification. La variable \texttt{EP\_MODE} (par exemple
     \texttt{EP\_MODE=sw-attr}) limite la vérification à un seul des neuf
     modes ;
+  \item Enterprise, programmes IS-BASIC (\id{ep-basic}) : \texttt{mame},
+    \texttt{unzip} et \texttt{zip}, la même ROM \fichier{ep128.zip} et la
+    \textbf{cartouche IS-BASIC~2.1} : \fichier{ep64\_cart/basic.zip} du
+    cache
+    \fichier{target/\allowbreak verify-cache/\allowbreak enterprise/\allowbreak roms/},
+    sinon construite
+    une fois à partir de l'archive TOSEC \enquote{BASIC Interpreter v2.1
+    (1985)(Intelligent Software)[a]} cherchée sous le répertoire désigné
+    par \texttt{EP\_CARTPATH},
+    \fichier{\textasciitilde/\allowbreak Emulations/\allowbreak ElanEnterprise}
+    et \fichier{\textasciitilde/Téléchargements}, après contrôle de son CRC
+    (\texttt{683cf455}) ; à défaut, la cible échoue avec le message
+    \enquote{cartouche IS-BASIC introuvable}. MAME (\texttt{ep128 -cart
+    basic}, avec \texttt{-hashpath /usr/share/games/mame/hash}) est lancé
+    sans fenêtre ni son, sous \texttt{timeout} (900~s par cas) ; un script
+    Lua tape le programme, puis vide la mémoire et les segments vidéo au
+    témoin (section~\ref{sec:basic-verif}). La variable
+    \texttt{EP\_BASIC\_ONLY} (un mode, ou \texttt{exemple}) limite les
+    cas ;
   \item DAI (\id{dai}) : \texttt{mame} (version 0.264 utilisée) et
     sjasmplus (option \texttt{-{}-i8080}) ; la ROM \fichier{dai.zip} du
     pilote \texttt{dai}, fournie par l'utilisateur, cherchée dans le

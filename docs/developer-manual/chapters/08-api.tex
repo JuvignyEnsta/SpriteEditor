@@ -1070,6 +1070,32 @@ Points d'attention :
         employée par les six cibles MAME
         (section~\ref{sec:verif-dai-basic}).
     \end{itemize}
+    Export IS-BASIC de l'Enterprise, famille~A (29~novembre 2026, commit
+    \code{335856b}, ADR-050, section~\ref{sec:basic-ep-archi}), sans
+    rupture d'API :
+    \begin{itemize}
+      \item \code{sprite\_formats::export} : exporteur \code{EpBasic}
+        (\code{ep-basic}) ;
+      \item \code{sprite\_formats::basic::enterprise} (module nouveau) :
+        \code{EB\_STUB}, \code{EB\_CODE}, \code{EB\_RELOC},
+        \code{EB\_SLOTS\_AT}, \code{MAX\_BLOCK}, \code{MAX\_LINE},
+        \code{PAGE\_LINES}, \code{CHANNEL}, \code{MAX\_LINE\_LEN},
+        \code{LOOPS\_PER\_SECOND}, \code{GraphicsMode}
+        (\code{bytes\_per\_line}, \code{colours}, \code{shift},
+        \code{width}, \code{statement}), \code{SpriteData},
+        \code{slot\_size(sprites)}, \code{blob(mode, sprites, slots) ->
+        Result<(Vec<u8>, Vec<usize>), FormatError>} (bloc pour l'adresse~0
+        et mots à reloger), \code{Example}, \code{Params},
+        \code{Generated}, \code{program} ;
+      \item \code{sprite\_formats::native::enterprise} : fonction
+        nouvelle \code{pixel\_value(byte: u8, pixels\_per\_byte: u32, i:
+        u32) -> u32} (valeur du pixel~$i$ d'un octet de RAM vidéo) ;
+      \item côté \crate{sprite-verify} : module \code{ep\_basic} (cible
+        \code{ep-basic}, septième cible lancée par \code{headless}) ;
+        \code{enterprise::prepare\_roms}, \code{test\_project} et
+        \code{mame\_rgb} étaient \code{pub(crate)} depuis le commit
+        précédent (\code{0453fc1}).
+    \end{itemize}
     L'extrait du listing~\ref{lst:scene-api} (chapitre~\ref{chap:modele})
     montre la création, la validation et le rendu d'une scène.
 \end{itemize}
@@ -1469,7 +1495,10 @@ de trois briques (sections~\ref{sec:mat-enterprise},
     \code{encode\_frame\_attr(frame: \&Frame, codes: \&[HwColor], t:
     Transparency) -> Result<Vec<u8>, FormatError>} et
     \code{decode\_frame\_attr(bytes: \&[u8], width: u32, height: u32) ->
-    Result<Vec<Option<u32>{}>, FormatError>} ;
+    Result<Vec<Option<u32>{}>, FormatError>} ; depuis le 29~novembre 2026
+    (export IS-BASIC), \code{pixel\_value(byte: u8, pixels\_per\_byte:
+    u32, i: u32) -> u32}, valeur du pixel~$i$ (de gauche à droite) d'un
+    octet de RAM vidéo PIXEL ou LPIXEL (index, ou l'octet en 256~couleurs) ;
   \item \code{sprite\_formats::asm} : les constantes \code{EP\_DRAW\_MASKED:
     \&str} (source d'\code{ep\_draw\_masked}, \code{ep\_scr\_addr} et
     \code{ep\_scr\_addr40}) et \code{EP\_DRAW\_ATTR: \&str}
@@ -2852,7 +2881,12 @@ listing~\ref{lst:basic-thomson-snippet}) ; pour le DAI,
 \code{basic::dai::blob} rend le bloc placé sous le préambule de la
 résolution, à adresse fixe, et \code{basic::dai::program} le programme
 BASIC~V1.1 (listing~\ref{lst:basic-dai-api} ; extrait compilé au
-listing~\ref{lst:basic-dai-snippet}).
+listing~\ref{lst:basic-dai-snippet}) ; pour l'Enterprise,
+\code{basic::enterprise::blob} rend le bloc assemblé pour l'adresse~0 et
+la liste des mots à reloger, et \code{basic::enterprise::program} le
+programme IS-BASIC, qui les reloge à l'exécution
+(listing~\ref{lst:basic-ep-api} ; extrait compilé au
+listing~\ref{lst:basic-ep-snippet}).
 L'extrait suivant a été
 compilé et exécuté le 28~novembre 2026 (repris pour la seconde tranche :
 \code{blob(base, sprites, slots)}, tampons de fond) dans un crate de même structure que
@@ -3067,6 +3101,88 @@ La partie chargée compte $9 + 6 + 403 = 418$~octets et finit en
 21 = 25\,089$, adresse de la ligne \code{FOR I=0 TO 2:POKE
 25089+I*7,0:NEXT I}. Sans exemple, le programme s'arrête par \code{END}
 juste après cette ligne.
+
+\paragraph{Enterprise sans projet.} Le module \code{basic::enterprise}
+se sert de même à partir de frames déjà encodées au format
+\code{ep-linear}. L'extrait suivant a été compilé le 29~novembre 2026
+dans un crate hors dépôt dépendant du seul \crate{sprite-formats}
+(chemin local, même \fichier{Cargo.lock}), avec \code{rustc 1.93.0},
+vérifié par \code{cargo clippy -{}-all-targets -{}- -D warnings} et
+\code{cargo fmt -{}-check}, puis exécuté par un exemple qui affiche le
+texte rendu (ses assertions passent ; le programme produit commence par
+\code{10 REM DEMO}, réserve \code{ALLOCATE 654}, compte 40~lignes de
+\code{DATA} décimales pour les 636~octets chargés, puis 6~lignes de
+déplacements, et écrit \code{SET BIAS 72}). Il refait aussi, pour
+$B = \hex{\&12C9}$, le relogement que le programme exécute.
+
+\begin{lstlisting}[language=Rust,caption={Bloc et programme IS-BASIC
+  d'un sprite Enterprise en \code{LORES 16}, sans projet (extrait vérifié
+  par compilation et exécution hors dépôt).},label={lst:basic-ep-snippet}]
+use sprite_formats::basic::DataFormat;
+use sprite_formats::basic::enterprise::{
+    EB_CODE, EB_RELOC, EB_SLOTS_AT, GraphicsMode, Params, SpriteData, blob, program, slot_size,
+};
+
+/// Bloc et programme IS-BASIC d'un sprite Enterprise en LORES 16, sans projet.
+pub fn ep_basic() -> Result<String, Box<dyn std::error::Error>> {
+    // Un octet (2 pixels) sur une ligne, deux frames de 2 octets (masque, donnée).
+    let sprites = [SpriteData {
+        frames: vec![vec![0x00, 0x3C], vec![0xAA, 0x14]],
+        width_bytes: 1,
+        height: 1,
+    }];
+    let mode = GraphicsMode {
+        hires: false,
+        pixels_per_byte: 2,
+    };
+    assert_eq!(mode.statement(), "GRAPHICS LORES 16");
+    assert_eq!((mode.width(), mode.shift()), (80, 1));
+    let (bytes, reloc) = blob(mode, &sprites, 3)?;
+    // Préambule assemblé en 0, table (4 + 8 octets), frames, puis 3 fiches.
+    let t = EB_CODE.len();
+    assert_eq!(&bytes[t..t + 4], &[1, 1, 40, 0]);
+    let loaded = t + 12 + 4;
+    assert_eq!(bytes.len(), loaded + 3 * slot_size(&sprites));
+    // En-tête : déplacement des tampons (relogé), taille d'une fiche, nombre.
+    let [a0, a1] = (loaded as u16).to_le_bytes();
+    assert_eq!(&bytes[EB_SLOTS_AT..EB_SLOTS_AT + 5], &[a0, a1, 6, 0, 3]);
+    // Mots relogés : ceux du préambule, la frame 0 du sprite, l'en-tête.
+    assert_eq!(&reloc[EB_RELOC.len()..], &[t + 4, EB_SLOTS_AT]);
+    // Ce que fait le programme pour B = &12C9 (adresse rendue par CODE).
+    let mut placed = bytes[..loaded].to_vec();
+    for &o in &reloc {
+        let w = u16::from_le_bytes([placed[o], placed[o + 1]]).wrapping_add(0x12C9);
+        placed[o..o + 2].copy_from_slice(&w.to_le_bytes());
+    }
+    assert_eq!(&placed[..3], &[0xC3, 0x38, 0x13]); // jp eb_draw (&1338)
+    let g = program(&Params {
+        mode,
+        palette: [0x00, 0xFF, 0x49, 0x92, 0x24, 0xDB, 0xB6, 0x6D],
+        fixbias: Some(9),
+        start: 10,
+        step: 10,
+        data: Some(DataFormat::Decimal),
+        example: None,
+        sprites: &sprites,
+        title: "demo",
+        slots: 3,
+    })?;
+    assert!(g.text.starts_with("10 REM DEMO\n"));
+    assert!(g.text.contains(&format!(" ALLOCATE {}\n", bytes.len())));
+    assert!(g.text.contains(" SET BIAS 72\n")); // FIXBIAS 9 : couleur 72
+    assert!(g.text.contains(&format!(" POKE B+{loaded}+I*6,0\n")));
+    assert_eq!(
+        (g.relocations, g.slots_at),
+        (reloc.len(), Some((loaded, 6)))
+    );
+    Ok(g.text)
+}
+\end{lstlisting}
+
+La partie chargée compte $620 + 12 + 4 = 636$~octets ; les trois fiches
+de $5 + 1 \times 1 = 6$~octets la suivent (bloc de 654~octets, valeur
+d'\code{ALLOCATE}), d'où la ligne \code{POKE B+636+I*6,0} du programme ;
+88~mots sont relogés (86, la frame~0 du sprite en 624, l'en-tête en~15).
 
 \section{Hold-And-Modify généralisé et mode strict : ruptures d'API (jalon~5)}
 \label{sec:api-ruptures-ham}

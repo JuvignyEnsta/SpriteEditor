@@ -472,6 +472,10 @@ programme en texte tapé par dcmoto pour la vérification ; enfin le DAI :
 \code{dai-basic} (\code{POKE} puis \code{CALLM}), préambule 8080 à
 adresse fixe par résolution sous la mémoire d'écran, sans relogement,
 programme en texte tapé par le clavier naturel de MAME pour la
-vérification). Aucun crate ni
+vérification ; enfin l'Enterprise : \code{ep-basic} (\code{POKE} puis
+\code{USR}), bloc Z80 assemblé en~0 et relogé par le programme dans la
+zone d'\code{ALLOCATE}, page graphique relevée par les fonctions
+spéciales d'EXOS, une instruction par ligne, vérification dans MAME avec
+la cartouche IS-BASIC). Aucun crate ni
 dépendance n'a été ajouté au jalon~5 ni pour l'export BASIC : les
 \fichier{Cargo.toml} sont inchangés, seuls des modules l'ont été.

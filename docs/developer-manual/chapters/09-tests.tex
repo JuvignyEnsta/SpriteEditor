@@ -14,15 +14,15 @@ doctests (exemples de la documentation rustdoc exécutés par
 \begin{table}[htbp]
   \centering
   \caption{Résultat de \code{cargo test --workspace} lors de la rédaction
-    (28 novembre 2026, \code{rustc 1.93.0}, jalon~5, Sinclair QL,
+    (29 novembre 2026, \code{rustc 1.93.0}, jalon~5, Sinclair QL,
     Apple //e avec ses quatre modes, Apple IIGS avec sa palette par ligne,
     son mode remplissage et son mode 640, sprites matériels, modes bitmap et
     SCREEN~10/11 du MSX2+ et du turbo~R, exports BASIC du CPC, du Spectrum,
     du MSX (familles~D et~A), du C64 (familles~D et~A), du Sinclair QL,
     de l'Apple //e, de l'Oric Atmos et du SAM Coupé (familles~A et~B),
-    des Thomson (famille~A), sauvegarde du fond comprise ;
-    \crate{sprite-verify} non relancé pour les deux dernières mesures,
-    voir le texte).}
+    des Thomson, du DAI et de l'Enterprise (famille~A), sauvegarde du
+    fond comprise ; arbre de travail du commit \code{daedcdd} avec le
+    correctif NMOS d'\code{eb\_map}, voir le texte).}
   \label{tab:test-counts}
   \begin{tabular}{@{}lrr@{}}
     \toprule
@@ -31,16 +31,16 @@ doctests (exemples de la documentation rustdoc exécutés par
     \crate{sprite-core} (unitaires) & 57 & ok \\
     \crate{sprite-hardware} (unitaires) & 103 & ok \\
     \crate{sprite-render} (unitaires) & 7 & ok \\
-    \crate{sprite-formats} (unitaires) & 161 & ok \\
+    \crate{sprite-formats} (unitaires) & 171 & ok \\
     \crate{sprite-formats} (intégration \fichier{workflow.rs}) & 3 & ok \\
     \crate{sprite-app} (binaire \code{sprite-editor}) & 7 & ok \\
     \crate{sprite-cli} & 0 & --- \\
-    \crate{sprite-verify} (binaire, sans émulateur) & 35 & ok \\
+    \crate{sprite-verify} (binaire, sans émulateur) & 37 & ok \\
     doctests \crate{sprite-core} & 4 & ok \\
     doctests \crate{sprite-formats} & 1 & ok \\
     doctests \crate{sprite-hardware}, \crate{sprite-render} & 0 & --- \\
     \midrule
-    Total & 378 & 0 échec \\
+    Total & 390 & 0 échec \\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -327,7 +327,18 @@ hors cahier) : cinq tests de plus dans \crate{sprite-formats}
 \code{basic::dai::tests::code\_matches\_sjasmplus},
 \code{export::tests::dai\_basic\_exports},
 section~\ref{sec:basic-dai-tests}), la cible \code{dai-basic} de
-\crate{sprite-verify} n'ayant pas de test unitaire ;
+\crate{sprite-verify} n'ayant pas de test unitaire ; export IS-BASIC
+de l'Enterprise (29~novembre 2026, commit \code{335856b}, ADR-050, hors
+cahier) : cinq tests de plus dans \crate{sprite-formats}
+(\code{basic::enterprise::tests::modes},
+\code{basic::enterprise::tests::blob\_layout\_and\_relocations},
+\code{basic::enterprise::tests::programs},
+\code{basic::enterprise::tests::code\_matches\_sjasmplus},
+\code{export::tests::ep\_basic\_exports}) et deux dans
+\crate{sprite-verify} (\code{ep\_basic::tests::crc32\_reference},
+\code{ep\_basic::tests::signature\_is\_unique\_and\_unrelocated},
+section~\ref{sec:basic-ep-tests}), soit 171~tests dans
+\crate{sprite-formats} (unitaires) et 37 dans \crate{sprite-verify} ;
 totaux obtenus en additionnant les lignes \code{test result} de
 \code{cargo test -{}-workspace}, mesure refaite le 25 novembre 2026 avec
 \code{rustc 1.93.0} (279 : exécution de l'auteur des modifications de
@@ -403,7 +414,7 @@ pour les crates exécutés, plus 5~doctests, sjasmplus étant dans le
 \code{PATH} ; \crate{sprite-verify} n'a pas été relancé, mais ce commit
 ne lui ajoute aucun test et le décompte de ses attributs \code{\#[test]}
 dans le source donne toujours~35 ; 157~attributs \code{\#[test]} dans
-\fichier{crates/sprite-formats/src} ; enfin 378, exécution de
+\fichier{crates/sprite-formats/src} ; puis 378, exécution de
 \code{cargo test -{}-workspace -{}-exclude sprite-verify} le
 29~novembre 2026 pour cette rédaction, après l'export BASIC des Thomson
 (commit \code{a31642a}, quatre tests), 0~échec, avec 57, 103, 7, 161, 3
@@ -412,7 +423,16 @@ et~7 tests pour les crates exécutés, plus 5~doctests,
 \crate{sprite-verify} n'a pas été relancé, ce commit ne lui ajoutant
 aucun test (35~attributs \code{\#[test]} dans son source) ;
 161~attributs \code{\#[test]} dans
-\fichier{crates/sprite-formats/src}) ; le nombre d'attributs \code{\#[test]} par crate
+\fichier{crates/sprite-formats/src} ; puis 390, exécution complète de
+\code{cargo test -{}-workspace} le 29~novembre 2026 pour cette
+rédaction, sur l'arbre de travail du commit \code{daedcdd} (exports
+BASIC du DAI et de l'Enterprise compris, avec le correctif NMOS
+d'\code{eb\_map}), 0~échec, avec 57, 103, 7, 171, 3, 7, 0 et~37 tests
+pour \crate{sprite-core}, \crate{sprite-hardware},
+\crate{sprite-render}, \crate{sprite-formats} (unitaires puis
+intégration), \crate{sprite-app}, \crate{sprite-cli} et
+\crate{sprite-verify}, plus 5~doctests,
+tableau~\ref{tab:test-counts}) ; le nombre d'attributs \code{\#[test]} par crate
 concorde avec le tableau~\ref{tab:test-counts}),
 avec \code{cc}, \code{c++}, \code{rustc}, \code{python3}, \code{sjasmplus},
 \code{vasmm68k\_mot}, \code{vasm6809\_oldstyle}, \code{vasm6502\_oldstyle},
@@ -852,6 +872,7 @@ cargo run -p sprite-verify -- oric-basic # Oricutron, cassette tokenisée par l'
 cargo run -p sprite-verify -- sam-basic  # SimCoupe, disquette .mgt tokenisée par l'éditeur, familles A et B, MODE 1 à 4
 cargo run -p sprite-verify -- thomson-basic # dcmoto (wine), BASIC 1.0 tapé par « Simuler le clavier », MO5, TO8, TO9
 cargo run -p sprite-verify -- dai-basic  # MAME (dai), BASIC V1.1 tapé par natkeyboard, MODE 1 à 6, sans fenêtre
+cargo run -p sprite-verify -- ep-basic   # MAME (ep128 + cartouche IS-BASIC 2.1), tapé par natkeyboard, PIXEL et LPIXEL
 cargo run -p sprite-verify -- cpcplus    # cpcec -m3, ×1, ×2, ×4, modes 0, 1, 2
 cargo run -p sprite-verify -- msx1       # msxec et openMSX
 cargo run -p sprite-verify -- msx2       # msxec et openMSX
@@ -882,15 +903,15 @@ cargo run -p sprite-verify               # « all » par défaut
 \code{main} exécute les cibles demandées dans l'ordre de ses blocs
 \code{if} : spectrum, cpc, cpcplus, msx1, zx-basic, zx-boriel, msx-basic, msx-basic-bitmap, c64-basic, ql-basic, a2-basic, cpc-basic, msx2, dai, enterprise, msx2-sw,
 amiga-sw, msx2plus, turbor, msx2-or, sam, amiga, aga, archimedes, atari,
-next, sam-basic, oric-basic, oric, dai-basic, thomson-basic, thomson,
-apple2, apple2gs, ql, vga, c64
-(trente-sept cibles,
+next, sam-basic, oric-basic, oric, ep-basic, dai-basic, thomson-basic,
+thomson, apple2, apple2gs, ql, vga, c64
+(trente-huit cibles,
 \code{ql}, \code{apple2} et \code{apple2gs} depuis le 26~novembre 2026,
 \code{cpc-basic}, \code{zx-basic}, \code{zx-boriel}, \code{msx-basic},
 \code{msx-basic-bitmap}, \code{c64-basic}, \code{ql-basic},
 \code{a2-basic}, \code{oric-basic}, \code{sam-basic} et
-\code{thomson-basic} depuis le 28~novembre 2026, \code{dai-basic}
-depuis le 29 ; il n'y a pas de cible \code{falcon} ni \code{to9} : le
+\code{thomson-basic} depuis le 28~novembre 2026, \code{dai-basic} et
+\code{ep-basic} depuis le 29 ; il n'y a pas de cible \code{falcon} ni \code{to9} : le
 Falcon est vérifié par la cible \code{atari}, le TO9 par la cible
 \code{thomson}, et les MODE~1 à~3 du SAM par la cible \code{sam}), puis
 arrête le serveur Xephyr (\code{capture::shutdown}) ; chaque module expose
@@ -909,17 +930,18 @@ une erreur devenant un \code{Outcome} en échec (détail préfixé par
 \code{zx-basic}, \code{zx-boriel}, \code{msx-basic},
 \code{msx-basic-bitmap}, \code{c64-basic}, \code{ql-basic},
 \code{a2-basic}, \code{oric-basic}, \code{sam-basic},
-\code{thomson-basic} et \code{dai-basic}, dont le message est repris
-tel quel). Le rapport est affiché
+\code{thomson-basic}, \code{dai-basic} et \code{ep-basic}, dont le
+message est repris tel quel). Le rapport est affiché
 (\enquote{RÉUSSI} / \enquote{ÉCHEC}) et écrit dans \fichier{rapport.txt} ; le
 code de sortie vaut 0 si toutes les vérifications demandées réussissent, 1
 sinon, 2 pour un argument inconnu (le message d'usage liste les
-trente-sept cibles et \code{all}, \code{msx2-sw}, \code{dai},
+trente-huit cibles et \code{all}, \code{msx2-sw}, \code{dai},
 \code{enterprise}, \code{ql}, \code{apple2}, \code{apple2gs},
 \code{cpc-basic}, \code{zx-basic}, \code{zx-boriel}, \code{msx-basic},
 \code{msx-basic-bitmap}, \code{c64-basic}, \code{ql-basic},
 \code{a2-basic}, \code{oric-basic}, \code{sam-basic},
-\code{thomson-basic} et \code{dai-basic} compris). Conséquence : sans les ROM système d'un turbo~R,
+\code{thomson-basic}, \code{dai-basic} et \code{ep-basic} compris).
+Conséquence : sans les ROM système d'un turbo~R,
 \code{cargo run -p sprite-verify} (\code{all}) se termine avec le
 code~1, la cible \code{turbor} échouant avant de lancer openMSX
 (section~\ref{sec:verif-msx2plus}) ; avec les ROM du FS-A1GT, fournies par
@@ -1033,7 +1055,17 @@ de \code{basic::thomson} (section~\ref{sec:basic-thomson-verif}) ; pour
 comme pour \code{dai} (\code{dai::prepare\_roms}), mais ni sjasmplus
 (le bloc chargé est \code{DA\_88}, \code{DA\_176} ou \code{DA\_352}),
 ni X11, ni Xephyr : MAME tourne sans fenêtre et saisit le programme par
-son clavier naturel (section~\ref{sec:basic-dai-verif}) ; la variable \code{AMIGA\_SW\_MODE} restreint
+son clavier naturel (section~\ref{sec:basic-dai-verif}) ; pour
+\code{ep-basic}, \code{mame}, \code{timeout}, \code{unzip}, \code{zip}
+et \code{find}, la ROM \fichier{ep128.zip} comme pour \code{enterprise}
+(\code{enterprise::prepare\_roms}) et la cartouche IS-BASIC~2.1, archive
+TOSEC fournie par l'utilisateur (variable \code{EP\_CARTPATH}, sinon
+\fichier{\textasciitilde/Emulations/ElanEnterprise} et
+\fichier{\textasciitilde/Téléchargements}), dont le CRC est contrôlé et
+qui est rangée une fois dans
+\fichier{target/verify-cache/enterprise/roms/ep64\_cart/basic.zip} ;
+ni sjasmplus (le bloc chargé est \code{EB\_CODE}), ni X11, ni Xephyr
+(section~\ref{sec:basic-ep-verif}) ; la variable \code{AMIGA\_SW\_MODE} restreint
 cette cible à un seul mode et \code{AMIGA\_SW\_ROUTINE} (\code{blitter} ou
 \code{68000}) à une seule routine ; pour \code{enterprise}, \code{mame},
 \code{sjasmplus}, \code{timeout} (coreutils) et la ROM \fichier{ep128.zip}
@@ -1070,9 +1102,10 @@ et \fichier{/media/<utilisateur>/SHARE/bios/mame}, fonction publique
 cherché dans les mêmes répertoires et copié dans
 \fichier{target/verify-cache/apple2/roms/} ; ces deux cibles n'ont besoin
 ni de X11 ni de Xephyr (sections~\ref{sec:verif-iigs}
-et~\ref{sec:verif-a2}). Depuis le 29~novembre 2026, les six cibles
+et~\ref{sec:verif-a2}). Depuis le 29~novembre 2026, les sept cibles
 MAME (\code{dai}, \code{dai-basic}, \code{apple2}, \code{a2-basic},
-\code{apple2gs} et \code{enterprise}) lancent l'émulateur par la
+\code{apple2gs}, \code{enterprise} et, depuis le commit \code{335856b},
+\code{ep-basic}) lancent l'émulateur par la
 fonction publique \code{headless(\&mut Command)} de \fichier{main.rs},
 qui retire \code{DISPLAY} et \code{WAYLAND\_DISPLAY} de son
 environnement et impose \code{SDL\_VIDEODRIVER=dummy} et
@@ -1693,6 +1726,64 @@ fenêtre (\code{headless}, appliquée aussi aux cibles \code{dai},
 \code{apple2}, \code{a2-basic}, \code{apple2gs} et
 \code{enterprise}). La vérification complète, relancée avec ces
 mesures le 29~novembre 2026, a réussi les sept cas au premier essai.
+
+\subsection{Programmes IS-BASIC de l'Enterprise dans MAME (hors cahier)}
+\label{sec:verif-ep-basic}
+
+\fichier{ep\_basic.rs} (cible \code{ep-basic}, 29~novembre 2026, commit
+\code{335856b}, ADR-050) vérifie l'export \code{ep-basic} dans neuf
+cas : les huit modes PIXEL et LPIXEL (2, 4, 16 et 256~couleurs) en
+\code{DATA} hexadécimales, et \code{sw-pixel4} en \code{DATA}
+décimales ; un dixième lancement exécute le programme avec exemple.
+Après le contrôle de \code{mame}, \code{unzip} et \code{zip}, elle
+reprend la ROM \fichier{ep128.zip} de la cible \code{enterprise}
+(\code{prepare\_roms}) et construit une fois la cartouche
+(\code{prepare\_cart} : archive TOSEC \enquote{BASIC Interpreter v2.1
+(1985)(Intelligent Software)[a]} cherchée sous \code{EP\_CARTPATH},
+\fichier{\textasciitilde/Emulations/ElanEnterprise} et
+\fichier{\textasciitilde/Téléchargements}, extraite, CRC32
+\hex{683cf455} contrôlé, rangée sous le nom de ROM de la liste
+\code{ep64\_cart} dans \fichier{ep64\_cart/basic.zip}). Le programme
+exporté sans exemple voit son \code{END} remplacé par un saut vers des
+lignes ajoutées, une instruction par ligne : affichage sans sauvegarde,
+affichage sauvé par-dessus le premier, deux restaurations, affichage au
+centre ($x$ non multiple de l'octet), appels hors de la page à droite et
+en bas, appels hors table (sprite~5, frame~7), chaque appel étant suivi
+d'un \code{IF Z<>}\textit{attendu}\code{ THEN STOP} (0 : affiché, 1 :
+refusé), puis le témoin \code{POKE B+9,77}. MAME~0.264 (\code{mame
+ep128 -cart basic -noreadconfig -hashpath …}) tourne sans fenêtre ni son,
+\code{-nothrottle}, lancé par \code{headless} ; le script Lua
+\code{RUN\_LUA} tape le texte par \code{natkeyboard} (0,05~s émulée
+après chaque caractère, 1,5~s après chaque retour chariot), repère le
+bloc dans la page~0 par une signature d'\code{ep\_draw\_masked} sans mot
+relogé, attend le témoin en $B + 9$, puis vide la mémoire du Z80, les
+quatre segments vidéo \hex{\&FC}--\hex{\&FF} (par le port \hex{\&B3})
+et fait une capture (\code{video:snapshot()}). Comparaisons : adresse
+de page relevée par le préambule ($B + 20$) égale au LD1 d'une entrée de
+la LPT d'EXOS au bon octet de mode ; COL0--COL7 de cette entrée égaux à
+\code{lpt\_palette} (hors 256~couleurs) ; \textbf{octet par octet},
+toute la page ($80$ ou $40 \times 180$) comparée au modèle ;
+\textbf{pixel par pixel}, la capture comparée aux couleurs attendues
+(palette, FIXBIAS de \code{SET BIAS} en 16~couleurs, octet direct en
+256, converties par \code{enterprise::mame\_rgb} ; valeur de chaque
+pixel par \code{native::enterprise::pixel\_value}), origine verticale
+cherchée. Un cas en échec est repris une fois, le premier échec restant
+dans le rapport ; \code{EP\_BASIC\_ONLY} limite les cas. La procédure
+détaillée est section~\ref{sec:basic-ep-verif}. Résultat consigné le
+29~novembre 2026 dans \fichier{verification.md} : \textbf{0~octet
+différent} et \textbf{0~pixel différent} dans les neuf cas, au premier
+essai (70,5 à 80,6~s émulées de \code{RUN} au témoin en hexadécimal,
+23,5~s en décimal ; environ 5~minutes de temps réel pour l'ensemble,
+d'après l'horodatage des fichiers) ; exemple \enquote{sprite affiché}.
+La vérification complète a été relancée le même jour après la relecture
+d'IFF2 ajoutée à \code{eb\_map} (correctif du défaut du Z80 NMOS,
+section~\ref{sec:basic-ep-stub}) ; son rapport
+(\fichier{target/verify/ep-basic/rapport.txt}, relu pour cette
+rédaction) donne de nouveau 0~octet et 0~pixel différents dans les neuf
+cas, au premier essai (71,5 à 80,5~s émulées en hexadécimal, 23,5~s en
+décimal ; environ 5~minutes de temps réel), et l'exemple
+\enquote{sprite affiché}. Un passage antérieur, pendant la mise au point, avait révélé
+par la capture la règle de \code{SET BIAS} (FIXBIAS~$= c/8$).
 
 \subsection{MSX1, MSX2 et combinaison OU : msxec et openMSX (jalon~3)}
 \label{sec:verify-msx}
@@ -2650,7 +2741,11 @@ et \fichier{/media/<utilisateur>/SHARE/bios/mame}, et la copie une fois dans le 
 introuvable (variable EP\_ROMPATH)}} sinon), conservé d'une exécution à
 l'autre comme pour les autres cibles ; jusqu'au 23~novembre 2026, elle était
 recopiée dans le répertoire de travail, vidé par \code{work\_dir}, donc à
-chaque fois.
+chaque fois. Depuis le 29~novembre 2026 (commit \code{0453fc1}),
+\code{prepare\_roms}, \code{test\_project}, \code{mame\_rgb} et les
+constantes \code{INKS} et \code{BIAS} sont \code{pub(crate)} : la cible
+\code{ep-basic} réutilise les trois fonctions
+(section~\ref{sec:verif-ep-basic}).
 
 \paragraph{Prototype préalable.} Avant d'écrire la cible, un prototype a
 affiché en 256~couleurs un motif dont l'octet vaut $3x + y$ : 0~écart sur

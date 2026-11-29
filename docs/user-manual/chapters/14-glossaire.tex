@@ -34,6 +34,13 @@
     (\id{hw-sprite-x1/x2/x4}).
   \item[Alpha] canal d'opacité sur 8 bits (0 = transparent, 255 = opaque).
     Seul le mode PC RGBA 32 bits en dispose. Voir aussi \emph{masque}.
+  \item[ALLOCATE, CODE (IS-BASIC)] instructions de l'IS-BASIC de
+    l'Enterprise : \texttt{ALLOCATE n} réserve $n$~octets pour du code
+    machine en page~0 du Z80 (11\,000 au plus constatés dans MAME) ;
+    \texttt{CODE M=HEX\$("\ldots")} y range des octets et met leur adresse
+    dans \texttt{M}. Le programme de \id{ep-basic} réserve ainsi son bloc
+    et en obtient l'adresse \texttt{B}
+    (section~\ref{sec:basic-ep-programme}).
   \item[AMSDOS] système de disquette de l'Amstrad CPC (ROM du lecteur) :
     commandes \texttt{CAT}, \texttt{LOAD}, \texttt{RUN"}\ldots{} Il réserve
     de la mémoire, ce qui abaisse \texttt{HIMEM} à \texttt{\&A67B}
@@ -258,10 +265,10 @@
     émulée, caractère après caractère ; \id{sprite-verify} s'en sert pour
     saisir les programmes de \id{a2-basic} et \id{a2-basic-ext}, en
     attendant que l'Apple~//e ait lu chaque touche
-    (section~\ref{sec:basic-a2-charger}), et celui de \id{dai-basic},
-    en attendant 1,5~seconde après chaque retour chariot et
-    0,05~seconde après chaque autre caractère
-    (section~\ref{sec:basic-dai-charger}).
+    (section~\ref{sec:basic-a2-charger}), et ceux de \id{dai-basic} et
+    d'\id{ep-basic}, en attendant 1,5~seconde après chaque retour chariot
+    et 0,05~seconde après chaque autre caractère
+    (sections~\ref{sec:basic-dai-charger} et~\ref{sec:basic-ep-charger}).
   \item[CLEAR] instruction du Sinclair BASIC qui, suivie d'une adresse,
     fixe \texttt{RAMTOP} : \texttt{CLEAR 64767} protège le bloc de
     \id{zx-basic} chargé en 64768 (section~\ref{sec:basic-zx-programme}).
@@ -429,7 +436,9 @@
   \item[EXOS] système d'exploitation de l'Enterprise 64/128 (\emph{Enterprise
     eXpandible Operating System}) ; il gère sa propre LPT et réécrit FIXBIAS
     et la bordure à chaque interruption vidéo, c'est pourquoi le programme
-    d'exemple de \id{ep-asm} le coupe.
+    d'exemple de \id{ep-asm} le coupe. Le programme de \id{ep-basic}, qui
+    le garde actif, relève l'adresse de la page graphique par la fonction
+    spéciale~11 de son pilote vidéo (\texttt{@@SIZE}, \texttt{@@ADDR}).
   \item[Extension du fond (DAI)] particularité du générateur graphique en
     16 couleurs : le fond d'un champ se prolonge dans le champ suivant
     jusqu'à son premier point d'avant-plan. MAME ne l'émule pas ; l'export
@@ -455,7 +464,8 @@
     MSX, D (registres du VIC-II) et A (\texttt{SYS}) pour le Commodore~64,
     A et B pour le Sinclair QL et pour l'Apple~//e (\texttt{CALL 24576},
     vecteur \texttt{\&}), l'Oric Atmos et le SAM Coupé, A seule
-    (\texttt{EXEC}) pour les Thomson (section~\ref{sec:basic-familles}).
+    pour les Thomson (\texttt{EXEC}), le DAI (\texttt{CALLM}) et
+    l'Enterprise (\texttt{USR}) (section~\ref{sec:basic-familles}).
   \item[FAT12] système de fichiers du MSX-DOS et des disquettes de PC, à
     table d'allocation de 12~bits par grappe ; format des disquettes
     \fichier{.dsk} de \id{msx-basic-sprites} et de \id{msx-basic}
@@ -490,6 +500,12 @@
   \item[Graphic 4 à 7] noms des modes bitmap du V9938 dans sa
     documentation, appelés SCREEN~5 à~8 en BASIC MSX ; voir \emph{SCREEN~5
     à~8}.
+  \item[GRAPHICS (IS-BASIC)] instruction de l'IS-BASIC de l'Enterprise :
+    \texttt{GRAPHICS HIRES n} ouvre une page graphique en mode PIXEL,
+    \texttt{GRAPHICS LORES n} en mode LPIXEL, en $n$ = 2, 4, 16 ou
+    256~couleurs, sur le canal~101 : 180~lignes au-dessus d'une fenêtre
+    de texte, à une adresse que choisit EXOS ; \id{ep-basic} la relève
+    ensuite par \texttt{Z=USR(B+6,101)} (section~\ref{sec:basic-ep}).
   \item[Groupe de couleurs (Apple~//e)] l'un des deux jeux de couleurs
     de la haute résolution, violet/vert (bit~7 à~0) ou bleu/orange (bit~7
     à~1) ; un octet n'en utilise qu'un (diagnostic \id{a2.hgr.groups},
@@ -553,6 +569,15 @@
     émulateurs ; produite par sjasmplus à partir de l'\fichier{exemple.asm}
     des exports \id{zx-asm} et \id{cpc-asm} (sur CPC ; sur CPC Plus,
     \id{cpc-asm} produit une cartouche \fichier{.cpr}).
+  \item[IS-BASIC] BASIC de l'Enterprise 64/128 (Intelligent Software),
+    livré sur cartouche ; langage du programme de \id{ep-basic}. Il
+    connaît \texttt{ALLOCATE}, \texttt{CODE}, \texttt{USR},
+    \texttt{GRAPHICS}, \texttt{SET PALETTE} et \texttt{SET BIAS}, les
+    tranches de chaîne \texttt{D\$(I:I)}, \texttt{ORD} et \texttt{MOD(a,b)} ;
+    il refuse \texttt{:} après \texttt{READ} et \texttt{RESTORE}
+    (\enquote{Not understood}) et les numéros de ligne au-delà de 9\,999.
+    Ces faits ont été relevés dans MAME avec la cartouche IS-BASIC~2.1
+    (section~\ref{sec:basic-ep}).
   \item[LGR] basse résolution de l'Apple~//e : 40×48 blocs de 16 couleurs
     dans la page texte~1 (\texttt{\$0400}), chaque octet portant deux blocs
     superposés, quartet faible en haut (section~\ref{sec:a2-lores},
@@ -901,7 +926,9 @@
     ajoute l'adresse de chargement à chaque mot désigné par une liste
     d'offsets. Le programme de \id{msx-basic} reloge lui-même son bloc,
     assemblé pour l'adresse~0, à partir des dernières lignes
-    \texttt{DATA} (section~\ref{sec:basic-msx-bmp-programme}).
+    \texttt{DATA} (section~\ref{sec:basic-msx-bmp-programme}) ; celui
+    d'\id{ep-basic} fait de même dans la zone d'\texttt{ALLOCATE} de
+    l'Enterprise (section~\ref{sec:basic-ep-programme}).
   \item[Réparation] correction calculée par l'éditeur, montrée avant
     application et annulable (section~\ref{sec:reparation}).
   \item[RESPR, LBYTES, CALL] instructions du BASIC du Sinclair QL :
@@ -987,6 +1014,13 @@
   \item[Scène] composition de sprites placés sur l'écran de la machine cible,
     servant à vérifier les limites en contexte et à construire des sprites
     composites (chapitre~\ref{chap:scenes}).
+  \item[SET PALETTE, SET BIAS (IS-BASIC)] instructions de l'IS-BASIC de
+    l'Enterprise : \texttt{SET PALETTE c0,\ldots,c7} remplit les octets de
+    couleur COL0--COL7 de toutes les lignes de la page graphique ;
+    \texttt{SET BIAS c} règle FIXBIAS à $c/8$ (\texttt{SET BIAS 9} donne
+    FIXBIAS~1, constaté dans MAME). \id{ep-basic} écrit la palette du
+    premier sprite et, en 16~couleurs, \texttt{SET BIAS}
+    $8 \times \text{FIXBIAS}$ (section~\ref{sec:basic-ep-pas}).
   \item[SHR] (\emph{super hi-res}) super haute résolution de l'Apple
     IIGS : 32~Ko en \texttt{\$E1:2000}, 200 lignes de 160 octets, 2 points
     par octet en mode 320, 4 en mode 640, 16 palettes de 16 couleurs parmi 4096
@@ -1110,6 +1144,16 @@
     65\,368 sur 48K ; le bloc de \id{zx-basic} est placé dessous
     (figure~\ref{fig:basic-zx}).
   \item[ULA] circuit du ZX Spectrum qui produit l'image.
+  \item[USR (IS-BASIC)] fonction de l'IS-BASIC de l'Enterprise :
+    \texttt{USR(adresse,valeur)} appelle une routine en langage machine
+    avec \texttt{HL} = valeur et rend la valeur de \texttt{HL} au retour.
+    \id{ep-basic} fait écrire les paramètres par \texttt{POKE} dans le bloc
+    (\texttt{B+9} à \texttt{B+14}), puis appelle \texttt{Z=USR(B,0)}
+    (affichage, 0 si le sprite est dessiné, 1 sinon),
+    \texttt{Z=USR(B+3,0)} (restauration du fond) ou
+    \texttt{Z=USR(B+6,101)} (relevé de la page)
+    (section~\ref{sec:basic-ep-appel}). Voir aussi \emph{DEFUSR, USR}
+    pour le MSX.
   \item[V9938] processeur vidéo du MSX2 : en mode~2, 32 sprites, 8 par ligne,
     une couleur par ligne de sprite, palette de 16 couleurs parmi 512,
     combinaison OU des sprites superposés (bit CC) ; modes bitmap Graphic~4

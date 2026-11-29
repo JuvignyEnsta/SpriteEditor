@@ -1,0 +1,171 @@
+% Export IS-BASIC de l'Enterprise (famille A) : chaîne d'export, pages du
+% Z80 pendant un appel USR, disposition du bloc relogé par le programme,
+% mémoire vidéo (adresses Nick) et déroulement du programme. Sources :
+% crates/sprite-formats/src/export.rs (EpBasic, ep_basic_mode,
+% ep_basic_export), basic/enterprise.rs (EB_STUB, EB_CODE, EB_RELOC,
+% EB_SLOTS_AT, MAX_BLOCK, PAGE_LINES, CHANNEL, GraphicsMode, blob,
+% program, open_page), asm.rs (EP_DRAW_MASKED) ; décalages des étiquettes :
+% table des symboles de sjasmplus (--sym) pour EB_STUB + EP_DRAW_MASKED +
+% « eb_table: » assemblés en ORG 0 (binaire identique à EB_CODE) ;
+% adresses &12C9, &0D85, ports &F8/&00/&FF/&01, &B109, &CD29, &E949,
+% LPT en &F900/&F910 : section [ep-basic] de docs/hardware/verification.md
+% et rapport de sprite-verify ep-basic du 29 novembre 2026 (MAME 0.264,
+% EXOS 2.1 de l'ep128). Mémoire hors échelle.
+\begin{tikzpicture}[
+    step/.style={draw, rounded corners=2pt, fill=classhead, align=center,
+      font=\scriptsize, text width=#1, minimum height=1.1cm},
+    step/.default=2.9cm,
+    outf/.style={draw, rounded corners=2pt, fill=traithead, align=center,
+      font=\scriptsize, text width=3.6cm, minimum height=0.5cm},
+    arr/.style={-{Stealth[length=4pt]}, thick},
+    mem/.style={draw, font=\tiny, align=center, minimum height=0.9cm,
+      inner sep=1pt, anchor=south west},
+    adr/.style={font=\tiny\ttfamily, anchor=north, inner sep=1pt},
+    blk/.style={draw, font=\tiny, align=center, minimum height=0.95cm,
+      inner sep=1pt, anchor=south west},
+    flow/.style={draw, rounded corners=2pt, align=center, font=\scriptsize,
+      text width=#1, minimum height=0.8cm},
+    flow/.default=3.0cm,
+    note/.style={font=\tiny, align=left, inner sep=1pt}]
+
+  % ---------------------------------------------------------------- chaîne
+  \node[step=2.4cm] (p0) at (1.3,16.6) {projet conforme\\\texttt{run\_export\_with}\\(options vérifiées)};
+  \node[step=3.9cm] (p1) at (5.15,16.6) {\texttt{ep\_basic\_export}\\\texttt{ep\_basic\_mode} : PIXEL $\to$ \texttt{HIRES},\\LPIXEL $\to$ \texttt{LORES} ; frames \texttt{ep-linear} ;\\palette, FIXBIAS du 1\textsuperscript{er} sprite};
+  \node[step=4.6cm] (p2) at (9.85,16.6) {\texttt{basic::enterprise::program}\\\texttt{blob} : \texttt{EB\_CODE} (en 0), table,\\frames, tampons ; mots à reloger ;\\texte en hex. et en déc.\\$\to$ le plus court (en caractères)};
+  \node[outf] (o1) at (15.2,17.1) {\texttt{<base>.bas} (texte, majuscules)};
+  \node[outf] (o2) at (15.2,16.1) {manifeste (appel, bloc, tampons)};
+  \draw[arr] (p0) -- (p1);
+  \draw[arr] (p1) -- (p2);
+  \foreach \o in {o1,o2} \draw[arr] (p2.east) -- (\o.west);
+
+  % ------------------------------------------- pages du Z80 pendant USR
+  \node[font=\footnotesize\bfseries, anchor=south west] at (0,14.75)
+    {Pages du Z80 pendant un appel \texttt{USR} (segments relus dans MAME, EXOS~2.1 de l'ep128)};
+  \foreach \x/\w/\t/\f in {
+      0.00/4.25/{page 0 (\&0000--\&3FFF) : segment \&F8\\zone d'\texttt{ALLOCATE} : bloc en $B$ (\&12C9),\\pile pendant l'appel (\&0D85)}/traithead,
+      4.25/4.25/{page 1 (\&4000--\&7FFF) : segment \&00\\pendant le tracé : \&FC $+$ (Nick $\gg 14$)}/classhead,
+      8.50/4.25/{page 2 (\&8000--\&BFFF) : segment \&FF\\(EXOS en a besoin) ; pendant le tracé :\\segment suivant (\&00 après \&FF)}/warnbg,
+      12.75/4.25/{page 3 (\&C000--\&FFFF) : segment \&01\\(non touchée par \texttt{eb})}/notebg} {
+    \pgfmathsetmacro{\tw}{\w-0.04}
+    \node[mem, minimum width=\w cm, text width=\tw cm, fill=\f] at (\x,13.75) {\t};
+  }
+  \node[note, anchor=north west, text width=8.2cm] at (0.0,13.65)
+    {\texttt{eb\_map} : \texttt{ld a,i} (P/V $=$ IFF2, relu si nul, Z80 NMOS ; dans \texttt{eb\_ie}),
+     \texttt{di}, ports \&B1 et \&B2 \textbf{relus} (\texttt{eb\_p1},
+     \texttt{eb\_p2}), puis \texttt{out (\&B1)} et \texttt{out (\&B2)} ;
+     HL $=$ \&4000 $+$ (adresse Nick \texttt{AND} \&3FFF). \texttt{eb\_unmap}
+     rétablit les deux ports, puis \texttt{ei} si les
+     interruptions étaient permises.};
+  \node[note, anchor=north west, text width=8.0cm] at (8.6,13.65)
+    {interruptions masquées pendant que la page~2 ne contient plus le
+     segment \&FF, dont EXOS a besoin ; deux segments consécutifs couvrent
+     32~Kio : une zone de la page (14\,400 ou 7\,200~octets) qui franchit
+     une limite de segment reste contiguë en \&4000--\&BFFF.};
+
+  % --------------------------------------------------- détail du bloc
+  \node[font=\footnotesize\bfseries, anchor=south west] at (0,11.55)
+    {Bloc assemblé en 0 et relogé par le programme ($B$ $+$ décalage hexadécimal) ; 86~mots de \texttt{EB\_CODE}, puis un mot par sprite et l'en-tête des tampons};
+  \foreach \x/\w/\o/\t/\f in {
+      0.00/1.40/000/{3 \texttt{jp} :\\$B$, $B$+3, $B$+6}/classhead,
+      1.40/1.20/009/{\texttt{eb\_par}\\6 octets\\$B$+9 à +14}/notebg,
+      2.60/1.15/00F/{en-tête\\5 octets\\(export)}/appnode,
+      3.75/1.20/014/{variables\\13 octets\\(page, état)}/notebg,
+      4.95/1.00/021/{\texttt{eb\_init}}/classhead,
+      5.95/1.00/06F/{\texttt{eb\_draw}}/classhead,
+      6.95/1.00/0C4/{\texttt{eb\_rest}}/classhead,
+      7.95/1.00/0F4/{\texttt{eb\_find}}/classhead,
+      8.95/1.00/193/{\texttt{eb\_slot}}/classhead,
+      9.95/1.15/1A9/{\texttt{eb\_map},\\\texttt{eb\_unmap}}/classhead,
+      11.10/1.25/1EB/{\texttt{eb\_save},\\\texttt{eb\_load},\\\texttt{eb\_next}}/classhead,
+      12.35/1.10/223/{\texttt{ep\_draw\_}\\\texttt{masked}}/traithead,
+      13.45/1.10/23B/{\texttt{ep\_scr\_}\\\texttt{addr(40)}\\non appelées}/white,
+      14.55/0.95/26C/{table\\$4+8n$}/enumhead,
+      15.50/0.75/{}/{frames}/traithead,
+      16.25/1.15/{}/{tampons\\$5+wh$}/white} {
+    \pgfmathsetmacro{\tw}{\w-0.04}
+    \node[blk, minimum width=\w cm, text width=\tw cm, fill=\f] at (\x,10.55) {\t};
+    \node[adr] at (\x,10.55) {\o};
+  }
+  \node[blk, minimum width=1.15cm, text width=1.11cm, dashed, fill=none] at (16.25,10.55) {};
+  \node[note, anchor=north west, text width=5.4cm] at (0.0,10.05)
+    {paramètres posés par \texttt{POKE} : sprite, $x$ (poids faible,
+     poids fort), $y$, frame, tampon (255 au chargement : sans fond) ;
+     en-tête écrit par \texttt{blob} : adresse des tampons (mot
+     \textbf{relogé}), taille d'une fiche (mot), nombre ; variables :
+     \texttt{eb\_vbase} ($B$+20, adresse Nick de la page), \texttt{eb\_lines},
+     \texttt{eb\_chan}, \texttt{eb\_data}, \texttt{eb\_addr}, \texttt{eb\_w},
+     \texttt{eb\_h}, \texttt{eb\_p1}, \texttt{eb\_p2}, \texttt{eb\_ie}.};
+  \node[note, anchor=north west, text width=5.6cm] at (5.7,10.05)
+    {table en $B$+620 : nombre de sprites, décalage de $x$ (3, 2, 1 ou~0),
+     octets par ligne (80 ou~40), 0, puis 8~octets par sprite : adresse
+     de la frame~0 (mot relogé), taille d'une frame, frames, largeur en
+     octets, hauteur, 0 ; les \texttt{DATA} chargent de $B$ à la fin des
+     frames, les tampons (cadre pointillé) ne sont pas chargés ;
+     \texttt{ALLOCATE} réserve le tout (11\,000~octets au plus).};
+  \node[note, anchor=north west, text width=5.4cm] at (11.6,10.05)
+    {relogement par le programme : \texttt{READ R}, puis pour chaque
+     déplacement \texttt{O} : \texttt{W=PEEK(B+O)+256*PEEK(B+O+1)+B},
+     \texttt{W-65536} au-delà de 65\,535, deux \texttt{POKE} ; vidage de
+     MAME (pour $B$ $=$ \&12C9) : \texttt{C3 38 13} en $B$
+     (\texttt{jp eb\_draw}, \&006F $+$ \&12C9).};
+
+  % ------------------------------------------- mémoire vidéo (Nick)
+  \node[font=\footnotesize\bfseries, anchor=south west] at (0,7.75)
+    {Mémoire vidéo après \texttt{GRAPHICS} (adresses Nick, segments \&FC à \&FF ; valeurs relevées dans MAME)};
+  \foreach \x/\w/\t/\f in {
+      0.00/3.00/{segments \&FC, \&FD\\(\&0000--\&7FFF)}/white,
+      3.00/2.20/{\&FE (\&8000--)}/white,
+      5.20/5.40/{page de \texttt{GRAPHICS} : 180 lignes\\(20 rangées de 9) de 80 octets (\texttt{HIRES})\\ou 40 octets (\texttt{LORES}), linéaire}/traithead,
+      10.60/2.80/{texte, données\\d'EXOS}/white,
+      13.40/1.60/{LPT\\d'EXOS}/enumhead,
+      15.00/2.00/{fin du\\segment \&FF}/white} {
+    \pgfmathsetmacro{\tw}{\w-0.04}
+    \node[mem, minimum width=\w cm, text width=\tw cm, fill=\f] at (\x,6.75) {\t};
+  }
+  \node[adr] at (5.20,6.75) {\&B109 / \&CD29};
+  \node[adr] at (10.60,6.75) {\&E949};
+  \node[adr] at (13.40,6.75) {\&F900};
+  \node[adr] at (17.00,6.75) {\&FFFF};
+  \node[note, anchor=north west, text width=8.0cm] at (0.0,6.35)
+    {\texttt{Z=USR(B+6,101)} (\texttt{eb\_init}) : EXOS fonction~11 sur le canal
+     101, \texttt{@@SIZE} (B $=$ 2) rend B $=$ octets par ligne (comparé à
+     la table, sinon refus) et C $=$ rangées (lignes $= 9C$) ;
+     \texttt{@@ADDR} (B $=$ 3) rend DE $=$ \textbf{fin} de la page
+     (\&E949, constaté, à confirmer par la documentation d'EXOS) ; début
+     $=$ DE $-$ lignes $\times$ octets par ligne, rangé dans
+     \texttt{eb\_vbase} et rendu dans HL (0 si refus).};
+  \node[note, anchor=north west, text width=8.2cm] at (8.6,6.35)
+    {la vérification lit la LPT : le LD1 de l'entrée en \&F910 (octet de
+     mode \&12 \dots{} \&72 en \texttt{HIRES}, \&1E \dots{} \&7E en
+     \texttt{LORES}) vaut l'adresse relevée, et COL0--COL7 valent
+     \texttt{SET PALETTE} ; \texttt{SET BIAS} $c$ donne FIXBIAS $= c/8$,
+     d'où \texttt{SET BIAS} $8 \times$ FIXBIAS dans le programme.};
+
+  % --------------------------------------------------------- déroulement
+  \node[font=\footnotesize\bfseries, anchor=south west] at (0,4.15) {Déroulement du programme et appels};
+  \node[flow=2.5cm, fill=traithead] (r1) at (1.25,3.35) {\texttt{ALLOCATE} $n$\\\texttt{CODE B=HEX\$("00")}\\\texttt{RESTORE}, chargeur};
+  \node[flow=2.4cm, fill=traithead] (r2) at (4.1,3.35) {relogement\\(\texttt{READ R}, \texttt{O}) ;\\indicateurs à 0};
+  \node[flow=2.4cm, fill=traithead] (r3) at (6.9,3.35) {\texttt{GRAPHICS HIRES}\\ou \texttt{LORES} $c$ ;\\\texttt{SET PALETTE}, \texttt{BIAS}};
+  \node[flow=2.5cm, fill=classhead] (r3b) at (9.85,3.35) {\texttt{Z=USR(B+6,101)}\\\texttt{eb\_init} (EXOS~11)\\\texttt{IF Z=0 THEN STOP}};
+  \node[flow=2.6cm, fill=traithead] (r4) at (12.85,3.35) {\texttt{POKE B+9} \dots{} \texttt{B+14}\\puis \texttt{Z=USR(B,0)}};
+  \node[flow=2.3cm, fill=classhead] (c1) at (15.75,3.35) {\texttt{eb\_find} : page,\\table, frame,\\$x \gg$ décalage, bords};
+  \node[flow=2.6cm, fill=enumhead] (d1) at (15.75,1.75) {\texttt{eb\_map} ;\\fiche $\leftarrow$ écran (\texttt{eb\_save}) ;\\\texttt{ep\_draw\_masked} ;\\\texttt{eb\_unmap}};
+  \node[flow=2.6cm, fill=traithead] (r5) at (9.85,0.45) {\texttt{POKE B+14,t}\\\texttt{Z=USR(B+3,0)}};
+  \node[flow=2.6cm, fill=classhead] (c2) at (12.85,0.45) {\texttt{eb\_slot} ; fiche\\pleine ? \texttt{eb\_map},\\\texttt{eb\_load}, \texttt{eb\_unmap}};
+  \node[flow=2.3cm, fill=notebg] (k) at (15.75,0.25) {\texttt{ret} : HL $=$ 0\\(1 si refus)};
+  \draw[arr] (r1) -- (r2);
+  \draw[arr] (r2) -- (r3);
+  \draw[arr] (r3) -- (r3b);
+  \draw[arr] (r3b) -- (r4);
+  \draw[arr] (r4) -- (c1);
+  \draw[arr] (c1) -- node[note, right] {admis} (d1);
+  \draw[arr] (r5) -- (c2);
+  \draw[arr] (c2) -- (k);
+  \draw[arr] (d1) -- (k);
+  \draw[arr] (c1.east) -- ++(0.3,0) |- node[note, right, pos=0.25, text width=1.1cm] {refusé :\\rien ;\\HL $=$ 1} (k.east);
+  \node[note, anchor=north west, text width=7.6cm] at (0.0,1.95)
+    {une seule instruction par ligne (l'IS-BASIC refuse \texttt{:} après
+     \texttt{READ} et \texttt{RESTORE}) ; numéros de 1 à 9\,999 ; $x$ en
+     pixels, ramené à l'octet (8, 4, 2 ou 1~pixel(s)) ; $y$ en lignes
+     depuis le haut de la page (0 à 179).};
+\end{tikzpicture}

@@ -99,7 +99,7 @@ leur succès n'est donc probant que si l'outil est installé.
   \endhead
     \code{cc}, \code{c++} & système & \code{codegen::tests::c\_and\_cpp\_compile\_and\_return\_native\_bytes} \\
     \code{rustc}, \code{python3} & 1.93.0, système & \code{codegen::tests::rust\_compiles\_and\_python\_imports} \\
-    \code{sjasmplus} & 1.21.0 \cite{sjasmplus} & \code{asm::tests::*\_assembles\_with\_sjasmplus} (3), \code{export::tests::zx\_asm\_export\_assembles}, \code{export::tests::example\_programs\_assemble} (dont SAM MODE~1 à~4, MSX2+, turbo~R, modes logiciels du CPC Plus, modes bitmap du MSX2 et modes PIXEL de l'Enterprise), \code{export::tests::next\_example\_assembles}, \code{export::tests::dai\_examples\_assemble\_as\_8080} (option \code{-{}-i8080} : jeu d'instructions du seul Intel 8080), \code{basic::\{cpc,zx\}::tests::blob\_matches\_sjasmplus}, \code{basic::msx\_bmp::tests::code\_matches\_sjasmplus} et \code{basic::dai::tests::code\_matches\_sjasmplus} (binaires des exports BASIC ; \code{-{}-i8080} pour le DAI), \crate{sprite-verify} \\
+    \code{sjasmplus} & 1.21.0 \cite{sjasmplus} & \code{asm::tests::*\_assembles\_with\_sjasmplus} (3), \code{export::tests::zx\_asm\_export\_assembles}, \code{export::tests::example\_programs\_assemble} (dont SAM MODE~1 à~4, MSX2+, turbo~R, modes logiciels du CPC Plus, modes bitmap du MSX2 et modes PIXEL de l'Enterprise), \code{export::tests::next\_example\_assembles}, \code{export::tests::dai\_examples\_assemble\_as\_8080} (option \code{-{}-i8080} : jeu d'instructions du seul Intel 8080), \code{basic::\{cpc,zx\}::tests::blob\_matches\_sjasmplus}, \code{basic::msx\_bmp::tests::code\_matches\_sjasmplus}, \code{basic::dai::tests::code\_matches\_sjasmplus} et \code{basic::enterprise::tests::code\_matches\_sjasmplus} (binaires des exports BASIC ; \code{-{}-i8080} pour le DAI), \crate{sprite-verify} \\
     \code{fuse-sdl} + ROM \fichier{opense.rom} & Fuse 1.6.0 \cite{fuse} & \crate{sprite-verify spectrum} (paquet \code{spectrum-roms}) \\
     \code{zxsec} + ROM \fichier{spectrum.rom} & ZXSEC 20241224 \cite{zxsec}, ROM 48K de Sinclair & \crate{sprite-verify zx-basic}, \code{zx-boriel} (variable \code{ZXSEC}, sinon \code{PATH}, sinon \fichier{\textasciitilde/Logiciels/cpcec/zxsec} ; ROM à côté de l'exécutable) \\
     \code{python3} + \fichier{zxbc.py} & Boriel ZX Basic 1.18.7 \cite{boriel-zxbasic} & \code{basic::zx\_boriel::tests::boriel\_compiles} ; \crate{sprite-verify zx-boriel} (variable \code{ZXBC}, sinon \fichier{\textasciitilde/Logiciels/zxbasic/zxbc.py}) \\
@@ -123,6 +123,7 @@ leur succès n'est donc probant que si l'outil est installé.
     \code{dosbox} & DOSBox 0.74-3 \cite{vga-dosbox} & \crate{sprite-verify vga} (machine \code{svga\_s3}, configuration et \code{HOME} jetables) \\
     \code{mame} + ROM de l'\code{aa310} & MAME 0.264 \cite{archimedes-mame}, RISC~OS 3.10 & \crate{sprite-verify archimedes} (script Lua, \code{-noreadconfig}, ROM fournies par l'utilisateur) \\
     \code{mame} + \fichier{ep128.zip}, \code{timeout} & MAME 0.264 \cite{ep-mame-nick} (pilote \code{ep128}), coreutils & \crate{sprite-verify enterprise} (script Lua, \code{-video none} : sans fenêtre ni Xephyr ; ROM fournie par l'utilisateur, variable \code{EP\_ROMPATH}) \\
+    idem + cartouche IS-BASIC~2.1 (archive TOSEC), \code{unzip}, \code{zip} & MAME 0.264 (liste \code{ep64\_cart}, \code{-hashpath}), UnZip 6.00 et Zip 3.0 (Info-ZIP) & \crate{sprite-verify ep-basic} (programme tapé par le clavier naturel \cite{mame-lua-input} ; archive fournie par l'utilisateur, variable \code{EP\_CARTPATH}, CRC contrôlé, rangée dans le cache sous \fichier{ep64\_cart/basic.zip}) \\
     \code{mame} + \fichier{dai.zip}, \code{timeout} & MAME 0.264 \cite{dai-mame} (pilote \code{dai}), coreutils & \crate{sprite-verify dai} et \code{dai-basic} (script Lua, \code{-video none} : sans fenêtre ni Xephyr ; ROM fournie par l'utilisateur, variable \code{DAI\_ROMPATH} ; \code{dai-basic} tape le programme par le clavier naturel \cite{mame-lua-input}) \\
     \code{mame} + \fichier{apple2gs.zip} et \fichier{apple2gs.chr}, \code{timeout} & MAME 0.264 \cite{a2-mame} (pilotes \code{apple2gs}, ROM~03, et \code{apple2gsr1}, ROM~01), coreutils & \crate{sprite-verify apple2gs} (script Lua, \code{-video none} ; ROM fournies par l'utilisateur, variable \code{APPLE\_ROMPATH}) \\
     \code{mame} + \fichier{apple2e.zip}, \code{timeout} & MAME 0.264 \cite{a2-mame} (pilote \code{apple2e}, slots~4 et~6 vides), coreutils & \crate{sprite-verify apple2} et \code{a2-basic} (script Lua, \code{-video none} ; ROM fournie par l'utilisateur, variable \code{APPLE\_ROMPATH} ; \code{a2-basic} saisit le programme par le clavier naturel \cite{mame-lua-input}) \\
@@ -130,7 +131,7 @@ leur succès n'est donc probant que si l'outil est installé.
     \code{mono} + CSpect & CSpect 4.5.1 \cite{cspect} & \crate{sprite-verify next} \\
     \code{wine} + dcmoto & dcmoto 2026.01.14 \cite{dcmoto} & \crate{sprite-verify thomson} \\
     Oricutron + \fichier{basic11b.rom}, \code{unzip} & Oricutron 1.2 (git \code{002279f}) \cite{oricutron} & \crate{sprite-verify oric} (ROM extraite du jar de JOric) \\
-    \code{Xephyr} & X.Org & affichage isolé de toutes les cibles à fenêtre de \crate{sprite-verify} (\code{capture::display}), c'est-à-dire toutes sauf \code{dai}, \code{enterprise}, \code{apple2} et \code{apple2gs} \\
+    \code{Xephyr} & X.Org & affichage isolé de toutes les cibles à fenêtre de \crate{sprite-verify} (\code{capture::display}), c'est-à-dire toutes sauf les cibles MAME \code{dai}, \code{dai-basic}, \code{enterprise}, \code{ep-basic}, \code{apple2}, \code{a2-basic} et \code{apple2gs} \\
     \code{xwininfo}, \code{import}, \code{xkill} & X11, ImageMagick & capture et fermeture des fenêtres d'émulateur \\
     \code{python3} (\code{ctypes}, libXtst) & système & envoi de touches XTest (\crate{sprite-verify sam}, \code{next}), activation de fenêtre, pilote souris de dcmoto \\
     \bottomrule
@@ -273,6 +274,59 @@ Le tableau des machines de l'annexe~\ref{chap:annexes} est inclus depuis le
 fichier \emph{généré}
 \fichier{docs/user-manual/generated/support-table.tex}, produit par \code{sprite-cli matrix --format latex} : il ne doit jamais être édité à la
 main.
+
+\subsection{Archive d'installation Linux}
+\label{sec:package-linux}
+
+\fichier{scripts/package-linux.sh} produit, dans \fichier{dist/} (ignoré
+par git), ce qu'il faut pour installer l'éditeur sur une autre machine
+Linux sans le compiler :
+\begin{itemize}
+  \item \fichier{sprite-editor-<version>-linux-<arch>.tar.gz} :
+    \fichier{bin/sprite-editor} et \fichier{bin/sprite-cli} (allégés par
+    \code{strip}), les deux manuels (\fichier{docs/*/main.pdf}, repris
+    tels quels : lancer \fichier{scripts/build-manuals.sh} avant si leurs
+    sources ont changé), le lanceur \fichier{sprite-editor.desktop} et
+    l'icône en 64, 128 et 256~pixels, \fichier{install.sh} et
+    \fichier{uninstall.sh} (préfixe \fichier{\textasciitilde/.local} par
+    défaut, \code{--prefix} sinon), le \fichier{README.md} d'installation
+    et le fichier \fichier{GLIBC\_MINIMUM} ;
+  \item \fichier{sprite-editor-<version>-src.tar.gz} : \code{git archive}
+    du commit courant (le script prévient si l'arbre de travail a des
+    modifications, que les binaires incluent mais pas cette archive) ;
+  \item \fichier{SHA256SUMS}.
+\end{itemize}
+Les fichiers sources de l'archive sont dans \fichier{packaging/linux/}
+(\fichier{README.md}, scripts, lanceur, icônes).
+
+\paragraph{glibc.} Un binaire Rust lié sur Ubuntu~24.04 exige la
+glibc~2.39 : la bibliothèque standard référence \code{pidfd\_spawnp} et
+\code{pidfd\_getpid}, symboles faibles mais dont la version n'est pas
+marquée \code{WEAK} dans \code{.gnu.version\_r}, donc exigée par le
+chargeur. Quand \code{zig} et \code{cargo-zigbuild} sont présents (zig
+0.17.1 dans \fichier{\textasciitilde/Logiciels}, lien
+\fichier{\textasciitilde/bin/zig} ; \code{cargo install --locked
+cargo-zigbuild}, version 0.24.1), le script compile par
+\code{cargo zigbuild --release --target
+x86\_64-unknown-linux-gnu.2.31} (variable \code{GLIBC\_CIBLE}, 2.31 par
+défaut) : les deux binaires n'exigent plus que la glibc~2.30 ; sinon il
+compile en natif et l'archive hérite de la glibc du système. La version
+exigée est lue par \code{readelf -V} (plus haute version requise non
+marquée \code{WEAK}), écrite dans \fichier{GLIBC\_MINIMUM} et
+contrôlée par \fichier{install.sh}.
+
+\paragraph{Contrôles faits (29~novembre 2026).} Les 353~tests des crates
+autres que \code{sprite-verify}, liés par zig
+(\code{cargo-zigbuild test --target x86\_64-unknown-linux-gnu.2.31}),
+réussissent ; les exports de \fichier{sprite-cli} lié par zig sont
+identiques octet par octet à ceux de la compilation native (huit formats,
+dont \code{zx-basic}, \code{cpc-basic}, \code{dai-basic},
+\code{ep-basic}, \code{cpc-asm}) ; l'éditeur lié par zig démarre et
+s'arrête proprement sur l'absence d'affichage (sa fenêtre n'a pas été
+ouverte : pas d'affichage virtuel disponible) ; l'archive des sources se
+compile dans un dossier vide ; \fichier{install.sh} et
+\fichier{uninstall.sh} ont été essayés dans un préfixe temporaire, et
+le lanceur passe \code{desktop-file-validate}.
 
 \section{Organisation de ce manuel}
 

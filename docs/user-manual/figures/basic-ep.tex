@@ -1,0 +1,174 @@
+% Enterprise 64/128 : disposition en mémoire d'un programme exporté par
+% ep-basic (crates/sprite-formats/src/basic/enterprise.rs : EB_STUB,
+% EB_CODE, EB_RELOC, blob ; ADR-050, décision Enterprise du 2026-11-29 ;
+% docs/hardware/verification.md, section [ep-basic]).
+%
+% Valeurs RÉELLES : sprite « balle » de 16×16 pixels en sw-pixel4
+% (4 octets par ligne), deux frames de 128 octets, option fonds par
+% défaut (1 tampon), sprite-cli export balle.rsprite --format ep-basic :
+%   bloc de 957 octets (ALLOCATE 957), dont 888 chargés par les DATA ;
+%   B+0 JP eb_draw (C3 6F 00), B+3 JP eb_rest (C3 C4 00), B+6 JP eb_init
+%   (C3 21 00), adresses assemblées en 0 puis relogées ;
+%   B+9..B+14 paramètres (00 00 00 00 00 FF) ;
+%   B+15 en-tête des tampons écrit à l'export : 78 03 (B+888, relogé),
+%   45 00 (69 octets), 01 (un tampon) ; B+20..B+32 variables de travail ;
+%   B+33 eb_init, B+111 eb_draw, B+196 eb_rest, B+244 eb_find,
+%   B+403 eb_slot, B+425 eb_map, B+474 eb_unmap, B+491 eb_save,
+%   B+513 eb_load, B+537 eb_next, B+547 ep_draw_masked (puis ep_scr_addr
+%   et ep_scr_addr40, routines de ep-asm) jusqu'en B+619 ;
+%   B+620 table 01 02 50 00, puis 78 02 80 00 02 04 10 00 ;
+%   B+632 frames ; B+888 tampon 0 (5 + 4 × 16 = 69 octets), non chargé ;
+%   88 mots relogés (86 du préambule, 1 de la table, 1 de l'en-tête).
+% (eb_map relit ld a,i si P/V = 0 : défaut du Z80 NMOS ; 620 octets de
+% code au lieu de 615 avant ce correctif.)
+% (Décalages lus dans les appels CALL des DATA exportées.)
+% Faits relevés dans MAME (ep128 + cartouche IS-BASIC 2.1) : CODE donne
+% &12C9 pour le premier octet de la zone d'ALLOCATE (EXOS 2.1) ; pile en
+% &0D85 pendant USR ; page de GRAPHICS HIRES en &B109 (LORES : &CD29),
+% fin rendue par @@ADDR : &E949 ; LPT d'EXOS en &F900.
+% Hauteurs des zones non proportionnelles aux tailles, sauf la colonne
+% de droite (segments de 16 Ko à l'échelle, page et LPT placées à leur
+% adresse).
+\begin{tikzpicture}[font=\footnotesize\sffamily,x=1cm,y=1cm]
+  % Zone d'une carte mémoire : #1 x gauche, #2 bas, #3 haut, #4 couleur,
+  % #5 texte.
+  \newcommand{\zone}[5]{%
+    \fill[#4] (#1,#2) rectangle ({#1+3.4},#3);
+    \draw[gray!70!black] (#1,#2) rectangle ({#1+3.4},#3);
+    \node[align=center,font=\scriptsize\sffamily,text width=3.2cm]
+      at ({#1+1.7},{(#2+#3)/2}) {#5};
+  }
+  % Adresse à gauche d'une limite : #1 x de la carte, #2 y, #3 texte.
+  \newcommand{\adr}[3]{%
+    \node[anchor=east,font=\scriptsize\ttfamily,fill=white,inner sep=1.5pt]
+      at ({#1-0.05},#2) {#3};
+  }
+  % Adresse à droite d'une limite : #1 x droit de la carte, #2 y, #3 texte.
+  \newcommand{\adrd}[3]{%
+    \node[anchor=west,font=\scriptsize\ttfamily,inner sep=1.5pt]
+      at ({#1+0.05},#2) {#3};
+  }
+  % Case du bloc détaillé (texte à gauche) : #1 bas, #2 haut, #3 couleur,
+  % #4 décalage, #5 texte.
+  \newcommand{\case}[5]{%
+    \fill[#3] (5.8,#1) rectangle (7.2,#2);
+    \draw[gray!70!black] (5.8,#1) rectangle (7.2,#2);
+    \node[font=\scriptsize\ttfamily,align=center] at (6.5,{(#1+#2)/2}) {#4};
+    \node[anchor=east,align=right,font=\scriptsize\sffamily,text width=5.5cm]
+      at (5.65,{(#1+#2)/2}) {#5};
+  }
+
+  \node[anchor=south,font=\small\sffamily\bfseries,align=center] at (3.6,9.75)
+    {Bloc de l'export (957 octets, dont 888 chargés)};
+  \node[anchor=south,font=\small\sffamily\bfseries,align=center] at (10.7,9.75)
+    {Z80 pendant \texttt{Z=USR(B,0)}};
+  \node[anchor=south,font=\small\sffamily\bfseries,align=center] at (16.3,9.75)
+    {RAM vidéo de Nick};
+
+  % --- Détail du bloc (adresses croissantes vers le haut) ------------------
+  \case{0.0}{0.9}{orange!45}{B+0\\B+3\\B+6}%
+    {\texttt{JP} vers l'affichage (\texttt{Z=USR(B,0)}), la restauration
+    du fond (\texttt{Z=USR(B+3,0)}) et le relevé de la page
+    (\texttt{Z=USR(B+6,101)})}
+  \case{0.9}{2.3}{red!15}{B+9\\\ldots\\B+14}%
+    {paramètres, un octet chacun, écrits par \texttt{POKE} :
+    \texttt{B+9} sprite, \texttt{B+10} et \texttt{B+11} $x$ (poids
+    \textbf{faible}, poids fort), \texttt{B+12} $y$, \texttt{B+13} frame,
+    \texttt{B+14} tampon (255 au chargement : sans sauvegarde)}
+  \case{2.3}{3.1}{orange!25}{B+15}%
+    {en-tête des tampons écrit à l'export (adresse, taille d'une fiche,
+    nombre), puis variables de travail (adresse Nick de la page,
+    lignes\ldots)}
+  \case{3.1}{4.9}{orange!25}{B+33}%
+    {relevé de la page (EXOS~11, \texttt{@@SIZE}, \texttt{@@ADDR}) ;
+    affichage (+111) ; restauration (+196) ; recherche du sprite et de sa
+    position (+244), des tampons (+403) ; paginage des segments vidéo
+    (+425) ; copies écran \(\leftrightarrow\) tampon (+491)}
+  \case{4.9}{5.9}{orange!25}{B+547}%
+    {\id{ep\_draw\_masked}, \id{ep\_scr\_addr} et \id{ep\_scr\_addr40},
+    routines d'\id{ep-asm}, jusqu'en \texttt{B+619}}
+  \case{5.9}{6.8}{yellow!30}{B+620}%
+    {table : \texttt{01 02 50 00} (un sprite, 4~pixels par octet,
+    80~octets par ligne), puis \texttt{78 02 80 00 02 04 10 00}
+    (données en \texttt{B+632}, 128~octets par frame, 2~frames,
+    4~octets $\times$ 16~lignes)}
+  \case{6.8}{8.3}{green!18}{B+632}%
+    {frames au format \id{ep-linear} : ici deux frames de 128~octets
+    (masque, donnée pour chaque octet)}
+  \case{8.3}{9.6}{cyan!15}{B+888}%
+    {\textbf{tampon de fond}~0, non chargé (indicateur remis à~0 par le
+    programme) : indicateur, adresse Nick, largeur, hauteur, puis les
+    octets recouverts ; 69~octets, jusqu'en \texttt{B+956}}
+  \node[anchor=north,font=\scriptsize\sffamily,align=center,text width=7.2cm]
+    at (3.6,-0.15)
+    {assemblé en~0 ; 88~mots relogés au chargement (86 du code, 1 de la
+    table, 1 de l'en-tête des tampons)};
+
+  % --- Espace du Z80 (adresses croissantes vers le haut) --------------------
+  \zone{9.0}{0.0}{1.3}{gray!10}{EXOS, IS-BASIC (pile en
+    \texttt{\&0D85} pendant \texttt{USR})}
+  \zone{9.0}{1.3}{3.3}{orange!25}{\textbf{zone d'\texttt{ALLOCATE 957}}\\
+    bloc de l'export, à partir de \texttt{B}, donné par
+    \texttt{CODE B=HEX\$("00")}}
+  \zone{9.0}{3.3}{4.4}{gray!5}{reste de la page~0 (non détaillé)}
+  \zone{9.0}{4.4}{6.6}{green!15}{page~1 : segment vidéo du coin du
+    sprite, \texttt{\&FC} + (adresse Nick $\div$ \texttt{\&4000})}
+  \zone{9.0}{6.6}{8.8}{green!7}{page~2 : segment vidéo suivant (sprite
+    à cheval sur deux segments)}
+  \zone{9.0}{8.8}{9.6}{gray!25}{page~3 (non détaillée)}
+  \adr{9.0}{0.0}{\&0000}
+  \adr{9.0}{1.3}{B (\&12C9)}
+  \adr{9.0}{4.4}{\&4000}
+  \adr{9.0}{6.6}{\&8000}
+  \adr{9.0}{8.8}{\&C000}
+  \node[anchor=north,text=blue!60!black,font=\scriptsize\sffamily,
+    align=center,text width=3.4cm] at (10.7,-0.15)
+    {pages~1 et~2 : ports \texttt{\&B1} et \texttt{\&B2} relus avant le
+    tracé et rétablis après ; interruptions masquées pendant le tracé};
+
+  % Liaison détail ↔ zone d'ALLOCATE.
+  \draw[orange!70!black,dashed] (7.2,0.0) -- (9.0,1.3);
+  \draw[orange!70!black,dashed] (7.2,9.6) -- (9.0,3.3);
+
+  % --- RAM vidéo de Nick (à l'échelle : 2,4 cm par segment de 16 Ko) -------
+  \fill[gray!5] (14.6,0.0) rectangle (18.0,9.6);
+  \fill[green!25] (14.6,6.64) rectangle (18.0,8.75);
+  \fill[gray!30] (14.6,9.34) rectangle (18.0,9.6);
+  \draw[gray!70!black] (14.6,0.0) rectangle (18.0,9.6);
+  \draw[gray!70!black] (14.6,6.64) -- (18.0,6.64) (14.6,8.75) -- (18.0,8.75)
+    (14.6,9.34) -- (18.0,9.34);
+  \foreach \y in {2.4,4.8,7.2} {
+    \draw[gray!70!black,dashed] (14.6,\y) -- (18.0,\y);
+  }
+  \node[align=center,font=\scriptsize\sffamily,text width=3.2cm]
+    at (16.3,3.3) {autres données d'EXOS et de l'IS-BASIC (non
+    détaillé)};
+  \node[align=center,font=\scriptsize\sffamily,text width=3.2cm]
+    at (16.3,7.7) {\textbf{page de \texttt{GRAPHICS HIRES 4}} :
+    180~lignes de 80~octets};
+  \node[anchor=south,font=\tiny\sffamily] at (16.3,9.34) {LPT d'EXOS};
+  \adrd{18.0}{0.0}{\&0000}
+  \adrd{18.0}{1.2}{segment \&FC}
+  \adrd{18.0}{2.4}{\&4000}
+  \adrd{18.0}{3.6}{segment \&FD}
+  \adrd{18.0}{4.8}{\&8000}
+  \adrd{18.0}{6.0}{segment \&FE}
+  \adrd{18.0}{6.64}{\&B109}
+  \adrd{18.0}{7.2}{\&C000}
+  \adrd{18.0}{8.0}{segment \&FF}
+  \adrd{18.0}{8.75}{\&E949}
+  \adrd{18.0}{9.4}{\&F900}
+
+  % Pages 1 et 2 du Z80 ↔ segments, pour un sprite en haut de la page.
+  \draw[-{Stealth[length=2mm]},green!40!black,thick] (12.4,5.5) --
+    node[above,sloped,font=\scriptsize\sffamily,text=green!30!black]
+    {\&FE} (14.6,6.0);
+  \draw[-{Stealth[length=2mm]},green!40!black,thick] (12.4,7.7) --
+    node[above,sloped,font=\scriptsize\sffamily,text=green!30!black]
+    {\&FF} (14.6,8.0);
+  \node[anchor=north,font=\scriptsize\sffamily,align=center,text width=4.6cm]
+    at (16.3,-0.15)
+    {\texttt{Z=USR(B+6,101)} : \texttt{@@ADDR} rend la fin de la page
+    (\texttt{\&E949}) ; début = fin $-$ 180 $\times$ 80. Flèches : sprite
+    en ligne~0 de la page (coin en \texttt{\&B109})};
+\end{tikzpicture}

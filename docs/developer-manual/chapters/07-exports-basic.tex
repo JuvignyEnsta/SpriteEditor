@@ -43,6 +43,17 @@
 % verification.md, tables des symboles et listings de sjasmplus --i8080,
 % sorties réelles de target/debug/sprite-cli (projets d'essai
 % demi-176.rsprite et demi-352-4.rsprite, créés le 29 novembre 2026) ;
+% Enterprise : basic/enterprise.rs (EB_STUB, EB_CODE, EB_RELOC,
+% EB_SLOTS_AT, MAX_BLOCK, MAX_LINE, PAGE_LINES, CHANNEL, MAX_LINE_LEN,
+% LOOPS_PER_SECOND, GraphicsMode, SpriteData, slot_size, blob, program,
+% stmts, open_page), asm.rs (EP_DRAW_MASKED), native/enterprise.rs
+% (pixel_value, lpt_palette, encode_frame), export.rs (EpBasic,
+% ep_basic_mode, ep_basic_export), sprite-verify/src/ep_basic.rs,
+% [ep-basic] de verification.md, table des symboles et listing de
+% sjasmplus (ORG 0), rapport target/verify/ep-basic/rapport.txt du
+% 29 novembre 2026, sorties réelles de target/debug/sprite-cli (projets
+% d'essai demi-sw-pixel4.rsprite, demi-sw-lpixel16.rsprite et
+% demi-sw-pixel256.rsprite, créés le 29 novembre 2026) ;
 % décisions : ADR-050, docs/requirements/proposition-export-basic.md.
 \section{Programmes BASIC (hors cahier, 28~novembre 2026)}
 \label{sec:exp-basic}
@@ -56,8 +67,8 @@ décision d'architecture est ADR-050 ; l'exigence est la ligne F34 de
 \fichier{traceability.md} ; la vérification est consignée sous
 \code{[cpc-basic]}, \code{[zx-basic]}, \code{[msx-basic]},
 \code{[c64-basic]}, \code{[ql-basic]}, \code{[a2-basic]},
-\code{[oric-basic]}, \code{[sam-basic]}, \code{[thomson-basic]} et
-\code{[dai-basic]} dans \fichier{verification.md}. La
+\code{[oric-basic]}, \code{[sam-basic]}, \code{[thomson-basic]},
+\code{[dai-basic]} et \code{[ep-basic]} dans \fichier{verification.md}. La
 proposition distingue quatre familles de programmes
 (tableau~\ref{tab:basic-families}) ; la première machine traitée est
 l'Amstrad CPC (464, 664, 6128), dans les familles~A et~B, en modes 0, 1
@@ -77,7 +88,9 @@ la huitième le SAM Coupé, dans les familles~A et~B, en MODE~1 à~4
 TO7/70, TO8, TO9), dans la famille~A
 (section~\ref{sec:basic-thomson-archi}), la dixième le DAI, dans la
 famille~A, en 88, 176 et 352~points (section~\ref{sec:basic-dai-archi}),
-toutes dix avec le statut
+la onzième l'Enterprise 64/128, dans la famille~A, en modes PIXEL et
+LPIXEL (section~\ref{sec:basic-ep-archi}),
+toutes onze avec le statut
 \enquote{validé par émulateur} (cpcec,
 section~\ref{sec:verif-cpc-basic} ; ZXSEC,
 section~\ref{sec:basic-zx-verif} ; msxec et openMSX,
@@ -88,7 +101,8 @@ section~\ref{sec:basic-a2-verif} ; Oricutron,
 section~\ref{sec:basic-oric-verif} ; SimCoupe,
 section~\ref{sec:basic-sam-verif} ; dcmoto,
 section~\ref{sec:basic-thomson-verif} ; MAME de nouveau pour le DAI,
-section~\ref{sec:basic-dai-verif}), sauf le TO7/70, resté
+section~\ref{sec:basic-dai-verif}, et pour l'Enterprise,
+section~\ref{sec:basic-ep-verif}), sauf le TO7/70, resté
 \enquote{expérimental} faute de cartouche BASIC dans dcmoto. La
 \textbf{seconde tranche}
 (28~novembre 2026, proposition §~9, ADR-050) ajoute à tous les exports
@@ -96,8 +110,8 @@ de sprites logiciels --- CPC, Spectrum (familles~A et~C), MSX en modes
 bitmap, QL, Apple //e --- la \textbf{sauvegarde et la restauration du
 fond} recouvert par un affichage (option \code{fonds},
 section~\ref{sec:basic-fonds}) ; elle est validée par émulateur sur les
-cinq machines. L'Oric, le SAM Coupé, les Thomson et le DAI, traités
-ensuite, l'ont dès leur première version. Les sprites matériels (MSX famille~D, C64) n'en ont pas
+cinq machines. L'Oric, le SAM Coupé, les Thomson, le DAI et
+l'Enterprise, traités ensuite, l'ont dès leur première version. Les sprites matériels (MSX famille~D, C64) n'en ont pas
 besoin : ils ne modifient pas l'écran.
 
 \begin{table}[htbp]
@@ -105,11 +119,12 @@ besoin : ils ne modifient pas l'écran.
   \caption{Familles de programmes BASIC (proposition, §~1) et état au
     28~novembre 2026.}
   \label{tab:basic-families}
+  \small
   \begin{tabularx}{\linewidth}{@{}p{3.2cm}Xp{3.6cm}@{}}
     \toprule
     Famille & Principe & État \\
     \midrule
-    A.~Routine en \code{DATA} & la routine assembleur déjà validée et les données des sprites sont écrites en lignes \code{DATA} ; un chargeur les place en mémoire par \code{POKE}, puis le BASIC appelle la routine (\code{CALL}, \code{USR}, \code{SYS}\dots) avec n° de sprite, position et n° de frame & CPC : \code{cpc-basic} ; Spectrum : \code{zx-basic} ; MSX2 et suivants, modes bitmap : \code{msx-basic} (\code{DEFUSR}, \code{USR}) ; C64 : \code{c64-basic} (\code{SYS 49152}) ; QL : \code{ql-basic} (\code{CALL a+4}, \code{a+8}, \code{a+12}) ; Apple //e : \code{a2-basic} (\code{CALL 24576}, \code{24579}) ; Oric : \code{oric-basic} (\code{CALL B}, \code{B+3}) ; SAM : \code{sam-basic} (\code{CALL b,…}) ; Thomson : \code{thomson-basic} (\code{EXEC B}, \code{B+2}) ; DAI : \code{dai-basic} (\code{CALLM B}, \code{B+3}) \\
+    A.~Routine en \code{DATA} & la routine assembleur déjà validée et les données des sprites sont écrites en lignes \code{DATA} ; un chargeur les place en mémoire par \code{POKE}, puis le BASIC appelle la routine (\code{CALL}, \code{USR}, \code{SYS}\dots) avec n° de sprite, position et n° de frame & CPC : \code{cpc-basic} ; Spectrum : \code{zx-basic} ; MSX2 et suivants, modes bitmap : \code{msx-basic} (\code{DEFUSR}, \code{USR}) ; C64 : \code{c64-basic} (\code{SYS 49152}) ; QL : \code{ql-basic} (\code{CALL a+4}, \code{a+8}, \code{a+12}) ; Apple //e : \code{a2-basic} (\code{CALL 24576}, \code{24579}) ; Oric : \code{oric-basic} (\code{CALL B}, \code{B+3}) ; SAM : \code{sam-basic} (\code{CALL b,…}) ; Thomson : \code{thomson-basic} (\code{EXEC B}, \code{B+2}) ; DAI : \code{dai-basic} (\code{CALLM B}, \code{B+3}) ; Enterprise : \code{ep-basic} (\code{USR(B,0)}, \code{B+3}) \\
     B.~Extension du BASIC & la routine devient une nouvelle instruction, quand la machine le permet & CPC : \code{cpc-basic-ext} (RSX \code{|SPRITE}, \code{|EFFACE}) ; QL : \code{ql-basic-ext} (procédures résidentes \code{SPRITE}, \code{EFFACE}) ; Apple //e : \code{a2-basic-ext} (vecteur \code{\&}) ; Oric Atmos : \code{oric-basic-ext} (instruction \code{!}) ; SAM : \code{sam-basic-ext} (procédures \code{DEF PROC}) \\
     C.~BASIC \enquote{moderne} & source pour un compilateur (ugBASIC, Boriel ZX Basic\dots) & Spectrum : \code{zx-boriel} (Boriel ZX Basic) ; ugBASIC compilé pour la cible \code{cpc}, sans exporteur \\
     D.~Instructions natives & instructions de sprites du BASIC d'origine (MSX \code{PUT SPRITE}, TI \code{CALL SPRITE}\dots), sans routine & MSX : \code{msx-basic-sprites} (\code{SPRITE\$}, \code{PUT SPRITE}, \code{COLOR SPRITE\$}) ; C64 : \code{c64-basic-sprites} (registres du VIC-II écrits par \code{POKE}, sous-programme \code{GOSUB}) \\
@@ -152,7 +167,9 @@ du 28~novembre 2026 : un exporteur pour toute une famille de machines,
     l'Oric Atmos, \fichier{basic/sam.rs} (\code{basic::sam}, familles~A
     et~B) pour le SAM Coupé, \fichier{basic/thomson.rs}
     (\code{basic::thomson}, famille~A) pour les Thomson,
-    \fichier{basic/dai.rs} (\code{basic::dai}, famille~A) pour le DAI :
+    \fichier{basic/dai.rs} (\code{basic::dai}, famille~A) pour le DAI,
+    \fichier{basic/enterprise.rs} (\code{basic::enterprise}, famille~A)
+    pour l'Enterprise :
     binaire chargé par le programme, dialecte,
     appel de la routine ou instructions natives, programme d'exemple ;
   \item le conteneur chargeable, format de la machine réutilisable hors du
@@ -185,9 +202,11 @@ du 28~novembre 2026 : un exporteur pour toute une famille de machines,
     section~\ref{sec:basic-sam-archi}) ; \code{ThomsonBasic}
     (\code{thomson\_basic\_export},
     section~\ref{sec:basic-thomson-archi}) ; \code{DaiBasic}
-    (\code{dai\_basic\_export}, section~\ref{sec:basic-dai-archi}). Le
-    QL, l'Apple //e, les Thomson et le DAI n'ont pas de conteneur : leur
-    programme est un texte.
+    (\code{dai\_basic\_export}, section~\ref{sec:basic-dai-archi}) ;
+    \code{EpBasic} (\code{ep\_basic\_export},
+    section~\ref{sec:basic-ep-archi}). Le QL, l'Apple //e, les Thomson,
+    le DAI et l'Enterprise n'ont pas de conteneur : leur programme est un
+    texte.
 \end{itemize}
 
 Le BASIC charge des \emph{octets} : aucun assembleur n'est appelé au moment
@@ -462,8 +481,8 @@ adresse des tampons, taille d'une fiche, nombre de tampons --- à une
 position fixe du code (\code{CPCB\_SLOTS\_AT}, \code{ZXB\_SLOTS\_AT},
 \code{MSXB\_SLOTS\_AT}, \code{A2B\_SLOTS\_AT}, \code{OB\_SLOTS\_AT},
 \code{SB\_SLOTS\_AT}, \code{Variant::slots\_at()} pour les Thomson,
-$\code{DA\_HEADER\_AT} + 2$ pour le DAI ; au QL, dans l'en-tête de la
-table). Le programme BASIC \textbf{ne charge pas} les tampons : ses
+$\code{DA\_HEADER\_AT} + 2$ pour le DAI, \code{EB\_SLOTS\_AT} pour
+l'Enterprise ; au QL, dans l'en-tête de la table). Le programme BASIC \textbf{ne charge pas} les tampons : ses
 lignes \code{DATA} s'arrêtent à la fin des frames (\code{program} coupe le
 bloc à \code{full.len() - slots × slot\_size}), et une boucle de
 \code{POKE} remet seulement à~0 l'indicateur de chaque fiche. Les octets
@@ -511,7 +530,13 @@ l'en-tête dépend de la manière dont le bloc est placé :
     préambule ; \code{blob} écrit en $B + 14$ l'adresse absolue des
     tampons (et en $B + 12$ celle de la table), que le programme utilise
     aussi pour vider les indicateurs
-    (section~\ref{sec:basic-dai-memory}).
+    (section~\ref{sec:basic-dai-memory}) ;
+  \item Enterprise : la base n'est connue qu'à l'exécution (adresse
+    rendue par \code{CODE}) ; comme au MSX, \code{blob} écrit en
+    \code{EB\_SLOTS\_AT} (15) un \emph{déplacement} depuis le début du
+    bloc et ajoute cette position à la liste des mots que le programme
+    reloge ; le programme vide les indicateurs en \code{B+<position>}
+    (section~\ref{sec:basic-ep-reloc}).
 \end{itemize}
 
 \paragraph{Taille d'une fiche.} \code{slot\_size} calcule la taille sur la
@@ -546,6 +571,7 @@ donne le format de chaque machine.
     SAM Coupé (A, B) & \code{CALL b,s,x,y,f,t} ou \code{spritef t,s,x,y,f} ; \code{CALL b,t} ou \code{efface t} & indicateur, ligne, colonne d'octet, largeur (octets), hauteur, puis les octets de l'écran ligne par ligne (MODE~2 : bitmap puis attributs de chaque ligne ; MODE~1 : lignes, puis $\lceil h/8 \rceil$ rangées d'attributs) & $5 + w h$ (MODE~3, 4) ; $5 + 2wh$ (MODE~2) ; $5 + w(h + \lceil h/8 \rceil)$ (MODE~1) & \hex{\&8275} ; adresse en section~C \\
     Thomson (A) & \code{POKE B+9,t : EXEC B} ; \code{POKE B+9,t : EXEC B+2} & indicateur, adresse écran (mot), largeur (unités), hauteur (lignes), puis les octets de la banque forme ligne par ligne (pas de 40), puis ceux de la banque couleur & $5 + 2 w h$ (deux banques) & $B + \hex{\$15E}$ (\hex{\$15C} en bitmap~16) ; déplacement depuis \code{ts\_table} \\
     DAI (A) & \code{POKE B+11,t : CALLM B} ; \code{POKE B+11,t : CALLM B+3} & indicateur, adresse de l'octet haut du premier champ (mot, poids faible d'abord), largeur (champs), hauteur (lignes), puis, ligne par ligne, octet haut et octet bas de chaque champ (adresses décroissantes, pas de la ligne de \code{MODE}) & $5 + 2 w h$ & $B + 14$ ; adresse absolue (tampons sous la table) \\
+    Enterprise (A) & \code{POKE B+14,t}, puis \code{Z=USR(B,0)} ; \code{POKE B+14,t}, puis \code{Z=USR(B+3,0)} & indicateur, adresse Nick du coin (mot), largeur (octets), hauteur (lignes), puis les octets de la page ligne par ligne (pas de 80 ou~40) & $5 + w h$ & $B + 15$ ; déplacement relogé par le programme \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -580,22 +606,24 @@ sauvegarde du fond depuis le commit \code{4e85aa0}.
 \paragraph{Vérification commune.} Chaque cible de \crate{sprite-verify}
 (\code{cpc-basic}, \code{zx-basic}, \code{zx-boriel},
 \code{msx-basic-bitmap}, \code{ql-basic}, \code{a2-basic} et, pour
-l'Oric, le SAM Coupé, les Thomson et le DAI, \code{oric-basic},
-\code{sam-basic}, \code{thomson-basic} et \code{dai-basic}) ajoute une
+l'Oric, le SAM Coupé, les Thomson, le DAI et l'Enterprise,
+\code{oric-basic}, \code{sam-basic}, \code{thomson-basic},
+\code{dai-basic} et \code{ep-basic}) ajoute une
 \textbf{zone de fond} à motif, où elle affiche la frame~0 sans
 sauvegarde, puis la frame~1 \emph{en la sauvant} par-dessus, quelques
 lignes plus bas (le tampon contient donc une partie de la frame~0), la
 restaure \textbf{deux fois} (la seconde ne doit rien faire), puis affiche
 la frame~1 en la sauvant plus loin (20~lignes plus bas, une rangée en
-basse résolution de l'Apple) et la laisse ; au DAI, dont le projet de
-test n'a qu'une frame, la frame~0 sert aux deux premiers affichages et le
-dernier se fait sans sauvegarde, au centre
-(section~\ref{sec:basic-dai-verif}). Le modèle attendu contient le
+basse résolution de l'Apple) et la laisse ; au DAI et à l'Enterprise,
+dont les projets de test n'ont qu'une frame, la frame~0 sert aux deux
+premiers affichages, le dernier se fait sans sauvegarde, au centre, et
+le fond est celui que laisse \code{MODE} ou \code{GRAPHICS}, sans motif
+(sections~\ref{sec:basic-dai-verif} et~\ref{sec:basic-ep-verif}). Le modèle attendu contient le
 fond, la frame~0 intacte et la dernière frame~1 : toute erreur de
 position, de pas de ligne, de taille de fiche ou de libération du tampon
 se voit à l'écran. Résultat : \textbf{0~écart} sur les cinq machines de
-la seconde tranche, sur l'Oric, sur le SAM Coupé, sur les Thomson et
-sur le DAI (sections de
+la seconde tranche, sur l'Oric, sur le SAM Coupé, sur les Thomson, sur
+le DAI et sur l'Enterprise (sections de
 vérification de chaque machine).
 
 \paragraph{Ajouter la sauvegarde à un nouvel export.} La procédure est
@@ -13410,6 +13438,1647 @@ quand la saisie perd des frappes, attendre après chaque retour chariot
 une fois un cas en échec en gardant le premier échec dans le rapport, et
 vérifier par un témoin en mémoire plutôt que par une capture.
 
+% ---------------------------------------------------------------------------
+\subsection{Enterprise : architecture de la tranche (famille~A)}
+\label{sec:basic-ep-archi}
+
+La onzième machine traitée (29~novembre 2026, commit \code{335856b},
+ADR-050, section \code{[ep-basic]} de \fichier{verification.md}) est
+l'Enterprise 64/128, que la proposition ne retenait qu'à la demande de
+l'utilisateur et qui attendait la cartouche IS-BASIC (archive TOSEC
+fournie par l'utilisateur). Elle l'est dans les huit modes PIXEL et
+LPIXEL déjà exportés par \code{ep-linear} et \code{ep-asm}
+(sections~\ref{sec:mat-enterprise}, \ref{sec:exp-enterprise}
+et~\ref{sec:asm-enterprise}) : \code{sw-pixel2}, \code{sw-pixel4},
+\code{sw-pixel16} et \code{sw-pixel256} par \code{GRAPHICS HIRES},
+\code{sw-lpixel2} à \code{sw-lpixel256} par \code{GRAPHICS LORES} ; le
+mode ATTRIBUTE (\code{sw-attr}) n'est pas proposé, aucun \code{GRAPHICS}
+correspondant n'ayant été essayé. L'IS-BASIC~2.1, en cartouche, réserve
+une zone pour le code machine par \code{ALLOCATE n}, y range des octets
+par \code{CODE nom=HEX\$("…")}, qui donne leur adresse, ouvre une page
+graphique par \code{GRAPHICS HIRES} ou \code{LORES} suivi du nombre de
+couleurs, règle ses couleurs par \code{SET PALETTE} et \code{SET BIAS}
+et appelle du code machine par la fonction \code{USR(adresse,valeur)},
+qui passe la valeur dans HL et rend HL. ADR-050 (puce
+\enquote{Décision (Enterprise, 2026-11-29)}) en tire un seul exporteur,
+\code{ep-basic}, de la \textbf{famille~A} :
+
+\begin{itemize}
+  \item \code{Z=USR(B+6,101)} relève l'adresse de la page graphique
+    ouverte par \code{GRAPHICS} (canal~101) ; \code{Z} vaut cette
+    adresse, ou~0 en cas de refus ;
+  \item \code{POKE B+9,sprite}, \code{POKE B+10,MOD(x,256)},
+    \code{POKE B+11,INT(x/256)}, \code{POKE B+12,y}, \code{POKE
+    B+13,frame}, \code{POKE B+14,tampon}, puis \code{Z=USR(B,0)} affiche
+    le sprite, après avoir sauvé le fond dans le tampon (255 : sans
+    sauvegarde) ; \code{Z} vaut~0, ou~1 si rien n'est dessiné (hors de
+    la page, hors table, page non relevée) ;
+  \item \code{POKE B+14,tampon}, puis \code{Z=USR(B+3,0)} restaure le
+    fond du tampon et le libère.
+\end{itemize}
+
+Quatre choix distinguent cette tranche. D'abord, l'adresse de la zone
+d'\code{ALLOCATE} dépend de la configuration d'EXOS (\hex{\&12C9} avec
+l'EXOS~2.1 de l'\code{ep128} de MAME) : le bloc est assemblé en~0 et
+\textbf{relogé par le programme} au chargement, comme celui du MSX
+(section~\ref{sec:basic-msx-a-blob}) --- 86~mots du préambule, plus un
+par sprite et l'en-tête des tampons (section~\ref{sec:basic-ep-reloc}).
+Ensuite, EXOS place la page graphique en mémoire vidéo à une adresse qui
+varie (\hex{\&B109} en \code{HIRES}, \hex{\&CD29} en \code{LORES} lors
+des essais) : plutôt que de la supposer ou de lire la LPT, le préambule
+la \textbf{demande au pilote vidéo d'EXOS} par sa fonction spéciale
+(EXOS~11, sous-fonctions \code{@@SIZE} et \code{@@ADDR}, dont le
+comportement a été établi dans MAME), et la vérification contrôle que
+l'adresse obtenue est bien le LD1 de la LPT
+(section~\ref{sec:basic-ep-stub}). Puis, pour dessiner, le préambule
+met deux \textbf{segments vidéo en pages~1 et~2} du Z80,
+\textbf{interruptions masquées}, et rétablit ensuite les ports qu'il a
+relus. Enfin le programme n'emploie qu'\textbf{une instruction par
+ligne} : l'IS-BASIC refuse le séparateur \code{:} après \code{READ} et
+\code{RESTORE} (section~\ref{sec:basic-ep-program}). Le livrable est un
+\textbf{texte} \fichier{<base>.bas}, comme pour l'Apple //e, les Thomson
+et le DAI ; la vérification le fait taper dans MAME par le clavier
+naturel (\code{natkeyboard}), relit la RAM vidéo et la LPT et compare
+une capture (section~\ref{sec:basic-ep-verif}). La \textbf{sauvegarde du
+fond} (section~\ref{sec:basic-fonds}) est intégrée dès le départ (option
+\code{fonds}, 1~tampon par défaut). Statut : \code{EmulatorVerified}
+dans les huit modes. Références : mesures consignées dans
+\code{[ep-basic]} (MAME~0.264, cartouche IS-BASIC~2.1), Nick Chip
+Programmers Guide~\cite{ep-nick-guide} pour la LPT et FIXBIAS,
+documentation de Dave~\cite{ep-dave} pour les ports de pagination
+\hex{\&B0}--\hex{\&B3}, MAME~\cite{ep-mame-nick} pour la vérification,
+sjasmplus~\cite{sjasmplus} pour le contrôle du code. Aucun manuel de
+l'IS-BASIC ni la documentation du pilote vidéo d'EXOS n'ont été
+consultés pour cette tranche : le résultat de \code{@@ADDR} (DE~= fin de
+la page) est \emph{constaté}, et reste à confirmer par la documentation
+d'EXOS.
+
+Le code se répartit ainsi (figure~\ref{fig:basic-ep},
+tableau~\ref{tab:basic-ep-api}) :
+
+\begin{itemize}
+  \item \fichier{basic/enterprise.rs} (\code{basic::enterprise}, module
+    nouveau) : source du préambule (\code{EB\_STUB}), octets assemblés
+    en~0 (\code{EB\_CODE}) et positions des mots à reloger
+    (\code{EB\_RELOC}), position de l'en-tête des tampons
+    (\code{EB\_SLOTS\_AT}), limites et constantes de l'IS-BASIC
+    (\code{MAX\_BLOCK}, \code{MAX\_LINE}, \code{PAGE\_LINES},
+    \code{CHANNEL}, \code{MAX\_LINE\_LEN}, \code{LOOPS\_PER\_SECOND}),
+    mode (\code{GraphicsMode} : \code{bytes\_per\_line}, \code{colours},
+    \code{shift}, \code{width}, \code{statement}), bloc
+    (\code{SpriteData}, \code{slot\_size}, \code{blob}), exemple,
+    paramètres et programme produit (\code{Example}, \code{Params},
+    \code{Generated}, \code{program} ; fonctions privées \code{stmts},
+    \code{open\_page} et \code{text}) ;
+  \item \fichier{asm.rs} : \code{EP\_DRAW\_MASKED}
+    (tableau~\ref{tab:asm-ep}), reprise sans modification et assemblée à
+    la suite du préambule ; seule \code{ep\_draw\_masked} est appelée :
+    \code{ep\_scr\_addr} et \code{ep\_scr\_addr40} (49~octets) suivent
+    dans le bloc sans servir, l'adresse venant de la page relevée ;
+  \item \fichier{native/enterprise.rs} : l'encodeur \code{encode\_frame}
+    (format \code{ep-linear}, masque puis donnée pour chaque octet,
+    tableau~\ref{tab:vec-ep}) et \code{lpt\_palette} (octets
+    COL0--COL7), inchangés ; fonction publique nouvelle
+    \code{pixel\_value(byte, pixels\_per\_byte, i)}, valeur du pixel~$i$
+    (de gauche à droite) d'un octet de RAM vidéo PIXEL ou LPIXEL ---
+    index de palette, ou l'octet lui-même en 256~couleurs ---, dont la
+    vérification se sert pour colorer son modèle ;
+  \item \fichier{export.rs} : exporteur \code{EpBasic}, qui déclare
+    \code{is\_basic\_program()} et reprend les options de l'Apple //e
+    (constante privée \code{A2\_BASIC\_OPTIONS}) ; fonctions privées
+    \code{ep\_basic\_mode(machine, mode)} (d'après
+    \code{profiles::enterprise::layout} : PIXEL $\to$ \code{hires},
+    LPIXEL $\to$ \code{LORES}, ATTRIBUTE ou autre machine $\to$
+    \code{None}) et \code{ep\_basic\_export(ctx)} ; \code{supports} :
+    \code{ep\_basic\_mode(machine, mode).is\_some()}.
+\end{itemize}
+
+Aucun conteneur n'est produit (ni cassette, ni disquette) : pas de
+tokeniseur, et pas de module \code{native} nouveau.
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/fig-basic-ep.tex}}
+  \caption[Export IS-BASIC de l'Enterprise : pages, bloc relogé, page
+    graphique et appel]{Export IS-BASIC de l'Enterprise. En haut, la
+    chaîne d'export (\code{ep\_basic\_export},
+    \code{basic::enterprise::program}). Puis les pages du Z80 pendant un
+    appel \code{USR} et leur changement pendant le tracé. Au milieu, le
+    bloc assemblé en~0 (décalages relevés dans la table des symboles de
+    sjasmplus, binaire identique à \code{EB\_CODE}), relogé par le
+    programme. Dessous, la mémoire vidéo après \code{GRAPHICS} et le
+    relevé de la page. En bas, le déroulement du programme et le chemin
+    des appels.}
+  \label{fig:basic-ep}
+\end{figure}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Éléments publics du module \code{basic::enterprise}.}
+  \label{tab:basic-ep-api}
+  \begin{tabularx}{\linewidth}{@{}p{4.6cm}X@{}}
+    \toprule
+    Élément & Rôle \\
+    \midrule
+    \code{EB\_STUB} & source sjasmplus du préambule (listing~\ref{lst:eb-stub}), à assembler suivie de \code{EP\_DRAW\_MASKED} et de l'étiquette \code{eb\_table} \\
+    \code{EB\_CODE} & \code{[u8; 620]} : préambule et routines assemblés en~0 \\
+    \code{EB\_RELOC} & \code{[usize; 86]} : positions, dans \code{EB\_CODE}, des mots (poids faible d'abord) à augmenter de l'adresse du bloc \\
+    \code{EB\_SLOTS\_AT} & 15 : en-tête des tampons écrit à l'export (adresse des tampons, mot relogé ; taille d'une fiche ; nombre) \\
+    \code{MAX\_BLOCK} & 11\,000 : \code{ALLOCATE 11000} accepté, \code{ALLOCATE 12000} refusé dans MAME \\
+    \code{MAX\_LINE}, \code{MAX\_LINE\_LEN} & numéro~9\,999 au plus (10\,000 refusé) ; 100~caractères par ligne engendrée (113 acceptés) \\
+    \code{PAGE\_LINES}, \code{CHANNEL} & 180~lignes (20~rangées de~9) ; canal vidéo~101 de \code{GRAPHICS} \\
+    \code{LOOPS\_PER\_SECOND} & 400 boucles \code{FOR} vides par seconde (6\,000 en 15~s, mesuré par \code{TIME\$} dans MAME) \\
+    \code{GraphicsMode} & \code{hires}, \code{pixels\_per\_byte} ; \code{bytes\_per\_line} (80 ou~40), \code{colours} (2, 4, 16, 256), \code{shift} ($\log_2$ des pixels par octet), \code{width}, \code{statement} (\code{GRAPHICS HIRES 4}\dots) \\
+    \code{SpriteData} & frames \code{ep-linear}, largeur en octets, hauteur en lignes \\
+    \code{slot\_size} & taille d'une fiche de fond : $5 + wh$ (tableau~\ref{tab:basic-fonds-fiches}) \\
+    \code{blob(mode, sprites, slots)} & bloc pour l'adresse~0 (code, table, frames, tampons nuls) et positions des mots à reloger ; refuse 0 ou plus de 255~sprites, 0 ou plus de 255~frames, un sprite de largeur nulle, plus large que la ligne ou plus haut que la page (180~lignes), une frame de taille incohérente, un bloc de plus de 11\,000~octets \\
+    \code{Example}, \code{Params}, \code{Generated}, \code{program} & exemple ; paramètres (mode, palette COL0--COL7, FIXBIAS, numérotation, forme des \code{DATA}, exemple, sprites, titre, tampons) ; programme produit (texte, forme, taille de l'autre forme, taille du bloc tampons compris, nombre de mots relogés, position et taille des fiches, première ligne de l'exemple) ; génération \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{lstlisting}[language=Rust,caption={Interface de
+  \code{basic::enterprise} (structures et signatures copiées du source,
+  corps et octets abrégés, commentaires \code{///} des champs résumés en
+  fin de ligne).},label={lst:basic-ep-api}]
+pub const EB_STUB: &str = r#"; eb : sprites de l'Enterprise depuis l'IS-BASIC (USR), Z80, sjasmplus. … "#;
+/// Préambule et routines assemblés en 0 (mots de [`EB_RELOC`] à reloger).
+pub const EB_CODE: [u8; 620] = [0xC3, 0x6F, 0x00, 0xC3, 0xC4, 0x00, 0xC3, 0x21, 0x00, /* … */ 0x67, 0xC1, 0xC9];
+/// Positions, dans [`EB_CODE`], des mots (poids faible d'abord) à augmenter
+/// de l'adresse du bloc.
+pub const EB_RELOC: [usize; 86] = [1, 4, 7, 39, 45, 53, /* … */ 520, 530, 539];
+pub const EB_SLOTS_AT: usize = 15;
+pub const MAX_BLOCK: usize = 11_000;
+pub const MAX_LINE: u32 = 9_999;
+pub const PAGE_LINES: u32 = 180;
+pub const CHANNEL: u8 = 101;
+pub const MAX_LINE_LEN: usize = 100;
+pub const LOOPS_PER_SECOND: f32 = 400.0;
+
+/// Mode graphique de l'IS-BASIC.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GraphicsMode {
+    pub hires: bool,          // HIRES (PIXEL, 80 octets par ligne) ou LORES (LPIXEL, 40)
+    pub pixels_per_byte: u32, // 8, 4, 2, 1 pour 2, 4, 16, 256 couleurs
+}
+
+impl GraphicsMode {
+    pub fn bytes_per_line(self) -> u32
+    pub fn colours(self) -> u32
+    pub fn shift(self) -> u8
+    pub fn width(self) -> u32
+    pub fn statement(self) -> String
+}
+
+/// Données d'un sprite : frames `ep-linear` (masque, donnée par octet).
+#[derive(Debug, Clone)]
+pub struct SpriteData {
+    pub frames: Vec<Vec<u8>>,
+    pub width_bytes: u8, // largeur en octets
+    pub height: u8,      // hauteur en lignes
+}
+
+pub fn slot_size(sprites: &[SpriteData]) -> usize
+pub fn blob(
+    mode: GraphicsMode,
+    sprites: &[SpriteData],
+    slots: u8,
+) -> Result<(Vec<u8>, Vec<usize>), FormatError>
+
+/// Exemple : premier sprite animé au centre de la page.
+#[derive(Debug, Clone, Copy)]
+pub struct Example {
+    pub width: u32,  // largeur en pixels
+    pub height: u32, // hauteur en lignes
+    pub frames: u32, // frames du premier sprite
+    pub fps: f32,    // images par seconde (attente approximative par boucle vide)
+}
+
+/// Paramètres de génération.
+#[derive(Debug, Clone)]
+pub struct Params<'a> {
+    pub mode: GraphicsMode,
+    pub palette: [u8; 8],         // octets Nick COL0–COL7 (SET PALETTE ; ignoré en 256 couleurs)
+    pub fixbias: Option<u8>,      // FIXBIAS 0–31 (16 couleurs ; écrit SET BIAS 8 × FIXBIAS)
+    pub start: u32,
+    pub step: u32,
+    pub data: Option<DataFormat>, // None : la plus courte
+    pub example: Option<Example>,
+    pub sprites: &'a [SpriteData],
+    pub title: &'a str,
+    pub slots: u8,                // tampons de fond (0 : pas de sauvegarde)
+}
+
+/// Programme produit.
+#[derive(Debug, Clone)]
+pub struct Generated {
+    pub text: String,                     // majuscules, fins de ligne `\n`
+    pub data: DataFormat,
+    pub other_len: usize,                 // taille du texte avec l'autre forme
+    pub blob_len: usize,                  // tampons compris, valeur d'ALLOCATE
+    pub relocations: usize,               // mots relogés
+    pub slots_at: Option<(usize, usize)>, // position dans le bloc, taille d'une fiche
+    pub example_line: Option<u32>,
+}
+
+/// Programme complet.
+pub fn program(p: &Params<'_>) -> Result<Generated, FormatError>
+\end{lstlisting}
+
+\paragraph{Frames et couleurs.} \code{ep\_basic\_export} obtient le mode
+par \code{ep\_basic\_mode}, applique l'option \code{frames}, puis encode
+chaque frame par \code{enterprise::encode\_frame(f, pixels\_par\_octet,
+transparence du mode)}, au format \code{ep-linear} : 2~octets par octet
+d'écran, masque puis donnée. La largeur en octets vaut la largeur en
+pixels divisée par les pixels par octet ; largeur en octets et hauteur
+sont converties en octet (\code{SpriteData}), ce qui refuse un sprite
+de 256~lignes (\enquote{\texttt{sprite « t256 » trop grand}}, sortie
+réelle de \code{sprite-cli export} pour un sprite de 16×256 en
+\code{sw-pixel4}) ; \code{blob} refuse ensuite tout sprite plus haut que
+la page (\enquote{\texttt{sprite 0 : 4 octet(s) × 200 ligne(s), plus
+grand que la page de GRAPHICS (80 × 180)}}, sortie réelle pour 16×200 ;
+ce message désigne le sprite par son rang, non par son nom). Les couleurs
+sont celles du \textbf{premier sprite} (\code{ColorContext::for\_sprite}) :
+\code{lpt\_palette} en tire les 8~octets de couleur Nick de
+\code{SET PALETTE} (0 pour les entrées absentes, si bien qu'en 2 et
+4~couleurs la ligne porte aussi huit valeurs) ; en 16~couleurs,
+\code{profiles::enterprise::fixbias} donne le FIXBIAS du bloc des
+entrées 8 à~15 (0 si elles ne forment pas un bloc, cas qu'un projet
+conforme exclut) ; en 256~couleurs, l'octet de la frame est la couleur
+elle-même et le programme n'a ni \code{SET PALETTE} ni \code{SET BIAS}.
+
+\paragraph{Options.} Celles de l'Apple //e, des Thomson et du DAI :
+\code{ligne} (défaut~10, 1 à~9\,999, borne passée à
+\code{basic::numbering}), \code{pas} (10, de 1 à~1\,000), \code{exemple}
+(oui), \code{data} (auto : la plus courte \emph{en caractères}, le
+texte n'étant pas tokenisé), \code{frames} (toutes) et \code{fonds} (1,
+de 0 à~16). Il n'y a pas d'option \code{adresse} : $B$ est rendu par
+\code{CODE} à l'exécution.
+
+\paragraph{Manifeste.} Il annonce le fichier, l'instruction
+\code{GRAPHICS} et la taille de la page, la palette et le FIXBIAS, la
+taille du bloc (valeur d'\code{ALLOCATE}) et le nombre de mots relogés,
+la syntaxe d'appel, la forme des \code{DATA} avec les deux tailles, une
+ligne par sprite, les tampons (position dans le bloc, $B + n$), la
+manière de charger le programme et l'exemple :
+
+\begin{lstlisting}[language={},caption={[Manifeste de \code{ep-basic}
+  (projet d'essai, \code{sw-pixel4})]Partie \enquote{Contenu} du
+  manifeste de \code{sprite-cli export}
+  \fichier{demi-sw-pixel4.rsprite} \code{-{}-format ep-basic} (projet
+  d'essai 16×16 à deux frames, mode \code{sw-pixel4}, options par
+  défaut ; sortie réelle du 29~novembre 2026, après le correctif
+  d'\code{eb\_map}, qui allonge le bloc de 5~octets).},label={lst:basic-ep-manifest}]
+## Contenu
+demi.bas : IS-BASIC, GRAPHICS HIRES 4 (320 × 180 pixels), SET PALETTE [36, 73, 0, 0, 0, 0, 0, 0] ; bloc de 957 octets (ALLOCATE 957, 88 mots relogés par le programme) ; Z=USR(B+6,101) relève la page, puis POKE B+9 sprite, B+10/B+11 x (faible, fort), B+12 y, B+13 frame, B+14 tampon (255 : aucun) et Z=USR(B,0) ; DATA en hexadécimal (3881 caractères, 5170 en décimal).
+sprite 0 : « demi », 16×16, 4 octet(s) par ligne, 2 frame(s), 128 octets par frame (masque, donnée)
+fonds : 1 tampon(s) de 69 octets en B+888 ; POKE B+14,tampon avant Z=USR(B,0) sauve le fond puis affiche, POKE B+14,tampon : Z=USR(B+3,0) le restaure.
+chargement : Enterprise avec la cartouche IS-BASIC 2.1 (vérifié sur Enterprise 128 ; Enterprise 64 non vérifié) ; taper le texte (attendre après chaque retour chariot si le texte est collé), puis RUN.
+exemple à partir de la ligne 430 : premier sprite au centre, frames enchaînées ; le tampon de fond 0 restaure ce que la frame précédente recouvrait.
+\end{lstlisting}
+
+Le projet d'essai (\fichier{demi-sw-pixel4.rsprite}, et
+\fichier{demi-sw-lpixel16.rsprite}, \fichier{demi-sw-pixel256.rsprite}
+pour les autres extraits) a été créé pour cette rédaction par
+\code{sprite-cli import-png -{}-cell 16x16 -{}-rebuild-palette} à partir
+d'une image de 32×16~pixels engendrée par un script, la même que pour le
+DAI : frame~0, les 8~colonnes de gauche en rouge ; frame~1, les
+8~colonnes de droite en bleu ; le reste transparent. La palette
+reconstruite place le bleu en entrée~0 (octet Nick 36, \hex{\&24}) et le
+rouge en entrée~1 (73, \hex{\&49}). La partie \enquote{Format} du
+manifeste reprend la description de l'exporteur, qui annonce le statut
+et la vérification (\enquote{\texttt{Vérifié dans MAME 0.264 (ep128,
+cartouche IS-BASIC 2.1) : sprite-verify ep-basic}}).
+
+% ---------------------------------------------------------------------------
+\subsection{Mémoire de l'IS-BASIC et page graphique}
+\label{sec:basic-ep-memory}
+
+\paragraph{Zone du code.} \code{ALLOCATE n} réserve $n$~octets pour le
+code machine dans la page~0 du Z80 (segment \hex{\&F8} pendant un appel
+\code{USR}) ; \code{CODE M=HEX\$("21,34,12,C9")} y range les octets
+donnés et met dans \code{M} l'adresse du premier. Dans MAME, cette
+adresse vaut \hex{\&12C9} avec l'EXOS~2.1 de l'\code{ep128} ; elle
+dépend de la configuration d'EXOS (ADR-050), d'où le relogement à
+l'exécution. Le programme réserve la taille du bloc
+entier, tampons compris (\code{ALLOCATE <blob\_len>}), puis écrit
+\code{CODE B=HEX\$("00")} : l'octet nul est le premier du bloc, et
+\code{B} son adresse. 11\,000~octets sont acceptés, 12\,000 refusés
+(\enquote{Insufficient ALLOCATE space}), d'où \code{MAX\_BLOCK} : c'est
+la seule limite de mémoire contrôlée par l'export ; la taille du texte
+du programme ne l'est pas (l'IS-BASIC annonce 116\,121~octets libres au
+démarrage, \enquote{116121 bytes unused}, ep128 de MAME).
+
+\paragraph{Appel.} \code{USR(adresse,valeur)} appelle la routine avec
+HL~= valeur et rend HL. Pendant l'appel, la pile est en page~0
+(\hex{\&0D85}) et les ports de pagination \hex{\&B0}--\hex{\&B3} sont
+relisibles : \hex{\&F8}, \hex{\&00}, \hex{\&FF}, \hex{\&01} pour les
+pages~0 à~3. C'est ce qui permet au préambule de relire les pages~1
+et~2 avant de les changer, au lieu de supposer leur contenu.
+
+\paragraph{Page graphique.} \code{GRAPHICS HIRES n} ouvre le canal~101
+(\code{CHANNEL}) en mode PIXEL, lignes de 80~octets ; \code{GRAPHICS
+LORES n}, en LPIXEL, lignes de 40~octets ; $n = 2$, 4, 16 ou~256
+couleurs (tableau~\ref{tab:basic-ep-modes}). La page compte
+20~rangées de 9~lignes, soit 180~lignes (\code{PAGE\_LINES}), affichées
+au-dessus de 4~lignes de texte. Elle est \textbf{linéaire} : la ligne
+$y$ commence $y \times 80$ (ou $\times 40$) octets après la première,
+comme dans le programme d'exemple d'\code{ep-asm}, mais à une adresse
+Nick choisie par EXOS (\hex{\&B109} en \code{HIRES}, \hex{\&CD29} en
+\code{LORES}, les deux pages finissant en \hex{\&E949}). La LPT d'EXOS
+est en \hex{\&F900} ; l'entrée de la page commence en \hex{\&F910}, avec
+l'octet de mode du tableau et, en LD1, l'adresse de la page (constaté
+par relecture de la LPT et de la RAM vidéo).
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption[Pages de \code{GRAPHICS} de l'IS-BASIC]{Pages ouvertes par
+    \code{GRAPHICS} (relevées dans MAME, \code{[ep-basic]}) et
+    constantes de \code{GraphicsMode} qui en découlent ; pas de $x$ :
+    pixels par octet, $x$ étant ramené à l'octet.}
+  \label{tab:basic-ep-modes}
+  \begin{tabularx}{\linewidth}{@{}llllllX@{}}
+    \toprule
+    Instruction & Mode & Oct./ligne & Pixels & Pas de $x$ & MB & Page (lors des essais) \\
+    \midrule
+    \code{GRAPHICS HIRES 2} & \code{sw-pixel2} & 80 & 640 & 8 & \hex{\&12} & \hex{\&B109}--\hex{\&E948} \\
+    \code{GRAPHICS HIRES 4} & \code{sw-pixel4} & 80 & 320 & 4 & \hex{\&32} & idem \\
+    \code{GRAPHICS HIRES 16} & \code{sw-pixel16} & 80 & 160 & 2 & \hex{\&52} & idem \\
+    \code{GRAPHICS HIRES 256} & \code{sw-pixel256} & 80 & 80 & 1 & \hex{\&72} & idem \\
+    \code{GRAPHICS LORES 2} & \code{sw-lpixel2} & 40 & 320 & 8 & \hex{\&1E} & \hex{\&CD29}--\hex{\&E948} \\
+    \code{GRAPHICS LORES 4} & \code{sw-lpixel4} & 40 & 160 & 4 & \hex{\&3E} & idem \\
+    \code{GRAPHICS LORES 16} & \code{sw-lpixel16} & 40 & 80 & 2 & \hex{\&5E} & idem \\
+    \code{GRAPHICS LORES 256} & \code{sw-lpixel256} & 40 & 40 & 1 & \hex{\&7E} & idem \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Les octets de mode sont ceux de \code{NickLayout::mode\_byte()}
+(tableau~\ref{tab:ep-modes}) : la RAM vidéo de la page est codée comme
+celle du programme d'exemple d'\code{ep-asm}, si bien que les frames
+\code{ep-linear} et la routine \code{ep\_draw\_masked} servent telles
+quelles. Seules changent la hauteur (180~lignes au lieu de~256) et
+l'origine de la page. \code{GraphicsMode::width} et
+\code{PAGE\_LINES} bornent les sprites ; les commentaires du programme
+annoncent \enquote{\texttt{X 0-319 (PAR 4), Y 0-179}} en \code{HIRES 4}.
+
+\paragraph{Couleurs.} \code{SET PALETTE c0,…,c7} écrit les octets
+COL0--COL7 de \emph{toutes} les entrées de la LPT de la page.
+\code{SET BIAS c} prend une \emph{couleur} (0 à~255) et donne
+FIXBIAS~$= \lfloor c/8 \rfloor$ : \code{SET BIAS 9} donne FIXBIAS~1, et
+les couleurs 8 à~15 s'affichent alors en \hex{\&08}--\hex{\&0F}
+(constaté par la LPT relue et par la capture). Le programme écrit donc
+\code{SET BIAS} $8 \times \text{FIXBIAS}$, la première couleur du bloc
+des couleurs 8 à~15 (fonction privée \code{open\_page}). Cette règle a
+été \textbf{découverte par la vérification} : la première version
+écrivait \code{SET BIAS 9} pour le FIXBIAS~9 du projet de test, et la
+capture a montré l'écart en 16~couleurs ; elle écrit maintenant
+\code{SET BIAS 72} (\code{[ep-basic]}).
+
+% ---------------------------------------------------------------------------
+\subsection{Bloc assemblé en~0 et relogé par le programme}
+\label{sec:basic-ep-reloc}
+
+\paragraph{Disposition.} \code{blob} renvoie le bloc pour l'adresse~0
+et la liste des mots à reloger. Le bloc commence par \code{EB\_CODE}
+(620~octets : préambule de 547~octets, puis \code{EP\_DRAW\_MASKED},
+73~octets) ; vient ensuite la \textbf{table}, en $B + 620$
+(\code{eb\_table}, \hex{\&26C}) : nombre de sprites, décalage de $x$
+(\code{GraphicsMode::shift} : 3, 2, 1 ou~0 pour 8, 4, 2 ou 1~pixel(s)
+par octet), octets par ligne (80 ou~40), 0, puis 8~octets par sprite
+--- adresse des données de la frame~0 (mot), taille d'une frame (mot),
+nombre de frames, largeur en octets, hauteur, 0 ---, mots poids faible
+d'abord ; puis les frames de tous les sprites, sprite après sprite ;
+enfin, avec des tampons, les fiches de $5 + wh$~octets, mises à zéro et
+non chargées (section~\ref{sec:basic-fonds}), dont \code{blob} écrit
+l'en-tête en $B + 15$ (\code{EB\_SLOTS\_AT}) : position des tampons dans
+le bloc (mot), taille d'une fiche (mot), nombre (octet). Le bloc est
+refusé au-delà de \code{MAX\_BLOCK} (\enquote{\texttt{bloc de … octets :
+la zone d'ALLOCATE de l'IS-BASIC en admet 11000 (réduire frames,
+sprites ou tampons)}}).
+
+\paragraph{Mots relogés.} Comme le code est assemblé en~0, chaque
+opérande qui désigne le bloc vaut un \emph{déplacement} depuis~$B$.
+\code{EB\_RELOC} en donne les 86~positions dans \code{EB\_CODE} : les
+3~\code{jp} d'entrée, 14~\code{jp} conditionnels (dont le \code{jp pe}
+du correctif d'\code{eb\_map}), 14~\code{call},
+52~accès à une variable du préambule ou à la table (\code{ld a,(eb\_…)},
+\code{ld (eb\_…),a}, \code{ld hl,(…)}, \code{ld de,(…)}, \code{ld
+ix,(eb\_data)}\dots) et 3~chargements d'adresse (\code{ld hl,eb\_table},
+\code{ld de,eb\_table+4}, \code{ld hl,eb\_nslots}) ; les \code{jr} et
+\code{djnz}, relatifs, n'en font pas partie, pas plus que les numéros de
+port. \code{blob} ajoute la position de l'adresse de chaque sprite dans
+la table ($620 + 4 + 8s$) et, avec des tampons, \code{EB\_SLOTS\_AT}
+(l'adresse des tampons est écrite en déplacement, comme au MSX). Ce
+décompte a été recoupé pour cette rédaction en réassemblant la source à
+\hex{\&100} : exactement 86~octets diffèrent, tous des octets forts
+augmentés de~1, aux positions \code{EB\_RELOC} $+ 1$ ; le test
+\code{code\_matches\_sjasmplus}, lui, assemble à \hex{0x12C9}, adresse
+constatée dans MAME, où les deux octets de chaque mot changent
+(section~\ref{sec:basic-ep-tests}).
+
+\paragraph{Relogement par le programme.} Le programme charge d'abord
+tout le bloc tel qu'assemblé (les sommes de contrôle portent donc sur
+les octets de \code{EB\_CODE}), puis lit le nombre~\code{R} de mots et
+leurs déplacements, écrits après les \code{DATA} du bloc, 16 par ligne,
+dans l'ordre de \code{blob} (\code{EB\_RELOC}, sprites, en-tête). Pour
+chaque déplacement~\code{O} : \code{W=PEEK(B+O)+256*PEEK(B+O+1)+B},
+moins 65\,536 au-delà de 65\,535, puis \code{POKE B+O,MOD(W,256)} et
+\code{POKE B+O+1,INT(W/256)}. Le nombre de mots relogés (86, plus un par
+sprite, plus un avec des tampons) est annoncé par le manifeste et rendu
+par \code{Generated::relocations}.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Vecteurs du bloc : test \code{blob\_layout\_and\_relocations}
+    (\code{HIRES 4}, un sprite de 2~octets sur une ligne, deux frames),
+    projet d'essai en \code{sw-pixel4} (programme du
+    listing~\ref{lst:basic-ep-program}) et vidage de la mémoire par la
+    vérification (projet de test en \code{sw-pixel4}, $B = \hex{\&12C9}$,
+    après le dernier appel).}
+  \label{tab:vec-eb}
+  \begin{tabularx}{\linewidth}{@{}p{2.2cm}p{4.6cm}X@{}}
+    \toprule
+    Position & Octets & Signification \\
+    \midrule
+    \multicolumn{3}{@{}l}{\emph{\code{EB\_CODE} (assemblé en~0)}} \\
+    0--8 & \hex{C3 6F 00 C3 C4 00 C3 21 00} & \code{jp eb\_draw} (\hex{\&6F}), \code{jp eb\_rest} (\hex{\&C4}), \code{jp eb\_init} (\hex{\&21}) \\
+    9--14 & \hex{00 00 00 00 00 FF} & paramètres ; tampon~255 \\
+    15--19 & \hex{00 00 00 00 00} & en-tête des tampons, nul sans tampon \\
+    20--32 & 13~octets nuls & variables (\code{eb\_vbase} \dots{} \code{eb\_ie}) \\
+    \midrule
+    \multicolumn{3}{@{}l}{\emph{Test \code{blob\_layout\_and\_relocations}}} \\
+    620--623 & \hex{01 02 50 00} & un sprite, décalage~2, 80~octets par ligne \\
+    624--631 & \hex{78 02 04 00 02 02 01 00} & frame~0 en \hex{\&278} $= 620 + 12$, 4~octets par frame, 2~frames, 2~octets, 1~ligne ; 87~mots relogés, le dernier en 624 \\
+    15--19 & \hex{80 02 07 00 02} & avec 2~tampons : fiches en \hex{\&280} $=$ 640 (fin des frames), fiche de $5 + 2 \times 1 = 7$~octets ; bloc de $640 + 14$~octets ; dernier mot relogé : 15 \\
+    \midrule
+    \multicolumn{3}{@{}l}{\emph{Projet d'essai, \code{sw-pixel4}, un tampon}} \\
+    15--19 & \hex{78 03 45 00 01} & fiches en $B + 888$, 69~octets, un tampon \\
+    620--631 & \hex{01 02 50 00 78 02 80 00 02 04 10 00} & table : frame~0 en $B + 632$, 128~octets par frame, 2~frames, 4~octets, 16~lignes \\
+    632--639 & \hex{00 F0 00 F0 FF 00 FF 00} & frame~0, ligne~0 : deux octets rouges (4~pixels d'entrée~1 chacun : donnée \hex{F0}, masque nul), deux octets transparents (masque \hex{FF}) \\
+    \midrule
+    \multicolumn{3}{@{}l}{\emph{Vidage de MAME, projet de test, \code{sw-pixel4}}} \\
+    $B$ $+$ 0--8 & \hex{C3 38 13 C3 8D 13 C3 EA 12} & \code{jp} relogés : $\hex{\&6F} + \hex{\&12C9} = \hex{\&1338}$, \hex{\&138D}, \hex{\&12EA} \\
+    $B$ $+$ 9--14 & \hex{4D 00 00 02 07 FF} & témoin~77 en $B + 9$ ; paramètres du dernier appel (frame~7, refusé) \\
+    $B$ $+$ 15--19 & \hex{C1 15 45 00 01} & tampons en \hex{\&15C1} $= B + 760$ (relogé), fiche de 69~octets \\
+    $B$ $+$ 20--32 & \hex{09 B1 B4 65 41 15 4D CD 04 10 00 FF 01} & page en \hex{\&B109}, 180~lignes, canal~101, données en \hex{\&1541} $= B + 632$, dernière adresse calculée \hex{\&CD4D} (appel au centre), 4~octets, 16~lignes, pages~1 et~2 relues \hex{\&00} et \hex{\&FF}, interruptions permises \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Dans le vidage, la dernière adresse calculée est celle de l'appel au
+centre (ligne~90, colonne~36) : $\hex{\&B109} + 90 \times 80 + 36 =
+\hex{\&CD4D}$ ; les appels suivants, refusés, s'arrêtent avant le calcul.
+Le projet de test de la vérification n'a qu'une frame de 128~octets :
+bloc de $620 + 12 + 128 + 69 = 829$~octets (\code{ALLOCATE 829}), dont
+760 chargés.
+
+% ---------------------------------------------------------------------------
+\subsection{Préambule Z80 \code{eb}}
+\label{sec:basic-ep-stub}
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Étiquettes du préambule \code{eb} (table des symboles de
+    \code{sjasmplus -{}-sym} pour \code{EB\_STUB},
+    \code{EP\_DRAW\_MASKED} et \code{eb\_table:} assemblés en
+    \code{ORG 0}, binaire identique à \code{EB\_CODE}) ; décalages
+    depuis $B$ en hexadécimal.}
+  \label{tab:eb-labels}
+  \begin{tabularx}{\linewidth}{@{}p{1.9cm}p{3.6cm}X@{}}
+    \toprule
+    Décalage & Étiquette & Rôle \\
+    \midrule
+    \hex{000}, \hex{003}, \hex{006} & \code{eb\_entry} & \code{jp eb\_draw} (\code{USR(B,0)}), \code{jp eb\_rest} (\code{USR(B+3,0)}), \code{jp eb\_init} (\code{USR(B+6,c)}) \\
+    \hex{009}--\hex{00E} & \code{eb\_par} & sprite, $x$ poids faible, $x$ poids fort, $y$, frame, tampon (255 à l'assemblage) \\
+    \hex{00F}--\hex{013} & \code{eb\_slots}, \code{eb\_slotsize}, \code{eb\_nslots} & en-tête écrit par \code{blob} (\code{EB\_SLOTS\_AT}) \\
+    \hex{014}--\hex{020} & \code{eb\_vbase} \dots{} \code{eb\_ie} & variables : adresse Nick de la page (0 : inconnue), lignes, canal, données, adresse Nick du coin, largeur, hauteur, pages~1 et~2 relues, interruptions \\
+    \hex{021} & \code{eb\_init} & relevé de la page (EXOS~11) \\
+    \hex{06F} & \code{eb\_draw} & contrôles, fond, tracé ; HL $=$ 0 ou~1 \\
+    \hex{0C4} & \code{eb\_rest} & restauration du tampon \code{eb\_par+5} \\
+    \hex{0F4} & \code{eb\_find} & sprite, frame, position $\to$ \code{eb\_data}, \code{eb\_addr}, \code{eb\_w}, \code{eb\_h} ; retenue si refus \\
+    \hex{193} & \code{eb\_slot} & n° de tampon (A) $\to$ fiche (HL) ; retenue si n° $\geq$ nombre \\
+    \hex{1A9}, \hex{1DA} & \code{eb\_map}, \code{eb\_unmap} & segments vidéo en pages~1 et~2, interruptions masquées (IFF2 relu par un second \code{ld a,i} s'il paraît nul) ; rétablissement \\
+    \hex{1EB}, \hex{201}, \hex{219} & \code{eb\_save}, \code{eb\_load}, \code{eb\_next} & écran $\to$ fiche, fiche $\to$ écran, ligne suivante \\
+    \hex{223} & \code{ep\_draw\_masked} & routine d'\code{ep-asm} (24~octets) \\
+    \hex{23B}, \hex{254} & \code{ep\_scr\_addr}, \code{ep\_scr\_addr40} & routines d'\code{ep-asm} non appelées (25 et 24~octets) \\
+    \hex{26C} & \code{eb\_table} & table (après le code, hors de \code{EB\_CODE}) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Trois points d'entrée, paramètres à décalage fixe.}
+\code{USR} ne passe qu'une valeur, dans HL : les trois fonctions sont
+trois points d'entrée en $B$, $B + 3$ et $B + 6$ (\code{jp} de
+3~octets), suivis des six octets de paramètres en $B + 9$ à $B + 14$,
+posés par \code{POKE}, de l'en-tête en $B + 15$ à $B + 19$ et des
+13~octets de variables en $B + 20$ à $B + 32$ ; le code commence en
+$B + \hex{21}$. Le tampon vaut 255 dans le code assemblé : un
+\code{USR(B,0)} sans \code{POKE B+14} se fait sans sauvegarde.
+Contrairement au DAI, $x$ est rangé poids faible d'abord
+(\code{ld hl,(eb\_par+1)} le lit d'un coup). La valeur rendue est
+celle de HL : adresse de la page pour \code{eb\_init}, 0 ou~1 pour
+\code{eb\_draw}, 0 pour \code{eb\_rest}. Seuls IX (et IY dans
+\code{eb\_init}) sont sauvegardés ; AF, BC et DE ne le sont pas, ce que
+l'IS-BASIC~2.1 a supporté dans tous les appels de la vérification
+(aucune documentation de \code{USR} n'a été consultée sur ce point).
+
+\paragraph{Relevé de la page (\code{eb\_init}).} Le canal est dans L
+(\code{Z=USR(B+6,101)}) ; \code{eb\_vbase} est d'abord remis à~0. Le
+préambule appelle EXOS (\code{rst 0x30} suivi de l'octet~11 : fonction
+spéciale d'un canal, A~= canal) deux fois : avec B~= 2 (\code{@@SIZE}),
+EXOS rend A~= 0 en cas de succès, B~= octets par ligne et C~= nombre de
+rangées (et D, E, mode vidéo et mode de couleur, non utilisés) ; le
+préambule refuse le canal si B diffère des octets par ligne de la table
+--- un programme qui aurait ouvert une page d'une autre largeur que
+celle du mode exporté obtient~0 --- et calcule les lignes, $9 \times C$
+(par \code{add a,a} trois fois puis \code{add a,c}). Avec B~= 3
+(\code{@@ADDR}), EXOS rend DE~= \textbf{fin} de la page (\hex{\&E949}
+dans les trois modes essayés, quels que soient C et DE à l'appel) ; le
+début s'en déduit en retirant lignes $\times$ octets par ligne, par
+soustraction répétée (\code{.taille} : \code{sub c} sur L, retenue
+reportée sur H, \code{djnz} sur les lignes). Le résultat est rangé dans
+\code{eb\_vbase} et rendu dans HL ; tout statut non nul rend~0. Ce
+calcul suppose 9~lignes par rangée et une adresse de \emph{fin} :
+deux faits constatés dans MAME, que la vérification recoupe en exigeant
+que \code{eb\_vbase} soit le LD1 d'une entrée de la LPT d'EXOS dont
+l'octet de mode est celui du mode
+(section~\ref{sec:basic-ep-verif}).
+
+\paragraph{Recherche et contrôles (\code{eb\_find}).} \code{eb\_find}
+refuse (retenue, \code{eb\_draw} rendant alors HL~= 1 sans rien
+dessiner ni sauver) : une page non relevée (\code{eb\_vbase}~= 0) ; un
+sprite supérieur ou égal au nombre de la table ; une frame supérieure
+ou égale au nombre de frames du sprite ; une colonne $x \gg s$ ($s$ : décalage de la
+table) qui ne tient pas sur un octet (\code{srl h}, \code{rr l}
+répétés, aucun décalage en 256~couleurs) ; colonne $+$
+largeur avec retenue ou supérieure aux octets par ligne ; $y +
+\mathit{hauteur}$ avec retenue ou supérieur aux lignes relevées
+(\code{eb\_lines}). L'entrée du sprite est en $\mathit{table} + 4 + 8s$
+(\code{add hl,hl} trois fois) ; l'adresse de la frame est celle de la
+frame~0 plus $f$ fois la taille d'une frame (\code{.fm}). L'adresse
+Nick du coin, $\mathit{vbase} + y \times \mathit{octets} +
+\mathit{colonne}$, est calculée par additions répétées (\code{.my}),
+la colonne étant gardée un instant dans \code{eb\_addr}.
+
+\paragraph{Pages et interruptions (\code{eb\_map}, \code{eb\_unmap}).}
+La RAM vidéo n'est pas visible du Z80 hors de ses segments \hex{\&FC} à
+\hex{\&FF} (adresses Nick \hex{\&0000} à \hex{\&FFFF}, 16~Kio chacun ;
+section~\ref{sec:asm-enterprise}). \code{eb\_map} lit IFF2 par
+\code{ld a,i} (bit P/V), le relit au besoin (ci-dessous) et le range
+dans \code{eb\_ie}, masque les
+interruptions (\code{di}), relit les ports \hex{\&B1} et \hex{\&B2} dans
+\code{eb\_p1} et \code{eb\_p2}, puis place en page~1 le segment
+$\hex{\&FC} + (\mathit{adresse} \gg 14)$ et en page~2 le suivant, et
+rend HL~= $\hex{\&4000} + (\mathit{adresse} \mathbin{\mathrm{AND}}
+\hex{\&3FFF})$ : deux segments consécutifs couvrent 32~Kio, si bien
+qu'une zone de la page qui franchit une limite de segment reste
+contiguë pour le Z80. \code{eb\_unmap} récrit les deux ports relus, puis
+exécute \code{ei} seulement si les interruptions étaient permises. Les
+interruptions doivent être masquées parce que la page~2 contient
+normalement le segment \hex{\&FF}, dont EXOS a besoin
+(\code{[ep-basic]}). En \code{HIRES} (page en \hex{\&B109}), les pages~1
+et~2 reçoivent \hex{\&FE} et \hex{\&FF} ; en \code{LORES} (page en
+\hex{\&CD29}, dans le segment \hex{\&FF}), la page~2 reçoit le segment
+\hex{\&00} ($\hex{\&FF} + 1$ sur 8~bits), jamais atteint puisque la page
+finit en \hex{\&E949} (constat de lecture du source, cas exercé par la
+vérification en \code{LORES}).
+
+\paragraph{Relecture d'IFF2 (Z80 NMOS).} Sur le Z80 NMOS de
+l'Enterprise, \code{ld a,i} rend P/V~= 0 si une interruption est
+acceptée pendant l'instruction, alors même qu'elles sont permises
+(\code{[ep-basic]}) : \code{eb\_unmap} laisserait alors les
+interruptions masquées au retour dans le BASIC. La première version
+du préambule, décrite d'abord dans ce manuel, ne traitait pas ce cas ;
+il est \textbf{corrigé} depuis le 29~novembre 2026 : si P/V vaut~1
+(interruptions permises), \code{jp pe,.ie} passe directement au
+\code{di} ; sinon \code{ld a,i} est exécuté une seconde fois. Si les
+interruptions étaient masquées, la seconde lecture rend encore~0 ; si
+la première a été faussée par une interruption, celle-ci a été servie
+entre les deux lectures et la seconde lit IFF2 tel qu'il est. Le
+correctif ajoute 5~octets (\code{jp pe} et le second \code{ld a,i}) et
+un mot relogé (l'opérande du \code{jp pe}, position~428) : d'où
+\code{EB\_CODE} de 620~octets, \code{EB\_RELOC} de 86~mots et le
+décalage de 5~octets de toutes les étiquettes qui suivent
+\code{eb\_map} (tableau~\ref{tab:eb-labels}). Le cas d'une
+interruption acceptée pendant \code{ld a,i} n'a été ni provoqué ni
+observé dans MAME ; la vérification complète a été relancée après le
+correctif (section~\ref{sec:basic-ep-verif}).
+
+\begin{lstlisting}[language={},caption={Début d'\code{eb\_map} avec la
+  relecture d'IFF2 (listing de \code{sjasmplus -{}-lst} pour
+  \code{ORG 0}, extrait, colonne des numéros de ligne
+  retirée).},label={lst:eb-map-listing}]
+01A9              eb_map:
+01A9 ED 57                ld a, i                 ; P/V = IFF2
+01AB EA B0 01             jp pe, .ie
+01AE ED 57                ld a, i                 ; Z80 NMOS : P/V lu à 0 si une interruption
+01B0                                              ; est acceptée pendant ld a,i ; on relit
+01B0 F3           .ie:    di
+01B1 3E 00                ld a, 0
+01B3 E2 B7 01             jp po, .m0
+01B6 3C                   inc a
+01B7 32 20 00     .m0:    ld (eb_ie), a
+\end{lstlisting}
+
+\paragraph{Fond (\code{eb\_slot}, \code{eb\_save}, \code{eb\_load}).}
+Une fiche (section~\ref{sec:basic-fonds}) contient : indicateur (1~= fond
+sauvé), adresse Nick du coin (mot, poids faible d'abord), largeur en
+octets, hauteur, puis les octets recouverts, ligne par ligne ; d'où
+\code{slot\_size} $= 5 + wh$, sur la plus grande largeur et la plus
+grande hauteur. \code{eb\_slot} compare le numéro à \code{eb\_nslots}
+(retenue s'il est supérieur ou égal, donc toujours sans tampon, et pour
+la valeur~255), puis rend la fiche $\code{eb\_slots} + n \times
+\code{eb\_slotsize}$ par additions répétées. \code{eb\_draw}, après les
+contrôles, remplit l'en-tête de la fiche, projette l'écran
+(\code{eb\_map}), copie la zone dans la fiche (\code{eb\_save} :
+\code{ldir} de $w$~octets par ligne, \code{eb\_next} ajoutant les octets
+par ligne), rétablit les pages, puis les projette de nouveau pour le
+tracé : \code{ep\_draw\_masked} reçoit IX~= données, B~= hauteur, C~=
+largeur, DE~= octets par ligne (80 ou~40) et HL~= adresse Z80 du coin.
+\code{eb\_rest} rend la main si le tampon est invalide ou la fiche vide ;
+sinon il remet l'indicateur à~0, relit adresse et dimensions et copie
+la fiche à l'écran (\code{eb\_load}), pages projetées de même.
+
+\begin{lstlisting}[language={},caption={Préambule \code{EB\_STUB}
+  (sjasmplus ; copie exacte de la constante de
+  \fichier{basic/enterprise.rs}, assemblée suivie de
+  \code{EP\_DRAW\_MASKED} et de l'étiquette \code{eb\_table}).},label={lst:eb-stub}]
+; eb : sprites de l'Enterprise depuis l'IS-BASIC (USR), Z80, sjasmplus.
+;   Bloc dans la zone d'ALLOCATE (page 0), assemblé en 0 et relogé par le
+;   BASIC (mots listés à l'export).
+;   Z=USR(B,0)   : affiche ; paramètres POKE B+9 sprite, B+10/B+11 x en
+;                  pixels (poids faible, poids fort), B+12 y (ligne de la
+;                  page), B+13 frame, B+14 tampon de fond (255 : sans) ;
+;                  rend 0 si affiché, 1 sinon (hors page, hors table, page
+;                  inconnue).
+;   Z=USR(B+3,0) : restaure le fond du tampon B+14 et le libère.
+;   Z=USR(B+6,c) : relève la page vidéo du canal c (EXOS 11, @@SIZE puis
+;                  @@ADDR) ; rend son adresse Nick, ou 0 (canal refusé, ou
+;                  lignes d'une autre longueur que celle du mode exporté).
+;   Pendant l'affichage, interruptions masquées et segments vidéo en pages
+;   1 et 2 (ports &B1, &B2, relus puis rétablis).
+;   Table (eb_table) : nombre de sprites, décalage (log2 des pixels par
+;   octet : 3, 2, 1, 0 pour 8, 4, 2, 1 pixels), octets par ligne, 0, puis
+;   8 octets par sprite : adresse des données, taille d'une frame, frames,
+;   largeur en octets, hauteur, 0.
+eb_entry:
+        jp eb_draw              ; B
+        jp eb_rest              ; B+3
+        jp eb_init              ; B+6
+eb_par: db 0,0,0,0,0,255        ; B+9 sprite, x (faible, fort), y, frame, tampon
+eb_slots:                       ; B+15 : adresse des tampons (relogée)
+        dw 0
+eb_slotsize:                    ; B+17
+        dw 0
+eb_nslots:                      ; B+19
+        db 0
+eb_vbase: dw 0                  ; adresse Nick de la page (0 : inconnue)
+eb_lines: db 0                  ; lignes de la page
+eb_chan: db 0
+eb_data: dw 0
+eb_addr: dw 0                   ; adresse Nick du coin supérieur gauche
+eb_w:   db 0
+eb_h:   db 0
+eb_p1:  db 0
+eb_p2:  db 0
+eb_ie:  db 0
+
+; eb_init : HL = canal vidéo -> HL = adresse Nick de la page, 0 si refus.
+eb_init:
+        push ix
+        push iy
+        ld a, l
+        ld (eb_chan), a
+        ld hl, 0
+        ld (eb_vbase), hl
+        ld b, 2                 ; @@SIZE : B = octets par ligne, C = rangées
+        rst 0x30
+        db 11
+        or a
+        jp nz, .non
+        ld a, (eb_table+2)
+        cp b
+        jp nz, .non
+        ld a, c                 ; lignes = 9 × rangées
+        add a, a
+        add a, a
+        add a, a
+        add a, c
+        ld (eb_lines), a
+        ld a, (eb_chan)
+        ld b, 3                 ; @@ADDR : DE = fin de la page
+        rst 0x30
+        db 11
+        or a
+        jp nz, .non
+        ld a, (eb_lines)        ; DE -= lignes × octets par ligne
+        ld b, a
+        ld a, (eb_table+2)
+        ld c, a
+        ex de, hl
+.taille:
+        ld a, l
+        sub c
+        ld l, a
+        jr nc, .ret0
+        dec h
+.ret0:  djnz .taille
+        ld (eb_vbase), hl
+        jr .fin
+.non:   ld hl, 0
+.fin:   pop iy
+        pop ix
+        ret
+
+; eb_draw : affiche (et sauve le fond si B+14 < nombre de tampons).
+eb_draw:
+        push ix
+        call eb_find
+        jr c, .refus
+        ld a, (eb_par+5)
+        call eb_slot
+        jr c, .trace
+        ld (hl), 1              ; fiche : indicateur, adresse Nick, l, h
+        inc hl
+        ld de, (eb_addr)
+        ld (hl), e
+        inc hl
+        ld (hl), d
+        inc hl
+        ld a, (eb_w)
+        ld (hl), a
+        inc hl
+        ld a, (eb_h)
+        ld (hl), a
+        inc hl
+        ex de, hl               ; DE = octets de la fiche
+        call eb_map             ; HL = écran
+        call eb_save
+        call eb_unmap
+.trace: call eb_map
+        ld ix, (eb_data)
+        ld a, (eb_h)
+        ld b, a
+        ld a, (eb_w)
+        ld c, a
+        ld a, (eb_table+2)
+        ld e, a
+        ld d, 0
+        call ep_draw_masked
+        call eb_unmap
+        ld hl, 0
+        pop ix
+        ret
+.refus: ld hl, 1
+        pop ix
+        ret
+
+; eb_rest : remet le fond du tampon B+14 et le libère.
+eb_rest:
+        ld a, (eb_par+5)
+        call eb_slot
+        jr c, .fin
+        ld a, (hl)
+        or a
+        jr z, .fin
+        ld (hl), 0
+        inc hl
+        ld e, (hl)
+        inc hl
+        ld d, (hl)
+        inc hl
+        ld (eb_addr), de
+        ld a, (hl)
+        ld (eb_w), a
+        inc hl
+        ld a, (hl)
+        ld (eb_h), a
+        inc hl
+        push hl
+        call eb_map             ; HL = écran
+        pop de                  ; DE = octets de la fiche
+        call eb_load
+        call eb_unmap
+.fin:   ld hl, 0
+        ret
+
+; eb_find : sprite, frame, position -> eb_data, eb_addr, eb_w, eb_h ;
+;   retenue si refus.
+eb_find:
+        ld hl, (eb_vbase)
+        ld a, h
+        or l
+        jp z, .non
+        ld hl, eb_table
+        ld a, (eb_par)
+        cp (hl)
+        jp nc, .non
+        ld e, a
+        ld d, 0
+        ex de, hl
+        add hl, hl
+        add hl, hl
+        add hl, hl
+        ld de, eb_table+4
+        add hl, de              ; entrée du sprite
+        ld e, (hl)
+        inc hl
+        ld d, (hl)              ; DE = frame 0
+        inc hl
+        ld c, (hl)
+        inc hl
+        ld b, (hl)              ; BC = taille d'une frame
+        inc hl
+        ld a, (eb_par+4)
+        cp (hl)
+        jp nc, .non
+        inc hl
+        ex de, hl
+.fm:    or a
+        jr z, .f1
+        add hl, bc
+        dec a
+        jr .fm
+.f1:    ld (eb_data), hl
+        ex de, hl
+        ld a, (hl)
+        ld (eb_w), a
+        inc hl
+        ld a, (hl)
+        ld (eb_h), a
+        ld hl, (eb_par+1)       ; colonne = x >> décalage
+        ld a, (eb_table+1)
+        or a
+        jr z, .col
+        ld b, a
+.sh:    srl h
+        rr l
+        djnz .sh
+.col:   ld a, h
+        or a
+        jp nz, .non
+        ld a, (eb_w)
+        add a, l
+        jp c, .non
+        ld c, a
+        ld a, (eb_table+2)
+        cp c
+        jp c, .non              ; colonne + largeur > octets par ligne
+        ld a, (eb_par+3)        ; y + hauteur <= lignes
+        ld c, a
+        ld a, (eb_h)
+        add a, c
+        jp c, .non
+        ld b, a
+        ld a, (eb_lines)
+        cp b
+        jp c, .non
+        ld b, 0                 ; adresse = vbase + y × octets + colonne
+        ld h, b
+        ld a, l
+        ld (eb_addr), a         ; colonne (temporaire)
+        ld l, b
+        ld a, (eb_table+2)
+        ld e, a
+        ld d, b
+        ld b, c                 ; B = y
+        inc b
+.my:    dec b
+        jr z, .my1
+        add hl, de
+        jr .my
+.my1:   ld a, (eb_addr)
+        ld e, a
+        add hl, de
+        ld de, (eb_vbase)
+        add hl, de
+        ld (eb_addr), hl
+        or a
+        ret
+.non:   scf
+        ret
+
+; eb_slot : A = n° de tampon -> HL = fiche ; retenue si n° >= nombre.
+eb_slot:
+        ld hl, eb_nslots
+        cp (hl)
+        jp nc, .non
+        ld hl, (eb_slots)
+        ld de, (eb_slotsize)
+.m:     or a
+        ret z
+        add hl, de
+        dec a
+        jr .m
+.non:   scf
+        ret
+
+; eb_map : masque les interruptions, met les segments vidéo de eb_addr en
+;   pages 1 et 2 -> HL = adresse Z80 de eb_addr. Conserve DE.
+eb_map:
+        ld a, i                 ; P/V = IFF2
+        jp pe, .ie
+        ld a, i                 ; Z80 NMOS : P/V lu à 0 si une interruption
+                                ; est acceptée pendant ld a,i ; on relit
+.ie:    di
+        ld a, 0
+        jp po, .m0
+        inc a
+.m0:    ld (eb_ie), a
+        in a, (0xB1)
+        ld (eb_p1), a
+        in a, (0xB2)
+        ld (eb_p2), a
+        ld hl, (eb_addr)
+        ld a, h
+        rlca
+        rlca
+        and 3
+        add a, 0xFC
+        out (0xB1), a
+        inc a
+        out (0xB2), a
+        ld a, h
+        and 0x3F
+        or 0x40
+        ld h, a
+        ret
+
+; eb_unmap : rétablit les pages 1 et 2 et les interruptions.
+eb_unmap:
+        ld a, (eb_p1)
+        out (0xB1), a
+        ld a, (eb_p2)
+        out (0xB2), a
+        ld a, (eb_ie)
+        or a
+        ret z
+        ei
+        ret
+
+; eb_save : écran (HL) -> fiche (DE), eb_h lignes de eb_w octets.
+eb_save:
+        ld a, (eb_h)
+.l:     push af
+        push hl
+        ld a, (eb_w)
+        ld c, a
+        ld b, 0
+        ldir
+        pop hl
+        call eb_next
+        pop af
+        dec a
+        jr nz, .l
+        ret
+
+; eb_load : fiche (DE) -> écran (HL).
+eb_load:
+        ld a, (eb_h)
+.l:     push af
+        push hl
+        ex de, hl
+        ld a, (eb_w)
+        ld c, a
+        ld b, 0
+        ldir
+        ex de, hl
+        pop hl
+        call eb_next
+        pop af
+        dec a
+        jr nz, .l
+        ret
+
+; eb_next : HL += octets par ligne. Conserve DE.
+eb_next:
+        push de
+        ld a, (eb_table+2)
+        ld e, a
+        ld d, 0
+        add hl, de
+        pop de
+        ret
+\end{lstlisting}
+
+Les premiers octets assemblés, tels que les montre le listing de
+sjasmplus pour \code{ORG 0}, se retrouvent dans la première ligne de
+\code{DATA} du programme (listing~\ref{lst:basic-ep-program}), avant
+relogement :
+
+\begin{lstlisting}[language={},caption={Début du préambule et de
+  \code{eb\_init} (listing de \code{sjasmplus -{}-lst} pour \code{ORG 0}
+  suivi d'\code{EB\_STUB} et d'\code{EP\_DRAW\_MASKED}, extrait,
+  colonne des numéros de ligne retirée ; adresse, octets,
+  source).},label={lst:eb-listing}]
+0000              eb_entry:
+0000 C3 6F 00             jp eb_draw              ; B
+0003 C3 C4 00             jp eb_rest              ; B+3
+0006 C3 21 00             jp eb_init              ; B+6
+0009 00 00 00 00  eb_par: db 0,0,0,0,0,255        ; B+9 sprite, x (faible, fort), y, frame, tampon
+000D 00 FF
+000F              eb_slots:                       ; B+15 : adresse des tampons (relogée)
+000F 00 00                dw 0
+0011              eb_slotsize:                    ; B+17
+0011 00 00                dw 0
+0013              eb_nslots:                      ; B+19
+0013 00                   db 0
+0014 00 00        eb_vbase: dw 0                  ; adresse Nick de la page (0 : inconnue)
+0016 00           eb_lines: db 0                  ; lignes de la page
+0017 00           eb_chan: db 0
+0018 00 00        eb_data: dw 0
+001A 00 00        eb_addr: dw 0                   ; adresse Nick du coin supérieur gauche
+001C 00           eb_w:   db 0
+001D 00           eb_h:   db 0
+001E 00           eb_p1:  db 0
+001F 00           eb_p2:  db 0
+0020 00           eb_ie:  db 0
+0021
+0021              ; eb_init : HL = canal vidéo -> HL = adresse Nick de la page, 0 si refus.
+0021              eb_init:
+0021 DD E5                push ix
+0023 FD E5                push iy
+0025 7D                   ld a, l
+0026 32 17 00             ld (eb_chan), a
+0029 21 00 00             ld hl, 0
+002C 22 14 00             ld (eb_vbase), hl
+002F 06 02                ld b, 2                 ; @@SIZE : B = octets par ligne, C = rangées
+0031 F7                   rst 0x30
+0032 0B                   db 11
+0033 B7                   or a
+0034 C2 67 00             jp nz, .non
+0037 3A 6E 02             ld a, (eb_table+2)
+003A B8                   cp b
+003B C2 67 00             jp nz, .non
+\end{lstlisting}
+
+Les trois \code{jp} d'entrée portent les déplacements \hex{\&6F},
+\hex{\&C4} et \hex{\&21} (positions 1, 4 et~7 d'\code{EB\_RELOC}) ;
+\code{ld (eb\_chan),a}, \code{ld (eb\_vbase),hl}, \code{jp nz,.non} et
+\code{ld a,(eb\_table+2)} portent \hex{17 00}, \hex{14 00}, \hex{67 00}
+et \hex{6E 02}, aux positions 39, 45, 53 et~56 : les quatre suivantes de
+la liste. \code{rst 0x30} et l'octet~11 qui le suit forment l'appel à
+EXOS ; \code{ld b,2}, sa sous-fonction \code{@@SIZE}.
+
+% ---------------------------------------------------------------------------
+\subsection{Programme IS-BASIC engendré}
+\label{sec:basic-ep-program}
+
+\code{basic::enterprise::program} appelle \code{blob}, engendre le
+texte dans les deux formes de \code{DATA} et garde le plus court, sauf
+option \code{data}. Le texte (fonction privée \code{text}) comprend,
+dans l'ordre :
+
+\begin{enumerate}
+  \item des \code{REM} : titre (\enquote{\code{<projet> - <machine>}},
+    ASCII en majuscules, 60~caractères au plus), syntaxe de
+    \code{Z=USR(B,0)} sur deux lignes, ligne du fond si des tampons
+    existent, plage de $x$ (avec son pas) et de $y$, taille du bloc
+    tampons compris ;
+  \item \code{ALLOCATE <taille>} et \code{CODE B=HEX\$("00")} ;
+  \item \code{RESTORE <première ligne de DATA>}, seule sur sa ligne
+    (\enquote{Not understood} sinon) ; le numéro, inconnu au moment où
+    la ligne est écrite, est complété après coup dans le texte ;
+  \item le chargeur, à partir de~$B$ : \code{A=B}, \code{READ N},
+    \code{FOR L=1 TO N}, décodage (ci-dessous), \code{IF S<>C THEN PRINT
+    "ERREUR DATA";L}, puis \code{IF S<>C THEN STOP} sur une seconde
+    ligne, \code{NEXT L} ;
+  \item le relogement : \code{READ R}, \code{FOR I=1 TO R}, \code{READ
+    O}, calcul de \code{W}, deux \code{POKE}, \code{NEXT I}
+    (section~\ref{sec:basic-ep-reloc}) ;
+  \item avec des tampons : \code{FOR I=0 TO n-1}, \code{POKE
+    B+<position>+I*<fiche>,0}, \code{NEXT I}, qui vide les indicateurs ;
+  \item l'ouverture de la page (\code{open\_page}) : \code{GRAPHICS HIRES}
+    ou \code{LORES} et le nombre de couleurs, \code{SET PALETTE} (sauf en
+    256~couleurs), \code{SET BIAS} $8 \times \mathrm{FIXBIAS}$ (en
+    16~couleurs), puis \code{Z=USR(B+6,101)} ; \code{IF Z=0 THEN PRINT
+    "PAGE GRAPHIQUE INCONNUE"} et \code{IF Z=0 THEN STOP} ;
+  \item avec l'option \code{exemple} : boucle sur les frames du premier
+    sprite, centré ($x = \lfloor (\mathit{largeur} - w)/2/p \rfloor
+    \times p$, $p$ pixels par octet ; $y = \lfloor (180 - h)/2 \rfloor$),
+    qui restaure le tampon~0 (\code{POKE B+14,0}, \code{Z=USR(B+3,0)})
+    puis affiche en le sauvant, et attend par une boucle vide
+    \code{FOR T=1 TO} $\max(1, \mathrm{round}(400/\max(\mathit{fps},
+    0{,}5)))$, d'après la vitesse mesurée (\code{LOOPS\_PER\_SECOND}),
+    sans compter la durée de l'affichage ; avec \code{fonds=0}, la page
+    est rouverte à chaque frame (\code{open\_page} entière :
+    \code{GRAPHICS}, couleurs et nouveau relevé \code{Z=USR(B+6,101)})
+    et l'affichage se fait avec le tampon~255 ;
+  \item \code{END}, puis \code{DATA <nombre de lignes>}, les lignes de
+    \code{DATA} du bloc (32~octets par ligne en hexadécimal, 16 en
+    décimal, \code{data\_payloads}) et les lignes des déplacements à
+    reloger (leur nombre, puis les déplacements, 16 par ligne).
+\end{enumerate}
+
+\paragraph{Une instruction par ligne.} L'IS-BASIC accepte \code{:} entre
+des affectations ou des \code{POKE}, mais le refuse après \code{READ} et
+\code{RESTORE} (\enquote{Not understood}, constaté dans MAME). Plutôt que
+de dresser la liste des instructions concernées, le programme n'emploie
+\textbf{aucun} séparateur hors \code{REM} et \code{DATA} : la fonction
+privée \code{stmts} coupe une suite d'instructions aux \code{:} situés
+hors des chaînes et hors des parenthèses (les tranches
+\code{D\$(I:I)} en contiennent) et en fait une ligne chacune. Les deux
+\code{IF … THEN} du chargeur et du relevé sont écrits en deux lignes
+pour la même raison. Le test \code{programs} vérifie qu'aucune ligne,
+hors \code{REM}, \code{DATA} et tranches, ne contient de~\code{:}.
+
+\paragraph{Décodage hexadécimal.} L'IS-BASIC découpe une chaîne par
+tranches \code{D\$(I:I)} (indices à partir de~1) et donne le code d'un
+caractère par \code{ORD} : la boucle est \code{FOR I=1 TO LEN(D\$) STEP
+2}, avec \code{H=ORD(D\$(I:I))-48} et \code{G=ORD(D\$(I+1:I+1))-48},
+puis \code{H-7*INT(H/16)}, qui ramène \code{A} à~\code{F} (17 à~22) à 10
+à~15 sans test, comme au DAI. Le modulo s'écrit \code{MOD(a,b)}. Le
+décimal est le chargeur commun (\code{READ K}, puis \code{K} valeurs et
+la somme), à une instruction par ligne. L'écart de vitesse est notable :
+71,5 à 80,5~s de \code{RUN} au témoin pour un bloc de 829~octets en
+hexadécimal, 23,5~s en décimal (temps émulé, dernière vérification ;
+section~\ref{sec:basic-ep-mame}) ; l'hexadécimal reste choisi par défaut
+parce qu'il est plus court \emph{à taper}, et \code{data=decimal}
+accélère le chargement.
+
+\paragraph{Forme du texte.} Les adresses sont relatives à~$B$, seule
+valeur connue à l'exécution ; tout est en majuscules (\code{text ==
+text.to\_uppercase()}, testé). Une ligne de plus de
+\code{MAX\_LINE\_LEN} (100) caractères est refusée (\enquote{\texttt{ligne
+de … caractères (au plus 100) : …}}) : le BASIC en a accepté une de 113.
+Les numéros s'arrêtent à 9\,999 (\code{MAX\_LINE}) : au-delà, \code{text}
+refuse (\enquote{\texttt{numéros de ligne au-delà de 9999 (réduire
+-{}-opt ligne= ou -{}-opt pas=, ou les frames)}}). Une instruction par
+ligne multipliant les lignes, cette limite se rapproche : le programme
+d'essai en compte~92, de 10 à~920.
+
+\begin{lstlisting}[language={},caption={Programme \code{ep-basic} du
+  projet d'essai en \code{sw-pixel4} (sprite 16×16, deux frames, options
+  par défaut) : sortie réelle de \code{sprite-cli} du 29~novembre 2026,
+  lignes \code{DATA} du milieu omises.},label={lst:basic-ep-program}]
+10 REM DEMI - ENTERPRISE 64/128
+20 REM Z=USR(B,0) : POKE B+9,SPRITE:POKE B+10,MOD(X,256):POKE B+11,INT(X/256)
+30 REM POKE B+12,Y:POKE B+13,FRAME:POKE B+14,TAMPON (255 : SANS FOND)
+40 REM FOND : POKE B+14,TAMPON:Z=USR(B+3,0) LE RESTAURE
+50 REM X 0-319 (PAR 4), Y 0-179 ; BLOC DE 957 OCTETS
+60 ALLOCATE 957
+70 CODE B=HEX$("00")
+80 RESTORE 580
+90 A=B
+100 READ N
+110 FOR L=1 TO N
+120 READ D$,C
+130 S=0
+140 FOR I=1 TO LEN(D$) STEP 2
+150 H=ORD(D$(I:I))-48
+160 G=ORD(D$(I+1:I+1))-48
+170 H=H-7*INT(H/16)
+180 G=G-7*INT(G/16)
+190 V=16*H+G
+200 POKE A,V
+210 A=A+1
+220 S=S+V
+230 NEXT I
+240 IF S<>C THEN PRINT "ERREUR DATA";L
+250 IF S<>C THEN STOP
+260 NEXT L
+270 READ R
+280 FOR I=1 TO R
+290 READ O
+300 W=PEEK(B+O)+256*PEEK(B+O+1)+B
+310 IF W>65535 THEN W=W-65536
+320 POKE B+O,MOD(W,256)
+330 POKE B+O+1,INT(W/256)
+340 NEXT I
+350 FOR I=0 TO 0
+360 POKE B+888+I*69,0
+370 NEXT I
+380 GRAPHICS HIRES 4
+390 SET PALETTE 36,73,0,0,0,0,0,0
+400 Z=USR(B+6,101)
+410 IF Z=0 THEN PRINT "PAGE GRAPHIQUE INCONNUE"
+420 IF Z=0 THEN STOP
+430 FOR F=0 TO 1
+440 POKE B+14,0
+450 Z=USR(B+3,0)
+460 POKE B+9,0
+470 POKE B+10,152
+480 POKE B+11,0
+490 POKE B+12,82
+500 POKE B+13,F
+510 POKE B+14,0
+520 Z=USR(B,0)
+530 FOR T=1 TO 50
+540 NEXT T
+550 NEXT F
+560 GOTO 430
+570 END
+580 DATA 28
+590 DATA "C36F00C3C400C321000000000000FF7803450001000000000000000000000000",1373
+600 DATA "00DDE5FDE57D3217002100002214000602F70BB7C267003A6E02B8C267007987",2870
+[...]
+780 DATA "7D836F3001247CC64067C1C901025000780280000204100000F000F0FF00FF00",2680
+[...]
+820 DATA "00F000F0FF00FF0000F000F0FF00FF0000F000F0FF00FF00FF00FF0000000000",3480
+[...]
+860 DATA "FF00FF0000000000FF00FF0000000000FF00FF0000000000",1530
+870 DATA 88,1,4,7,39,45,53,56,60,68,71,79,82,86,99,114
+880 DATA 119,122,131,138,143,149,152,155,158,162,165,169,173,179,182,197
+890 DATA 200,217,221,226,231,235,238,245,250,253,256,260,270,282,286,298
+900 DATA 303,308,311,314,329,332,336,340,344,347,351,355,359,363,370,374
+910 DATA 387,393,397,404,408,411,415,428,436,440,445,450,453,475,480,485
+920 DATA 492,497,506,514,520,530,539,624,15
+\end{lstlisting}
+
+La ligne~590 porte les octets 0 à~31 du bloc, avant relogement :
+\hex{C3 6F 00 C3 C4 00 C3 21 00} (les trois \code{jp}, en
+déplacements), les six paramètres \hex{00 00 00 00 00 FF}, l'en-tête
+écrit par \code{blob}, \hex{78 03} (tampons en $B + 888$), \hex{45 00}
+(fiche de 69~octets), \hex{01} (un tampon), puis douze des treize
+octets de variables ; la ligne~600 commence par le treizième
+(\code{eb\_ie}), puis \hex{DD E5 FD E5}, \code{push ix} et \code{push
+iy} d'\code{eb\_init}. La ligne~780 porte les octets 608 à~639 : la fin
+d'\code{ep\_scr\_addr40} (\hex{7D 83 6F 30 01 24 7C C6 40 67 C1 C9}),
+la table (\hex{01 02 50 00}, puis \hex{78 02 80 00 02 04 10 00}), et le début de
+la frame~0 (\hex{00 F0 00 F0 FF 00 FF 00} : ligne~0, deux octets
+rouges --- entrée~1, données \hex{F0}, masque nul --- et deux octets
+transparents). La ligne~820 contient la fin de la frame~0 et le début de
+la frame~1 (\hex{FF 00 FF 00 00 00 00 00} : moitié gauche transparente,
+moitié droite opaque en entrée~0, données nulles et masque nul), la
+ligne~860 ses 24~derniers octets. Les 28~lignes de \code{DATA} portent
+les $620 + 12 + 256 = 888$~octets chargés ; les lignes 870 à~920 donnent
+les 88~déplacements : les 86 d'\code{EB\_RELOC}, 624 (adresse de la
+frame~0 dans la table) et~15 (en-tête des tampons). La ligne~360 vide
+l'indicateur de l'unique tampon, en $B + 888$ ; l'exemple centre le
+sprite en (152,~82) et attend 50~tours de boucle ($400/8$, le projet
+étant animé à 8~images par seconde). Le texte compte 3\,881~caractères
+(5\,170 en décimal) ; aucune ligne ne dépasse 80~caractères.
+
+\begin{lstlisting}[language={},caption={Exemple sans tampon
+  (\code{sw-pixel4}, \code{-{}-opt fonds=0}), chargeur décimal
+  (\code{sw-pixel4}, \code{-{}-opt data=decimal}), ouverture de la page
+  en 16~couleurs (programme de la cible \code{ep-basic} pour
+  \code{sw-lpixel16}, palette de test et FIXBIAS~9) et en 256~couleurs
+  (\fichier{demi-sw-pixel256.rsprite}) : sorties réelles ; les lignes
+  commençant par \code{\#} séparent les extraits.},label={lst:basic-ep-variants}]
+# ep-basic, sw-pixel4, --opt fonds=0
+[...]
+40 REM X 0-319 (PAR 4), Y 0-179 ; BLOC DE 888 OCTETS
+50 ALLOCATE 888
+[...]
+340 GRAPHICS HIRES 4
+350 SET PALETTE 36,73,0,0,0,0,0,0
+360 Z=USR(B+6,101)
+370 IF Z=0 THEN PRINT "PAGE GRAPHIQUE INCONNUE"
+380 IF Z=0 THEN STOP
+390 FOR F=0 TO 1
+400 GRAPHICS HIRES 4
+410 SET PALETTE 36,73,0,0,0,0,0,0
+420 Z=USR(B+6,101)
+430 POKE B+9,0
+440 POKE B+10,152
+450 POKE B+11,0
+460 POKE B+12,82
+470 POKE B+13,F
+480 POKE B+14,255
+490 Z=USR(B,0)
+500 FOR T=1 TO 50
+510 NEXT T
+520 NEXT F
+530 GOTO 390
+540 END
+550 DATA 28
+560 DATA "C36F00C3C400C321000000000000FF0000000000000000000000000000000000",1180
+[...]
+840 DATA 87,1,4,7,39,45,53,56,60,68,71,79,82,86,99,114
+[...]
+890 DATA 492,497,506,514,520,530,539,624
+# ep-basic, sw-pixel4, --opt data=decimal
+[...]
+110 FOR L=1 TO N
+120 READ K
+130 S=0
+140 FOR I=1 TO K
+150 READ V
+160 POKE A,V
+170 A=A+1
+180 S=S+V
+190 NEXT I
+200 READ C
+210 IF S<>C THEN PRINT "ERREUR DATA";L
+220 IF S<>C THEN STOP
+230 NEXT L
+[...]
+550 DATA 56
+560 DATA 16,195,111,0,195,196,0,195,33,0,0,0,0,0,0,255,120,1300
+[...]
+1110 DATA 8,255,0,255,0,0,0,0,0,510
+# ep-basic, sw-lpixel16 (programme de la cible ep-basic)
+[...]
+380 GRAPHICS LORES 16
+390 SET PALETTE 0,255,73,146,36,219,182,109
+400 SET BIAS 72
+410 Z=USR(B+6,101)
+420 IF Z=0 THEN PRINT "PAGE GRAPHIQUE INCONNUE"
+430 IF Z=0 THEN STOP
+[...]
+# ep-basic, sw-pixel256
+[...]
+380 GRAPHICS HIRES 256
+390 Z=USR(B+6,101)
+400 IF Z=0 THEN PRINT "PAGE GRAPHIQUE INCONNUE"
+410 IF Z=0 THEN STOP
+[...]
+\end{lstlisting}
+
+Sans tampon, le bloc tombe à 888~octets, l'en-tête reste nul et le
+programme ne reloge que 87~mots (ligne \code{DATA 87,…}) ; la page est
+rouverte, recolorée et relevée à chaque frame. En décimal, les
+888~octets demandent 56~lignes de \code{DATA}, la dernière n'en portant
+que huit. En 16~couleurs, \code{SET BIAS 72} donne le FIXBIAS~9 de la
+palette de test (couleurs 8 à~15 en \hex{\&48}--\hex{\&4F}) ; en
+256~couleurs, ni \code{SET PALETTE} ni \code{SET BIAS}.
+
+% ---------------------------------------------------------------------------
+\subsection{Faits de l'IS-BASIC : mesures dans MAME}
+\label{sec:basic-ep-mame}
+
+Les valeurs du code ont été \textbf{relevées dans MAME~0.264} (pilote
+\code{ep128}, ROM \fichier{ep128.zip} et cartouche fournies par
+l'utilisateur), en tapant des commandes et de courts programmes par
+\code{natkeyboard}, puis en relisant l'écran (lu par OCR pendant la
+mise au point), la mémoire du Z80, la LPT et la RAM vidéo (ADR-050,
+\code{[ep-basic]}) :
+
+\begin{itemize}
+  \item \textbf{Cartouche} : archive TOSEC \enquote{BASIC Interpreter
+    v2.1 (1985)(Intelligent Software)[a]}, de CRC~\hex{683cf455}, égal à
+    celui du logiciel \code{basic} de la liste \code{ep64\_cart} de MAME
+    (ROM \fichier{9128ds-0237\_enter08-46-a.u1} ; la liste donne le même
+    CRC au logiciel \code{basic11}, mais la ROM porte \enquote{BASIC
+    version 2.1}, \enquote{Enterprise IS-BASIC} et \enquote{1985
+    Intelligent Software Ltd.}) ; lancement par
+    \code{mame ep128 -cart basic}, avec \code{-noreadconfig} et
+    \code{-hashpath} (obligatoire pour trouver la liste) ; au démarrage,
+    l'IS-BASIC annonce \enquote{116121 bytes unused}.
+  \item \textbf{Code machine} : \code{ALLOCATE} (11\,000 acceptés,
+    12\,000 refusés), \code{CODE} (adresse \hex{\&12C9}), \code{USR}
+    (HL~= valeur, HL rendu), pile et ports pendant l'appel
+    (section~\ref{sec:basic-ep-memory}).
+  \item \textbf{Syntaxe} : \code{:} refusé après \code{READ} et
+    \code{RESTORE} (\enquote{Not understood}) ; numéros de 1 à~9\,999
+    (10\,000 refusé), d'où \code{MAX\_LINE} ; ligne de 113~caractères
+    acceptée, d'où la marge de \code{MAX\_LINE\_LEN}~= 100 ; tranches
+    \code{D\$(I:I)}, \code{ORD}, \code{MOD(a,b)} ; les premières frappes
+    après le démarrage sont perdues.
+  \item \textbf{\code{GRAPHICS}} : octets de mode, canal~101, page de
+    180~lignes linéaire au-dessus de 4~lignes de texte, adresses, LPT en
+    \hex{\&F900} (tableau~\ref{tab:basic-ep-modes}).
+  \item \textbf{Fonctions spéciales d'EXOS (11)} sur le canal~101 :
+    \code{@@SIZE} (B~= 2) rend B~= octets par ligne (80 ou~40), C~=
+    rangées (20), D~= mode vidéo (1~PIXEL, 5~LPIXEL), E~= mode de
+    couleur (0 à~3) ; \code{@@ADDR} (B~= 3) rend DE~= \textbf{fin} de
+    la page (\hex{\&E949} $=$ début $+ 180 \times$ octets par ligne dans
+    les trois modes essayés), quels que soient C et DE à l'appel.
+    Confiance : constaté ; \textbf{à confirmer par la documentation
+    d'EXOS}.
+  \item \textbf{Couleurs} : \code{SET PALETTE} remplit COL0--COL7 de
+    toutes les lignes de la page ; \code{SET BIAS c} donne FIXBIAS~$=
+    c/8$.
+  \item \textbf{Vitesse} : boucle \code{FOR} vide, 6\,000~tours en
+    15~s (\code{TIME\$}, à la seconde près), soit environ 400 par
+    seconde (\code{LOOPS\_PER\_SECOND}) ; chargement d'un bloc de
+    824~octets en 71 à~81~s (hexadécimal) ou 23,5~s (décimal), temps
+    émulé (valeurs de \code{[ep-basic]}, avant le correctif
+    d'\code{eb\_map} ; 829~octets en 71,5 à 80,5~s et 23,5~s à la
+    vérification relancée ensuite).
+\end{itemize}
+
+\paragraph{Conséquences pour l'exporteur.} La variabilité de l'adresse
+de \code{CODE} impose le relogement ; celle de la page impose son
+relevé à l'exécution, et le contrôle de la largeur des lignes protège un
+programme qui aurait changé de mode ; le refus de \code{:} impose une
+instruction par ligne, donc des programmes plus longs et une limite de
+numéros (9\,999) plus proche ; la règle de \code{SET BIAS} impose le
+facteur~8 ; la perte des frappes explique la consigne du manifeste et
+l'attente de la vérification. Ces faits ne valent que pour la
+cartouche IS-BASIC~2.1 et l'EXOS~2.1 de l'\code{ep128} émulés par MAME ;
+aucune autre version (Enterprise~64, EXOS~2.0, autres cartouches) n'a été
+examinée.
+
+% ---------------------------------------------------------------------------
+\subsection{Vérification de l'Enterprise dans MAME}
+\label{sec:basic-ep-verif}
+
+La cible \code{ep-basic} de \crate{sprite-verify}
+(\fichier{crates/sprite-verify/src/ep\_basic.rs},
+section~\ref{sec:verif-ep-basic}) exécute le programme \emph{tel que
+l'utilisateur le reçoit}, \textbf{tapé au clavier} de l'Enterprise
+émulé, dans neuf cas (\code{CASES}) : les huit modes en \code{DATA}
+hexadécimales, puis \code{sw-pixel4} en \code{DATA} décimales ; un
+dixième lancement exécute le programme avec exemple. Elle contrôle la
+présence de \code{mame}, \code{unzip} et \code{zip} (\enquote{\texttt{outil
+manquant : …}} sinon) et réutilise la cible \code{enterprise}
+(section~\ref{sec:verif-enterprise}) : \code{prepare\_roms} (ROM
+\fichier{ep128.zip}, cache \fichier{target/verify-cache/enterprise/roms}),
+\code{test\_project} et \code{mame\_rgb}, devenues \code{pub(crate)} au
+commit précédent (\code{0453fc1}). La variable \code{EP\_BASIC\_ONLY} (un identifiant de
+mode, ou \code{exemple}) limite les cas pendant la mise au point.
+
+\begin{enumerate}
+  \item \textbf{Cartouche} (\code{prepare\_cart}). Si
+    \fichier{roms/ep64\_cart/basic.zip} manque dans le cache, l'archive
+    TOSEC (\code{CART\_TOSEC}) est cherchée par \code{find} sous
+    \code{EP\_CARTPATH}, \fichier{\textasciitilde/Emulations/ElanEnterprise}
+    et \fichier{\textasciitilde/Téléchargements}, extraite par
+    \code{unzip} ; le \fichier{.bin} trouvé doit avoir le CRC32 attendu
+    (\code{CART\_CRC}~= \hex{0x683CF455}, calculé par la fonction
+    privée \code{crc32}), sinon \enquote{\texttt{cartouche de CRC … au
+    lieu de 683cf455}} ; il est renommé \code{CART\_ROM} et rangé par
+    \code{zip} dans \fichier{basic.zip}, où MAME le cherche pour le
+    logiciel \code{basic} de \code{ep64\_cart}.
+  \item \textbf{Projet et export.} Projet de test de la cible
+    \code{enterprise} (sprite de 32×16 en 2~couleurs, 16×16 en 4 et
+    16, 8×16 en 256 ; palette \code{INKS}, bloc FIXBIAS~9 ; une seule
+    frame) ; export par \code{run\_export\_with} avec \code{exemple=non}
+    et \code{data=hex} ou \code{data=decimal}.
+  \item \textbf{Lignes ajoutées.} Le \code{END} devient \code{GOTO}
+    \textit{dernier numéro} $+ 10$, et des lignes sont ajoutées après
+    les déplacements (fonction privée \code{call}, une instruction par
+    ligne comme le programme, chaque appel suivi de \code{IF Z<>}%
+    \textit{attendu} \code{THEN STOP}) : sprite en (ligne~10, octet~2)
+    sans sauvegarde ; en (13,~3) avec le tampon~0, donc par-dessus une
+    partie du premier ; deux restaurations (\code{POKE B+14,0},
+    \code{Z=USR(B+3,0)}) ; au centre (ligne~90, octet $\mathit{octets}/2
+    - w$) avec un $x$ non multiple de l'octet (sauf en 256~couleurs) ;
+    hors de la page à droite (ligne~30) et en bas ($y = 180 - h + 1$),
+    hors table (sprite~5, puis frame~7), ces quatre appels devant
+    rendre~1 ; enfin le \textbf{témoin} \code{POKE B+9,77} et une boucle
+    \code{GOTO} sur elle-même. Le texte est écrit dans
+    \fichier{<cas>.bas}.
+  \item \textbf{Frappe.} MAME est lancé sans fenêtre ni son, par la
+    fonction \code{headless} de \fichier{main.rs} (\code{timeout -k 5
+    900 mame ep128 -cart basic -noreadconfig -hashpath
+    /usr/share/games/mame/hash -rompath …}, répertoires de
+    configuration, de NVRAM, de captures et \code{-homepath} propres au
+    cas, \code{-video none -sound none -skip\_gameinfo -nothrottle}),
+    avec le script Lua \code{RUN\_LUA} (\code{-autoboot\_script},
+    \code{-autoboot\_delay 0}) et les variables \code{EP\_TXT} (texte),
+    \code{EP\_OUT} (vidage), \code{EP\_SIG}, \code{EP\_SIGOFS} et
+    \code{EP\_WAIT}. Le texte tapé est \code{"\textasciitilde\textasciitilde\textasciitilde{} \textbackslash{}r"}, le
+    programme en fins de ligne CR, puis \code{RUN}, à partir de 6~s
+    émulées : chaque \textasciitilde{} attend 1~s, l'espace et le retour
+    chariot absorbent les premières frappes, perdues ; à chaque image
+    émulée, le script poste un caractère par \code{natkeyboard:post}
+    quand le précédent est consommé et que l'attente est écoulée, avec
+    \textbf{0,05~s émulée après chaque caractère} et \textbf{1,5~s après
+    chaque retour chariot}.
+  \item \textbf{Bloc, témoin et vidage.} Après \code{RUN}, le script
+    cherche une fois par seconde le bloc dans la page~0 par une
+    \textbf{signature} : les 10~premiers octets d'\code{ep\_draw\_masked}
+    (\hex{C5 E5 41 7E DD A6 00 DD B6 01}, \code{SIGNATURE}), qui ne
+    contiennent aucun mot relogé, trouvés à \code{EP\_SIGOFS} (547) du
+    début de \code{EB\_CODE} ; il attend que $B + 9$ vaille~77, puis,
+    0,5~s plus tard, vide les 64~Kio vus par le Z80, fait une capture
+    (\code{video:snapshot()}) et vide les quatre segments vidéo
+    \hex{\&FC}--\hex{\&FF} en les plaçant tour à tour en page~3 (port
+    \hex{\&B3}, rétabli ensuite) ; au-delà de 3\,000~s émulées sans
+    témoin, il vide quand même (le cas échoue). Le rapport donne la
+    durée émulée entre \code{RUN} et le vidage.
+  \item \textbf{Comparaisons.} (a) bloc trouvé et témoin présent ; (b)
+    \textbf{adresse relevée} (\code{eb\_vbase}, $B + 20$) égale au LD1
+    d'une entrée de 16~octets de la LPT d'EXOS dont l'octet de mode est
+    celui du mode (\code{NickLayout::mode\_byte()}) ; (c) hors
+    256~couleurs, COL0--COL7 de cette entrée égaux à
+    \code{lpt\_palette} ; (d) \textbf{octet par octet}, toute la page
+    ($80$ ou $40 \times 180$~octets) comparée au modèle ; (e)
+    \textbf{pixel par pixel}, la capture comparée aux couleurs
+    attendues.
+  \item \textbf{Modèle.} Le fond est l'octet~0 de la page relue (ce que
+    \code{GRAPHICS} a mis, \hex{\&00}) ; la frame encodée par
+    \code{native::enterprise::encode\_frame} est appliquée
+    (\code{(écran AND masque) OR donnée}) aux deux positions qui doivent
+    rester, (10,~2) et le centre ; l'affichage sauvé en (13,~3) doit
+    avoir disparu et la partie du premier sprite qu'il recouvrait être
+    revenue ; les appels refusés ne doivent rien changer. Pour la
+    capture, chaque pixel du modèle est coloré par \code{pixel\_value} :
+    entrée de \code{SET PALETTE}, $\mathrm{FIXBIAS} \ll 3 \mid (v - 8)$
+    pour $v \geq 8$ en 16~couleurs, l'octet lui-même en 256~couleurs,
+    converti par \code{mame\_rgb} ; l'origine horizontale est celle de
+    la marge gauche~11 ($x = 64$), un pixel du modèle valant $640 /
+    \mathit{largeur}$~pixels de capture ; l'origine verticale est
+    cherchée (trouvée en $y = 20$).
+  \item \textbf{Exemple.} Le programme exporté avec les options par
+    défaut en \code{sw-pixel4} (exemple, un tampon) est tapé de même ;
+    120~s émulées après \code{RUN}, la mémoire est vidée : page relevée
+    non nulle et, au centre, soit le sprite affiché, soit le fond
+    restauré (la boucle alterne les deux), toute autre page étant
+    \enquote{non conforme}.
+\end{enumerate}
+
+\paragraph{Reprise d'un cas en échec.} Comme pour le DAI, un des neuf
+cas qui échoue est \textbf{repris une fois} ; le verdict est celui du
+second essai, le premier échec restant dans le rapport (lignes préfixées
+par \enquote{\texttt{(1er essai)}}, second essai annoncé par
+\enquote{\texttt{second essai :}}). Le lancement avec exemple n'est pas
+repris.
+
+Résultat consigné le 29~novembre 2026 dans \code{[ep-basic]} ; la
+vérification complète a été \textbf{relancée après le correctif
+d'\code{eb\_map}} (section~\ref{sec:basic-ep-stub}), le même jour, et
+son rapport relu pour cette rédaction
+(\fichier{target/verify/ep-basic/rapport.txt}, MAME~0.264,
+\enquote{\texttt{ep-basic : réussi}}) : \textbf{0~octet différent} sur
+toute la page et \textbf{0~pixel différent} dans la capture, dans les
+neuf cas, au premier essai ; bloc en \hex{\&12C9} ; page relevée en \hex{\&B109}
+(\code{HIRES}) ou \hex{\&CD29} (\code{LORES}), LD1 de l'entrée de LPT en
+\hex{\&F910} avec l'octet de mode attendu ; palette de la LPT conforme ;
+FIXBIAS~9 en 16~couleurs ; origine verticale de la capture en $y = 20$ ;
+71,5 à 80,5~s émulées de \code{RUN} au témoin en hexadécimal (70,5 à
+80,6~s avant le correctif), 23,5~s en décimal ; exemple
+\enquote{sprite affiché}. Un premier passage, pendant
+la mise au point, avait montré en 16~couleurs l'écart du FIXBIAS
+(\code{SET BIAS 9} écrit), corrigé en \code{SET BIAS 72}
+(section~\ref{sec:basic-ep-memory}).
+
+Cela vérifie la saisie du texte tel quel (une instruction par ligne,
+lignes de 100~caractères au plus), \code{ALLOCATE} et \code{CODE}, le
+chargeur et ses sommes dans les deux formes, le \textbf{relogement} par
+le programme (le préambule s'exécute à \hex{\&12C9}), \code{GRAPHICS}
+dans les huit modes, \code{SET PALETTE} et \code{SET BIAS}, le relevé de
+la page par EXOS recoupé avec la LPT, la projection des segments vidéo
+(dont le cas \hex{\&FF}/\hex{\&00} en \code{LORES}), les refus avec la
+valeur rendue par \code{USR}, la sauvegarde du fond (sauvegarde
+par-dessus un sprite, double restauration) et le rendu par Nick dans
+MAME.
+
+\paragraph{Ce qui n'est pas vérifié.} Le matériel réel ; l'Enterprise~64
+et les autres versions d'EXOS ou de l'IS-BASIC (adresse de \code{CODE}
+différente : le relogement est fait pour cela, mais un seul $B$ a été
+exécuté) ; la documentation de \code{@@ADDR} ; un programme ou un bloc
+proche des limites (11\,000~octets, 9\,999) ; plusieurs sprites, des
+sprites plus grands que le projet de test ; une zone qui franchit une
+limite de segment ; un sprite au bord droit ou au bas exactement ; un
+changement de \code{GRAPHICS} entre deux appels sans nouveau relevé ;
+une interruption acceptée pendant \code{ld a,i}, cas que la relecture
+d'IFF2 traite mais que la vérification ne provoque pas ; la durée
+réelle de l'attente de l'exemple (seule la vitesse de la boucle vide est
+mesurée).
+
+% ---------------------------------------------------------------------------
+\subsection{Tests de la tranche Enterprise}
+\label{sec:basic-ep-tests}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Tests ajoutés avec l'export IS-BASIC de l'Enterprise (cinq
+    attributs \code{\#[test]} de \crate{sprite-formats}, deux de
+    \crate{sprite-verify}).}
+  \label{tab:basic-ep-tests}
+  \begin{tabularx}{\linewidth}{@{}p{5.0cm}X@{}}
+    \toprule
+    Test (fichier) & Vérifie \\
+    \midrule
+    \code{basic::enterprise::}\allowbreak\code{tests::}\allowbreak\code{modes} (\fichier{basic/enterprise.rs}) & \code{HIRES 4} : \code{statement} \code{GRAPHICS HIRES 4}, \code{width} 320, \code{shift} 2 ; \code{LORES 256} : \code{GRAPHICS LORES 256}, 40~octets par ligne \\
+    \code{basic::enterprise::}\allowbreak\code{tests::}\allowbreak\code{blob\_layout\_and\_relocations} (\fichier{basic/enterprise.rs}) & vecteur du tableau~\ref{tab:vec-eb} : table après \code{EB\_CODE}, entrée du sprite (adresse $620 + 12$), longueur, 87~mots relogés dont le dernier est l'adresse du sprite, en-tête nul ; deux tampons : 14~octets de plus, dernier mot relogé \code{EB\_SLOTS\_AT}, en-tête rempli ; refus (aucun sprite ; sprite de 80~octets sur 180~lignes, dont le bloc dépasse 11\,000~octets ; sprite de 181~lignes) \\
+    \code{basic::enterprise::}\allowbreak\code{tests::}\allowbreak\code{programs} (\fichier{basic/enterprise.rs}) & \code{HIRES 4}, un tampon, exemple : \code{10 REM ESSAI E}, \code{ALLOCATE <blob\_len>}, \code{CODE B=HEX\$("00")}, \code{GRAPHICS HIRES 4}, \code{SET PALETTE 0,1,2,3,4,5,6,7} sans \code{SET BIAS}, \code{Z=USR(B+6,101)}, \code{POKE B+14,0} et \code{Z=USR(B+3,0)}, $x = 156$, $y = 89$, \code{RESTORE}, boucle hexadécimale et \code{H=ORD(D\$(I:I))-48}, majuscules, lignes $\leq 100$, \textbf{aucun \code{:}} hors \code{REM}, \code{DATA} et tranches ; \code{LORES 16}, FIXBIAS~3, sans tampon, décimal : \code{GRAPHICS LORES 16}, \code{SET BIAS 24}, \code{READ V}, \code{slots\_at} vide ; refus d'un premier numéro de 9\,990 \\
+    \code{basic::enterprise::}\allowbreak\code{tests::}\allowbreak\code{code\_matches\_sjasmplus} (\fichier{basic/enterprise.rs}) & \code{OUTPUT}, \code{ORG 0x12C9}, \code{EB\_STUB}, \code{EP\_DRAW\_MASKED} et \code{eb\_table:}, assemblés par \code{sjasmplus} (cherché dans le \code{PATH}) ; \code{EB\_CODE} relogé de \hex{0x12C9} par \code{EB\_RELOC} doit être identique : un mot oublié dans la liste, ou une position en trop, fait échouer le test ; sans sjasmplus, rien n'est comparé (message sur la sortie d'erreur) \\
+    \code{export::tests::}\allowbreak\code{ep\_basic\_exports} (\fichier{export.rs}) & huit modes : \fichier{.bas}, \code{GRAPHICS HIRES}/\code{LORES} 2, 4, 16, 256, \code{SET PALETTE} sauf en 256~couleurs, \code{SET BIAS} en 16~couleurs seulement, \code{Z=USR(B+6,101)}, \code{CODE B=HEX\$("00")}, majuscules ; \code{sw-attr} et autre machine non pris en charge ; \code{Z=USR(B+3,0)} par défaut, absent avec \code{fonds=0} ; \code{ligne=1000}, \code{pas=5}, \code{exemple=non}, \code{data=decimal} ; refus de \code{frames=2-3}, \code{exemple=parfois}, \code{fonds=17}, \code{ligne=10000}, \code{pas=2000} \\
+    \code{ep\_basic::tests::}\allowbreak\code{crc32\_reference} (\fichier{sprite-verify/src/ep\_basic.rs}) & CRC32 de \enquote{123456789} $=$ \hex{0xCBF43926} (valeur de référence de l'IEEE) \\
+    \code{ep\_basic::tests::}\allowbreak\code{signature\_is\_unique\_and\_unrelocated} (\fichier{sprite-verify/src/ep\_basic.rs}) & \code{SIGNATURE} apparaît une seule fois dans \code{EB\_CODE} et ne recouvre aucun octet d'un mot d'\code{EB\_RELOC} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Ces tests ont été exécutés le 29~novembre 2026 pour cette rédaction :
+\code{cargo test -p sprite-formats -{}-lib enterprise} (9~tests retenus
+par le filtre, dont les quatre de \code{basic::enterprise} et cinq tests
+Enterprise antérieurs, 0~échec, sjasmplus 1.21.0 étant dans le
+\code{PATH}, donc avec comparaison réelle du code), \code{cargo test -p
+sprite-formats -{}-lib ep\_basic} (1~test, 0~échec) et \code{cargo test
+-p sprite-verify ep\_basic} (2~tests, 0~échec), puis de nouveau après le
+correctif d'\code{eb\_map}, dans l'exécution complète de \code{cargo
+test -{}-workspace} (390~tests, 0~échec,
+tableau~\ref{tab:test-counts}). S'y ajoute la couverture
+générique : \code{every\_editable\_mode\_has\_png\_and\_a\_native\_exporter}
+exécute deux fois chaque exporteur compatible sur le projet de test de
+chaque mode et exige des fichiers identiques. La cible \code{ep-basic}
+de \crate{sprite-verify} elle-même demande MAME, la ROM
+\fichier{ep128.zip} et la cartouche, mais ni X11 ni Xephyr.
+
+\paragraph{Réutiliser la tranche Enterprise.} Quand l'adresse de la
+mémoire réservée au code n'est connue qu'à l'exécution, assembler en~0,
+reloger dans le BASIC après le chargement et contrôler la liste des mots
+à une adresse réaliste (celle relevée dans l'émulateur) ; quand le
+système place lui-même l'écran, demander son adresse au système plutôt
+que de la supposer, et recouper la réponse dans la vérification par une
+source indépendante (ici la LPT) ; quand la mémoire vidéo doit être
+projetée dans l'espace du processeur, relire les registres de
+pagination, masquer les interruptions si le système en dépend, et tout
+rétablir avant de rendre la main ; quand le dialecte refuse le
+séparateur après certaines instructions, n'en employer aucun ; comparer
+à la fois la mémoire (exacte) et une capture (rendu, couleurs) : c'est
+la capture qui a révélé la règle de \code{SET BIAS}.
+
 \subsection{Suite}
 \label{sec:basic-next}
 
@@ -13463,8 +15132,18 @@ départ, un préambule 8080 à adresse fixe par résolution placé sous la
 mémoire d'écran, sans relogement, des faits du BASIC~V1.1 relevés dans
 MAME, un programme livré en texte et une vérification dans MAME, qui le
 tape par son clavier naturel (section~\ref{sec:basic-dai-archi}).
+L'Enterprise a suivi, à la demande de l'utilisateur, dans la famille~A
+(\code{POKE} puis \code{USR}) en modes PIXEL et LPIXEL (\code{GRAPHICS
+HIRES} et \code{LORES}, 2, 4, 16 et 256~couleurs), avec la sauvegarde
+du fond dès le départ, un bloc Z80 assemblé en~0 et relogé par le
+programme dans la zone d'\code{ALLOCATE}, une page graphique relevée par
+les fonctions spéciales d'EXOS, une instruction par ligne, un programme
+livré en texte et une vérification dans MAME, avec la cartouche
+IS-BASIC~2.1, qui le tape par son clavier naturel et compare la RAM
+vidéo et une capture (section~\ref{sec:basic-ep-archi}) ; le mode
+ATTRIBUTE reste à faire.
 Restent les machines que la proposition ne retient qu'à la demande de
-l'utilisateur (Enterprise, Archimedes, PC, Next\dots) ; la double haute résolution de l'Apple //e viendra plus tard
+l'utilisateur (Archimedes, PC, Next\dots) ; la double haute résolution de l'Apple //e viendra plus tard
 (section~\ref{sec:basic-a2-tests}). Le défaut $x \geq 896$ du
 préambule \code{a2b}, relevé pendant la rédaction, a été corrigé le même
 jour et sa correction vérifiée dans MAME
@@ -13476,5 +15155,5 @@ sections~\ref{sec:basic-zx-reuse}, \ref{sec:basic-msx-reuse},
 \ref{sec:basic-msx-a-tests}, \ref{sec:basic-c64-tests},
 \ref{sec:basic-ql-tests}, \ref{sec:basic-a2-tests},
 \ref{sec:basic-oric-tests}, \ref{sec:basic-sam-tests},
-\ref{sec:basic-thomson-tests} et~\ref{sec:basic-dai-tests}, et, pour
-la sauvegarde du fond, par la section~\ref{sec:ajout-basic-fonds}.
+\ref{sec:basic-thomson-tests}, \ref{sec:basic-dai-tests}
+et~\ref{sec:basic-ep-tests}, et, pour la sauvegarde du fond, par la section~\ref{sec:ajout-basic-fonds}.

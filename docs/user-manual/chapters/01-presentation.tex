@@ -275,8 +275,67 @@ limitations connues sont listées à la section~\ref{sec:limitations}.
 \section{Installation}
 \label{sec:installation}
 
-L'éditeur est distribué sous forme de sources (espace de travail Cargo). Il
-faut :
+L'éditeur s'installe de deux façons : par l'\textbf{archive Linux} toute
+prête (section~\ref{sec:installation-archive}), sans rien compiler, ou
+\textbf{depuis les sources} (section~\ref{sec:installation-sources}).
+
+\subsection{Archive Linux prête à installer}
+\label{sec:installation-archive}
+
+L'archive \fichier{sprite-editor-<version>-linux-x86\_64.tar.gz}
+(PC 64~bits) contient l'éditeur \fichier{sprite-editor}, l'outil
+\fichier{sprite-cli}, ce manuel et le manuel développeur en PDF, un
+lanceur pour le menu du bureau et son icône, les scripts
+\fichier{install.sh} et \fichier{uninstall.sh}, et un
+\fichier{README.md} qui reprend cette section. Les programmes demandent la
+\textbf{glibc~2.30} ou plus récente (Ubuntu~20.04, Debian~11, Linux
+Mint~20, Fedora~32, Red Hat, Rocky ou Alma~9 et leurs successeurs ;
+\lstinline{ldd --version} affiche la version du système) :
+\begin{lstlisting}[language=bash]
+tar xzf sprite-editor-0.1.0-linux-x86_64.tar.gz
+cd sprite-editor-0.1.0-linux-x86_64
+./install.sh                          # pour vous seul, dans ~/.local
+sudo ./install.sh --prefix /usr/local # ou pour tous les utilisateurs
+./uninstall.sh                        # désinstaller (même --prefix)
+\end{lstlisting}
+Le script copie les programmes dans \fichier{\textasciitilde/.local/bin}
+(il indique la ligne à ajouter au \id{PATH} si ce dossier n'y est pas),
+les manuels dans \fichier{\textasciitilde/.local/share/doc/sprite-editor},
+et ajoute « Éditeur de sprites rétro » au menu du bureau. Il prévient si la
+glibc du système est trop ancienne. On peut aussi lancer les programmes
+directement depuis le dossier décompressé (\lstinline{./bin/sprite-editor}),
+sans rien installer. La désinstallation ne touche jamais aux projets ni aux
+exports.
+
+L'éditeur ouvre une fenêtre OpenGL sous X11 ou Wayland et passe par le
+\emph{portail de bureau} XDG pour les boîtes « Ouvrir » et
+« Enregistrer » ; ces bibliothèques sont presque toujours présentes sur un
+bureau. Sinon, par exemple sous Debian ou Ubuntu :
+\begin{lstlisting}[language=bash]
+sudo apt install libgl1 libegl1 libx11-6 libxcursor1 libxrandr2 libxi6 \
+  libxkbcommon0 libxkbcommon-x11-0 libwayland-client0 libwayland-egl1 \
+  xdg-desktop-portal xdg-desktop-portal-gtk
+\end{lstlisting}
+Le \fichier{README.md} de l'archive donne aussi les commandes pour Fedora
+(\id{dnf}) et Arch (\id{pacman}). \fichier{sprite-cli} n'a besoin que de
+la glibc.
+
+\textbf{Émulateurs et assembleurs ne sont pas nécessaires} pour éditer ni
+pour exporter : ils servent à exécuter les exports. Choisissez votre
+émulateur préféré, ou une machine d'époque, pour lancer les programmes
+BASIC et les binaires produits ; un assembleur (sjasmplus, vasm, ca65)
+n'est utile que pour réassembler les sources \fichier{.asm} des exports
+\id{*-asm}. Les ROM des machines ne sont pas fournies.
+
+L'archive est produite par \fichier{scripts/package-linux.sh} (manuel
+développeur), avec l'archive des sources du même commit et leurs sommes
+SHA-256.
+
+\subsection{Depuis les sources}
+\label{sec:installation-sources}
+
+L'éditeur se compile sur toute distribution, y compris trop ancienne pour
+l'archive ou sur une autre architecture. Il faut :
 \begin{itemize}
   \item une chaîne d'outils Rust récente : le projet déclare
     \id{rust-version = "1.88"} et l'édition 2024 ; il a été construit avec

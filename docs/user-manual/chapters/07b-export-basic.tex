@@ -14,7 +14,7 @@ charger tel quel dans un émulateur ou sur la machine, le recopier au
 clavier, ou y ajouter son propre programme.
 
 \begin{verif}[État au 29 novembre 2026]
-Dix machines sont traitées pour l'instant, avec dix-huit exporteurs
+Onze machines sont traitées pour l'instant, avec dix-neuf exporteurs
 \textbf{validés par émulateur} (l'un d'eux restant \enquote{expérimental}
 sur le TO7/70 ; section~\ref{sec:basic-verif}) :
 \begin{itemize}
@@ -72,7 +72,13 @@ sur le TO7/70 ; section~\ref{sec:basic-verif}) :
     16 et 4~couleurs ; pas de 528~points), en BASIC~V1.1 (29 novembre
     2026) : \id{dai-basic}, routine 8080 en \texttt{DATA} appelée par
     \texttt{CALLM B}, paramètres par \texttt{POKE} (famille~A) ; MAME,
-    programme saisi au clavier naturel ; section~\ref{sec:basic-dai}.
+    programme saisi au clavier naturel ; section~\ref{sec:basic-dai} ;
+  \item l'\textbf{Enterprise 64/128} (modes PIXEL et LPIXEL en 2, 4, 16
+    et 256~couleurs ; pas de mode ATTRIBUTE), en IS-BASIC (cartouche ;
+    29 novembre 2026) : \id{ep-basic}, routine Z80 en \texttt{DATA}
+    relogée par le programme et appelée par \texttt{USR}, paramètres par
+    \texttt{POKE} (famille~A) ; MAME, programme saisi au clavier
+    naturel ; section~\ref{sec:basic-ep}.
 \end{itemize}
 Depuis la \textbf{seconde tranche} (même date), les exporteurs de sprites
 logiciels (CPC, Spectrum, modes bitmap du MSX, QL, Apple~//e)
@@ -108,7 +114,8 @@ de quatre façons, appelées \emph{familles} dans la suite
       \id{ql-basic} ; Apple~//e : \id{a2-basic} ; Oric :
       \id{oric-basic} ; SAM Coupé : \id{sam-basic} ; Thomson :
       \id{thomson-basic} (\texttt{EXEC}) ; DAI : \id{dai-basic}
-      (\texttt{CALLM}) ; validés par émulateur
+      (\texttt{CALLM}) ; Enterprise : \id{ep-basic} (\texttt{USR}) ;
+      validés par émulateur
       (\id{thomson-basic} expérimental sur TO7/70) \\
     \textbf{B.} Extension du BASIC & même chargeur, mais la routine
       devient une \textbf{nouvelle instruction} du BASIC, quand la machine
@@ -136,7 +143,8 @@ de quatre façons, appelées \emph{familles} dans la suite
 Le MSX et le Commodore~64 sont faits, en familles~D et~A, le Sinclair QL,
 l'Apple~//e, l'Oric Atmos et le SAM Coupé en familles~A et~B, les Thomson
 et le DAI en famille~A seulement (leur BASIC~1.0 n'a pas de mécanisme
-d'extension, le BASIC~V1.1 du DAI pas de point d'extension documenté). Les autres machines de l'éditeur sont
+d'extension, le BASIC~V1.1 du DAI pas de point d'extension documenté),
+l'Enterprise aussi, pour l'instant. Les autres machines de l'éditeur sont
 envisagées plus tard ; rien de cela n'est disponible dans cette
 version.
 
@@ -158,8 +166,9 @@ Tous les exports BASIC suivent les mêmes principes :
     le QL que le texte, que le SuperBASIC charge directement
     (\texttt{LRUN}), l'Apple~//e que le texte, à taper ou à coller
     dans un émulateur, les Thomson que le texte, à taper ou à faire
-    taper par dcmoto, et le DAI que le texte, à taper en attendant
-    après chaque ligne ;
+    taper par dcmoto, le DAI que le texte, à taper en attendant
+    après chaque ligne, et l'Enterprise que le texte, à taper dans
+    l'IS-BASIC de la cartouche ;
   \item pour les familles A, B et~C, une même interface pour
     l'utilisateur du BASIC : numéro de sprite, abscisse, ordonnée, numéro
     de frame (sur C64, la famille~A demande en plus le numéro du sprite
@@ -176,7 +185,7 @@ Tous les exports BASIC suivent les mêmes principes :
     MSX, \texttt{POKE 52} et \texttt{POKE 56} sur C64, \texttt{RESPR} sur
     QL, \texttt{HIMEM:} sur Apple~//e, \texttt{HIMEM} sur Oric,
     \texttt{CLEAR} sur SAM Coupé, \texttt{CLEAR 300,\ldots} sur
-    Thomson), et un refus clair si le bloc ou
+    Thomson, \texttt{ALLOCATE} sur Enterprise), et un refus clair si le bloc ou
     le programme ne tient pas (sur QL, c'est
     \texttt{RESPR} qui choisit l'adresse, à l'exécution ; sur DAI, le
     bloc est placé sous la mémoire d'écran, sans instruction qui le
@@ -207,8 +216,9 @@ routines gardent ce décor dans des \textbf{tampons de fond}
 \id{cpc-basic-ext}, \id{zx-basic}, \id{zx-boriel}, \id{msx-basic},
 \id{ql-basic}, \id{ql-basic-ext}, \id{a2-basic}, \id{a2-basic-ext},
 \id{oric-basic}, \id{oric-basic-ext}, \id{sam-basic},
-\id{sam-basic-ext}, \id{thomson-basic} et \id{dai-basic} (ces six
-derniers ont eu la sauvegarde du fond dès leur première version) ; les sprites matériels (\id{msx-basic-sprites}, \id{c64-basic-sprites},
+\id{sam-basic-ext}, \id{thomson-basic}, \id{dai-basic} et \id{ep-basic}
+(ces sept derniers ont eu la sauvegarde du fond dès leur première
+version) ; les sprites matériels (\id{msx-basic-sprites}, \id{c64-basic-sprites},
 \id{c64-basic}) ne modifient pas l'écran et n'en ont pas besoin.
 
 \begin{figure}[htbp]
@@ -287,6 +297,9 @@ et dans la section de chaque machine.
       \texttt{EXEC B} & \texttt{POKE B+9,t:EXEC B+2} \\
     \id{dai-basic} & \texttt{POKE B+11,t}, puis les paramètres et
       \texttt{CALLM B} & \texttt{POKE B+11,t:CALLM B+3} \\
+    \id{ep-basic} & \texttt{POKE B+14,t}, puis les paramètres et
+      \texttt{Z=USR(B,0)} & \texttt{POKE B+14,t},
+      \texttt{Z=USR(B+3,0)} \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -307,7 +320,7 @@ vérification, qui n'emploie qu'un tampon). Deux règles encore :
   \item un numéro de tampon trop grand (au moins égal au nombre de
     tampons, par exemple~255) fait afficher le sprite \textbf{sans
     sauvegarde} sur Spectrum, MSX, QL, Apple~//e, Oric, SAM Coupé,
-    Thomson et DAI (255
+    Thomson, DAI et Enterprise (255
     est la valeur \enquote{sans sauvegarde} documentée de ces machines ;
     sur SAM Coupé, c'est celle que prend un affichage à quatre
     paramètres), mais ne fait
@@ -331,7 +344,8 @@ principale et de la mémoire auxiliaire ; sur SAM Coupé, s'y ajoutent les
 attributs de chaque ligne en MODE~2 et ceux des rangées de 8~lignes
 couvertes en MODE~1 ; sur Thomson, la zone est comptée deux fois,
 banque forme puis banque couleur ; sur DAI, chaque champ couvert compte
-ses deux octets (haut et bas). Valeurs réelles des exemples de
+ses deux octets (haut et bas) ; sur Enterprise, c'est le cas général
+(l'adresse retenue est une adresse Nick). Valeurs réelles des exemples de
 ce chapitre :
 \begin{center}
 \small
@@ -361,6 +375,8 @@ ce chapitre :
     \times 6 \times 16 = 197$ octets \\
   DAI, 352~points & sprite 16×16 (2~champs × 16 lignes × 2) & $5 + 2
     \times 2 \times 16 = 69$ octets \\
+  Enterprise, HIRES~4 & balle 16×16 (4~octets × 16 lignes) & $5
+    + 4 \times 16 = 69$ octets \\
   \bottomrule
 \end{tabular}
 \end{center}
@@ -369,14 +385,15 @@ pour un grand sprite, elle n'est pas négligeable, et chaque tampon
 supplémentaire réduit d'autant la place du bloc (sections \enquote{Limites}
 et \enquote{Dépannage}). Les routines de sauvegarde allongent aussi le
 code du bloc (de 162 à 327~octets selon la machine ; non mesuré sur
-Thomson et sur DAI, dont le préambule les contient dès la première
-version), même avec \id{fonds=0}.
+Thomson, sur DAI et sur Enterprise, dont le préambule les contient dès la
+première version), même avec \id{fonds=0}.
 
 \paragraph{\texttt{fonds=0}.} Sans tampon, le programme a la forme de la
 première version : pas de ligne de remise à zéro, et l'exemple efface
 la frame précédente par un rectangle uni, comme décrit dans la section
 de chaque machine (sur SAM Coupé et sur Thomson, par \texttt{CLS}, qui
-efface tout l'écran). Les entrées de sauvegarde et de restauration restent
+efface tout l'écran ; sur DAI et sur Enterprise, en rouvrant l'écran par
+\texttt{MODE} ou \texttt{GRAPHICS}). Les entrées de sauvegarde et de restauration restent
 dans le bloc, mais ne trouvent aucun tampon (sur CPC, un affichage avec
 numéro de tampon ne dessine alors rien). Les \textbf{adresses des
 paramètres} restent celles de la nouvelle version, qui ont changé sur
@@ -7286,6 +7303,832 @@ points)}}). Avec \texttt{fonds=0}, la dernière ligne finit par
 \enquote{\texttt{image effacée par MODE}}. L'en-tête indique le statut,
 \enquote{validé par émulateur}, et, s'il y en a, les options.
 
+\section{Enterprise : \id{ep-basic}}
+\label{sec:basic-ep}
+
+L'Enterprise n'a pas de sprites matériels : son circuit vidéo Nick suit
+une table de paramètres de lignes (LPT) et lit l'image dans la RAM vidéo,
+où un sprite est recopié octet par octet par une routine du programme
+(sections~\ref{sec:enterprise} et~\ref{sec:nick-octets},
+figure~\ref{fig:ep-nick}). Son BASIC, l'\textbf{IS-BASIC}, est livré sur
+une \textbf{cartouche} : avec elle, la machine démarre en BASIC et annonce
+la mémoire libre (\enquote{116121 bytes unused} sur l'Enterprise~128 de
+MAME). Les faits dont dépend l'export ont été \textbf{relevés dans MAME}
+0.264 avec la cartouche IS-BASIC~2.1, par lecture de la mémoire et de
+l'écran (\texttt{docs/hardware/verification.md}, section~[ep-basic]) :
+\begin{itemize}
+  \item \texttt{ALLOCATE n} réserve $n$~octets pour du code machine en
+    page~0 du Z80 (11\,000 acceptés, 12\,000 refusés : \enquote{Insufficient
+    ALLOCATE space}) ; \texttt{CODE M=HEX\$("\ldots")} y range des octets
+    et donne leur adresse (\texttt{\&12C9} avec l'EXOS~2.1 de
+    l'Enterprise~128) ; \texttt{USR(adresse,valeur)} appelle une routine
+    avec \texttt{HL} = valeur et rend la valeur de \texttt{HL} au retour ;
+  \item \texttt{GRAPHICS HIRES n} ouvre une page graphique en mode PIXEL
+    (lignes de 80~octets), \texttt{GRAPHICS LORES n} en mode LPIXEL
+    (40~octets), en $n$ = 2, 4, 16 ou 256~couleurs, sur le canal~101 :
+    20~rangées de 9~lignes, soit \textbf{180~lignes}, au-dessus d'une
+    fenêtre de 4~lignes de texte, dans une mémoire vidéo linéaire dont
+    \textbf{EXOS choisit l'adresse} ;
+  \item \texttt{SET PALETTE c0,\ldots,c7} remplit les octets de couleur
+    COL0--COL7 de toutes les lignes de la page, \texttt{SET BIAS c} règle
+    FIXBIAS à $c/8$ (section~\ref{sec:fixbias}) ;
+  \item le séparateur \texttt{:} est \textbf{refusé après \texttt{READ}
+    et \texttt{RESTORE}} (\enquote{Not understood}) ; les numéros de ligne
+    vont de 1 à~9\,999 ; une ligne de 113~caractères est acceptée.
+\end{itemize}
+L'éditeur propose un seul exporteur, de la famille~A :
+\begin{description}
+  \item[\id{ep-basic} (famille A)] le programme écrit les paramètres
+    par \texttt{POKE}, puis appelle la routine par \texttt{USR} :
+    \texttt{POKE B+9,sprite}, \texttt{POKE B+10,MOD(X,256)}, \texttt{POKE
+    B+11,INT(X/256)}, \texttt{POKE B+12,y}, \texttt{POKE B+13,frame},
+    \texttt{POKE B+14,tampon}, puis \texttt{Z=USR(B,0)} (tampon~255 :
+    sans sauvegarde du fond) ; \texttt{Z=USR(B+3,0)} restaure le fond du
+    tampon écrit en \texttt{B+14} ; \texttt{Z=USR(B+6,101)} relève
+    l'adresse de la page graphique, après \texttt{GRAPHICS}.
+\end{description}
+\texttt{B} est l'adresse du bloc, que le programme obtient à
+l'exécution par \texttt{CODE} : elle n'est pas écrite dans le programme.
+Attention à l'ordre de l'abscisse : \textbf{poids faible d'abord}
+(\texttt{B+10}), au contraire du DAI. L'exporteur est proposé, depuis la
+fenêtre d'export comme depuis \id{sprite-cli}, pour les projets
+\id{enterprise} dans les huit modes PIXEL et LPIXEL (\id{sw-pixel2},
+\id{sw-pixel4}, \id{sw-pixel16}, \id{sw-pixel256}, \id{sw-lpixel2},
+\id{sw-lpixel4}, \id{sw-lpixel16}, \id{sw-lpixel256}) ; il ne l'est
+\textbf{pas} pour le mode ATTRIBUTE (\id{sw-attr}) : aucune instruction
+\texttt{GRAPHICS} correspondante n'a été essayée. C'est un export natif :
+un projet non conforme est refusé. Les sprites sont toujours exportés
+\textbf{masqués}, au format \id{ep-linear} (un octet de masque puis un
+octet de données par octet d'écran, section~\ref{sec:sauv-enterprise}),
+et dessinés par la routine \id{ep\_draw\_masked} de l'export \id{ep-asm}.
+
+\paragraph{Les pages du BASIC.} Chaque mode du projet correspond à une
+instruction \texttt{GRAPHICS} ; la page a toujours 180~lignes, et
+l'abscisse est ramenée à l'octet :
+\begin{center}
+\small
+\begin{tabular}{@{}lllll@{}}
+  \toprule
+  Mode du projet & Instruction & Page du programme & Octets par ligne & Abscisse \\
+  \midrule
+  \id{sw-pixel2}    & \texttt{GRAPHICS HIRES 2}   & 640×180 & 80 & par 8~pixels \\
+  \id{sw-pixel4}    & \texttt{GRAPHICS HIRES 4}   & 320×180 & 80 & par 4 \\
+  \id{sw-pixel16}   & \texttt{GRAPHICS HIRES 16}  & 160×180 & 80 & par 2 \\
+  \id{sw-pixel256}  & \texttt{GRAPHICS HIRES 256} & 80×180  & 80 & au pixel \\
+  \id{sw-lpixel2}   & \texttt{GRAPHICS LORES 2}   & 320×180 & 40 & par 8 \\
+  \id{sw-lpixel4}   & \texttt{GRAPHICS LORES 4}   & 160×180 & 40 & par 4 \\
+  \id{sw-lpixel16}  & \texttt{GRAPHICS LORES 16}  & 80×180  & 40 & par 2 \\
+  \id{sw-lpixel256} & \texttt{GRAPHICS LORES 256} & 40×180  & 40 & au pixel \\
+  \bottomrule
+\end{tabular}
+\end{center}
+La page du BASIC a donc \textbf{180~lignes}, et non les 256 du profil
+(section~\ref{sec:enterprise}) : l'export refuse un sprite de plus de
+180~lignes, et la routine un sprite qui dépasserait la ligne~179. Les
+coordonnées sont comptées dans la page, depuis son coin supérieur gauche,
+et non dans l'écran de 256~lignes que supposent \id{ep-linear} et
+\id{ep-asm}. Les octets de la page sont codés comme ceux de ces exports
+(mêmes octets de mode de la LPT, \texttt{\&12} à \texttt{\&72} en PIXEL,
+\texttt{\&1E} à \texttt{\&7E} en LPIXEL, relevés dans MAME).
+
+\paragraph{La place du bloc et celle de la page.} La zone
+d'\texttt{ALLOCATE} dépend de la configuration d'EXOS : le bloc est donc
+\textbf{assemblé pour l'adresse~0 et relogé par le programme}, comme
+celui du MSX (section~\ref{sec:basic-msx-bmp-programme}) ; les positions
+des mots à corriger (86 dans le code, plus un par sprite dans la table et
+un pour l'en-tête des tampons) sont dans les dernières lignes
+\texttt{DATA}. La page graphique, elle, est placée par EXOS à une adresse
+variable (\texttt{\&B109} en HIRES et \texttt{\&CD29} en LORES lors des
+essais) : \texttt{Z=USR(B+6,101)} la relève par la fonction spéciale~11
+d'EXOS, \texttt{@@SIZE} (octets par ligne, rangées) puis \texttt{@@ADDR}
+(qui rend la \textbf{fin} de la page, comportement constaté dans MAME), et
+en déduit le début ; elle rend cette adresse, ou~0 si le canal est refusé
+ou si ses lignes n'ont pas la longueur du mode exporté. Pour dessiner, la
+routine masque les interruptions, place en pages~1 et~2 du Z80 les
+segments de RAM vidéo que touche le sprite (ports \texttt{\&B1} et
+\texttt{\&B2}, relus avant et rétablis après), puis rétablit les
+interruptions dans leur état d'avant l'appel
+(figure~\ref{fig:basic-ep}). Cet état est lu par \texttt{ld a,i}, relu
+une seconde fois s'il indique des interruptions masquées : sur le Z80
+NMOS, l'indicateur est lu à~0 si une interruption est acceptée pendant
+cette instruction, et une lecture unique aurait pu laisser les
+interruptions coupées au retour au BASIC (défaut corrigé dans cette
+version du préambule ; correctif non exercé par une interruption
+provoquée).
+
+La sauvegarde du fond (section~\ref{sec:basic-fond}) est présente dès
+cette première version de l'export. Le livrable est un \textbf{texte}
+seulement, à taper dans l'IS-BASIC (section~\ref{sec:basic-ep-charger}).
+La fenêtre d'export emploie les options par défaut ; pour les changer,
+utilisez \lstinline{sprite-cli export --opt}
+(section~\ref{sec:basic-ep-options}).
+
+\begin{verif}[Vérifié dans MAME]
+L'exporteur est \textbf{validé par émulateur} dans ses huit modes (MAME
+0.264, pilote \texttt{ep128} avec la cartouche IS-BASIC~2.1, ROM fournies
+par l'utilisateur, 29 novembre 2026 ; programme tapé par le clavier
+naturel de MAME, RAM vidéo relue et capture d'écran : 0~octet et
+0~pixel différents ; section~\ref{sec:basic-verif}). Ni la saisie à la
+main, ni l'enregistrement du programme, ni l'Enterprise~64, ni une
+machine réelle n'ont été essayés.
+\end{verif}
+
+\subsection{Pas à pas}
+\label{sec:basic-ep-pas}
+
+L'exemple part d'un projet Enterprise de 16×16~pixels en PIXEL
+4~couleurs (\id{sw-pixel4}), avec deux frames : une balle rouge à reflet
+blanc, puis la même balle en jaune, sur un fond transparent. Le projet a
+été créé par \lstinline{sprite-cli import-png --cell 16x16}
+\lstinline{--rebuild-palette} à partir d'une image de 32×16~pixels ; sa
+palette a pour entrées le rouge vif, le jaune, le blanc et le noir
+(inutilisé). Toutes les sorties sont réelles.
+
+\paragraph{1. Ouvrir le projet.}
+\begin{lstlisting}
+$ sprite-cli info balle.rsprite
+projet  : balle
+cible   : enterprise/sw-pixel4
+palettes: 1
+  [0:0] balle 16×16 palette 0 — 1 animation(s), 2 frame(s)
+      « défaut » : 2 frame(s), 8 fps, boucle
+\end{lstlisting}
+
+\paragraph{2. Choisir l'exporteur.} \id{ep-basic} figure dans la liste
+des exporteurs compatibles :
+\begin{lstlisting}
+$ sprite-cli exporters balle.rsprite
+png-atlas      Planche PNG + métadonnées TXT/JSON                           générique
+ep-linear      Enterprise : sprite logiciel masqué en modes PIXEL, LPIXEL et ATTRIBUTE (Nick), palette de LPT validé par émulateur
+ep-asm         Enterprise : routines Z80 d'affichage masqué (sjasmplus) + programme d'exemple EXOS (type 5) validé par émulateur
+ep-basic       Enterprise : programme IS-BASIC (routine en DATA, USR)       validé par émulateur
+code-c         Code C/C++ : données natives + fonction d'accès (en-tête .h) validé par tests (vecteurs)
+code-rust      Code Rust : données natives + fonction d'accès (module .rs)  validé par tests (vecteurs)
+code-python    Code Python : données natives + fonction d'accès (module .py) validé par tests (vecteurs)
+\end{lstlisting}
+Pour un projet en mode ATTRIBUTE, la ligne \id{ep-basic} n'apparaît pas.
+
+\paragraph{3. Exporter.} Dans la fenêtre d'export, choisissez
+\ui{Enterprise : programme IS-BASIC (routine en DATA, USR)}, ou :
+\begin{lstlisting}
+$ sprite-cli export balle.rsprite --format ep-basic --out out
+out/balle.bas (3883 octets)
+out/balle.manifest.txt (2221 octets)
+\end{lstlisting}
+\begin{description}
+  \item[\fichier{balle.bas}] le programme, en texte ASCII \textbf{en
+    majuscules}, sans accents, fins de ligne LF, aucune ligne de plus de
+    100~caractères (80 au plus ici) ; on peut le lire et le taper ;
+  \item[\fichier{balle.manifest.txt}] le manifeste
+    (section~\ref{sec:basic-ep-manifeste}).
+\end{description}
+Il n'y a ni cassette ni disquette : l'éditeur ne produit pas de
+programme tokenisé pour l'Enterprise.
+
+\paragraph{4. Lancer.} Mettez en place la cartouche IS-BASIC et démarrez
+la machine (dans MAME : \lstinline{mame ep128 -cart basic},
+section~\ref{sec:basic-ep-charger}). Tapez le texte de
+\fichier{balle.bas} en \textbf{attendant après chaque} \kbd{Entrée},
+puis \texttt{RUN}. Le programme réserve la zone du code, charge ses
+\texttt{DATA} (de l'ordre d'une à deux minutes, estimation d'après la
+mesure de la section~\ref{sec:basic-ep-charger}), reloge le bloc, ouvre
+la page par \texttt{GRAPHICS HIRES 4}, charge la palette, relève
+l'adresse de la page et anime le sprite au centre, en restaurant à chaque
+tour le fond que la frame précédente recouvrait.
+
+\paragraph{5. En 16 et en 256~couleurs.} Le même projet converti en
+LPIXEL 16~couleurs (\lstinline{sprite-cli convert --machine enterprise}
+\lstinline{--mode sw-lpixel16}) donne un programme de la même forme, dont
+les lignes qui ouvrent la page deviennent (sortie réelle) :
+\begin{lstlisting}
+380 GRAPHICS LORES 16
+390 SET PALETTE 73,219,255,146,36,219,182,109
+400 SET BIAS 0
+410 Z=USR(B+6,101)
+\end{lstlisting}
+\texttt{SET BIAS 0} règle FIXBIAS à~0 (la valeur écrite est
+$8 \times \text{FIXBIAS}$, la première couleur du bloc des couleurs 8
+à~15). En 256~couleurs (\id{sw-pixel256}), il n'y a ni palette ni
+FIXBIAS : la ligne~380 \texttt{GRAPHICS HIRES 256} est suivie
+directement de \texttt{Z=USR(B+6,101)}. Le bloc grossit avec le nombre
+d'octets par ligne du sprite : 1\,277~octets en LPIXEL 16~couleurs
+(8~octets par ligne), 1\,917 en PIXEL 256~couleurs (16~octets par
+ligne), contre 957 ici.
+
+\subsection{Le programme produit}
+\label{sec:basic-ep-programme}
+
+Voici \fichier{balle.bas} (les lignes \texttt{DATA} 600 à~770, 790
+à~860 et 880 à~910 sont omises) :
+\begin{lstlisting}
+10 REM BALLE - ENTERPRISE 64/128
+20 REM Z=USR(B,0) : POKE B+9,SPRITE:POKE B+10,MOD(X,256):POKE B+11,INT(X/256)
+30 REM POKE B+12,Y:POKE B+13,FRAME:POKE B+14,TAMPON (255 : SANS FOND)
+40 REM FOND : POKE B+14,TAMPON:Z=USR(B+3,0) LE RESTAURE
+50 REM X 0-319 (PAR 4), Y 0-179 ; BLOC DE 957 OCTETS
+60 ALLOCATE 957
+70 CODE B=HEX$("00")
+80 RESTORE 580
+90 A=B
+100 READ N
+110 FOR L=1 TO N
+120 READ D$,C
+130 S=0
+140 FOR I=1 TO LEN(D$) STEP 2
+150 H=ORD(D$(I:I))-48
+160 G=ORD(D$(I+1:I+1))-48
+170 H=H-7*INT(H/16)
+180 G=G-7*INT(G/16)
+190 V=16*H+G
+200 POKE A,V
+210 A=A+1
+220 S=S+V
+230 NEXT I
+240 IF S<>C THEN PRINT "ERREUR DATA";L
+250 IF S<>C THEN STOP
+260 NEXT L
+270 READ R
+280 FOR I=1 TO R
+290 READ O
+300 W=PEEK(B+O)+256*PEEK(B+O+1)+B
+310 IF W>65535 THEN W=W-65536
+320 POKE B+O,MOD(W,256)
+330 POKE B+O+1,INT(W/256)
+340 NEXT I
+350 FOR I=0 TO 0
+360 POKE B+888+I*69,0
+370 NEXT I
+380 GRAPHICS HIRES 4
+390 SET PALETTE 73,219,255,0,0,0,0,0
+400 Z=USR(B+6,101)
+410 IF Z=0 THEN PRINT "PAGE GRAPHIQUE INCONNUE"
+420 IF Z=0 THEN STOP
+430 FOR F=0 TO 1
+440 POKE B+14,0
+450 Z=USR(B+3,0)
+460 POKE B+9,0
+470 POKE B+10,152
+480 POKE B+11,0
+490 POKE B+12,82
+500 POKE B+13,F
+510 POKE B+14,0
+520 Z=USR(B,0)
+530 FOR T=1 TO 50
+540 NEXT T
+550 NEXT F
+560 GOTO 430
+570 END
+580 DATA 28
+590 DATA "C36F00C3C400C321000000000000FF7803450001000000000000000000000000",1373
+…
+780 DATA "7D836F3001247CC64067C1C9010250007802800002041000FF00FF00FF00FF00",2710
+…
+870 DATA 88,1,4,7,39,45,53,56,60,68,71,79,82,86,99,114
+…
+920 DATA 492,497,506,514,520,530,539,624,15
+\end{lstlisting}
+Il se lit ainsi :
+\begin{description}
+  \item[Lignes 10 à 50] commentaires (\texttt{REM}) : projet et machine,
+    forme des appels (avec la fonction \texttt{MOD(a,b)} de l'IS-BASIC),
+    restauration du fond, unités des coordonnées (les abscisses vont
+    \enquote{par~4} : un octet porte 4~pixels en 4~couleurs), taille du
+    bloc, tampon compris. Ils sont en majuscules ASCII, sans accents.
+  \item[Ligne 60] \texttt{ALLOCATE 957} réserve la zone du code machine
+    pour le bloc entier, tampon de fond compris.
+  \item[Ligne 70] \texttt{CODE B=HEX\$("00")} range un octet nul dans
+    cette zone et met son adresse dans \texttt{B} : c'est le début de la
+    zone, où le chargeur recopie le bloc.
+  \item[Lignes 80 à 100] \texttt{RESTORE 580} désigne la première ligne
+    \texttt{DATA} ; \texttt{A} parcourt le bloc à partir de \texttt{B} ;
+    \texttt{N} est le nombre de lignes de données, lu dans la ligne~580
+    (28). Chaque instruction est seule sur sa ligne : l'IS-BASIC refuse
+    \texttt{:} après \texttt{READ} et \texttt{RESTORE}, et l'export
+    n'en emploie aucun hors \texttt{REM} et \texttt{DATA}.
+  \item[Lignes 110 à 260] le chargeur. Chaque ligne \texttt{DATA} porte
+    une chaîne hexadécimale de 32~octets (64~chiffres) entre guillemets
+    et la somme de ses octets. \texttt{D\$(I:I)} est le caractère de rang
+    \texttt{I} de la chaîne (compté à partir de~1), \texttt{ORD} son
+    code ; une fois ôté~48, il vaut 0 à~9 pour les chiffres et 17 à~22
+    pour \texttt{A} à~\texttt{F}, que \texttt{H-7*INT(H/16)} ramène à
+    10--15. En cas de différence, le programme affiche \enquote{ERREUR
+    DATA} suivi du \textbf{rang} de la ligne fautive parmi les lignes de
+    données (1 pour la ligne~590, 2 pour la ligne~600\ldots), et
+    s'arrête par \texttt{STOP}.
+  \item[Lignes 270 à 340] le relogement. \texttt{R} (88) est le nombre
+    de mots à corriger ; pour chacun, \texttt{O} est sa position dans le
+    bloc, et le programme lui ajoute \texttt{B}, modulo 65\,536.
+  \item[Lignes 350 à 370] remise à~0 de l'indicateur de chaque tampon de
+    fond (un seul ici, de 69~octets, en \texttt{B+888}), que les
+    \texttt{DATA} ne chargent pas (section~\ref{sec:basic-fond}).
+  \item[Lignes 380 à 420] \texttt{GRAPHICS HIRES 4} ouvre la page de
+    320×180~pixels en 4~couleurs, après le chargement ; \texttt{SET
+    PALETTE} y met la palette du premier sprite, en octets de couleur de
+    Nick (73 = \texttt{\&49}, rouge vif ; 219 = \texttt{\&DB}, jaune ;
+    255 = \texttt{\&FF}, blanc ; puis~0 pour les entrées absentes) ;
+    \texttt{Z=USR(B+6,101)} relève l'adresse de la page. S'il rend~0, le
+    programme affiche \enquote{PAGE GRAPHIQUE INCONNUE} et s'arrête ;
+    avec les lignes telles qu'exportées, cela n'est pas arrivé dans MAME.
+  \item[Lignes 430 à 560] le programme d'exemple
+    (section~\ref{sec:basic-ep-exemple}) ; la ligne~570, \texttt{END},
+    arrête le programme avant les \texttt{DATA}.
+  \item[Lignes 580 à 860] les \texttt{DATA} : nombre de lignes, puis le
+    bloc (888~octets chargés). Il commence par le préambule, ligne~590 :
+    \texttt{C36F00}, \texttt{C3C400} et \texttt{C32100} sont les sauts
+    \texttt{JP} des entrées +0 (affichage), +3 (restauration) et +6
+    (relevé de la page), assemblés pour l'adresse~0 ; suivent les six
+    octets des paramètres (\texttt{00} cinq fois, puis \texttt{FF} :
+    tampon~255, sans sauvegarde), puis l'en-tête des tampons écrit à
+    l'export : \texttt{7803} (tampons en \texttt{B+888}, mot relogé),
+    \texttt{4500} (fiche de 69~octets) et \texttt{01} (un tampon). Après
+    les routines (620~octets de code en tout, dont \id{ep\_draw\_masked}
+    en \texttt{B+547}), la table commence au milieu de la ligne~780 :
+    \texttt{01 02 50 00} (un sprite, décalage~2, soit 4~pixels par
+    octet, 80~octets par ligne), puis l'entrée du sprite,
+    \texttt{78 02 80 00 02 04 10 00} (données en \texttt{B+632}, mot
+    relogé, 128~octets par frame, 2~frames, 4~octets de large,
+    16~lignes ; poids faible d'abord). Viennent ensuite les deux frames
+    au format \id{ep-linear}, un couple (masque, donnée) par octet
+    d'écran : la ligne~0 de la balle, \texttt{FF00} quatre fois, est
+    entièrement transparente ; à la ligne~1, \texttt{FF00 0000 0000
+    FF00} laisse les octets 0 et~3 transparents et rend les octets 1
+    et~2 opaques, en couleur~0 (rouge). Le tampon, en fin de bloc, n'a
+    pas de ligne \texttt{DATA}.
+  \item[Lignes 870 à 920] la liste du relogement : le nombre de mots (88),
+    puis leurs positions dans le bloc, 16 par ligne : 1, 4, 7 (les trois
+    sauts), \ldots, 624 (l'adresse des données dans la table) et 15
+    (l'adresse des tampons dans l'en-tête).
+\end{description}
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/basic-ep}}
+  \caption[Mémoire de l'Enterprise avec un programme IS-BASIC
+    exporté]{Mémoire de l'Enterprise pendant un appel
+    \texttt{Z=USR(B,0)} du programme de la balle en PIXEL 4~couleurs
+    (valeurs réelles de l'export \id{ep-basic} en \id{sw-pixel4} : bloc
+    de 957~octets, dont 620 de code, 12 de table, deux frames de
+    128~octets et un tampon de fond de 69~octets non chargé). À gauche,
+    le détail du bloc, assemblé pour l'adresse~0 et relogé par le
+    programme ; au milieu, l'espace du Z80 : le bloc est dans la zone
+    d'\texttt{ALLOCATE}, en page~0, à l'adresse \texttt{B} que donne
+    \texttt{CODE} (\texttt{\&12C9} lors des essais, avec l'EXOS~2.1 de
+    l'Enterprise~128 de MAME ; elle dépend de la configuration) ; pendant
+    le tracé, les pages~1 et~2 montrent les segments de RAM vidéo que
+    touche le sprite. À droite, la RAM vidéo de Nick, à l'échelle : la
+    page de \texttt{GRAPHICS HIRES 4} commençait en \texttt{\&B109} lors
+    des essais (en \texttt{\&CD29} en LORES), à une adresse que choisit
+    EXOS et que relève \texttt{Z=USR(B+6,101)}. Hauteurs des deux
+    premières colonnes non proportionnelles.}
+  \label{fig:basic-ep}
+\end{figure}
+
+\subsection{Afficher un sprite : \texttt{POKE} et \texttt{USR}}
+\label{sec:basic-ep-appel}
+
+\begin{center}
+\small
+\begin{tabular}{@{}ll@{}}
+  \toprule
+  Opération & Instructions \\
+  \midrule
+  Relever la page & \texttt{Z=USR(B+6,101)}, après chaque \texttt{GRAPHICS} \\
+  Afficher & \texttt{POKE B+9\ldots{}B+13}, \texttt{POKE B+14,255},
+    \texttt{Z=USR(B,0)} \\
+  Afficher en sauvant & \texttt{POKE B+9\ldots{}B+13},
+    \texttt{POKE B+14,tampon}, \texttt{Z=USR(B,0)} \\
+  Restaurer & \texttt{POKE B+14,tampon}, \texttt{Z=USR(B+3,0)} \\
+  \bottomrule
+\end{tabular}
+\end{center}
+Les paramètres sont des octets (0 à~255) :
+\begin{description}
+  \item[\texttt{sprite}] (en \texttt{B+9}) numéro du sprite, à partir
+    de~0, dans l'ordre de la liste \texttt{sprite 0}, \texttt{sprite
+    1}\ldots{} du manifeste ;
+  \item[\texttt{x}] (en \texttt{B+10}, poids \textbf{faible}, et
+    \texttt{B+11}, poids fort) abscisse du coin supérieur gauche, en
+    pixels : de 0 à la largeur de la page moins~1 (639, 319, 159, 79
+    ou~39 selon le mode). Elle est ramenée à l'octet, donc au multiple
+    inférieur de 8, 4, 2 ou 1~pixel selon le nombre de couleurs.
+    \texttt{POKE B+10,MOD(X,256)} et \texttt{POKE B+11,INT(X/256)}
+    découpent une abscisse calculée ;
+  \item[\texttt{y}] (en \texttt{B+12}) ligne du coin supérieur gauche,
+    depuis le haut de la page : 0 à~179 ;
+  \item[\texttt{frame}] (en \texttt{B+13}) numéro de la frame, à partir
+    de~0 parmi les frames exportées ;
+  \item[\texttt{tampon}] (en \texttt{B+14}) numéro du tampon de fond, de
+    0 à \id{fonds}$-$1 ; 255 (valeur au chargement), ou tout numéro au
+    moins égal à \id{fonds}, affiche sans sauvegarde.
+\end{description}
+
+\texttt{Z=USR(B,0)} appelle le code en \texttt{B} ; la valeur passée (0)
+est ignorée, les paramètres étant lus en \texttt{B+9} à \texttt{B+14},
+où le programme les a écrits par \texttt{POKE}. Ils y restent : pour
+déplacer le même sprite, il suffit de réécrire \texttt{B+10},
+\texttt{B+11} et \texttt{B+12}. Cela vaut aussi pour le tampon : tant que
+\texttt{B+14} désigne un tampon, chaque \texttt{Z=USR(B,0)} y sauve le
+fond, et un second affichage sans restauration intermédiaire écrase le
+décor gardé ; \texttt{POKE B+14,255} revient à l'affichage simple.
+\texttt{Z=USR(B+3,0)} restaure le tampon indiqué en \texttt{B+14} et le
+libère ; il ne fait rien si ce tampon est vide ou si son numéro est au
+moins égal à \id{fonds}, et n'affiche jamais le sprite. La routine rend
+la main au BASIC, interruptions et pages rétablies ; le programme
+continue normalement après chaque appel (vérifié).
+
+\paragraph{La valeur rendue.} \texttt{USR(B,0)} rend \textbf{0} si le
+sprite a été dessiné et \textbf{1} s'il ne l'a pas été ; la vérification
+contrôle ces deux valeurs. \texttt{USR(B+3,0)} rend toujours~0, et
+\texttt{USR(B+6,101)} l'adresse Nick du début de la page, ou~0 en cas
+de refus. Le programme d'exemple ne teste pas la valeur de
+\texttt{USR(B,0)} ; votre programme peut le faire
+(\texttt{IF Z=1 THEN \ldots}).
+
+\begin{attention}[Ni découpage aux bords ni message]
+Un appel ne dessine \textbf{rien}, sans message d'erreur, et rend~1, si
+le sprite ou la frame n'existe pas, si la page n'a pas été relevée (ou
+si le relevé a échoué), ou si le sprite sortirait de la page (octet de
+départ + largeur au-delà de 80 ou 40~octets, $y$ + hauteur au-delà de
+180~lignes). La routine ne découpe pas un sprite à moitié visible.
+\end{attention}
+
+\begin{attention}[Rappeler \texttt{Z=USR(B+6,101)} après tout
+  \texttt{GRAPHICS}]
+La routine garde l'adresse de la page relevée par le dernier appel de
+\texttt{B+6}. Une nouvelle instruction \texttt{GRAPHICS} peut placer la
+page ailleurs (elle commençait en \texttt{\&B109} en HIRES et en
+\texttt{\&CD29} en LORES lors des essais) : rappelez
+\texttt{Z=USR(B+6,101)} après \emph{chaque} \texttt{GRAPHICS}, comme le
+fait l'exemple sans tampon (section~\ref{sec:basic-ep-exemple}) ; sinon
+la routine dessinerait à l'ancienne adresse (conséquence du code, non
+essayée). Après un \texttt{GRAPHICS} dont les lignes n'ont pas la
+longueur du mode exporté (\texttt{LORES} au lieu de \texttt{HIRES}, ou
+l'inverse), ce rappel rend~0 et les affichages suivants rendent~1. Un
+\texttt{GRAPHICS} de même longueur de ligne mais d'un autre nombre de
+couleurs (\texttt{HIRES 2} au lieu de \texttt{HIRES 4}) est accepté,
+mais les octets du sprite y seraient lus selon un autre codage : gardez
+l'instruction exportée.
+\end{attention}
+
+Par exemple, dans votre programme, avec le sprite de 4~octets et
+16~lignes en PIXEL 4~couleurs (le séparateur \texttt{:} est accepté
+entre des \texttt{POKE} et des affectations) :
+\begin{lstlisting}
+1000 POKE B+9,0:POKE B+10,0:POKE B+11,0:POKE B+12,0:POKE B+13,0:POKE B+14,255
+1010 Z=USR(B,0)
+1020 POKE B+10,48:POKE B+11,1:POKE B+12,164:Z=USR(B,0)
+1030 POKE B+10,51:Z=USR(B,0)
+1040 POKE B+10,52:Z=USR(B,0)
+1050 PRINT Z
+1060 POKE B+10,152:POKE B+11,0:POKE B+12,82:POKE B+14,0:Z=USR(B,0)
+1070 POKE B+14,0:Z=USR(B+3,0)
+\end{lstlisting}
+La ligne~1020 affiche en $x = 256 + 48 = 304$ (octet~76 : 76 + 4 = 80,
+le dernier octet de la ligne) et $y = 164$ (dernière ligne
+$164 + 16 - 1 = 179$) ; la ligne~1030 demande $x = 307$, ramené à~304 ;
+la ligne~1040 demande $x = 308$ (octet~77 : 77 + 4 = 81), refusé, et la
+ligne~1050 affiche donc~1 ; la ligne~1060 affiche au centre en sauvant le
+fond dans le tampon~0, que la ligne~1070 remet (lignes illustratives,
+non exécutées telles quelles par le projet ; la vérification place le
+sprite en plusieurs positions, l'appelle hors de la page et hors table en
+contrôlant la valeur rendue, et exerce la sauvegarde du fond,
+section~\ref{sec:basic-verif}).
+
+\subsection{Le programme d'exemple}
+\label{sec:basic-ep-exemple}
+
+Sauf avec \lstinline{--opt exemple=non}, le programme se termine par un
+exemple qui anime le \textbf{premier sprite} (lignes 430 à~560
+ci-dessus) :
+\begin{itemize}
+  \item position au centre, abscisse ramenée à l'octet :
+    $x = (320-16)/2 = 152$, déjà multiple de~4 (\texttt{POKE B+10,152},
+    \texttt{POKE B+11,0}), et $y = (180-16)/2 = 82$ ; en LORES
+    16~couleurs, $x = (80-16)/2 = 32$ ; en HIRES 2~couleurs,
+    $x = (640-16)/2 = 312$, écrit \texttt{POKE B+10,56} et
+    \texttt{POKE B+11,1} ;
+  \item une boucle sur les frames (\texttt{FOR F=0 TO 1}), relancée sans
+    fin par \texttt{GOTO 430} ;
+  \item \texttt{POKE B+14,0} et \texttt{Z=USR(B+3,0)} restaurent le fond
+    que la frame précédente recouvrait (rien au premier tour) ;
+  \item les \texttt{POKE} des lignes 460 à~510 et \texttt{Z=USR(B,0)}
+    sauvent le fond dans le tampon~0 et affichent la frame~\texttt{F} ;
+  \item \texttt{FOR T=1 TO 50} et \texttt{NEXT T} attendent : le nombre
+    de tours vaut $400 / 8 = 50$, pour la cadence de 8~images par seconde
+    de la première animation, une boucle \texttt{FOR} vide faisant
+    environ 400~tours par seconde (6\,000~tours en 15~secondes d'après
+    \texttt{TIME\$}, à la seconde près ; mesuré dans MAME, en temps
+    émulé). L'attente reste \textbf{approximative} : le temps des autres
+    lignes de la boucle s'y ajoute.
+\end{itemize}
+L'exemple tourne dans MAME (vérification, PIXEL 4~couleurs avec tampon :
+sprite au centre).
+
+\paragraph{Sans tampon.} Avec \lstinline{--opt fonds=0}, l'exemple
+efface \textbf{toute la page} avant chaque frame en exécutant de nouveau
+\texttt{GRAPHICS}, \texttt{SET PALETTE} et \texttt{Z=USR(B+6,101)}
+(effet attendu de \texttt{GRAPHICS}, non essayé ; sortie réelle) :
+\begin{lstlisting}
+390 FOR F=0 TO 1
+400 GRAPHICS HIRES 4
+410 SET PALETTE 73,219,255,0,0,0,0,0
+420 Z=USR(B+6,101)
+430 POKE B+9,0
+440 POKE B+10,152
+450 POKE B+11,0
+460 POKE B+12,82
+470 POKE B+13,F
+480 POKE B+14,255
+490 Z=USR(B,0)
+500 FOR T=1 TO 50
+510 NEXT T
+520 NEXT F
+530 GOTO 390
+\end{lstlisting}
+Le commentaire sur la restauration et les lignes de remise à zéro des
+tampons disparaissent (d'où les numéros décalés) ; le bloc, sans tampon,
+fait 888~octets, et 87~mots sont relogés. En 16~couleurs, la boucle
+répète aussi \texttt{SET BIAS}. Tout décor serait effacé avec la frame
+précédente. Cet exemple n'a \textbf{pas} été lancé dans MAME (la
+vérification a lancé l'exemple avec tampon).
+
+\subsection{Ajouter son propre programme}
+\label{sec:basic-ep-ajout}
+
+Exportez \emph{sans} exemple :
+\begin{lstlisting}
+$ sprite-cli export balle.rsprite --format ep-basic --out jeu --opt exemple=non
+\end{lstlisting}
+Le programme s'arrête alors par \texttt{END} (ligne~430) après le
+chargement, le relogement, la remise à zéro des tampons, l'ouverture de
+la page et son relevé ; ses \texttt{DATA} vont jusqu'à la ligne~780.
+Écrivez votre programme \emph{après} les \texttt{DATA}, avec des numéros
+plus grands (au plus~9\,999), et faites du \texttt{END} un saut vers sa
+première ligne : c'est ainsi que la vérification ajoute ses propres
+lignes. Par exemple, après avoir remplacé le \texttt{END} par
+\texttt{430 GOTO 1000} :
+\begin{lstlisting}
+1000 FOR X=0 TO 304 STEP 4
+1010 POKE B+14,0
+1020 Z=USR(B+3,0)
+1030 POKE B+9,0:POKE B+10,MOD(X,256):POKE B+11,INT(X/256):POKE B+12,82
+1040 POKE B+13,MOD(INT(X/4),2):POKE B+14,0
+1050 Z=USR(B,0)
+1060 FOR T=1 TO 20
+1070 NEXT T
+1080 NEXT X
+1090 POKE B+14,0
+1100 Z=USR(B+3,0)
+1110 GOTO 1000
+\end{lstlisting}
+(syntaxe illustrative, non exécutée par le projet). Le sprite traverse
+la page octet par octet en changeant de frame, et \texttt{Z=USR(B+3,0)}
+remet à chaque pas le fond là où il était passé ; $x$ s'arrête à
+304~pixels, la dernière position où ses 4~octets tiennent dans la ligne.
+Précautions :
+\begin{itemize}
+  \item gardez la variable \texttt{B} : l'adresse du bloc n'est écrite
+    nulle part dans le programme (elle dépend de la configuration
+    d'EXOS), et le manifeste ne donne que des positions relatives à
+    \texttt{B} ; les autres variables du chargeur (\texttt{A},
+    \texttt{N}, \texttt{L}, \texttt{D\$}, \texttt{C}, \texttt{S},
+    \texttt{I}, \texttt{H}, \texttt{G}, \texttt{V}, \texttt{R},
+    \texttt{O}, \texttt{W}, et \texttt{K} en décimal) sont libres
+    ensuite, comme \texttt{Z} ;
+  \item ne mettez \textbf{rien après} \texttt{READ} ou \texttt{RESTORE}
+    sur la même ligne (\enquote{Not understood}) ; ailleurs, \texttt{:}
+    est accepté entre des \texttt{POKE} et des affectations ;
+  \item rappelez \texttt{Z=USR(B+6,101)} après tout \texttt{GRAPHICS},
+    et gardez l'instruction \texttt{GRAPHICS} exportée
+    (section~\ref{sec:basic-ep-appel}) ;
+  \item la zone d'\texttt{ALLOCATE} a exactement la taille du bloc, et
+    celui-ci commence à l'octet rangé par le \texttt{CODE} de la
+    ligne~70 : un autre \texttt{CODE} rangerait probablement ses octets
+    juste après, donc dans le bloc (déduction, non essayée) ; n'en
+    ajoutez pas ;
+  \item gardez des lignes d'au plus 100~caractères (113 sont acceptés)
+    et des numéros d'au plus 9\,999, et tapez-les comme le reste du
+    programme (section~\ref{sec:basic-ep-charger}).
+\end{itemize}
+
+\subsection{Options de \id{ep-basic}}
+\label{sec:basic-ep-options}
+
+Les options se donnent comme pour le CPC (\lstinline{--opt clé=valeur},
+section~\ref{sec:basic-options}). Il n'y a pas d'option \id{adresse} :
+la zone du bloc est choisie par l'IS-BASIC (\texttt{ALLOCATE},
+\texttt{CODE}) à l'exécution.
+
+\begin{longtable}{@{}p{2.0cm}>{\raggedright\arraybackslash}p{4.2cm}>{\raggedright\arraybackslash}p{9.0cm}@{}}
+  \caption{Options de \id{ep-basic}}
+    \label{tab:basic-ep-options}\\
+  \toprule
+  Option & Défaut & Effet \\
+  \midrule\endfirsthead
+  \toprule
+  Option & Défaut & Effet \\
+  \midrule\endhead
+  \id{ligne} & 10 & premier numéro de ligne (1 à 9\,999). \\
+  \id{pas} & 10 & écart entre deux numéros de ligne ; le dernier numéro
+    ne doit pas dépasser 9\,999. \\
+  \id{exemple} & \texttt{oui} & \texttt{non} supprime le programme
+    d'exemple. \\
+  \id{data} & \texttt{auto} & forme des \texttt{DATA}, \texttt{auto} (le
+    \textbf{texte} le plus court), \texttt{hex} ou \texttt{decimal}. \\
+  \id{frames} & toutes &
+    frames exportées de chaque sprite, \texttt{a-b} ou \texttt{n},
+    numérotées à partir de~0. \\
+  \id{fonds} & 1 & nombre de tampons de fond, de 0 à~16
+    (section~\ref{sec:basic-fond}) ; une fiche de $5 + 4 \times 16 =
+    69$~octets pour le sprite d'exemple (un octet par octet d'écran
+    couvert), en fin de bloc ; 0 rend l'exemple à effacement par
+    \texttt{GRAPHICS}. \\
+  \bottomrule
+\end{longtable}
+
+\paragraph{Exemple : lignes à partir de 1000 de 5 en 5, sans exemple, en
+décimal, frame~1 seulement.} Sortie réelle (PIXEL 4~couleurs) :
+\begin{lstlisting}
+$ sprite-cli export balle.rsprite --format ep-basic --out oo --opt ligne=1000 --opt pas=5 --opt exemple=non --opt data=decimal --opt frames=1
+oo/balle.bas (4623 octets)
+oo/balle.manifest.txt (2136 octets)
+\end{lstlisting}
+Début du programme :
+\begin{lstlisting}
+1000 REM BALLE - ENTERPRISE 64/128
+1005 REM Z=USR(B,0) : POKE B+9,SPRITE:POKE B+10,MOD(X,256):POKE B+11,INT(X/256)
+1010 REM POKE B+12,Y:POKE B+13,FRAME:POKE B+14,TAMPON (255 : SANS FOND)
+1015 REM FOND : POKE B+14,TAMPON:Z=USR(B+3,0) LE RESTAURE
+1020 REM X 0-319 (PAR 4), Y 0-179 ; BLOC DE 829 OCTETS
+1025 ALLOCATE 829
+1030 CODE B=HEX$("00")
+1035 RESTORE 1200
+1040 A=B
+1045 READ N
+1050 FOR L=1 TO N
+1055 READ K
+1060 S=0
+1065 FOR I=1 TO K
+1070 READ V
+1075 POKE A,V
+1080 A=A+1
+1085 S=S+V
+1090 NEXT I
+1095 READ C
+1100 IF S<>C THEN PRINT "ERREUR DATA";L
+1105 IF S<>C THEN STOP
+…
+1155 FOR I=0 TO 0
+1160 POKE B+760+I*69,0
+1165 NEXT I
+…
+1195 END
+1200 DATA 48
+1205 DATA 16,195,111,0,195,196,0,195,33,0,0,0,0,0,0,255,248,1428
+\end{lstlisting}
+En décimal, chaque ligne porte 16~octets, précédés de leur nombre et
+suivis de leur somme. Le bloc perd une frame de 128~octets (829 au lieu
+de~957), et le tampon passe en \texttt{B+760}. Le manifeste recopie les
+options :
+\begin{lstlisting}
+options     : data=decimal, exemple=non, frames=1, ligne=1000, pas=5
+…
+balle.bas : IS-BASIC, GRAPHICS HIRES 4 (320 × 180 pixels), SET PALETTE [73, 219, 255, 0, 0, 0, 0, 0] ; bloc de 829 octets (ALLOCATE 829, 88 mots relogés par le programme) ; Z=USR(B+6,101) relève la page, puis POKE B+9 sprite, B+10/B+11 x (faible, fort), B+12 y, B+13 frame, B+14 tampon (255 : aucun) et Z=USR(B,0) ; DATA en décimal (4623 caractères, 3429 en hexadécimal).
+\end{lstlisting}
+
+\paragraph{Forme des \texttt{DATA} : frappe ou chargement.} Le programme
+n'étant livré qu'en texte, le choix automatique compare la longueur du
+\textbf{texte} dans les deux formes : l'hexadécimal l'emporte
+(3\,883~caractères contre 5\,200 en décimal pour le sprite d'exemple),
+ce qui fait moins à taper. Mais le décodage des chiffres par
+\texttt{ORD} est lent : un bloc de 824~octets se charge en \textbf{71
+à 81~secondes} en hexadécimal et en \textbf{23,5~secondes} en décimal
+(mesuré dans MAME, en temps émulé, avec la version précédente du
+préambule, plus courte de 5~octets : le même export donne aujourd'hui
+829~octets). Pour un gros bloc,
+\lstinline{--opt data=decimal} allonge le texte d'environ un tiers mais
+divise le chargement par trois environ.
+
+\paragraph{Taille du bloc.} Le bloc entier, tampons compris, doit tenir
+dans la zone d'\texttt{ALLOCATE} : \textbf{11\,000~octets} au plus
+(\texttt{ALLOCATE 11000} accepté, \texttt{ALLOCATE 12000} refusé dans
+MAME, sur l'Enterprise~128). Un bloc plus grand est refusé
+(\enquote{bloc de N octets : la zone d'ALLOCATE de l'IS-BASIC en admet
+11000 (réduire frames, sprites ou tampons)}). Essais réels, avec des
+projets d'une frame en PIXEL 4~couleurs créés par
+\lstinline{sprite-cli new} :
+\begin{itemize}
+  \item un sprite de 128×104~pixels est accepté (bloc de
+    10\,621~octets, dont un tampon de 3\,333 ; texte de
+    19\,661~caractères) ; 128×112 est refusé (bloc de 11\,389~octets),
+    mais accepté avec \lstinline{--opt fonds=0} ;
+  \item un sprite de toute la largeur, 320×43~pixels, est accepté (bloc
+    de 10\,957~octets) ; 320×44 est refusé (11\,197~octets) ;
+  \item le sprite de 128×104~pixels en \texttt{DATA} décimales donne un
+    programme qui va jusqu'à la ligne~5\,170 ; avec en plus
+    \lstinline{--opt pas=20}, il est refusé (\enquote{numéros de ligne
+    au-delà de 9999}).
+\end{itemize}
+La place du \textbf{programme} lui-même n'est pas contrôlée par
+l'export : l'IS-BASIC annonce 116\,121~octets libres au démarrage sur
+l'Enterprise~128 de MAME ; sur un Enterprise~64, non essayé, elle est
+sans doute bien moindre. La limite d'\texttt{ALLOCATE} n'a été mesurée
+que sur cette configuration. Ces grands programmes \textbf{n'ont pas été
+essayés} dans MAME, la vérification n'employant que de petits sprites ;
+le chargement des quelque 7\,300~octets chargés du sprite de
+128×104~pixels demanderait une dizaine de minutes en hexadécimal et
+environ trois et demie en décimal (estimation par proportion, non
+mesurée).
+
+\subsection{Charger le programme}
+\label{sec:basic-ep-charger}
+
+\paragraph{La cartouche IS-BASIC.} Le programme demande l'IS-BASIC,
+qui n'est pas en ROM dans la machine : il faut sa \textbf{cartouche}.
+Celle qui a été essayée est l'IS-BASIC~2.1 de l'archive TOSEC
+\enquote{BASIC Interpreter v2.1 (1985)(Intelligent Software)[a]}, de
+CRC \texttt{683cf455} ; c'est le logiciel \texttt{basic}
+(\enquote{BASIC (v2.1)}) de la liste de logiciels \texttt{ep64\_cart}
+de MAME \cite{ep-mame-cart}, dont la ROM s'appelle \fichier{9128ds-0237\_enter08-46-a.u1}.
+Dans MAME, la machine se lance avec la cartouche par :
+\begin{lstlisting}
+$ mame ep128 -cart basic
+\end{lstlisting}
+(ROM de l'Enterprise~128, \fichier{ep128.zip}, et cartouche,
+\fichier{ep64\_cart/basic.zip}, dans le chemin des ROM ;
+\lstinline{sprite-verify ep-basic} construit cette dernière à partir de
+l'archive TOSEC et contrôle son CRC). La même liste attribue ce même CRC
+au logiciel \texttt{basic11} (\enquote{BASIC (v1.1)}) et donne une autre
+ROM, de CRC \texttt{55f96251}, pour \texttt{basic21}
+(\enquote{BASIC (v2.1, Alt)}) : seule la ROM de CRC \texttt{683cf455} a
+été essayée ; elle porte elle-même les chaînes \enquote{BASIC version
+2.1}, \enquote{Enterprise IS-BASIC} et \enquote{1985 Intelligent
+Software Ltd.}, c'est donc bien l'IS-BASIC~2.1. Au démarrage, l'IS-BASIC annonce la mémoire libre ; pour
+repartir d'une mémoire vide, tapez \texttt{NEW} avant le programme.
+
+\paragraph{Taper le texte.} \fichier{<nom>.bas} est un texte en
+majuscules : il n'y a ni cassette ni disquette à charger. Tapez chaque
+ligne suivie de \kbd{Entrée}, puis \texttt{RUN}. Constats faits dans
+MAME 0.264 :
+\begin{itemize}
+  \item les \textbf{premières frappes} après le démarrage sont perdues :
+    laissez passer quelques secondes avant de taper, et vérifiez le début
+    du programme par \texttt{LIST} ;
+  \item une ligne de 113~caractères est acceptée : les lignes exportées
+    en ont au plus 100 ; les numéros vont de 1 à~9\,999 (10\,000 est
+    refusé) ;
+  \item \texttt{:} est refusé après \texttt{READ} et \texttt{RESTORE}
+    (\enquote{Not understood}) : le programme exporté n'a qu'une
+    instruction par ligne.
+\end{itemize}
+La vérification tape le texte par un script Lua lancé par
+\lstinline{-autoboot_script} (constante \texttt{RUN\_LUA} de
+\fichier{crates/sprite-verify/src/ep\_basic.rs}), qui envoie les
+caractères un à un au clavier naturel de MAME, attend 0,05~seconde après
+chaque caractère et 1,5~seconde après chaque retour chariot ; il peut
+servir de modèle. Une saisie plus rapide, ou un collage ordinaire du
+texte, n'a pas été essayé ; le manifeste conseille d'attendre après
+chaque retour chariot. Le chargeur contrôle chaque ligne de
+\texttt{DATA} par sa somme : une touche perdue y donne \enquote{ERREUR
+DATA}.
+
+\paragraph{Durée.} Le chargement des \texttt{DATA} par le BASIC
+interprété est lent : 71 à 81~secondes pour un bloc de 824~octets en
+hexadécimal, 23,5~secondes en décimal (mesuré avec la version précédente
+du préambule ; le bloc de cet export fait maintenant 829~octets). Pendant ce temps, l'écran
+reste en mode texte ; la page graphique s'ouvre à la ligne
+\texttt{GRAPHICS}.
+
+\paragraph{Enregistrer.} L'enregistrement du programme tapé (cassette
+ou disquette) et la saisie à la main sur une machine réelle n'ont pas
+été essayés.
+
+\subsection{Le manifeste}
+\label{sec:basic-ep-manifeste}
+
+Partie \texttt{Contenu} du manifeste de l'étape~3 (sortie réelle) :
+\begin{lstlisting}
+## Contenu
+balle.bas : IS-BASIC, GRAPHICS HIRES 4 (320 × 180 pixels), SET PALETTE [73, 219, 255, 0, 0, 0, 0, 0] ; bloc de 957 octets (ALLOCATE 957, 88 mots relogés par le programme) ; Z=USR(B+6,101) relève la page, puis POKE B+9 sprite, B+10/B+11 x (faible, fort), B+12 y, B+13 frame, B+14 tampon (255 : aucun) et Z=USR(B,0) ; DATA en hexadécimal (3883 caractères, 5200 en décimal).
+sprite 0 : « balle », 16×16, 4 octet(s) par ligne, 2 frame(s), 128 octets par frame (masque, donnée)
+fonds : 1 tampon(s) de 69 octets en B+888 ; POKE B+14,tampon avant Z=USR(B,0) sauve le fond puis affiche, POKE B+14,tampon : Z=USR(B+3,0) le restaure.
+chargement : Enterprise avec la cartouche IS-BASIC 2.1 (vérifié sur Enterprise 128 ; Enterprise 64 non vérifié) ; taper le texte (attendre après chaque retour chariot si le texte est collé), puis RUN.
+exemple à partir de la ligne 430 : premier sprite au centre, frames enchaînées ; le tampon de fond 0 restaure ce que la frame précédente recouvrait.
+\end{lstlisting}
+On y trouve l'instruction \texttt{GRAPHICS} et la taille de la page, la
+palette (octets de couleur de Nick ; en 16~couleurs, aussi
+\enquote{\texttt{SET BIAS 0 (FIXBIAS 0)}} ; rien en 256~couleurs), la
+taille du bloc (valeur d'\texttt{ALLOCATE}) et le nombre de mots
+relogés, les adresses des paramètres, la forme des \texttt{DATA} retenue
+avec la longueur du texte dans les deux formes, la liste des sprites
+(largeur en octets, taille d'une frame), les tampons de fond (position
+relative à \texttt{B} ; ligne absente avec \texttt{fonds=0}), le
+chargement et la première ligne de l'exemple. Avec \texttt{fonds=0}, la
+dernière ligne finit par \enquote{\texttt{page rouverte par
+GRAPHICS}}. Le manifeste précise que seul l'Enterprise~128 a été
+vérifié (dans MAME). L'en-tête indique le statut,
+\enquote{validé par émulateur}, et, s'il y en a, les options.
+
 \section{Vérification}
 \label{sec:basic-verif}
 
@@ -7656,19 +8499,58 @@ en échec est repris une fois, le premier échec restant dans le rapport ;
 La vérification complète, relancée le 29~novembre 2026 avec ces mesures, a réussi les sept cas au premier essai (0~champ différent, bloc intact, exemple sans erreur).
 \end{verif}
 
+\begin{verif}
+\id{ep-basic} est \textbf{validé par émulateur} dans ses huit modes
+(29 novembre 2026, MAME 0.264 \cite{ep-mame-nick}, pilote \texttt{ep128}
+avec la cartouche IS-BASIC~2.1 de la liste \texttt{ep64\_cart}, ROM
+fournies par l'utilisateur, sans fenêtre). La commande
+\lstinline{cargo run -p sprite-verify -- ep-basic} exporte sans exemple
+un sprite de test et fait du \texttt{END} du programme un saut vers des
+lignes ajoutées : affichage sans sauvegarde, puis un peu plus bas avec
+le tampon~0, deux restaurations (la seconde ne doit rien faire),
+affichage au centre avec une abscisse non multiple de l'octet, appels
+hors de la page (à droite, en bas) et hors table (sprite~5, frame~7) en
+contrôlant la valeur rendue par \texttt{USR} (0 : affiché, 1 : refusé ;
+sinon \texttt{STOP}), puis un témoin (\texttt{POKE B+9,77}). Le texte
+est \textbf{tapé par le clavier naturel de MAME} (script Lua,
+0,05~seconde émulée après chaque caractère, 1,5~seconde après chaque
+retour chariot) ; le bloc est retrouvé en page~0 par une signature de
+\id{ep\_draw\_masked}, puis la mémoire du Z80 et les quatre segments
+vidéo \texttt{\&FC} à \texttt{\&FF} sont relus au témoin et l'écran est
+capturé. Dans les huit modes, et en \texttt{DATA} décimales en
+\texttt{HIRES 4} (neuf cas) : l'adresse relevée par
+\texttt{Z=USR(B+6,101)} est bien celle de la première ligne de la page
+dans la LPT d'EXOS (avec le bon octet de mode), la palette de la LPT
+est celle de \texttt{SET PALETTE}, toute la page (80 ou
+40~octets $\times$ 180~lignes) est \textbf{identique octet par octet} au
+modèle, et la capture l'est \textbf{pixel par pixel} (couleurs de MAME, avec
+le FIXBIAS de \texttt{SET BIAS} en 16~couleurs). Un premier passage a
+montré un écart de FIXBIAS (\texttt{SET BIAS 9} écrit au lieu de
+\texttt{SET BIAS 72}), corrigé depuis. Le code du préambule
+(620~octets avec sa routine) est comparé, par un test, à son assemblage
+par sjasmplus à une autre adresse, une fois relogé. Le programme
+\textbf{avec} exemple (\texttt{HIRES 4}, fond sauvegardé) tourne, sprite
+au centre. Ne sont pas exercés : l'exemple avec \texttt{fonds=0}, le
+mode ATTRIBUTE (non proposé), l'Enterprise~64, la saisie à la main,
+l'enregistrement du programme, les grands programmes, une machine
+réelle. Un cas en échec (frappe perdue) est repris une fois, le premier
+échec restant dans le rapport.
+\end{verif}
+
 \section{Limites}
 \label{sec:basic-limites}
 
 \begin{itemize}
-  \item \textbf{Dix machines} : Amstrad CPC 464/664/6128, modes 0,
+  \item \textbf{Onze machines} : Amstrad CPC 464/664/6128, modes 0,
     1 et~2, ZX Spectrum 48K (128K en mode~48), MSX (sprites matériels
     du MSX1, du MSX2, du MSX2+ et du turbo~R ; modes bitmap SCREEN~5 à~8,
     10 et~12 du MSX2, du MSX2+ et du turbo~R), Commodore~64 (sprites
     matériels, haute résolution et multicolore), Sinclair QL (MODE~4 et
     MODE~8), Apple~//e (haute, basse et double basse résolution), Oric
     Atmos (HIRES), SAM Coupé (MODE~1 à~4), Thomson (MO5, TO8 en
-    attributs, bitmap~4 et~16, TO9 en attributs ; TO7/70 expérimental)
-    et DAI (352, 176 et 88~points, 16 et 4~couleurs).
+    attributs, bitmap~4 et~16, TO9 en attributs ; TO7/70 expérimental),
+    DAI (352, 176 et 88~points, 16 et 4~couleurs) et Enterprise (PIXEL
+    et LPIXEL, 2, 4, 16 et 256~couleurs).
     Le \textbf{CPC Plus}
     n'est pas proposé : ses encres sont celles de l'ASIC, que \texttt{INK}
     ne sait pas programmer ; la double haute résolution de l'Apple~//e non
@@ -7851,6 +8733,26 @@ La vérification complète, relancée le 29~novembre 2026 avec ces mesures, a r�
     pour 508~octets en hexadécimal, 9 en décimal) ; attente de l'exemple
     approximative ; exemple sans tampon, saisie à la main, cassette et
     grands programmes non essayés.
+  \item \textbf{Enterprise} (\id{ep-basic}) : famille~A seulement ;
+    cartouche IS-BASIC nécessaire (seule la ROM de CRC \texttt{683cf455}
+    a été essayée) ; \textbf{pas de mode ATTRIBUTE} (aucun
+    \texttt{GRAPHICS} correspondant essayé) ; page de \texttt{GRAPHICS}
+    de \textbf{180~lignes} au lieu des 256 du profil (sprite plus haut
+    refusé : \enquote{plus grand que la page de GRAPHICS}), coordonnées
+    comptées dans la page ; bloc de \textbf{11\,000~octets} au plus,
+    tampons compris (zone d'\texttt{ALLOCATE} ; en PIXEL 4~couleurs et en
+    une frame, un sprite de 128×104~pixels accepté, de 128×112 refusé
+    avec un tampon de fond, accepté avec \texttt{fonds=0}) ; numéros de
+    ligne jusqu'à 9\,999 ; au plus 255~sprites et 255~frames par sprite ;
+    abscisse ramenée à l'octet (8, 4, 2 ou 1~pixel) ; pas de découpage aux
+    bords ; \texttt{Z=USR(B+6,101)} à rappeler après tout nouveau
+    \texttt{GRAPHICS} ; la routine ne vérifie que la longueur des lignes
+    de la page, pas son nombre de couleurs ; valeur 0 ou~1 rendue par
+    \texttt{USR(B,0)}, aucun message ; livré en texte seulement, à taper
+    \textbf{lentement} ; chargement des \texttt{DATA} lent (71 à
+    81~secondes pour 824~octets en hexadécimal, 23,5 en décimal) ; attente
+    de l'exemple approximative ; Enterprise~64, exemple sans tampon,
+    saisie à la main, enregistrement et grands programmes non essayés.
 \end{itemize}
 
 \section{Dépannage}
@@ -7940,10 +8842,12 @@ erreur : export non pris en charge : le bloc &A500–&A98A dépasse HIMEM (&A67B
     \id{sw-hires}, ni un projet SAM Coupé en \id{sw-mode1} à
     \id{sw-mode4}, ni un projet Thomson MO5, TO7/70, TO8 ou TO9 dans un
     mode de \id{thomson-basic}, ni un projet DAI en 352, 176 ou
-    88~points : pour le CPC Plus, la double haute
+    88~points, ni un projet Enterprise en mode PIXEL ou LPIXEL : pour le
+    CPC Plus, la double haute
     résolution de l'Apple~//e (\id{sw-dhgr}), le TO7 d'origine
-    (\id{sw-attr8x1-to7}) et les 528~points du DAI (\id{sw-528-16},
-    \id{sw-528-4}), ils ne sont pas disponibles ; pour une autre
+    (\id{sw-attr8x1-to7}), les 528~points du DAI (\id{sw-528-16},
+    \id{sw-528-4}) et le mode ATTRIBUTE de l'Enterprise (\id{sw-attr}),
+    ils ne sont pas disponibles ; pour une autre
     machine, ils sont prévus.
 \end{description}
 
@@ -8804,4 +9708,108 @@ erreur : export non pris en charge : option « adresse » inconnue de « dai-bas
     hexadécimales est lent sur le DAI (27~secondes pour 508~octets) ;
     \lstinline{--opt data=decimal} le divise par trois, au prix d'un
     texte plus long (section~\ref{sec:basic-dai-options}).
+\end{description}
+
+\paragraph{Spécifique à l'Enterprise.}
+\label{sec:basic-ep-depannage}
+\begin{description}
+  \item[\enquote{ERREUR DATA 3}] La somme des octets de la
+    \textbf{troisième} ligne de données (et non de la ligne~3 du
+    programme : le nombre affiché est un rang) ne correspond pas ; avec
+    le programme de la section~\ref{sec:basic-ep-programme}, c'est la
+    ligne~610. Corrigez-la d'après le \fichier{.bas} exporté, puis
+    \texttt{RUN}. C'est souvent une touche perdue pendant la saisie
+    (ci-dessous).
+  \item[Des caractères ou des lignes manquent après la saisie] Les
+    premières frappes après le démarrage sont perdues, et une saisie trop
+    rapide n'a pas été essayée. Attendez quelques secondes avant de
+    taper, puis après chaque \kbd{Entrée} (la vérification attend
+    1,5~seconde, et 0,05~seconde après chaque autre caractère), ne collez
+    pas le texte d'un bloc sans pause, et vérifiez par \texttt{LIST} ce
+    qui a été reçu (section~\ref{sec:basic-ep-charger}).
+  \item[\enquote{Not understood}] Une ligne a une instruction après
+    \texttt{READ} ou \texttt{RESTORE} (séparateur \texttt{:}), ce que
+    l'IS-BASIC refuse. Les lignes exportées n'en ont pas : c'est une
+    ligne ajoutée ou deux lignes collées faute de retour chariot.
+    Coupez-la.
+  \item[\enquote{Insufficient ALLOCATE space} à la ligne
+    \texttt{ALLOCATE}] La zone demandée ne tient pas. Sur l'Enterprise~128
+    de MAME, l'export ne demande jamais plus que les 11\,000~octets
+    acceptés ; sur une autre configuration (Enterprise~64, extensions),
+    non essayée, la limite peut être plus basse : exportez moins de
+    frames, de sprites ou de tampons.
+  \item[\enquote{PAGE GRAPHIQUE INCONNUE}] \texttt{Z=USR(B+6,101)} a
+    rendu~0 : EXOS a refusé la fonction spéciale sur le canal~101, ou les
+    lignes de la page n'ont pas la longueur du mode exporté (ligne
+    \texttt{GRAPHICS} modifiée, \texttt{LORES} au lieu de
+    \texttt{HIRES} ou l'inverse). Remettez la ligne exportée, ou
+    réexportez le projet dans le mode voulu.
+  \item[\id{ep-basic} n'est pas proposé] Le projet est en mode ATTRIBUTE
+    (\id{sw-attr}), pour lequel aucun \texttt{GRAPHICS} n'a été essayé ;
+    l'export répond \enquote{\texttt{« Enterprise : programme IS-BASIC
+    (routine en DATA, USR) » ne prend pas en charge Enterprise 64/128 /
+    Logiciel, ATTRIBUTE (320×256, 16 couleurs, 2 par cellule 8×1)}}
+    (sortie réelle). Convertissez le projet vers un mode PIXEL ou LPIXEL
+    (\menu{Machine}{Convertir…}), en tenant compte des pertes annoncées
+    (section~\ref{sec:conv-enterprise}).
+  \item[\enquote{\ldots{} plus grand que la page de GRAPHICS (80 ×
+    180)}] Le sprite a plus de 180~lignes : le profil en admet 256, mais
+    la page du BASIC n'en a que 180. Sortie réelle pour un sprite de
+    16×181~pixels en \id{sw-pixel4} :
+\begin{lstlisting}
+$ sprite-cli export g16x181.rsprite --format ep-basic --out o
+erreur : export non pris en charge : sprite 0 : 4 octet(s) × 181 ligne(s), plus grand que la page de GRAPHICS (80 × 180)
+\end{lstlisting}
+    Réduisez sa hauteur à 180~lignes au plus.
+  \item[\enquote{bloc de N octets : la zone d'ALLOCATE de l'IS-BASIC en
+    admet 11000}] Le bloc, tampons compris, dépasse 11\,000~octets.
+    Exportez moins de frames (\lstinline{--opt frames=}) ou de sprites,
+    moins de tampons (\lstinline{--opt fonds=}), ou des sprites plus
+    petits. Sortie réelle, sprite de 128×112~pixels en \id{sw-pixel4} :
+\begin{lstlisting}
+$ sprite-cli export g128x112.rsprite --format ep-basic --out o
+erreur : export non pris en charge : bloc de 11389 octets : la zone d'ALLOCATE de l'IS-BASIC en admet 11000 (réduire frames, sprites ou tampons)
+\end{lstlisting}
+  \item[\enquote{option « adresse » inconnue de « ep-basic »}] C'est
+    normal : l'adresse du bloc est donnée par l'IS-BASIC à l'exécution.
+    Sortie réelle :
+\begin{lstlisting}
+$ sprite-cli export balle.rsprite --format ep-basic --out x --opt adresse=1000
+erreur : export non pris en charge : option « adresse » inconnue de « ep-basic » (options : ligne, pas, exemple, data, frames, fonds)
+\end{lstlisting}
+  \item[\enquote{numéros de ligne au-delà de 9999}] L'IS-BASIC refuse
+    les numéros au-delà de 9\,999. Diminuez \id{ligne} ou \id{pas}, ou
+    le nombre de frames (sorties réelles : \lstinline{--opt ligne=10000}
+    donne \enquote{option ligne : 10000 hors de 1–9999} ; le sprite de
+    128×104~pixels en \texttt{DATA} décimales avec
+    \lstinline{--opt pas=20}, \enquote{numéros de ligne au-delà de 9999
+    (réduire -{}-opt ligne= ou -{}-opt pas=, ou les frames)}).
+  \item[Le sprite ne s'affiche pas (\texttt{USR(B,0)} rend~1)] Vérifiez
+    les paramètres (\texttt{B+9} à \texttt{B+14}), les numéros à partir
+    de~0, $x$ en pixels découpé en \texttt{B+10} (poids
+    \textbf{faible}) et \texttt{B+11} (poids fort), $y$ depuis le haut
+    de la page, et que le sprite tient entièrement dans la page
+    (180~lignes ; section~\ref{sec:basic-ep-appel}). Vérifiez aussi que
+    \texttt{Z=USR(B+6,101)} a été appelé après le dernier
+    \texttt{GRAPHICS} et a rendu une valeur non nulle.
+  \item[Le sprite apparaît ailleurs, ou avec de mauvaises couleurs] La
+    page a été rouverte par un \texttt{GRAPHICS} sans nouveau
+    \texttt{Z=USR(B+6,101)}, ou par un \texttt{GRAPHICS} d'un autre
+    nombre de couleurs que celui de l'export ; ou la palette a été
+    changée (\texttt{SET PALETTE}, \texttt{SET BIAS}). Remettez les
+    lignes exportées (section~\ref{sec:basic-ep-appel}).
+  \item[Le décor disparaît, ou la restauration remet un ancien sprite]
+    L'octet \texttt{B+14} reste d'un appel à l'autre : tant qu'il désigne
+    un tampon, chaque \texttt{Z=USR(B,0)} y sauve le fond et écrase le
+    décor gardé si l'on n'a pas restauré (\texttt{Z=USR(B+3,0)})
+    entre-temps. Remettez \texttt{POKE B+14,255} pour l'affichage
+    simple.
+  \item[L'exemple efface toute la page à chaque frame] Le programme a été
+    exporté avec \texttt{fonds=0} : l'exemple rouvre la page par
+    \texttt{GRAPHICS} à chaque frame (section~\ref{sec:basic-ep-exemple}).
+    Réexportez sans cette option pour restaurer le fond à la place.
+  \item[Le chargement est très long] Le décodage des \texttt{DATA}
+    hexadécimales est lent (71 à 81~secondes pour 824~octets) ;
+    \lstinline{--opt data=decimal} le divise par trois environ, au prix
+    d'un texte plus long (section~\ref{sec:basic-ep-options}).
 \end{description}

@@ -153,6 +153,11 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     et 88~points, en 16 comme en 4~couleurs, pas pour les modes de
     528~points (\id{sw-528-16}, \id{sw-528-4}), qu'aucun \texttt{MODE}
     du BASIC n'ouvre (section~\ref{sec:basic-dai}).
+  \item[\id{ep-basic} n'est pas proposé]
+    Le programme IS-BASIC de l'Enterprise est proposé pour les huit modes
+    PIXEL et LPIXEL (2, 4, 16 et 256~couleurs), pas pour le mode ATTRIBUTE
+    (\id{sw-attr}), pour lequel aucune instruction \texttt{GRAPHICS} n'a
+    été essayée (section~\ref{sec:basic-ep}).
   \item[Programme BASIC Thomson : \enquote{?OM Error}, menu, caractère
     perdu] Le programme demande le BASIC~1.0 (touche~2 du menu du TO8,
     touche~4 du TO9) ; avec la simulation du clavier de dcmoto, un
@@ -720,8 +725,9 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     vasmx86\_std pour la cible \texttt{vga} ; mame, vasmarm\_std et les ROM
     \fichier{aa310.zip} et \fichier{archimedes\_keyboard.zip} pour la cible
     \texttt{archimedes} ; mame et la ROM \fichier{ep128.zip} pour la cible
-    \texttt{enterprise}) ainsi que \texttt{Xephyr}, nécessaire à toutes les
-    cibles sauf \texttt{enterprise}, et lancez la commande dans une session graphique
+    \texttt{enterprise}, plus unzip, zip et la cartouche IS-BASIC pour la
+    cible \texttt{ep-basic}) ainsi que \texttt{Xephyr}, nécessaire à toutes
+    les cibles sauf \texttt{enterprise} et \texttt{ep-basic}, et lancez la commande dans une session graphique
     (section~\ref{sec:verif-emulateur}). Les messages
     \enquote{image TOS introuvable}, \enquote{dcmoto introuvable},
     \enquote{Oricutron introuvable}, \enquote{\ldots{} introuvable (variable
@@ -793,6 +799,16 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     une copie dans
     \fichier{target/\allowbreak verify-cache/\allowbreak dai/\allowbreak roms/} :
     supprimez-la si vous changez de ROM.
+  \item[\id{sprite-verify ep-basic} : \enquote{cartouche IS-BASIC
+    introuvable}] La cible demande, en plus de \fichier{ep128.zip}, la
+    cartouche IS-BASIC~2.1, que MAME ne fournit pas : placez l'archive
+    TOSEC \enquote{BASIC Interpreter v2.1 (1985)(Intelligent
+    Software)[a].zip} sous \fichier{\textasciitilde/Emulations/ElanEnterprise}
+    ou \fichier{\textasciitilde/Téléchargements}, ou désignez son
+    répertoire par \texttt{EP\_CARTPATH} ; l'outil en tire
+    \fichier{ep64\_cart/basic.zip} (outils \texttt{unzip} et
+    \texttt{zip}) et refuse une ROM d'un autre CRC que \texttt{683cf455}
+    (section~\ref{sec:basic-ep-charger}).
   \item[\id{sprite-verify ql} : \enquote{sQLux introuvable (variable SQLUX)}]
     Installez sQLux \cite{sqlux} et désignez son exécutable par la
     variable \texttt{SQLUX}, ou placez-le dans le \texttt{PATH}. Le
@@ -1353,7 +1369,11 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     d'origine non proposé) et le DAI en 352, 176 et 88~points
     (\id{dai-basic} ; BASIC~V1.1, texte seulement, à taper lentement ;
     image de 256~lignes en 352~points ; chargement des \texttt{DATA}
-    lent) ; pas encore pour le CPC Plus, les 528~points du DAI, la
+    lent) et l'Enterprise en modes PIXEL et LPIXEL (\id{ep-basic} ;
+    cartouche IS-BASIC, texte seulement, à taper lentement ; page de
+    180~lignes ; bloc de 11\,000~octets au plus ; chargement des
+    \texttt{DATA} lent) ; pas encore pour le CPC Plus, les 528~points du
+    DAI, le mode ATTRIBUTE de l'Enterprise, la
     double haute résolution de l'Apple~//e ni les autres machines, ni pour
     ugBASIC. Familles A, B et~C : pas de
     découpage aux bords ; sauvegarde du fond par 0 à 16 tampons (option
