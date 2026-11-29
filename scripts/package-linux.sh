@@ -9,6 +9,10 @@
 #   SHA256SUMS                                   sommes de contrôle.
 #
 # Prérequis : cargo (Rust >= 1.88), git, strip, readelf (binutils), tar.
+# Avec zig et cargo-zigbuild (`cargo install --locked cargo-zigbuild`), les
+# binaires sont liés pour une glibc ancienne (GLIBC_CIBLE, 2.31 par défaut :
+# Debian 11, Ubuntu 20.04 et suivantes) ; sans eux, compilation native
+# (glibc du système de compilation, 2.39 sous Ubuntu 24.04).
 # Les manuels PDF suivis par git (docs/*/main.pdf) sont repris tels quels :
 # lancer scripts/build-manuals.sh avant si les sources LaTeX ont changé.
 #
@@ -28,12 +32,22 @@ if [[ -n "$(git status --porcelain)" ]]; then
   echo "les binaires les incluent, l'archive des sources (git archive) non." >&2
 fi
 
-cargo build --release -p sprite-app -p sprite-cli
+GLIBC_CIBLE="${GLIBC_CIBLE:-2.31}"
+if command -v zig >/dev/null 2>&1 && cargo zigbuild --help >/dev/null 2>&1 && [[ "$ARCH" == x86_64 ]]; then
+  TRIPLE="x86_64-unknown-linux-gnu"
+  cargo zigbuild --release --target "$TRIPLE.$GLIBC_CIBLE" -p sprite-app -p sprite-cli
+  BUILT="target/$TRIPLE/release"
+  echo "Binaires liés par zig pour la glibc $GLIBC_CIBLE."
+else
+  echo "zig ou cargo-zigbuild absent : compilation native (glibc du système)." >&2
+  cargo build --release -p sprite-app -p sprite-cli
+  BUILT="target/release"
+fi
 
 rm -rf "$STAGE"
 mkdir -p "$STAGE/bin" "$STAGE/share/doc" "$STAGE/share/applications" "$STAGE/share/icons"
 for bin in sprite-editor sprite-cli; do
-  install -m 755 "target/release/$bin" "$STAGE/bin/"
+  install -m 755 "$BUILT/$bin" "$STAGE/bin/"
   strip "$STAGE/bin/$bin"
 done
 

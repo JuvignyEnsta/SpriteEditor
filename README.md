@@ -73,8 +73,9 @@ sans droits administrateur) et l'archive des sources du commit courant,
 avec leurs sommes SHA-256. Le `README.md` de l'archive
 ([`packaging/linux/README.md`](packaging/linux/README.md)) liste les paquets
 d'exécution par distribution (Debian/Ubuntu, Fedora, Arch), la glibc
-demandée (2.39 pour l'éditeur compilé sous Ubuntu 24.04, sinon compiler
-depuis les sources) et, à titre facultatif, les assembleurs et émulateurs :
+demandée (2.30 avec zig et `cargo-zigbuild`, qui lient pour la glibc 2.31 ;
+2.39 en compilation native sous Ubuntu 24.04 ; sinon compiler depuis les
+sources) et, à titre facultatif, les assembleurs et émulateurs :
 ils ne servent pas à l'édition ni à l'export.
 
 ## Compilation, exécution, tests

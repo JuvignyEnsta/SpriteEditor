@@ -19,24 +19,24 @@ Cette archive contient :
 | `install.sh`, `uninstall.sh` | installation et désinstallation |
 | `GLIBC_MINIMUM` | version de la glibc demandée par les binaires |
 
-Binaires x86-64 (64 bits). Pour une autre architecture, compilez depuis
-les sources (plus bas).
+Binaires x86-64 (64 bits), compilés sous Ubuntu 24.04 et liés par zig
+pour une glibc ancienne. Pour une autre architecture, compilez depuis les
+sources (plus bas).
 
 ## 1. Vérifier la compatibilité
 
-Les binaires sont compilés sous Ubuntu 24.04. Ils demandent une **glibc
-récente** : la version exacte est dans le fichier `GLIBC_MINIMUM` (2.39
-pour l'éditeur, 2.34 pour `sprite-cli` au moment de l'empaquetage).
+Les binaires demandent la **glibc 2.30 ou plus récente** (version exacte
+dans le fichier `GLIBC_MINIMUM` ; ils sont liés par zig pour la glibc 2.31).
 
 ```sh
 ldd --version | head -1      # affiche la version de la glibc du système
 ```
 
-Distributions qui conviennent (glibc ≥ 2.39) : Ubuntu 24.04 et suivantes,
-Debian 13 « Trixie », Fedora 40 et suivantes, Linux Mint 22, openSUSE
-Tumbleweed, Arch Linux et Manjaro à jour. Sur une distribution plus
-ancienne (Debian 12, Ubuntu 22.04…), compilez depuis les sources (§ 5) :
-c'est simple et ne demande que Rust.
+Distributions qui conviennent : Ubuntu 20.04 et suivantes, Debian 11
+« Bullseye » et suivantes, Linux Mint 20 et suivantes, Fedora 32 et
+suivantes, Rocky, Alma et Red Hat Enterprise Linux 9, Arch Linux et
+Manjaro à jour. Sur une distribution plus ancienne (Debian 10, Ubuntu
+18.04, RHEL 8…), compilez depuis les sources (§ 5).
 
 ## 2. Paquets à installer
 
@@ -161,7 +161,7 @@ fournies : utilisez celles que vous possédez légalement.
 
 ## 7. Dépannage
 
-- **« version `GLIBC_2.39' not found »** : glibc trop ancienne ;
+- **« version `GLIBC_2.xx' not found »** : glibc trop ancienne ;
   compilez depuis les sources (§ 5).
 - **La fenêtre ne s'ouvre pas** (erreur OpenGL, EGL ou « no display ») :
   installez les paquets du § 2 ; sur une machine virtuelle, activez
