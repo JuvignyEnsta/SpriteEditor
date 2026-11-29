@@ -181,7 +181,13 @@ n'appelle le code machine que sans paramètre, celui des Thomson (bloc
 indépendant de la position, table à décalages, placé sous le haut de la
 mémoire relevé dans l'émulateur ; paramètres posés par \code{POKE}
 après deux points d'entrée ; programme en texte tapé par l'émulateur
-pour la vérification ; section~\ref{sec:basic-thomson-tests}). La
+pour la vérification ; section~\ref{sec:basic-thomson-tests}) ; quand
+le processeur n'a que des adresses absolues et que la place utilisable
+ne dépend que du mode, celui du DAI (préambule assemblé à une adresse
+fixe par résolution, données placées dessous et repérées par un
+en-tête, sans relogement ; faits du BASIC relevés dans l'émulateur par
+vidage de la mémoire ; chargement en mode texte avant l'écran graphique
+plein écran ; section~\ref{sec:basic-dai-tests}). La
 première tranche de la proposition
 (\fichier{docs/requirements/proposition-export-basic.md}, §~4) étant
 faite, une nouvelle machine se choisit parmi celles que l'utilisateur
@@ -679,7 +685,23 @@ sprites logiciels : un sprite matériel ne touche pas l'écran.
     mesurée près de la limite), livrable en texte seulement (ni cassette
     ni disquette), délai de l'exemple par boucle vide non mesuré
     (sections~\ref{sec:basic-thomson-memory}
-    et~\ref{sec:basic-thomson-verif}) ;
+    et~\ref{sec:basic-thomson-verif}) ; sur le DAI (famille~A
+    seulement), pas de 528~points (aucun \code{MODE} graphique du
+    BASIC), $x$ arrondi au champ (8~points), aucun découpage aux bords
+    (sprite qui déborde refusé), sprite de plus de 255~lignes refusé en
+    352~points (l'éditeur en admet 260 ; de 257 à 260, \enquote{plus
+    grand que l'image du BASIC}, à 256, \enquote{trop grand}), préambule prévu pour le plein
+    écran (appel sous \code{MODE nA} non prévu), place du programme
+    estimée sur son texte (non mesurée près de la limite), chargement
+    hexadécimal trois fois plus lent que le décimal, saisie qui perd les
+    frappes sans attente après chaque retour chariot (la vérification
+    elle-même a échoué une fois sur deux cas, d'où l'attente après chaque
+    caractère et la reprise unique d'un cas en échec, ajoutées le
+    29~novembre 2026 ; la vérification complète, relancée le 29~novembre 2026 avec ces mesures, a réussi les sept cas au premier essai (0~champ différent, bloc intact, exemple sans erreur)), livrable en texte
+    seulement (ni cassette ni disquette), délai de l'exemple calculé sur
+    la vitesse d'une boucle vide, sans le temps d'affichage
+    (sections~\ref{sec:basic-dai-memory}, \ref{sec:basic-dai-mame}
+    et~\ref{sec:basic-dai-verif}) ;
   \item interface uniquement en français, chaînes écrites en dur dans le code
     (pas de mécanisme d'internationalisation) ;
   \item pas d'intégration continue (section~\ref{sec:ci}).
@@ -1006,6 +1028,45 @@ jour, sans changement du code exécuté :
     relevé dans dcmoto (commentaire de module, description de
     l'exporteur) ; il y est maintenant \emph{supposé}, comme dans
     \code{[thomson-basic]} (section~\ref{sec:basic-thomson-memory}).
+\end{itemize}
+
+Constatés pendant la rédaction de la partie DAI de l'export BASIC
+(29~novembre 2026) et \textbf{corrigés} dans le code le même jour :
+\begin{itemize}
+  \item la description de l'exporteur \code{dai-basic}
+    (\code{DaiBasic::description}, reprise dans la partie
+    \enquote{Format} du manifeste et par \code{sprite-cli exporters})
+    annonçait \enquote{88, 176 ou 352 points sur 53, 106 ou 212 lignes},
+    c'est-à-dire les écrans de \code{MODE nA} et du mode direct, alors
+    que le programme travaille sur le plein écran d'exécution
+    (\code{Resolution::lines}, \code{REM} \enquote{Y 0-255}, contrôles du
+    préambule), conformément à \code{[dai-basic]}
+    (section~\ref{sec:basic-dai-memory}) ; elle annonce maintenant
+    \enquote{88, 176 ou 352 points sur 65, 130 ou 256 lignes} ;
+  \item \code{dai\_basic\_export} ne bornait la taille d'un sprite qu'à la
+    conversion de sa largeur en champs et de sa hauteur en octet : en
+    352~points, où le profil admet 260~lignes, un sprite de 257 à
+    260~lignes recevait le message \enquote{\texttt{sprite « … » trop
+    grand}}, qui ne disait pas la limite (la borne de \code{blob} à
+    l'image du \code{MODE} n'était pas atteignable par l'export) ; la
+    fonction compare maintenant, avant l'encodage, la taille du sprite à
+    l'image du \code{MODE} (\enquote{\texttt{plus grand que l'image du
+    BASIC en MODE n (W×H)}}, section~\ref{sec:basic-dai-archi}). Un
+    sprite d'exactement 256~lignes, qui tient dans l'image, reste refusé
+    par la conversion en octet (\enquote{\texttt{trop grand}}) ;
+  \item la rustdoc du test \code{basic::dai::tests::code\_matches\_sjasmplus}
+    affirmait qu'\enquote{à une autre origine, seuls les octets d'adresses
+    internes changent (contrôle de la source)}, alors que le test
+    n'assemble qu'à \code{Resolution::org()} ; elle ne prétend plus rien
+    sur une autre origine (l'affirmation reste exacte : 66 ou 65~octets
+    forts changent à $B - \hex{100}$, contrôle fait à la main,
+    section~\ref{sec:basic-dai-variants}, mais non testée) ;
+  \item la rustdoc de \code{PROGRAM\_START} disait \enquote{\code{\&02A1}
+    après \code{NEW}}, alors que \code{[dai-basic]} donne
+    \hex{\&029F} pour le pointeur du début du programme et
+    \hex{\&02A1} pour celui de sa fin (qui coïncident après
+    \code{NEW}) ; elle cite maintenant le pointeur \hex{\&029F} (la
+    valeur \hex{\&03EC} n'était pas en cause).
 \end{itemize}
 
 \section{Feuille de route}
@@ -1464,7 +1525,21 @@ un serveur Xephyr commun) et, du \textbf{jalon~5} (en cours d'après le
     72~exporteurs ; 4~tests de plus, 378 au total (exécution du
     29~novembre 2026 sans \crate{sprite-verify}, dont le nombre de tests
     est inchangé) (sections~\ref{sec:basic-thomson-archi},
-    \ref{sec:basic-thomson-tests} et~\ref{sec:basic-thomson-verif}).
+    \ref{sec:basic-thomson-tests} et~\ref{sec:basic-thomson-verif}) ;
+  \item export BASIC~V1.1 du DAI (29~novembre 2026, commit
+    \code{9a612ec}, ADR-050) : \code{dai-basic} (\code{POKE B+6} à
+    \code{B+11}, puis \code{CALLM B} ; \code{CALLM B+3} restaure le
+    fond), \code{MODE 1} à~6 (88, 176 et 352~points, 16 et 4~couleurs,
+    \code{COLORG}), sauvegarde du fond comprise ; préambule 8080
+    \code{da} à adresse fixe par résolution, en trois variantes
+    contrôlées par sjasmplus \code{-{}-i8080}, sans relogement ; faits du
+    BASIC~V1.1 relevés dans MAME ; programme en texte, chargé en mode
+    texte, tapé par \code{natkeyboard} pour la vérification, 0~champ
+    différent dans sept cas ; 73~exporteurs ; 5~tests de plus, soit
+    383 au total ($378 + 5$ ; tests DAI exécutés le 29~novembre 2026,
+    pas de nouvelle exécution complète sur ce seul commit)
+    (sections~\ref{sec:basic-dai-archi}, \ref{sec:basic-dai-tests}
+    et~\ref{sec:basic-dai-verif}).
 \end{itemize}
 
 Restent pour le jalon~5, d'après le \fichier{README.md} et l'état réel du
@@ -1550,7 +1625,10 @@ code :
     3~paramètres, SAM Coupé réel ; BASIC~1.0 du TO7/70 (cartouche
     BASIC dans un émulateur qui la fournit, ou machine réelle ; haut de la
     mémoire à relever), programme Thomson proche des limites de mémoire,
-    Thomson réels ; décodeur indépendant des \fichier{.iff} HAM8 (ou
+    Thomson réels ; programme BASIC du DAI chargé depuis une cassette
+    émulée, proche des limites de mémoire, ou sur DAI réel, saisie
+    automatique plus robuste (attente sur l'état du BASIC plutôt qu'un
+    délai fixe) ; décodeur indépendant des \fichier{.iff} HAM8 (ou
     \code{ilbmtoppm} corrigé) ; instantanés
     pour vérification manuelle dans Retro Virtual Machine.
   \item[Exports BASIC] la première tranche de la proposition (§~4) est
@@ -1566,13 +1644,14 @@ code :
     puis le SAM Coupé (familles~A et~B, MODE~1 à~4,
     section~\ref{sec:basic-sam-archi}), puis les Thomson (famille~A,
     MO5, TO7/70, TO8 et TO9, section~\ref{sec:basic-thomson-archi} ; le
-    TO7 d'origine n'est pas proposé).
+    TO7 d'origine n'est pas proposé), puis le DAI (famille~A, \code{MODE
+    1} à~6, section~\ref{sec:basic-dai-archi}).
     Restent la double haute
     résolution de l'Apple //e en BASIC (effacement de la page auxiliaire
     par une routine du bloc), plans combinés par OU des scènes MSX2 dans la
     famille~D, vérification du QL sous la ROM JS de Sinclair (seule Minerva
     l'a été) et de l'Apple //e avec le DOS~3.3 chargé ; puis, à la
-    demande, Enterprise, DAI, Archimedes, PC, Next,
+    demande, Enterprise, Archimedes, PC, Next,
     Atari ST, Amiga et TI-99/4A ; famille~C par ugBASIC pour ses cibles ;
     CPC Plus (sprites de l'ASIC) ;
     saisie des options dans la boîte d'export de l'application ;

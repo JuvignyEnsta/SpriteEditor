@@ -1,0 +1,185 @@
+% Export BASIC V1.1 du DAI (famille A) : chaîne d'export, mémoire du BASIC
+% pendant le chargement (mode texte) et après MODE, disposition du bloc à
+% adresse fixe, liste d'affichage créée par MODE et déroulement du
+% programme. Sources : crates/sprite-formats/src/export.rs (DaiBasic,
+% dai_basic_export), basic/dai.rs (DA_STUB, DA_88, DA_176, DA_352,
+% IMAGE_TOP, DA_HEADER_AT, PROGRAM_START, TEXT_SCREEN_BOTTOM, Resolution,
+% blob, program), asm.rs (dai_draw_routine) ; pointeurs, géométrie de MODE
+% et valeurs de &02A5 : section [dai-basic] de docs/hardware/verification.md
+% (relevés dans MAME 0.264). Décalages des étiquettes : table des symboles
+% de sjasmplus --i8080 (fichier .sym) pour « org » Resolution::org() suivi
+% de Resolution::source(), binaires identiques à DA_88, DA_176 et DA_352 ;
+% entre parenthèses, le décalage en 352 points s'il diffère (5 octets de
+% moins à partir de da_bad). Mémoire hors échelle.
+\begin{tikzpicture}[
+    step/.style={draw, rounded corners=2pt, fill=classhead, align=center,
+      font=\scriptsize, text width=#1, minimum height=1.1cm},
+    step/.default=2.9cm,
+    outf/.style={draw, rounded corners=2pt, fill=traithead, align=center,
+      font=\scriptsize, text width=3.6cm, minimum height=0.5cm},
+    arr/.style={-{Stealth[length=4pt]}, thick},
+    mem/.style={draw, font=\tiny, align=center, minimum height=0.9cm,
+      inner sep=1pt, anchor=south west},
+    adr/.style={font=\tiny\ttfamily, anchor=north, inner sep=1pt},
+    blk/.style={draw, font=\tiny, align=center, minimum height=0.95cm,
+      inner sep=1pt, anchor=south west},
+    flow/.style={draw, rounded corners=2pt, align=center, font=\scriptsize,
+      text width=#1, minimum height=0.8cm},
+    flow/.default=3.0cm,
+    note/.style={font=\tiny, align=left, inner sep=1pt}]
+
+  % ---------------------------------------------------------------- chaîne
+  \node[step=2.4cm] (p0) at (1.3,16.6) {projet conforme\\\texttt{run\_export\_with}\\(options vérifiées)};
+  \node[step=3.8cm] (p1) at (5.1,16.6) {\texttt{dai\_basic\_export}\\\texttt{layout}, \texttt{Resolution::from\_fields}\\frames \texttt{dai-linear} ;\\4~couleurs : registres du 1\textsuperscript{er} sprite};
+  \node[step=4.6cm] (p2) at (9.8,16.6) {\texttt{basic::dai::program}\\\texttt{blob} : préambule de la résolution en $B$,\\table et frames dessous, tampons encore\\dessous ; texte en hex. et en déc.\\$\to$ le plus court (en caractères)};
+  \node[outf] (o1) at (15.2,17.1) {\texttt{<base>.bas} (texte, majuscules)};
+  \node[outf] (o2) at (15.2,16.1) {manifeste (appel, bloc, tampons)};
+  \draw[arr] (p0) -- (p1);
+  \draw[arr] (p1) -- (p2);
+  \foreach \o in {o1,o2} \draw[arr] (p2.east) -- (\o.west);
+
+  % ------------------------------------------- mémoire pendant le chargement
+  \node[font=\footnotesize\bfseries, anchor=south west] at (0,14.75)
+    {Mémoire du BASIC~V1.1 pendant le chargement (mode texte, hors échelle)};
+  \foreach \x/\w/\t/\f in {
+      0.00/1.60/{tas\\(256 octets)}/notebg,
+      1.60/3.20/{programme BASIC,\\variables (\texttt{\&02A3})}/traithead,
+      4.80/2.10/{libre\\($\geq 256$ octets)}/white,
+      6.90/1.40/{tampons\\(non chargés)}/white,
+      8.30/2.10/{table, frames}/traithead,
+      10.40/2.20/{préambule \texttt{da}\\et routines}/classhead,
+      12.60/1.30/{libre}/white,
+      13.90/3.10/{écran du mode texte\\jusqu'à \texttt{\&BFFF}}/warnbg} {
+    \pgfmathsetmacro{\tw}{\w-0.04}
+    \node[mem, minimum width=\w cm, text width=\tw cm, fill=\f] at (\x,13.75) {\t};
+  }
+  \node[mem, minimum width=5.70cm, minimum height=0.9cm, draw=black, very thick, fill=none] at (6.90,13.75) {};
+  \node[adr] at (0.00,13.75) {\&02EC};
+  \node[adr] at (1.60,13.75) {\&03EC};
+  \node[adr] at (6.90,13.75) {\texttt{slots\_at}};
+  \node[adr] at (8.30,13.75) {\texttt{table\_at}};
+  \node[adr] at (10.40,13.75) {$B$};
+  \node[adr, text width=2.3cm, align=center] at (12.60,13.75) {\texttt{block\_end}\\\&B350, \&A65C, \&63B8};
+  \node[adr, anchor=north west] at (13.92,13.75) {\&B350};
+  \node[note, anchor=north west, text width=6.4cm] at (0.0,13.15)
+    {avant le chargement : \texttt{IF PEEK(\#2A3)+256*PEEK(\#2A4)>}
+     \texttt{slots\_at}$-256$ \texttt{THEN PRINT "PROGRAMME TROP GROS"} ;
+     à l'export, \texttt{blob} refuse un bloc qui descendrait sous
+     \texttt{PROGRAM\_START} (\&03EC), \texttt{program} un texte
+     $+ 1\,024 >$ \texttt{slots\_at} $-$ \&03EC.};
+  \node[note, anchor=north west, text width=7.0cm] at (7.0,13.15)
+    {bloc (cadre épais) fini juste sous \texttt{block\_end} $=$
+     $\min(\text{\&02A5 du mode avec fenêtre de texte}, \text{\&B350})$ ;
+     $B$ $=$ \texttt{block\_end} $-$ taille du code, \textbf{fixe} par
+     résolution : \&B1B8 (88~points), \&A4C4 (176), \&6225 (352).};
+
+  % ------------------------------------------------- mémoire après MODE n
+  \node[font=\footnotesize\bfseries, anchor=south west] at (0,11.55)
+    {Après \texttt{MODE} $n$ (exécution : plein écran) : l'écran graphique descend jusqu'à \texttt{\&02A5}, au-dessus du bloc};
+  \foreach \x/\w/\t/\f in {
+      0.00/6.90/{tas, programme, variables, libre}/traithead,
+      6.90/5.70/{bloc inchangé}/classhead,
+      12.60/0.80/{}/white,
+      13.40/3.60/{écran graphique (\texttt{MODE} $n$)\\jusqu'à \texttt{\&BFFF}}/warnbg} {
+    \pgfmathsetmacro{\tw}{\w-0.04}
+    \node[mem, minimum width=\w cm, text width=\tw cm, fill=\f] at (\x,10.55) {\t};
+  }
+  \node[adr, text width=3.4cm, align=center] at (13.40,10.55) {\&02A5 : \&B9C8, \&A884, \&65E0};
+  \node[note, anchor=north west, text width=6.6cm] at (0.0,10.05)
+    {après \texttt{MODE} : \texttt{IF PEEK(\#2A5)+256*PEEK(\#2A6)<}\texttt{block\_end}
+     \texttt{THEN MODE 0:PRINT "ECRAN TROP GRAND":STOP} ; avec
+     \texttt{MODE} $n$\texttt{A} ou en mode direct (fenêtre de texte de
+     4~lignes), \&02A5 vaut \&B7A0, \&A65C ou \&63B8 : c'est cette valeur,
+     plus basse, qui fixe \texttt{block\_end} (au plus \&B350).};
+  \node[note, anchor=north west, text width=7.6cm] at (7.0,10.05)
+    {le bloc est chargé \textbf{avant} \texttt{MODE}, en mode texte (messages
+     \texttt{ERREUR DATA} lisibles) : il doit donc finir sous l'écran texte
+     (\&B350) \emph{et} sous l'écran graphique ; il survit à un retour en
+     \texttt{MODE 0} (exemple sans tampon : effacement par \texttt{MODE}).};
+
+  % --------------------------------------------------- détail du bloc
+  \node[font=\footnotesize\bfseries, anchor=south west] at (0,8.20)
+    {Bloc : préambule \texttt{da} (339~octets, 334 en 352~points) et routines de \texttt{dai-asm} en $B$ ; décalages depuis $B$ en hexadécimal};
+  \foreach \x/\w/\o/\t/\f in {
+      0.00/1.35/{}/{tampons\\$5+2wh$ chacun}/white,
+      1.35/0.95/{}/{table\\$1+8n$}/enumhead,
+      2.30/0.95/{}/{frames}/traithead,
+      3.25/1.10/000/{\texttt{jp da\_draw}\\\texttt{CALLM} $B$}/classhead,
+      4.35/1.10/003/{\texttt{jp da\_rest}\\\texttt{CALLM} $B$+3}/classhead,
+      5.45/1.20/006/{\texttt{da\_par}\\6 octets\\$B$+6 à +11}/notebg,
+      6.65/1.15/00C/{en-tête\\7 octets\\(export)}/appnode,
+      7.80/1.05/013/{variables\\7 octets}/notebg,
+      8.85/1.20/01A/{\texttt{da\_draw}}/classhead,
+      10.05/1.00/05F/{\texttt{da\_rest}}/classhead,
+      11.05/1.00/08E/{\texttt{da\_find}}/classhead,
+      12.05/1.00/{10D (108)}/{\texttt{da\_slot}}/classhead,
+      13.05/1.00/{122 (11D)}/{\texttt{da\_copy}}/classhead,
+      14.05/1.50/{153 (14E)}/{\texttt{dai\_draw\_}\\\texttt{masked}}/traithead,
+      15.55/1.45/{179 (174)}/{\texttt{dai\_scr\_addr}}/traithead} {
+    \pgfmathsetmacro{\tw}{\w-0.04}
+    \node[blk, minimum width=\w cm, text width=\tw cm, fill=\f] at (\x,7.2) {\t};
+    \node[adr] at (\x,7.2) {\o};
+  }
+  \node[blk, minimum width=1.35cm, text width=1.31cm, dashed, fill=none] at (0.00,7.2) {};
+  \node[adr] at (17.0,7.2) {\texttt{block\_end}};
+  \node[note, anchor=north west, text width=5.6cm] at (0.0,6.75)
+    {tampons, table et frames sous $B$ : leurs adresses dépendent des
+     sprites, l'en-tête les donne (table en $B$+12, tampons en $B$+14,
+     taille d'une fiche en $B$+16, mots poids faible d'abord ; nombre de
+     tampons en $B$+18) ; les \texttt{DATA} chargent de \texttt{table\_at}
+     à \texttt{block\_end}$-1$.};
+  \node[note, anchor=north west, text width=5.0cm] at (6.1,6.75)
+    {paramètres posés par \texttt{POKE} : sprite, $x$ (poids fort, poids
+     faible), $y$, frame, tampon (255 au chargement : sans fond) ;
+     variables : \texttt{da\_data}, \texttt{da\_addr}, \texttt{da\_w},
+     \texttt{da\_h}, \texttt{da\_dir}.};
+  \node[note, anchor=north west, text width=5.6cm] at (11.4,6.75)
+    {8080 : aucune adresse relative ; les 66~opérandes internes (65 en
+     352~points) sont absolus, d'où \textbf{trois variantes} assemblées
+     chacune à son $B$ (\texttt{DA\_88}, \texttt{DA\_176},
+     \texttt{DA\_352}) et \textbf{aucun relogement}.};
+
+  % ------------------------------------------ liste d'affichage après MODE
+  \node[font=\footnotesize\bfseries, anchor=south west] at (0,5.05)
+    {Liste d'affichage créée par \texttt{MODE} (adresses décroissantes depuis \texttt{\&BFFF})};
+  \foreach \x/\w/\o/\t/\f in {
+      0.00/2.20/BFFF/{4 lignes de registres\\de 4 octets\\(\texttt{COLORG})}/notebg,
+      2.20/1.40/BFEF/{mode\\(\texttt{IMAGE\_TOP})}/enumhead,
+      3.60/1.10/BFEE/{contrôle}/enumhead,
+      4.70/1.20/BFED/{champ 0 :\\haut}/traithead,
+      5.90/1.20/BFEC/{champ 0 :\\bas}/traithead,
+      7.10/1.20/BFEB/{champ 1 :\\haut}/traithead,
+      8.30/0.70/{}/{\dots}/white,
+      9.00/2.10/{}/{ligne suivante :\\$-$24, $-$46 ou $-$90}/white} {
+    \pgfmathsetmacro{\tw}{\w-0.04}
+    \node[blk, minimum width=\w cm, text width=\tw cm, fill=\f] at (\x,4.1) {\t};
+    \node[adr] at (\x,4.1) {\o};
+  }
+  \node[note, anchor=north west, text width=5.8cm] at (11.2,5.05)
+    {octet de mode : \&83/\&03 (88~points, 65~lignes), \&91/\&11 (176,
+     130), \&A0/\&20 (352, 256) en 16/4~couleurs ; \texttt{dai\_scr\_addr}
+     (assemblée avec \texttt{DAI\_HAUT} $=$ \&BFEF) : octet haut du champ
+     $c$ de la ligne $y$ en $\text{\&BFEF} - 2 - 2c - y \times
+     \text{\texttt{DAI\_OCTETS\_LIGNE}}$.};
+
+  % --------------------------------------------------------- déroulement
+  \node[font=\footnotesize\bfseries, anchor=south west] at (0,2.75) {Déroulement du programme et appels};
+  \node[flow=2.5cm, fill=traithead] (r1) at (1.25,1.95) {\texttt{RUN} : contrôle\\\texttt{\&02A3}, chargeur\\\texttt{DATA} (mode texte)};
+  \node[flow=2.4cm, fill=traithead] (r2) at (4.1,1.95) {\texttt{MODE} $n$\\(\texttt{:COLORG a b c d}\\en 4~couleurs)};
+  \node[flow=2.4cm, fill=traithead] (r3) at (6.9,1.95) {contrôle \texttt{\&02A5} ;\\indicateurs des\\tampons à 0};
+  \node[flow=2.7cm, fill=traithead] (r4) at (9.85,1.95) {\texttt{POKE B+6} \dots{} \texttt{B+11}\\puis \texttt{CALLM B}};
+  \node[flow=2.6cm, fill=classhead] (c1) at (12.85,1.95) {\texttt{da\_find} : table,\\frame, champ $x \gg 3$,\\bords ; \texttt{dai\_scr\_addr}};
+  \node[flow=2.3cm, fill=enumhead] (d1) at (15.75,1.95) {fiche $\leftarrow$ écran\\(\texttt{da\_slot}) ;\\\texttt{dai\_draw\_masked}};
+  \node[flow=2.7cm, fill=traithead] (r5) at (9.85,0.45) {\texttt{POKE B+11,t :}\\\texttt{CALLM B+3}};
+  \node[flow=2.6cm, fill=classhead] (c2) at (12.85,0.45) {\texttt{da\_slot} ; fiche\\pleine ? \texttt{da\_copy}\\fiche $\to$ écran};
+  \node[flow=2.3cm, fill=notebg] (k) at (15.75,0.45) {\texttt{pop} \dots, \texttt{ret}\\retour au BASIC};
+  \draw[arr] (r1) -- (r2);
+  \draw[arr] (r2) -- (r3);
+  \draw[arr] (r3) -- (r4);
+  \draw[arr] (r4) -- (c1);
+  \draw[arr] (c1) -- node[note, above] {admis} (d1);
+  \draw[arr] (r5) -- (c2);
+  \draw[arr] (c2) -- (k);
+  \draw[arr] (d1) -- (k);
+  \draw[arr] (c1.south) -- node[note, left, pos=0.4, text width=1.7cm, align=right] {refusé : rien} (k.north west);
+\end{tikzpicture}

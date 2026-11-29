@@ -337,7 +337,7 @@ fn run_case(
     let cap = run.join("snap/apple2e/0000.png");
     // Capture d'une exécution précédente : effacée (absence permise).
     let _ = std::fs::remove_file(&cap);
-    let status = Command::new("timeout")
+    let status = crate::headless(&mut Command::new("timeout"))
         .args(["-k", "5", "900", "mame", "apple2e", "-sl4", "", "-sl6", ""])
         .args(["-noreadconfig", "-rompath"])
         .arg(roms)

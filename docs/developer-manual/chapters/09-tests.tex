@@ -318,7 +318,16 @@ cahier) : quatre tests de plus dans \crate{sprite-formats}
 \code{basic::thomson::tests::code\_matches\_vasm\_and\_is\_position\_independent},
 \code{export::tests::thomson\_basic\_exports},
 section~\ref{sec:basic-thomson-tests}), la cible \code{thomson-basic}
-de \crate{sprite-verify} n'ayant pas de test unitaire ;
+de \crate{sprite-verify} n'ayant pas de test unitaire ; export
+BASIC~V1.1 du DAI (29~novembre 2026, commit \code{9a612ec}, ADR-050,
+hors cahier) : cinq tests de plus dans \crate{sprite-formats}
+(\code{basic::dai::tests::geometry},
+\code{basic::dai::tests::blob\_layout},
+\code{basic::dai::tests::programs},
+\code{basic::dai::tests::code\_matches\_sjasmplus},
+\code{export::tests::dai\_basic\_exports},
+section~\ref{sec:basic-dai-tests}), la cible \code{dai-basic} de
+\crate{sprite-verify} n'ayant pas de test unitaire ;
 totaux obtenus en additionnant les lignes \code{test result} de
 \code{cargo test -{}-workspace}, mesure refaite le 25 novembre 2026 avec
 \code{rustc 1.93.0} (279 : exécution de l'auteur des modifications de
@@ -842,6 +851,7 @@ cargo run -p sprite-verify -- a2-basic   # MAME (apple2e), Applesoft saisi au cl
 cargo run -p sprite-verify -- oric-basic # Oricutron, cassette tokenisée par l'éditeur, familles A et B
 cargo run -p sprite-verify -- sam-basic  # SimCoupe, disquette .mgt tokenisée par l'éditeur, familles A et B, MODE 1 à 4
 cargo run -p sprite-verify -- thomson-basic # dcmoto (wine), BASIC 1.0 tapé par « Simuler le clavier », MO5, TO8, TO9
+cargo run -p sprite-verify -- dai-basic  # MAME (dai), BASIC V1.1 tapé par natkeyboard, MODE 1 à 6, sans fenêtre
 cargo run -p sprite-verify -- cpcplus    # cpcec -m3, ×1, ×2, ×4, modes 0, 1, 2
 cargo run -p sprite-verify -- msx1       # msxec et openMSX
 cargo run -p sprite-verify -- msx2       # msxec et openMSX
@@ -872,14 +882,15 @@ cargo run -p sprite-verify               # « all » par défaut
 \code{main} exécute les cibles demandées dans l'ordre de ses blocs
 \code{if} : spectrum, cpc, cpcplus, msx1, zx-basic, zx-boriel, msx-basic, msx-basic-bitmap, c64-basic, ql-basic, a2-basic, cpc-basic, msx2, dai, enterprise, msx2-sw,
 amiga-sw, msx2plus, turbor, msx2-or, sam, amiga, aga, archimedes, atari,
-next, sam-basic, oric-basic, oric, thomson-basic, thomson, apple2,
-apple2gs, ql, vga, c64
-(trente-six cibles,
+next, sam-basic, oric-basic, oric, dai-basic, thomson-basic, thomson,
+apple2, apple2gs, ql, vga, c64
+(trente-sept cibles,
 \code{ql}, \code{apple2} et \code{apple2gs} depuis le 26~novembre 2026,
 \code{cpc-basic}, \code{zx-basic}, \code{zx-boriel}, \code{msx-basic},
 \code{msx-basic-bitmap}, \code{c64-basic}, \code{ql-basic},
 \code{a2-basic}, \code{oric-basic}, \code{sam-basic} et
-\code{thomson-basic} depuis le 28~novembre 2026 ; il n'y a pas de cible \code{falcon} ni \code{to9} : le
+\code{thomson-basic} depuis le 28~novembre 2026, \code{dai-basic}
+depuis le 29 ; il n'y a pas de cible \code{falcon} ni \code{to9} : le
 Falcon est vérifié par la cible \code{atari}, le TO9 par la cible
 \code{thomson}, et les MODE~1 à~3 du SAM par la cible \code{sam}), puis
 arrête le serveur Xephyr (\code{capture::shutdown}) ; chaque module expose
@@ -897,17 +908,18 @@ une erreur devenant un \code{Outcome} en échec (détail préfixé par
 \code{amiga-sw}, \code{msx2plus}, \code{turbor}, \code{cpc-basic},
 \code{zx-basic}, \code{zx-boriel}, \code{msx-basic},
 \code{msx-basic-bitmap}, \code{c64-basic}, \code{ql-basic},
-\code{a2-basic}, \code{oric-basic}, \code{sam-basic} et
-\code{thomson-basic}, dont le message est repris tel quel). Le rapport est affiché
+\code{a2-basic}, \code{oric-basic}, \code{sam-basic},
+\code{thomson-basic} et \code{dai-basic}, dont le message est repris
+tel quel). Le rapport est affiché
 (\enquote{RÉUSSI} / \enquote{ÉCHEC}) et écrit dans \fichier{rapport.txt} ; le
 code de sortie vaut 0 si toutes les vérifications demandées réussissent, 1
 sinon, 2 pour un argument inconnu (le message d'usage liste les
-trente-six cibles et \code{all}, \code{msx2-sw}, \code{dai},
+trente-sept cibles et \code{all}, \code{msx2-sw}, \code{dai},
 \code{enterprise}, \code{ql}, \code{apple2}, \code{apple2gs},
 \code{cpc-basic}, \code{zx-basic}, \code{zx-boriel}, \code{msx-basic},
 \code{msx-basic-bitmap}, \code{c64-basic}, \code{ql-basic},
-\code{a2-basic}, \code{oric-basic}, \code{sam-basic} et
-\code{thomson-basic} compris). Conséquence : sans les ROM système d'un turbo~R,
+\code{a2-basic}, \code{oric-basic}, \code{sam-basic},
+\code{thomson-basic} et \code{dai-basic} compris). Conséquence : sans les ROM système d'un turbo~R,
 \code{cargo run -p sprite-verify} (\code{all}) se termine avec le
 code~1, la cible \code{turbor} échouant avant de lancer openMSX
 (section~\ref{sec:verif-msx2plus}) ; avec les ROM du FS-A1GT, fournies par
@@ -1016,7 +1028,12 @@ lancé dans le serveur Xephyr, et l'envoi de touches par XTest
 \code{python3} (avec \code{tkinter}, pour tenir le presse-papiers),
 \code{import}, \code{xwininfo} et dcmoto (\code{find\_dcmoto}, comme
 pour \code{thomson}), mais pas vasm : le bloc chargé est une constante
-de \code{basic::thomson} (section~\ref{sec:basic-thomson-verif}) ; la variable \code{AMIGA\_SW\_MODE} restreint
+de \code{basic::thomson} (section~\ref{sec:basic-thomson-verif}) ; pour
+\code{dai-basic}, \code{mame}, \code{timeout} et \fichier{dai.zip}
+comme pour \code{dai} (\code{dai::prepare\_roms}), mais ni sjasmplus
+(le bloc chargé est \code{DA\_88}, \code{DA\_176} ou \code{DA\_352}),
+ni X11, ni Xephyr : MAME tourne sans fenêtre et saisit le programme par
+son clavier naturel (section~\ref{sec:basic-dai-verif}) ; la variable \code{AMIGA\_SW\_MODE} restreint
 cette cible à un seul mode et \code{AMIGA\_SW\_ROUTINE} (\code{blitter} ou
 \code{68000}) à une seule routine ; pour \code{enterprise}, \code{mame},
 \code{sjasmplus}, \code{timeout} (coreutils) et la ROM \fichier{ep128.zip}
@@ -1053,7 +1070,14 @@ et \fichier{/media/<utilisateur>/SHARE/bios/mame}, fonction publique
 cherché dans les mêmes répertoires et copié dans
 \fichier{target/verify-cache/apple2/roms/} ; ces deux cibles n'ont besoin
 ni de X11 ni de Xephyr (sections~\ref{sec:verif-iigs}
-et~\ref{sec:verif-a2}). Un outil ou une ROM manquants
+et~\ref{sec:verif-a2}). Depuis le 29~novembre 2026, les six cibles
+MAME (\code{dai}, \code{dai-basic}, \code{apple2}, \code{a2-basic},
+\code{apple2gs} et \code{enterprise}) lancent l'émulateur par la
+fonction publique \code{headless(\&mut Command)} de \fichier{main.rs},
+qui retire \code{DISPLAY} et \code{WAYLAND\_DISPLAY} de son
+environnement et impose \code{SDL\_VIDEODRIVER=dummy} et
+\code{SDL\_AUDIODRIVER=dummy} : sans cela, MAME ouvre une fenêtre SDL
+même avec \code{-video none}. Un outil ou une ROM manquants
 donnent une erreur explicite (\enquote{\texttt{outil manquant : \dots}},
 \enquote{\texttt{FS-UAE introuvable \dots}}) et la cible échoue sans lancer
 d'émulateur.
@@ -1621,6 +1645,54 @@ section~\ref{sec:basic-thomson-verif}. Résultat consigné le
 différent} dans les six cas (110 à 160~s de frappe, de chargement et
 d'exécution). Le TO7/70 n'est pas vérifié (cartouche BASIC absente de
 dcmoto).
+
+\subsection{Programmes BASIC~V1.1 du DAI dans MAME (hors cahier)}
+\label{sec:verif-dai-basic}
+
+\fichier{dai\_basic.rs} (cible \code{dai-basic}, 29~novembre 2026,
+commit \code{9a612ec}, ADR-050) vérifie l'export \code{dai-basic} dans
+sept cas : les six modes (88, 176 et 352~points, 16 et 4~couleurs) en
+\code{DATA} hexadécimales, et \code{sw-352-16} en \code{DATA}
+décimales ; un huitième lancement exécute le programme avec exemple. Le
+programme exporté sans exemple voit son \code{END} remplacé par un saut
+vers des lignes ajoutées après les \code{DATA} : affichage sans
+sauvegarde, affichage sauvé par-dessus le premier, deux restaurations,
+affichage au centre ($x$ non multiple de~8), appels hors de l'image à
+droite et en bas, appels hors table (sprite~5, frame~7), puis le témoin
+\code{POKE B+6,77}. MAME~0.264 (pilote \code{dai}, ROM
+\fichier{dai.zip} de la cible \code{dai}) tourne sans fenêtre ni son,
+\code{-nothrottle}, lancé par la fonction \code{headless} de
+\fichier{main.rs} (\code{DISPLAY} et \code{WAYLAND\_DISPLAY} retirés,
+pilotes SDL \enquote{dummy}) ; le script Lua \code{RUN\_LUA} tape le
+texte par \code{natkeyboard} (0,05~s émulée après chaque caractère et
+1,5~s après chaque retour chariot : le BASIC perd les touches frappées
+pendant qu'il range une ligne), attend
+le témoin en $B + 6$, puis vide les 64~Kio de mémoire. Comparaisons sur
+le vidage : aucun message d'erreur dans les lignes de texte de la liste
+d'affichage ; octets de mode des lignes de l'image ; registres de
+\code{COLORG} en 4~couleurs ; bloc relu égal aux \code{DATA} (hors
+paramètres et variables du préambule) ; \textbf{octet par octet}, tous
+les champs de l'image comparés au modèle (fond relu, frame appliquée
+aux deux positions qui restent). Le rendu des champs par le générateur
+graphique relève de la cible \code{dai} (section~\ref{sec:verif-dai}).
+La procédure détaillée est section~\ref{sec:basic-dai-verif}. Résultat
+consigné le 29~novembre 2026 dans \fichier{verification.md} :
+\textbf{0~champ différent} dans les sept cas, exemple sans erreur. De
+deux exécutions refaites pour la rédaction avec la version précédente du
+script (attente après les seuls retours chariot, aucune reprise), la
+première a échoué dans deux cas sur une saisie défaillante (programme
+non lancé, puis \enquote{\texttt{ERROR LINE RUN IN LINE 40}}), la
+seconde a réussi dans les huit lancements (27,2 à 27,8~s émulées de
+\code{RUN} au témoin en hexadécimal, 9,4~s en décimal ; 42~s de temps
+réel). Cet échec intermittent a motivé trois mesures, le 29~novembre
+2026 : l'attente de 0,05~s après chaque caractère ; la \textbf{reprise
+unique} d'un des sept cas en échec, dont le verdict est celui du second
+essai, le premier échec restant consigné dans le rapport (lignes
+préfixées par \enquote{\texttt{(1er essai)}}) ; MAME sans aucune
+fenêtre (\code{headless}, appliquée aussi aux cibles \code{dai},
+\code{apple2}, \code{a2-basic}, \code{apple2gs} et
+\code{enterprise}). La vérification complète, relancée avec ces
+mesures le 29~novembre 2026, a réussi les sept cas au premier essai.
 
 \subsection{MSX1, MSX2 et combinaison OU : msxec et openMSX (jalon~3)}
 \label{sec:verify-msx}
@@ -2692,7 +2764,9 @@ dans \code{DAI\_ROMPATH}, puis \fichier{\textasciitilde/.mame/roms},
 et \fichier{/media/<utilisateur>/SHARE/bios/mame}, et la copie une fois dans
 le cache \fichier{target/verify-cache/dai/roms/} (\enquote{\texttt{dai.zip
 introuvable (variable DAI\_ROMPATH)}} sinon), conservé d'une exécution à
-l'autre.
+l'autre. Depuis le 29~novembre 2026, \code{prepare\_roms} et
+\code{test\_project} sont \code{pub(crate)} : la cible \code{dai-basic}
+les réutilise (section~\ref{sec:verif-dai-basic}).
 
 \paragraph{Prototype préalable.} Avant d'écrire la cible, un prototype a
 affiché en 352~points et 16~couleurs un motif connu : 0~écart sur

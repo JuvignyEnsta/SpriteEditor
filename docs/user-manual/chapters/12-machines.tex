@@ -1510,7 +1510,13 @@ mémoire expliquée plus bas.
     lignes de service du programme d'exemple en 88 points (26 novembre
     2026). Le chargement du binaire
     d'exemple sur la machine réelle n'est ni fourni ni vérifié : la
-    vérification l'écrit directement en mémoire.
+    vérification l'écrit directement en mémoire. Programme BASIC~V1.1
+    \id{dai-basic} (routine 8080 en \texttt{DATA}, \texttt{CALLM},
+    sauvegarde du fond) pour les modes de 352, 176 et 88~points, validé
+    par émulateur (MAME 0.264, 29 novembre 2026 ;
+    section~\ref{sec:basic-dai}) ; pas pour les 528~points, qu'aucun
+    \texttt{MODE} du BASIC n'ouvre, et, en 352~points, image du BASIC de
+    256~lignes au lieu de 260.
   \item \textbf{Désaccords entre sources} (consignés dans
     \fichier{verification.md}) : pour les lignes \enquote{couleur unitaire}
     en 88 et 176 points, MAME lit 6 octets là où les documents en

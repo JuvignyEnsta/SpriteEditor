@@ -137,7 +137,7 @@ fn mame_capture(
     let lua = run.join("run.lua");
     std::fs::write(&lua, RUN_LUA).map_err(|e| e.to_string())?;
     let _ = std::fs::remove_file(run.join("snap/apple2e/0000.png"));
-    let status = Command::new("timeout")
+    let status = crate::headless(&mut Command::new("timeout"))
         .args(["-k", "5", "120", "mame", "apple2e", "-sl4", "", "-sl6", ""])
         .args(["-noreadconfig", "-rompath"])
         .arg(roms)

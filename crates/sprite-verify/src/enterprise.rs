@@ -74,13 +74,13 @@ const FILL: u8 = 0x5A;
 /// Origine de l'image dans la capture native.
 const ORIGIN: (u32, u32) = (64, 24);
 /// FIXBIAS du mode 16 couleurs (bloc d'octets &48 à &4F).
-const BIAS: u8 = 9;
+pub(crate) const BIAS: u8 = 9;
 /// Couleurs de test (octets Nick) des entrées 0 à 7 : noir, blanc, rouge,
 /// vert, bleu, jaune, cyan, magenta.
-const INKS: [u8; 8] = [0x00, 0xFF, 0x49, 0x92, 0x24, 0xDB, 0xB6, 0x6D];
+pub(crate) const INKS: [u8; 8] = [0x00, 0xFF, 0x49, 0x92, 0x24, 0xDB, 0xB6, 0x6D];
 
 /// Couleur affichée par MAME pour un octet de couleur Nick.
-fn mame_rgb(byte: u8) -> Rgba8 {
+pub(crate) fn mame_rgb(byte: u8) -> Rgba8 {
     const RG: [u8; 8] = [0, 33, 70, 102, 153, 185, 222, 255];
     const B: [u8; 4] = [0, 69, 186, 255];
     let bit = |k: u8| usize::from((byte >> k) & 1);
@@ -96,7 +96,7 @@ fn mame_rgb(byte: u8) -> Rgba8 {
 /// `/media/<utilisateur>/SHARE/bios/mame`) et copie dans le cache
 /// `target/verify-cache/enterprise/roms/` (conservé d'une exécution à
 /// l'autre, comme pour les autres cibles).
-fn prepare_roms(cache: &Path) -> Result<PathBuf, String> {
+pub(crate) fn prepare_roms(cache: &Path) -> Result<PathBuf, String> {
     let roms = cache.join("roms");
     std::fs::create_dir_all(&roms).map_err(|e| e.to_string())?;
     if roms.join("ep128.zip").exists() {
@@ -139,7 +139,7 @@ const MODES: [&str; 9] = [
 
 /// Projet de test d'un mode (motif, pixels transparents ; en ATTRIBUTE,
 /// deux couleurs par cellule et cellules entièrement transparentes).
-fn test_project(mode_id: &str) -> Result<Project, String> {
+pub(crate) fn test_project(mode_id: &str) -> Result<Project, String> {
     let (_, mode) = find_mode("enterprise", mode_id).ok_or("profil absent")?;
     let l = layout(mode_id).ok_or("mode inconnu")?;
     let attr = l.display == NickDisplay::Attribute;
@@ -318,7 +318,7 @@ fn run_mode(dir: &Path, roms: &Path, mode_id: &str) -> Result<(bool, Vec<String>
     let lua = run.join("run.lua");
     std::fs::write(&lua, RUN_LUA).map_err(|e| e.to_string())?;
     let bin = std::path::absolute(dir.join(&com)).map_err(|e| e.to_string())?;
-    let status = Command::new("timeout")
+    let status = crate::headless(&mut Command::new("timeout"))
         .args([
             "-k",
             "5",

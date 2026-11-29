@@ -231,6 +231,7 @@ ep-linear      Enterprise : sprite logiciel masqué en modes PIXEL, LPIXEL et AT
 ep-asm         Enterprise : routines Z80 d'affichage masqué (sjasmplus) + programme d'exemple EXOS (type 5) validé par émulateur
 dai-linear     DAI : sprite logiciel masqué par champs de 8 points (générateur graphique) validé par émulateur
 dai-asm        DAI : routine 8080 d'affichage masqué (sjasmplus --i8080) + programme d'exemple validé par émulateur
+dai-basic      DAI : programme BASIC V1.1 (routine en DATA, CALLM)          validé par émulateur
 ql-linear      Sinclair QL : sprite logiciel masqué en MODE 4 ou MODE 8     validé par émulateur
 ql-asm         Sinclair QL : routine 68008 d'affichage masqué (vasm) + programme d'exemple validé par émulateur
 ql-basic       Sinclair QL : programme SuperBASIC (routine en DATA, CALL)   validé par émulateur
@@ -316,7 +317,10 @@ le SAM Coupé, \id{sam-basic} et \id{sam-basic-ext}, pour
 n'en ont qu'un, \id{thomson-basic}, pour le MO5 (\id{sw-attr8x1}), le
 TO7/70 (\id{sw-attr8x1-to770}, expérimental), le TO8 (\id{sw-attr8x1},
 \id{sw-bitmap4}, \id{sw-bitmap16}) et le TO9 (\id{sw-attr8x1}), mais pas
-pour le TO7 d'origine (section~\ref{sec:basic-thomson}).
+pour le TO7 d'origine (section~\ref{sec:basic-thomson}). Le DAI n'en a
+qu'un aussi, \id{dai-basic}, pour \id{sw-352-16}, \id{sw-352-4},
+\id{sw-176-16}, \id{sw-176-4}, \id{sw-88-16} et \id{sw-88-4}, mais pas
+pour les deux modes de 528~points (section~\ref{sec:basic-dai}).
 
 \paragraph{Options des exporteurs.} Certains exporteurs acceptent des
 options, données à \lstinline{sprite-cli export} par
@@ -340,7 +344,8 @@ section~\ref{sec:basic-a2-options}), \id{oric-basic} et
 \id{oric-basic-ext} (mêmes options ; section~\ref{sec:basic-oric-options}),
 \id{sam-basic} et \id{sam-basic-ext} (mêmes options ;
 section~\ref{sec:basic-sam-options}), \id{thomson-basic} (mêmes options ;
-section~\ref{sec:basic-thomson-options}). L'option \id{fonds}, nombre de
+section~\ref{sec:basic-thomson-options}), \id{dai-basic} (mêmes options ;
+section~\ref{sec:basic-dai-options}). L'option \id{fonds}, nombre de
 tampons de fond des sprites logiciels, est décrite à la
 section~\ref{sec:basic-fond}. Sortie réelle
 pour la balle de la section~\ref{sec:basic-cpc-pas}, importée en mode~1
@@ -423,6 +428,10 @@ code-c         Code C/C++ : données natives + fonction d'accès (en-tête .h) v
 code-rust      Code Rust : données natives + fonction d'accès (module .rs)  validé par tests (vecteurs)
 code-python    Code Python : données natives + fonction d'accès (module .py) validé par tests (vecteurs)
 \end{lstlisting}
+\id{dai-basic} n'a pas non plus d'option \id{adresse} : son bloc finit
+à une adresse fixée par la résolution du mode, juste sous la mémoire
+d'écran (section~\ref{sec:basic-dai-options}) ; ses options sont celles
+de \id{thomson-basic}.
 
 De même, le MSX2 a deux familles de modes : \id{msx2-sprites} et
 \id{msx2-rom} pour les sprites matériels (\id{hw-sprite-m2}),

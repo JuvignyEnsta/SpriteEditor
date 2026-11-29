@@ -214,7 +214,7 @@ fn run_driver(
     let lua = run.join("run.lua");
     std::fs::write(&lua, RUN_LUA).map_err(|e| e.to_string())?;
     let _ = std::fs::remove_file(run.join(format!("snap/{driver}/0000.png")));
-    let status = Command::new("timeout")
+    let status = crate::headless(&mut Command::new("timeout"))
         .args([
             "-k",
             "5",

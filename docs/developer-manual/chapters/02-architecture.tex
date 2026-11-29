@@ -468,6 +468,10 @@ Coupé : \code{sam-basic} (\code{CALL} avec paramètres) et
 \code{native::sam\_basic}, vérification dans SimCoupe ; enfin les
 Thomson : \code{thomson-basic} (\code{POKE} puis \code{EXEC}), bloc
 6809 indépendant de la position sous le haut de la mémoire du BASIC~1.0,
-programme en texte tapé par dcmoto pour la vérification). Aucun crate ni
+programme en texte tapé par dcmoto pour la vérification ; enfin le DAI :
+\code{dai-basic} (\code{POKE} puis \code{CALLM}), préambule 8080 à
+adresse fixe par résolution sous la mémoire d'écran, sans relogement,
+programme en texte tapé par le clavier naturel de MAME pour la
+vérification). Aucun crate ni
 dépendance n'a été ajouté au jalon~5 ni pour l'export BASIC : les
 \fichier{Cargo.toml} sont inchangés, seuls des modules l'ont été.

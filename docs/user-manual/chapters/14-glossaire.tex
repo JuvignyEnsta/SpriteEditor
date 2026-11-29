@@ -133,6 +133,14 @@
     \enquote{Error n} sur MO5, \enquote{?SN Error}, \enquote{?OM
     Error}\ldots{} sur TO8 et TO9. Les BASIC~512 (TO8) et~128 (TO9) ne
     sont pas employés (section~\ref{sec:basic-thomson}).
+  \item[BASIC V1.1 (DAI)] BASIC en ROM du DAI, actif au démarrage ;
+    langage du programme de \id{dai-basic}. Constantes hexadécimales
+    \texttt{\#\ldots}, \texttt{MOD} et \texttt{IAND} (pas de
+    \texttt{AND} numérique), \texttt{MID\$} qui compte à partir de~0,
+    \texttt{CALLM}, \texttt{MODE} et \texttt{COLORG} ; lignes d'au plus
+    une centaine de caractères ; il perd les touches frappées pendant
+    qu'il range une ligne. Ces faits ont été relevés dans MAME
+    (section~\ref{sec:basic-dai}).
   \item[BASIC V2] BASIC en ROM du Commodore~64 (Commodore, d'après
     Microsoft) : pas d'instruction graphique ni de sprite, tout passe par
     \texttt{POKE} dans les registres du VIC-II ; numéros de ligne jusqu'à
@@ -197,6 +205,14 @@
     \texttt{CALL -1998} efface l'écran de basse résolution
     (section~\ref{sec:basic-a2-appel}). Voir aussi \emph{RESPR, LBYTES,
     CALL} pour le QL.
+  \item[CALLM (DAI)] instruction du BASIC~V1.1 du DAI qui exécute une
+    routine en langage machine à l'adresse donnée ;
+    \texttt{CALLM adresse,variable} passe en outre l'adresse d'une
+    variable. \id{dai-basic} ne s'en sert pas : il fait écrire les
+    paramètres par \texttt{POKE} dans le bloc (\texttt{B+6} à
+    \texttt{B+11}), puis appelle \texttt{CALLM B} (affichage) ou
+    \texttt{CALLM B+3} (restauration du fond)
+    (section~\ref{sec:basic-dai-appel}).
   \item[Carte 80 colonnes étendue] carte de l'Apple~//e qui ajoute
     64~Ko de mémoire auxiliaire et l'affichage 80 colonnes ; nécessaire à la
     double basse et à la double haute résolution
@@ -242,7 +258,10 @@
     émulée, caractère après caractère ; \id{sprite-verify} s'en sert pour
     saisir les programmes de \id{a2-basic} et \id{a2-basic-ext}, en
     attendant que l'Apple~//e ait lu chaque touche
-    (section~\ref{sec:basic-a2-charger}).
+    (section~\ref{sec:basic-a2-charger}), et celui de \id{dai-basic},
+    en attendant 1,5~seconde après chaque retour chariot et
+    0,05~seconde après chaque autre caractère
+    (section~\ref{sec:basic-dai-charger}).
   \item[CLEAR] instruction du Sinclair BASIC qui, suivie d'une adresse,
     fixe \texttt{RAMTOP} : \texttt{CLEAR 64767} protège le bloc de
     \id{zx-basic} chargé en 64768 (section~\ref{sec:basic-zx-programme}).
@@ -277,6 +296,11 @@
     lignes du \emph{plan} la couleur d'un caractère de \texttt{c\$}
     (index de palette dans les bits 0 à~3) ; employée par
     \id{msx-basic-sprites} (section~\ref{sec:basic-msx-m2}).
+  \item[COLORG (DAI)] instruction du BASIC~V1.1 du DAI :
+    \texttt{COLORG a b c d} charge les 4~registres de couleur des modes
+    4~couleurs (0, 5, 10, 15 par défaut) ; \id{dai-basic} l'emploie
+    après \texttt{MODE} avec la palette du premier sprite
+    (section~\ref{sec:basic-dai-programme}).
   \item[Combinaison OU] sur MSX2, affichage de deux sprites superposés dont
     le moins prioritaire a le bit CC : l'index affiché est le OU binaire des
     deux index (5 OU 10 = 15), ce qui donne trois couleurs avec deux sprites
@@ -630,6 +654,15 @@
     attributs 8×1), MODE~3 (512×192, 2 bits par pixel, 4 couleurs) et
     MODE~4 (256×192, 4 bits par pixel, deux pixels par octet, quartet fort à
     gauche, 16 couleurs de la CLUT parmi 128) (section~\ref{sec:sam-modes}).
+  \item[MODE 1 à 6 (DAI)] instruction du BASIC~V1.1 du DAI qui ouvre un
+    écran graphique : $n$ impair en 16~couleurs, pair en 4~couleurs ;
+    88, 176 ou 352~points de large (1 et~2, 3 et~4, 5 et~6). Pendant
+    l'exécution d'un programme, \texttt{MODE 1} à~\texttt{6} donnent 65,
+    130 ou 256~lignes en plein écran ; avec la fenêtre de texte de
+    4~lignes (\texttt{MODE nA}, ou \texttt{MODE n} tapé en mode direct),
+    l'image n'a que 53, 106 ou 212~lignes. \texttt{MODE 0} revient au
+    texte. Aucun \texttt{MODE} n'ouvre les 528~points
+    (section~\ref{sec:basic-dai}).
   \item[MODE 4, MODE 8 (Sinclair QL)] les deux modes graphiques du QL,
     choisis au BASIC par \texttt{MODE 4} ou \texttt{MODE 8} :
     512×256 points en 4 couleurs (noir, rouge, vert, blanc) et 256×256

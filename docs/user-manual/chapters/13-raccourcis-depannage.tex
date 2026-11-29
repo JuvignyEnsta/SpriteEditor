@@ -148,11 +148,24 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     (attributs, bitmap~4 et~16), le TO9 (attributs) et le TO7/70
     (expérimental), pas pour le TO7 d'origine en 8~couleurs
     (\id{sw-attr8x1-to7} ; section~\ref{sec:basic-thomson}).
+  \item[\id{dai-basic} n'est pas proposé]
+    Le programme BASIC~V1.1 du DAI est proposé pour les modes de 352, 176
+    et 88~points, en 16 comme en 4~couleurs, pas pour les modes de
+    528~points (\id{sw-528-16}, \id{sw-528-4}), qu'aucun \texttt{MODE}
+    du BASIC n'ouvre (section~\ref{sec:basic-dai}).
   \item[Programme BASIC Thomson : \enquote{?OM Error}, menu, caractère
     perdu] Le programme demande le BASIC~1.0 (touche~2 du menu du TO8,
     touche~4 du TO9) ; avec la simulation du clavier de dcmoto, un
     caractère peut se perdre après une commande qui affiche un résultat
     (section~\ref{sec:basic-thomson-depannage}).
+  \item[Programme BASIC du DAI : touches perdues, \enquote{ERREUR
+    DATA}] Le BASIC~V1.1 perd les touches
+    frappées pendant qu'il range une ligne : attendez après chaque
+    \kbd{Entrée}, puis vérifiez par \texttt{LIST} ; une touche perdue
+    dans une ligne \texttt{DATA} donne \enquote{ERREUR DATA}. Contre
+    \enquote{PROGRAMME TROP GROS}, tapez \texttt{NEW}
+    avant le programme ; le chargement des \texttt{DATA} hexadécimales est
+    lent (section~\ref{sec:basic-dai-depannage}).
   \item[Programme SAM BASIC : \enquote{29 Not understood}, ou rien ne
     s'affiche]
     \enquote{29 Not understood} à un appel de procédure signale un
@@ -1337,7 +1350,10 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     \fichier{.mgt} sans DOS, essayée dans SimCoupe seulement) et les Thomson
     MO5, TO8 et TO9 (\id{thomson-basic} ; BASIC~1.0, texte seulement, à
     taper ou à faire taper par dcmoto ; TO7/70 expérimental, TO7
-    d'origine non proposé) ; pas encore pour le CPC Plus, la
+    d'origine non proposé) et le DAI en 352, 176 et 88~points
+    (\id{dai-basic} ; BASIC~V1.1, texte seulement, à taper lentement ;
+    image de 256~lignes en 352~points ; chargement des \texttt{DATA}
+    lent) ; pas encore pour le CPC Plus, les 528~points du DAI, la
     double haute résolution de l'Apple~//e ni les autres machines, ni pour
     ugBASIC. Familles A, B et~C : pas de
     découpage aux bords ; sauvegarde du fond par 0 à 16 tampons (option

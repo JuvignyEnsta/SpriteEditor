@@ -776,6 +776,16 @@ sauvegardé) tourne sans erreur, bloc intact, sprite au centre. Le rendu
 des champs par le générateur graphique est vérifié par `sprite-verify
 dai` (même encodage).
 
+Complément (2026-11-29) : un passage ultérieur a vu échouer deux cas sur
+sept (programme non lancé, puis « ERROR LINE RUN IN LINE 40 »), le passage
+suivant les réussissant tous : une frappe perdue pendant la saisie. Le
+script attend donc aussi 0,05 s émulée après chaque caractère, et un cas en
+échec est repris une fois, le premier échec restant dans le rapport. MAME
+tourne sans fenêtre (`DISPLAY` retiré, pilotes SDL « dummy » : `-video
+none` n'empêchait pas l'ouverture d'une fenêtre SDL). Passage complet
+avec ces mesures (2026-11-29) : les sept cas réussis au premier essai,
+0 champ différent, bloc intact, exemple sans erreur.
+
 ### [sam-basic] SAM Coupé — programmes SAM BASIC (2026-11-28)
 
 | Point | Valeur retenue | Confiance |

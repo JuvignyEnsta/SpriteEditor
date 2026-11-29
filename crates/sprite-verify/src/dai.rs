@@ -226,7 +226,7 @@ fn run_mode(dir: &Path, roms: &Path, mode_id: &str) -> Result<(bool, Vec<String>
     let lua = run.join("run.lua");
     std::fs::write(&lua, RUN_LUA).map_err(|e| e.to_string())?;
     let bin_path = std::path::absolute(dir.join(&bin)).map_err(|e| e.to_string())?;
-    let status = Command::new("timeout")
+    let status = crate::headless(&mut Command::new("timeout"))
         .args(["-k", "5", "120", "mame", "dai", "-noreadconfig", "-rompath"])
         .arg(roms)
         .arg("-cfg_directory")

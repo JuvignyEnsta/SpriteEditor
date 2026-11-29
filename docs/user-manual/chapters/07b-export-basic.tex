@@ -13,8 +13,8 @@ registres de son processeur vidéo) : on peut le
 charger tel quel dans un émulateur ou sur la machine, le recopier au
 clavier, ou y ajouter son propre programme.
 
-\begin{verif}[État au 28 novembre 2026]
-Neuf machines sont traitées pour l'instant, avec dix-sept exporteurs
+\begin{verif}[État au 29 novembre 2026]
+Dix machines sont traitées pour l'instant, avec dix-huit exporteurs
 \textbf{validés par émulateur} (l'un d'eux restant \enquote{expérimental}
 sur le TO7/70 ; section~\ref{sec:basic-verif}) :
 \begin{itemize}
@@ -67,7 +67,12 @@ sur le TO7/70 ; section~\ref{sec:basic-verif}) :
     \texttt{DATA} appelée par \texttt{EXEC B}, paramètres par
     \texttt{POKE} (famille~A) ; dcmoto, programme tapé par la simulation
     du clavier ; TO7/70 expérimental (non essayé), TO7 d'origine non
-    proposé ; section~\ref{sec:basic-thomson}.
+    proposé ; section~\ref{sec:basic-thomson} ;
+  \item le \textbf{DAI} (modes graphiques de 352, 176 et 88~points, en
+    16 et 4~couleurs ; pas de 528~points), en BASIC~V1.1 (29 novembre
+    2026) : \id{dai-basic}, routine 8080 en \texttt{DATA} appelée par
+    \texttt{CALLM B}, paramètres par \texttt{POKE} (famille~A) ; MAME,
+    programme saisi au clavier naturel ; section~\ref{sec:basic-dai}.
 \end{itemize}
 Depuis la \textbf{seconde tranche} (même date), les exporteurs de sprites
 logiciels (CPC, Spectrum, modes bitmap du MSX, QL, Apple~//e)
@@ -102,7 +107,8 @@ de quatre façons, appelées \emph{familles} dans la suite
       bitmap) : \id{msx-basic} ; C64 : \id{c64-basic} ; QL :
       \id{ql-basic} ; Apple~//e : \id{a2-basic} ; Oric :
       \id{oric-basic} ; SAM Coupé : \id{sam-basic} ; Thomson :
-      \id{thomson-basic} (\texttt{EXEC}) ; validés par émulateur
+      \id{thomson-basic} (\texttt{EXEC}) ; DAI : \id{dai-basic}
+      (\texttt{CALLM}) ; validés par émulateur
       (\id{thomson-basic} expérimental sur TO7/70) \\
     \textbf{B.} Extension du BASIC & même chargeur, mais la routine
       devient une \textbf{nouvelle instruction} du BASIC, quand la machine
@@ -129,8 +135,8 @@ de quatre façons, appelées \emph{familles} dans la suite
 
 Le MSX et le Commodore~64 sont faits, en familles~D et~A, le Sinclair QL,
 l'Apple~//e, l'Oric Atmos et le SAM Coupé en familles~A et~B, les Thomson
-en famille~A seulement (leur BASIC~1.0 n'a pas de mécanisme
-d'extension). Les autres machines de l'éditeur sont
+et le DAI en famille~A seulement (leur BASIC~1.0 n'a pas de mécanisme
+d'extension, le BASIC~V1.1 du DAI pas de point d'extension documenté). Les autres machines de l'éditeur sont
 envisagées plus tard ; rien de cela n'est disponible dans cette
 version.
 
@@ -151,8 +157,9 @@ Tous les exports BASIC suivent les mêmes principes :
     source, que le compilateur transforme lui-même en fichier chargeable,
     le QL que le texte, que le SuperBASIC charge directement
     (\texttt{LRUN}), l'Apple~//e que le texte, à taper ou à coller
-    dans un émulateur, et les Thomson que le texte, à taper ou à faire
-    taper par dcmoto ;
+    dans un émulateur, les Thomson que le texte, à taper ou à faire
+    taper par dcmoto, et le DAI que le texte, à taper en attendant
+    après chaque ligne ;
   \item pour les familles A, B et~C, une même interface pour
     l'utilisateur du BASIC : numéro de sprite, abscisse, ordonnée, numéro
     de frame (sur C64, la famille~A demande en plus le numéro du sprite
@@ -171,7 +178,9 @@ Tous les exports BASIC suivent les mêmes principes :
     \texttt{CLEAR} sur SAM Coupé, \texttt{CLEAR 300,\ldots} sur
     Thomson), et un refus clair si le bloc ou
     le programme ne tient pas (sur QL, c'est
-    \texttt{RESPR} qui choisit l'adresse, à l'exécution) ;
+    \texttt{RESPR} qui choisit l'adresse, à l'exécution ; sur DAI, le
+    bloc est placé sous la mémoire d'écran, sans instruction qui le
+    réserve, et le programme contrôle la place au lancement) ;
   \item pour les sprites logiciels (familles A, B et~C), des
     \textbf{tampons de fond} : un affichage peut sauver la zone d'écran
     qu'il recouvre, et une restauration la remet
@@ -198,8 +207,8 @@ routines gardent ce décor dans des \textbf{tampons de fond}
 \id{cpc-basic-ext}, \id{zx-basic}, \id{zx-boriel}, \id{msx-basic},
 \id{ql-basic}, \id{ql-basic-ext}, \id{a2-basic}, \id{a2-basic-ext},
 \id{oric-basic}, \id{oric-basic-ext}, \id{sam-basic},
-\id{sam-basic-ext} et \id{thomson-basic} (ces cinq derniers ont eu la
-sauvegarde du fond dès leur première version) ; les sprites matériels (\id{msx-basic-sprites}, \id{c64-basic-sprites},
+\id{sam-basic-ext}, \id{thomson-basic} et \id{dai-basic} (ces six
+derniers ont eu la sauvegarde du fond dès leur première version) ; les sprites matériels (\id{msx-basic-sprites}, \id{c64-basic-sprites},
 \id{c64-basic}) ne modifient pas l'écran et n'en ont pas besoin.
 
 \begin{figure}[htbp]
@@ -276,6 +285,8 @@ et dans la section de chaque machine.
     \id{sam-basic-ext} & \texttt{spritef t,s,x,y,f} & \texttt{efface t} \\
     \id{thomson-basic} & \texttt{POKE B+9,t}, puis les paramètres et
       \texttt{EXEC B} & \texttt{POKE B+9,t:EXEC B+2} \\
+    \id{dai-basic} & \texttt{POKE B+11,t}, puis les paramètres et
+      \texttt{CALLM B} & \texttt{POKE B+11,t:CALLM B+3} \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -295,8 +306,8 @@ vérification, qui n'emploie qu'un tampon). Deux règles encore :
     réemployer un tampon ;
   \item un numéro de tampon trop grand (au moins égal au nombre de
     tampons, par exemple~255) fait afficher le sprite \textbf{sans
-    sauvegarde} sur Spectrum, MSX, QL, Apple~//e, Oric, SAM Coupé et
-    Thomson (255
+    sauvegarde} sur Spectrum, MSX, QL, Apple~//e, Oric, SAM Coupé,
+    Thomson et DAI (255
     est la valeur \enquote{sans sauvegarde} documentée de ces machines ;
     sur SAM Coupé, c'est celle que prend un affichage à quatre
     paramètres), mais ne fait
@@ -319,7 +330,8 @@ résolution de l'Apple~//e, chaque rangée compte ses octets de la mémoire
 principale et de la mémoire auxiliaire ; sur SAM Coupé, s'y ajoutent les
 attributs de chaque ligne en MODE~2 et ceux des rangées de 8~lignes
 couvertes en MODE~1 ; sur Thomson, la zone est comptée deux fois,
-banque forme puis banque couleur. Valeurs réelles des exemples de
+banque forme puis banque couleur ; sur DAI, chaque champ couvert compte
+ses deux octets (haut et bas). Valeurs réelles des exemples de
 ce chapitre :
 \begin{center}
 \small
@@ -347,6 +359,8 @@ ce chapitre :
     \times 3 \times 16 = 101$ octets \\
   TO8, bitmap~16 & sprite 24×16 (6~unités × 16 lignes × 2) & $5 + 2
     \times 6 \times 16 = 197$ octets \\
+  DAI, 352~points & sprite 16×16 (2~champs × 16 lignes × 2) & $5 + 2
+    \times 2 \times 16 = 69$ octets \\
   \bottomrule
 \end{tabular}
 \end{center}
@@ -355,8 +369,8 @@ pour un grand sprite, elle n'est pas négligeable, et chaque tampon
 supplémentaire réduit d'autant la place du bloc (sections \enquote{Limites}
 et \enquote{Dépannage}). Les routines de sauvegarde allongent aussi le
 code du bloc (de 162 à 327~octets selon la machine ; non mesuré sur
-Thomson, dont le préambule les contient dès la première version), même
-avec \id{fonds=0}.
+Thomson et sur DAI, dont le préambule les contient dès la première
+version), même avec \id{fonds=0}.
 
 \paragraph{\texttt{fonds=0}.} Sans tampon, le programme a la forme de la
 première version : pas de ligne de remise à zéro, et l'exemple efface
@@ -6592,6 +6606,686 @@ effacé par CLS}}. L'en-tête indique le statut, \enquote{validé par
 émulateur} ou, sur TO7/70, \enquote{expérimental}, et, s'il y en a, les
 options.
 
+\section{DAI : \id{dai-basic}}
+\label{sec:basic-dai}
+
+Le DAI n'a pas de sprites matériels : son écran est une \textbf{liste
+d'affichage} en RAM, lue à adresses décroissantes depuis \texttt{\&BFFF},
+et un sprite est recopié dans les champs de 8~points de ses lignes par
+une routine du programme (section~\ref{sec:dai-liste},
+figure~\ref{fig:dai-champ}). Le BASIC~V1.1 de la machine, en ROM et
+actif dès la mise sous tension, ouvre ses écrans graphiques par
+\texttt{MODE n}, charge les 4~registres de couleur par \texttt{COLORG},
+écrit des octets (\texttt{POKE}), lit les constantes hexadécimales
+\texttt{\#\ldots} et appelle du code machine par \texttt{CALLM adresse}.
+\texttt{CALLM adresse,variable} sait passer à la routine l'adresse d'une
+variable, mais l'export ne s'en sert pas, et le BASIC~V1.1 n'a pas de
+point d'extension documenté. Faute de manuel de ce BASIC en ligne, ces faits ont
+été \textbf{relevés dans MAME} 0.264, par lecture de la mémoire
+(\texttt{docs/hardware/verification.md}, section~[dai-basic]). L'éditeur
+propose donc un seul exporteur, de la famille~A :
+\begin{description}
+  \item[\id{dai-basic} (famille A)] le programme écrit les paramètres
+    par \texttt{POKE}, puis appelle la routine :
+    \texttt{POKE B+6,sprite:POKE B+7,INT(X/256):POKE B+8,X MOD 256:POKE
+    B+9,y:POKE B+10,frame:POKE B+11,tampon:CALLM B} (tampon~255 : sans
+    sauvegarde du fond) ; \texttt{CALLM B+3} restaure le fond du tampon
+    écrit en \texttt{B+11}.
+\end{description}
+\texttt{B} est l'adresse du préambule du bloc, fixe pour chaque
+résolution et écrite en clair dans le programme. L'exporteur est
+proposé, depuis la fenêtre d'export comme depuis \id{sprite-cli}, pour
+les projets \id{dai} en \id{sw-352-16}, \id{sw-352-4}, \id{sw-176-16},
+\id{sw-176-4}, \id{sw-88-16} et \id{sw-88-4} ; il ne l'est \textbf{pas}
+pour les deux modes de 528~points (\id{sw-528-16}, \id{sw-528-4}) :
+aucun \texttt{MODE} graphique du BASIC n'ouvre cette résolution. C'est
+un export natif : un projet non conforme est refusé. Les sprites sont
+toujours exportés \textbf{masqués}, au format \id{dai-linear} (3~octets
+par champ : masque, octet haut, octet bas ; section~\ref{sec:sauv-dai}),
+et dessinés par la routine \id{dai\_draw\_masked} de l'export
+\id{dai-asm}.
+
+\paragraph{Les écrans du BASIC.} \texttt{MODE n} choisit la résolution
+et le nombre de couleurs : $n$ impair donne 16~couleurs, $n$ pair
+4~couleurs (dont le programme charge les registres par
+\texttt{COLORG}). Pendant l'exécution d'un programme, l'image occupe
+\textbf{tout l'écran}, sous 4~lignes de la liste d'affichage qui chargent
+les registres :
+\begin{center}
+\small
+\begin{tabular}{@{}lllll@{}}
+  \toprule
+  Modes du projet & \texttt{MODE} & Image du programme & \texttt{B} & Fin du bloc (exclue) \\
+  \midrule
+  \id{sw-352-16}, \id{sw-352-4} & 5, 6 & 352×256 & 25\,125 (\texttt{\&6225}) & \texttt{\&63B8} \\
+  \id{sw-176-16}, \id{sw-176-4} & 3, 4 & 176×130 & 42\,180 (\texttt{\&A4C4}) & \texttt{\&A65C} \\
+  \id{sw-88-16}, \id{sw-88-4}   & 1, 2 & 88×65   & 45\,496 (\texttt{\&B1B8}) & \texttt{\&B350} \\
+  \bottomrule
+\end{tabular}
+\end{center}
+En 352~points, l'image du BASIC a donc \textbf{256~lignes}, et non les
+260 du profil (section~\ref{sec:dai}) : la routine refuse un sprite qui
+dépasserait la ligne~255. En mode direct, et avec \texttt{MODE nA}, le
+BASIC garde en bas une fenêtre de 4~lignes de texte et l'image n'a plus
+que 53, 106 ou 212~lignes ; le programme exporté, lui, ouvre l'écran
+pendant son exécution, donc en plein écran, et la description du format,
+recopiée dans le manifeste, annonce les mêmes hauteurs que lui (65, 130
+ou 256~lignes ; jusqu'au 29~novembre 2026, elle citait par erreur celles
+de la fenêtre de texte).
+
+\paragraph{La place du bloc.} Le 8080 ne sait pas adresser la mémoire
+relativement au compteur ordinal : un bloc indépendant de la position,
+comme celui des Thomson, n'est pas possible, et l'export ne le reloge
+pas. Le préambule (\enquote{\texttt{da}}) et ses routines existent donc
+en \textbf{trois variantes assemblées à adresse fixe}, une par
+résolution, qui finissent juste sous la mémoire d'écran que réserve
+\texttt{MODE} (pointeur \texttt{\&02A5}) dans sa variante la plus basse,
+celle qui a la fenêtre de texte, et au plus bas sous celle du mode texte
+(\texttt{\&B350}) : c'est la colonne \enquote{Fin du bloc}
+ci-dessus. Les tampons de fond, la table et les frames sont placés
+dessous, et le préambule les retrouve par un en-tête que l'export écrit
+dans ses octets. Le programme charge le bloc \textbf{en mode texte},
+où ses messages restent lisibles, puis seulement ouvre l'écran graphique
+par \texttt{MODE} ; le bloc, sous l'écran du mode texte, n'est pas
+touché par un retour en \texttt{MODE 0}. Aucune instruction du programme
+ne réserve cette mémoire auprès du BASIC : le programme vérifie au
+lancement que ses variables restent à distance du bloc, et, après
+\texttt{MODE}, que l'écran ne le recouvre pas
+(section~\ref{sec:basic-dai-programme}, figure~\ref{fig:basic-dai}).
+
+La sauvegarde du fond (section~\ref{sec:basic-fond}) est présente dès
+cette première version de l'export. Le livrable est un \textbf{texte}
+seulement, à taper au clavier du DAI (le DAI de MAME n'a qu'une
+cassette audio ; section~\ref{sec:basic-dai-charger}). La fenêtre
+d'export emploie les options par défaut ; pour les changer, utilisez
+\lstinline{sprite-cli export --opt} (section~\ref{sec:basic-dai-options}).
+
+\begin{verif}[Vérifié dans MAME]
+L'exporteur est \textbf{validé par émulateur} dans ses six modes (MAME
+0.264, pilote \texttt{dai}, ROM fournie par l'utilisateur, 29 novembre
+2026 ; programme tapé par le clavier naturel de MAME, comparaison octet
+par octet de la liste d'affichage ; section~\ref{sec:basic-verif}). Ni
+la saisie à la main, ni l'enregistrement du programme sur cassette, ni
+une machine réelle n'ont été essayés.
+\end{verif}
+
+\subsection{Pas à pas}
+\label{sec:basic-dai-pas}
+
+L'exemple part d'un projet DAI de 16×16 points (2~champs de 8~points) en
+352~points et 16~couleurs (\id{sw-352-16}), avec deux frames : la
+première occupe le champ de gauche (rouge, couleur~3), la seconde le
+champ de droite. En 16~couleurs, un champ est entièrement opaque ou
+entièrement transparent (section~\ref{sec:dai-contraintes}) : chaque
+moitié du sprite est donc exactement un champ. Le projet a été créé par
+\lstinline{sprite-cli import-png --cell 16x16} à partir d'une image de
+32×16 points. Toutes les sorties sont réelles.
+
+\paragraph{1. Ouvrir le projet.}
+\begin{lstlisting}
+$ sprite-cli info demi.rsprite
+projet  : demi
+cible   : dai/sw-352-16
+palettes: 1
+  [0:0] demi 16×16 palette 0 — 1 animation(s), 2 frame(s)
+      « défaut » : 2 frame(s), 8 fps, boucle
+\end{lstlisting}
+
+\paragraph{2. Choisir l'exporteur.} \id{dai-basic} figure dans la liste
+des exporteurs compatibles :
+\begin{lstlisting}
+$ sprite-cli exporters demi.rsprite
+png-atlas      Planche PNG + métadonnées TXT/JSON                           générique
+dai-linear     DAI : sprite logiciel masqué par champs de 8 points (générateur graphique) validé par émulateur
+dai-asm        DAI : routine 8080 d'affichage masqué (sjasmplus --i8080) + programme d'exemple validé par émulateur
+dai-basic      DAI : programme BASIC V1.1 (routine en DATA, CALLM)          validé par émulateur
+code-c         Code C/C++ : données natives + fonction d'accès (en-tête .h) validé par tests (vecteurs)
+code-rust      Code Rust : données natives + fonction d'accès (module .rs)  validé par tests (vecteurs)
+code-python    Code Python : données natives + fonction d'accès (module .py) validé par tests (vecteurs)
+\end{lstlisting}
+Pour un projet en 528~points, la ligne \id{dai-basic} n'apparaît pas.
+
+\paragraph{3. Exporter.} Dans la fenêtre d'export, choisissez
+\ui{DAI : programme BASIC V1.1 (routine en DATA, CALLM)}, ou :
+\begin{lstlisting}
+$ sprite-cli export demi.rsprite --format dai-basic --out out
+out/demi.bas (2490 octets)
+out/demi.manifest.txt (2127 octets)
+\end{lstlisting}
+\begin{description}
+  \item[\fichier{demi.bas}] le programme, en texte ASCII \textbf{en
+    majuscules}, sans accents, fins de ligne LF, aucune ligne de plus de
+    100~caractères ; on peut le lire et le taper ;
+  \item[\fichier{demi.manifest.txt}] le manifeste
+    (section~\ref{sec:basic-dai-manifeste}).
+\end{description}
+Il n'y a ni cassette ni disquette : l'éditeur ne produit pas de
+programme tokenisé pour le DAI.
+
+\paragraph{4. Lancer.} Le DAI démarre directement en BASIC~V1.1 (dans
+MAME, pilote \texttt{dai}). Tapez le texte de \fichier{demi.bas} en
+\textbf{attendant après chaque} \kbd{Entrée} : une touche frappée
+pendant que le BASIC range une ligne est perdue
+(section~\ref{sec:basic-dai-charger}) ; tapez enfin \texttt{RUN}. Le
+programme vérifie la place des variables, charge ses \texttt{DATA} en
+mode texte (de l'ordre d'une demi-minute ici, estimation
+section~\ref{sec:basic-dai-charger}), ouvre l'écran par \texttt{MODE 5}
+et anime le sprite au centre de l'image, en restaurant à chaque tour le
+fond que la frame précédente recouvrait.
+
+\paragraph{5. En 4~couleurs.} Le même sprite converti en 176~points et
+4~couleurs (\lstinline{sprite-cli convert --machine dai}
+\lstinline{--mode sw-176-4}) donne un programme de la même forme (sortie réelle) :
+\begin{lstlisting}
+$ sprite-cli info demi.rsprite
+projet  : demi
+cible   : dai/sw-176-4
+…
+$ sprite-cli export demi.rsprite --format dai-basic --out out
+out/demi.bas (2531 octets)
+out/demi.manifest.txt (2140 octets)
+\end{lstlisting}
+Le bloc finit sous \texttt{\&A65C}, \texttt{B} vaut 42\,180, et la
+ligne qui ouvre l'écran charge aussi les registres
+(section~\ref{sec:basic-dai-programme}). Le reste se déroule comme en
+352~points.
+
+\subsection{Le programme produit}
+\label{sec:basic-dai-programme}
+
+Voici \fichier{demi.bas} en 352~points (les lignes \texttt{DATA} 250
+à~410 sont omises) :
+\begin{lstlisting}
+10 REM DEMI - DAI IMAGINATION MACHINE
+20 REM CALLM B : POKE B+6,SPRITE:POKE B+7,INT(X/256)
+30 REM POKE B+8,X MOD 256:POKE B+9,Y:POKE B+10,FRAME
+40 REM POKE B+11,TAMPON (255 : SANS FOND)
+50 REM FOND : POKE B+11,TAMPON:CALLM B+3 LE RESTAURE
+60 REM X 0-351 (PAR 8), Y 0-255 ; BLOC DE 673 OCTETS
+70 IF PEEK(#2A3)+256*PEEK(#2A4)>24599 THEN PRINT "PROGRAMME TROP GROS":STOP
+80 B=25125:A=24924:READ N
+90 FOR L=1 TO N
+100 READ D$,C:S=0:FOR I=0 TO LEN(D$)-1 STEP 2
+110 H=ASC(MID$(D$,I,1))-48:G=ASC(MID$(D$,I+1,1))-48
+120 H=H-7*INT(H/16):G=G-7*INT(G/16):V=16*H+G
+130 POKE A,V:A=A+1:S=S+V:NEXT I
+140 IF S<>C THEN PRINT "ERREUR DATA";L:STOP
+150 NEXT L
+160 MODE 5
+170 IF PEEK(#2A5)+256*PEEK(#2A6)<25528 THEN MODE 0:PRINT "ECRAN TROP GRAND":STOP
+180 FOR I=0 TO 0:POKE 24855+I*69,0:NEXT I
+190 FOR F=0 TO 1:POKE B+11,0:CALLM B+3
+200 POKE B+6,0:POKE B+7,0:POKE B+8,168:POKE B+9,120:POKE B+10,F:POKE B+11,0:CALLM B
+210 FOR T=1 TO 346:NEXT T:NEXT F:GOTO 190
+220 END
+230 DATA 19
+240 DATA "01656160000202100000FF33FF000000FF33FF000000FF33FF000000FF33FF00",2559
+…
+300 DATA "00FF33FF000000FF33C33F62C384620000000000FF5C61176145000100000000",2282
+…
+420 DATA "EDBF79874F7D916F7CDE006701A6FF7AB3CAB563091BC3AB63D1C1C9",3902
+\end{lstlisting}
+Il se lit ainsi :
+\begin{description}
+  \item[Lignes 10 à 60] commentaires (\texttt{REM}) : projet et machine,
+    forme des appels, restauration du fond, unités des coordonnées (les
+    abscisses vont \enquote{par~8} : un champ porte 8~points), taille du
+    bloc, tampon compris. Ils sont en majuscules ASCII, sans accents.
+  \item[Ligne 70] contrôle de la mémoire : \texttt{\#2A3} est une
+    constante hexadécimale du DAI, et \texttt{PEEK(\#2A3)+256*PEEK(\#2A4)}
+    la fin des variables du BASIC (pointeur \texttt{\&02A3}). Elle doit
+    rester au plus en 24\,599, 256~octets sous le début du bloc (le
+    tampon, en 24\,855) ; sinon le programme affiche \enquote{PROGRAMME
+    TROP GROS} et s'arrête.
+  \item[Ligne 80] \texttt{B} reçoit l'adresse du préambule (25\,125 =
+    \texttt{\&6225}), \texttt{A} celle du premier octet chargé (la table,
+    en 24\,924), qu'il parcourt ; \texttt{N} est le nombre de lignes de
+    données, lu dans la première ligne \texttt{DATA} (19).
+  \item[Lignes 90 à 150] le chargeur. Chaque ligne \texttt{DATA} porte
+    une chaîne hexadécimale de 32~octets (64~chiffres), sans guillemets
+    nécessaires mais entre guillemets ici, et la somme de ses octets. Le
+    BASIC~V1.1 refuse \texttt{VAL("\#FF")} : chaque chiffre est converti
+    par \texttt{ASC}, qui donne 0 à~9 pour les chiffres et 17 à~22 pour
+    \texttt{A} à~\texttt{F} une fois ôté~48, puis
+    \texttt{H-7*INT(H/16)} ramène ces derniers à 10--15. Attention :
+    \textbf{\texttt{MID\$} compte à partir de~0} sur le DAI
+    (\texttt{MID\$("ABCD",2,2)} vaut \enquote{CD}), d'où la boucle
+    \texttt{FOR I=0 TO LEN(D\$)-1 STEP 2}. En cas de différence, le
+    programme affiche \enquote{ERREUR DATA} suivi du \textbf{rang} de la
+    ligne fautive parmi les lignes de données (1 pour la ligne~240,
+    2 pour la ligne~250\ldots), et s'arrête par \texttt{STOP}.
+  \item[Ligne 160] \texttt{MODE 5} ouvre l'écran graphique de 352~points
+    en 16~couleurs, après le chargement.
+  \item[Ligne 170] contrôle de l'écran : \texttt{PEEK(\#2A5)+256*PEEK(\#2A6)}
+    est le bas de la mémoire d'écran (pointeur \texttt{\&02A5}), qui ne
+    doit pas descendre sous la fin du bloc (25\,528 =
+    \texttt{\&63B8}) ; sinon le programme revient en \texttt{MODE 0},
+    affiche \enquote{ECRAN TROP GRAND} et s'arrête. Avec la ligne~160
+    telle qu'exportée, cela n'arrive pas.
+  \item[Ligne 180] remet à~0 l'indicateur de chaque tampon de fond (un
+    seul ici, de 69~octets, en 24\,855), que les \texttt{DATA} ne
+    chargent pas (section~\ref{sec:basic-fond}).
+  \item[Lignes 190 à 210] le programme d'exemple
+    (section~\ref{sec:basic-dai-exemple}) ; la ligne~220, \texttt{END},
+    arrête le programme avant les \texttt{DATA}.
+  \item[Lignes 230 à 420] les \texttt{DATA} : nombre de lignes, puis le
+    bloc (604~octets chargés). Il commence par la table, ligne~240
+    (\texttt{01 6561 6000 02 02 10 00} : un sprite, données en
+    \texttt{\&6165}, 96~octets par frame, 2~frames, 2~champs de large,
+    16~lignes, poids faible d'abord), suivie des deux frames au format
+    \id{dai-linear} : trois octets par champ et par ligne, \texttt{masque,
+    haut, bas} ; \texttt{00 FF 33} est un champ opaque (masque~0) dont les
+    8~points sont en avant-plan (motif \texttt{FF}), avant-plan et fond
+    de couleur~3 (rouge), \texttt{FF 00 00} un champ transparent. Le
+    préambule \texttt{da} commence au milieu de la ligne~300 :
+    \texttt{C33F62} et \texttt{C38462} sont les sauts \texttt{JP} des
+    entrées +0 (affichage) et +3 (restauration), suivis des six octets
+    des paramètres (\texttt{00} cinq fois, puis \texttt{FF} : tampon~255,
+    sans sauvegarde), puis de l'en-tête écrit à l'export :
+    \texttt{5C61} (table en 24\,924), \texttt{1761} (tampons en
+    24\,855), \texttt{4500} (fiche de 69~octets) et \texttt{01} (un
+    tampon). Viennent ensuite l'affichage, la restauration et la routine
+    \id{dai\_draw\_masked} (403~octets de code en tout), jusqu'à la
+    dernière ligne. Le tampon, en tête du bloc, n'a pas de ligne
+    \texttt{DATA}.
+\end{description}
+
+\paragraph{4~couleurs : \texttt{COLORG}.} En 4~couleurs, la ligne qui
+ouvre l'écran charge aussi les 4~registres avec la palette du premier
+sprite (sortie réelle du pas~5, lignes 150 à~170) :
+\begin{lstlisting}
+150 NEXT L
+160 MODE 4:COLORG 3 5 10 15
+170 IF PEEK(#2A5)+256*PEEK(#2A6)<42588 THEN MODE 0:PRINT "ECRAN TROP GRAND":STOP
+\end{lstlisting}
+\texttt{COLORG 3 5 10 15} met le rouge dans le registre~0, puis le vert
+émeraude, l'orange et le blanc. Dans les frames, un point opaque désigne
+un registre (2~bits par point : le premier champ de la frame~0,
+\texttt{00 00 00}, est opaque et entièrement en registre~0, donc rouge).
+Le bloc fait 678~octets, de 41\,910 à 42\,587, la routine de cette
+variante 408 ; l'exemple place le sprite en $x = 80$, $y = 57$.
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/basic-dai}}
+  \caption[Mémoire du DAI avec un programme BASIC exporté]{Mémoire du
+    DAI pendant l'exécution du programme du sprite \enquote{demi} en
+    352~points (valeurs réelles de l'export \id{dai-basic} en
+    \id{sw-352-16} : bloc de 673~octets, dont un tampon de fond de
+    69~octets non chargé, 9 de table, deux frames de 96~octets et
+    403~octets de code, de 24\,855 = \texttt{\&6117} à \texttt{\&63B7}).
+    Le bloc finit juste sous le bas de l'écran \emph{avec} fenêtre de
+    texte (\texttt{\&63B8}) ; \texttt{MODE 5}, pendant l'exécution, place
+    l'écran plus haut (\texttt{\&65E0}). Pendant le chargement, l'écran
+    du mode texte occupe \texttt{\&B350}--\texttt{\&BFFF}. À droite, le
+    détail du bloc : tampon, table, frames, entrées, paramètres
+    \texttt{B+6} à \texttt{B+11}, en-tête et routines. Hauteurs non
+    proportionnelles.}
+  \label{fig:basic-dai}
+\end{figure}
+
+\subsection{Afficher un sprite : \texttt{POKE} et \texttt{CALLM}}
+\label{sec:basic-dai-appel}
+
+\begin{center}
+\small
+\begin{tabular}{@{}ll@{}}
+  \toprule
+  Opération & Instructions \\
+  \midrule
+  Afficher & \texttt{POKE B+6\ldots{}B+10}, \texttt{POKE B+11,255:CALLM B} \\
+  Afficher en sauvant & \texttt{POKE B+6\ldots{}B+10},
+    \texttt{POKE B+11,tampon:CALLM B} \\
+  Restaurer & \texttt{POKE B+11,tampon:CALLM B+3} \\
+  \bottomrule
+\end{tabular}
+\end{center}
+Les paramètres sont des octets (0 à~255) :
+\begin{description}
+  \item[\texttt{sprite}] (en \texttt{B+6}) numéro du sprite, à partir
+    de~0, dans l'ordre de la liste \texttt{sprite 0}, \texttt{sprite
+    1}\ldots{} du manifeste ;
+  \item[\texttt{x}] (en \texttt{B+7}, poids fort, et \texttt{B+8}, poids
+    faible) abscisse du coin supérieur gauche, en points : 0 à~351, 0
+    à~175 ou 0 à~87 selon la résolution. Elle est ramenée au champ, donc
+    au multiple de~8 inférieur. \texttt{POKE B+7,INT(X/256):POKE B+8,X
+    MOD 256} découpe une abscisse calculée ;
+  \item[\texttt{y}] (en \texttt{B+9}) ligne du coin supérieur gauche,
+    depuis le haut de l'image : 0 à~255, 0 à~129 ou 0 à~64 ;
+  \item[\texttt{frame}] (en \texttt{B+10}) numéro de la frame, à partir
+    de~0 parmi les frames exportées ;
+  \item[\texttt{tampon}] (en \texttt{B+11}) numéro du tampon de fond, de
+    0 à \id{fonds}$-$1 ; 255 (valeur au chargement), ou tout numéro au
+    moins égal à \id{fonds}, affiche sans sauvegarde.
+\end{description}
+
+\texttt{CALLM B} appelle le code en \texttt{B} sans paramètre : ceux-ci
+sont lus en \texttt{B+6} à \texttt{B+11}, où le programme les a écrits
+par \texttt{POKE}. Ils y restent : pour déplacer le même sprite, il
+suffit de réécrire \texttt{B+7}, \texttt{B+8} et \texttt{B+9}. Cela vaut
+aussi pour le tampon : tant que \texttt{B+11} désigne un tampon, chaque
+\texttt{CALLM B} y sauve le fond, et un second affichage sans
+restauration intermédiaire écrase le décor gardé ; \texttt{POKE
+B+11,255} revient à l'affichage simple. \texttt{CALLM B+3} restaure le
+tampon indiqué en \texttt{B+11} et le libère ; il ne fait rien si ce
+tampon est vide ou si son numéro est au moins égal à \id{fonds}.
+Attention : \texttt{CALLM B+3} n'affiche jamais le sprite. La routine
+garde les registres du 8080 qu'elle emploie et rend la main au BASIC ;
+le programme continue normalement après chaque appel (vérifié).
+
+\begin{attention}[Ni découpage aux bords ni message]
+Un appel ne dessine \textbf{rien}, sans message d'erreur, si le sprite
+ou la frame n'existe pas, ou si le sprite sortirait de l'image (champ de
+départ + largeur au-delà de 44, 22 ou 11~champs, $y$ + hauteur au-delà
+de 256, 130 ou 65~lignes). La routine ne découpe pas un sprite à moitié
+visible. Elle ne vérifie pas non plus l'écran : elle suppose la liste
+d'affichage que crée le \texttt{MODE} du programme. N'ouvrez pas, après
+le chargement, un \texttt{MODE} d'une autre résolution avant d'appeler
+la routine (conséquence du code, non essayée).
+\end{attention}
+
+\paragraph{16~couleurs : des champs entiers.} Le sprite est toujours
+posé sur des champs entiers, et chacun de ses champs est opaque ou
+transparent en entier : un champ opaque remplace le champ de l'écran
+(motif et deux couleurs), un champ transparent le laisse tel quel. Il
+n'y a donc pas, comme sur les Thomson, de couleurs qui débordent sur le
+décor voisin. En 4~couleurs, le masque est au point près.
+
+Par exemple, dans votre programme, avec le sprite de 2~champs et
+16~lignes en 352~points :
+\begin{lstlisting}
+1000 POKE B+6,0:POKE B+7,0:POKE B+8,0:POKE B+9,0:POKE B+10,0:POKE B+11,255:CALLM B
+1010 POKE B+7,1:POKE B+8,80:POKE B+9,240:CALLM B
+1020 POKE B+8,87:CALLM B
+1030 POKE B+7,0:POKE B+8,168:POKE B+9,120:POKE B+11,0:CALLM B
+1040 POKE B+11,0:CALLM B+3
+\end{lstlisting}
+La ligne~1010 affiche en $x = 256 + 80 = 336$ (champ~42 : 42 + 2 = 44,
+le dernier champ de la ligne) et $y = 240$ (dernière ligne
+$240 + 16 - 1 = 255$) ; la ligne~1020 demande $x = 343$, ramené à~336 ;
+la ligne~1030 affiche au centre en sauvant le fond dans le tampon~0, que
+la ligne~1040 remet (lignes illustratives, non exécutées telles quelles
+par le projet ; la vérification place le sprite en plusieurs positions,
+fait des appels hors de l'image et hors table, et exerce la sauvegarde
+du fond, section~\ref{sec:basic-verif}).
+
+\subsection{Le programme d'exemple}
+\label{sec:basic-dai-exemple}
+
+Sauf avec \lstinline{--opt exemple=non}, le programme se termine par un
+exemple qui anime le \textbf{premier sprite} (lignes 190 à~210
+ci-dessus) :
+\begin{itemize}
+  \item position au centre, abscisse ramenée au champ :
+    $x = (352-16)/2 = 168$, déjà multiple de~8, et
+    $y = (256-16)/2 = 120$ ; en 176~points, $x = 80$ et $y = 57$ ;
+  \item une boucle sur les frames (\texttt{FOR F=0 TO 1}), relancée sans
+    fin par \texttt{GOTO 190} ;
+  \item \texttt{POKE B+11,0:CALLM B+3} restaure le fond que la frame
+    précédente recouvrait (rien au premier tour) ;
+  \item les \texttt{POKE} de la ligne~200 et \texttt{CALLM B} sauvent le
+    fond dans le tampon~0 et affichent la frame~\texttt{F} ;
+  \item \texttt{FOR T=1 TO 346:NEXT T} attend : le nombre de tours vaut
+    $2770 / 8$ arrondi, pour la cadence de 8~images par seconde de la
+    première animation, une boucle \texttt{FOR} vide faisant environ
+    2770~tours par seconde (mesuré dans MAME, en temps émulé). L'attente
+    reste \textbf{approximative} : le temps des autres lignes de la
+    boucle s'y ajoute.
+\end{itemize}
+
+\paragraph{Sans tampon.} Avec \lstinline{--opt fonds=0}, l'exemple
+efface \textbf{toute l'image} avant chaque frame en exécutant de nouveau
+\texttt{MODE 5} (sortie réelle) :
+\begin{lstlisting}
+170 FOR F=0 TO 1:MODE 5
+180 POKE B+6,0:POKE B+7,0:POKE B+8,168:POKE B+9,120:POKE B+10,F:POKE B+11,255:CALLM B
+190 FOR T=1 TO 346:NEXT T:NEXT F:GOTO 170
+\end{lstlisting}
+Le commentaire sur la restauration et la ligne de remise à zéro des
+tampons disparaissent (d'où les numéros décalés) ; le bloc, sans tampon,
+fait 604~octets et commence en 24\,924. En 4~couleurs, la ligne répète
+aussi \texttt{COLORG}. Tout décor serait effacé avec la frame
+précédente. Cet exemple n'a \textbf{pas} été lancé dans MAME (la
+vérification a lancé l'exemple avec tampon).
+
+\subsection{Ajouter son propre programme}
+\label{sec:basic-dai-ajout}
+
+Exportez \emph{sans} exemple :
+\begin{lstlisting}
+$ sprite-cli export demi.rsprite --format dai-basic --out jeu --opt exemple=non
+\end{lstlisting}
+Le programme s'arrête alors par \texttt{END} (ligne~190) après le
+chargement, l'ouverture de l'écran et la remise à zéro des tampons.
+Écrivez votre programme \emph{après} les \texttt{DATA}, avec des numéros
+plus grands (au plus~65\,535), et faites du \texttt{END} un saut vers sa
+première ligne : c'est ainsi que la vérification ajoute ses propres
+lignes. Par exemple, après avoir remplacé le \texttt{END} par
+\texttt{190 GOTO 1000} :
+\begin{lstlisting}
+1000 FOR X=0 TO 336 STEP 8
+1010 POKE B+11,0:CALLM B+3
+1020 POKE B+6,0:POKE B+7,INT(X/256):POKE B+8,X MOD 256:POKE B+9,120
+1030 POKE B+10,INT(X/8) MOD 2:POKE B+11,0:CALLM B
+1040 FOR T=1 TO 100:NEXT T:NEXT X
+1050 POKE B+11,0:CALLM B+3:GOTO 1000
+\end{lstlisting}
+(syntaxe illustrative, non exécutée par le projet). Le sprite traverse
+l'image champ par champ en changeant de frame, et \texttt{CALLM B+3}
+remet à chaque pas le fond là où il était passé ; $x$ s'arrête à
+336~points, la dernière position où ses deux champs tiennent dans la
+ligne. Précautions :
+\begin{itemize}
+  \item gardez la variable \texttt{B} (ou réécrivez son adresse, donnée
+    par la ligne~80 et par le manifeste) ; les autres variables du
+    chargeur (\texttt{A}, \texttt{N}, \texttt{L}, \texttt{D\$},
+    \texttt{C}, \texttt{S}, \texttt{I}, \texttt{H}, \texttt{G},
+    \texttt{V}, et \texttt{K} en décimal) sont libres ensuite ;
+  \item le BASIC ne sait pas que le bloc est là : le programme et ses
+    variables doivent rester sous lui. L'export garde 1~Kio de marge
+    entre le texte du programme et le bloc, et la ligne~70 vérifie la
+    fin des variables au lancement, mais des lignes, des variables ou des
+    tableaux ajoutés en grand nombre pourraient atteindre le bloc ensuite
+    (conséquence de sa place, non essayée) ;
+  \item n'ouvrez pas d'écran d'une résolution plus fine que celle de
+    l'export : sa mémoire recouvrirait le bloc ; après un écran d'une
+    autre résolution, rouvrez celui du programme avant d'appeler la
+    routine, qui dessinerait sinon selon une autre géométrie ;
+  \item dans vos lignes, \texttt{MID\$} compte à partir de~0, et il n'y a
+    pas de \texttt{AND} numérique (\enquote{TYPE MISMATCH}) : employez
+    \texttt{IAND} ou, pour un poids faible, \texttt{MOD 256} ;
+  \item gardez des lignes d'au plus 100~caractères, et tapez-les comme le
+    reste du programme (section~\ref{sec:basic-dai-charger}).
+\end{itemize}
+
+\subsection{Options de \id{dai-basic}}
+\label{sec:basic-dai-options}
+
+Les options se donnent comme pour le CPC (\lstinline{--opt clé=valeur},
+section~\ref{sec:basic-options}). Il n'y a pas d'option \id{adresse} :
+le bloc finit toujours à la limite de sa résolution, et \texttt{B} est
+fixe.
+
+\begin{longtable}{@{}p{2.0cm}>{\raggedright\arraybackslash}p{4.2cm}>{\raggedright\arraybackslash}p{9.0cm}@{}}
+  \caption{Options de \id{dai-basic}}
+    \label{tab:basic-dai-options}\\
+  \toprule
+  Option & Défaut & Effet \\
+  \midrule\endfirsthead
+  \toprule
+  Option & Défaut & Effet \\
+  \midrule\endhead
+  \id{ligne} & 10 & premier numéro de ligne (1 à 65\,535). \\
+  \id{pas} & 10 & écart entre deux numéros de ligne ; le dernier numéro
+    ne doit pas dépasser 65\,535. \\
+  \id{exemple} & \texttt{oui} & \texttt{non} supprime le programme
+    d'exemple. \\
+  \id{data} & \texttt{auto} & forme des \texttt{DATA}, \texttt{auto} (le
+    \textbf{texte} le plus court), \texttt{hex} ou \texttt{decimal}. \\
+  \id{frames} & toutes &
+    frames exportées de chaque sprite, \texttt{a-b} ou \texttt{n},
+    numérotées à partir de~0. \\
+  \id{fonds} & 1 & nombre de tampons de fond, de 0 à~16
+    (section~\ref{sec:basic-fond}) ; une fiche de $5 + 2 \times 2 \times
+    16 = 69$~octets pour le sprite d'exemple (deux octets par champ
+    couvert), en tête du bloc ; 0 rend l'exemple à effacement par
+    \texttt{MODE}. \\
+  \bottomrule
+\end{longtable}
+
+\paragraph{Exemple : lignes à partir de 1000 de 5 en 5, sans exemple, en
+décimal, frame~1 seulement.} Sortie réelle (352~points) :
+\begin{lstlisting}
+$ sprite-cli export demi.rsprite --format dai-basic --out oo --opt ligne=1000 --opt pas=5 --opt exemple=non --opt data=decimal --opt frames=1
+oo/demi.bas (2924 octets)
+oo/demi.manifest.txt (2042 octets)
+\end{lstlisting}
+Début du programme :
+\begin{lstlisting}
+1000 REM DEMI - DAI IMAGINATION MACHINE
+1005 REM CALLM B : POKE B+6,SPRITE:POKE B+7,INT(X/256)
+1010 REM POKE B+8,X MOD 256:POKE B+9,Y:POKE B+10,FRAME
+1015 REM POKE B+11,TAMPON (255 : SANS FOND)
+1020 REM FOND : POKE B+11,TAMPON:CALLM B+3 LE RESTAURE
+1025 REM X 0-351 (PAR 8), Y 0-255 ; BLOC DE 577 OCTETS
+1030 IF PEEK(#2A3)+256*PEEK(#2A4)>24695 THEN PRINT "PROGRAMME TROP GROS":STOP
+1035 B=25125:A=25020:READ N
+1040 FOR L=1 TO N
+1045 READ K:S=0:FOR I=1 TO K:READ V:POKE A,V:A=A+1:S=S+V:NEXT I:READ C
+1050 IF S<>C THEN PRINT "ERREUR DATA";L:STOP
+1055 NEXT L
+1060 MODE 5
+1065 IF PEEK(#2A5)+256*PEEK(#2A6)<25528 THEN MODE 0:PRINT "ECRAN TROP GRAND":STOP
+1070 FOR I=0 TO 0:POKE 24951+I*69,0:NEXT I
+1075 END
+1080 DATA 32
+1085 DATA 16,1,197,97,96,0,1,2,16,0,255,0,0,0,255,51,255,1226
+\end{lstlisting}
+En décimal, chaque ligne porte 16~octets, précédés de leur nombre et
+suivis de leur somme. Le bloc perd une frame de 96~octets (577 au lieu
+de~673) ; comme il finit toujours en \texttt{\&63B7}, \texttt{B} ne
+change pas, mais la table (\texttt{A} = 25\,020) et le tampon (24\,951)
+remontent de 96~octets. Le manifeste recopie les options :
+\begin{lstlisting}
+options     : data=decimal, exemple=non, frames=1, ligne=1000, pas=5
+…
+demi.bas : BASIC V1.1, MODE 5 (352 × 256 points) ; bloc de 577 octets de 24951 à 25527 (préambule B = 25125, sous la mémoire d'écran) ; POKE B+6 sprite, B+7/B+8 x (fort, faible), B+9 y, B+10 frame, B+11 tampon (255 : aucun), puis CALLM B ; DATA en décimal (2924 caractères, 2127 en hexadécimal).
+\end{lstlisting}
+
+\paragraph{Forme des \texttt{DATA} : frappe ou chargement.} Le programme
+n'étant livré qu'en texte, le choix automatique compare la longueur du
+\textbf{texte} dans les deux formes : l'hexadécimal l'emporte
+(2490~caractères contre 3402 en décimal pour le sprite d'exemple), ce
+qui fait moins à taper. Mais sur le DAI, le décodage des chiffres par
+\texttt{ASC} et \texttt{MID\$} est lent : un bloc de 508~octets se
+charge en \textbf{27~secondes} en hexadécimal et en \textbf{9~secondes}
+en décimal (mesuré dans MAME, en temps émulé). Pour un gros bloc,
+\lstinline{--opt data=decimal} allonge le texte d'environ 40~\% (3402
+caractères contre 2490 ici) mais divise le chargement par trois.
+
+\paragraph{Taille du programme et du bloc.} Le programme, qui commence
+en \texttt{\&03EC}, et ses variables doivent tenir sous le bloc ; faute
+de tokeniseur, l'export compte prudemment la longueur du texte, plus
+grande que celle du programme en mémoire, avec 1~Kio de marge. Le bloc
+finissant plus bas en 352~points (\texttt{\&63B8}) qu'en 176
+(\texttt{\&A65C}) et 88~points (\texttt{\&B350}), c'est en 352~points
+que la place est la plus courte. Un programme trop gros est refusé
+(\enquote{programme de N caractères pour M octets libres sous le bloc :
+trop gros pour la mémoire du BASIC dans ce mode ; réduire le nombre de
+frames (-{}-opt frames=) ou de sprites}). Essais réels, avec des projets
+d'une frame en 16~couleurs créés par \lstinline{sprite-cli new} :
+\begin{itemize}
+  \item en 352~points, un sprite de 160×80 points est accepté (bloc de
+    8417~octets, dont un tampon de 3205 ; texte de 14\,240~caractères) ;
+    160×88 est refusé (texte de 15\,474~caractères pour 15\,307~octets
+    libres), mais accepté avec \lstinline{--opt fonds=0} ; sans tampon,
+    160×96 passe encore, 160×104 est refusé ;
+  \item en 176~points, un sprite de toute l'image (176×130) est accepté
+    (bloc de 14\,722~octets, dont un tampon de 5725 ; texte de
+    23\,950~caractères) ;
+  \item en 352~points, un sprite de 352×255 points est refusé dès le
+    bloc (\enquote{bloc de 56517 octets : trop gros pour la mémoire du
+    BASIC dans ce mode (réduire frames, sprites ou tampons)}).
+\end{itemize}
+Ces grands programmes \textbf{n'ont pas été essayés} dans MAME, la
+vérification n'employant que de petits sprites ; leur chargement
+demanderait plusieurs minutes (section~\ref{sec:basic-dai-charger}).
+
+\subsection{Charger le programme}
+\label{sec:basic-dai-charger}
+
+\paragraph{Le BASIC~V1.1.} Le DAI démarre en BASIC~V1.1 (bannière
+\enquote{DAI PERSONAL COMPUTER}, \enquote{BASIC V1.1}) ; le programme
+s'y tape tel quel. Pour repartir d'une mémoire vide, tapez
+\texttt{NEW} avant le programme : des lignes restées d'un programme
+précédent allongeraient le programme et pourraient déclencher
+\enquote{PROGRAMME TROP GROS}.
+
+\paragraph{Taper le texte.} \fichier{<nom>.bas} est un texte en
+majuscules : il n'y a ni cassette ni disquette à charger. Tapez chaque
+ligne suivie de \kbd{Entrée}, puis \texttt{RUN}. Constats faits dans
+MAME 0.264 :
+\begin{itemize}
+  \item une touche frappée \textbf{pendant que le BASIC range une ligne}
+    est perdue : il faut attendre après chaque retour chariot. Une
+    attente de 0,7~seconde ne suffit pas toujours ; la vérification
+    attend 1,5~seconde (temps émulé), et 0,05~seconde après chaque
+    autre caractère ;
+  \item la \textbf{première frappe} après le démarrage est perdue : la
+    vérification commence par une espace ;
+  \item une ligne de 102~caractères est rangée, une de 132 refusée
+    (\enquote{LINE TOO COMPLEX}) : les lignes exportées ont au plus
+    100~caractères ; les numéros vont jusqu'à 65\,535 ;
+  \item \texttt{READ} est refusé en mode direct : le chargeur ne
+    fonctionne que dans le programme, lancé par \texttt{RUN}.
+\end{itemize}
+Dans MAME, le clavier naturel peut taper un texte collé, mais un collage
+ordinaire n'attend pas après chaque retour chariot : des touches seraient
+perdues (déduit du premier constat, non essayé). La vérification tape le
+texte par un script Lua lancé par \lstinline{-autoboot_script}
+(constante \texttt{RUN\_LUA} de \fichier{crates/sprite-verify/src/dai\_basic.rs}),
+qui envoie les caractères un à un au clavier naturel, attend
+0,05~seconde après chaque caractère et 1,5~seconde après chaque retour
+chariot ; il peut servir de modèle. Le chargeur
+contrôle chaque ligne de \texttt{DATA} par sa somme : une touche perdue y
+donne \enquote{ERREUR DATA}.
+
+\paragraph{Durée.} Le chargement des \texttt{DATA} par le BASIC
+interprété est lent : 27~secondes pour 508~octets en hexadécimal, 9 en
+décimal (mesuré). Par proportion, le bloc du sprite d'exemple
+(604~octets chargés) demande une trentaine de secondes en hexadécimal,
+et celui du sprite de 160×80 points (5212~octets chargés, le tampon ne
+l'étant pas) environ 4~minutes et demie en hexadécimal, une minute et
+demie en décimal (estimations, non mesurées). Pendant ce temps, l'écran
+reste en mode texte ; il passe en graphique à la ligne \texttt{MODE}.
+
+\paragraph{Enregistrer.} L'enregistrement du programme tapé (cassette)
+et la saisie à la main sur une machine réelle n'ont pas été essayés.
+
+\subsection{Le manifeste}
+\label{sec:basic-dai-manifeste}
+
+Partie \texttt{Contenu} du manifeste de l'étape~3 (sortie réelle) :
+\begin{lstlisting}
+## Contenu
+demi.bas : BASIC V1.1, MODE 5 (352 × 256 points) ; bloc de 673 octets de 24855 à 25527 (préambule B = 25125, sous la mémoire d'écran) ; POKE B+6 sprite, B+7/B+8 x (fort, faible), B+9 y, B+10 frame, B+11 tampon (255 : aucun), puis CALLM B ; DATA en hexadécimal (2490 caractères, 3402 en décimal).
+sprite 0 : « demi », 16×16, 2 champ(s) de 8 points, 2 frame(s), 96 octets par frame (masque, haut, bas)
+fonds : 1 tampon(s) de 69 octets en 24855 ; POKE B+11,tampon avant CALLM B sauve le fond puis affiche, POKE B+11,tampon : CALLM B+3 le restaure.
+chargement : taper le texte au clavier du DAI (BASIC V1.1 au démarrage), puis RUN ; la saisie perd les touches frappées pendant que le BASIC range une ligne (attendre après chaque retour chariot si le texte est collé).
+exemple à partir de la ligne 190 : premier sprite au centre, frames enchaînées ; le tampon de fond 0 restaure ce que la frame précédente recouvrait.
+\end{lstlisting}
+On y trouve le \texttt{MODE} et la taille de l'image du programme, les
+adresses du bloc (tampons compris) et de \texttt{B}, les adresses des
+paramètres, la forme des \texttt{DATA} retenue avec la longueur du texte
+dans les deux formes, la liste des sprites (largeur en champs de
+8~points, taille d'une frame), les tampons de fond (ligne absente avec
+\texttt{fonds=0}), le chargement et la première ligne de l'exemple. En
+4~couleurs, la première ligne nomme aussi les registres
+(\enquote{\texttt{MODE 4 et COLORG [3, 5, 10, 15] (176 × 130
+points)}}). Avec \texttt{fonds=0}, la dernière ligne finit par
+\enquote{\texttt{image effacée par MODE}}. L'en-tête indique le statut,
+\enquote{validé par émulateur}, et, s'il y en a, les options.
+
 \section{Vérification}
 \label{sec:basic-verif}
 
@@ -6923,18 +7617,58 @@ supposé, le même que sur TO8), la saisie à la main, les grands
 programmes, une machine réelle.
 \end{verif}
 
+\begin{verif}
+\id{dai-basic} est \textbf{validé par émulateur} dans ses six modes
+(29 novembre 2026, MAME 0.264 \cite{dai-mame}, pilote \texttt{dai}, ROM
+fournie par l'utilisateur, sans fenêtre). La commande
+\lstinline{cargo run -p sprite-verify -- dai-basic} exporte sans exemple
+un sprite de test de 16×16~points et fait du \texttt{END} du programme
+un saut vers des lignes ajoutées : affichage sans sauvegarde en
+(ligne~10, champ~2), affichage avec le tampon~0 en (13,~3), deux
+restaurations (la seconde ne doit rien faire), affichage au centre avec
+une abscisse non multiple de~8, appels hors de l'image (à droite, en
+bas) et hors table (sprite~5, frame~7), puis un témoin
+(\texttt{POKE B+6,77}). Le texte est \textbf{tapé par le clavier
+naturel de MAME} (script Lua, 1,5~seconde émulée après chaque retour
+chariot ; 0,05~seconde après chaque caractère depuis le 29~novembre
+2026), et la mémoire est relue au témoin. Les champs de toute l'image,
+lus dans la liste d'affichage créée par \texttt{MODE}, sont comparés
+\textbf{octet par octet} au modèle : \textbf{0 champ différent dans
+les sept cas} (les six modes en \texttt{DATA} hexadécimales, et
+352~points en 16~couleurs en \texttt{DATA} décimales) ; les octets de
+mode des 65, 130 ou 256~lignes et les registres chargés par
+\texttt{COLORG} sont conformes, et le bloc relu est identique aux
+\texttt{DATA}. Le rendu des champs à l'écran par le générateur graphique
+est vérifié par ailleurs (\lstinline{sprite-verify dai}, même codage).
+Les trois variantes du préambule \texttt{da} avec leur routine (403 à
+408~octets) sont comparées, par un test, à leur assemblage par
+\texttt{sjasmplus -{}-i8080} à leur adresse. Le programme
+\textbf{avec} exemple (176~points, 16~couleurs, fond sauvegardé) tourne
+sans erreur, bloc intact, sprite au centre. Ne sont pas exercés :
+l'exemple avec \texttt{fonds=0}, les modes à fenêtre de texte
+(\texttt{MODE nA}), la saisie à la main, l'enregistrement sur cassette,
+les grands programmes, une machine réelle. La saisie automatique peut
+échouer : lors d'une relance de la commande, deux cas ont échoué sur une
+frappe perdue (programme non lancé, \enquote{ERROR LINE RUN IN LINE
+40}), puis tout a réussi à la relance suivante. Depuis, la saisie attend
+aussi après chaque caractère, MAME tourne sans aucune fenêtre, et un cas
+en échec est repris une fois, le premier échec restant dans le rapport ;
+La vérification complète, relancée le 29~novembre 2026 avec ces mesures, a réussi les sept cas au premier essai (0~champ différent, bloc intact, exemple sans erreur).
+\end{verif}
+
 \section{Limites}
 \label{sec:basic-limites}
 
 \begin{itemize}
-  \item \textbf{Neuf machines} : Amstrad CPC 464/664/6128, modes 0,
+  \item \textbf{Dix machines} : Amstrad CPC 464/664/6128, modes 0,
     1 et~2, ZX Spectrum 48K (128K en mode~48), MSX (sprites matériels
     du MSX1, du MSX2, du MSX2+ et du turbo~R ; modes bitmap SCREEN~5 à~8,
     10 et~12 du MSX2, du MSX2+ et du turbo~R), Commodore~64 (sprites
     matériels, haute résolution et multicolore), Sinclair QL (MODE~4 et
     MODE~8), Apple~//e (haute, basse et double basse résolution), Oric
-    Atmos (HIRES), SAM Coupé (MODE~1 à~4) et Thomson (MO5, TO8 en
-    attributs, bitmap~4 et~16, TO9 en attributs ; TO7/70 expérimental).
+    Atmos (HIRES), SAM Coupé (MODE~1 à~4), Thomson (MO5, TO8 en
+    attributs, bitmap~4 et~16, TO9 en attributs ; TO7/70 expérimental)
+    et DAI (352, 176 et 88~points, 16 et 4~couleurs).
     Le \textbf{CPC Plus}
     n'est pas proposé : ses encres sont celles de l'ASIC, que \texttt{INK}
     ne sait pas programmer ; la double haute résolution de l'Apple~//e non
@@ -7095,6 +7829,28 @@ programmes, une machine réelle.
     seulement (ni cassette ni disquette), à taper ou à faire taper par
     dcmoto ; attente de l'exemple approximative (boucle vide) ; saisie à
     la main et grands programmes non essayés.
+  \item \textbf{DAI} (\id{dai-basic}) : famille~A seulement (pas de
+    point d'extension documenté du BASIC~V1.1) ; \textbf{pas de
+    528~points} (aucun \texttt{MODE} graphique du BASIC) ; en
+    352~points, image de \textbf{256~lignes} au lieu des 260 du profil
+    (sprite plus haut refusé : \enquote{plus grand que l'image du BASIC
+    en MODE 5} ou \enquote{\ldots{} MODE 6}), et sprite de 255~lignes au plus (un sprite d'exactement
+    256~lignes est refusé : \enquote{trop grand}) ;
+    bloc à adresse fixe par résolution (\texttt{B} = \texttt{\&6225},
+    \texttt{\&A4C4} ou \texttt{\&B1B8}), fini sous la mémoire d'écran
+    avec fenêtre de texte et sous celle du mode texte, sans instruction
+    du BASIC qui le réserve (contrôles au lancement seulement) ;
+    programme et bloc limités ensemble (en 352~points et en une frame, un
+    sprite de 160×80 points accepté, de 160×88 refusé avec un tampon de
+    fond, accepté avec \texttt{fonds=0} ; en 176~points, toute l'image
+    acceptée) ; au plus 31~sprites et 255~frames par sprite ; abscisse
+    ramenée au champ de 8~points ; pas de découpage aux bords ; écran
+    non vérifié par la routine ; livré en texte seulement, à taper
+    \textbf{lentement} (une touche frappée pendant que le BASIC range une
+    ligne est perdue) ; chargement des \texttt{DATA} lent (27~secondes
+    pour 508~octets en hexadécimal, 9 en décimal) ; attente de l'exemple
+    approximative ; exemple sans tampon, saisie à la main, cassette et
+    grands programmes non essayés.
 \end{itemize}
 
 \section{Dépannage}
@@ -7183,9 +7939,11 @@ erreur : export non pris en charge : le bloc &A500–&A98A dépasse HIMEM (&A67B
     en \id{sw-hgr}, \id{sw-lgr} ou \id{sw-dlgr}, ni un projet Oric en
     \id{sw-hires}, ni un projet SAM Coupé en \id{sw-mode1} à
     \id{sw-mode4}, ni un projet Thomson MO5, TO7/70, TO8 ou TO9 dans un
-    mode de \id{thomson-basic} : pour le CPC Plus, la double haute
-    résolution de l'Apple~//e (\id{sw-dhgr}) et le TO7 d'origine
-    (\id{sw-attr8x1-to7}), ils ne sont pas disponibles ; pour une autre
+    mode de \id{thomson-basic}, ni un projet DAI en 352, 176 ou
+    88~points : pour le CPC Plus, la double haute
+    résolution de l'Apple~//e (\id{sw-dhgr}), le TO7 d'origine
+    (\id{sw-attr8x1-to7}) et les 528~points du DAI (\id{sw-528-16},
+    \id{sw-528-4}), ils ne sont pas disponibles ; pour une autre
     machine, ils sont prévus.
 \end{description}
 
@@ -7929,4 +8687,121 @@ erreur : export non pris en charge : option « adresse » inconnue de « thomson
     exporté avec \texttt{fonds=0} : l'exemple efface tout l'écran par
     \texttt{CLS} à chaque frame (section~\ref{sec:basic-thomson-exemple}).
     Réexportez sans cette option pour restaurer le fond à la place.
+\end{description}
+
+\paragraph{Spécifique au DAI.}
+\label{sec:basic-dai-depannage}
+\begin{description}
+  \item[\enquote{ERREUR DATA 3}] La somme des octets de la
+    \textbf{troisième} ligne de données (et non de la ligne~3 du
+    programme : le nombre affiché est un rang) ne correspond pas ; avec
+    le programme de la section~\ref{sec:basic-dai-programme}, c'est la
+    ligne~260. Corrigez-la d'après le \fichier{.bas} exporté, puis
+    \texttt{RUN}. C'est souvent une touche perdue pendant la saisie
+    (ci-dessous).
+  \item[Des caractères ou des lignes manquent après la saisie] Le BASIC
+    perd les touches frappées pendant qu'il range une ligne, et la
+    première frappe après le démarrage. Attendez après chaque
+    \kbd{Entrée} (la vérification attend 1,5~seconde, et 0,05~seconde
+    après chaque autre caractère), ne collez pas le
+    texte d'un bloc sans pause, et vérifiez par \texttt{LIST} ce qui a
+    été reçu ; retapez les lignes abîmées d'après le \fichier{.bas}
+    (section~\ref{sec:basic-dai-charger}).
+  \item[\enquote{LINE TOO COMPLEX}] La ligne tapée est trop longue
+    (constaté pour 132~caractères ; 102 passent). Les lignes exportées
+    en ont au plus 100 : c'est une ligne ajoutée, ou deux lignes
+    collées faute de retour chariot. Coupez-la.
+  \item[\enquote{PROGRAMME TROP GROS} au lancement] La fin des variables
+    (\texttt{\&02A3}) n'est pas à 256~octets sous le bloc : des lignes
+    ont été ajoutées, ou des lignes d'un programme précédent sont
+    restées en mémoire. Tapez \texttt{NEW} avant le programme ; sinon
+    exportez moins de frames, de sprites ou de tampons, ou sans exemple.
+  \item[\enquote{ECRAN TROP GRAND}] Après la ligne \texttt{MODE}, le bas
+    de la mémoire d'écran (\texttt{\&02A5}) est descendu sous la fin du
+    bloc : la ligne \texttt{MODE} a été modifiée pour une résolution plus
+    fine que celle de l'export (par exemple \texttt{MODE 5} dans un
+    programme exporté en 176~points). Le programme revient en
+    \texttt{MODE 0} et s'arrête ; remettez la ligne exportée, ou
+    réexportez le projet dans le mode voulu.
+  \item[\enquote{TYPE MISMATCH} dans vos propres lignes] Le BASIC~V1.1
+    n'a pas de \texttt{AND} numérique : employez \texttt{IAND}, ou
+    \texttt{X MOD 256} pour un poids faible (au lieu du \texttt{X AND
+    255} d'autres BASIC). Pensez aussi que \texttt{MID\$} compte à partir
+    de~0.
+  \item[\id{dai-basic} n'est pas proposé] Le projet est en 528~points
+    (\id{sw-528-16} ou \id{sw-528-4}) : aucun \texttt{MODE} graphique du
+    BASIC n'ouvre cette résolution, et l'export répond
+    \enquote{\texttt{« DAI : programme BASIC V1.1 (routine en DATA, CALLM) »
+    ne prend pas en charge DAI Imagination Machine / Logiciel, 528×240 en
+    16 couleurs (2 par champ 8×1)}} (sortie réelle). Convertissez le
+    projet en 352~points (\menu{Machine}{Convertir…}) si ses sprites y
+    tiennent.
+  \item[\enquote{sprite « … » (L×H) plus grand que l'image du BASIC en
+    MODE n (W×H)}] Le sprite est plus haut que l'image du programme : en
+    352~points, le profil admet jusqu'à 260~lignes, mais l'image du
+    BASIC n'en a que 256. L'export s'arrête avant d'encoder les frames.
+    Sortie réelle pour un sprite de 16×257 points en \id{sw-352-16} :
+\begin{lstlisting}
+$ sprite-cli export haut.rsprite --format dai-basic --out o
+erreur : export non pris en charge : sprite « sprite1 » (16×257) plus grand que l'image du BASIC en MODE 5 (352×256)
+\end{lstlisting}
+    Réduisez sa hauteur à 255~lignes au plus (ci-dessous). En 176 et
+    88~points, l'éditeur borne déjà la taille du sprite à l'image
+    (176×130, 88×65).
+  \item[\enquote{sprite « … » trop grand}] Le sprite a exactement
+    256~lignes, en 352~points : il tient dans l'image, mais l'export
+    range la hauteur sur un octet et s'arrête à 255 (sortie réelle pour
+    un sprite de 16×256 points : \enquote{\texttt{sprite « sprite1 »
+    trop grand}}). Réduisez sa hauteur d'une ligne.
+  \item[\enquote{\ldots{} trop gros pour la mémoire du BASIC dans ce
+    mode}] Le message complet commence par \enquote{programme de N
+    caractères pour M octets libres sous le bloc} : le texte et 1~Kio de
+    marge ne tiennent pas sous le bloc. Exportez moins de frames
+    (\lstinline{--opt frames=}) ou de sprites, moins de tampons
+    (\lstinline{--opt fonds=}), sans exemple, ou revenez à
+    \texttt{data=auto} ; une résolution plus grossière laisse plus de
+    place. Sortie réelle, sprite de 160×88 points en 352~points :
+\begin{lstlisting}
+$ sprite-cli export grand.rsprite --format dai-basic --out o
+erreur : export non pris en charge : programme de 15474 caractères pour 15307 octets libres sous le bloc : trop gros pour la mémoire du BASIC dans ce mode ; réduire le nombre de frames (--opt frames=) ou de sprites
+\end{lstlisting}
+  \item[\enquote{bloc de N octets : trop gros pour la mémoire du BASIC
+    dans ce mode}] Le bloc seul, tampons compris, ne tient pas entre le
+    début du programme et sa limite (sortie réelle pour un sprite de
+    352×255 points : \enquote{\texttt{bloc de 56517 octets : trop gros
+    pour la mémoire du BASIC dans ce mode (réduire frames, sprites ou
+    tampons)}}).
+  \item[\enquote{option « adresse » inconnue de « dai-basic »}] C'est
+    normal : l'adresse du bloc est fixée par la résolution. Sortie
+    réelle :
+\begin{lstlisting}
+$ sprite-cli export demi.rsprite --format dai-basic --out x --opt adresse=1000
+erreur : export non pris en charge : option « adresse » inconnue de « dai-basic » (options : ligne, pas, exemple, data, frames, fonds)
+\end{lstlisting}
+  \item[\enquote{numéros de ligne au-delà de 65535}] Diminuez
+    \id{ligne} ou \id{pas} (sorties réelles :
+    \lstinline{--opt ligne=65536} donne \enquote{option ligne : 65536
+    hors de 1–65535}, \lstinline{--opt ligne=65530} \enquote{numéros de
+    ligne au-delà de 65535 (réduire -{}-opt ligne= ou -{}-opt pas=)}).
+  \item[Le sprite ne s'affiche pas, ou décalé] Vérifiez les paramètres
+    (\texttt{B+6} à \texttt{B+11}), les numéros à partir de~0, $x$ en
+    points découpé en \texttt{B+7} (poids fort) et \texttt{B+8} (poids
+    faible), ramené au multiple de~8, $y$ depuis le haut de l'image, et
+    que le sprite tient entièrement dans l'image (256, 130 ou
+    65~lignes ; section~\ref{sec:basic-dai-appel}). Un appel invalide ne
+    produit aucun message. L'écran doit être celui que la ligne
+    \texttt{MODE} du programme a ouvert.
+  \item[Le décor disparaît, ou la restauration remet un ancien sprite]
+    L'octet \texttt{B+11} reste d'un appel à l'autre : tant qu'il désigne
+    un tampon, chaque \texttt{CALLM B} y sauve le fond et écrase le décor
+    gardé si l'on n'a pas restauré (\texttt{CALLM B+3}) entre-temps.
+    Remettez \texttt{POKE B+11,255} pour l'affichage simple.
+  \item[L'exemple efface toute l'image à chaque frame] Le programme a été
+    exporté avec \texttt{fonds=0} : l'exemple rouvre l'écran par
+    \texttt{MODE} à chaque frame (section~\ref{sec:basic-dai-exemple}).
+    Réexportez sans cette option pour restaurer le fond à la place.
+  \item[Le chargement est très long] Le décodage des \texttt{DATA}
+    hexadécimales est lent sur le DAI (27~secondes pour 508~octets) ;
+    \lstinline{--opt data=decimal} le divise par trois, au prix d'un
+    texte plus long (section~\ref{sec:basic-dai-options}).
 \end{description}

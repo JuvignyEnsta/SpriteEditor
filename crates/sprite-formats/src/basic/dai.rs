@@ -365,8 +365,8 @@ pub const IMAGE_TOP: u16 = 0xBFEF;
 /// nombre de tampons (octet), tous poids faible d'abord.
 pub const DA_HEADER_AT: usize = 12;
 
-/// Début du programme BASIC (`&02A1` après `NEW` : tas de 256 octets en
-/// `&02EC`, programme en `&03EC`).
+/// Début du programme BASIC (pointeur `&029F` après `NEW` : tas de 256
+/// octets en `&02EC`, programme en `&03EC`).
 pub const PROGRAM_START: u16 = 0x03EC;
 
 /// Bas de la mémoire d'écran du mode texte (`&02A5` après `MODE 0`).
@@ -968,8 +968,7 @@ mod tests {
     }
 
     /// Les trois variantes correspondent à sjasmplus (`--i8080`, `PATH`),
-    /// assemblées en [`Resolution::org`] ; à une autre origine, seuls les
-    /// octets d'adresses internes changent (contrôle de la source).
+    /// assemblées en [`Resolution::org`] (contrôle de la source).
     #[test]
     fn code_matches_sjasmplus() {
         if std::process::Command::new("sjasmplus")

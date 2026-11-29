@@ -121,6 +121,16 @@ pub fn work_dir(name: &str) -> Result<PathBuf, String> {
     Ok(dir)
 }
 
+/// Prépare une commande d'émulateur sans fenêtre : variables `DISPLAY` et
+/// `WAYLAND_DISPLAY` retirées, pilotes SDL « dummy » (MAME ouvre sinon une
+/// fenêtre SDL même avec `-video none`).
+pub fn headless(cmd: &mut Command) -> &mut Command {
+    cmd.env_remove("DISPLAY")
+        .env_remove("WAYLAND_DISPLAY")
+        .env("SDL_VIDEODRIVER", "dummy")
+        .env("SDL_AUDIODRIVER", "dummy")
+}
+
 /// Vrai si une commande est disponible.
 pub fn has(cmd: &str) -> bool {
     Command::new("sh")

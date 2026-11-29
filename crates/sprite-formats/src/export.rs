@@ -1529,7 +1529,7 @@ impl Exporter for DaiBasic {
     }
     fn description(&self) -> &'static str {
         "Programme BASIC V1.1 texte (.bas, majuscules, lignes d'au plus 100 caractères) à saisir : MODE 1 à 6 \
-         (impair : 16 couleurs ; 88, 176 ou 352 points sur 53, 106 ou 212 lignes), COLORG en 4 couleurs, \
+         (impair : 16 couleurs ; 88, 176 ou 352 points sur 65, 130 ou 256 lignes), COLORG en 4 couleurs, \
          contrôle de la mémoire, chargeur des DATA (somme de contrôle par ligne) qui copie la table, les \
          frames dai-linear et le préambule da (8080) avec les routines de dai-asm, juste sous la mémoire \
          d'écran du mode ; POKE B+6 sprite, B+7/B+8 x en points (fort, faible), B+9 y, B+10 frame, B+11 \
@@ -1577,6 +1577,17 @@ fn dai_basic_export(ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError
             return Err(FormatError::Unsupported(format!(
                 "sprite « {} » : aucune frame dans l'intervalle demandé",
                 sprite.name
+            )));
+        }
+        if sprite.size.width / 8 > res.fields() || sprite.size.height > res.lines() {
+            return Err(FormatError::Unsupported(format!(
+                "sprite « {} » ({}×{}) plus grand que l'image du BASIC en MODE {} ({}×{})",
+                sprite.name,
+                sprite.size.width,
+                sprite.size.height,
+                res.mode_number(layout.sixteen),
+                8 * res.fields(),
+                res.lines()
             )));
         }
         let encoded = frames

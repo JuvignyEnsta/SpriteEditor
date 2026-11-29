@@ -36,6 +36,13 @@
 % verification.md, listings de vasm6809_oldstyle -L (deux origines),
 % sorties réelles de target/debug/sprite-cli (projets d'essai
 % demi-mo5.rsprite et demi-to8.rsprite, recréés le 29 novembre 2026) ;
+% DAI : basic/dai.rs (DA_STUB, DA_88, DA_176, DA_352, IMAGE_TOP,
+% DA_HEADER_AT, PROGRAM_START, TEXT_SCREEN_BOTTOM, Resolution, blob,
+% slot_size, program), asm.rs (dai_draw_routine), export.rs (DaiBasic,
+% dai_basic_export), sprite-verify/src/{dai_basic,dai}.rs, [dai-basic] de
+% verification.md, tables des symboles et listings de sjasmplus --i8080,
+% sorties réelles de target/debug/sprite-cli (projets d'essai
+% demi-176.rsprite et demi-352-4.rsprite, créés le 29 novembre 2026) ;
 % décisions : ADR-050, docs/requirements/proposition-export-basic.md.
 \section{Programmes BASIC (hors cahier, 28~novembre 2026)}
 \label{sec:exp-basic}
@@ -49,8 +56,8 @@ décision d'architecture est ADR-050 ; l'exigence est la ligne F34 de
 \fichier{traceability.md} ; la vérification est consignée sous
 \code{[cpc-basic]}, \code{[zx-basic]}, \code{[msx-basic]},
 \code{[c64-basic]}, \code{[ql-basic]}, \code{[a2-basic]},
-\code{[oric-basic]}, \code{[sam-basic]} et \code{[thomson-basic]} dans
-\fichier{verification.md}. La
+\code{[oric-basic]}, \code{[sam-basic]}, \code{[thomson-basic]} et
+\code{[dai-basic]} dans \fichier{verification.md}. La
 proposition distingue quatre familles de programmes
 (tableau~\ref{tab:basic-families}) ; la première machine traitée est
 l'Amstrad CPC (464, 664, 6128), dans les familles~A et~B, en modes 0, 1
@@ -68,8 +75,9 @@ Atmos, dans les familles~A et~B (section~\ref{sec:basic-oric-archi}),
 la huitième le SAM Coupé, dans les familles~A et~B, en MODE~1 à~4
 (section~\ref{sec:basic-sam-archi}), la neuvième les Thomson (MO5,
 TO7/70, TO8, TO9), dans la famille~A
-(section~\ref{sec:basic-thomson-archi}),
-toutes neuf avec le statut
+(section~\ref{sec:basic-thomson-archi}), la dixième le DAI, dans la
+famille~A, en 88, 176 et 352~points (section~\ref{sec:basic-dai-archi}),
+toutes dix avec le statut
 \enquote{validé par émulateur} (cpcec,
 section~\ref{sec:verif-cpc-basic} ; ZXSEC,
 section~\ref{sec:basic-zx-verif} ; msxec et openMSX,
@@ -79,7 +87,8 @@ section~\ref{sec:basic-ql-verif} ; MAME,
 section~\ref{sec:basic-a2-verif} ; Oricutron,
 section~\ref{sec:basic-oric-verif} ; SimCoupe,
 section~\ref{sec:basic-sam-verif} ; dcmoto,
-section~\ref{sec:basic-thomson-verif}), sauf le TO7/70, resté
+section~\ref{sec:basic-thomson-verif} ; MAME de nouveau pour le DAI,
+section~\ref{sec:basic-dai-verif}), sauf le TO7/70, resté
 \enquote{expérimental} faute de cartouche BASIC dans dcmoto. La
 \textbf{seconde tranche}
 (28~novembre 2026, proposition §~9, ADR-050) ajoute à tous les exports
@@ -87,8 +96,8 @@ de sprites logiciels --- CPC, Spectrum (familles~A et~C), MSX en modes
 bitmap, QL, Apple //e --- la \textbf{sauvegarde et la restauration du
 fond} recouvert par un affichage (option \code{fonds},
 section~\ref{sec:basic-fonds}) ; elle est validée par émulateur sur les
-cinq machines. L'Oric, le SAM Coupé et les Thomson, traités ensuite,
-l'ont dès leur première version. Les sprites matériels (MSX famille~D, C64) n'en ont pas
+cinq machines. L'Oric, le SAM Coupé, les Thomson et le DAI, traités
+ensuite, l'ont dès leur première version. Les sprites matériels (MSX famille~D, C64) n'en ont pas
 besoin : ils ne modifient pas l'écran.
 
 \begin{table}[htbp]
@@ -100,7 +109,7 @@ besoin : ils ne modifient pas l'écran.
     \toprule
     Famille & Principe & État \\
     \midrule
-    A.~Routine en \code{DATA} & la routine assembleur déjà validée et les données des sprites sont écrites en lignes \code{DATA} ; un chargeur les place en mémoire par \code{POKE}, puis le BASIC appelle la routine (\code{CALL}, \code{USR}, \code{SYS}\dots) avec n° de sprite, position et n° de frame & CPC : \code{cpc-basic} ; Spectrum : \code{zx-basic} ; MSX2 et suivants, modes bitmap : \code{msx-basic} (\code{DEFUSR}, \code{USR}) ; C64 : \code{c64-basic} (\code{SYS 49152}) ; QL : \code{ql-basic} (\code{CALL a+4}, \code{a+8}, \code{a+12}) ; Apple //e : \code{a2-basic} (\code{CALL 24576}, \code{24579}) ; Oric : \code{oric-basic} (\code{CALL B}, \code{B+3}) ; SAM : \code{sam-basic} (\code{CALL b,…}) ; Thomson : \code{thomson-basic} (\code{POKE}, \code{EXEC B}, \code{EXEC B+2}) \\
+    A.~Routine en \code{DATA} & la routine assembleur déjà validée et les données des sprites sont écrites en lignes \code{DATA} ; un chargeur les place en mémoire par \code{POKE}, puis le BASIC appelle la routine (\code{CALL}, \code{USR}, \code{SYS}\dots) avec n° de sprite, position et n° de frame & CPC : \code{cpc-basic} ; Spectrum : \code{zx-basic} ; MSX2 et suivants, modes bitmap : \code{msx-basic} (\code{DEFUSR}, \code{USR}) ; C64 : \code{c64-basic} (\code{SYS 49152}) ; QL : \code{ql-basic} (\code{CALL a+4}, \code{a+8}, \code{a+12}) ; Apple //e : \code{a2-basic} (\code{CALL 24576}, \code{24579}) ; Oric : \code{oric-basic} (\code{CALL B}, \code{B+3}) ; SAM : \code{sam-basic} (\code{CALL b,…}) ; Thomson : \code{thomson-basic} (\code{EXEC B}, \code{B+2}) ; DAI : \code{dai-basic} (\code{CALLM B}, \code{B+3}) \\
     B.~Extension du BASIC & la routine devient une nouvelle instruction, quand la machine le permet & CPC : \code{cpc-basic-ext} (RSX \code{|SPRITE}, \code{|EFFACE}) ; QL : \code{ql-basic-ext} (procédures résidentes \code{SPRITE}, \code{EFFACE}) ; Apple //e : \code{a2-basic-ext} (vecteur \code{\&}) ; Oric Atmos : \code{oric-basic-ext} (instruction \code{!}) ; SAM : \code{sam-basic-ext} (procédures \code{DEF PROC}) \\
     C.~BASIC \enquote{moderne} & source pour un compilateur (ugBASIC, Boriel ZX Basic\dots) & Spectrum : \code{zx-boriel} (Boriel ZX Basic) ; ugBASIC compilé pour la cible \code{cpc}, sans exporteur \\
     D.~Instructions natives & instructions de sprites du BASIC d'origine (MSX \code{PUT SPRITE}, TI \code{CALL SPRITE}\dots), sans routine & MSX : \code{msx-basic-sprites} (\code{SPRITE\$}, \code{PUT SPRITE}, \code{COLOR SPRITE\$}) ; C64 : \code{c64-basic-sprites} (registres du VIC-II écrits par \code{POKE}, sous-programme \code{GOSUB}) \\
@@ -142,7 +151,9 @@ du 28~novembre 2026 : un exporteur pour toute une famille de machines,
     \fichier{basic/oric.rs} (\code{basic::oric}, familles~A et~B) pour
     l'Oric Atmos, \fichier{basic/sam.rs} (\code{basic::sam}, familles~A
     et~B) pour le SAM Coupé, \fichier{basic/thomson.rs}
-    (\code{basic::thomson}, famille~A) pour les Thomson : binaire chargé par le programme, dialecte,
+    (\code{basic::thomson}, famille~A) pour les Thomson,
+    \fichier{basic/dai.rs} (\code{basic::dai}, famille~A) pour le DAI :
+    binaire chargé par le programme, dialecte,
     appel de la routine ou instructions natives, programme d'exemple ;
   \item le conteneur chargeable, format de la machine réutilisable hors du
     BASIC, dans \code{native} : \fichier{native/cpc\_dsk.rs} pour la
@@ -173,8 +184,10 @@ du 28~novembre 2026 : un exporteur pour toute une famille de machines,
     \code{SamBasicExt} (\code{sam\_basic\_export},
     section~\ref{sec:basic-sam-archi}) ; \code{ThomsonBasic}
     (\code{thomson\_basic\_export},
-    section~\ref{sec:basic-thomson-archi}). Le QL, l'Apple //e et les
-    Thomson n'ont pas de conteneur : leur programme est un texte.
+    section~\ref{sec:basic-thomson-archi}) ; \code{DaiBasic}
+    (\code{dai\_basic\_export}, section~\ref{sec:basic-dai-archi}). Le
+    QL, l'Apple //e, les Thomson et le DAI n'ont pas de conteneur : leur
+    programme est un texte.
 \end{itemize}
 
 Le BASIC charge des \emph{octets} : aucun assembleur n'est appelé au moment
@@ -423,7 +436,7 @@ obligatoire (proposition, §§~7 et~9) ; la conception retenue est commune
     après \code{cpcb\_slot}) : la forme à 4~paramètres y sert à afficher
     sans sauvegarder. La valeur conventionnelle \enquote{sans sauvegarde}
     est 255 sur les machines à paramètres par \code{POKE} (Spectrum, MSX,
-    Apple //e, Oric, Thomson) et le reste de toute valeur hors plage ; au SAM
+    Apple //e, Oric, Thomson, DAI) et le reste de toute valeur hors plage ; au SAM
     Coupé, la forme à 4~paramètres (\code{CALL b,sprite,x,y,frame} ou
     \code{sprite}) affiche sans sauvegarde, et un tampon hors plage dans
     la forme à 5~paramètres aussi.
@@ -448,8 +461,9 @@ sont placées \textbf{après les frames}, à la fin du bloc réservé
 adresse des tampons, taille d'une fiche, nombre de tampons --- à une
 position fixe du code (\code{CPCB\_SLOTS\_AT}, \code{ZXB\_SLOTS\_AT},
 \code{MSXB\_SLOTS\_AT}, \code{A2B\_SLOTS\_AT}, \code{OB\_SLOTS\_AT},
-\code{SB\_SLOTS\_AT}, \code{Variant::slots\_at()} pour les Thomson ; au
-QL, dans l'en-tête de la table). Le programme BASIC \textbf{ne charge pas} les tampons : ses
+\code{SB\_SLOTS\_AT}, \code{Variant::slots\_at()} pour les Thomson,
+$\code{DA\_HEADER\_AT} + 2$ pour le DAI ; au QL, dans l'en-tête de la
+table). Le programme BASIC \textbf{ne charge pas} les tampons : ses
 lignes \code{DATA} s'arrêtent à la fin des frames (\code{program} coupe le
 bloc à \code{full.len() - slots × slot\_size}), et une boucle de
 \code{POKE} remet seulement à~0 l'indicateur de chaque fiche. Les octets
@@ -491,7 +505,13 @@ l'en-tête dépend de la manière dont le bloc est placé :
     \code{Variant::slots\_at()}, donne le déplacement des tampons depuis
     \code{ts\_table} (poids fort d'abord), tandis que le programme vide
     les indicateurs à l'adresse absolue $B + \text{partie chargée}$
-    (section~\ref{sec:basic-thomson-pic}).
+    (section~\ref{sec:basic-thomson-pic}) ;
+  \item DAI : le préambule est à une adresse fixe par résolution, et les
+    tampons sont placés \emph{sous} la table, elle-même sous le
+    préambule ; \code{blob} écrit en $B + 14$ l'adresse absolue des
+    tampons (et en $B + 12$ celle de la table), que le programme utilise
+    aussi pour vider les indicateurs
+    (section~\ref{sec:basic-dai-memory}).
 \end{itemize}
 
 \paragraph{Taille d'une fiche.} \code{slot\_size} calcule la taille sur la
@@ -525,6 +545,7 @@ donne le format de chaque machine.
     Oric Atmos (A, B) & \code{POKE B+10,t : CALL B} ou \code{! s,x,y,f,t} ; \code{POKE B+10,t : CALL B+3} ou \code{! t} & indicateur, adresse écran (mot), largeur (cellules), hauteur (lignes), puis les octets de l'écran ligne par ligne (pas de 40) & $5 + w h$ & $B + \hex{\$20A}$ ; adresse absolue \\
     SAM Coupé (A, B) & \code{CALL b,s,x,y,f,t} ou \code{spritef t,s,x,y,f} ; \code{CALL b,t} ou \code{efface t} & indicateur, ligne, colonne d'octet, largeur (octets), hauteur, puis les octets de l'écran ligne par ligne (MODE~2 : bitmap puis attributs de chaque ligne ; MODE~1 : lignes, puis $\lceil h/8 \rceil$ rangées d'attributs) & $5 + w h$ (MODE~3, 4) ; $5 + 2wh$ (MODE~2) ; $5 + w(h + \lceil h/8 \rceil)$ (MODE~1) & \hex{\&8275} ; adresse en section~C \\
     Thomson (A) & \code{POKE B+9,t : EXEC B} ; \code{POKE B+9,t : EXEC B+2} & indicateur, adresse écran (mot), largeur (unités), hauteur (lignes), puis les octets de la banque forme ligne par ligne (pas de 40), puis ceux de la banque couleur & $5 + 2 w h$ (deux banques) & $B + \hex{\$15E}$ (\hex{\$15C} en bitmap~16) ; déplacement depuis \code{ts\_table} \\
+    DAI (A) & \code{POKE B+11,t : CALLM B} ; \code{POKE B+11,t : CALLM B+3} & indicateur, adresse de l'octet haut du premier champ (mot, poids faible d'abord), largeur (champs), hauteur (lignes), puis, ligne par ligne, octet haut et octet bas de chaque champ (adresses décroissantes, pas de la ligne de \code{MODE}) & $5 + 2 w h$ & $B + 14$ ; adresse absolue (tampons sous la table) \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -559,19 +580,22 @@ sauvegarde du fond depuis le commit \code{4e85aa0}.
 \paragraph{Vérification commune.} Chaque cible de \crate{sprite-verify}
 (\code{cpc-basic}, \code{zx-basic}, \code{zx-boriel},
 \code{msx-basic-bitmap}, \code{ql-basic}, \code{a2-basic} et, pour
-l'Oric, le SAM Coupé et les Thomson, \code{oric-basic}, \code{sam-basic}
-et \code{thomson-basic}) ajoute une
+l'Oric, le SAM Coupé, les Thomson et le DAI, \code{oric-basic},
+\code{sam-basic}, \code{thomson-basic} et \code{dai-basic}) ajoute une
 \textbf{zone de fond} à motif, où elle affiche la frame~0 sans
 sauvegarde, puis la frame~1 \emph{en la sauvant} par-dessus, quelques
 lignes plus bas (le tampon contient donc une partie de la frame~0), la
 restaure \textbf{deux fois} (la seconde ne doit rien faire), puis affiche
 la frame~1 en la sauvant plus loin (20~lignes plus bas, une rangée en
-basse résolution de l'Apple) et la laisse. Le modèle attendu contient le
+basse résolution de l'Apple) et la laisse ; au DAI, dont le projet de
+test n'a qu'une frame, la frame~0 sert aux deux premiers affichages et le
+dernier se fait sans sauvegarde, au centre
+(section~\ref{sec:basic-dai-verif}). Le modèle attendu contient le
 fond, la frame~0 intacte et la dernière frame~1 : toute erreur de
 position, de pas de ligne, de taille de fiche ou de libération du tampon
 se voit à l'écran. Résultat : \textbf{0~écart} sur les cinq machines de
-la seconde tranche, sur l'Oric, sur le SAM Coupé et sur les Thomson
-(sections de
+la seconde tranche, sur l'Oric, sur le SAM Coupé, sur les Thomson et
+sur le DAI (sections de
 vérification de chaque machine).
 
 \paragraph{Ajouter la sauvegarde à un nouvel export.} La procédure est
@@ -12069,6 +12093,1323 @@ pertes de frappe ; relever le haut de la mémoire et la mémoire libre
 dans l'émulateur plutôt que de les supposer, et dire lesquelles restent
 supposées.
 
+% ---------------------------------------------------------------------------
+\subsection{DAI : architecture de la tranche (famille~A)}
+\label{sec:basic-dai-archi}
+
+La dixième machine traitée (29~novembre 2026, commit \code{9a612ec},
+ADR-050, section \code{[dai-basic]} de \fichier{verification.md}) est le
+DAI Personal Computer, que la proposition ne retenait qu'à la demande de
+l'utilisateur, dans les modes graphiques déjà exportés par
+\code{dai-linear} et \code{dai-asm} (sections~\ref{sec:mat-dai},
+\ref{sec:exp-dai} et~\ref{sec:asm-dai}) qui ont un \code{MODE} du BASIC :
+88, 176 et 352~points, en 16 et en 4~couleurs (\code{sw-88-16},
+\code{sw-88-4}, \code{sw-176-16}, \code{sw-176-4}, \code{sw-352-16},
+\code{sw-352-4}) ; les deux modes de 528~points n'en ont aucun et ne sont
+pas proposés. Le BASIC~V1.1, en ROM au démarrage, ouvre ses écrans
+graphiques par \code{MODE n}, charge les registres de couleur du mode
+4~couleurs par \code{COLORG}, écrit et lit la mémoire (\code{POKE},
+\code{PEEK}) et appelle du code machine par \code{CALLM adresse} ; la
+forme \code{CALLM adresse,variable}, qui passe dans HL l'adresse de la
+valeur, n'est pas utilisée. ADR-050 (puce \enquote{Décision (DAI,
+2026-11-29)}) en tire un seul exporteur, \code{dai-basic}, de la
+\textbf{famille~A} :
+
+\begin{itemize}
+  \item \code{POKE B+6,sprite : POKE B+7,INT(x/256) : POKE B+8,x MOD 256 :
+    POKE B+9,y : POKE B+10,frame : POKE B+11,tampon : CALLM B} affiche le
+    sprite, après avoir sauvé le fond dans le tampon (255 : sans
+    sauvegarde) ;
+  \item \code{POKE B+11,tampon : CALLM B+3} restaure le fond du tampon et
+    le libère.
+\end{itemize}
+
+Quatre choix distinguent cette tranche. D'abord, faute de manuel du
+BASIC~V1.1 en ligne, ses faits --- numéros de \code{MODE}, géométrie de
+la liste d'affichage qu'il construit, pointeurs \hex{\&02A3} et
+\hex{\&02A5}, \code{MID\$} qui compte à partir de~0, longueur des lignes
+--- ont été \textbf{relevés dans MAME} par vidage de la mémoire
+(section~\ref{sec:basic-dai-mame}). Ensuite, le 8080 n'ayant ni
+adressage relatif au PC ni registre d'index, le code ne peut pas être
+indépendant de la position : le préambule \code{da} est
+assemblé une fois pour chaque résolution, à une \textbf{adresse fixe}
+qui le fait finir juste sous la mémoire d'écran (\textbf{trois
+variantes}, \textbf{sans relogement} ;
+section~\ref{sec:basic-dai-memory}) ; table, frames et tampons sont
+placés dessous et repérés par un en-tête écrit à l'export. Puis le
+programme charge le bloc \textbf{en mode texte}, où ses messages restent
+lisibles, et n'ouvre l'écran graphique qu'ensuite : en exécution,
+\code{MODE n} est plein écran et n'a pas de fenêtre de texte
+(section~\ref{sec:basic-dai-program}). Enfin le livrable est un
+\textbf{texte} \fichier{<base>.bas} seulement, comme pour l'Apple //e et
+les Thomson : le DAI de MAME n'a qu'une cassette audio ; la vérification
+le fait taper par le clavier naturel de MAME (\code{natkeyboard}), avec
+une attente après chaque caractère et une plus longue après chaque
+retour chariot (section~\ref{sec:basic-dai-verif}). La \textbf{sauvegarde du fond}
+(section~\ref{sec:basic-fonds}) est intégrée dès le départ (option
+\code{fonds}, 1~tampon par défaut). Statut : \code{EmulatorVerified}
+dans les six modes. Références : mesures consignées dans
+\code{[dai-basic]}, PCRM~\cite{dai-pcrm} pour les pointeurs du BASIC
+(confirmés dans l'émulateur), MAME~0.264~\cite{dai-mame} pour la
+vérification, sjasmplus~\cite{sjasmplus} (\code{-{}-i8080}) pour le
+contrôle du code.
+
+Le code se répartit ainsi (figure~\ref{fig:basic-dai},
+tableau~\ref{tab:basic-dai-api}) :
+
+\begin{itemize}
+  \item \fichier{basic/dai.rs} (\code{basic::dai}, module nouveau) :
+    modèle du préambule (\code{DA\_STUB}), octets des trois variantes
+    (\code{DA\_88}, \code{DA\_176}, \code{DA\_352}), constantes de la
+    mémoire du BASIC (\code{IMAGE\_TOP}, \code{DA\_HEADER\_AT},
+    \code{PROGRAM\_START}, \code{TEXT\_SCREEN\_BOTTOM}), vitesse et
+    limites du dialecte (\code{LOOPS\_PER\_SECOND}, \code{MAX\_LINE\_LEN},
+    \code{MAX\_LINE}), \code{Resolution} (\code{from\_fields},
+    \code{fields}, \code{lines}, \code{bytes\_per\_line},
+    \code{mode\_number}, \code{block\_end}, \code{org}, \code{code},
+    \code{source}), bloc (\code{SpriteData}, \code{slot\_size},
+    \code{Block}, \code{blob}), exemple, paramètres et programme produit
+    (\code{Example}, \code{Params}, \code{Generated}, \code{program} ;
+    fonctions privées \code{show} et \code{text}) ;
+  \item \fichier{asm.rs} : \code{dai\_draw\_routine(bytes\_per\_line, top)},
+    les routines \code{dai\_draw\_masked} et \code{dai\_scr\_addr} de
+    \code{dai-asm} (tableau~\ref{tab:asm-dai}), reprises sans
+    modification et assemblées à la suite du préambule, avec
+    \code{top} $=$ \code{IMAGE\_TOP} ;
+  \item \fichier{native/dai.rs} : l'encodeur des frames et des registres,
+    inchangé (\code{encode\_frame}, format \code{dai-linear} ;
+    \code{encode\_registers}) ;
+  \item \fichier{export.rs} : exporteur \code{DaiBasic}, qui déclare
+    \code{is\_basic\_program()} et reprend les options de l'Apple //e
+    (constante privée \code{A2\_BASIC\_OPTIONS}) ; fonction privée
+    \code{dai\_basic\_export(ctx)} ; \code{supports} : \code{machine ==
+    "dai"} et un mode dont \code{profiles::dai::layout(mode)} donne un
+    nombre de champs accepté par \code{Resolution::from\_fields} (11, 22
+    ou~44).
+\end{itemize}
+
+Aucun conteneur n'est produit (ni cassette, ni disquette) : pas de
+tokeniseur, et pas de module \code{native} nouveau.
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/fig-basic-dai.tex}}
+  \caption[Export BASIC du DAI : mémoire, bloc à adresse fixe et
+    appel]{Export BASIC~V1.1 du DAI. En haut, la chaîne d'export
+    (\code{dai\_basic\_export}, \code{basic::dai::program}). Puis la
+    mémoire du BASIC pendant le chargement, en mode texte, et après
+    \code{MODE} : le bloc finit sous l'écran texte et sous l'écran
+    graphique. Au milieu, le bloc : décalages relevés dans la table des
+    symboles de sjasmplus (binaires identiques aux constantes ; entre
+    parenthèses, en 352~points). Dessous, la liste d'affichage que
+    construit \code{MODE}. En bas, le déroulement du programme et le
+    chemin des deux appels \code{CALLM}.}
+  \label{fig:basic-dai}
+\end{figure}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Éléments publics du module \code{basic::dai}.}
+  \label{tab:basic-dai-api}
+  \begin{tabularx}{\linewidth}{@{}p{4.6cm}X@{}}
+    \toprule
+    Élément & Rôle \\
+    \midrule
+    \code{DA\_STUB} & source sjasmplus (\code{-{}-i8080}) du préambule, modèle à remplir : \code{\{FIELDS\}}, \code{\{LINES\}} (listing~\ref{lst:da-stub}) \\
+    \code{DA\_88}, \code{DA\_176} & \code{[u8; 408]} : préambule et routines assemblés en \hex{\&B1B8} et \hex{\&A4C4} \\
+    \code{DA\_352} & \code{[u8; 403]} : idem en \hex{\&6225} (sans le contrôle \code{cp DA\_LIGNES}) \\
+    \code{IMAGE\_TOP} & \hex{0xBFEF} : octet de mode de la première ligne de l'image après \code{MODE}, sous 4~lignes de registres de 4~octets \\
+    \code{DA\_HEADER\_AT} & 12 : position de l'en-tête écrit à l'export dans le préambule (table, tampons, taille d'une fiche, nombre) \\
+    \code{PROGRAM\_START}, \code{TEXT\_SCREEN\_BOTTOM} & \hex{0x03EC} (début du programme après \code{NEW}), \hex{0xB350} (bas de l'écran du mode texte) \\
+    \code{LOOPS\_PER\_SECOND} & 2\,770 boucles \code{FOR} vides par seconde (mesuré dans MAME) \\
+    \code{MAX\_LINE\_LEN}, \code{MAX\_LINE} & 100~caractères par ligne engendrée, numéro~65\,535 au plus \\
+    \code{Resolution} & \code{R88}, \code{R176}, \code{R352} ; \code{from\_fields} (11, 22, 44), \code{fields}, \code{lines} (65, 130, 256), \code{bytes\_per\_line} ($2 + 2F$), \code{mode\_number(sixteen)}, \code{block\_end}, \code{org}, \code{code}, \code{source} (tableau~\ref{tab:basic-dai-variants}) \\
+    \code{SpriteData} & frames \code{dai-linear}, largeur en champs de 8~points, hauteur en lignes \\
+    \code{slot\_size} & taille d'une fiche de fond : $5 + 2wh$ (tableau~\ref{tab:basic-fonds-fiches}) \\
+    \code{Block} & bloc placé : octets chargés (table, frames, préambule à en-tête rempli), \code{table\_at}, \code{slots\_at}, \code{slot\_size} \\
+    \code{blob(res, sprites, slots)} & bloc de la résolution ; refuse 0 ou plus de 31~sprites, 0 ou plus de 255~frames, un sprite plus grand que l'image du \code{MODE} ou de largeur nulle, une frame de taille incohérente, un bloc qui descendrait sous le programme \\
+    \code{Example}, \code{Params}, \code{Generated}, \code{program} & exemple ; paramètres (résolution, 16~couleurs ou non, registres, numérotation, forme des \code{DATA}, exemple, sprites, titre, tampons) ; programme produit (texte, forme, taille de l'autre forme, $B$, \code{table\_at}, taille du bloc tampons compris, tampons, première ligne de l'exemple) ; génération \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{lstlisting}[language=Rust,caption={Interface de
+  \code{basic::dai} (structures et signatures copiées du source, corps et
+  octets abrégés, commentaires \code{///} des champs résumés en fin de
+  ligne).},label={lst:basic-dai-api}]
+pub const DA_STUB: &str = r#"; da : sprites du DAI depuis le BASIC V1.1 (CALLM), Intel 8080. … "#;
+/// Préambule et routines assemblés en `&B1B8` (DA_88).
+pub const DA_88: [u8; 408] = [0xC3, 0xD2, 0xB1, 0xC3, 0x17, 0xB2, /* … */ 0xD1, 0xC1, 0xC9];
+/// Préambule et routines assemblés en `&A4C4` (DA_176).
+pub const DA_176: [u8; 408] = [/* … */];
+/// Préambule et routines assemblés en `&6225` (DA_352).
+pub const DA_352: [u8; 403] = [0xC3, 0x3F, 0x62, 0xC3, 0x84, 0x62, /* … */ 0xD1, 0xC1, 0xC9];
+pub const IMAGE_TOP: u16 = 0xBFEF;
+pub const DA_HEADER_AT: usize = 12;
+pub const PROGRAM_START: u16 = 0x03EC;
+pub const TEXT_SCREEN_BOTTOM: u16 = 0xB350;
+pub const LOOPS_PER_SECOND: f32 = 2770.0;
+pub const MAX_LINE_LEN: usize = 100;
+pub const MAX_LINE: u32 = 65_535;
+
+/// Résolution d'un mode graphique du BASIC.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Resolution {
+    R88,  // 88 points, 65 lignes (MODE 1 en 16 couleurs, MODE 2 en 4)
+    R176, // 176 points, 130 lignes (MODE 3, MODE 4)
+    R352, // 352 points, 256 lignes (MODE 5, MODE 6)
+}
+
+impl Resolution {
+    pub fn from_fields(fields: u32) -> Option<Self>
+    pub fn fields(self) -> u32
+    pub fn lines(self) -> u32
+    pub fn bytes_per_line(self) -> u32
+    pub fn mode_number(self, sixteen: bool) -> u8
+    pub fn block_end(self) -> u16
+    pub fn org(self) -> u16
+    pub fn code(self) -> &'static [u8]
+    pub fn source(self) -> String
+}
+
+/// Données d'un sprite : frames `dai-linear`, dimensions.
+#[derive(Debug, Clone)]
+pub struct SpriteData {
+    pub frames: Vec<Vec<u8>>, // 3 octets par champ : masque, haut, bas
+    pub fields: u8,           // largeur en champs de 8 points
+    pub height: u8,           // hauteur en lignes
+}
+
+pub fn slot_size(sprites: &[SpriteData]) -> usize
+
+/// Bloc placé en mémoire.
+#[derive(Debug, Clone)]
+pub struct Block {
+    pub bytes: Vec<u8>,   // table, frames, puis le préambule (en-tête rempli)
+    pub table_at: u16,    // adresse du premier octet chargé (la table)
+    pub slots_at: u16,    // tampons de fond (égale à table_at sans tampon)
+    pub slot_size: usize, // taille d'une fiche
+}
+
+pub fn blob(res: Resolution, sprites: &[SpriteData], slots: u8) -> Result<Block, FormatError>
+
+/// Exemple : premier sprite animé au centre de l'image.
+#[derive(Debug, Clone, Copy)]
+pub struct Example {
+    pub width: u32,  // largeur en points
+    pub height: u32, // hauteur en lignes
+    pub frames: u32, // frames du premier sprite
+    pub fps: f32,    // images par seconde (attente approximative par boucle vide)
+}
+
+/// Paramètres de génération.
+#[derive(Debug, Clone)]
+pub struct Params<'a> {
+    pub res: Resolution,
+    pub sixteen: bool,        // 16 couleurs (sinon 4 couleurs et COLORG)
+    pub registers: [u8; 4],   // numéros de couleur des registres 0 à 3
+    pub start: u32,
+    pub step: u32,
+    pub data: Option<DataFormat>, // None : la plus courte
+    pub example: Option<Example>,
+    pub sprites: &'a [SpriteData],
+    pub title: &'a str,
+    pub slots: u8,            // tampons de fond (0 : pas de sauvegarde)
+}
+
+/// Programme produit.
+#[derive(Debug, Clone)]
+pub struct Generated {
+    pub text: String,                   // majuscules, fins de ligne `\n`
+    pub data: DataFormat,
+    pub other_len: usize,               // taille du texte avec l'autre forme
+    pub base: u16,                      // adresse du préambule (B)
+    pub table_at: u16,                  // adresse du premier octet chargé
+    pub blob_len: usize,                // tampons compris
+    pub slots_at: Option<(u16, usize)>, // adresse et taille d'une fiche
+    pub example_line: Option<u32>,
+}
+
+/// Programme complet.
+pub fn program(p: &Params<'_>) -> Result<Generated, FormatError>
+\end{lstlisting}
+
+\paragraph{Frames et couleurs.} \code{dai\_basic\_export} lit la
+géométrie du mode (\code{profiles::dai::layout}), en déduit la
+\code{Resolution} par le nombre de champs (en 528~points, que
+\code{supports} écarte déjà, la fonction refuserait aussi :
+\enquote{\texttt{<mode> : aucun MODE graphique du BASIC en 528
+points}}), applique l'option \code{frames}, puis encode chaque frame par
+\code{dai::encode\_frame(f, layout.sixteen, transparence du mode)}, au
+format \code{dai-linear} : 3~octets par champ, masque, octet haut,
+octet bas (tableau~\ref{tab:vec-dai}). Avant l'encodage, un sprite
+plus large ou plus haut que l'image du \code{MODE} (88, 176 ou
+352~points ; 65, 130 ou 256~lignes) est refusé : \enquote{\texttt{sprite
+« sprite1 » (16×257) plus grand que l'image du BASIC en MODE 5
+(352×256)}} (sortie réelle de \code{sprite-cli export} pour un sprite de
+16×257~points en \code{sw-352-16}, le profil admettant 260~lignes ; en
+88 et 176~points, le profil borne déjà la taille à l'image). La largeur
+en champs vaut la largeur en points divisée par~8 ; largeur en champs et
+hauteur sont ensuite converties en octet (\code{SpriteData}), ce qui
+refuse encore un sprite d'exactement 256~lignes en 352~points, pourtant
+aussi haut que l'image (\enquote{\texttt{sprite « sprite1 » trop
+grand}}, sortie réelle pour 16×256) ; \code{blob} reprend la borne de
+l'image (tableau~\ref{tab:basic-dai-api}). En 4~couleurs, les registres du programme sont ceux du
+\textbf{premier sprite} (\code{ColorContext::for\_sprite}, puis
+\code{dai::encode\_registers}), comme le \fichier{.pal} de
+\code{dai-linear} ; en 16~couleurs, \code{registers} garde la valeur
+\code{[0, 5, 10, 15]}, sans usage (pas de \code{COLORG}).
+
+\paragraph{Options.} Celles de l'Apple //e et des Thomson :
+\code{ligne} (défaut~10, 1 à~65\,535), \code{pas} (10), \code{exemple}
+(oui), \code{data} (auto : la plus courte \emph{en caractères}, le
+texte n'étant pas tokenisé), \code{frames} (toutes) et \code{fonds} (1,
+de 0 à~16). Il n'y a pas d'option \code{adresse} : $B$ est fixé par la
+résolution.
+
+\paragraph{Manifeste.} Il annonce le fichier, le \code{MODE} (et le
+\code{COLORG} en 4~couleurs), la taille et la plage du bloc avec $B$, la
+syntaxe d'appel, la forme des \code{DATA} avec les deux tailles, une
+ligne par sprite, les tampons, la manière de charger le programme et
+l'exemple :
+
+\begin{lstlisting}[language={},caption={Partie \enquote{Contenu} du
+  manifeste de \code{sprite-cli export demi-176.rsprite -{}-format
+  dai-basic} (projet d'essai 16×16 à deux frames, mode \code{sw-176-16},
+  options par défaut ; sortie réelle du 29~novembre 2026).},label={lst:basic-dai-manifest}]
+## Contenu
+demi.bas : BASIC V1.1, MODE 3 (176 × 130 points) ; bloc de 678 octets de 41910 à 42587 (préambule B = 42180, sous la mémoire d'écran) ; POKE B+6 sprite, B+7/B+8 x (fort, faible), B+9 y, B+10 frame, B+11 tampon (255 : aucun), puis CALLM B ; DATA en hexadécimal (2514 caractères, 3537 en décimal).
+sprite 0 : « demi », 16×16, 2 champ(s) de 8 points, 2 frame(s), 96 octets par frame (masque, haut, bas)
+fonds : 1 tampon(s) de 69 octets en 41910 ; POKE B+11,tampon avant CALLM B sauve le fond puis affiche, POKE B+11,tampon : CALLM B+3 le restaure.
+chargement : taper le texte au clavier du DAI (BASIC V1.1 au démarrage), puis RUN ; la saisie perd les touches frappées pendant que le BASIC range une ligne (attendre après chaque retour chariot si le texte est collé).
+exemple à partir de la ligne 190 : premier sprite au centre, frames enchaînées ; le tampon de fond 0 restaure ce que la frame précédente recouvrait.
+\end{lstlisting}
+
+Le projet d'essai (\fichier{demi-176.rsprite}, et
+\fichier{demi-352-4.rsprite} pour \code{sw-352-4}) a été créé pour cette
+rédaction par \code{sprite-cli import-png -{}-cell 16x16} (avec
+\code{-{}-rebuild-palette} en 4~couleurs) à partir d'une image de
+32×16~points engendrée par un script : frame~0, les 8~colonnes de
+gauche en rouge (couleur~3) ; frame~1, les 8~colonnes de droite en bleu
+foncé (couleur~1) ; le reste transparent (deux moitiés disjointes, un
+champ opaque et un champ transparent par ligne). La partie
+\enquote{Format} du manifeste reprend la description de l'exporteur ;
+elle annonce, comme le programme, des images de \enquote{65, 130 ou
+256 lignes}, celles du plein écran d'exécution (elle citait jusqu'au
+29~novembre 2026 les 53, 106 ou 212~lignes de \code{MODE nA} et du mode
+direct ; écart corrigé, section~\ref{sec:ecarts}).
+
+% ---------------------------------------------------------------------------
+\subsection{Mémoire du BASIC~V1.1 et bloc à adresse fixe}
+\label{sec:basic-dai-memory}
+
+\paragraph{Écrans de \code{MODE}.} Le DAI n'a pas de mode vidéo
+matériel : le générateur graphique lit une \emph{liste d'affichage} à
+adresses décroissantes depuis \hex{\&BFFF}
+(section~\ref{sec:mat-dai}). \code{MODE n} en construit une, à la
+manière du programme d'exemple de \code{dai-asm}
+(tableau~\ref{tab:dai-list}) mais avec une autre géométrie, relevée dans
+MAME (tableau~\ref{tab:basic-dai-modes}) : quatre lignes de chargement
+des registres de \textbf{4~octets} chacune (octet de mode, octet de
+contrôle et deux octets ; \code{COLORG a b c d} écrit les octets de contrôle,
+$\hex{\&80} \mid n \ll 4 \mid \mathit{couleur}$), puis les lignes de
+l'image, dont la première a son octet de mode en $\hex{\&BFFF} - 4
+\times 4 = \hex{\&BFEF}$ (\code{IMAGE\_TOP}) et qui comptent $2 + 2F$
+octets ($F$ champs). Le programme d'exemple de \code{dai-asm}, lui,
+écrit des lignes de registres de 24~octets et place l'image en
+\hex{\&BF9F} : la routine est donc regénérée par
+\code{dai\_draw\_routine(res.bytes\_per\_line(), IMAGE\_TOP)}, sans autre
+changement. Le bas de la mémoire d'écran est rangé par le BASIC dans le
+pointeur \hex{\&02A5}.
+
+\begin{table}[htbp]
+  \centering
+  \footnotesize
+  \caption[Écrans de \code{MODE} du BASIC~V1.1 et place du bloc]{Écrans
+    graphiques de \code{MODE} relevés dans MAME (\code{[dai-basic]}) et
+    constantes de \code{Resolution} qui en découlent. Exécution : pendant
+    un programme ; fenêtre : \code{MODE nA}, ou \code{MODE n} tapé en
+    mode direct (4~lignes de texte en bas de l'écran).}
+  \label{tab:basic-dai-modes}
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{1.6cm}>{\raggedright\arraybackslash}p{1.7cm}>{\raggedright\arraybackslash}p{1.7cm}>{\raggedright\arraybackslash}p{1.9cm}>{\raggedright\arraybackslash}p{1.9cm}@{}}
+    \toprule
+     & & \code{R88} & \code{R176} & \code{R352} & mode texte \\
+    \midrule
+    Points, champs & & 88, 11 & 176, 22 & 352, 44 & --- \\
+    \code{MODE} (16 / 4~c.) & & 1 / 2 & 3 / 4 & 5 / 6 & \code{MODE 0} \\
+    Octet de mode (16 / 4~c.) & & \hex{\&83} / \hex{\&03} & \hex{\&91} / \hex{\&11} & \hex{\&A0} / \hex{\&20} & --- \\
+    Octets par ligne & & 24 & 46 & 90 & --- \\
+    Lignes d'image & exécution & 65 & 130 & 256 & 24 lignes \\
+                   & fenêtre & 53 & 106 & 212 & \\
+    \hex{\&02A5} & exécution & \hex{\&B9C8} & \hex{\&A884} & \hex{\&65E0} & \hex{\&B350} \\
+                 & fenêtre & \hex{\&B7A0} & \hex{\&A65C} & \hex{\&63B8} & \\
+    \midrule
+    \code{block\_end()} & & \hex{\&B350} & \hex{\&A65C} & \hex{\&63B8} & \\
+    \code{code().len()} & & 408 & 408 & 403 & \\
+    \code{org()} ($B$) & & \hex{\&B1B8} (45\,496) & \hex{\&A4C4} (42\,180) & \hex{\&6225} (25\,125) & \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Fin du bloc.} \code{Resolution::block\_end} est la plus basse
+des mémoires d'écran que le BASIC peut construire pour la résolution :
+celle de la \textbf{fenêtre de texte} (\code{MODE nA} ou mode direct,
+plus basse que le plein écran), bornée par \code{TEXT\_SCREEN\_BOTTOM}
+(\hex{\&B350}), le bas de l'écran du mode texte. La borne n'agit qu'en
+88~points (\hex{\&B7A0} est au-dessus de \hex{\&B350}). Les deux
+contraintes ont leur raison : le programme charge le bloc \emph{en mode
+texte}, il doit donc finir sous \hex{\&B350} ; il ouvre ensuite l'écran
+graphique, qui ne doit pas recouvrir le bloc --- y compris si
+l'utilisateur tape lui-même \code{MODE n} en mode direct ou
+\code{MODE nA} : aucun de ces écrans ne recouvre le bloc, qui survit
+aussi à un retour en \code{MODE 0}. Le préambule, lui, suppose la
+géométrie du plein écran (\code{DA\_LIGNES}, \code{IMAGE\_TOP}) :
+un appel sous \code{MODE nA}, dont l'image est plus courte, n'est ni
+prévu ni vérifié.
+
+\paragraph{Pointeurs du BASIC.} Le PCRM et le vidage de la mémoire
+donnent (\code{[dai-basic]}, ligne \enquote{Pointeurs}) : \hex{\&029B},
+début du tas (\hex{\&02EC}, 256~octets) ; \hex{\&029F}, début du
+programme (\hex{\&03EC}, \code{PROGRAM\_START}, dont la rustdoc cite ce
+pointeur) ; \hex{\&02A1}, fin du
+programme ; \hex{\&02A3}, fin des variables ; \hex{\&02A5}, bas de la
+mémoire d'écran. Le programme engendré lit \hex{\&02A3} avant le
+chargement et \hex{\&02A5} après \code{MODE}
+(section~\ref{sec:basic-dai-program}).
+
+\paragraph{Préambule à adresse fixe, données dessous.} Le préambule
+\code{da} et ses routines finissent \textbf{juste sous}
+\code{block\_end} : \code{org()} $=$ \code{block\_end()} $-$
+\code{code().len()} (vérifié pour les trois résolutions par le test
+\code{geometry}). Comme le 8080 n'a que des adresses absolues, le code
+assemblé ne vaut que pour cette adresse ; mais elle ne dépend que de la
+résolution, si bien que trois constantes suffisent et qu'aucun
+relogement n'est nécessaire, ni à l'export ni à l'exécution. Ce qui
+dépend des sprites est placé \textbf{sous} $B$, de haut en bas : les
+frames, la table, puis les tampons de fond. \code{blob} calcule
+\[
+  \mathit{table\_at} = B - (1 + 8n) - \textstyle\sum \mathit{frames},
+  \qquad
+  \mathit{slots\_at} = \mathit{table\_at} - \mathit{tampons} \times
+  \mathit{fiche},
+\]
+refuse le bloc si la partie sous $B$ atteint $B - \code{PROGRAM\_START}$
+(\enquote{\texttt{bloc de … octets : trop gros pour la mémoire du BASIC
+dans ce mode (réduire frames, sprites ou tampons)}}), écrit la table
+(nombre de sprites, puis 8~octets par sprite : \textbf{adresse absolue}
+de la frame~0, taille d'une frame, poids faible d'abord, nombre de
+frames, largeur en champs, hauteur, 0), les frames, puis copie le code
+de la résolution et remplit son \textbf{en-tête}, en $B + 12$
+(\code{DA\_HEADER\_AT}) : adresse de la table (mot), adresse des tampons
+(mot), taille d'une fiche (mot), nombre de tampons (octet), mots poids
+faible d'abord, ordre natif du 8080. Sans tampon, seul le premier mot est
+écrit, les cinq autres octets restent nuls. Les octets rendus
+(\code{Block::bytes}) vont de \code{table\_at} à $\code{block\_end} - 1$ ;
+les tampons, sous \code{table\_at}, ne sont pas chargés.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Vecteur du test \code{blob\_layout} : résolution \code{R352},
+    un sprite d'un champ sur une ligne, deux frames de 3~octets
+    (\hex{0F F0 12} et \hex{FF 00 00}), puis trois tampons ; positions
+    dans \code{Block::bytes}, adresses tirées du test et de l'extrait du
+    listing~\ref{lst:basic-dai-snippet}.}
+  \label{tab:vec-da}
+  \begin{tabularx}{\linewidth}{@{}lp{4.4cm}X@{}}
+    \toprule
+    Position & Octets & Signification \\
+    \midrule
+    --- & \code{table\_at} $+$ taille $=$ \hex{0x63B8} & $9 + 6 + 403 = 418$~octets, donc \code{table\_at} $= \hex{0x6225} - 15 = \hex{0x6216}$ (25\,110) \\
+    0--8 & \hex{01 1F 62 03 00 02 01 01 00} & un sprite ; frame~0 en \hex{0x621F} $=$ \code{table\_at} $+ 9$ (juste après la table) ; 3~octets par frame, 2~frames, 1~champ, 1~ligne, 0 \\
+    9--14 & \hex{0F F0 12 FF 00 00} & frames~0 et~1 \\
+    15--17 & \hex{C3 3F 62} & $B$ : \code{jp da\_draw} (\hex{0x623F} $= B + \hex{1A}$) \\
+    27--33 & \hex{16 62 00 00 00 00 00} & en-tête sans tampon : table en \hex{0x6216}, le reste nul ; \code{slots\_at} $=$ \code{table\_at} \\
+    \midrule
+    27--33 & \hex{16 62 01 62 07 00 03} & avec 3~tampons : table inchangée, fiches en $\hex{0x6216} - 3 \times 7 = \hex{0x6201}$, fiche de $5 + 2 \times 1 \times 1 = 7$~octets, 3~tampons ; mêmes octets chargés, bloc réservé de $418 + 21$~octets \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Le test vérifie aussi que \code{table\_at} $+$ \code{bytes.len()} vaut
+\code{block\_end()}, que \code{slot\_size} rend~7, et refuse une liste
+vide, une frame de 2~octets pour un champ, un sprite de 66~lignes en
+88~points et deux frames de $44 \times 200 \times 3 = 26\,400$~octets en
+352~points (le bloc descendrait sous \hex{\&03EC}). Avec le projet
+d'essai en \code{sw-176-16} (un sprite de 2~champs sur 16~lignes, deux
+frames de 96~octets, un tampon), $B = 42\,180$, \code{table\_at} $=
+42\,180 - 9 - 192 = 41\,979$ (\hex{\&A3FB}) et \code{slots\_at} $=
+41\,979 - 69 = 41\,910$ (\hex{\&A3B6}), fiche de $5 + 2 \times 2 \times
+16 = 69$~octets : bloc réservé de $69 + 9 + 192 + 408 = 678$~octets,
+dont 609 chargés.
+
+% ---------------------------------------------------------------------------
+\subsection{Préambule 8080 \code{da}}
+\label{sec:basic-dai-stub}
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Étiquettes du préambule \code{da} (tables des symboles de
+    \code{sjasmplus -{}-i8080} à \code{Resolution::org()}, binaires
+    identiques aux constantes) ; décalage depuis $B$ en 88 et
+    176~points, puis, s'il diffère, en 352~points.}
+  \label{tab:da-labels}
+  \begin{tabularx}{\linewidth}{@{}p{2.6cm}p{3.1cm}X@{}}
+    \toprule
+    Décalage & Étiquette & Rôle \\
+    \midrule
+    \hex{000}, \hex{003} & \code{da\_entry} & \code{jp da\_draw} (\code{CALLM B}), \code{jp da\_rest} (\code{CALLM B+3}) \\
+    \hex{006}--\hex{00B} & \code{da\_par} & paramètres : sprite, $x$ poids fort, $x$ poids faible, $y$, frame, tampon (255 à l'assemblage) \\
+    \hex{00C}--\hex{012} & \code{da\_table}, \code{da\_slots}, \code{da\_slotsize}, \code{da\_nslots} & en-tête écrit par \code{blob} (\code{DA\_HEADER\_AT}) \\
+    \hex{013}--\hex{019} & \code{da\_data} \dots{} \code{da\_dir} & variables : données (mot), adresse écran (mot), largeur, hauteur, sens \\
+    \hex{01A} & \code{da\_draw} & sauvegarde des registres, \code{da\_find}, fond, appel de la routine \\
+    \hex{048} & \code{da\_go} & DE = données, HL = adresse, B = hauteur, C = largeur ; \code{call dai\_draw\_masked} \\
+    \hex{05A} & \code{da\_out} & \code{pop hl} \dots{} \code{pop af}, \code{ret} : retour au BASIC \\
+    \hex{05F} & \code{da\_rest} & restauration du tampon \code{da\_par+5} \\
+    \hex{08E} & \code{da\_find} & sprite, frame, position $\to$ \code{da\_data}, \code{da\_addr}, \code{da\_w}, \code{da\_h} ; retenue si refus \\
+    \hex{10B} / \hex{106} & \code{da\_bad} & \code{scf}, \code{ret} : refus \\
+    \hex{10D} / \hex{108} & \code{da\_slot} & n° de tampon (A) $\to$ fiche (HL) ; retenue si n° $\geq$ nombre \\
+    \hex{122} / \hex{11D} & \code{da\_copy} & copie de la zone entre écran et fiche, dans le sens A \\
+    \hex{153} / \hex{14E} & \code{dai\_draw\_masked} & routine de \code{dai-asm} (38~octets) \\
+    \hex{179} / \hex{174} & \code{dai\_scr\_addr} & routine de \code{dai-asm} (31~octets) ; fin en \hex{198} / \hex{193} $=$ \code{code().len()} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Deux points d'entrée, paramètres à décalage fixe.}
+\code{CALLM} n'accepte qu'une adresse (et, au mieux, une variable) : les
+deux fonctions sont donc deux points d'entrée, en $B$ et $B + 3$, deux
+\code{jp} de 3~octets --- le 8080 n'a pas de saut relatif court ---,
+suivis des six octets de paramètres en $B + 6$ à $B + 11$ que le
+programme écrit par \code{POKE}, de l'en-tête en $B + 12$ à $B + 18$ et
+des variables de travail en $B + 19$ à $B + 25$ ; le code commence en
+$B + \hex{1A}$. Le tampon vaut 255 dans le code assemblé : un
+\code{CALLM B} sans \code{POKE B+11} se fait sans sauvegarde.
+\code{da\_draw} et \code{da\_rest} commencent par \code{push af},
+\code{push bc}, \code{push de}, \code{push hl} et finissent par
+\code{da\_out}, qui les dépile et rend la main au BASIC par \code{ret} ;
+les interruptions ne sont pas masquées (aucun \code{di}).
+
+\paragraph{Recherche et contrôles (\code{da\_find}).} L'entrée du sprite
+est en $\mathit{table} + 1 + 8s$ : faute de multiplication, \code{add
+hl, hl} trois fois donne $8s$. \code{da\_find} refuse, par
+\code{jp nc, da\_bad} ou \code{jp c, da\_bad} (retenue rendue à
+\code{da\_draw}, qui saute alors à \code{da\_out} sans rien dessiner ni
+sauver) : un sprite supérieur ou égal au nombre de la table ; une frame
+supérieure ou égale au nombre de frames du sprite ; un champ $x \gg 3$
+qui ne tient pas sur un octet ; champ $+$ largeur avec retenue ou
+supérieur à \code{DA\_CHAMPS} (\code{cp DA\_CHAMPS+1}) ; une dernière
+ligne $y + h - 1$ avec retenue ou, si \code{DA\_LIGNES} $< 256$,
+supérieure ou égale à \code{DA\_LIGNES}. L'adresse de la frame est celle
+de la frame~0, lue dans la table, plus $f$ fois la taille d'une frame
+par additions répétées (\code{da\_fm}). Le décalage de $x$ (mot
+\code{da\_par+1}, \code{da\_par+2}, poids fort d'abord) se fait par trois
+passages de \code{da\_sh} : \code{or a} remet la retenue à zéro, puis
+\code{rra} sur l'octet fort et sur l'octet faible, en passant le bit par
+la retenue ; $x$ est donc ramené au champ inférieur. Enfin
+\code{dai\_scr\_addr} reçoit DE $= y$ (D~= 0) et C~= champ et rend dans
+HL l'adresse de l'octet haut du premier champ, rangée dans
+\code{da\_addr}.
+
+\paragraph{\code{IF DA\_LIGNES < 256}.} La comparaison porte sur la
+\emph{dernière} ligne du sprite, $y + h - 1$, calculée sur 8~bits avec
+détection de retenue. En 88 et 176~points (65 et 130~lignes),
+\code{cp DA\_LIGNES} refuse une dernière ligne hors de l'image. En
+352~points, l'image a 256~lignes : toute valeur de 8~bits sans retenue
+est une ligne valide, et \code{cp 256} n'est pas codable (opérande de
+8~bits). La directive conditionnelle de sjasmplus retire donc les
+5~octets du \code{cp} et de son \code{jp nc} ; c'est pourquoi
+\code{DA\_352} compte 403~octets et non 408, et pourquoi les décalages
+de \code{da\_bad} et des étiquettes suivantes y sont diminués de~5. Le
+cas de test \enquote{en bas} de la vérification ($y = \mathit{lignes} -
+h + 1$, dernière ligne $= \mathit{lignes}$) exerce la retenue en
+352~points et le \code{cp} ailleurs.
+
+\paragraph{Fond (\code{da\_slot}, \code{da\_copy}).} Une fiche
+(section~\ref{sec:basic-fonds}) contient : indicateur (1~= fond sauvé),
+adresse écran (mot, poids faible d'abord), largeur en champs, hauteur,
+puis les octets recouverts, ligne par ligne, deux par champ (octet haut,
+octet bas) ; d'où \code{slot\_size} $= 5 + 2wh$, sur la plus grande
+largeur et la plus grande hauteur. \code{da\_slot} compare le numéro à
+\code{da\_nslots} (\code{cp (hl)} ; retenue si le numéro est supérieur
+ou égal, donc toujours sans tampon, et pour la valeur~255), puis rend la
+fiche $\code{da\_slots} + n \times \code{da\_slotsize}$ par additions
+répétées. La sauvegarde, après tous les contrôles, remplit l'en-tête de
+la fiche puis appelle \code{da\_copy} avec A~= 1 (écran $\to$ fiche).
+\code{da\_rest} rend la main si le tampon est invalide ou la fiche vide ;
+sinon il remet l'indicateur à~0, relit adresse et dimensions et appelle
+\code{da\_copy} avec A~= 0 (fiche $\to$ écran). \code{da\_copy} copie
+\code{da\_h} lignes de $2 \times \code{da\_w}$ octets, à adresses
+\textbf{décroissantes} depuis \code{da\_addr} (comme la liste
+d'affichage : octet haut puis octet bas de chaque champ, champ suivant
+deux octets plus bas), la fiche avançant de façon contiguë ; la ligne
+suivante commence \code{DAI\_OCTETS\_LIGNE} octets plus bas (\code{ld de,
+-DAI\_OCTETS\_LIGNE} : la constante de la routine, définie plus loin
+dans le source, sert aussi au préambule). Le sens est relu dans
+\code{da\_dir} à chaque octet.
+
+\begin{lstlisting}[language={},caption={Préambule \code{DA\_STUB}
+  (sjasmplus \code{-{}-i8080} ; copie exacte du modèle de
+  \fichier{basic/dai.rs}, avant remplacement des champs
+  \code{\{…\}} ; suivi, dans \code{Resolution::source()}, du texte de
+  \code{dai\_draw\_routine}).},label={lst:da-stub}]
+; da : sprites du DAI depuis le BASIC V1.1 (CALLM), Intel 8080.
+DA_CHAMPS       EQU {FIELDS}
+DA_LIGNES       EQU {LINES}
+da_entry:
+        jp da_draw              ; CALLM B
+        jp da_rest              ; CALLM B+3
+da_par: db 0,0,0,0,0,255        ; B+6 sprite, B+7/B+8 x (fort, faible), B+9 y, B+10 frame, B+11 tampon
+da_table:                       ; B+12 : adresse de la table (export)
+        dw 0
+da_slots:                       ; B+14 : adresse des tampons (export)
+        dw 0
+da_slotsize:                    ; B+16 : taille d'une fiche
+        dw 0
+da_nslots:                      ; B+18 : nombre de tampons
+        db 0
+da_data: dw 0
+da_addr: dw 0
+da_w:   db 0
+da_h:   db 0
+da_dir: db 0
+
+da_draw:
+        push af
+        push bc
+        push de
+        push hl
+        call da_find
+        jp c, da_out
+        ld a, (da_par+5)
+        call da_slot
+        jp c, da_go
+        ld (hl), 1              ; fiche : indicateur, adresse, l, h
+        inc hl
+        ex de, hl
+        ld hl, (da_addr)
+        ex de, hl
+        ld (hl), e
+        inc hl
+        ld (hl), d
+        inc hl
+        ld a, (da_w)
+        ld (hl), a
+        inc hl
+        ld a, (da_h)
+        ld (hl), a
+        inc hl
+        ld a, 1                 ; écran -> tampon
+        call da_copy
+da_go:  ld hl, (da_data)
+        ex de, hl
+        ld hl, (da_addr)
+        ld a, (da_h)
+        ld b, a
+        ld a, (da_w)
+        ld c, a
+        call dai_draw_masked
+da_out: pop hl
+        pop de
+        pop bc
+        pop af
+        ret
+
+da_rest:
+        push af
+        push bc
+        push de
+        push hl
+        ld a, (da_par+5)
+        call da_slot
+        jp c, da_out
+        ld a, (hl)
+        or a
+        jp z, da_out            ; rien de sauvegardé
+        ld (hl), 0
+        inc hl
+        ld e, (hl)
+        inc hl
+        ld d, (hl)
+        inc hl
+        ex de, hl
+        ld (da_addr), hl
+        ex de, hl
+        ld a, (hl)
+        ld (da_w), a
+        inc hl
+        ld a, (hl)
+        ld (da_h), a
+        inc hl
+        xor a                   ; tampon -> écran
+        call da_copy
+        jp da_out
+
+; da_find : sprite, frame et position -> da_data, da_addr, da_w, da_h ;
+;   retenue si hors table ou hors écran.
+da_find:
+        ld hl, (da_table)
+        ld a, (da_par)
+        cp (hl)
+        jp nc, da_bad
+        inc hl
+        ld e, a
+        ld d, 0
+        ex de, hl
+        add hl, hl
+        add hl, hl
+        add hl, hl
+        add hl, de              ; entrée : table + 1 + 8 × sprite
+        ld e, (hl)
+        inc hl
+        ld d, (hl)              ; DE = frame 0
+        inc hl
+        ld c, (hl)
+        inc hl
+        ld b, (hl)              ; BC = taille d'une frame
+        inc hl
+        ld a, (da_par+4)
+        cp (hl)
+        jp nc, da_bad
+        inc hl
+        push hl
+        ex de, hl
+da_fm:  or a
+        jp z, da_f1
+        add hl, bc
+        dec a
+        jp da_fm
+da_f1:  ld (da_data), hl
+        pop hl
+        ld a, (hl)
+        ld (da_w), a
+        inc hl
+        ld a, (hl)
+        ld (da_h), a
+        ld a, (da_par+1)        ; champ = x >> 3
+        ld h, a
+        ld a, (da_par+2)
+        ld l, a
+        ld b, 3
+da_sh:  or a
+        ld a, h
+        rra
+        ld h, a
+        ld a, l
+        rra
+        ld l, a
+        dec b
+        jp nz, da_sh
+        ld a, h
+        or a
+        jp nz, da_bad
+        ld c, l
+        ld a, (da_w)
+        add a, c
+        jp c, da_bad
+        cp DA_CHAMPS+1
+        jp nc, da_bad
+        ld a, (da_par+3)        ; dernière ligne y + hauteur - 1 < DA_LIGNES
+        ld e, a
+        ld a, (da_h)
+        dec a
+        add a, e
+        jp c, da_bad
+    IF DA_LIGNES < 256
+        cp DA_LIGNES
+        jp nc, da_bad
+    ENDIF
+        ld d, 0
+        call dai_scr_addr
+        ld (da_addr), hl
+        or a
+        ret
+da_bad: scf
+        ret
+
+; da_slot : A = n° de tampon -> HL = sa fiche ; retenue si n° >= nombre.
+da_slot:
+        ld hl, da_nslots
+        cp (hl)
+        jp nc, da_bad
+        ld hl, (da_slotsize)
+        ex de, hl
+        ld hl, (da_slots)
+da_sm:  or a
+        ret z
+        add hl, de
+        dec a
+        jp da_sm
+
+; da_copy : A = sens (1 : écran -> tampon), HL = octets de la fiche ;
+;   da_h lignes de 2 × da_w octets, à adresses décroissantes depuis da_addr.
+da_copy:
+        ld (da_dir), a
+        ex de, hl
+        ld hl, (da_addr)
+        ld a, (da_h)
+        ld b, a
+dc_l:   push hl
+        ld a, (da_w)
+        add a, a
+        ld c, a
+dc_o:   ld a, (da_dir)
+        or a
+        jp z, dc_r
+        ld a, (hl)
+        ld (de), a
+        jp dc_n
+dc_r:   ld a, (de)
+        ld (hl), a
+dc_n:   inc de
+        dec hl
+        dec c
+        jp nz, dc_o
+        pop hl
+        push de
+        ld de, -DAI_OCTETS_LIGNE
+        add hl, de
+        pop de
+        dec b
+        jp nz, dc_l
+        ret
+\end{lstlisting}
+
+% ---------------------------------------------------------------------------
+\subsection{Trois variantes, sans relogement}
+\label{sec:basic-dai-variants}
+
+\code{Resolution::source()} remplit le modèle --- \code{\{FIELDS\}} :
+11, 22 ou~44 ; \code{\{LINES\}} : 65, 130 ou~256 --- puis ajoute
+\code{dai\_draw\_routine(bytes\_per\_line(), IMAGE\_TOP)}, qui définit
+\code{DAI\_OCTETS\_LIGNE} (24, 46 ou~90) et \code{DAI\_HAUT}
+(\hex{0xBFEF}). Le source ne contient pas d'\code{org} : le test
+\code{code\_matches\_sjasmplus} le fait précéder de \code{org 0x}$B$
+(\code{Resolution::org()}), l'assemble par \code{sjasmplus -{}-i8080
+-{}-nologo -{}-raw=b.bin} et exige des octets égaux à
+\code{Resolution::code()}. Les octets assemblés sont des constantes du
+source (aucun assembleur n'est appelé à l'export), une par résolution
+(tableau~\ref{tab:basic-dai-variants}).
+
+\begin{table}[htbp]
+  \centering
+  \footnotesize
+  \caption{Variantes du préambule \code{da} (\code{Resolution}) :
+    constantes du modèle et de la routine, opérandes qui en découlent,
+    taille et adresse.}
+  \label{tab:basic-dai-variants}
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{1.2cm}>{\raggedright\arraybackslash}p{1.6cm}>{\raggedright\arraybackslash}p{1.5cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{1.9cm}ll@{}}
+    \toprule
+    Variante & \code{DA\_CHAMPS}, \code{DA\_LIGNES} & \code{DAI\_OCTETS\_LIGNE} & Opérandes (listing) & Constante & Octets & $B$ \\
+    \midrule
+    \code{R88} & 11, 65 & 24 & \code{cp DA\_CHAMPS+1} $=$ \hex{FE 0C} ; \code{cp DA\_LIGNES} $=$ \hex{FE 41} ; \code{ld de, -24} $=$ \hex{11 E8 FF} & \code{DA\_88} & 408 & \hex{\&B1B8} \\
+    \code{R176} & 22, 130 & 46 & \hex{FE 17} ; \hex{FE 82} ; \hex{11 D2 FF} & \code{DA\_176} & 408 & \hex{\&A4C4} \\
+    \code{R352} & 44, 256 & 90 & \hex{FE 2D} ; aucun (\code{IF}) ; \hex{11 A6 FF} & \code{DA\_352} & 403 & \hex{\&6225} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Le préambule compte 339~octets (334 en 352~points) et les deux routines
+69 (38 pour \code{dai\_draw\_masked}, 31 pour \code{dai\_scr\_addr}, dont
+le \code{ld hl, DAI\_HAUT - 2} vaut \hex{21 ED BF} dans les trois
+variantes). Toutes les adresses internes sont absolues :
+\textbf{66~opérandes de 16~bits} (65 en 352~points, un \code{jp nc,
+da\_bad} de moins) désignent le bloc lui-même --- les deux \code{jp}
+d'entrée, les \code{call}, les \code{jp} conditionnels, les
+\code{ld a, (da\_\dots)} et \code{ld (da\_\dots), a}, \code{ld hl,
+da\_nslots} ---, aucun la table ni les tampons, qui ne sont atteints que
+par l'en-tête. Ce décompte a été obtenu pour cette rédaction en
+réassemblant chaque source à $B - \hex{100}$ : exactement 66 (ou~65)
+octets diffèrent, tous des octets forts diminués de~1 ; le test, lui,
+n'assemble qu'à \code{Resolution::org()}, et sa rustdoc ne dit plus rien
+d'une autre origine depuis le 29~novembre 2026 (section~\ref{sec:ecarts}). Les
+constantes \code{DA\_88} et \code{DA\_176} diffèrent de 137~octets
+(adresses et opérandes du tableau). Les premiers octets de
+\code{DA\_352}, que le listing de sjasmplus montre ainsi, se retrouvent
+dans les lignes \code{DATA} :
+
+\begin{lstlisting}[language={},caption={Début du préambule et
+  contrôles de \code{da\_find} en 352~points (listing de
+  \code{sjasmplus -{}-i8080 -{}-lst} pour \code{org 0x6225} suivi de
+  \code{Resolution::R352.source()}, extraits, colonne des numéros de
+  ligne retirée ; adresse, octets, source ; \code{\textasciitilde} :
+  ligne non assemblée).},label={lst:da-listing}]
+6225              da_entry:
+6225 C3 3F 62             jp da_draw              ; CALLM B
+6228 C3 84 62             jp da_rest              ; CALLM B+3
+622B 00 00 00 00  da_par: db 0,0,0,0,0,255        ; B+6 sprite, B+7/B+8 x (fort, faible), B+9 y, B+10 frame, B+11 tampon
+622F 00 FF
+6231              da_table:                       ; B+12 : adresse de la table (export)
+6231 00 00                dw 0
+[...]
+623F              da_draw:
+623F F5                   push af
+[...]
+6243 CD B3 62             call da_find
+[...]
+630D DA 2B 63             jp c, da_bad
+6310 FE 2D                cp DA_CHAMPS+1
+6312 D2 2B 63             jp nc, da_bad
+[...]
+631E DA 2B 63             jp c, da_bad
+6321                  IF DA_LIGNES < 256
+6321 ~                    cp DA_LIGNES
+6321 ~                    jp nc, da_bad
+6321                  ENDIF
+6321 16 00                ld d, 0
+6323 CD 99 63             call dai_scr_addr
+\end{lstlisting}
+
+% ---------------------------------------------------------------------------
+\subsection{Programme BASIC~V1.1 engendré}
+\label{sec:basic-dai-program}
+
+\code{basic::dai::program} appelle \code{blob}, engendre le texte dans
+les deux formes de \code{DATA} et garde le plus court, sauf option
+\code{data}. Il contrôle ensuite la place : $|\mathit{texte}| + 1\,024
+\leq \mathit{slots\_at} - \code{PROGRAM\_START}$, sinon refus
+(\enquote{\texttt{programme de … caractères pour … octets libres sous le
+bloc : trop gros pour la mémoire du BASIC dans ce mode ; réduire le
+nombre de frames (-{}-opt frames=) ou de sprites}}). Le source qualifie
+ce contrôle d'\enquote{estimation prudente} : le programme rangé est plus
+court que son texte, et le kilo-octet couvre les variables. Le texte
+(fonction privée \code{text}) comprend, dans l'ordre :
+
+\begin{enumerate}
+  \item des \code{REM} : titre (\enquote{\code{<projet> - <machine>}},
+    ASCII en majuscules, 60~caractères au plus), syntaxe de \code{CALLM B}
+    sur trois lignes, ligne du fond si des tampons existent, plage de $x$
+    (pas de~8) et de $y$, taille du bloc tampons compris ;
+  \item \code{IF PEEK(\#2A3)+256*PEEK(\#2A4)>}$\mathit{slots\_at} - 256$
+    \code{THEN PRINT "PROGRAMME TROP GROS":STOP} : avant tout
+    chargement, la fin des variables doit rester 256~octets sous le
+    bloc ;
+  \item le chargeur, \textbf{en mode texte} : \code{B=<B>:A=<table\_at>:READ
+    N}, \code{FOR L=1 TO N}, décodage (ci-dessous), \code{IF S<>C THEN
+    PRINT "ERREUR DATA";L:STOP}, \code{NEXT L} ;
+  \item \code{MODE n} (16~couleurs : $n$ impair) ou \code{MODE
+    n:COLORG a b c d} (4~couleurs, registres du premier sprite) ;
+  \item \code{IF PEEK(\#2A5)+256*PEEK(\#2A6)<}\code{block\_end} \code{THEN
+    MODE 0:PRINT "ECRAN TROP GRAND":STOP} : l'écran ouvert ne doit pas
+    recouvrir le bloc (le message s'affiche en mode texte) ;
+  \item avec des tampons : \code{FOR I=0 TO n-1:POKE
+    <slots\_at>+I*<fiche>,0:NEXT I}, qui vide les indicateurs ;
+  \item avec l'option \code{exemple} : boucle sur les frames du premier
+    sprite, centré ($x = \lfloor (8F - w)/2/8 \rfloor \times 8$, $y =
+    \lfloor (\mathit{lignes} - h)/2 \rfloor$), qui restaure le tampon~0
+    (\code{POKE B+11,0:CALLM B+3}) puis affiche en le sauvant (fonction
+    privée \code{show}), et attend par une boucle vide \code{FOR T=1 TO}
+    $\max(1, \mathrm{round}(2\,770/\max(\mathit{fps}, 0{,}5)))$, d'après
+    la vitesse mesurée (\code{LOOPS\_PER\_SECOND}), sans compter la
+    durée de l'affichage ; avec \code{fonds=0}, l'image est effacée par
+    un nouveau \code{MODE n} (et \code{COLORG}) à chaque frame, et
+    l'affichage se fait avec le tampon~255 ;
+  \item \code{END}, puis \code{DATA <nombre de lignes>} et les lignes de
+    \code{DATA} : 32~octets par ligne en hexadécimal, 16 en décimal
+    (\code{data\_payloads}).
+\end{enumerate}
+
+\paragraph{Décodage hexadécimal sans \code{VAL} ni \code{AND}.} Le
+BASIC~V1.1 écrit ses constantes hexadécimales \code{\#FF}, mais refuse
+\code{VAL("\#FF")} et \code{DATA \#FF}, et n'a pas de \code{AND}
+numérique (\enquote{TYPE MISMATCH} ; il a \code{IAND} et \code{MOD}) :
+les deux chiffres sont décodés par leur code. \code{ASC(c)-48} vaut 0 à~9
+pour un chiffre et 17 à~22 pour \code{A} à~\code{F} ; \code{H-7*INT(H/16)}
+ramène ces derniers à 10 à~15 sans test. Surtout, \textbf{\code{MID\$}
+compte à partir de~0} sur le DAI (\code{MID\$("ABCD",2,2)} rend
+\enquote{CD}) : la boucle est \code{FOR I=0 TO LEN(D\$)-1 STEP 2}, avec
+\code{MID\$(D\$,I,1)} et \code{MID\$(D\$,I+1,1)} ; le même chargeur
+écrit avec \code{FOR I=1 TO LEN(D\$)} sauterait un chiffre. Le décimal
+est le chargeur commun (\code{READ K}, puis \code{K} valeurs et la
+somme). L'écart de vitesse est notable : 27~s de chargement pour un
+bloc de 508~octets en hexadécimal, 9~s en décimal (temps émulé,
+\code{[dai-basic]}) ; l'hexadécimal reste choisi par défaut parce qu'il
+est plus court \emph{à taper}, et \code{data=decimal} accélère le
+chargement.
+
+\paragraph{Forme du texte.} Les adresses sont écrites en décimal, sauf
+les pointeurs \code{\#2A3} à \code{\#2A6} ; tout est en majuscules
+(\code{text == text.to\_uppercase()}, testé), pour une saisie telle
+quelle. Une ligne de plus de \code{MAX\_LINE\_LEN} (100) caractères est
+refusée (\enquote{\texttt{ligne de … caractères (au plus 100) : …}}) :
+le BASIC a rangé une ligne de 102~caractères et refusé une de 132
+(\enquote{LINE TOO COMPLEX}). Les numéros s'arrêtent à 65\,535 : au-delà,
+\code{text} refuse (\enquote{\texttt{numéros de ligne au-delà de 65535
+(réduire -{}-opt ligne= ou -{}-opt pas=)}}).
+
+\begin{lstlisting}[language={},caption={Programme \code{dai-basic} du
+  projet d'essai en \code{sw-176-16} (sprite 16×16, deux frames, options
+  par défaut) : sortie réelle de \code{sprite-cli} du 29~novembre 2026,
+  lignes \code{DATA} du milieu omises.},label={lst:basic-dai-program}]
+10 REM DEMI - DAI IMAGINATION MACHINE
+20 REM CALLM B : POKE B+6,SPRITE:POKE B+7,INT(X/256)
+30 REM POKE B+8,X MOD 256:POKE B+9,Y:POKE B+10,FRAME
+40 REM POKE B+11,TAMPON (255 : SANS FOND)
+50 REM FOND : POKE B+11,TAMPON:CALLM B+3 LE RESTAURE
+60 REM X 0-175 (PAR 8), Y 0-129 ; BLOC DE 678 OCTETS
+70 IF PEEK(#2A3)+256*PEEK(#2A4)>41654 THEN PRINT "PROGRAMME TROP GROS":STOP
+80 B=42180:A=41979:READ N
+90 FOR L=1 TO N
+100 READ D$,C:S=0:FOR I=0 TO LEN(D$)-1 STEP 2
+110 H=ASC(MID$(D$,I,1))-48:G=ASC(MID$(D$,I+1,1))-48
+120 H=H-7*INT(H/16):G=G-7*INT(G/16):V=16*H+G
+130 POKE A,V:A=A+1:S=S+V:NEXT I
+140 IF S<>C THEN PRINT "ERREUR DATA";L:STOP
+150 NEXT L
+160 MODE 3
+170 IF PEEK(#2A5)+256*PEEK(#2A6)<42588 THEN MODE 0:PRINT "ECRAN TROP GRAND":STOP
+180 FOR I=0 TO 0:POKE 41910+I*69,0:NEXT I
+190 FOR F=0 TO 1:POKE B+11,0:CALLM B+3
+200 POKE B+6,0:POKE B+7,0:POKE B+8,80:POKE B+9,57:POKE B+10,F:POKE B+11,0:CALLM B
+210 FOR T=1 TO 346:NEXT T:NEXT F:GOTO 190
+220 END
+230 DATA 20
+240 DATA "0104A460000202100000FF33FF000000FF33FF000000FF33FF000000FF33FF00",2529
+[...]
+270 DATA "FF000000FF33FF0000FF000000FF11FF000000FF11FF000000FF11FF000000FF",2907
+[...]
+300 DATA "00FF11FF000000FF11C3DEA4C323A50000000000FFFBA3B6A345000100000000",2859
+310 DATA "000000F5C5D5E5CD52A5DA1EA53ACFA4CDD1A5DA0CA5360123EB2AD9A4EB7323",4285
+[...]
+420 DATA "A6C9C5D521EDBF79874F7D916F7CDE006701D2FF7AB3CA59A6091BC34FA6D1C1",4505
+430 DATA "C9",201
+\end{lstlisting}
+
+$B$ vaut 42\,180 et le chargeur commence en \code{table\_at} $= 41\,979$
+(section~\ref{sec:basic-dai-memory}). La ligne~240 commence par la
+table --- \hex{01} sprite, frame~0 en \hex{A4 04} $=$ 41\,988, \hex{60
+00} $=$ 96~octets par frame, \hex{02} frames, \hex{02} champs, \hex{10}
+$=$ 16~lignes, 0 --- puis la frame~0 : \hex{00 FF 33} (champ opaque :
+masque nul, motif plein, avant-plan et fond de couleur~3) et \hex{FF 00
+00} (champ transparent). La ligne~270 contient la fin de la frame~0 et
+le début de la frame~1 (\hex{FF 00 00}, puis \hex{00 FF 11}, couleur~1,
+dans le champ de droite). Les octets 192 à~223 forment la ligne~300 :
+les 9~derniers octets de la frame~1, puis le préambule à l'octet~201 ---
+\hex{C3 DE A4} (\code{jp} \hex{\&A4DE} $= B + \hex{1A}$), \hex{C3 23
+A5} (\hex{\&A523} $= B + \hex{5F}$), les six paramètres \hex{00 00 00 00
+00 FF}, puis l'en-tête écrit par \code{blob}, \hex{FB A3} (table en
+41\,979), \hex{B6 A3} (tampons en 41\,910), \hex{45 00} (fiche de
+69~octets), \hex{01} (un tampon) --- et quatre des sept octets de
+variables ; la ligne~310 en porte les trois autres, puis \hex{F5 C5 D5
+E5} (\code{push af} \dots{} \code{push hl} de \code{da\_draw}). La
+ligne~420 contient le \code{ret} de \code{dai\_draw\_masked} (\hex{C9})
+et presque toute \code{dai\_scr\_addr} (\hex{C5 D5}, \code{push bc},
+\code{push de} ; \hex{21 ED BF}, \code{ld hl, DAI\_HAUT - 2} ;
+\hex{01 D2 FF}, \code{ld bc, -46}), et la ligne~430 son \code{ret}
+(\hex{C9}). Les 20~lignes de \code{DATA}
+portent les $9 + 192 + 408 = 609$~octets chargés ; la ligne~70 compare
+la fin des variables à $41\,910 - 256 = 41\,654$, la ligne~170 le bas
+de l'écran à \code{block\_end} $= 42\,588$ (\hex{\&A65C}), et la
+ligne~180 vide l'indicateur de l'unique tampon. Le texte compte
+2\,514~caractères (3\,537 en décimal) ; aucune ligne ne dépasse
+81~caractères.
+
+\begin{lstlisting}[language={},caption={Exemple sans tampon
+  (\code{sw-176-16}, \code{-{}-opt fonds=0}, sortie réelle), chargeur
+  décimal (\code{sw-176-16}, \code{-{}-opt data=decimal}, sortie réelle)
+  et lignes propres au mode 4~couleurs (\fichier{demi-352-4.rsprite},
+  \code{sw-352-4}, sortie réelle) ; les lignes commençant par \code{\#}
+  séparent les extraits.},label={lst:basic-dai-variants}]
+# dai-basic, sw-176-16, --opt fonds=0
+[...]
+50 REM X 0-175 (PAR 8), Y 0-129 ; BLOC DE 609 OCTETS
+60 IF PEEK(#2A3)+256*PEEK(#2A4)>41723 THEN PRINT "PROGRAMME TROP GROS":STOP
+70 B=42180:A=41979:READ N
+[...]
+150 MODE 3
+160 IF PEEK(#2A5)+256*PEEK(#2A6)<42588 THEN MODE 0:PRINT "ECRAN TROP GRAND":STOP
+170 FOR F=0 TO 1:MODE 3
+180 POKE B+6,0:POKE B+7,0:POKE B+8,80:POKE B+9,57:POKE B+10,F:POKE B+11,255:CALLM B
+190 FOR T=1 TO 346:NEXT T:NEXT F:GOTO 170
+200 END
+210 DATA 20
+# dai-basic, sw-176-16, --opt data=decimal
+[...]
+80 B=42180:A=41979:READ N
+90 FOR L=1 TO N
+100 READ K:S=0:FOR I=1 TO K:READ V:POKE A,V:A=A+1:S=S+V:NEXT I:READ C
+110 IF S<>C THEN PRINT "ERREUR DATA";L:STOP
+120 NEXT L
+130 MODE 3
+[...]
+200 DATA 39
+[...]
+590 DATA 1,201,201
+# dai-basic, sw-352-4
+[...]
+60 REM X 0-351 (PAR 8), Y 0-255 ; BLOC DE 673 OCTETS
+70 IF PEEK(#2A3)+256*PEEK(#2A4)>24599 THEN PRINT "PROGRAMME TROP GROS":STOP
+80 B=25125:A=24924:READ N
+[...]
+160 MODE 6:COLORG 1 3 10 15
+170 IF PEEK(#2A5)+256*PEEK(#2A6)<25528 THEN MODE 0:PRINT "ECRAN TROP GRAND":STOP
+180 FOR I=0 TO 0:POKE 24855+I*69,0:NEXT I
+190 FOR F=0 TO 1:POKE B+11,0:CALLM B+3
+200 POKE B+6,0:POKE B+7,0:POKE B+8,168:POKE B+9,120:POKE B+10,F:POKE B+11,0:CALLM B
+\end{lstlisting}
+
+Sans tampon, le bloc tombe à 609~octets (de 41\,979 à 42\,587) et le
+contrôle de la ligne~60 se fait contre \code{table\_at}. En décimal, les
+609~octets demandent 39~lignes de \code{DATA}, la dernière ne portant
+que l'octet \hex{C9} et sa somme. En 352~points, le préambule est en
+25\,125 (\hex{\&6225}), le bloc de $69 + 9 + 192 + 403 = 673$~octets
+finit en \hex{\&63B7}, l'exemple est centré en (168,~120), et le
+\code{COLORG} porte les numéros de couleur des quatre registres de la
+palette du projet, reconstruite à l'import.
+
+% ---------------------------------------------------------------------------
+\subsection{Faits du BASIC~V1.1 : mesures dans MAME}
+\label{sec:basic-dai-mame}
+
+Aucun manuel du BASIC~V1.1 n'a été trouvé en ligne ; seul le PCRM
+(chapitres 1 à~3 et~6~\cite{dai-pcrm}) décrit le générateur graphique,
+\code{COLORG} et les pointeurs. Les valeurs du code ont donc été
+\textbf{relevées dans MAME~0.264} (pilote \code{dai}, ROM
+\fichier{dai.zip} fournie par l'utilisateur), en tapant des commandes et
+de courts programmes par \code{natkeyboard} puis en \textbf{vidant la
+mémoire} : la liste d'affichage relue donne à la fois la géométrie de
+l'écran et le texte affiché par le BASIC (ADR-050, \code{[dai-basic]}) :
+
+\begin{itemize}
+  \item \textbf{Dialecte} : bannière \enquote{DAI PERSONAL COMPUTER},
+    \enquote{BASIC V1.1} ; constantes \code{\#FF} ; \code{MOD} et
+    \code{IAND}, mais pas de \code{AND} numérique ; \code{HEX\$} existe ;
+    \code{VAL("\#FF")} et \code{DATA \#FF} sont refusés ; une chaîne de
+    \code{DATA} sans guillemets est admise (le programme garde les
+    guillemets de \code{data\_payloads}) ; \code{MID\$} compte à partir
+    de~0 ; \code{READ} est refusé en mode direct.
+  \item \textbf{Saisie} : une touche frappée pendant que le BASIC range
+    une ligne est \textbf{perdue} ; 0,7~s d'attente après chaque retour
+    chariot ne suffit pas toujours, 1,5~s (temps émulé) est retenu, et
+    la vérification attend aussi 0,05~s après chaque caractère
+    (section~\ref{sec:basic-dai-verif}) ; la
+    première frappe après le démarrage est perdue ; une ligne de
+    102~caractères est rangée, une de 132 refusée (\enquote{LINE TOO
+    COMPLEX}), d'où \code{MAX\_LINE\_LEN} $= 100$ ; numéros jusqu'à
+    65\,535 (65\,536 ignoré), d'où \code{MAX\_LINE}.
+  \item \textbf{Appel} : \code{CALLM adresse} ; \code{CALLM
+    adresse,variable} passe dans HL l'adresse de la valeur (4~octets :
+    flottant ou entier de 32~bits, poids fort d'abord) et DE $=$ HL $+
+    4$ ; non utilisé, les paramètres passant par \code{POKE}, ce qui
+    évite de dépendre du format des variables.
+  \item \textbf{Pointeurs} : ceux de la section~\ref{sec:basic-dai-memory}
+    (PCRM, constatés).
+  \item \textbf{\code{MODE} en exécution} : $n$ impair 16~couleurs, pair
+    4~couleurs ; géométrie et valeurs de \hex{\&02A5} du
+    tableau~\ref{tab:basic-dai-modes} ; plein écran, sous 4~lignes de
+    registres.
+  \item \textbf{\code{MODE nA} et mode direct} : mêmes lignes, mais
+    53, 106 ou 212~lignes d'image et 4~lignes de texte (octet de mode
+    \hex{\&7A}, 134~octets) ; un \code{MODE n} tapé en mode direct
+    s'affiche ainsi ; mode texte : 24~lignes, \hex{\&02A5} $=$
+    \hex{\&B350}.
+  \item \textbf{\code{COLORG a b c d}} : charge les 4~registres (octets
+    de contrôle des 4~premières lignes : $\hex{\&80} \mid n \ll 4 \mid
+    \mathit{couleur}$).
+  \item \textbf{Vitesse} : boucle \code{FOR} vide, environ 2\,770~tours
+    par seconde (\code{LOOPS\_PER\_SECOND}) ; chargement d'un bloc de
+    508~octets en 27~s (hexadécimal) ou 9~s (décimal), temps émulé.
+\end{itemize}
+
+\paragraph{Conséquences pour l'exporteur.} La différence entre plein
+écran et fenêtre explique les deux valeurs de \hex{\&02A5} et le choix de
+la plus basse pour \code{block\_end} ; l'absence de fenêtre en exécution
+explique le chargement en mode texte (un \code{ERREUR DATA} affiché
+pendant le plein écran serait invisible) ; la perte des frappes
+explique la consigne du manifeste et l'attente de la vérification.
+Ces faits ne valent que pour la ROM émulée par MAME (BASIC~V1.1) ;
+aucune autre version du BASIC du DAI n'a été examinée.
+
+% ---------------------------------------------------------------------------
+\subsection{Vérification du DAI dans MAME}
+\label{sec:basic-dai-verif}
+
+La cible \code{dai-basic} de \crate{sprite-verify}
+(\fichier{crates/sprite-verify/src/dai\_basic.rs},
+section~\ref{sec:verif-dai-basic}) exécute le programme \emph{tel que
+l'utilisateur le reçoit}, \textbf{tapé au clavier} du DAI émulé, dans
+sept cas (\code{CASES}) : les six modes en \code{DATA} hexadécimales,
+puis \code{sw-352-16} en \code{DATA} décimales ; un huitième lancement
+exécute le programme avec exemple. Elle réutilise la cible \code{dai}
+(section~\ref{sec:verif-dai}) : \code{prepare\_roms} (recherche de
+\fichier{dai.zip}, variable \code{DAI\_ROMPATH}, copie dans
+\fichier{target/verify-cache/dai/roms}) et \code{test\_project}, rendues
+\code{pub(crate)} par ce commit.
+
+\begin{enumerate}
+  \item \textbf{Projet et export.} Projet de test de la cible \code{dai}
+    (sprite 16×16, deux couleurs par champ en 16~couleurs, champs ou
+    points transparents, registres de test en 4~couleurs) ; export par
+    \code{run\_export\_with} avec \code{exemple=non} et
+    \code{data=hex} ou \code{data=decimal}.
+  \item \textbf{Lignes ajoutées.} Le \code{END} devient \code{GOTO}
+    \textit{dernier numéro} $+ 10$, et des lignes sont ajoutées après
+    les \code{DATA} (fonction privée \code{call}, mêmes \code{POKE} que
+    le programme) : sprite en (ligne~10, champ~2) sans sauvegarde, avec
+    $x = 21$ (non multiple de~8) ; en (13,~3) avec le tampon~0, donc par-dessus
+    une partie du premier ; deux restaurations (\code{POKE B+11,0:CALLM
+    B+3}) ; au centre (lignes$/2$, champs$/2$) avec $x = 8c + 7$ ; hors
+    de l'image à droite (dernier champ, ligne~30) et en bas
+    ($y = \mathit{lignes} - h + 1$) ; hors table (sprite~5, puis
+    frame~7) ; enfin le \textbf{témoin} \code{POKE B+6,77} et une boucle
+    \code{GOTO} sur elle-même. Le texte est écrit dans
+    \fichier{<cas>.bas}.
+  \item \textbf{Frappe.} MAME est lancé sans fenêtre ni son
+    (\code{mame dai -noreadconfig -video none -sound none -nothrottle
+    -skip\_gameinfo}, répertoires de configuration, de NVRAM et de
+    captures propres au cas, sous \code{timeout -k 5 900}) avec le script
+    Lua \code{RUN\_LUA} (\code{-autoboot\_script}). La commande passe par
+    la fonction \code{headless} de \fichier{main.rs}, qui retire
+    \code{DISPLAY} et \code{WAYLAND\_DISPLAY} de l'environnement et
+    impose les pilotes SDL \enquote{dummy} (\code{SDL\_VIDEODRIVER},
+    \code{SDL\_AUDIODRIVER}) : sans elle, MAME ouvre une fenêtre SDL
+    même avec \code{-video none}. Le texte tapé est
+    \code{"\textasciitilde{} "}, le programme en fins de ligne CR, puis
+    \code{RUN}, à partir de 4~s émulées : \textasciitilde{} attend 1~s,
+    l'espace sert de première frappe (perdue) ; à chaque image émulée, le script poste un
+    caractère par \code{natkeyboard:post} quand le précédent est
+    consommé et que l'attente est écoulée, puis attend \textbf{0,05~s
+    émulée après chaque caractère} et \textbf{1,5~s émulées après chaque
+    retour chariot}.
+  \item \textbf{Témoin et vidage.} Après \code{RUN}, le script attend
+    que l'octet $B + 6$ vaille~77 (le programme a exécuté tous les
+    appels), puis vide toute la mémoire (64~Kio) 0,5~s plus tard et
+    quitte ; au-delà de 3\,000~s émulées sans témoin, il vide la mémoire
+    quand même (le cas échoue). Le rapport donne la durée émulée entre
+    \code{RUN} et le vidage.
+  \item \textbf{Comparaisons.} Sur le vidage : (a) aucun message
+    d'erreur dans les lignes de texte de la liste d'affichage (mots
+    \code{ERROR}, \code{ERREUR}, \code{TROP}, \code{STOP},
+    \code{COMPLEX}, \code{MISMATCH}\dots) et témoin présent ; (b) octet
+    de mode de chacune des 65, 130 ou 256~lignes de l'image, à pas de
+    \code{bytes\_per\_line()} depuis \code{IMAGE\_TOP} ; (c) en
+    4~couleurs, octets de contrôle des quatre lignes de registres
+    (\hex{\&BFFE} $- 4r$, masqués par \hex{\&3F}) égaux à $r \ll 4 \mid
+    \mathit{couleur}$ ; (d) bloc relu égal aux octets des \code{DATA},
+    de \code{table\_at} à \code{block\_end}, sauf les paramètres
+    ($B + 6$ à $B + 11$) et les variables ($B + 19$ à $B + 25$) ; (e)
+    \textbf{octet par octet}, les deux octets de chaque champ de toute
+    l'image comparés au modèle.
+  \item \textbf{Modèle.} Le fond est le champ (0,~0) de l'image relue
+    (ce que \code{MODE} a mis : \hex{\&FF\&00} en 16~couleurs,
+    \hex{\&00\&00} en 4) ; la frame encodée par
+    \code{native::dai::encode\_frame} est appliquée (\code{(écran AND
+    masque) OR donnée}) aux deux positions qui doivent rester, (10,~2) et
+    le centre ; l'affichage sauvé en (13,~3) doit avoir disparu, et la
+    partie du premier sprite qu'il recouvrait être revenue ; les appels
+    refusés ne doivent rien changer.
+  \item \textbf{Exemple.} Le programme exporté avec les options par
+    défaut en \code{sw-176-16} (exemple, un tampon) est tapé de même ;
+    90~s émulées après \code{RUN}, la mémoire est vidée : aucun message
+    d'erreur, bloc intact, et au centre soit le sprite affiché, soit le
+    fond restauré (la boucle alterne les deux).
+\end{enumerate}
+
+\paragraph{Reprise d'un cas en échec.} Dans \code{run}, un des sept
+cas qui échoue est \textbf{repris une fois} (nouvel export, nouvelle
+frappe, nouveau lancement de MAME) ; le verdict du cas est celui du
+second essai, mais le premier échec reste dans le rapport, chaque ligne
+préfixée par \enquote{\texttt{(1er essai)}}, et le second essai est
+annoncé par \enquote{\texttt{second essai :}}. Le lancement avec exemple
+n'est pas repris.
+
+Résultat consigné le 29~novembre 2026 dans \code{[dai-basic]} :
+\textbf{0~champ différent} dans les sept cas, octets de mode et
+registres de \code{COLORG} conformes, bloc relu identique aux
+\code{DATA} ; l'exemple tourne sans erreur, bloc intact, sprite au
+centre. La cible a été relancée deux fois pour la rédaction de cette
+section (\code{target/debug/sprite-verify dai-basic}, MAME~0.264), avec
+la version précédente du script, qui n'attendait qu'après les retours
+chariot et ne reprenait aucun cas. La première exécution a
+\textbf{échoué dans deux cas} : en \code{sw-352-16} hexadécimal, le
+programme ne s'est pas exécuté (ni \code{MODE}, ni témoin, bloc non
+chargé, aucun message) et, en \code{sw-176-4}, le BASIC a affiché
+\enquote{\texttt{ERROR LINE RUN IN LINE 40}} ; les lignes relues à
+l'écran étaient correctes, et la cause --- une frappe perdue ou altérée
+malgré l'attente de 1,5~s, le plus probablement --- n'a pas été établie.
+La seconde, aussitôt après, a réussi dans les huit lancements (0~champ
+différent, 0~octet différent dans le bloc, 27,2 à 27,8~s émulées entre
+\code{RUN} et le témoin en hexadécimal, 9,4~s en décimal, exemple
+\enquote{sprite affiché}). C'est cet échec intermittent de la saisie qui
+a motivé les trois mesures décrites plus haut, introduites le
+29~novembre 2026 : l'attente de 0,05~s émulée après chaque caractère,
+la reprise unique d'un cas en échec (le premier échec restant
+consigné), et l'exécution de MAME sans aucune fenêtre (\code{headless},
+appliquée aussi aux cibles MAME \code{dai}, \code{apple2},
+\code{a2-basic}, \code{apple2gs} et \code{enterprise}). La vérification
+complète, relancée le même jour avec ces mesures, a réussi les sept cas
+au premier essai (0~champ différent, bloc intact, exemple sans erreur ;
+consigné dans \code{[dai-basic]}).
+
+Cela vérifie la saisie du texte tel quel (lignes de 100~caractères au
+plus), les deux contrôles de mémoire, le chargeur et ses sommes dans les
+deux formes (dont \code{MID\$} à partir de~0), le chargement en mode
+texte puis \code{MODE} dans les six modes, \code{COLORG}, l'exécution du
+préambule aux trois adresses fixes, les refus (hors image à droite et en
+bas, hors table) et la sauvegarde du fond (sauvegarde par-dessus un
+sprite, double restauration). Le rendu des champs par le générateur
+graphique n'est pas comparé ici (aucune capture) : il est vérifié par la
+cible \code{dai}, sur le même encodage.
+
+\paragraph{Ce qui n'est pas vérifié.} Le matériel réel ; le chargement
+depuis une cassette (l'exporteur n'en produit pas) ; un programme ou un
+bloc proche des limites de mémoire (le contrôle de \code{program} est
+une estimation) ; un sprite de 2~champs ou plus qui atteindrait le bord
+droit exactement, et les sprites plus grands que 16×16 ; plusieurs
+sprites qui se chevauchent ; un retour en \code{MODE 0} ou un
+\code{MODE nA} entre deux appels ; la durée réelle de l'attente de
+l'exemple (seule la vitesse de la boucle vide est mesurée) ; d'autres
+versions du BASIC que la ROM de MAME.
+
+% ---------------------------------------------------------------------------
+\subsection{Tests de la tranche DAI}
+\label{sec:basic-dai-tests}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Tests ajoutés avec l'export BASIC du DAI (cinq attributs
+    \code{\#[test]} de \crate{sprite-formats}).}
+  \label{tab:basic-dai-tests}
+  \begin{tabularx}{\linewidth}{@{}p{5.0cm}X@{}}
+    \toprule
+    Test (fichier) & Vérifie \\
+    \midrule
+    \code{basic::dai::tests::}\allowbreak\code{geometry} (\fichier{basic/dai.rs}) & \code{mode\_number} (5, 6, 1), \code{bytes\_per\_line} de \code{R176} (46), \code{from\_fields(66)} $=$ \code{None} ; pour les trois résolutions, \code{org() + code().len() == block\_end()} et \code{block\_end()} $\leq$ \hex{\&B350} \\
+    \code{basic::dai::tests::}\allowbreak\code{blob\_layout} (\fichier{basic/dai.rs}) & vecteur du tableau~\ref{tab:vec-da} : bloc fini en \code{block\_end}, table, frames, en-tête sans tampon ; \code{slot\_size} = 7 ; trois tampons (même \code{table\_at}, \code{slots\_at} 21~octets plus bas, en-tête rempli) ; refus (aucun sprite, frame de 2~octets, 66~lignes en 88~points, bloc trop gros en 352~points) \\
+    \code{basic::dai::tests::}\allowbreak\code{programs} (\fichier{basic/dai.rs}) & \code{R352}, 16~couleurs, sans tampon : \code{10 REM ESSAI E}, \code{MODE 5} sans \code{COLORG}, \code{B=…:A=…:READ N}, \code{FOR F=0 TO 1:MODE 5}, \code{POKE B+8,168:POKE B+9,127} \dots{} \code{POKE B+11,255:CALLM B}, \code{FOR T=1 TO 277}, majuscules, lignes $\leq 100$ ; \code{R88}, 4~couleurs, deux tampons, décimal : \code{MODE 2:COLORG 1 3 12 14}, \code{READ K:S=0}, \code{POKE B+11,0:CALLM B+3}, $y = 32$, tampons en fin de bloc, fiche de 7~octets ; hexadécimal : boucle \code{FOR I=0 TO LEN(D\$)-1 STEP 2} et décodage ; refus d'un premier numéro de 65\,530 \\
+    \code{basic::dai::tests::}\allowbreak\code{code\_matches\_sjasmplus} (\fichier{basic/dai.rs}) & trois variantes : \code{org 0x}$B$ suivi de \code{Resolution::source()}, assemblé par \code{sjasmplus -{}-i8080} (cherché dans le \code{PATH}) $=$ \code{Resolution::code()} ; sans sjasmplus, rien n'est comparé (message sur la sortie d'erreur) \\
+    \code{export::tests::}\allowbreak\code{dai\_basic\_exports} (\fichier{export.rs}) & six modes : \fichier{.bas}, \code{MODE 5}, \code{MODE 6:COLORG}, \code{MODE 3}, \code{MODE 4:COLORG}, \code{MODE 1}, \code{MODE 2:COLORG} ; \code{POKE B+11,0:CALLM B+3} ; majuscules ; lignes $\leq 100$ ; \code{READ N} avant le premier \code{MODE} (chargement en mode texte) ; 528~points et autre machine non pris en charge ; \code{fonds=0} : exemple effacé par \code{MODE 5}, sans \code{CALLM B+3} ; \code{ligne=1000}, \code{pas=5}, \code{exemple=non}, \code{data=decimal} ; refus de \code{frames=2-3}, \code{exemple=parfois}, \code{fonds=17}, \code{ligne=65536} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Ces cinq tests ont été exécutés le 29~novembre 2026 pour cette
+rédaction (\code{cargo test -p sprite-formats -{}-lib dai}, sjasmplus
+1.21.0 étant dans le \code{PATH}, donc avec comparaison réelle du code ;
+8~tests retenus par le filtre, dont les trois tests DAI antérieurs,
+0~échec). S'y ajoute la couverture générique :
+\code{every\_editable\_mode\_has\_png\_and\_a\_native\_exporter} exécute
+deux fois chaque exporteur compatible sur le projet de test de chaque
+mode et exige des fichiers identiques. La cible \code{dai-basic} de
+\crate{sprite-verify} n'a pas de test unitaire ; elle demande MAME et la
+ROM \fichier{dai.zip}, mais ni X11 ni Xephyr.
+
+\paragraph{Réutiliser la tranche DAI.} Quand le processeur ne permet
+pas de code indépendant de la position et que l'adresse utilisable ne
+dépend que du mode, assembler une variante par mode à une
+\textbf{adresse fixe} et placer les données variables \emph{sous} le
+code, repérées par un en-tête écrit à l'export : ni relogement, ni
+calcul d'adresse dans le BASIC ; quand le BASIC n'a pas de manuel
+accessible, relever ses faits (pointeurs, géométrie de l'écran, indice
+de départ de \code{MID\$}, longueur des lignes) dans l'émulateur par
+vidage de la mémoire et les consigner ; quand l'écran graphique n'a pas
+de fenêtre de texte, charger en mode texte puis ouvrir l'écran, et
+choisir la limite du bloc sous \emph{toutes} les variantes de l'écran ;
+quand la saisie perd des frappes, attendre après chaque retour chariot
+(et un peu après chaque caractère), le dire dans le manifeste, reprendre
+une fois un cas en échec en gardant le premier échec dans le rapport, et
+vérifier par un témoin en mémoire plutôt que par une capture.
+
 \subsection{Suite}
 \label{sec:basic-next}
 
@@ -12115,9 +13456,15 @@ sauvegarde du fond dès le départ, un bloc 6809 indépendant de la
 position placé sous le haut de la mémoire du BASIC~1.0, un programme
 livré en texte et une vérification dans dcmoto, qui le tape lui-même
 (section~\ref{sec:basic-thomson-archi}) ; le TO7/70 reste
-\enquote{expérimental}. Restent les machines que la proposition ne
-retient qu'à la demande de l'utilisateur (Enterprise, DAI, Archimedes,
-PC, Next\dots) ; la double haute résolution de l'Apple //e viendra plus tard
+\enquote{expérimental}. Le DAI a suivi, à la demande de l'utilisateur,
+dans la famille~A (\code{POKE} puis \code{CALLM}) en 88, 176 et
+352~points, en 16 et 4~couleurs, avec la sauvegarde du fond dès le
+départ, un préambule 8080 à adresse fixe par résolution placé sous la
+mémoire d'écran, sans relogement, des faits du BASIC~V1.1 relevés dans
+MAME, un programme livré en texte et une vérification dans MAME, qui le
+tape par son clavier naturel (section~\ref{sec:basic-dai-archi}).
+Restent les machines que la proposition ne retient qu'à la demande de
+l'utilisateur (Enterprise, Archimedes, PC, Next\dots) ; la double haute résolution de l'Apple //e viendra plus tard
 (section~\ref{sec:basic-a2-tests}). Le défaut $x \geq 896$ du
 préambule \code{a2b}, relevé pendant la rédaction, a été corrigé le même
 jour et sa correction vérifiée dans MAME
@@ -12128,6 +13475,6 @@ exporteur BASIC est section~\ref{sec:ajout-basic}, complétée par les
 sections~\ref{sec:basic-zx-reuse}, \ref{sec:basic-msx-reuse},
 \ref{sec:basic-msx-a-tests}, \ref{sec:basic-c64-tests},
 \ref{sec:basic-ql-tests}, \ref{sec:basic-a2-tests},
-\ref{sec:basic-oric-tests}, \ref{sec:basic-sam-tests}
-et~\ref{sec:basic-thomson-tests}, et, pour
+\ref{sec:basic-oric-tests}, \ref{sec:basic-sam-tests},
+\ref{sec:basic-thomson-tests} et~\ref{sec:basic-dai-tests}, et, pour
 la sauvegarde du fond, par la section~\ref{sec:ajout-basic-fonds}.

@@ -8,9 +8,10 @@
 //! seconde ne doit rien faire), l'affichent ailleurs, l'appellent hors de
 //! l'image (à droite, en bas) et hors table (sprite 5, frame 7), puis
 //! posent un témoin (`POKE B+6,77`) et bouclent. Un script Lua tape le
-//! texte (`natkeyboard`, attente de 1,5 s émulée après chaque retour
-//! chariot : le BASIC perd les touches frappées pendant qu'il range une
-//! ligne), attend le témoin et vide la mémoire. On compare alors **octet
+//! texte (`natkeyboard`, attente de 0,05 s émulée après chaque caractère
+//! et de 1,5 s après chaque retour chariot : le BASIC perd les touches
+//! frappées pendant qu'il range une ligne ; un cas en échec est repris une
+//! fois, le premier échec restant dans le rapport), attend le témoin et vide la mémoire. On compare alors **octet
 //! par octet** les champs de toute l'image de la liste d'affichage (créée
 //! par `MODE`) au modèle, les octets de mode des lignes, les registres
 //! (`COLORG`) en 4 couleurs, et le bloc chargé aux `DATA` ; la fenêtre de
@@ -60,7 +61,7 @@ sub = emu.add_machine_frame_notifier(function()
       if c == "~" then D.wait = t + 1
       else
         kb:post(c)
-        if c == "\r" then D.wait = t + 1.5 end
+        D.wait = t + (c == "\r" and 1.5 or 0.05)
       end
     end
   elseif D.step == 1 then
@@ -102,7 +103,7 @@ fn run_mame(
     let txt = std::path::absolute(run.join("saisie.txt")).map_err(|e| e.to_string())?;
     std::fs::write(&txt, typed).map_err(|e| e.to_string())?;
     let out = std::path::absolute(run.join("memoire.bin")).map_err(|e| e.to_string())?;
-    let status = Command::new("timeout")
+    let status = crate::headless(&mut Command::new("timeout"))
         .args(["-k", "5", "900", "mame", "dai", "-noreadconfig", "-rompath"])
         .arg(roms)
         .arg("-cfg_directory")
@@ -496,7 +497,14 @@ pub fn run() -> Result<Outcome, String> {
         "émulateur : MAME {version}, pilote dai, BASIC V1.1 ; programme tapé (natkeyboard)"
     )];
     for (mode_id, decimal) in CASES {
-        let (good, d) = run_case(&dir, &roms, mode_id, decimal)?;
+        let (mut good, mut d) = run_case(&dir, &roms, mode_id, decimal)?;
+        if !good {
+            // Une frappe perdue pendant la saisie fait échouer un cas : il
+            // est repris une fois, et l'échec reste consigné.
+            details.extend(d.iter().map(|l| format!("  (1er essai) {l}")));
+            (good, d) = run_case(&dir, &roms, mode_id, decimal)?;
+            d.insert(0, "  second essai :".into());
+        }
         ok &= good;
         details.extend(d);
     }
