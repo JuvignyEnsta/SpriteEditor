@@ -83,6 +83,7 @@ programme.
 | **SAM Coupé** | ✔ `CALL adr,params` (pile du calculateur, `JGETINT` ; fait : `sam-basic`) | ✔ procédures `DEF PROC` (fait : `sam-basic-ext`) | — | — | SimCoupe : disquette `.mgt` (écrivain et tokeniseur de l'éditeur, SAMDOS fourni par SimCoupe) |
 | **Enterprise 64/128** | ✔ IS-BASIC : `ALLOCATE`, `CODE`, `USR(adr,param)` (fait : `ep-basic`) | ◐ extension EXOS (module système) : lourd | — | — | MAME : texte tapé par `natkeyboard` (Lua), cartouche IS-BASIC (TOSEC) |
 | **DAI** | ✔ `POKE`, `CALLM adr` (fait : `dai-basic`) | — | — | — | MAME : texte tapé par `natkeyboard` (Lua) |
+| **Picocomputer 6502 (RP6502)** | — (ni `USR` ni `CALL` dans le BASIC officiel) | — | ✔ ca65 (`rp6502-asm`, ROM `.rp6502`) | ✔ **sprites matériels par `POKE`** (fait : `rp6502-basic`) | RP6502-EMU v0.44 : programme sur le disque de l'émulateur, `RUN` |
 | **TI-99/4A** | — (pas de LM sans carte d'extension mémoire) | — | — | ✔ **Extended BASIC** : `CALL CHAR` (motifs), `CALL SPRITE`, `CALL MAGNIFY` | non émulé ici (MAME `ti99_4a` + ROM à fournir) |
 | **Apple //e** | ✔ Applesoft : `POKE`, `CALL` (paramètres en page zéro) | ✔ **vecteur `&`** (`$3F5`) : `& SPRITE x,y,f` analysé par la routine | — | — | MAME : saisie automatique, ou tokeniseur Applesoft + disque DOS 3.3 (plus lourd) |
 | **Apple IIGS** | ◐ Applesoft + préambule 8 bits qui passe en mode natif pour `gs_draw_*` (à vérifier) | ◐ `&` comme le //e | ◐ GS BASIC (rare) | — | MAME : saisie automatique |
@@ -162,6 +163,11 @@ Ensuite, à la demande :
     `USR`), modes PIXEL et LPIXEL 2, 4, 16 et 256 couleurs, sauvegarde du
     fond ; bloc relogé par le programme, page graphique relevée par les
     fonctions spéciales d'EXOS ; vérification MAME (2026-11-29).
+
+12. **Picocomputer 6502 (RP6502)** (machine ajoutée à la demande de
+    l'utilisateur) : famille D, Microsoft BASIC officiel, sprites
+    matériels des modes 4 et 5 pilotés par `POKE` et `WAIT` ;
+    vérification dans RP6502-EMU v0.44 (2026-11-29).
 
 Viendraient ensuite, à ta demande :
 Archimedes (BBC BASIC et sprites RISC OS), PC (QBasic `PUT`, QB64), Next

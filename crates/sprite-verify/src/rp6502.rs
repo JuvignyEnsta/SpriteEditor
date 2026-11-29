@@ -42,7 +42,7 @@ const CASES: [(&str, [(u32, u32); 2]); 8] = [
 const SHOTS: [(u32, usize); 2] = [(100, 0), (400, 1)];
 
 /// Émulateur : variable `RP6502_EMU`, sinon `~/Logiciels/rp6502-0.44`.
-fn emulator() -> Result<PathBuf, String> {
+pub(crate) fn emulator() -> Result<PathBuf, String> {
     if let Ok(p) = std::env::var("RP6502_EMU") {
         return Ok(PathBuf::from(p));
     }
@@ -64,7 +64,7 @@ fn colour(seed: u32) -> u32 {
 
 /// Valeur (index, ou couleur RGB555 en mode 4) du point `p` de la frame
 /// `f` du sprite `k` ; `None` = transparent.
-fn value(k: u32, f: u32, p: Point, bpp: u32) -> Option<u32> {
+pub(crate) fn value(k: u32, f: u32, p: Point, bpp: u32) -> Option<u32> {
     let (x, y) = (p.x as u32, p.y as u32);
     if bpp == 16 {
         (!(x + y + f + k).is_multiple_of(4)).then(|| colour(x * 5 + y * 3 + f * 11 + k * 17))
@@ -75,7 +75,7 @@ fn value(k: u32, f: u32, p: Point, bpp: u32) -> Option<u32> {
 }
 
 /// Projet de test d'un mode.
-fn test_project(mode_id: &str, sizes: [(u32, u32); 2]) -> Result<Project, String> {
+pub(crate) fn test_project(mode_id: &str, sizes: [(u32, u32); 2]) -> Result<Project, String> {
     let (_, mode) = find_mode("rp6502", mode_id).ok_or("profil absent")?;
     let bpp = bits_per_pixel(mode_id).ok_or("mode inconnu")?;
     let pal = |base: u32| {
@@ -150,7 +150,7 @@ fn level8(v: u32) -> u8 {
 }
 
 /// Couleur 8 bits affichée par l'émulateur pour un code RGB555.
-fn rgb(code: u32) -> (u8, u8, u8) {
+pub(crate) fn rgb(code: u32) -> (u8, u8, u8) {
     (level8(code >> 10), level8(code >> 5), level8(code))
 }
 

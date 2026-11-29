@@ -350,6 +350,7 @@ static EXPORTERS: &[&dyn Exporter] = &[
     &DaiBasic,
     &RpXram,
     &RpAsm,
+    &RpBasic,
     &QlLinear,
     &QlAsm,
     &QlBasic,
@@ -1814,6 +1815,129 @@ impl Exporter for RpAsm {
         })
     }
 }
+
+/// RP6502, Microsoft BASIC : sprites matériels pilotés par `POKE`.
+pub struct RpBasic;
+
+impl Exporter for RpBasic {
+    fn is_basic_program(&self) -> bool {
+        true
+    }
+    fn id(&self) -> &'static str {
+        "rp6502-basic"
+    }
+    fn name(&self) -> &'static str {
+        "Picocomputer 6502 : programme Microsoft BASIC (sprites matériels par POKE, sans code machine)"
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::EmulatorVerified
+    }
+    fn description(&self) -> &'static str {
+        "Programme Microsoft BASIC (picocomputer/msbasic) texte (.bas, majuscules) : chargeur des DATA (somme de \
+         contrôle par ligne) qui remplit la XRAM par le portail 0 (POKE 65510/65511 adresse, 65509 pas, 65508 \
+         octet) avec les images, les palettes et le tableau des sprites ; xreg du canevas 320×240 et du mode 4 ou \
+         5 par POKE 65516 (XSTACK), POKE 65519,1 (OP) et WAIT 65522,128,128 (BUSY) ; sous-programmes position \
+         (N, X, Y) et image (N, F). Exemple : frames animées, premier sprite déplacé au rythme de VSYNC (WAIT \
+         65507). Chargement : LOAD ou RUN \"fichier\". Vérifié dans RP6502-EMU v0.44 avec basic.rp6502 v0.1 \
+         (sprite-verify rp6502-basic)."
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        rp6502_mode(machine, mode).is_some()
+    }
+    fn options(&self) -> &'static [ExportOption] {
+        RP_BASIC_OPTIONS
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        use crate::basic::rp6502::{Example, Params, program};
+        if ctx.options.get("frames").is_some() {
+            return Err(FormatError::Unsupported(
+                "option frames : non prise en charge par rp6502-basic (toutes les frames sont exportées)".into(),
+            ));
+        }
+        let l = rp6502_layout(ctx, "xram")?;
+        let widths: Vec<u32> = ctx
+            .sprites
+            .iter()
+            .map(|r| ctx.project.sprite(*r).map(|s| s.size.width))
+            .collect::<Result<_, _>>()?;
+        let (start, step) = crate::basic::numbering(ctx.options, crate::basic::rp6502::MAX_LINE)?;
+        let title = format!(
+            "{} - {}",
+            crate::basic::ascii_text(&ctx.project.name),
+            crate::basic::ascii_text(ctx.machine.name)
+        );
+        let g = program(&Params {
+            setup: l.setup,
+            sprites: &l.sprites,
+            widths: &widths,
+            xram: &l.xram,
+            start,
+            step,
+            data: crate::basic::data_choice(ctx.options)?,
+            example: ctx.options.flag("exemple", true)?.then_some(Example {
+                delay: l.setup.delay,
+            }),
+            title: &title,
+        })?;
+        let mut manifest = vec![
+            format!(
+                "{}.bas : Microsoft BASIC du Picocomputer (basic.rp6502) ; {} octets chargés en XRAM (images, palettes, tableau) ; N=sprite:X=..:Y=..:GOSUB {} (position) ; N=sprite:F=frame:GOSUB {} (image) ; DATA en {} ({} caractères, {} en {}).",
+                ctx.base,
+                g.xram_len,
+                g.pos_line,
+                g.img_line,
+                g.data.label(),
+                g.text.len(),
+                g.other_len,
+                match g.data {
+                    crate::basic::DataFormat::Hex => "décimal",
+                    crate::basic::DataFormat::Decimal => "hexadécimal",
+                }
+            ),
+            "chargement : copier le .bas sur la clé USB, lancer le BASIC (INSTALL ou LOAD de basic.rp6502), puis RUN \"fichier.bas\" (ou LOAD puis RUN) ; dans l'émulateur : rp6502-emu basic.rp6502 --install fichier.bas, puis RUN \":fichier.bas\".".to_owned(),
+        ];
+        if let Some(line) = g.example_line {
+            manifest.push(format!(
+                "exemple à partir de la ligne {line} : frames enchaînées toutes les {} images (VSYNC), premier sprite déplacé horizontalement.",
+                l.setup.delay
+            ));
+        }
+        manifest.extend(l.manifest);
+        Ok(ExportOutput {
+            files: vec![OutputFile {
+                name: format!("{}.bas", ctx.base),
+                bytes: g.text.into_bytes(),
+            }],
+            manifest,
+            records: Vec::new(),
+        })
+    }
+}
+
+/// Options de l'export BASIC du RP6502 (sans tampons de fond : sprites
+/// matériels).
+const RP_BASIC_OPTIONS: &[ExportOption] = &[
+    ExportOption {
+        name: "ligne",
+        description: "premier numéro de ligne",
+        default: "10",
+    },
+    ExportOption {
+        name: "pas",
+        description: "pas de numérotation",
+        default: "10",
+    },
+    ExportOption {
+        name: "exemple",
+        description: "ajouter le programme d'exemple (oui/non)",
+        default: "oui",
+    },
+    ExportOption {
+        name: "data",
+        description: "forme des DATA : auto, hex ou decimal",
+        default: "auto (la plus compacte)",
+    },
+];
 
 /// DAI, BASIC V1.1 : `CALLM` et paramètres par `POKE`.
 pub struct DaiBasic;
@@ -9707,6 +9831,52 @@ mod tests {
         assert!(src.contains("rb_params:\n        .byte $05,$38,$01,$0A,"));
         assert!(!RpAsm.supports("dai", "hw-m5-4bpp"));
         assert!(RpXram.supports("rp6502", "hw-m4-16bpp"));
+    }
+
+    /// Export Microsoft BASIC du RP6502 : chargeur, xreg, sous-programmes,
+    /// options, refus.
+    #[test]
+    fn rp6502_basic_exports() {
+        let opts = |list: &[&str]| ExportOptions::parse(list.iter().copied()).unwrap();
+        for mode in ["hw-m5-4bpp", "hw-m5c-8bpp", "hw-m4-16bpp"] {
+            let p = project("rp6502", mode);
+            let files = run_export(&p, "rp6502-basic", &ExportScope::Project).unwrap();
+            assert!(files[0].name.ends_with(".bas"));
+            let text = String::from_utf8_lossy(&files[0].bytes).into_owned();
+            assert!(
+                text.contains("POKE 65510,0:POKE 65511,0:POKE 65509,1:READ N"),
+                "{mode}"
+            );
+            assert!(
+                text.contains(" POKE 65519,1:WAIT 65522,128,128:RETURN\n"),
+                "{mode}"
+            );
+            assert!(text.contains(" DATA 1,0,0,0,1\n"), "{mode}");
+            assert!(
+                text.contains("-> POSITION") && text.contains("-> IMAGE"),
+                "{mode}"
+            );
+            assert_eq!(text, text.to_uppercase(), "{mode}");
+            assert!(text.lines().all(|l| l.len() <= 100), "{mode}");
+        }
+        let p = project("rp6502", "hw-m5-4bpp");
+        let text0 = |o: &[&str]| {
+            let files =
+                run_export_with(&p, "rp6502-basic", &ExportScope::Project, &opts(o)).unwrap();
+            String::from_utf8_lossy(&files[0].bytes).into_owned()
+        };
+        assert!(text0(&[]).contains("WAIT 65507,255,V"));
+        let t = text0(&["ligne=1000", "pas=5", "exemple=non", "data=decimal"]);
+        assert!(t.starts_with("1000 "));
+        assert!(t.contains("READ M:S=0"));
+        assert!(!t.contains("WAIT 65507"));
+        for bad in ["fonds=1", "frames=0-0", "exemple=parfois", "ligne=64000"] {
+            assert!(
+                run_export_with(&p, "rp6502-basic", &ExportScope::Project, &opts(&[bad])).is_err(),
+                "{bad}"
+            );
+        }
+        assert!(RpBasic.is_basic_program());
     }
 
     /// Export IS-BASIC de l'Enterprise : GRAPHICS par mode, palette, FIXBIAS,

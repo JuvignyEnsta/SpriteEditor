@@ -15,6 +15,7 @@ pub mod msx;
 pub mod msx_bmp;
 pub mod oric;
 pub mod ql;
+pub mod rp6502;
 pub mod sam;
 pub mod thomson;
 pub mod zx;

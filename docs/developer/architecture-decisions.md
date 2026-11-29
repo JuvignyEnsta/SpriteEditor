@@ -305,6 +305,7 @@ Format court : contexte, décision, conséquences. Les décisions sont réversib
 - **Décision (modèle)** : `HardwareLimits::max_sprites` devient `Option<u32>` : le RP6502 n'a pas de nombre fixe de sprites (tableau en XRAM, limite de débit par ligne), et l'éditeur n'invente pas de nombre. `HardwareLimits::count_label` produit le libellé affiché.
 - **Conséquence** : la limite par ligne n'est pas vérifiée (modèle de coût publié pour le FPGA seulement, émulateur qui affiche tout) ; c'est indiqué dans le profil.
 - **Décision (exports)** : l'éditeur écrit lui-même la ROM `.rp6502` (format texte et binaire simple, documenté) avec un programme 65C02 **précompilé** (`RB_CODE`, comparé à ca65 dans les tests) suivi de ses paramètres, et préchargé la XRAM par les blocs de la ROM : aucun outil du SDK n'est nécessaire, et le ca65 2.19 installé (sans cible `rp6502`) suffit pour réassembler la source fournie. Vérification dans l'émulateur officiel (RP6502-EMU), sans fenêtre, par captures comparées au modèle ; l'émulateur étend les composantes par réplication des bits.
+- **Décision (BASIC, 2026-11-29)** : le Microsoft BASIC officiel n'a ni `USR` ni `CALL` ; les sprites étant matériels, le programme fait tout par `POKE` (XRAM par le portail 0, `xreg` par `XSTACK`/`OP`) et attend la fin des appels de l'OS par `WAIT` sur `BUSY` (famille D, comme le MSX et le C64), sans code machine. Livré en texte ASCII, chargé par `RUN "fichier"` ; la vérification l'installe sur le disque de l'émulateur plutôt que de le taper.
 
 ## ADR-012 — Chaînes de l'interface
 

@@ -799,6 +799,34 @@ palettes, captures après 100 et 400 images : **0 pixel différent** sur
 l'image XRAM de la ROM. Non vérifiés : la limite de débit par ligne (non
 émulée) et le matériel réel.
 
+### [rp6502-basic] Picocomputer 6502 — programmes Microsoft BASIC (2026-11-29)
+
+| Point | Valeur retenue | Confiance |
+|---|---|---|
+| BASIC | Microsoft BASIC officiel, `picocomputer/msbasic` v0.1 (`basic.rp6502`, SHA-256 contrôlé, installé avec l'accord de l'utilisateur) ; bannière « MICROSOFT BASIC », « 48637 BYTES FREE », invite `OK` ; ni `USR`, ni `CALL`, ni commande graphique ; `POKE`, `PEEK`, `WAIT` sur toute adresse | constaté dans RP6502-EMU v0.44 ; mots-clés lus dans `token.s` |
+| Chargement | programme ASCII ; `RUN ":nom.bas"` charge et lance un fichier du disque (dans l'émulateur : `--install nom.bas`) ; ligne de 100 caractères acceptée | constaté |
+| XRAM | `POKE 65510,lo : POKE 65511,hi` (`ADDR0`), `POKE 65509,1` (`STEP0`), puis `POKE 65508,v` (`RW0`) range un octet et avance | constaté (relecture `dump xram:`) |
+| `xreg` | octets par `POKE 65516` (`XSTACK`) dans l'ordre de la macro ca65, puis `POKE 65519,1` (`OP`) et `WAIT 65522,128,128` : attend que le bit 7 de `BUSY` retombe ; remplace `JSR RIA_SPIN` | constaté (canevas et mode 5 appliqués) |
+| VSYNC | `V=PEEK(65507):WAIT 65507,255,V` attend le changement du compteur de trames | déduit de la doc (registre `VSYNC`) ; constaté (exemple animé) |
+
+Décision : exporteur `rp6502-basic` (famille D : sprites matériels sans
+code machine), modes du profil `rp6502`. Les `DATA` (somme de contrôle par
+ligne, hexadécimal décodé par `ASC`/`MID$` ou décimal) remplissent la XRAM
+avec les images, les palettes et le tableau des sprites ; deux `xreg`
+(canevas 320×240, mode 4 ou 5) ; sous-programmes *position* (`N`, `X`, `Y`)
+et *image* (`N`, `F`) ; exemple : frames animées au rythme de VSYNC, premier
+sprite déplacé horizontalement. Pas de tampon de fond (sprites matériels :
+l'écran n'est pas modifié) ; options `ligne`, `pas`, `exemple`, `data`.
+
+Vérification (2026-11-29) : `sprite-verify rp6502-basic` (RP6502-EMU
+v0.44, `basic.rp6502` v0.1, sans fenêtre) : programme installé sur le
+disque de l'émulateur et lancé par `RUN ":…"`, `END` remplacé par des
+lignes qui déplacent le second sprite en (150, 100) et montrent la frame 1
+du premier, capture comparée au modèle : **0 pixel différent** en mode 5
+(4 bits, `DATA` hexadécimales ; 2 bits, `DATA` décimales), mode 5
+personnalisé (8 bits, deux tailles) et mode 4 ; l'exemple tourne sans
+erreur. Non vérifiés : le matériel réel, la saisie au clavier.
+
 ### [dai-basic] DAI — programmes BASIC V1.1 (2026-11-29)
 
 | Point | Valeur retenue | Confiance |
@@ -1855,6 +1883,7 @@ rapport : `target/verify/<cible>/`. Résultats du **2026-11-22** :
 | `thomson-basic` (famille A), MO5, TO8 (attributs, bitmap 4, bitmap 16), TO9 (2026-11-28) | dcmoto 2026.01.14 (wine, Xephyr) | programme tapé par la simulation du clavier (presse-papiers) : chargement des `DATA`, `EXEC`, fond plein écran, frames 0 et 1, appels hors écran et hors table, sauvegarde et restauration du fond ; capture comparée au modèle | **0 pixel différent** dans les six cas ; TO7/70 non vérifié |
 | `dai-basic` (famille A), modes 88, 176 et 352 points en 16 et 4 couleurs (2026-11-29) | MAME 0.264 (dai, sans fenêtre) | programme tapé par `natkeyboard` (Lua, attente après chaque retour chariot) : chargement des `DATA` en mode texte, `MODE`, `CALLM`, sauvegarde et restauration du fond, appels hors image et hors table ; mémoire vidée, champs de la liste d'affichage comparés au modèle | **0 champ différent** dans les sept cas ; exemple sans erreur |
 | `rp6502-xram` et `rp6502-asm`, modes 4 et 5 (2026-11-29) | RP6502-EMU v0.44 (sans fenêtre) | ROM `.rp6502` écrite par l'éditeur (programme 65C02, XRAM préchargée) ; captures après 100 et 400 images | **0 pixel différent** dans les seize captures (huit modes, deux frames) |
+| `rp6502-basic` (famille D), modes 4 et 5 (2026-11-29) | RP6502-EMU v0.44 + Microsoft BASIC v0.1 (sans fenêtre) | programme installé sur le disque, `RUN ":…"` : chargement des `DATA` en XRAM, `xreg` par `POKE`/`WAIT`, sous-programmes position et image ; capture | **0 pixel différent** dans les quatre cas ; exemple sans erreur |
 | `ep-basic` (famille A), modes PIXEL et LPIXEL 2, 4, 16 et 256 couleurs (2026-11-29) | MAME 0.264 (ep128, cartouche IS-BASIC 2.1, sans fenêtre) | programme tapé par `natkeyboard` : `ALLOCATE`/`CODE`, chargement des `DATA`, relogement, `GRAPHICS`, `SET PALETTE`/`SET BIAS`, `USR`, sauvegarde et restauration du fond, appels hors page et hors table ; RAM vidéo et LPT relues, capture | **0 octet** et **0 pixel différents** dans les neuf cas ; exemple conforme |
 | `sam-basic` (famille A) et `sam-basic-ext` (famille B), MODE 1 à 4 (2026-11-28) | SimCoupe (ROM 3.0, SAMDOS intégré) | disquette `.mgt` tokenisée par l'éditeur, `BOOT` : chargement des `DATA`, `CALL` ou procédures, fond, frames 0 et 1, appels hors écran et hors table (zones témoins), sauvegarde et restauration du fond ; mémoire écran brute (`SaveSSX`) | **0 octet différent** dans les six cas |
 | `oric-basic` (famille A) et `oric-basic-ext` (famille B), HIRES (2026-11-28) | Oricutron (Atmos, ROM 1.1b) | cassette BASIC tokenisée par l'éditeur, lancement automatique : chargement des `DATA`, `CALL B` ou `!`, fond, frames 0 et 1, appels hors écran et hors table (zones témoins), sauvegarde et restauration du fond | **0 point différent** dans les trois cas |

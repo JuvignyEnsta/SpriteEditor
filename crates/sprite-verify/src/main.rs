@@ -28,6 +28,8 @@
 //!   tapé par `natkeyboard`, mémoire et RAM vidéo relues, capture) ;
 //! - `rp6502` : `rp6502-xram`/`rp6502-asm`, RP6502-EMU v0.44 (ROM écrite par
 //!   l'éditeur, captures sans fenêtre) ;
+//! - `rp6502-basic` : `rp6502-basic`, RP6502-EMU v0.44 + Microsoft BASIC
+//!   officiel (programme installé sur le disque de l'émulateur, `RUN`) ;
 //! - `archimedes` : `archimedes-sprite`/`archimedes-asm`, MAME (aa310,
 //!   RISC OS 3.10, script Lua) ;
 //! - `atari` : `atari-planar`/`atari-asm`, Hatari (disquette `AUTO`,
@@ -94,6 +96,7 @@ mod oric_basic;
 mod ql;
 mod ql_basic;
 mod rp6502;
+mod rp6502_basic;
 mod sam;
 mod sam_basic;
 mod spectrum;
@@ -358,6 +361,13 @@ fn main() -> ExitCode {
             details: vec![e],
         }));
     }
+    if what == "rp6502-basic" || what == "all" {
+        results.push(rp6502_basic::run().unwrap_or_else(|e| Outcome {
+            name: "rp6502-basic",
+            ok: false,
+            details: vec![e],
+        }));
+    }
     if what == "ep-basic" || what == "all" {
         results.push(ep_basic::run().unwrap_or_else(|e| Outcome {
             name: "ep-basic",
@@ -424,7 +434,7 @@ fn main() -> ExitCode {
     capture::shutdown();
     if results.is_empty() {
         eprintln!(
-            "usage : sprite-verify [spectrum|zx-basic|zx-boriel|c64|c64-basic|cpc|cpc-basic|cpcplus|msx1|msx-basic|msx-basic-bitmap|msx2|msx2-or|msx2-sw|msx2plus|turbor|sam|sam-basic|amiga|aga|amiga-sw|apple2|a2-basic|apple2gs|archimedes|dai|dai-basic|enterprise|ep-basic|rp6502|atari|next|oric|oric-basic|ql|ql-basic|thomson|thomson-basic|vga|all]"
+            "usage : sprite-verify [spectrum|zx-basic|zx-boriel|c64|c64-basic|cpc|cpc-basic|cpcplus|msx1|msx-basic|msx-basic-bitmap|msx2|msx2-or|msx2-sw|msx2plus|turbor|sam|sam-basic|amiga|aga|amiga-sw|apple2|a2-basic|apple2gs|archimedes|dai|dai-basic|enterprise|ep-basic|rp6502|rp6502-basic|atari|next|oric|oric-basic|ql|ql-basic|thomson|thomson-basic|vga|all]"
         );
         return ExitCode::from(2);
     }
