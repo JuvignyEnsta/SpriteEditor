@@ -88,7 +88,7 @@ pub const MODES: &[ModeProfile] = &[
         grid: Size::new(16, 8),
         constraints: &[],
         limits: Some(HardwareLimits {
-            max_sprites: 8,
+            max_sprites: Some(8),
             max_per_line: None,
             uniform_size: false,
             or_combine: false,
@@ -123,7 +123,7 @@ pub const MODES: &[ModeProfile] = &[
         grid: Size::new(16, 8),
         constraints: &[],
         limits: Some(HardwareLimits {
-            max_sprites: 4,
+            max_sprites: Some(4),
             max_per_line: None,
             uniform_size: false,
             or_combine: false,
@@ -357,7 +357,7 @@ pub mod aga {
             grid: Size::new(16, 8),
             constraints: &[],
             limits: Some(HardwareLimits {
-                max_sprites: if attached { 4 } else { 8 },
+                max_sprites: Some(if attached { 4 } else { 8 }),
                 max_per_line: None,
                 uniform_size: true,
                 or_combine: false,

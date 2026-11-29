@@ -1443,8 +1443,8 @@ fn mode_info(app: &EditorApp, ui: &mut egui::Ui) {
                 || "—".into(),
                 |l| {
                     format!(
-                        "{} sprites{} — {}",
-                        l.max_sprites,
+                        "{}{} — {}",
+                        l.count_label(),
                         l.max_per_line
                             .map_or_else(String::new, |n| format!(", {n} par ligne")),
                         l.notes

@@ -6,7 +6,7 @@
 use crate::model::{MachineProfile, ModeProfile};
 use crate::profiles::{
     amiga, apple2, apple2gs, archimedes, atari, c64, cpc, cpcplus, dai, enterprise, msx1, msx2,
-    msx2plus, next, oric, pc, planned, ql, sam, spectrum, thomson, ti99, vga,
+    msx2plus, next, oric, pc, planned, ql, rp6502, sam, spectrum, thomson, ti99, vga,
 };
 use std::sync::OnceLock;
 
@@ -274,6 +274,15 @@ const IMPLEMENTED: &[MachineProfile] = &[
         modes: apple2gs::MODES,
         planned: &[],
         notes: "Sprites logiciels en super haute résolution : 320×200 (palette 0, une palette par ligne, remplissage) et 640×200 (sous-palettes par colonne, répartition de la documentation d'Apple).",
+    },
+    MachineProfile {
+        id: "rp6502",
+        name: "Picocomputer 6502 (RP6502)",
+        family: "Picocomputer",
+        models: &["RP6502-PICO", "RP6502-FPGA", "RP6502-EMU"],
+        modes: rp6502::MODES,
+        planned: &[],
+        notes: "Ordinateur moderne : W65C02S, RIA et VGA sur Raspberry Pi Pico (ou FPGA). Sprites matériels des modes 4 et 5 du VGA, en XRAM ; micrologiciel et documentation v0.44 (2026-11-26).",
     },
 ];
 

@@ -729,6 +729,45 @@ sur MO5 (avec tampon et avec `fonds=0`, effacement par `CLS`) et TO8,
 huit captures chacun : jamais les deux moitiés ensemble, aucune trace.
 TO7/70 non vérifié (cartouche BASIC absente de dcmoto).
 
+### [rp6502-vga] Picocomputer 6502 (RP6502) — sprites matériels du VGA (2026-11-29)
+
+Version figée : micrologiciel et émulateur **v0.44** (publiés le
+2026-11-26), documentation au commit `2bf262c` du dépôt
+`picocomputer/picocomputer.github.io` (2026-11-25). Le projet évolue vite :
+toute nouvelle version doit être revérifiée.
+
+| Point | Valeur retenue | Confiance |
+|---|---|---|
+| Machine | W65C02S ; RIA (Raspberry Pi Pico) : registres en `$FFE0`–`$FFFF`, XRAM de 64 Ko hors de l'espace du 6502, portails `RW0`/`ADDR0`/`STEP0` et `RW1`/`ADDR1`/`STEP1` ; VGA (second Pico, ou FPGA) configuré par `xreg` (périphérique 1) | haute (ria.html, api.html) |
+| Canevas | `xreg` 1:0:00 : 1 = 320×240, 2 = 320×180, 3 = 640×480, 4 = 640×360, 5 = 320×200, 6 = 640×400 ; 60 Hz | haute (vga.html, « Canvas ») |
+| Plans | 3 plans ; chacun : une couche de fond (texte, tuiles, bitmap) puis une couche de sprites ; ordre fond 0, sprites 0, fond 1, sprites 1, fond 2, sprites 2 ; dans un tableau de sprites, le suivant recouvre le précédent | haute (vga.html, « Planes ») |
+| Couleur | mot de 16 bits, petit-boutiste en XRAM : rouge bits 0–4, **alpha bit 5** (1 = opaque), vert bits 6–10, bleu bits 11–15 ; codes de l'éditeur `r << 10 | g << 5 | b`, conversion par `profiles::rp6502::vga_color` | haute (vga.html, « Colors and Palettes » ; `COLOR_FROM_RGBA`) |
+| Transparence | uniquement par l'alpha de la couleur ; aucun index transparent par principe ; palettes intégrées : entrée 0 (noir) sans alpha | haute (vga.html ; `src/core/term/color.c`) |
+| Mode 5 | sprites indexés 1, 2, 4, 8 bits par pixel (OPTIONS bits 0–2), pixel de gauche dans les bits de poids fort, lignes alignées sur l'octet ; taille commune au tableau (OPTIONS bits 3–5) : 8, 16, 32, 64, 128, 256 (512 en 1 et 2 bits seulement : `mode5_sprite_valid`) ; `mode5_sprite_t` de 8 octets (x, y en s16, adresse de l'image, adresse de la palette) ; une palette par sprite ; mode personnalisé ($38) : `mode5_csprite_t` de 10 octets, largeur et hauteur de 4 à 64 par pas de 4, profondeur, miroirs et doublement par sprite | haute (vga.html, « Mode 5 » ; `mode5.c`) |
+| Mode 4 | sprites 16 bits par pixel, carrés de `1 << log_size` (log_size 0 à 7, au-delà ignoré), alpha par pixel ; `mode4_sprite_t` de 8 octets ; sprites affines (20 octets, matrice 8.8) | haute (vga.html, « Mode 4 » ; `mode4.c`) |
+| Alignement | configurations, tableaux de sprites et palettes à une adresse XRAM **paire** (`vga_xram_ok`) | haute (vga.html ; `prog.h`) |
+| Limites | aucun nombre fixe de sprites ; budget de cycles par ligne (port.html, « Sprite Limits ») publié pour le RP6502-FPGA seulement ; le RP6502-EMU affiche tout | haute (doc) ; non applicable par l'éditeur |
+| Palette intégrée | adresse `$FFFF` : 1 bit noir/blanc (229) ; 2, 4, 8 bits : ANSI 256 (16 ANSI, cube 0/95/135/175/215/255, gris 8 à 238) | haute (`color.c`) |
+
+Décision : profil `rp6502` (ajout hors cahier, demande de l'utilisateur du
+2026-11-29), modes `hw-m5-1/2/4/8bpp` (taille commune, carrés),
+`hw-m5c-1/2/4/8bpp` (personnalisé, règle `SizeRule::Grid` 4 à 64 par pas
+de 4) et `hw-m4-16bpp` (couleur directe RGB555, masque de l'éditeur =
+alpha). Mode 5 : transparence de l'éditeur `Index(0)`, **convention de
+l'éditeur** (l'entrée 0 est exportée sans alpha, les autres avec), choisie
+comme les palettes intégrées ; le matériel admettrait n'importe quelle
+entrée transparente. Palette par défaut : palette intégrée. Le nombre de
+sprites n'est pas limité (`HardwareLimits::max_sprites = None`) et la
+limite par ligne n'est pas modélisée (modèle de coût du FPGA seulement).
+Sprites affines, tuiles, bitmap et caractères non modélisés. Statut :
+édition fonctionnelle ; exports à venir, vérifiés dans RP6502-EMU v0.44
+(installé avec l'accord de l'utilisateur).
+
+Sources : <https://picocomputer.github.io/vga.html>, `ria.html`, `api.html`,
+`sdk.html`, `port.html`, `emu.html` ; dépôt
+<https://github.com/picocomputer/rp6502> (v0.44 : `src/core/vga/mode/`,
+`src/core/vga/prog.h`, `src/core/term/color.c`).
+
 ### [dai-basic] DAI — programmes BASIC V1.1 (2026-11-29)
 
 | Point | Valeur retenue | Confiance |

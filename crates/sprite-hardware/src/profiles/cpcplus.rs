@@ -52,7 +52,7 @@ const DEFAULT: &[u32] = &[
 ];
 
 const LIMITS: HardwareLimits = HardwareLimits {
-    max_sprites: 16,
+    max_sprites: Some(16),
     max_per_line: None,
     uniform_size: false,
     or_combine: false,

@@ -90,8 +90,8 @@ fn limits(m: &ModeProfile) -> String {
         || "—".into(),
         |l| match l.max_per_line {
             Some(n) => format!(
-                "{} sprites, {n}/ligne{}",
-                l.max_sprites,
+                "{}, {n}/ligne{}",
+                l.count_label(),
                 if l.uniform_size {
                     ", taille commune"
                 } else {
@@ -99,8 +99,8 @@ fn limits(m: &ModeProfile) -> String {
                 }
             ),
             None => format!(
-                "{} sprites{}",
-                l.max_sprites,
+                "{}{}",
+                l.count_label(),
                 if l.uniform_size {
                     ", taille commune"
                 } else {

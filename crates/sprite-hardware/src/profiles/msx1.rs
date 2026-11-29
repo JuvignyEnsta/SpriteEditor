@@ -67,7 +67,7 @@ pub const MODES: &[ModeProfile] = &[ModeProfile {
     grid: Size::new(8, 8),
     constraints: &[],
     limits: Some(HardwareLimits {
-        max_sprites: 32,
+        max_sprites: Some(32),
         max_per_line: Some(4),
         uniform_size: true,
         or_combine: false,

@@ -68,7 +68,7 @@ const RGB9: PhysicalPalette = PhysicalPalette::Rgb {
 };
 
 const LIMITS: HardwareLimits = HardwareLimits {
-    max_sprites: 128,
+    max_sprites: Some(128),
     max_per_line: Some(100),
     uniform_size: true,
     or_combine: false,

@@ -64,7 +64,7 @@ pub const MULTI_ROLES: &[SlotRole] = &[
 ];
 
 const LIMITS: HardwareLimits = HardwareLimits {
-    max_sprites: 8,
+    max_sprites: Some(8),
     max_per_line: None,
     uniform_size: false,
     or_combine: false,

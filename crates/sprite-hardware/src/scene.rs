@@ -128,14 +128,15 @@ pub fn validate_scene(project: &Project, index: usize) -> Vec<Diagnostic> {
 
     // 2. Limites des sprites matériels.
     if let Some(limits) = mode.limits {
-        if placed.len() as u32 > limits.max_sprites {
+        if let Some(max_sprites) = limits.max_sprites
+            && placed.len() as u32 > max_sprites
+        {
             out.push(diag(
                 Severity::Error,
                 "scene.too-many-sprites",
                 format!(
-                    "{} sprites visibles pour {} sprites matériels",
+                    "{} sprites visibles pour {max_sprites} sprites matériels",
                     placed.len(),
-                    limits.max_sprites
                 ),
                 Some("réduire le nombre de sprites ou prévoir un multiplexage logiciel"),
                 base,

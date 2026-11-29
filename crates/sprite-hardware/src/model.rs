@@ -346,6 +346,16 @@ pub enum SizeRule {
         /// Taille maximale.
         max: Size,
     },
+    /// Largeur et hauteur chacune multiple de `step`, entre `min` et `max`
+    /// (sprites personnalisés du mode 5 du RP6502 : 4 à 64 par pas de 4).
+    Grid {
+        /// Pas commun à la largeur et à la hauteur.
+        step: u32,
+        /// Dimension minimale.
+        min: u32,
+        /// Dimension maximale.
+        max: u32,
+    },
 }
 
 impl SizeRule {
@@ -366,6 +376,9 @@ impl SizeRule {
             SizeRule::Any { max } => {
                 size.is_valid() && size.width <= max.width && size.height <= max.height
             }
+            SizeRule::Grid { step, min, max } => [size.width, size.height]
+                .iter()
+                .all(|&d| d >= min && d <= max && d.is_multiple_of(step.max(1))),
         }
     }
 
@@ -386,6 +399,9 @@ impl SizeRule {
                 max.width, max.height
             ),
             SizeRule::Any { max } => format!("libre, max {}×{}", max.width, max.height),
+            SizeRule::Grid { step, min, max } => {
+                format!("largeur et hauteur de {min} à {max} par pas de {step}")
+            }
         }
     }
 }
@@ -483,8 +499,9 @@ pub enum Constraint {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct HardwareLimits {
     /// Nombre de sprites matériels gérés simultanément (sans multiplexage
-    /// logiciel).
-    pub max_sprites: u32,
+    /// logiciel) ; `None` si le matériel n'en fixe aucun (tableau de
+    /// sprites en mémoire, limite de débit seulement : RP6502).
+    pub max_sprites: Option<u32>,
     /// Nombre maximal de sprites affichables sur une même ligne de balayage
     /// (`None` si aucune limite inférieure à `max_sprites`).
     pub max_per_line: Option<u32>,
@@ -496,6 +513,17 @@ pub struct HardwareLimits {
     pub or_combine: bool,
     /// Remarques (agrandissement, superposition…).
     pub notes: &'static str,
+}
+
+impl HardwareLimits {
+    /// Libellé du nombre de sprites : « 8 sprites », ou « nombre de
+    /// sprites non fixé » quand le matériel n'en fixe aucun.
+    pub fn count_label(&self) -> String {
+        self.max_sprites.map_or_else(
+            || "nombre de sprites non fixé".to_owned(),
+            |n| format!("{n} sprites"),
+        )
+    }
 }
 
 /// Ratio largeur:hauteur d'un pixel logique à l'affichage.

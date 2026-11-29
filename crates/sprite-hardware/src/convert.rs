@@ -127,6 +127,11 @@ pub fn fit_size(rule: SizeRule, size: Size) -> Size {
             size.width.clamp(1, max.width),
             size.height.clamp(1, max.height),
         ),
+        SizeRule::Grid { step, min, max } => {
+            let s = step.max(1);
+            let fit = |d: u32| (d.div_ceil(s) * s).clamp(min, max / s * s);
+            Size::new(fit(size.width), fit(size.height))
+        }
     }
 }
 
@@ -683,6 +688,21 @@ fn approximate_ham(
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn grid_rule_fit_and_accept() {
+        let g = SizeRule::Grid {
+            step: 4,
+            min: 4,
+            max: 64,
+        };
+        assert!(g.accepts(Size::new(4, 64)));
+        assert!(!g.accepts(Size::new(6, 8)));
+        assert!(!g.accepts(Size::new(0, 8)));
+        assert_eq!(g.describe(), "largeur et hauteur de 4 à 64 par pas de 4");
+        assert_eq!(fit_size(g, Size::new(10, 3)), Size::new(12, 4));
+        assert_eq!(fit_size(g, Size::new(100, 70)), Size::new(64, 64));
+    }
     use super::*;
     use sprite_core::{Point, SpriteRef};
 

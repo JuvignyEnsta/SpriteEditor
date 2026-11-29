@@ -138,7 +138,7 @@ pub const HW_SPRITE_M2: ModeProfile = ModeProfile {
     grid: Size::new(16, 1),
     constraints: &[Constraint::ColorsPerSpriteLine { max: 1 }],
     limits: Some(HardwareLimits {
-        max_sprites: 32,
+        max_sprites: Some(32),
         max_per_line: Some(8),
         uniform_size: true,
         or_combine: true,

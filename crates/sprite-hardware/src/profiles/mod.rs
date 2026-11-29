@@ -21,6 +21,7 @@ pub mod oric;
 pub mod pc;
 pub mod planned;
 pub mod ql;
+pub mod rp6502;
 pub mod sam;
 pub mod spectrum;
 pub mod thomson;

@@ -198,8 +198,8 @@ impl EditorApp {
         if let Some(l) = mode.limits {
             ui.label(
                 RichText::new(format!(
-                    "Limites : {} sprites{}{}. Le placement 1 est devant (priorité la plus haute).",
-                    l.max_sprites,
+                    "Limites : {}{}{}. Le placement 1 est devant (priorité la plus haute).",
+                    l.count_label(),
                     l.max_per_line
                         .map_or_else(String::new, |n| format!(", {n} par ligne")),
                     if l.uniform_size {
