@@ -328,6 +328,48 @@ compile dans un dossier vide ; \fichier{install.sh} et
 \fichier{uninstall.sh} ont été essayés dans un préfixe temporaire, et
 le lanceur passe \code{desktop-file-validate}.
 
+\subsection{Archive d'installation Windows (compilation croisée)}
+\label{sec:package-windows}
+
+\fichier{scripts/package-windows.sh} compile depuis Linux pour la cible
+\code{x86\_64-pc-windows-gnu} (\code{rustup target add}), avec zig comme
+éditeur de liens (\code{cargo-zigbuild rustc}) : les exécutables
+n'importent que des DLL de Windows (dont le runtime C universel
+\code{api-ms-win-crt-*}, présent dans Windows~10 et~11), sans DLL de
+MinGW à livrer. Les ressources de l'éditeur
+(\fichier{packaging/windows/sprite-editor.rc} : icône
+\fichier{sprite-editor.ico} et informations de version) sont compilées par
+\code{zig rc} et passées à l'éditeur de liens
+(\code{-C link-arg=sprite-editor.res}) ; l'attribut
+\code{\#![cfg\_attr(all(windows, not(debug\_assertions)),
+windows\_subsystem = "windows")]} de \fichier{sprite-app/src/main.rs}
+supprime la fenêtre de console de la version optimisée. Le script produit
+dans \fichier{dist/} \fichier{sprite-editor-<version>-windows-x86\_64.zip}
+(exécutables, manuels, \fichier{installer.cmd}/\fichier{.ps1},
+\fichier{desinstaller.cmd}/\fichier{.ps1}, icône, \fichier{VERSION},
+\fichier{LISEZMOI.md}), \fichier{sprite-editor-<version>-src.zip}
+(\code{git archive}) et met à jour \fichier{SHA256SUMS}. Les scripts
+PowerShell sont en UTF-8 avec BOM (Windows PowerShell~5.1 lit sinon les
+\fichier{.ps1} en ANSI) et fins de ligne CRLF ; l'installeur copie dans
+\fichier{\%LOCALAPPDATA\%\textbackslash Programs\textbackslash
+SpriteEditor}, crée le raccourci du menu Démarrer (objet COM
+\code{WScript.Shell}), la clé de désinstallation
+\code{HKCU\textbackslash Software\textbackslash Microsoft\textbackslash
+Windows\textbackslash CurrentVersion\textbackslash Uninstall\textbackslash
+SpriteEditor}, et retire la marque « provenant d'Internet »
+(\code{Unblock-File}).
+
+\paragraph{Contrôles faits (29~novembre 2026).} Les 353~tests des crates
+autres que \code{sprite-verify}, compilés pour Windows et exécutés sous
+wine (\code{CARGO\_TARGET\_X86\_64\_PC\_WINDOWS\_GNU\_RUNNER=wine},
+préfixe wine jetable, sans affichage), réussissent ; les exports de
+\fichier{sprite-cli.exe} sous wine sont identiques octet par octet à ceux
+de la version Linux (huit formats) ; \fichier{sprite-editor.exe} est bien
+du sous-système « Windows GUI », avec sa section \code{.rsrc}. \textbf{Non
+vérifiés} faute de Windows et de PowerShell sur la machine de
+développement : l'ouverture de la fenêtre de l'éditeur sous Windows, et
+l'exécution des scripts d'installation et de désinstallation.
+
 \section{Organisation de ce manuel}
 
 \begin{description}[style=nextline]

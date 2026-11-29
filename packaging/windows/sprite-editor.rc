@@ -1,0 +1,27 @@
+// Ressources Windows de l'éditeur : icône de l'exécutable et informations
+// de version (compilé par « zig rc » dans scripts/package-windows.sh).
+1 ICON "sprite-editor.ico"
+
+1 VERSIONINFO
+FILEVERSION 0,1,0,0
+PRODUCTVERSION 0,1,0,0
+FILEOS 0x40004
+FILETYPE 0x1
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040C04B0"
+    BEGIN
+      VALUE "FileDescription", "Éditeur de sprites rétro"
+      VALUE "ProductName", "Éditeur de sprites rétro"
+      VALUE "FileVersion", "0.1.0"
+      VALUE "ProductVersion", "0.1.0"
+      VALUE "OriginalFilename", "sprite-editor.exe"
+      VALUE "LegalCopyright", "MIT OR Apache-2.0"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x040C, 1200
+  END
+END

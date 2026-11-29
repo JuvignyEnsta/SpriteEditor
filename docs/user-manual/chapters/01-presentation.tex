@@ -331,6 +331,31 @@ L'archive est produite par \fichier{scripts/package-linux.sh} (manuel
 développeur), avec l'archive des sources du même commit et leurs sommes
 SHA-256.
 
+\subsection{Archive Windows prête à installer}
+\label{sec:installation-windows}
+
+Pour Windows~10 et~11 (64~bits), l'archive
+\fichier{sprite-editor-<version>-windows-x86\_64.zip} contient
+\fichier{sprite-editor.exe}, \fichier{sprite-cli.exe}, les deux manuels
+dans \fichier{doc}, l'installeur et un \fichier{LISEZMOI.md}. Les
+programmes n'ont besoin d'aucune DLL supplémentaire. Après
+\emph{Extraire tout\dots}, un double-clic sur \fichier{installer.cmd}
+copie l'éditeur dans \fichier{\%LOCALAPPDATA\%\textbackslash
+Programs\textbackslash SpriteEditor} (sans droits administrateur), ajoute
+« Éditeur de sprites rétro » au menu Démarrer et une entrée dans
+\emph{Paramètres > Applications installées}, d'où l'on désinstalle (ou
+\fichier{desinstaller.cmd}) ; l'option \lstinline{-AjouterAuPath} de
+\fichier{installer.ps1} rend \fichier{sprite-cli} utilisable dans toute
+console. Les programmes ne sont pas signés : si SmartScreen affiche
+« Windows a protégé votre ordinateur », choisir \emph{Informations
+complémentaires}, puis \emph{Exécuter quand même}. L'éditeur demande un
+pilote graphique OpenGL~2 ou plus récent (celui de la carte graphique). Le
+\fichier{LISEZMOI.md} explique aussi comment compiler les sources
+(\fichier{sprite-editor-<version>-src.zip}) sous Windows : Rust par
+\fichier{rustup-init.exe} (\url{https://rustup.rs}) et les \emph{Build
+Tools pour Visual Studio~2022}, charge de travail « Développement Desktop
+en C++ », puis \lstinline{cargo build --release -p sprite-app -p sprite-cli}.
+
 \subsection{Depuis les sources}
 \label{sec:installation-sources}
 

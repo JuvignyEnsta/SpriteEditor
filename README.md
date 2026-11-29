@@ -78,6 +78,16 @@ demandée (2.30 avec zig et `cargo-zigbuild`, qui lient pour la glibc 2.31 ;
 sources) et, à titre facultatif, les assembleurs et émulateurs :
 ils ne servent pas à l'édition ni à l'export.
 
+**Windows 10 et 11** : `scripts/package-windows.sh` compile depuis Linux
+(cible `x86_64-pc-windows-gnu`, zig comme éditeur de liens et compilateur
+de ressources) et produit `sprite-editor-<version>-windows-x86_64.zip`
+(exécutables sans DLL supplémentaire, icône intégrée, manuels,
+`installer.cmd` qui installe dans `%LOCALAPPDATA%\Programs` sans droits
+administrateur, avec raccourci et désinstallation depuis les Paramètres) et
+`sprite-editor-<version>-src.zip`. Le `LISEZMOI.md` de l'archive
+([`packaging/windows/LISEZMOI.md`](packaging/windows/LISEZMOI.md)) explique
+aussi la compilation sous Windows (rustup et Build Tools de Visual Studio).
+
 ## Compilation, exécution, tests
 
 ```bash

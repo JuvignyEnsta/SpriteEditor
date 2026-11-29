@@ -6,7 +6,8 @@
 #       manuels PDF, lanceur, icônes, install.sh/uninstall.sh, README.md ;
 #   sprite-editor-<version>-src.tar.gz           sources du commit courant
 #       (git archive), pour compiler sur une distribution plus ancienne ;
-#   SHA256SUMS                                   sommes de contrôle.
+#   SHA256SUMS                                   sommes de contrôle de
+#       toutes les archives de dist/ (y compris celles de package-windows.sh).
 #
 # Prérequis : cargo (Rust >= 1.88), git, strip, readelf (binutils), tar.
 # Avec zig et cargo-zigbuild (`cargo install --locked cargo-zigbuild`), les
@@ -72,7 +73,8 @@ install -m 644 packaging/linux/README.md "$STAGE/"
 tar -C "$DIST" -czf "$DIST/$NAME.tar.gz" "$NAME"
 git archive --format=tar.gz --prefix="sprite-editor-${VERSION}-src/" \
   -o "$DIST/sprite-editor-${VERSION}-src.tar.gz" HEAD
-(cd "$DIST" && sha256sum "$NAME.tar.gz" "sprite-editor-${VERSION}-src.tar.gz" > SHA256SUMS)
+# Sommes de toutes les archives présentes (Linux et Windows).
+(cd "$DIST" && sha256sum ./*.tar.gz ./*.zip 2>/dev/null | sed 's# \./# #' > SHA256SUMS)
 
 echo "Archives dans $DIST :"
 ls -l "$DIST"/*.tar.gz

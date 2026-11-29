@@ -6,6 +6,12 @@
 //! (`sprite-formats`).
 //!
 //! Lancement : `cargo run --release -p sprite-app [fichier.rsprite]`.
+//!
+//! Sous Windows, la version optimisée est une application graphique
+//! (sous-système « windows ») : aucune fenêtre de console ne s'ouvre
+//! derrière l'éditeur. La version de mise au point garde la console.
+
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod app;
 mod canvas;
