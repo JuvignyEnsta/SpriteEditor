@@ -786,6 +786,52 @@ none` n'empêchait pas l'ouverture d'une fenêtre SDL). Passage complet
 avec ces mesures (2026-11-29) : les sept cas réussis au premier essai,
 0 champ différent, bloc intact, exemple sans erreur.
 
+### [ep-basic] Enterprise — programmes IS-BASIC (2026-11-29)
+
+| Point | Valeur retenue | Confiance |
+|---|---|---|
+| BASIC | cartouche IS-BASIC 2.1 : archive TOSEC « BASIC Interpreter v2.1 (1985)(Intelligent Software)[a] », CRC `683cf455` = logiciel `basic` de la liste MAME `ep64_cart` (ROM `9128ds-0237_enter08-46-a.u1`) ; `mame ep128 -cart basic` (avec `-noreadconfig`, `-hashpath` obligatoire) ; au démarrage, IS-BASIC annonce la mémoire libre (« 116121 bytes unused ») | constaté dans MAME 0.264 (écran lu par OCR, mémoire relue) |
+| Code machine | `ALLOCATE n` réserve n octets en page 0 (11 000 acceptés, 12 000 refusés : « Insufficient ALLOCATE space ») ; `CODE M=HEX$("21,34,12,C9")` y range les octets et donne leur adresse (`&12C9` avec l'EXOS 2.1 de l'ep128) ; `USR(adresse,valeur)` appelle avec HL = valeur et rend HL ; pendant l'appel, pile en page 0 (`&0D85`), ports `&B0`–`&B3` relisibles (`&F8`, `&00`, `&FF`, `&01`) | constaté |
+| Syntaxe | `:` sépare des affectations et des `POKE`, mais est **refusé après `READ` et `RESTORE`** (« Not understood ») : le programme exporté n'emploie qu'une instruction par ligne ; numéros de 1 à 9 999 (10 000 refusé) ; ligne de 113 caractères acceptée ; tranches de chaîne `D$(I:I)`, `ORD`, `MOD(a,b)` ; les premières frappes après le démarrage sont perdues | constaté |
+| `GRAPHICS` | `HIRES n` : PIXEL, lignes de 80 octets ; `LORES n` : LPIXEL, 40 octets ; n = 2, 4, 16, 256 (octets de mode `&12`, `&32`, `&52`, `&72`, et `&1E`, `&3E`, `&5E`, `&7E`) ; canal 101 ; page de 20 rangées de 9 lignes (180 lignes) en mémoire vidéo **linéaire** (`&B109` en HIRES, `&CD29` en LORES lors des essais), affichée au-dessus de 4 lignes de texte ; LPT d'EXOS en `&F900` (page à partir de `&F910`) | constaté (LPT et RAM vidéo relues) |
+| Fonctions spéciales EXOS (11) | sur le canal 101 : `@@SIZE` (B = 2) rend B = octets par ligne (80 ou 40), C = rangées (20), D = mode vidéo (1 PIXEL, 5 LPIXEL), E = mode de couleur (0–3) ; `@@ADDR` (B = 3) rend DE = **fin** de la page (`&E949` = début + 180 × octets par ligne, dans les trois modes essayés), quels que soient C et DE à l'appel | constaté ; à confirmer par la documentation d'EXOS |
+| Couleurs | `SET PALETTE c0,…,c7` remplit les octets COL0–COL7 de toutes les lignes de la page ; `SET BIAS c` donne FIXBIAS = c / 8 (`SET BIAS 9` → FIXBIAS 1 : couleurs 8 à 15 affichées en `&08`–`&0F`) | constaté (LPT relue, capture) |
+| Vitesse | boucle `FOR` vide : 6 000 tours en 15 s (`TIME$`), environ 400 par seconde ; chargement d'un bloc de 824 octets : 71 à 81 s en `DATA` hexadécimales, 23,5 s en décimales | mesuré (temps émulé) |
+
+Décision : exporteur `ep-basic` (famille A), modes `sw-pixel2/4/16/256`
+(`GRAPHICS HIRES`) et `sw-lpixel2/4/16/256` (`GRAPHICS LORES`) ; mode
+ATTRIBUTE non proposé (pas de `GRAPHICS` correspondant essayé). Bloc
+dans la zone d'`ALLOCATE`, assemblé en 0 et **relogé par le programme**
+(85 mots du préambule, adresses de la table et de l'en-tête des tampons),
+comme le chargeur MSX : préambule `eb` (Z80) + `ep_draw_masked` de
+`ep-asm`, table, frames `ep-linear`, tampons de fond. `Z=USR(B+6,101)`
+relève la page (début = fin − lignes × octets par ligne ; refus si les
+lignes n'ont pas la longueur du mode exporté) ; l'affichage met les deux
+segments vidéo voulus en pages 1 et 2 (ports `&B1`, `&B2` relus puis
+rétablis), interruptions masquées (EXOS a besoin de la page 2). `POKE
+B+9,sprite : POKE B+10,x MOD 256 : POKE B+11,INT(x/256) : POKE B+12,y :
+POKE B+13,frame : POKE B+14,tampon : Z=USR(B,0)` (Z = 0 si affiché, 1
+sinon) ; `Z=USR(B+3,0)` restaure le fond. `SET BIAS 8 × FIXBIAS` en
+16 couleurs. Livrable : texte `.bas` à saisir.
+
+Vérification (2026-11-29) : `sprite-verify ep-basic` (MAME 0.264,
+`ep128` + cartouche, sans fenêtre) : programme exporté sans exemple,
+`END` remplacé par des lignes qui affichent le sprite sans sauvegarde,
+avec le tampon 0, restaurent deux fois, l'affichent au centre (x non
+multiple de l'octet), l'appellent hors de la page et hors table en
+contrôlant la valeur rendue par `USR`, puis posent un témoin ; texte tapé
+par `natkeyboard` (0,05 s après chaque caractère, 1,5 s après chaque
+retour chariot), bloc repéré par une signature de `ep_draw_masked`,
+mémoire du Z80 et segments vidéo `&FC`–`&FF` vidés au témoin. Dans les
+huit modes (et en `DATA` décimales en HIRES 4) : adresse relevée = LD1 de
+la première ligne de la page dans la LPT d'EXOS (bon octet de mode),
+palette de la LPT conforme, **0 octet différent** sur toute la page
+(80 ou 40 × 180), et **0 pixel différent** dans la capture (couleurs MAME
+de la palette et du FIXBIAS ; origine verticale de la page trouvée en
+y = 20). Un premier passage a montré l'écart du FIXBIAS (`SET BIAS 9`
+écrit), corrigé en `SET BIAS 72`. Le programme avec exemple (HIRES 4,
+fond sauvegardé) tourne, sprite au centre.
+
 ### [sam-basic] SAM Coupé — programmes SAM BASIC (2026-11-28)
 
 | Point | Valeur retenue | Confiance |
@@ -1733,6 +1779,7 @@ rapport : `target/verify/<cible>/`. Résultats du **2026-11-22** :
 | `a2-basic` (famille A) et `a2-basic-ext` (famille B), HGR, LGR, DLGR (2026-11-28) | MAME 0.264 (apple2e, slots 4 et 6 vides) | programme saisi touche par touche par le clavier naturel : chargement des `DATA`, `CALL 24576` ou `&`, fond, frames 0 et 1, appels hors écran (zones témoins), sauvegarde et restauration du fond ; capture 560×192 | **0 point différent** dans les six cas |
 | `thomson-basic` (famille A), MO5, TO8 (attributs, bitmap 4, bitmap 16), TO9 (2026-11-28) | dcmoto 2026.01.14 (wine, Xephyr) | programme tapé par la simulation du clavier (presse-papiers) : chargement des `DATA`, `EXEC`, fond plein écran, frames 0 et 1, appels hors écran et hors table, sauvegarde et restauration du fond ; capture comparée au modèle | **0 pixel différent** dans les six cas ; TO7/70 non vérifié |
 | `dai-basic` (famille A), modes 88, 176 et 352 points en 16 et 4 couleurs (2026-11-29) | MAME 0.264 (dai, sans fenêtre) | programme tapé par `natkeyboard` (Lua, attente après chaque retour chariot) : chargement des `DATA` en mode texte, `MODE`, `CALLM`, sauvegarde et restauration du fond, appels hors image et hors table ; mémoire vidée, champs de la liste d'affichage comparés au modèle | **0 champ différent** dans les sept cas ; exemple sans erreur |
+| `ep-basic` (famille A), modes PIXEL et LPIXEL 2, 4, 16 et 256 couleurs (2026-11-29) | MAME 0.264 (ep128, cartouche IS-BASIC 2.1, sans fenêtre) | programme tapé par `natkeyboard` : `ALLOCATE`/`CODE`, chargement des `DATA`, relogement, `GRAPHICS`, `SET PALETTE`/`SET BIAS`, `USR`, sauvegarde et restauration du fond, appels hors page et hors table ; RAM vidéo et LPT relues, capture | **0 octet** et **0 pixel différents** dans les neuf cas ; exemple conforme |
 | `sam-basic` (famille A) et `sam-basic-ext` (famille B), MODE 1 à 4 (2026-11-28) | SimCoupe (ROM 3.0, SAMDOS intégré) | disquette `.mgt` tokenisée par l'éditeur, `BOOT` : chargement des `DATA`, `CALL` ou procédures, fond, frames 0 et 1, appels hors écran et hors table (zones témoins), sauvegarde et restauration du fond ; mémoire écran brute (`SaveSSX`) | **0 octet différent** dans les six cas |
 | `oric-basic` (famille A) et `oric-basic-ext` (famille B), HIRES (2026-11-28) | Oricutron (Atmos, ROM 1.1b) | cassette BASIC tokenisée par l'éditeur, lancement automatique : chargement des `DATA`, `CALL B` ou `!`, fond, frames 0 et 1, appels hors écran et hors table (zones témoins), sauvegarde et restauration du fond | **0 point différent** dans les trois cas |
 | `ql-basic` (famille A) et `ql-basic-ext` (famille B), MODE 4 et MODE 8 (2026-11-28) | sQLux (ROM Minerva 1.98) | programme dans `MDV1`, `LRUN` : `RESPR`, chargement des `DATA`, `CALL` ou procédure `SPRITE`, fond, frames 0 et 1, appels hors écran (zones témoins) | **0 point différent** dans les quatre cas |

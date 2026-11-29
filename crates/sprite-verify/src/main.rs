@@ -24,6 +24,8 @@
 //!   mémoire relue) ;
 //! - `enterprise` : `ep-linear` + `ep_draw_masked`, MAME (ep128, injection
 //!   Lua, sans fenêtre) ;
+//! - `ep-basic` : `ep-basic`, MAME (ep128 + cartouche IS-BASIC, programme
+//!   tapé par `natkeyboard`, mémoire et RAM vidéo relues, capture) ;
 //! - `archimedes` : `archimedes-sprite`/`archimedes-asm`, MAME (aa310,
 //!   RISC OS 3.10, script Lua) ;
 //! - `atari` : `atari-planar`/`atari-asm`, Hatari (disquette `AUTO`,
@@ -77,6 +79,7 @@ mod cpcplus;
 mod dai;
 mod dai_basic;
 mod enterprise;
+mod ep_basic;
 mod msx;
 mod msx2_sw;
 mod msx2plus;
@@ -345,6 +348,13 @@ fn main() -> ExitCode {
             details: vec![format!("erreur : {e}")],
         }));
     }
+    if what == "ep-basic" || what == "all" {
+        results.push(ep_basic::run().unwrap_or_else(|e| Outcome {
+            name: "ep-basic",
+            ok: false,
+            details: vec![e],
+        }));
+    }
     if what == "dai-basic" || what == "all" {
         results.push(dai_basic::run().unwrap_or_else(|e| Outcome {
             name: "dai-basic",
@@ -404,7 +414,7 @@ fn main() -> ExitCode {
     capture::shutdown();
     if results.is_empty() {
         eprintln!(
-            "usage : sprite-verify [spectrum|zx-basic|zx-boriel|c64|c64-basic|cpc|cpc-basic|cpcplus|msx1|msx-basic|msx-basic-bitmap|msx2|msx2-or|msx2-sw|msx2plus|turbor|sam|sam-basic|amiga|aga|amiga-sw|apple2|a2-basic|apple2gs|archimedes|dai|dai-basic|enterprise|atari|next|oric|oric-basic|ql|ql-basic|thomson|thomson-basic|vga|all]"
+            "usage : sprite-verify [spectrum|zx-basic|zx-boriel|c64|c64-basic|cpc|cpc-basic|cpcplus|msx1|msx-basic|msx-basic-bitmap|msx2|msx2-or|msx2-sw|msx2plus|turbor|sam|sam-basic|amiga|aga|amiga-sw|apple2|a2-basic|apple2gs|archimedes|dai|dai-basic|enterprise|ep-basic|atari|next|oric|oric-basic|ql|ql-basic|thomson|thomson-basic|vga|all]"
         );
         return ExitCode::from(2);
     }

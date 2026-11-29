@@ -48,6 +48,17 @@ fn pixel_bits(pixels_per_byte: u32, i: u32) -> &'static [u32] {
     }
 }
 
+/// Valeur (index de palette, ou octet de couleur en 256 couleurs) du pixel
+/// `i` (de gauche à droite) d'un octet de RAM vidéo PIXEL ou LPIXEL.
+pub fn pixel_value(byte: u8, pixels_per_byte: u32, i: u32) -> u32 {
+    if pixels_per_byte == 1 {
+        return u32::from(byte);
+    }
+    pixel_bits(pixels_per_byte, i)
+        .iter()
+        .fold(0u32, |acc, &k| acc << 1 | u32::from(byte >> k & 1))
+}
+
 /// Octet de couleur Nick d'une couleur directe 3-3-2 (mode 256 couleurs).
 ///
 /// # Erreurs

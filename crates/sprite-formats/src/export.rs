@@ -344,6 +344,7 @@ static EXPORTERS: &[&dyn Exporter] = &[
     &MsxBasic,
     &EpLinear,
     &EpAsm,
+    &EpBasic,
     &DaiLinear,
     &DaiAsm,
     &DaiBasic,
@@ -2714,6 +2715,201 @@ fn ep_data(ctx: &ExportContext<'_>) -> Result<EpData, FormatError> {
         palette,
         fixbias,
         layout,
+    })
+}
+
+/// Enterprise, IS-BASIC : `USR` et paramètres par `POKE`.
+pub struct EpBasic;
+
+/// Mode graphique de l'IS-BASIC d'un mode PIXEL ou LPIXEL du profil.
+fn ep_basic_mode(machine: &str, mode: &str) -> Option<crate::basic::enterprise::GraphicsMode> {
+    use sprite_hardware::profiles::enterprise::NickDisplay;
+    if machine != "enterprise" {
+        return None;
+    }
+    let l = sprite_hardware::profiles::enterprise::layout(mode)?;
+    let hires = match l.display {
+        NickDisplay::Pixel => true,
+        NickDisplay::LPixel => false,
+        NickDisplay::Attribute => return None,
+    };
+    Some(crate::basic::enterprise::GraphicsMode {
+        hires,
+        pixels_per_byte: l.pixels_per_byte,
+    })
+}
+
+impl Exporter for EpBasic {
+    fn is_basic_program(&self) -> bool {
+        true
+    }
+    fn id(&self) -> &'static str {
+        "ep-basic"
+    }
+    fn name(&self) -> &'static str {
+        "Enterprise : programme IS-BASIC (routine en DATA, USR)"
+    }
+    fn status(&self) -> ExportStatus {
+        ExportStatus::EmulatorVerified
+    }
+    fn description(&self) -> &'static str {
+        "Programme IS-BASIC texte (.bas, majuscules, lignes 1 à 9999) à saisir : ALLOCATE et CODE \
+         B=HEX$(\"00\") pour la zone du code, chargeur des DATA (somme de contrôle par ligne) qui copie le \
+         préambule eb (Z80) avec la routine de ep-asm, la table et les frames ep-linear, puis reloge les \
+         adresses ; GRAPHICS HIRES (PIXEL) ou LORES (LPIXEL) 2, 4, 16 ou 256, SET PALETTE, SET BIAS en \
+         16 couleurs ; Z=USR(B+6,101) relève la page (EXOS @@SIZE, @@ADDR) ; POKE B+9 sprite, B+10/B+11 \
+         x en pixels (faible, fort), B+12 y, B+13 frame, B+14 tampon de fond (255 : aucun), puis \
+         Z=USR(B,0) ; Z=USR(B+3,0) restaure le fond. Mode ATTRIBUTE non proposé. Vérifié dans MAME 0.264 \
+         (ep128, cartouche IS-BASIC 2.1) : sprite-verify ep-basic."
+    }
+    fn supports(&self, machine: &str, mode: &str) -> bool {
+        ep_basic_mode(machine, mode).is_some()
+    }
+    fn options(&self) -> &'static [ExportOption] {
+        A2_BASIC_OPTIONS
+    }
+    fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        ep_basic_export(ctx)
+    }
+}
+
+/// Programme IS-BASIC de l'Enterprise.
+fn ep_basic_export(ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+    use crate::basic::enterprise::{Example, PAGE_LINES, Params, SpriteData, program};
+    let mode = ep_basic_mode(ctx.machine.id, ctx.mode.id)
+        .ok_or_else(|| FormatError::Unsupported(ctx.mode.id.into()))?;
+    let range = frame_range(ctx.options)?;
+    let mut sprites = Vec::new();
+    let mut manifest = Vec::new();
+    for (n, &sref) in ctx.sprites.iter().enumerate() {
+        let sprite = ctx.project.sprite(sref)?;
+        let frames: Vec<_> = scoped_frames(ctx.project, &[sref])
+            .into_iter()
+            .enumerate()
+            .filter(|(i, _)| range.is_none_or(|(a, b)| (a..=b).contains(i)))
+            .map(|(_, f)| f)
+            .collect();
+        if frames.is_empty() {
+            return Err(FormatError::Unsupported(format!(
+                "sprite « {} » : aucune frame dans l'intervalle demandé",
+                sprite.name
+            )));
+        }
+        let encoded = frames
+            .iter()
+            .map(|f| enterprise::encode_frame(f.frame, mode.pixels_per_byte, ctx.mode.transparency))
+            .collect::<Result<Vec<_>, _>>()?;
+        let too_big = |v: u32| {
+            u8::try_from(v).map_err(|_| {
+                FormatError::Unsupported(format!("sprite « {} » trop grand", sprite.name))
+            })
+        };
+        let wb = sprite.size.width / mode.pixels_per_byte;
+        manifest.push(format!(
+            "sprite {n} : « {} », {}×{}, {wb} octet(s) par ligne, {} frame(s), {} octets par frame (masque, donnée)",
+            sprite.name,
+            sprite.size.width,
+            sprite.size.height,
+            encoded.len(),
+            encoded[0].len()
+        ));
+        sprites.push(SpriteData {
+            frames: encoded,
+            width_bytes: too_big(wb)?,
+            height: too_big(sprite.size.height)?,
+        });
+    }
+    let first = ctx
+        .sprites
+        .first()
+        .map(|r| ctx.project.sprite(*r))
+        .transpose()?
+        .ok_or_else(|| FormatError::Unsupported("aucun sprite".into()))?;
+    let codes = ColorContext::for_sprite(ctx.mode, ctx.project, first).codes;
+    let palette = enterprise::lpt_palette(&codes);
+    let fixbias = (mode.colours() == 16).then(|| {
+        let raw: Vec<u32> = codes.iter().map(|c| c.0).collect();
+        sprite_hardware::profiles::enterprise::fixbias(&raw).unwrap_or(0)
+    });
+    let (start, step) = crate::basic::numbering(ctx.options, crate::basic::enterprise::MAX_LINE)?;
+    let slots = crate::basic::slots(ctx.options)?;
+    let title = format!(
+        "{} - {}",
+        crate::basic::ascii_text(&ctx.project.name),
+        crate::basic::ascii_text(ctx.machine.name)
+    );
+    let g = program(&Params {
+        mode,
+        palette,
+        fixbias,
+        start,
+        step,
+        data: crate::basic::data_choice(ctx.options)?,
+        example: if ctx.options.flag("exemple", true)? {
+            Some(Example {
+                width: first.size.width,
+                height: first.size.height,
+                frames: sprites[0].frames.len() as u32,
+                fps: first.animations.first().map_or(8.0, |a| a.fps),
+            })
+        } else {
+            None
+        },
+        sprites: &sprites,
+        title: &title,
+        slots,
+    })?;
+    manifest.insert(
+        0,
+        format!(
+            "{}.bas : IS-BASIC, {} ({} × {PAGE_LINES} pixels){}{} ; bloc de {} octets (ALLOCATE {}, {} mots relogés par le programme) ; Z=USR(B+6,101) relève la page, puis POKE B+9 sprite, B+10/B+11 x (faible, fort), B+12 y, B+13 frame, B+14 tampon (255 : aucun) et Z=USR(B,0) ; DATA en {} ({} caractères, {} en {}).",
+            ctx.base,
+            mode.statement(),
+            mode.width(),
+            if mode.colours() < 256 {
+                format!(", SET PALETTE {palette:?}")
+            } else {
+                String::new()
+            },
+            fixbias.map_or(String::new(), |b| format!(", SET BIAS {} (FIXBIAS {b})", 8 * u32::from(b))),
+            g.blob_len,
+            g.blob_len,
+            g.relocations,
+            g.data.label(),
+            g.text.len(),
+            g.other_len,
+            match g.data {
+                crate::basic::DataFormat::Hex => "décimal",
+                crate::basic::DataFormat::Decimal => "hexadécimal",
+            }
+        ),
+    );
+    if let Some((at, size)) = g.slots_at {
+        manifest.push(format!(
+            "fonds : {slots} tampon(s) de {size} octets en B+{at} ; POKE B+14,tampon avant Z=USR(B,0) sauve le fond puis affiche, POKE B+14,tampon : Z=USR(B+3,0) le restaure."
+        ));
+    }
+    manifest.push(
+        "chargement : Enterprise 64 ou 128 avec la cartouche IS-BASIC ; taper le texte (attendre après chaque retour chariot si le texte est collé), puis RUN."
+            .into(),
+    );
+    if let Some(l) = g.example_line {
+        manifest.push(format!(
+            "exemple à partir de la ligne {l} : premier sprite au centre, frames enchaînées{}.",
+            if g.slots_at.is_some() {
+                " ; le tampon de fond 0 restaure ce que la frame précédente recouvrait"
+            } else {
+                ", page rouverte par GRAPHICS"
+            }
+        ));
+    }
+    Ok(ExportOutput {
+        files: vec![OutputFile {
+            name: format!("{}.bas", ctx.base),
+            bytes: g.text.into_bytes(),
+        }],
+        manifest,
+        records: Vec::new(),
     })
 }
 
@@ -9156,6 +9352,59 @@ mod tests {
         ] {
             assert!(
                 run_export_with(&p, "thomson-basic", &ExportScope::Project, &opts(&[bad])).is_err(),
+                "{bad}"
+            );
+        }
+    }
+
+    /// Export IS-BASIC de l'Enterprise : GRAPHICS par mode, palette, FIXBIAS,
+    /// options, refus.
+    #[test]
+    fn ep_basic_exports() {
+        let opts = |list: &[&str]| ExportOptions::parse(list.iter().copied()).unwrap();
+        for (mode, open, palette) in [
+            ("sw-pixel2", "GRAPHICS HIRES 2\n", true),
+            ("sw-pixel4", "GRAPHICS HIRES 4\n", true),
+            ("sw-pixel16", "GRAPHICS HIRES 16\n", true),
+            ("sw-pixel256", "GRAPHICS HIRES 256\n", false),
+            ("sw-lpixel2", "GRAPHICS LORES 2\n", true),
+            ("sw-lpixel4", "GRAPHICS LORES 4\n", true),
+            ("sw-lpixel16", "GRAPHICS LORES 16\n", true),
+            ("sw-lpixel256", "GRAPHICS LORES 256\n", false),
+        ] {
+            let p = project("enterprise", mode);
+            let files = run_export(&p, "ep-basic", &ExportScope::Project).unwrap();
+            assert!(files[0].name.ends_with(".bas"));
+            let text = String::from_utf8_lossy(&files[0].bytes).into_owned();
+            assert!(text.contains(open), "{mode}");
+            assert_eq!(text.contains("SET PALETTE"), palette, "{mode}");
+            assert_eq!(text.contains("SET BIAS"), mode.ends_with("16"), "{mode}");
+            assert!(text.contains(" Z=USR(B+6,101)\n"), "{mode}");
+            assert!(text.contains(" CODE B=HEX$(\"00\")\n"), "{mode}");
+            assert_eq!(text, text.to_uppercase(), "{mode}");
+        }
+        assert!(!EpBasic.supports("enterprise", "sw-attr"));
+        assert!(!EpBasic.supports("dai", "sw-pixel4"));
+        let p = project("enterprise", "sw-pixel4");
+        let text0 = |o: &[&str]| {
+            let files = run_export_with(&p, "ep-basic", &ExportScope::Project, &opts(o)).unwrap();
+            String::from_utf8_lossy(&files[0].bytes).into_owned()
+        };
+        assert!(text0(&[]).contains(" Z=USR(B+3,0)\n"));
+        assert!(!text0(&["fonds=0"]).contains("USR(B+3"));
+        let t = text0(&["ligne=1000", "pas=5", "exemple=non", "data=decimal"]);
+        assert!(t.starts_with("1000 "));
+        assert!(t.contains(" READ K\n"));
+        assert!(!t.contains("FOR F="));
+        for bad in [
+            "frames=2-3",
+            "exemple=parfois",
+            "fonds=17",
+            "ligne=10000",
+            "pas=2000",
+        ] {
+            assert!(
+                run_export_with(&p, "ep-basic", &ExportScope::Project, &opts(&[bad])).is_err(),
                 "{bad}"
             );
         }
