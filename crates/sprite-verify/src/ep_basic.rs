@@ -437,7 +437,7 @@ fn run_case(
     let mut ok = true;
     // Page relevée par le préambule et LPT d'EXOS.
     let vbase = usize::from(u16::from_le_bytes([r.mem[base + 20], r.mem[base + 21]]));
-    let mode_byte = l.mode_byte() | 0x10;
+    let mode_byte = l.mode_byte();
     let rows: Vec<usize> = (0..0x1000)
         .map(|k| k * 16)
         .filter(|&a| r.vid[a + 1] == mode_byte)

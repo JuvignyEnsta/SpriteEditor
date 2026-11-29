@@ -2890,7 +2890,7 @@ fn ep_basic_export(ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError>
         ));
     }
     manifest.push(
-        "chargement : Enterprise 64 ou 128 avec la cartouche IS-BASIC ; taper le texte (attendre après chaque retour chariot si le texte est collé), puis RUN."
+        "chargement : Enterprise avec la cartouche IS-BASIC 2.1 (vérifié sur Enterprise 128 ; Enterprise 64 non vérifié) ; taper le texte (attendre après chaque retour chariot si le texte est collé), puis RUN."
             .into(),
     );
     if let Some(l) = g.example_line {

@@ -790,25 +790,30 @@ avec ces mesures (2026-11-29) : les sept cas réussis au premier essai,
 
 | Point | Valeur retenue | Confiance |
 |---|---|---|
-| BASIC | cartouche IS-BASIC 2.1 : archive TOSEC « BASIC Interpreter v2.1 (1985)(Intelligent Software)[a] », CRC `683cf455` = logiciel `basic` de la liste MAME `ep64_cart` (ROM `9128ds-0237_enter08-46-a.u1`) ; `mame ep128 -cart basic` (avec `-noreadconfig`, `-hashpath` obligatoire) ; au démarrage, IS-BASIC annonce la mémoire libre (« 116121 bytes unused ») | constaté dans MAME 0.264 (écran lu par OCR, mémoire relue) |
+| BASIC | cartouche IS-BASIC 2.1 : archive TOSEC « BASIC Interpreter v2.1 (1985)(Intelligent Software)[a] », CRC `683cf455` = logiciel `basic` de la liste MAME `ep64_cart` (ROM `9128ds-0237_enter08-46-a.u1` ; la liste donne le même CRC à `basic11`, mais la ROM porte « BASIC version 2.1 », « Enterprise IS-BASIC », « 1985 Intelligent Software Ltd. ») ; `mame ep128 -cart basic` (avec `-noreadconfig`, `-hashpath` obligatoire) ; au démarrage, IS-BASIC annonce la mémoire libre (« 116121 bytes unused ») | constaté dans MAME 0.264 (écran lu par OCR, mémoire relue) |
 | Code machine | `ALLOCATE n` réserve n octets en page 0 (11 000 acceptés, 12 000 refusés : « Insufficient ALLOCATE space ») ; `CODE M=HEX$("21,34,12,C9")` y range les octets et donne leur adresse (`&12C9` avec l'EXOS 2.1 de l'ep128) ; `USR(adresse,valeur)` appelle avec HL = valeur et rend HL ; pendant l'appel, pile en page 0 (`&0D85`), ports `&B0`–`&B3` relisibles (`&F8`, `&00`, `&FF`, `&01`) | constaté |
 | Syntaxe | `:` sépare des affectations et des `POKE`, mais est **refusé après `READ` et `RESTORE`** (« Not understood ») : le programme exporté n'emploie qu'une instruction par ligne ; numéros de 1 à 9 999 (10 000 refusé) ; ligne de 113 caractères acceptée ; tranches de chaîne `D$(I:I)`, `ORD`, `MOD(a,b)` ; les premières frappes après le démarrage sont perdues | constaté |
 | `GRAPHICS` | `HIRES n` : PIXEL, lignes de 80 octets ; `LORES n` : LPIXEL, 40 octets ; n = 2, 4, 16, 256 (octets de mode `&12`, `&32`, `&52`, `&72`, et `&1E`, `&3E`, `&5E`, `&7E`) ; canal 101 ; page de 20 rangées de 9 lignes (180 lignes) en mémoire vidéo **linéaire** (`&B109` en HIRES, `&CD29` en LORES lors des essais), affichée au-dessus de 4 lignes de texte ; LPT d'EXOS en `&F900` (page à partir de `&F910`) | constaté (LPT et RAM vidéo relues) |
 | Fonctions spéciales EXOS (11) | sur le canal 101 : `@@SIZE` (B = 2) rend B = octets par ligne (80 ou 40), C = rangées (20), D = mode vidéo (1 PIXEL, 5 LPIXEL), E = mode de couleur (0–3) ; `@@ADDR` (B = 3) rend DE = **fin** de la page (`&E949` = début + 180 × octets par ligne, dans les trois modes essayés), quels que soient C et DE à l'appel | constaté ; à confirmer par la documentation d'EXOS |
 | Couleurs | `SET PALETTE c0,…,c7` remplit les octets COL0–COL7 de toutes les lignes de la page ; `SET BIAS c` donne FIXBIAS = c / 8 (`SET BIAS 9` → FIXBIAS 1 : couleurs 8 à 15 affichées en `&08`–`&0F`) | constaté (LPT relue, capture) |
-| Vitesse | boucle `FOR` vide : 6 000 tours en 15 s (`TIME$`), environ 400 par seconde ; chargement d'un bloc de 824 octets : 71 à 81 s en `DATA` hexadécimales, 23,5 s en décimales | mesuré (temps émulé) |
+| Vitesse | boucle `FOR` vide : 6 000 tours en 15 s (`TIME$`), environ 400 par seconde ; chargement d'un bloc de 829 octets (préambule de 620 octets) : 71,5 à 80,5 s en `DATA` hexadécimales, 23,5 s en décimales (824 octets et 71 à 81 s avant le correctif NMOS) | mesuré (temps émulé) |
 
 Décision : exporteur `ep-basic` (famille A), modes `sw-pixel2/4/16/256`
 (`GRAPHICS HIRES`) et `sw-lpixel2/4/16/256` (`GRAPHICS LORES`) ; mode
 ATTRIBUTE non proposé (pas de `GRAPHICS` correspondant essayé). Bloc
 dans la zone d'`ALLOCATE`, assemblé en 0 et **relogé par le programme**
-(85 mots du préambule, adresses de la table et de l'en-tête des tampons),
+(86 mots du préambule, adresses de la table et de l'en-tête des tampons),
 comme le chargeur MSX : préambule `eb` (Z80) + `ep_draw_masked` de
 `ep-asm`, table, frames `ep-linear`, tampons de fond. `Z=USR(B+6,101)`
 relève la page (début = fin − lignes × octets par ligne ; refus si les
 lignes n'ont pas la longueur du mode exporté) ; l'affichage met les deux
 segments vidéo voulus en pages 1 et 2 (ports `&B1`, `&B2` relus puis
-rétablis), interruptions masquées (EXOS a besoin de la page 2). `POKE
+rétablis), interruptions masquées (EXOS a besoin de la page 2) puis
+rétablies si elles étaient permises : l'état est lu par `ld a,i`, relu une
+seconde fois s'il paraît masqué (sur le Z80 NMOS de l'Enterprise, P/V est
+lu à 0 si une interruption est acceptée pendant l'instruction ; correctif
+ajouté le 2026-11-29 ; vérification complète relancée ensuite : neuf
+cas réussis au premier essai, exemple conforme). `POKE
 B+9,sprite : POKE B+10,x MOD 256 : POKE B+11,INT(x/256) : POKE B+12,y :
 POKE B+13,frame : POKE B+14,tampon : Z=USR(B,0)` (Z = 0 si affiché, 1
 sinon) ; `Z=USR(B+3,0)` restaure le fond. `SET BIAS 8 × FIXBIAS` en
