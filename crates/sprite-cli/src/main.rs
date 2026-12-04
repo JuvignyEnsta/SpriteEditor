@@ -10,6 +10,7 @@
 //! sprite-cli convert heros.rsprite --machine cpc --mode sw-mode0 heros-cpc.rsprite
 //! sprite-cli import-png perso.png --machine c64 --mode hw-multicolor --cell 12x21 perso.rsprite
 //! sprite-cli layers heros-c64.rsprite --sprite 0:0 --set hires1,mc heros-compose.rsprite
+//! sprite-cli layers balle-msx.rsprite --sprite 0:0 --set plan1,plan2,plan3 balle-3plans.rsprite
 //! sprite-cli matrix --format markdown --output docs/hardware/support-matrix.md
 //! sprite-cli --lang fr --help
 //! ```
@@ -176,7 +177,7 @@ enum Command {
         sprite: String,
         #[arg(
             long,
-            help = t("Nouvelles couches, de l'avant vers l'arrière : mc (multicolore) et hires1 à hires7, séparées par des virgules ; les pixels des couches retirées sont effacés.")
+            help = t("Nouvelles couches, de l'avant vers l'arrière, séparées par des virgules : mc (multicolore) et hires1 à hires7 sur le C64, plan1 à plan32 sur le MSX1 et le TI-99/4A ; les pixels des couches retirées sont effacés.")
         )]
         set: Option<String>,
     },
@@ -539,7 +540,7 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
                 .ok_or_else(|| tr!("mode {}/{} inconnu", p.machine, p.mode))?;
             let rule = mode.composition.ok_or_else(|| {
                 tr!(
-                    "le mode {}/{} n'a pas de sprites composés (convertir vers c64/hw-composite)",
+                    "le mode {}/{} n'a pas de sprites composés (convertir vers c64/hw-composite, msx1/hw-composite ou ti99/hw-composite)",
                     p.machine,
                     p.mode
                 )
@@ -554,8 +555,16 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
                     &stack,
                     sprite_hardware::validate::Location::default(),
                 );
-                if let Some(d) = problems.first() {
+                if let Some(d) = problems
+                    .iter()
+                    .find(|d| d.severity == sprite_hardware::validate::Severity::Error)
+                {
                     return Err(d.message.clone());
+                }
+                // Avertissements (plans jamais affichés…) : signalés, sans
+                // bloquer.
+                for d in &problems {
+                    eprintln!("{}", tr!("avertissement : {}", d.message));
                 }
                 let erased = sprite_hardware::compose::set_layers(rule, target, stack);
                 let out =

@@ -1522,8 +1522,6 @@ msgstr "ninguna entrada modificable estrictamente entre los dos extremos"
 msgid "Haute résolution {slot}"
 msgstr "Alta resolución {slot}"
 
-msgid "couche « {w} » inconnue (attendu : mc ou hires1 à hires7)"
-msgstr "capa «{w}» desconocida (se esperaba: mc o hires1 a hires7)"
 
 msgid "le mode {} n'a pas de sprites composés"
 msgstr "el modo {} no tiene sprites compuestos"
@@ -1626,3 +1624,63 @@ msgstr "«{}» requiere $D025 = {} y $D026 = {}, pero «{}» requiere {} y {}: e
 
 msgid "donner les mêmes couleurs partagées (entrées 1 et 3) aux sprites multicolores de la scène"
 msgstr "dar los mismos colores compartidos (entradas 1 y 3) a los sprites multicolor de la escena"
+
+msgid "Plan {slot}"
+msgstr "Plano {slot}"
+
+msgid "couche « {w} » inconnue (attendu : mc ou hires1 à hires7 sur le C64, plan1 à plan32 sur le TMS9918A)"
+msgstr "capa «{w}» desconocida (se espera: mc o hires1 a hires7 en el C64, plan1 a plan32 en el TMS9918A)"
+
+msgid "couche « {} » étrangère à la technique de ce mode"
+msgstr "la capa «{}» no pertenece a la técnica de este modo"
+
+msgid "{} plans pour {max_sprites} sprites matériels : chaque plan est un sprite du VDP"
+msgstr "{} planos para {max_sprites} sprites de hardware: cada plano es un sprite del VDP"
+
+msgid "rang de plan {slot} hors de 1 à {max_sprites}"
+msgstr "rango de plano {slot} fuera de 1 a {max_sprites}"
+
+msgid "{} plans : l'objet occupe {} sprites sur chacune de ses lignes, mais le VDP n'en affiche que {per_line} par ligne ; seuls les {per_line} premiers plans de la pile (devant) seront affichés"
+msgstr "{} planos: el objeto ocupa {} sprites en cada una de sus líneas, pero el VDP solo muestra {per_line} por línea; solo se mostrarán los {per_line} primeros planos de la pila (delante)"
+
+msgid "ligne {} : {count} pixel(s) de plans non affichés ; premier : pixel {} (index {index}, plan placé en position {} de la pile) — le VDP n'affiche que 4 sprites par ligne et tous les plans de l'objet couvrent les mêmes lignes"
+msgstr "línea {}: {count} píxel(es) de planos no mostrados; primero: píxel {} (índice {index}, plano en la posición {} de la pila) — el VDP solo muestra 4 sprites por línea y todos los planos del objeto cubren las mismas líneas"
+
+msgid "{beyond} pixel(s) de plans non affichés (au-delà de 4 sprites par ligne) rendus transparents"
+msgstr "{beyond} píxel(es) de planos no mostrados (más allá de 4 sprites por línea) vuelto(s) transparente(s)"
+
+msgid "recréer les couches dans le dialogue « Couches… »"
+msgstr "volver a crear las capas en el diálogo «Capas…»"
+
+msgid "retirer des plans"
+msgstr "quitar planos"
+
+msgid "recréer le plan dans le dialogue « Couches… »"
+msgstr "volver a crear el plano en el diálogo «Capas…»"
+
+msgid "garder 4 plans au plus (le multiplexage par alternance d'images n'est pas géré)"
+msgstr "mantener 4 planos como máximo (la multiplexación alternando imágenes no está soportada)"
+
+msgid "monter ce plan parmi les 4 premiers de la pile, repeindre ces pixels avec un des 4 premiers plans, ou réparer (pixels rendus transparents)"
+msgstr "subir este plano entre los 4 primeros de la pila, repintar estos píxeles con uno de los 4 primeros planos, o reparar (píxeles vueltos transparentes)"
+
+msgid "{restacked} sprite(s) composé(s) ramené(s) à la pile par défaut : la technique de composition du mode cible est différente"
+msgstr "{restacked} sprite(s) compuesto(s) devuelto(s) a la pila por defecto: la técnica de composición del modo de destino es distinta"
+
+msgid "{pairs_fixed} pixel(s) hors du plan du sprite rendus transparents"
+msgstr "{pairs_fixed} píxel(es) fuera del plano del sprite vuelto(s) transparente(s)"
+
+msgid "{merged} sprite(s) de plusieurs plans réduit(s) à une seule couleur (celle du plan le plus utilisé) : un sprite simple n'a qu'une couleur"
+msgstr "{merged} sprite(s) de varios planos reducido(s) a un solo color (el del plano más usado): un sprite simple solo tiene un color"
+
+msgid "conversion sans perte : même VDP TMS9918A, mêmes plans"
+msgstr "conversión sin pérdidas: mismo VDP TMS9918A, mismos planos"
+
+msgid "conversion sans perte : chaque sprite devient un plan unique (index 1)"
+msgstr "conversión sin pérdidas: cada sprite pasa a ser un único plano (índice 1)"
+
+msgid "Sprites matériels composés (plans monochromes superposés)"
+msgstr "Sprites de hardware compuestos (planos monocromos superpuestos)"
+
+msgid "Index 0 transparent ; index k = plan k (couleur d'attribut propre, 1–15). Chaque plan est un sprite matériel monochrome, le plus petit numéro devant ; même position, même taille et même agrandissement pour tous les plans. Un objet de N plans occupe N sprites sur chacune de ses lignes : le VDP n'en affiche que 4 par ligne."
+msgstr "Índice 0 transparente; índice k = plano k (color de atributo propio, 1–15). Cada plano es un sprite de hardware monocromo, el número más bajo delante; misma posición, mismo tamaño y misma ampliación para todos los planos. Un objeto de N planos ocupa N sprites en cada una de sus líneas: el VDP solo muestra 4 por línea."

@@ -1488,3 +1488,21 @@ msgstr "Nuevo sprite formado por varios sprites de hardware superpuestos (capas)
 
 msgid "Couches"
 msgstr "Capas"
+
+msgid "{k} sprite(s) sur {max}, et {k} sprite(s) sur chacune des lignes de l'objet ; le VDP en affiche {line} par ligne : {} objet(s) de ce type côte à côte"
+msgstr "{k} sprite(s) de {max}, y {k} sprite(s) en cada línea del objeto; el VDP muestra {line} por línea: {} objeto(s) de este tipo uno al lado de otro"
+
+msgid "Le VDP n'affiche que {line} sprites par ligne et tous les plans de l'objet couvrent les mêmes lignes."
+msgstr "El VDP solo muestra {line} sprites por línea, y todos los planos del objeto cubren las mismas líneas."
+
+msgid "Le plan du haut est devant : il reçoit le plus petit numéro de sprite. Chaque pixel appartient à un seul plan, d'une seule couleur ; l'ordre ne compte que si l'objet a plus de 4 plans : le VDP n'affiche que les 4 premiers sprites d'une ligne."
+msgstr "El plano de arriba está delante: recibe el número de sprite más bajo. Cada píxel pertenece a un solo plano, de un solo color; el orden solo importa si el objeto tiene más de 4 planos: el VDP solo muestra los 4 primeros sprites de una línea."
+
+msgid "+ Plan"
+msgstr "+ Plano"
+
+msgid "jamais affiché"
+msgstr "nunca se muestra"
+
+msgid "Montre ce que le VDP TMS9918A affichera (4 sprites par ligne) ; un pixel surligné en magenta ne peut pas être représenté (voir les diagnostics)."
+msgstr "Muestra lo que el VDP TMS9918A mostrará (4 sprites por línea); un píxel resaltado en magenta no se puede representar (ver los diagnósticos)."

@@ -9,8 +9,29 @@
 //!   motif est transparent ;
 //! - 15 couleurs + transparent (code 0).
 //!
-//! Un sprite multicolore s'obtient en superposant plusieurs plans (sprite
-//! composite, phase 3).
+//! ## Mode composé (`hw-composite`, ADR-056)
+//!
+//! Un sprite multicolore s'obtient en superposant plusieurs plans
+//! monochromes à la **même position** : chaque plan est un sprite matériel
+//! d'une seule couleur, le plan de plus petit numéro est devant (« sprites
+//! with the smallest numbers have the highest priority », MSX2 Technical
+//! Handbook, ch. 4, § 5.2.1). L'image est dessinée dans une palette de 33
+//! index :
+//!
+//! | index | couche | registre |
+//! |---|---|---|
+//! | 0 | — | transparent |
+//! | k (1 ≤ k ≤ 32) | plan de rang k | octet 3 de la table d'attributs (couleur propre, bits 3–0) |
+//!
+//! Chaque pixel appartient à un seul plan : les autres plans y sont
+//! transparents, si bien qu'aucun pixel n'est jamais caché par un autre
+//! plan. Coût : N plans = N sprites sur **chaque** ligne de l'objet ; le VDP
+//! n'en affiche que 4 par ligne, les plans 5 et suivants de la pile ne sont
+//! donc jamais affichés (voir [`crate::compose`]). Taille (8×8 ou 16×16) et
+//! agrandissement sont globaux (registre 1) : communs à tous les plans. Un
+//! sprite sans couches (`layers` absent) est un plan unique d'index 1 : la
+//! conversion depuis `hw-sprite` est sans perte. Le TI-99/4A partage ces
+//! modes (même VDP, [`crate::profiles::ti99`]).
 //!
 //! Couleurs RGB : approximation courante des sorties du TMS9918A.
 
@@ -50,33 +71,87 @@ const ROLES: &[SlotRole] = &[SlotRole::Transparent, SlotRole::PerSprite];
 
 const SIZES: &[Size] = &[Size::new(8, 8), Size::new(16, 16)];
 
+/// Nombre de plans de sprites du TMS9918A, donc de couches d'un sprite
+/// composé.
+pub const SPRITE_COUNT: u8 = 32;
+
+/// Sprites affichés au plus sur une ligne par le TMS9918A.
+pub const PER_LINE: u8 = 4;
+
+/// Rôles des index du mode composé : 0 transparent, 1 à 32 couleur propre
+/// du plan de même rang (octet 3 de la table d'attributs).
+pub const COMPOSITE_ROLES: &[SlotRole] = &{
+    let mut roles = [SlotRole::PerSprite; SPRITE_COUNT as usize + 1];
+    roles[0] = SlotRole::Transparent;
+    roles
+};
+
+const LIMITS: HardwareLimits = HardwareLimits {
+    max_sprites: Some(32),
+    max_per_line: Some(4),
+    uniform_size: true,
+    or_combine: false,
+    notes: ts!("Taille 8×8 ou 16×16 commune à tous les sprites ; agrandissement ×2 global."),
+};
+
 /// Modes du MSX1.
-pub const MODES: &[ModeProfile] = &[ModeProfile {
-    id: "hw-sprite",
-    name: ts!("Sprite matériel monochrome 8×8 / 16×16"),
-    kind: SpriteKind::Hardware,
-    screen: Some(Size::new(256, 192)),
-    pixel_aspect: PixelAspect::SQUARE,
-    color: ColorModel::Indexed {
-        physical: PhysicalPalette::Fixed(PALETTE),
-        max_entries: 2,
-        rule: PaletteRule::Roles(ROLES),
+pub const MODES: &[ModeProfile] = &[
+    ModeProfile {
+        id: "hw-sprite",
+        name: ts!("Sprite matériel monochrome 8×8 / 16×16"),
+        kind: SpriteKind::Hardware,
+        screen: Some(Size::new(256, 192)),
+        pixel_aspect: PixelAspect::SQUARE,
+        color: ColorModel::Indexed {
+            physical: PhysicalPalette::Fixed(PALETTE),
+            max_entries: 2,
+            rule: PaletteRule::Roles(ROLES),
+        },
+        transparency: Transparency::Index(0),
+        size_rule: SizeRule::OneOf(SIZES),
+        default_size: Size::new(16, 16),
+        grid: Size::new(8, 8),
+        constraints: &[],
+        limits: Some(LIMITS),
+        default_palette: &[0, 15],
+        support: SupportLevel::NativeExport,
+        notes: ts!("Index 0 = transparent ; index 1 = couleur du sprite (attribut, 1–15)."),
+        references: &["tms9918"],
+        composition: None,
     },
-    transparency: Transparency::Index(0),
-    size_rule: SizeRule::OneOf(SIZES),
-    default_size: Size::new(16, 16),
-    grid: Size::new(8, 8),
-    constraints: &[],
-    limits: Some(HardwareLimits {
-        max_sprites: Some(32),
-        max_per_line: Some(4),
-        uniform_size: true,
-        or_combine: false,
-        notes: ts!("Taille 8×8 ou 16×16 commune à tous les sprites ; agrandissement ×2 global."),
-    }),
-    default_palette: &[0, 15],
-    support: SupportLevel::NativeExport,
-    notes: ts!("Index 0 = transparent ; index 1 = couleur du sprite (attribut, 1–15)."),
-    references: &["tms9918"],
-    composition: None,
-}];
+    ModeProfile {
+        id: "hw-composite",
+        name: ts!("Sprites matériels composés (plans monochromes superposés)"),
+        kind: SpriteKind::Hardware,
+        screen: Some(Size::new(256, 192)),
+        pixel_aspect: PixelAspect::SQUARE,
+        color: ColorModel::Indexed {
+            physical: PhysicalPalette::Fixed(PALETTE),
+            max_entries: SPRITE_COUNT as usize + 1,
+            rule: PaletteRule::Roles(COMPOSITE_ROLES),
+        },
+        transparency: Transparency::Index(0),
+        size_rule: SizeRule::OneOf(SIZES),
+        default_size: Size::new(16, 16),
+        grid: Size::new(8, 8),
+        constraints: &[],
+        limits: Some(LIMITS),
+        // Index k = plan k : quinze couleurs visibles, puis répétées.
+        default_palette: &[
+            0, 15, 8, 3, 10, 5, 13, 7, 11, 2, 9, 4, 14, 6, 12, 1, 15, 8, 3, 10, 5, 13, 7, 11, 2, 9,
+            4, 14, 6, 12, 1, 15, 8,
+        ],
+        support: SupportLevel::NativeExport,
+        notes: ts!(
+            "Index 0 transparent ; index k = plan k (couleur d'attribut propre, 1–15). Chaque plan \
+                est un sprite matériel monochrome, le plus petit numéro devant ; même position, même \
+                taille et même agrandissement pour tous les plans. Un objet de N plans occupe N \
+                sprites sur chacune de ses lignes : le VDP n'en affiche que 4 par ligne."
+        ),
+        references: &["tms9918"],
+        composition: Some(CompositionRule::PriorityOverlay {
+            max_sprites: SPRITE_COUNT,
+            per_line: PER_LINE,
+        }),
+    },
+];

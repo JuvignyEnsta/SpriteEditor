@@ -4,8 +4,11 @@
 //!   le numéro de sprite matériel, un œil par couche (affichage seulement,
 //!   jamais enregistré), l'aperçu matériel et le coût en sprites ;
 //! - dialogue « Couches du sprite composé » : création d'un sprite composé ou
-//!   conversion du sprite courant (couche multicolore oui/non, couches haute
-//!   résolution, ordre libre) ; l'application est **une** étape annulable ;
+//!   conversion du sprite courant (C64 : couche multicolore oui/non, couches
+//!   haute résolution ; TMS9918A du MSX1 et du TI-99/4A : plans
+//!   monochromes, ADR-056 ; ordre libre) ; l'application est **une** étape
+//!   annulable ; les erreurs de la pile bloquent, les avertissements (plus de
+//!   4 plans TMS9918A) sont seulement affichés ;
 //! - groupes de la palette : une ligne d'entrées par couche, avec un en-tête.
 //!
 //! Les règles (nombre de couches, sens des index) viennent de
@@ -17,7 +20,7 @@ use sprite_core::{LayerKind, LayerStack, Px, Sprite, SpriteRef};
 use sprite_hardware::ModeProfile;
 use sprite_hardware::compose::{effective_stack, layer_label, set_layers, stack_diagnostics};
 use sprite_hardware::model::CompositionRule;
-use sprite_hardware::validate::Location;
+use sprite_hardware::validate::{Location, Severity};
 use sprite_i18n::{t, tr};
 
 /// État du dialogue des couches.
@@ -31,12 +34,24 @@ pub struct LayersState {
 }
 
 impl LayersState {
-    /// Dialogue de création : par défaut, un contour haute résolution devant
-    /// un corps multicolore (la combinaison classique).
+    /// Dialogue de création : par défaut, C64, un contour haute résolution
+    /// devant un corps multicolore (la combinaison classique) ; TMS9918A,
+    /// deux plans (deux objets côte à côte par ligne).
     pub fn for_new(rule: CompositionRule) -> Self {
+        let draft = match rule {
+            CompositionRule::C64MulticolorHires { .. } => {
+                vec![LayerKind::C64Hires { slot: 1 }, LayerKind::C64Multicolor]
+            }
+            CompositionRule::PriorityOverlay { .. } => {
+                vec![
+                    LayerKind::TmsPlane { slot: 1 },
+                    LayerKind::TmsPlane { slot: 2 },
+                ]
+            }
+        };
         Self {
             target: None,
-            draft: vec![LayerKind::C64Hires { slot: 1 }, LayerKind::C64Multicolor],
+            draft,
             rule,
         }
     }
@@ -55,23 +70,41 @@ impl LayersState {
     }
 }
 
-/// Plus petit rang haute résolution libre (1 à `max - 1`).
-fn free_slot(draft: &[LayerKind], max: usize) -> Option<u8> {
-    (1..max as u8).find(|s| !draft.contains(&LayerKind::C64Hires { slot: *s }))
+/// Prochaine couche à ajouter : C64, couche haute résolution de plus petit
+/// rang libre (1 à `max - 1`) ; TMS9918A, plan de plus petit rang libre (1 à
+/// `max`).
+fn free_layer(rule: CompositionRule, draft: &[LayerKind]) -> Option<LayerKind> {
+    let max = rule.max_layers() as u8;
+    match rule {
+        CompositionRule::C64MulticolorHires { .. } => (1..max)
+            .map(|slot| LayerKind::C64Hires { slot })
+            .find(|k| !draft.contains(k)),
+        CompositionRule::PriorityOverlay { .. } => (1..=max)
+            .map(|slot| LayerKind::TmsPlane { slot })
+            .find(|k| !draft.contains(k)),
+    }
 }
 
-/// Texte du coût d'une pile de `k` couches sur un circuit de `max` sprites.
-fn cost_text(k: usize, max: usize) -> String {
-    tr!(
-        "{k} sprite(s) matériel(s) sur {max} ; {} objet(s) de ce type au plus sur une ligne sans multiplexage",
-        max / k.max(1)
-    )
+/// Texte du coût d'une pile de `k` couches selon la technique.
+fn cost_text(rule: CompositionRule, k: usize) -> String {
+    let max = rule.max_layers();
+    match rule.per_line() {
+        None => tr!(
+            "{k} sprite(s) matériel(s) sur {max} ; {} objet(s) de ce type au plus sur une ligne sans multiplexage",
+            max / k.max(1)
+        ),
+        Some(line) => tr!(
+            "{k} sprite(s) sur {max}, et {k} sprite(s) sur chacune des lignes de l'objet ; le VDP en affiche {line} par ligne : {} objet(s) de ce type côte à côte",
+            line / k.max(1)
+        ),
+    }
 }
 
 /// Pixels des frames de `sprite` dont l'index n'a plus de couche dans
-/// `stack` (index de couche 1 à 10 ; les autres sont signalés ailleurs).
-fn orphan_pixels(sprite: &Sprite, stack: &LayerStack) -> usize {
-    let max = LayerKind::C64_HIRES_BASE + 7;
+/// `stack` (index de couche 1 à [`CompositionRule::max_index`] ; les autres
+/// sont signalés ailleurs).
+fn orphan_pixels(rule: CompositionRule, sprite: &Sprite, stack: &LayerStack) -> usize {
+    let max = rule.max_index();
     sprite
         .animations
         .iter()
@@ -88,35 +121,55 @@ pub fn layers_body(app: &mut EditorApp, ui: &mut egui::Ui, st: &mut LayersState)
         Some(s) => ui.label(tr!("Couches du sprite « {} »", s.name)),
         None => ui.label(t("Nouveau sprite composé")),
     };
+    let tms = matches!(st.rule, CompositionRule::PriorityOverlay { .. });
     ui.label(
-        RichText::new(t(
-            "La couche du haut est devant : elle reçoit le plus petit numéro de sprite matériel. Une couche haute résolution placée derrière la couche multicolore n'est visible que là où celle-ci est transparente.",
-        ))
+        RichText::new(if tms {
+            t(
+                "Le plan du haut est devant : il reçoit le plus petit numéro de sprite. Chaque pixel appartient à un seul plan, d'une seule couleur ; l'ordre ne compte que si l'objet a plus de 4 plans : le VDP n'affiche que les 4 premiers sprites d'une ligne.",
+            )
+        } else {
+            t(
+                "La couche du haut est devant : elle reçoit le plus petit numéro de sprite matériel. Une couche haute résolution placée derrière la couche multicolore n'est visible que là où celle-ci est transparente.",
+            )
+        })
         .weak(),
     );
-    let mut has_mc = st.draft.contains(&LayerKind::C64Multicolor);
-    if ui
-        .checkbox(
-            &mut has_mc,
-            t("Couche multicolore (3 couleurs, pixels doubles en largeur)"),
-        )
-        .changed()
-    {
-        if has_mc {
-            if st.draft.len() < max {
-                st.draft.push(LayerKind::C64Multicolor);
+    if !tms {
+        let mut has_mc = st.draft.contains(&LayerKind::C64Multicolor);
+        if ui
+            .checkbox(
+                &mut has_mc,
+                t("Couche multicolore (3 couleurs, pixels doubles en largeur)"),
+            )
+            .changed()
+        {
+            if has_mc {
+                if st.draft.len() < max {
+                    st.draft.push(LayerKind::C64Multicolor);
+                }
+            } else {
+                st.draft.retain(|k| *k != LayerKind::C64Multicolor);
             }
-        } else {
-            st.draft.retain(|k| *k != LayerKind::C64Multicolor);
         }
     }
-    let can_add = st.draft.len() < max && free_slot(&st.draft, max).is_some();
+    let next = free_layer(st.rule, &st.draft).filter(|_| st.draft.len() < max);
+    let add_label = if tms {
+        t("+ Plan")
+    } else {
+        t("+ Couche haute résolution")
+    };
     if ui
-        .add_enabled(can_add, egui::Button::new(t("+ Couche haute résolution")))
+        .add_enabled(next.is_some(), egui::Button::new(add_label))
         .clicked()
-        && let Some(slot) = free_slot(&st.draft, max)
+        && let Some(kind) = next
     {
-        st.draft.insert(0, LayerKind::C64Hires { slot });
+        // C64 : nouvelle couche devant (contour) ; TMS9918A : nouveau plan
+        // derrière (les 4 premiers restent affichés).
+        if tms {
+            st.draft.push(kind);
+        } else {
+            st.draft.insert(0, kind);
+        }
     }
     let mut action: Option<(usize, isize)> = None; // (rang, −1 haut, +1 bas, 0 supprimer)
     egui::Grid::new("couches-brouillon")
@@ -160,16 +213,22 @@ pub fn layers_body(app: &mut EditorApp, ui: &mut egui::Ui, st: &mut LayersState)
         }
         None => {}
     }
-    ui.label(cost_text(st.draft.len(), max));
+    ui.label(cost_text(st.rule, st.draft.len()));
     let stack = LayerStack::new(st.draft.iter().copied());
-    let problems = stack_diagnostics(st.rule, &stack, Location::default());
-    for d in &problems {
-        ui.colored_label(Color32::from_rgb(220, 50, 40), d.message.as_str());
+    let diagnostics = stack_diagnostics(st.rule, &stack, Location::default());
+    for d in &diagnostics {
+        let colour = if d.severity == Severity::Error {
+            Color32::from_rgb(220, 50, 40)
+        } else {
+            Color32::from_rgb(220, 140, 30)
+        };
+        ui.colored_label(colour, d.message.as_str());
     }
+    let blocking = diagnostics.iter().any(|d| d.severity == Severity::Error);
     let orphans = st
         .target
         .and_then(|r| app.doc.project.sprite(r).ok())
-        .map_or(0, |s| orphan_pixels(s, &stack));
+        .map_or(0, |s| orphan_pixels(st.rule, s, &stack));
     if orphans > 0 {
         ui.colored_label(
             Color32::from_rgb(220, 140, 30),
@@ -190,7 +249,7 @@ pub fn layers_body(app: &mut EditorApp, ui: &mut egui::Ui, st: &mut LayersState)
             t("Créer")
         };
         if ui
-            .add_enabled(problems.is_empty(), egui::Button::new(label))
+            .add_enabled(!blocking, egui::Button::new(label))
             .clicked()
         {
             match apply(app, st, stack.clone()) {
@@ -256,6 +315,8 @@ fn apply(app: &mut EditorApp, st: &LayersState, stack: LayerStack) -> Result<Str
 /// composé, un seul groupe sans en-tête ; sinon le premier groupe contient
 /// l'index transparent, puis un groupe par couche (de l'avant vers
 /// l'arrière, « Multicolore — sprite n+1 »…), puis les index sans couche.
+/// TMS9918A : seuls les index sans couche **employés** par le sprite sont
+/// listés (la palette a 33 entrées, une par plan possible).
 pub(crate) fn palette_groups(
     mode: &ModeProfile,
     sprite: Option<&Sprite>,
@@ -282,8 +343,17 @@ pub(crate) fn palette_groups(
             indices,
         ));
     }
+    let used = |i: usize| {
+        sprite
+            .animations
+            .iter()
+            .flat_map(|a| &a.frames)
+            .any(|f| f.pixels.data().contains(&(i as Px)))
+    };
+    let all_orphans = rule.per_line().is_none();
     let orphans: Vec<usize> = (1..entries)
         .filter(|&i| stack.layer_of(i as Px).is_none())
+        .filter(|&i| all_orphans || used(i))
         .collect();
     if !orphans.is_empty() {
         groups.push((Some(t("Sans couche (non affichés)").to_owned()), orphans));
@@ -302,7 +372,8 @@ impl EditorApp {
         };
         let ctx = self.doc.color_context();
         let stack = effective_stack(rule, &sprite).into_owned();
-        ui.label(cost_text(stack.len(), rule.max_layers()));
+        ui.label(cost_text(rule, stack.len()));
+        let line = rule.per_line().unwrap_or(usize::MAX);
         for (r, layer) in stack.layers.iter().enumerate() {
             ui.horizontal(|ui| {
                 let bit = 1u32 << r.min(31);
@@ -316,12 +387,13 @@ impl EditorApp {
                 {
                     self.view.hidden_layers ^= bit;
                 }
-                // Couleur propre de la couche ($D027+n).
+                // Couleur propre de la couche ($D027+n, attribut du plan).
                 let own: Option<Px> = match layer.kind {
                     LayerKind::C64Multicolor => Some(2),
                     LayerKind::C64Hires { slot } => {
                         Some(LayerKind::C64_HIRES_BASE + Px::from(slot))
                     }
+                    LayerKind::TmsPlane { slot } => Some(Px::from(slot)),
                 };
                 if let (Some(i), Some(ctx)) = (own, ctx.as_ref()) {
                     let c = ctx.rgba(i);
@@ -333,15 +405,26 @@ impl EditorApp {
                     "sprite n+{r} : {}",
                     layer_label(layer.kind, &layer.name)
                 ));
+                if r >= line {
+                    ui.colored_label(Color32::from_rgb(220, 140, 30), t("jamais affiché"))
+                        .on_hover_text(tr!(
+                            "Le VDP n'affiche que {line} sprites par ligne et tous les plans de l'objet couvrent les mêmes lignes."
+                        ));
+                }
             });
         }
         ui.checkbox(
             &mut self.view.hardware_preview,
             t("Aperçu matériel (couches décomposées, écarts surlignés)"),
         )
-        .on_hover_text(t(
-            "Montre ce que le VIC-II affichera ; un pixel surligné en magenta ne peut pas être représenté (voir les diagnostics).",
-        ));
+        .on_hover_text(match rule {
+            CompositionRule::C64MulticolorHires { .. } => t(
+                "Montre ce que le VIC-II affichera ; un pixel surligné en magenta ne peut pas être représenté (voir les diagnostics).",
+            ),
+            CompositionRule::PriorityOverlay { .. } => t(
+                "Montre ce que le VDP TMS9918A affichera (4 sprites par ligne) ; un pixel surligné en magenta ne peut pas être représenté (voir les diagnostics).",
+            ),
+        });
         if self.view.hidden_layers != 0 && ui.button(t("Tout afficher")).clicked() {
             self.view.hidden_layers = 0;
         }
@@ -420,7 +503,7 @@ mod tests {
         let mut st = LayersState::for_sprite(rule(), r, app.doc.sprite().unwrap());
         st.draft = vec![LayerKind::C64Hires { slot: 1 }];
         let stack = LayerStack::new(st.draft.iter().copied());
-        assert_eq!(orphan_pixels(app.doc.sprite().unwrap(), &stack), 2);
+        assert_eq!(orphan_pixels(rule(), app.doc.sprite().unwrap(), &stack), 2);
         apply(&mut app, &st, stack).unwrap();
         let s = app.doc.sprite().unwrap();
         assert!(s.layers.is_some());
@@ -530,5 +613,122 @@ mod tests {
             .set(Point::new(1, 0), 4);
         app.doc.end_stroke(crate::document::EditMode::Assisted);
         assert!(matches!(Dialog::repair(&app), Dialog::Repair { .. }));
+    }
+
+    fn tms_app(machine: &str) -> (egui::Context, EditorApp) {
+        let ctx = egui::Context::default();
+        let mut app = EditorApp::with_context(&ctx, None);
+        let (_, mode) = find_mode(machine, "hw-composite").unwrap();
+        let p = Project::new(
+            "t",
+            machine,
+            "hw-composite",
+            default_palette(mode),
+            mode.default_size,
+            0,
+        )
+        .unwrap();
+        app.set_document(crate::document::Document::new(p, None));
+        (ctx, app)
+    }
+
+    fn tms_rule() -> CompositionRule {
+        CompositionRule::PriorityOverlay {
+            max_sprites: 32,
+            per_line: 4,
+        }
+    }
+
+    #[test]
+    fn tms_palette_groups_list_planes_and_used_orphans_only() {
+        let (_, mode) = find_mode("ti99", "hw-composite").unwrap();
+        let mut s = Sprite::new("s", sprite_core::Size::new(16, 16), 0).unwrap();
+        s.layers = Some(LayerStack::new([
+            LayerKind::TmsPlane { slot: 3 },
+            LayerKind::TmsPlane { slot: 1 },
+        ]));
+        let g = palette_groups(mode, Some(&s), 33);
+        assert_eq!(g.len(), 3);
+        assert_eq!(g[1].1, vec![3]);
+        assert_eq!(g[2].1, vec![1]);
+        // Un index sans plan employé par le sprite apparaît.
+        s.animations[0].frames[0].pixels.set(Point::new(0, 0), 7);
+        let g = palette_groups(mode, Some(&s), 33);
+        assert_eq!(g[3].1, vec![7]);
+    }
+
+    #[test]
+    fn tms_dialog_adds_planes_and_warns_beyond_four() {
+        let mut st = LayersState::for_new(tms_rule());
+        assert_eq!(
+            st.draft,
+            vec![
+                LayerKind::TmsPlane { slot: 1 },
+                LayerKind::TmsPlane { slot: 2 }
+            ]
+        );
+        for _ in 0..3 {
+            let k = free_layer(st.rule, &st.draft).unwrap();
+            st.draft.push(k);
+        }
+        assert_eq!(st.draft[4], LayerKind::TmsPlane { slot: 5 });
+        let stack = LayerStack::new(st.draft.iter().copied());
+        let d = stack_diagnostics(st.rule, &stack, Location::default());
+        // Avertissement seulement : la création reste possible.
+        assert!(d.iter().all(|d| d.severity == Severity::Warning));
+        assert!(cost_text(st.rule, 2).contains("2 objet(s)"));
+        // 32 plans au plus.
+        st.draft = (1..=32).map(|slot| LayerKind::TmsPlane { slot }).collect();
+        assert_eq!(free_layer(st.rule, &st.draft), None);
+    }
+
+    #[test]
+    fn tms_composite_creation_panel_and_strict_line_limit() {
+        let (ctx, mut app) = tms_app("msx1");
+        let mut st = LayersState::for_new(tms_rule());
+        st.draft = (1..=5).map(|slot| LayerKind::TmsPlane { slot }).collect();
+        let stack = LayerStack::new(st.draft.iter().copied());
+        apply(&mut app, &st, stack).unwrap();
+        assert_eq!(app.doc.cursor.sprite, SpriteRef::new(0, 1));
+        // Un pixel du 5e plan est refusé en mode strict (jamais affiché).
+        app.doc.begin_stroke();
+        app.doc
+            .stroke_frame()
+            .unwrap()
+            .pixels
+            .set(Point::new(3, 3), 5);
+        assert!(matches!(
+            app.doc.end_stroke(crate::document::EditMode::Strict),
+            crate::document::StrokeOutcome::Rejected(_)
+        ));
+        // Un pixel du 4e plan est accepté.
+        app.doc.begin_stroke();
+        app.doc
+            .stroke_frame()
+            .unwrap()
+            .pixels
+            .set(Point::new(3, 3), 4);
+        assert_eq!(
+            app.doc.end_stroke(crate::document::EditMode::Strict),
+            crate::document::StrokeOutcome::Committed(None)
+        );
+        // Rendu sans fenêtre : panneau des couches, palette groupée, dialogue.
+        app.dialog = Some(Dialog::Layers(LayersState::for_sprite(
+            tms_rule(),
+            app.doc.cursor.sprite,
+            app.doc.sprite().unwrap(),
+        )));
+        app.view.hardware_preview = true;
+        for _ in 0..3 {
+            let _ = ctx.run(egui::RawInput::default(), |ctx| {
+                egui::SidePanel::left("g").show(ctx, |ui| app.left_panel(ui));
+                egui::SidePanel::right("d").show(ctx, |ui| app.right_panel(ui));
+                egui::CentralPanel::default().show(ctx, |ui| app.canvas_panel(ui));
+                crate::dialogs::show(&mut app, ctx);
+            });
+        }
+        assert!(matches!(app.dialog, Some(Dialog::Layers(_))));
+        // Création + un trait accepté : deux étapes d'historique.
+        assert_eq!(app.doc.history.undo_len(), 2);
     }
 }

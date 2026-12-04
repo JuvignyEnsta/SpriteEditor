@@ -506,6 +506,37 @@ mod tests {
         p.scenes = vec![s];
     }
 
+    /// MSX1 / TI-99/4A composés : un objet de N plans compte N sprites sur
+    /// chacune de ses lignes (pixels transparents compris), y compris pour
+    /// la limite de 4 par ligne.
+    #[test]
+    fn tms_composite_planes_count_per_line() {
+        use sprite_core::{LayerKind, LayerStack};
+        for machine in ["msx1", "ti99"] {
+            let mut p = project(machine, "hw-composite", 2);
+            p.sheets[0].sprites[0].layers = Some(LayerStack::new(
+                (1..=3).map(|slot| LayerKind::TmsPlane { slot }),
+            ));
+            p.sheets[0].sprites[1].layers = Some(LayerStack::new(
+                (1..=2).map(|slot| LayerKind::TmsPlane { slot }),
+            ));
+            // 3 + 2 plans sur des lignes disjointes : accepté.
+            place(&mut p, &[(1, 0, 10), (2, 40, 30)]);
+            assert!(
+                validate_scene(&p, 0)
+                    .iter()
+                    .all(|d| d.severity != Severity::Error),
+                "{machine}"
+            );
+            // Lignes 20 à 25 communes : 5 sprites, le 5e n'est pas affiché.
+            place(&mut p, &[(1, 0, 10), (2, 40, 20)]);
+            let d = validate_scene(&p, 0);
+            let pl = d.iter().find(|d| d.code == "scene.per-line").unwrap();
+            assert_eq!(pl.location.region, Some(Rect::new(0, 20, 256, 6)));
+            assert!(pl.message.starts_with('5'), "{}", pl.message);
+        }
+    }
+
     #[test]
     fn msx1_four_per_line_ok_five_refused() {
         let mut p = project("msx1", "hw-sprite", 5);

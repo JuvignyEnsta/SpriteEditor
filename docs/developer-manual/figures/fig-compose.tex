@@ -1,4 +1,4 @@
-% Sprites composés (ADR-055) : types (sprite-core/src/layers.rs,
+% Sprites composés (ADR-055, ADR-056) : types (sprite-core/src/layers.rs,
 % sprite-hardware/src/model.rs) et flux de sprite-hardware/src/compose.rs.
 \begin{tikzpicture}[node distance=0.5cm]
   % ---------------- Types ----------------
@@ -6,31 +6,31 @@
     {+ \ldots\\ + layers : Option<LayerStack>}%
     {+ check() -> Result}
   \umlclass[text width=3.9cm, right=0.9cm of sprite.north east, anchor=north west]{stack}{LayerStack}%
-    {+ layers : Vec<Layer>\\{\tiny(avant → arrière, 1 à 16)}}%
+    {+ layers : Vec<Layer>\\{\tiny(avant → arrière, 1 à 32)}}%
     {+ layer\_of(px) -> Option<usize>\\+ check() -> Result}
   \umlclass[text width=2.6cm, right=0.9cm of stack.north east, anchor=north west]{layer}{Layer}%
     {+ kind : LayerKind\\+ name : String}%
     {+ new(kind)}
   \umlenum[text width=3.9cm, below=0.5cm of layer.south west, anchor=north west]{kind}{LayerKind}%
-    {C64Multicolor {\tiny(index 1, 2, 3)}\\C64Hires \{ slot \} {\tiny(3 + slot)}\\[2pt]
+    {C64Multicolor {\tiny(index 1, 2, 3)}\\C64Hires \{ slot \} {\tiny(3 + slot)}\\TmsPlane \{ slot \} {\tiny(slot, 1 à 32)}\\[2pt]
      \textit{+ indices()}\\ \textit{+ owns(px)}}
   \umlclass[text width=4.5cm, below=1.4cm of sprite.south west, anchor=north west]{mode}{ModeProfile}%
     {+ \ldots\\ + composition :\\\quad Option<CompositionRule>}%
     {{\tiny(données const)}}
   \umlenum[text width=3.9cm, right=0.9cm of mode.north east, anchor=north west]{rule}{CompositionRule}%
-    {C64MulticolorHires \{ max\_sprites \}\\[2pt] \textit{+ max\_layers()}}
+    {C64MulticolorHires \{ max\_sprites \}\\PriorityOverlay \{ max\_sprites,\\\quad per\_line \}\\[2pt] \textit{+ max\_layers()}, \textit{max\_index()}\\ \textit{+ admits(kind)}, \textit{per\_line()}}
   \draw[compose] (stack.west |- sprite.text) -- (sprite.east |- sprite.text)
     node[mult, above, pos=0.5] {0..1};
   \draw[compose] (layer.west |- stack.text) -- (stack.east |- stack.text)
-    node[mult, above, pos=0.5] {1..16};
+    node[mult, above, pos=0.5] {1..32};
   \draw[assoc] ([xshift=0.6cm]layer.south west) -- ([xshift=0.6cm]kind.north west);
   \draw[compose] (rule.west) -- (mode.east |- rule.west)
     node[mult, above, pos=0.3] {0..1};
   \draw[uses] (rule.north) -- node[mult, right, align=left] {fixe les index\\et la limite} (stack.south);
 
   % ---------------- Flux ----------------
-  \begin{scope}[yshift=-7.2cm]
-    \node[flowstep=3.4cm] (frame) at (0,0) {\code{Frame} composée\\(une image, 11 index)};
+  \begin{scope}[yshift=-9.0cm]
+    \node[flowstep=3.4cm] (frame) at (0,0) {\code{Frame} composée\\(une image ; 11 index C64,\\33 TMS9918A)};
     \node[flowstep=4.2cm, right=0.8cm of frame] (dec) {\code{decompose\_frame(rule, stack, frame)}\\déterministe, « au mieux »};
     \node[flowstep=4.0cm, right=0.8cm of dec] (res) {\code{Decomposition}\\\code{layers : Vec<LayerPixels>}\\\code{issues : Vec<ComposeIssue>}};
     \draw[flowarrow] (frame) -- (dec);
@@ -38,11 +38,11 @@
     \node[flowok, below=1.1cm of frame.south west, anchor=north west, text width=3.3cm] (hw)
       {\code{hardware\_indices}\\aperçu matériel\\(\code{LayerView}, magenta)};
     \node[flowerr, right=0.35cm of hw.north east, anchor=north west, text width=3.3cm] (diag)
-      {frame\_diagnostics\\compose.c64-mc-pair\\compose.c64-hidden\\compose.no-layer};
+      {frame\_diagnostics\\compose.c64-mc-pair\\compose.c64-hidden\\compose.tms-line-limit\\compose.no-layer};
     \node[flowok, right=0.35cm of diag.north east, anchor=north west, text width=3.0cm] (rep)
       {\code{repair} :\\image matérielle\\(mode assisté)};
     \node[flowok, right=0.35cm of rep.north east, anchor=north west, text width=3.6cm] (exp)
-      {\code{decompose} (stricte) →\\\code{Vec<LayerFrame>} (mode simple)\\→ \code{c64::encode\_sprite}\\→ \code{c64-raw}, 64 o / couche};
+      {\code{decompose} (stricte) →\\\code{Vec<LayerFrame>} (mode simple)\\→ \code{c64-raw}, 64 o / couche\\→ \code{msx1-patterns}, un motif / plan};
     \foreach \n in {hw, diag, rep, exp} { \draw[flowarrow] (res.south) -- (\n.north); }
     \node[font=\scriptsize, align=left, anchor=north west] at ($(hw.south west |- exp.south)+(0,-0.25)$)
       {Validation, mode strict (\code{Document::new\_errors}) ; \code{snap\_pairs} après chaque trait.};

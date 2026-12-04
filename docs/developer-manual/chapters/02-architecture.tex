@@ -84,7 +84,7 @@ une machine cible ou à une boucle d'événements
     \code{frame} & \code{Frame}, \code{Px}, \code{Transparency}, \code{Ink} \\
     \code{palette}, \code{sprite}, \code{animation}, \code{project} & hiérarchie \code{Project} → \code{Sheet} → \code{Sprite} → \code{Animation} → \code{Frame} ; références \code{SpriteRef}, \code{AnimRef}, \code{FrameRef} ; identifiants stables \code{Sprite::id} \\
     \code{scene} & \code{Scene}, \code{Placement} (jalon~2) : compositions de frames placées \\
-    \code{layers} & \code{LayerKind}, \code{Layer}, \code{LayerStack}, \code{MAX\_LAYERS} : couches d'un sprite composé (ADR-055) \\
+    \code{layers} & \code{LayerKind}, \code{Layer}, \code{LayerStack}, \code{MAX\_LAYERS} : couches d'un sprite composé (ADR-055, plans TMS9918A : ADR-056) \\
     \code{history} & \code{History}, \code{Edit}, \code{FrameDelta}, \code{PixelChange}, \code{MaskChange} \\
     \code{playback} & \code{Player} (séquencement boucle/ping-pong/une fois, avant/arrière) \\
     \code{tools} & \code{shapes}, \code{brush}, \code{fill}, \code{spray}, \code{transform}, \code{filter}, \code{clipboard}, fonction \code{paint\_points} \\
@@ -118,7 +118,7 @@ respecte (\fichier{crates/sprite-hardware/src/lib.rs}).
     \code{fill} & mode remplissage de l'Apple IIGS (28~novembre 2026, ADR-048) : \code{FILL}, \code{display\_colors} (couleurs affichées, utilisées par \code{render\_frame}), \code{resolved\_colors} (même calcul, point~0 de tête résolu ; source d'une conversion), \code{start\_points}, \code{replacement}, \code{quantize\_explicit} (section~\ref{sec:mat-iigs-fill}) \\
     \code{scene} & \code{validate\_scene} : limites matérielles en contexte (jalon~2) \\
     \code{repair} & \code{RepairOutcome}, \code{repair\_frame}, \code{repair\_sprite\_frame} (sprites composés) \\
-    \code{compose} & sprites composés (4~décembre 2026, ADR-055, section~\ref{sec:compose-dev}) : \code{default\_stack}, \code{effective\_stack}, \code{decompose\_frame}, \code{decompose}, \code{hardware\_indices}, \code{frame\_diagnostics}, \code{sprite\_diagnostics}, \code{snap\_pairs}, \code{repair}, \code{set\_layers}, \code{channels} \\
+    \code{compose} & sprites composés (4~décembre 2026, ADR-055, section~\ref{sec:compose-dev}) : \code{default\_stack}, \code{effective\_stack}, \code{decompose\_frame}, \code{decompose}, \code{hardware\_indices}, \code{frame\_diagnostics}, \code{sprite\_diagnostics}, \code{snap\_pairs}, \code{repair}, \code{set\_layers}, \code{channels} ; plans du TMS9918A (ADR-056, section~\ref{sec:compose-tms}) \\
     \code{clash} & \code{resolve\_attribute\_clash}, \code{supports\_clash} (mode attributs) \\
     \code{quantize} & \code{unique\_colors}, \code{median\_cut}, \code{free\_palette}, \code{half\_brite\_palette} \\
     \code{convert} & \code{ConversionOptions}, \code{Conversion}, \code{ConvertError}, \code{fit\_size}, \code{convert\_project} \\
@@ -288,8 +288,8 @@ bibliothèques.
 
 Binaire outil (\fichier{crates/sprite-verify/src/} : \fichier{main.rs},
 \fichier{capture.rs} pour la capture X11 et l'envoi de touches, un module par
-cible : \fichier{spectrum}, \fichier{c64}, \fichier{c64\_composite} (sprites
-composés, 4~décembre 2026), \fichier{cpc}, \fichier{cpcplus},
+cible : \fichier{spectrum}, \fichier{c64}, \fichier{c64\_composite} et
+\fichier{msx1\_composite} (sprites composés, 4~décembre 2026), \fichier{cpc}, \fichier{cpcplus},
 \fichier{msx} et \fichier{msxemu}, \fichier{sam}, \fichier{amiga}, au
 jalon~4, \fichier{atari}, \fichier{next}, \fichier{thomson}, \fichier{aga},
 \fichier{oric} et, au jalon~5, \fichier{vga}, \fichier{archimedes},

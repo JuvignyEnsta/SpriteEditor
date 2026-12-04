@@ -29,7 +29,11 @@
 //! {"slot": 1}}}, {"kind": "C64Multicolor"}]}` (de l'avant vers l'arrière).
 //! La migration 3 → 4 est l'identité (aucun sprite d'un fichier de version
 //! 3 n'a de couches) ; un logiciel antérieur refuse un fichier de version 4
-//! au lieu d'en perdre les couches en silence.
+//! au lieu d'en perdre les couches en silence. Les plans du TMS9918A
+//! (`{"kind": {"TmsPlane": {"slot": 2}}}`, ADR-056) sont une variante
+//! ajoutée sans changer de version : les fichiers de version 4 existants se
+//! relisent à l'identique, et un logiciel qui ne connaît pas la variante
+//! refuse le fichier (variante inconnue) au lieu de perdre les plans.
 //!
 //! Les pixels sont encodés en base64 (voir `sprite_core::raster`). Le contenu
 //! de `project` est la sérialisation serde de `sprite_core::Project`.
@@ -453,6 +457,29 @@ mod tests {
         expected.palettes[0].scratch.clear();
         assert_eq!(p, expected);
         assert!(to_json(&p).unwrap().contains("\"version\": 4"));
+    }
+
+    /// Plans TMS9918A (ADR-056) : nouvelle variante de `LayerKind`, ajoutée
+    /// sans changer de version (un fichier de version 4 du C64 se relit à
+    /// l'identique ; un logiciel qui ne connaît pas la variante refuse le
+    /// fichier au lieu de perdre les plans).
+    #[test]
+    fn version_4_keeps_tms_planes() {
+        use sprite_core::{LayerKind, LayerStack};
+        let mut p = sample();
+        p.machine = "msx1".into();
+        p.mode = "hw-composite".into();
+        p.sheets[0].sprites[0].layers = Some(LayerStack::new([
+            LayerKind::TmsPlane { slot: 2 },
+            LayerKind::TmsPlane { slot: 1 },
+        ]));
+        let json = to_json(&p).unwrap();
+        assert!(json.contains("\"version\": 4"));
+        assert!(json.contains("\"TmsPlane\""), "{json}");
+        assert_eq!(from_json(&json).unwrap(), p);
+        // Variante inconnue (logiciel plus récent) : fichier refusé.
+        let bad = json.replace("TmsPlane", "PlanInconnu");
+        assert!(from_json(&bad).is_err());
     }
 
     #[test]

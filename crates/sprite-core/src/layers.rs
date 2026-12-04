@@ -16,6 +16,10 @@
 //! couche, au plus [`MAX_LAYERS`], pas deux couches qui revendiquent le même
 //! index.
 //!
+//! Techniques couvertes : Commodore 64 (couche multicolore et couches haute
+//! résolution, ADR-055) et TMS9918A du MSX1 et du TI-99/4A (plans
+//! monochromes superposés, ADR-056).
+//!
 //! La visibilité d'une couche dans l'éditeur n'est **pas** stockée ici : c'est
 //! un réglage d'affichage de l'application, qui ne modifie jamais les
 //! données (même principe que la table lumineuse).
@@ -26,8 +30,9 @@ use serde::{Deserialize, Serialize};
 use sprite_i18n::tr;
 
 /// Nombre maximal de couches d'une pile (borne de sûreté, indépendante de la
-/// machine ; le C64 en admet 8 au plus).
-pub const MAX_LAYERS: usize = 16;
+/// machine) : 32, le nombre de plans de sprites du TMS9918A (MSX1,
+/// TI-99/4A) ; le C64 en admet 8 au plus.
+pub const MAX_LAYERS: usize = 32;
 
 /// Nature d'une couche, propre à une technique de composition.
 ///
@@ -47,6 +52,16 @@ pub enum LayerKind {
         /// change donc jamais le sens des pixels.
         slot: u8,
     },
+    /// TMS9918A (MSX1, TI-99/4A) : plan de sprite monochrome de rang `slot`
+    /// (1 à 32) ; un seul index, `slot`, dont la couleur est celle de
+    /// l'octet 3 de la table d'attributs du plan (propre au sprite, code 0
+    /// transparent).
+    TmsPlane {
+        /// Rang du plan (1 à 32). Il fixe l'index de palette du plan
+        /// (`slot`), **pas** sa priorité : réordonner la pile ne change donc
+        /// jamais le sens des pixels.
+        slot: u8,
+    },
 }
 
 impl LayerKind {
@@ -60,11 +75,13 @@ impl LayerKind {
     /// use sprite_core::layers::LayerKind;
     /// assert_eq!(LayerKind::C64Multicolor.indices(), vec![1, 2, 3]);
     /// assert_eq!(LayerKind::C64Hires { slot: 2 }.indices(), vec![5]);
+    /// assert_eq!(LayerKind::TmsPlane { slot: 3 }.indices(), vec![3]);
     /// ```
     pub fn indices(self) -> Vec<Px> {
         match self {
             LayerKind::C64Multicolor => vec![1, 2, 3],
             LayerKind::C64Hires { slot } => vec![Self::C64_HIRES_BASE + Px::from(slot)],
+            LayerKind::TmsPlane { slot } => vec![Px::from(slot)],
         }
     }
 
@@ -73,6 +90,7 @@ impl LayerKind {
         match self {
             LayerKind::C64Multicolor => (1..=3).contains(&px),
             LayerKind::C64Hires { slot } => px == Self::C64_HIRES_BASE + Px::from(slot),
+            LayerKind::TmsPlane { slot } => px == Px::from(slot),
         }
     }
 }
@@ -197,8 +215,35 @@ mod tests {
             LayerKind::C64Hires { slot: 2 },
         ]);
         assert!(ok.check().is_ok());
-        let many = LayerStack::new((0..17).map(|_| LayerKind::C64Multicolor));
+        let many = LayerStack::new((0..33).map(|_| LayerKind::C64Multicolor));
         assert!(many.check().is_err());
+        // 32 plans TMS9918A distincts : la limite matérielle, admise.
+        let planes = LayerStack::new((1..=32).map(|slot| LayerKind::TmsPlane { slot }));
+        assert!(planes.check().is_ok());
+        let more = LayerStack::new((1..=33).map(|slot| LayerKind::TmsPlane { slot }));
+        assert!(more.check().is_err());
+        let dup = LayerStack::new([
+            LayerKind::TmsPlane { slot: 1 },
+            LayerKind::TmsPlane { slot: 1 },
+        ]);
+        assert!(dup.check().is_err());
+    }
+
+    #[test]
+    fn tms_planes_own_their_slot_index() {
+        let s = LayerStack::new([
+            LayerKind::TmsPlane { slot: 3 },
+            LayerKind::TmsPlane { slot: 1 },
+        ]);
+        assert_eq!(s.layer_of(3), Some(0));
+        assert_eq!(s.layer_of(1), Some(1));
+        assert_eq!(s.layer_of(2), None);
+        assert_eq!(s.layer_of(0), None);
+        // Sérialisation : variante ajoutée à la fin, les piles C64 du
+        // format 4 se relisent à l'identique.
+        let json = serde_json::to_string(&s).unwrap();
+        assert!(json.contains(r#"{"TmsPlane":{"slot":3}}"#), "{json}");
+        assert_eq!(serde_json::from_str::<LayerStack>(&json).unwrap(), s);
     }
 
     #[test]

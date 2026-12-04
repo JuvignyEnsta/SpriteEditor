@@ -1039,6 +1039,13 @@ fn c64_composite_raw(ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatErro
                     t("haute résolution, bit de $D01C à 0"),
                     code(LayerKind::C64_HIRES_BASE + u32::from(slot)),
                 ),
+                // Exclu par la décomposition (`compose.stack`).
+                LayerKind::TmsPlane { .. } => {
+                    return Err(FormatError::Unsupported(tr!(
+                        "sprite « {} » : couche étrangère au C64",
+                        sprite.name
+                    )));
+                }
             };
             manifest.push(tr!(
                 "  couche {r} → sprite n+{r} : {} ({kind}) ; $D027+n+{r} = {}",
@@ -1273,9 +1280,12 @@ impl Exporter for Msx1Patterns {
         }
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
-        (machine == "msx1" || machine == "ti99") && mode == "hw-sprite"
+        (machine == "msx1" || machine == "ti99") && matches!(mode, "hw-sprite" | "hw-composite")
     }
     fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        if ctx.mode.composition.is_some() {
+            return msx1_composite_patterns(ctx);
+        }
         let frames = scoped_frames(ctx.project, &ctx.sprites);
         let mut bytes = Vec::new();
         let mut manifest = Vec::new();
@@ -1301,6 +1311,134 @@ impl Exporter for Msx1Patterns {
             records: vec![(format!("{}.pat", ctx.base), offsets(sizes))],
         })
     }
+}
+
+/// Décompose une frame d'un mode composé (ou explique pourquoi c'est
+/// impossible) : erreur [`FormatError::NotCompliant`] localisée.
+fn decompose_scoped(
+    ctx: &ExportContext<'_>,
+    f: &ScopedFrame<'_>,
+) -> Result<Vec<sprite_hardware::compose::LayerFrame>, FormatError> {
+    let loc = sprite_hardware::validate::Location {
+        sprite: Some(f.sprite_ref),
+        anim: Some(f.anim),
+        frame: Some(f.frame_index),
+        ..Default::default()
+    };
+    sprite_hardware::compose::decompose(ctx.mode, ctx.project, f.sprite, f.frame, loc).map_err(
+        |d| FormatError::NotCompliant {
+            count: d.len(),
+            first: d
+                .first()
+                .map(|x| format!("{} ({})", x.message, x.location.describe(Some(ctx.project))))
+                .unwrap_or_default(),
+        },
+    )
+}
+
+/// `msx1-patterns` en mode composé (`msx1/hw-composite` et
+/// `ti99/hw-composite`, ADR-056) : chaque frame est décomposée par
+/// `sprite_hardware::compose::decompose` et chaque plan est encodé par
+/// [`msx1::encode_pattern`] comme un sprite simple, sans autre
+/// transformation (bit 7 = pixel de gauche, 1 = couleur du plan ; 16×16 :
+/// blocs haut-gauche, bas-gauche, haut-droit, bas-droit). Disposition : pour
+/// chaque frame (ordre planche → sprite → animation → frame), un motif par
+/// plan, **du plan de devant à celui de derrière** ; la couche de rang `r` est
+/// destinée au plan de sprite `n + r` (`n` = premier plan utilisé), car le
+/// plan de plus petit numéro est devant (MSX2 Technical Handbook, ch. 4,
+/// § 5.2.1). Le numéro de motif d'un plan est son décalage divisé par 8
+/// (multiple de 4 en 16×16). Le manifeste donne, pour chaque sprite, les
+/// numéros de plans, la couleur de chaque plan et le contenu de la table
+/// d'attributs.
+fn msx1_composite_patterns(ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+    use sprite_hardware::compose::{effective_stack, layer_label};
+    let Some(rule) = ctx.mode.composition else {
+        return Err(FormatError::Unsupported(tr!(
+            "le mode {} n'a pas de sprites composés",
+            ctx.mode.id
+        )));
+    };
+    let frames = scoped_frames(ctx.project, &ctx.sprites);
+    let mut bytes = Vec::new();
+    let mut sizes = Vec::with_capacity(frames.len());
+    let mut numbers: Vec<Vec<usize>> = Vec::with_capacity(frames.len());
+    for f in &frames {
+        let layers = decompose_scoped(ctx, f)?;
+        let start = bytes.len();
+        let mut nums = Vec::with_capacity(layers.len());
+        for l in &layers {
+            nums.push(bytes.len() / 8);
+            bytes.extend(msx1::encode_pattern(&l.frame)?);
+        }
+        numbers.push(nums);
+        sizes.push(bytes.len() - start);
+    }
+    let mut manifest = vec![tr!(
+        "Mode composé : chaque frame donne un motif par plan, du plan de devant (plus petit numéro de sprite, prioritaire sur le TMS9918A) à celui de derrière ; chaque plan est encodé comme un sprite simple (bit 1 = couleur du plan)."
+    )];
+    let mut offset = 0;
+    for (i, ((f, n), nums)) in frames.iter().zip(&sizes).zip(&numbers).enumerate() {
+        let list = nums
+            .iter()
+            .map(usize::to_string)
+            .collect::<Vec<_>>()
+            .join(", ");
+        manifest.push(tr!(
+            "  frame #{i:<3} {:<32} décalage {offset:>6} (0x{offset:04X}), {n} octets ; numéros de motif des plans (devant d'abord) : {list}",
+            f.label()
+        ));
+        offset += n;
+    }
+    if bytes.len() > 2048 {
+        manifest.push(tr!(
+            "attention : {} octets de motifs, la table des générateurs de sprites n'en contient que 2048 (256 motifs 8×8 ou 64 motifs 16×16) : charger les frames par parties",
+            bytes.len()
+        ));
+    }
+    let phys = ctx.mode.color.physical();
+    let per_line = rule.per_line().unwrap_or(usize::MAX);
+    for &sref in &ctx.sprites {
+        let sprite = ctx.project.sprite(sref)?;
+        let stack = effective_stack(rule, sprite);
+        let cc = ColorContext::for_sprite(ctx.mode, ctx.project, sprite);
+        let n = stack.len();
+        manifest.push(tr!(
+            "sprite « {} » : {n} plan(s) = plans de sprites n à n+{} (n = premier plan utilisé, 0 à {}) ; chaque frame = {n} motif(s) consécutif(s), plan de devant d'abord.",
+            sprite.name,
+            n.saturating_sub(1),
+            32usize.saturating_sub(n)
+        ));
+        for (r, layer) in stack.layers.iter().enumerate() {
+            let index = layer.kind.indices().first().copied().unwrap_or(0);
+            let colour = cc.codes.get(index as usize).copied().unwrap_or(HwColor(0));
+            manifest.push(tr!(
+                "  couche {r} → plan n+{r} : {} ; couleur (octet 3 de l'attribut, bits 3–0) = {}",
+                layer_label(layer.kind, &layer.name),
+                phys.describe(colour)
+            ));
+        }
+        manifest.push(tr!(
+            "  table d'attributs (4 octets par plan, en &1B00 sur MSX1) : octet 0 = Y − 1, octet 1 = X, octet 2 = numéro de motif de la couche dans la frame, octet 3 = couleur (bit 7 EC) ; même Y, même X et même bit EC pour tous les plans de l'objet ; taille et agrandissement globaux (registre 1)."
+        ));
+        if n > per_line {
+            manifest.push(tr!(
+                "  attention : {n} plans sur chaque ligne de l'objet ; le VDP n'affiche que {per_line} sprites par ligne : seules les couches 0 à {} (plans n+0 à n+{}) sont affichées",
+                per_line - 1,
+                per_line - 1
+            ));
+        }
+    }
+    manifest.push(tr!(
+        "Disposition des index du mode composé : 0 transparent ; k = plan k (couleur d'attribut propre). Limite : 4 sprites par ligne, plans des autres objets compris ; un Y de 208 (&D0) arrête la lecture de la table d'attributs."
+    ));
+    Ok(ExportOutput {
+        files: vec![OutputFile {
+            name: format!("{}.pat", ctx.base),
+            bytes,
+        }],
+        manifest,
+        records: vec![(format!("{}.pat", ctx.base), offsets(sizes))],
+    })
 }
 
 /// Routine assembleur Z80 d'affichage masqué + données + exemple.
@@ -4082,10 +4220,13 @@ impl Exporter for MsxRom {
         if self.0 {
             is_msx2_family(machine) && mode == "hw-sprite-m2"
         } else {
-            machine == "msx1" && mode == "hw-sprite"
+            machine == "msx1" && matches!(mode, "hw-sprite" | "hw-composite")
         }
     }
     fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+        if !self.0 && ctx.mode.composition.is_some() {
+            return msx1_composite_rom(ctx);
+        }
         let frames = scoped_frames(ctx.project, &ctx.sprites);
         let per_line = if self.0 { 8 } else { 4 };
         let mut pat = Vec::new();
@@ -4146,6 +4287,81 @@ impl Exporter for MsxRom {
             records: Vec::new(),
         })
     }
+}
+
+/// Disposition des objets de la cartouche d'exemple composée : rangées de
+/// `per_line` plans au plus (limite du VDP sur une ligne), objets côte à côte
+/// séparés de 8 pixels ; `planes[i]` = nombre de plans de l'objet `i`.
+/// Retourne la position (x, y) de chaque objet affiché, en s'arrêtant au
+/// 32ᵉ plan ou au bas de l'écran (192 lignes).
+pub fn composite_rom_layout(planes: &[usize], size: u32, per_line: usize) -> Vec<(u8, u8)> {
+    let step = size + 8;
+    let (mut row, mut col, mut used, mut total) = (0u32, 0u32, 0usize, 0usize);
+    let mut out = Vec::new();
+    for &n in planes {
+        if total + n > 32 {
+            break;
+        }
+        if used > 0 && used + n > per_line {
+            row += 1;
+            col = 0;
+            used = 0;
+        }
+        let (x, y) = (8 + col * step, 8 + row * step);
+        if y + size > 192 || x + size > 256 {
+            break;
+        }
+        out.push((x as u8, y as u8));
+        col += 1;
+        used += n;
+        total += n;
+    }
+    out
+}
+
+/// `msx1-rom` en mode composé : les plans de chaque frame sont placés à la
+/// même position, plan de devant d'abord (numéros consécutifs), en rangées
+/// d'au plus 4 plans ([`composite_rom_layout`]) pour respecter la limite de
+/// 4 sprites par ligne. Données identiques à `msx1-patterns`.
+fn msx1_composite_rom(ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
+    let frames = scoped_frames(ctx.project, &ctx.sprites);
+    let mut decomposed = Vec::with_capacity(frames.len());
+    for f in &frames {
+        decomposed.push(decompose_scoped(ctx, f)?);
+    }
+    let size = frames.first().map_or(16, |f| f.frame.size().width);
+    let planes: Vec<usize> = decomposed.iter().map(Vec::len).collect();
+    let layout = composite_rom_layout(&planes, size, 4);
+    let mut pat = Vec::new();
+    let mut placed = Vec::new();
+    for (layers, &(x, y)) in decomposed.iter().zip(&layout) {
+        for l in layers {
+            let patn = (pat.len() / 8) as u8;
+            pat.extend(msx1::encode_pattern(&l.frame)?);
+            let colour = l.palette.entries.get(1).map_or(15, |c| c.0) as u8;
+            placed.push((x, y, patn, colour));
+        }
+    }
+    let pn = format!("{}.pat", ctx.base);
+    let program = crate::asm::msx1_example_rom(&pn, "exemple.rom", size == 16, 1, &placed);
+    let shown = layout.len();
+    Ok(ExportOutput {
+        files: vec![
+            OutputFile {
+                name: pn,
+                bytes: pat,
+            },
+            OutputFile {
+                name: "exemple.asm".into(),
+                bytes: program.into_bytes(),
+            },
+        ],
+        manifest: vec![tr!(
+            "exemple.asm : {shown} objet(s) composé(s) affiché(s), {} plan(s) ; plans d'un objet à la même position (plan de devant d'abord), au plus 4 plans par rangée (4 sprites par ligne).",
+            placed.len()
+        )],
+        records: Vec::new(),
+    })
 }
 
 /// Cartouche MSX1.
@@ -6417,6 +6633,15 @@ impl Exporter for MsxBasicSprites {
     fn id(&self) -> &'static str {
         "msx-basic-sprites"
     }
+    fn status_for(&self, _machine: &str, mode: &str) -> ExportStatus {
+        // Un sprite composé d'un seul plan produit le même programme qu'un
+        // sprite simple ; ce chemin n'a été comparé qu'aux vecteurs de test.
+        if mode == "hw-composite" {
+            ExportStatus::TestedByVectors
+        } else {
+            self.status()
+        }
+    }
     fn name(&self) -> &'static str {
         t("MSX : programme MSX-BASIC à sprites matériels (SPRITE$, PUT SPRITE)")
     }
@@ -6436,7 +6661,7 @@ impl Exporter for MsxBasicSprites {
         )
     }
     fn supports(&self, machine: &str, mode: &str) -> bool {
-        (machine == "msx1" && mode == "hw-sprite")
+        (machine == "msx1" && matches!(mode, "hw-sprite" | "hw-composite"))
             || (is_msx2_family(machine) && mode == "hw-sprite-m2")
     }
     fn options(&self) -> &'static [ExportOption] {
@@ -6444,7 +6669,7 @@ impl Exporter for MsxBasicSprites {
     }
     fn export(&self, ctx: &ExportContext<'_>) -> Result<ExportOutput, FormatError> {
         use crate::basic::msx::{Example, Params, SpriteData, SpriteMode, program};
-        let mode = if ctx.mode.id == "hw-sprite" {
+        let mode = if matches!(ctx.mode.id, "hw-sprite" | "hw-composite") {
             SpriteMode::Mode1
         } else {
             SpriteMode::Mode2
@@ -6460,6 +6685,9 @@ impl Exporter for MsxBasicSprites {
                     sprite.name
                 )));
             }
+            // Mode composé : sprites d'un seul plan seulement (index du plan).
+            let single = composite_single_layer(ctx, sprite)?;
+            let colour_index = single.map_or(1, |(_, own)| own as usize);
             let cc = ColorContext::for_sprite(ctx.mode, ctx.project, sprite);
             let frames: Vec<_> = scoped_frames(ctx.project, &[sref])
                 .into_iter()
@@ -6477,10 +6705,13 @@ impl Exporter for MsxBasicSprites {
                 name: crate::basic::ascii_text(&sprite.name),
                 patterns: Vec::new(),
                 colors: Vec::new(),
-                color: cc.codes.get(1).map_or(15, |c| c.0 as u8),
+                color: cc.codes.get(colour_index).map_or(15, |c| c.0 as u8),
             };
             for f in &frames {
                 match mode {
+                    SpriteMode::Mode1 if single.is_some() => data.patterns.push(
+                        msx1::encode_pattern(&composite_single_frame(ctx, f)?.frame)?,
+                    ),
                     SpriteMode::Mode1 => data.patterns.push(msx1::encode_pattern(f.frame)?),
                     SpriteMode::Mode2 => {
                         data.patterns.push(msx2::encode_pattern(f.frame)?);
@@ -6802,12 +7033,13 @@ fn c64_basic_export(
 }
 
 /// Sprite du mode composé exporté en BASIC : `Some((multicolore, index de
-/// la couleur propre))` pour un sprite d'**une** couche, `None` hors du mode
-/// composé.
+/// la couleur propre))` pour un sprite d'**une** couche (plan TMS9918A :
+/// `(false, rang du plan)`), `None` hors du mode composé.
 ///
 /// # Erreurs
 /// Sprite de plusieurs couches : l'export BASIC des sprites composés n'est
-/// pas encore disponible (tranche 6 de la proposition).
+/// pas encore disponible (tranche 6 de la proposition) ; le message renvoie
+/// vers l'export brut de la machine (`c64-raw`, `msx1-patterns`).
 fn composite_single_layer(
     ctx: &ExportContext<'_>,
     sprite: &sprite_core::Sprite,
@@ -6821,23 +7053,32 @@ fn composite_single_layer(
         [layer] => Ok(Some(match layer.kind {
             LayerKind::C64Multicolor => (true, 2),
             LayerKind::C64Hires { slot } => (false, LayerKind::C64_HIRES_BASE + u32::from(slot)),
+            LayerKind::TmsPlane { slot } => (false, u32::from(slot)),
         })),
-        layers => Err(FormatError::Unsupported(tr!(
-            "sprite « {} » : sprite composé de {} couches ; l'export BASIC des sprites composés n'est pas encore disponible (tranche 6 de la proposition) : utiliser c64-raw, qui produit un bloc par couche et décrit les registres dans le manifeste",
-            sprite.name,
-            layers.len()
-        ))),
+        layers => Err(FormatError::Unsupported(match rule {
+            sprite_hardware::model::CompositionRule::C64MulticolorHires { .. } => tr!(
+                "sprite « {} » : sprite composé de {} couches ; l'export BASIC des sprites composés n'est pas encore disponible (tranche 6 de la proposition) : utiliser c64-raw, qui produit un bloc par couche et décrit les registres dans le manifeste",
+                sprite.name,
+                layers.len()
+            ),
+            sprite_hardware::model::CompositionRule::PriorityOverlay { .. } => tr!(
+                "sprite « {} » : sprite composé de {} plans ; l'export BASIC des sprites composés n'est pas encore disponible (tranche 6 de la proposition) : utiliser msx1-patterns, qui produit un motif par plan et décrit les attributs dans le manifeste",
+                sprite.name,
+                layers.len()
+            ),
+        })),
     }
 }
 
-/// Bloc de 64 octets de la couche unique d'une frame du mode composé.
+/// Couche unique (décomposée) d'une frame du mode composé, prête pour
+/// l'encodeur du mode simple de la couche.
 ///
 /// # Erreurs
 /// Frame non représentable (diagnostics de décomposition).
-fn composite_layer_block(
+fn composite_single_frame(
     ctx: &ExportContext<'_>,
     f: &ScopedFrame<'_>,
-) -> Result<[u8; c64::BLOCK_SIZE], FormatError> {
+) -> Result<sprite_hardware::compose::LayerFrame, FormatError> {
     let loc = sprite_hardware::validate::Location {
         sprite: Some(f.sprite_ref),
         anim: Some(f.anim),
@@ -6849,9 +7090,21 @@ fn composite_layer_block(
             count: d.len(),
             first: d.first().map(|x| x.message.clone()).unwrap_or_default(),
         })?;
-    let layer = layers
-        .first()
-        .ok_or_else(|| FormatError::Unsupported(tr!("frame sans couche")))?;
+    layers
+        .into_iter()
+        .next()
+        .ok_or_else(|| FormatError::Unsupported(tr!("frame sans couche")))
+}
+
+/// Bloc de 64 octets de la couche unique d'une frame du mode composé.
+///
+/// # Erreurs
+/// Frame non représentable (diagnostics de décomposition).
+fn composite_layer_block(
+    ctx: &ExportContext<'_>,
+    f: &ScopedFrame<'_>,
+) -> Result<[u8; c64::BLOCK_SIZE], FormatError> {
+    let layer = composite_single_frame(ctx, f)?;
     c64::encode_sprite(
         &layer.frame,
         layer.kind == sprite_core::LayerKind::C64Multicolor,
@@ -11407,5 +11660,192 @@ mod tests {
         mixed.sheets[0].sprites.push(b2);
         let err = run_export(&mixed, "c64-basic", &ExportScope::Project).unwrap_err();
         assert!(err.to_string().contains("mélangent"), "{err}");
+    }
+
+    /// Projet `machine/hw-composite` 8×8 d'un sprite de trois plans (plan 2
+    /// devant, puis 1, puis 3) dont la ligne 0 porte les pixels donnés.
+    fn tms_composite_project(machine: &str, row0: &[(i32, u32)]) -> Project {
+        use sprite_core::{LayerKind, LayerStack};
+        let (_, m) = find_mode(machine, "hw-composite").unwrap();
+        let mut p = Project::new(
+            "compose",
+            machine,
+            "hw-composite",
+            default_palette(m),
+            sprite_core::Size::new(8, 8),
+            0,
+        )
+        .unwrap();
+        let s = &mut p.sheets[0].sprites[0];
+        s.layers = Some(LayerStack::new([
+            LayerKind::TmsPlane { slot: 2 },
+            LayerKind::TmsPlane { slot: 1 },
+            LayerKind::TmsPlane { slot: 3 },
+        ]));
+        s.own_colors.insert(3, HwColor(6));
+        let f = &mut s.animations[0].frames[0];
+        for &(x, v) in row0 {
+            f.pixels.set(Point::new(x, 0), v);
+        }
+        p
+    }
+
+    fn manifest_of(files: &[OutputFile]) -> String {
+        files
+            .iter()
+            .find(|f| f.name.ends_with(".manifest.txt"))
+            .map(|f| String::from_utf8_lossy(&f.bytes).into_owned())
+            .unwrap()
+    }
+
+    /// Vecteur de référence du mode composé TMS9918A : un motif de 8 octets
+    /// par plan, du plan de devant à celui de derrière, chaque plan encodé
+    /// comme un sprite simple ; couleurs et attributs dans le manifeste.
+    #[test]
+    fn msx1_composite_patterns_reference_vector() {
+        for machine in ["msx1", "ti99"] {
+            // x0 = plan 1, x1 = plan 2, x7 = plan 3.
+            let p = tms_composite_project(machine, &[(0, 1), (1, 2), (7, 3)]);
+            let files = run_export(&p, "msx1-patterns", &ExportScope::Project).unwrap();
+            let pat = files.iter().find(|f| f.name.ends_with(".pat")).unwrap();
+            let mut want = vec![0u8; 3 * 8];
+            want[0] = 0x40; // couche 0 = plan 2 : pixel 1 = bit 6
+            want[8] = 0x80; // couche 1 = plan 1 : pixel 0 = bit 7
+            want[16] = 0x01; // couche 2 = plan 3 : pixel 7 = bit 0
+            assert_eq!(pat.bytes, want, "{machine}");
+            let manifest = manifest_of(&files);
+            assert!(
+                manifest.contains("numéros de motif des plans (devant d'abord) : 0, 1, 2"),
+                "{manifest}"
+            );
+            assert!(
+                manifest.contains("couche 0 → plan n+0 : Plan 2"),
+                "{manifest}"
+            );
+            // Couleur propre du plan 3 : rouge foncé (code 6).
+            assert!(
+                manifest.contains("couche 2 → plan n+2 : Plan 3"),
+                "{manifest}"
+            );
+            assert!(
+                manifest.contains("6 rouge foncé") || manifest.contains("rouge foncé"),
+                "{manifest}"
+            );
+        }
+        let e = find_exporter("msx1-patterns").unwrap();
+        assert_eq!(
+            e.status_for("msx1", "hw-composite"),
+            ExportStatus::EmulatorVerified
+        );
+        assert_eq!(
+            e.status_for("ti99", "hw-composite"),
+            ExportStatus::TestedByVectors
+        );
+    }
+
+    /// 16×16 : quatre blocs par plan, numéros de motif multiples de 4.
+    #[test]
+    fn msx1_composite_patterns_16x16_numbers() {
+        use sprite_core::{LayerKind, LayerStack};
+        let mut p = project("msx1", "hw-composite");
+        p.sheets[0].sprites[0].layers = Some(LayerStack::new([
+            LayerKind::TmsPlane { slot: 1 },
+            LayerKind::TmsPlane { slot: 2 },
+        ]));
+        p.sheets[0].sprites[0].animations[0].frames[1]
+            .pixels
+            .set(Point::new(15, 15), 2);
+        let files = run_export(&p, "msx1-patterns", &ExportScope::Project).unwrap();
+        let pat = files.iter().find(|f| f.name.ends_with(".pat")).unwrap();
+        assert_eq!(pat.bytes.len(), 2 * 2 * 32);
+        // Frame 1, plan 2 (4e motif) : pixel (15, 15) = dernier octet, bit 0.
+        assert_eq!(pat.bytes[4 * 32 - 1], 0x01);
+        let manifest = manifest_of(&files);
+        assert!(manifest.contains(": 0, 4"), "{manifest}");
+        assert!(manifest.contains(": 8, 12"), "{manifest}");
+    }
+
+    /// Un pixel d'un 5e plan (jamais affiché) n'est pas représentable :
+    /// l'export natif échoue proprement ; un 5e plan vide est exporté avec un
+    /// avertissement dans le manifeste.
+    #[test]
+    fn msx1_composite_patterns_refuse_a_fifth_plane_pixel() {
+        use sprite_core::{LayerKind, LayerStack};
+        let mut p = tms_composite_project("msx1", &[(0, 5)]);
+        p.sheets[0].sprites[0].layers = Some(LayerStack::new(
+            (1..=5).map(|slot| LayerKind::TmsPlane { slot }),
+        ));
+        let err = run_export(&p, "msx1-patterns", &ExportScope::Project).unwrap_err();
+        assert!(matches!(err, FormatError::NotCompliant { .. }), "{err}");
+        p.sheets[0].sprites[0].animations[0].frames[0]
+            .pixels
+            .set(Point::new(0, 0), 4);
+        let files = run_export(&p, "msx1-patterns", &ExportScope::Project).unwrap();
+        assert!(
+            manifest_of(&files)
+                .contains("seules les couches 0 à 3 (plans n+0 à n+3) sont affichées")
+        );
+        // Index sans plan : refusé aussi.
+        let q = tms_composite_project("msx1", &[(0, 9)]);
+        assert!(run_export(&q, "msx1-patterns", &ExportScope::Project).is_err());
+    }
+
+    /// Cartouche d'exemple composée : plans d'un objet à la même position,
+    /// rangées d'au plus 4 plans.
+    #[test]
+    fn msx1_composite_rom_keeps_four_planes_per_row() {
+        assert_eq!(
+            composite_rom_layout(&[3, 2, 1, 4], 16, 4),
+            vec![(8, 8), (8, 32), (32, 32), (8, 56)]
+        );
+        assert_eq!(composite_rom_layout(&[1; 40], 8, 4).len(), 32);
+        assert_eq!(composite_rom_layout(&[20, 20], 8, 4).len(), 1);
+        let p = tms_composite_project("msx1", &[(0, 1), (1, 2), (7, 3)]);
+        let files = run_export(&p, "msx1-rom", &ExportScope::Project).unwrap();
+        let asm = files.iter().find(|f| f.name == "exemple.asm").unwrap();
+        let text = String::from_utf8_lossy(&asm.bytes);
+        // Attributs : Y − 1 = 7, X = 8, motifs 0 à 2, couleurs des plans 2,
+        // 1 et 3 (8, 15, 6).
+        assert!(text.contains("db 7, 8, 0, 8\n"), "{text}");
+        assert!(text.contains("db 7, 8, 1, 15\n"), "{text}");
+        assert!(text.contains("db 7, 8, 2, 6\n"), "{text}");
+        let pat = files.iter().find(|f| f.name.ends_with(".pat")).unwrap();
+        let raw = run_export(&p, "msx1-patterns", &ExportScope::Project).unwrap();
+        assert_eq!(
+            pat.bytes,
+            raw.iter().find(|f| f.name.ends_with(".pat")).unwrap().bytes
+        );
+    }
+
+    /// Export BASIC du mode composé : sprite d'un plan accepté (même
+    /// programme qu'un sprite simple), plusieurs plans refusés.
+    #[test]
+    fn msx_basic_composite_single_plane_only() {
+        use sprite_core::{LayerKind, LayerStack};
+        let mut p = tms_composite_project("msx1", &[(0, 3)]);
+        let err = run_export(&p, "msx-basic-sprites", &ExportScope::Project).unwrap_err();
+        assert!(err.to_string().contains("msx1-patterns"), "{err}");
+        // Un seul plan, de rang 3 (index 3, couleur propre 6).
+        p.sheets[0].sprites[0].layers = Some(LayerStack::new([LayerKind::TmsPlane { slot: 3 }]));
+        let a = run_export(&p, "msx-basic-sprites", &ExportScope::Project).unwrap();
+        let mut h = project("msx1", "hw-sprite");
+        h.sheets[0].sprites[0].animations[0].frames.truncate(1);
+        h.sheets[0].sprites[0].size = sprite_core::Size::new(8, 8);
+        h.sheets[0].sprites[0].animations[0].frames[0] =
+            sprite_core::Frame::new(sprite_core::Size::new(8, 8), 0).unwrap();
+        h.sheets[0].sprites[0].animations[0].frames[0]
+            .pixels
+            .set(Point::new(0, 0), 1);
+        h.sheets[0].sprites[0].own_colors.insert(1, HwColor(6));
+        h.name = p.name.clone();
+        h.sheets[0].sprites[0].name = p.sheets[0].sprites[0].name.clone();
+        let b = run_export(&h, "msx-basic-sprites", &ExportScope::Project).unwrap();
+        assert_eq!(a[0].bytes, b[0].bytes);
+        assert_eq!(
+            find_exporter("msx-basic-sprites")
+                .unwrap()
+                .status_for("msx1", "hw-composite"),
+            ExportStatus::TestedByVectors
+        );
     }
 }

@@ -400,7 +400,10 @@ sections~\ref{sec:sauv-vga} à~\ref{sec:sauv-to9}.
     pixel gauche, 1 = couleur du sprite. À copier dans la table des
     générateurs de sprites en VRAM ; le numéro de motif d'un sprite 16×16 est
     multiple de 4. La couleur de chaque motif est listée dans le manifeste.
-    Sert au MSX1 \emph{et} au TI-99/4A (même VDP). \\
+    Sert au MSX1 \emph{et} au TI-99/4A (même VDP). Sprite composé
+    (\id{hw-composite}) : un motif par plan et par frame, de l'avant vers
+    l'arrière, et la table d'attributs décrite dans le manifeste
+    (section~\ref{sec:tms-compose}). \\
   \id{msx2-sprites} & MSX2, MSX2+, MSX turbo~R (sprites matériels) &
     \fichier{<nom>.pat} : motifs au format TMS9918 ; \fichier{<nom>.col} :
     16 octets par frame, un par ligne (bits 3–0 = index de couleur, EC, CC, IC
@@ -4646,7 +4649,7 @@ Du moins au plus sûr :
   \id{a2-basic}, \id{a2-basic-ext} & validé par émulateur & MAME \cite{apple2-mame} (pilote \texttt{apple2e}, ROM \fichier{apple2e.zip} fournie par l'utilisateur, slots 4 et 6 vides, sans DOS, 28 novembre 2026), familles A (\texttt{CALL 24576}) et B (vecteur \texttt{\&}), haute, basse et double basse résolution : programme exporté \textbf{saisi touche par touche} par le clavier naturel de MAME puis lancé par \texttt{RUN}, complété d'un fond à motif, des frames 0 et~1 en deux positions et de deux appels hors de l'écran (zones témoins) ; capture 560×192 comparée exactement au modèle (rendu NTSC de MAME en haute résolution, blocs sinon) : 0 point différent dans les six cas ; programmes d'exemple saisis et lancés de même (section~\ref{sec:basic-a2}) \\
   \id{sam-basic}, \id{sam-basic-ext} & validé par émulateur & SimCoupe \cite{simcoupe} (ROM~3.0, SAMDOS fourni par l'émulateur, 28 novembre 2026), familles A (\texttt{CALL b,\ldots}) et B (procédures \texttt{DEF PROC}), MODE~1 à~4 : disquette \fichier{.mgt} tokenisée par l'éditeur, lancée par \texttt{BOOT}, programme complété d'un fond à motif, des frames 0 et~1 en deux positions, d'appels hors de l'écran et hors table (zones témoins) et de la sauvegarde du fond ; mémoire écran brute et CLUT (\texttt{SaveSSX}) comparées octet par octet : 0 octet différent dans les six cas ; programmes d'exemple lancés de même (section~\ref{sec:basic-sam}) \\
   \id{cpcplus-asic}, \id{cpcplus-cpr} & validé par émulateur & cpcec (CPC 6128 Plus), agrandissements ×1, ×2, ×4 \\
-  \id{msx1-patterns}, \id{msx1-rom} & validé par émulateur & msxec 20241224 \emph{et} openMSX 19.1 (C-BIOS MSX1) ; le TI-99/4A, qui utilise le même export, n'a pas été émulé \\
+  \id{msx1-patterns}, \id{msx1-rom} & validé par émulateur & msxec 20241224 \emph{et} openMSX 19.1 (C-BIOS MSX1), sprites simples et composés (\id{hw-composite}, dont la limite de 4 sprites par ligne) ; le TI-99/4A, qui utilise le même export, n'a pas été émulé \\
   \id{msx2-sprites}, \id{msx2-rom} & validé par émulateur & msxec \emph{et} openMSX 19.1 (C-BIOS MSX2) ; combinaison OU arbitrée par openMSX (section~\ref{sec:scene-ou}) ; sur MSX2+ (C-BIOS MSX2+) et turbo~R (FS-A1GT, en Z80), openMSX 19.1 seul, sprites et combinaison OU, 26 novembre 2026 \\
   \id{msx2-bitmap}, \id{msx2-bitmap-asm} & validé par émulateur & openMSX 19.1 (C-BIOS MSX2, 23 novembre 2026), SCREEN~5 à~8, via la routine \id{msx2\_bmp\_draw} ; capture double (640×480) pour distinguer les 512 colonnes de SCREEN~6 et~7 ; msxec non utilisé ; sur MSX2+ (C-BIOS MSX2+) et turbo~R (FS-A1GT, en Z80), mêmes cartouches, YJK coupé (R\#25 non écrit), 28 novembre 2026 \\
   \id{ep-linear}, \id{ep-asm} & validé par émulateur & MAME 0.264 \cite{ep-mame-nick} (pilote \texttt{ep128}, ROM \fichier{ep128.zip} fournie par l'utilisateur, 23 et 25 novembre 2026), modes PIXEL et LPIXEL 2, 4, 16 (FIXBIAS~9) et 256 couleurs, via la routine \id{ep\_draw\_masked}, et mode ATTRIBUTE (FIXBIAS~9, 256 entrées de LPT d'une ligne), via la routine \id{ep\_draw\_attr} ; comparaison exacte des couleurs ; chargement de l'application par EXOS non exercé (code injecté en \texttt{\&0100}) ; Enterprise~64 non émulé \\
@@ -4737,6 +4740,8 @@ cargo run -p sprite-verify -- zx-boriel  # zx-boriel (compilé par zxbc) dans ZX
 cargo run -p sprite-verify -- cpcplus    # cpcplus-asic + cpcplus-cpr, puis cpc-linear + cpc-asm
                                          # en modes logiciels 0, 1, 2, dans cpcec (mode Plus)
 cargo run -p sprite-verify -- msx1       # msx1-patterns + msx1-rom dans msxec et openMSX
+cargo run -p sprite-verify -- msx1-composite # sprites composés de plans et limite de 4 par ligne,
+                                         # dans msxec et openMSX
 cargo run -p sprite-verify -- msx2       # msx2-sprites + msx2-rom dans msxec et openMSX
 cargo run -p sprite-verify -- msx2-or    # combinaison OU (bit CC) d'une scène MSX2
 cargo run -p sprite-verify -- msx-basic  # msx-basic-sprites (disquette .dsk) dans msxec (MSX, MSX2, MSX2+)

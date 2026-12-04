@@ -3651,7 +3651,7 @@ d'erreur, préfixé \enquote{erreur :}).
   \code{exporters} & \code{[projet] [-{}-options]} & \code{exporters()} ou \code{exporters\_for} ; \code{-{}-options} : \code{Exporter::options()} (nom, description, défaut) \\
   \code{new} & \code{--machine --mode [--size LxH] [--name] sortie} & \code{find\_mode}, \code{is\_editable}, \code{size\_rule.accepts} (taille refusée si non permise par le mode), \code{default\_palette}, \code{default\_fill}, \code{Project::new}, \code{save\_project} \\
   \code{info} & \code{projet} & \code{load\_project}, \code{Project::sprites}, \code{Project::scenes} (nom, taille, nombre de placements) \\
-  \code{layers} & \code{projet --sprite P:I [--set COUCHES sortie]} & \code{compose::effective\_stack}, \code{stack\_spec} ; avec \code{--set} : \code{parse\_stack}, \code{LayerStack::check}, \code{stack\_diagnostics}, \code{set\_layers}, \code{save\_project} (mode composé seulement, ADR-055) \\
+  \code{layers} & \code{projet --sprite P:I [--set COUCHES sortie]} & \code{compose::effective\_stack}, \code{stack\_spec} ; avec \code{--set} : \code{parse\_stack}, \code{LayerStack::check}, \code{stack\_diagnostics}, \code{set\_layers}, \code{save\_project} (mode composé seulement, ADR-055 et ADR-056 : \code{mc}, \code{hires1..7} sur C64, \code{plan1..32} sur MSX1 et TI-99/4A ; seules les erreurs bloquent, les avertissements comme \code{compose.tms-per-line} sont affichés sur la sortie d'erreur) \\
   \code{validate} & \code{projet} & \code{validate\_project}, \code{Location::describe} \\
   \code{export} & \code{projet --format ID --out DIR [--sprite planche:index] [--opt clé=valeur]\dots} & \code{ExportOptions::parse}, \code{run\_export\_with}, \code{write\_outputs} ; \code{ID} parmi les 67 exporteurs (entrées du registre \code{EXPORTERS} au 28~novembre 2026, après l'ajout de \code{a2-basic} et \code{a2-basic-ext} ; liste : \code{sprite-cli exporters}), dont \code{zx-asm}, \code{cpc-basic}, \code{zx-basic}, \code{msx-basic-sprites}, \code{msx-basic}, \code{c64-basic}, \code{ql-basic}, \code{a2-basic} et \code{code-c|code-rust|code-python} ; option non déclarée par l'exporteur : erreur \\
   \code{convert} & \code{projet --machine --mode [--repair] sortie} & \code{convert\_project}, \code{save\_project} \\
@@ -3669,6 +3669,7 @@ sprite-cli export heros.rsprite --format zx-linear --out build/
 sprite-cli convert heros.rsprite --machine cpc --mode sw-mode0 heros-cpc.rsprite
 sprite-cli import-png perso.png --machine c64 --mode hw-multicolor --cell 12x21 perso.rsprite
 sprite-cli layers heros-c64.rsprite --sprite 0:0 --set hires1,mc heros-compose.rsprite
+sprite-cli layers balle-msx.rsprite --sprite 0:0 --set plan1,plan2,plan3 balle-3plans.rsprite
 sprite-cli matrix --format markdown --output docs/hardware/support-matrix.md
 \end{lstlisting}
 

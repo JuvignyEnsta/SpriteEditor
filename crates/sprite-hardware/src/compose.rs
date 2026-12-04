@@ -54,9 +54,42 @@
 //!
 //! Propriété (testée) : pour toute frame sans problème, [`hardware_indices`]
 //! redonne exactement l'image composée.
+//!
+//! ## TMS9918A, MSX1 et TI-99/4A ([`CompositionRule::PriorityOverlay`])
+//!
+//! Références : MSX2 Technical Handbook, ch. 4, § 5.2.1 (*Number of sprites
+//! to be displayed*) ; MSX Red Book, ch. 2 (*Sprites*, *VDP Status
+//! Register*) ; TI VDP Programmer's Guide ; clé `tms9918` de
+//! `docs/hardware/verification.md` (ADR-056). L'image a la taille des
+//! sprites du mode (8×8 ou 16×16). Index 0 : transparent ; `k` : plan de rang
+//! `k` (1 à 32), dont la couleur est l'octet 3 de sa table d'attributs. La
+//! pile va de l'avant vers l'arrière : la couche de rang `r` devient le plan
+//! `base + r`, car le plan de plus petit numéro est devant (« sprites with
+//! the smallest numbers have the highest priority »). Tous les plans ont la
+//! même position ; taille et agrandissement sont globaux.
+//!
+//! Règles de décomposition :
+//!
+//! 1. un pixel d'index `k` va dans le plan `k` (bit 1 du motif), et nulle
+//!    part ailleurs : les autres plans sont transparents à cet endroit, si
+//!    bien qu'**aucun pixel n'est jamais caché** par un autre plan de l'objet
+//!    (il n'y a pas de pixels doubles comme sur le C64) ;
+//! 2. le VDP n'affiche que les 4 premiers sprites d'une ligne (« up to 4
+//!    sprites are placed in their order priority ») et compte un sprite sur
+//!    toutes les lignes de sa plage verticale, motif vide compris (constaté
+//!    dans openMSX et msxec, `sprite-verify msx1-composite`). Tous les plans
+//!    d'un objet couvrent les mêmes lignes : ceux de rang 4 et plus (5ᵉ plan
+//!    et suivants) ne sont **jamais** affichés. Un pixel d'un tel plan donne
+//!    `compose.tms-line-limit` (le pixel serait perdu) ; une pile de plus de
+//!    4 plans reçoit un avertissement `compose.tms-per-line` ;
+//! 3. un index qui n'appartient à aucun plan de la pile donne
+//!    `compose.no-layer`.
+//!
+//! Choix « au mieux » : un pixel d'un plan non affiché ou sans couche est
+//! transparent dans l'aperçu matériel et après réparation.
 
 use crate::model::{CompositionRule, ModeProfile};
-use crate::profiles::c64;
+use crate::profiles::{c64, msx1};
 use crate::repair::RepairOutcome;
 use crate::validate::{Diagnostic, Location, Severity, diag};
 use sprite_core::{
@@ -67,10 +100,14 @@ use sprite_i18n::{t, tr};
 use std::borrow::Cow;
 
 /// Pile de couches d'un sprite sans couches (`layers` absent) dans un mode
-/// composé : C64, **une couche multicolore** (le sprite multicolore simple).
+/// composé : C64, **une couche multicolore** (le sprite multicolore simple) ;
+/// TMS9918A, **un plan** d'index 1 (le sprite monochrome simple).
 pub fn default_stack(rule: CompositionRule) -> LayerStack {
     match rule {
         CompositionRule::C64MulticolorHires { .. } => LayerStack::new([LayerKind::C64Multicolor]),
+        CompositionRule::PriorityOverlay { .. } => {
+            LayerStack::new([LayerKind::TmsPlane { slot: 1 }])
+        }
     }
 }
 
@@ -90,12 +127,13 @@ pub fn channels(mode: &ModeProfile, sprite: &Sprite) -> usize {
         .map_or(1, |rule| effective_stack(rule, sprite).len().max(1))
 }
 
-/// Libellé d'une couche (« Multicolore », « Haute résolution 2 »), suivi de
-/// son nom libre s'il y en a un, dans la langue courante.
+/// Libellé d'une couche (« Multicolore », « Haute résolution 2 », « Plan
+/// 3 »), suivi de son nom libre s'il y en a un, dans la langue courante.
 pub fn layer_label(kind: LayerKind, name: &str) -> String {
     let base = match kind {
         LayerKind::C64Multicolor => t("Multicolore").to_owned(),
         LayerKind::C64Hires { slot } => tr!("Haute résolution {slot}"),
+        LayerKind::TmsPlane { slot } => tr!("Plan {slot}"),
     };
     if name.is_empty() {
         base
@@ -106,7 +144,8 @@ pub fn layer_label(kind: LayerKind, name: &str) -> String {
 
 /// Remplace la pile de couches d'un sprite par `stack` et **efface** les
 /// pixels dont l'index n'appartient plus à aucune couche (index de couche 1
-/// à 10 ; les autres index sont signalés par la validation). Une pile égale
+/// à [`CompositionRule::max_index`] : 10 sur le C64, 32 sur le TMS9918A ; les
+/// autres index sont signalés par la validation). Une pile égale
 /// à [`default_stack`] est enregistrée comme `None` (sprite simple).
 /// Retourne le nombre de pixels effacés.
 ///
@@ -122,7 +161,7 @@ pub fn layer_label(kind: LayerKind, name: &str) -> String {
 /// assert!(s.layers.is_some());
 /// ```
 pub fn set_layers(rule: CompositionRule, sprite: &mut Sprite, stack: LayerStack) -> usize {
-    let max = LayerKind::C64_HIRES_BASE + Px::from(c64::SPRITE_COUNT - 1);
+    let max = rule.max_index();
     let mut erased = 0;
     for frame in sprite.animations.iter_mut().flat_map(|a| &mut a.frames) {
         for v in frame.pixels.data_mut() {
@@ -137,8 +176,10 @@ pub fn set_layers(rule: CompositionRule, sprite: &mut Sprite, stack: LayerStack)
 }
 
 /// Lit une pile de couches écrite de l'avant vers l'arrière, éléments
-/// séparés par des virgules : `mc` (couche multicolore C64) ou `hiresK`
-/// (couche haute résolution de rang K, 1 à 7). Exemple : `hires1,mc,hires2`.
+/// séparés par des virgules : `mc` (couche multicolore C64), `hiresK`
+/// (couche haute résolution C64 de rang K, 1 à 7) ou `planK` (plan TMS9918A
+/// de rang K, 1 à 32). Exemples : `hires1,mc,hires2`, `plan1,plan2,plan3`.
+/// Les types admis par le mode sont vérifiés par [`stack_diagnostics`].
 ///
 /// # Erreurs
 /// Élément inconnu (message dans la langue courante).
@@ -150,6 +191,9 @@ pub fn set_layers(rule: CompositionRule, sprite: &mut Sprite, stack: LayerStack)
 /// assert_eq!(s.layers[1].kind, LayerKind::C64Multicolor);
 /// assert_eq!(stack_spec(&s), "hires1,mc");
 /// assert!(parse_stack("hires1,xx").is_err());
+/// let t = parse_stack("plan2,plan1").unwrap();
+/// assert_eq!(t.layers[0].kind, LayerKind::TmsPlane { slot: 2 });
+/// assert_eq!(stack_spec(&t), "plan2,plan1");
 /// ```
 pub fn parse_stack(text: &str) -> Result<LayerStack, String> {
     let kinds = text
@@ -158,11 +202,17 @@ pub fn parse_stack(text: &str) -> Result<LayerStack, String> {
         .filter(|w| !w.is_empty())
         .map(|w| match w.to_ascii_lowercase().as_str() {
             "mc" => Ok(LayerKind::C64Multicolor),
-            other => other
-                .strip_prefix("hires")
-                .and_then(|n| n.parse::<u8>().ok())
-                .map(|slot| LayerKind::C64Hires { slot })
-                .ok_or_else(|| tr!("couche « {w} » inconnue (attendu : mc ou hires1 à hires7)")),
+            other => {
+                let slot = |prefix: &str| other.strip_prefix(prefix)?.parse::<u8>().ok();
+                slot("hires")
+                    .map(|slot| LayerKind::C64Hires { slot })
+                    .or_else(|| slot("plan").map(|slot| LayerKind::TmsPlane { slot }))
+                    .ok_or_else(|| {
+                        tr!(
+                            "couche « {w} » inconnue (attendu : mc ou hires1 à hires7 sur le C64, plan1 à plan32 sur le TMS9918A)"
+                        )
+                    })
+            }
         })
         .collect::<Result<Vec<_>, _>>()?;
     Ok(LayerStack::new(kinds))
@@ -176,6 +226,7 @@ pub fn stack_spec(stack: &LayerStack) -> String {
         .map(|l| match l.kind {
             LayerKind::C64Multicolor => "mc".to_owned(),
             LayerKind::C64Hires { slot } => format!("hires{slot}"),
+            LayerKind::TmsPlane { slot } => format!("plan{slot}"),
         })
         .collect::<Vec<_>>()
         .join(",")
@@ -206,6 +257,15 @@ pub enum ComposeProblem {
         /// Valeur multicolore de la paire, affichée à sa place.
         by: Px,
     },
+    /// TMS9918A : pixel d'un plan qui n'est pas affiché, parce que le VDP
+    /// n'affiche que les 4 premiers sprites d'une ligne et que tous les plans
+    /// de l'objet couvrent les mêmes lignes.
+    LineLimit {
+        /// Index du pixel (= rang du plan dans la palette).
+        index: Px,
+        /// Rang du plan dans la pile (0 = devant ; 4 et plus ici).
+        rank: usize,
+    },
 }
 
 impl ComposeProblem {
@@ -215,6 +275,7 @@ impl ComposeProblem {
             ComposeProblem::NoLayer { .. } => "compose.no-layer",
             ComposeProblem::McPair { .. } => "compose.c64-mc-pair",
             ComposeProblem::Hidden { .. } => "compose.c64-hidden",
+            ComposeProblem::LineLimit { .. } => "compose.tms-line-limit",
         }
     }
 }
@@ -231,7 +292,7 @@ pub struct ComposeIssue {
 
 /// Pixels d'une couche décomposée, dans le **mode simple** de la couche :
 /// C64 haute résolution 24×21 (index 0/1) ou multicolore 12×21 (index 0 à
-/// 3, valeur de la paire de bits).
+/// 3, valeur de la paire de bits) ; plan TMS9918A 8×8 ou 16×16 (index 0/1).
 #[derive(Debug, Clone, PartialEq)]
 pub struct LayerPixels {
     /// Rang dans la pile (0 = devant).
@@ -240,6 +301,10 @@ pub struct LayerPixels {
     pub kind: LayerKind,
     /// Pixels dans le mode simple.
     pub frame: Frame,
+    /// Faux si le circuit n'affiche jamais la couche : plan TMS9918A de rang
+    /// 4 ou plus (5ᵉ sprite de chacune de ses lignes). Toujours vrai sur le
+    /// C64.
+    pub displayed: bool,
 }
 
 /// Décomposition d'une frame : une entrée par couche de la pile (dans
@@ -286,7 +351,56 @@ fn mc_rank(stack: &LayerStack) -> Option<usize> {
 pub fn decompose_frame(rule: CompositionRule, stack: &LayerStack, frame: &Frame) -> Decomposition {
     match rule {
         CompositionRule::C64MulticolorHires { .. } => decompose_c64(stack, frame),
+        CompositionRule::PriorityOverlay { per_line, .. } => {
+            decompose_tms(stack, frame, usize::from(per_line), rule.max_index())
+        }
     }
+}
+
+/// Frame d'une couche décomposée (sans masque ni événements).
+fn layer_frame(pixels: Raster<Px>, source: &Frame) -> Frame {
+    Frame {
+        pixels,
+        mask: None,
+        duration_ms: source.duration_ms,
+        events: Vec::new(),
+    }
+}
+
+/// Décomposition TMS9918A (voir la documentation du module) : un plan par
+/// couche, bit 1 là où l'image porte l'index du plan.
+fn decompose_tms(stack: &LayerStack, frame: &Frame, per_line: usize, max: Px) -> Decomposition {
+    let size = frame.size();
+    let at = |p: Point| frame.pixels.get(p).unwrap_or(0);
+    let mut layers = Vec::with_capacity(stack.len());
+    for (rank, layer) in stack.layers.iter().enumerate() {
+        if let Ok(pixels) = Raster::from_fn(size, |p| Px::from(layer.kind.owns(at(p)))) {
+            layers.push(LayerPixels {
+                rank,
+                kind: layer.kind,
+                frame: layer_frame(pixels, frame),
+                displayed: rank < per_line,
+            });
+        }
+    }
+    let mut issues = Vec::new();
+    for p in size.rect().points() {
+        let v = at(p);
+        if v == 0 || v > max {
+            // Au-delà de la palette du mode : `frame.index-range` le signale.
+            continue;
+        }
+        let problem = match stack.layer_of(v) {
+            None => ComposeProblem::NoLayer { index: v },
+            Some(rank) if rank >= per_line => ComposeProblem::LineLimit { index: v, rank },
+            Some(_) => continue,
+        };
+        issues.push(ComposeIssue {
+            problem,
+            region: Rect::new(p.x, p.y, 1, 1),
+        });
+    }
+    Decomposition { layers, issues }
 }
 
 fn decompose_c64(stack: &LayerStack, frame: &Frame) -> Decomposition {
@@ -301,14 +415,16 @@ fn decompose_c64(stack: &LayerStack, frame: &Frame) -> Decomposition {
         let r = stack.layer_of(v)?;
         match stack.layers[r].kind {
             LayerKind::C64Hires { .. } => Some(mc.is_none_or(|m| r < m)),
-            LayerKind::C64Multicolor => None,
+            LayerKind::C64Multicolor | LayerKind::TmsPlane { .. } => None,
         }
     };
     let mut issues = Vec::new();
     let mut layers = Vec::with_capacity(stack.len());
     for (rank, layer) in stack.layers.iter().enumerate() {
         let pixels = match layer.kind {
-            LayerKind::C64Hires { .. } => {
+            // Un plan TMS9918A n'a rien à faire ici (`compose.stack`) : il est
+            // décomposé comme une couche d'un seul index.
+            LayerKind::C64Hires { .. } | LayerKind::TmsPlane { .. } => {
                 Raster::from_fn(size, |p| Px::from(layer.kind.owns(at(p.x, p.y))))
             }
             LayerKind::C64Multicolor => {
@@ -326,12 +442,8 @@ fn decompose_c64(stack: &LayerStack, frame: &Frame) -> Decomposition {
             layers.push(LayerPixels {
                 rank,
                 kind: layer.kind,
-                frame: Frame {
-                    pixels,
-                    mask: None,
-                    duration_ms: frame.duration_ms,
-                    events: Vec::new(),
-                },
+                frame: layer_frame(pixels, frame),
+                displayed: true,
             });
         }
     }
@@ -394,18 +506,24 @@ fn decompose_c64(stack: &LayerStack, frame: &Frame) -> Decomposition {
 /// Image affichée par le circuit, en **index de l'image composée** (0 =
 /// transparent), à la taille de `frame` (la frame décomposée) : les
 /// couches de `decomposition` sont empilées selon la priorité matérielle
-/// (rang 0 devant). Seules les couches dont le rang satisfait `visible` sont
-/// affichées (visibilité des couches dans l'éditeur ; elle ne modifie jamais
-/// les données).
+/// (rang 0 devant), sans les couches que le circuit n'affiche pas
+/// ([`LayerPixels::displayed`]). Seules les couches dont le rang satisfait
+/// `visible` sont affichées (visibilité des couches dans l'éditeur ; elle ne
+/// modifie jamais les données, et masquer une couche ne fait pas apparaître
+/// un plan TMS9918A au-delà du 4ᵉ).
 pub fn hardware_indices(
     decomposition: &Decomposition,
     frame: &Frame,
     visible: impl Fn(usize) -> bool,
 ) -> Raster<Px> {
     let shown = |p: Point| -> Px {
-        for lp in decomposition.layers.iter().filter(|l| visible(l.rank)) {
+        for lp in decomposition
+            .layers
+            .iter()
+            .filter(|l| l.displayed && visible(l.rank))
+        {
             match lp.kind {
-                LayerKind::C64Hires { .. } => {
+                LayerKind::C64Hires { .. } | LayerKind::TmsPlane { .. } => {
                     if lp.frame.pixels.get(p) == Some(1) {
                         return lp.kind.indices().first().copied().unwrap_or(0);
                     }
@@ -435,25 +553,30 @@ pub struct LayerFrame {
     pub rank: usize,
     /// Nature de la couche.
     pub kind: LayerKind,
-    /// Mode simple de la couche (`c64/hw-hires` ou `c64/hw-multicolor`),
-    /// dont l'encodeur existant sert tel quel.
+    /// Mode simple de la couche (`c64/hw-hires`, `c64/hw-multicolor` ou
+    /// `msx1/hw-sprite`), dont l'encodeur existant sert tel quel.
     pub mode: &'static ModeProfile,
     /// Pixels dans le mode simple.
     pub frame: Frame,
     /// Palette de la couche dans le mode simple, avec les **codes
     /// effectifs** (couleurs propres comprises) : C64 haute résolution
     /// `[transparent, $D027+n]`, multicolore `[transparent, $D025, $D027+n,
-    /// $D026]`.
+    /// $D026]` ; plan TMS9918A `[transparent, couleur d'attribut]`.
     pub palette: Palette,
     /// Décalage de la couche par rapport à la position du sprite composé, en
-    /// pixels haute résolution (toujours (0, 0) sur le C64 : couches
+    /// pixels (toujours (0, 0) sur le C64 et le TMS9918A : couches
     /// superposées).
     pub offset: Point,
 }
 
-/// Mode simple du C64 d'identifiant `id`.
-fn c64_mode(id: &str) -> Option<&'static ModeProfile> {
-    c64::MODES.iter().find(|m| m.id == id)
+/// Mode simple d'une couche (encodeur réutilisé) et identifiant de ce mode.
+fn simple_mode(kind: LayerKind) -> (&'static str, Option<&'static ModeProfile>) {
+    let (modes, id) = match kind {
+        LayerKind::C64Multicolor => (c64::MODES, "hw-multicolor"),
+        LayerKind::C64Hires { .. } => (c64::MODES, "hw-hires"),
+        LayerKind::TmsPlane { .. } => (msx1::MODES, "hw-sprite"),
+    };
+    (id, modes.iter().find(|m| m.id == id))
 }
 
 /// Décompose une frame d'un sprite pour l'export : couches prêtes pour les
@@ -480,7 +603,12 @@ pub fn decompose(
         )]);
     };
     let stack = effective_stack(rule, sprite);
-    let mut errors = stack_diagnostics(rule, &stack, loc);
+    // Les avertissements (plans jamais affichés mais vides) n'empêchent pas
+    // l'export.
+    let mut errors: Vec<Diagnostic> = stack_diagnostics(rule, &stack, loc)
+        .into_iter()
+        .filter(|d| d.severity == Severity::Error)
+        .collect();
     let d = decompose_frame(rule, &stack, frame);
     errors.extend(issue_diagnostics(&d.issues, loc));
     if !errors.is_empty() {
@@ -490,14 +618,15 @@ pub fn decompose(
     let code = |i: Px| ctx.codes.get(i as usize).copied().unwrap_or(HwColor(0));
     let mut out = Vec::with_capacity(d.layers.len());
     for lp in d.layers {
-        let (id, entries) = match lp.kind {
-            LayerKind::C64Multicolor => ("hw-multicolor", vec![code(0), code(1), code(2), code(3)]),
-            LayerKind::C64Hires { slot } => (
-                "hw-hires",
-                vec![code(0), code(LayerKind::C64_HIRES_BASE + Px::from(slot))],
-            ),
+        let entries = match lp.kind {
+            LayerKind::C64Multicolor => vec![code(0), code(1), code(2), code(3)],
+            LayerKind::C64Hires { slot } => {
+                vec![code(0), code(LayerKind::C64_HIRES_BASE + Px::from(slot))]
+            }
+            LayerKind::TmsPlane { slot } => vec![code(0), code(Px::from(slot))],
         };
-        let Some(simple) = c64_mode(id) else {
+        let (id, simple) = simple_mode(lp.kind);
+        let Some(simple) = simple else {
             return Err(vec![diag(
                 Severity::Error,
                 "compose.internal",
@@ -518,8 +647,13 @@ pub fn decompose(
     Ok(out)
 }
 
-/// Diagnostics de la pile de couches (code `compose.stack`) : trop de
-/// couches, rang haute résolution hors de 1 à 7, pile vide.
+/// Diagnostics de la pile de couches (code `compose.stack`, erreurs) : trop
+/// de couches, type de couche étranger à la technique, rang hors limites
+/// (haute résolution C64 : 1 à 7 ; plan TMS9918A : 1 à 32), pile vide.
+/// TMS9918A : une pile de plus de 4 plans reçoit en plus l'**avertissement**
+/// `compose.tms-per-line` (seuls les 4 premiers plans de la pile sont affichés ;
+/// les pixels des plans suivants sont des erreurs `compose.tms-line-limit` des
+/// frames).
 pub fn stack_diagnostics(
     rule: CompositionRule,
     stack: &LayerStack,
@@ -539,6 +673,15 @@ pub fn stack_diagnostics(
         push(
             t("sprite composé sans couche").to_owned(),
             t("ajouter une couche (dialogue « Couches… »)"),
+        );
+    }
+    for l in stack.layers.iter().filter(|l| !rule.admits(l.kind)) {
+        push(
+            tr!(
+                "couche « {} » étrangère à la technique de ce mode",
+                layer_label(l.kind, &l.name)
+            ),
+            t("recréer les couches dans le dialogue « Couches… »"),
         );
     }
     match rule {
@@ -566,6 +709,45 @@ pub fn stack_diagnostics(
                 }
             }
         }
+        CompositionRule::PriorityOverlay {
+            max_sprites,
+            per_line,
+        } => {
+            if stack.len() > usize::from(max_sprites) {
+                push(
+                    tr!(
+                        "{} plans pour {max_sprites} sprites matériels : chaque plan est un sprite du VDP",
+                        stack.len()
+                    ),
+                    t("retirer des plans"),
+                );
+            }
+            for l in &stack.layers {
+                if let LayerKind::TmsPlane { slot } = l.kind
+                    && !(1..=max_sprites).contains(&slot)
+                {
+                    push(
+                        tr!("rang de plan {slot} hors de 1 à {max_sprites}"),
+                        t("recréer le plan dans le dialogue « Couches… »"),
+                    );
+                }
+            }
+            if stack.len() > usize::from(per_line) {
+                out.push(diag(
+                    Severity::Warning,
+                    "compose.tms-per-line",
+                    tr!(
+                        "{} plans : l'objet occupe {} sprites sur chacune de ses lignes, mais le VDP n'en affiche que {per_line} par ligne ; seuls les {per_line} premiers plans de la pile (devant) seront affichés",
+                        stack.len(),
+                        stack.len()
+                    ),
+                    Some(t(
+                        "garder 4 plans au plus (le multiplexage par alternance d'images n'est pas géré)",
+                    )),
+                    loc,
+                ));
+            }
+        }
     }
     out
 }
@@ -582,9 +764,9 @@ fn issue_diagnostics(issues: &[ComposeIssue], loc: Location) -> Vec<Diagnostic> 
     for issue in issues {
         let key = match issue.problem {
             ComposeProblem::NoLayer { index } => i64::from(index),
-            ComposeProblem::McPair { .. } | ComposeProblem::Hidden { .. } => {
-                i64::from(issue.region.y)
-            }
+            ComposeProblem::McPair { .. }
+            | ComposeProblem::Hidden { .. }
+            | ComposeProblem::LineLimit { .. } => i64::from(issue.region.y),
         };
         groups
             .entry((issue.problem.code(), key))
@@ -624,6 +806,15 @@ fn issue_diagnostics(issues: &[ComposeIssue], loc: Location) -> Vec<Diagnostic> 
                         first.region.x
                     ),
                     t("placer cette couche devant la couche multicolore, ou rendre la paire multicolore transparente"),
+                ),
+                ComposeProblem::LineLimit { index, rank } => (
+                    tr!(
+                        "ligne {} : {count} pixel(s) de plans non affichés ; premier : pixel {} (index {index}, plan placé en position {} de la pile) — le VDP n'affiche que 4 sprites par ligne et tous les plans de l'objet couvrent les mêmes lignes",
+                        first.region.y,
+                        first.region.x,
+                        rank + 1
+                    ),
+                    t("monter ce plan parmi les 4 premiers de la pile, repeindre ces pixels avec un des 4 premiers plans, ou réparer (pixels rendus transparents)"),
                 ),
             };
             diag(Severity::Error, first.problem.code(), message, Some(suggestion), loc)
@@ -732,6 +923,8 @@ pub fn snap_pairs(
 ) -> usize {
     match rule {
         CompositionRule::C64MulticolorHires { .. } => {}
+        // Pas de pixels doubles sur le TMS9918A.
+        CompositionRule::PriorityOverlay { .. } => return 0,
     }
     let Some(mc) = mc_rank(stack) else {
         return 0;
@@ -780,7 +973,8 @@ pub fn snap_pairs(
 /// décomposition au mieux). Concrètement : paire multicolore incohérente
 /// → index du pixel de gauche sur les deux pixels (pixel transparent :
 /// valeur multicolore de la paire) ; pixel masqué d'une couche placée
-/// derrière → valeur multicolore affichée ; index sans couche → transparent.
+/// derrière → valeur multicolore affichée ; index sans couche → transparent ;
+/// pixel d'un plan TMS9918A non affiché (5ᵉ plan ou suivant) → transparent.
 /// Les pixels des couches haute résolution placées devant ne changent pas.
 /// `None` si la frame n'a aucun problème.
 pub fn repair(rule: CompositionRule, stack: &LayerStack, frame: &Frame) -> Option<RepairOutcome> {
@@ -808,6 +1002,12 @@ pub fn repair(rule: CompositionRule, stack: &LayerStack, frame: &Frame) -> Optio
     if hidden > 0 {
         actions.push(tr!(
             "{hidden} pixel(s) masqués remplacés par la couleur multicolore affichée"
+        ));
+    }
+    let beyond = count("compose.tms-line-limit");
+    if beyond > 0 {
+        actions.push(tr!(
+            "{beyond} pixel(s) de plans non affichés (au-delà de 4 sprites par ligne) rendus transparents"
         ));
     }
     let orphans = count("compose.no-layer");
@@ -1103,6 +1303,209 @@ mod tests {
         assert_eq!(channels(simple, &s), 1);
     }
 
+    const TMS: CompositionRule = CompositionRule::PriorityOverlay {
+        max_sprites: 32,
+        per_line: 4,
+    };
+
+    fn plan(slot: u8) -> LayerKind {
+        LayerKind::TmsPlane { slot }
+    }
+
+    fn tms_frame(rows: &[&[Px]]) -> Frame {
+        let mut f = Frame::new(Size::new(16, 16), 0).unwrap();
+        for (y, row) in rows.iter().enumerate() {
+            for (x, &v) in row.iter().enumerate() {
+                f.pixels.set(Point::new(x as i32, y as i32), v);
+            }
+        }
+        f
+    }
+
+    #[test]
+    fn tms_planes_split_the_image_without_hidden_pixels() {
+        // Pile réordonnée : le rang (priorité) ne change pas le sens des index.
+        let stack = LayerStack::new([plan(3), plan(1), plan(2)]);
+        let f = tms_frame(&[&[1, 2, 3, 0, 3], &[0, 0, 2]]);
+        let d = decompose_frame(TMS, &stack, &f);
+        assert!(d.issues.is_empty(), "{:?}", d.issues);
+        assert_eq!(d.layers.len(), 3);
+        assert!(d.layers.iter().all(|l| l.displayed));
+        let bits = |l: usize| -> Vec<Px> {
+            (0..5)
+                .map(|x| d.layers[l].frame.pixels.get(Point::new(x, 0)).unwrap())
+                .collect()
+        };
+        assert_eq!(bits(0), vec![0, 0, 1, 0, 1]); // plan 3
+        assert_eq!(bits(1), vec![1, 0, 0, 0, 0]); // plan 1
+        assert_eq!(bits(2), vec![0, 1, 0, 0, 0]); // plan 2
+        assert_eq!(d.layers[0].frame.size(), Size::new(16, 16));
+        assert_eq!(hardware_indices(&d, &f, |_| true), f.pixels);
+        // Masquer une couche ne montre rien d'autre à sa place.
+        let shown = hardware_indices(&d, &f, |r| r != 1);
+        assert_eq!(shown.get(Point::new(0, 0)), Some(0));
+        assert_eq!(shown.get(Point::new(1, 0)), Some(2));
+    }
+
+    #[test]
+    fn tms_fifth_plane_is_never_displayed() {
+        let stack = LayerStack::new([plan(1), plan(2), plan(3), plan(4), plan(5)]);
+        let loc = Location::default();
+        // Pile de 5 plans : avertissement, pas d'erreur.
+        let sd = stack_diagnostics(TMS, &stack, loc);
+        assert_eq!(sd.len(), 1);
+        assert_eq!(sd[0].code, "compose.tms-per-line");
+        assert_eq!(sd[0].severity, Severity::Warning);
+        // Plan 5 vide : rien n'est perdu.
+        let ok = tms_frame(&[&[1, 2, 3, 4]]);
+        let d = decompose_frame(TMS, &stack, &ok);
+        assert!(d.issues.is_empty());
+        assert!(!d.layers[4].displayed);
+        // Pixels du plan 5 : perdus (erreur localisée par ligne).
+        let bad = tms_frame(&[&[1, 5, 5], &[], &[5]]);
+        let d = decompose_frame(TMS, &stack, &bad);
+        assert_eq!(
+            codes(&d),
+            vec!["compose.tms-line-limit"; 3],
+            "{:?}",
+            d.issues
+        );
+        assert_eq!(
+            d.issues[0].problem,
+            ComposeProblem::LineLimit { index: 5, rank: 4 }
+        );
+        let shown = hardware_indices(&d, &bad, |_| true);
+        assert_eq!(shown.get(Point::new(1, 0)), Some(0));
+        let diags = issue_diagnostics(&d.issues, loc);
+        assert_eq!(diags.len(), 2, "une erreur par ligne");
+        assert_eq!(diags[0].location.region, Some(Rect::new(1, 0, 2, 1)));
+        // Le même plan monté parmi les 4 premiers : affiché.
+        let front = LayerStack::new([plan(5), plan(1), plan(2), plan(3), plan(4)]);
+        assert!(decompose_frame(TMS, &front, &bad).issues.is_empty());
+        // Réparation : pixels perdus rendus transparents.
+        let out = repair(TMS, &stack, &bad).unwrap();
+        assert_eq!(out.changed, 3);
+        assert!(decompose_frame(TMS, &stack, &out.frame).issues.is_empty());
+    }
+
+    #[test]
+    fn tms_stack_rules() {
+        let loc = Location::default();
+        assert!(stack_diagnostics(TMS, &LayerStack::new([plan(1), plan(32)]), loc).is_empty());
+        let zero = stack_diagnostics(TMS, &LayerStack::new([plan(0)]), loc);
+        assert_eq!(zero.len(), 1);
+        assert_eq!(zero[0].code, "compose.stack");
+        let big = stack_diagnostics(TMS, &LayerStack::new([plan(33)]), loc);
+        assert_eq!(big[0].code, "compose.stack");
+        // Couche C64 dans un mode TMS9918A, et inversement : refusées.
+        let foreign = stack_diagnostics(TMS, &LayerStack::new([hires(1)]), loc);
+        assert!(foreign.iter().any(|d| d.code == "compose.stack"));
+        let foreign = stack_diagnostics(RULE, &LayerStack::new([plan(1)]), loc);
+        assert!(foreign.iter().any(|d| d.code == "compose.stack"));
+        // 33 plans : trop de sprites matériels.
+        let many = LayerStack::new((1..=33).map(plan));
+        assert!(
+            stack_diagnostics(TMS, &many, loc)
+                .iter()
+                .any(|d| d.code == "compose.stack" && d.severity == Severity::Error)
+        );
+        // Pas de peinture par paires.
+        let before = tms_frame(&[]);
+        let mut after = tms_frame(&[&[1]]);
+        assert_eq!(
+            snap_pairs(TMS, &LayerStack::new([plan(1)]), &before, &mut after),
+            0
+        );
+    }
+
+    #[test]
+    fn tms_index_without_plane_is_reported_and_set_layers_erases_it() {
+        let stack = LayerStack::new([plan(1), plan(2)]);
+        let f = tms_frame(&[&[1, 2, 7, 32]]);
+        let d = decompose_frame(TMS, &stack, &f);
+        assert_eq!(codes(&d), vec!["compose.no-layer", "compose.no-layer"]);
+        let mut s = Sprite::new("s", Size::new(16, 16), 0).unwrap();
+        s.animations[0].frames[0] = f;
+        // Index 7 et 32 sans plan, index 2 retiré : trois pixels effacés.
+        assert_eq!(set_layers(TMS, &mut s, LayerStack::new([plan(1)])), 3);
+        // Pile par défaut (plan 1) : enregistrée comme sprite simple.
+        assert_eq!(s.layers, None);
+        assert_eq!(
+            set_layers(TMS, &mut s, LayerStack::new([plan(2), plan(1)])),
+            0
+        );
+        assert!(s.layers.is_some());
+        assert_eq!(
+            channels(find_mode("msx1", "hw-composite").unwrap().1, &s),
+            2
+        );
+    }
+
+    #[test]
+    fn tms_decompose_builds_msx1_planes_with_attribute_colours() {
+        for machine in ["msx1", "ti99"] {
+            let (_, mode) = find_mode(machine, "hw-composite").unwrap();
+            let mut p = Project::new(
+                "t",
+                machine,
+                "hw-composite",
+                default_palette(mode),
+                Size::new(8, 8),
+                0,
+            )
+            .unwrap();
+            let s = &mut p.sheets[0].sprites[0];
+            s.layers = Some(LayerStack::new([plan(2), plan(1)]));
+            s.own_colors.insert(2, HwColor(13));
+            s.animations[0].frames[0].pixels.set(Point::new(7, 7), 2);
+            let sprite = p.sheets[0].sprites[0].clone();
+            let layers = decompose(
+                mode,
+                &p,
+                &sprite,
+                &sprite.animations[0].frames[0],
+                Location::default(),
+            )
+            .unwrap();
+            assert_eq!(layers.len(), 2);
+            assert!(layers.iter().all(|l| l.mode.id == "hw-sprite"));
+            assert_eq!(layers[0].palette.entries, vec![HwColor(0), HwColor(13)]);
+            assert_eq!(layers[1].palette.entries, vec![HwColor(0), HwColor(15)]);
+            assert_eq!(layers[0].frame.pixels.get(Point::new(7, 7)), Some(1));
+            assert_eq!(layers[1].frame.pixels.get(Point::new(7, 7)), Some(0));
+        }
+    }
+
+    #[test]
+    fn manual_figure_vector_tms() {
+        // Vecteur de la figure « plans superposés » du manuel utilisateur
+        // (`docs/user-manual/figures/tms-plans.tex`) : trois plans, image
+        // valide, chaque pixel dans un seul plan.
+        let stack = LayerStack::new([plan(1), plan(2), plan(3)]);
+        let f = tms_frame(&[
+            &[0, 0, 1, 1, 1, 1, 0, 0],
+            &[0, 1, 2, 2, 2, 2, 1, 0],
+            &[1, 2, 3, 2, 2, 3, 2, 1],
+            &[1, 2, 2, 2, 2, 2, 2, 1],
+            &[1, 2, 3, 3, 3, 3, 2, 1],
+            &[0, 1, 2, 2, 2, 2, 1, 0],
+            &[0, 0, 1, 1, 1, 1, 0, 0],
+        ]);
+        let d = decompose_frame(TMS, &stack, &f);
+        assert!(d.issues.is_empty());
+        let count = |l: usize| {
+            d.layers[l]
+                .frame
+                .pixels
+                .data()
+                .iter()
+                .filter(|&&v| v == 1)
+                .count()
+        };
+        assert_eq!((count(0), count(1), count(2)), (18, 20, 6));
+        assert_eq!(hardware_indices(&d, &f, |_| true), f.pixels);
+    }
+
     fn arb_stack() -> impl Strategy<Value = LayerStack> {
         // Couche multicolore présente ou non, à une position quelconque,
         // 0 à 3 couches haute résolution de rangs distincts.
@@ -1134,6 +1537,28 @@ mod tests {
             }
             let fixed = repair(RULE, &stack, &f).map_or(f, |r| r.frame);
             let d2 = decompose_frame(RULE, &stack, &fixed);
+            prop_assert!(d2.issues.is_empty(), "{:?}", d2.issues);
+            prop_assert_eq!(hardware_indices(&d2, &fixed, |_| true), fixed.pixels);
+        }
+
+        /// Même propriété pour les plans du TMS9918A (1 à 6 plans de rangs
+        /// distincts dans un ordre quelconque, index 0 à 8).
+        #[test]
+        fn tms_hardware_image_equals_valid_composed_image(
+            slots in prop::sample::subsequence((1u8..=8).collect::<Vec<_>>(), 1..=6).prop_shuffle(),
+            seed in prop::collection::vec(0u32..9, 16 * 16),
+        ) {
+            let stack = LayerStack::new(slots.into_iter().map(plan));
+            let f = Frame::from_parts(
+                Raster::from_fn(Size::new(16, 16), |p| seed[(p.y * 16 + p.x) as usize]).unwrap(),
+                None,
+            ).unwrap();
+            let d = decompose_frame(TMS, &stack, &f);
+            if d.issues.is_empty() {
+                prop_assert_eq!(hardware_indices(&d, &f, |_| true), f.pixels.clone());
+            }
+            let fixed = repair(TMS, &stack, &f).map_or(f, |r| r.frame);
+            let d2 = decompose_frame(TMS, &stack, &fixed);
             prop_assert!(d2.issues.is_empty(), "{:?}", d2.issues);
             prop_assert_eq!(hardware_indices(&d2, &fixed, |_| true), fixed.pixels);
         }

@@ -1488,3 +1488,21 @@ msgstr "New sprite made of several overlaid hardware sprites (layers)"
 
 msgid "Couches"
 msgstr "Layers"
+
+msgid "{k} sprite(s) sur {max}, et {k} sprite(s) sur chacune des lignes de l'objet ; le VDP en affiche {line} par ligne : {} objet(s) de ce type côte à côte"
+msgstr "{k} sprite(s) out of {max}, and {k} sprite(s) on each line of the object; the VDP shows {line} per line: {} object(s) of this kind side by side"
+
+msgid "Le VDP n'affiche que {line} sprites par ligne et tous les plans de l'objet couvrent les mêmes lignes."
+msgstr "The VDP shows only {line} sprites per line, and all planes of the object cover the same lines."
+
+msgid "Le plan du haut est devant : il reçoit le plus petit numéro de sprite. Chaque pixel appartient à un seul plan, d'une seule couleur ; l'ordre ne compte que si l'objet a plus de 4 plans : le VDP n'affiche que les 4 premiers sprites d'une ligne."
+msgstr "The top plane is in front: it gets the lowest sprite number. Each pixel belongs to a single plane, of a single colour; the order only matters if the object has more than 4 planes: the VDP shows only the first 4 sprites of a line."
+
+msgid "+ Plan"
+msgstr "+ Plane"
+
+msgid "jamais affiché"
+msgstr "never shown"
+
+msgid "Montre ce que le VDP TMS9918A affichera (4 sprites par ligne) ; un pixel surligné en magenta ne peut pas être représenté (voir les diagnostics)."
+msgstr "Shows what the TMS9918A VDP will display (4 sprites per line); a pixel highlighted in magenta cannot be represented (see the diagnostics)."

@@ -4422,3 +4422,36 @@ msgstr "high resolution, $D01C bit set to 0"
 
 msgid "projet v3 : objet attendu"
 msgstr "v3 project: object expected"
+
+msgid "sprite « {} » : couche étrangère au C64"
+msgstr "sprite \"{}\": layer foreign to the C64"
+
+msgid "Mode composé : chaque frame donne un motif par plan, du plan de devant (plus petit numéro de sprite, prioritaire sur le TMS9918A) à celui de derrière ; chaque plan est encodé comme un sprite simple (bit 1 = couleur du plan)."
+msgstr "Composite mode: each frame gives one pattern per plane, from the front plane (lowest sprite number, highest priority on the TMS9918A) to the back one; each plane is encoded as a simple sprite (bit 1 = plane colour)."
+
+msgid "  frame #{i:<3} {:<32} décalage {offset:>6} (0x{offset:04X}), {n} octets ; numéros de motif des plans (devant d'abord) : {list}"
+msgstr "  frame #{i:<3} {:<32} offset {offset:>6} (0x{offset:04X}), {n} bytes; pattern numbers of the planes (front first): {list}"
+
+msgid "attention : {} octets de motifs, la table des générateurs de sprites n'en contient que 2048 (256 motifs 8×8 ou 64 motifs 16×16) : charger les frames par parties"
+msgstr "warning: {} bytes of patterns, the sprite generator table holds only 2048 (256 8×8 or 64 16×16 patterns): load the frames in parts"
+
+msgid "sprite « {} » : {n} plan(s) = plans de sprites n à n+{} (n = premier plan utilisé, 0 à {}) ; chaque frame = {n} motif(s) consécutif(s), plan de devant d'abord."
+msgstr "sprite \"{}\": {n} plane(s) = sprite planes n to n+{} (n = first plane used, 0 to {}); each frame = {n} consecutive pattern(s), front plane first."
+
+msgid "  couche {r} → plan n+{r} : {} ; couleur (octet 3 de l'attribut, bits 3–0) = {}"
+msgstr "  layer {r} → plane n+{r}: {}; colour (attribute byte 3, bits 3–0) = {}"
+
+msgid "  table d'attributs (4 octets par plan, en &1B00 sur MSX1) : octet 0 = Y − 1, octet 1 = X, octet 2 = numéro de motif de la couche dans la frame, octet 3 = couleur (bit 7 EC) ; même Y, même X et même bit EC pour tous les plans de l'objet ; taille et agrandissement globaux (registre 1)."
+msgstr "  attribute table (4 bytes per plane, at &1B00 on MSX1): byte 0 = Y − 1, byte 1 = X, byte 2 = pattern number of the layer in the frame, byte 3 = colour (bit 7 EC); same Y, same X and same EC bit for all planes of the object; size and magnification are global (register 1)."
+
+msgid "  attention : {n} plans sur chaque ligne de l'objet ; le VDP n'affiche que {per_line} sprites par ligne : seules les couches 0 à {} (plans n+0 à n+{}) sont affichées"
+msgstr "  warning: {n} planes on each line of the object; the VDP shows only {per_line} sprites per line: only layers 0 to {} (planes n+0 to n+{}) are shown"
+
+msgid "Disposition des index du mode composé : 0 transparent ; k = plan k (couleur d'attribut propre). Limite : 4 sprites par ligne, plans des autres objets compris ; un Y de 208 (&D0) arrête la lecture de la table d'attributs."
+msgstr "Index layout of the composite mode: 0 transparent; k = plane k (own attribute colour). Limit: 4 sprites per line, planes of other objects included; a Y of 208 (&D0) stops reading the attribute table."
+
+msgid "exemple.asm : {shown} objet(s) composé(s) affiché(s), {} plan(s) ; plans d'un objet à la même position (plan de devant d'abord), au plus 4 plans par rangée (4 sprites par ligne)."
+msgstr "exemple.asm: {shown} composite object(s) shown, {} plane(s); planes of an object at the same position (front plane first), at most 4 planes per row (4 sprites per line)."
+
+msgid "sprite « {} » : sprite composé de {} plans ; l'export BASIC des sprites composés n'est pas encore disponible (tranche 6 de la proposition) : utiliser msx1-patterns, qui produit un motif par plan et décrit les attributs dans le manifeste"
+msgstr "sprite \"{}\": composite sprite of {} planes; BASIC export of composite sprites is not available yet (slice 6 of the proposal): use msx1-patterns, which produces one pattern per plane and describes the attributes in the manifest"

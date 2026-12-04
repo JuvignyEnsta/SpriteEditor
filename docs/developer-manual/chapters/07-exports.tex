@@ -48,7 +48,9 @@ section~\ref{sec:sprite-verify}) :
     agrandissements ×1, ×2, ×4 ;
   \item \code{msx1-patterns}, \code{msx1-rom}, \code{msx2-sprites},
     \code{msx2-rom} : msxec 20241224 \emph{et} openMSX 19.1 (C-BIOS), y compris
-    la combinaison OU ; le TI-99/4A, qui partage l'exporteur
+    la combinaison OU et, pour \code{msx1-patterns} et \code{msx1-rom}, les
+    sprites composés \code{hw-composite} (4~décembre 2026, cible
+    \code{msx1-composite}, limite de 4 sprites par ligne comprise) ; le TI-99/4A, qui partage l'exporteur
     \code{msx1-patterns}, n'a pas été émulé ; depuis le 26~novembre 2026,
     \code{msx2-sprites} et \code{msx2-rom} sont aussi exécutés sur MSX2+
     (openMSX, C-BIOS MSX2+) et sur turbo~R (openMSX, Panasonic FS-A1GT),
@@ -376,8 +378,8 @@ compatible (section~\ref{sec:codegen}).
   \code{oric-asm} & idem & \code{oric\_draw.s} (routine 6502), \code{base.ohr} (première frame), \code{exemple.s} (→ \code{exemple.tap}) ; \code{EmulatorVerified} (jalon~4) \\
   \code{vga-linear} & \code{pc-vga/sw-mode13h} & \code{base\_<sprite>.vgs} par sprite, \code{base.pal} (768 octets, premier sprite) ; \code{EmulatorVerified} (jalon~5, section~\ref{sec:exp-vga}) \\
   \code{vga-asm} & idem & \code{vga\_draw.s} (routine x86), \code{base.vgs} (première frame), \code{base.pal}, \code{exemple.s} (→ \code{exemple.com}) ; \code{EmulatorVerified} (jalon~5) \\
-  \code{msx1-patterns} & \code{msx1/hw-sprite}, \code{ti99/hw-sprite} & \code{base.pat} ; \code{EmulatorVerified} (MSX1), \code{TestedByVectors} pour \code{ti99} (\code{status\_for}) \\
-  \code{msx1-rom} & \code{msx1/hw-sprite} & \code{base.pat}, \code{exemple.asm} (→ \code{exemple.rom}, 16~Ko) ; \code{EmulatorVerified} (jalon~3) \\
+  \code{msx1-patterns} & \code{msx1/hw-sprite}, \code{hw-composite}, \code{ti99/hw-sprite}, \code{hw-composite} & \code{base.pat} (mode composé : un motif par plan, section~\ref{sec:compose-tms}) ; \code{EmulatorVerified} (MSX1), \code{TestedByVectors} pour \code{ti99} (\code{status\_for}) \\
+  \code{msx1-rom} & \code{msx1/hw-sprite}, \code{hw-composite} & \code{base.pat}, \code{exemple.asm} (→ \code{exemple.rom}, 16~Ko ; mode composé : plans superposés, \code{composite\_rom\_layout}) ; \code{EmulatorVerified} (jalon~3) \\
   \code{msx2-sprites} & \code{msx2/hw-sprite-m2} ; même mode sur \code{msx2plus} et \code{msx-turbo-r} (ADR-045) & \code{base.pat} (motifs), \code{base.col} (16 octets par frame), \code{base.pal} (2 octets par entrée de la palette du premier sprite, au plus 32) ; mêmes octets sur les trois machines ; \code{EmulatorVerified} (MSX2, MSX2+ et turbo~R) \\
   \code{msx2-rom} & idem & \code{base.pat}, \code{base.col}, \code{base.pal}, \code{exemple.asm} (→ \code{exemple.rom}) ; \code{EmulatorVerified} (jalon~3 ; MSX2+ et turbo~R le 26~novembre 2026) \\
   \code{msx-basic-}\allowbreak\code{sprites} & \code{msx1/hw-sprite} ; \code{hw-sprite-m2} du MSX2, du MSX2+ et du turbo~R (28~novembre 2026) & \code{base.bas} (MSX-BASIC : \code{SCREEN m,t}, chargeur des \code{DATA} vers \code{SPRITE\$(motif)} et, en mode~2, \code{C\$(motif)} ; palette par \code{COLOR=} ; exemple), \code{base.dsk} (720~Ko FAT12 : \code{AUTOEXEC.BAS}, \code{SPRITES.BAS}) ; options (tableau~\ref{tab:msx-basic-options}) ; \code{EmulatorVerified} (section~\ref{sec:basic-msx-archi}) \\

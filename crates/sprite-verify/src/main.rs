@@ -13,6 +13,9 @@
 //!   cpcec ;
 //! - `msx1`, `msx2`, `msx2-or` : exports MSX dans msxec **et** openMSX
 //!   (voir [`msxemu`]) ; `msx2-or` vérifie la combinaison OU (bit CC) ;
+//! - `msx1-composite` : sprites composés du TMS9918A (plans superposés,
+//!   cartouche `msx1-rom` composée et limite de 4 sprites par ligne, motif
+//!   vide compris), msxec et openMSX ;
 //! - `msx2-sw` : `msx2-bitmap` + `msx2_bmp_draw`, SCREEN 5 à 8 dans openMSX
 //!   (C-BIOS MSX2) ;
 //! - `msx2plus` : SCREEN 12 (YJK) dans openMSX (C-BIOS MSX2+) ;
@@ -88,6 +91,7 @@ mod dai_basic;
 mod enterprise;
 mod ep_basic;
 mod msx;
+mod msx1_composite;
 mod msx2_sw;
 mod msx2plus;
 mod msx2plus_yae;
@@ -441,10 +445,17 @@ fn main() -> ExitCode {
             details: vec![format!("erreur : {e}")],
         }));
     }
+    if what == "msx1-composite" || what == "all" {
+        results.push(msx1_composite::run().unwrap_or_else(|e| Outcome {
+            name: "msx1-composite",
+            ok: false,
+            details: vec![format!("erreur : {e}")],
+        }));
+    }
     capture::shutdown();
     if results.is_empty() {
         eprintln!(
-            "usage : sprite-verify [spectrum|zx-basic|zx-boriel|c64|c64-composite|c64-basic|cpc|cpc-basic|cpcplus|msx1|msx-basic|msx-basic-bitmap|msx2|msx2-or|msx2-sw|msx2plus|turbor|sam|sam-basic|amiga|aga|amiga-sw|apple2|a2-basic|apple2gs|archimedes|dai|dai-basic|enterprise|ep-basic|rp6502|rp6502-basic|atari|next|oric|oric-basic|ql|ql-basic|thomson|thomson-basic|vga|all]"
+            "usage : sprite-verify [spectrum|zx-basic|zx-boriel|c64|c64-composite|c64-basic|cpc|cpc-basic|cpcplus|msx1|msx1-composite|msx-basic|msx-basic-bitmap|msx2|msx2-or|msx2-sw|msx2plus|turbor|sam|sam-basic|amiga|aga|amiga-sw|apple2|a2-basic|apple2gs|archimedes|dai|dai-basic|enterprise|ep-basic|rp6502|rp6502-basic|atari|next|oric|oric-basic|ql|ql-basic|thomson|thomson-basic|vga|all]"
         );
         return ExitCode::from(2);
     }

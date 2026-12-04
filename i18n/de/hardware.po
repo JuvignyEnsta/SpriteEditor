@@ -1522,8 +1522,6 @@ msgstr "kein änderbarer Eintrag echt zwischen den beiden Enden"
 msgid "Haute résolution {slot}"
 msgstr "Hochauflösend {slot}"
 
-msgid "couche « {w} » inconnue (attendu : mc ou hires1 à hires7)"
-msgstr "unbekannte Ebene „{w}“ (erwartet: mc oder hires1 bis hires7)"
 
 msgid "le mode {} n'a pas de sprites composés"
 msgstr "Modus {} hat keine zusammengesetzten Sprites"
@@ -1626,3 +1624,63 @@ msgstr "„{}“ verlangt $D025 = {} und $D026 = {}, aber „{}“ verlangt {} u
 
 msgid "donner les mêmes couleurs partagées (entrées 1 et 3) aux sprites multicolores de la scène"
 msgstr "den Mehrfarben-Sprites der Szene dieselben geteilten Farben geben (Einträge 1 und 3)"
+
+msgid "Plan {slot}"
+msgstr "Ebene {slot}"
+
+msgid "couche « {w} » inconnue (attendu : mc ou hires1 à hires7 sur le C64, plan1 à plan32 sur le TMS9918A)"
+msgstr "unbekannte Ebene „{w}“ (erwartet: mc oder hires1 bis hires7 auf dem C64, plan1 bis plan32 auf dem TMS9918A)"
+
+msgid "couche « {} » étrangère à la technique de ce mode"
+msgstr "Ebene „{}“ gehört nicht zur Technik dieses Modus"
+
+msgid "{} plans pour {max_sprites} sprites matériels : chaque plan est un sprite du VDP"
+msgstr "{} Ebenen für {max_sprites} Hardware-Sprites: Jede Ebene ist ein Sprite des VDP"
+
+msgid "rang de plan {slot} hors de 1 à {max_sprites}"
+msgstr "Ebenenrang {slot} außerhalb von 1 bis {max_sprites}"
+
+msgid "{} plans : l'objet occupe {} sprites sur chacune de ses lignes, mais le VDP n'en affiche que {per_line} par ligne ; seuls les {per_line} premiers plans de la pile (devant) seront affichés"
+msgstr "{} Ebenen: Das Objekt belegt {} Sprites auf jeder seiner Zeilen, aber der VDP zeigt nur {per_line} pro Zeile; nur die ersten {per_line} Ebenen des Stapels (vorne) werden angezeigt"
+
+msgid "ligne {} : {count} pixel(s) de plans non affichés ; premier : pixel {} (index {index}, plan placé en position {} de la pile) — le VDP n'affiche que 4 sprites par ligne et tous les plans de l'objet couvrent les mêmes lignes"
+msgstr "Zeile {}: {count} Pixel nicht angezeigter Ebenen; erstes: Pixel {} (Index {index}, Ebene an Position {} des Stapels) — der VDP zeigt nur 4 Sprites pro Zeile, und alle Ebenen des Objekts belegen dieselben Zeilen"
+
+msgid "{beyond} pixel(s) de plans non affichés (au-delà de 4 sprites par ligne) rendus transparents"
+msgstr "{beyond} Pixel nicht angezeigter Ebenen (über 4 Sprites pro Zeile hinaus) transparent gemacht"
+
+msgid "recréer les couches dans le dialogue « Couches… »"
+msgstr "die Ebenen im Dialog „Ebenen…“ neu anlegen"
+
+msgid "retirer des plans"
+msgstr "Ebenen entfernen"
+
+msgid "recréer le plan dans le dialogue « Couches… »"
+msgstr "die Ebene im Dialog „Ebenen…“ neu anlegen"
+
+msgid "garder 4 plans au plus (le multiplexage par alternance d'images n'est pas géré)"
+msgstr "höchstens 4 Ebenen behalten (Multiplexing durch abwechselnde Bilder wird nicht unterstützt)"
+
+msgid "monter ce plan parmi les 4 premiers de la pile, repeindre ces pixels avec un des 4 premiers plans, ou réparer (pixels rendus transparents)"
+msgstr "diese Ebene unter die ersten 4 des Stapels verschieben, diese Pixel mit einer der ersten 4 Ebenen neu malen oder reparieren (Pixel werden transparent)"
+
+msgid "{restacked} sprite(s) composé(s) ramené(s) à la pile par défaut : la technique de composition du mode cible est différente"
+msgstr "{restacked} zusammengesetzte(r) Sprite(s) auf den Standardstapel zurückgesetzt: Die Kompositionstechnik des Zielmodus ist anders"
+
+msgid "{pairs_fixed} pixel(s) hors du plan du sprite rendus transparents"
+msgstr "{pairs_fixed} Pixel außerhalb der Ebene des Sprites transparent gemacht"
+
+msgid "{merged} sprite(s) de plusieurs plans réduit(s) à une seule couleur (celle du plan le plus utilisé) : un sprite simple n'a qu'une couleur"
+msgstr "{merged} Sprite(s) aus mehreren Ebenen auf eine einzige Farbe reduziert (die der meistgenutzten Ebene): Ein einfacher Sprite hat nur eine Farbe"
+
+msgid "conversion sans perte : même VDP TMS9918A, mêmes plans"
+msgstr "verlustfreie Konvertierung: gleicher VDP TMS9918A, gleiche Ebenen"
+
+msgid "conversion sans perte : chaque sprite devient un plan unique (index 1)"
+msgstr "verlustfreie Konvertierung: Jeder Sprite wird eine einzige Ebene (Index 1)"
+
+msgid "Sprites matériels composés (plans monochromes superposés)"
+msgstr "Zusammengesetzte Hardware-Sprites (übereinanderliegende einfarbige Ebenen)"
+
+msgid "Index 0 transparent ; index k = plan k (couleur d'attribut propre, 1–15). Chaque plan est un sprite matériel monochrome, le plus petit numéro devant ; même position, même taille et même agrandissement pour tous les plans. Un objet de N plans occupe N sprites sur chacune de ses lignes : le VDP n'en affiche que 4 par ligne."
+msgstr "Index 0 transparent; Index k = Ebene k (eigene Attributfarbe, 1–15). Jede Ebene ist ein einfarbiger Hardware-Sprite, die kleinste Nummer vorn; gleiche Position, gleiche Größe und gleiche Vergrößerung für alle Ebenen. Ein Objekt aus N Ebenen belegt N Sprites auf jeder seiner Zeilen: Der VDP zeigt nur 4 pro Zeile."

@@ -4422,3 +4422,36 @@ msgstr "hochauflösend, Bit in $D01C auf 0"
 
 msgid "projet v3 : objet attendu"
 msgstr "Projekt v3: Objekt erwartet"
+
+msgid "sprite « {} » : couche étrangère au C64"
+msgstr "Sprite „{}“: dem C64 fremde Ebene"
+
+msgid "Mode composé : chaque frame donne un motif par plan, du plan de devant (plus petit numéro de sprite, prioritaire sur le TMS9918A) à celui de derrière ; chaque plan est encodé comme un sprite simple (bit 1 = couleur du plan)."
+msgstr "Zusammengesetzter Modus: Jeder Frame ergibt ein Muster pro Ebene, von der vorderen Ebene (kleinste Sprite-Nummer, Vorrang auf dem TMS9918A) bis zur hinteren; jede Ebene wird wie ein einfacher Sprite kodiert (Bit 1 = Farbe der Ebene)."
+
+msgid "  frame #{i:<3} {:<32} décalage {offset:>6} (0x{offset:04X}), {n} octets ; numéros de motif des plans (devant d'abord) : {list}"
+msgstr "  Frame #{i:<3} {:<32} Offset {offset:>6} (0x{offset:04X}), {n} Bytes; Musternummern der Ebenen (vordere zuerst): {list}"
+
+msgid "attention : {} octets de motifs, la table des générateurs de sprites n'en contient que 2048 (256 motifs 8×8 ou 64 motifs 16×16) : charger les frames par parties"
+msgstr "Achtung: {} Bytes Muster, die Sprite-Generatortabelle fasst nur 2048 (256 Muster 8×8 oder 64 Muster 16×16): Frames in Teilen laden"
+
+msgid "sprite « {} » : {n} plan(s) = plans de sprites n à n+{} (n = premier plan utilisé, 0 à {}) ; chaque frame = {n} motif(s) consécutif(s), plan de devant d'abord."
+msgstr "Sprite „{}“: {n} Ebene(n) = Sprite-Ebenen n bis n+{} (n = erste verwendete Ebene, 0 bis {}); jeder Frame = {n} aufeinanderfolgende(s) Muster, vordere Ebene zuerst."
+
+msgid "  couche {r} → plan n+{r} : {} ; couleur (octet 3 de l'attribut, bits 3–0) = {}"
+msgstr "  Ebene {r} → Sprite-Ebene n+{r}: {}; Farbe (Attributbyte 3, Bits 3–0) = {}"
+
+msgid "  table d'attributs (4 octets par plan, en &1B00 sur MSX1) : octet 0 = Y − 1, octet 1 = X, octet 2 = numéro de motif de la couche dans la frame, octet 3 = couleur (bit 7 EC) ; même Y, même X et même bit EC pour tous les plans de l'objet ; taille et agrandissement globaux (registre 1)."
+msgstr "  Attributtabelle (4 Bytes pro Ebene, bei &1B00 auf dem MSX1): Byte 0 = Y − 1, Byte 1 = X, Byte 2 = Musternummer der Ebene im Frame, Byte 3 = Farbe (Bit 7 EC); gleiches Y, gleiches X und gleiches EC-Bit für alle Ebenen des Objekts; Größe und Vergrößerung sind global (Register 1)."
+
+msgid "  attention : {n} plans sur chaque ligne de l'objet ; le VDP n'affiche que {per_line} sprites par ligne : seules les couches 0 à {} (plans n+0 à n+{}) sont affichées"
+msgstr "  Achtung: {n} Ebenen auf jeder Zeile des Objekts; der VDP zeigt nur {per_line} Sprites pro Zeile: nur die Schichten 0 bis {} (Ebenen n+0 bis n+{}) werden angezeigt"
+
+msgid "Disposition des index du mode composé : 0 transparent ; k = plan k (couleur d'attribut propre). Limite : 4 sprites par ligne, plans des autres objets compris ; un Y de 208 (&D0) arrête la lecture de la table d'attributs."
+msgstr "Index-Belegung des zusammengesetzten Modus: 0 transparent; k = Ebene k (eigene Attributfarbe). Grenze: 4 Sprites pro Zeile, Ebenen anderer Objekte eingeschlossen; ein Y von 208 (&D0) beendet das Lesen der Attributtabelle."
+
+msgid "exemple.asm : {shown} objet(s) composé(s) affiché(s), {} plan(s) ; plans d'un objet à la même position (plan de devant d'abord), au plus 4 plans par rangée (4 sprites par ligne)."
+msgstr "exemple.asm: {shown} zusammengesetzte(s) Objekt(e) angezeigt, {} Ebene(n); Ebenen eines Objekts an derselben Position (vordere Ebene zuerst), höchstens 4 Ebenen pro Reihe (4 Sprites pro Zeile)."
+
+msgid "sprite « {} » : sprite composé de {} plans ; l'export BASIC des sprites composés n'est pas encore disponible (tranche 6 de la proposition) : utiliser msx1-patterns, qui produit un motif par plan et décrit les attributs dans le manifeste"
+msgstr "Sprite „{}“: aus {} Ebenen zusammengesetzter Sprite; der BASIC-Export zusammengesetzter Sprites ist noch nicht verfügbar (Abschnitt 6 des Vorschlags): msx1-patterns verwenden, das ein Muster pro Ebene erzeugt und die Attribute im Manifest beschreibt"

@@ -877,4 +877,55 @@ mod tests {
         .unwrap();
         assert_eq!(a, b);
     }
+
+    /// TMS9918A : l'aperçu matériel n'affiche pas un 5e plan (4 sprites par
+    /// ligne) et surligne ses pixels ; masquer un plan n'en promeut aucun.
+    #[test]
+    fn tms_hardware_preview_drops_the_fifth_plane() {
+        use sprite_core::{LayerKind, LayerStack};
+        let (_, mode) = find_mode("msx1", "hw-composite").unwrap();
+        let mut p = Project::new(
+            "t",
+            "msx1",
+            "hw-composite",
+            default_palette(mode),
+            Size::new(8, 8),
+            0,
+        )
+        .unwrap();
+        p.sheets[0].sprites[0].layers = Some(LayerStack::new(
+            (1..=5).map(|slot| LayerKind::TmsPlane { slot }),
+        ));
+        let f = &mut p.sheets[0].sprites[0].animations[0].frames[0];
+        f.pixels.set(Point::new(0, 0), 1);
+        f.pixels.set(Point::new(1, 0), 5);
+        let before = p.clone();
+        let ctx = ColorContext::for_sprite(mode, &p, &p.sheets[0].sprites[0]);
+        let plain = view(&p, mode, LayerView::default());
+        assert_eq!(plain.get(1, 0), Some(ctx.rgba(5)));
+        let hw = view(
+            &p,
+            mode,
+            LayerView {
+                hidden: 0,
+                hardware: true,
+            },
+        );
+        assert_eq!(hw.get(0, 0), Some(ctx.rgba(1)));
+        assert_eq!(hw.get(1, 0), Some(Rgba8::BLACK.blend(MISMATCH_COLOR, 0.6)));
+        let hidden_first = view(
+            &p,
+            mode,
+            LayerView {
+                hidden: 1,
+                hardware: true,
+            },
+        );
+        assert_eq!(hidden_first.get(0, 0), Some(Rgba8::BLACK));
+        assert_eq!(
+            hidden_first.get(1, 0),
+            Some(Rgba8::BLACK.blend(MISMATCH_COLOR, 0.6))
+        );
+        assert_eq!(p, before);
+    }
 }

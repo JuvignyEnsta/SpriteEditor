@@ -1488,3 +1488,21 @@ msgstr "Neues Sprite aus mehreren überlagerten Hardware-Sprites (Ebenen)"
 
 msgid "Couches"
 msgstr "Ebenen"
+
+msgid "{k} sprite(s) sur {max}, et {k} sprite(s) sur chacune des lignes de l'objet ; le VDP en affiche {line} par ligne : {} objet(s) de ce type côte à côte"
+msgstr "{k} Sprite(s) von {max}, und {k} Sprite(s) auf jeder Zeile des Objekts; der VDP zeigt {line} pro Zeile: {} Objekt(e) dieser Art nebeneinander"
+
+msgid "Le VDP n'affiche que {line} sprites par ligne et tous les plans de l'objet couvrent les mêmes lignes."
+msgstr "Der VDP zeigt nur {line} Sprites pro Zeile, und alle Ebenen des Objekts belegen dieselben Zeilen."
+
+msgid "Le plan du haut est devant : il reçoit le plus petit numéro de sprite. Chaque pixel appartient à un seul plan, d'une seule couleur ; l'ordre ne compte que si l'objet a plus de 4 plans : le VDP n'affiche que les 4 premiers sprites d'une ligne."
+msgstr "Die oberste Ebene liegt vorn: Sie erhält die kleinste Sprite-Nummer. Jedes Pixel gehört zu genau einer Ebene mit einer einzigen Farbe; die Reihenfolge zählt nur, wenn das Objekt mehr als 4 Ebenen hat: Der VDP zeigt nur die ersten 4 Sprites einer Zeile."
+
+msgid "+ Plan"
+msgstr "+ Ebene"
+
+msgid "jamais affiché"
+msgstr "nie angezeigt"
+
+msgid "Montre ce que le VDP TMS9918A affichera (4 sprites par ligne) ; un pixel surligné en magenta ne peut pas être représenté (voir les diagnostics)."
+msgstr "Zeigt, was der VDP TMS9918A anzeigen wird (4 Sprites pro Zeile); ein magenta hervorgehobenes Pixel ist nicht darstellbar (siehe Diagnosen)."

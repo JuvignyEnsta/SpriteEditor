@@ -187,6 +187,47 @@ TMS9918A (variantes selon la source vidéo).
 - Source : TI VDP Programmer's Guide, §7 et §9
   <https://map.grauw.nl/resources/video/ti-vdp-programmers-guide.pdf>. Confiance haute.
 
+### [tms9918-composite] MSX1 et TI-99/4A — sprites composés de plans superposés (2026-12-04, ADR-056)
+
+Mode `hw-composite` de `msx1` (et de `ti99`, qui partage `msx1::MODES`) :
+un objet affiché par **plusieurs plans monochromes superposés**, un par
+couleur (proposition `docs/requirements/proposition-composition-sprites.md`,
+§ 2.4 et tranche 3).
+
+| Point | Valeur retenue | Source | Confiance |
+|---|---|---|---|
+| Priorité | le plan de plus petit numéro est devant : « Sprites with the smallest numbers have the highest priority » ; la couche de rang `r` (0 = devant) est destinée au plan `n + r` | MSX2 Technical Handbook, ch. 4 § 5.2.1 (règle héritée du TMS9918A ; même texte pour le mode 1) | haute ; **validé par émulateur** |
+| Limite par ligne | 4 sprites au plus par ligne de balayage, ceux de plus petit numéro (« up to 4 sprites are placed in their order priority ») ; le 5ᵉ lève 5S : « set to 1 when there are more than four sprites on any pixel line » | MSX2 Technical Handbook ch. 4 § 5.2.1 ; MSX Red Book ch. 2, *VDP Status Register* | haute ; **validé par émulateur** |
+| Comptage d'un sprite | un sprite compte sur **toutes les lignes de sa hauteur** (8 ou 16, ×2 si agrandi), même là où sa ligne de motif est vide | non écrit dans les documents consultés (le TI VDP Programmer's Guide n'a pas pu être lu : PDF scanné) ; **`sprite-verify msx1-composite`, cas 2** | **validé par émulateur** (msxec et openMSX 19.1 ; le cas départage la règle concurrente « seules les lignes de motif non vides comptent » : 51 pixels d'écart) ; non vérifié sur matériel |
+| Conséquence | tous les plans d'un objet ont le même Y et la même taille : un plan de rang ≥ 4 n'est **jamais** affiché ; pile de plus de 4 plans admise avec l'avertissement `compose.tms-per-line`, pixel d'un tel plan refusé (`compose.tms-line-limit`) | déduction des deux lignes précédentes | haute |
+| Couleur | une par plan, octet 3 de l'attribut (bits 3–0, code 0 transparent) ; propre au plan | Red Book ch. 2 ; [tms9918] ci-dessus | haute |
+| Taille, agrandissement | globaux (registre 1) : communs à tous les plans de tous les objets | Red Book ch. 2 | haute |
+| Pixels masqués | impossibles : chaque pixel de l'image composée appartient à un seul plan (pas d'équivalent de `compose.c64-hidden`) | construction | — |
+
+Décision : 33 index (0 transparent ; k = plan k, k = 1…32, rôle
+`PerSprite`) ; `CompositionRule::PriorityOverlay { max_sprites: 32,
+per_line: 4 }` ; jusqu'à 32 plans par objet (limite du VDP), dont seuls
+les 4 premiers de la pile peuvent être affichés. Le multiplexage (alterner
+les plans d'une image à l'autre pour dépasser 4 par ligne, au prix d'un
+scintillement) **n'est pas géré**. L'agrandissement n'est pas modélisé
+dans les scènes (information seulement, comme pour `hw-sprite`). Le rendu
+d'une scène affiche tous les sprites ; seul le diagnostic `scene.per-line`
+signale ceux que le VDP omettra.
+
+Vérification (2026-12-04) : `sprite-verify msx1-composite`, msxec 20241224
+`-m0` et openMSX 19.1 (C-BIOS MSX1). Cas 1 : cartouche `msx1-rom` exportée,
+objet A (plans 1, 2, 3) en (8, 8) et objet B (pile `plan2,plan1`) en
+(8, 32), capture comparée à l'image composée éditée : **0 pixel
+différent** dans les deux émulateurs. Cas 2 : motifs `msx1-patterns`, A
+(3 plans, pixels sur les 8 premières lignes du motif) en (40, 100), B
+(2 plans) en (48, 108) ; sur les lignes 108–115, cinq sprites couvrent la
+ligne : **0 pixel différent** avec la règle retenue dans les deux
+émulateurs (51 avec la règle concurrente) ; la validation de la scène
+équivalente signale `scene.per-line` sur y = 108, hauteur 8, exactement les
+lignes où le 5ᵉ plan disparaît. **TI-99/4A non émulé** (ni ROM ni
+infrastructure TI dans `sprite-verify`) : `msx1-patterns` y reste « validé
+par tests (vecteurs) ».
+
 ### [v9938] MSX2 — sprites en mode 2 (jalon 2)
 
 | Point | Valeur retenue | Confiance |
@@ -1899,7 +1940,7 @@ positions de la routine `sam_draw_masked` sont des colonnes d'octets
 ## Vérifications en émulateur (jalons 2 à 5)
 
 L'outil `sprite-verify` (`cargo run -p sprite-verify -- <cible>`, cibles
-`spectrum`, `c64`, `c64-composite`, `cpc`, `cpcplus`, `msx1`, `msx2`, `msx2-or`, `msx2plus`, `turbor`, `sam`,
+`spectrum`, `c64`, `c64-composite`, `cpc`, `cpcplus`, `msx1`, `msx1-composite`, `msx2`, `msx2-or`, `msx2plus`, `turbor`, `sam`,
 `amiga`, `aga`, `amiga-sw`, `archimedes`, `atari`, `next`, `oric`, `thomson`, `vga` ou `all`) exécute les exports dans de vrais émulateurs et compare
 l'écran pixel par pixel (ou octet par octet) à un modèle indépendant de
 l'écran attendu. Chaque vérification contrôle aussi que les données
@@ -1928,6 +1969,7 @@ rapport : `target/verify/<cible>/`. Résultats du **2026-11-22** :
 | `cpc-linear` + `cpc_draw_masked` (`cpc-asm`) | cpcec 20241224 | `.sna` (sjasmplus `SAVECPCSNA`) : mode, encres, fond, sprite masqué en deux positions dont une qui franchit une rangée de caractères (`+&C050`) ; capture X11 | **0 pixel différent** en modes 0, 1 et 2 |
 | `cpcplus-asic` + exemple `cpcplus-cpr` | cpcec (`-m3`, CPC 6128 Plus) | cartouche `.cpr` (sjasmplus `SAVECPR`) : déverrouillage ASIC, données en `&4000`, palette `&6422`, positions, agrandissement | **0 pixel différent** à ×1, ×2, ×4 |
 | `msx1-patterns` + exemple `msx1-rom` | msxec 20241224 (`-m0`) **et** openMSX 19.1 (C-BIOS MSX1) | cartouche ROM : Graphic 1, sprites 16×16, trois sprites dont deux superposés (priorité) | **0 pixel différent** dans les deux émulateurs |
+| `msx1-rom` et `msx1-patterns`, mode composé `hw-composite` (`sprite-verify msx1-composite`, 2026-12-04) | msxec 20241224 (`-m0`) **et** openMSX 19.1 (C-BIOS MSX1) | cas 1 : cartouche exportée, objets de 3 et 2 plans (pile permutée) ; cas 2 : 5 plans sur les lignes 108–115, règle « un sprite compte sur toute sa hauteur » | **0 pixel différent** dans les deux cas et les deux émulateurs ; règle concurrente : 51 pixels d'écart ; lignes = région `scene.per-line` |
 | `msx2-sprites` + exemple `msx2-rom` | msxec (`-m1`) **et** openMSX 19.1 (C-BIOS MSX2) | Graphic 4, sprites mode 2, une couleur par ligne, palette personnalisée (R#16, port `#9A`) | **0 pixel différent** dans les deux émulateurs |
 | `msx2-sprites`, combinaison OU (scène, bit CC) | openMSX 19.1 et msxec | scène de trois sprites dont un combiné (5 OU 10 = 15) ; comparaison avec `render_scene` | openMSX : **0 pixel différent** sur tout l'écran ; msxec : 0 écart sur les lignes avec sprite CC = 0, 85 pixels divergents ailleurs (voir [v9938]) |
 | `msx2plus-yjk` + `yjk_draw` (`msx2plus-rom`) | openMSX 19.1 (C-BIOS MSX2+, `HOME` jetable) | cartouche : SCREEN 12 par les registres du VDP, fond YJK (J = 3, K = −4), ligne 0 d'étalonnage (Y = 0…31, J = K = 0), sprite 32×24 (chrominance différente par groupe, groupes transparents) en trois positions dont deux qui se chevauchent ; capture brute, écran en (36, 14) ; niveaux 5 → 8 bits lus sur la ligne d'étalonnage | **0 pixel différent** (256×212) |

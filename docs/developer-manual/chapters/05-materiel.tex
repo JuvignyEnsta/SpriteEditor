@@ -430,9 +430,10 @@ par le validateur avec \code{project.unknown-mode} (test
     \code{cpc/sw-mode1} & 4 \code{Free} / 27 & \code{Mask} & \code{Aligned} 4, 320×200 & --- \\
     \code{cpc/sw-mode2} & 2 \code{Free} / 27 & \code{Mask} & \code{Aligned} 8, 640×200 & pixel 1:2 \\
     \code{msx1/hw-sprite} & 2 \code{Roles} / 16 & \code{Index(0)} & \code{OneOf} 8×8, 16×16 & 32 sprites, 4 par ligne, taille commune \\
+    \code{msx1/hw-composite} & 33 \code{Roles} / 16 & \code{Index(0)} & \code{OneOf} 8×8, 16×16 & plans superposés (\code{PriorityOverlay}, section~\ref{sec:compose-tms}) ; grille 8×8 \\
     \midrule
     \multicolumn{5}{@{}l}{\emph{Jalon 2} (\code{cpc-plus/…-x$n$} = \code{cpc-plus/hw-sprite-x$n$})} \\
-    \code{ti99/hw-sprite} & \multicolumn{4}{l}{\code{ti99::MODES = msx1::MODES} (même VDP TMS9918A, mêmes règles)} \\
+    \code{ti99/hw-sprite}, \code{hw-composite} & \multicolumn{4}{l}{\code{ti99::MODES = msx1::MODES} (même VDP TMS9918A, mêmes règles)} \\
     \code{msx2/hw-sprite-m2} & 16 \code{Free} / 512 & \code{Index(0)} & \code{OneOf} 8×8, 16×16 & \code{ColorsPerSpriteLine \{max: 1\}} ; 32 sprites, 8 par ligne, taille commune ; écran 256×212 \\
     \code{cpc-plus/…-x1} & 16 \code{Roles} / 4096 & \code{Index(0)} & \code{Fixed} 16×16 & pixel 1:2 ; 16 sprites, pas de limite par ligne ; écran 640×200 \\
     \code{cpc-plus/…-x2} & idem & idem & idem & pixel 1:1 ; écran 320×200 \\
@@ -4879,7 +4880,9 @@ Un \emph{sprite composé} est un sprite du projet affiché par plusieurs
 sprites matériels superposés, ses \emph{couches}. La première tranche
 (proposition \fichier{docs/requirements/proposition-composition-sprites.md})
 couvre le Commodore~64 : une couche multicolore au plus et des couches haute
-résolution, 8 couches en tout. Références : C.~Bauer, \emph{vic-ii.txt}
+résolution, 8 couches en tout ; la troisième, le TMS9918A du MSX1 et du
+TI-99/4A (plans monochromes superposés, ADR-056,
+section~\ref{sec:compose-tms}). Références du C64 : C.~Bauer, \emph{vic-ii.txt}
 \cite{vic-ii-bauer}, §~3.8 (priorité : « Sprite 0 has the highest and
 sprite 7 the lowest priority ») et C64-Wiki \cite{c64wiki-sprite} ; clé \code{c64-vic} de
 \fichier{docs/hardware/verification.md}.
@@ -4903,7 +4906,8 @@ couche. Les types sont dans \fichier{crates/sprite-core/src/layers.rs} :
 \code{C64Hires \{ slot \}} : index $3 + \mathit{slot}$, constante
 \code{C64\_HIRES\_BASE} = 3), \code{Layer \{ kind, name \}} et
 \code{LayerStack \{ layers \}}, ordonnée de l'avant vers l'arrière.
-\code{LayerStack::check} impose 1 à \code{MAX\_LAYERS} = 16 couches et
+\code{LayerStack::check} impose 1 à \code{MAX\_LAYERS} = 32 couches (les 32
+plans du TMS9918A) et
 qu'aucun index ne soit revendiqué par deux couches ; \code{Sprite::check}
 l'appelle. Le champ \code{Sprite::layers : Option<LayerStack>} vaut
 \code{None} pour un sprite simple ; dans un mode composé, \code{None}
@@ -4911,8 +4915,13 @@ signifie la pile par défaut (\code{compose::default\_stack} : une couche
 multicolore), si bien que \code{effective\_stack} renvoie toujours une pile.
 
 Côté profil, \code{ModeProfile::composition : Option<CompositionRule>}
-(\code{None} pour les 53 autres modes) porte la règle
-\code{CompositionRule::C64MulticolorHires \{ max\_sprites: 8 \}}. Le mode
+(\code{None} pour les 112 autres modes) porte la règle
+\code{CompositionRule::C64MulticolorHires \{ max\_sprites: 8 \}} (ou
+\code{PriorityOverlay}, section~\ref{sec:compose-tms}). Ses méthodes
+\code{max\_layers}, \code{max\_index} (10 au C64, 32 au TMS9918A),
+\code{admits(kind)} et \code{per\_line} (\code{None} au C64,
+\code{Some(4)} au TMS9918A) évitent de dupliquer ces constantes dans
+l'application et les exports. Le mode
 \code{c64/hw-composite} a 11 entrées à rôles fixes
 (\code{COMPOSITE\_ROLES} : transparent, partagé, propre, partagé, puis 7
 registres propres) et la palette par défaut
@@ -5023,13 +5032,115 @@ trois blocs dans VICE et compare la capture à l'image composée, à X = 160 et
 161. Les exports BASIC n'acceptent que les sprites d'une couche
 (\code{composite\_single\_layer}).
 
+\subsection{TMS9918A : plans monochromes superposés (ADR-056)}
+\label{sec:compose-tms}
+
+Troisième tranche (4~décembre 2026) : \code{msx1/hw-composite}, partagé par
+le TI-99/4A (\code{ti99::MODES = msx1::MODES}). Le TMS9918A n'a que des
+sprites monochromes ; un objet de plusieurs couleurs superpose un plan par
+couleur. Règles et références (clé \code{tms9918-composite} de
+\fichier{verification.md}) :
+\begin{enumerate}
+  \item 32 plans, priorité au plus petit numéro (\emph{MSX2 Technical
+    Handbook} \cite{msx2-th}, ch.~4 §~5.2.1 : « Sprites with the smallest
+    numbers have the highest priority ») ;
+  \item 4 sprites au plus par ligne de balayage, les suivants n'y sont pas
+    affichés et le drapeau 5S du registre d'état est levé (\emph{MSX Red
+    Book} \cite{msx-redbook}, \emph{VDP Status Register} : « set to 1 when
+    there are more than four sprites on any pixel line ») ;
+  \item un sprite compte sur toutes les lignes de sa hauteur, motif vide
+    compris : règle non écrite dans les documents lus, \textbf{vérifiée en
+    émulateur} (msxec et openMSX~19.1, cas~2 de
+    \code{sprite-verify msx1-composite}, qui distingue cette règle d'un
+    comptage limité aux lignes non vides : 0 écart contre 51) ;
+  \item taille et agrandissement globaux (registre~1).
+\end{enumerate}
+Comme tous les plans d'un objet ont le même Y et la même taille, un plan de
+rang $r \geq 4$ dans la pile n'est \textbf{jamais} affiché, quelle que soit
+la position de l'objet.
+
+\paragraph{Types.} \code{LayerKind::TmsPlane \{ slot \}} (1 à 32) possède
+l'index \code{slot} ; l'image composée a donc 33 index (0 transparent,
+\code{COMPOSITE\_ROLES} : 32 rôles \code{PerSprite}, la couleur de l'octet~3
+de l'attribut). \code{CompositionRule::PriorityOverlay \{ max\_sprites: 32,
+per\_line: 4 \}} (constantes \code{msx1::SPRITE\_COUNT} et
+\code{msx1::PER\_LINE}). La palette par défaut répète les couleurs 15, 8, 3,
+10, 5, 13, 7, 11, 2, 9, 4, 14, 6, 12, 1. Pile par défaut d'un sprite :
+\code{[plan1]} ; nouveau sprite composé de l'application :
+\code{[plan1, plan2]}. Le format de projet reste en version~4 : la variante
+\code{\{"TmsPlane": \{"slot": k\}\}} est additive (section~\ref{sec:migration-v4}).
+
+\paragraph{Décomposition.} \code{decompose\_tms} : un pixel d'index $k$ va
+dans le plan~$k$ (bit~1), les autres plans y sont transparents ; aucun pixel
+ne peut donc être masqué (pas d'équivalent de \code{Hidden}). Un pixel d'un
+plan de rang $\geq 4$ donne \code{ComposeProblem::LineLimit \{ index, rank
+\}} (\code{compose.tms-line-limit}, regroupé par ligne) ; le champ
+\code{LayerPixels::displayed} vaut \code{false} pour ces plans et
+\code{hardware\_indices} les ignore. Propriété testée (proptest
+\code{tms\_hardware\_image\_equals\_valid\_composed\_image}). En mode strict,
+\code{decompose} rend un \code{Vec<LayerFrame>} dont chaque palette est
+celle de \code{msx1/hw-sprite} : $[c_0, c_{\mathit{slot}}]$
+(\code{simple\_mode}).
+
+\paragraph{Diagnostics.} \code{stack\_diagnostics} ajoute, en erreur
+(\code{compose.stack}) : plus de 32 plans, rang hors de 1 à 32, couche d'une
+autre technique (réciproquement pour le C64) ; en \textbf{avertissement},
+\code{compose.tms-per-line} pour une pile de plus de 4 plans. Seules les
+erreurs bloquent \code{decompose}, \code{sprite-cli layers --set} et le
+bouton du dialogue. \code{compose::repair} rend transparents les pixels
+\code{LineLimit} ; \code{snap\_pairs} ne fait rien.
+
+\paragraph{Application.} \fichier{layers\_ui.rs} est généralisé par la
+règle : \code{free\_layer} (premier plan libre, bouton \enquote{+ Plan}),
+\code{cost\_text} (coût par ligne), \code{orphan\_pixels},
+\code{palette\_groups} (un groupe par plan ; les index sans plan ne sont
+listés que s'ils sont utilisés, pour ne pas afficher 30 pastilles) ;
+mention \enquote{jamais affiché} pour les rangs $\geq 4$ ; avertissements
+en orange, erreurs en rouge.
+
+\paragraph{Scènes, conversion.} \code{scene.rs} n'a pas changé :
+\code{compose::channels} compte déjà un canal par couche, pour 32 et pour 4
+par ligne (test \code{tms\_composite\_planes\_count\_per\_line}, MSX1 et
+TI-99/4A). Le rendu de la scène n'efface pas le 5\textsuperscript{e}
+sprite : seul le diagnostic \code{scene.per-line} le signale.
+\code{convert\_tms\_layers} : \code{hw-sprite} → \code{hw-composite} sans
+perte (plan~1) ; retour en gardant les pixels affichés, dans la couleur du
+plan le plus utilisé (à égalité, le plus en avant), avec une couleur propre
+si elle diffère de l'entrée~1. Entre règles différentes (C64 ↔ TMS), les
+piles sont abandonnées (pile par défaut, perte signalée).
+
+\paragraph{Exports.} \code{msx1-patterns} délègue à
+\code{msx1\_composite\_patterns} : pour chaque frame, un motif par plan
+(8 ou 32~octets, \code{msx1::encode\_pattern} de chaque \code{LayerFrame}),
+de l'avant vers l'arrière, numéros de motif $\times 4$ en 16×16 ; manifeste
+avec la couleur de chaque plan (octet~3), la table d'attributs à écrire
+(Y~$-$~1, X, motif, couleur ; mêmes Y, X et bit EC), un avertissement
+au-delà de 4 plans et au-delà de 2048~octets de motifs. Statut :
+\code{EmulatorVerified} sur MSX1, \code{TestedByVectors} sur TI-99/4A.
+\code{msx1-rom} place les objets par \code{composite\_rom\_layout} (rangées
+de 4 plans au plus). \code{msx-basic-sprites} n'accepte que les sprites
+d'un plan (\code{composite\_single\_layer}, statut \code{TestedByVectors}).
+Vecteur : \code{export::tests::msx1\_composite\_patterns\_reference\_vector}.
+
+\paragraph{Vérification.} \code{sprite-verify msx1-composite}
+(\fichier{crates/sprite-verify/src/msx1\_composite.rs}) : cas~1, la
+cartouche \code{msx1-rom} de deux objets (3 plans, et 2 plans dans l'ordre
+\code{plan2,plan1}) ; cas~2, les motifs de \code{msx1-patterns} dans une
+cartouche dédiée qui superpose les deux objets sur 8 lignes (5 plans) ;
+captures msxec \code{-m0} et openMSX~19.1 (C-BIOS MSX1) comparées au
+modèle : 0 écart, et la zone \code{scene.per-line} coïncide avec les lignes
+où le 5\textsuperscript{e} plan disparaît. Pas de cible TI-99/4A : aucune
+ROM ni infrastructure d'émulation TI dans \code{sprite-verify}.
+
 \subsection{Ajouter une règle de composition}
 
 Pour une autre machine (tranches 2 à 7 de la proposition) : ajouter une
 variante à \code{CompositionRule} et, si besoin, à \code{LayerKind} (index
-de la couche) ; traiter la variante dans \code{default\_stack},
-\code{stack\_diagnostics}, \code{decompose\_frame} et \code{decompose}
-(mode simple et palette de chaque couche) ; déclarer \code{composition} dans
+de la couche) ; compléter \code{max\_layers}, \code{max\_index},
+\code{admits} et \code{per\_line} ; traiter la variante dans
+\code{default\_stack}, \code{stack\_diagnostics}, \code{decompose\_frame}
+et \code{decompose} (\code{simple\_mode} : mode simple et palette de chaque
+couche) ; déclarer \code{composition} dans
 le profil ; étendre l'exporteur natif ; écrire un test positif et un test
 négatif par règle, un vecteur de référence et une vérification en émulateur ;
 mettre à jour \fichier{verification.md}, la matrice de support et les

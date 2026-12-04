@@ -74,8 +74,8 @@ champs JSON sont donc les noms des champs Rust.
    & \code{own\_colors} & objet \code{\{"index": code\}}, omis si vide \\
    & \code{animations} & tableau \\
    & \code{layers} & pile de couches d'un sprite composé : objet \code{\{"layers": [\ldots]\}}, de l'avant vers l'arrière ; omis si \code{None} (sprite simple, ou pile par défaut du mode) (v4) \\
-  \code{LayerStack} & \code{layers} & tableau de 1 à 16 \code{Layer}, aucun index revendiqué par deux couches (\code{LayerStack::check}) \\
-  \code{Layer} & \code{kind} & \code{"C64Multicolor"} ou \code{\{"C64Hires": \{"slot": k\}\}} \\
+  \code{LayerStack} & \code{layers} & tableau de 1 à 32 \code{Layer}, aucun index revendiqué par deux couches (\code{LayerStack::check}) \\
+  \code{Layer} & \code{kind} & \code{"C64Multicolor"}, \code{\{"C64Hires": \{"slot": k\}\}} (1 à 7) ou \code{\{"TmsPlane": \{"slot": k\}\}} (1 à 32, ADR-056, toujours en v4) \\
    & \code{name} & omis si vide \\
   \code{Animation} & \code{name}, \code{frames}, \code{fps} & \code{fps} : flottant \\
    & \code{loop\_mode} & \code{"Loop"} | \code{"PingPong"} | \code{"Once"}, défaut \code{"Loop"} \\
@@ -443,7 +443,7 @@ fn migrate_v3_to_v4(project: Value) -> Result<Value, FormatError> {
 }
 \end{lstlisting}
 
-Une pile invalide (vide, plus de 16 couches, index revendiqué deux fois) est
+Une pile invalide (vide, plus de 32 couches, index revendiqué deux fois) est
 refusée par \code{Project::check} via \code{Sprite::check}
 (\code{Corrupt}). Tests : \code{roundtrip\_keeps\_the\_layers\_of\_a\_composite\_sprite},
 \code{version\_3\_file\_is\_migrated\_identically},
@@ -452,6 +452,15 @@ refusée par \code{Project::check} via \code{Sprite::check}
 version~4), \code{version\_1\_file\_goes\_through\_every\_step\_up\_to\_4}
 et \code{invalid\_layer\_stack\_is\_corrupt} ; les tests contenant la
 version en dur attendent désormais~4.
+
+\paragraph{Plans du TMS9918A, sans changement de version.} La variante
+\code{LayerKind::TmsPlane \{ slot \}} (sprites composés du MSX1 et du
+TI-99/4A, ADR-056) a été ajoutée \emph{à la fin} de l'énumération, sans
+passer en version~5 : aucun champ existant ne change de sens, les fichiers
+de version~4 se relisent à l'identique, et un exécutable qui ne connaît pas
+la variante refuse le fichier (\code{Corrupt}, variante inconnue) au lieu de
+perdre les plans. Test : \code{version\_4\_keeps\_tms\_planes} (aller-retour,
+puis refus d'une variante inconnue).
 
 \subsection{Faire évoluer le format}
 

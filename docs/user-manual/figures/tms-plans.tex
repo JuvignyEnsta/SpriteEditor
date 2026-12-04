@@ -1,0 +1,58 @@
+% Sprite composé TMS9918A (MSX1, TI-99/4A, mode hw-composite) : trois plans
+% monochromes et l'image composée. Extrait de 8×7 pixels. Données vérifiées
+% par le test sprite_hardware::compose::tests::manual_figure_vector_tms.
+% Couleurs (palette TMS9918A) : index 1 = blanc n° 15 (plan 1),
+% 2 = rouge moyen n° 8 (plan 2), 3 = vert clair n° 3 (plan 3).
+\definecolor{tmsblanc}{HTML}{FFFFFF}
+\definecolor{tmsrouge}{HTML}{FC5554}
+\definecolor{tmsvert}{HTML}{5EDC78}
+\begin{tikzpicture}[font=\footnotesize\sffamily,x=0.40cm,y=0.40cm]
+  % Case transparente : damier clair.
+  \newcommand{\tmsvide}[2]{%
+    \fill[gray!12] (#1,#2) rectangle ++(1,1);
+    \fill[gray!30] (#1,#2) rectangle ++(0.5,0.5) (#1+0.5,#2+0.5) rectangle ++(0.5,0.5);}
+  % Pixel d'index #3 en (#1, #2) ; #4 = index affiché par ce plan (0 = tous).
+  \newcommand{\tmspix}[4]{%
+    \ifnum#4=0 \def\tmsv{#3}\else\ifnum#3=#4 \def\tmsv{#3}\else\def\tmsv{0}\fi\fi
+    \ifcase\tmsv
+      \tmsvide{#1}{#2}
+    \or \fill[tmsblanc] (#1,#2) rectangle ++(1,1);
+    \or \fill[tmsrouge] (#1,#2) rectangle ++(1,1);
+    \or \fill[tmsvert] (#1,#2) rectangle ++(1,1);
+    \fi
+    \draw[gray!60,line width=0.2pt] (#1,#2) rectangle ++(1,1);}
+  \def\tmsimage{
+      {0,0,1,1,1,1,0,0},
+      {0,1,2,2,2,2,1,0},
+      {1,2,3,2,2,3,2,1},
+      {1,2,2,2,2,2,2,1},
+      {1,2,3,3,3,3,2,1},
+      {0,1,2,2,2,2,1,0},
+      {0,0,1,1,1,1,0,0}}
+  % Trois plans, de l'avant (en haut) vers l'arrière.
+  \foreach \plan/\dy/\nom in {1/22/{blanc (n°~15)}, 2/11/{rouge moyen (n°~8)}, 3/0/{vert clair (n°~3)}} {
+    \begin{scope}[shift={(0,\dy)}]
+      \foreach \row [count=\y from 0] in \tmsimage {
+        \foreach \v [count=\x from 0] in \row { \tmspix{\x}{-\y}{\v}{\plan} }
+      }
+      \pgfmathtruncatemacro{\num}{\plan-1}
+      \node[anchor=south west,align=left] at (0,1.2)
+        {\textbf{sprite $n+\num$} : plan~\plan\\attribut : \nom};
+    \end{scope}
+  }
+  % Image composée (ce que l'on dessine).
+  \begin{scope}[shift={(15,14)}]
+    \foreach \row [count=\y from 0] in \tmsimage {
+      \foreach \v [count=\x from 0] in \row { \tmspix{\x}{-\y}{\v}{0} }
+    }
+    \node[align=center] at (4,-7.8)
+      {\textbf{image composée}\\(une seule frame éditée,\\index 0 à 3)};
+  \end{scope}
+  \draw[-{Latex[length=2.5mm]},thick] (10.9,11.5) -- (14.4,11.5);
+  \draw[decorate,decoration={brace,amplitude=5pt,mirror},thick]
+    (9.8,-6.2) -- (9.8,25.4);
+  \node[anchor=north west,align=left,font=\scriptsize\sffamily] at (0,-6.8)
+    {Chaque pixel de l'image appartient à un seul plan, d'une seule couleur ;\\
+     les autres plans y sont transparents (damier) : aucun pixel n'est caché.\\
+     L'objet occupe 3 des 4 sprites permis sur chacune de ses lignes.};
+\end{tikzpicture}

@@ -192,6 +192,12 @@ Un mode, \id{hw-sprite} : sprite \textbf{matériel} monochrome
     blanc par défaut). Palette physique du TMS9918A (code 0 = transparent).
   \item Limites vérifiées dans les scènes : 32 sprites, au plus 4 par ligne
     (chapitre~\ref{chap:scenes}) ; agrandissement ×2 global (information).
+  \item Second mode, \id{hw-composite} : sprite composé de plans
+    monochromes superposés (un par couleur), 8×8 ou 16×16 ; index 0
+    transparent, index $k$ = plan~$k$ (1 à 32) avec sa couleur d'attribut ;
+    jusqu'à 32 plans, dont seuls les 4 premiers de la pile peuvent être
+    affichés (4 sprites par ligne) ; \id{msx1-patterns} et \id{msx1-rom}
+    validés par émulateur ; section~\ref{sec:tms-compose}.
   \item Exports : \id{png-atlas}, \id{msx1-patterns} et \id{msx1-rom}
     (cartouche d'exemple), validés par émulateur (msxec et openMSX),
     générateurs de code ; programme BASIC \id{msx-basic-sprites}
@@ -210,8 +216,10 @@ couleurs du TMS9918 ; 32 sprites, 4 par ligne (vérifiés dans les scènes).
 Exports : \id{png-atlas}, \id{msx1-patterns} (commun avec le MSX1 ;
 \enquote{validé par tests (vecteurs)} pour le TI-99/4A, qui n'a pas été
 émulé, alors qu'il est \enquote{validé par émulateur} pour le MSX1),
-générateurs de code. Les autres modes du TI-99/4A ne sont
-pas proposés.
+générateurs de code. Le mode \id{hw-composite} (plans superposés,
+section~\ref{sec:tms-compose}) est lui aussi commun avec le MSX1 ;
+\id{msx1-patterns} y est \enquote{validé par tests (vecteurs)}. Les autres
+modes du TI-99/4A ne sont pas proposés.
 
 \subsection{MSX2 (\id{msx2}) --- VDP V9938}
 \label{sec:msx2}

@@ -917,6 +917,62 @@ Ajoutés avec les sprites composés du C64 (4~décembre 2026) :
     (section~\ref{sec:verif-c64-composite}).
 \end{description}
 
+Ajoutés avec les plans superposés du TMS9918A (MSX1 et TI-99/4A, ADR-056,
+section~\ref{sec:compose-tms}) :
+
+\begin{description}[style=nextline]
+  \item[\fichier{sprite-core/src/layers.rs}]
+    \code{tms\_planes\_own\_their\_slot\_index} (index du plan, forme JSON
+    \code{\{"TmsPlane":\{"slot":3\}\}}) ; \code{check\_refuses\_empty\_and\_duplicate\_stacks}
+    étendu (32 plans acceptés, 33 refusés, plan en double refusé).
+  \item[\fichier{sprite-hardware/src/compose.rs}]
+    \code{tms\_planes\_split\_the\_image\_without\_hidden\_pixels},
+    \code{tms\_fifth\_plane\_is\_never\_displayed} (avertissement
+    \code{compose.tms-per-line} pour 5 plans ; positif : 5\textsuperscript{e}
+    plan vide, ou monté devant ; négatif : pixels du 5\textsuperscript{e},
+    \code{compose.tms-line-limit} regroupé par ligne ; réparation),
+    \code{tms\_stack\_rules} (rang 0 ou 33, 33 plans et couche d'une autre
+    technique refusés, dans les deux sens ; pas de peinture par paires),
+    \code{tms\_index\_without\_plane\_is\_reported\_and\_set\_layers\_erases\_it},
+    \code{tms\_decompose\_builds\_msx1\_planes\_with\_attribute\_colours}
+    (palette $[c_0, c_{\mathit{slot}}]$ de \code{msx1/hw-sprite}, couleurs
+    propres comprises), \code{manual\_figure\_vector\_tms} (figure
+    \fichier{tms-plans.tex} du manuel utilisateur) et la propriété
+    \code{tms\_hardware\_image\_equals\_valid\_composed\_image}.
+  \item[\fichier{sprite-hardware/src/scene.rs}]
+    \code{tms\_composite\_planes\_count\_per\_line} (MSX1 et TI-99/4A : deux
+    objets de 3 plans, 6 sprites sur les lignes communes, région de
+    \code{scene.per-line}).
+  \item[\fichier{sprite-hardware/src/convert.rs}]
+    \code{tms\_sprite\_to\_composite\_is\_lossless\_and\_back},
+    \code{tms\_composite\_to\_sprite\_keeps\_the\_most\_used\_plane\_colour},
+    \code{composite\_layers\_of\_another\_technique\_are\_dropped} (C64 →
+    MSX1).
+  \item[\fichier{sprite-render/src/lib.rs}]
+    \code{tms\_hardware\_preview\_drops\_the\_fifth\_plane}.
+  \item[\fichier{sprite-formats/src/project\_file.rs}]
+    \code{version\_4\_keeps\_tms\_planes}.
+  \item[\fichier{sprite-formats/src/export.rs}]
+    \code{msx1\_composite\_patterns\_reference\_vector} (motifs 8×8 octet par
+    octet, manifeste, statut MSX1 et TI-99/4A),
+    \code{msx1\_composite\_patterns\_16x16\_numbers} (numéros de motif
+    multiples de 4),
+    \code{msx1\_composite\_patterns\_refuse\_a\_fifth\_plane\_pixel} (refus,
+    puis avertissement du manifeste quand le 5\textsuperscript{e} plan est
+    vide ; index sans plan refusé),
+    \code{msx1\_composite\_rom\_keeps\_four\_planes\_per\_row}
+    (\code{composite\_rom\_layout}),
+    \code{msx\_basic\_composite\_single\_plane\_only}.
+  \item[\fichier{sprite-app/src/layers\_ui.rs}]
+    \code{tms\_palette\_groups\_list\_planes\_and\_used\_orphans\_only},
+    \code{tms\_dialog\_adds\_planes\_and\_warns\_beyond\_four},
+    \code{tms\_composite\_creation\_panel\_and\_strict\_line\_limit} (mode
+    strict : trait dans le 5\textsuperscript{e} plan refusé).
+  \item[\fichier{sprite-verify/src/msx1\_composite.rs}]
+    \code{test\_projects\_are\_compliant\_and\_use\_every\_plane} ; la cible
+    \code{msx1-composite} elle-même (section~\ref{sec:verif-msx1-composite}).
+\end{description}
+
 L'interface n'a pas été vue à l'écran : les tests vérifient qu'elle
 s'affiche et agit sans erreur, pas sa mise en page.
 
@@ -1078,6 +1134,7 @@ positions, repères ou ligne d'étalonnage.
 cargo run -p sprite-verify -- spectrum   # Fuse
 cargo run -p sprite-verify -- c64        # VICE (multicolore puis haute résolution)
 cargo run -p sprite-verify -- c64-composite # VICE, sprite composé de 3 couches, X = 160 et 161
+cargo run -p sprite-verify -- msx1-composite # msxec et openMSX, plans superposés, limite de 4 par ligne
 cargo run -p sprite-verify -- cpc        # cpcec, modes 0, 1, 2
 cargo run -p sprite-verify -- cpc-basic  # cpcec, disquette BASIC, familles A et B, modes 0, 1, 2
 cargo run -p sprite-verify -- zx-basic   # ZXSEC (ROM 48K), cassette Sinclair BASIC, famille A
@@ -1125,8 +1182,9 @@ cargo run -p sprite-verify               # « all » par défaut
 \code{if} : spectrum, cpc, cpcplus, msx1, zx-basic, zx-boriel, msx-basic, msx-basic-bitmap, c64-basic, ql-basic, a2-basic, cpc-basic, msx2, dai, enterprise, msx2-sw,
 amiga-sw, msx2plus, turbor, msx2-or, sam, amiga, aga, archimedes, atari,
 next, sam-basic, oric-basic, oric, rp6502, rp6502-basic, ep-basic,
-dai-basic, thomson-basic, thomson, apple2, apple2gs, ql, vga, c64
-(quarante cibles,
+dai-basic, thomson-basic, thomson, apple2, apple2gs, ql, vga, c64,
+c64-composite, msx1-composite (quarante-deux cibles, les deux dernières
+depuis le 4~décembre 2026,
 \code{ql}, \code{apple2} et \code{apple2gs} depuis le 26~novembre 2026,
 \code{cpc-basic}, \code{zx-basic}, \code{zx-boriel}, \code{msx-basic},
 \code{msx-basic-bitmap}, \code{c64-basic}, \code{ql-basic},
@@ -1777,6 +1835,39 @@ abscisses ; la seconde confirme dans l'émulateur que la coordonnée X d'un
 sprite multicolore est en pixels haute résolution (point~(a) du §~2.2 de
 la proposition). L'effet d'un \code{\$D01B} différent entre couches n'est
 pas testé (point~(b), non vérifié).
+
+\subsection{Sprites composés du MSX1 dans msxec et openMSX (ADR-056)}
+\label{sec:verif-msx1-composite}
+
+\fichier{msx1\_composite.rs} (cible \code{msx1-composite}, 4~décembre 2026)
+vérifie \code{msx1-rom} et \code{msx1-patterns} en mode
+\code{msx1/hw-composite}, dans msxec \code{-m0} et openMSX~19.1 (C-BIOS
+MSX1, \code{HOME} temporaire), avec la même infrastructure que la cible
+\code{msx1} (\fichier{msxemu.rs}, Xephyr commun). Le projet de test a deux
+objets 16×16 : A de trois plans (rouge moyen, vert clair, blanc) et B de
+deux plans, dans l'ordre de pile \code{plan2,plan1} pour vérifier que la
+priorité suit le rang et non le numéro de plan.
+\begin{enumerate}
+  \item \textbf{Cartouche d'exemple} : la cartouche \code{msx1-rom} exportée
+    (assemblée par sjasmplus) place A en (8, 8) et B en (8, 32)
+    (\code{composite\_rom\_layout}). La capture 256×192 est comparée à
+    l'image composée \emph{éditée} (couleurs effectives de chaque index) :
+    0~pixel différent dans les deux émulateurs.
+  \item \textbf{Limite de 4 sprites par ligne} : motifs \code{msx1-patterns}
+    et table d'attributs écrite par une cartouche dédiée ; A en (40, 100),
+    ses plans n'ayant de pixels que sur les 8 premières lignes du motif, B
+    en (48, 108). Sur les lignes 108 à 115, 5 sprites couvrent la ligne
+    alors que A n'y a aucun pixel. Modèle retenu (un sprite compte sur
+    toute sa hauteur, seuls les 4 premiers sont affichés) : 0~pixel
+    différent dans les deux émulateurs ; modèle concurrent (seules les
+    lignes de motif non vides comptent) : 51~pixels d'écart, ce qui prouve
+    que le cas départage les deux règles. La validation de la scène
+    équivalente signale \code{scene.per-line} sur $y = 108$, hauteur~8 :
+    exactement les lignes où le 5\textsuperscript{e} plan disparaît.
+\end{enumerate}
+Il n'existe pas de cible TI-99/4A : aucune ROM du TI-99/4A n'est disponible
+et \crate{sprite-verify} n'a pas d'infrastructure TI (MAME \code{ti99\_4a}) ;
+le processeur vidéo, identique, est vérifié à travers le MSX1.
 
 \subsection{Programmes SuperBASIC du Sinclair QL dans sQLux (hors cahier)}
 \label{sec:verif-ql-basic}
@@ -3908,6 +3999,7 @@ le matériel réel (RP6502-PICO ou RP6502-FPGA).
     \code{cpc-linear} + \code{cpc-asm} & cpcec 20241224 \cite{cpcec}, \code{.sna}, capture X11 & 0 pixel différent (modes 0, 1, 2) \\
     \code{cpcplus-asic} + \code{cpcplus-cpr} & cpcec \code{-m3}, cartouche \code{.cpr} & 0 pixel différent (×1, ×2, ×4) \\
     \code{msx1-patterns} + \code{msx1-rom} & msxec 20241224 \code{-m0} et openMSX 19.1 \cite{openmsx} (C-BIOS MSX1) & 0 pixel différent dans les deux \\
+    idem, mode composé (\code{hw-composite}) & mêmes émulateurs ; cartouche d'exemple, puis 5 plans sur 8 lignes & 0 pixel différent ; règle concurrente : 51 \\
     \code{msx2-sprites} + \code{msx2-rom} & msxec \code{-m1} et openMSX 19.1 (C-BIOS MSX2) & 0 pixel différent dans les deux \\
     \code{msx2-sprites}, combinaison OU & openMSX 19.1 et msxec ; modèle \code{render\_scene} & openMSX : 0 ; msxec : 0 sur les lignes avec sprite CC~=~0, 85 pixels divergents ailleurs \\
     \code{sam-linear} + \code{sam-asm} & SimCoupe 1.2.15 \cite{simcoupe}, \code{.sbt}, \code{SaveSSX} par F7 & 0 octet différent sur 24\,576 + 16 \\

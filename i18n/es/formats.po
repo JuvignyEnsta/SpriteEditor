@@ -4422,3 +4422,36 @@ msgstr "alta resolución, bit de $D01C a 0"
 
 msgid "projet v3 : objet attendu"
 msgstr "proyecto v3: se esperaba un objeto"
+
+msgid "sprite « {} » : couche étrangère au C64"
+msgstr "sprite «{}»: capa ajena al C64"
+
+msgid "Mode composé : chaque frame donne un motif par plan, du plan de devant (plus petit numéro de sprite, prioritaire sur le TMS9918A) à celui de derrière ; chaque plan est encodé comme un sprite simple (bit 1 = couleur du plan)."
+msgstr "Modo compuesto: cada frame da un patrón por plano, del plano delantero (número de sprite más bajo, prioritario en el TMS9918A) al trasero; cada plano se codifica como un sprite simple (bit 1 = color del plano)."
+
+msgid "  frame #{i:<3} {:<32} décalage {offset:>6} (0x{offset:04X}), {n} octets ; numéros de motif des plans (devant d'abord) : {list}"
+msgstr "  frame #{i:<3} {:<32} desplazamiento {offset:>6} (0x{offset:04X}), {n} bytes; números de patrón de los planos (delantero primero): {list}"
+
+msgid "attention : {} octets de motifs, la table des générateurs de sprites n'en contient que 2048 (256 motifs 8×8 ou 64 motifs 16×16) : charger les frames par parties"
+msgstr "atención: {} bytes de patrones, la tabla de generadores de sprites solo contiene 2048 (256 patrones 8×8 o 64 patrones 16×16): cargar los frames por partes"
+
+msgid "sprite « {} » : {n} plan(s) = plans de sprites n à n+{} (n = premier plan utilisé, 0 à {}) ; chaque frame = {n} motif(s) consécutif(s), plan de devant d'abord."
+msgstr "sprite «{}»: {n} plano(s) = planos de sprite n a n+{} (n = primer plano usado, 0 a {}); cada frame = {n} patrón(es) consecutivo(s), plano delantero primero."
+
+msgid "  couche {r} → plan n+{r} : {} ; couleur (octet 3 de l'attribut, bits 3–0) = {}"
+msgstr "  capa {r} → plano n+{r}: {}; color (byte 3 del atributo, bits 3–0) = {}"
+
+msgid "  table d'attributs (4 octets par plan, en &1B00 sur MSX1) : octet 0 = Y − 1, octet 1 = X, octet 2 = numéro de motif de la couche dans la frame, octet 3 = couleur (bit 7 EC) ; même Y, même X et même bit EC pour tous les plans de l'objet ; taille et agrandissement globaux (registre 1)."
+msgstr "  tabla de atributos (4 bytes por plano, en &1B00 en MSX1): byte 0 = Y − 1, byte 1 = X, byte 2 = número de patrón de la capa en el frame, byte 3 = color (bit 7 EC); mismo Y, mismo X y mismo bit EC para todos los planos del objeto; tamaño y ampliación globales (registro 1)."
+
+msgid "  attention : {n} plans sur chaque ligne de l'objet ; le VDP n'affiche que {per_line} sprites par ligne : seules les couches 0 à {} (plans n+0 à n+{}) sont affichées"
+msgstr "  atención: {n} planos en cada línea del objeto; el VDP solo muestra {per_line} sprites por línea: solo se muestran las capas 0 a {} (planos n+0 a n+{})"
+
+msgid "Disposition des index du mode composé : 0 transparent ; k = plan k (couleur d'attribut propre). Limite : 4 sprites par ligne, plans des autres objets compris ; un Y de 208 (&D0) arrête la lecture de la table d'attributs."
+msgstr "Disposición de los índices del modo compuesto: 0 transparente; k = plano k (color de atributo propio). Límite: 4 sprites por línea, planos de otros objetos incluidos; una Y de 208 (&D0) detiene la lectura de la tabla de atributos."
+
+msgid "exemple.asm : {shown} objet(s) composé(s) affiché(s), {} plan(s) ; plans d'un objet à la même position (plan de devant d'abord), au plus 4 plans par rangée (4 sprites par ligne)."
+msgstr "exemple.asm: {shown} objeto(s) compuesto(s) mostrado(s), {} plano(s); planos de un objeto en la misma posición (plano delantero primero), como máximo 4 planos por fila (4 sprites por línea)."
+
+msgid "sprite « {} » : sprite composé de {} plans ; l'export BASIC des sprites composés n'est pas encore disponible (tranche 6 de la proposition) : utiliser msx1-patterns, qui produit un motif par plan et décrit les attributs dans le manifeste"
+msgstr "sprite «{}»: sprite compuesto de {} planos; la exportación BASIC de sprites compuestos aún no está disponible (tramo 6 de la propuesta): usar msx1-patterns, que produce un patrón por plano y describe los atributos en el manifiesto"

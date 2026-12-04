@@ -235,8 +235,6 @@ msgstr "ningún fotograma importado"
 msgid "couches (de l'avant vers l'arrière) : {}"
 msgstr "capas (de delante hacia atrás): {}"
 
-msgid "le mode {}/{} n'a pas de sprites composés (convertir vers c64/hw-composite)"
-msgstr "el modo {}/{} no tiene sprites compuestos (convertir a c64/hw-composite)"
 
 msgid "{} : couches modifiées, {erased} pixel(s) effacé(s)"
 msgstr "{}: capas modificadas, {erased} píxel(es) borrado(s)"
@@ -256,8 +254,15 @@ msgstr "Proyecto de salida (con --set)."
 msgid "Sprite « planche:index » (à partir de 0)."
 msgstr "Sprite «hoja:índice» (desde 0)."
 
-msgid "Nouvelles couches, de l'avant vers l'arrière : mc (multicolore) et hires1 à hires7, séparées par des virgules ; les pixels des couches retirées sont effacés."
-msgstr "Nuevas capas, de delante hacia atrás: mc (multicolor) e hires1 a hires7, separadas por comas; los píxeles de las capas eliminadas se borran."
 
 msgid "--set demande un projet de sortie"
 msgstr "--set requiere un proyecto de salida"
+
+msgid "le mode {}/{} n'a pas de sprites composés (convertir vers c64/hw-composite, msx1/hw-composite ou ti99/hw-composite)"
+msgstr "el modo {}/{} no tiene sprites compuestos (convertir a c64/hw-composite, msx1/hw-composite o ti99/hw-composite)"
+
+msgid "avertissement : {}"
+msgstr "advertencia: {}"
+
+msgid "Nouvelles couches, de l'avant vers l'arrière, séparées par des virgules : mc (multicolore) et hires1 à hires7 sur le C64, plan1 à plan32 sur le MSX1 et le TI-99/4A ; les pixels des couches retirées sont effacés."
+msgstr "Nuevas capas, de delante hacia atrás, separadas por comas: mc (multicolor) y hires1 a hires7 en el C64, plan1 a plan32 en el MSX1 y el TI-99/4A; los píxeles de las capas eliminadas se borran."

@@ -767,12 +767,17 @@ palettes: 1
 \begin{lstlisting}
 sprite-cli layers <projet.rsprite> --sprite P:I [--set COUCHES <sortie.rsprite>]
 \end{lstlisting}
-\id{layers} affiche les couches d'un sprite composé (mode
-\id{c64/hw-composite}, section~\ref{sec:c64-compose}), de l'avant vers
-l'arrière, ou les remplace avec \lstinline{--set} : \texttt{mc} pour la
-couche multicolore, \texttt{hires1} à \texttt{hires7} pour les couches haute
-résolution, séparés par des virgules. Les pixels des couches retirées sont
-effacés (leur nombre est affiché). Sorties réelles :
+\id{layers} affiche les couches d'un sprite composé (modes
+\id{c64/hw-composite}, section~\ref{sec:c64-compose}, et
+\id{msx1/hw-composite} ou \id{ti99/hw-composite},
+section~\ref{sec:tms-compose}), de l'avant vers l'arrière, ou les remplace
+avec \lstinline{--set}, séparées par des virgules : sur C64, \texttt{mc}
+pour la couche multicolore, \texttt{hires1} à \texttt{hires7} pour les
+couches haute résolution ; sur MSX1 et TI-99/4A, \texttt{plan1} à
+\texttt{plan32}. Les pixels des couches retirées sont effacés (leur nombre
+est affiché). Une pile impossible est refusée (code de sortie~2) ; une pile
+de plus de 4 plans est acceptée avec un avertissement, puisque seuls les 4
+premiers seront affichés. Sorties réelles :
 \begin{lstlisting}
 $ sprite-cli new --machine c64 --mode hw-composite --name heros heros.rsprite
 projet créé : heros.rsprite
@@ -785,7 +790,18 @@ $ sprite-cli layers heros.rsprite --sprite 0:0 --set hires1,hires1 x.rsprite
 erreur : projet incohérent : deux couches revendiquent l'index 4
 \end{lstlisting}
 \id{info} affiche alors la ligne \texttt{couches (de l'avant vers
-l'arrière) : hires1,mc,hires2} sous le sprite.
+l'arrière) : hires1,mc,hires2} sous le sprite. Sur MSX1 :
+\begin{lstlisting}
+$ sprite-cli new --machine msx1 --mode hw-composite --name balle balle.rsprite
+projet créé : balle.rsprite
+$ sprite-cli layers balle.rsprite --sprite 0:0 --set plan1,plan2,plan3 balle3.rsprite
+balle3.rsprite : couches modifiées, 0 pixel(s) effacé(s)
+$ sprite-cli layers balle3.rsprite --sprite 0:0
+« sprite1 » : 3 couche(s) (plan1,plan2,plan3), de l'avant vers l'arrière
+  sprite n+0 : Plan 1
+  sprite n+1 : Plan 2
+  sprite n+2 : Plan 3
+\end{lstlisting}
 
 Dans la sortie de \id{info}, \texttt{[0:0]} est la référence
 \enquote{planche:index} du sprite (à partir de 0) utilisée par

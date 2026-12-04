@@ -42,7 +42,24 @@
 //! générique produit une couche multicolore, dont les paires sont ensuite
 //! uniformisées ([`crate::compose::repair`], signalé) ; depuis un mode
 //! composé vers un mode sans composition, l'image composée est convertie et
-//! les couches sont abandonnées (signalé).
+//! les couches sont abandonnées (signalé). Entre deux modes composés de
+//! techniques différentes (C64 → TMS9918A, par exemple), la conversion
+//! générique ramène chaque sprite à la pile par défaut de la cible
+//! (signalé).
+//!
+//! ## Plans superposés du TMS9918A (ADR-056)
+//!
+//! Entre les modes `hw-sprite` et `hw-composite` du MSX1 et du TI-99/4A
+//! (même VDP, mêmes modes), la conversion est aussi un remaniement d'index :
+//!
+//! - `hw-sprite` → `hw-composite` : sans perte ; le sprite devient un plan
+//!   unique d'index 1 (`layers` absent), couleur propre comprise ;
+//! - `hw-composite` → `hw-sprite` : un sprite d'un seul plan est converti
+//!   sans perte (index du plan → 1, sa couleur devient la couleur du
+//!   sprite) ; un sprite de plusieurs plans garde les pixels que le VDP
+//!   affiche, tous dans la couleur du plan le plus utilisé (signalé) ;
+//! - `hw-composite` d'une machine à l'autre (MSX1 ↔ TI-99/4A) : copie à
+//!   l'identique.
 
 use crate::catalog::find_mode;
 use crate::context::ColorContext;
@@ -185,6 +202,9 @@ pub fn convert_project(
     if let Some(done) = convert_c64_layers(src, src_mode, dst_machine.id, dst_mode)? {
         return Ok(done);
     }
+    if let Some(done) = convert_tms_layers(src, src_mode, dst_machine.id, dst_mode)? {
+        return Ok(done);
+    }
     let mut losses = Vec::new();
     let mut out = src.clone();
     out.machine = machine.to_owned();
@@ -300,6 +320,7 @@ pub fn convert_project(
     let mut transparency_lost = false;
     let mut recolored = 0usize;
     let mut flattened = 0usize;
+    let mut restacked = 0usize;
     let mut pairs_fixed = 0usize;
     let mut global = 0;
     for sheet in &mut out.sheets {
@@ -308,6 +329,12 @@ pub fn convert_project(
             global += 1;
             if dst_mode.composition.is_none() && sprite.layers.take().is_some() {
                 flattened += 1;
+            } else if src_mode.composition.is_some()
+                && src_mode.composition != dst_mode.composition
+                && sprite.layers.take().is_some()
+            {
+                // Couches d'une autre technique : sans objet dans la cible.
+                restacked += 1;
             }
             if !matches!(
                 dst_mode.color,
@@ -385,10 +412,20 @@ pub fn convert_project(
             "{flattened} sprite(s) composé(s) aplati(s) : le mode cible n'a pas de couches matérielles"
         ));
     }
-    if pairs_fixed > 0 {
+    if restacked > 0 {
         losses.push(tr!(
-            "{pairs_fixed} pixel(s) modifiés pour former des paires multicolores (pixels doubles en largeur)"
+            "{restacked} sprite(s) composé(s) ramené(s) à la pile par défaut : la technique de composition du mode cible est différente"
         ));
+    }
+    if pairs_fixed > 0 {
+        losses.push(match dst_mode.composition {
+            Some(crate::model::CompositionRule::PriorityOverlay { .. }) => tr!(
+                "{pairs_fixed} pixel(s) hors du plan du sprite rendus transparents"
+            ),
+            _ => tr!(
+                "{pairs_fixed} pixel(s) modifiés pour former des paires multicolores (pixels doubles en largeur)"
+            ),
+        });
     }
     if transparency_lost {
         losses.push(t("le mode cible n'a pas de transparence : les pixels transparents deviennent la couleur 0").into());
@@ -597,9 +634,161 @@ fn effective_slots(rule: crate::model::CompositionRule, sprite: &sprite_core::Sp
         .iter()
         .filter_map(|l| match l.kind {
             sprite_core::LayerKind::C64Hires { slot } => Some(slot),
-            sprite_core::LayerKind::C64Multicolor => None,
+            sprite_core::LayerKind::C64Multicolor | sprite_core::LayerKind::TmsPlane { .. } => None,
         })
         .collect()
+}
+
+/// Vrai pour les machines dotées du VDP TMS9918A (mêmes modes).
+fn is_tms_machine(machine: &str) -> bool {
+    matches!(machine, "msx1" | "ti99")
+}
+
+/// Conversions entre modes du TMS9918A (MSX1, TI-99/4A) qui touchent le mode
+/// composé (voir la documentation du module) ; `None` pour les autres
+/// conversions.
+fn convert_tms_layers(
+    src: &Project,
+    src_mode: &'static ModeProfile,
+    machine: &str,
+    dst_mode: &'static ModeProfile,
+) -> Result<Option<Conversion>, ConvertError> {
+    use std::collections::BTreeMap;
+    if !is_tms_machine(&src.machine)
+        || !is_tms_machine(machine)
+        || (src_mode.composition.is_none() && dst_mode.composition.is_none())
+    {
+        return Ok(None);
+    }
+    let mut out = src.clone();
+    out.machine = machine.to_owned();
+    out.mode = dst_mode.id.to_owned();
+    let mut losses = Vec::new();
+    let defaults = dst_mode.default_palette;
+    let code = |pal: &Palette, i: usize| {
+        pal.get(i)
+            .unwrap_or(HwColor(defaults.get(i).copied().unwrap_or(0)))
+    };
+    match (src_mode.composition, dst_mode.composition) {
+        // Même mode composé d'une machine à l'autre : même VDP.
+        (Some(_), Some(_)) => {
+            losses.push(t("conversion sans perte : même VDP TMS9918A, mêmes plans").to_owned());
+        }
+        // hw-sprite → hw-composite : index 1 = plan 1.
+        (None, Some(_)) => {
+            for pal in &mut out.palettes {
+                let old = pal.clone();
+                pal.entries = (0..defaults.len())
+                    .map(|i| {
+                        if i < 2 {
+                            code(&old, i)
+                        } else {
+                            HwColor(defaults[i])
+                        }
+                    })
+                    .collect();
+            }
+            for sprite in out.sheets.iter_mut().flat_map(|s| &mut s.sprites) {
+                sprite.layers = None;
+            }
+            losses.push(
+                t("conversion sans perte : chaque sprite devient un plan unique (index 1)")
+                    .to_owned(),
+            );
+        }
+        // hw-composite → hw-sprite : pixels affichés, couleur d'un plan.
+        (Some(rule), None) => {
+            // Plan retenu pour chaque sprite (dans l'ordre de `src.sprites`) :
+            // le plan affiché qui a le plus de pixels, le plus en avant en
+            // cas d'égalité.
+            let mut chosen: Vec<(u8, HwColor)> = Vec::new();
+            let mut merged = 0usize;
+            let mut fixed = 0usize;
+            for (_, sprite) in src.sprites() {
+                let stack = crate::compose::effective_stack(rule, sprite);
+                let ctx = ColorContext::for_sprite(src_mode, src, sprite);
+                let mut count: BTreeMap<usize, usize> = BTreeMap::new();
+                for frame in sprite.animations.iter().flat_map(|a| &a.frames) {
+                    let d = crate::compose::decompose_frame(rule, &stack, frame);
+                    if !d.issues.is_empty() {
+                        fixed += 1;
+                    }
+                    for lp in d.layers.iter().filter(|l| l.displayed) {
+                        *count.entry(lp.rank).or_default() +=
+                            lp.frame.pixels.data().iter().filter(|&&v| v != 0).count();
+                    }
+                }
+                let best = (0..stack.len())
+                    .max_by_key(|r| (count.get(r).copied().unwrap_or(0), std::cmp::Reverse(*r)))
+                    .unwrap_or(0);
+                let slot = match stack.layers.get(best).map(|l| l.kind) {
+                    Some(sprite_core::LayerKind::TmsPlane { slot }) => slot,
+                    _ => 1,
+                };
+                if stack.len() > 1 {
+                    merged += 1;
+                }
+                let effective = ctx
+                    .codes
+                    .get(usize::from(slot))
+                    .copied()
+                    .unwrap_or(HwColor(0));
+                chosen.push((slot, effective));
+            }
+            let first_slot = chosen.first().map_or(1, |c| c.0);
+            for pal in &mut out.palettes {
+                let old = pal.clone();
+                pal.entries = vec![code(&old, 0), code(&old, usize::from(first_slot))];
+            }
+            let mut k = 0;
+            for sheet in &mut out.sheets {
+                for sprite in &mut sheet.sprites {
+                    let (_, effective) = chosen.get(k).copied().unwrap_or((1, HwColor(0)));
+                    k += 1;
+                    let stack = crate::compose::effective_stack(rule, sprite).into_owned();
+                    let entry = out
+                        .palettes
+                        .get(sprite.palette)
+                        .and_then(|p| p.get(1))
+                        .unwrap_or(HwColor(0));
+                    sprite.own_colors = if effective != entry {
+                        BTreeMap::from([(1, effective)])
+                    } else {
+                        BTreeMap::new()
+                    };
+                    sprite.layers = None;
+                    for frame in sprite.animations.iter_mut().flat_map(|a| &mut a.frames) {
+                        let d = crate::compose::decompose_frame(rule, &stack, frame);
+                        let shown = crate::compose::hardware_indices(&d, frame, |_| true);
+                        frame.pixels = Raster::from_fn(frame.size(), |p| {
+                            Px::from(shown.get(p).unwrap_or(0) != 0)
+                        })?;
+                        frame.mask = None;
+                    }
+                }
+            }
+            if merged > 0 {
+                losses.push(tr!(
+                    "{merged} sprite(s) de plusieurs plans réduit(s) à une seule couleur (celle du plan le plus utilisé) : un sprite simple n'a qu'une couleur"
+                ));
+            }
+            if fixed > 0 {
+                losses.push(tr!(
+                    "{fixed} frame(s) non représentables converties d'après l'aperçu matériel"
+                ));
+            }
+            if losses.is_empty() {
+                losses.push(t("conversion sans perte").to_owned());
+            }
+        }
+        (None, None) => return Ok(None),
+    }
+    let report = validate_project(&out);
+    Ok(Some(Conversion {
+        project: out,
+        losses,
+        report,
+    }))
 }
 
 fn build_palette(
@@ -1277,6 +1466,92 @@ mod tests {
         )
         .unwrap();
         assert!(!fixed.report.has_errors(), "{:?}", fixed.report.diagnostics);
+    }
+
+    fn tms_project(machine: &str, mode_id: &str) -> Project {
+        let (_, mode) = find_mode(machine, mode_id).unwrap();
+        Project::new(
+            "t",
+            machine,
+            mode_id,
+            default_palette(mode),
+            mode.default_size,
+            0,
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn tms_sprite_to_composite_is_lossless_and_back() {
+        use sprite_core::Point;
+        let mut p = tms_project("msx1", "hw-sprite");
+        p.sheets[0].sprites[0].own_colors.insert(1, HwColor(6));
+        let f = p.frame_mut(fr()).unwrap();
+        f.pixels.set(Point::new(0, 0), 1);
+        f.pixels.set(Point::new(15, 15), 1);
+        let c = convert_project(&p, "msx1", "hw-composite", ConversionOptions::default()).unwrap();
+        assert!(!c.report.has_errors(), "{:?}", c.report);
+        let q = &c.project;
+        assert_eq!(q.palettes[0].entries.len(), 33);
+        assert_eq!(&q.palettes[0].entries[..2], &p.palettes[0].entries[..]);
+        assert_eq!(q.sheets[0].sprites[0].layers, None);
+        assert_eq!(q.frame(fr()).unwrap(), p.frame(fr()).unwrap());
+        let back = convert_project(q, "msx1", "hw-sprite", ConversionOptions::default()).unwrap();
+        assert_eq!(back.project, p);
+        // Vers le TI-99/4A, même VDP : copie à l'identique.
+        let ti = convert_project(q, "ti99", "hw-composite", ConversionOptions::default()).unwrap();
+        assert_eq!(ti.project.machine, "ti99");
+        assert_eq!(ti.project.sheets, q.sheets);
+        assert_eq!(ti.project.palettes, q.palettes);
+    }
+
+    #[test]
+    fn tms_composite_to_sprite_keeps_the_most_used_plane_colour() {
+        use sprite_core::{LayerKind, LayerStack, Point};
+        let mut p = tms_project("ti99", "hw-composite");
+        p.sheets[0].sprites[0].layers = Some(LayerStack::new([
+            LayerKind::TmsPlane { slot: 1 },
+            LayerKind::TmsPlane { slot: 2 },
+        ]));
+        let f = p.frame_mut(fr()).unwrap();
+        f.pixels.set(Point::new(0, 0), 1);
+        f.pixels.set(Point::new(1, 0), 2);
+        f.pixels.set(Point::new(2, 0), 2);
+        let c = convert_project(&p, "msx1", "hw-sprite", ConversionOptions::default()).unwrap();
+        assert!(!c.report.has_errors(), "{:?}", c.report);
+        assert!(
+            c.losses
+                .iter()
+                .any(|l| l.contains("1 sprite(s) de plusieurs plans")),
+            "{:?}",
+            c.losses
+        );
+        let q = &c.project;
+        // Plan 2 (deux pixels) retenu : sa couleur devient celle du sprite.
+        assert_eq!(q.palettes[0].entries, vec![HwColor(0), HwColor(8)]);
+        let g = q.frame(fr()).unwrap();
+        for x in 0..3 {
+            assert_eq!(g.pixels.get(Point::new(x, 0)), Some(1));
+        }
+        assert!(q.sheets[0].sprites[0].own_colors.is_empty());
+    }
+
+    #[test]
+    fn composite_layers_of_another_technique_are_dropped() {
+        use sprite_core::{LayerKind, LayerStack};
+        let mut p = c64_project("hw-composite");
+        p.sheets[0].sprites[0].layers = Some(LayerStack::new([
+            LayerKind::C64Hires { slot: 1 },
+            LayerKind::C64Multicolor,
+        ]));
+        let c = convert_project(&p, "msx1", "hw-composite", ConversionOptions::default()).unwrap();
+        assert_eq!(c.project.sheets[0].sprites[0].layers, None);
+        assert!(
+            c.losses.iter().any(|l| l.contains("pile par défaut")),
+            "{:?}",
+            c.losses
+        );
+        assert!(!c.report.has_errors(), "{:?}", c.report);
     }
 
     fn c64_project(mode_id: &str) -> Project {

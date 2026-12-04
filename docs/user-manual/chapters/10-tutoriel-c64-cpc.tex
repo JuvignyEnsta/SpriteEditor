@@ -1,10 +1,11 @@
-\chapter{Tutoriel 3 : sprite matériel C64 et sprite CPC}
+\chapter{Tutoriel 3 : sprites matériels C64, MSX1/TI-99 et sprite CPC}
 \label{chap:tuto-c64-cpc}
 
 Deux exemples courts sur des machines dont les règles diffèrent : registres
 de couleurs du VIC-II pour le Commodore~64 (sprite simple, puis sprite
-composé de plusieurs sprites matériels), encres du Gate Array et octets
-écran pour l'Amstrad CPC.
+composé de plusieurs sprites matériels), plans monochromes superposés du
+TMS9918A pour le MSX1 et le TI-99/4A, encres du Gate Array et octets écran
+pour l'Amstrad CPC.
 
 \section{Commodore 64 : sprite multicolore}
 
@@ -322,9 +323,203 @@ entre couches ; le manifeste demande donc la même pour toutes.
 \begin{attention}[Limites]
 Une seule couche multicolore par sprite (deux couches multicolores
 partageraient \texttt{\$D025}/\texttt{\$D026}) ; pas de décalage entre
-couches ; pas d'export BASIC des sprites de plusieurs couches. Les autres
-machines (Amiga, MSX, Spectrum Next\ldots) n'ont pas encore de sprites
-composés : utilisez une scène (section~\ref{sec:composites}).
+couches ; pas d'export BASIC des sprites de plusieurs couches. Le MSX1 et
+le TI-99/4A ont leurs propres sprites composés
+(section~\ref{sec:tms-compose}) ; les autres machines (Amiga, MSX2,
+Spectrum Next\ldots) n'en ont pas encore : utilisez une scène
+(section~\ref{sec:composites}).
+\end{attention}
+
+\section{MSX1 et TI-99/4A : sprite composé de plans superposés}
+\label{sec:tms-compose}
+
+Le processeur vidéo TMS9918A du MSX1 et du TI-99/4A n'a que des sprites
+\textbf{monochromes} : chaque sprite (on dit aussi \enquote{plan}) a un
+motif de 8×8 ou 16×16 pixels et \textbf{une} couleur, l'octet~3 de sa table
+d'attributs \cite{msx-redbook,msx2-handbook}. Pour obtenir un objet de
+plusieurs couleurs, les jeux superposent plusieurs plans \textbf{au même
+endroit}, un par couleur. Le mode \ui{Sprites matériels composés (plans
+monochromes superposés)} (\id{msx1/hw-composite} et \id{ti99/hw-composite},
+même processeur vidéo) permet de dessiner un tel objet comme une seule
+image : l'éditeur la répartit lui-même en plans, un par couleur.
+
+\begin{figure}[htbp]
+  \centering
+  \input{figures/tms-plans}
+  \caption[Sprite TMS9918A composé : plans et image composée]{Un sprite
+    composé de trois plans (extrait de 8×7 pixels). On dessine l'image de
+    droite ; l'éditeur en déduit les trois plans de gauche, chacun d'une
+    seule couleur d'attribut. Contrairement au C64, un pixel n'appartient
+    qu'à un plan : aucun plan n'en cache un autre.}
+  \label{fig:tms-plans}
+\end{figure}
+
+\subsection{Les règles du TMS9918A}
+
+\begin{itemize}
+  \item Chaque plan est un sprite matériel : un objet de $N$ plans utilise
+    $N$ des 32 sprites, \textbf{sur chacune de ses lignes}.
+  \item Le VDP n'affiche que \textbf{4 sprites par ligne de balayage} : ceux
+    de plus petit numéro. Les suivants disparaissent sur cette ligne (et
+    le bit \enquote{5\textsuperscript{e} sprite} du registre d'état est
+    levé) \cite{msx-redbook,msx2-handbook}. Un objet de 2 plans laisse donc
+    la place à un second objet de 2 plans sur les mêmes lignes ; un objet de
+    4 plans occupe à lui seul toute la ligne.
+  \item Le sprite de plus petit numéro est \textbf{devant}
+    \cite{msx2-handbook}. Le plan du haut de la liste reçoit le premier
+    numéro ($n$), le suivant $n+1$, etc.
+  \item Tous les plans d'un objet ont la même position et la même taille ;
+    taille (8×8 ou 16×16) et agrandissement sont \textbf{globaux}
+    (registre~1 du VDP), communs à tous les sprites de l'écran.
+  \item Un sprite compte sur \textbf{toutes} les lignes de sa hauteur, même
+    là où son motif est vide. Cette règle n'est pas écrite dans les
+    documents consultés ; elle a été vérifiée dans deux émulateurs
+    (encadré \enquote{Vérification} plus bas).
+\end{itemize}
+Comme tous les plans d'un objet couvrent les mêmes lignes, les plans placés
+en position 5 et au-delà de la pile ne sont \textbf{jamais} affichés.
+L'éditeur accepte une pile de plus de 4 plans (jusqu'à 32), mais l'annonce
+par un avertissement et refuse tout pixel dessiné dans ces plans.
+
+L'image composée a 33 index : 0 est transparent, l'index $k$ (1 à 32)
+appartient au plan~$k$, dont la couleur est la couleur d'attribut propre du
+plan (l'une des 15 couleurs du TMS9918A, la couleur 0 étant elle aussi
+transparente). Le numéro d'un plan fixe son index, \textbf{pas} sa place
+dans la pile : réordonner les plans ne change jamais le sens des pixels.
+
+\subsection{Créer le projet et le sprite}
+
+\begin{enumerate}
+  \item \menu{Fichier}{Nouveau…}, machine \ui{MSX1} (ou \ui{TI-99/4A}),
+    mode \ui{Sprites matériels composés (plans monochromes superposés)}.
+    Taille 16×16 par défaut (8×8 possible). Le premier sprite n'a qu'un
+    plan : il se comporte comme un sprite monochrome.
+  \item Dans le panneau \ui{Projet}, \ui{+ Sprite composé…} ouvre la
+    fenêtre \ui{Nouveau sprite composé}, avec deux plans par défaut (plan~1
+    devant le plan~2). \ui{+ Plan} ajoute un plan à l'arrière ; les
+    boutons ↑, ↓ et ✕ (\ui{Retirer la couche}) changent la pile. La
+    fenêtre affiche le coût (\enquote{3 sprite(s) sur 32, et 3 sprite(s)
+    sur chacune des lignes de l'objet ; le VDP en affiche 4 par ligne :
+    1 objet(s) de ce type côte à côte}). Au-delà de 4 plans, un
+    avertissement orange explique que seuls les 4 premiers plans seront
+    affichés ; une pile impossible est expliquée en rouge et grise le
+    bouton \ui{Créer}.
+  \item Pour un sprite existant, le bouton \ui{Couches…} du panneau
+    \ui{Couches} ouvre la même fenêtre ; les pixels des plans retirés sont
+    annoncés puis effacés, et \ui{Appliquer} est \textbf{une} étape
+    annulable (\kbd{Ctrl+Z}).
+\end{enumerate}
+
+Un projet \ui{Sprite matériel monochrome 8×8 / 16×16} se convertit sans
+perte vers ce mode (\menu{Machine}{Convertir vers une autre machine/mode…},
+chapitre~\ref{chap:conversion}) : chaque sprite devient un sprite d'un plan
+(plan~1), avec sa couleur. La conversion inverse garde tous les pixels
+affichés, dans la couleur du plan qui en a le plus (en cas d'égalité, celle
+du plan de devant), et signale les sprites ainsi réduits à une seule
+couleur.
+
+\subsection{Couleurs, plans et dessin}
+
+La section \ui{Couleurs} groupe les entrées par plan, sous un titre
+\enquote{Plan 1 — sprite n+0}, \enquote{Plan 2 — sprite n+1}\ldots{} ;
+\kbd{Maj}+clic sur une pastille choisit la couleur parmi les 15 du
+TMS9918A ; elle est enregistrée pour le sprite (c'est son octet
+d'attribut). Pour reproduire la figure~\ref{fig:tms-plans} : plan~1 blanc
+(n°~15), plan~2 rouge moyen (n°~8), plan~3 vert clair (n°~3), qui sont aussi
+les couleurs par défaut.
+
+Le panneau \ui{Couches} liste les plans avec leur couleur ; un plan placé en
+position 5 ou au-delà porte la mention \ui{jamais affiché}. La case à
+cocher de chaque plan le masque à l'affichage seulement, et \ui{Aperçu
+matériel (couches décomposées, écarts surlignés)} montre ce que le VDP
+affichera, 4 sprites par ligne compris.
+
+On dessine l'image composée avec les index des plans. Deux cas sont
+signalés dans \ui{Diagnostics} :
+\begin{itemize}
+  \item \id{compose.tms-line-limit} (erreur) : un pixel appartient à un plan
+    placé en position 5 ou au-delà (\enquote{ligne $y$ : $N$ pixel(s) de
+    plans non affichés\ldots}). Montez ce plan parmi les 4 premiers,
+    repeignez ces pixels avec un des 4 premiers plans, ou réparez ;
+  \item \id{compose.no-layer} (erreur) : un index n'appartient à aucun plan
+    du sprite.
+\end{itemize}
+En mode strict, un trait qui crée l'une de ces erreurs est refusé ; en mode
+assisté, il est gardé, et \ui{Réparer la frame…}
+(section~\ref{sec:reparation}) rend ces pixels transparents. La pile
+elle-même reçoit l'avertissement \id{compose.tms-per-line} si elle a plus
+de 4 plans.
+
+\subsection{Scènes}
+
+Dans une scène (chapitre~\ref{chap:scenes}), un sprite composé compte
+autant de sprites que de plans, pour la limite de 32 et pour chaque ligne
+(\id{scene.too-many-sprites}, \id{scene.per-line}). Deux objets de 3 plans
+dont les hauteurs se chevauchent donnent ainsi 6 sprites sur les lignes
+communes : la scène signale \enquote{6 sprites sur les lignes \ldots{}
+(maximum 4 par ligne)} et la zone de lignes fautives. Le rendu de la scène,
+lui, affiche tous les sprites : c'est le diagnostic qui signale les lignes
+où le VDP en omettra (ceux de plus grand numéro).
+
+\subsection{Exporter}
+
+L'export \ui{TMS9918 (MSX1, TI-99/4A) : motifs de sprites (table des
+générateurs)} (\id{msx1-patterns}) produit, pour chaque frame, \textbf{un
+motif par plan}, du plan de devant à celui de derrière ; chaque motif est
+encodé comme un sprite simple (8 ou 32 octets, bit~1 = couleur du plan). Le
+manifeste donne les numéros de motif, la couleur de chaque plan et la table
+d'attributs à écrire. Pour un sprite 16×16 de trois plans (sortie réelle,
+couleurs par défaut) :
+\begin{lstlisting}
+  frame #0   sprite1/défaut/0                 décalage      0 (0x0000), 96 octets ; numéros de motif des plans (devant d'abord) : 0, 4, 8
+sprite « sprite1 » : 3 plan(s) = plans de sprites n à n+2 (n = premier plan utilisé, 0 à 29) ; [...]
+  couche 0 → plan n+0 : Plan 1 ; couleur (octet 3 de l'attribut, bits 3–0) = n° 15 blanc
+  couche 1 → plan n+1 : Plan 2 ; couleur (octet 3 de l'attribut, bits 3–0) = n° 8 rouge moyen
+  couche 2 → plan n+2 : Plan 3 ; couleur (octet 3 de l'attribut, bits 3–0) = n° 3 vert clair
+  table d'attributs (4 octets par plan, en &1B00 sur MSX1) : octet 0 = Y − 1, octet 1 = X,
+  octet 2 = numéro de motif de la couche dans la frame, octet 3 = couleur (bit 7 EC) ; [...]
+\end{lstlisting}
+Côté programme : copiez les motifs dans la table des générateurs de sprites,
+puis remplissez les attributs des sprites $n$ à $n+N-1$ avec les mêmes Y et
+X, le numéro de motif de chaque plan et sa couleur. Une frame non
+représentable (pixel d'un plan en position 5 et au-delà) fait échouer
+l'export avec le premier diagnostic. L'export \id{msx1-rom} (MSX1) produit
+une cartouche d'exemple qui affiche chaque objet, ses plans superposés,
+sur des rangées de 4 plans au plus.
+
+L'export \id{msx-basic-sprites} (chapitre~\ref{chap:basic}) accepte les
+sprites d'\textbf{un} plan (le programme est celui d'un sprite simple,
+statut \enquote{validé par tests}) et refuse un sprite de plusieurs plans
+en renvoyant vers \id{msx1-patterns}. En ligne de commande,
+\lstinline{sprite-cli layers} affiche ou modifie les plans
+(\lstinline{--set plan1,plan2,plan3}, chapitre~\ref{chap:cli}) et affiche
+l'avertissement au-delà de 4 plans :
+\begin{lstlisting}
+$ sprite-cli layers balle.rsprite --sprite 0:0 --set plan1,plan2,plan3,plan4,plan5 b5.rsprite
+avertissement : 5 plans : l'objet occupe 5 sprites sur chacune de ses lignes, mais le VDP
+n'en affiche que 4 par ligne ; seuls les 4 premiers plans de la pile (devant) seront affichés
+b5.rsprite : couches modifiées, 0 pixel(s) effacé(s)
+\end{lstlisting}
+
+\begin{verif}
+\id{msx1-patterns} et \id{msx1-rom} en mode composé sont \textbf{validés
+par émulateur} sur MSX1 : \lstinline{sprite-verify msx1-composite} affiche
+dans msxec et dans openMSX~19.1 (C-BIOS MSX1) deux objets de 3 et 2 plans
+et compare la capture pixel par pixel aux images composées : 0 écart. Un
+second cas place les deux objets sur des lignes communes (5 plans) : le
+5\textsuperscript{e} plan disparaît exactement sur les lignes de la
+hauteur du sprite, même là où son motif est vide, et ces lignes sont
+celles que signale \id{scene.per-line}. Le TI-99/4A utilise les mêmes
+exports et le même processeur vidéo, mais n'a pas été émulé : statut
+\enquote{validé par tests (vecteurs)}.
+\end{verif}
+
+\begin{attention}[Limites]
+Pas de multiplexage (alternance de plans d'une image à l'autre pour
+dépasser 4 sprites par ligne) ; pas de décalage entre plans ; pas d'export
+BASIC des sprites de plusieurs plans ; l'agrandissement n'est pas modélisé
+dans les scènes. Le comptage d'un sprite sur toute sa hauteur est vérifié
+dans des émulateurs, pas sur une machine réelle.
 \end{attention}
 
 \section{Amstrad CPC : sprite logiciel en mode 0}

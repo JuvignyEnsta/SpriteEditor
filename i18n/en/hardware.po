@@ -1522,8 +1522,6 @@ msgstr "no editable entry strictly between the two ends"
 msgid "Haute résolution {slot}"
 msgstr "High resolution {slot}"
 
-msgid "couche « {w} » inconnue (attendu : mc ou hires1 à hires7)"
-msgstr "unknown layer “{w}” (expected: mc or hires1 to hires7)"
 
 msgid "le mode {} n'a pas de sprites composés"
 msgstr "mode {} has no composite sprites"
@@ -1626,3 +1624,63 @@ msgstr "“{}” requires $D025 = {} and $D026 = {}, but “{}” requires {} an
 
 msgid "donner les mêmes couleurs partagées (entrées 1 et 3) aux sprites multicolores de la scène"
 msgstr "give the same shared colours (entries 1 and 3) to the multicolour sprites of the scene"
+
+msgid "Plan {slot}"
+msgstr "Plane {slot}"
+
+msgid "couche « {w} » inconnue (attendu : mc ou hires1 à hires7 sur le C64, plan1 à plan32 sur le TMS9918A)"
+msgstr "unknown layer “{w}” (expected: mc or hires1 to hires7 on the C64, plan1 to plan32 on the TMS9918A)"
+
+msgid "couche « {} » étrangère à la technique de ce mode"
+msgstr "layer “{}” does not belong to the technique of this mode"
+
+msgid "{} plans pour {max_sprites} sprites matériels : chaque plan est un sprite du VDP"
+msgstr "{} planes for {max_sprites} hardware sprites: each plane is a VDP sprite"
+
+msgid "rang de plan {slot} hors de 1 à {max_sprites}"
+msgstr "plane rank {slot} outside 1 to {max_sprites}"
+
+msgid "{} plans : l'objet occupe {} sprites sur chacune de ses lignes, mais le VDP n'en affiche que {per_line} par ligne ; seuls les {per_line} premiers plans de la pile (devant) seront affichés"
+msgstr "{} planes: the object uses {} sprites on each of its lines, but the VDP shows only {per_line} per line; only the first {per_line} planes of the stack (front) will be shown"
+
+msgid "ligne {} : {count} pixel(s) de plans non affichés ; premier : pixel {} (index {index}, plan placé en position {} de la pile) — le VDP n'affiche que 4 sprites par ligne et tous les plans de l'objet couvrent les mêmes lignes"
+msgstr "line {}: {count} pixel(s) of planes that are not shown; first: pixel {} (index {index}, plane at position {} in the stack) — the VDP shows only 4 sprites per line and all planes of the object cover the same lines"
+
+msgid "{beyond} pixel(s) de plans non affichés (au-delà de 4 sprites par ligne) rendus transparents"
+msgstr "{beyond} pixel(s) of planes that are not shown (beyond 4 sprites per line) made transparent"
+
+msgid "recréer les couches dans le dialogue « Couches… »"
+msgstr "recreate the layers in the “Layers…” dialog"
+
+msgid "retirer des plans"
+msgstr "remove planes"
+
+msgid "recréer le plan dans le dialogue « Couches… »"
+msgstr "recreate the plane in the “Layers…” dialog"
+
+msgid "garder 4 plans au plus (le multiplexage par alternance d'images n'est pas géré)"
+msgstr "keep at most 4 planes (multiplexing by alternating frames is not supported)"
+
+msgid "monter ce plan parmi les 4 premiers de la pile, repeindre ces pixels avec un des 4 premiers plans, ou réparer (pixels rendus transparents)"
+msgstr "move this plane up among the first 4 of the stack, repaint these pixels with one of the first 4 planes, or repair (pixels made transparent)"
+
+msgid "{restacked} sprite(s) composé(s) ramené(s) à la pile par défaut : la technique de composition du mode cible est différente"
+msgstr "{restacked} composite sprite(s) reset to the default stack: the composition technique of the target mode is different"
+
+msgid "{pairs_fixed} pixel(s) hors du plan du sprite rendus transparents"
+msgstr "{pairs_fixed} pixel(s) outside the sprite's plane made transparent"
+
+msgid "{merged} sprite(s) de plusieurs plans réduit(s) à une seule couleur (celle du plan le plus utilisé) : un sprite simple n'a qu'une couleur"
+msgstr "{merged} multi-plane sprite(s) reduced to a single colour (that of the most used plane): a simple sprite has only one colour"
+
+msgid "conversion sans perte : même VDP TMS9918A, mêmes plans"
+msgstr "lossless conversion: same TMS9918A VDP, same planes"
+
+msgid "conversion sans perte : chaque sprite devient un plan unique (index 1)"
+msgstr "lossless conversion: each sprite becomes a single plane (index 1)"
+
+msgid "Sprites matériels composés (plans monochromes superposés)"
+msgstr "Composite hardware sprites (stacked monochrome planes)"
+
+msgid "Index 0 transparent ; index k = plan k (couleur d'attribut propre, 1–15). Chaque plan est un sprite matériel monochrome, le plus petit numéro devant ; même position, même taille et même agrandissement pour tous les plans. Un objet de N plans occupe N sprites sur chacune de ses lignes : le VDP n'en affiche que 4 par ligne."
+msgstr "Index 0 transparent; index k = plane k (own attribute colour, 1–15). Each plane is a monochrome hardware sprite, lowest number in front; same position, same size and same magnification for all planes. An object of N planes uses N sprites on each of its lines: the VDP shows only 4 per line."

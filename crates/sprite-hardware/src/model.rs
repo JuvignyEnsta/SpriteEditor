@@ -655,13 +655,76 @@ pub enum CompositionRule {
         /// Nombre maximal de couches (sprites matériels) : 8 sur le VIC-II.
         max_sprites: u8,
     },
+    /// TMS9918A (MSX1, TI-99/4A) : plans monochromes superposés
+    /// (`sprite_core::LayerKind::TmsPlane`), à la même position et de même
+    /// taille (taille et agrandissement sont des réglages globaux du VDP,
+    /// registre 1). Chaque plan est un sprite matériel d'**une** couleur
+    /// (octet 3 de la table d'attributs, code 0 transparent) ; le plan de
+    /// plus petit numéro est devant (MSX2 Technical Handbook, ch. 4,
+    /// § 5.2.1 : « sprites with the smallest numbers have the highest
+    /// priority » ; TI VDP Programmer's Guide). Sur une ligne, le VDP
+    /// n'affiche que les `per_line` premiers sprites (« up to 4 sprites are
+    /// placed in their order priority », même §) ; le suivant positionne le
+    /// drapeau 5S (MSX Red Book, ch. 2, *VDP Status Register*). Un sprite
+    /// compte sur toutes les lignes de sa plage verticale, que son motif y ait
+    /// des pixels ou non : ce point n'est pas écrit dans ces documents, il est
+    /// constaté dans openMSX et msxec par `sprite-verify msx1-composite`.
+    PriorityOverlay {
+        /// Nombre maximal de plans (sprites matériels) : 32.
+        max_sprites: u8,
+        /// Sprites affichés au plus sur une ligne : 4.
+        per_line: u8,
+    },
 }
 
 impl CompositionRule {
     /// Nombre maximal de couches d'un sprite composé.
     pub fn max_layers(self) -> usize {
         match self {
-            CompositionRule::C64MulticolorHires { max_sprites } => usize::from(max_sprites),
+            CompositionRule::C64MulticolorHires { max_sprites }
+            | CompositionRule::PriorityOverlay { max_sprites, .. } => usize::from(max_sprites),
+        }
+    }
+
+    /// Plus grand index de la palette logique qui désigne une couche (au-delà,
+    /// l'index est hors de la palette du mode et signalé par la validation
+    /// des frames) : C64 `3 + 7` = 10, TMS9918A 32.
+    ///
+    /// ```
+    /// use sprite_hardware::model::CompositionRule;
+    /// assert_eq!(CompositionRule::C64MulticolorHires { max_sprites: 8 }.max_index(), 10);
+    /// assert_eq!(CompositionRule::PriorityOverlay { max_sprites: 32, per_line: 4 }.max_index(), 32);
+    /// ```
+    pub fn max_index(self) -> sprite_core::Px {
+        match self {
+            CompositionRule::C64MulticolorHires { max_sprites } => {
+                sprite_core::LayerKind::C64_HIRES_BASE + sprite_core::Px::from(max_sprites) - 1
+            }
+            CompositionRule::PriorityOverlay { max_sprites, .. } => {
+                sprite_core::Px::from(max_sprites)
+            }
+        }
+    }
+
+    /// Vrai si la technique admet ce type de couche (une couche C64 dans un
+    /// mode TMS9918A, par exemple, est refusée par la validation).
+    pub fn admits(self, kind: sprite_core::LayerKind) -> bool {
+        use sprite_core::LayerKind;
+        match self {
+            CompositionRule::C64MulticolorHires { .. } => {
+                matches!(kind, LayerKind::C64Multicolor | LayerKind::C64Hires { .. })
+            }
+            CompositionRule::PriorityOverlay { .. } => matches!(kind, LayerKind::TmsPlane { .. }),
+        }
+    }
+
+    /// Sprites affichés au plus sur une ligne, si la technique le limite
+    /// **au sein de l'objet composé** (TMS9918A : 4) ; `None` sinon (VIC-II :
+    /// 8 sprites par ligne, autant que de couches possibles).
+    pub fn per_line(self) -> Option<usize> {
+        match self {
+            CompositionRule::C64MulticolorHires { .. } => None,
+            CompositionRule::PriorityOverlay { per_line, .. } => Some(usize::from(per_line)),
         }
     }
 }

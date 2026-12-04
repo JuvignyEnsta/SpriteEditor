@@ -339,8 +339,9 @@
     Là où le masque vaut~1, le sprite remplace le décor ; ailleurs, le décor
     est conservé (section~\ref{sec:sauv-amiga-sw}).
   \item[Couche] dans un sprite composé, partie de l'image affichée par un
-    sprite matériel (couche multicolore ou haute résolution du C64) ; la
-    première couche de la liste est devant (section~\ref{sec:c64-compose}).
+    sprite matériel (couche multicolore ou haute résolution du C64, plan
+    monochrome du MSX1 et du TI-99/4A) ; la première couche de la liste est
+    devant (sections~\ref{sec:c64-compose} et~\ref{sec:tms-compose}).
   \item[Couleur propre] couleur d'un registre individuel (\texttt{\$D027+n}
     sur C64, attribut de couleur sur MSX1 et TI-99/4A) fixée pour un seul sprite, sans
     modifier la palette partagée.
@@ -1126,8 +1127,9 @@
     (section~\ref{sec:amiga-attache}).
   \item[Sprite composé] sprite du projet affiché par plusieurs sprites
     matériels superposés (ses couches), dessiné comme une seule image et
-    exporté couche par couche ; mode \id{c64/hw-composite}
-    (section~\ref{sec:c64-compose}).
+    exporté couche par couche ; modes \id{c64/hw-composite}
+    (section~\ref{sec:c64-compose}), \id{msx1/hw-composite} et
+    \id{ti99/hw-composite} (section~\ref{sec:tms-compose}).
   \item[Sprite composite] objet formé de plusieurs sprites matériels
     superposés ou juxtaposés (section~\ref{sec:composites}).
   \item[Sprite logiciel] dessin recopié dans la mémoire écran par une routine
