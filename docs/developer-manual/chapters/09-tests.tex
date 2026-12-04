@@ -1447,6 +1447,7 @@ cargo run -p sprite-verify -- next-composite # CSpect, ancre + relatifs (ADR-058
 cargo run -p sprite-verify -- cpcplus-composite # cpcec, méta-sprites ASIC (ADR-060)
 cargo run -p sprite-verify -- rp6502-composite  # RP6502-EMU, méta-sprites, ROM et BASIC (ADR-060)
 cargo run -p sprite-verify -- amiga-composite   # FS-UAE (A500), paires attachées juxtaposées (ADR-061)
+cargo run -p sprite-verify -- aga-composite     # FS-UAE (A1200), colonnes attachées AGA 16/32/64 (ADR-063)
 cargo run -p sprite-verify -- oric       # Oricutron (copie privée), cassette .tap
 cargo run -p sprite-verify -- apple2     # MAME (apple2e), HGR (rendu NTSC de MAME), LGR, DLGR, DHGR (hors cahier)
 cargo run -p sprite-verify -- apple2gs   # MAME (apple2gs, apple2gsr1), SHR 320 (palette 0, par ligne, remplissage) et 640 (hors cahier)
@@ -2311,6 +2312,41 @@ sa place) : \textbf{0~pixel différent} sur 320×256 dans les trois cas. La
 hauteur de 12~lignes est imposée par le bloc d'amorçage de 1\,024~octets
 (huit structures de 56~octets). Résultats consignés le 4~décembre 2026 dans
 \fichier{verification.md} (\code{[amiga-attached-columns]}).
+
+\subsection{Colonnes attachées de l'Amiga AGA (ADR-063)}
+\label{sec:verif-aga-colonnes}
+
+\fichier{aga\_composite.rs} (cible \code{aga-composite}, 4~décembre 2026)
+reprend le dispositif de la cible \code{aga} : \code{build} (liste Copper
+avec \code{FMODE}, \code{BPLCON4} et couleurs 24 bits par banque, puis
+structures des huit canaux alignées sur 8~octets), \code{boot\_source}
+(bloc d'amorçage qui lit la suite de la disquette par \code{DoIO}),
+\code{emulate} (vasm, disquette, FS-UAE~3.0.3 en A1200 avec un Kickstart
+40.x de 512~Kio, serveur Xephyr, capture) et \code{compare} (échelle et
+origine mesurées sur les repères, tolérance ±3 par composante). Quatre
+projets de 12~lignes, dont les pixels dépendent de la colonne et dont la
+palette a des quartets faibles non nuls :
+\begin{itemize}
+  \item \code{hw-composite-32}, 64×12, en (0,~0) sur les paires 0/1 et 2/3,
+    recopié sur 4/5 et 6/7 avec des mots de contrôle réécrits en
+    (117,~201) (\code{HSTART35} = \hex{\$3D4} et \hex{\$454} : bit~SH2 ;
+    \code{VSTOP} = 257 : bit~EV8) ; Copper \code{BPLCON4} = \hex{\$0032},
+    export \code{osprm=2} (registres 33--47 ; ESPRM = 3 sans effet) ;
+  \item \code{hw-composite-64}, 256×12 : les huit canaux en 64 pixels,
+    \hex{\$0011} ;
+  \item \code{hw-composite-64}, 256×12, colonne~2 omise : trois paires,
+    \hex{\$0013}, \code{osprm=3} ;
+  \item \code{hw-composite-16}, 32×12 (\code{FMODE} = 0) et une copie en
+    (250,~33).
+\end{itemize}
+Les structures de la frame~0 sont prises telles qu'exportées par
+\code{amiga-aga-sprite} ; \code{decode\_sprite\_aga} redonne chaque colonne
+(0~écart) ; le manifeste doit annoncer \code{FMODE} et la banque OSPRM ;
+la capture est comparée à l'écran attendu : \textbf{0~pixel différent} sur
+320×256 dans les quatre cas (Kickstart~3.1). Les cibles \code{aga},
+\code{amiga} et \code{amiga-composite} ont été relancées après la
+factorisation : 0~pixel différent. Résultats consignés dans
+\fichier{verification.md} (\code{[amiga-aga-columns]}).
 
 \subsection{Programmes SuperBASIC du Sinclair QL dans sQLux (hors cahier)}
 \label{sec:verif-ql-basic}

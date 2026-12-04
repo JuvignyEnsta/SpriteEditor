@@ -196,7 +196,10 @@ pub const MODES: &[ModeProfile] = &[
         ),
         references: &["amiga-hrm"],
         composition: Some(CompositionRule::Tiles {
-            target: TileTarget::AmigaAttached { width: 16 },
+            target: TileTarget::AmigaAttached {
+                chipset: AmigaChipset::Ocs,
+                width: 16,
+            },
         }),
     },
     sw_mode(
@@ -381,7 +384,8 @@ pub fn palette_registers(mode: &str) -> Option<usize> {
     }
 }
 
-/// Vrai pour le mode des colonnes attachées juxtaposées (`hw-composite`).
+/// Vrai pour le mode des colonnes attachées juxtaposées de l'OCS/ECS
+/// (`hw-composite`) ; voir [`aga::composite_width`] pour l'AGA.
 pub fn is_composite_mode(mode: &str) -> bool {
     mode == "hw-composite"
 }
@@ -394,6 +398,20 @@ pub fn is_hires(mode: &str) -> bool {
 /// Amiga AGA (A1200, A4000) : sprites de 16, 32 ou 64 pixels de large
 /// (`FMODE` bits 3–2 = `00`, `01`, `11`), simples (3 couleurs) ou attachés
 /// (15 couleurs), palette de 16,7 millions de couleurs (24 bits).
+///
+/// Sprites **composés** (modes `hw-composite-16/32/64`, ADR-063) : 1 à 4
+/// colonnes attachées juxtaposées de la largeur `W` fixée par `FMODE`, soit
+/// un objet de `W` à `4·W` pixels de large (256 au plus) en 15 couleurs +
+/// transparent. La colonne `c` de l'image est la paire attachée de rang `r`
+/// dans la pile (sprites `2r` et `2r + 1`), placée en `HSTART + W·c`
+/// (pixels basse résolution ; `HSTART35 + 4·W·c` en unités de 35 ns), au
+/// même `VSTART` que les autres ; deux canaux DMA par colonne, 8 en tout.
+/// Toutes les colonnes affichent la banque OSPRM de `BPLCON4` (bits 3–0) :
+/// registres `OSPRM × 16 + 1…15`, communs à toutes les paires attachées
+/// (spécification AA, *BPLCON4* ; vérifié dans FS-UAE), 17–31 avec
+/// `BPLCON4 = $0011`. Positionnement en pixels basse résolution
+/// (`BPLCON3.SPRES = 00`) : les bits SH1/SH0 sont écrits mais l'éditeur ne
+/// propose pas de position plus fine.
 ///
 /// Référence `amiga-aga` (spécification « Advanced Amiga (AA) Chip Set »,
 /// code de WinUAE, voir `docs/hardware/verification.md`).
@@ -467,6 +485,52 @@ pub mod aga {
         }
     }
 
+    /// Mode des colonnes attachées juxtaposées de `width` pixels (ADR-063) :
+    /// image de `width` à `4·width` pixels de large, pas de `width`.
+    const fn composite(id: &'static str, name: &'static str, width: u32) -> ModeProfile {
+        ModeProfile {
+            id,
+            name,
+            kind: SpriteKind::Hardware,
+            screen: Some(Size::new(320, 256)),
+            pixel_aspect: PixelAspect::SQUARE,
+            color: ColorModel::Indexed {
+                physical: RGB24,
+                max_entries: 16,
+                rule: PaletteRule::Roles(ATTACHED_ROLES),
+            },
+            transparency: Transparency::Index(0),
+            size_rule: SizeRule::Aligned {
+                width_multiple: width,
+                max: Size::new(4 * width, 256),
+            },
+            default_size: Size::new(2 * width, 16),
+            grid: Size::new(16, 8),
+            constraints: &[],
+            limits: Some(HardwareLimits {
+                max_sprites: Some(8),
+                max_per_line: None,
+                uniform_size: false,
+                or_combine: false,
+                notes: ts!(
+                    "8 canaux DMA : chaque colonne attachée en occupe deux (sprite pair + impair, paires 0/1, 2/3, 4/5, 6/7) ; 4 colonnes au plus en tout, réutilisation verticale non gérée. Largeur des colonnes commune à tous les sprites (FMODE) ; banque OSPRM commune à toutes les paires attachées."
+                ),
+            }),
+            default_palette: ATTACHED_DEFAULT,
+            support: SupportLevel::NativeExport,
+            notes: ts!(
+                "Image découpée en colonnes de la largeur FMODE (16, 32 ou 64 pixels), une paire attachée par colonne (bits 0–1 dans le sprite pair, bits 2–3 et ATTACH dans l'impair) ; colonne c en HSTART + largeur·c, même VSTART ; index 0 transparent, index 1–15 = registres OSPRM × 16 + 1…15 (17–31 avec BPLCON4 = $0011), communs à toutes les colonnes. Couleurs 24 bits."
+            ),
+            references: &["amiga-aga", "amiga-hrm"],
+            composition: Some(CompositionRule::Tiles {
+                target: TileTarget::AmigaAttached {
+                    chipset: AmigaChipset::Aga,
+                    width: width as u8,
+                },
+            }),
+        }
+    }
+
     /// Modes AGA.
     pub const MODES: &[ModeProfile] = &[
         mode(
@@ -504,6 +568,27 @@ pub mod aga {
             ts!("Sprites attachés 64 pixels (FMODE $C), 15 couleurs + transparent"),
             64,
             true,
+        ),
+        composite(
+            "hw-composite-16",
+            ts!(
+                "Paires attachées juxtaposées de 16 pixels : 16 à 64 pixels (1 à 4 colonnes), 15 couleurs + transparent (24 bits)"
+            ),
+            16,
+        ),
+        composite(
+            "hw-composite-32",
+            ts!(
+                "Paires attachées juxtaposées de 32 pixels (FMODE $4) : 32 à 128 pixels (1 à 4 colonnes), 15 couleurs + transparent"
+            ),
+            32,
+        ),
+        composite(
+            "hw-composite-64",
+            ts!(
+                "Paires attachées juxtaposées de 64 pixels (FMODE $C) : 64 à 256 pixels (1 à 4 colonnes), 15 couleurs + transparent"
+            ),
+            64,
         ),
         sw_mode(
             "sw-lores256",
@@ -577,11 +662,30 @@ pub mod aga {
         out
     }
 
-    /// Largeur (16, 32, 64) et mode attaché d'un mode AGA.
+    /// Largeur (16, 32, 64) et mode attaché d'un mode AGA **simple**
+    /// (`hw-sprite-W`, `hw-sprite-attached-W`) ; `None` pour les autres
+    /// modes, dont les colonnes composées ([`composite_width`]).
     pub fn layout(mode: &str) -> Option<(u32, bool)> {
-        let attached = mode.contains("attached");
-        let width = mode.rsplit('-').next()?.parse().ok()?;
+        let rest = mode.strip_prefix("hw-sprite-")?;
+        let (attached, width) = match rest.strip_prefix("attached-") {
+            Some(w) => (true, w),
+            None => (false, rest),
+        };
+        let width = width.parse().ok()?;
         matches!(width, 16 | 32 | 64).then_some((width, attached))
+    }
+
+    /// Largeur des colonnes (16, 32 ou 64 pixels) d'un mode AGA de colonnes
+    /// attachées juxtaposées (`hw-composite-W`, ADR-063) ; `None` sinon.
+    ///
+    /// ```
+    /// use sprite_hardware::profiles::amiga::aga::composite_width;
+    /// assert_eq!(composite_width("hw-composite-64"), Some(64));
+    /// assert_eq!(composite_width("hw-sprite-attached-64"), None);
+    /// ```
+    pub fn composite_width(mode: &str) -> Option<u32> {
+        let width = mode.strip_prefix("hw-composite-")?.parse().ok()?;
+        matches!(width, 16 | 32 | 64).then_some(width)
     }
 
     /// Valeur des bits 3–2 de `FMODE` pour une largeur (le code `10` est
@@ -603,7 +707,37 @@ pub mod aga {
             assert_eq!(layout("hw-sprite-64"), Some((64, false)));
             assert_eq!(layout("hw-sprite-attached-32"), Some((32, true)));
             assert_eq!(layout("hw-sprite"), None);
+            assert_eq!(layout("hw-composite-32"), None);
             assert_eq!(fmode_sprite_bits(64), 0x000C);
+        }
+
+        /// Colonnes attachées AGA (ADR-063) : largeur FMODE, 4 colonnes au
+        /// plus, palette 24 bits de 16 entrées, mode simple de chaque colonne.
+        #[test]
+        fn composite_modes() {
+            for w in [16u32, 32, 64] {
+                let id = format!("hw-composite-{w}");
+                let m = MODES.iter().find(|m| m.id == id).unwrap();
+                assert_eq!(composite_width(&id), Some(w));
+                assert!(m.size_rule.accepts(Size::new(4 * w, 256)));
+                assert!(!m.size_rule.accepts(Size::new(5 * w, 16)));
+                assert!(!m.size_rule.accepts(Size::new(w + 16, 16)) || w == 16);
+                let Some(CompositionRule::Tiles { target }) = m.composition else {
+                    panic!("{id} sans colonnes");
+                };
+                assert_eq!(
+                    target,
+                    TileTarget::AmigaAttached {
+                        chipset: AmigaChipset::Aga,
+                        width: w as u8
+                    }
+                );
+                let (machine, simple) = target.simple_mode();
+                assert_eq!(machine, "amiga-aga");
+                assert_eq!(layout(simple), Some((w, true)));
+                assert!(MODES.iter().any(|m| m.id == simple));
+                assert_eq!(m.color.physical(), RGB24);
+            }
         }
     }
 }

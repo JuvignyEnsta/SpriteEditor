@@ -786,7 +786,9 @@ carrés (basse résolution, ratio approché) ; grille 16×8 ; écran des scènes
 
 \subsection{Amiga AGA (\id{amiga-aga}) --- A1200, A4000, CD32}
 
-Six modes de sprites matériels DMA (jalon 4) \cite{aga-spec,winuae}, plus
+Six modes de sprites matériels DMA (jalon 4) \cite{aga-spec,winuae} et trois
+modes de paires attachées juxtaposées (4~décembre 2026,
+section~\ref{sec:aga-colonnes}), plus
 deux modes logiciels en 8 bitplans (\id{sw-lores256} et \id{sw-ham8},
 jalon 5, section~\ref{sec:amiga-sw}). Pour les sprites, la
 largeur, fixée par le registre \texttt{FMODE} pour \emph{tous} les sprites,
@@ -806,6 +808,9 @@ par ligne.
   \id{hw-sprite-attached-16} & 16 (\texttt{\$0000}) & 15 + transparent & 4 paires \\
   \id{hw-sprite-attached-32} & 32 (\texttt{\$0004}) & 15 + transparent & 4 paires \\
   \id{hw-sprite-attached-64} & 64 (\texttt{\$000C}) & 15 + transparent & 4 paires \\
+  \id{hw-composite-16} & colonnes de 16 (\texttt{\$0000}) & 15 + transparent & 4 colonnes \\
+  \id{hw-composite-32} & colonnes de 32 (\texttt{\$0004}) & 15 + transparent & 4 colonnes \\
+  \id{hw-composite-64} & colonnes de 64 (\texttt{\$000C}) & 15 + transparent & 4 colonnes \\
   \bottomrule
 \end{tabular}
 \end{center}
@@ -823,9 +828,13 @@ par ligne.
     doublement de ligne (SSCAN2), positions au quart de pixel (l'export
     utilise la position par défaut et la routine du jeu réécrit les mots de
     contrôle), réutilisation verticale d'un canal.
+  \item \id{hw-composite-16/32/64} : objet de 1 à 4 colonnes de la largeur
+    \texttt{FMODE}, une paire attachée par colonne, banque OSPRM commune à
+    toutes les colonnes (section~\ref{sec:aga-colonnes}).
   \item Exports : \id{png-atlas}, \id{amiga-aga-sprite} (structures et
-    palette 24 bits), validé par émulateur (FS-UAE 3.0.3, A1200, Kickstart
-    40.063), générateurs de code.
+    palette 24 bits ; colonnes attachées ; option \lstinline{osprm}),
+    validé par émulateur (FS-UAE 3.0.3, A1200, Kickstart 40.063),
+    générateurs de code.
   \item Prévu : 640×256 en 256 couleurs (les modes 320×256 en 8 bitplans,
     256 couleurs et HAM8, sont éditables, section~\ref{sec:amiga-sw}),
     sprites haute résolution (SPRES, SSCAN2).

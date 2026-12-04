@@ -1339,14 +1339,16 @@ Ces raccourcis sont rappelés par \menu{Aide}{Raccourcis clavier} ;
     seulement (ROM écrite par l'éditeur ; programme BASIC installé sur le
     disque de l'émulateur), ni sur RP6502-PICO, ni sur RP6502-FPGA.
   \item \textbf{Amiga} : objets larges en paires attachées juxtaposées
-    sur l'OCS/ECS seulement (pas de colonnes AGA de 32 ou 64 pixels, pas de
-    superposition de sprites simples ni de mélange simple/attaché dans un
-    objet) ; pas de réutilisation verticale d'un canal, ni de
+    seulement (OCS/ECS et AGA ; pas de superposition de sprites simples ni
+    de mélange simple/attaché dans un objet) ; pas de réutilisation
+    verticale d'un canal, ni de
     sprites superhires (ECS) ou haute résolution (SPRES de l'AGA), ni de
     doublement de ligne (SSCAN2). L'éditeur ne sait pas quelle paire de
     canaux un sprite utilisera : c'est à l'auteur de partager les palettes
     en conséquence. Sur l'AGA, la largeur est celle du mode pour tous les
-    sprites du projet, et l'export suppose \texttt{BPLCON4 = \$0011}.
+    sprites du projet, et l'export suppose \texttt{BPLCON4 = \$0011}
+    (sauf l'option \lstinline{osprm} des sprites attachés et des colonnes,
+    qui change la banque annoncée dans le manifeste).
     Aucun programme d'exemple n'est exporté pour les sprites matériels de
     l'Amiga (OCS/ECS ni AGA). Modes en bitplans : écran non entrelacé de
     256 lignes, sans découpage aux bords ; la routine au blitter exige des

@@ -2830,9 +2830,6 @@ msgstr "Anchura {width} píxeles: FMODE bits 3–2 = ${fmode:04X}; unidad de lec
 msgid "Sprites attachés : structure du sprite pair (bits 0–1) suivie de celle du sprite impair (bits 2–3, ATTACH)."
 msgstr "Sprites acoplados: estructura del sprite par (bits 0–1) seguida de la del sprite impar (bits 2–3, ATTACH)."
 
-msgid "Palette (premier sprite) : .pal, {} entrées × 2 mots (forts, faibles) ; entrée i → registre {} + i avec BPLCON4 = $0011."
-msgstr "Paleta (primer sprite): .pal, {} entradas × 2 palabras (altas, bajas); entrada i → registro {} + i con BPLCON4 = $0011."
-
 msgid "{name} : « {} » {}×{}, {cells} cellule(s) par ligne, {len} octets par frame"
 msgstr "{name}: «{}» {}×{}, {cells} celda(s) por línea, {len} bytes por fotograma"
 
@@ -4754,3 +4751,30 @@ msgstr "CPC Plus: programa Locomotive BASIC 1.1 (sprites del ASIC por POKE, sin 
 
 msgid "Programme BASIC texte (.bas, CR LF) et disquette .dsk, à lancer depuis le BASIC 1.1 de la cartouche système : MEMORY &3FFF (programme, variables et chaînes sous &4000), déverrouillage de l'ASIC (17 OUT &BC00 lus en DATA), page des registres connectée par OUT &7F00,&B8 et retirée par OUT &7F00,&A0, palette des sprites en &6422, motifs en &4000 + &100·n (un chiffre hexadécimal par pixel, somme de contrôle par ligne). Toutes les frames de tous les sprites sont chargées dans les 16 sprites de l'ASIC (une par tuile pour un méta-sprite) : s=sprite:f=frame:x=..:y=..:GOSUB affiche (positions &6000 + 8n, agrandissement &6004 + 8n), GOSUB cache. Exemple : frames enchaînées et déplacement. Vérifié dans cpcec -m3 avec la cartouche système (sprite-verify cpcplus-basic)."
 msgstr "Programa BASIC en texto (.bas, CR LF) y disco .dsk, a ejecutar desde el BASIC 1.1 del cartucho de sistema: MEMORY &3FFF (programa, variables y cadenas por debajo de &4000), desbloqueo del ASIC (17 OUT &BC00 leídos de DATA), página de registros conectada con OUT &7F00,&B8 y retirada con OUT &7F00,&A0, paleta de sprites en &6422, patrones en &4000 + &100·n (un dígito hexadecimal por píxel, suma de control por línea). Todos los frames de todos los sprites se cargan en los 16 sprites del ASIC (uno por tesela en un metasprite): s=sprite:f=frame:x=..:y=..:GOSUB muestra (posiciones &6000 + 8n, ampliación &6004 + 8n), GOSUB oculta. Ejemplo: frames encadenados y desplazamiento. Verificado en cpcec -m3 con el cartucho de sistema (sprite-verify cpcplus-basic)."
+
+msgid "Palette (premier sprite) : .pal, {} entrées × 2 mots (forts, faibles) ; entrée i → registre {} + i avec BPLCON4 = ${:04X}."
+msgstr "Paleta (primer sprite): .pal, {} entradas × 2 palabras (altas, bajas); entrada i → registro {} + i con BPLCON4 = ${:04X}."
+
+msgid "option osprm : réservée aux sprites attachés et aux colonnes attachées (les sprites simples lisent aussi la banque ESPRM)"
+msgstr "opción osprm: reservada a los sprites adjuntos y a las columnas adjuntas (los sprites simples leen también el banco ESPRM)"
+
+msgid "Colonnes attachées AGA de {width} pixels : FMODE bits 3–2 = ${fmode:04X} (largeur commune à tous les sprites de l'écran) ; unité de lecture {} octets (structures alignées sur {} octets en mémoire Chip) ; chaque frame est découpée en colonnes de {width} pixels (colonnes vides omises si demandé) ; la colonne de rang r de la pile = structure du sprite pair 2(n+r) (bits 0–1) suivie de celle du sprite impair 2(n+r)+1 (bits 2–3, bit ATTACH), n = 0 pour un objet seul."
+msgstr "Columnas adjuntas AGA de {width} píxeles: FMODE bits 3–2 = ${fmode:04X} (ancho común a todos los sprites de la pantalla); unidad de lectura {} bytes (estructuras alineadas en {} bytes en memoria Chip); cada frame se divide en columnas de {width} píxeles (columnas vacías omitidas si se pide); la columna de rango r de la pila = estructura del sprite par 2(n+r) (bits 0–1) seguida de la del sprite impar 2(n+r)+1 (bits 2–3, bit ATTACH), n = 0 para un objeto solo."
+
+msgid "Position : même VSTART ${:02X} pour toutes les colonnes, HSTART35 = ${:03X} + 4·{width}·colonne (unités de 35 ns, soit {width} pixels basse résolution par colonne ; BPLCON3.SPRES = 00). Priorité : le sprite de plus petit numéro est devant (les colonnes ne se recouvrent pas). 8 canaux DMA : 4 colonnes au plus."
+msgstr "Posición: mismo VSTART ${:02X} para todas las columnas, HSTART35 = ${:03X} + 4·{width}·columna (unidades de 35 ns, es decir, {width} píxeles de baja resolución por columna; BPLCON3.SPRES = 00). Prioridad: el sprite de menor número está delante (las columnas no se solapan). 8 canales DMA: 4 columnas como máximo."
+
+msgid "Couleurs : banque OSPRM = {osprm} (BPLCON4 = ${:04X}, ESPRM sans effet sur les paires attachées) : index i → registre {} + i, communs à toutes les paires attachées ; valeurs 24 bits écrites en deux mots (BPLCON3.LOCT = 0 puis 1)."
+msgstr "Colores: banco OSPRM = {osprm} (BPLCON4 = ${:04X}, ESPRM sin efecto en los pares adjuntos): índice i → registro {} + i, comunes a todos los pares adjuntos; valores de 24 bits escritos en dos palabras (BPLCON3.LOCT = 0 y luego 1)."
+
+msgid "  colonne {r} → sprites 2(n+{r}) et 2(n+{r})+1 (ATTACH) : {} ; HSTART35 = ${:03X} (+{dx} pixels), VSTART = ${:02X}"
+msgstr "  columna {r} → sprites 2(n+{r}) y 2(n+{r})+1 (ATTACH): {}; HSTART35 = ${:03X} (+{dx} píxeles), VSTART = ${:02X}"
+
+msgid "banque de couleurs des paires attachées (OSPRM, bits 3–0 de BPLCON4) : 0 à 15, registres OSPRM × 16 + 1…15 ; modes attachés et colonnes seulement"
+msgstr "banco de colores de los pares adjuntos (OSPRM, bits 3–0 de BPLCON4): 0 a 15, registros OSPRM × 16 + 1…15; solo modos adjuntos y de columnas"
+
+msgid "1 (registres 17–31, BPLCON4 = $0011)"
+msgstr "1 (registros 17–31, BPLCON4 = $0011)"
+
+msgid "banque OSPRM, toutes les paires attachées"
+msgstr "banco OSPRM, todos los pares adjuntos"

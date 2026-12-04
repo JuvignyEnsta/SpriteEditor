@@ -603,7 +603,7 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
                 .ok_or_else(|| tr!("mode {}/{} inconnu", p.machine, p.mode))?;
             let rule = mode.composition.ok_or_else(|| {
                 tr!(
-                    "le mode {}/{} n'a pas de sprites composés (convertir vers c64/hw-composite, msx1/hw-composite, ti99/hw-composite, msx2/hw-composite, spectrum-next/hw-composite-4bit, cpc-plus/hw-composite-x2, rp6502/hw-composite-8bpp ou amiga-ocs/hw-composite)",
+                    "le mode {}/{} n'a pas de sprites composés (convertir vers c64/hw-composite, msx1/hw-composite, ti99/hw-composite, msx2/hw-composite, spectrum-next/hw-composite-4bit, cpc-plus/hw-composite-x2, rp6502/hw-composite-8bpp, amiga-ocs/hw-composite ou amiga-aga/hw-composite-16/32/64)",
                     p.machine,
                     p.mode
                 )

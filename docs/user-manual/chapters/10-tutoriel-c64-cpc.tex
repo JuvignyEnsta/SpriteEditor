@@ -1240,7 +1240,7 @@ ni en mode~4) ; agrandissement vertical du CPC Plus fixé à ×1. Vérifié dans
 des émulateurs, pas sur une machine réelle.
 \end{attention}
 
-\section{Amiga OCS/ECS : objets larges en paires attachées juxtaposées}
+\section{Amiga OCS/ECS et AGA : objets larges en paires attachées juxtaposées}
 \label{sec:amiga-colonnes}
 
 Un sprite matériel de l'Amiga OCS/ECS mesure 16 pixels de large ; deux
@@ -1422,22 +1422,130 @@ l'image composée. Une frame non affichable telle quelle (pixel dans une
 colonne omise, plus de 4 colonnes) fait échouer l'export avec le premier
 diagnostic.
 
+\subsection{Amiga AGA : colonnes de 16, 32 ou 64 pixels}
+\label{sec:aga-colonnes}
+
+Sur l'AGA (A1200, A4000, CD32), le registre \texttt{FMODE} donne à
+\emph{tous} les sprites une largeur de 16, 32 ou 64 pixels
+(section~\ref{sec:aga-concepts}) ; les colonnes ont cette largeur. Trois
+modes de la machine \ui{Amiga AGA} reprennent les règles ci-dessus
+\cite{aga-spec,amiga-hrm} :
+\begin{center}
+\small
+\begin{tabular}{@{}llll@{}}
+  \toprule
+  Mode & Colonne (\texttt{FMODE}, bits 3--2) & Largeur de l'objet & Taille par défaut \\
+  \midrule
+  \id{hw-composite-16} & 16 (\texttt{\$0000}) & 16 à 64, pas de 16 & 32×16 \\
+  \id{hw-composite-32} & 32 (\texttt{\$0004}) & 32 à 128, pas de 32 & 64×16 \\
+  \id{hw-composite-64} & 64 (\texttt{\$000C}) & 64 à 256, pas de 64 & 128×16 \\
+  \bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}
+  \item \textbf{Mêmes règles qu'en OCS/ECS} : une paire attachée par
+    colonne, 4~colonnes au plus (8~canaux DMA), mêmes \texttt{VSTART} et
+    \texttt{VSTOP}, colonnes vides omissibles ; la colonne $c$ est placée à
+    $x + L\,c$ pixels basse résolution, $L$ étant la largeur de colonne.
+    Un objet de 256 pixels (4 colonnes de 64) occupe tous les canaux.
+  \item \textbf{Couleurs} : 15 couleurs de \textbf{24 bits} plus la
+    transparence. Toutes les paires attachées lisent la même banque de 16
+    registres, choisie par le champ OSPRM (bits 3--0) du registre
+    \texttt{BPLCON4} : registres $16 \times \mathrm{OSPRM} + 1$ à
+    $16 \times \mathrm{OSPRM} + 15$, soit COLOR17 à COLOR31 avec la valeur
+    par défaut \texttt{\$0011} \cite{aga-spec}. Le champ ESPRM n'a pas
+    d'effet sur les paires attachées. Dans une scène, deux sprites attachés
+    (colonnes ou modes \id{hw-sprite-attached-16/32/64}) aux couleurs 1 à
+    15 différentes sont une erreur \id{scene.amiga-attached-colors}, par
+    exemple \enquote{« vaisseau » demande le registre OSPRM × 16 + 6 =
+    \$123456, mais « sonde » demande \$555555 : la banque OSPRM de BPLCON4
+    (registres 17–31 avec \$0011) est commune à toutes les paires de sprites
+    attachés}.
+  \item \textbf{Position} : l'export écrit la position par défaut en unités
+    de 35~ns (\texttt{HSTART35} = \texttt{\$200} pour le bord gauche, 4
+    unités par pixel basse résolution), soit \texttt{\$200} + $4 L c$ pour la
+    colonne $c$ ; les sprites restent en basse résolution
+    (\texttt{BPLCON3.SPRES} = \texttt{00}) et l'éditeur ne propose pas de
+    position plus fine.
+  \item La fenêtre \ui{Couches…} est la même qu'en OCS/ECS ; le coût s'y
+    lit ainsi : \enquote{3 colonne(s) attachée(s) de 64 pixels = 6 canaux
+    DMA sur 8 (une paire de sprites par colonne), soit 1 objet(s) de ce type
+    au plus ; la banque OSPRM (registres 17–31 avec BPLCON4 = \$0011) est
+    commune à toutes les colonnes}.
+  \item \menu{Machine}{Convertir…} : \ui{Sprites attachés 32 pixels} $\leftrightarrow$
+    \id{hw-composite-32} (et de même en 16 et 64 pixels) est sans perte à
+    largeur de colonne égale ; vers une autre largeur de colonne (autre
+    \texttt{FMODE}), la conversion est générique et annonce ses pertes.
+\end{itemize}
+
+L'export \ui{Amiga AGA : structures de sprites 16/32/64 pixels et palette
+24 bits} (\id{amiga-aga-sprite}) écrit dans \fichier{<nom>.spr}, pour chaque
+frame et chaque colonne, la structure AGA du sprite pair puis celle du
+sprite impair (bit ATTACH) : unités de lecture de $L/8$ octets (2 ou 4 mots
+par ligne de données en 32 ou 64 pixels), à placer en mémoire Chip alignée
+sur $L/8$ octets ; une colonne de hauteur $h$ occupe
+$2 \times 2 \times (L/8) \times (h + 2)$ octets. Le fichier
+\fichier{<nom>.pal} contient la palette 24 bits du premier sprite. L'option
+\lstinline{--opt osprm=N} (0 à 15, 1 par défaut, sprites attachés
+seulement) change la banque annoncée dans le manifeste ; les données ne
+changent pas. Session réelle :
+\begin{lstlisting}
+$ sprite-cli new --machine amiga-aga --mode hw-composite-32 --size 96x20 --name vaisseau vaisseau.rsprite
+projet créé : vaisseau.rsprite
+$ sprite-cli layers vaisseau.rsprite --sprite 0:0
+« sprite1 » : 3 couche(s) (t0.0,t1.0,t2.0), de l'avant vers l'arrière
+  paire n+0 : Tuile (0, 0) (sprites pair et impair attachés)
+  paire n+1 : Tuile (1, 0) (sprites pair et impair attachés)
+  paire n+2 : Tuile (2, 0) (sprites pair et impair attachés)
+$ sprite-cli export vaisseau.rsprite --format amiga-aga-sprite --opt osprm=2 --out out
+out/vaisseau.spr (1056 octets)
+out/vaisseau.pal (64 octets)
+out/vaisseau.manifest.txt (3612 octets)
+\end{lstlisting}
+Extraits du manifeste (lignes coupées pour la mise en page) :
+\begin{lstlisting}
+Colonnes attachées AGA de 32 pixels : FMODE bits 3–2 = $0004 (largeur commune à
+tous les sprites de l'écran) ; unité de lecture 4 octets (structures alignées
+sur 4 octets en mémoire Chip) ; [...]
+Couleurs : banque OSPRM = 2 (BPLCON4 = $0012, ESPRM sans effet sur les paires
+attachées) : index i → registre 32 + i, communs à toutes les paires attachées ;
+[...]
+  colonne 1 → sprites 2(n+1) et 2(n+1)+1 (ATTACH) : Tuile (1, 0) ;
+  HSTART35 = $280 (+32 pixels), VSTART = $2C
+\end{lstlisting}
+Côté programme : écrire \texttt{FMODE} (bits 3--2 = \texttt{01} ici) et
+\texttt{BPLCON4}, faire pointer \texttt{SPR0PT} à \texttt{SPR5PT} sur les six
+structures de la frame, charger les 15 couleurs dans la banque OSPRM (mot
+des bits forts avec \texttt{BPLCON3.LOCT} = 0, puis mot des bits faibles
+avec LOCT = 1) et, pour déplacer l'objet, réécrire \texttt{SPRxPOS} et
+\texttt{SPRxCTL} de chaque structure en gardant l'écart de $L$ pixels entre
+colonnes.
+
 \begin{verif}
-Les exports de ce mode sont \textbf{validés par émulateur}.
+Les exports de ces modes sont \textbf{validés par émulateur}.
 \lstinline{sprite-verify amiga-composite} démarre dans FS-UAE~3.0.3
 (Amiga~500, Kickstart~1.3) un bloc d'amorçage qui affiche les structures
 \id{amiga-sprite} exportées : un objet de deux colonnes, aussi recopié sur
 d'autres paires à une position impaire, en bas de l'écran ; un objet de
 quatre colonnes (les huit canaux) ; un objet de quatre colonnes dont une est
 omise. La capture est comparée pixel par pixel à l'image composée : 0 pixel
-différent.
+différent. Pour l'AGA, \lstinline{sprite-verify aga-composite} fait de même
+sur un Amiga~1200 émulé (Kickstart~3.1) avec les structures
+\id{amiga-aga-sprite} : deux colonnes de 32 pixels recopiées en bas de
+l'écran, banque OSPRM~2 ; quatre colonnes de 64 pixels (les huit canaux) ;
+quatre colonnes de 64 pixels dont une omise, banque OSPRM~3 ; deux colonnes
+de 16 pixels. Couleurs 24 bits comparées à ±3 près : 0 pixel différent dans
+les quatre cas.
 \end{verif}
 
 \begin{attention}[Limites]
-Paires juxtaposées de l'OCS/ECS seulement : pas de colonnes AGA de 32 ou
-64 pixels, pas de superposition de sprites simples ni de mélange de sprites
-simples et attachés dans un objet ; pas de réutilisation verticale des
-canaux. Vérifié dans un émulateur, pas sur une machine réelle.
+Paires attachées juxtaposées seulement : pas de superposition de sprites
+simples ni de mélange de sprites simples et attachés dans un objet ; pas
+de réutilisation verticale des canaux. AGA : positions en pixels basse
+résolution (pas de \texttt{SPRES} haute résolution ni de position au quart
+de pixel), banque OSPRM choisie à l'export seulement (elle n'est pas
+enregistrée dans le projet). Vérifié dans un émulateur, pas sur une machine
+réelle.
 \end{attention}
 
 \section{Amstrad CPC : sprite logiciel en mode 0}

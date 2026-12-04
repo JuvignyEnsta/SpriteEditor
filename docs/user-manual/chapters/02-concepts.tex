@@ -456,7 +456,9 @@ changent la donne \cite{aga-spec} :
     couleurs, parmi 256 registres de 24 bits. Avec la valeur par défaut
     \texttt{\$0011}, ce sont les registres 17 à 31 de l'OCS : 17--19 pour
     la paire de sprites 0/1, 21--23 pour 2/3, etc. ; 17--31 pour un sprite
-    attaché.
+    attaché. Tous les sprites attachés lisent la banque OSPRM : elle est
+    donc commune à toutes les paires attachées, comme les colonnes d'un
+    objet large (section~\ref{sec:aga-colonnes}).
 \end{description}
 Chaque registre de couleur s'écrit en deux fois : les 4 bits forts de
 chaque composante, puis les 4 bits faibles (bit LOCT de \texttt{BPLCON3}).

@@ -396,7 +396,9 @@ options, données à \lstinline{sprite-cli export} par
 \lstinline{--opt clé=valeur} (section~\ref{sec:cli-export}).
 \lstinline{sprite-cli exporters --options} les affiche sous chaque
 exporteur, avec leur description et leur valeur par défaut ; dans cette
-version, seuls les exporteurs de programmes BASIC en ont : \id{cpc-basic},
+version, en dehors de \id{amiga-aga-sprite} (\id{osprm}, banque de couleurs
+des sprites attachés, section~\ref{sec:aga-colonnes}), seuls les exporteurs
+de programmes BASIC en ont : \id{cpc-basic},
 \id{cpc-basic-ext}, \id{zx-basic}, \id{zx-boriel}
 (section~\ref{sec:basic-zx-options} pour ces deux derniers) et
 \id{msx-basic-sprites} (\id{screen}, \id{agrandi}, \id{ligne}, \id{pas},
@@ -780,7 +782,11 @@ sprite-cli layers <projet.rsprite> --sprite P:I [--set COUCHES <sortie.rsprite>]
 \id{msx1/hw-composite} ou \id{ti99/hw-composite},
 section~\ref{sec:tms-compose}, \id{hw-composite} des MSX2, MSX2+ et
 turbo~R, section~\ref{sec:v9938-compose}, et \id{hw-composite-8bit} ou
-\id{hw-composite-4bit} du Spectrum Next, section~\ref{sec:next-compose}),
+\id{hw-composite-4bit} du Spectrum Next, section~\ref{sec:next-compose} ;
+méta-sprites du CPC Plus et du Picocomputer~6502,
+section~\ref{sec:meta-sprites} ; colonnes attachées de l'Amiga,
+\id{amiga-ocs/hw-composite} et \id{amiga-aga/hw-composite-16/32/64},
+section~\ref{sec:amiga-colonnes}, notées \texttt{t}\emph{C}\texttt{.0}),
 de l'avant vers l'arrière, ou
 les remplace avec \lstinline{--set}, séparées par des virgules : sur C64,
 \texttt{mc} pour la couche multicolore, \texttt{hires1} à \texttt{hires7}

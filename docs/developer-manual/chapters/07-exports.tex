@@ -81,6 +81,8 @@ section~\ref{sec:sprite-verify}) :
     bitmap~16 ; \emph{pas} le TO7 d'origine (8~couleurs) ; au jalon~5,
     TO9 en attributs (section~\ref{sec:exp-to9}) ;
   \item \code{amiga-aga-sprite} (jalon~4) : FS-UAE 3.0.3 (A1200) ;
+    colonnes attachées juxtaposées de 16, 32 ou 64 pixels (cible
+    \code{aga-composite}, ADR-063) ;
     \code{oric-hires}, \code{oric-asm} (jalon~4) : Oricutron (Atmos) ;
   \item \code{vga-linear}, \code{vga-asm} (jalon~5) : DOSBox 0.74-3
     \cite{vga-dosbox}, machine \code{svga\_s3} (section~\ref{sec:exp-vga}) ;
@@ -1147,6 +1149,19 @@ ligne de contrôle occupe 8~octets, \code{CTL} = \hex{2D 00} (\code{VSTOP} =
 (pixels 0 et 8, bit faible), \code{DATB} = \hex{00 80 00 01} (pixels 8 et 31,
 bit fort) ; puis deux unités nulles. Le décodage redonne l'index~2 au
 pixel~31.
+
+En modes \code{hw-composite-16/32/64} (colonnes attachées juxtaposées,
+ADR-063, section~\ref{sec:compose-aga}), l'exporteur appelle
+\code{amiga\_columns}, commun avec \code{amiga-sprite} : pour chaque frame
+et chaque colonne de la pile, \code{encode\_attached\_aga} à
+\code{HSTART35} = \hex{\$200} + $4Lc$ ; $2 \times 2u(h+2)$ octets par
+colonne ; \fichier{base.pal} comme ci-dessus ; manifeste propre (largeur et
+\code{FMODE}, unité de lecture, positions, banque OSPRM, une ligne par
+colonne). L'option \code{osprm} (0 à 15, 1 par défaut) n'existe que pour les
+modes attachés et composés : elle change la banque et la valeur de
+\code{BPLCON4} annoncées (\hex{\$0010} | OSPRM), pas les données. La
+description de l'exporteur ne change pas, si bien que les manifestes des
+modes AGA existants restent identiques octet pour octet.
 
 \paragraph{Exporteur.} Pour chaque frame, \code{AmigaAgaSprites} écrit la
 structure (ou la paire pair + impair) à la position par défaut ; le

@@ -242,8 +242,20 @@
 //! numéro devant) ne change pas l'image. La réutilisation verticale d'un
 //! canal (nœud 00C4 : au moins une ligne d'écart entre deux usages) n'est
 //! pas proposée.
+//!
+//! ## Colonnes de paires attachées, Amiga AGA (ADR-063)
+//!
+//! Même règle avec `chipset: AmigaChipset::Aga` (référence `amiga-aga` :
+//! spécification AA, registres `FMODE`, `BPLCON4`, `SPRxPOS`/`SPRxCTL`) :
+//! les colonnes ont la largeur `W` des sprites fixée par `FMODE` (bits 3–2 =
+//! `00`, `01`, `11` pour 16, 32 ou 64 pixels), commune à tous les sprites de
+//! l'écran, d'où un objet de `4·W` pixels au plus (256 en 64 pixels). La
+//! colonne `c` est placée en `HSTART + W·c` ; le mode simple de chaque
+//! colonne est `amiga-aga/hw-sprite-attached-W`. Toutes les paires attachées
+//! lisent la banque de 16 registres choisie par OSPRM (`BPLCON4` bits 3–0) :
+//! registres `OSPRM × 16 + 1…15`, communs à toutes les colonnes, en 24 bits.
 
-use crate::model::{CompositionRule, ModeProfile, TileTarget};
+use crate::model::{AmigaChipset, CompositionRule, ModeProfile, TileTarget};
 use crate::profiles::{amiga, c64, cpcplus, msx1, msx2, next, rp6502};
 use crate::repair::RepairOutcome;
 use crate::validate::{Diagnostic, Location, Severity, diag};
@@ -293,19 +305,22 @@ pub fn default_stack_for(rule: CompositionRule, size: Size) -> LayerStack {
 /// [`LayerKind::Tile`] par case de la taille [`CompositionRule::tile_size`]
 /// (`⌈largeur / largeur de tuile⌉` colonnes, `⌈hauteur / hauteur de tuile⌉`
 /// lignes), ligne par ligne ; sur l'Amiga, une seule rangée de colonnes de
-/// 16 pixels. Pour une règle sans tuiles : [`default_stack`].
+/// 16 pixels (OCS/ECS) ou de 16, 32 ou 64 pixels (AGA). Pour une règle sans
+/// tuiles : [`default_stack`].
 ///
 /// ```
 /// use sprite_core::{LayerKind, Size};
 /// use sprite_hardware::compose::tile_grid;
-/// use sprite_hardware::model::{CompositionRule, TileTarget};
+/// use sprite_hardware::model::{AmigaChipset, CompositionRule, TileTarget};
 /// let rule = CompositionRule::Tiles { target: TileTarget::Rp6502 { bpp: 4 } };
 /// // 96×64 : tuiles de 64 pixels au plus, la seconde colonne en fait 32.
 /// let g = tile_grid(rule, Size::new(96, 64));
 /// assert_eq!(g.len(), 2);
 /// assert_eq!(g.layers[1].kind, LayerKind::Tile { col: 1, row: 0 });
 /// // Amiga : colonnes attachées de 16 pixels sur toute la hauteur.
-/// let amiga = CompositionRule::Tiles { target: TileTarget::AmigaAttached { width: 16 } };
+/// let amiga = CompositionRule::Tiles {
+///     target: TileTarget::AmigaAttached { chipset: AmigaChipset::Ocs, width: 16 },
+/// };
 /// let g = tile_grid(amiga, Size::new(48, 100));
 /// assert_eq!(g.len(), 3);
 /// assert_eq!(g.layers[2].kind, LayerKind::Tile { col: 2, row: 0 });
@@ -1850,7 +1865,8 @@ pub struct LayerFrame {
     /// Mode simple de la couche (`c64/hw-hires`, `c64/hw-multicolor`,
     /// `msx1/hw-sprite`, `msx2/hw-sprite-m2`, `spectrum-next/hw-sprite-8bit`
     /// ou `hw-sprite-4bit`, `cpc-plus/hw-sprite-x1/x2/x4`,
-    /// `rp6502/hw-m5c-1/2/4/8bpp`, `amiga-ocs/hw-sprite-attached`), dont
+    /// `rp6502/hw-m5c-1/2/4/8bpp`, `amiga-ocs/hw-sprite-attached`,
+    /// `amiga-aga/hw-sprite-attached-16/32/64`), dont
     /// l'encodeur existant sert tel quel.
     pub mode: &'static ModeProfile,
     /// Pixels dans le mode simple.
@@ -1892,8 +1908,14 @@ fn simple_mode(
         let modes = match target {
             TileTarget::CpcPlus { .. } => cpcplus::MODES,
             TileTarget::Rp6502 { .. } => rp6502::MODES,
-            TileTarget::AmigaAttached { width: 16 } => amiga::MODES,
-            TileTarget::AmigaAttached { .. } => amiga::aga::MODES,
+            TileTarget::AmigaAttached {
+                chipset: AmigaChipset::Ocs,
+                ..
+            } => amiga::MODES,
+            TileTarget::AmigaAttached {
+                chipset: AmigaChipset::Aga,
+                ..
+            } => amiga::aga::MODES,
         };
         debug_assert!(matches!(
             machine,
@@ -4050,7 +4072,10 @@ mod tests {
     }
 
     const AMIGA: CompositionRule = CompositionRule::Tiles {
-        target: TileTarget::AmigaAttached { width: 16 },
+        target: TileTarget::AmigaAttached {
+            chipset: AmigaChipset::Ocs,
+            width: 16,
+        },
     };
 
     /// Amiga : colonnes de 16 pixels sur toute la hauteur, une seule rangée ;
@@ -4162,6 +4187,80 @@ mod tests {
         assert_eq!(err[0].code, "compose.no-tile");
         let fixed = repair(AMIGA, &effective_stack(AMIGA, &s), &g).unwrap();
         assert_eq!(fixed.frame.pixels.get(Point::new(40, 2)), Some(0));
+    }
+
+    /// Amiga AGA (ADR-063) : colonnes de 16, 32 ou 64 pixels (FMODE), 4 au
+    /// plus, deux canaux chacune ; décomposition en paires attachées du mode
+    /// simple `hw-sprite-attached-W`, décalage `W·col`, colonne omise.
+    #[test]
+    fn aga_columns_follow_the_fmode_width() {
+        for w in [16u32, 32, 64] {
+            let id = format!("hw-composite-{w}");
+            let (_, mode) = find_mode("amiga-aga", &id).unwrap();
+            let rule = mode.composition.unwrap();
+            assert_eq!(rule.tile_size(), Some(Size::new(w, 256)), "{id}");
+            assert_eq!(rule.max_layers(), 4);
+            assert_eq!(rule.total_sprites(), 8);
+            assert_eq!(rule.sprites_per_layer(), 2);
+            assert_eq!(rule.max_index(), 15);
+            let g = default_stack_for(rule, Size::new(4 * w, 30));
+            assert_eq!(stack_tiles(&g), vec![(0, 0), (1, 0), (2, 0), (3, 0)]);
+            assert_eq!(
+                tile_rank(rule, &g, Point::new(2 * w as i32 + 1, 29)),
+                Some(2)
+            );
+            let s = Sprite::new("s", Size::new(3 * w, 20), 0).unwrap();
+            assert_eq!(channels(mode, &s), 6, "{id}");
+            assert_eq!(channels_per_row(mode, &s), vec![6; 20]);
+            let five = LayerStack::new((0..5).map(|c| tile(c, 0)));
+            assert!(
+                stack_diagnostics(rule, &five, Location::default())[0]
+                    .message
+                    .starts_with("5 colonnes attachées = 10 canaux DMA pour 8")
+            );
+        }
+        // Objet de 4 colonnes de 64 pixels, colonne 2 vide et omise.
+        let (_, mode) = find_mode("amiga-aga", "hw-composite-64").unwrap();
+        let rule = mode.composition.unwrap();
+        let mut p = Project::new(
+            "t",
+            "amiga-aga",
+            "hw-composite-64",
+            default_palette(mode),
+            Size::new(256, 8),
+            0,
+        )
+        .unwrap();
+        {
+            let f = &mut p.sheets[0].sprites[0].animations[0].frames[0];
+            f.pixels.set(Point::new(0, 0), 1);
+            f.pixels.set(Point::new(64, 7), 15);
+            f.pixels.set(Point::new(255, 3), 9);
+        }
+        let s = p.sheets[0].sprites[0].clone();
+        let kept = omit_empty_tiles(rule, &tile_grid(rule, s.size), &s);
+        assert_eq!(stack_tiles(&kept), vec![(0, 0), (1, 0), (3, 0)]);
+        p.sheets[0].sprites[0].layers = Some(kept);
+        let s = p.sheets[0].sprites[0].clone();
+        let f = &s.animations[0].frames[0];
+        let layers = decompose(mode, &p, &s, f, Location::default()).unwrap();
+        assert_eq!(layers.len(), 3);
+        assert!(
+            layers
+                .iter()
+                .all(|l| l.mode.id == "hw-sprite-attached-64" && l.frame.size().width == 64)
+        );
+        assert!(layers.iter().all(mode_accepts));
+        let offsets: Vec<i32> = layers.iter().map(|l| l.offset.x).collect();
+        assert_eq!(offsets, vec![0, 64, 192]);
+        assert_eq!(layers[2].frame.pixels.get(Point::new(63, 3)), Some(9));
+        assert!(layers.iter().all(|l| l.palette.entries.len() == 16));
+        let d = decompose_frame(rule, &effective_stack(rule, &s), f);
+        assert_eq!(hardware_indices(&d, f, |_| true), f.pixels);
+        let mut g = f.clone();
+        g.pixels.set(Point::new(130, 2), 3);
+        let err = decompose(mode, &p, &s, &g, Location::default()).unwrap_err();
+        assert_eq!(err[0].code, "compose.no-tile");
     }
 
     fn arb_stack() -> impl Strategy<Value = LayerStack> {

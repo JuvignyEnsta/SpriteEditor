@@ -477,6 +477,7 @@ par le validateur avec \code{project.unknown-mode} (test
     \code{th-to8/sw-bitmap16} & 16 \code{Free} / 4096 & \code{Mask} & \code{Aligned} 4, 160×200 & pixel 2:1 ; grille 4×8 \\
     \code{aga/hw-sprite-}$w$ & 4 \code{Roles} / $2^{24}$ & \code{Index(0)} & \code{Aligned} $w$, $w$×256 & $w$ = 16, 32, 64 ; 8 sprites, \code{uniform\_size} ; écran 320×256 \\
     \code{aga/…-att-}$w$ & 16 \code{Roles} / $2^{24}$ & \code{Index(0)} & \code{Aligned} $w$, $w$×256 & 15 couleurs partagées ; 4 sprites attachés \\
+    \code{aga/hw-composite-}$w$ & 16 \code{Roles} / $2^{24}$ & \code{Index(0)} & \code{Aligned} $w$, $4w$×256 & colonnes attachées juxtaposées (\code{Tiles}, 4~décembre 2026, section~\ref{sec:compose-aga}) ; défaut $2w$×16 \\
     \code{oric/sw-hires} & 2 \code{Free} / 8 & \code{Mask} & \code{Aligned} 6, 240×200 & logiciel ; grille 6×1 ; couleurs réelles par attributs \\
     \bottomrule
   \end{tabularx}
@@ -5688,11 +5689,11 @@ sont réutilisés. Le format de projet reste en v4.
     usages, nœud 00C4) : non gérée.
 \end{enumerate}
 
-\paragraph{Types.} \code{TileTarget::AmigaAttached \{ width: u8 \}}
-(\fichier{model.rs}) : \code{width} = 16 sur l'OCS/ECS ; 32 et 64 sont
-réservés aux colonnes AGA (\code{FMODE}), sans profil :
-\code{simple\_mode()} les associerait à
-\code{amiga-aga/hw-sprite-attached-32} et \code{-64}. Pour accueillir des
+\paragraph{Types.} \code{TileTarget::AmigaAttached \{ chipset:
+AmigaChipset, width: u8 \}} (\fichier{model.rs}) : \code{chipset} =
+\code{AmigaChipset::Ocs} et \code{width} = 16 sur l'OCS/ECS ; le champ
+\code{chipset} et les largeurs 32 et 64 servent aux colonnes AGA
+(section~\ref{sec:compose-aga}, ADR-063). Pour accueillir des
 tuiles rectangulaires et des tuiles de plusieurs sprites, la cible change
 d'API : \code{tile\_size() -> Size} remplace \code{tile\_side()} (16×16,
 64×64, \code{width} × \code{AMIGA\_COLUMN\_HEIGHT} = 256, d'où une seule
@@ -5708,8 +5709,10 @@ de 16, au plus 64×256), défaut 32×16. Extrait (test de documentation de
 \code{CompositionRule::tile\_size}, exécuté par \code{cargo test}) :
 \begin{lstlisting}[language=Rust]
 use sprite_core::Size;
-use sprite_hardware::model::{CompositionRule, TileTarget};
-let amiga = CompositionRule::Tiles { target: TileTarget::AmigaAttached { width: 16 } };
+use sprite_hardware::model::{AmigaChipset, CompositionRule, TileTarget};
+let amiga = CompositionRule::Tiles {
+    target: TileTarget::AmigaAttached { chipset: AmigaChipset::Ocs, width: 16 },
+};
 assert_eq!(amiga.tile_size(), Some(Size::new(16, 256)));
 assert_eq!(amiga.max_layers(), 4);
 assert_eq!(amiga.total_sprites(), 8);
@@ -5783,6 +5786,95 @@ de la cible \code{amiga}, factorisés dans \fichier{amiga.rs}
 (et une copie à un \code{HSTART} impair, \code{VSTOP} = 257), 4 colonnes,
 4 colonnes dont une omise ; 0~pixel différent. Détails à la
 section~\ref{sec:verif-amiga-colonnes}.
+
+\subsection{Amiga AGA : colonnes de 16, 32 ou 64 pixels (ADR-063)}
+\label{sec:compose-aga}
+
+Suite de la section~\ref{sec:compose-amiga} (décision~7 de la proposition,
+4~décembre 2026) : trois modes \code{hw-composite-16}, \code{-32} et
+\code{-64} de \code{amiga-aga} (\fichier{profiles/amiga.rs}, module
+\code{aga}, fonction \code{composite} ; \code{aga::composite\_width}
+renvoie la largeur des colonnes, \code{aga::layout} est restreint aux modes
+simples \code{hw-sprite-}$w$ et \code{hw-sprite-attached-}$w$). Même règle
+\code{Tiles}, cible \code{AmigaAttached \{ chipset: AmigaChipset::Aga,
+width \}} : seule la largeur de colonne et le mode simple changent.
+
+\paragraph{Règles et références.} Clés \code{amiga-aga} et
+\code{amiga-aga-columns} de \fichier{verification.md}, spécification AA
+\cite{aga-spec}, WinUAE \cite{winuae} et HRM \cite{amiga-hrm}.
+\begin{enumerate}
+  \item Largeur $L$ des sprites par \code{FMODE} bits 3--2 (\code{00}, \code{01},
+    \code{11} pour 16, 32, 64) : réglage global, donc propriété du mode ;
+    l'image a une largeur multiple de $L$, $4L$ au plus (256 en 64 pixels),
+    hauteur 1 à 256.
+  \item Couleurs : \code{BPLCON4} bits 3--0 (OSPRM) choisissent la banque de
+    16 registres des sprites impairs \emph{et de toutes les paires
+    attachées} ; registre $16\,\mathrm{OSPRM} + i$ pour l'index $i$, 17--31
+    avec \code{\$0011} ; ESPRM (bits 7--4) est sans effet sur les paires
+    attachées. Table commune : même diagnostic de scène que l'OCS.
+  \item Position : colonne $c$ à \code{HSTART35} + $4Lc$ (unités de 35~ns,
+    quatre par pixel basse résolution), bits SH10--SH3 dans \code{SPRxPOS},
+    SH2 en bit~0, SH1/SH0 en bits~4/3 de \code{SPRxCTL} ; \code{VSTART} et
+    \code{VSTOP} sur 10~bits (SV9/EV9 en bits~6/5). Sprites en basse
+    résolution (\code{BPLCON3.SPRES} = \code{00}) : la position reste au
+    pixel près, comme dans les modes AGA simples.
+  \item 8 canaux, 2 par colonne, 4 colonnes au plus ; réutilisation
+    verticale non gérée.
+\end{enumerate}
+
+\paragraph{Code.} \code{TileTarget::simple\_mode} associe
+\code{(Aga, }$L$\code{)} à \code{amiga-aga/hw-sprite-attached-}$L$, et
+\code{compose::simple\_mode} cherche ce mode dans \code{amiga::aga::MODES}
+(palette 24 bits de 16 entrées). \code{stack\_diagnostics},
+\code{channels}, \code{decompose\_tiles}, le rendu, le dialogue et la
+conversion (\code{hw-sprite-attached-}$L$ ↔ \code{hw-composite-}$L$) sont
+ceux de l'OCS. \fichier{scene.rs} : \code{amiga\_attached\_chipset} rend
+\code{Some(Aga)} pour les modes attachés et composés de l'AGA ; le message
+nomme le registre \enquote{OSPRM × 16 + $i$} et des couleurs sur 6 chiffres
+hexadécimaux. \code{tiles\_cost\_text} donne la largeur des colonnes et la
+banque OSPRM. Le format de projet reste en v4 : la largeur vient du mode
+(test \code{version\_4\_keeps\_amiga\_attached\_columns}).
+
+\paragraph{Export.} \code{AmigaAgaSprites} accepte les modes composés et
+délègue à \code{amiga\_columns}, commun à l'OCS ; la variante AGA appelle
+\code{encode\_attached\_aga(frame, }$L$\code{, AGA\_DEFAULT\_HSTART35 + }$4\,\mathit{dx}$\code{, DEFAULT\_VSTART)}
+(unités de $L/8$ octets : 2 ou 4 mots par ligne de données), écrit
+\fichier{base.pal} (palette 24 bits du premier sprite) et un manifeste
+propre (\code{aga\_columns\_header}, \code{amiga\_column\_lines}). Option
+\code{osprm} (\code{AGA\_SPRITE\_OPTIONS}, \code{aga\_osprm},
+\code{aga\_bplcon4}) : banque annoncée (0 à 15, 1 par défaut), refusée pour
+les sprites simples dont les sprites pairs lisent ESPRM ; elle ne change
+pas les données. Sans option, les manifestes des modes AGA existants sont
+inchangés (le texte de la ligne de palette prend \code{BPLCON4} en
+paramètre). Vecteur validé
+(\code{export::tests::aga\_attached\_columns\_reference\_vectors}) : image
+128×1 de \code{hw-composite-32}, pixels 0 = 1, 33 = 6 et 127 = 15, colonne~2
+omise ; 144~octets, chaque structure en unités de 4~octets (contrôle,
+\code{DATA}, \code{DATB}, fin) :
+\begin{lstlisting}
+col. 0 ($200) : 2C40 0000 2D00 0000 | 8000 0000 | 0000 0000 | 0000 0000 0000 0000
+                2C40 0000 2D80 0000 | 0000 0000 | 0000 0000 | 0000 0000 0000 0000
+col. 1 ($280) : 2C50 0000 2D00 0000 | 0000 0000 | 4000 0000 | 0000 0000 0000 0000
+                2C50 0000 2D80 0000 | 4000 0000 | 0000 0000 | 0000 0000 0000 0000
+case 3 ($380) : 2C70 0000 2D00 0000 | 0000 0001 | 0000 0001 | 0000 0000 0000 0000
+                2C70 0000 2D80 0000 | 0000 0001 | 0000 0001 | 0000 0000 0000 0000
+\end{lstlisting}
+Lecture : \code{HSTART35} = \hex{\$280} pour la colonne~1 ($\hex{\$200} +
+4 \times 32$), \code{SPRxPOS} = \hex{2C50} (\hex{\$280} $\gg$ 3) ;
+\code{SPRxCTL} = \hex{2D00} (\code{VSTOP} = \hex{\$2D}, bits SH2/SH1/SH0 à
+0), \hex{2D80} avec ATTACH ; l'index 6 = \texttt{01\,10} du pixel~1 de la
+colonne~1 met le bit~6 du premier octet dans \code{DATB} du sprite pair
+et dans \code{DATA} du sprite impair. Une colonne de 16 pixels donne les
+octets de \code{hw-sprite-attached-16}.
+
+\paragraph{Vérification.} \code{sprite-verify aga-composite}
+(\fichier{aga\_composite.rs}) réutilise le dispositif de la cible
+\code{aga}, dont les étapes sont désormais des fonctions \code{pub(crate)}
+de \fichier{aga.rs} (\code{build}, \code{boot\_source}, \code{emulate},
+\code{compare}, \code{register}) : 2~colonnes de 32 (et une copie en
+(117,~201)), 4~colonnes de 64, 4~colonnes de 64 dont une omise, 2~colonnes
+de 16 ; banques OSPRM 2, 1, 3, 1 ; 0~pixel différent. Détails à la
+section~\ref{sec:verif-aga-colonnes}.
 
 \subsection{Ajouter une règle de composition}
 

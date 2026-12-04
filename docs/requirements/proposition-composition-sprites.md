@@ -12,7 +12,8 @@
 > écartée, est **reprise et implémentée le 2026-12-04 avec une portée
 > réduite** (décision 6 du § 8) : paires attachées juxtaposées de l'Amiga
 > OCS/ECS seulement, mode `amiga-ocs/hw-composite`, ADR-061, exigence F45 ;
-> l'AGA viendra plus tard. **Tranche 6 (exports BASIC des sprites composés)
+> l'AGA suit le même jour (décision 7) : modes `amiga-aga/hw-composite-16`,
+> `-32` et `-64`, ADR-063, exigence F47. **Tranche 6 (exports BASIC des sprites composés)
 > implémentée** le 2026-12-04 : `c64-basic-sprites`, `c64-basic` et
 > `msx-basic-sprites` (MSX1, MSX2, MSX2+, turbo R), ADR-059, exigence F43 ;
 > pas d'export BASIC sur le Next ni sur le TI-99/4A (aucun exporteur).
@@ -171,8 +172,17 @@ Sources : <https://www.zimmers.net/cbmpics/cbm/c64/vic-ii.txt> (C. Bauer,
   16 pixels placées à `x`, `x + 16`, `x + 32`, `x + 48` (pixels basse
   résolution) avec les mêmes VSTART/VSTOP, une paire attachée par colonne,
   colonnes vides omissibles, table 17–31 commune vérifiée aussi dans les
-  scènes. Les points 2 et 3, les colonnes AGA de 32 ou 64 pixels et la
-  réutilisation verticale ne sont pas traités.
+  scènes. Les points 2 et 3 et la réutilisation verticale ne sont pas
+  traités.
+- **Réalisé pour l'AGA (2026-12-04, décision 7 du § 8, ADR-063).** Modes
+  `amiga-aga/hw-composite-16`, `-32` et `-64` : 1 à 4 colonnes de la
+  largeur `FMODE`, placées à `HSTART35 = $200 + 4·L·c` (sprites basse
+  résolution), une paire attachée par colonne ; couleurs prises dans la
+  banque OSPRM de `BPLCON4` (bits 3–0, registres OSPRM × 16 + 1…15),
+  commune à toutes les paires attachées et vérifiée dans les scènes ;
+  banque choisie à l'export (option `osprm` de `amiga-aga-sprite`, défaut
+  1 : registres 17–31). Vérification : `sprite-verify aga-composite`
+  (FS-UAE, A1200, 0 écart dans 4 cas, banques 1, 2 et 3).
 
 Sources : HRM, nœuds 00C3 (*Sprite Priority*), 00C4 (*Reusing Sprite DMA
 Channels*), 00C5 (*Overlapped Sprites*), 00C6 (*Attached Sprites*),
@@ -478,7 +488,7 @@ combine }`, ADR-057).
 |---|---|---|---|
 | C64 | paires multicolores, nombre de couches ≤ 8, agrandissement et `$D01B` communs | `c64-raw` : N + 1 blocs de 64 octets par frame, couche par couche ; le manifeste donne les numéros de sprites, les bits `$D01C`, les couleurs `$D027+n` et la position commune. Le programme de vérification de `sprite-verify` affiche l'objet composé ; `c64-basic-sprites` (`.prg` d'exemple) suit dans la tranche 6. **Réalisé** (ADR-059) : `c64-basic-sprites` et `c64-basic` (routine `c64c`), une couche par sprite matériel | `sprite-verify c64-composite` : VICE (`x64sc -exitscreenshot`), écran comparé au rendu de la décomposition, avec des cas « devant », « derrière » et X impair (point non vérifié (a) du § 2.2) |
 | Amiga OCS/ECS | colonnes ≤ 4, couleurs dans la table 17–31, partage avec les paires simples | `amiga-sprite` : une structure attachée par colonne (paire 2k/2k+1), `HSTART` décalé de 16·k, manifeste des canaux | `sprite-verify amiga` étendu : FS-UAE, A500, 2 et 4 colonnes. **Réalisé** (ADR-061, paires juxtaposées seulement) : mode `hw-composite`, au plus 4 colonnes (8 canaux), diagnostic `scene.amiga-attached-colors` des registres 17–31 entre placements d'une scène ; `amiga-sprite` : par frame et par colonne, structure du sprite pair puis de l'impair (ATTACH), manifeste des numéros de sprites, HSTART, VSTART et registres 17–31 ; cible dédiée `sprite-verify amiga-composite` (FS-UAE, A500 : 0 écart à 2 colonnes, 4 colonnes et 4 colonnes dont une omise). Pas de partage avec des paires simples (mélange non demandé) |
-| Amiga AGA | idem, colonnes de 16, 32 ou 64 px selon `FMODE` | `amiga-aga-sprite` | `sprite-verify aga` étendu : FS-UAE, A1200 |
+| Amiga AGA | idem, colonnes de 16, 32 ou 64 px selon `FMODE` | `amiga-aga-sprite` | `sprite-verify aga` étendu : FS-UAE, A1200. **Réalisé** (ADR-063) : modes `hw-composite-16/32/64`, banque OSPRM commune (diagnostic `scene.amiga-attached-colors`), `amiga-aga-sprite` : par frame et par colonne, structures larges (2 ou 4 mots par ligne de données), manifeste FMODE, HSTART35, banque et `BPLCON4`, option `osprm` ; cible dédiée `sprite-verify aga-composite` (FS-UAE, A1200 : 0 écart à 2 colonnes de 32, 4 colonnes de 64, 4 colonnes de 64 dont une omise, 2 colonnes de 16) |
 | MSX1, TI-99/4A | ≤ 4 plans par ligne, taille commune | `msx1-patterns` : motifs et couleurs de N plans consécutifs | `sprite-verify msx1` étendu : msxec et openMSX ; TI-99 validé par tests seulement, comme aujourd'hui. **Réalisé** (ADR-056) : plans de rang ≥ 4 avertis (`compose.tms-per-line`) et leurs pixels refusés (`compose.tms-line-limit`) ; `msx1-patterns` (un motif par plan, manifeste des attributs) et `msx1-rom` ; cible dédiée `sprite-verify msx1-composite` (msxec et openMSX, 0 écart, cas de la limite par ligne compris) ; TI-99 validé par tests (vecteurs). Tranche 6 (ADR-059) : `msx-basic-sprites`, `PUT SPRITE` par plan, `sprite-verify msx-basic-composite` |
 | MSX2, 2+, turbo R | ≤ 8 plans par ligne ; OU : existence d'une décomposition ligne par ligne, palette rangée par codes | `msx2-sprites` : **bit CC posé automatiquement** dans la table de couleurs des plans combinés, ce qui lève la limite du README pour les sprites composés | `sprite-verify msx2-or` étendu à 3 et 4 plans : openMSX en référence, msxec en écart documenté (ADR-018) **Réalisé** (ADR-057) : superposition, OU à codes fixes et OU à codes choisis ligne par ligne (recherche exhaustive) ; `msx2-sprites` (un motif et 16 octets de couleur par plan, bit CC posé, tables `-scene<k>.col` des scènes), `msx2-rom` ; cible dédiée `sprite-verify msx2-composite` (msxec et openMSX : 0 écart, OU à 4 et 3 plans, superposition, règle par ligne tranchée) ; turbo R validé par tests. Tranche 6 (ADR-059) : `msx-basic-sprites`, `COLOR SPRITE$` par plan avec le bit CC, `sprite-verify msx-basic-composite` (0 écart jusque sur le turbo R d'openMSX) |
 | Spectrum Next | tuiles 16×16, décalages −128…127, ancre unique | `next-sprites` : attributs de 5 octets, ancre puis relatifs (E = 1, `H,N6 = 01`, PR/PO), T selon le type | `sprite-verify next` étendu : CSpect |
@@ -560,3 +570,15 @@ facultatives.
    simples, le mélange simple/attaché et la réutilisation verticale des
    canaux ne sont pas demandés ; la réutilisation verticale reste une
    limite documentée. Réalisation : ADR-061, exigence F45.
+7. **Amiga AGA (2026-12-04)** : l'utilisateur demande la composition pour
+   l'AGA. Colonnes de 16, 32 ou 64 pixels selon `FMODE` (largeur commune à
+   tous les sprites, donc fixée par le mode : `hw-composite-16`, `-32`,
+   `-64`), une paire attachée par colonne, 4 colonnes et 8 canaux au plus,
+   positions `x + L·c` avec les mêmes VSTART/VSTOP. Couleurs : les paires
+   attachées lisent la banque OSPRM de `BPLCON4`, commune à toutes les
+   colonnes et à tous les objets d'une scène, comme la table 17–31 de
+   l'OCS ; la banque est une option d'export (`osprm`, 0 à 15, défaut 1),
+   pas une donnée du projet (format 4 inchangé). Positionnement au pixel
+   basse résolution (`SPRES` = 00), comme les modes AGA existants. Le modèle
+   distingue le jeu de circuits (`TileTarget::AmigaAttached { chipset,
+   width }`). Réalisation : ADR-063, exigence F47.

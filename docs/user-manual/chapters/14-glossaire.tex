@@ -683,9 +683,9 @@
     modes \id{hw-composite-x1}, \id{x2} et \id{x4} du CPC Plus (tuiles
     16×16, 16 au plus) et \id{hw-composite-1bpp} à \id{hw-composite-8bpp}
     du Picocomputer~6502 (tuiles de 64×64 au plus)
-    (section~\ref{sec:meta-sprites}) ; sur l'Amiga OCS/ECS, colonnes de
-    paires attachées juxtaposées, mode \id{amiga-ocs/hw-composite}
-    (section~\ref{sec:amiga-colonnes}).
+    (section~\ref{sec:meta-sprites}) ; sur l'Amiga, colonnes de paires
+    attachées juxtaposées, modes \id{amiga-ocs/hw-composite} et
+    \id{amiga-aga/hw-composite-16/32/64} (section~\ref{sec:amiga-colonnes}).
   \item[MEMO5, MEMO7] cartouches des Thomson MO5 (en \texttt{\$B000}) et TO
     (en \texttt{\$0000}) ; format du programme d'exemple de \id{thomson-asm}.
   \item[MEMORY] instruction du Locomotive BASIC qui fixe \texttt{HIMEM} :
@@ -844,6 +844,11 @@
     totale : la frame $i$ occupe les octets \texttt{OFFSETS[i]} à
     \texttt{OFFSETS[i+1]} exclus.
   \item[Origine] point d'ancrage d'un sprite, exporté dans les métadonnées.
+  \item[OSPRM, ESPRM] champs du registre \texttt{BPLCON4} de l'Amiga AGA
+    (bits 3--0 et 7--4) qui choisissent la banque de 16 registres de
+    couleur des sprites impairs (et de \emph{toutes} les paires attachées)
+    et des sprites pairs ; \texttt{\$0011} redonne les registres 17 à 31 de
+    l'OCS (sections~\ref{sec:aga-concepts} et~\ref{sec:aga-colonnes}).
   \item[Page zéro] sur les processeurs 6502 et 65816, les 256 premiers
     octets de la mémoire (\texttt{\$00}--\texttt{\$FF}), d'accès plus court
     et plus rapide. Les routines de l'Apple~//e y travaillent en
@@ -1153,7 +1158,9 @@
     leurs bits forment un index de 4 bits, soit 15 couleurs (COLOR17 à 31)
     plus la transparence. Mode \id{amiga-ocs/hw-sprite-attached}
     (section~\ref{sec:amiga-attache}) ; 2 à 4 paires juxtaposées forment
-    un objet de 32 à 64 pixels (section~\ref{sec:amiga-colonnes}).
+    un objet de 32 à 64 pixels, jusqu'à 256 sur l'AGA avec des colonnes de
+    64 pixels (section~\ref{sec:amiga-colonnes}). Sur l'AGA, toutes les
+    paires attachées lisent la banque OSPRM de \texttt{BPLCON4}.
   \item[Sprite composé] sprite du projet affiché par plusieurs sprites
     matériels superposés (ses couches), dessiné comme une seule image et
     exporté couche par couche ; modes \id{c64/hw-composite}

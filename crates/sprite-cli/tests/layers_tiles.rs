@@ -211,6 +211,73 @@ fn amiga_attached_columns_layers_and_export() {
     assert!(!dir.join("x.rsprite").exists());
 }
 
+/// Colonnes attachées AGA de 64 pixels (ADR-063) : grille de 4 colonnes,
+/// pile réduite à 2 colonnes, export `amiga-aga-sprite` (unités de 8 octets)
+/// avec la banque OSPRM choisie.
+#[test]
+fn aga_attached_columns_layers_and_export() {
+    let dir = work("aga");
+    let o = run(
+        &dir,
+        &[
+            "new",
+            "--machine",
+            "amiga-aga",
+            "--mode",
+            "hw-composite-64",
+            "--size",
+            "256x10",
+            "a.rsprite",
+        ],
+    );
+    assert!(o.status.success(), "{o:?}");
+    let o = run(&dir, &["layers", "a.rsprite", "--sprite", "0:0"]);
+    assert!(
+        stdout(&o).contains("4 couche(s) (t0.0,t1.0,t2.0,t3.0)"),
+        "{}",
+        stdout(&o)
+    );
+    assert!(
+        stdout(&o).contains("  paire n+3 : Tuile (3, 0) (sprites pair et impair attachés)"),
+        "{}",
+        stdout(&o)
+    );
+    let o = set(&dir, "a.rsprite", "t3.0,t0.0", "b.rsprite");
+    assert!(o.status.success(), "{o:?}");
+    let o = run(
+        &dir,
+        &[
+            "export",
+            "b.rsprite",
+            "--format",
+            "amiga-aga-sprite",
+            "--opt",
+            "osprm=2",
+            "--out",
+            "out",
+        ],
+    );
+    assert!(o.status.success(), "{o:?}");
+    let spr = std::fs::read(dir.join("out/Nouveau_projet.spr")).unwrap();
+    // 2 colonnes × 2 structures × (2 + 2·10 + 2) unités de 8 octets.
+    assert_eq!(spr.len(), 2 * 2 * 192);
+    // Première structure : colonne 3, HSTART35 = $200 + 4·64·3 = $500.
+    assert_eq!(&spr[..2], &[0x2C, 0xA0]);
+    assert_eq!(&spr[8..10], &[0x36, 0x00]);
+    let manifest = std::fs::read_to_string(dir.join("out/Nouveau_projet.manifest.txt")).unwrap();
+    assert!(
+        manifest.contains("HSTART35 = $500 (+192 pixels)"),
+        "{manifest}"
+    );
+    assert!(
+        manifest.contains("banque OSPRM = 2 (BPLCON4 = $0012"),
+        "{manifest}"
+    );
+    let o = set(&dir, "a.rsprite", "t0.0,t1.0,t2.0,t3.0,t4.0", "x.rsprite");
+    assert_eq!(o.status.code(), Some(2));
+    assert!(!dir.join("x.rsprite").exists());
+}
+
 #[test]
 fn meta_sprite_layers_refusals() {
     let dir = work("refus");

@@ -117,7 +117,10 @@
 //! Même règle pour les colonnes attachées de l'Amiga (ADR-061) :
 //! `hw-sprite-attached` ↔ `hw-composite` d'`amiga-ocs` (mêmes index 0–15,
 //! mêmes registres 17–31) ; le retour vers la paire attachée simple n'est
-//! sans perte que pour des sprites de 16 pixels de large.
+//! sans perte que pour des sprites de 16 pixels de large. De même sur l'AGA
+//! (ADR-063) : `hw-sprite-attached-W` ↔ `hw-composite-W` d'`amiga-aga`, à
+//! largeur de colonne `W` égale (même `FMODE`, mêmes index, même banque
+//! OSPRM) ; retour sans perte pour des sprites de `W` pixels de large.
 
 use crate::catalog::find_mode;
 use crate::context::ColorContext;
@@ -2321,6 +2324,62 @@ mod tests {
             !g.losses
                 .iter()
                 .any(|l| l.starts_with("conversion sans perte : chaque"))
+        );
+    }
+
+    /// Amiga AGA (ADR-063) : paire attachée de 32 pixels ↔ colonnes de 32
+    /// pixels, sans perte ; vers des colonnes d'une autre largeur (autre
+    /// FMODE) : conversion générique.
+    #[test]
+    fn aga_attached_conversions_to_and_from_columns() {
+        use sprite_core::Point;
+        let (_, simple) = find_mode("amiga-aga", "hw-sprite-attached-32").unwrap();
+        let mut p = Project::new(
+            "p",
+            "amiga-aga",
+            simple.id,
+            default_palette(simple),
+            Size::new(32, 12),
+            0,
+        )
+        .unwrap();
+        p.sheets[0].sprites[0].animations[0].frames[0]
+            .pixels
+            .set(Point::new(31, 11), 14);
+        let c = convert_project(
+            &p,
+            "amiga-aga",
+            "hw-composite-32",
+            ConversionOptions::default(),
+        )
+        .unwrap();
+        assert_eq!(c.project.sheets[0].sprites[0], p.sheets[0].sprites[0]);
+        assert_eq!(c.project.palettes, p.palettes);
+        assert!(
+            c.losses[0].starts_with("conversion sans perte"),
+            "{:?}",
+            c.losses
+        );
+        assert!(!c.report.has_errors(), "{:?}", c.report);
+        let back = convert_project(
+            &c.project,
+            "amiga-aga",
+            "hw-sprite-attached-32",
+            ConversionOptions::default(),
+        )
+        .unwrap();
+        assert_eq!(back.project.sheets[0].sprites[0], p.sheets[0].sprites[0]);
+        let other = convert_project(
+            &p,
+            "amiga-aga",
+            "hw-composite-64",
+            ConversionOptions::default(),
+        )
+        .unwrap();
+        assert!(
+            !other.losses[0].starts_with("conversion sans perte"),
+            "{:?}",
+            other.losses
         );
     }
 

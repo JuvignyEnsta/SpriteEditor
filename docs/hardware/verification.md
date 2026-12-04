@@ -1485,7 +1485,8 @@ width: 16 } }` ; la tuile devient rectangulaire (`TileTarget::tile_size`,
 16 × `AMIGA_COLUMN_HEIGHT`), une tuile consomme deux sprites
 (`sprites_per_tile`), d'où `max_tiles` = 4. Couches `LayerKind::Tile { col,
 row: 0 }` réutilisées : format de projet 4 inchangé. Largeurs 32 et 64
-réservées aux colonnes AGA (`FMODE`), non implémentées. Mode
+réservées aux colonnes AGA (`FMODE`), implémentées depuis par l'ADR-063
+([amiga-aga-columns]). Mode
 `amiga-ocs/hw-composite` (16×1 à 64×256, pas de 16 en largeur). Export
 `amiga-sprite` : pour chaque frame, chaque colonne de la pile donne la
 structure du sprite pair puis celle du sprite impair (bit ATTACH), à
@@ -1506,7 +1507,53 @@ de 64×12 (8 canaux sur les mêmes lignes) ; objet de 64×12 dont la colonne 2
 est omise (3 paires, la dernière à HSTART + 48). Décodage inverse des
 structures : 0 écart ; capture comparée pixel par pixel à l'écran attendu :
 **0 pixel différent** sur 320×256 dans les trois cas. Non vérifiés : le
-matériel réel, les colonnes AGA.
+matériel réel. Colonnes AGA : voir [amiga-aga-columns] (ADR-063).
+
+### [amiga-aga-columns] Amiga AGA — paires attachées juxtaposées de 16, 32 ou 64 pixels (2026-12-04, ADR-063)
+
+Suite de [amiga-attached-columns] (décision 7 de
+`docs/requirements/proposition-composition-sprites.md`) : mêmes colonnes
+attachées, avec la largeur `L` des sprites AGA fixée par `FMODE`. Modes
+`amiga-aga/hw-composite-16`, `-32`, `-64` : image de `L` à `4L` pixels de
+large (pas de `L`, 256 au plus en 64 pixels), hauteur 1 à 256.
+
+| Point | Valeur retenue | Source | Confiance |
+|---|---|---|---|
+| Largeur des colonnes | `FMODE` bits 3–2 = `00`, `01`, `11` pour 16, 32, 64 pixels ; réglage **global** (tous les sprites de l'écran), donc une largeur par mode ; `10` non proposé (voir [amiga-aga]) | spécification AA (*FMODE*) ; WinUAE ; [amiga-aga] | haute ; **validé par émulateur** (16, 32, 64) |
+| Paires et canaux | une paire attachée par colonne (sprite pair : bits 0–1, sprite impair : bits 2–3 et ATT, bit 7 de `SPRxCTL`) ; paires 0/1, 2/3, 4/5, 6/7 ; 8 canaux, 4 colonnes au plus, y compris en 64 pixels avec la fenêtre standard (`DDFSTRT = $38`) | HRM, nœud 00C6 ; spécification AA | haute ; **validé par émulateur** (8 canaux en 64 pixels) |
+| Couleurs | **toutes les paires attachées** lisent la banque OSPRM (`BPLCON4` bits 3–0) : registre `OSPRM × 16 + i`, i = 1…15, en 24 bits ; ESPRM (bits 7–4) n'agit pas sur les paires attachées ; `$0011` = registres 17–31 ; table commune à toutes les colonnes et à tous les sprites attachés de l'écran | spécification AA (registre *BPLCON4*, champs ESPRM et OSPRM ; paraphrase : les sprites attachés prennent leurs couleurs dans la banque des sprites impairs) ; WinUAE `drawing.cpp` ; [amiga-aga] (`$0022` vérifié pour une paire) | haute ; **validé par émulateur** (`$0032` : registres 33–47 avec ESPRM = 3 sans effet ; `$0013` ; `$0011`) |
+| Choix de la banque | option d'export `osprm` (0 à 15, défaut 1) de `amiga-aga-sprite`, modes attachés et colonnes seulement : change la banque et `BPLCON4` annoncés dans le manifeste, pas les données ni le projet ; refusée pour les sprites simples (les sprites pairs lisent ESPRM) | décision | — |
+| Position | colonne `c` à `HSTART35 = $200 + 4·L·c` (unités de 35 ns, 4 par pixel basse résolution), mêmes `VSTART` et `VSTOP` (10 bits) ; SH10–SH3 dans `SPRxPOS`, SH2 en bit 0 et SH1/SH0 en bits 4/3 de `SPRxCTL` ; résolution des sprites `BPLCON3.SPRES = 00` : l'éditeur reste au pixel basse résolution (SH1/SH0 écrits à 0) | spécification AA ; [amiga-aga] | haute ; **validé par émulateur** (copie en (117, 201) : SH2, VSTOP = 257) |
+| Scènes | 2 canaux par colonne ; deux placements attachés (`hw-sprite-attached-16/32/64` ou `hw-composite-16/32/64`) aux couleurs 1–15 différentes : erreur `scene.amiga-attached-colors` (« registre OSPRM × 16 + i ») | spécification AA | haute |
+| Réutilisation verticale | non gérée (comme l'OCS) | HRM, nœud 00C4 | limite documentée |
+
+Décision : `TileTarget::AmigaAttached { chipset: AmigaChipset::Aga, width:
+L }` (nouveau champ `chipset`, enum `AmigaChipset { Ocs, Aga }`, plutôt
+qu'un booléen ou qu'une variante en double) ; mode simple de chaque colonne
+`amiga-aga/hw-sprite-attached-L`. Format de projet 4 inchangé. Export
+`amiga-aga-sprite` : par frame et par colonne, structure AGA du sprite pair
+puis de l'impair (unités de `L/8` octets : 2 ou 4 mots par ligne de données
+en 32 ou 64 pixels), `.pal` 24 bits du premier sprite, manifeste avec
+`FMODE`, unité de lecture, `BPLCON4`, banque et registres, `HSTART35` de
+chaque colonne. Description de l'exporteur inchangée : les exports des modes
+existants sont identiques octet pour octet (comparaison avec 8fd646e, voir
+ADR-063).
+
+Vérification (2026-12-04) : `sprite-verify aga-composite` (FS-UAE 3.0.3,
+A1200, Kickstart 3.1 40.x, Xephyr), bloc d'amorçage et liste Copper de la
+cible `aga` (factorisés : `build`, `emulate`, `compare`) : 64×12 en
+colonnes de 32 (`FMODE = $4`) en (0, 0) sur les paires 0/1 et 2/3, recopié
+en (117, 201) sur 4/5 et 6/7 (mots de contrôle réécrits), `BPLCON4 =
+$0032`, export `osprm=2` ; 256×12 en colonnes de 64 (`FMODE = $C`, les 8
+canaux), `$0011` ; 256×12 en colonnes de 64 dont la colonne 2 est omise
+(3 paires), `$0013`, `osprm=3` ; 32×12 en colonnes de 16 (`FMODE = 0`) et
+copie en (250, 33). Décodage inverse des structures (`decode_sprite_aga`) :
+0 écart ; manifeste (FMODE, banque, BPLCON4) conforme ; capture comparée
+aux 320×256 pixels attendus (± 3 par composante) : **0 pixel différent**
+dans les quatre cas. Cibles `aga`, `amiga` et `amiga-composite` relancées
+après la factorisation : 0 pixel différent. Non vérifiés : le matériel
+réel, `SPRES` ≠ `00`, une fenêtre de lecture élargie (overscan, `DDFSTRT`
+< `$38`) qui pourrait priver de DMA certains canaux de sprites.
 
 ### [thomson-video] Thomson MO5, TO7, TO7/70, TO8 — sprites logiciels (jalon 4)
 
@@ -2247,7 +2294,7 @@ positions de la routine `sam_draw_masked` sont des colonnes d'octets
 
 L'outil `sprite-verify` (`cargo run -p sprite-verify -- <cible>`, cibles
 `spectrum`, `c64`, `c64-composite`, `cpc`, `cpcplus`, `cpcplus-composite`, `cpcplus-basic`, `msx1`, `msx1-composite`, `msx2`, `msx2-or`, `msx2-composite`, `msx2plus`, `turbor`, `sam`,
-`amiga`, `amiga-composite`, `aga`, `amiga-sw`, `archimedes`, `atari`, `next`, `next-composite`, `oric`, `rp6502`, `rp6502-basic`, `rp6502-composite`, `thomson`, `vga` ou `all`) exécute les exports dans de vrais émulateurs et compare
+`amiga`, `amiga-composite`, `aga`, `aga-composite`, `amiga-sw`, `archimedes`, `atari`, `next`, `next-composite`, `oric`, `rp6502`, `rp6502-basic`, `rp6502-composite`, `thomson`, `vga` ou `all`) exécute les exports dans de vrais émulateurs et compare
 l'écran pixel par pixel (ou octet par octet) à un modèle indépendant de
 l'écran attendu. Chaque vérification contrôle aussi que les données
 exportées redonnent le dessin (« dessin ↔ données »). Fichiers, captures et
@@ -2313,6 +2360,7 @@ rapport : `target/verify/<cible>/`. Résultats du **2026-11-22** :
 | `amiga-planar` + les deux routines, mode AGA HAM8 (2026-11-25) | FS-UAE 3.0.3 (A1200 + Kickstart 3.1) | même programme (`BPLCON0 = $0A10`) ; 64 registres de base de test distincts, sprite en couleur directe (registres de base après chaque pixel transparent, puis 6 bits forts du rouge, du vert, du bleu modifiés), fond et repères = registres 62 et 63 (valeurs de pixel `$F8`, `$FC`) ; `.bob` décodé (opérations HAM8) ; `.iff` non relu (désaccord ilbmtoppm ci-dessus) | **0 pixel différent** avec les deux routines |
 | `amiga-sprite` (simple et attaché) | FS-UAE 3.0.3 (A500, Kickstart 1.3, sans mémoire lente) | bloc d'amorçage ADF (vasm 68000) : `AllocMem` Chip, liste Copper, 1 bitplan avec deux repères (mesure de l'échelle), structures en (0, 0) **telles qu'exportées** et avec mots de contrôle réécrits en (37, 21) et (250, 200) (bits H0, HSTART[8], VSTOP[8]) ; capture X11 | **0 pixel différent** sur 320×256 dans les deux modes |
 | `amiga-sprite`, paires attachées juxtaposées `hw-composite` (`sprite-verify amiga-composite`, 2026-12-04) | FS-UAE 3.0.3 (A500, Kickstart 1.3, Xephyr) | même bloc d'amorçage ; structures de la frame 0 telles qu'exportées (sprite pair puis impair par colonne, `HSTART + 16·c`) ; 2 colonnes en (0, 0) et recopiées en (117, 201) (HSTART impair, H8 sur une colonne, VSTOP = 257), 4 colonnes (8 canaux), 4 colonnes dont une omise ; registres 17–31 chargés depuis la palette | **0 pixel différent** sur 320×256 dans les trois cas ; décodage inverse sans écart |
+| `amiga-aga-sprite`, colonnes attachées `hw-composite-16/32/64` (`sprite-verify aga-composite`, 2026-12-04) | FS-UAE 3.0.3 (A1200, Kickstart 3.1, Xephyr) | bloc d'amorçage et Copper de la cible `aga` ; structures de la frame 0 telles qu'exportées ; 2 colonnes de 32 recopiées en (117, 201) avec `BPLCON4 = $0032` (`osprm=2`), 4 colonnes de 64 (8 canaux), 4 colonnes de 64 dont une omise (`$0013`, `osprm=3`), 2 colonnes de 16 et copie | **0 pixel différent** sur 320×256 dans les quatre cas (± 3 par composante) ; décodage inverse sans écart |
 
 Ces exports ont le statut « validé par émulateur ». Aucun n'est encore
 « validé sur matériel réel ». Précautions d'automatisation :
@@ -2533,7 +2581,9 @@ le jalon 4 (voir [amiga-aga]), les bitplans OCS et AGA au jalon 5 (voir
   transparent) ; paires 0/1, 2/3, 4/5, 6/7 partageant les registres 17–19,
   21–23, 25–27, 29–31 ; paire attachée : 15 couleurs + transparent ; palette
   12 bits. Paires attachées juxtaposées (objets de 32 à 64 pixels) depuis
-  l'ADR-061 ([amiga-attached-columns]).
+  l'ADR-061 ([amiga-attached-columns]) ; sur l'AGA, colonnes de 16, 32 ou
+  64 pixels (objets jusqu'à 256 pixels) depuis l'ADR-063
+  ([amiga-aga-columns]).
 - **Correction** : sur ECS, les sprites ne sont pas toujours en basse
   résolution (pixels de 70 ns en superhires).
 - AGA : largeur 16/32/64 (FMODE), résolution des sprites sélectionnable

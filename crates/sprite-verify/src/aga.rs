@@ -35,9 +35,12 @@ use std::process::Stdio;
 use std::thread::sleep;
 use std::time::Duration;
 
-const BACKGROUND: u32 = 0x10_24_38;
-const MARKER: u32 = 0x9A_6B_3C;
-const MARKS: [(u32, u32); 2] = [(0, 40), (319, 255)];
+/// Couleur du fond (COLOR00, 24 bits).
+pub(crate) const BACKGROUND: u32 = 0x10_24_38;
+/// Couleur des deux repères (COLOR01, 24 bits).
+pub(crate) const MARKER: u32 = 0x9A_6B_3C;
+/// Pixels repères allumés dans le bitplan (échelle et origine de la capture).
+pub(crate) const MARKS: [(u32, u32); 2] = [(0, 40), (319, 255)];
 const MOVED: [(u32, u32); 2] = [(37, 21), (250, 200)];
 const HEIGHT: u32 = 16;
 
@@ -66,7 +69,7 @@ pub(crate) fn find_kickstart_aga() -> Option<PathBuf> {
     found.into_iter().next()
 }
 
-fn rgb(c: u32) -> Rgba8 {
+pub(crate) fn rgb(c: u32) -> Rgba8 {
     Rgba8::rgb((c >> 16) as u8, (c >> 8) as u8, c as u8)
 }
 
@@ -110,14 +113,16 @@ fn align(v: &mut Vec<u8>, n: usize) {
 
 /// Blob (liste Copper + structures, lu depuis la disquette), relogements
 /// et repères.
-struct Layout {
+pub(crate) struct Layout {
     blob: Vec<u8>,
     relocs: Vec<(u16, u16)>,
     marks: Vec<(u16, u16)>,
     chip: u32,
 }
 
-fn build(
+/// Liste Copper (`FMODE`, `BPLCON4`, couleurs 24 bits par banque) et
+/// structures des 8 canaux (`None` : structure nulle), alignées sur 8 octets.
+pub(crate) fn build(
     channels: &[Option<Vec<u8>>; 8],
     colours: &BTreeMap<u16, u32>,
     fmode: u16,
@@ -198,7 +203,8 @@ fn build(
     }
 }
 
-fn boot_source(l: &Layout) -> String {
+/// Source vasm du bloc d'amorçage qui charge et reloge `l`.
+pub(crate) fn boot_source(l: &Layout) -> String {
     let words = |v: &[u16]| {
         v.chunks(8)
             .map(|c| {
@@ -276,8 +282,130 @@ relocs:
     s
 }
 
+/// Assemble le bloc d'amorçage de `l`, écrit la disquette, lance FS-UAE
+/// (A1200) dans l'affichage isolé et renvoie la capture de sa fenêtre.
+pub(crate) fn emulate(
+    dir: &Path,
+    tag: &str,
+    fsuae: &str,
+    kick: &Path,
+    vasm: &str,
+    l: &Layout,
+) -> Result<sprite_render::Image, String> {
+    let src = format!("{tag}.s");
+    std::fs::write(dir.join(&src), boot_source(l)).map_err(|e| e.to_string())?;
+    let bin = format!("{tag}.bin");
+    let out = std::process::Command::new(vasm)
+        .args(["-quiet", "-Fbin", "-o", &bin, &src])
+        .current_dir(dir)
+        .output()
+        .map_err(|e| e.to_string())?;
+    if !out.status.success() {
+        return Err(format!("vasm : {}", String::from_utf8_lossy(&out.stderr)));
+    }
+    let code = std::fs::read(dir.join(&bin)).map_err(|e| e.to_string())?;
+    if code.len() > 1024 {
+        return Err(format!("bloc d'amorçage de {} octets (> 1024)", code.len()));
+    }
+    let mut block = [0u8; 1024];
+    block[..code.len()].copy_from_slice(&code);
+    bootblock_checksum(&mut block);
+    let mut adf = block.to_vec();
+    adf.extend(&l.blob);
+    if adf.len() > 901_120 {
+        return Err(format!("disquette de {} octets (> 880 Kio)", adf.len()));
+    }
+    adf.resize(901_120, 0);
+    let adf_path =
+        std::path::absolute(dir.join(format!("{tag}.adf"))).map_err(|e| e.to_string())?;
+    std::fs::write(&adf_path, adf).map_err(|e| e.to_string())?;
+
+    // FS-UAE A1200 dans l'affichage isolé.
+    let base = std::path::absolute(dir.join(format!("fsuae-{tag}"))).map_err(|e| e.to_string())?;
+    std::fs::create_dir_all(&base).map_err(|e| e.to_string())?;
+    close_windows("fs-uae");
+    let mut child = on_display(fsuae)?
+        .arg(format!("--base_dir={}", base.display()))
+        .arg("--amiga_model=A1200")
+        .arg(format!("--kickstart_file={}", kick.display()))
+        .arg(format!("--floppy_drive_0={}", adf_path.display()))
+        .args([
+            "--floppy_drive_speed=0",
+            "--floppy_drive_volume=0",
+            "--fullscreen=0",
+            "--initial_input_grab=0",
+            "--automatic_input_grab=0",
+            "--zoom=640x512+border",
+            "--window_width=960",
+            "--window_height=768",
+            "--texture_filter=nearest",
+            "--keep_aspect=1",
+        ])
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|e| e.to_string())?;
+    sleep(Duration::from_secs(22));
+    let cap = dir.join(format!("capture-{tag}.png"));
+    let captured = capture_window("fs-uae", &cap);
+    close_windows("fs-uae");
+    // L'émulateur est peut-être déjà fermé par `close_windows` : l'échec de
+    // `kill` est sans conséquence.
+    let _ = child.kill();
+    let _ = child.wait();
+    captured?;
+    decode_png(&std::fs::read(&cap).map_err(|e| e.to_string())?).map_err(|e| e.to_string())
+}
+
+/// Premier écart d'une comparaison : (x, y, couleur attendue, capturée).
+pub(crate) type Mismatch = (u32, u32, Rgba8, Rgba8);
+
+/// Compare la capture `img` à l'écran attendu (320×256 couleurs 24 bits) :
+/// échelle et origine déduites des repères [`MARKS`], tolérance de ± 3 par
+/// composante ; renvoie le nombre de pixels différents et le premier écart.
+pub(crate) fn compare(
+    img: &sprite_render::Image,
+    screen: &[u32],
+    tag: &str,
+) -> Result<(usize, Option<Mismatch>), String> {
+    let marker = rgb(MARKER);
+    let (mut minx, mut miny, mut maxx, mut maxy) = (u32::MAX, u32::MAX, 0, 0);
+    for y in 0..img.size.height {
+        for x in 0..img.size.width {
+            if img.get(x, y).is_some_and(|c| c.distance2(marker) < 40) {
+                minx = minx.min(x);
+                miny = miny.min(y);
+                maxx = maxx.max(x);
+                maxy = maxy.max(y);
+            }
+        }
+    }
+    if minx == u32::MAX {
+        return Err(format!("{tag} : repères introuvables dans la capture"));
+    }
+    let (m0, m1) = (MARKS[0], MARKS[1]);
+    let sx = f64::from(maxx + 1 - minx) / f64::from(m1.0 + 1 - m0.0);
+    let sy = f64::from(maxy + 1 - miny) / f64::from(m1.1 + 1 - m0.1);
+    let ox = f64::from(minx) - f64::from(m0.0) * sx;
+    let oy = f64::from(miny) - f64::from(m0.1) * sy;
+    let (mut mismatches, mut first) = (0, None);
+    for y in 0..256u32 {
+        for x in 0..320u32 {
+            let px = (ox + (f64::from(x) + 0.5) * sx) as u32;
+            let py = (oy + (f64::from(y) + 0.5) * sy) as u32;
+            let got = img.get(px, py).unwrap_or(Rgba8::BLACK);
+            let w = rgb(screen[(y * 320 + x) as usize]);
+            if w.r.abs_diff(got.r) > 3 || w.g.abs_diff(got.g) > 3 || w.b.abs_diff(got.b) > 3 {
+                mismatches += 1;
+                first.get_or_insert((x, y, w, got));
+            }
+        }
+    }
+    Ok((mismatches, first))
+}
+
 /// Registre de couleur du pixel `v` d'un sprite du canal `channel`.
-fn register(channel: usize, v: u32, attached: bool, bplcon4: u16) -> u16 {
+pub(crate) fn register(channel: usize, v: u32, attached: bool, bplcon4: u16) -> u16 {
     let esprm = (bplcon4 >> 4 & 15) as u32;
     let osprm = (bplcon4 & 15) as u32;
     let r = if attached {
@@ -371,87 +499,8 @@ fn run_case(
         bplcon4,
         width,
     );
-    let tag = mode_id.trim_start_matches("hw-sprite-");
-    let src = format!("aga-{tag}.s");
-    std::fs::write(dir.join(&src), boot_source(&l)).map_err(|e| e.to_string())?;
-    let bin = format!("aga-{tag}.bin");
-    let out = std::process::Command::new(vasm)
-        .args(["-quiet", "-Fbin", "-o", &bin, &src])
-        .current_dir(dir)
-        .output()
-        .map_err(|e| e.to_string())?;
-    if !out.status.success() {
-        return Err(format!("vasm : {}", String::from_utf8_lossy(&out.stderr)));
-    }
-    let code = std::fs::read(dir.join(&bin)).map_err(|e| e.to_string())?;
-    if code.len() > 1024 {
-        return Err(format!("bloc d'amorçage de {} octets (> 1024)", code.len()));
-    }
-    let mut block = [0u8; 1024];
-    block[..code.len()].copy_from_slice(&code);
-    bootblock_checksum(&mut block);
-    let mut adf = block.to_vec();
-    adf.extend(&l.blob);
-    adf.resize(901_120, 0);
-    let adf_path =
-        std::path::absolute(dir.join(format!("aga-{tag}.adf"))).map_err(|e| e.to_string())?;
-    std::fs::write(&adf_path, adf).map_err(|e| e.to_string())?;
-
-    // FS-UAE A1200 dans l'affichage isolé.
-    let base = std::path::absolute(dir.join(format!("fsuae-{tag}"))).map_err(|e| e.to_string())?;
-    std::fs::create_dir_all(&base).map_err(|e| e.to_string())?;
-    close_windows("fs-uae");
-    let mut child = on_display(fsuae)?
-        .arg(format!("--base_dir={}", base.display()))
-        .arg("--amiga_model=A1200")
-        .arg(format!("--kickstart_file={}", kick.display()))
-        .arg(format!("--floppy_drive_0={}", adf_path.display()))
-        .args([
-            "--floppy_drive_speed=0",
-            "--floppy_drive_volume=0",
-            "--fullscreen=0",
-            "--initial_input_grab=0",
-            "--automatic_input_grab=0",
-            "--zoom=640x512+border",
-            "--window_width=960",
-            "--window_height=768",
-            "--texture_filter=nearest",
-            "--keep_aspect=1",
-        ])
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-        .map_err(|e| e.to_string())?;
-    sleep(Duration::from_secs(22));
-    let cap = dir.join(format!("capture-aga-{tag}.png"));
-    let captured = capture_window("fs-uae", &cap);
-    close_windows("fs-uae");
-    let _ = child.kill();
-    let _ = child.wait();
-    captured?;
-    let img =
-        decode_png(&std::fs::read(&cap).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
-    let marker = rgb(MARKER);
-    let (mut minx, mut miny, mut maxx, mut maxy) = (u32::MAX, u32::MAX, 0, 0);
-    for y in 0..img.size.height {
-        for x in 0..img.size.width {
-            if img.get(x, y).is_some_and(|c| c.distance2(marker) < 40) {
-                minx = minx.min(x);
-                miny = miny.min(y);
-                maxx = maxx.max(x);
-                maxy = maxy.max(y);
-            }
-        }
-    }
-    if minx == u32::MAX {
-        return Err(format!("repères introuvables dans {}", cap.display()));
-    }
-    let (m0, m1) = (MARKS[0], MARKS[1]);
-    let sx = f64::from(maxx + 1 - minx) / f64::from(m1.0 + 1 - m0.0);
-    let sy = f64::from(maxy + 1 - miny) / f64::from(m1.1 + 1 - m0.1);
-    let ox = f64::from(minx) - f64::from(m0.0) * sx;
-    let oy = f64::from(miny) - f64::from(m0.1) * sy;
-
+    let tag = format!("aga-{}", mode_id.trim_start_matches("hw-sprite-"));
+    let img = emulate(dir, &tag, fsuae, kick, vasm, &l)?;
     // Écran attendu (24 bits).
     let mut screen = vec![BACKGROUND; 320 * 256];
     for &(x, y) in &MARKS {
@@ -468,19 +517,7 @@ fn run_case(
             }
         }
     }
-    let (mut mismatches, mut first) = (0, None);
-    for y in 0..256u32 {
-        for x in 0..320u32 {
-            let px = (ox + (f64::from(x) + 0.5) * sx) as u32;
-            let py = (oy + (f64::from(y) + 0.5) * sy) as u32;
-            let got = img.get(px, py).unwrap_or(Rgba8::BLACK);
-            let w = rgb(screen[(y * 320 + x) as usize]);
-            if w.r.abs_diff(got.r) > 3 || w.g.abs_diff(got.g) > 3 || w.b.abs_diff(got.b) > 3 {
-                mismatches += 1;
-                first.get_or_insert((x, y, w, got));
-            }
-        }
-    }
+    let (mismatches, first) = compare(&img, &screen, &tag)?;
     let mut details = vec![
         format!(
             "{mode_id} : FMODE ${:04X}, BPLCON4 ${bplcon4:04X}, sprite {width}×{HEIGHT} en (0, 0) [tel qu'exporté], {:?}, {:?}",

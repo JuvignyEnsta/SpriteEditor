@@ -12,7 +12,8 @@
 //!   relatifs, groupe composite ou unifié, offset de palette par tuile en
 //!   4 bits, ADR-058 ; méta-sprites du CPC Plus et du RP6502 : tuiles de
 //!   16×16 ou de 64×64 au plus, ADR-060 ; colonnes de paires attachées de
-//!   l'Amiga OCS/ECS : 16 pixels de large, toute la hauteur, ADR-061 ; ordre
+//!   l'Amiga OCS/ECS : 16 pixels de large, toute la hauteur, ADR-061, et
+//!   AGA : 16, 32 ou 64 pixels selon FMODE, ADR-063 ; ordre
 //!   libre) ; l'application est
 //!   **une** étape
 //!   annulable ; les erreurs de la pile bloquent, les avertissements (plus de
@@ -40,7 +41,7 @@ use sprite_hardware::compose::{
     next_tiles, next_unified, omit_empty_tiles, or_closure, set_layers, stack_diagnostics,
     stack_tiles, tile_diagnostics, tile_grid, v9938_or_stack, v9938_technique,
 };
-use sprite_hardware::model::{CompositionRule, TileTarget};
+use sprite_hardware::model::{AmigaChipset, CompositionRule, TileTarget};
 use sprite_hardware::validate::{Location, Severity};
 use sprite_i18n::{t, tr};
 
@@ -228,9 +229,20 @@ fn tiles_cost_text(rule: CompositionRule, stack: &LayerStack) -> String {
         .unwrap_or(0);
     match rule {
         CompositionRule::Tiles {
-            target: TileTarget::AmigaAttached { .. },
+            target:
+                TileTarget::AmigaAttached {
+                    chipset: AmigaChipset::Ocs,
+                    ..
+                },
         } => tr!(
             "{k} colonne(s) attachée(s) = {} canaux DMA sur {max} (une paire de sprites par colonne), soit {} objet(s) de ce type au plus ; les registres 17–31 sont communs à toutes les colonnes",
+            2 * k,
+            max / (2 * k).max(1)
+        ),
+        CompositionRule::Tiles {
+            target: TileTarget::AmigaAttached { width, .. },
+        } => tr!(
+            "{k} colonne(s) attachée(s) de {width} pixels = {} canaux DMA sur {max} (une paire de sprites par colonne), soit {} objet(s) de ce type au plus ; la banque OSPRM (registres 17–31 avec BPLCON4 = $0011) est commune à toutes les colonnes",
             2 * k,
             max / (2 * k).max(1)
         ),
@@ -531,9 +543,18 @@ fn tiles_layers_body(app: &mut EditorApp, ui: &mut egui::Ui, st: &mut LayersStat
     ui.label(
         RichText::new(match st.rule {
             CompositionRule::Tiles {
-                target: TileTarget::AmigaAttached { .. },
+                target:
+                    TileTarget::AmigaAttached {
+                        chipset: AmigaChipset::Ocs,
+                        ..
+                    },
             } => t(
                 "L'image est découpée en colonnes de 16 pixels sur toute sa hauteur : chaque colonne est une paire de sprites attachés (sprite pair et sprite impair, deux canaux DMA sur 8), placée à HSTART + 16 × colonne, au même VSTART que les autres. Toutes les colonnes affichent les registres 17–31, communs à toutes les paires attachées : 4 colonnes au plus. Une colonne omise n'est pas affichée.",
+            ),
+            CompositionRule::Tiles {
+                target: TileTarget::AmigaAttached { .. },
+            } => t(
+                "L'image est découpée en colonnes de la largeur des sprites fixée par FMODE (16, 32 ou 64 pixels, commune à tout l'écran) sur toute sa hauteur : chaque colonne est une paire de sprites attachés (sprite pair et sprite impair, deux canaux DMA sur 8), placée à HSTART + largeur × colonne, au même VSTART que les autres. Toutes les colonnes affichent la banque de 16 registres choisie par OSPRM (BPLCON4, registres 17–31 par défaut), commune à toutes les paires attachées : 4 colonnes au plus. Une colonne omise n'est pas affichée.",
             ),
             CompositionRule::Tiles {
                 target: TileTarget::CpcPlus { .. },
@@ -1731,8 +1752,37 @@ mod tests {
 
     fn amiga_rule() -> CompositionRule {
         CompositionRule::Tiles {
-            target: TileTarget::AmigaAttached { width: 16 },
+            target: TileTarget::AmigaAttached {
+                chipset: AmigaChipset::Ocs,
+                width: 16,
+            },
         }
+    }
+
+    fn aga_rule() -> CompositionRule {
+        CompositionRule::Tiles {
+            target: TileTarget::AmigaAttached {
+                chipset: AmigaChipset::Aga,
+                width: 64,
+            },
+        }
+    }
+
+    /// Amiga AGA (ADR-063) : colonnes de 64 pixels, deux canaux chacune,
+    /// banque OSPRM commune.
+    #[test]
+    fn aga_column_dialog_counts_channels() {
+        let st = LayersState::for_new(aga_rule(), sprite_core::Size::new(192, 40));
+        assert_eq!(st.draft.len(), 3);
+        let text = tiles_cost_text(st.rule, &LayerStack::new(st.draft.iter().copied()));
+        assert!(
+            text.starts_with("3 colonne(s) attachée(s) de 64 pixels = 6 canaux DMA sur 8"),
+            "{text}"
+        );
+        assert!(text.contains("banque OSPRM"), "{text}");
+        let (_, mode) = find_mode("amiga-aga", "hw-composite-64").unwrap();
+        let s = Sprite::new("s", sprite_core::Size::new(256, 16), 0).unwrap();
+        assert_eq!(palette_groups(mode, Some(&s), 16).len(), 1);
     }
 
     /// Amiga (ADR-061) : colonnes de 16 pixels sur toute la hauteur, deux
@@ -1794,6 +1844,7 @@ mod tests {
             ("cpc-plus", "hw-composite-x2", cpc_rule(), 16, 4),
             ("rp6502", "hw-composite-4bpp", rp_rule(), 64, 2),
             ("amiga-ocs", "hw-composite", amiga_rule(), 16, 2),
+            ("amiga-aga", "hw-composite-64", aga_rule(), 64, 2),
         ] {
             let (ctx, mut app) = tms_app_mode(machine, mode_id);
             let r = app.doc.cursor.sprite;

@@ -1933,3 +1933,20 @@ msgstr "„{}“ verlangt COLOR{} = ${:03X}, aber „{}“ verlangt ${:03X}: die
 
 msgid "donner les mêmes couleurs (entrées 1 à 15) à tous les sprites attachés de la scène"
 msgstr "allen angehängten Sprites der Szene dieselben Farben (Einträge 1 bis 15) geben"
+msgid "8 canaux DMA : chaque colonne attachée en occupe deux (sprite pair + impair, paires 0/1, 2/3, 4/5, 6/7) ; 4 colonnes au plus en tout, réutilisation verticale non gérée. Largeur des colonnes commune à tous les sprites (FMODE) ; banque OSPRM commune à toutes les paires attachées."
+msgstr "8 DMA-Kanäle: jede angehängte Spalte belegt zwei (gerades + ungerades Sprite, Paare 0/1, 2/3, 4/5, 6/7); insgesamt höchstens 4 Spalten, vertikale Wiederverwendung nicht unterstützt. Spaltenbreite allen Sprites gemeinsam (FMODE); OSPRM-Bank allen angehängten Paaren gemeinsam."
+
+msgid "Image découpée en colonnes de la largeur FMODE (16, 32 ou 64 pixels), une paire attachée par colonne (bits 0–1 dans le sprite pair, bits 2–3 et ATTACH dans l'impair) ; colonne c en HSTART + largeur·c, même VSTART ; index 0 transparent, index 1–15 = registres OSPRM × 16 + 1…15 (17–31 avec BPLCON4 = $0011), communs à toutes les colonnes. Couleurs 24 bits."
+msgstr "Bild in Spalten der FMODE-Breite geteilt (16, 32 oder 64 Pixel), ein angehängtes Paar pro Spalte (Bits 0–1 im geraden Sprite, Bits 2–3 und ATTACH im ungeraden); Spalte c bei HSTART + Breite·c, gleicher VSTART; Index 0 transparent, Indizes 1–15 = Register OSPRM × 16 + 1…15 (17–31 mit BPLCON4 = $0011), allen Spalten gemeinsam. 24-Bit-Farben."
+
+msgid "Paires attachées juxtaposées de 16 pixels : 16 à 64 pixels (1 à 4 colonnes), 15 couleurs + transparent (24 bits)"
+msgstr "Nebeneinanderliegende angehängte Paare zu 16 Pixeln: 16 bis 64 Pixel (1 bis 4 Spalten), 15 Farben + transparent (24 Bit)"
+
+msgid "Paires attachées juxtaposées de 32 pixels (FMODE $4) : 32 à 128 pixels (1 à 4 colonnes), 15 couleurs + transparent"
+msgstr "Nebeneinanderliegende angehängte Paare zu 32 Pixeln (FMODE $4): 32 bis 128 Pixel (1 bis 4 Spalten), 15 Farben + transparent"
+
+msgid "Paires attachées juxtaposées de 64 pixels (FMODE $C) : 64 à 256 pixels (1 à 4 colonnes), 15 couleurs + transparent"
+msgstr "Nebeneinanderliegende angehängte Paare zu 64 Pixeln (FMODE $C): 64 bis 256 Pixel (1 bis 4 Spalten), 15 Farben + transparent"
+
+msgid "« {} » demande le registre OSPRM × 16 + {} = ${:06X}, mais « {} » demande ${:06X} : la banque OSPRM de BPLCON4 (registres 17–31 avec $0011) est commune à toutes les paires de sprites attachés"
+msgstr "„{}“ verlangt Register OSPRM × 16 + {} = ${:06X}, aber „{}“ verlangt ${:06X}: die OSPRM-Bank von BPLCON4 (Register 17–31 mit $0011) ist allen Paaren angehängter Sprites gemeinsam"

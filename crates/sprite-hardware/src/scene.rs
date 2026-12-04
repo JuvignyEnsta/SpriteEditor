@@ -24,6 +24,11 @@
 //!   placements qui en demandent des valeurs différentes sont une erreur
 //!   (`scene.amiga-attached-colors`) ; une colonne attachée occupe deux
 //!   canaux DMA sur 8 ;
+//! - Amiga AGA, sprites attachés (`hw-sprite-attached-16/32/64` et colonnes
+//!   de `hw-composite-16/32/64`) : même règle avec la banque de 16 registres
+//!   choisie par OSPRM (`BPLCON4` bits 3–0), commune à toutes les paires
+//!   attachées (spécification AA, référence `amiga-aga` ; ADR-063), en
+//!   24 bits ;
 //! - taille commune (`HardwareLimits::uniform_size`) ;
 //! - écrans à attributs : le color clash est vérifié sur l'**image assemblée**
 //!   (pixels opaques de tous les sprites, le premier placement devant), avec
@@ -38,7 +43,7 @@
 
 use crate::catalog::find_mode;
 use crate::context::ColorContext;
-use crate::model::Constraint;
+use crate::model::{AmigaChipset, Constraint};
 use crate::validate::{
     BlockIssue, BlockProblem, Diagnostic, Location, Severity, block_issues, diag,
 };
@@ -202,9 +207,10 @@ pub fn validate_scene(project: &Project, index: usize) -> Vec<Diagnostic> {
     if project.machine == "c64" {
         out.extend(c64_shared_multicolor(project, mode, &placed, base));
     }
-    // Amiga : registres 17–31 communs à toutes les paires attachées.
-    if project.machine == "amiga-ocs" && matches!(mode.id, "hw-sprite-attached" | "hw-composite") {
-        out.extend(amiga_shared_attached(project, mode, &placed, base));
+    // Amiga : registres 17–31 (OCS/ECS) ou banque OSPRM (AGA) communs à
+    // toutes les paires attachées.
+    if let Some(chipset) = amiga_attached_chipset(&project.machine, mode.id) {
+        out.extend(amiga_shared_attached(project, mode, chipset, &placed, base));
     }
 
     // 3. Écrans à attributs : clash sur l'image assemblée.
@@ -289,12 +295,30 @@ fn c64_shared_multicolor(
     out
 }
 
+/// Jeu de circuits d'un mode Amiga à sprites attachés (paires simples ou
+/// colonnes juxtaposées) ; `None` pour les autres modes et machines.
+fn amiga_attached_chipset(machine: &str, mode: &str) -> Option<AmigaChipset> {
+    use crate::profiles::amiga::aga;
+    match machine {
+        "amiga-ocs" => {
+            matches!(mode, "hw-sprite-attached" | "hw-composite").then_some(AmigaChipset::Ocs)
+        }
+        "amiga-aga" => (aga::layout(mode).is_some_and(|(_, attached)| attached)
+            || aga::composite_width(mode).is_some())
+        .then_some(AmigaChipset::Aga),
+        _ => None,
+    }
+}
+
 /// `scene.amiga-attached-colors` : les placements de sprites attachés de
-/// l'Amiga doivent demander les mêmes registres 17–31 (index 1 à 15), table
-/// commune à toutes les paires attachées (HRM, nœud 00C6).
+/// l'Amiga doivent demander les mêmes couleurs aux index 1 à 15 : registres
+/// 17–31 sur l'OCS/ECS (HRM, nœud 00C6), banque OSPRM sur l'AGA
+/// (spécification AA, `BPLCON4`), table commune à toutes les paires
+/// attachées.
 fn amiga_shared_attached(
     project: &Project,
     mode: &'static crate::model::ModeProfile,
+    chipset: AmigaChipset,
     placed: &[Resolved<'_>],
     base: Location,
 ) -> Vec<Diagnostic> {
@@ -309,10 +333,8 @@ fn amiga_shared_attached(
             None => first = Some((p, codes)),
             Some((f, fc)) if *fc != codes => {
                 let i = fc.iter().zip(&codes).position(|(a, b)| a != b).unwrap_or(0);
-                out.push(diag(
-                    Severity::Error,
-                    "scene.amiga-attached-colors",
-                    tr!(
+                let message = match chipset {
+                    AmigaChipset::Ocs => tr!(
                         "« {} » demande COLOR{} = ${:03X}, mais « {} » demande ${:03X} : les registres 17–31 sont communs à toutes les paires de sprites attachés",
                         p.sprite.name,
                         17 + i,
@@ -320,6 +342,19 @@ fn amiga_shared_attached(
                         f.sprite.name,
                         fc[i].0
                     ),
+                    AmigaChipset::Aga => tr!(
+                        "« {} » demande le registre OSPRM × 16 + {} = ${:06X}, mais « {} » demande ${:06X} : la banque OSPRM de BPLCON4 (registres 17–31 avec $0011) est commune à toutes les paires de sprites attachés",
+                        p.sprite.name,
+                        1 + i,
+                        codes[i].0,
+                        f.sprite.name,
+                        fc[i].0
+                    ),
+                };
+                out.push(diag(
+                    Severity::Error,
+                    "scene.amiga-attached-colors",
+                    message,
                     Some(t("donner les mêmes couleurs (entrées 1 à 15) à tous les sprites attachés de la scène")),
                     Location {
                         placement: Some(p.index),
@@ -817,6 +852,69 @@ mod tests {
         let mut simple = project("amiga-ocs", "hw-sprite", 2);
         let mut other = simple.palettes[0].clone();
         other.entries[1] = HwColor(0x321);
+        simple.palettes.push(other);
+        simple.sheets[0].sprites[1].palette = 1;
+        place(&mut simple, &[(1, 0, 0), (2, 40, 0)]);
+        assert!(
+            !validate_scene(&simple, 0)
+                .iter()
+                .any(|d| d.code == "scene.amiga-attached-colors")
+        );
+    }
+
+    /// Amiga AGA (ADR-063) : colonnes de 32 pixels, deux canaux chacune ;
+    /// banque OSPRM commune à toutes les paires attachées (colonnes et
+    /// paires simples attachées), couleurs 24 bits ; sprites simples libres.
+    #[test]
+    fn aga_attached_columns_channels_and_shared_bank() {
+        // Taille par défaut 64×16 : 2 colonnes de 32 pixels par objet.
+        let mut p = project("amiga-aga", "hw-composite-32", 3);
+        place(&mut p, &[(1, 0, 0), (2, 100, 0)]);
+        let d = validate_scene(&p, 0);
+        assert!(
+            !d.iter()
+                .any(|d| d.code == "scene.too-many-sprites"
+                    || d.code == "scene.amiga-attached-colors"),
+            "{d:?}"
+        );
+        place(&mut p, &[(1, 0, 0), (2, 100, 0), (3, 0, 100)]);
+        assert!(
+            validate_scene(&p, 0)
+                .iter()
+                .any(|d| d.code == "scene.too-many-sprites")
+        );
+        place(&mut p, &[(1, 0, 0), (2, 100, 0)]);
+        let mut other = p.palettes[0].clone();
+        other.entries[6] = HwColor(0x12_34_56);
+        p.palettes.push(other);
+        p.sheets[0].sprites[1].palette = 1;
+        let d = validate_scene(&p, 0);
+        let shared = d
+            .iter()
+            .find(|d| d.code == "scene.amiga-attached-colors")
+            .unwrap();
+        assert_eq!(shared.location.placement, Some(1));
+        assert!(
+            shared.message.contains("OSPRM × 16 + 6 = $123456"),
+            "{}",
+            shared.message
+        );
+        // Paires attachées simples de 64 pixels : même règle.
+        let mut a = project("amiga-aga", "hw-sprite-attached-64", 2);
+        let mut other = a.palettes[0].clone();
+        other.entries[15] = HwColor(0x65_43_21);
+        a.palettes.push(other);
+        a.sheets[0].sprites[1].palette = 1;
+        place(&mut a, &[(1, 0, 0), (2, 80, 0)]);
+        assert!(
+            validate_scene(&a, 0)
+                .iter()
+                .any(|d| d.code == "scene.amiga-attached-colors")
+        );
+        // Sprites simples : chaque paire a ses registres.
+        let mut simple = project("amiga-aga", "hw-sprite-32", 2);
+        let mut other = simple.palettes[0].clone();
+        other.entries[1] = HwColor(0x65_43_21);
         simple.palettes.push(other);
         simple.sheets[0].sprites[1].palette = 1;
         place(&mut simple, &[(1, 0, 0), (2, 40, 0)]);

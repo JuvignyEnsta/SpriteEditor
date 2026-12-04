@@ -43,7 +43,9 @@
 //! et les tuiles des méta-sprites du CPC Plus et du RP6502 (`{"kind":
 //! {"Tile": {"col": 1, "row": 0}}}`, ADR-060), que réemploient sans
 //! changement les colonnes attachées de l'Amiga (`amiga-ocs/hw-composite`,
-//! `{"Tile": {"col": 3, "row": 0}}`, ADR-061).
+//! `{"Tile": {"col": 3, "row": 0}}`, ADR-061 ; `amiga-aga/hw-composite-16/32/64`,
+//! ADR-063 : la largeur des colonnes vient du mode, rien n'est ajouté au
+//! fichier).
 //!
 //! Les pixels sont encodés en base64 (voir `sprite_core::raster`). Le contenu
 //! de `project` est la sérialisation serde de `sprite_core::Project`.
@@ -576,8 +578,8 @@ mod tests {
         assert!(from_json(&bad).is_err());
     }
 
-    /// Colonnes attachées de l'Amiga (ADR-061) : mêmes tuiles, version 4
-    /// inchangée, relecture à l'identique.
+    /// Colonnes attachées de l'Amiga (ADR-061, AGA : ADR-063) : mêmes
+    /// tuiles, version 4 inchangée, relecture à l'identique.
     #[test]
     fn version_4_keeps_amiga_attached_columns() {
         use sprite_core::{LayerKind, LayerStack};
@@ -588,6 +590,12 @@ mod tests {
             LayerKind::Tile { col: 3, row: 0 },
             LayerKind::Tile { col: 0, row: 0 },
         ]));
+        let json = to_json(&p).unwrap();
+        assert!(json.contains("\"version\": 4"));
+        assert_eq!(from_json(&json).unwrap(), p);
+        // Colonnes AGA de 64 pixels (ADR-063) : même forme, version 4.
+        p.machine = "amiga-aga".into();
+        p.mode = "hw-composite-64".into();
         let json = to_json(&p).unwrap();
         assert!(json.contains("\"version\": 4"));
         assert_eq!(from_json(&json).unwrap(), p);

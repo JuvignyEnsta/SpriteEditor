@@ -738,7 +738,8 @@ pub enum CompositionRule {
         max_sprites: u8,
     },
     /// **Méta-sprite juxtaposé** (CPC Plus, Picocomputer 6502 ; ADR-060 ;
-    /// colonnes de paires attachées de l'Amiga, ADR-061) : l'image composée
+    /// colonnes de paires attachées de l'Amiga OCS/ECS, ADR-061, et AGA,
+    /// ADR-063) : l'image composée
     /// est découpée en tuiles (`sprite_core::LayerKind::Tile`) aux positions
     /// adjacentes, chacune étant un sprite matériel ordinaire (sur l'Amiga,
     /// une paire attachée) du mode simple de la cible, placé à la position de
@@ -787,43 +788,65 @@ pub enum TileTarget {
     },
     /// Amiga, **paires de sprites attachés juxtaposées** (référence
     /// `amiga-hrm`, nœuds 00C3 à 00C6 du *Hardware Reference Manual* ;
-    /// ADR-061). Chaque tuile est une **colonne** de `width` pixels de large
-    /// sur toute la hauteur de l'image ([`AMIGA_COLUMN_HEIGHT`] au plus) :
-    /// une paire attachée (sprite pair `2k`, bits 0–1 de la couleur ; sprite
-    /// impair `2k + 1`, bits 2–3 et bit ATTACH, bit 7 du second mot de
-    /// contrôle), donc **deux** canaux DMA sur 8. Les paires possibles sont
-    /// 0/1, 2/3, 4/5 et 6/7 (« sprite 1 to sprite 0 […] sprite 7 to sprite
-    /// 6 », nœud 00C6) : 4 colonnes au plus. Les colonnes partagent la table
-    /// de couleurs 17–31 (« any or all of these attachments can be active
-    /// during the same display field », même nœud), donc les 15 couleurs de
-    /// la palette du sprite ; la colonne `c` est placée en `HSTART + width·c`
-    /// (pixels basse résolution), toutes au même `VSTART`/`VSTOP`. Le plus
-    /// petit numéro est devant (nœud 00C3), mais les colonnes ne se
-    /// recouvrent pas : l'ordre ne change pas l'image (« placing two sprites
-    /// next to each other », nœud 00C5, figure 4-12). OCS/ECS : `width` =
-    /// 16 ; la valeur reste un paramètre pour les colonnes de 32 ou 64
-    /// pixels de l'AGA (`FMODE`), non proposées pour l'instant.
+    /// ADR-061 ; AGA : référence `amiga-aga`, ADR-063). Chaque tuile est une
+    /// **colonne** de `width` pixels de large sur toute la hauteur de l'image
+    /// ([`AMIGA_COLUMN_HEIGHT`] au plus) : une paire attachée (sprite pair
+    /// `2k`, bits 0–1 de la couleur ; sprite impair `2k + 1`, bits 2–3 et bit
+    /// ATTACH, bit 7 du second mot de contrôle), donc **deux** canaux DMA sur
+    /// 8. Les paires possibles sont 0/1, 2/3, 4/5 et 6/7 (« sprite 1 to
+    /// sprite 0 […] sprite 7 to sprite 6 », nœud 00C6) : 4 colonnes au plus.
+    /// Les colonnes partagent la même table de 15 couleurs (« any or all of
+    /// these attachments can be active during the same display field », même
+    /// nœud) : registres 17–31 sur l'OCS/ECS ; sur l'AGA, registres
+    /// `OSPRM × 16 + 1…15`, la banque OSPRM (bits 3–0 de `BPLCON4`) servant à
+    /// **toutes** les paires attachées (spécification AA), 17–31 avec la
+    /// valeur par défaut `BPLCON4 = $0011`. La colonne `c` est placée en
+    /// `HSTART + width·c` (pixels basse résolution), toutes au même
+    /// `VSTART`/`VSTOP`. Le plus petit numéro est devant (nœud 00C3), mais
+    /// les colonnes ne se recouvrent pas : l'ordre ne change pas l'image
+    /// (« placing two sprites next to each other », nœud 00C5, figure 4-12).
+    ///
+    /// Invariant : `width` vaut 16 sur l'OCS/ECS ; 16, 32 ou 64 sur l'AGA
+    /// (`FMODE` bits 3–2 = `00`, `01`, `11`), largeur commune à tous les
+    /// sprites de l'écran.
     AmigaAttached {
-        /// Largeur d'une colonne en pixels basse résolution : 16 (OCS/ECS).
+        /// Jeu de circuits : registres 12 bits de l'OCS/ECS ou 24 bits de
+        /// l'AGA, mode simple de chaque colonne.
+        chipset: AmigaChipset,
+        /// Largeur d'une colonne en pixels basse résolution : 16 (OCS/ECS),
+        /// 16, 32 ou 64 (AGA, `FMODE`).
         width: u8,
     },
+}
+
+/// Jeu de circuits d'une colonne attachée de l'Amiga
+/// ([`TileTarget::AmigaAttached`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum AmigaChipset {
+    /// OCS/ECS : sprites de 16 pixels, registres 17–31 en 12 bits (machine
+    /// `amiga-ocs`, mode simple `hw-sprite-attached`).
+    Ocs,
+    /// AGA : sprites de 16, 32 ou 64 pixels selon `FMODE`, registres
+    /// `OSPRM × 16 + 1…15` en 24 bits (machine `amiga-aga`, modes simples
+    /// `hw-sprite-attached-16/32/64`).
+    Aga,
 }
 
 /// Hauteur d'une colonne attachée de l'Amiga ([`TileTarget::AmigaAttached`]) :
 /// la hauteur maximale des modes à sprites matériels de l'éditeur (256 lignes,
 /// écran PAL), donc une seule rangée de colonnes. Le matériel admet des
-/// sprites plus hauts (VSTOP sur 9 bits), non proposés.
+/// sprites plus hauts (VSTOP sur 9 bits, 10 sur l'AGA), non proposés.
 pub const AMIGA_COLUMN_HEIGHT: u32 = 256;
 
 impl TileTarget {
     /// Taille maximale d'une tuile, en pixels de l'image : 16×16 sur le CPC
     /// Plus, 64×64 sur le RP6502 ; colonne de `width` × 256 (toute la
-    /// hauteur de l'image) sur l'Amiga.
+    /// hauteur de l'image) sur l'Amiga (`width` = 16, 32 ou 64 sur l'AGA).
     pub fn tile_size(self) -> sprite_core::Size {
         match self {
             TileTarget::CpcPlus { .. } => sprite_core::Size::new(16, 16),
             TileTarget::Rp6502 { .. } => sprite_core::Size::new(64, 64),
-            TileTarget::AmigaAttached { width } => {
+            TileTarget::AmigaAttached { width, .. } => {
                 sprite_core::Size::new(u32::from(width), AMIGA_COLUMN_HEIGHT)
             }
         }
@@ -857,7 +880,16 @@ impl TileTarget {
     }
 
     /// Identifiant de la machine et du mode **simple** dont l'encodeur sert
-    /// pour chaque tuile.
+    /// pour chaque tuile (Amiga AGA : `hw-sprite-attached-W`, `W` = largeur
+    /// de la colonne).
+    ///
+    /// ```
+    /// use sprite_hardware::model::{AmigaChipset, TileTarget};
+    /// let aga = TileTarget::AmigaAttached { chipset: AmigaChipset::Aga, width: 64 };
+    /// assert_eq!(aga.simple_mode(), ("amiga-aga", "hw-sprite-attached-64"));
+    /// let ocs = TileTarget::AmigaAttached { chipset: AmigaChipset::Ocs, width: 16 };
+    /// assert_eq!(ocs.simple_mode(), ("amiga-ocs", "hw-sprite-attached"));
+    /// ```
     pub fn simple_mode(self) -> (&'static str, &'static str) {
         match self {
             TileTarget::CpcPlus { x_mag: 4 } => ("cpc-plus", "hw-sprite-x4"),
@@ -867,14 +899,19 @@ impl TileTarget {
             TileTarget::Rp6502 { bpp: 2 } => ("rp6502", "hw-m5c-2bpp"),
             TileTarget::Rp6502 { bpp: 4 } => ("rp6502", "hw-m5c-4bpp"),
             TileTarget::Rp6502 { .. } => ("rp6502", "hw-m5c-8bpp"),
-            TileTarget::AmigaAttached { width: 32 } => ("amiga-aga", "hw-sprite-attached-32"),
-            TileTarget::AmigaAttached { width: 64 } => ("amiga-aga", "hw-sprite-attached-64"),
-            TileTarget::AmigaAttached { .. } => ("amiga-ocs", "hw-sprite-attached"),
+            TileTarget::AmigaAttached {
+                chipset: AmigaChipset::Ocs,
+                ..
+            } => ("amiga-ocs", "hw-sprite-attached"),
+            TileTarget::AmigaAttached { width: 32, .. } => ("amiga-aga", "hw-sprite-attached-32"),
+            TileTarget::AmigaAttached { width: 64, .. } => ("amiga-aga", "hw-sprite-attached-64"),
+            TileTarget::AmigaAttached { .. } => ("amiga-aga", "hw-sprite-attached-16"),
         }
     }
 
     /// Plus grand index de l'image : 15 sur le CPC Plus et l'Amiga (registres
-    /// 17–31), `2^bpp − 1` sur le RP6502.
+    /// 17–31 de l'OCS/ECS, `OSPRM × 16 + 1…15` de l'AGA), `2^bpp − 1` sur le
+    /// RP6502.
     pub fn max_index(self) -> sprite_core::Px {
         match self {
             TileTarget::CpcPlus { .. } => 15,
@@ -980,17 +1017,26 @@ impl CompositionRule {
     }
 
     /// Taille maximale d'une tuile en pixels (16×16 sur le Spectrum Next et
-    /// le CPC Plus, 64×64 sur le RP6502, colonne de 16 × 256 sur l'Amiga) ;
-    /// `None` pour les couches superposées.
+    /// le CPC Plus, 64×64 sur le RP6502, colonne de 16 × 256 sur l'Amiga
+    /// OCS/ECS, de 16, 32 ou 64 × 256 sur l'AGA) ; `None` pour les couches
+    /// superposées.
     ///
     /// ```
     /// use sprite_core::Size;
-    /// use sprite_hardware::model::{CompositionRule, TileTarget};
-    /// let amiga = CompositionRule::Tiles { target: TileTarget::AmigaAttached { width: 16 } };
+    /// use sprite_hardware::model::{AmigaChipset, CompositionRule, TileTarget};
+    /// let amiga = CompositionRule::Tiles {
+    ///     target: TileTarget::AmigaAttached { chipset: AmigaChipset::Ocs, width: 16 },
+    /// };
     /// assert_eq!(amiga.tile_size(), Some(Size::new(16, 256)));
     /// assert_eq!(amiga.max_layers(), 4);
     /// assert_eq!(amiga.total_sprites(), 8);
     /// assert_eq!(amiga.sprites_per_layer(), 2);
+    /// // AGA, colonnes de 64 pixels (FMODE $C) : objet de 256 pixels au plus.
+    /// let aga = CompositionRule::Tiles {
+    ///     target: TileTarget::AmigaAttached { chipset: AmigaChipset::Aga, width: 64 },
+    /// };
+    /// assert_eq!(aga.tile_size(), Some(Size::new(64, 256)));
+    /// assert_eq!(aga.max_layers(), 4);
     /// ```
     pub fn tile_size(self) -> Option<sprite_core::Size> {
         match self {
